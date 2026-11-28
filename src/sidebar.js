@@ -15,6 +15,7 @@ import {
 	WebGLRenderer,
 } from 'three';
 import { itemConfig } from './library.js';
+import { setUpLibraryNav } from './library-nav.js';
 import { buildProcedural } from './procedural.js';
 import { localToEnu } from './geo.js';
 import { isTyping, passesHitFilters } from './walk.js';
@@ -437,33 +438,9 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	}
 
-	search.addEventListener( 'input', () => {
-
-		const query = search.value.trim().toLowerCase();
-		// Every word has to match somewhere, so "tridem dump" finds the tridem dump truck.
-		const words = query.split( /\s+/ ).filter( Boolean );
-		for ( const { card, item } of cards ) {
-
-			const text = `${ item.name } ${ item.category } ${ item.keywords ?? '' }`.toLowerCase();
-			card.hidden = words.length > 0 && ! words.every( word => text.includes( word ) );
-
-		}
-		for ( const heading of list.querySelectorAll( 'h3' ) ) {
-
-			let next = heading.nextElementSibling;
-			let any = false;
-			while ( next && next.tagName !== 'H3' ) {
-
-				any ||= ! next.hidden;
-				next = next.nextElementSibling;
-
-			}
-
-			heading.hidden = ! any;
-
-		}
-
-	} );
+	// Links to each section under the search, which with it filter the cards, and the handle that
+	// widens the sidebar (library-nav.js).
+	setUpLibraryNav( { root, list, search, cards, toolCards } );
 
 	const hint = document.getElementById( 'hint' );
 	const walkHint = hint.innerHTML;

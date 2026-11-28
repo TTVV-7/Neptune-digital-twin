@@ -299,6 +299,60 @@ html, body {
 	color: var( --text-color );
 }
 
+/* The placement panel's labels start with a capital (they're written lower case for the tests and
+   the docs). */
+.lil-gui .lil-controller > .lil-name::first-letter {
+	text-transform: uppercase;
+}
+
+/* Section headings among an item's settings (placement.js): a pit's Size, Sides & shoring, Site...
+   Clicking one folds its rows away or shows them again. */
+.lil-gui button.panel-section {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	margin: 8px 0 2px;
+	padding: 5px var( --padding ) 4px;
+	border: none;
+	border-top: 1px solid rgba( 255, 255, 255, 0.08 );
+	background: none;
+	color: var( --title-text-color, var( --text-color ) );
+	font: inherit;
+	font-size: 0.85em;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	text-align: left;
+	cursor: pointer;
+	opacity: 0.85;
+}
+
+.lil-gui button.panel-section:hover {
+	opacity: 1;
+}
+
+.lil-gui button.panel-section[hidden] {
+	display: none;
+}
+
+.lil-gui button.panel-section .chevron {
+	width: 0;
+	height: 0;
+	border-left: 4px solid transparent;
+	border-right: 4px solid transparent;
+	border-top: 5px solid currentColor;
+	transition: transform 0.15s;
+}
+
+.lil-gui button.panel-section[aria-expanded='false'] .chevron {
+	transform: rotate( -90deg );
+}
+
+.lil-gui .section-folded {
+	display: none !important;
+}
+
 .toast {
 	z-index: 1003;
 	/* Left of the Controls and Show panels when they come down this far, or over them (legend.js). */
@@ -368,6 +422,103 @@ kbd {
 	font: inherit;
 }
 
+/* Links to each section (library-nav.js): two rows of them, and More for the rest. */
+#library .sections-wrap {
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	flex: 0 0 auto;
+}
+
+#library nav.sections {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	flex: 1;
+	min-width: 0;
+}
+
+#library nav.sections.collapsed {
+	max-height: 50px;
+	overflow: hidden;
+}
+
+#library .sections-wrap .more {
+	flex: 0 0 auto;
+	padding: 3px 8px;
+	font-size: 12px;
+}
+
+#library .sections-wrap .more[hidden] {
+	display: none;
+}
+
+#library .sections-wrap .more.naming {
+	background: var( --accent );
+	color: #fff;
+}
+
+#library nav.sections button {
+	flex: 0 0 auto;
+	padding: 3px 9px;
+	border: 1px solid #44525e;
+	border-radius: 999px;
+	background: transparent;
+	color: var( --muted );
+	font: inherit;
+	font-size: 12px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+#library nav.sections button:hover {
+	color: var( --text );
+	border-color: #6a7a88;
+}
+
+#library nav.sections button[aria-pressed='true'] {
+	background: var( --accent );
+	border-color: var( --accent );
+	color: #fff;
+}
+
+/* The handle on the right edge that makes the sidebar wider or narrower (library-nav.js). */
+#library .resize {
+	position: absolute;
+	top: 0;
+	right: -4px;
+	bottom: 0;
+	width: 8px;
+	cursor: ew-resize;
+	z-index: 1;
+	touch-action: none;
+}
+
+#library .resize::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: 2px;
+	width: 4px;
+	height: 40px;
+	margin-top: -20px;
+	border-radius: 2px;
+	background: rgba( 255, 255, 255, 0.18 );
+	transition: background 0.15s, height 0.15s;
+}
+
+#library .resize:hover::after,
+#library .resize:focus-visible::after,
+#library.resizing .resize::after {
+	height: 80px;
+	margin-top: -40px;
+	background: var( --accent );
+}
+
+#library.resizing {
+	user-select: none;
+}
+
 #library .tip {
 	margin: 0;
 	font-size: 12px;
@@ -382,7 +533,8 @@ kbd {
 	flex: 1;
 	overflow-y: auto;
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	/* Two across at the usual width, more as the sidebar is widened (library-nav.js). */
+	grid-template-columns: repeat( auto-fill, minmax( 124px, 1fr ) );
 	align-content: start;
 	gap: 8px;
 }

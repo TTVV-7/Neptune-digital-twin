@@ -30,6 +30,8 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 	// entry -> { view, controller, keep }: its Locked tick box, and the controllers that still work
 	// while it's locked (that one, and Copy config).
 	const lockViews = new Map();
+	// entry -> () => void: shows its section headings as their rows say (sectionHeadings).
+	const sectionViews = new Map();
 
 	function addEntry( entry ) {
 
@@ -48,16 +50,18 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		// size comes first, being what's changed most. Where they are and which way they face follow.
 		if ( kind ) addKindControllers( entry, kind, folder );
 
-		folder.add( state, 'east' ).step( 0.1 ).name( 'east (m)' ).onChange( apply );
-		folder.add( state, 'north' ).step( 0.1 ).name( 'north (m)' ).onChange( apply );
+		const position = [
+			folder.add( state, 'east' ).step( 0.1 ).name( 'east (m)' ).onChange( apply ),
+			folder.add( state, 'north' ).step( 0.1 ).name( 'north (m)' ).onChange( apply ),
+		];
 		const up = folder.add( state, 'up' ).step( 0.05 ).name( 'up (m)' ).onChange( apply );
-		folder.add( state, 'snap' ).name( 'snap to ground' ).onChange( v => {
+		position.push( up, folder.add( state, 'snap' ).name( 'snap to ground' ).onChange( v => {
 
 			up.enable( ! v );
 			apply();
 
-		} );
-		folder.add( state, 'heading', 0, 360, 0.1 ).name( 'heading (°)' ).onChange( apply );
+		} ) );
+		position.push( folder.add( state, 'heading', 0, 360, 0.1 ).name( 'heading (°)' ).onChange( apply ) );
 		if ( ! kind ) {
 
 			// Not explicitly stepped, so exact factors such as 0.0254 survive. No min() either: lil-gui
@@ -86,8 +90,11 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 				units.$select.blur();
 
 			} );
+			position.push( scale, units );
 
 		}
+
+		for ( const controller of position ) inSection( controller, 'Position' );
 
 		up.enable( ! state.snap );
 		if ( kind ) fitKind( folder, kind, entry, paramViews.get( entry ) );
@@ -125,15 +132,17 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 
 			},
 		};
-		folder.add( actions, 'moveHere' ).name( 'Move to where I am' );
+		const item = [ folder.add( actions, 'moveHere' ).name( 'Move to where I am' ) ];
 		// On the live site, for everyone: a model from config.js, where it stands; anything else,
 		// the item itself (the admin's passcode is asked for).
 		const fromModels = entry.inConfig && ! entry.sharedId;
-		if ( fromModels && entry.url ) folder.add( actions, 'saveForEveryone' ).name( 'Save position for everyone' );
-		if ( ! fromModels ) folder.add( actions, 'saveShared' ).name( 'Save for everyone (admin)' );
+		if ( fromModels && entry.url ) item.push( folder.add( actions, 'saveForEveryone' ).name( 'Save position for everyone' ) );
+		if ( ! fromModels ) item.push( folder.add( actions, 'saveShared' ).name( 'Save for everyone (admin)' ) );
 		const removeButton = folder.add( actions, 'removeShared' ).name( 'Remove for everyone (admin)' ).show( !! entry.sharedId );
 		const copy = folder.add( actions, 'copyConfig' ).name( 'Copy config' );
-		folder.add( actions, 'remove' ).name( 'Remove' );
+		item.push( removeButton, copy, folder.add( actions, 'remove' ).name( 'Remove' ) );
+		for ( const controller of item ) inSection( controller, 'Item' );
+		sectionViews.set( entry, sectionHeadings( folder, kind ? 'kind' : 'model' ) );
 
 		folders.set( entry, folder );
 		lockViews.set( entry, { view: lockView, controller: lockController, keep: [ lockController, copy ] } );
@@ -172,11 +181,13 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		const parentOf = field => {
 
 			if ( ! field.group ) return folder;
-			if ( ! groups.has( field.group ) ) groups.set( field.group, folder.addFolder( field.group ) );
+			if ( ! groups.has( field.group ) ) groups.set( field.group, inSection( folder.addFolder( field.group ), sectionOf( field ) ) );
 			return groups.get( field.group );
 
 		};
 		const fields = [ ...kind.fields.filter( f => f.size ), ...kind.fields.filter( f => ! f.size ) ];
+		// Rows go under headings (sectionHeadings): a field's own section, else the kind's.
+		const sectionOf = field => field.section ?? kind.section ?? 'Settings';
 		const made = [];
 		for ( const field of fields ) {
 
@@ -205,6 +216,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 			}
 
 			controller.name( labelOf( field, entry ) );
+			if ( parent === folder ) inSection( controller, sectionOf( field ) );
 			if ( field.placeholder !== undefined && controller.$input ) controller.$input.placeholder = placeholderOf( field, entry );
 			// Text and colours apply when finished, numbers and choices as they change. A colour is
 			// finished when its picker closes, as well as when it loses focus.
@@ -279,7 +291,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 					if ( action.undoable && patch ) changeParams( entry, patch, action.label );
 
 				};
-				const controller = folder.add( { run }, 'run' ).name( action.label );
+				const controller = inSection( folder.add( { run }, 'run' ).name( action.label ), action.section ?? kind.actionsSection ?? 'Actions' );
 				if ( action.when ) actionViews.push( [ action, controller ] );
 
 			}
@@ -287,7 +299,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		};
 		// A kind with many readouts (a pit's) puts its buttons first, where they're seen.
 		if ( kind.actionsFirst ) addActions();
-		for ( const readout of kind.readouts ?? [] ) folder.add( readouts, readout.label ).disable();
+		for ( const readout of kind.readouts ?? [] ) inSection( folder.add( readouts, readout.label ).disable(), readout.section ?? kind.readoutsSection ?? 'Figures' );
 		readoutViews.set( entry, refresh );
 		if ( ! kind.actionsFirst ) addActions();
 		showFields();
@@ -315,6 +327,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		readoutViews.delete( entry );
 		fieldViews.delete( entry );
 		lockViews.delete( entry );
+		sectionViews.delete( entry );
 		if ( folders.size === 0 ) empty.show();
 
 	} );
@@ -391,6 +404,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		readoutViews.get( entry )?.();
 		fieldViews.get( entry )?.();
 		for ( const controller of controllers ) if ( controller !== editing ) controller.updateDisplay();
+		sectionViews.get( entry )?.();
 
 	}
 
@@ -491,6 +505,113 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 
 		},
 	};
+
+}
+
+// --- section headings ---------------------------------------------------------------------------
+
+// The rows of an item's settings come in sections, each under a heading that folds it away: a
+// pit's Size, Sides & shoring, Site, Dig & sections, Quantities, Shoring and Notes, then where it
+// is (Position) and what can be done with it (Item). A row is put in one with inSection, then
+// sectionHeadings adds a heading where the section changes. Folding is remembered in this browser
+// for every item alike, by section; a kind's Position starts folded (its handles move it).
+const FOLDED_KEY = 'placement-panel.folded';
+const folded = loadFolded();
+const foldListeners = new Set();
+
+function loadFolded() {
+
+	try {
+
+		return JSON.parse( localStorage.getItem( FOLDED_KEY ) ) ?? {};
+
+	} catch {
+
+		return {};
+
+	}
+
+}
+
+const isFolded = key => folded[ key ] ?? key === 'kind:Position';
+
+// controller or sub-folder -> section name, then the same controller or folder.
+function inSection( view, name ) {
+
+	view.domElement.dataset.section = name;
+	return view;
+
+}
+
+// Adds the headings among a folder's rows and returns what shows them as their rows say: a heading
+// with every row of its section hidden hides too. scope ('kind' or 'model') keeps a pit's folding
+// apart from a model's.
+function sectionHeadings( folder, scope ) {
+
+	const sections = [];
+	let current = null;
+	for ( const element of [ ...folder.$children.children ] ) {
+
+		const name = element.dataset.section;
+		if ( ! name ) {
+
+			current = null;
+			continue;
+
+		}
+
+		if ( current?.name !== name ) {
+
+			const heading = document.createElement( 'button' );
+			heading.type = 'button';
+			heading.className = 'panel-section';
+			heading.dataset.name = name;
+			heading.innerHTML = '<span class="chevron" aria-hidden="true"></span><span class="label"></span>';
+			heading.querySelector( '.label' ).textContent = name;
+			current = { name, key: `${ scope }:${ name }`, heading, rows: [] };
+			heading.addEventListener( 'click', () => {
+
+				folded[ current.key ] = ! isFolded( current.key );
+				try {
+
+					localStorage.setItem( FOLDED_KEY, JSON.stringify( folded ) );
+
+				} catch {
+
+					// Not saved: it still folds for now.
+
+				}
+
+				for ( const listener of foldListeners ) listener();
+
+			} );
+			element.before( heading );
+			sections.push( current );
+
+		}
+
+		current.rows.push( element );
+
+	}
+
+	const show = () => {
+
+		if ( ! folder.domElement.isConnected ) return foldListeners.delete( show );
+		for ( const { key, heading, rows } of sections ) {
+
+			const shut = isFolded( key );
+			heading.hidden = rows.every( row => row.style.display === 'none' );
+			heading.setAttribute( 'aria-expanded', String( ! shut ) );
+			heading.title = shut ? 'Show these' : 'Fold these away';
+			for ( const row of rows ) row.classList.toggle( 'section-folded', shut );
+
+		}
+
+	};
+
+	foldListeners.add( show );
+	show();
+	return show;
 
 }
 
