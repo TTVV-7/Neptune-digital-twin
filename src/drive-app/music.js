@@ -33,22 +33,29 @@ export const TRACKS = {
 	'gliding-above-the-clouds': 'Gliding Above the Clouds',
 	'windows-down': 'Windows Down',
 	'after-midnight-traffic': 'After Midnight Traffic',
+	'barefoot-on-the-pedal': 'Barefoot on the Pedal',
+	'took-the-long-way': 'Took the Long Way',
+	'low-gravity-love': 'Low Gravity Love',
+	'red-planet-roadtrip': 'Red Planet Roadtrip',
+	'full-throttle': 'Full Throttle',
+	'take-me-somewhere-new': 'Take Me Somewhere New',
 };
 // Each scene's tracks, in the order they're played: the globe's (with the theme song, Drive
 // Anywhere), each world's while driving, and two that take over from a world's while they last: a
 // challenge's run (from its countdown to its finish) and the plane.
 export const PLAYLISTS = {
-	globe: [ 'warm-analog-pads', 'drive-anywhere' ],
-	earth: [ 'arcade-momentum', 'golden-hour-drive', 'buant-groove', 'windows-down', 'after-midnight-traffic' ],
-	moon: [ 'moonlit-driver', 'weightless-pulse' ],
-	mars: [ 'canyon-echoes' ],
+	globe: [ 'warm-analog-pads', 'drive-anywhere', 'take-me-somewhere-new' ],
+	earth: [ 'arcade-momentum', 'golden-hour-drive', 'buant-groove', 'windows-down', 'after-midnight-traffic', 'barefoot-on-the-pedal', 'took-the-long-way' ],
+	moon: [ 'moonlit-driver', 'weightless-pulse', 'low-gravity-love' ],
+	mars: [ 'canyon-echoes', 'red-planet-roadtrip' ],
 	vesta: [ 'crystalline-waves' ],
 	ceres: [ 'crystalline-pads' ],
-	challenge: [ 'countdown-groove' ],
+	challenge: [ 'countdown-groove', 'full-throttle' ],
 	plane: [ 'gliding-above-the-clouds' ],
 };
-// The playlists that always start from their first track (the rest, the worlds', start on a random one).
-const FROM_FIRST = new Set( [ 'globe', 'challenge', 'plane' ] );
+// The playlists that always start from their first track (the rest, the worlds' and a challenge's,
+// start on a random one).
+const FROM_FIRST = new Set( [ 'globe', 'plane' ] );
 // How long (ms) after a challenge run or a flight ends the world's music comes back: a quick hop
 // out of the plane and in again doesn't swap the music twice.
 const AFTER = 4000;
@@ -241,7 +248,7 @@ export function createMusic( { enabled = true } = {} ) {
 		const list = PLAYLISTS[ scene ];
 		// A world's playlist starts on a random track, once a visit, then goes on in turn: from its
 		// first track every time, the last ones (the newest) were heard only after minutes of driving.
-		// The globe's, a challenge's and the plane's still start from their first.
+		// The globe's and the plane's still start from their first.
 		const at = turns[ scene ] ?? ( FROM_FIRST.has( scene ) ? 0 : Math.floor( Math.random() * list.length ) );
 		turns[ scene ] = ( at + 1 ) % list.length;
 		const id = list[ at ];
