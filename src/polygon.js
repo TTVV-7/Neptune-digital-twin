@@ -8,6 +8,44 @@
 // A flatten area's points: at least MIN_POINTS, at most MAX_POINTS.
 export const MIN_POINTS = 3;
 export const MAX_POINTS = 50;
+// How high (or low) a flatten area's point can be set from the area's height (m).
+export const POINT_HEIGHT = 50;
+
+const cm = v => Math.round( v * 100 ) / 100;
+
+// Points as given ([ east, north ] or [ east, north, height ], m), to the centimetre, or null if
+// they aren't MIN_POINTS to MAX_POINTS pairs of numbers. (Whether they make a simple polygon, with
+// no edges crossing and some area inside, is for whatever made them to check: handles.js through
+// resize.valid, worker/drive/mcp.js. Loaded, they're drawn as they are rather than quietly made a
+// rectangle.) Flatten areas' and excavations' points.
+export function pointsOf( list ) {
+
+	if ( ! Array.isArray( list ) || list.length < MIN_POINTS || list.length > MAX_POINTS ) return null;
+	const out = [];
+	for ( const point of list ) {
+
+		if ( ! Array.isArray( point ) || point.length < 2 ) return null;
+		const [ east, north, height ] = point;
+		if ( typeof east !== 'number' || typeof north !== 'number' || ! Number.isFinite( east ) || ! Number.isFinite( north ) ) return null;
+		const at = [ cm( Math.min( 1000, Math.max( - 1000, east ) ) ), cm( Math.min( 1000, Math.max( - 1000, north ) ) ) ];
+		if ( typeof height === 'number' && Number.isFinite( height ) ) at.push( cm( Math.min( POINT_HEIGHT, Math.max( - POINT_HEIGHT, height ) ) ) );
+		out.push( at );
+
+	}
+
+	return out;
+
+}
+
+// A rectangle's corners as points ({ width, length }, each 1 to 2000 m, 10 if not a number): front
+// left, front right, back right, back left.
+export function rectPoints( p ) {
+
+	const size = v => Math.min( 2000, Math.max( 1, Number( v ) || 10 ) );
+	const hw = size( p.width ) / 2, hl = size( p.length ) / 2;
+	return [ [ - hw, - hl ], [ hw, - hl ], [ hw, hl ], [ - hw, hl ] ].map( ( [ e, n ] ) => [ cm( e ), cm( n ) ] );
+
+}
 
 // Twice the signed area (positive when the corners go anticlockwise with y up).
 function twiceArea( points ) {
@@ -311,8 +349,9 @@ export function gridTriangles( points, cell ) {
 
 }
 
-// The outline moved `inset` m inwards along each edge (corners mitred, but never further than
-// four times the inset from where they were, so a sharp corner doesn't shoot out).
+// The outline moved `inset` m inwards along each edge, or outwards for a negative inset (corners
+// mitred, but never further than four times the inset from where they were, so a sharp corner
+// doesn't shoot out).
 export function insetPolygon( points, inset ) {
 
 	const n = points.length;
@@ -335,7 +374,7 @@ export function insetPolygon( points, inset ) {
 		// Along the bisector, as far as keeps both edges `inset` away.
 		let scale = 2 * inset / square;
 		const reach = scale * Math.sqrt( square );
-		if ( reach > 4 * inset ) scale *= 4 * inset / reach;
+		if ( Math.abs( reach ) > 4 * Math.abs( inset ) ) scale *= 4 * inset / reach;
 		return [ p[ 0 ] + mx * scale, p[ 1 ] + my * scale ];
 
 	} );

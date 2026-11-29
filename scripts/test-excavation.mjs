@@ -930,3 +930,167 @@ test( 'the design is worked out once for each set of params', () => {
 	assert.notEqual( X.planExcavation( { width: 10, length: 12, depth: 3.5 } ), a );
 
 } );
+
+// --- any shape, by its points ------------------------------------------------------------------------
+
+// The pit's cut over a grid every `step` m across `bounds` (cutBounds' half sizes and margin).
+function gridOver( b, step, visit ) {
+
+	for ( let u = - b.hw - b.margin; u <= b.hw + b.margin + 1e-9; u += step ) for ( let v = - b.hl - b.margin; v <= b.hl + b.margin + 1e-9; v += step ) visit( u, v );
+
+}
+
+test( 'a pit drawn by points: a square digs exactly as the rectangle', () => {
+
+	const square = [ [ - 5, - 3 ], [ 5, - 3 ], [ 5, 3 ], [ - 5, 3 ] ];
+	for ( const extra of [ {}, { method: 'bench' }, { outline: 'floor' }, { method: 'bench', outline: 'floor' } ] ) {
+
+		const base = { width: 10, length: 6, depth: 3, slope: 1, outline: 'top', ...extra };
+		const rect = X.excavationGeometry( X.normaliseExcavation( base ) );
+		const poly = X.excavationGeometry( X.normaliseExcavation( { ...base, points: square } ) );
+		assert.equal( poly.polygon, true );
+		assert.equal( rect.polygon, undefined );
+		const b = X.cutBounds( rect );
+		assert.deepEqual( X.cutBounds( poly ), b, JSON.stringify( extra ) );
+		const [ front, right ] = rect.sides;
+		let compared = 0;
+		for ( const cap of [ 3, 1.3 ] ) {
+
+			gridOver( b, 0.5, ( u, v ) => {
+
+				const r = X.depthAt( rect, u, v, cap );
+				const p = X.depthAt( poly, u, v, cap );
+				// Inside the top of the cut, and out from it square to an edge, the nearest edge is the
+				// rectangle's nearest side. Diagonally out from a corner the rectangle's half-planes
+				// don't give a distance, so there the polygon's slope (round the corner) is only lower.
+				const edgeways = Math.abs( u ) <= right.top + 1e-9 || Math.abs( v ) <= front.top + 1e-9;
+				if ( edgeways ) {
+
+					if ( r === - Infinity || p === - Infinity ) assert.equal( p, r, `${ JSON.stringify( extra ) } at ${ u }, ${ v }` );
+					else assert.ok( Math.abs( p - r ) <= 1e-9, `${ JSON.stringify( extra ) } at ${ u }, ${ v }: ${ p } by points, ${ r } as a rectangle` );
+					compared ++;
+
+				} else assert.ok( p <= r + 1e-9, `${ JSON.stringify( extra ) } at ${ u }, ${ v }: ${ p } by points, deeper than ${ r }` );
+
+			} );
+
+		}
+
+		assert.ok( compared > 500, `${ compared } points` );
+		const a = X.cutVolume( rect );
+		const v = X.cutVolume( poly );
+		assert.ok( Math.abs( v - a ) <= 0.01 * a, `${ JSON.stringify( extra ) }: ${ v } m³ by points, ${ a } m³ as a rectangle` );
+		// The outlines are the rectangle's.
+		const shape = X.outlines( rect );
+		const outline = X.outlines( poly );
+		const box = q => { const xs = q.map( c => c[ 0 ] ), ys = q.map( c => c[ 1 ] ); return { u0: Math.min( ...xs ), u1: Math.max( ...xs ), v0: Math.min( ...ys ), v1: Math.max( ...ys ) }; };
+		for ( const key of [ 'u0', 'u1', 'v0', 'v1' ] ) {
+
+			assert.ok( Math.abs( box( outline.top )[ key ] - shape.top[ key ] ) < 1e-9, `top ${ key }` );
+			if ( shape.floor ) assert.ok( Math.abs( box( outline.floor )[ key ] - shape.floor[ key ] ) < 1e-9, `floor ${ key }` );
+			else assert.equal( outline.floor, null );
+
+		}
+
+	}
+
+} );
+
+test( 'an L-shaped pit: the inside corner is a rounded slope', () => {
+
+	const L = [ [ 0, 0 ], [ 10, 0 ], [ 10, 4 ], [ 4, 4 ], [ 4, 10 ], [ 0, 10 ] ];
+	const geom = X.excavationGeometry( X.normaliseExcavation( { width: 10, length: 10, depth: 3, slope: 1, points: L } ) );
+	// Along the bisector from the inside corner (4, 4) toward (2, 2), the depth only grows, until the
+	// far sides are nearer than the corner (the arms are 4 m wide: their middle is 2 m in).
+	let last = - Infinity;
+	for ( let t = 0; t <= 1.6; t += 0.05 ) {
+
+		const d = X.depthAt( geom, 4 - t / Math.SQRT2, 4 - t / Math.SQRT2, 3 );
+		assert.ok( d >= last - 1e-12, `at ${ t } m: ${ d } after ${ last }` );
+		assert.ok( Math.abs( d - Math.min( 3, t ) ) < 1e-9, `at ${ t } m: ${ d }` );
+		last = d;
+
+	}
+
+	// Rounded: 1 m from the corner, all round the quarter facing it (where neither edge is nearer),
+	// it's 1 m deep.
+	for ( let a = 180; a <= 270; a += 7.5 ) {
+
+		const rad = a * Math.PI / 180;
+		const d = X.depthAt( geom, 4 + Math.cos( rad ), 4 + Math.sin( rad ), 3 );
+		assert.ok( Math.abs( d - 1 ) < 1e-9, `${ a }°: ${ d }` );
+
+	}
+
+	// Cut everywhere inside the top.
+	for ( let u = 0.05; u < 10; u += 0.1 ) for ( let v = 0.05; v < 10; v += 0.1 ) {
+
+		if ( u > 4 && v > 4 ) continue;
+		const d = X.depthAt( geom, u, v, 3 );
+		assert.ok( d > 0 && Number.isFinite( d ), `${ u }, ${ v }: ${ d }` );
+
+	}
+
+	// The rest of the design works on it: no walls, nothing braced, and the numbers are numbers.
+	const params = X.normaliseExcavation( { width: 10, length: 10, depth: 3, slope: 1, points: L } );
+	const design = X.planExcavation( params );
+	assert.equal( design.plan.walls.length, 0 );
+	assert.equal( design.plan.members.length, 0 );
+	assert.ok( design.quantities.volume > 0 );
+	assert.ok( Math.abs( design.quantities.area - 64 ) < 1e-9 );
+	assert.ok( Array.isArray( design.flags ) );
+	const shape = X.outlines( geom );
+	assert.equal( shape.top.length, 6 );
+	assert.ok( Array.isArray( X.cross( geom, 1 ) ) );
+	assert.ok( X.exposedArea( geom ) > 0 );
+	const profile = X.profileAlong( geom, { at: 2 } );
+	assert.ok( profile.some( p => p.depth !== null && p.depth > 1.9 ) );
+	// It starts 3 m out, where the slope climbing past the rim stops.
+	assert.ok( Math.abs( profile[ 0 ].depth + 3 ) < 1e-9 && profile[ 0 ].s === - 3 );
+	// The volume, against a sum over a fine grid.
+	let sum = 0;
+	const step = 0.05;
+	for ( let u = - 3 + step / 2; u < 13; u += step ) for ( let v = - 3 + step / 2; v < 13; v += step ) sum += Math.max( 0, X.depthAt( geom, u, v, 3 ) ) * step * step;
+	assert.ok( Math.abs( X.cutVolume( geom ) - sum ) < 0.01 * sum, `${ X.cutVolume( geom ) } m³, ${ sum } m³ summed` );
+
+} );
+
+test( 'a polygon is a trench by its narrowest width, not the box round it', () => {
+
+	// An L of floor 3 m wide in a 10 m box.
+	const L = [ [ 0, 0 ], [ 10, 0 ], [ 10, 3 ], [ 3, 3 ], [ 3, 10 ], [ 0, 10 ] ];
+	const narrow = X.planExcavation( { width: 10, length: 10, depth: 2, slope: 1, outline: 'floor', points: L } );
+	assert.equal( narrow.quantities.trench, true );
+	const wide = X.planExcavation( { width: 10, length: 10, depth: 2, slope: 1, outline: 'floor', points: L.map( ( [ e, n ] ) => [ e === 3 ? 5 : e, n === 3 ? 5 : n ] ) } );
+	assert.equal( wide.quantities.trench, false );
+
+} );
+
+test( 'points save and load; shoring becomes a vertical cut', () => {
+
+	const points = [ [ 0, 0 ], [ 12, 0 ], [ 12, 5 ], [ 4, 9 ] ];
+	const params = X.normaliseExcavation( { width: 12, length: 9, depth: 2.5, slope: 1.5, points } );
+	assert.deepEqual( params.points, points );
+	const saved = X.saveExcavation( params );
+	assert.deepEqual( saved.points, points );
+	assert.deepEqual( X.normaliseExcavation( JSON.parse( JSON.stringify( saved ) ) ), params );
+	for ( const p of [ { method: 'shore', support: 'sheet-piles' }, { support: 'soldier-piles' }, { method: 'sides', side1: 'secant-piles' } ] ) {
+
+		const shored = X.normaliseExcavation( { width: 12, length: 9, depth: 2.5, slope: 1.5, slopeBy: 'soil', ...p, points } );
+		assert.equal( shored.method, 'slope', JSON.stringify( p ) );
+		assert.equal( shored.slope, 0 );
+		assert.equal( X.slopeOf( shored ), 0 );
+		assert.equal( shored.support, 'none' );
+		assert.deepEqual( X.normaliseExcavation( shored ), shored );
+		assert.equal( X.excavationGeometry( shored ).profile.profile, 'vertical' );
+
+	}
+
+	// Benched stays benched.
+	assert.equal( X.normaliseExcavation( { method: 'bench', points } ).method, 'bench' );
+	// Not points: none saved.
+	const rect = X.saveExcavation( X.normaliseExcavation( { width: 12, length: 9, method: 'shore', support: 'sheet-piles' } ) );
+	assert.ok( ! ( 'points' in rect ) );
+	assert.equal( X.normaliseExcavation( { points: [ [ 0, 0 ], [ 1, 1 ] ] } ).points, null );
+
+} );
