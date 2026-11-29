@@ -50,25 +50,28 @@ Ads are a separate job, done afterwards in another session. `docs/drive-ads-hand
 
 ## Decided: the vehicle line-up
 
-These are the builder's starting list. The logo and licence checks may drop some.
+Final, after the licence and logo checks (all CC BY or the project's own CAD). Dropped for a visible maker's
+mark: boom lift, grader, tandem roller, tandem dump truck, CAT excavator, cargo van, crane truck. Dropped
+because they don't look drivable (boom raised, outriggers down): both big cranes and the boom pump.
 
-| Level | Vehicle |
+| Level | Vehicle (free; the pass unlocks them at once) |
 |---|---|
-| 3 | Mini excavator (`mini-excavator-cad`, own CAD) |
-| 10 | Forklift (`forklift-5000lb`) |
-| 12 | Water truck (`water-truck-4000gal`, own CAD) |
-| 18 | Backhoe (`backhoe-loader-cad`, own CAD) |
-| 25 | Dump truck (`dump-truck-tandem`) |
-| 27 | Box truck (`box-truck-16ft`) |
-| 33 | Fuel truck (`fuel-lube-truck`, own CAD) |
-| 35 | Scissor lift (`scissor-lift-32ft`) |
-| 37 | Grader (`motor-grader`) |
-| 43 | Excavator (`excavator-20t-detailed`) |
-| 46 | Track loader (`compact-track-loader`) |
+| 2 | Sedan (`car-sedan`) |
+| 3 | Mini excavator (`mini-excavator-cad`) |
+| 7 | Forklift (`forklift-5000lb`) |
+| 10 | Water truck (`water-truck-4000gal`) |
+| 12 | Box truck (`box-truck-16ft`) |
+| 14 | Backhoe (`backhoe-loader-cad`) |
+| 18 | Delivery van (`step-van`) |
+| 20 | Flatbed truck (`flatbed-truck-loaded`) |
+| 25 | Track loader (`compact-track-loader`) |
+| 27 | Fuel truck (`fuel-lube-truck`) |
+| 33 | Wheeled excavator (`excavator-wheeled-13t`) |
+| 37 | Container handler (`container-handler-empty`) |
+| 43 | Railcar mover (`railcar-mover`) |
 
 **Pass only:** fire engine (`fire-engine-pumper`), ambulance (`ambulance-type-3`), school bus (`school-bus`),
-crane truck (`crane-truck-50t`), all-terrain crane (`crane-all-terrain`), boom pump (`concrete-boom-pump-38m`),
-boom lift (`boom-lift-40ft`).
+semi truck (`semi-tractor-t800`), big excavator (`excavator-40t`).
 
 ## Left to the builder
 
