@@ -131,6 +131,8 @@ export function sitePages( { when = lastChanged, contact = contactDetails() } = 
 	const placesDate = when( SOURCES.places );
 	const sitemap = sitemapXml( [
 		{ path: '/', date: homeDate },
+		// World Drive Build's own page (drive/build/index.html), the one page of /build/ in search.
+		{ path: '/build/', date: when( [ 'drive/build/index.html' ] ) },
 		...earthPages.map( page => ( { path: page.path, date: placesDate } ) ),
 		...topicPages.map( page => ( { path: page.path, date: when( SOURCES.topics ) } ) ),
 		...legal.map( page => ( { path: page.path, date: when( SOURCES.legal ) } ) ),
@@ -147,7 +149,7 @@ export function sitePages( { when = lastChanged, contact = contactDetails() } = 
 
 // World Drive Build's legal pages (legal.js's buildLegalPages): { path, file (in dist-drive/), html }
 // for /build/terms/ and the rest, with its model credits from public/library/CREDITS.md. They're out
-// of search, like the rest of /build/ while it's on trial, so they're not in the sitemap; and
+// of search, as Build's editor and account are (only /build/ itself is in search and the sitemap); and
 // they're written into dist-drive/build/ by vite.drive.config.js's buildApp, after the dashboard's
 // own build has emptied that folder.
 // sales: whether they offer Build Pro for sale (legal.js's buildSalesOn: the build's BUILD_SALES).
