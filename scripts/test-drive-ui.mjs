@@ -273,6 +273,9 @@ describe( 'World Drive, desktop', () => {
 			'Go-kart', 'Pickup', 'Muscle car', 'Golf cart', 'Tuk-tuk', 'Ice-cream van', 'Lawn tractor', 'Retro wedge', 'Formula racer',
 			'Neon racer', 'Night cruiser', 'Dune buggy', 'Farm truck', 'Police cruiser', 'Hypercar', 'Cyber muscle',
 			'Skid steer', 'Telehandler', 'Concrete mixer', 'Road roller', 'Wheel loader', 'Dump truck', 'Bulldozer', 'Vac truck',
+			'Sedan', 'Mini excavator', 'Forklift', 'Water truck', 'Box truck', 'Backhoe', 'Delivery van', 'Flatbed truck', 'Track loader',
+			'Fuel truck', 'Wheeled excavator', 'Container handler', 'Railcar mover',
+			'Fire engine', 'Ambulance', 'School bus', 'Semi truck', 'Big excavator',
 			'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Lunar rover', 'Flying saucer', 'Rocket dragster',
 		] );
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
@@ -6863,9 +6866,9 @@ async function supporterPage( { me = SIGNED_OUT, signedInAs = ALICE, clientId = 
 
 // (Not the construction rides: only achievements unlock those, never the pass.)
 const locked = page => page.locator( '#globe-ui .vehicle.locked:not( :has( .feat-chip ) )' ).count();
-// What the pass unlocks in the picker, at level 1: thirteen cars (six of them levels' too) and seven
-// rides.
-const LOCKED = 20;
+// What the pass unlocks in the picker, at level 1: thirteen cars (six of them levels' too), eighteen
+// work vehicles (thirteen of them levels' too) and seven rides.
+const LOCKED = 38;
 const sheet = page => page.locator( '#pass .buy-area' );
 
 async function openPass( page ) {

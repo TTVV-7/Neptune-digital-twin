@@ -3803,54 +3803,54 @@ changes. On the track each shows its picture, "Upgrade: Engine II" and what it d
 ### The unlock track
 
 ⭐: a Supporter Pass look or car, which the pass unlocks at once; "levels only": the pass doesn't
-give it. A car is driven from its level on (or with the pass), and is the first of its level's
-rewards.
+give it. A car or a work vehicle is driven from its level on (or with the pass). The work vehicles
+(13 of them, see [The construction rides](#the-construction-rides)) fill the levels between the cars.
 
 | Level | XP | Unlocks |
 | --- | --- | --- |
 | 1 | 0 | Title: Rookie; Steel badge |
-| 2 | 200 | Sunburst paint ⭐ |
-| 3 | 500 | Hearts boost ⭐; **Upgrade: Engine I** |
+| 2 | 200 | Sunburst paint ⭐; **Sedan** ⭐ (work vehicle) |
+| 3 | 500 | Hearts boost ⭐; **Upgrade: Engine I**; **Mini excavator** ⭐ (work vehicle) |
 | 4 | 900 | Title: Joyrider; Red flame ⭐ |
 | 5 | 1,450 | **Golf cart** ⭐; Lime paint ⭐ |
 | 6 | 2,100 | White rims ⭐; **Upgrade: Turbo I** |
-| 7 | 2,900 | Plasma boost ⭐ |
+| 7 | 2,900 | Plasma boost ⭐; **Forklift** ⭐ (work vehicle) |
 | 8 | 3,800 | **Tuk-tuk** ⭐; Title: Drifter |
 | 9 | 4,850 | Racing stripes ⭐; **Upgrade: Air control I** |
-| 10 | 6,050 | Bronze badge; Neon blue underglow ⭐ |
+| 10 | 6,050 | Bronze badge; Neon blue underglow ⭐; **Water truck** ⭐ (work vehicle) |
 | 11 | 7,450 | Teal paint ⭐; **Upgrade: Springs I** |
-| 12 | 9,050 | Title: Street Racer; Frost boost ⭐ |
+| 12 | 9,050 | Title: Street Racer; Frost boost ⭐; **Box truck** ⭐ (work vehicle) |
 | 13 | 10,750 | Pixel boost ⭐ |
-| 14 | 12,650 | Blue flame ⭐ |
+| 14 | 12,650 | Blue flame ⭐; **Backhoe** ⭐ (work vehicle) |
 | 15 | 14,850 | **Ice-cream van** ⭐; Title: Stunt Ace |
 | 16 | 17,250 | Smoke trail ⭐; **Upgrade: Engine II** |
 | 17 | 19,850 | Title: Speedster; Sky blue paint ⭐ |
-| 18 | 22,750 | Electric blue paint ⭐ |
+| 18 | 22,750 | Electric blue paint ⭐; **Delivery van** ⭐ (work vehicle) |
 | 19 | 25,850 | Title: Trickster; Gold flame ⭐ |
-| 20 | 29,250 | Silver badge; Lightning bolts ⭐ |
+| 20 | 29,250 | Silver badge; Lightning bolts ⭐; **Flatbed truck** ⭐ (work vehicle) |
 | 21 | 32,950 | Red rims ⭐; **Upgrade: Turbo II** |
 | 22 | 36,950 | **Lawn tractor** ⭐; Title: Explorer |
 | 23 | 41,250 | Glitter boost ⭐ |
 | 24 | 45,950 | Title: Globetrotter; Satin black rims ⭐ |
-| 25 | 50,950 | Copper paint (levels only); **Upgrade: Air control II** |
+| 25 | 50,950 | Copper paint (levels only); **Upgrade: Air control II**; **Track loader** ⭐ (work vehicle) |
 | 26 | 56,350 | Number decal ⭐ |
-| 27 | 62,150 | Title: Road Warrior; Spooky boost ⭐ |
+| 27 | 62,150 | Title: Road Warrior; Spooky boost ⭐; **Fuel truck** ⭐ (work vehicle) |
 | 28 | 68,350 | Green flame ⭐ |
 | 29 | 74,950 | Title: Sky Pilot; Satin finish ⭐ |
 | 30 | 82,050 | **Retro wedge** ⭐; Gold badge |
 | 31 | 89,550 | Matte finish ⭐ |
 | 32 | 97,550 | Title: Daredevil; Air horn ⭐ |
-| 33 | 106,050 | Title: Trailblazer; Teal flame ⭐ |
+| 33 | 106,050 | Title: Trailblazer; Teal flame ⭐; **Wheeled excavator** ⭐ (work vehicle) |
 | 34 | 115,050 | Violet paint ⭐; **Upgrade: Engine III** |
 | 35 | 124,650 | Mint paint (levels only) |
 | 36 | 134,750 | Title: Pathfinder; Candy apple red paint ⭐ |
-| 37 | 145,450 | Blue rims ⭐; **Upgrade: Turbo III** |
+| 37 | 145,450 | Blue rims ⭐; **Upgrade: Turbo III**; **Container handler** ⭐ (work vehicle) |
 | 38 | 156,750 | Title: Storm Chaser; Neon green underglow ⭐ |
 | 39 | 168,650 | Title: High Flyer; Dragon fire boost ⭐ |
 | 40 | 181,150 | **Formula racer** ⭐; Platinum badge; Purple flame ⭐ |
 | 41 | 194,350 | Title: Thrill Seeker; Camo ⭐; **Upgrade: Air control III** |
 | 42 | 208,250 | Title: Wheel Wizard; Chrome rims ⭐ |
-| 43 | 222,850 | Title: Night Owl; White-hot flame ⭐ |
+| 43 | 222,850 | Title: Night Owl; White-hot flame ⭐; **Railcar mover** ⭐ (work vehicle) |
 | 44 | 238,150 | Title: Road Captain; Gunmetal paint ⭐ |
 | 45 | 254,250 | Plum paint (levels only); **Upgrade: Springs III** |
 | 46 | 271,050 | Title: Cartographer; Pearl finish ⭐ |
@@ -3881,7 +3881,8 @@ first and the fast ones later. They're `ride` rewards in `REWARDS` (`rideLevel`,
 ### What the Supporter Pass gives
 
 Every Garage look at once (the 41 on the track and the 47 that are the pass's alone), the six cars
-on the track and its own eleven rides, **+50% XP**; and still a ⭐ and 30 Earth drives a day
+and 13 work vehicles on the track, five work vehicles of its own (the fire engine, ambulance, school
+bus, semi truck and big excavator) and its own eleven rides, **+50% XP**; and still a ⭐ and 30 Earth drives a day
 ([below](#supporter-pass-buying-it)). Levels' own rewards (titles, badges, the level-only colours)
 come with levels for everyone, supporters too. The ×1.5 is the Worker's: it looks up the pass of the
 account the player is linked to, never anything the page says.
@@ -7889,6 +7890,15 @@ challenge's ghosts (16,777,216 characters).
 
 ## Achievements and rewards
 
+**Icons**: each achievement, each Discovery's kind, each level title and each upgrade has a hi3D
+picture (`src/drive-app/icons.js`, `drive/public/icons/<group>/<id>.webp`, 96 px, under 4 kB each),
+shown round in the circle its emoji or drawing had, which comes back if the picture doesn't load.
+They're made with one style prompt (`exports/icons-src/manifest.json`; the hi3D task ids in
+`tasks.tsv`, `fetch.sh` to download the originals again) and `node scripts/drive-icons.mjs`. A new
+achievement, kind, title or upgrade needs its picture too: the levels test checks there's one for
+each. Discoveries get one picture per kind, never per place: they're real places, and a made-up
+picture of one would be wrong.
+
 Badges for what a player has done, and eight construction rides to drive for some of them: a
 reason to come back after the first minute (a skid steer after 10 km, a telehandler for three days
 in a row, a concrete mixer for a first challenge), and something to show for a challenge placed in
@@ -8091,6 +8101,20 @@ the Sketchfab skid steer (1.2 MB, against the CAD one's 218 kB), the CAD wheel l
 (687 kB and 1.8 MB, their arms out behind) and the tandem rollers (1.2 and 2.3 MB). None needed
 simplifying or compressing again: the library's are already meshopt-compressed with WebP textures,
 the biggest 612 kB, all under the cars' 2 MB limit and a quarter of the pickup's 2.8 MB.
+
+**More of them, with levels and the pass** (November 2026): 18 more library vehicles drive the same
+way (`works.js`, `WORKS_RIDES`), unlocked as the cars are rather than by an achievement. Thirteen come
+with levels (and at once with the pass): the sedan (2), mini excavator (3), forklift (7), water truck
+(10), box truck (12), backhoe (14), delivery van (18), flatbed truck (20), track loader (25), fuel
+truck (27), wheeled excavator (33), container handler (37) and railcar mover (43). Five are the
+pass's alone (`pro: true` in `works.js`): the fire engine, ambulance, school bus, semi truck and big
+excavator, shown on the pass's sheet among its rides. All are CC BY or our own CAD; each was looked at
+in its World Drive picture, and any with a maker's badge or name readable on it was left out (the
+Genie boom and scissor lifts, the 140H grader, the ARP 35 roller, the Volvo dump truck, the CAT
+excavator, the Chevrolet van and the LYNX crane truck), as were the cranes with their booms up and
+the boom pump with its legs down. Their in-game names never name a maker; their credits do, as the
+licence asks. A ride's picture is `rideThumb( id )` (`catalog.js`): `works/` for these, `cars/thumbs/`
+for the cars.
 
 **Handling** (`works.js`): all slower and heavier than the pickup (160 km/h): low top speeds, slow
 away, wide turns, barely thrown up by a hit (`launch` 0.5 to 0.85), squashing and shaking more when

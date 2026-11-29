@@ -1,4 +1,6 @@
 import './levels.css';
+import { putIcon } from './icons.js';
+import { rideThumb } from './catalog.js';
 import { BOOSTS } from './boosts.js';
 import { LEVEL_MAX, LEVEL_XP, REWARDS, TITLES, UPGRADES, badgeOf, nextReward, rewardsAt } from './levels.js';
 import { DECALS, FINISHES, FLAMES, GLOWS, HORNS, RIMS, SWATCHES, TRAILS } from './paint.js';
@@ -384,9 +386,10 @@ export function icon( reward ) {
 
 	const holder = element( 'span', 'icon' );
 	holder.setAttribute( 'aria-hidden', 'true' );
-	if ( reward.kind === 'title' ) holder.innerHTML = ICONS.title;
-	else if ( reward.kind === 'upgrade' ) holder.innerHTML = ICONS[ reward.part ] ?? '';
-	else if ( reward.kind === 'ride' ) holder.append( Object.assign( document.createElement( 'img' ), { className: 'ride-thumb', src: new URL( `cars/thumbs/${ reward.id }.webp`, document.baseURI ).href, alt: '', loading: 'lazy' } ) );
+	// A title's and an upgrade's: its hi3D icon (icons.js), or its drawing if that won't load.
+	if ( reward.kind === 'title' ) putIcon( holder, 'titles', reward.id, ICONS.title, { html: true } );
+	else if ( reward.kind === 'upgrade' ) putIcon( holder, 'upgrades', reward.part, ICONS[ reward.part ] ?? '', { html: true } );
+	else if ( reward.kind === 'ride' ) holder.append( Object.assign( document.createElement( 'img' ), { className: 'ride-thumb', src: new URL( rideThumb( reward.id ), document.baseURI ).href, alt: '', loading: 'lazy' } ) );
 	else if ( reward.kind === 'badge' ) {
 
 		const mark = element( 'span', 'level-badge tiny' );

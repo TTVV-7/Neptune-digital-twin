@@ -288,7 +288,7 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 			const picture = vehicle.thumb
 				? Object.assign( document.createElement( 'img' ), { alt: '', loading: 'lazy' } )
 				: vehicle.icon ? Object.assign( document.createElement( 'span' ), { className: 'ride-icon', innerHTML: vehicle.icon } ) : kartIcon();
-			if ( vehicle.thumb && vehicle.feat && nearby ) {
+			if ( vehicle.thumb && vehicle.works && nearby ) {
 
 				picture.dataset.src = vehicle.thumb;
 				nearby.observe( picture );

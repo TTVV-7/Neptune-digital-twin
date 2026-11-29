@@ -92,7 +92,9 @@ try {
 			} );
 			for ( const corner of corners ) centre.add( corner );
 			centre.divideScalar( corners.length );
-			const radius = Math.max( ...corners.map( corner => corner.distanceTo( centre ) ) );
+			// (A loop, not Math.max( ...corners ): a big model has more corners than a call can take.)
+			let radius = 0;
+			for ( const corner of corners ) radius = Math.max( radius, corner.distanceTo( centre ) );
 			const camera = new worldCamera.constructor( 28, size[ 0 ] / size[ 1 ], 0.05, 500 );
 			const fit = radius / Math.sin( 14 * Math.PI / 180 ) * 0.82;
 			camera.position.set( ...view ).normalize().multiplyScalar( fit ).add( centre );

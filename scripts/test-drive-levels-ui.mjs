@@ -34,6 +34,7 @@ import { shownTo } from '../src/drive-app/achievement-rules.js';
 // The grid's count out of for a player without the retired Daily winner (shownTo).
 const SHOWN = shownTo( new Set() ).length;
 import { WORKS_RIDES } from '../src/drive-app/catalog.js';
+import { RIDE_FEATS } from '../src/drive-app/achievement-rules.js';
 import { WORKS } from '../src/drive-app/works.js';
 import { makeVisit } from '../worker/drive/visits.js';
 import { startVite, startWorker } from './worker-harness.mjs';
@@ -240,9 +241,10 @@ describe( 'World Drive levels in the page', () => {
 		const card = page.locator( '#level-up' );
 		await card.waitFor();
 		assert.equal( await card.locator( '.heading' ).textContent(), 'Level 2!' );
-		// Its reward, the Sunburst paint, a way to the Garage that says so.
-		assert.deepEqual( await card.locator( 'button.reward' ).allTextContents(), rewardsAt( 2 ).map( r => r.name ) );
-		assert.equal( await card.locator( 'button.reward' ).getAttribute( 'aria-label' ), 'Try Sunburst paint on in the Garage' );
+		// Its rewards, the Sunburst paint and the sedan, each a way to the Garage that says so.
+		assert.deepEqual( await card.locator( 'button.reward' ).allTextContents(), rewardsAt( 2 ).map( r => `${ r.kind === 'ride' ? 'Ride:' : '' }${ r.name }` ) );
+		assert.equal( await card.locator( 'button.reward' ).first().getAttribute( 'aria-label' ), 'Try Sunburst paint on in the Garage' );
+		assert.equal( await card.locator( 'button.reward.ride' ).getAttribute( 'aria-label' ), 'See the sedan in the Garage' );
 		assert.ok( await card.locator( '.nickname' ).isVisible(), 'no "Pick a nickname"' );
 		await shot( page, 'levels-1-level-up' );
 		await card.locator( 'button.reward', { hasText: 'Sunburst paint' } ).click();
@@ -306,7 +308,7 @@ describe( 'World Drive levels in the page', () => {
 		await levelUp( 9, 10 );
 		await card.waitFor();
 		assert.equal( await card.locator( '.heading' ).textContent(), 'Level 10!' );
-		assert.deepEqual( await card.locator( '.reward' ).allTextContents(), [ '10Bronze badge', 'Neon blue underglow' ] );
+		assert.deepEqual( await card.locator( '.reward' ).allTextContents(), [ '10Bronze badge', 'Neon blue underglow', 'Ride:Water truck' ] );
 		// (Once it's come in: it springs a little past its size on the way.)
 		await card.locator( '.level-card' ).evaluate( el => Promise.all( el.getAnimations().map( a => a.finished ) ) );
 		const reward = await card.locator( '.unlocked .level-badge' ).boundingBox();
@@ -400,12 +402,17 @@ describe( 'World Drive levels in the page', () => {
 		assert.equal( await track.locator( 'li' ).count(), 50 );
 		assert.equal( await track.locator( 'li.done' ).count(), level );
 		assert.equal( await track.locator( 'li.next' ).getAttribute( 'data-level' ), String( level + 1 ) );
-		assert.deepEqual( await track.locator( 'li[data-level="7"] .reward' ).allTextContents(), [ 'Plasma boostor ⭐ Pass' ] );
+		assert.deepEqual( await track.locator( 'li[data-level="7"] .reward' ).allTextContents(), [ 'Plasma boostor ⭐ Pass', 'Ride:Forkliftor ⭐ Pass' ] );
+		// A work vehicle's picture is its own (works/), not a car's.
+		assert.match( await track.locator( 'li[data-level="7"] .reward.ride img' ).getAttribute( 'src' ), /\/works\/forklift-5000lb\.webp$/ );
 		assert.deepEqual( await track.locator( 'li[data-level="4"] .reward' ).allTextContents(), [ 'Title:Joyrider', 'Red flameor ⭐ Pass' ] );
+		// A title's and an upgrade's pictures are their hi3D icons.
+		assert.match( await track.locator( 'li[data-level="4"] .reward.title .icon img' ).getAttribute( 'src' ), /\/icons\/titles\/joyrider\.webp$/ );
+		assert.match( await track.locator( 'li[data-level="3"] .reward.upgrade .icon img' ).getAttribute( 'src' ), /\/icons\/upgrades\/engine\.webp$/ );
 		// Each level's XP on one line.
 		const xp = await track.locator( 'li[data-level="30"] .level-head .xp' ).boundingBox();
 		assert.ok( xp.height < 16, `${ xp.height }` );
-		assert.deepEqual( await track.locator( 'li[data-level="25"] .reward' ).allTextContents(), [ 'Copper paintLevels only', 'Upgrade:Air control IISpin and flip faster in the air' ] );
+		assert.deepEqual( await track.locator( 'li[data-level="25"] .reward' ).allTextContents(), [ 'Copper paintLevels only', 'Upgrade:Air control IISpin and flip faster in the air', 'Ride:Track loaderor ⭐ Pass' ] );
 		assert.equal( await track.locator( 'li[data-level="50"] .level-head .level-badge' ).getAttribute( 'data-frame' ), 'legend' );
 		await shot( page, 'levels-5-track' );
 		await track.locator( '.close' ).click();
@@ -644,8 +651,8 @@ describe( 'World Drive levels with the Supporter Pass', () => {
 			await page.locator( '#globe-ui .profile .track-open' ).click();
 			const track = page.locator( '#track' );
 			await track.waitFor();
-			assert.deepEqual( await track.locator( 'li[data-level="2"] .reward' ).allTextContents(), [ 'Sunburst paint✓ Pass' ] );
-			assert.deepEqual( await track.locator( 'li[data-level="25"] .reward' ).allTextContents(), [ 'Copper paintLevels only', 'Upgrade:Air control IISpin and flip faster in the air' ] );
+			assert.deepEqual( await track.locator( 'li[data-level="2"] .reward' ).allTextContents(), [ 'Sunburst paint✓ Pass', 'Ride:Sedan✓ Pass' ] );
+			assert.deepEqual( await track.locator( 'li[data-level="25"] .reward' ).allTextContents(), [ 'Copper paintLevels only', 'Upgrade:Air control IISpin and flip faster in the air', 'Ride:Track loader✓ Pass' ] );
 			await shot( page, 'levels-pass-track' );
 			await track.locator( '.close' ).click();
 			// The first answer says the Worker counts it ×1.5.
@@ -658,7 +665,7 @@ describe( 'World Drive levels with the Supporter Pass', () => {
 			await card.waitFor();
 			assert.equal( await card.locator( '.heading' ).textContent(), 'Level 2!' );
 			assert.equal( await card.locator( '.unlocked' ).isVisible(), false );
-			assert.equal( await card.locator( '.had' ).textContent(), 'Already yours with the pass: Sunburst paint' );
+			assert.equal( await card.locator( '.had' ).textContent(), 'Already yours with the pass: Sunburst paint, Sedan' );
 			// One that brings a title and an upgrade too: those are news (an upgrade is the levels' alone).
 			await page.evaluate( event => {
 
@@ -668,7 +675,7 @@ describe( 'World Drive levels with the Supporter Pass', () => {
 			}, { level: 4, from: 2, rewards: rewardsBetween( 2, 4 ), nickname: false } );
 			assert.deepEqual( await card.locator( '.reward' ).allTextContents(), [ 'Upgrade:Engine I', 'Title:Joyrider' ] );
 			assert.equal( await card.locator( '.reward.upgrade' ).getAttribute( 'title' ), 'Faster top speed and acceleration, on every ride (not in challenges)' );
-			assert.equal( await card.locator( '.had' ).textContent(), 'Already yours with the pass: Hearts boost, Red flame' );
+			assert.equal( await card.locator( '.had' ).textContent(), 'Already yours with the pass: Hearts boost, Mini excavator and 1 more' );
 			await page.waitForTimeout( 600 );
 			await shot( page, 'levels-pass-level-up' );
 			await page.evaluate( () => window.drive.profile.hideLevelUp() );
@@ -784,13 +791,54 @@ describe( 'World Drive levels: the cars they bring', () => {
 
 	} );
 
+	test( 'the work vehicles: a level\'s locked till then, the pass\'s only with it, each with its picture, and on the pass\'s sheet', async () => {
+
+		const page = await at( LEVEL_XP[ 3 ] );
+		try {
+
+			assert.equal( ( await shown( page ) ).level, 3 );
+			const mini = page.locator( '#globe-ui .vehicles .vehicle[data-id="mini-excavator-cad"]' );
+			const fork = page.locator( '#globe-ui .vehicles .vehicle[data-id="forklift-5000lb"]' );
+			const fire = page.locator( '#globe-ui .vehicles .vehicle[data-id="fire-engine-pumper"]' );
+			assert.equal( await mini.evaluate( b => b.classList.contains( 'locked' ) ), false );
+			assert.equal( await fork.evaluate( b => b.classList.contains( 'locked' ) ), true );
+			assert.equal( await fork.locator( '.level-chip' ).textContent(), 'Lv 7 · or Pass' );
+			assert.equal( await fire.evaluate( b => b.classList.contains( 'locked' ) ), true );
+			// (A pass ride wears the pass's badge, as the pass's cars do.)
+			assert.equal( await fire.locator( '.pro-badge' ).textContent(), '⭐ Supporter Pass' );
+			// Pictures only once scrolled near, as the other construction rides'.
+			assert.equal( await fire.locator( 'img' ).getAttribute( 'src' ), null );
+			await fire.scrollIntoViewIfNeeded();
+			await page.waitForFunction( () => /\/works\/fire-engine-pumper\.webp$/.test( document.querySelector( '#globe-ui .vehicles .vehicle[data-id="fire-engine-pumper"] img' ).getAttribute( 'src' ) ?? '' ), null, { timeout: 10000 } );
+			// Picked, a pass one opens the pass's sheet, which shows it among its rides.
+			await fire.click();
+			await page.locator( '#pass' ).waitFor();
+			const icon = page.locator( '#pass .ride-icon[aria-label="Fire engine"] img' );
+			assert.match( await icon.getAttribute( 'src' ), /\/works\/fire-engine-pumper\.webp$/ );
+			assert.match( await page.locator( '#pass .rides > span' ).textContent(), /eighteen work vehicles and seven built rides/ );
+			await page.locator( '#pass .close' ).click();
+			await page.context().close();
+
+			const pass = await at( 0, '?pro=1' );
+			for ( const id of [ 'forklift-5000lb', 'fire-engine-pumper', 'railcar-mover' ] ) assert.equal( await pass.locator( `#globe-ui .vehicles .vehicle[data-id="${ id }"]` ).evaluate( b => b.classList.contains( 'locked' ) ), false, id );
+			await pass.context().close();
+
+		} catch ( error ) {
+
+			await page.context().close().catch( () => {} );
+			throw error;
+
+		}
+
+	} );
+
 	test( 'with the pass, every car at once; at the top level, the pass\'s own still not', async () => {
 
 		const pass = await at( 0, '?pro=1' );
 		try {
 
-			// (All but the construction rides, which only achievements unlock.)
-			assert.deepEqual( await pass.locator( '#globe-ui .vehicle.locked' ).evaluateAll( cards => cards.map( card => card.dataset.id ) ), WORKS_RIDES );
+			// (All but the construction rides only achievements unlock.)
+			assert.deepEqual( await pass.locator( '#globe-ui .vehicle.locked' ).evaluateAll( cards => cards.map( card => card.dataset.id ) ), WORKS_RIDES.filter( id => RIDE_FEATS[ id ] ) );
 			assert.equal( await pass.locator( '#globe-ui .vehicle .level-chip:not(.feat-chip):visible' ).count(), 0 );
 			await card( pass, 'Formula racer' ).click();
 			assert.equal( await pass.locator( '#globe-ui .vehicle.picked b' ).textContent(), 'Formula racer' );
@@ -990,10 +1038,17 @@ describe( 'World Drive achievements in the page', () => {
 			await garage.locator( '.done' ).click();
 			// The grid, from the profile card: three earned with their date, the rest with how far.
 			assert.equal( await page.locator( '#globe-ui .profile .achievements-open .feat-count' ).textContent(), `3 / ${ SHOWN }` );
+			// (One icon that won't load: its emoji stands in.)
+			await page.route( '**/icons/achievements/km-100.webp', route => route.fulfill( { status: 404 } ) );
 			await page.locator( '#globe-ui .profile .achievements-open' ).click();
 			const grid = page.locator( '#achievements' );
 			await grid.waitFor();
 			await page.waitForFunction( () => document.querySelector( '#achievements .feat[data-id="km-10"] .state' )?.textContent.startsWith( 'Earned ' ), null, { timeout: 10000 } );
+			// Each achievement's own hi3D icon (icons.js).
+			assert.match( await grid.locator( '.feat[data-id="km-10"] .icon img' ).getAttribute( 'src' ), /\/icons\/achievements\/km-10\.webp$/ );
+			assert.ok( await grid.locator( '.feat[data-id="km-10"] .icon img' ).evaluate( img => img.complete && img.naturalWidth === 96 ), 'the icon loads' );
+			await page.waitForFunction( () => document.querySelector( '#achievements .feat[data-id="km-100"] .icon' )?.textContent === '🛣️', null, { timeout: 10000 } );
+			assert.equal( await grid.locator( '.feat[data-id="km-100"] .icon img' ).count(), 0 );
 			const date = new Date().toLocaleDateString( 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' } );
 			for ( const id of [ 'first-drive', 'km-10', 'moon-1' ] ) assert.equal( await grid.locator( `.feat[data-id="${ id }"] .state` ).textContent(), `Earned ${ date }`, id );
 			assert.deepEqual( await grid.locator( '.feat.earned' ).evaluateAll( items => items.map( item => item.dataset.id ) ), [ 'first-drive', 'km-10', 'moon-1' ] );
@@ -1271,8 +1326,9 @@ describe( 'World Drive achievements in the page', () => {
 
 	test( 'each construction ride, unlocked: loads only when picked, stands on the ground, drives, the tracked ones turning on the spot; what each downloads and costs a frame', async () => {
 
-		// Every achievement, on this computer only (feats.js's ?feats=all): the page's locks alone.
-		const page = await levelsPage( { query: '?feats=all', viewport: PHONE, touch: true } );
+		// Every achievement and the pass, on this computer only (feats.js's ?feats=all, pro.js's ?pro=1):
+		// the page's locks alone, so the level's and the pass's work vehicles are open too.
+		const page = await levelsPage( { query: '?feats=all&pro=1', viewport: PHONE, touch: true } );
 		try {
 
 			const fetched = new Map();
@@ -1376,8 +1432,8 @@ describe( 'World Drive achievements in the page', () => {
 				assert.ok( Math.abs( r.gap ) <= 0.05 && r.grounded, `${ id } isn't on the ground: ${ JSON.stringify( r ) }` );
 				// It drives: away from a standstill, no faster than its top speed, slower than the pickup's.
 				assert.ok( r.moved > 1 && r.speed <= work.drive.topSpeed + 1 && work.drive.topSpeed < 160, `${ id }: ${ JSON.stringify( r ) }` );
-				// Loaded when picked, once, and no bigger than a car may be.
-				assert.ok( r.bytes > 50000 && r.bytes < 1000000, `${ id }: ${ r.bytes } bytes` );
+				// Loaded when picked, once, and no bigger than a car may be (2 MB).
+				assert.ok( r.bytes > 50000 && r.bytes < 2000000, `${ id }: ${ r.bytes } bytes` );
 				// Tracks or skid-steering turn it on the spot; wheels don't.
 				if ( work.drive.handling.pivot ) assert.ok( r.turned > 20, `${ id } turned ${ r.turned }°` );
 				else assert.ok( r.turned < 2, `${ id } turned ${ r.turned }° standing` );

@@ -1,4 +1,5 @@
 import './achievements.css';
+import { putIcon } from './icons.js';
 import { COUNTS, shownTo, findCounts, progressLine, ridesOf } from './achievement-rules.js';
 import { postAchievements } from './api.js';
 import { getFeats, onFeatsChange, setFeats } from './feats.js';
@@ -136,7 +137,7 @@ function render() {
 		const item = element( 'li', `feat ${ earned ? 'earned' : 'locked' }` );
 		item.dataset.id = feat.id;
 		item.dataset.checked = COUNTS[ feat.count ];
-		const icon = element( 'span', 'icon', ICONS[ feat.count ] ?? '🏅' );
+		const icon = putIcon( element( 'span', 'icon' ), 'achievements', feat.id, ICONS[ feat.count ] ?? '🏅' );
 		icon.setAttribute( 'aria-hidden', 'true' );
 		const body = element( 'div', 'body' );
 		body.append( element( 'b', 'name', feat.name ), element( 'span', 'goal small', feat.goal ) );

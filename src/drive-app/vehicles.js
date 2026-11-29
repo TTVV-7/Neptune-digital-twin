@@ -72,7 +72,10 @@ export async function loadVehicles() {
 		thumb: new URL( `works/${ work.id }.webp`, document.baseURI ).href,
 		credit: item.source ?? null,
 		topSpeed: work.drive.topSpeed,
-		feat: RIDE_FEATS[ work.id ].feat,
+		// An achievement's (the first eight), else a level's or the pass's, as the cars are (rideLocked).
+		feat: RIDE_FEATS[ work.id ]?.feat ?? null,
+		pro: !! work.pro,
+		works: true,
 		item: { ...item, drive: work.drive },
 	} ) );
 	const built = ride => ( { ...ride, thumb: null, credit: null, topSpeed: ride.drive.topSpeed, item: ride } );

@@ -850,3 +850,10 @@ dialog#leaderboard .lvl {
 	color: var( --accent );
 	white-space: nowrap;
 }
+
+/* A title's or an upgrade's hi3D icon (icons.js), round in its little square. */
+.reward .icon .hi-icon {
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+}
