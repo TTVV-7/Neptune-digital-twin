@@ -241,9 +241,10 @@ describe( 'World Drive levels in the page', () => {
 		const card = page.locator( '#level-up' );
 		await card.waitFor();
 		assert.equal( await card.locator( '.heading' ).textContent(), 'Level 2!' );
-		// Its reward, the Sunburst paint, a way to the Garage that says so.
-		assert.deepEqual( await card.locator( 'button.reward' ).allTextContents(), rewardsAt( 2 ).map( r => r.name ) );
-		assert.equal( await card.locator( 'button.reward' ).getAttribute( 'aria-label' ), 'Try Sunburst paint on in the Garage' );
+		// Its rewards, the Sunburst paint and the sedan, each a way to the Garage that says so.
+		assert.deepEqual( await card.locator( 'button.reward' ).allTextContents(), rewardsAt( 2 ).map( r => `${ r.kind === 'ride' ? 'Ride:' : '' }${ r.name }` ) );
+		assert.equal( await card.locator( 'button.reward' ).first().getAttribute( 'aria-label' ), 'Try Sunburst paint on in the Garage' );
+		assert.equal( await card.locator( 'button.reward.ride' ).getAttribute( 'aria-label' ), 'See the sedan in the Garage' );
 		assert.ok( await card.locator( '.nickname' ).isVisible(), 'no "Pick a nickname"' );
 		await shot( page, 'levels-1-level-up' );
 		await card.locator( 'button.reward', { hasText: 'Sunburst paint' } ).click();
@@ -307,7 +308,7 @@ describe( 'World Drive levels in the page', () => {
 		await levelUp( 9, 10 );
 		await card.waitFor();
 		assert.equal( await card.locator( '.heading' ).textContent(), 'Level 10!' );
-		assert.deepEqual( await card.locator( '.reward' ).allTextContents(), [ '10Bronze badge', 'Neon blue underglow' ] );
+		assert.deepEqual( await card.locator( '.reward' ).allTextContents(), [ '10Bronze badge', 'Neon blue underglow', 'Ride:Water truck' ] );
 		// (Once it's come in: it springs a little past its size on the way.)
 		await card.locator( '.level-card' ).evaluate( el => Promise.all( el.getAnimations().map( a => a.finished ) ) );
 		const reward = await card.locator( '.unlocked .level-badge' ).boundingBox();
@@ -411,7 +412,7 @@ describe( 'World Drive levels in the page', () => {
 		// Each level's XP on one line.
 		const xp = await track.locator( 'li[data-level="30"] .level-head .xp' ).boundingBox();
 		assert.ok( xp.height < 16, `${ xp.height }` );
-		assert.deepEqual( await track.locator( 'li[data-level="25"] .reward' ).allTextContents(), [ 'Copper paintLevels only', 'Upgrade:Air control IISpin and flip faster in the air' ] );
+		assert.deepEqual( await track.locator( 'li[data-level="25"] .reward' ).allTextContents(), [ 'Copper paintLevels only', 'Upgrade:Air control IISpin and flip faster in the air', 'Ride:Track loaderor ⭐ Pass' ] );
 		assert.equal( await track.locator( 'li[data-level="50"] .level-head .level-badge' ).getAttribute( 'data-frame' ), 'legend' );
 		await shot( page, 'levels-5-track' );
 		await track.locator( '.close' ).click();
@@ -651,7 +652,7 @@ describe( 'World Drive levels with the Supporter Pass', () => {
 			const track = page.locator( '#track' );
 			await track.waitFor();
 			assert.deepEqual( await track.locator( 'li[data-level="2"] .reward' ).allTextContents(), [ 'Sunburst paint✓ Pass', 'Ride:Sedan✓ Pass' ] );
-			assert.deepEqual( await track.locator( 'li[data-level="25"] .reward' ).allTextContents(), [ 'Copper paintLevels only', 'Upgrade:Air control IISpin and flip faster in the air' ] );
+			assert.deepEqual( await track.locator( 'li[data-level="25"] .reward' ).allTextContents(), [ 'Copper paintLevels only', 'Upgrade:Air control IISpin and flip faster in the air', 'Ride:Track loader✓ Pass' ] );
 			await shot( page, 'levels-pass-track' );
 			await track.locator( '.close' ).click();
 			// The first answer says the Worker counts it ×1.5.
@@ -814,7 +815,7 @@ describe( 'World Drive levels: the cars they bring', () => {
 			await page.locator( '#pass' ).waitFor();
 			const icon = page.locator( '#pass .ride-icon[aria-label="Fire engine"] img' );
 			assert.match( await icon.getAttribute( 'src' ), /\/works\/fire-engine-pumper\.webp$/ );
-			assert.match( await page.locator( '#pass .rides span' ).textContent(), /eighteen work vehicles \(five only with the pass\)/ );
+			assert.match( await page.locator( '#pass .rides > span' ).textContent(), /eighteen work vehicles \(five only with the pass\)/ );
 			await page.locator( '#pass .close' ).click();
 			await page.context().close();
 
