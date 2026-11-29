@@ -39,6 +39,10 @@ import {
 	addTallies, checkTallies, claimTallies, crossed, countsOf, hasTallies, mergeTallies, progressLine, readTallies, rideFeat,
 } from '../src/drive-app/achievement-rules.js';
 import { LIBRARY_VEHICLES, WORKS_RIDES } from '../src/drive-app/catalog.js';
+import { WORKS } from '../src/drive-app/works.js';
+import { checkVehicle } from '../src/drive-app/live-protocol.js';
+import { RIDE_IDS } from '../src/drive-app/achievement-rules.js';
+import { VEHICLES as SCORE_VEHICLES } from '../worker/drive/scores.js';
 import { FINDS_ON, FIND_IDS } from '../src/drive-app/finds-data.js';
 import { findsRate } from '../worker/drive/progress.js';
 
@@ -91,6 +95,39 @@ function simulate( levels, { minutes = 30, perMinute = { km: 1.2, air: 4, drifts
 // --- the curve and the track, as written ---------------------------------------------------------
 
 describe( 'Levels: the curve and the unlock track', () => {
+
+	test( 'the new works rides: each a level reward or a pass ride, never both, never an achievement', () => {
+
+		const LEVELS = {
+			'car-sedan': 2, 'mini-excavator-cad': 3, 'forklift-5000lb': 7, 'water-truck-4000gal': 10, 'box-truck-16ft': 12,
+			'backhoe-loader-cad': 14, 'step-van': 18, 'flatbed-truck-loaded': 20, 'compact-track-loader': 25, 'fuel-lube-truck': 27,
+			'excavator-wheeled-13t': 33, 'container-handler-empty': 37, 'railcar-mover': 43,
+		};
+		const PASS = [ 'fire-engine-pumper', 'ambulance-type-3', 'school-bus', 'semi-tractor-t800', 'excavator-40t' ];
+		for ( const [ id, level ] of Object.entries( LEVELS ) ) assert.equal( rideLevel( id ), level, id );
+		for ( const id of [ ...Object.keys( LEVELS ), ...PASS ] ) {
+
+			assert.ok( WORKS_RIDES.includes( id ), id );
+			const work = WORKS.find( w => w.id === id );
+			assert.ok( work, id );
+			assert.equal( !! work.pro, PASS.includes( id ), id );
+			assert.equal( RIDE_FEATS[ id ], undefined, id );
+			assert.ok( RIDE_IDS.has( id ) && checkVehicle( id ) === id && SCORE_VEHICLES.has( id ), id );
+			// No maker's name in what the game calls it.
+			assert.doesNotMatch( work.name, /CAT|Caterpillar|Volvo|Kenworth|Genie|JCB|Chevrolet|Ford|Yanmar/i, id );
+
+		}
+
+		// Every works ride is one of: an achievement's, a level's, or the pass's.
+		for ( const id of WORKS_RIDES ) assert.equal( [ !! RIDE_FEATS[ id ], rideLevel( id ) !== null, !! WORKS.find( w => w.id === id )?.pro ].filter( Boolean ).length, 1, id );
+		// Locked as the cars are: a level's until that level or the pass; the pass's only with it.
+		assert.equal( rideLocked( { id: 'mini-excavator-cad' }, { pro: false, level: 2 } ), true );
+		assert.equal( rideLocked( { id: 'mini-excavator-cad' }, { pro: false, level: 3 } ), false );
+		assert.equal( rideLocked( { id: 'mini-excavator-cad' }, { pro: true, level: 1 } ), false );
+		assert.equal( rideLocked( { id: 'fire-engine-pumper', pro: true }, { pro: false, level: 50 } ), true );
+		assert.equal( rideLocked( { id: 'fire-engine-pumper', pro: true }, { pro: true, level: 1 } ), false );
+
+	} );
 
 	test( 'the curve: 50 levels, quick at first, a long way to the top', () => {
 
@@ -154,7 +191,7 @@ describe( 'Levels: the curve and the unlock track', () => {
 		assert.equal( titleOf( 3, 'drifter' ).id, 'rookie' );
 		assert.equal( titleOf( 9, '' ).id, 'drifter' );
 		assert.equal( titleOf( 9, 'joyrider' ).id, 'joyrider' );
-		assert.deepEqual( rewardsBetween( 1, 3 ).map( r => r.id ), [ 'sunburst', 'hearts', 'engine-1' ] );
+		assert.deepEqual( rewardsBetween( 1, 3 ).map( r => r.id ), [ 'sunburst', 'car-sedan', 'hearts', 'engine-1', 'mini-excavator-cad' ] );
 		// What's next: for a supporter, whose pass has the track's pass looks, the next that's new.
 		assert.equal( nextReward( 1 ).id, 'sunburst' );
 		// (The upgrades are the levels' alone: Engine I at 3 is new for a supporter too.)
@@ -225,7 +262,10 @@ describe( 'Levels: the curve and the unlock track', () => {
 		// Six cars, from the golf cart at 5 to the formula racer at 40, each a car World Drive has and
 		// the leaderboard takes, with the pass too; never the pass's own (its first nine rides and
 		// its showpieces), and nothing else named after a ride.
-		assert.deepEqual( RIDES.map( r => [ r.level, r.id ] ), [ [ 5, 'golf-cart' ], [ 8, 'tuk-tuk' ], [ 15, 'ice-cream-van' ], [ 22, 'lawn-tractor' ], [ 30, 'retro-wedge' ], [ 40, 'formula-racer' ] ] );
+		const CAR_RIDES = RIDES.filter( r => DRIVE_CARS.includes( r.id ) );
+		assert.deepEqual( CAR_RIDES.map( r => [ r.level, r.id ] ), [ [ 5, 'golf-cart' ], [ 8, 'tuk-tuk' ], [ 15, 'ice-cream-van' ], [ 22, 'lawn-tractor' ], [ 30, 'retro-wedge' ], [ 40, 'formula-racer' ] ] );
+		// The rest are work vehicles (works.js), never an achievement's nor the pass's alone.
+		for ( const r of RIDES.filter( r => ! DRIVE_CARS.includes( r.id ) ) ) assert.ok( WORKS_RIDES.includes( r.id ) && ! RIDE_FEATS[ r.id ] && ! WORKS.find( w => w.id === r.id ).pro, r.id );
 		const passOnly = new Set( [ ...PASS_RIDES, ...CARS.filter( car => car.pro ).map( car => car.id ) ] );
 		const rides = new Set( [ ...PASS_RIDES, ...DRIVE_CARS ] );
 		for ( const reward of REWARDS ) {
@@ -234,8 +274,8 @@ describe( 'Levels: the curve and the unlock track', () => {
 			if ( reward.kind !== 'ride' ) assert.ok( ! rides.has( reward.id ), reward.id );
 			else {
 
-				assert.ok( DRIVE_CARS.includes( reward.id ) && ! passOnly.has( reward.id ), reward.id );
-				assert.equal( CARS.find( car => car.id === reward.id ).name, reward.name );
+				assert.ok( ( DRIVE_CARS.includes( reward.id ) || WORKS_RIDES.includes( reward.id ) ) && ! passOnly.has( reward.id ), reward.id );
+				assert.equal( ( CARS.find( car => car.id === reward.id ) ?? WORKS.find( work => work.id === reward.id ) ).name, reward.name );
 				assert.equal( reward.pass, true, reward.id );
 
 			}
@@ -243,8 +283,8 @@ describe( 'Levels: the curve and the unlock track', () => {
 		}
 
 		// Spread out: the first in a first session (level 5), then none within three levels of the last.
-		const gaps = RIDES.map( ( r, i ) => r.level - ( RIDES[ i - 1 ]?.level ?? 0 ) );
-		assert.ok( RIDES[ 0 ].level === 5 && gaps.every( gap => gap >= 3 ), JSON.stringify( gaps ) );
+		const gaps = CAR_RIDES.map( ( r, i ) => r.level - ( CAR_RIDES[ i - 1 ]?.level ?? 0 ) );
+		assert.ok( CAR_RIDES[ 0 ].level === 5 && gaps.every( gap => gap >= 3 ), JSON.stringify( gaps ) );
 
 	} );
 
@@ -275,7 +315,7 @@ describe( 'Levels: the curve and the unlock track', () => {
 		}
 
 		// Every level's car, at its level and the one before.
-		for ( const reward of RIDES ) {
+		for ( const reward of RIDES.filter( r => DRIVE_CARS.includes( r.id ) ) ) {
 
 			const car = CARS.find( c => c.id === reward.id );
 			assert.equal( rideLocked( car, { level: reward.level - 1 } ), true, reward.id );
@@ -1112,7 +1152,7 @@ describe( 'Levels: the Worker', () => {
 
 		const cy = await player();
 		// (One a SCORE_GAP apart: a score refused for its ride takes the gap as any other.)
-		for ( const [ i, vehicle ] of WORKS_RIDES.entries() ) {
+		for ( const [ i, vehicle ] of Object.keys( RIDE_FEATS ).entries() ) {
 
 			const res = await scoreIn( cy, vehicle, cy.at + 6 * MINUTE + i * 11 * SECOND );
 			assert.deepEqual( [ res.status, res.json.reason, res.json.unlock ], [ 403, 'ride', RIDE_FEATS[ vehicle ].unlock ], vehicle );
@@ -1125,6 +1165,9 @@ describe( 'Levels: the Worker', () => {
 		assert.equal( ( await scoreIn( cy, 'wheel-loader', cy.at + 11 * MINUTE ) ).status, 403 );
 		// Any other ride as before.
 		assert.equal( ( await scoreIn( cy, 'go-kart', cy.at + 12 * MINUTE ) ).status, 200 );
+		// A works ride a level or the pass unlocks, not an achievement: taken as a car is.
+		assert.equal( ( await scoreIn( cy, 'mini-excavator-cad', cy.at + 13 * MINUTE ) ).status, 200 );
+		assert.equal( ( await scoreIn( cy, 'fire-engine-pumper', cy.at + 14 * MINUTE ) ).status, 200 );
 
 	} );
 
@@ -1515,11 +1558,13 @@ describe( 'Achievements: the rules', () => {
 		for ( const world of [ 'vesta', 'ceres' ] ) assert.deepEqual( [ COUNTS[ world ], TALLY_DAY[ world ], CLAIM_TALLY[ world ] ], [ 'trusted', TALLY_DAY.moon, CLAIM_TALLY.moon ], world );
 		assert.deepEqual( ACHIEVEMENTS.filter( a => a.count === 'streak' ).map( a => a.target ), [ 3, 7, 30 ] );
 		assert.deepEqual( PLACINGS.map( a => [ a.target, a.period ?? 'any' ] ), [ [ 10, 'any' ], [ 3, 'any' ], [ 1, 'any' ], [ 1, 'week' ], [ 1, 'day' ], [ 3, 'week' ], [ 10, 'month' ] ] );
-		assert.deepEqual( Object.keys( RIDE_FEATS ).sort(), [ ...WORKS_RIDES ].sort() );
-		for ( const id of WORKS_RIDES ) assert.ok( ACHIEVEMENTS.some( a => a.id === RIDE_FEATS[ id ].feat ), id );
+		// The first eight construction rides are achievements'; the rest come with levels or the pass.
+		const FEAT_RIDES = WORKS_RIDES.slice( 0, 8 );
+		assert.deepEqual( Object.keys( RIDE_FEATS ).sort(), [ ...FEAT_RIDES ].sort() );
+		for ( const id of FEAT_RIDES ) assert.ok( ACHIEVEMENTS.some( a => a.id === RIDE_FEATS[ id ].feat ), id );
 		assert.equal( RIDE_FEATS[ 'hydrovac-truck' ].feat, 'weekly-podium' );
 		// The rides levels or the pass give aren't these, nor the pickup.
-		for ( const id of WORKS_RIDES ) assert.ok( ! RIDES.some( r => r.id === id ) && ! LIBRARY_VEHICLES.includes( id ), id );
+		for ( const id of FEAT_RIDES ) assert.ok( ! RIDES.some( r => r.id === id ) && ! LIBRARY_VEHICLES.includes( id ), id );
 		// (What the Worker asks of a ride: its achievement, or none for any other ride.)
 		assert.equal( rideFeat( 'hydrovac-truck' ), 'weekly-podium' );
 		assert.equal( rideFeat( 'go-kart' ), null );

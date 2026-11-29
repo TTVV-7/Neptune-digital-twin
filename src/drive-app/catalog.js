@@ -9,14 +9,19 @@ export const LIBRARY_VEHICLES = [ 'pickup-truck' ];
 // show (worker/drive/live.js).
 export const DEFAULT_RIDE = 'pickup-truck';
 
-// The construction rides (works.js), also library vehicles, each unlocked by an achievement
-// (achievement-rules.js's RIDE_FEATS): published with the World Drive site as the pickup is, and
+// The construction rides (works.js), also library vehicles: the first eight each unlocked by an
+// achievement (achievement-rules.js's RIDE_FEATS), the rest by a level or the Supporter Pass: published with the World Drive site as the pickup is, and
 // loaded only when one is driven or looked at in the Garage. The project's own CAD models and three
 // of doty_aecom's (CC BY, credited in public/library/CREDITS.md and under the picker), the smaller
 // of each kind: none named after a maker.
 export const WORKS_RIDES = [
 	'skid-steer-loader-cad', 'telehandler-10k-stowed', 'concrete-mixer-truck', 'roller-single-drum-84in',
 	'wheel-loader', 'articulated-dump-truck', 'crawler-dozer-20t', 'hydrovac-truck',
+	// With levels (levels.js's ride rewards) or the pass:
+	'car-sedan', 'mini-excavator-cad', 'forklift-5000lb', 'water-truck-4000gal', 'box-truck-16ft', 'backhoe-loader-cad', 'step-van',
+	'flatbed-truck-loaded', 'compact-track-loader', 'fuel-lube-truck', 'excavator-wheeled-13t', 'container-handler-empty', 'railcar-mover',
+	// With the pass alone (works.js's pro):
+	'fire-engine-pumper', 'ambulance-type-3', 'school-bus', 'semi-tractor-t800', 'excavator-40t',
 ];
 
 // The Supporter Pass rides (src/drive-app/rides/), by id. Here too so the Worker can accept their
@@ -30,3 +35,11 @@ export const DRIVE_CARS = [
 	'muscle-car', 'golf-cart', 'tuk-tuk', 'ice-cream-van', 'lawn-tractor', 'retro-wedge', 'formula-racer',
 	'neon-racer', 'night-cruiser', 'dune-buggy', 'farm-truck', 'police-cruiser', 'hypercar', 'cyber-muscle',
 ];
+
+// A ride's picture: a construction ride's is drawn for World Drive into works/ (scripts/drive-car-thumbs.mjs
+// --works), a car's into cars/thumbs/. A path, from the page's base.
+export function rideThumb( id ) {
+
+	return WORKS_RIDES.includes( id ) ? `works/${ id }.webp` : `cars/thumbs/${ id }.webp`;
+
+}
