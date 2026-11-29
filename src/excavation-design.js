@@ -676,10 +676,19 @@ function levelLoops( points, offset, level ) {
 
 }
 
+// Every loop of the outline `out` m outside a polygon pit's top of the cut (inside it where `out` is
+// negative), traced as levelLoops traces them: outer loops anticlockwise, holes clockwise. For the
+// fence round it (earthworks.js).
+export function loopsOut( geom, out ) {
+
+	return levelLoops( geom.points, geom.offset, - out );
+
+}
+
 // A closed outline with every point less than `tolerance` m off the line its neighbours left in
 // would make taken out (Douglas and Peucker, from its first point, the one furthest from it, and
 // those furthest each way, so the box round it stays the same).
-function simplify( loop, tolerance ) {
+export function simplify( loop, tolerance ) {
 
 	const n = loop.length;
 	if ( n <= 4 ) return loop;

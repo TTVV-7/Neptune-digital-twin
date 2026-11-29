@@ -12,12 +12,15 @@ import {
 	MathUtils,
 	Mesh,
 	MeshBasicMaterial,
+	Path,
 	PlaneGeometry,
+	Shape,
+	ShapeGeometry,
 	Vector3,
 } from 'three';
 import { registerKind } from './kinds.js';
 import { FENCES, buildFence } from './flatten.js';
-import { MAX_POINTS, isSimple, perimeter, polygonArea, polygonBounds, rectPoints } from './polygon.js';
+import { MAX_POINTS, insidePolygon, isSimple, perimeter, polygonArea, polygonBounds, polygonDistance, rectPoints, winding } from './polygon.js';
 import { HOIST, STAIR_TOWER, hoist, stairTower } from './pit-access.js';
 import { CELL, CUT, MATERIALS, SWELL, Terrain, coneRadius, findMaterial, hideUnderEarthworks, insideRect, materialIndex, rectBounds, rectFrame, spread } from './terrain.js';
 import { addHitFilter } from './walk.js';
@@ -41,6 +44,7 @@ import {
 	cutVolume,
 	depthAt,
 	geometryAtStage,
+	loopsOut,
 	methodPatch,
 	newExcavationParams,
 	normaliseExcavation,
@@ -54,6 +58,7 @@ import {
 	slopeOf,
 	sideCompass,
 	sideLabel,
+	simplify,
 	supportSpacing,
 	toPit,
 } from './excavation-design.js';
@@ -505,13 +510,31 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		};
 		// The rises along a ring a little outside the top of the cut, where the fence stands (the
 		// tower and hoist stand inside it, on ground that changes with it).
-		const top = topOf( params );
-		const out = PIT_FENCE_BACK + 0.3;
+		// A polygon's: along each of its fence lines.
 		const ring = [];
-		for ( let t = 0; t < 1; t += 0.05 ) {
+		if ( params.points ) {
 
-			const u = MathUtils.lerp( top.u0 - out, top.u1 + out, t ), v = MathUtils.lerp( top.v0 - out, top.v1 + out, t );
-			ring.push( rise( u, - ( top.v0 - out ) ), rise( u, - ( top.v1 + out ) ), rise( top.u0 - out, - v ), rise( top.u1 + out, - v ) );
+			for ( const line of params.fence && params.fence !== 'none' ? fenceLines( designOf( params ).geom ) : [] ) {
+
+				const step = Math.max( 1, Math.floor( line.length / 40 ) );
+				for ( let k = 0; k < line.length; k += step ) ring.push( rise( line[ k ][ 0 ], - line[ k ][ 1 ] ) );
+
+			}
+
+			// And where the stair tower or hoist stands.
+			const spot = params.access === 'stairs' || params.access === 'hoist' ? accessSpot( designOf( params ).geom, params.access === 'stairs' ? STAIR_TOWER : HOIST ) : null;
+			if ( spot ) ring.push( rise( spot.u, - spot.v ) );
+
+		} else {
+
+			const top = topOf( params );
+			const out = PIT_FENCE_BACK + FENCE_INSET;
+			for ( let t = 0; t < 1; t += 0.05 ) {
+
+				const u = MathUtils.lerp( top.u0 - out, top.u1 + out, t ), v = MathUtils.lerp( top.v0 - out, top.v1 + out, t );
+				ring.push( rise( u, - ( top.v0 - out ) ), rise( u, - ( top.v1 + out ) ), rise( top.u0 - out, - v ), rise( top.u1 + out, - v ) );
+
+			}
 
 		}
 
@@ -652,7 +675,16 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		const [ first, other ] = beside ? [ 2, 4 ] : [ 1, 3 ];
 		// Never across the access ramp, which comes up through the front (rampOf).
 		const ramp = entry.params.access === 'ramp';
-		const far = ramp && ! beside ? false : ! shored( first ) || shored( other );
+		let far = ramp && ! beside ? false : ! shored( first ) || shored( other );
+		// A polygon's ramp comes up across its floor's longest edge, wherever that is: the pile goes
+		// on the side of the box round the top further from where the ramp reaches the top.
+		if ( geom.polygon ) {
+
+			const end = ramp ? rampOf( entry.params, geom )?.top : null;
+			far = ! end || ( beside ? Math.abs( end[ 0 ] - top.u1 ) > Math.abs( end[ 0 ] - top.u0 ) : Math.abs( end[ 1 ] - top.v1 ) > Math.abs( end[ 1 ] - top.v0 ) );
+
+		}
+
 		const long = Math.max( width, length );
 		// A windrow along a trench or wherever a cone would be wider than the pit is long, else a cone.
 		const radius = coneRadius( loose, tan );
@@ -1255,10 +1287,11 @@ const RAMP_WIDTH = 5;
 const ACCESS_CLEAR = 1.2;
 
 // The ramp in a pit's frame: across u0..u1, from the top edge at v1 down to the floor at v1 - run,
-// or null. Steeper than RAMP_RUN where the pit is too short for it.
+// or null. Steeper than RAMP_RUN where the pit is too short for it. A polygon's: polygonRamp.
 export function rampOf( params, geom ) {
 
 	if ( params.access !== 'ramp' ) return null;
+	if ( geom.polygon ) return polygonRamp( geom );
 	const top = topBox( geom );
 	const width = Math.min( RAMP_WIDTH, ( top.u1 - top.u0 ) * 0.6 );
 	const run = Math.min( geom.depth * RAMP_RUN, ( top.v1 - top.v0 ) * 0.9 );
@@ -1267,8 +1300,65 @@ export function rampOf( params, geom ) {
 
 }
 
+// A polygon pit's ramp, left standing in the cut as a rectangle's is: square across the middle of
+// the floor's longest edge (`edge`), coming up the way out from it (`dir`, [ u, v ]) to the top of
+// the cut (`top`, the run of the sides out from the edge), from its foot (`foot`) `run` back in from
+// there: RAMP_RUN to one, or steeper where the floor runs out first. { polygon, edge, dir, top, foot,
+// width, run }, or null for no edge. With no floor (the sides meet before its depth) it comes down
+// from the middle of the top's longest edge instead, into the cut as far as it goes.
+function polygonRamp( geom ) {
+
+	const loop = geom.floor ?? geom.top;
+	if ( ! loop || loop.length < 3 ) return null;
+	let best = null;
+	for ( let k = 0; k < loop.length; k ++ ) {
+
+		const a = loop[ k ], b = loop[ ( k + 1 ) % loop.length ];
+		const length = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+		if ( ! best || length > best.length ) best = { a, b, length };
+
+	}
+
+	const { a, b, length } = best;
+	const along = [ ( b[ 0 ] - a[ 0 ] ) / length, ( b[ 1 ] - a[ 1 ] ) / length ];
+	// Out of an anticlockwise loop: to the right of its way round.
+	const dir = [ along[ 1 ], - along[ 0 ] ];
+	const edge = [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ];
+	const out = geom.floor ? geom.profile.run : 0;
+	const top = [ edge[ 0 ] + dir[ 0 ] * out, edge[ 1 ] + dir[ 1 ] * out ];
+	// In from the top until the floor (or, with none, the cut) ends on the far side.
+	const longest = geom.depth * RAMP_RUN;
+	const step = 0.25;
+	let reach = 0;
+	let entered = ! geom.floor;
+	for ( let s = step; s <= longest + step; s += step ) {
+
+		const depth = depthAt( geom, top[ 0 ] - dir[ 0 ] * s, top[ 1 ] - dir[ 1 ] * s, geom.depth );
+		const on = geom.floor ? depth >= geom.depth - 1e-6 : depth > 0;
+		if ( on ) entered = true;
+		else if ( entered ) break;
+		reach = s;
+
+	}
+
+	const run = Math.max( step, Math.min( longest, geom.floor ? reach : reach * 0.9 ) );
+	const foot = [ top[ 0 ] - dir[ 0 ] * run, top[ 1 ] - dir[ 1 ] * run ];
+	return { polygon: true, edge, dir, top, foot, width: Math.min( RAMP_WIDTH, length * 0.6 ), run };
+
+}
+
 // How far below the rim the ramp is at (u, v), or null off it.
 function rampDepth( ramp, u, v, depth ) {
+
+	if ( ramp?.polygon ) {
+
+		// In from its top end (s), and out to either side of its middle.
+		const du = u - ramp.top[ 0 ], dv = v - ramp.top[ 1 ];
+		const s = - ( du * ramp.dir[ 0 ] + dv * ramp.dir[ 1 ] );
+		if ( Math.abs( du * ramp.dir[ 1 ] - dv * ramp.dir[ 0 ] ) > ramp.width / 2 || s < - 1 ) return null;
+		return Math.min( depth, depth * Math.max( 0, s ) / ramp.run );
+
+	}
 
 	if ( ! ramp || u < ramp.u0 || u > ramp.u1 || v > ramp.v1 + 1 ) return null;
 	return Math.min( depth, depth * Math.max( 0, ramp.v1 - v ) / ramp.run );
@@ -1278,6 +1368,29 @@ function rampDepth( ramp, u, v, depth ) {
 // A pit's fence stands this far back from the top of the cut (m): clear of its edge, as barriers
 // round an excavation are kept.
 const PIT_FENCE_BACK = 1;
+// buildFence sets its line this far in from the outline it's given (flatten.js FENCE_INSET).
+const FENCE_INSET = 0.3;
+// A polygon's fence lines are straightened to this (m): its rounded corners turned in a panel or two.
+const FENCE_TOLERANCE = 0.25;
+
+// A polygon pit's fence lines, in its frame ([ [ u, v ], ... ] each), for buildFence: each outer
+// loop of its top of the cut PIT_FENCE_BACK out (the largest first, which takes the entrances),
+// and round each courtyard (a hole in the top) as far into it, all FENCE_INSET further out than
+// that, since buildFence sets its line that far in. Traced once for each design (geom).
+const fenceCache = new WeakMap();
+function fenceLines( geom ) {
+
+	if ( fenceCache.has( geom ) ) return fenceCache.get( geom );
+	const tidy = loops => loops.map( loop => simplify( loop, FENCE_TOLERANCE ) ).filter( loop => loop.length >= 3 );
+	const outer = tidy( loopsOut( geom, PIT_FENCE_BACK + FENCE_INSET ).filter( loop => winding( loop ) > 0 ) ).sort( ( a, b ) => polygonArea( b ) - polygonArea( a ) );
+	// A courtyard too small to walk round inside its fence has none.
+	const courtyard = geom.topLoops.some( loop => winding( loop ) < 0 );
+	const holes = courtyard ? tidy( loopsOut( geom, PIT_FENCE_BACK - FENCE_INSET ).filter( loop => winding( loop ) < 0 && polygonArea( loop ) >= 4 ) ) : [];
+	const lines = [ ...outer, ...holes ];
+	fenceCache.set( geom, lines );
+	return lines;
+
+}
 
 // A pit's fence: none, or one of flatten.js's kinds with 0 to 8 entrances.
 function pitFence( p ) {
@@ -1344,6 +1457,7 @@ function buildPitMarker( params ) {
 	const { width, length } = params;
 	const group = new Group();
 	group.name = 'Excavation';
+	if ( params.points ) return buildPolygonMarker( params, group );
 	const top = topOf( params );
 	let floor = null;
 	if ( params.outline === 'floor' && ! params.points ) {
@@ -1372,6 +1486,99 @@ function buildPitMarker( params ) {
 
 }
 
+// A polygon pit's marker: its top of the cut, every loop of it, outlined and capped (round any
+// courtyard), and for one drawn by its floor its points dashed.
+function buildPolygonMarker( params, group ) {
+
+	const { geom } = designOf( params );
+	const loops = geom.topLoops?.length ? geom.topLoops : [ geom.top ];
+	// Marker frame: x along u, z along -v; the cap's shape is drawn in (u, v) and laid down.
+	const shapes = loops.filter( loop => winding( loop ) > 0 ).map( loop => ( { loop, shape: new Shape( loop.map( ( [ u, v ] ) => new Vector3( u, v ) ) ) } ) );
+	for ( const hole of loops.filter( loop => winding( loop ) < 0 ) ) {
+
+		const around = shapes.find( ( { loop } ) => insidePolygon( loop, ...hole[ 0 ] ) );
+		around?.shape.holes.push( new Path( hole.map( ( [ u, v ] ) => new Vector3( u, v ) ) ) );
+
+	}
+
+	const cap = new Mesh( new ShapeGeometry( shapes.map( s => s.shape ) ).rotateX( - Math.PI / 2 ), capMaterial );
+	cap.position.y = 0.04;
+	cap.renderOrder = 1;
+	const line = ( loop, material, y ) => {
+
+		const object = new LineLoop( new BufferGeometry().setFromPoints( loop.map( ( [ u, v ] ) => new Vector3( u, 0, - v ) ) ), material );
+		object.position.y = y;
+		return object;
+
+	};
+	const lines = loops.map( loop => line( loop, pitLine, 0.06 ) );
+	if ( params.outline === 'floor' ) {
+
+		const floor = line( params.points, floorLine, 0.06 );
+		floor.computeLineDistances();
+		lines.push( floor );
+
+	}
+
+	for ( const object of [ cap, ...lines ] ) object.userData.noCollide = object.userData.buildOnly = true;
+	for ( const object of lines ) object.raycast = () => {};
+	group.add( cap, ...lines );
+	group.add( pitExtras( params ) );
+	return group;
+
+}
+
+// Where a polygon pit's stair tower or hoist (`size`: its length along its flights, and width)
+// stands: on the floor at its corner nearest the first point, along one of the edges from it,
+// ACCESS_CLEAR in from both, as a rectangle's stands in a corner. { u, v, along: [ u, v ] } (the
+// way its length runs), or null with no floor.
+function accessSpot( geom, size ) {
+
+	const floor = geom.floor;
+	if ( ! floor ) return null;
+	const [ fu, fv ] = geom.points[ 0 ];
+	let k = 0;
+	floor.forEach( ( [ u, v ], i ) => {
+
+		if ( Math.hypot( u - fu, v - fv ) < Math.hypot( floor[ k ][ 0 ] - fu, floor[ k ][ 1 ] - fv ) ) k = i;
+
+	} );
+	const n = floor.length;
+	const corner = floor[ k ];
+	const unit = to => {
+
+		const du = to[ 0 ] - corner[ 0 ], dv = to[ 1 ] - corner[ 1 ];
+		const length = Math.hypot( du, dv ) || 1;
+		return [ du / length, dv / length ];
+
+	};
+	const next = unit( floor[ ( k + 1 ) % n ] ), prev = unit( floor[ ( k + n - 1 ) % n ] );
+	// Along the edge to the next corner, in to its left (the floor goes anticlockwise), or along the
+	// edge to the one before, in to its right.
+	const tries = [ [ next, [ - next[ 1 ], next[ 0 ] ], prev ], [ prev, [ prev[ 1 ], - prev[ 0 ] ], next ] ];
+	const spots = tries.map( ( [ along, inward, other ] ) => {
+
+		// Far enough along that the other edge from the corner is ACCESS_CLEAR from it too.
+		const cos = other[ 0 ] * along[ 0 ] + other[ 1 ] * along[ 1 ];
+		const sin = other[ 0 ] * inward[ 0 ] + other[ 1 ] * inward[ 1 ];
+		let start = ACCESS_CLEAR;
+		if ( sin > 1e-6 ) for ( const y of [ ACCESS_CLEAR, ACCESS_CLEAR + size.width ] ) start = Math.max( start, ( ACCESS_CLEAR + y * cos ) / sin );
+		const a = start + size.length / 2, b = ACCESS_CLEAR + size.width / 2;
+		const u = corner[ 0 ] + along[ 0 ] * a + inward[ 0 ] * b, v = corner[ 1 ] + along[ 1 ] * a + inward[ 1 ] * b;
+		const fits = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].every( ( [ x, y ] ) => {
+
+			const cu = u + along[ 0 ] * x * size.length / 2 + inward[ 0 ] * y * size.width / 2;
+			const cv = v + along[ 1 ] * x * size.length / 2 + inward[ 1 ] * y * size.width / 2;
+			return polygonDistance( floor, cu, cv ) >= ACCESS_CLEAR * 0.9;
+
+		} );
+		return { u, v, along, fits };
+
+	} );
+	return spots.find( spot => spot.fits ) ?? spots[ 0 ];
+
+}
+
 // What stands in and round a pit besides its outlines: the stair tower or hoist and the fence.
 // `fit` stands them on the ground as it is (placeMarker): fit.dig is how deep the stage shown is
 // dug, and fit.rise( x, z ) how far the ground at (x, z) in the marker's frame stands above the
@@ -1386,6 +1593,13 @@ function pitExtras( params, fit = null ) {
 	const [ w, l ] = [ top.u1 - top.u0, top.v1 - top.v0 ];
 	const [ x, z ] = [ ( top.u0 + top.u1 ) / 2, - ( top.v0 + top.v1 ) / 2 ];
 	const geom = designOf( params ).geom;
+	if ( geom.polygon ) {
+
+		polygonExtras( params, geom, group, fit );
+		return group;
+
+	}
+
 	// A narrow sloped pit whose sides meet before its depth has no floor to stand them on.
 	const floorAt = floorBox( geom );
 	if ( ( params.access === 'stairs' || params.access === 'hoist' ) && floorAt ) {
@@ -1416,6 +1630,41 @@ function pitExtras( params, fit = null ) {
 	}
 
 	return group;
+
+}
+
+// A polygon pit's stair tower or hoist (accessSpot; none with no floor) and its fence lines
+// (fenceLines), into `group`, fitted to the ground as pitExtras fits a rectangle's.
+function polygonExtras( params, geom, group, fit ) {
+
+	if ( params.access === 'stairs' || params.access === 'hoist' ) {
+
+		const stairs = params.access === 'stairs';
+		const spot = accessSpot( geom, stairs ? STAIR_TOWER : HOIST );
+		if ( spot ) {
+
+			const dig = fit?.dig ?? geom.depth;
+			const rise = fit ? Math.max( 0, fit.rise( spot.u, - spot.v ) ) : 0;
+			const thing = stairs ? stairTower( dig + rise ) : hoist( dig + rise );
+			thing.position.set( spot.u, - dig, - spot.v );
+			// Its length (x) along the edge: x to (u, -v) in the marker's frame.
+			thing.rotation.y = Math.atan2( spot.along[ 1 ], spot.along[ 0 ] );
+			thing.name = stairs ? 'Stair tower' : 'Hoist';
+			group.add( thing );
+
+		}
+
+	}
+
+	if ( params.fence && params.fence !== 'none' ) {
+
+		fenceLines( geom ).forEach( ( line, k ) => {
+
+			group.add( buildFence( 0, 0, params.fence, k === 0 ? params.gates : 0, fit && fit.rise, line.map( ( [ u, v ] ) => [ u, - v ] ) ) );
+
+		} );
+
+	}
 
 }
 
