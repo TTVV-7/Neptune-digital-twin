@@ -5,6 +5,16 @@ anyone, on World Drive's site and accounts, with a free plan and a paid one, **B
 trial for now: the same app as the Neptune twin, built a second way, kept apart from both the game
 and the Neptune twin.
 
+**In search** (November 2026): `/build/` itself is open to search engines, an offshoot of World
+Drive rather than a site of its own (a subdomain or printyours.ca were weighed and left for later).
+Its page has its own title, description, canonical address, `WebApplication` and breadcrumb
+structured data (a business app, never a game), a "What you can do" section in plain words for
+anyone new and for crawlers, and its own link card, `og/build.png` (drawn by
+`node scripts/drive-site-images.mjs build` over `exports/og-build-hero.png`, a hi3D picture). It's
+in World Drive's sitemap, and the game's page links to it once, in its questions ("Can I plan a
+construction site on the map?"). Everything else of Build stays out of search (noindex, not in the
+sitemap): the editor (`/build/app/`), the account page and the legal pages.
+
 - **`/build/`, the dashboard** (`drive/build/index.html`, `src/build-home/`): *Where's the site?*
   Type an address (World Drive's place search) and pick a result to open the editor there; your
   saved projects, each opening the editor at its site with it loaded; your plan, with the month's
@@ -740,7 +750,7 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
   `public/library/CREDITS.md`), made by `drive/site/legal.js`'s `buildLegalPages` with the game's
   contact settings (`DRIVE_CONTACT_NAME`, `DRIVE_CONTACT_EMAIL`, `DRIVE_CONTACT_ADDRESS`,
   `DRIVE_CONTACT_PHONE`) and written into `dist-drive/build/` by `buildApp`; out of search
-  (noindex) like the rest of `/build/`. Their prices (`BUILD_PRICES`) change with the Stripe prices
+  (noindex), as the editor and the account page are (only `/build/` itself is in search). Their prices (`BUILD_PRICES`) change with the Stripe prices
   and the price labels. The dashboard's footer and the editor (the foot of the library and of the
   help) link to them, and every Google sign-in button in Build has "By continuing you agree to the
   Terms and Privacy Policy" beside it: that line is the Terms' clickwrap, so keep it by any new

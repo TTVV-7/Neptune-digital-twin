@@ -3,13 +3,64 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-		<title>World Drive Build · lay out a construction site on a 3D map</title>
-		<meta name="description" content="Type an address and lay out a construction site on a 3D map of it: real-scale equipment, trailers, barriers and earthworks, in your browser." />
-		<!-- Out of search for now, while it's on trial. -->
-		<meta name="robots" content="noindex, nofollow" />
+		<title>World Drive Build – Lay Out a Construction Site on a 3D Map</title>
+		<meta name="description" content="Type an address and lay out a construction site on a 3D map of it: real-scale equipment, cranes, trailers, fencing and earthworks, in your browser. Free to start." />
+		<link rel="canonical" href="https://worlddrive.app/build/" />
+		<meta property="og:site_name" content="World Drive" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="World Drive Build – Construction Site Layout on a 3D Map" />
+		<meta property="og:description" content="Lay out a construction site on a 3D map of the real address: equipment, cranes, trailers, fencing and earthworks at real scale, shared with a link. Free in your browser." />
+		<meta property="og:url" content="https://worlddrive.app/build/" />
+		<meta property="og:image" content="https://worlddrive.app/og/build.png" />
+		<meta property="og:image:type" content="image/png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="World Drive Build: a construction site laid out on a 3D map, in your browser" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content="World Drive Build – Construction Site Layout on a 3D Map" />
+		<meta name="twitter:description" content="Lay out a construction site on a 3D map of the real address: equipment, cranes, trailers, fencing and earthworks at real scale, shared with a link. Free in your browser." />
+		<meta name="twitter:image" content="https://worlddrive.app/og/build.png" />
+		<meta name="twitter:image:alt" content="World Drive Build: a construction site laid out on a 3D map, in your browser" />
 		<meta name="theme-color" content="#11171d" />
+		<script type="application/ld+json">
+			{
+				"@context": "https://schema.org",
+				"@type": "WebApplication",
+				"name": "World Drive Build",
+				"url": "https://worlddrive.app/build/",
+				"description": "A construction site planner on a 3D map of the real place: type an address and lay out equipment, cranes, trailers, fencing and earthworks at real scale, in the browser.",
+				"image": "https://worlddrive.app/og/build.png",
+				"applicationCategory": "BusinessApplication",
+				"operatingSystem": "Any (a web browser with WebGL)",
+				"inLanguage": "en",
+				"offers": {
+					"@type": "Offer",
+					"price": "0",
+					"priceCurrency": "USD",
+					"description": "Free plan"
+				},
+				"publisher": {
+					"@type": "Organization",
+					"name": "World Drive",
+					"url": "https://worlddrive.app/"
+				}
+			}
+		</script>
+		<script type="application/ld+json">
+			{
+				"@context": "https://schema.org",
+				"@type": "BreadcrumbList",
+				"itemListElement": [
+					{ "@type": "ListItem", "position": 1, "name": "World Drive", "item": "https://worlddrive.app/" },
+					{ "@type": "ListItem", "position": 2, "name": "World Drive Build", "item": "https://worlddrive.app/build/" }
+				]
+			}
+		</script>
+		<link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
 		<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
 		<link rel="icon" href="/icons/favicon-32.png?v=2" type="image/png" sizes="32x32" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+		<link rel="manifest" href="/site.webmanifest" />
 		<!-- No cookies but the sign-in one, and nothing that tracks: no ads, analytics tags, pixels or
 		     session replay on Build, and its fonts are its own (src/build-home/fonts/), not Google
 		     Fonts. Adding any of those needs a consent banner first (docs/build.md, "Privacy and
@@ -93,6 +144,20 @@
 					<div id="plan-body"></div>
 				</aside>
 			</div>
+
+			<!-- What Build is, in words a search engine (and anyone new) can read before the map loads. -->
+			<section class="about-build" aria-labelledby="about-title">
+				<h2 id="about-title">What you can do</h2>
+				<p>World Drive Build is a construction site planner on a 3D map of the real place. Type the site's address and you're there, with the buildings, roads and trees around it, ready to work out where everything goes before anyone sets foot on site.</p>
+				<ul>
+					<li><b>Place equipment at real scale.</b> Excavators, loaders, cranes, trucks, site trailers, porta-potties, fencing, barriers and more, each at its true size, so you can see what fits and where it swings.</li>
+					<li><b>Plan the earthworks.</b> Mark out excavations, flatten areas and stockpiles on the ground as it really is, with their slopes.</li>
+					<li><b>Mark it up.</b> Add dimensions, arrows and notes, lock what's settled, and copy and paste whole layouts.</li>
+					<li><b>Share it.</b> With Build Pro, send a view-only link to the crew, the client or the city, with no account needed to look.</li>
+					<li><b>No address yet?</b> Start on a blank site with a metre grid instead.</li>
+				</ul>
+				<p>It runs in your browser with nothing to install. Free to start: sign in with Google to save a project.</p>
+			</section>
 		</main>
 
 		<footer class="foot">
