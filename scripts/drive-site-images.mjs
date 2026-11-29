@@ -17,7 +17,9 @@
 //   the Moon, toward the Earth where it's low enough in the sky to share the picture with the ground,
 //   so it's where it really is), with the words over it as the other cards have them. The Moon and
 //   Mars are NASA's (public domain), Vesta and Ceres from NASA's Dawn mission, and all drawn by the
-//   game, so these are pictures of them, not of Google's tiles. Until a world's are drawn its pages
+//   game, so these are pictures of them, not of Google's tiles.
+// - build: og/build.png, World Drive Build's card (/build/'s og:image), drawn over
+//   exports/og-build-hero.png (a construction site at golden hour, made with hi3D), as the game's is. Until a world's are drawn its pages
 //   show World Drive's own card (build.js looks for each file). Slow: a drop-in in Chromium's
 //   software renderer takes 15 to 30 s and a frame a second or two, so they're only drawn when asked
 //   for by name; `moon tycho plato` draws just those places' cards, `mars hub` just Mars's own, and
@@ -54,6 +56,8 @@ const MARK = new URL( '../exports/worlddrive-mark-transparent.png', import.meta.
 // sunrise (made with hi3D, Nano-Banana-Pro), cropped to the card with the words over its dark left.
 const HERO = new URL( '../exports/og-hero.png', import.meta.url );
 const NAVY = '#070c16';
+// og/build.png's picture: a city construction site at golden hour (made with hi3D, Nano-Banana 2).
+const BUILD_HERO = new URL( '../exports/og-build-hero.png', import.meta.url );
 
 // The words on every card: the name (big, or small over a place's title), the line or the place's
 // region, the chips and the address.
@@ -168,13 +172,13 @@ for ( const word of asked ) {
 		naming = word;
 		if ( ! worldsAsked.has( word ) ) worldsAsked.set( word, [] );
 
-	} else if ( word === 'icons' || word === 'cards' ) {
+	} else if ( word === 'icons' || word === 'cards' || word === 'build' ) {
 
 		naming = null;
 
 	} else if ( ! naming ) {
 
-		throw new Error( `${ word } isn't icons, cards or a world (${ OFF_EARTH.join( ', ' ) }): name the world before its places` );
+		throw new Error( `${ word } isn't icons, cards, build or a world (${ OFF_EARTH.join( ', ' ) }): name the world before its places` );
 
 	} else {
 
@@ -188,6 +192,7 @@ for ( const word of asked ) {
 
 if ( wanted( 'icons' ) ) await drawIcons();
 if ( wanted( 'cards' ) ) await drawCards();
+if ( wanted( 'build' ) ) await drawBuildCard();
 for ( const [ world, named ] of worldsAsked ) await drawWorld( world, named.length ? named : [ 'hub', ...WORLD_SITES[ world ].pages.map( place => place.slug ) ] );
 
 async function drawIcons() {
@@ -276,8 +281,10 @@ async function drawCards() {
 			await card.setContent( html );
 			await card.evaluate( () => document.fonts.ready );
 			const shot = await card.screenshot( { type: 'png' } );
-			// A palette keeps each card small (they're fetched by every chat a link is posted in).
-			await sharp( shot ).png( { palette: true, quality: 92, dither: 0.6, compressionLevel: 9 } ).toFile( new URL( `og/${ file }`, PUBLIC ).pathname );
+			// A palette keeps each card small (they're fetched by every chat a link is posted in); the
+			// game's own, a photograph all over, with fewer colours to stay under CARD_BYTES (250 kB).
+			const photo = file === 'world-drive.png' ? { colours: 96, quality: 60, dither: 0, effort: 10 } : { quality: 92, dither: 0.6 };
+			await sharp( shot ).png( { palette: true, compressionLevel: 9, ...photo } ).toFile( new URL( `og/${ file }`, PUBLIC ).pathname );
 			console.log( `Drew og/${ file }` );
 
 		}
@@ -288,6 +295,61 @@ async function drawCards() {
 		vite.stop();
 
 	}
+
+}
+
+// World Drive Build's card (og/build.png): its words over the dark left of its picture, as the
+// game's card has them. Only a browser to lay out the words: no dev server, nothing of the game.
+async function drawBuildCard() {
+
+	const { chromium } = require( 'playwright' );
+	const browser = await chromium.launch();
+	try {
+
+		// (Softened a touch: a photograph's fine noise is what makes a card heavy.)
+		const hero = await sharp( BUILD_HERO.pathname ).resize( CARD[ 0 ], CARD[ 1 ], { fit: 'cover', position: 'right' } ).blur( 0.8 ).png().toBuffer();
+		const card = await browser.newPage( { viewport: { width: CARD[ 0 ], height: CARD[ 1 ] } } );
+		await card.route( /^https?:\/\//, route => route.abort() );
+		await card.setContent( buildHtml( `data:image/png;base64,${ hero.toString( 'base64' ) }` ) );
+		await card.evaluate( () => document.fonts.ready );
+		const shot = await card.screenshot( { type: 'png' } );
+		// (Fewer colours than the game's: a photograph all over, it needs them to stay under the
+		// 250 kB a card may be, test-drive-seo.mjs's CARD_BYTES.)
+		await sharp( shot ).png( { palette: true, colours: 64, quality: 60, dither: 0, compressionLevel: 9, effort: 10 } ).toFile( new URL( 'og/build.png', PUBLIC ).pathname );
+		console.log( 'Drew og/build.png' );
+
+	} finally {
+
+		await browser.close();
+
+	}
+
+}
+
+function buildHtml( heroUrl ) {
+
+	return `<!doctype html><html><head><meta charset="utf-8"><style>
+		* { box-sizing: border-box; }
+		html, body { margin: 0; width: ${ CARD[ 0 ] }px; height: ${ CARD[ 1 ] }px; overflow: hidden; }
+		body { position: relative; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+			color: #f4f7fb; background: ${ NAVY } url( ${ heroUrl } ) center / cover; }
+		.shade { position: absolute; inset: 0;
+			background: linear-gradient( 90deg, rgba( 7, 12, 22, 0.92 ) 0%, rgba( 7, 12, 22, 0.7 ) 38%, rgba( 7, 12, 22, 0 ) 64% ); }
+		${ WORDS_CSS }
+		.words { text-shadow: 0 3px 18px rgba( 0, 0, 0, 0.6 ); }
+		.small-logo { font-size: 40px; }
+		.place { font-size: 92px; color: #ffd23f; }
+		.tagline { color: rgba( 244, 247, 251, 0.92 ); }
+		.chips { width: 560px; }
+		.chips span { text-shadow: none; }
+	</style></head><body>
+		<div class="shade"></div>
+		<div class="words"><p class="small-logo">World <b>Drive</b></p>
+			<h1 class="place">BUILD</h1>
+			<p class="tagline">Lay out a construction site on a 3D map of the real address.</p>
+			<p class="chips"><span>Real-scale equipment</span><span>Earthworks</span><span>In your browser</span></p></div>
+		<p class="url">worlddrive.app/build</p>
+	</body></html>`;
 
 }
 

@@ -1048,3 +1048,31 @@ h2 {
 	font: 600 13px var( --body );
 	cursor: pointer;
 }
+
+/* --- what Build is (for anyone new, and for search engines) --------------------------- */
+
+.about-build {
+	max-width: 1100px;
+	margin: 0 auto;
+	padding: 0 max( 20px, env( safe-area-inset-right, 0px ) ) 48px max( 20px, env( safe-area-inset-left, 0px ) );
+	color: var( --muted );
+	line-height: 1.55;
+}
+
+.about-build h2 {
+	margin-bottom: 10px;
+	color: inherit;
+}
+
+.about-build ul {
+	margin: 12px 0;
+	padding-left: 20px;
+}
+
+.about-build li {
+	margin: 6px 0;
+}
+
+.about-build b {
+	color: var( --ink );
+}
