@@ -6863,9 +6863,9 @@ async function supporterPage( { me = SIGNED_OUT, signedInAs = ALICE, clientId = 
 
 // (Not the construction rides: only achievements unlock those, never the pass.)
 const locked = page => page.locator( '#globe-ui .vehicle.locked:not( :has( .feat-chip ) )' ).count();
-// What the pass unlocks in the picker, at level 1: thirteen cars (six of them levels' too) and seven
-// rides.
-const LOCKED = 20;
+// What the pass unlocks in the picker, at level 1: thirteen cars (six of them levels' too), eighteen
+// work vehicles (thirteen of them levels' too) and seven rides.
+const LOCKED = 38;
 const sheet = page => page.locator( '#pass .buy-area' );
 
 async function openPass( page ) {

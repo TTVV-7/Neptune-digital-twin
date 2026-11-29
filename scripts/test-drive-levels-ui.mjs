@@ -665,7 +665,7 @@ describe( 'World Drive levels with the Supporter Pass', () => {
 			await card.waitFor();
 			assert.equal( await card.locator( '.heading' ).textContent(), 'Level 2!' );
 			assert.equal( await card.locator( '.unlocked' ).isVisible(), false );
-			assert.equal( await card.locator( '.had' ).textContent(), 'Already yours with the pass: Sunburst paint' );
+			assert.equal( await card.locator( '.had' ).textContent(), 'Already yours with the pass: Sunburst paint, Sedan' );
 			// One that brings a title and an upgrade too: those are news (an upgrade is the levels' alone).
 			await page.evaluate( event => {
 
@@ -675,7 +675,7 @@ describe( 'World Drive levels with the Supporter Pass', () => {
 			}, { level: 4, from: 2, rewards: rewardsBetween( 2, 4 ), nickname: false } );
 			assert.deepEqual( await card.locator( '.reward' ).allTextContents(), [ 'Upgrade:Engine I', 'Title:Joyrider' ] );
 			assert.equal( await card.locator( '.reward.upgrade' ).getAttribute( 'title' ), 'Faster top speed and acceleration, on every ride (not in challenges)' );
-			assert.equal( await card.locator( '.had' ).textContent(), 'Already yours with the pass: Hearts boost, Red flame' );
+			assert.equal( await card.locator( '.had' ).textContent(), 'Already yours with the pass: Hearts boost, Mini excavator, Red flame' );
 			await page.waitForTimeout( 600 );
 			await shot( page, 'levels-pass-level-up' );
 			await page.evaluate( () => window.drive.profile.hideLevelUp() );

@@ -65,8 +65,14 @@ const CARS = [
 ];
 const LEVEL_CARS = CARS.slice( 1, 7 );
 const PASS_CARS = CARS.slice( 7 );
-const PASS_ONLY = [ ...PASS_CARS, ...RIDES ];
-const LOCKED = [ ...LEVEL_CARS, ...PASS_ONLY ];
+// The work vehicles only the pass unlocks (works.js's pro), by name, in the picker's order.
+const PASS_WORKS = WORKS.filter( work => work.pro ).map( work => work.name );
+const PASS_ONLY = [ ...PASS_CARS, ...PASS_WORKS, ...RIDES ];
+// Locked at level 1 and not by an achievement: the cars and the built rides (the work vehicles apart,
+// in WORKS_NAMES).
+const LOCKED = [ ...LEVEL_CARS, ...PASS_CARS, ...RIDES ];
+// The pass sheet's pictures: its cars, its own work vehicles and its built rides.
+const SHEET = [ ...LEVEL_CARS, ...PASS_CARS, ...PASS_WORKS, ...RIDES ];
 // The construction rides (works.js), after the cars and before the pass's rides: each locked until
 // its achievement, which the pass doesn't give (test-drive-levels-ui.mjs drives them).
 const WORKS_NAMES = WORKS_RIDES.map( id => WORKS.find( work => work.id === id ).name );
@@ -487,20 +493,22 @@ describe( 'Supporter Pass, without it', () => {
 		// The pass's alone wear its badge; the levels' cars their level, and that the pass has them; the
 		// construction rides their achievement.
 		assert.deepEqual( await panel.locator( '.vehicle .pro-badge:not( .level-chip )' ).allTextContents(), PASS_ONLY.map( () => '⭐ Supporter Pass' ) );
-		assert.deepEqual( await panel.locator( '.vehicle .level-chip:not( .feat-chip )' ).allTextContents(), LEVEL_RIDES.map( reward => `Lv ${ reward.level } · or Pass` ) );
-		assert.deepEqual( await panel.locator( '.vehicle .feat-chip' ).allTextContents(), WORKS_RIDES.map( id => `🔒 ${ RIDE_FEATS[ id ].chip }` ) );
+		assert.deepEqual( await panel.locator( '.vehicle .level-chip:not( .feat-chip )' ).allTextContents(), [ ...LEVEL_RIDES.filter( reward => DRIVE_CARS.includes( reward.id ) ), ...LEVEL_RIDES.filter( reward => WORKS_RIDES.includes( reward.id ) ) ].map( reward => `Lv ${ reward.level } · or Pass` ) );
+		assert.deepEqual( await panel.locator( '.vehicle .feat-chip' ).allTextContents(), WORKS_RIDES.filter( id => RIDE_FEATS[ id ] ).map( id => `🔒 ${ RIDE_FEATS[ id ].chip }` ) );
 		assert.equal( await page.evaluate( async () => ( await import( '/src/drive-app/pro.js' ) ).isPro() ), false );
 
 		await panel.locator( '.vehicle', { hasText: 'Monster truck' } ).click();
 		await page.locator( '#pass' ).waitFor();
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
 		const sheet = page.locator( '#pass' );
-		assert.match( await sheet.textContent(), /Twenty more rides[\s\S]*whole Garage[\s\S]*on the leaderboard[\s\S]*30 Earth drives a day[\s\S]*Instead of 1/ );
-		assert.match( await sheet.locator( '.rides' ).textContent(), /Thirteen cars and seven built rides; levels bring six too\./ );
+		assert.match( await sheet.textContent(), /38 more rides[\s\S]*whole Garage[\s\S]*on the leaderboard[\s\S]*30 Earth drives a day[\s\S]*Instead of 1/ );
+		assert.match( await sheet.locator( '.rides' ).textContent(), /Thirteen cars, eighteen work vehicles \(five only with the pass\) and seven built rides; levels bring nineteen of them too\./ );
 		// Each ride named by its picture, for a screen reader too.
-		assert.equal( await sheet.locator( '.ride-icon' ).count(), LOCKED.length );
-		assert.deepEqual( await sheet.locator( '.ride-icon' ).evaluateAll( icons => icons.map( icon => icon.title ) ), LOCKED );
-		assert.deepEqual( await sheet.locator( '.ride-icon[role="img"]' ).evaluateAll( icons => icons.map( icon => icon.getAttribute( 'aria-label' ) ) ), LOCKED );
+		assert.equal( await sheet.locator( '.ride-icon' ).count(), SHEET.length );
+		assert.deepEqual( await sheet.locator( '.ride-icon' ).evaluateAll( icons => icons.map( icon => icon.title ) ), SHEET );
+		assert.deepEqual( await sheet.locator( '.ride-icon[role="img"]' ).evaluateAll( icons => icons.map( icon => icon.getAttribute( 'aria-label' ) ) ), SHEET );
+		// In two rows, as before the work vehicles came.
+		assert.equal( new Set( await sheet.locator( '.ride-icon' ).evaluateAll( icons => icons.map( icon => Math.round( icon.getBoundingClientRect().top ) ) ) ).size, 2 );
 		// Short enough for Buy and signing in under it to be on a laptop's screen (1280 × 800).
 		assert.ok( await sheet.locator( '.buy-area' ).evaluate( area => area.getBoundingClientRect().bottom <= innerHeight ) );
 		assert.equal( await sheet.locator( '.buy' ).textContent(), 'Coming soon' );
@@ -870,8 +878,8 @@ describe( 'Supporter Pass, with ?pro=1 on this computer', () => {
 
 		await openGlobe( page, '?pro=1' );
 		assert.equal( await page.evaluate( async () => ( await import( '/src/drive-app/pro.js' ) ).isPro() ), true );
-		// (All but the construction rides, which only achievements unlock.)
-		assert.deepEqual( await page.locator( '#globe-ui .vehicle.locked' ).evaluateAll( cards => cards.map( card => card.dataset.id ) ), WORKS_RIDES );
+		// (All but the construction rides only achievements unlock.)
+		assert.deepEqual( await page.locator( '#globe-ui .vehicle.locked' ).evaluateAll( cards => cards.map( card => card.dataset.id ) ), WORKS_RIDES.filter( id => RIDE_FEATS[ id ] ) );
 		await dropIn( page );
 		handling.kart = await page.evaluate( measure );
 		for ( const name of RIDES ) {
@@ -2506,7 +2514,7 @@ describe( 'World Drive\'s cars', () => {
 		assert.deepEqual( listed.map( car => car.id ).sort(), [ ...DRIVE_CARS ].sort() );
 		// One free, six with levels (or the pass), the rest with the pass alone.
 		assert.deepEqual( CAR_SPECS.filter( car => ! car.pro && ! LEVEL_RIDES.some( reward => reward.id === car.id ) ).map( car => car.name ), [ 'Muscle car' ] );
-		assert.deepEqual( LEVEL_RIDES.map( reward => CAR_SPECS.find( car => car.id === reward.id )?.name ), LEVEL_CARS );
+		assert.deepEqual( LEVEL_RIDES.filter( reward => DRIVE_CARS.includes( reward.id ) ).map( reward => CAR_SPECS.find( car => car.id === reward.id )?.name ), LEVEL_CARS );
 		assert.deepEqual( CAR_SPECS.filter( car => car.pro ).map( car => car.name ), PASS_CARS );
 		const credits = readFileSync( new URL( 'CREDITS.md', folder ), 'utf8' );
 		for ( const car of listed ) {
