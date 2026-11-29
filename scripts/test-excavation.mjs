@@ -1191,3 +1191,32 @@ test( 'a floor in pieces, and a top with a hole: every loop counts', async () =>
 	assert.ok( Math.abs( X.outlines( g ).topArea - area ) < 1e-9 );
 
 } );
+
+test( 'a polygon\'s flags read naturally: the sides all round, not "side all round"', () => {
+
+	const square = [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ];
+	const text = params => X.planExcavation( { points: square, ...params } ).flags.map( f => f.text ).join( ' ' );
+	// Steeper than 3 : 4, over 1.2 m deep.
+	assert.match( text( { depth: 2, slope: 0.5 } ), /Over 1\.2 m deep with the sides steeper than WorkSafeBC allows/ );
+	// Over 6 m: the slopes, or the benches, all round.
+	assert.match( text( { depth: 7, slope: 1, outline: 'floor' } ), /the slopes all round to a QRP's written instructions/ );
+	assert.match( text( { depth: 7, method: 'bench', outline: 'floor' } ), /the benches all round a professional engineer's design/ );
+	for ( const params of [ { depth: 2, slope: 0.5 }, { depth: 7, slope: 1, outline: 'floor' }, { depth: 7, method: 'bench', outline: 'floor' } ] ) assert.doesNotMatch( text( params ), /side all round|sides all round/ );
+
+} );
+
+test( 'a polygon\'s outlines in words: area, how far round, and the points', () => {
+
+	const L = [ [ 0, 0 ], [ 24, 0 ], [ 24, 6 ], [ 8, 6 ], [ 8, 20 ], [ 0, 20 ] ];
+	const { geom } = X.planExcavation( { points: L, depth: 2, slope: 1, outline: 'floor' } );
+	assert.equal( X.outlineText( geom, 'floor' ), '256 m², 88.0 m round, 6 points' );
+	const shape = X.outlines( geom );
+	assert.match( X.outlineText( geom, 'top' ), new RegExp( `^${ Math.round( shape.topArea ) } m², [\\d.]+ m round, 2\\.0 m out from the points$` ) );
+	const top = X.planExcavation( { points: L, depth: 2, slope: 1 } ).geom;
+	assert.match( X.outlineText( top, 'floor' ), /^[\d.]+ m², [\d.]+ m round, 2\.0 m in from the points/ );
+	assert.equal( X.outlineText( top, 'top' ), '256 m², 88.0 m round, 6 points' );
+	// The sides meet before the floor: said so.
+	const v = X.planExcavation( { points: [ [ - 1.5, - 10 ], [ 1.5, - 10 ], [ 1.5, 10 ], [ - 1.5, 10 ] ], depth: 3, slope: 1 } ).geom;
+	assert.equal( X.outlineText( v, 'floor' ), 'none: the sides meet 1.5 m down' );
+
+} );

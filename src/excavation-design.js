@@ -30,7 +30,7 @@
 // and no sides, and each function below takes that path first; the rectangle's paths are as they
 // were. Shoring stays rectangle-only: a shored pit given points is cut vertical instead.
 
-import { insidePolygon, pointsOf, polygonArea, polygonBounds, polygonDistance, winding } from './polygon.js';
+import { insidePolygon, perimeter, pointsOf, polygonArea, polygonBounds, polygonDistance, winding } from './polygon.js';
 
 // --- the grid and the old code this must match -----------------------------------------------------
 
@@ -967,6 +967,25 @@ export function outlines( geom ) {
 		floorSize: floor ? { width: floorAt.width, length: floorAt.length } : null,
 		meets: floor ? null : meetDepth( geom ),
 	};
+
+}
+
+// A polygon pit's top of the cut or floor ('top' or 'floor') in words, for the readouts and the
+// section card: its area (holes taken out), how far round it is (every loop), and the points: how
+// many, on the outline they draw, or how far the other is out or in from them (its run). A floor the
+// sides meet above: "none: the sides meet 2.0 m down". In pieces, how many.
+export function outlineText( geom, which ) {
+
+	const shape = outlines( geom );
+	if ( which === 'floor' && ! shape.floor ) return `none: the sides meet ${ ( Math.round( shape.meets * 1e6 ) / 1e6 ).toFixed( 1 ) } m down`;
+	// The outline the points draw is theirs exactly; the other is traced (outlines).
+	const drawn = ( geom.outline === 'floor' ) === ( which === 'floor' );
+	const loops = drawn ? [ geom.points ] : which === 'floor' ? shape.floorLoops : shape.topLoops;
+	const area = drawn ? polygonArea( geom.points ) : which === 'floor' ? shape.floorArea : shape.topArea;
+	const length = loops.reduce( ( sum, loop ) => sum + perimeter( loop ), 0 );
+	const pieces = drawn ? 1 : loops.filter( loop => winding( loop ) > 0 ).length;
+	const points = drawn ? `${ geom.points.length } points` : `${ geom.profile.run.toFixed( 1 ) } m ${ which === 'floor' ? 'in' : 'out' } from the points`;
+	return `${ area >= 100 ? Math.round( area ).toLocaleString( 'en-CA' ) : area.toFixed( 1 ) } m², ${ length.toFixed( 1 ) } m round, ${ points }${ pieces > 1 ? `, in ${ pieces } pieces` : '' }`;
 
 }
 
@@ -1952,7 +1971,8 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 	const D = geom.depth;
 	const soil = SOILS[ params.soil ];
 	const shape = outlines( geom );
-	// A polygon is read as one side cut all round, and by its narrowest width.
+	// A polygon is read as one side cut all round ("the sides" in the words), and by its narrowest
+	// width (polygonFloorWidth) for the trench rules.
 	const sides = geom.polygon ? [ { ...geom.profile, n: 'all round', system: null } ] : geom.sides;
 	const floorWidth = geom.polygon ? polygonFloorWidth( geom ) : shape.floorSize ? Math.min( shape.floorSize.width, shape.floorSize.length ) : 0;
 	const sloped = sides.filter( s => s.method === 'slope' );
@@ -1962,15 +1982,15 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 	const deep = D > SAFE_DEPTH;
 	const slope = slopeOf( params );
 
-	if ( deep && sloped.length && slope < STEEPEST ) add( 'too-steep', 'stop', `Over 1.2 m deep with side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) } steeper than WorkSafeBC allows even in hard, solid soil (3 : 4): slope, bench or shore them before anyone goes in.`, 'WorkSafeBC 20.81(1), Figure 20-1' );
+	if ( deep && sloped.length && slope < STEEPEST ) add( 'too-steep', 'stop', `Over 1.2 m deep with ${ geom.polygon ? 'the sides' : `side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) }` } steeper than WorkSafeBC allows even in hard, solid soil (3 : 4): slope, bench or shore them before anyone goes in.`, 'WorkSafeBC 20.81(1), Figure 20-1' );
 	else if ( deep && sloped.length && slope < soil.slope ) add( 'steeper-than-soil', 'warn', `Sloped at ${ ratio( slope ) }, steeper than the ${ ratio( soil.slope ) } suggested for soil ${ params.soil === 'wet' ? 'C (wet)' : params.soil }: WorkSafeBC asks for slopes that keep the faces stable in the soil there.`, `WorkSafeBC 20.81(1)(b); ${ soil.source }` );
 	if ( D > ENGINEERED_DEPTH && unsupported.length ) {
 
 		// Figure 20-1 stops at 6 m, so deeper slopes are a QRP's (20.78(1)(a), 20.81(1)(a)); Figure
 		// 20-2's note makes deeper benches a professional engineer's.
 		const how = [
-			sloped.length ? `the slope${ sloped.length > 1 ? 's' : '' } on side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) } to a QRP's written instructions (20.78(1)(a), 20.81(1)(a))` : '',
-			benched.length ? `the benches on side${ benched.length > 1 ? 's' : '' } ${ names( benched ) } a professional engineer's design (Figure 20-2)` : '',
+			sloped.length ? `${ geom.polygon ? 'the slopes all round' : `the slope${ sloped.length > 1 ? 's' : '' } on side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) }` } to a QRP's written instructions (20.78(1)(a), 20.81(1)(a))` : '',
+			benched.length ? `${ geom.polygon ? 'the benches all round' : `the benches on side${ benched.length > 1 ? 's' : '' } ${ names( benched ) }` } a professional engineer's design (Figure 20-2)` : '',
 		].filter( Boolean );
 		add( 'deep-slope', 'warn', `Over 6 m deep, past Figures 20-1 and 20-2: ${ how.join( '; ' ) }.`, `WorkSafeBC 20.78(1)(a), ${ benched.length ? 'Figures 20-1, 20-2' : 'Figure 20-1' }` );
 

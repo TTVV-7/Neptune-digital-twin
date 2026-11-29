@@ -44,6 +44,7 @@ import {
 	methodPatch,
 	newExcavationParams,
 	normaliseExcavation,
+	outlineText,
 	outlines,
 	pitFrame,
 	pitToEnu,
@@ -1135,17 +1136,23 @@ for ( const field of PIT_FIELDS ) field.section = PIT_SECTIONS[ field.key ] ?? '
 // first, so the figure is the one the first excavations worked out the other way round.
 function floorText( params ) {
 
-	const shape = outlines( designOf( params ).geom );
+	const { geom } = designOf( params );
+	// One drawn by its points: the floor's area, how far round, and the points (outlineText).
+	if ( geom.polygon ) return outlineText( geom, 'floor' );
+	const shape = outlines( geom );
 	const metres = value => ( Math.round( value * 1e6 ) / 1e6 ).toFixed( 1 );
 	if ( shape.floorSize ) return `${ metres( shape.floorSize.width ) } × ${ metres( shape.floorSize.length ) } m`;
 	return `none: the sides meet ${ metres( shape.meets ) } m down`;
 
 }
 
-// The top's size and area (the pit's footprint).
+// The top's size and area (the pit's footprint); one drawn by its points, its area, how far round
+// and the points.
 function topText( params ) {
 
-	const { topSize } = outlines( designOf( params ).geom );
+	const { geom } = designOf( params );
+	if ( geom.polygon ) return outlineText( geom, 'top' );
+	const { topSize } = outlines( geom );
 	const area = topSize.width * topSize.length;
 	return `${ topSize.width.toFixed( 1 ) } × ${ topSize.length.toFixed( 1 ) } m, ${ area >= 100 ? Math.round( area ).toLocaleString( 'en-CA' ) : area.toFixed( 1 ) } m²`;
 

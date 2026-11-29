@@ -11,6 +11,12 @@
 //
 // The design surface is drawn sharp, as designed: a wall is a vertical line where the terrain,
 // on its 0.5 m grid, eases it across two cells (excavation-design.js depthAt).
+//
+// A pit drawn by its points (geom.polygon) is cut the same two ways through the box round its top
+// of the cut, at the box's middle to begin with: its sides in this frame are the box's (cutSides),
+// cut all round by its one profile. Its surface is the design's depth sampled along the line
+// (profileAlong, as the terrain digs it, so a vertical face is eased across the grid), and the line
+// may cross the cut more than once (an L, a U): each crossing has its own top and floor.
 
 import {
 	ABOVE,
@@ -22,12 +28,17 @@ import {
 	SPOIL_TRENCH,
 	SYSTEMS,
 	WALER_DEPTH,
+	depthAt,
 	geometryAtStage,
+	outlineText,
 	pitFrame,
 	pitToEnu,
+	profileAlong,
 	ratio,
+	sideCompass,
 	sideLabel,
 } from './excavation-design.js';
+import { polygonBounds, polygonDistance } from './polygon.js';
 
 const DEG = Math.PI / 180;
 // The ground is drawn this far past the top of the cut (and past the end of any tiebacks).
@@ -59,11 +70,30 @@ export const SWELL = 1.25;
 
 // Which sides a cut shows in profile (left and right), which it's seen towards (far) and from
 // (near), and where along the other way it can be (between the near and far top edges).
+// middle: where the cut is "through the middle" (0, or a polygon's box's middle).
 export function cutSides( geom, along ) {
 
-	const [ front, right, back, left ] = geom.sides;
-	if ( along ) return { left: back, right: front, far: left, near: right, range: [ - left.top, right.top ] };
-	return { left, right, far: front, near: back, range: [ - back.top, front.top ] };
+	const [ front, right, back, left ] = geom.polygon ? boxSides( geom ) : geom.sides;
+	const range = along ? [ - left.top, right.top ] : [ - back.top, front.top ];
+	const middle = geom.polygon ? ( range[ 0 ] + range[ 1 ] ) / 2 : 0;
+	if ( along ) return { left: back, right: front, far: left, near: right, range, middle };
+	return { left, right, far: front, near: back, range, middle };
+
+}
+
+// A polygon pit's sides, as the cut sees them: the box round its top of the cut (every loop), each
+// side cut by the pit's one profile, top the distance out to the box's edge, toe the run in from it.
+function boxSides( geom ) {
+
+	const box = topBox( geom );
+	const side = ( n, top ) => ( { ...geom.profile, n, top, toe: top - geom.profile.run } );
+	return [ side( 1, box.maxY ), side( 2, box.maxX ), side( 3, - box.minY ), side( 4, - box.minX ) ];
+
+}
+
+function topBox( geom ) {
+
+	return polygonBounds( geom.topLoops?.length ? geom.topLoops.flat() : geom.top );
 
 }
 
@@ -72,7 +102,9 @@ export function cutSides( geom, along ) {
 // middle itself when one's there already or there are none.
 export function memberCut( design, along ) {
 
-	const { left, right, range } = cutSides( design.geom, along );
+	const { left, right, range, middle } = cutSides( design.geom, along );
+	// A polygon has no members: through the middle of the box round it.
+	if ( design.geom.polygon ) return middle;
 	const ws = design.plan.members
 		.filter( m => ( m.type === 'tieback' || m.type === 'raker' ) && ( m.side === left.n || m.side === right.n ) )
 		.map( m => along ? m.a[ 0 ] : - m.a[ 2 ] );
@@ -95,6 +127,14 @@ export function sectionRange( design, along ) {
 
 	const { geom, plan } = design;
 	const { left, right } = cutSides( geom, along );
+	if ( geom.polygon ) {
+
+		// The adjacent band reaches the depth out from the toe, the run in from the top.
+		const reach = Math.max( GROUND_PAST, geom.depth - geom.profile.run + 1.5 );
+		return { from: - left.top - reach, to: right.top + reach };
+
+	}
+
 	const adjacent = side => Math.max( 0, side.toe ) + geom.depth - side.top;
 	const reach = side => Math.max( GROUND_PAST, ( plan.anchors[ side.n ]?.reach ?? 0 ) + 1.5, adjacent( side ) + 1.5 );
 	return { from: - left.top - reach( left ), to: right.top + reach( right ) };
@@ -360,6 +400,7 @@ function lineReader( points ) {
 export function sectionDrawing( design, { along = false, at = 0, groundAt = () => 0, heading = 0, unit = 1.2 } = {} ) {
 
 	const { geom, plan, stage, stages, params, quantities } = design;
+	if ( geom.polygon ) return polygonSection( design, { along, at, groundAt, heading, unit } );
 	const D = geom.depth;
 	const finished = stage.index === stages.length - 1;
 	const { left, right, far } = cutSides( geom, along );
@@ -673,6 +714,212 @@ export function sectionDrawing( design, { along = false, at = 0, groundAt = () =
 
 }
 
+// --- a pit drawn by its points ---------------------------------------------------------------------
+
+// The section through a pit drawn by its points (sectionDrawing's, which hands it over): the box
+// round its top's sides in profile (cutSides), the design's surface sampled along the line, and a
+// top and a floor for each stretch where the line crosses the cut (an L's corner, a U's two arms);
+// with no floor (the sides meet above it) the stretch is a V. No shoring: the cut and the soil.
+function polygonSection( design, { along, at, groundAt, heading, unit } ) {
+
+	const { geom, stage, stages, params, quantities } = design;
+	const D = geom.depth;
+	const { run } = geom.profile;
+	const finished = stage.index === stages.length - 1;
+	const { left, right, far } = cutSides( geom, along );
+	const { from, to } = sectionRange( design, along );
+	const step = Math.min( 0.25, Math.max( 0.02, ( to - from ) / 1000 ) );
+	// Where the line is inside the top of the cut, and inside the floor (the run in from the top).
+	const tops = polygonSpans( geom, along, at, 0, from, to, step );
+	const floors = geom.floor ? polygonSpans( geom, along, at, run, from, to, step ) : [];
+	const ends = [ ...tops.flat(), ...floors.flat() ];
+	const ground = groundLine( groundAt, from, to, Math.max( 0.25, ( to - from ) / 600 ) );
+	const finalPieces = polygonPieces( geom, { along, at, cap: D, step, extra: ends } );
+	const stagePieces = finished ? finalPieces : polygonPieces( geom, { along, at, cap: stage.dig, step, extra: ends } );
+	const surface = surfaceLine( stagePieces, ground );
+	const final = finished ? surface : surfaceLine( finalPieces, ground );
+	const groundTop = Math.max( 0, ...ground.map( ( [ , y ] ) => y ) );
+	const bottom = - D - 2.5;
+
+	const fills = [
+		{ kind: 'cut', points: [ ...ground, ...[ ...surface ].reverse() ] },
+		{ kind: 'soil', points: [ ...surface, [ to, bottom ], [ from, bottom ] ] },
+	];
+	if ( ! finished ) fills.push( { kind: 'todo', points: [ ...surface, ...[ ...final ].reverse() ] } );
+	const lines = [ { kind: 'ground', points: ground, dashed: true }, { kind: 'surface', points: surface } ];
+	if ( ! finished ) lines.push( { kind: 'final', points: final, dashed: true } );
+	const dims = [];
+	const labels = [];
+	const drawing = { along, at, from, to, top: 0, bottom, stage: finished ? null : { index: stage.index, count: stages.length, label: stage.label, dig: stage.dig }, fills, lines, dims, labels, sides: { left: left.n, right: right.n, far: far.n } };
+
+	const metres = value => `${ value.toFixed( value < 10 ? 2 : 1 ) } m`;
+	const dim = ( id, kind, a, b, place, base, text, value ) => dims.push( { id, kind, from: a, to: b, at: place, base, text, value } );
+	const label = ( id, s, y, text, align = 'middle', kind = 'note', value ) => text !== '' && labels.push( { id, s, y, text, align, kind, value } );
+	const tier = n => groundTop + n * unit;
+	const numbered = ( name, k ) => k === 0 ? name : `${ name }-${ k + 1 }`;
+	const depthOf = pieceReader( finalPieces );
+
+	// How deep: at the widest floor the line crosses, inside its right end; with none, as deep as
+	// the line goes, where it's deepest (a V's bottom).
+	const widest = floors.reduce( ( best, f ) => ! best || f[ 1 ] - f[ 0 ] > best[ 1 ] - best[ 0 ] ? f : best, null );
+	if ( widest ) {
+
+		const place = widest[ 1 ] - widest[ 0 ] > 2.4 * unit ? widest[ 1 ] - 1.2 * unit : ( widest[ 0 ] + widest[ 1 ] ) / 2;
+		dim( 'depth', 'v', 0, - D, place, place, `${ metres( D ) } deep`, D );
+
+	} else {
+
+		let deepest = null;
+		for ( const p of finalPieces ) for ( const [ s, d ] of [ [ p.s0, p.d0 ], [ p.s1, p.d1 ] ] ) if ( d > 0 && ( ! deepest || d > deepest[ 1 ] ) ) deepest = [ s, d ];
+		if ( deepest ) dim( 'depth', 'v', 0, - deepest[ 1 ], deepest[ 0 ], deepest[ 0 ], `${ metres( deepest[ 1 ] ) } deep`, deepest[ 1 ] );
+
+	}
+
+	const deep = dims.find( d => d.id === 'depth' );
+	if ( deep && ! finished && stage.dig < D - 1e-6 ) dim( 'dug', 'v', 0, - stage.dig, deep.at - 1.6 * unit, deep.at, `dug ${ metres( stage.dig ) }`, stage.dig );
+	tops.forEach( ( [ a, b ], k ) => dim( numbered( 'top', k ), 'h', a, b, tier( 2 ), [ groundAtS( ground, a ), groundAtS( ground, b ) ], `top ${ metres( b - a ) }`, b - a ) );
+	floors.filter( ( [ a, b ] ) => b - a > 0.5 ).forEach( ( [ a, b ], k ) => dim( numbered( 'floor', k ), 'h', a, b, - D - 0.7 * unit, [ - D, - D ], `floor ${ metres( b - a ) }`, b - a ) );
+
+	// The slope at each end of each stretch, halfway down to its toe (or a V's bottom).
+	const { profile } = geom;
+	if ( profile.profile === 'slope' ) {
+
+		let k = 0;
+		for ( const [ a, b ] of tops ) {
+
+			const middle = ( a + b ) / 2;
+			for ( const [ edge, dir ] of [ [ a, - 1 ], [ b, 1 ] ] ) {
+
+				const toe = dir < 0 ? Math.min( a + run, middle ) : Math.max( b - run, middle );
+				k ++;
+				label( `slope-${ k }`, ( edge + toe ) / 2 - dir * 0.6 * unit, - Math.max( 0, depthOf( toe ) ) / 2, ratio( profile.slope ), dir > 0 ? 'end' : 'start', 'slope', profile.slope );
+
+			}
+
+		}
+
+	} else if ( profile.profile === 'bench' && tops.length ) {
+
+		// The steps, once: at the first stretch's left edge.
+		const [ a ] = tops[ 0 ];
+		dim( 'riser', 'v', 0, - profile.rise, a - 1.4 * unit, a, metres( profile.rise ), profile.rise );
+		dim( 'bench', 'h', a, a + profile.benchWidth, - profile.rise + 0.6 * unit, [ - profile.rise, - profile.rise ], metres( profile.benchWidth ), profile.benchWidth );
+		label( 'steps', a + ( profile.steps - 1 ) * profile.benchWidth / 2, - D - 0.9 * unit, `${ profile.steps } steps of ${ metres( profile.rise ) } × ${ metres( profile.benchWidth ) }`, 'middle', 'note', profile.steps );
+
+	}
+
+	// The sides in profile by their compass points (a polygon's have no numbers), and round the
+	// outermost top edges the spoil set-back and the adjacent band, as a rectangle's.
+	const setback = quantities.trench ? SPOIL_TRENCH : SPOIL_OTHER;
+	for ( const [ side, dir ] of [ [ left, - 1 ], [ right, 1 ] ] ) {
+
+		const { n } = side;
+		label( `side-${ n }`, dir > 0 ? to : from, tier( SIDE_TIER ), `${ sideCompass( heading, n ) } · ${ sideMethodText( side ) }`, dir > 0 ? 'end' : 'start', 'side' );
+		if ( ! tops.length ) continue;
+		const edge = dir > 0 ? tops[ tops.length - 1 ][ 1 ] : tops[ 0 ][ 0 ];
+		dim( `spoil-${ n }`, 'h', edge, edge + dir * setback, tier( 1 ), [ groundAtS( ground, edge ), groundAtS( ground, edge + dir * setback ) ], `spoil ≥ ${ setback.toFixed( 1 ) } m`, setback );
+		const toe = edge - dir * run;
+		if ( D - run > 0.05 ) dim( `adjacent-${ n }`, 'h', toe, toe + dir * D, tier( 3 ), [ 0, 0 ], `adjacent ${ metres( D ) }`, D );
+
+	}
+
+	// Groundwater, as assumed (the groundwater param).
+	if ( params.groundwater < - bottom ) {
+
+		lines.push( { kind: 'groundwater', points: [ [ from, - params.groundwater ], [ to, - params.groundwater ] ], dashed: true } );
+		label( 'groundwater', from + 0.3 * unit, - params.groundwater + 0.45 * unit, `▽ ${ metres( params.groundwater ) }${ params.groundwater === DEFAULT_GROUNDWATER ? ' (assumed)' : '' }`, 'start', 'water', params.groundwater );
+
+	}
+
+	if ( drawing.stage ) label( 'stage', from + 0.3 * unit, tier( SIDE_TIER + 1 ), `Stage ${ stage.index + 1 } of ${ stages.length }: ${ stage.label }`, 'start', 'stage' );
+	drawing.top = tier( SIDE_TIER + ( drawing.stage ? 1.6 : 0.6 ) );
+	return drawing;
+
+}
+
+// Where along a cut a polygon pit is at least `level` in from its top of the cut (the distance in
+// from its points plus its offset; 0 for the top, the run for the floor): [ [ a, b ] ] in order,
+// each end found to a nanometre between samples `step` apart.
+function polygonSpans( geom, along, at, level, from, to, step ) {
+
+	const inside = s => {
+
+		const [ u, v ] = cutPoint( along, at, s );
+		return polygonDistance( geom.points, u, v ) + geom.offset - level >= 0;
+
+	};
+
+	const n = Math.max( 1, Math.ceil( ( to - from ) / step ) );
+	const spans = [];
+	let [ s0, in0 ] = [ from, inside( from ) ];
+	let start = in0 ? from : null;
+	for ( let i = 1; i <= n; i ++ ) {
+
+		const s1 = i === n ? to : from + i * ( to - from ) / n;
+		const in1 = inside( s1 );
+		if ( in1 !== in0 ) {
+
+			let [ lo, hi ] = [ s0, s1 ];
+			while ( hi - lo > 1e-9 ) {
+
+				const m = ( lo + hi ) / 2;
+				if ( inside( m ) === in0 ) lo = m;
+				else hi = m;
+
+			}
+
+			if ( in1 ) start = ( lo + hi ) / 2;
+			else spans.push( [ start, ( lo + hi ) / 2 ] );
+
+		}
+
+		[ s0, in0 ] = [ s1, in1 ];
+
+	}
+
+	if ( in0 ) spans.push( [ start, to ] );
+	return spans;
+
+}
+
+// A polygon pit's depth along the cut as depthLine gives a rectangle's: [ { s0, s1, d0, d1 } ],
+// from the design's own depth (profileAlong, and depthAt at the `extra` places: the top and floor
+// edges), straight between samples, where it's cut, down to `cap`.
+function polygonPieces( geom, { along, at, cap, step, extra } ) {
+
+	const samples = profileAlong( geom, { along, at, step, cap } ).map( p => [ p.s, p.depth ] );
+	for ( const s of extra ) {
+
+		const d = along ? depthAt( geom, at, s, cap ) : depthAt( geom, s, at, cap );
+		samples.push( [ s, d === - Infinity ? null : d ] );
+
+	}
+
+	samples.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+	const pieces = [];
+	for ( let i = 0; i < samples.length - 1; i ++ ) {
+
+		const [ [ s0, d0 ], [ s1, d1 ] ] = [ samples[ i ], samples[ i + 1 ] ];
+		if ( d0 !== null && d1 !== null && s1 - s0 > 1e-9 ) pieces.push( { s0, s1, d0, d1 } );
+
+	}
+
+	return mergePieces( pieces );
+
+}
+
+// The depth at s on pieces (0 where it isn't cut).
+function pieceReader( pieces ) {
+
+	return s => {
+
+		const p = pieces.find( q => q.s0 <= s && s <= q.s1 );
+		return p ? p.d0 + ( p.d1 - p.d0 ) * ( s - p.s0 ) / ( p.s1 - p.s0 ) : 0;
+
+	};
+
+}
+
 // Whether a trench system's panels line this side: slide rail lines all four, the others the two
 // long walls (the trench runs along the longer side).
 function lined( geom, side ) {
@@ -747,8 +994,9 @@ export function quantityRows( design, piles = design.quantities.piles ) {
 		[ 'Cut (bank, flat ground)', `${ volumeText( q.volume ) } m³` ],
 		[ `Loose (× ${ SWELL })`, `${ volumeText( q.volume * SWELL ) } m³` ],
 		[ 'Truck loads', `about ${ truckLoads( q.volume ) } (tandem, ${ TRUCK_LOAD } m³)` ],
-		[ 'Top of the cut', `${ q.top.width.toFixed( 1 ) } × ${ q.top.length.toFixed( 1 ) } m, ${ volumeText( q.area ) } m²` ],
-		[ 'Floor', q.floor ? `${ q.floor.width.toFixed( 1 ) } × ${ q.floor.length.toFixed( 1 ) } m` : `none: the sides meet ${ q.meets.toFixed( 1 ) } m down` ],
+		// One drawn by its points: the areas, how far round and the points (outlineText).
+		[ 'Top of the cut', geom.polygon ? outlineText( geom, 'top' ) : `${ q.top.width.toFixed( 1 ) } × ${ q.top.length.toFixed( 1 ) } m, ${ volumeText( q.area ) } m²` ],
+		[ 'Floor', geom.polygon ? outlineText( geom, 'floor' ) : q.floor ? `${ q.floor.width.toFixed( 1 ) } × ${ q.floor.length.toFixed( 1 ) } m` : `none: the sides meet ${ q.meets.toFixed( 1 ) } m down` ],
 		[ 'Spoil kept back', `${ ( q.trench ? SPOIL_TRENCH : SPOIL_OTHER ).toFixed( 1 ) } m from the top edge` ],
 	];
 	if ( q.walls.length ) {
