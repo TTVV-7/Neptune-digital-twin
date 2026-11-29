@@ -47,6 +47,8 @@ import { stripeApi, stripeSecret, stripeTestMode } from './stripe-api.js';
 
 const ACCOUNT_ID = /^[1-9][0-9]{0,14}$/;
 const MAX_PRICE = 40;
+// What the Supporter Pass's Payment Links put in their checkouts' metadata.pass.
+const SUPPORTER_MARKS = [ 'day', 'lifetime' ];
 // A subscription's statuses that keep its pass (past_due: Stripe is still retrying the card).
 // Any other (canceled, unpaid, incomplete_expired, paused...) takes it away until it's active again.
 export const ACTIVE_STATUSES = [ 'active', 'trialing', 'past_due' ];
@@ -350,14 +352,15 @@ export async function stripeWebhook( { request, env, now } ) {
 }
 
 // Keeps the event's id, and says whether to act on it: not if it has been acted on already, or is
-// being now. One that did nothing ('ignored') or failed is looked at again: acting on it again does
+// being now. One that did nothing ('ignored', 'unmatched': resent from Stripe's Dashboard once a fix
+// is out) or failed is looked at again: acting on it again does
 // no harm, since nothing came of it the first time.
 async function firstLook( db, id, type, now ) {
 
 	const kind = typeof type === 'string' ? type.slice( 0, 100 ) : '';
 	const row = await db.prepare( `INSERT INTO stripe_events ( id, type, received_at, result ) VALUES ( ?1, ?2, ?3, 'processing' )
 		ON CONFLICT ( id ) DO UPDATE SET received_at = excluded.received_at, result = 'processing'
-		WHERE stripe_events.result IN ( 'ignored', 'error' ) OR ( stripe_events.result = 'processing' AND stripe_events.received_at < ?4 ) RETURNING id` )
+		WHERE stripe_events.result IN ( 'ignored', 'unmatched', 'error' ) OR ( stripe_events.result = 'processing' AND stripe_events.received_at < ?4 ) RETURNING id` )
 		.bind( id, kind, now, now - STUCK_MS ).first();
 	return !! row;
 
@@ -448,8 +451,11 @@ async function recordPurchase( env, db, settings, session, now, buildOnly ) {
 	const metadata = isObject( session.metadata ) ? session.metadata : {};
 	let pass = null;
 	if ( metadata.pass === 'build' || ( settings.buildLinkId && link === settings.buildLinkId ) ) pass = 'build';
-	else if ( metadata.pass !== undefined ) return 'unmatched';
-	else if ( settings.dayLinkId && link === settings.dayLinkId ) pass = 'day';
+	// The Supporter Pass's own Payment Links mark themselves too (pass 'day' or 'lifetime', as the
+	// live links are set up): those are the pass's, told apart below as before. Any other mark is
+	// something else sold.
+	else if ( metadata.pass !== undefined && ! SUPPORTER_MARKS.includes( metadata.pass ) ) return 'unmatched';
+	else if ( link && ( metadata.pass === 'day' || ( settings.dayLinkId && link === settings.dayLinkId ) ) ) pass = 'day';
 	else if ( ! link || settings.buildLinkBroken ) return 'unmatched';
 	else if ( settings.linkIds.length && ! settings.linkIds.includes( link ) ) return 'ignored';
 	if ( buildOnly && pass !== 'build' ) return 'ignored';
