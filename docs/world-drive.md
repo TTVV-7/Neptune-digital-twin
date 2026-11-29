@@ -1653,7 +1653,8 @@ show (`ground`, [below](#how-its-made)); and where its globe first looks (the Mo
 5° S 80° W, Vesta 20° S 0°, Ceres 20° N 120° W). A small world far from round has two more: its
 `level`, the spheroid whose surface is level there ([the level frame](#the-level-frame): Vesta's
 285 × 229 km, Ceres's 482 × 446 km), and `recentre`, how far the car goes before the scene follows
-it (Vesta 1,000 m, Ceres 1,500 m: [the moving recentre](#the-moving-recentre)). `WORLD_IDS` is the
+it (Vesta 1,000 m, Ceres 1,500 m: [the moving recentre](#the-moving-recentre)). Mars has a
+`recentre` too (10 km) and a `planeReach` (4.5), for its plane ([Mars](#driving-there)). `WORLD_IDS` is the
 five, `OFF_EARTH` the four made in the page, and `FALLBACK` the Moon, where a visit with no Earth
 drive left opens. `worldOf( place )` says which world a place is on (the Earth's places carry no
 `world`; one that isn't a world is none), `spotWorld( id )` whose spot an id is (by its prefix), and
@@ -2406,6 +2407,15 @@ no Maps key either.
   2,000 km, scaled to its size). (The glow's height used to be measured from the Earth's radius,
   whatever the body: the Moon has no glow, so it never showed.)
 - **No water**, and **boost pads** by the Moon's rules, as on the Moon.
+- **Its plane goes further.** Mars's sights are thousands of km apart (Olympus Mons to Valles
+  Marineris 4,377 km, to Bradbury Landing 5,385 km), 22 minutes or more at the Earth's 12,000 km/h.
+  There the plane's top speed is the Earth's up to 600 m, then 4.5 times it at the ceiling (`planeReach`
+  in worlds.js, `planeTopSpeed` in `src/plane.js`): about 4,100 km/h at 2 km, 18,000 at 6 km and
+  54,000 at 12 km, about 5 minutes between those sights. And the scene follows the car every 10 km
+  ([the moving recentre](#the-moving-recentre)): with the frame left where it dropped in, a long flight
+  rose off the ground as Mars curved away under it. What's sent to others stays under `MAX_SPEED`
+  (live.js), as it always has: they see a plane that fast go from word to word. (Since 2026-11-29: the
+  owner found Mars's distances too slow to cross.)
 - **M** goes back to Mars's globe.
 
 ### Driving with others on Mars
@@ -2657,8 +2667,10 @@ by the page and the Worker:
 
 ### The moving recentre
 
-On the Earth, the Moon and Mars the scene's frame is put on the place dropped in at and stays there
-while you drive (driven 10 km from it, the ground's curve leans 0.3° on the Moon). On Vesta a
+On the Earth and the Moon the scene's frame is put on the place dropped in at and stays there
+while you drive (driven 10 km from it, the ground's curve leans 0.3° on the Moon). On Mars it follows
+the car every 10 km (`recentre: 10000`, since 2026-11-29), for its plane, which goes far and fast
+there ([Mars's plane](#driving-there)); a car driving there rarely gets that far. On Vesta a
 kilometre is already a third of a degree (its level's sharpest curve, along a meridian at the
 equator, is 184 km across), so the frame follows the car (main.js's `follow`):
 
@@ -2707,7 +2719,7 @@ equator, is 184 km across), so the frame follows the car (main.js's `follow`):
 - **Its cost.** A move is done in one frame, with nothing loaded or built: only what's in the scene
   is turned and shifted. The chase camera is carried rigidly, then levelled to the new up as it
   follows the car: a turn of a third of a degree at most, at once, not eased.
-- The other worlds never move (`recentring` is null there, `shiftTo` does nothing and says null).
+- The Earth and the Moon never move (`recentring` is null there, `shiftTo` does nothing and says null).
 
 ### How they're made
 
@@ -8352,26 +8364,28 @@ ON CONFLICT DO NOTHING;
 The owner's own tracks, made in Suno on a paid plan (which lets World Drive use them; a free
 plan's tracks couldn't be), in `drive/public/music/` as AAC at 96 kbps (an iPhone doesn't reliably
 play the Opus Suno exports), each made -16 LUFS with ffmpeg's `loudnorm` so none is louder than
-another: about 32 MB for the fourteen, each file asked for only when it's about to play.
+another: about 46 MB for the twenty, each file asked for only when it's about to play.
 
 `src/drive-app/music.js` has a playlist for each scene (`PLAYLISTS`), each played in turn:
 
 | Scene | Tracks |
 |---|---|
-| The globe (and on through a drop-in, too short for its own) | Warm Analog Pads, Drive Anywhere (the theme song, with words) |
-| Driving on the Earth | Arcade Momentum, Golden Hour Drive, Buant Groove, Windows Down (with words, about a sunset drive with nowhere to be), After Midnight Traffic (night-drive synthwave, with words) |
-| On the Moon | Moonlit Driver (with words, about driving a grey truck on the Moon), Weightless Pulse |
-| On Mars | Canyon Echoes |
-| On Vesta | Crystalline Waves |
-| On Ceres | Crystalline Pads |
-| A challenge's run (its countdown to its finish) | Countdown Groove |
-| The plane | Gliding Above the Clouds |
+| The globe (and on through a drop-in, too short for its own) | Warm Analog Pads, Drive Anywhere (the theme song, with words), Take Me Somewhere New (with words, about dropping in anywhere) |
+| Driving or flying on the Earth | Arcade Momentum, Golden Hour Drive, Buant Groove, Windows Down (with words, about a sunset drive with nowhere to be), After Midnight Traffic (night-drive synthwave, with words), Barefoot on the Pedal (tropical pop, with words), Took the Long Way (country pop, with words), Gliding Above the Clouds |
+| On the Moon | Moonlit Driver (with words, about driving a grey truck on the Moon), Weightless Pulse, Low Gravity Love (electro-funk, with words), then the shared four |
+| On Mars | Canyon Echoes, Red Planet Roadtrip (synth-rock, with words), then the shared four |
+| On Vesta | Crystalline Waves, then the shared four |
+| On Ceres | Crystalline Pads, then the shared four |
+| A challenge's run (its countdown to its finish) | Countdown Groove, Full Throttle (EDM, with words) |
 
-The last two take over from the world's while they last (main.js tells it each frame:
-`setActivity`), and the world's is back 4 s after (so hopping out of the plane and in again doesn't
-swap it twice). A playlist of one loops; otherwise a track's end starts the next. A world's playlist
+The shared four, after each other world's own: Gliding Above the Clouds, Drive Anywhere, Take Me
+Somewhere New and Windows Down (`FLYING` and `ANYWHERE`), so the small worlds' one or two don't come
+round every few minutes. Flying the plane keeps the world's music (since 2026-11-29: it had a playlist
+of its own, Gliding Above the Clouds alone, which took over while flying). A challenge's run takes
+over from the world's while it lasts (main.js tells it each frame: `setActivity`), and the world's
+is back 4 s after. A playlist of one loops; otherwise a track's end starts the next. A world's playlist
 starts on a random track (once a visit) and goes on in turn from there, so the last ones aren't heard
-only after minutes of driving; the globe's, a challenge's and the plane's start from their first. Changing scene
+only after minutes of driving, and so does a challenge's; the globe's starts from its first. Changing scene
 fades one into the next (1.5 s); paused, it plays at 40 %; with the page out of sight (another tab,
 a locked phone) it stops until it's back.
 

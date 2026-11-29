@@ -2465,6 +2465,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// landing throws up its colour.
 		const other = offEarth();
 		driver.gravity = WORLDS[ world ].gravity ?? 1;
+		// How much faster its plane may go up high, its sights being far apart (Mars's 4.5: plane.js).
+		driver.planeReach = WORLDS[ world ].planeReach ?? 1;
 		// Its effects told too, as the others' cars' share them: a world with no air (the Moon, Vesta,
 		// Ceres: no glow round them in body.js's LOOKS) has none for a boom's vapour, smoke or billowing
 		// dust (regolith thrown up instead), and the bursts' embers and the crash's sparks fall in its
@@ -2977,7 +2979,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		challengeNudge( dt );
 		const run = challenges?.run;
 		const running = !! run && ( run.phase === 'countdown' || run.phase === 'racing' );
-		music.setActivity( running ? 'challenge' : driver.aircraft?.on ? 'plane' : null );
+		music.setActivity( running ? 'challenge' : null );
 		// The level track's upgrades on every ride, but none in a challenge's run: its boards are a
 		// test of driving, the same car for everyone (levels.js's UPGRADES).
 		driver.setTuning( running ? NO_TUNING : tuningFor( progress.level ) );

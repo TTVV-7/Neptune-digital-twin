@@ -43,6 +43,12 @@ const CEILING = 12000;
 // the one place to turn it back.) The live protocol's top speed is over the last of these
 // (live-protocol.js's TOP_SPEED, live.js's MAX_SPEED): they go up together.
 const SPEEDS = [ [ 0, 60 ], [ 30, 130 ], [ 150, 325 ], [ 600, 700 ], [ 2000, 1700 ], [ 6000, 5000 ], [ 12000, 12000 ] ];
+// On a world whose sights are far apart (WORLDS' `planeReach`: Mars's 4.5), the top speed is that
+// many times the table's at the ceiling, from REACH_FROM m up (on the same log scale of the height),
+// as it is below: 700 km/h at 600 m, about 4,100 at 2 km, 18,000 at 6 km and 54,000 at Mars's ceiling.
+// What's sent to others stays under live.js's MAX_SPEED whatever it is, so the live protocol is as it
+// was: they see it go from word to word.
+const REACH_FROM = 600;
 // Climbing or coming down (m/s): this much, plus this share of the height, up to the most.
 const CLIMB = { base: 6, share: 0.12, most: 250 };
 // Speeding up (m/s²): at least this, or this share of the top speed there a second; slowing down
@@ -129,8 +135,19 @@ const AHEAD = 1;
 // A ↺ (TRICK) tap rolls it this much of a whole turn under the key; it coasts on round the rest.
 const TAP_ROLL = 0.9;
 
-// The top speed (m/s) at `height` m over the ground.
-export function planeTopSpeed( height ) {
+// The top speed (m/s) at `height` m over the ground, on a world whose `planeReach` is `reach`.
+export function planeTopSpeed( height, reach = 1 ) {
+
+	const base = tableSpeed( height );
+	if ( reach === 1 ) return base;
+	const h = Math.log1p( Math.max( 0, height ) );
+	const t = MathUtils.clamp( ( h - Math.log1p( REACH_FROM ) ) / ( Math.log1p( CEILING ) - Math.log1p( REACH_FROM ) ), 0, 1 );
+	return base * MathUtils.lerp( 1, reach, t );
+
+}
+
+// SPEEDS' top speed (m/s) at `height` m over the ground.
+function tableSpeed( height ) {
 
 	const h = Math.log1p( Math.max( 0, height ) );
 	for ( let i = 1; i < SPEEDS.length; i ++ ) {
@@ -600,7 +617,7 @@ export class PlaneMode {
 
 		}
 
-		const top = Math.max( planeTopSpeed( this.height ), d.spec.topSpeed / KMH * CAR_SHARE );
+		const top = Math.max( planeTopSpeed( this.height, d.planeReach ?? 1 ), d.spec.topSpeed / KMH * CAR_SHARE );
 		const rate = planeClimbRate( this.height );
 
 		// Unfolding (lifting off as it goes) and folding back (settling onto the ground).

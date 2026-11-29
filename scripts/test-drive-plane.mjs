@@ -120,6 +120,18 @@ describe( 'plane speeds', () => {
 
 	} );
 
+	test( 'on Mars (planeReach 4.5): 54,000 km/h at the ceiling, as on the Earth from 600 m down, and only ever faster higher up', () => {
+
+		assert.ok( Math.abs( planeTopSpeed( 12000, 4.5 ) - 54000 / KMH ) < 1e-6 );
+		assert.ok( Math.abs( planeTopSpeed( 20000, 4.5 ) - 54000 / KMH ) < 1e-6 );
+		for ( const h of [ 0, 30, 150, 600 ] ) assert.ok( Math.abs( planeTopSpeed( h, 4.5 ) - planeTopSpeed( h ) ) < 1e-9, `${ h } m` );
+		assert.ok( planeTopSpeed( 2000, 4.5 ) > planeTopSpeed( 2000 ) && planeTopSpeed( 6000, 4.5 ) > planeTopSpeed( 6000 ) * 3 );
+		for ( let h = 0; h < 12000; h += 50 ) assert.ok( planeTopSpeed( h + 50, 4.5 ) >= planeTopSpeed( h, 4.5 ), `${ h } m` );
+		// Olympus Mons to Valles Marineris (4,377 km) flat out in about 5 minutes, not 22.
+		assert.ok( 4377000 / planeTopSpeed( 12000, 4.5 ) / 60 < 5 );
+
+	} );
+
 	test( 'the live protocol takes a plane flat out with a loop\'s hump on top; what\'s sent stays under old pages\' 800', () => {
 
 		const protocol = readFileSync( new URL( '../src/drive-app/live-protocol.js', import.meta.url ), 'utf8' );
