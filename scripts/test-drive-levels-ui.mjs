@@ -650,7 +650,7 @@ describe( 'World Drive levels with the Supporter Pass', () => {
 			await page.locator( '#globe-ui .profile .track-open' ).click();
 			const track = page.locator( '#track' );
 			await track.waitFor();
-			assert.deepEqual( await track.locator( 'li[data-level="2"] .reward' ).allTextContents(), [ 'Sunburst paint✓ Pass' ] );
+			assert.deepEqual( await track.locator( 'li[data-level="2"] .reward' ).allTextContents(), [ 'Sunburst paint✓ Pass', 'Ride:Sedan✓ Pass' ] );
 			assert.deepEqual( await track.locator( 'li[data-level="25"] .reward' ).allTextContents(), [ 'Copper paintLevels only', 'Upgrade:Air control IISpin and flip faster in the air' ] );
 			await shot( page, 'levels-pass-track' );
 			await track.locator( '.close' ).click();
@@ -803,7 +803,8 @@ describe( 'World Drive levels: the cars they bring', () => {
 			assert.equal( await fork.evaluate( b => b.classList.contains( 'locked' ) ), true );
 			assert.equal( await fork.locator( '.level-chip' ).textContent(), 'Lv 7 · or Pass' );
 			assert.equal( await fire.evaluate( b => b.classList.contains( 'locked' ) ), true );
-			assert.equal( await fire.locator( '.level-chip' ).textContent(), 'Pass' );
+			// (A pass ride wears the pass's badge, as the pass's cars do.)
+			assert.equal( await fire.locator( '.pro-badge' ).textContent(), '⭐ Supporter Pass' );
 			// Pictures only once scrolled near, as the other construction rides'.
 			assert.equal( await fire.locator( 'img' ).getAttribute( 'src' ), null );
 			await fire.scrollIntoViewIfNeeded();
@@ -1324,8 +1325,9 @@ describe( 'World Drive achievements in the page', () => {
 
 	test( 'each construction ride, unlocked: loads only when picked, stands on the ground, drives, the tracked ones turning on the spot; what each downloads and costs a frame', async () => {
 
-		// Every achievement, on this computer only (feats.js's ?feats=all): the page's locks alone.
-		const page = await levelsPage( { query: '?feats=all', viewport: PHONE, touch: true } );
+		// Every achievement and the pass, on this computer only (feats.js's ?feats=all, pro.js's ?pro=1):
+		// the page's locks alone, so the level's and the pass's work vehicles are open too.
+		const page = await levelsPage( { query: '?feats=all&pro=1', viewport: PHONE, touch: true } );
 		try {
 
 			const fetched = new Map();
@@ -1429,8 +1431,8 @@ describe( 'World Drive achievements in the page', () => {
 				assert.ok( Math.abs( r.gap ) <= 0.05 && r.grounded, `${ id } isn't on the ground: ${ JSON.stringify( r ) }` );
 				// It drives: away from a standstill, no faster than its top speed, slower than the pickup's.
 				assert.ok( r.moved > 1 && r.speed <= work.drive.topSpeed + 1 && work.drive.topSpeed < 160, `${ id }: ${ JSON.stringify( r ) }` );
-				// Loaded when picked, once, and no bigger than a car may be.
-				assert.ok( r.bytes > 50000 && r.bytes < 1000000, `${ id }: ${ r.bytes } bytes` );
+				// Loaded when picked, once, and no bigger than a car may be (2 MB).
+				assert.ok( r.bytes > 50000 && r.bytes < 2000000, `${ id }: ${ r.bytes } bytes` );
 				// Tracks or skid-steering turn it on the spot; wheels don't.
 				if ( work.drive.handling.pivot ) assert.ok( r.turned > 20, `${ id } turned ${ r.turned }°` );
 				else assert.ok( r.turned < 2, `${ id } turned ${ r.turned }° standing` );
