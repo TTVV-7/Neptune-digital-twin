@@ -1054,3 +1054,233 @@ test( 'an excavator\'s digging filled in: in a rectangle with the Fill in tool, 
 	assert.deepEqual( errors, [] );
 
 } );
+
+// The app open (these tests also run on their own, with --test-name-pattern).
+async function ready() {
+
+	if ( ! await page.evaluate( () => !! window.twin?.sidebar ).catch( () => false ) ) await openApp();
+
+}
+
+// The screen handles of the selected item: type, index and where on screen.
+const handleList = () => page.evaluate( () => window.twin.sidebar.handles.positions().map( ( { type, index, screen } ) => ( { type, index, x: screen.x, y: screen.y } ) ) );
+
+test( 'by points: the shape switch gives a handle on each point and a plus on each edge, Delete keeps three, it digs, and back to a rectangle', async () => {
+
+	await ready();
+	await fresh();
+	await modules();
+	const i = await place( { width: 12, length: 10, depth: 2, outline: 'floor', slopeBy: 'soil', bracing: 'auto' }, - 1500, 1700 );
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), i );
+	await frames( 2 );
+	const params = () => page.evaluate( i => ( { ...window.placed[ i ].params } ), i );
+	let rows = await panelRows();
+	assert.equal( rows.shape.value, 'rectangle' );
+	assert.ok( rows[ 'width (m)' ].shown && rows[ 'length (m)' ].shown );
+
+	// By points: the rectangle's corners, the floor still; no width or length; sloped or stepped only.
+	await setRow( 'shape', 'by points (any shape)' );
+	let p = await params();
+	assert.deepEqual( p.points, [ [ - 6, - 5 ], [ 6, - 5 ], [ 6, 5 ], [ - 6, 5 ] ] );
+	assert.deepEqual( [ p.outline, p.method, p.depth ], [ 'floor', 'slope', 2 ] );
+	rows = await panelRows();
+	assert.equal( rows.shape.value, 'by points (any shape)' );
+	assert.ok( ! rows[ 'width (m)' ].shown && ! rows[ 'length (m)' ].shown, 'no width or length' );
+	const methods = await page.evaluate( () => {
+
+		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root > .lil-children > .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === 'Excavation' );
+		const row = [ ...folder.querySelectorAll( '.lil-controller' ) ].find( c => c.querySelector( '.lil-name' )?.textContent === 'sides' && c.style.display !== 'none' );
+		return [ ...row.querySelector( 'select' ).options ].map( o => o.textContent );
+
+	} );
+	assert.deepEqual( methods, [ 'sloped', 'stepped (benched)' ] );
+	// Its label while resized: its points, how far round, the area, the depth.
+	assert.equal( await page.evaluate( i => window.exc.kinds.getKind( 'excavation' ).resize.label( window.placed[ i ].params ), i ), 'floor 4 points · 44.0 m round · 120 m² · 2.0 m deep' );
+
+	// A handle on each point and a plus on each edge, no rectangle handles.
+	await page.evaluate( () => {
+
+		window.twin.panel.gui.hide();
+		document.activeElement?.blur?.();
+
+	} );
+	await pose( - 1500, 1700 - 34, 40, 0, - 50 );
+	await page.waitForFunction( () => window.twin.sidebar.handles.positions().filter( h => h.type === 'point' ).length === 4 );
+	await page.waitForTimeout( 300 );
+	let list = await handleList();
+	assert.equal( list.filter( h => h.type === 'insert' ).length, 4, 'a plus on each edge' );
+	assert.ok( ! list.some( h => h.type === 'corner' || h.type === 'edge' ), 'no rectangle handles' );
+
+	// A plus adds a point halfway; picked out, Delete takes one out again.
+	const plus = list.find( h => h.type === 'insert' && h.index === 0 );
+	await page.mouse.click( plus.x, plus.y );
+	await page.waitForTimeout( 300 );
+	assert.equal( ( await params() ).points.length, 5, 'a point added' );
+	list = await handleList();
+	const added = list.find( h => h.type === 'point' && h.index === 1 );
+	await page.mouse.click( added.x, added.y );
+	await page.waitForTimeout( 200 );
+	await page.keyboard.press( 'Delete' );
+	await page.waitForTimeout( 300 );
+	assert.equal( ( await params() ).points.length, 4, 'taken out' );
+	assert.ok( await page.evaluate( i => window.twin.models.entries.includes( window.placed[ i ] ), i ), 'the pit is still there' );
+
+	// Point 3 dragged 3 m east: it moves when let go, the label saying its points as it goes.
+	list = await handleList();
+	const third = list.find( h => h.type === 'point' && h.index === 2 );
+	const to = await page.evaluate( () => {
+
+		const { camera, renderer } = window.twin;
+		const rect = renderer.domElement.getBoundingClientRect();
+		const at = window.twin.sidebar.handles.positions().find( h => h.type === 'point' && h.index === 2 ).world.clone();
+		at.x -= 3;
+		at.project( camera );
+		return { x: rect.left + ( at.x + 1 ) / 2 * rect.width, y: rect.top + ( 1 - at.y ) / 2 * rect.height };
+
+	} );
+	await page.mouse.move( third.x, third.y );
+	await page.mouse.down();
+	await page.mouse.move( to.x, to.y, { steps: 6 } );
+	assert.match( await page.evaluate( () => window.twin.sidebar.handles.label() ), /^floor 4 points · [\d.]+ m round · [\d,]+ m² · 2\.0 m deep$/ );
+	await page.mouse.up();
+	await page.waitForTimeout( 300 );
+	p = await params();
+	const east = await page.evaluate( i => window.placed[ i ].state.east, i );
+	assert.ok( near( east + p.points[ 2 ][ 0 ], - 1500 + 6 + 3, 0.3 ), `point 3 at ${ east + p.points[ 2 ][ 0 ] } m east` );
+	await page.keyboard.press( 'Control+z' );
+	await page.waitForTimeout( 300 );
+	assert.deepEqual( ( await params() ).points, [ [ - 6, - 5 ], [ 6, - 5 ], [ 6, 5 ], [ - 6, 5 ] ], 'undone' );
+
+	// Dug: the ground under the middle is the depth down, and the terrain is the design's.
+	await page.evaluate( i => {
+
+		const { earthworks, terrain } = window.twin;
+		const entry = window.placed[ i ];
+		earthworks.dig( entry );
+		earthworks.anims.get( entry ).t = 1e9;
+		terrain.touch( entry );
+		terrain.flush();
+
+	}, i );
+	await page.waitForFunction( i => ! window.twin.earthworks.anims.has( window.placed[ i ] ), i, { timeout: 60000 } );
+	const middle = await page.evaluate( i => {
+
+		const { terrain, models, earthworks } = window.twin;
+		const entry = window.placed[ i ];
+		terrain.flush();
+		const [ x, z ] = [ - entry.state.east, entry.state.north ];
+		return { ground: models.originalHeight( x, z ), dug: terrain.surfaceAt( x, z ), rim: earthworks.designs.get( entry ).rim };
+
+	}, i );
+	assert.ok( near( middle.dug, middle.ground - 2, 1e-4 ), JSON.stringify( middle ) );
+	const r = await inspect( i );
+	assert.equal( r.wrong, 0, JSON.stringify( r.first ) );
+	assert.equal( r.outside, 0 );
+	assert.ok( r.cut > 200, `${ r.cut } m³ cut` );
+
+	// Back to a rectangle: the box round the points, the same depth and sides.
+	await page.evaluate( i => window.twin.panel.focus( window.placed[ i ] ), i );
+	await frames( 2 );
+	await setRow( 'shape', 'rectangle' );
+	p = await params();
+	assert.deepEqual( [ p.points, p.width, p.length, p.depth, p.method, p.outline ], [ null, 12, 10, 2, 'slope', 'floor' ] );
+	assert.ok( ( await panelRows() )[ 'width (m)' ].shown );
+
+	// A triangle keeps its three points: Delete on one leaves it.
+	await page.evaluate( () => window.twin.sidebar.deselect() );
+	const t = await place( { width: 10, length: 10, depth: 2, points: [ [ - 6, - 5 ], [ 6, - 5 ], [ 0, 5 ] ] }, - 1450, 1700 );
+	await page.evaluate( t => {
+
+		window.twin.sidebar.select( window.placed[ t ] );
+		window.twin.panel.gui.hide();
+		document.activeElement?.blur?.();
+
+	}, t );
+	await pose( - 1450, 1700 - 34, 40, 0, - 50 );
+	await page.waitForFunction( () => window.twin.sidebar.handles.positions().filter( h => h.type === 'point' ).length === 3 );
+	await page.waitForTimeout( 300 );
+	const corner = ( await handleList() ).find( h => h.type === 'point' && h.index === 0 );
+	await page.mouse.click( corner.x, corner.y );
+	await page.waitForTimeout( 200 );
+	await page.keyboard.press( 'Delete' );
+	await page.waitForTimeout( 200 );
+	assert.equal( await page.evaluate( t => window.placed[ t ].params.points.length, t ), 3, 'still three' );
+	assert.ok( await page.evaluate( t => window.twin.models.entries.includes( window.placed[ t ] ), t ), 'and still there' );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'by points: an L off its middle snaps to the box round its top and digs inside its bounds', async () => {
+
+	await ready();
+	await fresh();
+	await modules();
+	const points = [ [ 0, 0 ], [ 20, 0 ], [ 20, 6 ], [ 6, 6 ], [ 6, 16 ], [ 0, 16 ] ];
+	const i = await place( { width: 10, length: 10, depth: 3, slope: 1, points }, - 1500, 1900, 30 );
+	// Drawn by its top: the box round the points, off the pit's middle.
+	assert.deepEqual( await page.evaluate( i => window.exc.kinds.getKind( 'excavation' ).snapRect( window.placed[ i ].params ), i ), { width: 20, length: 16, x: 10, z: - 8 } );
+	await page.evaluate( i => {
+
+		const { earthworks, terrain } = window.twin;
+		earthworks.dig( window.placed[ i ] );
+		earthworks.anims.get( window.placed[ i ] ).t = 1e9;
+		terrain.touch( window.placed[ i ] );
+		terrain.flush();
+
+	}, i );
+	await page.waitForFunction( i => ! window.twin.earthworks.anims.has( window.placed[ i ] ), i, { timeout: 60000 } );
+	const r = await inspect( i );
+	assert.equal( r.wrong, 0, JSON.stringify( r.first ) );
+	assert.equal( r.outside, 0, 'nothing cut outside its bounds' );
+	assert.ok( near( r.cut, r.finished, r.finished * 0.05 ), `${ r.cut } of ${ r.finished } m³` );
+	// Its bounds are round its top, not round the pit's middle.
+	const bounds = await page.evaluate( i => {
+
+		const { minX, maxX, minZ, maxZ } = window.twin.earthworks.designs.get( window.placed[ i ] ).bounds();
+		return ( maxX - minX ) * ( maxZ - minZ );
+
+	}, i );
+	assert.ok( bounds < 40 * 40, `bounds ${ bounds } m²` );
+	// Selected, its label in the scene and its P panel say what it cut, with no errors.
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), i );
+	await frames( 2 );
+	assert.match( await page.evaluate( i => window.twin.earthworks.labels.text( window.placed[ i ] ), i ), /^Excavation · [\d,.]+ m³ cut$/ );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'by points: a shored pit is cut vertical and says shoring is for rectangles; a saved shored pit stays shored', async () => {
+
+	await ready();
+	await fresh();
+	await modules();
+	const i = await place( { width: 10, length: 12, depth: 3, slope: 1, support: 'sheet-piles' }, - 1500, 2100 );
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), i );
+	await frames( 2 );
+	const params = () => page.evaluate( i => ( { ...window.placed[ i ].params } ), i );
+	assert.equal( ( await params() ).method, 'shore' );
+	assert.equal( ( await panelRows() ).sides.value, 'shored' );
+	await setRow( 'shape', 'by points (any shape)' );
+	let p = await params();
+	assert.deepEqual( [ p.method, p.slope, p.slopeBy, p.support ], [ 'slope', 0, 'custom', 'none' ] );
+	const rows = await panelRows();
+	assert.equal( rows.sides.value, 'sloped' );
+	assert.equal( rows[ 'slope (h : v)' ].value, '0' );
+	assert.ok( ! rows.system.shown, 'no shoring system' );
+	assert.ok( Object.values( rows ).some( r => r.shown && r.value === 'Shoring is drawn for rectangles only.' ), 'the note' );
+
+	// Back to a rectangle it stays cut vertical, not shored again.
+	await setRow( 'shape', 'rectangle' );
+	p = await params();
+	assert.deepEqual( [ p.points, p.method, p.slope, p.support, p.width, p.length ], [ null, 'slope', 0, 'none', 10, 12 ] );
+	assert.ok( ! Object.values( await panelRows() ).some( r => r.shown && r.value === 'Shoring is drawn for rectangles only.' ), 'no note on a rectangle' );
+
+	// A shored pit saved before points loads shored, and saves as it was.
+	const saved = { width: 8, length: 14, depth: 4, slope: 1, support: 'soldier-piles' };
+	const old = await place( saved, - 1450, 2100 );
+	const loaded = await page.evaluate( i => ( { params: { ...window.placed[ i ].params }, saved: window.twin.models.toConfig( window.placed[ i ] ).params } ), old );
+	assert.deepEqual( [ loaded.params.method, loaded.params.support, loaded.params.points ], [ 'shore', 'soldier-piles', null ] );
+	assert.deepEqual( loaded.saved, saved );
+	assert.deepEqual( errors, [] );
+
+} );
