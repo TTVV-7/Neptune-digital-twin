@@ -103,7 +103,7 @@ function build() {
 			<h2 id="pass-title">Supporter Pass</h2>
 			<p class="lead">World Drive streams the real 3D world, and every drive costs us a little. The pass helps keep it running: <b>${ MONTHLY_PRICE }</b>, <b class="pass-price">${ PRICE }</b> once for good, or try it for a day. It comes with:</p>
 			<ul class="perks">
-				<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles (${ count( WORKS_ONLY.length ).toLowerCase() } only with the pass) and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
+				<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
 				<li><b>The whole Garage, now</b><span>Every look at once: 20 colours, finishes up to chrome, eight decals, rims, underglow, horns, ${ count( PASS_BOOSTS ).toLowerCase() } more boost styles (a galaxy, dragon fire...), flame colours and trails. Levels unlock some as you drive; the pass doesn't wait.</span></li>
 				<li><b>+50% XP</b><span>Every level sooner, with its titles and level-only colours.</span></li>
 				<li><b>A ⭐ on the leaderboard</b><span>By your name, for everyone to see.</span></li>

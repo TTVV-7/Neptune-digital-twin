@@ -502,7 +502,7 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
 		const sheet = page.locator( '#pass' );
 		assert.match( await sheet.textContent(), /38 more rides[\s\S]*whole Garage[\s\S]*on the leaderboard[\s\S]*30 Earth drives a day[\s\S]*Instead of 1/ );
-		assert.match( await sheet.locator( '.rides' ).textContent(), /Thirteen cars, eighteen work vehicles \(five only with the pass\) and seven built rides; levels bring nineteen of them too\./ );
+		assert.match( await sheet.locator( '.rides' ).textContent(), /Thirteen cars, eighteen work vehicles and seven built rides; levels bring nineteen of them too\./ );
 		// Each ride named by its picture, for a screen reader too.
 		assert.equal( await sheet.locator( '.ride-icon' ).count(), SHEET.length );
 		assert.deepEqual( await sheet.locator( '.ride-icon' ).evaluateAll( icons => icons.map( icon => icon.title ) ), SHEET );

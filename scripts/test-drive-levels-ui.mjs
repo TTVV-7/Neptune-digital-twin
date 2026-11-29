@@ -675,7 +675,7 @@ describe( 'World Drive levels with the Supporter Pass', () => {
 			}, { level: 4, from: 2, rewards: rewardsBetween( 2, 4 ), nickname: false } );
 			assert.deepEqual( await card.locator( '.reward' ).allTextContents(), [ 'Upgrade:Engine I', 'Title:Joyrider' ] );
 			assert.equal( await card.locator( '.reward.upgrade' ).getAttribute( 'title' ), 'Faster top speed and acceleration, on every ride (not in challenges)' );
-			assert.equal( await card.locator( '.had' ).textContent(), 'Already yours with the pass: Hearts boost, Mini excavator, Red flame' );
+			assert.equal( await card.locator( '.had' ).textContent(), 'Already yours with the pass: Hearts boost, Mini excavator and 1 more' );
 			await page.waitForTimeout( 600 );
 			await shot( page, 'levels-pass-level-up' );
 			await page.evaluate( () => window.drive.profile.hideLevelUp() );
@@ -815,7 +815,7 @@ describe( 'World Drive levels: the cars they bring', () => {
 			await page.locator( '#pass' ).waitFor();
 			const icon = page.locator( '#pass .ride-icon[aria-label="Fire engine"] img' );
 			assert.match( await icon.getAttribute( 'src' ), /\/works\/fire-engine-pumper\.webp$/ );
-			assert.match( await page.locator( '#pass .rides > span' ).textContent(), /eighteen work vehicles \(five only with the pass\)/ );
+			assert.match( await page.locator( '#pass .rides > span' ).textContent(), /eighteen work vehicles and seven built rides/ );
 			await page.locator( '#pass .close' ).click();
 			await page.context().close();
 

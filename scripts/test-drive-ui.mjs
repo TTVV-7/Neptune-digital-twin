@@ -273,6 +273,9 @@ describe( 'World Drive, desktop', () => {
 			'Go-kart', 'Pickup', 'Muscle car', 'Golf cart', 'Tuk-tuk', 'Ice-cream van', 'Lawn tractor', 'Retro wedge', 'Formula racer',
 			'Neon racer', 'Night cruiser', 'Dune buggy', 'Farm truck', 'Police cruiser', 'Hypercar', 'Cyber muscle',
 			'Skid steer', 'Telehandler', 'Concrete mixer', 'Road roller', 'Wheel loader', 'Dump truck', 'Bulldozer', 'Vac truck',
+			'Sedan', 'Mini excavator', 'Forklift', 'Water truck', 'Box truck', 'Backhoe', 'Delivery van', 'Flatbed truck', 'Track loader',
+			'Fuel truck', 'Wheeled excavator', 'Container handler', 'Railcar mover',
+			'Fire engine', 'Ambulance', 'School bus', 'Semi truck', 'Big excavator',
 			'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Lunar rover', 'Flying saucer', 'Rocket dragster',
 		] );
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
