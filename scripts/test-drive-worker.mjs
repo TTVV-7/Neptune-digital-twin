@@ -1244,7 +1244,7 @@ const PASS_DAY = Date.UTC( 2026, 10, 3, 12, 0, 0 );
 
 // A Checkout Session event as Stripe sends it (only the fields read are filled in). live: a live-mode
 // event, a real payment; without it a test-mode one, as PASS_LINK (a test link) makes.
-function checkout( id, { type = 'checkout.session.completed', reference = null, email = 'alice@example.com', paid = true, link = PASS_LINK_ID, live = false } = {} ) {
+function checkout( id, { type = 'checkout.session.completed', reference = null, email = 'alice@example.com', paid = true, link = PASS_LINK_ID, live = false, metadata } = {} ) {
 
 	return {
 		id: `evt_${ id }`,
@@ -1263,6 +1263,7 @@ function checkout( id, { type = 'checkout.session.completed', reference = null, 
 			customer_email: null,
 			payment_intent: `pi_${ id }`,
 			payment_link: link,
+			...( metadata ? { metadata } : {} ),
 		} },
 	};
 
@@ -1617,6 +1618,36 @@ describe( 'World Drive Supporter Pass', () => {
 		assert.equal( ( await me( gus.cookie, PASS_DAY + 20 * DAY ) ).json.supporter, true );
 		// (The suite's later tests count the purchases as they were.)
 		server.d1( 'DELETE FROM purchases WHERE checkout_session IN ( \'cs_test_gus_day\', \'cs_test_gus_life\' )' );
+
+	} );
+
+	test( 'the live links\' own metadata (pass \'day\' or \'lifetime\') still records the purchase, each as its kind', async () => {
+
+		// The live Payment Links put pass: 'day' / 'lifetime' in the checkout's metadata; a webhook
+		// that took any metadata.pass but 'build' for something else sold dropped these as unmatched.
+		const hal = await signIn( { sub: '1032', email: 'hal@example.com', name: 'Hal' } );
+		const reference = hal.json.purchase.clientReferenceId;
+		const tagged = { purpose: 'world-drive-supporter-pass' };
+		assert.equal( ( await webhook( server, checkout( 'hal_day', { reference, email: 'hal@example.com', link: DAY_LINK_ID, metadata: { ...tagged, pass: 'day' } } ) ) ).status, 200 );
+		assert.equal( ( await webhook( server, checkout( 'hal_life', { reference, email: 'hal@example.com', metadata: { ...tagged, pass: 'lifetime' } } ) ) ).status, 200 );
+		assert.deepEqual( server.d1( 'SELECT checkout_session, pass FROM purchases WHERE checkout_session IN ( \'cs_test_hal_day\', \'cs_test_hal_life\' ) ORDER BY checkout_session' ),
+			[ { checkout_session: 'cs_test_hal_day', pass: 'day' }, { checkout_session: 'cs_test_hal_life', pass: null } ] );
+		assert.equal( ( await me( hal.cookie ) ).json.supporter, true );
+		server.d1( 'DELETE FROM purchases WHERE checkout_session IN ( \'cs_test_hal_day\', \'cs_test_hal_life\' )' );
+
+	} );
+
+	test( 'a checkout dropped as unmatched is acted on when Stripe sends it again', async () => {
+
+		const ivy = await signIn( { sub: '1033', email: 'ivy@example.com', name: 'Ivy' } );
+		const reference = ivy.json.purchase.clientReferenceId;
+		const event = checkout( 'ivy_day', { reference, email: 'ivy@example.com', link: DAY_LINK_ID, metadata: { pass: 'day' } } );
+		// As the earlier webhook left it.
+		server.d1( `INSERT INTO stripe_events ( id, type, received_at, result ) VALUES ( 'evt_ivy_day', 'checkout.session.completed', ${ PASS_DAY - 1000 }, 'unmatched' )` );
+		assert.equal( ( await webhook( server, event ) ).status, 200 );
+		assert.deepEqual( server.d1( 'SELECT pass FROM purchases WHERE checkout_session = \'cs_test_ivy_day\'' ), [ { pass: 'day' } ] );
+		assert.deepEqual( server.d1( 'SELECT result FROM stripe_events WHERE id = \'evt_ivy_day\'' ), [ { result: 'ok' } ] );
+		server.d1( 'DELETE FROM purchases WHERE checkout_session = \'cs_test_ivy_day\'' );
 
 	} );
 
