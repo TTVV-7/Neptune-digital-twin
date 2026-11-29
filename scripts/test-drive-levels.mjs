@@ -19,7 +19,7 @@
 // TEST_DRIVE_LEVELS_PORT picks the Worker's port (9200).
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { after, before, describe, test } from 'node:test';
 import { CLIENT_ID, makeKey, makeToken, serveKeys, startWorker } from './worker-harness.mjs';
 import { DRIVE_CARS, PASS_RIDES } from '../src/drive-app/catalog.js';
@@ -43,7 +43,8 @@ import { WORKS } from '../src/drive-app/works.js';
 import { checkVehicle } from '../src/drive-app/live-protocol.js';
 import { RIDE_IDS } from '../src/drive-app/achievement-rules.js';
 import { VEHICLES as SCORE_VEHICLES } from '../worker/drive/scores.js';
-import { FINDS_ON, FIND_IDS } from '../src/drive-app/finds-data.js';
+import { FINDS_ON, FIND_IDS, KINDS } from '../src/drive-app/finds-data.js';
+import { iconPath } from '../src/drive-app/icons.js';
 import { findsRate } from '../worker/drive/progress.js';
 
 const PORT = Number( process.env.TEST_DRIVE_LEVELS_PORT ) || 9200;
@@ -1661,5 +1662,22 @@ test( 'the start spots are reportable', () => {
 
 	assert.ok( SPOTS.length >= 10 );
 	assert.deepEqual( checkReport( { spots: SPOTS.map( s => s.id ) } ).spots, SPOTS.map( s => s.id ) );
+
+} );
+
+test( 'every achievement, Discovery kind, title and upgrade has its icon, small', () => {
+
+	const wanted = [
+		...ACHIEVEMENTS.map( a => [ 'achievements', a.id ] ), ...Object.keys( KINDS ).map( k => [ 'finds', k ] ),
+		...TITLES.map( t => [ 'titles', t.id ] ), ...Object.keys( UPGRADES ).map( u => [ 'upgrades', u ] ),
+	];
+	assert.equal( wanted.length, 87 );
+	for ( const [ group, id ] of wanted ) {
+
+		assert.equal( iconPath( group, id ), `icons/${ group }/${ id }.webp` );
+		const size = statSync( new URL( `../drive/public/${ iconPath( group, id ) }`, import.meta.url ) ).size;
+		assert.ok( size > 500 && size <= 12 * 1024, `${ group }/${ id }: ${ size } bytes` );
+
+	}
 
 } );
