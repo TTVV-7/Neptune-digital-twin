@@ -248,3 +248,32 @@ body.build-app #legend .all:hover {
 	}
 
 }
+
+/* The P panel's section headings (placement.js) in Build's amber. */
+body.build-app .lil-gui button.panel-section {
+	color: var( --amber );
+}
+
+/* The Library's section links and resize handle (library-nav.js) in Build's amber. */
+body.build-app #library nav.sections button {
+	border-color: rgba( 255, 255, 255, 0.12 );
+}
+
+body.build-app #library nav.sections button[aria-pressed='true'] {
+	background: var( --amber );
+	border-color: var( --amber );
+	color: #1a1205;
+	box-shadow: 0 0 12px var( --amber-glow );
+}
+
+body.build-app #library .resize:hover::after,
+body.build-app #library .resize:focus-visible::after,
+body.build-app #library.resizing .resize::after {
+	background: var( --amber );
+	box-shadow: 0 0 10px var( --amber-glow );
+}
+
+body.build-app #library .sections-wrap .more.naming {
+	background: var( --amber );
+	color: #1a1205;
+}

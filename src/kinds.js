@@ -33,6 +33,9 @@
 //                              // hides a field that doesn't apply (a cone's width)
 //     actions: [ { label: 'Pour', run( entry ) {} } ],  // P panel buttons
 //     actionsFirst: true,      // the buttons before the readouts, not after (a pit's run long)
+//     actionsSection: 'Dig',   // the P panel's heading over the buttons (else Actions);
+//                              // readoutsSection over the readouts (else Figures), section over the
+//                              // fields (else Settings); a field, action or readout may name its own
 //     readouts: [ { label: 'volume', get( entry ) { return '50 m³'; } } ],  // read-only P panel
 //                              // lines, refreshed on each change (or panel.refresh( entry ))
 //     resize: {                // on-map handles to resize it (handles.js); without, it only turns

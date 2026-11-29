@@ -201,6 +201,9 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		// A fenced pit's fence stays in view outside build mode; its outlines don't.
 		shownOutsideBuild: params => params.fence !== 'none' || params.access === 'stairs' || params.access === 'hoist',
 		fields: PIT_FIELDS,
+		// The P panel's headings (placement.js): the fields' own (PIT_SECTIONS), then these.
+		actionsSection: 'Dig & sections',
+		readoutsSection: 'Quantities',
 		// Resizing keeps the depth and the sides. Digging again reworks the ground under the
 		// whole pit, so that waits until the handle is let go; meanwhile the top of the cut and the
 		// floor are outlined.
@@ -230,9 +233,10 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 			{ label: 'top of the cut', get: entry => topText( entry.params ) },
 			{ label: 'sloping ground', note: true, get: entry => slopingText( entry ) },
 			{ label: 'stage', note: true, get: entry => stageText( entry.params ) },
-			{ label: 'planning aid', note: true, get: () => PLANNING_AID },
-			...SHORING_READOUTS,
-			...SECTION_READOUTS,
+			...SHORING_READOUTS.map( readout => ( { ...readout, section: 'Shoring' } ) ),
+			// The planning aid heads the notes, after the shoring's.
+			{ label: 'planning aid', note: true, section: 'Notes', get: () => PLANNING_AID },
+			...SECTION_READOUTS.map( readout => ( { ...readout, section: 'Notes' } ) ),
 		],
 	} );
 
@@ -1088,6 +1092,11 @@ const PIT_FIELDS = [
 		when: params => stagesOf( params ).length > 2,
 	},
 ];
+
+// The P panel's headings for the fields (placement.js), in the order they come: the size, how the
+// sides are cut and held (with the soil, which sets the slope), what's round the pit, and the dig.
+const PIT_SECTIONS = { width: 'Size', length: 'Size', depth: 'Size', outline: 'Size', groundwater: 'Site', access: 'Site', fence: 'Site', gates: 'Site', stage: 'Dig & sections' };
+for ( const field of PIT_FIELDS ) field.section = PIT_SECTIONS[ field.key ] ?? 'Sides & shoring';
 
 // The floor, or how deep the sides meet when they do before the floor. Rounded to a micrometre
 // first, so the figure is the one the first excavations worked out the other way round.

@@ -85,7 +85,21 @@ and the Neptune twin.
 - Left out of Build: the Neptune project's own models (`public/models`, `MODELS` in config.js), the
   race pieces, and the key prompt.
 
-## Blank sites
+## Finding your way round the library and the P panel
+
+- **Section links** under the Library's search (`src/library-nav.js`): All, Tools, Sets, then each
+  category, in two rows with **More** for the rest. A link shows just that section; clicking it
+  again (or All) shows them all. The search narrows whichever section is showing.
+- **A wider library:** drag the handle on its right edge (or focus it and use ← →, Shift for big
+  steps; double-click for the usual 300 px). Wider shows more cards across. The width is remembered
+  in this browser (`library.width`).
+- **Headings in the P panel** (`src/placement.js`): an item's rows come under headings that fold
+  away when clicked, remembered in this browser (`placement-panel.folded`). A pit's are **Size**,
+  **Sides & shoring**, **Site**, **Dig & sections**, **Quantities**, **Shoring** and **Notes**;
+  every item ends with **Position** (folded to start with for areas, pits and piles, which their
+  handles move) and **Item**. A kind puts a field, action or readout under a heading with
+  `section`, or all of them with `section` / `actionsSection` / `readoutsSection`.
+
 
 A project with no Google 3D map at all, for a site with no address yet, a yard plan, a training
 layout, or when the map would only get in the way (`src/blank-site.js`, `src/blank-ground.js`).
