@@ -397,6 +397,17 @@ test( 'the section\'s dimensions are the design\'s: walls with struts, slopes, t
 	assert.equal( await page.evaluate( () => window.twin.section.card.querySelector( '.at output' ).textContent ), '4.0 m' );
 	assert.ok( near( Math.min( ...r.surface.map( p => p[ 1 ] ) ), - 1, 1e-9 ) );
 	assert.equal( r.dims.floor, undefined );
+	// Cut along 4 m east of its middle (u = 4): toward the east side, side 2, the near side seen
+	// from the east looking west.
+	await section( old, true );
+	await page.evaluate( () => {
+
+		const slider = window.twin.section.card.querySelector( '.at input' );
+		slider.value = '4';
+		slider.dispatchEvent( new Event( 'input' ) );
+
+	} );
+	assert.equal( ( await cardText() ).where, 'Looking toward side 4 (W): side 3 (S) (sloped 1 : 1) on the left, side 1 (N) (sloped 1 : 1) on the right. Cut 4.0 m from the middle, toward side 2 (E).' );
 	await page.evaluate( () => window.twin.section.close() );
 
 } );

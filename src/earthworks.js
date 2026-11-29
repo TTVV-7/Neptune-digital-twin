@@ -1077,6 +1077,8 @@ const SHAPES = { rectangle: 'rect', 'by points (any shape)': 'points' };
 // A pit's way down (pit-access.js), as the P panel offers it.
 const ACCESS = { none: 'none', 'ramp (1:8, 5 m wide, from the front)': 'ramp', 'stair tower': 'stairs', 'hoist (lift)': 'hoist' };
 const WALLED_ACCESS = Object.fromEntries( Object.entries( ACCESS ).filter( ( [ , value ] ) => value !== 'ramp' ) );
+// A pit drawn by its points has no front: its ramp comes up the floor's longest edge (polygonRamp).
+const POLYGON_ACCESS = Object.fromEntries( Object.entries( ACCESS ).map( ( [ label, value ] ) => [ value === 'ramp' ? 'ramp (1:8, 5 m wide, from the longest side)' : label, value ] ) );
 // Whether side 1, the front, which a ramp comes up through, is shored or boxed.
 // (A pit drawn by its points has no sides of its own, and no shoring.)
 const frontShored = params => ! params.points && [ 'wall', 'trench' ].includes( designOf( params ).geom.sides[ 0 ].method );
@@ -1132,7 +1134,8 @@ const PIT_FIELDS = [
 	{ key: 'bondLength', label: 'bond length (m)', min: 4.5, max: 12, step: 0.5, when: params => levelTypes( params ).includes( 'tiebacks' ) },
 	{ key: 'groundwater', label: 'groundwater (m down)', min: 0, step: 0.1 },
 	// The way down: an earth ramp from the front edge, a stair tower or a hoist in a back corner.
-	{ key: 'access', label: 'access', options: ACCESS, when: params => ! frontShored( params ) },
+	{ key: 'access', label: 'access', options: ACCESS, when: params => isRect( params ) && ! frontShored( params ) },
+	{ key: 'access', label: 'access', options: POLYGON_ACCESS, when: isPolygon },
 	// A ramp up through the front would run into its shoring: slope or bench the front for one.
 	{ key: 'access', label: 'access (a ramp needs the front unshored)', options: WALLED_ACCESS, when: frontShored },
 	// A fence round the top of the cut, PIT_FENCE_BACK back from its edge (flatten.js's kinds).
@@ -1419,19 +1422,12 @@ function pitSnapRect( params ) {
 
 }
 
-// The box round the top of the cut, or the floor (null with none), in the pit's frame
-// ({ u0, u1, v0, v1 }): a rectangle's own, or round every loop of a polygon's.
+// The box round the top of the cut in the pit's frame ({ u0, u1, v0, v1 }): a rectangle's own, or
+// round every loop of a polygon's.
 function topBox( geom ) {
 
 	if ( ! geom.polygon ) return outlines( geom ).top;
 	return loopsBox( geom.topLoops?.length ? geom.topLoops : [ geom.top ] );
-
-}
-
-function floorBox( geom ) {
-
-	if ( ! geom.polygon ) return outlines( geom ).floor;
-	return geom.floor ? loopsBox( geom.floorLoops?.length ? geom.floorLoops : [ geom.floor ] ) : null;
 
 }
 
@@ -1601,7 +1597,7 @@ function pitExtras( params, fit = null ) {
 	}
 
 	// A narrow sloped pit whose sides meet before its depth has no floor to stand them on.
-	const floorAt = floorBox( geom );
+	const floorAt = outlines( geom ).floor;
 	if ( ( params.access === 'stairs' || params.access === 'hoist' ) && floorAt ) {
 
 		// In a back corner of the floor (left for stairs, right for the hoist), from the floor up

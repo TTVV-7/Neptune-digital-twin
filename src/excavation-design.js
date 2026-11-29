@@ -1826,20 +1826,71 @@ function polygonQuantities( geom ) {
 
 }
 
-// How wide a polygon is at its narrowest, for the trench rules: twice the furthest any point is
-// from its edges (maxInside). 0 for no polygon.
-export function narrowestWidth( points ) {
+// A polygon pit's floor at its narrowest (twice how far its middle is beyond the run in from the
+// top), or with no floor, the top's: the cut's narrowest. Its middle is read along its ridge
+// (ridgeInside), so an L of 3 m arms is 3 m wide, not the 3.6 m across where the arms meet.
+function polygonFloorWidth( geom ) {
 
-	return points ? 2 * maxInside( points ) : 0;
+	const reach = ridgeInside( geom.points ) + geom.offset;
+	return geom.floor ? 2 * ( reach - geom.profile.run ) : 2 * reach;
 
 }
 
-// A polygon pit's floor at its narrowest (twice how far its middle is beyond the run in from the
-// top), or with no floor, the top's: the cut's narrowest.
-function polygonFloorWidth( geom ) {
+// How far the middle of a polygon is from its edges along most of its length (m), for the trench
+// rules: a trench is long and narrow along most of its run, wherever its arms meet or it turns. On
+// a grid about a sixth as fine as the polygon is wide, the ridge is the points further in than the
+// points either side of them (across, along or diagonally), each found to a tenth of the grid
+// round it (along an edge, where the points either side are as far in, isn't the ridge). The ends are left out: points no further from a corner that points outwards than
+// twice how far in they are (within about one width of it), where the ridge runs out into the
+// corners. The 10th percentile of what's left is the width, so a pinch at one point doesn't make
+// a pit a trench but a narrow run a tenth or more of its length does (a dumbbell is read by its
+// neck). With nothing left (a square, a circle: all ends), the furthest in (maxInside). Kept for
+// each polygon worked out.
+const ridges = new WeakMap();
+function ridgeInside( points ) {
 
-	const reach = maxInside( geom.points ) + geom.offset;
-	return geom.floor ? 2 * ( reach - geom.profile.run ) : 2 * reach;
+	if ( ridges.has( points ) ) return ridges.get( points );
+	const most = maxInside( points );
+	const box = polygonBounds( points );
+	const cell = Math.max( Math.min( CELL, most / 3 ), Math.max( box.maxX - box.minX, box.maxY - box.minY ) / 200, 0.01 );
+	const nu = Math.floor( ( box.maxX - box.minX ) / cell ) + 3;
+	const nv = Math.floor( ( box.maxY - box.minY ) / cell ) + 3;
+	const u0 = box.minX - cell, v0 = box.minY - cell;
+	const d = new Float64Array( nu * nv );
+	for ( let i = 0; i < nu; i ++ ) for ( let j = 0; j < nv; j ++ ) d[ i * nv + j ] = quickDistance( points, u0 + i * cell, v0 + j * cell );
+	const n = points.length, turn = winding( points );
+	const corners = points.filter( ( p, k ) => {
+
+		const a = points[ ( k + n - 1 ) % n ], b = points[ ( k + 1 ) % n ];
+		return ( ( p[ 0 ] - a[ 0 ] ) * ( b[ 1 ] - p[ 1 ] ) - ( p[ 1 ] - a[ 1 ] ) * ( b[ 0 ] - p[ 0 ] ) ) * turn > 0;
+
+	} );
+	const widths = [];
+	const steps = [ [ 1, 0 ], [ 0, 1 ], [ 1, 1 ], [ 1, - 1 ] ];
+	for ( let i = 1; i < nu - 1; i ++ ) for ( let j = 1; j < nv - 1; j ++ ) {
+
+		const here = d[ i * nv + j ];
+		if ( here <= 0 ) continue;
+		if ( ! steps.some( ( [ di, dj ] ) => {
+
+			const a = d[ ( i + di ) * nv + j + dj ], b = d[ ( i - di ) * nv + j - dj ];
+			return here >= Math.max( a, b ) - 1e-9 && here > Math.min( a, b ) + cell / 20;
+
+		} ) ) continue;
+		const u = u0 + i * cell, v = v0 + j * cell;
+		const end = reach => corners.some( ( [ x, y ] ) => Math.hypot( u - x, v - y ) <= 2 * reach );
+		if ( end( here ) ) continue;
+		let best = here;
+		for ( let a = - 5; a <= 5; a ++ ) for ( let b = - 5; b <= 5; b ++ ) best = Math.max( best, quickDistance( points, u + a * cell / 10, v + b * cell / 10 ) );
+		if ( end( best ) ) continue;
+		widths.push( best );
+
+	}
+
+	widths.sort( ( a, b ) => a - b );
+	const width = widths.length ? widths[ Math.floor( widths.length / 10 ) ] : most;
+	ridges.set( points, width );
+	return width;
 
 }
 
@@ -1991,7 +2042,7 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 	const deep = D > SAFE_DEPTH;
 	const slope = slopeOf( params );
 
-	if ( deep && sloped.length && slope < STEEPEST ) add( 'too-steep', 'stop', `Over 1.2 m deep with ${ geom.polygon ? 'the sides' : `side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) }` } steeper than WorkSafeBC allows even in hard, solid soil (3 : 4): slope, bench or shore them before anyone goes in.`, 'WorkSafeBC 20.81(1), Figure 20-1' );
+	if ( deep && sloped.length && slope < STEEPEST ) add( 'too-steep', 'stop', `Over 1.2 m deep with ${ geom.polygon ? 'the sides' : `side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) }` } steeper than WorkSafeBC allows even in hard, solid soil (3 : 4): ${ geom.polygon ? 'slope or bench' : 'slope, bench or shore' } them before anyone goes in.`, 'WorkSafeBC 20.81(1), Figure 20-1' );
 	else if ( deep && sloped.length && slope < soil.slope ) add( 'steeper-than-soil', 'warn', `Sloped at ${ ratio( slope ) }, steeper than the ${ ratio( soil.slope ) } suggested for soil ${ params.soil === 'wet' ? 'C (wet)' : params.soil }: WorkSafeBC asks for slopes that keep the faces stable in the soil there.`, `WorkSafeBC 20.81(1)(b); ${ soil.source }` );
 	if ( D > ENGINEERED_DEPTH && unsupported.length ) {
 

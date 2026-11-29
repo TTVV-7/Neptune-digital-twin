@@ -38,7 +38,7 @@ import {
 	sideCompass,
 	sideLabel,
 } from './excavation-design.js';
-import { polygonBounds, polygonDistance } from './polygon.js';
+import { insidePolygon, polygonBounds, polygonDistance } from './polygon.js';
 
 const DEG = Math.PI / 180;
 // The ground is drawn this far past the top of the cut (and past the end of any tiebacks).
@@ -1053,10 +1053,13 @@ export function comparisonRows( list ) {
 
 // The design's zones at the surface as rectangles on the map (rectFrame's { east, north, sin,
 // cos, hw, hl }), for a pit standing at state ({ east, north, heading }): [ { zone, side, rect } ].
+// A pit drawn by its points also has each zone's own outline on the map ([ [ east, north ] ]) as
+// `polygon`, which findConflicts goes by: its rect is only the box round it.
 export function zoneRects( design, state ) {
 
 	const frame = pitFrame( state );
 	const { zones } = design.quantities;
+	const shaped = design.geom?.polygon;
 	const rectOf = polygon => {
 
 		const us = polygon.map( p => p[ 0 ] );
@@ -1067,13 +1070,46 @@ export function zoneRects( design, state ) {
 
 	};
 
+	const zone = ( name, polygon, side ) => ( {
+		zone: name,
+		...( side === undefined ? {} : { side } ),
+		rect: rectOf( polygon ),
+		...( shaped ? { polygon: polygon.map( ( [ u, v ] ) => {
+
+			const { east, north } = pitToEnu( frame, u, v );
+			return [ east, north ];
+
+		} ) } : {} ),
+	} );
 	return [
-		{ zone: 'cut', rect: rectOf( zones.cut ) },
-		...zones.anchors.map( a => ( { zone: 'anchors', side: a.side, rect: rectOf( a.polygon ) } ) ),
-		{ zone: 'spoil', rect: rectOf( zones.spoil ) },
-		{ zone: 'adjacent', rect: rectOf( zones.adjacent ) },
-		...( zones.shored ?? [] ).map( z => ( { zone: 'surcharge', side: z.side, rect: rectOf( z.polygon ) } ) ),
+		zone( 'cut', zones.cut ),
+		...zones.anchors.map( a => zone( 'anchors', a.polygon, a.side ) ),
+		zone( 'spoil', zones.spoil ),
+		zone( 'adjacent', zones.adjacent ),
+		...( zones.shored ?? [] ).map( z => zone( 'surcharge', z.polygon, z.side ) ),
 	];
+
+}
+
+// Whether a rectangle (rectFrame's) and an outline on the map ([ [ east, north ] ]) overlap: a
+// corner of either inside the other, or an edge of each crossing.
+function rectMeetsPolygon( rect, polygon ) {
+
+	const corners = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ a, b ] ) => [
+		rect.east + a * rect.hw * rect.cos + b * rect.hl * rect.sin,
+		rect.north - a * rect.hw * rect.sin + b * rect.hl * rect.cos,
+	] );
+	if ( corners.some( ( [ e, n ] ) => insidePolygon( polygon, e, n ) ) ) return true;
+	if ( polygon.some( ( [ e, n ] ) => insidePolygon( corners, e, n ) ) ) return true;
+	const side = ( [ ax, ay ], [ bx, by ], [ cx, cy ] ) => Math.sign( ( bx - ax ) * ( cy - ay ) - ( by - ay ) * ( cx - ax ) );
+	const cross = ( a, b, c, d ) => side( a, b, c ) * side( a, b, d ) < 0 && side( c, d, a ) * side( c, d, b ) < 0;
+	for ( let i = 0; i < 4; i ++ ) for ( let j = 0, n = polygon.length; j < n; j ++ ) {
+
+		if ( cross( corners[ i ], corners[ ( i + 1 ) % 4 ], polygon[ j ], polygon[ ( j + 1 ) % n ] ) ) return true;
+
+	}
+
+	return false;
 
 }
 
@@ -1087,14 +1123,14 @@ const SPOIL_ONLY = [ 'spoil', 'surcharge' ];
 
 // What's placed where the pit reaches: items [ { name, kind, rect } ] (rect as above) against the
 // zones: the first of ORDER it's in, and the ALSO zones (unless it's in the cut, which says it
-// all). overlaps( a, b ): terrain.js rectsOverlap. [ { zone, side, name, level } ].
+// all). overlaps( a, b ): terrain.js rectsOverlap; a polygon pit's zones go by their outlines. [ { zone, side, name, level } ].
 export function findConflicts( design, state, items, overlaps ) {
 
 	const zones = zoneRects( design, state );
 	const found = [];
 	for ( const item of items ) {
 
-		const hits = zones.filter( z => ( ! SPOIL_ONLY.includes( z.zone ) || item.kind === 'stockpile' ) && overlaps( z.rect, item.rect ) );
+		const hits = zones.filter( z => ( ! SPOIL_ONLY.includes( z.zone ) || item.kind === 'stockpile' ) && ( z.polygon ? rectMeetsPolygon( item.rect, z.polygon ) : overlaps( z.rect, item.rect ) ) );
 		const first = hits.filter( h => ORDER.includes( h.zone ) ).sort( ( a, b ) => ORDER.indexOf( a.zone ) - ORDER.indexOf( b.zone ) )[ 0 ];
 		const also = first?.zone === 'cut' ? [] : hits.filter( h => ALSO.includes( h.zone ) );
 		for ( const hit of [ ...( first ? [ first ] : [] ), ...also ] ) found.push( { zone: hit.zone, side: hit.side ?? null, name: item.name, level: hit.zone === 'adjacent' ? 'note' : 'warn' } );

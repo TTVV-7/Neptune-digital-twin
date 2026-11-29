@@ -9,9 +9,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MathUtils } from 'three';
-import { CELL as TERRAIN_CELL, insideRect, rectBounds, rectFrame } from '../src/terrain.js';
+import { CELL as TERRAIN_CELL, insideRect, rectBounds, rectFrame, rectsOverlap } from '../src/terrain.js';
 import { SUPPORTS, normalizeSupport as oldNormalizeSupport, planShoring, wallSlope } from '../src/shoring.js';
 import * as X from '../src/excavation-design.js';
+import { findConflicts } from '../src/excavation-section-drawing.js';
 
 // --- the first excavations, as earthworks.js had them -------------------------------------------
 
@@ -1075,6 +1076,51 @@ test( 'a polygon is a trench by its narrowest width, not the box round it', () =
 	assert.equal( narrow.quantities.trench, true );
 	const wide = X.planExcavation( { width: 10, length: 10, depth: 2, slope: 1, outline: 'floor', points: L.map( ( [ e, n ] ) => [ e === 3 ? 5 : e, n === 3 ? 5 : n ] ) } );
 	assert.equal( wide.quantities.trench, false );
+
+} );
+
+test( 'a polygon trench reads its typical width along its length, not its widest point', () => {
+
+	// Drawn by the floor, 2 m deep, vertical sides. An L of arms 3.2 m wide and 20 m long is
+	// 3.75 m across where the arms meet, but a trench all along: as the straight 3.2 m polygon and
+	// the 3.2 x 20 m rectangle are.
+	const vertical = { depth: 2, method: 'slope', slopeBy: 'custom', slope: 0, outline: 'floor' };
+	const w = 3.2;
+	const L = [ [ 0, 0 ], [ 20, 0 ], [ 20, w ], [ w, w ], [ w, 20 ], [ 0, 20 ] ];
+	assert.equal( X.planExcavation( { ...vertical, points: L } ).quantities.trench, true );
+	assert.ok( X.excavationFlags( X.normaliseExcavation( { ...vertical, points: L } ) ).some( f => /trench/i.test( f.text ) ) );
+	assert.equal( X.planExcavation( { ...vertical, points: [ [ 0, 0 ], [ 20, 0 ], [ 20, w ], [ 0, w ] ] } ).quantities.trench, true );
+	assert.equal( X.planExcavation( { ...vertical, width: w, length: 20 } ).quantities.trench, true );
+	// A 14 m square is no trench.
+	assert.equal( X.planExcavation( { ...vertical, points: [ [ 0, 0 ], [ 14, 0 ], [ 14, 14 ], [ 0, 14 ] ] } ).quantities.trench, false );
+
+} );
+
+test( 'what\'s placed in an L\'s notch isn\'t in its cut: polygon zones are their outlines, not boxes', () => {
+
+	// An L of arms 3 m wide in a 10 m box, drawn by its floor with vertical sides 2 m deep: the
+	// notch's corner is 4 m out from both arms, past the spoil set-back (0.6 m: a trench) and the
+	// adjacent band (2 m).
+	const L = [ [ 0, 0 ], [ 10, 0 ], [ 10, 3 ], [ 3, 3 ], [ 3, 10 ], [ 0, 10 ] ];
+	const design = X.planExcavation( { depth: 2, method: 'slope', slopeBy: 'custom', slope: 0, outline: 'floor', points: L } );
+	const state = { east: 100, north: 50, heading: 0 };
+	const item = ( name, east, north, kind = 'item' ) => ( { name, kind, rect: rectFrame( 100 + east, 50 + north, 0, 0.5, 0.5 ) } );
+	const conflicts = findConflicts( design, state, [ item( 'in the notch', 7, 7 ), item( 'in an arm', 1.5, 8 ), item( 'pile by the arm', 3.8, 8, 'stockpile' ) ], rectsOverlap );
+	assert.deepEqual( conflicts.map( c => [ c.name, c.zone ] ), [ [ 'in an arm', 'cut' ], [ 'pile by the arm', 'spoil' ] ] );
+	// Turned, the same.
+	const turned = findConflicts( design, { ...state, heading: 90 }, [ { name: 'notch', kind: 'item', rect: rectFrame( 107, 43, 90, 0.5, 0.5 ) }, { name: 'arm', kind: 'item', rect: rectFrame( 108, 48.5, 90, 0.5, 0.5 ) } ], rectsOverlap );
+	assert.deepEqual( turned.map( c => [ c.name, c.zone ] ), [ [ 'arm', 'cut' ] ] );
+
+} );
+
+test( 'too steep: a rectangle can be shored, a polygon only sloped or benched', () => {
+
+	const vertical = { depth: 2, method: 'slope', slopeBy: 'custom', slope: 0 };
+	const text = params => X.excavationFlags( X.normaliseExcavation( params ) ).find( f => f.id === 'too-steep' ).text;
+	assert.match( text( { ...vertical, width: 10, length: 10 } ), /slope, bench or shore them before anyone goes in/ );
+	const shaped = text( { ...vertical, points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ], [ 0, 10 ] ] } );
+	assert.match( shaped, /slope or bench them before anyone goes in/ );
+	assert.doesNotMatch( shaped, /shore/ );
 
 } );
 

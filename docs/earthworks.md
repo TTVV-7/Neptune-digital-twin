@@ -129,7 +129,8 @@ out across the panel, each have their name over them as a small heading.
 
 An excavation can be drawn by its points instead of as a rectangle. In the P panel, set **shape** to
 *By points*; the flatten area's handles then appear on the pit. Drag a point to move it. The **+**
-on an edge adds a point there. **Delete**, or a double-click, removes the point under the pointer.
+on an edge adds a point there. Click a point to pick it, then **Delete** removes it; a double-click
+on a point removes it too.
 A shape needs at least 3 points (at most 50), and its edges may not cross: a move that would cross
 them is refused. **Rectangle** goes back to width and length.
 
@@ -141,14 +142,22 @@ them is refused. **Rectangle** goes back to width and length.
   cut and the panel says *Shoring is drawn for rectangles only.*
 - **How the cut follows the outline.** The sides come in at the cut's slope measured from the drawn
   outline. Outside corners are rounded, so a square drawn by its floor digs about 2% less than the
-  rectangle's mitred corners. Inside corners round too; notches and short edges are handled. A floor
+  rectangle's mitred corners. Inside corners round too when the points are the top; drawn by the
+  floor, the top's inside corners are mitred. Notches and short edges are handled. A floor
   can split into separate pieces, and a ring shape leaves its courtyard undug.
 - **Readouts.** The volume is taken from the terrain grid. The P panel gives the area, the length
   round and the number of points.
 - **Section.** *Section across* and *Section along* cut through the middle of the box round the pit.
   Where the cut crosses an L or U shape, each crossing has its own top and floor; a V has no floor.
 - **Checks.** The WorkSafeBC trench rule (a cut under 3.7 m wide at the bottom, over 1.2 m deep)
-  uses the narrowest width of the floor.
+  reads the floor by its width along most of its length, down the middle of the shape: an L of
+  arms 3.2 m wide is a 3.2 m trench even though it is wider where the arms meet. Its ends and
+  corners don't count, and a narrow run a tenth or more of the length makes it a trench (a dumbbell
+  is read by its neck). A square or round pit is read by its full width. With no floor, the top is
+  read the same way. A too-steep cut says to slope or bench it (no shoring for shaped pits).
+- **Nearby.** What's placed in the cut, the spoil set-back and the adjacent band is found against
+  the shape's own outlines, so an item in an L's notch is not in the cut. The note that the ground
+  rises or falls steeply beside the pit is given for rectangles only, not for shaped pits.
 - **Fence, marker, ramp, stairs.** The fence follows every outer loop of the top, 1 m out; a
   courtyard gets its own. The marker outlines the shape, holes included. The ramp crosses the middle
   of the floor's longest edge, rising outward; with no floor it starts from the top's longest edge,
@@ -308,12 +317,13 @@ in the ground it stood on.
   across the pit its uphill side is deeper than that: the cut and its volume include it, and the
   P panel says how deep that side is, but the shoring, support levels and checks are worked out
   for the depth set. Flatten the ground first, or plan the sides for the deeper side.
-- A ramp comes up through the front (side 1), so it isn't offered while the front is shored; the
-  **Spoil pile** button keeps the pile off the ramp. A pit's fence, stair tower and hoist stand on
+- A ramp comes up through the front (side 1), or a shaped pit's floor's longest side, so it isn't
+  offered while the front is shored; the **Spoil pile** button keeps the pile off the ramp. A pit's fence, stair tower and hoist stand on
   the ground round it, and the tower and hoist go down to the dig stage shown.
 - A hidden pit or pile (by hand, or with its layer off in the Show panel) leaves the ground as it
   was, and a hidden pit's shoring is hidden with it.
-- A very large shaped pit can take up to about 0.2 s to plan.
+- A very large shaped pit can take up to about 0.2 s to plan, and up to about 0.7 s when its
+  section card opens and compares the methods.
 - Excavations and ridges can be up to 200 m long; cones up to 20,000 m³ (**Spoil pile** makes a
   ridge for more).
 

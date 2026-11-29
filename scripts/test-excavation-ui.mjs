@@ -1095,6 +1095,15 @@ test( 'by points: the shape switch gives a handle on each point and a plus on ea
 
 	} );
 	assert.deepEqual( methods, [ 'sloped', 'stepped (benched)' ] );
+	// Its ramp comes up the floor's longest edge, not "the front", which it hasn't.
+	const accessOptions = await page.evaluate( () => {
+
+		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root > .lil-children > .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === 'Excavation' );
+		const row = [ ...folder.querySelectorAll( '.lil-controller' ) ].find( c => c.querySelector( '.lil-name' )?.textContent === 'access' && c.style.display !== 'none' );
+		return [ ...row.querySelector( 'select' ).options ].map( o => o.textContent );
+
+	} );
+	assert.deepEqual( accessOptions, [ 'none', 'ramp (1:8, 5 m wide, from the longest side)', 'stair tower', 'hoist (lift)' ] );
 	// Its label while resized: its points, how far round, the area, the depth.
 	assert.equal( await page.evaluate( i => window.exc.kinds.getKind( 'excavation' ).resize.label( window.placed[ i ].params ), i ), 'floor 4 points · 44.0 m round · 120 m² · 2.0 m deep' );
 
@@ -1151,6 +1160,30 @@ test( 'by points: the shape switch gives a handle on each point and a plus on ea
 	await page.keyboard.press( 'Control+z' );
 	await page.waitForTimeout( 300 );
 	assert.deepEqual( ( await params() ).points, [ [ - 6, - 5 ], [ 6, - 5 ], [ 6, 5 ], [ - 6, 5 ] ], 'undone' );
+
+	// Point 2 dragged past the opposite (back) edge in one go: refused, the label saying why, and
+	// let go, the points are as they were.
+	list = await handleList();
+	const second = list.find( h => h.type === 'point' && h.index === 1 );
+	const across = await page.evaluate( () => {
+
+		const { camera, renderer } = window.twin;
+		const rect = renderer.domElement.getBoundingClientRect();
+		const at = window.twin.sidebar.handles.positions().find( h => h.type === 'point' && h.index === 1 ).world.clone();
+		// From [ 6, -5 ] to [ 0, 8 ]: 6 m west (+x), 13 m north (+z), past the back edge.
+		at.x += 6;
+		at.z += 13;
+		at.project( camera );
+		return { x: rect.left + ( at.x + 1 ) / 2 * rect.width, y: rect.top + ( 1 - at.y ) / 2 * rect.height };
+
+	} );
+	await page.mouse.move( second.x, second.y );
+	await page.mouse.down();
+	await page.mouse.move( across.x, across.y, { steps: 1 } );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.handles.label() ), 'Edges can\'t cross: move it back' );
+	await page.mouse.up();
+	await page.waitForTimeout( 300 );
+	assert.deepEqual( ( await params() ).points, [ [ - 6, - 5 ], [ 6, - 5 ], [ 6, 5 ], [ - 6, 5 ] ], 'refused: the points unchanged' );
 
 	// Dug: the ground under the middle is the depth down, and the terrain is the design's.
 	await page.evaluate( i => {
