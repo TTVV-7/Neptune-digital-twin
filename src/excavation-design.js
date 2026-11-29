@@ -30,7 +30,7 @@
 // and no sides, and each function below takes that path first; the rectangle's paths are as they
 // were. Shoring stays rectangle-only: a shored pit given points is cut vertical instead.
 
-import { pointsOf, polygonArea, polygonBounds, polygonDistance, winding } from './polygon.js';
+import { insidePolygon, pointsOf, polygonArea, polygonBounds, polygonDistance, winding } from './polygon.js';
 
 // --- the grid and the old code this must match -----------------------------------------------------
 
@@ -499,17 +499,36 @@ export function excavationGeometry( params ) {
 
 }
 
-// A pit drawn by its points: { polygon: true, depth, outline, points, offset, top, floor, profile,
-// hw, hl, sides: [], trench: false, system: null }. `profile` is cut all round, built as a
+// A pit drawn by its points: { polygon: true, depth, outline, points, offset, top, floor, topLoops,
+// floorLoops, profile, hw, hl, sides: [], trench: false, system: null }. `profile` is cut all round, built as a
 // rectangle's side is ({ method, profile, slope, rise, steps, benchWidth, run }, so runAt works on
 // it). The cut is worked out from the distance in from the points (polygonDistance) plus `offset`:
 // 0 when they're the top of the cut, the run when they're the floor, as a rectangle's side.top is
 // its half size plus its run. `top` and `floor` are polygons for drawing and handles: one the
 // points, the other where that distance reaches the rim or the run (levelLoop), the floor null where
-// the sides meet before it; hw and hl are half the box round the top.
-function polygonGeometry( params ) {
+// the sides meet before it. Where the traced one comes in pieces (a floor split by a narrow neck, a
+// top round a courtyard), topLoops and floorLoops have every piece, outer loops anticlockwise and
+// holes clockwise, and top and floor are the largest outer loop. hw and hl are half the box round
+// the top. `shift` moves the cut out from the points (compareMethods: the same floor, another run,
+// where the floor isn't traced again: traceFloor false).
+function polygonGeometry( params, shift = 0, traceFloor = true ) {
 
 	const { depth, outline } = params;
+	const profile = polygonProfile( params );
+	const points = params.points.map( ( [ u, v ] ) => [ u, v ] );
+	const offset = ( outline === 'floor' ? profile.run : 0 ) + shift;
+	const topLoops = levelLoops( points, offset, 0 );
+	const floorLoops = traceFloor ? levelLoops( points, offset, profile.run ) : [];
+	const top = largest( topLoops ) ?? points;
+	const floor = largest( floorLoops );
+	const box = loopsBounds( [ top ] );
+	return { polygon: true, depth, outline, points, offset, top, floor, topLoops, floorLoops, profile, hw: ( box.maxX - box.minX ) / 2, hl: ( box.maxY - box.minY ) / 2, sides: [], trench: false, system: null };
+
+}
+
+// The profile cut all round a polygon, as a rectangle's side is built, with its run at full depth.
+function polygonProfile( params ) {
+
 	const slope = slopeOf( params );
 	const profile = { method: 'slope', profile: slope > 0 ? 'slope' : 'vertical', slope, rise: 0, steps: 0, benchWidth: 0, run: 0 };
 	if ( params.method === 'bench' ) {
@@ -519,26 +538,57 @@ function polygonGeometry( params ) {
 
 	}
 
-	profile.run = runAt( profile, depth );
-	const points = params.points.map( ( [ u, v ] ) => [ u, v ] );
-	const offset = outline === 'floor' ? profile.run : 0;
-	const top = outline === 'floor' ? levelLoop( points, offset, 0 ) : points;
-	const floor = outline === 'floor' ? points : levelLoop( points, 0, profile.run );
-	const box = polygonBounds( top );
-	return { polygon: true, depth, outline, points, offset, top, floor, profile, hw: ( box.maxX - box.minX ) / 2, hl: ( box.maxY - box.minY ) / 2, sides: [], trench: false, system: null };
+	profile.run = runAt( profile, params.depth );
+	return profile;
 
 }
 
-// The outline of where polygonDistance( points ) + offset is more than `level`, for drawing: traced
-// on a grid about 200 cells across (no finer than 2 cm) by marching squares, the largest loop if
-// there are several, anticlockwise, with points in a straight line (to a millimetre) left out.
-// Round a convex corner going outwards, and an inside corner going in, it's rounded, as the surface
-// is. Null where nowhere is that far in.
+// The largest outer (anticlockwise) loop, or null.
+function largest( loops ) {
+
+	let best = null;
+	for ( const loop of loops ) if ( winding( loop ) > 0 && ( ! best || polygonArea( loop ) > polygonArea( best ) ) ) best = loop;
+	return best;
+
+}
+
+// The area inside loops: the outer ones' less the holes'.
+function loopsArea( loops ) {
+
+	return loops.reduce( ( sum, loop ) => sum + winding( loop ) * polygonArea( loop ), 0 );
+
+}
+
+// The box round loops.
+function loopsBounds( loops ) {
+
+	return polygonBounds( loops.flat() );
+
+}
+
+// The outline of where polygonDistance( points ) + offset is more than `level`, for drawing: the
+// largest outer loop of levelLoops, or null.
 function levelLoop( points, offset, level ) {
 
+	return largest( levelLoops( points, offset, level ) );
+
+}
+
+// Every loop of that outline: traced on a grid about 200 cells across (no finer than 2 cm) by
+// marching squares, outer loops anticlockwise and holes in them clockwise, with points in a
+// straight line (to a millimetre) left out, and none under 1 cm². Round a convex corner going
+// outwards, and an inside corner going in, it's rounded, as the surface is. [] where nowhere is that
+// far in; the points themselves at their own level.
+function levelLoops( points, offset, level ) {
+
 	const t = level - offset;
-	if ( t >= maxInside( points ) - 1e-9 ) return null;
-	if ( t === 0 ) return points.map( p => [ ...p ] );
+	if ( t >= maxInside( points ) - 1e-9 ) return [];
+	if ( t === 0 ) {
+
+		const own = points.map( p => [ ...p ] );
+		return [ winding( own ) > 0 ? own : own.reverse() ];
+
+	}
 	const box = polygonBounds( points );
 	const pad = Math.max( 0, - t );
 	const h = Math.max( 0.02, ( Math.max( box.maxX - box.minX, box.maxY - box.minY ) + 2 * pad ) / 200 );
@@ -592,8 +642,7 @@ function levelLoop( points, offset, level ) {
 
 	} );
 	const used = new Uint8Array( segments.length );
-	let best = null;
-	let most = 0;
+	const loops = [];
 	for ( let k = 0; k < segments.length; k ++ ) {
 
 		if ( used[ k ] ) continue;
@@ -611,19 +660,19 @@ function levelLoop( points, offset, level ) {
 		}
 
 		const loop = keys.map( crossing );
-		const area = loop.length >= 3 ? polygonArea( loop ) : 0;
-		if ( area > most ) {
-
-			most = area;
-			best = loop;
-
-		}
+		if ( loop.length >= 3 && polygonArea( loop ) >= 1e-4 ) loops.push( simplify( loop, 1e-3 ) );
 
 	}
 
-	if ( ! best ) return null;
-	const simple = simplify( best, 1e-3 );
-	return winding( simple ) > 0 ? simple : simple.reverse();
+	// Inside an even number of the others: an outer loop; an odd number: a hole.
+	return loops.map( loop => {
+
+		const [ x, y ] = loop[ 0 ];
+		const depth = loops.filter( other => other !== loop && insidePolygon( other, x, y ) ).length;
+		const turn = depth % 2 ? - 1 : 1;
+		return winding( loop ) === turn ? loop : loop.reverse();
+
+	} );
 
 }
 
@@ -883,16 +932,27 @@ export function outlines( geom ) {
 
 	if ( geom.polygon ) {
 
-		// Polygons ([ [ u, v ], ... ]), with the sizes of the boxes round them.
-		const size = points => {
+		// Polygons ([ [ u, v ], ... ]): the largest pieces, and every loop (topLoops, floorLoops), with
+		// the sizes of the boxes round all of them and the areas inside them (holes taken out).
+		const size = loops => {
 
-			const b = polygonBounds( points );
+			const b = loopsBounds( loops );
 			return { width: b.maxX - b.minX, length: b.maxY - b.minY };
 
 		};
 		// With no floor, meets is as deep as the cut goes, at the point furthest in.
-		const { top, floor } = geom;
-		return { top, topSize: size( top ), floor, floorSize: floor ? size( floor ) : null, meets: floor ? null : profileDepth( geom.profile, maxInside( geom.points ) + geom.offset, geom.depth ) };
+		const { top, floor, topLoops, floorLoops } = geom;
+		return {
+			top,
+			topSize: size( topLoops ),
+			topLoops,
+			topArea: loopsArea( topLoops ),
+			floor,
+			floorSize: floor ? size( floorLoops ) : null,
+			floorLoops,
+			floorArea: loopsArea( floorLoops ),
+			meets: floor ? null : profileDepth( geom.profile, maxInside( geom.points ) + geom.offset, geom.depth ),
+		};
 
 	}
 
@@ -1721,7 +1781,7 @@ function polygonQuantities( geom ) {
 		top: shape.topSize,
 		floor: shape.floorSize,
 		meets: shape.meets,
-		area: polygonArea( top ),
+		area: shape.topArea,
 		trench,
 		walls: [],
 		wallArea: 0,
@@ -1828,24 +1888,24 @@ export function compareMethods( params ) {
 
 }
 
-// A polygon's floor dug the other ways it can be: sloped at the soil's slope, or stepped.
+// A polygon's floor dug the other ways it can be: sloped at the soil's slope, or stepped. Worked
+// out from the points themselves, the cut moved out by the difference in run when they're the top,
+// so each way has the same floor, every piece of it.
 function comparePolygon( params, geom ) {
 
 	const shape = outlines( geom );
 	if ( ! shape.floor ) return [];
-	const floor = { ...params, outline: 'floor', points: shape.floor, stage: - 1, method: 'slope', support: NO_SUPPORT, slopeBy: 'soil' };
 	const options = [
-		{ method: 'slope', label: `sloped (${ ratio( SOILS[ params.soil ].slope ) }, soil ${ params.soil === 'wet' ? 'C, wet' : params.soil })`, params: { ...floor, method: 'slope', support: NO_SUPPORT, slopeBy: 'soil' } },
-		{ method: 'bench', label: steppedLabel( params, { width: polygonFloorWidth( geom ), length: Infinity } ), params: { ...floor, method: 'bench', slopeBy: params.slopeBy } },
+		{ method: 'slope', label: `sloped (${ ratio( SOILS[ params.soil ].slope ) }, soil ${ params.soil === 'wet' ? 'C, wet' : params.soil })`, params: { ...params, method: 'slope', support: NO_SUPPORT, slopeBy: 'soil', stage: - 1 } },
+		{ method: 'bench', label: steppedLabel( params, { width: polygonFloorWidth( geom ), length: Infinity } ), params: { ...params, method: 'bench', stage: - 1 } },
 	];
-	const current = { method: params.method, label: 'as planned', volume: cutVolume( geom ), top: shape.topSize, area: polygonArea( shape.top ), current: true };
+	const current = { method: params.method, label: 'as planned', volume: cutVolume( geom ), top: shape.topSize, area: shape.topArea, current: true };
 	const same = method => method === params.method && ( method !== 'slope' || slopeOf( params ) === SOILS[ params.soil ].slope );
 	return [ current, ...options.filter( o => ! same( o.method ) ).map( ( { method, label, params: p } ) => {
 
-		// Its floor as traced, which may have more points than a pit may be given: not normalised.
-		const g = excavationGeometry( p );
+		const g = polygonGeometry( p, params.outline === 'floor' ? 0 : polygonProfile( p ).run - geom.profile.run, false );
 		const s = outlines( g );
-		return { method, label, volume: cutVolume( g ), top: s.topSize, area: polygonArea( s.top ), current: false };
+		return { method, label, volume: cutVolume( g ), top: s.topSize, area: s.topArea, current: false };
 
 	} ) ];
 

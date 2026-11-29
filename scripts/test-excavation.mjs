@@ -1143,3 +1143,51 @@ test( 'a short edge or a narrow notch doesn\'t lose the floor or the cut', () =>
 	assert.equal( X.normaliseExcavation( { points: [ [ 0, 0 ], [ 5, 0 ], [ 10, 0 ] ] } ).points, null );
 
 } );
+
+test( 'a floor in pieces, and a top with a hole: every loop counts', async () => {
+
+	// Two 10 m lobes joined by a 1 m neck, drawn by the top, 3 m deep at 1 : 1: two 4 m floors.
+	const dumbbell = [ [ 0, 0 ], [ 10, 0 ], [ 10, 4.5 ], [ 14, 4.5 ], [ 14, 0 ], [ 24, 0 ], [ 24, 10 ], [ 14, 10 ], [ 14, 5.5 ], [ 10, 5.5 ], [ 10, 10 ], [ 0, 10 ] ];
+	const params = X.normaliseExcavation( { depth: 3, slope: 1, points: dumbbell } );
+	const geom = X.excavationGeometry( params );
+	const shape = X.outlines( geom );
+	assert.equal( shape.floorLoops.length, 2 );
+	assert.ok( Math.abs( shape.floorArea - 32 ) < 0.32, `${ shape.floorArea } m² of floor` );
+	assert.ok( Math.abs( shape.floorSize.width - 18 ) < 0.05 && Math.abs( shape.floorSize.length - 4 ) < 0.05, JSON.stringify( shape.floorSize ) );
+	// The other ways to dig the same floors, against the same floors dug on a fine grid: a slope s
+	// is (e - 3 + s * 3) / s deep e in from the points, benches a riser for each bench in.
+	const { polygonDistance } = await import( '../src/polygon.js' );
+	const options = X.compareMethods( params );
+	assert.ok( options.length >= 2 );
+	for ( const option of options ) {
+
+		const p = X.normaliseExcavation( { ...params, method: option.method === 'bench' ? 'bench' : 'slope', slopeBy: option.current ? params.slopeBy : 'soil' } );
+		const slope = X.slopeOf( p );
+		const bench = X.excavationGeometry( p ).profile;
+		const step = 0.05;
+		let sum = 0;
+		for ( let u = - 6 + step / 2; u < 30; u += step ) for ( let v = - 6 + step / 2; v < 16; v += step ) {
+
+			const e = polygonDistance( dumbbell, u, v ) - 3 + bench.run;
+			if ( e <= 0 ) continue;
+			sum += ( bench.method === 'bench' ? Math.min( 3, bench.rise * Math.min( bench.steps, Math.floor( e / bench.benchWidth ) + 1 ) ) : Math.min( 3, e / slope ) ) * step * step;
+
+		}
+
+		assert.ok( Math.abs( option.volume - sum ) < 0.02 * sum, `${ option.label }: ${ option.volume } m³, ${ sum } m³ summed` );
+
+	}
+
+	// A floor that's a ring round a 24 m courtyard, with a 1 m gap: the top has a hole in it.
+	const C = [ [ 0, 0 ], [ 30, 0 ], [ 30, 30 ], [ 0, 30 ], [ 0, 15.5 ], [ 3, 15.5 ], [ 3, 27 ], [ 27, 27 ], [ 27, 3 ], [ 3, 3 ], [ 3, 14.5 ], [ 0, 14.5 ] ];
+	const ring = X.normaliseExcavation( { depth: 3, slope: 1, outline: 'floor', points: C } );
+	const g = X.excavationGeometry( ring );
+	assert.equal( X.outlines( g ).topLoops.length, 2 );
+	let cut = 0;
+	const step = 0.05;
+	for ( let u = - 4 + step / 2; u < 34; u += step ) for ( let v = - 4 + step / 2; v < 34; v += step ) if ( X.depthAt( g, u, v, 3 ) > 0 ) cut += step * step;
+	const area = X.excavationQuantities( ring ).area;
+	assert.ok( Math.abs( area - cut ) < 0.02 * cut, `${ area } m², ${ cut } m² cut` );
+	assert.ok( Math.abs( X.outlines( g ).topArea - area ) < 1e-9 );
+
+} );
