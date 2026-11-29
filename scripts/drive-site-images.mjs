@@ -7,9 +7,9 @@
 //   tab, icons/mark-64.png and mark-128.png beside the name, apple-touch-icon.png (180 px), and the web
 //   app manifest's icons/icon-192.png, icon-512.png and icon-maskable-512.png (its safe circle kept clear).
 // - cards: og/world-drive.png, the 1200 × 630 card a link to the game shows in a chat or a post
-//   (og:image), and og/<slug>.png for each place's page (drive/site/places.js). The name, the line
-//   under it and the Earth are drawn in HTML and CSS; the car is the muscle car as World Drive
-//   draws it, on nothing. No picture of Google's tiles: the cards are World Drive's own drawing.
+//   (og:image), drawn over exports/og-hero.png (a picture made with hi3D), and og/<slug>.png for each
+//   place's page (drive/site/places.js), whose name, line and Earth are drawn in HTML and CSS and whose
+//   car is the muscle car as World Drive draws it, on nothing. No picture of Google's tiles.
 // - moon, mars, vesta, ceres (a world made in the page, worlds.js's OFF_EARTH): og/<world>.png for
 //   its page (/moon/ to /ceres/), the world from space as World Drive's globe shows it, and
 //   og/<world>-<slug>.png for each of its places' pages (drive/site/<world>.js): World Drive itself,
@@ -50,6 +50,9 @@ const wanted = what => asked.length === 0 ? ! OFF_EARTH.includes( what ) : asked
 // World Drive's mark: the globe with the road and the car round it (the logo's emblem, made with hi3D:
 // exports/worlddrive-logo.png), cut out on transparent. Every icon is drawn from it.
 const MARK = new URL( '../exports/worlddrive-mark-transparent.png', import.meta.url );
+// og/world-drive.png's picture: the muscle car leaping off a highway round the Earth over a city at
+// sunrise (made with hi3D, Nano-Banana-Pro), cropped to the card with the words over its dark left.
+const HERO = new URL( '../exports/og-hero.png', import.meta.url );
 const NAVY = '#070c16';
 
 // The words on every card: the name (big, or small over a place's title), the line or the place's
@@ -260,8 +263,10 @@ async function drawCards() {
 		const trimmed = await sharp( Buffer.from( car.split( ',' )[ 1 ], 'base64' ) ).trim( { threshold: 1 } ).png().toBuffer();
 		const carUrl = `data:image/png;base64,${ trimmed.toString( 'base64' ) }`;
 
+		const hero = await sharp( HERO.pathname ).resize( CARD[ 0 ], CARD[ 1 ], { fit: 'cover', position: 'attention' } ).png().toBuffer();
+		const heroUrl = `data:image/png;base64,${ hero.toString( 'base64' ) }`;
 		const cards = [
-			{ file: 'world-drive.png', html: cardHtml( { carUrl } ) },
+			{ file: 'world-drive.png', html: heroHtml( heroUrl ) },
 			...PLACES.map( place => ( { file: `${ place.slug }.png`, html: cardHtml( { carUrl, place } ) } ) ),
 		];
 		const card = await browser.newPage( { viewport: { width: CARD[ 0 ], height: CARD[ 1 ] } } );
@@ -570,6 +575,32 @@ function esc( text ) {
 
 // The card: the night sky, the top of the Earth (the test globe's blue, with its lines) curving
 // along the bottom, the car driving over it with a boost's trail, and the words.
+// World Drive's own card: the hero picture, darkened to the left under the name, the line, the chips
+// and the address.
+function heroHtml( heroUrl ) {
+
+	return `<!doctype html><html><head><meta charset="utf-8"><style>
+		* { box-sizing: border-box; }
+		html, body { margin: 0; width: ${ CARD[ 0 ] }px; height: ${ CARD[ 1 ] }px; overflow: hidden; }
+		body { position: relative; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+			color: #f4f7fb; background: ${ NAVY } url( ${ heroUrl } ) center / cover; }
+		.shade { position: absolute; inset: 0;
+			background: linear-gradient( 90deg, rgba( 7, 12, 22, 0.88 ) 0%, rgba( 7, 12, 22, 0.6 ) 34%, rgba( 7, 12, 22, 0 ) 58% ); }
+		${ WORDS_CSS }
+		.words { text-shadow: 0 3px 18px rgba( 0, 0, 0, 0.6 ); }
+		.tagline { color: rgba( 244, 247, 251, 0.92 ); }
+		.chips { width: 520px; }
+		.chips span { text-shadow: none; }
+	</style></head><body>
+		<div class="shade"></div>
+		<div class="words"><h1 class="logo">World <b>Drive</b></h1>
+			<p class="tagline">Pick anywhere on Earth. Drop in. Drive.</p>
+			<p class="chips"><span>Real cities in 3D</span><span>Stunts · Boosts · Fly</span><span>Free in your browser</span></p></div>
+		<p class="url">worlddrive.app</p>
+	</body></html>`;
+
+}
+
 function cardHtml( { carUrl, place = null } ) {
 
 	const words = place
