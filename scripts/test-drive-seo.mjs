@@ -309,17 +309,17 @@ describe( 'what search engines read', () => {
 		}
 
 		// Build's page: its own card and words, for people laying out a site rather than driving.
+		const buildPage = pages.find( page => page.path === '/build/' ).html;
+		assert.equal( metaOf( buildPage, 'og:image' ), `${ SITE }/og/build.png` );
+		assert.match( titleOf( buildPage ), /^World Drive Build/ );
+		assert.match( metaOf( buildPage, 'description' ), /construction site/ );
+		assert.match( buildPage, /<h2[^>]*>[^<]*What you can do/ );
 		// And it says what it is to a search engine: an app for builders, free to start, never a game.
 		const buildApp = jsonLd( buildPage ).find( item => [].concat( item[ '@type' ] ).includes( 'WebApplication' ) );
 		assert.equal( buildApp?.name, 'World Drive Build' );
 		assert.equal( buildApp.url, `${ SITE }/build/` );
 		assert.equal( buildApp.applicationCategory, 'BusinessApplication' );
 		assert.ok( ! [].concat( buildApp[ '@type' ] ).includes( 'VideoGame' ) );
-		const buildPage = pages.find( page => page.path === '/build/' ).html;
-		assert.equal( metaOf( buildPage, 'og:image' ), `${ SITE }/og/build.png` );
-		assert.match( titleOf( buildPage ), /^World Drive Build/ );
-		assert.match( metaOf( buildPage, 'description' ), /construction site/ );
-		assert.match( buildPage, /<h2[^>]*>[^<]*What you can do/ );
 
 		// The home page's words in its head say it has the Moon and Mars too.
 		const home = pages.find( page => page.path === '/' ).html;
