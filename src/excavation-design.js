@@ -30,7 +30,7 @@
 // and no sides, and each function below takes that path first; the rectangle's paths are as they
 // were. Shoring stays rectangle-only: a shored pit given points is cut vertical instead.
 
-import { insetPolygon, isSimple, perimeter, pointsOf, polygonArea, polygonBounds, polygonDistance, winding } from './polygon.js';
+import { pointsOf, polygonArea, polygonBounds, polygonDistance, winding } from './polygon.js';
 
 // --- the grid and the old code this must match -----------------------------------------------------
 
@@ -289,12 +289,29 @@ export function normaliseExcavation( p = {} ) {
 		bondLength: round( clamp( p.bondLength, 4.5, 12, BOND_LENGTH ), 2 ),
 		groundwater: round( clamp( p.groundwater, 0, 50, DEFAULT_GROUNDWATER ), 2 ),
 		stage: Math.round( clamp( p.stage, - 1, 99, - 1 ) ),
-		points: pointsOf( p.points )?.map( ( [ u, v ] ) => [ u, v ] ) ?? null,
+		points: excavationPoints( p.points ),
 	};
 	// Shoring is for rectangles: a shored pit (or one cut side by side) given points is cut vertical,
 	// with nothing holding it, which the flags then say.
 	if ( out.points && ( out.method === 'shore' || out.method === 'sides' ) ) Object.assign( out, { method: 'slope', slope: 0, slopeBy: 'custom', support: NO_SUPPORT } );
 	return out;
+
+}
+
+// A pit's points: pointsOf's, [ u, v ] only, with any the same to the centimetre as the one before
+// (round the loop) left out; null for fewer than three, or none with an area between them.
+function excavationPoints( list ) {
+
+	const points = pointsOf( list )?.map( ( [ u, v ] ) => [ u, v ] );
+	if ( ! points ) return null;
+	const kept = points.filter( ( p, i ) => {
+
+		const q = points[ ( i + points.length - 1 ) % points.length ];
+		return i === 0 ? true : p[ 0 ] !== q[ 0 ] || p[ 1 ] !== q[ 1 ];
+
+	} );
+	while ( kept.length > 1 && kept[ kept.length - 1 ][ 0 ] === kept[ 0 ][ 0 ] && kept[ kept.length - 1 ][ 1 ] === kept[ 0 ][ 1 ] ) kept.pop();
+	return kept.length >= 3 && polygonArea( kept ) >= 1e-4 ? kept : null;
 
 }
 
@@ -482,11 +499,14 @@ export function excavationGeometry( params ) {
 
 }
 
-// A pit drawn by its points: { polygon: true, depth, outline, points, top, floor, profile, hw, hl,
-// sides: [], trench: false, system: null }. `profile` is cut all round, built as a rectangle's side
-// is ({ method, profile, slope, rise, steps, benchWidth, run }, so runAt works on it); `top` and
-// `floor` are polygons, one the points and the other offset from them by the run (corners mitred),
-// the floor null where the sides meet before it; hw and hl are half the box round the top.
+// A pit drawn by its points: { polygon: true, depth, outline, points, offset, top, floor, profile,
+// hw, hl, sides: [], trench: false, system: null }. `profile` is cut all round, built as a
+// rectangle's side is ({ method, profile, slope, rise, steps, benchWidth, run }, so runAt works on
+// it). The cut is worked out from the distance in from the points (polygonDistance) plus `offset`:
+// 0 when they're the top of the cut, the run when they're the floor, as a rectangle's side.top is
+// its half size plus its run. `top` and `floor` are polygons for drawing and handles: one the
+// points, the other where that distance reaches the rim or the run (levelLoop), the floor null where
+// the sides meet before it; hw and hl are half the box round the top.
 function polygonGeometry( params ) {
 
 	const { depth, outline } = params;
@@ -501,28 +521,175 @@ function polygonGeometry( params ) {
 
 	profile.run = runAt( profile, depth );
 	const points = params.points.map( ( [ u, v ] ) => [ u, v ] );
-	const top = outline === 'floor' ? insetPolygon( points, - profile.run ) : points;
-	const floor = outline === 'floor' ? points : insetOutline( points, profile.run );
+	const offset = outline === 'floor' ? profile.run : 0;
+	const top = outline === 'floor' ? levelLoop( points, offset, 0 ) : points;
+	const floor = outline === 'floor' ? points : levelLoop( points, 0, profile.run );
 	const box = polygonBounds( top );
-	return { polygon: true, depth, outline, points, top, floor, profile, hw: ( box.maxX - box.minX ) / 2, hl: ( box.maxY - box.minY ) / 2, sides: [], trench: false, system: null };
+	return { polygon: true, depth, outline, points, offset, top, floor, profile, hw: ( box.maxX - box.minX ) / 2, hl: ( box.maxY - box.minY ) / 2, sides: [], trench: false, system: null };
 
 }
 
-// The outline moved `inset` m in (insetPolygon), or null once that's no longer a polygon going the
-// same way round with every edge the same way along: the sides have met.
-function insetOutline( points, inset ) {
+// The outline of where polygonDistance( points ) + offset is more than `level`, for drawing: traced
+// on a grid about 200 cells across (no finer than 2 cm) by marching squares, the largest loop if
+// there are several, anticlockwise, with points in a straight line (to a millimetre) left out.
+// Round a convex corner going outwards, and an inside corner going in, it's rounded, as the surface
+// is. Null where nowhere is that far in.
+function levelLoop( points, offset, level ) {
 
-	if ( inset === 0 ) return points;
-	const out = insetPolygon( points, inset );
-	if ( winding( out ) !== winding( points ) || polygonArea( out ) < 1e-9 || ! isSimple( out, 1e-9 ) ) return null;
-	for ( let i = 0, n = points.length; i < n; i ++ ) {
+	const t = level - offset;
+	if ( t >= maxInside( points ) - 1e-9 ) return null;
+	if ( t === 0 ) return points.map( p => [ ...p ] );
+	const box = polygonBounds( points );
+	const pad = Math.max( 0, - t );
+	const h = Math.max( 0.02, ( Math.max( box.maxX - box.minX, box.maxY - box.minY ) + 2 * pad ) / 200 );
+	const u0 = box.minX - pad - 2 * h, v0 = box.minY - pad - 2 * h;
+	const nx = Math.ceil( ( box.maxX + pad + 2 * h - u0 ) / h ), ny = Math.ceil( ( box.maxY + pad + 2 * h - v0 ) / h );
+	const at = ( i, j ) => i * ( ny + 1 ) + j;
+	const f = new Float64Array( ( nx + 1 ) * ( ny + 1 ) );
+	for ( let i = 0; i <= nx; i ++ ) for ( let j = 0; j <= ny; j ++ ) f[ at( i, j ) ] = quickDistance( points, u0 + i * h, v0 + j * h ) - t;
+	// Edges by key: 2 * node for the one along u from it, + 1 for the one along v.
+	const crossing = key => {
 
-		const j = ( i + 1 ) % n;
-		if ( ( points[ j ][ 0 ] - points[ i ][ 0 ] ) * ( out[ j ][ 0 ] - out[ i ][ 0 ] ) + ( points[ j ][ 1 ] - points[ i ][ 1 ] ) * ( out[ j ][ 1 ] - out[ i ][ 1 ] ) <= 0 ) return null;
+		const node = key >> 1;
+		const i = Math.floor( node / ( ny + 1 ) ), j = node % ( ny + 1 );
+		const [ i2, j2 ] = key & 1 ? [ i, j + 1 ] : [ i + 1, j ];
+		const a = f[ node ], b = f[ at( i2, j2 ) ];
+		const s = a / ( a - b );
+		return [ u0 + ( i + ( i2 - i ) * s ) * h, v0 + ( j + ( j2 - j ) * s ) * h ];
+
+	};
+	const segments = [];
+	for ( let i = 0; i < nx; i ++ ) for ( let j = 0; j < ny; j ++ ) {
+
+		const c = [ f[ at( i, j ) ], f[ at( i + 1, j ) ], f[ at( i + 1, j + 1 ) ], f[ at( i, j + 1 ) ] ];
+		const inside = c.map( x => x > 0 );
+		// Bottom, right, top, left; each between the corners either end of it.
+		const edges = [ 2 * at( i, j ), 2 * at( i + 1, j ) + 1, 2 * at( i, j + 1 ), 2 * at( i, j ) + 1 ];
+		const ends = [ [ 0, 1 ], [ 1, 2 ], [ 3, 2 ], [ 0, 3 ] ];
+		const crossed = [ 0, 1, 2, 3 ].filter( k => inside[ ends[ k ][ 0 ] ] !== inside[ ends[ k ][ 1 ] ] );
+		if ( crossed.length === 2 ) segments.push( [ edges[ crossed[ 0 ] ], edges[ crossed[ 1 ] ] ] );
+		else if ( crossed.length === 4 ) {
+
+			// A saddle: the middle decides which corners join up.
+			const middle = ( c[ 0 ] + c[ 1 ] + c[ 2 ] + c[ 3 ] ) / 4 > 0;
+			if ( middle === inside[ 0 ] ) segments.push( [ edges[ 0 ], edges[ 1 ] ], [ edges[ 2 ], edges[ 3 ] ] );
+			else segments.push( [ edges[ 3 ], edges[ 0 ] ], [ edges[ 1 ], edges[ 2 ] ] );
+
+		}
 
 	}
 
-	return out;
+	// Join the segments end to end into loops.
+	const byEdge = new Map();
+	segments.forEach( ( [ a, b ], k ) => {
+
+		for ( const key of [ a, b ] ) {
+
+			if ( ! byEdge.has( key ) ) byEdge.set( key, [] );
+			byEdge.get( key ).push( k );
+
+		}
+
+	} );
+	const used = new Uint8Array( segments.length );
+	let best = null;
+	let most = 0;
+	for ( let k = 0; k < segments.length; k ++ ) {
+
+		if ( used[ k ] ) continue;
+		used[ k ] = 1;
+		const keys = [ segments[ k ][ 0 ] ];
+		let key = segments[ k ][ 1 ];
+		while ( key !== keys[ 0 ] ) {
+
+			keys.push( key );
+			const next = byEdge.get( key ).find( m => ! used[ m ] );
+			if ( next === undefined ) break;
+			used[ next ] = 1;
+			key = segments[ next ][ 0 ] === key ? segments[ next ][ 1 ] : segments[ next ][ 0 ];
+
+		}
+
+		const loop = keys.map( crossing );
+		const area = loop.length >= 3 ? polygonArea( loop ) : 0;
+		if ( area > most ) {
+
+			most = area;
+			best = loop;
+
+		}
+
+	}
+
+	if ( ! best ) return null;
+	const simple = simplify( best, 1e-3 );
+	return winding( simple ) > 0 ? simple : simple.reverse();
+
+}
+
+// A closed outline with every point less than `tolerance` m off the line its neighbours left in
+// would make taken out (Douglas and Peucker, from its first point, the one furthest from it, and
+// those furthest each way, so the box round it stays the same).
+function simplify( loop, tolerance ) {
+
+	const n = loop.length;
+	if ( n <= 4 ) return loop;
+	let far = 0;
+	let reach = 0;
+	for ( let i = 1; i < n; i ++ ) {
+
+		const d = Math.hypot( loop[ i ][ 0 ] - loop[ 0 ][ 0 ], loop[ i ][ 1 ] - loop[ 0 ][ 1 ] );
+		if ( d > reach ) {
+
+			reach = d;
+			far = i;
+
+		}
+
+	}
+
+	const keep = new Uint8Array( n );
+	keep[ 0 ] = keep[ far ] = 1;
+	for ( const [ k, sign ] of [ [ 0, 1 ], [ 0, - 1 ], [ 1, 1 ], [ 1, - 1 ] ] ) {
+
+		let most = 0;
+		for ( let i = 1; i < n; i ++ ) if ( sign * loop[ i ][ k ] > sign * loop[ most ][ k ] ) most = i;
+		keep[ most ] = 1;
+
+	}
+
+	const anchors = [ ...keep.keys() ].filter( i => keep[ i ] );
+	const stack = anchors.map( ( a, i ) => [ a, anchors[ i + 1 ] ?? n ] );
+	while ( stack.length ) {
+
+		const [ a, b ] = stack.pop();
+		const p = loop[ a ], q = loop[ b % n ];
+		const dx = q[ 0 ] - p[ 0 ], dy = q[ 1 ] - p[ 1 ];
+		const length = Math.hypot( dx, dy ) || 1;
+		let worst = - 1;
+		let off = tolerance;
+		for ( let i = a + 1; i < b; i ++ ) {
+
+			const d = Math.abs( ( loop[ i ][ 0 ] - p[ 0 ] ) * dy - ( loop[ i ][ 1 ] - p[ 1 ] ) * dx ) / length;
+			if ( d > off ) {
+
+				off = d;
+				worst = i;
+
+			}
+
+		}
+
+		if ( worst >= 0 ) {
+
+			keep[ worst ] = 1;
+			stack.push( [ a, worst ], [ worst, b ] );
+
+		}
+
+	}
+
+	return loop.filter( ( _, i ) => keep[ i ] );
 
 }
 
@@ -641,13 +808,15 @@ export function depthAt( geom, u, v, cap ) {
 }
 
 // A polygon's depth at (u, v): its profile's, as a rectangle's side has it, at the distance in from
-// the nearest edge of the top of the cut (negative outside). Inside, the nearest edge is the
-// rectangle's nearest side, so a rectangle drawn by its points digs as the rectangle does; at an
-// inside corner the distance, and the slope, goes round the corner. Outside the top, diagonally out
-// from a corner, the distance is to the corner, so the slope past the rim is rounded there too.
+// the top of the cut: the distance in from the points (negative outside), plus the run when they're
+// the floor. Inside the points, and square out from an edge, the nearest edge is the rectangle's
+// nearest side, so a rectangle drawn by its points digs as the rectangle does there. Round a corner
+// the distance is to the corner, so the slope goes round it, as a cone: at an inside corner of the
+// top, and at an outside corner of the floor (where a rectangle's slopes meet on a hip). A notch in
+// the floor narrower than twice the run is dug as a ridge, and a short edge is just a short edge.
 function polygonDepth( geom, u, v, cap ) {
 
-	return profileDepth( geom.profile, polygonDistance( geom.top, u, v ), cap );
+	return profileDepth( geom.profile, polygonDistance( geom.points, u, v ) + geom.offset, cap );
 
 }
 
@@ -698,7 +867,7 @@ export function cutBounds( geom ) {
 	if ( geom.polygon ) {
 
 		// Round the middle, so as far as the top reaches either way.
-		return { hw: Math.max( ...geom.top.map( p => Math.abs( p[ 0 ] ) ) ), hl: Math.max( ...geom.top.map( p => Math.abs( p[ 1 ] ) ) ), margin: ( geom.profile.profile === 'slope' ? SLOPE_REACH : 0 ) + CELL };
+		return { hw: Math.max( ...geom.points.map( p => Math.abs( p[ 0 ] ) ) ) + geom.offset, hl: Math.max( ...geom.points.map( p => Math.abs( p[ 1 ] ) ) ) + geom.offset, margin: ( geom.profile.profile === 'slope' ? SLOPE_REACH : 0 ) + CELL };
 
 	}
 
@@ -721,10 +890,9 @@ export function outlines( geom ) {
 			return { width: b.maxX - b.minX, length: b.maxY - b.minY };
 
 		};
-		// With no floor (or none insetPolygon can draw: an arm narrower than the sides take, while a
-		// wider one goes on down), meets is as deep as the cut goes, at the point furthest in.
+		// With no floor, meets is as deep as the cut goes, at the point furthest in.
 		const { top, floor } = geom;
-		return { top, topSize: size( top ), floor, floorSize: floor ? size( floor ) : null, meets: floor ? null : profileDepth( geom.profile, maxInside( top ), geom.depth ) };
+		return { top, topSize: size( top ), floor, floorSize: floor ? size( floor ) : null, meets: floor ? null : profileDepth( geom.profile, maxInside( geom.points ) + geom.offset, geom.depth ) };
 
 	}
 
@@ -746,9 +914,9 @@ export function outlines( geom ) {
 // run at that depth.
 export function cross( geom, z ) {
 
-	// A polygon's: the top of the cut moved in by the run at that depth, or null below where the
-	// sides meet.
-	if ( geom.polygon ) return insetOutline( geom.top, runAt( geom.profile, z ) );
+	// A polygon's: where the cut is the run at that depth in from the top (levelLoop), or null below
+	// where the sides meet.
+	if ( geom.polygon ) return levelLoop( geom.points, geom.offset, runAt( geom.profile, z ) );
 	const [ front, right, back, left ] = geom.sides;
 	return {
 		width: Math.max( 0, right.top + left.top - runAt( right, z ) - runAt( left, z ) ),
@@ -779,7 +947,7 @@ function meetDepth( geom ) {
 // linear in z.
 export function cutVolume( geom, depth = geom.depth ) {
 
-	if ( geom.polygon ) return polygonSlices( geom, depth, slice => slice.area );
+	if ( geom.polygon ) return polygonVolume( geom, depth );
 	const [ front, right, back, left ] = geom.sides;
 	const breaks = new Set( [ 0, depth ] );
 	for ( const side of geom.sides ) {
@@ -806,104 +974,78 @@ export function cutVolume( geom, depth = geom.depth ) {
 
 }
 
-// A polygon's cross-sections from the rim down to `depth`, summed: what( slice ) times each slice's
-// thickness, for POLYGON_SLICES slices at least, split at the bench levels (where the run steps)
-// and each taken at its middle. A slice is { area, perimeter } of the top of the cut moved in by
-// the run there (insetPolygon), its inside corners rounded as the surface has them; where
-// insetPolygon's outline folds over (an arm of the shape narrower than the run), they're counted
-// on a grid instead.
-const POLYGON_SLICES = 48;
-function polygonSlices( geom, depth, what ) {
+// The distance in from a polygon pit's top of the cut (polygonDistance plus its offset) at the
+// middle of every cell of a grid over it, about 250 cells across and no finer than 2 cm: { cell,
+// values }. Worked out once for each geometry.
+const fields = new WeakMap();
+function fieldOf( geom ) {
 
-	const side = geom.profile;
-	const breaks = new Set( [ 0, depth ] );
-	if ( side.profile === 'bench' ) for ( let k = 1; k < side.steps; k ++ ) if ( k * side.rise < depth ) breaks.add( k * side.rise );
-	const levels = [ ...breaks ].sort( ( a, b ) => a - b );
-	let grid = null;
-	let sum = 0;
-	for ( let i = 0; i < levels.length - 1; i ++ ) {
-
-		const a = levels[ i ];
-		const b = levels[ i + 1 ];
-		if ( b - a < 1e-12 ) continue;
-		const n = Math.max( 1, Math.ceil( POLYGON_SLICES * ( b - a ) / depth ) );
-		const h = ( b - a ) / n;
-		for ( let k = 0; k < n; k ++ ) {
-
-			const d = runAt( side, a + ( k + 0.5 ) * h );
-			let slice = polygonSlice( geom.top, d );
-			if ( ! slice ) {
-
-				grid ??= distanceGrid( geom.top );
-				slice = gridSlice( grid, d );
-
-			}
-
-			sum += what( slice ) * h;
-
-		}
-
-	}
-
-	return sum;
-
-}
-
-// { area, perimeter } inside the outline at least d in from its edges, or null where insetPolygon
-// can't give it. insetPolygon mitres every corner; round an inside (reflex) corner the surface is
-// a cone, so there the slice's edge is an arc of radius d about the corner, nearer it than the
-// mitre's point: d² (tan(t/2) - t/2) more area for a corner turning by t, and 2 d tan(t/2) - d t
-// less perimeter.
-function polygonSlice( top, d ) {
-
-	const out = insetOutline( top, d );
-	if ( ! out ) return null;
-	let area = polygonArea( out );
-	let length = perimeter( out );
-	const turn = winding( top );
-	for ( let i = 0, n = top.length; i < n; i ++ ) {
-
-		const p = top[ ( i + n - 1 ) % n ], q = top[ i ], r = top[ ( i + 1 ) % n ];
-		const ax = q[ 0 ] - p[ 0 ], ay = q[ 1 ] - p[ 1 ], bx = r[ 0 ] - q[ 0 ], by = r[ 1 ] - q[ 1 ];
-		const t = Math.atan2( ax * by - ay * bx, ax * bx + ay * by ) * turn;
-		// Reflex: turning against the outline. Past about 151 degrees insetPolygon clips the mitre,
-		// and it's left as that.
-		if ( t >= 0 || 1 / Math.cos( t / 2 ) > 4 ) continue;
-		const half = Math.tan( - t / 2 );
-		area += d * d * ( half + t / 2 );
-		length -= d * ( 2 * half + t );
-
-	}
-
-	return { area, perimeter: length };
-
-}
-
-// The distance in from the outline's edges (polygonDistance) at the middle of every cell of a grid
-// over it, about 120 cells across and no finer than 5 cm: { cell, values }.
-function distanceGrid( top ) {
-
-	const box = polygonBounds( top );
-	const cell = Math.max( 0.05, Math.max( box.maxX - box.minX, box.maxY - box.minY ) / 120 );
+	if ( fields.has( geom ) ) return fields.get( geom );
+	const box = polygonBounds( geom.points );
+	const pad = geom.offset + CELL;
+	const cell = Math.max( 0.02, ( Math.max( box.maxX - box.minX, box.maxY - box.minY ) + 2 * pad ) / 250 );
 	const values = [];
-	for ( let u = box.minX + cell / 2; u < box.maxX; u += cell ) for ( let v = box.minY + cell / 2; v < box.maxY; v += cell ) {
-
-		const e = polygonDistance( top, u, v );
-		if ( e > 0 ) values.push( e );
-
-	}
-
-	return { cell, values };
+	for ( let u = box.minX - pad + cell / 2; u < box.maxX + pad; u += cell ) for ( let v = box.minY - pad + cell / 2; v < box.maxY + pad; v += cell ) values.push( quickDistance( geom.points, u, v ) + geom.offset );
+	const field = { cell, values: Float64Array.from( values ) };
+	fields.set( geom, field );
+	return field;
 
 }
 
-// A slice counted on the grid: its area from the cells at least d in, its perimeter (for
-// exposedArea) not counted, 0.
-function gridSlice( { cell, values }, d ) {
+// polygonDistance, to a rounding, with one square root: for the grids.
+function quickDistance( points, x, y ) {
 
+	let best = Infinity;
+	let inside = false;
+	for ( let i = 0, n = points.length, j = n - 1; i < n; j = i ++ ) {
+
+		const ax = points[ j ][ 0 ], ay = points[ j ][ 1 ], bx = points[ i ][ 0 ], by = points[ i ][ 1 ];
+		const dx = bx - ax, dy = by - ay;
+		const square = dx * dx + dy * dy;
+		const t = square > 0 ? Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( y - ay ) * dy ) / square ) ) : 0;
+		const px = x - ax - dx * t, py = y - ay - dy * t;
+		const d = px * px + py * py;
+		if ( d < best ) best = d;
+		if ( ( by > y ) !== ( ay > y ) && x < ( ax - bx ) * ( y - by ) / ( ay - by ) + bx ) inside = ! inside;
+
+	}
+
+	return inside ? Math.sqrt( best ) : - Math.sqrt( best );
+
+}
+
+// A polygon's volume cut from flat ground down to `depth`, summed over the field's cells, with
+// sharp steps and edges as a rectangle's cutVolume has them (runAt): e in from the top, a slope is
+// e / slope deep, benches a riser for each bench width in and one at the edge, a vertical side the
+// whole depth. A step in a cell counts for the part of the cell past it (the distance grows a metre
+// a metre), so the steps' volumes don't hang on where the grid falls.
+function polygonVolume( geom, depth ) {
+
+	const { cell, values } = fieldOf( geom );
+	const side = geom.profile;
+	const past = x => Math.min( 1, Math.max( 0, x / cell + 0.5 ) );
+	let sum = 0;
+	for ( const e of values ) {
+
+		if ( e <= - cell ) continue;
+		if ( side.profile === 'slope' ) sum += Math.max( 0, Math.min( depth, e / side.slope ) );
+		else if ( side.profile === 'bench' ) for ( let k = 0; k < side.steps; k ++ ) sum += Math.min( side.rise, Math.max( 0, depth - k * side.rise ) ) * past( e - k * side.benchWidth );
+		else sum += depth * past( e );
+
+	}
+
+	return sum * cell * cell;
+
+}
+
+// The length of a polygon pit's outline where the cut is `run` in from the top, from the field:
+// the cells within half a cell of it, times a cell (the distance grows a metre a metre).
+function levelLength( geom, run ) {
+
+	const { cell, values } = fieldOf( geom );
 	let count = 0;
-	for ( const e of values ) if ( e >= d ) count ++;
-	return { area: count * cell * cell, perimeter: 0 };
+	for ( const e of values ) if ( Math.abs( e - run ) < cell / 2 ) count ++;
+	return count * cell;
 
 }
 
@@ -952,7 +1094,25 @@ export function exposedArea( geom, side, depth = geom.depth ) {
 
 	// A polygon has no walls: the face all the way round, seen square on, its perimeter at each
 	// depth summed down (`side` isn't used).
-	if ( geom.polygon ) return polygonSlices( geom, depth, slice => slice.perimeter );
+	if ( geom.polygon ) {
+
+		// Slices, split at the bench levels, each at its middle.
+		const side = geom.profile;
+		const breaks = new Set( [ 0, depth ] );
+		if ( side.profile === 'bench' ) for ( let k = 1; k < side.steps; k ++ ) if ( k * side.rise < depth ) breaks.add( k * side.rise );
+		const levels = [ ...breaks ].sort( ( a, b ) => a - b );
+		let area = 0;
+		for ( let i = 0; i < levels.length - 1; i ++ ) {
+
+			const n = Math.max( 1, Math.ceil( 48 * ( levels[ i + 1 ] - levels[ i ] ) / depth ) );
+			const h = ( levels[ i + 1 ] - levels[ i ] ) / n;
+			for ( let k = 0; k < n; k ++ ) area += levelLength( geom, runAt( side, levels[ i ] + ( k + 0.5 ) * h ) ) * h;
+
+		}
+
+		return area;
+
+	}
 	const [ a, b ] = neighbours( geom.sides, side );
 	const breaks = new Set( [ 0, depth ] );
 	for ( const s of [ a, b ] ) if ( s.profile === 'bench' ) for ( let k = 1; k < s.steps; k ++ ) if ( k * s.rise < depth ) breaks.add( k * s.rise );
@@ -971,7 +1131,7 @@ export function profileAlong( geom, { along = false, at = 0, step = CELL / 2, ca
 	if ( geom.polygon ) {
 
 		// From one side of the box round the top to the other, 3 m past each.
-		const box = polygonBounds( geom.top );
+		const box = polygonBounds( geom.top ?? geom.points );
 		const [ from, to ] = along ? [ box.minY - SLOPE_REACH, box.maxY + SLOPE_REACH ] : [ box.minX - SLOPE_REACH, box.maxX + SLOPE_REACH ];
 		const points = [];
 		for ( let s = from; s <= to + 1e-9; s += step ) {
@@ -1553,9 +1713,9 @@ function polygonQuantities( geom ) {
 	const shape = outlines( geom );
 	const { top } = geom;
 	const deepest = shape.meets ?? D;
-	const trench = deepest > SAFE_DEPTH && narrowestWidth( geom.floor ) < TRENCH_WIDTH;
+	const trench = deepest > SAFE_DEPTH && polygonFloorWidth( geom ) < TRENCH_WIDTH;
 	const setback = trench ? SPOIL_TRENCH : SPOIL_OTHER;
-	const out = reach => reach > 0 ? insetPolygon( top, - reach ) : top.map( p => [ ...p ] );
+	const out = reach => reach > 0 ? levelLoop( geom.points, geom.offset, - reach ) : top.map( p => [ ...p ] );
 	return {
 		volume: cutVolume( geom ),
 		top: shape.topSize,
@@ -1586,6 +1746,15 @@ export function narrowestWidth( points ) {
 
 }
 
+// A polygon pit's floor at its narrowest (twice how far its middle is beyond the run in from the
+// top), or with no floor, the top's: the cut's narrowest.
+function polygonFloorWidth( geom ) {
+
+	const reach = maxInside( geom.points ) + geom.offset;
+	return geom.floor ? 2 * ( reach - geom.profile.run ) : 2 * reach;
+
+}
+
 // The furthest any point inside the polygon is from its edges (m): found on a 0.5 m grid (coarser
 // for a shape over 75 m across, about 150 points along its longer side), then finer and finer round
 // the best of it, to about 2.5 cm. Kept for each polygon worked out.
@@ -1596,7 +1765,7 @@ function maxInside( points ) {
 	const box = polygonBounds( points );
 	let cell = Math.max( CELL, Math.max( box.maxX - box.minX, box.maxY - box.minY ) / 150 );
 	let samples = [];
-	for ( let u = Math.ceil( box.minX / cell ) * cell; u <= box.maxX; u += cell ) for ( let v = Math.ceil( box.minY / cell ) * cell; v <= box.maxY; v += cell ) samples.push( [ u, v, polygonDistance( points, u, v ) ] );
+	for ( let u = Math.ceil( box.minX / cell ) * cell; u <= box.maxX; u += cell ) for ( let v = Math.ceil( box.minY / cell ) * cell; v <= box.maxY; v += cell ) samples.push( [ u, v, quickDistance( points, u, v ) ] );
 	const furthest = ( list, from ) => list.reduce( ( most, sample ) => Math.max( most, sample[ 2 ] ), from );
 	let best = furthest( samples, 0 );
 	// The furthest point's nearest grid point is within half a cell each way of it, and at most that
@@ -1607,7 +1776,7 @@ function maxInside( points ) {
 		const near = samples.filter( s => s[ 2 ] > 0 && s[ 2 ] >= best - cell * Math.SQRT1_2 );
 		const fine = cell / 5;
 		samples = [];
-		for ( const [ u, v ] of near ) for ( let i = - 2; i <= 2; i ++ ) for ( let j = - 2; j <= 2; j ++ ) samples.push( [ u + i * fine, v + j * fine, polygonDistance( points, u + i * fine, v + j * fine ) ] );
+		for ( const [ u, v ] of near ) for ( let i = - 2; i <= 2; i ++ ) for ( let j = - 2; j <= 2; j ++ ) samples.push( [ u + i * fine, v + j * fine, quickDistance( points, u + i * fine, v + j * fine ) ] );
 		best = furthest( samples, best );
 		cell = fine;
 
@@ -1664,16 +1833,17 @@ function comparePolygon( params, geom ) {
 
 	const shape = outlines( geom );
 	if ( ! shape.floor ) return [];
-	const floor = { ...params, outline: 'floor', points: shape.floor, stage: - 1 };
+	const floor = { ...params, outline: 'floor', points: shape.floor, stage: - 1, method: 'slope', support: NO_SUPPORT, slopeBy: 'soil' };
 	const options = [
 		{ method: 'slope', label: `sloped (${ ratio( SOILS[ params.soil ].slope ) }, soil ${ params.soil === 'wet' ? 'C, wet' : params.soil })`, params: { ...floor, method: 'slope', support: NO_SUPPORT, slopeBy: 'soil' } },
-		{ method: 'bench', label: steppedLabel( params, { width: narrowestWidth( shape.floor ), length: Infinity } ), params: { ...floor, method: 'bench' } },
+		{ method: 'bench', label: steppedLabel( params, { width: polygonFloorWidth( geom ), length: Infinity } ), params: { ...floor, method: 'bench', slopeBy: params.slopeBy } },
 	];
 	const current = { method: params.method, label: 'as planned', volume: cutVolume( geom ), top: shape.topSize, area: polygonArea( shape.top ), current: true };
 	const same = method => method === params.method && ( method !== 'slope' || slopeOf( params ) === SOILS[ params.soil ].slope );
 	return [ current, ...options.filter( o => ! same( o.method ) ).map( ( { method, label, params: p } ) => {
 
-		const g = excavationGeometry( normaliseExcavation( p ) );
+		// Its floor as traced, which may have more points than a pit may be given: not normalised.
+		const g = excavationGeometry( p );
 		const s = outlines( g );
 		return { method, label, volume: cutVolume( g ), top: s.topSize, area: polygonArea( s.top ), current: false };
 
@@ -1724,7 +1894,7 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 	const shape = outlines( geom );
 	// A polygon is read as one side cut all round, and by its narrowest width.
 	const sides = geom.polygon ? [ { ...geom.profile, n: 'all round', system: null } ] : geom.sides;
-	const floorWidth = geom.polygon ? narrowestWidth( geom.floor ) : shape.floorSize ? Math.min( shape.floorSize.width, shape.floorSize.length ) : 0;
+	const floorWidth = geom.polygon ? polygonFloorWidth( geom ) : shape.floorSize ? Math.min( shape.floorSize.width, shape.floorSize.length ) : 0;
 	const sloped = sides.filter( s => s.method === 'slope' );
 	const benched = sides.filter( s => s.method === 'bench' );
 	const unsupported = [ ...sloped, ...benched ];

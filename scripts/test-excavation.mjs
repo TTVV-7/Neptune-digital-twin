@@ -952,7 +952,8 @@ test( 'a pit drawn by points: a square digs exactly as the rectangle', () => {
 		assert.equal( rect.polygon, undefined );
 		const b = X.cutBounds( rect );
 		assert.deepEqual( X.cutBounds( poly ), b, JSON.stringify( extra ) );
-		const [ front, right ] = rect.sides;
+		// The outline drawn: the top, or the floor.
+		const [ hu, hv ] = [ 5, 3 ];
 		let compared = 0;
 		for ( const cap of [ 3, 1.3 ] ) {
 
@@ -960,10 +961,11 @@ test( 'a pit drawn by points: a square digs exactly as the rectangle', () => {
 
 				const r = X.depthAt( rect, u, v, cap );
 				const p = X.depthAt( poly, u, v, cap );
-				// Inside the top of the cut, and out from it square to an edge, the nearest edge is the
+				// Inside the outline drawn, and out from it square to an edge, the nearest edge is the
 				// rectangle's nearest side. Diagonally out from a corner the rectangle's half-planes
-				// don't give a distance, so there the polygon's slope (round the corner) is only lower.
-				const edgeways = Math.abs( u ) <= right.top + 1e-9 || Math.abs( v ) <= front.top + 1e-9;
+				// meet on a hip, while a polygon's slope goes round the corner (as the spec has it), so
+				// there it's only lower.
+				const edgeways = Math.abs( u ) <= hu + 1e-9 || Math.abs( v ) <= hv + 1e-9;
 				if ( edgeways ) {
 
 					if ( r === - Infinity || p === - Infinity ) assert.equal( p, r, `${ JSON.stringify( extra ) } at ${ u }, ${ v }` );
@@ -977,17 +979,27 @@ test( 'a pit drawn by points: a square digs exactly as the rectangle', () => {
 		}
 
 		assert.ok( compared > 500, `${ compared } points` );
-		const a = X.cutVolume( rect );
+		// The same volume; drawn by its floor, less the rectangle's four hip corners rounded to cones:
+		// (1 - pi/4) s² of each corner's area at every depth, s out from the floor there.
+		let a = X.cutVolume( rect );
+		if ( base.outline === 'floor' ) {
+
+			const dz = 1e-4;
+			const profile = poly.profile;
+			for ( let z = dz / 2; z < 3; z += dz ) a -= 4 * ( 1 - Math.PI / 4 ) * ( profile.run - X.runAt( profile, z ) ) ** 2 * dz;
+
+		}
+
 		const v = X.cutVolume( poly );
-		assert.ok( Math.abs( v - a ) <= 0.01 * a, `${ JSON.stringify( extra ) }: ${ v } m³ by points, ${ a } m³ as a rectangle` );
+		assert.ok( Math.abs( v - a ) <= 0.01 * a, `${ JSON.stringify( extra ) }: ${ v } m³ by points, ${ a } m³ expected` );
 		// The outlines are the rectangle's.
 		const shape = X.outlines( rect );
 		const outline = X.outlines( poly );
 		const box = q => { const xs = q.map( c => c[ 0 ] ), ys = q.map( c => c[ 1 ] ); return { u0: Math.min( ...xs ), u1: Math.max( ...xs ), v0: Math.min( ...ys ), v1: Math.max( ...ys ) }; };
 		for ( const key of [ 'u0', 'u1', 'v0', 'v1' ] ) {
 
-			assert.ok( Math.abs( box( outline.top )[ key ] - shape.top[ key ] ) < 1e-9, `top ${ key }` );
-			if ( shape.floor ) assert.ok( Math.abs( box( outline.floor )[ key ] - shape.floor[ key ] ) < 1e-9, `floor ${ key }` );
+			assert.ok( Math.abs( box( outline.top )[ key ] - shape.top[ key ] ) < 1e-6, `top ${ key }` );
+			if ( shape.floor ) assert.ok( Math.abs( box( outline.floor )[ key ] - shape.floor[ key ] ) < 1e-6, `floor ${ key }` );
 			else assert.equal( outline.floor, null );
 
 		}
@@ -1092,5 +1104,42 @@ test( 'points save and load; shoring becomes a vertical cut', () => {
 	const rect = X.saveExcavation( X.normaliseExcavation( { width: 12, length: 9, method: 'shore', support: 'sheet-piles' } ) );
 	assert.ok( ! ( 'points' in rect ) );
 	assert.equal( X.normaliseExcavation( { points: [ [ 0, 0 ], [ 1, 1 ] ] } ).points, null );
+
+} );
+
+test( 'a short edge or a narrow notch doesn\'t lose the floor or the cut', () => {
+
+	// A 20 m square with one corner cut off 0.5 m: the floor is still about 14 m square.
+	const chamfer = { depth: 3, slope: 1, points: [ [ 0, 0 ], [ 20, 0 ], [ 20, 19.5 ], [ 19.5, 20 ], [ 0, 20 ] ] };
+	const geom = X.excavationGeometry( X.normaliseExcavation( chamfer ) );
+	const shape = X.outlines( geom );
+	assert.ok( shape.floor, 'a floor' );
+	assert.ok( Math.abs( shape.floorSize.width - 14 ) < 0.05 && Math.abs( shape.floorSize.length - 14 ) < 0.05, JSON.stringify( shape.floorSize ) );
+	assert.equal( shape.meets, null );
+	const design = X.planExcavation( chamfer );
+	assert.equal( design.quantities.trench, false );
+	assert.ok( X.compareMethods( X.normaliseExcavation( chamfer ) ).length > 1 );
+	// The same, but the 20 m square with no corner cut: about the same volume.
+	const square = X.planExcavation( { ...chamfer, points: [ [ 0, 0 ], [ 20, 0 ], [ 20, 20 ], [ 0, 20 ] ] } );
+	assert.ok( Math.abs( design.quantities.volume - square.quantities.volume ) < 1, `${ design.quantities.volume } and ${ square.quantities.volume }` );
+
+	// A U-shaped floor whose arms are 1 m apart, 3 m deep at 1 : 1: the ridge between them is cut
+	// to 2.5 m (0.5 m out from the floor), and the top is one outline 3 m round the floor.
+	const U = [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ], [ 5.5, 10 ], [ 5.5, 2 ], [ 4.5, 2 ], [ 4.5, 10 ], [ 0, 10 ] ];
+	const u = X.excavationGeometry( X.normaliseExcavation( { depth: 3, slope: 1, outline: 'floor', points: U } ) );
+	assert.ok( Math.abs( X.depthAt( u, 5, 8, 3 ) - 2.5 ) < 1e-9, `${ X.depthAt( u, 5, 8, 3 ) }` );
+	assert.equal( X.depthAt( u, 5, 1, 3 ), 3 );
+	const top = X.outlines( u ).topSize;
+	assert.ok( Math.abs( top.width - 16 ) < 1e-6 && Math.abs( top.length - 16 ) < 1e-6, JSON.stringify( top ) );
+	let sum = 0;
+	const step = 0.05;
+	for ( let x = - 4 + step / 2; x < 14; x += step ) for ( let y = - 4 + step / 2; y < 14; y += step ) sum += Math.max( 0, X.depthAt( u, x, y, 3 ) ) * step * step;
+	const volume = X.cutVolume( u );
+	assert.ok( Math.abs( volume - sum ) < 0.02 * sum, `${ volume } m³, ${ sum } m³ summed` );
+
+	// Points the same to the centimetre are one point; fewer than three, or none apart, a rectangle.
+	assert.deepEqual( X.normaliseExcavation( { points: [ [ 0, 0 ], [ 20, 0 ], [ 20, 20 ], [ 20.001, 20.001 ], [ 0, 20 ], [ 0, 0.002 ] ] } ).points, [ [ 0, 0 ], [ 20, 0 ], [ 20, 20 ], [ 0, 20 ] ] );
+	assert.equal( X.normaliseExcavation( { points: [ [ 0, 0 ], [ 0.001, 0 ], [ 5, 5 ] ] } ).points, null );
+	assert.equal( X.normaliseExcavation( { points: [ [ 0, 0 ], [ 5, 0 ], [ 10, 0 ] ] } ).points, null );
 
 } );
