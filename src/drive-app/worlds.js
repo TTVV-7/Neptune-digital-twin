@@ -95,7 +95,9 @@ const CERES_GROUND = {
 // spheroid [ equatorial, polar radius ] (m) whose surface is level there, its up along that
 // spheroid's normal rather than out from the middle (level.js); and `recentre`, how far (m) the car
 // goes before the scene's frame is moved to it while driving, so the ground's curve, a few metres a
-// kilometre there, never tilts the flat frame the car drives in (main.js).
+// kilometre there, never tilts the flat frame the car drives in (main.js). Mars has a `recentre` too,
+// for its plane (below), and a `planeReach`: how many times faster than the Earth's the plane may go
+// at its ceiling (src/plane.js's planeTopSpeed), its sights being thousands of km apart.
 export const WORLDS = {
 	earth: {
 		id: EARTH,
@@ -137,6 +139,14 @@ export const WORLDS = {
 		highest: 22500,
 		credit: 'Mars: NASA MGS MOLA, Viking (USGS)',
 		ground: MARS_GROUND,
+		// Its sights are thousands of km apart (Olympus Mons to Valles Marineris is 4,400 km), so its
+		// plane goes up to 4.5 times the Earth's top speed (54,000 km/h at the ceiling: about 5 minutes
+		// between them, not 22), and the scene follows it (every 10 km, a sixth of a degree of Mars's
+		// curve; till 2026-11-29 the frame stayed where it was dropped in, and a long flight climbed away
+		// from the ground as Mars curved off under it). 10 km is GO_NEAR's too (main.js), so going to a
+		// friend is as it was.
+		planeReach: 4.5,
+		recentre: 10000,
 		// Over Valles Marineris, with the Tharsis volcanoes to the west.
 		first: { lat: - 5, lon: - 80 },
 	},

@@ -25,6 +25,8 @@ import { MARS_SPOTS } from '../src/drive-app/mars-places.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { cellOf } from '../src/drive-app/dropin-cells.js';
 import { checkPasses, destination } from '../src/drive-app/challenge-rules.js';
+import { WORLDS } from '../src/drive-app/worlds.js';
+import { planeTopSpeed } from '../src/plane.js';
 import { startVite } from './worker-harness.mjs';
 import { HOP, OPENER, openWorlds, pickWorld, worldShown } from './worlds-ui.mjs';
 
@@ -302,6 +304,65 @@ describe( 'World Drive on Mars', () => {
 		assert.ok( times > 0.85 && times < 1.2, `${ times.toFixed( 2 ) } of what it should be: ${ JSON.stringify( hop ) }` );
 		// As long in Earth time as the Earth's hop, and a hop's own time isn't big air: nothing scored.
 		assert.deepEqual( [ hop.landed, hop.scored ], [ true, 0 ], JSON.stringify( hop ) );
+
+	} );
+
+	test( 'driven past WORLDS.mars.recentre, the frame follows the car (for its far-flying plane): nothing jumps, its speed carried; its plane goes WORLDS.mars.planeReach times faster at the ceiling', async () => {
+
+		const most = WORLDS.mars.recentre;
+		const reach = await page.evaluate( () => ( { recentring: window.drive.recentring, planeReach: window.drive.driver.planeReach } ) );
+		assert.deepEqual( reach, { recentring: most, planeReach: WORLDS.mars.planeReach } );
+		assert.ok( Math.abs( planeTopSpeed( 12000, WORLDS.mars.planeReach ) - planeTopSpeed( 12000 ) * WORLDS.mars.planeReach ) < 1e-6 );
+		const before = await page.evaluate( () => window.drive.recentres );
+		// Put a little short of it, facing north at 30 m/s, and driven on over it.
+		const placed = await page.evaluate( z => {
+
+			const { ground, moveCar, driver } = window.drive;
+			const ok = moveCar( { local: { x: 0, y: ground.heightAt( 0, z ), z }, heading: 0 } );
+			Object.assign( driver, { speed: 30, course: 0, view: 0 } );
+			return { ok, recentres: window.drive.recentres };
+
+		}, most - 15 );
+		assert.deepEqual( placed, { ok: true, recentres: before } );
+		// Each frame: where the car is in Mars's own frame (m), its speed, how far it is from the scene's
+		// middle and the recentres so far.
+		const frames = await page.evaluate( () => new Promise( resolve => {
+
+			const drive = window.drive;
+			const V = drive.camera.position.constructor;
+			const sample = () => {
+
+				const at = new V();
+				drive.entry.pivot.getWorldPosition( at ).applyMatrix4( drive.body.group.matrixWorld.clone().invert() );
+				const d = drive.driver;
+				return { at: at.toArray(), speed: d.speed, off: Math.hypot( d.east, d.north ), recentres: drive.recentres };
+
+			};
+			const out = [ sample() ];
+			let after = 0;
+			const step = () => {
+
+				out.push( sample() );
+				if ( out.at( - 1 ).recentres > out[ 0 ].recentres ) after ++;
+				if ( after >= 4 || out.length > 80 ) return resolve( out );
+				requestAnimationFrame( step );
+
+			};
+			requestAnimationFrame( step );
+
+		} ) );
+		const at = frames.findIndex( car => car.recentres > before );
+		assert.ok( at > 0, `no recentre: ${ JSON.stringify( frames.at( - 1 ) ) }` );
+		assert.equal( frames.at( - 1 ).recentres, before + 1, 'once' );
+		const [ last, next ] = [ frames[ at - 1 ], frames[ at ] ];
+		assert.ok( last.off > most - 5, JSON.stringify( last ) );
+		assert.ok( next.off < 6, JSON.stringify( next ) );
+		// Where it is on Mars unbroken (no further than a frame's driving), and its speed carried.
+		const moved = Math.hypot( ...last.at.map( ( v, i ) => v - next.at[ i ] ) );
+		assert.ok( moved < 5, `${ moved } m: ${ JSON.stringify( [ last, next ] ) }` );
+		assert.ok( Math.abs( next.speed - last.speed ) < 1.5 && next.speed > 15, JSON.stringify( [ last, next ] ) );
+		assert.equal( await page.evaluate( () => window.drive.mode ), 'driving' );
+		assert.deepEqual( page.errors, [] );
 
 	} );
 

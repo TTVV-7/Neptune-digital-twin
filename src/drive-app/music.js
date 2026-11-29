@@ -40,24 +40,27 @@ export const TRACKS = {
 	'full-throttle': 'Full Throttle',
 	'take-me-somewhere-new': 'Take Me Somewhere New',
 };
+// A few that fit anywhere, played on every world's playlist after its own, so the small worlds'
+// few don't come round so often; and the plane's, on every world too, as the plane keeps the
+// world's music (since 2026-11-29: it had a playlist of its own, which took over while flying).
+const ANYWHERE = [ 'drive-anywhere', 'take-me-somewhere-new', 'windows-down' ];
+const FLYING = 'gliding-above-the-clouds';
 // Each scene's tracks, in the order they're played: the globe's (with the theme song, Drive
-// Anywhere), each world's while driving, and two that take over from a world's while they last: a
-// challenge's run (from its countdown to its finish) and the plane.
+// Anywhere), each world's while driving or flying, and a challenge's run (from its countdown to its
+// finish), which takes over from a world's while it lasts.
 export const PLAYLISTS = {
 	globe: [ 'warm-analog-pads', 'drive-anywhere', 'take-me-somewhere-new' ],
-	earth: [ 'arcade-momentum', 'golden-hour-drive', 'buant-groove', 'windows-down', 'after-midnight-traffic', 'barefoot-on-the-pedal', 'took-the-long-way' ],
-	moon: [ 'moonlit-driver', 'weightless-pulse', 'low-gravity-love' ],
-	mars: [ 'canyon-echoes', 'red-planet-roadtrip' ],
-	vesta: [ 'crystalline-waves' ],
-	ceres: [ 'crystalline-pads' ],
+	earth: [ 'arcade-momentum', 'golden-hour-drive', 'buant-groove', 'windows-down', 'after-midnight-traffic', 'barefoot-on-the-pedal', 'took-the-long-way', FLYING ],
+	moon: [ 'moonlit-driver', 'weightless-pulse', 'low-gravity-love', FLYING, ... ANYWHERE ],
+	mars: [ 'canyon-echoes', 'red-planet-roadtrip', FLYING, ... ANYWHERE ],
+	vesta: [ 'crystalline-waves', FLYING, ... ANYWHERE ],
+	ceres: [ 'crystalline-pads', FLYING, ... ANYWHERE ],
 	challenge: [ 'countdown-groove', 'full-throttle' ],
-	plane: [ 'gliding-above-the-clouds' ],
 };
 // The playlists that always start from their first track (the rest, the worlds' and a challenge's,
 // start on a random one).
-const FROM_FIRST = new Set( [ 'globe', 'plane' ] );
-// How long (ms) after a challenge run or a flight ends the world's music comes back: a quick hop
-// out of the plane and in again doesn't swap the music twice.
+const FROM_FIRST = new Set( [ 'globe' ] );
+// How long (ms) after a challenge run ends the world's music comes back.
 const AFTER = 4000;
 const VOLUME = 0.6;
 const PAUSED = 0.4;
@@ -94,7 +97,7 @@ export function createMusic( { enabled = true } = {} ) {
 	let scene = null;
 	let paused = false;
 	let base = null; // the scene without an activity
-	let activity = null; // 'challenge', 'plane' or null
+	let activity = null; // 'challenge' or null
 	let activityEnds = 0;
 	let playing = null; // { id, element, gain }
 	const turns = {}; // each scene's next track (its index in the playlist)
@@ -248,7 +251,7 @@ export function createMusic( { enabled = true } = {} ) {
 		const list = PLAYLISTS[ scene ];
 		// A world's playlist starts on a random track, once a visit, then goes on in turn: from its
 		// first track every time, the last ones (the newest) were heard only after minutes of driving.
-		// The globe's and the plane's still start from their first.
+		// The globe's still starts from its first.
 		const at = turns[ scene ] ?? ( FROM_FIRST.has( scene ) ? 0 : Math.floor( Math.random() * list.length ) );
 		turns[ scene ] = ( at + 1 ) % list.length;
 		const id = list[ at ];
@@ -338,7 +341,7 @@ export function createMusic( { enabled = true } = {} ) {
 
 		},
 		// What's going on in the drive, every frame (main.js): 'challenge' (a run counting down or
-		// racing), 'plane' (flying), or null. The world's music is back AFTER ms after one ends.
+		// racing) or null. The world's music is back AFTER ms after one ends.
 		setActivity( what, now = performance.now() ) {
 
 			if ( what ) {
