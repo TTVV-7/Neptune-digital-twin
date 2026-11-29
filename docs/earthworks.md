@@ -125,6 +125,38 @@ Then the shoring's (*shoring*, *shored wall*, *weight*, *shoring notes*, *suppor
 *checks*: [shoring.md](shoring.md)) and the section's (*compared*, *nearby*: below). Notes, written
 out across the panel, each have their name over them as a small heading.
 
+### Any shape, by its points
+
+An excavation can be drawn by its points instead of as a rectangle. In the P panel, set **shape** to
+*By points*; the flatten area's handles then appear on the pit. Drag a point to move it. The **+**
+on an edge adds a point there. **Delete**, or a double-click, removes the point under the pointer.
+A shape needs at least 3 points (at most 50), and its edges may not cross: a move that would cross
+them is refused. **Rectangle** goes back to width and length.
+
+- **What the points outline** is set by the pit's *outline* setting: the top of the cut, or the
+  floor. Points are saved in metres from the middle of the pit, as if it faced north.
+- **Cut methods.** A shaped pit can be *sloped* (a slope of 0 is a vertical cut) or *stepped*, with
+  one setting all the way round. Shoring (walls, struts, rakers, tiebacks, trench systems) and the
+  per-side settings are for rectangles only. Switching a shored pit to points makes it a vertical
+  cut and the panel says *Shoring is drawn for rectangles only.*
+- **How the cut follows the outline.** The sides come in at the cut's slope measured from the drawn
+  outline. Outside corners are rounded, so a square drawn by its floor digs about 2% less than the
+  rectangle's mitred corners. Inside corners round too; notches and short edges are handled. A floor
+  can split into separate pieces, and a ring shape leaves its courtyard undug.
+- **Readouts.** The volume is taken from the terrain grid. The P panel gives the area, the length
+  round and the number of points.
+- **Section.** *Section across* and *Section along* cut through the middle of the box round the pit.
+  Where the cut crosses an L or U shape, each crossing has its own top and floor; a V has no floor.
+- **Checks.** The WorkSafeBC trench rule (a cut under 3.7 m wide at the bottom, over 1.2 m deep)
+  uses the narrowest width of the floor.
+- **Fence, marker, ramp, stairs.** The fence follows every outer loop of the top, 1 m out; a
+  courtyard gets its own. The marker outlines the shape, holes included. The ramp crosses the middle
+  of the floor's longest edge, rising outward; with no floor it starts from the top's longest edge,
+  and then there are no stairs or hoist. Stairs and hoist stand at the floor corner nearest the first
+  point.
+- **While you drag.** The label shows points, length round, area and depth, but not the volume. The
+  ground is dug when you let go.
+
 ### Section, quantities and checks
 
 - **Section across** and **Section along** (P panel) cut through the pit and draw it to scale on a
@@ -248,7 +280,9 @@ for the tiles to be as sharp as when you placed them. The ground itself isn't sa
 Excavations and stockpiles are saved with the layout like any other item, and come back when you
 reload or open an exported layout (they don't dig or pour themselves again; a pit comes back at the
 dig stage it was saved at). A pit saved before its sides had methods comes back exactly as it was,
-its rectangle the top of the cut, and saves again just as it was saved. Ground dug or dumped
+its rectangle the top of the cut, and saves again just as it was saved. A shaped pit also saves its
+`points` (`[[east, north], ...]`, metres from the middle as if facing north); a rectangle saves none, so
+rectangles are saved exactly as before. Ground dug or dumped
 some other way (see below) is saved with the layout too, to the centimetre.
 
 The layout is saved in this browser, which has room for about 5 MB. A site of placed items takes a
@@ -279,6 +313,7 @@ in the ground it stood on.
   the ground round it, and the tower and hoist go down to the dig stage shown.
 - A hidden pit or pile (by hand, or with its layer off in the Show panel) leaves the ground as it
   was, and a hidden pit's shoring is hidden with it.
+- A very large shaped pit can take up to about 0.2 s to plan.
 - Excavations and ridges can be up to 200 m long; cones up to 20,000 m³ (**Spoil pile** makes a
   ridge for more).
 
