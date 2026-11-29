@@ -3,6 +3,9 @@ import { BOOSTS } from './boosts.js';
 import { CARS } from './cars.js';
 import { RIDES } from './levels.js';
 import { PRO_RIDES } from './rides/index.js';
+import { rideThumb } from './catalog.js';
+import { RIDE_FEATS } from './achievement-rules.js';
+import { WORKS } from './works.js';
 import { listOf, OFF_EARTH } from './worlds.js';
 
 // The Supporter Pass sheet: what the pass is and what comes with it (the rides, every Garage look at
@@ -22,6 +25,11 @@ const count = n => COUNTS[ n ] ?? String( n );
 // rewards), and the rides built for it.
 const LEVEL_CARS = CARS.filter( car => RIDES.some( reward => reward.id === car.id ) );
 const PASS_CARS = CARS.filter( car => car.pro || LEVEL_CARS.includes( car ) );
+// The work vehicles the pass unlocks (works.js; not those only achievements do): a level's, at once,
+// and the pass's own (pro), whose pictures the sheet shows.
+const PASS_WORKS = WORKS.filter( work => ! RIDE_FEATS[ work.id ] );
+const WORKS_ONLY = PASS_WORKS.filter( work => work.pro );
+const LEVEL_WORKS = PASS_WORKS.filter( work => RIDES.some( reward => reward.id === work.id ) );
 // "The Moon, Mars, Vesta and Ceres": the worlds free for everyone, pass or not.
 const FREE = listOf( OFF_EARTH );
 const FREE_WORLDS = FREE[ 0 ].toUpperCase() + FREE.slice( 1 );
@@ -95,7 +103,7 @@ function build() {
 			<h2 id="pass-title">Supporter Pass</h2>
 			<p class="lead">World Drive streams the real 3D world, and every drive costs us a little. The pass helps keep it running: <b>${ MONTHLY_PRICE }</b>, <b class="pass-price">${ PRICE }</b> once for good, or try it for a day. It comes with:</p>
 			<ul class="perks">
-				<li class="rides"><b>${ count( PASS_CARS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; levels bring ${ count( LEVEL_CARS.length ).toLowerCase() } too.</span><div class="ride-icons"></div></li>
+				<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles (${ count( WORKS_ONLY.length ).toLowerCase() } only with the pass) and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
 				<li><b>The whole Garage, now</b><span>Every look at once: 20 colours, finishes up to chrome, eight decals, rims, underglow, horns, ${ count( PASS_BOOSTS ).toLowerCase() } more boost styles (a galaxy, dragon fire...), flame colours and trails. Levels unlock some as you drive; the pass doesn't wait.</span></li>
 				<li><b>+50% XP</b><span>Every level sooner, with its titles and level-only colours.</span></li>
 				<li><b>A ⭐ on the leaderboard</b><span>By your name, for everyone to see.</span></li>
@@ -106,7 +114,7 @@ function build() {
 				<p class="small">Pay once, keep it for good. Buying opens soon.</p>
 			</div>
 		</div>`;
-	dialog.querySelector( '.ride-icons' ).replaceChildren( ...[ ...PASS_CARS, ...PRO_RIDES ].map( ride => {
+	dialog.querySelector( '.ride-icons' ).replaceChildren( ...[ ...PASS_CARS, ...WORKS_ONLY, ...PRO_RIDES ].map( ride => {
 
 		// Each named by its picture alone, in two rows, which keeps the sheet short enough for Buy and
 		// signing in to be on a laptop's screen.
@@ -115,9 +123,9 @@ function build() {
 		icon.title = ride.name;
 		icon.setAttribute( 'role', 'img' );
 		icon.setAttribute( 'aria-label', ride.name );
-		// A car's picture is its thumbnail (drive/public/cars/thumbs/); a built ride's, its drawing.
+		// A car's or a work vehicle's picture is its thumbnail (rideThumb); a built ride's, its drawing.
 		if ( ride.icon ) icon.innerHTML = ride.icon;
-		else icon.append( Object.assign( document.createElement( 'img' ), { src: new URL( `cars/thumbs/${ ride.id }.webp`, document.baseURI ).href, alt: '', loading: 'lazy' } ) );
+		else icon.append( Object.assign( document.createElement( 'img' ), { src: new URL( rideThumb( ride.id ), document.baseURI ).href, alt: '', loading: 'lazy' } ) );
 		return icon;
 
 	} ) );

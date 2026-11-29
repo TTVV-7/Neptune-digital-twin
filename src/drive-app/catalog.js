@@ -3,7 +3,9 @@
 // too: only these models and their pictures are published with the World Drive site. Not the semi
 // (semi-tractor-w900): the model has a pin-up decal and maker's logos, fine on a work site but not
 // in a public game. Nor the haul truck (haul-truck-hd465): it's a real maker's machine, named in
-// its credit.
+// its credit. A model whose credit names a maker may be a ride as long as no maker's badge or name
+// can be read on it and the game's name for it is a plain one (docs/world-drive.md, "The
+// construction rides").
 export const LIBRARY_VEHICLES = [ 'pickup-truck' ];
 // The ride a new visitor starts in (panel.js), and the one a room shows for a ride its driver can't
 // show (worker/drive/live.js).

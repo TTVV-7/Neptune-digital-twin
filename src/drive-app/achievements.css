@@ -195,3 +195,11 @@ dialog#achievements .reward img {
 	}
 
 }
+
+/* The hi3D icons (icons.js) fill their circle. */
+dialog#achievements .icon .hi-icon {
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	object-fit: cover;
+}
