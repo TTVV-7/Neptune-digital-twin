@@ -92,6 +92,13 @@
 //       heights( entry ),      // the ground under each point, in metres above its base (optional)
 //       fixed: true,           // always this many points: no pluses to add one, no double-click
 //                              // to take one out, and never a loop (a markup, markups.js)
+//       closed: true,          // the last point joins the first without repeating it (a flatten
+//                              // area's or a pit's outline): a click picks a point out, Delete
+//                              // takes it out
+//       valid( params ),       // false for a shape it won't have (edges crossing): not taken
+//       dimensions: true,      // (closed) each edge's length written beside it, CAD-style, a
+//                              // click on it to type one in, and the picked point's angle and
+//                              // east and north to type in (polygon-edit.js)
 //       live, label,           // as above
 //     },
 //

@@ -1057,6 +1057,8 @@ registerKind( ZONE_ID, {
 		// Dragged up or down with Alt, a point's height is set, which picks the 'by points' grade.
 		withPoints: ( p, points, { height = false } = {} ) => points.length > MAX_POINTS ? p : { ...p, points, ...( height && p.grade !== 'points' ? { grade: 'points' } : {} ) },
 		valid: p => ! p.points || isSimple( p.points ),
+		// Each edge's length written beside it, to type in, and the picked point's angle and place.
+		dimensions: true,
 		// Each point's handle on the finished ground there.
 		heights: entry => ( entry.params.points ?? [] ).map( ( [ e, n ] ) => graded( entry.params ) ? gradeOffset( entry.params, entry.params.fit, e, - n ) : 0 ),
 		pointHeight: ( p, i ) => pointHeights( p )[ i ] ?? 0,

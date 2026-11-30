@@ -224,13 +224,16 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		// whole pit, so that waits until the handle is let go; meanwhile the top of the cut and the
 		// floor are outlined. One drawn by its points has a handle on each point and a plus on each
 		// edge (the last to the first too: closed), and an edge may not cross another (handles.js);
-		// it too is dug again only when the handle is let go.
+		// it too is dug again only when the handle is let go. Its edges' lengths, its corners'
+		// angles and its points' places can be typed in (dimensions).
 		resize: {
 			shape: params => params.points ? 'points' : 'rect',
 			closed: true,
 			points: params => params.points ?? [],
 			withPoints: ( params, points ) => points.length > MAX_POINTS ? params : { ...params, points: points.map( ( [ u, v ] ) => [ u, v ] ) },
 			valid: params => ! params.points || isSimple( params.points ),
+			// Each edge's length written beside it, to type in, and the picked point's angle and place.
+			dimensions: true,
 			depth: true,
 			label: resizeText,
 			outlines: params => {
