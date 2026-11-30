@@ -181,3 +181,32 @@ describe( 'World Drive: live weather', () => {
 	} );
 
 } );
+
+describe( 'Live weather: review fixes', () => {
+
+	test( 'paused, the weather stays (its switches are there); the sky never covers what\'s in front of it; the sky painted once a change', async () => {
+
+		const page = await drivingPage();
+		await chip( page ).waitFor( { state: 'visible', timeout: 30000 } );
+		await page.waitForTimeout( 6000 );
+		const sky = await page.evaluate( () => {
+
+			const dome = window.drive.scene.getObjectByName( 'weather-sky' );
+			dome.geometry.computeBoundingSphere();
+			return { depthTest: dome.material.depthTest, radius: dome.geometry.boundingSphere.radius * dome.scale.x, far: window.drive.camera.far, paints: window.drive.weather.drawn.paints };
+
+		} );
+		assert.equal( sky.depthTest, true );
+		assert.ok( sky.radius >= sky.far * 0.5, JSON.stringify( sky ) );
+		assert.ok( sky.paints <= 2, JSON.stringify( sky ) );
+		await page.keyboard.press( 'Escape' );
+		await page.waitForFunction( () => window.drive.mode === 'paused' );
+		await page.waitForTimeout( 1000 );
+		const paused = await drawn( page );
+		assert.ok( paused.rain > 0 && paused.dome, JSON.stringify( paused ) );
+		assert.ok( await chip( page ).isVisible() );
+		await page.context().close();
+
+	} );
+
+} );

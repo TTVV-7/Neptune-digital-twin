@@ -1,3 +1,5 @@
+import { Color, SRGBColorSpace } from 'three';
+
 // Live weather's rules on the page (docs/world-drive.md, "Live weather"): what the Worker's answer
 // (worker/drive/weather.js: { kind, strength, temp, text, wind, windFrom, cloud, visibility }) looks
 // like in the game, what its chip says, and which way and how hard the wind blows. Plain functions,
@@ -87,5 +89,43 @@ export function windOf( answer, t ) {
 	const east = Math.sin( toward ) * speed;
 	const north = Math.cos( toward ) * speed;
 	return { east: Math.abs( east ) < 1e-12 ? 0 : east, north: Math.abs( north ) < 1e-12 ? 0 : north };
+
+}
+
+// Weather isn't asked for over this (m over the ground: above the clouds, where none is drawn), nor
+// more often than ASK_GAP (ms) however fast cells go by under a plane.
+export const ASK_ABOVE = 6000;
+export const ASK_GAP = 60e3;
+
+// Whether to ask the Worker now: weather `on` (driving on the Earth, switched on, signed in), not
+// asking already, under the clouds, and either in another cell than the last answer's (`at` now,
+// `cell` the answer's) or past `askAgain` (ms), and not within ASK_GAP of the last ask (`lastAsk`).
+export function shouldAsk( { on, asking, cell, at, now, askAgain, lastAsk, altitude } ) {
+
+	if ( ! on || asking || altitude > ASK_ABOVE ) return false;
+	if ( at === cell && now <= askAgain ) return false;
+	return lastAsk <= 0 || now - lastAsk >= ASK_GAP;
+
+}
+
+const _top = new Color();
+const _low = new Color();
+const _light = new Color();
+const _dark = new Color();
+const _c = new Color();
+const _d = new Color();
+const _out = { r: 0, g: 0, b: 0 };
+
+// The sky dome's picture at `t` (0 overhead to 1 at the horizon) where the clouds' pattern is `v`
+// (0..1): [ r, g, b ] (0..255, sRGB, as a canvas takes them) for `look`.
+export function skyRGB( look, t, v ) {
+
+	_c.lerpColors( _top.set( look.sky[ 0 ] ), _low.set( look.sky[ 1 ] ), t ** 1.5 );
+	const edge = 1 - look.clouds.cover;
+	const amount = Math.min( 1, Math.max( 0, ( v - edge * 0.75 - 0.15 ) / 0.22 ) );
+	_d.lerpColors( _light.set( look.clouds.light ), _dark.set( look.clouds.dark ), Math.min( 1, Math.max( 0, ( v - 0.35 ) * 2.2 ) ) );
+	_c.lerp( _d, amount * ( 1 - t * 0.35 ) );
+	_c.getRGB( _out, SRGBColorSpace );
+	return [ _out.r * 255, _out.g * 255, _out.b * 255 ];
 
 }

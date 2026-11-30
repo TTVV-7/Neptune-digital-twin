@@ -101,7 +101,7 @@ function cap( setting, fallback ) {
 
 // One more uncached lookup for `account` on `day`, if neither its cap nor the day's is reached:
 // each checked and counted in one statement. A new day's first count clears the old days' rows and
-// the cells long gone stale.
+// the cells that went stale before the day began.
 async function take( db, day, account, perAccount, daily ) {
 
 	const fresh = await db.prepare( 'INSERT OR IGNORE INTO weather_days ( day, count ) VALUES ( ?, 0 )' ).bind( day ).run();
@@ -109,6 +109,7 @@ async function take( db, day, account, perAccount, daily ) {
 
 		await db.prepare( 'DELETE FROM weather_days WHERE day != ?' ).bind( day ).run();
 		await db.prepare( 'DELETE FROM weather_accounts WHERE day != ?' ).bind( day ).run();
+		await db.prepare( 'DELETE FROM weather_cells WHERE until < ?' ).bind( Date.parse( day ) ).run();
 
 	}
 
@@ -116,6 +117,8 @@ async function take( db, day, account, perAccount, daily ) {
 	const mine = await db.prepare( 'UPDATE weather_accounts SET count = count + 1 WHERE day = ? AND account = ? AND count < ? RETURNING count' ).bind( day, String( account ), perAccount ).first();
 	if ( ! mine ) return false;
 	const all = await db.prepare( 'UPDATE weather_days SET count = count + 1 WHERE day = ? AND count < ? RETURNING count' ).bind( day, daily ).first();
+	// (Refused by the day's cap: the account's count given back, as nothing was looked up for it.)
+	if ( ! all ) await db.prepare( 'UPDATE weather_accounts SET count = count - 1 WHERE day = ? AND account = ? AND count > 0' ).bind( day, String( account ) ).run();
 	return !! all;
 
 }

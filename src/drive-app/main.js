@@ -3085,8 +3085,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
-		// Live weather, where the camera is while driving on the Earth (weather.js): none elsewhere.
-		weather.update( dt, { car: state.mode === 'driving' && driver.active && ! offEarth() ? { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG } : null, altitude } );
+		// Live weather, where the camera is while driving on the Earth, paused too, its switches being
+		// in the pause menu (weather.js): none elsewhere.
+		weather.update( dt, { car: ( state.mode === 'driving' && driver.active || state.mode === 'paused' ) && ! offEarth() ? { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG } : null, altitude } );
 
 		// Our own Earth: on the globe, and from high up; never once Google's tiles are up.
 		testEarth.visible = ! offEarth() && ! tilesUp && ( state.mode === 'globe' || altitude > 20000 );

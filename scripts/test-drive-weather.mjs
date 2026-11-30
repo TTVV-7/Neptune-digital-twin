@@ -194,6 +194,26 @@ describe( 'Worker weather', () => {
 
 	} );
 
+	test( 'a lookup the day\'s cap refuses doesn\'t use up the account\'s', async () => {
+
+		const { env, d1 } = setup( { WEATHER_DAILY_CAP: '1' } );
+		const o = owm();
+		await weatherFor( { env, now: NOW, account: 'a', lat: 1, lon: 1, fetch: o.fetch } );
+		assert.equal( await weatherFor( { env, now: NOW, account: 'b', lat: 2, lon: 1, fetch: o.fetch } ), null );
+		assert.equal( d1.db.prepare( 'SELECT count FROM weather_accounts WHERE account = ?' ).get( 'b' )?.count ?? 0, 0 );
+
+	} );
+
+	test( 'old cells are let go on a new day', async () => {
+
+		const { env, d1 } = setup();
+		const o = owm();
+		await weatherFor( { env, now: NOW, account: 'a', lat: 1, lon: 1, fetch: o.fetch } );
+		await weatherFor( { env, now: NOW + 2 * 24 * 60 * MIN, account: 'a', lat: 40, lon: 1, fetch: o.fetch } );
+		assert.deepEqual( d1.db.prepare( 'SELECT cell FROM weather_cells' ).all().map( r => r.cell ), [ cellOf( 40, 1 ) ] );
+
+	} );
+
 } );
 
 describe( 'GET /api/weather', () => {
@@ -332,6 +352,35 @@ describe( 'The page\'s weather rules', () => {
 			assert.equal( rules.cellOf( lat, lon ), cellOf( lat, lon ) );
 
 		}
+
+	} );
+
+} );
+
+describe( 'Review fixes (page)', () => {
+
+	test( 'no asking above the clouds, and at most once a minute while moving', () => {
+
+		const base = { on: true, asking: false, cell: '1,1', at: '1,2', now: 1e6, askAgain: 2e6, lastAsk: 0, altitude: 100 };
+		assert.equal( rules.shouldAsk( base ), true, 'a new cell' );
+		assert.equal( rules.shouldAsk( { ...base, altitude: 7000 } ), false, 'over the clouds' );
+		assert.equal( rules.shouldAsk( { ...base, lastAsk: base.now - 30e3 } ), false, 'too soon' );
+		assert.equal( rules.shouldAsk( { ...base, lastAsk: base.now - 61e3 } ), true );
+		assert.equal( rules.shouldAsk( { ...base, at: '1,1' } ), false, 'same cell, not due' );
+		assert.equal( rules.shouldAsk( { ...base, at: '1,1', now: 3e6 } ), true, 'due' );
+		assert.equal( rules.shouldAsk( { ...base, asking: true } ), false );
+		assert.equal( rules.shouldAsk( { ...base, on: false } ), false );
+		assert.equal( rules.ASK_GAP, 60e3 );
+
+	} );
+
+	test( 'the sky is painted in the colours asked for (sRGB, not converted twice)', () => {
+
+		// No clouds at the horizon (t = 1): the horizon colour, as written into the picture.
+		const look = rules.lookOf( answer( { kind: 'clear', cloud: 0 } ) );
+		const [ r, g, b ] = rules.skyRGB( look, 1, 0 );
+		const want = look.sky[ 1 ];
+		assert.deepEqual( [ r, g, b ].map( Math.round ), [ want >> 16 & 255, want >> 8 & 255, want & 255 ] );
 
 	} );
 

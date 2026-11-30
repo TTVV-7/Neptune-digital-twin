@@ -2,7 +2,7 @@ import {
 	BackSide, CanvasTexture, Color, DoubleSide, Fog, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicMaterial,
 	PlaneGeometry, BufferGeometry, BufferAttribute, Points, RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, MathUtils,
 } from 'three';
-import { cellOf, chipOf, lookOf, windOf } from './weather-rules.js';
+import { cellOf, chipOf, lookOf, shouldAsk, skyRGB, windOf } from './weather-rules.js';
 
 // Live weather on the Earth (docs/world-drive.md, "Live weather"), for supporters and the owner: the
 // Worker's answer for where the car is (worker/drive/weather.js; GET /api/weather) drawn round the
@@ -102,6 +102,7 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 	let cell = null;
 	let askAgain = 0;
 	let asking = false;
+	let lastAsk = 0;
 	let time = 0;
 	// The look drawn now, easing toward `target`; `shown`, 0..1, how much of any weather there is.
 	let target = null;
@@ -116,6 +117,7 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 	async function ask( car ) {
 
 		asking = true;
+		lastAsk = Date.now();
 		try {
 
 			const res = await fetch( `/api/weather?lat=${ car.lat.toFixed( 4 ) }&lon=${ car.lon.toFixed( 4 ) }`, { credentials: 'same-origin' } );
@@ -141,7 +143,7 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 
 		time += dt;
 		const on = !! car && settings.weather && allowed();
-		if ( on && ! asking && ( cellOf( car.lat, car.lon ) !== cell || Date.now() > askAgain ) ) ask( car );
+		if ( shouldAsk( { on, asking, cell, at: on ? cellOf( car.lat, car.lon ) : null, now: Date.now(), askAgain, lastAsk, altitude } ) ) ask( car );
 		target = on ? lookOf( answer ) : null;
 		const fade = 1 - MathUtils.smoothstep( altitude, ...FADE );
 		const goal = target ? fade : 0;
@@ -188,6 +190,8 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		paintSky();
 		parts.dome.visible = true;
 		parts.dome.position.copy( centre );
+		// At the far end of the view, depth tested: behind everything there is, never over it.
+		parts.dome.scale.setScalar( camera.far * 0.9 );
 		parts.dome.rotation.y += ( answer?.wind ?? 0 ) * dt * 4e-4;
 		parts.dome.material.opacity = shown;
 		parts.dome.material.color.setScalar( lit );
@@ -237,12 +241,12 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		if ( parts.dome ) return;
 		parts.fog = new Fog( 0xffffff, 3000, 20000 );
 		const canvas = document.createElement( 'canvas' );
-		canvas.width = 512;
-		canvas.height = 256;
+		canvas.width = 256;
+		canvas.height = 128;
 		parts.skyCanvas = canvas;
 		parts.skyTexture = new CanvasTexture( canvas );
 		parts.skyTexture.colorSpace = SRGBColorSpace;
-		parts.dome = new Mesh( new SphereGeometry( 900, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2 ), new MeshBasicMaterial( { map: parts.skyTexture, side: BackSide, fog: false, depthWrite: false, depthTest: false, transparent: true } ) );
+		parts.dome = new Mesh( new SphereGeometry( 1, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2 ), new MeshBasicMaterial( { map: parts.skyTexture, side: BackSide, fog: false, depthWrite: false, transparent: true } ) );
 		parts.dome.renderOrder = - 1e6;
 		parts.dome.frustumCulled = false;
 		parts.dome.name = 'weather-sky';
@@ -258,32 +262,27 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 	}
 
 	let painted = null;
-	// The dome's picture: the look's sky, top to horizon, and its clouds over it, as much as it's
-	// covered (OpenWeather's cloud %), painted again only when the look's sky has moved on.
+	let paints = 0;
+	// The dome's picture: the weather's sky, top to horizon, and its clouds over it, as much as it's
+	// covered (OpenWeather's cloud %), painted once each time the weather changes (not as it eases:
+	// that was a repaint a frame on a phone), in sRGB as a canvas takes it.
 	function paintSky() {
 
-		const key = [ ...look.sky.map( c => Math.round( c / 4096 ) ), Math.round( look.clouds.cover * 20 ), look.clouds.light, look.clouds.dark ].join();
+		const key = JSON.stringify( [ target.sky, Math.round( target.clouds.cover * 20 ), target.clouds.light, target.clouds.dark ] );
 		if ( key === painted ) return;
 		painted = key;
+		paints ++;
 		const { width: W, height: H } = parts.skyCanvas;
 		const field = cloudField( W, H );
 		const ctx = parts.skyCanvas.getContext( '2d' );
 		const image = ctx.createImageData( W, H );
-		const top = new Color( look.sky[ 0 ] ), low = new Color( look.sky[ 1 ] ), light = new Color( look.clouds.light ), dark = new Color( look.clouds.dark );
-		const c = new Color(), d = new Color();
-		const edge = 1 - look.clouds.cover;
 		for ( let y = 0; y < H; y ++ ) for ( let x = 0; x < W; x ++ ) {
 
-			const t = y / H;
-			c.lerpColors( top, low, t ** 1.5 );
-			const v = field[ y * W + x ];
-			const amount = MathUtils.clamp( ( v - edge * 0.75 - 0.15 ) / 0.22, 0, 1 );
-			d.lerpColors( light, dark, MathUtils.clamp( ( v - 0.35 ) * 2.2, 0, 1 ) );
-			c.lerp( d, amount * ( 1 - t * 0.35 ) );
+			const [ r, g, b ] = skyRGB( target, y / H, field[ y * W + x ] );
 			const i = ( y * W + x ) * 4;
-			image.data[ i ] = c.r * 255;
-			image.data[ i + 1 ] = c.g * 255;
-			image.data[ i + 2 ] = c.b * 255;
+			image.data[ i ] = r;
+			image.data[ i + 1 ] = g;
+			image.data[ i + 2 ] = b;
 			image.data[ i + 3 ] = 255;
 
 		}
@@ -386,6 +385,8 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 				snow: parts.snow?.visible ? parts.snow.geometry.drawRange.count : 0,
 				drops: parts.lens && ! parts.lens.hidden ? parts.lens.drops.length : 0,
 				dome: !! parts.dome?.visible,
+				// How often the sky's been painted.
+				paints,
 			};
 
 		},
@@ -452,7 +453,7 @@ function cloudField( W, H ) {
 	for ( let y = 0; y < H; y ++ ) for ( let x = 0; x < W; x ++ ) {
 
 		let v = 0, amplitude = 0.5, frequency = 8;
-		for ( let o = 0; o < 6; o ++ ) {
+		for ( let o = 0; o < 5; o ++ ) {
 
 			v += amplitude * noise( x / W * frequency, y / H * frequency * 0.5, frequency );
 			amplitude *= 0.5;
