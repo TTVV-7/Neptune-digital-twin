@@ -1,5 +1,6 @@
 import { metresOn, RADIUS } from './dropin-cells.js';
 import { WORLD_IDS, WORLDS as WORLD_DATA } from './worlds.js';
+import { HOOP_HEADROOM } from '../plane-flight.js';
 
 // Challenges (docs/world-drive.md, "Challenges"): a weekly and a monthly challenge on each world
 // (worlds.js: the Earth, the Moon, Mars, Vesta and Ceres, ten at once), each with its own
@@ -76,7 +77,8 @@ export const COURSES = {
 	ceres: { cruise: 450, boost: 900, least: 220 },
 };
 export const COURSE = COURSES.moon;
-export const COURSE_FASTEST = Math.max( ...Object.values( COURSES ).map( course => course.boost ) ) / 3.6;
+// (Times HOOP_HEADROOM: the plane's dives and dashes go past its boost's top, plane-flight.js.)
+export const COURSE_FASTEST = Math.max( ...Object.values( COURSES ).map( course => course.boost ) ) / 3.6 * HOOP_HEADROOM;
 // A hoop missed (flown past, or through a later one) puts this much (ms) on a hoop run's clock at
 // once, and is posted as [ index, ms, 1 ]: so cutting straight to a later hoop doesn't pay.
 export const HOOP_MISS = 3000;
@@ -92,7 +94,7 @@ export const HOOP_NEAR = 1500;
 export function fastestFor( kind, world = null ) {
 
 	if ( kind !== 'hoops' ) return FASTEST;
-	return COURSES[ world ] ? COURSES[ world ].boost / 3.6 : COURSE_FASTEST;
+	return COURSES[ world ] ? COURSES[ world ].boost / 3.6 * HOOP_HEADROOM : COURSE_FASTEST;
 
 }
 // A run's time is the game's own clock: the steps the frames drove the car by, each at most 0.1 s

@@ -554,13 +554,13 @@ describe( 'course mode (a hoop run)', () => {
 
 	};
 
-	test( 'its speeds are challenge-rules.js\'s COURSE, whose boost a hoop run\'s time is checked against', () => {
+	test( 'its speeds are challenge-rules.js\'s COURSE, whose boost (times HOOP_HEADROOM, for dives and dashes) a hoop run\'s time is checked against', () => {
 
 		assert.deepEqual( COURSE_KMH, COURSES );
 		assert.deepEqual( Object.keys( COURSE_KMH ).sort(), [ ...HOOP_WORLDS ].sort() );
 		assert.ok( Math.abs( COURSE_MODE.boost - COURSE.boost / KMH ) < 1e-9 );
-		assert.ok( Math.abs( Math.max( ...Object.values( COURSE_KMH ).map( pace => pace.boost ) ) / KMH - COURSE_FASTEST ) < 1e-9 );
-		for ( const world of HOOP_WORLDS ) assert.ok( Math.abs( fastestFor( 'hoops', world ) - COURSE_KMH[ world ].boost / KMH ) < 1e-9 );
+		assert.ok( Math.abs( Math.max( ...Object.values( COURSE_KMH ).map( pace => pace.boost ) ) / KMH * HOOP_HEADROOM - COURSE_FASTEST ) < 1e-9 );
+		for ( const world of HOOP_WORLDS ) assert.ok( Math.abs( fastestFor( 'hoops', world ) - COURSE_KMH[ world ].boost / KMH * HOOP_HEADROOM ) < 1e-9 );
 
 	} );
 
@@ -954,6 +954,46 @@ describe( 'The dash as a trick', () => {
 
 		} } );
 		assert.equal( most, 0 );
+
+	} );
+
+} );
+
+describe( 'Hoop runs flat out (the Worker\'s check)', () => {
+
+	test( 'the fastest real run is accepted: never faster than fastestFor, across or up and down', () => {
+
+		for ( const world of HOOP_WORLDS ) {
+
+			const r = flying( rig( { gravity: G.moon, y: 600, ground: () => 0 } ) );
+			r.plane.setCourse( 600, world );
+			run( r, DT );
+			r.plane.courseGo();
+			r.d.launch = true;
+			let across = 0, vertical = 0, t = 0;
+			let last = { east: r.d.east, north: r.d.north, y: r.d.y };
+			run( r, 20, { each: () => {
+
+				t += DT;
+				// Boost held, diving the first 6 s, a dash every 1.1 s (double-tapped right).
+				r.d.keys.add( 'KeyW' );
+				if ( t < 6 ) r.d.keys.add( 'ShiftLeft' );
+				else r.d.keys.delete( 'ShiftLeft' );
+				const phase = t % 1.1;
+				if ( phase < 0.04 || ( phase > 0.12 && phase < 0.16 ) ) r.d.keys.add( 'ArrowRight' );
+				else r.d.keys.delete( 'ArrowRight' );
+				across = Math.max( across, Math.hypot( r.d.east - last.east, r.d.north - last.north ) / DT );
+				vertical = Math.max( vertical, Math.abs( r.d.y - last.y ) / DT );
+				last = { east: r.d.east, north: r.d.north, y: r.d.y };
+
+			} } );
+			const fastest = fastestFor( 'hoops', world );
+			assert.ok( across < fastest && vertical < fastest, `${ world }: ${ JSON.stringify( { across, vertical, fastest } ) }` );
+			assert.ok( across > COURSES[ world ].boost / 3.6, `${ world }: a dive or a dash goes past the boost` );
+
+		}
+
+		assert.ok( HOOP_HEADROOM <= 1.6 );
 
 	} );
 
