@@ -1,4 +1,4 @@
-import { Euler, ExtrudeGeometry, MathUtils, Matrix4, Path, Shape, TorusGeometry, Vector2, Vector3 } from 'three';
+import { CylinderGeometry, Euler, ExtrudeGeometry, IcosahedronGeometry, MathUtils, Matrix4, Path, Shape, TorusGeometry, Vector2, Vector3 } from 'three';
 import { BLACK, drawn, FT, GALVANISED, GLASS, IN, mat, Parts, RUBBER, STEEL } from './parts.js';
 import { longReach, railing } from './heavy-civil.js';
 
@@ -145,22 +145,68 @@ function coaming( parts, material, [ x0, x1 ], [ z0, z1 ], y, height, thickness 
 }
 
 // Stone heaped in a hold [ x0, x1 ] by [ z0, z1 ] from y: a level bed `bed` deep with a ridge of
-// overlapping cones along the middle, as a clamshell leaves it.
-function heap( parts, material, [ x0, x1 ], [ z0, z1 ], y, bed, rise ) {
+// overlapping cones along the middle, as a clamshell leaves it. The cones are coarse and knocked
+// about a little, and loose rocks lie scattered over the bed, so it reads as broken stone rather
+// than a smooth pile; `materials` are a few shades of stone, flat shaded.
+function heap( parts, materials, [ x0, x1 ], [ z0, z1 ], y, bed, rise ) {
 
+	const random = seeded( 7 );
 	const cx = ( x0 + x1 ) / 2;
 	const r = ( x1 - x0 ) / 2 - 0.05;
-	parts.box( material, [ x1 - x0, bed, z1 - z0 ], [ cx, y, ( z0 + z1 ) / 2 ] );
+	parts.box( materials[ 0 ], [ x1 - x0, bed, z1 - z0 ], [ cx, y, ( z0 + z1 ) / 2 ] );
 	const pitch = r * 1.5;
 	const count = Math.max( 1, Math.floor( ( z1 - z0 - 2 * r ) / pitch ) + 1 );
 	const start = ( z0 + z1 ) / 2 - ( count - 1 ) * pitch / 2;
 	for ( let i = 0; i < count; i ++ ) {
 
-		// A little variety from cone to cone, the same every time.
+		// A little variety from cone to cone, the same every time. Each is an eight-sided cone in four
+		// tiers whose points are nudged by an amount that depends only on where they are, so the
+		// seams stay closed.
 		const k = 0.85 + 0.15 * Math.abs( Math.sin( i * 2.3 + 0.7 ) );
-		parts.cylinder( material, r * k, rise * k, [ cx + 0.25 * Math.sin( i * 1.7 ), y + bed, start + i * pitch ], 14, 0.25 );
+		const cone = new CylinderGeometry( 0.25, r * k, rise * k, 8, 4 );
+		const p = cone.attributes.position;
+		for ( let v = 0; v < p.count; v ++ ) {
+
+			const [ px, py, pz ] = [ p.getX( v ), p.getY( v ), p.getZ( v ) ];
+			if ( py <= - rise * k / 2 + 0.01 ) continue;
+			const n = Math.sin( px * 12.9 + pz * 78.2 + py * 37.7 + i ) * 43758.5;
+			const j = ( n - Math.floor( n ) - 0.5 ) * 0.5;
+			p.setXYZ( v, px * ( 1 + j * 0.5 ), py + j * 0.5, pz * ( 1 - j * 0.4 ) );
+
+		}
+
+		cone.rotateY( i * 0.9 );
+		parts.add( materials[ i % materials.length ], cone, _m.makeTranslation( cx + 0.25 * Math.sin( i * 1.7 ), y + bed + rise * k / 2, start + i * pitch ) );
 
 	}
+
+	// Loose rocks, 1 to 2½ ft, lying over the bed and the lower slopes of the ridge.
+	for ( let i = 0; i < 180; i ++ ) {
+
+		const size = 0.15 + random() * 0.22;
+		const rock = new IcosahedronGeometry( 1, 0 );
+		_m.makeRotationFromEuler( _e.set( random() * 3, random() * 3, random() * 3 ) );
+		rock.applyMatrix4( _m );
+		rock.scale( size * ( 0.9 + random() * 0.5 ), size * ( 0.6 + random() * 0.3 ), size * ( 0.9 + random() * 0.4 ) );
+		const px = x0 + size + random() * ( x1 - x0 - 2 * size );
+		const pz = z0 + size + random() * ( z1 - z0 - 2 * size );
+		parts.add( materials[ Math.floor( random() * materials.length ) ], rock, _m.makeTranslation( px, y + bed + size * 0.3, pz ) );
+
+	}
+
+}
+
+// Random numbers that come out the same every time, so an item looks the same in every project.
+function seeded( seed ) {
+
+	return () => {
+
+		seed = ( seed + 0x6d2b79f5 ) | 0;
+		let t = Math.imul( seed ^ seed >>> 15, 1 | seed );
+		t = t + Math.imul( t ^ t >>> 7, 61 | t ) ^ t;
+		return ( ( t ^ t >>> 14 ) >>> 0 ) / 4294967296;
+
+	};
 
 }
 
@@ -209,7 +255,7 @@ function hopperBarge() {
 	const deck = D + 0.02;
 	const hold = [ [ - W / 2 + 0.95, W / 2 - 0.95 ], [ - h + 6.6, h - 4.0 ] ];
 	coaming( parts, HULL(), ...hold, deck, 0.95 );
-	const STONE = mat( 0x7f7a72, { roughness: 1 } );
+	const STONE = [ 0x6b665e, 0x5c5850, 0x7a746a ].map( c => mat( c, { roughness: 1, flatShading: true } ) );
 	heap( parts, STONE, [ hold[ 0 ][ 0 ] + 0.08, hold[ 0 ][ 1 ] - 0.08 ], [ hold[ 1 ][ 0 ] + 0.08, hold[ 1 ][ 1 ] - 0.08 ], deck, 0.75, 1.5 );
 
 	// Timberheads along the side decks and a pair of bitts at each corner.
@@ -598,11 +644,12 @@ function cutterDredge() {
 	const deck = D + 0.02;
 
 	// The ladder: a box girder from its trunnions at the back of the well out past the bow, with the
-	// suction pipe along its top, the cutter motor and the cutterhead at its end.
+	// suction pipe along its top, the cutter motor and the cutterhead at its end. It's hoisted for
+	// moving, so it rises a few degrees toward the bow and the cutterhead clears the keel.
 	const hinge = new Vector3( 0, 1.05, wellEnd - 0.4 );
 	const ladderL = 16.0;
-	const slope = 2 * DEG;
-	const dir = new Vector3( 0, - Math.sin( slope ), - Math.cos( slope ) );
+	const slope = 3 * DEG;
+	const dir = new Vector3( 0, Math.sin( slope ), - Math.cos( slope ) );
 	const end = hinge.clone().addScaledVector( dir, ladderL );
 	const LADDER = BODY;
 	parts.block( LADDER, [ 1.1, 0.75, ladderL ], hinge.clone().addScaledVector( dir, ladderL / 2 ).toArray(), [ slope, 0, 0 ] );
@@ -936,11 +983,11 @@ function buoy() {
 	parts.cylinder( BODY, r - 0.12, 0.05, [ 0, 0.8, 0 ], 24 );
 	// Mooring eye under the float and a few links of chain lying out from it.
 	parts.rod( DARK(), [ 0, 0.06, - 0.2 ], [ 0, 0.06, 0.2 ], 0.03, 6 );
-	for ( let i = 0; i < 6; i ++ ) ring( parts, DARK(), 0.05, 0.012, [ 0, 0.05, 0.25 + i * 0.09 ], [ 0, i % 2 ? Math.PI / 2 : 0, Math.PI / 2 ], [ 10, 4 ] );
+	for ( let i = 0; i < 6; i ++ ) ring( parts, DARK(), 0.05, 0.012, [ 0, 0.062, 0.25 + i * 0.09 ], [ 0, i % 2 ? Math.PI / 2 : 0, Math.PI / 2 ], [ 10, 4 ] );
 
 	// Tower: four legs closing in, rings round it, the lantern and solar panels on top.
 	const base = 0.85;
-	const tower = 0.75;
+	const tower = 0.55;
 	const legs = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ];
 	for ( const [ sx, sz ] of legs ) parts.rod( BODY, [ sx * 0.3, base, sz * 0.3 ], [ sx * 0.14, base + tower, sz * 0.14 ], 0.025, 6 );
 	for ( const t of [ 0.35, 1 ] ) {
@@ -953,14 +1000,25 @@ function buoy() {
 
 	const top = base + tower;
 	parts.box( BODY, [ 0.36, 0.03, 0.36 ], [ 0, top, 0 ] );
-	for ( let i = 0; i < 4; i ++ ) parts.block( mat( 0x1d2c44, { roughness: 0.3, metalness: 0.4 } ), [ 0.22, 0.17, 0.015 ], [ Math.sin( i * Math.PI / 2 ) * 0.11, top + 0.12, - Math.cos( i * Math.PI / 2 ) * 0.11 ], [ 0, - i * Math.PI / 2, 0 ] );
-	parts.cylinder( mat( 0xffd25a, { roughness: 0.2, emissive: 0xd9a400, emissiveIntensity: 0.7 } ), 0.07, 0.13, [ 0, top + 0.03, 0 ], 12 );
-	parts.cylinder( DARK(), 0.08, 0.03, [ 0, top + 0.16, 0 ], 12 );
+	// The solar panels round the lantern's base, leaning out 30° to the sun; the lantern stands on a
+	// short post above them so its amber lens shows all round.
+	for ( let i = 0; i < 4; i ++ ) {
+
+		const [ sx, sz ] = [ Math.sin( i * Math.PI / 2 ), - Math.cos( i * Math.PI / 2 ) ];
+		_m.makeRotationFromEuler( _e.set( - 30 * DEG, - i * Math.PI / 2, 0, 'YXZ' ) );
+		parts.block( mat( 0x1d2c44, { roughness: 0.3, metalness: 0.4 } ), [ 0.22, 0.17, 0.015 ], [ sx * 0.13, top + 0.11, sz * 0.13 ], new Euler().setFromRotationMatrix( _m ).toArray().slice( 0, 3 ) );
+
+	}
+
+	parts.cylinder( BODY, 0.05, 0.2, [ 0, top + 0.03, 0 ], 10 );
+	parts.cylinder( DARK(), 0.08, 0.03, [ 0, top + 0.21, 0 ], 12 );
+	parts.cylinder( mat( 0xffd25a, { roughness: 0.2, emissive: 0xd9a400, emissiveIntensity: 0.7 } ), 0.07, 0.14, [ 0, top + 0.24, 0 ], 12 );
+	parts.cylinder( DARK(), 0.08, 0.03, [ 0, top + 0.38, 0 ], 12 );
 	// X topmark on a short staff above the lantern.
-	parts.rod( BODY, [ 0, top + 0.19, 0 ], [ 0, top + 0.3, 0 ], 0.015, 5 );
-	for ( const a of [ 45, - 45 ] ) parts.block( BODY, [ 0.07, 0.4, 0.02 ], [ 0, top + 0.47, 0 ], [ 0, 0, a * DEG ] );
+	parts.rod( BODY, [ 0, top + 0.41, 0 ], [ 0, top + 0.52, 0 ], 0.015, 5 );
+	for ( const a of [ 45, - 45 ] ) parts.block( BODY, [ 0.07, 0.4, 0.02 ], [ 0, top + 0.69, 0 ], [ 0, 0, a * DEG ] );
 	// Radar reflector clamped on the tower.
-	parts.block( BRIGHT(), [ 0.16, 0.16, 0.16 ], [ 0, base + 0.42, 0 ], [ 0.6, 0.78, 0 ] );
+	parts.block( BRIGHT(), [ 0.16, 0.16, 0.16 ], [ 0, base + 0.3, 0 ], [ 0.6, 0.78, 0 ] );
 	return parts.build();
 
 }
@@ -1105,14 +1163,15 @@ function diveControl() {
 	parts.box( DARK(), [ 0.04, 0.1, 0.04 ], [ cx + 0.4, 1.1, front - 0.03 ] );
 	parts.box( WHITE(), [ 1.1, 0.8, 0.04 ], [ cx - 0.65, 1.15, front ] );
 	parts.box( GLASS(), [ 0.95, 0.65, 0.02 ], [ cx - 0.65, 1.225, front - 0.02 ] );
-	const sign = drawn( 'dive-control-sign', [ 256, 64 ], ( ctx, w, h ) => {
+	const sign = drawn( 'dive-control-sign', [ 320, 80 ], ( ctx, w, h ) => {
 
 		ctx.fillStyle = '#f4f3ee';
 		ctx.fillRect( 0, 0, w, h );
 		ctx.fillStyle = '#1d1f21';
-		ctx.font = 'bold 36px sans-serif';
+		ctx.font = 'bold 40px sans-serif';
 		ctx.textAlign = 'center';
-		ctx.fillText( 'DIVE CONTROL', w / 2, 45 );
+		ctx.textBaseline = 'middle';
+		ctx.fillText( 'DIVE CONTROL', w / 2, h / 2 + 2, w - 24 );
 
 	} );
 	parts.box( sign, [ 1.2, 0.3, 0.01 ], [ cx - 0.65, 2.1, front - 0.01 ] );
