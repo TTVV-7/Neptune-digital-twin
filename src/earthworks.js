@@ -21,6 +21,7 @@ import {
 import { registerKind } from './kinds.js';
 import { FENCES, buildFence } from './flatten.js';
 import { MAX_POINTS, insidePolygon, isSimple, perimeter, polygonArea, polygonBounds, polygonDistance, rectPoints, winding } from './polygon.js';
+import { spliceEdges } from './polygon-edit.js';
 import { HOIST, STAIR_TOWER, hoist, stairTower } from './pit-access.js';
 import { CELL, CUT, MATERIALS, SWELL, Terrain, coneRadius, findMaterial, hideUnderEarthworks, insideRect, materialIndex, rectBounds, rectFrame, spread } from './terrain.js';
 import { addHitFilter } from './walk.js';
@@ -33,6 +34,8 @@ import { setUpTrenches } from './trenches.js';
 import { setUpManholes } from './manholes.js';
 import {
 	BRACINGS,
+	DEFAULT_WALL,
+	EDGE_METHODS,
 	ENDS,
 	METHODS,
 	OUTLINES,
@@ -230,7 +233,13 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 			shape: params => params.points ? 'points' : 'rect',
 			closed: true,
 			points: params => params.points ?? [],
-			withPoints: ( params, points ) => points.length > MAX_POINTS ? params : { ...params, points: points.map( ( [ u, v ] ) => [ u, v ] ) },
+			// A point added or taken out splits or joins the edges either side, each keeping its way of
+			// being cut (a pit cut edge by edge).
+			withPoints: ( params, points, { inserted, removed } = {} ) => points.length > MAX_POINTS ? params : {
+				...params,
+				points: points.map( ( [ u, v ] ) => [ u, v ] ),
+				...( params.edges && ( inserted !== undefined || removed !== undefined ) ? { edges: spliceEdges( params.edges, inserted !== undefined ? { inserted } : { removed } ) } : {} ),
+			},
 			valid: params => ! params.points || isSimple( params.points ),
 			// Each edge's length written beside it, to type in, and the picked point's angle and place.
 			dimensions: true,
@@ -259,7 +268,6 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 			{ label: 'sloping ground', note: true, get: entry => slopingText( entry ) },
 			{ label: 'stage', note: true, get: entry => stageText( entry.params ) },
 			...SHORING_READOUTS.map( readout => ( { ...readout, section: 'Shoring' } ) ),
-			{ label: 'shoring (by points)', note: true, section: 'Notes', get: entry => unshoredPolygon( entry.params ) ? SHORING_NOTE : '' },
 			// The planning aid heads the notes, after the shoring's.
 			{ label: 'planning aid', note: true, section: 'Notes', get: () => PLANNING_AID },
 			...SECTION_READOUTS.map( readout => ( { ...readout, section: 'Notes' } ) ),
@@ -1195,9 +1203,11 @@ function ridgeWidth( volume, length, tan ) {
 // An excavation's design, worked out once for each set of params (excavation-design.js).
 const designOf = params => planExcavation( params );
 const sidesWhere = ( params, test ) => designOf( params ).geom.sides.some( test );
-// A pit drawn by its points is cut alike all round: sloped (vertical at 0) or stepped.
-const anySloped = params => params.points ? params.method === 'slope' : sidesWhere( params, side => side.method === 'slope' );
-const anyBenched = params => params.points ? params.method === 'bench' : sidesWhere( params, side => side.method === 'bench' );
+// A pit drawn by its points is cut alike all round (sloped, vertical at 0, or stepped), or edge by
+// edge.
+const edgesWhere = ( params, test ) => designOf( params ).geom.edges?.some( test ) ?? false;
+const anySloped = params => params.points ? params.method === 'slope' || edgesWhere( params, edge => edge.method === 'slope' ) : sidesWhere( params, side => side.method === 'slope' );
+const anyBenched = params => params.points ? params.method === 'bench' || edgesWhere( params, edge => edge.method === 'bench' ) : sidesWhere( params, side => side.method === 'bench' );
 const anyWall = params => designOf( params ).plan.walls.length > 0;
 const levelTypes = params => Object.values( designOf( params ).plan.sideTypes );
 // A pit that still has the first shoring's single waler (a layout saved before support levels).
@@ -1216,32 +1226,64 @@ const ACCESS = { none: 'none', 'ramp (1:8, 5 m wide, from the front)': 'ramp', '
 const WALLED_ACCESS = Object.fromEntries( Object.entries( ACCESS ).filter( ( [ , value ] ) => value !== 'ramp' ) );
 // A pit drawn by its points has no front: its ramp comes up the floor's longest edge (polygonRamp).
 const POLYGON_ACCESS = Object.fromEntries( Object.entries( ACCESS ).map( ( [ label, value ] ) => [ value === 'ramp' ? 'ramp (1:8, 5 m wide, from the longest side)' : label, value ] ) );
-// Whether side 1, the front, which a ramp comes up through, is shored or boxed.
-// (A pit drawn by its points has no sides of its own, and no shoring.)
+// Whether side 1, the front, which a ramp comes up through, is shored or boxed. (A pit drawn by
+// its points has no front: its ramp comes up the floor's longest edge.)
 const frontShored = params => ! params.points && [ 'wall', 'trench' ].includes( designOf( params ).geom.sides[ 0 ].method );
-// A rectangle's choice of sides, or a polygon's: shoring is drawn for rectangles only.
-const POLYGON_METHODS = Object.fromEntries( Object.entries( METHODS ).filter( ( [ , value ] ) => value === 'slope' || value === 'bench' ) );
 const isPolygon = params => !! params.points;
 const isRect = params => ! params.points;
-// A polygon cut vertical with nothing holding it, as a shored pit given points is (excavation-design.js).
-const SHORING_NOTE = 'Shoring is drawn for rectangles only.';
-const unshoredPolygon = params => !! params.points && params.method === 'slope' && params.slopeBy === 'custom' && params.slope === 0;
+// Hydraulic shores are a rail pair across a trench: a shaped pit has none to put them across.
+const POLYGON_SYSTEMS = Object.fromEntries( Object.entries( SYSTEM_OPTIONS ).filter( ( [ , id ] ) => id !== 'hydraulic' ) );
+// Switching shape: a rectangle's points go back-left, back-right, front-right, front-left
+// (rectPoints), so its edges are its back, right, front and left sides, and a rectangle from four
+// edges takes them back. From any other number of edges, every side is cut as the first edge was.
+// A rectangle's side can't be a trench system on its own: slide rail or trench boxes there become
+// sheet piles, as for a rectangle cut side by side (methodPatch).
+const EDGE_SIDES = [ 3, 2, 1, 4 ];
+const SIDE_METHODS_VALUES = Object.values( SIDE_METHODS );
+const asSide = value => SIDE_METHODS_VALUES.includes( value ) ? value : DEFAULT_WALL;
+function shapePatch( value, params ) {
+
+	if ( value === 'points' ) {
+
+		const p = normaliseExcavation( params );
+		return { points: rectPoints( params ), ...( p.method === 'sides' ? { edges: EDGE_SIDES.map( n => p[ `side${ n }` ] ) } : {} ) };
+
+	}
+
+	const edges = params.edges;
+	const sides = ! edges ? {} : Object.fromEntries( EDGE_SIDES.map( ( n, i ) => [ `side${ n }`, asSide( edges.length === 4 ? edges[ i ] : edges[ 0 ] ) ] ) );
+	return { points: null, edges: null, ...boxRound( params.points ), ...sides };
+
+}
 
 const PIT_FIELDS = [
 	// A rectangle, or shaped by its points (a handle on each, handles.js), which start at its
-	// corners. Back to a rectangle, it's the box round them, with the same depth and sides (a pit
-	// that was shored stays cut vertical: its shoring went when it was given points).
-	{ key: 'shape', label: 'shape', options: SHAPES, size: true, undoable: true, get: params => params.points ? 'points' : 'rect', patch: ( value, params ) => value === 'points' ? { points: rectPoints( params ) } : { points: null, ...boxRound( params.points ) } },
+	// corners. Back to a rectangle, it's the box round them, with the same depth and sides, shored
+	// as it was (shapePatch).
+	{ key: 'shape', label: 'shape', options: SHAPES, size: true, undoable: true, get: params => params.points ? 'points' : 'rect', patch: shapePatch },
 	// Its points by the numbers (placement.js): east and north, each edge's length and each corner's
-	// angle, to type in, and points added mid-edge or taken out.
-	{ key: 'points', label: 'points (E, N from the site point)', type: 'points', size: true, when: isPolygon },
+	// angle, to type in, and points added mid-edge or taken out; cut edge by edge, how each edge is.
+	{
+		key: 'points',
+		label: 'points (E, N from the site point)',
+		type: 'points',
+		size: true,
+		when: isPolygon,
+		edges: {
+			label: 'cut',
+			options: EDGE_METHODS,
+			when: params => params.method === 'sides',
+			value: ( params, i ) => params.edges?.[ i ] ?? 'slope',
+			patch: ( params, i, value ) => ( { ...params, edges: params.points.map( ( _, j ) => j === i ? value : params.edges?.[ j ] ?? 'slope' ) } ),
+		},
+	},
 	{ key: 'width', label: 'width (m)', min: 1, step: 0.5, size: true, when: isRect },
 	{ key: 'length', label: 'length (m)', min: 1, step: 0.5, size: true, when: isRect },
 	{ key: 'depth', label: 'depth (m)', min: 0.1, step: 0.1, size: true },
 	{ key: 'outline', label: params => params.points ? 'the points are' : 'the rectangle is', options: OUTLINES },
 	// Sloped and shored follow the support, so picking one sets that too.
-	{ key: 'method', label: 'sides', options: METHODS, patch: methodPatch, when: isRect },
-	{ key: 'method', label: 'sides', options: POLYGON_METHODS, patch: methodPatch, when: isPolygon },
+	// (A shaped pit cut per side is cut edge by edge: each edge's way is in the points table.)
+	{ key: 'method', label: 'sides', options: METHODS, patch: methodPatch },
 	...[ 1, 2, 3, 4 ].map( n => ( {
 		key: `side${ n }`,
 		label: ( params, entry ) => sideLabel( entry.state.heading, n ),
@@ -1250,6 +1292,7 @@ const PIT_FIELDS = [
 		when: params => isRect( params ) && params.method === 'sides',
 	} ) ),
 	{ key: 'support', label: 'system', options: SYSTEM_OPTIONS, when: params => isRect( params ) && params.method === 'shore' },
+	{ key: 'support', label: 'system', options: POLYGON_SYSTEMS, when: params => isPolygon( params ) && params.method === 'shore' },
 	{ key: 'ends', label: 'ends', options: ENDS, when: params => isRect( params ) && params.method === 'shore' && ( params.support === 'trench-box' || params.support === 'hydraulic' ) },
 	{ key: 'soil', label: 'soil (WorkSafeBC)', options: SOIL_OPTIONS },
 	// The slope in use, whichever way it's set.

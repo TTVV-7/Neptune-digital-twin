@@ -433,6 +433,23 @@ html, body {
 	cursor: default;
 }
 
+/* A pit cut edge by edge: under each point, how the edge from it is cut. */
+.lil-gui .points-table .points-edge td {
+	padding-bottom: 3px;
+	font-size: 10px;
+}
+
+.lil-gui .points-table select {
+	box-sizing: border-box;
+	width: 100%;
+	height: calc( var( --widget-height ) - 2px );
+	border: 1px solid transparent;
+	border-radius: var( --widget-border-radius );
+	background: var( --widget-color );
+	color: var( --text-color );
+	font: inherit;
+}
+
 .toast {
 	z-index: 1003;
 	/* Left of the Controls and Show panels when they come down this far, or over them (legend.js). */

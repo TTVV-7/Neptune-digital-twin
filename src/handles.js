@@ -370,7 +370,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			const moves = i => i === handle.index || ( handle.index === 0 && i === list.length - 1 && isLoop( list, kind ) );
 			// (What else a point keeps, a flatten area's height there, goes with it.)
 			const next = handle.type === 'point' ? list.map( ( p, i ) => moves( i ) ? [ ...at, ...p.slice( 2 ) ] : p ) : [ ...list.slice( 0, handle.index + 1 ), at, ...list.slice( handle.index + 1 ) ];
-			setDraft( e, withPoints( next, drag, handle.type === 'point' ? handle.index : - 1 ) );
+			setDraft( e, withPoints( next, drag, handle.type === 'point' ? handle.index : - 1, false, handle.type === 'insert' ? { inserted: handle.index } : {} ) );
 			return;
 
 		}
@@ -467,9 +467,9 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		const list = kind.resize.points( start.params );
 		const now = performance.now();
 		const least = kind.resize.closed ? 3 : 2;
-		const change = points => {
+		const change = ( points, what ) => {
 
-			const next = withPoints( points, { entry, kind, start } );
+			const next = withPoints( points, { entry, kind, start }, - 1, false, what );
 			if ( ! kind.resize.valid || kind.resize.valid( next.params ) ) place( entry, next );
 
 		};
@@ -477,7 +477,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 			const [ a, b ] = [ list[ handle.index ], list[ ( handle.index + 1 ) % list.length ] ];
 			const middle = [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ];
-			change( [ ...list.slice( 0, handle.index + 1 ), middle, ...list.slice( handle.index + 1 ) ] );
+			change( [ ...list.slice( 0, handle.index + 1 ), middle, ...list.slice( handle.index + 1 ) ], { inserted: handle.index } );
 			lastClick = null;
 			picked = null;
 
@@ -485,7 +485,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 			lastClick = null;
 			picked = null;
-			if ( list.length > least ) change( withoutPoint( list, handle.index, kind ) );
+			if ( list.length > least ) change( withoutPoint( list, handle.index, kind ), { removed: handle.index } );
 
 		} else {
 
@@ -534,7 +534,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		}
 
 		const start = { east: entry.state.east, north: entry.state.north, heading: entry.state.heading, params: { ...entry.params } };
-		const next = withPoints( withoutPoint( list, index, kind ), { kind, start } );
+		const next = withPoints( withoutPoint( list, index, kind ), { kind, start }, - 1, false, { removed: index } );
 		if ( kind.resize.valid && ! kind.resize.valid( next.params ) ) {
 
 			notice( 'Without it the edges would cross' );
@@ -563,11 +563,13 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	// A placement with these points (in its frame as when the drag began), its origin moved to the
 	// middle of them so that it keeps turning about its middle. The drag's kind and start, or another's.
 	// `moved`: the index of the point dragged, for kinds that keep more about each point (a markup's
-	// height and what it's pinned to, markups.js), -1 for none.
-	function withPoints( list, { kind, start } = drag, moved = - 1, height = false ) {
+	// height and what it's pinned to, markups.js), -1 for none; `change`: { inserted: i } for a point
+	// added after point i, { removed: i } for point i taken out, for kinds that keep something for
+	// each edge (a pit's way of cutting each, earthworks.js).
+	function withPoints( list, { kind, start } = drag, moved = - 1, height = false, change = {} ) {
 
 		const { points: centred, east, north } = recentre( list, start );
-		return { east, north, heading: start.heading, params: kindParams( kind, kind.resize.withPoints( start.params, centred, { moved, height } ) ) };
+		return { east, north, heading: start.heading, params: kindParams( kind, kind.resize.withPoints( start.params, centred, { moved, height, ...change } ) ) };
 
 	}
 

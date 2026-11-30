@@ -12,7 +12,7 @@ import { MathUtils } from 'three';
 import { CELL as TERRAIN_CELL, insideRect, rectBounds, rectFrame, rectsOverlap } from '../src/terrain.js';
 import { SUPPORTS, normalizeSupport as oldNormalizeSupport, planShoring, wallSlope } from '../src/shoring.js';
 import * as X from '../src/excavation-design.js';
-import { findConflicts } from '../src/excavation-section-drawing.js';
+import { findConflicts, quantityRows, sectionDrawing } from '../src/excavation-section-drawing.js';
 
 // --- the first excavations, as earthworks.js had them -------------------------------------------
 
@@ -1389,7 +1389,8 @@ test( 'a square drawn by points and shored as the rectangle has the rectangle\'s
 
 test( 'a convex pentagon of soldier piles: rakers, corner braces and walers mitred at the corners', () => {
 
-	const pentagon = Array.from( { length: 5 }, ( _, i ) => [ 8 * Math.cos( Math.PI / 2 + i * 2 * Math.PI / 5 ), 8 * Math.sin( Math.PI / 2 + i * 2 * Math.PI / 5 ) ].map( x => Math.round( x * 100 ) / 100 ) );
+	// 32 m across, 6 m deep.
+	const pentagon = Array.from( { length: 5 }, ( _, i ) => [ 16 * Math.cos( Math.PI / 2 + i * 2 * Math.PI / 5 ), 16 * Math.sin( Math.PI / 2 + i * 2 * Math.PI / 5 ) ].map( x => Math.round( x * 100 ) / 100 ) );
 	const design = X.planExcavation( { depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'auto', points: pentagon } );
 	const { plan, quantities } = design;
 	// No two edges face each other: rakers on all five.
@@ -1416,8 +1417,15 @@ test( 'a convex pentagon of soldier piles: rakers, corner braces and walers mitr
 		} );
 
 	} );
-	// Rakers lean in off the walers, to kicker blocks on the floor.
+	// Rakers lean in off the walers, to kicker blocks on the floor, none on another.
 	for ( const m of plan.members.filter( m => m.type === 'raker' ) ) assert.ok( Math.abs( m.b[ 1 ] + 6 ) < 1e-9 && m.a[ 1 ] > m.b[ 1 ] );
+	const kickers = plan.members.filter( m => m.type === 'kicker' );
+	for ( const p of kickers ) for ( const q of kickers ) if ( p !== q && p.side !== q.side ) assert.ok( Math.hypot( p.a[ 0 ] - q.a[ 0 ], p.a[ 2 ] - q.a[ 2 ] ) > 1.5 );
+	assert.ok( ! design.flags.some( f => f.id === 'raker-clash' || f.id === 'raker-room' ) );
+	// Half the size, there's no room for rakers off any wall beside another's: said plainly, and none
+	// drawn as if they held it.
+	const small = X.planExcavation( { depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'auto', points: pentagon.map( p => p.map( x => x / 2 ) ) } );
+	assert.match( small.flags.find( f => f.id === 'raker-room' ).text, /No room on the floor for rakers off E1, E2, E3, E4 and E5/ );
 
 } );
 
@@ -1494,5 +1502,40 @@ test( 'a shaped pit\'s quantities cover the whole outline', () => {
 	assert.ok( mixed.quantities.piles[ 'sheet-piles' ] > 0 && mixed.quantities.piles[ 'soldier-piles' ] > 0 );
 	assert.equal( mixed.plan.corners.find( c => c.n === 2 ).kind, 'junction' );
 	assert.equal( mixed.quantities.piles[ 'soldier-piles' ], mixed.quantities.walls.filter( w => w.system === 'soldier-piles' ).reduce( ( sum, w ) => sum + w.bays + 1, 0 ) - 1 );
+
+} );
+
+test( 'a shaped pit\'s section: walls where the cut crosses them, walers in them, rows by edge', () => {
+
+	const L6 = [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, - 1 ], [ - 1, - 1 ], [ - 1, 5 ], [ - 5, 5 ] ];
+	const design = X.planExcavation( { depth: 3.5, method: 'shore', support: 'sheet-piles', bracing: 'struts', points: L6 } );
+	// Across at v = -3: through E6 (u = -5) and E2 (u = 5).
+	const drawing = sectionDrawing( design, { along: false, at: - 3 } );
+	const steel = drawing.fills.filter( f => f.kind === 'steel' );
+	assert.equal( steel.length, 2 );
+	const toe = - 3.5 - design.plan.toe;
+	for ( const wall of steel ) {
+
+		const ys = wall.points.map( p => p[ 1 ] );
+		assert.ok( Math.abs( Math.min( ...ys ) - toe ) < 1e-9 && Math.abs( Math.max( ...ys ) - 1 ) < 1e-9, 'from the toe to the stick-up' );
+
+	}
+
+	const [ west, east ] = steel.map( f => f.points.map( p => p[ 0 ] ) );
+	assert.ok( Math.min( ...west ) < - 5 && Math.max( ...west ) > - 5 && Math.min( ...east ) < 5 && Math.max( ...east ) > 5 );
+	assert.ok( drawing.labels.some( l => /^E6 · sheet piles, [\d.]+ m sheets$/.test( l.text ) ) && drawing.labels.some( l => /^E2 · sheet piles/.test( l.text ) ) );
+	// Braced (struts asked for, an inside corner): no members, so none in the section either.
+	assert.equal( design.plan.type, 'design' );
+	assert.ok( ! drawing.fills.some( f => f.kind === 'member' ) );
+	// A pentagon braced on walers: the walers where the cut crosses its walls, at every level.
+	const pentagon = Array.from( { length: 5 }, ( _, i ) => [ 16 * Math.cos( Math.PI / 2 + i * 2 * Math.PI / 5 ), 16 * Math.sin( Math.PI / 2 + i * 2 * Math.PI / 5 ) ].map( x => Math.round( x * 100 ) / 100 ) );
+	const braced = X.planExcavation( { depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'auto', points: pentagon } );
+	const cut = sectionDrawing( braced, { along: false, at: 0 } );
+	assert.equal( cut.fills.filter( f => f.member === 'waler' ).length, 2 * braced.plan.levels.length );
+	// Rows by edge.
+	const rows = Object.fromEntries( quantityRows( braced ) );
+	assert.match( rows[ 'Soldier piles + lagging' ], /\(edges E1, E2, E3, E4, E5\)$/ );
+	const sheet = Object.fromEntries( quantityRows( design ) );
+	assert.equal( sheet[ 'Corner piles' ], '6 standard (90°)' );
 
 } );

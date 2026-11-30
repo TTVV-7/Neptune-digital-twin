@@ -1841,6 +1841,24 @@ function polygonBracingPlan( params, geom ) {
 
 	}
 
+	if ( plan.crowded ) issue( 'raker-room', 'warn', `No room on the floor for rakers off ${ listOf( plan.crowded.map( n => `E${ n }` ) ) }: they'd meet the rakers off the walls beside ${ plan.crowded.length > 1 ? 'them' : 'it' }. None are drawn there, so only the walers and corner braces hold ${ plan.crowded.length > 1 ? 'those walls' : 'that wall' }: struts, the walers as a ring in compression, or tiebacks, to an engineer's design.` );
+	// Rakers off walls facing each other across a small pit meet on its floor: their kicker blocks
+	// overlap. Drawn as planned, and said plainly.
+	const kickers = plan.members.filter( m => m.type === 'kicker' );
+	const clash = new Set();
+	const reach = Math.hypot( KICKER.along, KICKER.across ) / 2;
+	for ( let i = 0; i < kickers.length; i ++ ) for ( let j = i + 1; j < kickers.length; j ++ ) {
+
+		const [ p, q ] = [ kickers[ i ], kickers[ j ] ];
+		if ( p.side !== q.side && Math.hypot( p.a[ 0 ] - q.a[ 0 ], p.a[ 2 ] - q.a[ 2 ] ) < 2 * reach ) [ p.side, q.side ].forEach( n => clash.add( n ) );
+
+	}
+
+	if ( clash.size ) issue( 'raker-clash', 'warn', `Rakers off ${ listOf( [ ...clash ].sort( ( a, b ) => a - b ).map( n => `E${ n }` ) ) } meet on the floor: their kicker blocks overlap. The pit is too tight for rakers all round: struts, the walers as a ring in compression, or tiebacks, to an engineer's design.` );
+	// And a king post where a kicker block goes.
+	const posts = plan.members.filter( m => m.type === 'kingpost' );
+	const onPost = [ ...new Set( kickers.filter( k => posts.some( p => Math.hypot( p.a[ 0 ] - k.a[ 0 ], p.a[ 2 ] - k.a[ 2 ] ) < reach + 0.3 ) ).map( k => k.side ) ) ];
+	if ( onPost.length ) issue( 'kicker-post', 'warn', `A kicker block off ${ listOf( onPost.sort( ( a, b ) => a - b ).map( n => `E${ n }` ) ) } lands on a strut's king post: move the rakers along the wall, or the struts, on site.` );
 	return plan;
 
 }
@@ -1991,9 +2009,40 @@ function addEdgeRakers( params, geom, plan, edge, braceAt ) {
 	const floor = edgeExtent( geom, edge, face, D, edgeFace );
 	if ( ! floor ) return;
 	const after = edge.n % geom.edges.length + 1;
-	const c0 = braceAt.has( edge.n ) ? Math.max( 1.5, braceAt.get( edge.n ) + 1 ) : 1.5;
-	const c1 = braceAt.has( after ) ? Math.max( 1.5, braceAt.get( after ) + 1 ) : 1.5;
+	const [ before, next ] = edgeNeighbours( geom, edge );
+	// Clear of the corner braces, and at a corner with rakers on the next wall too, of where that
+	// wall's kicker blocks go: a kicker block x along from the corner and y in from the wall is
+	// mirrored across the corner's bisector by the next wall's, so x stays out of the stretch where
+	// the two would overlap at any level (rakers from both walls start alike from the corner).
+	const half = Math.hypot( KICKER.along, KICKER.across ) / 2 + 0.1;
+	// (`from`: how far the floor's end is from the corner along the wall.)
+	const clear = ( n, other, angle, from ) => {
+
+		let c = braceAt.has( n ) ? Math.max( 1.5, braceAt.get( n ) + 1 ) : 1.5;
+		if ( plan.sideTypes[ other.n ] !== 'rakers' || angle >= 180 ) return c;
+		const [ sin, cos ] = [ Math.sin( angle * DEG / 2 ), Math.cos( angle * DEG / 2 ) ];
+		for ( let pass = 0; pass < 2; pass ++ ) for ( const z of plan.levels ) {
+
+			const y = face + ( D - z ) / Math.tan( params.rakerAngle * DEG ) + KICKER.across / 2;
+			const [ lo, hi ] = [ ( y * cos - half ) / sin - from, ( y * cos + half ) / sin - from ];
+			if ( c > lo && c < hi ) c = hi;
+
+		}
+
+		return c;
+
+	};
+	const c0 = clear( edge.n, before, edge.angleA, floor[ 0 ] );
+	const c1 = clear( after, next, edge.angleB, edge.length - floor[ 1 ] );
 	const along = spread( floor[ 0 ], floor[ 1 ], c0, c1, supportSpacing( params, 'rakers' ) );
+	if ( along.length === 0 ) {
+
+		// No room: said so (polygonBracingPlan), not left looking held.
+		plan.crowded = [ ...plan.crowded ?? [], edge.n ];
+		return;
+
+	}
+
 	const yaw = Math.atan2( edge.inward[ 1 ], edge.inward[ 0 ] );
 	const rows = [];
 	plan.levels.forEach( ( z, level ) => {

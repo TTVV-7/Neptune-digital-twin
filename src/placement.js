@@ -170,7 +170,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		if ( result.points ) {
 
 			const { points, east, north } = recentre( result.points, entry.state );
-			next = { east, north, params: kindParams( kind, kind.resize.withPoints( entry.params, points, { moved: - 1 } ) ) };
+			next = { east, north, params: kindParams( kind, kind.resize.withPoints( entry.params, points, { moved: - 1, inserted: result.inserted, removed: result.removed } ) ) };
 			if ( kind.resize.valid && ! kind.resize.valid( next.params ) ) next = null;
 
 		}
@@ -233,7 +233,12 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 			// A table of an outline's points (type 'points'), in a folder of its own.
 			if ( field.type === 'points' ) {
 
-				const table = pointsTable( entry, parent, labelOf( field, entry ), ( result, label, cell ) => editPoints( entry, result, label, cell ) );
+				// A choice for each edge too (a pit cut edge by edge: field.edges), one step each.
+				const choice = field.edges && {
+					...field.edges,
+					set: ( i, value ) => changePlacement( entry, { east: entry.state.east, north: entry.state.north, params: kindParams( kind, field.edges.patch( entry.params, i, value ) ) }, `edge ${ i + 1 }: ${ entry.state.name }` ),
+				};
+				const table = pointsTable( entry, parent, labelOf( field, entry ), ( result, label, cell ) => editPoints( entry, result, label, cell ), choice );
 				if ( parent === folder ) inSection( table.folder, sectionOf( field ) );
 				made.push( [ field, table ] );
 				continue;
@@ -579,10 +584,13 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 // site point, as markups and view_site give them), the length of the edge from it to the next,
 // the angle inside the outline at it, and buttons to add a point halfway along that edge and take
 // it out. Each value can be typed over; Enter (or leaving it) sets it through `edit( result,
-// label, cell )` with what polygon-edit.js made of it, as one step. Rebuilt when the number of
-// points changes; its values follow the item's (not the cell being typed in). Returns what the
-// panel shows, hides and refreshes it by: { folder, show( on ), follow() }.
-function pointsTable( entry, parent, title, edit ) {
+// label, cell )` with what polygon-edit.js made of it, as one step. With a `choice` ({ label,
+// options, when( params ), value( params, i ), set( i, value ) }: a pit's way of cutting each edge)
+// and while it applies, each point's row has one under it, for the edge from it. Rebuilt when the
+// number of points changes, or the choice comes or goes; its values follow the item's (not the
+// cell being typed in). Returns what the panel shows, hides and refreshes it by: { folder,
+// show( on ), follow() }.
+function pointsTable( entry, parent, title, edit, choice = null ) {
 
 	const folder = parent.addFolder( title );
 	folder.domElement.classList.add( 'points-folder' );
@@ -604,10 +612,13 @@ function pointsTable( entry, parent, title, edit ) {
 	];
 	let count = - 1;
 	let cells = [];
+	let choosing = false;
+	const chosen = () => !! choice?.when( entry.params );
 
 	const build = list => {
 
 		count = list.length;
+		choosing = chosen();
 		table.replaceChildren();
 		// The columns' widths (of the panel's): coordinates are the widest.
 		const widths = [ 5, 21, 21, 18, 19, 8, 8 ];
@@ -692,9 +703,34 @@ function pointsTable( entry, parent, title, edit ) {
 				return b;
 
 			};
-			button( '+', 'insert', `Add a point halfway along edge ${ i + 1 }`, () => edit( insertPoint( pointsOf(), i ), 'insert point', inputs[ 2 ] ) ? follow( true ) : refused( inputs[ 2 ] ) );
-			const remove = button( '×', 'remove', `Take point ${ i + 1 } out`, () => edit( removePoint( pointsOf(), i ), `delete point ${ i + 1 }`, inputs[ 0 ] ) ? follow( true ) : refused( inputs[ 0 ] ) );
-			return { inputs, remove };
+			// (Which point went in or out goes with the points, for what's kept edge by edge.)
+			button( '+', 'insert', `Add a point halfway along edge ${ i + 1 }`, () => edit( { ...insertPoint( pointsOf(), i ), inserted: i }, 'insert point', inputs[ 2 ] ) ? follow( true ) : refused( inputs[ 2 ] ) );
+			const remove = button( '×', 'remove', `Take point ${ i + 1 } out`, () => edit( { ...removePoint( pointsOf(), i ), removed: i }, `delete point ${ i + 1 }`, inputs[ 0 ] ) ? follow( true ) : refused( inputs[ 0 ] ) );
+			// The edge from this point: how it's cut, on a row of its own.
+			let select = null;
+			if ( choosing ) {
+
+				const under = body.insertRow();
+				under.className = 'points-edge';
+				under.insertCell().textContent = `E${ i + 1 }`;
+				const cell = under.insertCell();
+				cell.colSpan = columns.length + 2;
+				select = document.createElement( 'select' );
+				select.dataset.key = 'edge';
+				select.setAttribute( 'aria-label', `${ choice.label } E${ i + 1 }` );
+				select.title = `${ choice.label }: edge E${ i + 1 }, from point ${ i + 1 } to point ${ i + 2 > list.length ? 1 : i + 2 }`;
+				for ( const [ text, value ] of Object.entries( choice.options ) ) select.append( new Option( text, value ) );
+				select.addEventListener( 'change', () => {
+
+					choice.set( i, select.value );
+					follow( true );
+
+				} );
+				cell.append( select );
+
+			}
+
+			return { inputs, remove, select };
 
 		} );
 
@@ -712,8 +748,10 @@ function pointsTable( entry, parent, title, edit ) {
 	const follow = ( force = false ) => {
 
 		const list = pointsOf();
-		if ( list.length !== count ) build( list );
-		cells.forEach( ( { inputs, remove }, i ) => {
+		if ( list.length !== count || chosen() !== choosing ) build( list );
+		cells.forEach( ( { inputs, remove, select }, i ) => {
+
+			if ( select && select.value !== choice.value( entry.params, i ) ) select.value = choice.value( entry.params, i );
 
 			inputs.forEach( ( input, k ) => {
 
