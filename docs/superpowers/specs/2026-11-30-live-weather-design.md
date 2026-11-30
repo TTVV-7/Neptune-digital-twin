@@ -95,6 +95,16 @@ built around never paying for it unless they choose to.
 - While driving on the Earth with weather on and a supporter signed in, it asks for the weather
   where the car is: on starting, every 15 minutes, and on moving into another cell. It eases from
   one look to the next over about 5 s.
+- The looks, as the owner saw them in the mock-up (2026-11-30, throwaway) and asked for:
+  - **Strengths:** rain and snow each come light, moderate or heavy (from OpenWeather's code).
+    Each step brings more drops or flakes, closer fog and darker light.
+  - **Snowflakes:** a six-armed flake sprite with a soft glow, in three sizes, drifting.
+  - **Water droplets:** rain streaks in the air, plus drops beading on the screen as if on a
+    lens. The drops are few in light rain and many in heavy rain, and none while it's a plane in
+    the clouds above.
+  - **Cloud skies:** a dome of procedural clouds instead of a flat colour. Coverage follows
+    OpenWeather's cloud %, from broken clouds to full overcast, and storms get dark clouds.
+    Lightning brightens the whole sky and the light for a moment.
 - Draws:
   - sky tint and darkening
   - `scene.fog` (distance from `visibility`, clamped to ≥ 250 m)
