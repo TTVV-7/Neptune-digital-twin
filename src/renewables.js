@@ -32,7 +32,7 @@ const Z = new Vector3( 0, 0, 1 );
 const ONE = new Vector3( 1, 1, 1 );
 
 // A blade 70.1 m long, as on a 3 MW class turbine.
-const BLADE_LENGTH = 230 * FT;
+export const BLADE_LENGTH = 230 * FT;
 // Tower sections are 14 ft across, the most a road will take.
 const TOWER_R = 7 * FT;
 
@@ -357,8 +357,9 @@ function bladeBounds( s, roll ) {
 const SPANS = [ 0, 0.015, 0.03, 0.05, 0.07, 0.095, 0.12, 0.145, 0.17, 0.2, 0.22, 0.26, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.84, 0.88, 0.91, 0.94, 0.96, 0.98, 0.99, 1 ];
 
 // A blade with its root face at [ x, y, z0 ] on its axis, reaching `dir` (±1) along z, lofted
-// through the sections above, with the steel root flange on its end.
-function blade( parts, [ x, y, z0 ], { roll = 0, dir = 1 } = {} ) {
+// through the sections above, with the steel root flange on its end. (The finished turbine in
+// grid-energy.js turns three of them into its rotor.)
+export function blade( parts, [ x, y, z0 ], { roll = 0, dir = 1 } = {} ) {
 
 	const n = 24;
 	const positions = [];

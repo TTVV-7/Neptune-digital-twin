@@ -97,8 +97,8 @@ Decided:
   grade labelled.
 - **An `add_trench` tool on the MCP server**, like `add_flatten_area`.
 
-**Non-goals:** hydraulic design (flow or pipe sizing), and utility locates or conflicts with
-existing services.
+**Non-goals:** utility locates or conflicts with existing services. Flow and sizing come in
+project 4.
 
 ## Project 3: manholes and connections
 
@@ -118,8 +118,43 @@ Decided:
   lower of overlapping cuts). The volume counts the overlap once.
 - **The profile drawing** runs from manhole to manhole, with each one's rim and invert labelled.
 
-**Non-goals:** a full network (flow directions, sizing), and sewer design standards beyond showing
-the levels.
+**Non-goals:** sewer design standards beyond showing the levels (the flow and sizing come in
+project 4).
+
+## Project 4: storm sewer flow and pipe sizing
+
+**Goal:** check and size gravity storm pipes in the trench and manhole network. Asked for after the
+first three were agreed: storm sewers, with the flow typed in to start.
+
+Decided:
+- **Flow direction.** It follows the inverts: each pipe flows from its higher end to its lower one.
+  A pipe laid flat or uphill is flagged.
+- **Flow in.** You type a flow in L/s where it enters: at a manhole or catch basin (an inlet), or at
+  the top end of a pipe. The flows add up manhole by manhole downstream. Each pipe's design flow is
+  everything upstream of it.
+- **Capacity.** Each pipe's full-flow capacity and velocity come from Manning's equation, using its
+  inside diameter, its grade from the inverts, and its material's n:
+  - PVC and HDPE 0.013;
+  - concrete (RCP) 0.013, editable.
+- **Checks on each pipe:**
+  - how full it runs (design flow over capacity, and the depth of flow from the part-full curve);
+  - velocity at the design flow, at least 0.6 m/s (self-cleaning) and at most 4.5 m/s, both
+    editable;
+  - grade more than 0.
+  - Shown on the pipe (green, amber or red), in its P panel and on the profile drawing.
+- **Suggest size.** The smallest standard pipe, from the library's RCP, PVC and HDPE sizes, that
+  carries the design flow at that grade within the fullness limit (default 85% of full flow, a
+  setting). It shows the size and asks before changing it.
+- **A table of the network** (pipe, from, to, length, grade, size, flow, capacity, % full,
+  velocity), with a CSV export.
+
+**Non-goals in this step:**
+- rainfall and catchment runoff (the rational method; a later step);
+- sanitary, watermain or pressure pipes;
+- surcharge and hydraulic grade line;
+- inlet capacity.
+
+The numbers are a planning aid, not an engineer's design: the panel says so.
 
 ## Approaches considered
 

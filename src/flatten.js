@@ -3,11 +3,13 @@ import {
 	BufferAttribute,
 	BufferGeometry,
 	CanvasTexture,
+	DataTexture,
 	DoubleSide,
 	EdgesGeometry,
 	Group,
 	InstancedMesh,
 	LinearFilter,
+	LinearMipmapLinearFilter,
 	LineBasicMaterial,
 	LineSegments,
 	MathUtils,
@@ -19,8 +21,10 @@ import {
 	Quaternion,
 	Raycaster,
 	Sphere,
+	RedFormat,
 	RepeatWrapping,
 	SRGBColorSpace,
+	UnsignedByteType,
 	Vector3,
 } from 'three';
 import { TileFlatteningPlugin } from '3d-tiles-renderer/plugins';
@@ -28,7 +32,7 @@ import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { registerKind } from './kinds.js';
 import { fencePanel } from './fence-panel.js';
 import { BATTERS, FALL, GRADES, MAX_GRADE, MAX_GRADED_SIDE, RIDGE_ALONG, SMOOTHING, STEPS, TOWARD, areaOutline, describeGrade, fitKey, gradeOffset, gradeRange, isGraded, normalizeGrade, pointHeights, pressedOnly, sameFit, saveGrade } from './grade.js';
-import { MAX_POINTS, MIN_POINTS, gridTriangles, insetPolygon, isSimple, perimeter, polygonArea, polygonBounds, triangulate, winding } from './polygon.js';
+import { MAX_POINTS, MIN_POINTS, POINT_HEIGHT, gridTriangles, insetPolygon, isSimple, perimeter, pointsOf, polygonArea, polygonBounds, rectPoints, triangulate, winding } from './polygon.js';
 
 // Flatten areas: rectangles drawn in the library sidebar that press everything in Google's mesh
 // inside them (rail cars, trucks, sheds) down flat onto the ground, to clear space for a layout.
@@ -136,11 +140,17 @@ export const SURFACES = {
 	'crusher-dust': { name: 'Crusher dust', label: 'crusher dust / screenings', tile: 2, colour: '#ada490', grain: [ '#c6bead', '#958c7a', '#bdb39f', '#8a8272' ], speck: 0.8, size: [ 0.5, 1.3 ] },
 	'pit-run': { name: 'Pit run', label: 'pit run (brown, mixed)', tile: 4, colour: '#8a7a62', grain: [ '#a39177', '#6e604c', '#9a8f82', '#bba98c', '#5c5142', '#8f8a83' ], speck: 0.45, size: [ 0.8, 5 ], shade: true, angular: true },
 	'recycled-concrete': { name: 'Recycled concrete', label: 'recycled concrete', tile: 3, colour: '#a8a59d', grain: [ '#cfccc4', '#8e8b84', '#b5b2aa', '#dcd9d1', '#77746e', '#c3c0b8', '#a5a29b', '#9c5a46' ], speck: 0.6, size: [ 1, 3.6 ] },
-	'rip-rap': { name: 'Rip rap', label: 'rip rap (large rock)', tile: 5, colour: '#3f3c37', grain: [ '#7d786f', '#666159', '#8a847a', '#716c63', '#5a554e' ], speck: 0.045, size: [ 10, 19 ], shade: true, angular: true },
+	'rip-rap': { name: 'Rip rap', label: 'rip rap (large rock)', tile: 5, colour: '#3f3c37', grain: [ '#7d786f', '#666159', '#8a847a', '#716c63', '#5a554e' ], speck: 0.045, size: [ 10, 19 ], shade: true, angular: true, detail: [ 0.18, 0.2, 0.22 ] },
 	millings: { name: 'Asphalt millings', label: 'asphalt millings', tile: 2.5, colour: '#3f3e3b', grain: [ '#57544f', '#2d2c2a', '#6a665f', '#48463f' ], speck: 0.65, size: [ 0.8, 2.2 ] },
-	asphalt: { name: 'Asphalt', label: 'asphalt', tile: 4, colour: '#4e5052', grain: [ '#5c5e60', '#424446', '#666769', '#393a3c' ], speck: 0.35, size: [ 0.6, 1.6 ] },
-	concrete: { name: 'Concrete', label: 'concrete', tile: 6, colour: '#b4b1aa', grain: [ '#bdbab3', '#aaa7a0', '#c4c1ba' ], speck: 0.12, size: [ 0.6, 1.4 ], joints: true },
+	asphalt: { name: 'Asphalt', label: 'asphalt', tile: 4, colour: '#4e5052', grain: [ '#5c5e60', '#424446', '#666769', '#393a3c' ], speck: 0.35, size: [ 0.6, 1.6 ], detail: [ 0.16, 0.12, 0.2 ] },
+	concrete: { name: 'Concrete', label: 'concrete', tile: 6, colour: '#b4b1aa', grain: [ '#bdbab3', '#aaa7a0', '#c4c1ba' ], speck: 0.12, size: [ 0.6, 1.4 ], joints: true, detail: [ 0.12, 0.1, 0.16 ] },
 };
+// The detail laid over every surface, as World Drive's Moon lays it over its ground (src/drive-app/
+// body.js): a fine grit close by that fades out with distance, so the pad is seen to have texture
+// under the camera, and two broad, soft layers of lighter and darker patches (wheel-worn, damp,
+// freshly dumped) at odd sizes and turned from the tile, so the tile's repeats don't line up into a
+// grid from above. `detail` is how strong each is, [ fine, middle, broad ]; most surfaces use these.
+const DETAIL = [ 0.32, 0.18, 0.22 ];
 // An area's shape, in the P panel: label → id.
 const SHAPES = { rectangle: 'rect', 'by points (any shape)': 'points' };
 // The P panel's choices: label → id.
@@ -186,13 +196,107 @@ function surfaceMaterial( id ) {
 	map.anisotropy = 8;
 	// Unlit, like Google's photo-textured mesh around it, so it matches by day and night alike.
 	const material = new MeshBasicMaterial( { map, depthWrite: false } );
-	material.onBeforeCompile = overGround;
+	const [ fine, middle, broad ] = spec.detail ?? DETAIL;
+	const uniforms = { surfaceDetail: { value: detailTexture() }, surfaceTile: { value: spec.tile }, surfaceStrength: { value: new Vector3( fine, middle, broad ) } };
+	material.onBeforeCompile = shader => {
+
+		overGround( shader );
+		withDetail( shader, uniforms );
+
+	};
+
+	material.customProgramCacheKey = () => 'flatten-surface';
 	material.userData.shared = true;
 	// Its sides, a shade darker (the pad's edge in its own shadow), drawn as anything else is.
 	const sides = new MeshBasicMaterial( { map, color: 0xa8a8a8 } );
+	sides.onBeforeCompile = shader => withDetail( shader, uniforms );
+	sides.customProgramCacheKey = () => 'flatten-surface-sides';
 	sides.userData.shared = true;
 	surfaceMaterials.set( id, { top: material, sides } );
 	return surfaceMaterials.get( id );
+
+}
+
+// The surface's detail (see DETAIL), in its shader: the texture's coordinates are metres over the
+// tile (buildSurface), so times the tile they're metres, and each layer is sampled at its own size,
+// turned, and brightens or darkens the surface round its middle grey.
+const DETAIL_FAR = 120;
+function withDetail( shader, uniforms ) {
+
+	Object.assign( shader.uniforms, uniforms );
+	shader.vertexShader = shader.vertexShader
+		.replace( '#include <common>', '#include <common>\nvarying float vSurfaceFar;' )
+		.replace( '#include <project_vertex>', '#include <project_vertex>\nvSurfaceFar = - mvPosition.z;' );
+	shader.fragmentShader = shader.fragmentShader
+		.replace( '#include <common>', `#include <common>
+			uniform sampler2D surfaceDetail;
+			uniform float surfaceTile;
+			uniform vec3 surfaceStrength;
+			varying float vSurfaceFar;` )
+		.replace( '#include <map_fragment>', `#include <map_fragment>
+			#ifdef USE_MAP
+				vec2 metres = vMapUv * surfaceTile;
+				float near = 1.0 - smoothstep( ${ ( DETAIL_FAR * 0.25 ).toFixed( 1 ) }, ${ DETAIL_FAR.toFixed( 1 ) }, vSurfaceFar );
+				float fine = texture2D( surfaceDetail, mat2( 0.8, 0.6, - 0.6, 0.8 ) * metres / 1.7 ).r;
+				float middle = texture2D( surfaceDetail, mat2( 0.28, - 0.96, 0.96, 0.28 ) * metres / 11.3 ).r;
+				float broad = texture2D( surfaceDetail, mat2( - 0.5, 0.866, - 0.866, - 0.5 ) * metres / 47.0 ).r;
+				diffuseColor.rgb *= ( 1.0 + surfaceStrength.x * near * ( fine - 0.45 ) * 2.0 )
+					* ( 1.0 + surfaceStrength.y * ( middle - 0.45 ) * 2.0 )
+					* ( 1.0 + surfaceStrength.z * ( broad - 0.45 ) * 2.0 );
+			#endif` );
+
+}
+
+// The detail's texture: soft blotches over four sizes, with pebbles on them (bright tops, dark
+// undersides), seamless, made once. Its average is a little under middle grey (0.45).
+let detail = null;
+function detailTexture() {
+
+	if ( detail ) return detail;
+	const size = 256;
+	let seed = 4242;
+	const random = () => ( ( seed = Math.imul( seed ^ ( seed >>> 15 ), 0x2c1b3c6d ) + 0x6d2b79f5 | 0 ) >>> 0 ) / 0x100000000;
+	const field = new Float32Array( size * size );
+	for ( let octave = 0; octave < 4; octave ++ ) {
+
+		const cells = 4 << octave;
+		const values = Array.from( { length: cells * cells }, random );
+		for ( let y = 0; y < size; y ++ ) for ( let x = 0; x < size; x ++ ) {
+
+			const fx = x / size * cells, fy = y / size * cells;
+			const ix = Math.floor( fx ), iy = Math.floor( fy );
+			const sx = ( fx - ix ) ** 2 * ( 3 - 2 * ( fx - ix ) ), sy = ( fy - iy ) ** 2 * ( 3 - 2 * ( fy - iy ) );
+			const v = ( i, j ) => values[ ( ( iy + j ) % cells ) * cells + ( ix + i ) % cells ];
+			field[ y * size + x ] += ( ( v( 0, 0 ) * ( 1 - sx ) + v( 1, 0 ) * sx ) * ( 1 - sy ) + ( v( 0, 1 ) * ( 1 - sx ) + v( 1, 1 ) * sx ) * sy ) / ( 2 ** octave ) * 0.48;
+
+		}
+
+	}
+
+	for ( let i = 0; i < 700; i ++ ) {
+
+		const cx = random() * size, cy = random() * size, r = 0.8 + random() ** 3 * 3.5;
+		for ( let y = Math.floor( cy - r - 2 ); y <= cy + r + 2; y ++ ) for ( let x = Math.floor( cx - r - 2 ); x <= cx + r + 2; x ++ ) {
+
+			const d = Math.hypot( x - cx, y - cy ) / r;
+			const k = ( ( y + size ) % size ) * size + ( x + size ) % size;
+			if ( d < 1 ) field[ k ] += 0.25 * ( 1 - d * d ) * ( 1 - 0.6 * ( y - cy ) / r );
+			else if ( d < 1.6 && y > cy ) field[ k ] -= 0.14 * ( 1.6 - d );
+
+		}
+
+	}
+
+	const data = new Uint8Array( size * size );
+	for ( let i = 0; i < data.length; i ++ ) data[ i ] = MathUtils.clamp( Math.round( field[ i ] * 255 ), 0, 255 );
+	detail = new DataTexture( data, size, size, RedFormat, UnsignedByteType );
+	detail.wrapS = detail.wrapT = RepeatWrapping;
+	detail.minFilter = LinearMipmapLinearFilter;
+	detail.magFilter = LinearFilter;
+	detail.generateMipmaps = true;
+	detail.anisotropy = 8;
+	detail.needsUpdate = true;
+	return detail;
 
 }
 
@@ -1072,41 +1176,10 @@ function normalizeArea( p ) {
 
 }
 
-// How high (or low) a point can be set from the area's height (m).
-export const POINT_HEIGHT = 50;
+// How high (or low) a point can be set from the area's height (m). Points are read with pointsOf and
+// a rectangle's made with rectPoints (polygon.js).
+export { POINT_HEIGHT };
 const cm = v => Math.round( v * 100 ) / 100;
-
-// An area's points as given ([ east, north ] or [ east, north, height ], m), to the centimetre, or
-// null if they aren't MIN_POINTS to MAX_POINTS pairs of numbers. (Whether they make a simple
-// polygon, with no edges crossing and some area inside, is for whatever made them to check:
-// handles.js through resize.valid, worker/drive/mcp.js. Loaded, they're drawn as they are rather
-// than quietly made a rectangle.)
-function pointsOf( list ) {
-
-	if ( ! Array.isArray( list ) || list.length < MIN_POINTS || list.length > MAX_POINTS ) return null;
-	const out = [];
-	for ( const point of list ) {
-
-		if ( ! Array.isArray( point ) || point.length < 2 ) return null;
-		const [ east, north, height ] = point;
-		if ( typeof east !== 'number' || typeof north !== 'number' || ! Number.isFinite( east ) || ! Number.isFinite( north ) ) return null;
-		const at = [ cm( Math.min( 1000, Math.max( - 1000, east ) ) ), cm( Math.min( 1000, Math.max( - 1000, north ) ) ) ];
-		if ( typeof height === 'number' && Number.isFinite( height ) ) at.push( cm( Math.min( POINT_HEIGHT, Math.max( - POINT_HEIGHT, height ) ) ) );
-		out.push( at );
-
-	}
-
-	return out;
-
-}
-
-// A rectangle's corners as points: front left, front right, back right, back left.
-function rectPoints( p ) {
-
-	const hw = clampSize( p.width ) / 2, hl = clampSize( p.length ) / 2;
-	return [ [ - hw, - hl ], [ hw, - hl ], [ hw, hl ], [ - hw, hl ] ].map( ( [ e, n ] ) => [ cm( e ), cm( n ) ] );
-
-}
 
 // The params with point i's height set from what was typed ('' takes it away); a height set picks
 // the 'by points' grade, which is what uses it.

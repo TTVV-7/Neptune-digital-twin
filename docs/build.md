@@ -102,9 +102,9 @@ sitemap): the editor (`/build/app/`), the account page and the legal pages.
   again (or All) shows them all. The search narrows whichever section is showing.
 - **A wider library:** drag the handle on its right edge (or focus it and use ← →, Shift for big
   steps; double-click for the usual 300 px). Wider shows more cards across. The width is remembered
-  in this browser (`library.width`).
+  in this browser (`neptune-twin.library-width`).
 - **Headings in the P panel** (`src/placement.js`): an item's rows come under headings that fold
-  away when clicked, remembered in this browser (`placement-panel.folded`). A pit's are **Size**,
+  away when clicked, remembered in this browser (`neptune-twin.placement-folded`). A pit's are **Size**,
   **Sides & shoring**, **Site**, **Dig & sections**, **Quantities**, **Shoring** and **Notes**;
   every item ends with **Position** (folded to start with for areas, pits and piles, which their
   handles move) and **Item**. A kind puts a field, action or readout under a heading with

@@ -3,7 +3,8 @@ import { addHitFilter, isTyping } from './walk.js';
 import { SITE } from './config.js';
 
 // Under Google's ground in your own models (ones you dropped in or listed in MODELS, not library
-// items or earthworks): Google's mesh is cut away over the model's footprint, so you can walk
+// items or earthworks): Google's mesh (or, with no API key, the flat stand-in ground) is cut away
+// over the model's footprint, so you can walk
 // through a gallery or tunnel that lies below the map without the map's ground showing through
 // it or stopping you.
 //
@@ -60,10 +61,15 @@ bool twinInHole( vec3 p ) {
 }
 `;
 
-export function setUpUnderground( { tiles, models, camera, controls, driver, toast, onUpdate, addMapEdit, layers } ) {
+export function setUpUnderground( { tiles, ground, models, camera, controls, driver, toast, onUpdate, addMapEdit, layers } ) {
 
-	// Nothing to be under without Google's tiles: the stand-in ground leaves models alone.
-	if ( ! tiles ) return null;
+	// The ground cut away: Google's tiles, or without a key the flat stand-in (world.js), which
+	// otherwise lies at grade right across a model below it (the B2D2 gallery's top under a sheet
+	// of it). Not World Drive Build's blank site, which has no models of your own under it.
+	const surface = tiles ? tiles.group : SITE.blank ? null : ground;
+	if ( ! surface ) return null;
+	const mapName = tiles ? 'Google\'s 3D map' : 'The stand-in ground';
+	const groundName = tiles ? 'Google\'s ground' : 'the stand-in ground';
 
 	const uniforms = {
 		twinHoleCount: { value: 0 },
@@ -79,7 +85,7 @@ export function setUpUnderground( { tiles, models, camera, controls, driver, toa
 
 	const patch = scene => scene.traverse( object => {
 
-		if ( ! object.isMesh ) return;
+		if ( ! object.isMesh && ! object.isLine ) return;
 		object.userData.googleTile = true;
 		[ object.material ].flat().forEach( cutHoles );
 
@@ -105,8 +111,12 @@ export function setUpUnderground( { tiles, models, camera, controls, driver, toa
 		material.needsUpdate = true;
 
 	};
-	tiles.forEachLoadedModel( patch );
-	tiles.addEventListener( 'load-model', ( { scene } ) => patch( scene ) );
+	if ( tiles ) {
+
+		tiles.forEachLoadedModel( patch );
+		tiles.addEventListener( 'load-model', ( { scene } ) => patch( scene ) );
+
+	} else patch( surface ); // its land, water and grid (their meshes are rebuilt, the materials kept)
 
 	const inHole = point => holes.some( h => {
 
@@ -198,7 +208,7 @@ export function setUpUnderground( { tiles, models, camera, controls, driver, toa
 
 		raycaster.set( _point.set( point.x, point.y + 2000, point.z ), down );
 		raycaster.far = 2000;
-		const hit = raycaster.intersectObject( tiles.group, true ).find( h => h.object.isMesh );
+		const hit = raycaster.intersectObject( surface, true ).find( h => h.object.isMesh );
 		return !! hit && hit.point.y > point.y + UNDER;
 
 	};
@@ -242,17 +252,17 @@ export function setUpUnderground( { tiles, models, camera, controls, driver, toa
 		timer = 0;
 		update();
 		if ( say ) toast( on
-			? ( yours().length ? 'See underground: Google\'s ground is cut away over your models. U, or its eye in the Show panel, puts it back' : 'See underground is on, but there are no models of your own to see into. U to turn it off' )
-			: 'Google\'s ground is back over your models (it\'s still cut away while you\'re under it inside one)' );
+			? ( yours().length ? `See underground: ${ groundName } is cut away over your models. U, or its eye in the Show panel, puts it back` : 'See underground is on, but there are no models of your own to see into. U to turn it off' )
+			: `${ groundName[ 0 ].toUpperCase() + groundName.slice( 1 ) } is back over your models (it's still cut away while you're under it inside one)` );
 
 	};
 	const setMapHidden = ( on, say ) => {
 
 		if ( on === mapHidden ) return;
 		mapHidden = on;
-		tiles.group.visible = ! on;
+		surface.visible = ! on;
 		timer = 0;
-		if ( say ) toast( on ? 'Google\'s 3D map is hidden: only your models and earthworks are left. Flying, nothing stops you going into them; walking, the ground is still there (unseen), open over your models' : 'Google\'s 3D map is back' );
+		if ( say ) toast( on ? `${ mapName } is hidden: only your models and earthworks are left. Flying, nothing stops you going into them; walking, the ground is still there (unseen), open over your models` : `${ mapName } is back` );
 
 	};
 
@@ -316,7 +326,7 @@ export function setUpUnderground( { tiles, models, camera, controls, driver, toa
 	} );
 	// Not on World Drive Build's blank site, which has no map (blank-site.js).
 	if ( ! SITE.blank ) layers?.addLayer( MAP_LAYER, {
-		name: 'Google 3D map',
+		name: tiles ? 'Google 3D map' : 'Stand-in ground',
 		count: () => true,
 		setShown: () => setMapHidden( ! layers.isLayerShown( MAP_LAYER ), ! starting ),
 	} );

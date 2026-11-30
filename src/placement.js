@@ -515,7 +515,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 // is (Position) and what can be done with it (Item). A row is put in one with inSection, then
 // sectionHeadings adds a heading where the section changes. Folding is remembered in this browser
 // for every item alike, by section; a kind's Position starts folded (its handles move it).
-const FOLDED_KEY = 'placement-panel.folded';
+const FOLDED_KEY = 'neptune-twin.placement-folded';
 const folded = loadFolded();
 const foldListeners = new Set();
 

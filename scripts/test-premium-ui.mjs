@@ -127,7 +127,7 @@ test( 'signed out, the Pro equipment is locked and explains itself', async () =>
 	await dialog.waitFor( { state: 'hidden' } );
 
 	// Dragging one doesn't place it either.
-	await page.locator( '#library .card', { hasText: 'Forklift' } ).dispatchEvent( 'dragstart', { dataTransfer: await page.evaluateHandle( () => new DataTransfer() ) } );
+	await page.locator( '#library .card[data-item="forklift-5000lb"]' ).dispatchEvent( 'dragstart', { dataTransfer: await page.evaluateHandle( () => new DataTransfer() ) } );
 	await dialog.waitFor();
 	assert.match( await dialog.locator( 'p.small' ).first().textContent(), /Forklift/ );
 	assert.equal( await page.evaluate( () => window.twin.models.entries.length ), 0 );
