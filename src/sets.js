@@ -803,10 +803,10 @@ export const SETS = [
 			// The transformer on its pad in the middle, the oil processing trailer beside it with its
 			// hoses run out to the tank.
 			{ item: 'power-transformer-100mva', right: 0, forward: 0, turn: 0 },
-			{ item: 'transformer-oil-processing-trailer', right: 15, forward: 4, turn: 180 },
+			{ item: 'transformer-oil-processing-trailer', right: 11, forward: 4, turn: 180 },
 			// The 138 kV bay on the left: line entrance structure at the back, then the disconnect
 			// switch and the breaker coming forward towards the transformer.
-			{ item: 'substation-bus-structure', right: - 14, forward: - 16, turn: 0 },
+			{ item: 'substation-bus-structure', right: - 14, forward: - 17, turn: 0 },
 			{ item: 'disconnect-switch-stand', right: - 14, forward: - 8, turn: 0 },
 			{ item: 'dead-tank-breaker-138kv', right: - 14, forward: - 1, turn: 0 },
 			// The control house on the right, at the back.

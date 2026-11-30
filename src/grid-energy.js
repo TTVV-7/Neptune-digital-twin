@@ -24,8 +24,8 @@ export const GRID_ENERGY_ITEMS = [
 	{ id: 'dead-tank-breaker-138kv', name: 'Dead-tank SF6 circuit breaker on steel frame (138 kV, 3-phase)', category: 'Utilities',
 		keywords: 'circuit breaker dead tank breaker sf6 gas breaker hv breaker substation 138 kv power circuit breaker pcb',
 		build: deadTankBreaker },
-	{ id: 'substation-bus-structure', name: 'Substation dead-end bus structure, A-frame (69 kV bay, 40 ft span, 35 ft high, insulators and bus supports)', category: 'Utilities',
-		keywords: 'substation structure dead end structure a-frame bus structure rack box structure strain bus line entrance steel structure 69 kv bay insulators jumpers',
+	{ id: 'substation-bus-structure', name: 'Substation dead-end bus structure, A-frame (138 kV line entrance bay, 50 ft span, 45 ft high, insulators and bus supports)', category: 'Utilities',
+		keywords: 'substation structure dead end structure a-frame bus structure rack box structure strain bus line entrance steel structure 138 kv bay insulators jumpers incoming line',
 		build: busStructure },
 	{ id: 'disconnect-switch-stand', name: 'Group-operated disconnect switch on steel stand (138 kV, 3-pole vertical break)', category: 'Utilities',
 		keywords: 'disconnect switch air break switch gang operated switch isolator gos substation switch stand 138 kv vertical break',
@@ -403,18 +403,18 @@ function deadTankBreaker() {
 
 // --- bus structure ---------------------------------------------------------------------------
 
-// A 69 kV line entrance bay: two tubular A-frame columns 40 ft apart on concrete piers, a
-// triangular lattice beam across their tops at 35 ft, shield wire peaks above, three dead-end
-// insulator strings off the front of the beam, and the jumpers dropping from them to post
-// insulators on bus support stands in front.
+// A 138 kV line entrance bay: two tubular A-frame columns 50 ft apart on concrete piers, a
+// triangular lattice beam across their tops at 45 ft, shield wire peaks above, the incoming line's
+// three dead-end strings off the back (line side) of the beam, and the jumpers looping down under
+// the beam to post insulators on bus support stands in front (station side).
 function busStructure() {
 
 	const parts = new Parts();
 	const steel = GALVANISED();
-	const span = 40 * FT;
+	const span = 50 * FT;
 	const xc = span / 2;
-	const height = 35 * FT;
-	const spread = 1.7;
+	const height = 45 * FT;
+	const spread = 2.2;
 
 	// Columns: two legs each, splayed front and back, laced together, on piers.
 	for ( const s of [ - 1, 1 ] ) {
@@ -422,72 +422,80 @@ function busStructure() {
 		const x = s * xc;
 		for ( const z of [ - spread, spread ] ) {
 
-			parts.cylinder( CONCRETE(), 0.4, 0.3, [ x, 0, z ], 16 );
-			parts.box( steel, [ 0.6, 0.04, 0.6 ], [ x, 0.3, z ] );
-			parts.rod( steel, [ x, 0.32, z ], [ x, height - 0.9, Math.sign( z ) * 0.15 ], [ 0.16, 0.12 ], 12 );
+			parts.cylinder( CONCRETE(), 0.45, 0.3, [ x, 0, z ], 16 );
+			parts.box( steel, [ 0.7, 0.04, 0.7 ], [ x, 0.3, z ] );
+			parts.rod( steel, [ x, 0.32, z ], [ x, height - 1.2, Math.sign( z ) * 0.2 ], [ 0.2, 0.14 ], 12 );
 
 		}
 
-		for ( const y of [ 3.2, 6.4 ] ) {
+		for ( const y of [ 3.4, 6.8, 10.2 ] ) {
 
-			const z = spread - ( spread - 0.15 ) * ( y - 0.32 ) / ( height - 1.22 );
-			parts.rod( steel, [ x, y, - z ], [ x, y, z ], 0.06, 8 );
+			const z = spread - ( spread - 0.2 ) * ( y - 0.32 ) / ( height - 1.52 );
+			parts.rod( steel, [ x, y, - z ], [ x, y, z ], 0.07, 8 );
 
 		}
 
 		// The shield wire peak above the beam, with its clamp.
-		parts.rod( steel, [ x, height - 0.95, 0 ], [ x, height + 2.4, 0 ], [ 0.12, 0.08 ], 12 );
-		parts.box( DARK(), [ 0.12, 0.18, 0.12 ], [ x, height + 2.4, 0 ] );
+		parts.rod( steel, [ x, height - 1.25, 0 ], [ x, height + 3.0, 0 ], [ 0.14, 0.09 ], 12 );
+		parts.box( DARK(), [ 0.14, 0.2, 0.14 ], [ x, height + 3.0, 0 ] );
 
 	}
 
 	// Beam: two bottom chords and a top chord with zig-zag lacing on its three faces.
-	const yb = height - 0.9;
+	const yb = height - 1.2;
 	const yt = height;
-	const zb = 0.35;
-	const chord = ( a, b ) => bar( parts, steel, 0.1, a, b );
+	const zb = 0.45;
+	const chord = ( a, b ) => bar( parts, steel, 0.12, a, b );
 	chord( [ - xc, yt, 0 ], [ xc, yt, 0 ] );
 	for ( const z of [ - zb, zb ] ) chord( [ - xc, yb, z ], [ xc, yb, z ] );
-	const bays = 10;
+	const bays = 12;
 	for ( let i = 0; i < bays; i ++ ) {
 
 		const [ x0, x1 ] = [ - xc + i * span / bays, - xc + ( i + 1 ) * span / bays ];
-		for ( const z of [ - zb, zb ] ) bar( parts, steel, 0.05, [ i % 2 ? x1 : x0, yb, z ], [ i % 2 ? x0 : x1, yt, 0 ] );
-		bar( parts, steel, 0.05, [ x0, yb, - zb ], [ x1, yb, zb ] );
+		for ( const z of [ - zb, zb ] ) bar( parts, steel, 0.06, [ i % 2 ? x1 : x0, yb, z ], [ i % 2 ? x0 : x1, yt, 0 ] );
+		bar( parts, steel, 0.06, [ x0, yb, - zb ], [ x1, yb, zb ] );
 
 	}
 
-	// Dead-end strings out of the front of the beam, and the jumpers down to the bus supports.
-	const standZ = - 4.6;
-	const standTop = 3.8;
-	const postTop = standTop + 1.1;
+	// The incoming line dead-ends on porcelain strings off the back of the beam; each jumper leaves
+	// its dead-end clamp, loops down under the beam and drops to the bus support in front.
+	const standZ = - 5.0;
+	const standTop = 4.6;
+	const postTop = standTop + 1.5;
+	const length = 1.8;
 	for ( const x of [ - 10 * FT, 0, 10 * FT ] ) {
 
-		parts.box( steel, [ 0.2, 0.2, 0.15 ], [ x, yb - 0.1, - zb - 0.07 ] );
-		const a = [ x, yb, - zb - 0.15 ];
-		const b = [ x, yb, - zb - 1.55 ];
-		insulatorString( parts, a, b, { r: 0.065, pitch: 0.06, shed: 0.015, material: POLYMER(), segments: 10 } );
-		parts.box( DARK(), [ 0.1, 0.12, 0.25 ], [ x, yb - 0.06, b[ 2 ] - 0.12 ] );
+		parts.box( steel, [ 0.24, 0.24, 0.18 ], [ x, yb - 0.12, zb + 0.09 ] );
+		const a = [ x, yb - 0.1, zb + 0.18 ];
+		const b = [ x, yb - 0.1, zb + 0.18 + length ];
+		insulatorString( parts, a, b );
+		const clamp = [ x, yb - 0.16, b[ 2 ] + 0.15 ];
+		parts.box( DARK(), [ 0.12, 0.14, 0.3 ], clamp );
 
-		// The jumper's sag, from the end of the string down to the top of the post insulator.
+		// The jumper: a cubic curve from under the clamp, hanging straight down at first and
+		// arriving straight down on the post's terminal pad.
+		const p0 = [ x, clamp[ 1 ], clamp[ 2 ] ];
+		const p1 = [ x, yb - 3.0, clamp[ 2 ] ];
+		const p2 = [ x, postTop + 2.5, standZ ];
+		const p3 = [ x, postTop + 0.1, standZ ];
 		const points = [];
-		for ( let i = 0; i <= 10; i ++ ) {
+		for ( let i = 0; i <= 20; i ++ ) {
 
-			const t = i / 10;
-			const y = yb - 0.06 + ( postTop + 0.16 - yb ) * t - Math.sin( t * Math.PI ) * 0.7;
-			points.push( [ x, Math.max( y, postTop + 0.1 ), b[ 2 ] - 0.25 + ( standZ - b[ 2 ] + 0.25 ) * t ] );
+			const t = i / 20;
+			const w = [ ( 1 - t ) ** 3, 3 * t * ( 1 - t ) ** 2, 3 * t * t * ( 1 - t ), t ** 3 ];
+			points.push( [ 0, 1, 2 ].map( k => w[ 0 ] * p0[ k ] + w[ 1 ] * p1[ k ] + w[ 2 ] * p2[ k ] + w[ 3 ] * p3[ k ] ) );
 
 		}
 
-		parts.path( BRIGHT(), points, 0.018, 6, false );
+		parts.path( BRIGHT(), points, 0.022, 6, false );
 
 		// Bus support: a pipe stand on a pier with the post insulator and terminal pad on top.
-		parts.cylinder( CONCRETE(), 0.3, 0.3, [ x, 0, standZ ], 14 );
-		parts.box( steel, [ 0.45, 0.03, 0.45 ], [ x, 0.3, standZ ] );
-		parts.cylinder( steel, 0.14, standTop - 0.33, [ x, 0.33, standZ ], 12 );
-		parts.box( steel, [ 0.4, 0.03, 0.4 ], [ x, standTop - 0.03, standZ ] );
-		postInsulator( parts, [ x, standTop, standZ ], 1.1, 0.12 );
-		parts.box( BRIGHT(), [ 0.12, 0.1, 0.12 ], [ x, postTop, standZ ] );
+		parts.cylinder( CONCRETE(), 0.35, 0.3, [ x, 0, standZ ], 14 );
+		parts.box( steel, [ 0.5, 0.03, 0.5 ], [ x, 0.3, standZ ] );
+		parts.cylinder( steel, 0.16, standTop - 0.33, [ x, 0.33, standZ ], 12 );
+		parts.box( steel, [ 0.45, 0.03, 0.45 ], [ x, standTop - 0.03, standZ ] );
+		postInsulator( parts, [ x, standTop, standZ ], 1.5, 0.14 );
+		parts.box( BRIGHT(), [ 0.14, 0.1, 0.14 ], [ x, postTop, standZ ] );
 
 	}
 
@@ -857,8 +865,11 @@ function latticeTower() {
 	}
 
 	// Danger sign on the front leg.
-	parts.box( mat( 0xd8d8d2, { roughness: 0.5 } ), [ 0.45, 0.3, 0.02 ], [ - 3.25, 3.0, - 3.3 ] );
-	parts.box( mat( 0xb3262a, { roughness: 0.5 } ), [ 0.45, 0.09, 0.025 ], [ - 3.25, 3.2, - 3.3 ] );
+	// The leg's centre line runs from 4.0 out at y = 0.3 to 1.3 at y = 21; the sign sits on its
+	// front face, just inside the corner.
+	const h = base - 2.7 * ( 3.0 - 0.3 ) / 20.7;
+	parts.box( mat( 0xd8d8d2, { roughness: 0.5 } ), [ 0.45, 0.3, 0.02 ], [ - h + 0.2, 3.0, - h - 0.1 ] );
+	parts.box( mat( 0xb3262a, { roughness: 0.5 } ), [ 0.45, 0.09, 0.025 ], [ - h + 0.2, 3.2, - h - 0.1 ] );
 
 	return parts.build();
 
@@ -1240,10 +1251,10 @@ function metTower() {
 		for ( const y of levels ) {
 
 			const from = corner( k, y );
-			parts.rod( DARK(), from, rodTop, 0.007, 4 );
+			parts.rod( STEEL(), from, rodTop, 0.022, 4 );
 			// A yellow guard sleeve on the bottom 2.5 m of each guy.
 			const t = 2.5 / Math.hypot( from[ 0 ] - rodTop[ 0 ], from[ 1 ] - rodTop[ 1 ], from[ 2 ] - rodTop[ 2 ] );
-			parts.rod( mat( 0xf2c418, { roughness: 0.5 } ), rodTop, rodTop.map( ( v, i ) => v + ( from[ i ] - v ) * t ), 0.03, 6 );
+			parts.rod( mat( 0xf2c418, { roughness: 0.5 } ), rodTop, rodTop.map( ( v, i ) => v + ( from[ i ] - v ) * t ), 0.045, 6 );
 
 		}
 
