@@ -247,7 +247,8 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 	// --- links -----------------------------------------------------------------------------------
 
 	// What a trench's end linked to id takes from it: its invert (with the drop), how far its wall
-	// is along a direction, and its label. Null while there's no such manhole (deleted: the link
+	// is along a direction, how far its pit's top reaches out from its middle (the most, either way
+	// across, for the trench's spoil pile to keep clear of), and its label. Null while there's no such manhole (deleted: the link
 	// stays, for Undo) or its levels aren't known yet.
 	trenches.link( {
 		linkOf: ( id, drop ) => {
@@ -255,7 +256,20 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 			const entry = byId( id );
 			const levels = entry && levelsOf( entry );
 			if ( ! levels ) return null;
-			return { invert: connectionInvert( levels, drop ), reach: dir => structureReach( entry.params, entry.state.heading, dir ), label: labelOf( entry ), entry };
+			return {
+				invert: connectionInvert( levels, drop ),
+				reach: dir => structureReach( entry.params, entry.state.heading, dir ),
+				pitReach: () => {
+
+					const geom = designOf( entry )?.geom;
+					if ( ! geom ) return 0;
+					const { u0, u1, v0, v1 } = outlines( geom ).top;
+					return Math.max( - u0, u1, - v0, v1 );
+
+				},
+				label: labelOf( entry ),
+				entry,
+			};
 
 		},
 	} );

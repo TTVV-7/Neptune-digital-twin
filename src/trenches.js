@@ -624,8 +624,11 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 
 	// --- actions -----------------------------------------------------------------------------
 
-	// A ridge of the swollen cut beside the longest leg, on the side the params say, SPOIL_TRENCH + 2
-	// m back from the top of the cut (WorkSafeBC 20.90(1) asks for 0.6 m).
+	// A ridge of the swollen cut beside a leg, on the side the params say, SPOIL_TRENCH + 2 m back
+	// from the top of the cut (WorkSafeBC 20.90(1) asks for 0.6 m) where it's deepest along the
+	// pile. Where a leg runs into the pit round a manhole its end joins, the pile stops SPOIL_TRENCH
+	// short of that pit's top, so it doesn't slump into it. The leg with the most room left beside
+	// it; the longest, whole, where none has 2 m.
 	async function spoil( entry ) {
 
 		settle( entry );
@@ -639,15 +642,31 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 		}
 
 		const { geom } = design;
-		const leg = geom.path.legs.reduce( ( a, b ) => b.length > a.length ? b : a );
-		const middle = ( leg.s0 + leg.s1 ) / 2;
-		const D = geom.depthAt( middle );
+		const { legs } = geom.path;
+		const clear = link => link ? link.pitReach() + SPOIL_TRENCH : 0;
+		const room = legs.map( leg => ( {
+			leg,
+			s0: leg.s0 + ( leg === legs[ 0 ] ? clear( design.links?.start ) : 0 ),
+			s1: leg.s1 - ( leg === legs[ legs.length - 1 ] ? clear( design.links?.end ) : 0 ),
+		} ) );
+		let pick = room.reduce( ( a, b ) => b.s1 - b.s0 > a.s1 - a.s0 ? b : a );
+		if ( pick.s1 - pick.s0 < 2 ) {
+
+			const longest = legs.reduce( ( a, b ) => b.length > a.length ? b : a );
+			pick = { leg: longest, s0: longest.s0, s1: longest.s1 };
+
+		}
+
+		const { leg, s0, s1 } = pick;
+		const middle = ( s0 + s1 ) / 2;
+		let D = 0;
+		for ( let s = s0; s < s1 + GROUND_STEP; s += GROUND_STEP ) D = Math.max( D, geom.depthAt( Math.min( s, s1 ) ) );
 		const top = geom.width / 2 + runAt( geom.profileAt( D ), D );
 		const side = entry.params.spoil === 'left' ? - 1 : 1;
 		const [ du, dv ] = leg.dir;
 		const frame = pitFrame( entry.state );
 		const heading = ( ( Math.atan2( du, dv ) * 180 / Math.PI + entry.state.heading ) % 360 + 360 ) % 360;
-		return spoilBeside( { loose, long: leg.length, place: clear => {
+		return spoilBeside( { loose, long: s1 - s0, place: clear => {
 
 			const out = side * ( top + SPOIL_TRENCH + clear );
 			const [ u, v ] = pointAt( geom.path, middle );

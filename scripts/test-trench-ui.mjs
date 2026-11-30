@@ -8,8 +8,8 @@
 // manholes (src/manholes.js): the Manhole tool, each type in its dug pit, a fixed rim; trench ends
 // snapping to them, taking their inverts and drops, the pipe stopped (and counted) at the wall, a
 // drop on the way out ponding, a short lead joined at one end only; moved, turned and undone, let
-// go, deleted and undone, copied; the overlap counted once; the profile from manhole to manhole;
-// saved and reloaded; and old layouts saved as they were.
+// go, deleted and undone, copied; a joined trench's spoil kept off the pit; the overlap counted
+// once; the profile from manhole to manhole; saved and reloaded; and old layouts saved as they were.
 //
 // Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
 // TEST_VITE_PORT picks the port, or TEST_BASE=<url> uses a dev server that's already running
@@ -82,7 +82,7 @@ async function openApp() {
 	await page.waitForFunction( () => window.twin?.sidebar && window.twin.terrain && window.twin.trenches && ! window.twin.layout.loading );
 	await page.evaluate( async () => {
 
-		window.tr = { design: await import( '/src/trench-design.js' ), kinds: await import( '/src/kinds.js' ), boxes: await import( '/src/box-run.js' ), manhole: await import( '/src/manhole-design.js' ) };
+		window.tr = { design: await import( '/src/trench-design.js' ), kinds: await import( '/src/kinds.js' ), boxes: await import( '/src/box-run.js' ), manhole: await import( '/src/manhole-design.js' ), excavation: await import( '/src/excavation-design.js' ) };
 
 	} );
 
@@ -992,6 +992,31 @@ test( 'a short lead off a manhole joins it at one end only', async () => {
 	assert.equal( trench.params.startManhole, '' );
 	assert.equal( trench.levels.from.start, 'depth' );
 	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'a joined trench\'s spoil pile stops short of the manhole\'s pit', async () => {
+
+	await fresh();
+	const mh = await manhole( { type: 'manhole', label: 'MH1' }, 1500, 2300 );
+	// 24 m east from MH1's middle, in a trench box: its spoil on the right (south).
+	const t = await place( { points: [ [ - 12, 0 ], [ 12, 0 ] ], slopeBy: 'soil', method: 'box' }, 1512, 2300 );
+	await dug();
+	const { pile, reach } = await page.evaluate( async ( [ t, mh ] ) => {
+
+		const { u0, u1, v0, v1 } = window.tr.excavation.outlines( window.twin.earthworks.designs.get( window.placed[ mh ] ).geom ).top;
+		const pile = await window.twin.trenches.spoil( window.placed[ t ] );
+		const out = { params: { ...pile.params }, east: pile.state.east, north: pile.state.north, heading: pile.state.heading };
+		window.twin.models.remove( pile );
+		return { pile: out, reach: Math.max( - u0, u1, - v0, v1 ) };
+
+	}, [ t, mh ] );
+	assert.equal( pile.params.shape, 'ridge' );
+	assert.ok( near( pile.heading, 90, 0.01 ) && pile.north < 2300, JSON.stringify( pile ) );
+	// From the pit's top plus 0.6 m to the trench's far end, its middle halfway.
+	assert.ok( reach > 4, String( reach ) );
+	assert.ok( near( pile.params.length, 24 - reach - 0.6, 0.02 ), `${ pile.params.length } m long, the pit reaching ${ reach } m` );
+	assert.ok( near( pile.east - pile.params.length / 2, 1500 + reach + 0.6, 0.02 ), JSON.stringify( pile ) );
 
 } );
 
