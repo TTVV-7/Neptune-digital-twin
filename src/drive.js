@@ -5,6 +5,7 @@ import { blocks, isTyping } from './walk.js';
 import { PLAYER } from './config.js';
 import { createDriveFx } from './drive-fx.js';
 import { PARACHUTE, PlaneMode, chuteSink } from './plane.js';
+import { OVERSTEER, oversteer, surfaceHandling } from './drive-surface.js';
 
 // Race mode: drive a placed vehicle at highway speeds. Arcade physics rather than a simulation:
 // the vehicle follows the ground under its wheels, keeps its upward speed off ramps and crests so
@@ -347,7 +348,7 @@ export class Driver {
 	// over y: { level }, the water's surface height there (null where it isn't water). gravity: the
 	// world's, as a share of the Earth's (World Drive's Moon: 0.165), which an app may change between
 	// drives (see leap).
-	constructor( { camera, models, controls, getColliders, hud, onStop, onScore = null, fly = false, booster = false, drift = false, crash = 'stop', walls = 'bounce', water = null, effects = null, gravity = 1, plane = false, canPlane = null, onPlane = null } ) {
+	constructor( { camera, models, controls, getColliders, hud, onStop, onScore = null, fly = false, booster = false, drift = false, crash = 'stop', walls = 'bounce', water = null, effects = null, gravity = 1, plane = false, canPlane = null, onPlane = null, surfaceOf = null } ) {
 
 		this.camera = camera;
 		this.models = models;
@@ -370,6 +371,10 @@ export class Driver {
 		this.walls = walls;
 		this.water = water;
 		this.gravity = gravity;
+		// The ground's surface where it's driven (drive-surface.js), asked each step: the far worlds'
+		// loose dust, or null (the Earth, and World Drive's challenge runs) for the handling as it was.
+		this.surfaceOf = surfaceOf;
+		this.resetSurface();
 		// The colour of the dust a landing throws up (drive-fx.js), or null for the usual grey-beige:
 		// another world's own (main.js sets it for each drive).
 		this.dust = null;
@@ -687,6 +692,7 @@ export class Driver {
 		this.driftHop = false;
 		this.boost = null;
 		this.stuckTime = 0;
+		this.resetSurface();
 		// The feel (see BODY, SPIN, JOLT): the body's lean, the rear tyres' spin and the camera's jolts.
 		this.body = this.lively ? { pitch: { value: 0, speed: 0 }, roll: { value: 0, speed: 0 }, accel: 0, lateral: 0, lastSpeed: 0, lastCourse: this.course, throttle: false, spinFrom: - Infinity } : null;
 		this.wheelspin = 0;
@@ -1139,7 +1145,7 @@ export class Driver {
 		if ( ! this.air || this.air.flight ) {
 
 			const sideSlope = left !== null && right !== null ? ( right - left ) / ( track * 2 ) : 0;
-			const lean = this.flying ? - this.steer * 0.3 : this.grounded ? Math.atan( sideSlope ) + this.drifting * 0.05 : this.roll;
+			const lean = this.flying ? - this.steer * 0.3 : this.grounded ? Math.atan( sideSlope ) + this.drifting * 0.05 + Math.sign( this.slip.extra ) * this.sliding * 0.04 : this.roll;
 			this.roll += ( lean - this.roll ) * Math.min( 1, dt * 8 );
 
 		}
@@ -1153,7 +1159,8 @@ export class Driver {
 		// Front wheels turned against a drift, as a kart's are. A model can also follow the vehicle
 		// leaving the ground and coming down (its suspension), and the gas. Floored from a standstill,
 		// they spin faster than it goes.
-		const wheels = this.drifting ? this.steer * 0.3 - this.drifting * 0.6 : this.steer;
+		// (Sliding on its own on a far world, they're turned against the slide a little too.)
+		const wheels = this.drifting ? this.steer * 0.3 - this.drifting * 0.6 : this.steer - Math.sign( this.slip.extra ) * this.sliding * 0.4;
 		const airborne = ! this.grounded && ! this.flying;
 		const turning = this.wheelspin > 0 ? this.speed + this.wheelspin * SPIN.extra : this.speed;
 		for ( const animate of this.animators ) animate( { steer: wheels, speed: turning, dt, airborne, vy: this.vy, throttle } );
@@ -1330,9 +1337,28 @@ export class Driver {
 
 		// (A drift's hop is a flick into it: it turns as on the ground.)
 		this.heading += yawRate * ( this.grounded || this.driftHop ? 1 : 0.5 ) * dt;
+		// On a far world's loose ground (drive-surface.js): less grip, and on wheels, a turn held long at
+		// speed swings the tail out (slip.extra: it points that much further round than it travels).
+		// A Space drift is its own slide: none of this while it lasts.
+		const surface = this.surfaceOf?.() ?? null;
+		const { grip } = surfaceHandling( handling, surface );
+		const wheeled = ! this.floats && ! handling.pivot;
+		this.slip = this.drifting || ! wheeled || ! this.grounded ? { held: 0, extra: 0 } : oversteer( this.slip, { steer: Math.sign( this.steer ), speedShare: Math.abs( this.speed ) / ( this.spec.topSpeed / KMH ), dt, surface } );
 		// The way it travels follows the way it points: slowly while sliding, almost at once with grip.
-		const slip = ( ( this.heading - this.course ) % 360 + 540 ) % 360 - 180;
-		this.course += slip * Math.min( 1, dt * ( this.drifting ? handling.slip : handling.grip ) );
+		const slip = ( ( this.heading - this.slip.extra - this.course ) % 360 + 540 ) % 360 - 180;
+		this.course += slip * Math.min( 1, dt * ( this.drifting ? handling.slip : grip ) );
+		// How much it's sliding on its own (0 to 1), for its tracks and dust: by its oversteer, or by how
+		// far wide of its nose it's travelling (35°, a drift's, is all of it).
+		const wide = Math.abs( ( ( this.heading - this.course ) % 360 + 540 ) % 360 - 180 );
+		this.sliding = surface && ! this.drifting ? Math.min( 1, Math.max( Math.abs( this.slip.extra ) / OVERSTEER.most, wide / 35 ) ) : 0;
+
+	}
+
+	// No slide on a far world's ground (drive-surface.js) carried over: put down, or changed ride.
+	resetSurface() {
+
+		this.slip = { held: 0, extra: 0 };
+		this.sliding = 0;
 
 	}
 

@@ -610,6 +610,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		plane: true,
 		// (A hoop run, the Moon's, is flown: challenges.js makes the ride a plane for it.)
 		canPlane: () => challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) && challenges.run.challenge.kind !== 'hoops' ? 'No plane during a challenge run' : null,
+		// The far worlds' loose ground (worlds.js's `surface`, drive-surface.js): not the Earth's, and not
+		// during a challenge's run, whose times were set on the handling as it was.
+		surfaceOf: () => offEarth() && ! ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) ? WORLDS[ world ].surface ?? null : null,
 	} );
 	// Speed lines, overdrive's flashing edges and the camera's jolts and shakes, with their switch in
 	// the pause menu (screen-fx.js).

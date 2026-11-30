@@ -9,6 +9,7 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Driver } from '../src/drive.js';
 import { WORLDS } from '../src/drive-app/worlds.js';
 import { GRIP_FLOOR, HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from '../src/drive-surface.js';
 
@@ -104,6 +105,130 @@ describe( 'surfaces', () => {
 		assert.equal( HIT_SPIN.most, 4 );
 		assert.equal( spinFromHit( 4, 0 ), 0 );
 		assert.ok( Math.abs( spinFromHit( 8, 0.5 ) - 8 * HIT_SPIN.per * 0.5 ) < 1e-9 );
+
+	} );
+
+} );
+
+// A Driver on the ground with kart handling (World Drive's), going `speed` m/s, on `surface` (null:
+// the Earth; or none at all, as before surfaces were). Only what kartSteer and crash look at.
+function kart( { surface, speed = 25, floats = false, pivot = 0, noHook = false } = {} ) {
+
+	const d = Object.create( Driver.prototype );
+	const flashes = [];
+	Object.assign( d, {
+		keys: new Set(), clock: 0, speed, heading: 0, course: 0, steer: 0, grounded: true, driftHop: false,
+		drifting: 0, driftTime: 0, driftLevel: 0, driftEnded: - Infinity, boost: null, floats, wheelbase: 2.6,
+		spec: { topSpeed: 180 }, fx: null, air: null, flying: false,
+		handling: { grip: 12, slip: 2, driftYaw: [ 40, 110 ], turn: [ 150, 55 ], lock: 35, pivot },
+		hud: { flash: text => flashes.push( text ) },
+		jolt() {},
+	} );
+	if ( ! noHook ) d.surfaceOf = () => surface ?? null;
+	d.resetSurface();
+	return { d, flashes };
+
+}
+
+// kartSteer for `seconds`, with `keys` held (the steering from them, as drive.js's update passes it).
+function steerFor( d, seconds, keys = [] ) {
+
+	d.keys = new Set( keys );
+	const trace = [];
+	for ( let t = 0; t < seconds - 1e-9; t += DT ) {
+
+		d.clock += DT;
+		d.kartSteer( DT, d.steerInput() );
+		trace.push( [ d.heading, d.course ] );
+
+	}
+
+	return trace;
+
+}
+
+const gap = d => Math.abs( ( ( d.heading - d.course ) % 360 + 540 ) % 360 - 180 );
+
+describe( 'Driver on a surface', () => {
+
+	test( 'the earth handles as it always has', () => {
+
+		const before = kart( { noHook: true } ).d;
+		const earth = kart( { surface: null } ).d;
+		const keys = [ [ 'KeyD' ], [], [ 'KeyA' ], [ 'KeyD' ] ];
+		const a = [], b = [];
+		for ( const held of keys ) {
+
+			a.push( ...steerFor( before, 0.75, held ) );
+			b.push( ...steerFor( earth, 0.75, held ) );
+
+		}
+
+		assert.deepEqual( b, a );
+
+	} );
+
+	test( 'the moon runs wider', () => {
+
+		const earth = kart( { surface: null } ).d;
+		const moon = kart( { surface: MOON } ).d;
+		steerFor( earth, 2, [ 'KeyD' ] );
+		steerFor( moon, 2, [ 'KeyD' ] );
+		assert.ok( gap( moon ) > gap( earth ) + 1, JSON.stringify( { moon: gap( moon ), earth: gap( earth ) } ) );
+		assert.ok( moon.sliding > 0 && moon.sliding <= 1 );
+		assert.equal( earth.sliding, 0 );
+
+	} );
+
+	test( 'a straight line stays straight', () => {
+
+		const { d } = kart( { surface: MOON, speed: 30 } );
+		steerFor( d, 10 );
+		assert.ok( gap( d ) < 0.01 );
+		assert.equal( d.slip.extra, 0 );
+		assert.equal( d.sliding, 0 );
+
+	} );
+
+	test( 'a long hold at speed swings the tail out', () => {
+
+		const { d } = kart( { surface: MOON, speed: 40 } );
+		steerFor( d, 3, [ 'KeyD' ] );
+		assert.equal( d.slip.extra, OVERSTEER.most );
+
+	} );
+
+	test( 'the hovercraft and tracks get the grip but not the oversteer', () => {
+
+		for ( const ride of [ { floats: true }, { pivot: 60 } ] ) {
+
+			const { d } = kart( { surface: MOON, speed: 40, ...ride } );
+			steerFor( d, 3, [ 'KeyD' ] );
+			assert.equal( d.slip.extra, 0, JSON.stringify( ride ) );
+
+		}
+
+	} );
+
+	test( 'a space drift still pays its boost', () => {
+
+		const { d, flashes } = kart( { surface: MOON } );
+		steerFor( d, 1, [ 'KeyD', 'Space' ] );
+		assert.ok( d.drifting );
+		steerFor( d, DT, [ 'KeyD' ] );
+		assert.ok( d.boost, JSON.stringify( flashes ) );
+		assert.ok( flashes.includes( 'Drift boost' ) );
+
+	} );
+
+	test( 'resetting clears the slide', () => {
+
+		const { d } = kart( { surface: MOON } );
+		d.slip = { held: 2, extra: 20 };
+		d.sliding = 0.7;
+		d.resetSurface();
+		assert.deepEqual( d.slip, { held: 0, extra: 0 } );
+		assert.equal( d.sliding, 0 );
 
 	} );
 
