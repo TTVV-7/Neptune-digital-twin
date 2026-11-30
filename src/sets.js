@@ -867,6 +867,30 @@ export const SETS = [
 			{ item: 'fence-run-chainlink-50ft', right: 8, forward: 25, turn: 0 },
 		],
 	},
+	{
+		id: 'set-site-restoration-planting',
+		name: 'Site restoration planting (live oak, street tree, shrub bed, B&B trees, hydroseeder, erosion blanket)',
+		keywords: 'site restoration planting landscaping replanting revegetation trees shrubs hydroseeding hydroseeder erosion blanket slope final stabilization closeout',
+		members: [
+			// The kept and planted trees at the back: the spreading live oak on the left, an autumn street tree on the right.
+			{ item: 'tree-live-oak-12m', right: - 12, forward: - 12, turn: 0 },
+			{ item: 'tree-street-autumn-14m', right: 8, forward: - 10, turn: 0 },
+			// The new planting bed in the middle: hydrangeas and a round shrub, grasses along its front edge.
+			{ item: 'shrub-hydrangea-flowering', right: - 2, forward: - 1, turn: 0 },
+			{ item: 'shrub-hydrangea-flowering', right: 0, forward: - 1.6, turn: 40 },
+			{ item: 'shrub-round', right: 2.2, forward: - 1, turn: 0 },
+			{ item: 'ornamental-grass-clump', right: - 3, forward: 1, turn: 0 },
+			{ item: 'ornamental-grass-clump', right: - 1.4, forward: 1.2, turn: 70 },
+			{ item: 'ornamental-grass-clump', right: 0.2, forward: 1, turn: 150 },
+			{ item: 'ornamental-grass-clump', right: 3.4, forward: 0.6, turn: 30 },
+			// The slope on the right blanketed, the B&B trees waiting on their pallet on the left, a
+			// labourer digging, and the hydroseeder parked across the front.
+			{ item: 'erosion-blanket-8ft', right: 13, forward: 2, turn: 0 },
+			{ item: 'tree-bb-pallet', right: - 7, forward: 6, turn: 0 },
+			{ item: 'worker-shovelling', right: - 3.5, forward: 4.5, turn: 200 },
+			{ item: 'hydroseeder-truck', right: 4, forward: 11, turn: 90 },
+		],
+	},
 ];
 
 // The sets whose pieces are in the library, with only those pieces, and their sizes worked out
