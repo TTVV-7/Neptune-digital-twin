@@ -2,7 +2,7 @@
 // sizes from the library; the levels (rim from the ground or a fixed level, invert, bottom, the pit's
 // floor); the pit round it, dug like any pit (planExcavation); saved without the type's defaults and
 // labelled by type; how far its wall is along a direction; which structure a trench end snaps to;
-// and its flags.
+// its flags; and what its pit holds.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -117,12 +117,67 @@ test( 'flags: shallow for its type, a pipe above the rim or below the invert, no
 	assert.deepEqual( flags.map( f => f.id ), [ 'shallow', 'above-Trench 1', 'below-Trench 2', 'vertical' ] );
 	assert.match( flags[ 0 ].text, /^1 m to the invert, under the 1\.5 m/ );
 	assert.deepEqual( M.manholeFlags( M.normaliseManhole( {} ), M.manholeLevels( M.normaliseManhole( {} ), 10 ), [ { name: 'T', invert: 7.6, crown: 7.81 } ], { pitDepth: 2.75 } ), [] );
-	// Every pipe above the invert (a drop on the one out): it ponds. None joined: nothing to say.
+	// The pipe out above the invert (a drop on it): it ponds, whether the pipe in is higher still
+	// or at the invert.
 	const normal = M.normaliseManhole( {} );
-	const ponds = M.manholeFlags( normal, M.manholeLevels( normal, 10 ), [ { name: 'In', invert: 8.2, crown: 8.41 }, { name: 'Out', invert: 7.9, crown: 8.11 } ], { pitDepth: 2.75 } );
-	assert.deepEqual( ponds.map( f => [ f.id, f.level ] ), [ [ 'ponds', 'warn' ] ] );
-	assert.match( ponds[ 0 ].text, /^No pipe leaves at the invert \(7\.60\): the lowest is at 7\.90, so it ponds/ );
-	assert.deepEqual( M.manholeFlags( normal, M.manholeLevels( normal, 10 ), [ { name: 'In', invert: 8.2, crown: 8.41 }, { name: 'Out', invert: 7.6, crown: 7.81 } ], { pitDepth: 2.75 } ), [] );
+	const at = M.manholeLevels( normal, 10 );
+	const ponds = M.manholeFlags( normal, at, [ { name: 'In', invert: 8.2, crown: 8.41, out: false }, { name: 'Out', invert: 7.9, crown: 8.11, out: true } ], { pitDepth: 2.75 } );
+	assert.deepEqual( ponds.map( f => [ f.id, f.level ] ), [ [ 'ponds-Out', 'warn' ] ] );
+	assert.match( ponds[ 0 ].text, /^Out leaves at 7\.90, above the invert \(7\.60\), so it ponds 0\.3 m deep/ );
+	const inAtInvert = M.manholeFlags( normal, at, [ { name: 'In', invert: 7.6, crown: 7.81, out: false }, { name: 'Out', invert: 7.9, crown: 8.11, out: true } ], { pitDepth: 2.75 } );
+	assert.deepEqual( inAtInvert.map( f => f.id ), [ 'ponds-Out' ] );
+	// The pipe out at the invert, the pipe in 0.6 m up: nothing to say.
+	assert.deepEqual( M.manholeFlags( normal, at, [ { name: 'In', invert: 8.2, crown: 8.41, out: false }, { name: 'Out', invert: 7.6, crown: 7.81, out: true } ], { pitDepth: 2.75 } ), [] );
+	// One pipe only, in or out, at the invert: nothing.
+	assert.deepEqual( M.manholeFlags( normal, at, [ { name: 'Out', invert: 7.6, crown: 7.81, out: true } ], { pitDepth: 2.75 } ), [] );
 	assert.deepEqual( M.manholeFlags( normal, M.manholeLevels( normal, 10 ), [], { pitDepth: 2.75 } ), [] );
+
+} );
+
+test( 'notes: a bigger pipe out (match crowns), no fall across it, a drop over 0.6 m', () => {
+
+	const params = M.normaliseManhole( {} );
+	const levels = M.manholeLevels( params, 0 );
+	const notes = connections => M.manholeFlags( params, levels, connections, { pitDepth: 2.75 } ).map( f => [ f.id, f.level ] );
+	// 6 in in, 12 in out, both at -2.40: the crown out 0.15 m above the crown in.
+	const flags = M.manholeFlags( params, levels, [ { name: 'In', invert: - 2.4, crown: - 2.4 + 0.168, out: false }, { name: 'Out', invert: - 2.4, crown: - 2.4 + 0.318, out: true } ], { pitDepth: 2.75 } );
+	assert.deepEqual( flags.map( f => [ f.id, f.level, f.source ] ), [ [ 'crowns-Out', 'note', 'Tool check: levels' ] ] );
+	assert.match( flags[ 0 ].text, /^Out leaves with its crown at -2\.08, above In's coming in \(-2\.23\): match crowns, with a drop of 0\.15 m on In\.$/ );
+	// The same size in and out, both at the invert: no fall.
+	const fall = M.manholeFlags( params, levels, [ { name: 'In', invert: - 2.4, crown: - 2.19, out: false }, { name: 'Out', invert: - 2.4, crown: - 2.19, out: true } ], { pitDepth: 2.75 } );
+	assert.deepEqual( fall.map( f => [ f.id, f.level ] ), [ [ 'fall-Out', 'note' ] ] );
+	assert.match( fall[ 0 ].text, /^No fall across it: Out leaves at -2\.40, and In comes in at -2\.40\. Keep about 30 mm, with a drop of 0\.03 m on In\.$/ );
+	// 30 mm of fall: nothing. Crowns matched: nothing.
+	assert.deepEqual( notes( [ { name: 'In', invert: - 2.37, crown: - 2.16, out: false }, { name: 'Out', invert: - 2.4, crown: - 2.19, out: true } ] ), [] );
+	assert.deepEqual( notes( [ { name: 'In', invert: - 2.25, crown: - 2.082, out: false }, { name: 'Out', invert: - 2.4, crown: - 2.082, out: true } ] ), [] );
+	// Coming in 0.7 m up: a drop pipe. 0.6 m: not yet.
+	const drop = M.manholeFlags( params, levels, [ { name: 'In', invert: - 1.7, crown: - 1.49, out: false }, { name: 'Out', invert: - 2.4, crown: - 2.19, out: true } ], { pitDepth: 2.75 } );
+	assert.deepEqual( drop.map( f => [ f.id, f.level, f.source ] ), [ [ 'drop-In', 'note', 'Tool check: drops' ] ] );
+	assert.match( drop[ 0 ].text, /^In comes in 0\.7 m above the invert: over 0\.6 m, it needs a drop pipe/ );
+	assert.deepEqual( notes( [ { name: 'In', invert: - 1.8, crown: - 1.59, out: false }, { name: 'Out', invert: - 2.4, crown: - 2.19, out: true } ] ), [] );
+
+} );
+
+test( 'what its pit holds: the structure below the ground, the bedding, the backfill and the surplus', () => {
+
+	const params = M.normaliseManhole( {} );
+	const levels = M.manholeLevels( params, 10 );
+	const size = M.structureSize( params );
+	const pit = M.manholePit( params, 10 );
+	const v = M.manholeVolumes( params, levels, 30 );
+	// Round, 1.473 m across, 2.6 m rim to the bottom of its base, all of it below the ground.
+	assert.ok( near( v.structure, Math.PI / 4 * size.outside[ 0 ] ** 2 * 2.6, 1e-9 ) );
+	assert.ok( near( v.bedding, pit.width * pit.length * 0.15, 1e-9 ) );
+	assert.ok( near( v.backfill, 30 - v.structure - v.bedding, 1e-9 ) );
+	assert.ok( near( v.surplus, ( v.structure + v.bedding ) * 1.25, 1e-9 ) );
+	// A rim 0.5 m above the ground: only what's below the ground takes the place of backfill.
+	const raised = M.normaliseManhole( { rimBy: 'level', rimLevel: 10.5 } );
+	assert.ok( near( M.manholeVolumes( raised, M.manholeLevels( raised, 10 ), 30 ).structure, Math.PI / 4 * size.outside[ 0 ] ** 2 * 2.1, 1e-9 ) );
+	// A vault: its box. Backfill never under 0.
+	const vault = M.normaliseManhole( { type: 'vault' } );
+	const box = M.structureSize( vault );
+	const vv = M.manholeVolumes( vault, M.manholeLevels( vault, 0 ), 1 );
+	assert.ok( near( vv.structure, box.outside[ 0 ] * box.outside[ 1 ] * box.height, 1e-9 ) );
+	assert.equal( vv.backfill, 0 );
 
 } );

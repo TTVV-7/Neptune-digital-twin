@@ -15,7 +15,7 @@ import { registerKind } from './kinds.js';
 import { Parts } from './shoring-models.js';
 import { template } from './trenches.js';
 import { SLOPE_FROM, SOIL_OPTIONS, outlines, pitFrame, pitToEnu, ratio, slopeOf } from './excavation-design.js';
-import { BEDDING, pathOf, pathPlacement, pipeOf } from './trench-design.js';
+import { BEDDING, SWELL, leavesAt, pathOf, pathPlacement, pipeOf } from './trench-design.js';
 import {
 	PIT_METHODS,
 	RIM_BY,
@@ -26,6 +26,7 @@ import {
 	manholeFlags,
 	manholeLevels,
 	manholePit,
+	manholeVolumes,
 	newManholeParams,
 	nextLabel,
 	normaliseManhole,
@@ -97,9 +98,14 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 			{ label: 'structure', get: entry => structureText( entry.params ) },
 			{ label: 'its pit', get: entry => pitText( entry ) },
 			{ label: 'cut (bank)', get: entry => `${ cutOf( entry ).toFixed( 1 ) } m³` },
+			{ label: `loose (×${ SWELL })`, get: entry => `${ ( cutOf( entry ) * SWELL ).toFixed( 1 ) } m³` },
+			{ label: 'structure in the ground', get: entry => volumeText( entry, 'structure' ) },
+			{ label: 'bedding', get: entry => volumeText( entry, 'bedding' ) },
+			{ label: 'backfill', get: entry => volumeText( entry, 'backfill' ) },
+			{ label: 'surplus to haul', get: entry => volumeText( entry, 'surplus', ' loose' ) },
 			{ label: 'pipes in', note: true, get: entry => connectionsText( entry ) },
 			{ label: 'checks', note: true, section: 'Notes', get: entry => flagsText( entry ) },
-			{ label: 'overlap', note: true, section: 'Notes', get: entry => connectionsOf( entry ).length ? `Where a trench meets ${ labelOf( entry ) }'s pit, the cut is counted once, with whichever was placed first.` : '' },
+			{ label: 'overlap', note: true, section: 'Notes', get: entry => connectionsOf( entry ).length ? `Where a trench meets ${ labelOf( entry ) }'s pit, the cut is counted once, with whichever was placed first, and so is the backfill it leaves: placed first, the trench's backfill takes in the ground round the structure inside its width, and this one's has that much less. Add the two for the whole.` : '' },
 			{ label: 'planning aid', note: true, section: 'Notes', get: () => PLANNING_AID },
 		],
 		resize: null,
@@ -157,7 +163,24 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 
 	}
 
-	// The trenches joined to it: [ { entry, end, invert, drop } ].
+	// What its pit holds, from the terrain's cut: { structure, bedding, backfill, surplus } (m³), or
+	// null while its levels aren't known.
+	function volumesOf( entry ) {
+
+		const levels = levelsOf( entry );
+		return levels ? manholeVolumes( entry.params, levels, cutOf( entry ) ) : null;
+
+	}
+
+	function volumeText( entry, which, loose = '' ) {
+
+		const volumes = volumesOf( entry );
+		return volumes ? `${ volumes[ which ].toFixed( 1 ) } m³${ loose }` : '';
+
+	}
+
+	// The trenches joined to it: [ { entry, end, invert, crown, drop, out } ], out true where the pipe
+	// leaves it (as its grade runs, trench-design.js leavesAt).
 	function connectionsOf( entry ) {
 
 		if ( ! entry.id ) return [];
@@ -168,7 +191,7 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 
 				if ( trench.params[ `${ end }Manhole` ] !== entry.id ) continue;
 				const levels = trenches.designOf( trench )?.geom?.levels;
-				out.push( { entry: trench, end, invert: levels ? levels[ `invert${ end === 'start' ? 'Start' : 'End' }` ] : null, crown: levels ? levels[ `invert${ end === 'start' ? 'Start' : 'End' }` ] + ( pipeOf( trench.params ).od ?? trench.params.ductHeight ) : null, drop: trench.params[ `${ end }Drop` ] } );
+				out.push( { entry: trench, end, invert: levels ? levels[ `invert${ end === 'start' ? 'Start' : 'End' }` ] : null, crown: levels ? levels[ `invert${ end === 'start' ? 'Start' : 'End' }` ] + ( pipeOf( trench.params ).od ?? trench.params.ductHeight ) : null, drop: trench.params[ `${ end }Drop` ], out: leavesAt( end, levels?.grade ?? 0 ) } );
 
 			}
 
@@ -183,7 +206,7 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 
 		const list = connectionsOf( entry );
 		if ( ! list.length ) return 'None yet: drop a trench\'s end on it to join them.';
-		return list.map( c => `${ c.entry.state.name } (${ pipeOf( c.entry.params ).label }) ${ c.end === 'start' ? 'out' : 'in' } at ${ c.invert === null ? '…' : c.invert.toFixed( 2 ) }${ c.drop > 0 ? `, drop ${ c.drop.toFixed( 2 ) }` : '' }` ).join( '. ' ) + '.';
+		return list.map( c => `${ c.entry.state.name } (${ pipeOf( c.entry.params ).label }) ${ c.out ? 'out' : 'in' } at ${ c.invert === null ? '…' : c.invert.toFixed( 2 ) }${ c.drop > 0 ? `, drop ${ c.drop.toFixed( 2 ) }` : '' }` ).join( '. ' ) + '.';
 
 	}
 
@@ -192,7 +215,7 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 		const levels = levelsOf( entry );
 		const design = designOf( entry );
 		if ( ! levels || ! design?.final ) return '';
-		const connections = connectionsOf( entry ).filter( c => c.invert !== null ).map( c => ( { name: c.entry.state.name, invert: c.invert, crown: c.crown } ) );
+		const connections = connectionsOf( entry ).filter( c => c.invert !== null ).map( c => ( { name: c.entry.state.name, invert: c.invert, crown: c.crown, out: c.out } ) );
 		const vertical = entry.params.method === 'slope' && slopeOf( entry.params ) === 0;
 		return manholeFlags( entry.params, levels, connections, { pitDepth: design.final.depth, vertical } ).map( flag => `${ flag.text } (${ flag.source })` ).join( ' ' );
 
@@ -292,7 +315,8 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 
 	// A trench's ends: each near a structure goes to its middle and is linked to it; one linked to a
 	// structure that's there but now out of reach lets go (one linked to a structure that isn't there
-	// keeps its link, unused, for Undo). Both ends never join the same structure: a short lead has
+	// keeps its link, unused, for Undo, and one linked to a hidden structure keeps it, as hidden
+	// things stay where they are). Both ends never join the same structure: a short lead has
 	// both in its reach, and the one already joined to it (or else the nearer) keeps it, the other
 	// snapping only to another. Done within the change that moved it, so it's in the same step.
 	// Returns true if it changed anything.
@@ -325,7 +349,12 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 				if ( Math.hypot( ends[ k ][ 0 ] - hit.east, ends[ k ][ 1 ] - hit.north ) > ON ) world[ k ] = [ hit.east, hit.north ];
 				if ( trench.params[ key ] !== id ) patch[ key ] = id;
 
-			} else if ( byId( trench.params[ key ] ) ) patch[ key ] = '';
+			} else {
+
+				const linked = byId( trench.params[ key ] );
+				if ( linked && ! models.isHidden( linked ) ) patch[ key ] = '';
+
+			}
 
 		}
 
@@ -374,7 +403,8 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 	const seen = new Map();
 	const placement = entry => JSON.stringify( [ entry.state.east, entry.state.north, entry.state.heading, entry.params ] );
 	// A manhole moved, turned or changed: the trench ends linked to it go with it, and every trench
-	// joined to it takes its levels afresh. One placed (or shown) links the trench ends in reach.
+	// joined to it takes its levels afresh. One placed links the trench ends in reach (one shown
+	// again does too: shown, below).
 	function follow( manhole ) {
 
 		const before = seen.get( manhole );
@@ -462,6 +492,29 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 		else if ( entry.kind === 'trench' ) onTrench( entry );
 
 	} );
+	// The manholes hidden, by hand or with their layer switched off. One shown again links the trench
+	// ends in its reach, and lets go of those that were moved out of it while it was hidden.
+	const hidden = new Set();
+	const shown = () => {
+
+		let again = false;
+		for ( const manhole of manholes() ) {
+
+			if ( ! models.isHidden( manhole ) ) again = hidden.delete( manhole ) || again;
+			else hidden.add( manhole );
+
+		}
+
+		if ( again ) for ( const trench of trenchList() ) reconcile( trench );
+
+	};
+	models.addEventListener( 'hide', shown );
+	models.addEventListener( 'visibility', shown );
+	models.addEventListener( 'add', ( { entry } ) => {
+
+		if ( entry.kind === MANHOLE && ! entry.placing && models.isHidden( entry ) ) hidden.add( entry );
+
+	} );
 	// Taken away: the trenches joined to it fall back on their own levels (their links stay).
 	models.addEventListener( 'remove', ( { entry } ) => {
 
@@ -481,6 +534,7 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 
 		if ( entry.kind !== MANHOLE ) return;
 		seen.delete( entry );
+		hidden.delete( entry );
 		if ( entry.id ) for ( const trench of trenchList() ) if ( trench.params.startManhole === entry.id || trench.params.endManhole === entry.id ) refresh( trench );
 
 	} );

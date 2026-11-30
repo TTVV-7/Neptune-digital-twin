@@ -389,6 +389,15 @@ export function trenchLevels( params, { groundStart, groundEnd, start = null, en
 
 }
 
+// Whether the pipe leaves the manhole joined at an end ('start' or 'end'), going by its grade (%,
+// falling to the end): the start's when it falls away from it (or is flat), the end's when it rises
+// to the end. Otherwise it comes in there.
+export function leavesAt( end, grade ) {
+
+	return ( end === 'start' ) === ( ( Number( grade ) || 0 ) >= 0 );
+
+}
+
 // The invert s along the path: straight between the ends, by plan length.
 export function invertAt( levels, s ) {
 

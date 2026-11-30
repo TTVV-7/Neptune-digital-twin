@@ -404,11 +404,21 @@ numbered. The structure shows outside build mode too; the outline of its pit's f
   **room round it** (default 0.6 m, what a crew needs to set and grout the sections) each side (a
   round one's the square round it), its sides sloped for the soil (or a ratio of your own, 0
   vertical) or stepped. The P panel gives the rim, invert and bottom of the base, the structure's
-  size, the pit's floor and depth, the cut (the terrain's), the pipes in, the checks and the
-  planning aid. Its label: *MH1 · rim 12.00 · inv 9.60*.
-- The checks: a depth under what the type's cone or frame needs, a pipe coming in with its crown at
-  or above the rim or below the invert, every pipe joined to it above the invert (none leaves at
-  it, so it ponds: a drop on the pipe out), and a pit over 1.2 m deep with vertical sides.
+  size, the pit's floor and depth, the cut (the terrain's), what the pit holds (the structure below
+  the ground, the bedding under it, the backfill round it: the cut less those two, and the surplus
+  they put out, swollen ×1.25), the pipes in and out, the checks and the planning aid. Its label:
+  *MH1 · rim 12.00 · inv 9.60*.
+- Which pipes come in and which go out follows each trench's grade: a trench joined at its start
+  leaves the structure when it falls to its end (or is flat), and comes in when it rises; one joined
+  at its end the other way round. So a trench drawn uphill, from the low structure to the high one,
+  still comes in at the high one.
+- The checks: a depth under what the type's cone or frame needs, a pipe with its crown at or above
+  the rim or below the invert, a pipe out above the invert (a drop on it: what comes in ponds until
+  it rises to it), and a pit over 1.2 m deep with vertical sides. And three notes: a pipe out with
+  its crown above the lowest pipe in's (a bigger pipe out at the same invert: match crowns, with a
+  drop on the pipe in), no fall across the structure (the pipe out at or within 30 mm of the lowest
+  pipe in: give the pipe in a drop of about 30 mm), and a pipe coming in more than 0.6 m above the
+  invert (it needs a drop pipe, inside or outside the structure).
 
 ### Joining trenches
 
@@ -425,11 +435,16 @@ numbered. The structure shows outside build mode too; the outline of its pit's f
   ends where they were, taking their own depths or levels again; their links are kept, unused, so
   Undo brings everything back as it was. **A pasted trench** isn't joined to the manholes the one
   copied was (unless it's pasted onto one).
+- **A hidden structure** (by hand, or with the Manholes & basins layer off) keeps the trenches
+  joined to it, and gives them its levels; trench ends don't snap to it while it's hidden. Shown
+  again, it joins the trench ends in its reach, and lets go of any dragged out of it meanwhile.
 - The structure's P panel lists the pipes in and out (*Trench (8 in PVC (213 mm OD)) in at 9.60,
   drop 0.30*), and its **Profile** draws the run through it, along the first trench joined to it.
 - **Where a trench meets a pit** both are dug (the terrain takes the lower cut), and the volume
   where they overlap is counted once, with whichever was placed first: the two panels' cuts add up
-  to what's dug.
+  to what's dug. So do their backfills, but how they're split follows the cut: with the trench
+  placed first, its backfill takes in the ground round the structure inside its width (out to the
+  structure's middle), and the structure's backfill has that much less.
 
 ## Labels and volumes
 
@@ -562,7 +577,9 @@ A manhole's design is `src/manhole-design.js` (no scene, DOM or three.js): the t
 params (`normaliseManhole`, `saveManhole`, `nextLabel`), levels (`manholeLevels`), size and reach to
 its wall along a direction (`structureSize`, `structureReach`), its pit as an excavation's params
 (`manholePit`, dug through earthworks.js's `pitDesign`), a pipe's invert with its drop
-(`connectionInvert`), which structure an end snaps to (`snapEnd`) and its checks. A trench's profile
+(`connectionInvert`), which structure an end snaps to (`snapEnd`), what its pit holds
+(`manholeVolumes`) and its checks (`manholeFlags`); whether a joined trench's pipe leaves or comes
+in is `leavesAt` in `src/trench-design.js`. A trench's profile
 is `src/trench-profile.js` (`profileDrawing`, plain data; `profileRun`, the run from manhole to
 manhole), drawn by `src/trench-profile-card.js`. An item's id, which trench ends link to, is
 `models.idOf( entry )` (given once, then saved). `window.twin.manholes` has `connectionsOf( entry )`

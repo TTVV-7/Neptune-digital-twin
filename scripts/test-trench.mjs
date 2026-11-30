@@ -1,10 +1,10 @@
 // npm run test:trench: the trench design (src/trench-design.js) in Node, no browser. Its params,
 // saved without their defaults; pipe sizes and the width they make; the path (lengths, the nearest
 // point, sides, past the ends) and where a path drawn on the site goes; the levels (depth below the
-// ground, fixed levels, a grade typed in, linked ends), the floor and the crown; then the cut surface
-// against numerical integration (a level trench with vertical sides, sloped sides, benches), on
-// grade with the cover along it, round a bend, trench boxes leg by leg, the flags, and the pieces
-// the terrain digs it in. The profile drawing (src/trench-profile.js): its lines are the levels' own
+// ground, fixed levels, a grade typed in, linked ends), which way a joined pipe runs, the floor and
+// the crown; then the cut surface against numerical integration (a level trench with vertical
+// sides, sloped sides, benches), on grade with the cover along it, round a bend, trench boxes leg by
+// leg, the flags, and the pieces the terrain digs it in. The profile drawing (src/trench-profile.js): its lines are the levels' own
 // numbers, labelled, and a run through manholes.
 
 import assert from 'node:assert/strict';
@@ -183,6 +183,18 @@ test( 'levels: depth below the ground, fixed levels, or the start and a grade', 
 	// Both linked: nothing to set.
 	levels = T.trenchLevels( fixed, { groundStart: 12, groundEnd: 12, start: { invert: 10 }, end: { invert: 9 } } );
 	assert.deepEqual( T.gradePatch( 2, fixed, levels ), {} );
+
+} );
+
+test( 'leavesAt: a pipe leaves the manhole at its start when it falls to its end, at its end when it rises', () => {
+
+	assert.equal( T.leavesAt( 'start', 0.5 ), true );
+	assert.equal( T.leavesAt( 'end', 0.5 ), false );
+	assert.equal( T.leavesAt( 'start', - 3 ), false );
+	assert.equal( T.leavesAt( 'end', - 3 ), true );
+	// Flat: out at its start.
+	assert.equal( T.leavesAt( 'start', 0 ), true );
+	assert.equal( T.leavesAt( 'end', 0 ), false );
 
 } );
 

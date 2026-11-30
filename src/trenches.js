@@ -47,6 +47,7 @@ import {
 	gradePatch,
 	groundAlong,
 	invertAt,
+	leavesAt,
 	nearestOnPath,
 	newTrenchParams,
 	normaliseTrench,
@@ -154,7 +155,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 	const linkName = ( entry, end ) => designOf( entry )?.links?.[ end ]?.label ?? 'the manhole';
 	// A linked end's drop: into the manhole where the pipe falls to it, out of it where it falls from
 	// it (the outlet, which should leave at the invert).
-	const dropLabel = ( entry, end ) => ( end === 'start' ) === ( ( levelsOf( entry )?.grade ?? 0 ) >= 0 ) ? `out of ${ linkName( entry, end ) } above its invert (m)` : `drop into ${ linkName( entry, end ) } (m)`;
+	const dropLabel = ( entry, end ) => leavesAt( end, levelsOf( entry )?.grade ?? 0 ) ? `out of ${ linkName( entry, end ) } above its invert (m)` : `drop into ${ linkName( entry, end ) } (m)`;
 	// The levels as the design last worked them out, or from flat ground at the item's height.
 	const levelsOf = entry => designOf( entry )?.geom?.levels ?? null;
 	// The manholes trenches link to (manholes.js, once it's set up): linkOf( id, drop ) gives a linked
