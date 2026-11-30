@@ -274,6 +274,8 @@ export const BUILD_STORAGE = [
 	[ 'neptune-twin.layers', 'what the Show panel hides, and whether it\'s open' ],
 	[ 'neptune-twin.legend', 'whether the Controls panel is open' ],
 	[ 'neptune-twin.rows', 'the spacing you last used for each kind of row' ],
+	[ 'neptune-twin.library-width', 'how wide you last dragged the Library' ],
+	[ 'neptune-twin.placement-folded', 'which sections of the P panel you folded' ],
 	[ 'neptune-twin.build-stage', 'the construction stage you last looked at' ],
 	[ 'neptune-twin.player-view', 'first or third person, when walking round the site' ],
 	[ 'neptune-twin.player-character', 'which worker you walk as' ],
