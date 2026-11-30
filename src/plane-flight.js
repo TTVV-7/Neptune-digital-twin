@@ -8,10 +8,11 @@
 
 // Per mode: grip, [ slow, fast ] (1/s): how fast the course comes round to the heading, from a
 // standstill to its top speed; stall (m/s: course mode's is its least's share, `stallShare`); warn
-// (s) before a stall; energy, the share of g × sin(pitch) it gains diving and loses climbing.
+// (s) before a stall; energy, the share of g × sin(pitch) it gains diving and loses climbing (more
+// than a real plane's: a hoop run's 5 is about what its old dive gave, 0.35 m/s for each m/s of climb).
 export const FLIGHT = {
-	free: { grip: [ 7, 2.5 ], stall: 25, warn: 0.5, energy: 0.6 },
-	course: { grip: [ 7, 3 ], stallShare: 0.9, warn: 0.5, energy: 0.5 },
+	free: { grip: [ 7, 2.5 ], stall: 25, warn: 0.5, energy: 1.5 },
+	course: { grip: [ 7, 3 ], stallShare: 0.9, warn: 0.5, energy: 5 },
 };
 // A stall's over once it's this much faster than its stall speed.
 const RECOVER = 1.2;
@@ -25,6 +26,8 @@ export const DASH = { window: 0.3, boost: 0.4, time: 0.4, cooldown: 1, flick: 0.
 // Worker's check (challenge-rules.js's fastestFor) allows this share of it. Measured in
 // test-drive-plane.mjs ("fastest real run is accepted") with a margin.
 export const HOOP_HEADROOM = 1.3;
+// A hoop run's plane may fall to this share of its least speed, from a climb's cost (and stall).
+export const COURSE_FLOOR = 0.7;
 
 // Free flight's climb and dive (m/s) at `height` m: today's (plane.js's CLIMB: 6 m/s, plus 0.12 of the
 // height, at most 250) times CLIMB_SHARE, at most CLIMB_MOST; eased in at CLIMB_EASE (1/s).

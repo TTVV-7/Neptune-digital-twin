@@ -15,7 +15,8 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Driver } from '../src/drive.js';
-import { COURSE_KMH, COURSE_MODE, DROP, PARACHUTE, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeTopSpeed } from '../src/plane.js';
+import { COURSE_KMH, COURSE_MODE, DROP, PARACHUTE, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
+import { COURSE_FLOOR, FLIGHT, HOOP_HEADROOM } from '../src/plane-flight.js';
 import { COURSE, COURSES, COURSE_FASTEST, HOOP_WORLDS, fastestFor } from '../src/drive-app/challenge-rules.js';
 import { HEIGHTS, LOOP, PLANE_POINTS, PLANE_TRICKS, TURN_TOL, loopGate, loopOffset, noseAngle, planeTricksOf } from '../src/plane-tricks.js';
 import { TRICK } from '../worker/drive/scores.js';
@@ -614,7 +615,7 @@ describe( 'course mode (a hoop run)', () => {
 
 	} );
 
-	test( 'a dive is speed and a climb costs it; never past the boost\'s top, never under its least', () => {
+	test( 'a dive is speed and a climb costs it; never past HOOP_HEADROOM of the boost\'s top, never under COURSE_FLOOR of its least', () => {
 
 		const dive = course( { up: 550 } );
 		let top = 0;
@@ -624,7 +625,7 @@ describe( 'course mode (a hoop run)', () => {
 
 		} } );
 		assert.ok( top > COURSE_MODE.cruise + 20, `${ top }` );
-		assert.ok( top <= COURSE_MODE.boost );
+		assert.ok( top <= COURSE_MODE.boost * HOOP_HEADROOM );
 		const climb = course( { up: 20 } );
 		let low = Infinity;
 		hold( climb, [ 'Space' ], 6, { each: () => {
@@ -633,7 +634,7 @@ describe( 'course mode (a hoop run)', () => {
 
 		} } );
 		assert.ok( low < COURSE_MODE.cruise - 20, `${ low }` );
-		assert.ok( low >= COURSE_MODE.least );
+		assert.ok( low >= COURSE_MODE.least * COURSE_FLOOR - 1e-9 );
 		// Never over its ceiling.
 		assert.ok( over( climb ) <= COURSE_MODE.ceiling + 1 );
 
@@ -741,6 +742,161 @@ describe( 'Wind (live weather)', () => {
 		const r = flying( rig( { y: 300, speed: 20, heading: 0 } ) );
 		r.plane.move( 1 );
 		assert.ok( Math.abs( r.d.east ) < 1e-9 && Math.abs( r.d.north - 20 ) < 1e-6 );
+
+	} );
+
+} );
+
+describe( 'Handling (momentum, energy, stall, climb, stick, dash)', () => {
+
+	const flight = { FLIGHT };
+	const angle = ( a, b ) => Math.abs( ( ( a - b ) % 360 + 540 ) % 360 - 180 );
+	// Flying from `y` m over flat ground at `speed` m/s, heading north.
+	const up = ( { y = 120, speed = 60, launch = true } = {} ) => {
+
+		const r = flying( rig( { y, speed, heading: 0 } ) );
+		r.d.launch = launch;
+		r.d.course = 0;
+		return r;
+
+	};
+	// `seconds` of flying with `keys` held (and `each` called every frame).
+	const fly = ( r, seconds, keys = [], each = null ) => {
+
+		r.d.keys = new Set( keys );
+		return run( r, seconds, { each } );
+
+	};
+
+	test( 'hands off: level and straight', () => {
+
+		const r = up();
+		fly( r, 10 );
+		assert.ok( angle( r.d.heading, 0 ) < 0.5 && angle( r.d.course, r.d.heading ) < 0.5, JSON.stringify( [ r.d.heading, r.d.course ] ) );
+		assert.ok( Math.abs( r.plane.vy ) < 0.5 );
+		assert.equal( r.plane.stalled, false );
+
+	} );
+
+	test( 'a hard turn slides wide, and settles once let go', () => {
+
+		const r = up( { speed: 150, y: 400 } );
+		fly( r, 1, [ 'KeyD' ] );
+		assert.ok( angle( r.d.heading, r.d.course ) > 5, JSON.stringify( [ r.d.heading, r.d.course ] ) );
+		fly( r, 2 );
+		assert.ok( angle( r.d.heading, r.d.course ) < 1 );
+
+	} );
+
+	test( 'it travels the way it\'s going, not the way it points', () => {
+
+		const r = up( { speed: 100, y: 400 } );
+		r.d.heading = 90;
+		r.d.course = 0;
+		r.plane.move( 0.1 );
+		assert.ok( Math.abs( r.d.north - 10 ) < 1e-6 && Math.abs( r.d.east ) < 1e-6, JSON.stringify( [ r.d.east, r.d.north ] ) );
+
+	} );
+
+	test( 'a cruise climb doesn\'t stall', () => {
+
+		const r = up( { speed: 120, y: 200 } );
+		fly( r, 10, [ 'Space', 'KeyW' ] );
+		assert.equal( r.plane.stalled, false );
+		assert.ok( r.d.speed > flight.FLIGHT.free.stall );
+
+	} );
+
+	test( 'slow and climbing stalls: a warning, then the nose drops', () => {
+
+		const r = up( { speed: 10, y: 300 } );
+		const { flashes } = r;
+		fly( r, 1, [ 'Space' ] );
+		assert.equal( r.plane.stalled, true );
+		assert.ok( flashes.some( text => /Stall/.test( text ) ), JSON.stringify( flashes ) );
+		assert.ok( r.plane.vy < 0 );
+
+	} );
+
+	test( 'climbing costs speed, diving gives it', () => {
+
+		const climb = up( { speed: 80, y: 300 } );
+		fly( climb, 3, [ 'Space' ] );
+		const dive = up( { speed: 80, y: 600 } );
+		fly( dive, 3, [ 'ShiftLeft' ] );
+		assert.ok( climb.d.speed < 80 && dive.d.speed > climb.d.speed, JSON.stringify( [ climb.d.speed, dive.d.speed ] ) );
+
+	} );
+
+	test( 'quicker climb near the ground', () => {
+
+		const r = up( { speed: 120, y: 30 } );
+		const from = r.d.y;
+		fly( r, 1, [ 'Space', 'KeyW' ] );
+		// Today's: eased in at 2.5/s toward planeClimbRate, at most its rate at the top reached.
+		const before = planeClimbRate( 30 + 40 ) * 1;
+		assert.ok( r.d.y - from >= 3 * before * 0.5, `${ r.d.y - from } m` );
+
+	} );
+
+	test( 'the stick steers and climbs by its share', () => {
+
+		const half = up( { speed: 100, y: 300 } );
+		half.d.stick = { x: 0.5, y: 0 };
+		fly( half, 1 );
+		const full = up( { speed: 100, y: 300 } );
+		fly( full, 1, [ 'KeyD' ] );
+		assert.ok( half.d.heading > 0.3 * full.d.heading && half.d.heading < 0.7 * full.d.heading, JSON.stringify( [ half.d.heading, full.d.heading ] ) );
+		const climb = up( { speed: 100, y: 300 } );
+		climb.d.stick = { x: 0, y: 1 };
+		const from = climb.d.y;
+		fly( climb, 1 );
+		assert.ok( climb.d.y > from + 5 );
+
+	} );
+
+	// Taps of `key` at the frames `at` (s), over `seconds`.
+	const taps = ( r, key, at, seconds ) => {
+
+		let t = 0;
+		run( r, seconds, { each: () => {
+
+			t += DT;
+			const down = at.some( a => t >= a && t < a + 0.05 );
+			if ( down ) r.d.keys.add( key );
+			else r.d.keys.delete( key );
+
+		} } );
+
+	};
+
+	test( 'a double-tapped arrow dashes, and counts in a pass', () => {
+
+		const plain = up( { speed: 60, y: 300 } );
+		taps( plain, 'ArrowLeft', [], 1 );
+		const r = up( { speed: 60, y: 300 } );
+		let most = 0;
+		const watch = r.plane.update.bind( r.plane );
+		r.plane.update = dt => {
+
+			watch( dt );
+			most = Math.max( most, r.d.air?.dashes ?? 0 );
+
+		};
+		taps( r, 'ArrowLeft', [ 0.05, 0.2 ], 1 );
+		// Left of north is west: east goes down.
+		assert.ok( plain.d.east - r.d.east > 1, JSON.stringify( [ plain.d.east, r.d.east ] ) );
+		assert.equal( most, 1, 'counted in the pass while it was open' );
+
+	} );
+
+	test( 'A/D never dash', () => {
+
+		const plain = up( { speed: 60, y: 300 } );
+		taps( plain, 'KeyA', [ 0.05 ], 1 );
+		const r = up( { speed: 60, y: 300 } );
+		taps( r, 'KeyA', [ 0.05, 0.2 ], 1 );
+		assert.ok( ! r.d.air?.dashes );
 
 	} );
 
