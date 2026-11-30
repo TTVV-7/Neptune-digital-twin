@@ -797,12 +797,12 @@ export const SETS = [
 	},
 	{
 		id: 'set-site-restoration-planting',
-		name: 'Site restoration planting (live oak, plane tree, shrub bed, B&B trees, hydroseeder, erosion blanket)',
+		name: 'Site restoration planting (live oak, street tree, shrub bed, B&B trees, hydroseeder, erosion blanket)',
 		keywords: 'site restoration planting landscaping replanting revegetation trees shrubs hydroseeding hydroseeder erosion blanket slope final stabilization closeout',
 		members: [
-			// The kept and planted trees at the back: the spreading live oak on the left, a plane tree on the right.
+			// The kept and planted trees at the back: the spreading live oak on the left, an autumn street tree on the right.
 			{ item: 'tree-live-oak-12m', right: - 12, forward: - 12, turn: 0 },
-			{ item: 'tree-london-plane-14m', right: 8, forward: - 10, turn: 0 },
+			{ item: 'tree-street-autumn-14m', right: 8, forward: - 10, turn: 0 },
 			// The new planting bed in the middle: hydrangeas and a round shrub, grasses along its front edge.
 			{ item: 'shrub-hydrangea-flowering', right: - 2, forward: - 1, turn: 0 },
 			{ item: 'shrub-hydrangea-flowering', right: 0, forward: - 1.6, turn: 40 },
