@@ -80,8 +80,9 @@ built around never paying for it unless they choose to.
   then calls OpenWeather, maps the answer, stores it and returns it. A failed call is stored as "no
   weather" for 5 minutes, so an outage isn't hammered.
 - Cap reached or no key: `204`.
-- Answer: `{ kind, temp, text, wind, cloud, visibility, until }`.
+- Answer: `{ kind, strength, temp, text, wind, windFrom, cloud, visibility, until }`.
   - `kind` is one of `clear`, `clouds`, `fog`, `rain`, `snow`, `storm`.
+  - `strength` is `light`, `moderate` or `heavy` (from the code), `windFrom` is degrees (`wind.deg`).
   - `temp` is °C, `text` is OpenWeather's short description ("light rain"), `wind` is m/s,
     `cloud` is 0–1, `visibility` is m.
   - `until` is when to ask again (ms).
@@ -99,9 +100,15 @@ built around never paying for it unless they choose to.
   - **Strengths:** rain and snow each come light, moderate or heavy (from OpenWeather's code).
     Each step brings more drops or flakes, closer fog and darker light.
   - **Snowflakes:** a six-armed flake sprite with a soft glow, in three sizes, drifting.
-  - **Water droplets:** rain streaks in the air, plus drops beading on the screen as if on a
-    lens. The drops are few in light rain and many in heavy rain, and none while it's a plane in
-    the clouds above.
+  - **Rain** (the owner picked version B of the mock-up's third round): bold thin streaks, a darker
+    wet road with small faint splash rings near the car, and small drops on the screen running
+    down in thin trails, in moderate and heavy rain only. No large round "bubble" drops: the
+    owner rejected those.
+  - **Wind** (look only): rain and snow slant and drift with the real wind's speed and direction,
+    relative to the camera. Snow blows sideways in swirls in strong wind. Above 10 m/s the slant
+    comes and goes in gusts. Clouds drift at a speed matched to the wind. The chip adds the wind
+    when it's strong (≥ 8 m/s), e.g. "11°C · Heavy rain · 45 km/h wind". Wind never pushes the car
+    or the plane: that could come with the plane piece later.
   - **Cloud skies:** a dome of procedural clouds instead of a flat colour. Coverage follows
     OpenWeather's cloud %, from broken clouds to full overcast, and storms get dark clouds.
     Lightning brightens the whole sky and the light for a moment.
