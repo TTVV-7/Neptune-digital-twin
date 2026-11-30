@@ -5,7 +5,9 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { PLAN_ZOOM, gridLabel, gridLines, gridSteps, groundToScreen, lengthLabel, niceStep, orthoFrame, scaleBar, screenToGround, zoomAbout } from '../src/plan-grid.js';
+import { setFromView, worldPerPixel } from '../src/view-ray.js';
 
 const near = ( a, b, within, message ) => assert.ok( Math.abs( a - b ) <= within, `${ message ?? '' } ${ a } is not within ${ within } of ${ b }` );
 
@@ -126,5 +128,54 @@ test( 'zoomAbout: the point under the cursor stays under it, and the limits hold
 	near( ndc.y, was.y, 1e-12 );
 	// Out past the farthest: it stops there.
 	assert.equal( zoomAbout( { east: 0, north: 0, halfHeight: 4000 }, { east: 0, north: 0 }, 4 ).halfHeight, PLAN_ZOOM.max );
+
+} );
+
+test( 'setFromView: straight down from the point on screen in plan view, as before otherwise', () => {
+
+	// The one PerspectiveCamera, given an orthographic projection by hand as plan-view.js does:
+	// looking straight down, north (+z) up on screen and east (-x) to the right.
+	const camera = new PerspectiveCamera( 70, 1.6, 0.1, 60000 );
+	camera.position.set( - 30, 200, 12 );
+	camera.rotation.set( - Math.PI / 2, Math.PI, 0, 'YXZ' );
+	camera.updateMatrixWorld();
+	const view = { east: 30, north: 12, halfHeight: 25 };
+	const aspect = 1.6;
+	const halfWidth = view.halfHeight * aspect;
+	camera.projectionMatrix.makeOrthographic( - halfWidth, halfWidth, view.halfHeight, - view.halfHeight, 1, 3200 );
+	camera.projectionMatrixInverse.copy( camera.projectionMatrix ).invert();
+	camera.userData.plan = { halfHeight: view.halfHeight };
+	const frame = orthoFrame( { ...view, aspect } );
+	const raycaster = new Raycaster();
+	for ( const [ x, y ] of [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ], [ 0.25, - 0.5 ] ] ) {
+
+		setFromView( raycaster, new Vector2( x, y ), camera );
+		const { origin, direction } = raycaster.ray;
+		assert.deepEqual( direction.toArray(), [ 0, - 1, 0 ] );
+		const ground = screenToGround( view, aspect, x, y );
+		near( - origin.x, ground.east, 1e-9, 'east' );
+		near( origin.z, ground.north, 1e-9, 'north' );
+		near( origin.y, 199, 1e-9, 'at the near plane' );
+		if ( Math.abs( x ) === 1 ) near( - origin.x, x < 0 ? frame.left : frame.right, 1e-9 );
+		if ( Math.abs( y ) === 1 ) near( origin.z, y < 0 ? frame.bottom : frame.top, 1e-9 );
+		assert.equal( raycaster.camera, camera );
+
+	}
+
+	assert.equal( worldPerPixel( camera, new Vector3( 5, 0, 5 ), 800 ), 2 * 25 / 800 );
+
+	// Not in plan view: exactly setFromCamera's ray, and the perspective formula.
+	const plain = new PerspectiveCamera( 70, 1.6, 0.1, 60000 );
+	plain.position.set( 3, 40, - 7 );
+	plain.rotation.set( - 0.6, 0.4, 0, 'YXZ' );
+	plain.updateMatrixWorld();
+	plain.updateProjectionMatrix();
+	const ndc = new Vector2( 0.3, - 0.2 );
+	const ours = setFromView( new Raycaster(), ndc, plain ).ray;
+	const theirs = new Raycaster();
+	theirs.setFromCamera( ndc, plain );
+	assert.ok( ours.origin.equals( theirs.ray.origin ) && ours.direction.equals( theirs.ray.direction ) );
+	const point = new Vector3( 10, 0, 4 );
+	near( worldPerPixel( plain, point, 800 ), 2 * plain.position.distanceTo( point ) * Math.tan( 35 * Math.PI / 180 ) / 800, 1e-12 );
 
 } );

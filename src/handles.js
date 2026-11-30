@@ -5,7 +5,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { getKind, kindParams, resizeShape } from './kinds.js';
 import { headingToYaw } from './geo.js';
-import { setFromView } from './view-ray.js';
+import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 
 // On-map handles for the selected item (sidebar.js): a ring round its footprint with a knob in
 // front of it to turn it, and for areas (kinds with `resize`, see kinds.js) squares on the corners
@@ -826,8 +826,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	// Metres across one pixel of the screen at `point`.
 	function worldPerPixel( point ) {
 
-		const distance = camera.position.distanceTo( point );
-		return 2 * distance * Math.tan( camera.fov * DEG / 2 ) / camera.zoom / ( canvas.clientHeight || 1 );
+		return metresPerPixel( camera, point, canvas.clientHeight );
 
 	}
 

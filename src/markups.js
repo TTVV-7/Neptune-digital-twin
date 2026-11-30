@@ -6,7 +6,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { registerKind } from './kinds.js';
 import { localToEnu } from './geo.js';
 import { passesHitFilters } from './walk.js';
-import { setFromView } from './view-ray.js';
+import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 
 // Site markups, as on a marked-up drawing (Bluebeam Revu, SketchUp): dimensions, arrows and notes
 // drawn over the site in build mode. Each is a placed kind (kinds.js), so it's saved with the
@@ -941,8 +941,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 	// Metres a pixel covers at a point in the scene.
 	function worldPerPixel( point ) {
 
-		const distance = camera.position.distanceTo( point );
-		return 2 * distance * Math.tan( camera.fov * Math.PI / 360 ) / camera.zoom / ( canvas.clientHeight || 1 );
+		return metresPerPixel( camera, point, canvas.clientHeight );
 
 	}
 
