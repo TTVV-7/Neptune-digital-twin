@@ -69,7 +69,10 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 	const weatherBox = pause.querySelector( '.weather-toggle' );
 	const effectsBox = pause.querySelector( '.weather-effects-toggle' );
 	const star = pause.querySelector( '.weather-star' );
-	const allowed = () => !! ( TEST?.supporter || supporter?.me?.supporter || supporter?.me?.admin );
+	// Asked for whenever someone's signed in: the Worker says who has it (a supporter, or the owner,
+	// whom /api/me doesn't name), and answers anyone else with nothing. Its ⭐ shows without the pass.
+	const allowed = () => !! ( TEST?.supporter || supporter?.me?.supporter || supporter?.me?.signedIn );
+	const hasPass = () => !! ( TEST?.supporter || supporter?.me?.supporter );
 	const settings = { weather: read( STORAGE.weather ) !== 'off', effects: read( STORAGE.effects ) !== 'off' };
 	weatherBox.checked = settings.weather;
 	effectsBox.checked = settings.effects;
@@ -146,7 +149,7 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		if ( target ) look = blend( look ?? target, target, Math.min( 1, dt * 3 / EASE ) );
 		chip.textContent = on && answer ? chipOf( answer ) : '';
 		chip.hidden = ! chip.textContent;
-		star.hidden = allowed();
+		star.hidden = hasPass();
 		// (A test's seam stands in for a challenge's run on the dev server, where none loads.)
 		driver.wind = on && answer && settings.effects && ! challengeRunning() && ! TEST?.challenge ? windOf( answer, time ) : null;
 		// Switched off, off the Earth, out of the drive, or none to be had: all of it at once.

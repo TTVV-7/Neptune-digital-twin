@@ -2519,6 +2519,48 @@ site's `asOf`). Vesta and Ceres have no hardware: nothing has landed on either (
 and is still in orbit round Ceres). `scripts/preview-hardware.mjs <folder> [model:distance,height,turn]`
 photographs any model or site on a lunar surface (`scripts/preview-hardware.html`) to judge it.
 
+## Live weather
+
+On the Earth, Supporter Pass holders (and the owner) see the weather that's really where they're
+driving, now (design: `docs/superpowers/specs/2026-11-30-live-weather-design.md`). Others keep the
+clear day, and the pause menu's "Live weather" switch shows a ⭐ that opens the pass's sheet.
+
+- **What it looks like** (`src/drive-app/weather-rules.js` says, `src/drive-app/weather.js` draws):
+  - **Sky:** a dome of clouds over the sky, as covered as OpenWeather says.
+  - **Fog:** never nearer than 250 m.
+  - **Light:** the sun's and the sky's light dimmed under cloud.
+  - **Rain** in light, moderate or heavy: thin streaks slanted by the wind, small splash rings on
+    the road near the car, and in moderate and heavy rain small drops running down the screen.
+  - **Snow** in three strengths: six-armed flakes in three sizes, drifting.
+  - **Storms:** lightning flashes.
+  - **Chip:** under the place's name, e.g. "11°C · Moderate rain · 45 km/h wind" (the wind only
+    when it's 8 m/s or more).
+  - **Changes:** one look eases into the next over 5 s. Switching off or leaving the Earth takes it
+    all away at once, and it fades out climbing over 2 km.
+  - **Phones:** particles are the effects' detail's share, halved for those asking for less motion.
+- **Wind in the air** (the pause menu's "Weather effects", on by default, only with Live weather
+  on):
+  - A jump is carried along by 0.3 of the wind (`drive.js`'s `move`), and the plane by 0.7
+    (`plane.js`'s `move`).
+  - So the plane drifts, and goes slower over the ground into a headwind.
+  - Above 10 m/s it gusts.
+  - It's horizontal only, so air time and trick turns, and the scores, stay fair.
+  - Nothing on the ground, and never in a challenge's run.
+- **Where it comes from:** `GET /api/weather?lat=&lon=` (`worker/drive/weather.js`).
+  - **Source:** OpenWeather's free Current Weather API, which is never billed.
+  - **Sharing:** each 0.25° cell (about 25 km) is looked up at most every 15 minutes and shared by
+    everyone in it (D1's `weather_cells`). A failed lookup is remembered as none for 5 minutes.
+  - **Caps:** at most `WEATHER_DAILY_CAP` (1,000) uncached lookups a UTC day from everyone, and
+    `WEATHER_PER_ACCOUNT` (100) from one account, counted before OpenWeather is asked.
+  - **Who:** only a signed-in supporter or the owner gets an answer. Anyone else, and every failure,
+    gets 204, which is no weather and never an error. The page asks only while someone's signed in.
+- **Setup, once:** `npx wrangler secret put OPENWEATHER_API_KEY --config wrangler.drive.jsonc`, then
+  paste the key from the OpenWeather account. Unset, there's simply no weather.
+
+Tested by `npm run test:drive-weather` (the Worker over an in-memory D1 with OpenWeather stubbed, and
+the page's rules), `npm run test:drive-surface` and `npm run test:drive-plane` (the wind's push), and
+`npm run test:drive-weather-ui` (the page, /api/weather answered by the test).
+
 ## Driving on the far worlds
 
 The Moon, Mars, Vesta and Ceres drive on loose dust, not the Earth's roads (design:
@@ -3938,7 +3980,8 @@ Every Garage look at once (the 41 on the track and the 47 that are the pass's al
 and 13 work vehicles on the track, five work vehicles of its own (the fire engine, ambulance, school
 bus, semi truck and big excavator) and its own eleven rides, **+50% XP**; and still a ⭐ and 30 Earth drives a day
 ([below](#supporter-pass-buying-it)). Levels' own rewards (titles, badges, the level-only colours)
-come with levels for everyone, supporters too. The ×1.5 is the Worker's: it looks up the pass of the
+come with levels for everyone, supporters too. On the Earth the pass also brings [live weather](#live-weather): the real sky,
+rain, snow, fog and wind where you're driving. The ×1.5 is the Worker's: it looks up the pass of the
 account the player is linked to, never anything the page says.
 
 A supporter has the track's 41 pass looks and its six cars already, so for them those levels bring
