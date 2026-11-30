@@ -1,6 +1,8 @@
 import GUI from 'lil-gui';
 import { isTyping } from './walk.js';
-import { getKind } from './kinds.js';
+import { getKind, kindParams } from './kinds.js';
+import { MIN_POINTS } from './polygon.js';
+import { ERRORS, edgeLength, insertPoint, interiorAngle, movePoint, ownToSite, recentre, removePoint, setEdgeLength, setInteriorAngle, siteToOwn } from './polygon-edit.js';
 import { savePlacement } from './placements.js';
 import { removeShared, saveShared } from './shared-items.js';
 
@@ -20,6 +22,14 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 	let changeParams = ( entry, patch ) => models.setParams( entry, patch );
 	// How its Locked tick box locks or unlocks: set by the sidebar to make it a step to undo.
 	let lockEntry = ( entry, on ) => models.setLocked( entry, on );
+	// How the points table moves an item and changes its params together ({ east, north, params }):
+	// set by the sidebar to make it a step to undo, labelled.
+	let changePlacement = ( entry, { east, north, params } ) => {
+
+		Object.assign( entry.state, { east, north } );
+		models.setParams( entry, params );
+
+	};
 	gui.hide();
 
 	const empty = gui.add( { hint: 'Drop a .glb file on the page' }, 'hint' ).name( 'No models yet' ).disable();
@@ -150,6 +160,34 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 
 	}
 
+	// Points from the points table (polygon-edit.js: { points } or { error }) made the entry's, its
+	// middle kept in the middle of them as its handles keep it, as one step labelled `label`: true.
+	// Refused (edges crossing), the reason is the cell's title and it's marked: false.
+	function editPoints( entry, result, label, cell ) {
+
+		const kind = getKind( entry.kind );
+		let next = null;
+		if ( result.points ) {
+
+			const { points, east, north } = recentre( result.points, entry.state );
+			next = { east, north, params: kindParams( kind, kind.resize.withPoints( entry.params, points, { moved: - 1 } ) ) };
+			if ( kind.resize.valid && ! kind.resize.valid( next.params ) ) next = null;
+
+		}
+
+		if ( ! next ) {
+
+			cell.title = result.error ?? ERRORS.cross;
+			cell.classList.add( 'refused' );
+			return false;
+
+		}
+
+		changePlacement( entry, next, `${ label }: ${ entry.state.name }` );
+		return true;
+
+	}
+
 	// A kind's fields, size first, then its read-only figures and its buttons.
 	function addKindControllers( entry, kind, folder ) {
 
@@ -192,6 +230,16 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		for ( const field of fields ) {
 
 			const parent = parentOf( field );
+			// A table of an outline's points (type 'points'), in a folder of its own.
+			if ( field.type === 'points' ) {
+
+				const table = pointsTable( entry, parent, labelOf( field, entry ), ( result, label, cell ) => editPoints( entry, result, label, cell ) );
+				if ( parent === folder ) inSection( table.folder, sectionOf( field ) );
+				made.push( [ field, table ] );
+				continue;
+
+			}
+
 			let object = params;
 			let property = field.key;
 			if ( field.get ) {
@@ -240,6 +288,8 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 			for ( const [ field, controller ] of made ) {
 
 				if ( field.when ) controller.show( !! field.when( entry.params, entry ) );
+				// A points table follows the points.
+				controller.follow?.();
 				if ( typeof field.label === 'function' ) {
 
 					const name = labelOf( field, entry );
@@ -351,6 +401,14 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 
 		}
 
+		// Points tables aren't controllers.
+		for ( const table of folder.domElement.querySelectorAll( '.points-table' ) ) {
+
+			table.inert = entry.locked;
+			table.classList.toggle( 'locked-field', entry.locked );
+
+		}
+
 	}
 
 	// Open just this entry's settings, and show the panel unless asked not to, scrolled to them
@@ -431,7 +489,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 
 			// The first one's values to start with; a change sets that one value on every one of them.
 			const params = { ...entries[ 0 ].params };
-			for ( const field of kind.fields.filter( f => ! f.get && ! f.patch && ! f.group && f.type !== 'text' && f.type !== 'color' ) ) {
+			for ( const field of kind.fields.filter( f => ! f.get && ! f.patch && ! f.group && f.type !== 'text' && f.type !== 'color' && f.type !== 'points' ) ) {
 
 				if ( field.when && ! entries.every( e => field.when( e.params, e ) ) ) continue;
 				const controller = field.options ? folder.add( params, field.key, field.options ) : folder.add( params, field.key );
@@ -502,6 +560,188 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		set onLock( fn ) {
 
 			lockEntry = fn;
+
+		},
+		// How the points table changes an item: ( entry, { east, north, params }, label ) (sidebar.js).
+		set onChangePlacement( fn ) {
+
+			changePlacement = fn;
+
+		},
+	};
+
+}
+
+// --- an outline's points -----------------------------------------------------------------------
+
+// A table of an outline's points (a pit's or a flatten area's drawn by its points), in a sub-folder
+// of `parent` titled `title`: a row for each point, its number, east and north (metres from the
+// site point, as markups and view_site give them), the length of the edge from it to the next,
+// the angle inside the outline at it, and buttons to add a point halfway along that edge and take
+// it out. Each value can be typed over; Enter (or leaving it) sets it through `edit( result,
+// label, cell )` with what polygon-edit.js made of it, as one step. Rebuilt when the number of
+// points changes; its values follow the item's (not the cell being typed in). Returns what the
+// panel shows, hides and refreshes it by: { folder, show( on ), follow() }.
+function pointsTable( entry, parent, title, edit ) {
+
+	const folder = parent.addFolder( title );
+	folder.domElement.classList.add( 'points-folder' );
+	const table = document.createElement( 'table' );
+	table.className = 'points-table';
+	// Why the last value typed in wasn't taken, under the table, until something else is typed.
+	const note = document.createElement( 'div' );
+	note.className = 'points-note';
+	note.hidden = true;
+	folder.$children.append( table, note );
+	const kind = getKind( entry.kind );
+	const pointsOf = () => kind.resize.points( entry.params ) ?? [];
+	// What each cell shows, and what typing in it does.
+	const columns = [
+		{ key: 'east', head: 'E', title: 'East (m from the site point)', value: ( list, i ) => ownToSite( entry.state, list[ i ] )[ 0 ].toFixed( 2 ), set: ( list, i, v ) => movePoint( list, i, siteToOwn( entry.state, [ v, ownToSite( entry.state, list[ i ] )[ 1 ] ] ) ), label: i => `point ${ i + 1 } east` },
+		{ key: 'north', head: 'N', title: 'North (m from the site point)', value: ( list, i ) => ownToSite( entry.state, list[ i ] )[ 1 ].toFixed( 2 ), set: ( list, i, v ) => movePoint( list, i, siteToOwn( entry.state, [ ownToSite( entry.state, list[ i ] )[ 0 ], v ] ) ), label: i => `point ${ i + 1 } north` },
+		{ key: 'length', head: 'edge', title: 'The edge from this point to the next (m): its end point moves along it', value: ( list, i ) => edgeLength( list, i ).toFixed( 2 ), set: ( list, i, v ) => setEdgeLength( list, i, v ), label: i => `edge ${ i + 1 } length` },
+		{ key: 'angle', head: '°', title: 'The angle inside the outline at this point: the next point turns about it', value: ( list, i ) => interiorAngle( list, i ).toFixed( 1 ), set: ( list, i, v ) => setInteriorAngle( list, i, v ), label: i => `point ${ i + 1 } angle` },
+	];
+	let count = - 1;
+	let cells = [];
+
+	const build = list => {
+
+		count = list.length;
+		table.replaceChildren();
+		// The columns' widths (of the panel's): coordinates are the widest.
+		const widths = [ 5, 21, 21, 18, 19, 8, 8 ];
+		table.append( Object.assign( document.createElement( 'colgroup' ), { innerHTML: widths.map( w => `<col style="width: ${ w }%">` ).join( '' ) } ) );
+		const head = table.createTHead().insertRow();
+		for ( const text of [ '#', ...columns.map( c => c.head ), '', '' ] ) {
+
+			const th = document.createElement( 'th' );
+			th.textContent = text;
+			head.append( th );
+
+		}
+
+		const body = table.createTBody();
+		cells = list.map( ( _, i ) => {
+
+			const row = body.insertRow();
+			row.insertCell().textContent = String( i + 1 );
+			const inputs = columns.map( column => {
+
+				const input = document.createElement( 'input' );
+				input.inputMode = 'decimal';
+				input.dataset.key = column.key;
+				input.title = column.title;
+				input.setAttribute( 'aria-label', `${ column.label( i ) }` );
+				const set = () => {
+
+					note.hidden = true;
+					const value = parseFloat( input.value.trim().replace( ',', '.' ) );
+					const now = pointsOf();
+					if ( input.value === column.value( now, i ) ) return;
+					// Taken, it's let go, so it follows the item again (an undo, a handle).
+					if ( ! edit( Number.isFinite( value ) ? column.set( now, i, value ) : { error: ERRORS.number }, column.label( i ), input ) ) return refused( input );
+					input.blur();
+					follow( true );
+
+				};
+				input.addEventListener( 'change', set );
+				input.addEventListener( 'keydown', e => {
+
+					if ( e.key === 'Escape' ) {
+
+						input.value = column.value( pointsOf(), i );
+						input.blur();
+
+					}
+
+				} );
+				input.addEventListener( 'input', () => {
+
+					input.classList.remove( 'refused' );
+					input.title = column.title;
+					note.hidden = true;
+
+				} );
+				input.addEventListener( 'blur', () => {
+
+					// A refused value is put back as it is.
+					if ( input.classList.contains( 'refused' ) ) {
+
+						input.classList.remove( 'refused' );
+						input.title = column.title;
+						input.value = column.value( pointsOf(), i );
+						note.hidden = true;
+
+					}
+
+				} );
+				row.insertCell().append( input );
+				return input;
+
+			} );
+			const button = ( text, name, title, run ) => {
+
+				const b = document.createElement( 'button' );
+				b.type = 'button';
+				b.className = `points-${ name }`;
+				b.textContent = text;
+				b.title = title;
+				b.addEventListener( 'click', run );
+				row.insertCell().append( b );
+				return b;
+
+			};
+			button( '+', 'insert', `Add a point halfway along edge ${ i + 1 }`, () => edit( insertPoint( pointsOf(), i ), 'insert point', inputs[ 2 ] ) ? follow( true ) : refused( inputs[ 2 ] ) );
+			const remove = button( '×', 'remove', `Take point ${ i + 1 } out`, () => edit( removePoint( pointsOf(), i ), `delete point ${ i + 1 }`, inputs[ 0 ] ) ? follow( true ) : refused( inputs[ 0 ] ) );
+			return { inputs, remove };
+
+		} );
+
+	};
+
+	// The reason a cell was marked with, said under the table.
+	const refused = input => {
+
+		note.textContent = input.title;
+		note.hidden = false;
+
+	};
+
+	// The values as the item has them now; rebuilt for another number of points.
+	const follow = ( force = false ) => {
+
+		const list = pointsOf();
+		if ( list.length !== count ) build( list );
+		cells.forEach( ( { inputs, remove }, i ) => {
+
+			inputs.forEach( ( input, k ) => {
+
+				if ( ! force && document.activeElement === input ) return;
+				if ( input.classList.contains( 'refused' ) ) return;
+				const value = columns[ k ].value( list, i );
+				if ( input.value !== value ) input.value = value;
+
+			} );
+			const few = list.length <= MIN_POINTS;
+			remove.disabled = few;
+			remove.title = few ? ERRORS.few : `Take point ${ i + 1 } out`;
+
+		} );
+
+	};
+
+	return {
+		folder,
+		show( on ) {
+
+			folder.show( on );
+			if ( on ) follow();
+
+		},
+		follow: () => {
+
+			if ( ! folder._hidden ) follow();
 
 		},
 	};

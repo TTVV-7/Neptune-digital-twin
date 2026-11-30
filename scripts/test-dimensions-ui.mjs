@@ -337,6 +337,131 @@ test( 'a flatten area by its points: the same, its points\' heights kept', async
 
 } );
 
+// The selected item's points table in the P panel: its rows' inputs and buttons.
+const table = () => page.locator( '.lil-gui .points-table' ).filter( { visible: true } ).first();
+const cell = ( row, key ) => table().locator( `tbody tr:nth-child( ${ row } ) input[data-key=${ key }]` );
+const rowCount = () => table().locator( 'tbody tr' ).count();
+
+async function typeCell( row, key, value ) {
+
+	const input = cell( row, key );
+	await input.fill( String( value ) );
+	await input.press( 'Enter' );
+	await frames();
+
+}
+
+async function openPanel( i ) {
+
+	await page.evaluate( i => {
+
+		const { panel } = window.twin;
+		panel.focus( window.placed[ i ], true );
+
+	}, i );
+	await table().waitFor( { state: 'visible' } );
+	await table().scrollIntoViewIfNeeded();
+
+}
+
+test( 'the P panel\'s points table: every value typed in as one step, points added and taken out', async () => {
+
+	const i = await placed( 'excavation', { width: 10, length: 10, depth: 2, method: 'slope', points: L }, 200, 30 );
+	await openPanel( i );
+	assert.equal( await rowCount(), 6 );
+	assert.equal( await cell( 2, 'length' ).inputValue(), '4.00' );
+	assert.equal( await cell( 4, 'angle' ).inputValue(), '270.0' );
+	assert.equal( await cell( 1, 'east' ).inputValue(), '195.00' );
+	assert.equal( await cell( 1, 'north' ).inputValue(), '25.00' );
+	await shot( 'table' );
+	const before = await siteOf( i );
+	const figures = async () => ( { top: await readout( i, 'top of the cut' ), floor: await readout( i, 'floor' ), cut: await readout( i, 'cut (bank)' ) } );
+	const was = await figures();
+
+	// Edge 2's length, as on the drawing: one step.
+	const steps = await page.evaluate( () => window.twin.sidebar.history.size.undo );
+	await typeCell( 2, 'length', 7.25 );
+	let now = await siteOf( i );
+	assert.equal( await page.evaluate( p => window.edit.edgeLength( p, 1 ), now.params.points ), 7.25 );
+	samePoints( now.points.filter( ( _, k ) => k !== 2 ), before.points.filter( ( _, k ) => k !== 2 ), 0.005, 'the rest stay' );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.history.size.undo ), steps + 1, 'one step' );
+	assert.match( await page.evaluate( () => window.twin.sidebar.history.undoLabel ), /^edge 2 length/ );
+	const changed = await figures();
+	assert.notEqual( changed.top, was.top, 'the top of the cut follows' );
+	assert.notEqual( changed.floor, was.floor, 'the floor follows' );
+	assert.notEqual( changed.cut, was.cut, 'the cut follows' );
+	assert.equal( await cell( 2, 'length' ).inputValue(), '7.25' );
+	await undo();
+	assert.deepEqual( ( await siteOf( i ) ).params, before.params, 'undone' );
+	assert.equal( await cell( 2, 'length' ).inputValue(), '4.00', 'and the table with it' );
+
+	// Point 3's east.
+	await typeCell( 3, 'east', 204 );
+	now = await siteOf( i );
+	near( now.points[ 2 ][ 0 ], 204, 0.005, 'point 3 east' );
+	near( now.points[ 2 ][ 1 ], before.points[ 2 ][ 1 ], 0.005, 'and its north kept' );
+	samePoints( now.points.filter( ( _, k ) => k !== 2 ), before.points.filter( ( _, k ) => k !== 2 ), 0.005, 'the rest stay' );
+	await undo();
+
+	// One that would cross: marked with the reason, nothing changed.
+	await typeCell( 4, 'north', 24 );
+	assert.equal( await cell( 4, 'north' ).getAttribute( 'title' ), 'The edges would cross' );
+	assert.ok( await cell( 4, 'north' ).evaluate( el => el.classList.contains( 'refused' ) ) );
+	assert.equal( await page.locator( '.lil-gui .points-note' ).filter( { visible: true } ).textContent(), 'The edges would cross', 'said under the table' );
+	await shot( 'table-refused' );
+	assert.deepEqual( ( await siteOf( i ) ).params, before.params, 'nothing changed' );
+	await cell( 4, 'north' ).press( 'Escape' );
+	assert.equal( await cell( 4, 'north' ).inputValue(), '29.00', 'Esc puts it back' );
+
+	// Row 2's +: a point halfway along edge 2.
+	await table().locator( 'tbody tr:nth-child( 2 ) .points-insert' ).click();
+	await frames();
+	assert.equal( await rowCount(), 7 );
+	now = await siteOf( i );
+	samePoints( [ now.points[ 2 ] ], [ [ 205, 27 ] ], 0.005, 'mid-edge' );
+	// Row 5's ×.
+	await table().locator( 'tbody tr:nth-child( 5 ) .points-remove' ).click();
+	await frames();
+	assert.equal( await rowCount(), 6 );
+	await undo();
+	await undo();
+	assert.deepEqual( ( await siteOf( i ) ).params.points, before.params.points, 'both undone' );
+
+	// A triangle's × are greyed out, saying why.
+	const t = await placed( 'excavation', { width: 10, length: 10, depth: 2, method: 'slope', points: [ [ - 5, - 4 ], [ 5, - 4 ], [ 0, 4 ] ] }, 240, 30 );
+	await openPanel( t );
+	assert.equal( await rowCount(), 3 );
+	const remove = table().locator( 'tbody tr:nth-child( 1 ) .points-remove' );
+	assert.ok( await remove.isDisabled() );
+	assert.equal( await remove.getAttribute( 'title' ), 'An outline keeps at least 3 points' );
+	await page.evaluate( () => {
+
+		window.twin.panel.gui.hide();
+		window.twin.sidebar.deselect();
+
+	} );
+
+} );
+
+test( 'the points table for a flatten area by its points', async () => {
+
+	const points = [ [ - 8, - 5, 0.5 ], [ 8, - 5, - 0.25 ], [ 8, 5 ], [ - 8, 5, 1 ] ];
+	const i = await placed( 'flatten-zone', { width: 16, length: 10, surface: 'gravel', grade: 'points', points }, 280, 30 );
+	await openPanel( i );
+	assert.equal( await rowCount(), 4 );
+	await typeCell( 3, 'length', 12 );
+	const now = await siteOf( i );
+	near( now.points[ 3 ][ 0 ] - now.points[ 2 ][ 0 ], - 12, 0.005, 'edge 3' );
+	assert.equal( now.points[ 3 ][ 2 ], 1, 'point 4 keeps its height' );
+	await page.evaluate( () => {
+
+		window.twin.panel.gui.hide();
+		window.twin.sidebar.deselect();
+
+	} );
+
+} );
+
 test( 'no errors on the page', () => {
 
 	assert.deepEqual( errors, [] );

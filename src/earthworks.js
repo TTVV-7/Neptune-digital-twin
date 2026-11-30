@@ -1232,6 +1232,9 @@ const PIT_FIELDS = [
 	// corners. Back to a rectangle, it's the box round them, with the same depth and sides (a pit
 	// that was shored stays cut vertical: its shoring went when it was given points).
 	{ key: 'shape', label: 'shape', options: SHAPES, size: true, undoable: true, get: params => params.points ? 'points' : 'rect', patch: ( value, params ) => value === 'points' ? { points: rectPoints( params ) } : { points: null, ...boxRound( params.points ) } },
+	// Its points by the numbers (placement.js): east and north, each edge's length and each corner's
+	// angle, to type in, and points added mid-edge or taken out.
+	{ key: 'points', label: 'points (E, N from the site point)', type: 'points', size: true, when: isPolygon },
 	{ key: 'width', label: 'width (m)', min: 1, step: 0.5, size: true, when: isRect },
 	{ key: 'length', label: 'length (m)', min: 1, step: 0.5, size: true, when: isRect },
 	{ key: 'depth', label: 'depth (m)', min: 0.1, step: 0.1, size: true },
@@ -1301,7 +1304,7 @@ const PIT_FIELDS = [
 
 // The P panel's headings for the fields (placement.js), in the order they come: the size, how the
 // sides are cut and held (with the soil, which sets the slope), what's round the pit, and the dig.
-const PIT_SECTIONS = { shape: 'Size', width: 'Size', length: 'Size', depth: 'Size', outline: 'Size', groundwater: 'Site', access: 'Site', fence: 'Site', gates: 'Site', stage: 'Dig & sections' };
+const PIT_SECTIONS = { shape: 'Size', points: 'Size', width: 'Size', length: 'Size', depth: 'Size', outline: 'Size', groundwater: 'Site', access: 'Site', fence: 'Site', gates: 'Site', stage: 'Dig & sections' };
 for ( const field of PIT_FIELDS ) field.section = PIT_SECTIONS[ field.key ] ?? 'Sides & shoring';
 
 // The floor, or how deep the sides meet when they do before the floor. Rounded to a micrometre

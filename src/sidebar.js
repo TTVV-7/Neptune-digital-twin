@@ -221,6 +221,16 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	panel.onRemove = entry => toolbar.remove( entry );
 	// Its Locked tick box locks and unlocks as the toolbar's Lock does, as a step to undo.
 	panel.onLock = ( entry, on ) => setLocked( [ entry ], on );
+	// The points table (an outline's points by the numbers) moves it and changes its points as a
+	// step to undo, as its handles do.
+	panel.onChangePlacement = ( entry, { east, north, params }, label ) => {
+
+		const before = [ stateOf( entry ) ];
+		Object.assign( entry.state, { east, north } );
+		models.setParams( entry, params );
+		recordTransform( label, [ entry ], before );
+
+	};
 	const editBar = createEditBar( {
 		toggleBox: () => setBoxMode( ! boxMode ),
 		copy: () => copySelection(),

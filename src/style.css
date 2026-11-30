@@ -353,6 +353,86 @@ html, body {
 	display: none !important;
 }
 
+/* An outline's points by the numbers (placement.js): a row for each point, every value typed over. */
+.lil-gui .points-table {
+	width: calc( 100% - 2 * var( --padding ) );
+	margin: 2px var( --padding ) 4px;
+	border-collapse: collapse;
+	table-layout: fixed;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+.lil-gui .points-note {
+	margin: 0 var( --padding ) 6px;
+	color: #ff9a8f;
+	font-size: 11px;
+}
+
+.lil-gui .points-table th {
+	padding: 2px 2px 3px;
+	color: var( --text-color );
+	font-weight: 600;
+	text-align: center;
+	opacity: 0.7;
+}
+
+.lil-gui .points-table td {
+	padding: 1px;
+	text-align: center;
+}
+
+.lil-gui .points-table td:first-child {
+	opacity: 0.7;
+}
+
+.lil-gui .points-table input {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	height: calc( var( --widget-height ) - 2px );
+	padding: 0 3px;
+	border: 1px solid transparent;
+	border-radius: var( --widget-border-radius );
+	background: var( --widget-color );
+	color: var( --text-color );
+	font: inherit;
+	text-align: right;
+}
+
+.lil-gui .points-table input:focus {
+	border-color: var( --focus-color );
+	outline: none;
+}
+
+/* A value that wasn't taken (the edges would cross): its title says why. */
+.lil-gui .points-table input.refused {
+	border-color: #e5484d;
+	box-shadow: 0 0 0 1px rgba( 229, 72, 77, 0.6 );
+}
+
+.lil-gui .points-table button {
+	width: 100%;
+	height: calc( var( --widget-height ) - 2px );
+	padding: 0;
+	border: none;
+	border-radius: var( --widget-border-radius );
+	background: var( --widget-color );
+	color: var( --text-color );
+	font: inherit;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.lil-gui .points-table button:hover:not( :disabled ) {
+	background: var( --hover-color );
+}
+
+.lil-gui .points-table button:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
 .toast {
 	z-index: 1003;
 	/* Left of the Controls and Show panels when they come down this far, or over them (legend.js). */
