@@ -710,8 +710,9 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 				if ( shapes.floor ) placeRect( floor, shapes.floor, centre.y - params.depth, yaw );
 
-			} else {
+			} else if ( shape === 'rect' ) {
 
+				// (Not round a kind shaped by its points: a pit drawn so has no rectangle to inset.)
 				const inset = 2 * ( params.slope ?? 0 ) * params.depth;
 				const { width, length } = params;
 				if ( width > inset && length > inset ) placeRect( floor, { u0: ( inset - width ) / 2, u1: ( width - inset ) / 2, v0: ( inset - length ) / 2, v1: ( length - inset ) / 2 }, centre.y - params.depth, yaw );
