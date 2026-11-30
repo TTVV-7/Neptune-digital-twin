@@ -4,7 +4,11 @@
 // out with the shared handles; a 1 km trench makes chunks only along its path; hidden, it isn't dug;
 // saved and reloaded the same; the pipe on its invert and its bedding, trench boxes leg by leg, the
 // library's RCP and duct bank laid where they fit; its label; the P panel's fields, levels (a grade
-// typed in, fixed levels), the cover warning, quantities and the spoil pile; the profile card.
+// typed in, fixed levels), the cover warning, quantities and the spoil pile; the profile card. And
+// manholes (src/manholes.js): the Manhole tool, each type in its dug pit, a fixed rim; trench ends
+// snapping to them, taking their inverts and drops, the pipe stopped at the wall; moved, turned and
+// undone, let go, deleted and undone, copied; the overlap counted once; the profile from manhole to
+// manhole; saved and reloaded; and old layouts saved as they were.
 //
 // Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
 // TEST_VITE_PORT picks the port, or TEST_BASE=<url> uses a dev server that's already running
@@ -77,7 +81,7 @@ async function openApp() {
 	await page.waitForFunction( () => window.twin?.sidebar && window.twin.terrain && window.twin.trenches && ! window.twin.layout.loading );
 	await page.evaluate( async () => {
 
-		window.tr = { design: await import( '/src/trench-design.js' ), kinds: await import( '/src/kinds.js' ), boxes: await import( '/src/box-run.js' ) };
+		window.tr = { design: await import( '/src/trench-design.js' ), kinds: await import( '/src/kinds.js' ), boxes: await import( '/src/box-run.js' ), manhole: await import( '/src/manhole-design.js' ) };
 
 	} );
 
@@ -143,21 +147,68 @@ function screenOf( east, north, up = 0 ) {
 
 }
 
-// Places a trench; returns its index in window.placed. Dug at once (no animation).
-async function place( params, east, north, heading = 0 ) {
+// Places a trench (or another kind); returns its index in window.placed. Dug at once (no animation).
+async function place( params, east, north, heading = 0, kind = 'trench' ) {
 
-	return page.evaluate( async ( { params, east, north, heading } ) => {
+	return page.evaluate( async ( { params, east, north, heading, kind } ) => {
 
 		const { models, earthworks, terrain } = window.twin;
-		const entry = await models.load( { kind: 'trench', params, east, north, heading, up: null } );
+		const entry = await models.load( { kind, params, east, north, heading, up: null } );
 		earthworks.anims.delete( entry );
 		terrain.flush();
 		window.placed = [ ...window.placed ?? [], entry ];
 		return window.placed.length - 1;
 
-	}, { params, east, north, heading } );
+	}, { params, east, north, heading, kind } );
 
 }
+
+const manhole = ( params, east, north, heading = 0 ) => place( params, east, north, heading, 'manhole' );
+
+// Where a placed trench's end points are on the site, and its levels.
+function trenchOf( i ) {
+
+	return page.evaluate( i => {
+
+		const entry = window.placed[ i ];
+		const r = entry.state.heading * Math.PI / 180;
+		const ends = [ entry.params.points[ 0 ], entry.params.points.at( - 1 ) ].map( ( [ u, v ] ) => [ entry.state.east + u * Math.cos( r ) + v * Math.sin( r ), entry.state.north - u * Math.sin( r ) + v * Math.cos( r ) ] );
+		const design = window.twin.earthworks.designs.get( entry );
+		return { ends, params: JSON.parse( JSON.stringify( entry.params ) ), levels: design.geom.levels, trim: design.geom.trim };
+
+	}, i );
+
+}
+
+// The world box of what's drawn of placed item i, by mesh name.
+function boxesOf( i, name ) {
+
+	return page.evaluate( ( [ i, name ] ) => {
+
+		const entry = window.placed[ i ];
+		entry.pivot.updateMatrixWorld( true );
+		const box = { min: [ Infinity, Infinity, Infinity ], max: [ - Infinity, - Infinity, - Infinity ] };
+		entry.pivot.traverse( o => {
+
+			if ( ! o.isMesh || ( name && ! o.name.startsWith( name ) ) ) return;
+			o.geometry.computeBoundingBox();
+			const b = o.geometry.boundingBox.clone().applyMatrix4( o.matrixWorld );
+			for ( let k = 0; k < 3; k ++ ) {
+
+				box.min[ k ] = Math.min( box.min[ k ], b.min.getComponent( k ) );
+				box.max[ k ] = Math.max( box.max[ k ], b.max.getComponent( k ) );
+
+			}
+
+		} );
+		return box;
+
+	}, [ i, name ] );
+
+}
+
+// How deep the ground is dug at a point on the site.
+const dugAt = ( east, north ) => page.evaluate( ( [ east, north ] ) => window.twin.terrain.groundAt( - east, north ) - window.twin.terrain.surfaceAt( - east, north ), [ east, north ] );
 
 // Waits for every dig to finish and the terrain to be up to date.
 async function dug() {
@@ -640,7 +691,7 @@ test( 'Profile opens a card with the drawing; Esc closes it', async () => {
 
 	} );
 	assert.equal( card.hidden, false );
-	assert.match( card.title, /^Profile · .*40\.0 m of 8 in PVC$/ );
+	assert.equal( card.title, 'Profile · Trench, 40.0 m of 8 in PVC' );
 	assert.ok( card.ground );
 	assert.equal( card.pipe, 1 );
 	for ( const text of [ 'INV -1.60', 'INV -2.00', '40.0 m @ 1.00 %', 'GRD 0.00' ] ) assert.ok( card.labels.includes( text ), `${ text } in ${ card.labels }` );
@@ -652,6 +703,348 @@ test( 'Profile opens a card with the drawing; Esc closes it', async () => {
 	await shot( 'profile' );
 	await page.keyboard.press( 'Escape' );
 	assert.equal( await page.evaluate( () => document.querySelector( '.profile-card' ).hidden ), true );
+	assert.deepEqual( errors, [] );
+
+} );
+
+// --- manholes ------------------------------------------------------------------------------------
+
+test( 'the Manhole tool: click, and a 1200 mm manhole stands in its dug pit', async () => {
+
+	await fresh();
+	await pose( 1500, 580, 30, 0, - 55 );
+	for ( const east of [ 1495, 1505 ] ) {
+
+		await page.evaluate( () => [ ...document.querySelectorAll( '#library .card.tool' ) ].find( c => c.querySelector( '.name' ).textContent === 'Manhole' ).click() );
+		const s = await screenOf( east, 600 );
+		await page.mouse.click( s.x, s.y );
+		await page.waitForFunction( n => window.twin.models.entries.filter( e => e.kind === 'manhole' ).length === n, east === 1495 ? 1 : 2 );
+
+	}
+
+	await dug();
+	const made = await page.evaluate( () => {
+
+		const list = window.twin.models.entries.filter( e => e.kind === 'manhole' );
+		window.placed = list;
+		const kind = window.tr.kinds.getKind( 'manhole' );
+		return list.map( e => ( { label: e.params.label, name: e.state.name, at: [ e.state.east, e.state.north ], saved: kind.save( e.params ), text: window.twin.earthworks.labels.text( e ), selected: window.twin.sidebar.getSelected() === e } ) );
+
+	} );
+	assert.deepEqual( made.map( m => m.label ), [ 'MH1', 'MH2' ] );
+	assert.deepEqual( made[ 0 ].saved, { type: 'manhole', label: 'MH1', slopeBy: 'soil' } );
+	assert.equal( made[ 0 ].name, 'MH1' );
+	assert.ok( made[ 1 ].selected );
+	const [ e, n ] = made[ 0 ].at;
+	// Its pit's floor 2.75 below the rim, beside the structure (2.4 to the invert, the base and bedding).
+	assert.ok( near( await dugAt( e + 1.0, n ), 2.75, 0.05 ), String( await dugAt( e + 1.0, n ) ) );
+	// The cover at the rim (the ground), the base's bottom 2.6 under it.
+	const box = await boxesOf( 0, 'structure' );
+	assert.ok( near( box.max[ 1 ], 0, 0.02 ) && near( box.min[ 1 ], - 2.6, 0.02 ), JSON.stringify( box ) );
+	// 1.47 m across, with the pipe boots on its base standing a little proud.
+	const across = Math.min( box.max[ 0 ] - box.min[ 0 ], box.max[ 2 ] - box.min[ 2 ] );
+	assert.ok( across > 1.46 && across < 1.6, String( across ) );
+	assert.equal( made[ 0 ].text, 'MH1 · rim 0.00 · inv -2.40' );
+	await shot( 'manhole-tool' );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'a catch basin, a vault and a handhole: their models or box, their pits', async () => {
+
+	await fresh();
+	for ( const [ type, east ] of [ [ 'catch-basin', 1500 ], [ 'vault', 1510 ], [ 'handhole', 1520 ] ] ) {
+
+		const i = await manhole( { type, label: '' }, east, 700 );
+		const t = window_types[ type ];
+		const box = await boxesOf( i, 'structure' );
+		assert.ok( near( box.max[ 1 ], 0, 0.03 ), `${ type }: its top at ${ box.max[ 1 ] }` );
+		assert.ok( near( box.min[ 1 ], - t.height, 0.02 ), `${ type }: its bottom at ${ box.min[ 1 ] }` );
+		const out = t.outside / 2 + 0.3;
+		assert.ok( near( await dugAt( east + out, 700 ), t.height + 0.15, 0.05 ), `${ type }: dug ${ await dugAt( east + out, 700 ) }` );
+
+	}
+
+	await pose( 1510, 688, 9, 0, - 35 );
+	await shot( 'manhole-types' );
+
+} );
+// Each type's height (rim to the bottom of its base) and outside width, as manhole-design.js has them.
+const window_types = {
+	'catch-basin': { height: 1.2 + 0.3 + 0.15, outside: 0.9144 },
+	vault: { height: 2.1 + 0.25, outside: 2.8448 },
+	handhole: { height: 0.6 + 0.1, outside: 0.762 },
+};
+
+test( 'a fixed rim level: the structure and its pit go to it', async () => {
+
+	await fresh();
+	const i = await manhole( { type: 'manhole', label: 'MH1', rimBy: 'level', rimLevel: 0.5 }, 1500, 800 );
+	const box = await boxesOf( i, 'structure' );
+	assert.ok( near( box.max[ 1 ], 0.5, 0.02 ) && near( box.min[ 1 ], - 2.1, 0.02 ), JSON.stringify( box ) );
+	// Dug from the ground (0) to 0.5 − 2.6 − 0.15.
+	assert.ok( near( await dugAt( 1501, 800 ), 2.25, 0.05 ) );
+	assert.equal( await page.evaluate( i => window.twin.earthworks.labels.text( window.placed[ i ] ), i ), 'MH1 · rim 0.50 · inv -1.90' );
+
+} );
+
+test( 'a trench drawn to a manhole snaps to its middle and takes its invert', async () => {
+
+	await fresh();
+	const mh = await manhole( { type: 'manhole', label: 'MH1' }, 1500, 900 );
+	// Its end 0.9 m off the manhole's middle.
+	const t = await place( { points: [ [ - 20, 0 ], [ 19.4, 0.6 ] ], slopeBy: 'soil' }, 1480, 900 );
+	let trench = await trenchOf( t );
+	const id = await page.evaluate( i => window.placed[ i ].id, mh );
+	assert.match( id, /^i[a-z0-9]{8}$/ );
+	assert.deepEqual( trench.ends[ 1 ].map( v => Math.round( v * 100 ) / 100 ), [ 1500, 900 ] );
+	assert.equal( trench.params.endManhole, id );
+	assert.equal( trench.params.startManhole, '' );
+	assert.ok( near( trench.levels.invertEnd, - 2.4, 1e-6 ) && trench.levels.from.end === 'manhole' );
+	// The pipe stops at the manhole's wall.
+	assert.ok( near( trench.trim.end, 1.473 / 2, 0.001 ) );
+	const pipe = await boxesOf( t, 'pipe' );
+	assert.ok( near( - pipe.min[ 0 ], 1500 - 1.473 / 2, 0.02 ), `the pipe reaches ${ - pipe.min[ 0 ] } east` );
+	// With a drop it comes in higher.
+	await page.evaluate( i => window.twin.models.setParams( window.placed[ i ], { endDrop: 0.3 } ), t );
+	trench = await trenchOf( t );
+	assert.ok( near( trench.levels.invertEnd, - 2.1, 1e-6 ) );
+	// The manhole lists it.
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), mh );
+	await frames( 2 );
+	const text = await page.evaluate( i => window.tr.kinds.getKind( 'manhole' ).readouts.find( r => r.label === 'pipes in' ).get( window.placed[ i ] ), mh );
+	assert.equal( text, 'Trench (8 in PVC (213 mm OD)) in at -2.10, drop 0.30.' );
+	// And the trench's P panel: no depth at the linked end, its drop instead.
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), t );
+	await frames( 2 );
+	const rows = await panelRows();
+	assert.ok( rows[ 'depth to the invert at the start (m)' ].shown && ! rows[ 'depth to the invert at the end (m)' ].shown );
+	assert.ok( rows[ 'drop into MH1 (m)' ]?.shown, Object.keys( rows ).join() );
+	assert.match( rows.inverts.value, /→ end -2\.10 \(from MH1, drop 0\.30\)$/ );
+
+} );
+
+test( 'moving or turning the manhole carries the end; Undo carries it back', async () => {
+
+	await fresh();
+	const mh = await manhole( { type: 'vault', label: 'VLT1' }, 1500, 1000 );
+	const t = await place( { points: [ [ - 20, 0 ], [ 20, 0 ] ], slopeBy: 'soil' }, 1480, 1000 );
+	await page.evaluate( () => window.twin.sidebar.history.clear() );
+	await pose( 1500, 980, 30, 0, - 55 );
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), mh );
+	await frames( 2 );
+	// Dragged 5 m north by its top.
+	const from = await screenOf( 1500.5, 1000.5 );
+	const to = await screenOf( 1500.5, 1005.5 );
+	await page.mouse.move( from.x, from.y );
+	await page.mouse.down();
+	await page.mouse.move( ( from.x + to.x ) / 2, ( from.y + to.y ) / 2, { steps: 5 } );
+	await page.mouse.move( to.x, to.y, { steps: 5 } );
+	await page.mouse.up();
+	await frames( 4 );
+	const moved = await page.evaluate( i => ( { ...window.placed[ i ].state } ), mh );
+	assert.ok( moved.north > 1003, `the vault is at ${ moved.north } north` );
+	let trench = await trenchOf( t );
+	assert.deepEqual( trench.ends[ 1 ].map( v => Math.round( v * 100 ) / 100 ), [ moved.east, moved.north ].map( v => Math.round( v * 100 ) / 100 ) );
+	assert.deepEqual( trench.ends[ 0 ].map( v => Math.round( v * 100 ) / 100 ), [ 1460, 1000 ] );
+	// Its wall along the trench's way: the vault's ends now nearer than its half-length, as it's skewed.
+	assert.ok( trench.trim.end > 1.4 && trench.trim.end < 2.04, String( trench.trim.end ) );
+	// Turned: the end stays on its middle, and the pipe stops at its wall the other way.
+	await page.evaluate( i => {
+
+		const entry = window.placed[ i ];
+		entry.state.heading = 90;
+		window.twin.models.apply( entry );
+
+	}, mh );
+	trench = await trenchOf( t );
+	assert.deepEqual( trench.ends[ 1 ].map( v => Math.round( v * 100 ) / 100 ), [ moved.east, moved.north ].map( v => Math.round( v * 100 ) / 100 ) );
+	await page.evaluate( i => {
+
+		const entry = window.placed[ i ];
+		entry.state.heading = 0;
+		window.twin.models.apply( entry );
+
+	}, mh );
+	// Undo: back where it was, and the end with it.
+	await page.keyboard.press( 'Control+Z' );
+	await frames( 4 );
+	assert.equal( await page.evaluate( i => window.placed[ i ].state.north, mh ), 1000 );
+	trench = await trenchOf( t );
+	assert.deepEqual( trench.ends[ 1 ].map( v => Math.round( v * 100 ) / 100 ), [ 1500, 1000 ] );
+
+} );
+
+test( 'dragging the end away lets go; deleting the manhole keeps the link for Undo', async () => {
+
+	await fresh();
+	const mh = await manhole( { type: 'manhole', label: 'MH1' }, 1500, 1100 );
+	const t = await place( { points: [ [ - 20, 0 ], [ 20, 0 ] ], slopeBy: 'soil' }, 1480, 1100 );
+	const id = await page.evaluate( i => window.placed[ i ].id, mh );
+	assert.equal( ( await trenchOf( t ) ).params.endManhole, id );
+	// Deleted: the link stays, unused; the end takes its own depth again.
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), mh );
+	await page.evaluate( () => window.twin.sidebar.history.clear() );
+	await page.keyboard.press( 'Delete' );
+	await frames( 2 );
+	let trench = await trenchOf( t );
+	assert.equal( trench.params.endManhole, id );
+	assert.ok( near( trench.levels.invertEnd, - 1.8, 1e-6 ) && trench.levels.from.end === 'depth' );
+	// Undo: it's back, with its id, and the trench takes its invert again.
+	await page.keyboard.press( 'Control+Z' );
+	await page.waitForFunction( id => window.twin.models.entries.some( e => e.id === id ), id );
+	await frames( 4 );
+	trench = await trenchOf( t );
+	assert.equal( trench.params.endManhole, id );
+	assert.ok( near( trench.levels.invertEnd, - 2.4, 1e-6 ), String( trench.levels.invertEnd ) );
+	// The end moved 5 m off: it lets go.
+	await page.evaluate( i => {
+
+		const entry = window.placed[ i ];
+		window.twin.models.setParams( entry, { points: [ [ - 22.5, 0 ], [ 17.5, 0 ] ] } );
+
+	}, t );
+	trench = await trenchOf( t );
+	assert.equal( trench.params.endManhole, '' );
+	assert.ok( near( trench.levels.invertEnd, - 1.8, 1e-6 ) );
+
+} );
+
+test( 'copy and paste a linked trench: the copy isn\'t linked', async () => {
+
+	await fresh();
+	await manhole( { type: 'manhole', label: 'MH1' }, 1500, 1200 );
+	const t = await place( { points: [ [ - 20, 0 ], [ 20, 0 ] ], slopeBy: 'soil' }, 1480, 1200 );
+	assert.notEqual( ( await trenchOf( t ) ).params.endManhole, '' );
+	await pose( 1480, 1170, 40, 0, - 55 );
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), t );
+	await frames( 2 );
+	await page.keyboard.press( 'Control+C' );
+	const spot = await screenOf( 1470, 1225 );
+	await page.mouse.move( spot.x, spot.y );
+	await page.keyboard.press( 'Control+V' );
+	await page.waitForFunction( () => window.twin.models.entries.filter( e => e.kind === 'trench' ).length === 2 );
+	await frames( 2 );
+	const pasted = await page.evaluate( () => window.twin.models.entries.filter( e => e.kind === 'trench' ).at( - 1 ).params );
+	assert.equal( pasted.endManhole, '' );
+	assert.equal( pasted.startManhole, '' );
+
+} );
+
+test( 'where the trench meets the pit, the cut counts once', async () => {
+
+	await fresh();
+	const mh = await manhole( { type: 'manhole', label: 'MH1' }, 1500, 1300 );
+	const t = await place( { points: [ [ - 20, 0 ], [ 20, 0 ] ], slopeBy: 'soil' }, 1480, 1300 );
+	await dug();
+	const { summed, union } = await page.evaluate( ( [ mh, t ] ) => {
+
+		const { terrain, earthworks } = window.twin;
+		const designs = earthworks.designs;
+		const volume = entry => {
+
+			const design = designs.get( entry );
+			return ( design.parts ?? [ entry ] ).reduce( ( sum, part ) => sum + terrain.designVolume( design.parts ? part : entry ).cut, 0 );
+
+		};
+		let union = 0;
+		for ( let e = 1450; e <= 1510; e += 0.5 ) for ( let n = 1280; n <= 1320; n += 0.5 ) union += Math.max( 0, terrain.groundAt( - e, n ) - terrain.surfaceAt( - e, n ) ) * 0.25;
+		return { summed: volume( window.placed[ mh ] ) + volume( window.placed[ t ] ), union };
+
+	}, [ mh, t ] );
+	assert.ok( near( summed, union, 0.01 * union ), `${ summed } m³ counted, ${ union } m³ dug` );
+
+} );
+
+test( 'a manhole\'s Profile draws the run through it', async () => {
+
+	await fresh();
+	const a = await manhole( { type: 'manhole', label: 'MH1' }, 1460, 1400 );
+	await manhole( { type: 'manhole', label: 'MH2', depth: 2.6 }, 1500, 1400 );
+	await manhole( { type: 'manhole', label: 'MH3', depth: 3 }, 1500, 1430 );
+	await place( { points: [ [ - 20, 0 ], [ 20, 0 ] ], slopeBy: 'soil' }, 1480, 1400 );
+	// Drawn the other way, MH3 to MH2.
+	await place( { points: [ [ 0, 15 ], [ 0, - 15 ] ], slopeBy: 'soil' }, 1500, 1415 );
+	await page.evaluate( i => {
+
+		window.twin.sidebar.select( window.placed[ i ] );
+		window.tr.kinds.getKind( 'manhole' ).actions.find( a => a.label === 'Profile' ).run( window.placed[ i ] );
+
+	}, a );
+	await frames( 2 );
+	const card = await page.evaluate( () => ( {
+		title: document.querySelector( '.profile-card .title' ).textContent,
+		labels: [ ...document.querySelectorAll( '.profile-card .tp-label' ) ].map( t => t.textContent ),
+		structures: [ ...document.querySelectorAll( '.profile-card g.tp-structure' ) ].map( g => g.dataset.label ),
+	} ) );
+	assert.equal( card.title, 'Profile · MH1 – MH2 – MH3, 70.0 m' );
+	assert.deepEqual( card.structures, [ 'MH1', 'MH2', 'MH3' ] );
+	for ( const text of [ 'MH1 RIM 0.00 / INV -2.40', 'MH2 RIM 0.00 / INV -2.60', 'MH3 RIM 0.00 / INV -3.00', '40.0 m @ 0.50 %', '30.0 m @ 1.33 %' ] ) assert.ok( card.labels.some( l => l.startsWith( text ) ), `${ text } in ${ card.labels }` );
+	await pose( 1470, 1380, 14, 30, - 35 );
+	await shot( 'manholes-profile' );
+	await page.keyboard.press( 'Escape' );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'manholes and linked trenches saved and reloaded the same; old layouts as they were', async () => {
+
+	await fresh();
+	await manhole( { type: 'catch-basin', label: 'CB1', rimBy: 'level', rimLevel: 0.2 }, 1600, 1500 );
+	await manhole( { type: 'manhole', label: 'MH4', depth: 3.1 }, 1640, 1500, 30 );
+	await place( { points: [ [ - 20, 0 ], [ 20, 0 ] ], slopeBy: 'soil', startDrop: 0.2 }, 1620, 1500 );
+	await dug();
+	const before = await page.evaluate( () => {
+
+		const { layout, terrain } = window.twin;
+		const heights = [];
+		for ( let x = - 1645; x <= - 1595; x += 0.5 ) for ( const z of [ 1499, 1500, 1501 ] ) heights.push( terrain.surfaceAt( x, z ) );
+		return { items: layout.getData().items, heights };
+
+	} );
+	const [ cb, mh, trench ] = before.items;
+	assert.deepEqual( { ...cb, id: undefined }, { name: 'Manhole', kind: 'manhole', params: { type: 'catch-basin', label: 'CB1', rimBy: 'level', rimLevel: 0.2 }, east: 1600, north: 1500, up: null, heading: 0, scale: 1, id: undefined } );
+	assert.match( cb.id, /^i[a-z0-9]{8}$/ );
+	assert.deepEqual( mh.params, { type: 'manhole', label: 'MH4', depth: 3.1 } );
+	assert.deepEqual( trench.params, { points: [ [ - 20, 0 ], [ 20, 0 ] ], slopeBy: 'soil', startManhole: cb.id, endManhole: mh.id, startDrop: 0.2 } );
+	await page.evaluate( ( [ key, value ] ) => localStorage.setItem( key, value ), [ LAYOUT_KEY, JSON.stringify( { version: 2, site: 'Neptune Terminals', lat: 49.605, lon: - 123.0218, items: before.items, extras: {} } ) ] );
+	await openApp();
+	await page.waitForFunction( () => window.twin.models.entries.filter( e => e.kind === 'manhole' || e.kind === 'trench' ).length === 3 );
+	await page.evaluate( () => {
+
+		for ( const entry of window.twin.earthworks.anims.keys() ) window.twin.earthworks.anims.delete( entry );
+
+	} );
+	await dug();
+	const after = await page.evaluate( () => {
+
+		const { layout, terrain } = window.twin;
+		const heights = [];
+		for ( let x = - 1645; x <= - 1595; x += 0.5 ) for ( const z of [ 1499, 1500, 1501 ] ) heights.push( terrain.surfaceAt( x, z ) );
+		const trench = window.twin.models.entries.find( e => e.kind === 'trench' );
+		return { items: layout.getData().items, heights, levels: window.twin.earthworks.designs.get( trench ).geom.levels };
+
+	} );
+	assert.deepEqual( after.items.map( item => JSON.stringify( item ) ), before.items.map( item => JSON.stringify( item ) ) );
+	assert.deepEqual( after.heights, before.heights );
+	// Its start from the catch basin (0.2 − 1.2, and the drop), its end from MH4.
+	assert.ok( near( after.levels.invertStart, - 0.8, 1e-6 ) && near( after.levels.invertEnd, - 3.1, 1e-6 ), JSON.stringify( after.levels ) );
+
+	// A layout from before trenches and manholes: an excavation, a stockpile, a flatten area and a
+	// markup pinned to a model, saved again exactly as it was.
+	const old = [
+		{ name: 'Excavation', kind: 'excavation', params: { width: 16, length: 14, depth: 3, slope: 0.5, support: 'none' }, east: 1700, north: 1500, up: null, heading: 30, scale: 1 },
+		{ name: 'Stockpile', kind: 'stockpile', params: { material: 'gravel', shape: 'cone', volume: 50, width: 8, length: 12, maxHeight: 0 }, east: 1730, north: 1500, up: null, heading: 0, scale: 1 },
+		{ name: 'Flattened area', kind: 'flatten-zone', params: { width: 20, length: 12, height: 0, surface: 'gravel' }, east: 1760, north: 1500, up: null, heading: 0, scale: 1 },
+	];
+	await page.evaluate( ( [ key, value ] ) => localStorage.setItem( key, value ), [ LAYOUT_KEY, JSON.stringify( { version: 2, site: 'Neptune Terminals', lat: 49.605, lon: - 123.0218, items: old, extras: {} } ) ] );
+	await openApp();
+	await page.waitForFunction( () => window.twin.models.entries.filter( e => e.kind ).length >= 3 );
+	await frames( 4 );
+	const saved = await page.evaluate( () => window.twin.layout.getData().items );
+	assert.deepEqual( saved.map( item => JSON.stringify( item ) ), old.map( item => JSON.stringify( item ) ) );
+	await page.evaluate( key => localStorage.removeItem( key ), LAYOUT_KEY );
+	await openApp();
 	assert.deepEqual( errors, [] );
 
 } );

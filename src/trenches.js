@@ -115,7 +115,7 @@ const MODELS = {
 
 // A built-in model's meshes, made once: [ { geometry, material } ] in its own frame, and its box.
 const templates = new Map();
-function template( id ) {
+export function template( id ) {
 
 	if ( ! templates.has( id ) ) {
 
@@ -149,8 +149,14 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 	const sizeOptions = material => Object.fromEntries( PIPES[ material ].map( p => [ `${ p.size } in (${ Math.round( p.od * 1000 ) } mm OD)`, p.size ] ) );
 	const byDepth = params => params.invertBy === 'depth';
 	const byLevel = params => params.invertBy === 'level';
+	// An end linked to a manhole that's there (its invert comes from it), and that manhole's label.
+	const linked = ( entry, end ) => !! entry && !! designOf( entry )?.links?.[ end ];
+	const linkName = ( entry, end ) => designOf( entry )?.links?.[ end ]?.label ?? 'the manhole';
 	// The levels as the design last worked them out, or from flat ground at the item's height.
 	const levelsOf = entry => designOf( entry )?.geom?.levels ?? null;
+	// The manholes trenches link to (manholes.js, once it's set up): linkOf( id, drop ) gives a linked
+	// end's { invert, reach( dir ) }, or null where there's no such manhole.
+	let network = null;
 	// The profile card, for the trench's Profile action: the trench on its own, first point to last.
 	const profile = setUpProfileCard( { runOf: entry => {
 
@@ -266,8 +272,9 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 		const levels = levelsOf( entry );
 		if ( ! levels ) return '';
 		const { params } = entry;
-		const how = ( from, depth ) => from === 'level' ? 'fixed' : from === 'manhole' ? 'from its manhole' : `${ depth.toFixed( 2 ) } m down`;
-		return `start ${ levels.invertStart.toFixed( 2 ) } (${ how( levels.from.start, params.depthStart ) }) → end ${ levels.invertEnd.toFixed( 2 ) } (${ how( levels.from.end, params.depthEnd ) })`;
+		const links = designOf( entry )?.links ?? {};
+		const how = ( from, depth, link, drop ) => from === 'level' ? 'fixed' : from === 'manhole' ? `from ${ link?.label ?? 'its manhole' }${ drop > 0 ? `, drop ${ drop.toFixed( 2 ) }` : '' }` : `${ depth.toFixed( 2 ) } m down`;
+		return `start ${ levels.invertStart.toFixed( 2 ) } (${ how( levels.from.start, params.depthStart, links.start, params.startDrop ) }) → end ${ levels.invertEnd.toFixed( 2 ) } (${ how( levels.from.end, params.depthEnd, links.end, params.endDrop ) })`;
 
 	}
 
@@ -349,11 +356,11 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 				return { invertBy: value, depthStart: depth( levels.groundStart, levels.invertStart, params.depthStart ), depthEnd: depth( levels.groundEnd, levels.invertEnd, params.depthEnd ) };
 
 			} },
-			{ key: 'depthStart', label: 'depth to the invert at the start (m)', min: 0.3, max: 20, step: 0.05, when: byDepth, section: 'Levels' },
-			{ key: 'depthEnd', label: 'depth to the invert at the end (m)', min: 0.3, max: 20, step: 0.05, when: byDepth, section: 'Levels' },
+			{ key: 'depthStart', label: 'depth to the invert at the start (m)', min: 0.3, max: 20, step: 0.05, when: ( params, entry ) => byDepth( params ) && ! linked( entry, 'start' ), section: 'Levels' },
+			{ key: 'depthEnd', label: 'depth to the invert at the end (m)', min: 0.3, max: 20, step: 0.05, when: ( params, entry ) => byDepth( params ) && ! linked( entry, 'end' ), section: 'Levels' },
 			// Until one is typed in, what the depth gives.
-			{ key: 'invertStart', label: 'invert at the start (m)', step: 0.01, when: byLevel, section: 'Levels', get: ( params, entry ) => params.invertStart ?? round( levelsOf( entry )?.invertStart ?? 0, 3 ) },
-			{ key: 'invertEnd', label: 'invert at the end (m)', step: 0.01, when: byLevel, section: 'Levels', get: ( params, entry ) => params.invertEnd ?? round( levelsOf( entry )?.invertEnd ?? 0, 3 ) },
+			{ key: 'invertStart', label: 'invert at the start (m)', step: 0.01, when: ( params, entry ) => byLevel( params ) && ! linked( entry, 'start' ), section: 'Levels', get: ( params, entry ) => params.invertStart ?? round( levelsOf( entry )?.invertStart ?? 0, 3 ) },
+			{ key: 'invertEnd', label: 'invert at the end (m)', step: 0.01, when: ( params, entry ) => byLevel( params ) && ! linked( entry, 'end' ), section: 'Levels', get: ( params, entry ) => params.invertEnd ?? round( levelsOf( entry )?.invertEnd ?? 0, 3 ) },
 			// Typed in, it moves the end's invert (falling from first to last).
 			{ key: 'grade', label: 'grade (%, falling to the end)', step: 0.01, section: 'Levels', get: ( params, entry ) => round( levelsOf( entry )?.grade ?? 0, 2 ), patch: ( value, params, entry ) => {
 
@@ -361,6 +368,9 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 				return levels ? gradePatch( value, params, levels ) : {};
 
 			}, when: ( params, entry ) => ! ( levelsOf( entry )?.from.start === 'manhole' && levelsOf( entry )?.from.end === 'manhole' ) },
+			// Into a linked manhole: how far above its invert the pipe comes in.
+			{ key: 'startDrop', label: ( params, entry ) => `drop into ${ linkName( entry, 'start' ) } (m)`, min: 0, max: 5, step: 0.05, when: ( params, entry ) => linked( entry, 'start' ), section: 'Levels' },
+			{ key: 'endDrop', label: ( params, entry ) => `drop into ${ linkName( entry, 'end' ) } (m)`, min: 0, max: 5, step: 0.05, when: ( params, entry ) => linked( entry, 'end' ), section: 'Levels' },
 			{ key: 'minCover', label: 'least cover (m, a warning)', min: 0, max: 5, step: 0.05, section: 'Levels' },
 			{ key: 'method', label: 'sides', options: TRENCH_METHODS, section: 'Sides & support' },
 			{ key: 'soil', label: 'soil (WorkSafeBC)', options: SOIL_OPTIONS, section: 'Sides & support' },
@@ -405,7 +415,15 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 				}
 
 				design.groundKey = [ ...along ].map( y => Math.round( y * 20 ) ).join();
-				design.geom = trenchGeometry( params, { along, step: GROUND_STEP } );
+				// A linked end takes its invert from its manhole (and its drop into it), and the pipe
+				// stops at the manhole's wall.
+				const ends = { start: network?.linkOf( params.startManhole, params.startDrop ) ?? null, end: network?.linkOf( params.endManhole, params.endDrop ) ?? null };
+				design.geom = trenchGeometry( params, { along, step: GROUND_STEP }, { start: ends.start && { invert: ends.start.invert }, end: ends.end && { invert: ends.end.invert } } );
+				// Each end's leg as a direction on the site.
+				const onSite = ( [ du, dv ] ) => [ du * frame.cos + dv * frame.sin, - du * frame.sin + dv * frame.cos ];
+				const { legs } = design.geom.path;
+				design.geom.trim = { start: ends.start?.reach( onSite( legs[ 0 ].dir ) ) ?? 0, end: ends.end?.reach( onSite( legs[ legs.length - 1 ].dir ) ) ?? 0 };
+				design.links = ends;
 				design.parts.length = design.geom.pieces.length;
 				design.geom.pieces.forEach( ( piece, i ) => {
 
@@ -502,7 +520,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 		const { params, state } = entry;
 		content.position.y = 0;
 		const step = v => Math.round( v / FIT_STEP );
-		const key = JSON.stringify( [ step( state.up ), step( geom.levels.invertStart ), step( geom.levels.invertEnd ), design.groundKey, saveTrench( params ) ] );
+		const key = JSON.stringify( [ step( state.up ), step( geom.levels.invertStart ), step( geom.levels.invertEnd ), step( geom.trim?.start ?? 0 ), step( geom.trim?.end ?? 0 ), design.groundKey, saveTrench( params ) ] );
 		if ( content.userData.trenchKey === key ) return;
 		content.userData.trenchKey = key;
 		for ( const old of content.children.filter( child => child.name === 'Trench pipe and lines' || child.name === 'Trench cap' ) ) {
@@ -636,7 +654,18 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 
 	}
 
-	return { spoil, quantities, profile };
+	return {
+		spoil,
+		quantities,
+		profile,
+		designOf,
+		// Set by manholes.js: the manholes linked ends take their inverts from.
+		link: api => {
+
+			network = api;
+
+		},
+	};
 
 }
 
@@ -731,18 +760,22 @@ function buildFitted( params, geom, up ) {
 	const model = params.carries === 'duct'
 		? ( Math.abs( params.ductWidth - MODELS.duct.width ) <= MODEL_FIT && Math.abs( params.ductHeight - MODELS.duct.height ) <= MODEL_FIT ? MODELS.duct : null )
 		: ( params.material === 'rcp' && params.size === 36 ? MODELS.rcp36 : null );
+	// At an end linked to a manhole the pipe and its bedding stop at the manhole's wall.
+	const last = path.legs.length - 1;
 	for ( const [ i, leg ] of path.legs.entries() ) {
 
-		if ( leg.length < 0.01 ) continue;
+		const s0 = leg.s0 + ( i === 0 ? geom.trim?.start ?? 0 : 0 );
+		const s1 = leg.s1 - ( i === last ? geom.trim?.end ?? 0 : 0 );
+		if ( s1 - s0 < 0.01 ) continue;
 		// Bedding under it, the trench's width, from the floor up to the invert, carried on round the
 		// bend's outside.
-		const reach = i < path.legs.length - 1 ? width / 2 : 0;
+		const reach = i < last ? width / 2 : 0;
 		const back = i > 0 ? width / 2 : 0;
 		if ( params.bedding > 0 ) {
 
-			const length = leg.length + reach + back;
+			const length = s1 - s0 + reach + back;
 			const geometry = new BoxGeometry( width, params.bedding, length );
-			parts.add( PAINTS.bedding, geometry.applyMatrix4( along( leg, leg.s0 - back, leg.s1 + reach, - params.bedding / 2 ) ) );
+			parts.add( PAINTS.bedding, geometry.applyMatrix4( along( leg, s0 - back, s1 + reach, - params.bedding / 2 ) ) );
 
 		}
 
@@ -750,27 +783,27 @@ function buildFitted( params, geom, up ) {
 
 			// Laid end to end from the start of the leg; the last one cut to fit.
 			const t = template( model.id );
-			const count = Math.ceil( leg.length / model.length - 0.02 );
+			const count = Math.ceil( ( s1 - s0 ) / model.length - 0.02 );
 			for ( let k = 0; k < count; k ++ ) {
 
-				const s0 = leg.s0 + k * model.length;
-				const s1 = Math.min( leg.s1, s0 + model.length );
-				if ( s1 - s0 < 0.05 ) continue;
+				const a = s0 + k * model.length;
+				const b = Math.min( s1, a + model.length );
+				if ( b - a < 0.05 ) continue;
 				const centre = params.carries === 'duct' ? - t.minY : od / 2 - ( t.minY + t.maxY ) / 2;
-				const m = along( leg, s0, s1, centre, ( s1 - s0 ) / model.length );
+				const m = along( leg, a, b, centre, ( b - a ) / model.length );
 				for ( const { geometry, material: paint } of t.meshes ) parts.add( paint, geometry.clone().applyMatrix4( m ) );
 
 			}
 
 		} else if ( params.carries === 'duct' ) {
 
-			parts.add( material, new BoxGeometry( params.ductWidth, params.ductHeight, leg.length ).applyMatrix4( along( leg, leg.s0, leg.s1, params.ductHeight / 2 ) ) );
+			parts.add( material, new BoxGeometry( params.ductWidth, params.ductHeight, s1 - s0 ).applyMatrix4( along( leg, s0, s1, params.ductHeight / 2 ) ) );
 
 		} else {
 
 			// A plain pipe, with a ball at each bend so the legs meet.
 			const r = pipe.od / 2;
-			parts.add( material, new CylinderGeometry( r, r, leg.length, 28, 1 ).rotateX( Math.PI / 2 ).applyMatrix4( along( leg, leg.s0, leg.s1, r ) ) );
+			parts.add( material, new CylinderGeometry( r, r, s1 - s0, 28, 1 ).rotateX( Math.PI / 2 ).applyMatrix4( along( leg, s0, s1, r ) ) );
 			if ( i > 0 ) {
 
 				const [ u, v ] = leg.a;

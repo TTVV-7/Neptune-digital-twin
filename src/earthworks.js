@@ -30,6 +30,7 @@ import { createPourStream } from './pour.js';
 import { SHORING_READOUTS, setUpShoring } from './shoring.js';
 import { SECTION_ACTIONS, SECTION_READOUTS, clipTileMaterial, setUpSection } from './excavation-section.js';
 import { setUpTrenches } from './trenches.js';
+import { setUpManholes } from './manholes.js';
 import {
 	BRACINGS,
 	ENDS,
@@ -895,9 +896,24 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		toast,
 		register: ( kind, maker ) => makers.set( kind, maker ),
 	} );
+	// Manholes, catch basins, vaults and handholes in their pits (manholes.js), which trench ends join.
+	const manholes = setUpManholes( {
+		models,
+		sidebar,
+		panel,
+		designs,
+		dig,
+		cutOf,
+		pitDesign,
+		// A trench joined to a manhole that moved or changed takes its levels afresh.
+		refresh: entry => designs.has( entry ) && sync( entry ),
+		register: ( kind, maker ) => makers.set( kind, maker ),
+		trenches,
+		toast,
+	} );
 
 	// For tests and for other features (the excavator) to build on.
-	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream }, trenches } );
+	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream }, trenches, manholes } );
 	return { terrain, dig, pour, spoil };
 
 }

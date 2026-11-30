@@ -128,6 +128,9 @@ export function profileDrawing( runs, { exaggeration = EXAGGERATION } = {} ) {
 
 	out.ground.push( ground );
 	out.length = offset;
+	// A structure at either end of the run is labelled inward from it, so the label stays on the
+	// drawing.
+	for ( const l of out.labels ) if ( l.kind === 'structure' ) l.align = l.s <= 0 ? 'start' : l.s >= offset ? 'end' : 'middle';
 	// Each trench's ends where nothing stands there: the ground's level.
 	if ( runs.length ) {
 
@@ -161,3 +164,48 @@ export function fitExaggeration( box, width, { minHeight = 120, maxHeight = 300 
 
 }
 
+
+// The run a trench is in, from manhole to manhole: [ { key, reversed, start, end } ] in order, each
+// trench turned to run the run's way (reversed where it was drawn the other way), start and end the
+// structures at its ends ({ label, rim, invert, bottom, width }) or null. From the trench given, it
+// goes back through the manhole at its start, and on through the one at its end, while that manhole
+// joins exactly two trenches (one in, one out); it stops at a junction of three or more, at an end
+// not linked to a manhole there, or where it comes round to a trench it has already taken.
+// first: { key, params }; trenches: [ { key, params } ] (with it); structures: Map of id ->
+// structure.
+export function profileRun( first, { trenches, structures } ) {
+
+	const ids = ( t, reversed ) => reversed ? [ t.params.endManhole, t.params.startManhole ] : [ t.params.startManhole, t.params.endManhole ];
+	const joined = id => trenches.filter( t => t.params.startManhole === id || t.params.endManhole === id );
+	const run = [ { t: first, reversed: false } ];
+	const taken = new Set( [ first.key ] );
+	// On from the run's last trench (forward) or back from its first.
+	for ( const forward of [ true, false ] ) {
+
+		for ( ;; ) {
+
+			const at = forward ? run[ run.length - 1 ] : run[ 0 ];
+			const id = ids( at.t, at.reversed )[ forward ? 1 : 0 ];
+			if ( ! id || ! structures.has( id ) ) break;
+			const there = joined( id );
+			if ( there.length !== 2 ) break;
+			const next = there.find( t => t.key !== at.t.key );
+			if ( ! next || taken.has( next.key ) ) break;
+			taken.add( next.key );
+			// Going on, the next starts at this manhole; going back, the one before ends at it.
+			const reversed = forward ? next.params.startManhole !== id : next.params.endManhole !== id;
+			if ( forward ) run.push( { t: next, reversed } );
+			else run.unshift( { t: next, reversed } );
+
+		}
+
+	}
+
+	return run.map( ( { t, reversed } ) => {
+
+		const [ a, b ] = ids( t, reversed );
+		return { key: t.key, reversed, start: structures.get( a ) ?? null, end: structures.get( b ) ?? null };
+
+	} );
+
+}

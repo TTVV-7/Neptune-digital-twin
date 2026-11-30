@@ -16,13 +16,17 @@ const SVG = 'http://www.w3.org/2000/svg';
 const WIDTH = 576;
 const PAD = 24;
 const TOP = 34;
-const BOTTOM = 30;
+const BOTTOM = 40;
 // Soil drawn under the lowest floor, px, with the inverts' labels in it.
 const UNDER = 26;
 // The pipe's paint by material, as trenches.js draws it.
 const PIPE_CLASS = { pvc: 'tp-pvc', hdpe: 'tp-hdpe', rcp: 'tp-rcp', custom: 'tp-custom' };
 
-export function setUpProfileCard( { runOf } ) {
+export function setUpProfileCard( { runOf: given } ) {
+
+	// What's drawn for an entry: a trench on its own to begin with, the run through its manholes once
+	// they're set up (setRunOf: runOf( entry, alone ), alone the trench-on-its-own one).
+	let runOf = given;
 
 	let shown = null;
 	const card = document.createElement( 'section' );
@@ -73,7 +77,7 @@ export function setUpProfileCard( { runOf } ) {
 
 	function render() {
 
-		const run = runOf( shown.entry );
+		const run = runOf( shown.entry, given );
 		if ( ! run ) {
 
 			card.querySelector( '.title' ).textContent = 'Profile';
@@ -94,7 +98,18 @@ export function setUpProfileCard( { runOf } ) {
 
 	}
 
-	return { open, close, refresh, card, isOpen: entry => !! shown && ( entry === undefined || shown.entries.has( entry ) ) };
+	return {
+		open,
+		close,
+		refresh,
+		card,
+		isOpen: entry => !! shown && ( entry === undefined || shown.entries.has( entry ) ),
+		setRunOf: fn => {
+
+			runOf = fn;
+
+		},
+	};
 
 }
 
@@ -179,16 +194,29 @@ function profileSvg( drawing, runs ) {
 	const beddings = runs.map( run => run.params.bedding );
 	const offsets = { invert: 10, grade: - 10, structure: - 12, ground: - 9, drop: - 9, cover: 0, 'cover-low': 0 };
 	const below = label => label.kind === 'invert' ? beddings[ Number( label.id.split( '-' ).pop() ) ] ?? 0 : 0;
+	// A structure's label that would run into the one before it goes a line higher.
+	let lastStructure = null;
 	for ( const label of drawing.labels ) {
 
-		const [ x, y ] = map( label.s, label.y - below( label ) );
+		const [ x, y0 ] = map( label.s, label.y - below( label ) );
+		let y = y0;
+		if ( label.kind === 'structure' ) {
+
+			const w = label.text.length * 6.2;
+			const [ a, b ] = label.align === 'start' ? [ x, x + w ] : label.align === 'end' ? [ x - w, x ] : [ x - w / 2, x + w / 2 ];
+			const raised = lastStructure && a < lastStructure.b + 6 && ! lastStructure.raised;
+			if ( raised ) y -= 12;
+			lastStructure = { b, raised };
+
+		}
+
 		const nudge = label.align === 'start' ? 3 : label.align === 'end' ? - 3 : 0;
 		const value = label.value === undefined ? '' : ` data-value="${ label.value }"`;
 		parts.push( `<text class="tp-label tp-${ label.kind }" data-id="${ label.id }"${ value } x="${ ( x + nudge ).toFixed( 1 ) }" y="${ ( y + ( offsets[ label.kind ] ?? 0 ) ).toFixed( 1 ) }" text-anchor="${ label.align }" dominant-baseline="middle">${ escape( label.text ) }</text>` );
 
 	}
 
-	parts.push( `<text class="tp-scale" x="${ WIDTH - PAD }" y="${ 12 }" text-anchor="end">vertical ×${ exaggeration } · chainage m</text>` );
+	parts.push( `<text class="tp-scale" x="${ WIDTH - PAD }" y="${ height - 3 }" text-anchor="end">vertical ×${ exaggeration } · chainage m</text>` );
 	parts.push( '</svg>' );
 	return parts.join( '' );
 

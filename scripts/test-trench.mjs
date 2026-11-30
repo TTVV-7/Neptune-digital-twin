@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as T from '../src/trench-design.js';
-import { fitExaggeration, profileDrawing } from '../src/trench-profile.js';
+import { fitExaggeration, profileDrawing, profileRun } from '../src/trench-profile.js';
 import { boxRun, boxStack } from '../src/box-run.js';
 import { CELL, cutProfile, normaliseExcavation } from '../src/excavation-design.js';
 
@@ -439,5 +439,45 @@ test( 'profile: 5 : 1 where it reads, more for a long flat run, less for a short
 	assert.equal( fitExaggeration( { s0: 0, s1: 40, y0: 9, y1: 12 }, 560 ), 5 );
 	assert.ok( fitExaggeration( { s0: 0, s1: 1000, y0: 9, y1: 12 }, 560 ) > 5 );
 	assert.ok( fitExaggeration( { s0: 0, s1: 8, y0: 0, y1: 6 }, 560 ) < 5 );
+
+} );
+
+test( 'a run: MH1 – trench – MH2 – trench – MH3, one drawing, each rim and invert labelled', () => {
+
+	const structure = ( label, rim, invert ) => ( { label, rim, invert, bottom: invert - 0.2, width: 1.473 } );
+	const structures = new Map( [ [ 'm1', structure( 'MH1', 12, 9.8 ) ], [ 'm2', structure( 'MH2', 12, 9.6 ) ], [ 'm3', structure( 'MH3', 12.2, 9.2 ) ] ] );
+	// The first drawn MH1 to MH2, the second MH3 back to MH2 (reversed in the run).
+	const a = geometry( { points: STRAIGHT, invertBy: 'level', invertStart: 9.8, invertEnd: 9.6, startManhole: 'm1', endManhole: 'm2' }, 12 );
+	const b = geometry( { points: [ [ 0, 0 ], [ 30, 0 ] ], invertBy: 'level', invertStart: 9.2, invertEnd: 9.9, startManhole: 'm3', endManhole: 'm2', endDrop: 0.3 }, 12 );
+	const trenches = [ { key: 'a', params: a.params }, { key: 'b', params: b.params } ];
+	// It runs the way the trench it starts from was drawn.
+	const order = first => profileRun( first, { trenches, structures } ).map( r => [ r.key, r.reversed, r.start?.label ?? null, r.end?.label ?? null ] );
+	assert.deepEqual( order( trenches[ 0 ] ), [ [ 'a', false, 'MH1', 'MH2' ], [ 'b', true, 'MH2', 'MH3' ] ] );
+	assert.deepEqual( order( trenches[ 1 ] ), [ [ 'b', false, 'MH3', 'MH2' ], [ 'a', true, 'MH2', 'MH1' ] ] );
+
+	const run = profileRun( trenches[ 0 ], { trenches, structures } );
+	const byKey = { a, b };
+	const drawing = profileDrawing( run.map( r => ( { ...byKey[ r.key ], reversed: r.reversed, start: r.start, end: r.end } ) ) );
+	// Chainage runs on through MH2: 40 + 30 m, three structures in order.
+	assert.equal( drawing.length, 70 );
+	assert.deepEqual( drawing.structures.map( st => [ st.label, st.s ] ), [ [ 'MH1', 0 ], [ 'MH2', 40 ], [ 'MH3', 70 ] ] );
+	const texts = drawing.labels.map( l => l.text );
+	for ( const text of [ 'MH1 RIM 12.00 / INV 9.80', 'MH2 RIM 12.00 / INV 9.60', 'MH3 RIM 12.20 / INV 9.20', '40.0 m @ 0.50 %', '30.0 m @ 2.33 %', 'IN 9.90 (drop 0.30)' ] ) assert.ok( texts.includes( text ), `${ text } in ${ texts }` );
+	// The second trench reversed: from 9.9 at MH2 down to 9.2 at MH3.
+	assert.deepEqual( drawing.invert[ 1 ], [ [ 40, 9.9 ], [ 70, 9.2 ] ] );
+	// The ends' structures are labelled inward.
+	assert.deepEqual( drawing.labels.filter( l => l.kind === 'structure' ).map( l => l.align ), [ 'start', 'middle', 'end' ] );
+
+} );
+
+test( 'the run stops at a junction of three, and at an end not linked', () => {
+
+	const structures = new Map( [ [ 'm1', { label: 'MH1', rim: 12, invert: 9, bottom: 8.8, width: 1.5 } ] ] );
+	const t = ( key, start, end ) => ( { key, params: T.normaliseTrench( { points: STRAIGHT, startManhole: start, endManhole: end } ) } );
+	const trenches = [ t( 'a', '', 'm1' ), t( 'b', 'm1', '' ), t( 'c', 'm1', '' ) ];
+	assert.deepEqual( profileRun( trenches[ 0 ], { trenches, structures } ).map( r => r.key ), [ 'a' ] );
+	assert.deepEqual( profileRun( trenches[ 0 ], { trenches: trenches.slice( 0, 2 ), structures } ).map( r => r.key ), [ 'a', 'b' ] );
+	// Linked to a manhole that isn't there: it stops.
+	assert.deepEqual( profileRun( trenches[ 0 ], { trenches: trenches.slice( 0, 2 ), structures: new Map() } ).map( r => r.key ), [ 'a' ] );
 
 } );
