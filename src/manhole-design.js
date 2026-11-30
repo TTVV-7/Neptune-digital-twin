@@ -210,7 +210,7 @@ export function snapEnd( point, manholes ) {
 }
 
 // What the tool's checks say about it, as excavationFlags gives them: [ { id, level, text, source } ].
-// connections: [ { name, invert, crown } ], the pipes coming in. pitDepth: how deep its pit is dug,
+// connections: [ { name, invert, crown } ], the pipes joined to it. pitDepth: how deep its pit is dug,
 // vertical: whether its sides are.
 export function manholeFlags( params, levels, connections = [], { pitDepth = 0, vertical = false } = {} ) {
 
@@ -226,6 +226,10 @@ export function manholeFlags( params, levels, connections = [], { pitDepth = 0, 
 
 	}
 
+	// The lowest pipe leaves from the channel at the invert; with every pipe above it (a drop on the
+	// outlet), what comes in has nowhere to go.
+	const lowest = Math.min( ...connections.map( c => c.invert ) );
+	if ( connections.length && lowest > levels.invert + 0.005 ) add( 'ponds', 'warn', `No pipe leaves at the invert (${ levels.invert.toFixed( 2 ) }): the lowest is at ${ lowest.toFixed( 2 ) }, so it ponds. Take the drop off the pipe out, or raise the invert.`, 'Tool check: levels' );
 	if ( pitDepth > SAFE_DEPTH && vertical ) add( 'vertical', 'stop', `Its pit is ${ metres( pitDepth ) } deep with vertical sides: slope or bench them, or shore the pit, before anyone goes in (over 1.2 m).`, 'WorkSafeBC 20.81(1)' );
 	return flags;
 

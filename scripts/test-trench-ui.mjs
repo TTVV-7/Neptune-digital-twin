@@ -6,9 +6,10 @@
 // library's RCP and duct bank laid where they fit; its label; the P panel's fields, levels (a grade
 // typed in, fixed levels), the cover warning, quantities and the spoil pile; the profile card. And
 // manholes (src/manholes.js): the Manhole tool, each type in its dug pit, a fixed rim; trench ends
-// snapping to them, taking their inverts and drops, the pipe stopped at the wall; moved, turned and
-// undone, let go, deleted and undone, copied; the overlap counted once; the profile from manhole to
-// manhole; saved and reloaded; and old layouts saved as they were.
+// snapping to them, taking their inverts and drops, the pipe stopped (and counted) at the wall, a
+// drop on the way out ponding, a short lead joined at one end only; moved, turned and undone, let
+// go, deleted and undone, copied; the overlap counted once; the profile from manhole to manhole;
+// saved and reloaded; and old layouts saved as they were.
 //
 // Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
 // TEST_VITE_PORT picks the port, or TEST_BASE=<url> uses a dev server that's already running
@@ -928,6 +929,69 @@ test( 'copy and paste a linked trench: the copy isn\'t linked', async () => {
 	const pasted = await page.evaluate( () => window.twin.models.entries.filter( e => e.kind === 'trench' ).at( - 1 ).params );
 	assert.equal( pasted.endManhole, '' );
 	assert.equal( pasted.startManhole, '' );
+
+} );
+
+test( 'between two manholes: the pipe and bedding counted wall to wall; a drop on the way out ponds', async () => {
+
+	await fresh();
+	const a = await manhole( { type: 'manhole', label: 'MH1' }, 1500, 1600 );
+	await manhole( { type: 'manhole', label: 'MH2', depth: 2.6 }, 1510, 1600 );
+	const t = await place( { points: [ [ - 5, 0 ], [ 5, 0 ] ], slopeBy: 'soil', material: 'rcp', size: 36 }, 1505, 1600 );
+	const trench = await trenchOf( t );
+	assert.notEqual( trench.params.startManhole, '' );
+	assert.notEqual( trench.params.endManhole, '' );
+	const reach = 1.473 / 2;
+	assert.ok( near( trench.trim.start, reach, 0.001 ) && near( trench.trim.end, reach, 0.001 ), JSON.stringify( trench.trim ) );
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), t );
+	await frames( 2 );
+	let rows = await panelRows();
+	const m3 = name => Number( rows[ name ].value.split( ' ' )[ 0 ] );
+	const od = await page.evaluate( i => window.tr.design.outsideHeight( window.placed[ i ].params ), t );
+	const laid = 10 - 2 * reach;
+	assert.ok( near( m3( 'pipe or duct bank' ), Math.PI / 4 * od ** 2 * laid, 0.06 ), JSON.stringify( rows[ 'pipe or duct bank' ] ) );
+	assert.ok( near( m3( 'bedding' ), 1.75 * 0.15 * laid, 0.06 ), JSON.stringify( rows.bedding ) );
+	assert.ok( near( m3( 'bedding' ) + m3( 'pipe or duct bank' ) + m3( 'backfill' ), m3( 'cut (bank)' ), 0.15 ), JSON.stringify( rows ) );
+	// It falls MH1 to MH2: out of MH1, into MH2.
+	assert.ok( rows[ 'out of MH1 above its invert (m)' ]?.shown && rows[ 'drop into MH2 (m)' ]?.shown, Object.keys( rows ).join() );
+	const checks = () => page.evaluate( i => window.tr.kinds.getKind( 'manhole' ).readouts.find( r => r.label === 'checks' ).get( window.placed[ i ] ), a );
+	assert.doesNotMatch( await checks(), /ponds/ );
+	// Leaving MH1 above its invert: nothing drains it.
+	await setRow( 'out of MH1 above its invert (m)', 0.2 );
+	await frames( 2 );
+	assert.equal( ( await params( t ) ).startDrop, 0.2 );
+	assert.match( await checks(), /No pipe leaves at the invert \(-2\.40\): the lowest is at -2\.20, so it ponds/ );
+	// Rising MH1 to MH2 (MH2 shallower), MH2's end is the one out.
+	await page.evaluate( i => window.twin.models.setParams( window.placed[ i ], { depth: 2 } ), a + 1 );
+	await frames( 2 );
+	rows = await panelRows();
+	assert.ok( rows[ 'drop into MH1 (m)' ]?.shown && rows[ 'out of MH2 above its invert (m)' ]?.shown, Object.keys( rows ).join() );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'a short lead off a manhole joins it at one end only', async () => {
+
+	await fresh();
+	const mh = await manhole( { type: 'manhole', label: 'MH1' }, 1500, 1700 );
+	// 1.5 m out of its middle: both ends in its reach.
+	const t = await place( { points: [ [ - 0.75, 0 ], [ 0.75, 0 ] ], slopeBy: 'soil' }, 1500.75, 1700 );
+	let trench = await trenchOf( t );
+	const id = await page.evaluate( i => window.placed[ i ].id, mh );
+	assert.equal( trench.params.startManhole, id );
+	assert.equal( trench.params.endManhole, '' );
+	assert.deepEqual( trench.ends.map( p => p.map( v => Math.round( v * 100 ) / 100 ) ), [ [ 1500, 1700 ], [ 1501.5, 1700 ] ] );
+	assert.equal( trench.levels.from.start, 'manhole' );
+	assert.equal( trench.levels.from.end, 'depth' );
+	const text = await page.evaluate( i => window.tr.kinds.getKind( 'manhole' ).readouts.find( r => r.label === 'pipes in' ).get( window.placed[ i ] ), mh );
+	assert.equal( ( text.match( /Trench/g ) ?? [] ).length, 1, text );
+	// Drawn the other way, into it: its end joins, its start doesn't.
+	const back = await place( { points: [ [ - 0.75, 0 ], [ 0.75, 0 ] ], slopeBy: 'soil' }, 1499.25, 1700 );
+	trench = await trenchOf( back );
+	assert.equal( trench.params.endManhole, id );
+	assert.equal( trench.params.startManhole, '' );
+	assert.equal( trench.levels.from.start, 'depth' );
+	assert.deepEqual( errors, [] );
 
 } );
 

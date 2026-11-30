@@ -617,9 +617,11 @@ function sideArea( profile, D ) {
 
 // The volumes (m³) for the tests and the MCP server's summary, worked out from the sections: { cut,
 // bedding, pipe, backfill, loose, surplus }. cut sums the cross-sections every 0.25 m along the path,
-// plus the wedges the sloped or stepped ends add; bedding is width × bedding × length, pipe what the
-// pipe or duct bank takes up; backfill the cut less those two; loose the cut swollen; surplus the
-// spoil the backfill doesn't take, swollen. (The editor shows the terrain's own cut.)
+// plus the wedges the sloped or stepped ends add; bedding is width × bedding × the length laid, pipe
+// what the pipe or duct bank takes up over it; backfill the cut less those two; loose the cut
+// swollen; surplus the spoil the backfill doesn't take, swollen. The length laid is the path's less
+// geom.trim ({ start, end }, set by the editor), where an end joined to a manhole stops at its wall.
+// (The editor shows the terrain's own cut.)
 export function trenchVolumes( geom, params ) {
 
 	const { length } = geom.path;
@@ -638,8 +640,9 @@ export function trenchVolumes( geom, params ) {
 
 	}
 
-	const bedding = geom.width * params.bedding * length;
-	const pipe = params.carries === 'duct' ? params.ductWidth * params.ductHeight * length : Math.PI / 4 * outsideHeight( params ) ** 2 * length;
+	const laid = Math.max( 0, length - ( geom.trim?.start ?? 0 ) - ( geom.trim?.end ?? 0 ) );
+	const bedding = geom.width * params.bedding * laid;
+	const pipe = params.carries === 'duct' ? params.ductWidth * params.ductHeight * laid : Math.PI / 4 * outsideHeight( params ) ** 2 * laid;
 	const backfill = cut - bedding - pipe;
 	return { cut, bedding, pipe, backfill, loose: cut * SWELL, surplus: ( bedding + pipe ) * SWELL };
 
@@ -676,6 +679,13 @@ export function trenchFlags( params, geom ) {
 	const profile = geom.profileAt( D );
 	const slope = slopeOf( params );
 	const soil = SOILS[ params.soil ];
+	// A width set by hand that leaves no room, or less than the clearance each side, for what goes in
+	// it (between a trench box's panels, in one).
+	const room = geom.width - ( geom.boxed ? 2 * PANEL : 0 ) - outsideWidth( params );
+	const what = params.carries === 'duct' ? 'duct bank' : 'pipe';
+	const between = geom.boxed ? ' between the panels' : '';
+	if ( room < - 1e-9 ) add( 'too-narrow', 'stop', `Too narrow: ${ metres( geom.width - ( geom.boxed ? 2 * PANEL : 0 ) ) }${ between }, and the ${ what } is ${ metres( outsideWidth( params ) ) } across: widen it (0 works it out).`, 'Tool check: width' );
+	else if ( room < 2 * params.clearance - 1e-9 ) add( 'too-narrow', 'warn', `Narrow: ${ metres( room / 2 ) } each side of the ${ what }${ between }, under the ${ metres( params.clearance ) } clearance: room to lay it and compact round it.`, 'Tool check: width' );
 	if ( geom.boxed ) {
 
 		const inside = geom.width - 2 * PANEL;

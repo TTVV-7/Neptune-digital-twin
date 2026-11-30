@@ -242,6 +242,27 @@ test( 'a straight, level trench with vertical sides digs w × D × L', () => {
 
 } );
 
+test( 'joined to manholes: the bedding and pipe counted only where they\'re laid, wall to wall', () => {
+
+	const { params, geom } = geometry( { points: STRAIGHT, slopeBy: 'custom', slope: 0 } );
+	const whole = T.trenchVolumes( geom, params );
+	// Each end stops at a 1200 mm manhole's wall, 0.7366 m from its middle.
+	const reach = 1.4732 / 2;
+	geom.trim = { start: reach, end: reach };
+	const v = T.trenchVolumes( geom, params );
+	const od = T.outsideHeight( params );
+	assert.ok( near( v.pipe, Math.PI / 4 * od ** 2 * ( 40 - 2 * reach ), 1e-9 ), String( v.pipe ) );
+	assert.ok( near( v.bedding, 0.85 * 0.15 * ( 40 - 2 * reach ), 1e-9 ), String( v.bedding ) );
+	// The cut is the same; what's not laid is backfilled.
+	assert.equal( v.cut, whole.cut );
+	assert.ok( near( v.backfill, v.cut - v.bedding - v.pipe, 1e-9 ) && v.backfill > whole.backfill );
+	assert.ok( near( v.surplus, ( v.bedding + v.pipe ) * T.SWELL, 1e-9 ) );
+	// Shorter than its two structures: nothing laid.
+	geom.trim = { start: 25, end: 25 };
+	assert.deepEqual( [ T.trenchVolumes( geom, params ).pipe, T.trenchVolumes( geom, params ).bedding ], [ 0, 0 ] );
+
+} );
+
 test( 'sloped sides: the cross-section is w·D + slope·D² away from the ends', () => {
 
 	const { geom } = geometry( { points: STRAIGHT, slopeBy: 'custom', slope: 1 } );
@@ -340,7 +361,7 @@ test( 'trench boxes: boxRun per leg, stacked for that leg\'s deepest', () => {
 
 } );
 
-test( 'flags: vertical and deep, thin cover, too wide for a box', () => {
+test( 'flags: vertical and deep, thin cover, too wide for a box, too narrow for the pipe', () => {
 
 	const flags = ( given, ground = 0 ) => {
 
@@ -361,6 +382,25 @@ test( 'flags: vertical and deep, thin cover, too wide for a box', () => {
 	assert.equal( wide.length, 1 );
 	assert.match( wide[ 0 ].text, /4\.76 m between the panels/ );
 	assert.equal( flags( { points: STRAIGHT, depthStart: 7, depthEnd: 7, method: 'box' } ).filter( f => f.id === 'over-6m' ).length, 1 );
+	// A width set by hand narrower than the pipe: a stop; than the pipe and its clearance: a warning.
+	// Worked out (0) or wide enough, none.
+	const narrow = ( given, level ) => {
+
+		const found = flags( { points: STRAIGHT, slopeBy: 'soil', ...given } ).filter( f => f.id === 'too-narrow' );
+		assert.deepEqual( found.map( f => f.level ), level ? [ level ] : [], JSON.stringify( given ) );
+		return found[ 0 ]?.text;
+
+	};
+	assert.match( narrow( { material: 'rcp', size: 36, width: 0.5 }, 'stop' ), /^Too narrow: 0\.5 m, and the pipe is 1\.12 m across/ );
+	assert.match( narrow( { width: 0.5 }, 'warn' ), /^Narrow: 0\.14 m each side of the pipe, under the 0\.3 m clearance/ );
+	narrow( { width: 0 } );
+	narrow( { material: 'rcp', size: 36 } );
+	narrow( { width: 0.85 } );
+	narrow( { width: 0.5, clearance: 0 } );
+	// In a trench box, between its panels; a duct bank by its width.
+	assert.match( narrow( { method: 'box', width: 0.4 }, 'stop' ), /^Too narrow: 0\.16 m between the panels, and the pipe is 0\.21 m across/ );
+	narrow( { method: 'box' } );
+	assert.match( narrow( { carries: 'duct', ductWidth: 0.8, width: 1 }, 'warn' ), /0\.1 m each side of the duct bank/ );
 
 } );
 

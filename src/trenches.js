@@ -152,6 +152,9 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 	// An end linked to a manhole that's there (its invert comes from it), and that manhole's label.
 	const linked = ( entry, end ) => !! entry && !! designOf( entry )?.links?.[ end ];
 	const linkName = ( entry, end ) => designOf( entry )?.links?.[ end ]?.label ?? 'the manhole';
+	// A linked end's drop: into the manhole where the pipe falls to it, out of it where it falls from
+	// it (the outlet, which should leave at the invert).
+	const dropLabel = ( entry, end ) => ( end === 'start' ) === ( ( levelsOf( entry )?.grade ?? 0 ) >= 0 ) ? `out of ${ linkName( entry, end ) } above its invert (m)` : `drop into ${ linkName( entry, end ) } (m)`;
 	// The levels as the design last worked them out, or from flat ground at the item's height.
 	const levelsOf = entry => designOf( entry )?.geom?.levels ?? null;
 	// The manholes trenches link to (manholes.js, once it's set up): linkOf( id, drop ) gives a linked
@@ -368,9 +371,10 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 				return levels ? gradePatch( value, params, levels ) : {};
 
 			}, when: ( params, entry ) => ! ( levelsOf( entry )?.from.start === 'manhole' && levelsOf( entry )?.from.end === 'manhole' ) },
-			// Into a linked manhole: how far above its invert the pipe comes in.
-			{ key: 'startDrop', label: ( params, entry ) => `drop into ${ linkName( entry, 'start' ) } (m)`, min: 0, max: 5, step: 0.05, when: ( params, entry ) => linked( entry, 'start' ), section: 'Levels' },
-			{ key: 'endDrop', label: ( params, entry ) => `drop into ${ linkName( entry, 'end' ) } (m)`, min: 0, max: 5, step: 0.05, when: ( params, entry ) => linked( entry, 'end' ), section: 'Levels' },
+			// At a linked manhole: how far above its invert the pipe comes in, or, at the end it falls
+			// from (the start, falling first to last), leaves.
+			{ key: 'startDrop', label: ( params, entry ) => dropLabel( entry, 'start' ), min: 0, max: 5, step: 0.05, when: ( params, entry ) => linked( entry, 'start' ), section: 'Levels' },
+			{ key: 'endDrop', label: ( params, entry ) => dropLabel( entry, 'end' ), min: 0, max: 5, step: 0.05, when: ( params, entry ) => linked( entry, 'end' ), section: 'Levels' },
 			{ key: 'minCover', label: 'least cover (m, a warning)', min: 0, max: 5, step: 0.05, section: 'Levels' },
 			{ key: 'method', label: 'sides', options: TRENCH_METHODS, section: 'Sides & support' },
 			{ key: 'soil', label: 'soil (WorkSafeBC)', options: SOIL_OPTIONS, section: 'Sides & support' },

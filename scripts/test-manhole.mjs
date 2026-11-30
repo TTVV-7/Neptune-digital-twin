@@ -109,7 +109,7 @@ test( 'snapEnd: the nearest manhole within its reach, else none', () => {
 
 } );
 
-test( 'flags: shallow for its type, a pipe above the rim or below the invert, a vertical pit', () => {
+test( 'flags: shallow for its type, a pipe above the rim or below the invert, none at it, a vertical pit', () => {
 
 	const params = M.normaliseManhole( { depth: 1 } );
 	const levels = M.manholeLevels( params, 10 );
@@ -117,5 +117,12 @@ test( 'flags: shallow for its type, a pipe above the rim or below the invert, a 
 	assert.deepEqual( flags.map( f => f.id ), [ 'shallow', 'above-Trench 1', 'below-Trench 2', 'vertical' ] );
 	assert.match( flags[ 0 ].text, /^1 m to the invert, under the 1\.5 m/ );
 	assert.deepEqual( M.manholeFlags( M.normaliseManhole( {} ), M.manholeLevels( M.normaliseManhole( {} ), 10 ), [ { name: 'T', invert: 7.6, crown: 7.81 } ], { pitDepth: 2.75 } ), [] );
+	// Every pipe above the invert (a drop on the one out): it ponds. None joined: nothing to say.
+	const normal = M.normaliseManhole( {} );
+	const ponds = M.manholeFlags( normal, M.manholeLevels( normal, 10 ), [ { name: 'In', invert: 8.2, crown: 8.41 }, { name: 'Out', invert: 7.9, crown: 8.11 } ], { pitDepth: 2.75 } );
+	assert.deepEqual( ponds.map( f => [ f.id, f.level ] ), [ [ 'ponds', 'warn' ] ] );
+	assert.match( ponds[ 0 ].text, /^No pipe leaves at the invert \(7\.60\): the lowest is at 7\.90, so it ponds/ );
+	assert.deepEqual( M.manholeFlags( normal, M.manholeLevels( normal, 10 ), [ { name: 'In', invert: 8.2, crown: 8.41 }, { name: 'Out', invert: 7.6, crown: 7.81 } ], { pitDepth: 2.75 } ), [] );
+	assert.deepEqual( M.manholeFlags( normal, M.manholeLevels( normal, 10 ), [], { pitDepth: 2.75 } ), [] );
 
 } );

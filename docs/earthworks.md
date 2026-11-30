@@ -306,9 +306,11 @@ grey) or a block of lean concrete, on a sand bed the trench's width.
   (chainage from the first point, 0+020 for 20 m along). It's a warning, not a rule: local
   standards differ for frost and roads.
 - **An end joined to a manhole** (see [Manholes](#manholes)) takes its invert from the manhole: the
-  manhole's invert, plus a **drop into MH1** if the pipe comes in higher. Its depth or level isn't
-  offered while it's joined, and a grade typed in moves the other end; with both ends joined the
-  grade is the manholes' and isn't offered.
+  manhole's invert, plus a **drop into MH1** if the pipe comes in higher. At the end the pipe falls
+  from (the start, falling first to last) it's **out of MH1 above its invert** instead: leave it at
+  0, as a pipe leaving above the invert leaves the channel to pond (the manhole's checks say so).
+  Its depth or level isn't offered while it's joined, and a grade typed in moves the other end;
+  with both ends joined the grade is the manholes' and isn't offered.
 
 ### Width and sides
 
@@ -327,15 +329,17 @@ grey) or a block of lean concrete, on a sand bed the trench's width.
   cut rounds and the inside is dug once.
 - The checks: deeper than 1.2 m with vertical sides and no box, sloped steeper than 3 : 4 or than
   the soil's slope, benches over 1.2 m high or in soft ground, over 6 m deep, a box too wide for its
-  spreaders (4.5 m between the panels), a leg too short for a box, and cover under the least.
+  spreaders (4.5 m between the panels), a leg too short for a box, a width set by hand narrower
+  than the pipe or duct bank (stop) or leaving less than the clearance each side of it (warn), and
+  cover under the least.
 
 ### Quantities and the spoil pile
 
 The P panel gives the length (and legs), grade, both inverts and where they come from, the width,
 the depth to the floor (least and most), the least and the most cover and where, the **cut** (bank, the terrain's
-own figure), loose (× 1.25) and truck loads, the **bedding**, the **pipe or duct bank**, the
-**backfill** (the cut less those two) and the **surplus to haul** (the bedding and the pipe's room,
-swollen). **Spoil pile** makes a ridge of the loose cut beside the longest leg, on the side the
+own figure), loose (× 1.25) and truck loads, the **bedding**, the **pipe or duct bank** (both
+where they're laid: to a joined manhole's wall, not its middle), the **backfill** (the cut less
+those two) and the **surplus to haul** (the bedding and the pipe's room, swollen). **Spoil pile** makes a ridge of the loose cut beside the longest leg, on the side the
 *spoil pile* setting says (right or left of the path, going first to last), 0.6 m (WorkSafeBC
 20.90(1)) and 2 m more back from the top of the cut; a toast says what one pile can't hold.
 
@@ -399,7 +403,8 @@ numbered. The structure shows outside build mode too; the outline of its pit's f
   size, the pit's floor and depth, the cut (the terrain's), the pipes in, the checks and the
   planning aid. Its label: *MH1 · rim 12.00 · inv 9.60*.
 - The checks: a depth under what the type's cone or frame needs, a pipe coming in with its crown at
-  or above the rim or below the invert, and a pit over 1.2 m deep with vertical sides.
+  or above the rim or below the invert, every pipe joined to it above the invert (none leaves at
+  it, so it ponds: a drop on the pipe out), and a pit over 1.2 m deep with vertical sides.
 
 ### Joining trenches
 
@@ -407,8 +412,9 @@ numbered. The structure shows outside build mode too; the outline of its pit's f
   drawn, dragged or placed, goes to the structure's middle and is **joined** to it by the
   structure's id: the trench's length is then from centre to centre, its invert at that end is the
   structure's (plus its drop), and its pipe and bedding stop at the structure's wall. A structure
-  set down near a trench's end joins it the same way. The snap is part of the same step, so Undo
-  takes it back with the move.
+  set down near a trench's end joins it the same way. Both ends never join the same structure: on a
+  short lead with both in reach, the end already joined (or else the nearer) joins it. The snap is
+  part of the same step, so Undo takes it back with the move.
 - **Moving or turning the structure** carries the joined ends with it, and its levels changing
   (another depth, a fixed rim) changes the trenches' inverts. Undo carries them back.
 - **Dragging an end away** (out of reach) lets go. **Deleting the structure** leaves the trenches'

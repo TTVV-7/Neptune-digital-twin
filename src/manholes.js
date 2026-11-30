@@ -278,8 +278,10 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 
 	// A trench's ends: each near a structure goes to its middle and is linked to it; one linked to a
 	// structure that's there but now out of reach lets go (one linked to a structure that isn't there
-	// keeps its link, unused, for Undo). Done within the change that moved it, so it's in the same
-	// step. Returns true if it changed anything.
+	// keeps its link, unused, for Undo). Both ends never join the same structure: a short lead has
+	// both in its reach, and the one already joined to it (or else the nearer) keeps it, the other
+	// snapping only to another. Done within the change that moved it, so it's in the same step.
+	// Returns true if it changed anything.
 	let busy = false;
 	function reconcile( trench ) {
 
@@ -288,10 +290,21 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 		const ends = endsOf( trench );
 		const patch = {};
 		const world = ends.map( p => [ ...p ] );
+		const hits = ends.map( p => snapEnd( p, near ) );
+		if ( hits[ 0 ] && hits[ 0 ] === hits[ 1 ] ) {
+
+			const id = models.idOf( hits[ 0 ].entry );
+			const away = ( [ e, n ] ) => Math.hypot( e - hits[ 0 ].east, n - hits[ 0 ].north );
+			const kept = trench.params.startManhole === id ? 0 : trench.params.endManhole === id ? 1 : away( ends[ 1 ] ) < away( ends[ 0 ] ) ? 1 : 0;
+			const other = 1 - kept;
+			hits[ other ] = snapEnd( ends[ other ], near.filter( m => m !== hits[ kept ] ) );
+
+		}
+
 		for ( const [ k, end ] of [ [ 0, 'start' ], [ 1, 'end' ] ] ) {
 
 			const key = `${ end }Manhole`;
-			const hit = snapEnd( ends[ k ], near );
+			const hit = hits[ k ];
 			if ( hit ) {
 
 				const id = models.idOf( hit.entry );
