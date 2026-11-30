@@ -13,7 +13,7 @@
 export const SETS = [
 	{
 		id: 'set-site-office',
-		name: 'Site office compound (office, lunchroom, washroom, toilets, parking)',
+		name: 'Site office compound set',
 		keywords: 'site office trailer compound people workers parking',
 		members: [
 			// The trailers side by side, their stairs to the front, facing the parking.
@@ -34,7 +34,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-small-site-office',
-		name: 'Small site office (8 × 32 ft office, toilet, pickup, 2 people)',
+		name: 'Small site office set',
 		keywords: 'site office trailer people',
 		members: [
 			{ item: 'office-trailer-8x32', right: 0, forward: 0, turn: 0 },
@@ -46,7 +46,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-concrete-pour',
-		name: 'Concrete pour (boom pump, 2 mixer trucks, crew)',
+		name: 'Concrete pour set',
 		keywords: 'concrete pour pump mixer ready mix crew',
 		members: [
 			{ item: 'concrete-boom-pump-38m', right: 0, forward: 0, turn: 0 },
@@ -62,7 +62,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-shotcrete',
-		name: 'Shotcrete (line pump, small trailer pump, mixer truck, compressor, nozzle crew)',
+		name: 'Shotcrete set',
 		keywords: 'shotcrete gunite spray concrete line pump compressor',
 		members: [
 			{ item: 'concrete-trailer-pump-small', right: - 7, forward: 2, turn: 0 },
@@ -78,7 +78,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-bulk-excavation',
-		name: 'Bulk excavation (excavator loading 2 tandem trucks, dozer, skid steer)',
+		name: 'Bulk excavation set',
 		keywords: 'excavation earthworks excavator dump truck dozer skid steer loading',
 		members: [
 			{ item: 'excavator-20t', right: 0, forward: 0, turn: 0 },
@@ -91,7 +91,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-mass-haul',
-		name: 'Mass haul (large excavator, 2 articulated dump trucks, dozer, water truck)',
+		name: 'Mass haul set',
 		keywords: 'mass haul earthworks excavator adt articulated dozer water truck',
 		members: [
 			{ item: 'excavator-40t', right: 0, forward: 0, turn: 0 },
@@ -103,7 +103,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-paving',
-		name: 'Grading and paving (grader, rollers, water truck, dump truck)',
+		name: 'Grading and paving set',
 		keywords: 'road paving grading gravel base asphalt roller grader compaction',
 		members: [
 			{ item: 'motor-grader', right: 0, forward: 0, turn: 0 },
@@ -116,7 +116,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-paving-train',
-		name: 'Asphalt paving train (distributor, trucks, transfer vehicle, paver, rollers)',
+		name: 'Asphalt paving train set',
 		keywords: 'paving train asphalt paving mtv shuttle buggy paver rollers tack distributor dump trucks mainline overlay',
 		// In paving order along one lane: the distributor tacking ahead, a truck backed onto the
 		// transfer vehicle's hopper with the next one waiting beside it, the transfer vehicle's
@@ -136,7 +136,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-trucks',
-		name: 'Gravel trucks (tandem, tridem, truck and pup, truck and transfer, tri-tri)',
+		name: 'Gravel trucks set',
 		keywords: 'trucks gravel aggregate dump tandem tridem pup transfer tri-tri haul',
 		// Side by side with their fronts lined up, the longer ones reaching further back.
 		members: [
@@ -149,7 +149,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-semi-trailers',
-		name: 'Semi trailers (end dump, belly dump, lowboy, tanker, with tractors)',
+		name: 'Semi trailers set',
 		keywords: 'trucks semi tractor trailer end dump belly dump lowboy lowbed tanker haul highway',
 		// Each tractor with its trailer hooked up behind: the trailer's front 2.4 m behind the
 		// tractor's middle, so its kingpin sits just ahead of the tractor's rear axles.
@@ -166,7 +166,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-lane-closure',
-		name: 'Lane closure (arrow board, 2 flaggers, cones)',
+		name: 'Lane closure set',
 		keywords: 'traffic control lane closure flagger cones arrow board',
 		members: [
 			{ item: 'arrow-board-trailer', right: 0, forward: - 14, turn: 180 },
@@ -177,7 +177,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-core-pour',
-		name: 'High-rise core pour (tower crane, placing boom, silo, mixers, crew)',
+		name: 'High-rise core pour set',
 		keywords: 'high rise tower crane core wall pour placing boom concrete silo mixer crew',
 		members: [
 			// The placing boom on its tower in the core, the crane beside the building, the trucks at
@@ -194,7 +194,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-steel-erection',
-		name: 'Steel erection (truck crane, steel delivery, boom lift, welders)',
+		name: 'Steel erection set',
 		keywords: 'structural steel erection crane truck delivery flatbed beams boom lift welder ironworkers',
 		members: [
 			{ item: 'crane-truck-50t', right: 0, forward: 0, turn: 0 },
@@ -211,7 +211,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-masonry',
-		name: 'Masonry laydown (bricks, block, mortar silo and mixer, telehandler, scaffold)',
+		name: 'Masonry laydown set',
 		keywords: 'masonry brick block cmu mortar silo mixer telehandler scaffold laydown bricklayer',
 		members: [
 			{ item: 'pallet-bricks', right: 0, forward: 0, turn: 0 },
@@ -231,7 +231,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-rebar-yard',
-		name: 'Rebar and formwork yard (rebar, timber, plywood, tool crib, telehandler)',
+		name: 'Rebar and formwork yard set',
 		keywords: 'rebar reinforcing steel formwork timber lumber plywood yard tool crib telehandler',
 		members: [
 			{ item: 'rebar-bundle-ground', right: 0, forward: 0, turn: 0 },
@@ -248,7 +248,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-manhole-install',
-		name: 'Storm sewer / manhole install (excavator, trench box, rings, pipe, truck)',
+		name: 'Storm sewer / manhole install set',
 		keywords: 'storm sewer manhole install trench box excavator pipe utilities precast',
 		members: [
 			{ item: 'excavator-20t', right: 0, forward: 0, turn: 0 },
@@ -264,7 +264,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-box-culvert-install',
-		name: 'Box culvert install (crane, excavator, culvert sections laid and staged, laser)',
+		name: 'Box culvert install set',
 		keywords: 'box culvert install precast culvert crossing crane excavator laser storm drain sections',
 		members: [
 			// Three 8 ft sections laid end to end across the set, three more staged in front for the
@@ -281,7 +281,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-site-entrance',
-		name: 'Site entrance (20 ft gate, fence, rumble grid, project sign, safety station, muster point)',
+		name: 'Site entrance set',
 		keywords: 'site entrance gate access fence rumble grid track out sign board safety station muster point bins',
 		members: [
 			// The gate in the fence line, the track-out grid just inside it, the project sign outside
@@ -300,7 +300,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-batch-plant',
-		name: 'Batch plant setup (portable plant, 3 mixer trucks, wheel loader, aggregate piles, office)',
+		name: 'Batch plant set',
 		keywords: 'batch plant ready mix concrete mixer trucks loader aggregate stockpile sand',
 		members: [
 			// The plant's charging boot is 11.8 m right of its middle. One truck is under it, its
@@ -323,7 +323,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-break-area',
-		name: 'Crew break area (picnic tables, toilets, bin, light)',
+		name: 'Crew break area set',
 		keywords: 'crew break lunch area picnic tables toilets porta potty bin welfare',
 		members: [
 			{ item: 'picnic-tables-pair', right: 0, forward: 0, turn: 0 },
@@ -337,7 +337,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-dwall-csm',
-		name: 'Diaphragm wall / CSM spread (trench cutter, CSM rig, desander, slurry tanks, silo, mixer, cages, crane)',
+		name: 'Diaphragm wall / CSM spread set',
 		keywords: 'diaphragm wall slurry wall d-wall csm cutter soil mixing hydromill trench cutter bentonite desander slurry plant rebar cage crawler crane foundation',
 		members: [
 			// Guide walls along the wall line, the trench cutter and the CSM rig facing it with their
@@ -367,7 +367,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-marine-piling',
-		name: 'Marine piling spread (spud barge crane, pile barge and push boat, skiff, sheet pile template, turbidity curtain)',
+		name: 'Marine piling spread set',
 		keywords: 'marine piling spread barge crane spud barge material barge tug push boat skiff template turbidity curtain waterfront wharf pier dock bulkhead',
 		members: [
 			// The crane barge with its boom over the bow and the template ahead of it on the pile line.
@@ -384,7 +384,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-dredging-spread',
-		name: 'Hydraulic dredging spread (cutter suction dredge, floating pipeline to a dewatering bag, tug, skiff, turbidity curtain, buoys)',
+		name: 'Hydraulic dredging spread set',
 		keywords: 'dredging spread dredge cutter suction hydraulic dredging pipeline floating pipe dewatering bag geotube tug skiff turbidity curtain buoy marina pond channel',
 		members: [
 			// The dredge cutting ahead (its cutterhead at the front), the discharge pipeline floating
@@ -406,7 +406,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-erosion-perimeter',
-		name: 'Erosion control perimeter (silt fence, construction entrance, inlet protection, washout, tree protection)',
+		name: 'Erosion control perimeter set',
 		keywords: 'erosion sediment control esc swppp silt fence construction entrance inlet protection concrete washout tree protection perimeter',
 		members: [
 			// The stone entrance from the road (the set's front, downslope) into the site, with silt
@@ -431,7 +431,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-rail-work-block',
-		name: 'Rail work block (tamper, ballast regulator, track panels, hi-rail trucks, crew)',
+		name: 'Rail work block set',
 		keywords: 'rail work block track maintenance tamper regulator hi-rail surfacing gang railroad mow',
 		members: [
 			// One line of track along the set, 39 ft panels butted to the machines' own track: the
@@ -453,7 +453,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-tunnel-shaft',
-		name: 'Tunnel shaft work area (gantry over the shaft, segments, vent fan, muck train, grout, office)',
+		name: 'Tunnel shaft work area set',
 		keywords: 'tunnel shaft launch shaft tbm gantry segments muck train vent fan grout tunnelling',
 		members: [
 			// The gantry over the shaft in the middle, segments stacked within its reach on the right.
@@ -475,7 +475,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-pole-replacement',
-		name: 'Pole replacement (digger derrick augering, pole trailer, old pole, lane closure, flagger, crew)',
+		name: 'Pole replacement set',
 		keywords: 'pole replacement pole change utility pole power line digger derrick line crew lineman hydro lane closure',
 		members: [
 			// The digger derrick in the curb lane, outriggers down, augering the new hole on its right
@@ -504,7 +504,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-gate-security',
-		name: 'Gate and security (20 ft gate, turnstile, barrier arm, card reader, CCTV tower, PPE and rules signs, parking)',
+		name: 'Gate and security set',
 		keywords: 'gate security access control turnstile barrier arm card reader cctv camera tower ppe sign site rules parking wheel stops entrance',
 		members: [
 			// The vehicle gate in the fence line with a barrier arm inside it and the card reader on
@@ -530,7 +530,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-solar-pile-install',
-		name: 'Solar pile install (pile driver on the row line, W6 posts and torque tubes ahead, module pallets, telehandler, finished tracker row)',
+		name: 'Solar pile install set',
 		keywords: 'solar farm pile driving post driving tracker install pv modules panels telehandler laydown solar construction',
 		members: [
 			// The driver working up the new row line, bundles of posts and the torque tubes laid out
@@ -552,7 +552,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-wind-turbine-erection',
-		name: 'Wind turbine erection pad (300 t crawler crane, tower base, hub, 3 blades on cradles, nacelle and tower section arriving, tailing crane)',
+		name: 'Wind turbine erection pad set',
 		keywords: 'wind turbine erection wind farm crane pad tower nacelle hub blades rotor lift crawler crane tailing crane laydown',
 		members: [
 			// The main crane on the pad facing the foundation ahead, its mats beside it.
@@ -575,7 +575,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-pipeline-spread',
-		name: 'Pipeline spread (strung 36 in pipe, sidebooms, weld shack, rig welder, bender, stringing truck, vacuum lifter, holiday detector, padder)',
+		name: 'Pipeline spread set',
 		keywords: 'pipeline spread right of way row mainline line pipe stringing welding sideboom pipelayer bending padding oil gas transmission',
 		members: [
 			// Six joints strung end to end along the ditch line, the weld shack over the joint in
@@ -600,7 +600,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-quarry-plant',
-		name: 'Quarry and aggregate plant (drill, magazine, 90 t excavator, haul truck, crushers, screen, stacker, wash plant, scale)',
+		name: 'Quarry and aggregate plant set',
 		keywords: 'quarry pit aggregate plant crushing screening wash plant blasting drill haul truck loader scale house gravel',
 		members: [
 			// The face at the back: the drill on the bench, the haul truck tipping shot rock beside the
@@ -631,7 +631,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-landscape-restoration',
-		name: 'Landscape restoration (nursery trees on pallets, mulch pile, straw bales, plantings, skid steer)',
+		name: 'Landscape restoration set',
 		keywords: 'landscape landscaping restoration planting nursery balled burlapped trees mulch wood chips straw bales seeding ornamental grass shrubs skid steer',
 		members: [
 			// Deliveries staged at the back: nursery trees on their pallets, the mulch pile and the straw.
@@ -650,7 +650,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-tilt-up-erection',
-		name: 'Tilt-up erection (3 braced 30 × 40 ft panels, 100 t crawler crane, spreader bar, telehandler, rebar, washout, light tower)',
+		name: 'Tilt-up erection set',
 		keywords: 'tilt up tiltup tilt wall panel erection crane braces warehouse big box distribution center concrete panels',
 		members: [
 			// Three panels stood up side by side along the wall line a ¾ in joint apart (30 ft ¾ in
@@ -668,7 +668,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-girder-erection',
-		name: 'Bridge girder erection (300 t all-terrain and 100 t crawler cranes in a tandem pick, 2 falsework bents, girders laid down and arriving, spreader bar)',
+		name: 'Bridge girder erection set',
 		keywords: 'bridge girder erection girder setting tandem pick crawler crane all terrain crane falsework bent precast girder bulb tee haul steerable dolly spreader bar highway bridge',
 		members: [
 			// The span across the middle: a falsework bent at each end, 130 ft apart, their caps
@@ -696,7 +696,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-interior-demo-abatement',
-		name: 'Interior demolition and abatement (decon trailer, dust walls, negative air machines, demolition robot, grapple excavator, 40 yd roll-off)',
+		name: 'Interior demolition and abatement set',
 		keywords: 'abatement asbestos lead interior demolition selective demo containment decon negative air hepa brokk robot dumpster grapple',
 		members: [
 			// The containment line across the work area, the robot and two negative air machines
@@ -717,7 +717,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-demolition-yard',
-		name: 'Demolition yard (part-demolished building, breaker excavator, rubble and scrap piles, roll-off, jaw crusher, water truck)',
+		name: 'Demolition yard set',
 		keywords: 'demolition demo wreck tear down rubble debris concrete rebar brick scrap metal salvage crusher dust hoe ram breaker hammer',
 		members: [
 			// The building being taken down at the back, the excavator breaking up its front wall with
@@ -737,7 +737,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-crane-pick-zone',
-		name: 'Crane pick zone (40 t rough-terrain crane, concrete bucket, pallet forks, debris skip, cribbing, outrigger pads, signaller)',
+		name: 'Crane pick zone set',
 		keywords: 'crane pick zone lifting area laydown rigging concrete bucket crane forks debris skip cribbing outrigger pads swing radius signaller hoisting',
 		members: [
 			// The crane at the back, its front to the laydown, with the spare outrigger pads beside it
@@ -756,7 +756,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-equipment-delivery',
-		name: 'Equipment delivery at the gate (loaded lowboy, gooseneck with track loader, tag trailer with mini excavator, knuckle-boom drywall truck, flagger, cones)',
+		name: 'Equipment delivery at the gate set',
 		keywords: 'equipment delivery mobilization mobilisation lowboy float gooseneck tag trailer boom truck drywall delivery staging gate unloading',
 		// Side by side with their fronts lined up towards the gate, the boom truck on the right with
 		// its crane reaching out over its right side; a flagger and cones at the gate and a worker
@@ -774,7 +774,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-geotech-investigation',
-		name: 'Geotechnical site investigation (truck drill rig, CPT truck, pickup, water trailer, crew)',
+		name: 'Geotechnical site investigation set',
 		keywords: 'geotech geotechnical site investigation borehole bore hole soil boring drilling cpt cone test drill rig soils report test pit survey',
 		members: [
 			// The drill rig and the CPT truck side by side on their holes, their masts and push rods at
@@ -796,7 +796,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-land-clearing',
-		name: 'Land clearing (feller buncher, forestry mulcher, grapple skidder, excavator feeding a horizontal grinder, logs, slash and chips)',
+		name: 'Land clearing set',
 		keywords: 'land clearing clearing grubbing right of way row tree clearing logging forestry mulcher feller buncher skidder grinder chips slash brush stumps greenfield solar pipeline',
 		members: [
 			// The tree line at the back: the feller buncher and the mulcher working into it, a faller
@@ -819,7 +819,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-material-yard',
-		name: 'Material yard (RT forklift, yard ramp at a 45 ft trailer, tool crib, hazmat locker, racking, scaffold and insulation laydown, gas cage)',
+		name: 'Material yard set',
 		keywords: 'material yard laydown yard storage yard stores compound forklift yard ramp trailer dry van unloading tool crib gas cage hazmat racking scaffold material insulation',
 		members: [
 			// Storage along the back: a 45 ft dry van parked on its landing gear on the left with the
@@ -845,7 +845,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-substation-build',
-		name: 'Substation build (100 MVA transformer, oil processing trailer, 138 kV breaker and switch, bus structure, control house, crane, fence)',
+		name: 'Substation build set',
 		keywords: 'substation build substation construction transformer install oil fill breaker disconnect switch bus structure control house e-house switchyard utility interconnection collector substation',
 		members: [
 			// The transformer on its pad in the middle, the oil processing trailer beside it with its
@@ -869,7 +869,7 @@ export const SETS = [
 	},
 	{
 		id: 'set-site-restoration-planting',
-		name: 'Site restoration planting (live oak, street tree, shrub bed, B&B trees, hydroseeder, erosion blanket)',
+		name: 'Site restoration planting set',
 		keywords: 'site restoration planting landscaping replanting revegetation trees shrubs hydroseeding hydroseeder erosion blanket slope final stabilization closeout',
 		members: [
 			// The kept and planted trees at the back: the spreading live oak on the left, an autumn street tree on the right.
