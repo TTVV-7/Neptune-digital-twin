@@ -90,6 +90,7 @@
 // Needs Playwright with Chromium, as test-accounts-ui.mjs does. TEST_VITE_PORT picks the port;
 // TEST_SCREENSHOTS=<folder> saves pictures.
 
+import { ORRERY_FIRST } from '../src/drive-app/orrery-first.js';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -7156,9 +7157,10 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		page.state.me = { ...ALICE, supporter: true };
 		await page.locator( '#notice[data-kind="error"]' ).waitFor( { timeout: 60000 } );
 		assert.equal( page.visits, 2 );
-		// (Asked again at ?worlds=0, the Earth's address: a plain reload would be a plain load, the
-		// orrery's. orrery-first.js's earthUrl; supporter=thanks was already taken off.)
-		assert.equal( new URL( page.url() ).search, '?worlds=0' );
+		// (Asked again at the Earth's address, orrery-first.js's earthUrl: ?worlds=0 while a plain load
+		// opens on the orrery (ORRERY_FIRST), the plain address since 2026-11-22, when a plain load opens
+		// on the Earth's globe again. supporter=thanks was already taken off.)
+		assert.equal( new URL( page.url() ).search, ORRERY_FIRST ? '?worlds=0' : '' );
 		await page.context().close();
 
 		// A supporter who has had their 30: asked again once, then on the Moon to stay, the Earth's

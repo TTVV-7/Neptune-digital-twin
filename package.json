@@ -73,6 +73,8 @@
     "test:drive-orrery-ui": "node --test scripts/test-drive-orrery-ui.mjs",
     "test:drive-orrery-first": "node --test scripts/test-drive-orrery-first.mjs",
     "test:drive-plane": "node --test scripts/test-drive-plane.mjs",
+    "test:drive-surface": "node --test scripts/test-drive-surface.mjs",
+    "test:drive-boulders": "node --test scripts/test-drive-boulders.mjs",
     "test:drive-finds": "node --test scripts/test-drive-finds.mjs",
     "test:drive-finds-ui": "node --test scripts/test-drive-finds-ui.mjs",
     "test:drive-lens": "node --test scripts/test-drive-lens.mjs",

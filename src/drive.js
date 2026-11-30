@@ -1,10 +1,12 @@
-import { BufferGeometry, Box3, DoubleSide, Euler, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, MathUtils, Mesh, MeshStandardMaterial, Quaternion, Raycaster, SphereGeometry, Vector3 } from 'three';
+import { BufferGeometry, Box3, DoubleSide, Euler, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Raycaster, SphereGeometry, Vector3 } from 'three';
 import { PLACED_ORDER } from './draw-order.js';
 import { enuToLocal, headingToYaw, localToEnu, yawToHeading } from './geo.js';
 import { blocks, isTyping } from './walk.js';
 import { PLAYER } from './config.js';
 import { createDriveFx } from './drive-fx.js';
 import { PARACHUTE, PlaneMode, chuteSink } from './plane.js';
+import { createTyreTracks } from './drive-tracks.js';
+import { HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from './drive-surface.js';
 
 // Race mode: drive a placed vehicle at highway speeds. Arcade physics rather than a simulation:
 // the vehicle follows the ground under its wheels, keeps its upward speed off ramps and crests so
@@ -298,6 +300,12 @@ const PLANE_TRICK_KEYS = [ 'KeyZ', 'KeyX', 'Comma', 'Period', 'Slash' ];
 // PIVOT_FADE m/s, where its wheels' own steering has taken over (0, none, for anything on wheels).
 const HANDLING = { grip: GRIP, slip: DRIFT_SLIP, driftYaw: DRIFT_YAW, turn: KART_YAW, lock: 35, landTilt: LAND_TILT, bumpers: null, drag: 1, gravity: 1, launch: 1, air: 1, kick: 1, squash: 1, shake: 1, rebound: 0, pivot: 0 };
 const PIVOT_FADE = 3;
+// On a far world, a hit scores a wall bounce at most once in this many seconds (spinOut).
+const SPIN_PAY = 3;
+const _trackL = new Vector3();
+const _trackR = new Vector3();
+const _trackU = new Vector3();
+const _trackM = new Matrix4();
 
 // Tuning per vehicle; others use the default. Speeds in km/h, acceleration in m/s².
 const SPECS = {
@@ -347,7 +355,7 @@ export class Driver {
 	// over y: { level }, the water's surface height there (null where it isn't water). gravity: the
 	// world's, as a share of the Earth's (World Drive's Moon: 0.165), which an app may change between
 	// drives (see leap).
-	constructor( { camera, models, controls, getColliders, hud, onStop, onScore = null, fly = false, booster = false, drift = false, crash = 'stop', walls = 'bounce', water = null, effects = null, gravity = 1, plane = false, canPlane = null, onPlane = null } ) {
+	constructor( { camera, models, controls, getColliders, hud, onStop, onScore = null, fly = false, booster = false, drift = false, crash = 'stop', walls = 'bounce', water = null, effects = null, gravity = 1, plane = false, canPlane = null, onPlane = null, surfaceOf = null } ) {
 
 		this.camera = camera;
 		this.models = models;
@@ -370,6 +378,10 @@ export class Driver {
 		this.walls = walls;
 		this.water = water;
 		this.gravity = gravity;
+		// The ground's surface where it's driven (drive-surface.js), asked each step: the far worlds'
+		// loose dust, or null (the Earth, and World Drive's challenge runs) for the handling as it was.
+		this.surfaceOf = surfaceOf;
+		this.resetSurface();
 		// The colour of the dust a landing throws up (drive-fx.js), or null for the usual grey-beige:
 		// another world's own (main.js sets it for each drive).
 		this.dust = null;
@@ -687,6 +699,8 @@ export class Driver {
 		this.driftHop = false;
 		this.boost = null;
 		this.stuckTime = 0;
+		this.resetSurface();
+		this.setUpTracks();
 		// The feel (see BODY, SPIN, JOLT): the body's lean, the rear tyres' spin and the camera's jolts.
 		this.body = this.lively ? { pitch: { value: 0, speed: 0 }, roll: { value: 0, speed: 0 }, accel: 0, lateral: 0, lastSpeed: 0, lastCourse: this.course, throttle: false, spinFrom: - Infinity } : null;
 		this.wheelspin = 0;
@@ -833,6 +847,16 @@ export class Driver {
 	transform( matrix ) {
 
 		if ( ! this.active ) return;
+		// Its tracks carried too (in their own group's frame).
+		if ( this.tracks ) {
+
+			const root = this.tracksRoot;
+			root.updateMatrixWorld();
+			_trackM.copy( root.matrixWorld ).invert().multiply( matrix ).multiply( root.matrixWorld );
+			this.tracks.transform( _trackM );
+
+		}
+
 		_turn.setFromRotationMatrix( matrix );
 		// A point in the scene's east, north and up, carried.
 		const carry = ( east, north, up ) => localToEnu( enuToLocal( east, north, up, _c ).applyMatrix4( matrix ) );
@@ -1000,6 +1024,7 @@ export class Driver {
 		if ( this.flying ) {
 
 			// In the air it turns like a hovercraft, at the same rate whatever its speed.
+			this.spin = 0;
 			this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * 4 );
 			this.heading += this.steer * FLY_YAW * dt;
 			this.course = this.heading;
@@ -1139,7 +1164,7 @@ export class Driver {
 		if ( ! this.air || this.air.flight ) {
 
 			const sideSlope = left !== null && right !== null ? ( right - left ) / ( track * 2 ) : 0;
-			const lean = this.flying ? - this.steer * 0.3 : this.grounded ? Math.atan( sideSlope ) + this.drifting * 0.05 : this.roll;
+			const lean = this.flying ? - this.steer * 0.3 : this.grounded ? Math.atan( sideSlope ) + this.drifting * 0.05 + Math.sign( this.slip.extra ) * this.sliding * 0.04 : this.roll;
 			this.roll += ( lean - this.roll ) * Math.min( 1, dt * 8 );
 
 		}
@@ -1153,7 +1178,8 @@ export class Driver {
 		// Front wheels turned against a drift, as a kart's are. A model can also follow the vehicle
 		// leaving the ground and coming down (its suspension), and the gas. Floored from a standstill,
 		// they spin faster than it goes.
-		const wheels = this.drifting ? this.steer * 0.3 - this.drifting * 0.6 : this.steer;
+		// (Sliding on its own on a far world, they're turned against the slide a little too.)
+		const wheels = this.drifting ? this.steer * 0.3 - this.drifting * 0.6 : this.steer - Math.sign( this.slip.extra ) * this.sliding * 0.4;
 		const airborne = ! this.grounded && ! this.flying;
 		const turning = this.wheelspin > 0 ? this.speed + this.wheelspin * SPIN.extra : this.speed;
 		for ( const animate of this.animators ) animate( { steer: wheels, speed: turning, dt, airborne, vy: this.vy, throttle } );
@@ -1330,9 +1356,64 @@ export class Driver {
 
 		// (A drift's hop is a flick into it: it turns as on the ground.)
 		this.heading += yawRate * ( this.grounded || this.driftHop ? 1 : 0.5 ) * dt;
+		// On a far world's loose ground (drive-surface.js): less grip, and on wheels, a turn held long at
+		// speed swings the tail out (slip.extra: it points that much further round than it travels).
+		// A Space drift is its own slide: none of this while it lasts.
+		const surface = this.surfaceOf?.() ?? null;
+		// Spun by a hit (spinOut): turned round as it goes, skating with less grip the faster it spins,
+		// till the spin dies away.
+		if ( this.spin ) {
+
+			this.heading += this.spin * MathUtils.RAD2DEG * dt;
+			const left = Math.abs( this.spin ) - HIT_SPIN.decay * dt;
+			this.spin = left < 0.05 ? 0 : Math.sign( this.spin ) * left;
+
+		}
+
+		const grip = surfaceHandling( handling, surface ).grip * Math.max( 0.15, 1 - Math.abs( this.spin ) / 2 );
+		const wheeled = ! this.floats && ! handling.pivot;
+		// (The keys, not the smoothed steering, which only ever eases toward 0: a tap let go of isn't a turn held.)
+		this.slip = this.drifting || ! wheeled || ! this.grounded ? { held: 0, extra: 0 } : oversteer( this.slip, { steer: steerInput, speedShare: Math.abs( this.speed ) / ( this.spec.topSpeed / KMH ), dt, surface } );
 		// The way it travels follows the way it points: slowly while sliding, almost at once with grip.
-		const slip = ( ( this.heading - this.course ) % 360 + 540 ) % 360 - 180;
-		this.course += slip * Math.min( 1, dt * ( this.drifting ? handling.slip : handling.grip ) );
+		const slip = ( ( this.heading - this.slip.extra - this.course ) % 360 + 540 ) % 360 - 180;
+		this.course += slip * Math.min( 1, dt * ( this.drifting ? handling.slip : grip ) );
+		// How much it's sliding on its own (0 to 1), for its tracks and dust: by its oversteer, or by how
+		// far wide of its nose it's travelling (35°, a drift's, is all of it).
+		const wide = Math.abs( ( ( this.heading - this.course ) % 360 + 540 ) % 360 - 180 );
+		this.sliding = surface && ! this.drifting ? Math.min( 1, Math.max( Math.abs( this.slip.extra ) / OVERSTEER.most, wide / 35 ) ) : 0;
+
+	}
+
+	// Tyre tracks (drive-tracks.js) where the ground has a surface (the far worlds' dust), lasting as
+	// long as it says, laid in what the effects are (which moves with the ground); none elsewhere.
+	// Put down again on the same world (a pause, a new ride, R), the ones already laid stay, the next
+	// starting afresh where it's put.
+	setUpTracks() {
+
+		const surface = this.surfaceOf?.() ?? null;
+		const root = this.models.group.parent ?? this.models.group;
+		if ( surface && this.tracks && this.tracksSurface === surface && this.tracksRoot === root ) {
+
+			this.tracks.lift();
+			return;
+
+		}
+
+		this.tracks?.dispose();
+		this.tracks = null;
+		this.tracksSurface = surface;
+		if ( ! surface ) return;
+		this.tracksRoot = root;
+		this.tracks = createTyreTracks( this.tracksRoot, { life: surface.trackLife, colour: this.dust ?? 0x9a948a, detail: this.effects?.detail ?? 1 } );
+
+	}
+
+	// No slide on a far world's ground (drive-surface.js) carried over: put down, or changed ride.
+	resetSurface() {
+
+		this.slip = { held: 0, extra: 0 };
+		this.sliding = 0;
+		this.spin = 0;
 
 	}
 
@@ -1780,6 +1861,9 @@ export class Driver {
 
 		if ( this.flying ) this.land();
 		if ( this.drifting ) this.endDrift( false );
+		// No spin or slide carried over, and its tracks start afresh where it's put.
+		this.resetSurface();
+		this.tracks?.lift();
 		this.recentGood = this.lastGood = { east: this.east, north: this.north, y: this.y };
 		this.hud.flash( 'Back on the road' );
 
@@ -1891,11 +1975,32 @@ export class Driver {
 
 	updateFx( dt ) {
 
-		if ( ! this.fx ) return;
 		// Its size as it was, not as a squash has it this moment.
 		const { scale } = this;
 		const wheel = ( this.rear - this.length * 0.2 ) / scale;
 		const track = this.width * 0.4 / scale;
+		// How hard it's sliding on a far world's dust (on its own, or a Space drift), for its tracks and
+		// the dust its tyres throw up; null where there's no dust to throw.
+		const dusty = this.tracks ? Math.max( this.sliding, this.drifting ? 1 : 0 ) : null;
+		if ( this.tracks ) {
+
+			// Pressed into the dust behind its rear wheels while they're on it (not a hovercraft's skirt).
+			if ( this.grounded && ! this.flying && ! this.air && ! this.floats && this.entry?.pivot ) {
+
+				const { pivot } = this.entry;
+				const root = this.tracksRoot;
+				root.updateMatrixWorld();
+				const left = root.worldToLocal( pivot.localToWorld( _trackL.set( - track, 0, wheel ) ) );
+				const right = root.worldToLocal( pivot.localToWorld( _trackR.set( track, 0, wheel ) ) );
+				const up = root.worldToLocal( pivot.localToWorld( _trackU.set( - track, 1, wheel ) ) ).sub( left ).normalize();
+				this.tracks.add( left, right, up, Math.max( 0.15, this.width * 0.11 ), dusty );
+
+			} else this.tracks.lift();
+			this.tracks.update( dt );
+
+		}
+
+		if ( ! this.fx ) return;
 		this.scraping = Math.max( 0, this.scraping - dt );
 		this.fx.update( {
 			pivot: this.entry.pivot,
@@ -1916,6 +2021,7 @@ export class Driver {
 			water: this.floats && this.onWater && this.grounded && ! this.flying ? { level: this.y, spray: MathUtils.clamp( Math.abs( this.speed ) / 25, 0, 1 ) } : null,
 			// Floored from a standstill, smoke off the rear tyres (not a hovercraft's, on its skirt).
 			burnout: this.floats ? 0 : this.wheelspin,
+			dusty,
 			dt,
 		} );
 
@@ -2016,6 +2122,16 @@ export class Driver {
 
 		const into = - ( ve * wall.east + vn * wall.north );
 		if ( into <= 0 ) return;
+		// (A far world's spin is the ground's: none carried into the sky.)
+		if ( this.flying ) this.spin = 0;
+		// On a far world's loose ground, with stunts on: skated off it, spinning, whatever the walls do.
+		if ( this.launch && ! this.flying && ! ( this.air && ! this.air.flight ) && this.surfaceOf?.() ) {
+
+			this.spinOut( ve, vn, wall, into );
+			return;
+
+		}
+
 		if ( this.launch && this.walls !== 'slide' ) {
 
 			this.bounce( ve, vn, wall, into );
@@ -2066,6 +2182,59 @@ export class Driver {
 		this.scrapeAt.speed = along;
 		if ( this.motion ) this.shake = Math.max( this.shake, ( 0.02 + 0.003 * into ) * this.handling.shake );
 		return true;
+
+	}
+
+	// On a far world's loose ground (drive-surface.js), hit something at ( ve, vn ) m/s east and north,
+	// `into` of that into it: a nudge stops against it as anywhere, so pressing on never jitters;
+	// harder, it skates back off it along the ground (as bounce's knock, but not thrown up, and
+	// travelling the way it was knocked, not the way it points) and spins, by how hard and how far
+	// off its middle it was hit. A hit of BOUNCE_SCORE m/s or more scores a wall bounce, as one in the
+	// air does.
+	spinOut( ve, vn, wall, into ) {
+
+		if ( into < BUMP_MIN ) {
+
+			this.speed = 0;
+			this.course = this.heading;
+			return;
+
+		}
+
+		if ( this.drifting ) this.endDrift( false );
+		const te = ve + wall.east * into;
+		const tn = vn + wall.north * into;
+		let be = te * TANGENT_KEEP + wall.east * into * RESTITUTION;
+		let bn = tn * TANGENT_KEEP + wall.north * into * RESTITUTION;
+		const across = Math.hypot( be, bn );
+		if ( across > BOUNCE_MAX ) {
+
+			be *= BOUNCE_MAX / across;
+			bn *= BOUNCE_MAX / across;
+
+		}
+
+		// How far off its middle, across its nose, it was hit (−1 its left, 1 its right: its right is
+		// the scene's ( −cos, 0, −sin ) of its heading, east being −x).
+		const contact = this.contact( wall );
+		const rad = this.heading * Math.PI / 180;
+		const offCentre = MathUtils.clamp( ( - contact.lever.x * Math.cos( rad ) - contact.lever.z * Math.sin( rad ) ) / this.half.x, - 1, 1 );
+		this.spin = MathUtils.clamp( this.spin + spinFromHit( into, offCentre ), - HIT_SPIN.most, HIT_SPIN.most );
+		this.impact( into, contact.point, wall );
+		// A wall bounce scored, but not again within SPIN_PAY s: no farming points off a boulder.
+		if ( into >= BOUNCE_SCORE && ! ( this.clock - ( this.spinPaid ?? - Infinity ) < SPIN_PAY ) ) {
+
+			this.spinPaid = this.clock;
+			this.payTricks( [ { name: 'Wall bounce', points: POINTS.bounce } ] );
+
+		}
+
+		// No boost out of it (a trick's would drive it back into what it hit).
+		this.boost = null;
+		// Knocked back off it, still facing it (as bounce's knock), so it backs away as it spins rather
+		// than its grip swinging the way it travels round to its nose and back into it.
+		this.speed = be * Math.sin( rad ) + bn * Math.cos( rad );
+		this.course = this.heading;
 
 	}
 

@@ -2519,6 +2519,60 @@ site's `asOf`). Vesta and Ceres have no hardware: nothing has landed on either (
 and is still in orbit round Ceres). `scripts/preview-hardware.mjs <folder> [model:distance,height,turn]`
 photographs any model or site on a lunar surface (`scripts/preview-hardware.html`) to judge it.
 
+## Driving on the far worlds
+
+The Moon, Mars, Vesta and Ceres drive on loose dust, not the Earth's roads (design:
+`docs/superpowers/specs/2026-11-30-far-world-driving-feel-design.md`). Each has a `surface` in
+`worlds.js`, and `src/drive-surface.js` holds its rules; World Drive's `main.js` hands it to the
+Driver through `surfaceOf()`, which is null on the Earth and during a challenge's run (their times
+were set on the old handling), so neither changes at all.
+
+- **Grip.** A ride's own grip (how fast the way it travels comes round to the way it points) is
+  scaled by the world's: Mars 0.6, the Moon 0.35, Vesta and Ceres 0.25, never under 1.2/s, so the
+  hovercraft stays drivable. It runs wide in corners.
+- **Oversteer.** On wheels (not the hovercraft, not tracks), steering held over 0.5 s at over 40 %
+  of top speed swings the tail out, building at 40°/s (Mars's 0.6 of that) to 30°. Steering into the
+  slide catches it at 120°/s; letting go, it fades at 25°/s. So tapping the steering takes a corner
+  smoothly, and a long hold at speed loses it. A natural slide pays no boost: a Space drift is still
+  the only way to earn one.
+- **Hits.** With stunts on (World Drive's), hitting something skates the car back off it along the
+  ground and spins it (`spinOut`), by how hard and how far off its middle it was hit, at most 4 rad/s,
+  dying away at 1.5 rad/s². It isn't thrown into the air, whatever the walls setting. A nudge under
+  3 m/s stops against it as anywhere; a hit of 9 m/s or more scores a wall bounce, at most once
+  every 3 s (so a boulder can't be farmed). Knocked back, it backs off still facing what it hit, as
+  bounce's knock does, so its grip never swings it round into it again. R puts it back with no spin
+  or slide, and a new drop-in on the same world builds the boulders near it afresh.
+- **Boulders.** `src/drive-app/boulders.js` scatters solid rocks 0.5 to 3 m across, more small than
+  big, the same every time: each world cut into 200 m cells, each cell's boulders from a hash of the
+  world and the cell, up to four times as many where the ground is steep (crater walls and rims).
+  Only the cells within 600 m of the car are built (let go past 900 m), instanced, each boulder with a
+  hidden box the car hits, added to `grounds()` as the hardware's are. None within 33 m of a start
+  spot or a searched place or where the car was put down, or within 93 m of a hardware site. Fewer on
+  a phone (the effects' detail), meshes and boxes together.
+- **Tracks and dust.** `src/drive-tracks.js` lays a strip behind each rear wheel, a segment every
+  0.4 m, darker and wider while it slides. Where there's no air to blow them away (the Moon, Vesta,
+  Ceres: `trackLife` Infinity) they stay for good; Mars's thin wind fills them in over 90 s. Each
+  wheel keeps its last 1,500 segments (600 m; half that on a phone), the oldest given up first, in
+  the group that moves with the ground (carried on the asteroids' recentre), and they're kept when
+  it's put down again on the same world (a pause, a new ride, R), so you can drive back over your
+  own tracks. Only a new segment is sent to the GPU, and tracks that never fade cost nothing per
+  frame. The tyres throw up the world's dust whenever they roll (`drive-fx.js`'s `dusty`), thicker
+  sliding, half as much for those asking for less motion.
+- **Into the plane mid-slide.** A slide or spin is held while it's a plane and picks up again when
+  it folds back into a car: kept on purpose, it's fun to land into a slide.
+- **Ground.** The fine grit's 4 m tile is read pushed about by the coarse grit (`body.js`'s WARP),
+  so it doesn't show as a repeat, and is a little stronger; the grit shades small bumps, but only
+  where each of its texels is under about a pixel (closer, linearly filtered texels light as flat
+  blocks). Broad patches of lighter and darker ground, 140 m and 53 m across and up to 22 % either
+  way, are made in each ground square's points (`squareOf`), so the shader has nothing more to read;
+  they fade out on squares coarser than 8 m between points. (A first try read two more grit layers
+  in the shader: on the tests' software renderer it cost the drop-in about ten seconds.)
+- **Tracks** and **dust** together are cheap: fading tracks (Mars's) repaint ten times a second,
+  and not at all when there are none or they never fade.
+
+Tested in node by `npm run test:drive-surface` and `npm run test:drive-boulders`; the Moon's UI test
+checks the tracks and boulders are there once it drives.
+
 ## Vesta and Ceres
 
 **Vesta** and **Ceres**, picked in the orrery (**Worlds**, on the globe's panel), turn the globe to the two biggest bodies of the

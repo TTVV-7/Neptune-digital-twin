@@ -12,10 +12,11 @@ import { createTestGlobe, placeBody, placeEarth } from './test-globe.js';
 import { levelFrame, levelled } from './level.js';
 import { createBody, LOOKS } from './body.js';
 import { EARTH, FALLBACK, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
-import { SPOTS_ON, worldSpot } from './world-places.js';
+import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
 import { createFinds } from './finds.js';
 import { createWorldHardware } from './world-hardware.js';
+import { BOULDERS, createBoulders } from './boulders.js';
 import { FINDS_ON } from './finds-data.js';
 import { createLens } from './lens.js';
 import { loadVehicle, loadVehicles, lookOf, specOf } from './vehicles.js';
@@ -542,7 +543,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (On the Earth before its tiles, with no test pad either, nothing: nothing's driven there then.)
 	// (On the worlds made in the page, the landers and rovers people left there are hit too: hardware's
 	// boxes, world-hardware.js.)
-	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
+	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
 	const globe = new GlobeView( { camera, canvas, earth, surface: earth, ellipsoid, pin: $( 'pin' ) } );
 	scene.add( globe.air );
 	// The globe as each world has it (GlobeView.setBody): the Earth's, and each other world's, its
@@ -610,6 +611,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		plane: true,
 		// (A hoop run, the Moon's, is flown: challenges.js makes the ride a plane for it.)
 		canPlane: () => challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) && challenges.run.challenge.kind !== 'hoops' ? 'No plane during a challenge run' : null,
+		// The far worlds' loose ground (worlds.js's `surface`, drive-surface.js): not the Earth's, and not
+		// during a challenge's run, whose times were set on the handling as it was.
+		surfaceOf: () => offEarth() && ! ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) ? WORLDS[ world ].surface ?? null : null,
 	} );
 	// Speed lines, overdrive's flashing edges and the camera's jolts and shakes, with their switch in
 	// the pause menu (screen-fx.js).
@@ -734,6 +738,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Discoveries (finds.js): made just below, once progress is (it sends what's collected).
 	let finds = null;
 	let hardware = null;
+	let boulders = null;
 	const progress = createProgress( {
 		worker,
 		visit: () => visit,
@@ -784,6 +789,41 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// down where they are, near the car.
 	hardware = createWorldHardware( { bodyOf: id => bodies[ id ] ?? null, toast: ( text, ms ) => screens.toast( text, ms ) } );
 	hardware.setWorld( offEarth() ? world : null );
+	// Boulders on the far worlds (boulders.js), round the car, solid: thickest on steep ground (crater
+	// walls and rims), none on a start spot, a searched place, hardware, or where it was put down.
+	{
+
+		const RAD = Math.PI / 180;
+		const near = ( a, lat, lon, within ) => {
+
+			const radius = WORLDS[ world ].radius;
+			return Math.hypot( ( a.lat - lat ) * RAD * radius, ( a.lon - lon ) * RAD * radius * Math.cos( lat * RAD ) ) < within;
+
+		};
+		const clear = BOULDERS.clear + BOULDERS.size[ 1 ];
+		const blocked = ( lat, lon ) => [ ...SPOTS_ON[ world ] ?? [], ...PLACES_ON[ world ] ?? [] ].some( spot => near( spot, lat, lon, clear ) )
+			|| hardware.sitesOn( world ).some( site => near( site, lat, lon, clear + 60 ) )
+			|| ( state.place && near( state.place, lat, lon, clear ) );
+		// How steep the ground is there (0 flat to 1 at a slope of about 1 in 2.5).
+		const freshness = ( lat, lon ) => {
+
+			const b = body(), step = 4 / WORLDS[ world ].radius / RAD;
+			const here = b.heightAt( lat, lon );
+			if ( here == null ) return 0;
+			const north = ( b.heightAt( lat + step, lon ) ?? here ) - here;
+			const east = ( b.heightAt( lat, lon + step / Math.cos( lat * RAD ) ) ?? here ) - here;
+			return MathUtils.clamp( ( Math.hypot( north, east ) / 4 - 0.08 ) / 0.32, 0, 1 );
+
+		};
+		boulders = createBoulders( {
+			bodyOf: id => bodies[ id ] ?? null, blocked, freshness,
+			detail: () => driver.effects?.detail ?? 1,
+			colourOf: id => new Color( LOOKS[ id ]?.dust ?? 0x8a857c ).multiplyScalar( 0.75 ).getHex(),
+		} );
+		boulders.setWorld( offEarth() ? world : null );
+
+	}
+
 	profile = setUpProfile( {
 		progress,
 		player: () => board.player,
@@ -1700,6 +1740,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// and the data lens's heights for it.
 		finds.setWorld( world );
 		hardware?.setWorld( offEarth() ? world : null );
+		boulders?.setWorld( offEarth() ? world : null );
 		lens.setWorld( world, body() );
 		if ( offEarth() ) stats.add( 'world', world );
 		for ( const [ id, other ] of Object.entries( bodies ) ) other.group.visible = id === world;
@@ -2479,6 +2520,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		driver.dust = other ? LOOKS[ world ].dust : null;
 		// Others' cars here throw up the same dust (ghosts.js reads it as each one's effects are made).
 		driver.effects.dust = driver.dust;
+		// Put down somewhere new: no boulder already built near here left on the spot (boulders.js).
+		if ( placed ) boulders?.refresh();
 		driver.start( state.entry, specOf( state.vehicle ) );
 		// Put down here: Discoveries within a kilometre count only once it's been that far from them.
 		// Only on a real placement: not a resume from a pause or a change of ride (the car hasn't
@@ -3004,6 +3047,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const onWorld = state.mode === 'driving' && driver.active ? carOnWorld() : null;
 		finds.update( dt, onWorld && { ...onWorld, flying: !! driver.flying || ! driver.grounded, compact: document.body.classList.contains( 'ch-running' ) } );
 		hardware?.update( dt, onWorld );
+		boulders?.update( dt, onWorld );
 
 		live?.update( car() );
 		pads.update( dt );
@@ -3209,7 +3253,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		models, driver, ground, panel, leaderboard: board,
-		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware,
+		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders,
 		get mode() {
 
 			return state.mode;

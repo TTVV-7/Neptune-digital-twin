@@ -171,6 +171,11 @@ const OVERDRIVE_EASE = 4;
 // Tyre smoke off the rear tyres floored from a standstill (`burnout`): a puff every BURNOUT_STEP s
 // from each at full spin.
 const BURNOUT_STEP = 0.045;
+// Dust off the rear tyres on a far world's loose ground (`dusty`): a puff from each every DUST_STEP s
+// at DUST_FULL m/s and over, sliding hard; less often slower, and a third as often rolling straight.
+// Fewer on a phone (effects' detail) and half as many for those asking for less motion (calm).
+const DUST_STEP = 0.07;
+const DUST_FULL = 20;
 // On its wheels, within FLOOR.reach m of it (a kart's; times the vehicle's scale), the batches of
 // quads (a style's, the bursts' and the sonic boom's) fade out over the last FLOOR.soft m down to
 // the ground under it, rather than being cut off along a hard line where a flash or a ring at a
@@ -656,6 +661,7 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 
 	let smokeDue = 0;
 	let burnoutDue = 0;
+	let dustDue = 0;
 	let sparkDue = 0;
 	let wiping = false;
 	const wipeAt = new Vector3();
@@ -890,7 +896,7 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 		// or in it, { level: the surface's height (world), sinking, spray: 0..1 }, burnout: 0..1, how
 		// hard its rear tyres spin floored from a standstill, preview: on the Garage's turntable (a
 		// ribbon trail's drawn out there as if it drove on), dt }.
-		update( { pivot, size, wheels, velocity, flame: power, trail: trailPower = 0, drifting, level, scrape = null, grounded = true, supersonic = false, water: wet = null, burnout = 0, preview = false, dt } ) {
+		update( { pivot, size, wheels, velocity, flame: power, trail: trailPower = 0, drifting, level, scrape = null, grounded = true, supersonic = false, water: wet = null, burnout = 0, dusty = null, preview = false, dt } ) {
 
 			flicker += dt;
 			setFrame( pivot, size, velocity, power, grounded, dt );
@@ -1020,6 +1026,27 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 				}
 
 			} else burnoutDue = 0;
+
+			// On a far world's dust, it's thrown up off the rear tyres as they roll: low and thin rolling
+			// straight, thicker and higher sliding (a Space drift's own puffs are below).
+			const speed = velocity.length();
+			if ( dusty !== null && grounded && ! drifting && speed > 2 ) {
+
+				dustDue -= dt * Math.min( 1, speed / DUST_FULL ) * ( 0.33 + 0.67 * dusty ) * ( effects.detail ?? 1 ) * ( effects.calm ? 0.5 : 1 );
+				while ( dustDue <= 0 ) {
+
+					dustDue += DUST_STEP;
+					for ( const wheel of wheels ) {
+
+						pivot.localToWorld( _p.copy( wheel ) ).y += 0.1;
+						_v.set( ( Math.random() - 0.5 ) * 0.6, 0.2 + Math.random() * 0.3 + dusty * 0.5, ( Math.random() - 0.5 ) * 0.6 ).addScaledVector( frame.back, 0.6 ).addScaledVector( velocity, 0.3 );
+						emit( smoke, _p, _v, SMOKE_LIFE * ( 0.6 + 0.4 * dusty ), 0.25 + 0.35 * dusty, 1.2 + dusty, tyres ?? DUST );
+
+					}
+
+				}
+
+			} else dustDue = 0;
 
 			// Smoke puffs from the rear tyres while sliding, dragged along a little behind the
 			// vehicle and rising and spreading as they fade.

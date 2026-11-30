@@ -263,7 +263,7 @@ function catmull( t, i ) {
 }
 
 // Smooth value noise in -1..1 at ( x, y, z ), its lattice a unit apart, salted with `salt`.
-function noise( x, y, z, salt ) {
+export function noise( x, y, z, salt ) {
 
 	const ix = Math.floor( x );
 	const iy = Math.floor( y );
