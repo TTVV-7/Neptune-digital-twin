@@ -39,13 +39,18 @@ describe( 'Fresh hoop boards', () => {
 		const live = row( db, [ 'month:2026-11', 'moon', 'hoops', 'Tycho', null, null ] );
 		const earth = row( db, [ 'week:2026-W48', 'earth', 'sprint', 'Golden Gate', null, null ] );
 		const over = row( db, [ 'month:2026-10', 'mars', 'hoops', 'Olympus Mons', null, 5 ] );
+		// Ended a moment ago, in its grace, not yet finished: left to be finished as it was.
+		const ending = db.prepare( 'INSERT INTO challenges ( period, world, kind, place, region, route, source, starts_at, ends_at, created_at ) VALUES ( \'day:2026-11-29\', \'ceres\', \'hoops\', \'Occator\', \'\', \'{}\', \'rotation\', 0, 1000, 0 )' ).run().lastInsertRowid;
 		db.exec( readFileSync( new URL( HOOPS, migrations ), 'utf8' ) );
 		const get = id => db.prepare( 'SELECT handling, replaced_at, final_at FROM challenges WHERE id = ?' ).get( id );
 		const retired = get( live );
-		assert.ok( retired.replaced_at > 0 && retired.final_at === retired.replaced_at, JSON.stringify( retired ) );
+		// Replaced (so the live list fixes a new one), but finished as any other at its period's end
+		// (the Worker's finishEnded: final ranks, placings, its ghosts let go).
+		assert.ok( retired.replaced_at > 0 && retired.final_at === null, JSON.stringify( retired ) );
 		assert.equal( retired.handling, 1 );
 		assert.deepEqual( { ...get( earth ) }, { handling: 1, replaced_at: null, final_at: null } );
 		assert.deepEqual( { ...get( over ) }, { handling: 1, replaced_at: null, final_at: 5 } );
+		assert.deepEqual( { ...get( ending ) }, { handling: 1, replaced_at: null, final_at: null } );
 		// A new one can be fixed for the same period and world (challenges_live counts live ones only).
 		assert.doesNotThrow( () => row( db, [ 'month:2026-11', 'moon', 'hoops', 'Tycho', null, null ] ) );
 

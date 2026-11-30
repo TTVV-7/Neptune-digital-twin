@@ -35,7 +35,8 @@ after( async () => {
 } );
 
 // A phone driving the go-kart at the Golden Gate on the test pad.
-async function phone() {
+// `init`: more set up before the page loads (run in it).
+async function phone( init ) {
 
 	const context = await browser.newContext( { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } );
 	await context.addInitScript( () => {
@@ -44,6 +45,7 @@ async function phone() {
 		localStorage.setItem( 'world-drive.pads', 'off' );
 
 	} );
+	if ( init ) await context.addInitScript( init );
 	const page = await context.newPage();
 	page.errors = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
@@ -91,6 +93,22 @@ describe( 'World Drive: the plane\'s stick on a phone', () => {
 		await page.keyboard.press( 'Escape' );
 		await page.locator( '#pause .tilt-toggle' ).click();
 		await page.waitForTimeout( 200 );
+		assert.equal( await page.locator( '#pause .tilt-toggle' ).isChecked(), false );
+		assert.ok( await page.locator( '#pause .tilt-centre' ).isHidden() );
+		await page.context().close();
+
+	} );
+
+	test( 'tilt left on where it must be asked for (iOS): off again after a reload, until switched on', async () => {
+
+		const page = await phone( () => {
+
+			localStorage.setItem( 'world-drive.tilt', 'on' );
+			window.DeviceOrientationEvent.requestPermission = async () => 'granted';
+
+		} );
+		await page.keyboard.press( 'Escape' );
+		await page.locator( '#pause .tilt-toggle' ).waitFor( { state: 'visible' } );
 		assert.equal( await page.locator( '#pause .tilt-toggle' ).isChecked(), false );
 		assert.ok( await page.locator( '#pause .tilt-centre' ).isHidden() );
 		await page.context().close();
@@ -173,7 +191,12 @@ describe( 'World Drive: the plane\'s stick on a phone', () => {
 		await page.locator( '#pause .resume' ).click();
 		await page.waitForFunction( () => window.drive.mode === 'driving' );
 		await toPlane( page );
-		await tilt( 15 );
+		// A hand's shake (under 4°) is nothing; past it, 15° more is half the stick.
+		await tilt( 3 );
+		await page.waitForTimeout( 200 );
+		const still = await page.evaluate( () => window.drive.driver.stick );
+		assert.ok( still.x === 0 && still.y === 0, JSON.stringify( still ) );
+		await tilt( 19 );
 		await page.waitForTimeout( 200 );
 		const at = await page.evaluate( () => window.drive.driver.stick );
 		assert.ok( Math.abs( at.x - 0.5 ) < 0.1, JSON.stringify( at ) );

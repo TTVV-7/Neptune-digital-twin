@@ -3,14 +3,15 @@
 // more drag for more (driver.stick, { x, y } in −1..1, which plane.js reads alongside the keys); two
 // quick flicks the same way a dash (plane.js's dashInput). While it shows, the HUD's steering and
 // UP/DOWN buttons give way to it. And "Tilt to fly" (the pause menu's, kept in this browser, off at
-// first): the phone's tilt read as the stick, ±TILT° from where it was held when re-centred (iOS asks
-// for leave to read it when it's switched on).
+// first): the phone's tilt read as the stick, ±TILT° past a DEAD° dead zone from where it was held
+// when re-centred (iOS asks for leave to read it when it's switched on, so there it's off at each load).
 
 import { DASH, createDashes } from '../plane-flight.js';
 
 const STORAGE = 'world-drive.tilt';
-// Degrees of tilt for the whole stick.
+// Degrees of tilt for the whole stick, past a dead zone of DEAD° (a hand's shake reads as none).
 const TILT = 30;
+const DEAD = 4;
 const FLICK = DASH.flick;
 // (The HUD's steering and the plane's UP and DOWN give way to it: style.css's .flight-stick-on.)
 
@@ -124,7 +125,10 @@ export function createFlightStick( { root, hud, driver, pause, isPlane } ) {
 	// Tilt.
 	const tiltBox = pause.querySelector( '.tilt-toggle' );
 	const centreButton = pause.querySelector( '.tilt-centre' );
-	let tilt = read() === 'on';
+	// (Where the browser must ask for the tilt, iOS, it may only from a tap: off at each load, until
+	// switched on again.)
+	const asks = typeof window.DeviceOrientationEvent?.requestPermission === 'function';
+	let tilt = read() === 'on' && ! asks;
 	let centre = null;
 	let last = null;
 	tiltBox.checked = tilt;
@@ -177,7 +181,8 @@ export function createFlightStick( { root, hud, driver, pause, isPlane } ) {
 		const side = angle === 90 ? 1 : angle === - 90 || angle === 270 ? - 1 : 0;
 		const across = side ? ( last.beta - centre.beta ) * side : last.gamma - centre.gamma;
 		const along = side ? - ( last.gamma - centre.gamma ) * side : - ( last.beta - centre.beta );
-		return { x: clamp( across / TILT ), y: clamp( along / TILT ) };
+		const past = deg => Math.sign( deg ) * Math.max( 0, Math.abs( deg ) - DEAD ) / TILT;
+		return { x: clamp( past( across ) ), y: clamp( past( along ) ) };
 
 	};
 

@@ -54,6 +54,10 @@ const REACH_FROM = 600;
 const CLIMB = { base: 6, share: 0.12, most: 250 };
 // Stalled, it sinks at this (m/s) till it has its speed back (plane-flight.js's stallStep).
 const STALL_SINK = 15;
+// Free flight's cruise (W and S's speed): a climb keeps at least this share of it, and level again it
+// comes back at this rate (1/s).
+const CRUISE_KEPT = 0.75;
+const CRUISE_BACK = 0.5;
 // TRICK with the phone's stick pushed past this, up or down, loops (as with UP or DOWN).
 const STICK_LOOP = 0.5;
 // Arrow keys (and the stick's flicks) a dash is asked with, by direction.
@@ -464,6 +468,7 @@ export class PlaneMode {
 		this.dashes = createDashes();
 		this.burst = null;
 		this.dashed = false;
+		this.cruise = null;
 		this.lastKeys = new Set();
 
 	}
@@ -718,6 +723,11 @@ export class PlaneMode {
 			const accel = Math.max( ACCEL.least, top * ACCEL.share );
 			if ( forward && d.speed < top ) d.speed = Math.min( top, d.speed + accel * dt );
 			if ( back ) d.speed = Math.max( 0, d.speed - accel * 2 * dt );
+			// Its cruise: the speed W and S set (or it had when it took off). A climb costs speed but
+			// never more than CRUISE_KEPT of it (so a climb from a cruise doesn't stall: only a slow
+			// one does), and level again it eases back to it.
+			if ( this.cruise === null || forward || back ) this.cruise = d.speed;
+			else if ( Math.abs( this.vy ) < 0.5 ) d.speed += ( this.cruise - d.speed ) * Math.min( 1, dt * CRUISE_BACK );
 			if ( d.speed > top ) d.speed = Math.max( top, d.speed - ( d.speed - top ) * Math.min( 1, dt * 1.5 ) - dt );
 			this.thrust += ( ( forward ? 1 : back ? 0.15 : 0.5 ) - this.thrust ) * Math.min( 1, dt * 3 );
 
@@ -794,15 +804,30 @@ export class PlaneMode {
 
 			d.speed = energyStep( d.speed, this.vy, dt, course ? 'course' : 'free' );
 			if ( course ) d.speed = MathUtils.clamp( d.speed, course.least * COURSE_FLOOR, course.boost * HOOP_HEADROOM );
+			else if ( this.cruise !== null ) d.speed = Math.max( d.speed, this.cruise * CRUISE_KEPT );
 
 		}
 
-		// The dash's burst: up or down here, to the side in move.
+		// The dash's burst: up or down here (not up through a roof or a bridge), to the side in move;
+		// over as it stops flying.
+		if ( this.burst && this.phase !== 'flying' ) this.burst = null;
 		if ( this.burst ) {
 
-			if ( this.burst.dir === 'up' || this.burst.dir === 'down' ) d.y += ( this.burst.dir === 'up' ? 1 : - 1 ) * this.burst.speed * dt;
-			this.burst.left -= dt;
-			if ( this.burst.left <= 0 ) this.burst = null;
+			const step = ( this.burst.dir === 'up' ? 1 : this.burst.dir === 'down' ? - 1 : 0 ) * this.burst.speed * dt;
+			if ( step > 0 ) {
+
+				enuToLocal( d.east, d.north, d.y + d.height / 2, _a );
+				if ( d.cast( _a, UP, d.height / 2 + step + 0.3 ) ) this.burst = null;
+
+			}
+
+			if ( this.burst ) d.y += step;
+			if ( this.burst ) {
+
+				this.burst.left -= dt;
+				if ( this.burst.left <= 0 ) this.burst = null;
+
+			}
 
 		}
 		this.loopVy = dt > 0 ? this.loopStep / dt : 0;

@@ -120,8 +120,11 @@ down, a double-tap dash that feeds the trick score, and a touch stick or tilt on
   - At deploy, each hoop challenge live in its period with `handling = 1` is retired: it's left
     out of the list and the boards, and a new one is made at the same place and route for the rest
     of the period. Its old rows stay stored.
-  - A page still open from before that posts to a retired challenge gets its time stored on that
-    old challenge as before. It isn't refused, but it isn't shown.
+  - A page still open from before that posts to a retired challenge is turned away ("That
+    challenge is over", 403), as a post to any replaced challenge is; a reload picks up the new one.
+  - A retired challenge isn't made final at deploy: the Worker finishes it at its period's end as
+    any other (final ranks, placings, its ghosts let go). Hoop runs already ended (in their grace
+    or finished) are left as they are.
   - The Earth's car challenges are untouched (`handling` 1, and nothing changes for them).
 - **Stick and tilt:**
   - Stick: bottom left, ~120 px, translucent, only on touch screens while flying.

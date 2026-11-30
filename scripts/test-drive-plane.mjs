@@ -1035,3 +1035,61 @@ describe( 'Tricks with the stick', () => {
 	} );
 
 } );
+
+describe( 'Review fixes', () => {
+
+	test( 'a climb from a cruise never stalls: Space alone, low down, at its top speed', () => {
+
+		for ( const [ y, speed ] of [ [ 50, null ], [ 150, null ], [ 20, 35 ] ] ) {
+
+			const r = flying( rig( { y, speed: 1, heading: 0 } ) );
+			r.d.speed = speed ?? planeTopSpeed( y );
+			r.d.keys = new Set( [ 'Space' ] );
+			run( r, 10 );
+			assert.equal( r.plane.stalled, false, `${ y } m at ${ r.d.speed.toFixed( 1 ) } m/s` );
+
+		}
+
+	} );
+
+	test( 'level again, it gets its cruise back', () => {
+
+		const r = flying( rig( { y: 150, speed: 1, heading: 0 } ) );
+		r.d.speed = planeTopSpeed( 150 );
+		const cruise = r.d.speed;
+		r.d.keys = new Set( [ 'Space' ] );
+		run( r, 2 );
+		assert.ok( r.d.speed < cruise );
+		r.d.keys = new Set();
+		run( r, 8 );
+		assert.ok( r.d.speed > cruise * 0.95, `${ r.d.speed } of ${ cruise }` );
+
+	} );
+
+	test( 'a dash\'s burst ends as it stops flying, and an up-dash doesn\'t go through a roof', () => {
+
+		const r = flying( rig( { y: 300, speed: 60, heading: 0 } ) );
+		r.plane.burst = { dir: 'up', left: 0.4, speed: 30 };
+		r.plane.phase = 'landing';
+		run( r, DT );
+		assert.equal( r.plane.burst, null );
+		const roofed = flying( rig( { y: 300, speed: 60, heading: 0 } ) );
+		const cast = roofed.d.cast.bind( roofed.d );
+		const from = roofed.d.y;
+		// A roof 2 m over its top (a fixed height: its underside's local y).
+		const roof = { y: null };
+		roofed.d.cast = ( origin, dir, far ) => {
+
+			if ( dir.y <= 0.5 ) return cast( origin, dir, far );
+			if ( roof.y === null ) roof.y = origin.y + roofed.d.height / 2 + 2;
+			const gap = roof.y - origin.y;
+			return gap <= far ? { distance: gap, point: { y: roof.y } } : null;
+
+		};
+		roofed.plane.burst = { dir: 'up', left: 0.4, speed: 30 };
+		run( roofed, 0.4 );
+		assert.ok( roofed.d.y - from < 2, `${ roofed.d.y - from } m up` );
+
+	} );
+
+} );

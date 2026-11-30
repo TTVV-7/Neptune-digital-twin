@@ -268,10 +268,14 @@ used by `src/plane.js` in free flight and in a hoop run's course mode, each with
 - **Energy.** Climbing costs speed and diving gives it: 1.5 of g × sin(pitch) a second in free flight,
   5 in a hoop run (about what its old dive gave, 0.35 m/s for each m/s of climb). So a dive into a
   crater arrives fast at the bottom. Over its top speed, free flight eases back as it always did.
+  Free flight keeps its cruise (the speed W and S last set): a climb costs at most a quarter of it,
+  so a climb from a cruise never stalls, and level again it eases back to it (0.5/s).
 - **Stall.** Climbing on purpose (Space, UP or the stick up) below 25 m/s in free flight, or 0.9 of
   its least speed in a hoop run, flashes "Stall!". Half a second later the nose drops and it sinks at
-  15 m/s until it's 1.2 times that speed again. Cruising never stalls, and nor does lifting off from a
-  standstill. To climb from a hover, dive for speed first.
+  15 m/s until it's 1.2 times that speed again. Cruising never stalls, nor does a climb from a cruise,
+  nor lifting off from a standstill. A slow climb (cruising under about 33 m/s) can. In a hoop run a
+  long climb can stall: dive for speed first. A dash's hop stops under a roof or a bridge, and any
+  dash's burst ends as it stops flying.
 - **Climb.** In free flight, up and down are 3.5 times what they were near the ground (`climbRate`:
   21 m/s at the ground, 105 at 200 m, at most 375), answering within about a tenth of a second
   (`CLIMB_EASE` 8/s, was 2.5). A hoop run keeps its flat 70 m/s.
@@ -286,9 +290,10 @@ used by `src/plane.js` in free flight and in a hoop run's course mode, each with
   plane's UP and DOWN give way to it, and TRICK with the stick pushed up or down loops (an outside
   loop down).
 - **Tilt to fly.** A pause-menu switch (`world-drive.tilt`, off at first): the phone's tilt read as
-  the stick, ±30° from where it was held when **Re-centre tilt** was pressed. On its side (landscape)
-  steering is the phone's beta and pitch its gamma. Chrome and iOS ask for leave to read the motion
-  sensors when it's switched on; refused, the switch goes back off.
+  the stick, ±30° past a 4° dead zone (a hand's shake reads as none) from where it was held when
+  **Re-centre tilt** was pressed. On its side (landscape) steering is the phone's beta and pitch its
+  gamma. Chrome and iOS ask for leave to read the motion sensors when it's switched on; refused, the
+  switch goes back off. Where the browser must ask (iOS), it starts off at each load.
 - Live weather's wind still drifts it (0.7 of the wind).
 
 Tested by `npm run test:drive-flight` (the rules), `npm run test:drive-plane` (flying them, the dash,
@@ -6469,8 +6474,9 @@ section was written with three a world and says "daily" where it describes how t
   Moon, so legit runs pass.
 - Migration `0025_hoop_handling.sql` adds `handling` to `challenges` (1 the old plane and every car
   challenge, 2 the new: `challenges.js`'s `handlingFor`). It retires the hoop runs live when it's
-  applied, replaced and final at once as the owner's own replacing does, their rows kept, so the live
-  list fixes new ones with empty boards for the rest of their periods.
+  applied (replaced, their rows kept; a post from a page open from before gets "That challenge is
+  over"), so the live list fixes new ones with empty boards for the rest of their periods. They're
+  finished at their periods' end as any other (`finishEnded`); hoop runs already ended are left.
 - The Earth's challenges are untouched.
 
 Few people drove the Moon's challenges, and most visits leave after about a minute, so the Moon's
