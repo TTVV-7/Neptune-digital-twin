@@ -9,6 +9,9 @@
 // the set's facing (its front faces the set's front at 0). A set is placed facing you, so "ahead"
 // is the side nearest you: parking and the way in go there.
 // Members whose item isn't in the library are left out, so a set still works without them.
+//
+// A set's name is short, just what it is plus "set" ("Material yard set"), never a list of
+// what's in it: the members show once it's placed, and search finds them through keywords.
 
 export const SETS = [
 	{
