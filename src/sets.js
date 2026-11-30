@@ -795,6 +795,28 @@ export const SETS = [
 			{ item: 'wood-chip-pile', right: 27, forward: 13, turn: 0 },
 		],
 	},
+	{
+		id: 'set-material-yard',
+		name: 'Material yard (RT forklift, yard ramp at a 40 ft container, tool crib, gas cage, hazmat locker, racking, scaffold and insulation laydown)',
+		keywords: 'material yard laydown yard storage yard stores compound forklift yard ramp container tool crib gas cage hazmat racking scaffold material insulation',
+		members: [
+			// Storage along the back: the container on the left with the yard ramp run up to its
+			// end, the tool crib, gas cage and hazmat locker side by side, then the racks.
+			{ item: 'container-40', right: - 14, forward: - 4, turn: 0 },
+			{ item: 'yard-ramp-mobile', right: - 14, forward: 8, turn: 180 },
+			{ item: 'tool-crib-20', right: - 8.5, forward: - 7, turn: 0 },
+			{ item: 'gas-cylinder-cage', right: - 4.5, forward: - 9, turn: 0 },
+			{ item: 'hazmat-storage-locker-8x10', right: - 1, forward: - 8.8, turn: 0 },
+			{ item: 'pallet-racking-8ft', right: 3.5, forward: - 9.5, turn: 0 },
+			{ item: 'cantilever-rack-double', right: 10, forward: - 8.5, turn: 0 },
+			// The laydown in front of them, and the forklift working it.
+			{ item: 'scaffold-tube-rack', right: 2, forward: - 2.5, turn: 90 },
+			{ item: 'scaffold-frame-pallet', right: 8, forward: - 2.5, turn: 0 },
+			{ item: 'insulation-bundle-pallet', right: 11, forward: - 2.5, turn: 0 },
+			{ item: 'insulation-bundle-pallet', right: 12.6, forward: - 2.5, turn: 0 },
+			{ item: 'rt-forklift-8000lb', right: 3, forward: 4, turn: 180 },
+		],
+	},
 ];
 
 // The sets whose pieces are in the library, with only those pieces, and their sizes worked out
