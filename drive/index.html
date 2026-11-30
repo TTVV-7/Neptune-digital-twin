@@ -224,6 +224,7 @@
 			<div class="topbar">
 				<button type="button" class="to-globe" title="Back to the globe (M)"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 10h16M10 2c3 3 3 13 0 16M10 2c-3 3-3 13 0 16" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> Globe <kbd>M</kbd></button>
 				<div class="place"></div>
+				<div class="weather-chip" hidden></div>
 				<button type="button" class="live-chip" hidden aria-expanded="false" title="Who's driving with you"></button>
 				<button type="button" class="keys-toggle" aria-label="Show the keys" title="Keys">?</button>
 				<button type="button" class="pause-open" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="4" y="3" width="4" height="14" rx="1" fill="currentColor"/><rect x="12" y="3" width="4" height="14" rx="1" fill="currentColor"/></svg></button>
@@ -282,6 +283,9 @@
 					<label class="setting"><input type="checkbox" class="tricks-toggle" /> Trick mode: bounce off walls</label>
 					<label class="setting"><input type="checkbox" class="pads-toggle" /> Boost pads on the road</label>
 					<label class="setting"><input type="checkbox" class="camera-toggle" checked /> Camera effects</label>
+					<!-- Live weather on the Earth (weather.js): the Supporter Pass's; its ⭐ shows without it. -->
+					<label class="setting"><input type="checkbox" class="weather-toggle" checked /> Live weather <span class="weather-star" hidden title="With the Supporter Pass">⭐</span></label>
+					<label class="setting"><input type="checkbox" class="weather-effects-toggle" checked /> Weather effects (wind in the air)</label>
 					<!-- The music (music.js): on or off and how loud, the same as the globe panel's. -->
 					<label class="setting"><input type="checkbox" class="music-toggle" checked /> Music</label>
 					<label class="setting music-volume">Volume <input type="range" class="music-level" min="0" max="100" step="5" value="60" aria-label="Music volume" /></label>

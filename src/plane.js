@@ -51,6 +51,8 @@ const SPEEDS = [ [ 0, 60 ], [ 30, 130 ], [ 150, 325 ], [ 600, 700 ], [ 2000, 170
 const REACH_FROM = 600;
 // Climbing or coming down (m/s): this much, plus this share of the height, up to the most.
 const CLIMB = { base: 6, share: 0.12, most: 250 };
+// The share of live weather's wind (m/s) the plane is carried along by (move).
+const PLANE_DRIFT = 0.7;
 // Speeding up (m/s²): at least this, or this share of the top speed there a second; slowing down
 // twice as fast.
 const ACCEL = { least: 6, share: 0.35 };
@@ -923,10 +925,22 @@ export class PlaneMode {
 	move( dt ) {
 
 		const d = this.driver;
-		const distance = d.speed * dt;
-		if ( distance < 1e-6 ) return;
 		const rad = d.heading * Math.PI / 180;
-		const de = Math.sin( rad ), dn = Math.cos( rad );
+		// Along the way it points at its speed, and carried by live weather's wind (drive.js's wind:
+		// null but on the Earth with its effects on, never in a challenge's run), PLANE_DRIFT of it:
+		// drifting, and slower over the ground into a headwind. Its speed and heading are its own.
+		let ve = Math.sin( rad ) * d.speed, vn = Math.cos( rad ) * d.speed;
+		if ( d.wind && this.phase !== 'folding' ) {
+
+			ve += d.wind.east * PLANE_DRIFT;
+			vn += d.wind.north * PLANE_DRIFT;
+
+		}
+
+		const speed = Math.hypot( ve, vn );
+		const distance = speed * dt;
+		if ( distance < 1e-6 ) return;
+		const de = ve / speed, dn = vn / speed;
 		_b.set( - de, 0, dn );
 		let travel = distance;
 		for ( const share of [ 0.3, 0.7 ] ) {

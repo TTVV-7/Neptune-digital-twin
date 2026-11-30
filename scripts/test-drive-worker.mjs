@@ -8627,7 +8627,7 @@ describe( 'World Drive challenges', () => {
 		assert.equal( tag( res.text, 'property', 'og:title' ), plain );
 		assert.notEqual( res.headers.get( 'Cache-Control' ), 'no-store' );
 		const config = JSON.parse( readFileSync( new URL( '../wrangler.drive.jsonc', import.meta.url ), 'utf8' ).replace( /^\s*\/\/.*$/gm, '' ) );
-		assert.deepEqual( config.assets.run_worker_first, [ '/api/*', LINK_PATH, '/ads.txt' ] );
+		assert.deepEqual( config.assets.run_worker_first, [ '/api/*', '/build/api/*', '/build/app/api/*', '/mcp', '/oauth/*', '/.well-known/oauth-*', LINK_PATH, '/ads.txt' ] );
 		assert.equal( LINK_PATH, '/c' );
 
 	} );

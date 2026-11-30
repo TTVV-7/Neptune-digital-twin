@@ -14,6 +14,7 @@ import { createBody, LOOKS } from './body.js';
 import { EARTH, FALLBACK, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
+import { createWeather } from './weather.js';
 import { createFinds } from './finds.js';
 import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
@@ -1139,6 +1140,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 	} );
 	onPassOpen( () => stats.add( 'pass', 'open' ) );
+	// Live weather on the Earth, for supporters (weather.js): its look round the camera, its chip, the
+	// pause menu's two switches, and its wind for the Driver (never in a challenge's run).
+	const weather = createWeather( {
+		scene, camera, renderer, driver, lights, base: { sun: earthLight.intensity, sky: earthLight.sky }, supporter,
+		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		pause: $( 'pause' ), chip: $( 'drive-ui' ).querySelector( '.weather-chip' ), openPass,
+	} );
 	if ( supporter.on ) {
 
 		fillBuyArea( buyArea() );
@@ -3077,6 +3085,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
+		// Live weather, where the camera is while driving on the Earth, paused too, its switches being
+		// in the pause menu (weather.js): none elsewhere.
+		weather.update( dt, { car: ( state.mode === 'driving' && driver.active || state.mode === 'paused' ) && ! offEarth() ? { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG } : null, altitude } );
+
 		// Our own Earth: on the globe, and from high up; never once Google's tiles are up.
 		testEarth.visible = ! offEarth() && ! tilesUp && ( state.mode === 'globe' || altitude > 20000 );
 		if ( testEarth.visible && earth.visible ) showPicture();
@@ -3253,7 +3265,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		models, driver, ground, panel, leaderboard: board,
-		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders,
+		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders, weather,
 		get mode() {
 
 			return state.mode;

@@ -721,3 +721,27 @@ describe( 'course mode (a hoop run)', () => {
 	} );
 
 } );
+
+describe( 'Wind (live weather)', () => {
+
+	test( 'the plane drifts with the wind, 0.7 of it, and a headwind slows it over the ground', () => {
+
+		const r = flying( rig( { y: 300, speed: 20, heading: 0 } ) );
+		r.d.wind = { east: 10, north: - 10 };
+		r.plane.move( 1 );
+		assert.ok( Math.abs( r.d.east - 7 ) < 1e-6, `${ r.d.east }` );
+		assert.ok( Math.abs( r.d.north - 13 ) < 1e-6, `${ r.d.north }` );
+		assert.equal( r.d.speed, 20 );
+		assert.equal( r.d.heading, 0 );
+
+	} );
+
+	test( 'no wind, as before', () => {
+
+		const r = flying( rig( { y: 300, speed: 20, heading: 0 } ) );
+		r.plane.move( 1 );
+		assert.ok( Math.abs( r.d.east ) < 1e-9 && Math.abs( r.d.north - 20 ) < 1e-6 );
+
+	} );
+
+} );

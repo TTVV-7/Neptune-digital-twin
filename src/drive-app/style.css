@@ -2443,3 +2443,34 @@ body:not( .touch ):is( [data-mode='driving'], [data-mode='paused'] ) {
 body[data-mode='globe']:has( #globe-ui .pin-card:not( [hidden] ) ) {
 	--lens-bottom: calc( 112px + var( --safe-bottom, 0px ) );
 }
+
+/* Live weather (weather.js): the chip under the place's name, and the drops on the screen over the
+   game but under its HUD. */
+#drive-ui .weather-chip {
+	position: absolute;
+	top: 88px;
+	left: 50%;
+	transform: translateX( -50% );
+	padding: 4px 12px;
+	border-radius: 999px;
+	background: rgba( 20, 22, 28, 0.72 );
+	color: #fff;
+	font-weight: 600;
+	font-size: 14px;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+body.touch #drive-ui .weather-chip {
+	top: 76px;
+	font-size: 12px;
+	padding: 3px 10px;
+}
+
+.weather-lens {
+	position: fixed;
+	inset: 0;
+	width: 100vw;
+	height: 100vh;
+	pointer-events: none;
+}
