@@ -390,9 +390,9 @@ describe( 'Tyre tracks', () => {
 	test( 'at most so many, fewer on a phone', () => {
 
 		const tracks = createTyreTracks( new Group(), { life: 40, colour: 0x999999, detail: 0.5 } );
-		roll( tracks, 0, 1000 * 0.5, 0.5 );
-		assert.ok( tracks.count <= 300, `${ tracks.count }` );
-		assert.ok( tracks.count >= 290 );
+		roll( tracks, 0, 2000 * 0.5, 0.5 );
+		assert.ok( tracks.count <= 750, `${ tracks.count }` );
+		assert.ok( tracks.count >= 740 );
 
 	} );
 
@@ -517,6 +517,49 @@ describe( 'Review fixes', () => {
 		roll( tracks, 1, 1, 0.5 );
 		assert.ok( position.updateRanges.length > 0 );
 		for ( const range of position.updateRanges ) assert.ok( range.count <= 18 * 2, JSON.stringify( range ) );
+
+	} );
+
+} );
+
+describe( 'Tracks that stay', () => {
+
+	test( 'on a world with no air they never fade; Mars\'s wind still fills them in, slowly', () => {
+
+		for ( const id of [ 'moon', 'vesta', 'ceres' ] ) assert.equal( WORLDS[ id ].surface.trackLife, Infinity, id );
+		assert.ok( WORLDS.mars.surface.trackLife >= 60 && Number.isFinite( WORLDS.mars.surface.trackLife ) );
+		const tracks = createTyreTracks( new Group(), { life: Infinity, colour: 0x999999 } );
+		roll( tracks, 0, 4, 0.5 );
+		const count = tracks.count;
+		tracks.update( 100000 );
+		assert.equal( tracks.count, count );
+
+	} );
+
+	test( 'a long way of them is kept, the oldest given up first', () => {
+
+		const tracks = createTyreTracks( new Group(), { life: Infinity, colour: 0x999999 } );
+		roll( tracks, 0, 5000, 0.5 );
+		assert.ok( tracks.count >= 1500 && tracks.count <= 1600, `${ tracks.count }` );
+
+	} );
+
+	test( 'stopping and driving on again on the same world keeps them', () => {
+
+		const { d } = kart( { surface: MOON } );
+		d.models = { group: new Group() };
+		d.setUpTracks();
+		const first = d.tracks;
+		roll( first, 0, 4, 0.5 );
+		const count = first.count;
+		d.setUpTracks();
+		assert.equal( d.tracks, first );
+		assert.equal( d.tracks.count, count );
+		// Another world: new ones.
+		d.surfaceOf = () => WORLDS.mars.surface;
+		d.setUpTracks();
+		assert.notEqual( d.tracks, first );
+		assert.equal( d.tracks.count, 0 );
 
 	} );
 

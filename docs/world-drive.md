@@ -2550,10 +2550,16 @@ were set on the old handling), so neither changes at all.
   spot or a searched place or where the car was put down, or within 93 m of a hardware site. Fewer on
   a phone (the effects' detail), meshes and boxes together.
 - **Tracks and dust.** `src/drive-tracks.js` lays a strip behind each rear wheel, a segment every
-  0.4 m, darker and wider while it slides, fading over the world's `trackLife` (40 s with no air to
-  blow them away, 15 s on Mars), at most 600 segments a wheel (fewer on a phone), in the group that
-  moves with the ground. The tyres throw up the world's dust whenever they roll (`drive-fx.js`'s
-  `dusty`), thicker sliding, half as much for those asking for less motion.
+  0.4 m, darker and wider while it slides. Where there's no air to blow them away (the Moon, Vesta,
+  Ceres: `trackLife` Infinity) they stay for good; Mars's thin wind fills them in over 90 s. Each
+  wheel keeps its last 1,500 segments (600 m; half that on a phone), the oldest given up first, in
+  the group that moves with the ground (carried on the asteroids' recentre), and they're kept when
+  it's put down again on the same world (a pause, a new ride, R), so you can drive back over your
+  own tracks. Only a new segment is sent to the GPU, and tracks that never fade cost nothing per
+  frame. The tyres throw up the world's dust whenever they roll (`drive-fx.js`'s `dusty`), thicker
+  sliding, half as much for those asking for less motion.
+- **Into the plane mid-slide.** A slide or spin is held while it's a plane and picks up again when
+  it folds back into a car: kept on purpose, it's fun to land into a slide.
 - **Ground.** The fine grit's 4 m tile is read pushed about by the coarse grit (`body.js`'s WARP),
   so it doesn't show as a repeat, and is a little stronger; the grit shades small bumps, but only
   where each of its texels is under about a pixel (closer, linearly filtered texels light as flat
@@ -2561,8 +2567,8 @@ were set on the old handling), so neither changes at all.
   way, are made in each ground square's points (`squareOf`), so the shader has nothing more to read;
   they fade out on squares coarser than 8 m between points. (A first try read two more grit layers
   in the shader: on the tests' software renderer it cost the drop-in about ten seconds.)
-- **Tracks** and **dust** together are cheap: the tracks repaint their fading ten times a second,
-  and not at all when there are none.
+- **Tracks** and **dust** together are cheap: fading tracks (Mars's) repaint ten times a second,
+  and not at all when there are none or they never fade.
 
 Tested in node by `npm run test:drive-surface` and `npm run test:drive-boulders`; the Moon's UI test
 checks the tracks and boulders are there once it drives.

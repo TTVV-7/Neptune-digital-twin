@@ -8,7 +8,7 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicMaterial, Vector
 // group that moves with the ground, so a track stays where it was laid as the frame follows the car.
 
 const STEP = 0.4;
-const MOST = 600;
+const MOST = 1500;
 // How strong a track is: this much, plus `dark` (0..1, how hard it slides) times DARKER.
 const ALPHA = 0.35;
 const DARKER = 0.4;
@@ -187,8 +187,9 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 		},
 		update( dt ) {
 
-			// Nothing laid, nothing to fade: no work (standing still, or not on the dust).
-			if ( live === 0 ) return;
+			// Nothing laid, nothing to fade: no work (standing still, or not on the dust); and where they
+			// never fade (no air), none ever.
+			if ( live === 0 || life === Infinity ) return;
 			// (One going, painted at once: with none left there'd be no later paint to clear it.)
 			let gone = false;
 			for ( const wheel of wheels ) {

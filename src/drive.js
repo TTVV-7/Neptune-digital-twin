@@ -1386,13 +1386,24 @@ export class Driver {
 
 	// Tyre tracks (drive-tracks.js) where the ground has a surface (the far worlds' dust), lasting as
 	// long as it says, laid in what the effects are (which moves with the ground); none elsewhere.
+	// Put down again on the same world (a pause, a new ride, R), the ones already laid stay, the next
+	// starting afresh where it's put.
 	setUpTracks() {
+
+		const surface = this.surfaceOf?.() ?? null;
+		const root = this.models.group.parent ?? this.models.group;
+		if ( surface && this.tracks && this.tracksSurface === surface && this.tracksRoot === root ) {
+
+			this.tracks.lift();
+			return;
+
+		}
 
 		this.tracks?.dispose();
 		this.tracks = null;
-		const surface = this.surfaceOf?.() ?? null;
+		this.tracksSurface = surface;
 		if ( ! surface ) return;
-		this.tracksRoot = this.models.group.parent ?? this.models.group;
+		this.tracksRoot = root;
 		this.tracks = createTyreTracks( this.tracksRoot, { life: surface.trackLife, colour: this.dust ?? 0x9a948a, detail: this.effects?.detail ?? 1 } );
 
 	}
