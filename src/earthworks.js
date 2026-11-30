@@ -29,6 +29,8 @@ import { drawnAfterGround } from './models.js';
 import { createPourStream } from './pour.js';
 import { SHORING_READOUTS, setUpShoring } from './shoring.js';
 import { SECTION_ACTIONS, SECTION_READOUTS, clipTileMaterial, setUpSection } from './excavation-section.js';
+import { setUpTrenches } from './trenches.js';
+import { setUpManholes } from './manholes.js';
 import {
 	BRACINGS,
 	ENDS,
@@ -177,8 +179,15 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	let lastMaterial = 'gravel';
 
 	// A hidden pit or pile is out of the terrain, but its P panel still gives what it would cut or
-	// hold: the volume the terrain last worked out for it.
-	const volumeOf = entry => designs.get( entry )?.volume ?? terrain.designVolume( entry );
+	// hold: the volume the terrain last worked out for it. A design in parts (a trench's pieces)
+	// is the sum of its parts'.
+	const volumeOf = entry => {
+
+		const parts = designs.get( entry )?.parts;
+		if ( ! parts ) return designs.get( entry )?.volume ?? terrain.designVolume( entry );
+		return parts.reduce( ( sum, part ) => ( { cut: sum.cut + ( part.volume?.cut ?? 0 ), fill: sum.fill + ( part.volume?.fill ?? 0 ) } ), { cut: 0, fill: 0 } );
+
+	};
 	const cutOf = entry => volumeOf( entry ).cut;
 	const fillOf = entry => volumeOf( entry ).fill;
 	// A part load counts as a load, but not the last litre of a whole one.
@@ -384,16 +393,54 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 	// --- keeping the terrain in step with the placed entries ---------------------------------
 
-	const isEarthwork = entry => entry.kind === EXCAVATION || entry.kind === STOCKPILE;
+	// What each kind does to the ground: its design maker (a trench's and a manhole's register
+	// theirs: register below).
+	const makers = new Map( [ [ EXCAVATION, pitDesign ], [ STOCKPILE, pileDesign ] ] );
+	const isEarthwork = entry => makers.has( entry.kind );
+	// A design is in the terrain under its entry, or one made in parts (a trench's 50 m pieces)
+	// each part under itself; owners maps a part back to its entry.
+	const owners = new Map();
+	const ownerOf = key => designs.has( key ) ? key : owners.get( key );
+	const touch = entry => {
+
+		const design = designs.get( entry );
+		if ( design?.parts ) for ( const part of design.parts ) terrain.touch( part );
+		else terrain.touch( entry );
+
+	};
 	const order = entry => () => models.entries.indexOf( entry );
 	const rimUnder = ( rect, around, up ) => terrain.rimUnder( rect, around, up );
 	// Hidden by hand or with its layer off in the Show panel: the hole or the pile isn't drawn in
 	// the ground either, nor walked on or clicked (layers.js).
 	const inTerrain = new Set();
+	// The parts last put in the terrain for each design in parts, so ones it no longer has (a
+	// trench made shorter) come out.
+	const partsIn = new Map();
 	const showInTerrain = entry => {
 
 		const shown = ! models.isHidden( entry );
-		if ( shown ) terrain.setDesign( entry, designs.get( entry ) );
+		const design = designs.get( entry );
+		if ( design?.parts ) {
+
+			const parts = shown ? design.parts : [];
+			for ( const part of partsIn.get( entry ) ?? [] ) {
+
+				if ( parts.includes( part ) ) continue;
+				terrain.setDesign( part, null );
+				owners.delete( part );
+
+			}
+
+			for ( const part of parts ) {
+
+				owners.set( part, entry );
+				terrain.setDesign( part, part );
+
+			}
+
+			partsIn.set( entry, parts );
+
+		} else if ( shown ) terrain.setDesign( entry, design );
 		else if ( inTerrain.has( entry ) ) terrain.setDesign( entry, null );
 		if ( shown ) inTerrain.add( entry );
 		else inTerrain.delete( entry );
@@ -421,7 +468,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	models.addEventListener( 'add', ( { entry } ) => {
 
 		if ( ! isEarthwork( entry ) || entry.placing ) return;
-		const make = entry.kind === EXCAVATION ? pitDesign : pileDesign;
+		const make = makers.get( entry.kind );
 		designs.set( entry, make( entry, { order: order( entry ), progress, rimUnder } ) );
 		sync( entry );
 
@@ -438,6 +485,14 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 		if ( ! designs.has( entry ) ) return;
 		terrain.dropBites( entry );
+		for ( const part of partsIn.get( entry ) ?? [] ) {
+
+			terrain.setDesign( part, null );
+			owners.delete( part );
+
+		}
+
+		partsIn.delete( entry );
 		designs.delete( entry );
 		anims.delete( entry );
 		stream.stop( entry );
@@ -451,6 +506,14 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 		for ( const [ entry, design ] of designs ) {
 
+			// A trench's levels follow the ground along it, flattened or not.
+			if ( design.onZones ) {
+
+				if ( design.onZones() ) sync( entry );
+				continue;
+
+			}
+
 			if ( entry.kind !== EXCAVATION ) continue;
 			const { rim } = design;
 			design.refresh();
@@ -461,7 +524,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	} );
 	terrain.addEventListener( 'change', ( { designs: changed, graded = [] } ) => {
 
-		for ( const entry of changed ) {
+		// (A part's change is its entry's, once.)
+		for ( const entry of new Set( changed.map( ownerOf ) ) ) {
 
 			if ( ! designs.has( entry ) ) continue;
 			panel.refresh( entry );
@@ -482,7 +546,9 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		const design = designs.get( entry );
 		const content = entry.pivot.children[ 0 ];
 		if ( ! design || ! content ) return;
-		if ( entry.kind === EXCAVATION ) {
+		// A kind that registered its own design draws its own (a trench's pipe and boxes).
+		if ( design.place ) design.place( content );
+		else if ( entry.kind === EXCAVATION ) {
 
 			content.position.y = design.rim - entry.state.up;
 			fitExtras( entry, content, design );
@@ -562,6 +628,15 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	function refreshLabel( entry ) {
 
 		const { state } = entry;
+		const design = designs.get( entry );
+		if ( design?.label ) {
+
+			const { text, anchor: at } = design.label( cutOf( entry ) );
+			labels.set( entry, text, anchor.copy( at ) );
+			return;
+
+		}
+
 		if ( entry.kind === EXCAVATION ) {
 
 			const rim = designs.get( entry )?.rim ?? state.up;
@@ -632,7 +707,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	function dig( entry ) {
 
 		anims.set( entry, { t: 0, duration: DIG_TIME } );
-		terrain.touch( entry );
+		touch( entry );
 
 	}
 
@@ -661,8 +736,6 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 		}
 
-		const soil = findMaterial( 'soil' );
-		const tan = Math.tan( soil.repose * DEG );
 		// The top of the cut: the rectangle itself for a pit drawn by its top.
 		const { geom } = designOf( entry.params );
 		const top = topBox( geom );
@@ -686,12 +759,32 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		}
 
 		const long = Math.max( width, length );
+		const frame = pitFrame( entry.state );
+		return spoilBeside( { loose, long, short: Math.min( width, length ), place: clear => {
+
+			// Out past the right side of the top, or its front, level with the middle of that side.
+			const [ u, v ] = beside ? [ far ? top.u1 + clear : top.u0 - clear, ( top.v0 + top.v1 ) / 2 ] : [ ( top.u0 + top.u1 ) / 2, far ? top.v1 + clear : top.v0 - clear ];
+			return { ...pitToEnu( frame, u, v ), heading: beside ? heading : ( heading + 90 ) % 360 };
+
+		} } );
+
+	}
+
+	// A pile of `loose` m³ of dug soil beside a cut: a windrow `long` m long (no longer than a pile
+	// may be) beside a trench, or wherever a cone would be wider than that, else a cone; one too big
+	// for a cone a windrow after all. place( clear ) says where its middle goes, `clear` m out
+	// from the top of the cut (2 m from its foot), and which way it runs ({ east, north, heading }).
+	// The toast says what one pile can't hold. Returns the new stockpile entry.
+	async function spoilBeside( { loose, long, short = 0, place } ) {
+
+		const soil = findMaterial( 'soil' );
+		const tan = Math.tan( soil.repose * DEG );
 		// A windrow along a trench or wherever a cone would be wider than the pit is long, else a cone.
 		const radius = coneRadius( loose, tan );
 		// No longer than a pile may be (normalizePile), so one beside a trench longer than that is
 		// made wide enough to hold it all, or says what's left over.
 		let ridgeLength = Math.min( MAX_SIZE, long );
-		let ridge = long >= 2 * Math.min( width, length ) || 2 * radius > long ? ridgeWidth( loose, ridgeLength, tan ) : null;
+		let ridge = long >= 2 * short || 2 * radius > long ? ridgeWidth( loose, ridgeLength, tan ) : null;
 		if ( ! ridge && loose > MAX_VOLUME ) {
 
 			// More than a cone may hold: a windrow after all, longer than the pit if it would
@@ -704,16 +797,14 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		const held = ridge ? ridgeVolume( ridge, ridgeLength, tan ) : loose;
 		if ( held < loose - 0.5 ) toast( `The spoil pile holds ${ format( held ) } m³; the other ${ format( loose - held ) } m³ needs another pile.` );
 		const params = ridge ? { material: soil.id, shape: 'ridge', width: round( ridge, 2 ), length: round( ridgeLength, 2 ) } : { material: soil.id, shape: 'cone', volume: round( loose, 1 ) };
-		// Out past the right side of the top, or its front, level with the middle of that side.
 		const clear = 2 + ( ridge ? ridge / 2 : radius );
-		const [ u, v ] = beside ? [ far ? top.u1 + clear : top.u0 - clear, ( top.v0 + top.v1 ) / 2 ] : [ ( top.u0 + top.u1 ) / 2, far ? top.v1 + clear : top.v0 - clear ];
-		const at = pitToEnu( pitFrame( entry.state ), u, v );
+		const at = place( clear, ridge );
 		const pile = await models.load( {
 			kind: STOCKPILE,
 			params,
 			east: round( at.east, 2 ),
 			north: round( at.north, 2 ),
-			heading: beside ? heading : ( heading + 90 ) % 360,
+			heading: at.heading,
 			up: null,
 		} );
 		pour( pile );
@@ -764,7 +855,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 			}
 
-			terrain.touch( entry );
+			touch( entry );
 
 		}
 
@@ -780,8 +871,49 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	// The section view and quantities, after the shoring, which they show cut away.
 	setUpSection( { scene, camera, renderer, canvas, controls, models, terrain, layers, panel, onUpdate, toast, kind: EXCAVATION, designs, rimOf: entry => designs.get( entry )?.rim, getSelected: () => sidebar.getSelected?.() } );
 
+	// Trenches dug along a path (trenches.js): their own kind and tool, digging through these designs.
+	const trenches = setUpTrenches( {
+		scene,
+		camera,
+		canvas,
+		models,
+		sidebar,
+		panel,
+		terrain,
+		designs,
+		dig,
+		// The dig finished at once and the terrain brought up to date (before a spoil pile).
+		settle: entry => {
+
+			const anim = anims.get( entry );
+			if ( anim ) anim.t = anim.duration;
+			touch( entry );
+			terrain.flush();
+
+		},
+		spoilBeside,
+		cutOf,
+		toast,
+		register: ( kind, maker ) => makers.set( kind, maker ),
+	} );
+	// Manholes, catch basins, vaults and handholes in their pits (manholes.js), which trench ends join.
+	const manholes = setUpManholes( {
+		models,
+		sidebar,
+		panel,
+		designs,
+		dig,
+		cutOf,
+		pitDesign,
+		// A trench joined to a manhole that moved or changed takes its levels afresh.
+		refresh: entry => designs.has( entry ) && sync( entry ),
+		register: ( kind, maker ) => makers.set( kind, maker ),
+		trenches,
+		toast,
+	} );
+
 	// For tests and for other features (the excavator) to build on.
-	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream } } );
+	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream }, trenches, manholes } );
 	return { terrain, dig, pour, spoil };
 
 }
@@ -792,7 +924,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 // The surface is the design's (excavation-design.js depthAt): each side sloped, benched or cut
 // vertical, as deep as the dig stage shown, and p (0..1) of that while the dig animation plays.
 // For pits saved before sides had methods it is exactly the surface they had.
-function pitDesign( entry, { order, progress, rimUnder } ) {
+// paramsOf( entry ): the excavation params it digs (a manhole's pit's, worked out from the manhole).
+export function pitDesign( entry, { order, progress, rimUnder, paramsOf = e => e.params } ) {
 
 	const g = {};
 	return {
@@ -801,7 +934,8 @@ function pitDesign( entry, { order, progress, rimUnder } ) {
 		order,
 		refresh() {
 
-			const { state, params } = entry;
+			const { state } = entry;
+			const params = paramsOf( entry );
 			const design = planExcavation( params );
 			g.frame = pitFrame( state );
 			g.stage = design.stage;

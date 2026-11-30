@@ -1,8 +1,8 @@
-# Earthworks: excavations and stockpiles
+# Earthworks: excavations, trenches, manholes and stockpiles
 
 For laydown planning you can cut into the ground and pile material on it, and read off how much
-material that is. Both tools are at the top of the library (**L**), under **Tools**, next to
-**Flatten area**.
+material that is. The tools are at the top of the library (**L**), under **Tools**, next to
+**Flatten area**: **Excavation**, **Stockpile**, **Fill in**, **Trench** and **Manhole**.
 
 ## Excavations
 
@@ -256,6 +256,196 @@ A pile sits on whatever is under it: uneven ground, the floor of a pit, or anoth
 always holds the volume you gave it, so poured into a pit it rises less above the rim. Piles are
 solid: you can walk and drive over them, and things you place snap onto them.
 
+## Trenches
+
+A trench for a pipe or a duct bank, drawn along a path and dug on grade between the inverts at its
+ends (`src/trenches.js`, its design `src/trench-design.js`). **A planning aid, not engineering
+design:** the levels and cover are shown and checked against the ground, not designed, and the sides
+follow the same soil rules as an excavation's. Every trench's P panel says so under *planning aid*.
+
+### Drawing one
+
+1. Click **Trench**, then click along its path on the ground, point by point, as a row is drawn; a
+   **double-click** (or Enter) ends it. Backspace takes the last point back and Esc cancels. While
+   you draw, the line so far follows the pointer with its length and bends beside it. A path has 2
+   to 50 points and is no longer than 1 km.
+2. It digs itself: an **8 in PVC sewer** (213 mm OD) 1.8 m to its invert below the ground at each
+   end, on 150 mm of bedding, in a trench 0.85 m wide at the floor with its sides sloped for the
+   soil (1.5 : 1 in soft, sandy or filled ground, OSHA's, for comparison).
+3. Selected, it has a dot on each point and a plus on each leg (the same handles as a flatten
+   area's or a row's): drag a dot to move that point, click a plus to add one there, double-click a
+   dot to take it out (never fewer than two). It's dug again when you let go. **R** and the turning
+   handle turn the whole path; drag it to move it.
+4. Press **P** for what goes in it, its levels, its sides and a trench box.
+
+### What goes in it
+
+- **A pipe**, by material and size: **PVC sewer** (SDR 35, ASTM D3034 / F679: 4 to 24 in), **HDPE**
+  (dual-wall corrugated, AASHTO M294: 12 to 36 in), **concrete** (RCP, ASTM C76 B wall: 12 to 36 in,
+  the wall ID / 12 + 1 in), each by the standard's outside diameter; or **another** pipe by an
+  outside diameter you type in.
+- **A duct bank**, by its width and height.
+
+It's drawn in the trench: a **36 in RCP** from the library's bell-and-spigot pipe, laid end to end in
+its 8 ft lengths, spigots downstream; a **0.5 × 0.4 m duct bank** from the library's six-way duct
+bank on its spacers, in 10 ft runs; anything else as a plain pipe (PVC green, HDPE black, concrete
+grey) or a block of lean concrete, on a sand bed the trench's width.
+
+### Levels
+
+- **Inverts by depth below the ground** (the default): the depth to the invert (the pipe's bottom)
+  at the start and at the end, from the ground under each end. **By fixed levels:** the invert at
+  each end, in metres above the site point (the same "up" the editor shows). Switching between them
+  keeps the inverts where they are: the levels or depths they have then are written in.
+- **Grade** (%, falling from the first point to the last): typed in, it moves the end's invert (or
+  its depth). Levels are straight between the ends by length on plan; a negative grade rises.
+- **Bedding** (default 150 mm) goes under the pipe; the trench's floor is the invert less the
+  bedding, so the floor falls with the pipe.
+- **Least cover** (default 0.9 m, the usual least for a gravity sewer outside the frost zone): the
+  ground over the top of the pipe less than this is a warning in the P panel, with where
+  (chainage from the first point, 0+020 for 20 m along). It's a warning, not a rule: local
+  standards differ for frost and roads.
+- **An end joined to a manhole** (see [Manholes](#manholes)) takes its invert from the manhole: the
+  manhole's invert, plus a **drop into MH1** if the pipe comes in higher. At the end the pipe falls
+  from (the start, falling first to last) it's **out of MH1 above its invert** instead: leave it at
+  0, as a pipe leaving above the invert leaves the channel to pond (the manhole's checks say so).
+  Its depth or level isn't offered while it's joined, and a grade typed in moves the other end;
+  with both ends joined the grade is the manholes' and isn't offered.
+
+### Width and sides
+
+- **Width at the floor:** what goes in it plus the **clearance each side** (default 300 mm, the
+  common North American standard drawing's), plus a trench box's panels (0.12 m each) when it has
+  one, rounded up to 5 cm: 0.85 m for an 8 in pipe. Or set your own (0 works it out again).
+- **Sides:** *sloped* for the soil (as an excavation's: soil A to C and wet, or a ratio of your own;
+  0 is vertical), *stepped* (benched, the benches counted for the depth at each point along it), or
+  in a **trench box**. A trench box is laid leg by leg along the path: each straight leg gets the
+  fewest standard boxes (8 to 24 ft) that leave no room for another, centred on it, stacked 8 ft
+  with a 4 ft stacker to stand at least 0.3 m out of the ground at that leg's deepest, the same rule
+  as an excavation's trench box. They're drawn in the trench, on its floor, and show outside build
+  mode too: they're real things on site. The P panel lists them leg by leg; the boxes leave the
+  ends open, which the checks say.
+- The ends are square: sloped like the sides, or vertical in a box. Round a bend the outside of the
+  cut rounds and the inside is dug once.
+- The checks: deeper than 1.2 m with vertical sides and no box, sloped steeper than 3 : 4 or than
+  the soil's slope, benches over 1.2 m high or in soft ground, over 6 m deep, a box too wide for its
+  spreaders (4.5 m between the panels), a leg too short for a box, a width set by hand narrower
+  than the pipe or duct bank (stop) or leaving less than the clearance each side of it (warn), and
+  cover under the least.
+
+### Quantities and the spoil pile
+
+The P panel gives the length (and legs), grade, both inverts and where they come from, the width,
+the depth to the floor (least and most), the least and the most cover and where, the **cut** (bank, the terrain's
+own figure), loose (× 1.25) and truck loads, the **bedding**, the **pipe or duct bank** (both
+where they're laid: to a joined manhole's wall, not its middle), the **backfill** (the cut less
+those two) and the **surplus to haul** (the bedding and the pipe's room, swollen). **Spoil pile** makes a ridge of the loose cut beside the longest leg, on the side the
+*spoil pile* setting says (right or left of the path, going first to last), 0.6 m (WorkSafeBC
+20.90(1)) and 2 m more back from the top of the cut where it's deepest along the pile; a toast
+says what one pile can't hold. Where a leg runs into the pit round a manhole one of its ends joins,
+the pile stops 0.6 m short of the top of that pit, so it doesn't slump into it over the pipe and
+the structure's base; it goes beside the leg with the most room left (the longest, whole, if none
+has 2 m).
+
+In build mode a trench has its centreline (dashed), its floor's edges (dashed) and the top of the
+cut's edges (orange), a see-through cap to click, and a label: *Trench · 57 m · 8 in PVC · 1.05 % ·
+585 m³ cut*.
+
+### The profile
+
+**Profile** in the trench's P panel opens a card with the profile along it, in the style of an
+excavation's section card: the ground as it was (white), the trench dug down to its floor, the
+bedding (sand), the pipe or duct bank (in its colour), the least cover wanted over it (dashed
+orange), each end's invert (*INV 9.60*), the length and grade over the middle (*40.0 m @ 1.00 %*),
+the least cover and where (red when it's under the minimum), the ground's level at an end that
+isn't at a manhole (*GRD 11.80*) and the chainage along the bottom (*0+020*). It's to scale across
+and stretched up, usually 5 : 1 (more for a long flat run, less for a short deep one), and says by
+how much. A trench joined to manholes is drawn **from manhole to manhole**: on through each manhole
+that joins exactly two trenches, chainage running on, each structure drawn from its rim to the
+bottom of its base with *MH2 RIM 12.00 / INV 9.60* over it, and a pipe coming in higher labelled
+*IN 9.90 (drop 0.30)*. It stops at a junction of three or more, or at an end with no manhole. The
+card follows the trench (and its manholes) while it's open; Esc or ✕ closes it. There's no 3D
+cut-away: the profile runs along a bent path.
+
+## Manholes
+
+A manhole, catch basin, utility vault or handhole, set in its own pit, that trench ends join
+(`src/manholes.js`, its design `src/manhole-design.js`). **A planning aid:** the rim and inverts are
+shown and checked, not designed.
+
+### Setting one
+
+Click **Manhole**, then click the ground: a **1200 mm manhole**, 2.4 m from its rim to its invert,
+stands in a pit dug round it with its sides sloped for the soil, labelled **MH1** (then MH2...).
+Press **P** for the type and its levels. It's turned with **R** or the turning handle and moved by
+dragging; it isn't resized (its size is its type's).
+
+### The types
+
+| Type | Inside | Walls, base | New one | Drawn from |
+| --- | --- | --- | --- | --- |
+| 1200 mm manhole (MH) | 48 in round | 127 mm, 0.20 m | 2.4 m to the invert | the library's assembled 48 in precast manhole: base, riser, eccentric cone, grade rings, frame and cover |
+| Catch basin (CB) | 0.61 × 0.91 m | 152 mm, 0.15 m | 1.2 m, a 0.3 m sump | the library's 2 × 3 ft catch basin with its frame and grate |
+| Utility vault (VLT) | 2.44 × 3.66 m | 203 mm, 0.25 m | 2.1 m | the library's 8 × 12 ft vault with its hatch |
+| Handhole (HH) | 0.61 × 0.91 m | 76 mm, 0.10 m | 0.6 m | a plain concrete box with its lid |
+
+A structure deeper than its model is carried on down in plain concrete; a shallower one has its
+model's sections squeezed (to half), and a plain barrel or box with its lid below that. Another type
+takes its own depth and sump unless you'd changed them, and its own label (CB1 for MH3) if it was
+numbered. The structure shows outside build mode too; the outline of its pit's floor doesn't.
+
+### Rim, invert and pit
+
+- **Rim:** the ground at the structure (it follows the ground, as a pit's rim does), or **a fixed
+  level** in metres above the site point.
+- **Invert:** the depth below the rim (the channel, or the lowest pipe). Under it are the **sump**
+  (a catch basin's 0.3 m), the base, and 150 mm of bedding: the pit's floor.
+- **Its pit** is an excavation's, dug from the ground: its floor the structure's outside plus the
+  **room round it** (default 0.6 m, what a crew needs to set and grout the sections) each side (a
+  round one's the square round it), its sides sloped for the soil (or a ratio of your own, 0
+  vertical) or stepped. The P panel gives the rim, invert and bottom of the base, the structure's
+  size, the pit's floor and depth, the cut (the terrain's), what the pit holds (the structure below
+  the ground, the bedding under it, the backfill round it: the cut less those two, and the surplus
+  they put out, swollen ×1.25), the pipes in and out, the checks and the planning aid. Its label:
+  *MH1 · rim 12.00 · inv 9.60*.
+- Which pipes come in and which go out follows each trench's grade: a trench joined at its start
+  leaves the structure when it falls to its end (or is flat), and comes in when it rises; one joined
+  at its end the other way round. So a trench drawn uphill, from the low structure to the high one,
+  still comes in at the high one.
+- The checks: a depth under what the type's cone or frame needs, a pipe with its crown at or above
+  the rim or below the invert, a pipe out above the invert (a drop on it: what comes in ponds until
+  it rises to it), and a pit over 1.2 m deep with vertical sides. And three notes: a pipe out with
+  its crown above the lowest pipe in's (a bigger pipe out at the same invert: match crowns, with a
+  drop on the pipe in), no fall across the structure (the pipe out at or within 30 mm of the lowest
+  pipe in: give the pipe in a drop of about 30 mm), and a pipe coming in more than 0.6 m above the
+  invert (it needs a drop pipe, inside or outside the structure).
+
+### Joining trenches
+
+- **A trench end dropped near a structure** (within its outside half-size and 1 m, on plan), as it's
+  drawn, dragged or placed, goes to the structure's middle and is **joined** to it by the
+  structure's id: the trench's length is then from centre to centre, its invert at that end is the
+  structure's (plus its drop), and its pipe and bedding stop at the structure's wall. A structure
+  set down near a trench's end joins it the same way. Both ends never join the same structure: on a
+  short lead with both in reach, the end already joined (or else the nearer) joins it. The snap is
+  part of the same step, so Undo takes it back with the move.
+- **Moving or turning the structure** carries the joined ends with it, and its levels changing
+  (another depth, a fixed rim) changes the trenches' inverts. Undo carries them back.
+- **Dragging an end away** (out of reach) lets go. **Deleting the structure** leaves the trenches'
+  ends where they were, taking their own depths or levels again; their links are kept, unused, so
+  Undo brings everything back as it was. **A pasted trench** isn't joined to the manholes the one
+  copied was (unless it's pasted onto one).
+- **A hidden structure** (by hand, or with the Manholes & basins layer off) keeps the trenches
+  joined to it, and gives them its levels; trench ends don't snap to it while it's hidden. Shown
+  again, it joins the trench ends in its reach, and lets go of any dragged out of it meanwhile.
+- The structure's P panel lists the pipes in and out (*Trench (8 in PVC (213 mm OD)) in at 9.60,
+  drop 0.30*), and its **Profile** draws the run through it, along the first trench joined to it.
+- **Where a trench meets a pit** both are dug (the terrain takes the lower cut), and the volume
+  where they overlap is counted once, with whichever was placed first: the two panels' cuts add up
+  to what's dug. So do their backfills, but how they're split follows the cut: with the trench
+  placed first, its backfill takes in the ground round the structure inside its width (out to the
+  structure's middle), and the structure's backfill has that much less.
+
 ## Labels and volumes
 
 While the library is open (build mode) each excavation and stockpile has a label with its volume,
@@ -286,12 +476,17 @@ for the tiles to be as sharp as when you placed them. The ground itself isn't sa
 
 ## Saving
 
-Excavations and stockpiles are saved with the layout like any other item, and come back when you
+Excavations, trenches and stockpiles are saved with the layout like any other item, and come back when you
 reload or open an exported layout (they don't dig or pour themselves again; a pit comes back at the
 dig stage it was saved at). A pit saved before its sides had methods comes back exactly as it was,
 its rectangle the top of the cut, and saves again just as it was saved. A shaped pit also saves its
 `points` (`[[east, north], ...]`, metres from the middle as if facing north); a rectangle saves none, so
-rectangles are saved exactly as before. Ground dug or dumped
+rectangles are saved exactly as before. A trench saves its `points` (`[[east, north], ...]`, metres
+from the middle of the box round them as if facing north) and only the settings you've changed from
+the defaults: a new one saves `{ points, slopeBy: 'soil' }`. One joined to a manhole saves the
+manhole's id at that end (`startManhole`, `endManhole`) and any drop (`startDrop`, `endDrop`). A
+manhole saves its `type` and the settings that differ from its type's (a new one `{ type, label,
+slopeBy: 'soil' }`), and its `id` once a trench has joined it. Ground dug or dumped
 some other way (see below) is saved with the layout too, to the centimetre.
 
 The layout is saved in this browser, which has room for about 5 MB. A site of placed items takes a
@@ -326,6 +521,18 @@ in the ground it stood on.
   section card opens and compares the methods.
 - Excavations and ridges can be up to 200 m long; cones up to 20,000 m³ (**Spoil pile** makes a
   ridge for more).
+- A trench's vertical sides (or a trench box's) are drawn averaged over one grid cell, so its floor
+  is right on the centreline and its volume right, but a trench under about 1 m wide shows as a
+  steep-sided groove rather than a square one; the box itself is drawn straight.
+- A trench's levels are straight between its ends: no flow, capacity or pipe sizing yet, and nothing
+  flags a pipe laid flat or uphill. Trench boxes are laid per straight leg. A trench's spoil pile is
+  one ridge beside one leg (up to 200 m long), kept off joined manholes' pits but not off other
+  cuts beside it.
+- A trench's depth is read from the ground under its centreline every metre; across a slope its
+  sides climb to the higher ground as a pit's do.
+- No flow, capacity or sizing yet (a later step): a profile shows the levels, not whether the pipe
+  carries its flow. A manhole's pit is sloped or stepped only (no shoring: place an excavation
+  round it and shore that). A profile runs through manholes joining exactly two trenches.
 
 ## For developers: digging from code
 
@@ -354,3 +561,37 @@ set of params (`planExcavation( params )`). The terrain, the shoring and the sec
 browser without Google's tiles.
 `npm run test:earthworks-slope-ui` checks pits on sloping ground, hidden earthworks, ramps and
 spoil piles.
+
+A trench's design is `src/trench-design.js` (no scene, DOM or three.js): its params
+(`normaliseTrench`, `saveTrench`), pipe sizes (`PIPES`), the width (`trenchWidth`), the path
+(`pathOf`, `nearestOnPath`, `pathPlacement`), the levels (`trenchLevels`, `gradePatch`), the
+surface the terrain digs to (`trenchGeometry`, `trenchSurfaceAt`), cover, volumes, trench boxes
+(`trenchBoxes`, from `src/box-run.js`'s `boxRun` and `boxStack`, which the shoring uses too) and
+the checks. The terrain digs a trench in pieces of 50 m along its path, each a cut design of its own
+(a design's `parts` in `earthworks.js`), so a long or bent trench makes chunks only along it.
+`window.twin.trenches` has `spoil( entry )` and `quantities( entry )`; `window.twin.earthworks.designs`
+has each trench's design (`geom`: its path, levels and depth along it). `npm run test:trench` checks
+the design in Node, `npm run test:trench-ui` the tool, the handles, digging, saving, what's drawn,
+the P panel and the spoil pile in a browser.
+A manhole's design is `src/manhole-design.js` (no scene, DOM or three.js): the types (`TYPES`), its
+params (`normaliseManhole`, `saveManhole`, `nextLabel`), levels (`manholeLevels`), size and reach to
+its wall along a direction (`structureSize`, `structureReach`), its pit as an excavation's params
+(`manholePit`, dug through earthworks.js's `pitDesign`), a pipe's invert with its drop
+(`connectionInvert`), which structure an end snaps to (`snapEnd`), what its pit holds
+(`manholeVolumes`) and its checks (`manholeFlags`); whether a joined trench's pipe leaves or comes
+in is `leavesAt` in `src/trench-design.js`. A trench's profile
+is `src/trench-profile.js` (`profileDrawing`, plain data; `profileRun`, the run from manhole to
+manhole), drawn by `src/trench-profile-card.js`. An item's id, which trench ends link to, is
+`models.idOf( entry )` (given once, then saved). `window.twin.manholes` has `connectionsOf( entry )`
+and `runOf( trench )`, and `window.twin.trenches.profile` opens the card. `npm run test:manhole`
+checks the manhole design in Node, `npm run test:trench` the profile, and `npm run test:trench-ui`
+the Manhole tool, each type in its pit, joining, moving, Undo, deleting, pasting, the overlap, the
+profile through manholes and saving.
+
+Claude's connector (`worker/drive/mcp.js`) has `add_trench` (a path of 2 to 50 points; what goes in
+it; depths, or levels, or a level and a grade; bedding, clearance, width, sides, soil and least
+cover; `from_manhole` and `to_manhole` to join manholes by their `get_project` index, with the
+project's `version`, and `drop_start`, `drop_end`) and `add_manhole` (a type at a point, its label,
+depth, a fixed `rim`, sump, room round it and its pit's sides). `get_project` lists a trench's path
+on the site, its length and what it carries, and a manhole's type, label and id; `view_site` draws
+a trench as an orange line along its path and a manhole grey. `npm run test:build-mcp` checks them.

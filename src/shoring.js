@@ -4,6 +4,7 @@ import { headingToYaw } from './geo.js';
 import { FT, H_PILE, PAINT, PANEL, Parts, SHEET, hPile, hydraulicCylinder, sheetWall, trenchBox, trenchBoxWeight } from './shoring-models.js';
 import { CORNER_REACH, shoreTheGround } from './shoring-ground.js';
 import { COVERED, NO_SUPPORT, SYSTEMS, WALER_DEPTH, geometryAtStage, normaliseExcavation, normalizeSupport, planExcavation } from './excavation-design.js';
+import { BASE_BOX, MAX_SPREAD, STACKER, boxRun, boxStack } from './box-run.js';
 
 // Shoring for excavations: trench boxes, slide rail and hydraulic shores, which shore a trench or
 // pit as a whole, and walls of sheet piles, soldier piles with timber lagging, secant piles or
@@ -18,20 +19,15 @@ import { COVERED, NO_SUPPORT, SYSTEMS, WALER_DEPTH, geometryAtStage, normaliseEx
 // from the supplier's tabulated data or designed by an engineer (see docs/shoring.md).
 
 export { NO_SUPPORT, normalizeSupport };
+export { boxRun, boxStack } from './box-run.js';
 // Dropdown names -> param values: none, then every system by its name.
 export const SUPPORTS = {
 	'none / sloped': NO_SUPPORT,
 	...Object.fromEntries( Object.entries( SYSTEMS ).map( ( [ id, system ] ) => [ system.label, id ] ) ),
 };
 
-// Standard trench box lengths and panel heights, in feet, as they're sold.
-const BOX_LENGTHS = [ 24, 20, 16, 12, 10, 8 ];
-const BASE_BOX = 8;
-const STACKER = 4;
-// A run of boxes may be this much longer than the trench (a 13.4 m trench takes 24 + 20 ft).
-const FIT = 0.05;
-// Spreaders, with extensions, reach about this far between the panels.
-const MAX_SPREAD = 4.5;
+// Trench box lengths and panel heights, and how a run of them is laid, are box-run.js's (the
+// trench design lays them the same way); exported from here too, as they always were.
 // Hydraulic shores: up to 2.4 m (8 ft) apart along the trench, cylinders up to about 4 m.
 const SHORE_SPACING = 2.4;
 const MAX_SHORE_SPAN = 4;
@@ -244,66 +240,6 @@ function planTrenchBoxes( { width, length, depth, ...given } ) {
 
 		},
 	};
-
-}
-
-// Box lengths (ft) for a trench `along` metres long: of the runs that leave less than the
-// shortest box uncovered, the one with the fewest boxes, then the longest run, longest boxes first.
-export function boxRun( along ) {
-
-	const limit = Math.floor( ( along + FIT ) / FT + 1e-9 );
-	const shortest = BOX_LENGTHS[ BOX_LENGTHS.length - 1 ];
-	// fewest[ t ]: the fewest boxes making exactly t ft, and the longest box to start with.
-	const fewest = new Array( limit + 1 ).fill( Infinity );
-	const first = new Array( limit + 1 ).fill( 0 );
-	fewest[ 0 ] = 0;
-	for ( let t = 1; t <= limit; t ++ ) {
-
-		for ( const ft of BOX_LENGTHS ) {
-
-			if ( ft <= t && fewest[ t - ft ] + 1 < fewest[ t ] ) {
-
-				fewest[ t ] = fewest[ t - ft ] + 1;
-				first[ t ] = ft;
-
-			}
-
-		}
-
-	}
-
-	let best = - 1;
-	for ( let t = limit; t > 0; t -- ) {
-
-		if ( ! Number.isFinite( fewest[ t ] ) || along - t * FT >= shortest * FT - FIT ) continue;
-		if ( best === - 1 || fewest[ t ] < fewest[ best ] ) best = t;
-
-	}
-
-	const run = [];
-	for ( let t = best; t > 0; t -= first[ t ] ) run.push( first[ t ] );
-	return run.sort( ( a, b ) => b - a );
-
-}
-
-// Panel heights (ft) from the bottom up, standing at least 0.3 m out of the ground: 2.4 m (8 ft)
-// boxes and a 1.2 m (4 ft) stacker on top where that's enough. A pit no deeper than 1.2 m, which
-// needs no support, gets a 1.2 m box.
-export function boxStack( depth ) {
-
-	if ( depth <= SAFE_DEPTH ) return [ STACKER ];
-	const top = depth + ABOVE;
-	const stack = [];
-	let height = 0;
-	while ( height < top - 0.01 ) {
-
-		const ft = top - height <= STACKER * FT + 0.01 && stack.length > 0 ? STACKER : BASE_BOX;
-		stack.push( ft );
-		height += ft * FT;
-
-	}
-
-	return stack;
 
 }
 
