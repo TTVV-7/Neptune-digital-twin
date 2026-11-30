@@ -151,6 +151,9 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	let clipboard = null;
 	let dragging = null; // { entry, offset, press, slop, moved }
 	let suppressClick = false;
+	// Given a press on empty ground that nothing here takes (plan-view.js pans with it): true if it
+	// took it.
+	let onGroundPress = null;
 	let pointer = null; // last pointer position over the scene, in client pixels
 	let drawing = null; // { tool, start, heading, outline } while a tool is in use; a line: { tool, points, press, click, cursor }
 	let gate = null; // { isLocked( item ), onLocked( item ) }
@@ -1785,6 +1788,15 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		}
 
+		// Empty ground in plan view: a pan (plan-view.js), which lets go of what's selected if it's
+		// only a click.
+		if ( onGroundPress?.( e ) ) {
+
+			suppressClick = true;
+			return;
+
+		}
+
 		if ( open ) {
 
 			select( null );
@@ -2524,6 +2536,16 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		cancelDrawing,
 		// The tool in use, if any (a markup's: markups.js).
 		getTool: () => drawing?.tool ?? null,
+		get onGroundPress() {
+
+			return onGroundPress;
+
+		},
+		set onGroundPress( fn ) {
+
+			onGroundPress = fn;
+
+		},
 		// The line being drawn, if any: { name, points } (how many).
 		getLine: () => drawing?.tool.mode === 'line' ? { name: drawing.tool.name, points: drawing.points.length } : null,
 		cardFor: id => cards.find( c => c.item.id === id )?.card ?? null,

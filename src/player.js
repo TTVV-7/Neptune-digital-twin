@@ -359,7 +359,8 @@ export function setUpPlayer( { scene, camera, controls, driver, getColliders, to
 		beforeRender( dt ) {
 
 			const was = shown;
-			shown = !! body && controls.mode === 'walk' && controls.enabled && ! driver?.active;
+			// Not in plan view (plan-view.js), where nobody walks.
+			shown = !! body && controls.mode === 'walk' && controls.enabled && ! driver?.active && ! controls.plan;
 			if ( body ) body.visible = shown;
 			// The camera is where the frame is drawn from until afterRender.
 			viewOffset.set( 0, 0, 0 );

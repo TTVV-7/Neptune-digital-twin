@@ -1,0 +1,123 @@
+/* Plan view (plan-view.js): the metre grid over the scene, under the handles; the scale bar and
+   the north arrow; and its button beside Library L. */
+#plan-grid {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 1;
+	pointer-events: none;
+}
+
+#plan-toggle {
+	position: fixed;
+	left: var( --plan-toggle-left, 112px );
+	bottom: 12px;
+	z-index: 1003;
+	background: var( --panel );
+}
+
+#plan-toggle[aria-pressed='true'] {
+	background: #ffd60a;
+	color: #10161c;
+	font-weight: 600;
+}
+
+#plan-toggle[aria-pressed='true'] kbd {
+	color: #10161c;
+	border-color: rgba( 16, 22, 28, 0.45 );
+}
+
+/* With the library open its own button is gone: this one sits just right of the library. */
+body.library-open #plan-toggle {
+	left: 312px;
+}
+
+body.driving #plan-toggle {
+	display: none;
+}
+
+#plan-scale {
+	position: fixed;
+	left: 16px;
+	bottom: 56px;
+	z-index: 15;
+	display: grid;
+	justify-items: start;
+	gap: 3px;
+	padding: 5px 8px 6px;
+	border-radius: 6px;
+	background: rgba( 16, 22, 28, 0.72 );
+	color: #fff;
+	font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+	pointer-events: none;
+	user-select: none;
+}
+
+body.library-open #plan-scale {
+	left: 316px;
+}
+
+/* On a phone the open library is the bottom of the screen: these sit above it. */
+@media ( max-width: 700px ) {
+
+	body.library-open #plan-toggle {
+		left: 12px;
+		bottom: calc( 60vh + 12px );
+	}
+
+	body.library-open #plan-scale {
+		left: 16px;
+		bottom: calc( 60vh + 56px );
+	}
+
+}
+
+/* A bar in two halves, black and white, with end ticks, as on a drawing. */
+#plan-scale .bar {
+	display: block;
+	height: 6px;
+	border: 1.5px solid #fff;
+	border-top: none;
+	background: linear-gradient( 90deg, #fff 0 50%, transparent 50% 100% );
+}
+
+#plan-north {
+	position: fixed;
+	top: 12px;
+	right: 16px;
+	z-index: 15;
+	display: grid;
+	place-items: center;
+	width: 52px;
+	height: 60px;
+	border-radius: 8px;
+	background: rgba( 16, 22, 28, 0.72 );
+	pointer-events: none;
+	user-select: none;
+}
+
+#plan-north .north {
+	fill: #ffd60a;
+	stroke: #10161c;
+	stroke-width: 1;
+}
+
+#plan-north text {
+	fill: #fff;
+	font: 700 13px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* The blank site's own north arrow turns with the view: in plan view north is always up. */
+body.plan-view #north-arrow,
+body.plan-view #hint {
+	display: none;
+}
+
+body.plan-view canvas:not( #plan-grid ) {
+	cursor: grab;
+}
+
+body.plan-panning canvas:not( #plan-grid ) {
+	cursor: grabbing;
+}

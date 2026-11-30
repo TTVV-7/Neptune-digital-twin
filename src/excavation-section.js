@@ -987,6 +987,8 @@ export function setUpSection( { scene, camera, renderer, canvas, controls, model
 		const look = toCamera.clone().negate();
 		const heading = Math.atan2( - look.x, look.z ) / DEG;
 		const pitch = - PITCH;
+		// The cut-away is seen in 3D: out of plan view first (plan-view.js), back to the view it left.
+		controls.plan?.exit( 'Back to 3D for the section' );
 		// Where the view was before it was first moved, to go back to.
 		if ( ! view.framed ) view.pose = savePose();
 		if ( controls.mode === 'walk' ) controls.setMode( 'fly' );
@@ -1007,7 +1009,8 @@ export function setUpSection( { scene, camera, renderer, canvas, controls, model
 
 	function restorePose( pose ) {
 
-		if ( ! controls.enabled ) return;
+		// Gone into plan view since: it stays there.
+		if ( ! controls.enabled || controls.plan ) return;
 		if ( controls.mode !== pose.mode ) controls.setMode( pose.mode );
 		camera.position.copy( pose.position );
 		controls.yaw = pose.yaw;

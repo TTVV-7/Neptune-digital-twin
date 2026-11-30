@@ -613,6 +613,8 @@ export class Driver {
 
 	start( entry, spec ) {
 
+		// Driving is in 3D: out of plan view first (plan-view.js), so it's the 3D view that comes back.
+		this.controls.plan?.exit( 'Back to 3D to drive' );
 		if ( this.active ) this.stop();
 		this.entry = entry;
 		this.spec = spec;
