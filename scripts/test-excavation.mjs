@@ -1266,3 +1266,17 @@ test( 'a polygon\'s outlines in words: area, how far round, and the points', () 
 	assert.equal( X.outlineText( v, 'floor' ), 'none: the sides meet 1.5 m down' );
 
 } );
+
+test( 'cutProfile is a polygon pit\'s profile', () => {
+
+	// The trench (trench-design.js) cuts its sides to this, so it must be the one a pit by its
+	// points is cut to: sloped, vertical and stepped.
+	const square = [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ];
+	for ( const given of [ { depth: 2, slope: 1 }, { depth: 2, slope: 0 }, { depth: 3.6, method: 'bench' }, { depth: 4, slopeBy: 'soil', soil: 'B' } ] ) {
+
+		const p = X.normaliseExcavation( given );
+		assert.deepEqual( X.cutProfile( p ), X.excavationGeometry( { ...p, points: square } ).profile, JSON.stringify( given ) );
+
+	}
+
+} );
