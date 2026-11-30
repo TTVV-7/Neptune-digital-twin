@@ -166,6 +166,42 @@ them is refused. **Rectangle** goes back to width and length.
 - **While you drag.** The label shows points, length round, area and depth, but not the volume. The
   ground is dug when you let go.
 
+#### Dimensions
+
+A shaped pit (or flatten area, see [build.md](build.md#flatten-areas-any-shape-by-its-points)) can
+be set out by the numbers, as in AutoCAD. Everything here is in metres, and east and north are
+measured from the site point, as markups and Claude's `view_site` give them.
+
+- **Edge lengths on the drawing.** While it's selected, each edge has its length written beside it,
+  outside the outline and along the edge, never upside down: `E3 7.25 m`. Edge 1 runs from point 1
+  to point 2, and so on round, the last edge back to point 1: the same numbers as the table. They
+  keep their size on screen, in 3D and in [plan view](#in-plan-view) alike. A label is left out
+  where its edge is under 40 px on screen or it would sit on another, and they hide while a handle
+  is dragged (the label by the pointer says what the shape comes to).
+- **Typing a length.** Click a label: it becomes a box with the length in it, selected. Type the
+  length and press **Enter** (**Esc** leaves it). Edge *i*'s end point (point *i* + 1) moves along
+  the edge, nearer or further from point *i*; every other point stays exactly where it is on the
+  ground. That is how a dimension is changed on a drawing: the start of the edge and its direction
+  are kept, only its end moves.
+- **A corner's angle, east and north.** Click a point to pick it (as for Delete). A small box beside
+  it gives the angle inside the outline there (90° at a square corner, 270° at an L's inside
+  corner) and its exact east and north. Type a new angle and the next point turns about this one,
+  keeping the length of the edge between them; only that next point moves. Type an east or north
+  and the point moves there.
+- **The points table.** The P panel's *Size* section has a **points** table, a row for each point:
+  its number, east, north, the length of the edge from it to the next, and its angle. Each value
+  can be typed over (**Enter**, or leaving the cell, sets it; **Esc** puts it back). **+** on a row
+  adds a point halfway along that edge; **×** takes the point out (greyed out with only 3 left).
+- **What's refused.** A value that would make the edges cross ("The edges would cross"), an edge
+  under 1 cm ("Too short: at least 0.01 m"), fewer than 3 points or more than 50, an angle outside
+  1° to 359° (or one that would turn a triangle inside out), or a point over 1 km from the site
+  point is not taken. The box (or cell) is outlined red with the reason by it, and nothing changes.
+- **Undo.** Each change is one step: **Ctrl+Z** puts the points back exactly.
+- **Live figures.** The floor and top of the cut (area, length round), the cut, loose volume and
+  truck loads all follow each change, as for a drag.
+- The pit's middle stays the middle of the box round its points, so it still turns about its middle;
+  the points are saved in metres from it as before (`src/polygon-edit.js`).
+
 ### Section, quantities and checks
 
 - **Section across** and **Section along** (P panel) cut through the pit and draw it to scale on a
@@ -466,7 +502,8 @@ Plan view (**O**, see [Plan view](build.md#plan-view-top-down)) shows pits, tren
 and piles from straight above, north up, over a metre grid labelled as Claude's `view_site` labels
 its own, with a scale bar. Everything here is drawn and edited there as in 3D: the tools, the
 handles (a shaped pit's points and pluses, the depth arrow dragged up the screen for shallower),
-the labels and the P panel. A pit's section with its cut-away goes back to 3D for it.
+the labels and the P panel. A shaped pit's edge lengths read along its edges there as on a drawing,
+and are typed in the same way ([Dimensions](#dimensions)). A pit's section with its cut-away goes back to 3D for it.
 
 ## With Google's 3D map
 

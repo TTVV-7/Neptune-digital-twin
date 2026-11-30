@@ -339,6 +339,13 @@ rectangle does the same.
   turning, the raise arrow, PageUp / PageDown and copy and paste work as for a rectangle. Each
   change is one undo step (`sidebar.js` `onPress` / `onEnd`; a click on a plus is one too, as it
   now is for rows).
+- **Dimensions** (`src/polygon-edit.js`, `resize.dimensions`): while it's selected, each edge's
+  length is written beside it (`E1 16.00 m`), and a click on one types a length in (its end point
+  moves along the edge, the rest stay). A picked point has a box with the angle inside the outline
+  there and its exact east and north (from the site point) to type in, and the P panel has a
+  **points** table with every value, a **+** to add a point mid-edge and a **×** to take one out.
+  A point's height goes with it. Each change is one undo step; one that would cross the edges is
+  refused with the reason. See [Dimensions](earthworks.md#dimensions) for the whole of it.
 - **Heights** (P panel, **heights at its points (m)**): one text field per point, blank for none
   (the placeholder shows the height it takes from the others). Metres from the area's own height:
   the ground's height it snaps to (the plane fitted through the ground under it, as for every
