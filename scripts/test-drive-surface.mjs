@@ -9,7 +9,7 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Vector3 } from 'three';
+import { Group, Matrix4, Vector3 } from 'three';
 import { Driver, SCORING } from '../src/drive.js';
 import { WORLDS } from '../src/drive-app/worlds.js';
 import { createTyreTracks } from '../src/drive-tracks.js';
@@ -266,8 +266,8 @@ describe( 'Hits on a surface', () => {
 		assert.equal( d.air, null, 'not thrown into the air' );
 		assert.equal( d.vy, 0 );
 		assert.ok( d.spin > 0, 'the right corner turns it right' );
-		assert.ok( d.speed > 0 );
-		const travel = Math.cos( d.course * Math.PI / 180 );
+		assert.ok( d.speed !== 0 );
+		const travel = Math.cos( d.course * Math.PI / 180 ) * d.speed;
 		assert.ok( travel < 0, 'away from the wall' );
 		const left = walled( { side: - 1 } );
 		left.hit( 20 );
@@ -427,6 +427,96 @@ describe( 'Tyre tracks', () => {
 		moon.setUpTracks();
 		assert.ok( moon.tracks );
 		assert.equal( moon.tracks.life, MOON.trackLife );
+
+	} );
+
+} );
+
+describe( 'Review fixes', () => {
+
+	test( 'a tap and let go leaves no slide building (the smoothed steering never quite reaches 0)', () => {
+
+		const { d } = kart( { surface: MOON, speed: 40 } );
+		steerFor( d, 0.2, [ 'KeyD' ] );
+		steerFor( d, 3 );
+		assert.equal( d.slip.extra, 0 );
+		assert.ok( gap( d ) < 1, `${ gap( d ) }` );
+
+	} );
+
+	test( 'a knock back off a head-on hit never drives it back into what it hit', () => {
+
+		const { d, hit } = walled( { side: 0, speed: 10 } );
+		hit( 10 );
+		for ( let t = 0; t < 1; t += DT ) {
+
+			d.kartSteer( DT, 0 );
+			const towards = Math.cos( d.course * Math.PI / 180 ) * d.speed;
+			assert.ok( towards <= 1e-6, `${ towards } m/s towards it at ${ t.toFixed( 2 ) } s` );
+
+		}
+
+	} );
+
+	test( 'hard hits score at most once every few seconds', () => {
+
+		const { d, hit, paid } = walled( { speed: 12 } );
+		hit( 12 );
+		d.clock += 1;
+		d.speed = 12; d.heading = 0; d.course = 0;
+		hit( 12 );
+		assert.equal( paid.length, 1 );
+		d.clock += 3;
+		d.speed = 12; d.heading = 0; d.course = 0;
+		hit( 12 );
+		assert.equal( paid.length, 2 );
+
+	} );
+
+	test( 'R puts it back with no spin or slide, and its tracks start afresh', () => {
+
+		const { d } = kart( { surface: MOON } );
+		let lifted = 0;
+		Object.assign( d, {
+			spin: 3, slip: { held: 1, extra: 20 }, sliding: 0.8, lastGood: { east: 0, north: 0, y: 0 }, launch: false,
+			tracks: { lift: () => lifted ++ },
+			wallAhead: () => ( { travel: 0 } ),
+		} );
+		d.respawn();
+		assert.equal( d.spin, 0 );
+		assert.deepEqual( d.slip, { held: 0, extra: 0 } );
+		assert.equal( lifted, 1 );
+
+	} );
+
+	test( 'tracks are carried when the frame moves (the asteroids recentre)', () => {
+
+		const root = new Group();
+		const tracks = createTyreTracks( root, { life: 40, colour: 0x999999 } );
+		roll( tracks, 0, 2, 0.5 );
+		const position = root.children[ 0 ].geometry.attributes.position;
+		const before = position.getZ( 0 );
+		tracks.transform( new Matrix4().makeTranslation( 0, 0, - 1000 ) );
+		assert.ok( Math.abs( position.getZ( 0 ) - ( before - 1000 ) ) < 1e-3 );
+		// And the next segment joins on where it now is, not 1 km away.
+		roll( tracks, - 1000 + 2.5, - 1000 + 2.5, 0.5 );
+		const last = tracks.count;
+		let longest = 0;
+		for ( let n = 0; n + 2 < position.count; n += 3 ) longest = Math.max( longest, Math.abs( position.getZ( n ) - position.getZ( n + 2 ) ) );
+		assert.ok( longest < 5, `${ longest } m` );
+		assert.ok( last > 0 );
+
+	} );
+
+	test( 'a new segment uploads only itself', () => {
+
+		const tracks = createTyreTracks( new Group(), { life: 40, colour: 0x999999 } );
+		roll( tracks, 0, 0.5, 0.5 );
+		const { position } = tracks.mesh.geometry.attributes;
+		position.clearUpdateRanges();
+		roll( tracks, 1, 1, 0.5 );
+		assert.ok( position.updateRanges.length > 0 );
+		for ( const range of position.updateRanges ) assert.ok( range.count <= 18 * 2, JSON.stringify( range ) );
 
 	} );
 

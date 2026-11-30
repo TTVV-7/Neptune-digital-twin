@@ -177,3 +177,22 @@ describe( 'building boulders', () => {
 	} );
 
 } );
+
+describe( 'refreshing boulders', () => {
+
+	test( 'cells already built are checked again against what\'s blocked (a new drop-in nearby)', async () => {
+
+		const body = await moonBody();
+		let blockAll = false;
+		const boulders = createBoulders( { bodyOf: () => body, blocked: () => blockAll, freshness: () => 1 } );
+		boulders.setWorld( 'moon' );
+		boulders.update( 1, { lat: 0, lon: 0 } );
+		assert.ok( boulders.count > 0 );
+		blockAll = true;
+		boulders.refresh();
+		boulders.update( 1, { lat: 0, lon: 0 } );
+		assert.equal( boulders.count, 0 );
+
+	} );
+
+} );

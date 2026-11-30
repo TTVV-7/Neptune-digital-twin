@@ -275,9 +275,19 @@ export function createBoulders( { bodyOf, blocked, freshness, detail = () => 1, 
 
 	}
 
+	// Let go of every cell built, to be built again (checked against `blocked` afresh) at the next
+	// look: put down somewhere new on the same world, a rock already built there mustn't stay.
+	function refresh() {
+
+		for ( const key of [ ...built.keys() ] ) drop( key );
+		since = LOOK;
+
+	}
+
 	return {
 		setWorld,
 		update,
+		refresh,
 		// What the car hits (empty off the far worlds).
 		colliders,
 		// How many are built now (the tests).

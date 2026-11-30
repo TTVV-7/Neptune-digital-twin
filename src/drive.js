@@ -1,4 +1,4 @@
-import { BufferGeometry, Box3, DoubleSide, Euler, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, MathUtils, Mesh, MeshStandardMaterial, Quaternion, Raycaster, SphereGeometry, Vector3 } from 'three';
+import { BufferGeometry, Box3, DoubleSide, Euler, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Raycaster, SphereGeometry, Vector3 } from 'three';
 import { PLACED_ORDER } from './draw-order.js';
 import { enuToLocal, headingToYaw, localToEnu, yawToHeading } from './geo.js';
 import { blocks, isTyping } from './walk.js';
@@ -300,9 +300,12 @@ const PLANE_TRICK_KEYS = [ 'KeyZ', 'KeyX', 'Comma', 'Period', 'Slash' ];
 // PIVOT_FADE m/s, where its wheels' own steering has taken over (0, none, for anything on wheels).
 const HANDLING = { grip: GRIP, slip: DRIFT_SLIP, driftYaw: DRIFT_YAW, turn: KART_YAW, lock: 35, landTilt: LAND_TILT, bumpers: null, drag: 1, gravity: 1, launch: 1, air: 1, kick: 1, squash: 1, shake: 1, rebound: 0, pivot: 0 };
 const PIVOT_FADE = 3;
+// On a far world, a hit scores a wall bounce at most once in this many seconds (spinOut).
+const SPIN_PAY = 3;
 const _trackL = new Vector3();
 const _trackR = new Vector3();
 const _trackU = new Vector3();
+const _trackM = new Matrix4();
 
 // Tuning per vehicle; others use the default. Speeds in km/h, acceleration in m/s².
 const SPECS = {
@@ -844,6 +847,16 @@ export class Driver {
 	transform( matrix ) {
 
 		if ( ! this.active ) return;
+		// Its tracks carried too (in their own group's frame).
+		if ( this.tracks ) {
+
+			const root = this.tracksRoot;
+			root.updateMatrixWorld();
+			_trackM.copy( root.matrixWorld ).invert().multiply( matrix ).multiply( root.matrixWorld );
+			this.tracks.transform( _trackM );
+
+		}
+
 		_turn.setFromRotationMatrix( matrix );
 		// A point in the scene's east, north and up, carried.
 		const carry = ( east, north, up ) => localToEnu( enuToLocal( east, north, up, _c ).applyMatrix4( matrix ) );
@@ -1359,7 +1372,8 @@ export class Driver {
 
 		const grip = surfaceHandling( handling, surface ).grip * Math.max( 0.15, 1 - Math.abs( this.spin ) / 2 );
 		const wheeled = ! this.floats && ! handling.pivot;
-		this.slip = this.drifting || ! wheeled || ! this.grounded ? { held: 0, extra: 0 } : oversteer( this.slip, { steer: Math.sign( this.steer ), speedShare: Math.abs( this.speed ) / ( this.spec.topSpeed / KMH ), dt, surface } );
+		// (The keys, not the smoothed steering, which only ever eases toward 0: a tap let go of isn't a turn held.)
+		this.slip = this.drifting || ! wheeled || ! this.grounded ? { held: 0, extra: 0 } : oversteer( this.slip, { steer: steerInput, speedShare: Math.abs( this.speed ) / ( this.spec.topSpeed / KMH ), dt, surface } );
 		// The way it travels follows the way it points: slowly while sliding, almost at once with grip.
 		const slip = ( ( this.heading - this.slip.extra - this.course ) % 360 + 540 ) % 360 - 180;
 		this.course += slip * Math.min( 1, dt * ( this.drifting ? handling.slip : grip ) );
@@ -1836,6 +1850,9 @@ export class Driver {
 
 		if ( this.flying ) this.land();
 		if ( this.drifting ) this.endDrift( false );
+		// No spin or slide carried over, and its tracks start afresh where it's put.
+		this.resetSurface();
+		this.tracks?.lift();
 		this.recentGood = this.lastGood = { east: this.east, north: this.north, y: this.y };
 		this.hud.flash( 'Back on the road' );
 
@@ -2193,11 +2210,20 @@ export class Driver {
 		const offCentre = MathUtils.clamp( ( - contact.lever.x * Math.cos( rad ) - contact.lever.z * Math.sin( rad ) ) / this.half.x, - 1, 1 );
 		this.spin = MathUtils.clamp( this.spin + spinFromHit( into, offCentre ), - HIT_SPIN.most, HIT_SPIN.most );
 		this.impact( into, contact.point, wall );
-		if ( into >= BOUNCE_SCORE ) this.payTricks( [ { name: 'Wall bounce', points: POINTS.bounce } ] );
+		// A wall bounce scored, but not again within SPIN_PAY s: no farming points off a boulder.
+		if ( into >= BOUNCE_SCORE && ! ( this.clock - ( this.spinPaid ?? - Infinity ) < SPIN_PAY ) ) {
+
+			this.spinPaid = this.clock;
+			this.payTricks( [ { name: 'Wall bounce', points: POINTS.bounce } ] );
+
+		}
+
 		// No boost out of it (a trick's would drive it back into what it hit).
 		this.boost = null;
-		this.speed = Math.hypot( be, bn );
-		if ( this.speed > 1e-6 ) this.course = Math.atan2( be, bn ) * MathUtils.RAD2DEG;
+		// Knocked back off it, still facing it (as bounce's knock), so it backs away as it spins rather
+		// than its grip swinging the way it travels round to its nose and back into it.
+		this.speed = be * Math.sin( rad ) + bn * Math.cos( rad );
+		this.course = this.heading;
 
 	}
 

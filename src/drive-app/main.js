@@ -2520,6 +2520,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		driver.dust = other ? LOOKS[ world ].dust : null;
 		// Others' cars here throw up the same dust (ghosts.js reads it as each one's effects are made).
 		driver.effects.dust = driver.dust;
+		// Put down somewhere new: no boulder already built near here left on the spot (boulders.js).
+		if ( placed ) boulders?.refresh();
 		driver.start( state.entry, specOf( state.vehicle ) );
 		// Put down here: Discoveries within a kilometre count only once it's been that far from them.
 		// Only on a real placement: not a resume from a pause or a change of ride (the car hasn't

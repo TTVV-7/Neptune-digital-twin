@@ -54,8 +54,7 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 		age: new Float32Array( most ).fill( Infinity ), strength: new Float32Array( most ),
 	} ) );
 	let live = 0;
-	// Something new to show, and how long (s) since the fade was last painted.
-	let dirty = false;
+	// How long (s) since the fade was last painted.
 	let since = 0;
 
 	// The edges of a track `width` wide at `at`, going `dir`, on ground facing `up`.
@@ -106,11 +105,30 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 		wheel.age[ n ] = 0;
 		wheel.strength[ n ] = ALPHA + DARKER * dark;
 		wheel.next = ( n + 1 ) % most;
-		dirty = true;
+		// Only this segment sent to the GPU (its points and its colour), not the whole ring.
+		colour( s, wheel.strength[ n ] );
+		geometry.attributes.position.addUpdateRange( p, 18 );
+		geometry.attributes.color.addUpdateRange( s * 24, 24 );
 		wheel.left.copy( _c );
 		wheel.right.copy( _d );
 		wheel.last.copy( at );
 		geometry.attributes.position.needsUpdate = true;
+		geometry.attributes.color.needsUpdate = true;
+
+	}
+
+	// Segment s's six points' colour, at `alpha`.
+	function colour( s, alpha ) {
+
+		const c = s * 24;
+		for ( let k = 0; k < 6; k ++ ) {
+
+			colours[ c + k * 4 ] = shade.r;
+			colours[ c + k * 4 + 1 ] = shade.g;
+			colours[ c + k * 4 + 2 ] = shade.b;
+			colours[ c + k * 4 + 3 ] = alpha;
+
+		}
 
 	}
 
@@ -121,35 +139,44 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 			for ( let n = 0; n < most; n ++ ) {
 
 				const age = wheel.age[ n ];
-				const alpha = age === Infinity ? 0 : wheel.strength[ n ] * Math.max( 0, 1 - age / life );
-				const c = ( wheel.base + n ) * 24;
-				for ( let k = 0; k < 6; k ++ ) {
-
-					colours[ c + k * 4 ] = shade.r;
-					colours[ c + k * 4 + 1 ] = shade.g;
-					colours[ c + k * 4 + 2 ] = shade.b;
-					colours[ c + k * 4 + 3 ] = alpha;
-
-				}
+				colour( wheel.base + n, age === Infinity ? 0 : wheel.strength[ n ] * Math.max( 0, 1 - age / life ) );
 
 			}
 
 		}
 
+		// (All of it: whatever single segments were waiting go with it.)
+		geometry.attributes.color.clearUpdateRanges();
 		geometry.attributes.color.needsUpdate = true;
-		dirty = false;
 		since = 0;
 
 	}
 
 	return {
 		life,
+		mesh,
 		// Each frame on the ground: the rear wheels' contact points and the ground's up (in `root`'s
 		// frame), the tyres' width (m), and how hard it's sliding (0..1).
 		add( left, right, up, width, dark = 0 ) {
 
 			lay( wheels[ 0 ], _a.copy( left ), up, width, dark );
 			lay( wheels[ 1 ], _b.copy( right ), up, width, dark );
+
+		},
+		// The frame moved by `matrix` (in root's frame: the asteroids' recentre): every track and the
+		// wheels' last points carried with it.
+		transform( matrix ) {
+
+			geometry.attributes.position.applyMatrix4( matrix );
+			geometry.attributes.position.clearUpdateRanges();
+			geometry.attributes.position.needsUpdate = true;
+			for ( const wheel of wheels ) {
+
+				wheel.last?.applyMatrix4( matrix );
+				wheel.left.applyMatrix4( matrix );
+				wheel.right.applyMatrix4( matrix );
+
+			}
 
 		},
 		// Off the ground: the next track starts afresh where it comes down.
@@ -161,7 +188,9 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 		update( dt ) {
 
 			// Nothing laid, nothing to fade: no work (standing still, or not on the dust).
-			if ( live === 0 && ! dirty ) return;
+			if ( live === 0 ) return;
+			// (One going, painted at once: with none left there'd be no later paint to clear it.)
+			let gone = false;
 			for ( const wheel of wheels ) {
 
 				for ( let n = 0; n < most; n ++ ) {
@@ -172,6 +201,7 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 
 						wheel.age[ n ] = Infinity;
 						live --;
+						gone = true;
 
 					}
 
@@ -181,7 +211,7 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 
 			// Repainted only a few times a second as they fade, or at once for a new segment.
 			since += dt;
-			if ( dirty || since >= REPAINT ) paint();
+			if ( gone || since >= REPAINT ) paint();
 
 		},
 		clear() {

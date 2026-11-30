@@ -2538,7 +2538,10 @@ were set on the old handling), so neither changes at all.
 - **Hits.** With stunts on (World Drive's), hitting something skates the car back off it along the
   ground and spins it (`spinOut`), by how hard and how far off its middle it was hit, at most 4 rad/s,
   dying away at 1.5 rad/s². It isn't thrown into the air, whatever the walls setting. A nudge under
-  3 m/s stops against it as anywhere; a hit of 9 m/s or more scores a wall bounce.
+  3 m/s stops against it as anywhere; a hit of 9 m/s or more scores a wall bounce, at most once
+  every 3 s (so a boulder can't be farmed). Knocked back, it backs off still facing what it hit, as
+  bounce's knock does, so its grip never swings it round into it again. R puts it back with no spin
+  or slide, and a new drop-in on the same world builds the boulders near it afresh.
 - **Boulders.** `src/drive-app/boulders.js` scatters solid rocks 0.5 to 3 m across, more small than
   big, the same every time: each world cut into 200 m cells, each cell's boulders from a hash of the
   world and the cell, up to four times as many where the ground is steep (crater walls and rims).
