@@ -21,10 +21,21 @@ built around never paying for it unless they choose to.
    has a rate limit, about 60 calls a minute and 1,000,000 a month, instead). The Worker also caps
    itself at `WEATHER_DAILY_CAP` lookups a day (1,000 by default), well inside that.
 
+5. **Wind pushes you in the air** (the owner's call, 2026-11-30), with its own switch, "Weather
+   effects", next to "Live weather":
+   - **Car jumps:** a sideways push by the wind while airborne, a few metres off a big jump in a
+     strong wind. Nothing on the ground.
+   - **Plane:** a steady drift you correct for, bumps in gusts, and slower over the ground into a
+     headwind and faster with a tailwind.
+   - It scales with the real wind: barely a nudge when calm, something to fight in a gale.
+   - It's horizontal only, so it never changes air time or trick turns, and the scores stay fair.
+   - **Challenge runs ignore wind entirely**, as they ignore the far worlds' grip.
+
 ## Non-goals
 
-- **Look only.** Weather never changes handling, grip, the plane or scoring. Leaderboards and
-  challenges are unaffected, because supporters and others must drive the same game.
+- **Nothing else changes the driving.** Rain and snow don't change grip, and on the ground the wind
+  doesn't push (*designer's call*: the owner didn't ask for it, so it's left for later). Leaderboards
+  and challenges are unaffected.
 - No weather on the Moon, Mars, Vesta or Ceres.
 - No night or local time of day: Google's 3D tiles have daylight baked in.
 - No forecasts, maps or radar, only "now".
@@ -107,8 +118,8 @@ built around never paying for it unless they choose to.
   - **Wind** (look only): rain and snow slant and drift with the real wind's speed and direction,
     relative to the camera. Snow blows sideways in swirls in strong wind. Above 10 m/s the slant
     comes and goes in gusts. Clouds drift at a speed matched to the wind. The chip adds the wind
-    when it's strong (≥ 8 m/s), e.g. "11°C · Heavy rain · 45 km/h wind". Wind never pushes the car
-    or the plane: that could come with the plane piece later.
+    when it's strong (≥ 8 m/s), e.g. "11°C · Heavy rain · 45 km/h wind". (Its push in the air is
+    goal 5.)
   - **Cloud skies:** a dome of procedural clouds instead of a flat colour. Coverage follows
     OpenWeather's cloud %, from broken clouds to full overcast, and storms get dark clouds.
     Lightning brightens the whole sky and the light for a moment.
@@ -119,7 +130,9 @@ built around never paying for it unless they choose to.
   - rain streaks or snowflakes as one instanced batch around the camera, slanted by `wind`
   - lightning as a brief sky flash every 8–20 s in a storm
 - The chip shows in the HUD near the place name; on a phone, as small as the other chips.
-- The pause menu's switch is "Live weather", kept as `world-drive.weather`. For non-supporters it
+- The pause menu has two switches: "Live weather" (the looks and the chip, kept as
+  `world-drive.weather`) and "Weather effects" (wind's push in the air, kept as
+  `world-drive.weather-effects`, only while live weather is on). For non-supporters it
   shows a ⭐ and opens the pass's sheet: the moment someone wants it is the moment to offer it.
 
 ## Setup the owner does once
