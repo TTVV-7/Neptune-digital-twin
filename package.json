@@ -35,6 +35,7 @@
     "test:shoring": "node --test scripts/test-shoring.mjs",
     "test:excavation-section-ui": "node --test scripts/test-excavation-section-ui.mjs",
     "test:excavation": "node --test scripts/test-excavation.mjs",
+    "test:trench": "node --test scripts/test-trench.mjs",
     "test:excavation-ui": "node --test scripts/test-excavation-ui.mjs",
     "test:rows-ui": "node --test scripts/test-rows-ui.mjs",
     "test:multiselect-ui": "node --test scripts/test-multiselect-ui.mjs",
