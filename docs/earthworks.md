@@ -1,8 +1,8 @@
-# Earthworks: excavations and stockpiles
+# Earthworks: excavations, trenches and stockpiles
 
 For laydown planning you can cut into the ground and pile material on it, and read off how much
-material that is. Both tools are at the top of the library (**L**), under **Tools**, next to
-**Flatten area**.
+material that is. The tools are at the top of the library (**L**), under **Tools**, next to
+**Flatten area**: **Excavation**, **Stockpile**, **Fill in** and **Trench**.
 
 ## Excavations
 
@@ -256,6 +256,89 @@ A pile sits on whatever is under it: uneven ground, the floor of a pit, or anoth
 always holds the volume you gave it, so poured into a pit it rises less above the rim. Piles are
 solid: you can walk and drive over them, and things you place snap onto them.
 
+## Trenches
+
+A trench for a pipe or a duct bank, drawn along a path and dug on grade between the inverts at its
+ends (`src/trenches.js`, its design `src/trench-design.js`). **A planning aid, not engineering
+design:** the levels and cover are shown and checked against the ground, not designed, and the sides
+follow the same soil rules as an excavation's. Every trench's P panel says so under *planning aid*.
+
+### Drawing one
+
+1. Click **Trench**, then click along its path on the ground, point by point, as a row is drawn; a
+   **double-click** (or Enter) ends it. Backspace takes the last point back and Esc cancels. While
+   you draw, the line so far follows the pointer with its length and bends beside it. A path has 2
+   to 50 points and is no longer than 1 km.
+2. It digs itself: an **8 in PVC sewer** (213 mm OD) 1.8 m to its invert below the ground at each
+   end, on 150 mm of bedding, in a trench 0.85 m wide at the floor with its sides sloped for the
+   soil (1.5 : 1 in soft, sandy or filled ground, OSHA's, for comparison).
+3. Selected, it has a dot on each point and a plus on each leg (the same handles as a flatten
+   area's or a row's): drag a dot to move that point, click a plus to add one there, double-click a
+   dot to take it out (never fewer than two). It's dug again when you let go. **R** and the turning
+   handle turn the whole path; drag it to move it.
+4. Press **P** for what goes in it, its levels, its sides and a trench box.
+
+### What goes in it
+
+- **A pipe**, by material and size: **PVC sewer** (SDR 35, ASTM D3034 / F679: 4 to 24 in), **HDPE**
+  (dual-wall corrugated, AASHTO M294: 12 to 36 in), **concrete** (RCP, ASTM C76 B wall: 12 to 36 in,
+  the wall ID / 12 + 1 in), each by the standard's outside diameter; or **another** pipe by an
+  outside diameter you type in.
+- **A duct bank**, by its width and height.
+
+It's drawn in the trench: a **36 in RCP** from the library's bell-and-spigot pipe, laid end to end in
+its 8 ft lengths, spigots downstream; a **0.5 × 0.4 m duct bank** from the library's six-way duct
+bank on its spacers, in 10 ft runs; anything else as a plain pipe (PVC green, HDPE black, concrete
+grey) or a block of lean concrete, on a sand bed the trench's width.
+
+### Levels
+
+- **Inverts by depth below the ground** (the default): the depth to the invert (the pipe's bottom)
+  at the start and at the end, from the ground under each end. **By fixed levels:** the invert at
+  each end, in metres above the site point (the same "up" the editor shows). Switching between them
+  keeps the inverts where they are: the levels or depths they have then are written in.
+- **Grade** (%, falling from the first point to the last): typed in, it moves the end's invert (or
+  its depth). Levels are straight between the ends by length on plan; a negative grade rises.
+- **Bedding** (default 150 mm) goes under the pipe; the trench's floor is the invert less the
+  bedding, so the floor falls with the pipe.
+- **Least cover** (default 0.9 m, the usual least for a gravity sewer outside the frost zone): the
+  ground over the top of the pipe less than this is a warning in the P panel, with where
+  (chainage from the first point, 0+020 for 20 m along). It's a warning, not a rule: local
+  standards differ for frost and roads.
+
+### Width and sides
+
+- **Width at the floor:** what goes in it plus the **clearance each side** (default 300 mm, the
+  common North American standard drawing's), plus a trench box's panels (0.12 m each) when it has
+  one, rounded up to 5 cm: 0.85 m for an 8 in pipe. Or set your own (0 works it out again).
+- **Sides:** *sloped* for the soil (as an excavation's: soil A to C and wet, or a ratio of your own;
+  0 is vertical), *stepped* (benched, the benches counted for the depth at each point along it), or
+  in a **trench box**. A trench box is laid leg by leg along the path: each straight leg gets the
+  fewest standard boxes (8 to 24 ft) that leave no room for another, centred on it, stacked 8 ft
+  with a 4 ft stacker to stand at least 0.3 m out of the ground at that leg's deepest, the same rule
+  as an excavation's trench box. They're drawn in the trench, on its floor, and show outside build
+  mode too: they're real things on site. The P panel lists them leg by leg; the boxes leave the
+  ends open, which the checks say.
+- The ends are square: sloped like the sides, or vertical in a box. Round a bend the outside of the
+  cut rounds and the inside is dug once.
+- The checks: deeper than 1.2 m with vertical sides and no box, sloped steeper than 3 : 4 or than
+  the soil's slope, benches over 1.2 m high or in soft ground, over 6 m deep, a box too wide for its
+  spreaders (4.5 m between the panels), a leg too short for a box, and cover under the least.
+
+### Quantities and the spoil pile
+
+The P panel gives the length (and legs), grade, both inverts and where they come from, the width,
+the depth to the floor (least and most), the least cover and where, the **cut** (bank, the terrain's
+own figure), loose (× 1.25) and truck loads, the **bedding**, the **pipe or duct bank**, the
+**backfill** (the cut less those two) and the **surplus to haul** (the bedding and the pipe's room,
+swollen). **Spoil pile** makes a ridge of the loose cut beside the longest leg, on the side the
+*spoil pile* setting says (right or left of the path, going first to last), 0.6 m (WorkSafeBC
+20.90(1)) and 2 m more back from the top of the cut; a toast says what one pile can't hold.
+
+In build mode a trench has its centreline (dashed), its floor's edges (dashed) and the top of the
+cut's edges (orange), a see-through cap to click, and a label: *Trench · 57 m · 8 in PVC · 1.05 % ·
+585 m³ cut*.
+
 ## Labels and volumes
 
 While the library is open (build mode) each excavation and stockpile has a label with its volume,
@@ -286,12 +369,14 @@ for the tiles to be as sharp as when you placed them. The ground itself isn't sa
 
 ## Saving
 
-Excavations and stockpiles are saved with the layout like any other item, and come back when you
+Excavations, trenches and stockpiles are saved with the layout like any other item, and come back when you
 reload or open an exported layout (they don't dig or pour themselves again; a pit comes back at the
 dig stage it was saved at). A pit saved before its sides had methods comes back exactly as it was,
 its rectangle the top of the cut, and saves again just as it was saved. A shaped pit also saves its
 `points` (`[[east, north], ...]`, metres from the middle as if facing north); a rectangle saves none, so
-rectangles are saved exactly as before. Ground dug or dumped
+rectangles are saved exactly as before. A trench saves its `points` (`[[east, north], ...]`, metres
+from the middle of the box round them as if facing north) and only the settings you've changed from
+the defaults: a new one saves `{ points, slopeBy: 'soil' }`. Ground dug or dumped
 some other way (see below) is saved with the layout too, to the centimetre.
 
 The layout is saved in this browser, which has room for about 5 MB. A site of placed items takes a
@@ -326,6 +411,14 @@ in the ground it stood on.
   section card opens and compares the methods.
 - Excavations and ridges can be up to 200 m long; cones up to 20,000 m³ (**Spoil pile** makes a
   ridge for more).
+- A trench's vertical sides (or a trench box's) are drawn averaged over one grid cell, so its floor
+  is right on the centreline and its volume right, but a trench under about 1 m wide shows as a
+  steep-sided groove rather than a square one; the box itself is drawn straight.
+- A trench's levels are straight between its ends: no flow, capacity or pipe sizing yet, and nothing
+  flags a pipe laid flat or uphill. Trench boxes are laid per straight leg. A trench's spoil pile is
+  one ridge beside its longest leg (up to 200 m long).
+- A trench's depth is read from the ground under its centreline every metre; across a slope its
+  sides climb to the higher ground as a pit's do.
 
 ## For developers: digging from code
 
@@ -354,3 +447,15 @@ set of params (`planExcavation( params )`). The terrain, the shoring and the sec
 browser without Google's tiles.
 `npm run test:earthworks-slope-ui` checks pits on sloping ground, hidden earthworks, ramps and
 spoil piles.
+
+A trench's design is `src/trench-design.js` (no scene, DOM or three.js): its params
+(`normaliseTrench`, `saveTrench`), pipe sizes (`PIPES`), the width (`trenchWidth`), the path
+(`pathOf`, `nearestOnPath`, `pathPlacement`), the levels (`trenchLevels`, `gradePatch`), the
+surface the terrain digs to (`trenchGeometry`, `trenchSurfaceAt`), cover, volumes, trench boxes
+(`trenchBoxes`, from `src/box-run.js`'s `boxRun` and `boxStack`, which the shoring uses too) and
+the checks. The terrain digs a trench in pieces of 50 m along its path, each a cut design of its own
+(a design's `parts` in `earthworks.js`), so a long or bent trench makes chunks only along it.
+`window.twin.trenches` has `spoil( entry )` and `quantities( entry )`; `window.twin.earthworks.designs`
+has each trench's design (`geom`: its path, levels and depth along it). `npm run test:trench` checks
+the design in Node, `npm run test:trench-ui` the tool, the handles, digging, saving, what's drawn,
+the P panel and the spoil pile in a browser.
