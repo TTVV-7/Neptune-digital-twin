@@ -3,7 +3,7 @@
 // narrowing it further, two rows of them until More shows them all; and a handle on its right edge that makes the sidebar wider or narrower,
 // remembered in this browser. A wider sidebar fits more cards across (style.css).
 
-const WIDTH_KEY = 'library.width';
+const WIDTH_KEY = 'neptune-twin.library-width';
 const DEFAULT_WIDTH = 300;
 const MIN_WIDTH = 260;
 const maxWidth = () => Math.max( MIN_WIDTH, Math.min( 1000, Math.round( window.innerWidth * 0.8 ) ) );
