@@ -256,6 +256,45 @@ that speed is out of their sight in seconds anyway.
 - **No levels.** Its distance, air and the areas it flies over don't count for XP (`driven` in
   `main.js`).
 
+#### How it handles (since 2026-11-30)
+
+The plane is harder to fly than it was, and quicker (design:
+`docs/superpowers/specs/2026-11-30-plane-handling-design.md`; the rules in `src/plane-flight.js`,
+used by `src/plane.js` in free flight and in a hoop run's course mode, each with its own numbers).
+
+- **Momentum.** It travels the way it's *going* (its course), which comes round to the way it
+  points at a grip of 7/s slow down to 2.5/s at its top speed (a hoop run's 3/s). A hard turn at speed
+  slides wide, so start turns early. Hands off, it flies straight and level.
+- **Energy.** Climbing costs speed and diving gives it: 1.5 of g × sin(pitch) a second in free flight,
+  5 in a hoop run (about what its old dive gave, 0.35 m/s for each m/s of climb). So a dive into a
+  crater arrives fast at the bottom. Over its top speed, free flight eases back as it always did.
+- **Stall.** Climbing on purpose (Space, UP or the stick up) below 25 m/s in free flight, or 0.9 of
+  its least speed in a hoop run, flashes "Stall!". Half a second later the nose drops and it sinks at
+  15 m/s until it's 1.2 times that speed again. Cruising never stalls, and nor does lifting off from a
+  standstill. To climb from a hover, dive for speed first.
+- **Climb.** In free flight, up and down are 3.5 times what they were near the ground (`climbRate`:
+  21 m/s at the ground, 105 at 200 m, at most 375), answering within about a tenth of a second
+  (`CLIMB_EASE` 8/s, was 2.5). A hoop run keeps its flat 70 m/s.
+- **Dash.** Double-tap an arrow key (two presses within 0.3 s): ← → a sideways burst, ↑ ↓ a hop or a
+  dip. That's 40 % of its speed for 0.4 s, then a 1 s cooldown. A/D, W/S, Space and Shift never
+  dash. On a phone, flick the stick the same way twice quickly; the stick times the flicks itself.
+  It's a trick ("Dash!", "Dash ×2", 400 points each, two at most a pass, repeats halved as any kind),
+  never scored in a hoop run.
+- **On a phone: the stick.** A circle at the bottom left while flying (`src/drive-app/flight-stick.js`).
+  Drag left/right to bank and turn and up/down to climb and dive, more drag for more. It feeds
+  `driver.stick` ({ x, y }, −1..1), which the plane adds to the keys. The steering buttons and the
+  plane's UP and DOWN give way to it, and TRICK with the stick pushed up or down loops (an outside
+  loop down).
+- **Tilt to fly.** A pause-menu switch (`world-drive.tilt`, off at first): the phone's tilt read as
+  the stick, ±30° from where it was held when **Re-centre tilt** was pressed. On its side (landscape)
+  steering is the phone's beta and pitch its gamma. Chrome and iOS ask for leave to read the motion
+  sensors when it's switched on; refused, the switch goes back off.
+- Live weather's wind still drifts it (0.7 of the wind).
+
+Tested by `npm run test:drive-flight` (the rules), `npm run test:drive-plane` (flying them, the dash,
+the stick's share, and a flat-out hoop run against the Worker's check) and
+`npm run test:drive-flight-ui` (the stick and tilt on a phone).
+
 #### Plane tricks
 
 With stunts on (World Drive's `crash: 'launch'`), the plane rolls and loops on top of how it flies:
@@ -6420,6 +6459,19 @@ in "n / total", and **Weekly winner** (first on a weekly board) is new beside it
 section was written with three a world and says "daily" where it describes how they worked.
 
 ### Hoop runs (the Moon's since 2026-11-26; Mars's, Vesta's and Ceres's since 2026-11-27)
+
+**The new plane, on fresh boards (2026-11-30).**
+- Hoop runs fly with the plane's new handling (momentum, energy, the stall and the dash; [How it
+  handles](#how-it-handles-since-2026-11-30)), keeping their own 70 m/s climb.
+- Since dives and dashes go past the boost's top, the Worker's check (`challenge-rules.js`'s
+  `fastestFor`, and so `ghostFault` and the least possible time) allows `HOOP_HEADROOM` (1.3) times
+  it. A flat-out run (boost held, a 6 s dive, a dash every 1.1 s) peaks at about 1.12 times on the
+  Moon, so legit runs pass.
+- Migration `0025_hoop_handling.sql` adds `handling` to `challenges` (1 the old plane and every car
+  challenge, 2 the new: `challenges.js`'s `handlingFor`). It retires the hoop runs live when it's
+  applied, replaced and final at once as the owner's own replacing does, their rows kept, so the live
+  list fixes new ones with empty boards for the rest of their periods.
+- The Earth's challenges are untouched.
 
 Few people drove the Moon's challenges, and most visits leave after about a minute, so the Moon's
 weekly and monthly challenges (and its daily ones, if `CHALLENGE_PERIODS` brings them back) are
