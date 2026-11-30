@@ -428,7 +428,7 @@ test( 'initialize, tools/list and a notification', async () => {
 	assert.match( init.instructions, /find_site/ );
 	assert.match( init.instructions, /view_site/ );
 	const { tools } = await rpc( 'tools/list', {} );
-	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_markup', 'move_item', 'remove_items', 'share_project' ] );
+	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_markup', 'move_item', 'remove_items', 'share_project' ] );
 	for ( const t of tools ) assert.equal( t.inputSchema.type, 'object', t.name );
 	const note = await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' }, headers: { Authorization: `Bearer ${ tokens.access_token }` } } );
 	assert.equal( note.status, 202 );
@@ -636,6 +636,62 @@ test( 'the tools lay out a site', async () => {
 
 } );
 
+test( 'add_trench: a trench along points, by depths or levels, its sides, and what\'s refused', async () => {
+
+	const { normaliseTrench, pathPlacement, saveTrench } = await import( '../src/trench-design.js' );
+	const stored = async () => {
+
+		const { items } = ( await tool( 'get_project', { project_id: project } ) ).value;
+		return items[ items.length - 1 ];
+
+	};
+	// An L by depths: 30 m east then 20 m north, out of the way of what view_site looks at.
+	const points = [ { east: 30, north: - 50 }, { east: 60, north: - 50 }, { east: 60, north: - 30 } ];
+	const dug = await tool( 'add_trench', { project_id: project, points, depth_start: 1.5, depth_end: 2.1 } );
+	assert.equal( dug.error, false, dug.text );
+	assert.match( dug.text, /^Dug a 50\.0 m trench for 8 in PVC \(213 mm OD\), 0\.85 m wide at the floor, 1\.5 m to the invert at the start and 2\.1 m at the end, sides sloped 1\.5 : 1 for soil C: about \d+ m³ to dig on level ground\./ );
+	const placed = pathPlacement( points.map( p => [ p.east, p.north ] ), 0 );
+	let item = await stored();
+	assert.deepEqual( [ item.item, item.east, item.north, item.heading ], [ 'trench', placed.east, placed.north, 0 ] );
+	assert.deepEqual( item.params, saveTrench( normaliseTrench( { points: placed.points, slopeBy: 'soil', depthStart: 1.5, depthEnd: 2.1 } ) ) );
+	assert.deepEqual( item.params, { points: [ [ - 15, - 10 ], [ 15, - 10 ], [ 15, 10 ] ], depthStart: 1.5, depthEnd: 2.1, slopeBy: 'soil' } );
+	// get_project gives its path back on the site, its length and what's in it.
+	assert.deepEqual( item.points, points );
+	assert.equal( item.length, 50 );
+	assert.equal( item.carries, '8 in PVC (213 mm OD)' );
+
+	// By levels: the start and a grade make the end; a 36 in RCP in a trench box.
+	const rcp = await tool( 'add_trench', { project_id: project, points: [ { east: 80, north: - 50 }, { east: 80, north: - 10 } ], material: 'rcp', size: 36, invert_start: - 2, grade: 0.5, sides: 'box' } );
+	assert.equal( rcp.error, false, rcp.text );
+	assert.match( rcp.text, /40\.0 m trench for 36 in RCP \(1118 mm OD\), 2\.00 m wide at the floor, inverts -2 m at the start and -2\.2 m at the end \(0\.50 %\), in a trench box\./ );
+	item = await stored();
+	assert.deepEqual( item.params, { points: [ [ 0, - 20 ], [ 0, 20 ] ], material: 'rcp', size: 36, invertBy: 'level', invertStart: - 2, invertEnd: - 2.2, method: 'box' } );
+	// A duct bank with vertical sides, and a pipe of its own size.
+	assert.match( ( await tool( 'add_trench', { project_id: project, points: [ { east: 90, north: - 50 }, { east: 100, north: - 50 } ], carries: 'duct', duct_width: 0.8, duct_height: 0.6, sides: 'vertical' } ) ).text, /for duct bank 0\.80 × 0\.60 m, 1\.40 m wide at the floor, .*, vertical sides/ );
+	assert.deepEqual( ( await stored() ).params, { points: [ [ - 5, 0 ], [ 5, 0 ] ], carries: 'duct', ductWidth: 0.8, ductHeight: 0.6, slope: 0 } );
+	assert.match( ( await tool( 'add_trench', { project_id: project, points: [ { east: 90, north: - 40 }, { east: 100, north: - 40 } ], material: 'custom', od: 400, sides: 'stepped', soil: 'A' } ) ).text, /for 400 mm OD pipe, 1\.00 m wide at the floor, .*, stepped \(benched\) sides for soil A/ );
+
+	for ( const [ args, why ] of [
+		[ { points: [ { east: 0, north: 0 } ] }, /points: 2 to 50 points/ ],
+		[ { points: Array.from( { length: 51 }, ( _, i ) => ( { east: i, north: 0 } ) ) }, /points: 2 to 50 points/ ],
+		[ { points: [ { east: - 600, north: 0 }, { east: 600, north: 0 } ] }, /1200 m long, and a trench is at most 1000 m/ ],
+		[ { points: [ { east: 0, north: 0 }, { east: 0, north: 0 } ] }, /all in one place/ ],
+		[ { points, depth_start: 2, invert_start: 1, invert_end: 0.5 }, /Either depths .* or levels/ ],
+		[ { points, invert_end: 0.5 }, /invert_start: the invert at the first point/ ],
+		[ { points, invert_start: 1 }, /give invert_end or a grade/ ],
+		[ { points, material: 'clay' }, /material must be one of pvc, hdpe, rcp, custom/ ],
+		[ { points, sides: 'shored' }, /sides must be one of sloped, stepped, vertical, box/ ],
+		[ { points, material: 'custom' }, /od must be a number from 50 to 3000/ ],
+	] ) {
+
+		const refused = await tool( 'add_trench', { project_id: project, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ).slice( 0, 80 ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+} );
+
 test( 'view_site: the site from above, with the grid and what\'s placed drawn on', async () => {
 
 	const proCookie = await signIn( { sub: 'mcp-pro', email: 'pro@example.com', name: 'Pat Pro' } );
@@ -664,6 +720,9 @@ test( 'view_site: the site from above, with the grid and what\'s placed drawn on
 	// north edge 2.9 m north of its middle, drawn yellow, numbered with its index.
 	const edge = seen.image.at( ...px( 3, 22.92 ) );
 	assert.ok( edge[ 0 ] > 200 && edge[ 1 ] > 170 && edge[ 2 ] < 150, `the trailer's edge is ${ edge }` );
+	// The trench along 30 to 60 m east at 50 m south, an orange line.
+	const trench = seen.image.at( ...px( 45, - 50 ) );
+	assert.ok( trench[ 0 ] > 180 && trench[ 1 ] > 90 && trench[ 1 ] < 170 && trench[ 2 ] < 90, `the trench is ${ trench }` );
 	const trailer = ( await tool( 'get_project', { project_id: project } ) ).value.items.find( i => i.item === 'office-trailer-10x40' );
 	assert.match( seen.text, /Drawn on: \d+ of the project's \d+ things in view, each numbered with its get_project index/ );
 	assert.ok( Number.isInteger( trailer.index ) );
@@ -727,7 +786,7 @@ test( 'the project opens in the editor with what was placed', async () => {
 	await page.goto( server.base + link.pathname + link.search );
 	const logs = [];
 	page.on( 'console', m => logs.push( m.text() ) );
-	await page.waitForFunction( n => window.twin?.models?.entries.filter( e => ! e.placing ).length >= n, 20, { timeout: 60000 } ).catch( async e => {
+	await page.waitForFunction( n => window.twin?.models?.entries.filter( e => ! e.placing ).length >= n, 24, { timeout: 60000 } ).catch( async e => {
 
 		const state = await page.evaluate( () => ( { url: location.href, twin: !! window.twin, n: window.twin?.models?.entries.length, site: window.twin?.SITE } ) );
 		throw new Error( `${ e.message }\n${ JSON.stringify( state ) }\n${ logs.slice( -15 ).join( '\n' ) }\n${ errors.join( '\n' ) }` );
@@ -739,7 +798,11 @@ test( 'the project opens in the editor with what was placed', async () => {
 		site: window.twin.SITE,
 	} ) );
 	assert.equal( loaded.site.name, 'Vancouver City Hall' );
-	assert.ok( loaded.kinds.includes( 'flatten-zone' ) && loaded.kinds.includes( 'laydown' ) && loaded.kinds.includes( 'stockpile' ) && loaded.kinds.includes( 'markup' ), loaded.kinds.join() );
+	assert.ok( loaded.kinds.includes( 'flatten-zone' ) && loaded.kinds.includes( 'laydown' ) && loaded.kinds.includes( 'stockpile' ) && loaded.kinds.includes( 'markup' ) && loaded.kinds.includes( 'trench' ), loaded.kinds.join() );
+	// Claude's trenches load and save as Claude stored them.
+	const trenches = await page.evaluate( () => window.twin.models.entries.filter( e => e.kind === 'trench' ).map( e => window.twin.models.toConfig( e ).params ) );
+	assert.deepEqual( trenches[ 0 ], { points: [ [ - 15, - 10 ], [ 15, - 10 ], [ 15, 10 ] ], depthStart: 1.5, depthEnd: 2.1, slopeBy: 'soil' } );
+	assert.equal( trenches.length, 4 );
 	// Claude's markups, labelled in the editor as get_project measured them.
 	await page.waitForFunction( () => [ ...document.querySelectorAll( '.markup-label' ) ].some( l => l.textContent === '24.6 m' ) );
 	const labels = await page.evaluate( () => [ ...document.querySelectorAll( '.markup-label' ) ].map( l => l.textContent ).sort() );
