@@ -1654,6 +1654,32 @@
 		}
 	},
 	{
+		"id": "tree-cottonwood-18m",
+		"name": "Cottonwood / poplar, mature riparian tree (18 m high, 12 m spread)",
+		"category": "Landscaping & site context",
+		"file": "tree-cottonwood-18m.glb",
+		"thumb": "thumbs/tree-cottonwood-18m.webp",
+		"front": "+z",
+		"scale": 1.1,
+		"dimensions": {
+			"length": 11.39,
+			"width": 11.35,
+			"height": 18.02
+		},
+		"triangles": 26415,
+		"sizeKB": 911,
+		"source": {
+			"site": "Sketchfab",
+			"id": "b47ff662f35644638cbf4c95eca4772a",
+			"url": "https://sketchfab.com/3d-models/poplar-tree-b47ff662f35644638cbf4c95eca4772a",
+			"title": "Poplar tree",
+			"author": "Georgeous",
+			"authorUrl": "https://sketchfab.com/intice184",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "tree-dead-snag",
 		"name": "Dead tree / hazard snag (9 m / 30 ft high)",
 		"category": "Landscaping & site context",
@@ -1675,6 +1701,86 @@
 			"title": "Dead tree",
 			"author": "YN14R",
 			"authorUrl": "https://sketchfab.com/YN14R",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "log-fallen-tree-rootwad",
+		"name": "Fallen tree with root wad, dead pine (20 m)",
+		"category": "Landscaping & site context",
+		"file": "log-fallen-tree-rootwad.glb",
+		"thumb": "thumbs/log-fallen-tree-rootwad.webp",
+		"front": "-x",
+		"scale": 0.55,
+		"dimensions": {
+			"length": 20.1,
+			"width": 4.18,
+			"height": 2.32
+		},
+		"triangles": 22794,
+		"sizeKB": 1139,
+		"source": {
+			"site": "Sketchfab",
+			"id": "3e85a5c5759741a19599427a9486b28e",
+			"url": "https://sketchfab.com/3d-models/pinus-ponderosa-uprooted-ld-lod3-3e85a5c5759741a19599427a9486b28e",
+			"title": "Pinus Ponderosa Uprooted LD_LOD3",
+			"author": "henry-212",
+			"authorUrl": "https://sketchfab.com/henry-212",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"extraCredit": "Pinus ponderosa model from PlantCatalog (e-on software)",
+			"changes": "Cut level with the ground under the trunk. Compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "fern-clump",
+		"name": "Fern clump, woodland understory (0.8 m high)",
+		"category": "Landscaping & site context",
+		"file": "fern-clump.glb",
+		"thumb": "thumbs/fern-clump.webp",
+		"front": "+z",
+		"scale": 0.113,
+		"dimensions": {
+			"length": 1.64,
+			"width": 1.66,
+			"height": 0.8
+		},
+		"triangles": 51348,
+		"sizeKB": 1090,
+		"source": {
+			"site": "Sketchfab",
+			"id": "165f3870237f488885faf406d9deddc0",
+			"url": "https://sketchfab.com/3d-models/3d-fern-01-165f3870237f488885faf406d9deddc0",
+			"title": "3D Fern - 01",
+			"author": "SanForge Studio",
+			"authorUrl": "https://sketchfab.com/SanForge",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "tree-flowering-cherry-5m",
+		"name": "Flowering ornamental tree in bloom, Japanese cherry (5 m high)",
+		"category": "Landscaping & site context",
+		"file": "tree-flowering-cherry-5m.glb",
+		"thumb": "thumbs/tree-flowering-cherry-5m.webp",
+		"front": "+z",
+		"scale": 0.412,
+		"dimensions": {
+			"length": 5.89,
+			"width": 4.62,
+			"height": 5
+		},
+		"triangles": 11654,
+		"sizeKB": 999,
+		"source": {
+			"site": "Sketchfab",
+			"id": "e0306a4402b44fa08f55aa58518dcb9c",
+			"url": "https://sketchfab.com/3d-models/japanese-cherry-tree-medium-poly-e0306a4402b44fa08f55aa58518dcb9c",
+			"title": "Japanese Cherry Tree (medium-Poly)",
+			"author": "Sereib",
+			"authorUrl": "https://sketchfab.com/Sereib",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
@@ -1837,6 +1943,33 @@
 		}
 	},
 	{
+		"id": "shrub-hydrangea-flowering",
+		"name": "Hydrangea shrub in bloom (1.5 m high)",
+		"category": "Landscaping & site context",
+		"file": "shrub-hydrangea-flowering.glb",
+		"thumb": "thumbs/shrub-hydrangea-flowering.webp",
+		"front": "+z",
+		"scale": 0.806,
+		"dimensions": {
+			"length": 1.66,
+			"width": 1.69,
+			"height": 1.5
+		},
+		"triangles": 88506,
+		"sizeKB": 2708,
+		"source": {
+			"site": "Sketchfab",
+			"id": "a4347cb0c79247f1995f280b4bc7b963",
+			"url": "https://sketchfab.com/3d-models/hydrangeas-a4347cb0c79247f1995f280b4bc7b963",
+			"title": "Hydrangeas",
+			"author": "Yoshikazu Takayama",
+			"authorUrl": "https://sketchfab.com/t.yoshi25133",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Simplified, compressed and rescaled for this project"
+		}
+	},
+	{
 		"id": "tree-linden-12m",
 		"name": "Linden tree, street tree (12 m high, 8 m spread)",
 		"category": "Landscaping & site context",
@@ -1860,6 +1993,33 @@
 			"authorUrl": "https://sketchfab.com/intice184",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "tree-live-oak-12m",
+		"name": "Live oak, wide spreading (12 m high, 17 m spread)",
+		"category": "Landscaping & site context",
+		"file": "tree-live-oak-12m.glb",
+		"thumb": "thumbs/tree-live-oak-12m.webp",
+		"front": "+z",
+		"scale": 0.141,
+		"dimensions": {
+			"length": 16.24,
+			"width": 17.43,
+			"height": 12.06
+		},
+		"triangles": 65340,
+		"sizeKB": 2841,
+		"source": {
+			"site": "Sketchfab",
+			"id": "4f6ab5594a8a415aba3f958682b9ced5",
+			"url": "https://sketchfab.com/3d-models/mighty-oak-trees-4f6ab5594a8a415aba3f958682b9ced5",
+			"title": "Mighty Oak Trees",
+			"author": "Jagobo",
+			"authorUrl": "https://sketchfab.com/Jagobo",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "One of the three trees, its foliage thinned. Compressed and rescaled for this project"
 		}
 	},
 	{
@@ -2152,6 +2312,60 @@
 		}
 	},
 	{
+		"id": "tree-london-plane-14m",
+		"name": "Plane tree / sycamore, street tree in autumn colour (14 m high)",
+		"category": "Landscaping & site context",
+		"file": "tree-london-plane-14m.glb",
+		"thumb": "thumbs/tree-london-plane-14m.webp",
+		"front": "+z",
+		"scale": 0.0217,
+		"dimensions": {
+			"length": 7.91,
+			"width": 7.57,
+			"height": 14.01
+		},
+		"triangles": 43037,
+		"sizeKB": 1417,
+		"source": {
+			"site": "Sketchfab",
+			"id": "ef48485b7c534acc905c0d9964c5fe7c",
+			"url": "https://sketchfab.com/3d-models/platano-tree-ef48485b7c534acc905c0d9964c5fe7c",
+			"title": "Platano Tree",
+			"author": "gelmi.com.br",
+			"authorUrl": "https://sketchfab.com/rodrigogelmi",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Simplified, compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "tree-aspen-grove-10m",
+		"name": "Quaking aspen grove, clump of 5 in autumn colour (10 m high, 9 m across)",
+		"category": "Landscaping & site context",
+		"file": "tree-aspen-grove-10m.glb",
+		"thumb": "thumbs/tree-aspen-grove-10m.webp",
+		"front": "+z",
+		"scale": 0.329,
+		"dimensions": {
+			"length": 9.37,
+			"width": 9.53,
+			"height": 9.99
+		},
+		"triangles": 49312,
+		"sizeKB": 2463,
+		"source": {
+			"site": "Sketchfab",
+			"id": "4b5716cb8e3845928e94c93cac6dd526",
+			"url": "https://sketchfab.com/3d-models/quaking-aspen-trees-4b5716cb8e3845928e94c93cac6dd526",
+			"title": "Quaking Aspen Trees",
+			"author": "Jagobo",
+			"authorUrl": "https://sketchfab.com/Jagobo",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Five of the six trees grouped into one clump and thinned. Compressed and rescaled for this project"
+		}
+	},
+	{
 		"id": "boulder-riprap-1m",
 		"name": "Rip-rap / armour stone boulder (1.1 m, ~2 t)",
 		"category": "Landscaping & site context",
@@ -2175,6 +2389,60 @@
 			"authorUrl": "https://sketchfab.com/apariciosilva3D",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "hay-bale-round-pair",
+		"name": "Round hay bales, pair (5 ft diameter, 6 ft wide)",
+		"category": "Landscaping & site context",
+		"file": "hay-bale-round-pair.glb",
+		"thumb": "thumbs/hay-bale-round-pair.webp",
+		"front": "+z",
+		"scale": 0.79,
+		"dimensions": {
+			"length": 2.11,
+			"width": 3.36,
+			"height": 1.43
+		},
+		"triangles": 4984,
+		"sizeKB": 796,
+		"source": {
+			"site": "Sketchfab",
+			"id": "6b775049e57e4d9da87977905493ebfb",
+			"url": "https://sketchfab.com/3d-models/hay-bales-6b775049e57e4d9da87977905493ebfb",
+			"title": "Hay Bales",
+			"author": "FrodoUndead",
+			"authorUrl": "https://sketchfab.com/FrodoUndead",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "The round bale doubled into a pair, the small bale left out. Compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "cactus-saguaro-7m",
+		"name": "Saguaro cactus, branched (7.6 m / 25 ft high)",
+		"category": "Landscaping & site context",
+		"file": "cactus-saguaro-7m.glb",
+		"thumb": "thumbs/cactus-saguaro-7m.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.72,
+			"width": 3.34,
+			"height": 7.66
+		},
+		"triangles": 31402,
+		"sizeKB": 1799,
+		"source": {
+			"site": "Sketchfab",
+			"id": "532f007acf504ef49e231efbe357f79f",
+			"url": "https://sketchfab.com/3d-models/realistic-hd-saguaro-cactus-2030-532f007acf504ef49e231efbe357f79f",
+			"title": "Realistic HD Saguaro cactus (20/30)",
+			"author": "PlantCatalog",
+			"authorUrl": "https://sketchfab.com/PlantCatalog",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Simplified, compressed and rescaled for this project"
 		}
 	},
 	{
@@ -2357,6 +2625,32 @@
 			"title": "Western Red Cedar *Inspired* Tree - SPRING Ver.",
 			"author": "Sir Sonat",
 			"authorUrl": "https://sketchfab.com/SirSonat",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "yucca-beaked-clump",
+		"name": "Yucca clump, beaked yucca with flower spike (1.6 m high)",
+		"category": "Landscaping & site context",
+		"file": "yucca-beaked-clump.glb",
+		"thumb": "thumbs/yucca-beaked-clump.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.3,
+			"width": 1.3,
+			"height": 1.65
+		},
+		"triangles": 102798,
+		"sizeKB": 2260,
+		"source": {
+			"site": "Sketchfab",
+			"id": "06576dfa424443108ab4c8b1cf48f8e2",
+			"url": "https://sketchfab.com/3d-models/realistic-hd-beaked-yucca-1230-06576dfa424443108ab4c8b1cf48f8e2",
+			"title": "Realistic HD Beaked yucca (12/30)",
+			"author": "PlantCatalog",
+			"authorUrl": "https://sketchfab.com/PlantCatalog",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
