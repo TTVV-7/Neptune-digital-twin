@@ -302,6 +302,9 @@ const HANDLING = { grip: GRIP, slip: DRIFT_SLIP, driftYaw: DRIFT_YAW, turn: KART
 const PIVOT_FADE = 3;
 // On a far world, a hit scores a wall bounce at most once in this many seconds (spinOut).
 const SPIN_PAY = 3;
+// The share of the wind (m/s) a vehicle in the air is carried along by: off a jump, and flying.
+const AIR_DRIFT = 0.3;
+const PLANE_DRIFT = 0.7;
 const _trackL = new Vector3();
 const _trackR = new Vector3();
 const _trackU = new Vector3();
@@ -382,6 +385,8 @@ export class Driver {
 		// loose dust, or null (the Earth, and World Drive's challenge runs) for the handling as it was.
 		this.surfaceOf = surfaceOf;
 		this.resetSurface();
+		// The wind, { east, north } (m/s), or null (see move).
+		this.wind = null;
 		// The colour of the dust a landing throws up (drive-fx.js), or null for the usual grey-beige:
 		// another world's own (main.js sets it for each drive).
 		this.dust = null;
@@ -2032,8 +2037,19 @@ export class Driver {
 	move( dt ) {
 
 		const rad = this.course * Math.PI / 180;
-		const ve = Math.sin( rad ) * this.speed;
-		const vn = Math.cos( rad ) * this.speed;
+		let ve = Math.sin( rad ) * this.speed;
+		let vn = Math.cos( rad ) * this.speed;
+		// Live weather's wind (World Drive, weather.js: null but on the Earth with its effects on, never in
+		// a challenge's run) pushes it along while it's off the ground: a jump by AIR_DRIFT of it, the
+		// plane by PLANE_DRIFT. Only this step's way: its speed, course and turns are its own.
+		if ( this.wind && ! this.grounded ) {
+
+			const share = this.flying ? PLANE_DRIFT : AIR_DRIFT;
+			ve += this.wind.east * share;
+			vn += this.wind.north * share;
+
+		}
+
 		const v = Math.hypot( ve, vn );
 		if ( v * dt < 1e-6 ) return;
 

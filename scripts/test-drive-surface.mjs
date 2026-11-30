@@ -564,3 +564,74 @@ describe( 'Tracks that stay', () => {
 	} );
 
 } );
+
+describe( 'Wind', () => {
+
+	// A kart with nothing in its way (or a wall `wall` m ahead, east), moving 1 s.
+	const windy = ( over = {}, wall = null ) => {
+
+		const { d } = kart( { surface: null, speed: 0 } );
+		Object.assign( d, { east: 0, north: 0, wallAhead: ( de, dn, distance ) => wall !== null && de > 0 && wall < distance ? { travel: wall, east: - 1, north: 0 } : null, crash() {} }, over );
+		return d;
+
+	};
+
+	test( 'on the ground: no push', () => {
+
+		const d = windy( { grounded: true, wind: { east: 10, north: 0 } } );
+		d.move( 1 );
+		assert.equal( d.east, 0 );
+
+	} );
+
+	test( 'a jump is pushed', () => {
+
+		const d = windy( { grounded: false, wind: { east: 10, north: 0 } } );
+		d.move( 1 );
+		assert.ok( Math.abs( d.east - 3 ) < 1e-9, `${ d.east }` );
+
+	} );
+
+	test( 'the plane drifts, more', () => {
+
+		const d = windy( { grounded: false, flying: true, wind: { east: 10, north: 0 } } );
+		d.move( 1 );
+		assert.ok( Math.abs( d.east - 7 ) < 1e-9, `${ d.east }` );
+
+	} );
+
+	test( 'a headwind slows the plane over the ground', () => {
+
+		const d = windy( { grounded: false, flying: true, speed: 20, heading: 0, course: 0, wind: { east: 0, north: - 10 } } );
+		d.move( 1 );
+		assert.ok( Math.abs( d.north - 13 ) < 1e-9, `${ d.north }` );
+
+	} );
+
+	test( 'no wind, as before', () => {
+
+		const a = windy( { grounded: false, speed: 12, wind: null } );
+		const b = windy( { grounded: false, speed: 12 } );
+		a.move( 1 );
+		b.move( 1 );
+		assert.deepEqual( [ a.east, a.north ], [ b.east, b.north ] );
+
+	} );
+
+	test( 'turns untouched', () => {
+
+		const d = windy( { grounded: false, speed: 12, heading: 30, course: 30, wind: { east: 10, north: 5 } } );
+		for ( let i = 0; i < 10; i ++ ) d.move( 0.1 );
+		assert.deepEqual( [ d.speed, d.course, d.heading ], [ 12, 30, 30 ] );
+
+	} );
+
+	test( 'a wall still stops it', () => {
+
+		const d = windy( { grounded: false, wind: { east: 10, north: 0 } }, 0.5 );
+		d.move( 1 );
+		assert.ok( d.east <= 0.5 + 1e-9, `${ d.east }` );
+
+	} );
+
+} );
