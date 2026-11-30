@@ -843,6 +843,30 @@ export const SETS = [
 			{ item: 'gas-cylinder-cage', right: 20, forward: - 9, turn: 0 },
 		],
 	},
+	{
+		id: 'set-substation-build',
+		name: 'Substation build (100 MVA transformer, oil processing trailer, 138 kV breaker and switch, bus structure, control house, crane, fence)',
+		keywords: 'substation build substation construction transformer install oil fill breaker disconnect switch bus structure control house e-house switchyard utility interconnection collector substation',
+		members: [
+			// The transformer on its pad in the middle, the oil processing trailer beside it with its
+			// hoses run out to the tank.
+			{ item: 'power-transformer-100mva', right: 0, forward: 0, turn: 0 },
+			{ item: 'transformer-oil-processing-trailer', right: 11, forward: 4, turn: 180 },
+			// The 138 kV bay on the left: line entrance structure at the back, then the disconnect
+			// switch and the breaker coming forward towards the transformer.
+			{ item: 'substation-bus-structure', right: - 14, forward: - 17, turn: 0 },
+			{ item: 'disconnect-switch-stand', right: - 14, forward: - 8, turn: 0 },
+			{ item: 'dead-tank-breaker-138kv', right: - 14, forward: - 1, turn: 0 },
+			// The control house on the right, at the back.
+			{ item: 'e-house-control-building', right: 16, forward: - 9, turn: 0 },
+			// The crane along the front for setting the bushings and radiators, gravel for the yard
+			// surfacing, and the perimeter fence going up at the front.
+			{ item: 'crane-all-terrain', right: 0, forward: 16, turn: 90 },
+			{ item: 'gravel-pile', right: - 24, forward: 6, turn: 0 },
+			{ item: 'fence-run-chainlink-50ft', right: - 8, forward: 25, turn: 0 },
+			{ item: 'fence-run-chainlink-50ft', right: 8, forward: 25, turn: 0 },
+		],
+	},
 ];
 
 // The sets whose pieces are in the library, with only those pieces, and their sizes worked out
