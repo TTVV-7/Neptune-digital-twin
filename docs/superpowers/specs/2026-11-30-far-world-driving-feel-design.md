@@ -19,8 +19,8 @@ because difficulty is part of the fun, and to look like dusty, rough ground you 
    skating and rotating along the ground. It stays on its wheels instead of stopping dead (walls
    `slide`, a hit more square-on than `SLIDE_STOP`) or launching into the air (walls `bounce`).
    Today the only things to hit there are the hardware pieces' collision boxes (world-hardware.js)
-   and the ground. Others' cars can't be hit, and that stays so. (WHAT ELSE IS HIT: pending the
-   owner's answer.)
+   and the ground. Others' cars can't be hit, and that stays so. **Owner's decision: add scattered boulders
+   that are solid**, so sliding hits have something to happen on and something to steer round.
 3. **Ground that doesn't look tiled.** Detail at several sizes: broad light and dark patches,
    pebbles and stones, and small bumps in the shading.
 4. **Tyre tracks.** Marks behind each wheel that fade over time. They're darker and wider while
@@ -105,6 +105,16 @@ because difficulty is part of the fun, and to look like dusty, rough ground you 
   Mars.
 - **Dust colour** comes from the world (`LOOKS[ world ].dust`, already passed as `driver.dust`).
 
+- **Boulders** are real on all four worlds. On the Moon they're thrown out round young craters,
+  Mars has boulder fields, and Vesta and Ceres have blocks round their craters. They're metres
+  across, too small for the height data, so they're placed procedurally and the same way every
+  time (seeded by position, like the made-up craters in body-height.js), thickest round crater
+  rims and sparse on open plains. Mars's are reddish, and the others take the ground's grey.
+  Only boulders near the car exist as colliders and meshes (instanced, streamed as it drives) to
+  stay cheap on phones. They're big enough to see and steer round (roughly 0.5 to 3 m), with small
+  stones as decoration only (Goal 3). Boulders must never be placed on a start spot, a hardware
+  piece or a boost pad.
+
 ## Left to the builder
 
 - Exact numbers: grip and slip per world, oversteer build-up and limit, hit slide and spin
@@ -113,7 +123,8 @@ because difficulty is part of the fun, and to look like dusty, rough ground you 
   1.4, shouldn't become undriveable. Clamping to a floor is fine).
 - Whether tracks and dust are also drawn for others' cars (ghosts.js) or only your own. Your own
   is required.
-- Stone instances as geometry, or as shading only, whichever holds the frame rate on phones.
+- Small decorative stones as geometry or as shading only, whichever holds the frame rate on
+  phones. Boulder density, size mix and streaming radius.
 - Tests: extend the node tests (scripts/test-drive-*.mjs) to check that Earth handling is
   unchanged, that a challenge run uses Earth grip, and that the far worlds' factors apply. Add a
   UI check on the Moon (scripts/test-drive-moon-ui.mjs) that tracks appear.
