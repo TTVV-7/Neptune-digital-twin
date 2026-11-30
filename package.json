@@ -37,6 +37,7 @@
     "test:excavation": "node --test scripts/test-excavation.mjs",
     "test:trench": "node --test scripts/test-trench.mjs",
     "test:excavation-ui": "node --test scripts/test-excavation-ui.mjs",
+    "test:trench-ui": "node --test scripts/test-trench-ui.mjs",
     "test:rows-ui": "node --test scripts/test-rows-ui.mjs",
     "test:multiselect-ui": "node --test scripts/test-multiselect-ui.mjs",
     "test:lock-ui": "node --test scripts/test-lock-ui.mjs",
