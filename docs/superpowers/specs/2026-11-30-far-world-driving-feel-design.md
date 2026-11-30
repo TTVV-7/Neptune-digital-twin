@@ -1,7 +1,9 @@
 # Far-world driving feel: slippery grip, sliding hits, rougher ground, tyre tracks
 
 World Drive, Moon / Mars / Vesta / Ceres. Piece 1 of 3 (then live weather for Supporter Pass
-holders, then plane handling and double-tap moves, each designed separately).
+holders, then plane handling and double-tap moves, each designed separately). Parked for piece 3:
+the owner's idea that a double-tapped arrow gives a short boost (dash) that way and feeds the trick
+score.
 
 ## Why
 
