@@ -341,7 +341,11 @@ own figure), loose (× 1.25) and truck loads, the **bedding**, the **pipe or duc
 where they're laid: to a joined manhole's wall, not its middle), the **backfill** (the cut less
 those two) and the **surplus to haul** (the bedding and the pipe's room, swollen). **Spoil pile** makes a ridge of the loose cut beside the longest leg, on the side the
 *spoil pile* setting says (right or left of the path, going first to last), 0.6 m (WorkSafeBC
-20.90(1)) and 2 m more back from the top of the cut; a toast says what one pile can't hold.
+20.90(1)) and 2 m more back from the top of the cut where it's deepest along the pile; a toast
+says what one pile can't hold. Where a leg runs into the pit round a manhole one of its ends joins,
+the pile stops 0.6 m short of the top of that pit, so it doesn't slump into it over the pipe and
+the structure's base; it goes beside the leg with the most room left (the longest, whole, if none
+has 2 m).
 
 In build mode a trench has its centreline (dashed), its floor's edges (dashed) and the top of the
 cut's edges (orange), a see-through cap to click, and a label: *Trench · 57 m · 8 in PVC · 1.05 % ·
@@ -507,7 +511,8 @@ in the ground it stood on.
   steep-sided groove rather than a square one; the box itself is drawn straight.
 - A trench's levels are straight between its ends: no flow, capacity or pipe sizing yet, and nothing
   flags a pipe laid flat or uphill. Trench boxes are laid per straight leg. A trench's spoil pile is
-  one ridge beside its longest leg (up to 200 m long).
+  one ridge beside one leg (up to 200 m long), kept off joined manholes' pits but not off other
+  cuts beside it.
 - A trench's depth is read from the ground under its centreline every metre; across a slope its
   sides climb to the higher ground as a pit's do.
 - No flow, capacity or sizing yet (a later step): a profile shows the levels, not whether the pipe
