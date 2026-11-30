@@ -28,9 +28,15 @@
 // the cut or the floor, as `outline` says, and one profile (sloped, vertical or stepped) goes all
 // the way round, the other outline offset from them by its run. Its geometry has `polygon: true`
 // and no sides, and each function below takes that path first; the rectangle's paths are as they
-// were. Shoring stays rectangle-only: a shored pit given points is cut vertical instead.
+// were. A shaped pit can be shored too, edge by edge (edge i from point i to point i + 1): every
+// edge with one system ('shore'), or each its own way ('sides', with `edges`). Its geometry then has
+// `edges`, each built as a rectangle's side is, and its shoring follows the outline: walls along
+// each edge, corner pieces where they turn, walers mitred at the corners and bracing where the
+// shape allows it, with flags where a system can't follow the shape (polygonBracingPlan).
 
 import { insidePolygon, perimeter, pointsOf, polygonArea, polygonBounds, polygonDistance, winding } from './polygon.js';
+import { interiorAngle } from './polygon-edit.js';
+import { BASE_BOX, FT, MAX_SPREAD, PANEL, boxRun, boxStack } from './box-run.js';
 
 // --- the grid and the old code this must match -----------------------------------------------------
 
@@ -173,6 +179,35 @@ const MIN_TOE = 1.5;
 const CLASSIC_LEVEL = 0.7;
 const CLASSIC_MAX_STRUT = 12;
 
+// --- shoring a shaped pit: practice ---------------------------------------------------------------
+
+// Sheet piles turn a corner on a corner pile: a standard section for a right-angle turn, within this
+// of 90 degrees (inside or outside the pit: the same section serves both), otherwise one fabricated
+// (welded) to the angle. Interlocks swing about this much, so a turn under it needs none (tool
+// default, from suppliers' corner and junction details).
+const CORNER_TOLERANCE = 5;
+// No corner pile, corner post or waler mitre is made for a corner sharper than this inside angle
+// (tool default).
+const SHARPEST_CORNER = 45;
+// The shortest wall worth driving: two sheets (1.2 m), or a soldier pile bay of 0.6 m (tool default).
+const SHEET_MIN = 1.2;
+const SOLDIER_MIN = 0.6;
+// Struts go across between walls facing within this many degrees of each other, along at least
+// this much of them (tool default).
+const STRUT_PARALLEL = 10;
+const STRUT_OVERLAP = 2;
+// Corner braces across corners sharper than this inside angle (tool default: flatter ones carry the
+// walers round on their own).
+const BRACE_CORNER = 150;
+// Slide rail: posts at most 4 m apart (shoring.js SLIDE_RAIL_BAY); panels about 2 m long at the
+// shortest (tool default, from common catalogues); a standard corner post turns 90 degrees, within
+// 5, an adjustable one from 95 up to 175, and a line post takes a kink of 5 or less (tool default).
+const SLIDE_RAIL_BAY = 4;
+const SLIDE_RAIL_MIN = 2;
+const RAIL_CORNER = [ 85, 95 ];
+const RAIL_ADJUSTABLE = [ 95, 175 ];
+const RAIL_LINE = 5;
+
 // --- params ----------------------------------------------------------------------------------------
 
 const MAX_SIZE = 200;
@@ -203,6 +238,11 @@ export const SOIL_OPTIONS = Object.fromEntries( Object.entries( SOILS ).map( ( [
 
 const METHOD_VALUES = Object.values( METHODS );
 const SIDE_VALUES = Object.values( SIDE_METHODS );
+// An edge of a shaped pit cut edge by edge can be anything a rectangle's side can, or slide rail or
+// trench boxes, which line the edges they can (polygonBracingPlan): a shaped pit has no "whole pit"
+// for a trench system to shore.
+export const EDGE_METHODS = { ...SIDE_METHODS, 'Slide rail': 'slide-rail', 'Trench box': 'trench-box' };
+const EDGE_VALUES = Object.values( EDGE_METHODS );
 const BRACING_VALUES = Object.values( BRACINGS );
 
 // What each new key means when it's missing: the excavation as it was before these keys existed.
@@ -235,6 +275,8 @@ export const DEFAULTS = {
 	stage: - 1,
 	// A rectangle: no points.
 	points: null,
+	// A shaped pit cut edge by edge: each edge's way, as side1..side4 are a rectangle's.
+	edges: null,
 };
 
 // The params the Excavation tool gives a new pit: the rectangle is the floor, the sides slope at
@@ -290,10 +332,18 @@ export function normaliseExcavation( p = {} ) {
 		groundwater: round( clamp( p.groundwater, 0, 50, DEFAULT_GROUNDWATER ), 2 ),
 		stage: Math.round( clamp( p.stage, - 1, 99, - 1 ) ),
 		points: excavationPoints( p.points ),
+		edges: null,
 	};
-	// Shoring is for rectangles: a shored pit (or one cut side by side) given points is cut vertical,
-	// with nothing holding it, which the flags then say.
-	if ( out.points && ( out.method === 'shore' || out.method === 'sides' ) ) Object.assign( out, { method: 'slope', slope: 0, slopeBy: 'custom', support: NO_SUPPORT } );
+	if ( out.points ) {
+
+		// Hydraulic shores are a rail pair across a trench: a shaped pit has no trench to put them
+		// across, so one given them (only by editing a saved layout) gets trench boxes.
+		if ( out.support === 'hydraulic' ) out.support = 'trench-box';
+		// Cut edge by edge: one way for each edge, padded with sloped ones or cut short to the points.
+		if ( out.method === 'sides' ) out.edges = out.points.map( ( _, i ) => EDGE_VALUES.includes( p.edges?.[ i ] ) ? p.edges[ i ] : 'slope' );
+
+	}
+
 	return out;
 
 }
@@ -338,8 +388,16 @@ export function saveExcavation( params ) {
 export function methodPatch( method, params ) {
 
 	if ( method === 'slope' ) return { method, support: NO_SUPPORT };
-	if ( method === 'shore' ) return { method, support: params.support !== NO_SUPPORT ? params.support : DEFAULT_WALL };
+	if ( method === 'shore' ) return { method, support: params.support !== NO_SUPPORT && ! ( params.points && params.support === 'hydraulic' ) ? params.support : DEFAULT_WALL };
 	if ( method !== 'sides' ) return { method };
+	// A shaped pit: every edge as it's cut now.
+	if ( params.points ) {
+
+		const p = normaliseExcavation( params );
+		const way = p.method === 'shore' ? p.support : p.method === 'bench' ? 'bench' : 'slope';
+		return { method, edges: p.points.map( () => way ) };
+
+	}
 	const geom = excavationGeometry( normaliseExcavation( params ) );
 	const patch = { method };
 	for ( const side of geom.sides ) {
@@ -514,15 +572,133 @@ export function excavationGeometry( params ) {
 function polygonGeometry( params, shift = 0, traceFloor = true ) {
 
 	const { depth, outline } = params;
-	const profile = polygonProfile( params );
 	const points = params.points.map( ( [ u, v ] ) => [ u, v ] );
+	// Shored, or cut edge by edge: each edge built as a rectangle's side is.
+	const edges = params.method === 'shore' || params.method === 'sides' ? polygonEdges( params, points ) : null;
+	// Every edge cut alike (shored all round, or each edge sloped the same): one profile all round, and
+	// the same path as a pit cut one way.
+	const alike = edges && edges.every( e => sameCut( e, edges[ 0 ] ) );
+	const profile = ! edges ? polygonProfile( params ) : alike ? cutOf( edges[ 0 ] ) : cutOf( edges.reduce( ( most, e ) => e.run > most.run ? e : most ) );
 	const offset = ( outline === 'floor' ? profile.run : 0 ) + shift;
-	const topLoops = levelLoops( points, offset, 0 );
-	const floorLoops = traceFloor ? levelLoops( points, offset, profile.run ) : [];
+	const mixed = edges && ! alike;
+	const topLoops = mixed ? edgeLoops( edges, points, 0 ) : levelLoops( points, offset, 0 );
+	const floorLoops = ! traceFloor ? [] : mixed ? edgeLoops( edges, points, 1 ) : levelLoops( points, offset, profile.run );
 	const top = largest( topLoops ) ?? points;
 	const floor = largest( floorLoops );
 	const box = loopsBounds( [ top ] );
-	return { polygon: true, depth, outline, points, offset, top, floor, topLoops, floorLoops, profile, hw: ( box.maxX - box.minX ) / 2, hl: ( box.maxY - box.minY ) / 2, sides: [], trench: false, system: null };
+	const system = params.method === 'shore' ? params.support : null;
+	const geom = { polygon: true, depth, outline, points, offset, top, floor, topLoops, floorLoops, profile, hw: ( box.maxX - box.minX ) / 2, hl: ( box.maxY - box.minY ) / 2, sides: [], trench: system !== null && SYSTEMS[ system ]?.kind === 'trench', system };
+	if ( edges ) Object.assign( geom, { edges, mixed } );
+	return geom;
+
+}
+
+// A shaped pit's edges, shored or cut edge by edge: { n (1-based: E1 from point 1 to point 2), a, b
+// ([ u, v ] ends), length, dir (unit, a to b), inward (unit, into the pit), angleA, angleB (the
+// angles inside the outline at a and b, degrees), method ('slope', 'bench', 'wall' or 'trench'),
+// system (a SYSTEMS id or null), profile, slope, rise, steps, benchWidth, run (as a rectangle's
+// side), offset (how far the top of its cut is outside the points: its run when they're the floor) }.
+function polygonEdges( params, points ) {
+
+	const n = points.length;
+	const turn = winding( points );
+	const slope = slopeOf( params );
+	const bench = benchOf( params );
+	const edges = points.map( ( a, i ) => {
+
+		const b = points[ ( i + 1 ) % n ];
+		const length = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+		const dir = [ ( b[ 0 ] - a[ 0 ] ) / length, ( b[ 1 ] - a[ 1 ] ) / length ];
+		// Anticlockwise, the inside is to the left of each edge.
+		const inward = [ - turn * dir[ 1 ], turn * dir[ 0 ] ];
+		const choice = params.method === 'shore' ? params.support : params.edges[ i ];
+		const edge = { n: i + 1, a, b, length, dir, inward, angleA: interiorAngle( points, i ), angleB: interiorAngle( points, i + 1 ), method: 'slope', system: null, profile: 'slope', slope, rise: 0, steps: 0, benchWidth: 0, run: 0, offset: 0 };
+		const kind = SYSTEMS[ choice ]?.kind;
+		if ( kind === 'wall' || kind === 'trench' ) Object.assign( edge, { method: kind, system: choice, profile: 'vertical' } );
+		else if ( choice === 'bench' ) Object.assign( edge, { method: 'bench', profile: bench.steps > 1 ? 'bench' : 'vertical', rise: bench.rise, steps: bench.steps, benchWidth: bench.width } );
+		else edge.profile = slope > 0 ? 'slope' : 'vertical';
+		edge.run = runAt( edge, params.depth );
+		edge.offset = params.outline === 'floor' ? edge.run : 0;
+		return edge;
+
+	} );
+	// A vertical edge beside a slope or benches at a corner that points out runs on along its line
+	// into their wing, as a rectangle's wall does: how far past each end (wings).
+	edges.forEach( ( edge, i ) => {
+
+		const [ before, after ] = [ edges[ ( i - 1 + n ) % n ], edges[ ( i + 1 ) % n ] ];
+		const wing = ( other, angle ) => edge.profile === 'vertical' && other.profile !== 'vertical' && angle < 180 ? other.offset + SLOPE_REACH + CELL : 0;
+		edge.wings = [ wing( before, edge.angleA ), wing( after, edge.angleB ) ];
+
+	} );
+	return edges;
+
+}
+
+// Whether two edges are dug alike (their shoring may differ: the ground is cut the same).
+function sameCut( p, q ) {
+
+	return p.profile === q.profile && p.slope === q.slope && p.rise === q.rise && p.steps === q.steps && p.benchWidth === q.benchWidth;
+
+}
+
+// An edge's cut as a polygon's profile is given.
+function cutOf( edge ) {
+
+	const { method, profile, slope, rise, steps, benchWidth, run } = edge;
+	return { method: method === 'bench' ? 'bench' : 'slope', profile, slope, rise, steps, benchWidth, run };
+
+}
+
+// How far (u, v) is in from each edge of a pit cut edge by edge: the distance to the edge (to its
+// segment, so round its ends), positive inside the points (`inside`: 1, else -1), plus the edge's
+// offset. Into `out`. Inside the points the cut is the shallowest any edge makes it; outside them,
+// it's the nearest edge's (the furthest in of these), as a pit cut one way has it (polygonDistance),
+// but nothing is dug behind a vertical edge's line, along it or in the wing of a slope beside it
+// past its end, where it runs on along its line as a rectangle's wall does: returns how far in from
+// the nearest such line the point is (Infinity: none).
+function edgeDistances( edges, points, u, v, out, inside = insidePolygon( points, u, v ) ? 1 : - 1 ) {
+
+	let wing = Infinity;
+	for ( let i = 0; i < edges.length; i ++ ) {
+
+		const { a, dir, inward, length, wings } = edges[ i ];
+		const along = ( u - a[ 0 ] ) * dir[ 0 ] + ( v - a[ 1 ] ) * dir[ 1 ];
+		if ( inside < 0 && edges[ i ].profile === 'vertical' && along > - wings[ 0 ] && along < length + wings[ 1 ] ) wing = Math.min( wing, ( u - a[ 0 ] ) * inward[ 0 ] + ( v - a[ 1 ] ) * inward[ 1 ] );
+		const t = Math.min( length, Math.max( 0, along ) );
+		out[ i ] = inside * Math.hypot( u - a[ 0 ] - dir[ 0 ] * t, v - a[ 1 ] - dir[ 1 ] * t ) + edges[ i ].offset;
+
+	}
+
+	return wing;
+
+}
+
+// The top of the cut (level 0) or the floor (level 1) of a pit cut edge by edge: the loops where
+// the least of the edges' distances in from their tops (less their runs, for the floor) is over 0,
+// traced as levelLoops traces a pit cut one way.
+function edgeLoops( edges, points, level ) {
+
+	const d = new Float64Array( edges.length );
+	const field = ( u, v ) => {
+
+		const inside = insidePolygon( points, u, v ) ? 1 : - 1;
+		const wing = edgeDistances( edges, points, u, v, d, inside );
+		let pick = inside * Infinity;
+		for ( let i = 0; i < edges.length; i ++ ) pick = inside > 0 ? Math.min( pick, d[ i ] - level * edges[ i ].run ) : Math.max( pick, d[ i ] - level * edges[ i ].run );
+		return Math.min( pick, wing );
+
+	};
+	// The outline the points draw is theirs exactly, as levelLoops gives it.
+	if ( edges.every( e => e.offset - level * e.run === 0 ) ) {
+
+		const own = points.map( p => [ ...p ] );
+		return [ winding( own ) > 0 ? own : own.reverse() ];
+
+	}
+
+	const out = Math.max( ...edges.map( e => e.offset ) );
+	return traceLoops( polygonBounds( points ), out, field );
 
 }
 
@@ -591,14 +767,20 @@ function levelLoops( points, offset, level ) {
 		return [ winding( own ) > 0 ? own : own.reverse() ];
 
 	}
-	const box = polygonBounds( points );
-	const pad = Math.max( 0, - t );
+	return traceLoops( polygonBounds( points ), Math.max( 0, - t ), ( u, v ) => quickDistance( points, u, v ) - t );
+
+}
+
+// The loops where field( u, v ) is over 0, in the box round the points `pad` m out, traced as
+// levelLoops says.
+function traceLoops( box, pad, field ) {
+
 	const h = Math.max( 0.02, ( Math.max( box.maxX - box.minX, box.maxY - box.minY ) + 2 * pad ) / 200 );
 	const u0 = box.minX - pad - 2 * h, v0 = box.minY - pad - 2 * h;
 	const nx = Math.ceil( ( box.maxX + pad + 2 * h - u0 ) / h ), ny = Math.ceil( ( box.maxY + pad + 2 * h - v0 ) / h );
 	const at = ( i, j ) => i * ( ny + 1 ) + j;
 	const f = new Float64Array( ( nx + 1 ) * ( ny + 1 ) );
-	for ( let i = 0; i <= nx; i ++ ) for ( let j = 0; j <= ny; j ++ ) f[ at( i, j ) ] = quickDistance( points, u0 + i * h, v0 + j * h ) - t;
+	for ( let i = 0; i <= nx; i ++ ) for ( let j = 0; j <= ny; j ++ ) f[ at( i, j ) ] = field( u0 + i * h, v0 + j * h );
 	// Edges by key: 2 * node for the one along u from it, + 1 for the one along v.
 	const crossing = key => {
 
@@ -876,7 +1058,54 @@ export function depthAt( geom, u, v, cap ) {
 // the floor narrower than twice the run is dug as a ridge, and a short edge is just a short edge.
 function polygonDepth( geom, u, v, cap ) {
 
+	if ( geom.mixed ) return edgesDepth( geom, u, v, cap );
 	return profileDepth( geom.profile, polygonDistance( geom.points, u, v ) + geom.offset, cap );
+
+}
+
+// A pit cut edge by edge, at (u, v): as a rectangle's depthAt, over its edges. The shallowest of the
+// sloped and stepped edges' profiles at the distance in from each, eased across the nearest vertical
+// edge (a wall, a trench system's panels or a vertical cut). Each profile deepens the further in, so
+// with every edge alike this is the profile at the least distance in: a pit cut one way.
+const scratch = new Float64Array( 64 );
+function edgesDepth( geom, u, v, cap ) {
+
+	const { edges } = geom;
+	const inside = insidePolygon( geom.points, u, v );
+	const d = edges.length <= scratch.length ? scratch : new Float64Array( edges.length );
+	const wing = edgeDistances( edges, geom.points, u, v, d, inside ? 1 : - 1 );
+	if ( ! inside ) {
+
+		// The nearest edge's cut, eased across the line of a wall running on into a slope's wing.
+		if ( wing <= - CELL ) return - Infinity;
+		let k = 0;
+		for ( let i = 1; i < edges.length; i ++ ) if ( d[ i ] > d[ k ] ) k = i;
+		const depth = profileDepth( edges[ k ], d[ k ], cap );
+		return wing === Infinity || depth === - Infinity ? depth : depth * ease( wing );
+
+	}
+
+	let depth = cap;
+	let vertical = Infinity;
+	for ( let i = 0; i < edges.length; i ++ ) {
+
+		const edge = edges[ i ];
+		if ( edge.profile === 'vertical' ) {
+
+			if ( d[ i ] < vertical ) vertical = d[ i ];
+			continue;
+
+		}
+
+		const at = profileDepth( edge, d[ i ], cap );
+		if ( at === - Infinity ) return - Infinity;
+		depth = Math.min( depth, at );
+
+	}
+
+	if ( vertical === Infinity ) return depth;
+	if ( vertical <= - CELL ) return - Infinity;
+	return depth * ease( vertical );
 
 }
 
@@ -928,7 +1157,9 @@ export function cutBounds( geom ) {
 	if ( geom.polygon ) {
 
 		// Round the middle, so as far as the top reaches either way.
-		return { hw: Math.max( ...geom.points.map( p => Math.abs( p[ 0 ] ) ) ) + geom.offset, hl: Math.max( ...geom.points.map( p => Math.abs( p[ 1 ] ) ) ) + geom.offset, margin: ( geom.profile.profile === 'slope' ? SLOPE_REACH : 0 ) + CELL };
+		const offset = geom.mixed ? Math.max( ...geom.edges.map( e => e.offset ) ) : geom.offset;
+		const sloped = geom.mixed ? geom.edges.some( e => e.profile === 'slope' ) : geom.profile.profile === 'slope';
+		return { hw: Math.max( ...geom.points.map( p => Math.abs( p[ 0 ] ) ) ) + offset, hl: Math.max( ...geom.points.map( p => Math.abs( p[ 1 ] ) ) ) + offset, margin: ( sloped ? SLOPE_REACH : 0 ) + CELL };
 
 	}
 
@@ -963,7 +1194,7 @@ export function outlines( geom ) {
 			floorSize: floor ? size( floorLoops ) : null,
 			floorLoops,
 			floorArea: loopsArea( floorLoops ),
-			meets: floor ? null : profileDepth( geom.profile, maxInside( geom.points ) + geom.offset, geom.depth ),
+			meets: floor ? null : geom.mixed ? deepestCut( geom ) : profileDepth( geom.profile, maxInside( geom.points ) + geom.offset, geom.depth ),
 		};
 
 	}
@@ -996,7 +1227,7 @@ export function outlineText( geom, which ) {
 	const area = drawn ? polygonArea( geom.points ) : which === 'floor' ? shape.floorArea : shape.topArea;
 	const length = loops.reduce( ( sum, loop ) => sum + perimeter( loop ), 0 );
 	const pieces = drawn ? 1 : loops.filter( loop => winding( loop ) > 0 ).length;
-	const points = drawn ? `${ geom.points.length } points` : `${ geom.profile.run.toFixed( 1 ) } m ${ which === 'floor' ? 'in' : 'out' } from the points`;
+	const points = drawn ? `${ geom.points.length } points` : geom.mixed ? `traced ${ which === 'floor' ? 'in' : 'out' } from the points edge by edge` : `${ geom.profile.run.toFixed( 1 ) } m ${ which === 'floor' ? 'in' : 'out' } from the points`;
 	return `${ area >= 100 ? Math.round( area ).toLocaleString( 'en-CA' ) : area.toFixed( 1 ) } m², ${ length.toFixed( 1 ) } m round, ${ points }${ pieces > 1 ? `, in ${ pieces } pieces` : '' }`;
 
 }
@@ -1112,6 +1343,7 @@ function quickDistance( points, x, y ) {
 // a metre), so the steps' volumes don't hang on where the grid falls.
 function polygonVolume( geom, depth ) {
 
+	if ( geom.mixed ) return edgesVolume( geom, depth );
 	const { cell, values } = fieldOf( geom );
 	const side = geom.profile;
 	const past = x => Math.min( 1, Math.max( 0, x / cell + 0.5 ) );
@@ -1126,6 +1358,97 @@ function polygonVolume( geom, depth ) {
 	}
 
 	return sum * cell * cell;
+
+}
+
+// The same for a pit cut edge by edge: each cell the shallowest of its sloped and stepped edges' sharp
+// depths there, times the part of it inside the nearest vertical edge.
+function edgesVolume( geom, depth ) {
+
+	const { cell, cells, inside, wings } = edgeField( geom );
+	const { edges } = geom;
+	const past = x => Math.min( 1, Math.max( 0, x / cell + 0.5 ) );
+	const sharp = ( side, e ) => {
+
+		if ( side.profile === 'slope' ) return Math.max( 0, Math.min( depth, e / side.slope ) );
+		if ( side.profile === 'vertical' ) return depth;
+		let steps = 0;
+		for ( let k = 0; k < side.steps; k ++ ) steps += Math.min( side.rise, Math.max( 0, depth - k * side.rise ) ) * past( e - k * side.benchWidth );
+		return steps;
+
+	};
+	const n = edges.length;
+	let sum = 0;
+	for ( let c = 0, cellIndex = 0; c < cells.length; c += n, cellIndex ++ ) {
+
+		if ( ! inside[ cellIndex ] ) {
+
+			// The nearest edge's.
+			let k = 0;
+			for ( let i = 1; i < n; i ++ ) if ( cells[ c + i ] > cells[ c + k ] ) k = i;
+			const e = cells[ c + k ];
+			const wing = wings[ cellIndex ];
+			if ( e > - cell && wing > - cell ) sum += sharp( edges[ k ], e ) * ( edges[ k ].profile === 'vertical' ? past( e ) : 1 ) * ( wing === Infinity ? 1 : past( wing ) );
+			continue;
+
+		}
+
+		let most = depth;
+		let vertical = Infinity;
+		for ( let i = 0; i < n; i ++ ) {
+
+			const e = cells[ c + i ];
+			if ( edges[ i ].profile === 'vertical' ) vertical = Math.min( vertical, e );
+			else most = Math.min( most, sharp( edges[ i ], e ) );
+
+		}
+
+		sum += most * ( vertical === Infinity ? 1 : past( vertical ) );
+
+	}
+
+	return sum * cell * cell;
+
+}
+
+// How far in each cell's middle is from each edge of a pit cut edge by edge (edgeDistances), on a
+// grid as fieldOf's: { cell, cells } with the edges' distances one after the other for each cell.
+const edgeFields = new WeakMap();
+function edgeField( geom ) {
+
+	if ( edgeFields.has( geom ) ) return edgeFields.get( geom );
+	const { edges, points } = geom;
+	const box = polygonBounds( points );
+	const pad = Math.max( ...edges.map( e => e.offset ) ) + CELL;
+	const cell = Math.max( 0.02, ( Math.max( box.maxX - box.minX, box.maxY - box.minY ) + 2 * pad ) / 250 );
+	const list = [];
+	const inside = [];
+	const wings = [];
+	const d = new Float64Array( edges.length );
+	for ( let u = box.minX - pad + cell / 2; u < box.maxX + pad; u += cell ) for ( let v = box.minY - pad + cell / 2; v < box.maxY + pad; v += cell ) {
+
+		const within = insidePolygon( points, u, v );
+		inside.push( within ? 1 : 0 );
+		wings.push( edgeDistances( edges, points, u, v, d, within ? 1 : - 1 ) );
+		list.push( ...d );
+
+	}
+
+	const field = { cell, cells: Float64Array.from( list ), inside: Uint8Array.from( inside ), wings: Float64Array.from( wings ) };
+	edgeFields.set( geom, field );
+	return field;
+
+}
+
+// How deep a pit cut edge by edge goes where it goes deepest (where its sides meet, when they do
+// before the floor), on the grid.
+function deepestCut( geom ) {
+
+	const { cell } = edgeField( geom );
+	const box = polygonBounds( geom.points );
+	let most = 0;
+	for ( let u = box.minX + cell / 2; u < box.maxX; u += cell ) for ( let v = box.minY + cell / 2; v < box.maxY; v += cell ) most = Math.max( most, edgesDepth( geom, u, v, geom.depth ) );
+	return most;
 
 }
 
@@ -1182,6 +1505,24 @@ function productIntegral( [ p0, p1 ], [ q0, q1 ], a, b ) {
 // The area of wall a side's support holds, m²: along its top edge, less the runs of the sides
 // either side at each depth (a wall between two slopes stands in the slopes' wings).
 export function exposedArea( geom, side, depth = geom.depth ) {
+
+	// An edge of a shaped pit: along its line, between where the faces of the edges either side of it
+	// come down to each depth (a wall stands in the wings of slopes beside it, as a rectangle's does).
+	if ( geom.polygon && side?.dir ) {
+
+		const n = 48;
+		const h = depth / n;
+		let area = 0;
+		for ( let k = 0; k < n; k ++ ) {
+
+			const ends = edgeExtent( geom, side, 0, ( k + 0.5 ) * h );
+			if ( ends ) area += ( ends[ 1 ] - ends[ 0 ] ) * h;
+
+		}
+
+		return area;
+
+	}
 
 	// A polygon has no walls: the face all the way round, seen square on, its perimeter at each
 	// depth summed down (`side` isn't used).
@@ -1250,6 +1591,50 @@ export function profileAlong( geom, { along = false, at = 0, step = CELL / 2, ca
 
 }
 
+// --- a shaped pit's edges ---------------------------------------------------------------------------
+
+// The edges before and after edge i, going round.
+function edgeNeighbours( geom, edge ) {
+
+	const n = geom.edges.length;
+	return [ geom.edges[ ( edge.n - 2 + n ) % n ], geom.edges[ edge.n % n ] ];
+
+}
+
+// Where the line `d` in from an edge meets the line `e` in from another, as t along the first from
+// its end a; null where they're parallel.
+function meetAlong( edge, d, other, e ) {
+
+	const cross = edge.dir[ 0 ] * other.dir[ 1 ] - edge.dir[ 1 ] * other.dir[ 0 ];
+	if ( Math.abs( cross ) < 1e-9 ) return null;
+	const px = edge.a[ 0 ] + edge.inward[ 0 ] * d, py = edge.a[ 1 ] + edge.inward[ 1 ] * d;
+	const qx = other.a[ 0 ] + other.inward[ 0 ] * e, qy = other.a[ 1 ] + other.inward[ 1 ] * e;
+	return ( ( qx - px ) * other.dir[ 1 ] - ( qy - py ) * other.dir[ 0 ] ) / cross;
+
+}
+
+// The stretch of the line `d` in from an edge, at z below the rim, between the edges either side of
+// it: where it meets their faces at that depth (a slope's or benches' come in as they go down), or,
+// for a wall beside it, the line wallLine( wall ) in from that wall. [ t0, t1 ] along the edge from
+// its end a, or null where nothing's left.
+function edgeExtent( geom, edge, d, z, wallLine = null ) {
+
+	const [ before, after ] = edgeNeighbours( geom, edge );
+	const line = other => other.method === 'wall' && wallLine ? wallLine( other ) : runAt( other, z ) - other.offset;
+	const t0 = meetAlong( edge, d, before, line( before ) ) ?? 0;
+	const t1 = meetAlong( edge, d, after, line( after ) ) ?? edge.length;
+	return t1 - t0 > 1e-9 ? [ t0, t1 ] : null;
+
+}
+
+// A point t along an edge from its end a, d in from its line, at z below the rim, in the shoring
+// frame [ x, y, z ] (x = u, z = -v).
+function onEdge( edge, t, d, z ) {
+
+	return [ edge.a[ 0 ] + edge.dir[ 0 ] * t + edge.inward[ 0 ] * d, - z, - ( edge.a[ 1 ] + edge.dir[ 1 ] * t + edge.inward[ 1 ] * d ) ];
+
+}
+
 // --- support levels and members --------------------------------------------------------------------
 
 // The support levels and what's in them, for normalised params and their geometry. Returns
@@ -1267,8 +1652,9 @@ export function profileAlong( geom, { along = false, at = 0, step = CELL / 2, ca
 //     rakers: { [n]: { reach, rows: [ { z, angle, reach, count } ] } } }
 export function bracingPlan( params, geom = excavationGeometry( params ) ) {
 
-	// No shoring on a polygon: nothing to brace.
-	if ( geom.polygon ) return { walls: [], type: 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {} };
+	// A shaped pit cut one way all round: nothing to brace.
+	if ( geom.polygon && ! geom.edges ) return { walls: [], type: 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {} };
+	if ( geom.polygon ) return polygonBracingPlan( params, geom );
 	const D = geom.depth;
 	const walls = geom.sides.filter( s => s.method === 'wall' );
 	const plan = { walls: walls.map( s => s.n ), type: 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {} };
@@ -1334,6 +1720,499 @@ export function bracingPlan( params, geom = excavationGeometry( params ) ) {
 	}
 
 	return plan;
+
+}
+
+// --- a shaped pit's shoring -------------------------------------------------------------------------
+
+// The shoring plan of a pit drawn by its points, shored or cut edge by edge: bracingPlan's, with
+// `walls` and the members' `side` the edge numbers (E1 is 1), plus
+//   corners: [ { n (the point, 1-based), at: [ u, v ], angle (inside, degrees), system, kind:
+//     'corner-pile' (sheet piles; standard or fabricated), 'corner-soldier', 'corner-bored',
+//     'corner-post' (slide rail; standard or adjustable), 'line-post' or 'junction' (two systems) } ],
+//   slideRail: { edges: [ { n, bays, posts (t along the edge of the posts in it) } ], stack } or null,
+//   boxes: [ { edges: [ i, j ], t0, t1 (along edge i), width, lengths (ft), stack } ],
+//   issues: flags where a system can't follow the shape, as excavationFlags gives them.
+// Walls line their edges whatever the shape. Walers follow each wall at every level, mitred where two
+// walls meet (their ends meet on the corner's bisector) and cut square where a slope or benches beside
+// come down; struts go across between walls that face each other, corner braces across corners under
+// 150 degrees, rakers on the rest. A shape with an inside (reflex) corner isn't braced here: walers
+// and struts round an inside corner push the corner off the wall, which an engineer designs for.
+function polygonBracingPlan( params, geom ) {
+
+	const D = geom.depth;
+	const edges = geom.edges;
+	const walls = edges.filter( e => e.method === 'wall' );
+	const plan = { walls: walls.map( e => e.n ), type: geom.trench ? 'trench' : 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {}, corners: [], slideRail: null, boxes: [], issues: [] };
+	const issue = ( id, level, text, source = 'tool default' ) => plan.issues.push( { id, level, text, source } );
+	trenchEdges( geom, plan, issue );
+	wallCorners( geom, plan, issue );
+	// Walls too short to drive: under two sheets, or a soldier pile bay.
+	const short = walls.filter( e => e.length < ( e.system === 'sheet-piles' ? SHEET_MIN : e.system === 'soldier-piles' ? SOLDIER_MIN : 0 ) );
+	if ( short.length ) issue( 'edge-too-short', 'warn', `${ edgesText( short ) } shorter than two sheets (${ SHEET_MIN } m) or a soldier pile bay (${ SOLDIER_MIN } m): the wall is drawn, but carry the walls either side through, or take the point out.` );
+
+	if ( walls.length === 0 ) return plan;
+
+	const convex = edges.every( e => e.angleA <= 180 + 1e-6 );
+	let type = params.bracing === 'classic' ? 'auto' : params.bracing;
+	// Corner braces where two walls meet at under 150 degrees, in a pit at least 6 m across.
+	const across = 2 * maxInside( geom.points );
+	const braceAt = new Map();
+	if ( convex && across >= CORNER_WIDTH ) {
+
+		for ( const corner of plan.corners ) {
+
+			const [ p, q ] = [ edges[ ( corner.n - 2 + edges.length ) % edges.length ], edges[ corner.n - 1 ] ];
+			if ( corner.angle < BRACE_CORNER && corner.angle >= SHARPEST_CORNER ) braceAt.set( corner.n, Math.min( CORNER_LEG, Math.min( p.length, q.length ) / 4 ) );
+
+		}
+
+	}
+
+	const pairs = convex ? strutPairs( geom, walls, braceAt, supportSpacing( params, 'struts' ) ) : [];
+	if ( type === 'auto' ) type = D <= BRACE_DEPTH ? 'none' : pairs.length ? 'struts' : 'rakers';
+	if ( type !== 'none' && ! convex ) {
+
+		// Braced round an inside corner: left to the engineer.
+		plan.type = 'design';
+		plan.toe = params.toe > 0 ? params.toe : Math.max( MIN_TOE, D * TOE_BRACED );
+		for ( const edge of walls ) {
+
+			plan.sideTypes[ edge.n ] = 'design';
+			plan.pileLength[ edge.system ] = pileLength( SYSTEMS[ edge.system ].stickUp, D, plan.toe );
+
+		}
+
+		const inside = edges.filter( e => e.angleA > 180 + 1e-6 ).map( e => e.n );
+		issue( 'needs-bracing-design', 'warn', `Over 4 m deep with ${ inside.length > 1 ? 'inside corners' : 'an inside corner' } (point${ inside.length > 1 ? 's' : '' } ${ listOf( inside ) }): walers, struts or rakers for this shape need an engineer's bracing design; none are drawn.` );
+		return plan;
+
+	}
+
+	plan.type = type;
+	const strutted = new Set( pairs.flatMap( p => p.edges ) );
+	for ( const edge of walls ) {
+
+		// A wall with none opposite takes rakers, unless both its neighbours are strutted and corner
+		// braces hold its ends.
+		const [ before, after ] = edgeNeighbours( geom, edge );
+		const held = strutted.has( before.n ) && strutted.has( after.n ) && braceAt.has( edge.n ) && braceAt.has( after.n % edges.length + 1 );
+		plan.sideTypes[ edge.n ] = type === 'struts' && ! strutted.has( edge.n ) && ! held ? 'rakers' : type;
+
+	}
+
+	if ( type !== 'none' ) plan.levels = levelsFor( params, D, plan );
+	const braced = plan.levels.length > 0;
+	plan.toe = params.toe > 0 ? params.toe : Math.max( MIN_TOE, D * ( braced ? TOE_BRACED : TOE_CANTILEVER ) );
+	for ( const edge of walls ) plan.pileLength[ edge.system ] = pileLength( SYSTEMS[ edge.system ].stickUp, D, plan.toe );
+	if ( ! braced ) {
+
+		for ( const edge of walls ) plan.sideTypes[ edge.n ] = 'none';
+		return plan;
+
+	}
+
+	// Walers: along the middle of the waler, mitred to the next wall's at a corner. Their length is the
+	// long point's, along the wall's face, as a mitred waler is cut and ordered.
+	const middle = edge => SYSTEMS[ edge.system ].inner + WALER_DEPTH / 2;
+	const inner = edge => SYSTEMS[ edge.system ].inner;
+	plan.levels.forEach( ( z, level ) => {
+
+		for ( const edge of walls ) {
+
+			const centre = edgeExtent( geom, edge, middle( edge ), z, middle );
+			if ( ! centre || centre[ 1 ] - centre[ 0 ] <= 0.5 ) continue;
+			const face = edgeExtent( geom, edge, inner( edge ), z, inner ) ?? centre;
+			const [ before, after ] = edgeNeighbours( geom, edge );
+			const t0 = before.method === 'wall' ? face[ 0 ] : centre[ 0 ];
+			const t1 = after.method === 'wall' ? face[ 1 ] : centre[ 1 ];
+			plan.members.push( member( 'waler', edge.n, level, onEdge( edge, centre[ 0 ], middle( edge ), z ), onEdge( edge, centre[ 1 ], middle( edge ), z ), { length: t1 - t0, mitre: [ before.method === 'wall' ? edge.angleA : 180, after.method === 'wall' ? edge.angleB : 180 ] } ) );
+
+		}
+
+	} );
+
+	if ( type === 'struts' || type === 'rakers' ) addEdgeBraces( geom, plan, braceAt );
+	if ( pairs.length && walls.some( e => plan.sideTypes[ e.n ] === 'struts' ) ) addEdgeStruts( geom, plan, pairs );
+	for ( const edge of walls ) {
+
+		if ( plan.sideTypes[ edge.n ] === 'rakers' ) addEdgeRakers( params, geom, plan, edge, braceAt );
+		if ( plan.sideTypes[ edge.n ] === 'tiebacks' ) addEdgeTiebacks( params, geom, plan, edge );
+
+	}
+
+	return plan;
+
+}
+
+// How far a waler's face is in from an edge's line.
+function edgeFace( edge ) {
+
+	return SYSTEMS[ edge.system ].inner + WALER_DEPTH;
+
+}
+
+// Wall edges that face each other closely enough for struts across: within 10 degrees of facing,
+// overlapping by 2 m or more, and under 20 m between their walers. Each wall takes one pair; the
+// pairs that overlap most go first, and a pair whose struts would cross ones already placed is left
+// out (a square's second pair: its other two walls are held by the corner braces). [ { edges: [ i, j ],
+// t0, t1 (the overlap along i), span, positions } ].
+function strutPairs( geom, walls, braceAt, spacing ) {
+
+	const parallel = Math.cos( STRUT_PARALLEL * DEG );
+	const options = [];
+	for ( let x = 0; x < walls.length; x ++ ) for ( let y = x + 1; y < walls.length; y ++ ) {
+
+		const [ p, q ] = [ walls[ x ], walls[ y ] ];
+		if ( p.dir[ 0 ] * q.dir[ 0 ] + p.dir[ 1 ] * q.dir[ 1 ] > - parallel ) continue;
+		// q's ends along p, and in front of it.
+		const along = c => ( c[ 0 ] - p.a[ 0 ] ) * p.dir[ 0 ] + ( c[ 1 ] - p.a[ 1 ] ) * p.dir[ 1 ];
+		const ahead = c => ( c[ 0 ] - p.a[ 0 ] ) * p.inward[ 0 ] + ( c[ 1 ] - p.a[ 1 ] ) * p.inward[ 1 ];
+		if ( ahead( q.a ) <= 0 || ahead( q.b ) <= 0 ) continue;
+		const t0 = Math.max( 0, Math.min( along( q.a ), along( q.b ) ) );
+		const t1 = Math.min( p.length, Math.max( along( q.a ), along( q.b ) ) );
+		if ( t1 - t0 < STRUT_OVERLAP ) continue;
+		const span = strutSpan( p, q, ( t0 + t1 ) / 2 );
+		if ( span > MAX_STRUT ) continue;
+		// Clear of the corner braces at a corner, as a rectangle's struts are.
+		const clear = ( n, atCorner ) => atCorner && braceAt.has( n ) ? Math.max( 1.5, braceAt.get( n ) + 1 ) : 1.5;
+		const c0 = clear( p.n, t0 < 0.01 );
+		const c1 = clear( p.n % geom.edges.length + 1, p.length - t1 < 0.01 );
+		options.push( { edges: [ p.n, q.n ], p, q, t0, t1, span, positions: spread( t0, t1, c0, c1, spacing ) } );
+
+	}
+
+	options.sort( ( a, b ) => ( b.t1 - b.t0 ) - ( a.t1 - a.t0 ) || a.span - b.span );
+	const chosen = [];
+	const used = new Set();
+	const lines = [];
+	for ( const option of options ) {
+
+		if ( used.has( option.edges[ 0 ] ) || used.has( option.edges[ 1 ] ) || option.positions.length === 0 ) continue;
+		const mine = option.positions.map( t => strutEnds( option.p, option.q, t ) );
+		if ( mine.some( ( [ a, b ] ) => lines.some( ( [ c, d ] ) => segmentsCross( a, b, c, d ) ) ) ) continue;
+		chosen.push( option );
+		lines.push( ...mine );
+		option.edges.forEach( n => used.add( n ) );
+
+	}
+
+	return chosen;
+
+}
+
+// A strut from wall p's waler face, t along p, square off p to wall q's waler face: its ends [ u, v ].
+function strutEnds( p, q, t ) {
+
+	const fp = edgeFace( p ), fq = edgeFace( q );
+	const start = [ p.a[ 0 ] + p.dir[ 0 ] * t + p.inward[ 0 ] * fp, p.a[ 1 ] + p.dir[ 1 ] * t + p.inward[ 1 ] * fp ];
+	// How far in from q's waler face the start is, and how fast that falls going along p's inward.
+	const ahead = ( start[ 0 ] - q.a[ 0 ] ) * q.inward[ 0 ] + ( start[ 1 ] - q.a[ 1 ] ) * q.inward[ 1 ] - fq;
+	const rate = - ( p.inward[ 0 ] * q.inward[ 0 ] + p.inward[ 1 ] * q.inward[ 1 ] );
+	const length = ahead / rate;
+	return [ start, [ start[ 0 ] + p.inward[ 0 ] * length, start[ 1 ] + p.inward[ 1 ] * length ] ];
+
+}
+
+function strutSpan( p, q, t ) {
+
+	const [ a, b ] = strutEnds( p, q, t );
+	return Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+
+}
+
+// Whether segments ab and cd cross (touching ends don't count).
+function segmentsCross( a, b, c, d ) {
+
+	const side = ( p, q, r ) => ( q[ 0 ] - p[ 0 ] ) * ( r[ 1 ] - p[ 1 ] ) - ( q[ 1 ] - p[ 1 ] ) * ( r[ 0 ] - p[ 0 ] );
+	return side( a, b, c ) * side( a, b, d ) < - 1e-12 && side( c, d, a ) * side( c, d, b ) < - 1e-12;
+
+}
+
+// Struts across each pair at every level, with king posts under the long ones (past 12 m).
+function addEdgeStruts( geom, plan, pairs ) {
+
+	const D = geom.depth;
+	const longest = Math.max( ...pairs.map( pair => Math.max( ...pair.positions.map( t => strutSpan( pair.p, pair.q, t ) ) ) ) );
+	const posts = longest > KING_POST_SPAN ? Math.ceil( longest / KING_POST_SPAN - 1e-9 ) - 1 : 0;
+	plan.struts = { across: pairs[ 0 ].edges, pairs: pairs.map( pair => pair.edges ), span: longest, positions: pairs.flatMap( pair => pair.positions ), kingPosts: posts, direct: false };
+	const frame = ( [ u, v ], z ) => [ u, - z, - v ];
+	plan.levels.forEach( ( z, level ) => {
+
+		for ( const pair of pairs ) for ( const t of pair.positions ) {
+
+			const [ a, b ] = strutEnds( pair.p, pair.q, t );
+			plan.members.push( member( 'strut', null, level, frame( a, z ), frame( b, z ) ) );
+
+		}
+
+	} );
+
+	for ( const pair of pairs ) for ( const t of pair.positions ) {
+
+		const [ a, b ] = strutEnds( pair.p, pair.q, t );
+		for ( let k = 1; k <= posts; k ++ ) {
+
+			const f = k / ( posts + 1 );
+			const [ u, v ] = [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * f, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * f ];
+			plan.members.push( member( 'kingpost', null, null, [ u, - D - KING_POST_TOE, - v ], [ u, - plan.levels[ 0 ] + 0.3, - v ], { yaw: Math.atan2( pair.p.inward[ 1 ], pair.p.inward[ 0 ] ) } ) );
+
+		}
+
+	}
+
+}
+
+// Corner braces at every level across the corners braceAt holds, their legs along each wall's waler
+// face from the corner (as a rectangle's: from where the corner's point is square off the face).
+function addEdgeBraces( geom, plan, braceAt ) {
+
+	const edges = geom.edges;
+	plan.levels.forEach( ( z, level ) => {
+
+		for ( const [ n, leg ] of braceAt ) {
+
+			const [ p, q ] = [ edges[ ( n - 2 + edges.length ) % edges.length ], edges[ n - 1 ] ];
+			plan.members.push( member( 'corner', null, level, onEdge( p, p.length - leg, edgeFace( p ), z ), onEdge( q, leg, edgeFace( q ), z ) ) );
+
+		}
+
+	} );
+
+}
+
+// Rakers off a wall's walers to kicker blocks on the floor, along the edge's floor, clear of corner
+// braces at its ends.
+function addEdgeRakers( params, geom, plan, edge, braceAt ) {
+
+	const D = geom.depth;
+	const angle = params.rakerAngle * DEG;
+	const face = edgeFace( edge );
+	const floor = edgeExtent( geom, edge, face, D, edgeFace );
+	if ( ! floor ) return;
+	const after = edge.n % geom.edges.length + 1;
+	const c0 = braceAt.has( edge.n ) ? Math.max( 1.5, braceAt.get( edge.n ) + 1 ) : 1.5;
+	const c1 = braceAt.has( after ) ? Math.max( 1.5, braceAt.get( after ) + 1 ) : 1.5;
+	const along = spread( floor[ 0 ], floor[ 1 ], c0, c1, supportSpacing( params, 'rakers' ) );
+	const yaw = Math.atan2( edge.inward[ 1 ], edge.inward[ 0 ] );
+	const rows = [];
+	plan.levels.forEach( ( z, level ) => {
+
+		const reach = ( D - z ) / Math.tan( angle );
+		rows.push( { z, angle: params.rakerAngle, reach, count: along.length } );
+		for ( const t of along ) {
+
+			plan.members.push( member( 'raker', edge.n, level, onEdge( edge, t, face, z ), onEdge( edge, t, face + reach, D ) ) );
+			plan.members.push( { type: 'kicker', side: edge.n, level, a: onEdge( edge, t, face + reach + KICKER.across / 2, D ), size: KICKER, length: 0, yaw } );
+
+		}
+
+	} );
+
+	plan.rakers[ edge.n ] = { reach: Math.max( ...rows.map( row => row.reach ) ) + face + KICKER.across, rows };
+
+}
+
+// Tiebacks off a wall's walers, as a rectangle's side has them (addTiebacks).
+function addEdgeTiebacks( params, geom, plan, edge ) {
+
+	const D = geom.depth;
+	const theta = params.anchorAngle * DEG;
+	const wedge = Math.tan( ( 45 + FRICTION_ANGLE / 2 ) * DEG );
+	const bond = params.bondLength;
+	const face = edgeFace( edge );
+	const middle = e => SYSTEMS[ e.system ].inner + WALER_DEPTH / 2;
+	const rows = [];
+	plan.levels.forEach( ( z, level ) => {
+
+		const extent = edgeExtent( geom, edge, middle( edge ), z, middle );
+		if ( ! extent || extent[ 1 ] - extent[ 0 ] <= 0.5 ) return;
+		const crossing = ( D - z + WALER_DEPTH * wedge ) / ( wedge + Math.tan( theta ) );
+		const free = Math.max( MIN_FREE, crossing / Math.cos( theta ) + Math.max( 1.5, 0.2 * D ) );
+		const total = free + bond;
+		const reach = total * Math.cos( theta ) - face;
+		const bondCentre = z + ( free + bond / 2 ) * Math.sin( theta );
+		const count = Math.max( 1, Math.round( ( extent[ 1 ] - extent[ 0 ] ) / supportSpacing( params, 'tiebacks' ) ) );
+		rows.push( { z, angle: params.anchorAngle, free, bond, reach, bondCentre, count } );
+		for ( let i = 0; i < count; i ++ ) {
+
+			const t = extent[ 0 ] + ( i + 0.5 ) * ( extent[ 1 ] - extent[ 0 ] ) / count;
+			const out = l => onEdge( edge, t, face - l * Math.cos( theta ), z + l * Math.sin( theta ) );
+			plan.members.push( member( 'tieback', edge.n, level, out( 0 ), out( total ), { free, bond, angle: params.anchorAngle, bondStart: out( free ) } ) );
+
+		}
+
+	} );
+
+	plan.anchors[ edge.n ] = { reach: rows.length ? Math.max( ...rows.map( row => row.reach ) ) : 0, rows };
+
+}
+
+// What stands at each point where two walls meet (plan.corners), and the corners a wall can't turn.
+function wallCorners( geom, plan, issue ) {
+
+	const edges = geom.edges;
+	const sharp = [];
+	edges.forEach( ( q, i ) => {
+
+		const p = edges[ ( i - 1 + edges.length ) % edges.length ];
+		if ( p.method !== 'wall' || q.method !== 'wall' ) return;
+		const angle = q.angleA;
+		const corner = { n: q.n, at: q.a, angle, system: q.system, kind: null };
+		if ( p.system !== q.system ) {
+
+			// Two systems: the one standing less far out runs on to the other's back (shoring.js).
+			plan.corners.push( { ...corner, kind: 'junction', system: [ p.system, q.system ] } );
+			return;
+
+		}
+
+		if ( angle < SHARPEST_CORNER ) {
+
+			sharp.push( q.n );
+			return;
+
+		}
+
+		const turn = Math.abs( 180 - angle );
+		if ( q.system === 'sheet-piles' ) {
+
+			// Interlocks swing a few degrees: no corner pile for a slight bend.
+			if ( turn < CORNER_TOLERANCE ) return;
+			plan.corners.push( { ...corner, kind: 'corner-pile', standard: Math.abs( turn - 90 ) <= CORNER_TOLERANCE } );
+
+		} else plan.corners.push( { ...corner, kind: q.system === 'soldier-piles' ? 'corner-soldier' : 'corner-bored' } );
+
+	} );
+
+	if ( sharp.length ) issue( 'corner-too-sharp', 'warn', `${ sharp.length > 1 ? 'Points' : 'Point' } ${ listOf( sharp ) }: under ${ SHARPEST_CORNER }° inside, sharper than a corner pile or waler mitre is made. The walls are drawn to it with no corner piece: square the corner off with a short edge, or have the corner detailed.` );
+
+}
+
+// Slide rail and trench boxes on a shaped pit's edges (plan.slideRail, plan.boxes), with what they
+// can't do: slide rail turns corners at posts, but not sharp or inside ones; trench boxes are two
+// panels spread apart, so an edge needs one facing it across the pit.
+function trenchEdges( geom, plan, issue ) {
+
+	const D = geom.depth;
+	const edges = geom.edges;
+	const stack = boxStack( D );
+	const rails = edges.filter( e => e.system === 'slide-rail' );
+	if ( rails.length ) {
+
+		const short = rails.filter( e => e.length < SLIDE_RAIL_MIN );
+		if ( short.length ) issue( 'edge-too-short-rail', 'warn', `${ edgesText( short ) } shorter than a slide rail panel (about ${ SLIDE_RAIL_MIN } m): no panels drawn there. Make ${ short.length > 1 ? 'them' : 'it' } longer, or shore ${ short.length > 1 ? 'them' : 'it' } another way.` );
+		const lined = rails.filter( e => e.length >= SLIDE_RAIL_MIN );
+		plan.slideRail = { stack, edges: lined.map( e => {
+
+			const bays = Math.max( 1, Math.ceil( e.length / SLIDE_RAIL_BAY - 0.01 ) );
+			return { n: e.n, bays, posts: Array.from( { length: bays - 1 }, ( _, k ) => ( k + 1 ) * e.length / bays ) };
+
+		} ) };
+		const sharp = [];
+		const inside = [];
+		edges.forEach( ( q, i ) => {
+
+			const p = edges[ ( i - 1 + edges.length ) % edges.length ];
+			const railed = e => e.system === 'slide-rail' && e.length >= SLIDE_RAIL_MIN;
+			if ( ! railed( p ) && ! railed( q ) ) return;
+			const corner = { n: q.n, at: q.a, angle: q.angleA, system: 'slide-rail' };
+			// A free end: the panels stop at an end post.
+			if ( ! railed( p ) || ! railed( q ) ) return plan.corners.push( { ...corner, kind: 'end-post' } );
+			const a = q.angleA;
+			if ( Math.abs( a - 180 ) <= RAIL_LINE ) plan.corners.push( { ...corner, kind: 'line-post' } );
+			else if ( a >= RAIL_CORNER[ 0 ] && a <= RAIL_CORNER[ 1 ] ) plan.corners.push( { ...corner, kind: 'corner-post', standard: true } );
+			else if ( a > RAIL_ADJUSTABLE[ 0 ] && a <= RAIL_ADJUSTABLE[ 1 ] ) plan.corners.push( { ...corner, kind: 'corner-post', standard: false } );
+			else if ( a > 180 ) inside.push( q.n );
+			else sharp.push( q.n );
+
+		} );
+		if ( sharp.length ) issue( 'corner-too-sharp', 'warn', `Slide rail at point${ sharp.length > 1 ? 's' : '' } ${ listOf( sharp ) }: under ${ RAIL_CORNER[ 0 ] }° inside, sharper than its corner posts turn. No post drawn there: square the corner off, or sheet-pile it.` );
+		if ( inside.length ) issue( 'corner-inside', 'warn', `Slide rail at point${ inside.length > 1 ? 's' : '' } ${ listOf( inside ) }: an inside corner, which its corner posts don't turn. No post drawn there: sheet-pile that corner, or have the supplier detail it.` );
+
+	}
+
+	const boxed = edges.filter( e => e.system === 'trench-box' );
+	if ( boxed.length === 0 ) return;
+	const least = BASE_BOX * FT;
+	const short = boxed.filter( e => e.length < least );
+	if ( short.length ) issue( 'edge-too-short-box', 'warn', `${ edgesText( short ) } shorter than the shortest trench box (2.4 m, 8 ft).` );
+	// Pairs facing each other no further apart than spreaders reach, the most overlap first.
+	const parallel = Math.cos( STRUT_PARALLEL * DEG );
+	const options = [];
+	for ( let x = 0; x < boxed.length; x ++ ) for ( let y = x + 1; y < boxed.length; y ++ ) {
+
+		const [ p, q ] = [ boxed[ x ], boxed[ y ] ];
+		if ( p.dir[ 0 ] * q.dir[ 0 ] + p.dir[ 1 ] * q.dir[ 1 ] > - parallel ) continue;
+		const along = c => ( c[ 0 ] - p.a[ 0 ] ) * p.dir[ 0 ] + ( c[ 1 ] - p.a[ 1 ] ) * p.dir[ 1 ];
+		const ahead = c => ( c[ 0 ] - p.a[ 0 ] ) * p.inward[ 0 ] + ( c[ 1 ] - p.a[ 1 ] ) * p.inward[ 1 ];
+		const t0 = Math.max( 0, Math.min( along( q.a ), along( q.b ) ) );
+		const t1 = Math.min( p.length, Math.max( along( q.a ), along( q.b ) ) );
+		const width = Math.min( ahead( q.a ), ahead( q.b ) );
+		if ( width <= 2 * PANEL || width - 2 * PANEL > MAX_SPREAD ) continue;
+		const lengths = boxRun( t1 - t0 );
+		if ( lengths.length === 0 ) continue;
+		options.push( { edges: [ p.n, q.n ], t0, t1, width, lengths, stack } );
+
+	}
+
+	options.sort( ( a, b ) => ( b.t1 - b.t0 ) - ( a.t1 - a.t0 ) );
+	const used = new Set();
+	for ( const option of options ) {
+
+		if ( used.has( option.edges[ 0 ] ) || used.has( option.edges[ 1 ] ) ) continue;
+		plan.boxes.push( option );
+		option.edges.forEach( n => used.add( n ) );
+
+	}
+
+	// What the boxes leave bare along the edges they line: past the run's ends, and where the edge
+	// facing it stops short (the corner of an L, where the arms' boxes don't reach).
+	const bare = [];
+	for ( const box of plan.boxes ) {
+
+		const [ p, q ] = box.edges.map( n => edges[ n - 1 ] );
+		const run = box.lengths.reduce( ( sum, ft ) => sum + ft * FT, 0 );
+		const middle = ( box.t0 + box.t1 ) / 2;
+		const ends = [ middle - run / 2, middle + run / 2 ];
+		const onQ = ends.map( t => ( p.a[ 0 ] + p.dir[ 0 ] * t - q.a[ 0 ] ) * q.dir[ 0 ] + ( p.a[ 1 ] + p.dir[ 1 ] * t - q.a[ 1 ] ) * q.dir[ 1 ] );
+		for ( const [ edge, [ lo, hi ] ] of [ [ p, ends ], [ q, [ Math.min( ...onQ ), Math.max( ...onQ ) ] ] ] ) {
+
+			const open = Math.max( 0, lo ) + Math.max( 0, edge.length - hi );
+			if ( open > 0.3 ) bare.push( `E${ edge.n } (${ round( open, 1 ) } m)` );
+
+		}
+
+	}
+
+	if ( bare.length ) issue( 'box-gap', 'warn', `Past the trench boxes, part of ${ listOf( bare ) } is bare: slope it back, or shore it another way, before anyone works there.`, 'WorkSafeBC 20.81(2)' );
+
+	// An edge across the end of a run of boxes, between two boxed edges, is the trench's open end.
+	const [ ends, alone ] = [ true, false ].map( end => boxed.filter( e => {
+
+		if ( used.has( e.n ) || e.length < least ) return false;
+		const [ before, after ] = edgeNeighbours( geom, e );
+		return end === ( used.has( before.n ) && used.has( after.n ) && e.length <= MAX_SPREAD + 2 * PANEL );
+
+	} ) );
+	for ( const e of alone ) issue( `no-opposite-panel-E${ e.n }`, 'warn', `Edge E${ e.n }'s box has nothing to spread against (no edge facing it within ${ MAX_SPREAD } m): left unshored. Sheet piles there, or an engineer's design.` );
+	const corners = edges.filter( ( q, i ) => q.system === 'trench-box' || edges[ ( i - 1 + edges.length ) % edges.length ].system === 'trench-box' ).map( e => e.n );
+	if ( corners.length ) issue( 'open-corner', 'warn', `Trench boxes leave the corners open (point${ corners.length > 1 ? 's' : '' } ${ listOf( corners ) })${ ends.length ? `, and the end${ ends.length > 1 ? 's' : '' } across ${ listOf( ends.map( e => `E${ e.n }` ) ) }` : '' }: end plates or sheet piles there, or slope them back, before anyone works there.`, 'WorkSafeBC 20.81(2)' );
+
+}
+
+// 'Edge E2', 'Edges E2 and E5'.
+function edgesText( list ) {
+
+	return `Edge${ list.length > 1 ? 's' : '' } ${ listOf( list.map( e => `E${ e.n }` ) ) }`;
+
+}
+
+// '1', '1 and 4', '1, 4 and 6'.
+function listOf( items ) {
+
+	const words = items.map( String );
+	return words.length < 2 ? words.join( '' ) : `${ words.slice( 0, - 1 ).join( ', ' ) } and ${ words[ words.length - 1 ] }`;
 
 }
 
@@ -1446,9 +2325,16 @@ function member( type, side, level, a, b, extra = {} ) {
 // `spacing` apart (STRUT_SPACING unless set: the first shoring's rule).
 function positions( t0, t1, clear, spacing = STRUT_SPACING ) {
 
-	const from = t0 + clear;
-	const to = t1 - clear;
-	if ( to - from < 0.5 ) return clear > 1.5 ? [] : [ ( t0 + t1 ) / 2 ];
+	return spread( t0, t1, clear, clear, spacing );
+
+}
+
+// The same with a clearance of its own at each end.
+function spread( t0, t1, c0, c1, spacing ) {
+
+	const from = t0 + c0;
+	const to = t1 - c1;
+	if ( to - from < 0.5 ) return Math.max( c0, c1 ) > 1.5 ? [] : [ ( t0 + t1 ) / 2 ];
 	const n = Math.ceil( ( to - from ) / spacing - 0.01 ) + 1;
 	return Array.from( { length: n }, ( _, i ) => from + i * ( to - from ) / ( n - 1 ) );
 
@@ -1698,7 +2584,8 @@ export function currentStage( params, stages ) {
 // one is left. Use with depthAt( geom, u, v, stage.dig ).
 export function geometryAtStage( geom, plan, stage ) {
 
-	if ( stage.berm === null || stage.berm === undefined ) return geom;
+	// A shaped pit is dug flat to each stage's depth: no berm is left in front of its rakers.
+	if ( stage.berm === null || stage.berm === undefined || geom.polygon ) return geom;
 	return {
 		...geom,
 		sides: geom.sides.map( side => plan.sideTypes[ side.n ] !== 'rakers' ? side : {
@@ -1720,7 +2607,7 @@ export function geometryAtStage( geom, plan, stage ) {
 // out from the toe, [P20] 20.1, where a structure needs a QRP, 20.78(1)(b)), and tiebacks' zones.
 export function excavationQuantities( params, geom = excavationGeometry( params ), plan = bracingPlan( params, geom ) ) {
 
-	if ( geom.polygon ) return polygonQuantities( geom );
+	if ( geom.polygon ) return polygonQuantities( geom, plan );
 	const D = geom.depth;
 	const shape = outlines( geom );
 	const walls = geom.sides.filter( s => s.method === 'wall' ).map( side => {
@@ -1798,7 +2685,7 @@ export function excavationQuantities( params, geom = excavationGeometry( params 
 // A polygon's quantities, as a rectangle's with no walls or members: the zones are polygons, the
 // top of the cut offset outwards (the adjacent band the depth out from the toe, which is the top
 // unless the run is more than the depth), and the trench rule reads the narrowest width.
-function polygonQuantities( geom ) {
+function polygonQuantities( geom, plan ) {
 
 	const D = geom.depth;
 	const shape = outlines( geom );
@@ -1807,7 +2694,7 @@ function polygonQuantities( geom ) {
 	const trench = deepest > SAFE_DEPTH && polygonFloorWidth( geom ) < TRENCH_WIDTH;
 	const setback = trench ? SPOIL_TRENCH : SPOIL_OTHER;
 	const out = reach => reach > 0 ? levelLoop( geom.points, geom.offset, - reach ) : top.map( p => [ ...p ] );
-	return {
+	const quantities = {
 		volume: cutVolume( geom ),
 		top: shape.topSize,
 		floor: shape.floorSize,
@@ -1826,6 +2713,69 @@ function polygonQuantities( geom ) {
 		tiebacks: { count: 0, metres: 0 },
 		zones: { cut: out( 0 ), spoil: out( setback ), adjacent: out( Math.max( 0, D - geom.profile.run ) ), anchors: [], shored: [] },
 	};
+	if ( ! geom.edges ) return quantities;
+
+	// Shored edge by edge: each wall along its edge, its piles counted round the whole outline (a pile
+	// two walls of the same system share at a corner once), corner piles on their own.
+	const edges = geom.edges;
+	const walls = edges.filter( e => e.method === 'wall' ).map( edge => {
+
+		const system = SYSTEMS[ edge.system ];
+		const wall = { side: `E${ edge.n }`, n: edge.n, system: edge.system, length: edge.length, area: exposedArea( geom, edge ), pileLength: plan.pileLength[ edge.system ] };
+		if ( edge.system === 'sheet-piles' ) wall.sheets = Math.max( 2, Math.round( edge.length / system.pitch ) );
+		else {
+
+			wall.bays = Math.max( 1, Math.ceil( edge.length / ( system.spacing ?? system.centres ) - 0.01 ) );
+			if ( edge.system === 'soldier-piles' ) wall.lagging = wall.area + ABOVE * edge.length;
+
+		}
+
+		return wall;
+
+	} );
+	const piles = {};
+	for ( const wall of walls ) piles[ wall.system ] = ( piles[ wall.system ] ?? 0 ) + ( wall.sheets ?? wall.bays + 1 );
+	// Shared at a corner: one pile for two bays' ends.
+	for ( const corner of plan.corners ) if ( corner.kind === 'corner-soldier' || corner.kind === 'corner-bored' ) piles[ corner.system ] -= 1;
+	const cornerPiles = plan.corners.filter( c => c.kind === 'corner-pile' );
+	const count = type => plan.members.filter( m => m.type === type ).length;
+	const metres = type => plan.members.filter( m => m.type === type ).reduce( ( sum, m ) => sum + m.length, 0 );
+	const toeOut = D;
+	Object.assign( quantities, {
+		walls,
+		wallArea: walls.reduce( ( sum, w ) => sum + w.area, 0 ),
+		piles,
+		cornerPiles: { standard: cornerPiles.filter( c => c.standard ).length, fabricated: cornerPiles.filter( c => ! c.standard ).length },
+		walers: metres( 'waler' ),
+		struts: { count: count( 'strut' ), metres: metres( 'strut' ) },
+		corners: count( 'corner' ),
+		kingPosts: count( 'kingpost' ),
+		rakers: { count: count( 'raker' ), metres: metres( 'raker' ) },
+		kickers: count( 'kicker' ),
+		tiebacks: { count: count( 'tieback' ), metres: metres( 'tieback' ) },
+	} );
+	if ( plan.slideRail ) {
+
+		const rails = plan.slideRail;
+		const panels = rails.edges.reduce( ( sum, e ) => sum + e.bays, 0 ) * rails.stack.length;
+		const posts = rails.edges.reduce( ( sum, e ) => sum + e.posts.length, 0 ) + plan.corners.filter( c => [ 'line-post', 'end-post', 'corner-post' ].includes( c.kind ) ).length;
+		quantities.slideRail = { panels, posts, cornerPosts: plan.corners.filter( c => c.kind === 'corner-post' ).length };
+
+	}
+
+	if ( plan.boxes.length ) quantities.boxes = plan.boxes.reduce( ( sum, b ) => sum + b.lengths.length * b.stack.length, 0 );
+	quantities.zones.anchors = Object.entries( plan.anchors ).map( ( [ n, { reach } ] ) => ( { side: Number( n ), reach, polygon: edgeZone( edges[ n - 1 ], reach ) } ) );
+	// Behind each wall or trench system, the band its load comes from [P20] 20.86.
+	quantities.zones.shored = edges.filter( e => e.method === 'wall' || e.method === 'trench' ).map( e => ( { side: e.n, polygon: edgeZone( e, Math.max( 0.5, toeOut ) ) } ) );
+	return quantities;
+
+}
+
+// The strip behind an edge, `reach` out from it.
+function edgeZone( edge, reach ) {
+
+	const out = [ - edge.inward[ 0 ] * reach, - edge.inward[ 1 ] * reach ];
+	return [ [ ...edge.a ], [ ...edge.b ], [ edge.b[ 0 ] + out[ 0 ], edge.b[ 1 ] + out[ 1 ] ], [ edge.a[ 0 ] + out[ 0 ], edge.a[ 1 ] + out[ 1 ] ] ];
 
 }
 
@@ -1976,7 +2926,8 @@ export function compareMethods( params ) {
 function comparePolygon( params, geom ) {
 
 	const shape = outlines( geom );
-	if ( ! shape.floor ) return [];
+	// Cut edge by edge, the floor isn't one offset from the points: nothing to compare it fairly with.
+	if ( ! shape.floor || geom.mixed ) return [];
 	const options = [
 		{ method: 'slope', label: `sloped (${ ratio( SOILS[ params.soil ].slope ) }, soil ${ params.soil === 'wet' ? 'C, wet' : params.soil })`, params: { ...params, method: 'slope', support: NO_SUPPORT, slopeBy: 'soil', stage: - 1 } },
 		{ method: 'bench', label: steppedLabel( params, { width: polygonFloorWidth( geom ), length: Infinity } ), params: { ...params, method: 'bench', stage: - 1 } },
@@ -2034,9 +2985,14 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 	const D = geom.depth;
 	const soil = SOILS[ params.soil ];
 	const shape = outlines( geom );
-	// A polygon is read as one side cut all round ("the sides" in the words), and by its narrowest
-	// width (polygonFloorWidth) for the trench rules.
-	const sides = geom.polygon ? [ { ...geom.profile, n: 'all round', system: null } ] : geom.sides;
+	// A polygon cut one way is read as one side cut all round ("the sides" in the words), one cut edge
+	// by edge by its edges (E1, E2...), and either by its narrowest width (polygonFloorWidth) for the
+	// trench rules.
+	const allRound = geom.polygon && ! geom.edges;
+	const sides = allRound ? [ { ...geom.profile, n: 'all round', system: null } ] : geom.edges ? geom.edges.map( e => ( { ...e, n: `E${ e.n }` } ) ) : geom.sides;
+	// 'side 2', 'sides 1 and 3'; 'edge E2', 'edges E1 and E3'.
+	const which = list => `${ geom.edges ? 'edge' : 'side' }${ list.length > 1 ? 's' : '' } ${ names( list ) }`;
+	const Which = list => capitalise( which( list ) );
 	const floorWidth = geom.polygon ? polygonFloorWidth( geom ) : shape.floorSize ? Math.min( shape.floorSize.width, shape.floorSize.length ) : 0;
 	const sloped = sides.filter( s => s.method === 'slope' );
 	const benched = sides.filter( s => s.method === 'bench' );
@@ -2045,15 +3001,15 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 	const deep = D > SAFE_DEPTH;
 	const slope = slopeOf( params );
 
-	if ( deep && sloped.length && slope < STEEPEST ) add( 'too-steep', 'stop', `Over 1.2 m deep with ${ geom.polygon ? 'the sides' : `side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) }` } steeper than WorkSafeBC allows even in hard, solid soil (3 : 4): ${ geom.polygon ? 'slope or bench' : 'slope, bench or shore' } them before anyone goes in.`, 'WorkSafeBC 20.81(1), Figure 20-1' );
+	if ( deep && sloped.length && slope < STEEPEST ) add( 'too-steep', 'stop', `Over 1.2 m deep with ${ allRound ? 'the sides' : which( sloped ) } steeper than WorkSafeBC allows even in hard, solid soil (3 : 4): slope, bench or shore them before anyone goes in.`, 'WorkSafeBC 20.81(1), Figure 20-1' );
 	else if ( deep && sloped.length && slope < soil.slope ) add( 'steeper-than-soil', 'warn', `Sloped at ${ ratio( slope ) }, steeper than the ${ ratio( soil.slope ) } suggested for soil ${ params.soil === 'wet' ? 'C (wet)' : params.soil }: WorkSafeBC asks for slopes that keep the faces stable in the soil there.`, `WorkSafeBC 20.81(1)(b); ${ soil.source }` );
 	if ( D > ENGINEERED_DEPTH && unsupported.length ) {
 
 		// Figure 20-1 stops at 6 m, so deeper slopes are a QRP's (20.78(1)(a), 20.81(1)(a)); Figure
 		// 20-2's note makes deeper benches a professional engineer's.
 		const how = [
-			sloped.length ? `${ geom.polygon ? 'the slopes all round' : `the slope${ sloped.length > 1 ? 's' : '' } on side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) }` } to a QRP's written instructions (20.78(1)(a), 20.81(1)(a))` : '',
-			benched.length ? `${ geom.polygon ? 'the benches all round' : `the benches on side${ benched.length > 1 ? 's' : '' } ${ names( benched ) }` } a professional engineer's design (Figure 20-2)` : '',
+			sloped.length ? `${ allRound ? 'the slopes all round' : `the slope${ sloped.length > 1 ? 's' : '' } on ${ which( sloped ) }` } to a QRP's written instructions (20.78(1)(a), 20.81(1)(a))` : '',
+			benched.length ? `${ allRound ? 'the benches all round' : `the benches on ${ which( benched ) }` } a professional engineer's design (Figure 20-2)` : '',
 		].filter( Boolean );
 		add( 'deep-slope', 'warn', `Over 6 m deep, past Figures 20-1 and 20-2: ${ how.join( '; ' ) }.`, `WorkSafeBC 20.78(1)(a), ${ benched.length ? 'Figures 20-1, 20-2' : 'Figure 20-1' }` );
 
@@ -2087,7 +3043,7 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 
 		if ( side.method !== 'wall' ) continue;
 		const system = SYSTEMS[ side.system ];
-		if ( below && ! system.watertight ) add( `pervious-${ side.n }`, 'warn', `Side ${ side.n }: water comes through the ${ system.label.toLowerCase() } below the groundwater: dewater, grout, or use sheet or secant piles.`, 'NAVFAC DM 7.02 Table 4; FHWA GEC 4 Table 12' );
+		if ( below && ! system.watertight ) add( `pervious-${ side.n }`, 'warn', `${ Which( [ side ] ) }: water comes through the ${ system.label.toLowerCase() } below the groundwater: dewater, grout, or use sheet or secant piles.`, 'NAVFAC DM 7.02 Table 4; FHWA GEC 4 Table 12' );
 
 	}
 
@@ -2101,7 +3057,8 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 
 	}
 
-	const cantilever = plan.walls.length && plan.levels.length === 0;
+	// (A shaped pit left to an engineer's bracing design is flagged for that instead.)
+	const cantilever = plan.walls.length && plan.levels.length === 0 && plan.type !== 'design';
 	if ( cantilever && D > CANTILEVER_MAX ) add( 'cantilever', 'stop', `A ${ round( D, 1 ) } m cantilever wall, past the practice limit of about 5.5 m: add struts, rakers or tiebacks.`, 'USACE EM 1110-2-2504 2-4a; Caltrans T&S 7-1' );
 	else if ( cantilever && D > BRACE_DEPTH ) add( 'cantilever', 'warn', `A ${ round( D, 1 ) } m cantilever wall: usually braced past about 4 m.`, 'USACE EM 1110-2-2504 2-4a' );
 
@@ -2126,7 +3083,8 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 
 	for ( const side of sides ) {
 
-		if ( side.method === 'wall' && plan.sideTypes[ side.n ] === 'rakers' && params.bracing === 'struts' ) add( `no-strut-${ side.n }`, 'note', `Side ${ side.n } has no wall opposite to strut against: rakers instead.`, 'planning default' );
+		const n = geom.edges ? Number( String( side.n ).slice( 1 ) ) : side.n;
+		if ( side.method === 'wall' && plan.sideTypes[ n ] === 'rakers' && params.bracing === 'struts' ) add( `no-strut-${ side.n }`, 'note', `${ Which( [ side ] ) } has no wall opposite to strut against: rakers instead.`, 'planning default' );
 
 	}
 
@@ -2141,15 +3099,15 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 
 	for ( const [ n, { rows } ] of Object.entries( plan.anchors ) ) {
 
-		if ( rows.some( r => r.bondCentre < BOND_COVER ) ) add( `anchor-cover-${ n }`, 'warn', `Side ${ n }: the top tiebacks' bond zone is under less than 4.5 m of soil: steeper anchors or a lower first level.`, 'FHWA GEC 4 5.3.7' );
+		if ( rows.some( r => r.bondCentre < BOND_COVER ) ) add( `anchor-cover-${ n }`, 'warn', `${ Which( [ { n: geom.edges ? `E${ n }` : n } ] ) }: the top tiebacks' bond zone is under less than 4.5 m of soil: steeper anchors or a lower first level.`, 'FHWA GEC 4 5.3.7' );
 
 	}
 
 	for ( const [ n, { reach } ] of Object.entries( plan.rakers ) ) {
 
 		const side = sides[ n - 1 ];
-		const across = side.axis ? shape.floorSize?.width : shape.floorSize?.length;
-		if ( across && reach > across / 2 ) add( `raker-floor-${ n }`, 'note', `Side ${ n }: rakers and kickers take ${ round( reach, 1 ) } m of the floor, over half of it: struts or tiebacks?`, 'planning default; Deep Excavation LLC' );
+		const across = geom.polygon ? floorWidth : side.axis ? shape.floorSize?.width : shape.floorSize?.length;
+		if ( across && reach > across / 2 ) add( `raker-floor-${ n }`, 'note', `${ Which( [ side ] ) }: rakers and kickers take ${ round( reach, 1 ) } m of the floor, over half of it: struts or tiebacks?`, 'planning default; Deep Excavation LLC' );
 
 	}
 
@@ -2161,6 +3119,9 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 	}
 
 	if ( geom.trench && ( geom.system === 'hydraulic' ) && ( params.soil === 'C' || params.soil === 'wet' || below ) ) add( 'hydraulic-soil', 'warn', 'Hydraulic shores in type C or wet ground: suppliers\' tables usually don\'t allow it.', 'NAXSA; OSHA App. D, for comparison' );
+
+	// Where the shoring can't follow a shaped pit's outline.
+	if ( plan.issues ) flags.push( ...plan.issues );
 
 	if ( floorWidth > 0 && floorWidth < TRENCH_WIDTH && deep ) {
 

@@ -1113,18 +1113,17 @@ test( 'what\'s placed in an L\'s notch isn\'t in its cut: polygon zones are thei
 
 } );
 
-test( 'too steep: a rectangle can be shored, a polygon only sloped or benched', () => {
+test( 'too steep: a rectangle or a shaped pit can be sloped, benched or shored', () => {
 
 	const vertical = { depth: 2, method: 'slope', slopeBy: 'custom', slope: 0 };
 	const text = params => X.excavationFlags( X.normaliseExcavation( params ) ).find( f => f.id === 'too-steep' ).text;
 	assert.match( text( { ...vertical, width: 10, length: 10 } ), /slope, bench or shore them before anyone goes in/ );
 	const shaped = text( { ...vertical, points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ], [ 0, 10 ] ] } );
-	assert.match( shaped, /slope or bench them before anyone goes in/ );
-	assert.doesNotMatch( shaped, /shore/ );
+	assert.match( shaped, /Over 1\.2 m deep with the sides steeper .*: slope, bench or shore them before anyone goes in/ );
 
 } );
 
-test( 'points save and load; shoring becomes a vertical cut', () => {
+test( 'points save and load; shored, or cut edge by edge', () => {
 
 	const points = [ [ 0, 0 ], [ 12, 0 ], [ 12, 5 ], [ 4, 9 ] ];
 	const params = X.normaliseExcavation( { width: 12, length: 9, depth: 2.5, slope: 1.5, points } );
@@ -1132,17 +1131,37 @@ test( 'points save and load; shoring becomes a vertical cut', () => {
 	const saved = X.saveExcavation( params );
 	assert.deepEqual( saved.points, points );
 	assert.deepEqual( X.normaliseExcavation( JSON.parse( JSON.stringify( saved ) ) ), params );
-	for ( const p of [ { method: 'shore', support: 'sheet-piles' }, { support: 'soldier-piles' }, { method: 'sides', side1: 'secant-piles' } ] ) {
+	// Shored: every edge a wall of the system, cut vertical; the edges aren't saved.
+	for ( const p of [ { method: 'shore', support: 'sheet-piles' }, { support: 'soldier-piles' } ] ) {
 
 		const shored = X.normaliseExcavation( { width: 12, length: 9, depth: 2.5, slope: 1.5, slopeBy: 'soil', ...p, points } );
-		assert.equal( shored.method, 'slope', JSON.stringify( p ) );
-		assert.equal( shored.slope, 0 );
-		assert.equal( X.slopeOf( shored ), 0 );
-		assert.equal( shored.support, 'none' );
+		assert.equal( shored.method, 'shore', JSON.stringify( p ) );
+		assert.equal( shored.support, p.support );
+		assert.equal( shored.edges, null );
 		assert.deepEqual( X.normaliseExcavation( shored ), shored );
-		assert.equal( X.excavationGeometry( shored ).profile.profile, 'vertical' );
+		const geom = X.excavationGeometry( shored );
+		assert.equal( geom.profile.profile, 'vertical' );
+		assert.deepEqual( geom.edges.map( e => e.system ), Array( 4 ).fill( p.support ) );
+		const kept = X.saveExcavation( shored );
+		assert.ok( ! ( 'edges' in kept ) && ! ( 'method' in kept ) && kept.support === p.support );
+		assert.deepEqual( X.normaliseExcavation( JSON.parse( JSON.stringify( kept ) ) ), shored );
 
 	}
+
+	// Cut edge by edge: the edges saved, padded with sloped ones to the points or cut short.
+	const sides = X.normaliseExcavation( { width: 12, length: 9, depth: 2.5, method: 'sides', edges: [ 'secant-piles', 'bench' ], points } );
+	assert.deepEqual( sides.edges, [ 'secant-piles', 'bench', 'slope', 'slope' ] );
+	assert.deepEqual( X.normaliseExcavation( { ...sides, edges: [ ...sides.edges, 'slope', 'sheet-piles' ] } ).edges, sides.edges );
+	assert.deepEqual( X.normaliseExcavation( { ...sides, edges: [ 'nonsense', 'slide-rail' ] } ).edges, [ 'slope', 'slide-rail', 'slope', 'slope' ] );
+	const bySides = X.saveExcavation( sides );
+	assert.deepEqual( bySides.edges, sides.edges );
+	assert.deepEqual( X.normaliseExcavation( JSON.parse( JSON.stringify( bySides ) ) ), sides );
+	// Edges only for a shaped pit cut edge by edge.
+	assert.equal( X.normaliseExcavation( { ...sides, method: 'slope' } ).edges, null );
+	assert.equal( X.normaliseExcavation( { width: 12, length: 9, method: 'sides', edges: [ 'bench' ] } ).edges, null );
+	// Hydraulic shores are a rail pair across a trench: a shaped pit gets trench boxes.
+	assert.equal( X.normaliseExcavation( { method: 'shore', support: 'hydraulic', points } ).support, 'trench-box' );
+	assert.equal( X.normaliseExcavation( { method: 'shore', support: 'hydraulic', width: 3, length: 9 } ).support, 'hydraulic' );
 
 	// Benched stays benched.
 	assert.equal( X.normaliseExcavation( { method: 'bench', points } ).method, 'bench' );
@@ -1278,5 +1297,202 @@ test( 'cutProfile is a polygon pit\'s profile', () => {
 		assert.deepEqual( X.cutProfile( p ), X.excavationGeometry( { ...p, points: square } ).profile, JSON.stringify( given ) );
 
 	}
+
+} );
+
+// --- shaped pits, shored or cut edge by edge -------------------------------------------------------
+
+const L = [ [ 0, 0 ], [ 10, 0 ], [ 10, 4 ], [ 4, 4 ], [ 4, 10 ], [ 0, 10 ] ];
+
+test( 'a shaped pit cut one way all round digs exactly as before', () => {
+
+	// Captured before edges existed: depth over a grid and the volume of the L, sloped 1 : 1, 3 m.
+	const old = { width: 10, length: 10, depth: 3, slope: 1, points: L };
+	const geom = X.excavationGeometry( X.normaliseExcavation( old ) );
+	assert.equal( geom.edges, undefined );
+	assert.equal( X.cutVolume( geom ), 59.32775355575346 );
+	// Every edge sloped the same, cut edge by edge: the same, to the bit.
+	const alike = X.excavationGeometry( X.normaliseExcavation( { ...old, method: 'sides', edges: Array( 6 ).fill( 'slope' ) } ) );
+	assert.equal( alike.mixed, false );
+	for ( let u = - 4; u <= 14; u += 0.5 ) for ( let v = - 4; v <= 14; v += 0.5 ) assert.ok( Math.abs( X.depthAt( alike, u, v, 3 ) - X.depthAt( geom, u, v, 3 ) ) <= 1e-12 || X.depthAt( alike, u, v, 3 ) === X.depthAt( geom, u, v, 3 ), `${ u }, ${ v }` );
+	assert.ok( Math.abs( X.cutVolume( alike ) - X.cutVolume( geom ) ) <= 1e-9 );
+	// The edges' own depth agrees too, where it's worked out edge by edge.
+	const forced = { ...alike, mixed: true };
+	for ( let u = - 4; u <= 14; u += 0.5 ) for ( let v = - 4; v <= 14; v += 0.5 ) {
+
+		const a = X.depthAt( forced, u, v, 3 ), b = X.depthAt( geom, u, v, 3 );
+		assert.ok( a === b || Math.abs( a - b ) <= 1e-12, `${ u }, ${ v }: ${ a } edge by edge, ${ b }` );
+
+	}
+
+} );
+
+test( 'a shaped pit cut edge by edge: a wall on one edge, slopes on the rest', () => {
+
+	const params = X.normaliseExcavation( { width: 10, length: 10, depth: 3, slope: 1, method: 'sides', edges: [ 'sheet-piles', 'slope', 'slope', 'slope', 'slope', 'slope' ], points: L } );
+	const geom = X.excavationGeometry( params );
+	assert.equal( geom.mixed, true );
+	// Just inside E1 (v = 0, u 0 to 10) the full depth, eased as a rectangle's wall; outside it nothing.
+	assert.equal( X.depthAt( geom, 5, 0.6, 3 ), 3 );
+	assert.equal( X.depthAt( geom, 5, - 1, 3 ), - Infinity );
+	// In from a sloped edge, the slope.
+	assert.ok( Math.abs( X.depthAt( geom, 2, 8, 3 ) - 2 ) < 1e-9 );
+	// The points are the top; the floor is along E1 and 3 m in elsewhere.
+	const shape = X.outlines( geom );
+	const onLine = ( loop, test ) => loop.some( test );
+	assert.deepEqual( shape.top, L );
+	assert.ok( onLine( shape.floor, p => Math.abs( p[ 1 ] ) < 0.05 && p[ 0 ] > 2.9 && p[ 0 ] < 7.1 ), 'the floor at E1' );
+	assert.ok( ! onLine( shape.floor, p => p[ 0 ] < 2.95 ), 'the floor 3 m in from E6' );
+	// Drawn by the floor, the top is the points along E1 and 3 m out elsewhere.
+	const byFloor = X.outlines( X.excavationGeometry( { ...params, outline: 'floor' } ) );
+	assert.ok( onLine( byFloor.top, p => Math.abs( p[ 1 ] ) < 0.05 && p[ 0 ] < - 2.9 ) && onLine( byFloor.top, p => Math.abs( p[ 1 ] ) < 0.05 && p[ 0 ] > 12.9 ), 'the top along E1, the wall running on into the slopes\' wings' );
+	assert.ok( ! onLine( byFloor.top, p => p[ 1 ] < - 0.05 ), 'nothing dug past the wall' );
+	assert.ok( onLine( byFloor.top, p => Math.abs( p[ 0 ] + 3 ) < 0.05 ), 'the top 3 m out past E6' );
+	assert.deepEqual( byFloor.floor, L );
+	// Its volume, against the surface summed on a fine grid.
+	let sum = 0;
+	const step = 0.05;
+	for ( let u = - 4 + step / 2; u < 14; u += step ) for ( let v = - 4 + step / 2; v < 14; v += step ) sum += Math.max( 0, X.depthAt( geom, u, v, 3 ) ) * step * step;
+	const volume = X.cutVolume( geom );
+	assert.ok( Math.abs( volume - sum ) < 0.02 * sum, `${ volume } m³, ${ sum } m³ summed` );
+	// The wall's area: E1 between the slopes' faces, less in their wings.
+	const wall = X.planExcavation( params ).quantities.walls[ 0 ];
+	assert.equal( wall.side, 'E1' );
+	assert.ok( wall.area < 10 * 3 && wall.area > 10 * 3 - 2 * 4.5 - 1e-6, `${ wall.area }` );
+	// Nothing to compare it with fairly.
+	assert.deepEqual( X.compareMethods( params ), [] );
+
+} );
+
+test( 'a square drawn by points and shored as the rectangle has the rectangle\'s quantities', () => {
+
+	const base = { width: 12, length: 12, depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'auto' };
+	const rect = X.planExcavation( base );
+	const square = X.planExcavation( { ...base, points: [ [ - 6, - 6 ], [ 6, - 6 ], [ 6, 6 ], [ - 6, 6 ] ] } );
+	const count = ( d, type ) => d.plan.members.filter( m => m.type === type ).length;
+	assert.equal( square.plan.type, 'struts' );
+	assert.deepEqual( square.plan.levels, rect.plan.levels );
+	assert.deepEqual( square.plan.pileLength, rect.plan.pileLength );
+	const sheets = d => d.quantities.walls.map( w => w.sheets ).sort();
+	sheets( square ).forEach( ( n, i ) => assert.ok( Math.abs( n - sheets( rect )[ i ] ) <= 1 ) );
+	assert.ok( Math.abs( square.quantities.walers - rect.quantities.walers ) <= 0.02 * rect.quantities.walers, `${ square.quantities.walers } m of waler, ${ rect.quantities.walers } m` );
+	assert.equal( count( square, 'strut' ), count( rect, 'strut' ) );
+	assert.equal( count( square, 'corner' ), count( rect, 'corner' ) );
+	assert.equal( count( square, 'corner' ) / square.plan.levels.length, 4 );
+	assert.deepEqual( square.quantities.cornerPiles, { standard: 4, fabricated: 0 } );
+	assert.ok( Math.abs( square.quantities.volume - rect.quantities.volume ) < 1e-3 * rect.quantities.volume );
+	// The struts span the same, square off the walls.
+	const span = d => d.plan.members.filter( m => m.type === 'strut' ).map( m => m.length.toFixed( 6 ) ).sort();
+	assert.deepEqual( span( square ), span( rect ) );
+
+} );
+
+test( 'a convex pentagon of soldier piles: rakers, corner braces and walers mitred at the corners', () => {
+
+	const pentagon = Array.from( { length: 5 }, ( _, i ) => [ 8 * Math.cos( Math.PI / 2 + i * 2 * Math.PI / 5 ), 8 * Math.sin( Math.PI / 2 + i * 2 * Math.PI / 5 ) ].map( x => Math.round( x * 100 ) / 100 ) );
+	const design = X.planExcavation( { depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'auto', points: pentagon } );
+	const { plan, quantities } = design;
+	// No two edges face each other: rakers on all five.
+	assert.equal( plan.type, 'rakers' );
+	assert.deepEqual( Object.values( plan.sideTypes ), Array( 5 ).fill( 'rakers' ) );
+	assert.ok( quantities.rakers.count >= 5 * plan.levels.length );
+	assert.equal( quantities.kickers, quantities.rakers.count );
+	// Corners of 108°: braced, every level, and a soldier pile at each.
+	assert.equal( quantities.corners, 5 * plan.levels.length );
+	assert.deepEqual( plan.corners.map( c => c.kind ), Array( 5 ).fill( 'corner-soldier' ) );
+	// The ring of piles shares its corners: bays all round, no more.
+	assert.equal( quantities.piles[ 'soldier-piles' ], quantities.walls.reduce( ( sum, w ) => sum + w.bays, 0 ) );
+	// Each waler's end meets the next one's start (to a millimetre), mitred to the corner.
+	plan.levels.forEach( ( _, level ) => {
+
+		const walers = plan.members.filter( m => m.type === 'waler' && m.level === level );
+		assert.equal( walers.length, 5 );
+		walers.forEach( ( w, i ) => {
+
+			const next = walers[ ( i + 1 ) % 5 ];
+			assert.ok( Math.hypot( w.b[ 0 ] - next.a[ 0 ], w.b[ 1 ] - next.a[ 1 ], w.b[ 2 ] - next.a[ 2 ] ) < 1e-3 );
+			assert.ok( Math.abs( w.mitre[ 1 ] - 108 ) < 0.5 );
+
+		} );
+
+	} );
+	// Rakers lean in off the walers, to kicker blocks on the floor.
+	for ( const m of plan.members.filter( m => m.type === 'raker' ) ) assert.ok( Math.abs( m.b[ 1 ] + 6 ) < 1e-9 && m.a[ 1 ] > m.b[ 1 ] );
+
+} );
+
+test( 'an L of sheet piles: braced, it needs an engineer; a cantilever, it doesn\'t', () => {
+
+	const deep = X.planExcavation( { width: 10, length: 10, depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'auto', points: L } );
+	assert.equal( deep.plan.type, 'design' );
+	assert.equal( deep.plan.members.length, 0 );
+	const flag = deep.flags.find( f => f.id === 'needs-bracing-design' );
+	assert.match( flag.text, /engineer's bracing design; none are drawn/ );
+	assert.ok( ! deep.flags.some( f => f.id === 'cantilever' ) );
+	// Six corner piles: a 90° turn at each, the inside one (270°) as well: the same corner section
+	// serves an inside or an outside corner.
+	assert.equal( deep.plan.corners.length, 6 );
+	assert.deepEqual( deep.quantities.cornerPiles, { standard: 6, fabricated: 0 } );
+	assert.equal( deep.plan.corners.find( c => c.n === 4 ).angle, 270 );
+	// 3 m deep: a cantilever, fine for any shape.
+	const shallow = X.planExcavation( { width: 10, length: 10, depth: 3, method: 'shore', support: 'sheet-piles', bracing: 'auto', points: L } );
+	assert.equal( shallow.plan.type, 'none' );
+	assert.equal( shallow.plan.members.length, 0 );
+	assert.ok( ! shallow.flags.some( f => f.id === 'needs-bracing-design' ) );
+	// A corner turned to another angle is fabricated.
+	const kite = X.planExcavation( { depth: 3, method: 'shore', support: 'sheet-piles', points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 8 ], [ 0, 4 ] ] } );
+	assert.ok( kite.quantities.cornerPiles.fabricated >= 2 );
+
+} );
+
+test( 'slide rail turns corners at posts, but not sharp or inside ones; short edges get none', () => {
+
+	const triangle = X.planExcavation( { depth: 3, method: 'shore', support: 'slide-rail', points: [ [ 0, 0 ], [ 12, 0 ], [ 12, 6.93 ] ] } );
+	// The 30° corner at point 1: flagged, with no post.
+	assert.ok( triangle.flags.some( f => f.id === 'corner-too-sharp' && /points 1 and 3\b/.test( f.text ) ) );
+	assert.ok( ! triangle.plan.corners.some( c => c.n === 1 ) );
+	assert.ok( triangle.plan.corners.some( c => c.n === 2 && c.kind === 'corner-post' && c.standard ) );
+	const l = X.planExcavation( { depth: 3, method: 'shore', support: 'slide-rail', points: L } );
+	assert.ok( l.flags.some( f => f.id === 'corner-inside' && /point 4\b/.test( f.text ) ) );
+	assert.equal( l.quantities.slideRail.cornerPosts, 5 );
+	const notch = X.planExcavation( { depth: 3, method: 'shore', support: 'slide-rail', points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ], [ 8.5, 10 ], [ 0, 10 ] ] } );
+	assert.ok( notch.flags.some( f => f.id === 'edge-too-short-rail' && /E3/.test( f.text ) ) );
+	assert.ok( ! notch.plan.slideRail.edges.some( e => e.n === 3 ) );
+
+} );
+
+test( 'trench boxes spread between facing edges; the rest is flagged, not faked', () => {
+
+	const trench = X.planExcavation( { depth: 3, method: 'shore', support: 'trench-box', points: [ [ - 1.5, - 10 ], [ 1.5, - 10 ], [ 1.5, 10 ], [ - 1.5, 10 ] ] } );
+	assert.equal( trench.plan.boxes.length, 1 );
+	assert.deepEqual( trench.plan.boxes[ 0 ].edges, [ 2, 4 ] );
+	assert.ok( Math.abs( trench.plan.boxes[ 0 ].width - 3 ) < 1e-9 );
+	assert.ok( trench.flags.some( f => f.id === 'open-corner' && /ends across E1 and E3/.test( f.text ) ) );
+	assert.ok( ! trench.flags.some( f => f.id.startsWith( 'no-opposite-panel' ) ) );
+	// An L of 3 m arms: boxes up each arm, the corner square between them left bare, and said so.
+	const l = X.planExcavation( { depth: 3, method: 'shore', support: 'trench-box', points: [ [ 0, 0 ], [ 3, 0 ], [ 3, 7 ], [ 10, 7 ], [ 10, 10 ], [ 0, 10 ] ] } );
+	assert.equal( l.plan.boxes.length, 2 );
+	assert.ok( l.quantities.boxes > 0 );
+	assert.match( l.flags.find( f => f.id === 'box-gap' ).text, /E6 \(3\.\d m\)/ );
+	// A wide L: the long edges have nothing within reach to spread against.
+	const wide = X.planExcavation( { depth: 3, method: 'shore', support: 'trench-box', points: [ [ 0, 0 ], [ 20, 0 ], [ 20, 8 ], [ 8, 8 ], [ 8, 20 ], [ 0, 20 ] ] } );
+	assert.ok( wide.flags.some( f => f.id.startsWith( 'no-opposite-panel' ) ) );
+
+} );
+
+test( 'a shaped pit\'s quantities cover the whole outline', () => {
+
+	const design = X.planExcavation( { depth: 3, method: 'shore', support: 'sheet-piles', points: [ [ 0, 0 ], [ 20, 0 ], [ 20, 8 ], [ 12, 14 ], [ 0, 14 ] ] } );
+	const { quantities } = design;
+	assert.equal( quantities.walls.length, 5 );
+	assert.equal( quantities.piles[ 'sheet-piles' ], quantities.walls.reduce( ( sum, w ) => sum + w.sheets, 0 ) );
+	assert.equal( quantities.cornerPiles.standard + quantities.cornerPiles.fabricated, 5 );
+	assert.ok( Math.abs( quantities.wallArea - 3 * quantities.walls.reduce( ( sum, w ) => sum + w.length, 0 ) ) < 1e-6 );
+	assert.equal( quantities.zones.shored.length, 5 );
+	// Mixed systems on one pit: each counted on its own, the corners between them junctions.
+	const mixed = X.planExcavation( { depth: 3, method: 'sides', edges: [ 'sheet-piles', 'soldier-piles', 'soldier-piles', 'slope' ], points: [ [ 0, 0 ], [ 12, 0 ], [ 12, 9 ], [ 0, 9 ] ] } );
+	assert.ok( mixed.quantities.piles[ 'sheet-piles' ] > 0 && mixed.quantities.piles[ 'soldier-piles' ] > 0 );
+	assert.equal( mixed.plan.corners.find( c => c.n === 2 ).kind, 'junction' );
+	assert.equal( mixed.quantities.piles[ 'soldier-piles' ], mixed.quantities.walls.filter( w => w.system === 'soldier-piles' ).reduce( ( sum, w ) => sum + w.bays + 1, 0 ) - 1 );
 
 } );
