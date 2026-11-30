@@ -302,7 +302,7 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 
 		}
 
-		const moved = world.some( ( p, k ) => p !== ends[ k ] && ( p[ 0 ] !== ends[ k ][ 0 ] || p[ 1 ] !== ends[ k ][ 1 ] ) );
+		const moved = world.some( ( p, k ) => p[ 0 ] !== ends[ k ][ 0 ] || p[ 1 ] !== ends[ k ][ 1 ] );
 		if ( ! moved && Object.keys( patch ).length === 0 ) return false;
 		busy = true;
 		try {
