@@ -1093,6 +1093,7 @@ async function addTrench( context, args ) {
 	} );
 	const given = value => value !== undefined && value !== null;
 	const joins = given( args.from_manhole ) || given( args.to_manhole );
+	if ( given( args.from_manhole ) && given( args.to_manhole ) && Number( args.from_manhole ) === Number( args.to_manhole ) ) throw new ToolError( 'from_manhole and to_manhole: a trench can\'t start and end at the same manhole' );
 	const carries = args.carries ?? 'pipe';
 	if ( ! CARRIES.includes( carries ) ) throw new ToolError( `carries must be one of ${ CARRIES.join( ', ' ) }` );
 	const material = args.material ?? 'pvc';
@@ -1112,7 +1113,8 @@ async function addTrench( context, args ) {
 	if ( given( args.width ) ) raw.width = number( args.width, 'width', { min: 0.3, max: 20 } );
 	for ( const [ key, name ] of [ [ 'startDrop', 'drop_start' ], [ 'endDrop', 'drop_end' ] ] ) if ( given( args[ name ] ) ) raw[ key ] = number( args[ name ], name, { min: 0, max: 5 } );
 	const length = pathOf( pathPlacement( world, 0 ).points ).length;
-	if ( length > MAX_LENGTH ) throw new ToolError( `points: ${ round( length ) } m long, and a trench is at most ${ MAX_LENGTH } m: dig it in parts` );
+	// Joined to a manhole, it's checked once its ends are on them (make, below).
+	if ( length > MAX_LENGTH && ! joins ) throw new ToolError( `points: ${ round( length ) } m long, and a trench is at most ${ MAX_LENGTH } m: dig it in parts` );
 	if ( levels ) {
 
 		if ( ! given( args.invert_start ) ) throw new ToolError( 'invert_start: the invert at the first point (with invert_end or a grade)' );
@@ -1144,6 +1146,9 @@ async function addTrench( context, args ) {
 		}
 
 		const placed = pathPlacement( world, 0 );
+		// Its ends moved to the manholes can make it longer than it was given.
+		const long = pathOf( placed.points ).length;
+		if ( long > MAX_LENGTH ) throw new ToolError( `points: ${ round( long ) } m long from manhole to manhole, and a trench is at most ${ MAX_LENGTH } m: dig it in parts` );
 		const params = normaliseTrench( { ...raw, points: placed.points, startManhole: ends.start?.id ?? '', endManhole: ends.end?.id ?? '' } );
 		if ( ! params ) throw new ToolError( 'points: they\'re all in one place' );
 		return { params, ends, config: { name: 'Trench', kind: 'trench', params: saveTrench( params ), east: placed.east, north: placed.north, up: null, heading: 0, scale: 1 } };

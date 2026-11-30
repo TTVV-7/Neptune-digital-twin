@@ -737,6 +737,9 @@ test( 'add_manhole, and trenches joined to manholes', async () => {
 		[ { version: 1, from_manhole: m1.index }, /The project has changed since those indexes were read/ ],
 		[ { version, from_manhole: 0 }, /item 0 is .*, not a manhole/ ],
 		[ { version, to_manhole: 9999 }, /No item 9999/ ],
+		[ { version, from_manhole: m1.index, to_manhole: m1.index }, /a trench can't start and end at the same manhole/ ],
+		// 1000 m as given, 1001 m once its end is on MH1's middle.
+		[ { version, points: [ { east: - 971, north: - 70 }, { east: 29, north: - 70 } ], to_manhole: m1.index }, /1001 m long from manhole to manhole, and a trench is at most 1000 m/ ],
 	] ) {
 
 		const refused = await tool( 'add_trench', { project_id: project, points: [ { east: 0, north: - 90 }, { east: 20, north: - 90 } ], ...args } );
