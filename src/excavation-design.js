@@ -22,6 +22,15 @@
 // so side n faces the compass heading + (n - 1) * 90 degrees. Shoring members are given in the
 // shoring group's frame (shoring.js buildPit): x = u, z = -v, y up from the rim (the floor is at
 // y = -depth).
+//
+// Any shape. A pit with `points` ([ [ u, v ], ... ], as flatten areas save theirs: metres from the
+// middle as if it faced north) is that polygon instead of a rectangle: the points are the top of
+// the cut or the floor, as `outline` says, and one profile (sloped, vertical or stepped) goes all
+// the way round, the other outline offset from them by its run. Its geometry has `polygon: true`
+// and no sides, and each function below takes that path first; the rectangle's paths are as they
+// were. Shoring stays rectangle-only: a shored pit given points is cut vertical instead.
+
+import { insidePolygon, perimeter, pointsOf, polygonArea, polygonBounds, polygonDistance, winding } from './polygon.js';
 
 // --- the grid and the old code this must match -----------------------------------------------------
 
@@ -224,6 +233,8 @@ export const DEFAULTS = {
 	bondLength: BOND_LENGTH,
 	groundwater: DEFAULT_GROUNDWATER,
 	stage: - 1,
+	// A rectangle: no points.
+	points: null,
 };
 
 // The params the Excavation tool gives a new pit: the rectangle is the floor, the sides slope at
@@ -251,7 +262,7 @@ export function normaliseExcavation( p = {} ) {
 	let method = METHOD_VALUES.includes( p.method ) ? p.method : null;
 	if ( method === null || method === 'slope' || method === 'shore' ) method = support === NO_SUPPORT ? 'slope' : 'shore';
 	const side = key => SIDE_VALUES.includes( p[ key ] ) ? p[ key ] : DEFAULTS[ key ];
-	return {
+	const out = {
 		width: clamp( p.width, 1, MAX_SIZE, 10 ),
 		length: clamp( p.length, 1, MAX_SIZE, 10 ),
 		depth: clamp( p.depth, 0.1, MAX_DEPTH, 2 ),
@@ -278,7 +289,29 @@ export function normaliseExcavation( p = {} ) {
 		bondLength: round( clamp( p.bondLength, 4.5, 12, BOND_LENGTH ), 2 ),
 		groundwater: round( clamp( p.groundwater, 0, 50, DEFAULT_GROUNDWATER ), 2 ),
 		stage: Math.round( clamp( p.stage, - 1, 99, - 1 ) ),
+		points: excavationPoints( p.points ),
 	};
+	// Shoring is for rectangles: a shored pit (or one cut side by side) given points is cut vertical,
+	// with nothing holding it, which the flags then say.
+	if ( out.points && ( out.method === 'shore' || out.method === 'sides' ) ) Object.assign( out, { method: 'slope', slope: 0, slopeBy: 'custom', support: NO_SUPPORT } );
+	return out;
+
+}
+
+// A pit's points: pointsOf's, [ u, v ] only, with any the same to the centimetre as the one before
+// (round the loop) left out; null for fewer than three, or none with an area between them.
+function excavationPoints( list ) {
+
+	const points = pointsOf( list )?.map( ( [ u, v ] ) => [ u, v ] );
+	if ( ! points ) return null;
+	const kept = points.filter( ( p, i ) => {
+
+		const q = points[ ( i + points.length - 1 ) % points.length ];
+		return i === 0 ? true : p[ 0 ] !== q[ 0 ] || p[ 1 ] !== q[ 1 ];
+
+	} );
+	while ( kept.length > 1 && kept[ kept.length - 1 ][ 0 ] === kept[ 0 ][ 0 ] && kept[ kept.length - 1 ][ 1 ] === kept[ 0 ][ 1 ] ) kept.pop();
+	return kept.length >= 3 && polygonArea( kept ) >= 1e-4 ? kept : null;
 
 }
 
@@ -377,6 +410,7 @@ export const WALL_INDEX = { 1: 3, 2: 0, 3: 1, 4: 2 };
 // run; with 'floor' it is the floor and the top is bigger.
 export function excavationGeometry( params ) {
 
+	if ( params.points ) return polygonGeometry( params );
 	const { width, length, depth } = params;
 	const hw = width / 2;
 	const hl = length / 2;
@@ -465,6 +499,258 @@ export function excavationGeometry( params ) {
 
 }
 
+// A pit drawn by its points: { polygon: true, depth, outline, points, offset, top, floor, topLoops,
+// floorLoops, profile, hw, hl, sides: [], trench: false, system: null }. `profile` is cut all round, built as a
+// rectangle's side is ({ method, profile, slope, rise, steps, benchWidth, run }, so runAt works on
+// it). The cut is worked out from the distance in from the points (polygonDistance) plus `offset`:
+// 0 when they're the top of the cut, the run when they're the floor, as a rectangle's side.top is
+// its half size plus its run. `top` and `floor` are polygons for drawing and handles: one the
+// points, the other where that distance reaches the rim or the run (levelLoop), the floor null where
+// the sides meet before it. Where the traced one comes in pieces (a floor split by a narrow neck, a
+// top round a courtyard), topLoops and floorLoops have every piece, outer loops anticlockwise and
+// holes clockwise, and top and floor are the largest outer loop. hw and hl are half the box round
+// the top. `shift` moves the cut out from the points (compareMethods: the same floor, another run,
+// where the floor isn't traced again: traceFloor false).
+function polygonGeometry( params, shift = 0, traceFloor = true ) {
+
+	const { depth, outline } = params;
+	const profile = polygonProfile( params );
+	const points = params.points.map( ( [ u, v ] ) => [ u, v ] );
+	const offset = ( outline === 'floor' ? profile.run : 0 ) + shift;
+	const topLoops = levelLoops( points, offset, 0 );
+	const floorLoops = traceFloor ? levelLoops( points, offset, profile.run ) : [];
+	const top = largest( topLoops ) ?? points;
+	const floor = largest( floorLoops );
+	const box = loopsBounds( [ top ] );
+	return { polygon: true, depth, outline, points, offset, top, floor, topLoops, floorLoops, profile, hw: ( box.maxX - box.minX ) / 2, hl: ( box.maxY - box.minY ) / 2, sides: [], trench: false, system: null };
+
+}
+
+// The profile cut all round a polygon, as a rectangle's side is built, with its run at full depth.
+function polygonProfile( params ) {
+
+	const slope = slopeOf( params );
+	const profile = { method: 'slope', profile: slope > 0 ? 'slope' : 'vertical', slope, rise: 0, steps: 0, benchWidth: 0, run: 0 };
+	if ( params.method === 'bench' ) {
+
+		const bench = benchOf( params );
+		Object.assign( profile, { method: 'bench', profile: bench.steps > 1 ? 'bench' : 'vertical', rise: bench.rise, steps: bench.steps, benchWidth: bench.width } );
+
+	}
+
+	profile.run = runAt( profile, params.depth );
+	return profile;
+
+}
+
+// The largest outer (anticlockwise) loop, or null.
+function largest( loops ) {
+
+	let best = null;
+	for ( const loop of loops ) if ( winding( loop ) > 0 && ( ! best || polygonArea( loop ) > polygonArea( best ) ) ) best = loop;
+	return best;
+
+}
+
+// The area inside loops: the outer ones' less the holes'.
+function loopsArea( loops ) {
+
+	return loops.reduce( ( sum, loop ) => sum + winding( loop ) * polygonArea( loop ), 0 );
+
+}
+
+// The box round loops.
+function loopsBounds( loops ) {
+
+	return polygonBounds( loops.flat() );
+
+}
+
+// The outline of where polygonDistance( points ) + offset is more than `level`, for drawing: the
+// largest outer loop of levelLoops, or null.
+function levelLoop( points, offset, level ) {
+
+	return largest( levelLoops( points, offset, level ) );
+
+}
+
+// Every loop of that outline: traced on a grid about 200 cells across (no finer than 2 cm) by
+// marching squares, outer loops anticlockwise and holes in them clockwise, with points in a
+// straight line (to a millimetre) left out, and none under 1 cm². Round a convex corner going
+// outwards, and an inside corner going in, it's rounded, as the surface is. [] where nowhere is that
+// far in; the points themselves at their own level.
+function levelLoops( points, offset, level ) {
+
+	const t = level - offset;
+	if ( t >= maxInside( points ) - 1e-9 ) return [];
+	if ( t === 0 ) {
+
+		const own = points.map( p => [ ...p ] );
+		return [ winding( own ) > 0 ? own : own.reverse() ];
+
+	}
+	const box = polygonBounds( points );
+	const pad = Math.max( 0, - t );
+	const h = Math.max( 0.02, ( Math.max( box.maxX - box.minX, box.maxY - box.minY ) + 2 * pad ) / 200 );
+	const u0 = box.minX - pad - 2 * h, v0 = box.minY - pad - 2 * h;
+	const nx = Math.ceil( ( box.maxX + pad + 2 * h - u0 ) / h ), ny = Math.ceil( ( box.maxY + pad + 2 * h - v0 ) / h );
+	const at = ( i, j ) => i * ( ny + 1 ) + j;
+	const f = new Float64Array( ( nx + 1 ) * ( ny + 1 ) );
+	for ( let i = 0; i <= nx; i ++ ) for ( let j = 0; j <= ny; j ++ ) f[ at( i, j ) ] = quickDistance( points, u0 + i * h, v0 + j * h ) - t;
+	// Edges by key: 2 * node for the one along u from it, + 1 for the one along v.
+	const crossing = key => {
+
+		const node = key >> 1;
+		const i = Math.floor( node / ( ny + 1 ) ), j = node % ( ny + 1 );
+		const [ i2, j2 ] = key & 1 ? [ i, j + 1 ] : [ i + 1, j ];
+		const a = f[ node ], b = f[ at( i2, j2 ) ];
+		const s = a / ( a - b );
+		return [ u0 + ( i + ( i2 - i ) * s ) * h, v0 + ( j + ( j2 - j ) * s ) * h ];
+
+	};
+	const segments = [];
+	for ( let i = 0; i < nx; i ++ ) for ( let j = 0; j < ny; j ++ ) {
+
+		const c = [ f[ at( i, j ) ], f[ at( i + 1, j ) ], f[ at( i + 1, j + 1 ) ], f[ at( i, j + 1 ) ] ];
+		const inside = c.map( x => x > 0 );
+		// Bottom, right, top, left; each between the corners either end of it.
+		const edges = [ 2 * at( i, j ), 2 * at( i + 1, j ) + 1, 2 * at( i, j + 1 ), 2 * at( i, j ) + 1 ];
+		const ends = [ [ 0, 1 ], [ 1, 2 ], [ 3, 2 ], [ 0, 3 ] ];
+		const crossed = [ 0, 1, 2, 3 ].filter( k => inside[ ends[ k ][ 0 ] ] !== inside[ ends[ k ][ 1 ] ] );
+		if ( crossed.length === 2 ) segments.push( [ edges[ crossed[ 0 ] ], edges[ crossed[ 1 ] ] ] );
+		else if ( crossed.length === 4 ) {
+
+			// A saddle: the middle decides which corners join up.
+			const middle = ( c[ 0 ] + c[ 1 ] + c[ 2 ] + c[ 3 ] ) / 4 > 0;
+			if ( middle === inside[ 0 ] ) segments.push( [ edges[ 0 ], edges[ 1 ] ], [ edges[ 2 ], edges[ 3 ] ] );
+			else segments.push( [ edges[ 3 ], edges[ 0 ] ], [ edges[ 1 ], edges[ 2 ] ] );
+
+		}
+
+	}
+
+	// Join the segments end to end into loops.
+	const byEdge = new Map();
+	segments.forEach( ( [ a, b ], k ) => {
+
+		for ( const key of [ a, b ] ) {
+
+			if ( ! byEdge.has( key ) ) byEdge.set( key, [] );
+			byEdge.get( key ).push( k );
+
+		}
+
+	} );
+	const used = new Uint8Array( segments.length );
+	const loops = [];
+	for ( let k = 0; k < segments.length; k ++ ) {
+
+		if ( used[ k ] ) continue;
+		used[ k ] = 1;
+		const keys = [ segments[ k ][ 0 ] ];
+		let key = segments[ k ][ 1 ];
+		while ( key !== keys[ 0 ] ) {
+
+			keys.push( key );
+			const next = byEdge.get( key ).find( m => ! used[ m ] );
+			if ( next === undefined ) break;
+			used[ next ] = 1;
+			key = segments[ next ][ 0 ] === key ? segments[ next ][ 1 ] : segments[ next ][ 0 ];
+
+		}
+
+		const loop = keys.map( crossing );
+		if ( loop.length >= 3 && polygonArea( loop ) >= 1e-4 ) loops.push( simplify( loop, 1e-3 ) );
+
+	}
+
+	// Inside an even number of the others: an outer loop; an odd number: a hole.
+	return loops.map( loop => {
+
+		const [ x, y ] = loop[ 0 ];
+		const depth = loops.filter( other => other !== loop && insidePolygon( other, x, y ) ).length;
+		const turn = depth % 2 ? - 1 : 1;
+		return winding( loop ) === turn ? loop : loop.reverse();
+
+	} );
+
+}
+
+// Every loop of the outline `out` m outside a polygon pit's top of the cut (inside it where `out` is
+// negative), traced as levelLoops traces them: outer loops anticlockwise, holes clockwise. For the
+// fence round it (earthworks.js).
+export function loopsOut( geom, out ) {
+
+	return levelLoops( geom.points, geom.offset, - out );
+
+}
+
+// A closed outline with every point less than `tolerance` m off the line its neighbours left in
+// would make taken out (Douglas and Peucker, from its first point, the one furthest from it, and
+// those furthest each way, so the box round it stays the same).
+export function simplify( loop, tolerance ) {
+
+	const n = loop.length;
+	if ( n <= 4 ) return loop;
+	let far = 0;
+	let reach = 0;
+	for ( let i = 1; i < n; i ++ ) {
+
+		const d = Math.hypot( loop[ i ][ 0 ] - loop[ 0 ][ 0 ], loop[ i ][ 1 ] - loop[ 0 ][ 1 ] );
+		if ( d > reach ) {
+
+			reach = d;
+			far = i;
+
+		}
+
+	}
+
+	const keep = new Uint8Array( n );
+	keep[ 0 ] = keep[ far ] = 1;
+	for ( const [ k, sign ] of [ [ 0, 1 ], [ 0, - 1 ], [ 1, 1 ], [ 1, - 1 ] ] ) {
+
+		let most = 0;
+		for ( let i = 1; i < n; i ++ ) if ( sign * loop[ i ][ k ] > sign * loop[ most ][ k ] ) most = i;
+		keep[ most ] = 1;
+
+	}
+
+	const anchors = [ ...keep.keys() ].filter( i => keep[ i ] );
+	const stack = anchors.map( ( a, i ) => [ a, anchors[ i + 1 ] ?? n ] );
+	while ( stack.length ) {
+
+		const [ a, b ] = stack.pop();
+		const p = loop[ a ], q = loop[ b % n ];
+		const dx = q[ 0 ] - p[ 0 ], dy = q[ 1 ] - p[ 1 ];
+		const length = Math.hypot( dx, dy ) || 1;
+		let worst = - 1;
+		let off = tolerance;
+		for ( let i = a + 1; i < b; i ++ ) {
+
+			const d = Math.abs( ( loop[ i ][ 0 ] - p[ 0 ] ) * dy - ( loop[ i ][ 1 ] - p[ 1 ] ) * dx ) / length;
+			if ( d > off ) {
+
+				off = d;
+				worst = i;
+
+			}
+
+		}
+
+		if ( worst >= 0 ) {
+
+			keep[ worst ] = 1;
+			stack.push( [ a, worst ], [ worst, b ] );
+
+		}
+
+	}
+
+	return loop.filter( ( _, i ) => keep[ i ] );
+
+}
+
 // Bench risers: equal, no taller than the bench height (1.2 m unless set), and benches 1.5 times
 // as wide as a riser unless set.
 function benchOf( params ) {
@@ -535,6 +821,7 @@ export function pitFrame( { east, north, heading } ) {
 // wall, which stands in its wing.
 export function depthAt( geom, u, v, cap ) {
 
+	if ( geom.polygon ) return polygonDepth( geom, u, v, cap );
 	let depth = cap;
 	let vertical = Infinity;
 	const sides = geom.sides;
@@ -578,6 +865,29 @@ export function depthAt( geom, u, v, cap ) {
 
 }
 
+// A polygon's depth at (u, v): its profile's, as a rectangle's side has it, at the distance in from
+// the top of the cut: the distance in from the points (negative outside), plus the run when they're
+// the floor. Inside the points, and square out from an edge, the nearest edge is the rectangle's
+// nearest side, so a rectangle drawn by its points digs as the rectangle does there. Round a corner
+// the distance is to the corner, so the slope goes round it, as a cone: at an inside corner of the
+// top, and at an outside corner of the floor (where a rectangle's slopes meet on a hip). A notch in
+// the floor narrower than twice the run is dug as a ridge, and a short edge is just a short edge.
+function polygonDepth( geom, u, v, cap ) {
+
+	return profileDepth( geom.profile, polygonDistance( geom.points, u, v ) + geom.offset, cap );
+
+}
+
+// A polygon's profile's depth e m in from the top of the cut (negative outside it).
+function profileDepth( side, e, cap ) {
+
+	if ( side.profile === 'slope' ) return e < - SLOPE_REACH ? - Infinity : Math.min( cap, e / side.slope );
+	if ( e <= - CELL ) return - Infinity;
+	if ( side.profile === 'bench' ) return Math.min( cap, benchDepth( side, e ) );
+	return cap * ease( e );
+
+}
+
 // A staircase of risers `rise` high, the top one on the edge, each `benchWidth` further in, each
 // eased across the grid like a vertical side: the same volume as sharp steps.
 function benchDepth( side, e ) {
@@ -612,6 +922,13 @@ function ease( x ) {
 // gave for theirs.
 export function cutBounds( geom ) {
 
+	if ( geom.polygon ) {
+
+		// Round the middle, so as far as the top reaches either way.
+		return { hw: Math.max( ...geom.points.map( p => Math.abs( p[ 0 ] ) ) ) + geom.offset, hl: Math.max( ...geom.points.map( p => Math.abs( p[ 1 ] ) ) ) + geom.offset, margin: ( geom.profile.profile === 'slope' ? SLOPE_REACH : 0 ) + CELL };
+
+	}
+
 	const [ front, right, back, left ] = geom.sides;
 	const sloped = geom.sides.some( s => s.profile === 'slope' );
 	return { hw: Math.max( right.top, left.top ), hl: Math.max( front.top, back.top ), margin: ( sloped ? SLOPE_REACH : 0 ) + CELL };
@@ -621,6 +938,32 @@ export function cutBounds( geom ) {
 // The top of the cut, the floor and their sizes, in the pit's frame (u from left to right, v from
 // back to front). A floor too small for its sides is null, and meets says how far down they meet.
 export function outlines( geom ) {
+
+	if ( geom.polygon ) {
+
+		// Polygons ([ [ u, v ], ... ]): the largest pieces, and every loop (topLoops, floorLoops), with
+		// the sizes of the boxes round all of them and the areas inside them (holes taken out).
+		const size = loops => {
+
+			const b = loopsBounds( loops );
+			return { width: b.maxX - b.minX, length: b.maxY - b.minY };
+
+		};
+		// With no floor, meets is as deep as the cut goes, at the point furthest in.
+		const { top, floor, topLoops, floorLoops } = geom;
+		return {
+			top,
+			topSize: size( topLoops ),
+			topLoops,
+			topArea: loopsArea( topLoops ),
+			floor,
+			floorSize: floor ? size( floorLoops ) : null,
+			floorLoops,
+			floorArea: loopsArea( floorLoops ),
+			meets: floor ? null : profileDepth( geom.profile, maxInside( geom.points ) + geom.offset, geom.depth ),
+		};
+
+	}
 
 	const [ front, right, back, left ] = geom.sides;
 	const top = { u0: - left.top, u1: right.top, v0: - back.top, v1: front.top };
@@ -636,10 +979,32 @@ export function outlines( geom ) {
 
 }
 
+// A polygon pit's top of the cut or floor ('top' or 'floor') in words, for the readouts and the
+// section card: its area (holes taken out), how far round it is (every loop), and the points: how
+// many, on the outline they draw, or how far the other is out or in from them (its run). A floor the
+// sides meet above: "none: the sides meet 2.0 m down". In pieces, how many.
+export function outlineText( geom, which ) {
+
+	const shape = outlines( geom );
+	if ( which === 'floor' && ! shape.floor ) return `none: the sides meet ${ ( Math.round( shape.meets * 1e6 ) / 1e6 ).toFixed( 1 ) } m down`;
+	// The outline the points draw is theirs exactly; the other is traced (outlines).
+	const drawn = ( geom.outline === 'floor' ) === ( which === 'floor' );
+	const loops = drawn ? [ geom.points ] : which === 'floor' ? shape.floorLoops : shape.topLoops;
+	const area = drawn ? polygonArea( geom.points ) : which === 'floor' ? shape.floorArea : shape.topArea;
+	const length = loops.reduce( ( sum, loop ) => sum + perimeter( loop ), 0 );
+	const pieces = drawn ? 1 : loops.filter( loop => winding( loop ) > 0 ).length;
+	const points = drawn ? `${ geom.points.length } points` : `${ geom.profile.run.toFixed( 1 ) } m ${ which === 'floor' ? 'in' : 'out' } from the points`;
+	return `${ area >= 100 ? Math.round( area ).toLocaleString( 'en-CA' ) : area.toFixed( 1 ) } m², ${ length.toFixed( 1 ) } m round, ${ points }${ pieces > 1 ? `, in ${ pieces } pieces` : '' }`;
+
+}
+
 // The pit's cross-section at z below the rim: a rectangle, each side in from its top edge by its
 // run at that depth.
 export function cross( geom, z ) {
 
+	// A polygon's: where the cut is the run at that depth in from the top (levelLoop), or null below
+	// where the sides meet.
+	if ( geom.polygon ) return levelLoop( geom.points, geom.offset, runAt( geom.profile, z ) );
 	const [ front, right, back, left ] = geom.sides;
 	return {
 		width: Math.max( 0, right.top + left.top - runAt( right, z ) - runAt( left, z ) ),
@@ -670,6 +1035,7 @@ function meetDepth( geom ) {
 // linear in z.
 export function cutVolume( geom, depth = geom.depth ) {
 
+	if ( geom.polygon ) return polygonVolume( geom, depth );
 	const [ front, right, back, left ] = geom.sides;
 	const breaks = new Set( [ 0, depth ] );
 	for ( const side of geom.sides ) {
@@ -693,6 +1059,81 @@ export function cutVolume( geom, depth = geom.depth ) {
 	}
 
 	return volume;
+
+}
+
+// The distance in from a polygon pit's top of the cut (polygonDistance plus its offset) at the
+// middle of every cell of a grid over it, about 250 cells across and no finer than 2 cm: { cell,
+// values }. Worked out once for each geometry.
+const fields = new WeakMap();
+function fieldOf( geom ) {
+
+	if ( fields.has( geom ) ) return fields.get( geom );
+	const box = polygonBounds( geom.points );
+	const pad = geom.offset + CELL;
+	const cell = Math.max( 0.02, ( Math.max( box.maxX - box.minX, box.maxY - box.minY ) + 2 * pad ) / 250 );
+	const values = [];
+	for ( let u = box.minX - pad + cell / 2; u < box.maxX + pad; u += cell ) for ( let v = box.minY - pad + cell / 2; v < box.maxY + pad; v += cell ) values.push( quickDistance( geom.points, u, v ) + geom.offset );
+	const field = { cell, values: Float64Array.from( values ) };
+	fields.set( geom, field );
+	return field;
+
+}
+
+// polygonDistance, to a rounding, with one square root: for the grids.
+function quickDistance( points, x, y ) {
+
+	let best = Infinity;
+	let inside = false;
+	for ( let i = 0, n = points.length, j = n - 1; i < n; j = i ++ ) {
+
+		const ax = points[ j ][ 0 ], ay = points[ j ][ 1 ], bx = points[ i ][ 0 ], by = points[ i ][ 1 ];
+		const dx = bx - ax, dy = by - ay;
+		const square = dx * dx + dy * dy;
+		const t = square > 0 ? Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( y - ay ) * dy ) / square ) ) : 0;
+		const px = x - ax - dx * t, py = y - ay - dy * t;
+		const d = px * px + py * py;
+		if ( d < best ) best = d;
+		if ( ( by > y ) !== ( ay > y ) && x < ( ax - bx ) * ( y - by ) / ( ay - by ) + bx ) inside = ! inside;
+
+	}
+
+	return inside ? Math.sqrt( best ) : - Math.sqrt( best );
+
+}
+
+// A polygon's volume cut from flat ground down to `depth`, summed over the field's cells, with
+// sharp steps and edges as a rectangle's cutVolume has them (runAt): e in from the top, a slope is
+// e / slope deep, benches a riser for each bench width in and one at the edge, a vertical side the
+// whole depth. A step in a cell counts for the part of the cell past it (the distance grows a metre
+// a metre), so the steps' volumes don't hang on where the grid falls.
+function polygonVolume( geom, depth ) {
+
+	const { cell, values } = fieldOf( geom );
+	const side = geom.profile;
+	const past = x => Math.min( 1, Math.max( 0, x / cell + 0.5 ) );
+	let sum = 0;
+	for ( const e of values ) {
+
+		if ( e <= - cell ) continue;
+		if ( side.profile === 'slope' ) sum += Math.max( 0, Math.min( depth, e / side.slope ) );
+		else if ( side.profile === 'bench' ) for ( let k = 0; k < side.steps; k ++ ) sum += Math.min( side.rise, Math.max( 0, depth - k * side.rise ) ) * past( e - k * side.benchWidth );
+		else sum += depth * past( e );
+
+	}
+
+	return sum * cell * cell;
+
+}
+
+// The length of a polygon pit's outline where the cut is `run` in from the top, from the field:
+// the cells within half a cell of it, times a cell (the distance grows a metre a metre).
+function levelLength( geom, run ) {
+
+	const { cell, values } = fieldOf( geom );
+	let count = 0;
+	for ( const e of values ) if ( Math.abs( e - run ) < cell / 2 ) count ++;
+	return count * cell;
 
 }
 
@@ -739,6 +1180,27 @@ function productIntegral( [ p0, p1 ], [ q0, q1 ], a, b ) {
 // either side at each depth (a wall between two slopes stands in the slopes' wings).
 export function exposedArea( geom, side, depth = geom.depth ) {
 
+	// A polygon has no walls: the face all the way round, seen square on, its perimeter at each
+	// depth summed down (`side` isn't used).
+	if ( geom.polygon ) {
+
+		// Slices, split at the bench levels, each at its middle.
+		const side = geom.profile;
+		const breaks = new Set( [ 0, depth ] );
+		if ( side.profile === 'bench' ) for ( let k = 1; k < side.steps; k ++ ) if ( k * side.rise < depth ) breaks.add( k * side.rise );
+		const levels = [ ...breaks ].sort( ( a, b ) => a - b );
+		let area = 0;
+		for ( let i = 0; i < levels.length - 1; i ++ ) {
+
+			const n = Math.max( 1, Math.ceil( 48 * ( levels[ i + 1 ] - levels[ i ] ) / depth ) );
+			const h = ( levels[ i + 1 ] - levels[ i ] ) / n;
+			for ( let k = 0; k < n; k ++ ) area += levelLength( geom, runAt( side, levels[ i ] + ( k + 0.5 ) * h ) ) * h;
+
+		}
+
+		return area;
+
+	}
 	const [ a, b ] = neighbours( geom.sides, side );
 	const breaks = new Set( [ 0, depth ] );
 	for ( const s of [ a, b ] ) if ( s.profile === 'bench' ) for ( let k = 1; k < s.steps; k ++ ) if ( k * s.rise < depth ) breaks.add( k * s.rise );
@@ -753,6 +1215,23 @@ export function exposedArea( geom, side, depth = geom.depth ) {
 // along (along v, at u = at), every `step` metres from one top edge (and 3 m past it) to the
 // other. [ { s, depth } ], s from the centre; depth is null where it isn't cut.
 export function profileAlong( geom, { along = false, at = 0, step = CELL / 2, cap = geom.depth } = {} ) {
+
+	if ( geom.polygon ) {
+
+		// From one side of the box round the top to the other, 3 m past each.
+		const box = polygonBounds( geom.top ?? geom.points );
+		const [ from, to ] = along ? [ box.minY - SLOPE_REACH, box.maxY + SLOPE_REACH ] : [ box.minX - SLOPE_REACH, box.maxX + SLOPE_REACH ];
+		const points = [];
+		for ( let s = from; s <= to + 1e-9; s += step ) {
+
+			const d = along ? depthAt( geom, at, s, cap ) : depthAt( geom, s, at, cap );
+			points.push( { s, depth: d === - Infinity ? null : d } );
+
+		}
+
+		return points;
+
+	}
 
 	const [ front, right, back, left ] = geom.sides;
 	const [ from, to ] = along ? [ - back.top - SLOPE_REACH, front.top + SLOPE_REACH ] : [ - left.top - SLOPE_REACH, right.top + SLOPE_REACH ];
@@ -785,6 +1264,8 @@ export function profileAlong( geom, { along = false, at = 0, step = CELL / 2, ca
 //     rakers: { [n]: { reach, rows: [ { z, angle, reach, count } ] } } }
 export function bracingPlan( params, geom = excavationGeometry( params ) ) {
 
+	// No shoring on a polygon: nothing to brace.
+	if ( geom.polygon ) return { walls: [], type: 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {} };
 	const D = geom.depth;
 	const walls = geom.sides.filter( s => s.method === 'wall' );
 	const plan = { walls: walls.map( s => s.n ), type: 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {} };
@@ -1236,6 +1717,7 @@ export function geometryAtStage( geom, plan, stage ) {
 // out from the toe, [P20] 20.1, where a structure needs a QRP, 20.78(1)(b)), and tiebacks' zones.
 export function excavationQuantities( params, geom = excavationGeometry( params ), plan = bracingPlan( params, geom ) ) {
 
+	if ( geom.polygon ) return polygonQuantities( geom );
 	const D = geom.depth;
 	const shape = outlines( geom );
 	const walls = geom.sides.filter( s => s.method === 'wall' ).map( side => {
@@ -1310,6 +1792,140 @@ export function excavationQuantities( params, geom = excavationGeometry( params 
 
 }
 
+// A polygon's quantities, as a rectangle's with no walls or members: the zones are polygons, the
+// top of the cut offset outwards (the adjacent band the depth out from the toe, which is the top
+// unless the run is more than the depth), and the trench rule reads the narrowest width.
+function polygonQuantities( geom ) {
+
+	const D = geom.depth;
+	const shape = outlines( geom );
+	const { top } = geom;
+	const deepest = shape.meets ?? D;
+	const trench = deepest > SAFE_DEPTH && polygonFloorWidth( geom ) < TRENCH_WIDTH;
+	const setback = trench ? SPOIL_TRENCH : SPOIL_OTHER;
+	const out = reach => reach > 0 ? levelLoop( geom.points, geom.offset, - reach ) : top.map( p => [ ...p ] );
+	return {
+		volume: cutVolume( geom ),
+		top: shape.topSize,
+		floor: shape.floorSize,
+		meets: shape.meets,
+		area: shape.topArea,
+		trench,
+		walls: [],
+		wallArea: 0,
+		piles: {},
+		walers: 0,
+		struts: { count: 0, metres: 0 },
+		corners: 0,
+		kingPosts: 0,
+		rakers: { count: 0, metres: 0 },
+		kickers: 0,
+		tiebacks: { count: 0, metres: 0 },
+		zones: { cut: out( 0 ), spoil: out( setback ), adjacent: out( Math.max( 0, D - geom.profile.run ) ), anchors: [], shored: [] },
+	};
+
+}
+
+// A polygon pit's floor at its narrowest (twice how far its middle is beyond the run in from the
+// top), or with no floor, the top's: the cut's narrowest. Its middle is read along its ridge
+// (ridgeInside), so an L of 3 m arms is 3 m wide, not the 3.6 m across where the arms meet.
+function polygonFloorWidth( geom ) {
+
+	const reach = ridgeInside( geom.points ) + geom.offset;
+	return geom.floor ? 2 * ( reach - geom.profile.run ) : 2 * reach;
+
+}
+
+// How far the middle of a polygon is from its edges along most of its length (m), for the trench
+// rules: a trench is long and narrow along most of its run, wherever its arms meet or it turns. On
+// a grid about a sixth as fine as the polygon is wide, the ridge is the points further in than the
+// points either side of them (across, along or diagonally), each found to a tenth of the grid
+// round it (along an edge, where the points either side are as far in, isn't the ridge). The ends are left out: points no further from a corner that points outwards than
+// twice how far in they are (within about one width of it), where the ridge runs out into the
+// corners. The 10th percentile of what's left is the width, so a pinch at one point doesn't make
+// a pit a trench but a narrow run a tenth or more of its length does (a dumbbell is read by its
+// neck). With nothing left (a square, a circle: all ends), the furthest in (maxInside). Kept for
+// each polygon worked out.
+const ridges = new WeakMap();
+function ridgeInside( points ) {
+
+	if ( ridges.has( points ) ) return ridges.get( points );
+	const most = maxInside( points );
+	const box = polygonBounds( points );
+	const cell = Math.max( Math.min( CELL, most / 3 ), Math.max( box.maxX - box.minX, box.maxY - box.minY ) / 200, 0.01 );
+	const nu = Math.floor( ( box.maxX - box.minX ) / cell ) + 3;
+	const nv = Math.floor( ( box.maxY - box.minY ) / cell ) + 3;
+	const u0 = box.minX - cell, v0 = box.minY - cell;
+	const d = new Float64Array( nu * nv );
+	for ( let i = 0; i < nu; i ++ ) for ( let j = 0; j < nv; j ++ ) d[ i * nv + j ] = quickDistance( points, u0 + i * cell, v0 + j * cell );
+	const n = points.length, turn = winding( points );
+	const corners = points.filter( ( p, k ) => {
+
+		const a = points[ ( k + n - 1 ) % n ], b = points[ ( k + 1 ) % n ];
+		return ( ( p[ 0 ] - a[ 0 ] ) * ( b[ 1 ] - p[ 1 ] ) - ( p[ 1 ] - a[ 1 ] ) * ( b[ 0 ] - p[ 0 ] ) ) * turn > 0;
+
+	} );
+	const widths = [];
+	const steps = [ [ 1, 0 ], [ 0, 1 ], [ 1, 1 ], [ 1, - 1 ] ];
+	for ( let i = 1; i < nu - 1; i ++ ) for ( let j = 1; j < nv - 1; j ++ ) {
+
+		const here = d[ i * nv + j ];
+		if ( here <= 0 ) continue;
+		if ( ! steps.some( ( [ di, dj ] ) => {
+
+			const a = d[ ( i + di ) * nv + j + dj ], b = d[ ( i - di ) * nv + j - dj ];
+			return here >= Math.max( a, b ) - 1e-9 && here > Math.min( a, b ) + cell / 20;
+
+		} ) ) continue;
+		const u = u0 + i * cell, v = v0 + j * cell;
+		const end = reach => corners.some( ( [ x, y ] ) => Math.hypot( u - x, v - y ) <= 2 * reach );
+		if ( end( here ) ) continue;
+		let best = here;
+		for ( let a = - 5; a <= 5; a ++ ) for ( let b = - 5; b <= 5; b ++ ) best = Math.max( best, quickDistance( points, u + a * cell / 10, v + b * cell / 10 ) );
+		if ( end( best ) ) continue;
+		widths.push( best );
+
+	}
+
+	widths.sort( ( a, b ) => a - b );
+	const width = widths.length ? widths[ Math.floor( widths.length / 10 ) ] : most;
+	ridges.set( points, width );
+	return width;
+
+}
+
+// The furthest any point inside the polygon is from its edges (m): found on a 0.5 m grid (coarser
+// for a shape over 75 m across, about 150 points along its longer side), then finer and finer round
+// the best of it, to about 2.5 cm. Kept for each polygon worked out.
+const insides = new WeakMap();
+function maxInside( points ) {
+
+	if ( insides.has( points ) ) return insides.get( points );
+	const box = polygonBounds( points );
+	let cell = Math.max( CELL, Math.max( box.maxX - box.minX, box.maxY - box.minY ) / 150 );
+	let samples = [];
+	for ( let u = Math.ceil( box.minX / cell ) * cell; u <= box.maxX; u += cell ) for ( let v = Math.ceil( box.minY / cell ) * cell; v <= box.maxY; v += cell ) samples.push( [ u, v, quickDistance( points, u, v ) ] );
+	const furthest = ( list, from ) => list.reduce( ( most, sample ) => Math.max( most, sample[ 2 ] ), from );
+	let best = furthest( samples, 0 );
+	// The furthest point's nearest grid point is within half a cell each way of it, and at most that
+	// much (diagonally) less far in: look round every grid point that close to the best, on a grid a
+	// fifth as fine, and again until it's fine enough.
+	while ( cell > 0.03 ) {
+
+		const near = samples.filter( s => s[ 2 ] > 0 && s[ 2 ] >= best - cell * Math.SQRT1_2 );
+		const fine = cell / 5;
+		samples = [];
+		for ( const [ u, v ] of near ) for ( let i = - 2; i <= 2; i ++ ) for ( let j = - 2; j <= 2; j ++ ) samples.push( [ u + i * fine, v + j * fine, quickDistance( points, u + i * fine, v + j * fine ) ] );
+		best = furthest( samples, best );
+		cell = fine;
+
+	}
+
+	insides.set( points, best );
+	return best;
+
+}
+
 // The strip behind a side along its top edge, `reach` out from it: where its tiebacks reach under,
 // or the band its shoring holds.
 function anchorZone( geom, side, reach ) {
@@ -1328,6 +1944,7 @@ function anchorZone( geom, side, reach ) {
 export function compareMethods( params ) {
 
 	const geom = excavationGeometry( params );
+	if ( geom.polygon ) return comparePolygon( params, geom );
 	const shape = outlines( geom );
 	if ( ! shape.floorSize ) return [];
 	const floor = { ...params, outline: 'floor', width: shape.floorSize.width, length: shape.floorSize.length, stage: - 1 };
@@ -1345,6 +1962,29 @@ export function compareMethods( params ) {
 		const g = excavationGeometry( normaliseExcavation( p ) );
 		const s = outlines( g );
 		return { method, label, volume: cutVolume( g ), top: s.topSize, area: s.topSize.width * s.topSize.length, current: false };
+
+	} ) ];
+
+}
+
+// A polygon's floor dug the other ways it can be: sloped at the soil's slope, or stepped. Worked
+// out from the points themselves, the cut moved out by the difference in run when they're the top,
+// so each way has the same floor, every piece of it.
+function comparePolygon( params, geom ) {
+
+	const shape = outlines( geom );
+	if ( ! shape.floor ) return [];
+	const options = [
+		{ method: 'slope', label: `sloped (${ ratio( SOILS[ params.soil ].slope ) }, soil ${ params.soil === 'wet' ? 'C, wet' : params.soil })`, params: { ...params, method: 'slope', support: NO_SUPPORT, slopeBy: 'soil', stage: - 1 } },
+		{ method: 'bench', label: steppedLabel( params, { width: polygonFloorWidth( geom ), length: Infinity } ), params: { ...params, method: 'bench', stage: - 1 } },
+	];
+	const current = { method: params.method, label: 'as planned', volume: cutVolume( geom ), top: shape.topSize, area: shape.topArea, current: true };
+	const same = method => method === params.method && ( method !== 'slope' || slopeOf( params ) === SOILS[ params.soil ].slope );
+	return [ current, ...options.filter( o => ! same( o.method ) ).map( ( { method, label, params: p } ) => {
+
+		const g = polygonGeometry( p, params.outline === 'floor' ? 0 : polygonProfile( p ).run - geom.profile.run, false );
+		const s = outlines( g );
+		return { method, label, volume: cutVolume( g ), top: s.topSize, area: s.topArea, current: false };
 
 	} ) ];
 
@@ -1391,23 +2031,26 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 	const D = geom.depth;
 	const soil = SOILS[ params.soil ];
 	const shape = outlines( geom );
-	const floorWidth = shape.floorSize ? Math.min( shape.floorSize.width, shape.floorSize.length ) : 0;
-	const sloped = geom.sides.filter( s => s.method === 'slope' );
-	const benched = geom.sides.filter( s => s.method === 'bench' );
+	// A polygon is read as one side cut all round ("the sides" in the words), and by its narrowest
+	// width (polygonFloorWidth) for the trench rules.
+	const sides = geom.polygon ? [ { ...geom.profile, n: 'all round', system: null } ] : geom.sides;
+	const floorWidth = geom.polygon ? polygonFloorWidth( geom ) : shape.floorSize ? Math.min( shape.floorSize.width, shape.floorSize.length ) : 0;
+	const sloped = sides.filter( s => s.method === 'slope' );
+	const benched = sides.filter( s => s.method === 'bench' );
 	const unsupported = [ ...sloped, ...benched ];
 	const names = list => list.map( s => s.n ).join( ', ' );
 	const deep = D > SAFE_DEPTH;
 	const slope = slopeOf( params );
 
-	if ( deep && sloped.length && slope < STEEPEST ) add( 'too-steep', 'stop', `Over 1.2 m deep with side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) } steeper than WorkSafeBC allows even in hard, solid soil (3 : 4): slope, bench or shore them before anyone goes in.`, 'WorkSafeBC 20.81(1), Figure 20-1' );
+	if ( deep && sloped.length && slope < STEEPEST ) add( 'too-steep', 'stop', `Over 1.2 m deep with ${ geom.polygon ? 'the sides' : `side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) }` } steeper than WorkSafeBC allows even in hard, solid soil (3 : 4): ${ geom.polygon ? 'slope or bench' : 'slope, bench or shore' } them before anyone goes in.`, 'WorkSafeBC 20.81(1), Figure 20-1' );
 	else if ( deep && sloped.length && slope < soil.slope ) add( 'steeper-than-soil', 'warn', `Sloped at ${ ratio( slope ) }, steeper than the ${ ratio( soil.slope ) } suggested for soil ${ params.soil === 'wet' ? 'C (wet)' : params.soil }: WorkSafeBC asks for slopes that keep the faces stable in the soil there.`, `WorkSafeBC 20.81(1)(b); ${ soil.source }` );
 	if ( D > ENGINEERED_DEPTH && unsupported.length ) {
 
 		// Figure 20-1 stops at 6 m, so deeper slopes are a QRP's (20.78(1)(a), 20.81(1)(a)); Figure
 		// 20-2's note makes deeper benches a professional engineer's.
 		const how = [
-			sloped.length ? `the slope${ sloped.length > 1 ? 's' : '' } on side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) } to a QRP's written instructions (20.78(1)(a), 20.81(1)(a))` : '',
-			benched.length ? `the benches on side${ benched.length > 1 ? 's' : '' } ${ names( benched ) } a professional engineer's design (Figure 20-2)` : '',
+			sloped.length ? `${ geom.polygon ? 'the slopes all round' : `the slope${ sloped.length > 1 ? 's' : '' } on side${ sloped.length > 1 ? 's' : '' } ${ names( sloped ) }` } to a QRP's written instructions (20.78(1)(a), 20.81(1)(a))` : '',
+			benched.length ? `${ geom.polygon ? 'the benches all round' : `the benches on side${ benched.length > 1 ? 's' : '' } ${ names( benched ) }` } a professional engineer's design (Figure 20-2)` : '',
 		].filter( Boolean );
 		add( 'deep-slope', 'warn', `Over 6 m deep, past Figures 20-1 and 20-2: ${ how.join( '; ' ) }.`, `WorkSafeBC 20.78(1)(a), ${ benched.length ? 'Figures 20-1, 20-2' : 'Figure 20-1' }` );
 
@@ -1437,7 +2080,7 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 
 	if ( plan.walls.length ) add( 'engineered', 'note', 'A professional engineer designs the walls and their support: the sizes, lengths and levels here are rough.', 'WorkSafeBC 20.81(1)(d), G20.81' );
 	const below = D > params.groundwater;
-	for ( const side of geom.sides ) {
+	for ( const side of sides ) {
 
 		if ( side.method !== 'wall' ) continue;
 		const system = SYSTEMS[ side.system ];
@@ -1446,7 +2089,7 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 	}
 
 	const secant = SYSTEMS[ 'secant-piles' ];
-	if ( geom.sides.some( s => s.system === 'secant-piles' ) ) {
+	if ( sides.some( s => s.system === 'secant-piles' ) ) {
 
 		const overlap = secant.diameter - secant.centres;
 		const atToe = overlap - 2 * VERTICALITY * ( plan.pileLength[ 'secant-piles' ] ?? D );
@@ -1478,7 +2121,7 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 
 	if ( plan.dropped.length ) add( 'levels-below', 'note', `Level${ plan.dropped.length > 1 ? 's' : '' } at ${ plan.dropped.join( ', ' ) } m left out: at or below the floor.`, 'planning default' );
 
-	for ( const side of geom.sides ) {
+	for ( const side of sides ) {
 
 		if ( side.method === 'wall' && plan.sideTypes[ side.n ] === 'rakers' && params.bracing === 'struts' ) add( `no-strut-${ side.n }`, 'note', `Side ${ side.n } has no wall opposite to strut against: rakers instead.`, 'planning default' );
 
@@ -1501,7 +2144,7 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 
 	for ( const [ n, { reach } ] of Object.entries( plan.rakers ) ) {
 
-		const side = geom.sides[ n - 1 ];
+		const side = sides[ n - 1 ];
 		const across = side.axis ? shape.floorSize?.width : shape.floorSize?.length;
 		if ( across && reach > across / 2 ) add( `raker-floor-${ n }`, 'note', `Side ${ n }: rakers and kickers take ${ round( reach, 1 ) } m of the floor, over half of it: struts or tiebacks?`, 'planning default; Deep Excavation LLC' );
 

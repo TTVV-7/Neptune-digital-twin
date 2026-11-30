@@ -32,7 +32,7 @@ import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { registerKind } from './kinds.js';
 import { fencePanel } from './fence-panel.js';
 import { BATTERS, FALL, GRADES, MAX_GRADE, MAX_GRADED_SIDE, RIDGE_ALONG, SMOOTHING, STEPS, TOWARD, areaOutline, describeGrade, fitKey, gradeOffset, gradeRange, isGraded, normalizeGrade, pointHeights, pressedOnly, sameFit, saveGrade } from './grade.js';
-import { MAX_POINTS, MIN_POINTS, gridTriangles, insetPolygon, isSimple, perimeter, polygonArea, polygonBounds, triangulate, winding } from './polygon.js';
+import { MAX_POINTS, MIN_POINTS, POINT_HEIGHT, gridTriangles, insetPolygon, isSimple, perimeter, pointsOf, polygonArea, polygonBounds, rectPoints, triangulate, winding } from './polygon.js';
 
 // Flatten areas: rectangles drawn in the library sidebar that press everything in Google's mesh
 // inside them (rail cars, trucks, sheds) down flat onto the ground, to clear space for a layout.
@@ -1176,41 +1176,10 @@ function normalizeArea( p ) {
 
 }
 
-// How high (or low) a point can be set from the area's height (m).
-export const POINT_HEIGHT = 50;
+// How high (or low) a point can be set from the area's height (m). Points are read with pointsOf and
+// a rectangle's made with rectPoints (polygon.js).
+export { POINT_HEIGHT };
 const cm = v => Math.round( v * 100 ) / 100;
-
-// An area's points as given ([ east, north ] or [ east, north, height ], m), to the centimetre, or
-// null if they aren't MIN_POINTS to MAX_POINTS pairs of numbers. (Whether they make a simple
-// polygon, with no edges crossing and some area inside, is for whatever made them to check:
-// handles.js through resize.valid, worker/drive/mcp.js. Loaded, they're drawn as they are rather
-// than quietly made a rectangle.)
-function pointsOf( list ) {
-
-	if ( ! Array.isArray( list ) || list.length < MIN_POINTS || list.length > MAX_POINTS ) return null;
-	const out = [];
-	for ( const point of list ) {
-
-		if ( ! Array.isArray( point ) || point.length < 2 ) return null;
-		const [ east, north, height ] = point;
-		if ( typeof east !== 'number' || typeof north !== 'number' || ! Number.isFinite( east ) || ! Number.isFinite( north ) ) return null;
-		const at = [ cm( Math.min( 1000, Math.max( - 1000, east ) ) ), cm( Math.min( 1000, Math.max( - 1000, north ) ) ) ];
-		if ( typeof height === 'number' && Number.isFinite( height ) ) at.push( cm( Math.min( POINT_HEIGHT, Math.max( - POINT_HEIGHT, height ) ) ) );
-		out.push( at );
-
-	}
-
-	return out;
-
-}
-
-// A rectangle's corners as points: front left, front right, back right, back left.
-function rectPoints( p ) {
-
-	const hw = clampSize( p.width ) / 2, hl = clampSize( p.length ) / 2;
-	return [ [ - hw, - hl ], [ hw, - hl ], [ hw, hl ], [ - hw, hl ] ].map( ( [ e, n ] ) => [ cm( e ), cm( n ) ] );
-
-}
 
 // The params with point i's height set from what was typed ('' takes it away); a height set picks
 // the 'by points' grade, which is what uses it.
