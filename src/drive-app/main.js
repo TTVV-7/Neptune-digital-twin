@@ -15,6 +15,7 @@ import { EARTH, FALLBACK, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, W
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
 import { createWeather } from './weather.js';
+import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
 import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
@@ -1140,6 +1141,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 	} );
 	onPassOpen( () => stats.add( 'pass', 'open' ) );
+	// The plane's stick on a touch screen, and tilt to fly (flight-stick.js).
+	const flightStick = createFlightStick( { root: $( 'drive-ui' ), hud: $( 'hud' ), driver, pause: $( 'pause' ), isPlane: () => !! driver.aircraft?.on && driver.aircraft.phase !== 'dropping' } );
 	// Live weather on the Earth, for supporters (weather.js): its look round the camera, its chip, the
 	// pause menu's two switches, and its wind for the Driver (never in a challenge's run).
 	const weather = createWeather( {
@@ -3085,6 +3088,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
+		flightStick.update();
 		// Live weather, where the camera is while driving on the Earth, paused too, its switches being
 		// in the pause menu (weather.js): none elsewhere.
 		weather.update( dt, { car: ( state.mode === 'driving' && driver.active || state.mode === 'paused' ) && ! offEarth() ? { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG } : null, altitude } );

@@ -54,6 +54,8 @@ const REACH_FROM = 600;
 const CLIMB = { base: 6, share: 0.12, most: 250 };
 // Stalled, it sinks at this (m/s) till it has its speed back (plane-flight.js's stallStep).
 const STALL_SINK = 15;
+// TRICK with the phone's stick pushed past this, up or down, loops (as with UP or DOWN).
+const STICK_LOOP = 0.5;
 // Arrow keys (and the stick's flicks) a dash is asked with, by direction.
 const DASH_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 // The share of live weather's wind (m/s) the plane is carried along by (move).
@@ -428,7 +430,7 @@ export class PlaneMode {
 
 		if ( code !== 'KeyR' || this.phase !== 'flying' ) return;
 		const { keys } = this.driver;
-		if ( keys.has( 'Space' ) || downHeld( keys ) ) return;
+		if ( keys.has( 'Space' ) || downHeld( keys ) || Math.abs( this.driver.stick?.y ?? 0 ) > STICK_LOOP ) return;
 		this.tapRoll = { dir: this.driver.steerInput() < 0 ? 1 : - 1, from: null };
 
 	}
@@ -442,8 +444,10 @@ export class PlaneMode {
 		const tap = this.tapRoll?.dir ?? 0;
 		const left = keys.has( 'KeyQ' ) || keys.has( 'Comma' ) || tap > 0;
 		const right = keys.has( 'KeyE' ) || keys.has( 'Period' ) || tap < 0;
-		const loop = keys.has( 'KeyZ' ) || keys.has( 'Slash' ) || trick && keys.has( 'Space' );
-		const outside = keys.has( 'KeyX' ) || trick && downHeld( keys );
+		// (On a phone, TRICK with the stick pushed up or down: flight-stick.js.)
+		const stick = this.driver.stick?.y ?? 0;
+		const loop = keys.has( 'KeyZ' ) || keys.has( 'Slash' ) || trick && ( keys.has( 'Space' ) || stick > STICK_LOOP );
+		const outside = keys.has( 'KeyX' ) || trick && ( downHeld( keys ) || stick < - STICK_LOOP );
 		return { yaw: 0, pitch: loop ? 1 : outside ? - 1 : 0, roll: left ? 1 : right ? - 1 : 0 };
 
 	}
@@ -461,7 +465,6 @@ export class PlaneMode {
 		this.burst = null;
 		this.dashed = false;
 		this.lastKeys = new Set();
-		this.lastStick = { x: 0, y: 0 };
 
 	}
 
@@ -473,40 +476,27 @@ export class PlaneMode {
 	}
 
 	// The dash (plane-flight.js): an arrow key pressed twice in quick succession, or the stick flicked
-	// twice past DASH.flick the same way; a burst of DASH.boost of its speed that way for DASH.time.
+	// twice past DASH.flick the same way (flight-stick.js times those itself and hands the dash over:
+	// driver.stickDashes); a burst of DASH.boost of its speed that way for DASH.time.
 	// (A/D, W/S, Space and Shift never dash.) Only flying, and counted as a trick (dashed) but in a
 	// hoop run.
-	dashInput( keys, stick ) {
+	dashInput( keys ) {
 
 		const d = this.driver;
 		const t = d.clock ?? 0;
 		const pressed = [];
 		for ( const [ code, dir ] of Object.entries( DASH_KEYS ) ) if ( keys.has( code ) && ! this.lastKeys.has( code ) ) pressed.push( dir );
 		this.lastKeys = new Set( Object.keys( DASH_KEYS ).filter( code => keys.has( code ) ) );
-		if ( stick ) {
 
-			const flick = ( now, before, plus, minus ) => {
-
-				if ( now >= DASH.flick && before < DASH.flick ) pressed.push( plus );
-				if ( now <= - DASH.flick && before > - DASH.flick ) pressed.push( minus );
-
-			};
-			flick( stick.x, this.lastStick.x, 'right', 'left' );
-			flick( stick.y, this.lastStick.y, 'up', 'down' );
-			this.lastStick = { x: stick.x, y: stick.y };
-
-		}
-
+		// (The stick's double flicks, timed by the stick itself: flight-stick.js. Only the cooldown's
+		// here.)
+		const made = d.stickDashes?.length ? d.stickDashes.splice( 0 ) : [];
 		if ( this.phase !== 'flying' || this.course?.held ) return;
-		for ( const dir of pressed ) {
+		for ( const dir of [ ...pressed.filter( key => this.dashes.press( key, t ) ), ...made.filter( () => this.dashes.take( t ) ) ] ) {
 
-			if ( this.dashes.press( dir, t ) ) {
-
-				this.burst = { dir, left: DASH.time, speed: Math.max( d.speed, 20 ) * DASH.boost };
-				this.dashed = ! this.course;
-				d.hud.flash( 'Dash!' );
-
-			}
+			this.burst = { dir, left: DASH.time, speed: Math.max( d.speed, 20 ) * DASH.boost };
+			this.dashed = ! this.course;
+			d.hud.flash( 'Dash!' );
 
 		}
 
@@ -677,7 +667,7 @@ export class PlaneMode {
 		const stick = d.stick ?? null;
 		const steerInput = MathUtils.clamp( d.steerInput() + ( stick?.x ?? 0 ), - 1, 1 );
 		const climbInput = MathUtils.clamp( ( up ? 1 : 0 ) - ( down ? 1 : 0 ) + ( trick ? 0 : stick?.y ?? 0 ), - 1, 1 );
-		this.dashInput( keys, stick );
+		this.dashInput( keys );
 
 		// The ground under it: looked for as far down as it may be, and remembered for when it can't
 		// be found (tiles not in yet), so the height doesn't jump.
@@ -745,7 +735,8 @@ export class PlaneMode {
 		// sinks till it has its speed back.
 		if ( this.phase === 'flying' && ! course?.held ) {
 
-			this.stall = stallStep( this.stall, { speed: d.speed, vy: this.vy, dt, mode: course ? 'course' : 'free', ...course ? { stall: course.least * FLIGHT.course.stallShare } : {} } );
+			// (Only climbing as asked: rising as it lifts off from a standstill is no stall.)
+			this.stall = stallStep( this.stall, { speed: d.speed, vy: climbInput > 0 ? this.vy : 0, dt, mode: course ? 'course' : 'free', ...course ? { stall: course.least * FLIGHT.course.stallShare } : {} } );
 			if ( this.stall.warn ) d.hud.flash( 'Stall!' );
 			if ( this.stall.stalled ) want = - STALL_SINK;
 

@@ -170,3 +170,18 @@ describe( 'the dash', () => {
 	} );
 
 } );
+
+describe( 'a dash already made (the stick times its own flicks)', () => {
+
+	test( 'taken unless in the cooldown', () => {
+
+		const dashes = createDashes();
+		assert.equal( dashes.take( 0 ), true );
+		assert.equal( dashes.take( 0.5 ), false );
+		assert.equal( dashes.press( 'up', 0.6 ), null );
+		assert.equal( dashes.take( 1.2 ), true );
+
+	} );
+
+} );
+

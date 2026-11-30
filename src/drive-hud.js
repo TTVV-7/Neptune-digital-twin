@@ -35,7 +35,7 @@ const TOUCH_WORDS = [
 	[ 'Space up · Shift down · T to land', 'UP · DOWN · ✈ to land' ],
 	[ 'A/D spin · W/S flip · Q/E roll', '◀ ▶ spin · GAS/BRAKE flip · DRIFT + ◀ ▶ roll' ],
 	// The plane's (plane.js): TRICK is the ↺ button, as one.
-	[ 'Space up · Shift down · Q/E roll · Z loop', 'UP · DOWN · TRICK roll · TRICK + UP loop' ],
+	[ 'Space up · Shift down · Q/E roll · Z loop', 'Stick to fly · TRICK roll · TRICK + stick up loop' ],
 	[ 'F/T to bail out', '✈ to bail out' ],
 	[ 'T to bail out', '✈ to bail out' ],
 	[ 'W dive · A/D steer', 'GAS dive · ◀ ▶ steer' ],

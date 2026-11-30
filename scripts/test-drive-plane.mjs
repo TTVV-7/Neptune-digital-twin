@@ -998,3 +998,40 @@ describe( 'Hoop runs flat out (the Worker\'s check)', () => {
 	} );
 
 } );
+
+describe( 'Stall: only asked for', () => {
+
+	test( 'taking off from a standstill, or rising as it unfolds, never stalls', () => {
+
+		const r = rig( { y: 0, speed: 0, heading: 0 } );
+		r.plane.enter?.();
+		const d = r.d;
+		// Flying, slow, still rising from the lift, nothing pressed.
+		flying( r );
+		d.speed = 0;
+		r.plane.vy = 8;
+		d.keys = new Set();
+		run( r, 2 );
+		assert.equal( r.plane.stalled, false );
+		assert.ok( ! r.flashes.includes( 'Stall!' ), JSON.stringify( r.flashes ) );
+
+	} );
+
+} );
+
+describe( 'Tricks with the stick', () => {
+
+	test( 'TRICK with the stick up loops, with it down an outside loop', () => {
+
+		const r = flying( rig( { y: 400, speed: 80, heading: 0 } ) );
+		r.d.keys = new Set( [ 'KeyR' ] );
+		r.d.stick = { x: 0, y: 1 };
+		assert.equal( r.plane.trickInput( r.d.keys ).pitch, 1 );
+		r.d.stick = { x: 0, y: - 1 };
+		assert.equal( r.plane.trickInput( r.d.keys ).pitch, - 1 );
+		r.d.stick = { x: 0, y: 0.2 };
+		assert.equal( r.plane.trickInput( r.d.keys ).pitch, 0 );
+
+	} );
+
+} );

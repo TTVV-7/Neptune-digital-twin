@@ -82,7 +82,7 @@ export function stallStep( state, { speed, vy, dt, mode, stall = FLIGHT[ mode ].
 
 // The dash's double taps: press( dir, t ) for each press of a direction ('left', 'right', 'up',
 // 'down') at `t` (s), which answers that direction if it's a dash, else null; ready( t ), whether a
-// dash may come (not in the cooldown after one).
+// dash may come (not in the cooldown after one); take( t ), a dash made elsewhere, if it may.
 export function createDashes() {
 
 	let last = null;
@@ -104,6 +104,16 @@ export function createDashes() {
 
 		},
 		ready: t => t >= until,
+		// A dash already made (the stick's double flick, timed by the stick itself: flight-stick.js),
+		// at `t`: true, and the cooldown begun, unless it's in the cooldown.
+		take( t ) {
+
+			if ( t < until ) return false;
+			last = null;
+			until = t + DASH.cooldown;
+			return true;
+
+		},
 	};
 
 }
