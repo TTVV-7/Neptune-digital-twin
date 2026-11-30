@@ -9,9 +9,10 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import { Driver, SCORING } from '../src/drive.js';
 import { WORLDS } from '../src/drive-app/worlds.js';
+import { createTyreTracks } from '../src/drive-tracks.js';
 import { GRIP_FLOOR, HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from '../src/drive-surface.js';
 
 const DT = 1 / 60;
@@ -351,6 +352,81 @@ describe( 'Hits on a surface', () => {
 		d.spin = 3;
 		d.resetSurface();
 		assert.equal( d.spin, 0 );
+
+	} );
+
+} );
+
+// Both wheels rolled north from `from` m to `to` m in `step` m steps, 1.5 m apart.
+function roll( tracks, from, to, step, dark = 0 ) {
+
+	const up = new Vector3( 0, 1, 0 );
+	for ( let z = from; z <= to + 1e-9; z += step ) tracks.add( new Vector3( - 0.75, 0, z ), new Vector3( 0.75, 0, z ), up, 0.25, dark );
+
+}
+
+describe( 'Tyre tracks', () => {
+
+	test( 'a segment every 0.4 m', () => {
+
+		const tracks = createTyreTracks( new Group(), { life: 40, colour: 0x999999 } );
+		roll( tracks, 0, 4, 0.1 );
+		assert.ok( Math.abs( tracks.count - 10 ) <= 1, `${ tracks.count }` );
+
+	} );
+
+	test( 'they fade and go', () => {
+
+		const tracks = createTyreTracks( new Group(), { life: 2, colour: 0x999999 } );
+		roll( tracks, 0, 4, 0.5 );
+		assert.ok( tracks.count > 0 );
+		tracks.update( 1 );
+		assert.ok( tracks.count > 0 );
+		tracks.update( 1.1 );
+		assert.equal( tracks.count, 0 );
+
+	} );
+
+	test( 'at most so many, fewer on a phone', () => {
+
+		const tracks = createTyreTracks( new Group(), { life: 40, colour: 0x999999, detail: 0.5 } );
+		roll( tracks, 0, 1000 * 0.5, 0.5 );
+		assert.ok( tracks.count <= 300, `${ tracks.count }` );
+		assert.ok( tracks.count >= 290 );
+
+	} );
+
+	test( 'clearing empties them', () => {
+
+		const tracks = createTyreTracks( new Group(), { life: 40, colour: 0x999999 } );
+		roll( tracks, 0, 10, 0.5 );
+		tracks.clear();
+		assert.equal( tracks.count, 0 );
+		// And starts afresh: no segment joining the old last point to the next.
+		roll( tracks, 50, 50, 0.5 );
+		assert.equal( tracks.count, 0 );
+
+	} );
+
+	test( 'laid in the group they\'re given', () => {
+
+		const root = new Group();
+		createTyreTracks( root, { life: 40, colour: 0x999999 } );
+		assert.equal( root.children.length, 1 );
+
+	} );
+
+	test( 'none on the earth; a far world\'s last as long as it says', () => {
+
+		const earth = kart( { surface: null } ).d;
+		earth.models = { group: new Group() };
+		earth.setUpTracks();
+		assert.equal( earth.tracks, null );
+		const moon = kart( { surface: MOON } ).d;
+		moon.models = { group: new Group() };
+		moon.setUpTracks();
+		assert.ok( moon.tracks );
+		assert.equal( moon.tracks.life, MOON.trackLife );
 
 	} );
 

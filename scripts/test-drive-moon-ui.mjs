@@ -232,7 +232,7 @@ describe( 'World Drive on the Moon', () => {
 		assert.ok( Math.abs( here.above ) < 0.3, JSON.stringify( here ) );
 		assert.deepEqual( { ...here, gravity: 0, above: 0 }, {
 			world: 'moon', place: 'moon', name: 'Go-kart', gravity: 0, water: null, none: true, dry: { level: null, dry: true }, sea: false,
-			above: 0, stars: true, sky: true, rules: 0.9, grounds: [ 'moon-terrain' ], body: true, levels: 16,
+			above: 0, stars: true, sky: true, rules: 0.9, grounds: [ 'moon-terrain', 'hardware-colliders', 'boulder-colliders' ], body: true, levels: 16,
 		} );
 		// NASA's credit, not Google's.
 		assert.equal( await page.locator( '#attribution' ).isVisible(), false );
@@ -248,8 +248,12 @@ describe( 'World Drive on the Moon', () => {
 
 		await page.keyboard.down( 'KeyW' );
 		await page.waitForFunction( () => window.drive.driver.speed > 4, null, { timeout: 120000 } );
+		// Its tyres leave tracks in the dust behind it (drive-tracks.js), and boulders lie round it
+		// (boulders.js), off the start spot.
+		await page.waitForFunction( () => window.drive.driver.tracks?.count > 2, null, { timeout: 60000 } );
 		await page.keyboard.up( 'KeyW' );
 		assert.ok( await page.evaluate( () => window.drive.driver.grounded ) );
+		assert.ok( await page.evaluate( () => window.drive.boulders.count > 0 ) );
 		await shot( page, 'moon-2-driving' );
 		assert.deepEqual( page.errors, [] );
 

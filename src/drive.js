@@ -5,6 +5,7 @@ import { blocks, isTyping } from './walk.js';
 import { PLAYER } from './config.js';
 import { createDriveFx } from './drive-fx.js';
 import { PARACHUTE, PlaneMode, chuteSink } from './plane.js';
+import { createTyreTracks } from './drive-tracks.js';
 import { HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from './drive-surface.js';
 
 // Race mode: drive a placed vehicle at highway speeds. Arcade physics rather than a simulation:
@@ -299,6 +300,9 @@ const PLANE_TRICK_KEYS = [ 'KeyZ', 'KeyX', 'Comma', 'Period', 'Slash' ];
 // PIVOT_FADE m/s, where its wheels' own steering has taken over (0, none, for anything on wheels).
 const HANDLING = { grip: GRIP, slip: DRIFT_SLIP, driftYaw: DRIFT_YAW, turn: KART_YAW, lock: 35, landTilt: LAND_TILT, bumpers: null, drag: 1, gravity: 1, launch: 1, air: 1, kick: 1, squash: 1, shake: 1, rebound: 0, pivot: 0 };
 const PIVOT_FADE = 3;
+const _trackL = new Vector3();
+const _trackR = new Vector3();
+const _trackU = new Vector3();
 
 // Tuning per vehicle; others use the default. Speeds in km/h, acceleration in m/s².
 const SPECS = {
@@ -693,6 +697,7 @@ export class Driver {
 		this.boost = null;
 		this.stuckTime = 0;
 		this.resetSurface();
+		this.setUpTracks();
 		// The feel (see BODY, SPIN, JOLT): the body's lean, the rear tyres' spin and the camera's jolts.
 		this.body = this.lively ? { pitch: { value: 0, speed: 0 }, roll: { value: 0, speed: 0 }, accel: 0, lateral: 0, lastSpeed: 0, lastCourse: this.course, throttle: false, spinFrom: - Infinity } : null;
 		this.wheelspin = 0;
@@ -1365,6 +1370,19 @@ export class Driver {
 
 	}
 
+	// Tyre tracks (drive-tracks.js) where the ground has a surface (the far worlds' dust), lasting as
+	// long as it says, laid in what the effects are (which moves with the ground); none elsewhere.
+	setUpTracks() {
+
+		this.tracks?.dispose();
+		this.tracks = null;
+		const surface = this.surfaceOf?.() ?? null;
+		if ( ! surface ) return;
+		this.tracksRoot = this.models.group.parent ?? this.models.group;
+		this.tracks = createTyreTracks( this.tracksRoot, { life: surface.trackLife, colour: this.dust ?? 0x9a948a, detail: this.effects?.detail ?? 1 } );
+
+	}
+
 	// No slide on a far world's ground (drive-surface.js) carried over: put down, or changed ride.
 	resetSurface() {
 
@@ -1929,11 +1947,32 @@ export class Driver {
 
 	updateFx( dt ) {
 
-		if ( ! this.fx ) return;
 		// Its size as it was, not as a squash has it this moment.
 		const { scale } = this;
 		const wheel = ( this.rear - this.length * 0.2 ) / scale;
 		const track = this.width * 0.4 / scale;
+		// How hard it's sliding on a far world's dust (on its own, or a Space drift), for its tracks and
+		// the dust its tyres throw up; null where there's no dust to throw.
+		const dusty = this.tracks ? Math.max( this.sliding, this.drifting ? 1 : 0 ) : null;
+		if ( this.tracks ) {
+
+			// Pressed into the dust behind its rear wheels while they're on it (not a hovercraft's skirt).
+			if ( this.grounded && ! this.flying && ! this.air && ! this.floats && this.entry?.pivot ) {
+
+				const { pivot } = this.entry;
+				const root = this.tracksRoot;
+				root.updateMatrixWorld();
+				const left = root.worldToLocal( pivot.localToWorld( _trackL.set( - track, 0, wheel ) ) );
+				const right = root.worldToLocal( pivot.localToWorld( _trackR.set( track, 0, wheel ) ) );
+				const up = root.worldToLocal( pivot.localToWorld( _trackU.set( - track, 1, wheel ) ) ).sub( left ).normalize();
+				this.tracks.add( left, right, up, Math.max( 0.15, this.width * 0.11 ), dusty );
+
+			} else this.tracks.lift();
+			this.tracks.update( dt );
+
+		}
+
+		if ( ! this.fx ) return;
 		this.scraping = Math.max( 0, this.scraping - dt );
 		this.fx.update( {
 			pivot: this.entry.pivot,
@@ -1954,6 +1993,7 @@ export class Driver {
 			water: this.floats && this.onWater && this.grounded && ! this.flying ? { level: this.y, spray: MathUtils.clamp( Math.abs( this.speed ) / 25, 0, 1 ) } : null,
 			// Floored from a standstill, smoke off the rear tyres (not a hovercraft's, on its skirt).
 			burnout: this.floats ? 0 : this.wheelspin,
+			dusty,
 			dt,
 		} );
 
