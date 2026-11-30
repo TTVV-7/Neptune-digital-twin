@@ -587,9 +587,13 @@ test( 'Shoring library pieces: listed with thumbnails, placed, turned, saved and
 		return cards;
 
 	} );
-	// The pieces built in code, and the library's own shoring models (rigs, hammers, piles) beside them.
+	// The pieces built in code, and the library's own shoring models (rigs, hammers, piles) beside them,
+	// all listed, once each. (Other built-in rigs and gear are filed under Shoring too, and more come
+	// with each round of library items, so the list is checked to hold these rather than be only them.)
 	const models = JSON.parse( readFileSync( join( import.meta.dirname, '..', 'public', 'library', 'library.json' ), 'utf8' ) ).filter( item => item.category === 'Shoring' ).map( item => item.id );
-	assert.deepEqual( listed.map( c => c.id ).sort(), [ ...PIECES, ...models ].sort() );
+	const ids = listed.map( c => c.id );
+	assert.deepEqual( [ ...PIECES, ...models ].filter( id => ! ids.includes( id ) ), [], 'every shoring piece and model is listed' );
+	assert.equal( new Set( ids ).size, ids.length, 'none listed twice' );
 	const dims = Object.fromEntries( listed.map( c => [ c.id, c.dims ] ) );
 	assert.match( dims[ 'trench-box-8x20' ], /^6\.1 × 1\.8 × 2\.[56] m$/ );
 	assert.match( dims[ 'trench-box-8x24' ], /^7\.3 × / );
