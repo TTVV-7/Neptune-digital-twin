@@ -383,6 +383,28 @@ export const SETS = [
 		],
 	},
 	{
+		id: 'set-dredging-spread',
+		name: 'Hydraulic dredging spread (cutter suction dredge, floating pipeline to a dewatering bag, tug, skiff, turbidity curtain, buoys)',
+		keywords: 'dredging spread dredge cutter suction hydraulic dredging pipeline floating pipe dewatering bag geotube tug skiff turbidity curtain buoy marina pond channel',
+		members: [
+			// The dredge cutting ahead (its cutterhead at the front), the discharge pipeline floating
+			// back from its stern in two sections to the dewatering bag on the bank.
+			{ item: 'cutter-suction-dredge-12in', right: 0, forward: 0, turn: 0 },
+			{ item: 'dredge-pipeline-floating-100ft', right: 0, forward: - 30.3, turn: 0 },
+			{ item: 'dredge-pipeline-floating-100ft', right: 0, forward: - 60.8, turn: 0 },
+			{ item: 'dewatering-bag-15x30', right: 0, forward: - 82, turn: 0 },
+			// The tug standing by on the right, the skiff on the left.
+			{ item: 'tugboat-twin-screw-80ft', right: 15, forward: - 6, turn: 0 },
+			{ item: 'work-skiff-24ft', right: - 11, forward: 6, turn: 20 },
+			// Turbidity curtain across the front of the cut and down both sides, buoys marking its
+			// front corners and the pipeline.
+			...[ - 22.86, - 7.62, 7.62, 22.86 ].map( right => ( { item: 'turbidity-curtain-50ft', right, forward: 22, turn: 0 } ) ),
+			...[ - 1, 1 ].flatMap( s => [ 14.38, - 0.86 ].map( forward => ( { item: 'turbidity-curtain-50ft', right: s * 30.48, forward, turn: 90 } ) ) ),
+			...[ - 1, 1 ].map( s => ( { item: 'navigation-buoy-lighted', right: s * 27, forward: 19.5, turn: 0 } ) ),
+			{ item: 'navigation-buoy-lighted', right: 3, forward: - 45, turn: 0 },
+		],
+	},
+	{
 		id: 'set-erosion-perimeter',
 		name: 'Erosion control perimeter (silt fence, construction entrance, inlet protection, washout, tree protection)',
 		keywords: 'erosion sediment control esc swppp silt fence construction entrance inlet protection concrete washout tree protection perimeter',

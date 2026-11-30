@@ -45,6 +45,7 @@ import { TRUCKS_TRAILERS_ITEMS } from './trucks-trailers.js';
 import { GROUNDWORKS_ITEMS } from './groundworks-trenchless.js';
 import { CLEARING_LANDSCAPING_ITEMS } from './clearing-landscaping.js';
 import { YARD_LOGISTICS_ITEMS } from './yard-logistics.js';
+import { MARINE_WORKS_ITEMS } from './marine-works.js';
 
 // Common site pieces generated in code at real North American dimensions, in metres. Each builder
 // returns a Group standing on y = 0 with its front (door, open side or sloped end) facing -Z, so
@@ -175,6 +176,8 @@ export const PROCEDURAL_ITEMS = [
 	...CLEARING_LANDSCAPING_ITEMS,
 	// RT forklift, yard ramp, gas cylinder cage, hazmat locker, flammables cabinet, trailer ADA ramp and stairs, GNSS base, rollback, front-load refuse, toilet service and counterweight trucks, welding screen, scaffold tubes and frames, insulation (yard-logistics.js).
 	...YARD_LOGISTICS_ITEMS,
+	// Marine works and dredging: hopper barge, split hull scow, harbour tug, landing craft, cutter suction dredge and floating pipeline, sectional barge, excavator on a spud barge, timber dolphin, work dock and gangway, buoy, wharf edge, life ring and dive station (marine-works.js).
+	...MARINE_WORKS_ITEMS,
 ].map( item => ( { ...item, front: '-z', procedural: true } ) );
 
 export function buildProcedural( id ) {

@@ -963,7 +963,7 @@ function highReach() {
 // A long-reach excavator on a 30 t class carrier: a 10.2 m boom raised 30° and a 7.9 m stick reaching
 // out and down to an 0.5 m³ ditching bucket at about 15 m out, 18 m at full reach. The rams, the
 // cab on the left, and the extra counterweight it carries.
-function longReach() {
+export function longReach() {
 
 	const parts = new Parts();
 	const body = YELLOW();
