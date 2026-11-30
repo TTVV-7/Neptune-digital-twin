@@ -5,7 +5,7 @@ import { blocks, isTyping } from './walk.js';
 import { PLAYER } from './config.js';
 import { createDriveFx } from './drive-fx.js';
 import { PARACHUTE, PlaneMode, chuteSink } from './plane.js';
-import { OVERSTEER, oversteer, surfaceHandling } from './drive-surface.js';
+import { HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from './drive-surface.js';
 
 // Race mode: drive a placed vehicle at highway speeds. Arcade physics rather than a simulation:
 // the vehicle follows the ground under its wheels, keeps its upward speed off ramps and crests so
@@ -1006,6 +1006,7 @@ export class Driver {
 		if ( this.flying ) {
 
 			// In the air it turns like a hovercraft, at the same rate whatever its speed.
+			this.spin = 0;
 			this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * 4 );
 			this.heading += this.steer * FLY_YAW * dt;
 			this.course = this.heading;
@@ -1341,7 +1342,17 @@ export class Driver {
 		// speed swings the tail out (slip.extra: it points that much further round than it travels).
 		// A Space drift is its own slide: none of this while it lasts.
 		const surface = this.surfaceOf?.() ?? null;
-		const { grip } = surfaceHandling( handling, surface );
+		// Spun by a hit (spinOut): turned round as it goes, skating with less grip the faster it spins,
+		// till the spin dies away.
+		if ( this.spin ) {
+
+			this.heading += this.spin * MathUtils.RAD2DEG * dt;
+			const left = Math.abs( this.spin ) - HIT_SPIN.decay * dt;
+			this.spin = left < 0.05 ? 0 : Math.sign( this.spin ) * left;
+
+		}
+
+		const grip = surfaceHandling( handling, surface ).grip * Math.max( 0.15, 1 - Math.abs( this.spin ) / 2 );
 		const wheeled = ! this.floats && ! handling.pivot;
 		this.slip = this.drifting || ! wheeled || ! this.grounded ? { held: 0, extra: 0 } : oversteer( this.slip, { steer: Math.sign( this.steer ), speedShare: Math.abs( this.speed ) / ( this.spec.topSpeed / KMH ), dt, surface } );
 		// The way it travels follows the way it points: slowly while sliding, almost at once with grip.
@@ -1359,6 +1370,7 @@ export class Driver {
 
 		this.slip = { held: 0, extra: 0 };
 		this.sliding = 0;
+		this.spin = 0;
 
 	}
 
@@ -2042,6 +2054,16 @@ export class Driver {
 
 		const into = - ( ve * wall.east + vn * wall.north );
 		if ( into <= 0 ) return;
+		// (A far world's spin is the ground's: none carried into the sky.)
+		if ( this.flying ) this.spin = 0;
+		// On a far world's loose ground, with stunts on: skated off it, spinning, whatever the walls do.
+		if ( this.launch && ! this.flying && ! ( this.air && ! this.air.flight ) && this.surfaceOf?.() ) {
+
+			this.spinOut( ve, vn, wall, into );
+			return;
+
+		}
+
 		if ( this.launch && this.walls !== 'slide' ) {
 
 			this.bounce( ve, vn, wall, into );
@@ -2092,6 +2114,50 @@ export class Driver {
 		this.scrapeAt.speed = along;
 		if ( this.motion ) this.shake = Math.max( this.shake, ( 0.02 + 0.003 * into ) * this.handling.shake );
 		return true;
+
+	}
+
+	// On a far world's loose ground (drive-surface.js), hit something at ( ve, vn ) m/s east and north,
+	// `into` of that into it: a nudge stops against it as anywhere, so pressing on never jitters;
+	// harder, it skates back off it along the ground (as bounce's knock, but not thrown up, and
+	// travelling the way it was knocked, not the way it points) and spins, by how hard and how far
+	// off its middle it was hit. A hit of BOUNCE_SCORE m/s or more scores a wall bounce, as one in the
+	// air does.
+	spinOut( ve, vn, wall, into ) {
+
+		if ( into < BUMP_MIN ) {
+
+			this.speed = 0;
+			this.course = this.heading;
+			return;
+
+		}
+
+		if ( this.drifting ) this.endDrift( false );
+		const te = ve + wall.east * into;
+		const tn = vn + wall.north * into;
+		let be = te * TANGENT_KEEP + wall.east * into * RESTITUTION;
+		let bn = tn * TANGENT_KEEP + wall.north * into * RESTITUTION;
+		const across = Math.hypot( be, bn );
+		if ( across > BOUNCE_MAX ) {
+
+			be *= BOUNCE_MAX / across;
+			bn *= BOUNCE_MAX / across;
+
+		}
+
+		// How far off its middle, across its nose, it was hit (−1 its left, 1 its right: its right is
+		// the scene's ( −cos, 0, −sin ) of its heading, east being −x).
+		const contact = this.contact( wall );
+		const rad = this.heading * Math.PI / 180;
+		const offCentre = MathUtils.clamp( ( - contact.lever.x * Math.cos( rad ) - contact.lever.z * Math.sin( rad ) ) / this.half.x, - 1, 1 );
+		this.spin = MathUtils.clamp( this.spin + spinFromHit( into, offCentre ), - HIT_SPIN.most, HIT_SPIN.most );
+		this.impact( into, contact.point, wall );
+		if ( into >= BOUNCE_SCORE ) this.payTricks( [ { name: 'Wall bounce', points: POINTS.bounce } ] );
+		// No boost out of it (a trick's would drive it back into what it hit).
+		this.boost = null;
+		this.speed = Math.hypot( be, bn );
+		if ( this.speed > 1e-6 ) this.course = Math.atan2( be, bn ) * MathUtils.RAD2DEG;
 
 	}
 

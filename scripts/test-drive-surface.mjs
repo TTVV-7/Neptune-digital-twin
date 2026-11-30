@@ -9,7 +9,8 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Driver } from '../src/drive.js';
+import { Vector3 } from 'three';
+import { Driver, SCORING } from '../src/drive.js';
 import { WORLDS } from '../src/drive-app/worlds.js';
 import { GRIP_FLOOR, HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from '../src/drive-surface.js';
 
@@ -229,6 +230,127 @@ describe( 'Driver on a surface', () => {
 		d.resetSurface();
 		assert.deepEqual( d.slip, { held: 0, extra: 0 } );
 		assert.equal( d.sliding, 0 );
+
+	} );
+
+} );
+
+// A kart on a stunt-mode world (crash: 'launch') about to hit a wall facing back at it (south: it's
+// going north), on its right front corner (`side` 1) or left (−1) or square (0).
+function walled( { surface = MOON, side = 1, walls = 'bounce', speed = 20 } = {} ) {
+
+	const r = kart( { surface, speed } );
+	const { d } = r;
+	const paid = [], bounced = [], impacts = [];
+	Object.assign( d, {
+		launch: true, walls, drift: true, half: { x: 1, y: 0.7, z: 2 }, scrapeAt: { at: new Vector3(), normal: new Vector3(), speed: 0 },
+		// Heading 0 is north: its right is the scene's −x (east is −x).
+		contact: () => ( { lever: new Vector3( - side, 0, 2 ), point: new Vector3() } ),
+		impact: ( ...hit ) => impacts.push( hit ),
+		payTricks: tricks => paid.push( ...tricks ),
+		bounce: ( ...hit ) => bounced.push( hit ),
+	} );
+	return { ...r, paid, bounced, impacts, hit: ( into = speed ) => d.crash( 0, into, { east: 0, north: - 1 } ) };
+
+}
+
+describe( 'Hits on a surface', () => {
+
+	test( 'a moon hit skates and spins along the ground', () => {
+
+		const { d, hit, bounced } = walled( { side: 1 } );
+		d.vy = 0;
+		hit( 20 );
+		assert.equal( bounced.length, 0 );
+		assert.equal( d.air, null, 'not thrown into the air' );
+		assert.equal( d.vy, 0 );
+		assert.ok( d.spin > 0, 'the right corner turns it right' );
+		assert.ok( d.speed > 0 );
+		const travel = Math.cos( d.course * Math.PI / 180 );
+		assert.ok( travel < 0, 'away from the wall' );
+		const left = walled( { side: - 1 } );
+		left.hit( 20 );
+		assert.ok( left.d.spin < 0 );
+
+	} );
+
+	test( 'with walls sliding too', () => {
+
+		const { d, hit } = walled( { walls: 'slide' } );
+		hit( 20 );
+		assert.ok( d.spin > 0 );
+
+	} );
+
+	test( 'an earth hit is as it was', () => {
+
+		const { d, hit, bounced } = walled( { surface: null } );
+		hit( 20 );
+		assert.equal( bounced.length, 1 );
+		assert.equal( d.spin, 0 );
+
+	} );
+
+	test( 'a nudge doesn\'t spin', () => {
+
+		const { d, hit } = walled( { speed: 2 } );
+		hit( 2 );
+		assert.equal( d.speed, 0 );
+		assert.equal( d.spin, 0 );
+		const heading = d.heading;
+		for ( let i = 0; i < 60; i ++ ) {
+
+			d.speed = 2;
+			hit( 2 );
+			d.kartSteer( DT, 0 );
+
+		}
+
+		assert.equal( d.spin, 0 );
+		assert.equal( d.heading, heading );
+
+	} );
+
+	test( 'a hard hit scores a wall bounce, a softer one doesn\'t', () => {
+
+		const hard = walled( { speed: 12 } );
+		hard.hit( 12 );
+		assert.deepEqual( hard.paid, [ { name: 'Wall bounce', points: SCORING.points.bounce } ] );
+		const soft = walled( { speed: 6 } );
+		soft.hit( 6 );
+		assert.equal( soft.paid.length, 0 );
+		assert.equal( soft.impacts.length, 1, 'still felt' );
+
+	} );
+
+	test( 'the spin turns it, then dies away', () => {
+
+		const { d } = kart( { surface: MOON, speed: 10 } );
+		d.spin = 4;
+		steerFor( d, 0.5 );
+		assert.ok( d.heading > 45, `${ d.heading }` );
+		steerFor( d, 4 );
+		assert.equal( d.spin, 0 );
+
+	} );
+
+	test( 'flying, a hit is as it was and the spin goes', () => {
+
+		const { d, hit, bounced } = walled();
+		d.flying = true;
+		d.spin = 3;
+		hit( 20 );
+		assert.equal( bounced.length, 1 );
+		assert.equal( d.spin, 0 );
+
+	} );
+
+	test( 'resetting stops the spin', () => {
+
+		const { d } = kart( { surface: MOON } );
+		d.spin = 3;
+		d.resetSurface();
+		assert.equal( d.spin, 0 );
 
 	} );
 
