@@ -1,0 +1,257 @@
+// The design of a manhole, catch basin, utility vault or handhole: its type and size (the library's
+// precast structures), its levels (the rim, the invert of its channel or lowest pipe, the bottom of
+// its base and the floor of the pit it's set in), the pit round it as an excavation's params, the
+// trenches joined to it, and its flags. No scene, no DOM and no three.js, so the editor (manholes.js),
+// the MCP server and the tests (scripts/test-manhole.mjs) all use the same numbers.
+// docs/earthworks.md explains them for users.
+//
+// A planning aid, not engineering design: the levels are shown and checked, not designed, and the
+// pit's sides follow the excavation's soil rules (excavation-design.js).
+//
+// Levels are metres above the project's site point (the editor's "up"); depths metres down from the
+// rim. A structure's frame: u across it (its width), v along it (its length), as a pit's.
+
+import { SAFE_DEPTH, normaliseExcavation } from './excavation-design.js';
+import { BEDDING } from './trench-design.js';
+
+// Room round the structure to its pit's floor: what a crew needs to set and grout the sections.
+export const PIT_CLEARANCE = 0.6;
+// A trench end within this far of a structure's outside, on plan, snaps to it.
+export const SNAP_REACH = 1;
+
+const INCH = 0.0254;
+
+// The types, from the library's precast structures: inside size (m, across × along), wall and base
+// thickness, the depth to the invert and the sump a new one has, the least depth its cone or frame
+// fits in, and the library model it's drawn from (none for a handhole: the library's stands on
+// dunnage, as delivered).
+export const TYPES = {
+	manhole: { label: '1200 mm manhole', prefix: 'MH', round: true, inside: [ 48 * INCH, 48 * INCH ], wall: 5 * INCH, base: 0.2, depth: 2.4, sump: 0, least: 1.5, model: 'manhole-precast-48', name: '1200 mm inside' },
+	'catch-basin': { label: 'Catch basin', prefix: 'CB', round: false, inside: [ 24 * INCH, 36 * INCH ], wall: 6 * INCH, base: 0.15, depth: 1.2, sump: 0.3, least: 0.6, model: 'catch-basin-2x3', name: '0.61 × 0.91 m inside' },
+	vault: { label: 'Utility vault', prefix: 'VLT', round: false, inside: [ 96 * INCH, 144 * INCH ], wall: 8 * INCH, base: 0.25, depth: 2.1, sump: 0, least: 1, model: 'utility-vault-8x12', name: '2.44 × 3.66 m inside' },
+	handhole: { label: 'Handhole', prefix: 'HH', round: false, inside: [ 24 * INCH, 36 * INCH ], wall: 3 * INCH, base: 0.1, depth: 0.6, sump: 0, least: 0.3, model: null, name: '0.61 × 0.91 m inside' },
+};
+// Dropdown names -> values, for the P panel.
+export const TYPE_OPTIONS = Object.fromEntries( Object.entries( TYPES ).map( ( [ type, t ] ) => [ t.label, type ] ) );
+export const RIM_BY = { 'the ground (follows it)': 'ground', 'a fixed level': 'level' };
+export const PIT_METHODS = { 'sloped (0 = vertical)': 'slope', 'stepped (benched)': 'bench' };
+
+// What each key means when it's missing, for a type: saveManhole() leaves out keys at these values.
+export function defaultsFor( type ) {
+
+	const t = TYPES[ type ] ?? TYPES.manhole;
+	return {
+		label: '',
+		depth: t.depth,
+		rimBy: 'ground',
+		rimLevel: null,
+		sump: t.sump,
+		clearance: PIT_CLEARANCE,
+		method: 'slope',
+		soil: 'C',
+		slopeBy: 'custom',
+		slope: 1,
+		benchHeight: 0,
+		benchWidth: 0,
+	};
+
+}
+
+// --- params ----------------------------------------------------------------------------------------
+
+// The params the Manhole tool gives a new structure: its type and label, its pit's sides sloped for
+// the soil.
+export function newManholeParams( type = 'manhole', label = '' ) {
+
+	return { type, label, slopeBy: 'soil' };
+
+}
+
+// Params with the type's defaults filled in and clamped. Cheap, and never throws.
+export function normaliseManhole( p = {} ) {
+
+	const type = Object.hasOwn( TYPES, p.type ) ? p.type : 'manhole';
+	const d = defaultsFor( type );
+	const soil = normaliseExcavation( { soil: p.soil, slopeBy: p.slopeBy, slope: p.slope ?? d.slope, benchHeight: p.benchHeight, benchWidth: p.benchWidth } );
+	return {
+		type,
+		label: typeof p.label === 'string' ? p.label.trim().slice( 0, 12 ) : '',
+		depth: round( clamp( p.depth, 0.3, 12, d.depth ), 3 ),
+		rimBy: p.rimBy === 'level' ? 'level' : 'ground',
+		rimLevel: level( p.rimLevel ),
+		sump: round( clamp( p.sump, 0, 2, d.sump ), 3 ),
+		clearance: round( clamp( p.clearance, 0, 3, PIT_CLEARANCE ), 2 ),
+		method: p.method === 'bench' ? 'bench' : 'slope',
+		soil: soil.soil,
+		slopeBy: soil.slopeBy,
+		slope: soil.slope,
+		benchHeight: soil.benchHeight,
+		benchWidth: soil.benchWidth,
+	};
+
+}
+
+// The params as they're saved: the type always, every other key only where it differs from the
+// type's default.
+export function saveManhole( params ) {
+
+	const d = defaultsFor( params.type );
+	const out = { type: params.type };
+	for ( const [ key, value ] of Object.entries( params ) ) {
+
+		if ( key === 'type' || ( Object.hasOwn( d, key ) && d[ key ] === value ) ) continue;
+		out[ key ] = value;
+
+	}
+
+	return out;
+
+}
+
+// The next label for a type: its prefix and one more than the highest number already taken by it
+// ("MH1", "MH2"..., "CB1"...).
+export function nextLabel( type, labels ) {
+
+	const { prefix } = TYPES[ type ] ?? TYPES.manhole;
+	const pattern = new RegExp( `^${ prefix }(\\d+)$`, 'i' );
+	const taken = labels.map( label => pattern.exec( String( label ?? '' ).trim() ) ).filter( Boolean ).map( m => Number( m[ 1 ] ) );
+	return `${ prefix }${ Math.max( 0, ...taken ) + 1 }`;
+
+}
+
+// --- size and levels ------------------------------------------------------------------------------
+
+// { round, inside: [ w, l ], outside: [ w, l ], wall, base, height }: height from the rim to the
+// bottom of its base.
+export function structureSize( params ) {
+
+	const t = TYPES[ params.type ] ?? TYPES.manhole;
+	const outside = t.inside.map( v => v + 2 * t.wall );
+	return { round: t.round, inside: t.inside, outside, wall: t.wall, base: t.base, height: params.depth + params.sump + t.base };
+
+}
+
+// { rim, invert, bottom, pitFloor }: the rim at its fixed level or the ground, the invert its depth
+// below, the bottom of its base under the sump and the base, and its pit's floor the bedding under
+// that.
+export function manholeLevels( params, ground ) {
+
+	const t = TYPES[ params.type ] ?? TYPES.manhole;
+	const rim = params.rimBy === 'level' && params.rimLevel !== null ? params.rimLevel : ground;
+	const invert = rim - params.depth;
+	const bottom = invert - params.sump - t.base;
+	return { rim, invert, bottom, pitFloor: bottom - BEDDING, ground };
+
+}
+
+// How far from its middle to its outside wall along a plan direction ([ east, north ], a unit
+// vector on the site), for a structure facing `heading`: a round one's radius, a box's to its side.
+export function structureReach( params, heading, dir ) {
+
+	const { round: isRound, outside } = structureSize( params );
+	if ( isRound ) return outside[ 0 ] / 2;
+	const r = heading * Math.PI / 180;
+	const u = Math.abs( dir[ 0 ] * Math.cos( r ) - dir[ 1 ] * Math.sin( r ) );
+	const v = Math.abs( dir[ 0 ] * Math.sin( r ) + dir[ 1 ] * Math.cos( r ) );
+	return Math.min( u > 1e-9 ? outside[ 0 ] / 2 / u : Infinity, v > 1e-9 ? outside[ 1 ] / 2 / v : Infinity );
+
+}
+
+// The pit it's set in, as an excavation's params (planExcavation): its floor the outside of the
+// structure and the clearance each side (a round one's the square round it), dug from the ground
+// to the pit's floor, its sides as the manhole's params say.
+export function manholePit( params, ground ) {
+
+	const { outside } = structureSize( params );
+	const { pitFloor } = manholeLevels( params, ground );
+	return {
+		width: round( outside[ 0 ] + 2 * params.clearance, 3 ),
+		length: round( outside[ 1 ] + 2 * params.clearance, 3 ),
+		depth: round( Math.max( 0.1, ground - pitFloor ), 3 ),
+		outline: 'floor',
+		method: params.method,
+		soil: params.soil,
+		slopeBy: params.slopeBy,
+		slope: params.slope,
+		benchHeight: params.benchHeight,
+		benchWidth: params.benchWidth,
+		bracing: 'auto',
+	};
+
+}
+
+// A pipe's invert where it comes in: the structure's invert, raised by its drop.
+export function connectionInvert( levels, drop = 0 ) {
+
+	return levels.invert + Math.max( 0, Number( drop ) || 0 );
+
+}
+
+// The nearest structure ([ { id, east, north, reach } ], reach its outside half-size) to a point on
+// the site ([ east, north ]) within its reach and SNAP_REACH on plan, or null.
+export function snapEnd( point, manholes ) {
+
+	let best = null;
+	let bestDistance = Infinity;
+	for ( const m of manholes ) {
+
+		const distance = Math.hypot( point[ 0 ] - m.east, point[ 1 ] - m.north );
+		if ( distance <= m.reach + SNAP_REACH && distance < bestDistance ) {
+
+			best = m;
+			bestDistance = distance;
+
+		}
+
+	}
+
+	return best;
+
+}
+
+// What the tool's checks say about it, as excavationFlags gives them: [ { id, level, text, source } ].
+// connections: [ { name, invert, crown } ], the pipes coming in. pitDepth: how deep its pit is dug,
+// vertical: whether its sides are.
+export function manholeFlags( params, levels, connections = [], { pitDepth = 0, vertical = false } = {} ) {
+
+	const flags = [];
+	const add = ( id, level, text, source ) => flags.push( { id, level, text, source } );
+	const t = TYPES[ params.type ] ?? TYPES.manhole;
+	const metres = value => `${ round( value, 2 ) } m`;
+	if ( params.depth < t.least ) add( 'shallow', 'warn', `${ metres( params.depth ) } to the invert, under the ${ metres( t.least ) } a ${ t.label.toLowerCase() }'s ${ t.round ? 'cone and frame need' : 'top and frame need' }: a flat top slab, or a shallower type.`, 'Tool check: precast sizes' );
+	for ( const c of connections ) {
+
+		if ( c.crown > levels.rim - 0.05 ) add( `above-${ c.name }`, 'stop', `${ c.name } comes in with its crown at ${ c.crown.toFixed( 2 ) }, at or above the rim (${ levels.rim.toFixed( 2 ) }): lower it, or raise the rim.`, 'Tool check: levels' );
+		if ( c.invert < levels.invert - 0.005 ) add( `below-${ c.name }`, 'warn', `${ c.name } comes in at ${ c.invert.toFixed( 2 ) }, below the invert (${ levels.invert.toFixed( 2 ) }): deepen the structure.`, 'Tool check: levels' );
+
+	}
+
+	if ( pitDepth > SAFE_DEPTH && vertical ) add( 'vertical', 'stop', `Its pit is ${ metres( pitDepth ) } deep with vertical sides: slope or bench them, or shore the pit, before anyone goes in (over 1.2 m).`, 'WorkSafeBC 20.81(1)' );
+	return flags;
+
+}
+
+// --- helpers ---------------------------------------------------------------------------------------
+
+function level( value ) {
+
+	if ( value === null || value === undefined || value === '' ) return null;
+	const n = Number( value );
+	return Number.isFinite( n ) ? round( Math.min( 9000, Math.max( - 1000, n ) ), 3 ) : null;
+
+}
+
+function clamp( value, min, max, fallback ) {
+
+	if ( value === null || value === undefined || value === '' ) return fallback;
+	const n = Number( value );
+	return Number.isFinite( n ) ? Math.min( max, Math.max( min, n ) ) : fallback;
+
+}
+
+function round( value, digits ) {
+
+	const f = 10 ** digits;
+	return Math.round( value * f ) / f;
+
+}

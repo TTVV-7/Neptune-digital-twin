@@ -36,6 +36,7 @@
     "test:excavation-section-ui": "node --test scripts/test-excavation-section-ui.mjs",
     "test:excavation": "node --test scripts/test-excavation.mjs",
     "test:trench": "node --test scripts/test-trench.mjs",
+    "test:manhole": "node --test scripts/test-manhole.mjs",
     "test:excavation-ui": "node --test scripts/test-excavation-ui.mjs",
     "test:trench-ui": "node --test scripts/test-trench-ui.mjs",
     "test:rows-ui": "node --test scripts/test-rows-ui.mjs",
