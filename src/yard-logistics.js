@@ -1092,24 +1092,24 @@ function frontLoadTruck() {
 	const b1 = 8.9;
 	const y0 = 1.15;
 	const y1 = 3.6;
-	parts.box( body, [ 2.5, y1 - y0, b1 - b0 ], [ 0, y0, ( b0 + b1 ) / 2 ] );
+	parts.box( body, [ 2.3, y1 - y0, b1 - b0 ], [ 0, y0, ( b0 + b1 ) / 2 ] );
 	for ( const s of [ - 1, 1 ] ) {
 
-		for ( let z = b0 + 1.6; z < b1 - 0.2; z += 0.6 ) parts.box( body, [ 0.04, y1 - y0 - 0.1, 0.08 ], [ s * 1.27, y0 + 0.05, z ] );
-		parts.box( body, [ 0.06, 0.1, b1 - b0 ], [ s * 1.27, y1 - 0.12, ( b0 + b1 ) / 2 ] );
+		for ( let z = b0 + 1.6; z < b1 - 0.2; z += 0.6 ) parts.box( body, [ 0.04, y1 - y0 - 0.1, 0.08 ], [ s * 1.17, y0 + 0.05, z ] );
+		parts.box( body, [ 0.06, 0.1, b1 - b0 ], [ s * 1.16, y1 - 0.12, ( b0 + b1 ) / 2 ] );
 
 	}
 
 	const h1 = b0 + 1.4;
-	for ( const s of [ - 1, 1 ] ) parts.box( body, [ 0.06, 0.3, h1 - b0 ], [ s * 1.22, y1, ( b0 + h1 ) / 2 ] );
-	for ( const z of [ b0 + 0.03, h1 - 0.03 ] ) parts.box( body, [ 2.5, 0.3, 0.06 ], [ 0, y1, z ] );
-	parts.box( BLACK(), [ 2.36, 0.01, h1 - b0 - 0.1 ], [ 0, y1 + 0.005, ( b0 + h1 ) / 2 ] );
-	parts.box( dark, [ 2.4, 0.04, 0.7 ], [ 0, y1 + 0.3, h1 - 0.38 ] );
-	parts.prism( body, [ [ b1, y0 + 0.05 ], [ b1, y1 ], [ b1 + 0.3, y1 - 0.15 ], [ b1 + 0.4, y0 + 0.6 ], [ b1 + 0.2, y0 + 0.05 ] ], 2.46, 0 );
-	parts.rod( steel, [ - 1.25, y1 - 0.05, b1 + 0.02 ], [ 1.25, y1 - 0.05, b1 + 0.02 ], 0.06, 10 );
+	for ( const s of [ - 1, 1 ] ) parts.box( body, [ 0.06, 0.3, h1 - b0 ], [ s * 1.12, y1, ( b0 + h1 ) / 2 ] );
+	for ( const z of [ b0 + 0.03, h1 - 0.03 ] ) parts.box( body, [ 2.3, 0.3, 0.06 ], [ 0, y1, z ] );
+	parts.box( BLACK(), [ 2.16, 0.01, h1 - b0 - 0.1 ], [ 0, y1 + 0.005, ( b0 + h1 ) / 2 ] );
+	parts.box( dark, [ 2.2, 0.04, 0.7 ], [ 0, y1 + 0.3, h1 - 0.38 ] );
+	parts.prism( body, [ [ b1, y0 + 0.05 ], [ b1, y1 ], [ b1 + 0.3, y1 - 0.15 ], [ b1 + 0.4, y0 + 0.6 ], [ b1 + 0.2, y0 + 0.05 ] ], 2.26, 0 );
+	parts.rod( steel, [ - 1.15, y1 - 0.05, b1 + 0.02 ], [ 1.15, y1 - 0.05, b1 + 0.02 ], 0.06, 10 );
 	for ( const s of [ - 1, 1 ] ) {
 
-		ram( parts, 0.06, [ s * 1.3, y0 + 0.3, b1 - 0.6 ], [ s * 1.3, y1 - 0.4, b1 + 0.15 ] );
+		ram( parts, 0.06, [ s * 1.2, y0 + 0.3, b1 - 0.6 ], [ s * 1.2, y1 - 0.4, b1 + 0.15 ] );
 		parts.box( RED_LAMP(), [ 0.16, 0.1, 0.03 ], [ s * 0.95, y0 + 0.4, b1 + 0.37 ] );
 
 	}
@@ -1119,17 +1119,17 @@ function frontLoadTruck() {
 
 	// The arms: from their pivots on the body down past the cab sides to the fork tube in front
 	// of the bumper, with the lift rams; the forks out ahead with their tilt rams.
-	const ax = 1.31;
+	const ax = 1.25;
 	const pivot = [ 3.55, 3.3 ];
 	const elbow = [ 3.2, 0.9 ];
 	const tip = [ 1.25, - 0.3 ];
 	for ( const s of [ - 1, 1 ] ) {
 
-		parts.box( dark, [ 0.12, 0.4, 0.4 ], [ s * 1.28, y1 - 0.4, pivot[ 1 ] ] );
-		member( parts, body, [ 0.14, 0.3 ], [ s * ax, pivot[ 0 ], pivot[ 1 ] ], [ s * ax, elbow[ 0 ], elbow[ 1 ] ] );
-		member( parts, body, [ 0.14, 0.3 ], [ s * ax, elbow[ 0 ], elbow[ 1 ] ], [ s * ax, tip[ 0 ], tip[ 1 ] ] );
-		parts.sphere( body, 0.15, [ s * ax, elbow[ 0 ], elbow[ 1 ] ], [ 10, 6 ] );
-		ram( parts, 0.07, [ s * 1.33, y0 + 0.35, b0 + 0.3 ], [ s * 1.33, 3.0, 1.9 ] );
+		parts.box( dark, [ 0.1, 0.4, 0.4 ], [ s * 1.2, y1 - 0.4, pivot[ 1 ] ] );
+		member( parts, body, [ 0.12, 0.3 ], [ s * ax, pivot[ 0 ], pivot[ 1 ] ], [ s * ax, elbow[ 0 ], elbow[ 1 ] ] );
+		member( parts, body, [ 0.12, 0.3 ], [ s * ax, elbow[ 0 ], elbow[ 1 ] ], [ s * ax, tip[ 0 ], tip[ 1 ] ] );
+		parts.sphere( body, 0.09, [ s * ax, elbow[ 0 ], elbow[ 1 ] ], [ 10, 6 ] );
+		ram( parts, 0.06, [ s * 1.26, y0 + 0.35, b0 + 0.3 ], [ s * 1.26, 3.0, 1.9 ] );
 
 	}
 
@@ -1195,11 +1195,15 @@ function septicTruck() {
 	parts.cylinder( steel, 0.15, 0.1, [ 0, cy + ry - 0.03, t0 + 0.5 ], 12 );
 	parts.cylinder( dark, 0.06, 0.25, [ - 0.4, cy + ry - 0.08, t1 - 1.6 ], 10 );
 
-	// Vacuum pump behind the cab on the left, the hose trays along the right with hose in them,
+	// Vacuum pump hung off the left frame rail between the fuel tank and the drive wheels, on its
+	// bracket, with its drive pulley at the back; its suction hose runs forward over the fuel tank
+	// and up the front head to the tank top. The hose trays along both sides with hose in them,
 	// the hose reel and ladder at the back of the tank, and the sight gauge on its rear head.
-	parts.box( dark, [ 0.5, 0.45, 0.6 ], [ - 0.95, frameTop - 0.45, cabBack + 0.55 ] );
-	parts.rod( steel, [ - 0.95, frameTop - 0.2, cabBack + 0.25 ], [ - 0.95, frameTop - 0.2, cabBack + 0.15 ], 0.15, 12 );
-	parts.path( BLACK(), [ [ - 0.95, frameTop, cabBack + 0.55 ], [ - 0.6, cy + ry - 0.1, t0 + 0.3 ] ], 0.04, 8 );
+	const pz = cabBack + 1.5;
+	parts.box( dark, [ 0.45, 0.42, 0.5 ], [ - 0.95, frameTop - 0.47, pz ] );
+	parts.box( dark, [ 0.3, 0.08, 0.4 ], [ - 0.6, frameTop - 0.3, pz ] );
+	parts.rod( steel, [ - 0.95, frameTop - 0.26, pz + 0.25 ], [ - 0.95, frameTop - 0.26, pz + 0.33 ], 0.13, 12 );
+	parts.path( BLACK(), [ [ - 0.95, frameTop - 0.05, pz ], [ - 0.85, frameTop + 0.02, cabBack + 1.0 ], [ - 0.6, frameTop + 0.05, cabBack + 0.2 ], [ - 0.5, cy, cabBack + 0.04 ], [ - 0.5, cy + ry + 0.05, cabBack + 0.15 ], [ - 0.55, cy + ry - 0.06, t0 + 0.3 ] ], 0.04, 8 );
 	for ( const s of [ - 1, 1 ] ) {
 
 		parts.box( steel, [ 0.3, 0.02, length - 0.4 ], [ s * 1.12, frameTop + 0.2, ( t0 + t1 ) / 2 ] );

@@ -797,15 +797,16 @@ export const SETS = [
 	},
 	{
 		id: 'set-material-yard',
-		name: 'Material yard (RT forklift, yard ramp at a 40 ft container, tool crib, gas cage, hazmat locker, racking, scaffold and insulation laydown)',
-		keywords: 'material yard laydown yard storage yard stores compound forklift yard ramp container tool crib gas cage hazmat racking scaffold material insulation',
+		name: 'Material yard (RT forklift, yard ramp at a 45 ft trailer, tool crib, hazmat locker, racking, scaffold and insulation laydown, gas cage)',
+		keywords: 'material yard laydown yard storage yard stores compound forklift yard ramp trailer dry van unloading tool crib gas cage hazmat racking scaffold material insulation',
 		members: [
-			// Storage along the back: the container on the left with the yard ramp run up to its
-			// end, the tool crib, gas cage and hazmat locker side by side, then the racks.
-			{ item: 'container-40', right: - 14, forward: - 4, turn: 0 },
-			{ item: 'yard-ramp-mobile', right: - 14, forward: 8, turn: 180 },
+			// Storage along the back: a 45 ft dry van parked on its landing gear on the left with the
+			// yard ramp backed up to its rear doors, the level-off at its floor height (50 in) ready to
+			// drop the lip in once the doors are swung open; then the tool crib, the hazmat locker and
+			// the racks.
+			{ item: 'dry-van-trailer-45', right: - 14, forward: - 4.2, turn: 180 },
+			{ item: 'yard-ramp-mobile', right: - 14, forward: 8.45, turn: 180 },
 			{ item: 'tool-crib-20', right: - 8.5, forward: - 7, turn: 0 },
-			{ item: 'gas-cylinder-cage', right: - 4.5, forward: - 9, turn: 0 },
 			{ item: 'hazmat-storage-locker-8x10', right: - 1, forward: - 8.8, turn: 0 },
 			{ item: 'pallet-racking-8ft', right: 3.5, forward: - 9.5, turn: 0 },
 			{ item: 'cantilever-rack-double', right: 10, forward: - 8.5, turn: 0 },
@@ -815,6 +816,9 @@ export const SETS = [
 			{ item: 'insulation-bundle-pallet', right: 11, forward: - 2.5, turn: 0 },
 			{ item: 'insulation-bundle-pallet', right: 12.6, forward: - 2.5, turn: 0 },
 			{ item: 'rt-forklift-8000lb', right: 3, forward: 4, turn: 180 },
+			// The gas cage on its own at the far end, over 20 ft from the hazmat locker and the
+			// loaded racks, with its oxygen side (its right) facing away from everything.
+			{ item: 'gas-cylinder-cage', right: 20, forward: - 9, turn: 0 },
 		],
 	},
 ];
