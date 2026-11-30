@@ -1083,6 +1083,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			const [ c, s ] = [ Math.abs( Math.cos( dimension.angle * DEG ) ), Math.abs( Math.sin( dimension.angle * DEG ) ) ];
 			const half = [ ( w * c + h * s ) / 2, ( w * s + h * c ) / 2 ];
 			const { x, y } = dimension.screen;
+			dimension.radius = Math.max( ...half );
 			if ( taken.some( t => Math.abs( t.x - x ) < t.half[ 0 ] + half[ 0 ] && Math.abs( t.y - y ) < t.half[ 1 ] + half[ 1 ] ) ) dimension.active = false;
 			else taken.push( { x, y, half } );
 
@@ -1181,14 +1182,15 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			return drag !== null;
 
 		},
-		// The handles on screen now, as { x, y, r } in client pixels, for the toolbar to keep clear of.
+		// The handles on screen now, as { x, y, r } in client pixels, for the toolbar to keep clear of
+		// (with the edges' lengths and the picked point's box).
 		onScreen: () => [ ...shown().map( h => {
 
 			// Measured once: reading it every frame would make the page lay itself out again.
 			h.radius ||= h.element.offsetHeight / 2;
 			return { x: h.screen.x, y: h.screen.y, r: h.radius };
 
-		} ), ...( root.hidden || pointBox.hidden || ! pointBox.middle ? [] : [ pointBox.middle ] ) ],
+		} ), ...( root.hidden ? [] : dimensions.filter( d => ! d.element.hidden ).map( d => ( { x: d.screen.x, y: d.screen.y, r: d.radius } ) ) ), ...( root.hidden || pointBox.hidden || ! pointBox.middle ? [] : [ pointBox.middle ] ) ],
 		// Each handle shown now, with where it is in the scene and on screen (for tests).
 		positions: () => shown().map( ( { type, sx, sy, index, world, screen } ) => ( { type, sx, sy, index, world: world.clone(), screen: { ...screen } } ) ),
 		// The edges' lengths written on the drawing now: { type: 'dimension', index, screen, text,
