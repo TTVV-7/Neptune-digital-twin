@@ -13,6 +13,7 @@ import { isSupporter, stripeWebhook } from './supporter.js';
 import { live, liveToday, online } from './live.js';
 import { adminStats, countVisit, postStats } from './stats.js';
 import { isAdmin } from './admin.js';
+import { getWeather } from './weather.js';
 import { buildApi, isBuildApi } from './build.js';
 import { adminComp, adminComps } from './billing.js';
 import { adminBuildCustomer, adminBuildStats } from './build-stats.js';
@@ -121,6 +122,11 @@ export { DriveRoom } from './live.js';
 //                         Google a day from everyone together (300 if unset), GEOCODE_PER_VISITOR
 //                         the most of them for one visitor (an address, an IPv6 /48, or a Build
 //                         account; 30 if unset)
+//   OPENWEATHER_API_KEY   a secret, optional: OpenWeather's key for live weather on the Earth, for
+//                         supporters and the owner (weather.js: its free Current Weather API, never
+//                         billed); never sent to a page. Unset, there's no weather. WEATHER_DAILY_CAP
+//                         the most uncached lookups a UTC day from everyone together (1000 if
+//                         unset), WEATHER_PER_ACCOUNT from one account (100 if unset)
 //   GOOGLE_TILES_KEY      a secret, optional: the server's own key for the Map Tiles API, for the
 //                         MCP server's view_site (site-view.js); unset, it uses the Maps key
 //   TURNSTILE_VERIFY_URL, SEARCH_UPSTREAM, GEOCODING_UPSTREAM, TEST_CLOCK, GOOGLE_JWKS_URL   tests
@@ -168,6 +174,7 @@ const ROUTES = [
 	{ method: 'POST', path: '/api/progress/places', handler: progressPlaces },
 	{ method: 'GET', path: '/api/live', handler: live },
 	{ method: 'GET', path: '/api/online', handler: online },
+	{ method: 'GET', path: '/api/weather', handler: context => getWeather( context, weatherWho ) },
 	{ method: 'POST', path: '/api/stats', handler: postStats },
 	{ method: 'GET', path: '/api/admin/stats', handler: adminStats },
 	{ method: 'POST', path: '/api/admin/reset-link', handler: adminResetLink },
@@ -450,6 +457,24 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 
 	ctx?.waitUntil?.( countVisit( env, now, supporter ? 'earth_supporter' : 'earth', again ) );
 	return json( { mapsKey: key, left: outcome.left, visit: await makeVisit( env, now ) } );
+
+}
+
+// Who may have live weather (weather.js): the signed-in account if it has the Supporter Pass or is
+// one of the owner's, else null. If the database can't say just now, no weather.
+async function weatherWho( context ) {
+
+	try {
+
+		const account = await currentAccount( context );
+		if ( ! account ) return null;
+		return isAdmin( context.env, account ) || await isSupporter( context.env, account, context.now ) ? account : null;
+
+	} catch {
+
+		return null;
+
+	}
 
 }
 
