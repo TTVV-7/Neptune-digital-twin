@@ -27,6 +27,7 @@ import { drawnAfterGround } from './models.js';
 import { buildProcedural } from './procedural.js';
 import { Parts, trenchBox } from './shoring-models.js';
 import { FT } from './box-run.js';
+import { setUpProfileCard } from './trench-profile-card.js';
 import { SLOPE_FROM, SOIL_OPTIONS, SPOIL_TRENCH, pitFrame, pitToEnu, ratio, runAt, slopeOf, toPit } from './excavation-design.js';
 import {
 	CARRIES,
@@ -150,6 +151,24 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 	const byLevel = params => params.invertBy === 'level';
 	// The levels as the design last worked them out, or from flat ground at the item's height.
 	const levelsOf = entry => designOf( entry )?.geom?.levels ?? null;
+	// The profile card, for the trench's Profile action: the trench on its own, first point to last.
+	const profile = setUpProfileCard( { runOf: entry => {
+
+		const geom = designOf( entry )?.geom;
+		if ( ! geom ) return null;
+		return {
+			title: `Profile · ${ entry.state.name }, ${ geom.path.length.toFixed( 1 ) } m of ${ shortPipe( entry.params ) }`,
+			where: 'From its first point (0+000, left) to its last, along the centreline.',
+			runs: [ { geom, params: entry.params, name: '' } ],
+		};
+
+	} } );
+	// A trench taken away takes its profile with it.
+	models.addEventListener( 'remove', ( { entry } ) => {
+
+		if ( profile.isOpen( entry ) ) profile.close();
+
+	} );
 
 	registerKind( TRENCH, {
 		label: 'Trench',
@@ -177,6 +196,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 		actions: [
 			{ label: 'Dig', run: entry => dig( entry ) },
 			{ label: 'Spoil pile', run: entry => spoil( entry ) },
+			{ label: 'Profile', run: entry => profile.open( entry ) },
 		],
 		readouts: [
 			{ label: 'length', get: entry => lengthText( entry.params ) },
@@ -185,6 +205,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 			{ label: 'width at the floor', get: entry => `${ trenchWidth( entry.params ).toFixed( 2 ) } m` },
 			{ label: 'depth to the floor', get: entry => depthText( entry ) },
 			{ label: 'least cover', get: entry => coverText( entry ) },
+			{ label: 'most cover', get: entry => mostCoverText( entry ) },
 			{ label: 'cut (bank)', get: entry => `${ cutOf( entry ).toFixed( 1 ) } m³` },
 			{ label: `loose (×${ SWELL })`, get: entry => `${ ( cutOf( entry ) * SWELL ).toFixed( 1 ) } m³` },
 			{ label: 'truck loads', get: entry => loads( cutOf( entry ) * SWELL ) },
@@ -266,6 +287,15 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 		if ( ! geom ) return '';
 		const { least, at } = coverAlong( geom, entry.params );
 		return `${ least.toFixed( 2 ) } m at ${ chainage( at ) }${ least < entry.params.minCover ? ` (under ${ entry.params.minCover } m)` : '' }`;
+
+	}
+
+	function mostCoverText( entry ) {
+
+		const geom = designOf( entry )?.geom;
+		if ( ! geom ) return '';
+		const { most, mostAt } = coverAlong( geom, entry.params );
+		return `${ most.toFixed( 2 ) } m at ${ chainage( mostAt ) }`;
 
 	}
 
@@ -384,8 +414,9 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 
 				} );
 				// The P panel's levels and figures are this design's: shown afresh (it was refreshed for
-				// the change before this was).
+				// the change before this was), and the profile if it's open on this trench.
 				panel.refresh?.( entry );
+				profile.refresh( entry );
 
 			},
 			// A flatten area came, went or changed: true if the ground along it is different now.
@@ -605,7 +636,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 
 	}
 
-	return { spoil, quantities };
+	return { spoil, quantities, profile };
 
 }
 

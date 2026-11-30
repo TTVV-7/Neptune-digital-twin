@@ -4,7 +4,7 @@
 // out with the shared handles; a 1 km trench makes chunks only along its path; hidden, it isn't dug;
 // saved and reloaded the same; the pipe on its invert and its bedding, trench boxes leg by leg, the
 // library's RCP and duct bank laid where they fit; its label; the P panel's fields, levels (a grade
-// typed in, fixed levels), the cover warning, quantities and the spoil pile.
+// typed in, fixed levels), the cover warning, quantities and the spoil pile; the profile card.
 //
 // Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
 // TEST_VITE_PORT picks the port, or TEST_BASE=<url> uses a dev server that's already running
@@ -605,6 +605,53 @@ test( 'quantities: bedding + pipe + backfill = cut', async () => {
 	assert.ok( near( m3( 'loose (×1.25)' ), m3( 'cut (bank)' ) * 1.25, 0.1 ) );
 	assert.match( rows[ 'surplus to haul' ].value, /^[\d.]+ m³ loose: about \d+ \(tandem, 10 m³\)$/ );
 	assert.equal( rows[ 'planning aid' ].value.startsWith( 'A planning aid, not a design' ), true );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'Profile opens a card with the drawing; Esc closes it', async () => {
+
+	await fresh();
+	const i = await place( { points: [ [ - 20, 0 ], [ 20, 0 ] ], invertBy: 'level', invertStart: - 1.6, invertEnd: - 2, slopeBy: 'soil' }, 1500, 2200 );
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), i );
+	await frames( 2 );
+	const rows = await panelRows();
+	assert.equal( rows[ 'least cover' ].value, '1.39 m at 0+000' );
+	assert.equal( rows[ 'most cover' ].value, '1.79 m at 0+040' );
+	// The P panel's Profile button.
+	await page.evaluate( () => {
+
+		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root > .lil-children > .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === 'Trench' );
+		[ ...folder.querySelectorAll( 'button' ) ].find( b => b.textContent === 'Profile' ).click();
+
+	} );
+	await frames( 2 );
+	const card = await page.evaluate( () => {
+
+		const card = document.querySelector( '.profile-card' );
+		return {
+			hidden: card.hidden,
+			title: card.querySelector( '.title' ).textContent,
+			ground: !! card.querySelector( '.tp-ground' ),
+			pipe: card.querySelectorAll( '.tp-pipe[data-run]' ).length,
+			labels: [ ...card.querySelectorAll( '.tp-label' ) ].map( t => t.textContent ),
+			exaggeration: card.querySelector( 'svg' ).dataset.exaggeration,
+		};
+
+	} );
+	assert.equal( card.hidden, false );
+	assert.match( card.title, /^Profile · .*40\.0 m of 8 in PVC$/ );
+	assert.ok( card.ground );
+	assert.equal( card.pipe, 1 );
+	for ( const text of [ 'INV -1.60', 'INV -2.00', '40.0 m @ 1.00 %', 'GRD 0.00' ] ) assert.ok( card.labels.includes( text ), `${ text } in ${ card.labels }` );
+	assert.equal( card.exaggeration, '5' );
+	// It follows the trench while it's open.
+	await page.evaluate( i => window.twin.models.setParams( window.placed[ i ], { invertEnd: - 2.4 } ), i );
+	await frames( 2 );
+	assert.ok( await page.evaluate( () => [ ...document.querySelectorAll( '.profile-card .tp-label' ) ].some( t => t.textContent === 'INV -2.40' ) ) );
+	await shot( 'profile' );
+	await page.keyboard.press( 'Escape' );
+	assert.equal( await page.evaluate( () => document.querySelector( '.profile-card' ).hidden ), true );
 	assert.deepEqual( errors, [] );
 
 } );

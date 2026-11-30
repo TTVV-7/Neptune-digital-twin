@@ -4,11 +4,13 @@
 // ground, fixed levels, a grade typed in, linked ends), the floor and the crown; then the cut surface
 // against numerical integration (a level trench with vertical sides, sloped sides, benches), on
 // grade with the cover along it, round a bend, trench boxes leg by leg, the flags, and the pieces
-// the terrain digs it in.
+// the terrain digs it in. The profile drawing (src/trench-profile.js): its lines are the levels' own
+// numbers, labelled, and a run through manholes.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as T from '../src/trench-design.js';
+import { fitExaggeration, profileDrawing } from '../src/trench-profile.js';
 import { boxRun, boxStack } from '../src/box-run.js';
 import { CELL, cutProfile, normaliseExcavation } from '../src/excavation-design.js';
 
@@ -388,5 +390,54 @@ test( 'pieces: no longer than 50 m, covering the path', () => {
 		}
 
 	}
+
+} );
+
+test( 'profile: the floor, pipe and cover lines are the levels\' own numbers', () => {
+
+	// 10.00 to 9.60 over 40 m (1 %), a bend at 30 m, ground at 11.8 then rising to 13.8.
+	const { params, geom } = geometry( { points: [ [ 0, 0 ], [ 30, 0 ], [ 30, 10 ] ], invertBy: 'level', invertStart: 10, invertEnd: 9.6 }, s => s <= 20 ? 11.8 : 11.8 + ( s - 20 ) / 10 );
+	const drawing = profileDrawing( [ { geom, params } ] );
+	for ( const [ line, read ] of [ [ drawing.floor, s => T.floorAt( geom.levels, params, s ) ], [ drawing.crown, s => T.crownAt( geom.levels, params, s ) ], [ drawing.invert, s => T.invertAt( geom.levels, s ) ] ] ) {
+
+		assert.equal( line.length, 1 );
+		// Its ends and the bend.
+		assert.deepEqual( line[ 0 ].map( p => p[ 0 ] ), [ 0, 30, 40 ] );
+		for ( const [ s, y ] of line[ 0 ] ) assert.ok( near( y, read( s ), 1e-9 ), `${ s }: ${ y }` );
+
+	}
+
+	for ( const [ s, y ] of drawing.cover[ 0 ] ) assert.ok( near( y, T.crownAt( geom.levels, params, s ) + 0.9, 1e-9 ) );
+	for ( const [ s, y ] of drawing.ground[ 0 ] ) assert.ok( near( y, T.groundAlong( geom, s ), 1e-9 ) );
+	const texts = drawing.labels.map( l => l.text );
+	for ( const text of [ 'INV 10.00', 'INV 9.60', '40.0 m @ 1.00 %', 'GRD 11.80', 'GRD 13.80' ] ) assert.ok( texts.includes( text ), `${ text } in ${ texts }` );
+	// The least cover is at the start: 11.8 − 10.2134.
+	const cover = drawing.labels.find( l => l.id === 'cover-0' );
+	assert.equal( cover.s, 0 );
+	assert.equal( cover.kind, 'cover' );
+	assert.ok( near( cover.value, 1.5866, 1e-4 ) );
+	// Under the minimum it's said, in red.
+	const thin = geometry( { points: STRAIGHT, depthStart: 0.6, depthEnd: 1.5 } );
+	assert.equal( profileDrawing( [ thin ] ).labels.find( l => l.id === 'cover-0' ).kind, 'cover-low' );
+	// Chainage every 5 m on 40 m (at most a dozen), and the box round it all.
+	assert.deepEqual( drawing.ticks.map( t => t.text ), [ '0+000', '0+005', '0+010', '0+015', '0+020', '0+025', '0+030', '0+035', '0+040' ] );
+	assert.ok( near( drawing.box.y1, 13.8, 1e-9 ) && near( drawing.box.y0, 9.45, 1e-9 ) );
+
+} );
+
+test( 'profile: drawn the other way, levels and grade turned round', () => {
+
+	const { params, geom } = geometry( { points: STRAIGHT, invertBy: 'level', invertStart: 10, invertEnd: 9.6 }, 12 );
+	const drawing = profileDrawing( [ { geom, params, reversed: true } ] );
+	assert.deepEqual( drawing.invert[ 0 ], [ [ 0, 9.6 ], [ 40, 10 ] ] );
+	assert.ok( drawing.labels.some( l => l.text === '40.0 m @ -1.00 %' ) );
+
+} );
+
+test( 'profile: 5 : 1 where it reads, more for a long flat run, less for a short deep one', () => {
+
+	assert.equal( fitExaggeration( { s0: 0, s1: 40, y0: 9, y1: 12 }, 560 ), 5 );
+	assert.ok( fitExaggeration( { s0: 0, s1: 1000, y0: 9, y1: 12 }, 560 ) > 5 );
+	assert.ok( fitExaggeration( { s0: 0, s1: 8, y0: 0, y1: 6 }, 560 ) < 5 );
 
 } );

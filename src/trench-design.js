@@ -543,8 +543,8 @@ export function trenchBounds( geom, { s0, s1 } ) {
 
 }
 
-// The cover over the pipe (the ground less its crown) along the path: { least, at, under: [ [ s0, s1
-// ], ... ] }, under listing the stretches with less than params.minCover.
+// The cover over the pipe (the ground less its crown) along the path: { least, at, most, mostAt,
+// under: [ [ s0, s1 ], ... ] }, under listing the stretches with less than params.minCover.
 export function coverAlong( geom, params ) {
 
 	const { length } = geom.path;
@@ -552,6 +552,8 @@ export function coverAlong( geom, params ) {
 	const cover = s => groundAlong( geom, s ) - crownAt( geom.levels, params, s );
 	let least = Infinity;
 	let at = 0;
+	let most = - Infinity;
+	let mostAt = 0;
 	const under = [];
 	let open = null;
 	let last = null;
@@ -563,6 +565,13 @@ export function coverAlong( geom, params ) {
 
 			least = c;
 			at = s;
+
+		}
+
+		if ( c > most ) {
+
+			most = c;
+			mostAt = s;
 
 		}
 
@@ -582,7 +591,7 @@ export function coverAlong( geom, params ) {
 	}
 
 	if ( open !== null ) under.push( [ open, length ] );
-	return { least, at, under };
+	return { least, at, most, mostAt, under };
 
 }
 
