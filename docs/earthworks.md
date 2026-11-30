@@ -460,6 +460,14 @@ flatten area, from the area's floor), so they're as good as the map: Google's me
 a few tenths of a metre, which over a large area adds up. Use them for planning, not for quantities
 you'll be paid on.
 
+## In plan view
+
+Plan view (**O**, see [Plan view](build.md#plan-view-top-down)) shows pits, trenches, manholes
+and piles from straight above, north up, over a metre grid labelled as Claude's `view_site` labels
+its own, with a scale bar. Everything here is drawn and edited there as in 3D: the tools, the
+handles (a shaped pit's points and pluses, the depth arrow dragged up the screen for shallower),
+the labels and the P panel. A pit's section with its cut-away goes back to 3D for it.
+
 ## With Google's 3D map
 
 Pits and piles are drawn on top of Google's mesh: around them you still see Google's photo

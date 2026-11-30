@@ -168,6 +168,45 @@ layout, or when the map would only get in the way (`src/blank-site.js`, `src/bla
   `view_site` with nothing asked of the tiles stand-in and no view counted, the share link) and
   `npm run test:build-worker` (`config?blank=1` and a blank project's share link: no key, no view).
 
+## Plan view (top down)
+
+AutoCAD's PLAN view, in the editor: straight down, north up, drawn to scale.
+
+- **Turning it on:** **O**, or the **Plan** button beside **Library L** (bottom left; it turns
+  yellow while on). **O** again, or the button, goes back to the 3D view exactly where it was: the
+  same place, the same way you were looking, walking or flying as you were.
+- **The grid:** lines in metres east and north of the site point, finer as you zoom in and coarser
+  as you zoom out (lines at least 12 px apart; the labelled ones a whole number of them, at least
+  60 px apart: 1 and 5 m, 5 and 10 m, 50 and 200 m...). The labels are along the top (**E+20**,
+  **E-15**) and down the left (**N+40**), as on Claude's `view_site` pictures, so a position read
+  off one is a position on the other. The lines through the site point are yellow, and the site
+  point itself is a red cross, as on `view_site`. Labels never go under the status, the north arrow
+  or a bar of buttons.
+- **The scale bar:** bottom left, above the buttons: a 1-2-5 length (10 m, 20 m, 50 m, 1 km, 50 cm)
+  between 80 and 160 px long. A north arrow (always up) is top right; a blank site's own turning
+  arrow is hidden meanwhile.
+- **Panning and zooming:** drag the ground to pan (the ground under the pointer stays under it), or
+  right- or middle-drag anywhere, even over an item. The wheel or a trackpad pinch zooms about the
+  cursor: the ground under it stays put (**Shift** for bigger steps). **W A S D** or the arrows pan
+  (**Shift** faster), **Q** zooms out and **E** in. From about 4 m to 10 km top to bottom. There's
+  no walking, flying or looking round in plan view, and a click on the ground doesn't capture the
+  mouse: it lets go of what's selected.
+- **What still works:** everything in the editor. A click selects, a drag moves, the round knob
+  turns, the square handles resize, a point's dot and the pluses on a shape drawn by its points, the
+  depth arrow (drag it up the screen for shallower), **Shift**+drag for a box, the P panel, copy and
+  paste, undo. Every drawing tool too: flatten areas, excavations, trenches, manholes, stockpiles,
+  rows and markups. A rectangle drawn in plan view lines up with north (in 3D it lines up with the
+  way you look).
+- **Remembered for the session:** reload the page and it opens in plan view again, where it was
+  (this tab only, `sessionStorage`; a new tab starts in 3D).
+- **What leaves it:** getting into a vehicle or machine (**V**), and opening a pit's section with
+  its cut-away, which both need the 3D view: a toast says so, and **O** brings plan view back after.
+  **O** does nothing while driving.
+- **Tests:** `npm run test:plan-grid` (the grid's steps and lines, labels, the scale bar, zooming
+  about a point and the rays straight down) and `npm run test:plan-view-ui` (O and back exactly,
+  the wheel and a drag, a resize, the button, the session, a vehicle; and in plan view selecting,
+  moving, the depth arrow, every drawing tool, a point handle and a box).
+
 ## Flatten areas: grading
 
 A flatten area (the library's **Flatten area** tool, `src/flatten.js`) presses whatever stands in
@@ -626,6 +665,19 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
   second time with `--mode worlddrive` (`vite.drive.config.js`'s `buildApp`) into
   `dist-drive/build/app/`, with the library and the walking workers copied in. `src/product.js`
   holds everything that differs in that mode.
+- **Plan view** (`src/plan-view.js`, its numbers in `src/plan-grid.js`): the editor keeps one
+  `PerspectiveCamera`, which every module holds (the sidebar, the handles, markups, the tiles, the
+  player, the section view). In plan view its projection matrix is made orthographic (its own
+  `updateProjectionMatrix` is replaced on the instance, so a resize keeps it so) and
+  `camera.userData.plan` is set; `setFromView` (`src/view-ray.js`) then casts every ray straight
+  down from the point on screen, and `worldPerPixel` there is the same everywhere. So picking,
+  dragging, the handles, markups and the drawing tools work unchanged. The walk controller hands
+  its keys and frames to plan view (`controls.plan`), the wheel goes to it (`zoom.js`), and a press
+  on empty ground comes to it from the sidebar (`sidebar.onGroundPress`) to pan. The camera stands
+  `halfHeight / tan( fov / 2 ) + 150` m over the ground in the middle, so the 3D tiles (which
+  still reckon detail as for a perspective camera at that distance) load about the detail the view
+  shows, and over a tall tower crane. Leaving puts back the camera, the controller's view and mode,
+  the fog and the projection.
 - **Server:** World Drive's Worker answers `/build/api/*` and `/build/app/api/*` (each page asks
   beside itself; `worker/drive/build.js`):
   config (plan, views, the Maps key), sign-in with World Drive's accounts, saved projects and share
