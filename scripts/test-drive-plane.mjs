@@ -901,3 +901,60 @@ describe( 'Handling (momentum, energy, stall, climb, stick, dash)', () => {
 	} );
 
 } );
+
+describe( 'The dash as a trick', () => {
+
+	const none = { x: 0, y: 0, z: 0 };
+
+	test( 'a dash scores', () => {
+
+		const { tricks, lines } = planeTricksOf( { turned: none, dashes: 1 } );
+		assert.deepEqual( tricks, [ { name: 'Dash!', points: PLANE_POINTS.dash, kind: 'dash' } ] );
+		assert.deepEqual( lines, [ 'Dash!' ] );
+		assert.equal( PLANE_POINTS.dash, 400 );
+
+	} );
+
+	test( 'two at most a pass', () => {
+
+		const { tricks, lines } = planeTricksOf( { turned: none, dashes: 5 } );
+		assert.deepEqual( tricks, [ { name: 'Dash ×2', points: 800, kind: 'dash' } ] );
+		assert.deepEqual( lines, [ 'Dash ×5' ] );
+		assert.equal( PLANE_TRICKS.dashes, 2 );
+
+	} );
+
+	test( 'repeats halve', () => {
+
+		const { tricks } = planeTricksOf( { turned: none, dashes: 1 }, { counts: { dash: 1 } } );
+		assert.equal( tricks[ 0 ].points, 200 );
+
+	} );
+
+	test( 'the leaderboard takes them', () => {
+
+		assert.ok( TRICK.test( 'Dash!' ) && TRICK.test( 'Dash ×2' ) );
+		assert.ok( ! TRICK.test( 'Dash ×3' ) && ! TRICK.test( 'Dash' ) );
+
+	} );
+
+	test( 'no dash points in a hoop run', () => {
+
+		const r = flying( rig( { y: 300, speed: 120, heading: 0 } ) );
+		r.plane.course = { held: false, least: 60, boost: 250, cruise: 125, tank: 5, carve: 0, level: 0, sinceHoop: 0, burst: null };
+		r.d.launch = true;
+		let most = 0;
+		let t = 0;
+		run( r, 1, { each: () => {
+
+			t += DT;
+			if ( ( t >= 0.05 && t < 0.1 ) || ( t >= 0.2 && t < 0.25 ) ) r.d.keys.add( 'ArrowRight' );
+			else r.d.keys.delete( 'ArrowRight' );
+			most = Math.max( most, r.d.air?.dashes ?? 0 );
+
+		} } );
+		assert.equal( most, 0 );
+
+	} );
+
+} );
