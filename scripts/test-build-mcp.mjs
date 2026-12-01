@@ -504,12 +504,18 @@ test( 'the tools lay out a site', async () => {
 	// Bigger than the editor makes them is refused, not reported and then drawn smaller.
 	assert.match( ( await tool( 'add_stockpile', { project_id: project, east: 30, north: - 10, volume: 50000 } ) ).text, /volume must be a number from 0.5 to 20000/ );
 	assert.ok( ( await tool( 'add_stockpile', { project_id: project, east: 30, north: - 10, shape: 'ridge', width: 10, length: 400 } ) ).error );
+	// Covered in poly: stored as the editor saves it (no keys at their defaults), with roughly how
+	// much in the reply; refused for a weight that isn't one.
+	assert.match( ( await tool( 'add_stockpile', { project_id: project, east: 60, north: - 10, volume: 50, poly: true, poly_weights: 'tires' } ) ).text, /gravel, 50 m³, covered in 6 mil poly \(about \d+ m², 1 roll of 20 × 100 ft, held down with tires\)/ );
+	assert.match( ( await tool( 'add_stockpile', { project_id: project, east: 60, north: - 10, poly: true, poly_weights: 'bricks' } ) ).text, /poly_weights must be one of sandbags, tires/ );
 	assert.ok( ( await tool( 'add_laydown_area', { project_id: project, east: 25, north: 25, width: 1500, length: 10 } ) ).error );
 
 	const got = await tool( 'get_project', { project_id: project } );
 	const items = got.value.items;
 	const lane = 10; // the lane closure set: arrow board, two flaggers, seven cones
-	assert.equal( items.length, 3 + lane + 10 + 14 );
+	assert.equal( items.length, 3 + lane + 10 + 15 );
+	const piles = items.filter( i => i.item === 'stockpile' );
+	assert.deepEqual( piles.map( i => i.params ), [ { shape: 'cone', volume: 80, material: 'road-base' }, { shape: 'cone', volume: 50, material: 'gravel', poly: true, polyWeights: 'tires' } ] );
 	const panels = items.filter( i => i.item === 'fence-panel' );
 	assert.deepEqual( panels.slice( 0, 2 ).map( i => [ i.east, i.north, i.heading ] ), [ [ 10, 1.53, 270 ], [ 10, 4.58, 270 ] ] );
 	assert.deepEqual( items[ 0 ], { index: 0, item: 'office-trailer-10x40', name: items[ 0 ].name, east: 0, north: 20, heading: 180, size: items[ 0 ].size } );

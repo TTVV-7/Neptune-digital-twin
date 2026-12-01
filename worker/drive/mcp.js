@@ -10,6 +10,7 @@ import { BLANK_AT, BLANK_NAME, MAX_SLOPE, blankOf, cleanSlope, describeSlope, sl
 import { DEFAULT_DEPTH, MAX_LENGTH, MIN_PATH, PIPES, normaliseTrench, pathOf, pathPlacement, pipeOf, saveTrench, trenchGeometry, trenchVolumes, trenchWidth } from '../../src/trench-design.js';
 import { SOILS, ratio, slopeOf } from '../../src/excavation-design.js';
 import { TYPES, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
+import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
 // connected to someone's World Drive account through OAuth (oauth.js) lays out their construction
@@ -221,8 +222,8 @@ const TOOLS = [
 		run: addLaydown,
 	},
 	{
-		name: 'add_stockpile', title: 'Add a stockpile', description: 'A pile of material: a cone of a volume, or a ridge filling width x length.',
-		inputSchema: { type: 'object', properties: { ...project, ...point, material: { type: 'string', enum: MATERIALS, default: 'gravel' }, shape: { type: 'string', enum: [ 'cone', 'ridge' ], default: 'cone' }, volume: { type: 'number', minimum: 0.5, maximum: PILE_VOLUME, description: 'm³, for a cone', default: 50 }, width: { type: 'number', minimum: 1, maximum: PILE_SIZE, description: 'm, for a ridge' }, length: { type: 'number', minimum: 1, maximum: PILE_SIZE, description: 'm, for a ridge' }, ...heading }, required: [ 'project_id', 'east', 'north' ] },
+		name: 'add_stockpile', title: 'Add a stockpile', description: 'A pile of material: a cone of a volume, or a ridge filling width x length. With poly: true it\'s covered in 6 mil polyethylene, draped over it with a skirt on the ground round its toe, its seams lapped 12 in and held down with sandbags or tires along the edges and seams; the reply gives roughly how much poly that takes on flat ground.',
+		inputSchema: { type: 'object', properties: { ...project, ...point, material: { type: 'string', enum: MATERIALS, default: 'gravel' }, shape: { type: 'string', enum: [ 'cone', 'ridge' ], default: 'cone' }, volume: { type: 'number', minimum: 0.5, maximum: PILE_VOLUME, description: 'm³, for a cone', default: 50 }, width: { type: 'number', minimum: 1, maximum: PILE_SIZE, description: 'm, for a ridge' }, length: { type: 'number', minimum: 1, maximum: PILE_SIZE, description: 'm, for a ridge' }, ...heading, poly: { type: 'boolean', default: false, description: 'covered in 6 mil poly' }, poly_colour: { type: 'string', enum: Object.keys( POLY_COLOURS ), default: 'white' }, poly_weights: { type: 'string', enum: Object.keys( WEIGHTS ), default: 'sandbags', description: 'what holds the poly down' }, poly_roll: { type: 'string', enum: Object.keys( ROLLS ), default: '20x100', description: 'the rolls ordered, width x length in feet' } }, required: [ 'project_id', 'east', 'north' ] },
 		run: addStockpile,
 	},
 	{
@@ -1067,13 +1068,40 @@ async function addStockpile( context, args ) {
 	const params = shape === 'cone'
 		? { shape, volume: round( number( args.volume, 'volume', { min: 0.5, max: PILE_VOLUME, fallback: 50 } ) ), material }
 		: { shape, width: size( args.width, 'width', PILE_SIZE ), length: size( args.length, 'length', PILE_SIZE ), maxHeight: 0, material };
-	const config = { name: 'Stockpile', kind: 'stockpile', params, ...where( args ), up: null, heading: turned( args.heading ), scale: 1 };
+	const sheet = pilePoly( args, params, material );
+	const config = { name: 'Stockpile', kind: 'stockpile', params: sheet.params, ...where( args ), up: null, heading: turned( args.heading ), scale: 1 };
 	return await change( context, args.project_id, layout => {
 
 		layout.items.push( config );
-		return `Piled ${ material }${ shape === 'cone' ? `, ${ params.volume } m³` : `, a ridge ${ params.width } × ${ params.length } m` }.`;
+		return `Piled ${ material }${ shape === 'cone' ? `, ${ params.volume } m³` : `, a ridge ${ params.width } × ${ params.length } m` }${ sheet.text }.`;
 
 	} );
+
+}
+
+// A stockpile's poly cover (poly_*): its params as the editor saves them (savePoly: none of the
+// poly keys while it's off, and none at their defaults), and in words, with roughly how much it
+// takes on flat ground (pileSheet). Refused for a colour, weight or roll that isn't one.
+function pilePoly( args, params, material ) {
+
+	if ( args.poly !== undefined && typeof args.poly !== 'boolean' ) throw new ToolError( 'poly must be true or false' );
+	const choose = ( value, list, name, fallback ) => {
+
+		if ( value === undefined ) return fallback;
+		if ( ! Object.hasOwn( list, value ) ) throw new ToolError( `${ name } must be one of ${ Object.keys( list ).join( ', ' ) }` );
+		return value;
+
+	};
+	const polyColour = choose( args.poly_colour, POLY_COLOURS, 'poly_colour', 'white' );
+	const polyWeights = choose( args.poly_weights, WEIGHTS, 'poly_weights', 'sandbags' );
+	const polyRoll = choose( args.poly_roll, ROLLS, 'poly_roll', '20x100' );
+	if ( args.poly !== true ) return { params, text: '' };
+	const tan = Math.tan( ( REPOSE[ material ] ?? 37 ) * Math.PI / 180 );
+	const { area, rolls } = pileSheet( params, tan, polyRoll );
+	return {
+		params: savePoly( { ...params, poly: true, polyColour, polyWeights, polyRoll } ),
+		text: `, covered in 6 mil poly (about ${ Math.round( area ) } m², ${ rolls } roll${ rolls === 1 ? '' : 's' } of ${ rollLabel( polyRoll ) }, held down with ${ WEIGHTS[ polyWeights ].label })`,
+	};
 
 }
 
