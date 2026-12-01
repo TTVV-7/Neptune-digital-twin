@@ -96,7 +96,7 @@ const ENDING = / \((Moon|Mars|Vesta|Ceres)\)$/;
 // The world a place is on, from its name as the page writes it (placeLabel, src/drive-app/main.js):
 // "Tycho crater (Moon)", a dropped pin "Mars, 4.59° S, 137.44° E", or no world for the Earth. Only
 // that ending or a pin's exact shape counts, so a town such as "Mars, Pennsylvania" stays on the
-// Earth. (Migration 0025 sorts the old records by the same rules, in SQL.)
+// Earth. (Migration 0026 sorts the old records by the same rules, in SQL.)
 export function worldOfPlace( place ) {
 
 	const named = String( place ).match( ENDING ) ?? String( place ).match( PIN );

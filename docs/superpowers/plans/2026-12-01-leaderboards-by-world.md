@@ -4,7 +4,7 @@
 
 **Goal:** Give World Drive's stunt leaderboard a board for each world, with a world tag on every row and every record set before this a Legacy record, sorted into its world.
 
-**Architecture:** The Worker reads the world from the place name the page already sends, and posts each score to a third board per period, `place_key` `'@<world>'`, beside the anywhere board (`''`) and the place's own. Migration 0025 adds `best_scores.legacy`, marks every existing row, and fills the world boards from the existing place rows. The page adds a row of world filters and two tags per row.
+**Architecture:** The Worker reads the world from the place name the page already sends, and posts each score to a third board per period, `place_key` `'@<world>'`, beside the anywhere board (`''`) and the place's own. Migration 0026 adds `best_scores.legacy`, marks every existing row, and fills the world boards from the existing place rows. The page adds a row of world filters and two tags per row.
 
 **Tech Stack:** Cloudflare Worker + D1 (SQLite), plain ES modules in the page, `node --test` with Playwright for the UI tests.
 
@@ -64,10 +64,10 @@ Off-Earth names are the four above (no import from the page; the test in Step 1 
 
 - [ ] **Step 5: Commit** `World Drive: the world of a leaderboard place, from its name`
 
-### Task 2: Boards by world in the Worker, and migration 0025's column
+### Task 2: Boards by world in the Worker, and migration 0026's column
 
 **Files:**
-- Create: `worker/drive/migrations/0025_boards_by_world.sql` (this task: only the column; Task 3 adds the fill to the same file)
+- Create: `worker/drive/migrations/0026_boards_by_world.sql` (this task: only the column; Task 3 adds the fill to the same file)
 - Modify: `worker/drive/scores.js` (`postScore`, `leaderboard`, `entry`)
 - Test: `scripts/test-drive-worker.mjs`, `describe( 'World Drive leaderboard' )`
 
@@ -88,7 +88,7 @@ Off-Earth names are the four above (no import from the page; the test in Step 1 
 Run: `npm run test:drive-worker -- --test-name-pattern="world|legacy"`
 Expected: FAIL (no `world` on rows; `pluto` gives 200).
 
-- [ ] **Step 3: Write `0025_boards_by_world.sql`'s column**
+- [ ] **Step 3: Write `0026_boards_by_world.sql`'s column**
 
 `ALTER TABLE best_scores ADD COLUMN legacy INTEGER NOT NULL DEFAULT 0;` then `UPDATE best_scores SET legacy = 1;` with a header comment in the style of `0024_weather.sql`.
 
@@ -109,15 +109,15 @@ Expected: all PASS.
 ### Task 3: The old records sorted into their worlds
 
 **Files:**
-- Modify: `worker/drive/migrations/0025_boards_by_world.sql`
-- Test: `scripts/test-drive-worker.mjs`, a new `migration 0025 …` test beside the `migration 0009 …` one
+- Modify: `worker/drive/migrations/0026_boards_by_world.sql`
+- Test: `scripts/test-drive-worker.mjs`, a new `migration 0026 …` test beside the `migration 0009 …` one
 
 **Interfaces:**
 - Consumes: the column from Task 2; the pin and ending rules from Task 1 (repeated in SQL).
 
-- [ ] **Step 1: Write the failing test** `migration 0025 sorts every kept record into its world as a legacy record`
+- [ ] **Step 1: Write the failing test** `migration 0026 sorts every kept record into its world as a legacy record`
 
-Apply migrations up to 0024 on `node:sqlite`, insert a player `p` with `best_scores` rows for period `all`: `''` 9,000 at `Marcia crater (Vesta)`; place rows `furka pass` 2,000 (`Furka Pass`), `marcia crater (vesta)` 9,000, `vesta, 1° n, 2° e` 9,000 created later (`Vesta, 1° N, 2° E`), `mars, pennsylvania` 500; and `day:2026-11-30` `tycho crater (moon)` 300. Apply 0025. Then:
+Apply migrations up to 0025 on `node:sqlite`, insert a player `p` with `best_scores` rows for period `all`: `''` 9,000 at `Marcia crater (Vesta)`; place rows `furka pass` 2,000 (`Furka Pass`), `marcia crater (vesta)` 9,000, `vesta, 1° n, 2° e` 9,000 created later (`Vesta, 1° N, 2° E`), `mars, pennsylvania` 500; and `day:2026-11-30` `tycho crater (moon)` 300. Apply 0026. Then:
 
 ```js
 const rows = db.prepare( "SELECT period, place_key, score, place, legacy FROM best_scores WHERE place_key LIKE '@%' ORDER BY period, place_key" ).all().map( r => ( { ...r } ) );
@@ -131,10 +131,10 @@ assert.equal( db.prepare( 'SELECT COUNT(*) AS n FROM best_scores WHERE legacy = 
 
 - [ ] **Step 2: Run it and see it fail**
 
-Run: `npm run test:drive-worker -- --test-name-pattern="migration 0025"`
+Run: `npm run test:drive-worker -- --test-name-pattern="migration 0026"`
 Expected: FAIL, no `@` rows.
 
-- [ ] **Step 3: Add the fill to 0025**
+- [ ] **Step 3: Add the fill to 0026**
 
 One `INSERT INTO best_scores ( … , legacy ) SELECT …` from `best_scores` where `place_key <> ''`, with the world worked out in a `CASE` (ending `' (Moon)'` etc. by `LIKE`, pin by `GLOB '<Name>, *° [NS], *° [EW]'`, else `'earth'`), ranked with `ROW_NUMBER() OVER ( PARTITION BY player_id, period, world ORDER BY score DESC, created_at )` and keeping rank 1, `place_key` `'@' || world`, `legacy` 1. It runs after the `UPDATE … SET legacy = 1`.
 
@@ -180,6 +180,6 @@ Markup: six buttons, `All worlds` first. Style `.worlds` like `.tabs` but as a w
 Run: `npm run test:drive-ui -- --test-name-pattern="leaderboard"`
 Expected: all PASS. Look at `board-*` screenshots the suite saves to check the chips at phone width.
 
-- [ ] **Step 5: Docs** in `README.md` and `docs/world-drive.md`'s leaderboard sections: each world has its board, picked under the tabs; every score's world comes from its place; records from before are tagged Legacy and sorted into their worlds; migration 0025 is applied by the deploy.
+- [ ] **Step 5: Docs** in `README.md` and `docs/world-drive.md`'s leaderboard sections: each world has its board, picked under the tabs; every score's world comes from its place; records from before are tagged Legacy and sorted into their worlds; migration 0026 is applied by the deploy.
 
 - [ ] **Step 6: Commit** `World Drive: world filters and tags on the leaderboard; docs`

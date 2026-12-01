@@ -274,7 +274,7 @@ export async function mergePlayers( db, from, to ) {
 		db.prepare( `UPDATE players SET xp = MAX( xp, ?3 ), streak_day = ?4, streak = ?5, tallies = ?6, parties = MAX( parties, ?7 ),
 			progress_at = MAX( progress_at, ?8 ), last_score_at = MAX( last_score_at, ?9 ), last_time_at = MAX( last_time_at, ?10 ) WHERE id = ?2` )
 			.bind( from, to, b.xp, streakDay, streak, JSON.stringify( tallies ), b.parties, b.progress_at, b.last_score_at, b.last_time_at ),
-		// (A record keeps its legacy mark, migration 0025's, whichever player it came from.)
+		// (A record keeps its legacy mark, migration 0026's, whichever player it came from.)
 		db.prepare( `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at, legacy )
 			SELECT ?2, period, place_key, score, tricks, place, vehicle, air_time, created_at, legacy FROM best_scores WHERE player_id = ?1 AND true
 			ON CONFLICT ( player_id, period, place_key ) DO UPDATE SET score = excluded.score, tricks = excluded.tricks, place = excluded.place,

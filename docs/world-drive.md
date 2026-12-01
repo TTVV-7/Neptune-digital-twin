@@ -5857,7 +5857,7 @@ one the game could make, from a real visit. That's what the log and the console 
 The database is **world-drive** in D1 (binding `DB`): `players`, `best_scores` (each player's best
 on each board: `period` is `all`, `day:2026-10-30` or `week:2026-10-26`, the Monday it starts;
 `place_key` is `''` for anywhere, `'@moon'` and so on for a world's board, or the place's name in
-lower case; `legacy` is 1 for a record from before the boards by world, migration 0025), `scores` (a log of every score
+lower case; `legacy` is 1 for a record from before the boards by world, migration 0026), `scores` (a log of every score
 that changed a board, for 35 days) and `visits` (which player each visit made or posted for). The day and
 week boards and the log go after 35 days, tidied as scores come in; the all-time board stays.
 

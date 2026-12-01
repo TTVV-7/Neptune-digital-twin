@@ -900,7 +900,7 @@ player's best stunt run today, this week and all time (a nickname, no sign-up) i
 posted with the visit's signed token and checked against what the game can score. Each world has a
 board of its own as well as the one for all of them (its world read from the place the game already
 names, "Tycho crater (Moon)"), so an Earth run isn't up against an asteroid's endless spins; records
-from before the boards by world are sorted into theirs and tagged **Legacy** (migration 0025, see
+from before the boards by world are sorted into theirs and tagged **Legacy** (migration 0026, see
 [The leaderboard](docs/world-drive.md#the-leaderboard)).
 
 **World Drive Build** (`/build/`, [docs/build.md](docs/build.md)): this construction app offered to

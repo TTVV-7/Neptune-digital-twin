@@ -49,7 +49,7 @@ need nothing new.
 the place wins (a place is on one world already). Each row gains `world` (the id) and
 `legacy: true` when it's a legacy record.
 
-**Legacy.** Migration `0025` adds `legacy INTEGER NOT NULL DEFAULT 0` to `best_scores` and sets it
+**Legacy.** Migration `0026` adds `legacy INTEGER NOT NULL DEFAULT 0` to `best_scores` and sets it
 to 1 on every row there. A player's own new best on a board replaces the row and clears it. Legacy
 means "set before boards by world", whatever world.
 

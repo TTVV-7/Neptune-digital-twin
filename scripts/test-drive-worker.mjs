@@ -3436,13 +3436,13 @@ describe( 'Username and password rules', () => {
 
 	} );
 
-	test( 'migration 0025 sorts every kept record into its world as a legacy record', () => {
+	test( 'migration 0026 sorts every kept record into its world as a legacy record', () => {
 
 		const db = new DatabaseSync( ':memory:' );
 		db.exec( 'PRAGMA foreign_keys = ON' );
 		const migrations = new URL( '../worker/drive/migrations/', import.meta.url );
 		const files = readdirSync( migrations ).sort();
-		const at = files.indexOf( '0025_boards_by_world.sql' );
+		const at = files.indexOf( '0026_boards_by_world.sql' );
 		assert.ok( at > 0 );
 		for ( const file of files.slice( 0, at ) ) db.exec( readFileSync( new URL( file, migrations ), 'utf8' ) );
 		const best = ( player, period, key, score, place, time ) => `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at )
