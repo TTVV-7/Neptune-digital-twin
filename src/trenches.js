@@ -839,34 +839,32 @@ function buildFitted( params, geom, up ) {
 
 	}
 
-	// Trench boxes on the floor along each leg, the run centred on it, stacked for its deepest; each box
-	// level, standing on the floor at its middle. How many, for the tests.
+	// Trench boxes on the floor along each leg, set back from its bends, each stacked for the ground over
+	// it and level, standing on the floor at its middle; the lower spreaders raised over the pipe where
+	// it needs it (the bottom box only). How many, for the tests.
 	let boxCount = 0;
-	for ( const box of trenchBoxes( geom ) ) {
+	for ( const run of trenchBoxes( geom, geom.faces ) ) {
 
-		const { leg } = box;
-		const yaw = Math.atan2( leg.dir[ 0 ], leg.dir[ 1 ] );
-		let s = leg.s0 + ( leg.length - box.run ) / 2;
-		for ( const long of box.lengths ) {
+		const yaw = Math.atan2( run.leg.dir[ 0 ], run.leg.dir[ 1 ] );
+		for ( const box of run.boxes ) {
 
-			const length = long * FT;
-			const middle = s + length / 2;
+			const length = box.ft * FT;
+			const middle = ( box.s0 + box.s1 ) / 2;
 			const [ u, v ] = pointAt( path, middle );
 			const one = new Parts();
 			let y0 = 0;
-			for ( const ft of box.stack ) {
+			for ( const [ k, ft ] of box.stack.entries() ) {
 
-				trenchBox( one, { length, height: ft * FT, width: box.across, y0 } );
+				trenchBox( one, { length, height: ft * FT, width: run.across, y0, spreaderAt: k === 0 ? run.spreaderAt : undefined } );
 				y0 += ft * FT;
 
 			}
 
 			// Its length along the leg: local -z the way the path runs.
 			_q.setFromAxisAngle( UP, Math.PI - yaw );
-			_m.compose( _p.set( u, y( floorAt( levels, params, middle ) ), - v ), _q, _s.set( 1, 1, 1 ) );
+			_m.compose( _p.set( u, y( box.floor ), - v ), _q, _s.set( 1, 1, 1 ) );
 			for ( const [ paint, list ] of one.lists ) for ( const geometry of list ) parts.add( paint, geometry.applyMatrix4( _m ) );
 			boxCount += box.stack.length;
-			s += length;
 
 		}
 

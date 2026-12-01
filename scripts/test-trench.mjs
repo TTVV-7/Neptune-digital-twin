@@ -357,8 +357,12 @@ test( 'trench boxes: boxRun per leg, stacked for that leg\'s deepest', () => {
 	assert.equal( geom.profileAt( 1.95 ).profile, 'vertical' );
 	const boxes = T.trenchBoxes( geom );
 	assert.equal( boxes.length, 2 );
-	assert.deepEqual( boxes[ 0 ].lengths, boxRun( 30 ) );
-	assert.deepEqual( boxes[ 1 ].lengths, boxRun( 40 ) );
+	// Each leg's run stops clear of the bend, set back ( width / 2 ) × tan( 45° ) = 0.55 m, so the
+	// boxes don't clash on its inside (they were laid in the whole leg before shoring came in).
+	const setback = T.bendsOf( geom.path, geom.width )[ 0 ].setback;
+	assert.ok( near( setback, 0.55, 1e-9 ) );
+	assert.deepEqual( boxes[ 0 ].lengths, boxRun( 30 - setback ) );
+	assert.deepEqual( boxes[ 1 ].lengths, boxRun( 40 - setback ) );
 	for ( const box of boxes ) {
 
 		assert.deepEqual( box.stack, boxStack( 1.95 ) );

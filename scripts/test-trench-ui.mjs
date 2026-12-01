@@ -510,13 +510,19 @@ test( 'the pipe lies on its invert, the bedding under it, the boxes along each l
 	const floor = await page.evaluate( () => window.twin.terrain.surfaceAt( - 1500, 1400 ) );
 	assert.ok( near( floor, - 2.2 - 0.15, 0.03 ), String( floor ) );
 
-	// In a trench box, on an L: a run of boxes along each leg, stacked for its depth.
+	// In a trench box, on an L: a run of boxes along each leg, set back from the bend so they don't
+	// clash on its inside, each box stacked for the ground over it.
 	const j = await place( { points: [ [ - 15, - 10 ], [ 15, - 10 ], [ 15, 20 ] ], method: 'box', depthStart: 2.5, depthEnd: 2.5 }, 1500, 1500 );
 	const expected = await page.evaluate( j => {
 
 		const { boxRun, boxStack } = window.tr.boxes;
+		const { bendsOf, trenchBoxes } = window.tr.design;
 		const geom = window.twin.earthworks.designs.get( window.placed[ j ] ).geom;
-		return geom.path.legs.reduce( ( sum, leg ) => sum + boxRun( leg.length ).length * boxStack( geom.maxDepth ).length, 0 );
+		const [ bend ] = bendsOf( geom.path, geom.width );
+		const runs = trenchBoxes( geom );
+		// Each leg's run fits its length less the setback at the bend.
+		if ( runs.some( run => run.lengths.join() !== boxRun( run.leg.length - bend.setback ).join() ) ) return - 1;
+		return runs.reduce( ( sum, run ) => sum + run.boxes.reduce( ( n, box ) => n + boxStack( box.depth ).length, 0 ), 0 );
 
 	}, j );
 	const boxes = await page.evaluate( j => window.placed[ j ].pivot.getObjectByName( 'Trench pipe and lines' ).userData.boxes, j );

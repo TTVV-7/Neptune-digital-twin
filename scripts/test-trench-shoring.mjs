@@ -141,3 +141,108 @@ test( 'shored trenches are dug vertical and not flagged for it', () => {
 	assert.match( T.trenchFlags( narrow.params, narrow.geom ).find( f => f.id === 'too-narrow' ).text, /^Too narrow: 0\.1 m between the posts/ );
 
 } );
+
+// --- trench boxes box by box -------------------------------------------------------------------------
+
+const L = [ [ 0, 0 ], [ 30, 0 ], [ 30, 40 ] ];
+const FT = 0.3048;
+
+test( 'bends: setbacks from the width and the deflection', () => {
+
+	const path = T.pathOf( L );
+	const [ bend ] = T.bendsOf( path, 1.05 );
+	assert.equal( bend.point, 2 );
+	assert.equal( bend.s, 30 );
+	assert.ok( near( bend.deflection, 90, 1e-9 ) );
+	assert.ok( near( bend.setback, 0.525, 1e-9 ) );
+	assert.ok( near( bend.open, 1.05, 1e-9 ) );
+	// Turning left (north from east): the outside is on the right.
+	assert.equal( bend.turn, 1 );
+	assert.equal( bend.outside, 1 );
+	const at = degrees => T.bendsOf( T.pathOf( [ [ 0, 0 ], [ 20, 0 ], [ 20 + 20 * Math.cos( degrees * Math.PI / 180 ), - 20 * Math.sin( degrees * Math.PI / 180 ) ] ] ), 1.05 )[ 0 ];
+	assert.ok( near( at( 30 ).setback, 0.525 * Math.tan( 15 * Math.PI / 180 ), 1e-4 ) );
+	assert.ok( near( at( 30 ).setback, 0.1407, 1e-4 ) );
+	assert.equal( at( 30 ).turn, - 1 );
+	assert.equal( at( 4 ).setback, 0 );
+
+} );
+
+test( 'boxes: no overlap round a bend', () => {
+
+	const { geom } = geometry( { points: L, method: 'box', depthStart: 2.35, depthEnd: 2.35 } );
+	const [ bend ] = T.bendsOf( geom.path, geom.width );
+	const [ one, two ] = T.trenchBoxes( geom );
+	// boxRun may run FIT (5 cm) over, centred: half of it each end.
+	assert.ok( one.boxes[ one.boxes.length - 1 ].s1 <= 30 - bend.setback + 0.025 + 1e-9 );
+	assert.ok( two.boxes[ 0 ].s0 >= 30 + bend.setback - 0.025 - 1e-9 );
+	// The bend is flagged: deeper than 1.2 m and the outside open more than 0.3 m.
+	const params = T.normaliseTrench( { points: L, method: 'box', depthStart: 2.35, depthEnd: 2.35 } );
+	const flag = T.trenchFlags( params, geom ).find( f => f.id === 'box-bend-2' );
+	assert.equal( flag.level, 'warn' );
+	assert.match( flag.text, /^Bend at point 2 \(90°\): the boxes stop 0\.55 m short each side, leaving 1\.1 m of the outside wall bare/ );
+
+} );
+
+test( 'boxes: step-downs where the ground rises', () => {
+
+	// Level invert 2 m down at the start; the ground flat for 20 m, then rising 2 m by 40 m.
+	const ground = s => s <= 20 ? 0 : ( s - 20 ) / 10;
+	const given = { points: [ [ 0, 0 ], [ 40, 0 ] ], method: 'box', invertBy: 'level', invertStart: - 2, invertEnd: - 2 };
+	const { params, geom } = geometry( given, ground );
+	const [ run ] = T.trenchBoxes( geom );
+	const { boxes } = run;
+	assert.ok( boxes.length >= 2 );
+	const first = boxes[ 0 ], last = boxes[ boxes.length - 1 ];
+	assert.deepEqual( first.stack, boxStackOf( 2.15 ) );
+	assert.ok( last.stack.reduce( ( a, b ) => a + b, 0 ) > first.stack.reduce( ( a, b ) => a + b, 0 ) );
+	for ( const box of boxes ) {
+
+		const top = box.floor + box.stack.reduce( ( a, ft ) => a + ft * FT, 0 );
+		let highest = - Infinity;
+		for ( let s = box.s0; s <= box.s1 + 1e-9; s += 0.1 ) highest = Math.max( highest, ground( s ) );
+		assert.ok( top >= highest + 0.3 - 0.01, `box at ${ box.s0 }: top ${ top }, ground ${ highest }` );
+
+	}
+
+	assert.match( T.trenchFlags( params, geom ).find( f => f.id === 'box-step-0' ).text, /^The trench steps down from 8 \+ 4 ft to 2 × 8 ft at 0\+0\d\d/ );
+
+} );
+
+// boxStack, as box-run.js lays it.
+import { boxStack as boxStackOf } from '../src/box-run.js';
+
+test( 'boxes: anchored at a linked end', () => {
+
+	const { geom } = geometry( { points: [ [ 0, 0 ], [ 20, 0 ] ], method: 'box' } );
+	const [ run ] = T.trenchBoxes( geom, { start: 2.2, end: 0 } );
+	assert.equal( run.boxes[ 0 ].s0, 2.2 );
+	assert.equal( run.ends[ 0 ], 0 );
+	assert.ok( near( run.ends[ 1 ], 20 - 2.2 - run.run, 1e-9 ) );
+	// The same from the far end.
+	const [ back ] = T.trenchBoxes( geom, { start: 0, end: 1.5 } );
+	assert.ok( near( back.boxes[ back.boxes.length - 1 ].s1, 18.5, 1e-9 ) );
+
+} );
+
+test( 'boxes: spreaders raised for a big pipe, flagged past 2 m', () => {
+
+	const big = geometry( { points: [ [ 0, 0 ], [ 30, 0 ] ], method: 'box', material: 'rcp', size: 36 } );
+	const [ run ] = T.trenchBoxes( big.geom );
+	assert.ok( run.spreaderAt >= 0.15 + 1.1176 + 0.15 + 0.084 - 1e-3 );
+	assert.ok( run.spreaderAt < 2 );
+	const flags = T.trenchFlags( big.params, big.geom );
+	assert.match( flags.find( f => f.id === 'box-spreaders' ).text, /^Spreaders 1\.5 m up, to clear the 36 in RCP: a high-clearance box\./ );
+	// RCP's 8 ft lengths go between a 24 ft box's spreaders: no note.
+	assert.ok( ! flags.some( f => f.id === 'pipe-length' ) );
+	// 8 in PVC: 1.2 m, no note.
+	assert.equal( T.trenchBoxes( geometry( { points: [ [ 0, 0 ], [ 30, 0 ] ], method: 'box' } ).geom )[ 0 ].spreaderAt, 1.2 );
+	const huge = geometry( { points: [ [ 0, 0 ], [ 30, 0 ] ], method: 'box', material: 'custom', od: 2.6, depthStart: 4, depthEnd: 4 } );
+	const stop = T.trenchFlags( huge.params, huge.geom ).find( f => f.id === 'box-spreaders' );
+	assert.equal( stop.level, 'stop' );
+	assert.match( stop.text, /^No box's spreaders clear a 2\.6 m pipe/ );
+	// 14 ft PVC lengths are longer than the room between a 12 ft box's spreaders.
+	const pvc = geometry( { points: [ [ 0, 0 ], [ 11, 0 ] ], method: 'box' } );
+	assert.deepEqual( T.trenchBoxes( pvc.geom )[ 0 ].lengths, [ 24, 12 ] );
+	assert.match( T.trenchFlags( pvc.params, pvc.geom ).find( f => f.id === 'pipe-length' ).text, /^4\.27 m PVC lengths are longer than the 2\.46 m between the spreaders of a 12 ft box: lower them at an angle, or use 24 ft boxes\./ );
+
+} );
