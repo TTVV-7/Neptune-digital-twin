@@ -1803,7 +1803,7 @@ function polygonBracingPlan( params, geom ) {
 		// A wall with none opposite takes rakers, unless both its neighbours are strutted and corner
 		// braces hold its ends.
 		const [ before, after ] = edgeNeighbours( geom, edge );
-		const held = strutted.has( before.n ) && strutted.has( after.n ) && braceAt.has( edge.n ) && braceAt.has( after.n % edges.length + 1 );
+		const held = strutted.has( before.n ) && strutted.has( after.n ) && braceAt.has( edge.n ) && braceAt.has( after.n );
 		plan.sideTypes[ edge.n ] = type === 'struts' && ! strutted.has( edge.n ) && ! held ? 'rakers' : type;
 
 	}
@@ -1848,6 +1848,10 @@ function polygonBracingPlan( params, geom ) {
 
 	}
 
+	// Walls with no room for rakers are left to an engineer's bracing design, and the plan says so
+	// when no wall has rakers left: the walers and corner braces drawn don't hold them alone.
+	for ( const n of plan.crowded ?? [] ) plan.sideTypes[ n ] = 'design';
+	if ( plan.crowded && plan.type === 'rakers' && ! walls.some( e => plan.sideTypes[ e.n ] === 'rakers' ) ) plan.type = 'design';
 	if ( plan.crowded ) issue( 'raker-room', 'warn', `No room on the floor for rakers off ${ listOf( plan.crowded.map( n => `E${ n }` ) ) }: they'd meet the rakers off the walls beside ${ plan.crowded.length > 1 ? 'them' : 'it' }. None are drawn there, so only the walers and corner braces hold ${ plan.crowded.length > 1 ? 'those walls' : 'that wall' }: struts, the walers as a ring in compression, or tiebacks, to an engineer's design.` );
 	// Rakers off walls facing each other across a small pit meet on its floor: their kicker blocks
 	// overlap. Drawn as planned, and said plainly.

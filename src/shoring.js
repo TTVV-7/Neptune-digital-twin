@@ -976,8 +976,14 @@ function planPolygonShoring( { geom, plan: bp, quantities } ) {
 			tiebacks.length ? plural( tiebacks.length, 'tieback' ) : '',
 		].filter( Boolean );
 		const levels = bp.levels.length;
-		if ( bp.type === 'design' ) summary.push( 'support levels to an engineer\'s design (none drawn: see the checks)' );
+		// (Left to an engineer: none drawn round an inside corner; walers and corner braces only where
+		// there's no room for rakers.)
+		if ( bp.type === 'design' && ! levels ) summary.push( 'support levels to an engineer\'s design (none drawn: see the checks)' );
+		else if ( bp.type === 'design' ) summary.push( `walers at ${ plural( levels, 'level' ) }, mitred at the corners${ what.length ? `, with ${ listText( what ) }` : '' }; no room for rakers, so the bracing is to an engineer's design (see the checks)` );
 		else summary.push( levels ? `walers at ${ plural( levels, 'level' ) }, mitred at the corners${ what.length ? `, with ${ listText( what ) }` : '' }` : 'cantilevered, with no support levels' );
+		// Walls beside struts with no room for rakers either.
+		const unheld = Object.entries( bp.sideTypes ).filter( ( [ , type ] ) => type === 'design' ).map( ( [ n ] ) => Number( n ) );
+		if ( bp.type !== 'design' && unheld.length ) summary.push( `no room for rakers off ${ edgesText( unheld, edges.length ) }: their bracing is to an engineer's design (see the checks)` );
 		notes.unshift( 'A professional engineer designs the walls and their support: the pile lengths, sizes and levels here are rough.' );
 		if ( walls.some( w => w.edge.system === 'soldier-piles' ) ) notes.push( 'The lagging goes in from the top down, 1.2 to 1.5 m at a time, as the face is dug (FHWA GEC 4).' );
 		if ( rakers.length ) notes.push( 'Rakers: on a shaped pit the plan digs each lift flat; on site leave a berm against the walls until the kicker blocks and rakers are in.' );
@@ -1717,6 +1723,8 @@ const BRACING_NAMES = {
 	tiebacks: 'Tiebacks',
 	classic: 'One waler 0.7 m down, as the first shoring had it',
 	design: 'To an engineer\'s bracing design (this shape has an inside corner)',
+	// A convex pit too tight for rakers off its walls.
+	crowded: 'To an engineer\'s bracing design (no room on the floor for rakers)',
 };
 
 // The support levels, for the P panel: what holds the walls, where the levels are and what's in
@@ -1728,7 +1736,7 @@ function levelsText( { params, geom, plan, quantities } ) {
 	const D = geom.depth;
 	const parts = [];
 	// The first shoring gave soldier piles no levels at all.
-	const title = plan.type === 'classic' && plan.levels.length === 0 ? 'None (cantilever), as the first shoring had it' : BRACING_NAMES[ plan.type ];
+	const title = plan.type === 'classic' && plan.levels.length === 0 ? 'None (cantilever), as the first shoring had it' : BRACING_NAMES[ plan.type === 'design' && plan.crowded ? 'crowded' : plan.type ];
 	const head = `${ title }${ params.bracing === 'auto' ? `, suggested for ${ metres( D ) } deep` : '' }`;
 	if ( plan.levels.length ) {
 
@@ -1740,7 +1748,11 @@ function levelsText( { params, geom, plan, quantities } ) {
 	// Sides held another way than the rest (a wall with none opposite to strut against).
 	const types = Object.entries( plan.sideTypes ).filter( ( [ , type ] ) => type !== plan.type && plan.type !== 'classic' && type !== 'none' );
 	const name = n => geom.edges ? `E${ n }` : `side ${ n }`;
-	if ( types.length ) parts.push( types.map( ( [ n, type ] ) => `${ name( n ) } ${ type === 'rakers' ? 'on rakers, with no wall opposite' : type === 'struts' ? 'held by the corner braces' : type }` ).join( ', ' ) );
+	// (Walls alike together: "E3 and E4 to an engineer's ...".)
+	const held = type => type === 'rakers' ? 'on rakers, with no wall opposite' : type === 'struts' ? 'held by the corner braces' : type === 'design' ? 'to an engineer\'s bracing design, with no room for rakers' : type;
+	const alike = new Map();
+	for ( const [ n, type ] of types ) alike.set( type, [ ...alike.get( type ) ?? [], name( n ) ] );
+	if ( types.length ) parts.push( [ ...alike ].map( ( [ type, list ] ) => `${ listText( list ) } ${ held( type ) }` ).join( ', ' ) );
 
 	if ( quantities.struts.count ) parts.push( `${ plural( quantities.struts.count, 'strut' ) } ${ metres( Math.max( 0, plan.struts.span ) ) } long${ quantities.corners ? `, ${ plural( quantities.corners, 'corner brace' ) }` : '' }${ quantities.kingPosts ? `, ${ plural( quantities.kingPosts, 'king post' ) } under them` : '' }` );
 	else if ( quantities.corners ) parts.push( plural( quantities.corners, 'corner brace' ) );

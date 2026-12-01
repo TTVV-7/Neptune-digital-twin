@@ -205,8 +205,12 @@ Edges are saved only for a pit cut per side.
     past 12 m; a pair whose struts would cross ones already placed is left out (a square's second
     pair, held by the corner braces). Corner braces across corners under 150°, in a pit at least
     6 m across. Rakers on the walls with nothing to strut against, kept clear of the corner braces
-    and of the rakers off the wall beside them; where there's no room for them, or their kicker
-    blocks meet across a small pit or land on a king post, it's flagged. Tiebacks when chosen.
+    and of the rakers off the wall beside them; where their kicker blocks meet across a small pit
+    or land on a king post, it's flagged. A wall with no room for rakers at all gets none, and its
+    bracing is said to be to an engineer's design (in the summary, the support levels and the
+    checks), not rakers; when no wall has room, the whole pit is. Its walers and corner braces are
+    still drawn. A wall with no wall opposite is held without rakers when both walls beside it are
+    strutted and both its corners are braced, as a rectangle's end wall is. Tiebacks when chosen.
   - **A shape with an inside corner**: nothing is drawn, and it's flagged: *walers, struts or
     rakers for this shape need an engineer's bracing design*. Walers pushed round an inside corner
     push the corner off the wall; that's a design, not a rule of thumb.

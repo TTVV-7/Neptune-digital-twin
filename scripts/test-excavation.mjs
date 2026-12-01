@@ -1426,6 +1426,38 @@ test( 'a convex pentagon of soldier piles: rakers, corner braces and walers mitr
 	// drawn as if they held it.
 	const small = X.planExcavation( { depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'auto', points: pentagon.map( p => p.map( x => x / 2 ) ) } );
 	assert.match( small.flags.find( f => f.id === 'raker-room' ).text, /No room on the floor for rakers off E1, E2, E3, E4 and E5/ );
+	// And the plan says so: no rakers drawn, so it isn't called rakers, but an engineer's bracing design
+	// (the walers and corner braces drawn stay in).
+	assert.equal( small.plan.type, 'design' );
+	assert.deepEqual( Object.values( small.plan.sideTypes ), Array( 5 ).fill( 'design' ) );
+	assert.equal( small.quantities.rakers.count, 0 );
+	assert.ok( small.quantities.corners > 0 );
+	const read = planShoring( { type: 'excavation', width: 10, length: 10, depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'auto', points: pentagon.map( p => p.map( x => x / 2 ) ) } );
+	assert.match( read.levels, /^To an engineer's bracing design \(no room on the floor for rakers\)/ );
+	assert.doesNotMatch( read.levels, /Rakers to kicker blocks/ );
+	assert.match( read.summary, /no room for rakers, so the bracing is to an engineer's design/ );
+
+} );
+
+test( 'a shaped pit\'s end wall is held by its corner braces when both its corners are braced and its neighbours strutted', () => {
+
+	// A 10 by 16 m pit with one corner nicked off: E2 and E5 face each other and are strutted, and
+	// corners 1 and 2 (E1's ends) are square and braced. Corner 3 (169°) isn't, but it's E2's far end,
+	// not E1's: E1 is held as a rectangle's end wall is, with no rakers.
+	const points = [ [ - 5, - 7 ], [ 5, - 7 ], [ 5, 5 ], [ 4.2, 9 ], [ - 5, 9 ] ];
+	const design = X.planExcavation( { depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'auto', points } );
+	const { plan } = design;
+	assert.equal( plan.type, 'struts' );
+	assert.deepEqual( plan.struts.pairs.flat().sort(), [ 2, 5 ] );
+	assert.ok( plan.corners.find( c => c.n === 3 ).angle > 150 );
+	assert.equal( plan.sideTypes[ 1 ], 'struts' );
+	assert.ok( ! plan.members.some( m => m.type === 'raker' && m.side === 1 ) );
+	// E3 and E4, with no wall opposite and no room for rakers: said to be to an engineer's design,
+	// not rakers.
+	for ( const n of [ 3, 4 ] ) assert.equal( plan.sideTypes[ n ], 'design' );
+	const read = planShoring( { type: 'excavation', width: 10, length: 10, depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'auto', points } );
+	assert.match( read.summary, /no room for rakers off E3 and E4/ );
+	assert.match( read.levels, /^Walers and struts.*E3 and E4 to an engineer's bracing design/ );
 
 } );
 
