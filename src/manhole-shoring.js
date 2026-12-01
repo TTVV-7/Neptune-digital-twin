@@ -23,7 +23,7 @@
 import { FT, PANEL, STACKER, boxStack } from './box-run.js';
 import { CORNER_LEG, CORNER_WIDTH, MIN_TOE, SAFE_DEPTH, SYSTEMS, TOE_BRACED, WALER_DEPTH, pileLength, suggestedLevels } from './excavation-design.js';
 import { BRACE, HYDRAULIC, KG, MANHOLE_BOX, PIPE_ROOM, SHEETING, SHEET_SIZE, SLIDE_RAIL, cylinderRows } from './shoring-sizes.js';
-import { boxInside, isShoredPit, manholeLevels, pitReach, pitWall, structureReach, structureSize, TYPES } from './manhole-design.js';
+import { TYPES, boxInside, isShoredPit, manholeLevels, pitReach, pitWall, structureSize } from './manhole-design.js';
 import { outsideHeight, outsideWidth, stackText } from './trench-design.js';
 
 // What each method is called, as the P panel says it.
@@ -616,13 +616,6 @@ export function trenchConnection( { name, params, geom, end, siteDir, heading } 
 export function junctionFace( params, heading, siteDir, label ) {
 
 	return { face: pitReach( params, heading, siteDir ), system: isShoredPit( params ) ? params.method : null, label };
-
-}
-
-// How far the structure's own wall is along siteDir (the trench's pipe stops there).
-export function structureFace( params, heading, siteDir ) {
-
-	return structureReach( params, heading, siteDir );
 
 }
 
