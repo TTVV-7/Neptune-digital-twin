@@ -9,7 +9,13 @@
 // project's site point). The card draws y stretched (`exaggeration`, 5 : 1 unless that's too flat or
 // too tall to read) and says so.
 
-import { GROUND_STEP, chainage, crownAt, floorAt, groundAlong, invertAt } from './trench-design.js';
+import { FT } from './box-run.js';
+import { GROUND_STEP, chainage, crownAt, floorAt, groundAlong, invertAt, pipeRoom } from './trench-design.js';
+
+// How each shoring system's lowest member is called on the profile, and how far its top stands out
+// of the ground where it isn't a stack of panels (shores' rails 0.3 m, sheet piles 1 m).
+const LOWEST = { box: 'spreaders', hydraulic: 'cylinders', 'slide-rail': 'struts', 'sheet-piles': 'struts' };
+const STANDS = { hydraulic: 0.3, 'sheet-piles': 1 };
 
 // The usual vertical exaggeration of a pipe profile, and the others the card may use instead.
 export const EXAGGERATION = 5;
@@ -37,14 +43,18 @@ function reader( { geom, params, reversed = false } ) {
 
 }
 
-// The drawing of runs end to end: [ { geom, params, reversed, start, end, name } ], `start` and
-// `end` the structures at its ends ({ label, rim, invert, bottom, width }) or null. Returns { ground,
-// floor, invert, crown, cover, cut, structures, labels, ticks, box, exaggeration, length }: lines as
-// lists of polylines ([ [ s, y ], ... ]), one per trench (the ground one along the whole run), and
-// each label { id, kind, s, y, text, align, value }.
+// The drawing of runs end to end: [ { geom, params, reversed, start, end, name, shoring } ], `start`
+// and `end` the structures at its ends ({ label, rim, invert, bottom, width }) or null, `shoring` the
+// trench's shoring plan (trench-shoring.js) where it has one. Returns { ground, floor, invert, crown,
+// cover, cut, structures, shoring, lowest, labels, ticks, box, exaggeration, length }: lines as lists
+// of polylines ([ [ s, y ], ... ]), one per trench (the ground one along the whole run); shoring, a
+// band { s0, s1, top, bottom, kind, run, clear } for each box or bay (a sheet-piled leg's walls as
+// one, a shore as its rails' width); lowest, { run, clear, points } along each shored trench, the
+// lowest spreader, cylinder or strut's level over each box, bay, shore or strut, clear false where
+// the pipe doesn't fit under it; and each label { id, kind, s, y, text, align, value }.
 export function profileDrawing( runs, { exaggeration = EXAGGERATION } = {} ) {
 
-	const out = { ground: [], floor: [], invert: [], crown: [], cover: [], cut: [], structures: [], labels: [], ticks: [], exaggeration };
+	const out = { ground: [], floor: [], invert: [], crown: [], cover: [], cut: [], structures: [], shoring: [], lowest: [], labels: [], ticks: [], exaggeration };
 	const ground = [];
 	const label = ( id, kind, s, y, text, align = 'middle', value ) => out.labels.push( { id, kind, s, y, text, align, value } );
 	const level = y => y.toFixed( 2 );
@@ -82,6 +92,49 @@ export function profileDrawing( runs, { exaggeration = EXAGGERATION } = {} ) {
 		}
 
 		out.cut.push( [ ...top, ...line( r.floor ).reverse() ] );
+		// Its shoring: each box or bay from its floor to its top, the run's way round, and the lowest
+		// member's level over each.
+		const plan = run.shoring;
+		if ( plan?.system ) {
+
+			const turn = s => run.reversed ? r.length - s : s;
+			const clear = plan.lowest.height - plan.lowest.radius >= pipeRoom( params ) - 1e-9;
+			const points = [];
+			for ( const leg of plan.legs ) {
+
+				const spans = plan.system === 'sheet-piles' ? [ { s0: leg.s0, s1: leg.s1, stack: [] } ] : leg.bays;
+				for ( const bay of spans ) {
+
+					let [ a, b ] = [ turn( bay.s0 ), turn( bay.s1 ) ].sort( ( p, q ) => p - q );
+					// A shore is its rails' width along the trench.
+					if ( b - a < 0.05 ) [ a, b ] = [ a - 0.045, b + 0.045 ];
+					const middle = ( a + b ) / 2;
+					const bottom = bay.floor ?? r.floor( middle );
+					const top = bay.stack.length ? bottom + bay.stack.reduce( ( sum, ft ) => sum + ft * FT, 0 ) : Math.max( r.ground( a ), r.ground( b ) ) + ( STANDS[ plan.system ] ?? 0.3 );
+					out.shoring.push( { s0: S( a ), s1: S( b ), top, bottom, kind: plan.system, run: i, clear } );
+
+				}
+
+				for ( const bay of leg.bays ) {
+
+					const middle = turn( ( bay.s0 + bay.s1 ) / 2 );
+					points.push( [ S( middle ), r.floor( middle ) + plan.lowest.height ] );
+
+				}
+
+			}
+
+			points.sort( ( p, q ) => p[ 0 ] - q[ 0 ] );
+			if ( points.length ) {
+
+				out.lowest.push( { run: i, clear, points } );
+				const first = out.shoring.find( band => band.run === i );
+				label( `shoring-${ i }`, clear ? 'shoring' : 'shoring-short', first.s0, first.top, `${ plan.label }, ${ LOWEST[ plan.system ] } ${ plan.lowest.height.toFixed( 2 ) } m up${ clear ? '' : ': the pipe doesn\'t fit under them' }`, 'start', plan.lowest.height );
+
+			}
+
+		}
+
 		// The inverts at its ends, and its length and grade over its middle.
 		label( `inv-start-${ i }`, 'invert', S( 0 ), r.invert( 0 ), `INV ${ level( r.invert( 0 ) ) }`, 'start', r.invert( 0 ) );
 		label( `inv-end-${ i }`, 'invert', S( r.length ), r.invert( r.length ), `INV ${ level( r.invert( r.length ) ) }`, 'end', r.invert( r.length ) );
@@ -144,7 +197,7 @@ export function profileDrawing( runs, { exaggeration = EXAGGERATION } = {} ) {
 	const every = TICKS.find( t => offset / t <= 12 ) ?? TICKS[ TICKS.length - 1 ];
 	for ( let s = 0; s <= offset + 1e-6; s += every ) out.ticks.push( { s, text: chainage( s ) } );
 	// The box round it all: the ground and the rims over the floors and the structures' bottoms.
-	const ys = [ ...ground.map( p => p[ 1 ] ), ...out.floor.flat().map( p => p[ 1 ] ), ...out.cover.flat().map( p => p[ 1 ] ), ...out.structures.flatMap( st => [ st.rim, st.bottom ] ) ];
+	const ys = [ ...ground.map( p => p[ 1 ] ), ...out.floor.flat().map( p => p[ 1 ] ), ...out.cover.flat().map( p => p[ 1 ] ), ...out.structures.flatMap( st => [ st.rim, st.bottom ] ), ...out.shoring.map( band => band.top ) ];
 	const margin = Math.max( ...out.structures.map( st => st.width / 2 ), 0 );
 	out.box = { s0: - margin, s1: offset + margin, y0: Math.min( ...ys ), y1: Math.max( ...ys ) };
 	return out;

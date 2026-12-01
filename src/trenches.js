@@ -180,7 +180,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 		return {
 			title: `Profile · ${ entry.state.name }, ${ geom.path.length.toFixed( 1 ) } m of ${ shortPipe( entry.params ) }`,
 			where: 'From its first point (0+000, left) to its last, along the centreline.',
-			runs: [ { geom, params: entry.params, name: '' } ],
+			runs: [ { geom, params: entry.params, name: '', shoring: designOf( entry )?.shoring ?? null } ],
 		};
 
 	} } );

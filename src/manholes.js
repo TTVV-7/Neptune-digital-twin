@@ -710,7 +710,7 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 		const run = profileRun( { key: trench, params: trench.params }, { trenches: list.map( e => ( { key: e, params: e.params } ) ), structures } );
 		// A trench on its own, between no manholes: as the trench draws it.
 		if ( run.length === 1 && ! run[ 0 ].start && ! run[ 0 ].end ) return alone( trench );
-		const runs = run.map( r => ( { geom: geomOf( r.key ), params: r.key.params, reversed: r.reversed, start: r.start, end: r.end, name: run.length > 1 ? r.key.state.name : '' } ) );
+		const runs = run.map( r => ( { geom: geomOf( r.key ), params: r.key.params, reversed: r.reversed, start: r.start, end: r.end, name: run.length > 1 ? r.key.state.name : '', shoring: trenches.designOf( r.key )?.shoring ?? null } ) );
 		const length = runs.reduce( ( sum, r ) => sum + r.geom.path.length, 0 );
 		const names = [ runs[ 0 ].start?.label, ...runs.map( r => r.end?.label ) ].filter( Boolean );
 		return {

@@ -5,12 +5,13 @@
 // the crown; then the cut surface against numerical integration (a level trench with vertical
 // sides, sloped sides, benches), on grade with the cover along it, round a bend, trench boxes leg by
 // leg, the flags, and the pieces the terrain digs it in. The profile drawing (src/trench-profile.js): its lines are the levels' own
-// numbers, labelled, and a run through manholes.
+// numbers, labelled, a run through manholes, and the shoring as bands with its lowest member.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as T from '../src/trench-design.js';
 import { fitExaggeration, profileDrawing, profileRun } from '../src/trench-profile.js';
+import { trenchShoring } from '../src/trench-shoring.js';
 import { boxRun, boxStack } from '../src/box-run.js';
 import { CELL, cutProfile, normaliseExcavation } from '../src/excavation-design.js';
 
@@ -535,5 +536,53 @@ test( 'the run stops at a junction of three, and at an end not linked', () => {
 	assert.deepEqual( profileRun( trenches[ 0 ], { trenches: trenches.slice( 0, 2 ), structures } ).map( r => r.key ), [ 'a', 'b' ] );
 	// Linked to a manhole that isn't there: it stops.
 	assert.deepEqual( profileRun( trenches[ 0 ], { trenches: trenches.slice( 0, 2 ), structures: new Map() } ).map( r => r.key ), [ 'a' ] );
+
+} );
+
+test( 'profile: the shoring as bands, the lowest member over the pipe', () => {
+
+	const { params, geom } = geometry( { points: STRAIGHT, method: 'box', depthStart: 2.85, depthEnd: 2.85 }, 12 );
+	const shoring = trenchShoring( geom, params );
+	const boxes = shoring.legs.flatMap( leg => leg.bays );
+	const drawing = profileDrawing( [ { geom, params, shoring } ] );
+	// One band a box, from its floor to the top of its stack.
+	assert.equal( drawing.shoring.length, boxes.length );
+	for ( const [ k, band ] of drawing.shoring.entries() ) {
+
+		assert.ok( near( band.s0, boxes[ k ].s0, 1e-9 ) && near( band.s1, boxes[ k ].s1, 1e-9 ) );
+		assert.ok( near( band.bottom, boxes[ k ].floor, 1e-9 ) );
+		assert.ok( near( band.top - band.bottom, boxes[ k ].stack.reduce( ( sum, ft ) => sum + ft * 0.3048, 0 ), 1e-9 ) );
+
+	}
+
+	// The lowest spreaders: the floor and the plan's height over each box.
+	assert.equal( drawing.lowest.length, 1 );
+	assert.ok( drawing.lowest[ 0 ].clear );
+	for ( const [ k, [ s, y ] ] of drawing.lowest[ 0 ].points.entries() ) {
+
+		assert.ok( near( s, ( boxes[ k ].s0 + boxes[ k ].s1 ) / 2, 1e-9 ) );
+		assert.ok( near( y, T.floorAt( geom.levels, params, s ) + shoring.lowest.height, 1e-9 ) );
+
+	}
+
+	assert.equal( drawing.labels.find( l => l.id === 'shoring-0' ).text, 'trench boxes, spreaders 1.20 m up' );
+	// Drawn the other way: the boxes turned round.
+	const reversed = profileDrawing( [ { geom, params, shoring, reversed: true } ] );
+	const spans = list => list.map( pair => pair.map( s => Math.round( s * 1000 ) ) ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+	assert.deepEqual( spans( reversed.shoring.map( band => [ band.s0, band.s1 ] ) ), spans( drawing.shoring.map( band => [ 40 - band.s1, 40 - band.s0 ] ) ) );
+	// A 36 in RCP under hydraulic shores: the lowest cylinder can't clear it, said in red.
+	const rcp = geometry( { points: STRAIGHT, method: 'hydraulic', material: 'rcp', size: 36, soil: 'A', depthStart: 2.85, depthEnd: 2.85 }, 12 );
+	const short = profileDrawing( [ { ...rcp, shoring: trenchShoring( rcp.geom, rcp.params ) } ] );
+	assert.equal( short.lowest[ 0 ].clear, false );
+	assert.equal( short.labels.find( l => l.id === 'shoring-0' ).kind, 'shoring-short' );
+	// Sheet piles: one band a leg, standing 1 m out of the ground.
+	const piled = geometry( { points: STRAIGHT, method: 'sheet-piles', depthStart: 2.85, depthEnd: 2.85 }, 12 );
+	const walls = profileDrawing( [ { ...piled, shoring: trenchShoring( piled.geom, piled.params ) } ] );
+	assert.equal( walls.shoring.length, 1 );
+	assert.ok( near( walls.shoring[ 0 ].top, 13, 1e-9 ) );
+	// A run without shoring has neither.
+	const plain = profileDrawing( [ { geom, params } ] );
+	assert.deepEqual( [ plain.shoring, plain.lowest ], [ [], [] ] );
+	assert.ok( ! plain.labels.some( l => l.kind.startsWith( 'shoring' ) ) );
 
 } );
