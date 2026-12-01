@@ -1224,6 +1224,21 @@ test( 'manholes and linked trenches saved and reloaded the same; old layouts as 
 
 // --- trench shoring ---------------------------------------------------------------------------------
 
+// A picture of the shoring with the library closed and nothing selected, so the view is clear.
+async function shoringShot( name, view ) {
+
+	if ( ! SHOTS ) return;
+	await page.evaluate( () => {
+
+		window.twin.sidebar.deselect();
+		if ( window.twin.sidebar.isOpen() ) document.getElementById( 'library-toggle' ).click();
+
+	} );
+	await pose( ...view );
+	await shot( name );
+
+}
+
 // What a placed trench's shoring plan says it draws, and what was drawn: counts, mesh names, the
 // shoring's world box and the trench's width.
 function shoringOf( i ) {
@@ -1299,14 +1314,9 @@ test( 'each system is drawn along the trench, counted as planned, within its wal
 		// The ground's walls stand straight behind the shoring: dug to the floor just inside them.
 		const floor = await page.evaluate( ( [ x, z ] ) => window.twin.terrain.surfaceAt( x, z ), [ - 1500, north + system.width / 2 - 0.1 ] );
 		assert.ok( floor < - 1.5, `${ system.method }: ${ floor }` );
-		if ( SHOTS ) {
-
-			await pose( 1488, north, - 1, 90, - 8 );
-			await shot( `trench-${ system.method }` );
-			await pose( 1479, north + 4, 4, 105, - 28 );
-			await shot( `trench-${ system.method }-above` );
-
-		}
+		// Looking along it from inside, between two bays or shores, and from above at the side.
+		await shoringShot( `trench-${ system.method }`, [ 1486.6, north, - 1, 90, - 8 ] );
+		await shoringShot( `trench-${ system.method }-above`, [ 1479, north + 4, 4, 105, - 28 ] );
 
 	}
 
@@ -1348,12 +1358,7 @@ test( 'round a bend: boxes clear of each other, a corner post, corner piles, the
 	const box = await shoringOf( await place( { points: L, method: 'box', depthStart: 2.5, depthEnd: 2.5 }, 1500, 2000 ) );
 	const boxes = box.plan.members;
 	for ( let a = 0; a < boxes.length; a ++ ) for ( let b = a + 1; b < boxes.length; b ++ ) assert.ok( ! overlap( boxes[ a ], boxes[ b ] ), `boxes ${ a } and ${ b } overlap` );
-	if ( SHOTS ) {
-
-		await pose( 1505, 1980, 8, 45, - 35 );
-		await shot( 'trench-box-bend' );
-
-	}
+	await shoringShot( 'trench-box-bend', [ 1505, 1980, 8, 45, - 35 ] );
 
 	const rail = await shoringOf( await place( { points: L, method: 'slide-rail', depthStart: 2.85, depthEnd: 2.85 }, 1600, 2000 ) );
 	// A standard corner post at the bend and one in each corner of the two closed ends.
@@ -1365,22 +1370,12 @@ test( 'round a bend: boxes clear of each other, a corner post, corner piles, the
 	assert.ok( corner < - 2, String( corner ) );
 	// Outside it, the ground.
 	assert.ok( Math.abs( await page.evaluate( () => window.twin.terrain.surfaceAt( - ( 1615 + 1.2 ), 1990 - 1.2 ) ) ) < 0.05 );
-	if ( SHOTS ) {
-
-		await pose( 1620.5, 1986, 1.6, - 40, - 20 );
-		await shot( 'trench-slide-rail-bend' );
-
-	}
+	await shoringShot( 'trench-slide-rail-bend', [ 1620.5, 1986, 1.6, - 40, - 20 ] );
 
 	const sheets = await shoringOf( await place( { points: L, method: 'sheet-piles', depthStart: 3.85, depthEnd: 3.85 }, 1700, 2000 ) );
 	// A standard corner pile each side of the bend, two at each closed end.
 	assert.equal( sheets.plan.corners, 6 );
-	if ( SHOTS ) {
-
-		await pose( 1722, 1984, 5, - 45, - 40 );
-		await shot( 'trench-sheet-piles-bend' );
-
-	}
+	await shoringShot( 'trench-sheet-piles-bend', [ 1719, 1986, 3, - 45, - 35 ] );
 
 	assert.deepEqual( errors, [] );
 
