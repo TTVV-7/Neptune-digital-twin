@@ -11,7 +11,9 @@
 // Levels are metres above the project's site point (the editor's "up"); depths metres down from the
 // rim. A structure's frame: u across it (its width), v along it (its length), as a pit's.
 
-import { SAFE_DEPTH, normaliseExcavation } from './excavation-design.js';
+import { PANEL } from './box-run.js';
+import { SAFE_DEPTH, SYSTEMS, WALER_DEPTH, normaliseExcavation } from './excavation-design.js';
+import { BRACE, MANHOLE_BOX, SHEETING, SLIDE_RAIL } from './shoring-sizes.js';
 import { BEDDING, SWELL } from './trench-design.js';
 
 // Room round the structure to its pit's floor: what a crew needs to set and grout the sections.
@@ -38,7 +40,21 @@ export const TYPES = {
 // Dropdown names -> values, for the P panel.
 export const TYPE_OPTIONS = Object.fromEntries( Object.entries( TYPES ).map( ( [ type, t ] ) => [ t.label, type ] ) );
 export const RIM_BY = { 'the ground (follows it)': 'ground', 'a fixed level': 'level' };
-export const PIT_METHODS = { 'sloped (0 = vertical)': 'slope', 'stepped (benched)': 'bench' };
+// The pit's sides: sloped or stepped as an excavation's, or shored with a manhole box (a four-sided
+// trench shield), slide rail, sheet piles round a waler frame, or a hydraulic manhole brace
+// (manhole-shoring.js lays them out).
+export const PIT_METHODS = { 'sloped (0 = vertical)': 'slope', 'stepped (benched)': 'bench', 'manhole box': 'box', 'slide rail': 'slide-rail', 'sheet piles + waler frame': 'sheet-piles', 'hydraulic manhole brace': 'hydraulic' };
+export const PIT_SHORED = [ 'box', 'slide-rail', 'sheet-piles', 'hydraulic' ];
+// A slide rail pit's posts: corner posts where each side is one bay, else linear posts along the long
+// sides with end panels across the short ones (manhole-shoring.js).
+export const RAIL_POSTS = { 'as the size suits': 'auto', 'corner posts': 'corner', 'linear posts + end panels': 'linear' };
+
+// Whether its pit is shored rather than sloped or stepped.
+export function isShoredPit( params ) {
+
+	return PIT_SHORED.includes( params.method );
+
+}
 
 // What each key means when it's missing, for a type: saveManhole() leaves out keys at these values.
 export function defaultsFor( type ) {
@@ -57,6 +73,9 @@ export function defaultsFor( type ) {
 		slope: 1,
 		benchHeight: 0,
 		benchWidth: 0,
+		railPosts: 'auto',
+		// A brace's pit has four walls to sheet, so it comes sheeted.
+		sheeting: 'plywood',
 	};
 
 }
@@ -85,12 +104,14 @@ export function normaliseManhole( p = {} ) {
 		rimLevel: level( p.rimLevel ),
 		sump: round( clamp( p.sump, 0, 2, d.sump ), 3 ),
 		clearance: round( clamp( p.clearance, 0, 3, PIT_CLEARANCE ), 2 ),
-		method: p.method === 'bench' ? 'bench' : 'slope',
+		method: Object.values( PIT_METHODS ).includes( p.method ) ? p.method : 'slope',
 		soil: soil.soil,
 		slopeBy: soil.slopeBy,
 		slope: soil.slope,
 		benchHeight: soil.benchHeight,
 		benchWidth: soil.benchWidth,
+		railPosts: Object.values( RAIL_POSTS ).includes( p.railPosts ) ? p.railPosts : d.railPosts,
+		sheeting: Object.hasOwn( SHEETING, p.sheeting ) ? p.sheeting : d.sheeting,
 	};
 
 }
@@ -161,17 +182,69 @@ export function structureReach( params, heading, dir ) {
 
 }
 
+// How much each side of a shored pit its shoring's wall takes up, m, from the pit's cut line in to the
+// room round the structure: a manhole box's panel, a slide rail post, a sheet pile's inner flange and
+// the waler frame inside it, a brace's waler and its sheeting. 0 for a sloped or stepped pit.
+export function pitWall( params ) {
+
+	if ( params.method === 'box' ) return PANEL;
+	if ( params.method === 'slide-rail' ) return SLIDE_RAIL.post;
+	if ( params.method === 'sheet-piles' ) return SYSTEMS[ 'sheet-piles' ].inner + WALER_DEPTH;
+	if ( params.method === 'hydraulic' ) return BRACE.waler + ( SHEETING[ params.sheeting ] ?? 0 );
+	return 0;
+
+}
+
+// The room inside its shoring, [ across, along ] (m): the structure's outside and the clearance each
+// side (a round one's the square round it), a manhole box's rounded up to the sizes boxes come in
+// (MANHOLE_BOX: 6 ft and up in 2 ft steps).
+export function boxInside( params ) {
+
+	const { outside } = structureSize( params );
+	return outside.map( size => {
+
+		const room = size + 2 * params.clearance;
+		if ( params.method !== 'box' ) return round( room, 3 );
+		const steps = Math.max( 0, Math.ceil( ( room - MANHOLE_BOX.least ) / MANHOLE_BOX.step - 1e-6 ) );
+		return round( MANHOLE_BOX.least + steps * MANHOLE_BOX.step, 3 );
+
+	} );
+
+}
+
 // The pit it's set in, as an excavation's params (planExcavation): its floor the outside of the
 // structure and the clearance each side (a round one's the square round it), dug from the ground
-// to the pit's floor, its sides as the manhole's params say.
+// to the pit's floor, its sides as the manhole's params say. A shored pit is the room inside its
+// shoring and the shoring's wall each side, dug straight down (manhole-shoring.js lines it).
 export function manholePit( params, ground ) {
 
 	const { outside } = structureSize( params );
 	const { pitFloor } = manholeLevels( params, ground );
+	const depth = round( Math.max( 0.1, ground - pitFloor ), 3 );
+	if ( isShoredPit( params ) ) {
+
+		const inside = boxInside( params );
+		const wall = pitWall( params );
+		return {
+			width: round( inside[ 0 ] + 2 * wall, 3 ),
+			length: round( inside[ 1 ] + 2 * wall, 3 ),
+			depth,
+			outline: 'floor',
+			method: 'slope',
+			soil: params.soil,
+			slopeBy: 'custom',
+			slope: 0,
+			benchHeight: 0,
+			benchWidth: 0,
+			bracing: 'auto',
+		};
+
+	}
+
 	return {
 		width: round( outside[ 0 ] + 2 * params.clearance, 3 ),
 		length: round( outside[ 1 ] + 2 * params.clearance, 3 ),
-		depth: round( Math.max( 0.1, ground - pitFloor ), 3 ),
+		depth,
 		outline: 'floor',
 		method: params.method,
 		soil: params.soil,
@@ -181,6 +254,20 @@ export function manholePit( params, ground ) {
 		benchWidth: params.benchWidth,
 		bracing: 'auto',
 	};
+
+}
+
+// How far from its middle to its pit's floor edge along a plan direction ([ east, north ], a unit
+// vector on the site), for a structure facing `heading`: for a shored pit, the outside face of its
+// shoring, where a trench's shoring coming in stops (manhole-shoring.js junctionFace). A round
+// structure's pit is square, so it's the square's.
+export function pitReach( params, heading, dir ) {
+
+	const { width, length } = manholePit( params, 0 );
+	const r = heading * Math.PI / 180;
+	const u = Math.abs( dir[ 0 ] * Math.cos( r ) - dir[ 1 ] * Math.sin( r ) );
+	const v = Math.abs( dir[ 0 ] * Math.sin( r ) + dir[ 1 ] * Math.cos( r ) );
+	return Math.min( u > 1e-9 ? width / 2 / u : Infinity, v > 1e-9 ? length / 2 / v : Infinity );
 
 }
 
@@ -270,7 +357,7 @@ export function manholeFlags( params, levels, connections = [], { pitDepth = 0, 
 
 	}
 
-	if ( pitDepth > SAFE_DEPTH && vertical ) add( 'vertical', 'stop', `Its pit is ${ metres( pitDepth ) } deep with vertical sides: slope or bench them, or shore the pit, before anyone goes in (over 1.2 m).`, 'WorkSafeBC 20.81(1)' );
+	if ( pitDepth > SAFE_DEPTH && vertical && ! isShoredPit( params ) ) add( 'vertical', 'stop', `Its pit is ${ metres( pitDepth ) } deep with vertical sides: slope or bench them, or shore the pit, before anyone goes in (over 1.2 m).`, 'WorkSafeBC 20.81(1)' );
 	return flags;
 
 }
