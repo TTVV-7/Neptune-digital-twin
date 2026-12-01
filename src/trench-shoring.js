@@ -466,7 +466,9 @@ function planSlideRail( ctx, plan ) {
 		const depth = ctx.depth( bend.s );
 		const floor = ctx.floor( bend.s );
 		const stack = boxStackOf( depth );
-		members.push( { type: 'post', at: corner, yaw: ( yaw( before ) + yaw( after ) ) / 2 + ( Math.abs( yaw( before ) - yaw( after ) ) > Math.PI ? Math.PI : 0 ), y0: floor, y1: Math.max( ctx.ground( bend.s ) + POST_ABOVE, floor + stackHeight( stack ) + POST_OVER_PANELS ), kind: standard ? 'corner' : 'adjustable', side } );
+		// A standard corner post square to the first leg; an adjustable one turned half way, on its hinge.
+		const turned = ( yaw( before ) + yaw( after ) ) / 2 + ( Math.abs( yaw( before ) - yaw( after ) ) > Math.PI ? Math.PI : 0 );
+		members.push( { type: 'post', at: corner, yaw: standard ? yaw( before ) : turned, y0: floor, y1: Math.max( ctx.ground( bend.s ) + POST_ABOVE, floor + stackHeight( stack ) + POST_OVER_PANELS ), kind: standard ? 'corner' : 'adjustable', side } );
 		posts[ standard ? 'corner' : 'adjustable' ] ++;
 		// Filler panels on the outside wall from each leg's last post to the corner post.
 		const wall = wallLine( ctx, side, half, before.s1 - bend.setback, after.s0 + bend.setback );
@@ -572,7 +574,7 @@ function planSheetPiles( ctx, plan ) {
 		const count = Math.max( 1, Math.ceil( length( line ) / pitch - 1e-9 ) );
 		wallSheets.push( count );
 		sheets += count;
-		members.push( { type: 'sheets', line, side, y0: lowestFloor - toe, y1: top } );
+		members.push( { type: 'sheets', line, side, out: side, grounds: line.map( p => groundNear( ctx, p ) ), y0: lowestFloor - toe, y1: top } );
 		for ( const { bend, point } of turns ) {
 
 			if ( bend.deflection <= CORNER_TOLERANCE ) continue;
@@ -602,7 +604,7 @@ function planSheetPiles( ctx, plan ) {
 
 		if ( ctx.trim[ end ] > 0 ) continue;
 		endsClosed.push( end );
-		members.push( { type: 'sheets', line: [ at( leg, s, - half ), at( leg, s, half ) ], side: 0, y0: lowestFloor - toe, y1: top, end } );
+		members.push( { type: 'sheets', line: [ at( leg, s, - half ), at( leg, s, half ) ], side: 0, out: end === 'start' ? 1 : - 1, grounds: [ ctx.ground( s ), ctx.ground( s ) ], y0: lowestFloor - toe, y1: top, end } );
 		sheets += across;
 		for ( const side of [ - 1, 1 ] ) members.push( { type: 'corner-pile', at: at( leg, s, side * half ), y0: lowestFloor - toe, y1: top, kind: 'standard' } );
 		corners.standard += 2;

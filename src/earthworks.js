@@ -933,7 +933,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 	// Trench boxes, sheet piles... drawn in pits that have them (after the listeners above, so
 	// their rims are up to date).
-	setUpShoring( { scene, models, terrain, layers, kind: EXCAVATION, rimOf: entry => designs.get( entry )?.rim } );
+	const shoring = setUpShoring( { scene, models, terrain, layers, kind: EXCAVATION, rimOf: entry => designs.get( entry )?.rim } );
 	// Poly sheeting over piles and lining pits, after the designs are in step.
 	poly = setUpPoly( { scene, terrain, models, layers, designs, onUpdate, refresh: entry => panel.refresh( entry ), kinds: { pile: STOCKPILE, pit: EXCAVATION } } );
 	// The section view and quantities, after the shoring, which they show cut away.
@@ -963,6 +963,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		cutOf,
 		toast,
 		register: ( kind, maker ) => makers.set( kind, maker ),
+		// The ground's walls straight up behind a shored trench's shoring (shoring-ground.js).
+		shoreGround: shoring.ground,
 	} );
 	// Manholes, catch basins, vaults and handholes in their pits (manholes.js), which trench ends join.
 	const manholes = setUpManholes( {

@@ -348,6 +348,36 @@ export function nearestOnPath( path, u, v ) {
 
 }
 
+// As nearestOnPath, but with the outside of each bend square instead of round: each leg is a
+// rectangle `half` wide each side, run on past a bend by `reach` ( reach[ i ] past the start of leg
+// i, the end of leg i - 1 ), so the walls of slide rail or sheet piles meet at their corner post or
+// pile in ground that's dug. d past a rectangle's end is half and how far from its corner or end.
+// Used for those systems' cut.
+export function nearestSquare( path, u, v, reach, half ) {
+
+	const { legs } = path;
+	let best = null;
+	for ( let i = 0; i < legs.length; i ++ ) {
+
+		const leg = legs[ i ];
+		const du = u - leg.a[ 0 ], dv = v - leg.a[ 1 ];
+		const t = du * leg.dir[ 0 ] + dv * leg.dir[ 1 ];
+		const across = du * leg.dir[ 1 ] - dv * leg.dir[ 0 ];
+		const from = i > 0 ? - reach[ i ] : - Infinity, to = i < legs.length - 1 ? leg.length + reach[ i + 1 ] : Infinity;
+		const over = Math.max( 0, t - to, from - t );
+		const distance = over > 0 ? half + Math.hypot( over, Math.max( 0, Math.abs( across ) - half ) ) : Math.abs( across );
+		if ( ! best || distance < best.distance ) best = { i, t, across, distance };
+
+	}
+
+	const { i, t, across } = best;
+	const leg = legs[ i ];
+	const past = ( i === 0 && t < 0 ) ? - t : ( i === legs.length - 1 && t > leg.length ) ? t - leg.length : 0;
+	const at = Math.min( leg.length, Math.max( 0, t ) );
+	return { s: leg.s0 + at, d: past > 0 ? Math.abs( across ) : best.distance, side: across >= 0 ? 1 : - 1, past };
+
+}
+
 // The point s along the path, [ u, v ].
 export function pointAt( path, s ) {
 
@@ -496,6 +526,9 @@ export function trenchGeometry( params, ground, links = {} ) {
 		return profile;
 
 	};
+	// Slide rail and sheet piles turn a bend on a corner post or pile: the outside of the bend is dug
+	// square to it, each leg's line run on past the bend by its setback (bendsOf).
+	if ( params.method === 'slide-rail' || params.method === 'sheet-piles' ) geom.square = [ 0, ...bendsOf( path, geom.width ).map( bend => bend.setback ) ];
 	geom.pieces = [];
 	for ( let s0 = 0; s0 < path.length - 1e-9; s0 += PIECE ) geom.pieces.push( { s0, s1: Math.min( path.length, s0 + PIECE ) } );
 	if ( geom.pieces.length === 0 ) geom.pieces.push( { s0: 0, s1: path.length } );
@@ -538,7 +571,7 @@ export function trenchSurfaceAt( geom, u, v, cap = Infinity ) {
 
 function cutAt( geom, u, v, cap ) {
 
-	const { s, d, past } = nearestOnPath( geom.path, u, v );
+	const { s, d, past } = geom.square ? nearestSquare( geom.path, u, v, geom.square, geom.width / 2 ) : nearestOnPath( geom.path, u, v );
 	const full = geom.depthAt( s );
 	const D = Math.min( full, cap );
 	const profile = geom.profileAt( full );
