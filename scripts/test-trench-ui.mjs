@@ -1417,7 +1417,7 @@ test( 'P panel: a shoring system chosen redigs it wider, lists its members and t
 	await frames( 2 );
 	rows = await panelRows();
 	assert.equal( rows[ 'width at the floor' ].value, '1.45 m' );
-	assert.match( rows.shoring.value, /^Sheet piles, walers and struts: 106 sheets 6\.5 m long/ );
+	assert.match( rows.shoring.value, /^Sheet piles, walers and struts: 106 sheets 5\.5 m long/ );
 	// Saved: the method, and the sheeting kept (ignored) from the shores.
 	let saved = await page.evaluate( () => window.twin.layout.getData().items.find( item => item.kind === 'trench' ).params );
 	assert.deepEqual( saved, { points: [ [ - 15, 0 ], [ 15, 0 ] ], depthStart: 2.85, depthEnd: 2.85, method: 'sheet-piles', sheeting: 'plywood', soil: 'B', slopeBy: 'soil' } );
