@@ -389,13 +389,15 @@ function planSlideRail( ctx, plan ) {
 			if ( k === 0 && bend && bend.deflection <= RAIL_LINE ) continue;
 			const pathEnd = ( k === 0 && index === 0 && closed.start ) || ( k === n && index === last && closed.end );
 			const kind = pathEnd ? 'end' : 'line';
-			for ( const side of [ - 1, 1 ] ) addPost( leg, s, side, kind, y0, y1 );
+			// A corner post at a closed end stands in the corner, inside the cut.
+			const inset = pathEnd ? ( k === 0 ? 1 : - 1 ) * SLIDE_RAIL.postWide / 2 : 0;
+			for ( const side of [ - 1, 1 ] ) addPost( leg, s + inset, side, kind, y0, y1 );
 			if ( pathEnd ) {
 
-				// An end panel stack across, between the corner posts, flush with the end.
+				// An end panel stack across, between the corner posts, against the end's face.
 				const stack = beside[ 0 ].stack;
 				let y = y0;
-				const s1End = k === 0 ? s - 0.02 : s + 0.02;
+				const s1End = s;
 				for ( const ft of stack ) {
 
 					members.push( { type: 'panel', a: at( leg, s1End, - half + SLIDE_RAIL.post ), b: at( leg, s1End, half - SLIDE_RAIL.post ), side: 0, inward: k === 0 ? leg.dir : [ - leg.dir[ 0 ], - leg.dir[ 1 ] ], y0: y, y1: y + ft * FT, end: true } );

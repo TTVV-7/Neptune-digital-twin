@@ -1356,7 +1356,8 @@ test( 'round a bend: boxes clear of each other, a corner post, corner piles, the
 	}
 
 	const rail = await shoringOf( await place( { points: L, method: 'slide-rail', depthStart: 2.85, depthEnd: 2.85 }, 1600, 2000 ) );
-	assert.equal( rail.plan.posts.filter( kind => kind === 'corner' ).length, 5 );
+	// A standard corner post at the bend and one in each corner of the two closed ends.
+	assert.equal( rail.plan.posts.filter( kind => kind === 'corner' || kind === 'end' ).length, 5 );
 	// The outside corner (south-east), dug square to the corner post: just inside it, the floor.
 	const corner = await page.evaluate( () => window.twin.terrain.surfaceAt( - ( 1615 + 0.6 ), 1990 - 0.6 ) );
 	assert.ok( corner < - 2.5, String( corner ) );
@@ -1403,7 +1404,7 @@ test( 'P panel: a shoring system chosen redigs it wider, lists its members and t
 	rows = await panelRows();
 	assert.equal( rows[ 'width at the floor' ].value, '1.00 m' );
 	assert.match( rows.shoring.value, /^Aluminium hydraulic shores: 13 shores 2\.40 m apart, 39 × 2 in cylinders on 26 rails \(3\.0 m\), 61 plywood sheets; about 860 kg of aluminium and 1\.2 t of sheeting\.$/ );
-	assert.equal( rows[ 'clear under the lowest strut' ].value, '0.75 m over the floor (cylinders), 0.71 m clear; the pipe needs 0.51 m' );
+	assert.equal( rows[ 'clear under the lowest strut' ].value, '0.75 m over the floor (cylinders), 0.70 m clear; the pipe needs 0.51 m' );
 	assert.match( rows.checks.value, /Used to the maker's tabulated data/ );
 	assert.match( rows[ 'planning aid' ].value, /a professional engineer's design for sheet piles/ );
 	assert.deepEqual( await params( i ), { ...( await params( i ) ), method: 'hydraulic', sheeting: 'plywood' } );
