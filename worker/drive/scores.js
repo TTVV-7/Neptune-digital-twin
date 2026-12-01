@@ -69,7 +69,7 @@ export const VEHICLES = new Set( [ 'go-kart', ...LIBRARY_VEHICLES, ...WORKS_RIDE
 // loop!", two at most in a pass (×2), which is all the page scores. (Its other limits, three rolls
 // a pass, repeats worth less and height worth less, are the page's: a plane's barrel roll can't be
 // told from a car's here, the same trust as every car trick.)
-export const TRICK = /^(?:(\d{3,5}) Spin!|(?:Back|Front)flip(?:!| ×\d{1,3})|Barrel roll(?:!| ×\d{1,3})|(?:Outside loop|Loop)(?:!| ×2)|Wall bounce(?: ×\d{1,3})?|Big air \d{1,3}\.\d s)$/;
+export const TRICK = /^(?:(\d{3,5}) Spin!|(?:Back|Front)flip(?:!| ×\d{1,3})|Barrel roll(?:!| ×\d{1,3})|(?:Outside loop|Loop)(?:!| ×2)|Dash(?:!| ×2)|Wall bounce(?: ×\d{1,3})?|Big air \d{1,3}\.\d s)$/;
 const MAX_TRICKS = 120;
 // Kept: the log, and the day and week boards, for this long (ms). (The admin page's scores a day
 // come from the log, so go back this far: stats.js.)
