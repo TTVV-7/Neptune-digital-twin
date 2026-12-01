@@ -755,7 +755,9 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
   kept only as hashes, access an hour, refresh 30 days and replaced on use;
   `migrations/0018_build_mcp.sql`). Its tools find a site, make and read projects, search the
   library and sets (`build-catalog.json`, made by `npm run make-build-catalog` whenever the library
-  changes), place items, sets and rows, add flatten, laydown and stockpile areas, trenches
+  changes), place items, sets and rows, add flatten and laydown areas, stockpiles (`add_stockpile`,
+  covered in 6 mil poly with `poly: true` and `poly_colour`, `poly_weights`, `poly_roll`, stored as
+  the editor saves them; [earthworks.md](earthworks.md#poly-sheeting)), trenches
   (`add_trench`: a pipe or duct bank along points, by depths or levels, joined to manholes by their
   index) and manholes (`add_manhole`: a manhole, catch basin, vault or handhole in its pit;
   [earthworks.md](earthworks.md#manholes)) and markups
@@ -1004,3 +1006,9 @@ lane, a gravel pad for trucks", and open the editor link it gives you. It looks 
 above first (`view_site`, a satellite picture with a metre grid) to see where the lane, the
 buildings and the open ground are, and again afterwards to check what it placed; each look is one
 of the month's map views.
+
+Claude can cover a stockpile in 6 mil poly too: ask for "a 200 m³ sand pile under poly, held down
+with tires" and `add_stockpile` gets `poly: true`, `poly_weights: 'tires'` (and `poly_colour`:
+white, clear or black; `poly_roll`: 10x100, 20x100, 24x100, 32x100 or 40x100 ft). Its answer says
+roughly how much poly that takes. Lining a pit with poly is done in the editor (there's no
+excavation tool for Claude).

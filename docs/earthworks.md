@@ -359,6 +359,60 @@ A pile sits on whatever is under it: uneven ground, the floor of a pit, or anoth
 always holds the volume you gave it, so poured into a pit it rises less above the rim. Piles are
 solid: you can walk and drive over them, and things you place snap onto them.
 
+## Poly sheeting
+
+6 mil (0.15 mm) polyethylene, the plastic sheeting used to keep rain off a pile or to line a hole.
+It's a planning aid: how much to order and roughly how it's laid. Check the laps and the weights'
+spacing against the supplier's install guide and the site's erosion and sediment control plan.
+
+**On a stockpile**: tick **Poly cover (6 mil)** in the P panel's **Poly** section. The sheet is
+draped over the pile as it was poured (on uneven ground, in a pit or on another pile it follows the
+pile, not a perfect cone), with a 0.5 m skirt on the ground round its toe. Its seams, where one roll
+laps the next, are drawn as darker strips: along a ridge's length, east-west across a cone. Sandbags
+(or tires) sit along the skirt's edge and along the seams. Pour the pile again, move it or change its
+size and the sheet follows; hide stockpiles in the Show panel and it hides with them (or hide just the
+sheeting with its own **Poly sheeting** row).
+
+**In an excavation**: choose **Poly lining (6 mil)**: *none*, *the floor*, *the walls* or *floor and
+walls*.
+- *the floor* lines the floor (where the pit is within 5 cm of its full depth);
+- *the walls* lines the faces, sloped, stepped or vertical, and an anchor strip 1 m wide on the
+  ground past the top of the cut, weighted along its outer edge;
+- *floor and walls* lines all of it.
+A shored face (sheet piles, a trench box, slide rails, soldier piles) isn't lined: the shoring holds
+it. The readout says how much was left out. Shaped pits are lined the same way, edge by edge.
+
+Both have the same choices:
+- **poly colour**: *white* (the default), *clear* or *black*;
+- **held down with**: *sandbags* (the default) every 1.5 m along the edges and every 3 m along the
+  seams, or *tires* every 2 m along the edges and every 4 m along the seams (tool defaults);
+- **rolls**: 10, 20 (the default), 24, 32 or 40 ft wide, 100 ft long.
+
+How the numbers are worked out (`src/poly-sheet.js`):
+- **The area**: on a pile, the draped sheet's own area (its triangles summed, so a steep pile has
+  more than its footprint) plus the skirt. In a pit, the floor's area, each lined face's area times
+  its slope (√(1 + s²) for a slope of s : 1, (rise + bench) / rise for steps, 1 for a vertical face),
+  and the anchor strip (the top of the lined faces times 1 m).
+- **The rolls**: rolls laid side by side lap the last by 0.3 m (12 in, as in Washington State
+  Department of Ecology BMP C123, Plastic Covering), so each covers its width less the lap:
+  rolls = ⌈ area × width / (width − 0.3) / (width × length) ⌉. A 20 × 100 ft roll is
+  6.096 × 30.48 m = 185.8 m².
+- **The weights**: the edge's length and the seams' length over their spacing.
+
+The P panel says, for example, *Poly: 75 m² of 6 mil poly, 1 roll (20 × 100 ft), 21 sandbags* for
+a 50 m³ gravel cone, and for a 10 × 10 × 2 m pit by its floor, sloped 1 : 1 and lined floor and
+walls, *floor 100 m², walls 136 m², anchor 56 m²: 292 m² of 6 mil poly, 2 rolls (20 × 100 ft)* and
+the sandbags along the anchor strip and the seams.
+
+Saving: the poly settings are saved only while poly is on, and only those you've changed from the
+defaults (a covered pile saves `poly: true`; a lined pit `poly: 'floor' | 'walls' | 'both'`; then
+`polyColour`, `polyWeights`, `polyRoll` if not white, sandbags, 20 × 100). Piles and pits without
+poly save exactly as before.
+
+From Claude (`add_stockpile`): `poly: true`, with `poly_colour`, `poly_weights` and `poly_roll`; see
+[build.md](build.md#connecting-claude). There's no excavation tool for Claude (trenches and manholes
+dig their own pits), so pits are lined in the editor.
+
 ## Trenches
 
 A trench for a pipe or a duct bank, drawn along a path and dug on grade between the inverts at its
