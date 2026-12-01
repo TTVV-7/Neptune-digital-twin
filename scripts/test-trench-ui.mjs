@@ -1420,9 +1420,9 @@ test( 'P panel: a shoring system chosen redigs it wider, lists its members and t
 	rows = await panelRows();
 	assert.equal( rows[ 'width at the floor' ].value, '1.45 m' );
 	assert.match( rows.shoring.value, /^Sheet piles, walers and struts: 106 sheets 5\.5 m long/ );
-	// Saved: the method, and the sheeting kept (ignored) from the shores.
+	// Saved: the method; the shores' sheeting isn't, as sheet piles don't take it.
 	let saved = await page.evaluate( () => window.twin.layout.getData().items.find( item => item.kind === 'trench' ).params );
-	assert.deepEqual( saved, { points: [ [ - 15, 0 ], [ 15, 0 ] ], depthStart: 2.85, depthEnd: 2.85, method: 'sheet-piles', sheeting: 'plywood', soil: 'B', slopeBy: 'soil' } );
+	assert.deepEqual( saved, { points: [ [ - 15, 0 ], [ 15, 0 ] ], depthStart: 2.85, depthEnd: 2.85, method: 'sheet-piles', soil: 'B', slopeBy: 'soil' } );
 	await setRow( 'sides', 'aluminium hydraulic shores' );
 	await setRow( 'sheeting behind the rails', 'none' );
 	saved = await page.evaluate( () => window.twin.layout.getData().items.find( item => item.kind === 'trench' ).params );
@@ -1574,9 +1574,9 @@ test( 'P panel: a manhole\'s pit shored, its members listed, saved only what it 
 	assert.ok( rows[ 'sheeting behind the walers' ].shown );
 	assert.equal( rows[ 'sheeting behind the walers' ].value, 'plywood (28.6 mm)' );
 	assert.match( rows.shoring.value, /^Hydraulic manhole brace: 3 frames of aluminium walers/ );
-	// Saved: the method, and the posts kept (ignored) from the slide rail.
+	// Saved: the method; the slide rail's posts aren't, as a brace doesn't take them.
 	const saved = await page.evaluate( () => window.twin.layout.getData().items.find( item => item.kind === 'manhole' ).params );
-	assert.deepEqual( saved, { type: 'manhole', label: 'MH1', method: 'hydraulic', soil: 'A', slopeBy: 'soil', railPosts: 'linear' } );
+	assert.deepEqual( saved, { type: 'manhole', label: 'MH1', method: 'hydraulic', soil: 'A', slopeBy: 'soil' } );
 	assert.deepEqual( errors, [] );
 
 } );
