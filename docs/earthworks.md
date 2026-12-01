@@ -556,7 +556,12 @@ that joins exactly two trenches, chainage running on, each structure drawn from 
 bottom of its base with *MH2 RIM 12.00 / INV 9.60* over it, and a pipe coming in higher labelled
 *IN 9.90 (drop 0.30)*. It stops at a junction of three or more, or at an end with no manhole. The
 card follows the trench (and its manholes) while it's open; Esc or ✕ closes it. There's no 3D
-cut-away: the profile runs along a bent path.
+cut-away: the profile runs along a bent path. A shored trench's shoring is drawn on it too: each
+box or slide rail bay outlined from its floor to the top of its stack, each hydraulic shore as its
+rails, a sheet-piled leg's walls as one band standing 1 m out of the ground, and the lowest
+spreader, cylinder or strut dashed over the pipe, labelled once a run (*trench boxes, spreaders 1.20
+m up*), in red where the pipe doesn't fit under it (*hydraulic shores, cylinders 1.20 m up (too
+low)*).
 
 ## Manholes
 
@@ -770,8 +775,8 @@ in the ground it stood on.
   round one in a square pit). It's a layout from typical sizes, not a design: no loads, no member
   checks; a hydraulic brace is a layout aid only, and one cut for a trench coming in is outside
   makers' tables. Where a trench comes in, the opening or cut-out is drawn square in the wall; a
-  manhole box's cut-out is drawn rectangular (makers' have an arched head). The trench profile
-  doesn't yet show the shoring.
+  manhole box's cut-out is drawn rectangular (makers' have an arched head). The profile shows a
+  trench's shoring, not a manhole pit's.
 
 ## For developers: digging from code
 
