@@ -490,3 +490,64 @@ export function strutPipe( parts, a, b, radius = 0.162 ) {
 	for ( const end of [ a, b ] ) parts.box( PAINT.strut, [ 2.6 * radius, 2.6 * radius, 0.03 ], [ end.x, end.y - 1.3 * radius, end.z ], yaw );
 
 }
+
+// --- manhole pits ------------------------------------------------------------------------------------
+
+// One side panel of a manhole box from a to b along the pit's wall (its middle line, PANEL / 2 in
+// from the cut line), its foot at y0 and `height` tall, `inward` into the pit: the plate, ribs down
+// its outer face, a channel along its top and a lifting eye near each end, as a trench box's panels
+// (trenchPanel). cuts: [ { from, to, top } ], pipe cut-outs from its foot up to `top`, `from` and `to`
+// along it from a: the plate is left out there, and a steel collar frames the opening.
+export function manholeBoxPanel( parts, { a, b, inward, y0, height, cuts = [] } ) {
+
+	const length = a.distanceTo( b );
+	const dir = b.clone().sub( a ).normalize();
+	const at = ( t, d, y ) => a.clone().addScaledVector( dir, t ).addScaledVector( inward, d ).setY( y );
+	// The plate, from t0 to t1 between the heights y0 and y1 above its foot.
+	const plate = ( t0, t1, h0, h1, paint = PAINT.box, d = 0, thick = PANEL ) => {
+
+		if ( t1 - t0 < 1e-3 || h1 - h0 < 1e-3 ) return;
+		parts.beam( paint, at( t0, d, y0 + ( h0 + h1 ) / 2 ), at( t1, d, y0 + ( h0 + h1 ) / 2 ), inward, thick, h1 - h0 );
+
+	};
+	const sorted = [ ...cuts ].sort( ( p, q ) => p.from - q.from );
+	let t = 0;
+	for ( const cut of sorted ) {
+
+		plate( t, cut.from, 0, height );
+		plate( cut.from, cut.to, cut.top, height );
+		// The collar round the cut-out: its sides and head, on the inner face.
+		for ( const edge of [ cut.from, cut.to ] ) plate( edge - 0.04, edge + 0.04, 0, cut.top + 0.08, PAINT.boxTrim, - 0.0, PANEL + 0.03 );
+		plate( cut.from - 0.04, cut.to + 0.04, cut.top, cut.top + 0.08, PAINT.boxTrim, 0, PANEL + 0.03 );
+		t = cut.to;
+
+	}
+
+	plate( t, length, 0, height );
+	// Ribs down the outer face, short over a cut-out.
+	const ribs = Math.max( 2, Math.round( length / 0.6 ) );
+	for ( let i = 0; i <= ribs; i ++ ) {
+
+		const r = 0.05 + i * ( length - 0.1 ) / ribs;
+		const cut = sorted.find( c => r > c.from - 0.04 && r < c.to + 0.04 );
+		plate( r - 0.035, r + 0.035, cut ? cut.top + 0.08 : 0.03, height - 0.03, PAINT.boxTrim, - ( PANEL / 2 + 0.015 ), 0.03 );
+
+	}
+
+	plate( 0, length, height - 0.06, height, PAINT.boxTrim, 0, PANEL + 0.03 );
+	for ( const r of [ Math.min( 0.6, length / 4 ), length - Math.min( 0.6, length / 4 ) ] ) {
+
+		const p = at( r, 0, y0 + height );
+		parts.add( PAINT.boxTrim, LUG.clone().rotateY( Math.atan2( dir.x, dir.z ) ).translate( p.x, p.y + 0.06, p.z ) );
+
+	}
+
+}
+
+// An aluminium waler of a hydraulic manhole brace from a to b against the wall (or its sheeting),
+// 0.1 m deep and 0.2 m high, centred at their level.
+export function braceWaler( parts, a, b, inward ) {
+
+	parts.beam( PAINT.aluminium, a.clone().addScaledVector( inward, 0.05 ), b.clone().addScaledVector( inward, 0.05 ), inward, 0.1, 0.2 );
+
+}

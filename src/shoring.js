@@ -1496,14 +1496,17 @@ export function setUpShoring( { scene, models, terrain, layers, kind, rimOf } ) 
 		shapeSides( visible.filter( ( [ entry ] ) => ! entry.params.points ) );
 
 	};
-	const shapeSides = list => ground.set( list.map( ( [ entry, { group, plan, stage } ] ) => {
+	// Other kinds' shored pits (a manhole's: manholes.js), after the excavations': each source gives
+	// pits as ground.set takes them.
+	const sources = [];
+	const shapeSides = list => ground.set( [ ...list.map( ( [ entry, { group, plan, stage } ] ) => {
 
 		const design = planExcavation( entry.params );
 		const geom = geometryAtStage( design.geom, design.plan, stage ?? design.stage );
 		const { east, north, heading } = entry.state;
 		return { east, north, heading, rim: group.position.y, sides: geom.sides.map( side => groundSide( geom, plan, side ) ) };
 
-	} ) );
+	} ), ...sources.flatMap( source => source() ) ] );
 
 	models.addEventListener( 'add', ( { entry } ) => {
 
@@ -1552,7 +1555,18 @@ export function setUpShoring( { scene, models, terrain, layers, kind, rimOf } ) 
 		},
 	} );
 
-	const api = { root, shown, planShoring, ground };
+	const api = {
+		root, shown, planShoring, ground,
+		// Another kind's shored pits for the ground's walls: fn() gives them as ground.set takes them.
+		addGroundSource( fn ) {
+
+			sources.push( fn );
+			shapeGround();
+
+		},
+		// Its pits changed: the ground's walls again.
+		reshape: () => shapeGround(),
+	};
 	if ( window.twin ) window.twin.shoring = api;
 	return api;
 

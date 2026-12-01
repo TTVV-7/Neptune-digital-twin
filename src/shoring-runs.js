@@ -1,9 +1,9 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
 import { FT } from './box-run.js';
-import { PAINT, SHEET, hydraulicShore, rollerStrut, sheetWall, sheetingPanel, slideRailPanel, slideRailPost, strutPipe, trenchBox, walerRun } from './shoring-models.js';
+import { PAINT, SHEET, braceWaler, hydraulicCylinder, hydraulicShore, manholeBoxPanel, rollerStrut, sheetWall, sheetingPanel, slideRailPanel, slideRailPost, strutPipe, trenchBox, walerRun } from './shoring-models.js';
 
-// A trench's shoring plan (trench-shoring.js) built into shoring-models.js's Parts: every member at
-// its size, where the plan puts it. The trench's frame maps to the frame being built in with `frame`
+// A trench's shoring plan (trench-shoring.js), or a manhole pit's (manhole-shoring.js), built into
+// shoring-models.js's Parts: every member at its size, where the plan puts it. The trench's frame maps to the frame being built in with `frame`
 // ({ x( u, v ), z( u, v ), y( level ) }: trenches.js builds in its content's frame, x = u, z = -v,
 // y from the item's height). What's drawn is counted for the tests.
 
@@ -18,11 +18,20 @@ export const SHORING_NAMES = new Map( [
 	[ PAINT.strut, 'struts' ],
 ] );
 
-// Builds `plan`'s members into `parts`: { system, boxes, shores, posts, panels, sheets, struts }, how
-// many of each (boxes: box and stacker units, as trenches.js always counted them).
+// A manhole's meshes are named as the P panel calls its systems: a box's panels 'manhole box', a
+// brace's walers, cylinders and rails 'hydraulic brace'.
+export const MANHOLE_NAMES = new Map( [
+	...SHORING_NAMES,
+	[ PAINT.box, 'manhole box' ], [ PAINT.boxTrim, 'manhole box' ],
+	[ PAINT.aluminium, 'hydraulic brace' ], [ PAINT.cylinder, 'hydraulic brace' ], [ PAINT.rod, 'hydraulic brace' ],
+] );
+
+// Builds `plan`'s members into `parts`: { system, boxes, shores, posts, panels, sheets, struts,
+// frames }, how many of each (boxes: box and stacker units, as trenches.js always counted them; a
+// manhole box's panels; frames: a brace's walers).
 export function buildTrenchShoring( parts, plan, frame ) {
 
-	const counts = { system: plan.system, boxes: 0, shores: 0, posts: 0, panels: 0, sheets: 0, struts: 0 };
+	const counts = { system: plan.system, boxes: 0, shores: 0, posts: 0, panels: 0, sheets: 0, struts: 0, frames: 0 };
 	const point = ( [ u, v ], level ) => new Vector3( frame.x( u, v ), frame.y( level ), frame.z( u, v ) );
 	// A level direction in the trench's frame, in the frame being built in.
 	const direction = ( [ du, dv ] ) => new Vector3( frame.x( du, dv ) - frame.x( 0, 0 ), 0, frame.z( du, dv ) - frame.z( 0, 0 ) ).normalize();
@@ -66,7 +75,9 @@ export function buildTrenchShoring( parts, plan, frame ) {
 		} else if ( m.type === 'post' ) {
 
 			const at = point( m.at, m.y0 );
-			slideRailPost( parts, { x: at.x, z: at.z, y0: at.y, height: m.y1 - m.y0, yaw: turn( m.yaw ) } );
+			// A pit's corner post is 0.3 m square.
+			if ( m.square ) parts.box( PAINT.railPost, [ 0.3, m.y1 - m.y0, 0.3 ], [ at.x, at.y, at.z ] );
+			else slideRailPost( parts, { x: at.x, z: at.z, y0: at.y, height: m.y1 - m.y0, yaw: turn( m.yaw ) } );
 			counts.posts ++;
 
 		} else if ( m.type === 'panel' ) {
@@ -98,6 +109,30 @@ export function buildTrenchShoring( parts, plan, frame ) {
 
 			const at = point( m.at, m.y0 );
 			parts.box( PAINT.pile, [ 0.3, m.y1 - m.y0, 0.3 ], [ at.x, at.y, at.z ] );
+
+		} else if ( m.type === 'box-panel' ) {
+
+			manholeBoxPanel( parts, { a: point( m.a, m.y0 ), b: point( m.b, m.y0 ), inward: direction( m.inward ), y0: frame.y( m.y0 ), height: m.height, cuts: m.cuts } );
+			counts.boxes ++;
+
+		} else if ( m.type === 'box-pin' ) {
+
+			const at = point( m.at, m.y0 );
+			parts.box( PAINT.boxTrim, [ 0.15, m.y1 - m.y0, 0.15 ], [ at.x, at.y, at.z ] );
+
+		} else if ( m.type === 'brace-waler' ) {
+
+			braceWaler( parts, point( m.a, m.y ), point( m.b, m.y ), direction( m.inward ) );
+			counts.frames ++;
+
+		} else if ( m.type === 'cylinder' ) {
+
+			hydraulicCylinder( parts, point( m.a, m.y ), point( m.b, m.y ) );
+
+		} else if ( m.type === 'brace-rail' ) {
+
+			const at = point( m.at, m.y0 );
+			parts.box( PAINT.aluminium, [ 0.09, m.y1 - m.y0, 0.09 ], [ at.x, at.y, at.z ] );
 
 		}
 

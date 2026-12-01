@@ -980,6 +980,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		register: ( kind, maker ) => makers.set( kind, maker ),
 		trenches,
 		toast,
+		// The ground's walls straight up behind a shored pit's shoring (shoring.js addGroundSource).
+		shoreGround: shoring,
 	} );
 
 	// For tests and for other features (the excavator) to build on.

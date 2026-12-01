@@ -509,9 +509,15 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 				const { legs } = design.geom.path;
 				design.geom.trim = { start: ends.start?.reach( onSite( legs[ 0 ].dir ) ) ?? 0, end: ends.end?.reach( onSite( legs[ legs.length - 1 ].dir ) ) ?? 0 };
 				design.links = ends;
-				// The shoring along it (trench-shoring.js), stopping at a joined manhole's shoring where
-				// design.faces says (manholes.js sets it; none until then).
-				design.shoring = trenchShoring( design.geom, params, design.faces ?? {} );
+				// Where its shoring stops at each joined manhole: that pit's shoring's outside face, or its
+				// floor's edge where the pit is sloped (manhole-shoring.js junctionFace), along the way the
+				// trench leaves it.
+				const away = { start: onSite( legs[ 0 ].dir ), end: onSite( legs[ legs.length - 1 ].dir.map( d => - d ) ) };
+				design.faces = {};
+				for ( const end of [ 'start', 'end' ] ) if ( ends[ end ]?.junction ) design.faces[ end ] = ends[ end ].junction( away[ end ] );
+				design.geom.faces = { start: design.faces.start?.face ?? 0, end: design.faces.end?.face ?? 0 };
+				// The shoring along it (trench-shoring.js), stopping there.
+				design.shoring = trenchShoring( design.geom, params, design.faces );
 				design.parts.length = design.geom.pieces.length;
 				design.geom.pieces.forEach( ( piece, i ) => {
 
@@ -608,7 +614,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 		const { params, state } = entry;
 		content.position.y = 0;
 		const step = v => Math.round( v / FIT_STEP );
-		const key = JSON.stringify( [ step( state.up ), step( geom.levels.invertStart ), step( geom.levels.invertEnd ), step( geom.trim?.start ?? 0 ), step( geom.trim?.end ?? 0 ), design.groundKey, saveTrench( params ) ] );
+		const key = JSON.stringify( [ step( state.up ), step( geom.levels.invertStart ), step( geom.levels.invertEnd ), step( geom.trim?.start ?? 0 ), step( geom.trim?.end ?? 0 ), design.groundKey, saveTrench( params ), design.shoring?.ends ?? null ] );
 		if ( content.userData.trenchKey === key ) return;
 		content.userData.trenchKey = key;
 		for ( const old of content.children.filter( child => child.name === 'Trench pipe and lines' || child.name === 'Trench cap' ) ) {
