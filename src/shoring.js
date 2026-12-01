@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { headingToYaw } from './geo.js';
 import { FT, H_PILE, PAINT, PANEL, Parts, SHEET, hPile, hydraulicCylinder, sheetWall, trenchBox, trenchBoxWeight } from './shoring-models.js';
 import { CORNER_REACH, shoreTheGround } from './shoring-ground.js';
-import { COVERED, NO_SUPPORT, SYSTEMS, WALER_DEPTH, geometryAtStage, normaliseExcavation, normalizeSupport, pitFrame, pitToEnu, planExcavation } from './excavation-design.js';
+import { COVERED, NO_SUPPORT, SYSTEMS, WALER_DEPTH, edgeSheets, geometryAtStage, normaliseExcavation, normalizeSupport, pitFrame, pitToEnu, planExcavation } from './excavation-design.js';
 import { BASE_BOX, MAX_SPREAD, STACKER, boxRun, boxStack } from './box-run.js';
 
 // Shoring for excavations: trench boxes, slide rail and hydraulic shores, which shore a trench or
@@ -1095,7 +1095,8 @@ function buildEdgeWalls( parts, geom, bp, walls ) {
 	const loop = [];
 	for ( const wall of sheets ) {
 
-		const n = Math.max( 2, Math.round( wall.length / SHEET.width ) );
+		// As many as the quantities count (a corner pile stands in for half a sheet at its end).
+		const n = edgeSheets( wall.edge, bp.corners, geom.edges.length );
 		const b = wall.length / n;
 		const line = [];
 		for ( let k = 0; k < n; k ++ ) {

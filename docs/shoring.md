@@ -205,8 +205,11 @@ are tool defaults, from suppliers' details and common practice, not a design:
   line, so they meet on the corner's bisector) and cut square where a slope comes down beside them;
   their length is the long point's, along the wall's face, as a mitred waler is ordered.
 - **Quantities** cover the whole outline, edge by edge, a pile two walls share counted once and
-  corner piles on their own. A square drawn by its points has the rectangle's sheets, pile lengths,
-  struts, corner braces and waler metres.
+  corner piles on their own. An edge's sheets are its length over 0.6 m less half a sheet at each
+  end with a corner pile, since the corner pile stands in for that much of the sheet there (a 20 m
+  edge between two corner piles is 32 sheets and the two corner piles, not 33). A square drawn by
+  its points has the rectangle's pile lengths, struts, corner braces and waler metres, and its
+  sheets within one an edge (the rectangle's are counted without corner piles).
 - **The ground** is straightened behind each shored edge as for a rectangle (below), from a texture
   of the shaped pits' points: up to 16 shaped pits and 256 points at once.
 - **Dig stages** go as a rectangle's, except that with rakers a shaped pit is dug flat to each

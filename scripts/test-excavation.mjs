@@ -1159,8 +1159,17 @@ test( 'points save and load; shored, or cut edge by edge', () => {
 	// Edges only for a shaped pit cut edge by edge.
 	assert.equal( X.normaliseExcavation( { ...sides, method: 'slope' } ).edges, null );
 	assert.equal( X.normaliseExcavation( { width: 12, length: 9, method: 'sides', edges: [ 'bench' ] } ).edges, null );
-	// Hydraulic shores are a rail pair across a trench: a shaped pit gets trench boxes.
-	assert.equal( X.normaliseExcavation( { method: 'shore', support: 'hydraulic', points } ).support, 'trench-box' );
+	// Hydraulic shores are a rail pair across a trench: a shaped pit is drawn with trench boxes, and
+	// the checks say so, but it keeps (and saves) the system it was given.
+	const hydraulic = X.normaliseExcavation( { method: 'shore', support: 'hydraulic', depth: 3, points } );
+	assert.equal( hydraulic.support, 'hydraulic' );
+	assert.equal( X.saveExcavation( hydraulic ).support, 'hydraulic' );
+	const drawnAs = X.planExcavation( hydraulic );
+	assert.equal( drawnAs.geom.system, 'trench-box' );
+	assert.ok( drawnAs.geom.edges.every( e => e.system === 'trench-box' ) );
+	assert.match( drawnAs.flags.find( f => f.id === 'hydraulic-shaped' ).text, /trench boxes are drawn instead/ );
+	assert.ok( ! X.planExcavation( { method: 'shore', support: 'trench-box', depth: 3, points } ).flags.some( f => f.id === 'hydraulic-shaped' ) );
+	assert.deepEqual( X.methodPatch( 'sides', hydraulic ).edges, points.map( () => 'trench-box' ) );
 	assert.equal( X.normaliseExcavation( { method: 'shore', support: 'hydraulic', width: 3, length: 9 } ).support, 'hydraulic' );
 
 	// Benched stays benched.
@@ -1527,6 +1536,10 @@ test( 'a shaped pit\'s quantities cover the whole outline', () => {
 	assert.equal( quantities.walls.length, 5 );
 	assert.equal( quantities.piles[ 'sheet-piles' ], quantities.walls.reduce( ( sum, w ) => sum + w.sheets, 0 ) );
 	assert.equal( quantities.cornerPiles.standard + quantities.cornerPiles.fabricated, 5 );
+	// Each edge's sheets less half a sheet at each corner pile: the 20 m edge is 32 sheets, not 33,
+	// with a corner pile at each end.
+	assert.equal( quantities.walls.find( w => w.n === 1 ).sheets, 32 );
+	assert.deepEqual( quantities.walls.map( w => w.sheets ), design.geom.edges.map( e => Math.round( ( e.length - 0.6 ) / 0.6 ) ) );
 	assert.ok( Math.abs( quantities.wallArea - 3 * quantities.walls.reduce( ( sum, w ) => sum + w.length, 0 ) ) < 1e-6 );
 	assert.equal( quantities.zones.shored.length, 5 );
 	// Mixed systems on one pit: each counted on its own, the corners between them junctions.

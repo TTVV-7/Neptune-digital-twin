@@ -172,7 +172,8 @@ them is refused. **Rectangle** goes back to width and length.
 #### Shoring a shaped pit
 
 Set **sides** to *shored* and pick a **system** (every one but hydraulic shores, which are a rail
-pair across a trench; a saved shaped pit given them gets trench boxes), or to *per side*: the points
+pair across a trench; a saved shaped pit given them is drawn with trench boxes, keeps hydraulic
+shores in what's saved, and the checks say *trench boxes are drawn instead*), or to *per side*: the points
 table then has a row under each point choosing how the edge from it (E1 from point 1 to point 2...)
 is cut: sloped, stepped, any wall, slide rail or a trench box. A point added mid-edge keeps the
 edge's way for both halves; a point taken out joins its two edges, keeping the one before's way.

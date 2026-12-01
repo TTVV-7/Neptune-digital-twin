@@ -343,15 +343,22 @@ export function normaliseExcavation( p = {} ) {
 	};
 	if ( out.points ) {
 
-		// Hydraulic shores are a rail pair across a trench: a shaped pit has no trench to put them
-		// across, so one given them (only by editing a saved layout) gets trench boxes.
-		if ( out.support === 'hydraulic' ) out.support = 'trench-box';
 		// Cut edge by edge: one way for each edge, padded with sloped ones or cut short to the points.
 		if ( out.method === 'sides' ) out.edges = out.points.map( ( _, i ) => EDGE_VALUES.includes( p.edges?.[ i ] ) ? p.edges[ i ] : 'slope' );
 
 	}
 
 	return { ...out, ...normalisePoly( p, 'pit' ) };
+
+}
+
+// The system a shaped pit shored all round is drawn with. Hydraulic shores are a rail pair across a
+// trench: a shaped pit has no trench to put them across, so one given them (only by editing a saved
+// layout, or a rectangle given points) is drawn with trench boxes, and the checks say so. Its
+// `support` stays as it was saved, so it saves again the same.
+function shapedSystem( support ) {
+
+	return support === 'hydraulic' ? 'trench-box' : support;
 
 }
 
@@ -401,7 +408,7 @@ export function methodPatch( method, params ) {
 	if ( params.points ) {
 
 		const p = normaliseExcavation( params );
-		const way = p.method === 'shore' ? p.support : p.method === 'bench' ? 'bench' : 'slope';
+		const way = p.method === 'shore' ? shapedSystem( p.support ) : p.method === 'bench' ? 'bench' : 'slope';
 		return { method, edges: p.points.map( () => way ) };
 
 	}
@@ -593,7 +600,7 @@ function polygonGeometry( params, shift = 0, traceFloor = true ) {
 	const top = largest( topLoops ) ?? points;
 	const floor = largest( floorLoops );
 	const box = loopsBounds( [ top ] );
-	const system = params.method === 'shore' ? params.support : null;
+	const system = params.method === 'shore' ? shapedSystem( params.support ) : null;
 	const geom = { polygon: true, depth, outline, points, offset, top, floor, topLoops, floorLoops, profile, hw: ( box.maxX - box.minX ) / 2, hl: ( box.maxY - box.minY ) / 2, sides: [], trench: system !== null && SYSTEMS[ system ]?.kind === 'trench', system };
 	if ( edges ) Object.assign( geom, { edges, mixed } );
 	return geom;
@@ -618,7 +625,7 @@ function polygonEdges( params, points ) {
 		const dir = [ ( b[ 0 ] - a[ 0 ] ) / length, ( b[ 1 ] - a[ 1 ] ) / length ];
 		// Anticlockwise, the inside is to the left of each edge.
 		const inward = [ - turn * dir[ 1 ], turn * dir[ 0 ] ];
-		const choice = params.method === 'shore' ? params.support : params.edges[ i ];
+		const choice = params.method === 'shore' ? shapedSystem( params.support ) : params.edges[ i ];
 		const edge = { n: i + 1, a, b, length, dir, inward, angleA: interiorAngle( points, i ), angleB: interiorAngle( points, i + 1 ), method: 'slope', system: null, profile: 'slope', slope, rise: 0, steps: 0, benchWidth: 0, run: 0, offset: 0 };
 		const kind = SYSTEMS[ choice ]?.kind;
 		if ( kind === 'wall' || kind === 'trench' ) Object.assign( edge, { method: kind, system: choice, profile: 'vertical' } );
@@ -2108,6 +2115,17 @@ function addEdgeTiebacks( params, geom, plan, edge ) {
 
 }
 
+// How many sheets a sheet-piled edge of a shaped pit takes: its length over the sheets' width, less
+// half a sheet's width at each end with a corner pile (plan.corners), which stands in for part of
+// the sheet there. Two at least.
+export function edgeSheets( edge, corners, count ) {
+
+	const pitch = SYSTEMS[ 'sheet-piles' ].pitch;
+	const ends = [ edge.n, edge.n % count + 1 ].filter( n => corners.some( c => c.n === n && c.kind === 'corner-pile' ) ).length;
+	return Math.max( 2, Math.round( ( edge.length - ends * pitch / 2 ) / pitch ) );
+
+}
+
 // What stands at each point where two walls meet (plan.corners), and the corners a wall can't turn.
 function wallCorners( geom, plan, issue ) {
 
@@ -2782,7 +2800,7 @@ function polygonQuantities( geom, plan ) {
 
 		const system = SYSTEMS[ edge.system ];
 		const wall = { side: `E${ edge.n }`, n: edge.n, system: edge.system, length: edge.length, area: exposedArea( geom, edge ), pileLength: plan.pileLength[ edge.system ] };
-		if ( edge.system === 'sheet-piles' ) wall.sheets = Math.max( 2, Math.round( edge.length / system.pitch ) );
+		if ( edge.system === 'sheet-piles' ) wall.sheets = edgeSheets( edge, plan.corners, edges.length );
 		else {
 
 			wall.bays = Math.max( 1, Math.ceil( edge.length / ( system.spacing ?? system.centres ) - 0.01 ) );
@@ -3074,6 +3092,7 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 		add( 'deep-slope', 'warn', `Over 6 m deep, past Figures 20-1 and 20-2: ${ how.join( '; ' ) }.`, `WorkSafeBC 20.78(1)(a), ${ benched.length ? 'Figures 20-1, 20-2' : 'Figure 20-1' }` );
 
 	}
+	if ( geom.polygon && params.method === 'shore' && params.support === 'hydraulic' ) add( 'hydraulic-shaped', 'note', 'Hydraulic shores go across a trench, and a shaped pit has none: trench boxes are drawn instead. Pick a system for it.', 'planning default' );
 	if ( D > ENGINEERED_DEPTH ) add( 'over-6m', 'warn', plan.walls.length || geom.trench ? 'Over 6 m deep: the shoring is to a professional engineer\'s written design.' : 'Over 6 m deep: dug to a qualified registered professional\'s written instructions.', 'WorkSafeBC 20.78' );
 
 	if ( benched.length && deep ) {
