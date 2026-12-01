@@ -5780,9 +5780,9 @@ see. There's no sign-up: a nickname is all it takes.
   "Mars, 4.59° S, 137.44° E", else the Earth (a town called "Mars, Pennsylvania" stays on the Earth).
   "Only Furka Pass" puts the world chips away, a place being on one world already. An empty world
   board says "No one's posted on Vesta today yet. Be the first."
-- **Legacy records.** Every record set before the boards by world (2026-12-01) is still on the
-  boards, sorted into its world, with a **Legacy** tag. A driver's own better score on that board
-  replaces it, and the tag goes with it.
+- **Records from before.** Every record set before the boards by world (2026-12-01) is still on the
+  boards, sorted into its world. The database marks them (`legacy`, below) but the board shows no
+  tag for it.
 - **A score is a run's**: everything from dropping in until you change ride or place (pauses don't
   end it). When a landed jump takes the run past your best today, anywhere or at that place, the
   run is posted, at most one every 15 s, while you drive on (so a place's board has your best there

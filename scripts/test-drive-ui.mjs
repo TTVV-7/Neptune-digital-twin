@@ -6537,11 +6537,11 @@ describe( 'World Drive leaderboard', () => {
 		assert.deepEqual( asked.boards, [ { period: 'today' } ] );
 		assert.deepEqual( await dialog.locator( '.worlds button' ).allTextContents(), [ 'All worlds', 'Earth', 'Moon', 'Mars', 'Vesta', 'Ceres' ] );
 		assert.equal( await dialog.locator( '.worlds [aria-pressed="true"]' ).textContent(), 'All worlds' );
-		// Each row's world, and Legacy on a record from before the boards by world; the place without
-		// its world said again.
+		// Each row's world; the place without its world said again.
 		const [ vesta, earth ] = [ dialog.locator( '.rows li' ).nth( 0 ), dialog.locator( '.rows li' ).nth( 1 ) ];
 		assert.equal( await vesta.locator( '.world-tag' ).textContent(), 'Vesta' );
-		assert.equal( await vesta.locator( '.legacy-tag' ).textContent(), 'Legacy' );
+		// The Worker still marks a record from before the boards by world, but the page shows no tag for it.
+		assert.equal( await vesta.locator( '.legacy-tag' ).count(), 0 );
 		assert.equal( await vesta.locator( '.what' ).textContent(), '1080 Spin! + Backflip! · Marcia crater · Go-kart' );
 		assert.equal( await earth.locator( '.world-tag' ).textContent(), 'Earth' );
 		assert.equal( await earth.locator( '.legacy-tag' ).count(), 0 );
