@@ -17,6 +17,11 @@
 	background: var( --panel );
 }
 
+/* Its key in the Controls panel's letters, not the plain monospace one, in which O reads as 0. */
+#plan-toggle kbd {
+	font: 600 11px/15px system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
 #plan-toggle[aria-pressed='true'] {
 	background: #ffd60a;
 	color: #10161c;

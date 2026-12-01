@@ -528,13 +528,7 @@ export function setUpPlanView( { scene, camera, canvas, controls, driver, getGro
 		c.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
 		c.textBaseline = 'middle';
 		const panels = obstacles();
-		const blocked = ( x, y, w, h ) => panels.some( r => x < r.right && x + w > r.left && y < r.bottom && y + h > r.top ) ||
-			[ x + 1, x + w / 2, x + w - 1 ].some( px => {
-
-				const top = document.elementFromPoint( px, y + h / 2 );
-				return top !== null && top !== canvas;
-
-			} );
+		const blocked = ( x, y, w, h ) => panels.some( r => x < r.right && x + w > r.left && y < r.bottom && y + h > r.top );
 		for ( const { at, major } of lines.east ) {
 
 			if ( ! major ) continue;
@@ -573,10 +567,21 @@ export function setUpPlanView( { scene, camera, canvas, controls, driver, getGro
 
 	}
 
-	// What labels mustn't go under: the status (top left) and the north arrow.
+	// What labels mustn't go under, worked out once a redraw: the status (top left), the north arrow
+	// and the scale bar, and whatever else shown over the scene takes the pointer (the bar of views,
+	// the buttons, the panels, the toolbars), as the page's own children: their boxes, not a hit
+	// test for every label, which would lay the page out dozens of times a frame while panning.
 	function obstacles() {
 
-		return [ 'status', 'plan-north' ].map( id => document.getElementById( id ) ).filter( el => el && ! el.hidden ).map( el => el.getBoundingClientRect() );
+		const own = [ 'status', 'plan-north', 'plan-scale' ].map( id => document.getElementById( id ) ).filter( el => el && ! el.hidden );
+		const over = [ ...document.body.children ].filter( el => {
+
+			if ( el === grid || el.contains( canvas ) || own.includes( el ) || el.hidden ) return false;
+			const style = getComputedStyle( el );
+			return style.display !== 'none' && style.visibility !== 'hidden' && style.pointerEvents !== 'none';
+
+		} );
+		return [ ...own, ...over ].map( el => el.getBoundingClientRect() ).filter( r => r.width > 0 && r.height > 0 );
 
 	}
 
