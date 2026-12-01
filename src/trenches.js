@@ -396,7 +396,8 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 	function clearText( entry ) {
 
 		const shoring = designOf( entry )?.shoring;
-		if ( ! shoring?.system || ! shoring.lowest ) return '';
+		if ( ! shoring?.system ) return '';
+		if ( ! shoring.lowest ) return 'nothing across: clear to the top';
 		const { height, radius } = shoring.lowest;
 		const need = pipeRoom( entry.params );
 		const what = { box: 'spreaders', hydraulic: 'cylinders', 'slide-rail': 'struts', 'sheet-piles': 'struts' }[ shoring.system ];
@@ -514,7 +515,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 				// trench leaves it.
 				const away = { start: onSite( legs[ 0 ].dir ), end: onSite( legs[ legs.length - 1 ].dir.map( d => - d ) ) };
 				design.faces = {};
-				for ( const end of [ 'start', 'end' ] ) if ( ends[ end ]?.junction ) design.faces[ end ] = ends[ end ].junction( away[ end ] );
+				for ( const end of [ 'start', 'end' ] ) if ( ends[ end ]?.junction ) design.faces[ end ] = ends[ end ].junction( away[ end ], floorAt( design.geom.levels, params, end === 'start' ? 0 : legs[ legs.length - 1 ].s1 ) );
 				design.geom.faces = { start: design.faces.start?.face ?? 0, end: design.faces.end?.face ?? 0 };
 				// The shoring along it (trench-shoring.js), stopping there.
 				design.shoring = trenchShoring( design.geom, params, design.faces );

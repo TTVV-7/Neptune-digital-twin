@@ -21,7 +21,7 @@
 // cylinders.
 
 import { FT, PANEL, STACKER, boxStack } from './box-run.js';
-import { CORNER_LEG, CORNER_WIDTH, MIN_TOE, SAFE_DEPTH, SYSTEMS, TOE_BRACED, WALER_DEPTH, pileLength, suggestedLevels } from './excavation-design.js';
+import { CORNER_LEG, CORNER_WIDTH, ENGINEERED_DEPTH, MIN_TOE, SAFE_DEPTH, SYSTEMS, TOE_BRACED, WALER_DEPTH, pileLength, slopeOf, suggestedLevels } from './excavation-design.js';
 import { BRACE, HYDRAULIC, KG, MANHOLE_BOX, PIPE_ROOM, SHEETING, SHEET_SIZE, SLIDE_RAIL, cylinderRows } from './shoring-sizes.js';
 import { TYPES, boxInside, isShoredPit, manholeLevels, pitReach, pitWall, structureSize } from './manhole-design.js';
 import { outsideHeight, outsideWidth, stackText } from './trench-design.js';
@@ -41,13 +41,16 @@ const CUT_ROOM = 0.3;
 const POST_ABOVE = 0.6;
 const POST_OVER_PANELS = 0.2;
 const CORNER_POST = 0.3;
-// A bay of panels shorter than this beside an opening is left out: the opening's post takes it.
+// An opening's post that would leave less panel than this beside the side's end post is left out,
+// the opening run out to that post instead of a stub of panel with nothing at its end.
 const LEAST_PANEL = 0.3;
-// A hydraulic brace's aluminium walers are 0.1 m deep and 0.2 m high; its cylinders cross each
-// corner this far along the walers from it (the middle is left open for the structure to go down),
-// and its rails stand 0.3 m off the floor (tool default after makers' manhole braces).
-const BRACE_HIGH = 0.2;
+// A hydraulic brace's cylinders cross each corner this far along its walers (shoring-sizes.js BRACE)
+// from it, the middle left open for the structure to go down; its rails stand 0.3 m off the floor
+// (tool default after makers' manhole braces).
 const BRACE_CORNER = 0.6;
+// A header waler (a W360 on its side, 0.36 m from the posts' face) is about this much over and under
+// its level: it goes in clear of the pipe's crown through the opening under it (tool default).
+const HEADER_HALF = 0.1;
 // A trench meeting a side more than this far off square: noted, the opening wider by 1 / cos.
 const SKEW = 30;
 // A toe panel under an opening taller than this is noted (tool default).
@@ -78,6 +81,9 @@ export function manholeShoring( params, { levels, groundHigh = levels?.ground ??
 	for ( const c of connections ) opening( ctx, c );
 	const planner = { box: planBox, 'slide-rail': planSlideRail, 'sheet-piles': planSheetPiles, hydraulic: planBrace }[ system ];
 	Object.assign( plan, planner( ctx, plan ) );
+	// Over 6 m: to an engineer's design, as a trench is (trench-design.js trenchFlags); a box also
+	// within the depth its maker tabulates it for.
+	if ( depth > ENGINEERED_DEPTH ) plan.flags.push( flag( 'over-6m', 'warn', `${ metres( depth ) } deep, over 6 m: dug to a qualified registered professional's written instructions (an engineer's with a ${ system === 'box' ? 'manhole box, which is also used only as deep as its maker tabulates it for' : 'shoring system' }).`, system === 'box' ? 'WorkSafeBC 20.78, 20.81(1)(f)' : 'WorkSafeBC 20.78' ) );
 	plan.flags.push( flag( 'spoil-surcharge', 'note', 'Spoil beside the shored pit is a load on its walls: keep it back, or choose the shoring for it.', 'WorkSafeBC 20.86' ) );
 	return plan;
 
@@ -206,7 +212,12 @@ function planBox( ctx, plan ) {
 // panels between them; else linear posts along the two long sides at most 4 m apart with roller
 // struts across between them, and end panels across the short sides in the end posts. railPosts
 // can force either. An opening where a trench comes in: a post either side of its cut, the panels
-// stopping at them, and a toe panel under it down to the pit's floor.
+// stopping at them, and a toe panel under it down to the pit's floor; a post that would leave a stub
+// of panel next to the side's end post is left out and the opening run out to that post. The
+// opening's posts are held: on a long side of a linear pit by roller struts to posts set opposite
+// them; elsewhere (a corner-post pit's side, a linear pit's end) by a header waler along the side
+// from end post to end post, over the pipe, which carries them to the corners and keeps the middle
+// clear for the structure.
 function planSlideRail( ctx, plan ) {
 
 	const { params, inside, sides, floor, top, depth } = ctx;
@@ -216,7 +227,7 @@ function planSlideRail( ctx, plan ) {
 	const flags = [];
 	const posts = { line: 0, corner: 0 };
 	const panels = { '2.4 m': 0, '1.2 m': 0 };
-	let struts = 0, strutMetres = 0, panelArea = 0, postMetres = 0, endPanels = 0, toePanels = 0;
+	let struts = 0, strutMetres = 0, panelArea = 0, postMetres = 0, endPanels = 0, toePanels = 0, headers = 0, headerMetres = 0;
 	const fits = Math.max( ...inside ) <= SLIDE_RAIL.bay + 1e-9;
 	const kind = params.railPosts === 'auto' ? ( fits ? 'corner' : 'linear' ) : params.railPosts;
 	const postTop = Math.max( top + POST_ABOVE, floor + height + POST_OVER_PANELS );
@@ -247,26 +258,79 @@ function planSlideRail( ctx, plan ) {
 
 	};
 	const yawOf = side => side.n % 2 === 0 ? 0 : Math.PI / 2;
-	// Bays shorter than the shortest stock panel.
-	const short = [];
-	// The posts and panels for one side, between its ends (where its panels stop in the corner or
-	// end posts): line posts at most a bay apart, the openings' posts either side of them.
-	const lineSide = ( side, a, b, bays = true ) => {
+	const opposite = side => sides[ ( side.n + 1 ) % 4 ];
+	const corner = CORNER_POST / 2;
+	// The two long sides carry a linear pit's posts; the short ones its end panels.
+	const long = ctx.outline[ 1 ] >= ctx.outline[ 0 ] ? [ 2, 4 ] : [ 1, 3 ];
+	const isLong = side => kind === 'linear' && long.includes( side.n );
+	// Where a side's panels stop at each end: at its corner or end posts' middles, or (a linear pit's
+	// end) in the end posts.
+	const range = side => kind === 'corner' || isLong( side ) ? [ - side.half + corner, side.half - corner ] : [ - side.half + SLIDE_RAIL.post, side.half - SLIDE_RAIL.post ];
+	// Each opening's posts, their middles half a post out from its cut, the panels running on to them;
+	// one less than LEAST_PANEL from the side's end post is left out, the opening run out to that post.
+	for ( const side of sides ) {
 
-		// The panels run on into the openings' posts, to their middles.
-		const stretches = between( { openings: side.openings.map( o => ( { t0: o.t0 - SLIDE_RAIL.postWide / 2, t1: o.t1 + SLIDE_RAIL.postWide / 2 } ) ) }, a, b );
-		for ( const [ p, q ] of stretches ) if ( q - p < SLIDE_RAIL.minBay - 1e-9 ) short.push( q - p );
+		const [ a, b ] = range( side );
 		for ( const o of side.openings ) {
 
-			for ( const t of [ o.t0 - SLIDE_RAIL.postWide / 2, o.t1 + SLIDE_RAIL.postWide / 2 ] ) {
+			const [ p0, p1 ] = [ o.t0 - SLIDE_RAIL.postWide / 2, o.t1 + SLIDE_RAIL.postWide / 2 ];
+			o.cut = o.width;
+			o.posts = [];
+			o.edges = [ p0, p1 ];
+			o.toCorner = false;
+			if ( p0 <= a + LEAST_PANEL ) Object.assign( o, { t0: Math.min( o.t0, a ), toCorner: true } ).edges[ 0 ] = a;
+			else o.posts.push( p0 );
+			if ( p1 >= b - LEAST_PANEL ) Object.assign( o, { t1: Math.max( o.t1, b ), toCorner: true } ).edges[ 1 ] = b;
+			else o.posts.push( p1 );
+			o.width = o.t1 - o.t0;
 
-				if ( t <= a + LEAST_PANEL || t >= b - LEAST_PANEL ) continue;
-				addPost( side.at( t, SLIDE_RAIL.post / 2 ), yawOf( side ), 'line' );
-				side.posts.push( t );
+		}
+
+	}
+
+	// On a linear pit's long sides, a post set opposite each opening post for a strut across, unless
+	// one stands there already or the other side's open there too.
+	const extra = new Map( sides.map( side => [ side.n, [] ] ) );
+	if ( kind === 'linear' ) {
+
+		for ( const n of long ) {
+
+			const side = sides[ n - 1 ], other = opposite( side );
+			const [ a, b ] = range( other );
+			const own = other.openings.flatMap( o => o.posts );
+			for ( const t of side.openings.flatMap( o => o.posts ) ) {
+
+				if ( own.some( s => Math.abs( s - t ) < 0.1 ) || t <= a + 0.1 || t >= b - 0.1 ) continue;
+				if ( other.openings.some( o => t > o.edges[ 0 ] - 1e-9 && t < o.edges[ 1 ] + 1e-9 ) ) continue;
+				extra.get( other.n ).push( t );
 
 			}
 
-			// The toe panel under it, down to the pit's floor.
+		}
+
+	}
+
+	// Bays shorter than the shortest stock panel, and the line posts (side, t), to check each is held.
+	const short = [];
+	const linePosts = [];
+	// The posts and panels for one side, between its ends a and b: the openings' posts, any set
+	// opposite another side's, and line posts at most a bay apart where `bays`.
+	const lineSide = ( side, a, b, bays, extras ) => {
+
+		const cuts = [ ...side.openings.map( o => ( { t0: o.edges[ 0 ], t1: o.edges[ 1 ] } ) ), ...extras.map( t => ( { t0: t, t1: t } ) ) ];
+		const stretches = between( { openings: cuts }, a, b ).filter( ( [ p, q ] ) => q - p > 1e-6 );
+		for ( const [ p, q ] of stretches ) if ( q - p < SLIDE_RAIL.minBay - 1e-9 ) short.push( q - p );
+		const add = t => {
+
+			addPost( side.at( t, SLIDE_RAIL.post / 2 ), yawOf( side ), 'line' );
+			side.posts.push( t );
+			linePosts.push( { side, t } );
+
+		};
+		for ( const t of [ ...side.openings.flatMap( o => o.posts ), ...extras ] ) add( t );
+		// The toe panel under each opening, down to the pit's floor.
+		for ( const o of side.openings ) {
+
 			if ( o.toePanel > 0.05 ) {
 
 				addPanels( side, o.t0, o.t1, [ o.toePanel ] );
@@ -282,13 +346,7 @@ function planSlideRail( ctx, plan ) {
 			for ( let k = 0; k < n; k ++ ) {
 
 				const t0 = p + ( q - p ) * k / n, t1 = p + ( q - p ) * ( k + 1 ) / n;
-				if ( k > 0 ) {
-
-					addPost( side.at( t0, SLIDE_RAIL.post / 2 ), yawOf( side ), 'line' );
-					side.posts.push( t0 );
-
-				}
-
+				if ( k > 0 ) add( t0 );
 				addPanels( side, t0, t1, stack );
 
 			}
@@ -296,15 +354,14 @@ function planSlideRail( ctx, plan ) {
 		}
 
 	};
-	const corner = CORNER_POST / 2;
 	if ( kind === 'corner' ) {
 
 		const [ hw, hl ] = ctx.half;
 		for ( const [ su, sv ] of [ [ 1, 1 ], [ 1, - 1 ], [ - 1, - 1 ], [ - 1, 1 ] ] ) addPost( [ su * ( hw - corner ), sv * ( hl - corner ) ], 0, 'corner' );
 		for ( const side of sides ) {
 
-			side.posts.push( - side.half + corner, side.half - corner );
-			lineSide( side, - side.half + corner, side.half - corner, false );
+			const [ a, b ] = range( side );
+			lineSide( side, a, b, false, [] );
 
 		}
 
@@ -312,13 +369,10 @@ function planSlideRail( ctx, plan ) {
 
 	} else {
 
-		// The long sides carry the posts; the short ones end panels between the end posts.
-		const long = ctx.outline[ 1 ] >= ctx.outline[ 0 ] ? [ 2, 4 ] : [ 1, 3 ];
-		const ends = long[ 0 ] === 2 ? [ 1, 3 ] : [ 2, 4 ];
 		for ( const n of long ) {
 
 			const side = sides[ n - 1 ];
-			const a = - side.half + corner, b = side.half - corner;
+			const [ a, b ] = range( side );
 			for ( const t of [ a, b ] ) {
 
 				addPost( side.at( t, corner ), yawOf( side ), 'end' );
@@ -326,50 +380,110 @@ function planSlideRail( ctx, plan ) {
 
 			}
 
-			lineSide( side, a, b );
+			lineSide( side, a, b, true, extra.get( n ) );
 
 		}
 
-		// Roller struts between facing posts on the long sides: 0.9 m under the top and, deeper than
-		// 4 m, a second set 1.5 m off the floor (nothing passes under them in a pit but the structure,
-		// which goes down between them).
-		const [ p, q ] = long.map( n => sides[ n - 1 ] );
-		const facing = p.posts.filter( t => q.posts.some( s => Math.abs( s - t ) < 0.01 ) ).sort( ( a, b ) => a - b );
-		const rows = [ top - SLIDE_RAIL.topStrut ];
-		if ( depth > SLIDE_RAIL.deepStruts ) rows.push( floor + 1.5 );
-		for ( const t of facing ) {
+		for ( const n of [ 1, 2, 3, 4 ].filter( n => ! long.includes( n ) ) ) {
 
+			const side = sides[ n - 1 ];
+			const [ a, b ] = range( side );
+			// An end side narrower than a trench coming in through it can't take the opening.
+			for ( const o of side.openings ) {
+
+				if ( b - a < o.cut - 1e-6 ) flags.push( flag( `junction-narrow-${ o.name }`, 'warn', `${ o.name } comes in through the end of the slide rail pit, ${ metres( b - a ) } between the end posts, narrower than its ${ metres( o.cut ) } cut: corner posts, or bring it in through a long side.`, 'Tool default' ) );
+
+			}
+
+			const before = members.length;
+			lineSide( side, a, b, false, [] );
+			for ( const m of members.slice( before ) ) if ( m.type === 'panel' ) m.end = true;
+			endPanels ++;
+
+		}
+
+	}
+
+	// Roller struts across between facing posts on a linear pit's long sides: 0.9 m under the top and,
+	// deeper than 4 m, a second set 1.5 m off the floor (nothing passes under them in a pit but the
+	// structure, which goes down between them).
+	const rows = [ top - SLIDE_RAIL.topStrut ];
+	if ( depth > SLIDE_RAIL.deepStruts ) rows.push( floor + 1.5 );
+	const held = new Set();
+	// Where struts cross the pit: at a u (between sides 1 and 3) or a v (between 2 and 4).
+	const strutsAt = { u: [], v: [] };
+	if ( kind === 'linear' ) {
+
+		const [ p, q ] = long.map( n => sides[ n - 1 ] );
+		for ( const t of [ ...p.posts ].sort( ( x, y ) => x - y ) ) {
+
+			const s = q.posts.find( s => Math.abs( s - t ) < 0.1 );
+			if ( s === undefined ) continue;
 			for ( const y of rows ) {
 
-				const a = p.at( t, SLIDE_RAIL.post ), b = q.at( t, SLIDE_RAIL.post );
+				const a = p.at( t, SLIDE_RAIL.post ), b = q.at( s, SLIDE_RAIL.post );
 				members.push( { type: 'strut', a, b, y, radius: SLIDE_RAIL.strutRadius, kind: 'roller' } );
 				struts ++;
 				strutMetres += Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
 
 			}
 
+			held.add( `${ p.n } ${ t }` ).add( `${ q.n } ${ s }` );
+			strutsAt[ p.n % 2 === 0 ? 'v' : 'u' ].push( ( t + s ) / 2 );
+
 		}
 
-		// The structure goes down between two struts: the widest gap between them along the long sides.
-		const gaps = facing.slice( 1 ).map( ( t, k ) => t - facing[ k ] - 2 * SLIDE_RAIL.strutRadius );
-		const room = gaps.length ? Math.max( ...gaps ) : Infinity;
-		const along = structureSize( params ).outside[ long[ 0 ] === 2 ? 1 : 0 ];
-		if ( room < along + 0.1 ) flags.push( flag( 'rail-struts-in-way', 'warn', `The ${ TYPES[ params.type ].label.toLowerCase() } (${ metres( along ) } along the posts) won't go down between the roller struts (${ metres( room ) } clear): a longer bay over it, a strut-free frame, or sheet piles.`, 'Tool check' ) );
-		for ( const n of ends ) {
+	}
 
-			const side = sides[ n - 1 ];
-			const a = - side.half + SLIDE_RAIL.post, b = side.half - SLIDE_RAIL.post;
-			// An end side narrower than a trench coming in through it can't take the opening.
-			for ( const o of side.openings ) {
+	// A header waler along each other side a trench comes in through, end post to end post, over the
+	// pipe: at the strut rows clear of the highest crown through it, or the top row if none is.
+	for ( const side of sides ) {
 
-				if ( b - a < o.width - 1e-6 ) flags.push( flag( `junction-narrow-${ o.name }`, 'warn', `${ o.name } comes in through the end of the slide rail pit, ${ metres( b - a ) } between the end posts, narrower than its ${ metres( o.width ) } cut: corner posts, or bring it in through a long side.`, 'Tool default' ) );
+		if ( ! side.openings.length || isLong( side ) ) continue;
+		const [ a, b ] = range( side );
+		const crown = Math.max( ...side.openings.map( o => o.crown ) );
+		const over = rows.filter( y => y - HEADER_HALF > crown + 1e-9 );
+		for ( const y of over.length ? over : rows.slice( 0, 1 ) ) {
 
-			}
+			members.push( { type: 'waler', a: side.at( a, SLIDE_RAIL.post ), b: side.at( b, SLIDE_RAIL.post ), side: side.n, inward: side.inward, ya: y, yb: y, header: true } );
+			headers ++;
+			headerMetres += b - a;
 
-			const before = members.length;
-			lineSide( side, a, b, false );
-			for ( const m of members.slice( before ) ) if ( m.type === 'panel' ) m.end = true;
-			endPanels ++;
+		}
+
+		for ( const o of side.openings ) for ( const t of o.posts ) held.add( `${ side.n } ${ t }` );
+		if ( ! over.length ) flags.push( flag( `rail-header-low-${ side.n }`, 'warn', `The header waler along side ${ side.n }, ${ metres( top - rows[ 0 ] ) } under the top, is lower than the crown of the pipe coming in under it: the maker's opening detail.`, MAKERS_SOURCE ) );
+
+	}
+
+	for ( const side of sides ) {
+
+		for ( const o of side.openings ) {
+
+			const header = `a header waler along side ${ side.n } over the pipe`;
+			const how = o.posts.length ? `its post${ o.posts.length === 1 ? '' : 's' } held by ${ isLong( side ) ? 'roller struts to posts set opposite' : header }` : isLong( side ) ? 'between the end posts, strutted across' : `${ header } carrying the ${ kind === 'corner' ? 'corner' : 'end' } posts`;
+			flags.push( flag( `rail-opening-${ o.name }`, 'note', `${ o.name } comes in through an opening in side ${ side.n }${ o.toCorner ? `, run out to the ${ kind === 'corner' ? 'corner' : 'end' } post (timber the gap beside its shoring)` : '' }: ${ how }, to the maker's opening detail.`, MAKERS_SOURCE ) );
+
+		}
+
+	}
+
+	// Any line post with nothing holding it (one opposite an opening on a long side).
+	const loose = linePosts.filter( ( { side, t } ) => ! held.has( `${ side.n } ${ t }` ) );
+	if ( loose.length ) flags.push( flag( 'rail-post-unbraced', 'warn', `${ loose.length } line post${ loose.length === 1 ? '' : 's' } with no roller strut across (opposite an opening): it stands off its toe alone. A header waler along that side, or the maker's opening detail.`, MAKERS_SOURCE ) );
+	// The structure goes down between the struts: the widest gap between them each way.
+	const outside = structureSize( params ).outside;
+	for ( const [ way, k ] of [ [ 'u', 0 ], [ 'v', 1 ] ] ) {
+
+		if ( ! strutsAt[ way ].length ) continue;
+		const edge = ctx.half[ k ] - SLIDE_RAIL.post;
+		const marks = [ - edge, ...[ ...new Set( strutsAt[ way ] ) ].sort( ( x, y ) => x - y ), edge ];
+		let room = 0;
+		for ( let i = 1; i < marks.length; i ++ ) room = Math.max( room, marks[ i ] - marks[ i - 1 ] - SLIDE_RAIL.strutRadius * ( ( i > 1 ? 1 : 0 ) + ( i < marks.length - 1 ? 1 : 0 ) ) );
+		if ( room < outside[ k ] + 0.1 ) {
+
+			flags.push( flag( 'rail-struts-in-way', 'warn', `The ${ TYPES[ params.type ].label.toLowerCase() } (${ metres( outside[ k ] ) } along the posts) won't go down between the roller struts (${ metres( room ) } clear): a longer bay over it, a strut-free frame, or sheet piles.`, 'Tool check' ) );
+			break;
 
 		}
 
@@ -378,12 +492,12 @@ function planSlideRail( ctx, plan ) {
 	if ( short.length ) flags.push( flag( 'rail-short-panel', 'note', `${ short.length } bay${ short.length === 1 ? '' : 's' } ${ short.length === 1 ? 'is' : 'are' } ${ short.length === 1 ? '' : 'down to ' }${ metres( Math.min( ...short ) ) } between posts, under the shortest stock panel (${ SLIDE_RAIL.minBay } m): short panels from the supplier, or timber in the posts' guides.`, 'Tool default (common catalogues)' ) );
 	if ( depth > SLIDE_RAIL.maxDepth + 1e-9 ) flags.push( flag( 'rail-deep', 'warn', `${ metres( depth ) } deep: deeper than most slide rail goes (about ${ SLIDE_RAIL.maxDepth } m): check with the supplier, or use sheet piles.`, 'Slide rail makers\' data' ) );
 	flags.push( flag( 'rail-data', 'note', MAKERS_DATA, MAKERS_SOURCE ) );
-	const kg = panelArea * KG.railPanel + postMetres * KG.railPost + strutMetres * KG.railStrut;
+	const kg = panelArea * KG.railPanel + postMetres * KG.railPost + strutMetres * KG.railStrut + headerMetres * KG.waler;
 	const postsText = [ posts.corner ? `${ posts.corner } ${ kind === 'corner' ? 'corner' : 'end' } posts` : '', posts.line ? `${ posts.line } line post${ posts.line === 1 ? '' : 's' }` : '' ].filter( Boolean ).join( ', ' );
 	const panelsText = [ panels[ '2.4 m' ] ? `${ panels[ '2.4 m' ] } panels 2.4 m` : '', panels[ '1.2 m' ] ? `${ panels[ '1.2 m' ] } × 1.2 m` : '' ].filter( Boolean ).join( ' + ' );
 	const openings = sum( sides, side => side.openings.length );
-	const summary = `${ kind === 'corner' ? 'corner posts' : 'linear posts and end panels' }, ${ stackText( stack ) } high: ${ postsText }, ${ panelsText }${ toePanels ? `, ${ toePanels } toe panel${ toePanels === 1 ? '' : 's' }` : '' }${ struts ? `, ${ struts } roller strut${ struts === 1 ? '' : 's' }` : '' }${ openings ? `, ${ openings } opening${ openings === 1 ? '' : 's' } for trenches` : '' }; about ${ tonnes( kg ) } of steel`;
-	return { members, flags: [ ...plan.flags, ...flags ], summary, railPosts: kind, quantities: { posts: kind, postCount: posts, panels, endPanels, toePanels, struts, openings, kg } };
+	const summary = `${ kind === 'corner' ? 'corner posts' : 'linear posts and end panels' }, ${ stackText( stack ) } high: ${ postsText }, ${ panelsText }${ toePanels ? `, ${ toePanels } toe panel${ toePanels === 1 ? '' : 's' }` : '' }${ struts ? `, ${ struts } roller strut${ struts === 1 ? '' : 's' }` : '' }${ headers ? `, ${ headers } header waler${ headers === 1 ? '' : 's' } (W360)` : '' }${ openings ? `, ${ openings } opening${ openings === 1 ? '' : 's' } for trenches` : '' }; about ${ tonnes( kg ) } of steel`;
+	return { members, flags: [ ...plan.flags, ...flags ], summary, railPosts: kind, quantities: { posts: kind, postCount: posts, panels, endPanels, toePanels, struts, headers, openings, kg } };
 
 }
 
@@ -609,13 +723,19 @@ export function trenchConnection( { name, params, geom, end, siteDir, heading } 
 
 }
 
-// Where a trench's shoring stops at a manhole it's joined to: { face, system, label }, the `links`
-// entry trenchShoring takes. face is how far from the structure's middle (the trench's end) along
-// siteDir the pit's shoring's outside face is (pitReach); for a sloped or stepped pit, its floor's
-// edge, where its sloped sides begin (system null).
-export function junctionFace( params, heading, siteDir, label ) {
+// Where a trench's shoring stops at a manhole it's joined to: { face, system, label, sides }, the
+// `links` entry trenchShoring takes. face is how far from the structure's middle (the trench's end)
+// along siteDir the pit's shoring's outside face is (pitReach). For a sloped or stepped pit (system
+// null, sides 'sloped' or 'stepped') it's where the pit's side comes up to the trench's floor, `rise`
+// over the pit's floor: its floor's edge, and the slope's run (or the benches') over that rise, so
+// the trench's last box or bay doesn't stand out over the slope.
+export function junctionFace( params, heading, siteDir, label, rise = 0 ) {
 
-	return { face: pitReach( params, heading, siteDir ), system: isShoredPit( params ) ? params.method : null, label };
+	const reach = pitReach( params, heading, siteDir );
+	if ( isShoredPit( params ) ) return { face: reach, system: params.method, label };
+	const up = Math.max( 0, rise );
+	const run = params.method === 'bench' ? params.benchWidth * Math.floor( up / params.benchHeight + 1e-9 ) : slopeOf( params ) * up;
+	return { face: reach + run, system: null, label, sides: params.method === 'bench' ? 'stepped' : 'sloped' };
 
 }
 

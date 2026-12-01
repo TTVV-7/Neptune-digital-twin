@@ -36,6 +36,9 @@ const POST_ABOVE = 0.6;
 const POST_OVER_PANELS = 0.2;
 // Hydraulic shores stand from this far off the floor to this far out of the ground (shoring.js).
 const RAIL_OFF = 0.3;
+// A roller strut's carriage set no higher on the posts than this under the rim, where the usual
+// 0.9 m doesn't clear the pipe (tool default: room for the carriage under the panels' top lips).
+const TOP_STRUT_LEAST = 0.45;
 // A strut level under the pipe's room is left out where the trench is shallower; levels no closer to
 // the ground than this (tool default).
 const LEAST_LEVEL = 0.3;
@@ -299,7 +302,7 @@ function planShores( ctx, plan ) {
 	} );
 	return {
 		legs, members, flags, summary,
-		lowest: { height: Number.isFinite( lowest ) ? lowest : 0, radius: HYDRAULIC.cylinder },
+		lowest: Number.isFinite( lowest ) ? { height: lowest, radius: HYDRAULIC.cylinder } : null,
 		quantities: { shores: shores.length, spacing: apart, cylinders: { [ size ]: cylinders }, rails: { count: rails, metres: railMetres }, sheets, wall, kg: kg + sheetKg },
 	};
 
@@ -322,7 +325,7 @@ function planSlideRail( ctx, plan ) {
 	const posts = { line: 0, corner: 0, adjustable: 0 };
 	const panels = { '2.4 m': 0, '1.2 m': 0 };
 	let endPanels = 0, fillers = 0, struts = 0, strutMetres = 0, panelArea = 0, postMetres = 0;
-	let lowest = Infinity, cantClear = false;
+	let lowest = Infinity, cantClear = false, raised = Infinity;
 	const steps = [];
 	const half = width / 2;
 	const postIn = half - SLIDE_RAIL.post / 2;
@@ -413,15 +416,22 @@ function planSlideRail( ctx, plan ) {
 			}
 
 			// Roller struts between the facing posts: 0.9 m under the rim, and deeper than 4 m a second
-			// set just over the pipe.
+			// set just over the pipe. Where one strut doesn't clear the pipe, its carriage set higher on
+			// the posts, up to TOP_STRUT_LEAST under the rim.
 			const floor = ctx.floor( s ), ground = ctx.ground( s );
 			const depth = ground - floor;
+			const low = floor + need + SLIDE_RAIL.strutRadius;
 			const rows = [ ground - SLIDE_RAIL.topStrut ];
 			if ( depth > SLIDE_RAIL.deepStruts ) {
 
-				const low = floor + need + SLIDE_RAIL.strutRadius;
 				if ( low < rows[ 0 ] - 0.3 ) rows.push( low );
 				else cantClear = true;
+
+			} else if ( rows[ 0 ] < low - 1e-9 ) {
+
+				rows[ 0 ] = Math.min( low, ground - TOP_STRUT_LEAST );
+				raised = Math.min( raised, ground - rows[ 0 ] );
+				if ( rows[ 0 ] < low - 1e-9 ) cantClear = true;
 
 			}
 
@@ -497,7 +507,8 @@ function planSlideRail( ctx, plan ) {
 	if ( D > SLIDE_RAIL.maxDepth + 1e-9 ) flags.push( flag( 'rail-deep', 'warn', `${ metres( D ) } deep: deeper than most slide rail goes (about ${ SLIDE_RAIL.maxDepth } m): check with the supplier, or use sheet piles.`, 'Slide rail makers\' data' ) );
 	if ( width - 2 * SLIDE_RAIL.post > SLIDE_RAIL.strutSpan + 1e-9 ) flags.push( flag( 'rail-wide', 'stop', `${ metres( width - 2 * SLIDE_RAIL.post ) } between the posts: roller struts span about ${ SLIDE_RAIL.strutSpan } m: narrow it, or sheet piles with struts.`, 'Slide rail makers\' data' ) );
 	if ( steps.length ) flags.push( flag( 'rail-step', 'note', `The panels step ${ steps.join( ', then ' ) }: each bay stacked for the ground over it.`, 'Tool default' ) );
-	if ( cantClear || ( Number.isFinite( lowest ) && lowest - SLIDE_RAIL.strutRadius < need - 1e-9 ) ) flags.push( flag( 'pipe-clear', 'stop', `The ${ pipeName( params ) } needs ${ metres( need ) } under the struts, and the lowest is ${ metres( Math.max( 0, lowest - SLIDE_RAIL.strutRadius ) ) } over the floor: a deeper trench, or sheet piles with the struts set above it.`, 'Tool default' ) );
+	if ( cantClear || ( Number.isFinite( lowest ) && lowest - SLIDE_RAIL.strutRadius < need - 1e-9 ) ) flags.push( flag( 'pipe-clear', 'stop', `The ${ pipeName( params ) } needs ${ metres( need ) } under the struts, and the lowest is ${ metres( Math.max( 0, lowest - SLIDE_RAIL.strutRadius ) ) } over the floor with its carriage as high on the posts as it goes (${ metres( TOP_STRUT_LEAST ) } under the rim): a deeper trench, or sheet piles with the struts set above it.`, 'Tool default' ) );
+	else if ( Number.isFinite( raised ) ) flags.push( flag( 'pipe-clear', 'note', `Roller struts set up to ${ metres( raised ) } under the rim, higher than the usual ${ metres( SLIDE_RAIL.topStrut ) }, to clear the ${ pipeName( params ) }: the carriages set to suit on the posts.`, 'Tool default' ) );
 	flags.push( flag( 'rail-data', 'note', MAKERS_DATA, MAKERS_SOURCE ) );
 	const kg = panelArea * KG.railPanel + postMetres * KG.railPost + strutMetres * KG.railStrut;
 	const bays = sum( legs, leg => leg.bays.length );
@@ -506,7 +517,7 @@ function planSlideRail( ctx, plan ) {
 	const summary = bays === 0 ? 'No slide rail fits' : `${ bays } bay${ bays === 1 ? '' : 's' }: ${ postsText }, ${ panelsText }${ endPanels ? `, ${ endPanels } end panel stack${ endPanels === 1 ? '' : 's' }` : '' }${ fillers ? `, ${ fillers } corner filler stack${ fillers === 1 ? '' : 's' }` : '' }, ${ struts } roller strut${ struts === 1 ? '' : 's' }; about ${ tonnes( kg ) } of steel`;
 	return {
 		legs, members, flags, summary,
-		lowest: { height: Number.isFinite( lowest ) ? lowest : 0, radius: SLIDE_RAIL.strutRadius },
+		lowest: Number.isFinite( lowest ) ? { height: lowest, radius: SLIDE_RAIL.strutRadius } : null,
 		quantities: { bays, posts, panels, endPanels, fillers, struts, wall: shoredWall( ctx, legs ), kg },
 	};
 
@@ -747,7 +758,7 @@ function ends( ctx, plan, links ) {
 
 		if ( links[ end ] ) {
 
-			plan.ends[ end ] = { kind: 'manhole', s: end === 'start' ? face : ctx.path.length - face, gap: Math.max( 0, round( gap, 3 ) ), name: links[ end ].label ?? 'the manhole' };
+			plan.ends[ end ] = { kind: 'manhole', s: end === 'start' ? face : ctx.path.length - face, gap: Math.max( 0, round( gap, 3 ) ), name: links[ end ].label ?? 'the manhole', pit: links[ end ].system ?? null, sides: links[ end ].sides ?? 'sloped' };
 			continue;
 
 		}
@@ -771,8 +782,10 @@ function common( ctx, plan ) {
 		const what = { box: 'trench box', hydraulic: 'shore', 'slide-rail': 'bay', 'sheet-piles': 'sheets' }[ plan.system ];
 		// Hydraulic shores leave the end open against the pit's face, the last shore SHORE_END from it.
 		const limit = plan.system === 'hydraulic' ? SHORE_END : GAP_NOTE;
-		if ( e.gap > limit + 1e-9 && ctx.depth( e.s ) > SAFE_DEPTH ) add( `junction-gap-${ end }`, 'warn', `${ metres( e.gap ) } between the last ${ what } and ${ e.name }'s shoring is bare: a short box, end plates, or sheet it.`, 'WorkSafeBC 20.81(2)' );
-		else add( `junction-gap-${ end }`, 'note', `${ metres( e.gap ) } between the last ${ what } and ${ e.name }'s shoring.`, 'Tool default' );
+		// A sloped or stepped pit has no shoring: the gap is to the foot of its slope.
+		const there = e.pit ? `${ e.name }'s shoring` : `the foot of ${ e.name }'s pit (${ e.sides })`;
+		if ( e.gap > limit + 1e-9 && ctx.depth( e.s ) > SAFE_DEPTH ) add( `junction-gap-${ end }`, 'warn', `${ metres( e.gap ) } between the last ${ what } and ${ there } is bare: a short box, end plates, or sheet it.`, 'WorkSafeBC 20.81(2)' );
+		else add( `junction-gap-${ end }`, 'note', `${ metres( e.gap ) } between the last ${ what } and ${ there }.`, 'Tool default' );
 
 	}
 

@@ -367,8 +367,9 @@ export function setUpManholes( { models, sidebar, panel, designs, dig, cutOf, pi
 					return Math.max( - u0, u1, - v0, v1 );
 
 				},
-				// Where the trench's shoring stops: the pit's shoring's outside face, or its floor's edge.
-				junction: dir => junctionFace( entry.params, entry.state.heading, dir, labelOf( entry ) ),
+				// Where the trench's shoring stops: the pit's shoring's outside face, or where a sloped
+				// pit's side comes up to the trench's floor (`floor`, a level).
+				junction: ( dir, floor = levels.pitFloor ) => junctionFace( entry.params, entry.state.heading, dir, labelOf( entry ), floor - levels.pitFloor ),
 				label: labelOf( entry ),
 				entry,
 			};

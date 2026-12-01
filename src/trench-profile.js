@@ -99,7 +99,8 @@ export function profileDrawing( runs, { exaggeration = EXAGGERATION } = {} ) {
 		if ( plan?.system ) {
 
 			const turn = s => run.reversed ? r.length - s : s;
-			const clear = plan.lowest.height - plan.lowest.radius >= pipeRoom( params ) - 1e-9;
+			// Nothing across (a cantilever, or a slide rail bay closed at both ends): clear to the top.
+			const clear = ! plan.lowest || plan.lowest.height - plan.lowest.radius >= pipeRoom( params ) - 1e-9;
 			const points = [];
 			for ( const leg of plan.legs ) {
 
@@ -116,7 +117,7 @@ export function profileDrawing( runs, { exaggeration = EXAGGERATION } = {} ) {
 
 				}
 
-				for ( const bay of leg.bays ) {
+				for ( const bay of plan.lowest ? leg.bays : [] ) {
 
 					const middle = turn( ( bay.s0 + bay.s1 ) / 2 );
 					points.push( [ S( middle ), r.floor( middle ) + plan.lowest.height ] );
@@ -126,13 +127,14 @@ export function profileDrawing( runs, { exaggeration = EXAGGERATION } = {} ) {
 			}
 
 			points.sort( ( p, q ) => p[ 0 ] - q[ 0 ] );
-			if ( points.length ) {
+			if ( points.length ) out.lowest.push( { run: i, clear, points } );
+			const bands = out.shoring.filter( band => band.run === i );
+			if ( bands.length ) {
 
-				out.lowest.push( { run: i, clear, points } );
 				// Over the middle of its shoring, clear of the structures' labels at its ends.
-				const bands = out.shoring.filter( band => band.run === i );
 				const middle = ( Math.min( ...bands.map( band => band.s0 ) ) + Math.max( ...bands.map( band => band.s1 ) ) ) / 2;
-				label( `shoring-${ i }`, clear ? 'shoring' : 'shoring-short', middle, Math.max( ...bands.map( band => band.top ) ), `${ SHORT_NAMES[ plan.system ] }, ${ LOWEST[ plan.system ] } ${ plan.lowest.height.toFixed( 2 ) } m up${ clear ? '' : ' (too low)' }`, 'middle', plan.lowest.height );
+				const said = plan.lowest ? `${ LOWEST[ plan.system ] } ${ plan.lowest.height.toFixed( 2 ) } m up${ clear ? '' : ' (too low)' }` : 'nothing across';
+				label( `shoring-${ i }`, clear ? 'shoring' : 'shoring-short', middle, Math.max( ...bands.map( band => band.top ) ), `${ SHORT_NAMES[ plan.system ] }, ${ said }`, 'middle', plan.lowest?.height );
 
 			}
 
