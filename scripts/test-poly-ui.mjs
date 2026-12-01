@@ -4,7 +4,7 @@
 // cover on a cone and a ridge (its sheet over the pile, the readout, sandbags or tires, what's
 // saved, unticked, poured again, moved and hidden); a pit lined on its floor, its walls or both (the
 // anchor strip and its sandbags, the readout against liningAreas, a shored side left unlined, a
-// shaped pit, undo); and screenshots in 3D and plan view when TEST_SHOTS names a folder.
+// shaped pit, undo); and screenshots in 3D and plan view when TEST_SCREENSHOTS names a folder.
 //
 // Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
 // TEST_VITE_PORT picks the port, or TEST_BASE=<url> uses a dev server that's already running
@@ -18,7 +18,7 @@ import { startVite } from './worker-harness.mjs';
 
 const require = createRequire( import.meta.url );
 const PORT = Number( process.env.TEST_VITE_PORT ) || 5199;
-const SHOTS = process.env.TEST_SHOTS;
+const SHOTS = process.env.TEST_SCREENSHOTS;
 const LAYOUT_KEY = 'neptune-twin.layout.Neptune Terminals';
 // On the stand-in's land, well clear of its water.
 const [ E, N ] = [ 1000, 400 ];
