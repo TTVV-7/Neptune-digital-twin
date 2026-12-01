@@ -81,6 +81,7 @@ async function openApp() {
 // Nothing placed or selected, the library open (build mode), and the P panel shown.
 async function fresh() {
 
+	if ( ! await page.evaluate( () => !! window.twin?.sidebar ) ) await openApp();
 	await page.evaluate( () => {
 
 		const { sidebar, layout, controls } = window.twin;
@@ -411,6 +412,149 @@ test( 'a ridge covered: poured again and moved, the sheet follows; hidden with t
 	assert.ok( ( await sheetOf( i ) ).sheet, 'back' );
 	// And the Show panel's own row for it.
 	assert.match( await page.evaluate( () => document.querySelector( '#layers [data-layer="poly"]' )?.textContent ?? '' ), /Poly sheeting\s*1/ );
+	assert.deepEqual( errors, [] );
+
+} );
+
+// Item i's sheet corners and weights in its pit's frame: [ u, v, depth below the rim ].
+function inPit( i, sheet ) {
+
+	return page.evaluate( async ( [ i, corners, places ] ) => {
+
+		const { toPit } = await import( '/src/excavation-design.js' );
+		const design = window.twin.earthworks.designs.get( window.placed[ i ] );
+		const frame = ( [ x, y, z ] ) => [ ...toPit( design.frame, x, z ), design.rim - y ];
+		return { corners: corners.map( frame ), places: places.map( frame ) };
+
+	}, [ i, sheet.corners, sheet.places ] );
+
+}
+
+// The readout's numbers: { floor, walls, anchor, total, rolls, weights }.
+function lining( text ) {
+
+	const number = pattern => Number( text.match( pattern )?.[ 1 ]?.replace( /,/g, '' ) ?? NaN );
+	return { floor: number( /floor ([\d,.]+) m²/ ), walls: number( /walls ([\d,.]+) m²/ ), anchor: number( /anchor ([\d,.]+) m²/ ), total: number( /: ([\d,.]+) m² of 6 mil poly/ ), rolls: number( /(\d+) rolls? \(/ ), weights: number( /(\d+) sandbags/ ) };
+
+}
+
+function liningAreas( params, which ) {
+
+	return page.evaluate( async ( [ params, which ] ) => {
+
+		const { liningAreas } = await import( '/src/poly-sheet.js' );
+		const { planExcavation } = await import( '/src/excavation-design.js' );
+		return liningAreas( planExcavation( params ), which );
+
+	}, [ params, which ] );
+
+}
+
+const PIT = { width: 10, length: 10, depth: 2, outline: 'floor', slopeBy: 'custom', slope: 1 };
+
+test( 'a 10 × 10 × 2 m pit lined: floor and walls, the floor, the walls; undone, saved as it was', async () => {
+
+	await fresh();
+	const i = await place( 'excavation', PIT );
+	const old = ( await sheetOf( i ) ).saved;
+	assert.equal( ( await sheetOf( i ) ).params.poly, 'none' );
+	await select( i );
+	let rows = await panelRows( 'Excavation' );
+	assert.equal( rows[ 'poly lining (6 mil)' ]?.value, 'none' );
+	assert.equal( rows[ 'poly colour' ].shown, false );
+	assert.equal( rows[ 'poly lining' ].shown, false, 'no readout while it\'s off' );
+
+	await setRow( 'Excavation', 'poly lining (6 mil)', 'floor and walls' );
+	await settle();
+	const both = await sheetOf( i );
+	assert.equal( both.params.poly, 'both' );
+	assert.equal( JSON.stringify( both.saved ), JSON.stringify( { ...old, poly: 'both' } ), 'saved: poly and nothing else new' );
+	const at = await inPit( i, both );
+	// It lines the floor (2 m down), the faces, and reaches 1 m past the top of the cut (7 m out).
+	const out = at.corners.map( ( [ u, v ] ) => Math.max( Math.abs( u ), Math.abs( v ) ) );
+	assert.ok( near( Math.max( ...out ), 8, 0.4 ), `out to ${ Math.max( ...out ) }` );
+	assert.ok( at.corners.some( ( [ u, v, d ] ) => Math.hypot( u, v ) < 1 && near( d, 2 - 0.03, 0.05 ) ), 'on the floor' );
+	assert.ok( at.corners.some( ( [ u, , d ] ) => near( u, 6, 0.3 ) && near( d, 1, 0.3 ) ), 'on a face' );
+	// Sandbags along the anchor strip's outer edge.
+	const outer = at.places.filter( ( [ u, v ] ) => near( Math.max( Math.abs( u ), Math.abs( v ) ), 8, 0.5 ) );
+	assert.ok( outer.length >= 30, `sandbags round the anchor strip (${ outer.length })` );
+	rows = await panelRows( 'Excavation' );
+	const readout = lining( rows[ 'poly lining' ].value );
+	const areas = await liningAreas( PIT, 'both' );
+	assert.match( rows[ 'poly lining' ].value, /^floor [\d,.]+ m², walls [\d,.]+ m², anchor [\d,.]+ m²: [\d,.]+ m² of 6 mil poly, \d+ rolls? \(20 × 100 ft\), \d+ sandbags\.$/ );
+	for ( const part of [ 'floor', 'walls', 'anchor' ] ) assert.ok( near( readout[ part ] / areas[ part ], 1, 0.02 ), `${ part } ${ readout[ part ] } against ${ areas[ part ] }` );
+	assert.equal( readout.weights, both.places.length, 'the sandbags drawn' );
+	// And the sheet itself is about that much: the ground's triangles, not the design's.
+	assert.ok( near( both.sheet.area / ( areas.floor + areas.walls + areas.anchor ), 1, 0.12 ), `drawn ${ both.sheet.area }` );
+	await shot( 'pit-lined-both', i, { distance: 22 } );
+	await shot( 'pit-lined-both-plan', i, { plan: true, distance: 16 } );
+
+	// The floor only: nothing up the faces.
+	await select( i );
+	await setRow( 'Excavation', 'poly lining (6 mil)', 'the floor' );
+	await settle();
+	const floor = await inPit( i, await sheetOf( i ) );
+	assert.ok( floor.corners.every( ( [ , , d ] ) => d > 2 - 0.1 - 0.03 ), `no corner above the floor plus 0.1 m: ${ JSON.stringify( floor.corners.filter( ( [ , , d ] ) => d <= 2 - 0.13 ).slice( 0, 5 ) ) }` );
+	assert.match( ( await panelRows( 'Excavation' ) )[ 'poly lining' ].value, /^floor [\d,.]+ m²: / );
+	await shot( 'pit-lined-floor', i, { distance: 22 } );
+
+	// The walls only: none on the floor's middle.
+	await select( i );
+	await setRow( 'Excavation', 'poly lining (6 mil)', 'the walls' );
+	await settle();
+	const walls = await inPit( i, await sheetOf( i ) );
+	assert.equal( walls.corners.filter( ( [ u, v ] ) => Math.abs( u ) < 4 && Math.abs( v ) < 4 ).length, 0, 'the floor\'s middle is bare' );
+	assert.ok( walls.corners.some( ( [ u ] ) => near( Math.abs( u ), 8, 0.4 ) ), 'the anchor strip' );
+
+	// Undone, it's the floor again; undone again, none, and saved as it was.
+	await page.evaluate( () => window.twin.sidebar.history.undo() );
+	await settle();
+	assert.equal( ( await sheetOf( i ) ).params.poly, 'floor' );
+	await page.evaluate( () => window.twin.sidebar.history.undo() );
+	await page.evaluate( () => window.twin.sidebar.history.undo() );
+	await settle();
+	const none = await sheetOf( i );
+	assert.equal( none.params.poly, 'none' );
+	assert.equal( none.sheet, undefined );
+	assert.equal( JSON.stringify( none.saved ), JSON.stringify( old ) );
+
+} );
+
+test( 'a sheet-piled side is left unlined, and the readout says so', async () => {
+
+	await fresh();
+	const i = await place( 'excavation', { ...PIT, method: 'sides', side1: 'sheet-piles', poly: 'both' } );
+	const sheet = await sheetOf( i );
+	assert.ok( sheet.sheet );
+	const at = await inPit( i, sheet );
+	// Side 1 is the front (+v): its face, 5 m out from the middle, from 0.2 m down to the floor.
+	const onFace = at.corners.filter( ( [ u, v, d ] ) => v > 5.3 && Math.abs( u ) < 4 && d > 0.2 && d < 1.8 );
+	assert.equal( onFace.length, 0, 'none on the sheet-piled face' );
+	assert.ok( at.corners.some( ( [ u, v, d ] ) => v < - 5.3 && d > 0.5 && d < 1.5 ), 'the back face is lined' );
+	const text = ( await sheetOf( i ), await select( i ), await panelRows( 'Excavation' ) )[ 'poly lining' ].value;
+	assert.match( text, /The shored faces \([\d,.]+ m²\) aren't lined: the shoring holds them\.$/ );
+	await shot( 'pit-lined-sheet-piled-side', i, { distance: 22 } );
+
+} );
+
+test( 'a shaped pit (an L) lined, floor and walls', async () => {
+
+	await fresh();
+	const L = [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, - 1 ], [ - 1, - 1 ], [ - 1, 5 ], [ - 5, 5 ] ];
+	const params = { points: L, depth: 2, outline: 'floor', slopeBy: 'custom', slope: 1, poly: 'both', polyWeights: 'tires' };
+	const i = await place( 'excavation', params );
+	const sheet = await sheetOf( i );
+	assert.ok( sheet.sheet, 'a sheet' );
+	assert.equal( sheet.weights, 'poly tires' );
+	await select( i );
+	const text = ( await panelRows( 'Excavation' ) )[ 'poly lining' ].value;
+	const readout = lining( text );
+	const areas = await liningAreas( params, 'both' );
+	for ( const part of [ 'floor', 'walls', 'anchor' ] ) assert.ok( near( readout[ part ] / areas[ part ], 1, 0.02 ), `${ part } ${ readout[ part ] } against ${ areas[ part ] }` );
+	assert.match( text, /, \d+ tires\.$/ );
+	assert.deepEqual( sheet.saved.poly, 'both' );
+	assert.deepEqual( sheet.saved.polyWeights, 'tires' );
+	await shot( 'pit-L-lined-tires', i, { distance: 22 } );
 	assert.deepEqual( errors, [] );
 
 } );

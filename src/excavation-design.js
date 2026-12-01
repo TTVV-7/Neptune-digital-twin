@@ -37,6 +37,7 @@
 import { insidePolygon, perimeter, pointsOf, polygonArea, polygonBounds, polygonDistance, winding } from './polygon.js';
 import { interiorAngle } from './polygon-edit.js';
 import { BASE_BOX, FT, MAX_SPREAD, PANEL, boxRun, boxStack } from './box-run.js';
+import { normalisePoly } from './poly-sheet.js';
 
 // --- the grid and the old code this must match -----------------------------------------------------
 
@@ -277,6 +278,12 @@ export const DEFAULTS = {
 	points: null,
 	// A shaped pit cut edge by edge: each edge's way, as side1..side4 are a rectangle's.
 	edges: null,
+	// Lined with 6 mil poly: none, its floor, its walls or both, and the poly's colour, weights and
+	// rolls (poly-sheet.js normalisePoly; written out here, which that module imports).
+	poly: 'none',
+	polyColour: 'white',
+	polyWeights: 'sandbags',
+	polyRoll: '20x100',
 };
 
 // The params the Excavation tool gives a new pit: the rectangle is the floor, the sides slope at
@@ -344,7 +351,7 @@ export function normaliseExcavation( p = {} ) {
 
 	}
 
-	return out;
+	return { ...out, ...normalisePoly( p, 'pit' ) };
 
 }
 

@@ -29,7 +29,9 @@ const SANDBAG_MATERIAL = new MeshStandardMaterial( { color: 0xb59a6a, roughness:
 const TIRE_MATERIAL = new MeshStandardMaterial( { color: 0x1b1b1b, roughness: 0.85 } );
 const WEIGHT_SHAPES = { sandbags: { geometry: SANDBAG, material: SANDBAG_MATERIAL, half: 0.06 }, tires: { geometry: TIRE, material: TIRE_MATERIAL, half: 0.08 } };
 
-// The sheet's look in each colour (poly-sheet.js COLOURS), and its seams' a little darker.
+// The sheet's look in each colour (poly-sheet.js COLOURS), and its seams', where two layers lap: a
+// shade darker (lighter on black).
+const SEAM_COLOURS = { white: 0xc4c9cc, clear: 0xb9c9d1, black: 0x3c3f42 };
 const sheetMaterials = new Map();
 function sheetMaterial( colour, seam = false ) {
 
@@ -37,8 +39,7 @@ function sheetMaterial( colour, seam = false ) {
 	if ( ! sheetMaterials.has( key ) ) {
 
 		const { colour: hex, opacity } = COLOURS[ colour ] ?? COLOURS.white;
-		const tint = new Color( hex );
-		if ( seam ) tint.offsetHSL( 0, 0, colour === 'black' ? 0.1 : - 0.2 );
+		const tint = new Color( seam ? SEAM_COLOURS[ colour ] ?? SEAM_COLOURS.white : hex );
 		sheetMaterials.set( key, new MeshStandardMaterial( {
 			color: tint,
 			roughness: 0.35,
@@ -158,8 +159,8 @@ export function setUpPoly( { scene, terrain, models, layers, designs, onUpdate, 
 		}
 
 		if ( deepest < CUT_BELOW ) return null;
-		// Each node: 1 lined floor, 2 a lined wall, 0 not lined (a shored face, or not chosen), -1
-		// not dug.
+		// Each node: 1 lined floor, 2 a lined wall, 0 a floor not lined, 3 a wall not lined (a shored
+		// face, or not chosen), -1 not dug.
 		const lining = new Int8Array( nodes.count );
 		for ( let n = 0; n < nodes.count; n ++ ) {
 
@@ -175,7 +176,7 @@ export function setUpPoly( { scene, terrain, models, layers, designs, onUpdate, 
 			else {
 
 				const [ u, v ] = toPit( design.frame, nodes.x[ n ], nodes.z[ n ] );
-				lining[ n ] = ( which === 'walls' || which === 'both' ) && ! shored( u, v ) ? 2 : 0;
+				lining[ n ] = ( which === 'walls' || which === 'both' ) && ! shored( u, v ) ? 2 : 3;
 
 			}
 
@@ -189,7 +190,10 @@ export function setUpPoly( { scene, terrain, models, layers, designs, onUpdate, 
 		const covered = new Float32Array( nodes.count );
 		for ( let n = 0; n < nodes.count; n ++ ) {
 
-			if ( lining[ n ] > 0 ) covered[ n ] = 1;
+			// A lined floor stops where the face beside it, if that isn't lined, is 2 FLOOR_WITHIN up
+			// (the floor's own nodes are within FLOOR_WITHIN), not halfway up to the next node.
+			if ( lining[ n ] === 2 ) covered[ n ] = 1;
+			else if ( lining[ n ] === 1 || lining[ n ] === 3 ) covered[ n ] = 2 * FLOOR_WITHIN - ( deepest - depth[ n ] );
 			else if ( lining[ n ] === 0 ) covered[ n ] = - 1;
 			else covered[ n ] = out[ n ];
 
@@ -375,7 +379,17 @@ export function setUpPoly( { scene, terrain, models, layers, designs, onUpdate, 
 		const places = [];
 		for ( const loop of edges ) places.push( ...along( loop, weights.edge ) );
 		const seamLines = seams.map( run => run.map( ( [ x, z ] ) => [ x, z, heightAt( x, z ) ] ) );
-		for ( const run of seamLines ) places.push( ...along( run, weights.seam, false ) );
+		// (Not where one along an edge already holds the end of a seam.)
+		const edgePlaces = places.length;
+		for ( const run of seamLines ) {
+
+			for ( const place of along( run, weights.seam, false ) ) {
+
+				if ( ! places.slice( 0, edgePlaces ).some( p => Math.hypot( p.x - place.x, p.z - place.z ) < weights.edge * 0.6 ) ) places.push( place );
+
+			}
+
+		}
 		const shape = WEIGHT_SHAPES[ params.polyWeights ] ?? WEIGHT_SHAPES.sandbags;
 		const bags = new InstancedMesh( shape.geometry, shape.material, Math.max( 1, places.length ) );
 		bags.name = `poly ${ params.polyWeights === 'tires' ? 'tires' : 'sandbags' }`;
