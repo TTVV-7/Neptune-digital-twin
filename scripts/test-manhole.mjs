@@ -181,3 +181,86 @@ test( 'what its pit holds: the structure below the ground, the bedding, the back
 	assert.equal( vv.backfill, 0 );
 
 } );
+
+// --- shored pits -------------------------------------------------------------------------------------
+
+// Manholes as they were saved before pits could be shored: every key a save could have had, as literal
+// JSON, one per type.
+const OLD_MANHOLES = [
+	'{"type":"manhole","label":"MH1","slopeBy":"soil"}',
+	'{"type":"catch-basin","label":"CB1","method":"bench","slopeBy":"soil","benchHeight":1,"benchWidth":1.2}',
+	'{"type":"vault","label":"VLT2","depth":2.8,"rimBy":"level","rimLevel":12.35,"slopeBy":"soil"}',
+	'{"type":"handhole","label":"HH1","sump":0.2,"clearance":0.3,"soil":"B","slopeBy":"soil"}',
+	'{"type":"manhole","label":"MH4","depth":3.6,"sump":0.4,"clearance":1,"method":"bench","soil":"A","slope":0.5}',
+];
+
+test( 'old manholes save byte for byte', () => {
+
+	for ( const json of OLD_MANHOLES ) assert.equal( JSON.stringify( M.saveManhole( M.normaliseManhole( JSON.parse( json ) ) ) ), json );
+	// The new keys only when they're set.
+	assert.deepEqual( M.saveManhole( M.normaliseManhole( { type: 'manhole', method: 'slide-rail', railPosts: 'linear' } ) ), { type: 'manhole', method: 'slide-rail', railPosts: 'linear' } );
+	assert.deepEqual( M.saveManhole( M.normaliseManhole( { type: 'manhole', method: 'hydraulic', sheeting: 'none' } ) ), { type: 'manhole', method: 'hydraulic', sheeting: 'none' } );
+	assert.deepEqual( M.saveManhole( M.normaliseManhole( { type: 'manhole', method: 'wobbly', railPosts: 'x', sheeting: 'y' } ) ), { type: 'manhole' } );
+
+} );
+
+test( 'shored pits are sized for the wall', () => {
+
+	// A 1200 mm manhole: 1.473 outside, 0.6 clearance each side, 2.673 of room.
+	const pit = method => M.manholePit( M.normaliseManhole( { method } ), 0 );
+	// A box rounds up to the sizes boxes come in: 6, 8, 10 ft.
+	assert.deepEqual( M.boxInside( M.normaliseManhole( { method: 'box' } ) ), [ 3.048, 3.048 ] );
+	assert.ok( near( pit( 'box' ).width, 3.288, 0.0005 ) );
+	assert.ok( near( pit( 'slide-rail' ).width, 3.173, 0.0005 ) );
+	assert.ok( near( pit( 'sheet-piles' ).width, 3.773, 0.0005 ) );
+	assert.ok( near( pit( 'hydraulic' ).width, 2.930, 0.0005 ) );
+	assert.ok( near( M.manholePit( M.normaliseManhole( { method: 'hydraulic', sheeting: 'none' } ), 0 ).width, 2.873, 0.0005 ) );
+	// A vault's box: 2.846 + 1.2 = 4.046 -> 14 ft; 4.066 + 1.2 = 5.266 -> 18 ft, bigger than boxes come.
+	const vault = M.boxInside( M.normaliseManhole( { type: 'vault', method: 'box' } ) );
+	assert.ok( near( vault[ 0 ], 14 * 0.3048, 0.0005 ) );
+	assert.ok( near( vault[ 1 ], 18 * 0.3048, 0.0005 ) );
+	// The same depth, sloped or shored.
+	assert.equal( pit( 'box' ).depth, pit( 'slope' ).depth );
+	// The wall each side.
+	assert.equal( M.pitWall( M.normaliseManhole( { method: 'slope' } ) ), 0 );
+	assert.equal( M.pitWall( M.normaliseManhole( { method: 'slide-rail' } ) ), 0.25 );
+	assert.ok( near( M.pitWall( M.normaliseManhole( { method: 'sheet-piles' } ) ), 0.55, 1e-9 ) );
+
+} );
+
+test( 'a shored pit is dug vertical and not flagged for it', () => {
+
+	for ( const method of M.PIT_SHORED ) {
+
+		const params = M.normaliseManhole( { method, depth: 3 } );
+		const pit = M.manholePit( params, 0 );
+		assert.equal( pit.method, 'slope' );
+		assert.equal( pit.slope, 0 );
+		const { floorSize } = outlines( planExcavation( pit ).geom );
+		assert.ok( near( floorSize.width, pit.width, 0.01 ) );
+		const flags = M.manholeFlags( params, M.manholeLevels( params, 0 ), [], { pitDepth: pit.depth, vertical: true } );
+		assert.ok( ! flags.some( f => f.id === 'vertical' ) );
+
+	}
+
+	// Sloped at 0 it still is.
+	const params = M.normaliseManhole( { slope: 0, depth: 3 } );
+	assert.ok( M.manholeFlags( params, M.manholeLevels( params, 0 ), [], { pitDepth: 3.5, vertical: true } ).some( f => f.id === 'vertical' ) );
+	// Old pits are the same object as before.
+	assert.deepEqual( Object.keys( M.manholePit( M.normaliseManhole( {} ), 0 ) ), [ 'width', 'length', 'depth', 'outline', 'method', 'soil', 'slopeBy', 'slope', 'benchHeight', 'benchWidth', 'bracing' ] );
+
+} );
+
+test( 'pitReach: round and at an angle, to the pit\'s outline', () => {
+
+	const mh = M.normaliseManhole( { method: 'box' } );
+	// A round structure's pit is square: to the side straight out, further corner-ways.
+	assert.ok( near( M.pitReach( mh, 0, [ 1, 0 ] ), 3.288 / 2, 0.0005 ) );
+	assert.ok( near( M.pitReach( mh, 30, [ Math.cos( Math.PI / 6 ), - Math.sin( Math.PI / 6 ) ] ), 3.288 / 2, 0.0005 ) );
+	assert.ok( near( M.pitReach( mh, 0, [ Math.SQRT1_2, Math.SQRT1_2 ] ), 3.288 / 2 / Math.SQRT1_2, 0.001 ) );
+	const vault = M.normaliseManhole( { type: 'vault', method: 'slide-rail' } );
+	const pit = M.manholePit( vault, 0 );
+	assert.ok( near( M.pitReach( vault, 0, [ 0, 1 ] ), pit.length / 2, 1e-9 ) );
+	assert.ok( near( M.pitReach( vault, 90, [ 0, 1 ] ), pit.width / 2, 1e-9 ) );
+
+} );

@@ -40,12 +40,24 @@ const FAR = 1e9;
 // any more keep the steep face.
 const MAX_SHAPES = 16;
 const MAX_CORNERS = 256;
+// A shored pipe trench is given leg by leg (trenches.js): each leg's centreline ends (world x and z),
+// its half width, how far behind the cut line the shoring's back is, its length, and the floor's
+// level and the ground's at each end, and how far its line runs on past each end on the outside of
+// a square-cornered bend (slide rail, sheet piles). A node within the band of a wall goes onto the
+// back of the
+// nearer wall: down to the floor if it's dug (the trench's cut eases across a cell, so the nodes
+// just outside it are dug too), at its own height if it isn't. The walls go straight up and the
+// floor runs flat between them, where the grid draws a trench narrower than two cells as a V. Up to
+// 64 legs at once; any more keep the V.
+const MAX_LEGS = 64;
 
 const GLSL = /* glsl */`
 uniform vec4 twinShore[ ${ MAX_PITS * PER_PIT } ];
 uniform int twinShoreCount;
 uniform sampler2D twinShoreShapes;
 uniform int twinShoreShapeCount;
+uniform sampler2D twinShoreLegs;
+uniform int twinShoreLegCount;
 
 float twinShoreEase( float x ) {
 
@@ -221,6 +233,47 @@ bool twinShoreShape( inout vec3 p ) {
 	return false;
 
 }
+
+// The same for a shored trench's legs: within a leg's length, a node within the band of a wall goes
+// onto the back of the nearer wall, down to the floor there if it's dug (more than 0.1 m below the
+// ground along the centreline), at its own height if not. Round a bend and past the ends the ground
+// is left as dug.
+bool twinShoreLeg( inout vec3 p ) {
+
+	for ( int i = 0; i < ${ MAX_LEGS }; i ++ ) {
+
+		if ( i >= twinShoreLegCount ) break;
+		vec4 ends = texelFetch( twinShoreLegs, ivec2( i, 0 ), 0 );
+		vec4 size = texelFetch( twinShoreLegs, ivec2( i, 1 ), 0 );
+		vec2 dir = ( ends.zw - ends.xy ) / max( size.z, 1.0e-6 );
+		vec2 d = p.xz - ends.xy;
+		float along = dot( d, dir );
+		float across = d.x * dir.y - d.y * dir.x;
+		float beyond = abs( across ) - size.x;
+		if ( beyond > ${ BAND.toFixed( 3 ) } ) continue;
+		// On the outside of a square bend, on past the end to the corner, and outside the wall a band
+		// further, round the corner.
+		vec4 past = texelFetch( twinShoreLegs, ivec2( i, 3 ), 0 );
+		float corner = ${ BAND.toFixed( 3 ) } * step( 0.0, beyond );
+		float before = step( 1.0e-6, past.y * across ) * ( past.x + corner * step( 1.0e-6, past.x ) );
+		float after = step( 1.0e-6, past.w * across ) * ( past.z + corner * step( 1.0e-6, past.z ) );
+		if ( along < - before || along > size.z + after ) continue;
+		vec4 levels = texelFetch( twinShoreLegs, ivec2( i, 2 ), 0 );
+		float t = clamp( along / max( size.z, 1.0e-6 ), 0.0, 1.0 );
+		float ground = mix( levels.z, levels.w, t );
+		// Round the outside of the corner, beyond the walls: the ground, not dug.
+		if ( along < - past.x || along > size.z + past.z ) p.y = max( p.y, ground );
+		else if ( p.y < ground - 0.1 ) p.y = mix( levels.x, levels.y, t );
+		else if ( beyond < 0.0 ) return false;
+
+		p.xz = ends.xy + dir * along + vec2( dir.y, - dir.x ) * sign( across + 1.0e-6 ) * ( size.x + size.y );
+		return true;
+
+	}
+
+	return false;
+
+}
 `;
 
 // Chains onto the terrain's surface material, as hideUnderEarthworks (terrain.js) does onto
@@ -235,11 +288,16 @@ export function shoreTheGround( terrain ) {
 	const shapes = new DataTexture( new Float32Array( MAX_CORNERS * 3 * 4 ), MAX_CORNERS, 3, RGBAFormat, FloatType );
 	shapes.magFilter = shapes.minFilter = NearestFilter;
 	shapes.needsUpdate = true;
+	const legs = new DataTexture( new Float32Array( MAX_LEGS * 4 * 4 ), MAX_LEGS, 4, RGBAFormat, FloatType );
+	legs.magFilter = legs.minFilter = NearestFilter;
+	legs.needsUpdate = true;
 	const uniforms = {
 		twinShore: { value: Array.from( { length: MAX_PITS * PER_PIT }, () => new Vector4() ) },
 		twinShoreCount: { value: 0 },
 		twinShoreShapes: { value: shapes },
 		twinShoreShapeCount: { value: 0 },
+		twinShoreLegs: { value: legs },
+		twinShoreLegCount: { value: 0 },
 	};
 	const previous = material.onBeforeCompile;
 	material.onBeforeCompile = ( shader, renderer ) => {
@@ -254,7 +312,7 @@ export function shoreTheGround( terrain ) {
 				'#include <beginnormal_vertex>',
 				'vec3 twinShoreFrom = ( modelMatrix * vec4( position, 1.0 ) ).xyz;',
 				'vec3 twinShoreTo = twinShoreFrom;',
-				'if ( twinShoreNode( twinShoreTo ) || twinShoreShape( twinShoreTo ) ) objectNormal = vec3( 0.0, 1.0, 0.0 );',
+				'if ( twinShoreNode( twinShoreTo ) || twinShoreShape( twinShoreTo ) || twinShoreLeg( twinShoreTo ) ) objectNormal = vec3( 0.0, 1.0, 0.0 );',
 			].join( '\n' ) )
 			.replace( '#include <begin_vertex>', '#include <begin_vertex>\ntransformed += twinShoreTo - twinShoreFrom;' );
 
@@ -298,6 +356,31 @@ export function shoreTheGround( terrain ) {
 
 			shapes.needsUpdate = true;
 			uniforms.twinShoreShapeCount.value = count;
+
+		},
+		// Shored trenches' legs: [ { a: [ x, z ], b: [ x, z ] (the centreline's ends in the world),
+		// half (half the cut's width), back (how far behind the cut line the shoring's back is),
+		// floors: [ at a, at b ], grounds: [ at a, at b ], past: [ before a, its side, after b, its
+		// side ]: how far the line runs on past each end on the outside of a square bend, and which
+		// side that is (+1 where x dz - z dx > 0 going a to b, -1 the other, 0 neither) } ], in the
+		// texture.
+		setLegs( list ) {
+
+			const data = legs.image.data;
+			data.fill( 0 );
+			const count = Math.min( list.length, MAX_LEGS );
+			for ( let i = 0; i < count; i ++ ) {
+
+				const { a, b, half, back, floors, grounds, past = [ 0, 0, 0, 0 ] } = list[ i ];
+				data.set( [ a[ 0 ], a[ 1 ], b[ 0 ], b[ 1 ] ], i * 4 );
+				data.set( [ half, back, Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), 0 ], ( MAX_LEGS + i ) * 4 );
+				data.set( [ ...floors, ...grounds ], ( 2 * MAX_LEGS + i ) * 4 );
+				data.set( past, ( 3 * MAX_LEGS + i ) * 4 );
+
+			}
+
+			legs.needsUpdate = true;
+			uniforms.twinShoreLegCount.value = count;
 
 		},
 		set( pits ) {

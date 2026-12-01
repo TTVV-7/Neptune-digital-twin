@@ -489,23 +489,40 @@ grey) or a block of lean concrete, on a sand bed the trench's width.
 ### Width and sides
 
 - **Width at the floor:** what goes in it plus the **clearance each side** (default 300 mm, the
-  common North American standard drawing's), plus a trench box's panels (0.12 m each) when it has
-  one, rounded up to 5 cm: 0.85 m for an 8 in pipe. Or set your own (0 works it out again).
+  common North American standard drawing's), plus the shoring's wall each side when it's shored,
+  rounded up to 5 cm: 0.85 m for an 8 in pipe. Or set your own (0 works it out again). The wall
+  each side, by system:
+
+  | Sides | Each side | 8 in PVC |
+  | --- | --- | --- |
+  | sloped, stepped | 0 | 0.85 m |
+  | trench box | 0.12 m (the panel) | 1.10 m |
+  | hydraulic shores | 0.06 m (the rail), plus 28.6 mm of plywood or 19 mm of FinForm | 0.95 m, 1.00 m sheeted |
+  | slide rail | 0.25 m (the posts; the panels stand 0.02 to 0.14 m in) | 1.35 m |
+  | sheet piles | 0.19 m (to the sheets' inner flanges: the cut runs down their middle); and at least room for the pipe plus 0.1 m between the W360 walers | 1.45 m |
+
 - **Sides:** *sloped* for the soil (as an excavation's: soil A to C and wet, or a ratio of your own;
   0 is vertical), *stepped* (benched, the benches counted for the depth at each point along it), or
-  in a **trench box**. A trench box is laid leg by leg along the path: each straight leg gets the
-  fewest standard boxes (8 to 24 ft) that leave no room for another, centred on it, stacked 8 ft
-  with a 4 ft stacker to stand at least 0.3 m out of the ground at that leg's deepest, the same rule
-  as an excavation's trench box. They're drawn in the trench, on its floor, and show outside build
-  mode too: they're real things on site. The P panel lists them leg by leg; the boxes leave the
-  ends open, which the checks say.
-- The ends are square: sloped like the sides, or vertical in a box. Round a bend the outside of the
-  cut rounds and the inside is dug once.
-- The checks: deeper than 1.2 m with vertical sides and no box, sloped steeper than 3 : 4 or than
+  shored: a **trench box**, **aluminium hydraulic shores** (with **sheeting behind the rails**:
+  none, plywood or FinForm), **slide rail**, or **sheet piles, walers and struts**. A shored trench
+  is dug vertical. Each system is laid leg by leg along the path, set back at the bends so straight
+  runs don't clash, stacked or stepped down for the ground over each box or bay, with its lowest
+  spreader, cylinder or strut checked against the room the pipe needs under it; slide rail and
+  sheet piles close the trench's ends and turn its bends on corner posts or corner piles, so the
+  outside of their bends is dug square. The shoring is drawn in the trench and shows outside build
+  mode too: it's a real thing on site. [shoring.md](shoring.md#pipe-trenches) has each system, its
+  sizes and limits and where they come from.
+- The P panel's **Quantities** list the boxes leg by leg (and which boxes step down), or the other
+  systems' members and weight (**shoring**), and **clear under the lowest strut**: how high the
+  lowest spreader, cylinder or strut is over the floor, the clear height under it, and what the pipe
+  needs (its bedding, its outside height and 0.15 m).
+- The ends are square: sloped like the sides, or vertical when shored. Round a bend the outside of
+  the cut rounds (square with slide rail or sheet piles) and the inside is dug once.
+- The checks: deeper than 1.2 m with vertical sides and no shoring, sloped steeper than 3 : 4 or than
   the soil's slope, benches over 1.2 m high or in soft ground, over 6 m deep, a box too wide for its
   spreaders (4.5 m between the panels), a leg too short for a box, a width set by hand narrower
-  than the pipe or duct bank (stop) or leaving less than the clearance each side of it (warn), and
-  cover under the least.
+  than the pipe or duct bank (stop) or leaving less than the clearance each side of it between the
+  shoring's walls (warn), and cover under the least; and the shoring's own (shoring.md).
 
 ### Quantities and the spoil pile
 
@@ -539,7 +556,12 @@ that joins exactly two trenches, chainage running on, each structure drawn from 
 bottom of its base with *MH2 RIM 12.00 / INV 9.60* over it, and a pipe coming in higher labelled
 *IN 9.90 (drop 0.30)*. It stops at a junction of three or more, or at an end with no manhole. The
 card follows the trench (and its manholes) while it's open; Esc or ✕ closes it. There's no 3D
-cut-away: the profile runs along a bent path.
+cut-away: the profile runs along a bent path. A shored trench's shoring is drawn on it too: each
+box or slide rail bay outlined from its floor to the top of its stack, each hydraulic shore as its
+rails, a sheet-piled leg's walls as one band standing 1 m out of the ground, and the lowest
+spreader, cylinder or strut dashed over the pipe, labelled once a run (*trench boxes, spreaders 1.20
+m up*), in red where the pipe doesn't fit under it (*hydraulic shores, cylinders 1.20 m up (too
+low)*).
 
 ## Manholes
 
@@ -577,7 +599,19 @@ numbered. The structure shows outside build mode too; the outline of its pit's f
 - **Its pit** is an excavation's, dug from the ground: its floor the structure's outside plus the
   **room round it** (default 0.6 m, what a crew needs to set and grout the sections) each side (a
   round one's the square round it), its sides sloped for the soil (or a ratio of your own, 0
-  vertical) or stepped. The P panel gives the rim, invert and bottom of the base, the structure's
+  vertical) or stepped, or **shored** ([shoring.md](shoring.md#manhole-pits)): a **manhole box** (a
+  four-sided steel shield, 6 to 16 ft inside in 2 ft steps, the room rounded up to the next size),
+  **slide rail** (corner posts where every side is 4 m or less, else linear posts with end panels and
+  roller struts; *slide rail posts* can force either), **sheet piles + waler frame**, or a **hydraulic
+  manhole brace** for pits up to 12 ft (3.66 m) a side and 20 ft (6.1 m) deep (*sheeting behind the
+  walers*: plywood unless set to FinForm or none). A shored pit is dug straight down to the room
+  inside its shoring plus the shoring's wall each side: a box's 0.12 m panels, slide rail's 0.25 m
+  posts, sheet piles' 0.19 m to their inner flange and the 0.36 m waler inside it, a brace's 0.1 m
+  waler and its sheeting. A 1200 mm manhole with 0.6 m round it is in a 2.67 m pit sloped, 3.29 m in a
+  10 × 10 ft box, 3.17 m in slide rail, 3.77 m in sheet piles and 2.93 m in a plywood-sheeted brace.
+  The boxes or panels stack from the pit's floor, which the rim and invert set, to 0.3 m over the
+  ground at the pit's highest corner or the rim, whichever is higher: 2.4 m to the invert puts the
+  floor 2.75 m down, an 8 ft box and a 4 ft stacker. The P panel gives the rim, invert and bottom of the base, the structure's
   size, the pit's floor and depth, the cut (the terrain's), what the pit holds (the structure below
   the ground, the bedding under it, the backfill round it: the cut less those two, and the surplus
   they put out, swollen ×1.25), the pipes in and out, the checks and the planning aid. Its label:
@@ -592,7 +626,10 @@ numbered. The structure shows outside build mode too; the outline of its pit's f
   its crown above the lowest pipe in's (a bigger pipe out at the same invert: match crowns, with a
   drop on the pipe in), no fall across the structure (the pipe out at or within 30 mm of the lowest
   pipe in: give the pipe in a drop of about 30 mm), and a pipe coming in more than 0.6 m above the
-  invert (it needs a drop pipe, inside or outside the structure).
+  invert (it needs a drop pipe, inside or outside the structure). A shored pit isn't flagged for
+  its vertical sides; its shoring's own checks join them (a box bigger than boxes come, a cut-out
+  too big for a box panel, struts in the structure's way, a brace too big or too deep, soil C behind
+  a brace), and the P panel's *shoring* row lists its members, how many and a rough weight.
 
 ### Joining trenches
 
@@ -619,6 +656,14 @@ numbered. The structure shows outside build mode too; the outline of its pit's f
   to what's dug. So do their backfills, but how they're split follows the cut: with the trench
   placed first, its backfill takes in the ground round the structure inside its width (out to the
   structure's middle), and the structure's backfill has that much less.
+- **Where a shored trench meets a shored pit,** the trench's boxes, bays, shores or sheets stop at the
+  pit's shoring's outside face along the trench's line (at a sloped pit, at its floor's edge), laid
+  from there outward; the pit's shoring opens for it where the trench's centreline crosses its wall:
+  a pipe cut-out in a manhole box's panel, an opening between two posts in slide rail (with a toe
+  panel under it down to the pit's floor), sheets burned out for the pipe (on T-junction piles where a
+  sheet-piled trench comes in), or a brace's waler cut (flagged). A gap left between them is noted,
+  and warned deeper than 1.2 m when it's over 0.3 m ([shoring.md](shoring.md#where-a-trench-meets-it)).
+  The overlap of the cuts is still counted once, and each one's shoring is counted with its own.
 
 ## Labels and volumes
 
@@ -668,8 +713,16 @@ rectangles are saved exactly as before. A trench saves its `points` (`[[east, no
 from the middle of the box round them as if facing north) and only the settings you've changed from
 the defaults: a new one saves `{ points, slopeBy: 'soil' }`. One joined to a manhole saves the
 manhole's id at that end (`startManhole`, `endManhole`) and any drop (`startDrop`, `endDrop`). A
+shored one saves its `method` (`'box'`, `'hydraulic'`, `'slide-rail'` or `'sheet-piles'`), and
+`sheeting` (`'plywood'` or `'finform'`) only once it's been set and only with hydraulic shores
+(switched to other sides, the sheeting is kept while the trench is open, so switching back finds it,
+but isn't saved): trenches saved before shoring came in load and save byte for byte. A
 manhole saves its `type` and the settings that differ from its type's (a new one `{ type, label,
-slopeBy: 'soil' }`), and its `id` once a trench has joined it. Ground dug or dumped
+slopeBy: 'soil' }`), and its `id` once a trench has joined it. A shored pit saves its `method`
+(`'box'`, `'slide-rail'`, `'sheet-piles'` or `'hydraulic'`), and `railPosts` (`'corner'` or
+`'linear'`) and `sheeting` (`'none'` or `'finform'`) only once they've been set, and each only with
+the pit it goes with (slide rail, a hydraulic brace): manholes saved before load and save byte for
+byte. Ground dug or dumped
 some other way (see below) is saved with the layout too, to the centimetre.
 
 The layout is saved in this browser, which has room for about 5 MB. A site of placed items takes a
@@ -704,18 +757,28 @@ in the ground it stood on.
   section card opens and compares the methods.
 - Excavations and ridges can be up to 200 m long; cones up to 20,000 m³ (**Spoil pile** makes a
   ridge for more).
-- A trench's vertical sides (or a trench box's) are drawn averaged over one grid cell, so its floor
-  is right on the centreline and its volume right, but a trench under about 1 m wide shows as a
-  steep-sided groove rather than a square one; the box itself is drawn straight.
+- A trench's vertical sides are dug averaged over one grid cell, so its floor is right on the
+  centreline and its volume right, but a trench under about 1 m wide shows as a steep-sided groove
+  rather than a square one. When it's shored, the ground's walls are drawn straight behind the
+  shoring and its floor flat, leg by leg (up to 64 legs at once), as a shored pit's are; round the
+  inside of a bend and past its ends the groove shows.
 - A trench's levels are straight between its ends: no flow, capacity or pipe sizing yet, and nothing
-  flags a pipe laid flat or uphill. Trench boxes are laid per straight leg. A trench's spoil pile is
+  flags a pipe laid flat or uphill. Trench shoring is laid per straight leg: boxes and hydraulic
+  shores leave the outside of a bend open, which the checks flag; slide rail and sheet piles turn it
+  on a corner post or pile. The shoring is a layout from typical sizes and tables, not a design (no
+  loads, no member checks, no dewatering). A trench's spoil pile is
   one ridge beside one leg (up to 200 m long), kept off joined manholes' pits but not off other
   cuts beside it.
 - A trench's depth is read from the ground under its centreline every metre; across a slope its
   sides climb to the higher ground as a pit's do.
 - No flow, capacity or sizing yet (a later step): a profile shows the levels, not whether the pipe
-  carries its flow. A manhole's pit is sloped or stepped only (no shoring: place an excavation
-  round it and shore that). A profile runs through manholes joining exactly two trenches.
+  carries its flow. A profile runs through manholes joining exactly two trenches.
+- A manhole's pit is shored as a whole, all four sides with one system, square to the structure (a
+  round one in a square pit). It's a layout from typical sizes, not a design: no loads, no member
+  checks; a hydraulic brace is a layout aid only, and one cut for a trench coming in is outside
+  makers' tables. Where a trench comes in, the opening or cut-out is drawn square in the wall; a
+  manhole box's cut-out is drawn rectangular (makers' have an arched head). The profile shows a
+  trench's shoring, not a manhole pit's.
 
 ## For developers: digging from code
 
@@ -775,6 +838,8 @@ Claude's connector (`worker/drive/mcp.js`) has `add_trench` (a path of 2 to 50 p
 it; depths, or levels, or a level and a grade; bedding, clearance, width, sides, soil and least
 cover; `from_manhole` and `to_manhole` to join manholes by their `get_project` index, with the
 project's `version`, and `drop_start`, `drop_end`) and `add_manhole` (a type at a point, its label,
-depth, a fixed `rim`, sump, room round it and its pit's sides). `get_project` lists a trench's path
+depth, a fixed `rim`, sump, room round it and its pit's sides). A shored trench's or pit's reply gives
+its shoring on level ground, then *Checks:* (what stops it) and *Warnings:* (what it warns of, such
+as vertical shores in soil C or a pit over 6 m), each with its source. `get_project` lists a trench's path
 on the site, its length and what it carries, and a manhole's type, label and id; `view_site` draws
 a trench as an orange line along its path and a manhole grey. `npm run test:build-mcp` checks them.

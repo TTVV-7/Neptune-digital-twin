@@ -147,8 +147,8 @@ export const MAX_STRUT = 20;
 // Room needed between two walers for struts to go in, besides the walers (tool default).
 const NARROW_ROOM = 0.3;
 // Corner braces in pits at least this wide, their legs up to this long along each wall (shoring.js).
-const CORNER_WIDTH = 6;
-const CORNER_LEG = 3.5;
+export const CORNER_WIDTH = 6;
+export const CORNER_LEG = 3.5;
 // King posts go this far below the floor (tool default).
 const KING_POST_TOE = 3;
 // Rakers: 45 degrees by default (designers' usual [DXR]), to a kicker block on the floor.
@@ -172,9 +172,9 @@ export const MIN_SPACING = 1.2;
 export const MAX_SPACING = 20;
 // Embedment below the floor (tool defaults from the research: Illinois DOT and Enercalc for
 // cantilevers in loose fill, GEC 4's example for braced walls), at least 1.5 m.
-const TOE_CANTILEVER = 1.5;
-const TOE_BRACED = 0.5;
-const MIN_TOE = 1.5;
+export const TOE_CANTILEVER = 1.5;
+export const TOE_BRACED = 0.5;
+export const MIN_TOE = 1.5;
 // The single waler the first shoring drew 0.7 m down in sheet-piled pits (shoring.js WALER_Y),
 // with struts across up to 12 m (shoring.js MAX_STRUT) in pits over 4 m deep.
 const CLASSIC_LEVEL = 0.7;
@@ -186,10 +186,10 @@ const CLASSIC_MAX_STRUT = 12;
 // of 90 degrees (inside or outside the pit: the same section serves both), otherwise one fabricated
 // (welded) to the angle. Interlocks swing about this much, so a turn under it needs none (tool
 // default, from suppliers' corner and junction details).
-const CORNER_TOLERANCE = 5;
+export const CORNER_TOLERANCE = 5;
 // No corner pile, corner post or waler mitre is made for a corner sharper than this inside angle
 // (tool default).
-const SHARPEST_CORNER = 45;
+export const SHARPEST_CORNER = 45;
 // The shortest wall worth driving: two sheets (1.2 m), or a soldier pile bay of 0.6 m (tool default).
 const SHEET_MIN = 1.2;
 const SOLDIER_MIN = 0.6;
@@ -203,11 +203,11 @@ const BRACE_CORNER = 150;
 // Slide rail: posts at most 4 m apart (shoring.js SLIDE_RAIL_BAY); panels about 2 m long at the
 // shortest (tool default, from common catalogues); a standard corner post turns 90 degrees, within
 // 5, an adjustable one from 95 up to 175, and a line post takes a kink of 5 or less (tool default).
-const SLIDE_RAIL_BAY = 4;
-const SLIDE_RAIL_MIN = 2;
-const RAIL_CORNER = [ 85, 95 ];
-const RAIL_ADJUSTABLE = [ 95, 175 ];
-const RAIL_LINE = 5;
+export const SLIDE_RAIL_BAY = 4;
+export const SLIDE_RAIL_MIN = 2;
+export const RAIL_CORNER = [ 85, 95 ];
+export const RAIL_ADJUSTABLE = [ 95, 175 ];
+export const RAIL_LINE = 5;
 
 // --- params ----------------------------------------------------------------------------------------
 
@@ -2335,7 +2335,7 @@ export function supportSpacing( params, type ) {
 }
 
 // A pile or sheet's length: out of the ground, the depth and the toe, rounded up to 0.5 m.
-function pileLength( stickUp, depth, toe ) {
+export function pileLength( stickUp, depth, toe ) {
 
 	return Math.ceil( ( stickUp + depth + toe ) * 2 ) / 2;
 

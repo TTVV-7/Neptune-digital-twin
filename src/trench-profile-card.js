@@ -136,6 +136,9 @@ function profileSvg( drawing, runs ) {
 	const ground = drawing.ground[ 0 ];
 	parts.push( `<path class="tp-soil" d="${ path( [ [ box.s0, ground[ 0 ][ 1 ] ], ...ground, [ box.s1, ground[ ground.length - 1 ][ 1 ] ], [ box.s1, bottom ], [ box.s0, bottom ] ], true ) }"/>` );
 	for ( const cut of drawing.cut ) parts.push( `<path class="tp-cut" d="${ path( cut, true ) }"/>` );
+	// The shoring: each box or bay outlined from its floor to its top (red where the pipe doesn't fit
+	// under it).
+	for ( const band of drawing.shoring ) parts.push( `<path class="tp-shoring tp-shoring-${ band.kind }${ band.clear ? '' : ' tp-short' }" data-run="${ band.run }" d="${ path( [ [ band.s0, band.bottom ], [ band.s1, band.bottom ], [ band.s1, band.top ], [ band.s0, band.top ] ], true ) }"/>` );
 	// The bedding (floor to invert) and the pipe (invert to crown), trench by trench, stopped at the
 	// walls of the structures at its ends.
 	let offset = 0;
@@ -170,6 +173,8 @@ function profileSvg( drawing, runs ) {
 	}
 
 	for ( const cover of drawing.cover ) parts.push( `<path class="tp-line tp-cover" d="${ path( cover ) }"/>` );
+	// The lowest spreader, cylinder or strut over the pipe, dashed.
+	for ( const lowest of drawing.lowest ) parts.push( `<path class="tp-line tp-lowest${ lowest.clear ? '' : ' tp-short' }" data-run="${ lowest.run }" d="${ path( lowest.points ) }"/>` );
 	parts.push( `<path class="tp-line tp-ground" d="${ path( ground ) }"/>` );
 	// The structures: rim to bottom, their width to scale, the channel at the invert.
 	for ( const st of drawing.structures ) {
@@ -192,7 +197,7 @@ function profileSvg( drawing, runs ) {
 	// The labels: the inverts under the floor at the pipe's ends, the grade over its middle, the
 	// structures over their rims, the ground's levels at the ends.
 	const beddings = runs.map( run => run.params.bedding );
-	const offsets = { invert: 10, grade: - 10, structure: - 12, ground: - 9, drop: - 9, cover: 0, 'cover-low': 0 };
+	const offsets = { invert: 10, grade: - 10, structure: - 12, ground: - 9, drop: - 9, cover: 0, 'cover-low': 0, shoring: - 22, 'shoring-short': - 22 };
 	const below = label => label.kind === 'invert' ? beddings[ Number( label.id.split( '-' ).pop() ) ] ?? 0 : 0;
 	// A structure's label that would run into the one before it goes a line higher.
 	let lastStructure = null;
@@ -228,11 +233,13 @@ const LEGEND = [
 	[ 'bedding', 'bedding' ],
 	[ 'pipe', 'pipe or duct bank' ],
 	[ 'cover', 'least cover wanted' ],
+	[ 'shoring', 'shoring, and its lowest spreader or strut' ],
 ];
 function swatch( kind ) {
 
 	if ( kind === 'ground' ) return '<path class="tp-line tp-ground" d="M1 6H23"/>';
 	if ( kind === 'cover' ) return '<path class="tp-line tp-cover" d="M1 6H23"/>';
+	if ( kind === 'shoring' ) return '<path class="tp-shoring tp-shoring-box" d="M2 1H22V11H2Z"/><path class="tp-line tp-lowest" d="M2 8H22"/>';
 	return `<path class="${ kind === 'pipe' ? 'tp-pipe tp-pvc' : `tp-${ kind }` }" d="M2 2H22V10H2Z"/>`;
 
 }

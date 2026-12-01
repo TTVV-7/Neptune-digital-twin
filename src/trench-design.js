@@ -16,7 +16,8 @@
 
 import { MAX_POINTS } from './polygon.js';
 import { BOX_LENGTHS, FT, MAX_SPREAD, PANEL, boxRun, boxStack } from './box-run.js';
-import { CELL, ENGINEERED_DEPTH, SAFE_DEPTH, SLOPE_REACH, SOILS, STEEPEST, cutProfile, normaliseExcavation, profileDepth, ratio, runAt, slopeOf } from './excavation-design.js';
+import { CELL, ENGINEERED_DEPTH, RAIL_LINE, SAFE_DEPTH, SLOPE_REACH, SOILS, STEEPEST, SYSTEMS, WALER_DEPTH, cutProfile, normaliseExcavation, profileDepth, ratio, runAt, slopeOf } from './excavation-design.js';
+import { HIGH_SPREADER, PIPE_LENGTHS, SHEETING, SPREADER_AT, SPREADER_RADIUS, WALER_ROOM, pipeNeed, wallRoom } from './shoring-sizes.js';
 
 // --- the tool's defaults ---------------------------------------------------------------------------
 
@@ -76,7 +77,17 @@ export const MATERIALS = {
 };
 export const CARRIES = { 'a pipe': 'pipe', 'a duct bank': 'duct' };
 export const INVERTS_BY = { 'depth below the ground': 'depth', 'fixed levels': 'level' };
-export const TRENCH_METHODS = { 'sloped (0 = vertical)': 'slope', 'stepped (benched)': 'bench', 'trench box': 'box' };
+export const TRENCH_METHODS = {
+	'sloped (0 = vertical)': 'slope',
+	'stepped (benched)': 'bench',
+	'trench box': 'box',
+	'aluminium hydraulic shores': 'hydraulic',
+	'slide rail': 'slide-rail',
+	'sheet piles, walers and struts': 'sheet-piles',
+};
+// The methods that shore the sides (trench-shoring.js plans them): dug vertical, the width with the
+// system's wall.
+export const SHORED = [ 'box', 'hydraulic', 'slide-rail', 'sheet-piles' ];
 export const SPOIL_SIDES = { 'right of the path (first to last)': 'right', 'left of the path': 'left' };
 
 const METHOD_VALUES = Object.values( TRENCH_METHODS );
@@ -101,6 +112,7 @@ export const DEFAULTS = {
 	width: 0,
 	minCover: MIN_COVER,
 	method: 'slope',
+	sheeting: 'none',
 	soil: 'C',
 	slopeBy: 'custom',
 	slope: 1,
@@ -151,6 +163,9 @@ export function normaliseTrench( p = {} ) {
 		width: Number( p.width ) > 0 ? round( clamp( p.width, 0.3, 20, 0 ), 2 ) : 0,
 		minCover: round( clamp( p.minCover, 0, 5, MIN_COVER ), 2 ),
 		method: METHOD_VALUES.includes( p.method ) ? p.method : 'slope',
+		// Read only with hydraulic shores; kept as it is when the method changes, so switching back
+		// loses nothing, and saved only when it isn't 'none'.
+		sheeting: Object.hasOwn( SHEETING, p.sheeting ) ? p.sheeting : 'none',
 		soil: soil.soil,
 		slopeBy: soil.slopeBy,
 		slope: soil.slope,
@@ -166,13 +181,14 @@ export function normaliseTrench( p = {} ) {
 }
 
 // The params as they're saved: the points always, every other key only where it differs from what
-// its absence means.
+// its absence means; the sheeting only with hydraulic shores, the sides it goes with.
 export function saveTrench( params ) {
 
 	const out = {};
 	for ( const [ key, value ] of Object.entries( params ) ) {
 
 		if ( key !== 'points' && Object.hasOwn( DEFAULTS, key ) && DEFAULTS[ key ] === value ) continue;
+		if ( key === 'sheeting' && params.method !== 'hydraulic' ) continue;
 		out[ key ] = value;
 
 	}
@@ -254,12 +270,22 @@ export function outsideWidth( params ) {
 
 }
 
-// The width at the floor: as set, or what goes in it plus the clearance each side (and a trench box's
-// panels), rounded up to 5 cm.
+// Whether the trench's sides are shored (a trench box, hydraulic shores, slide rail or sheet piles).
+export function isShored( params ) {
+
+	return SHORED.includes( params.method );
+
+}
+
+// The width at the floor: as set, or what goes in it plus the clearance each side and the shoring's
+// wall each side (wallRoom: a trench box's panel, a shore's rail and sheeting, a slide rail post, a
+// sheet pile's inner flange), rounded up to 5 cm. Between sheet piles, at least room for the pipe and
+// WALER_ROOM between the walers too.
 export function trenchWidth( params ) {
 
 	if ( params.width > 0 ) return params.width;
-	const wide = outsideWidth( params ) + 2 * params.clearance + ( params.method === 'box' ? 2 * PANEL : 0 );
+	let wide = outsideWidth( params ) + 2 * params.clearance + 2 * wallRoom( params.method, params.sheeting );
+	if ( params.method === 'sheet-piles' ) wide = Math.max( wide, outsideWidth( params ) + WALER_ROOM + 2 * ( SYSTEMS[ 'sheet-piles' ].inner + WALER_DEPTH ) );
 	return round( Math.ceil( wide / WIDTH_STEP - 1e-9 ) * WIDTH_STEP, 2 );
 
 }
@@ -319,6 +345,36 @@ export function nearestOnPath( path, u, v ) {
 	// Before the first point or after the last: past that end.
 	const past = ( i === 0 && along < 0 ) ? - along : ( i === legs.length - 1 && along > 0 ) ? along : 0;
 	return { s: leg.s0 + at, d: past > 0 ? Math.abs( across ) : bestDistance, side, past };
+
+}
+
+// As nearestOnPath, but with the outside of each bend square instead of round: each leg is a
+// rectangle `half` wide each side, run on past a bend by `reach` ( reach[ i ] past the start of leg
+// i, the end of leg i - 1 ), so the walls of slide rail or sheet piles meet at their corner post or
+// pile in ground that's dug. d past a rectangle's end is half and how far from its corner or end.
+// Used for those systems' cut.
+export function nearestSquare( path, u, v, reach, half ) {
+
+	const { legs } = path;
+	let best = null;
+	for ( let i = 0; i < legs.length; i ++ ) {
+
+		const leg = legs[ i ];
+		const du = u - leg.a[ 0 ], dv = v - leg.a[ 1 ];
+		const t = du * leg.dir[ 0 ] + dv * leg.dir[ 1 ];
+		const across = du * leg.dir[ 1 ] - dv * leg.dir[ 0 ];
+		const from = i > 0 ? - reach[ i ] : - Infinity, to = i < legs.length - 1 ? leg.length + reach[ i + 1 ] : Infinity;
+		const over = Math.max( 0, t - to, from - t );
+		const distance = over > 0 ? half + Math.hypot( over, Math.max( 0, Math.abs( across ) - half ) ) : Math.abs( across );
+		if ( ! best || distance < best.distance ) best = { i, t, across, distance };
+
+	}
+
+	const { i, t, across } = best;
+	const leg = legs[ i ];
+	const past = ( i === 0 && t < 0 ) ? - t : ( i === legs.length - 1 && t > leg.length ) ? t - leg.length : 0;
+	const at = Math.min( leg.length, Math.max( 0, t ) );
+	return { s: leg.s0 + at, d: past > 0 ? Math.abs( across ) : best.distance, side: across >= 0 ? 1 : - 1, past };
 
 }
 
@@ -441,20 +497,21 @@ export function gradePatch( grade, params, levels ) {
 // The trench's design along its path, from its params and the ground under its centreline ({ along:
 // heights every `step` m from the first point, step }), and the linked manholes' inverts ({ start,
 // end }, as trenchLevels takes them). { path, levels, width, ground, profileAt( D ), depthAt( s ),
-// maxDepth, pieces: [ { s0, s1 } ], boxed }. depthAt is how deep the floor is below the ground there.
+// maxDepth, pieces: [ { s0, s1 } ], boxed, shored }. depthAt is how deep the floor is below the ground
+// there; boxed is a trench box's, shored any shoring's.
 export function trenchGeometry( params, ground, links = {} ) {
 
 	const path = pathOf( params.points );
-	const geom = { params, path, width: trenchWidth( params ), ground, boxed: params.method === 'box' };
+	const geom = { params, path, width: trenchWidth( params ), ground, boxed: params.method === 'box', shored: isShored( params ) };
 	geom.levels = trenchLevels( params, { groundStart: groundAlong( geom, 0 ), groundEnd: groundAlong( geom, path.length ), start: links.start ?? null, end: links.end ?? null, length: path.length } );
 	geom.depthAt = s => Math.max( 0, groundAlong( geom, s ) - floorAt( geom.levels, params, s ) );
 	let maxDepth = 0;
 	for ( let s = 0; s < path.length + GROUND_STEP; s += GROUND_STEP ) maxDepth = Math.max( maxDepth, geom.depthAt( Math.min( s, path.length ) ) );
 	geom.maxDepth = maxDepth;
 	// The profile cut along both sides, for a depth D: the excavation's, as a pit by its points is cut
-	// (vertical in a trench box), its benches counted to that depth. Kept by D to the centimetre.
+	// (vertical when shored), its benches counted to that depth. Kept by D to the centimetre.
 	const profiles = new Map();
-	const sides = geom.boxed ? { method: 'slope', slopeBy: 'custom', slope: 0, soil: params.soil, benchHeight: 0, benchWidth: 0 } : params;
+	const sides = geom.shored ? { method: 'slope', slopeBy: 'custom', slope: 0, soil: params.soil, benchHeight: 0, benchWidth: 0 } : params;
 	geom.profileAt = D => {
 
 		const key = Math.round( D * 100 );
@@ -469,6 +526,9 @@ export function trenchGeometry( params, ground, links = {} ) {
 		return profile;
 
 	};
+	// Slide rail and sheet piles turn a bend on a corner post or pile: the outside of the bend is dug
+	// square to it, each leg's line run on past the bend by its setback (bendsOf).
+	if ( params.method === 'slide-rail' || params.method === 'sheet-piles' ) geom.square = [ 0, ...bendsOf( path, geom.width ).map( bend => bend.setback ) ];
 	geom.pieces = [];
 	for ( let s0 = 0; s0 < path.length - 1e-9; s0 += PIECE ) geom.pieces.push( { s0, s1: Math.min( path.length, s0 + PIECE ) } );
 	if ( geom.pieces.length === 0 ) geom.pieces.push( { s0: 0, s1: path.length } );
@@ -511,7 +571,7 @@ export function trenchSurfaceAt( geom, u, v, cap = Infinity ) {
 
 function cutAt( geom, u, v, cap ) {
 
-	const { s, d, past } = nearestOnPath( geom.path, u, v );
+	const { s, d, past } = geom.square ? nearestSquare( geom.path, u, v, geom.square, geom.width / 2 ) : nearestOnPath( geom.path, u, v );
 	const full = geom.depthAt( s );
 	const D = Math.min( full, cap );
 	const profile = geom.profileAt( full );
@@ -657,22 +717,134 @@ export function trenchVolumes( geom, params ) {
 
 }
 
-// Trench boxes, for a trench in boxes: each leg lined on its own, [ { leg, index, lengths, stack,
-// across, run, open, depth } ]: box lengths along the leg (ft, boxRun), panel heights for the leg's
-// deepest point (ft, boxStack), the width outside the panels, the run's length, what it leaves open
-// at each end (m) and that depth. The run is centred on the leg. [] for sloped or stepped sides.
-export function trenchBoxes( geom ) {
+// The bends along a path for shoring `width` wide (the cut's): [ { point, s, deflection, turn,
+// outside, setback, open, overlap } ] for each inner point. point is the bend's point, counted from 1;
+// s how far along the path; deflection how far the path turns there (degrees, 0 straight); turn +1
+// to the left going first to last, -1 to the right; outside the side the outside of the bend is on
+// (+1 right, -1 left, as nearestOnPath's side). Straight runs of shoring (boxes, bays) stop setback
+// short of the point on each leg, ( width / 2 ) × tan( deflection / 2 ), so their inside corners just
+// meet; that leaves open, twice the setback, of the outside wall bare between them, and is what the
+// inside walls would overlap by if the runs went to the point (overlap). A kink of RAIL_LINE (5
+// degrees) or less needs no setback: the runs carry on.
+export function bendsOf( path, width ) {
+
+	const bends = [];
+	for ( let i = 1; i < path.legs.length; i ++ ) {
+
+		const [ a, b ] = [ path.legs[ i - 1 ].dir, path.legs[ i ].dir ];
+		const cross = a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ];
+		const deflection = Math.atan2( Math.abs( cross ), a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] ) * 180 / Math.PI;
+		const setback = deflection <= RAIL_LINE ? 0 : width / 2 * Math.tan( deflection * Math.PI / 360 );
+		const turn = cross >= 0 ? 1 : - 1;
+		bends.push( { point: i + 1, s: path.legs[ i ].s0, deflection, turn, outside: turn, setback, open: 2 * setback, overlap: 2 * setback } );
+
+	}
+
+	return bends;
+
+}
+
+// Where a leg's straight shoring can go: { s0, s1 }, its length less the setbacks at its bends and,
+// at an end joined to a manhole, `trim` ({ start, end }: how far in from that end of the path).
+export function legStretch( geom, index, trim = {}, bends = bendsOf( geom.path, geom.width ) ) {
+
+	const leg = geom.path.legs[ index ];
+	const last = geom.path.legs.length - 1;
+	const s0 = leg.s0 + ( index > 0 ? bends[ index - 1 ].setback : 0 ) + ( index === 0 ? trim.start ?? 0 : 0 );
+	const s1 = leg.s1 - ( index < last ? bends[ index ].setback : 0 ) - ( index === last ? trim.end ?? 0 : 0 );
+	return { s0, s1: Math.max( s0, s1 ) };
+
+}
+
+// The highest ground over the centreline from s0 to s1, read every GROUND_STEP.
+export function highestGround( geom, s0, s1 ) {
+
+	let most = Math.max( groundAlong( geom, s0 ), groundAlong( geom, s1 ) );
+	for ( let s = Math.ceil( s0 / GROUND_STEP ) * GROUND_STEP; s < s1; s += GROUND_STEP ) most = Math.max( most, groundAlong( geom, s ) );
+	return most;
+
+}
+
+// The deepest the floor is below the ground from s0 to s1, read every GROUND_STEP.
+export function deepestAlong( geom, s0, s1 ) {
+
+	let most = Math.max( geom.depthAt( s0 ), geom.depthAt( s1 ) );
+	for ( let s = Math.ceil( s0 / GROUND_STEP ) * GROUND_STEP; s < s1; s += GROUND_STEP ) most = Math.max( most, geom.depthAt( s ) );
+	return most;
+
+}
+
+// What the pipe or duct bank needs over the floor to go under the shoring's lowest member: the
+// bedding, its outside height and room over it (shoring-sizes.js pipeNeed).
+export function pipeRoom( params ) {
+
+	return pipeNeed( { bedding: params.bedding, height: outsideHeight( params ) } );
+
+}
+
+// How high a trench box's lower spreaders go: 1.2 m up as boxes come, raised to clear the pipe up to
+// a high-clearance box's 2 m (makers' data). { at, need, enough }: enough false when even 2 m won't
+// clear it.
+export function boxSpreaders( params ) {
+
+	const need = pipeRoom( params );
+	const wanted = Math.max( SPREADER_AT, need + SPREADER_RADIUS );
+	return { at: round( Math.min( HIGH_SPREADER, wanted ), 3 ), need, enough: wanted <= HIGH_SPREADER + 1e-9 };
+
+}
+
+// Trench boxes, for a trench in boxes (geom.faces, set by the editor, is where a joined manhole's
+// shoring stops them): each leg lined on its own, [ { leg, index, lengths, stack,
+// across, run, open, ends, depth, boxes, spreaderAt } ]: box lengths along the leg (ft, boxRun), panel
+// heights for the leg's deepest point (ft, boxStack), the width outside the panels, the run's length,
+// what it leaves open at each end (m; ends: [ at its start, at its end ]) and that depth. The run is
+// laid in the leg's length less its setbacks at bends (bendsOf) and `trim` at an end joined to a
+// manhole ({ start, end }, m in from that end of the path): centred, or from the joined end, leaving
+// the odd length at the other. boxes: [ { s0, s1, ft, stack, depth, floor } ], each box along the path,
+// its own stack for the highest ground over it less the floor at its middle, where it stands (so the
+// stack steps down where the ground falls). spreaderAt: how high the lower spreaders go
+// (boxSpreaders). [] for any other sides.
+export function trenchBoxes( geom, trim = { start: 0, end: 0 } ) {
 
 	if ( ! geom.boxed ) return [];
+	const { params } = geom;
+	const bends = bendsOf( geom.path, geom.width );
+	const last = geom.path.legs.length - 1;
+	const spreaderAt = boxSpreaders( params ).at;
 	return geom.path.legs.map( ( leg, index ) => {
 
 		let depth = 0;
 		for ( let s = leg.s0; s < leg.s1 + GROUND_STEP; s += GROUND_STEP ) depth = Math.max( depth, geom.depthAt( Math.min( s, leg.s1 ) ) );
-		const lengths = boxRun( leg.length );
+		const stretch = legStretch( geom, index, trim, bends );
+		const along = stretch.s1 - stretch.s0;
+		const lengths = boxRun( along );
 		const run = lengths.reduce( ( sum, ft ) => sum + ft * FT, 0 );
-		return { leg, index, lengths, stack: boxStack( depth ), across: geom.width, run, open: Math.max( 0, ( leg.length - run ) / 2 ), depth };
+		const fromStart = index === 0 && ( trim.start ?? 0 ) > 0;
+		const fromEnd = ! fromStart && index === last && ( trim.end ?? 0 ) > 0;
+		const spare = Math.max( 0, along - run );
+		const ends = fromStart ? [ 0, spare ] : fromEnd ? [ spare, 0 ] : [ spare / 2, spare / 2 ];
+		let s = fromStart ? stretch.s0 : fromEnd ? stretch.s1 - run : stretch.s0 + ( along - run ) / 2;
+		const boxes = lengths.map( ft => {
+
+			const s0 = s, s1 = s + ft * FT;
+			s = s1;
+			const floor = floorAt( geom.levels, params, ( s0 + s1 ) / 2 );
+			const deep = Math.max( 0, highestGround( geom, s0, s1 ) - floor );
+			return { s0, s1, ft, stack: boxStack( deep ), depth: deep, floor };
+
+		} );
+		return { leg, index, lengths, stack: boxStack( depth ), across: geom.width, run, open: Math.max( ...ends ), ends, depth, boxes, spreaderAt };
 
 	} );
+
+}
+
+// The height over the floor of a box's lowest spreaders, as shoring-models.js trenchBox draws them:
+// spreaderAt in a base box, half way up a box under 2 m.
+export function lowestSpreader( stack, spreaderAt ) {
+
+	const height = stack[ 0 ] * FT;
+	return height < 2 ? height / 2 : spreaderAt;
 
 }
 
@@ -689,29 +861,72 @@ export function trenchFlags( params, geom ) {
 	const slope = slopeOf( params );
 	const soil = SOILS[ params.soil ];
 	// A width set by hand that leaves no room, or less than the clearance each side, for what goes in
-	// it (between a trench box's panels, in one).
-	const room = geom.width - ( geom.boxed ? 2 * PANEL : 0 ) - outsideWidth( params );
+	// it (between the shoring's walls, when shored).
+	const wall = geom.shored ? 2 * wallRoom( params.method, params.sheeting ) : 0;
+	const room = geom.width - wall - outsideWidth( params );
 	const what = params.carries === 'duct' ? 'duct bank' : 'pipe';
-	const between = geom.boxed ? ' between the panels' : '';
-	if ( room < - 1e-9 ) add( 'too-narrow', 'stop', `Too narrow: ${ metres( geom.width - ( geom.boxed ? 2 * PANEL : 0 ) ) }${ between }, and the ${ what } is ${ metres( outsideWidth( params ) ) } across: widen it (0 works it out).`, 'Tool check: width' );
+	const between = geom.shored ? ` between the ${ { box: 'panels', hydraulic: 'rails', 'slide-rail': 'posts', 'sheet-piles': 'sheets' }[ params.method ] }` : '';
+	if ( room < - 1e-9 ) add( 'too-narrow', 'stop', `Too narrow: ${ metres( geom.width - wall ) }${ between }, and the ${ what } is ${ metres( outsideWidth( params ) ) } across: widen it (0 works it out).`, 'Tool check: width' );
 	else if ( room < 2 * params.clearance - 1e-9 ) add( 'too-narrow', 'warn', `Narrow: ${ metres( room / 2 ) } each side of the ${ what }${ between }, under the ${ metres( params.clearance ) } clearance: room to lay it and compact round it.`, 'Tool check: width' );
 	if ( geom.boxed ) {
 
 		const inside = geom.width - 2 * PANEL;
 		if ( inside > MAX_SPREAD ) add( 'box-wide', 'warn', `Too wide for a trench box: ${ metres( inside ) } between the panels, and spreaders reach about ${ MAX_SPREAD } m. Narrow it, or slope or shore it.`, 'Trench box makers\' data' );
-		for ( const box of trenchBoxes( geom ) ) {
+		const runs = trenchBoxes( geom, geom.faces );
+		for ( const box of runs ) {
 
 			const name = geom.path.legs.length > 1 ? `Leg ${ box.index + 1 }` : 'The trench';
 			if ( box.lengths.length === 0 ) add( `box-short-${ box.index }`, 'warn', `${ name } is ${ metres( box.leg.length ) } long, too short for the shortest trench box (${ metres( BOX_LENGTHS[ BOX_LENGTHS.length - 1 ] * FT ) }): slope or shore it.`, 'Trench box makers\' data' );
-			else if ( box.open > 0.05 && box.depth > SAFE_DEPTH ) add( `box-ends-${ box.index }`, 'note', `${ name }: the boxes leave ${ metres( box.open ) } open at each end: slope those ends or fit end plates before anyone works there.`, 'WorkSafeBC 20.81(2)' );
+			else {
+
+				// What's left open at an end joined to a manhole is the junction's gap
+				// (trench-shoring.js reports it), not this.
+				const left = box.ends.map( ( open, k ) => ( k === 0 ? box.index === 0 && geom.faces?.start > 0 : box.index === geom.path.legs.length - 1 && geom.faces?.end > 0 ) ? 0 : open );
+				const open = Math.max( ...left );
+				if ( open > 0.05 && box.depth > SAFE_DEPTH ) add( `box-ends-${ box.index }`, 'note', left[ 0 ] === left[ 1 ] ? `${ name }: the boxes leave ${ metres( open ) } open at each end: slope those ends or fit end plates before anyone works there.` : `${ name }: the boxes leave ${ metres( open ) } open at the ${ left[ 0 ] > left[ 1 ] ? 'start' : 'end' }: slope it or fit end plates before anyone works there.`, 'WorkSafeBC 20.81(2)' );
+
+			}
+			// Where the stack changes along the leg: each change, as it steps down or up.
+			const steps = [];
+			box.boxes.forEach( ( one, k ) => {
+
+				const before = box.boxes[ k - 1 ]?.stack;
+				const height = stack => stack.reduce( ( sum, ft ) => sum + ft, 0 );
+				if ( before && stackText( one.stack ) !== stackText( before ) ) steps.push( `${ height( one.stack ) > height( before ) ? 'down' : 'up' } from ${ stackText( before ) } to ${ stackText( one.stack ) } at ${ chainage( one.s0 ) }` );
+
+			} );
+			if ( steps.length ) add( `box-step-${ box.index }`, 'note', `${ name } steps ${ steps.join( ', then ' ) }: each box stacked for the ground over it.`, 'Tool default' );
+
+		}
+
+		for ( const bend of bendsOf( geom.path, geom.width ) ) {
+
+			const D = geom.depthAt( bend.s );
+			if ( D > SAFE_DEPTH && bend.open > 0.3 ) add( `box-bend-${ bend.point }`, 'warn', `Bend at point ${ bend.point } (${ Math.round( bend.deflection ) }°): the boxes stop ${ metres( bend.setback ) } short each side, leaving ${ metres( bend.open ) } of the outside wall bare: a short box across the corner, end plates, or slope the corner back.`, 'WorkSafeBC 20.81(2)' );
+
+		}
+
+		// The spreaders over the pipe: raised in a high-clearance box, or no box clears it.
+		const spreaders = boxSpreaders( params );
+		const pipe = pipeOf( params ).label.replace( / \(.*\)$/, '' );
+		if ( ! spreaders.enough ) add( 'box-spreaders', 'stop', `No box's spreaders clear ${ params.carries === 'duct' ? `a ${ metres( outsideHeight( params ) ) } high duct bank` : `a ${ metres( outsideHeight( params ) ) } pipe` }: it needs ${ metres( spreaders.need ) } under them and a high-clearance box gives ${ HIGH_SPREADER } m: slide rail, or sheet piles with the struts above it.`, 'Trench box makers\' data' );
+		else if ( spreaders.at > SPREADER_AT + 1e-9 ) add( 'box-spreaders', 'note', `Spreaders ${ metres( spreaders.at ) } up, to clear the ${ pipe }: a high-clearance box.`, 'Trench box makers\' data' );
+		else if ( runs.some( box => box.boxes.some( one => lowestSpreader( one.stack, spreaders.at ) - SPREADER_RADIUS < spreaders.need - 1e-9 ) ) ) add( 'box-spreaders', 'warn', `A 1.2 m box's spreaders, ${ metres( lowestSpreader( [ 4 ], spreaders.at ) ) } up, don't clear the ${ pipe }: an 8 ft box, or slope it (it's no deeper than 1.2 m).`, 'Trench box makers\' data' );
+		// Pipe lengths longer than the room between a box's spreader pairs.
+		const laying = params.carries === 'pipe' ? PIPE_LENGTHS[ params.material ] : undefined;
+		const shortest = Math.min( ...runs.flatMap( box => box.lengths ) );
+		if ( laying && Number.isFinite( shortest ) ) {
+
+			const clear = shortest * FT - 2 * Math.min( 0.6, shortest * FT / 4 );
+			if ( laying > clear + 1e-9 ) add( 'pipe-length', 'note', `${ metres( laying ) } ${ MATERIAL_NAMES[ params.material ] } lengths are longer than the ${ metres( clear ) } between the spreaders of a ${ shortest } ft box: lower them at an angle, or use ${ BOX_LENGTHS[ 0 ] } ft boxes.`, 'Tool default' );
 
 		}
 
 		if ( deep ) add( 'box-data', 'note', 'Used to the maker\'s tabulated data for the soil and depth, with a copy on site.', 'WorkSafeBC 20.81(1)(f), G20.81' );
 
-	} else if ( deep && profile.profile === 'vertical' ) {
+	} else if ( deep && profile.profile === 'vertical' && ! geom.shored ) {
 
-		add( 'vertical', 'stop', `${ metres( D ) } deep with vertical sides and no trench box: slope or bench the sides, or use a trench box, before anyone goes in (over 1.2 m).`, 'WorkSafeBC 20.81(1)' );
+		add( 'vertical', 'stop', `${ metres( D ) } deep with vertical sides and no shoring: slope or bench the sides, or shore them (a trench box, hydraulic shores, slide rail or sheet piles), before anyone goes in (over 1.2 m).`, 'WorkSafeBC 20.81(1)' );
 
 	} else if ( deep && params.method === 'slope' && slope < STEEPEST ) {
 
@@ -742,6 +957,13 @@ export function trenchFlags( params, geom ) {
 }
 
 // --- helpers ---------------------------------------------------------------------------------------
+
+// A stack of panels, as boxes are called: "8 + 4 ft", "2 × 8 ft".
+export function stackText( stack ) {
+
+	return stack.length > 1 && stack.every( ft => ft === stack[ 0 ] ) ? `${ stack.length } × ${ stack[ 0 ] } ft` : `${ stack.join( ' + ' ) } ft`;
+
+}
 
 function clamp( value, min, max, fallback ) {
 

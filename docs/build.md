@@ -759,8 +759,15 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
   covered in 6 mil poly with `poly: true` and `poly_colour`, `poly_weights`, `poly_roll`, stored as
   the editor saves them; [earthworks.md](earthworks.md#poly-sheeting)), trenches
   (`add_trench`: a pipe or duct bank along points, by depths or levels, joined to manholes by their
-  index) and manholes (`add_manhole`: a manhole, catch basin, vault or handhole in its pit;
-  [earthworks.md](earthworks.md#manholes)) and markups
+  index, its `sides` sloped, stepped, vertical or shored with a `box`, `hydraulic` shores (with
+  `sheeting` none, plywood or finform behind the rails), `slide-rail` or `sheet-piles`, the reply
+  giving the shoring on level ground and anything that stops it; [shoring.md](shoring.md#pipe-trenches);
+  `get_project` says each trench's `sides`) and manholes (`add_manhole`: a manhole, catch basin, vault or handhole in its pit, its `sides`
+  sloped, stepped, vertical or shored with a manhole `box`, `slide-rail` (`rail_posts` auto, corner
+  or linear), `sheet-piles` on a waler frame or a `hydraulic` brace (`sheeting` plywood, finform or
+  none), the reply giving the shoring on level ground and anything that stops it;
+  [earthworks.md](earthworks.md#manholes), [shoring.md](shoring.md#manhole-pits); `get_project` says
+  each manhole's `pit`, with `rail_posts` and `sheeting` where they apply) and markups
   (`add_markup`: dimensions, arrows and notes), move and remove things (not those locked in the
   editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour. The
   dashboard's **Build with Claude** box shows the address and disconnects every connected app.

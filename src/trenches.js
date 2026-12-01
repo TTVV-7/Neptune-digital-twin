@@ -25,8 +25,11 @@ import { toScreen } from './handles.js';
 import { useFastRaycast } from './raycast.js';
 import { drawnAfterGround } from './models.js';
 import { buildProcedural } from './procedural.js';
-import { Parts, trenchBox } from './shoring-models.js';
+import { Parts, SHEET } from './shoring-models.js';
 import { FT } from './box-run.js';
+import { SHORING_NAMES, buildTrenchShoring } from './shoring-runs.js';
+import { trenchShoring } from './trench-shoring.js';
+import { SHEETINGS } from './shoring-sizes.js';
 import { setUpProfileCard } from './trench-profile-card.js';
 import { SLOPE_FROM, SOIL_OPTIONS, SPOIL_TRENCH, pitFrame, pitToEnu, ratio, runAt, slopeOf, toPit } from './excavation-design.js';
 import {
@@ -55,8 +58,10 @@ import {
 	pathOf,
 	pathPlacement,
 	pipeOf,
+	pipeRoom,
 	pointAt,
 	saveTrench,
+	stackText,
 	trenchBoxes,
 	trenchBounds,
 	trenchFlags,
@@ -75,6 +80,10 @@ import {
 
 export const TRENCH = 'trench';
 
+// How far behind the cut line each system's back is, where the ground's wall goes up
+// (shoring-ground.js): a box's panels, a shore's rails or sheeting and slide rail posts on the line;
+// sheet piles centred on it, the ground up to their outer flanges, as shoring.js has a pit's.
+const GROUND_BACK = { box: 0, hydraulic: 0, 'slide-rail': 0, 'sheet-piles': SHEET.depth / 2 + 0.02 };
 // A tandem dump truck carries about this much loose material (earthworks.js TRUCK_LOAD).
 const TRUCK_LOAD = 10;
 // Labels stand this far above the ground at the middle of the path.
@@ -87,6 +96,8 @@ const FIT_STEP = 0.02;
 const MODEL_FIT = 0.05;
 // Said in every trench's P panel: what the figures are, and aren't.
 const PLANNING_AID = 'A planning aid, not a design or a compliance check: the levels and cover are shown and checked against the ground, not designed; slopes for soil B and C are OSHA\'s, for comparison; have a qualified person check the ground for stable faces (WorkSafeBC 20.81(1)(b)).';
+// Said as well when the trench is shored.
+const SHORING_AID = 'The shoring is laid out from typical sizes and tables; real shoring is used to its maker\'s tabulated data, or a professional engineer\'s design for sheet piles (WorkSafeBC 20.81(1)(f), 20.78).';
 
 const TRENCH_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M4 22h14l6 26h16l6-26h14v34H4z" fill="#5b4a3a"/><path d="M18 22l6 26h16l6-26" fill="#6d5a47" stroke="#d9822b" stroke-width="2"/><path d="M25 44h14v4H25z" fill="#c8b083"/><circle cx="32" cy="39.5" r="5" fill="#3f7f4f" stroke="#eef2f5" stroke-width="1.2"/><path d="M4 22h14M46 22h14" stroke="#8a8f86" stroke-width="3"/><path d="M48 12c4-3 8-3 10 4l-12 6z" fill="#7c6650"/><path d="M6 10h20" stroke="#eef2f5" stroke-width="2" stroke-dasharray="4 3"/></svg>';
 
@@ -142,7 +153,7 @@ export function template( id ) {
 
 }
 
-export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, terrain, designs, dig, settle, spoilBeside, cutOf, toast, register } ) {
+export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, terrain, designs, dig, settle, spoilBeside, cutOf, toast, register, shoreGround = null } ) {
 
 	const loads = volume => `about ${ Math.max( 0, Math.ceil( volume / TRUCK_LOAD - 0.01 ) ) } (tandem, ${ TRUCK_LOAD } m³)`;
 	const designOf = entry => designs.get( entry ) ?? null;
@@ -169,7 +180,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 		return {
 			title: `Profile · ${ entry.state.name }, ${ geom.path.length.toFixed( 1 ) } m of ${ shortPipe( entry.params ) }`,
 			where: 'From its first point (0+000, left) to its last, along the centreline.',
-			runs: [ { geom, params: entry.params, name: '' } ],
+			runs: [ { geom, params: entry.params, name: '', shoring: designOf( entry )?.shoring ?? null } ],
 		};
 
 	} } );
@@ -177,8 +188,48 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 	models.addEventListener( 'remove', ( { entry } ) => {
 
 		if ( profile.isOpen( entry ) ) profile.close();
+		if ( entry.kind === TRENCH ) shapeGround();
 
 	} );
+	// The ground's walls go straight up behind a shored trench's shoring and its floor runs flat to
+	// them (shoring-ground.js), leg by leg, for every shored trench that's shown: the terrain's grid
+	// draws a trench narrower than two cells as a V.
+	const shapeGround = () => {
+
+		if ( ! shoreGround ) return;
+		const legs = [];
+		for ( const entry of models.entries ) {
+
+			const design = entry.kind === TRENCH ? designOf( entry ) : null;
+			if ( ! design?.geom?.shored || ! design.shoring?.system || models.isHidden?.( entry ) || ! entry.pivot?.visible ) continue;
+			const { geom } = design;
+			const { params } = entry;
+			const frame = pitFrame( entry.state );
+			const world = ( [ u, v ] ) => {
+
+				const { east, north } = pitToEnu( frame, u, v );
+				return [ - east, north ];
+
+			};
+			// Square bends (slide rail, sheet piles): each leg's walls run on to the corner on the outside;
+			// the shader's across is the trench frame's the other way round (x is west).
+			const bends = design.shoring.bends;
+			const past = i => {
+
+				const [ before, after ] = [ bends[ i - 1 ], bends[ i ] ];
+				const reach = bend => bend && geom.square ? bend.setback : 0;
+				return [ reach( before ), - ( before?.outside ?? 0 ), reach( after ), - ( after?.outside ?? 0 ) ];
+
+			};
+			geom.path.legs.forEach( ( leg, i ) => legs.push( { a: world( leg.a ), b: world( leg.b ), half: geom.width / 2, back: GROUND_BACK[ design.shoring.system ] ?? 0, floors: [ floorAt( geom.levels, params, leg.s0 ), floorAt( geom.levels, params, leg.s1 ) ], grounds: [ groundAlong( geom, leg.s0 ), groundAlong( geom, leg.s1 ) ], past: past( i ) } ) );
+
+		}
+
+		shoreGround.setLegs( legs );
+
+	};
+	models.addEventListener( 'hide', () => shapeGround() );
+	models.addEventListener( 'visibility', () => shapeGround() );
 
 	registerKind( TRENCH, {
 		label: 'Trench',
@@ -224,8 +275,10 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 			{ label: 'backfill', get: entry => `${ quantities( entry ).backfill.toFixed( 1 ) } m³` },
 			{ label: 'surplus to haul', get: entry => `${ quantities( entry ).surplus.toFixed( 1 ) } m³ loose: ${ loads( quantities( entry ).surplus ) }` },
 			{ label: 'trench boxes', note: true, get: entry => boxesText( entry ) },
+			{ label: 'shoring', note: true, get: entry => shoringText( entry ) },
+			{ label: 'clear under the lowest strut', get: entry => clearText( entry ) },
 			{ label: 'checks', note: true, section: 'Notes', get: entry => flagsText( entry ) },
-			{ label: 'planning aid', note: true, section: 'Notes', get: () => PLANNING_AID },
+			{ label: 'planning aid', note: true, section: 'Notes', get: entry => designOf( entry )?.shoring?.system ? `${ PLANNING_AID } ${ SHORING_AID }` : PLANNING_AID },
 		],
 		// A handle on each point and a plus on each leg (open: no loop); 2 to 50 points, no longer
 		// than 1 km. Dug again when the handle is let go, as working out the ground along it takes
@@ -314,16 +367,41 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 
 		const geom = designOf( entry )?.geom;
 		if ( ! geom?.boxed ) return '';
-		return trenchBoxes( geom ).map( box => {
+		return trenchBoxes( geom, geom.faces ).map( box => {
 
 			const name = geom.path.legs.length > 1 ? `Leg ${ box.index + 1 }, ${ box.leg.length.toFixed( 1 ) } m` : `${ box.leg.length.toFixed( 1 ) } m`;
 			if ( box.lengths.length === 0 ) return `${ name }: too short for a box`;
 			const high = box.stack.filter( ft => ft === box.stack[ 0 ] ).length;
 			const counts = [ ...new Set( box.lengths ) ].map( long => `${ box.lengths.filter( l => l === long ).length * high } × ${ box.stack[ 0 ] } × ${ long } ft` ).join( ' + ' );
 			const stackers = box.stack.length > high ? ` + ${ box.lengths.length } stacker${ box.lengths.length > 1 ? 's' : '' }` : '';
-			return `${ name }: ${ counts }${ stackers }, ${ ( box.across - 0.24 ).toFixed( 2 ) } m between panels`;
+			// Where the boxes are stacked for less than the leg's deepest: which, and to what.
+			const less = box.boxes.map( ( one, k ) => [ k + 1, stackText( one.stack ) ] ).filter( ( [ , text ] ) => text !== stackText( box.stack ) );
+			const steps = less.length ? `; box${ less.length > 1 ? 'es' : '' } ${ ranges( less.map( ( [ k ] ) => k ) ) } ${ [ ...new Set( less.map( ( [ , text ] ) => text ) ) ].join( ' or ' ) }` : '';
+			return `${ name }: ${ counts }${ stackers }, ${ ( box.across - 0.24 ).toFixed( 2 ) } m between panels${ steps }`;
 
 		} ).join( '. ' ) + '.';
+
+	}
+
+	// The shoring other than boxes: what it's made of, from its plan.
+	function shoringText( entry ) {
+
+		const shoring = designOf( entry )?.shoring;
+		if ( ! shoring?.system || shoring.system === 'box' ) return '';
+		return `${ capitalise( shoring.label ) }: ${ shoring.summary }.`;
+
+	}
+
+	// How much room the pipe has under the shoring's lowest spreader, cylinder or strut.
+	function clearText( entry ) {
+
+		const shoring = designOf( entry )?.shoring;
+		if ( ! shoring?.system ) return '';
+		if ( ! shoring.lowest ) return 'nothing across: clear to the top';
+		const { height, radius } = shoring.lowest;
+		const need = pipeRoom( entry.params );
+		const what = { box: 'spreaders', hydraulic: 'cylinders', 'slide-rail': 'struts', 'sheet-piles': 'struts' }[ shoring.system ];
+		return `${ height.toFixed( 2 ) } m over the floor (${ what }), ${ ( height - radius ).toFixed( 2 ) } m clear; the ${ entry.params.carries === 'duct' ? 'duct bank' : 'pipe' } needs ${ need.toFixed( 2 ) } m${ height - radius < need - 1e-9 ? ': it doesn\'t fit under them' : '' }`;
 
 	}
 
@@ -331,7 +409,8 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 
 		const geom = designOf( entry )?.geom;
 		if ( ! geom ) return '';
-		return trenchFlags( entry.params, geom ).map( flag => `${ flag.text } (${ flag.source })` ).join( ' ' );
+		const shoring = designOf( entry )?.shoring?.flags ?? [];
+		return [ ...trenchFlags( entry.params, geom ), ...shoring ].map( flag => `${ flag.text } (${ flag.source })` ).join( ' ' );
 
 	}
 
@@ -379,6 +458,8 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'minCover', label: 'least cover (m, a warning)', min: 0, max: 5, step: 0.05, section: 'Levels' },
 			{ key: 'method', label: 'sides', options: TRENCH_METHODS, section: 'Sides & support' },
 			{ key: 'soil', label: 'soil (WorkSafeBC)', options: SOIL_OPTIONS, section: 'Sides & support' },
+			// Behind hydraulic shores' rails, where the faces between them would ravel.
+			{ key: 'sheeting', label: 'sheeting behind the rails', options: SHEETINGS, when: params => params.method === 'hydraulic', section: 'Sides & support' },
 			{ key: 'slopeBy', label: params => `slope (${ ratio( slopeOf( params ) ) })`, options: SLOPE_FROM, when: params => params.method === 'slope', section: 'Sides & support' },
 			{ key: 'slope', label: 'slope (h : v)', min: 0, max: 4, step: 0.05, when: params => params.method === 'slope' && params.slopeBy === 'custom', section: 'Sides & support' },
 			{ key: 'benchHeight', label: 'bench height (m, 0 = auto)', min: 0, step: 0.1, when: params => params.method === 'bench', section: 'Sides & support' },
@@ -429,6 +510,15 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 				const { legs } = design.geom.path;
 				design.geom.trim = { start: ends.start?.reach( onSite( legs[ 0 ].dir ) ) ?? 0, end: ends.end?.reach( onSite( legs[ legs.length - 1 ].dir ) ) ?? 0 };
 				design.links = ends;
+				// Where its shoring stops at each joined manhole: that pit's shoring's outside face, or its
+				// floor's edge where the pit is sloped (manhole-shoring.js junctionFace), along the way the
+				// trench leaves it.
+				const away = { start: onSite( legs[ 0 ].dir ), end: onSite( legs[ legs.length - 1 ].dir.map( d => - d ) ) };
+				design.faces = {};
+				for ( const end of [ 'start', 'end' ] ) if ( ends[ end ]?.junction ) design.faces[ end ] = ends[ end ].junction( away[ end ], floorAt( design.geom.levels, params, end === 'start' ? 0 : legs[ legs.length - 1 ].s1 ) );
+				design.geom.faces = { start: design.faces.start?.face ?? 0, end: design.faces.end?.face ?? 0 };
+				// The shoring along it (trench-shoring.js), stopping there.
+				design.shoring = trenchShoring( design.geom, params, design.faces );
 				design.parts.length = design.geom.pieces.length;
 				design.geom.pieces.forEach( ( piece, i ) => {
 
@@ -525,7 +615,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 		const { params, state } = entry;
 		content.position.y = 0;
 		const step = v => Math.round( v / FIT_STEP );
-		const key = JSON.stringify( [ step( state.up ), step( geom.levels.invertStart ), step( geom.levels.invertEnd ), step( geom.trim?.start ?? 0 ), step( geom.trim?.end ?? 0 ), design.groundKey, saveTrench( params ) ] );
+		const key = JSON.stringify( [ step( state.up ), step( geom.levels.invertStart ), step( geom.levels.invertEnd ), step( geom.trim?.start ?? 0 ), step( geom.trim?.end ?? 0 ), design.groundKey, saveTrench( params ), design.shoring?.ends ?? null ] );
 		if ( content.userData.trenchKey === key ) return;
 		content.userData.trenchKey = key;
 		for ( const old of content.children.filter( child => child.name === 'Trench pipe and lines' || child.name === 'Trench cap' ) ) {
@@ -539,7 +629,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 
 		}
 
-		const fitted = buildFitted( params, geom, state.up );
+		const fitted = buildFitted( params, geom, state.up, design.shoring );
 		useFastRaycast( fitted );
 		drawnAfterGround( fitted );
 		// Build-only parts follow build mode as models.js shows them.
@@ -549,6 +639,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 
 		} );
 		content.add( fitted );
+		shapeGround();
 
 	}
 
@@ -568,7 +659,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 	sidebar.addTool( {
 		name: 'Trench',
 		hint: 'Click its path, double-click to end',
-		title: 'Click along the trench\'s path, double-click to end: a pipe trench, 1.8 m to the invert at each end, its sides sloped for the soil. Press P for the pipe, levels and a trench box.',
+		title: 'Click along the trench\'s path, double-click to end: a pipe trench, 1.8 m to the invert at each end, its sides sloped for the soil. Press P for the pipe, levels and shoring (a trench box, hydraulic shores, slide rail or sheet piles).',
 		icon: TRENCH_ICON,
 		mode: 'line',
 		closes: false,
@@ -756,8 +847,9 @@ const _e = new Euler();
 const _p = new Vector3();
 const _s = new Vector3( 1, 1, 1 );
 
-// Everything drawn in the trench, in the content's frame, `up` being the item's height.
-function buildFitted( params, geom, up ) {
+// Everything drawn in the trench, in the content's frame, `up` being the item's height, with its
+// shoring as `shoring` (trench-shoring.js) plans it.
+function buildFitted( params, geom, up, shoring = null ) {
 
 	const group = new Group();
 	group.name = 'Trench pipe and lines';
@@ -839,43 +931,16 @@ function buildFitted( params, geom, up ) {
 
 	}
 
-	// Trench boxes on the floor along each leg, the run centred on it, stacked for its deepest; each box
-	// level, standing on the floor at its middle. How many, for the tests.
-	let boxCount = 0;
-	for ( const box of trenchBoxes( geom ) ) {
-
-		const { leg } = box;
-		const yaw = Math.atan2( leg.dir[ 0 ], leg.dir[ 1 ] );
-		let s = leg.s0 + ( leg.length - box.run ) / 2;
-		for ( const long of box.lengths ) {
-
-			const length = long * FT;
-			const middle = s + length / 2;
-			const [ u, v ] = pointAt( path, middle );
-			const one = new Parts();
-			let y0 = 0;
-			for ( const ft of box.stack ) {
-
-				trenchBox( one, { length, height: ft * FT, width: box.across, y0 } );
-				y0 += ft * FT;
-
-			}
-
-			// Its length along the leg: local -z the way the path runs.
-			_q.setFromAxisAngle( UP, Math.PI - yaw );
-			_m.compose( _p.set( u, y( floorAt( levels, params, middle ) ), - v ), _q, _s.set( 1, 1, 1 ) );
-			for ( const [ paint, list ] of one.lists ) for ( const geometry of list ) parts.add( paint, geometry.applyMatrix4( _m ) );
-			boxCount += box.stack.length;
-			s += length;
-
-		}
-
-	}
+	// The shoring: trench boxes, hydraulic shores, slide rail or sheet piles, each member where the
+	// plan puts it (shoring-runs.js). How many of each, for the tests.
+	const counts = shoring?.system ? buildTrenchShoring( parts, shoring, { x: u => u, z: ( u, v ) => - v, y } ) : null;
 
 	parts.build( group );
-	group.userData.boxes = boxCount;
-	// Each mesh named for what it is: the pipe (by material), a library model's, the bedding, boxes.
-	const names = new Map( [ ...Object.entries( PAINTS ).map( ( [ key, paint ] ) => [ paint, { bedding: 'bedding', duct: 'duct bank' }[ key ] ?? `pipe: ${ key }` ] ) ] );
+	group.userData.boxes = counts?.boxes ?? 0;
+	group.userData.shoring = counts;
+	// Each mesh named for what it is: the pipe (by material), a library model's, the bedding, the
+	// shoring's members.
+	const names = new Map( [ ...SHORING_NAMES, ...Object.entries( PAINTS ).map( ( [ key, paint ] ) => [ paint, { bedding: 'bedding', duct: 'duct bank' }[ key ] ?? `pipe: ${ key }` ] ) ] );
 	if ( model ) for ( const { material: paint } of template( model.id ).meshes ) names.set( paint, `model: ${ model.id }` );
 	for ( const mesh of group.children ) {
 
@@ -937,7 +1002,6 @@ function buildFitted( params, geom, up ) {
 
 }
 
-const UP = new Vector3( 0, 1, 0 );
 
 // "8 in PVC", "600 mm pipe", "duct bank 0.50 × 0.40 m": what's in it, short.
 function shortPipe( params ) {
@@ -958,6 +1022,28 @@ function gradeText( levels ) {
 
 	if ( ! levels ) return '';
 	return levels.grade < 0 ? `${ levels.grade.toFixed( 2 ) } % (rising to the end)` : `${ levels.grade.toFixed( 2 ) } %`;
+
+}
+
+// "1, 2, 3, 5" as "1-3, 5".
+function ranges( list ) {
+
+	const out = [];
+	for ( const k of list ) {
+
+		const last = out[ out.length - 1 ];
+		if ( last && k === last[ 1 ] + 1 ) last[ 1 ] = k;
+		else out.push( [ k, k ] );
+
+	}
+
+	return out.map( ( [ a, b ] ) => a === b ? `${ a }` : `${ a }-${ b }` ).join( ', ' );
+
+}
+
+function capitalise( text ) {
+
+	return text.charAt( 0 ).toUpperCase() + text.slice( 1 );
 
 }
 

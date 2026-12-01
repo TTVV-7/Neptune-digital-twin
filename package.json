@@ -40,6 +40,7 @@
     "test:poly-sheet": "node --test scripts/test-poly-sheet.mjs",
     "test:excavation": "node --test scripts/test-excavation.mjs",
     "test:trench": "node --test scripts/test-trench.mjs",
+    "test:trench-shoring": "node --test scripts/test-trench-shoring.mjs",
     "test:manhole": "node --test scripts/test-manhole.mjs",
     "test:excavation-ui": "node --test scripts/test-excavation-ui.mjs",
     "test:plan-view-ui": "node --test scripts/test-plan-view-ui.mjs",

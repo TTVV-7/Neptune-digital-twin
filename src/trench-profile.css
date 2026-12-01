@@ -118,6 +118,15 @@
 .profile-svg .tp-floor { stroke: #ffd29a; stroke-width: 1.2; }
 .profile-svg .tp-cover { stroke: #ffb347; stroke-width: 1; stroke-dasharray: 5 4; }
 .profile-svg .tp-invert { stroke: #10161c; stroke-width: 1.2; }
+/* Shoring: each box or bay outlined in its paint's hue (shoring-models.js), the lowest spreader or
+   strut dashed over the pipe; red where the pipe doesn't fit under it. */
+.profile-svg .tp-shoring { fill: rgba( 226, 177, 25, 0.12 ); stroke: #e2b119; stroke-width: 1; }
+.profile-svg .tp-shoring-hydraulic { fill: rgba( 201, 206, 211, 0.2 ); stroke: #c9ced3; }
+.profile-svg .tp-shoring-slide-rail { fill: rgba( 122, 129, 135, 0.25 ); stroke: #e0a11b; }
+.profile-svg .tp-shoring-sheet-piles { fill: rgba( 122, 113, 105, 0.25 ); stroke: #9a9087; }
+.profile-svg .tp-lowest { stroke: #e2b119; stroke-width: 1.2; stroke-dasharray: 3 3; }
+.profile-svg .tp-shoring.tp-short,
+.profile-svg .tp-lowest.tp-short { stroke: #ff6b5a; }
 .profile-svg .tp-axis,
 .profile-svg .tp-tick path { fill: none; stroke: #8d969e; stroke-width: 1; }
 .profile-svg .tp-tick text,
@@ -139,3 +148,5 @@
 .profile-svg .tp-label.tp-cover-low { fill: #ff8a7a; font-size: 10px; font-weight: 600; }
 .profile-svg .tp-label.tp-structure { font-weight: 600; }
 .profile-svg .tp-label.tp-drop { fill: #ffb08f; font-size: 10px; }
+.profile-svg .tp-label.tp-shoring { fill: #ffe08a; font-size: 10px; }
+.profile-svg .tp-label.tp-shoring-short { fill: #ff8a7a; font-size: 10px; font-weight: 600; }
