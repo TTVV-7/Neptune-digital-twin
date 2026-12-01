@@ -1491,12 +1491,13 @@ test( 'a manhole\'s pit shored four ways: dug to its size, drawn round it, stand
 		{ method: 'hydraulic', names: [ 'hydraulic brace', 'sheeting' ], out: 0.05, outline: 2.93 },
 	];
 	const at = k => [ 1500 + 25 * k, 2300 ];
-	for ( const [ k, system ] of systems.entries() ) await manhole( { type: 'manhole', label: `MH${ k + 1 }`, method: system.method, soil: 'A' }, ...at( k ) );
+	const placed = [];
+	for ( const [ k, system ] of systems.entries() ) placed.push( await manhole( { type: 'manhole', label: `MH${ k + 1 }`, method: system.method, soil: 'A' }, ...at( k ) ) );
 	await dug();
 	for ( const [ k, system ] of systems.entries() ) {
 
 		const [ east, north ] = at( k );
-		const got = await manholeShoringOf( k );
+		const got = await manholeShoringOf( placed[ k ] );
 		assert.equal( got.system, system.method );
 		assert.ok( near( got.outline[ 0 ], system.outline, 0.0005 ), `${ system.method } ${ got.outline }` );
 		// Dug to the plan's size, straight down.
@@ -1517,7 +1518,7 @@ test( 'a manhole\'s pit shored four ways: dug to its size, drawn round it, stand
 	}
 
 	// The ground's walls straight up behind each of them.
-	assert.ok( ( await manholeShoringOf( 0 ) ).ground >= systems.length );
+	assert.ok( ( await manholeShoringOf( placed[ 0 ] ) ).ground >= systems.length );
 	assert.deepEqual( errors, [] );
 
 } );
