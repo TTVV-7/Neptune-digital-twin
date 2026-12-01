@@ -714,13 +714,15 @@ from the middle of the box round them as if facing north) and only the settings 
 the defaults: a new one saves `{ points, slopeBy: 'soil' }`. One joined to a manhole saves the
 manhole's id at that end (`startManhole`, `endManhole`) and any drop (`startDrop`, `endDrop`). A
 shored one saves its `method` (`'box'`, `'hydraulic'`, `'slide-rail'` or `'sheet-piles'`), and
-`sheeting` (`'plywood'` or `'finform'`) only once it's been set: trenches saved before shoring came
-in load and save byte for byte. A
+`sheeting` (`'plywood'` or `'finform'`) only once it's been set and only with hydraulic shores
+(switched to other sides, the sheeting is kept while the trench is open, so switching back finds it,
+but isn't saved): trenches saved before shoring came in load and save byte for byte. A
 manhole saves its `type` and the settings that differ from its type's (a new one `{ type, label,
 slopeBy: 'soil' }`), and its `id` once a trench has joined it. A shored pit saves its `method`
 (`'box'`, `'slide-rail'`, `'sheet-piles'` or `'hydraulic'`), and `railPosts` (`'corner'` or
-`'linear'`) and `sheeting` (`'none'` or `'finform'`) only once they've been set: manholes saved
-before load and save byte for byte. Ground dug or dumped
+`'linear'`) and `sheeting` (`'none'` or `'finform'`) only once they've been set, and each only with
+the pit it goes with (slide rail, a hydraulic brace): manholes saved before load and save byte for
+byte. Ground dug or dumped
 some other way (see below) is saved with the layout too, to the centimetre.
 
 The layout is saved in this browser, which has room for about 5 MB. A site of placed items takes a
@@ -836,6 +838,8 @@ Claude's connector (`worker/drive/mcp.js`) has `add_trench` (a path of 2 to 50 p
 it; depths, or levels, or a level and a grade; bedding, clearance, width, sides, soil and least
 cover; `from_manhole` and `to_manhole` to join manholes by their `get_project` index, with the
 project's `version`, and `drop_start`, `drop_end`) and `add_manhole` (a type at a point, its label,
-depth, a fixed `rim`, sump, room round it and its pit's sides). `get_project` lists a trench's path
+depth, a fixed `rim`, sump, room round it and its pit's sides). A shored trench's or pit's reply gives
+its shoring on level ground, then *Checks:* (what stops it) and *Warnings:* (what it warns of, such
+as vertical shores in soil C or a pit over 6 m), each with its source. `get_project` lists a trench's path
 on the site, its length and what it carries, and a manhole's type, label and id; `view_site` draws
 a trench as an orange line along its path and a manhole grey. `npm run test:build-mcp` checks them.

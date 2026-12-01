@@ -292,7 +292,10 @@ ground over it less its lowest floor, so the stacks step down along the run (not
 tall as the deeper bay beside it, 0.2 m over its panels and at least 0.6 m out of the ground.
 **Roller struts** run between the facing posts 0.9 m under the rim, and deeper than 4 m a second
 set just over the pipe (its need plus the strut's 0.11 m radius); a trench too shallow for that is
-a stop. Wider than 6 m between the posts, the struts don't span it (stop), and deeper than about
+a stop. Up to 4 m deep, where the one strut 0.9 m down doesn't clear a big pipe, its carriage is set
+higher on the posts, up to **0.45 m** under the rim (tool default, noted); only if that still doesn't
+clear it is it a stop. A bay closed at both ends (a single short bay) has no struts: nothing crosses
+it, and the readout's *clear under the lowest strut* says *nothing across: clear to the top*. Wider than 6 m between the posts, the struts don't span it (stop), and deeper than about
 7.5 m is past most systems (warned), makers' data. A trench's own ends are closed: a corner post
 each side and an end panel stack across. 20 m, 3 m deep: *5 bays: 8 line posts, 4 corner posts,
 10 panels 2.4 m + 10 × 1.2 m, 2 end panel stacks, 4 roller struts*.
@@ -306,18 +309,35 @@ The outside of the bend is dug square to the corner post.
 ### Sheet piles, walers and struts
 
 Z-sheets 0.6 m wide, centred on both cut edges as a pit's are, the outside of each bend dug square;
-the trench's own ends closed with sheets across. They stand 1 m out of the ground and go below the
-floor by half the depth, at least 1.5 m, rounded up to 0.5 m (a braced wall's toe, as the
-excavation's). Bends turn on **corner piles**: standard within 5° of a right angle, fabricated
-otherwise, none under 5° of turn; sharper than 45° inside is flagged. A trench is always strutted:
-levels as a pit's suggested ones (the first a quarter of the depth down, 1.5 m at most, the rest
-at most 3 m apart), at least one, and spread again so the last leaves the pipe its room plus the
-waler's 0.36 m under it; more than 3 m of wall under the last level is the engineer's call. At each
-level, **W360 walers** both walls (and across a closed end), mitred at the bends with a strut on
-the bisector, and **324 mm pipe struts** across, at most 4.5 m apart, the first and last 1 m in.
-The trench is wide enough for the pipe and 0.1 m between the walers. Interlocks are noted to leak,
-and a professional engineer designs it ([P20] 20.78). 30 m, 6 m deep, 8 in PVC: *106 sheets 10.0 m
-long (50 a wall, 3 across each end), 4 corner piles, 2 levels: 124 m of W360 waler, 16 struts*.
+the trench's own ends closed with sheets across. Bends turn on **corner piles**: standard within 5°
+of a right angle, fabricated otherwise, none under 5° of turn; sharper than 45° inside is flagged.
+**Levels** as a pit's suggested ones for the deepest point (the first a quarter of the depth down,
+1.5 m at most, the rest at most 3 m apart), at least one, and spread again so the last leaves the
+pipe its room plus the waler's 0.36 m under it; more than 3 m of wall under the last level is the
+engineer's call. At each level, **W360 walers** both walls (and across a closed end), mitred at the
+bends with a strut on the bisector, and **324 mm pipe struts** across, at most 4.5 m apart, the
+first and last 1 m in. A level's walers and struts go in only along the stretches deep enough for
+them over the pipe: on a run that gets shallower, the lower level stops where the floor comes up to
+it, rather than running on buried in the ground.
+
+Where **no level clears the pipe** (a shallow trench with a big pipe) and the wall is no more than
+**5.5 m** high, the sheets stand as a **cantilever**: no walers or struts, toed in 1.5 times the
+depth (at least 1.5 m), as the excavation's cantilevers are; noted up to 4 m, warned past it (*usually
+braced past about 4 m*, USACE EM 1110-2-2504 2-4a), a stop past 5.5 m. The same goes for a stretch of a
+longer run where no level holds. A trench is otherwise strutted, whatever its depth: across a narrow
+trench a strut is short and cheap, and a braced wall needs a third of a cantilever's toe.
+
+The sheets are **sized stretch by stretch** along the run: every 0.6 m, long enough to stand 1 m out
+of the highest ground there and go below its floor by its toe (half the depth for a braced stretch,
+1.5 times for a cantilevered one, at least 1.5 m), rounded up to 0.5 m; next pieces within 1.5 m of
+each other are ordered as one length, the longer. The readout gives the range (*5.5 to 11.5 m long*)
+and the quantities the count of each length. The trench is wide enough for the pipe and 0.1 m between
+the walers. Interlocks are noted to leak, and a professional engineer designs it ([P20] 20.78). 30 m,
+6 m deep, 8 in PVC: *106 sheets 10.0 m long (50 a wall, 3 across each end), 4 corner piles, 2 levels:
+124 m of W360 waler, 16 struts*; 30 m falling from 7 m deep to 2 m: *106 sheets 5.5 to 11.5 m long
+(50 a wall, 3 across each end), 4 corner piles, 2 levels: 77 m of W360 waler, 10 struts*, the lower
+level along the first 11 m only; 1.15 m deep with a 36 in RCP: *108 sheets 4.0 m long (50 a wall, 4
+across each end), 4 corner piles, a cantilever: no walers or struts*.
 
 ### Where it's drawn
 
@@ -340,11 +360,11 @@ earth at the ground's level, as a pit's.
 | Lowest cylinder | raised for the pipe up to 1.2 m | tool default after [OSHA-D] |
 | Sheeting | plywood 28.6 mm or FinForm 19 mm, 4 × 8 ft sheets | [OSHA-D] |
 | Slide rail bays | 2 to 4 m | tool default (common catalogues) |
-| Roller struts | 0.9 m under the rim; deeper than 4 m, a second over the pipe; 6 m span | tool default (as shoring.js) |
+| Roller struts | 0.9 m under the rim, set up to 0.45 m under it to clear a big pipe; deeper than 4 m, a second over the pipe; 6 m span | tool default (as shoring.js) |
 | Slide rail depth | about 7.5 m | makers' data |
 | Slide rail at a bend | line post ≤ 5°, adjustable 5° to 85°, standard 85° to 95°, sharper flagged | tool default (common catalogues) |
-| Sheet pile toe | half the depth, at least 1.5 m | as the excavation's |
-| Sheet pile levels | the excavation's suggested levels, the last clear of the pipe | as the excavation's |
+| Sheet pile toe | half the depth braced, 1.5 times it as a cantilever, at least 1.5 m; sized stretch by stretch | as the excavation's |
+| Sheet pile levels | the excavation's suggested levels, the last clear of the pipe; walers and struts only where they clear it; none (a cantilever, to 5.5 m) where no level does | as the excavation's; USACE EM 1110-2-2504 2-4a |
 | Struts in a trench | 324 mm pipe, at most 4.5 m apart, 1 m in from the ends | as the excavation's; tool default |
 | Corner piles | standard within 5° of 90°, fabricated otherwise, sharper than 45° inside flagged | tool default (suppliers' details) |
 | Width between walers | the pipe plus 0.1 m | tool default |
@@ -389,7 +409,15 @@ between the struts: where it's longer than the widest gap between them (a vault,
 flagged (*a longer bay over it, a strut-free frame, or sheet piles*). Where a trench comes in, the
 wall has an **opening** the trench's cut wide, a line post either side, the panels stopping in them,
 and a **toe panel** under it from the trench's floor down to the pit's (noted over 1.2 m); bays
-shorter than the 2 m stock panel beside it are noted. A 1200 mm manhole: *corner posts, 8 + 4 ft
+shorter than the 2 m stock panel beside it are noted. A post that would stand within 0.3 m of the
+side's corner or end post is left out and the opening run out to that post (no stub of panel with
+nothing at its end; the gap beside the trench's shoring is timbered). The opening's posts are held:
+on a long side of a linear pit by **roller struts** to line posts set opposite them; on a corner-post
+pit's side, or a linear pit's end, by a **header waler** (W360) along that side from corner post to
+corner post over the pipe, at the strut rows clear of its crown, which carries them, and the wall's
+thrust past the gap, to the corners while leaving the middle clear for the structure (warned if it
+can't clear the crown). Each opening is noted, to the maker's opening detail ([P20] 20.81(1)(f)); a
+line post left with no strut across is warned. A 1200 mm manhole: *corner posts, 8 + 4 ft
 high: 4 corner posts, 4 panels 2.4 m + 4 × 1.2 m; about 8.1 t of steel*; a vault: *linear posts and
 end panels, 8 + 4 ft high: 4 end posts, 2 line posts, 6 panels 2.4 m + 6 × 1.2 m, 3 roller struts*,
 flagged for the struts in the vault's way.
@@ -424,27 +452,33 @@ rails, 12 plywood sheets; about 470 kg of aluminium and 240 kg of sheeting*.
 ### Where a trench meets it
 
 A trench joined to the manhole stops its shoring at the pit's shoring's outside face, along the
-trench's line (the pit's outline: `pitReach`); for a sloped or stepped pit, at its floor's edge,
-where its slopes begin. Boxes and bays are laid from that face outward, so the odd length is left at
+trench's line (the pit's outline: `pitReach`); for a sloped or stepped pit, where its side comes up
+to the trench's floor: its floor's edge, and the slope's run over the height of the trench's floor
+above the pit's (the base, bedding and any sump), or the benches' width for each riser under it. Boxes and bays are laid from that face outward, so the odd length is left at
 the trench's other end, and the manhole's plan puts its cut-out or opening where the trench's
 centreline crosses its wall. Both are worked out from the same face, so they meet.
 
 | Trench | Into | What happens |
 | --- | --- | --- |
 | trench box, slide rail | manhole box | Butted against the box's panel; the panel has a pipe cut-out |
-| any | slide rail pit | An opening between two posts the trench's cut wide; the trench's shoring runs to it; a toe panel under it down to the pit's floor |
+| any | slide rail pit | An opening between two posts the trench's cut wide (run out to the corner post where one would stand within 0.3 m of it), held by struts to posts opposite or a header waler over the pipe; the trench's shoring runs to it; a toe panel under it down to the pit's floor |
 | sheet piles | sheet pile pit | T-junction piles where the trench's walls meet the pit's; the pit's sheets burned out for the pipe |
 | any other | sheet pile pit | The pit's sheets cut out for the pipe |
 | hydraulic shores | any | Open against the pit's face, the last shore 0.6 m from it (a note; further is warned) |
 | any | hydraulic brace | The brace's waler on that side cut for the trench: warned, outside makers' tables |
-| any | sloped or stepped pit | The trench's shoring stops at the pit's floor edge; the open end past it is flagged as before |
+| any | sloped or stepped pit | The trench's shoring stops where the pit's slope (or its benches) comes up to the trench's floor, so its last box or bay stands on the trench's floor, not out over the slope; a gap is said as to *the foot of MH1's pit (sloped)* |
 
 A gap between the trench's last box or bay and the manhole's face is a note up to 0.3 m, and deeper
 than 1.2 m more is a warning (*a short box, end plates, or sheet it*, [P20] 20.81(2)). A trench
 meeting a side more than 30° off square gets an opening wider by 1 / cos of the angle, noted. The
 overlap of the two cuts is still counted once (the terrain counts each node for the design placed
 first), and the shoring of each is counted with its own: where the trench's box butts up to the
-manhole's, neither counts the other's panels.
+manhole's, neither counts the other's panels. Where the trench's last box leaves room at a joined
+end, that's said once, as the junction's gap, not again as the boxes' open end.
+
+A shored pit **deeper than 6 m** is warned, as a trench is: to a professional engineer's written
+design ([P20] 20.78), and a manhole box also only as deep as its maker tabulates it for
+([P20] 20.81(1)(f)).
 
 ### Rules for pits
 
@@ -457,6 +491,8 @@ manhole's, neither counts the other's panels.
 | Pipe cut-out | OD + 0.3 m wide, to 0.15 m over the crown; over 1.5 × 1.2 m flagged | tool default (makers' cut-out panels) |
 | Slide rail posts | corner where each side is 4 m or less, else linear with end panels | makers' data; tool default for the choice |
 | Roller struts in a pit | 0.9 m under the top; deeper than 4 m, a second 1.5 m off the floor | tool default |
+| An opening's posts | struts to posts opposite (a linear pit's long side), else a W360 header waler along the side over the pipe; a post within 0.3 m of a corner post left out | tool default; the maker's opening detail, [P20] 20.81(1)(f) |
+| Over 6 m deep | warned: an engineer's design, a box within its maker's tabulated depth | [P20] 20.78, 20.81(1)(f) |
 | Toe panel | the trench's floor down to the pit's; noted over 1.2 m | tool default |
 | Waler frame | suggested levels, at least one; corner braces 6 m and over across | as the excavation's |
 | Brace | 12 ft a side, 20 ft deep; cylinders across the corners | tool default after makers' braces and [OSHA-D] |
