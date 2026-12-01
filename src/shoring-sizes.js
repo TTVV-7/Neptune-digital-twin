@@ -98,10 +98,10 @@ export const STRUT_RADIUS = 0.162;
 // common rental fleets: check the supplier); a pipe cut-out in a base panel up to 1.5 m wide and
 // 1.2 m high (tool default, makers' cut-out panels).
 export const MANHOLE_BOX = { step: 2 * FT, least: 6 * FT, most: 16 * FT, cutWide: 1.5, cutHigh: 1.2 };
-// A hydraulic manhole brace: aluminium walers 0.1 m deep, for pits up to 12 ft (3.66 m) a side, its
-// cylinders across the other way 0.15 m lower (tool default after makers' manhole braces and
-// [OSHA-D]: check the maker's tabulated data).
-export const BRACE = { waler: 0.1, most: 12 * FT, offset: 0.15 };
+// A hydraulic manhole brace: aluminium walers 0.1 m deep, for pits up to 12 ft (3.66 m) a side, a
+// cylinder across each corner of each frame (tool default after makers' manhole braces and [OSHA-D]:
+// check the maker's tabulated data).
+export const BRACE = { waler: 0.1, most: 12 * FT };
 
 // --- pipe laying lengths -----------------------------------------------------------------------------
 

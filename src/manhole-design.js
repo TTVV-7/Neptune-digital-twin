@@ -117,7 +117,8 @@ export function normaliseManhole( p = {} ) {
 }
 
 // The params as they're saved: the type always, every other key only where it differs from the
-// type's default.
+// type's default; the sheeting only with a hydraulic brace and the posts only with slide rail, the
+// pits they go with.
 export function saveManhole( params ) {
 
 	const d = defaultsFor( params.type );
@@ -125,6 +126,7 @@ export function saveManhole( params ) {
 	for ( const [ key, value ] of Object.entries( params ) ) {
 
 		if ( key === 'type' || ( Object.hasOwn( d, key ) && d[ key ] === value ) ) continue;
+		if ( ( key === 'sheeting' && params.method !== 'hydraulic' ) || ( key === 'railPosts' && params.method !== 'slide-rail' ) ) continue;
 		out[ key ] = value;
 
 	}

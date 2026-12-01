@@ -21,9 +21,9 @@
 // cylinders.
 
 import { FT, PANEL, STACKER, boxStack } from './box-run.js';
-import { CORNER_LEG, CORNER_WIDTH, ENGINEERED_DEPTH, MIN_TOE, SAFE_DEPTH, SYSTEMS, TOE_BRACED, WALER_DEPTH, pileLength, slopeOf, suggestedLevels } from './excavation-design.js';
+import { BENCH_HEIGHT, BENCH_RATIO, CORNER_LEG, CORNER_WIDTH, ENGINEERED_DEPTH, MIN_TOE, SAFE_DEPTH, SYSTEMS, TOE_BRACED, WALER_DEPTH, pileLength, slopeOf, suggestedLevels } from './excavation-design.js';
 import { BRACE, HYDRAULIC, KG, MANHOLE_BOX, PIPE_ROOM, SHEETING, SHEET_SIZE, SLIDE_RAIL, cylinderRows } from './shoring-sizes.js';
-import { TYPES, boxInside, isShoredPit, manholeLevels, pitReach, pitWall, structureSize } from './manhole-design.js';
+import { TYPES, boxInside, isShoredPit, manholeLevels, manholePit, pitReach, pitWall, structureSize } from './manhole-design.js';
 import { outsideHeight, outsideWidth, stackText } from './trench-design.js';
 
 // What each method is called, as the P panel says it.
@@ -734,7 +734,19 @@ export function junctionFace( params, heading, siteDir, label, rise = 0 ) {
 	const reach = pitReach( params, heading, siteDir );
 	if ( isShoredPit( params ) ) return { face: reach, system: params.method, label };
 	const up = Math.max( 0, rise );
-	const run = params.method === 'bench' ? params.benchWidth * Math.floor( up / params.benchHeight + 1e-9 ) : slopeOf( params ) * up;
+	let run = slopeOf( params ) * up;
+	if ( params.method === 'bench' ) {
+
+		// The pit's benches as the excavation cuts them (excavation-design.js benchOf, runAt): equal
+		// risers no taller than the bench height, each bench a riser and a half wide unless set.
+		const { depth } = manholePit( params, 0 );
+		const steps = Math.max( 1, Math.ceil( depth / ( params.benchHeight > 0 ? params.benchHeight : BENCH_HEIGHT ) - 1e-9 ) );
+		const riser = depth / steps;
+		const width = params.benchWidth > 0 ? params.benchWidth : BENCH_RATIO * riser;
+		run = width * ( steps - 1 - Math.min( steps - 1, Math.floor( ( depth - up ) / riser + 1e-9 ) ) );
+
+	}
+
 	return { face: reach + run, system: null, label, sides: params.method === 'bench' ? 'stepped' : 'sloped' };
 
 }

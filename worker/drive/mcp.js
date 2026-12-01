@@ -1225,8 +1225,7 @@ async function addTrench( context, args ) {
 		const plan = trenchShoring( geom, params );
 		if ( plan.system ) {
 
-			const stops = [ ...trenchFlags( params, geom ), ...plan.flags ].filter( flag => flag.level === 'stop' );
-			shored = ` Its shoring on level ground: ${ plan.summary }.${ stops.length ? ` Checks: ${ stops.map( flag => `${ flag.text } (${ flag.source })` ).join( ' ' ) }` : '' } A layout from typical sizes and tables: real shoring is used to its maker's tabulated data, or an engineer's design for sheet piles.`;
+			shored = ` Its shoring on level ground: ${ plan.summary }.${ checks( [ ...trenchFlags( params, geom ), ...plan.flags ] ) } A layout from typical sizes and tables: real shoring is used to its maker's tabulated data, or an engineer's design for sheet piles.`;
 
 		}
 
@@ -1242,6 +1241,16 @@ async function addTrench( context, args ) {
 		return `Dug a ${ pathOf( config.params.points ).length.toFixed( 1 ) } m trench for ${ pipeOf( params ).label }, ${ width.toFixed( 2 ) } m wide at the floor${ between }, ${ levelsSaid }, ${ sidesText }${ dug }.${ shored }`;
 
 	}, joins ? { version: args.version ?? null } : {} );
+
+}
+
+// What a shoring plan's checks say, for a reply: what stops it, then what it warns of (each with its
+// source); '' when there's neither. Notes are left to the editor's P panel.
+function checks( flags ) {
+
+	const said = level => flags.filter( flag => flag.level === level ).map( flag => `${ flag.text } (${ flag.source })` ).join( ' ' );
+	const [ stops, warns ] = [ said( 'stop' ), said( 'warn' ) ];
+	return `${ stops ? ` Checks: ${ stops }` : '' }${ warns ? ` Warnings: ${ warns }` : '' }`;
 
 }
 
@@ -1298,9 +1307,8 @@ async function addManhole( context, args ) {
 		if ( isShoredPit( params ) ) {
 
 			const plan = manholeShoring( params, { levels: manholeLevels( params, 0 ) } );
-			const stops = plan.flags.filter( flag => flag.level === 'stop' );
 			const what = { box: 'a manhole box', 'slide-rail': 'slide rail', 'sheet-piles': 'sheet piles on a waler frame', hydraulic: 'a hydraulic manhole brace' }[ plan.system ];
-			shored = `, shored with ${ what }: ${ plan.summary }.${ stops.length ? ` Checks: ${ stops.map( flag => `${ flag.text } (${ flag.source })` ).join( ' ' ) }` : '' } A layout from typical sizes and tables: real shoring is used to its maker's tabulated data, or an engineer's design for sheet piles`;
+			shored = `, shored with ${ what }: ${ plan.summary }.${ checks( plan.flags ) } A layout from typical sizes and tables: real shoring is used to its maker's tabulated data, or an engineer's design for sheet piles`;
 
 		}
 

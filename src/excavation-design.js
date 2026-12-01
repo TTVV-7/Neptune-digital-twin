@@ -172,7 +172,7 @@ export const MIN_SPACING = 1.2;
 export const MAX_SPACING = 20;
 // Embedment below the floor (tool defaults from the research: Illinois DOT and Enercalc for
 // cantilevers in loose fill, GEC 4's example for braced walls), at least 1.5 m.
-const TOE_CANTILEVER = 1.5;
+export const TOE_CANTILEVER = 1.5;
 export const TOE_BRACED = 0.5;
 export const MIN_TOE = 1.5;
 // The single waler the first shoring drew 0.7 m down in sheet-piled pits (shoring.js WALER_Y),

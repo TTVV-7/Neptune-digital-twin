@@ -580,6 +580,12 @@ test( 'profile: the shoring as bands, the lowest member over the pipe', () => {
 	const walls = profileDrawing( [ { ...piled, shoring: trenchShoring( piled.geom, piled.params ) } ] );
 	assert.equal( walls.shoring.length, 1 );
 	assert.ok( near( walls.shoring[ 0 ].top, 13, 1e-9 ) );
+	// One slide rail bay closed at both ends: nothing across it, so no line for the lowest member.
+	const bay = geometry( { points: [ [ 0, 0 ], [ 3, 0 ] ], method: 'slide-rail', depthStart: 2.85, depthEnd: 2.85 }, 12 );
+	const closed = profileDrawing( [ { ...bay, shoring: trenchShoring( bay.geom, bay.params ) } ] );
+	assert.equal( closed.shoring.length, 1 );
+	assert.deepEqual( closed.lowest, [] );
+	assert.equal( closed.labels.find( l => l.id === 'shoring-0' ).text, 'slide rail, nothing across' );
 	// A run without shoring has neither.
 	const plain = profileDrawing( [ { geom, params } ] );
 	assert.deepEqual( [ plain.shoring, plain.lowest ], [ [], [] ] );

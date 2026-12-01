@@ -16,9 +16,8 @@
 
 import { MAX_POINTS } from './polygon.js';
 import { BOX_LENGTHS, FT, MAX_SPREAD, PANEL, boxRun, boxStack } from './box-run.js';
-import { CELL, ENGINEERED_DEPTH, SAFE_DEPTH, SLOPE_REACH, SOILS, STEEPEST, SYSTEMS, WALER_DEPTH, cutProfile, normaliseExcavation, profileDepth, ratio, runAt, slopeOf } from './excavation-design.js';
+import { CELL, ENGINEERED_DEPTH, RAIL_LINE, SAFE_DEPTH, SLOPE_REACH, SOILS, STEEPEST, SYSTEMS, WALER_DEPTH, cutProfile, normaliseExcavation, profileDepth, ratio, runAt, slopeOf } from './excavation-design.js';
 import { HIGH_SPREADER, PIPE_LENGTHS, SHEETING, SPREADER_AT, SPREADER_RADIUS, WALER_ROOM, pipeNeed, wallRoom } from './shoring-sizes.js';
-import { RAIL_LINE } from './excavation-design.js';
 
 // --- the tool's defaults ---------------------------------------------------------------------------
 
@@ -182,13 +181,14 @@ export function normaliseTrench( p = {} ) {
 }
 
 // The params as they're saved: the points always, every other key only where it differs from what
-// its absence means.
+// its absence means; the sheeting only with hydraulic shores, the sides it goes with.
 export function saveTrench( params ) {
 
 	const out = {};
 	for ( const [ key, value ] of Object.entries( params ) ) {
 
 		if ( key !== 'points' && Object.hasOwn( DEFAULTS, key ) && DEFAULTS[ key ] === value ) continue;
+		if ( key === 'sheeting' && params.method !== 'hydraulic' ) continue;
 		out[ key ] = value;
 
 	}
@@ -877,7 +877,15 @@ export function trenchFlags( params, geom ) {
 
 			const name = geom.path.legs.length > 1 ? `Leg ${ box.index + 1 }` : 'The trench';
 			if ( box.lengths.length === 0 ) add( `box-short-${ box.index }`, 'warn', `${ name } is ${ metres( box.leg.length ) } long, too short for the shortest trench box (${ metres( BOX_LENGTHS[ BOX_LENGTHS.length - 1 ] * FT ) }): slope or shore it.`, 'Trench box makers\' data' );
-			else if ( box.open > 0.05 && box.depth > SAFE_DEPTH ) add( `box-ends-${ box.index }`, 'note', box.ends[ 0 ] === box.ends[ 1 ] ? `${ name }: the boxes leave ${ metres( box.open ) } open at each end: slope those ends or fit end plates before anyone works there.` : `${ name }: the boxes leave ${ metres( box.open ) } open at the ${ box.ends[ 0 ] > box.ends[ 1 ] ? 'start' : 'end' }: slope it or fit end plates before anyone works there.`, 'WorkSafeBC 20.81(2)' );
+			else {
+
+				// What's left open at an end joined to a manhole is the junction's gap
+				// (trench-shoring.js reports it), not this.
+				const left = box.ends.map( ( open, k ) => ( k === 0 ? box.index === 0 && geom.faces?.start > 0 : box.index === geom.path.legs.length - 1 && geom.faces?.end > 0 ) ? 0 : open );
+				const open = Math.max( ...left );
+				if ( open > 0.05 && box.depth > SAFE_DEPTH ) add( `box-ends-${ box.index }`, 'note', left[ 0 ] === left[ 1 ] ? `${ name }: the boxes leave ${ metres( open ) } open at each end: slope those ends or fit end plates before anyone works there.` : `${ name }: the boxes leave ${ metres( open ) } open at the ${ left[ 0 ] > left[ 1 ] ? 'start' : 'end' }: slope it or fit end plates before anyone works there.`, 'WorkSafeBC 20.81(2)' );
+
+			}
 			// Where the stack changes along the leg: each change, as it steps down or up.
 			const steps = [];
 			box.boxes.forEach( ( one, k ) => {

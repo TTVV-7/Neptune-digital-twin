@@ -18,9 +18,9 @@
 // from that wall into the trench.
 
 import { FT, STACKER, boxStack as boxStackOf } from './box-run.js';
-import { CORNER_TOLERANCE, LEVEL_SPACING, MIN_TOE, RAIL_LINE, SAFE_DEPTH, SHARPEST_CORNER, STRUT_SPACING, SYSTEMS, TOE_BRACED, WALER_DEPTH, pileLength, suggestedLevels } from './excavation-design.js';
+import { BRACE_DEPTH, CANTILEVER_MAX, CORNER_TOLERANCE, LEVEL_SPACING, MIN_TOE, RAIL_LINE, SAFE_DEPTH, SHARPEST_CORNER, STRUT_SPACING, SYSTEMS, TOE_BRACED, TOE_CANTILEVER, WALER_DEPTH, pileLength, suggestedLevels } from './excavation-design.js';
 import { HYDRAULIC, KG, PIPE_LENGTHS, SHEETING, SHEET_SIZE, SLIDE_RAIL, SPREADER_RADIUS, STRUT_RADIUS, cylinderRows, shoreSpacing, wallRoom } from './shoring-sizes.js';
-import { MATERIAL_NAMES, bendsOf, boxSpreaders, chainage, deepestAlong, floorAt, groundAlong, highestGround, legStretch, lowestSpreader, pipeOf, pipeRoom, stackText, trenchBoxes } from './trench-design.js';
+import { GROUND_STEP, MATERIAL_NAMES, bendsOf, boxSpreaders, chainage, deepestAlong, floorAt, groundAlong, highestGround, legStretch, lowestSpreader, pipeOf, pipeRoom, stackText, trenchBoxes } from './trench-design.js';
 
 // What each method is called, as the P panel says it.
 export const SYSTEM_LABELS = { box: 'trench boxes', hydraulic: 'aluminium hydraulic shores', 'slide-rail': 'slide rail', 'sheet-piles': 'sheet piles, walers and struts' };
@@ -42,6 +42,9 @@ const TOP_STRUT_LEAST = 0.45;
 // A strut level under the pipe's room is left out where the trench is shallower; levels no closer to
 // the ground than this (tool default).
 const LEAST_LEVEL = 0.3;
+// Sheets along a run sized stretch by stretch: next pieces whose lengths are within this of each
+// other are ordered as one length, the longer (tool default: lengths go in 0.5 m steps).
+const SHEET_STEP = 1.5;
 // A gap between the trench's shoring and a manhole's up to this is a note; more, deeper than
 // SAFE_DEPTH, a warning ([P20] 20.81(2)). Hydraulic shores: up to SHORE_END, their last shore's
 // place (tool default).
@@ -514,7 +517,7 @@ function planSlideRail( ctx, plan ) {
 	const bays = sum( legs, leg => leg.bays.length );
 	const postsText = [ posts.line ? `${ posts.line } line posts` : '', posts.corner ? `${ posts.corner } corner posts` : '', posts.adjustable ? `${ posts.adjustable } adjustable corner post${ posts.adjustable === 1 ? '' : 's' }` : '' ].filter( Boolean ).join( ', ' );
 	const panelsText = [ panels[ '2.4 m' ] ? `${ panels[ '2.4 m' ] } panels 2.4 m` : '', panels[ '1.2 m' ] ? `${ panels[ '1.2 m' ] } × 1.2 m` : '' ].filter( Boolean ).join( ' + ' );
-	const summary = bays === 0 ? 'No slide rail fits' : `${ bays } bay${ bays === 1 ? '' : 's' }: ${ postsText }, ${ panelsText }${ endPanels ? `, ${ endPanels } end panel stack${ endPanels === 1 ? '' : 's' }` : '' }${ fillers ? `, ${ fillers } corner filler stack${ fillers === 1 ? '' : 's' }` : '' }, ${ struts } roller strut${ struts === 1 ? '' : 's' }; about ${ tonnes( kg ) } of steel`;
+	const summary = bays === 0 ? 'No slide rail fits' : `${ bays } bay${ bays === 1 ? '' : 's' }: ${ postsText }, ${ panelsText }${ endPanels ? `, ${ endPanels } end panel stack${ endPanels === 1 ? '' : 's' }` : '' }${ fillers ? `, ${ fillers } corner filler stack${ fillers === 1 ? '' : 's' }` : '' }${ struts ? `, ${ struts } roller strut${ struts === 1 ? '' : 's' }` : '' }; about ${ tonnes( kg ) } of steel`;
 	return {
 		legs, members, flags, summary,
 		lowest: Number.isFinite( lowest ) ? { height: lowest, radius: SLIDE_RAIL.strutRadius } : null,
@@ -527,13 +530,17 @@ function planSlideRail( ctx, plan ) {
 
 // Z-sheets centred on both cut edges, driven to a toe below the floor, turning each bend on corner
 // piles (standard near a right angle, fabricated otherwise; the interlocks take 5° or less); an end
-// not joined to a manhole closed with sheets across. Struts at every level (suggestedLevels, at least
-// one, spread again so the last clears the pipe), W360 walers both walls mitred at the bends with a
-// strut on the bisector, and 324 mm struts across at most 4.5 m apart.
+// not joined to a manhole closed with sheets across. Levels as the excavation suggests them for the
+// deepest point (at least one, spread again so the last clears the pipe), each with W360 walers both
+// walls, mitred at the bends with a strut on the bisector, and 324 mm struts across at most 4.5 m
+// apart; a level's walers and struts only where the trench is deep enough for them over the pipe.
+// Where no level clears the pipe, or none fits, the sheets stand as a cantilever with the deeper toe
+// a cantilever takes, up to CANTILEVER_MAX (warned past BRACE_DEPTH, as the excavation's are). The
+// sheets are sized stretch by stretch along the run for the depth and toe there.
 function planSheetPiles( ctx, plan ) {
 
 	const { params, path, at, need, width, bends } = ctx;
-	const { inner, pitch } = SYSTEMS[ 'sheet-piles' ];
+	const { inner, pitch, stickUp } = SYSTEMS[ 'sheet-piles' ];
 	const members = [];
 	const flags = [];
 	const half = width / 2;
@@ -541,12 +548,9 @@ function planSheetPiles( ctx, plan ) {
 	const strutFace = walerFace - WALER_DEPTH;
 	const full = { s0: ctx.trim.start, s1: path.length - ctx.trim.end };
 	const D = deepestAlong( ctx.geom, full.s0, full.s1 );
-	const toe = Math.max( MIN_TOE, TOE_BRACED * D );
-	const sheetLength = pileLength( SYSTEMS[ 'sheet-piles' ].stickUp, D, toe );
-	const top = highestGround( ctx.geom, full.s0, full.s1 ) + SYSTEMS[ 'sheet-piles' ].stickUp;
-	const lowestFloor = Math.min( ctx.floor( full.s0 ), ctx.floor( full.s1 ) );
 
-	// Levels, below the ground: suggested for the deepest, the last moved up to clear the pipe.
+	// Levels, below the ground: suggested for the deepest, the last moved up to clear the pipe; none
+	// (a cantilever) where no level clears it and the wall is short enough to stand alone.
 	const clearance = need + WALER_DEPTH;
 	let levels = suggestedLevels( D );
 	if ( levels.length === 0 ) levels = [ Math.min( 1.5, D / 4 ) ];
@@ -554,7 +558,8 @@ function planSheetPiles( ctx, plan ) {
 	if ( D - levels[ levels.length - 1 ] < clearance - 1e-9 ) {
 
 		const lastLevel = D - clearance;
-		if ( lastLevel < LEAST_LEVEL ) {
+		if ( lastLevel < LEAST_LEVEL && D <= CANTILEVER_MAX + 1e-9 ) levels = [];
+		else if ( lastLevel < LEAST_LEVEL ) {
 
 			cantClear = true;
 			levels = [ Math.max( LEAST_LEVEL, Math.min( levels[ 0 ], lastLevel ) ) ];
@@ -573,28 +578,95 @@ function planSheetPiles( ctx, plan ) {
 
 	}
 
-	const span = D - levels[ levels.length - 1 ];
-	if ( span > LEVEL_SPACING + 1e-9 ) flags.push( flag( 'sheets-span', 'note', `${ metres( span ) } of wall under the last level, over ${ LEVEL_SPACING } m: the engineer's call.`, 'Tool default after the excavation\'s levels' ) );
-	if ( cantClear ) flags.push( flag( 'pipe-clear', 'stop', `The ${ pipeName( params ) } needs ${ metres( need ) } under the struts, and ${ metres( D ) } deep leaves no room for a level over it: deepen it, or an engineer's design with the struts above the pipe.`, 'Tool default' ) );
+	// Whether a level's waler and struts go in at s: deep enough there to have the pipe's room under
+	// them (or, past saving, wherever the pipe can't clear anyway).
+	const holds = ( level, s ) => cantClear || ctx.ground( s ) - level - WALER_DEPTH - ctx.floor( s ) >= need - 1e-9;
+	if ( levels.length ) {
 
-	// The walls: each side's line along the cut edge, round the bends, the sheets' count by length.
+		const span = D - levels[ levels.length - 1 ];
+		if ( span > LEVEL_SPACING + 1e-9 ) flags.push( flag( 'sheets-span', 'note', `${ metres( span ) } of wall under the last level, over ${ LEVEL_SPACING } m: the engineer's call.`, 'Tool default after the excavation\'s levels' ) );
+
+	}
+
+	if ( cantClear ) flags.push( flag( 'pipe-clear', 'stop', `The ${ pipeName( params ) } needs ${ metres( need ) } under the struts, and ${ metres( D ) } deep leaves no room for a level over it, too deep to stand as a cantilever (${ CANTILEVER_MAX } m): deepen it, or an engineer's design with the struts above the pipe.`, 'Tool default; USACE EM 1110-2-2504 2-4a' ) );
+
+	// The sheets stretch by stretch along the run (every pitch along the centreline): each long
+	// enough for the ground and floor over it and its toe, braced (TOE_BRACED) where a level holds
+	// there and a cantilever (TOE_CANTILEVER) where none does; next pieces kept in one stretch while
+	// their lengths are within SHEET_STEP of each other, the stretch's the longest.
+	const pieces = [];
+	const n = Math.max( 1, Math.ceil( ( full.s1 - full.s0 ) / pitch - 1e-9 ) );
+	for ( let k = 0; k < n; k ++ ) {
+
+		const a = full.s0 + ( full.s1 - full.s0 ) * k / n, b = full.s0 + ( full.s1 - full.s0 ) * ( k + 1 ) / n;
+		const high = highestGround( ctx.geom, a, b );
+		const low = Math.min( ctx.floor( a ), ctx.floor( b ) );
+		const braced = levels.some( level => holds( level, a ) || holds( level, b ) );
+		const toe = Math.max( MIN_TOE, ( braced ? TOE_BRACED : TOE_CANTILEVER ) * ( high - low ) );
+		pieces.push( { s0: a, s1: b, high, low, braced, depth: high - low, length: pileLength( stickUp, high - low, toe ) } );
+
+	}
+
+	const stretches = [];
+	for ( const piece of pieces ) {
+
+		const last = stretches[ stretches.length - 1 ];
+		if ( last && Math.abs( piece.length - last.length ) < SHEET_STEP - 1e-9 ) Object.assign( last, { s1: piece.s1, length: Math.max( last.length, piece.length ), high: Math.max( last.high, piece.high ) } );
+		else stretches.push( { s0: piece.s0, s1: piece.s1, length: piece.length, high: piece.high } );
+
+	}
+
+	// Each stretch's sheets from their top, stickUp over the highest ground along it, down their length.
+	for ( const stretch of stretches ) Object.assign( stretch, { y1: stretch.high + stickUp, y0: stretch.high + stickUp - stretch.length } );
+	const stretchAt = s => stretches.find( stretch => s <= stretch.s1 + 1e-9 ) ?? stretches[ stretches.length - 1 ];
+	const unbraced = pieces.filter( piece => ! piece.braced );
+	const tallest = unbraced.length ? Math.max( ...unbraced.map( piece => piece.depth ) ) : 0;
+	if ( unbraced.length && tallest > SAFE_DEPTH ) {
+
+		const all = unbraced.length === pieces.length;
+		const where = all ? 'The sheets stand' : `For ${ metres( sum( unbraced, piece => piece.s1 - piece.s0 ), 1 ) } of the run, where no level clears the pipe, the sheets stand`;
+		const level = tallest > CANTILEVER_MAX + 1e-9 ? 'stop' : tallest > BRACE_DEPTH + 1e-9 ? 'warn' : 'note';
+		const said = level === 'note' ? 'no walers or struts across, their toe deeper for it' : level === 'warn' ? 'usually braced past about 4 m' : `past the practice limit of about ${ CANTILEVER_MAX } m: deepen it, or an engineer's design with the struts above the pipe`;
+		flags.push( flag( 'sheets-cantilever', level, `${ where } as a cantilever up to ${ metres( tallest, 1 ) } high: ${ said }.`, level === 'note' ? 'Tool default after the excavation\'s cantilevers' : 'USACE EM 1110-2-2504 2-4a; Caltrans T&S 7-1' ) );
+
+	}
+
+	// The walls: each side's line along the cut edge, round the bends, stretch by stretch, the sheets'
+	// count by length.
 	const corners = { standard: 0, fabricated: 0 };
-	let sheets = 0;
+	let sheets = 0, sheetMetres = 0;
+	const byLength = new Map();
+	const count = ( number, long ) => {
+
+		sheets += number;
+		sheetMetres += number * long;
+		byLength.set( long, ( byLength.get( long ) ?? 0 ) + number );
+
+	};
 	const across = Math.max( 1, Math.ceil( width / pitch - 1e-9 ) );
 	const wallSheets = [];
 	for ( const side of [ - 1, 1 ] ) {
 
-		const { line, corners: turns } = wallLine( ctx, side, half, full.s0, full.s1 );
-		const count = Math.max( 1, Math.ceil( length( line ) / pitch - 1e-9 ) );
-		wallSheets.push( count );
-		sheets += count;
-		members.push( { type: 'sheets', line, side, out: side, grounds: line.map( p => groundNear( ctx, p ) ), y0: lowestFloor - toe, y1: top } );
-		for ( const { bend, point } of turns ) {
+		let onWall = 0;
+		for ( const stretch of stretches ) {
+
+			const { line } = wallLine( ctx, side, half, stretch.s0, stretch.s1 );
+			const number = Math.max( 1, Math.ceil( length( line ) / pitch - 1e-9 ) );
+			onWall += number;
+			count( number, stretch.length );
+			members.push( { type: 'sheets', line, side, out: side, grounds: line.map( p => groundNear( ctx, p ) ), y0: stretch.y0, y1: stretch.y1, length: stretch.length } );
+
+		}
+
+		wallSheets.push( onWall );
+		for ( const { bend, point } of wallLine( ctx, side, half, full.s0, full.s1 ).corners ) {
 
 			if ( bend.deflection <= CORNER_TOLERANCE ) continue;
 			const standard = Math.abs( bend.deflection - 90 ) <= CORNER_TOLERANCE;
+			const stretch = stretchAt( bend.s );
 			corners[ standard ? 'standard' : 'fabricated' ] ++;
-			members.push( { type: 'corner-pile', at: point, y0: lowestFloor - toe, y1: top, kind: standard ? 'standard' : 'fabricated' } );
+			count( 1, stretch.length );
+			members.push( { type: 'corner-pile', at: point, y0: stretch.y0, y1: stretch.y1, kind: standard ? 'standard' : 'fabricated' } );
 
 		}
 
@@ -618,27 +690,36 @@ function planSheetPiles( ctx, plan ) {
 
 		if ( ctx.trim[ end ] > 0 ) continue;
 		endsClosed.push( end );
-		members.push( { type: 'sheets', line: [ at( leg, s, - half ), at( leg, s, half ) ], side: 0, out: end === 'start' ? 1 : - 1, grounds: [ ctx.ground( s ), ctx.ground( s ) ], y0: lowestFloor - toe, y1: top, end } );
-		sheets += across;
-		for ( const side of [ - 1, 1 ] ) members.push( { type: 'corner-pile', at: at( leg, s, side * half ), y0: lowestFloor - toe, y1: top, kind: 'standard' } );
+		const stretch = stretchAt( s );
+		members.push( { type: 'sheets', line: [ at( leg, s, - half ), at( leg, s, half ) ], side: 0, out: end === 'start' ? 1 : - 1, grounds: [ ctx.ground( s ), ctx.ground( s ) ], y0: stretch.y0, y1: stretch.y1, length: stretch.length, end } );
+		count( across, stretch.length );
+		for ( const side of [ - 1, 1 ] ) members.push( { type: 'corner-pile', at: at( leg, s, side * half ), y0: stretch.y0, y1: stretch.y1, kind: 'standard' } );
 		corners.standard += 2;
+		count( 2, stretch.length );
 
 	}
 
-	// Walers at each level, both walls, mitred round the bends; across a closed end, between the side
-	// walers. Each end at its own level below the ground there.
+	// Walers at each level, both walls, mitred round the bends, only along the stretches where the
+	// level holds (read every GROUND_STEP); across a closed end, between the side walers, where it
+	// holds at that end. Each end at its own level below the ground there.
 	let walerMetres = 0;
+	const walerFrom = full.s0 + ( ctx.trim.start > 0 ? 0 : inner ), walerTo = full.s1 - ( ctx.trim.end > 0 ? 0 : inner );
 	for ( const level of levels ) {
 
-		for ( const side of [ - 1, 1 ] ) {
+		for ( const [ sa, sb ] of heldAlong( level, walerFrom, walerTo, holds ) ) {
 
-			const { line } = wallLine( ctx, side, walerFace, full.s0 + ( ctx.trim.start > 0 ? 0 : inner ), full.s1 - ( ctx.trim.end > 0 ? 0 : inner ) );
-			for ( let k = 1; k < line.length; k ++ ) {
+			for ( const side of [ - 1, 1 ] ) {
 
-				const [ a, b ] = [ line[ k - 1 ], line[ k ] ];
-				const leg = path.legs[ Math.min( path.legs.length - 1, k - 1 + path.legs.indexOf( ctx.legOf( full.s0 ) ) ) ];
-				members.push( { type: 'waler', a, b, side, inward: ctx.inward( leg, side ), ya: groundNear( ctx, a ) - level, yb: groundNear( ctx, b ) - level, level } );
-				walerMetres += Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+				const { line } = wallLine( ctx, side, walerFace, sa, sb );
+				const firstLeg = path.legs.indexOf( ctx.legOf( sa ) );
+				for ( let k = 1; k < line.length; k ++ ) {
+
+					const [ a, b ] = [ line[ k - 1 ], line[ k ] ];
+					const leg = path.legs[ Math.min( path.legs.length - 1, k - 1 + firstLeg ) ];
+					members.push( { type: 'waler', a, b, side, inward: ctx.inward( leg, side ), ya: groundNear( ctx, a ) - level, yb: groundNear( ctx, b ) - level, level } );
+					walerMetres += Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+
+				}
 
 			}
 
@@ -646,7 +727,8 @@ function planSheetPiles( ctx, plan ) {
 
 		for ( const end of endsClosed ) {
 
-			const [ s, leg, dir ] = end === 'start' ? [ full.s0 + inner, path.legs[ 0 ], 1 ] : [ full.s1 - inner, path.legs[ path.legs.length - 1 ], - 1 ];
+			const [ s, leg, dir ] = end === 'start' ? [ walerFrom, path.legs[ 0 ], 1 ] : [ walerTo, path.legs[ path.legs.length - 1 ], - 1 ];
+			if ( ! holds( level, s ) ) continue;
 			const y = ctx.ground( s ) - level;
 			members.push( { type: 'waler', a: at( leg, s, - walerFace ), b: at( leg, s, walerFace ), side: 0, inward: [ dir * leg.dir[ 0 ], dir * leg.dir[ 1 ] ], ya: y, yb: y, level, end } );
 			walerMetres += 2 * walerFace;
@@ -655,16 +737,16 @@ function planSheetPiles( ctx, plan ) {
 
 	}
 
-	// Struts across between the walers, along each leg, and on each bend's bisector.
+	// Struts across between the walers, along each leg, and on each bend's bisector, where their level
+	// holds.
 	let lowest = Infinity;
 	let struts = 0;
 	const strutLength = 2 * strutFace;
 	const addStrut = ( a, b, s, level ) => {
 
+		if ( ! holds( level, s ) ) return;
 		const floor = ctx.floor( s );
 		const y = ctx.ground( s ) - level;
-		// Left out where the trench is too shallow for it over the pipe.
-		if ( y - floor - WALER_DEPTH < need - 1e-9 && ! cantClear ) return;
 		members.push( { type: 'strut', s, a, b, y, radius: STRUT_RADIUS, floor, level } );
 		lowest = Math.min( lowest, y - floor );
 		struts ++;
@@ -679,7 +761,7 @@ function planSheetPiles( ctx, plan ) {
 		const first = s0 + Math.min( STRUT_END, ( s1 - s0 ) / 2 ), last = s1 - Math.min( STRUT_END, ( s1 - s0 ) / 2 );
 		const n = last - first > 0.01 ? Math.ceil( ( last - first ) / STRUT_SPACING - 0.01 ) + 1 : 1;
 		const apart = n > 1 ? ( last - first ) / ( n - 1 ) : 0;
-		spacing = Math.max( spacing, apart );
+		if ( levels.length ) spacing = Math.max( spacing, apart );
 		const bays = [];
 		for ( let k = 0; k < n; k ++ ) {
 
@@ -703,20 +785,55 @@ function planSheetPiles( ctx, plan ) {
 	}
 
 	const laying = params.carries === 'pipe' ? PIPE_LENGTHS[ params.material ] : undefined;
-	if ( laying && spacing > 0 && laying > spacing - 2 * STRUT_RADIUS + 1e-9 ) flags.push( flag( 'pipe-length', 'note', `${ metres( laying ) } ${ MATERIAL_NAMES[ params.material ] } lengths are longer than the ${ metres( spacing - 2 * STRUT_RADIUS ) } between the struts: lower them at an angle, or space the struts for them.`, 'Tool default' ) );
-	flags.push( flag( 'sheets-engineer', 'note', 'A professional engineer designs sheet piling: the sheet length, levels and struts here are a layout, not a design.', 'WorkSafeBC 20.78' ) );
+	if ( laying && struts && spacing > 0 && laying > spacing - 2 * STRUT_RADIUS + 1e-9 ) flags.push( flag( 'pipe-length', 'note', `${ metres( laying ) } ${ MATERIAL_NAMES[ params.material ] } lengths are longer than the ${ metres( spacing - 2 * STRUT_RADIUS ) } between the struts: lower them at an angle, or space the struts for them.`, 'Tool default' ) );
+	flags.push( flag( 'sheets-engineer', 'note', 'A professional engineer designs sheet piling: the sheet lengths, levels and struts here are a layout, not a design.', 'WorkSafeBC 20.78' ) );
 	flags.push( flag( 'sheets-water', 'note', 'Sheet piles hold back much of the water, but the interlocks leak: plan to pump.', 'Tool default' ) );
 	const strutKg = KG.strut.find( ( [ upTo ] ) => strutLength <= upTo )[ 1 ];
 	const cornerCount = corners.standard + corners.fabricated;
-	const kg = ( sheets + cornerCount ) * sheetLength * KG.sheet + walerMetres * KG.waler + struts * strutLength * strutKg;
-	const wallText = endsClosed.length ? `${ wallSheets[ 0 ] === wallSheets[ 1 ] ? `${ wallSheets[ 0 ] } a wall` : `${ wallSheets.join( ' and ' ) } on the walls` }, ${ across } across ${ endsClosed.length === 2 ? 'each end' : 'the closed end' }` : `${ wallSheets[ 0 ] === wallSheets[ 1 ] ? `${ wallSheets[ 0 ] } a wall` : `${ wallSheets.join( ' and ' ) } on the walls` }`;
+	const kg = sheetMetres * KG.sheet + walerMetres * KG.waler + struts * strutLength * strutKg;
+	const lengths = [ ...byLength.keys() ].sort( ( a, b ) => b - a );
+	const sheetLength = lengths[ 0 ] ?? 0;
+	const longText = lengths.length > 1 ? `${ lengths[ lengths.length - 1 ].toFixed( 1 ) } to ${ sheetLength.toFixed( 1 ) } m long` : `${ sheetLength.toFixed( 1 ) } m long`;
+	const wallsText = wallSheets[ 0 ] === wallSheets[ 1 ] ? `${ wallSheets[ 0 ] } a wall` : `${ wallSheets.join( ' and ' ) } on the walls`;
+	const wallText = endsClosed.length ? `${ wallsText }, ${ across } across ${ endsClosed.length === 2 ? 'each end' : 'the closed end' }` : wallsText;
 	const cornerText = cornerCount ? `, ${ cornerCount } corner pile${ cornerCount === 1 ? '' : 's' }${ corners.fabricated ? ` (${ corners.fabricated } fabricated)` : '' }` : '';
-	const summary = `${ sheets } sheets ${ sheetLength.toFixed( 1 ) } m long (${ wallText })${ cornerText }, ${ levels.length } level${ levels.length === 1 ? '' : 's' }: ${ Math.round( walerMetres ) } m of W360 waler, ${ struts } strut${ struts === 1 ? '' : 's' }; about ${ tonnes( kg ) } of steel`;
+	const bracing = levels.length ? `${ levels.length } level${ levels.length === 1 ? '' : 's' }: ${ Math.round( walerMetres ) } m of W360 waler, ${ struts } strut${ struts === 1 ? '' : 's' }` : 'a cantilever: no walers or struts';
+	// The sheets, the corner piles counted in, as they're ordered: how many of each length.
+	const sheetsByLength = Object.fromEntries( lengths.map( long => [ long.toFixed( 1 ), byLength.get( long ) ] ) );
+	const summary = `${ sheets - cornerCount } sheets ${ longText } (${ wallText })${ cornerText }, ${ bracing }; about ${ tonnes( kg ) } of steel`;
 	return {
 		legs, members, flags, summary, levels,
-		lowest: { height: Number.isFinite( lowest ) ? lowest : 0, radius: WALER_DEPTH },
-		quantities: { sheets, cornerPiles: corners, sheetLength, walers: walerMetres, struts, levels: levels.length, spacing, wall: 2 * sum( legs, leg => leg.s1 - leg.s0 ) * D, kg },
+		lowest: Number.isFinite( lowest ) ? { height: lowest, radius: WALER_DEPTH } : null,
+		quantities: { sheets: sheets - cornerCount, cornerPiles: corners, sheetLength, sheetsByLength, walers: walerMetres, struts, levels: levels.length, spacing, wall: shoredWall( ctx, legs.map( leg => ( { ...leg, bays: [ { s0: leg.s0, s1: leg.s1 } ] } ) ) ), kg },
 	};
+
+}
+
+// The stretches [ [ s0, s1 ], ... ] from `from` to `to` where `holds( level, s )`, read every
+// GROUND_STEP and at both ends.
+function heldAlong( level, from, to, holds ) {
+
+	const out = [];
+	let start = null;
+	const n = Math.max( 1, Math.ceil( ( to - from ) / GROUND_STEP - 1e-9 ) );
+	for ( let k = 0; k <= n; k ++ ) {
+
+		const s = from + ( to - from ) * k / n;
+		if ( holds( level, s ) ) {
+
+			if ( start === null ) start = s;
+
+		} else if ( start !== null ) {
+
+			if ( s - start > 0.05 ) out.push( [ start, from + ( to - from ) * ( k - 1 ) / n ] );
+			start = null;
+
+		}
+
+	}
+
+	if ( start !== null && to - start > 0.05 ) out.push( [ start, to ] );
+	return out.filter( ( [ a, b ] ) => b - a > 0.05 );
 
 }
 
