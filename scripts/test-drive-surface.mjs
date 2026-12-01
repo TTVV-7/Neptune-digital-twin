@@ -716,6 +716,25 @@ describe( 'Dust grains', () => {
 
 	} );
 
+	test( 'moved with the frame as it\'s recentred, still arcing the same way', async () => {
+
+		const { createGrains } = await import( '../src/drive-grains.js' );
+		const root = new Group();
+		const grains = createGrains( root, { colour: 0x999999 } );
+		grains.throw( new Vector3( 0, 0.1, 0 ), new Vector3( 1, 2, 0 ), MOON_G );
+		grains.update( 0.5 );
+		const sprite = root.children.find( child => child.visible );
+		const before = sprite.position.clone();
+		grains.transform( new Matrix4().makeTranslation( - 100, 0, 0 ) );
+		assert.ok( sprite.position.distanceTo( before.clone().add( new Vector3( - 100, 0, 0 ) ) ) < 1e-9 );
+		// A quarter turn about up: its sideways speed turns with it.
+		grains.transform( new Matrix4().makeRotationY( Math.PI / 2 ) );
+		const x = sprite.position.x;
+		grains.update( 0.1 );
+		assert.ok( Math.abs( sprite.position.x - x ) < 1e-6, 'its +x speed is now along -z' );
+
+	} );
+
 	test( 'clear hides them all', async () => {
 
 		const { createGrains } = await import( '../src/drive-grains.js' );

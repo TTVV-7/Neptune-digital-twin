@@ -1,4 +1,6 @@
-import { Sprite, SpriteMaterial, Vector3 } from 'three';
+import { Quaternion, Sprite, SpriteMaterial, Vector3 } from 'three';
+
+const _turn = new Quaternion();
 
 // Dust thrown up off the tyres on the far worlds (drive-fx.js): grains that fly in an arc at the
 // world's gravity and are gone once they're back down to where they started, as the dust off the
@@ -24,6 +26,7 @@ export function createGrains( root, { size = 160, colour, map = null } ) {
 
 		const sprite = new Sprite( new SpriteMaterial( { map, color: colour, transparent: true, depthWrite: false } ) );
 		sprite.visible = false;
+		sprite.raycast = () => {};
 		root.add( sprite );
 		grains.push( { sprite, velocity: new Vector3(), gravity: 0, age: 0, life: 0 } );
 
@@ -90,6 +93,21 @@ export function createGrains( root, { size = 160, colour, map = null } ) {
 				grain.velocity.y -= grain.gravity * step;
 				const left = 1 - grain.age / grain.life;
 				grain.sprite.material.opacity = OPACITY * Math.min( 1, left / FADE );
+
+			}
+
+		},
+
+		// The frame moved under them (drive-fx.js's transform, as the world is recentred on the car):
+		// each where it was, flying the same way.
+		transform( matrix ) {
+
+			_turn.setFromRotationMatrix( matrix );
+			for ( const grain of grains ) {
+
+				if ( grain.life <= 0 ) continue;
+				grain.sprite.position.applyMatrix4( matrix );
+				grain.velocity.applyQuaternion( _turn );
 
 			}
 
