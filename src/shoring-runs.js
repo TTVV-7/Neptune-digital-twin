@@ -26,12 +26,12 @@ export const MANHOLE_NAMES = new Map( [
 	[ PAINT.aluminium, 'hydraulic brace' ], [ PAINT.cylinder, 'hydraulic brace' ], [ PAINT.rod, 'hydraulic brace' ],
 ] );
 
-// Builds `plan`'s members into `parts`: { system, boxes, shores, posts, panels, sheets, struts,
-// frames }, how many of each (boxes: box and stacker units, as trenches.js always counted them; a
-// manhole box's panels; frames: a brace's walers).
+// Builds `plan`'s members into `parts`: { system, boxes, shores, posts, panels, sheets, struts },
+// how many of each (boxes: box and stacker units, as trenches.js always counted them, or a manhole
+// box's panels), and a brace's walers as frames where it has them.
 export function buildTrenchShoring( parts, plan, frame ) {
 
-	const counts = { system: plan.system, boxes: 0, shores: 0, posts: 0, panels: 0, sheets: 0, struts: 0, frames: 0 };
+	const counts = { system: plan.system, boxes: 0, shores: 0, posts: 0, panels: 0, sheets: 0, struts: 0 };
 	const point = ( [ u, v ], level ) => new Vector3( frame.x( u, v ), frame.y( level ), frame.z( u, v ) );
 	// A level direction in the trench's frame, in the frame being built in.
 	const direction = ( [ du, dv ] ) => new Vector3( frame.x( du, dv ) - frame.x( 0, 0 ), 0, frame.z( du, dv ) - frame.z( 0, 0 ) ).normalize();
@@ -123,7 +123,7 @@ export function buildTrenchShoring( parts, plan, frame ) {
 		} else if ( m.type === 'brace-waler' ) {
 
 			braceWaler( parts, point( m.a, m.y ), point( m.b, m.y ), direction( m.inward ) );
-			counts.frames ++;
+			counts.frames = ( counts.frames ?? 0 ) + 1;
 
 		} else if ( m.type === 'cylinder' ) {
 

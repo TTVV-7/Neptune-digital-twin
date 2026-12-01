@@ -15,7 +15,11 @@
 // piles drawn along the run as planned and within the walls, round a bend with corner posts, corner
 // piles and boxes clear of each other, the ground's walls straight behind them; chosen in the P
 // panel, the trench redug wider, its quantities and room under the struts listed, saved only when
-// chosen.
+// chosen. Manhole pits shored (src/manhole-shoring.js): a manhole box, slide rail, sheet piles or a
+// hydraulic brace, dug to its size, drawn round it as planned and standing out of the ground, the
+// ground straightened behind it; chosen in the P panel; old manholes as they were; and a shored
+// trench meeting a shored manhole, its boxes butting up to the manhole box and into the slide rail
+// pit's opening, the cut counted once.
 //
 // Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
 // TEST_VITE_PORT picks the port, or TEST_BASE=<url> uses a dev server that's already running
@@ -232,12 +236,12 @@ async function shot( name ) {
 
 }
 
-// The selected trench's P panel rows: { name: { shown, value } }.
-function panelRows() {
+// The selected trench's (or manhole's: title) P panel rows: { name: { shown, value } }.
+function panelRows( title = 'Trench' ) {
 
-	return page.evaluate( () => {
+	return page.evaluate( title => {
 
-		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root > .lil-children > .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === 'Trench' );
+		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root > .lil-children > .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === title );
 		const shows = element => {
 
 			for ( let e = element; e && e !== folder; e = e.parentElement ) if ( e.style.display === 'none' ) return false;
@@ -256,15 +260,15 @@ function panelRows() {
 
 		return rows;
 
-	} );
+	}, title );
 
 }
 
-function setRow( name, value ) {
+function setRow( name, value, title = 'Trench' ) {
 
-	return page.evaluate( ( [ name, value ] ) => {
+	return page.evaluate( ( [ name, value, title ] ) => {
 
-		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root > .lil-children > .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === 'Trench' );
+		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root > .lil-children > .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === title );
 		const named = text => name.endsWith( '…' ) ? text?.startsWith( name.slice( 0, - 1 ) ) : text === name;
 		const row = [ ...folder.querySelectorAll( '.lil-controller' ) ].find( c => named( c.querySelector( '.lil-name' )?.textContent ) && c.style.display !== 'none' );
 		if ( ! row ) throw new Error( `no row ${ name }` );
@@ -285,7 +289,7 @@ function setRow( name, value ) {
 		input.dispatchEvent( new Event( 'change' ) );
 		input.blur();
 
-	}, [ name, value ] );
+	}, [ name, value, title ] );
 
 }
 
@@ -1429,6 +1433,200 @@ test( 'P panel: a shoring system chosen redigs it wider, lists its members and t
 	rows = await panelRows();
 	assert.match( rows[ 'trench boxes' ].value, /^30\.0 m: \d+ × 8 × \d+ ft/ );
 	assert.equal( rows[ 'clear under the lowest strut' ].value, '1.20 m over the floor (spreaders), 1.12 m clear; the pipe needs 0.51 m' );
+	assert.deepEqual( errors, [] );
+
+} );
+
+// --- manhole pits shored ------------------------------------------------------------------------------
+
+// What a placed manhole's shoring plan says, and what was drawn: the plan's outline, stack and
+// openings, the drawn counts, mesh names and world box, its pit's floor as dug, and its levels.
+function manholeShoringOf( i ) {
+
+	return page.evaluate( i => {
+
+		const entry = window.placed[ i ];
+		const design = window.twin.earthworks.designs.get( entry );
+		const plan = window.twin.manholes.shoringOf( entry );
+		const group = entry.pivot.getObjectByName( 'Manhole shoring' );
+		const box = { min: [ Infinity, Infinity, Infinity ], max: [ - Infinity, - Infinity, - Infinity ] };
+		const names = new Set();
+		group?.updateMatrixWorld( true );
+		group?.traverse( o => {
+
+			if ( ! o.isMesh ) return;
+			names.add( o.name );
+			o.geometry.computeBoundingBox();
+			const b = o.geometry.boundingBox.clone().applyMatrix4( o.matrixWorld );
+			for ( let k = 0; k < 3; k ++ ) {
+
+				box.min[ k ] = Math.min( box.min[ k ], b.min.getComponent( k ) );
+				box.max[ k ] = Math.max( box.max[ k ], b.max.getComponent( k ) );
+
+			}
+
+		} );
+		const { floorSize } = window.tr.excavation.outlines( design.final );
+		return {
+			system: plan.system, outline: plan.outline, stack: plan.stack, summary: plan.summary,
+			openings: plan.sides.map( side => side.openings.map( o => ( { t0: o.t0, t1: o.t1, kind: o.kind } ) ) ),
+			posts: plan.members.filter( m => m.type === 'post' ).map( m => ( { kind: m.kind, at: m.at } ) ),
+			drawn: group?.userData.shoring ?? null, names: [ ...names ].sort(), box,
+			floor: floorSize, levels: design.levels,
+			pit: window.tr.manhole.manholePit( entry.params, design.levels.ground ),
+			ground: window.twin.shoring.ground.uniforms.twinShoreCount.value,
+		};
+
+	}, i );
+
+}
+
+test( 'a manhole\'s pit shored four ways: dug to its size, drawn round it, standing out of the ground', async () => {
+
+	await fresh();
+	const systems = [
+		{ method: 'box', names: [ 'manhole box' ], out: 0.05, outline: 3.288 },
+		{ method: 'slide-rail', names: [ 'slide rail' ], out: 0.05, outline: 3.173 },
+		{ method: 'sheet-piles', names: [ 'sheet piles', 'walers' ], out: 0.19 + 0.03 + 0.05, outline: 3.773 },
+		{ method: 'hydraulic', names: [ 'hydraulic brace', 'sheeting' ], out: 0.05, outline: 2.93 },
+	];
+	const at = k => [ 1500 + 25 * k, 2300 ];
+	for ( const [ k, system ] of systems.entries() ) await manhole( { type: 'manhole', label: `MH${ k + 1 }`, method: system.method, soil: 'A' }, ...at( k ) );
+	await dug();
+	for ( const [ k, system ] of systems.entries() ) {
+
+		const [ east, north ] = at( k );
+		const got = await manholeShoringOf( k );
+		assert.equal( got.system, system.method );
+		assert.ok( near( got.outline[ 0 ], system.outline, 0.0005 ), `${ system.method } ${ got.outline }` );
+		// Dug to the plan's size, straight down.
+		assert.ok( near( got.floor.width, system.outline, 0.02 ) && near( got.floor.length, system.outline, 0.02 ), `${ system.method } ${ JSON.stringify( got.floor ) }` );
+		assert.deepEqual( got.names, system.names, system.method );
+		// Round the pit's outline (sheets centred on it), and standing out of the ground.
+		const half = system.outline / 2;
+		assert.ok( got.box.min[ 0 ] >= - east - half - system.out && got.box.max[ 0 ] <= - east + half + system.out, `${ system.method } ${ JSON.stringify( got.box ) }` );
+		assert.ok( got.box.min[ 2 ] >= north - half - system.out && got.box.max[ 2 ] <= north + half + system.out, `${ system.method } ${ JSON.stringify( got.box ) }` );
+		assert.ok( got.box.max[ 0 ] >= - east + half - system.out - 0.2 && got.box.min[ 0 ] <= - east - half + system.out + 0.2, system.method );
+		assert.ok( got.box.max[ 1 ] >= got.levels.ground + 0.3 - 0.01, `${ system.method } stands ${ got.box.max[ 1 ] } out of the ground` );
+		assert.ok( got.box.min[ 1 ] <= got.levels.pitFloor + 0.31, `${ system.method } from ${ got.box.min[ 1 ] }` );
+		// Dug to the floor just inside its walls.
+		const floor = await page.evaluate( ( [ x, z ] ) => window.twin.terrain.surfaceAt( x, z ), [ - east, north + half - 1 ] );
+		assert.ok( near( floor, got.levels.pitFloor, 0.05 ), `${ system.method }: ${ floor }` );
+		await shoringShot( `manhole-${ system.method }`, [ east - 6, north - 6, 6, 45, - 40 ] );
+
+	}
+
+	// The ground's walls straight up behind each of them.
+	assert.ok( ( await manholeShoringOf( 0 ) ).ground >= systems.length );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'old manholes look as they did: no shoring, the same pit', async () => {
+
+	await fresh();
+	const i = await manhole( { type: 'manhole', label: 'MH1', slopeBy: 'soil' }, 1500, 2400 );
+	await dug();
+	const got = await manholeShoringOf( i );
+	assert.equal( got.system, null );
+	assert.deepEqual( got.names, [] );
+	assert.equal( await page.evaluate( i => window.placed[ i ].pivot.getObjectByName( 'Manhole shoring' ), i ), undefined );
+	assert.deepEqual( Object.keys( got.pit ), [ 'width', 'length', 'depth', 'outline', 'method', 'soil', 'slopeBy', 'slope', 'benchHeight', 'benchWidth', 'bracing' ] );
+	assert.ok( near( got.pit.width, 1.473 + 1.2, 0.001 ) );
+	assert.deepEqual( await params( i ), { ...( await params( i ) ), method: 'slope' } );
+	const saved = await page.evaluate( () => window.twin.layout.getData().items.find( item => item.kind === 'manhole' ).params );
+	assert.deepEqual( saved, { type: 'manhole', label: 'MH1', slopeBy: 'soil' } );
+
+} );
+
+test( 'P panel: a manhole\'s pit shored, its members listed, saved only what it changes', async () => {
+
+	await fresh();
+	const i = await manhole( { type: 'manhole', label: 'MH1', slopeBy: 'soil', soil: 'A' }, 1500, 2500 );
+	await dug();
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), i );
+	await frames( 2 );
+	let rows = await panelRows( 'Manhole' );
+	assert.deepEqual( rows.sides.options, [ 'sloped (0 = vertical)', 'stepped (benched)', 'manhole box', 'slide rail', 'sheet piles + waler frame', 'hydraulic manhole brace' ] );
+	assert.ok( ! rows[ 'slide rail posts' ].shown && ! rows[ 'sheeting behind the walers' ].shown );
+	assert.equal( rows.shoring.value, '' );
+	await setRow( 'sides', 'manhole box', 'Manhole' );
+	await dug();
+	rows = await panelRows( 'Manhole' );
+	assert.equal( rows[ 'its pit' ].value, '3.29 × 3.29 m, 2.75 m deep, shored: manhole box 10 × 10 ft inside, 8 + 4 ft' );
+	assert.match( rows.shoring.value, /^Manhole box: 10 × 10 ft inside, 8 \+ 4 ft high: 8 panels \(4 × 2\.4 m, 4 × 1\.2 m\), 4 corner pins; about [\d.]+ t of steel\.$/ );
+	assert.match( rows.checks.value, /Used to the maker's tabulated data/ );
+	assert.ok( ! /vertical sides/.test( rows.checks.value ) );
+	assert.match( rows[ 'planning aid' ].value, /The pit's shoring is laid out from typical sizes/ );
+	await setRow( 'sides', 'slide rail', 'Manhole' );
+	await dug();
+	rows = await panelRows( 'Manhole' );
+	assert.ok( rows[ 'slide rail posts' ].shown );
+	assert.match( rows.shoring.value, /^Slide rail: corner posts, 8 \+ 4 ft high: 4 corner posts, 4 panels 2\.4 m \+ 4 × 1\.2 m/ );
+	await setRow( 'slide rail posts', 'linear posts + end panels', 'Manhole' );
+	await dug();
+	rows = await panelRows( 'Manhole' );
+	assert.match( rows.shoring.value, /^Slide rail: linear posts and end panels/ );
+	await setRow( 'sides', 'hydraulic manhole brace', 'Manhole' );
+	await dug();
+	rows = await panelRows( 'Manhole' );
+	assert.ok( rows[ 'sheeting behind the walers' ].shown );
+	assert.equal( rows[ 'sheeting behind the walers' ].value, 'plywood (28.6 mm)' );
+	assert.match( rows.shoring.value, /^Hydraulic manhole brace: 3 frames of aluminium walers/ );
+	// Saved: the method, and the posts kept (ignored) from the slide rail.
+	const saved = await page.evaluate( () => window.twin.layout.getData().items.find( item => item.kind === 'manhole' ).params );
+	assert.deepEqual( saved, { type: 'manhole', label: 'MH1', method: 'hydraulic', soil: 'A', slopeBy: 'soil', railPosts: 'linear' } );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'a shored trench into a shored manhole: they meet, the cut counted once', async () => {
+
+	await fresh();
+	const a = await manhole( { type: 'manhole', label: 'MH1', method: 'box', soil: 'A' }, 1500, 2600 );
+	const b = await manhole( { type: 'manhole', label: 'MH2', method: 'slide-rail', soil: 'A' }, 1530, 2600 );
+	const t = await place( { points: [ [ - 15, 0 ], [ 15, 0 ] ], method: 'box', soil: 'A' }, 1515, 2600 );
+	await dug();
+	assert.equal( ( await params( t ) ).startManhole, await page.evaluate( i => window.placed[ i ].id, a ) );
+	const trench = await shoringOf( t );
+	assert.ok( trench.same );
+	// The trench's boxes run from MH1's box's outside face to MH2's slide rail.
+	const faces = await page.evaluate( i => window.twin.earthworks.designs.get( window.placed[ i ] ).faces, t );
+	assert.ok( near( faces.start.face, 3.288 / 2, 0.001 ) && faces.start.system === 'box' );
+	assert.ok( near( faces.end.face, 3.173 / 2, 0.001 ) && faces.end.system === 'slide-rail' );
+	const boxes = await boxesOf( t, 'trench box' );
+	assert.ok( near( - boxes.max[ 0 ], 1500 + 3.288 / 2, 0.05 ), `${ - boxes.max[ 0 ] }` );
+	assert.ok( - boxes.min[ 0 ] <= 1530 - 3.173 / 2 + 0.05 );
+	// MH1's box: a cut-out in its east side (2) for the pipe; MH2's slide rail: an opening in its west
+	// side (4) the trench's width, a post either side.
+	const one = await manholeShoringOf( a );
+	assert.equal( one.openings[ 1 ].length, 1 );
+	assert.equal( one.openings[ 1 ][ 0 ].kind, 'cut-out' );
+	const two = await manholeShoringOf( b );
+	assert.equal( two.openings[ 3 ].length, 1 );
+	assert.equal( two.openings[ 3 ][ 0 ].kind, 'opening' );
+	assert.ok( near( two.openings[ 3 ][ 0 ].t1 - two.openings[ 3 ][ 0 ].t0, trench.width, 1e-6 ) );
+	const line = two.posts.filter( p => p.kind === 'line' );
+	assert.equal( line.length, 2 );
+	assert.ok( line.every( p => near( Math.abs( p.at[ 1 ] ), trench.width / 2 + 0.15, 1e-6 ) ) );
+	// The cut counted once: the three designs' volumes add up to what's dug.
+	const { summed, union } = await page.evaluate( ( list ) => {
+
+		const { terrain, earthworks } = window.twin;
+		const volume = entry => {
+
+			const design = earthworks.designs.get( entry );
+			return ( design.parts ?? [ entry ] ).reduce( ( sum, part ) => sum + terrain.designVolume( design.parts ? part : entry ).cut, 0 );
+
+		};
+		let union = 0;
+		for ( let e = 1490; e <= 1540; e += 0.5 ) for ( let n = 2590; n <= 2610; n += 0.5 ) union += Math.max( 0, terrain.groundAt( - e, n ) - terrain.surfaceAt( - e, n ) ) * 0.25;
+		return { summed: list.reduce( ( sum, i ) => sum + volume( window.placed[ i ] ), 0 ), union };
+
+	}, [ a, b, t ] );
+	assert.ok( near( summed, union, 0.01 * union ), `${ summed } m³ counted, ${ union } m³ dug` );
+	await shoringShot( 'junction-box-box', [ 1497, 2595, 5, 50, - 38 ] );
+	await shoringShot( 'junction-box-rail', [ 1533, 2595, 5, - 50, - 38 ] );
 	assert.deepEqual( errors, [] );
 
 } );
