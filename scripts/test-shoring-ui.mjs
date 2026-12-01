@@ -574,6 +574,58 @@ test( 'shown with the library closed and open; a 60 × 40 × 6 m sheet-piled pit
 
 } );
 
+test( 'shaped pits: walls along every edge from the toe to the stick-up, mitred walers, the ground straight behind', async () => {
+
+	const L = [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, - 1 ], [ - 1, - 1 ], [ - 1, 5 ], [ - 5, 5 ] ];
+	const pentagon = Array.from( { length: 5 }, ( _, i ) => [ 15 * Math.cos( Math.PI / 2 + i * 2 * Math.PI / 5 ), 15 * Math.sin( Math.PI / 2 + i * 2 * Math.PI / 5 ) ].map( x => Math.round( x * 100 ) / 100 ) );
+	const l = await pit( { depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'auto', points: L }, 400, 300 );
+	const p = await pit( { depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'auto', points: pentagon }, 460, 300 );
+	await page.waitForTimeout( 500 );
+	for ( const [ i, stickUp ] of [ [ l, 1 ], [ p, 0.5 ] ] ) {
+
+		const item = await inspect( i );
+		assert.ok( item.drawn, 'drawn' );
+		const design = await page.evaluate( i => window.twin.shoring.planShoring( window.pits[ i ].params ).design.plan, i );
+		// Down to the toe below the floor, up to the stick-up.
+		assert.ok( Math.abs( item.extent.low - ( - 6 - design.toe ) ) < 0.15, `low ${ item.extent.low }` );
+		assert.ok( Math.abs( item.extent.high - stickUp ) < 0.05, `high ${ item.extent.high }` );
+
+	}
+
+	// The readouts name the edges and the counts; the L's bracing is left to an engineer.
+	const lPlan = await inspect( l );
+	assert.match( lPlan.summary, /^\d+ sheets \(Z-profile, 0\.6 m wide\) on every edge, [\d.]+ m long each, with 6 corner piles; support levels to an engineer's design/ );
+	const checks = await page.evaluate( i => window.twin.shoring.planShoring( window.pits[ i ].params ).checks, l );
+	assert.match( checks, /walers, struts or rakers for this shape need an engineer's bracing design; none are drawn/ );
+	const pPlan = await inspect( p );
+	assert.match( pPlan.summary, /\d+ soldier piles \(HP310, [\d.]+ m apart or less\) on every edge.*walers at 2 levels, mitred at the corners, with 10 corner braces and \d+ rakers to kicker blocks/ );
+	// The pentagon's walers: each meets the next at the corner.
+	const walers = await page.evaluate( i => window.twin.shoring.planShoring( window.pits[ i ].params ).design.plan.members.filter( m => m.type === 'waler' && m.level === 0 ), p );
+	assert.equal( walers.length, 5 );
+	walers.forEach( ( w, k ) => {
+
+		const next = walers[ ( k + 1 ) % 5 ];
+		assert.ok( Math.hypot( w.b[ 0 ] - next.a[ 0 ], w.b[ 2 ] - next.a[ 2 ] ) < 1e-3 );
+
+	} );
+	// The ground's walls go straight up behind both (the shapes the terrain's shader is given).
+	const shapes = await page.evaluate( () => window.twin.shoring.ground.uniforms.twinShoreShapeCount.value );
+	assert.equal( shapes, 2 );
+	// The dig stages: walls first, then each level, as a rectangle's.
+	const stages = await page.evaluate( i => window.twin.shoring.planShoring( window.pits[ i ].params ).design.stages.map( s => [ s.installed, s.walls ] ), p );
+	assert.deepEqual( stages[ 0 ], [ 0, true ] );
+	assert.deepEqual( stages[ stages.length - 1 ], [ 2, true ] );
+	if ( SHOTS ) {
+
+		await look( { east: 460, north: 300, distance: 48, from: 200, elevation: 45 } );
+		await shot( 'shaped-pentagon' );
+
+	}
+
+	assert.deepEqual( errors, [] );
+
+} );
+
 test( 'Shoring library pieces: listed with thumbnails, placed, turned, saved and reloaded', async () => {
 
 	await look( { east: 0, north: - 120, up: 0, distance: 30, from: 180, elevation: 50 } );

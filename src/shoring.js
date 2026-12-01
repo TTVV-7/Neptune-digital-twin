@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { headingToYaw } from './geo.js';
 import { FT, H_PILE, PAINT, PANEL, Parts, SHEET, hPile, hydraulicCylinder, sheetWall, trenchBox, trenchBoxWeight } from './shoring-models.js';
 import { CORNER_REACH, shoreTheGround } from './shoring-ground.js';
-import { COVERED, NO_SUPPORT, SYSTEMS, WALER_DEPTH, geometryAtStage, normaliseExcavation, normalizeSupport, planExcavation } from './excavation-design.js';
+import { COVERED, NO_SUPPORT, SYSTEMS, WALER_DEPTH, geometryAtStage, normaliseExcavation, normalizeSupport, pitFrame, pitToEnu, planExcavation } from './excavation-design.js';
 import { BASE_BOX, MAX_SPREAD, STACKER, boxRun, boxStack } from './box-run.js';
 
 // Shoring for excavations: trench boxes, slide rail and hydraulic shores, which shore a trench or
@@ -884,7 +884,8 @@ function boardWhen( y ) {
 // levels' members, mitred at the corners. What the plan flags (a corner too sharp, an edge with
 // nothing to spread against) isn't drawn. The ground's face isn't straightened behind it as a
 // rectangle's is (shoring-ground.js takes four sides), so on a shaped pit the terrain's eased face
-// shows a little in front of the shoring at its foot.
+// shows a little in front of the shoring at its foot unless the ground is straightened behind it
+// (shoring-ground.js, from plan.edges).
 function planPolygonShoring( { geom, plan: bp, quantities } ) {
 
 	const D = geom.depth;
@@ -991,8 +992,16 @@ function planPolygonShoring( { geom, plan: bp, quantities } ) {
 		weight: [ steel >= 50 ? tonnes( steel, 'steel' ) : '', concrete >= 0.5 ? `${ Math.round( concrete ).toLocaleString( 'en-CA' ) } m³ concrete` : '' ].filter( Boolean ).join( ', ' ),
 		notes,
 		sides: 'all',
-		// The ground's walls aren't straightened behind a shaped pit's shoring (see above).
 		shored: [],
+		// The ground's walls go straight up behind each edge's shoring (shoring-ground.js): how far
+		// behind the edge the shoring's back is, whether it's vertical, and whether it's shored.
+		edges: edges.map( e => {
+
+			const lined = e.method === 'wall' || ( e.system === 'slide-rail' && bp.slideRail?.edges.some( r => r.n === e.n ) ) || ( e.system === 'trench-box' && bp.boxes.some( b => b.edges.includes( e.n ) ) );
+			const back = e.method === 'wall' ? SYSTEMS[ e.system ].back : e.system === 'slide-rail' ? - 0.02 : 0;
+			return { back, vertical: e.profile === 'vertical', shored: lined };
+
+		} ),
 		build( parts ) {
 
 			buildEdgeWalls( parts, geom, bp, walls );
@@ -1470,8 +1479,26 @@ export function setUpShoring( { scene, models, terrain, layers, kind, rimOf } ) 
 
 	// The ground's walls go straight up behind the shoring (shoring-ground.js), side by side: the
 	// sides shored as far as the shoring reaches, next to vertical sides as dug.
-	// (A shaped pit's isn't: see planPolygonShoring.)
-	const shapeGround = () => ground.set( ! drawn ? [] : [ ...shown ].filter( ( [ entry, item ] ) => item.group.visible && ! entry.params.points ).map( ( [ entry, { group, plan, stage } ] ) => {
+	// A shaped pit's along each of its edges (setShapes).
+	const shapeGround = () => {
+
+		const visible = ! drawn ? [] : [ ...shown ].filter( ( [ , item ] ) => item.group.visible );
+		ground.setShapes( visible.filter( ( [ entry ] ) => entry.params.points ).map( ( [ entry, { group, plan } ] ) => {
+
+			const frame = pitFrame( entry.state );
+			const points = planExcavation( entry.params ).geom.points.map( ( [ u, v ] ) => {
+
+				const { east, north } = pitToEnu( frame, u, v );
+				return [ - east, north ];
+
+			} );
+			return { rim: group.position.y, points, edges: plan.edges };
+
+		} ) );
+		shapeSides( visible.filter( ( [ entry ] ) => ! entry.params.points ) );
+
+	};
+	const shapeSides = list => ground.set( list.map( ( [ entry, { group, plan, stage } ] ) => {
 
 		const design = planExcavation( entry.params );
 		const geom = geometryAtStage( design.geom, design.plan, stage ?? design.stage );
