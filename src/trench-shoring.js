@@ -40,7 +40,8 @@ const RAIL_OFF = 0.3;
 // the ground than this (tool default).
 const LEAST_LEVEL = 0.3;
 // A gap between the trench's shoring and a manhole's up to this is a note; more, deeper than
-// SAFE_DEPTH, a warning ([P20] 20.81(2)).
+// SAFE_DEPTH, a warning ([P20] 20.81(2)). Hydraulic shores: up to SHORE_END, their last shore's
+// place (tool default).
 const GAP_NOTE = 0.3;
 
 const MAKERS_DATA = 'Used to the maker\'s tabulated data for the soil and depth, with a copy on site.';
@@ -768,7 +769,9 @@ function common( ctx, plan ) {
 		const e = plan.ends[ end ];
 		if ( e?.kind !== 'manhole' || e.gap <= 0.005 ) continue;
 		const what = { box: 'trench box', hydraulic: 'shore', 'slide-rail': 'bay', 'sheet-piles': 'sheets' }[ plan.system ];
-		if ( e.gap > GAP_NOTE && ctx.depth( e.s ) > SAFE_DEPTH ) add( `junction-gap-${ end }`, 'warn', `${ metres( e.gap ) } between the last ${ what } and ${ e.name }'s shoring is bare: a short box, end plates, or sheet it.`, 'WorkSafeBC 20.81(2)' );
+		// Hydraulic shores leave the end open against the pit's face, the last shore SHORE_END from it.
+		const limit = plan.system === 'hydraulic' ? SHORE_END : GAP_NOTE;
+		if ( e.gap > limit + 1e-9 && ctx.depth( e.s ) > SAFE_DEPTH ) add( `junction-gap-${ end }`, 'warn', `${ metres( e.gap ) } between the last ${ what } and ${ e.name }'s shoring is bare: a short box, end plates, or sheet it.`, 'WorkSafeBC 20.81(2)' );
 		else add( `junction-gap-${ end }`, 'note', `${ metres( e.gap ) } between the last ${ what } and ${ e.name }'s shoring.`, 'Tool default' );
 
 	}

@@ -148,7 +148,7 @@ export const MAX_STRUT = 20;
 const NARROW_ROOM = 0.3;
 // Corner braces in pits at least this wide, their legs up to this long along each wall (shoring.js).
 export const CORNER_WIDTH = 6;
-const CORNER_LEG = 3.5;
+export const CORNER_LEG = 3.5;
 // King posts go this far below the floor (tool default).
 const KING_POST_TOE = 3;
 // Rakers: 45 degrees by default (designers' usual [DXR]), to a kicker block on the floor.

@@ -6,13 +6,19 @@
 // the pipe; and each system's plan along the run (src/trench-shoring.js): hydraulic shores at the
 // spacing for the soil with their limits flagged, sheeting counted in sheets, slide rail bays, posts,
 // step-downs and struts over the pipe, corner posts at bends, sheet piles with levels clear of the
-// pipe, struts and corner piles, the members carrying the levels the checks use, and a linked end.
+// pipe, struts and corner piles, the members carrying the levels the checks use, and a linked end;
+// and manhole pits (src/manhole-shoring.js): a manhole box stacked from the rim and invert, slide
+// rail on corner or linear posts, sheet piles on a waler frame, a hydraulic brace, the openings where
+// trenches come in, and the face a trench's shoring stops at, the same from both sides.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as S from '../src/shoring-sizes.js';
 import * as T from '../src/trench-design.js';
 import { cylinderRows as shoringRows } from '../src/shoring.js';
+import * as M from '../src/manhole-design.js';
+import { junctionFace, manholeShoring, trenchConnection } from '../src/manhole-shoring.js';
+import { outlines, planExcavation } from '../src/excavation-design.js';
 
 const near = ( a, b, tolerance ) => Math.abs( a - b ) <= tolerance;
 
@@ -435,7 +441,9 @@ test( 'a linked end: shoring stops at the face, the gap reported', () => {
 	const shores = shoring( { points: [ [ 0, 0 ], [ 20, 0 ] ], method: 'hydraulic', soil: 'A', ...deep( 3 ) }, 0, links ).plan;
 	assert.ok( near( shores.members.find( m => m.type === 'shore' ).s, 2.8, 1e-9 ) );
 	assert.ok( near( shores.ends.start.gap, 0.6 - 0.045, 1e-9 ) );
-	assert.equal( flagOf( shores, 'junction-gap-start' ).level, 'warn' );
+	// Hydraulic shores stand open against the pit's face, the last one 0.6 m from it: a note.
+	assert.equal( flagOf( shores, 'junction-gap-start' ).level, 'note' );
+	assert.equal( flagOf( shoring( { points: [ [ 0, 0 ], [ 20, 0 ] ], method: 'hydraulic', soil: 'A', ...deep( 3 ) }, 0, { start: { face: 1.5, label: 'MH1' } } ).plan, 'junction-gap-start' ).level, 'note' );
 	const rail = shoring( { points: [ [ 0, 0 ], [ 20, 0 ] ], method: 'slide-rail', ...deep( 3 ) }, 0, links ).plan;
 	assert.equal( rail.legs[ 0 ].bays[ 0 ].s0, 2.2 );
 	assert.equal( rail.quantities.endPanels, 1 );
@@ -451,5 +459,228 @@ test( 'sloped and stepped trenches have no shoring plan', () => {
 
 	assert.equal( shoring( { points: L } ).plan.system, null );
 	assert.deepEqual( shoring( { points: L, method: 'bench' } ).plan.members, [] );
+
+} );
+
+// --- manhole pits ------------------------------------------------------------------------------------
+
+// A manhole's shoring plan on level ground at 0 (or `high` at the pit's highest corner), with the
+// trenches given coming in.
+function pit( given, { high = 0, connections = [] } = {} ) {
+
+	const params = M.normaliseManhole( given );
+	const levels = M.manholeLevels( params, 0 );
+	return { params, levels, plan: manholeShoring( params, { levels, groundHigh: high, connections } ) };
+
+}
+// A trench leaving the pit's middle along dir (in the structure's frame), its invert at the
+// structure's, with its pipe.
+const into = ( levels, given = {}, dir = [ 1, 0 ] ) => {
+
+	const params = T.normaliseTrench( { points: [ [ 0, 0 ], [ 30, 0 ] ], ...given } );
+	return { name: 'Trench 1', dir, width: T.trenchWidth( params ), method: params.method, od: T.outsideWidth( params ), height: T.outsideHeight( params ), invert: levels.invert, floor: levels.invert - params.bedding };
+
+};
+
+test( 'manhole box: sized to the structure, stacked from the rim and invert', () => {
+
+	const { plan, levels } = pit( { method: 'box' } );
+	// 2.4 to the invert, the base 0.2 and the bedding 0.15 under it.
+	assert.ok( near( levels.pitFloor, - 2.75, 1e-9 ) );
+	assert.ok( near( plan.depth, 2.75, 1e-9 ) );
+	assert.deepEqual( plan.stack, [ 8, 4 ] );
+	assert.deepEqual( plan.inside, [ 3.048, 3.048 ] );
+	assert.deepEqual( plan.outline, [ 3.288, 3.288 ] );
+	const panels = plan.members.filter( m => m.type === 'box-panel' );
+	assert.equal( panels.length, 8 );
+	assert.equal( plan.members.filter( m => m.type === 'box-pin' ).length, 4 );
+	assert.equal( plan.quantities.size, '10 × 10 ft' );
+	assert.deepEqual( plan.quantities.panels, { '2.4 m': 4, '1.2 m': 4 } );
+	// Pinwheel: each panel the inside size and one panel more, its outer face on the cut line.
+	for ( const m of panels ) assert.ok( near( Math.hypot( m.b[ 0 ] - m.a[ 0 ], m.b[ 1 ] - m.a[ 1 ] ), 3.048 + 0.12, 1e-9 ) );
+	const front = panels.find( m => m.side === 1 );
+	assert.ok( near( front.a[ 1 ], 3.288 / 2 - 0.06, 1e-9 ) );
+	// The ground a metre higher at one corner: stacked for it.
+	assert.deepEqual( pit( { method: 'box' }, { high: 1 } ).plan.stack, [ 8, 8 ] );
+	// A fixed rim a metre over the ground: stacked to the rim, not the ground.
+	assert.deepEqual( pit( { method: 'box', depth: 3.4, rimBy: 'level', rimLevel: 1 } ).plan.stack, [ 8, 8 ] );
+	assert.deepEqual( pit( { method: 'box', depth: 3.4, rimBy: 'level', rimLevel: 0 } ).plan.stack, [ 8, 8 ] );
+	assert.deepEqual( pit( { method: 'box', depth: 2.4, rimBy: 'level', rimLevel: 1 } ).plan.stack, [ 8, 4 ] );
+	assert.match( plan.summary, /^10 × 10 ft inside, 8 \+ 4 ft high: 8 panels/ );
+	assert.ok( ! plan.flags.some( f => f.id === 'mbox-big' ) );
+	assert.equal( pit( { type: 'vault', method: 'box' } ).plan.flags.find( f => f.id === 'mbox-big' ).level, 'warn' );
+	// Every flag names its source.
+	for ( const f of plan.flags ) assert.ok( f.source );
+
+} );
+
+test( 'slide rail pit: corner posts when it fits, linear when it doesn\'t', () => {
+
+	const mh = pit( { method: 'slide-rail' } ).plan;
+	assert.equal( mh.railPosts, 'corner' );
+	assert.equal( mh.members.filter( m => m.type === 'post' && m.kind === 'corner' ).length, 4 );
+	assert.equal( mh.members.filter( m => m.type === 'strut' ).length, 0 );
+	// Each side one stack of panels: 4 × ( 8 + 4 ft ).
+	assert.deepEqual( mh.quantities.panels, { '2.4 m': 4, '1.2 m': 4 } );
+	// A vault: 2.846 + 1.2 by 4.066 + 1.2 between the posts, over 4 m one way.
+	const vault = pit( { type: 'vault', method: 'slide-rail' } ).plan;
+	assert.equal( vault.railPosts, 'linear' );
+	assert.ok( near( vault.outline[ 1 ], 4.064 + 1.2 + 0.5, 0.001 ) );
+	// Posts along the long sides (2 and 4), struts across between them, end panels across 1 and 3.
+	const posts = vault.members.filter( m => m.type === 'post' );
+	assert.ok( posts.every( m => Math.abs( Math.abs( m.at[ 0 ] ) - ( vault.outline[ 0 ] / 2 - 0.125 ) ) < 0.03 ) );
+	assert.equal( vault.members.filter( m => m.type === 'strut' ).length, posts.length / 2 );
+	assert.equal( vault.quantities.endPanels, 2 );
+	assert.ok( vault.members.some( m => m.type === 'panel' && m.end ) );
+	// The vault won't go down between struts 2.6 m apart: flagged.
+	assert.ok( vault.flags.some( f => f.id === 'rail-struts-in-way' ) );
+	// Forced corner posts on the vault: flagged.
+	assert.equal( pit( { type: 'vault', method: 'slide-rail', railPosts: 'corner' } ).plan.flags.find( f => f.id === 'rail-corner-long' ).level, 'warn' );
+	// Forced linear on a manhole: no flag.
+	assert.equal( pit( { method: 'slide-rail', railPosts: 'linear' } ).plan.railPosts, 'linear' );
+
+} );
+
+test( 'sheet piles: a waler frame per level, corner braces only 6 m and over', () => {
+
+	const { plan } = pit( { method: 'sheet-piles' } );
+	const levels = suggestedLevels( 2.75 );
+	assert.deepEqual( plan.levels, levels );
+	assert.equal( plan.members.filter( m => m.type === 'waler' ).length, 4 * levels.length );
+	assert.equal( plan.members.filter( m => m.type === 'corner-pile' ).length, 4 );
+	assert.equal( plan.members.filter( m => m.type === 'strut' ).length, 0 );
+	assert.equal( plan.quantities.sheetLength, pileLength( 1, 2.75, 1.5 ) );
+	// Sheets all round: the outline's perimeter in 0.6 m sheets.
+	assert.equal( plan.quantities.sheets, 4 * Math.ceil( 3.773 / 0.6 ) );
+	assert.ok( plan.flags.some( f => f.id === 'sheets-engineer' && f.source === 'WorkSafeBC 20.78' ) );
+	// A deep vault with room round it, 6 m and more across: corner braces at each frame.
+	const big = pit( { type: 'vault', method: 'sheet-piles', clearance: 1.6, depth: 5 } ).plan;
+	assert.ok( Math.min( ...big.outline ) >= 6 );
+	assert.equal( big.levels.length, 2 );
+	assert.equal( big.members.filter( m => m.type === 'strut' && m.kind === 'brace' ).length, 4 * 2 );
+
+} );
+
+test( 'hydraulic brace: frames at the cylinder rows, flagged when too big', () => {
+
+	const { plan } = pit( { method: 'hydraulic', soil: 'A' } );
+	const rows = S.cylinderRows( 2.75 );
+	assert.equal( plan.quantities.frames, rows.length );
+	assert.equal( plan.members.filter( m => m.type === 'brace-waler' ).length, 4 * rows.length );
+	// A cylinder across each corner, the middle left open for the structure.
+	const cylinders = plan.members.filter( m => m.type === 'cylinder' );
+	assert.equal( cylinders.length, 4 * rows.length );
+	const half = 1.473 / 2;
+	for ( const c of cylinders ) assert.ok( Math.min( Math.abs( c.a[ 0 ] ), Math.abs( c.a[ 1 ] ), Math.abs( c.b[ 0 ] ), Math.abs( c.b[ 1 ] ) ) > half - 1e-9 || Math.max( Math.abs( c.a[ 0 ] ), Math.abs( c.b[ 0 ] ) ) > half );
+	assert.ok( plan.quantities.sheets > 0 );
+	assert.ok( ! plan.flags.some( f => f.level === 'stop' ) );
+	assert.ok( ! plan.flags.some( f => f.id === 'shore-soil' ) );
+	assert.equal( pit( { type: 'vault', method: 'hydraulic' } ).plan.flags.find( f => f.id === 'brace-big' ).level, 'stop' );
+	assert.equal( pit( { method: 'hydraulic', depth: 6.5 } ).plan.flags.find( f => f.id === 'shore-deep' ).level, 'stop' );
+	assert.equal( pit( { method: 'hydraulic', sheeting: 'none' } ).plan.flags.find( f => f.id === 'brace-sheeting' ).level, 'warn' );
+	assert.equal( pit( { method: 'hydraulic', soil: 'C' } ).plan.flags.find( f => f.id === 'shore-soil' ).level, 'warn' );
+
+} );
+
+test( 'openings: where the trench comes in, the pipe through a cut-out', () => {
+
+	const box = pit( { method: 'box' } );
+	const c = into( box.levels );
+	const { plan } = pit( { method: 'box' }, { connections: [ c ] } );
+	// Leaving due east (+u): side 2, centred on its line.
+	const [ o ] = plan.sides[ 1 ].openings;
+	assert.equal( o.kind, 'cut-out' );
+	assert.ok( near( ( o.t0 + o.t1 ) / 2, 0, 1e-9 ) );
+	assert.ok( near( o.width, 0.2134 + 0.3, 1e-9 ) );
+	// From the panel's foot up over the pipe.
+	assert.ok( near( o.bottom, box.levels.pitFloor, 1e-9 ) );
+	assert.ok( near( o.top, box.levels.invert + 0.2134 + 0.15, 1e-9 ) );
+	assert.equal( plan.quantities.cutOuts, 1 );
+	const bottom = plan.members.find( m => m.type === 'box-panel' && m.side === 2 && m.cuts.length );
+	assert.ok( near( bottom.cuts[ 0 ].to - bottom.cuts[ 0 ].from, 0.5134, 1e-9 ) );
+	assert.ok( ! plan.flags.some( f => f.id.startsWith( 'cutout-big' ) ) );
+	// A 36 in RCP: too big for a box panel's cut-out.
+	const rcp = pit( { method: 'box' }, { connections: [ into( box.levels, { material: 'rcp', size: 36 } ) ] } ).plan;
+	assert.equal( rcp.flags.find( f => f.id.startsWith( 'cutout-big' ) ).level, 'warn' );
+	// Off north-west: side 4 or 1 as it leaves, wider by 1 / cos past 30°.
+	const skew = pit( { method: 'box' }, { connections: [ into( box.levels, {}, [ - Math.cos( Math.PI / 5 ), Math.sin( Math.PI / 5 ) ] ) ] } ).plan;
+	assert.equal( skew.sides[ 3 ].openings.length, 1 );
+	assert.ok( skew.flags.some( f => f.id === 'skew-Trench 1' ) );
+	// Into slide rail: an opening the trench's cut wide, a toe panel under it to the pit's floor.
+	const rail = pit( { method: 'slide-rail' } );
+	const r = pit( { method: 'slide-rail' }, { connections: [ into( rail.levels, { method: 'box' } ) ] } ).plan;
+	const [ opening ] = r.sides[ 1 ].openings;
+	assert.equal( opening.kind, 'opening' );
+	assert.ok( near( opening.width, 1.1, 1e-9 ) );
+	assert.ok( near( opening.toePanel, ( rail.levels.invert - 0.15 ) - rail.levels.pitFloor, 1e-9 ) );
+	// Posts either side of it, the panels stopping at them.
+	const posts = r.members.filter( m => m.type === 'post' && m.kind === 'line' );
+	assert.equal( posts.length, 2 );
+	assert.ok( posts.every( m => Math.abs( Math.abs( m.at[ 1 ] ) - ( 0.55 + 0.15 ) ) < 1e-9 ) );
+	assert.equal( r.quantities.toePanels, 1 );
+	// Into sheet piles from a sheet-piled trench: T-junction piles each side.
+	const sp = pit( { method: 'sheet-piles' } );
+	const t = pit( { method: 'sheet-piles' }, { connections: [ into( sp.levels, { method: 'sheet-piles' } ) ] } ).plan;
+	assert.equal( t.members.filter( m => m.type === 'corner-pile' && m.kind === 'junction' ).length, 2 );
+	// Into a brace: flagged.
+	const hb = pit( { method: 'hydraulic' } );
+	assert.ok( pit( { method: 'hydraulic' }, { connections: [ into( hb.levels ) ] } ).plan.flags.some( f => f.id === 'brace-opening' ) );
+
+} );
+
+test( 'the face the trench stops at is the face the manhole plans', () => {
+
+	for ( const method of M.PIT_SHORED ) {
+
+		for ( const system of T.SHORED ) {
+
+			const mh = M.normaliseManhole( { method } );
+			const levels = M.manholeLevels( mh, 0 );
+			// A trench from the manhole's middle due east, its invert the manhole's.
+			const depth = - levels.invert;
+			const { params, geom } = geometry( { points: [ [ 0, 0 ], [ 30, 0 ] ], method: system, soil: 'A', depthStart: depth, depthEnd: depth } );
+			// The trench's frame faces north, so its first leg runs east on the site.
+			const link = junctionFace( mh, 0, [ 1, 0 ], 'MH1' );
+			assert.ok( near( link.face, M.manholePit( mh, 0 ).width / 2, 1e-9 ) );
+			assert.equal( link.system, method );
+			const plan = trenchShoring( geom, params, { start: link } );
+			// Its first box or bay starts at the face, its sheets too; its first shore SHORE_END in.
+			const first = system === 'sheet-piles' ? plan.members.find( m => m.type === 'sheets' && m.side === 1 ).line[ 0 ][ 0 ] : plan.legs[ 0 ].bays[ 0 ].s0;
+			assert.ok( near( first, link.face + ( system === 'hydraulic' ? 0.6 : 0 ), 1e-9 ), `${ method } ${ system }` );
+			assert.equal( plan.ends.start.kind, 'manhole' );
+			// The manhole's opening is centred on the trench's centreline, on the side it leaves through.
+			const c = trenchConnection( { name: 'Trench 1', params, geom, end: 'start', siteDir: [ 1, 0 ], heading: 0 } );
+			assert.ok( near( c.dir[ 0 ], 1, 1e-9 ) && near( c.dir[ 1 ], 0, 1e-9 ) );
+			assert.ok( near( c.floor, levels.invert - 0.15, 1e-9 ) );
+			const pitPlan = manholeShoring( mh, { levels, connections: [ c ] } );
+			const [ o ] = pitPlan.sides[ 1 ].openings;
+			assert.ok( near( ( o.t0 + o.t1 ) / 2, 0, 1e-9 ) );
+
+		}
+
+	}
+
+	// A sloped pit: the trench's shoring stops at its floor's edge, system none.
+	const sloped = junctionFace( M.normaliseManhole( {} ), 0, [ 0, 1 ], 'MH2' );
+	assert.equal( sloped.system, null );
+	assert.ok( near( sloped.face, ( 1.473 + 1.2 ) / 2, 0.001 ) );
+	// Turned 90°, a vault's long way lies east.
+	const vault = M.normaliseManhole( { type: 'vault', method: 'box' } );
+	assert.ok( near( junctionFace( vault, 90, [ 1, 0 ], 'V' ).face, M.manholePit( vault, 0 ).length / 2, 1e-9 ) );
+	// The shored pit is dug the size the plan lines.
+	for ( const method of M.PIT_SHORED ) {
+
+		const mh = M.normaliseManhole( { method } );
+		const { floorSize } = outlines( planExcavation( M.manholePit( mh, 0 ) ).geom );
+		assert.ok( near( floorSize.width, manholeShoring( mh, { levels: M.manholeLevels( mh, 0 ) } ).outline[ 0 ], 0.01 ) );
+
+	}
+
+} );
+
+test( 'sloped and stepped pits have no shoring plan', () => {
+
+	assert.equal( pit( {} ).plan.system, null );
+	assert.deepEqual( pit( { method: 'bench' } ).plan.members, [] );
 
 } );
