@@ -1010,5 +1010,6 @@ of the month's map views.
 Claude can cover a stockpile in 6 mil poly too: ask for "a 200 m³ sand pile under poly, held down
 with tires" and `add_stockpile` gets `poly: true`, `poly_weights: 'tires'` (and `poly_colour`:
 white, clear or black; `poly_roll`: 10x100, 20x100, 24x100, 32x100 or 40x100 ft). Its answer says
-roughly how much poly that takes. Lining a pit with poly is done in the editor (there's no
+roughly how much poly that takes, on flat ground: its area, and the rolls its strips are cut from
+(see [earthworks.md](earthworks.md#poly-sheeting)). Lining a pit with poly is done in the editor (there's no
 excavation tool for Claude).

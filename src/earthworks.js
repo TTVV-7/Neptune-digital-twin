@@ -898,12 +898,13 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		const area = drawn?.area ?? flat.area;
 		const edge = params.shape === 'ridge' ? 2 * ( params.width + params.length ) + 2 * Math.PI * POLY.skirt : 2 * Math.PI * ( coneRadius( params.volume, tan ) + POLY.skirt );
 		const weights = drawn?.weights ?? weightsFor( { edge, seams: area / seamSpacing( params.polyRoll ) }, params.polyWeights );
-		return polyText( area, params, weights );
+		return polyText( area, params, weights, drawn?.rolls ?? flat.rolls );
 
 	}
 
-	// A pit's poly lining: each part's area (liningAreas), and the weights as drawn, or along the top
-	// of the cut (or round the floor) and the seams while it isn't drawn.
+	// A pit's poly lining: each part's area (liningAreas), and the weights and rolls as drawn, or
+	// while it isn't drawn the weights along the top of the cut (or round the floor) and the seams,
+	// and the rolls from its area, with waste allowed for.
 	function pitSheetText( entry ) {
 
 		const { params } = entry;
@@ -924,7 +925,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 		}
 
-		const lined = area > 0 ? `${ parts.join( ', ' ) }: ${ polyText( area, params, weights ) }` : 'nothing to line';
+		const lined = area > 0 ? `${ parts.join( ', ' ) }: ${ polyText( area, params, weights, drawn?.rolls ) }` : 'nothing to line';
 		const skipped = areas.skipped > 0 ? ` The shored faces (${ format( areas.skipped ) } m²) aren't lined: the shoring holds them.` : '';
 		return `${ lined }.${ skipped }`;
 
@@ -1502,11 +1503,14 @@ function pileMaterial( entry ) {
 
 }
 
-// '412 m² of 6 mil poly, 3 rolls (20 × 100 ft), 186 sandbags'.
-function polyText( area, params, weights ) {
+// '412 m² of 6 mil poly, 4 rolls (20 × 100 ft), 186 sandbags': the rolls its strips are cut from,
+// or without them (`rolls` undefined) from its area, laps and POLY.waste: '3 rolls (20 × 100 ft,
+// with 15% for waste)'.
+function polyText( area, params, weights, rolls ) {
 
-	const { rolls } = rollsFor( area, params.polyRoll );
-	return `${ format( area ) } m² of ${ POLY.mil } mil poly, ${ rolls } roll${ rolls === 1 ? '' : 's' } (${ rollLabel( params.polyRoll ) }), ${ weights } ${ ( WEIGHTS[ params.polyWeights ] ?? WEIGHTS.sandbags ).label }`;
+	const rough = rolls === undefined;
+	if ( rough ) rolls = rollsFor( area, params.polyRoll ).rolls;
+	return `${ format( area ) } m² of ${ POLY.mil } mil poly, ${ rolls } roll${ rolls === 1 ? '' : 's' } (${ rollLabel( params.polyRoll ) }${ rough ? `, with ${ Math.round( POLY.waste * 100 ) }% for waste` : '' }), ${ weights } ${ ( WEIGHTS[ params.polyWeights ] ?? WEIGHTS.sandbags ).label }`;
 
 }
 

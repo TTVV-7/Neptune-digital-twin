@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { POLY, ROLLS, along, coneSurface, drapeTriangles, liningAreas, normalisePoly, pileSheet, ridgeSurface, rollLabel, rollsFor, savePoly, seamCount, weightsFor } from '../src/poly-sheet.js';
+import { POLY, ROLLS, along, coneSurface, drapeTriangles, liningAreas, normalisePoly, pileSheet, ridgeSurface, rollLabel, rollsFor, rollsForStrips, savePoly, seamCount, stripLayout, stripPieces, weightsFor } from '../src/poly-sheet.js';
 import { planExcavation } from '../src/excavation-design.js';
 
 const near = ( a, b, within, message ) => assert.ok( Math.abs( a - b ) <= within, `${ message ?? '' } ${ a } is not within ${ within } of ${ b }` );
@@ -73,11 +73,59 @@ test( 'cone and ridge surfaces on flat ground', () => {
 
 } );
 
+test( 'rolls counted from the strips laid: end laps, and cut-offs that can\'t be used', () => {
+
+	// Two 22 m strips can't come out of one 30.48 m roll: two rolls, though 44 m² × 2 fits one by area.
+	assert.equal( rollsForStrips( [ [ 22 ], [ 22 ] ] ).rolls, 2 );
+	// But a 22 and an 8 can.
+	assert.equal( rollsForStrips( [ [ 22 ], [ 8 ] ] ).rolls, 1 );
+	// A 40 m strip is a whole roll and 10.12 m more, lapped 0.3 m: the rest of its second roll takes
+	// a 20 m strip.
+	const long = rollsForStrips( [ [ 40 ], [ 20 ] ] );
+	assert.equal( long.pieces, 3 );
+	assert.equal( long.rolls, 2 );
+	near( long.withLaps, ( 40 + 0.3 + 20 ) * ROLLS[ '20x100' ][ 0 ], 1e-9 );
+	assert.equal( rollsForStrips( [] ).rolls, 0 );
+	assert.equal( rollsForStrips( [ [], [ 5 ] ] ).strips, 1 );
+	// Strips across a span: centred, lapped.
+	const layout = stripLayout( 0, 6.096 * 2 - 0.3 );
+	assert.equal( layout.count, 2 );
+	near( layout.start, 0, 1e-9 );
+	assert.equal( stripLayout( 0, 1 ).count, 1 );
+	// A strip along a 10 m flat square: one piece 10 m long (to a step); along a bump, longer by its
+	// slopes.
+	const square = ( x, z ) => Math.min( 5 - Math.abs( x ), 5 - Math.abs( z ) );
+	const flat = stripPieces( { covered: square, heightAt: () => 0, dir: [ 1, 0 ], layout: stripLayout( - 5, 5 ), t0: - 6, t1: 6 } );
+	assert.equal( flat.length, 2 );
+	near( flat[ 0 ][ 0 ], 10, 0.3 );
+	const bump = stripPieces( { covered: square, heightAt: x => 5 - Math.abs( x ), dir: [ 1, 0 ], layout: stripLayout( - 5, 5 ), t0: - 6, t1: 6 } );
+	near( bump[ 0 ][ 0 ], 10 * Math.SQRT2, 0.5 );
+	// A gap across it: two pieces.
+	const split = stripPieces( { covered: ( x, z ) => Math.abs( x ) < 1 ? - 1 : square( x, z ), heightAt: () => 0, dir: [ 1, 0 ], layout: stripLayout( - 5, 5 ), t0: - 6, t1: 6 } );
+	assert.equal( split[ 0 ].length, 2 );
+	// A cone of about 430 m² (800 m³ at 37°) is four strips about 20 m long: four rolls, where its
+	// area alone (with side laps only) says three.
+	const cone = pileSheet( { shape: 'cone', volume: 800 }, Math.tan( 37 * Math.PI / 180 ) );
+	near( cone.area, 430, 5 );
+	assert.equal( cone.strips, 4 );
+	assert.equal( cone.rolls, 4 );
+	assert.equal( Math.ceil( cone.area * 6.096 / 5.796 / ( 6.096 * 30.48 ) ), 3 );
+	// A small one: two short strips out of one roll.
+	assert.equal( pileSheet( { shape: 'cone', volume: 50 }, Math.tan( 37 * Math.PI / 180 ) ).rolls, 1 );
+	// A long ridge: its strips run past a roll, joined end to end.
+	const ridge = pileSheet( { shape: 'ridge', width: 20, length: 60, maxHeight: 4 }, 1 );
+	assert.ok( ridge.pieces > ridge.strips );
+	assert.ok( ridge.rolls * 6.096 * 30.48 >= ridge.area );
+
+} );
+
 test( 'rolls with their laps, seams and weights', () => {
 
-	// 412 m² × 6.096 / 5.796 = 433 m², over 185.8 m² a roll.
+	// Roughly, from the area: 412 m² × 6.096 / 5.796 = 433 m², and 15% for waste 498 m², over
+	// 185.8 m² a roll.
 	assert.equal( rollsFor( 412, '20x100' ).rolls, 3 );
-	near( rollsFor( 412, '20x100' ).withLaps, 412 * 6.096 / 5.796, 1e-9 );
+	near( rollsFor( 412, '20x100' ).withLaps, 412 * 6.096 / 5.796 * 1.15, 1e-9 );
+	assert.equal( rollsFor( 500, '20x100' ).rolls, 4 );
 	assert.equal( rollsFor( 0 ).rolls, 0 );
 	assert.equal( rollsFor( 100, '40x100' ).rolls, 1 );
 	near( ROLLS[ '20x100' ][ 0 ] * ROLLS[ '20x100' ][ 1 ], 185.8, 0.05 );

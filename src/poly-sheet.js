@@ -11,8 +11,9 @@ import { exposedArea, outlines } from './excavation-design.js';
 
 // 6 mil poly, 0.000152 m thick; laps of 0.3 m (12 in) at seams, as in Washington State Department
 // of Ecology BMP C123 (Plastic Covering); a skirt of 0.5 m on the ground round a pile's toe and an
-// anchor strip 1 m wide beyond the top of a lined cut (tool defaults).
-export const POLY = { mil: 6, thickness: 0.000152, lap: 0.3, skirt: 0.5, anchor: 1 };
+// anchor strip 1 m wide beyond the top of a lined cut (tool defaults). Where the strips laid aren't
+// known (a pit's lining while it isn't drawn), 15% is allowed for cut-off waste and end laps.
+export const POLY = { mil: 6, thickness: 0.000152, lap: 0.3, skirt: 0.5, anchor: 1, waste: 0.15 };
 
 // Rolls, width × length in feet ('20x100'), as [ width, length ] in metres.
 export const ROLLS = {
@@ -102,13 +103,120 @@ export function hasPoly( params ) {
 
 }
 
-// How many rolls cover `area` m², rolls laid side by side, each lapping the last by POLY.lap:
-// { rolls, withLaps (the area of poly that takes, m²) }.
+// Roughly how many rolls cover `area` m², when the strips laid aren't known: rolls laid side by
+// side, each lapping the last by POLY.lap, and POLY.waste more for end laps and cut-off waste:
+// { rolls, withLaps (the area of poly that takes, m², waste and all) }.
 export function rollsFor( area, roll = DEFAULT_ROLL ) {
 
 	const [ width, length ] = ROLLS[ roll ] ?? ROLLS[ DEFAULT_ROLL ];
-	const withLaps = area * width / ( width - POLY.lap );
+	const withLaps = area * width / ( width - POLY.lap ) * ( 1 + POLY.waste );
 	return { rolls: area > 0 ? Math.ceil( withLaps / ( width * length ) - 1e-9 ) : 0, withLaps };
+
+}
+
+// How strips of rolls laid side by side cover a span across from s0 to s1 (m): how many, where the
+// first starts and how far apart they are, centred on the span, each lapping the last by POLY.lap.
+export function stripLayout( s0, s1, roll = DEFAULT_ROLL ) {
+
+	const spacing = seamSpacing( roll );
+	const count = Math.max( 1, Math.ceil( ( s1 - s0 - POLY.lap ) / spacing - 1e-9 ) );
+	return { count, spacing, start: ( s0 + s1 ) / 2 - ( count * spacing + POLY.lap ) / 2 };
+
+}
+
+// The pieces cut for each strip ({ count, start, spacing } from stripLayout) laid along `dir`
+// ([ x, z ], unit; across it is [ - dir[ 1 ], dir[ 0 ] ]) from t0 to t1: each stretch a strip
+// covers without a break is one piece, as long as the sheet runs over the ground there (up and
+// down its slopes, the longest of a few lines along the strip). covered( x, z ) is above 0 where
+// it's covered; heightAt( x, z ) the height it lies at. [ [ length, ... ] for each strip ].
+export function stripPieces( { covered, heightAt, dir, layout, t0, t1, roll = DEFAULT_ROLL, step = 0.25 } ) {
+
+	const [ width ] = ROLLS[ roll ] ?? ROLLS[ DEFAULT_ROLL ];
+	const across = [ - dir[ 1 ], dir[ 0 ] ];
+	const lines = Math.max( 2, Math.ceil( width / 0.5 ) );
+	const out = [];
+	for ( let k = 0; k < layout.count; k ++ ) {
+
+		const pieces = [];
+		const offsets = Array.from( { length: lines + 1 }, ( _, i ) => layout.start + k * layout.spacing + width * i / lines );
+		let last = null;
+		let run = 0;
+		let stride = step;
+		// A piece runs half a step past its first and last points covered, a step's length over the ground.
+		const end = () => {
+
+			if ( last ) pieces.push( run + stride );
+			[ run, last, stride ] = [ 0, null, step ];
+
+		};
+		for ( let t = t0; t <= t1 + 1e-9; t += step ) {
+
+			const points = offsets.map( s => {
+
+				const [ x, z ] = [ across[ 0 ] * s + dir[ 0 ] * t, across[ 1 ] * s + dir[ 1 ] * t ];
+				const y = heightAt( x, z );
+				return covered( x, z ) > 0 && Number.isFinite( y ) ? [ x, y, z ] : null;
+
+			} );
+			if ( points.some( Boolean ) ) {
+
+				// The longest way over the ground from the last step, on the lines covered both times.
+				if ( last ) {
+
+					let longest = step;
+					points.forEach( ( p, i ) => {
+
+						if ( p && last[ i ] ) longest = Math.max( longest, Math.hypot( p[ 0 ] - last[ i ][ 0 ], p[ 1 ] - last[ i ][ 1 ], p[ 2 ] - last[ i ][ 2 ] ) );
+
+					} );
+					run += longest;
+					stride = longest;
+
+				}
+
+				last = points;
+
+			} else end();
+
+		}
+
+		end();
+		out.push( pieces );
+
+	}
+
+	return out;
+
+}
+
+// How many rolls the strips' pieces ([ [ length, ... ] for each strip], m) are cut from: a piece
+// longer than a roll is joined end to end, lapped POLY.lap, and the cuts are packed into rolls,
+// longest first, each into the first roll with that much left (what's left of a roll after a cut
+// takes a shorter one; the rest is waste). { rolls, strips (how many are laid), pieces (cut),
+// withLaps (the area of poly cut, m²) }.
+export function rollsForStrips( strips, roll = DEFAULT_ROLL ) {
+
+	const [ width, length ] = ROLLS[ roll ] ?? ROLLS[ DEFAULT_ROLL ];
+	const cuts = [];
+	for ( const pieces of strips ) for ( const piece of pieces ) {
+
+		const joins = piece > length ? Math.ceil( ( piece - POLY.lap ) / ( length - POLY.lap ) - 1e-9 ) - 1 : 0;
+		for ( let k = 0; k < joins; k ++ ) cuts.push( length );
+		cuts.push( piece - joins * ( length - POLY.lap ) );
+
+	}
+
+	cuts.sort( ( a, b ) => b - a );
+	const left = [];
+	for ( const cut of cuts ) {
+
+		const k = left.findIndex( room => room >= cut - 1e-9 );
+		if ( k >= 0 ) left[ k ] -= cut;
+		else left.push( length - cut );
+
+	}
+
+	return { rolls: left.length, strips: strips.filter( pieces => pieces.length ).length, pieces: cuts.length, withLaps: cuts.reduce( ( sum, cut ) => sum + cut, 0 ) * width };
 
 }
 
@@ -158,20 +266,38 @@ export function ridgeSurface( width, length, tan, cap = 0 ) {
 
 }
 
-// The pile's poly in words with its numbers worked out on flat ground (the MCP's reply): the
-// surface plus the skirt round its toe.
+// The pile's poly worked out on flat ground (the MCP's reply, and the P panel's while it isn't
+// drawn): the surface plus the skirt round its toe, and the rolls its strips are cut from, laid
+// across a cone east to west and along a ridge, as poly.js lays them. { area, rolls, strips,
+// pieces, withLaps }.
 export function pileSheet( { shape, volume, width, length, maxHeight = 0 }, tan, roll = DEFAULT_ROLL ) {
 
-	let area;
-	if ( shape === 'ridge' ) area = ridgeSurface( width, length, tan, maxHeight ) + 2 * ( width + length ) * POLY.skirt;
-	else {
+	let area, height, covered, reach;
+	if ( shape === 'ridge' ) {
+
+		area = ridgeSurface( width, length, tan, maxHeight ) + 2 * ( width + length ) * POLY.skirt;
+		// Along its longer way (x here), across its shorter.
+		const [ long, short ] = width <= length ? [ length, width ] : [ width, length ];
+		const roof = ( x, z ) => tan * Math.min( long / 2 - Math.abs( x ), short / 2 - Math.abs( z ) );
+		height = ( x, z ) => Math.max( 0, maxHeight > 0 ? Math.min( maxHeight, roof( x, z ) ) : roof( x, z ) );
+		covered = ( x, z ) => Math.min( long / 2 + POLY.skirt - Math.abs( x ), short / 2 + POLY.skirt - Math.abs( z ) );
+		reach = [ long / 2 + POLY.skirt, short / 2 + POLY.skirt ];
+
+	} else {
 
 		const r = Math.cbrt( 3 * volume / ( Math.PI * tan ) );
 		area = coneSurface( volume, tan ) + Math.PI * ( ( r + POLY.skirt ) ** 2 - r * r );
+		height = ( x, z ) => Math.max( 0, tan * ( r - Math.hypot( x, z ) ) );
+		covered = ( x, z ) => r + POLY.skirt - Math.hypot( x, z );
+		reach = [ r + POLY.skirt, r + POLY.skirt ];
 
 	}
 
-	return { area, ...rollsFor( area, roll ) };
+	if ( ! ( area > 0 ) ) return { area: 0, rolls: 0, strips: 0, pieces: 0, withLaps: 0 };
+	// Strips along x, across z (across [ - dir[ 1 ], dir[ 0 ] ] is - z, so they're laid from the far side).
+	const layout = stripLayout( - reach[ 1 ], reach[ 1 ], roll );
+	const strips = stripPieces( { covered, heightAt: height, dir: [ 1, 0 ], layout, t0: - reach[ 0 ] - 0.25, t1: reach[ 0 ] + 0.25, roll } );
+	return { area, ...rollsForStrips( strips, roll ) };
 
 }
 

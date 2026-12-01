@@ -334,6 +334,7 @@ test( 'Poly cover on a cone: the sheet over it, the readout, what\'s saved; tire
 	rows = await panelRows( 'Stockpile' );
 	assert.match( rows.poly.value, /^\d+ m² of 6 mil poly, \d+ rolls? \(20 × 100 ft\), \d+ sandbags$/ );
 	assert.equal( Number( rows.poly.value.match( /(\d+) sandbags/ )[ 1 ] ), on.places.length, 'the readout counts the sandbags drawn' );
+	assert.equal( Number( rows.poly.value.match( /(\d+) rolls? \(/ )[ 1 ] ), on.sheet.rolls, 'and the rolls its strips are cut from' );
 	assert.equal( rows[ 'poly colour' ].shown, true );
 	assert.deepEqual( on.saved, { ...old, poly: true }, 'saved: poly true and nothing else new' );
 	assert.equal( JSON.stringify( on.saved ), JSON.stringify( { ...old, poly: true } ) );
@@ -416,6 +417,31 @@ test( 'a ridge covered: poured again and moved, the sheet follows; hidden with t
 
 } );
 
+test( 'a sheet is made again only when the ground under it changes', async () => {
+
+	await fresh();
+	const i = await place( 'stockpile', { material: 'gravel', shape: 'cone', volume: 50, poly: true } );
+	// Tags the sheet drawn now, and says later whether it's still that one.
+	const tag = () => page.evaluate( i => {
+
+		window.tagged = window.twin.poly.shown.get( window.placed[ i ] ).group;
+
+	}, i );
+	const same = () => page.evaluate( i => window.twin.poly.shown.get( window.placed[ i ] )?.group === window.tagged, i );
+	await tag();
+	// Another pile poured 150 m away, and dug: this sheet isn't touched.
+	const far = await place( 'stockpile', { material: 'sand', shape: 'cone', volume: 80 }, E + 150, N );
+	await page.evaluate( i => window.twin.earthworks.pour( window.placed[ i ] ), far );
+	await page.waitForTimeout( 600 );
+	await settle();
+	assert.equal( await same(), true, 'not made again for a pile across the site' );
+	// One poured against it: made again over the ground that changed.
+	await place( 'stockpile', { material: 'sand', shape: 'cone', volume: 30 }, E + 6, N );
+	assert.equal( await same(), false, 'made again for a pile beside it' );
+	assert.deepEqual( errors, [] );
+
+} );
+
 // Item i's sheet corners and weights in its pit's frame: [ u, v, depth below the rim ].
 function inPit( i, sheet ) {
 
@@ -484,6 +510,7 @@ test( 'a 10 × 10 × 2 m pit lined: floor and walls, the floor, the walls; undon
 	assert.match( rows[ 'poly lining' ].value, /^floor [\d,.]+ m², walls [\d,.]+ m², anchor [\d,.]+ m²: [\d,.]+ m² of 6 mil poly, \d+ rolls? \(20 × 100 ft\), \d+ sandbags\.$/ );
 	for ( const part of [ 'floor', 'walls', 'anchor' ] ) assert.ok( near( readout[ part ] / areas[ part ], 1, 0.02 ), `${ part } ${ readout[ part ] } against ${ areas[ part ] }` );
 	assert.equal( readout.weights, both.places.length, 'the sandbags drawn' );
+	assert.equal( readout.rolls, both.sheet.rolls, 'the rolls its strips are cut from' );
 	// And the sheet itself is about that much: the ground's triangles, not the design's.
 	assert.ok( near( both.sheet.area / ( areas.floor + areas.walls + areas.anchor ), 1, 0.12 ), `drawn ${ both.sheet.area }` );
 	await shot( 'pit-lined-both', i, { distance: 22 } );

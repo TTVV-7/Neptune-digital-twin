@@ -7,7 +7,7 @@ import { BoxGeometry, BufferGeometry, Color, DoubleSide, Float32BufferAttribute,
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CELL } from './terrain.js';
 import { outlines, pitToEnu, planExcavation, toPit } from './excavation-design.js';
-import { COLOURS, POLY, WEIGHTS, along, drapeTriangles, hasPoly, lineLength, seamSpacing, smoothLoop } from './poly-sheet.js';
+import { COLOURS, POLY, WEIGHTS, along, drapeTriangles, hasPoly, lineLength, rollsForStrips, smoothLoop, stripLayout, stripPieces } from './poly-sheet.js';
 
 // How far above the ground the sheet lies, and its seams above it (m).
 const LIFT = 0.03;
@@ -62,13 +62,13 @@ function sheetMaterial( colour, seam = false ) {
 
 // designs: entry -> its design in the terrain (earthworks.js), whose bounds, rim and frame say
 // where to look; refresh( entry ) brings its P panel's readouts up to date once its sheet's made. Returns { root, shown, sheetOf( entry ) }: sheetOf gives what was last drawn for
-// it ({ area, edge, seams, weights } in m and a count), or null.
+// it ({ area in m², edge and seams in m, weights and rolls counted }), or null.
 export function setUpPoly( { scene, terrain, models, layers, designs, onUpdate, refresh, kinds: { pile, pit } } ) {
 
 	const root = new Group();
 	root.name = 'poly sheeting';
 	scene.add( root );
-	const shown = new Map(); // entry -> { group, sheet }
+	const shown = new Map(); // entry -> { group, bounds, sheet }
 	const dirty = new Set();
 	let drawn = true;
 	let untouched = false;
@@ -336,14 +336,12 @@ export function setUpPoly( { scene, terrain, models, layers, designs, onUpdate, 
 
 		}
 
-		const spacing = seamSpacing( params.polyRoll );
+		const layout = stripLayout( s0 - CELL, s1 + CELL, params.polyRoll );
 		const lap = POLY.lap;
-		const rolls = Math.max( 1, Math.ceil( ( s1 - s0 + 2 * CELL - lap ) / spacing - 1e-9 ) );
-		const start = ( s0 + s1 ) / 2 - ( rolls * spacing + lap ) / 2;
 		const seams = [];
-		for ( let k = 1; k < rolls; k ++ ) {
+		for ( let k = 1; k < layout.count; k ++ ) {
 
-			const s = start + k * spacing + lap / 2;
+			const s = layout.start + k * layout.spacing + lap / 2;
 			let run = [];
 			for ( let t = t0 - CELL; t <= t1 + CELL; t += SEAM_STEP ) {
 
@@ -422,7 +420,12 @@ export function setUpPoly( { scene, terrain, models, layers, designs, onUpdate, 
 
 		const edge = edges.reduce( ( sum, loop ) => sum + lineLength( loop ), 0 );
 		const seamLength = seamLines.reduce( ( sum, run ) => sum + lineLength( run, false ), 0 );
-		return { group, sheet: { area: drape.area, edge, seams: seamLength, weights: places.length } };
+		// The rolls: each strip's pieces as laid over the ground, cut from them.
+		const strips = stripPieces( { covered: field, heightAt, dir, layout, t0: t0 - CELL, t1: t1 + CELL, roll: params.polyRoll } );
+		const { rolls } = rollsForStrips( strips, params.polyRoll );
+		// The ground it lies over (the grid's), for when that changes.
+		const bounds = { minX: nodes.x[ 0 ], maxX: nodes.x[ nodes.count - 1 ], minZ: nodes.z[ 0 ], maxZ: nodes.z[ nodes.count - 1 ] };
+		return { group, bounds, sheet: { area: drape.area, edge, seams: seamLength, weights: places.length, rolls } };
 
 	}
 
@@ -464,12 +467,17 @@ export function setUpPoly( { scene, terrain, models, layers, designs, onUpdate, 
 	const markAll = () => models.entries.forEach( mark );
 	models.addEventListener( 'hide', markAll );
 	models.addEventListener( 'visibility', markAll );
-	// The ground under a sheet changed: a pour, a dig, another pile on it, a flatten area.
-	terrain.addEventListener( 'change', ( { designs: changed } ) => {
+	// The ground under a sheet changed: its own pile poured or pit dug, or another pile, a flatten
+	// area or a dig on the ground it lies over (only those: dragging something across the site
+	// doesn't make every sheet again).
+	terrain.addEventListener( 'change', ( { designs: changed, areas = [] } ) => {
 
 		for ( const key of changed ) if ( shown.has( key ) || designs.has( key ) ) mark( key );
-		// A pile poured on or beside another changes the ground under its sheet too.
-		for ( const entry of shown.keys() ) dirty.add( entry );
+		for ( const [ entry, { bounds } ] of shown ) {
+
+			if ( areas.some( a => a.minX <= bounds.maxX && a.maxX >= bounds.minX && a.minZ <= bounds.maxZ && a.maxZ >= bounds.minZ ) ) dirty.add( entry );
+
+		}
 
 	} );
 	terrain.addEventListener( 'zones', markAll );

@@ -397,16 +397,28 @@ How the numbers are worked out (`src/poly-sheet.js`):
   more than its footprint) plus the skirt. In a pit, the floor's area, each lined face's area times
   its slope (√(1 + s²) for a slope of s : 1, (rise + bench) / rise for steps, 1 for a vertical face),
   and the anchor strip (the top of the lined faces times 1 m).
-- **The rolls**: rolls laid side by side lap the last by 0.3 m (12 in, as in Washington State
-  Department of Ecology BMP C123, Plastic Covering), so each covers its width less the lap:
-  rolls = ⌈ area × width / (width − 0.3) / (width × length) ⌉. A 20 × 100 ft roll is
-  6.096 × 30.48 m = 185.8 m².
+- **The rolls**: counted from the strips laid, not the area alone. Rolls are laid side by side in
+  strips, each lapping the last by 0.3 m (12 in, as in Washington State Department of Ecology BMP
+  C123, Plastic Covering), along a ridge's length, east-west across a cone, along a pit's longer
+  way. Each strip is as long as the sheet runs over the ground under it, up and down its slopes; a
+  strip with a gap in it (a floor not lined between two lined walls) is cut in pieces. A piece
+  longer than a roll (100 ft, 30.48 m) is joined end to end, lapped 0.3 m. The pieces are then cut
+  from rolls, longest first, each from the first roll with that much left; what's left of a roll
+  takes a shorter piece if one fits, or is waste. So two 22 m strips take two rolls (the 8.5 m
+  left of each can't make the other), though their area would fit in one. A 50 m³ gravel cone is
+  two strips about 11 m long: one roll. An 800 m³ cone (430 m²) is four strips about 20 m long:
+  four rolls, where the area with its side laps says three. While a pit's lining isn't drawn
+  (hidden), its strips aren't known, and the rolls come from its area: ⌈ area × width /
+  (width − 0.3) × 1.15 / (width × length) ⌉, 15% for end laps and waste, said in the readout
+  (*3 rolls (20 × 100 ft, with 15% for waste)*). A 20 × 100 ft roll is 6.096 × 30.48 m = 185.8 m².
 - **The weights**: the edge's length and the seams' length over their spacing.
 
 The P panel says, for example, *Poly: 75 m² of 6 mil poly, 1 roll (20 × 100 ft), 21 sandbags* for
 a 50 m³ gravel cone, and for a 10 × 10 × 2 m pit by its floor, sloped 1 : 1 and lined floor and
-walls, *floor 100 m², walls 136 m², anchor 56 m²: 292 m² of 6 mil poly, 2 rolls (20 × 100 ft)* and
-the sandbags along the anchor strip and the seams.
+walls, *floor 100 m², walls 136 m², anchor 56 m²: 292 m² of 6 mil poly, 3 rolls (20 × 100 ft), 48
+sandbags*: three strips across it, each about 18 m long down one face, over the floor and up the
+other, so each takes a roll (its area alone would say two), and the sandbags along the anchor strip
+and the seams.
 
 Saving: the poly settings are saved only while poly is on, and only those you've changed from the
 defaults (a covered pile saves `poly: true`; a lined pit `poly: 'floor' | 'walls' | 'both'`; then

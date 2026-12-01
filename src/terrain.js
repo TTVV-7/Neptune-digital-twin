@@ -1121,7 +1121,10 @@ export class Terrain extends EventDispatcher {
 		}
 
 		this.updateStandIn();
-		this.dispatchEvent( { type: 'change', designs: changed, chunks: list.length, graded } );
+		// (areas: the ground each changed chunk covers, { minX, maxX, minZ, maxZ }, for listeners that
+		// only care about their own patch of it.)
+		const areas = list.map( chunk => ( { minX: chunk.cx * CHUNK_SIZE, maxX: ( chunk.cx + 1 ) * CHUNK_SIZE, minZ: chunk.cz * CHUNK_SIZE, maxZ: ( chunk.cz + 1 ) * CHUNK_SIZE } ) );
+		this.dispatchEvent( { type: 'change', designs: changed, chunks: list.length, areas, graded } );
 
 	}
 
