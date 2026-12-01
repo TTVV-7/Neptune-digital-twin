@@ -137,6 +137,9 @@ export class WalkController {
 		this.locked = false;
 		// Off while driving: the controller then ignores keys and leaves the camera alone.
 		this.enabled = true;
+		// Plan view (plan-view.js), while it's on: it has the keys and the camera then, and there's no
+		// walking, flying or looking round.
+		this.plan = null;
 		// The mesh the player is standing on, and whether to check for being buried next step.
 		this.standingOn = null;
 		this.checkBuried = false;
@@ -194,6 +197,7 @@ export class WalkController {
 			// Space would otherwise press whichever panel button or checkbox has focus.
 			if ( e.code === 'Space' ) e.preventDefault();
 			this.keys.add( e.code );
+			if ( this.plan ) return;
 			if ( e.code === 'KeyF' && ! e.repeat ) this.toggleMode();
 			if ( e.code === 'KeyG' && ! e.repeat ) this.setGhost( ! this.ghost );
 			if ( e.code === 'KeyT' && ! e.repeat ) this.setAutoTurn( ! this.autoTurn );
@@ -232,7 +236,7 @@ export class WalkController {
 
 			// The right button let go while another was held sends no pointerup of its own.
 			if ( this.dragLooking && ( e.buttons & 2 ) === 0 ) this.dragLooking = false;
-			if ( ! this.locked && ! this.dragLooking ) return;
+			if ( ( ! this.locked && ! this.dragLooking ) || this.plan ) return;
 			const moved = Math.abs( e.movementX ) + Math.abs( e.movementY );
 			this.lookActivity += moved;
 			// Looking round takes the view back from a turn along a wall.
@@ -246,7 +250,7 @@ export class WalkController {
 
 			// Hand the keyboard back to the scene after using the panel.
 			document.activeElement?.blur?.();
-			if ( this.enabled && this.canLockPointer( e ) ) domElement.requestPointerLock();
+			if ( this.enabled && this.canLockPointer( e ) && ! this.plan ) domElement.requestPointerLock();
 
 		};
 		// Holding the right mouse button looks around without capturing the mouse.
@@ -288,8 +292,10 @@ export class WalkController {
 
 	}
 
+	// Moving the camera somewhere (a preset view, out of a vehicle) leaves plan view first.
 	setPose( position, heading, pitch ) {
 
+		this.plan?.exit();
 		this.camera.position.copy( position );
 		this.yaw = headingToYaw( heading );
 		this.pitch = pitch * MathUtils.DEG2RAD;
@@ -355,6 +361,7 @@ export class WalkController {
 
 	update( dt ) {
 
+		if ( this.plan ) return this.plan.update( dt, this.keys );
 		const pos = this.camera.position;
 		if ( this.lastDt > 0 ) this.velocity.subVectors( pos, this.lastPosition ).divideScalar( this.lastDt );
 		this.lastPosition.copy( pos );

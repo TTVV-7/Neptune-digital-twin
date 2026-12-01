@@ -1,4 +1,4 @@
-import { Vector4 } from 'three';
+import { DataTexture, FloatType, NearestFilter, RGBAFormat, Vector4 } from 'three';
 import { CELL } from './terrain.js';
 
 // Straight walls behind shoring. The terrain is a grid of heights 0.5 m apart, so it draws a
@@ -32,9 +32,20 @@ export const CORNER_REACH = BAND + CELL;
 // shader too).
 const FAR = 1e9;
 
+// A pit drawn by its points has any number of edges, so its walls are given in a texture rather
+// than as four sides: a row of shapes ({ x, z, r² beyond which nothing is moved, rim }), a row of
+// where each shape's points start in the third row, how many it has and which way round they go,
+// and a row of points (world x and z, how far behind the edge from it the shoring's back is, and 1
+// if that edge is vertical plus 2 if it's shored). Up to 16 shaped pits at once, 256 points in all;
+// any more keep the steep face.
+const MAX_SHAPES = 16;
+const MAX_CORNERS = 256;
+
 const GLSL = /* glsl */`
 uniform vec4 twinShore[ ${ MAX_PITS * PER_PIT } ];
 uniform int twinShoreCount;
+uniform sampler2D twinShoreShapes;
+uniform int twinShoreShapeCount;
 
 float twinShoreEase( float x ) {
 
@@ -117,6 +128,99 @@ bool twinShoreNode( inout vec3 p ) {
 	return true;
 
 }
+
+// The same for a pit drawn by its points: a node within the band of a shored edge's line, along it
+// (or round its ends as far as the band), goes onto the back of that edge's shoring, or of the two
+// edges' at a corner, down to the dug depth inside the pit or up to the rim outside it. Inside, as
+// for a rectangle, the depth there eased across the nearest vertical edge gives the depth back,
+// which is eased again across the vertical edges that aren't shored here.
+bool twinShoreShape( inout vec3 p ) {
+
+	for ( int i = 0; i < ${ MAX_SHAPES }; i ++ ) {
+
+		if ( i >= twinShoreShapeCount ) break;
+		vec4 head = texelFetch( twinShoreShapes, ivec2( i, 0 ), 0 );
+		vec2 d = p.xz - head.xy;
+		if ( dot( d, d ) > head.z ) continue;
+		vec4 span = texelFetch( twinShoreShapes, ivec2( i, 1 ), 0 );
+		int first = int( span.x );
+		int count = int( span.y );
+		bool inside = false;
+		float vertical = 1.0e9;
+		float open = 1.0e9;
+		// The nearest shored edges' lines within the band: their points, directions and backs.
+		int found = 0;
+		vec2 a1 = vec2( 0.0 ), n1 = vec2( 0.0 ), a2 = vec2( 0.0 ), n2 = vec2( 0.0 );
+		float near = 1.0e9;
+		for ( int k = 0; k < ${ MAX_CORNERS }; k ++ ) {
+
+			if ( k >= count ) break;
+			vec4 a = texelFetch( twinShoreShapes, ivec2( first + k, 2 ), 0 );
+			vec4 b = texelFetch( twinShoreShapes, ivec2( first + ( k + 1 == count ? 0 : k + 1 ), 2 ), 0 );
+			vec2 ab = b.xy - a.xy;
+			float len = length( ab );
+			vec2 dir = ab / max( len, 1.0e-6 );
+			float along = dot( p.xz - a.xy, dir );
+			float dist = length( p.xz - a.xy - dir * clamp( along, 0.0, len ) );
+			if ( ( b.y > p.z ) != ( a.y > p.z ) && p.x < ( a.x - b.x ) * ( p.z - b.y ) / ( a.y - b.y ) + b.x ) inside = ! inside;
+			float flags = a.w;
+			bool shored = flags >= 2.0;
+			bool upright = mod( flags, 2.0 ) >= 1.0;
+			vec2 inward = span.z * vec2( - dir.y, dir.x );
+			float line = dot( p.xz - a.xy, inward );
+			bool snaps = shored && abs( line ) < ${ BAND.toFixed( 3 ) } && along > - ${ CORNER_REACH.toFixed( 3 ) } && along < len + ${ CORNER_REACH.toFixed( 3 ) };
+			if ( shored && abs( line ) < ${ ( BAND + CELL ).toFixed( 3 ) } && along > - ${ CORNER_REACH.toFixed( 3 ) } && along < len + ${ CORNER_REACH.toFixed( 3 ) } ) near = min( near, abs( line ) );
+			if ( upright ) vertical = min( vertical, dist );
+			if ( snaps ) {
+
+				// Onto the line the shoring's back is on, behind the edge.
+				vec2 at = a.xy - inward * a.z;
+				if ( found == 0 ) {
+
+					a1 = at;
+					n1 = inward;
+
+				} else {
+
+					a2 = at;
+					n2 = inward;
+
+				}
+
+				found = min( found + 1, 2 );
+
+			} else if ( upright ) open = min( open, dist );
+
+		}
+
+		if ( near > 1.0e8 ) continue;
+		if ( found == 0 ) return true;
+		float rim = head.w;
+		if ( inside ) {
+
+			float dug = ( rim - p.y ) / twinShoreEase( vertical );
+			p.y = rim - dug * twinShoreEase( open > 1.0e8 ? 1.0e9 : open );
+
+		} else p.y = max( p.y, rim );
+
+		if ( found == 1 ) p.xz -= n1 * dot( p.xz - a1, n1 );
+		else {
+
+			// Where the two lines meet.
+			vec2 t1 = vec2( n1.y, - n1.x );
+			float facing = dot( t1, n2 );
+			if ( abs( facing ) > 1.0e-6 ) p.xz = a1 + t1 * ( dot( a2 - a1, n2 ) / facing );
+			else p.xz -= n1 * dot( p.xz - a1, n1 );
+
+		}
+
+		return true;
+
+	}
+
+	return false;
+
+}
 `;
 
 // Chains onto the terrain's surface material, as hideUnderEarthworks (terrain.js) does onto
@@ -128,9 +232,14 @@ bool twinShoreNode( inout vec3 p ) {
 export function shoreTheGround( terrain ) {
 
 	const material = terrain.material;
+	const shapes = new DataTexture( new Float32Array( MAX_CORNERS * 3 * 4 ), MAX_CORNERS, 3, RGBAFormat, FloatType );
+	shapes.magFilter = shapes.minFilter = NearestFilter;
+	shapes.needsUpdate = true;
 	const uniforms = {
 		twinShore: { value: Array.from( { length: MAX_PITS * PER_PIT }, () => new Vector4() ) },
 		twinShoreCount: { value: 0 },
+		twinShoreShapes: { value: shapes },
+		twinShoreShapeCount: { value: 0 },
 	};
 	const previous = material.onBeforeCompile;
 	material.onBeforeCompile = ( shader, renderer ) => {
@@ -145,7 +254,7 @@ export function shoreTheGround( terrain ) {
 				'#include <beginnormal_vertex>',
 				'vec3 twinShoreFrom = ( modelMatrix * vec4( position, 1.0 ) ).xyz;',
 				'vec3 twinShoreTo = twinShoreFrom;',
-				'if ( twinShoreNode( twinShoreTo ) ) objectNormal = vec3( 0.0, 1.0, 0.0 );',
+				'if ( twinShoreNode( twinShoreTo ) || twinShoreShape( twinShoreTo ) ) objectNormal = vec3( 0.0, 1.0, 0.0 );',
 			].join( '\n' ) )
 			.replace( '#include <begin_vertex>', '#include <begin_vertex>\ntransformed += twinShoreTo - twinShoreFrom;' );
 
@@ -156,6 +265,41 @@ export function shoreTheGround( terrain ) {
 
 	return {
 		uniforms,
+		// Shaped pits (shapes: [ { rim, points: [ [ x, z ] ] in the world, edges: [ { back, vertical,
+		// shored } ] for the edge from each point } ]), in the texture.
+		setShapes( list ) {
+
+			const data = shapes.image.data;
+			data.fill( 0 );
+			let first = 0;
+			let count = 0;
+			for ( const { rim, points, edges } of list ) {
+
+				if ( count === MAX_SHAPES || first + points.length > MAX_CORNERS ) break;
+				// The middle, and how far from it a node can be moved: past the furthest point by the band.
+				const xs = points.map( p => p[ 0 ] ), zs = points.map( p => p[ 1 ] );
+				const middle = [ ( Math.min( ...xs ) + Math.max( ...xs ) ) / 2, ( Math.min( ...zs ) + Math.max( ...zs ) ) / 2 ];
+				const reach = Math.max( ...points.map( p => Math.hypot( p[ 0 ] - middle[ 0 ], p[ 1 ] - middle[ 1 ] ) ) ) + CORNER_REACH + 1;
+				// Anticlockwise in x and z, the inside is to the left of each edge: (-dz, dx).
+				let twice = 0;
+				points.forEach( ( p, k ) => {
+
+					const q = points[ ( k + 1 ) % points.length ];
+					twice += p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ];
+
+				} );
+				data.set( [ ...middle, reach * reach, rim ], count * 4 );
+				data.set( [ first, points.length, twice > 0 ? 1 : - 1, 0 ], ( MAX_CORNERS + count ) * 4 );
+				points.forEach( ( p, k ) => data.set( [ p[ 0 ], p[ 1 ], edges[ k ].back, ( edges[ k ].vertical ? 1 : 0 ) + ( edges[ k ].shored ? 2 : 0 ) ], ( 2 * MAX_CORNERS + first + k ) * 4 ) );
+				first += points.length;
+				count ++;
+
+			}
+
+			shapes.needsUpdate = true;
+			uniforms.twinShoreShapeCount.value = count;
+
+		},
 		set( pits ) {
 
 			const values = uniforms.twinShore.value;

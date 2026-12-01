@@ -178,6 +178,43 @@ between opposite walls), so they're for the whole pit.
 - The pile counts in the summary are what's drawn, corner piles counted once; the section card's
   quantities use the same counts.
 
+## Shaped pits
+
+A pit drawn by its points can be shored all round with one system, or edge by edge (see *Shoring a
+shaped pit* in [earthworks.md](earthworks.md) for the P panel). Each edge is a side, built and
+drawn as a rectangle's is; what changes is what happens at the corners, and where a system can't
+follow the shape the checks say so plainly and nothing is drawn as if it could. The rules for that
+are tool defaults, from suppliers' details and common practice, not a design:
+
+| Where | Rule (tool default) | Based on |
+| --- | --- | --- |
+| Sheet pile corner | a standard 90° corner pile within ±5° of a right-angle turn (inside or outside), else fabricated to the angle; under 5° of turn, none | suppliers' corner and junction sections; interlocks swing about 5° |
+| Soldier pile corner | one pile, shared by both walls' lagging | |
+| Secant or contiguous corner | drilled round, any angle, one capping beam | |
+| Slide rail corner | standard post 85° to 95°; adjustable 95° to 175°; a line post for a kink of 5° or less; sharper than 85°, or an inside corner, no post and flagged | common catalogues |
+| Slide rail edge | at least about 2 m (the shortest panel), else no panels, flagged | common catalogues |
+| Trench boxes | between edges facing within 10°, no more than 4.5 m between panels (spreaders), at least 2.4 m (8 ft) of overlap; an edge with none facing it is left unshored and flagged; corners, ends and bare stretches flagged | box-run.js; WorkSafeBC 20.81(2) |
+| Sharpest corner | 45° inside: no corner pile, corner post or waler mitre sharper; flagged | |
+| Shortest wall | two sheets (1.2 m) or a soldier pile bay (0.6 m): flagged | |
+| Struts | between walls facing within 10°, overlapping 2 m or more, under 20 m apart; a pair crossing struts already placed is left out | NAVFAC DM 7.02 Table 5 (20 m) |
+| Corner braces | across corners under 150°, in pits at least 6 m across, legs a quarter of the shorter edge, 3.5 m at most | as a rectangle's |
+| Rakers | on walls with no strut, clear of the corner braces and of the next wall's kicker blocks at the corner; where there's no room, or kicker blocks meet or land on a king post, flagged | |
+| An inside corner | braced (over 4 m deep, or levels chosen): no members drawn, flagged for an engineer's bracing design | walers round an inside corner push it off the wall |
+
+- **Walers** follow each wall, mitred at a corner with another wall (each flange cut to its own
+  line, so they meet on the corner's bisector) and cut square where a slope comes down beside them;
+  their length is the long point's, along the wall's face, as a mitred waler is ordered.
+- **Quantities** cover the whole outline, edge by edge, a pile two walls share counted once and
+  corner piles on their own. An edge's sheets are its length over 0.6 m less half a sheet at each
+  end with a corner pile, since the corner pile stands in for that much of the sheet there (a 20 m
+  edge between two corner piles is 32 sheets and the two corner piles, not 33). A square drawn by
+  its points has the rectangle's pile lengths, struts, corner braces and waler metres, and its
+  sheets within one an edge (the rectangle's are counted without corner piles).
+- **The ground** is straightened behind each shored edge as for a rectangle (below), from a texture
+  of the shaped pits' points: up to 16 shaped pits and 256 points at once.
+- **Dig stages** go as a rectangle's, except that with rakers a shaped pit is dug flat to each
+  stage's depth: no berm is drawn in front of them.
+
 ## Support levels
 
 Walls deeper than about 4 m are held up at levels down the wall. **Suggested** picks none (a
@@ -323,7 +360,9 @@ like any other piece:
   moved, and a wall beside one is straightened only as far as that side's top edge, the face of the
   slope running on up to the wall. While a berm is left for rakers, the walls are straightened
   between the floor's corners. Up to 32 shored pits are drawn this way at once; more keep the steep
-  face.
+  face. A shaped pit's edges are given in a texture instead (up to 16 pits, 256 points): a node near
+  a shored edge's line goes onto the back of its shoring, at a corner where the two edges' backs
+  meet.
 - Only the drawing changes: the volumes are the pit's (W x L x depth for a shored pit, whatever
   the shoring), and walking and clicking still use the steep face.
 - Shoring isn't solid: you walk and drive through it, and clicking it selects the pit.

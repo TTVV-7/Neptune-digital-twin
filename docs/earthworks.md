@@ -136,10 +136,13 @@ them is refused. **Rectangle** goes back to width and length.
 
 - **What the points outline** is set by the pit's *outline* setting: the top of the cut, or the
   floor. Points are saved in metres from the middle of the pit, as if it faced north.
-- **Cut methods.** A shaped pit can be *sloped* (a slope of 0 is a vertical cut) or *stepped*, with
-  one setting all the way round. Shoring (walls, struts, rakers, tiebacks, trench systems) and the
-  per-side settings are for rectangles only. Switching a shored pit to points makes it a vertical
-  cut and the panel says *Shoring is drawn for rectangles only.*
+- **Cut methods.** A shaped pit can be *sloped* (a slope of 0 is a vertical cut), *stepped* or
+  *shored* all the way round, or cut *per side*: each edge its own way (see *Shoring a shaped pit*
+  below). Switching shape keeps the method: a shored rectangle is shored by points, and a rectangle
+  cut per side gives its four edges its sides' ways (its back, right, front and left: the points
+  start at the back left corner). Back to a rectangle, four edges give the four sides back; any
+  other number gives every side the first edge's way. Slide rail or a trench box on an edge becomes
+  sheet piles on a rectangle's side, which a trench system can't line on its own.
 - **How the cut follows the outline.** The sides come in at the cut's slope measured from the drawn
   outline. Outside corners are rounded, so a square drawn by its floor digs about 2% less than the
   rectangle's mitred corners. Inside corners round too when the points are the top; drawn by the
@@ -154,7 +157,7 @@ them is refused. **Rectangle** goes back to width and length.
   arms 3.2 m wide is a 3.2 m trench even though it is wider where the arms meet. Its ends and
   corners don't count, and a narrow run a tenth or more of the length makes it a trench (a dumbbell
   is read by its neck). A square or round pit is read by its full width. With no floor, the top is
-  read the same way. A too-steep cut says to slope or bench it (no shoring for shaped pits).
+  read the same way. A too-steep cut says to slope, bench or shore it.
 - **Nearby.** What's placed in the cut, the spoil set-back and the adjacent band is found against
   the shape's own outlines, so an item in an L's notch is not in the cut. The note that the ground
   rises or falls steeply beside the pit is given for rectangles only, not for shaped pits.
@@ -165,6 +168,111 @@ them is refused. **Rectangle** goes back to width and length.
   point.
 - **While you drag.** The label shows points, length round, area and depth, but not the volume. The
   ground is dug when you let go.
+
+#### Shoring a shaped pit
+
+Set **sides** to *shored* and pick a **system** (every one but hydraulic shores, which are a rail
+pair across a trench; a saved shaped pit given them is drawn with trench boxes, keeps hydraulic
+shores in what's saved, and the checks say *trench boxes are drawn instead*), or to *per side*: the points
+table then has a row under each point choosing how the edge from it (E1 from point 1 to point 2...)
+is cut: sloped, stepped, any wall, slide rail or a trench box. A point added mid-edge keeps the
+edge's way for both halves; a point taken out joins its two edges, keeping the one before's way.
+Edges are saved only for a pit cut per side.
+
+- **Walls** line their edges whatever the shape, down to the embedment and up to their stick-up,
+  as a rectangle's sides. Where two walls of a system meet there's a corner piece:
+  - **sheet piles**: a corner pile, a standard section for a right-angle turn (within 5°, inside or
+    outside the pit: the same section serves both), otherwise fabricated (welded) to the angle; a
+    turn under 5° needs none, the interlocks take it;
+  - **soldier piles**: one pile at the corner, shared by the two walls' lagging;
+  - **secant and contiguous piles**: drilled round the corner, any angle, under one capping beam.
+  - Two different systems meet as a rectangle's do: no corner piece.
+- **Slide rail** turns corners at posts: a standard corner post for 85° to 95°, an adjustable one
+  for 95° to 175°, a line post for a kink of 5° or less. A corner sharper than 85°, or an inside
+  corner (over 185°), gets no post and is flagged; so is an edge under about 2 m, which gets no
+  panels.
+- **Trench boxes** are two panels spread apart, so they go between edges that face each other
+  (within 10°) no more than the spreaders reach (4.5 m between panels), along where they overlap,
+  stacked for the depth. An edge with nothing facing it is left unshored and flagged; the corners,
+  and the ends across a run, are flagged open (end plates or sheet piles there); stretches past the
+  boxes (an L's corner) are flagged bare.
+- **Walers** run along every wall at each level, mitred where two walls meet (each flange cut to
+  its own line, so they meet on the corner's bisector), cut square where a slope or benches come
+  down beside them. Their length is the long point's, along the wall's face, as a mitred waler is
+  ordered.
+- **Bracing**, when the pit is over 4 m deep (or as chosen):
+  - **A convex shape** (no inside corner): struts across between walls that face each other (within
+    10°), overlap by 2 m or more and are under 20 m apart, square off one of them, with king posts
+    past 12 m; a pair whose struts would cross ones already placed is left out (a square's second
+    pair, held by the corner braces). Corner braces across corners under 150°, in a pit at least
+    6 m across. Rakers on the walls with nothing to strut against, kept clear of the corner braces
+    and of the rakers off the wall beside them; where their kicker blocks meet across a small pit
+    or land on a king post, it's flagged. A wall with no room for rakers at all gets none, and its
+    bracing is said to be to an engineer's design (in the summary, the support levels and the
+    checks), not rakers; when no wall has room, the whole pit is. Its walers and corner braces are
+    still drawn. A wall with no wall opposite is held without rakers when both walls beside it are
+    strutted and both its corners are braced, as a rectangle's end wall is. Tiebacks when chosen.
+  - **A shape with an inside corner**: nothing is drawn, and it's flagged: *walers, struts or
+    rakers for this shape need an engineer's bracing design*. Walers pushed round an inside corner
+    push the corner off the wall; that's a design, not a rule of thumb.
+  - A cantilever (4 m deep or less, or *none*) is fine for any shape.
+- **Too sharp or too short.** A corner under 45° gets no corner piece (no corner pile or waler
+  mitre is made that sharp), and an edge under two sheets (1.2 m) or a soldier pile bay (0.6 m) is
+  flagged: the wall's still drawn, as its geometry is real, but the detail isn't faked.
+- **Quantities** cover the whole outline: sheets and piles edge by edge, a pile two walls share at
+  a corner counted once, corner piles on their own (standard and fabricated), walers, struts,
+  braces, rakers and tiebacks, slide rail panels and posts, and trench boxes. The shoring readout
+  names the edges: *98 sheets on every edge*, *E1 and E3: soldier piles*.
+- **The cut** behind a wall or trench system is vertical. Cut per side, each edge's cut comes in
+  from its own line: inside the points the cut is the shallowest any edge makes it, outside them
+  the nearest edge's, and a wall beside a slope runs on along its line into the slope's wing, as a
+  rectangle's does. The top and floor are traced from that. Cut per side, a pit isn't compared with
+  the other ways to dig it (its floor isn't one offset from its points).
+- **Dig stages** go as a rectangle's: walls in, each level after its lift. With rakers, a shaped pit
+  is dug flat to each stage's depth: no berm is drawn in front of them (leave one on site).
+- **Section.** Where the cut crosses a wall or trench system it's drawn there as a rectangle's side
+  is: the wall from its toe to its stick-up, its walers, and the struts and rakers it cuts through,
+  its thicknesses along the cut those of the edge over the cosine of the angle between them. A cut
+  within 20° of running along an edge shows its face only, with a note. The quantity rows list the
+  walls by edge (E1, E2...).
+- **The ground behind it** is drawn straight up behind each shored edge, as for a rectangle
+  (`src/shoring-ground.js`), for up to 16 shaped pits and 256 points at once.
+
+#### Dimensions
+
+A shaped pit (or flatten area, see [build.md](build.md#flatten-areas-any-shape-by-its-points)) can
+be set out by the numbers, as in AutoCAD. Everything here is in metres, and east and north are
+measured from the site point, as markups and Claude's `view_site` give them.
+
+- **Edge lengths on the drawing.** While it's selected, each edge has its length written beside it,
+  outside the outline and along the edge, never upside down: `E3 7.25 m`. Edge 1 runs from point 1
+  to point 2, and so on round, the last edge back to point 1: the same numbers as the table. They
+  keep their size on screen, in 3D and in [plan view](#in-plan-view) alike. A label is left out
+  where its edge is under 40 px on screen or it would sit on another, and they hide while a handle
+  is dragged (the label by the pointer says what the shape comes to).
+- **Typing a length.** Click a label: it becomes a box with the length in it, selected. Type the
+  length and press **Enter** (**Esc** leaves it). Edge *i*'s end point (point *i* + 1) moves along
+  the edge, nearer or further from point *i*; every other point stays exactly where it is on the
+  ground. That is how a dimension is changed on a drawing: the start of the edge and its direction
+  are kept, only its end moves.
+- **A corner's angle, east and north.** Click a point to pick it (as for Delete). A small box beside
+  it gives the angle inside the outline there (90° at a square corner, 270° at an L's inside
+  corner) and its exact east and north. Type a new angle and the next point turns about this one,
+  keeping the length of the edge between them; only that next point moves. Type an east or north
+  and the point moves there.
+- **The points table.** The P panel's *Size* section has a **points** table, a row for each point:
+  its number, east, north, the length of the edge from it to the next, and its angle. Each value
+  can be typed over (**Enter**, or leaving the cell, sets it; **Esc** puts it back). **+** on a row
+  adds a point halfway along that edge; **×** takes the point out (greyed out with only 3 left).
+- **What's refused.** A value that would make the edges cross ("The edges would cross"), an edge
+  under 1 cm ("Too short: at least 0.01 m"), fewer than 3 points or more than 50, an angle outside
+  1° to 359° (or one that would turn a triangle inside out), or a point over 1 km from the site
+  point is not taken. The box (or cell) is outlined red with the reason by it, and nothing changes.
+- **Undo.** Each change is one step: **Ctrl+Z** puts the points back exactly.
+- **Live figures.** The floor and top of the cut (area, length round), the cut, loose volume and
+  truck loads all follow each change, as for a drag.
+- The pit's middle stays the middle of the box round its points, so it still turns about its middle;
+  the points are saved in metres from it as before (`src/polygon-edit.js`).
 
 ### Section, quantities and checks
 
@@ -255,6 +363,72 @@ about 3.0 m high and 8 m across, weighing 80 t.
 A pile sits on whatever is under it: uneven ground, the floor of a pit, or another pile. A cone
 always holds the volume you gave it, so poured into a pit it rises less above the rim. Piles are
 solid: you can walk and drive over them, and things you place snap onto them.
+
+## Poly sheeting
+
+6 mil (0.15 mm) polyethylene, the plastic sheeting used to keep rain off a pile or to line a hole.
+It's a planning aid: how much to order and roughly how it's laid. Check the laps and the weights'
+spacing against the supplier's install guide and the site's erosion and sediment control plan.
+
+**On a stockpile**: tick **Poly cover (6 mil)** in the P panel's **Poly** section. The sheet is
+draped over the pile as it was poured (on uneven ground, in a pit or on another pile it follows the
+pile, not a perfect cone), with a 0.5 m skirt on the ground round its toe. Its seams, where one roll
+laps the next, are drawn as darker strips: along a ridge's length, east-west across a cone. Sandbags
+(or tires) sit along the skirt's edge and along the seams. Pour the pile again, move it or change its
+size and the sheet follows; hide stockpiles in the Show panel and it hides with them (or hide just the
+sheeting with its own **Poly sheeting** row).
+
+**In an excavation**: choose **Poly lining (6 mil)**: *none*, *the floor*, *the walls* or *floor and
+walls*.
+- *the floor* lines the floor (where the pit is within 5 cm of its full depth);
+- *the walls* lines the faces, sloped, stepped or vertical, and an anchor strip 1 m wide on the
+  ground past the top of the cut, weighted along its outer edge;
+- *floor and walls* lines all of it.
+A shored face (sheet piles, a trench box, slide rails, soldier piles) isn't lined: the shoring holds
+it. The readout says how much was left out. Shaped pits are lined the same way, edge by edge.
+
+Both have the same choices:
+- **poly colour**: *white* (the default), *clear* or *black*;
+- **held down with**: *sandbags* (the default) every 1.5 m along the edges and every 3 m along the
+  seams, or *tires* every 2 m along the edges and every 4 m along the seams (tool defaults);
+- **rolls**: 10, 20 (the default), 24, 32 or 40 ft wide, 100 ft long.
+
+How the numbers are worked out (`src/poly-sheet.js`):
+- **The area**: on a pile, the draped sheet's own area (its triangles summed, so a steep pile has
+  more than its footprint) plus the skirt. In a pit, the floor's area, each lined face's area times
+  its slope (√(1 + s²) for a slope of s : 1, (rise + bench) / rise for steps, 1 for a vertical face),
+  and the anchor strip (the top of the lined faces times 1 m).
+- **The rolls**: counted from the strips laid, not the area alone. Rolls are laid side by side in
+  strips, each lapping the last by 0.3 m (12 in, as in Washington State Department of Ecology BMP
+  C123, Plastic Covering), along a ridge's length, east-west across a cone, along a pit's longer
+  way. Each strip is as long as the sheet runs over the ground under it, up and down its slopes; a
+  strip with a gap in it (a floor not lined between two lined walls) is cut in pieces. A piece
+  longer than a roll (100 ft, 30.48 m) is joined end to end, lapped 0.3 m. The pieces are then cut
+  from rolls, longest first, each from the first roll with that much left; what's left of a roll
+  takes a shorter piece if one fits, or is waste. So two 22 m strips take two rolls (the 8.5 m
+  left of each can't make the other), though their area would fit in one. A 50 m³ gravel cone is
+  two strips about 11 m long: one roll. An 800 m³ cone (430 m²) is four strips about 20 m long:
+  four rolls, where the area with its side laps says three. While a pit's lining isn't drawn
+  (hidden), its strips aren't known, and the rolls come from its area: ⌈ area × width /
+  (width − 0.3) × 1.15 / (width × length) ⌉, 15% for end laps and waste, said in the readout
+  (*3 rolls (20 × 100 ft, with 15% for waste)*). A 20 × 100 ft roll is 6.096 × 30.48 m = 185.8 m².
+- **The weights**: the edge's length and the seams' length over their spacing.
+
+The P panel says, for example, *Poly: 75 m² of 6 mil poly, 1 roll (20 × 100 ft), 21 sandbags* for
+a 50 m³ gravel cone, and for a 10 × 10 × 2 m pit by its floor, sloped 1 : 1 and lined floor and
+walls, *floor 100 m², walls 136 m², anchor 56 m²: 292 m² of 6 mil poly, 3 rolls (20 × 100 ft), 48
+sandbags*: three strips across it, each about 18 m long down one face, over the floor and up the
+other, so each takes a roll (its area alone would say two), and the sandbags along the anchor strip
+and the seams.
+
+Saving: the poly settings are saved only while poly is on, and only those you've changed from the
+defaults (a covered pile saves `poly: true`; a lined pit `poly: 'floor' | 'walls' | 'both'`; then
+`polyColour`, `polyWeights`, `polyRoll` if not white, sandbags, 20 × 100). Piles and pits without
+poly save exactly as before.
+
+From Claude (`add_stockpile`): `poly: true`, with `poly_colour`, `poly_weights` and `poly_roll`; see
+[build.md](build.md#connecting-claude). There's no excavation tool for Claude (trenches and manholes
+dig their own pits), so pits are lined in the editor.
 
 ## Trenches
 
@@ -459,6 +633,15 @@ reads 1,711.7 m³ against 1,712 m³. They are measured from the ground as Google
 flatten area, from the area's floor), so they're as good as the map: Google's mesh can be off by
 a few tenths of a metre, which over a large area adds up. Use them for planning, not for quantities
 you'll be paid on.
+
+## In plan view
+
+Plan view (**O**, see [Plan view](build.md#plan-view-top-down)) shows pits, trenches, manholes
+and piles from straight above, north up, over a metre grid labelled as Claude's `view_site` labels
+its own, with a scale bar. Everything here is drawn and edited there as in 3D: the tools, the
+handles (a shaped pit's points and pluses, the depth arrow dragged up the screen for shallower),
+the labels and the P panel. A shaped pit's edge lengths read along its edges there as on a drawing,
+and are typed in the same way ([Dimensions](#dimensions)). A pit's section with its cut-away goes back to 3D for it.
 
 ## With Google's 3D map
 

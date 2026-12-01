@@ -719,10 +719,14 @@ export function sectionDrawing( design, { along = false, at = 0, groundAt = () =
 // The section through a pit drawn by its points (sectionDrawing's, which hands it over): the box
 // round its top's sides in profile (cutSides), the design's surface sampled along the line, and a
 // top and a floor for each stretch where the line crosses the cut (an L's corner, a U's two arms);
-// with no floor (the sides meet above it) the stretch is a V. No shoring: the cut and the soil.
+// with no floor (the sides meet above it) the stretch is a V. Shored, or cut edge by edge, where the
+// line crosses a wall or a trench system's edge it's drawn there as a rectangle's side is (wallOf),
+// cut on the slant: its thicknesses along the line are the edge's over the cosine of the angle
+// between the line and the edge's square. A line within 20° of running along an edge shows its face
+// only, with a note.
 function polygonSection( design, { along, at, groundAt, heading, unit } ) {
 
-	const { geom, stage, stages, params, quantities } = design;
+	const { geom, plan, stage, stages, params, quantities } = design;
 	const D = geom.depth;
 	const { run } = geom.profile;
 	const finished = stage.index === stages.length - 1;
@@ -739,7 +743,10 @@ function polygonSection( design, { along, at, groundAt, heading, unit } ) {
 	const surface = surfaceLine( stagePieces, ground );
 	const final = finished ? surface : surfaceLine( finalPieces, ground );
 	const groundTop = Math.max( 0, ...ground.map( ( [ , y ] ) => y ) );
-	const bottom = - D - 2.5;
+	const crossings = geom.edges ? edgeCrossings( design, along, at, from, to ) : [];
+	let deepest = D;
+	if ( crossings.some( c => c.edge.method === 'wall' ) ) deepest = D + plan.toe;
+	const bottom = - deepest - 2.5;
 
 	const fills = [
 		{ kind: 'cut', points: [ ...ground, ...[ ...surface ].reverse() ] },
@@ -777,6 +784,87 @@ function polygonSection( design, { along, at, groundAt, heading, unit } ) {
 
 	const deep = dims.find( d => d.id === 'depth' );
 	if ( deep && ! finished && stage.dig < D - 1e-6 ) dim( 'dug', 'v', 0, - stage.dig, deep.at - 1.6 * unit, deep.at, `dug ${ metres( stage.dig ) }`, stage.dig );
+
+	// Walls and trench systems where the line crosses their edges, with the walers in them, and the
+	// toe and pile length once.
+	const rect = ( s0, s1, y0, y1 ) => [ [ Math.min( s0, s1 ), y0 ], [ Math.max( s0, s1 ), y0 ], [ Math.max( s0, s1 ), y1 ], [ Math.min( s0, s1 ), y1 ] ];
+	let toeShown = false;
+	crossings.forEach( ( { edge, s, dir, slant }, k ) => {
+
+		if ( ! stage.walls ) return;
+		const name = `E${ edge.n }`;
+		if ( slant === null ) {
+
+			// Along the edge: its face only.
+			label( `along-${ edge.n }`, s, 0.6 * unit, `${ name } runs along the cut: its face shown only`, 'middle', 'note' );
+			lines.push( { kind: 'level', points: [ [ s, 0 ], [ s, - stage.dig ] ], dashed: true } );
+			return;
+
+		}
+
+		const k2 = 1 / slant;
+		if ( edge.method === 'trench' ) {
+
+			const lined = edge.system === 'slide-rail' ? plan.slideRail?.edges.some( e => e.n === edge.n ) : plan.boxes.some( b => b.edges.includes( edge.n ) );
+			if ( lined ) fills.push( { kind: 'panel', points: rect( s - dir * PANEL * k2, s, - stage.dig, ABOVE ) } );
+			label( `edge-${ edge.n }`, s, ABOVE + 0.6 * unit, `${ name } · ${ sideMethodText( edge ) }${ lined ? '' : ' (not lined: see the checks)' }`, 'middle', 'side' );
+			return;
+
+		}
+
+		const system = SYSTEMS[ edge.system ];
+		const toe = - D - plan.toe;
+		const top = system.stickUp;
+		const inner = s - dir * system.inner * k2;
+		if ( edge.system === 'soldier-piles' ) {
+
+			fills.push( { kind: 'steel', points: rect( inner, s + dir * PILE_OUT * k2, toe, top ), beyond: true } );
+			fills.push( { kind: 'timber', points: rect( s - dir * LAGGING_IN * k2, s + dir * system.back * k2, - stage.dig, 0 ) } );
+
+		} else if ( edge.system === 'sheet-piles' ) fills.push( { kind: 'steel', points: rect( inner, s + dir * system.back * k2, toe, top ) } );
+		else {
+
+			const back = s + dir * system.back * k2;
+			fills.push( { kind: 'concrete', points: rect( inner, back, toe, top - CAP_DEPTH ) } );
+			fills.push( { kind: 'concrete', points: rect( inner - dir * CAP_OVER * k2, back + dir * CAP_OVER * k2, top - CAP_DEPTH, top ), cap: true } );
+
+		}
+
+		// Its walers, in once their level is.
+		for ( const m of plan.members.filter( m => m.type === 'waler' && m.side === edge.n && m.level < stage.installed ) ) {
+
+			const y = m.a[ 1 ];
+			fills.push( { kind: 'member', points: rect( inner, inner - dir * WALER_DEPTH * k2, y - WALER_DEPTH / 2, y + WALER_DEPTH / 2 ), member: 'waler', level: m.level, cut: true } );
+
+		}
+
+		const piles = plan.pileLength[ edge.system ];
+		label( `edge-${ edge.n }`, s, top + 0.6 * unit, `${ name } · ${ sideMethodText( edge ) }, ${ piles.toFixed( 1 ) } m ${ edge.system === 'sheet-piles' ? 'sheets' : 'piles' }`, 'middle', 'side', piles );
+		if ( ! toeShown ) {
+
+			const back = s + dir * Math.max( system.back, PILE_OUT ) * k2;
+			dim( 'toe', 'v', - D, toe, back + dir * 3 * unit, back, `toe ${ metres( plan.toe ) }`, plan.toe );
+			plan.levels.forEach( ( z, i ) => label( `level-${ edge.n }-${ i + 1 }`, inner - dir * ( WALER_DEPTH * k2 + 0.15 ), - z, `L${ i + 1 }`, dir > 0 ? 'end' : 'start', 'level', z ) );
+			toeShown = true;
+
+		}
+
+	} );
+
+	// Struts, rakers and braces the line cuts through, as squares where they cross it.
+	const toCut = ( [ x, y, z ] ) => along ? [ - z, x, y ] : [ x, - z, y ];
+	for ( const m of plan.members ) {
+
+		if ( ! m.b || ! [ 'strut', 'raker', 'corner' ].includes( m.type ) || ! ( m.level < stage.installed ) || ! stage.walls ) continue;
+		const [ sa, wa, ya ] = toCut( m.a );
+		const [ sb, wb, yb ] = toCut( m.b );
+		if ( Math.abs( wa - wb ) < 1e-6 || ( wa - at ) * ( wb - at ) > 0 ) continue;
+		const t = ( at - wa ) / ( wb - wa );
+		const [ sc, yc ] = [ sa + t * ( sb - sa ), ya + t * ( yb - ya ) ];
+		const size = m.type === 'raker' ? RAKER : STRUT;
+		fills.push( { kind: 'member', points: rect( sc - size / 2, sc + size / 2, yc - size / 2, yc + size / 2 ), member: m.type, level: m.level, cut: true } );
+
+	}
 	tops.forEach( ( [ a, b ], k ) => dim( numbered( 'top', k ), 'h', a, b, tier( 2 ), [ groundAtS( ground, a ), groundAtS( ground, b ) ], `top ${ metres( b - a ) }`, b - a ) );
 	floors.filter( ( [ a, b ] ) => b - a > 0.5 ).forEach( ( [ a, b ], k ) => dim( numbered( 'floor', k ), 'h', a, b, - D - 0.7 * unit, [ - D, - D ], `floor ${ metres( b - a ) }`, b - a ) );
 
@@ -814,7 +902,9 @@ function polygonSection( design, { along, at, groundAt, heading, unit } ) {
 	for ( const [ side, dir ] of [ [ left, - 1 ], [ right, 1 ] ] ) {
 
 		const { n } = side;
-		label( `side-${ n }`, dir > 0 ? to : from, tier( SIDE_TIER ), `${ sideCompass( heading, n ) } · ${ sideMethodText( side ) }`, dir > 0 ? 'end' : 'start', 'side' );
+		// Shored or cut edge by edge, each edge the line crosses says how it's cut.
+		const how = ! geom.edges ? sideMethodText( side ) : geom.mixed ? 'cut edge by edge' : sideMethodText( geom.edges[ 0 ] );
+		label( `side-${ n }`, dir > 0 ? to : from, tier( SIDE_TIER ), `${ sideCompass( heading, n ) } · ${ how }`, dir > 0 ? 'end' : 'start', 'side' );
 		if ( ! tops.length ) continue;
 		const edge = dir > 0 ? tops[ tops.length - 1 ][ 1 ] : tops[ 0 ][ 0 ];
 		dim( `spoil-${ n }`, 'h', edge, edge + dir * setback, tier( 1 ), [ groundAtS( ground, edge ), groundAtS( ground, edge + dir * setback ) ], `spoil ≥ ${ setback.toFixed( 1 ) } m`, setback );
@@ -837,14 +927,47 @@ function polygonSection( design, { along, at, groundAt, heading, unit } ) {
 
 }
 
+// Where the cut crosses a shaped pit's walls and trench systems' edges: [ { edge, s (along the
+// cut), dir (-1: the pit is beyond it, towards +s, as a rectangle's left side; 1: before it),
+// slant (how square the cut is to the edge: the cosine, or null within 20° of along it) } ].
+function edgeCrossings( design, along, at, from, to ) {
+
+	const { geom } = design;
+	const [ u0, v0 ] = cutPoint( along, at, from );
+	const [ u1, v1 ] = cutPoint( along, at, to );
+	const length = to - from;
+	const d = [ ( u1 - u0 ) / length, ( v1 - v0 ) / length ];
+	const out = [];
+	for ( const edge of geom.edges ) {
+
+		if ( edge.method !== 'wall' && edge.method !== 'trench' ) continue;
+		// Where the cut's line meets the edge's: t along the edge, s along the cut.
+		const cross = d[ 0 ] * edge.dir[ 1 ] - d[ 1 ] * edge.dir[ 0 ];
+		if ( Math.abs( cross ) < 1e-9 ) continue;
+		const [ px, py ] = [ edge.a[ 0 ] - u0, edge.a[ 1 ] - v0 ];
+		const s = from + ( px * edge.dir[ 1 ] - py * edge.dir[ 0 ] ) / cross;
+		const t = ( px * d[ 1 ] - py * d[ 0 ] ) / cross;
+		if ( t < 0 || t > edge.length ) continue;
+		const facing = d[ 0 ] * edge.inward[ 0 ] + d[ 1 ] * edge.inward[ 1 ];
+		const slant = Math.abs( facing ) < Math.cos( 70 * DEG ) ? null : Math.abs( facing );
+		out.push( { edge, s, dir: facing > 0 ? - 1 : 1, slant } );
+
+	}
+
+	return out.sort( ( a, b ) => a.s - b.s );
+
+}
+
 // Where along a cut a polygon pit is at least `level` in from its top of the cut (the distance in
 // from its points plus its offset; 0 for the top, the run for the floor): [ [ a, b ] ] in order,
 // each end found to a nanometre between samples `step` apart.
 function polygonSpans( geom, along, at, level, from, to, step ) {
 
+	// Cut edge by edge, by the design's depth: cut at all for the top, at full depth for the floor.
 	const inside = s => {
 
 		const [ u, v ] = cutPoint( along, at, s );
+		if ( geom.mixed ) return level === 0 ? depthAt( geom, u, v, geom.depth ) > 1e-9 : depthAt( geom, u, v, geom.depth ) >= geom.depth - 1e-6;
 		return polygonDistance( geom.points, u, v ) + geom.offset - level >= 0;
 
 	};
@@ -1006,11 +1129,14 @@ export function quantityRows( design, piles = design.quantities.piles ) {
 
 			const n = piles[ system ] ?? q.piles[ system ];
 			const { label } = SYSTEMS[ system ];
-			const sides = q.walls.filter( w => w.system === system ).map( w => w.side ).join( ', ' );
+			const list = q.walls.filter( w => w.system === system ).map( w => w.side );
+			const sides = list.join( ', ' );
 			const unit = system === 'sheet-piles' ? 'sheet' : 'pile';
-			rows.push( [ label, `${ count( n, unit, PLURAL[ unit ] ) }, ${ ( plan.pileLength[ system ] ?? 0 ).toFixed( 1 ) } m long (side${ sides.length > 1 ? 's' : '' } ${ sides })` ] );
+			rows.push( [ label, `${ count( n, unit, PLURAL[ unit ] ) }, ${ ( plan.pileLength[ system ] ?? 0 ).toFixed( 1 ) } m long (${ geom.edges ? 'edge' : 'side' }${ list.length > 1 ? 's' : '' } ${ sides })` ] );
 
 		}
+
+		if ( q.cornerPiles && q.cornerPiles.standard + q.cornerPiles.fabricated ) rows.push( [ 'Corner piles', `${ q.cornerPiles.standard } standard (90°)${ q.cornerPiles.fabricated ? `, ${ q.cornerPiles.fabricated } fabricated to the angle` : '' }` ] );
 
 		const lagging = q.walls.reduce( ( sum, w ) => sum + ( w.lagging ?? 0 ), 0 );
 		if ( lagging > 0 ) rows.push( [ 'Lagging', `${ volumeText( lagging ) } m²` ] );
@@ -1022,14 +1148,17 @@ export function quantityRows( design, piles = design.quantities.piles ) {
 		if ( q.kingPosts ) rows.push( [ 'King posts', String( q.kingPosts ) ] );
 		if ( q.rakers.count ) rows.push( [ 'Rakers', `${ q.rakers.count }, ${ volumeText( q.rakers.metres ) } m in all, on ${ q.kickers } kicker blocks` ] );
 		if ( q.tiebacks.count ) rows.push( [ 'Tiebacks', `${ q.tiebacks.count }, ${ volumeText( q.tiebacks.metres ) } m drilled` ] );
-		for ( const zone of q.zones.anchors ) rows.push( [ `No-dig, side ${ zone.side }`, `${ zone.reach.toFixed( 1 ) } m behind the top edge` ] );
+		for ( const zone of q.zones.anchors ) rows.push( [ `No-dig, ${ geom.edges ? `E${ zone.side }` : `side ${ zone.side }` }`, `${ zone.reach.toFixed( 1 ) } m behind the top edge` ] );
 
-	} else if ( geom.trench ) {
+	} else if ( geom.trench && ! geom.polygon ) {
 
 		rows.push( [ 'Shoring', `${ SYSTEMS[ geom.system ].label }: see the shoring in the P panel` ] );
 
 	}
 
+	// A shaped pit's slide rail and trench boxes, counted round its outline.
+	if ( q.slideRail ) rows.push( [ 'Slide rail', `${ q.slideRail.panels } panels, ${ q.slideRail.posts } posts (${ q.slideRail.cornerPosts } at corners)` ] );
+	if ( q.boxes ) rows.push( [ 'Trench boxes', String( q.boxes ) ] );
 	return rows;
 
 }

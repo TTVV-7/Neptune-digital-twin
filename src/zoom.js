@@ -59,6 +59,8 @@ export function setUpZoom( { canvas, camera, controls, driver, getColliders } ) 
 		}
 
 		if ( ! controls.enabled ) return;
+		// Plan view zooms its own way: about the ground under the cursor, straight down (plan-view.js).
+		if ( controls.plan ) return controls.plan.zoomAt( x, y, notches, bigger );
 		const step = bigger ? ZOOM.shiftStep : ZOOM.step;
 		controls.zoom( pointAt( x, y ), ( 1 - step ) ** - notches );
 

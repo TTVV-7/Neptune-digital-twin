@@ -21,6 +21,7 @@ import {
 import { registerKind } from './kinds.js';
 import { FENCES, buildFence } from './flatten.js';
 import { MAX_POINTS, insidePolygon, isSimple, perimeter, polygonArea, polygonBounds, polygonDistance, rectPoints, winding } from './polygon.js';
+import { spliceEdges } from './polygon-edit.js';
 import { HOIST, STAIR_TOWER, hoist, stairTower } from './pit-access.js';
 import { CELL, CUT, MATERIALS, SWELL, Terrain, coneRadius, findMaterial, hideUnderEarthworks, insideRect, materialIndex, rectBounds, rectFrame, spread } from './terrain.js';
 import { addHitFilter } from './walk.js';
@@ -28,11 +29,15 @@ import { useFastRaycast } from './raycast.js';
 import { drawnAfterGround } from './models.js';
 import { createPourStream } from './pour.js';
 import { SHORING_READOUTS, setUpShoring } from './shoring.js';
+import { setUpPoly } from './poly.js';
+import { COLOUR_OPTIONS, LINING_OPTIONS, POLY, ROLL_OPTIONS, WEIGHTS, WEIGHT_OPTIONS, liningAreas, normalisePoly, pileSheet, rollLabel, rollsFor, savePoly, seamSpacing, weightsFor } from './poly-sheet.js';
 import { SECTION_ACTIONS, SECTION_READOUTS, clipTileMaterial, setUpSection } from './excavation-section.js';
 import { setUpTrenches } from './trenches.js';
 import { setUpManholes } from './manholes.js';
 import {
 	BRACINGS,
+	DEFAULT_WALL,
+	EDGE_METHODS,
 	ENDS,
 	METHODS,
 	OUTLINES,
@@ -177,6 +182,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	const labels = createLabels( { camera, canvas, models, showsSides } );
 	// New stockpiles are made of whatever the last one was changed to.
 	let lastMaterial = 'gravel';
+	// Poly sheeting over piles and in pits (poly.js), set up below.
+	let poly = null;
 
 	// A hidden pit or pile is out of the terrain, but its P panel still gives what it would cut or
 	// hold: the volume the terrain last worked out for it. A design in parts (a trench's pieces)
@@ -205,8 +212,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 		},
 		// Params at what their absence means are left out, so pits saved before sides had methods
-		// (or fences) save again byte for byte.
-		save: ( { fence, gates, access, ...rest } ) => ( { ...saveExcavation( rest ), ...( fence === 'none' ? {} : { fence, gates } ), ...( access && access !== 'none' ? { access } : {} ) } ),
+		// (or fences, or poly) save again byte for byte.
+		save: ( { fence, gates, access, ...rest } ) => ( { ...savePoly( saveExcavation( rest ), 'pit' ), ...( fence === 'none' ? {} : { fence, gates } ), ...( access && access !== 'none' ? { access } : {} ) } ),
 		// The rim is the ground as it was, so digging doesn't drag the pit down after itself, and
 		// the lowest of it, so whatever stands in Google's mesh there (rail cars, a shed) is dug
 		// away with the pit instead of lifting the floor to its roof.
@@ -224,13 +231,22 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		// whole pit, so that waits until the handle is let go; meanwhile the top of the cut and the
 		// floor are outlined. One drawn by its points has a handle on each point and a plus on each
 		// edge (the last to the first too: closed), and an edge may not cross another (handles.js);
-		// it too is dug again only when the handle is let go.
+		// it too is dug again only when the handle is let go. Its edges' lengths, its corners'
+		// angles and its points' places can be typed in (dimensions).
 		resize: {
 			shape: params => params.points ? 'points' : 'rect',
 			closed: true,
 			points: params => params.points ?? [],
-			withPoints: ( params, points ) => points.length > MAX_POINTS ? params : { ...params, points: points.map( ( [ u, v ] ) => [ u, v ] ) },
+			// A point added or taken out splits or joins the edges either side, each keeping its way of
+			// being cut (a pit cut edge by edge).
+			withPoints: ( params, points, { inserted, removed } = {} ) => points.length > MAX_POINTS ? params : {
+				...params,
+				points: points.map( ( [ u, v ] ) => [ u, v ] ),
+				...( params.edges && ( inserted !== undefined || removed !== undefined ) ? { edges: spliceEdges( params.edges, inserted !== undefined ? { inserted } : { removed } ) } : {} ),
+			},
 			valid: params => ! params.points || isSimple( params.points ),
+			// Each edge's length written beside it, to type in, and the picked point's angle and place.
+			dimensions: true,
 			depth: true,
 			label: resizeText,
 			outlines: params => {
@@ -255,8 +271,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 			{ label: 'top of the cut', get: entry => topText( entry.params ) },
 			{ label: 'sloping ground', note: true, get: entry => slopingText( entry ) },
 			{ label: 'stage', note: true, get: entry => stageText( entry.params ) },
+			{ label: 'poly lining', note: true, get: entry => pitSheetText( entry ) },
 			...SHORING_READOUTS.map( readout => ( { ...readout, section: 'Shoring' } ) ),
-			{ label: 'shoring (by points)', note: true, section: 'Notes', get: entry => unshoredPolygon( entry.params ) ? SHORING_NOTE : '' },
 			// The planning aid heads the notes, after the shoring's.
 			{ label: 'planning aid', note: true, section: 'Notes', get: () => PLANNING_AID },
 			...SECTION_READOUTS.map( readout => ( { ...readout, section: 'Notes' } ) ),
@@ -266,17 +282,21 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	registerKind( STOCKPILE, {
 		label: 'Stockpile',
 		build: buildPileMarker,
-		normalize: normalizePile,
+		normalize: p => ( { ...normalizePile( p ), ...normalisePoly( p ) } ),
+		// Poly is saved only while it's on, so piles saved before it save again byte for byte.
+		save: params => savePoly( params ),
 		snap: 'median-original',
 		solid: false,
 		buildOnly: true,
 		fields: [
-			{ key: 'shape', label: 'shape', options: { cone: 'cone', 'ridge (fills width × length)': 'ridge' }, size: true },
+			{ key: 'shape', label: 'shape', options: { cone: 'cone', 'ridge (fills width × length)': 'ridge' }, size: true, wide: true },
 			{ key: 'volume', label: 'volume (m³)', min: 0.5, step: 1, size: true, when: isCone },
 			{ key: 'width', label: 'width (m)', min: 1, step: 0.5, size: true, when: isRidge },
 			{ key: 'length', label: 'length (m)', min: 1, step: 0.5, size: true, when: isRidge },
 			{ key: 'maxHeight', label: 'max height (m, 0 = none)', min: 0, step: 0.1, size: true, when: isRidge },
 			{ key: 'material', label: 'material', options: Object.fromEntries( MATERIALS.map( m => [ m.name, m.id ] ) ) },
+			// 6 mil poly over it (poly.js): its colour, what holds it down and the rolls it comes in.
+			...POLY_FIELDS( 'Poly cover (6 mil)', p => p.poly ),
 		],
 		// A cone is sized by its radius, which sets its volume. A ridge fills its footprint up to its
 		// height limit, so a bigger footprint holds more: the label says how much. Pouring again
@@ -301,6 +321,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 			{ label: 'height', get: entry => `${ ( designs.get( entry )?.solved?.height ?? 0 ).toFixed( 2 ) } m` },
 			{ label: 'base', get: entry => baseSize( entry, designs.get( entry )?.solved ) },
 			{ label: 'truck loads', get: entry => loads( fillOf( entry ) ) },
+			{ label: 'poly', note: true, get: entry => pileSheetText( entry ) },
 		],
 	} );
 
@@ -865,9 +886,56 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 	} );
 
+	// The poly over a pile: as drawn (its draped area and the weights placed), or worked out on flat
+	// ground while it isn't drawn (hidden).
+	function pileSheetText( entry ) {
+
+		const { params } = entry;
+		if ( ! params.poly ) return '';
+		const drawn = poly?.sheetOf( entry );
+		const tan = reposeTan( params );
+		const flat = pileSheet( params, tan, params.polyRoll );
+		const area = drawn?.area ?? flat.area;
+		const edge = params.shape === 'ridge' ? 2 * ( params.width + params.length ) + 2 * Math.PI * POLY.skirt : 2 * Math.PI * ( coneRadius( params.volume, tan ) + POLY.skirt );
+		const weights = drawn?.weights ?? weightsFor( { edge, seams: area / seamSpacing( params.polyRoll ) }, params.polyWeights );
+		return polyText( area, params, weights, drawn?.rolls ?? flat.rolls );
+
+	}
+
+	// A pit's poly lining: each part's area (liningAreas), and the weights and rolls as drawn, or
+	// while it isn't drawn the weights along the top of the cut (or round the floor) and the seams,
+	// and the rolls from its area, with waste allowed for.
+	function pitSheetText( entry ) {
+
+		const { params } = entry;
+		if ( ! params.poly || params.poly === 'none' ) return '';
+		const design = designOf( params );
+		const areas = liningAreas( design, params.poly );
+		const area = areas.floor + areas.walls + areas.anchor;
+		const parts = [ [ 'floor', areas.floor ], [ 'walls', areas.walls ], [ 'anchor', areas.anchor ] ].filter( ( [ , a ] ) => a > 0 ).map( ( [ name, a ] ) => `${ name } ${ format( a ) } m²` );
+		const drawn = poly?.sheetOf( entry );
+		let weights = drawn?.weights;
+		if ( weights === undefined ) {
+
+			const shape = outlines( design.geom );
+			const round = loops => loops.reduce( ( sum, loop ) => sum + perimeter( loop ), 0 );
+			const floor = design.geom.polygon ? round( shape.floorLoops ) : shape.floorSize ? 2 * ( shape.floorSize.width + shape.floorSize.length ) : 0;
+			const edge = params.poly === 'floor' ? floor : areas.anchor / POLY.anchor + 2 * Math.PI * POLY.anchor;
+			weights = weightsFor( { edge, seams: area / seamSpacing( params.polyRoll ) }, params.polyWeights );
+
+		}
+
+		const lined = area > 0 ? `${ parts.join( ', ' ) }: ${ polyText( area, params, weights, drawn?.rolls ) }` : 'nothing to line';
+		const skipped = areas.skipped > 0 ? ` The shored faces (${ format( areas.skipped ) } m²) aren't lined: the shoring holds them.` : '';
+		return `${ lined }.${ skipped }`;
+
+	}
+
 	// Trench boxes, sheet piles... drawn in pits that have them (after the listeners above, so
 	// their rims are up to date).
 	setUpShoring( { scene, models, terrain, layers, kind: EXCAVATION, rimOf: entry => designs.get( entry )?.rim } );
+	// Poly sheeting over piles and lining pits, after the designs are in step.
+	poly = setUpPoly( { scene, terrain, models, layers, designs, onUpdate, refresh: entry => panel.refresh( entry ), kinds: { pile: STOCKPILE, pit: EXCAVATION } } );
 	// The section view and quantities, after the shoring, which they show cut away.
 	setUpSection( { scene, camera, renderer, canvas, controls, models, terrain, layers, panel, onUpdate, toast, kind: EXCAVATION, designs, rimOf: entry => designs.get( entry )?.rim, getSelected: () => sidebar.getSelected?.() } );
 
@@ -1018,7 +1086,7 @@ function pileDesign( entry, { order, progress } ) {
 
 	const g = {};
 	// Where and what the pile was at the last refresh (not its height, which follows the ground).
-	const placement = () => JSON.stringify( [ entry.state.east, entry.state.north, entry.state.heading, entry.params ] );
+	const placement = () => JSON.stringify( [ entry.state.east, entry.state.north, entry.state.heading, savePoly( { ...entry.params, poly: false } ) ] );
 	let placed = null;
 	const design = {
 		type: 'fill',
@@ -1026,7 +1094,7 @@ function pileDesign( entry, { order, progress } ) {
 		solved: null,
 		top: 0,
 		material: entry.params.material,
-		// Whether it has been moved or changed since the last refresh.
+		// Whether it has been moved or changed since the last refresh (its poly cover isn't the pile).
 		reshaped: () => placed !== null && placement() !== placed,
 		refresh() {
 
@@ -1192,9 +1260,11 @@ function ridgeWidth( volume, length, tan ) {
 // An excavation's design, worked out once for each set of params (excavation-design.js).
 const designOf = params => planExcavation( params );
 const sidesWhere = ( params, test ) => designOf( params ).geom.sides.some( test );
-// A pit drawn by its points is cut alike all round: sloped (vertical at 0) or stepped.
-const anySloped = params => params.points ? params.method === 'slope' : sidesWhere( params, side => side.method === 'slope' );
-const anyBenched = params => params.points ? params.method === 'bench' : sidesWhere( params, side => side.method === 'bench' );
+// A pit drawn by its points is cut alike all round (sloped, vertical at 0, or stepped), or edge by
+// edge.
+const edgesWhere = ( params, test ) => designOf( params ).geom.edges?.some( test ) ?? false;
+const anySloped = params => params.points ? params.method === 'slope' || edgesWhere( params, edge => edge.method === 'slope' ) : sidesWhere( params, side => side.method === 'slope' );
+const anyBenched = params => params.points ? params.method === 'bench' || edgesWhere( params, edge => edge.method === 'bench' ) : sidesWhere( params, side => side.method === 'bench' );
 const anyWall = params => designOf( params ).plan.walls.length > 0;
 const levelTypes = params => Object.values( designOf( params ).plan.sideTypes );
 // A pit that still has the first shoring's single waler (a layout saved before support levels).
@@ -1213,29 +1283,73 @@ const ACCESS = { none: 'none', 'ramp (1:8, 5 m wide, from the front)': 'ramp', '
 const WALLED_ACCESS = Object.fromEntries( Object.entries( ACCESS ).filter( ( [ , value ] ) => value !== 'ramp' ) );
 // A pit drawn by its points has no front: its ramp comes up the floor's longest edge (polygonRamp).
 const POLYGON_ACCESS = Object.fromEntries( Object.entries( ACCESS ).map( ( [ label, value ] ) => [ value === 'ramp' ? 'ramp (1:8, 5 m wide, from the longest side)' : label, value ] ) );
-// Whether side 1, the front, which a ramp comes up through, is shored or boxed.
-// (A pit drawn by its points has no sides of its own, and no shoring.)
+// Whether side 1, the front, which a ramp comes up through, is shored or boxed. (A pit drawn by
+// its points has no front: its ramp comes up the floor's longest edge.)
 const frontShored = params => ! params.points && [ 'wall', 'trench' ].includes( designOf( params ).geom.sides[ 0 ].method );
-// A rectangle's choice of sides, or a polygon's: shoring is drawn for rectangles only.
-const POLYGON_METHODS = Object.fromEntries( Object.entries( METHODS ).filter( ( [ , value ] ) => value === 'slope' || value === 'bench' ) );
 const isPolygon = params => !! params.points;
 const isRect = params => ! params.points;
-// A polygon cut vertical with nothing holding it, as a shored pit given points is (excavation-design.js).
-const SHORING_NOTE = 'Shoring is drawn for rectangles only.';
-const unshoredPolygon = params => !! params.points && params.method === 'slope' && params.slopeBy === 'custom' && params.slope === 0;
+// Hydraulic shores are a rail pair across a trench: a shaped pit has none to put them across.
+const POLYGON_SYSTEMS = Object.fromEntries( Object.entries( SYSTEM_OPTIONS ).filter( ( [ , id ] ) => id !== 'hydraulic' ) );
+// Switching shape: a rectangle's points go back-left, back-right, front-right, front-left
+// (rectPoints), so its edges are its back, right, front and left sides, and a rectangle from four
+// edges takes them back. From any other number of edges, every side is cut as the first edge was.
+// A rectangle's side can't be a trench system on its own: slide rail or trench boxes there become
+// sheet piles, as for a rectangle cut side by side (methodPatch).
+const EDGE_SIDES = [ 3, 2, 1, 4 ];
+const SIDE_METHODS_VALUES = Object.values( SIDE_METHODS );
+const asSide = value => SIDE_METHODS_VALUES.includes( value ) ? value : DEFAULT_WALL;
+function shapePatch( value, params ) {
+
+	if ( value === 'points' ) {
+
+		const p = normaliseExcavation( params );
+		return { points: rectPoints( params ), ...( p.method === 'sides' ? { edges: EDGE_SIDES.map( n => p[ `side${ n }` ] ) } : {} ) };
+
+	}
+
+	const edges = params.edges;
+	const sides = ! edges ? {} : Object.fromEntries( EDGE_SIDES.map( ( n, i ) => [ `side${ n }`, asSide( edges.length === 4 ? edges[ i ] : edges[ 0 ] ) ] ) );
+	return { points: null, edges: null, ...boxRound( params.points ), ...sides };
+
+}
+
+// The P panel's poly fields, the first a tick box (a pile's) or a choice (a pit's lining), the
+// others shown while `on` says it's on.
+const POLY_FIELDS = ( first, on ) => [
+	typeof first === 'string' ? { key: 'poly', label: first, section: 'Poly', undoable: true } : { ...first, section: 'Poly', undoable: true },
+	{ key: 'polyColour', label: 'poly colour', options: COLOUR_OPTIONS, section: 'Poly', undoable: true, when: on },
+	{ key: 'polyWeights', label: 'held down with', options: WEIGHT_OPTIONS, section: 'Poly', undoable: true, when: on },
+	{ key: 'polyRoll', label: 'rolls (6 mil)', options: ROLL_OPTIONS, section: 'Poly', undoable: true, when: on },
+];
 
 const PIT_FIELDS = [
 	// A rectangle, or shaped by its points (a handle on each, handles.js), which start at its
-	// corners. Back to a rectangle, it's the box round them, with the same depth and sides (a pit
-	// that was shored stays cut vertical: its shoring went when it was given points).
-	{ key: 'shape', label: 'shape', options: SHAPES, size: true, undoable: true, get: params => params.points ? 'points' : 'rect', patch: ( value, params ) => value === 'points' ? { points: rectPoints( params ) } : { points: null, ...boxRound( params.points ) } },
+	// corners. Back to a rectangle, it's the box round them, with the same depth and sides, shored
+	// as it was (shapePatch).
+	{ key: 'shape', label: 'shape', options: SHAPES, size: true, wide: true, undoable: true, get: params => params.points ? 'points' : 'rect', patch: shapePatch },
+	// Its points by the numbers (placement.js): east and north, each edge's length and each corner's
+	// angle, to type in, and points added mid-edge or taken out; cut edge by edge, how each edge is.
+	{
+		key: 'points',
+		label: 'points (E, N from the site point)',
+		type: 'points',
+		size: true,
+		when: isPolygon,
+		edges: {
+			label: 'cut',
+			options: EDGE_METHODS,
+			when: params => params.method === 'sides',
+			value: ( params, i ) => params.edges?.[ i ] ?? 'slope',
+			patch: ( params, i, value ) => ( { ...params, edges: params.points.map( ( _, j ) => j === i ? value : params.edges?.[ j ] ?? 'slope' ) } ),
+		},
+	},
 	{ key: 'width', label: 'width (m)', min: 1, step: 0.5, size: true, when: isRect },
 	{ key: 'length', label: 'length (m)', min: 1, step: 0.5, size: true, when: isRect },
 	{ key: 'depth', label: 'depth (m)', min: 0.1, step: 0.1, size: true },
 	{ key: 'outline', label: params => params.points ? 'the points are' : 'the rectangle is', options: OUTLINES },
 	// Sloped and shored follow the support, so picking one sets that too.
-	{ key: 'method', label: 'sides', options: METHODS, patch: methodPatch, when: isRect },
-	{ key: 'method', label: 'sides', options: POLYGON_METHODS, patch: methodPatch, when: isPolygon },
+	// (A shaped pit cut per side is cut edge by edge: each edge's way is in the points table.)
+	{ key: 'method', label: 'sides', options: METHODS, patch: methodPatch },
 	...[ 1, 2, 3, 4 ].map( n => ( {
 		key: `side${ n }`,
 		label: ( params, entry ) => sideLabel( entry.state.heading, n ),
@@ -1244,6 +1358,7 @@ const PIT_FIELDS = [
 		when: params => isRect( params ) && params.method === 'sides',
 	} ) ),
 	{ key: 'support', label: 'system', options: SYSTEM_OPTIONS, when: params => isRect( params ) && params.method === 'shore' },
+	{ key: 'support', label: 'system', options: POLYGON_SYSTEMS, when: params => isPolygon( params ) && params.method === 'shore' },
 	{ key: 'ends', label: 'ends', options: ENDS, when: params => isRect( params ) && params.method === 'shore' && ( params.support === 'trench-box' || params.support === 'hydraulic' ) },
 	{ key: 'soil', label: 'soil (WorkSafeBC)', options: SOIL_OPTIONS },
 	// The slope in use, whichever way it's set.
@@ -1294,12 +1409,16 @@ const PIT_FIELDS = [
 		},
 		when: params => stagesOf( params ).length > 2,
 	},
+	// Lined with 6 mil poly (poly.js): its floor, its walls and an anchor strip past their tops, or
+	// both; shored faces aren't lined.
+	...POLY_FIELDS( { key: 'poly', label: 'poly lining (6 mil)', options: LINING_OPTIONS }, params => params.poly !== 'none' ),
 ];
 
 // The P panel's headings for the fields (placement.js), in the order they come: the size, how the
-// sides are cut and held (with the soil, which sets the slope), what's round the pit, and the dig.
-const PIT_SECTIONS = { shape: 'Size', width: 'Size', length: 'Size', depth: 'Size', outline: 'Size', groundwater: 'Site', access: 'Site', fence: 'Site', gates: 'Site', stage: 'Dig & sections' };
-for ( const field of PIT_FIELDS ) field.section = PIT_SECTIONS[ field.key ] ?? 'Sides & shoring';
+// sides are cut and held (with the soil, which sets the slope), what's round the pit, and the dig;
+// the poly lining has its own (POLY_FIELDS).
+const PIT_SECTIONS = { shape: 'Size', points: 'Size', width: 'Size', length: 'Size', depth: 'Size', outline: 'Size', groundwater: 'Site', access: 'Site', fence: 'Site', gates: 'Site', stage: 'Dig & sections' };
+for ( const field of PIT_FIELDS ) field.section = PIT_SECTIONS[ field.key ] ?? field.section ?? 'Sides & shoring';
 
 // The floor, or how deep the sides meet when they do before the floor. Rounded to a micrometre
 // first, so the figure is the one the first excavations worked out the other way round.
@@ -1381,6 +1500,17 @@ function normalizePile( p ) {
 function pileMaterial( entry ) {
 
 	return findMaterial( entry.params.material ) ?? MATERIALS[ 0 ];
+
+}
+
+// '412 m² of 6 mil poly, 4 rolls (20 × 100 ft), 186 sandbags': the rolls its strips are cut from,
+// or without them (`rolls` undefined) from its area, laps and POLY.waste: '3 rolls (20 × 100 ft,
+// with 15% for waste)'.
+function polyText( area, params, weights, rolls ) {
+
+	const rough = rolls === undefined;
+	if ( rough ) rolls = rollsFor( area, params.polyRoll ).rolls;
+	return `${ format( area ) } m² of ${ POLY.mil } mil poly, ${ rolls } roll${ rolls === 1 ? '' : 's' } (${ rollLabel( params.polyRoll ) }${ rough ? `, with ${ Math.round( POLY.waste * 100 ) }% for waste` : '' }), ${ weights } ${ ( WEIGHTS[ params.polyWeights ] ?? WEIGHTS.sandbags ).label }`;
 
 }
 

@@ -35,6 +35,7 @@ import { setUpDriving } from './drive-prompt.js';
 import { createLegend } from './legend.js';
 import { createLayers } from './layers.js';
 import { setUpZoom } from './zoom.js';
+import { setUpPlanView } from './plan-view.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 
 // Features that plug into the app (see `features` in start()); each is a function taking the context.
@@ -249,7 +250,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	// The library sidebar (L) and the layout of library items saved in this browser.
 	const libraryLoaded = loadLibrary();
 	const layout = setUpLayout( models, { getLibrary: () => libraryLoaded, onError: message => showBanner( message, 10000 ) } );
-	const getPlayer = () => ( { ...localToEnu( feetPosition() ), heading: yawToHeading( controls.yaw ) } );
+	// In plan view (plan-view.js) the player is the middle of the view, facing up the screen: north.
+	const getPlayer = () => ( { ...localToEnu( feetPosition() ), heading: controls.plan ? 0 : yawToHeading( controls.yaw ) } );
 	const updates = [];
 	const mapEdits = [ () => models.altersMap() ];
 	let sidebar = null;
@@ -332,14 +334,16 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		for ( const config of afterFeatures ) loadFromConfig( config );
 		// What the admin saved for everyone on the live site, once the kinds it may use are known.
 		loadSharedItems( { models, getLibrary: () => libraryLoaded, onError: message => showBanner( message, 10000 ) } );
+		// Back in plan view if it was on in this session.
+		planView.restore();
 		return layout.restore();
 
 	} );
 
 	setUpDragAndDrop( models, () => {
 
-		// Drop new models 20 m in front of the player.
-		const ahead = new Vector3( - Math.sin( controls.yaw ), 0, - Math.cos( controls.yaw ) ).multiplyScalar( 20 );
+		// Drop new models 20 m in front of the player (in plan view, in the middle of the view).
+		const ahead = new Vector3( - Math.sin( controls.yaw ), 0, - Math.cos( controls.yaw ) ).multiplyScalar( controls.plan ? 0 : 20 );
 		const { east, north } = localToEnu( feetPosition().add( ahead ) );
 		return { east: Math.round( east ), north: Math.round( north ), heading: 0 };
 
@@ -355,6 +359,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	const northArrow = SITE.blank ? setUpNorthArrow( SITE.blank ) : null;
 	const legend = createLegend( { controls, driver, player, models, getSidebar: () => sidebar, getDriving: () => driving, getLayers: () => layers, getUnderground: () => underground, toggleHelp } );
 	setUpZoom( { canvas: renderer.domElement, camera, controls, driver, getColliders: () => [ ...grounds, models.group ] } );
+	// Plan view (O): straight down, north up, with a metre grid.
+	const planView = setUpPlanView( { scene, camera, canvas: renderer.domElement, controls, driver, getGround, getSidebar: () => sidebar, toast } );
 
 	window.addEventListener( 'resize', () => {
 
@@ -403,7 +409,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	// Handy for poking around from the browser console.
 	// startDriving( entry ) drives a placed vehicle or machine (what the selection's Drive button
 	// calls); with no entry it does what V does. isDrivable( entry ) says whether it can be driven.
-	window.twin = { scene, camera, renderer, controls, models, tiles, SITE, layout, driver, flattening, legend, player, panel, get buildStages() {
+	window.twin = { scene, camera, renderer, controls, models, tiles, SITE, layout, driver, flattening, legend, player, panel, planView, get buildStages() {
 
 		return buildStages;
 
@@ -443,13 +449,15 @@ function updateStatus( camera, controls, tiles, driver, driving, layers, undergr
 
 	const { lat, lon } = localToLatLon( camera.position );
 	const { east, north } = localToEnu( camera.position );
-	const mode = driver.active ? 'DRIVING' : controls.mode === 'walk' ? 'WALKING' : 'FLYING';
+	// Walking or flying (not driving, nor in plan view).
+	const moving = ! driver.active && ! controls.plan;
+	const mode = driver.active ? 'DRIVING' : controls.plan ? 'PLAN VIEW · O for 3D' : controls.mode === 'walk' ? 'WALKING' : 'FLYING';
 	const lines = [
-		`${ mode }${ ! driver.active && controls.ghost ? ' · ghost: through walls (G)' : '' }${ ! driver.active && controls.mode === 'walk' && ! controls.groundFound ? ' (waiting for ground)' : '' }`,
+		`${ mode }${ moving && controls.ghost ? ' · ghost: through walls (G)' : '' }${ moving && controls.mode === 'walk' && ! controls.groundFound ? ' (waiting for ground)' : '' }`,
 		// A blank site is nowhere on the globe: its lat and lon would mean nothing.
 		SITE.blank ? 'blank site: no map' : `lat ${ lat.toFixed( 6 ) }  lon ${ lon.toFixed( 6 ) }`,
 		`east ${ east.toFixed( 1 ) } m  north ${ north.toFixed( 1 ) } m`,
-		`heading ${ yawToHeading( controls.yaw ).toFixed( 0 ) }°`,
+		controls.plan ? 'north up' : `heading ${ yawToHeading( controls.yaw ).toFixed( 0 ) }°`,
 	];
 	if ( driving ) lines.push( driving.describe() );
 	if ( layers?.before ) lines.push( SITE.blank ? 'BEFORE: the blank ground, before your changes (B for after)' : 'BEFORE: the site as Google captured it (B for after)' );

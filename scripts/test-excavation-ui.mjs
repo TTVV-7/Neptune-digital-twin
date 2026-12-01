@@ -1079,7 +1079,7 @@ test( 'by points: the shape switch gives a handle on each point and a plus on ea
 	assert.equal( rows.shape.value, 'rectangle' );
 	assert.ok( rows[ 'width (m)' ].shown && rows[ 'length (m)' ].shown );
 
-	// By points: the rectangle's corners, the floor still; no width or length; sloped or stepped only.
+	// By points: the rectangle's corners, the floor still; no width or length; cut any way.
 	await setRow( 'shape', 'by points (any shape)' );
 	let p = await params();
 	assert.deepEqual( p.points, [ [ - 6, - 5 ], [ 6, - 5 ], [ 6, 5 ], [ - 6, 5 ] ] );
@@ -1094,7 +1094,7 @@ test( 'by points: the shape switch gives a handle on each point and a plus on ea
 		return [ ...row.querySelector( 'select' ).options ].map( o => o.textContent );
 
 	} );
-	assert.deepEqual( methods, [ 'sloped', 'stepped (benched)' ] );
+	assert.deepEqual( methods, [ 'sloped', 'stepped (benched)', 'shored', 'per side' ] );
 	// Its ramp comes up the floor's longest edge, not "the front", which it hasn't.
 	const accessOptions = await page.evaluate( () => {
 
@@ -1283,7 +1283,7 @@ test( 'by points: an L off its middle snaps to the box round its top and digs in
 
 } );
 
-test( 'by points: a shored pit is cut vertical and says shoring is for rectangles; a saved shored pit stays shored', async () => {
+test( 'by points: a shored pit stays shored, edge by edge; per side, a choice for each edge that follows the points', async () => {
 
 	await ready();
 	await fresh();
@@ -1292,29 +1292,87 @@ test( 'by points: a shored pit is cut vertical and says shoring is for rectangle
 	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), i );
 	await frames( 2 );
 	const params = () => page.evaluate( i => ( { ...window.placed[ i ].params } ), i );
+	const shored = () => page.evaluate( i => window.twin.shoring.shown.has( window.placed[ i ] ), i );
 	assert.equal( ( await params() ).method, 'shore' );
 	assert.equal( ( await panelRows() ).sides.value, 'shored' );
 	await setRow( 'shape', 'by points (any shape)' );
+	await frames( 2 );
 	let p = await params();
-	assert.deepEqual( [ p.method, p.slope, p.slopeBy, p.support ], [ 'slope', 0, 'custom', 'none' ] );
-	const rows = await panelRows();
-	assert.equal( rows.sides.value, 'sloped' );
-	assert.equal( rows[ 'slope (h : v)' ].value, '0' );
-	assert.ok( ! rows.system.shown, 'no shoring system' );
-	assert.ok( Object.values( rows ).some( r => r.shown && r.value === 'Shoring is drawn for rectangles only.' ), 'the note' );
+	assert.deepEqual( [ p.method, p.support, p.edges ], [ 'shore', 'sheet-piles', null ] );
+	let rows = await panelRows();
+	assert.equal( rows.sides.value, 'shored' );
+	assert.ok( rows.system.shown && rows.system.value === 'Sheet piles' );
+	assert.ok( await shored(), 'its shoring is drawn' );
+	assert.ok( ! Object.values( rows ).some( r => r.shown && /rectangles only/.test( r.value ) ), 'no rectangles-only note' );
+	// Every system but hydraulic shores, which need a trench to go across.
+	const systems = await page.evaluate( () => {
 
-	// Back to a rectangle it stays cut vertical, not shored again.
+		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root > .lil-children > .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === 'Excavation' );
+		const row = [ ...folder.querySelectorAll( '.lil-controller' ) ].find( c => c.querySelector( '.lil-name' )?.textContent === 'system' && c.style.display !== 'none' );
+		return [ ...row.querySelector( 'select' ).options ].map( o => o.textContent );
+
+	} );
+	assert.ok( systems.includes( 'Slide rail' ) && systems.includes( 'Trench box' ) && systems.includes( 'Soldier piles + lagging' ) );
+	assert.ok( ! systems.includes( 'Hydraulic shores' ) );
+	// The shoring readout names what's on the edges.
+	assert.match( ( await panelRows() ).shoring.value, /sheets \(Z-profile, 0\.6 m wide\) on every edge/ );
+
+	// Back to a rectangle it's still shored.
 	await setRow( 'shape', 'rectangle' );
 	p = await params();
-	assert.deepEqual( [ p.points, p.method, p.slope, p.support, p.width, p.length ], [ null, 'slope', 0, 'none', 10, 12 ] );
-	assert.ok( ! Object.values( await panelRows() ).some( r => r.shown && r.value === 'Shoring is drawn for rectangles only.' ), 'no note on a rectangle' );
+	assert.deepEqual( [ p.points, p.method, p.support, p.width, p.length ], [ null, 'shore', 'sheet-piles', 10, 12 ] );
+
+	// A rectangle cut side by side, its front (side 1) sheet-piled, by points: the edge along its
+	// front (the third, middle at v = +length / 2) is sheet piles, the others as their sides were.
+	await setRow( 'sides', 'per side' );
+	for ( const side of [ 'side 2 (E)', 'side 3 (S)', 'side 4 (W)' ] ) await setRow( side, 'Sloped' );
+	assert.equal( ( await params() ).side1, 'sheet-piles' );
+	await setRow( 'shape', 'by points (any shape)' );
+	await frames( 2 );
+	p = await params();
+	assert.equal( p.method, 'sides' );
+	const front = p.points.findIndex( ( a, k ) => Math.abs( ( a[ 1 ] + p.points[ ( k + 1 ) % p.points.length ][ 1 ] ) / 2 - 6 ) < 1e-6 );
+	assert.equal( p.edges[ front ], 'sheet-piles' );
+	assert.equal( p.edges.filter( e => e === 'sheet-piles' ).length, 1 );
+
+	// The points table has a choice for each edge; E2 set to soldier piles.
+	const table = page.locator( '.lil-gui .points-table' ).filter( { visible: true } ).first();
+	assert.equal( await table.locator( 'select[data-key="edge"]' ).count(), 4 );
+	await table.locator( 'select[data-key="edge"]' ).nth( 1 ).selectOption( 'soldier-piles' );
+	await frames( 2 );
+	p = await params();
+	assert.equal( p.edges[ 1 ], 'soldier-piles' );
+	// A point added on E2: both halves soldier piles; taken out again: four edges.
+	await table.locator( '.points-insert' ).nth( 1 ).click();
+	await frames( 2 );
+	p = await params();
+	assert.equal( p.points.length, 5 );
+	assert.deepEqual( p.edges.slice( 1, 3 ), [ 'soldier-piles', 'soldier-piles' ] );
+	assert.equal( p.edges.length, 5 );
+	await page.keyboard.press( 'Escape' ).catch( () => {} );
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), i );
+	await page.keyboard.press( 'Control+z' );
+	await frames( 2 );
+	p = await params();
+	assert.equal( p.points.length, 4, 'the point undone' );
+	assert.equal( p.edges.length, 4 );
+	assert.equal( p.edges[ 1 ], 'soldier-piles' );
+	await page.locator( '.lil-gui .points-table' ).filter( { visible: true } ).first().locator( '.points-remove' ).nth( 2 ).click();
+	await frames( 2 );
+	p = await params();
+	assert.equal( p.points.length, 3 );
+	assert.equal( p.edges.length, 3 );
+	// Saved as it is, and back again.
+	const saved = await page.evaluate( i => window.twin.models.toConfig( window.placed[ i ] ).params, i );
+	assert.deepEqual( saved.edges, p.edges );
+	assert.ok( await shored(), 'its walls are drawn' );
 
 	// A shored pit saved before points loads shored, and saves as it was.
-	const saved = { width: 8, length: 14, depth: 4, slope: 1, support: 'soldier-piles' };
-	const old = await place( saved, - 1450, 2100 );
-	const loaded = await page.evaluate( i => ( { params: { ...window.placed[ i ].params }, saved: window.twin.models.toConfig( window.placed[ i ] ).params } ), old );
+	const old = { width: 8, length: 14, depth: 4, slope: 1, support: 'soldier-piles' };
+	const placedOld = await place( old, - 1450, 2100 );
+	const loaded = await page.evaluate( i => ( { params: { ...window.placed[ i ].params }, saved: window.twin.models.toConfig( window.placed[ i ] ).params } ), placedOld );
 	assert.deepEqual( [ loaded.params.method, loaded.params.support, loaded.params.points ], [ 'shore', 'soldier-piles', null ] );
-	assert.deepEqual( loaded.saved, saved );
+	assert.deepEqual( loaded.saved, old );
 	assert.deepEqual( errors, [] );
 
 } );
