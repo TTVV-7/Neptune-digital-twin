@@ -226,10 +226,11 @@ export function postScore( run ) {
 
 // A board: period 'today', 'week' or 'all', place (or null for anywhere), id (or null) for the
 // player's own row. body { total, rows: [ { rank, name, score, tricks, place, vehicle, date } ], me }.
-export function getBoard( { period, place = null, id = null } ) {
+export function getBoard( { period, place = null, world = null, id = null } ) {
 
 	const query = new URLSearchParams( { period } );
 	if ( place ) query.set( 'place', place );
+	else if ( world ) query.set( 'world', world );
 	if ( id ) query.set( 'id', id );
 	return send( 'GET', `/api/leaderboard?${ query }` );
 

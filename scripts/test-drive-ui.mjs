@@ -6373,7 +6373,8 @@ async function leaderboardPage( { score, rows = ROWS, ...options } = {} ) {
 		const query = Object.fromEntries( new URL( route.request().url() ).searchParams );
 		asked.boards.push( query );
 		const me = query.id && ( query.period === 'week' ? { ...rows[ 1 ] } : { ...rows[ 1 ], rank: 42, score: 1230 } );
-		json( route, { period: query.period, place: query.place ?? null, total: 130, rows: query.place ? [] : rows, ...( query.id ? { me } : {} ) } );
+		// Nobody's on Vesta's board, nor on a place's.
+		json( route, { period: query.period, place: query.place ?? null, world: query.world ?? null, total: 130, rows: query.place || query.world === 'vesta' ? [] : rows, ...( query.id ? { me } : {} ) } );
 
 	} );
 	await page.route( `${ BASE }/api/player`, route => {
@@ -6516,6 +6517,54 @@ describe( 'World Drive leaderboard', () => {
 		await page.keyboard.press( 'Escape' );
 		await dialog.waitFor( { state: 'hidden' } );
 		assert.equal( await mode( page ), 'globe' );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	test( 'world filters: all worlds first, each world asked for, tags on each row', async () => {
+
+		const rows = [
+			{ ...ROWS[ 0 ], world: 'vesta', place: 'Marcia crater (Vesta)', legacy: true },
+			{ ...ROWS[ 1 ], world: 'earth' },
+		];
+		const page = await leaderboardPage( { rows } );
+		const { asked } = page;
+		await testPad( page );
+		await page.locator( '#globe-ui .board-open' ).click();
+		const dialog = page.locator( '#leaderboard' );
+		await dialog.locator( '.rows li' ).first().waitFor();
+		assert.deepEqual( asked.boards, [ { period: 'today' } ] );
+		assert.deepEqual( await dialog.locator( '.worlds button' ).allTextContents(), [ 'All worlds', 'Earth', 'Moon', 'Mars', 'Vesta', 'Ceres' ] );
+		assert.equal( await dialog.locator( '.worlds [aria-pressed="true"]' ).textContent(), 'All worlds' );
+		// Each row's world, and Legacy on a record from before the boards by world; the place without
+		// its world said again.
+		const [ vesta, earth ] = [ dialog.locator( '.rows li' ).nth( 0 ), dialog.locator( '.rows li' ).nth( 1 ) ];
+		assert.equal( await vesta.locator( '.world-tag' ).textContent(), 'Vesta' );
+		assert.equal( await vesta.locator( '.legacy-tag' ).textContent(), 'Legacy' );
+		assert.equal( await vesta.locator( '.what' ).textContent(), '1080 Spin! + Backflip! · Marcia crater · Go-kart' );
+		assert.equal( await earth.locator( '.world-tag' ).textContent(), 'Earth' );
+		assert.equal( await earth.locator( '.legacy-tag' ).count(), 0 );
+		await shot( page, 'board-worlds-1-all' );
+
+		// A world's board, and when nobody's on it.
+		await dialog.locator( '.worlds button', { hasText: 'Vesta' } ).click();
+		await dialog.locator( '.status', { hasText: 'No one\'s posted on Vesta today yet. Be the first.' } ).waitFor();
+		assert.deepEqual( asked.boards.at( - 1 ), { period: 'today', world: 'vesta' } );
+		assert.equal( await dialog.locator( '.worlds [aria-pressed="true"]' ).textContent(), 'Vesta' );
+		await dialog.locator( '.tabs button', { hasText: 'This week' } ).click();
+		await dialog.locator( '.status', { hasText: 'No one\'s posted on Vesta this week yet. Be the first.' } ).waitFor();
+		await dialog.locator( '.tabs button', { hasText: 'All time' } ).click();
+		await dialog.locator( '.status', { hasText: 'No one\'s posted on Vesta yet. Be the first.' } ).waitFor();
+		assert.deepEqual( asked.boards.at( - 1 ), { period: 'all', world: 'vesta' } );
+		await dialog.locator( '.worlds button', { hasText: 'Earth' } ).click();
+		await dialog.locator( '.rows li' ).first().waitFor();
+		assert.deepEqual( asked.boards.at( - 1 ), { period: 'all', world: 'earth' } );
+		// Kept as picked while the page is open.
+		await page.keyboard.press( 'Escape' );
+		await page.locator( '#globe-ui .board-open' ).click();
+		await dialog.locator( '.rows li' ).first().waitFor();
+		assert.deepEqual( asked.boards.at( - 1 ), { period: 'all', world: 'earth' } );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 
@@ -6767,10 +6816,19 @@ describe( 'World Drive leaderboard', () => {
 		await page.locator( '#pause .board-open' ).tap();
 		await dialog.locator( '.rows li' ).first().waitFor();
 		assert.equal( await dialog.locator( '.here' ).textContent(), ' Only Times Square' );
+		await dialog.locator( '.worlds button', { hasText: 'Vesta' } ).tap();
+		await dialog.locator( '.status', { hasText: 'No one\'s posted on Vesta today yet.' } ).waitFor();
+		// A place is on one world: "only here" puts the worlds away, and asks for the place alone.
 		await dialog.locator( '.here input' ).tap();
 		await dialog.locator( '.status', { hasText: 'No scores here yet. Be the first!' } ).waitFor();
 		assert.deepEqual( asked.boards.at( - 1 ), { period: 'today', place: 'Times Square' } );
+		assert.equal( await dialog.locator( '.worlds' ).isVisible(), false );
 		await shot( page, 'board-phone-3-here' );
+		// And back: the world picked before.
+		await dialog.locator( '.here input' ).tap();
+		await dialog.locator( '.status', { hasText: 'No one\'s posted on Vesta today yet.' } ).waitFor();
+		assert.deepEqual( asked.boards.at( - 1 ), { period: 'today', world: 'vesta' } );
+		assert.ok( await dialog.locator( '.worlds' ).isVisible() );
 		await dialog.locator( '.close' ).tap();
 		// Back to the pause menu, as it was.
 		assert.equal( await mode( page ), 'paused' );
