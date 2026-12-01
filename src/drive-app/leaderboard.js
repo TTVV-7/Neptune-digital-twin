@@ -492,11 +492,9 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 
 		// Their level and title, as the Worker has them now.
 		const level = Number.isInteger( row.level ) && row.level >= 1 && row.level <= LEVEL_MAX ? levelLine( row.level, row.title ) : '';
-		// Its world, and Legacy for a record from before the boards by world.
-		const tags = [
-			...( on ? [ Object.assign( document.createElement( 'span' ), { className: `world-tag world-${ row.world }`, textContent: on } ) ] : [] ),
-			...( row.legacy === true ? [ Object.assign( document.createElement( 'span' ), { className: 'legacy-tag', textContent: 'Legacy', title: 'Set before each world had its own board' } ) ] : [] ),
-		];
+		// Its world. (The Worker marks a record from before the boards by world, row.legacy, but it isn't
+		// shown: the owner's call, 2026-12-01.)
+		const tags = on ? [ Object.assign( document.createElement( 'span' ), { className: `world-tag world-${ row.world }`, textContent: on } ) ] : [];
 		const line = Object.assign( document.createElement( 'span' ), { className: 'name-line' } );
 		line.append( name, ...tags );
 		who.append( line, ...( level ? [ Object.assign( document.createElement( 'span' ), { className: 'lvl', textContent: level } ) ] : [] ), Object.assign( document.createElement( 'span' ), { className: 'what', textContent: what } ) );
