@@ -3386,6 +3386,55 @@ describe( 'Username and password rules', () => {
 
 	} );
 
+	test( 'merging two players keeps each record\'s legacy mark with the record that stays', async () => {
+
+		await loadWorker();
+		const { mergePlayers } = await import( '../worker/drive/accounts.js' );
+		const sqlite = new DatabaseSync( ':memory:' );
+		sqlite.exec( 'PRAGMA foreign_keys = ON' );
+		const migrations = new URL( '../worker/drive/migrations/', import.meta.url );
+		for ( const file of readdirSync( migrations ).sort() ) sqlite.exec( readFileSync( new URL( file, migrations ), 'utf8' ) );
+		// D1's prepare, bind, all and batch (one transaction) on node:sqlite.
+		const run = ( sql, values ) => /RETURNING|^\s*SELECT/i.test( sql ) ? { results: sqlite.prepare( sql ).all( ...values ) } : { meta: { changes: sqlite.prepare( sql ).run( ...values ).changes } };
+		const db = {
+			prepare: sql => ( { sql, values: [], bind: ( ...values ) => ( { sql, values, all: async () => run( sql, values ) } ) } ),
+			batch: async list => {
+
+				sqlite.exec( 'BEGIN' );
+				try {
+
+					const out = list.map( ( { sql, values } ) => run( sql, values ) );
+					sqlite.exec( 'COMMIT' );
+					return out;
+
+				} catch ( err ) {
+
+					sqlite.exec( 'ROLLBACK' );
+					throw err;
+
+				}
+
+			},
+		};
+		const best = ( player, key, score, legacy ) => `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at, legacy )
+			VALUES ( '${ player }', 'all', '${ key }', ${ score }, 'Backflip!', 'Marcia crater (Vesta)', 'go-kart', 1, 1, ${ legacy } );`;
+		sqlite.exec( `INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at ) VALUES ( 'from', 'Old Nick', 'old-nick', 's', 1, 1 ), ( 'to', 'New Nick', 'new-nick', 's', 1, 1 );
+			${ best( 'from', '@vesta', 50000, 1 ) } ${ best( 'to', '@vesta', 10000, 0 ) }
+			${ best( 'from', '', 3000, 0 ) } ${ best( 'to', '', 8000, 1 ) }
+			${ best( 'from', '@ceres', 700, 1 ) }` );
+		await mergePlayers( db, 'from', 'to' );
+		const rows = sqlite.prepare( 'SELECT place_key, score, legacy FROM best_scores WHERE player_id = \'to\' ORDER BY place_key' ).all().map( row => ( { ...row } ) );
+		assert.deepEqual( rows, [
+			// `to`'s own, not beaten: still legacy.
+			{ place_key: '', score: 8000, legacy: 1 },
+			// `from`'s, with nothing of `to`'s there: its mark comes with it.
+			{ place_key: '@ceres', score: 700, legacy: 1 },
+			// `from`'s legacy record beats `to`'s new one: it's a legacy record still.
+			{ place_key: '@vesta', score: 50000, legacy: 1 },
+		] );
+
+	} );
+
 	test( 'migration 0025 sorts every kept record into its world as a legacy record', () => {
 
 		const db = new DatabaseSync( ':memory:' );
