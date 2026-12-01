@@ -702,6 +702,11 @@ test( 'add_trench: a trench along points, by depths or levels, its sides, and wh
 	const stopped = await tool( 'add_trench', { project_id: project, points: [ { east: 200, north: - 260 }, { east: 230, north: - 260 } ], sides: 'hydraulic', material: 'rcp', size: 36, soil: 'A', depth_start: 2.85, depth_end: 2.85 } );
 	assert.equal( stopped.error, false, stopped.text );
 	assert.match( stopped.text, /Checks: The 36 in RCP needs 1\.42 m under the lowest cylinder, and hydraulic shores put it no more than 1\.2 m above the floor: a trench box or slide rail\./ );
+	// What it warns of said after: vertical shores in the default soil C aren't tabulated.
+	const warned = await tool( 'add_trench', { project_id: project, points: [ { east: 200, north: - 280 }, { east: 230, north: - 280 } ], sides: 'hydraulic', depth_start: 2.85, depth_end: 2.85 } );
+	assert.equal( warned.error, false, warned.text );
+	assert.doesNotMatch( warned.text, /Checks:/ );
+	assert.match( warned.text, /\. Warnings: Vertical shores aren't tabulated in soil C: .* \(OSHA 1926 Subpart P App\. D Tables D-1\.3, D-1\.4, for comparison\) A layout from typical sizes/ );
 
 	for ( const [ args, why ] of [
 		[ { points: [ { east: 0, north: 0 } ] }, /points: 2 to 50 points/ ],
@@ -760,7 +765,8 @@ test( 'add_manhole, and trenches joined to manholes', async () => {
 		[ { sides: 'slide-rail', type: 'vault', rail_posts: 'linear' }, { method: 'slide-rail', railPosts: 'linear' }, /shored with slide rail: linear posts and end panels, 8 \+ 4 ft high: .*roller struts/, 'slide rail' ],
 		[ { sides: 'sheet-piles', depth: 5 }, { method: 'sheet-piles', depth: 5 }, /shored with sheet piles on a waler frame: \d+ sheets [\d.]+ m long, 4 corner piles, 2 waler frames/, 'sheet piles' ],
 		[ { sides: 'hydraulic', sheeting: 'finform', soil: 'A' }, { method: 'hydraulic', soil: 'A', sheeting: 'finform' }, /shored with a hydraulic manhole brace: 3 frames of aluminium walers .* FinForm sheets/, 'hydraulic brace' ],
-		[ { sides: 'hydraulic', type: 'vault' }, { method: 'hydraulic' }, /Checks: .*bigger than a manhole brace is made for/, 'hydraulic brace' ],
+		[ { sides: 'hydraulic', type: 'vault' }, { method: 'hydraulic' }, /Checks: .*bigger than a manhole brace is made for.* Warnings: Soil C: hydraulic systems there take sheeting/, 'hydraulic brace' ],
+		[ { sides: 'box', depth: 8 }, { method: 'box', depth: 8 }, /shored with a manhole box: .* Warnings: 8\.35 m deep, over 6 m: .*\(WorkSafeBC 20\.78, 20\.81\(1\)\(f\)\)/, 'manhole box' ],
 	];
 	for ( const [ k, [ args, saved, said, pit ] ] of shoredPits.entries() ) {
 
@@ -911,7 +917,7 @@ test( 'the project opens in the editor with what was placed', async () => {
 	await page.goto( server.base + link.pathname + link.search );
 	const logs = [];
 	page.on( 'console', m => logs.push( m.text() ) );
-	await page.waitForFunction( n => window.twin?.models?.entries.filter( e => ! e.placing ).length >= n, 29, { timeout: 60000 } ).catch( async e => {
+	await page.waitForFunction( n => window.twin?.models?.entries.filter( e => ! e.placing ).length >= n, 31, { timeout: 60000 } ).catch( async e => {
 
 		const state = await page.evaluate( () => ( { url: location.href, twin: !! window.twin, n: window.twin?.models?.entries.length, site: window.twin?.SITE } ) );
 		throw new Error( `${ e.message }\n${ JSON.stringify( state ) }\n${ logs.slice( -15 ).join( '\n' ) }\n${ errors.join( '\n' ) }` );
@@ -927,21 +933,21 @@ test( 'the project opens in the editor with what was placed', async () => {
 	// Claude's trenches load and save as Claude stored them.
 	const trenches = await page.evaluate( () => window.twin.models.entries.filter( e => e.kind === 'trench' ).map( e => window.twin.models.toConfig( e ).params ) );
 	assert.deepEqual( trenches[ 0 ], { points: [ [ - 15, - 10 ], [ 15, - 10 ], [ 15, 10 ] ], depthStart: 1.5, depthEnd: 2.1, slopeBy: 'soil' } );
-	assert.equal( trenches.length, 10 );
+	assert.equal( trenches.length, 11 );
 	// And the shored ones as stored.
 	assert.ok( trenches.some( params => params.method === 'hydraulic' && params.sheeting === 'plywood' ), JSON.stringify( trenches ) );
 	// Its manholes, and the trench joined to them taking their inverts; the shored pits with their
 	// shoring drawn.
-	await page.waitForFunction( () => window.twin.models.entries.filter( e => e.kind === 'manhole' && e.pivot.getObjectByName( 'Manhole shoring' ) ).length === 5, null, { timeout: 30000 } ).catch( () => {} );
+	await page.waitForFunction( () => window.twin.models.entries.filter( e => e.kind === 'manhole' && e.pivot.getObjectByName( 'Manhole shoring' ) ).length === 6, null, { timeout: 30000 } ).catch( () => {} );
 	const joined = await page.evaluate( () => {
 
 		const trench = window.twin.models.entries.filter( e => e.kind === 'trench' ).find( e => e.params.startManhole && e.params.endManhole );
 		return { levels: window.twin.earthworks.designs.get( trench ).geom.levels, manholes: window.twin.models.entries.filter( e => e.kind === 'manhole' ).map( e => e.params.label ), shored: window.twin.models.entries.filter( e => e.kind === 'manhole' && e.pivot.getObjectByName( 'Manhole shoring' ) ).map( e => [ e.params.label, e.params.method ] ) };
 
 	} );
-	assert.deepEqual( joined.manholes, [ 'MH1', 'CB1', 'MH-A', 'S0', 'S1', 'S2', 'S3', 'S4' ] );
+	assert.deepEqual( joined.manholes, [ 'MH1', 'CB1', 'MH-A', 'S0', 'S1', 'S2', 'S3', 'S4', 'S5' ] );
 	// The shored pits with their shoring drawn.
-	assert.deepEqual( joined.shored, [ [ 'S0', 'box' ], [ 'S1', 'slide-rail' ], [ 'S2', 'sheet-piles' ], [ 'S3', 'hydraulic' ], [ 'S4', 'hydraulic' ] ] );
+	assert.deepEqual( joined.shored, [ [ 'S0', 'box' ], [ 'S1', 'slide-rail' ], [ 'S2', 'sheet-piles' ], [ 'S3', 'hydraulic' ], [ 'S4', 'hydraulic' ], [ 'S5', 'box' ] ] );
 	assert.ok( Math.abs( joined.levels.invertEnd - ( 0.25 - 1.2 + 0.3 ) ) < 1e-6 && joined.levels.from.start === 'manhole', JSON.stringify( joined.levels ) );
 	// Claude's markups, labelled in the editor as get_project measured them.
 	await page.waitForFunction( () => [ ...document.querySelectorAll( '.markup-label' ) ].some( l => l.textContent === '24.6 m' ) );
