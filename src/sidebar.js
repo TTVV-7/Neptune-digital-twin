@@ -151,6 +151,9 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	let clipboard = null;
 	let dragging = null; // { entry, offset, press, slop, moved }
 	let suppressClick = false;
+	// Given a press on empty ground that nothing here takes (plan-view.js pans with it): true if it
+	// took it.
+	let onGroundPress = null;
 	let pointer = null; // last pointer position over the scene, in client pixels
 	let drawing = null; // { tool, start, heading, outline } while a tool is in use; a line: { tool, points, press, click, cursor }
 	let gate = null; // { isLocked( item ), onLocked( item ) }
@@ -218,6 +221,16 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	panel.onRemove = entry => toolbar.remove( entry );
 	// Its Locked tick box locks and unlocks as the toolbar's Lock does, as a step to undo.
 	panel.onLock = ( entry, on ) => setLocked( [ entry ], on );
+	// The points table (an outline's points by the numbers) moves it and changes its points as a
+	// step to undo, as its handles do.
+	panel.onChangePlacement = ( entry, { east, north, params }, label ) => {
+
+		const before = [ stateOf( entry ) ];
+		Object.assign( entry.state, { east, north } );
+		models.setParams( entry, params );
+		recordTransform( label, [ entry ], before );
+
+	};
 	const editBar = createEditBar( {
 		toggleBox: () => setBoxMode( ! boxMode ),
 		copy: () => copySelection(),
@@ -242,7 +255,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	//   name, hint (shown under the name), title (tooltip), icon (SVG markup, 64 x 64 viewBox)
 	//   mode: 'rect' to drag out a rectangle lined up with the way you're looking (a click without
 	//         a drag makes one defaultSize = [ width, length ] in metres), 'point' to click a spot,
-	//         or 'custom' for a tool that takes the presses itself (markups.js): onStart() when it's
+	//         'line' to click a line point by point (startLine, with the spec as its spec), or 'custom' for a tool that takes the presses itself (markups.js): onStart() when it's
 	//         picked, onPress( e ) and onMove( e ) with the scene's pointer events, onCancel() when
 	//         it ends (Esc, another tool, or cancelDrawing() once it has done its work)
 	//   color: outline colour while dragging
@@ -266,7 +279,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		hint.textContent = spec.hint ?? '';
 		card.append( icon, name, hint );
 		const tool = { ...spec, mode: spec.mode ?? 'rect', card };
-		card.addEventListener( 'click', () => startDrawing( tool ) );
+		// A line tool (a trench) clicks its points as a row's line is clicked.
+		card.addEventListener( 'click', () => tool.mode === 'line' ? startLine( tool ) : startDrawing( tool ) );
 		toolCards.append( card );
 		return tool;
 
@@ -1784,6 +1798,15 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		}
 
+		// Empty ground in plan view: a pan (plan-view.js), which lets go of what's selected if it's
+		// only a click.
+		if ( onGroundPress?.( e ) ) {
+
+			suppressClick = true;
+			return;
+
+		}
+
 		if ( open ) {
 
 			select( null );
@@ -2268,7 +2291,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	// points, touch ) (may return a placed entry, which is then selected), onCancel() }. Points are
 	// on the ground, as positions in the scene; cursor is the point on the ground under the pointer,
 	// or null (none, or a finger that has been lifted); it is the first point itself while the
-	// pointer is on that, about to close the loop.
+	// pointer is on that, about to close the loop. closes: false never closes it (a trench's path).
 	function startLine( spec ) {
 
 		cancelPlacing();
@@ -2306,7 +2329,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	function firstPointAt( x, y, touch ) {
 
 		const [ first ] = drawing.points;
-		if ( drawing.points.length < 3 ) return null;
+		if ( drawing.points.length < 3 || drawing.tool.closes === false ) return null;
 		const spot = toScreen( first, camera, canvas.getBoundingClientRect() );
 		return spot.visible && Math.hypot( spot.x - x, spot.y - y ) <= CLOSE_RADIUS * ( touch ? 2 : 1 ) ? first : null;
 
@@ -2523,6 +2546,16 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		cancelDrawing,
 		// The tool in use, if any (a markup's: markups.js).
 		getTool: () => drawing?.tool ?? null,
+		get onGroundPress() {
+
+			return onGroundPress;
+
+		},
+		set onGroundPress( fn ) {
+
+			onGroundPress = fn;
+
+		},
 		// The line being drawn, if any: { name, points } (how many).
 		getLine: () => drawing?.tool.mode === 'line' ? { name: drawing.tool.name, points: drawing.points.length } : null,
 		cardFor: id => cards.find( c => c.item.id === id )?.card ?? null,

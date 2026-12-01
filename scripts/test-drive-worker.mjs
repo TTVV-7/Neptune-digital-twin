@@ -105,6 +105,7 @@ import {
 	GHOST_BYTES, GHOST_DENSITY, GHOST_EVERY, GHOST_SAMPLES, GHOST_TEXT, PASS_SLACK, SAMPLE_SLACK, TURN, countFor, everyFor, ghostFault, ghostText, localOf, packGhost, readGhost, sampleTime,
 } from '../src/drive-app/ghost-rules.js';
 import { HANDLE, escapeHtml, handleOf, hoopKinds, kindsOn, linkWords, liveChallenges, liveKinds } from '../worker/drive/challenges.js';
+import { HOOP_HEADROOM } from '../src/plane-flight.js';
 
 const PORT = Number( process.env.TEST_DRIVE_WORKER_PORT ) || 8796;
 const MAPS_KEY = 'test-maps-key-not-real';
@@ -6136,8 +6137,9 @@ describe( 'World Drive challenges: hoop runs (the Moon\'s, since 2026-11-26)', (
 		assert.equal( hoopStyle( find( 'ceres', 'Occator' ) ), 'crater' );
 		// Their paces: Mars slower than the Moon, Vesta faster; each checked against its own.
 		assert.ok( COURSES.mars.boost < COURSES.moon.boost && COURSES.vesta.boost > COURSES.moon.boost );
-		for ( const world of HOOP_WORLDS ) assert.equal( fastestFor( 'hoops', world ), COURSES[ world ].boost / 3.6 );
-		assert.equal( COURSE_FASTEST, COURSES.vesta.boost / 3.6 );
+		// (Times HOOP_HEADROOM: the plane's dives and dashes go past the boost's top, plane-flight.js.)
+		for ( const world of HOOP_WORLDS ) assert.equal( fastestFor( 'hoops', world ), COURSES[ world ].boost / 3.6 * HOOP_HEADROOM );
+		assert.equal( COURSE_FASTEST, COURSES.vesta.boost / 3.6 * HOOP_HEADROOM );
 		const legs = route => {
 
 			let [ lat, lon ] = [ route.start.lat, route.start.lon ];
@@ -6200,7 +6202,7 @@ describe( 'World Drive challenges: hoop runs (the Moon\'s, since 2026-11-26)', (
 	test( 'a hoop run\'s time: checked against the course\'s top speed, a missed hoop taking HOOP_MISS and constraining nothing, the finish never missed', () => {
 
 		assert.ok( COURSE.boost / 3.6 > FASTEST );
-		assert.equal( fastestFor( 'hoops', 'moon' ), COURSE.boost / 3.6 );
+		assert.equal( fastestFor( 'hoops', 'moon' ), COURSE.boost / 3.6 * HOOP_HEADROOM );
 		assert.equal( fastestFor( 'hoops' ), COURSE_FASTEST );
 		assert.equal( fastestFor( 'sprint' ), FASTEST );
 		const route = makeRoute( { kind: 'hoops', size: 'week', world: 'moon', place: place( 'Copernicus crater' ) }, random() );
@@ -6213,7 +6215,8 @@ describe( 'World Drive challenges: hoop runs (the Moon\'s, since 2026-11-26)', (
 
 		}
 
-		const quick = flown( challenge, MOON_TOP * 1.3 );
+		// (Past even the dives' and dashes' HOOP_HEADROOM.)
+		const quick = flown( challenge, MOON_TOP * HOOP_HEADROOM * 1.3 );
 		assert.equal( checkPasses( challenge, quick.ms, quick.passes ), false );
 		// The same passes as a sprint (the ground's FASTEST): too quick.
 		const cruise = flown( challenge, COURSE.cruise / 3.6 );
@@ -8331,7 +8334,7 @@ describe( 'World Drive challenges', () => {
 	test( 'the migration: the challenges\' tables, keyed as their asks read them, with nothing of an address', () => {
 
 		const columns = table => server.d1( `PRAGMA table_info( ${ table } )` ).map( c => c.name );
-		assert.deepEqual( columns( 'challenges' ), [ 'id', 'period', 'world', 'kind', 'place', 'region', 'route', 'source', 'starts_at', 'ends_at', 'drivers', 'created_at', 'replaced_at', 'final_at', 'ghost_bytes' ] );
+		assert.deepEqual( columns( 'challenges' ), [ 'id', 'period', 'world', 'kind', 'place', 'region', 'route', 'source', 'starts_at', 'ends_at', 'drivers', 'created_at', 'replaced_at', 'final_at', 'ghost_bytes', 'handling' ] );
 		assert.deepEqual( columns( 'challenge_picks' ), [ 'period', 'world', 'kind', 'place', 'region', 'lat', 'lon', 'heading', 'created_at' ] );
 		assert.deepEqual( columns( 'challenge_places' ), [ 'world', 'cell_row', 'cell_column', 'name', 'region', 'lat', 'lon', 'created_at' ] );
 		assert.ok( columns( 'players' ).includes( 'last_time_at' ) );

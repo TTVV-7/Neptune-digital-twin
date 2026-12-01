@@ -154,6 +154,7 @@
 	position: absolute;
 	left: 0;
 	top: 0;
+	z-index: 2;
 	padding: 3px 8px;
 	border-radius: 6px;
 	background: var( --panel );
@@ -162,6 +163,97 @@
 	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
+}
+
+/* An edge's length, CAD-style (handles.js): white on a dark halo, along the edge, outside the
+   outline. A click on it types a length in. */
+.handles .dimension {
+	position: absolute;
+	left: 0;
+	top: 0;
+	padding: 1px 4px;
+	border-radius: 3px;
+	background: rgba( 16, 22, 28, 0.62 );
+	color: #fff;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 14px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	text-shadow: 0 0 2px #000, 0 0 3px #000;
+	pointer-events: auto;
+	cursor: text;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.handles .dimension:hover {
+	background: var( --accent );
+	text-shadow: none;
+}
+
+/* The box a length is typed into, over its label; and the picked point's box. */
+.handles .dimension-input,
+.handles .point-box input {
+	box-sizing: border-box;
+	width: 70px;
+	padding: 3px 5px;
+	border: 1px solid var( --accent );
+	border-radius: 4px;
+	background: #0b1117;
+	color: var( --text );
+	font: inherit;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	pointer-events: auto;
+}
+
+.handles .dimension-input {
+	position: absolute;
+	left: 0;
+	top: 0;
+	z-index: 1;
+	box-shadow: 0 1px 4px rgba( 0, 0, 0, 0.5 );
+}
+
+/* A value that wasn't taken (the edges would cross): outlined red for a moment. */
+.handles .dimension-input.refused,
+.handles .point-box input.refused {
+	border-color: #e5484d;
+	box-shadow: 0 0 0 2px rgba( 229, 72, 77, 0.6 );
+}
+
+.handles .point-box {
+	position: absolute;
+	left: 0;
+	top: 0;
+	z-index: 1;
+	display: grid;
+	gap: 3px;
+	padding: 5px 7px 6px;
+	border-radius: 6px;
+	background: var( --panel );
+	box-shadow: 0 1px 6px rgba( 0, 0, 0, 0.45 );
+	color: var( --muted );
+	font-size: 11px;
+	pointer-events: auto;
+}
+
+.handles .point-box .point-title {
+	color: var( --text );
+	font-weight: 600;
+}
+
+.handles .point-box label {
+	display: grid;
+	grid-template-columns: 34px auto 14px;
+	align-items: center;
+	gap: 4px;
+}
+
+.handles.dragging .dimension,
+.handles.dragging .point-box {
+	display: none;
 }
 
 @media ( pointer: coarse ) {

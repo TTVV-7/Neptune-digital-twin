@@ -1,9 +1,10 @@
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { headingToYaw } from './geo.js';
 import { FT, H_PILE, PAINT, PANEL, Parts, SHEET, hPile, hydraulicCylinder, sheetWall, trenchBox, trenchBoxWeight } from './shoring-models.js';
 import { CORNER_REACH, shoreTheGround } from './shoring-ground.js';
-import { COVERED, NO_SUPPORT, SYSTEMS, WALER_DEPTH, geometryAtStage, normaliseExcavation, normalizeSupport, planExcavation } from './excavation-design.js';
+import { COVERED, NO_SUPPORT, SYSTEMS, WALER_DEPTH, edgeSheets, geometryAtStage, normaliseExcavation, normalizeSupport, pitFrame, pitToEnu, planExcavation } from './excavation-design.js';
+import { BASE_BOX, MAX_SPREAD, STACKER, boxRun, boxStack } from './box-run.js';
 
 // Shoring for excavations: trench boxes, slide rail and hydraulic shores, which shore a trench or
 // pit as a whole, and walls of sheet piles, soldier piles with timber lagging, secant piles or
@@ -18,20 +19,15 @@ import { COVERED, NO_SUPPORT, SYSTEMS, WALER_DEPTH, geometryAtStage, normaliseEx
 // from the supplier's tabulated data or designed by an engineer (see docs/shoring.md).
 
 export { NO_SUPPORT, normalizeSupport };
+export { boxRun, boxStack } from './box-run.js';
 // Dropdown names -> param values: none, then every system by its name.
 export const SUPPORTS = {
 	'none / sloped': NO_SUPPORT,
 	...Object.fromEntries( Object.entries( SYSTEMS ).map( ( [ id, system ] ) => [ system.label, id ] ) ),
 };
 
-// Standard trench box lengths and panel heights, in feet, as they're sold.
-const BOX_LENGTHS = [ 24, 20, 16, 12, 10, 8 ];
-const BASE_BOX = 8;
-const STACKER = 4;
-// A run of boxes may be this much longer than the trench (a 13.4 m trench takes 24 + 20 ft).
-const FIT = 0.05;
-// Spreaders, with extensions, reach about this far between the panels.
-const MAX_SPREAD = 4.5;
+// Trench box lengths and panel heights, and how a run of them is laid, are box-run.js's (the
+// trench design lays them the same way); exported from here too, as they always were.
 // Hydraulic shores: up to 2.4 m (8 ft) apart along the trench, cylinders up to about 4 m.
 const SHORE_SPACING = 2.4;
 const MAX_SHORE_SPAN = 4;
@@ -89,7 +85,10 @@ export function planShoring( raw ) {
 		const design = planExcavation( { ...rest, stage: - 1 } );
 		const { geom, plan: bracing } = design;
 		let plan;
-		if ( geom.trench ) plan = planTrench( design );
+		// A shaped pit, shored or cut edge by edge: along its outline.
+		if ( geom.polygon && geom.edges?.some( e => e.method === 'wall' || e.method === 'trench' ) ) plan = planPolygonShoring( design );
+		else if ( geom.polygon ) plan = { summary: '', wall: 0, weight: '', notes: [], shored: [], build: null };
+		else if ( geom.trench ) plan = planTrench( design );
 		else if ( bracing.type === 'classic' ) plan = classicWalls( design );
 		else if ( bracing.walls.length ) plan = planWalls( design );
 		else plan = { summary: '', wall: 0, weight: '', notes: [], shored: [], build: null };
@@ -244,66 +243,6 @@ function planTrenchBoxes( { width, length, depth, ...given } ) {
 
 		},
 	};
-
-}
-
-// Box lengths (ft) for a trench `along` metres long: of the runs that leave less than the
-// shortest box uncovered, the one with the fewest boxes, then the longest run, longest boxes first.
-export function boxRun( along ) {
-
-	const limit = Math.floor( ( along + FIT ) / FT + 1e-9 );
-	const shortest = BOX_LENGTHS[ BOX_LENGTHS.length - 1 ];
-	// fewest[ t ]: the fewest boxes making exactly t ft, and the longest box to start with.
-	const fewest = new Array( limit + 1 ).fill( Infinity );
-	const first = new Array( limit + 1 ).fill( 0 );
-	fewest[ 0 ] = 0;
-	for ( let t = 1; t <= limit; t ++ ) {
-
-		for ( const ft of BOX_LENGTHS ) {
-
-			if ( ft <= t && fewest[ t - ft ] + 1 < fewest[ t ] ) {
-
-				fewest[ t ] = fewest[ t - ft ] + 1;
-				first[ t ] = ft;
-
-			}
-
-		}
-
-	}
-
-	let best = - 1;
-	for ( let t = limit; t > 0; t -- ) {
-
-		if ( ! Number.isFinite( fewest[ t ] ) || along - t * FT >= shortest * FT - FIT ) continue;
-		if ( best === - 1 || fewest[ t ] < fewest[ best ] ) best = t;
-
-	}
-
-	const run = [];
-	for ( let t = best; t > 0; t -= first[ t ] ) run.push( first[ t ] );
-	return run.sort( ( a, b ) => b - a );
-
-}
-
-// Panel heights (ft) from the bottom up, standing at least 0.3 m out of the ground: 2.4 m (8 ft)
-// boxes and a 1.2 m (4 ft) stacker on top where that's enough. A pit no deeper than 1.2 m, which
-// needs no support, gets a 1.2 m box.
-export function boxStack( depth ) {
-
-	if ( depth <= SAFE_DEPTH ) return [ STACKER ];
-	const top = depth + ABOVE;
-	const stack = [];
-	let height = 0;
-	while ( height < top - 0.01 ) {
-
-		const ft = top - height <= STACKER * FT + 0.01 && stack.length > 0 ? STACKER : BASE_BOX;
-		stack.push( ft );
-		height += ft * FT;
-
-	}
-
-	return stack;
 
 }
 
@@ -937,6 +876,458 @@ function boardWhen( y ) {
 
 }
 
+// --- shaped pits ----------------------------------------------------------------------------------
+
+// The shoring of a pit drawn by its points (excavation-design.js polygonBracingPlan), edge by edge:
+// walls of each edge's system along its line, corner pieces where two walls of a system meet, slide
+// rail panels between posts, trench boxes spread between edges that face each other, and the support
+// levels' members, mitred at the corners. What the plan flags (a corner too sharp, an edge with
+// nothing to spread against) isn't drawn. The ground's face isn't straightened behind it as a
+// rectangle's is (shoring-ground.js takes four sides), so on a shaped pit the terrain's eased face
+// shows a little in front of the shoring at its foot unless the ground is straightened behind it
+// (shoring-ground.js, from plan.edges).
+function planPolygonShoring( { geom, plan: bp, quantities } ) {
+
+	const D = geom.depth;
+	const edges = geom.edges;
+	const walls = edges.filter( e => e.method === 'wall' ).map( edgeWall );
+	const sum = ( list, f ) => list.reduce( ( total, item ) => total + f( item ), 0 );
+	const members = type => bp.members.filter( m => m.type === type );
+	const summary = [];
+	const piles = {};
+	let steel = 0;
+	let concrete = 0;
+	for ( const id of Object.keys( SYSTEMS ) ) {
+
+		const runs = quantities.walls.filter( w => w.system === id );
+		if ( runs.length === 0 ) continue;
+		const system = SYSTEMS[ id ];
+		const length = bp.pileLength[ id ];
+		const where = edgesText( runs.map( w => w.n ), edges.length );
+		const count = quantities.piles[ id ];
+		piles[ id ] = count;
+		if ( id === 'sheet-piles' ) {
+
+			const { standard, fabricated } = quantities.cornerPiles;
+			const corners = standard + fabricated;
+			summary.push( `${ count } sheets (Z-profile, ${ SHEET.width } m wide) on ${ where }, ${ metres( length ) } long each${ corners ? `, with ${ plural( corners, 'corner pile' ) }${ fabricated ? ` (${ fabricated } fabricated to the angle)` : '' }` : '' }` );
+			steel += ( count + corners ) * length * KG.sheet;
+
+		} else if ( id === 'soldier-piles' ) {
+
+			const lagging = sum( runs, w => w.lagging );
+			summary.push( `${ count } soldier piles (HP310, ${ maxOf( runs.map( w => w.length / w.bays ) ) } m apart or less) on ${ where }, ${ metres( length ) } long each, ${ Math.round( lagging ) } m² of timber lagging (${ ( lagging * BOARD.thick ).toFixed( 1 ) } m³)` );
+			steel += count * length * H_PILE.kgPerM;
+
+		} else {
+
+			const gap = Math.round( Math.abs( system.diameter - system.centres ) * 1000 );
+			const spec = id === 'secant-piles' ? `${ system.diameter } m, ${ gap } mm overlap` : `${ system.diameter } m, ${ gap } mm gaps`;
+			summary.push( `${ count } ${ id === 'secant-piles' ? 'secant' : 'contiguous' } piles (${ spec }) on ${ where }, ${ metres( length ) } long each, under a capping beam` );
+			concrete += count * Math.PI * ( system.diameter / 2 ) ** 2 * length + sum( runs, w => w.length ) * system.diameter * ( CAP_DEPTH + system.stickUp );
+
+		}
+
+	}
+
+	const notes = [];
+	const stack = boxStack( D ).map( ft => ft * FT );
+	const height = stack.reduce( ( a, b ) => a + b, 0 );
+	if ( quantities.slideRail ) {
+
+		const { panels, posts, cornerPosts } = quantities.slideRail;
+		const lined = bp.slideRail.edges;
+		const perimeter = sum( lined, e => edges[ e.n - 1 ].length );
+		const adjustable = bp.corners.filter( c => c.kind === 'corner-post' && ! c.standard ).length;
+		summary.push( `slide rail on ${ edgesText( lined.map( e => e.n ), edges.length ) }: ${ panels } panels in ${ posts } posts, ${ stack.length } high, ${ plural( cornerPosts, 'corner post' ) }${ adjustable ? ` (${ adjustable } adjustable)` : '' }` );
+		steel += perimeter * height * 120 + posts * ( D + Math.max( 0.6, height - D + 0.2 ) ) * 200;
+		if ( D > 7.5 ) notes.push( 'Deeper than most slide rail systems go (about 7.5 m): check with the supplier, or use sheet piles.' );
+
+	}
+
+	if ( bp.boxes.length ) {
+
+		const count = quantities.boxes;
+		summary.push( `${ count } trench box${ count === 1 ? '' : 'es' }${ stack.length > 1 ? ` (${ stack.length } high)` : '' } between ${ listText( bp.boxes.map( b => `E${ b.edges[ 0 ] } and E${ b.edges[ 1 ] }` ) ) }` );
+		for ( const box of bp.boxes ) for ( const ft of box.stack ) for ( const long of box.lengths ) steel += trenchBoxWeight( { length: long * FT, height: ft * FT, width: box.width } );
+
+	}
+
+	if ( quantities.slideRail || bp.boxes.length ) notes.push( MAKERS_DATA );
+	const walers = members( 'waler' );
+	const struts = members( 'strut' );
+	const braces = members( 'corner' );
+	const posts = members( 'kingpost' );
+	const rakers = members( 'raker' );
+	const kickers = members( 'kicker' );
+	const tiebacks = members( 'tieback' );
+	const span = bp.struts?.span ?? 0;
+	const strutKg = KG.strut.find( ( [ upTo ] ) => span <= upTo )[ 1 ];
+	steel += sum( walers, m => m.length ) * KG.waler + sum( struts, m => m.length ) * strutKg + sum( [ ...braces, ...rakers ], m => m.length ) * KG.strut[ 0 ][ 1 ];
+	steel += sum( posts, m => m.length ) * H_PILE.kgPerM + sum( tiebacks, m => m.length * KG.strand + KG.head );
+	concrete += kickers.length * KICKER_VOLUME + sum( tiebacks, m => Math.PI * BOND_RADIUS ** 2 * m.bond );
+	if ( walls.length ) {
+
+		const what = [
+			struts.length ? plural( struts.length, 'strut' ) + ' across' : '',
+			braces.length ? plural( braces.length, 'corner brace' ) : '',
+			posts.length ? plural( posts.length, 'king post' ) : '',
+			rakers.length ? `${ plural( rakers.length, 'raker' ) } to kicker blocks` : '',
+			tiebacks.length ? plural( tiebacks.length, 'tieback' ) : '',
+		].filter( Boolean );
+		const levels = bp.levels.length;
+		// (Left to an engineer: none drawn round an inside corner; walers and corner braces only where
+		// there's no room for rakers.)
+		if ( bp.type === 'design' && ! levels ) summary.push( 'support levels to an engineer\'s design (none drawn: see the checks)' );
+		else if ( bp.type === 'design' ) summary.push( `walers at ${ plural( levels, 'level' ) }, mitred at the corners${ what.length ? `, with ${ listText( what ) }` : '' }; no room for rakers, so the bracing is to an engineer's design (see the checks)` );
+		else summary.push( levels ? `walers at ${ plural( levels, 'level' ) }, mitred at the corners${ what.length ? `, with ${ listText( what ) }` : '' }` : 'cantilevered, with no support levels' );
+		// Walls beside struts with no room for rakers either.
+		const unheld = Object.entries( bp.sideTypes ).filter( ( [ , type ] ) => type === 'design' ).map( ( [ n ] ) => Number( n ) );
+		if ( bp.type !== 'design' && unheld.length ) summary.push( `no room for rakers off ${ edgesText( unheld, edges.length ) }: their bracing is to an engineer's design (see the checks)` );
+		notes.unshift( 'A professional engineer designs the walls and their support: the pile lengths, sizes and levels here are rough.' );
+		if ( walls.some( w => w.edge.system === 'soldier-piles' ) ) notes.push( 'The lagging goes in from the top down, 1.2 to 1.5 m at a time, as the face is dug (FHWA GEC 4).' );
+		if ( rakers.length ) notes.push( 'Rakers: on a shaped pit the plan digs each lift flat; on site leave a berm against the walls until the kicker blocks and rakers are in.' );
+		if ( tiebacks.length ) notes.push( 'Tiebacks run under the ground behind the walls: nothing is dug or piled in their no-dig zone while they\'re in, and under ground that isn\'t the port\'s they need the owner\'s consent (FHWA GEC 4 5.3.6).' );
+
+	}
+
+	return {
+		summary: summary.join( '; ' ),
+		wall: quantities.wallArea + sum( edges.filter( e => e.method === 'trench' ), e => e.length * D ),
+		piles,
+		weight: [ steel >= 50 ? tonnes( steel, 'steel' ) : '', concrete >= 0.5 ? `${ Math.round( concrete ).toLocaleString( 'en-CA' ) } m³ concrete` : '' ].filter( Boolean ).join( ', ' ),
+		notes,
+		sides: 'all',
+		shored: [],
+		// The ground's walls go straight up behind each edge's shoring (shoring-ground.js): how far
+		// behind the edge the shoring's back is, whether it's vertical, and whether it's shored.
+		edges: edges.map( e => {
+
+			const lined = e.method === 'wall' || ( e.system === 'slide-rail' && bp.slideRail?.edges.some( r => r.n === e.n ) ) || ( e.system === 'trench-box' && bp.boxes.some( b => b.edges.includes( e.n ) ) );
+			const back = e.method === 'wall' ? SYSTEMS[ e.system ].back : e.system === 'slide-rail' ? - 0.02 : 0;
+			return { back, vertical: e.profile === 'vertical', shored: lined };
+
+		} ),
+		build( parts ) {
+
+			buildEdgeWalls( parts, geom, bp, walls );
+			buildSlideRail( parts, geom, bp );
+			buildBoxes( parts, geom, bp );
+			buildEdgeMembers( parts, geom, bp );
+			parts.when = 0;
+			rimStrips( parts, geom, walls );
+
+		},
+	};
+
+}
+
+// A metre of worked ground at the rim behind each wall, mitred where it turns a corner onto the next
+// wall, square where the wall stops.
+function rimStrips( parts, geom, walls ) {
+
+	const edges = geom.edges;
+	const back = edge => - SYSTEMS[ edge.system ].back;
+	// Where the line d in from an edge meets the line e in from another: t along the first.
+	const meet = ( edge, d, other, e ) => {
+
+		const cross = edge.dir[ 0 ] * other.dir[ 1 ] - edge.dir[ 1 ] * other.dir[ 0 ];
+		if ( Math.abs( cross ) < 1e-9 ) return null;
+		const px = edge.a[ 0 ] + edge.inward[ 0 ] * d, py = edge.a[ 1 ] + edge.inward[ 1 ] * d;
+		const qx = other.a[ 0 ] + other.inward[ 0 ] * e, qy = other.a[ 1 ] + other.inward[ 1 ] * e;
+		return ( ( qx - px ) * other.dir[ 1 ] - ( qy - py ) * other.dir[ 0 ] ) / cross;
+
+	};
+	for ( const wall of walls ) {
+
+		const { edge } = wall;
+		const before = edges[ ( edge.n - 2 + edges.length ) % edges.length ];
+		const after = edges[ edge.n % edges.length ];
+		const end = ( d, other, t ) => other.method === 'wall' ? meet( edge, d, other, back( other ) + d - back( edge ) ) ?? t : t;
+		const pairs = [ 0, 1 ].map( k => {
+
+			const other = k ? after : before;
+			const t = k ? edge.length : 0;
+			return [ back( edge ), back( edge ) - RIM_STRIP ].map( d => wall.at( end( d, other, t ), d ) );
+
+		} );
+		parts.add( PAINT.earth, groundStrip( pairs, 0.012 ) );
+
+	}
+
+}
+
+// An edge as a wall in the shoring group's frame (x = u, z = -v): its length, which way it runs
+// and its inward normal, and at( s, d ): the point s along it from its first point and d in from
+// its line (negative: behind it), as wallsOf gives a rectangle's.
+function edgeWall( edge ) {
+
+	const a = new Vector3( edge.a[ 0 ], 0, - edge.a[ 1 ] );
+	const dir = new Vector3( edge.dir[ 0 ], 0, - edge.dir[ 1 ] );
+	const inward = new Vector3( edge.inward[ 0 ], 0, - edge.inward[ 1 ] );
+	return { edge, length: edge.length, dir, inward, at: ( s, d ) => a.clone().addScaledVector( dir, s ).addScaledVector( inward, d ) };
+
+}
+
+// A box lined up with any edge: centred s along it and d in from its line, `along` long, `thick`
+// deep (inward), `height` tall from y0.
+function edgeBox( parts, material, wall, s, d, along, thick, height, y0 ) {
+
+	const p = wall.at( s, d );
+	parts.box( material, [ thick, height, along ], [ p.x, y0, p.z ], Math.atan2( wall.dir.x, wall.dir.z ) );
+
+}
+
+// Each wall edge's sheets or piles, down to the toe and up to the stick-up. Sheet piles are one
+// corrugated line round the pit when every edge is sheet-piled, so the corners join; a corner pile
+// stands at each corner the plan has one for. Soldier and bored piles share the pile at a corner
+// with the wall going on round it.
+function buildEdgeWalls( parts, geom, bp, walls ) {
+
+	const D = geom.depth;
+	const bottom = - D - bp.toe;
+	const h = SHEET.depth / 2;
+	const corner = n => bp.corners.find( c => c.n === n );
+	const next = wall => wall.edge.n % geom.edges.length + 1;
+	parts.when = 0;
+	const sheets = walls.filter( w => w.edge.system === 'sheet-piles' );
+	const ring = sheets.length === geom.edges.length;
+	const loop = [];
+	for ( const wall of sheets ) {
+
+		// As many as the quantities count (a corner pile stands in for half a sheet at its end).
+		const n = edgeSheets( wall.edge, bp.corners, geom.edges.length );
+		const b = wall.length / n;
+		const line = [];
+		for ( let k = 0; k < n; k ++ ) {
+
+			const d = k % 2 ? h : - h;
+			line.push( [ k * b, d ], [ k * b + SHEET.flange, d ], [ ( k + 1 ) * b - SHEET.flange, - d ] );
+
+		}
+
+		line.push( [ wall.length, n % 2 ? h : - h ] );
+		const points = line.map( ( [ s, d ] ) => wall.at( s, d ) );
+		if ( ring ) loop.push( ...points.slice( 0, - 1 ) );
+		else parts.add( PAINT.sheet, sheetWall( points.map( p => [ p.x, p.z ] ), bottom, SYSTEMS[ 'sheet-piles' ].stickUp, false ) );
+		parts.add( PAINT.earth, groundStrip( line.map( ( [ s, d ] ) => [ wall.at( s, d ), wall.at( s, - h - SHEET_GAP ) ] ), 0.012 ) );
+
+	}
+
+	if ( ring ) parts.add( PAINT.sheet, sheetWall( loop.map( p => [ p.x, p.z ] ), bottom, SYSTEMS[ 'sheet-piles' ].stickUp ) );
+	// Corner piles: a corner section standing at the corner, the sheets' depth square.
+	for ( const c of bp.corners.filter( c => c.kind === 'corner-pile' ) ) parts.box( PAINT.sheet, [ SHEET.depth, SYSTEMS[ 'sheet-piles' ].stickUp - bottom, SHEET.depth ], [ c.at[ 0 ], bottom, - c.at[ 1 ] ], Math.atan2( geom.edges[ c.n - 1 ].dir[ 0 ], - geom.edges[ c.n - 1 ].dir[ 1 ] ) );
+
+	for ( const wall of walls ) {
+
+		const { edge } = wall;
+		const system = SYSTEMS[ edge.system ];
+		if ( edge.system === 'sheet-piles' ) continue;
+		const bays = Math.max( 1, Math.ceil( edge.length / ( system.spacing ?? system.centres ) - 0.01 ) );
+		const spacing = edge.length / bays;
+		// The pile at the far end is the next wall's first, where they share a corner.
+		const shared = [ 'corner-soldier', 'corner-bored' ].includes( corner( next( wall ) )?.kind );
+		const at = Array.from( { length: shared ? bays : bays + 1 }, ( _, k ) => k * spacing );
+		if ( edge.system === 'soldier-piles' ) {
+
+			const yaw = Math.atan2( - wall.inward.z, wall.inward.x );
+			for ( const t of at ) {
+
+				const p = wall.at( t, 0 );
+				hPile( parts, { x: p.x, z: p.z, y0: bottom, y1: system.stickUp, yaw } );
+
+			}
+
+			const pitch = BOARD.high + BOARD.gap;
+			const boards = Math.max( 1, Math.ceil( ( D + ABOVE - 0.05 ) / pitch ) );
+			for ( let i = boards - 1; i >= 0; i -- ) {
+
+				const y = - D + i * pitch;
+				parts.when = boardWhen( y );
+				for ( let k = 0; k < bays; k ++ ) edgeBox( parts, PAINT.timber, wall, ( k + 0.5 ) * spacing, 0.0925, spacing - 0.02, BOARD.thick, Math.min( BOARD.high, ABOVE - y ), y );
+
+			}
+
+			parts.when = 0;
+
+		} else {
+
+			const r = system.diameter / 2;
+			const secant = edge.system === 'secant-piles';
+			at.forEach( ( t, k ) => {
+
+				const p = wall.at( t, - r );
+				parts.rod( secant && k % 2 === 0 ? PAINT.concreteLight : PAINT.concrete, r, new Vector3( p.x, bottom, p.z ), new Vector3( p.x, - CAP_DEPTH + 0.05, p.z ), 16 );
+
+			} );
+			edgeBox( parts, PAINT.concrete, wall, wall.length / 2, - r, wall.length + system.diameter, system.diameter, CAP_DEPTH + system.stickUp, - CAP_DEPTH );
+
+		}
+
+	}
+
+}
+
+// Slide rail along the edges the plan lines: posts at the corners and every 4 m or less, panels
+// stacked to the rim between them.
+function buildSlideRail( parts, geom, bp ) {
+
+	if ( ! bp.slideRail ) return;
+	const D = geom.depth;
+	const stack = bp.slideRail.stack.map( ft => ft * FT );
+	const height = stack.reduce( ( a, b ) => a + b, 0 );
+	const top = Math.max( 0.6, height - D + 0.2 );
+	for ( const lined of bp.slideRail.edges ) {
+
+		const wall = edgeWall( geom.edges[ lined.n - 1 ] );
+		for ( const t of lined.posts ) edgeBox( parts, PAINT.railPost, wall, t, 0.125, 0.3, 0.25, D + top, - D );
+		const stops = [ 0, ...lined.posts, wall.length ];
+		for ( let k = 0; k < stops.length - 1; k ++ ) {
+
+			const s0 = k === 0 ? 0.3 : stops[ k ] - 0.1;
+			const s1 = k === stops.length - 2 ? wall.length - 0.3 : stops[ k + 1 ] + 0.1;
+			let y = - D;
+			for ( const h of stack ) {
+
+				edgeBox( parts, PAINT.railPanel, wall, ( s0 + s1 ) / 2, 0.08, s1 - s0, 0.12, h, y );
+				edgeBox( parts, PAINT.railPanel, wall, ( s0 + s1 ) / 2, 0.15, s1 - s0, 0.04, 0.08, y + h - 0.08 );
+				y += h;
+
+			}
+
+		}
+
+	}
+
+	// Corner, line and end posts, just inside the corner, square to the bisector.
+	for ( const c of bp.corners.filter( c => [ 'corner-post', 'line-post', 'end-post' ].includes( c.kind ) ) ) {
+
+		const q = geom.edges[ c.n - 1 ];
+		const p = geom.edges[ ( c.n - 2 + geom.edges.length ) % geom.edges.length ];
+		const bisector = [ p.inward[ 0 ] + q.inward[ 0 ], p.inward[ 1 ] + q.inward[ 1 ] ];
+		const length = Math.hypot( ...bisector ) || 1;
+		const at = [ c.at[ 0 ] + 0.15 * Math.SQRT2 * bisector[ 0 ] / length, c.at[ 1 ] + 0.15 * Math.SQRT2 * bisector[ 1 ] / length ];
+		parts.box( PAINT.railPost, [ 0.3, D + top, 0.3 ], [ at[ 0 ], - D, - at[ 1 ] ], Math.atan2( bisector[ 0 ], - bisector[ 1 ] ) );
+
+	}
+
+}
+
+// Trench boxes between the edges the plan pairs: a run of them along the overlap, stacked for the
+// depth, each built as a box along z (shoring-models.js trenchBox) and turned onto the pair.
+function buildBoxes( parts, geom, bp ) {
+
+	const D = geom.depth;
+	for ( const box of bp.boxes ) {
+
+		const p = geom.edges[ box.edges[ 0 ] - 1 ];
+		const run = box.lengths.reduce( ( sum, ft ) => sum + ft * FT, 0 );
+		const middle = ( box.t0 + box.t1 ) / 2;
+		const centre = new Vector3( p.a[ 0 ] + p.dir[ 0 ] * middle + p.inward[ 0 ] * box.width / 2, 0, - ( p.a[ 1 ] + p.dir[ 1 ] * middle + p.inward[ 1 ] * box.width / 2 ) );
+		const across = new Vector3( p.inward[ 0 ], 0, - p.inward[ 1 ] );
+		const up = new Vector3( 0, 1, 0 );
+		const matrix = new Matrix4().makeBasis( across, up, across.clone().cross( up ) ).setPosition( centre );
+		const local = new Parts();
+		let z = - run / 2;
+		for ( const long of box.lengths ) {
+
+			let y = - D;
+			for ( const ft of box.stack ) {
+
+				trenchBox( local, { length: long * FT, height: ft * FT, width: box.width, y0: y, z0: z + long * FT / 2 } );
+				y += ft * FT;
+
+			}
+
+			z += long * FT;
+
+		}
+
+		for ( const [ material, list ] of local.lists ) for ( const geometry of list ) parts.add( material, geometry.applyMatrix4( matrix ) );
+
+	}
+
+}
+
+// The support levels' members on a shaped pit, each level after the walls and the one above it:
+// walers along each wall edge, mitred to the next (each flange cut to its own line), struts, corner
+// braces, king posts, rakers to kicker blocks and tiebacks.
+function buildEdgeMembers( parts, geom, bp ) {
+
+	const D = geom.depth;
+	const v = ( [ x, y, z ] ) => new Vector3( x, y, z );
+	for ( const m of bp.members ) {
+
+		parts.when = m.level === null || m.level === undefined ? 0 : m.level + 1;
+		const edge = m.side ? geom.edges[ m.side - 1 ] : null;
+		if ( m.type === 'waler' ) {
+
+			// A W360 on its side: flanges up and down its face, web level; each flange and the web cut
+			// to the corner's bisector, so an inner one is shorter than the outer.
+			const wall = edgeWall( edge );
+			const a = v( m.a );
+			const length = a.distanceTo( v( m.b ) );
+			const cut = ( offset, angle ) => angle === 180 ? 0 : offset / Math.tan( angle * Math.PI / 360 );
+			const piece = ( offset, thick, height, y0 ) => {
+
+				const s0 = cut( offset, m.mitre[ 0 ] );
+				const s1 = length - cut( offset, m.mitre[ 1 ] );
+				const p = a.clone().addScaledVector( wall.dir, ( s0 + s1 ) / 2 ).addScaledVector( wall.inward, offset );
+				parts.box( PAINT.waler, [ thick, height, s1 - s0 ], [ p.x, y0, p.z ], Math.atan2( wall.dir.x, wall.dir.z ) );
+
+			};
+			const y = m.a[ 1 ];
+			for ( const f of [ - 1, 1 ] ) piece( f * 0.17, 0.02, 0.25, y - 0.125 );
+			piece( 0, 0.34, 0.016, y - 0.008 );
+
+		} else if ( m.type === 'strut' ) {
+
+			const span = bp.struts?.span ?? m.length;
+			parts.rod( PAINT.strut, span <= 12 ? 0.16 : span <= 20 ? 0.25 : 0.3, v( m.a ), v( m.b ), 12 );
+
+		} else if ( m.type === 'corner' || m.type === 'raker' ) {
+
+			parts.rod( PAINT.strut, m.type === 'corner' ? 0.14 : 0.16, v( m.a ), v( m.b ), 12 );
+
+		} else if ( m.type === 'kingpost' ) {
+
+			hPile( parts, { x: m.a[ 0 ], z: m.a[ 2 ], y0: m.a[ 1 ], y1: m.b[ 1 ], yaw: m.yaw ?? 0 } );
+
+		} else if ( m.type === 'kicker' ) {
+
+			parts.box( PAINT.concrete, [ m.size.across, m.size.height, m.size.along ], [ m.a[ 0 ], - D - m.size.height / 2, m.a[ 2 ] ], m.yaw ?? 0 );
+
+		} else if ( m.type === 'tieback' ) {
+
+			const wall = edgeWall( edge );
+			const a = v( m.a );
+			const start = v( m.bondStart );
+			const end = v( m.b );
+			const back = a.clone().sub( end ).normalize();
+			// The bearing plate on the waler's face, where the head is.
+			const head = a.clone().addScaledVector( wall.inward, 0.02 );
+			parts.box( PAINT.strut, [ 0.04, 0.34, 0.34 ], [ head.x, a.y - 0.17, head.z ], Math.atan2( wall.dir.x, wall.dir.z ) );
+			parts.rod( PAINT.strut, 0.07, a.clone().addScaledVector( back, 0.03 ), a.clone().addScaledVector( back, 0.16 ), 10 );
+			parts.rod( PAINT.tendon, 0.035, a, start, 8 );
+			parts.rod( PAINT.concrete, BOND_RADIUS, start, end, 10 );
+
+		}
+
+	}
+
+	parts.when = 0;
+
+}
+
+// 'E2', 'E1 and E3', 'every edge'.
+function edgesText( list, count ) {
+
+	const sorted = [ ...new Set( list ) ].sort( ( a, b ) => a - b );
+	if ( sorted.length === count ) return 'every edge';
+	return listText( sorted.map( n => `E${ n }` ) );
+
+}
+
 // --- the pit's frame ----------------------------------------------------------------------------
 
 // The four walls of a pit `width` (x) by `length` (z), centred, going round: each with where
@@ -1095,7 +1486,26 @@ export function setUpShoring( { scene, models, terrain, layers, kind, rimOf } ) 
 
 	// The ground's walls go straight up behind the shoring (shoring-ground.js), side by side: the
 	// sides shored as far as the shoring reaches, next to vertical sides as dug.
-	const shapeGround = () => ground.set( ! drawn ? [] : [ ...shown ].filter( ( [ , item ] ) => item.group.visible ).map( ( [ entry, { group, plan, stage } ] ) => {
+	// A shaped pit's along each of its edges (setShapes).
+	const shapeGround = () => {
+
+		const visible = ! drawn ? [] : [ ...shown ].filter( ( [ , item ] ) => item.group.visible );
+		ground.setShapes( visible.filter( ( [ entry ] ) => entry.params.points ).map( ( [ entry, { group, plan } ] ) => {
+
+			const frame = pitFrame( entry.state );
+			const points = planExcavation( entry.params ).geom.points.map( ( [ u, v ] ) => {
+
+				const { east, north } = pitToEnu( frame, u, v );
+				return [ - east, north ];
+
+			} );
+			return { rim: group.position.y, points, edges: plan.edges };
+
+		} ) );
+		shapeSides( visible.filter( ( [ entry ] ) => ! entry.params.points ) );
+
+	};
+	const shapeSides = list => ground.set( list.map( ( [ entry, { group, plan, stage } ] ) => {
 
 		const design = planExcavation( entry.params );
 		const geom = geometryAtStage( design.geom, design.plan, stage ?? design.stage );
@@ -1313,6 +1723,9 @@ const BRACING_NAMES = {
 	rakers: 'Rakers to kicker blocks',
 	tiebacks: 'Tiebacks',
 	classic: 'One waler 0.7 m down, as the first shoring had it',
+	design: 'To an engineer\'s bracing design (this shape has an inside corner)',
+	// A convex pit too tight for rakers off its walls.
+	crowded: 'To an engineer\'s bracing design (no room on the floor for rakers)',
 };
 
 // The support levels, for the P panel: what holds the walls, where the levels are and what's in
@@ -1324,8 +1737,8 @@ function levelsText( { params, geom, plan, quantities } ) {
 	const D = geom.depth;
 	const parts = [];
 	// The first shoring gave soldier piles no levels at all.
-	const name = plan.type === 'classic' && plan.levels.length === 0 ? 'None (cantilever), as the first shoring had it' : BRACING_NAMES[ plan.type ];
-	const head = `${ name }${ params.bracing === 'auto' ? `, suggested for ${ metres( D ) } deep` : '' }`;
+	const title = plan.type === 'classic' && plan.levels.length === 0 ? 'None (cantilever), as the first shoring had it' : BRACING_NAMES[ plan.type === 'design' && plan.crowded ? 'crowded' : plan.type ];
+	const head = `${ title }${ params.bracing === 'auto' ? `, suggested for ${ metres( D ) } deep` : '' }`;
 	if ( plan.levels.length ) {
 
 		const how = plan.suggested ? ' (a rule of thumb from CN\'s shoring criteria: the first within 1.5 m of the top, then no more than 3 m apart or above the floor)' : '';
@@ -1335,7 +1748,12 @@ function levelsText( { params, geom, plan, quantities } ) {
 
 	// Sides held another way than the rest (a wall with none opposite to strut against).
 	const types = Object.entries( plan.sideTypes ).filter( ( [ , type ] ) => type !== plan.type && plan.type !== 'classic' && type !== 'none' );
-	if ( types.length ) parts.push( types.map( ( [ n, type ] ) => `side ${ n } ${ type === 'rakers' ? 'on rakers, with no wall opposite' : type }` ).join( ', ' ) );
+	const name = n => geom.edges ? `E${ n }` : `side ${ n }`;
+	// (Walls alike together: "E3 and E4 to an engineer's ...".)
+	const held = type => type === 'rakers' ? 'on rakers, with no wall opposite' : type === 'struts' ? 'held by the corner braces' : type === 'design' ? 'to an engineer\'s bracing design, with no room for rakers' : type;
+	const alike = new Map();
+	for ( const [ n, type ] of types ) alike.set( type, [ ...alike.get( type ) ?? [], name( n ) ] );
+	if ( types.length ) parts.push( [ ...alike ].map( ( [ type, list ] ) => `${ listText( list ) } ${ held( type ) }` ).join( ', ' ) );
 
 	if ( quantities.struts.count ) parts.push( `${ plural( quantities.struts.count, 'strut' ) } ${ metres( Math.max( 0, plan.struts.span ) ) } long${ quantities.corners ? `, ${ plural( quantities.corners, 'corner brace' ) }` : '' }${ quantities.kingPosts ? `, ${ plural( quantities.kingPosts, 'king post' ) } under them` : '' }` );
 	else if ( quantities.corners ) parts.push( plural( quantities.corners, 'corner brace' ) );
@@ -1358,11 +1776,11 @@ function levelsText( { params, geom, plan, quantities } ) {
 
 		}
 
-		parts.push( [ ...reaches ].map( ( [ r, list ] ) => `no-dig zone ${ r } behind ${ sidesText( list ) }` ).join( ', ' ) );
+		parts.push( [ ...reaches ].map( ( [ r, list ] ) => `no-dig zone ${ r } behind ${ geom.edges ? edgesText( list, geom.edges.length ) : sidesText( list ) }` ).join( ', ' ) );
 
 	}
 
-	const how = params.toe > 0 ? 'as set' : plan.type === 'classic' ? 'as the first shoring had it' : plan.levels.length ? 'rule of thumb: half the depth, 1.5 m at least' : 'rule of thumb: 1.5 times the depth';
+	const how = params.toe > 0 ? 'as set' : plan.type === 'classic' ? 'as the first shoring had it' : plan.levels.length || plan.type === 'design' ? 'rule of thumb: half the depth, 1.5 m at least' : 'rule of thumb: 1.5 times the depth';
 	parts.push( `embedment ${ metres( plan.toe ) } below the floor (${ how })` );
 	parts.push( Object.entries( plan.pileLength ).map( ( [ id, length ] ) => `${ id === 'sheet-piles' ? 'sheets' : SYSTEMS[ id ].label.toLowerCase().replace( ' + lagging', '' ).replace( 'pile wall', 'piles' ) } ${ metres( length ) } long` ).join( ', ' ) );
 	return `${ parts.join( '; ' ) }.`;
@@ -1381,10 +1799,10 @@ function checksText( { plan, flags } ) {
 	const merged = [];
 	for ( const f of kept ) {
 
-		const [ , n, rest ] = /^Side (\d): (.*)$/s.exec( f.text ) ?? [];
-		const same = n && merged.find( m => m.rest === rest && m.level === f.level && m.source === f.source );
+		const [ , kind, n, rest ] = /^(Side|Edge) E?(\d+): (.*)$/s.exec( f.text ) ?? [];
+		const same = n && merged.find( m => m.rest === rest && m.level === f.level && m.source === f.source && m.kind === kind );
 		if ( same ) same.sides.push( Number( n ) );
-		else merged.push( { ...f, rest, sides: n ? [ Number( n ) ] : null } );
+		else merged.push( { ...f, rest, kind, sides: n ? [ Number( n ) ] : null } );
 
 	}
 
@@ -1392,7 +1810,7 @@ function checksText( { plan, flags } ) {
 		.sort( ( a, b ) => LEVEL_ORDER[ a.level ] - LEVEL_ORDER[ b.level ] )
 		.map( f => {
 
-			const text = f.sides ? `${ capitalise( sidesText( f.sides ) ) }: ${ f.rest }` : f.text;
+			const text = f.sides ? `${ capitalise( f.kind === 'Edge' ? `edge${ f.sides.length > 1 ? 's' : '' } ${ listText( f.sides.map( n => `E${ n }` ) ) }` : sidesText( f.sides ) ) }: ${ f.rest }` : f.text;
 			return `${ f.level === 'stop' ? 'Stop: ' : '' }${ /[.:]$/.test( text ) ? text.slice( 0, - 1 ) : text } (${ f.source }).`;
 
 		} )

@@ -1002,7 +1002,10 @@ registerKind( ZONE_ID, {
 		{ key: 'gates', label: 'entrances (24 ft)', min: 0, max: MAX_GATES, step: 1, size: true, when: p => p.fence !== 'none' },
 		// A rectangle, or shaped by its points (a handle on each corner, handles.js). Back to a
 		// rectangle, it's the box round them (and no longer graded by their heights).
-		{ key: 'shape', label: 'shape', options: SHAPES, size: true, undoable: true, get: p => p.points ? 'points' : 'rect', patch: ( v, p ) => v === 'points' ? { points: rectPoints( p ) } : { points: null, ...( p.grade === 'points' ? { grade: 'follow' } : {} ) } },
+		{ key: 'shape', label: 'shape', options: SHAPES, size: true, wide: true, undoable: true, get: p => p.points ? 'points' : 'rect', patch: ( v, p ) => v === 'points' ? { points: rectPoints( p ) } : { points: null, ...( p.grade === 'points' ? { grade: 'follow' } : {} ) } },
+		// Its points by the numbers (placement.js): east and north, each edge's length and each
+		// corner's angle, to type in, and points added mid-edge or taken out.
+		{ key: 'points', label: 'points (E, N from the site point)', type: 'points', size: true, when: p => !! p.points },
 		{ key: 'width', label: 'width (m)', min: 1, step: 0.5, size: true, when: p => ! p.points },
 		{ key: 'length', label: 'length (m)', min: 1, step: 0.5, size: true, when: p => ! p.points },
 		{ key: 'keep', label: 'keep what\'s overhead', options: KEEPS, size: true, editor: true },
@@ -1057,6 +1060,8 @@ registerKind( ZONE_ID, {
 		// Dragged up or down with Alt, a point's height is set, which picks the 'by points' grade.
 		withPoints: ( p, points, { height = false } = {} ) => points.length > MAX_POINTS ? p : { ...p, points, ...( height && p.grade !== 'points' ? { grade: 'points' } : {} ) },
 		valid: p => ! p.points || isSimple( p.points ),
+		// Each edge's length written beside it, to type in, and the picked point's angle and place.
+		dimensions: true,
 		// Each point's handle on the finished ground there.
 		heights: entry => ( entry.params.points ?? [] ).map( ( [ e, n ] ) => graded( entry.params ) ? gradeOffset( entry.params, entry.params.fit, e, - n ) : 0 ),
 		pointHeight: ( p, i ) => pointHeights( p )[ i ] ?? 0,

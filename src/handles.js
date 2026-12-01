@@ -5,7 +5,9 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { getKind, kindParams, resizeShape } from './kinds.js';
 import { headingToYaw } from './geo.js';
-import { setFromView } from './view-ray.js';
+import { winding } from './polygon.js';
+import { edgeLabelPlacement, edgeLength, interiorAngle, movePoint, ownToSite, recentre, setEdgeLength, setInteriorAngle, siteToOwn } from './polygon-edit.js';
+import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 
 // On-map handles for the selected item (sidebar.js): a ring round its footprint with a knob in
 // front of it to turn it, and for areas (kinds with `resize`, see kinds.js) squares on the corners
@@ -15,7 +17,11 @@ import { setFromView } from './view-ray.js';
 // shaped by its points (flatten.js, resize.closed) is the same round its outline, the last point
 // joined to the first: a click picks a point out and Delete takes it out (leaving at least three),
 // Alt-dragging a point up or down sets its height, and a drag that would make edges cross isn't
-// taken (resize.valid). The handles
+// taken (resize.valid). A kind with resize.dimensions (a pit or a flatten area drawn by its points)
+// also has each edge's length written beside it, CAD-style, which a click turns into a box to type
+// the length in (the edge's end point moves along it); the point picked out has a box with the
+// angle inside the outline there and its exact east and north, each to type in (polygon-edit.js).
+// The handles
 // are elements over the canvas, so they are the same size on screen at any distance, stay on top
 // of the map and the models, and a press on one never reaches the scene (where it would move the
 // item instead). The ring and the outlines are lines drawn over everything.
@@ -53,6 +59,10 @@ const TOUCH_SLOP = 12;
 const DOUBLE_CLICK = 400;
 // A plus to add a point shows on stretches at least this long on screen (pixels).
 const INSERT_ROOM = 56;
+// An edge's length is written beside it when it's at least this long on screen (pixels), this far
+// out from it (to the middle of the text).
+const DIMENSION_ROOM = 40;
+const DIMENSION_GAP = 20;
 const LIFT = 0.08;
 const ACCENT = 0x3d9be9;
 const DEG = MathUtils.DEG2RAD;
@@ -133,6 +143,37 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 	}
 
+	// An edge's length, written beside it: a click on it opens the box to type one in.
+	function makeDimension( index ) {
+
+		const element = document.createElement( 'div' );
+		element.className = 'dimension';
+		element.title = 'Click to type this edge\'s length: its end point moves along it';
+		element.hidden = true;
+		// Not a press on the scene (which would move the item or deselect it).
+		element.addEventListener( 'pointerdown', e => {
+
+			e.preventDefault();
+			e.stopPropagation();
+
+		} );
+		element.addEventListener( 'click', e => {
+
+			e.stopPropagation();
+			openLength( index );
+
+		} );
+		element.addEventListener( 'wheel', e => {
+
+			e.preventDefault();
+			canvas.dispatchEvent( new WheelEvent( 'wheel', e ) );
+
+		}, { passive: false } );
+		root.append( element );
+		return { type: 'dimension', index, element, screen: { x: 0, y: 0, visible: false }, angle: 0, text: '', active: false };
+
+	}
+
 	const knob = handles[ 0 ];
 	// A row's points and the pluses between them, made as many as are needed: { type: 'point' or
 	// 'insert', index, ... } like the handles above. A plus at index i adds a point after point i.
@@ -141,6 +182,28 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	const pointHandle = ( list, i, type ) => list[ i ] ??= makeHandle( type === 'point'
 		? { type, index: i, className: 'point', title: 'Drag to move this point. Double-click to take it out' }
 		: { type, index: i, className: 'insert', html: INSERT_ICON, title: 'Drag, or click, to add a point here' } );
+	// The edges' lengths (resize.dimensions), made as many as are needed: { type: 'dimension', index,
+	// element, screen, angle, text }, the screen angle that the text reads along.
+	const dimensions = [];
+	const dimensionLabel = i => dimensions[ i ] ??= makeDimension( i );
+	// The box a length is typed into, over its label: { entry, index } while it's open.
+	const lengthInput = document.createElement( 'input' );
+	lengthInput.className = 'dimension-input';
+	lengthInput.inputMode = 'decimal';
+	lengthInput.hidden = true;
+	lengthInput.setAttribute( 'aria-label', 'Edge length (m)' );
+	root.append( lengthInput );
+	let typing = null;
+	// The picked point's box: the angle inside the outline there, and its east and north (site m).
+	const pointBox = document.createElement( 'div' );
+	pointBox.className = 'point-box';
+	pointBox.hidden = true;
+	pointBox.innerHTML = '<div class="point-title"></div><label>angle <input name="angle" inputmode="decimal"><span>°</span></label><label>E <input name="east" inputmode="decimal"><span>m</span></label><label>N <input name="north" inputmode="decimal"><span>m</span></label>';
+	const pointInputs = Object.fromEntries( [ ...pointBox.querySelectorAll( 'input' ) ].map( input => [ input.name, input ] ) );
+	root.append( pointBox );
+	// The box whose value was refused, while it says so.
+	let refused = null;
+
 	// The last click on a point, to tell a double-click: { entry, index, time }.
 	let lastClick = null;
 	// The point picked out by a click on a closed outline's (a flatten area's), which Delete takes
@@ -307,7 +370,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			const moves = i => i === handle.index || ( handle.index === 0 && i === list.length - 1 && isLoop( list, kind ) );
 			// (What else a point keeps, a flatten area's height there, goes with it.)
 			const next = handle.type === 'point' ? list.map( ( p, i ) => moves( i ) ? [ ...at, ...p.slice( 2 ) ] : p ) : [ ...list.slice( 0, handle.index + 1 ), at, ...list.slice( handle.index + 1 ) ];
-			setDraft( e, withPoints( next, drag, handle.type === 'point' ? handle.index : - 1 ) );
+			setDraft( e, withPoints( next, drag, handle.type === 'point' ? handle.index : - 1, false, handle.type === 'insert' ? { inserted: handle.index } : {} ) );
 			return;
 
 		}
@@ -404,9 +467,9 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		const list = kind.resize.points( start.params );
 		const now = performance.now();
 		const least = kind.resize.closed ? 3 : 2;
-		const change = points => {
+		const change = ( points, what ) => {
 
-			const next = withPoints( points, { entry, kind, start } );
+			const next = withPoints( points, { entry, kind, start }, - 1, false, what );
 			if ( ! kind.resize.valid || kind.resize.valid( next.params ) ) place( entry, next );
 
 		};
@@ -414,7 +477,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 			const [ a, b ] = [ list[ handle.index ], list[ ( handle.index + 1 ) % list.length ] ];
 			const middle = [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ];
-			change( [ ...list.slice( 0, handle.index + 1 ), middle, ...list.slice( handle.index + 1 ) ] );
+			change( [ ...list.slice( 0, handle.index + 1 ), middle, ...list.slice( handle.index + 1 ) ], { inserted: handle.index } );
 			lastClick = null;
 			picked = null;
 
@@ -422,7 +485,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 			lastClick = null;
 			picked = null;
-			if ( list.length > least ) change( withoutPoint( list, handle.index, kind ) );
+			if ( list.length > least ) change( withoutPoint( list, handle.index, kind ), { removed: handle.index } );
 
 		} else {
 
@@ -471,7 +534,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		}
 
 		const start = { east: entry.state.east, north: entry.state.north, heading: entry.state.heading, params: { ...entry.params } };
-		const next = withPoints( withoutPoint( list, index, kind ), { kind, start } );
+		const next = withPoints( withoutPoint( list, index, kind ), { kind, start }, - 1, false, { removed: index } );
 		if ( kind.resize.valid && ! kind.resize.valid( next.params ) ) {
 
 			notice( 'Without it the edges would cross' );
@@ -500,19 +563,13 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	// A placement with these points (in its frame as when the drag began), its origin moved to the
 	// middle of them so that it keeps turning about its middle. The drag's kind and start, or another's.
 	// `moved`: the index of the point dragged, for kinds that keep more about each point (a markup's
-	// height and what it's pinned to, markups.js), -1 for none.
-	function withPoints( list, { kind, start } = drag, moved = - 1, height = false ) {
+	// height and what it's pinned to, markups.js), -1 for none; `change`: { inserted: i } for a point
+	// added after point i, { removed: i } for point i taken out, for kinds that keep something for
+	// each edge (a pit's way of cutting each, earthworks.js).
+	function withPoints( list, { kind, start } = drag, moved = - 1, height = false, change = {} ) {
 
-		const middle = [ 0, 1 ].map( k => ( Math.min( ...list.map( p => p[ k ] ) ) + Math.max( ...list.map( p => p[ k ] ) ) ) / 2 );
-		const rad = start.heading * DEG;
-		const cos = Math.cos( rad );
-		const sin = Math.sin( rad );
-		return {
-			east: round( start.east + middle[ 0 ] * cos + middle[ 1 ] * sin ),
-			north: round( start.north - middle[ 0 ] * sin + middle[ 1 ] * cos ),
-			heading: start.heading,
-			params: kindParams( kind, kind.resize.withPoints( start.params, list.map( ( [ e, n, ...rest ] ) => [ round( e - middle[ 0 ] ), round( n - middle[ 1 ] ), ...rest ] ), { moved, height } ) ),
-		};
+		const { points: centred, east, north } = recentre( list, start );
+		return { east, north, heading: start.heading, params: kindParams( kind, kind.resize.withPoints( start.params, centred, { moved, height, ...change } ) ) };
 
 	}
 
@@ -576,6 +633,194 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 	}
 
+	// --- typing in lengths, angles and points ---------------------------------------------------
+
+	// The box over edge i's label, with its length in it, selected to type over.
+	function openLength( index ) {
+
+		if ( ! target || drag ) return;
+		const list = getKind( target.kind ).resize.points( target.params );
+		if ( index >= list.length ) return;
+		typing = { entry: target, index };
+		lengthInput.value = edgeLength( list, index ).toFixed( 2 );
+		lengthInput.title = `Edge ${ index + 1 }'s length (m). Enter to set it, Esc to leave it`;
+		lengthInput.classList.remove( 'refused' );
+		lengthInput.hidden = false;
+		placeLengthInput();
+		lengthInput.focus();
+		lengthInput.select();
+
+	}
+
+	function closeLength() {
+
+		if ( ! typing ) return;
+		typing = null;
+		unrefuse();
+		lengthInput.hidden = true;
+		if ( document.activeElement === lengthInput ) lengthInput.blur();
+
+	}
+
+	function placeLengthInput() {
+
+		const at = dimensions[ typing?.index ]?.screen;
+		if ( ! at ) return;
+		lengthInput.style.transform = `translate( ${ at.x.toFixed( 1 ) }px, ${ at.y.toFixed( 1 ) }px ) translate( -50%, -50% )`;
+
+	}
+
+	lengthInput.addEventListener( 'keydown', e => {
+
+		if ( e.key === 'Escape' ) {
+
+			e.preventDefault();
+			closeLength();
+
+		} else if ( e.key === 'Enter' ) {
+
+			e.preventDefault();
+			const { entry, index } = typing;
+			const list = getKind( entry.kind ).resize.points( entry.params );
+			if ( typed( entry, setEdgeLength( list, index, parseLength( lengthInput.value ) ), lengthInput ) ) closeLength();
+
+		}
+
+	} );
+	lengthInput.addEventListener( 'blur', () => closeLength() );
+	lengthInput.addEventListener( 'input', unrefuse );
+
+	// The picked point's box: Enter in one of its boxes sets that, Esc leaves it as it was.
+	for ( const input of Object.values( pointInputs ) ) {
+
+		input.addEventListener( 'keydown', e => {
+
+			if ( e.key === 'Escape' ) {
+
+				e.preventDefault();
+				input.blur();
+
+			} else if ( e.key === 'Enter' ) {
+
+				e.preventDefault();
+				if ( ! picked || picked.entry !== target ) return;
+				const entry = target;
+				const list = getKind( entry.kind ).resize.points( entry.params );
+				const i = picked.index;
+				const value = parseLength( input.value );
+				let result;
+				if ( input.name === 'angle' ) result = setInteriorAngle( list, i, value );
+				else {
+
+					const site = ownToSite( entry.state, list[ i ] );
+					site[ input.name === 'east' ? 0 : 1 ] = value;
+					result = movePoint( list, i, siteToOwn( entry.state, site ) );
+
+				}
+
+				if ( typed( entry, result, input ) ) {
+
+					input.blur();
+					fillPointBox( true );
+
+				}
+
+			}
+
+		} );
+		input.addEventListener( 'focus', () => input.select() );
+		input.addEventListener( 'input', unrefuse );
+		input.addEventListener( 'blur', () => {
+
+			unrefuse();
+			fillPointBox( true );
+
+		} );
+
+	}
+
+	// Points typed in (from polygon-edit.js: { points } or { error }) made the entry's, as one step
+	// (onPress, then onEnd, as a drag is): true. Refused, the reason shows by the box it was typed
+	// in, which stays open: false.
+	function typed( entry, result, input ) {
+
+		const kind = getKind( entry.kind );
+		let next = null;
+		if ( result.points ) {
+
+			const start = { east: entry.state.east, north: entry.state.north, heading: entry.state.heading, params: { ...entry.params } };
+			next = withPoints( result.points, { kind, start } );
+			if ( kind.resize.valid && ! kind.resize.valid( next.params ) ) next = null;
+
+		}
+
+		if ( ! next ) {
+
+			refuse( input, result.error ?? 'The edges would cross' );
+			return false;
+
+		}
+
+		onPress( entry );
+		place( entry, next );
+		onEnd( entry );
+		return true;
+
+	}
+
+	// Why a value typed in wasn't taken: in the box's title, outlined red, and said just below it
+	// (clear of the pointer and the item's name), until something else is typed or it's left.
+	function refuse( input, text ) {
+
+		input.title = text;
+		input.classList.add( 'refused' );
+		refused = input;
+		const box = input.getBoundingClientRect();
+		showLabel( { clientX: 0, clientY: 0 }, text );
+		label.style.transform = `translate( ${ ( box.left + box.width / 2 ).toFixed( 1 ) }px, ${ ( box.bottom + 6 ).toFixed( 1 ) }px ) translate( -50%, 0 )`;
+
+	}
+
+	function unrefuse() {
+
+		if ( ! refused ) return;
+		refused.classList.remove( 'refused' );
+		refused = null;
+		if ( ! drag ) label.hidden = true;
+
+	}
+
+	// "7,25" as well as "7.25", and a unit typed after it.
+	function parseLength( text ) {
+
+		const value = parseFloat( String( text ).trim().replace( ',', '.' ) );
+		return Number.isFinite( value ) ? value : NaN;
+
+	}
+
+	// The picked point's box beside it, with its angle and its east and north as they are now (not
+	// while one of them is being typed in, unless `force`).
+	function fillPointBox( force = false ) {
+
+		if ( ! picked || ! target || picked.entry !== target ) return;
+		const list = getKind( target.kind ).resize.points( target.params );
+		const i = picked.index;
+		if ( i >= list.length ) return;
+		const [ e, n ] = ownToSite( target.state, list[ i ] );
+		const values = { angle: interiorAngle( list, i ).toFixed( 1 ), east: e.toFixed( 2 ), north: n.toFixed( 2 ) };
+		for ( const [ name, input ] of Object.entries( pointInputs ) ) {
+
+			if ( ! force && document.activeElement === input ) continue;
+			if ( input.value !== values[ name ] ) input.value = values[ name ];
+
+		}
+
+		const title = `point ${ i + 1 }`;
+		const heading = pointBox.firstChild;
+		if ( heading.textContent !== title ) heading.textContent = title;
+
+	}
+
 	// --- drawing -----------------------------------------------------------------------------
 
 	// Where the handles go, and what they look like, for `entry` (null hides them). `box` is the
@@ -583,7 +828,13 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	function update( entry, box ) {
 
 		if ( entry !== target && drag ) cancel();
-		if ( entry !== target ) picked = null;
+		if ( entry !== target ) {
+
+			picked = null;
+			closeLength();
+
+		}
+
 		target = entry;
 		root.hidden = ! entry;
 		for ( const line of lines ) line.visible = false;
@@ -771,6 +1022,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 		}
 
+		placeDimensions( kind, closed && kind.resize.dimensions ? line : [], rect );
 		if ( line.length < 2 ) return;
 		const positions = [ ...line.keys(), ...( closed ? [ 0 ] : [] ) ].flatMap( i => [ points[ i ].world.x, points[ i ].world.y + LIFT, points[ i ].world.z ] );
 		const key = positions.map( v => v.toFixed( 2 ) ).join();
@@ -782,6 +1034,91 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		}
 
 		path.visible = true;
+
+	}
+
+	// Each edge's length beside it, outside the outline, reading along it the right way up on
+	// screen (in plan view and in 3D alike), where the edge is long enough on screen for it; none
+	// while a handle is dragged (the label by the pointer says what it comes to). The picked
+	// point's box beside it. `line`: the points, in the item's frame (none: all hidden).
+	function placeDimensions( kind, line, rect ) {
+
+		const n = line.length;
+		const turn = n > 2 ? winding( line ) : 1;
+		for ( const dimension of dimensions ) dimension.active = false;
+		for ( let i = 0; i < n; i ++ ) {
+
+			const dimension = dimensionLabel( i );
+			const [ a, b ] = [ points[ i ], points[ ( i + 1 ) % n ] ];
+			const dx = b.screen.x - a.screen.x;
+			const dy = b.screen.y - a.screen.y;
+			const across = Math.hypot( dx, dy );
+			dimension.active = ! drag && a.screen.visible && b.screen.visible && across >= DIMENSION_ROOM;
+			if ( ! dimension.active ) continue;
+			// Which side of the edge on screen is outside: towards where the label would be on the ground.
+			const { at } = edgeLabelPlacement( line[ i ], line[ ( i + 1 ) % n ], turn );
+			_point.addVectors( a.world, b.world ).multiplyScalar( 0.5 );
+			const mid = toScreen( _point, camera, rect, {} );
+			_point.set( - target.state.east, _point.y, target.state.north ).addScaledVector( right, at[ 0 ] ).addScaledVector( front, at[ 1 ] );
+			const out = toScreen( _point, camera, rect, {} );
+			let [ nx, ny ] = [ - dy / across, dx / across ];
+			if ( nx * ( out.x - mid.x ) + ny * ( out.y - mid.y ) < 0 ) [ nx, ny ] = [ - nx, - ny ];
+			dimension.screen.x = mid.x + nx * DIMENSION_GAP;
+			dimension.screen.y = mid.y + ny * DIMENSION_GAP;
+			dimension.screen.visible = true;
+			dimension.across = across;
+			let angle = Math.atan2( dy, dx ) / DEG;
+			if ( angle > 90 ) angle -= 180;
+			else if ( angle <= - 90 ) angle += 180;
+			dimension.angle = angle;
+			dimension.text = `E${ i + 1 } ${ edgeLength( line, i ).toFixed( 2 ) } m`;
+
+		}
+
+		// The longest edges on screen first; a label that would overlap one already placed is left out.
+		const taken = [];
+		const order = dimensions.filter( d => d.active ).sort( ( a, b ) => b.across - a.across );
+		for ( const dimension of order ) {
+
+			// The box round the turned text, its size guessed from how many characters it has.
+			const [ w, h ] = [ dimension.text.length * 6.6 + 8, 16 ];
+			const [ c, s ] = [ Math.abs( Math.cos( dimension.angle * DEG ) ), Math.abs( Math.sin( dimension.angle * DEG ) ) ];
+			const half = [ ( w * c + h * s ) / 2, ( w * s + h * c ) / 2 ];
+			const { x, y } = dimension.screen;
+			dimension.radius = Math.max( ...half );
+			if ( taken.some( t => Math.abs( t.x - x ) < t.half[ 0 ] + half[ 0 ] && Math.abs( t.y - y ) < t.half[ 1 ] + half[ 1 ] ) ) dimension.active = false;
+			else taken.push( { x, y, half } );
+
+		}
+
+		for ( const dimension of dimensions ) {
+
+			const { element, screen } = dimension;
+			const shown = dimension.active && typing?.index !== dimension.index;
+			if ( element.hidden !== ! shown ) element.hidden = ! shown;
+			if ( ! shown ) continue;
+			if ( element.textContent !== dimension.text ) element.textContent = dimension.text;
+			element.style.transform = `translate( ${ screen.x.toFixed( 1 ) }px, ${ screen.y.toFixed( 1 ) }px ) translate( -50%, -50% ) rotate( ${ dimension.angle.toFixed( 1 ) }deg )`;
+
+		}
+
+		if ( typing && ( typing.entry !== target || typing.index >= n || drag ) ) closeLength();
+		if ( typing ) placeLengthInput();
+
+		// The picked point's box beside it, on the side away from the middle of the outline, so it
+		// doesn't cover the other points.
+		const point = picked && n > 0 && kind.resize.dimensions && ! drag ? points[ picked.index ] : null;
+		const boxShown = !! point?.screen.visible;
+		if ( pointBox.hidden !== ! boxShown ) pointBox.hidden = ! boxShown;
+		if ( ! boxShown ) return;
+		fillPointBox();
+		const [ cx, cy ] = [ 'x', 'y' ].map( k => points.slice( 0, n ).reduce( ( sum, p ) => sum + p.screen[ k ], 0 ) / n );
+		const [ onRight, below ] = [ point.screen.x >= cx, point.screen.y >= cy ];
+		// Its middle, for the toolbar to keep clear of (measured once).
+		pointBox.size ||= [ pointBox.offsetWidth, pointBox.offsetHeight ];
+		const [ w, h ] = pointBox.size;
+		pointBox.middle = { x: point.screen.x + ( onRight ? 16 + w / 2 : - 16 - w / 2 ), y: point.screen.y + ( below ? 16 + h / 2 : - 16 - h / 2 ), r: Math.hypot( w, h ) / 2 };
+		pointBox.style.transform = `translate( ${ ( point.screen.x + ( onRight ? 16 : - 16 ) ).toFixed( 1 ) }px, ${ ( point.screen.y + ( below ? 16 : - 16 ) ).toFixed( 1 ) }px ) translate( ${ onRight ? 0 : - 100 }%, ${ below ? 0 : - 100 }% )`;
 
 	}
 
@@ -826,8 +1163,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	// Metres across one pixel of the screen at `point`.
 	function worldPerPixel( point ) {
 
-		const distance = camera.position.distanceTo( point );
-		return 2 * distance * Math.tan( camera.fov * DEG / 2 ) / camera.zoom / ( canvas.clientHeight || 1 );
+		return metresPerPixel( camera, point, canvas.clientHeight );
 
 	}
 
@@ -848,16 +1184,20 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			return drag !== null;
 
 		},
-		// The handles on screen now, as { x, y, r } in client pixels, for the toolbar to keep clear of.
-		onScreen: () => shown().map( h => {
+		// The handles on screen now, as { x, y, r } in client pixels, for the toolbar to keep clear of
+		// (with the edges' lengths and the picked point's box).
+		onScreen: () => [ ...shown().map( h => {
 
 			// Measured once: reading it every frame would make the page lay itself out again.
 			h.radius ||= h.element.offsetHeight / 2;
 			return { x: h.screen.x, y: h.screen.y, r: h.radius };
 
-		} ),
+		} ), ...( root.hidden ? [] : dimensions.filter( d => ! d.element.hidden ).map( d => ( { x: d.screen.x, y: d.screen.y, r: d.radius } ) ) ), ...( root.hidden || pointBox.hidden || ! pointBox.middle ? [] : [ pointBox.middle ] ) ],
 		// Each handle shown now, with where it is in the scene and on screen (for tests).
 		positions: () => shown().map( ( { type, sx, sy, index, world, screen } ) => ( { type, sx, sy, index, world: world.clone(), screen: { ...screen } } ) ),
+		// The edges' lengths written on the drawing now: { type: 'dimension', index, screen, text,
+		// angle } (for tests).
+		dimensions: () => root.hidden ? [] : dimensions.filter( d => ! d.element.hidden ).map( ( { type, index, screen, text, angle } ) => ( { type, index, screen: { ...screen }, text, angle } ) ),
 		label: () => label.hidden ? null : label.textContent,
 
 	};

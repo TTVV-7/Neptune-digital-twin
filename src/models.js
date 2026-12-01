@@ -699,6 +699,22 @@ export class ModelManager extends EventDispatcher {
 
 	}
 
+	// An item's id, for what's linked to it (a markup pinned to it, a trench's end at a manhole): given
+	// one the first time it's asked for (an i and 8 letters or digits), and saved with it from then on
+	// (the 'id' event: layout.js saves).
+	idOf( entry ) {
+
+		if ( ! entry.id ) {
+
+			entry.id = `i${ Math.random().toString( 36 ).slice( 2, 10 ).padEnd( 8, '0' ) }`;
+			this.dispatchEvent( { type: 'id', entry } );
+
+		}
+
+		return entry.id;
+
+	}
+
 	toConfig( entry ) {
 
 		const { state } = entry;

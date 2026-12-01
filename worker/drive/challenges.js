@@ -1179,10 +1179,18 @@ export async function challengeFor( env, period, world, { place, kind, source },
 
 }
 
-function insertQuery( db, c ) {
+// The plane a challenge of `kind` is flown with (migration 0025): 2, the new handling, for a hoop run
+// (src/plane-flight.js), whose boards started afresh with it; 1 for the rest.
+export function handlingFor( kind ) {
 
-	return db.prepare( `INSERT INTO challenges ( period, world, kind, place, region, route, source, starts_at, ends_at, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ) ON CONFLICT DO NOTHING` )
-		.bind( c.period, c.world, c.kind, c.place, c.region, c.route, c.source, c.startsAt, c.endsAt, c.createdAt );
+	return kind === 'hoops' ? 2 : 1;
+
+}
+
+export function insertQuery( db, c ) {
+
+	return db.prepare( `INSERT INTO challenges ( period, world, kind, place, region, route, source, starts_at, ends_at, created_at, handling ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ) ON CONFLICT DO NOTHING` )
+		.bind( c.period, c.world, c.kind, c.place, c.region, c.route, c.source, c.startsAt, c.endsAt, c.createdAt, handlingFor( c.kind ) );
 
 }
 

@@ -130,6 +130,8 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 	models.addEventListener( 'hide', save );
 	// Locked in the editor (sidebar.js): part of the plan too.
 	models.addEventListener( 'lock', save );
+	// An item given an id (models.idOf) saves it.
+	models.addEventListener( 'id', save );
 	window.addEventListener( 'pagehide', flush );
 	document.addEventListener( 'visibilitychange', () => {
 

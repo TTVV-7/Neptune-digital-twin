@@ -97,8 +97,19 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 	panel.querySelector( '.hide' ).addEventListener( 'click', () => setOpen( false ) );
 	panel.querySelector( '.all' ).addEventListener( 'click', () => toggleHelp() );
 
-	// What the player is doing, as { title, rows, note }.
+	// What the player is doing, as { title, rows, note }. In plan view (plan-view.js) the mouse and
+	// the keys that move pan the plan, and O goes back to 3D.
 	function current() {
+
+		const doing = activity();
+		if ( ! controls.plan || driver.active ) return doing;
+		const rows = doing.rows.map( ( [ chips, text ] ) => [ chips, text === 'Look around' || text === 'Move' ? 'Pan' : text ] );
+		if ( ! rows.some( ( [ chips ] ) => chips[ 0 ] === 'O' ) ) rows.push( [ [ 'O' ], 'Back to the 3D view' ] );
+		return { ...doing, rows };
+
+	}
+
+	function activity() {
 
 		if ( driver.active ) {
 
@@ -121,6 +132,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 		const selected = sidebar?.getSelected();
 		if ( selected ) return selectedRows( selected );
 		if ( sidebar?.isOpen() ) return libraryRows();
+		if ( controls.plan ) return planRows();
 		return controls.mode === 'walk' ? walkRows() : flyRows();
 
 	}
@@ -167,6 +179,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			driveRow(),
 			beforeRow(),
 			...undergroundRows(),
+			[ [ 'O' ], 'Plan view (top down)' ],
 			[ [ 'L' ], 'Library: place equipment' ],
 		] };
 
@@ -184,8 +197,26 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			driveRow(),
 			beforeRow(),
 			...undergroundRows(),
+			[ [ 'O' ], 'Plan view (top down)' ],
 			[ [ 'L' ], 'Library: place equipment' ],
 		] };
+
+	}
+
+	// Plan view (plan-view.js): straight down, north up, the grid in metres east and north.
+	function planRows() {
+
+		return { title: 'Plan view', rows: [
+			[ [ '~Drag' ], 'The ground: pan' ],
+			...mouse ? [ [ [ '~Right-drag' ], 'Pan, anywhere' ] ] : [],
+			...mouse ? [ [ [ '~Wheel' ], 'Zoom about the cursor' ] ] : [],
+			[ [ 'W', 'A', 'S', 'D' ], 'Pan · Shift for faster' ],
+			[ [ 'Q', '/', 'E' ], 'Zoom out · in' ],
+			[ [ 'O' ], 'Back to the 3D view' ],
+			driveRow(),
+			beforeRow(),
+			[ [ 'L' ], 'Library: place equipment' ],
+		], note: 'The grid is in metres east and north of the site point, as on Claude\'s view_site.' };
 
 	}
 

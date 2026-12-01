@@ -2532,3 +2532,40 @@ body.touch #drive-ui .weather-chip {
 	height: 100vh;
 	pointer-events: none;
 }
+
+/* The plane's stick on a touch screen (flight-stick.js): bottom left, over the game, clear of the
+   HUD's speed and TRICK on the right. */
+#drive-ui .flight-stick {
+	position: fixed;
+	left: 28px;
+	bottom: 28px;
+	width: 120px;
+	height: 120px;
+	border-radius: 50%;
+	background: rgba( 255, 255, 255, 0.12 );
+	border: 2px solid rgba( 255, 255, 255, 0.35 );
+	touch-action: none;
+	pointer-events: auto;
+	z-index: 5;
+}
+
+#drive-ui .flight-stick-knob {
+	position: absolute;
+	left: 25%;
+	top: 25%;
+	width: 50%;
+	height: 50%;
+	border-radius: 50%;
+	background: rgba( 255, 255, 255, 0.55 );
+	pointer-events: none;
+}
+
+/* While the stick shows, the HUD's steering and the plane's UP (the drift button's, and FLY's) and
+   DOWN give way to it: TRICK with the stick up or down loops (plane.js). */
+.dhud.flight-stick-on .dhud-touch .left,
+.dhud.flight-stick-on .dhud-touch .right,
+.dhud.flight-stick-on .dhud-touch .drift,
+.dhud.flight-stick-on .dhud-touch .fly,
+.dhud.flight-stick-on .dhud-touch .booster {
+	display: none !important;
+}

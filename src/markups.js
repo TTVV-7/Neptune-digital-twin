@@ -6,7 +6,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { registerKind } from './kinds.js';
 import { localToEnu } from './geo.js';
 import { passesHitFilters } from './walk.js';
-import { setFromView } from './view-ray.js';
+import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 
 // Site markups, as on a marked-up drawing (Bluebeam Revu, SketchUp): dimensions, arrows and notes
 // drawn over the site in build mode. Each is a placed kind (kinds.js), so it's saved with the
@@ -396,7 +396,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		return ids.get( id ) ?? null;
 
 	};
-	for ( const type of [ 'add', 'remove' ] ) models.addEventListener( type, () => {
+	for ( const type of [ 'add', 'remove', 'id' ] ) models.addEventListener( type, () => {
 
 		ids = null;
 
@@ -666,7 +666,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		if ( draft === d ) finishTool();
 		const entry = d.entry;
 		if ( ! entry || ! models.entries.includes( entry ) ) return null;
-		const attach = d.points.map( p => p.attach ? { item: idOf( p.attach.entry ), at: p.attach.at } : null );
+		const attach = d.points.map( p => p.attach ? { item: models.idOf( p.attach.entry ), at: p.attach.at } : null );
 		const params = { ...entry.params, attach: attach.some( Boolean ) ? attach : undefined };
 		if ( d.type === 'dimension' && ! d.vertical && d.points.length === 2 ) params.offset = round( offsetFrom( d.points[ 0 ], d.points[ 1 ], d.cursor ?? d.points[ 1 ] ) );
 		entry.placing = false;
@@ -675,21 +675,6 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		recordAdded( entry );
 		if ( select ) sidebar.select( entry );
 		return entry;
-
-	}
-
-	// An item's id, given it one if it has none yet (saved with it from now on).
-	function idOf( entry ) {
-
-		if ( ! entry.id ) {
-
-			entry.id = `i${ Math.random().toString( 36 ).slice( 2, 10 ) }`;
-			ids = null;
-			layout.changed();
-
-		}
-
-		return entry.id;
 
 	}
 
@@ -956,8 +941,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 	// Metres a pixel covers at a point in the scene.
 	function worldPerPixel( point ) {
 
-		const distance = camera.position.distanceTo( point );
-		return 2 * distance * Math.tan( camera.fov * Math.PI / 360 ) / camera.zoom / ( canvas.clientHeight || 1 );
+		return metresPerPixel( camera, point, canvas.clientHeight );
 
 	}
 
