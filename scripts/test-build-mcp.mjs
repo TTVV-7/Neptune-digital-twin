@@ -930,14 +930,18 @@ test( 'the project opens in the editor with what was placed', async () => {
 	assert.equal( trenches.length, 10 );
 	// And the shored ones as stored.
 	assert.ok( trenches.some( params => params.method === 'hydraulic' && params.sheeting === 'plywood' ), JSON.stringify( trenches ) );
-	// Its manholes, and the trench joined to them taking their inverts.
+	// Its manholes, and the trench joined to them taking their inverts; the shored pits with their
+	// shoring drawn.
+	await page.waitForFunction( () => window.twin.models.entries.filter( e => e.kind === 'manhole' && e.pivot.getObjectByName( 'Manhole shoring' ) ).length === 5, null, { timeout: 30000 } ).catch( () => {} );
 	const joined = await page.evaluate( () => {
 
 		const trench = window.twin.models.entries.filter( e => e.kind === 'trench' ).find( e => e.params.startManhole && e.params.endManhole );
-		return { levels: window.twin.earthworks.designs.get( trench ).geom.levels, manholes: window.twin.models.entries.filter( e => e.kind === 'manhole' ).map( e => e.params.label ) };
+		return { levels: window.twin.earthworks.designs.get( trench ).geom.levels, manholes: window.twin.models.entries.filter( e => e.kind === 'manhole' ).map( e => e.params.label ), shored: window.twin.models.entries.filter( e => e.kind === 'manhole' && e.pivot.getObjectByName( 'Manhole shoring' ) ).map( e => [ e.params.label, e.params.method ] ) };
 
 	} );
-	assert.deepEqual( joined.manholes, [ 'MH1', 'CB1', 'MH-A' ] );
+	assert.deepEqual( joined.manholes, [ 'MH1', 'CB1', 'MH-A', 'S0', 'S1', 'S2', 'S3', 'S4' ] );
+	// The shored pits with their shoring drawn.
+	assert.deepEqual( joined.shored, [ [ 'S0', 'box' ], [ 'S1', 'slide-rail' ], [ 'S2', 'sheet-piles' ], [ 'S3', 'hydraulic' ], [ 'S4', 'hydraulic' ] ] );
 	assert.ok( Math.abs( joined.levels.invertEnd - ( 0.25 - 1.2 + 0.3 ) ) < 1e-6 && joined.levels.from.start === 'manhole', JSON.stringify( joined.levels ) );
 	// Claude's markups, labelled in the editor as get_project measured them.
 	await page.waitForFunction( () => [ ...document.querySelectorAll( '.markup-label' ) ].some( l => l.textContent === '24.6 m' ) );
