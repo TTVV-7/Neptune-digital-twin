@@ -12,9 +12,10 @@
 import { FT } from './box-run.js';
 import { GROUND_STEP, chainage, crownAt, floorAt, groundAlong, invertAt, pipeRoom } from './trench-design.js';
 
-// How each shoring system's lowest member is called on the profile, and how far its top stands out
+// How each shoring system and its lowest member are called on the profile, and how far its top stands out
 // of the ground where it isn't a stack of panels (shores' rails 0.3 m, sheet piles 1 m).
 const LOWEST = { box: 'spreaders', hydraulic: 'cylinders', 'slide-rail': 'struts', 'sheet-piles': 'struts' };
+const SHORT_NAMES = { box: 'trench boxes', hydraulic: 'hydraulic shores', 'slide-rail': 'slide rail', 'sheet-piles': 'sheet piles' };
 const STANDS = { hydraulic: 0.3, 'sheet-piles': 1 };
 
 // The usual vertical exaggeration of a pipe profile, and the others the card may use instead.
@@ -128,8 +129,10 @@ export function profileDrawing( runs, { exaggeration = EXAGGERATION } = {} ) {
 			if ( points.length ) {
 
 				out.lowest.push( { run: i, clear, points } );
-				const first = out.shoring.find( band => band.run === i );
-				label( `shoring-${ i }`, clear ? 'shoring' : 'shoring-short', first.s0, first.top, `${ plan.label }, ${ LOWEST[ plan.system ] } ${ plan.lowest.height.toFixed( 2 ) } m up${ clear ? '' : ': the pipe doesn\'t fit under them' }`, 'start', plan.lowest.height );
+				// Over the middle of its shoring, clear of the structures' labels at its ends.
+				const bands = out.shoring.filter( band => band.run === i );
+				const middle = ( Math.min( ...bands.map( band => band.s0 ) ) + Math.max( ...bands.map( band => band.s1 ) ) ) / 2;
+				label( `shoring-${ i }`, clear ? 'shoring' : 'shoring-short', middle, Math.max( ...bands.map( band => band.top ) ), `${ SHORT_NAMES[ plan.system ] }, ${ LOWEST[ plan.system ] } ${ plan.lowest.height.toFixed( 2 ) } m up${ clear ? '' : ' (too low)' }`, 'middle', plan.lowest.height );
 
 			}
 

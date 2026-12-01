@@ -197,7 +197,7 @@ function profileSvg( drawing, runs ) {
 	// The labels: the inverts under the floor at the pipe's ends, the grade over its middle, the
 	// structures over their rims, the ground's levels at the ends.
 	const beddings = runs.map( run => run.params.bedding );
-	const offsets = { invert: 10, grade: - 10, structure: - 12, ground: - 9, drop: - 9, cover: 0, 'cover-low': 0, shoring: - 8, 'shoring-short': - 8 };
+	const offsets = { invert: 10, grade: - 10, structure: - 12, ground: - 9, drop: - 9, cover: 0, 'cover-low': 0, shoring: - 22, 'shoring-short': - 22 };
 	const below = label => label.kind === 'invert' ? beddings[ Number( label.id.split( '-' ).pop() ) ] ?? 0 : 0;
 	// A structure's label that would run into the one before it goes a line higher.
 	let lastStructure = null;
