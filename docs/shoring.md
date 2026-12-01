@@ -215,6 +215,139 @@ are tool defaults, from suppliers' details and common practice, not a design:
 - **Dig stages** go as a rectangle's, except that with rakers a shaped pit is dug flat to each
   stage's depth: no berm is drawn in front of them.
 
+## Pipe trenches
+
+A pipe trench ([earthworks.md](earthworks.md#width-and-sides)) can be shored instead of sloped or
+stepped: chosen in its P panel's *Sides & support*, or with `add_trench`'s `sides`. The members are
+the excavations' own, at the same sizes; what's new is how they're laid along a path that bends and
+whose depth changes, and how much room they leave the pipe. It's a layout from typical sizes and
+tables, not a design: real boxes, shores and slide rail are used to their maker's tabulated data,
+and sheet piles are designed by a professional engineer, which the notes say.
+
+Every system is laid leg by leg. A straight run of boxes or bays stops short of a bend by its
+setback, ( W / 2 ) × tan( θ / 2 ) for a trench W wide turning θ, so its inside corners just meet
+(an L 1.05 m wide stops 0.525 m short each side); that leaves twice the setback of the outside wall
+between them. A kink of 5° or less needs none. Each system is checked against the room the pipe
+needs under its lowest spreader, cylinder or strut: its bedding, its outside height and **0.15 m**
+over it, to lower it in and drag a box over it (tool default). And every end not joined to a
+manhole is open (boxes, shores: flagged deeper than 1.2 m, [P20] 20.81(2)) or closed (slide rail,
+sheet piles).
+
+### Trench box
+
+As before, with three changes. The boxes along each leg stop at the bend's setback, so boxes round
+a bend no longer clash on its inside, and the bare outside of a bend deeper than 1.2 m and more than
+0.3 m open is flagged (*a short box across the corner, end plates, or slope the corner back*,
+[P20] 20.81(2)). **Each box** is stacked for the highest ground over it less the floor at its
+middle, so the stack steps down where the ground rises (a note lists where). And the **lower
+spreaders** go up from their 1.2 m (about 1.1 m clear under them) to clear a big pipe, up to a
+high-clearance box's **2 m** (boxes are sold with 0.5 to 2 m under the spreaders, makers' data): a
+36 in RCP needs 1.42 m and gets them at 1.50 m, noted; a pipe that needs more is a stop (*slide
+rail, or sheet piles with the struts above it*). Pipe lengths longer than the room between a box's
+spreader pairs (a 12 ft box has 2.46 m) are noted: 4.27 m (14 ft) PVC, 6.1 m (20 ft) HDPE and
+2.44 m (8 ft) RCP, tool default.
+
+### Aluminium hydraulic shores
+
+Vertical shores, as an excavation's: two rails 60 × 90 mm against the walls from 0.3 m off the
+floor to 0.3 m out of the ground, and a cylinder across at each row (the top 0.45 m under the rim,
+the rest at most 1.2 m apart, the lowest 0.75 m off the floor). Along a leg they stand at the
+spacing OSHA's tables give for the soil and depth, the first and last 0.6 m in:
+
+| Soil | Depth | Apart at most |
+| --- | --- | --- |
+| A | to 15 ft (4.57 m) | 8 ft (2.44 m) |
+| A | to 20 ft (6.1 m) | 7 ft (2.13 m) |
+| B | to 10 ft (3.05 m) | 8 ft (2.44 m) |
+| B | to 15 ft | 6.5 ft (1.98 m) |
+| B | to 20 ft | 5.5 ft (1.68 m) |
+
+[OSHA-D] Tables D-1.1 and D-1.2, for comparison: WorkSafeBC gives no figures. Its cylinders: 2 in
+up to 8 ft (2.44 m) between the rails, 2 in with oversleeves to 12 ft (3.66 m), 3 in to 15 ft
+(4.57 m); wider is a stop, as is deeper than 20 ft. In soil C or wet ground the tables have no
+vertical shores (Tables D-1.3 and D-1.4 use hydraulic waler systems with sheeting): warned, and
+drawn 2.44 m apart. A 30 m trench in soil B, its floor 3 m down, with plywood: *13 shores 2.40 m
+apart, 39 × 2 in cylinders on 26 rails (3.0 m), 61 plywood sheets; about 860 kg of aluminium and
+1.2 t of sheeting*.
+
+- **Sheeting** behind the rails, both walls, floor to rim: plywood 1 1/8 in (28.6 mm) softwood or
+  FinForm 3/4 in (19 mm) 14-ply birch, [OSHA-D]'s materials, counted in 4 × 8 ft sheets; it adds its
+  thickness to the trench's width. In soil B without it, a note: the faces between the shores can
+  ravel.
+- **The pipe:** the lowest row is raised for it, up to **1.2 m** off the floor (no more than a row's
+  spacing, tool default after [OSHA-D]'s 4 ft): an 18 in PVC gets it at 0.82 m, noted; a 36 in RCP
+  needs 1.42 m and is a stop (*a trench box or slide rail*).
+- **Bends:** the walls round a bend between the last shores aren't shored: warned deeper than
+  1.2 m.
+
+### Slide rail
+
+Posts (0.3 × 0.25 m) and panels (0.12 m, with a lip) as an excavation's, in bays along each leg of
+at most **4 m** and at least **2 m** (the shortest panel; a leg too short is flagged), facing pairs
+of posts across the trench. Each bay's panels are stacked 2.4 m with 1.2 m on top for the highest
+ground over it less its lowest floor, so the stacks step down along the run (noted); each post is as
+tall as the deeper bay beside it, 0.2 m over its panels and at least 0.6 m out of the ground.
+**Roller struts** run between the facing posts 0.9 m under the rim, and deeper than 4 m a second
+set just over the pipe (its need plus the strut's 0.11 m radius); a trench too shallow for that is
+a stop. Wider than 6 m between the posts, the struts don't span it (stop), and deeper than about
+7.5 m is past most systems (warned), makers' data. A trench's own ends are closed: a corner post
+each side and an end panel stack across. 20 m, 3 m deep: *5 bays: 8 line posts, 4 corner posts,
+10 panels 2.4 m + 10 × 1.2 m, 2 end panel stacks, 4 roller struts*.
+
+At a bend, as a shaped pit's corners (tool default, common catalogues): a line post for a kink of
+5° or less; a **standard corner post** on the outside of a turn within 5° of a right angle, an
+**adjustable** one from 5° to 85° of turn, with filler panels from each leg's last post to it; on
+the inside the two legs' panels stop against each other. Sharper is flagged and no post is drawn.
+The outside of the bend is dug square to the corner post.
+
+### Sheet piles, walers and struts
+
+Z-sheets 0.6 m wide, centred on both cut edges as a pit's are, the outside of each bend dug square;
+the trench's own ends closed with sheets across. They stand 1 m out of the ground and go below the
+floor by half the depth, at least 1.5 m, rounded up to 0.5 m (a braced wall's toe, as the
+excavation's). Bends turn on **corner piles**: standard within 5° of a right angle, fabricated
+otherwise, none under 5° of turn; sharper than 45° inside is flagged. A trench is always strutted:
+levels as a pit's suggested ones (the first a quarter of the depth down, 1.5 m at most, the rest
+at most 3 m apart), at least one, and spread again so the last leaves the pipe its room plus the
+waler's 0.36 m under it; more than 3 m of wall under the last level is the engineer's call. At each
+level, **W360 walers** both walls (and across a closed end), mitred at the bends with a strut on
+the bisector, and **324 mm pipe struts** across, at most 4.5 m apart, the first and last 1 m in.
+The trench is wide enough for the pipe and 0.1 m between the walers. Interlocks are noted to leak,
+and a professional engineer designs it ([P20] 20.78). 30 m, 6 m deep, 8 in PVC: *106 sheets 10.0 m
+long (50 a wall, 3 across each end), 4 corner piles, 2 levels: 124 m of W360 waler, 16 struts*.
+
+### Where it's drawn
+
+The ground's walls go straight up behind a shored trench's shoring and its floor runs flat between
+them, leg by leg, as behind a shored pit's (`setLegs` below): the 0.5 m grid would otherwise draw a
+trench under 1 m wide as a V, burying the rails and panels at their foot. Round the inside of a
+bend and past the trench's ends the ground is left as dug. Sheet piles' pockets are filled with
+earth at the ground's level, as a pit's.
+
+### Rules
+
+| Where | Rule | Source |
+| --- | --- | --- |
+| Room over the pipe | 0.15 m over its bedding and outside height | tool default |
+| Box spreaders | 1.2 m up, raised to clear the pipe, at most 2.0 m | makers' data |
+| Box run at a bend | set back ( W / 2 ) tan( θ / 2 ), none at 5° or less | tool default |
+| Shore spacing | by soil and depth, table above; soil C or wet not tabulated | [OSHA-D] D-1.1, D-1.2 |
+| Shore width | 2 in to 8 ft, 2 in sleeved to 12 ft, 3 in to 15 ft, wider a stop | [OSHA-D] |
+| Shore depth | 20 ft (6.1 m), deeper a stop | [OSHA-D] |
+| Lowest cylinder | raised for the pipe up to 1.2 m | tool default after [OSHA-D] |
+| Sheeting | plywood 28.6 mm or FinForm 19 mm, 4 × 8 ft sheets | [OSHA-D] |
+| Slide rail bays | 2 to 4 m | tool default (common catalogues) |
+| Roller struts | 0.9 m under the rim; deeper than 4 m, a second over the pipe; 6 m span | tool default (as shoring.js) |
+| Slide rail depth | about 7.5 m | makers' data |
+| Slide rail at a bend | line post ≤ 5°, adjustable 5° to 85°, standard 85° to 95°, sharper flagged | tool default (common catalogues) |
+| Sheet pile toe | half the depth, at least 1.5 m | as the excavation's |
+| Sheet pile levels | the excavation's suggested levels, the last clear of the pipe | as the excavation's |
+| Struts in a trench | 324 mm pipe, at most 4.5 m apart, 1 m in from the ends | as the excavation's; tool default |
+| Corner piles | standard within 5° of 90°, fabricated otherwise, sharper than 45° inside flagged | tool default (suppliers' details) |
+| Width between walers | the pipe plus 0.1 m | tool default |
+| Pipe laying lengths | PVC 14 ft, HDPE 20 ft, RCP 8 ft | tool default |
+| Weights | rails 5 kg/m, cylinders 12 kg, plywood 20 kg and FinForm 15 kg a sheet | tool default |
+
 ## Support levels
 
 Walls deeper than about 4 m are held up at levels down the wall. **Suggested** picks none (a
@@ -300,7 +433,8 @@ Safety Regulation (sections 20.78 to 20.95). The parts the notes and drawings fo
   shore them before anyone goes in (OHS Regulation 20.81).* *1 : 1* gets no note, but it's only
   right where the ground holds it.
 - **20.81(2):** the open end of a trench over 1.2 m deep is sloped, or shored. Trench boxes and
-  hydraulic shores line only the long walls, so their notes say so.
+  hydraulic shores line only the long walls, so their notes say so; in a pipe trench, so do the bare
+  outside of a bend between boxes or shores, and a gap between a trench's shoring and a manhole's.
 - **20.81(5):** shoring extends from at least 0.3 m (1 ft) above the ground. The shoring is drawn
   that way, so that what's at the edge can't roll in: trench box and slide rail stacks get a
   stacker where the panels below would only reach the rim (a 2.4 m deep trench takes an 8 ft box
@@ -318,7 +452,11 @@ Safety Regulation (sections 20.78 to 20.95). The parts the notes and drawings fo
   say so.
 - **20.86:** spoil over 0.6 m deep on average beside a supported excavation must be allowed for in
   choosing the shoring. The nearby check flags a stockpile in the band behind a wall or trench
-  system, and **Spoil pile** puts the spoil beside a sloped or stepped side where there's one.
+  system, and **Spoil pile** puts the spoil beside a sloped or stepped side where there's one. A
+  shored pipe trench's notes say so too.
+
+For hydraulic shores, the figures where WorkSafeBC gives none are OSHA's: 29 CFR 1926 Subpart P
+Appendix D ([OSHA-D]), its tables of aluminium hydraulic shoring by soil type, for comparison.
 
 Walls aren't picked from a supplier's table: their notes say a professional engineer designs the
 walls and their support, and that the lengths, sizes and levels here are rough. Where WorkSafeBC
@@ -384,6 +522,14 @@ how far behind it the back is, and how far along it it's shored).
 support levels, checks, and `design`, the design module's) for any excavation params, the first
 `{ width, length, depth, slope, support }` included; `window.twin.shoring.shown` maps each pit to its
 group. `boxRun( length )` / `boxStack( depth )` in `shoring.js` give the trench box choice (in feet).
+Pipe trenches: `src/shoring-sizes.js` (pure) has the members' sizes and the tables behind their
+limits (`shoreSpacing`, `cylinderRows`, `wallRoom`, `pipeNeed`, the weights); `src/trench-shoring.js`
+(pure) gives `trenchShoring( geom, params, links )`, a trench's plan: every member in the trench's
+frame, the bends, the ends, the lowest member and what the pipe needs, quantities, a summary and
+flags; `src/shoring-runs.js` builds it with `shoring-models.js`'s members (`buildTrenchShoring`).
+`shoreTheGround`'s `setLegs` takes a shored trench's legs (`trenches.js` gives them). `npm run
+test:trench-shoring` checks the sizes, the trench's methods and each system's plan in Node, and
+`npm run test:trench-ui` draws them in a browser.
 `npm run test:shoring` checks the plans and drawings in Node (old pits against the first shoring's,
 the ground's shader as JavaScript), and `npm run test:shoring-ui` and `npm run test:bracing-ui` in a
 browser without Google's tiles.

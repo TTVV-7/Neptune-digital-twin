@@ -489,23 +489,40 @@ grey) or a block of lean concrete, on a sand bed the trench's width.
 ### Width and sides
 
 - **Width at the floor:** what goes in it plus the **clearance each side** (default 300 mm, the
-  common North American standard drawing's), plus a trench box's panels (0.12 m each) when it has
-  one, rounded up to 5 cm: 0.85 m for an 8 in pipe. Or set your own (0 works it out again).
+  common North American standard drawing's), plus the shoring's wall each side when it's shored,
+  rounded up to 5 cm: 0.85 m for an 8 in pipe. Or set your own (0 works it out again). The wall
+  each side, by system:
+
+  | Sides | Each side | 8 in PVC |
+  | --- | --- | --- |
+  | sloped, stepped | 0 | 0.85 m |
+  | trench box | 0.12 m (the panel) | 1.10 m |
+  | hydraulic shores | 0.06 m (the rail), plus 28.6 mm of plywood or 19 mm of FinForm | 0.95 m, 1.00 m sheeted |
+  | slide rail | 0.25 m (the posts; the panels stand 0.02 to 0.14 m in) | 1.35 m |
+  | sheet piles | 0.19 m (to the sheets' inner flanges: the cut runs down their middle); and at least room for the pipe plus 0.1 m between the W360 walers | 1.45 m |
+
 - **Sides:** *sloped* for the soil (as an excavation's: soil A to C and wet, or a ratio of your own;
   0 is vertical), *stepped* (benched, the benches counted for the depth at each point along it), or
-  in a **trench box**. A trench box is laid leg by leg along the path: each straight leg gets the
-  fewest standard boxes (8 to 24 ft) that leave no room for another, centred on it, stacked 8 ft
-  with a 4 ft stacker to stand at least 0.3 m out of the ground at that leg's deepest, the same rule
-  as an excavation's trench box. They're drawn in the trench, on its floor, and show outside build
-  mode too: they're real things on site. The P panel lists them leg by leg; the boxes leave the
-  ends open, which the checks say.
-- The ends are square: sloped like the sides, or vertical in a box. Round a bend the outside of the
-  cut rounds and the inside is dug once.
-- The checks: deeper than 1.2 m with vertical sides and no box, sloped steeper than 3 : 4 or than
+  shored: a **trench box**, **aluminium hydraulic shores** (with **sheeting behind the rails**:
+  none, plywood or FinForm), **slide rail**, or **sheet piles, walers and struts**. A shored trench
+  is dug vertical. Each system is laid leg by leg along the path, set back at the bends so straight
+  runs don't clash, stacked or stepped down for the ground over each box or bay, with its lowest
+  spreader, cylinder or strut checked against the room the pipe needs under it; slide rail and
+  sheet piles close the trench's ends and turn its bends on corner posts or corner piles, so the
+  outside of their bends is dug square. The shoring is drawn in the trench and shows outside build
+  mode too: it's a real thing on site. [shoring.md](shoring.md#pipe-trenches) has each system, its
+  sizes and limits and where they come from.
+- The P panel's **Quantities** list the boxes leg by leg (and which boxes step down), or the other
+  systems' members and weight (**shoring**), and **clear under the lowest strut**: how high the
+  lowest spreader, cylinder or strut is over the floor, the clear height under it, and what the pipe
+  needs (its bedding, its outside height and 0.15 m).
+- The ends are square: sloped like the sides, or vertical when shored. Round a bend the outside of
+  the cut rounds (square with slide rail or sheet piles) and the inside is dug once.
+- The checks: deeper than 1.2 m with vertical sides and no shoring, sloped steeper than 3 : 4 or than
   the soil's slope, benches over 1.2 m high or in soft ground, over 6 m deep, a box too wide for its
   spreaders (4.5 m between the panels), a leg too short for a box, a width set by hand narrower
-  than the pipe or duct bank (stop) or leaving less than the clearance each side of it (warn), and
-  cover under the least.
+  than the pipe or duct bank (stop) or leaving less than the clearance each side of it between the
+  shoring's walls (warn), and cover under the least; and the shoring's own (shoring.md).
 
 ### Quantities and the spoil pile
 
@@ -668,6 +685,9 @@ rectangles are saved exactly as before. A trench saves its `points` (`[[east, no
 from the middle of the box round them as if facing north) and only the settings you've changed from
 the defaults: a new one saves `{ points, slopeBy: 'soil' }`. One joined to a manhole saves the
 manhole's id at that end (`startManhole`, `endManhole`) and any drop (`startDrop`, `endDrop`). A
+shored one saves its `method` (`'box'`, `'hydraulic'`, `'slide-rail'` or `'sheet-piles'`), and
+`sheeting` (`'plywood'` or `'finform'`) only once it's been set: trenches saved before shoring came
+in load and save byte for byte. A
 manhole saves its `type` and the settings that differ from its type's (a new one `{ type, label,
 slopeBy: 'soil' }`), and its `id` once a trench has joined it. Ground dug or dumped
 some other way (see below) is saved with the layout too, to the centimetre.
@@ -704,11 +724,16 @@ in the ground it stood on.
   section card opens and compares the methods.
 - Excavations and ridges can be up to 200 m long; cones up to 20,000 m³ (**Spoil pile** makes a
   ridge for more).
-- A trench's vertical sides (or a trench box's) are drawn averaged over one grid cell, so its floor
-  is right on the centreline and its volume right, but a trench under about 1 m wide shows as a
-  steep-sided groove rather than a square one; the box itself is drawn straight.
+- A trench's vertical sides are dug averaged over one grid cell, so its floor is right on the
+  centreline and its volume right, but a trench under about 1 m wide shows as a steep-sided groove
+  rather than a square one. When it's shored, the ground's walls are drawn straight behind the
+  shoring and its floor flat, leg by leg (up to 64 legs at once), as a shored pit's are; round the
+  inside of a bend and past its ends the groove shows.
 - A trench's levels are straight between its ends: no flow, capacity or pipe sizing yet, and nothing
-  flags a pipe laid flat or uphill. Trench boxes are laid per straight leg. A trench's spoil pile is
+  flags a pipe laid flat or uphill. Trench shoring is laid per straight leg: boxes and hydraulic
+  shores leave the outside of a bend open, which the checks flag; slide rail and sheet piles turn it
+  on a corner post or pile. The shoring is a layout from typical sizes and tables, not a design (no
+  loads, no member checks, no dewatering). A trench's spoil pile is
   one ridge beside one leg (up to 200 m long), kept off joined manholes' pits but not off other
   cuts beside it.
 - A trench's depth is read from the ground under its centreline every metre; across a slope its
