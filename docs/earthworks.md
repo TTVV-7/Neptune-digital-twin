@@ -594,7 +594,19 @@ numbered. The structure shows outside build mode too; the outline of its pit's f
 - **Its pit** is an excavation's, dug from the ground: its floor the structure's outside plus the
   **room round it** (default 0.6 m, what a crew needs to set and grout the sections) each side (a
   round one's the square round it), its sides sloped for the soil (or a ratio of your own, 0
-  vertical) or stepped. The P panel gives the rim, invert and bottom of the base, the structure's
+  vertical) or stepped, or **shored** ([shoring.md](shoring.md#manhole-pits)): a **manhole box** (a
+  four-sided steel shield, 6 to 16 ft inside in 2 ft steps, the room rounded up to the next size),
+  **slide rail** (corner posts where every side is 4 m or less, else linear posts with end panels and
+  roller struts; *slide rail posts* can force either), **sheet piles + waler frame**, or a **hydraulic
+  manhole brace** for pits up to 12 ft (3.66 m) a side and 20 ft (6.1 m) deep (*sheeting behind the
+  walers*: plywood unless set to FinForm or none). A shored pit is dug straight down to the room
+  inside its shoring plus the shoring's wall each side: a box's 0.12 m panels, slide rail's 0.25 m
+  posts, sheet piles' 0.19 m to their inner flange and the 0.36 m waler inside it, a brace's 0.1 m
+  waler and its sheeting. A 1200 mm manhole with 0.6 m round it is in a 2.67 m pit sloped, 3.29 m in a
+  10 × 10 ft box, 3.17 m in slide rail, 3.77 m in sheet piles and 2.93 m in a plywood-sheeted brace.
+  The boxes or panels stack from the pit's floor, which the rim and invert set, to 0.3 m over the
+  ground at the pit's highest corner or the rim, whichever is higher: 2.4 m to the invert puts the
+  floor 2.75 m down, an 8 ft box and a 4 ft stacker. The P panel gives the rim, invert and bottom of the base, the structure's
   size, the pit's floor and depth, the cut (the terrain's), what the pit holds (the structure below
   the ground, the bedding under it, the backfill round it: the cut less those two, and the surplus
   they put out, swollen ×1.25), the pipes in and out, the checks and the planning aid. Its label:
@@ -609,7 +621,10 @@ numbered. The structure shows outside build mode too; the outline of its pit's f
   its crown above the lowest pipe in's (a bigger pipe out at the same invert: match crowns, with a
   drop on the pipe in), no fall across the structure (the pipe out at or within 30 mm of the lowest
   pipe in: give the pipe in a drop of about 30 mm), and a pipe coming in more than 0.6 m above the
-  invert (it needs a drop pipe, inside or outside the structure).
+  invert (it needs a drop pipe, inside or outside the structure). A shored pit isn't flagged for
+  its vertical sides; its shoring's own checks join them (a box bigger than boxes come, a cut-out
+  too big for a box panel, struts in the structure's way, a brace too big or too deep, soil C behind
+  a brace), and the P panel's *shoring* row lists its members, how many and a rough weight.
 
 ### Joining trenches
 
@@ -636,6 +651,14 @@ numbered. The structure shows outside build mode too; the outline of its pit's f
   to what's dug. So do their backfills, but how they're split follows the cut: with the trench
   placed first, its backfill takes in the ground round the structure inside its width (out to the
   structure's middle), and the structure's backfill has that much less.
+- **Where a shored trench meets a shored pit,** the trench's boxes, bays, shores or sheets stop at the
+  pit's shoring's outside face along the trench's line (at a sloped pit, at its floor's edge), laid
+  from there outward; the pit's shoring opens for it where the trench's centreline crosses its wall:
+  a pipe cut-out in a manhole box's panel, an opening between two posts in slide rail (with a toe
+  panel under it down to the pit's floor), sheets burned out for the pipe (on T-junction piles where a
+  sheet-piled trench comes in), or a brace's waler cut (flagged). A gap left between them is noted,
+  and warned deeper than 1.2 m when it's over 0.3 m ([shoring.md](shoring.md#where-a-trench-meets-it)).
+  The overlap of the cuts is still counted once, and each one's shoring is counted with its own.
 
 ## Labels and volumes
 
@@ -689,7 +712,10 @@ shored one saves its `method` (`'box'`, `'hydraulic'`, `'slide-rail'` or `'sheet
 `sheeting` (`'plywood'` or `'finform'`) only once it's been set: trenches saved before shoring came
 in load and save byte for byte. A
 manhole saves its `type` and the settings that differ from its type's (a new one `{ type, label,
-slopeBy: 'soil' }`), and its `id` once a trench has joined it. Ground dug or dumped
+slopeBy: 'soil' }`), and its `id` once a trench has joined it. A shored pit saves its `method`
+(`'box'`, `'slide-rail'`, `'sheet-piles'` or `'hydraulic'`), and `railPosts` (`'corner'` or
+`'linear'`) and `sheeting` (`'none'` or `'finform'`) only once they've been set: manholes saved
+before load and save byte for byte. Ground dug or dumped
 some other way (see below) is saved with the layout too, to the centimetre.
 
 The layout is saved in this browser, which has room for about 5 MB. A site of placed items takes a
@@ -739,8 +765,13 @@ in the ground it stood on.
 - A trench's depth is read from the ground under its centreline every metre; across a slope its
   sides climb to the higher ground as a pit's do.
 - No flow, capacity or sizing yet (a later step): a profile shows the levels, not whether the pipe
-  carries its flow. A manhole's pit is sloped or stepped only (no shoring: place an excavation
-  round it and shore that). A profile runs through manholes joining exactly two trenches.
+  carries its flow. A profile runs through manholes joining exactly two trenches.
+- A manhole's pit is shored as a whole, all four sides with one system, square to the structure (a
+  round one in a square pit). It's a layout from typical sizes, not a design: no loads, no member
+  checks; a hydraulic brace is a layout aid only, and one cut for a trench coming in is outside
+  makers' tables. Where a trench comes in, the opening or cut-out is drawn square in the wall; a
+  manhole box's cut-out is drawn rectangular (makers' have an arched head). The trench profile
+  doesn't yet show the shoring.
 
 ## For developers: digging from code
 

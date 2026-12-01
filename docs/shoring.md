@@ -6,6 +6,9 @@ rough weight, its support levels and the checks that apply, so you can see what 
 site and plan where it's staged. The library's **Shoring** category has the steel pieces to lay
 down before they go in.
 
+Pipe trenches and manholes' pits are shored with the same members: see [Pipe trenches](#pipe-trenches)
+and [Manhole pits](#manhole-pits).
+
 There are two kinds of system:
 
 - **Trench systems** (trench box, slide rail, hydraulic shores) span between opposite walls, so they
@@ -348,6 +351,118 @@ earth at the ground's level, as a pit's.
 | Pipe laying lengths | PVC 14 ft, HDPE 20 ft, RCP 8 ft | tool default |
 | Weights | rails 5 kg/m, cylinders 12 kg, plywood 20 kg and FinForm 15 kg a sheet | tool default |
 
+## Manhole pits
+
+A manhole's, catch basin's, vault's or handhole's pit ([earthworks.md](earthworks.md#rim-invert-and-pit))
+can be shored instead of sloped or stepped: chosen in its P panel's *Pit* (*sides*), or with
+`add_manhole`'s `sides`. The pit is then dug straight down to the room the structure needs inside
+the shoring (its outside and the clearance each side, a round one's the square round it) plus the
+shoring's wall each side; the boxes or panels are stacked from the pit's floor (the bedding under
+the base, under the sump, under the invert: the rim and invert set it) to stand 0.3 m out of the
+ground at the pit's highest corner, or of the rim where that's higher ([P20] 20.81(5)). Members are
+the trench's and the excavation's, at the same sizes. As for trenches, it's a layout from typical
+sizes, not a design, and the notes say so.
+
+### Manhole box
+
+A four-sided steel shield: four **120 mm panels**, each the box's inside size and one panel more,
+laid pinwheel fashion so each corner is one panel's end against the next one's face, pinned
+through the stack at the corners (**0.15 m** pins), **2.4 m** boxes with a **1.2 m** stacker on top as
+the depth needs. No spreaders across: the structure goes in from above. Boxes come **6 to 16 ft**
+inside a side in **2 ft** steps (tool default, common rental fleets: check the supplier), so the room
+is rounded up to the next size; bigger is flagged (*slide rail or sheet piles*). Where a trench
+comes in, the bottom panel on that side has a **pipe cut-out** from its foot up over the pipe: the
+pipe's outside width and 0.3 m wide, to 0.15 m over its crown, framed with a steel collar; over
+**1.5 × 1.2 m** is flagged (tool default, makers' cut-out panels). A 1200 mm manhole, 2.4 m to its
+invert, 0.6 m round it: *10 × 10 ft inside, 8 + 4 ft high: 8 panels (4 × 2.4 m, 4 × 1.2 m), 4 corner
+pins; about 5.3 t of steel*, in a 3.29 m square pit.
+
+### Slide rail
+
+Four-sided, as the trench's: posts **0.3 × 0.25 m**, panels **0.12 m** in their guides, stacked 2.4 m
+with 1.2 m on top. **Corner posts** (0.3 m square) where every side is one bay, **4 m or less**
+between the posts; otherwise **linear posts** along the two long sides, at most 4 m apart, with end
+panels across the short sides between the end posts and **roller struts** across between facing
+posts (0.9 m under the top, and a second set 1.5 m off the floor deeper than 4 m). *slide rail
+posts* can force either; corner posts with a side over 4 m are flagged. The structure goes down
+between the struts: where it's longer than the widest gap between them (a vault, say) that's
+flagged (*a longer bay over it, a strut-free frame, or sheet piles*). Where a trench comes in, the
+wall has an **opening** the trench's cut wide, a line post either side, the panels stopping in them,
+and a **toe panel** under it from the trench's floor down to the pit's (noted over 1.2 m); bays
+shorter than the 2 m stock panel beside it are noted. A 1200 mm manhole: *corner posts, 8 + 4 ft
+high: 4 corner posts, 4 panels 2.4 m + 4 × 1.2 m; about 8.1 t of steel*; a vault: *linear posts and
+end panels, 8 + 4 ft high: 4 end posts, 2 line posts, 6 panels 2.4 m + 6 × 1.2 m, 3 roller struts*,
+flagged for the struts in the vault's way.
+
+### Sheet piles and waler frame
+
+Z-sheets round the pit's outline on four standard **corner piles**, standing 1 m out of the ground,
+toed in half the depth (at least 1.5 m) as a braced pit's. A **waler frame** at each level (the
+excavation's suggested levels, at least one): four **W360 walers** against the sheets, mitred and
+joined at the corners, so the frame holds without struts across the pit, where the structure goes
+in. Pits **6 m** and more across get **corner braces** (324 mm pipe, legs a quarter of the shorter side,
+at most 3.5 m) at each frame, as the excavation's. Where a trench comes in, the sheets are burned
+out for the pipe (its width and 0.3 m, up to 0.15 m over its crown); a sheet-piled trench meets the
+pit's wall on **T-junction piles** (fabricated, noted). A waler frame across a cut-out is flagged: a
+header over the opening, the engineer's detail. A professional engineer designs it ([P20] 20.78).
+A 1200 mm manhole: *28 sheets 5.5 m long, 4 corner piles, 1 waler frame (14 m of W360); about 13 t
+of steel*.
+
+### Hydraulic manhole brace
+
+For small pits: a square frame of **aluminium walers** (0.1 m deep) at each cylinder row (the trench's
+rows: the top 0.45 m under the top, at most 1.2 m apart, the lowest 0.75 m off the floor), pressed
+out against the sheeting by a **cylinder across each corner**, which leaves the middle open for the
+structure to go down; four corner rails carry the frames. **Plywood** sheeting (28.6 mm) on all four
+walls by default, or FinForm or none (*sheeting behind the walers*; none is warned: four walls of bare
+soil). Only to **12 ft (3.66 m)** inside a side and **20 ft (6.1 m)** deep, past either a stop; soil C or
+wet is warned, as hydraulic shores are; a waler cut for a trench coming in is outside makers' tables
+and warned (tool default after makers' manhole braces and [OSHA-D]: check the maker's tabulated
+data). A 1200 mm manhole in soil A: *3 frames of aluminium walers (34.5 m), 12 corner cylinders, 4
+rails, 12 plywood sheets; about 470 kg of aluminium and 240 kg of sheeting*.
+
+### Where a trench meets it
+
+A trench joined to the manhole stops its shoring at the pit's shoring's outside face, along the
+trench's line (the pit's outline: `pitReach`); for a sloped or stepped pit, at its floor's edge,
+where its slopes begin. Boxes and bays are laid from that face outward, so the odd length is left at
+the trench's other end, and the manhole's plan puts its cut-out or opening where the trench's
+centreline crosses its wall. Both are worked out from the same face, so they meet.
+
+| Trench | Into | What happens |
+| --- | --- | --- |
+| trench box, slide rail | manhole box | Butted against the box's panel; the panel has a pipe cut-out |
+| any | slide rail pit | An opening between two posts the trench's cut wide; the trench's shoring runs to it; a toe panel under it down to the pit's floor |
+| sheet piles | sheet pile pit | T-junction piles where the trench's walls meet the pit's; the pit's sheets burned out for the pipe |
+| any other | sheet pile pit | The pit's sheets cut out for the pipe |
+| hydraulic shores | any | Open against the pit's face, the last shore 0.6 m from it (a note; further is warned) |
+| any | hydraulic brace | The brace's waler on that side cut for the trench: warned, outside makers' tables |
+| any | sloped or stepped pit | The trench's shoring stops at the pit's floor edge; the open end past it is flagged as before |
+
+A gap between the trench's last box or bay and the manhole's face is a note up to 0.3 m, and deeper
+than 1.2 m more is a warning (*a short box, end plates, or sheet it*, [P20] 20.81(2)). A trench
+meeting a side more than 30° off square gets an opening wider by 1 / cos of the angle, noted. The
+overlap of the two cuts is still counted once (the terrain counts each node for the design placed
+first), and the shoring of each is counted with its own: where the trench's box butts up to the
+manhole's, neither counts the other's panels.
+
+### Rules for pits
+
+| Where | Rule | Source |
+| --- | --- | --- |
+| Pit size | the structure's outside + 2 × clearance + 2 × the wall | tool default |
+| Wall | box 0.12, slide rail 0.25, sheet piles 0.19 + 0.36 (the waler), brace 0.1 + the sheeting | makers' data; as the excavation's |
+| Stack | from the pit's floor to the rim or the highest ground + 0.3 m | [P20] 20.81(5) |
+| Manhole box sizes | 6 to 16 ft inside, 2 ft steps | tool default (common rental fleets) |
+| Pipe cut-out | OD + 0.3 m wide, to 0.15 m over the crown; over 1.5 × 1.2 m flagged | tool default (makers' cut-out panels) |
+| Slide rail posts | corner where each side is 4 m or less, else linear with end panels | makers' data; tool default for the choice |
+| Roller struts in a pit | 0.9 m under the top; deeper than 4 m, a second 1.5 m off the floor | tool default |
+| Toe panel | the trench's floor down to the pit's; noted over 1.2 m | tool default |
+| Waler frame | suggested levels, at least one; corner braces 6 m and over across | as the excavation's |
+| Brace | 12 ft a side, 20 ft deep; cylinders across the corners | tool default after makers' braces and [OSHA-D] |
+| Junction gap | a note to 0.3 m (shores 0.6 m), more and deeper than 1.2 m a warning | [P20] 20.81(2); tool default |
+| Skew | over 30° off square noted, the opening wider by 1 / cos | tool default |
+
 ## Support levels
 
 Walls deeper than about 4 m are held up at levels down the wall. **Suggested** picks none (a
@@ -412,6 +527,8 @@ so a stage just draws less of each mesh.
 | shoring | What goes in and how many: boxes and their sizes, sheets and their length, piles and lagging |
 | shored wall | Area of excavation wall the support holds, m² |
 | weight (approx.) | Rough weight of the steel (aluminium for hydraulic shores), from typical weights: steel box panels 105 kg/m², slide rail panels 120 kg/m² and posts 200 kg/m, Z-sheets 65 kg/m, HP310 piles 79 kg/m |
+| shoring (trench, manhole) | A pipe trench's or a manhole pit's shoring in one line: what it's made of, how many and a rough weight, as the examples above |
+| its pit (manhole) | The pit's size and depth, and for a shored pit the system: *3.29 × 3.29 m, 2.75 m deep, shored: manhole box 10 × 10 ft inside, 8 + 4 ft* |
 | shoring notes | Warnings: open ends, too wide or too deep for the system, needs bracing or an engineer, walls running into slopes, rakers' berm, tiebacks' no-dig zone, WorkSafeBC; for trench systems, that they're used to the maker's tabulated data or certification for the soil and depth, with a copy on site (20.81(1)(f), G20.81) |
 | support levels | For walls: what holds them (and whether it's suggested), the levels, the struts and their span, corner braces and king posts, rakers and how much floor they take, tiebacks with their unbonded and bonded lengths and the no-dig zone behind each side, the embedment and the pile lengths |
 | checks | The WorkSafeBC and practice checks for the pit, the gravest first, each with its source: groundwater, steeper than the soil allows, benches, pervious walls below water, cantilevers, levels, strut spans, anchor cover, rakers' floor, hydraulic shores in soft or wet ground, ladders in a trench. What the shoring notes already say isn't said again |
@@ -527,9 +644,16 @@ limits (`shoreSpacing`, `cylinderRows`, `wallRoom`, `pipeNeed`, the weights); `s
 (pure) gives `trenchShoring( geom, params, links )`, a trench's plan: every member in the trench's
 frame, the bends, the ends, the lowest member and what the pipe needs, quantities, a summary and
 flags; `src/shoring-runs.js` builds it with `shoring-models.js`'s members (`buildTrenchShoring`).
-`shoreTheGround`'s `setLegs` takes a shored trench's legs (`trenches.js` gives them). `npm run
-test:trench-shoring` checks the sizes, the trench's methods and each system's plan in Node, and
-`npm run test:trench-ui` draws them in a browser.
+`shoreTheGround`'s `setLegs` takes a shored trench's legs (`trenches.js` gives them). Manhole pits:
+`src/manhole-shoring.js` (pure) gives `manholeShoring( params, { levels, groundHigh, connections } )`,
+a pit's plan in the structure's frame (its sides with their openings, the members, quantities, a
+summary and flags), `trenchConnection` (a joined trench as the plan takes it) and `junctionFace`
+(where a trench's shoring stops, the `links` entry `trenchShoring` takes); `shoring-runs.js` draws
+it too (`MANHOLE_NAMES` names the meshes), and `setUpShoring` returns `addGroundSource( fn )` and
+`reshape()`, so `manholes.js` hands its shored pits to the ground's shader after the excavations'.
+`window.twin.manholes.shoringOf( entry )` gives a manhole's plan. `npm run test:trench-shoring`
+checks the sizes, the trench's methods and each system's plan, the pits' and the junction in Node,
+and `npm run test:trench-ui` draws them in a browser.
 `npm run test:shoring` checks the plans and drawings in Node (old pits against the first shoring's,
 the ground's shader as JavaScript), and `npm run test:shoring-ui` and `npm run test:bracing-ui` in a
 browser without Google's tiles.
