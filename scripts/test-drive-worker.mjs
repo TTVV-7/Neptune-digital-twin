@@ -919,7 +919,7 @@ describe( 'World Drive leaderboard', () => {
 
 			const { status, json } = await board( { period } );
 			assert.equal( status, 200 );
-			assert.deepEqual( json, { period, place: null, total: 1, rows: [ { rank: 1, name: 'Ace', score: 12430, tricks, place: 'Furka Pass', vehicle: 'go-kart', airTime: 2.4, date: '2026-10-30', level: 1, title: 'rookie' } ] } );
+			assert.deepEqual( json, { period, place: null, world: null, total: 1, rows: [ { rank: 1, name: 'Ace', score: 12430, tricks, place: 'Furka Pass', world: 'earth', vehicle: 'go-kart', airTime: 2.4, date: '2026-10-30', level: 1, title: 'rookie' } ] } );
 
 		}
 
@@ -1084,7 +1084,7 @@ describe( 'World Drive leaderboard', () => {
 		assert.equal( json.total, 25 );
 		assert.deepEqual( json.rows.map( row => row.rank ), Array.from( { length: 20 }, ( v, i ) => i + 1 ) );
 		assert.deepEqual( json.rows.map( row => row.name ), crowd.map( who => who.name ) );
-		assert.deepEqual( json.me, { rank: 25, name: 'Cat', score: 3000, tricks: 'Backflip!', place: 'Furka Pass', vehicle: 'go-kart', airTime: 1.2, date: '2026-10-30', level: 1, title: 'rookie' } );
+		assert.deepEqual( json.me, { rank: 25, name: 'Cat', score: 3000, tricks: 'Backflip!', place: 'Furka Pass', world: 'earth', vehicle: 'go-kart', airTime: 1.2, date: '2026-10-30', level: 1, title: 'rookie' } );
 		assert.equal( ( await board( { period: 'all', id: late.id } ) ).json.me.rank, 21 );
 		assert.equal( 'me' in ( await board( { period: 'all' } ) ).json, false );
 		assert.equal( ( await board( { period: 'all', id: 'Q'.repeat( 16 ) } ) ).json.me, null );
@@ -1247,6 +1247,61 @@ describe( 'World Drive leaderboard', () => {
 		const gone = await score( ace, { score: 1000 }, { after: 5 * HOUR } );
 		assert.equal( gone.status, 403 );
 		assert.equal( gone.json.reason, 'player' );
+
+	} );
+
+	// Boards by world (docs/superpowers/specs/2026-12-01-leaderboards-by-world-design.md): a
+	// month on, so today's and this week's boards are new.
+	const LATER = NOON + 40 * DAY;
+	let earthly;
+	let spinner;
+
+	test( 'a score goes on its world\'s board too, and each row says its world', async () => {
+
+		earthly = await player( 'Earth Racer', { time: LATER } );
+		spinner = await player( 'Vesta Spinner', { time: LATER } );
+		assert.equal( ( await score( earthly, { score: 1000, place: 'Furka Pass' } ) ).status, 200 );
+		assert.equal( ( await score( spinner, { score: 5000, place: 'Marcia crater (Vesta)' } ) ).status, 200 );
+		const at = LATER + HOUR;
+		const vesta = ( await board( { period: 'today', world: 'vesta' }, at ) ).json;
+		assert.deepEqual( vesta.rows.map( row => [ row.name, row.score, row.world, row.legacy ] ), [ [ 'Vesta Spinner', 5000, 'vesta', undefined ] ] );
+		assert.equal( vesta.world, 'vesta' );
+		const earth = ( await board( { period: 'today', world: 'earth' }, at ) ).json;
+		assert.deepEqual( earth.rows.map( row => [ row.name, row.world ] ), [ [ 'Earth Racer', 'earth' ] ] );
+		const all = ( await board( { period: 'today' }, at ) ).json;
+		assert.deepEqual( all.rows.map( row => [ row.name, row.world ] ), [ [ 'Vesta Spinner', 'vesta' ], [ 'Earth Racer', 'earth' ] ] );
+		assert.equal( all.world, null );
+		// All time, the Earth's board has the earlier Earth records (the top twenty beat this one) and no
+		// Vesta one.
+		const ever = ( await board( { period: 'all', world: 'earth', id: earthly.id }, at ) ).json;
+		assert.equal( ever.rows.length, 20 );
+		assert.ok( ever.rows.every( row => row.world === 'earth' ) );
+		assert.deepEqual( [ ever.me.score, ever.me.world ], [ 1000, 'earth' ] );
+		// Your own row on a world's board.
+		assert.equal( ( await board( { period: 'today', world: 'vesta', id: spinner.id }, at ) ).json.me.world, 'vesta' );
+
+	} );
+
+	test( 'a world that isn\'t one is turned away, and a place wins over a world', async () => {
+
+		const at = LATER + HOUR;
+		for ( const world of [ 'pluto', 'Earth', '@vesta', '' ] ) assert.equal( ( await board( { period: 'today', world }, at ) ).status, world === '' ? 200 : 400, world );
+		const there = ( await board( { period: 'today', world: 'vesta', place: 'Furka Pass' }, at ) ).json;
+		assert.deepEqual( there.rows.map( row => row.name ), [ 'Earth Racer' ] );
+
+	} );
+
+	test( 'a legacy record stays legacy until its owner beats it', async () => {
+
+		server.d1( `UPDATE best_scores SET legacy = 1 WHERE player_id = '${ spinner.id }'` );
+		// (This week's: today's own row was looked at already, and is kept half a minute.)
+		const looks = async () => ( await board( { period: 'week', world: 'vesta', id: spinner.id }, LATER + 3 * HOUR ) ).json.me;
+		assert.deepEqual( [ ( await looks() ).score, ( await looks() ).legacy ], [ 5000, true ] );
+		assert.equal( ( await score( spinner, { score: 4000, place: 'Marcia crater (Vesta)' }, { after: 2 * HOUR } ) ).status, 200 );
+		assert.deepEqual( [ ( await looks() ).score, ( await looks() ).legacy ], [ 5000, true ] );
+		assert.equal( ( await score( spinner, { score: 6000, place: 'Marcia crater (Vesta)' }, { after: 2 * HOUR + MINUTE } ) ).status, 200 );
+		const now = ( await board( { period: 'week', world: 'vesta', id: spinner.id }, LATER + 4 * HOUR ) ).json.me;
+		assert.deepEqual( [ now.score, now.legacy ], [ 6000, undefined ] );
 
 	} );
 
@@ -2008,7 +2063,7 @@ describe( 'World Drive Supporter Pass', () => {
 		const { json } = await board( { period: 'all', id: starred.id } );
 		const shown = Object.fromEntries( json.rows.map( row => [ row.name, row.supporter ?? false ] ) );
 		assert.deepEqual( shown, { 'Star Driver': true, 'Plain Driver': false, 'Eve Drives': false } );
-		assert.deepEqual( json.rows[ 0 ], { rank: 1, name: 'Star Driver', score: 9000, tricks: 'Backflip!', place: 'Furka Pass', vehicle: 'go-kart', airTime: 1.2, date: '2026-11-03', level: 1, title: 'rookie', supporter: true } );
+		assert.deepEqual( json.rows[ 0 ], { rank: 1, name: 'Star Driver', score: 9000, tricks: 'Backflip!', place: 'Furka Pass', world: 'earth', vehicle: 'go-kart', airTime: 1.2, date: '2026-11-03', level: 1, title: 'rookie', supporter: true } );
 		assert.equal( json.me.supporter, true );
 		// The board of one place, too.
 		assert.equal( ( await board( { period: 'all', place: 'Furka Pass' } ) ).json.rows.find( row => row.name === 'Star Driver' ).supporter, true );
