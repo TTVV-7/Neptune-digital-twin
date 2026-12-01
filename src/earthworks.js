@@ -29,6 +29,8 @@ import { useFastRaycast } from './raycast.js';
 import { drawnAfterGround } from './models.js';
 import { createPourStream } from './pour.js';
 import { SHORING_READOUTS, setUpShoring } from './shoring.js';
+import { setUpPoly } from './poly.js';
+import { COLOUR_OPTIONS, POLY, ROLL_OPTIONS, WEIGHTS, WEIGHT_OPTIONS, normalisePoly, pileSheet, rollLabel, rollsFor, savePoly, seamSpacing, weightsFor } from './poly-sheet.js';
 import { SECTION_ACTIONS, SECTION_READOUTS, clipTileMaterial, setUpSection } from './excavation-section.js';
 import { setUpTrenches } from './trenches.js';
 import { setUpManholes } from './manholes.js';
@@ -180,6 +182,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	const labels = createLabels( { camera, canvas, models, showsSides } );
 	// New stockpiles are made of whatever the last one was changed to.
 	let lastMaterial = 'gravel';
+	// Poly sheeting over piles and in pits (poly.js), set up below.
+	let poly = null;
 
 	// A hidden pit or pile is out of the terrain, but its P panel still gives what it would cut or
 	// hold: the volume the terrain last worked out for it. A design in parts (a trench's pieces)
@@ -277,7 +281,9 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	registerKind( STOCKPILE, {
 		label: 'Stockpile',
 		build: buildPileMarker,
-		normalize: normalizePile,
+		normalize: p => ( { ...normalizePile( p ), ...normalisePoly( p ) } ),
+		// Poly is saved only while it's on, so piles saved before it save again byte for byte.
+		save: params => savePoly( params ),
 		snap: 'median-original',
 		solid: false,
 		buildOnly: true,
@@ -288,6 +294,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 			{ key: 'length', label: 'length (m)', min: 1, step: 0.5, size: true, when: isRidge },
 			{ key: 'maxHeight', label: 'max height (m, 0 = none)', min: 0, step: 0.1, size: true, when: isRidge },
 			{ key: 'material', label: 'material', options: Object.fromEntries( MATERIALS.map( m => [ m.name, m.id ] ) ) },
+			// 6 mil poly over it (poly.js): its colour, what holds it down and the rolls it comes in.
+			...POLY_FIELDS( 'Poly cover (6 mil)', p => p.poly ),
 		],
 		// A cone is sized by its radius, which sets its volume. A ridge fills its footprint up to its
 		// height limit, so a bigger footprint holds more: the label says how much. Pouring again
@@ -312,6 +320,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 			{ label: 'height', get: entry => `${ ( designs.get( entry )?.solved?.height ?? 0 ).toFixed( 2 ) } m` },
 			{ label: 'base', get: entry => baseSize( entry, designs.get( entry )?.solved ) },
 			{ label: 'truck loads', get: entry => loads( fillOf( entry ) ) },
+			{ label: 'poly', note: true, get: entry => pileSheetText( entry ) },
 		],
 	} );
 
@@ -876,9 +885,27 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 	} );
 
+	// The poly over a pile: as drawn (its draped area and the weights placed), or worked out on flat
+	// ground while it isn't drawn (hidden).
+	function pileSheetText( entry ) {
+
+		const { params } = entry;
+		if ( ! params.poly ) return '';
+		const drawn = poly?.sheetOf( entry );
+		const tan = reposeTan( params );
+		const flat = pileSheet( params, tan, params.polyRoll );
+		const area = drawn?.area ?? flat.area;
+		const edge = params.shape === 'ridge' ? 2 * ( params.width + params.length ) + 2 * Math.PI * POLY.skirt : 2 * Math.PI * ( coneRadius( params.volume, tan ) + POLY.skirt );
+		const weights = drawn?.weights ?? weightsFor( { edge, seams: area / seamSpacing( params.polyRoll ) }, params.polyWeights );
+		return polyText( area, params, weights );
+
+	}
+
 	// Trench boxes, sheet piles... drawn in pits that have them (after the listeners above, so
 	// their rims are up to date).
 	setUpShoring( { scene, models, terrain, layers, kind: EXCAVATION, rimOf: entry => designs.get( entry )?.rim } );
+	// Poly sheeting over piles and lining pits, after the designs are in step.
+	poly = setUpPoly( { scene, terrain, models, layers, designs, onUpdate, refresh: entry => panel.refresh( entry ), kinds: { pile: STOCKPILE, pit: EXCAVATION } } );
 	// The section view and quantities, after the shoring, which they show cut away.
 	setUpSection( { scene, camera, renderer, canvas, controls, models, terrain, layers, panel, onUpdate, toast, kind: EXCAVATION, designs, rimOf: entry => designs.get( entry )?.rim, getSelected: () => sidebar.getSelected?.() } );
 
@@ -1029,7 +1056,7 @@ function pileDesign( entry, { order, progress } ) {
 
 	const g = {};
 	// Where and what the pile was at the last refresh (not its height, which follows the ground).
-	const placement = () => JSON.stringify( [ entry.state.east, entry.state.north, entry.state.heading, entry.params ] );
+	const placement = () => JSON.stringify( [ entry.state.east, entry.state.north, entry.state.heading, savePoly( { ...entry.params, poly: false } ) ] );
 	let placed = null;
 	const design = {
 		type: 'fill',
@@ -1037,7 +1064,7 @@ function pileDesign( entry, { order, progress } ) {
 		solved: null,
 		top: 0,
 		material: entry.params.material,
-		// Whether it has been moved or changed since the last refresh.
+		// Whether it has been moved or changed since the last refresh (its poly cover isn't the pile).
 		reshaped: () => placed !== null && placement() !== placed,
 		refresh() {
 
@@ -1430,6 +1457,23 @@ function normalizePile( p ) {
 function pileMaterial( entry ) {
 
 	return findMaterial( entry.params.material ) ?? MATERIALS[ 0 ];
+
+}
+
+// The P panel's poly fields, the first a tick box (a pile's) or a choice (a pit's lining), the
+// others shown while `on` says it's on.
+const POLY_FIELDS = ( first, on ) => [
+	typeof first === 'string' ? { key: 'poly', label: first, section: 'Poly', undoable: true } : { ...first, section: 'Poly', undoable: true },
+	{ key: 'polyColour', label: 'poly colour', options: COLOUR_OPTIONS, section: 'Poly', undoable: true, when: on },
+	{ key: 'polyWeights', label: 'held down with', options: WEIGHT_OPTIONS, section: 'Poly', undoable: true, when: on },
+	{ key: 'polyRoll', label: 'rolls (6 mil)', options: ROLL_OPTIONS, section: 'Poly', undoable: true, when: on },
+];
+
+// '412 m² of 6 mil poly, 3 rolls (20 × 100 ft), 186 sandbags'.
+function polyText( area, params, weights ) {
+
+	const { rolls } = rollsFor( area, params.polyRoll );
+	return `${ format( area ) } m² of ${ POLY.mil } mil poly, ${ rolls } roll${ rolls === 1 ? '' : 's' } (${ rollLabel( params.polyRoll ) }), ${ weights } ${ ( WEIGHTS[ params.polyWeights ] ?? WEIGHTS.sandbags ).label }`;
 
 }
 

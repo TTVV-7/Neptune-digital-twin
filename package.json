@@ -36,6 +36,7 @@
     "test:excavation-section-ui": "node --test scripts/test-excavation-section-ui.mjs",
     "test:plan-grid": "node --test scripts/test-plan-grid.mjs",
     "test:polygon-edit": "node --test scripts/test-polygon-edit.mjs",
+    "test:poly-ui": "node --test scripts/test-poly-ui.mjs",
     "test:poly-sheet": "node --test scripts/test-poly-sheet.mjs",
     "test:excavation": "node --test scripts/test-excavation.mjs",
     "test:trench": "node --test scripts/test-trench.mjs",

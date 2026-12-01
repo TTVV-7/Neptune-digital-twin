@@ -653,6 +653,18 @@ export class Terrain extends EventDispatcher {
 
 	}
 
+	// The stockpile on top at the node nearest local (x, z) (its design key), or null: where a pile's
+	// poly cover goes (poly.js).
+	pileAt( x, z ) {
+
+		const i = Math.round( x / CELL );
+		const j = Math.round( z / CELL );
+		const chunk = this.owner( i, j );
+		if ( ! chunk?.ready ) return null;
+		return chunk.pile[ ( j - chunk.j0 ) * NODES + i - chunk.i0 ];
+
+	}
+
 	// A chunk array of heights (surface, base) at local (x, z), on the triangles the mesh draws.
 	readNodes( name, x, z ) {
 
