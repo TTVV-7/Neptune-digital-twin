@@ -11,6 +11,11 @@
 // lead joined at one end only; moved, turned and undone, let go, deleted and undone, copied, hidden
 // and shown again; a joined trench's spoil kept off the pit; the overlap counted
 // once; the profile from manhole to manhole; saved and reloaded; and old layouts saved as they were.
+// Trench shoring (src/trench-shoring.js, src/shoring-runs.js): hydraulic shores, slide rail and sheet
+// piles drawn along the run as planned and within the walls, round a bend with corner posts, corner
+// piles and boxes clear of each other, the ground's walls straight behind them; chosen in the P
+// panel, the trench redug wider, its quantities and room under the struts listed, saved only when
+// chosen.
 //
 // Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
 // TEST_VITE_PORT picks the port, or TEST_BASE=<url> uses a dev server that's already running
@@ -83,7 +88,7 @@ async function openApp() {
 	await page.waitForFunction( () => window.twin?.sidebar && window.twin.terrain && window.twin.trenches && ! window.twin.layout.loading );
 	await page.evaluate( async () => {
 
-		window.tr = { design: await import( '/src/trench-design.js' ), kinds: await import( '/src/kinds.js' ), boxes: await import( '/src/box-run.js' ), manhole: await import( '/src/manhole-design.js' ), excavation: await import( '/src/excavation-design.js' ) };
+		window.tr = { design: await import( '/src/trench-design.js' ), kinds: await import( '/src/kinds.js' ), boxes: await import( '/src/box-run.js' ), manhole: await import( '/src/manhole-design.js' ), excavation: await import( '/src/excavation-design.js' ), shoring: await import( '/src/trench-shoring.js' ) };
 
 	} );
 
@@ -1213,6 +1218,219 @@ test( 'manholes and linked trenches saved and reloaded the same; old layouts as 
 	assert.deepEqual( saved.map( item => JSON.stringify( item ) ), old.map( item => JSON.stringify( item ) ) );
 	await page.evaluate( key => localStorage.removeItem( key ), LAYOUT_KEY );
 	await openApp();
+	assert.deepEqual( errors, [] );
+
+} );
+
+// --- trench shoring ---------------------------------------------------------------------------------
+
+// What a placed trench's shoring plan says it draws, and what was drawn: counts, mesh names, the
+// shoring's world box and the trench's width.
+function shoringOf( i ) {
+
+	return page.evaluate( i => {
+
+		const entry = window.placed[ i ];
+		const design = window.twin.earthworks.designs.get( entry );
+		const plan = window.tr.shoring.trenchShoring( design.geom, entry.params, design.faces ?? {} );
+		const count = type => plan.members.filter( m => m.type === type ).length;
+		const sheets = plan.members.filter( m => m.type === 'sheets' ).reduce( ( sum, m ) => {
+
+			let length = 0;
+			for ( let k = 1; k < m.line.length; k ++ ) length += Math.hypot( m.line[ k ][ 0 ] - m.line[ k - 1 ][ 0 ], m.line[ k ][ 1 ] - m.line[ k - 1 ][ 1 ] );
+			return sum + Math.max( 1, Math.round( length / 0.6 ) );
+
+		}, 0 );
+		const boxes = plan.members.filter( m => m.type === 'box' ).reduce( ( sum, m ) => sum + m.stack.length, 0 );
+		const group = entry.pivot.getObjectByName( 'Trench pipe and lines' );
+		group.updateMatrixWorld( true );
+		const box = { min: [ Infinity, Infinity, Infinity ], max: [ - Infinity, - Infinity, - Infinity ] };
+		const names = new Set();
+		group.traverse( o => {
+
+			if ( ! o.isMesh || ! [ 'trench box', 'hydraulic shores', 'sheeting', 'slide rail', 'sheet piles', 'walers', 'struts' ].includes( o.name ) ) return;
+			names.add( o.name );
+			o.geometry.computeBoundingBox();
+			const b = o.geometry.boundingBox.clone().applyMatrix4( o.matrixWorld );
+			for ( let k = 0; k < 3; k ++ ) {
+
+				box.min[ k ] = Math.min( box.min[ k ], b.min.getComponent( k ) );
+				box.max[ k ] = Math.max( box.max[ k ], b.max.getComponent( k ) );
+
+			}
+
+		} );
+		return {
+			expected: { system: plan.system, boxes, shores: count( 'shore' ), posts: count( 'post' ), panels: count( 'panel' ), sheets, struts: count( 'strut' ) },
+			drawn: group.userData.shoring,
+			same: JSON.stringify( design.shoring ) === JSON.stringify( plan ),
+			names: [ ...names ].sort(),
+			box,
+			width: design.geom.width,
+			plan: { summary: plan.summary, lowest: plan.lowest, members: plan.members.filter( m => m.type === 'box' ).map( m => ( { at: m.at, yaw: m.yaw, length: m.length, width: m.width } ) ), corners: plan.members.filter( m => m.type === 'corner-pile' ).length, posts: plan.members.filter( m => m.type === 'post' ).map( m => m.kind ) },
+		};
+
+	}, i );
+
+}
+
+test( 'each system is drawn along the trench, counted as planned, within its walls', async () => {
+
+	await fresh();
+	const systems = [
+		{ method: 'hydraulic', sheeting: 'plywood', names: [ 'hydraulic shores', 'sheeting' ], width: 1, out: 0.05, top: 0.3 },
+		{ method: 'slide-rail', names: [ 'slide rail' ], width: 1.35, out: 0.05, top: 0.3 },
+		{ method: 'sheet-piles', names: [ 'sheet piles', 'struts', 'walers' ], width: 1.45, out: 0.19 + 0.03 + 0.05, top: 1 },
+	];
+	for ( const [ k, system ] of systems.entries() ) {
+
+		const north = 1900 + 25 * k;
+		const i = await place( { points: [ [ - 15, 0 ], [ 15, 0 ] ], method: system.method, sheeting: system.sheeting, soil: 'A', depthStart: 2.85, depthEnd: 2.85 }, 1500, north );
+		const got = await shoringOf( i );
+		assert.ok( got.same, system.method );
+		assert.deepEqual( got.drawn, got.expected, system.method );
+		assert.deepEqual( got.names, system.names, system.method );
+		assert.equal( got.width, system.width );
+		// Across: within the trench's walls (sheets are centred on them); along, within its 30 m; up,
+		// from below the floor to the shoring's stick-up.
+		assert.ok( got.box.min[ 2 ] >= north - system.width / 2 - system.out && got.box.max[ 2 ] <= north + system.width / 2 + system.out, `${ system.method } ${ JSON.stringify( got.box ) }` );
+		assert.ok( got.box.min[ 0 ] >= - 1515 - system.out && got.box.max[ 0 ] <= - 1485 + system.out, `${ system.method } ${ JSON.stringify( got.box ) }` );
+		assert.ok( got.box.max[ 1 ] >= system.top - 0.01, `${ system.method } stands ${ got.box.max[ 1 ] } out of the ground` );
+		// The ground's walls stand straight behind the shoring: dug to the floor just inside them.
+		const floor = await page.evaluate( ( [ x, z ] ) => window.twin.terrain.surfaceAt( x, z ), [ - 1500, north + system.width / 2 - 0.1 ] );
+		assert.ok( floor < - 1.5, `${ system.method }: ${ floor }` );
+		if ( SHOTS ) {
+
+			await pose( 1488, north, - 1, 90, - 8 );
+			await shot( `trench-${ system.method }` );
+			await pose( 1479, north + 4, 4, 105, - 28 );
+			await shot( `trench-${ system.method }-above` );
+
+		}
+
+	}
+
+	assert.deepEqual( errors, [] );
+
+} );
+
+// Whether two boxes on plan (at, yaw: atan2( du, dv ) the way they run, length, width) overlap: the
+// separating axis test on their sides.
+function overlap( a, b ) {
+
+	const corners = m => {
+
+		const along = [ Math.sin( m.yaw ), Math.cos( m.yaw ) ], across = [ along[ 1 ], - along[ 0 ] ];
+		return [ [ 1, 1 ], [ 1, - 1 ], [ - 1, - 1 ], [ - 1, 1 ] ].map( ( [ p, q ] ) => [ m.at[ 0 ] + along[ 0 ] * p * m.length / 2 + across[ 0 ] * q * m.width / 2, m.at[ 1 ] + along[ 1 ] * p * m.length / 2 + across[ 1 ] * q * m.width / 2 ] );
+
+	};
+	const [ ca, cb ] = [ corners( a ), corners( b ) ];
+	for ( const m of [ a, b ] ) {
+
+		for ( const axis of [ [ Math.sin( m.yaw ), Math.cos( m.yaw ) ], [ Math.cos( m.yaw ), - Math.sin( m.yaw ) ] ] ) {
+
+			const span = list => list.map( p => p[ 0 ] * axis[ 0 ] + p[ 1 ] * axis[ 1 ] );
+			const [ pa, pb ] = [ span( ca ), span( cb ) ];
+			if ( Math.max( ...pa ) <= Math.min( ...pb ) + 0.03 || Math.max( ...pb ) <= Math.min( ...pa ) + 0.03 ) return false;
+
+		}
+
+	}
+
+	return true;
+
+}
+
+test( 'round a bend: boxes clear of each other, a corner post, corner piles, the corner dug square', async () => {
+
+	await fresh();
+	const L = [ [ - 15, - 10 ], [ 15, - 10 ], [ 15, 20 ] ];
+	const box = await shoringOf( await place( { points: L, method: 'box', depthStart: 2.5, depthEnd: 2.5 }, 1500, 2000 ) );
+	const boxes = box.plan.members;
+	for ( let a = 0; a < boxes.length; a ++ ) for ( let b = a + 1; b < boxes.length; b ++ ) assert.ok( ! overlap( boxes[ a ], boxes[ b ] ), `boxes ${ a } and ${ b } overlap` );
+	if ( SHOTS ) {
+
+		await pose( 1505, 1980, 8, 45, - 35 );
+		await shot( 'trench-box-bend' );
+
+	}
+
+	const rail = await shoringOf( await place( { points: L, method: 'slide-rail', depthStart: 2.85, depthEnd: 2.85 }, 1600, 2000 ) );
+	assert.equal( rail.plan.posts.filter( kind => kind === 'corner' ).length, 5 );
+	// The outside corner (south-east), dug square to the corner post: just inside it, the floor.
+	const corner = await page.evaluate( () => window.twin.terrain.surfaceAt( - ( 1615 + 0.6 ), 1990 - 0.6 ) );
+	assert.ok( corner < - 2.5, String( corner ) );
+	// Outside it, the ground.
+	assert.ok( Math.abs( await page.evaluate( () => window.twin.terrain.surfaceAt( - ( 1615 + 1.2 ), 1990 - 1.2 ) ) ) < 0.05 );
+	if ( SHOTS ) {
+
+		await pose( 1620.5, 1986, 1.6, - 40, - 20 );
+		await shot( 'trench-slide-rail-bend' );
+
+	}
+
+	const sheets = await shoringOf( await place( { points: L, method: 'sheet-piles', depthStart: 3.85, depthEnd: 3.85 }, 1700, 2000 ) );
+	// A standard corner pile each side of the bend, two at each closed end.
+	assert.equal( sheets.corners, 6 );
+	if ( SHOTS ) {
+
+		await pose( 1722, 1984, 5, - 45, - 40 );
+		await shot( 'trench-sheet-piles-bend' );
+
+	}
+
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'P panel: a shoring system chosen redigs it wider, lists its members and the room under them, saves only what it changes', async () => {
+
+	await fresh();
+	const i = await place( { points: [ [ - 15, 0 ], [ 15, 0 ] ], slopeBy: 'soil', soil: 'B', depthStart: 2.85, depthEnd: 2.85 }, 1500, 2100 );
+	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), i );
+	await frames( 2 );
+	let rows = await panelRows();
+	assert.ok( ! rows[ 'sheeting behind the rails' ].shown );
+	assert.ok( rows.sides.options.includes( 'aluminium hydraulic shores' ) && rows.sides.options.includes( 'slide rail' ) && rows.sides.options.includes( 'sheet piles, walers and struts' ) );
+	await setRow( 'sides', 'aluminium hydraulic shores' );
+	await frames( 2 );
+	rows = await panelRows();
+	assert.equal( rows[ 'width at the floor' ].value, '0.95 m' );
+	assert.ok( rows[ 'sheeting behind the rails' ].shown );
+	assert.ok( ! [ ...Object.keys( rows ) ].some( name => name.startsWith( 'slope (' ) && rows[ name ].shown ) );
+	await setRow( 'sheeting behind the rails', 'plywood (28.6 mm)' );
+	await frames( 2 );
+	rows = await panelRows();
+	assert.equal( rows[ 'width at the floor' ].value, '1.00 m' );
+	assert.match( rows.shoring.value, /^Aluminium hydraulic shores: 13 shores 2\.40 m apart, 39 × 2 in cylinders on 26 rails \(3\.0 m\), 61 plywood sheets; about 860 kg of aluminium and 1\.2 t of sheeting\.$/ );
+	assert.equal( rows[ 'clear under the lowest strut' ].value, '0.75 m over the floor (cylinders), 0.71 m clear; the pipe needs 0.51 m' );
+	assert.match( rows.checks.value, /Used to the maker's tabulated data/ );
+	assert.match( rows[ 'planning aid' ].value, /a professional engineer's design for sheet piles/ );
+	assert.deepEqual( await params( i ), { ...( await params( i ) ), method: 'hydraulic', sheeting: 'plywood' } );
+	await setRow( 'sides', 'slide rail' );
+	await frames( 2 );
+	rows = await panelRows();
+	assert.equal( rows[ 'width at the floor' ].value, '1.35 m' );
+	assert.ok( ! rows[ 'sheeting behind the rails' ].shown );
+	assert.match( rows.shoring.value, /^Slide rail: 8 bays: 14 line posts, 4 corner posts, 16 panels 2\.4 m \+ 16 × 1\.2 m, 2 end panel stacks, 7 roller struts; about \d+ t of steel\.$/ );
+	await setRow( 'sides', 'sheet piles, walers and struts' );
+	await frames( 2 );
+	rows = await panelRows();
+	assert.equal( rows[ 'width at the floor' ].value, '1.45 m' );
+	assert.match( rows.shoring.value, /^Sheet piles, walers and struts: 106 sheets 6\.5 m long/ );
+	// Saved: the method, and the sheeting kept (ignored) from the shores.
+	let saved = await page.evaluate( () => window.twin.layout.getData().items.find( item => item.kind === 'trench' ).params );
+	assert.deepEqual( saved, { points: [ [ - 15, 0 ], [ 15, 0 ] ], depthStart: 2.85, depthEnd: 2.85, method: 'sheet-piles', sheeting: 'plywood', soil: 'B', slopeBy: 'soil' } );
+	await setRow( 'sides', 'aluminium hydraulic shores' );
+	await setRow( 'sheeting behind the rails', 'none' );
+	saved = await page.evaluate( () => window.twin.layout.getData().items.find( item => item.kind === 'trench' ).params );
+	assert.deepEqual( saved, { points: [ [ - 15, 0 ], [ 15, 0 ] ], depthStart: 2.85, depthEnd: 2.85, method: 'hydraulic', soil: 'B', slopeBy: 'soil' } );
+	// Back to a trench box: the readout as it always was.
+	await setRow( 'sides', 'trench box' );
+	await frames( 2 );
+	rows = await panelRows();
+	assert.match( rows[ 'trench boxes' ].value, /^30\.0 m: \d+ × 8 × \d+ ft/ );
+	assert.equal( rows[ 'clear under the lowest strut' ].value, '1.20 m over the floor (spreaders), 1.12 m clear; the pipe needs 0.51 m' );
 	assert.deepEqual( errors, [] );
 
 } );

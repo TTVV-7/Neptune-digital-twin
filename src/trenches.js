@@ -29,6 +29,7 @@ import { Parts, SHEET } from './shoring-models.js';
 import { FT } from './box-run.js';
 import { SHORING_NAMES, buildTrenchShoring } from './shoring-runs.js';
 import { trenchShoring } from './trench-shoring.js';
+import { SHEETINGS } from './shoring-sizes.js';
 import { setUpProfileCard } from './trench-profile-card.js';
 import { SLOPE_FROM, SOIL_OPTIONS, SPOIL_TRENCH, pitFrame, pitToEnu, ratio, runAt, slopeOf, toPit } from './excavation-design.js';
 import {
@@ -57,8 +58,10 @@ import {
 	pathOf,
 	pathPlacement,
 	pipeOf,
+	pipeRoom,
 	pointAt,
 	saveTrench,
+	stackText,
 	trenchBoxes,
 	trenchBounds,
 	trenchFlags,
@@ -93,6 +96,8 @@ const FIT_STEP = 0.02;
 const MODEL_FIT = 0.05;
 // Said in every trench's P panel: what the figures are, and aren't.
 const PLANNING_AID = 'A planning aid, not a design or a compliance check: the levels and cover are shown and checked against the ground, not designed; slopes for soil B and C are OSHA\'s, for comparison; have a qualified person check the ground for stable faces (WorkSafeBC 20.81(1)(b)).';
+// Said as well when the trench is shored.
+const SHORING_AID = 'The shoring is laid out from typical sizes and tables; real shoring is used to its maker\'s tabulated data, or a professional engineer\'s design for sheet piles (WorkSafeBC 20.81(1)(f), 20.78).';
 
 const TRENCH_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M4 22h14l6 26h16l6-26h14v34H4z" fill="#5b4a3a"/><path d="M18 22l6 26h16l6-26" fill="#6d5a47" stroke="#d9822b" stroke-width="2"/><path d="M25 44h14v4H25z" fill="#c8b083"/><circle cx="32" cy="39.5" r="5" fill="#3f7f4f" stroke="#eef2f5" stroke-width="1.2"/><path d="M4 22h14M46 22h14" stroke="#8a8f86" stroke-width="3"/><path d="M48 12c4-3 8-3 10 4l-12 6z" fill="#7c6650"/><path d="M6 10h20" stroke="#eef2f5" stroke-width="2" stroke-dasharray="4 3"/></svg>';
 
@@ -270,8 +275,10 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 			{ label: 'backfill', get: entry => `${ quantities( entry ).backfill.toFixed( 1 ) } m³` },
 			{ label: 'surplus to haul', get: entry => `${ quantities( entry ).surplus.toFixed( 1 ) } m³ loose: ${ loads( quantities( entry ).surplus ) }` },
 			{ label: 'trench boxes', note: true, get: entry => boxesText( entry ) },
+			{ label: 'shoring', note: true, get: entry => shoringText( entry ) },
+			{ label: 'clear under the lowest strut', get: entry => clearText( entry ) },
 			{ label: 'checks', note: true, section: 'Notes', get: entry => flagsText( entry ) },
-			{ label: 'planning aid', note: true, section: 'Notes', get: () => PLANNING_AID },
+			{ label: 'planning aid', note: true, section: 'Notes', get: entry => designOf( entry )?.shoring?.system ? `${ PLANNING_AID } ${ SHORING_AID }` : PLANNING_AID },
 		],
 		// A handle on each point and a plus on each leg (open: no loop); 2 to 50 points, no longer
 		// than 1 km. Dug again when the handle is let go, as working out the ground along it takes
@@ -360,16 +367,40 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 
 		const geom = designOf( entry )?.geom;
 		if ( ! geom?.boxed ) return '';
-		return trenchBoxes( geom ).map( box => {
+		return trenchBoxes( geom, geom.faces ).map( box => {
 
 			const name = geom.path.legs.length > 1 ? `Leg ${ box.index + 1 }, ${ box.leg.length.toFixed( 1 ) } m` : `${ box.leg.length.toFixed( 1 ) } m`;
 			if ( box.lengths.length === 0 ) return `${ name }: too short for a box`;
 			const high = box.stack.filter( ft => ft === box.stack[ 0 ] ).length;
 			const counts = [ ...new Set( box.lengths ) ].map( long => `${ box.lengths.filter( l => l === long ).length * high } × ${ box.stack[ 0 ] } × ${ long } ft` ).join( ' + ' );
 			const stackers = box.stack.length > high ? ` + ${ box.lengths.length } stacker${ box.lengths.length > 1 ? 's' : '' }` : '';
-			return `${ name }: ${ counts }${ stackers }, ${ ( box.across - 0.24 ).toFixed( 2 ) } m between panels`;
+			// Where the boxes are stacked for less than the leg's deepest: which, and to what.
+			const less = box.boxes.map( ( one, k ) => [ k + 1, stackText( one.stack ) ] ).filter( ( [ , text ] ) => text !== stackText( box.stack ) );
+			const steps = less.length ? `; box${ less.length > 1 ? 'es' : '' } ${ ranges( less.map( ( [ k ] ) => k ) ) } ${ [ ...new Set( less.map( ( [ , text ] ) => text ) ) ].join( ' or ' ) }` : '';
+			return `${ name }: ${ counts }${ stackers }, ${ ( box.across - 0.24 ).toFixed( 2 ) } m between panels${ steps }`;
 
 		} ).join( '. ' ) + '.';
+
+	}
+
+	// The shoring other than boxes: what it's made of, from its plan.
+	function shoringText( entry ) {
+
+		const shoring = designOf( entry )?.shoring;
+		if ( ! shoring?.system || shoring.system === 'box' ) return '';
+		return `${ capitalise( shoring.label ) }: ${ shoring.summary }.`;
+
+	}
+
+	// How much room the pipe has under the shoring's lowest spreader, cylinder or strut.
+	function clearText( entry ) {
+
+		const shoring = designOf( entry )?.shoring;
+		if ( ! shoring?.system || ! shoring.lowest ) return '';
+		const { height, radius } = shoring.lowest;
+		const need = pipeRoom( entry.params );
+		const what = { box: 'spreaders', hydraulic: 'cylinders', 'slide-rail': 'struts', 'sheet-piles': 'struts' }[ shoring.system ];
+		return `${ height.toFixed( 2 ) } m over the floor (${ what }), ${ ( height - radius ).toFixed( 2 ) } m clear; the ${ entry.params.carries === 'duct' ? 'duct bank' : 'pipe' } needs ${ need.toFixed( 2 ) } m${ height - radius < need - 1e-9 ? ': it doesn\'t fit under them' : '' }`;
 
 	}
 
@@ -377,7 +408,8 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 
 		const geom = designOf( entry )?.geom;
 		if ( ! geom ) return '';
-		return trenchFlags( entry.params, geom ).map( flag => `${ flag.text } (${ flag.source })` ).join( ' ' );
+		const shoring = designOf( entry )?.shoring?.flags ?? [];
+		return [ ...trenchFlags( entry.params, geom ), ...shoring ].map( flag => `${ flag.text } (${ flag.source })` ).join( ' ' );
 
 	}
 
@@ -425,6 +457,8 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'minCover', label: 'least cover (m, a warning)', min: 0, max: 5, step: 0.05, section: 'Levels' },
 			{ key: 'method', label: 'sides', options: TRENCH_METHODS, section: 'Sides & support' },
 			{ key: 'soil', label: 'soil (WorkSafeBC)', options: SOIL_OPTIONS, section: 'Sides & support' },
+			// Behind hydraulic shores' rails, where the faces between them would ravel.
+			{ key: 'sheeting', label: 'sheeting behind the rails', options: SHEETINGS, when: params => params.method === 'hydraulic', section: 'Sides & support' },
 			{ key: 'slopeBy', label: params => `slope (${ ratio( slopeOf( params ) ) })`, options: SLOPE_FROM, when: params => params.method === 'slope', section: 'Sides & support' },
 			{ key: 'slope', label: 'slope (h : v)', min: 0, max: 4, step: 0.05, when: params => params.method === 'slope' && params.slopeBy === 'custom', section: 'Sides & support' },
 			{ key: 'benchHeight', label: 'bench height (m, 0 = auto)', min: 0, step: 0.1, when: params => params.method === 'bench', section: 'Sides & support' },
@@ -618,7 +652,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 	sidebar.addTool( {
 		name: 'Trench',
 		hint: 'Click its path, double-click to end',
-		title: 'Click along the trench\'s path, double-click to end: a pipe trench, 1.8 m to the invert at each end, its sides sloped for the soil. Press P for the pipe, levels and a trench box.',
+		title: 'Click along the trench\'s path, double-click to end: a pipe trench, 1.8 m to the invert at each end, its sides sloped for the soil. Press P for the pipe, levels and shoring (a trench box, hydraulic shores, slide rail or sheet piles).',
 		icon: TRENCH_ICON,
 		mode: 'line',
 		closes: false,
@@ -981,6 +1015,28 @@ function gradeText( levels ) {
 
 	if ( ! levels ) return '';
 	return levels.grade < 0 ? `${ levels.grade.toFixed( 2 ) } % (rising to the end)` : `${ levels.grade.toFixed( 2 ) } %`;
+
+}
+
+// "1, 2, 3, 5" as "1-3, 5".
+function ranges( list ) {
+
+	const out = [];
+	for ( const k of list ) {
+
+		const last = out[ out.length - 1 ];
+		if ( last && k === last[ 1 ] + 1 ) last[ 1 ] = k;
+		else out.push( [ k, k ] );
+
+	}
+
+	return out.map( ( [ a, b ] ) => a === b ? `${ a }` : `${ a }-${ b }` ).join( ', ' );
+
+}
+
+function capitalise( text ) {
+
+	return text.charAt( 0 ).toUpperCase() + text.slice( 1 );
 
 }
 
