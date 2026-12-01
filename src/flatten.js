@@ -1002,7 +1002,7 @@ registerKind( ZONE_ID, {
 		{ key: 'gates', label: 'entrances (24 ft)', min: 0, max: MAX_GATES, step: 1, size: true, when: p => p.fence !== 'none' },
 		// A rectangle, or shaped by its points (a handle on each corner, handles.js). Back to a
 		// rectangle, it's the box round them (and no longer graded by their heights).
-		{ key: 'shape', label: 'shape', options: SHAPES, size: true, undoable: true, get: p => p.points ? 'points' : 'rect', patch: ( v, p ) => v === 'points' ? { points: rectPoints( p ) } : { points: null, ...( p.grade === 'points' ? { grade: 'follow' } : {} ) } },
+		{ key: 'shape', label: 'shape', options: SHAPES, size: true, wide: true, undoable: true, get: p => p.points ? 'points' : 'rect', patch: ( v, p ) => v === 'points' ? { points: rectPoints( p ) } : { points: null, ...( p.grade === 'points' ? { grade: 'follow' } : {} ) } },
 		// Its points by the numbers (placement.js): east and north, each edge's length and each
 		// corner's angle, to type in, and points added mid-edge or taken out.
 		{ key: 'points', label: 'points (E, N from the site point)', type: 'points', size: true, when: p => !! p.points },

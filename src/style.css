@@ -353,6 +353,11 @@ html, body {
 	display: none !important;
 }
 
+/* A short label with long choices (field.wide, placement.js): the label as wide as its words. */
+.lil-gui .lil-controller.wide > .lil-name {
+	min-width: 0;
+}
+
 /* An outline's points by the numbers (placement.js): a row for each point, every value typed over. */
 .lil-gui .points-table {
 	width: calc( 100% - 2 * var( --padding ) );
@@ -391,13 +396,20 @@ html, body {
 	width: 100%;
 	min-width: 0;
 	height: calc( var( --widget-height ) - 2px );
-	padding: 0 3px;
+	padding: 0 2px;
 	border: 1px solid transparent;
 	border-radius: var( --widget-border-radius );
 	background: var( --widget-color );
 	color: var( --text-color );
 	font: inherit;
+	/* A size smaller than the table's, so a coordinate past 1000 m shows whole. */
+	font-size: 10px;
 	text-align: right;
+}
+
+/* Longer still ('-1239.50'): smaller again. */
+.lil-gui .points-table input.long {
+	font-size: 9px;
 }
 
 .lil-gui .points-table input:focus {

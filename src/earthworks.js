@@ -289,7 +289,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		solid: false,
 		buildOnly: true,
 		fields: [
-			{ key: 'shape', label: 'shape', options: { cone: 'cone', 'ridge (fills width × length)': 'ridge' }, size: true },
+			{ key: 'shape', label: 'shape', options: { cone: 'cone', 'ridge (fills width × length)': 'ridge' }, size: true, wide: true },
 			{ key: 'volume', label: 'volume (m³)', min: 0.5, step: 1, size: true, when: isCone },
 			{ key: 'width', label: 'width (m)', min: 1, step: 0.5, size: true, when: isRidge },
 			{ key: 'length', label: 'length (m)', min: 1, step: 0.5, size: true, when: isRidge },
@@ -1326,7 +1326,7 @@ const PIT_FIELDS = [
 	// A rectangle, or shaped by its points (a handle on each, handles.js), which start at its
 	// corners. Back to a rectangle, it's the box round them, with the same depth and sides, shored
 	// as it was (shapePatch).
-	{ key: 'shape', label: 'shape', options: SHAPES, size: true, undoable: true, get: params => params.points ? 'points' : 'rect', patch: shapePatch },
+	{ key: 'shape', label: 'shape', options: SHAPES, size: true, wide: true, undoable: true, get: params => params.points ? 'points' : 'rect', patch: shapePatch },
 	// Its points by the numbers (placement.js): east and north, each edge's length and each corner's
 	// angle, to type in, and points added mid-edge or taken out; cut edge by edge, how each edge is.
 	{

@@ -269,6 +269,9 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 			}
 
 			controller.name( labelOf( field, entry ) );
+			// A short label with long choices ('by points (any shape)'): the choice takes the room the
+			// label doesn't need, so it isn't cut off.
+			if ( field.wide ) controller.domElement.classList.add( 'wide' );
 			if ( parent === folder ) inSection( controller, sectionOf( field ) );
 			if ( field.placeholder !== undefined && controller.$input ) controller.$input.placeholder = placeholderOf( field, entry );
 			// Text and colours apply when finished, numbers and choices as they change. A colour is
@@ -621,7 +624,7 @@ function pointsTable( entry, parent, title, edit, choice = null ) {
 		choosing = chosen();
 		table.replaceChildren();
 		// The columns' widths (of the panel's): coordinates are the widest.
-		const widths = [ 5, 21, 21, 18, 19, 8, 8 ];
+		const widths = [ 5, 23, 23, 19, 16, 7, 7 ];
 		table.append( Object.assign( document.createElement( 'colgroup' ), { innerHTML: widths.map( w => `<col style="width: ${ w }%">` ).join( '' ) } ) );
 		const head = table.createTHead().insertRow();
 		for ( const text of [ '#', ...columns.map( c => c.head ), '', '' ] ) {
@@ -759,6 +762,8 @@ function pointsTable( entry, parent, title, edit, choice = null ) {
 				if ( input.classList.contains( 'refused' ) ) return;
 				const value = columns[ k ].value( list, i );
 				if ( input.value !== value ) input.value = value;
+				// A long value ('-1239.50') in smaller figures, so it shows whole.
+				input.classList.toggle( 'long', value.length > 7 );
 
 			} );
 			const few = list.length <= MIN_POINTS;
