@@ -2,7 +2,7 @@ import { HttpError, isObject, json, readJson } from '../http.js';
 import { DRIVE_CARS, LIBRARY_VEHICLES, PASS_RIDES, WORKS_RIDES } from '../../src/drive-app/catalog.js';
 import { checkRide } from './achievements.js';
 import { BOARD_CACHE, PERIODS, boardKey, dateOf, forgetBoards } from './boards.js';
-import { cleanPlace, placeKey } from './names.js';
+import { BOARD_WORLDS, cleanPlace, placeKey, worldOfPlace } from './names.js';
 import { PLAYER_ID, authenticate, credentials, database, takeTurn } from './players.js';
 import { setting } from './settings.js';
 import { hasPass, supporterEmails } from './supporter.js';
@@ -131,12 +131,14 @@ export async function postScore( { request, env, url, limits, now } ) {
 	// SCORES_PER_VISITOR_DAILY an address, not a loop of lookups as fast as a script can post.
 	await checkRide( db, id, run.vehicle );
 
-	// The player's best on each board it's on: this period and place, and anywhere.
-	const boards = Object.values( PERIODS ).flatMap( period => [ [ period( now ), '' ], [ period( now ), run.placeKey ] ] );
+	// The player's best on each board it's on: this period anywhere, at its place, and on its world
+	// ('@moon': no place's key starts with @, names.js's PLACE).
+	const world = `@${ worldOfPlace( run.place ) }`;
+	const boards = Object.values( PERIODS ).flatMap( period => [ [ period( now ), '' ], [ period( now ), run.placeKey ], [ period( now ), world ] ] );
 	const results = await db.batch( [
 		...boards.map( ( [ period, place ] ) => db.prepare( `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ? )
 			ON CONFLICT ( player_id, period, place_key ) DO UPDATE SET score = excluded.score, tricks = excluded.tricks, place = excluded.place,
-			vehicle = excluded.vehicle, air_time = excluded.air_time, created_at = excluded.created_at WHERE excluded.score > best_scores.score` )
+			vehicle = excluded.vehicle, air_time = excluded.air_time, created_at = excluded.created_at, legacy = 0 WHERE excluded.score > best_scores.score` )
 			.bind( id, period, place, run.score, run.tricks, run.place, run.vehicle, run.airTime, now ) ),
 		// Tidying up as it goes: the log and the day and week boards after KEEP, visits once over.
 		db.prepare( 'DELETE FROM scores WHERE created_at < ?' ).bind( now - KEEP ),
@@ -169,9 +171,11 @@ export async function postScore( { request, env, url, limits, now } ) {
 
 }
 
-// GET /api/leaderboard?period=today|week|all&place=...&id=...: the top TOP of a board, { period,
-// place, total, rows: [ { rank, name, score, tricks, place, vehicle, airTime, date, level, title,
-// supporter? } ] } (level and title the player's now, levels.js's, title an id in its TITLES),
+// GET /api/leaderboard?period=today|week|all&place=...&world=...&id=...: the top TOP of a board,
+// { period, place, world, total, rows: [ { rank, name, score, tricks, place, world, vehicle, airTime,
+// date, level, title, supporter?, legacy? } ] } (world: one of BOARD_WORLDS, the board of that world;
+// a place, on one world already, wins over it; legacy: true for a record from before the boards by
+// world) (level and title the player's now, levels.js's, title an id in its TITLES),
 // and with an id, `me`: that player's { rank, name, score, ... } on it (or null if they aren't on
 // it). supporter: true is a player linked to an account with the Supporter Pass (supporter.js),
 // looked up with the rows, so a refund takes the ⭐ away as the board is next made.
@@ -184,11 +188,13 @@ export async function leaderboard( { env, url, now } ) {
 	const asked = params.get( 'place' );
 	const place = asked ? cleanPlace( asked ) : null;
 	if ( asked && ! place ) throw bad();
+	const world = params.get( 'world' ) || null;
+	if ( world && ! BOARD_WORLDS.includes( world ) ) throw bad();
 	const id = params.get( 'id' );
 	if ( id !== null && ! PLAYER_ID.test( id ) ) throw bad();
 
 	const period = PERIODS[ name ]( now );
-	const where = place ? placeKey( place ) : '';
+	const where = place ? placeKey( place ) : world ? `@${ world }` : '';
 	// (Cached without the player's id: their own row is kept apart, below.)
 	const key = boardKey( url, period, where );
 	const cached = await caches.default.match( key );
@@ -197,7 +203,7 @@ export async function leaderboard( { env, url, now } ) {
 	else {
 
 		const [ top, count ] = await db.batch( [
-			db.prepare( `SELECT p.name, b.score, b.tricks, b.place, b.vehicle, b.air_time, b.created_at, ${ hasPass( 'p.account_id', '?4' ) } AS supporter,
+			db.prepare( `SELECT p.name, b.score, b.tricks, b.place, b.vehicle, b.air_time, b.created_at, b.legacy, ${ hasPass( 'p.account_id', '?4' ) } AS supporter,
 				${ xpOf( 'p' ) } AS xp, p.title FROM best_scores b JOIN players p ON p.id = b.player_id
 				WHERE b.period = ?1 AND b.place_key = ?2 ORDER BY b.score DESC, b.created_at, b.player_id LIMIT ?3` ).bind( period, where, TOP, supporterEmails( env, now ) ),
 			db.prepare( 'SELECT COUNT(*) AS total FROM best_scores WHERE period = ? AND place_key = ?' ).bind( period, where ),
@@ -207,7 +213,7 @@ export async function leaderboard( { env, url, now } ) {
 
 	}
 
-	const answer = { period: name, place, ...board };
+	const answer = { period: name, place, world: place ? null : world, ...board };
 	const headers = { 'X-Board-Cache': cached ? 'hit' : 'miss' };
 	if ( id ) {
 
@@ -217,7 +223,7 @@ export async function leaderboard( { env, url, now } ) {
 		if ( kept ) answer.me = ( await kept.json() ).me;
 		else {
 
-			const row = await db.prepare( `SELECT p.name, b.score, b.tricks, b.place, b.vehicle, b.air_time, b.created_at,
+			const row = await db.prepare( `SELECT p.name, b.score, b.tricks, b.place, b.vehicle, b.air_time, b.created_at, b.legacy,
 				( SELECT COUNT(*) FROM best_scores o WHERE ${ ahead( 'o', 'b' ) } ) + 1 AS rank, ${ hasPass( 'p.account_id', '?4' ) } AS supporter,
 				${ xpOf( 'p' ) } AS xp, p.title FROM best_scores b JOIN players p ON p.id = b.player_id WHERE b.player_id = ?1 AND b.period = ?2 AND b.place_key = ?3` ).bind( id, period, where, supporterEmails( env, now ) ).first();
 			answer.me = row ? { rank: row.rank, ...entry( row ) } : null;
@@ -235,12 +241,13 @@ export async function leaderboard( { env, url, now } ) {
 
 }
 
-// A row as the page shows it: the day it was set (UTC), not the time; the player's level and title
-// as they are now; supporter only for a supporter.
+// A row as the page shows it: the day it was set (UTC), not the time; the world its place is on; the
+// player's level and title as they are now; supporter only for a supporter, legacy only for a legacy
+// record.
 function entry( row ) {
 
-	const shown = { name: row.name, score: row.score, tricks: row.tricks, place: row.place, vehicle: row.vehicle, airTime: row.air_time, date: dateOf( row.created_at ), ...standingOf( row.xp, row.title ) };
-	return row.supporter ? { ...shown, supporter: true } : shown;
+	const shown = { name: row.name, score: row.score, tricks: row.tricks, place: row.place, world: worldOfPlace( row.place ), vehicle: row.vehicle, airTime: row.air_time, date: dateOf( row.created_at ), ...standingOf( row.xp, row.title ) };
+	return { ...shown, ...row.supporter ? { supporter: true } : {}, ...row.legacy ? { legacy: true } : {} };
 
 }
 

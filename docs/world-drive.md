@@ -5771,6 +5771,18 @@ see. There's no sign-up: a nickname is all it takes.
   (whichever place you're driving, or have pinned on the globe) shows that place's board. Your own
   row is picked out; below the top 20 it says where you are: "You're #42 of 130, with 1,230".
   Each row says the driver's [level and title](#levels) as they are now ("Lv 12 · Drifter").
+- **Each world has its board.** Under the tabs, **All worlds** (as it opens), **Earth**, **Moon**,
+  **Mars**, **Vesta** and **Ceres** pick whose board shows, kept as picked while the page is open.
+  Each row has a small tag of the world it was set on, so the place under the name doesn't say it
+  again ("Tycho crater", not "Tycho crater (Moon)"). Low gravity on Vesta and Ceres makes for long
+  airs and endless spins, so each world's board is a fair one; nothing about scoring changed. A
+  run's world is read from the place the game names it by: " (Moon)" at the end, or a dropped pin's
+  "Mars, 4.59° S, 137.44° E", else the Earth (a town called "Mars, Pennsylvania" stays on the Earth).
+  "Only Furka Pass" puts the world chips away, a place being on one world already. An empty world
+  board says "No one's posted on Vesta today yet. Be the first."
+- **Legacy records.** Every record set before the boards by world (2026-12-01) is still on the
+  boards, sorted into its world, with a **Legacy** tag. A driver's own better score on that board
+  replaces it, and the tag goes with it.
 - **A score is a run's**: everything from dropping in until you change ride or place (pauses don't
   end it). When a landed jump takes the run past your best today, anywhere or at that place, the
   run is posted, at most one every 15 s, while you drive on (so a place's board has your best there
@@ -5844,7 +5856,8 @@ one the game could make, from a real visit. That's what the log and the console 
 
 The database is **world-drive** in D1 (binding `DB`): `players`, `best_scores` (each player's best
 on each board: `period` is `all`, `day:2026-10-30` or `week:2026-10-26`, the Monday it starts;
-`place_key` is `''` for anywhere or the place's name in lower case), `scores` (a log of every score
+`place_key` is `''` for anywhere, `'@moon'` and so on for a world's board, or the place's name in
+lower case; `legacy` is 1 for a record from before the boards by world, migration 0026), `scores` (a log of every score
 that changed a board, for 35 days) and `visits` (which player each visit made or posted for). The day and
 week boards and the log go after 35 days, tidied as scores come in; the all-time board stays.
 

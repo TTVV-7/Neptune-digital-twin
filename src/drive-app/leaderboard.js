@@ -1,6 +1,7 @@
 import { createPlayer, getBoard, postScore, renamePlayer } from './api.js';
 import { LEVEL_MAX, levelLine } from './levels.js';
 import { storage } from './places.js';
+import { WORLDS, isWorld } from './worlds.js';
 
 // The leaderboard (docs/world-drive.md): each player's best stunt score today, this week and all
 // time, kept by the Worker (worker/drive/scores.js). There's no sign-up: the first time you post,
@@ -35,6 +36,8 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 
 	const $ = selector => dialog.querySelector( selector );
 	const tabs = [ ...dialog.querySelectorAll( '.tabs button' ) ];
+	const worlds = $( '.worlds' );
+	const worldButtons = [ ...worlds.querySelectorAll( 'button' ) ];
 	const here = $( '.here' );
 	const status = $( '.status' );
 	const list = $( '.rows' );
@@ -64,6 +67,9 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 	let cardTimer = 0;
 	let period = 'today';
 	let onlyHere = false;
+	// The world whose board is shown ('earth', 'moon'...), or '' for all of them; kept as picked
+	// while the page is open.
+	let world = '';
 	let renaming = false;
 	let loads = 0;
 
@@ -406,6 +412,8 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		here.hidden = ! place;
 		if ( ! place ) onlyHere = false;
 		here.querySelector( 'input' ).checked = onlyHere;
+		// A place is on one world already.
+		worlds.hidden = onlyHere;
 		here.querySelector( '.here-name' ).textContent = place ?? '';
 		showYou();
 		load();
@@ -416,9 +424,11 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 
 		const asking = ++ loads;
 		for ( const tab of tabs ) tab.setAttribute( 'aria-selected', String( tab.dataset.period === period ) );
+		for ( const button of worldButtons ) button.setAttribute( 'aria-pressed', String( button.dataset.world === world ) );
+		worlds.hidden = onlyHere;
 		say( 'Loading...' );
 		list.setAttribute( 'aria-busy', 'true' );
-		const answer = worker ? await getBoard( { period, place: onlyHere ? getPlace() : null, id: player?.id } ) : { ok: false, status: 0 };
+		const answer = worker ? await getBoard( { period, place: onlyHere ? getPlace() : null, world: onlyHere ? null : world || null, id: player?.id } ) : { ok: false, status: 0 };
 		if ( asking !== loads ) return;
 		list.removeAttribute( 'aria-busy' );
 		if ( ! answer.ok ) {
@@ -431,12 +441,22 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		}
 
 		const { rows, total, me } = answer.body;
-		say( rows.length ? '' : onlyHere ? 'No scores here yet. Be the first!' : 'No scores yet. Be the first!' );
+		say( rows.length ? '' : empty() );
 		list.replaceChildren( ...rows.map( row => rowItem( row, !! me && row.rank === me.rank ) ) );
 		mine.hidden = ! total;
 		if ( me && me.rank > rows.length ) mine.textContent = `You're #${ me.rank } of ${ total }, with ${ points( me.score ) }`;
 		else if ( me ) mine.textContent = `You're #${ me.rank } of ${ total }`;
 		else mine.textContent = `${ total } driver${ total === 1 ? '' : 's' } on this board`;
+
+	}
+
+	// What an empty board says.
+	function empty() {
+
+		if ( onlyHere ) return 'No scores here yet. Be the first!';
+		if ( ! world ) return 'No scores yet. Be the first!';
+		const when = { today: ' today', week: ' this week', all: '' }[ period ];
+		return `No one's posted on ${ WORLDS[ world ].name }${ when } yet. Be the first.`;
 
 	}
 
@@ -453,7 +473,11 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		li.classList.toggle( 'me', own );
 		const vehicle = vehicles.find( v => v.id === row.vehicle )?.name;
 		const when = period === 'today' ? '' : new Date( `${ row.date }T12:00:00Z` ).toLocaleDateString( 'en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' } );
-		const what = [ row.tricks, row.place, vehicle, when ].filter( Boolean ).join( ' · ' );
+		// The world the record was set on (the Worker's, from its place), so its place needn't say it
+		// again: "Tycho crater (Moon)" shows as "Tycho crater".
+		const on = isWorld( row.world ) ? WORLDS[ row.world ].name : null;
+		const place = on && typeof row.place === 'string' && row.place.endsWith( ` (${ on })` ) ? row.place.slice( 0, - ` (${ on })`.length ) : row.place;
+		const what = [ row.tricks, place, vehicle, when ].filter( Boolean ).join( ' · ' );
 		const who = Object.assign( document.createElement( 'span' ), { className: 'who' } );
 		const name = Object.assign( document.createElement( 'b' ), { textContent: row.name } );
 		// A Supporter Pass holder's (supporter.js).
@@ -468,7 +492,14 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 
 		// Their level and title, as the Worker has them now.
 		const level = Number.isInteger( row.level ) && row.level >= 1 && row.level <= LEVEL_MAX ? levelLine( row.level, row.title ) : '';
-		who.append( name, ...( level ? [ Object.assign( document.createElement( 'span' ), { className: 'lvl', textContent: level } ) ] : [] ), Object.assign( document.createElement( 'span' ), { className: 'what', textContent: what } ) );
+		// Its world, and Legacy for a record from before the boards by world.
+		const tags = [
+			...( on ? [ Object.assign( document.createElement( 'span' ), { className: `world-tag world-${ row.world }`, textContent: on } ) ] : [] ),
+			...( row.legacy === true ? [ Object.assign( document.createElement( 'span' ), { className: 'legacy-tag', textContent: 'Legacy', title: 'Set before each world had its own board' } ) ] : [] ),
+		];
+		const line = Object.assign( document.createElement( 'span' ), { className: 'name-line' } );
+		line.append( name, ...tags );
+		who.append( line, ...( level ? [ Object.assign( document.createElement( 'span' ), { className: 'lvl', textContent: level } ) ] : [] ), Object.assign( document.createElement( 'span' ), { className: 'what', textContent: what } ) );
 		li.append( Object.assign( document.createElement( 'span' ), { className: 'rank', textContent: String( row.rank ) } ), who, Object.assign( document.createElement( 'span' ), { className: 'score', textContent: points( row.score ) } ) );
 		return li;
 
@@ -495,6 +526,17 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		tab.addEventListener( 'click', () => {
 
 			period = tab.dataset.period;
+			load();
+
+		} );
+
+	}
+
+	for ( const button of worldButtons ) {
+
+		button.addEventListener( 'click', () => {
+
+			world = button.dataset.world;
 			load();
 
 		} );

@@ -81,6 +81,7 @@ import { MAX_SCORE, RATE, SCORING, maxRate } from '../worker/drive/scores.js';
 import { DRIVE_CARS, LIBRARY_VEHICLES, PASS_RIDES, WORKS_RIDES } from '../src/drive-app/catalog.js';
 import { ACHIEVEMENTS, PLACINGS, shownTo } from '../src/drive-app/achievement-rules.js';
 import { addressOf } from '../worker/drive/settings.js';
+import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
 import { DEVICES, FUNNEL, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf } from '../src/drive-app/stats-protocol.js';
@@ -608,6 +609,28 @@ describe( 'World Drive Worker, Turnstile failing and maps off', () => {
 
 } );
 
+// --- a place's world -------------------------------------------------------------------
+
+// The leaderboard's boards by world (worker/drive/names.js): a place's world is in its name, as the
+// page writes it (placeLabel, src/drive-app/main.js).
+describe( 'A place\'s world', () => {
+
+	test( 'a place\'s world: its " (World)" ending or the exact pin, else the Earth', () => {
+
+		assert.equal( worldOfPlace( 'Tycho crater (Moon)' ), 'moon' );
+		assert.equal( worldOfPlace( 'Marcia crater (Vesta)' ), 'vesta' );
+		assert.equal( worldOfPlace( 'Mars, 4.59° S, 137.44° E' ), 'mars' );
+		assert.equal( worldOfPlace( 'Ceres, 12° N, 3.5° W' ), 'ceres' );
+		// A real town on the Earth named like a world stays on the Earth.
+		assert.equal( worldOfPlace( 'Mars, Pennsylvania' ), 'earth' );
+		assert.equal( worldOfPlace( 'Ceres, California' ), 'earth' );
+		assert.equal( worldOfPlace( 'Moonbeam Café' ), 'earth' );
+		assert.equal( worldOfPlace( 'Furka Pass' ), 'earth' );
+
+	} );
+
+} );
+
 // --- the leaderboard -------------------------------------------------------------------
 
 // Friday 30 October 2026 at noon UTC, and either side of the next Monday's midnight.
@@ -897,7 +920,7 @@ describe( 'World Drive leaderboard', () => {
 
 			const { status, json } = await board( { period } );
 			assert.equal( status, 200 );
-			assert.deepEqual( json, { period, place: null, total: 1, rows: [ { rank: 1, name: 'Ace', score: 12430, tricks, place: 'Furka Pass', vehicle: 'go-kart', airTime: 2.4, date: '2026-10-30', level: 1, title: 'rookie' } ] } );
+			assert.deepEqual( json, { period, place: null, world: null, total: 1, rows: [ { rank: 1, name: 'Ace', score: 12430, tricks, place: 'Furka Pass', world: 'earth', vehicle: 'go-kart', airTime: 2.4, date: '2026-10-30', level: 1, title: 'rookie' } ] } );
 
 		}
 
@@ -1062,7 +1085,7 @@ describe( 'World Drive leaderboard', () => {
 		assert.equal( json.total, 25 );
 		assert.deepEqual( json.rows.map( row => row.rank ), Array.from( { length: 20 }, ( v, i ) => i + 1 ) );
 		assert.deepEqual( json.rows.map( row => row.name ), crowd.map( who => who.name ) );
-		assert.deepEqual( json.me, { rank: 25, name: 'Cat', score: 3000, tricks: 'Backflip!', place: 'Furka Pass', vehicle: 'go-kart', airTime: 1.2, date: '2026-10-30', level: 1, title: 'rookie' } );
+		assert.deepEqual( json.me, { rank: 25, name: 'Cat', score: 3000, tricks: 'Backflip!', place: 'Furka Pass', world: 'earth', vehicle: 'go-kart', airTime: 1.2, date: '2026-10-30', level: 1, title: 'rookie' } );
 		assert.equal( ( await board( { period: 'all', id: late.id } ) ).json.me.rank, 21 );
 		assert.equal( 'me' in ( await board( { period: 'all' } ) ).json, false );
 		assert.equal( ( await board( { period: 'all', id: 'Q'.repeat( 16 ) } ) ).json.me, null );
@@ -1225,6 +1248,61 @@ describe( 'World Drive leaderboard', () => {
 		const gone = await score( ace, { score: 1000 }, { after: 5 * HOUR } );
 		assert.equal( gone.status, 403 );
 		assert.equal( gone.json.reason, 'player' );
+
+	} );
+
+	// Boards by world (docs/superpowers/specs/2026-12-01-leaderboards-by-world-design.md): a
+	// month on, so today's and this week's boards are new.
+	const LATER = NOON + 40 * DAY;
+	let earthly;
+	let spinner;
+
+	test( 'a score goes on its world\'s board too, and each row says its world', async () => {
+
+		earthly = await player( 'Earth Racer', { time: LATER } );
+		spinner = await player( 'Vesta Spinner', { time: LATER } );
+		assert.equal( ( await score( earthly, { score: 1000, place: 'Furka Pass' } ) ).status, 200 );
+		assert.equal( ( await score( spinner, { score: 5000, place: 'Marcia crater (Vesta)' } ) ).status, 200 );
+		const at = LATER + HOUR;
+		const vesta = ( await board( { period: 'today', world: 'vesta' }, at ) ).json;
+		assert.deepEqual( vesta.rows.map( row => [ row.name, row.score, row.world, row.legacy ] ), [ [ 'Vesta Spinner', 5000, 'vesta', undefined ] ] );
+		assert.equal( vesta.world, 'vesta' );
+		const earth = ( await board( { period: 'today', world: 'earth' }, at ) ).json;
+		assert.deepEqual( earth.rows.map( row => [ row.name, row.world ] ), [ [ 'Earth Racer', 'earth' ] ] );
+		const all = ( await board( { period: 'today' }, at ) ).json;
+		assert.deepEqual( all.rows.map( row => [ row.name, row.world ] ), [ [ 'Vesta Spinner', 'vesta' ], [ 'Earth Racer', 'earth' ] ] );
+		assert.equal( all.world, null );
+		// All time, the Earth's board has the earlier Earth records (the top twenty beat this one) and no
+		// Vesta one.
+		const ever = ( await board( { period: 'all', world: 'earth', id: earthly.id }, at ) ).json;
+		assert.equal( ever.rows.length, 20 );
+		assert.ok( ever.rows.every( row => row.world === 'earth' ) );
+		assert.deepEqual( [ ever.me.score, ever.me.world ], [ 1000, 'earth' ] );
+		// Your own row on a world's board.
+		assert.equal( ( await board( { period: 'today', world: 'vesta', id: spinner.id }, at ) ).json.me.world, 'vesta' );
+
+	} );
+
+	test( 'a world that isn\'t one is turned away, and a place wins over a world', async () => {
+
+		const at = LATER + HOUR;
+		for ( const world of [ 'pluto', 'Earth', '@vesta', '' ] ) assert.equal( ( await board( { period: 'today', world }, at ) ).status, world === '' ? 200 : 400, world );
+		const there = ( await board( { period: 'today', world: 'vesta', place: 'Furka Pass' }, at ) ).json;
+		assert.deepEqual( there.rows.map( row => row.name ), [ 'Earth Racer' ] );
+
+	} );
+
+	test( 'a legacy record stays legacy until its owner beats it', async () => {
+
+		server.d1( `UPDATE best_scores SET legacy = 1 WHERE player_id = '${ spinner.id }'` );
+		// (This week's: today's own row was looked at already, and is kept half a minute.)
+		const looks = async () => ( await board( { period: 'week', world: 'vesta', id: spinner.id }, LATER + 3 * HOUR ) ).json.me;
+		assert.deepEqual( [ ( await looks() ).score, ( await looks() ).legacy ], [ 5000, true ] );
+		assert.equal( ( await score( spinner, { score: 4000, place: 'Marcia crater (Vesta)' }, { after: 2 * HOUR } ) ).status, 200 );
+		assert.deepEqual( [ ( await looks() ).score, ( await looks() ).legacy ], [ 5000, true ] );
+		assert.equal( ( await score( spinner, { score: 6000, place: 'Marcia crater (Vesta)' }, { after: 2 * HOUR + MINUTE } ) ).status, 200 );
+		const now = ( await board( { period: 'week', world: 'vesta', id: spinner.id }, LATER + 4 * HOUR ) ).json.me;
+		assert.deepEqual( [ now.score, now.legacy ], [ 6000, undefined ] );
 
 	} );
 
@@ -1986,7 +2064,7 @@ describe( 'World Drive Supporter Pass', () => {
 		const { json } = await board( { period: 'all', id: starred.id } );
 		const shown = Object.fromEntries( json.rows.map( row => [ row.name, row.supporter ?? false ] ) );
 		assert.deepEqual( shown, { 'Star Driver': true, 'Plain Driver': false, 'Eve Drives': false } );
-		assert.deepEqual( json.rows[ 0 ], { rank: 1, name: 'Star Driver', score: 9000, tricks: 'Backflip!', place: 'Furka Pass', vehicle: 'go-kart', airTime: 1.2, date: '2026-11-03', level: 1, title: 'rookie', supporter: true } );
+		assert.deepEqual( json.rows[ 0 ], { rank: 1, name: 'Star Driver', score: 9000, tricks: 'Backflip!', place: 'Furka Pass', world: 'earth', vehicle: 'go-kart', airTime: 1.2, date: '2026-11-03', level: 1, title: 'rookie', supporter: true } );
 		assert.equal( json.me.supporter, true );
 		// The board of one place, too.
 		assert.equal( ( await board( { period: 'all', place: 'Furka Pass' } ) ).json.rows.find( row => row.name === 'Star Driver' ).supporter, true );
@@ -3306,6 +3384,90 @@ describe( 'Username and password rules', () => {
 		assert.deepEqual( db.prepare( 'SELECT name FROM pragma_table_info( \'achievements\' ) ORDER BY cid' ).all().map( row => row.name ), [ 'player_id', 'achievement', 'earned_at' ] );
 		db.exec( `DELETE FROM players WHERE id = 'p'` );
 		assert.equal( db.prepare( 'SELECT COUNT(*) AS n FROM achievements' ).get().n, 0 );
+
+	} );
+
+	test( 'merging two players keeps each record\'s legacy mark with the record that stays', async () => {
+
+		await loadWorker();
+		const { mergePlayers } = await import( '../worker/drive/accounts.js' );
+		const sqlite = new DatabaseSync( ':memory:' );
+		sqlite.exec( 'PRAGMA foreign_keys = ON' );
+		const migrations = new URL( '../worker/drive/migrations/', import.meta.url );
+		for ( const file of readdirSync( migrations ).sort() ) sqlite.exec( readFileSync( new URL( file, migrations ), 'utf8' ) );
+		// D1's prepare, bind, all and batch (one transaction) on node:sqlite.
+		const run = ( sql, values ) => /RETURNING|^\s*SELECT/i.test( sql ) ? { results: sqlite.prepare( sql ).all( ...values ) } : { meta: { changes: sqlite.prepare( sql ).run( ...values ).changes } };
+		const db = {
+			prepare: sql => ( { sql, values: [], bind: ( ...values ) => ( { sql, values, all: async () => run( sql, values ) } ) } ),
+			batch: async list => {
+
+				sqlite.exec( 'BEGIN' );
+				try {
+
+					const out = list.map( ( { sql, values } ) => run( sql, values ) );
+					sqlite.exec( 'COMMIT' );
+					return out;
+
+				} catch ( err ) {
+
+					sqlite.exec( 'ROLLBACK' );
+					throw err;
+
+				}
+
+			},
+		};
+		const best = ( player, key, score, legacy ) => `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at, legacy )
+			VALUES ( '${ player }', 'all', '${ key }', ${ score }, 'Backflip!', 'Marcia crater (Vesta)', 'go-kart', 1, 1, ${ legacy } );`;
+		sqlite.exec( `INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at ) VALUES ( 'from', 'Old Nick', 'old-nick', 's', 1, 1 ), ( 'to', 'New Nick', 'new-nick', 's', 1, 1 );
+			${ best( 'from', '@vesta', 50000, 1 ) } ${ best( 'to', '@vesta', 10000, 0 ) }
+			${ best( 'from', '', 3000, 0 ) } ${ best( 'to', '', 8000, 1 ) }
+			${ best( 'from', '@ceres', 700, 1 ) }` );
+		await mergePlayers( db, 'from', 'to' );
+		const rows = sqlite.prepare( 'SELECT place_key, score, legacy FROM best_scores WHERE player_id = \'to\' ORDER BY place_key' ).all().map( row => ( { ...row } ) );
+		assert.deepEqual( rows, [
+			// `to`'s own, not beaten: still legacy.
+			{ place_key: '', score: 8000, legacy: 1 },
+			// `from`'s, with nothing of `to`'s there: its mark comes with it.
+			{ place_key: '@ceres', score: 700, legacy: 1 },
+			// `from`'s legacy record beats `to`'s new one: it's a legacy record still.
+			{ place_key: '@vesta', score: 50000, legacy: 1 },
+		] );
+
+	} );
+
+	test( 'migration 0026 sorts every kept record into its world as a legacy record', () => {
+
+		const db = new DatabaseSync( ':memory:' );
+		db.exec( 'PRAGMA foreign_keys = ON' );
+		const migrations = new URL( '../worker/drive/migrations/', import.meta.url );
+		const files = readdirSync( migrations ).sort();
+		const at = files.indexOf( '0026_boards_by_world.sql' );
+		assert.ok( at > 0 );
+		for ( const file of files.slice( 0, at ) ) db.exec( readFileSync( new URL( file, migrations ), 'utf8' ) );
+		const best = ( player, period, key, score, place, time ) => `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at )
+			VALUES ( '${ player }', '${ period }', '${ key }', ${ score }, 'Backflip!', '${ place }', 'go-kart', 1, ${ time } );`;
+		db.exec( `INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at ) VALUES ( 'p', 'Alice', 'aiice', 's', 1, 1 ), ( 'q', 'Bob', 'bob', 's', 1, 1 );
+			${ best( 'p', 'all', '', 9000, 'Marcia crater (Vesta)', 10 ) }
+			${ best( 'p', 'all', 'furka pass', 2000, 'Furka Pass', 5 ) }
+			${ best( 'p', 'all', 'marcia crater (vesta)', 9000, 'Marcia crater (Vesta)', 10 ) }
+			${ best( 'p', 'all', 'vesta, 1° n, 2° e', 9000, 'Vesta, 1° N, 2° E', 20 ) }
+			${ best( 'p', 'all', 'mars, pennsylvania', 500, 'Mars, Pennsylvania', 30 ) }
+			${ best( 'p', 'day:2026-11-30', 'tycho crater (moon)', 300, 'Tycho crater (Moon)', 40 ) }
+			${ best( 'q', 'all', '', 700, 'Moon, 12.5° S, 3° W', 50 ) }
+			${ best( 'q', 'all', 'moon, 12.5° s, 3° w', 700, 'Moon, 12.5° S, 3° W', 50 ) }` );
+		db.exec( readFileSync( new URL( files[ at ], migrations ), 'utf8' ) );
+		const rows = db.prepare( 'SELECT player_id, period, place_key, score, place, created_at, legacy FROM best_scores WHERE place_key LIKE \'@%\' ORDER BY player_id, period, place_key' ).all().map( row => ( { ...row } ) );
+		assert.deepEqual( rows, [
+			{ player_id: 'p', period: 'all', place_key: '@earth', score: 2000, place: 'Furka Pass', created_at: 5, legacy: 1 },
+			{ player_id: 'p', period: 'all', place_key: '@vesta', score: 9000, place: 'Marcia crater (Vesta)', created_at: 10, legacy: 1 },
+			{ player_id: 'p', period: 'day:2026-11-30', place_key: '@moon', score: 300, place: 'Tycho crater (Moon)', created_at: 40, legacy: 1 },
+			{ player_id: 'q', period: 'all', place_key: '@moon', score: 700, place: 'Moon, 12.5° S, 3° W', created_at: 50, legacy: 1 },
+		] );
+		// Every record from before is a legacy one; one posted after isn't.
+		assert.equal( db.prepare( 'SELECT COUNT(*) AS n FROM best_scores WHERE legacy = 0' ).get().n, 0 );
+		db.exec( best( 'q', 'all', 'furka pass', 100, 'Furka Pass', 60 ) );
+		assert.equal( db.prepare( 'SELECT legacy FROM best_scores WHERE player_id = \'q\' AND place_key = \'furka pass\'' ).get().legacy, 0 );
 
 	} );
 

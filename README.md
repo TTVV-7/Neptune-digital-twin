@@ -897,7 +897,11 @@ the other worlds are never limited (their ground is our own, so it costs nothing
 Teleporting moves the loaded world rather than loading a new one, so it costs nothing extra. Place search goes through the
 Worker to OpenStreetMap's Nominatim, cached and at most once a second. A leaderboard keeps each
 player's best stunt run today, this week and all time (a nickname, no sign-up) in a D1 database,
-posted with the visit's signed token and checked against what the game can score.
+posted with the visit's signed token and checked against what the game can score. Each world has a
+board of its own as well as the one for all of them (its world read from the place the game already
+names, "Tycho crater (Moon)"), so an Earth run isn't up against an asteroid's endless spins; records
+from before the boards by world are sorted into theirs and tagged **Legacy** (migration 0026, see
+[The leaderboard](docs/world-drive.md#the-leaderboard)).
 
 **World Drive Build** (`/build/`, [docs/build.md](docs/build.md)): this construction app offered to
 anyone on World Drive's site and accounts, at any address, with a free plan (35 everyday items, 15
