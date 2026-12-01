@@ -1358,9 +1358,11 @@ test( 'round a bend: boxes clear of each other, a corner post, corner piles, the
 	const rail = await shoringOf( await place( { points: L, method: 'slide-rail', depthStart: 2.85, depthEnd: 2.85 }, 1600, 2000 ) );
 	// A standard corner post at the bend and one in each corner of the two closed ends.
 	assert.equal( rail.plan.posts.filter( kind => kind === 'corner' || kind === 'end' ).length, 5 );
-	// The outside corner (south-east), dug square to the corner post: just inside it, the floor.
-	const corner = await page.evaluate( () => window.twin.terrain.surfaceAt( - ( 1615 + 0.6 ), 1990 - 0.6 ) );
-	assert.ok( corner < - 2.5, String( corner ) );
+	// The outside corner (south-east), dug square to the corner post: a point inside the square corner
+	// but outside the round one (0.69 m from the bend, the trench 1.35 m wide) is dug most of the way
+	// (the grid eases it across a cell; round, it would be under half).
+	const corner = await page.evaluate( () => window.twin.terrain.surfaceAt( - ( 1615 + 0.4 ), 1990 - 0.55 ) );
+	assert.ok( corner < - 2, String( corner ) );
 	// Outside it, the ground.
 	assert.ok( Math.abs( await page.evaluate( () => window.twin.terrain.surfaceAt( - ( 1615 + 1.2 ), 1990 - 1.2 ) ) ) < 0.05 );
 	if ( SHOTS ) {
@@ -1372,7 +1374,7 @@ test( 'round a bend: boxes clear of each other, a corner post, corner piles, the
 
 	const sheets = await shoringOf( await place( { points: L, method: 'sheet-piles', depthStart: 3.85, depthEnd: 3.85 }, 1700, 2000 ) );
 	// A standard corner pile each side of the bend, two at each closed end.
-	assert.equal( sheets.corners, 6 );
+	assert.equal( sheets.plan.corners, 6 );
 	if ( SHOTS ) {
 
 		await pose( 1722, 1984, 5, - 45, - 40 );
