@@ -16,7 +16,8 @@
 
 import { MAX_POINTS } from './polygon.js';
 import { BOX_LENGTHS, FT, MAX_SPREAD, PANEL, boxRun, boxStack } from './box-run.js';
-import { CELL, ENGINEERED_DEPTH, SAFE_DEPTH, SLOPE_REACH, SOILS, STEEPEST, cutProfile, normaliseExcavation, profileDepth, ratio, runAt, slopeOf } from './excavation-design.js';
+import { CELL, ENGINEERED_DEPTH, SAFE_DEPTH, SLOPE_REACH, SOILS, STEEPEST, SYSTEMS, WALER_DEPTH, cutProfile, normaliseExcavation, profileDepth, ratio, runAt, slopeOf } from './excavation-design.js';
+import { SHEETING, WALER_ROOM, wallRoom } from './shoring-sizes.js';
 
 // --- the tool's defaults ---------------------------------------------------------------------------
 
@@ -76,7 +77,17 @@ export const MATERIALS = {
 };
 export const CARRIES = { 'a pipe': 'pipe', 'a duct bank': 'duct' };
 export const INVERTS_BY = { 'depth below the ground': 'depth', 'fixed levels': 'level' };
-export const TRENCH_METHODS = { 'sloped (0 = vertical)': 'slope', 'stepped (benched)': 'bench', 'trench box': 'box' };
+export const TRENCH_METHODS = {
+	'sloped (0 = vertical)': 'slope',
+	'stepped (benched)': 'bench',
+	'trench box': 'box',
+	'aluminium hydraulic shores': 'hydraulic',
+	'slide rail': 'slide-rail',
+	'sheet piles, walers and struts': 'sheet-piles',
+};
+// The methods that shore the sides (trench-shoring.js plans them): dug vertical, the width with the
+// system's wall.
+export const SHORED = [ 'box', 'hydraulic', 'slide-rail', 'sheet-piles' ];
 export const SPOIL_SIDES = { 'right of the path (first to last)': 'right', 'left of the path': 'left' };
 
 const METHOD_VALUES = Object.values( TRENCH_METHODS );
@@ -101,6 +112,7 @@ export const DEFAULTS = {
 	width: 0,
 	minCover: MIN_COVER,
 	method: 'slope',
+	sheeting: 'none',
 	soil: 'C',
 	slopeBy: 'custom',
 	slope: 1,
@@ -151,6 +163,9 @@ export function normaliseTrench( p = {} ) {
 		width: Number( p.width ) > 0 ? round( clamp( p.width, 0.3, 20, 0 ), 2 ) : 0,
 		minCover: round( clamp( p.minCover, 0, 5, MIN_COVER ), 2 ),
 		method: METHOD_VALUES.includes( p.method ) ? p.method : 'slope',
+		// Read only with hydraulic shores; kept as it is when the method changes, so switching back
+		// loses nothing, and saved only when it isn't 'none'.
+		sheeting: Object.hasOwn( SHEETING, p.sheeting ) ? p.sheeting : 'none',
 		soil: soil.soil,
 		slopeBy: soil.slopeBy,
 		slope: soil.slope,
@@ -254,12 +269,22 @@ export function outsideWidth( params ) {
 
 }
 
-// The width at the floor: as set, or what goes in it plus the clearance each side (and a trench box's
-// panels), rounded up to 5 cm.
+// Whether the trench's sides are shored (a trench box, hydraulic shores, slide rail or sheet piles).
+export function isShored( params ) {
+
+	return SHORED.includes( params.method );
+
+}
+
+// The width at the floor: as set, or what goes in it plus the clearance each side and the shoring's
+// wall each side (wallRoom: a trench box's panel, a shore's rail and sheeting, a slide rail post, a
+// sheet pile's inner flange), rounded up to 5 cm. Between sheet piles, at least room for the pipe and
+// WALER_ROOM between the walers too.
 export function trenchWidth( params ) {
 
 	if ( params.width > 0 ) return params.width;
-	const wide = outsideWidth( params ) + 2 * params.clearance + ( params.method === 'box' ? 2 * PANEL : 0 );
+	let wide = outsideWidth( params ) + 2 * params.clearance + 2 * wallRoom( params.method, params.sheeting );
+	if ( params.method === 'sheet-piles' ) wide = Math.max( wide, outsideWidth( params ) + WALER_ROOM + 2 * ( SYSTEMS[ 'sheet-piles' ].inner + WALER_DEPTH ) );
 	return round( Math.ceil( wide / WIDTH_STEP - 1e-9 ) * WIDTH_STEP, 2 );
 
 }
@@ -441,20 +466,21 @@ export function gradePatch( grade, params, levels ) {
 // The trench's design along its path, from its params and the ground under its centreline ({ along:
 // heights every `step` m from the first point, step }), and the linked manholes' inverts ({ start,
 // end }, as trenchLevels takes them). { path, levels, width, ground, profileAt( D ), depthAt( s ),
-// maxDepth, pieces: [ { s0, s1 } ], boxed }. depthAt is how deep the floor is below the ground there.
+// maxDepth, pieces: [ { s0, s1 } ], boxed, shored }. depthAt is how deep the floor is below the ground
+// there; boxed is a trench box's, shored any shoring's.
 export function trenchGeometry( params, ground, links = {} ) {
 
 	const path = pathOf( params.points );
-	const geom = { params, path, width: trenchWidth( params ), ground, boxed: params.method === 'box' };
+	const geom = { params, path, width: trenchWidth( params ), ground, boxed: params.method === 'box', shored: isShored( params ) };
 	geom.levels = trenchLevels( params, { groundStart: groundAlong( geom, 0 ), groundEnd: groundAlong( geom, path.length ), start: links.start ?? null, end: links.end ?? null, length: path.length } );
 	geom.depthAt = s => Math.max( 0, groundAlong( geom, s ) - floorAt( geom.levels, params, s ) );
 	let maxDepth = 0;
 	for ( let s = 0; s < path.length + GROUND_STEP; s += GROUND_STEP ) maxDepth = Math.max( maxDepth, geom.depthAt( Math.min( s, path.length ) ) );
 	geom.maxDepth = maxDepth;
 	// The profile cut along both sides, for a depth D: the excavation's, as a pit by its points is cut
-	// (vertical in a trench box), its benches counted to that depth. Kept by D to the centimetre.
+	// (vertical when shored), its benches counted to that depth. Kept by D to the centimetre.
 	const profiles = new Map();
-	const sides = geom.boxed ? { method: 'slope', slopeBy: 'custom', slope: 0, soil: params.soil, benchHeight: 0, benchWidth: 0 } : params;
+	const sides = geom.shored ? { method: 'slope', slopeBy: 'custom', slope: 0, soil: params.soil, benchHeight: 0, benchWidth: 0 } : params;
 	geom.profileAt = D => {
 
 		const key = Math.round( D * 100 );
@@ -689,11 +715,12 @@ export function trenchFlags( params, geom ) {
 	const slope = slopeOf( params );
 	const soil = SOILS[ params.soil ];
 	// A width set by hand that leaves no room, or less than the clearance each side, for what goes in
-	// it (between a trench box's panels, in one).
-	const room = geom.width - ( geom.boxed ? 2 * PANEL : 0 ) - outsideWidth( params );
+	// it (between the shoring's walls, when shored).
+	const wall = geom.shored ? 2 * wallRoom( params.method, params.sheeting ) : 0;
+	const room = geom.width - wall - outsideWidth( params );
 	const what = params.carries === 'duct' ? 'duct bank' : 'pipe';
-	const between = geom.boxed ? ' between the panels' : '';
-	if ( room < - 1e-9 ) add( 'too-narrow', 'stop', `Too narrow: ${ metres( geom.width - ( geom.boxed ? 2 * PANEL : 0 ) ) }${ between }, and the ${ what } is ${ metres( outsideWidth( params ) ) } across: widen it (0 works it out).`, 'Tool check: width' );
+	const between = geom.shored ? ` between the ${ { box: 'panels', hydraulic: 'rails', 'slide-rail': 'posts', 'sheet-piles': 'sheets' }[ params.method ] }` : '';
+	if ( room < - 1e-9 ) add( 'too-narrow', 'stop', `Too narrow: ${ metres( geom.width - wall ) }${ between }, and the ${ what } is ${ metres( outsideWidth( params ) ) } across: widen it (0 works it out).`, 'Tool check: width' );
 	else if ( room < 2 * params.clearance - 1e-9 ) add( 'too-narrow', 'warn', `Narrow: ${ metres( room / 2 ) } each side of the ${ what }${ between }, under the ${ metres( params.clearance ) } clearance: room to lay it and compact round it.`, 'Tool check: width' );
 	if ( geom.boxed ) {
 
@@ -709,9 +736,9 @@ export function trenchFlags( params, geom ) {
 
 		if ( deep ) add( 'box-data', 'note', 'Used to the maker\'s tabulated data for the soil and depth, with a copy on site.', 'WorkSafeBC 20.81(1)(f), G20.81' );
 
-	} else if ( deep && profile.profile === 'vertical' ) {
+	} else if ( deep && profile.profile === 'vertical' && ! geom.shored ) {
 
-		add( 'vertical', 'stop', `${ metres( D ) } deep with vertical sides and no trench box: slope or bench the sides, or use a trench box, before anyone goes in (over 1.2 m).`, 'WorkSafeBC 20.81(1)' );
+		add( 'vertical', 'stop', `${ metres( D ) } deep with vertical sides and no shoring: slope or bench the sides, or shore them (a trench box, hydraulic shores, slide rail or sheet piles), before anyone goes in (over 1.2 m).`, 'WorkSafeBC 20.81(1)' );
 
 	} else if ( deep && params.method === 'slope' && slope < STEEPEST ) {
 
