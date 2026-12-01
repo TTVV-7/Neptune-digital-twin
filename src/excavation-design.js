@@ -527,6 +527,8 @@ function polygonGeometry( params, shift = 0, traceFloor = true ) {
 }
 
 // The profile cut all round a polygon, as a rectangle's side is built, with its run at full depth.
+// Exported as cutProfile for the trench (trench-design.js), cut alike along both sides.
+export { polygonProfile as cutProfile };
 function polygonProfile( params ) {
 
 	const slope = slopeOf( params );
@@ -878,8 +880,9 @@ function polygonDepth( geom, u, v, cap ) {
 
 }
 
-// A polygon's profile's depth e m in from the top of the cut (negative outside it).
-function profileDepth( side, e, cap ) {
+// A polygon's profile's depth e m in from the top of the cut (negative outside it); a trench's
+// too (trench-design.js).
+export function profileDepth( side, e, cap ) {
 
 	if ( side.profile === 'slope' ) return e < - SLOPE_REACH ? - Infinity : Math.min( cap, e / side.slope );
 	if ( e <= - CELL ) return - Infinity;
@@ -906,7 +909,7 @@ function benchDepth( side, e ) {
 }
 
 // three.js MathUtils.smoothstep( x, -CELL, CELL ), written out the same way so the numbers match.
-function ease( x ) {
+export function ease( x ) {
 
 	const min = - CELL;
 	const max = CELL;

@@ -144,7 +144,7 @@ layout, or when the map would only get in the way (`src/blank-site.js`, `src/bla
 - **The Show panel:** no **Google 3D map** row; **Before** is the blank ground without anything
   flattened, dug, piled or placed (the Controls panel and the B toast say so too).
 - **Everything else** works as on a site on the map: placing, sets, rows, flatten areas (by their
-  points too), excavations, stockpiles, markups, locking, undo, saving, export and import, share
+  points too), excavations, trenches, manholes, stockpiles, markups, locking, undo, saving, export and import, share
   links (read only) and Claude's tools. **A blank project is a project:** it counts toward the free
   plan's one project (and Build Pro's 200) like any other.
 - **Moving it to a real address:** search in the **Site** button as anywhere else: the project moves
@@ -534,7 +534,7 @@ The editor selects more than one thing at a time (`src/sidebar.js`), and copies 
 ## Locking things
 
 Anything placed (library items, rows, the pieces of a set, flatten and laydown areas, excavations,
-stockpiles, markups) can be locked, so it isn't moved or changed by accident (`src/sidebar.js`).
+trenches, manholes, stockpiles, markups) can be locked, so it isn't moved or changed by accident (`src/sidebar.js`).
 This is a different thing from a Pro item's padlock in the library, which is about picking new
 ones on a free account (`sidebar.isLocked`); the editor's lock is `entry.locked`.
 
@@ -690,7 +690,10 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
   kept only as hashes, access an hour, refresh 30 days and replaced on use;
   `migrations/0018_build_mcp.sql`). Its tools find a site, make and read projects, search the
   library and sets (`build-catalog.json`, made by `npm run make-build-catalog` whenever the library
-  changes), place items, sets and rows, add flatten, laydown and stockpile areas and markups
+  changes), place items, sets and rows, add flatten, laydown and stockpile areas, trenches
+  (`add_trench`: a pipe or duct bank along points, by depths or levels, joined to manholes by their
+  index) and manholes (`add_manhole`: a manhole, catch basin, vault or handhole in its pit;
+  [earthworks.md](earthworks.md#manholes)) and markups
   (`add_markup`: dimensions, arrows and notes), move and remove things (not those locked in the
   editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour. The
   dashboard's **Build with Claude** box shows the address and disconnects every connected app.

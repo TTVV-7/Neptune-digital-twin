@@ -1,0 +1,141 @@
+/* The profile along a trench (trench-profile-card.js): a card on the left, as the excavation's
+   section is, with the profile drawn to scale across and stretched up (it says how much). */
+.profile-card {
+	position: fixed;
+	top: 12px;
+	left: 12px;
+	/* Under the help (1004), over the library and the panels, as the section card. */
+	z-index: 1003;
+	box-sizing: border-box;
+	width: min( 600px, calc( 100vw - 24px ) );
+	max-height: calc( 100vh - 80px );
+	overflow-y: auto;
+	padding: 10px 12px 12px;
+	border-radius: 6px;
+	background: rgb( 16, 22, 28 );
+	font-size: 12px;
+	will-change: transform;
+	contain: paint;
+}
+
+@media ( max-width: 760px ) {
+
+	.profile-card {
+		top: auto;
+		bottom: 8px;
+		left: 8px;
+		width: calc( 100vw - 16px );
+		max-height: 55vh;
+	}
+
+}
+
+.profile-card header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.profile-card .title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	font-size: 13px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.profile-card .close {
+	padding: 3px 7px;
+	background: none;
+	color: var( --muted );
+	font-size: 14px;
+	line-height: 1;
+}
+
+.profile-card .close:hover,
+.profile-card .close:focus-visible {
+	background: #33414d;
+	color: var( --text );
+}
+
+.profile-card .where {
+	margin: 6px 0;
+	color: var( --muted );
+	line-height: 1.35;
+}
+
+.profile-card .drawing {
+	border-radius: 4px;
+	background: rgba( 191, 217, 238, 0.06 );
+}
+
+.profile-card .drawing svg {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+.profile-card .legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 12px;
+	padding: 4px 6px 6px;
+	color: var( --muted );
+	font-size: 11px;
+}
+
+.profile-card .legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.profile-card .planning {
+	margin: 8px 0 0;
+	color: var( --muted );
+	font-size: 11px;
+	line-height: 1.35;
+}
+
+/* The drawing: soil hatched, the trench pale, bedding sand, the pipe in its material (as it's drawn
+   in the scene), manholes concrete. */
+.profile-svg .tp-soil { fill: url( #tp-soil ); }
+.profile-svg .tp-soil-ground { fill: #6b5640; }
+.profile-svg .tp-soil-hatch { stroke: #7f6750; stroke-width: 2; }
+.profile-svg .tp-cut { fill: #2b3338; }
+.profile-svg .tp-bedding { fill: #c8b083; }
+.profile-svg .tp-pipe { stroke: rgba( 0, 0, 0, 0.5 ); stroke-width: 0.6; }
+.profile-svg .tp-pvc { fill: #4f9a62; }
+.profile-svg .tp-hdpe { fill: #2b2c2f; stroke: #8d969e; }
+.profile-svg .tp-rcp { fill: #a9a49a; }
+.profile-svg .tp-custom { fill: #8d969e; }
+.profile-svg .tp-duct { fill: #b8b3aa; }
+.profile-svg .tp-structure rect { fill: #a9a49a; stroke: #10161c; stroke-width: 0.8; }
+.profile-svg .tp-line { fill: none; stroke-linejoin: round; }
+.profile-svg .tp-ground { stroke: #eef2f5; stroke-width: 1.5; }
+.profile-svg .tp-floor { stroke: #ffd29a; stroke-width: 1.2; }
+.profile-svg .tp-cover { stroke: #ffb347; stroke-width: 1; stroke-dasharray: 5 4; }
+.profile-svg .tp-invert { stroke: #10161c; stroke-width: 1.2; }
+.profile-svg .tp-axis,
+.profile-svg .tp-tick path { fill: none; stroke: #8d969e; stroke-width: 1; }
+.profile-svg .tp-tick text,
+.profile-svg .tp-scale { fill: var( --muted ); font: 10px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+
+.profile-svg .tp-label {
+	fill: #eef2f5;
+	font: 11px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+	paint-order: stroke;
+	stroke: rgba( 16, 22, 28, 0.9 );
+	stroke-width: 3px;
+	stroke-linejoin: round;
+}
+
+.profile-svg .tp-label.tp-grade { fill: #ffd29a; font-weight: 600; }
+.profile-svg .tp-label.tp-invert,
+.profile-svg .tp-label.tp-ground { fill: #c9d1d8; font-size: 10px; }
+.profile-svg .tp-label.tp-cover { fill: #9fd0ff; font-size: 10px; }
+.profile-svg .tp-label.tp-cover-low { fill: #ff8a7a; font-size: 10px; font-weight: 600; }
+.profile-svg .tp-label.tp-structure { font-weight: 600; }
+.profile-svg .tp-label.tp-drop { fill: #ffb08f; font-size: 10px; }

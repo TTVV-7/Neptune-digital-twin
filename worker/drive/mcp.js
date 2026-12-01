@@ -7,14 +7,17 @@ import { VIEW_PIXELS, base64, siteView, tilesKey } from './site-view.js';
 import CATALOG from './build-catalog.json' with { type: 'json' };
 import { MAX_POINTS, MIN_POINTS, isSimple, polygonArea } from '../../src/polygon.js';
 import { BLANK_AT, BLANK_NAME, MAX_SLOPE, blankOf, cleanSlope, describeSlope, slopeParam } from '../../src/blank-site.js';
+import { DEFAULT_DEPTH, MAX_LENGTH, MIN_PATH, PIPES, normaliseTrench, pathOf, pathPlacement, pipeOf, saveTrench, trenchGeometry, trenchVolumes, trenchWidth } from '../../src/trench-design.js';
+import { SOILS, ratio, slopeOf } from '../../src/excavation-design.js';
+import { TYPES, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
 // connected to someone's World Drive account through OAuth (oauth.js) lays out their construction
 // sites: finds a site by address, makes a project there, looks at it from above (view_site: Google's
 // satellite imagery with a metre grid and what's placed drawn on, site-view.js), looks up the
 // library (build-catalog.json, npm run make-build-catalog: every item with its real size, and the
-// sets) and places equipment, sets, rows, flatten areas, laydown areas, stockpiles and markups
-// (dimensions, arrows and notes), moves and removes them, and shares the project. Projects are
+// sets) and places equipment, sets, rows, flatten areas, laydown areas, stockpiles, trenches,
+// manholes and markups (dimensions, arrows and notes), moves and removes them, and shares the project. Projects are
 // World Drive Build's own (build_layouts, build.js), so what Claude lays out opens in the editor
 // (/build/app/), and the other way round. Build Pro and the owner only.
 //
@@ -66,6 +69,14 @@ const MARKUP_DEFAULT_COLOUR = { dimension: 'white', arrow: 'red', note: 'blue' }
 const MARKUP_POINTS = { dimension: 2, arrow: 2, note: 1 };
 const MARKUP_TEXT = 500;
 const MARKUP_OFFSET = 1000;
+// Trenches (src/trench-design.js): what they carry, their pipes, and their sides as Claude names them
+// (sloped for the soil, stepped, vertical, or in a trench box).
+const CARRIES = [ 'pipe', 'duct' ];
+const PIPE_MATERIALS = [ ...Object.keys( PIPES ), 'custom' ];
+const TRENCH_SIDES = { sloped: { method: 'slope', slopeBy: 'soil' }, stepped: { method: 'bench' }, vertical: { method: 'slope', slopeBy: 'custom', slope: 0 }, box: { method: 'box' } };
+// Manholes (src/manhole-design.js): their types, and their pits' sides as Claude names them.
+const MANHOLE_TYPES = Object.keys( TYPES );
+const PIT_SIDES = { sloped: { method: 'slope', slopeBy: 'soil' }, stepped: { method: 'bench' }, vertical: { method: 'slope', slopeBy: 'custom', slope: 0 } };
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Expose-Headers': 'WWW-Authenticate' };
 
@@ -171,7 +182,7 @@ const TOOLS = [
 		inputSchema: { type: 'object', properties: { ...project }, required: [ 'project_id' ] }, annotations: { readOnlyHint: true }, run: getProject,
 	},
 	{
-		name: 'view_site', title: 'Look at the site', description: `A top-down satellite picture of the project's site (Google's imagery), north up, ${ VIEW_PIXELS } px square: a grid every few metres labelled in metres east (along the top, E+20) and north (down the left, N+20) of the site point (a red cross), and everything placed drawn on as its footprint, numbered with its get_project index (equipment yellow, with a tick to its front; flatten areas cyan; laydown areas their own colour; stockpiles orange; markups their colour). Look before laying out, to see roads, buildings, trees, parking and open ground and to read positions for place_items off the grid, and again after, to check. The imagery can be a few years old. Each look is one of the plan's map views this month. A blank site (no map) is its plain ground with the grid instead, and isn't a map view.`,
+		name: 'view_site', title: 'Look at the site', description: `A top-down satellite picture of the project's site (Google's imagery), north up, ${ VIEW_PIXELS } px square: a grid every few metres labelled in metres east (along the top, E+20) and north (down the left, N+20) of the site point (a red cross), and everything placed drawn on as its footprint, numbered with its get_project index (equipment yellow, with a tick to its front; flatten areas cyan; laydown areas their own colour; stockpiles orange; trenches an orange line along their path; manholes grey; markups their colour). Look before laying out, to see roads, buildings, trees, parking and open ground and to read positions for place_items off the grid, and again after, to check. The imagery can be a few years old. Each look is one of the plan's map views this month. A blank site (no map) is its plain ground with the grid instead, and isn't a map view.`,
 		inputSchema: { type: 'object', properties: { ...project, size: { type: 'number', minimum: 20, maximum: 2000, default: 150, description: 'Metres across (and up and down): 150 for a building lot, 400 or more for the streets round it' }, east: { type: 'number', description: 'The middle, metres east of the site point (default 0)' }, north: { type: 'number', description: 'The middle, metres north of the site point (default 0)' } }, required: [ 'project_id' ] },
 		annotations: { readOnlyHint: true }, run: viewSite,
 	},
@@ -213,6 +224,16 @@ const TOOLS = [
 		name: 'add_stockpile', title: 'Add a stockpile', description: 'A pile of material: a cone of a volume, or a ridge filling width x length.',
 		inputSchema: { type: 'object', properties: { ...project, ...point, material: { type: 'string', enum: MATERIALS, default: 'gravel' }, shape: { type: 'string', enum: [ 'cone', 'ridge' ], default: 'cone' }, volume: { type: 'number', minimum: 0.5, maximum: PILE_VOLUME, description: 'm³, for a cone', default: 50 }, width: { type: 'number', minimum: 1, maximum: PILE_SIZE, description: 'm, for a ridge' }, length: { type: 'number', minimum: 1, maximum: PILE_SIZE, description: 'm, for a ridge' }, ...heading }, required: [ 'project_id', 'east', 'north' ] },
 		run: addStockpile,
+	},
+	{
+		name: 'add_trench', title: 'Dig a trench', description: `A pipe or duct-bank trench dug along a path (points, 2 to 50, no longer than ${ MAX_LENGTH } m on plan), its floor on grade between the inverts (the pipe's bottom) at its ends. What goes in it: a pipe (pvc: SDR 35 sewer, 4 to 24 in; hdpe: dual-wall corrugated, 12 to 36 in; rcp: reinforced concrete, 12 to 36 in; custom: od in mm) or a duct bank (duct_width x duct_height m). Its levels: depth_start and depth_end (m from the ground down to the invert at each end, ${ DEFAULT_DEPTH } m unless given), or fixed invert_start and invert_end (m above the site point, as the editor's up), or invert_start and a grade (%, falling from the first point to the last). It's as wide at the floor as the pipe or duct bank plus clearance each side (and a trench box's panels), unless width is given; the pipe lies on bedding. Its sides: sloped for the soil (A hard and solid, B, C soft or filled, wet), stepped (benched), vertical, or in a trench box. The editor shows its cover, quantities, profile and the WorkSafeBC checks. A planning aid: levels are checked against the ground, not designed.`,
+		inputSchema: { type: 'object', properties: { ...project, points: { type: 'array', minItems: MIN_PATH, maxItems: MAX_POINTS, description: 'the path, first point to last, metres east and north of the site point', items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } }, required: [ 'east', 'north' ] } }, carries: { type: 'string', enum: CARRIES, default: 'pipe' }, material: { type: 'string', enum: PIPE_MATERIALS, default: 'pvc' }, size: { type: 'number', description: 'nominal inches, the nearest standard size for the material is taken', default: 8 }, od: { type: 'number', minimum: 50, maximum: 3000, description: 'mm, the outside diameter of a custom pipe' }, duct_width: { type: 'number', minimum: 0.1, maximum: 3, default: 0.5, description: 'm' }, duct_height: { type: 'number', minimum: 0.1, maximum: 3, default: 0.4, description: 'm' }, depth_start: { type: 'number', minimum: 0.3, maximum: 20, default: DEFAULT_DEPTH, description: 'm from the ground to the invert at the first point' }, depth_end: { type: 'number', minimum: 0.3, maximum: 20, default: DEFAULT_DEPTH, description: 'm from the ground to the invert at the last point' }, invert_start: { type: 'number', description: 'm above the site point, instead of the depths' }, invert_end: { type: 'number', description: 'm above the site point, with invert_start' }, grade: { type: 'number', minimum: - 20, maximum: 20, description: '%, falling to the last point, with invert_start instead of invert_end' }, bedding: { type: 'number', minimum: 0, maximum: 0.6, default: 0.15, description: 'm under the pipe' }, clearance: { type: 'number', minimum: 0, maximum: 1.5, default: 0.3, description: 'm each side of the pipe' }, width: { type: 'number', minimum: 0.3, maximum: 20, description: 'm at the floor, instead of the pipe plus clearance' }, sides: { type: 'string', enum: Object.keys( TRENCH_SIDES ), default: 'sloped' }, soil: { type: 'string', enum: Object.keys( SOILS ), default: 'C' }, min_cover: { type: 'number', minimum: 0, maximum: 5, default: 0.9, description: 'm over the pipe, less is flagged' }, from_manhole: { type: 'number', description: 'get_project index of the manhole (add_manhole) the first point joins: that end goes to its middle and takes its invert; needs version' }, to_manhole: { type: 'number', description: 'likewise, the manhole the last point joins' }, drop_start: { type: 'number', minimum: 0, maximum: 5, default: 0, description: 'm the pipe comes in above from_manhole\'s invert' }, drop_end: { type: 'number', minimum: 0, maximum: 5, default: 0, description: 'm the pipe comes in above to_manhole\'s invert' }, ...version }, required: [ 'project_id', 'points' ] },
+		run: addTrench,
+	},
+	{
+		name: 'add_manhole', title: 'Set a manhole', description: `A manhole, catch basin, utility vault or handhole (the library's precast structures: manhole 1200 mm round, ${ TYPES.manhole.depth } m to its invert unless depth is given; catch-basin 0.61 × 0.91 m inside with a ${ TYPES[ 'catch-basin' ].sump } m sump, ${ TYPES[ 'catch-basin' ].depth } m; vault 2.44 × 3.66 m inside, ${ TYPES.vault.depth } m; handhole 0.61 × 0.91 m, ${ TYPES.handhole.depth } m), set in its own pit dug round it (clearance m each side to the pit's floor, its sides sloped for the soil, stepped or vertical). Its rim follows the ground unless rim (m above the site point) is given; its invert is depth below the rim. add_trench's from_manhole and to_manhole join trenches to it: they take their inverts from it. Labelled MH1, CB1, VLT1, HH1... in turn unless label is given.`,
+		inputSchema: { type: 'object', properties: { ...project, ...point, ...heading, type: { type: 'string', enum: MANHOLE_TYPES, default: 'manhole' }, label: { type: 'string', maxLength: 12 }, depth: { type: 'number', minimum: 0.3, maximum: 12, description: 'm from the rim to the invert' }, rim: { type: 'number', description: 'm above the site point; omitted, it follows the ground' }, sump: { type: 'number', minimum: 0, maximum: 2, description: 'm below the invert' }, clearance: { type: 'number', minimum: 0, maximum: 3, default: 0.6, description: 'm round it to its pit\'s floor' }, sides: { type: 'string', enum: Object.keys( PIT_SIDES ), default: 'sloped' }, soil: { type: 'string', enum: Object.keys( SOILS ), default: 'C' } }, required: [ 'project_id', 'east', 'north' ] },
+		run: addManhole,
 	},
 	{
 		name: 'add_markup', title: 'Add a markup', description: 'Mark up the site as on a drawing: a dimension (a measured line between two points, labelled with its length on plan in metres, or with height: true the difference in height between them), an arrow (a leader: from the point called out, where the arrowhead is, to where its words sit) or a note (a callout pinned to a spot: red for a hazard, amber for caution, blue for information). Points are metres east and north of the site point, and up (m above the site point, as the editor\'s "up") if given for every point; without up the markup sits on the ground. Returns the markup as stored (get_project lists it; remove_items takes it away).',
@@ -435,6 +456,22 @@ function describe( item, index ) {
 	if ( item.kind && item.params ) out.params = item.params;
 	// A flatten area shaped by its points: where they are on the site, as add_flatten_area takes them.
 	if ( item.kind === 'flatten-zone' && Array.isArray( item.params?.points ) && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) out.points = pointsOut( item );
+	// A manhole: its type and label, and the id trenches joined to it name.
+	if ( item.kind === 'manhole' ) {
+
+		const params = normaliseManhole( item.params ?? {} );
+		Object.assign( out, { type: params.type, label: params.label, ...( item.id ? { id: item.id } : {} ) } );
+
+	}
+
+	// A trench: its path on the site, as add_trench takes it, how long and what's in it.
+	if ( item.kind === 'trench' && Array.isArray( item.params?.points ) && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) {
+
+		out.points = pointsOut( item );
+		const params = normaliseTrench( item.params );
+		if ( params ) Object.assign( out, { length: round( pathOf( params.points ).length ), carries: pipeOf( params ).label } );
+
+	}
 	// A dimension's length (or height) as its label in the editor says it.
 	const [ a, b ] = item.kind === 'markup' && item.params?.type === 'dimension' && Array.isArray( item.params.points ) ? item.params.points : [];
 	if ( a && b ) out.measures = `${ ( item.params.vertical ? Math.abs( ( b[ 2 ] ?? 0 ) - ( a[ 2 ] ?? 0 ) ) : Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) ).toFixed( 1 ) } m`;
@@ -460,7 +497,7 @@ async function getProject( { env, account, url }, args ) {
 
 // What's placed is drawn in these (r, g, b); laydown areas and markups in their own colours.
 const COLOURS = {
-	equipment: [ 255, 225, 77 ], flatten: [ 56, 217, 255 ], laydown: [ 255, 214, 10 ], stockpile: [ 255, 154, 60 ],
+	equipment: [ 255, 225, 77 ], flatten: [ 56, 217, 255 ], laydown: [ 255, 214, 10 ], stockpile: [ 255, 154, 60 ], trench: [ 217, 130, 43 ], manhole: [ 200, 200, 196 ],
 	red: [ 255, 59, 48 ], amber: [ 255, 176, 0 ], blue: [ 58, 134, 255 ], green: [ 52, 199, 89 ], white: [ 255, 255, 255 ],
 };
 // src/terrain.js's materials' angles of repose (degrees), for a cone pile's footprint.
@@ -481,6 +518,19 @@ function shapeOf( item, index ) {
 	const sized = Number( p.width ) > 0 && Number( p.length ) > 0;
 	// A flatten area shaped by its points: that shape, not the box round it.
 	if ( item.kind === 'flatten-zone' && Array.isArray( p.points ) && p.points.length >= MIN_POINTS ) return { type: 'polygon', points: pointsOut( item ).map( q => [ q.east, q.north ] ), colour: COLOURS.flatten, fill: 0.12, label, area: true };
+	// A manhole: its outside, round or a box, grey.
+	if ( item.kind === 'manhole' ) {
+
+		const params = normaliseManhole( p );
+		const size = structureSize( params );
+		const label = `${ index }${ params.label ? ` ${ short( params.label ) }` : '' }`;
+		if ( size.round ) return { type: 'circle', ...at, radius: size.outside[ 0 ] / 2, colour: COLOURS.manhole, label };
+		return { type: 'box', ...at, heading, width: size.outside[ 0 ], length: size.outside[ 1 ], colour: COLOURS.manhole, fill: 0.4, label };
+
+	}
+
+	// A trench: its path, orange as a pit's lines are in the editor.
+	if ( item.kind === 'trench' && Array.isArray( p.points ) && p.points.length >= MIN_PATH ) return { type: 'line', points: pointsOut( item ).map( q => [ q.east, q.north ] ), colour: COLOURS.trench, label: `${ index } trench` };
 	if ( item.kind === 'flatten-zone' && sized ) return { type: 'box', ...at, heading, width: p.width, length: p.length, colour: COLOURS.flatten, fill: 0.12, label, area: true };
 	if ( item.kind === 'laydown' && sized ) return { type: 'box', ...at, heading, width: p.width, length: p.length, colour: rgbOf( p.colour ) ?? COLOURS.laydown, fill: 0.15, label: p.label ? `${ index } ${ short( String( p.label ) ) }` : label, area: true };
 	if ( item.kind === 'stockpile' ) {
@@ -1022,6 +1072,151 @@ async function addStockpile( context, args ) {
 
 		layout.items.push( config );
 		return `Piled ${ material }${ shape === 'cone' ? `, ${ params.volume } m³` : `, a ridge ${ params.width } × ${ params.length } m` }.`;
+
+	} );
+
+}
+
+// A trench along points ([ { east, north } ] on the site, 2 to 50): its middle and its points from
+// there (pathPlacement, as the editor keeps them), its params as the editor saves them (saveTrench:
+// nothing at its default), and in words, with what it digs on level ground where its depths say.
+// Refused with both depths and levels, an end level without the other or a grade, or over 1000 m.
+async function addTrench( context, args ) {
+
+	const list = args.points;
+	if ( ! Array.isArray( list ) || list.length < MIN_PATH || list.length > MAX_POINTS ) throw new ToolError( `points: ${ MIN_PATH } to ${ MAX_POINTS } points along the trench, first to last` );
+	const world = list.map( ( p, i ) => {
+
+		if ( ! p || typeof p !== 'object' ) throw new ToolError( `points[ ${ i } ]: { east, north }` );
+		return [ number( p.east, `points[ ${ i } ].east`, { min: - 20000, max: 20000 } ), number( p.north, `points[ ${ i } ].north`, { min: - 20000, max: 20000 } ) ];
+
+	} );
+	const given = value => value !== undefined && value !== null;
+	const joins = given( args.from_manhole ) || given( args.to_manhole );
+	if ( given( args.from_manhole ) && given( args.to_manhole ) && Number( args.from_manhole ) === Number( args.to_manhole ) ) throw new ToolError( 'from_manhole and to_manhole: a trench can\'t start and end at the same manhole' );
+	const carries = args.carries ?? 'pipe';
+	if ( ! CARRIES.includes( carries ) ) throw new ToolError( `carries must be one of ${ CARRIES.join( ', ' ) }` );
+	const material = args.material ?? 'pvc';
+	if ( ! PIPE_MATERIALS.includes( material ) ) throw new ToolError( `material must be one of ${ PIPE_MATERIALS.join( ', ' ) }` );
+	const sides = args.sides ?? 'sloped';
+	if ( ! Object.hasOwn( TRENCH_SIDES, sides ) ) throw new ToolError( `sides must be one of ${ Object.keys( TRENCH_SIDES ).join( ', ' ) }` );
+	const soil = args.soil ?? 'C';
+	if ( ! Object.hasOwn( SOILS, soil ) ) throw new ToolError( `soil must be one of ${ Object.keys( SOILS ).join( ', ' ) }` );
+	const depths = given( args.depth_start ) || given( args.depth_end );
+	const levels = given( args.invert_start ) || given( args.invert_end ) || given( args.grade );
+	if ( depths && levels ) throw new ToolError( 'Either depths (depth_start, depth_end) or levels (invert_start with invert_end or a grade), not both' );
+	const raw = { carries, material, soil, ...TRENCH_SIDES[ sides ] };
+	if ( material === 'custom' ) raw.od = number( args.od, 'od', { min: 50, max: 3000 } ) / 1000;
+	else if ( given( args.size ) ) raw.size = number( args.size, 'size', { min: 1, max: 120 } );
+	if ( carries === 'duct' ) Object.assign( raw, { ductWidth: number( args.duct_width, 'duct_width', { min: 0.1, max: 3, fallback: 0.5 } ), ductHeight: number( args.duct_height, 'duct_height', { min: 0.1, max: 3, fallback: 0.4 } ) } );
+	for ( const [ key, name, max ] of [ [ 'bedding', 'bedding', 0.6 ], [ 'clearance', 'clearance', 1.5 ], [ 'minCover', 'min_cover', 5 ] ] ) if ( given( args[ name ] ) ) raw[ key ] = number( args[ name ], name, { min: 0, max } );
+	if ( given( args.width ) ) raw.width = number( args.width, 'width', { min: 0.3, max: 20 } );
+	for ( const [ key, name ] of [ [ 'startDrop', 'drop_start' ], [ 'endDrop', 'drop_end' ] ] ) if ( given( args[ name ] ) ) raw[ key ] = number( args[ name ], name, { min: 0, max: 5 } );
+	const length = pathOf( pathPlacement( world, 0 ).points ).length;
+	// Joined to a manhole, it's checked once its ends are on them (make, below).
+	if ( length > MAX_LENGTH && ! joins ) throw new ToolError( `points: ${ round( length ) } m long, and a trench is at most ${ MAX_LENGTH } m: dig it in parts` );
+	if ( levels ) {
+
+		if ( ! given( args.invert_start ) ) throw new ToolError( 'invert_start: the invert at the first point (with invert_end or a grade)' );
+		if ( given( args.invert_end ) === given( args.grade ) ) throw new ToolError( 'With invert_start, give invert_end or a grade (%), one of them' );
+		const start = number( args.invert_start, 'invert_start', { min: - 1000, max: 9000 } );
+		const end = given( args.grade ) ? start - number( args.grade, 'grade', { min: - 20, max: 20 } ) * length / 100 : number( args.invert_end, 'invert_end', { min: - 1000, max: 9000 } );
+		Object.assign( raw, { invertBy: 'level', invertStart: start, invertEnd: end } );
+
+	} else {
+
+		raw.depthStart = number( args.depth_start, 'depth_start', { min: 0.3, max: 20, fallback: DEFAULT_DEPTH } );
+		raw.depthEnd = number( args.depth_end, 'depth_end', { min: 0.3, max: 20, fallback: DEFAULT_DEPTH } );
+
+	}
+
+	// The trench as stored, its ends on the manholes it joins (given ids if they have none).
+	const make = layout => {
+
+		const ends = { start: null, end: null };
+		for ( const [ end, name, k ] of [ [ 'start', 'from_manhole', 0 ], [ 'end', 'to_manhole', world.length - 1 ] ] ) {
+
+			if ( ! given( args[ name ] ) ) continue;
+			const item = layout.items[ index( layout, args[ name ] ) ];
+			if ( item.kind !== 'manhole' ) throw new ToolError( `${ name }: item ${ args[ name ] } is ${ item.name ?? 'something else' }, not a manhole (add_manhole)` );
+			item.id ??= newId();
+			world[ k ] = [ Number( item.east ) || 0, Number( item.north ) || 0 ];
+			ends[ end ] = item;
+
+		}
+
+		const placed = pathPlacement( world, 0 );
+		// Its ends moved to the manholes can make it longer than it was given.
+		const long = pathOf( placed.points ).length;
+		if ( long > MAX_LENGTH ) throw new ToolError( `points: ${ round( long ) } m long from manhole to manhole, and a trench is at most ${ MAX_LENGTH } m: dig it in parts` );
+		const params = normaliseTrench( { ...raw, points: placed.points, startManhole: ends.start?.id ?? '', endManhole: ends.end?.id ?? '' } );
+		if ( ! params ) throw new ToolError( 'points: they\'re all in one place' );
+		return { params, ends, config: { name: 'Trench', kind: 'trench', params: saveTrench( params ), east: placed.east, north: placed.north, up: null, heading: 0, scale: 1 } };
+
+	};
+	const params = normaliseTrench( { ...raw, points: pathPlacement( world, 0 ).points } );
+	if ( ! params ) throw new ToolError( 'points: they\'re all in one place' );
+	const width = trenchWidth( params );
+	const sidesText = { slope: params.slopeBy === 'soil' || params.slope > 0 ? `sides sloped ${ ratio( slopeOf( params ) ) }${ params.slopeBy === 'soil' ? ` for soil ${ soil }` : '' }` : 'vertical sides', bench: `stepped (benched) sides for soil ${ soil }`, box: 'in a trench box' }[ params.method ] ?? '';
+	const levelsText = params.invertBy === 'level'
+		? `inverts ${ params.invertStart } m at the start and ${ params.invertEnd } m at the end (${ ( ( params.invertStart - params.invertEnd ) / length * 100 ).toFixed( 2 ) } %)`
+		: `${ params.depthStart } m to the invert at the start and ${ params.depthEnd } m at the end`;
+	// What it digs on level ground (the editor's figure is from the ground it's on).
+	let dug = '';
+	if ( params.invertBy === 'depth' && ! joins ) {
+
+		const along = new Float64Array( Math.ceil( length ) + 2 );
+		const { cut } = trenchVolumes( trenchGeometry( params, { along, step: 1 } ), params );
+		dug = `: about ${ Math.round( cut ).toLocaleString( 'en-CA' ) } m³ to dig on level ground`;
+
+	}
+
+	return await change( context, args.project_id, layout => {
+
+		const { config, ends } = make( layout );
+		const labelOf = item => normaliseManhole( item.params ).label || item.name || 'its manhole';
+		const between = ends.start || ends.end ? `, from ${ ends.start ? labelOf( ends.start ) : 'its first point' } to ${ ends.end ? labelOf( ends.end ) : 'its last point' }` : '';
+		const levelsSaid = ends.start && ends.end ? 'its inverts from the manholes' : ends.start || ends.end ? `${ levelsText } (the joined end's from its manhole)` : levelsText;
+		layout.items.push( config );
+		return `Dug a ${ pathOf( config.params.points ).length.toFixed( 1 ) } m trench for ${ pipeOf( params ).label }, ${ width.toFixed( 2 ) } m wide at the floor${ between }, ${ levelsSaid }, ${ sidesText }${ dug }.`;
+
+	}, joins ? { version: args.version ?? null } : {} );
+
+}
+
+// An item's id for what's joined to it, as the editor gives them (models.js idOf).
+function newId() {
+
+	return `i${ Array.from( crypto.getRandomValues( new Uint8Array( 8 ) ), b => ( b % 36 ).toString( 36 ) ).join( '' ) }`;
+
+}
+
+// A manhole, catch basin, vault or handhole (src/manhole-design.js) at a point, labelled in turn by
+// type unless a label is given, saved as the editor saves it (saveManhole).
+async function addManhole( context, args ) {
+
+	const given = value => value !== undefined && value !== null;
+	const type = args.type ?? 'manhole';
+	if ( ! MANHOLE_TYPES.includes( type ) ) throw new ToolError( `type must be one of ${ MANHOLE_TYPES.join( ', ' ) }` );
+	const sides = args.sides ?? 'sloped';
+	if ( ! Object.hasOwn( PIT_SIDES, sides ) ) throw new ToolError( `sides must be one of ${ Object.keys( PIT_SIDES ).join( ', ' ) }` );
+	const soil = args.soil ?? 'C';
+	if ( ! Object.hasOwn( SOILS, soil ) ) throw new ToolError( `soil must be one of ${ Object.keys( SOILS ).join( ', ' ) }` );
+	const raw = { type, soil, ...PIT_SIDES[ sides ] };
+	if ( given( args.depth ) ) raw.depth = number( args.depth, 'depth', { min: 0.3, max: 12 } );
+	if ( given( args.sump ) ) raw.sump = number( args.sump, 'sump', { min: 0, max: 2 } );
+	if ( given( args.clearance ) ) raw.clearance = number( args.clearance, 'clearance', { min: 0, max: 3 } );
+	if ( given( args.rim ) ) Object.assign( raw, { rimBy: 'level', rimLevel: number( args.rim, 'rim', { min: - 1000, max: 9000 } ) } );
+	const at = where( args );
+	const facing = turned( args.heading );
+	return await change( context, args.project_id, layout => {
+
+		const taken = layout.items.filter( item => item.kind === 'manhole' ).map( item => item.params?.label );
+		const label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 12 ) : nextLabel( type, taken );
+		const params = normaliseManhole( { ...raw, label } );
+		layout.items.push( { name: label, kind: 'manhole', params: saveManhole( params ), ...at, up: null, heading: facing, scale: 1 } );
+		const pit = manholePit( params, 0 );
+		return `Set ${ label } (${ TYPES[ type ].label.replace( /^[A-Z]/, c => c.toLowerCase() ) }), ${ params.depth } m to its invert, ${ params.rimBy === 'level' ? `its rim at ${ params.rimLevel } m` : 'following the ground' }, in a pit ${ pit.width.toFixed( 2 ) } × ${ pit.length.toFixed( 2 ) } m at its floor.`;
 
 	} );
 
