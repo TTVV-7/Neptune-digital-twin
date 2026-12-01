@@ -246,3 +246,210 @@ test( 'boxes: spreaders raised for a big pipe, flagged past 2 m', () => {
 	assert.match( T.trenchFlags( pvc.params, pvc.geom ).find( f => f.id === 'pipe-length' ).text, /^4\.27 m PVC lengths are longer than the 2\.46 m between the spreaders of a 12 ft box: lower them at an angle, or use 24 ft boxes\./ );
 
 } );
+
+// --- each system along the run (trench-shoring.js) ---------------------------------------------------
+
+import { trenchShoring } from '../src/trench-shoring.js';
+import { pileLength, suggestedLevels } from '../src/excavation-design.js';
+
+// A trench's shoring plan: the floor `D` deep along a straight 30 m (or the given points), 8 in PVC.
+function shoring( given, ground = 0, links = {} ) {
+
+	const { params, geom } = geometry( given, ground );
+	return { params, geom, plan: trenchShoring( geom, params, links ) };
+
+}
+const deep = D => ( { depthStart: D - 0.15, depthEnd: D - 0.15 } );
+const ids = plan => plan.flags.map( f => f.id );
+const flagOf = ( plan, id ) => plan.flags.find( f => f.id === id );
+
+test( 'hydraulic: shores at the spacing for the soil, cylinders by depth', () => {
+
+	const { plan } = shoring( { points: [ [ 0, 0 ], [ 30, 0 ] ], method: 'hydraulic', soil: 'B', ...deep( 3 ) } );
+	const shores = plan.members.filter( m => m.type === 'shore' );
+	assert.equal( shores.length, 13 );
+	assert.ok( near( shores[ 0 ].s, 0.6, 1e-9 ) && near( shores[ 12 ].s, 29.4, 1e-9 ) );
+	assert.ok( near( shores[ 1 ].s - shores[ 0 ].s, 2.4, 1e-9 ) );
+	for ( const shore of shores ) assert.equal( shore.rows.length, S.cylinderRows( 3 ).length );
+	assert.deepEqual( plan.quantities.cylinders, { '2 in': 39 } );
+	assert.equal( plan.quantities.rails.count, 26 );
+	// Between the walls of the cut, 0.95 m: the rails 0.06 m in from each.
+	assert.ok( near( shores[ 0 ].across, 0.95, 1e-9 ) );
+	assert.match( plan.summary, /^13 shores 2\.40 m apart, 39 × 2 in cylinders on 26 rails \(3\.0 m\); about 860 kg of aluminium$/ );
+	// Soil B at 4 m: 6.5 ft apart at most.
+	const four = shoring( { points: [ [ 0, 0 ], [ 30, 0 ] ], method: 'hydraulic', soil: 'B', ...deep( 4 ) } ).plan;
+	assert.ok( four.quantities.spacing <= 1.98 + 1e-9 && four.quantities.spacing > 1.8 );
+
+} );
+
+test( 'hydraulic: the limits flagged', () => {
+
+	const base = { points: [ [ 0, 0 ], [ 30, 0 ] ], method: 'hydraulic', soil: 'A', ...deep( 3 ) };
+	assert.equal( flagOf( shoring( { ...base, width: 3 } ).plan, 'shore-wide' ).level, 'note' );
+	assert.match( flagOf( shoring( { ...base, width: 3 } ).plan, 'shore-wide' ).text, /oversleeves/ );
+	assert.match( flagOf( shoring( { ...base, width: 4 } ).plan, 'shore-wide' ).text, /3 in cylinders/ );
+	assert.deepEqual( shoring( { ...base, width: 4 } ).plan.quantities.cylinders, { '3 in': 39 } );
+	assert.equal( flagOf( shoring( { ...base, width: 5 } ).plan, 'shore-wide' ).level, 'stop' );
+	assert.equal( flagOf( shoring( { ...base, ...deep( 6.5 ) } ).plan, 'shore-deep' ).level, 'stop' );
+	assert.equal( flagOf( shoring( { ...base, soil: 'C' } ).plan, 'shore-soil' ).level, 'warn' );
+	assert.equal( flagOf( shoring( { ...base, soil: 'wet' } ).plan, 'shore-soil' ).level, 'warn' );
+	assert.ok( ! ids( shoring( base ).plan ).includes( 'shore-soil' ) );
+	assert.ok( ids( shoring( { ...base, soil: 'B' } ).plan ).includes( 'shore-sheeting' ) );
+	assert.ok( ! ids( shoring( { ...base, soil: 'B', sheeting: 'plywood' } ).plan ).includes( 'shore-sheeting' ) );
+	// A 36 in RCP needs 0.15 + 1.118 + 0.15 = 1.42 m: past the lowest cylinder's 1.2 m.
+	const rcp = flagOf( shoring( { ...base, material: 'rcp', size: 36 } ).plan, 'pipe-clear' );
+	assert.equal( rcp.level, 'stop' );
+	assert.match( rcp.text, /^The 36 in RCP needs 1\.42 m under the lowest cylinder, and hydraulic shores put it no more than 1\.2 m above the floor: a trench box or slide rail\./ );
+	assert.ok( ! ids( shoring( base ).plan ).includes( 'pipe-clear' ) );
+	// 18 in PVC (0.475 OD) needs 0.775 + 0.045: the lowest row raised a little, noted.
+	const raised = shoring( { ...base, size: 18 } ).plan;
+	assert.equal( flagOf( raised, 'pipe-clear' ).level, 'note' );
+	assert.ok( near( raised.lowest.height, 0.15 + 0.475 + 0.15 + 0.045, 1e-6 ) );
+	assert.ok( raised.lowest.height - raised.lowest.radius >= S.pipeNeed( { bedding: 0.15, height: 0.475 } ) - 1e-9 );
+
+} );
+
+test( 'hydraulic: sheeting counted in 1.22 × 2.44 sheets', () => {
+
+	const { plan } = shoring( { points: [ [ 0, 0 ], [ 30, 0 ] ], method: 'hydraulic', soil: 'B', sheeting: 'plywood', ...deep( 3 ) } );
+	assert.equal( plan.quantities.sheets, Math.ceil( 2 * 30 * 3 / ( 4 * FT * 8 * FT ) ) );
+	assert.equal( plan.quantities.sheets, 61 );
+	assert.match( plan.summary, /, 61 plywood sheets; about 860 kg of aluminium and 1\.2 t of sheeting$/ );
+	// Behind the rails: the shores' rails stand the sheeting's thickness further in.
+	assert.ok( near( plan.members.find( m => m.type === 'shore' ).across, 1 - 2 * 0.0286, 1e-9 ) );
+	const sheets = plan.members.filter( m => m.type === 'sheeting' );
+	assert.ok( sheets.length > 0 && sheets.every( m => m.thick === 0.0286 ) );
+
+} );
+
+test( 'slide rail: bays, posts, step-downs and the struts over the pipe', () => {
+
+	const { plan } = shoring( { points: [ [ 0, 0 ], [ 20, 0 ] ], method: 'slide-rail', ...deep( 3 ) } );
+	const q = plan.quantities;
+	assert.equal( q.bays, 5 );
+	assert.deepEqual( q.posts, { line: 8, corner: 4, adjustable: 0 } );
+	assert.equal( q.endPanels, 2 );
+	assert.equal( q.struts, 4 );
+	assert.deepEqual( boxStackOf( 3 ), [ 8, 4 ] );
+	assert.deepEqual( q.panels, { '2.4 m': 10, '1.2 m': 10 } );
+	assert.equal( plan.ends.start.kind, 'closed' );
+	assert.match( plan.summary, /^5 bays: 8 line posts, 4 corner posts, 10 panels 2\.4 m \+ 10 × 1\.2 m, 2 end panel stacks, 4 roller struts; about \d+ t of steel$/ );
+	// One row of struts 0.9 m under the rim, 2.1 m over the floor.
+	assert.ok( near( plan.lowest.height, 2.1, 1e-9 ) );
+	// On rising ground the later bays are stacked deeper, and noted.
+	const rising = shoring( { points: [ [ 0, 0 ], [ 20, 0 ] ], method: 'slide-rail', invertBy: 'level', invertStart: - 2.85, invertEnd: - 2.85 }, s => s / 10 ).plan;
+	const bays = rising.legs[ 0 ].bays;
+	assert.ok( bays[ bays.length - 1 ].stack.length > bays[ 0 ].stack.length );
+	assert.ok( ids( rising ).includes( 'rail-step' ) );
+	// 5 m deep: two struts a pair, the lower just over the pipe.
+	const five = shoring( { points: [ [ 0, 0 ], [ 20, 0 ] ], method: 'slide-rail', ...deep( 5 ) } ).plan;
+	assert.equal( five.quantities.struts, 8 );
+	assert.ok( near( five.lowest.height, S.pipeNeed( { bedding: 0.15, height: 0.2134 } ) + 0.11, 1e-9 ) );
+
+} );
+
+test( 'slide rail: corner posts at a 60° bend, flagged at 100°', () => {
+
+	const bent = degrees => [ [ 0, 0 ], [ 20, 0 ], [ 20 + 20 * Math.cos( degrees * Math.PI / 180 ), 20 * Math.sin( degrees * Math.PI / 180 ) ] ];
+	const sixty = shoring( { points: bent( 60 ), method: 'slide-rail', ...deep( 3 ) } ).plan;
+	assert.equal( sixty.bends[ 0 ].kind, 'corner-post' );
+	assert.equal( sixty.quantities.posts.adjustable, 1 );
+	assert.equal( sixty.quantities.fillers, 2 );
+	assert.ok( ! ids( sixty ).some( id => id.startsWith( 'rail-bend' ) ) );
+	// The corner post stands on the outside of the bend (it turns left: on the right).
+	const corner = sixty.members.find( m => m.type === 'post' && m.kind === 'adjustable' );
+	assert.ok( corner.at[ 1 ] < 0, JSON.stringify( corner.at ) );
+	// A right angle takes a standard corner post.
+	assert.equal( shoring( { points: L, method: 'slide-rail', ...deep( 3 ) } ).plan.quantities.posts.corner, 5 );
+	const sharp = shoring( { points: bent( 100 ), method: 'slide-rail', ...deep( 3 ) } ).plan;
+	assert.equal( sharp.bends[ 0 ].kind, 'too-sharp' );
+	assert.equal( flagOf( sharp, 'rail-bend-2' ).level, 'warn' );
+
+} );
+
+test( 'sheet piles: levels clear the pipe, struts every 4.5 m', () => {
+
+	const { plan } = shoring( { points: [ [ 0, 0 ], [ 30, 0 ] ], method: 'sheet-piles', size: 24, ...deep( 6 ) } );
+	assert.deepEqual( suggestedLevels( 6 ), [ 1.5, 3.75 ] );
+	assert.deepEqual( plan.levels, [ 1.5, 3.75 ] );
+	assert.equal( plan.quantities.struts, 2 * ( Math.ceil( ( 30 - 2 ) / 4.5 ) + 1 ) );
+	assert.equal( plan.quantities.sheetLength, pileLength( 1, 6, 3 ) );
+	assert.equal( plan.quantities.sheetLength, 10 );
+	// A 2 m pipe needs 0.15 + 2 + 0.15 + 0.36 under the last level: spread again to 6 − 2.66.
+	const big = shoring( { points: [ [ 0, 0 ], [ 30, 0 ] ], method: 'sheet-piles', material: 'custom', od: 2, ...deep( 6 ) } ).plan;
+	assert.deepEqual( big.levels, [ 1.5, 3.34 ] );
+	assert.ok( ! ids( big ).includes( 'pipe-clear' ) );
+	// 8 in PVC, 1.45 m wide: 50 sheets a wall and 3 across each end.
+	const small = shoring( { points: [ [ 0, 0 ], [ 30, 0 ] ], method: 'sheet-piles', ...deep( 6 ) } ).plan;
+	assert.equal( small.quantities.sheets, 106 );
+	assert.match( small.summary, /^106 sheets 10\.0 m long \(50 a wall, 3 across each end\), 4 corner piles, 2 levels: \d+ m of W360 waler, 16 struts; about \d+ t of steel$/ );
+	assert.ok( ids( small ).includes( 'sheets-engineer' ) );
+
+} );
+
+test( 'sheet piles: corner piles standard at 90°, fabricated at 60°', () => {
+
+	const right = shoring( { points: L, method: 'sheet-piles', ...deep( 3 ) } ).plan;
+	// Two at the bend (inside and outside) and two at each closed end.
+	assert.deepEqual( right.quantities.cornerPiles, { standard: 6, fabricated: 0 } );
+	assert.equal( right.bends[ 0 ].kind, 'corner-pile' );
+	const sixty = shoring( { points: [ [ 0, 0 ], [ 20, 0 ], [ 30, 17.32 ] ], method: 'sheet-piles', ...deep( 3 ) } ).plan;
+	assert.deepEqual( sixty.quantities.cornerPiles, { standard: 4, fabricated: 2 } );
+	assert.equal( sixty.bends[ 0 ].kind, 'fabricated' );
+	// A strut on the bisector at each level.
+	assert.ok( sixty.members.some( m => m.type === 'strut' && near( m.s, 20, 1e-9 ) ) );
+
+} );
+
+test( 'members carry the levels the checks use', () => {
+
+	const lowestOf = plan => {
+
+		const heights = plan.members.flatMap( m => m.type === 'shore' ? m.rows.map( y => y - m.floor ) : m.type === 'strut' ? [ m.y - m.floor ] : m.type === 'box' ? [ m.stack[ 0 ] * FT < 2 ? m.stack[ 0 ] * FT / 2 : m.spreaderAt ] : [] );
+		return Math.min( ...heights );
+
+	};
+	for ( const method of T.SHORED ) {
+
+		for ( const given of [ { size: 8 }, { material: 'hdpe', size: 24 } ] ) {
+
+			const { plan } = shoring( { points: L, method, soil: 'A', ...given, ...deep( 4.5 ) } );
+			assert.ok( near( plan.lowest.height, lowestOf( plan ), 1e-9 ), method );
+			assert.ok( plan.lowest.height - plan.lowest.radius >= S.pipeNeed( { bedding: 0.15, height: T.outsideHeight( T.normaliseTrench( { points: L, ...given } ) ) } ) - 1e-9, method );
+
+		}
+
+	}
+
+} );
+
+test( 'a linked end: shoring stops at the face, the gap reported', () => {
+
+	const links = { start: { face: 2.2, label: 'MH1', system: 'box' } };
+	const first = plan => plan.members.filter( m => [ 'box', 'shore', 'panel', 'strut' ].includes( m.type ) ).reduce( ( least, m ) => Math.min( least, m.s0 ?? m.s ?? Infinity ), Infinity );
+	const box = shoring( { points: [ [ 0, 0 ], [ 20, 0 ] ], method: 'box', ...deep( 3 ) }, 0, links ).plan;
+	assert.equal( first( box ), 2.2 );
+	assert.equal( box.ends.start.kind, 'manhole' );
+	assert.equal( box.ends.start.gap, 0 );
+	assert.equal( box.ends.end.kind, 'open' );
+	const shores = shoring( { points: [ [ 0, 0 ], [ 20, 0 ] ], method: 'hydraulic', soil: 'A', ...deep( 3 ) }, 0, links ).plan;
+	assert.ok( near( shores.members.find( m => m.type === 'shore' ).s, 2.8, 1e-9 ) );
+	assert.ok( near( shores.ends.start.gap, 0.6 - 0.045, 1e-9 ) );
+	assert.equal( flagOf( shores, 'junction-gap-start' ).level, 'warn' );
+	const rail = shoring( { points: [ [ 0, 0 ], [ 20, 0 ] ], method: 'slide-rail', ...deep( 3 ) }, 0, links ).plan;
+	assert.equal( rail.legs[ 0 ].bays[ 0 ].s0, 2.2 );
+	assert.equal( rail.quantities.endPanels, 1 );
+	const sheets = shoring( { points: [ [ 0, 0 ], [ 20, 0 ] ], method: 'sheet-piles', ...deep( 3 ) }, 0, links ).plan;
+	assert.equal( sheets.ends.start.kind, 'manhole' );
+	assert.ok( ! sheets.members.some( m => m.type === 'sheets' && m.end === 'start' ) );
+	assert.ok( sheets.members.some( m => m.type === 'sheets' && m.end === 'end' ) );
+	assert.ok( near( sheets.members.find( m => m.type === 'sheets' && m.side === 1 ).line[ 0 ][ 0 ], 2.2, 1e-9 ) );
+
+} );
+
+test( 'sloped and stepped trenches have no shoring plan', () => {
+
+	assert.equal( shoring( { points: L } ).plan.system, null );
+	assert.deepEqual( shoring( { points: L, method: 'bench' } ).plan.members, [] );
+
+} );
