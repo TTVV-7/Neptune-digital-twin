@@ -5,6 +5,7 @@ import { FT, H_PILE, PAINT, PANEL, Parts, SHEET, hPile, hydraulicCylinder, sheet
 import { CORNER_REACH, shoreTheGround } from './shoring-ground.js';
 import { COVERED, NO_SUPPORT, SYSTEMS, WALER_DEPTH, edgeSheets, geometryAtStage, normaliseExcavation, normalizeSupport, pitFrame, pitToEnu, planExcavation } from './excavation-design.js';
 import { BASE_BOX, MAX_SPREAD, STACKER, boxRun, boxStack } from './box-run.js';
+import { KG, cylinderRows } from './shoring-sizes.js';
 
 // Shoring for excavations: trench boxes, slide rail and hydraulic shores, which shore a trench or
 // pit as a whole, and walls of sheet piles, soldier piles with timber lagging, secant piles or
@@ -20,6 +21,9 @@ import { BASE_BOX, MAX_SPREAD, STACKER, boxRun, boxStack } from './box-run.js';
 
 export { NO_SUPPORT, normalizeSupport };
 export { boxRun, boxStack } from './box-run.js';
+// Cylinder rows are shoring-sizes.js's (trenches and manholes use them too), exported from here as
+// they always were.
+export { cylinderRows } from './shoring-sizes.js';
 // Dropdown names -> param values: none, then every system by its name.
 export const SUPPORTS = {
 	'none / sloped': NO_SUPPORT,
@@ -52,12 +56,10 @@ const SHEET_GAP = 0.02;
 const BOARD = { thick: 0.075, high: 0.3, gap: 0.012 };
 // A capping beam on a pile wall, from this far down to its stick-up.
 const CAP_DEPTH = 0.45;
-// Rough weights: kg per metre of a Z-sheet 0.6 m wide, of a W360 waler, of strut pipe (324, 508
-// and 610 mm, by span), and of a tieback's strand; concrete pile walls and blocks by volume.
+// Rough weights (KG) are shoring-sizes.js's; concrete pile walls and blocks by volume.
 // Trench boxes, slide rail and hydraulic shores aren't designed on site: they're used as their maker
 // says for the soil and depth, or as an engineer certifies them.
 const MAKERS_DATA = 'Used to the maker\'s tabulated data or certification for the soil and depth, with a copy on site (WorkSafeBC 20.81(1)(f), G20.81).';
-const KG = { sheet: 65, waler: 100, strut: [ [ 12, 97 ], [ 20, 150 ], [ Infinity, 200 ] ], strand: 5, head: 30 };
 
 // The side slope the pit is dug to: vertical with any support.
 export function wallSlope( params ) {
@@ -363,17 +365,6 @@ function planHydraulic( { width, length, depth, ...given } ) {
 
 		},
 	};
-
-}
-
-// Depths below the rim of each row of cylinders.
-export function cylinderRows( depth ) {
-
-	const top = Math.min( 0.45, depth / 2 );
-	if ( depth - top <= 1.2 ) return [ top ];
-	const bottom = depth - 0.75;
-	const n = Math.ceil( ( bottom - top ) / 1.2 - 0.01 ) + 1;
-	return Array.from( { length: n }, ( _, i ) => top + i * ( bottom - top ) / ( n - 1 ) );
 
 }
 
