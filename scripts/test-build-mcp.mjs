@@ -666,6 +666,8 @@ test( 'add_trench: a trench along points, by depths or levels, its sides, and wh
 	assert.deepEqual( item.points, points );
 	assert.equal( item.length, 50 );
 	assert.equal( item.carries, '8 in PVC (213 mm OD)' );
+	assert.equal( item.sides, 'sloped' );
+	assert.equal( item.sheeting, undefined );
 
 	// By levels: the start and a grade make the end; a 36 in RCP in a trench box.
 	const rcp = await tool( 'add_trench', { project_id: project, points: [ { east: 80, north: - 50 }, { east: 80, north: - 10 } ], material: 'rcp', size: 36, invert_start: - 2, grade: 0.5, sides: 'box' } );
@@ -678,6 +680,29 @@ test( 'add_trench: a trench along points, by depths or levels, its sides, and wh
 	assert.deepEqual( ( await stored() ).params, { points: [ [ - 5, 0 ], [ 5, 0 ] ], carries: 'duct', ductWidth: 0.8, ductHeight: 0.6, slope: 0 } );
 	assert.match( ( await tool( 'add_trench', { project_id: project, points: [ { east: 90, north: - 40 }, { east: 100, north: - 40 } ], material: 'custom', od: 400, sides: 'stepped', soil: 'A' } ) ).text, /for 400 mm OD pipe, 1\.00 m wide at the floor, .*, stepped \(benched\) sides for soil A/ );
 
+	// Shored (src/trench-shoring.js), well away from what view_site looks at: hydraulic shores with
+	// plywood behind the rails, wider by the rails and the plywood, its shoring on level ground said.
+	const shores = await tool( 'add_trench', { project_id: project, points: [ { east: 200, north: - 200 }, { east: 230, north: - 200 } ], sides: 'hydraulic', sheeting: 'plywood', soil: 'B', depth_start: 2.85, depth_end: 2.85 } );
+	assert.equal( shores.error, false, shores.text );
+	assert.match( shores.text, /^Dug a 30\.0 m trench for 8 in PVC \(213 mm OD\), 1\.00 m wide at the floor, 2\.85 m to the invert at the start and 2\.85 m at the end, shored with aluminium hydraulic shores with plywood sheeting in soil B: about \d+ m³ to dig on level ground\. Its shoring on level ground: 13 shores 2\.40 m apart, 39 × 2 in cylinders on 26 rails \(3\.0 m\), 61 plywood sheets; about 860 kg of aluminium and 1\.2 t of sheeting\. A layout from typical sizes and tables/ );
+	item = await stored();
+	assert.deepEqual( item.params, saveTrench( normaliseTrench( { points: [ [ - 15, 0 ], [ 15, 0 ] ], soil: 'B', method: 'hydraulic', sheeting: 'plywood', depthStart: 2.85, depthEnd: 2.85 } ) ) );
+	assert.deepEqual( item.params, { points: [ [ - 15, 0 ], [ 15, 0 ] ], depthStart: 2.85, depthEnd: 2.85, method: 'hydraulic', sheeting: 'plywood', soil: 'B' } );
+	assert.equal( item.sides, 'hydraulic shores' );
+	assert.equal( item.sheeting, 'plywood' );
+	// Slide rail and sheet piles: their bays or sheets said.
+	const rail = await tool( 'add_trench', { project_id: project, points: [ { east: 200, north: - 220 }, { east: 220, north: - 220 } ], sides: 'slide-rail', depth_start: 2.85, depth_end: 2.85 } );
+	assert.match( rail.text, /, 1\.35 m wide at the floor, .*, shored with slide rail: about \d+ m³ to dig on level ground\. Its shoring on level ground: 5 bays: 8 line posts, 4 corner posts, 10 panels 2\.4 m \+ 10 × 1\.2 m, 2 end panel stacks, 4 roller struts; about \d+ t of steel\./ );
+	assert.deepEqual( ( await stored() ).params, { points: [ [ - 10, 0 ], [ 10, 0 ] ], depthStart: 2.85, depthEnd: 2.85, method: 'slide-rail' } );
+	assert.equal( ( await stored() ).sides, 'slide rail' );
+	const sheets = await tool( 'add_trench', { project_id: project, points: [ { east: 200, north: - 240 }, { east: 230, north: - 240 } ], sides: 'sheet-piles', depth_start: 5.85, depth_end: 5.85 } );
+	assert.match( sheets.text, /, 1\.45 m wide at the floor, .*, shored with sheet piles, walers and struts: .*Its shoring on level ground: 106 sheets 10\.0 m long \(50 a wall, 3 across each end\), 4 corner piles, 2 levels: \d+ m of W360 waler, 16 struts; about \d+ t of steel\./ );
+	assert.equal( ( await stored() ).sides, 'sheet piles' );
+	// What stops it said as a check: a 36 in RCP doesn't fit under hydraulic shores' cylinders.
+	const stopped = await tool( 'add_trench', { project_id: project, points: [ { east: 200, north: - 260 }, { east: 230, north: - 260 } ], sides: 'hydraulic', material: 'rcp', size: 36, soil: 'A', depth_start: 2.85, depth_end: 2.85 } );
+	assert.equal( stopped.error, false, stopped.text );
+	assert.match( stopped.text, /Checks: The 36 in RCP needs 1\.42 m under the lowest cylinder, and hydraulic shores put it no more than 1\.2 m above the floor: a trench box or slide rail\./ );
+
 	for ( const [ args, why ] of [
 		[ { points: [ { east: 0, north: 0 } ] }, /points: 2 to 50 points/ ],
 		[ { points: Array.from( { length: 51 }, ( _, i ) => ( { east: i, north: 0 } ) ) }, /points: 2 to 50 points/ ],
@@ -687,7 +712,9 @@ test( 'add_trench: a trench along points, by depths or levels, its sides, and wh
 		[ { points, invert_end: 0.5 }, /invert_start: the invert at the first point/ ],
 		[ { points, invert_start: 1 }, /give invert_end or a grade/ ],
 		[ { points, material: 'clay' }, /material must be one of pvc, hdpe, rcp, custom/ ],
-		[ { points, sides: 'shored' }, /sides must be one of sloped, stepped, vertical, box/ ],
+		[ { points, sides: 'shored' }, /sides must be one of sloped, stepped, vertical, box, hydraulic, slide-rail, sheet-piles/ ],
+		[ { points, sides: 'box', sheeting: 'plywood' }, /sheeting goes behind hydraulic shores' rails: only with sides hydraulic/ ],
+		[ { points, sides: 'hydraulic', sheeting: 'osb' }, /sheeting must be one of none, plywood, finform/ ],
 		[ { points, material: 'custom' }, /od must be a number from 50 to 3000/ ],
 	] ) {
 
@@ -870,7 +897,9 @@ test( 'the project opens in the editor with what was placed', async () => {
 	// Claude's trenches load and save as Claude stored them.
 	const trenches = await page.evaluate( () => window.twin.models.entries.filter( e => e.kind === 'trench' ).map( e => window.twin.models.toConfig( e ).params ) );
 	assert.deepEqual( trenches[ 0 ], { points: [ [ - 15, - 10 ], [ 15, - 10 ], [ 15, 10 ] ], depthStart: 1.5, depthEnd: 2.1, slopeBy: 'soil' } );
-	assert.equal( trenches.length, 6 );
+	assert.equal( trenches.length, 10 );
+	// And the shored ones as stored.
+	assert.ok( trenches.some( params => params.method === 'hydraulic' && params.sheeting === 'plywood' ), JSON.stringify( trenches ) );
 	// Its manholes, and the trench joined to them taking their inverts.
 	const joined = await page.evaluate( () => {
 

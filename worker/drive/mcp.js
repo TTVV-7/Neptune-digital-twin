@@ -7,7 +7,9 @@ import { VIEW_PIXELS, base64, siteView, tilesKey } from './site-view.js';
 import CATALOG from './build-catalog.json' with { type: 'json' };
 import { MAX_POINTS, MIN_POINTS, isSimple, polygonArea } from '../../src/polygon.js';
 import { BLANK_AT, BLANK_NAME, MAX_SLOPE, blankOf, cleanSlope, describeSlope, slopeParam } from '../../src/blank-site.js';
-import { DEFAULT_DEPTH, MAX_LENGTH, MIN_PATH, PIPES, normaliseTrench, pathOf, pathPlacement, pipeOf, saveTrench, trenchGeometry, trenchVolumes, trenchWidth } from '../../src/trench-design.js';
+import { DEFAULT_DEPTH, MAX_LENGTH, MIN_PATH, PIPES, normaliseTrench, pathOf, pathPlacement, pipeOf, saveTrench, trenchFlags, trenchGeometry, trenchVolumes, trenchWidth } from '../../src/trench-design.js';
+import { trenchShoring } from '../../src/trench-shoring.js';
+import { SHEETING } from '../../src/shoring-sizes.js';
 import { SOILS, ratio, slopeOf } from '../../src/excavation-design.js';
 import { TYPES, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
@@ -71,10 +73,14 @@ const MARKUP_POINTS = { dimension: 2, arrow: 2, note: 1 };
 const MARKUP_TEXT = 500;
 const MARKUP_OFFSET = 1000;
 // Trenches (src/trench-design.js): what they carry, their pipes, and their sides as Claude names them
-// (sloped for the soil, stepped, vertical, or in a trench box).
+// (sloped for the soil, stepped, vertical, in a trench box, or shored with hydraulic shores, slide
+// rail or sheet piles: src/trench-shoring.js), and the sheeting behind hydraulic shores' rails.
 const CARRIES = [ 'pipe', 'duct' ];
 const PIPE_MATERIALS = [ ...Object.keys( PIPES ), 'custom' ];
-const TRENCH_SIDES = { sloped: { method: 'slope', slopeBy: 'soil' }, stepped: { method: 'bench' }, vertical: { method: 'slope', slopeBy: 'custom', slope: 0 }, box: { method: 'box' } };
+const TRENCH_SIDES = { sloped: { method: 'slope', slopeBy: 'soil' }, stepped: { method: 'bench' }, vertical: { method: 'slope', slopeBy: 'custom', slope: 0 }, box: { method: 'box' }, hydraulic: { method: 'hydraulic' }, 'slide-rail': { method: 'slide-rail' }, 'sheet-piles': { method: 'sheet-piles' } };
+const SHEETINGS = Object.keys( SHEETING );
+// What get_project calls a trench's sides, by its method.
+const SIDES_SAID = { slope: 'sloped', bench: 'stepped', box: 'trench box', hydraulic: 'hydraulic shores', 'slide-rail': 'slide rail', 'sheet-piles': 'sheet piles' };
 // Manholes (src/manhole-design.js): their types, and their pits' sides as Claude names them.
 const MANHOLE_TYPES = Object.keys( TYPES );
 const PIT_SIDES = { sloped: { method: 'slope', slopeBy: 'soil' }, stepped: { method: 'bench' }, vertical: { method: 'slope', slopeBy: 'custom', slope: 0 } };
@@ -227,8 +233,8 @@ const TOOLS = [
 		run: addStockpile,
 	},
 	{
-		name: 'add_trench', title: 'Dig a trench', description: `A pipe or duct-bank trench dug along a path (points, 2 to 50, no longer than ${ MAX_LENGTH } m on plan), its floor on grade between the inverts (the pipe's bottom) at its ends. What goes in it: a pipe (pvc: SDR 35 sewer, 4 to 24 in; hdpe: dual-wall corrugated, 12 to 36 in; rcp: reinforced concrete, 12 to 36 in; custom: od in mm) or a duct bank (duct_width x duct_height m). Its levels: depth_start and depth_end (m from the ground down to the invert at each end, ${ DEFAULT_DEPTH } m unless given), or fixed invert_start and invert_end (m above the site point, as the editor's up), or invert_start and a grade (%, falling from the first point to the last). It's as wide at the floor as the pipe or duct bank plus clearance each side (and a trench box's panels), unless width is given; the pipe lies on bedding. Its sides: sloped for the soil (A hard and solid, B, C soft or filled, wet), stepped (benched), vertical, or in a trench box. The editor shows its cover, quantities, profile and the WorkSafeBC checks. A planning aid: levels are checked against the ground, not designed.`,
-		inputSchema: { type: 'object', properties: { ...project, points: { type: 'array', minItems: MIN_PATH, maxItems: MAX_POINTS, description: 'the path, first point to last, metres east and north of the site point', items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } }, required: [ 'east', 'north' ] } }, carries: { type: 'string', enum: CARRIES, default: 'pipe' }, material: { type: 'string', enum: PIPE_MATERIALS, default: 'pvc' }, size: { type: 'number', description: 'nominal inches, the nearest standard size for the material is taken', default: 8 }, od: { type: 'number', minimum: 50, maximum: 3000, description: 'mm, the outside diameter of a custom pipe' }, duct_width: { type: 'number', minimum: 0.1, maximum: 3, default: 0.5, description: 'm' }, duct_height: { type: 'number', minimum: 0.1, maximum: 3, default: 0.4, description: 'm' }, depth_start: { type: 'number', minimum: 0.3, maximum: 20, default: DEFAULT_DEPTH, description: 'm from the ground to the invert at the first point' }, depth_end: { type: 'number', minimum: 0.3, maximum: 20, default: DEFAULT_DEPTH, description: 'm from the ground to the invert at the last point' }, invert_start: { type: 'number', description: 'm above the site point, instead of the depths' }, invert_end: { type: 'number', description: 'm above the site point, with invert_start' }, grade: { type: 'number', minimum: - 20, maximum: 20, description: '%, falling to the last point, with invert_start instead of invert_end' }, bedding: { type: 'number', minimum: 0, maximum: 0.6, default: 0.15, description: 'm under the pipe' }, clearance: { type: 'number', minimum: 0, maximum: 1.5, default: 0.3, description: 'm each side of the pipe' }, width: { type: 'number', minimum: 0.3, maximum: 20, description: 'm at the floor, instead of the pipe plus clearance' }, sides: { type: 'string', enum: Object.keys( TRENCH_SIDES ), default: 'sloped' }, soil: { type: 'string', enum: Object.keys( SOILS ), default: 'C' }, min_cover: { type: 'number', minimum: 0, maximum: 5, default: 0.9, description: 'm over the pipe, less is flagged' }, from_manhole: { type: 'number', description: 'get_project index of the manhole (add_manhole) the first point joins: that end goes to its middle and takes its invert; needs version' }, to_manhole: { type: 'number', description: 'likewise, the manhole the last point joins' }, drop_start: { type: 'number', minimum: 0, maximum: 5, default: 0, description: 'm the pipe comes in above from_manhole\'s invert' }, drop_end: { type: 'number', minimum: 0, maximum: 5, default: 0, description: 'm the pipe comes in above to_manhole\'s invert' }, ...version }, required: [ 'project_id', 'points' ] },
+		name: 'add_trench', title: 'Dig a trench', description: `A pipe or duct-bank trench dug along a path (points, 2 to 50, no longer than ${ MAX_LENGTH } m on plan), its floor on grade between the inverts (the pipe's bottom) at its ends. What goes in it: a pipe (pvc: SDR 35 sewer, 4 to 24 in; hdpe: dual-wall corrugated, 12 to 36 in; rcp: reinforced concrete, 12 to 36 in; custom: od in mm) or a duct bank (duct_width x duct_height m). Its levels: depth_start and depth_end (m from the ground down to the invert at each end, ${ DEFAULT_DEPTH } m unless given), or fixed invert_start and invert_end (m above the site point, as the editor's up), or invert_start and a grade (%, falling from the first point to the last). It's as wide at the floor as the pipe or duct bank plus clearance each side (and a trench box's panels), unless width is given; the pipe lies on bedding. Its sides: sloped for the soil (A hard and solid, B, C soft or filled, wet), stepped (benched), vertical, or shored: box (steel trench boxes, set back at bends, stacked for the depth, the spreaders raised to clear a big pipe up to 2 m), hydraulic (aluminium hydraulic shores at the spacing for soil A or B, to 15 ft (4.57 m) wide and 20 ft (6.1 m) deep, as OSHA's tables have them; not tabulated in soil C; sheeting none, plywood or finform behind the rails), slide-rail (posts and panels in bays of up to 4 m, corner posts at bends, to about 7.5 m deep) or sheet-piles (sheets with walers and struts at levels clear of the pipe: a professional engineer designs them). The width grows by each system's wall. The editor shows its cover, quantities, profile and the WorkSafeBC checks. A planning aid: levels are checked against the ground, not designed.`,
+		inputSchema: { type: 'object', properties: { ...project, points: { type: 'array', minItems: MIN_PATH, maxItems: MAX_POINTS, description: 'the path, first point to last, metres east and north of the site point', items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } }, required: [ 'east', 'north' ] } }, carries: { type: 'string', enum: CARRIES, default: 'pipe' }, material: { type: 'string', enum: PIPE_MATERIALS, default: 'pvc' }, size: { type: 'number', description: 'nominal inches, the nearest standard size for the material is taken', default: 8 }, od: { type: 'number', minimum: 50, maximum: 3000, description: 'mm, the outside diameter of a custom pipe' }, duct_width: { type: 'number', minimum: 0.1, maximum: 3, default: 0.5, description: 'm' }, duct_height: { type: 'number', minimum: 0.1, maximum: 3, default: 0.4, description: 'm' }, depth_start: { type: 'number', minimum: 0.3, maximum: 20, default: DEFAULT_DEPTH, description: 'm from the ground to the invert at the first point' }, depth_end: { type: 'number', minimum: 0.3, maximum: 20, default: DEFAULT_DEPTH, description: 'm from the ground to the invert at the last point' }, invert_start: { type: 'number', description: 'm above the site point, instead of the depths' }, invert_end: { type: 'number', description: 'm above the site point, with invert_start' }, grade: { type: 'number', minimum: - 20, maximum: 20, description: '%, falling to the last point, with invert_start instead of invert_end' }, bedding: { type: 'number', minimum: 0, maximum: 0.6, default: 0.15, description: 'm under the pipe' }, clearance: { type: 'number', minimum: 0, maximum: 1.5, default: 0.3, description: 'm each side of the pipe' }, width: { type: 'number', minimum: 0.3, maximum: 20, description: 'm at the floor, instead of the pipe plus clearance' }, sides: { type: 'string', enum: Object.keys( TRENCH_SIDES ), default: 'sloped' }, sheeting: { type: 'string', enum: SHEETINGS, default: 'none', description: 'behind hydraulic shores\' rails: plywood (28.6 mm) or finform (19 mm); only with sides hydraulic' }, soil: { type: 'string', enum: Object.keys( SOILS ), default: 'C' }, min_cover: { type: 'number', minimum: 0, maximum: 5, default: 0.9, description: 'm over the pipe, less is flagged' }, from_manhole: { type: 'number', description: 'get_project index of the manhole (add_manhole) the first point joins: that end goes to its middle and takes its invert; needs version' }, to_manhole: { type: 'number', description: 'likewise, the manhole the last point joins' }, drop_start: { type: 'number', minimum: 0, maximum: 5, default: 0, description: 'm the pipe comes in above from_manhole\'s invert' }, drop_end: { type: 'number', minimum: 0, maximum: 5, default: 0, description: 'm the pipe comes in above to_manhole\'s invert' }, ...version }, required: [ 'project_id', 'points' ] },
 		run: addTrench,
 	},
 	{
@@ -470,7 +476,9 @@ function describe( item, index ) {
 
 		out.points = pointsOut( item );
 		const params = normaliseTrench( item.params );
-		if ( params ) Object.assign( out, { length: round( pathOf( params.points ).length ), carries: pipeOf( params ).label } );
+		// Its sides as add_trench names them (vertical: sloped at 0), and the sheeting behind hydraulic
+		// shores where it has some.
+		if ( params ) Object.assign( out, { length: round( pathOf( params.points ).length ), carries: pipeOf( params ).label, sides: params.method === 'slope' && params.slopeBy === 'custom' && params.slope === 0 ? 'vertical' : SIDES_SAID[ params.method ], ...( params.method === 'hydraulic' && params.sheeting !== 'none' ? { sheeting: params.sheeting } : {} ) } );
 
 	}
 	// A dimension's length (or height) as its label in the editor says it.
@@ -1130,10 +1138,13 @@ async function addTrench( context, args ) {
 	if ( ! Object.hasOwn( TRENCH_SIDES, sides ) ) throw new ToolError( `sides must be one of ${ Object.keys( TRENCH_SIDES ).join( ', ' ) }` );
 	const soil = args.soil ?? 'C';
 	if ( ! Object.hasOwn( SOILS, soil ) ) throw new ToolError( `soil must be one of ${ Object.keys( SOILS ).join( ', ' ) }` );
+	if ( given( args.sheeting ) && ! SHEETINGS.includes( args.sheeting ) ) throw new ToolError( `sheeting must be one of ${ SHEETINGS.join( ', ' ) }` );
+	if ( given( args.sheeting ) && args.sheeting !== 'none' && sides !== 'hydraulic' ) throw new ToolError( 'sheeting goes behind hydraulic shores\' rails: only with sides hydraulic' );
 	const depths = given( args.depth_start ) || given( args.depth_end );
 	const levels = given( args.invert_start ) || given( args.invert_end ) || given( args.grade );
 	if ( depths && levels ) throw new ToolError( 'Either depths (depth_start, depth_end) or levels (invert_start with invert_end or a grade), not both' );
 	const raw = { carries, material, soil, ...TRENCH_SIDES[ sides ] };
+	if ( given( args.sheeting ) ) raw.sheeting = args.sheeting;
 	if ( material === 'custom' ) raw.od = number( args.od, 'od', { min: 50, max: 3000 } ) / 1000;
 	else if ( given( args.size ) ) raw.size = number( args.size, 'size', { min: 1, max: 120 } );
 	if ( carries === 'duct' ) Object.assign( raw, { ductWidth: number( args.duct_width, 'duct_width', { min: 0.1, max: 3, fallback: 0.5 } ), ductHeight: number( args.duct_height, 'duct_height', { min: 0.1, max: 3, fallback: 0.4 } ) } );
@@ -1185,17 +1196,28 @@ async function addTrench( context, args ) {
 	const params = normaliseTrench( { ...raw, points: pathPlacement( world, 0 ).points } );
 	if ( ! params ) throw new ToolError( 'points: they\'re all in one place' );
 	const width = trenchWidth( params );
-	const sidesText = { slope: params.slopeBy === 'soil' || params.slope > 0 ? `sides sloped ${ ratio( slopeOf( params ) ) }${ params.slopeBy === 'soil' ? ` for soil ${ soil }` : '' }` : 'vertical sides', bench: `stepped (benched) sides for soil ${ soil }`, box: 'in a trench box' }[ params.method ] ?? '';
+	const sheeted = params.sheeting === 'none' ? '' : ` with ${ params.sheeting === 'finform' ? 'FinForm' : 'plywood' } sheeting`;
+	const sidesText = { slope: params.slopeBy === 'soil' || params.slope > 0 ? `sides sloped ${ ratio( slopeOf( params ) ) }${ params.slopeBy === 'soil' ? ` for soil ${ soil }` : '' }` : 'vertical sides', bench: `stepped (benched) sides for soil ${ soil }`, box: 'in a trench box', hydraulic: `shored with aluminium hydraulic shores${ sheeted } in soil ${ soil }`, 'slide-rail': 'shored with slide rail', 'sheet-piles': 'shored with sheet piles, walers and struts' }[ params.method ] ?? '';
 	const levelsText = params.invertBy === 'level'
 		? `inverts ${ params.invertStart } m at the start and ${ params.invertEnd } m at the end (${ ( ( params.invertStart - params.invertEnd ) / length * 100 ).toFixed( 2 ) } %)`
 		: `${ params.depthStart } m to the invert at the start and ${ params.depthEnd } m at the end`;
-	// What it digs on level ground (the editor's figure is from the ground it's on).
+	// What it digs on level ground (the editor's figure is from the ground it's on), and its shoring
+	// there (trench-shoring.js): what it's made of, and anything that stops it.
 	let dug = '';
+	let shored = '';
 	if ( params.invertBy === 'depth' && ! joins ) {
 
 		const along = new Float64Array( Math.ceil( length ) + 2 );
-		const { cut } = trenchVolumes( trenchGeometry( params, { along, step: 1 } ), params );
+		const geom = trenchGeometry( params, { along, step: 1 } );
+		const { cut } = trenchVolumes( geom, params );
 		dug = `: about ${ Math.round( cut ).toLocaleString( 'en-CA' ) } m³ to dig on level ground`;
+		const plan = trenchShoring( geom, params );
+		if ( plan.system ) {
+
+			const stops = [ ...trenchFlags( params, geom ), ...plan.flags ].filter( flag => flag.level === 'stop' );
+			shored = ` Its shoring on level ground: ${ plan.summary }.${ stops.length ? ` Checks: ${ stops.map( flag => `${ flag.text } (${ flag.source })` ).join( ' ' ) }` : '' } A layout from typical sizes and tables: real shoring is used to its maker's tabulated data, or an engineer's design for sheet piles.`;
+
+		}
 
 	}
 
@@ -1206,7 +1228,7 @@ async function addTrench( context, args ) {
 		const between = ends.start || ends.end ? `, from ${ ends.start ? labelOf( ends.start ) : 'its first point' } to ${ ends.end ? labelOf( ends.end ) : 'its last point' }` : '';
 		const levelsSaid = ends.start && ends.end ? 'its inverts from the manholes' : ends.start || ends.end ? `${ levelsText } (the joined end's from its manhole)` : levelsText;
 		layout.items.push( config );
-		return `Dug a ${ pathOf( config.params.points ).length.toFixed( 1 ) } m trench for ${ pipeOf( params ).label }, ${ width.toFixed( 2 ) } m wide at the floor${ between }, ${ levelsSaid }, ${ sidesText }${ dug }.`;
+		return `Dug a ${ pathOf( config.params.points ).length.toFixed( 1 ) } m trench for ${ pipeOf( params ).label }, ${ width.toFixed( 2 ) } m wide at the floor${ between }, ${ levelsSaid }, ${ sidesText }${ dug }.${ shored }`;
 
 	}, joins ? { version: args.version ?? null } : {} );
 
