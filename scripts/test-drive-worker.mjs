@@ -81,6 +81,7 @@ import { MAX_SCORE, RATE, SCORING, maxRate } from '../worker/drive/scores.js';
 import { DRIVE_CARS, LIBRARY_VEHICLES, PASS_RIDES, WORKS_RIDES } from '../src/drive-app/catalog.js';
 import { ACHIEVEMENTS, PLACINGS, shownTo } from '../src/drive-app/achievement-rules.js';
 import { addressOf } from '../worker/drive/settings.js';
+import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
 import { DEVICES, FUNNEL, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf } from '../src/drive-app/stats-protocol.js';
@@ -602,6 +603,28 @@ describe( 'World Drive Worker, Turnstile failing and maps off', () => {
 			assert.equal( free.json.visit, undefined );
 
 		}
+
+	} );
+
+} );
+
+// --- a place's world -------------------------------------------------------------------
+
+// The leaderboard's boards by world (worker/drive/names.js): a place's world is in its name, as the
+// page writes it (placeLabel, src/drive-app/main.js).
+describe( 'A place\'s world', () => {
+
+	test( 'a place\'s world: its " (World)" ending or the exact pin, else the Earth', () => {
+
+		assert.equal( worldOfPlace( 'Tycho crater (Moon)' ), 'moon' );
+		assert.equal( worldOfPlace( 'Marcia crater (Vesta)' ), 'vesta' );
+		assert.equal( worldOfPlace( 'Mars, 4.59° S, 137.44° E' ), 'mars' );
+		assert.equal( worldOfPlace( 'Ceres, 12° N, 3.5° W' ), 'ceres' );
+		// A real town on the Earth named like a world stays on the Earth.
+		assert.equal( worldOfPlace( 'Mars, Pennsylvania' ), 'earth' );
+		assert.equal( worldOfPlace( 'Ceres, California' ), 'earth' );
+		assert.equal( worldOfPlace( 'Moonbeam Café' ), 'earth' );
+		assert.equal( worldOfPlace( 'Furka Pass' ), 'earth' );
 
 	} );
 
