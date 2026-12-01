@@ -3386,6 +3386,41 @@ describe( 'Username and password rules', () => {
 
 	} );
 
+	test( 'migration 0025 sorts every kept record into its world as a legacy record', () => {
+
+		const db = new DatabaseSync( ':memory:' );
+		db.exec( 'PRAGMA foreign_keys = ON' );
+		const migrations = new URL( '../worker/drive/migrations/', import.meta.url );
+		const files = readdirSync( migrations ).sort();
+		const at = files.indexOf( '0025_boards_by_world.sql' );
+		assert.ok( at > 0 );
+		for ( const file of files.slice( 0, at ) ) db.exec( readFileSync( new URL( file, migrations ), 'utf8' ) );
+		const best = ( player, period, key, score, place, time ) => `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at )
+			VALUES ( '${ player }', '${ period }', '${ key }', ${ score }, 'Backflip!', '${ place }', 'go-kart', 1, ${ time } );`;
+		db.exec( `INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at ) VALUES ( 'p', 'Alice', 'aiice', 's', 1, 1 ), ( 'q', 'Bob', 'bob', 's', 1, 1 );
+			${ best( 'p', 'all', '', 9000, 'Marcia crater (Vesta)', 10 ) }
+			${ best( 'p', 'all', 'furka pass', 2000, 'Furka Pass', 5 ) }
+			${ best( 'p', 'all', 'marcia crater (vesta)', 9000, 'Marcia crater (Vesta)', 10 ) }
+			${ best( 'p', 'all', 'vesta, 1° n, 2° e', 9000, 'Vesta, 1° N, 2° E', 20 ) }
+			${ best( 'p', 'all', 'mars, pennsylvania', 500, 'Mars, Pennsylvania', 30 ) }
+			${ best( 'p', 'day:2026-11-30', 'tycho crater (moon)', 300, 'Tycho crater (Moon)', 40 ) }
+			${ best( 'q', 'all', '', 700, 'Moon, 12.5° S, 3° W', 50 ) }
+			${ best( 'q', 'all', 'moon, 12.5° s, 3° w', 700, 'Moon, 12.5° S, 3° W', 50 ) }` );
+		db.exec( readFileSync( new URL( files[ at ], migrations ), 'utf8' ) );
+		const rows = db.prepare( 'SELECT player_id, period, place_key, score, place, created_at, legacy FROM best_scores WHERE place_key LIKE \'@%\' ORDER BY player_id, period, place_key' ).all().map( row => ( { ...row } ) );
+		assert.deepEqual( rows, [
+			{ player_id: 'p', period: 'all', place_key: '@earth', score: 2000, place: 'Furka Pass', created_at: 5, legacy: 1 },
+			{ player_id: 'p', period: 'all', place_key: '@vesta', score: 9000, place: 'Marcia crater (Vesta)', created_at: 10, legacy: 1 },
+			{ player_id: 'p', period: 'day:2026-11-30', place_key: '@moon', score: 300, place: 'Tycho crater (Moon)', created_at: 40, legacy: 1 },
+			{ player_id: 'q', period: 'all', place_key: '@moon', score: 700, place: 'Moon, 12.5° S, 3° W', created_at: 50, legacy: 1 },
+		] );
+		// Every record from before is a legacy one; one posted after isn't.
+		assert.equal( db.prepare( 'SELECT COUNT(*) AS n FROM best_scores WHERE legacy = 0' ).get().n, 0 );
+		db.exec( best( 'q', 'all', 'furka pass', 100, 'Furka Pass', 60 ) );
+		assert.equal( db.prepare( 'SELECT legacy FROM best_scores WHERE player_id = \'q\' AND place_key = \'furka pass\'' ).get().legacy, 0 );
+
+	} );
+
 } );
 
 describe( 'World Drive username and password accounts', () => {
