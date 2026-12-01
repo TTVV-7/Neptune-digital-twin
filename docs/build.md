@@ -346,6 +346,12 @@ rectangle does the same.
   **points** table with every value, a **+** to add a point mid-edge and a **×** to take one out.
   A point's height goes with it. Each change is one undo step; one that would cross the edges is
   refused with the reason. See [Dimensions](earthworks.md#dimensions) for the whole of it.
+  An excavation by points cut **per side** also has a row under each point choosing how the edge
+  from it is cut (sloped, stepped, a wall, slide rail or a trench box; `field.edges` in
+  `placement.js`), each choice one undo step, kept in step as points are added or taken out (the
+  handles and the table pass `{ inserted }` and `{ removed }` to `resize.withPoints`, and
+  `polygon-edit.js` `spliceEdges` splits or joins the list). See
+  [Shoring a shaped pit](earthworks.md#shoring-a-shaped-pit).
 - **Heights** (P panel, **heights at its points (m)**): one text field per point, blank for none
   (the placeholder shows the height it takes from the others). Metres from the area's own height:
   the ground's height it snaps to (the plane fitted through the ground under it, as for every

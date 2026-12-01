@@ -136,10 +136,13 @@ them is refused. **Rectangle** goes back to width and length.
 
 - **What the points outline** is set by the pit's *outline* setting: the top of the cut, or the
   floor. Points are saved in metres from the middle of the pit, as if it faced north.
-- **Cut methods.** A shaped pit can be *sloped* (a slope of 0 is a vertical cut) or *stepped*, with
-  one setting all the way round. Shoring (walls, struts, rakers, tiebacks, trench systems) and the
-  per-side settings are for rectangles only. Switching a shored pit to points makes it a vertical
-  cut and the panel says *Shoring is drawn for rectangles only.*
+- **Cut methods.** A shaped pit can be *sloped* (a slope of 0 is a vertical cut), *stepped* or
+  *shored* all the way round, or cut *per side*: each edge its own way (see *Shoring a shaped pit*
+  below). Switching shape keeps the method: a shored rectangle is shored by points, and a rectangle
+  cut per side gives its four edges its sides' ways (its back, right, front and left: the points
+  start at the back left corner). Back to a rectangle, four edges give the four sides back; any
+  other number gives every side the first edge's way. Slide rail or a trench box on an edge becomes
+  sheet piles on a rectangle's side, which a trench system can't line on its own.
 - **How the cut follows the outline.** The sides come in at the cut's slope measured from the drawn
   outline. Outside corners are rounded, so a square drawn by its floor digs about 2% less than the
   rectangle's mitred corners. Inside corners round too when the points are the top; drawn by the
@@ -154,7 +157,7 @@ them is refused. **Rectangle** goes back to width and length.
   arms 3.2 m wide is a 3.2 m trench even though it is wider where the arms meet. Its ends and
   corners don't count, and a narrow run a tenth or more of the length makes it a trench (a dumbbell
   is read by its neck). A square or round pit is read by its full width. With no floor, the top is
-  read the same way. A too-steep cut says to slope or bench it (no shoring for shaped pits).
+  read the same way. A too-steep cut says to slope, bench or shore it.
 - **Nearby.** What's placed in the cut, the spoil set-back and the adjacent band is found against
   the shape's own outlines, so an item in an L's notch is not in the cut. The note that the ground
   rises or falls steeply beside the pit is given for rectangles only, not for shaped pits.
@@ -165,6 +168,70 @@ them is refused. **Rectangle** goes back to width and length.
   point.
 - **While you drag.** The label shows points, length round, area and depth, but not the volume. The
   ground is dug when you let go.
+
+#### Shoring a shaped pit
+
+Set **sides** to *shored* and pick a **system** (every one but hydraulic shores, which are a rail
+pair across a trench; a saved shaped pit given them gets trench boxes), or to *per side*: the points
+table then has a row under each point choosing how the edge from it (E1 from point 1 to point 2...)
+is cut: sloped, stepped, any wall, slide rail or a trench box. A point added mid-edge keeps the
+edge's way for both halves; a point taken out joins its two edges, keeping the one before's way.
+Edges are saved only for a pit cut per side.
+
+- **Walls** line their edges whatever the shape, down to the embedment and up to their stick-up,
+  as a rectangle's sides. Where two walls of a system meet there's a corner piece:
+  - **sheet piles**: a corner pile, a standard section for a right-angle turn (within 5°, inside or
+    outside the pit: the same section serves both), otherwise fabricated (welded) to the angle; a
+    turn under 5° needs none, the interlocks take it;
+  - **soldier piles**: one pile at the corner, shared by the two walls' lagging;
+  - **secant and contiguous piles**: drilled round the corner, any angle, under one capping beam.
+  - Two different systems meet as a rectangle's do: no corner piece.
+- **Slide rail** turns corners at posts: a standard corner post for 85° to 95°, an adjustable one
+  for 95° to 175°, a line post for a kink of 5° or less. A corner sharper than 85°, or an inside
+  corner (over 185°), gets no post and is flagged; so is an edge under about 2 m, which gets no
+  panels.
+- **Trench boxes** are two panels spread apart, so they go between edges that face each other
+  (within 10°) no more than the spreaders reach (4.5 m between panels), along where they overlap,
+  stacked for the depth. An edge with nothing facing it is left unshored and flagged; the corners,
+  and the ends across a run, are flagged open (end plates or sheet piles there); stretches past the
+  boxes (an L's corner) are flagged bare.
+- **Walers** run along every wall at each level, mitred where two walls meet (each flange cut to
+  its own line, so they meet on the corner's bisector), cut square where a slope or benches come
+  down beside them. Their length is the long point's, along the wall's face, as a mitred waler is
+  ordered.
+- **Bracing**, when the pit is over 4 m deep (or as chosen):
+  - **A convex shape** (no inside corner): struts across between walls that face each other (within
+    10°), overlap by 2 m or more and are under 20 m apart, square off one of them, with king posts
+    past 12 m; a pair whose struts would cross ones already placed is left out (a square's second
+    pair, held by the corner braces). Corner braces across corners under 150°, in a pit at least
+    6 m across. Rakers on the walls with nothing to strut against, kept clear of the corner braces
+    and of the rakers off the wall beside them; where there's no room for them, or their kicker
+    blocks meet across a small pit or land on a king post, it's flagged. Tiebacks when chosen.
+  - **A shape with an inside corner**: nothing is drawn, and it's flagged: *walers, struts or
+    rakers for this shape need an engineer's bracing design*. Walers pushed round an inside corner
+    push the corner off the wall; that's a design, not a rule of thumb.
+  - A cantilever (4 m deep or less, or *none*) is fine for any shape.
+- **Too sharp or too short.** A corner under 45° gets no corner piece (no corner pile or waler
+  mitre is made that sharp), and an edge under two sheets (1.2 m) or a soldier pile bay (0.6 m) is
+  flagged: the wall's still drawn, as its geometry is real, but the detail isn't faked.
+- **Quantities** cover the whole outline: sheets and piles edge by edge, a pile two walls share at
+  a corner counted once, corner piles on their own (standard and fabricated), walers, struts,
+  braces, rakers and tiebacks, slide rail panels and posts, and trench boxes. The shoring readout
+  names the edges: *98 sheets on every edge*, *E1 and E3: soldier piles*.
+- **The cut** behind a wall or trench system is vertical. Cut per side, each edge's cut comes in
+  from its own line: inside the points the cut is the shallowest any edge makes it, outside them
+  the nearest edge's, and a wall beside a slope runs on along its line into the slope's wing, as a
+  rectangle's does. The top and floor are traced from that. Cut per side, a pit isn't compared with
+  the other ways to dig it (its floor isn't one offset from its points).
+- **Dig stages** go as a rectangle's: walls in, each level after its lift. With rakers, a shaped pit
+  is dug flat to each stage's depth: no berm is drawn in front of them (leave one on site).
+- **Section.** Where the cut crosses a wall or trench system it's drawn there as a rectangle's side
+  is: the wall from its toe to its stick-up, its walers, and the struts and rakers it cuts through,
+  its thicknesses along the cut those of the edge over the cosine of the angle between them. A cut
+  within 20° of running along an edge shows its face only, with a note. The quantity rows list the
+  walls by edge (E1, E2...).
+- **The ground behind it** is drawn straight up behind each shored edge, as for a rectangle
+  (`src/shoring-ground.js`), for up to 16 shaped pits and 256 points at once.
 
 #### Dimensions
 
