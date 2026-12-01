@@ -11,7 +11,8 @@ import { DEFAULT_DEPTH, MAX_LENGTH, MIN_PATH, PIPES, normaliseTrench, pathOf, pa
 import { trenchShoring } from '../../src/trench-shoring.js';
 import { SHEETING } from '../../src/shoring-sizes.js';
 import { SOILS, ratio, slopeOf } from '../../src/excavation-design.js';
-import { TYPES, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
+import { RAIL_POSTS, TYPES, isShoredPit, manholeLevels, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
+import { manholeShoring } from '../../src/manhole-shoring.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
@@ -81,9 +82,14 @@ const TRENCH_SIDES = { sloped: { method: 'slope', slopeBy: 'soil' }, stepped: { 
 const SHEETINGS = Object.keys( SHEETING );
 // What get_project calls a trench's sides, by its method.
 const SIDES_SAID = { slope: 'sloped', bench: 'stepped', box: 'trench box', hydraulic: 'hydraulic shores', 'slide-rail': 'slide rail', 'sheet-piles': 'sheet piles' };
-// Manholes (src/manhole-design.js): their types, and their pits' sides as Claude names them.
+// Manholes (src/manhole-design.js): their types, and their pits' sides as Claude names them (sloped
+// for the soil, stepped, vertical, or shored with a manhole box, slide rail, sheet piles or a
+// hydraulic brace: src/manhole-shoring.js), and how a slide rail pit's posts stand.
 const MANHOLE_TYPES = Object.keys( TYPES );
-const PIT_SIDES = { sloped: { method: 'slope', slopeBy: 'soil' }, stepped: { method: 'bench' }, vertical: { method: 'slope', slopeBy: 'custom', slope: 0 } };
+const PIT_SIDES = { sloped: { method: 'slope', slopeBy: 'soil' }, stepped: { method: 'bench' }, vertical: { method: 'slope', slopeBy: 'custom', slope: 0 }, box: { method: 'box' }, 'slide-rail': { method: 'slide-rail' }, 'sheet-piles': { method: 'sheet-piles' }, hydraulic: { method: 'hydraulic' } };
+const RAIL_POSTS_SAID = Object.values( RAIL_POSTS );
+// What get_project calls a manhole's pit, by its method.
+const PIT_SAID = { slope: 'sloped', bench: 'stepped', box: 'manhole box', 'slide-rail': 'slide rail', 'sheet-piles': 'sheet piles', hydraulic: 'hydraulic brace' };
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Expose-Headers': 'WWW-Authenticate' };
 
@@ -238,8 +244,8 @@ const TOOLS = [
 		run: addTrench,
 	},
 	{
-		name: 'add_manhole', title: 'Set a manhole', description: `A manhole, catch basin, utility vault or handhole (the library's precast structures: manhole 1200 mm round, ${ TYPES.manhole.depth } m to its invert unless depth is given; catch-basin 0.61 × 0.91 m inside with a ${ TYPES[ 'catch-basin' ].sump } m sump, ${ TYPES[ 'catch-basin' ].depth } m; vault 2.44 × 3.66 m inside, ${ TYPES.vault.depth } m; handhole 0.61 × 0.91 m, ${ TYPES.handhole.depth } m), set in its own pit dug round it (clearance m each side to the pit's floor, its sides sloped for the soil, stepped or vertical). Its rim follows the ground unless rim (m above the site point) is given; its invert is depth below the rim. add_trench's from_manhole and to_manhole join trenches to it: they take their inverts from it. Labelled MH1, CB1, VLT1, HH1... in turn unless label is given.`,
-		inputSchema: { type: 'object', properties: { ...project, ...point, ...heading, type: { type: 'string', enum: MANHOLE_TYPES, default: 'manhole' }, label: { type: 'string', maxLength: 12 }, depth: { type: 'number', minimum: 0.3, maximum: 12, description: 'm from the rim to the invert' }, rim: { type: 'number', description: 'm above the site point; omitted, it follows the ground' }, sump: { type: 'number', minimum: 0, maximum: 2, description: 'm below the invert' }, clearance: { type: 'number', minimum: 0, maximum: 3, default: 0.6, description: 'm round it to its pit\'s floor' }, sides: { type: 'string', enum: Object.keys( PIT_SIDES ), default: 'sloped' }, soil: { type: 'string', enum: Object.keys( SOILS ), default: 'C' } }, required: [ 'project_id', 'east', 'north' ] },
+		name: 'add_manhole', title: 'Set a manhole', description: `A manhole, catch basin, utility vault or handhole (the library's precast structures: manhole 1200 mm round, ${ TYPES.manhole.depth } m to its invert unless depth is given; catch-basin 0.61 × 0.91 m inside with a ${ TYPES[ 'catch-basin' ].sump } m sump, ${ TYPES[ 'catch-basin' ].depth } m; vault 2.44 × 3.66 m inside, ${ TYPES.vault.depth } m; handhole 0.61 × 0.91 m, ${ TYPES.handhole.depth } m), set in its own pit dug round it (clearance m each side to the pit's floor, its sides sloped for the soil, stepped or vertical, or shored: box (a four-sided steel manhole box, 6 to 16 ft inside in 2 ft steps, stacked for the rim and invert, a pipe cut-out where each trench comes in), slide-rail (four-sided, rail_posts corner where each side is 4 m or less, else linear posts with end panels and roller struts; an opening for each trench), sheet-piles (round the pit on a waler frame, corner braces 6 m and over across: a professional engineer designs them) or hydraulic (a hydraulic manhole brace for pits to 12 ft (3.66 m) a side and 20 ft (6.1 m) deep, sheeting plywood unless none or finform); the pit grows by the shoring's wall). Its rim follows the ground unless rim (m above the site point) is given; its invert is depth below the rim. add_trench's from_manhole and to_manhole join trenches to it: they take their inverts from it. Labelled MH1, CB1, VLT1, HH1... in turn unless label is given.`,
+		inputSchema: { type: 'object', properties: { ...project, ...point, ...heading, type: { type: 'string', enum: MANHOLE_TYPES, default: 'manhole' }, label: { type: 'string', maxLength: 12 }, depth: { type: 'number', minimum: 0.3, maximum: 12, description: 'm from the rim to the invert' }, rim: { type: 'number', description: 'm above the site point; omitted, it follows the ground' }, sump: { type: 'number', minimum: 0, maximum: 2, description: 'm below the invert' }, clearance: { type: 'number', minimum: 0, maximum: 3, default: 0.6, description: 'm round it to its pit\'s floor' }, sides: { type: 'string', enum: Object.keys( PIT_SIDES ), default: 'sloped' }, rail_posts: { type: 'string', enum: RAIL_POSTS_SAID, default: 'auto', description: 'a slide rail pit\'s posts: auto (corner posts where they fit), corner or linear; only with sides slide-rail' }, sheeting: { type: 'string', enum: SHEETINGS, default: 'plywood', description: 'behind a hydraulic brace\'s walers; only with sides hydraulic' }, soil: { type: 'string', enum: Object.keys( SOILS ), default: 'C' } }, required: [ 'project_id', 'east', 'north' ] },
 		run: addManhole,
 	},
 	{
@@ -468,6 +474,11 @@ function describe( item, index ) {
 
 		const params = normaliseManhole( item.params ?? {} );
 		Object.assign( out, { type: params.type, label: params.label, ...( item.id ? { id: item.id } : {} ) } );
+		// Its pit's sides as add_manhole names them (vertical: sloped at 0), a slide rail pit's posts
+		// where they're set, and a brace's sheeting.
+		out.pit = params.method === 'slope' && params.slopeBy === 'custom' && params.slope === 0 ? 'vertical' : PIT_SAID[ params.method ];
+		if ( params.method === 'slide-rail' && params.railPosts !== 'auto' ) out.rail_posts = params.railPosts;
+		if ( params.method === 'hydraulic' ) out.sheeting = params.sheeting;
 
 	}
 
@@ -1253,6 +1264,22 @@ async function addManhole( context, args ) {
 	const soil = args.soil ?? 'C';
 	if ( ! Object.hasOwn( SOILS, soil ) ) throw new ToolError( `soil must be one of ${ Object.keys( SOILS ).join( ', ' ) }` );
 	const raw = { type, soil, ...PIT_SIDES[ sides ] };
+	if ( given( args.rail_posts ) ) {
+
+		if ( ! RAIL_POSTS_SAID.includes( args.rail_posts ) ) throw new ToolError( `rail_posts must be one of ${ RAIL_POSTS_SAID.join( ', ' ) }` );
+		if ( sides !== 'slide-rail' && args.rail_posts !== 'auto' ) throw new ToolError( 'rail_posts are a slide rail pit\'s: only with sides slide-rail' );
+		if ( sides === 'slide-rail' ) raw.railPosts = args.rail_posts;
+
+	}
+
+	if ( given( args.sheeting ) ) {
+
+		if ( ! SHEETINGS.includes( args.sheeting ) ) throw new ToolError( `sheeting must be one of ${ SHEETINGS.join( ', ' ) }` );
+		if ( sides !== 'hydraulic' && args.sheeting !== 'plywood' ) throw new ToolError( 'sheeting goes behind a hydraulic brace\'s walers: only with sides hydraulic' );
+		if ( sides === 'hydraulic' ) raw.sheeting = args.sheeting;
+
+	}
+
 	if ( given( args.depth ) ) raw.depth = number( args.depth, 'depth', { min: 0.3, max: 12 } );
 	if ( given( args.sump ) ) raw.sump = number( args.sump, 'sump', { min: 0, max: 2 } );
 	if ( given( args.clearance ) ) raw.clearance = number( args.clearance, 'clearance', { min: 0, max: 3 } );
@@ -1266,7 +1293,18 @@ async function addManhole( context, args ) {
 		const params = normaliseManhole( { ...raw, label } );
 		layout.items.push( { name: label, kind: 'manhole', params: saveManhole( params ), ...at, up: null, heading: facing, scale: 1 } );
 		const pit = manholePit( params, 0 );
-		return `Set ${ label } (${ TYPES[ type ].label.replace( /^[A-Z]/, c => c.toLowerCase() ) }), ${ params.depth } m to its invert, ${ params.rimBy === 'level' ? `its rim at ${ params.rimLevel } m` : 'following the ground' }, in a pit ${ pit.width.toFixed( 2 ) } × ${ pit.length.toFixed( 2 ) } m at its floor.`;
+		// Its shoring on level ground (manhole-shoring.js): what it's made of, and anything that stops it.
+		let shored = '';
+		if ( isShoredPit( params ) ) {
+
+			const plan = manholeShoring( params, { levels: manholeLevels( params, 0 ) } );
+			const stops = plan.flags.filter( flag => flag.level === 'stop' );
+			const what = { box: 'a manhole box', 'slide-rail': 'slide rail', 'sheet-piles': 'sheet piles on a waler frame', hydraulic: 'a hydraulic manhole brace' }[ plan.system ];
+			shored = `, shored with ${ what }: ${ plan.summary }.${ stops.length ? ` Checks: ${ stops.map( flag => `${ flag.text } (${ flag.source })` ).join( ' ' ) }` : '' } A layout from typical sizes and tables: real shoring is used to its maker's tabulated data, or an engineer's design for sheet piles`;
+
+		}
+
+		return `Set ${ label } (${ TYPES[ type ].label.replace( /^[A-Z]/, c => c.toLowerCase() ) }), ${ params.depth } m to its invert, ${ params.rimBy === 'level' ? `its rim at ${ params.rimLevel } m` : 'following the ground' }, in a pit ${ pit.width.toFixed( 2 ) } × ${ pit.length.toFixed( 2 ) } m at its floor${ shored }.`;
 
 	} );
 

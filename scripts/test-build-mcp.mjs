@@ -745,9 +745,39 @@ test( 'add_manhole, and trenches joined to manholes', async () => {
 	assert.deepEqual( m2.params, { type: 'manhole', label: 'MH-A', depth: 3.2, clearance: 0.9, method: 'bench', soil: 'A' } );
 	for ( const [ args, why ] of [
 		[ { east: 0, north: 0, type: 'pit' }, /type must be one of manhole, catch-basin, vault, handhole/ ],
-		[ { east: 0, north: 0, sides: 'box' }, /sides must be one of sloped, stepped, vertical/ ],
+		[ { east: 0, north: 0, sides: 'shored' }, /sides must be one of sloped, stepped, vertical, box, slide-rail, sheet-piles, hydraulic/ ],
+		[ { east: 0, north: 0, sides: 'sloped', rail_posts: 'corner' }, /rail_posts are a slide rail pit's: only with sides slide-rail/ ],
+		[ { east: 0, north: 0, sides: 'slide-rail', rail_posts: 'square' }, /rail_posts must be one of auto, corner, linear/ ],
+		[ { east: 0, north: 0, sides: 'box', sheeting: 'finform' }, /sheeting goes behind a hydraulic brace's walers: only with sides hydraulic/ ],
 		[ { east: 0, north: 0, depth: 40 }, /depth must be a number from 0\.3 to 12/ ],
 	] ) assert.match( ( await tool( 'add_manhole', { project_id: project, ...args } ) ).text, why );
+
+	// get_project says each pit's sides.
+	assert.deepEqual( [ m1.pit, c1.pit, m2.pit ], [ 'sloped', 'vertical', 'stepped' ] );
+	// Shored pits: saved with the method and only the keys set, the reply giving the shoring.
+	const shoredPits = [
+		[ { sides: 'box' }, { method: 'box' }, /in a pit 3\.29 × 3\.29 m at its floor, shored with a manhole box: 10 × 10 ft inside, 8 \+ 4 ft high: 8 panels/, 'manhole box' ],
+		[ { sides: 'slide-rail', type: 'vault', rail_posts: 'linear' }, { method: 'slide-rail', railPosts: 'linear' }, /shored with slide rail: linear posts and end panels, 8 \+ 4 ft high: .*roller struts/, 'slide rail' ],
+		[ { sides: 'sheet-piles', depth: 5 }, { method: 'sheet-piles', depth: 5 }, /shored with sheet piles on a waler frame: \d+ sheets [\d.]+ m long, 4 corner piles, 2 waler frames/, 'sheet piles' ],
+		[ { sides: 'hydraulic', sheeting: 'finform', soil: 'A' }, { method: 'hydraulic', soil: 'A', sheeting: 'finform' }, /shored with a hydraulic manhole brace: 3 frames of aluminium walers .* FinForm sheets/, 'hydraulic brace' ],
+		[ { sides: 'hydraulic', type: 'vault' }, { method: 'hydraulic' }, /Checks: .*bigger than a manhole brace is made for/, 'hydraulic brace' ],
+	];
+	for ( const [ k, [ args, saved, said, pit ] ] of shoredPits.entries() ) {
+
+		const set = await tool( 'add_manhole', { project_id: project, east: 120 + 15 * k, north: - 70, label: `S${ k }`, ...args } );
+		assert.equal( set.error, false, set.text );
+		assert.match( set.text, said );
+		const item = ( await items() ).items.at( - 1 );
+		assert.deepEqual( item.params, { type: args.type ?? 'manhole', label: `S${ k }`, ...saved } );
+		assert.equal( item.pit, pit );
+
+	}
+
+	const pits = ( await items() ).items.slice( - shoredPits.length );
+	assert.equal( pits[ 1 ].rail_posts, 'linear' );
+	assert.equal( pits[ 3 ].sheeting, 'finform' );
+	assert.equal( pits[ 4 ].sheeting, 'plywood' );
+	( { items: list, version } = await items() );
 
 	// A trench from MH1 to CB1: its ends on their middles, ids given them, saved once.
 	const joined = await tool( 'add_trench', { project_id: project, version, points: [ { east: 31, north: - 69 }, { east: 45, north: - 75 }, { east: 59, north: - 70.5 } ], from_manhole: m1.index, to_manhole: c1.index, drop_end: 0.3 } );
