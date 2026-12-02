@@ -1,20 +1,25 @@
-# Concrete: footings, walls, slabs and columns with their forms
+# Concrete: footings, walls, slabs and columns with their forms and bars
 
 The **Footing**, **Wall**, **Slab** and **Column** tools place concrete pours drawn at real size
 with the forms and falsework a crew would build for them: lumber side boards on stakes, job-built
 ply forms with studs, double walers, ties, kickers and pipe braces, hand-set and gang panels; a
 slab's ply deck on joists and stringers in the heads of post shores or on frame towers, each on a
 mudsill on the ground under it, with reshores; a column's ply with stiffeners and clamps, steel
-forms or a fibre tube. Each pour's P panel says what it takes: the concrete to order, the form
-contact area, the members, shores and clamps, the pressure or load they're laid out for, and the
-checks that apply, each with its source. The bars in all of them come next (see
-[Coming next](#coming-next)).
+forms or a fibre tube. And the bars a rodbuster would place in each, at real size and spacing: a
+footing's bars along it or its mats, a wall's curtains with dowels hooked into its footing, a
+slab's mats on chairs, a column's cage with ties, hoops or a spiral, in CSA metric bars (10M to
+55M) or ACI # bars (#3 to #18). Each pour's P panel says what it takes: the concrete to order, the
+form contact area, the members, shores and clamps, the pressure or load they're laid out for, the
+rebar by size with its laps and covers, and the checks that apply, each with its source; its bar
+list (marks, counts, lengths, shapes, mass) opens in a card, with Copy and Download as CSV.
 
 **This is a planning aid, not a design.** Nothing here sizes a footing for bearing, a wall or slab
 for its loads or a column for its axial load. The forms are laid out from typical capacities and the standard three-span checks; the
 formwork and falsework actually built are to a professional engineer's design where WorkSafeBC
-Part 20 and CSA S269.1 require one, and to the supplier's data for ties, panels and braces. Every
-P panel says so under **Notes**.
+Part 20 and CSA S269.1 require one, and to the supplier's data for ties, panels and braces. The
+bars are what's entered (or a typical default), checked only for how they're detailed (cover,
+spacing, least and most steel, laps, embedment and ties): the reinforcement is the structural
+engineer's, and the bar list isn't a placing drawing. Every P panel says so under **Notes**.
 
 ## Using it
 
@@ -53,6 +58,17 @@ P panel says so under **Notes**.
    rectangular or round** section (round: a fibre tube, or a two-piece steel form; square or
    rectangular: job-built ply, or modular steel forms), its height, its level and the **Pour** (as a
    wall's; placed at the full liquid head unless set: columns are poured fast).
+8. Every pour's P panel has a **Rebar** section: **bars by** (CSA, metric bars by A23.1 and A23.3;
+   or ACI 318, # bars: switching converts every size in the pour, 15M to #5 and back, one step to
+   undo), the **cover** (0: by the exposure and the face, A23.1 Table 17 or ACI 318 Table
+   20.5.1.3.1), the largest aggregate (for the clear spacing), and the kind's bars: a strip's bars
+   along its bottom (how many, what size), its bars along the top, its cross bars and their
+   spacing; a pad's bottom mat and its top mat; a wall's verticals and horizontals (size and
+   spacing), its curtains (by its thickness: two over 210 mm, or one or two) and its dowels into the
+   footing it stands on; a slab's bottom and top mats; a column's verticals (how many, what size),
+   its ties (size and spacing, 0 for the most the code allows), a round one's hoops or spiral, and
+   whether its verticals run on a compression lap above it for the next lift. **Bar list** opens the
+   pour's list in a card; **Bar list (all pours)** every pour's together.
 
 The points are dragged, added (the plus between two) and taken out (double-click) with the same
 handles as a trench's; a column's are a rectangle's corners, or a round one's radius. A pour sits on the lowest ground under it, so one drawn in a dug pit or
@@ -60,11 +76,13 @@ trench sits on its floor, and follows the ground when it's dug or filled.
 
 ### Stages and the Show panel
 
-Each pour shows one stage, picked in **View → show**: **bars only** (no forms, no concrete: the
-bars come in a later section), **formed, bars in** (the forms: the default), **poured, forms on**
-(forms and concrete) and **stripped** (the concrete only, with the ties' patched holes in its
-faces, and a slab's reshores under it). The Show panel's **Formwork** row hides every pour's forms at once. Forms and concrete show
-outside build mode too; the pour's outline and see-through cap only in build mode.
+Each pour shows one stage, picked in **View → show**: **bars only** (the bars on their chairs, no
+forms and no concrete; a suspended slab's mats on its deck, its falsework shown with them, as
+they're tied there), **formed, bars in** (the forms and the bars in them: the default), **poured,
+forms on** (forms and concrete) and **stripped** (the concrete only, with the ties' patched holes in
+its faces, and a slab's reshores under it). The Show panel's **Formwork** row hides every pour's
+forms at once, and its **Rebar** row every pour's bars. Forms, bars and concrete show outside build
+mode too; the pour's outline and see-through cap only in build mode.
 
 ### What the P panel says
 
@@ -94,6 +112,24 @@ For the 400 mm square column 3 m tall: **pressure** 70.6 kPa (1,475 psf): the fu
 3.00 m (ACI 347); **formwork** Job-built ply with column clamps: Plyform with 3 stiffeners a face
 (2x4 on edge), 6 column clamps from 18 in apart at the foot (12.3 kN a side at most, of 22), 2
 sheets, 2 pipe braces.
+
+Its **Rebar** section, for the 10 m wall standing on a 300 mm strip footing with 2-15M along it
+(`scripts/test-rebar.mjs`):
+
+- **rebar:** 248.8 kg (549 lb): 15M 248.8 kg; 52 kg/m³
+- **laps:** 15M 600 mm, top bars 800 mm (CSA A23.3 class B at 25 MPa)
+- **cover:** 40 mm all round (F-2)
+- **checks:** The dowels' hooks need 224 mm in the footing and it gives 209 (its 300 less its cover
+  and bottom bars): deepen it to 325 mm, or 10M dowels. (CSA A23.3-19 12.5)
+
+and its bar list:
+
+| Mark | Size | No. | Length | Shape | Legs (m) | kg | Where |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| W1-1 | 15M | 26 | 2.36 m (7'-9") | straight | A 2.360 | 96.3 | verticals, middle |
+| W1-2 | 15M | 7 | 9.92 m (32'-7") | straight | A 9.920 | 109.0 | horizontals, middle |
+| W1-3 | 15M | 26 | 1.06 m (3'-6") | L | A 0.809, B 0.256 | 43.5 | dowels into the footing |
+| | 15M | 59 | 158.5 m | | | 248.8 | |
 
 ## Formwork
 
@@ -257,6 +293,134 @@ outline, as a footing's side boards, no deck or shores.
   (the mitres at bends add and take away the same); a loop has no ends. The form contact area is
   both faces and any open ends (a footing's sides and ends; none cast against the earth).
 
+## Rebar
+
+### Sizes, cover and laps (`src/rebar-sizes.js`)
+
+- **Bars:** CSA G30.18 metric bars 10M, 15M, 20M, 25M, 30M, 35M, 45M and 55M (400R/400W), or ASTM
+  A615 # bars #3 to #11, #14 and #18 (Grade 60), each with its diameter, area and mass a metre.
+  Switching a pour's code converts its sizes the usual way: 10M ↔ #3, 15M ↔ #5, 20M ↔ #6, 25M ↔ #8,
+  30M ↔ #9, 35M ↔ #11, 45M ↔ #14, 55M ↔ #18 (#4 → 10M, #7 → 20M, #10 → 30M). The bar list shows #
+  sizes with their millimetres; every length is still stored in metres.
+- **Stock lengths:** 12 m (CSA) or 40 ft (ACI); longer runs are cut into stock lengths and lapped,
+  the laps of neighbouring lines staggered (one line's short bar first, the next's last).
+- **Cover** (A23.1 Table 17; ACI 318 Table 20.5.1.3.1), unless one's set: 75 mm (3 in) on every face
+  of a footing (cast against the earth, or formed and backfilled: in the earth for good) and on the
+  bottom of a wall or column cast on the ground; slabs and walls N 20, F and S 40, C 60 mm; columns
+  N 30, F and S 40, C 60 mm; and at least the bar (1.5 bars for F and S, 2 for C). ACI: not exposed
+  0.75 in (slabs and walls) or 1.5 in (columns), exposed to weather or earth 1.5 in (#5 and smaller)
+  or 2 in. A column's is to its ties.
+- **Laps:** class B tension laps, 1.3 ld (A23.3 12.15; ACI 318 25.5.2), rounded up to 25 mm (CSA) or
+  an inch (ACI): 15M 600 mm, 20M 750, 25M 1200 at 25 MPa; a wall's horizontals and a slab's top mat
+  are top bars (k1 1.3: 800 mm for 15M). A column's verticals lap in compression: 0.073 fy db, at
+  least 300 mm (A23.3 12.16), 25M 750 mm.
+- **Hooks:** 90° hooks 12 bars out (a dowel's foot), ties' 135° hooks 6 bars out (at least 75 mm);
+  bend diameters for drawing.
+
+### The bars in each pour (`src/rebar-design.js`)
+
+- **Strip footing:** its bars along the bottom (2-15M by default) spread across its width between
+  the side covers, on the cross bars where it has some (none by default; across its width less the
+  covers, `cross bars apart` along it), lapped at stock lengths; at every bend an L corner bar laps
+  each line a lap each way; a loop's bars close at its corners. Bars along the top where set. The
+  bars stand on 75 mm concrete blocks every metre along each line.
+- **Pad:** a bottom mat each way at its spacing (15M at 0.3 m), the bars along the longer side the
+  lower layer, the first and last at the cover; a top mat where set; blocks every metre both ways.
+- **Wall:** one curtain down the middle, or two at the faces' covers (two by default over 210 mm,
+  10 in by ACI); verticals at their spacing along each curtain from the bottom (75 mm up on the
+  ground, or on the footing's top lapping its dowels) to the top less the cover; horizontals outside
+  them, the bottom and top at the covers, lapped at stock lengths, with L corner bars at the bends
+  and, in a two-curtain wall, a hairpin (a U) round each free end. **Dowels** into the footing it
+  stands on: an L by each vertical, its foot a 90° hook resting on the footing's bottom bars,
+  standing a lap up past the footing's top; the hook points across the footing, or where the
+  footing's too narrow for it, along it.
+- **Slab:** the bottom mat both ways (15M at 0.3 m), each line across the outline clipped to it
+  less the edge cover (bars split across an L's notch, a lapped joint where longer than stock), on
+  wire chairs every metre both ways; the top mat where set, on high chairs standing on the bottom
+  mat. On grade, the mat at mid-depth unless the top's set.
+- **Column:** its verticals inside the ties: a rectangular cage's four corners, then the rest in
+  pairs on opposite faces, to the faces where they're farthest apart; a round cage's evenly round
+  it. They run from the bottom (or the pad's top, lapping its dowels) to a compression lap above the
+  top for the next lift (or to the top less the cover). **Ties** the first half a spacing up, then at
+  the spacing (by default the most allowed: the least of 16 bars, 48 ties and the least side, A23.3
+  7.6.5.2 and ACI 318 25.7.2.1, to 25 mm or an inch under), their 135° hooks at a corner;
+  **crossties** where a bar between corners would be next to an unheld one or more than 150 mm (6
+  in) clear of a held one (A23.3 7.6.5.5; ACI 318 25.7.2.3): 12-25M in a 600 mm column has one each
+  way at every tie, 8-25M in a 400 one none. A round one's **hoops** (lapped, hooked) or a
+  **spiral** at 75 mm clear (85 mm pitch for 10M), with 1.5 extra turns at each end. **Dowels** from
+  a pad under it: an L by each vertical, hooked on the pad's mat, a compression lap up past its top.
+
+Every bar's centreline is worked out once and used three times: drawn at its real diameter (at
+least 6 mm; over 4000 bars in a pour each is drawn with three sides, the mats reading as hatched
+sheets), counted in the bar list, and checked for cover and spacing.
+
+### The bar list
+
+A row a **mark**: every bar of one size, shape and set of legs (to 5 mm) in the pour, marked with
+its label and a number in turn (F1-1, W1-2, S1-1, C1-3), the largest bars first. Its **count**, its
+**length** out to out as a detailer's list gives it (its legs, the hooks' extensions in them, no
+deductions for the bends) in metres and feet and inches, its **shape** (straight, L, U, tie,
+crosstie, hoop, spiral) and its **legs** (A to D, a spiral's pitch and turns), its **mass** (count ×
+length × kg a metre) and **where** the bars go. Then the count, metres and mass of each size, and
+the mass in all in kg and lb. **Copy as CSV** puts it on the clipboard to paste into a spreadsheet
+or an order; **Download CSV** saves `<label>-bar-list.csv`, with the header
+`Mark,Size,Count,Length (m),Length (ft-in),Shape,Code,A,B,C,D,Mass (kg),Where` and the totals at the
+foot. The **Code** column is the shape's bending figure in the RSIC (CSA) or ACI SP-66 schedules:
+left blank until they're read off the manuals (see To check).
+
+### The checks
+
+Each with its CSA or ACI source, in the pour's **checks**:
+
+- **cover-low:** a cover set under the table's.
+- **spacing-tight:** clear spacing under the least (1.4 bars, 1.4 × the aggregate, 30 mm; ACI 1 in,
+  a bar, 4/3 × the aggregate; a column's verticals 1.5 in and 1.5 bars).
+- **spacing-wide:** slabs, footings and walls over three times their thickness or 500 mm (18 in).
+- **steel-low:** under the least: slabs and footings 0.2 % each way (ACI 0.18 %), a strip's bars
+  along it 0.2 % of its section; walls 0.15 % vertical and 0.2 % horizontal (ACI 0.12 and 0.20 %
+  for #5 and smaller, 0.15 and 0.25 % larger); columns 1 % (a stop).
+- **steel-high:** a column over 8 % (a stop), or over 4 % with its bars lapped (a note).
+- **curtains:** one curtain in a wall over 210 mm (10 in); **wall-fit:** two curtains, their covers
+  and bars that don't fit the thickness (a stop).
+- **dowel-hook:** a wall's dowels' hooks (A23.3 12.5, confined: 100 db / √f'c × 0.7) needing more
+  than the footing gives (its depth less its cover and bottom bars), with the depth or size that
+  would do; **dowel-compression:** a column's dowels not developed in compression in its pad (0.24
+  fy db / √f'c, A23.3 12.3).
+- **column-bars:** fewer than 4 bars (6 round); **tie-size:** ties under 10M (#3), or 15M (#4) round
+  35M (#11) and larger, or under 30 % of the bar; **tie-spacing:** ties farther apart than the most;
+  **spiral-pitch:** a clear pitch outside 25 to 75 mm (1 to 3 in).
+- **lap-room:** a leg shorter than the lap its corner bars need: bend the bars round there instead.
+- **no-bars:** a pour with none: plain concrete, the engineer's call.
+
+## Claude (`add_concrete`)
+
+Claude places pours as the tools do, through the MCP server's `add_concrete` (`worker/drive/mcp.js`):
+
+- `element`: `strip-footing` or `wall` along `points` (2 to 50, `loop: true` to close it), `slab`
+  round `points` (3 to 50, no edges crossing), `pad-footing` or `column` at `east`, `north` and
+  `heading`. Their sizes (`width`, `length`, `depth`, `thickness`, `height`, `diameter`, `section`),
+  level (`bottom`; a slab's `soffit` or `soffit_height`), `on` (the `get_project` index of the
+  footing a wall or column stands on, with the project's `version`), forms (`forms`, `tie`, `stud`,
+  `waler`; a slab's `support`, `beams`, `reshores`, `buggies`), the pour (`rate`, `temp`, `cement`,
+  `placement`), the concrete (`fc`, `exposure`, `code`) and `bars`, by element:
+  - strip footing `{ size, count, top_count, cross: { size, spacing } }`;
+  - pad `{ size, spacing, top_spacing }`;
+  - wall `{ vertical: { size, spacing }, horizontal: { size, spacing }, curtains, dowels }`;
+  - slab `{ bottom: { size, spacing }, top: { size, spacing } }`;
+  - column `{ size, count, ties: { size, spacing, type }, lap_above }`.
+- Anything that doesn't go with the element is refused, naming what does; a size in the other
+  code's system is refused (`15M` with `code: 'aci'`), as are forms that don't suit (a tube on a
+  square column), a wall whose path isn't within the footing it's `on`, and a stale `version`.
+- Stored as the editor saves it, labelled in turn by kind. The reply says what was placed and its
+  level, the concrete to order (m³ and yd³), the form contact, the forms or shoring on level ground
+  (a slab's shores from flat ground at its level), the rebar by size, any stops and warnings with
+  their sources, the planning-aid words, and that the bar list is in the editor.
+- `get_project` lists each pour's `element`, `label`, `size`, `volume` (m³, neat), `forms` (a slab's
+  support), `stage`, `rebar_kg`, `code` (where it's `aci`), its `id` (where something stands on it),
+  its `points` on the site, and `on` (its footing's index). `view_site` draws each light grey:
+  strips and walls by their outline, pads and square columns as boxes, round columns as circles,
+  slabs by their outline, numbered with their index and label.
+
 ## The rules
 
 | Where | Rule | Source |
@@ -298,6 +462,25 @@ outline, as a footing's side boards, no deck or shores.
 | Fibre tubes | 6-48 in; check over 3.6 m tall or 1.2 m across | makers' data (verify) |
 | Column braces | two at right angles, four over 4.5 m | ACI 347R-14 4.3; tool default |
 | Slender columns | a note over 10 times the least side tall | tool default |
+| Bars | 10M to 55M, #3 to #18: diameters, areas, kg/m | CSA G30.18; ASTM A615 |
+| Soft conversions | 15M ↔ #5 and the rest above | tool default (the usual) |
+| Stock lengths | 12 m; 40 ft | tool default |
+| Cover | footings 75 mm all round; slabs and walls N 20, F/S 40, C 60; columns N 30, F/S 40, C 60; at least the bar (1.5 F/S, 2 C) | CSA A23.1-19 Table 17 (verify); ACI 318-19 Table 20.5.1.3.1 |
+| Tension laps | class B, 1.3 ld, ld 0.45 k1 k2 k3 k4 fy / √f'c db (√f'c to 8 MPa); ACI fy ψt db / ( 25 or 20 √f'c ) | CSA A23.3-19 12.2.3, 12.15; ACI 318-19 25.4.2.3, 25.5.2 |
+| Compression laps | 0.073 fy db, 300 mm; ACI 0.0005 fy db, 12 in | CSA A23.3-19 12.16; ACI 318-19 25.5.5 |
+| Hooked dowels | 100 db / √f'c × fy / 400, × 0.7 confined, 8 db and 150 mm | CSA A23.3-19 12.5; ACI 318-19 25.4.3 (318-14's form, verify) |
+| Compression development | 0.24 fy db / √f'c, 0.044 fy db | CSA A23.3-19 12.3; ACI 318-19 25.4.9 |
+| Clear spacing, least | 1.4 db, 1.4 × aggregate, 30 mm; ACI 1 in, db, 4/3 × aggregate (columns 1.5 in, 1.5 db) | CSA A23.1-19 6.6.5.2; ACI 318-19 25.2 |
+| Spacing, most | 3 h or 500 mm; ACI 18 in | CSA A23.3-19 7.4.1.2, 14.1.8 (verify); ACI 318-19 7.7.2.3, 11.7.2.1 |
+| Least steel | slabs and footings 0.002 (ACI 0.0018); walls 0.0015 vertical, 0.002 horizontal (ACI 0.0012 / 0.0020, 0.0015 / 0.0025 over #5); columns 1 % | CSA A23.3-19 7.8.1, 14.1.8, 10.9 (verify); ACI 318-19 7.6.1, 11.6.1, 10.6.1 |
+| Most column steel | 8 %, 4 % lapped (a note) | CSA A23.3-19 10.9; ACI 318-19 10.6.1 |
+| Two curtains | walls over 210 mm (10 in) | CSA A23.3-19 14.1.8 (verify); ACI 318-19 11.7.2.3 |
+| Column bars | 4 at least, 6 round | CSA A23.3-19 10.9; ACI 318-19 10.7.3.1 |
+| Ties | 10M (#3), 15M (#4) for 35M (#11) and up, 30 % of the bar; 16 db, 48 tie db, least side; crossties within 150 mm (6 in) | CSA A23.3-19 7.6.5; ACI 318-19 25.7.2 |
+| Spirals | clear pitch 25-75 mm (1-3 in); 1.5 extra turns at each end | CSA A23.3-19 7.6.4; ACI 318-19 25.7.3 |
+| Circular ties | lapped 150 mm (6 in), hooked | ACI 318-19 25.7.2.4 (CSA the same, verify) |
+| Chairs | about 1 m apart both ways; footings on concrete blocks | tool default after CRSI Placing Reinforcing Bars |
+| Hatched sheets | over 4000 bars in a pour | tool default |
 
 ### WorkSafeBC and CSA
 
@@ -309,8 +492,13 @@ outline, as a footing's side boards, no deck or shores.
   forms, their loads and pressure.
 - **CSA A23.1** (concrete materials and methods): exposure classes (Table 1), the least strength
   for each (Table 2), cover (Table 17).
+- **CSA A23.3** (design of concrete structures): development, laps and hooks (clause 12), least
+  steel (7.8, 10.9, 14.1.8), ties and spirals (7.6). **CSA G30.18**: the bars. The RSIC Manual of
+  Standard Practice (Canada): detailing and bar lists.
 - **US equivalents:** ACI 347R (formwork, its pressure formulas used here), ACI SP-4 (Formwork for
-  Concrete), APA V345 (Plyform), the NDS Supplement (lumber), ACI 318 (cover and bars, later).
+  Concrete), APA V345 (Plyform), the NDS Supplement (lumber), ACI 318-19 (cover, development, laps,
+  hooks, least steel, ties), ASTM A615 (# bars), ACI SP-66 / ACI 315 (detailing) and the CRSI Manual
+  of Standard Practice (placing, chairs).
 
 ### To check
 
@@ -329,14 +517,14 @@ Figures used as the plan gave them, to be checked against the source's own table
   100 kPa; the fibre tubes' sizes and pour rate limits.
 - CSA S269.1's construction loads (ACI 347's are used), ACI 318-19 8.2.4's drop panel size (and
   A23.3 13.2.5), WorkSafeBC Part 11's fall protection height and Part 20's mudsill clauses.
-- Rebar figures (`src/rebar-sizes.js`, used from Section 3): CSA A23.1 Table 16's hook and bend
-  figures and Table 17's cover; ACI 318-19's hooked development (318-14's form is used).
-
-## Coming next
-
-The bars in every pour (mats, dowels, ties and stirrups) with cover checks and a bar list with
-mass; and Claude's `add_concrete`. The saved format below takes their keys without changing what's
-saved now.
+- Rebar figures (`src/rebar-sizes.js`): CSA A23.1 Table 16's hook and bend figures and Table 17's
+  cover; ACI 318-19's hooked development (318-14's form is used).
+- The bar list's shape codes (`SHAPE_CODES` in `src/rebar-design.js`): every one is blank until
+  it's read off the RSIC Manual of Standard Practice's and ACI SP-66's bar bending figures.
+- CSA A23.3-19 14.1.8's two-curtain thickness (210 mm) and its least wall steel, 7.4.1.2's most
+  spacing and 7.8.1's least slab steel; the circular ties' 150 mm overlap in CSA's terms.
+- The column dowels' hook direction (out from the column here) and the wall dowels' (across the
+  footing, or along a narrow one): the engineer's drawings say which.
 
 ## For developers
 
@@ -372,7 +560,7 @@ saved now.
   column under it is placed, moved or taken away; its reshores are a mesh group of their own,
   `reshores`, shown once it's stripped, and its content has `userData.falsework` (`{ shores, frames,
   legs, reshores, grid, load }`). `window.twin.concrete` has
-  `designOf( entry )` (`{ shape, levels, plan, order, flags, footing }`), `fit`, `byId`, `isPour` and
+  `designOf( entry )` (`{ shape, levels, plan, order, flags, footing, rebar }`), `fit`, `byId`, `isPour` and
   `formsShown`. Each pour's content has `userData.forms` (`{ system, counts, quantities, spacing,
   pressure }`) and its meshes are named `forms` and `concrete`.
 - **Saved** as any kind is: its points always (or a pad's shape), every other key only where it
@@ -382,5 +570,29 @@ saved now.
   (`[ u, v, width, length, depth ]`); a square or round column's length isn't saved (it's its width),
   nor a round one's `tube`. `SAVED` and `SAVED_2` in `scripts/test-concrete.mjs` pin the format byte
   for byte; `scripts/test-concrete-saved.json` is their copy the UI suite places in a page.
-- **Tests:** `npm run test:concrete` and `npm run test:rebar` (Node), `npm run test:concrete-ui`
-  (Playwright, `TEST_VITE_PORT`, `TEST_SCREENSHOTS=<folder>` for pictures).
+- **Rebar:** `src/rebar-design.js` (pure): `pourRebar( kind, params, shape, levels, { on } )` gives
+  `{ bars: [ { mark, size, shape, legs, length, count, where, wheres, runs } ], chairs, covers, laps,
+  topLaps, compression, mass, total, count, sheet, code, flags }`, each bar's `runs` its centrelines
+  in the drawing's frame (x = u, y up from the pour's bottom, z = -v) and each chair `[ x, y0, z, y1
+  ]`; `on` is the footing it stands on (`{ params }`). `rebarFlags`, `barList( plan, label )`,
+  `barTotals`, `projectBarList`, `barListCsv`, `lengthText`, `feetInches`, `curtainsOf`,
+  `tieSpacingMost`, `spiralPitch`, `cageBars`, `heldBars`, `clipLine`, `stockPieces`, `spread`,
+  `SHAPE_CODES`. The bars' keys in each kind's params (`longSize`, `longCount`, `crossSize`,
+  `crossAt`, `topCount`, `matSize`, `matAt`, `topMatAt`; `vertSize`, `vertAt`, `horizSize`,
+  `horizAt`, `curtains`, `dowels`; `botSize`, `botAt`, `topSize`, `topAt`; `barCount`, `barSize`,
+  `tieSize`, `tieAt`, `tieType`, `lapAbove`) save only where set, so `SAVED` and `SAVED_2` still
+  round-trip; their default sizes are the code's (`softConvert`). Drawn by `src/rebar-runs.js`
+  (`buildRebar`, with `concrete-models.js`'s `bar` and `chair` and `FORM_PAINT.rebar`) in a mesh
+  group named `rebar`, its content's `userData.rebar` `{ marks, count, total, chairs, sheet }`.
+  The card is `src/bar-list-card.js` (`setUpBarListCard`), styled in `src/concrete.css`.
+  `window.twin.concrete` adds `barCard` (its `open`, `refresh`, `csv`) and `barsShown`, and
+  `designOf( entry )` adds `rebar`.
+- **Claude:** `worker/drive/mcp.js`'s `add_concrete` (`addConcrete`, `pourBars`, `pourSaid`) and
+  `get_project`'s and `view_site`'s pours (`pourOut`, `pourShapeOn`), using the same pure modules;
+  the Worker bundle has no three.js.
+- **Tests:** `npm run test:concrete` and `npm run test:rebar` (Node: the bars where they go, every
+  bar inside the concrete with its cover, the bar list and its CSV, the checks), `npm run
+  test:concrete-ui` (Playwright, `TEST_VITE_PORT`, `TEST_SCREENSHOTS=<folder>` for pictures: the
+  bars drawn where planned, the stages and the Rebar row, the bar list card and its CSV, switching
+  to ACI, the checks in the P panel) and `npm run test:build-mcp` (`add_concrete`, `get_project`'s
+  pours and `view_site`).

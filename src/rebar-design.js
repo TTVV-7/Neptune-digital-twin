@@ -203,7 +203,7 @@ function pointOn( legs, s ) {
 // height y: each leg's bars from end to end (less `end` at a free end), lapped at stock, and an L
 // corner bar lapping each way at every bend, lifted `lift` off them. Returns the bends' corner bars'
 // legs, for the lap-room check.
-function barsAlong( ctx, line, loop, { size, y, end, lap, where, flip = false, lift, corners = true } ) {
+function barsAlong( ctx, line, loop, { size, y, end, lap, where, flip = false, lift } ) {
 
 	const legs = legsOf( line, loop ).filter( leg => leg.length >= SHORTEST_LEG );
 	legs.forEach( ( leg, i ) => {
@@ -222,7 +222,6 @@ function barsAlong( ctx, line, loop, { size, y, end, lap, where, flip = false, l
 		}
 
 	} );
-	if ( ! corners ) return;
 	// Corner bars at the bends: an L, a lap along each leg from the bend, on the bars.
 	const n = legs.length;
 	for ( let i = loop ? 0 : 1; i < n; i ++ ) {

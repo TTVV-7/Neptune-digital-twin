@@ -120,7 +120,12 @@ sitemap): the editor (`/build/app/`), the account page and the legal pages.
   job-built ply with clamps up them, steel forms or a fibre tube, standing on a pad footing they're
   dropped on. The P panel gives the concrete to order, form area, members, shores and checks with
   their sources; **View → show** picks a stage (bars, formed, poured, stripped) and the Show panel's
-  **Formwork** row hides every pour's forms. See [concrete.md](concrete.md).
+  **Formwork** row hides every pour's forms. Every pour has its bars at real size and spacing (a
+  footing's bars along it or its mats, a wall's curtains with dowels into its footing, a slab's mats
+  on chairs, a column's cage with ties, hoops or a spiral), in CSA metric bars or ACI # bars, with
+  laps, covers and detailing checks in the P panel's **Rebar** section, a bar list (marks, counts,
+  lengths, shapes, mass by size) in a card with Copy and Download as CSV, for the pour or every
+  pour, and a **Rebar** row in the Show panel. See [concrete.md](concrete.md).
 
 
 A project with no Google 3D map at all, for a site with no address yet, a yard plan, a training
@@ -779,8 +784,13 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
   or linear), `sheet-piles` on a waler frame or a `hydraulic` brace (`sheeting` plywood, finform or
   none), the reply giving the shoring on level ground and anything that stops it;
   [earthworks.md](earthworks.md#manholes), [shoring.md](shoring.md#manhole-pits); `get_project` says
-  each manhole's `pit`, with `rail_posts` and `sheeting` where they apply) and markups
-  (`add_markup`: dimensions, arrows and notes), move and remove things (not those locked in the
+  each manhole's `pit`, with `rail_posts` and `sheeting` where they apply), concrete pours
+  (`add_concrete`: a `strip-footing`, `pad-footing`, `wall`, `slab` or `column` with its forms,
+  shoring and `bars`, a wall or column `on` a footing's index, the reply giving the concrete to
+  order, form contact, the forms on level ground, the rebar by size and the checks;
+  [concrete.md](concrete.md#claude-add_concrete); `get_project` gives each pour's `element`,
+  `label`, `size`, `volume`, `forms`, `stage`, `rebar_kg`, `points` and `on`, and `view_site` draws
+  it light grey) and markups (`add_markup`: dimensions, arrows and notes), move and remove things (not those locked in the
   editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour. The
   dashboard's **Build with Claude** box shows the address and disconnects every connected app.
 - **Claude looks at the site (`view_site`, `worker/drive/site-view.js`):** so Claude doesn't lay a
