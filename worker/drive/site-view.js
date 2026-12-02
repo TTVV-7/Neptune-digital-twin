@@ -521,6 +521,8 @@ function drawSitePoint( image, toPixel ) {
 //   { type: 'line', points: [ [ east, north ], ... ], colour, arrow? (a head at the first), dashed?
 //     (a section line: 12 px dashes, 5 px gaps, no ticks at its ends), label }
 //   { type: 'spot', east, north, colour, label }
+//   { type: 'drawing', lines: [ { points: [ [ east, north ], ... ], colour } ], east, north, colour,
+//     label } (a CAD underlay's linework: plain lines in their layers' colours, labelled at east, north)
 // label: words put at its middle (or for an arrow, where its words go) where they don't cover
 // another's; area: true for an area (flatten, laydown), drawn under the rest and labelled after.
 function drawShape( image, shape, toPixel, metresPerPixel, labels ) {
@@ -611,6 +613,21 @@ function drawShape( image, shape, toPixel, metresPerPixel, labels ) {
 		}
 
 		at = shape.arrow ? points.at( - 1 ) : [ ( a[ 0 ] + points.at( - 1 )[ 0 ] ) / 2, ( a[ 1 ] + points.at( - 1 )[ 1 ] ) / 2 ];
+
+	} else if ( shape.type === 'drawing' ) {
+
+		let any = false;
+		for ( const { points: list, colour } of shape.lines ) {
+
+			const points = list.map( ( [ e, n ] ) => toPixel( e, n ) );
+			if ( ! inView( points ) ) continue;
+			any = true;
+			for ( let k = 1; k < points.length; k ++ ) line( image, points[ k - 1 ], points[ k ], colour );
+
+		}
+
+		if ( ! any ) return false;
+		at = toPixel( shape.east, shape.north );
 
 	} else {
 
