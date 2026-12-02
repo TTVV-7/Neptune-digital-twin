@@ -749,7 +749,7 @@ behind, and object snaps for every point a markup or the Measure tool picks.
 
   | Marker | AutoCAD's name | What |
   | --- | --- | --- |
-  | □ | Endpoint | A corner of an item's box (its top), a laydown or flatten area, a pit's top of cut; a point of an outline drawn by its points, a trench's path, a markup |
+  | □ | Endpoint | A corner of an item's box (its top), a laydown or flatten area, a pit's top of cut or its floor (at the floor's level, "Endpoint: Pit floor"); a point of an outline drawn by its points, a trench's path, a markup |
   | ✕ | Intersection | Where two sides or lines cross |
   | ○ | Centre | The middle of an item, a pit, an area, a stockpile |
   | △ | Midpoint | The middle of a side or a segment |
@@ -758,8 +758,9 @@ behind, and object snaps for every point a markup or the Measure tool picks.
   | + | Grid | In plan view, with grid snap on: the plan grid's fine step |
 
 - **Turning them on and off:** **F3** turns object snaps on and off (AutoCAD's OSNAP key), **F9** grid
-  snap in plan view (its SNAP key; out of plan view there's no grid to snap to). Neither does
-  anything while typing. Both are also the magnet button over **Plan O** (yellow while snaps are
+  snap in plan view (its SNAP key; out of plan view there's no grid to snap to). On a Mac or a
+  laptop whose F keys are media keys unless **Fn** is held, **N** and **Shift+N** do the same (in
+  the editor). None does anything while typing. Both are also the magnet button over **Plan O** (yellow while snaps are
   on), with a menu of the kinds to tick each on or off. They're remembered in this browser
   (`localStorage` `twin.snaps`, `twin.snaps.grid`, `twin.snaps.off`). Holding **Ctrl** (**Cmd** on a
   Mac) while clicking ignores snaps for that click; **Shift** still squares a dimension's second
@@ -880,8 +881,10 @@ locked and coloured together.
   its author left it (a layer off is off for everyone who opens it).
 - **Claude (MCP):** `get_project` lists `layers` (name, colour, `shown: false`, `locked`,
   `current`) and each item's `layer` by name; `move_item` and `remove_items` refuse what's on a
-  locked layer, or of a kind locked in the Show panel ("Item 0 (Container) is on the locked layer
-  Existing services; unlock it in the editor's Show panel first. Nothing was changed.").
+  locked layer, or in a row locked in the Show panel, by kind or by library category, worked out as
+  the editor does (`cad-layers.js` `showRowOf`, from the catalogue): "Item 0 (Container) is on the
+  locked layer Existing services; unlock it in the editor's Show panel first. Nothing was changed.",
+  "Item 0 (Container) is in Containers, locked in the Show panel; ...".
 - **Tests:** `npm run test:cad-layers` (Node: saved without defaults and the same after loading; no
   extra for none; off and locked by layer or kind; an unknown id is no layer; removing frees its
   items; colour by layer) and `npm run test:cad-layers-ui` (+ Layer renamed and current; two
@@ -924,12 +927,22 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   view's), scale bar, north arrow, markups and dimensions (ticks or arrows, the figure along the line,
   white ones black on paper), section lines (chain line, heavy ends, arrows and letters), and the
   outlines of what's placed (a pit's top of the cut and its floor dashed, a trench's or a row's line,
-  everything else its footprint; kinds named) are vectors in their layer's colour. Under them, the
-  plan view is rendered as a picture at 200 dpi, camera straight down and orthographic to exactly
-  the viewport's ground, tiled when it's bigger than the graphics card draws at once (markups and
-  section lines are left out of the picture: they're the vectors). Each section is its drawing
-  (`sectionSvg`) at the sheet's scale, or the next that fits its room ("SCALE 1:500" under it,
-  "NOT TO SCALE" if even 1:1000 doesn't), as a 300 dpi picture with "SECTION A-A" in words under it.
+  everything else its footprint, a shaped pit's every loop; kinds named) are vectors in their
+  layer's colour. Under them, the plan view is a picture (raster: the pits' walls, walers and
+  what's placed as the 3D view draws them, so not measurable as lines), rendered at 200 dpi, camera
+  straight down and orthographic to exactly the viewport's ground, tiled when it's bigger than the
+  graphics card draws at once (markups and section lines are left out of the picture: they're the
+  vectors). A sheet whose picture would be over 16 million pixels at 200 dpi (A1 or Arch D) is drawn
+  at less, as iPad and iPhone Safari give a blank canvas past about 16.7 million; the status line
+  says the dpi it came out at. Each section is its drawing (`sectionSvg`) at the sheet's scale, or
+  the next that fits its room (1:250 between 1:200 and 1:500; "SCALE 1:500" under it, "NOT TO
+  SCALE" if even 1:1000 doesn't): its lines and words are the PDF's own (vectors at their size, so
+  they measure and select in a PDF viewer), over a 300 dpi picture of its fills (the soil's hatching,
+  walls, walers, pipes), with "SECTION A-A" in words under it. On a sheet its words are kept apart
+  (moved up or down, or along their dimension line; a note with nowhere to go left out), and at
+  1:500 and smaller the secondary figures go: the spoil setback, adjacent-load line, and the
+  tiebacks' no-dig, free and bond lengths, angle and cover (the section card has them). A point that
+  isn't a number is never written into the PDF.
   What's hidden (a layer off, Before) isn't on the sheet. `pdf-lib` (MIT) is fetched only when
   someone exports.
 - **Why not the browser's print:** its scale depends on the browser's margins and "fit to page", so

@@ -2,7 +2,9 @@
 // left corner) written as one PDF, a page each, with pdf-lib. The pdf-lib module is handed in rather
 // than imported, so the editor fetches it only when someone exports (print-view.js's dynamic
 // import) and Node tests pass the real one. Lines and text are vectors at their exact size, so a
-// sheet at 1:100 measures true; text is Helvetica, one of a PDF's standard fonts (nothing embedded).
+// sheet at 1:100 measures true: the frame, title block, grid, markups, dimensions, outlines of what's
+// placed and the sections' lines and words; the plan view under them, and the sections' fills, are
+// pictures (raster). Text is Helvetica, one of a PDF's standard fonts (nothing embedded).
 
 // A PDF point is 1/72 in.
 export const PT_PER_MM = 72 / 25.4;
@@ -56,7 +58,9 @@ export async function sheetPdf( pages, lib, info = {} ) {
 // A line: its points joined, closed and filled if it says so, at its width and dash (mm).
 function drawLine( page, lib, line ) {
 
-	if ( ! line.points || line.points.length < 2 ) return;
+	// A point that isn't a number would be written as NaN, which breaks the page: left out.
+	const points = ( line.points ?? [] ).filter( p => Number.isFinite( p?.[ 0 ] ) && Number.isFinite( p?.[ 1 ] ) );
+	if ( points.length < 2 ) return;
 	const ops = [ lib.pushGraphicsState(), lib.setLineWidth( pt( line.width ?? 0.25 ) ), lib.setLineJoin( lib.LineJoinStyle.Round ), lib.setLineCap( lib.LineCapStyle.Butt ) ];
 	const stroke = colourOf( lib, line.colour );
 	ops.push( lib.setStrokingRgbColor( stroke.red, stroke.green, stroke.blue ) );
@@ -68,7 +72,7 @@ function drawLine( page, lib, line ) {
 
 	}
 
-	line.points.forEach( ( [ x, y ], i ) => ops.push( i ? lib.lineTo( pt( x ), pt( y ) ) : lib.moveTo( pt( x ), pt( y ) ) ) );
+	points.forEach( ( [ x, y ], i ) => ops.push( i ? lib.lineTo( pt( x ), pt( y ) ) : lib.moveTo( pt( x ), pt( y ) ) ) );
 	if ( line.closed ) ops.push( lib.closePath() );
 	ops.push( line.fill ? lib.fillAndStroke() : lib.stroke(), lib.popGraphicsState() );
 	page.pushOperators( ...ops );
@@ -90,6 +94,7 @@ function drawText( page, lib, fonts, label ) {
 
 	}
 
+	if ( ! Number.isFinite( label.x ) || ! Number.isFinite( label.y ) ) return;
 	const width = font.widthOfTextAtSize( words, size );
 	const shift = label.align === 'center' ? width / 2 : label.align === 'right' ? width : 0;
 	const a = ( label.angle ?? 0 ) * Math.PI / 180;
@@ -101,11 +106,12 @@ function drawText( page, lib, fonts, label ) {
 }
 
 // Text in what Helvetica (WinAnsi) can write: the few characters a drawing uses that it can't are
-// spelled out (the minus sign as a hyphen, primes as quotes), anything else dropped.
+// spelled out (the minus sign as a hyphen, primes as quotes, ≥ as >=, the water level's ▽ as WL),
+// anything else dropped.
 function standard( text ) {
 
 	return text
-		.replace( /[−–—]/g, '-' ).replace( /[′’]/g, '\'' ).replace( /[″“”]/g, '"' )
+		.replace( /[−–—]/g, '-' ).replace( /[′’]/g, '\'' ).replace( /[″“”]/g, '"' ).replace( /≥/g, '>=' ).replace( /≤/g, '<=' ).replace( /▽/g, 'WL' )
 		.replace( /[^\x20-\x7e -ÿ€…•°±×÷]/g, '' );
 
 }

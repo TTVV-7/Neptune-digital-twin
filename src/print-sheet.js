@@ -26,6 +26,9 @@ export const PAPERS = {
 	'Tabloid': { width: 431.8, height: 279.4, binding: false },
 };
 export const SCALES = [ 50, 100, 200, 500, 1000 ];
+// A section beside the plan can also come down to 1:250 (a metric scale), before 1:500, where its
+// figures are thinned out.
+export const SECTION_SCALES = [ 50, 100, 200, 250, 500, 1000 ];
 // Margins (mm): ISO 5457's, and the small sheets' left edge as their others (tool default).
 const MARGIN = 10;
 const BINDING = 20;
@@ -258,12 +261,15 @@ export function drawingOnSheet( sheet, drawing, layout = sheetLayout( sheet ) ) 
 	const lines = [];
 	for ( const line of drawing.lines ?? [] ) {
 
-		const points = line.points.map( ( [ e, n ] ) => {
+		// A point that isn't a number (something drawn wrongly) is left out rather than written into
+		// the PDF, where it would break the page.
+		const points = line.points.filter( finitePoint ).map( ( [ e, n ] ) => {
 
 			const p = groundToSheet( sheet, e, n, layout );
 			return [ round( p.x ), round( p.y ) ];
 
 		} );
+		if ( points.length < 2 ) continue;
 		const inside = points.every( p => contains( v, p ) );
 		if ( inside ) {
 
@@ -303,6 +309,7 @@ export function drawingOnSheet( sheet, drawing, layout = sheetLayout( sheet ) ) 
 	const texts = [];
 	for ( const label of drawing.texts ?? [] ) {
 
+		if ( ! finitePoint( label.at ) ) continue;
 		const p = groundToSheet( sheet, label.at[ 0 ], label.at[ 1 ], layout );
 		if ( ! contains( v, [ p.x, p.y ] ) ) continue;
 		const { at, ...rest } = label;
@@ -381,7 +388,7 @@ export function sectionSlots( layout, count ) {
 export function fitSection( slot, sizeAt, fromScale = 100 ) {
 
 	const room = { w: slot.w - 8, h: slot.h - 14 };
-	const scales = SCALES.filter( scale => scale >= fromScale );
+	const scales = SECTION_SCALES.filter( scale => scale >= fromScale );
 	let scale = scales.find( s => {
 
 		const size = sizeAt( s );
@@ -389,7 +396,7 @@ export function fitSection( slot, sizeAt, fromScale = 100 ) {
 
 	} );
 	const fits = scale !== undefined;
-	scale ??= SCALES[ SCALES.length - 1 ];
+	scale ??= SECTION_SCALES[ SECTION_SCALES.length - 1 ];
 	let { width: w, height: h } = sizeAt( scale );
 	if ( ! fits ) {
 
@@ -490,6 +497,9 @@ export function clipSegment( a, b, r ) {
 
 }
 
+// A point ([ x, y, ... ]) whose x and y are numbers.
+export const finitePoint = p => Array.isArray( p ) && Number.isFinite( p[ 0 ] ) && Number.isFinite( p[ 1 ] );
+
 function contains( r, [ x, y ] ) {
 
 	return x >= r.x - 1e-6 && x <= r.x + r.w + 1e-6 && y >= r.y - 1e-6 && y <= r.y + r.h + 1e-6;
@@ -516,7 +526,9 @@ export function sheetSvg( page ) {
 	for ( const image of page.images ) if ( image.url ) parts.push( `<image href="${ image.url }" x="${ f( image.x ) }" y="${ y( image.y + image.h ) }" width="${ f( image.w ) }" height="${ f( image.h ) }" preserveAspectRatio="none"/>` );
 	for ( const line of page.lines ) {
 
-		const points = line.points.map( ( [ px, py ] ) => `${ f( px ) },${ y( py ) }` ).join( ' ' );
+		const kept = line.points.filter( finitePoint );
+		if ( kept.length < 2 ) continue;
+		const points = kept.map( ( [ px, py ] ) => `${ f( px ) },${ y( py ) }` ).join( ' ' );
 		const dash = line.dash ? ` stroke-dasharray="${ line.dash.join( ' ' ) }"` : '';
 		parts.push( `<${ line.closed ? 'polygon' : 'polyline' } points="${ points }" fill="${ line.fill ?? 'none' }" stroke="${ line.colour ?? '#000' }" stroke-width="${ f( line.width ?? 0.25 ) }" stroke-linejoin="round"${ dash }/>` );
 
@@ -524,6 +536,7 @@ export function sheetSvg( page ) {
 
 	for ( const label of page.texts ) {
 
+		if ( ! Number.isFinite( label.x ) || ! Number.isFinite( label.y ) ) continue;
 		const anchor = label.align === 'center' ? 'middle' : label.align === 'right' ? 'end' : 'start';
 		const turn = label.angle ? ` transform="rotate(${ f( - label.angle ) } ${ f( label.x ) } ${ y( label.y ) })"` : '';
 		const halo = label.halo ? ' stroke="#fff" stroke-width="0.8" paint-order="stroke"' : '';

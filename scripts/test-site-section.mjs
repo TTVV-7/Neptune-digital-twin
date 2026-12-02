@@ -274,3 +274,53 @@ test( 'nothing crossed: the ground lines, and no parts', () => {
 	assert.deepEqual( drawing.fills.map( f => f.kind ), [ 'soil' ] );
 
 } );
+
+// --- the drawing on paper (site-section-card.js sectionSvg) ----------------------------------------
+
+test( 'on a print sheet: at 1:500 the secondary figures go, no two words land on each other, and the lines and words come as vectors', async () => {
+
+	const { sectionSvg } = await import( '../src/site-section-card.js' );
+	// The owner's pit, tied back: 20 x 30 m, 8.5 m deep, cut across by a 60 m line.
+	const design = planExcavation( { width: 20, length: 30, depth: 8.5, support: 'sheet-piles', bracing: 'auto', outline: 'floor' } );
+	const pit = { name: 'Pit', design, frame: pitFrame( { east: 0, north: 0, heading: 0 } ), rim: 0 };
+	const drawing = siteSection( sectionLine( [ - 30, 0 ], [ 30, 0 ] ), { pits: [ pit ] } );
+	const ids = svg => [ ...svg.matchAll( /data-id="([^"]+)"/g ) ].map( m => m[ 1 ] );
+	const full = sectionSvg( drawing, { scale: 500 } );
+	assert.ok( ids( full.svg ).some( id => /^(spoil|adjacent|reach|free|bond|cover)-/.test( id ) ) );
+	// Tidy at 1:500: none of those; at 1:200 they stay.
+	const tidy = sectionSvg( drawing, { scale: 500, tidy: true } );
+	assert.ok( ! ids( tidy.svg ).some( id => /^(spoil|adjacent|reach|free|bond|angle|cover|nodig)-/.test( id ) ), ids( tidy.svg ).join( ' ' ) );
+	assert.ok( ids( tidy.svg ).includes( 'depth' ) );
+	assert.ok( ids( sectionSvg( drawing, { scale: 200, tidy: true } ).svg ).some( id => id.startsWith( 'spoil-' ) ) );
+	// Its words as vectors: none on another (by the same estimate of their widths the tidying uses),
+	// the level scale in the margin left of the frame.
+	const { texts, lines } = tidy.vectors;
+	assert.ok( texts.some( t => t.text === '8.50 m deep' ) );
+	const boxOf = t => {
+
+		const w = t.text.length * t.size * 0.5;
+		const r = t.angle * Math.PI / 180;
+		const x0 = t.align === 'center' ? - w / 2 : t.align === 'right' ? - w : 0;
+		const corners = [ [ x0, 0 ], [ x0 + w, 0 ], [ x0 + w, t.size * 0.7 ], [ x0, t.size * 0.7 ] ].map( ( [ u, v ] ) => [ t.x + u * Math.cos( r ) + v * Math.sin( r ), t.y - u * Math.sin( r ) + v * Math.cos( r ) - t.size * 0.35 ] );
+		return { x0: Math.min( ...corners.map( c => c[ 0 ] ) ), x1: Math.max( ...corners.map( c => c[ 0 ] ) ), y0: Math.min( ...corners.map( c => c[ 1 ] ) ), y1: Math.max( ...corners.map( c => c[ 1 ] ) ) };
+
+	};
+	const inside = texts.filter( t => t.size <= 2.5 && ! /^Levels:/.test( t.text ) && ! /^\d+\+\d+$/.test( t.text ) );
+	for ( let i = 0; i < inside.length; i ++ ) for ( let j = i + 1; j < inside.length; j ++ ) {
+
+		const [ a, b ] = [ boxOf( inside[ i ] ), boxOf( inside[ j ] ) ];
+		const overlap = Math.min( a.x1, b.x1 ) - Math.max( a.x0, b.x0 ) > 0.3 && Math.min( a.y1, b.y1 ) - Math.max( a.y0, b.y0 ) > 0.3;
+		assert.ok( ! overlap, `"${ inside[ i ].text }" on "${ inside[ j ].text }"` );
+
+	}
+
+	assert.ok( lines.length > 10 && lines.every( l => l.points.every( p => p.every( Number.isFinite ) ) ) );
+	// The fills alone: no words, no lines but the fills' own paths.
+	const fills = sectionSvg( drawing, { scale: 500, tidy: true, standalone: true, fillsOnly: true } );
+	assert.ok( ! /<text class="(xs-label|xs-dim-text|ss-level|ss-chainage)/.test( fills.svg ) );
+	assert.ok( ! /class="xs-line/.test( fills.svg ) );
+	assert.ok( /class="xs-fill/.test( fills.svg ) );
+	// Without tidy, the drawing is as it was: no vectors in its way.
+	assert.equal( sectionSvg( drawing, { scale: 200 } ).svg, sectionSvg( drawing, { scale: 200, fillsOnly: false } ).svg );
+
+} );

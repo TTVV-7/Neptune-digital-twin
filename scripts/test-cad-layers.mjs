@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BY_LAYER, DEFAULT_PRECISION, LAYER_COLOURS, NO_LAYER_COLOUR, addLayer, emptyLayers, itemLocked, itemShown, layerColour, layerCounts, normaliseLayers, removeLayer, saveLayers, setKindLocked, updateLayer } from '../src/cad-layers.js';
+import { BY_LAYER, OTHER_CATEGORY, YOUR_MODELS, rowCategories, showRowOf, DEFAULT_PRECISION, LAYER_COLOURS, NO_LAYER_COLOUR, addLayer, emptyLayers, itemLocked, itemShown, layerColour, layerCounts, normaliseLayers, removeLayer, saveLayers, setKindLocked, updateLayer } from '../src/cad-layers.js';
 
 const COLOURS = { red: '#ff453a', white: '#f4f7fa' };
 
@@ -126,5 +126,25 @@ test( 'names: tidied, never blank, and a name taken by another layer gets a numb
 	assert.equal( state.layers[ 1 ].name, 'Existing services 2' );
 	state = updateLayer( state, 'l2', { name: 'Temporary works' } );
 	assert.equal( state.layers[ 1 ].name, 'Temporary works' );
+
+} );
+
+test( 'the Show panel row an item is in: its kind\'s, or its library category\'s', () => {
+
+	const rows = rowCategories( [ { id: 'container-20', category: 'Containers' }, { id: 'barrier-jersey', category: 'Barriers & fencing' }, { id: 'tower-crane', kind: 'tower-crane', category: 'Cranes & lifts' } ] );
+	const itemOf = item => item.kind === 'row' ? item.params?.item ?? null : null;
+	assert.equal( showRowOf( { kind: 'excavation', params: {} }, rows, itemOf ), 'kind:excavation' );
+	assert.equal( showRowOf( { library: 'container-20' }, rows, itemOf ), 'category:Containers' );
+	// A library item placed as a kind goes with its category; a row of barriers with the barriers.
+	assert.equal( showRowOf( { kind: 'tower-crane', params: {} }, rows, itemOf ), 'category:Cranes & lifts' );
+	assert.equal( showRowOf( { kind: 'row', params: { item: 'barrier-jersey' } }, rows, itemOf ), 'category:Barriers & fencing' );
+	assert.equal( showRowOf( { kind: 'row', params: { item: '' } }, rows, itemOf ), 'kind:row' );
+	// A library id it doesn't know, and a model of your own.
+	assert.equal( showRowOf( { library: 'gone' }, rows, itemOf ), `category:${ OTHER_CATEGORY }` );
+	assert.equal( showRowOf( { model: 'mine.glb' }, rows, itemOf ), `category:${ YOUR_MODELS }` );
+	// Locked through that row, the item's locked.
+	const state = setKindLocked( emptyLayers(), 'category:Containers', true );
+	assert.equal( itemLocked( { library: 'container-20' }, state, item => showRowOf( item, rows, itemOf ) ), true );
+	assert.equal( itemLocked( { library: 'barrier-jersey' }, state, item => showRowOf( item, rows, itemOf ) ), false );
 
 } );

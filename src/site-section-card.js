@@ -50,9 +50,33 @@ const pathOf = ( points, close = false ) => points.map( ( [ x, y ], i ) => `${ i
 // Fills drawn with a pattern, by kind.
 const PATTERNS = { soil: 'ss-soil', dug: 'ss-dug', piled: 'ss-fill', concrete: 'ss-concrete', bedding: 'ss-bedding' };
 
+// On a print sheet (tidy), at 1:500 and smaller, these figures are left out: the spoil setback, the
+// adjacent-load line, the tiebacks' no-dig, free and bond lengths, angle and cover (the panel and the
+// section card have them); at that scale their 2.5 mm words land on each other and on the walls.
+const SECONDARY = /^(spoil|adjacent|reach|free|bond|angle|cover|nodig)-/;
+const SPARSE_SCALE = 500;
+// About how wide a character of Arial is, as a share of its size, for keeping words apart.
+const CHAR_WIDTH = 0.55;
+
+// How the section's lines are drawn on paper (as EXPORT_STYLE has them), for its vectors: width (mm),
+// colour and dash, by class.
+const LINE_STYLE = {
+	line: { width: 0.25 }, before: { width: 0.18 }, after: { width: 0.4 }, surface: { width: 0.4 }, ground: { width: 0.15 }, level: { width: 0.15 }, free: { width: 0.2 },
+	groundwater: { colour: '#0066cc' }, nodig: { colour: '#cc3300', dash: [ 1, 0.5 ] }, wedge: { colour: '#cc3300', dash: [ 0.6, 0.8 ] },
+};
+// Fills drawn without an outline.
+const UNOUTLINED = [ 'soil', 'dug', 'piled', 'cut', 'todo' ];
+
 // The section's drawing (site-section.js siteSection) at 1 : scale across and `exaggeration` times
-// that up, in millimetres on paper: { svg, width, height } (mm). label: the section's letter.
-export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A', standalone = false } = {} ) {
+// that up, in millimetres on paper: { svg, width, height, vectors } (mm). label: the section's
+// letter. tidy (a print sheet's): words that would land on others are moved clear (up or down, or
+// along their dimension line) or, for a note, left out, and at 1:500 and smaller the secondary
+// figures go. vectors: its lines and words as plain data, { lines: [ { points: [ [ x, y ] ], width,
+// colour, dash, closed } ], texts: [ { x, y, text, size, align, angle, bold } ] } in mm from its top
+// left (y down; a text's y its baseline, its angle degrees anticlockwise), for a PDF to draw them as
+// lines and text (print-view.js); fillsOnly leaves them out of the SVG, so it's the fills alone (the
+// picture under them). Neither has the title (SECTION A-A 1:200): the sheet titles it.
+export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A', standalone = false, tidy = false, fillsOnly = false } = {} ) {
 
 	const k = 1000 / scale;
 	const kv = k * exaggeration;
@@ -62,8 +86,14 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 	const x = s => MARGIN.left + ( s - from ) * k;
 	const y = level => MARGIN.top + ( top - level ) * kv;
 	const map = ( s, level ) => [ x( s ), y( level ) ];
+	const vectors = { lines: [], texts: [] };
+	const vline = ( points, style = {}, closed = false ) => vectors.lines.push( { points, width: style.width ?? 0.25, colour: style.colour ?? '#000000', ...style.dash ? { dash: style.dash } : {}, closed } );
+	// A text at its point: its baseline, from a middle (dominant-baseline) where it says so.
+	const vtext = ( tx, ty, text, size, anchor = 'start', { angle = 0, middle = false, bold = false } = {} ) => vectors.texts.push( { x: tx, y: middle ? ty + size * 0.35 : ty, text: String( text ), size, align: anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left', angle: - angle, ...bold ? { bold } : {} } );
 	const parts = [ `<svg xmlns="http://www.w3.org/2000/svg" class="site-section-svg" viewBox="0 0 ${ f( width ) } ${ f( height ) }" width="${ f( width ) }mm" height="${ f( height ) }mm" role="img" aria-label="${ escape( sectionName( { label } ) ) }" data-scale="${ scale }" data-exaggeration="${ exaggeration }">` ];
-	if ( standalone ) parts.push( `<style>${ EXPORT_STYLE }</style><rect width="100%" height="100%" fill="#fff"/>` );
+	if ( standalone ) parts.push( `<style>${ EXPORT_STYLE }${ fillsOnly ? 'path.xs-fill{stroke:none}' : '' }</style><rect width="100%" height="100%" fill="#fff"/>` );
+	// Drawn in the SVG too, unless it's the fills alone.
+	const drawn = svg => fillsOnly || parts.push( svg );
 	parts.push( '<defs>',
 		'<pattern id="ss-soil" patternUnits="userSpaceOnUse" width="3" height="3" patternTransform="rotate(45)"><rect width="3" height="3" class="ss-soil-ground"/><line x1="0" y1="0" x2="0" y2="3" class="ss-hatch"/></pattern>',
 		'<pattern id="ss-dug" patternUnits="userSpaceOnUse" width="2" height="2" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="2" class="ss-dug-hatch"/></pattern>',
@@ -72,14 +102,34 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 		'<pattern id="ss-bedding" patternUnits="userSpaceOnUse" width="1.2" height="1.2"><rect width="1.2" height="1.2" class="ss-bedding-ground"/><circle cx="0.6" cy="0.6" r="0.18" class="ss-dot"/></pattern>',
 		'</defs>' );
 
+	// Where words already are (tidy): boxes { x0, x1, y0, y1 } in mm, the levels' in the margin first.
+	const taken = [];
+	const textBox = ( tx, ty, words, size, anchor = 'middle', angle = 0 ) => {
+
+		const w = String( words ).length * size * CHAR_WIDTH;
+		const shift = anchor === 'start' ? 0 : anchor === 'end' ? - w : - w / 2;
+		const r = angle * Math.PI / 180;
+		const corners = [ [ shift, - size / 2 ], [ shift + w, - size / 2 ], [ shift + w, size / 2 ], [ shift, size / 2 ] ].map( ( [ u, v ] ) => [ tx + u * Math.cos( r ) - v * Math.sin( r ), ty + u * Math.sin( r ) + v * Math.cos( r ) ] );
+		const xs = corners.map( c => c[ 0 ] ), ys = corners.map( c => c[ 1 ] );
+		return { x0: Math.min( ...xs ), x1: Math.max( ...xs ), y0: Math.min( ...ys ), y1: Math.max( ...ys ) };
+
+	};
+	const clashes = box => taken.some( t => box.x0 < t.x1 && box.x1 > t.x0 && box.y0 < t.y1 && box.y1 > t.y0 );
+	const sparse = tidy && scale >= SPARSE_SCALE;
+	const kept = item => ! sparse || ! SECONDARY.test( item.id ?? '' );
+
 	// The level datums: a faint line across at each, its level in the margin.
 	const right = x( to );
 	parts.push( '<g class="ss-datums">' );
 	for ( const level of drawing.datums.levels ) {
 
 		const yy = y( level );
-		parts.push( `<path class="ss-grid${ level === 0 ? ' ss-zero' : '' }" d="M${ f( MARGIN.left ) } ${ f( yy ) }H${ f( right ) }"/>` );
-		parts.push( `<text class="ss-level" x="${ f( MARGIN.left - 1.5 ) }" y="${ f( yy ) }" text-anchor="end" dominant-baseline="middle" data-level="${ level }">${ level.toFixed( Number.isInteger( level ) ? 1 : 2 ) }</text>` );
+		const words = level.toFixed( Number.isInteger( level ) ? 1 : 2 );
+		taken.push( textBox( MARGIN.left - 1.5, yy, words, 2, 'end' ) );
+		drawn( `<path class="ss-grid${ level === 0 ? ' ss-zero' : '' }" d="M${ f( MARGIN.left ) } ${ f( yy ) }H${ f( right ) }"/>` );
+		drawn( `<text class="ss-level" x="${ f( MARGIN.left - 1.5 ) }" y="${ f( yy ) }" text-anchor="end" dominant-baseline="middle" data-level="${ level }">${ words }</text>` );
+		vline( [ [ MARGIN.left, yy ], [ right, yy ] ], level === 0 ? { width: 0.15, dash: [ 3, 0.6, 0.4, 0.6 ] } : { width: 0.1, colour: '#dddddd' } );
+		vtext( MARGIN.left - 1.5, yy, words, 2, 'end', { middle: true } );
 
 	}
 
@@ -90,38 +140,98 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 		const pattern = PATTERNS[ fill.kind ];
 		const data = [ fill.member ? ` data-member="${ fill.member }"` : '', fill.cut ? ' data-cut=""' : '', fill.of ? ` data-of="${ escape( fill.of ) }"` : '', fill.material ? ` data-material="${ fill.material }"` : '' ].join( '' );
 		parts.push( `<path class="xs-fill xs-${ fill.kind }${ fill.beyond ? ' xs-beyond' : '' }"${ pattern ? ` fill="url(#${ pattern })"` : '' }${ data } d="${ pathOf( fill.points.map( p => map( ...p ) ), true ) }"/>` );
+		if ( ! UNOUTLINED.includes( fill.kind ) ) vline( fill.points.map( p => map( ...p ) ), { width: 0.18, ...fill.beyond ? { dash: [ 1, 0.6 ] } : {} }, true );
 
 	}
 
-	for ( const line of drawing.lines ) parts.push( `<path class="xs-line xs-${ line.kind }${ line.dashed ? ' xs-dashed' : '' }"${ line.of ? ` data-of="${ escape( line.of ) }"` : '' } d="${ pathOf( line.points.map( p => map( ...p ) ) ) }"/>` );
-	for ( const dim of drawing.dims ) parts.push( dimSvg( dim, map ) );
-	for ( const l of drawing.labels ) {
+	for ( const line of drawing.lines ) {
 
-		const [ lx, ly ] = map( l.s, l.y );
-		parts.push( `<text class="xs-label xs-${ l.kind }" data-id="${ escape( l.id ) }"${ l.value === undefined ? '' : ` data-value="${ l.value }"` } x="${ f( lx ) }" y="${ f( ly ) }" text-anchor="${ l.align }" dominant-baseline="middle">${ escape( l.text ) }</text>` );
+		drawn( `<path class="xs-line xs-${ line.kind }${ line.dashed ? ' xs-dashed' : '' }"${ line.of ? ` data-of="${ escape( line.of ) }"` : '' } d="${ pathOf( line.points.map( p => map( ...p ) ) ) }"/>` );
+		const style = { ...LINE_STYLE.line, ...LINE_STYLE[ line.kind ] };
+		vline( line.points.map( p => map( ...p ) ), line.dashed && ! style.dash ? { ...style, dash: [ 1.5, 1 ] } : style );
+
+	}
+
+	// Dimensions, then the labels; tidy, each one's words go where they don't land on words already
+	// placed: a dimension's slid along its line or stood off it, a label's moved up or down, and a
+	// label with nowhere to go left out.
+	for ( const dim of drawing.dims.filter( kept ) ) {
+
+		const g = dimGeometry( dim, map );
+		if ( ! g ) continue;
+		let at = [ g.tx, g.ty ];
+		if ( tidy ) {
+
+			const [ nx, ny ] = [ Math.sin( g.r ), - Math.cos( g.r ) ];
+			const tries = [ [ 0, 0 ], [ 0.25, 0 ], [ - 0.25, 0 ], [ 0, 1 ], [ 0, - 2.2 ], [ 0.25, 1 ], [ - 0.25, 1 ], [ 0.35, 0 ], [ - 0.35, 0 ] ];
+			const box = ( [ a, b ] ) => textBox( g.tx + g.ux * a * g.length + nx * b * TEXT, g.ty + g.uy * a * g.length + ny * b * TEXT, dim.text, TEXT, 'middle', g.angle );
+			const free = tries.find( t => ! clashes( box( t ) ) ) ?? [ 0, 0 ];
+			at = [ g.tx + g.ux * free[ 0 ] * g.length + nx * free[ 1 ] * TEXT, g.ty + g.uy * free[ 0 ] * g.length + ny * free[ 1 ] * TEXT ];
+			taken.push( box( free ) );
+
+		}
+
+		drawn( dimSvg( dim, g, at ) );
+		for ( const segment of dimSegments( g ) ) vline( segment, { width: 0.15 } );
+		vtext( at[ 0 ], at[ 1 ], dim.text, TEXT, 'middle', { angle: g.angle } );
+
+	}
+
+	for ( const l of drawing.labels.filter( kept ) ) {
+
+		let [ lx, ly ] = map( l.s, l.y );
+		const size = [ 'level', 'anchor', 'water' ].includes( l.kind ) ? 2.2 : TEXT;
+		if ( tidy ) {
+
+			const dy = [ 0, - 1, 1, - 2, 2 ].map( k => k * ( size + 0.4 ) ).find( d => ! clashes( textBox( lx, ly + d, l.text, size, l.align ) ) );
+			if ( dy === undefined && ( l.kind === 'note' || l.kind === 'anchor' ) ) continue;
+			ly += dy ?? 0;
+			taken.push( textBox( lx, ly, l.text, size, l.align ) );
+
+		}
+
+		drawn( `<text class="xs-label xs-${ l.kind }" data-id="${ escape( l.id ) }"${ l.value === undefined ? '' : ` data-value="${ l.value }"` } x="${ f( lx ) }" y="${ f( ly ) }" text-anchor="${ l.align }" dominant-baseline="middle">${ escape( l.text ) }</text>` );
+		vtext( lx, ly, l.text, size, l.align, { middle: true } );
 
 	}
 
 	// The chainages along the bottom, the frame's bottom line, and the datum's note.
 	const base = y( bottom );
-	parts.push( `<g class="ss-chainages"><path class="ss-frame" d="M${ f( MARGIN.left ) } ${ f( y( top ) ) }V${ f( base ) }H${ f( right ) }"/>` );
-	for ( const s of drawing.datums.chainages ) parts.push( `<path class="ss-tick" d="M${ f( x( s ) ) } ${ f( base ) }v${ TICK }"/><text class="ss-chainage" x="${ f( x( s ) ) }" y="${ f( base + TICK + TEXT ) }" text-anchor="middle" data-s="${ s }">${ chainageText( s ) }</text>` );
-	parts.push( '</g>' );
+	drawn( `<g class="ss-chainages"><path class="ss-frame" d="M${ f( MARGIN.left ) } ${ f( y( top ) ) }V${ f( base ) }H${ f( right ) }"/>` );
+	vline( [ [ MARGIN.left, y( top ) ], [ MARGIN.left, base ], [ right, base ] ] );
+	for ( const s of drawing.datums.chainages ) {
+
+		drawn( `<path class="ss-tick" d="M${ f( x( s ) ) } ${ f( base ) }v${ TICK }"/><text class="ss-chainage" x="${ f( x( s ) ) }" y="${ f( base + TICK + TEXT ) }" text-anchor="middle" data-s="${ s }">${ chainageText( s ) }</text>` );
+		vline( [ [ x( s ), base ], [ x( s ), base + TICK ] ] );
+		vtext( x( s ), base + TICK + TEXT, chainageText( s ), 2, 'middle' );
+
+	}
+
+	drawn( '</g>' );
 	// The section's letters at its ends, over the drawing.
-	for ( const [ s, anchor ] of [ [ from, 'start' ], [ to, 'end' ] ] ) parts.push( `<text class="ss-letter" x="${ f( x( s ) ) }" y="${ f( MARGIN.top - 2 ) }" text-anchor="${ anchor }">${ escape( label ) }</text>` );
+	for ( const [ s, anchor ] of [ [ from, 'start' ], [ to, 'end' ] ] ) {
+
+		drawn( `<text class="ss-letter" x="${ f( x( s ) ) }" y="${ f( MARGIN.top - 2 ) }" text-anchor="${ anchor }">${ escape( label ) }</text>` );
+		vtext( x( s ), MARGIN.top - 2, label, 5, anchor, { bold: true } );
+
+	}
+
 	// The title, under it, as a drawing has it: SECTION A-A, and its scales.
 	const vertical = exaggeration === 1 ? '' : `, V 1:${ scale / exaggeration } (${ exaggeration }:1)`;
 	const titleY = base + TICK + TEXT + LINE + 2;
-	parts.push( `<text class="ss-title" x="${ f( MARGIN.left + ( right - MARGIN.left ) / 2 ) }" y="${ f( titleY ) }" text-anchor="middle"><tspan class="ss-title-name">SECTION ${ escape( label ) }-${ escape( label ) }</tspan><tspan class="ss-title-scale" dx="3">1:${ scale }${ vertical }</tspan></text>` );
-	parts.push( `<text class="ss-datum" x="${ f( MARGIN.left ) }" y="${ f( titleY + LINE ) }">Levels: EL above the site point (EL 0.00). Chainage from A.</text>` );
+	drawn( `<text class="ss-title" x="${ f( MARGIN.left + ( right - MARGIN.left ) / 2 ) }" y="${ f( titleY ) }" text-anchor="middle"><tspan class="ss-title-name">SECTION ${ escape( label ) }-${ escape( label ) }</tspan><tspan class="ss-title-scale" dx="3">1:${ scale }${ vertical }</tspan></text>` );
+	const datum = 'Levels: EL above the site point (EL 0.00). Chainage from A.';
+	drawn( `<text class="ss-datum" x="${ f( MARGIN.left ) }" y="${ f( titleY + LINE ) }">${ datum }</text>` );
+	vtext( MARGIN.left, titleY + LINE, datum, 2 );
 	parts.push( '</svg>' );
-	return { svg: parts.join( '' ), width, height };
+	return { svg: parts.join( '' ), width, height, vectors };
 
 }
 
-// A dimension: extension lines from what's measured, the line with ticks at its ends, and its text
-// along it, kept upright (as the pit's section card draws them), in millimetres.
-function dimSvg( dim, map ) {
+// Where a dimension is drawn, in millimetres: its ends on the drawing (A, B), what it measures (P1,
+// P2), its direction (ux, uy) and length, and its words' place (tx, ty) and angle (kept upright, r in
+// radians), or null when it's too short to draw.
+function dimGeometry( dim, map ) {
 
 	const [ p1, p2, a, b ] = dim.kind === 'h'
 		? [ [ dim.from, dim.base[ 0 ] ], [ dim.to, dim.base[ 1 ] ], [ dim.from, dim.at ], [ dim.to, dim.at ] ]
@@ -129,31 +239,47 @@ function dimSvg( dim, map ) {
 	const [ P1, P2, A, B ] = [ p1, p2, a, b ].map( p => map( ...p ) );
 	const [ dx, dy ] = [ B[ 0 ] - A[ 0 ], B[ 1 ] - A[ 1 ] ];
 	const length = Math.hypot( dx, dy );
-	if ( length < 0.5 ) return '';
-	const [ ux, uy ] = [ dx / length, dy / length ];
+	if ( length < 0.5 ) return null;
+	let angle = Math.atan2( dy, dx ) * 180 / Math.PI;
+	if ( angle > 90 ) angle -= 180;
+	if ( angle <= - 90 ) angle += 180;
+	const r = angle * Math.PI / 180;
+	return { P1, P2, A, B, ux: dx / length, uy: dy / length, length, angle, r, tx: ( A[ 0 ] + B[ 0 ] ) / 2 + Math.sin( r ) * 1.2, ty: ( A[ 1 ] + B[ 1 ] ) / 2 - Math.cos( r ) * 1.2 };
+
+}
+
+// A dimension's lines, as segments [ [ x, y ], [ x, y ] ] (mm): the extension lines from what's
+// measured (a gap at it, just past the line), the line, and a tick at each end.
+function dimSegments( { P1, P2, A, B, ux, uy } ) {
+
 	const extension = ( P, Q ) => {
 
 		const [ ex, ey ] = [ Q[ 0 ] - P[ 0 ], Q[ 1 ] - P[ 1 ] ];
 		const e = Math.hypot( ex, ey );
-		if ( e < 1 ) return '';
+		if ( e < 1 ) return [];
 		const [ nx, ny ] = [ ex / e, ey / e ];
-		return `M${ f( P[ 0 ] + nx * 0.6 ) } ${ f( P[ 1 ] + ny * 0.6 ) }L${ f( Q[ 0 ] + nx ) } ${ f( Q[ 1 ] + ny ) }`;
+		return [ [ [ P[ 0 ] + nx * 0.6, P[ 1 ] + ny * 0.6 ], [ Q[ 0 ] + nx, Q[ 1 ] + ny ] ] ];
 
 	};
 
 	const tick = ( [ px, py ] ) => {
 
 		const [ tx, ty ] = [ ( ux - uy ) * 0.9, ( uy + ux ) * 0.9 ];
-		return `M${ f( px - tx ) } ${ f( py - ty ) }L${ f( px + tx ) } ${ f( py + ty ) }`;
+		return [ [ px - tx, py - ty ], [ px + tx, py + ty ] ];
 
 	};
 
-	let angle = Math.atan2( dy, dx ) * 180 / Math.PI;
-	if ( angle > 90 ) angle -= 180;
-	if ( angle <= - 90 ) angle += 180;
-	const r = angle * Math.PI / 180;
-	const [ tx, ty ] = [ ( A[ 0 ] + B[ 0 ] ) / 2 + Math.sin( r ) * 1.2, ( A[ 1 ] + B[ 1 ] ) / 2 - Math.cos( r ) * 1.2 ];
-	return `<g class="xs-dim" data-id="${ escape( dim.id ) }" data-value="${ dim.value }"><path class="xs-dim-line" d="${ extension( P1, A ) }${ extension( P2, B ) }M${ f( A[ 0 ] ) } ${ f( A[ 1 ] ) }L${ f( B[ 0 ] ) } ${ f( B[ 1 ] ) }${ tick( A ) }${ tick( B ) }"/><text class="xs-dim-text" x="${ f( tx ) }" y="${ f( ty ) }" text-anchor="middle" transform="rotate(${ f( angle ) } ${ f( tx ) } ${ f( ty ) })">${ escape( dim.text ) }</text></g>`;
+	return [ ...extension( P1, A ), ...extension( P2, B ), [ A, B ], tick( A ), tick( B ) ];
+
+}
+
+// A dimension: extension lines from what's measured, the line with ticks at its ends, and its text
+// along it at [ tx, ty ], kept upright (as the pit's section card draws them), in millimetres.
+function dimSvg( dim, geometry, [ tx, ty ] ) {
+
+	const d = dimSegments( geometry ).map( ( [ a, b ] ) => `M${ f( a[ 0 ] ) } ${ f( a[ 1 ] ) }L${ f( b[ 0 ] ) } ${ f( b[ 1 ] ) }` ).join( '' );
+	const { angle } = geometry;
+	return `<g class="xs-dim" data-id="${ escape( dim.id ) }" data-value="${ dim.value }"><path class="xs-dim-line" d="${ d }"/><text class="xs-dim-text" x="${ f( tx ) }" y="${ f( ty ) }" text-anchor="middle" transform="rotate(${ f( angle ) } ${ f( tx ) } ${ f( ty ) })">${ escape( dim.text ) }</text></g>`;
 
 }
 

@@ -2444,16 +2444,39 @@ function levelsFor( params, D, plan ) {
 
 	if ( params.levelCount > 0 ) return pitLevels( D, params.levelCount );
 	plan.suggested = true;
-	return pitLevels( D );
+	// With tiebacks, the first level low enough that their bond zone is under enough soil.
+	const tied = Object.values( plan.sideTypes ).includes( 'tiebacks' );
+	return pitLevels( D, 0, tied ? coveredLevel( params, D ) : 0 );
 
 }
 
-// A pit's levels D deep: the first a quarter of the depth down, 2 m at most, then the rest of the
-// depth split evenly into as few gaps as keep each, and the last to the floor, at most 4.5 m; or
-// `count` levels in all (at most as many as leave half a metre between them).
-export function pitLevels( D, count = 0 ) {
+// How far down a pit D deep a row of tiebacks has to be for the middle of its bond zone to have
+// BOND_COVER of soil over it ([GEC4] 5.3.7), worked out as addTiebacks lays them out (with the
+// lighter waler: a smaller free length, so the shallower bond), to the 5 cm; at most
+// PIT_FIRST_LEVEL, past which the flags say so.
+function coveredLevel( params, D ) {
 
-	const first = Math.min( PIT_FIRST_LEVEL, D / 4 );
+	const theta = params.anchorAngle * DEG;
+	const wedge = Math.tan( ( 45 + FRICTION_ANGLE / 2 ) * DEG );
+	const centre = z => {
+
+		const crossing = ( D - z + WALERS.W360 * wedge ) / ( wedge + Math.tan( theta ) );
+		const free = Math.max( MIN_FREE, crossing / Math.cos( theta ) + Math.max( 1.5, 0.2 * D ) );
+		return z + ( free + params.bondLength / 2 ) * Math.sin( theta );
+
+	};
+	for ( let i = 0; i * 0.05 < PIT_FIRST_LEVEL; i ++ ) if ( centre( i * 0.05 ) >= BOND_COVER + 1e-9 ) return i * 0.05;
+	return PIT_FIRST_LEVEL;
+
+}
+
+// A pit's levels D deep: the first a quarter of the depth down, 2 m at most (or `low` if that's
+// lower: tiebacks' cover), then the rest of the depth split evenly into as few gaps as keep each,
+// and the last to the floor, at most 4.5 m; or `count` levels in all (at most as many as leave half
+// a metre between them).
+export function pitLevels( D, count = 0, low = 0 ) {
+
+	const first = Math.max( low, Math.min( PIT_FIRST_LEVEL, D / 4 ) );
 	const most = Math.max( 1, Math.floor( ( D - first ) / 0.5 ) );
 	const n = count > 0 ? Math.min( count, most ) : Math.max( 1, Math.ceil( ( D - first ) / PIT_LEVEL_SPACING - 1e-9 ) );
 	const spacing = ( D - first ) / n;
@@ -3365,13 +3388,30 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 
 	}
 
-	// How far the tiebacks reach under the ground behind each wall: often a neighbour's.
+	// How far the tiebacks reach under the ground behind the walls: often a neighbour's. One note for
+	// the walls whose tiebacks reach about as far (to the metre), not one each.
+	const reaching = new Map();
 	for ( const [ n, { behind, rows } ] of Object.entries( plan.anchors ) ) {
 
 		if ( ! rows.length ) continue;
-		add( `tieback-reach-${ n }`, 'note', `${ Which( [ { n: geom.edges ? `E${ n }` : n } ] ) }: tiebacks reach about ${ Math.round( behind ) } m behind the wall. Under a neighbour's property, a street or utilities they need the owner's permission first (an encroachment agreement or easement; many cities also want them de-tensioned or cut at the end), and every utility located. No room? List the ${ geom.edges ? 'edge' : 'side' } under 'no room for tiebacks': it's struts or rakers then.`, 'tool default (common practice: an anchor easement); WorkSafeBC 20.79 (underground utility services)' );
+		const metresBehind = Math.round( behind );
+		reaching.set( metresBehind, [ ...reaching.get( metresBehind ) ?? [], { n: geom.edges ? `E${ n }` : n, id: n } ] );
 
 	}
+
+	for ( const [ behind, list ] of reaching ) {
+
+		add( `tieback-reach-${ list[ 0 ].id }`, 'note', `${ Which( list ) }: tiebacks reach about ${ behind } m behind the wall${ list.length > 1 ? 's' : '' }. Under a neighbour's property, a street or utilities they need the owner's permission first (an encroachment agreement or easement; many cities also want them de-tensioned or cut at the end), and every utility located. No room? List ${ list.length > 1 ? 'any' : 'the' } ${ geom.edges ? 'edge' : 'side' } under 'no room for tiebacks': it's struts or rakers then.`, 'tool default (common practice: an anchor easement); WorkSafeBC 20.79 (underground utility services)' );
+
+	}
+
+	// Tiebacks in soft, sandy or filled ground (soil C), or bonded below the groundwater: anchors
+	// grouted in soft clay or fill may not hold their load or may creep, so they're bonded in
+	// competent ground beyond it, and each one proof- and creep-tested.
+	const tied = Object.values( plan.anchors ).flatMap( a => a.rows );
+	const soft = params.soil === 'C' || params.soil === 'wet';
+	const underWater = tied.some( row => row.bondCentre > params.groundwater );
+	if ( tied.length && ( soft || underWater ) ) add( 'tieback-ground', 'note', `Tiebacks ${ soft ? `in soil ${ params.soil === 'wet' ? 'C, wet' : 'C' } (soft, sandy, filled or loose)` : '' }${ soft && underWater ? ', ' : '' }${ underWater ? 'bonded below the groundwater' : '' }: their bond zones have to be in competent ground, past any fill or soft clay (a geotechnical engineer says where), and every anchor proof-tested and creep-tested (PTI). Where there's no competent ground in reach, rakers or struts.`, 'FHWA GEC 4 ch. 4 (ground suitable for anchors); PTI DC35.1 (testing)' );
 
 	for ( const [ n, { reach } ] of Object.entries( plan.rakers ) ) {
 

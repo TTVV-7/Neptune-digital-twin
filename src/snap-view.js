@@ -13,14 +13,15 @@ import { setFromView, worldPerPixel } from './view-ray.js';
 // side, a crossing, a centre, the foot of a perpendicular or a point on a side lands on it, and
 // AutoCAD's marker for it is drawn there in yellow with a tooltip naming it ("Endpoint: Shipping
 // container (20 ft)"). F3 turns object snaps on and off (AutoCAD's OSNAP key), F9 the grid snap in
-// plan view (its SNAP key): a click lands on the plan grid's minor step. Both are also the magnet
+// plan view (its SNAP key): a click lands on the plan grid's minor step. N and Shift+N do the same,
+// for a Mac or a laptop whose F keys are media keys unless Fn is held. Both are also the magnet
 // button beside Plan O, with a menu of the kinds to turn each on or off, remembered in this
 // browser (with the Measure tool's button beside them: measure-tool.js). Holding Ctrl (Cmd on a Mac) while clicking ignores snaps for that click.
 //
 // What there is to snap to is gathered from what's placed and shown, as plain shapes on plan:
 // each item's box turned with it (its top's corners and the middles of its sides, and its
-// middle), the outline of an area, a pit or a trench drawn by its points, a stockpile's middle,
-// and the points of the markups already drawn. It's gathered again only after something changes.
+// middle), the outline of an area, a pit or a trench drawn by its points, a pit's floor (named
+// "<pit> floor", at its level), a stockpile's middle, and the points of the markups already drawn. It's gathered again only after something changes.
 
 // Remembered in this browser: 'off' turns object snaps off (tests set it before the app loads to
 // click where they mean to); the grid snap; the kinds turned off, as a list.
@@ -93,12 +94,18 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 				const points = resize.points( entry.params ).map( site );
 				if ( points.length > 1 ) polylines.push( { name, ref: entry, points, closed: !! resize.closed } );
+				// A shaped pit's floor too, every piece of it, at its level.
+				const floorUp = floorLevel( entry );
+				if ( resize.outlines ) for ( const loop of resize.outlines( entry.params ).floorLoops ?? [] ) if ( loop.length > 2 ) polylines.push( { name: `${ name } floor`, ref: entry, points: loop.map( p => [ ...site( p ), floorUp ] ), closed: true } );
 
 			} else if ( resize?.outlines ) {
 
-				// A pit: the top of its cut.
-				const { top } = resize.outlines( entry.params );
-				if ( top ) footprints.push( { name, ref: entry, corners: [ [ top.u0, top.v0 ], [ top.u1, top.v0 ], [ top.u1, top.v1 ], [ top.u0, top.v1 ] ].map( site ), centre: [ entry.state.east, entry.state.north ] } );
+				// A pit: the top of its cut, and its floor (where a sloped or benched pit is dimensioned
+				// from) at its level.
+				const { top, floor } = resize.outlines( entry.params );
+				const corners = r => [ [ r.u0, r.v0 ], [ r.u1, r.v0 ], [ r.u1, r.v1 ], [ r.u0, r.v1 ] ].map( site );
+				if ( top ) footprints.push( { name, ref: entry, corners: corners( top ), centre: [ entry.state.east, entry.state.north ] } );
+				if ( floor ) footprints.push( { name: `${ name } floor`, ref: entry, corners: corners( floor ), up: floorLevel( entry ) } );
 
 			} else if ( shape === 'circle' ) {
 
@@ -128,6 +135,17 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 		candidates = candidatesFor( { footprints, polylines, circles } );
 		return candidates;
+
+	}
+
+	// A pit's floor level (m, as the editor's up): its rim (where its content stands: earthworks.js)
+	// less its depth, or null if it has none.
+	function floorLevel( entry ) {
+
+		const depth = entry.params?.depth;
+		if ( ! Number.isFinite( depth ) ) return null;
+		const content = entry.pivot.children[ 0 ];
+		return entry.state.up + ( content?.position.y ?? 0 ) - depth;
 
 	}
 
@@ -245,7 +263,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 	const button = document.createElement( 'button' );
 	button.type = 'button';
 	button.id = 'snap-toggle';
-	button.title = 'Object snaps: corners, middles, crossings, centres, perpendiculars and nearest points, for the markup and Measure tools (F3); grid snap in plan view (F9). Ctrl while clicking ignores them';
+	button.title = 'Object snaps: corners, middles, crossings, centres, perpendiculars and nearest points, for the markup and Measure tools (F3 or N; Fn+F3 on a Mac); grid snap in plan view (F9 or Shift+N). Ctrl while clicking ignores them';
 	button.setAttribute( 'aria-label', 'Object snaps' );
 	button.innerHTML = `${ MAGNET }<kbd>F3</kbd>`;
 	const more = document.createElement( 'button' );
@@ -273,7 +291,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 	};
 	const boxes = OBJECT_KINDS.map( kind => row( kind, SNAP_NAMES[ kind ], kind ) );
-	const gridBox = row( 'grid', 'Grid, in plan view (F9)', 'grid' );
+	const gridBox = row( 'grid', 'Grid, in plan view (F9 or Shift+N)', 'grid' );
 	const pair = document.createElement( 'div' );
 	pair.className = 'pair';
 	pair.append( button, more );
@@ -347,13 +365,15 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 	}, true );
 
-	// F3 and F9, while not typing: the browser's find-next has no use while the editor has focus.
+	// F3 and F9, while not typing: the browser's find-next has no use while the editor has focus. On
+	// a Mac and most laptops those are media keys unless Fn is held, so N and Shift+N do the same.
 	window.addEventListener( 'keydown', e => {
 
-		if ( ( e.code !== 'F3' && e.code !== 'F9' ) || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey ) return;
+		const letter = e.code === 'KeyN' && models.buildMode !== false;
+		if ( ( e.code !== 'F3' && e.code !== 'F9' && ! letter ) || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey ) return;
 		e.preventDefault();
 		if ( e.repeat ) return;
-		if ( e.code === 'F3' ) setOn( ! on );
+		if ( e.code === 'F3' || ( letter && ! e.shiftKey ) ) setOn( ! on );
 		else setGrid( ! grid );
 
 	}, true );

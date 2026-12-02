@@ -15,7 +15,7 @@ import { RAIL_POSTS, TYPES, isShoredPit, manholeLevels, manholePit, nextLabel, n
 import { manholeShoring } from '../../src/manhole-shoring.js';
 import { COLOURS as MARKUP_COLOUR_VALUES, DEFAULT_COLOUR as DEFAULT_MARKUP_COLOUR, MAX_OFFSET as MAX_MARKUP_OFFSET, MAX_TEXT as MAX_MARKUP_TEXT, TYPES as MARKUP_TYPES, formatLength, measure as markupMeasure, pointCount } from '../../src/markup-design.js';
 import { SECTION, lineOfSection, looksText, normalizeSection, sectionName } from '../../src/site-section.js';
-import { layerById, normaliseLayers } from '../../src/cad-layers.js';
+import { layerById, normaliseLayers, rowCategories, showRowOf } from '../../src/cad-layers.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
 import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, WALL, WALL_FORMS, columnLength, concreteOrder, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline } from '../../src/concrete-design.js';
 import { DEFLECTION, EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concrete-sizes.js';
@@ -55,6 +55,10 @@ const LAYOUT_BYTES = 1024 * 1024;
 const ID_PATTERN = /^[A-Za-z0-9_-]{16}$/;
 const ITEMS = new Map( CATALOG.items.map( item => [ item.id, item ] ) );
 const SETS = new Map( CATALOG.sets.map( set => [ set.id, set ] ) );
+// The Show panel's rows (cad-layers.js showRowOf), from the catalogue as the editor works them out
+// from its library: a row of library items (rows.js) goes in its item's category.
+const SHOW_ROWS = rowCategories( CATALOG.items );
+const rowItemOf = item => item.kind === 'row' ? item.params?.item ?? null : null;
 const MATERIALS = [ 'gravel', 'sand', 'topsoil', 'soil', 'road-base', 'riprap', 'coal', 'potash' ];
 // src/flatten.js's fences, as named in what Claude is told.
 const FENCE_NAMES = { mesh: 'chain-link', screened: 'green privacy screen', 'screened-black': 'black privacy screen', 'mesh-silt': 'chain-link with silt fence', silt: 'silt fence', safety: 'orange safety fence' };
@@ -1912,13 +1916,16 @@ function index( layout, value ) {
 function refuseLocked( layout, indexes ) {
 
 	const layers = normaliseLayers( layout.extras?.cadLayers );
-	const onLocked = item => layerById( layers, item.layer )?.locked === true || ( !! item.kind && layers.kindLocks.includes( `kind:${ item.kind }` ) );
+	// Its kind's row (kind:excavation) or its library category's (category:Containers), as layers.js
+	// works them out.
+	const onLocked = item => layerById( layers, item.layer )?.locked === true || layers.kindLocks.includes( showRowOf( item, SHOW_ROWS, rowItemOf ) );
 	const onLayer = indexes.filter( i => layout.items[ i ].locked !== true && onLocked( layout.items[ i ] ) );
 	if ( onLayer.length ) {
 
 		const [ first ] = onLayer;
 		const item = layout.items[ first ];
-		const where = layerById( layers, item.layer )?.locked ? `on the locked layer ${ layerById( layers, item.layer ).name }` : 'of a kind locked in the Show panel';
+		const row = showRowOf( item, SHOW_ROWS, rowItemOf );
+		const where = layerById( layers, item.layer )?.locked ? `on the locked layer ${ layerById( layers, item.layer ).name }` : row.startsWith( 'category:' ) ? `in ${ row.slice( 'category:'.length ) }, locked in the Show panel` : 'of a kind locked in the Show panel';
 		if ( onLayer.length === 1 ) throw new ToolError( `Item ${ first } (${ item.name ?? 'it' }) is ${ where }; unlock it in the editor's Show panel first. Nothing was changed.` );
 		throw new ToolError( `Items ${ onLayer.join( ', ' ) } are on locked layers; unlock them in the editor's Show panel first. Nothing was changed.` );
 

@@ -213,3 +213,42 @@ test( 'a two-page PDF: A3 landscape in points, the title block in words, 10 m of
 	near( at( x10 )[ 0 ] - at( x0 )[ 0 ], 283.46, 0.01 );
 
 } );
+
+test( 'points that aren\'t numbers are left out, never written into the PDF as NaN', async () => {
+
+	const sheet = normaliseSheet( { paper: 'A3', scale: 200, centre: [ 0, 0 ] } );
+	const drawing = {
+		lines: [
+			{ points: [ [ 0, 0 ], [ NaN, 5 ], [ 10, 10 ] ], closed: true, width: 0.35, colour: '#000000' },
+			{ points: [ [ undefined, 1 ], [ 2, NaN ] ], width: 0.35, colour: '#000000' },
+		],
+		texts: [ { at: [ NaN, 0 ], text: 'lost' }, { at: [ 1, 1 ], text: 'kept' } ],
+	};
+	const { lines, texts } = drawingOnSheet( sheet, drawing );
+	assert.equal( lines.length, 1 );
+	assert.equal( lines[ 0 ].points.length, 2 );
+	assert.deepEqual( texts.map( t => t.text ), [ 'kept' ] );
+	// Straight to the PDF and the SVG, a NaN point too: left out there as well.
+	const page = sheetPage( sheet, { drawing } );
+	page.lines.push( { points: [ [ 10, 10 ], [ NaN, NaN ], [ 20, 20 ] ], width: 0.25 } );
+	page.texts.push( { x: NaN, y: 5, text: 'nowhere' } );
+	const doc = await pdfLib.PDFDocument.load( await sheetPdf( [ page ], pdfLib ) );
+	const content = contentOf( doc.getPage( 0 ) );
+	assert.ok( ! /NaN|Infinity/.test( content ) );
+	assert.ok( ! wordsIn( content ).includes( 'nowhere' ) );
+	const { sheetSvg } = await import( '../src/print-sheet.js' );
+	assert.ok( ! sheetSvg( page ).includes( 'NaN' ) );
+
+} );
+
+test( 'a section beside the plan comes down to 1:250 before 1:500', () => {
+
+	const layout = sheetLayout( normaliseSheet( { scale: 100, sections: [ 'A' ] } ) );
+	const [ slot ] = sectionSlots( layout, 1 );
+	// Just too wide at 1:200, fits at 1:250.
+	const length = ( slot.w - 8 - 32 ) * 0.22;
+	const sizeAt = scale => ( { width: length * 1000 / scale + 32, height: 30 } );
+	assert.ok( sizeAt( 200 ).width > slot.w - 8 );
+	assert.equal( fitSection( slot, sizeAt, 100 ).scale, 250 );
+
+} );

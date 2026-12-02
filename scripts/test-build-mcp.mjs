@@ -38,7 +38,7 @@ const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
 const WEBHOOK_SECRET = 'whsec_test_mcp';
 const BUILD_LINK_ID = 'plink_build0000000000000001';
 // Enough for every tool's calls in the tests before the one that runs into it.
-const HOURLY = 200;
+const HOURLY = 260;
 // Build Pro's map views a month here: view_site's pictures count against them.
 const PRO_MONTHLY = 6;
 const SCREENSHOTS = process.env.TEST_SCREENSHOTS;
@@ -610,6 +610,21 @@ test( 'the tools lay out a site', async () => {
 	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
 	const layerOpen = ( await tool( 'get_project', { project_id: project } ) ).value;
 	assert.equal( ( await tool( 'move_item', { project_id: project, version: layerOpen.version, index: 0, east: layerOpen.items[ 0 ].east } ) ).error, false );
+	// A library item's category row locked in the Show panel (category:Containers, as layers.js
+	// names it): the editor won't select it, so it isn't moved or removed from here either.
+	const catalogue = require( '../worker/drive/build-catalog.json' );
+	const libraryIndex = layered.items.findIndex( item => ! item.kind && catalogue.items.some( c => c.id === item.library ) );
+	assert.ok( libraryIndex >= 0 );
+	const category = catalogue.items.find( c => c.id === layered.items[ libraryIndex ].library ).category;
+	layered.extras.cadLayers.kindLocks = [ `category:${ category }` ];
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const categoryLocked = ( await tool( 'get_project', { project_id: project } ) ).value;
+	const categoryMove = await tool( 'move_item', { project_id: project, version: categoryLocked.version, index: libraryIndex, east: 50 } );
+	assert.ok( categoryMove.error );
+	assert.ok( categoryMove.text.startsWith( `Item ${ libraryIndex } (` ) && categoryMove.text.includes( `) is in ${ category }, locked in the Show panel; unlock it in the editor's Show panel first. Nothing was changed.` ), categoryMove.text );
+	assert.ok( ( await tool( 'remove_items', { project_id: project, version: categoryLocked.version, indexes: [ libraryIndex ] } ) ).error );
+	assert.equal( ( await tool( 'get_project', { project_id: project } ) ).value.version, categoryLocked.version );
+	delete layered.extras.cadLayers.kindLocks;
 	delete layered.items[ 0 ].layer;
 	delete layered.extras.cadLayers;
 	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );

@@ -626,6 +626,20 @@ test( 'suggested: cantilever to 4 m, struts across narrow pits, tiebacks for wid
 
 	assert.ok( owner.plan.anchors[ 1 ].rows[ 0 ].bondCentre > 4.5 );
 	assert.ok( ! owner.flags.some( f => f.id.startsWith( 'anchor-cover' ) ) );
+	// No suggested plan fails its own cover check: from 4 to 15 m deep and 6 to 60 m wide, the top
+	// row of tiebacks goes low enough for 4.5 m of soil over its bond zone (a 4.5 m deep, 20 m wide
+	// pit's single row 1.45 m down, not a quarter of the depth).
+	for ( let depth = 4; depth <= 15; depth += 0.5 ) for ( const width of [ 6, 10, 14, 20, 30, 45, 60 ] ) {
+
+		const pit = at( width, Math.max( width, 30 ), depth );
+		assert.ok( ! pit.flags.some( f => f.id.startsWith( 'anchor-cover' ) ), `${ width } m wide, ${ depth } m deep: ${ pit.plan.levels }` );
+
+	}
+
+	const single = at( 20, 30, 4.5 );
+	assert.equal( single.plan.type, 'tiebacks' );
+	assert.deepEqual( single.plan.levels, [ 1.45 ] );
+	assert.ok( single.plan.anchors[ 1 ].rows[ 0 ].bondCentre >= 4.5 );
 	// 30 m across: tiebacks (rakers before). Struts asked for anyway are flagged, with king posts
 	// past 15 m.
 	const huge = at( 30, 40, 8 );
@@ -718,19 +732,31 @@ test( 'no room for tiebacks: struts across if narrow, else rakers; and the reach
 	assert.equal( X.sidesText( '1, 5, 3', 4 ), '1, 3' );
 	assert.ok( ! ( 'noTiebacks' in X.saveExcavation( X.normaliseExcavation( { width: 20 } ) ) ) );
 	assert.equal( X.saveExcavation( X.normaliseExcavation( { noTiebacks: '4, 2' } ) ).noTiebacks, '2, 4' );
-	// The reach: a note on every tied-back side, in whole metres.
+	// The reach, in whole metres: one note for the sides whose tiebacks reach as far, not one each.
 	const owner = at( 20 );
-	for ( const n of [ 1, 2, 3, 4 ] ) {
-
-		const note = owner.flags.find( f => f.id === `tieback-reach-${ n }` );
-		assert.equal( note.level, 'note' );
-		assert.ok( note.text.startsWith( `Side ${ n }: tiebacks reach about ${ Math.round( owner.plan.anchors[ n ].behind ) } m behind the wall.` ), note.text );
-		assert.equal( owner.plan.anchors[ n ].behind, owner.plan.anchors[ n ].reach );
-
-	}
-
+	const notes = owner.flags.filter( f => f.id.startsWith( 'tieback-reach' ) );
+	assert.equal( notes.length, 1 );
+	assert.equal( notes[ 0 ].id, 'tieback-reach-1' );
+	assert.equal( notes[ 0 ].level, 'note' );
+	assert.ok( notes[ 0 ].text.startsWith( `Sides 1, 2, 3, 4: tiebacks reach about ${ Math.round( owner.plan.anchors[ 1 ].behind ) } m behind the walls.` ), notes[ 0 ].text );
+	for ( const n of [ 1, 2, 3, 4 ] ) assert.equal( owner.plan.anchors[ n ].behind, owner.plan.anchors[ n ].reach );
 	assert.ok( Math.abs( owner.plan.anchors[ 1 ].behind - 12.8 ) < 0.1, `${ owner.plan.anchors[ 1 ].behind }` );
-	assert.ok( ! wide.flags.some( f => f.id === 'tieback-reach-2' ) && wide.flags.some( f => f.id === 'tieback-reach-1' ) );
+	const wideNotes = wide.flags.filter( f => f.id.startsWith( 'tieback-reach' ) );
+	assert.deepEqual( wideNotes.map( f => f.id ), [ 'tieback-reach-1' ] );
+	assert.ok( wideNotes[ 0 ].text.startsWith( 'Sides 1, 3: tiebacks reach' ), wideNotes[ 0 ].text );
+	// Reaching different distances (one side's tiebacks set lower by its levels? no: a shallower
+	// side can't be had in a rectangle), so a shaped pit's edges, grouped by the metre.
+	const ell = X.planExcavation( { points: [ [ - 15, - 10 ], [ 15, - 10 ], [ 15, 0 ], [ 0, 0 ], [ 0, 10 ], [ - 15, 10 ] ], depth: 8.5, support: 'sheet-piles', bracing: 'auto', outline: 'floor' } );
+	const ellNotes = ell.flags.filter( f => f.id.startsWith( 'tieback-reach' ) );
+	assert.ok( ellNotes.length >= 1 && ellNotes.length < Object.keys( ell.plan.anchors ).length, ellNotes.map( f => f.text ).join( '\n' ) );
+	const metres = new Set( Object.values( ell.plan.anchors ).filter( a => a.rows.length ).map( a => Math.round( a.behind ) ) );
+	assert.equal( ellNotes.length, metres.size );
+	// Tiebacks in soil C (the default) or bonded below the groundwater: their bond in competent
+	// ground, and every one tested; in hard soil above the water, no such note.
+	assert.match( owner.flags.find( f => f.id === 'tieback-ground' ).text, /^Tiebacks in soil C \(soft, sandy, filled or loose\)(, bonded below the groundwater)?: their bond zones have to be in competent ground.*proof-tested and creep-tested \(PTI\)/ );
+	assert.ok( ! at( 20, { soil: 'A', groundwater: 30 } ).flags.some( f => f.id === 'tieback-ground' ) );
+	assert.match( at( 20, { soil: 'A', groundwater: 3 } ).flags.find( f => f.id === 'tieback-ground' ).text, /^Tiebacks bonded below the groundwater:/ );
+	assert.ok( ! at( 10, { bracing: 'struts' } ).flags.some( f => f.id === 'tieback-ground' ) );
 
 } );
 

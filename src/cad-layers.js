@@ -139,6 +139,37 @@ export function removeLayer( state, id, items = [] ) {
 
 }
 
+// The Show panel's rows for things that aren't library items: models of your own (dropped on the
+// page or listed in config.js), and library ids the library doesn't have.
+export const YOUR_MODELS = 'Your models';
+export const OTHER_CATEGORY = 'Other';
+
+// What the Show panel's rows are worked out from, from the library ([ { id, category, kind } ]: the
+// editor's library.js, or the Worker's catalogue): each library id's category, and the category of
+// each library item placed as a kind (the tower crane, set up in the P panel), which goes in its
+// category's row with the other cranes, not with the site's areas.
+export function rowCategories( library ) {
+
+	return {
+		categories: new Map( library.map( item => [ item.id, item.category ] ) ),
+		kindCategories: new Map( library.filter( item => item.kind ).map( item => [ item.kind, item.category ] ) ),
+	};
+
+}
+
+// The id of the Show panel's row an item ({ kind, library }, as placed or as saved) is in, as
+// layers.js lists them: 'kind:<kind>' for a kind of its own (a pit, a markup), else
+// 'category:<name>' for a library item's category. itemOf( item ): the library id a kind stands for,
+// or null (a row of barriers goes with Barriers & fencing: rows.js).
+export function showRowOf( item, { categories, kindCategories }, itemOf = () => null ) {
+
+	const of = itemOf( item ) || null;
+	if ( item.kind && ! kindCategories.has( item.kind ) && ! of ) return `kind:${ item.kind }`;
+	const category = kindCategories.get( item.kind ) ?? categories.get( of ?? item.library ) ?? ( item.library ? OTHER_CATEGORY : YOUR_MODELS );
+	return `category:${ category }`;
+
+}
+
 // A row by kind locked or unlocked.
 export function setKindLocked( state, kindId, locked ) {
 

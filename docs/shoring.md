@@ -536,13 +536,15 @@ Any can be chosen in the P panel's *support levels*.
 | None (cantilever) | the walls only | flagged past 4 m, stopped past 5.5 m (USACE, Caltrans) |
 | Walers and struts | walers along every wall at each level; pipe struts square across between the pair of walls, at most 6 m apart (W610 walers); braces across the corners of pits 6 m and wider; king posts under struts longer than 15 m | struts past about 20 m flagged: rakers or tiebacks (NAVFAC DM 7.02). A wall with no wall opposite takes rakers. Walls too close for two walers and 0.3 m between them get no walers: the struts bear on their faces, with a warning that a trench system may suit better |
 | Rakers to kicker blocks | inclined struts from each waler down at the raker angle (45° by default) to a concrete kicker block (1.2 x 1 x 0.6 m) half cast into the floor, 6 m apart (W610 walers) | flagged when rakers and kickers take more than half the floor; the berm left for them flagged when steeper than the soil's slope |
-| Tiebacks | anchor heads on the walers (W360, 2.4 m apart); the strand out through the wall and down at the anchor angle (20° by default), its unbonded length past the active wedge (which rises from the foot of the wall's face, the waler's depth behind the heads) and max( 1.5 m, 0.2 H ) more, at least 4.5 m, then the grouted bond length (9 m by default) | the no-dig zone behind the wall is in the readout; flagged when the bond's centre is under less than 4.5 m of soil (FHWA GEC 4); every tied-back side has the reach note below |
+| Tiebacks | anchor heads on the walers (W360, 2.4 m apart); the strand out through the wall and down at the anchor angle (20° by default), its unbonded length past the active wedge (which rises from the foot of the wall's face, the waler's depth behind the heads) and max( 1.5 m, 0.2 H ) more, at least 4.5 m, then the grouted bond length (9 m by default) | the no-dig zone behind the wall is in the readout; flagged when the bond's centre is under less than 4.5 m of soil (FHWA GEC 4: the suggested levels never are, below); the tied-back sides have the reach note below; in soil C, or bonded below the groundwater, a note that the bond has to be in competent ground and every anchor proof- and creep-tested (FHWA GEC 4 ch. 4, PTI DC35.1) |
 | One waler 0.7 m down | as pits saved before had it | |
 
 - **Levels**: suggested with the first a quarter of the depth down, **2 m** at most, then the rest
   of the depth split evenly into as few gaps as keep each, and the last level to the floor, at most
   **4.5 m** (tool default: the owner's practice, who found three rows in an 8 to 9 m pit "vast
-  overkill"). Left blank, the levels box shows the suggested ones greyed. Typed levels are flagged
+  overkill"). With tiebacks, the first goes lower where a quarter of the depth would leave the top
+  row's bond zone under less than 4.5 m of soil (FHWA GEC 4 5.3.7), so the suggestion never fails
+  its own check: a 4.5 m pit's single row 1.45 m down at 20°, not 1.15 m. Left blank, the levels box shows the suggested ones greyed. Typed levels are flagged
   if they don't keep to those limits, and come back the same each time they're read (to 5 cm, at
   least 0.3 m apart). By a railway, CN's shoring criteria still ask for the first within 1.5 m and
   no more than 3 m between levels or above the floor (items 11 to 13): the notes say so, and typed
@@ -550,7 +552,7 @@ Any can be chosen in the P panel's *support levels*.
 
 | Depth (m) | Before | Suggested now |
 | --- | --- | --- |
-| 4.5 | 1.15, 2.8 | 1.15 |
+| 4.5 | 1.15, 2.8 | 1.15 (1.45 with tiebacks) |
 | 6 | 1.5, 3.75 | 1.5 |
 | 7 | 1.5, 4.25 | 1.75, 4.4 |
 | 8 | 1.5, 3.65, 5.85 | 2, 5 |
@@ -574,12 +576,18 @@ Any can be chosen in the P panel's *support levels*.
   Those sides strut across if they're one of a pair 12 m apart or less, else take rakers; the
   summary and the support levels say so (*rakers on sides 2 and 4 (no room for tiebacks)*). *all* on
   a wide pit gives rakers all round, as wide pits had before. Saved only when set.
-- **How far tiebacks reach**: a note on every tied-back side, e.g. *Sides 1, 2, 3 and 4: tiebacks
-  reach about 13 m behind the wall. Under a neighbour's property, a street or utilities they need
+- **How far tiebacks reach**: one note for the tied-back sides whose tiebacks reach as far (to the
+  metre; a shaped pit's edges can differ, a note for each distance), e.g. *Sides 1, 2, 3, 4:
+  tiebacks reach about 13 m behind the walls. Under a neighbour's property, a street or utilities they need
   the owner's permission first (an encroachment agreement or easement; many cities also want them
   de-tensioned or cut at the end), and every utility located.* (common practice: an anchor easement;
-  WorkSafeBC 20.79, underground utility services). No room? List the side under *no room for
+  WorkSafeBC 20.79, underground utility services). No room? List any side under *no room for
   tiebacks*.
+- **Tiebacks in soft ground**: in soil C (soft, sandy, filled or loose; the default) or with their
+  bond below the groundwater, a note: *their bond zones have to be in competent ground, past any
+  fill or soft clay (a geotechnical engineer says where), and every anchor proof-tested and
+  creep-tested (PTI). Where there's no competent ground in reach, rakers or struts.* (FHWA GEC 4
+  ch. 4; PTI DC35.1). Anchors grouted in soft clay or fill may not develop their load, or creep.
 - **Embedment** below the floor: suggested, as a rule of thumb, as 1.5 times the depth for a
   cantilever in loose fill, half the depth when braced or anchored, at least 1.5 m; while it's 0 its
   label says what that comes to, e.g. *embedment (0 = 4 m)*. The walls, and king posts 3 m below

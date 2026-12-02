@@ -21,9 +21,11 @@ import { blocks, isTyping } from './walk.js';
 // The PDF (pdf-sheet.js, with pdf-lib fetched only now) is made by the app, not the browser's print,
 // so 1:100 measures 1:100 on every machine: the title block, frame, grid, scale bar, north arrow,
 // markups and dimensions, section lines, outlines of what's placed and the layers' key are vectors
-// (print-sheet.js lays them out); under them the plan view is rendered at DPI as a picture, tiled when
-// it's bigger than the graphics card can draw at once; the sections are drawn (site-section-card.js
-// sectionSvg) at the sheet's scale, or the next that fits beside the plan. What's hidden (a layer
+// (print-sheet.js lays them out); under them the plan view is a picture (raster: the pits' walls,
+// walers and what's placed as the 3D view draws them), rendered at DPI (less on a sheet too big for
+// one canvas), tiled when it's bigger than the graphics card can draw at once; the sections are drawn
+// (site-section-card.js sectionSvg) at the sheet's scale, or the next that fits beside the plan, their
+// lines and words as vectors over a picture of their fills. What's hidden (a layer
 // switched off, Before) isn't on it. The sheets are saved with the layout (the `sheets` extra, left
 // out until a sheet is set up).
 
@@ -34,6 +36,9 @@ const PREVIEW_PX_MM = 1.6;
 const TILE = 2048;
 // The sections' pictures, dots per inch.
 const SECTION_DPI = 300;
+// The most pixels a picture is drawn into (one 2D canvas): iPad and iPhone Safari give a blank
+// canvas over about 16.7 million, so a big sheet's picture comes down from DPI to fit.
+const MAX_CANVAS_PX = 16e6;
 // The camera stands this far over the ground for the plan's picture, and sees this far (m).
 const ABOVE = 500;
 const DEPTH = 5000;
@@ -493,10 +498,16 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 				const points = shape === 'points' ? kind.resize.points( entry.params ) : null;
 				if ( outline?.top ) {
 
-					// A pit: the top of its cut, and its floor dashed (out of sight, as drawings show it).
-					const rect = ( { u0, u1, v0, v1 } ) => [ [ u0, v0 ], [ u1, v0 ], [ u1, v1 ], [ u0, v1 ] ].map( ( [ u, v ] ) => onGround( content, u, 0, - v ) );
-					lines.push( { points: rect( outline.top ), closed: true, width: WEIGHTS.outline, colour } );
-					if ( outline.floor ) lines.push( { points: rect( outline.floor ), closed: true, width: WEIGHTS.dimension, colour, dash: [ 2, 1 ] } );
+					// A pit: the top of its cut, and its floor dashed (out of sight, as drawings show it). A
+					// rectangle's are { u0, u1, v0, v1 }; a shaped pit's are loops of [ u, v ] points, every
+					// piece of each (topLoops, floorLoops).
+					const loop = points => points.map( ( [ u, v ] ) => onGround( content, u, 0, - v ) );
+					const rect = ( { u0, u1, v0, v1 } ) => loop( [ [ u0, v0 ], [ u1, v0 ], [ u1, v1 ], [ u0, v1 ] ] );
+					const shaped = Array.isArray( outline.top );
+					const tops = shaped ? outline.topLoops ?? [ outline.top ] : [ outline.top ];
+					const floors = ! outline.floor ? [] : shaped ? outline.floorLoops ?? [ outline.floor ] : [ outline.floor ];
+					for ( const top of tops ) if ( shaped ? top.length > 2 : true ) lines.push( { points: shaped ? loop( top ) : rect( top ), closed: true, width: WEIGHTS.outline, colour } );
+					for ( const floor of floors ) if ( shaped ? floor.length > 2 : true ) lines.push( { points: shaped ? loop( floor ) : rect( floor ), closed: true, width: WEIGHTS.dimension, colour, dash: [ 2, 1 ] } );
 
 				} else if ( points?.length > 1 ) {
 
@@ -667,17 +678,31 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 		const picture = planPicture( s, dpi );
 		const { viewport: v } = page.layout;
 		page.images.push( { bytes: picture.bytes, url: picture.url, type: 'jpg', x: v.x, y: v.y, w: v.w, h: v.h } );
+		page.planDpi = picture.dpi;
 		const entries = s.sections.map( label => sectionEntries().find( e => e.params.label === label ) ).filter( Boolean );
 		const slots = sectionSlots( page.layout, entries.length );
 		for ( const [ i, entry ] of entries.entries() ) {
 
 			const drawing = siteSection( sections.lineOf( entry ), sections.sources(), { below: entry.params.below } );
 			const label = entry.params.label;
-			const fitted = fitSection( slots[ i ], scale => sectionSvg( drawing, { scale, label } ), s.scale );
-			// Its own title goes: the sheet titles it in words (sectionTitle) under the picture.
-			const svg = sectionSvg( drawing, { scale: fitted.scale, label, standalone: true } ).svg.replace( /<text class="ss-title"[^>]*>.*?<\/text>/, '' );
-			const image = await svgPicture( svg, fitted.w, fitted.h, dpi === DPI ? SECTION_DPI : dpi );
+			const fitted = fitSection( slots[ i ], scale => sectionSvg( drawing, { scale, label, tidy: true } ), s.scale );
+			// Its fills (the soil's hatching, the walls, pipes) as a picture, and its lines and words
+			// over them as the PDF's own lines and text, at their size on the sheet; its own title
+			// goes: the sheet titles it in words (sectionTitle) under it.
+			const { svg, width, height, vectors } = sectionSvg( drawing, { scale: fitted.scale, label, standalone: true, tidy: true, fillsOnly: true } );
+			const image = await svgPicture( svg.replace( /<text class="ss-title"[^>]*>.*?<\/text>/, '' ), fitted.w, fitted.h, dpi === DPI ? SECTION_DPI : dpi );
 			page.images.push( { ...image, type: 'png', x: fitted.x, y: fitted.y, w: fitted.w, h: fitted.h } );
+			const k = fitted.w / width;
+			const mm = v => Math.round( v * 1000 ) / 1000;
+			const at = ( [ px, py ] ) => [ mm( fitted.x + px * k ), mm( fitted.y + ( height - py ) * k ) ];
+			for ( const line of vectors.lines ) page.lines.push( { ...line, points: line.points.map( at ), width: line.width * k, ...line.dash ? { dash: line.dash.map( d => d * k ) } : {} } );
+			for ( const text of vectors.texts ) {
+
+				const [ tx, ty ] = at( [ text.x, text.y ] );
+				page.texts.push( { ...text, x: tx, y: ty, size: text.size * k, colour: '#000000' } );
+
+			}
+
 			const title = sectionTitle( label, fitted );
 			page.lines.push( ...title.lines );
 			page.texts.push( ...title.texts );
@@ -692,9 +717,10 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 	// middle, turned as the sheet is, orthographic to exactly its ground, tile by tile into one canvas.
 	// Markups and section lines are left out of it (they're drawn as lines over it), as is what's
 	// selected. { bytes (JPEG, for the PDF), url (for the preview), width, height }.
-	function planPicture( s, dpi ) {
+	function planPicture( s, asked ) {
 
 		const { viewport: v, ground } = sheetLayout( s );
+		const dpi = fittedDpi( v.w, v.h, asked );
 		const width = Math.max( 1, Math.round( v.w / 25.4 * dpi ) );
 		const height = Math.max( 1, Math.round( v.h / 25.4 * dpi ) );
 		const out = document.createElement( 'canvas' );
@@ -748,7 +774,16 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 		}
 
 		const url = out.toDataURL( 'image/jpeg', 0.88 );
-		return { bytes: dataBytes( url ), url, width, height };
+		return { bytes: dataBytes( url ), url, width, height, dpi };
+
+	}
+
+	// The dots per inch a picture w x h mm is drawn at: dpi, or less where that would be more pixels
+	// than a canvas can hold (MAX_CANVAS_PX), to a whole number.
+	function fittedDpi( w, h, dpi ) {
+
+		const px = ( w / 25.4 * dpi ) * ( h / 25.4 * dpi );
+		return px <= MAX_CANVAS_PX ? dpi : Math.floor( dpi * Math.sqrt( MAX_CANVAS_PX / px ) );
 
 	}
 
@@ -762,8 +797,9 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 			image.src = url;
 			await image.decode();
 			const c = document.createElement( 'canvas' );
-			c.width = Math.max( 1, Math.round( w / 25.4 * dpi ) );
-			c.height = Math.max( 1, Math.round( h / 25.4 * dpi ) );
+			const fitted = fittedDpi( w, h, dpi );
+			c.width = Math.max( 1, Math.round( w / 25.4 * fitted ) );
+			c.height = Math.max( 1, Math.round( h / 25.4 * fitted ) );
 			const context = c.getContext( '2d' );
 			context.fillStyle = '#fff';
 			context.fillRect( 0, 0, c.width, c.height );
@@ -813,7 +849,9 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 			link.download = pdfName( first );
 			link.click();
 			setTimeout( () => URL.revokeObjectURL( link.href ), 5000 );
-			status.textContent = `${ pages.length === 1 ? '1 sheet' : `${ pages.length } sheets` } saved as ${ link.download }`;
+			// The dpi the plan's picture came out at: DPI, or less on a big sheet (MAX_CANVAS_PX).
+			const least = Math.min( ...pages.map( page => page.planDpi ?? DPI ) );
+			status.textContent = `${ pages.length === 1 ? '1 sheet' : `${ pages.length } sheets` } saved as ${ link.download } (plan picture at ${ least } dpi)`;
 			return bytes;
 
 		} catch ( err ) {

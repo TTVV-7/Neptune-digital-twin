@@ -250,10 +250,12 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 			dimensions: true,
 			depth: true,
 			label: resizeText,
+			// The top of the cut and its floor: a rectangle's as { u0, u1, v0, v1 }; a shaped pit's as
+			// its largest piece's points, with every loop of each (topLoops, floorLoops) as well.
 			outlines: params => {
 
-				const { top, floor } = outlines( planExcavation( params ).geom );
-				return { top, floor };
+				const { top, floor, topLoops, floorLoops } = outlines( planExcavation( params ).geom );
+				return topLoops ? { top, floor, topLoops, floorLoops } : { top, floor };
 
 			},
 		},

@@ -4,7 +4,8 @@
 // landscape at 1:200 with the title typed: the frame on the plan is the viewport's millimetres times
 // 0.2 m on the ground; dragged, the sheet's centre follows; section A-A ticked; Export PDF downloads
 // a PDF which, loaded with pdf-lib in Node, is one A3 landscape page with the title block's words,
-// the plan's picture (an image) and SECTION A-A; + Sheet at A1 1:500 makes it two pages; the sheets
+// the plan's picture (an image), SECTION A-A with its words as text, and no NaN in it (a shaped pit's
+// outline is drawn too); + Sheet at A1 1:500 makes it two pages; the sheets
 // are saved and back after a reload; Ctrl+P opens the card instead of the browser's print; and a
 // layout from before saves the same after a reload, with no sheets in it.
 //
@@ -161,6 +162,10 @@ test( 'Print opens the card in plan view; A3 landscape at 1:200, the title typed
 		const pit = await models.load( { kind: 'excavation', params: { width: 20, length: 30, depth: 8.5, support: 'sheet-piles', bracing: 'auto', outline: 'floor' }, east: 0, north: 0, up: null, heading: 0 } );
 		earthworks?.anims.delete( pit );
 		terrain?.flush();
+		// A shaped pit (an L) too: its outline is points, not a rectangle.
+		const ell = await models.load( { kind: 'excavation', params: { points: [ [ - 4, - 4 ], [ 4, - 4 ], [ 4, 0 ], [ 0, 0 ], [ 0, 4 ], [ - 4, 4 ] ], depth: 2, slope: 1, support: 'none', outline: 'top' }, east: 16, north: - 17, up: null, heading: 0 } );
+		earthworks?.anims.delete( ell );
+		terrain?.flush();
 		await models.load( itemConfig( library.find( i => i.id === 'container-20' ), { east: 26, north: 6, heading: 90 } ) );
 		await markups.add( [ { type: 'dimension', offset: 4, points: [ { east: - 10, north: 15, up: 0 }, { east: 10, north: 15, up: 0 } ] } ], 'add dimension' );
 		await models.load( { kind: 'section', name: 'Section A-A', params: { points: [ [ - 20, 0 ], [ 20, 0 ] ], label: 'A' }, east: 5, north: 0, up: null, heading: 0 } );
@@ -237,15 +242,26 @@ test( 'section A-A ticked; Export PDF: one A3 landscape page, the title block, t
 	assert.deepEqual( ( await page.evaluate( () => window.twin.print.sheet ) ).sections, [ 'A' ] );
 	await page.waitForFunction( () => document.querySelector( '.print-card .preview svg' )?.textContent.includes( 'SECTION A-A' ), null, { timeout: 30000 } );
 	await shot( 'print-preview' );
+	// The preview has the shaped pit's outline, and no point that isn't a number.
+	assert.ok( ! ( await page.evaluate( () => document.querySelector( '.print-card .preview svg' ).outerHTML ) ).includes( 'NaN' ) );
+	const polygons = await page.evaluate( () => [ ...document.querySelectorAll( '.print-card .preview svg polygon' ) ].map( p => p.getAttribute( 'points' ).trim().split( /\s+/ ).length ) );
+	assert.ok( polygons.includes( 6 ), `an L's six corners among ${ polygons }` );
 	const { bytes, filename } = await exportPdf( 'sheet-a3.pdf' );
 	assert.equal( filename, 'Main St pump station - SK-101.pdf' );
 	const doc = await pdfLib.PDFDocument.load( bytes );
 	assert.equal( doc.getPageCount(), 1 );
 	const [ one ] = doc.getPages();
 	assert.ok( Math.abs( one.getWidth() - 420 * PT_PER_MM ) < 0.01 && Math.abs( one.getHeight() - 297 * PT_PER_MM ) < 0.01 );
-	const words = wordsIn( contentOf( one ) );
+	const content = contentOf( one );
+	// No NaN anywhere in the page's drawing (a shaped pit's outline once put it there).
+	assert.ok( ! /NaN/.test( content ) );
+	const words = wordsIn( content );
 	for ( const word of [ 'Main St pump station', 'Shoring layout', 'SK-101', 'SCALE 1:200 AT A3', 'SECTION A-A', '1 OF 1', 'JD', 'MK', '20.0 m', 'PLAN  1:200' ] ) assert.ok( words.includes( word ), `"${ word }" is on the sheet: ${ words.join( ' | ' ) }` );
-	// The plan's picture, and the section's.
+	// The section's words are the PDF's own text (its lines too), over a picture of its fills: the
+	// pit's depth, and the levels in its margin.
+	assert.ok( words.some( w => /^8\.50 m deep$/.test( w ) ), words.join( ' | ' ) );
+	assert.ok( words.includes( '0.0' ) );
+	// The plan's picture, and the section's fills.
 	assert.equal( imagesOf( one ).length, 2 );
 
 } );

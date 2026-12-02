@@ -4,7 +4,7 @@ import { getKind, listKinds } from './kinds.js';
 import { isTyping } from './walk.js';
 import { toast } from './placement.js';
 import { SITE } from './config.js';
-import { addLayer as addCadLayer, emptyLayers, itemLocked, itemShown, layerById, layerColour, normaliseLayers, PRECISIONS, removeLayer, saveLayers, setKindLocked, updateLayer } from './cad-layers.js';
+import { addLayer as addCadLayer, emptyLayers, itemLocked, itemShown, layerById, layerColour, normaliseLayers, OTHER_CATEGORY, PRECISIONS, removeLayer, rowCategories, saveLayers, setKindLocked, showRowOf, updateLayer, YOUR_MODELS as OWN_MODELS } from './cad-layers.js';
 
 // The Show panel, on the right on top of the Controls panel (legend.js places the two together):
 // what's drawn. Each layer has an eye to hide it: the flatten areas' red boxes, the excavations'
@@ -40,8 +40,8 @@ const STORAGE_KEY = 'neptune-twin.layers';
 // Narrower than this (px) counts as a phone: the panel starts folded away, as the Controls do.
 const PHONE_WIDTH = 700;
 // Placed models that aren't library items: dropped on the page or listed in config.js.
-const YOUR_MODELS = 'Your models';
-const OTHER = 'Other';
+const YOUR_MODELS = OWN_MODELS;
+const OTHER = OTHER_CATEGORY;
 const LABELS = 'labels';
 // What the Labels layer counts and hides (earthworks.js, laydown.js).
 const LABEL_ELEMENTS = '.earthworks-labels .label, .laydown-label';
@@ -91,10 +91,10 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	const badge = button.querySelector( '.badge' );
 	const buttonIcon = button.querySelector( '.icon' );
-	const categories = new Map( library.map( item => [ item.id, item.category ] ) );
-	// Library items placed as a kind (the tower crane, set up in the P panel) go in their category's
-	// row with the other cranes, not with the site's areas; their layouts don't save the item's id.
-	const kindCategories = new Map( library.filter( item => item.kind ).map( item => [ item.kind, item.category ] ) );
+	// Each library id's category, and those of library items placed as a kind (the tower crane, set up
+	// in the P panel), which go in their category's row; their layouts don't save the item's id.
+	const rowsBy = rowCategories( library );
+	const { kindCategories } = rowsBy;
 
 	const saved = storage( () => JSON.parse( localStorage.getItem( STORAGE_KEY ) ) ) ?? {};
 	const hiddenLayers = new Set( Array.isArray( saved.hidden ) ? saved.hidden.filter( id => typeof id === 'string' ) : [] );
@@ -113,8 +113,8 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	// A row of library items (rows.js) goes with that item: a row of barriers under Barriers & fencing.
 	const itemOf = entry => getKind( entry.kind )?.item?.( entry.params ) ?? null;
-	const categoryOf = entry => kindCategories.get( entry.kind ) ?? categories.get( itemOf( entry ) ?? entry.library ) ?? ( entry.library ? OTHER : YOUR_MODELS );
-	const layerOf = entry => entry.kind && ! kindCategories.has( entry.kind ) && ! itemOf( entry ) ? `kind:${ entry.kind }` : `category:${ categoryOf( entry ) }`;
+	// Its row's id (cad-layers.js showRowOf, which the MCP server uses too, so both lock the same).
+	const layerOf = entry => showRowOf( entry, rowsBy, itemOf );
 	// What a layer's count adds up: a row counts its copies.
 	const countOf = entry => getKind( entry.kind )?.count?.( entry ) ?? 1;
 	const drawn = id => ! before && ! hiddenLayers.has( id );
