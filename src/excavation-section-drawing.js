@@ -50,6 +50,8 @@ const STRUT = 0.45;
 const RAKER = 0.3;
 const POST = 0.3;
 const BOND = 0.24;
+// A tieback's tendon in its free length, cut (a strand bundle in its sheath: tool default).
+const TENDON = 0.1;
 // Soldier piles (HP310): the inner flange 0.15 m in from the outline, the outer 0.155 m out, and
 // 75 mm lagging behind the inner flanges [GEC4] 5.4.2 Table 12, up to the soil's face.
 const PILE_OUT = 0.155;
@@ -1069,6 +1071,412 @@ export function sideMethodText( side ) {
 	if ( side.method === 'wall' || side.method === 'trench' ) return SYSTEMS[ side.system ].label.toLowerCase();
 	if ( side.method === 'bench' ) return side.steps > 1 ? 'stepped' : 'cut vertical';
 	return side.profile === 'slope' ? `sloped ${ ratio( side.slope ) }` : 'cut vertical, unsupported';
+
+}
+
+// --- a cut at any angle ----------------------------------------------------------------------------
+
+// The design's depth below the rim along any line through a rectangle's pit, exactly, as depthLine
+// gives it along u or v: the line from origin ([ u, v ]) along dir (a unit [ du, dv ]), s from `from`
+// to `to`. Each side's distance inside its top edge changes along the line at its own rate (none for
+// a side the line runs along), so every side varies, and the shallowest wins as before.
+export function depthAlongLine( geom, { origin, dir, cap = geom.depth, from, to } ) {
+
+	// A u side (axis 1: the right and left) is measured along u, a v side along v.
+	const varying = geom.sides.map( side => {
+
+		const k = side.axis === 1 ? 0 : 1;
+		return { side, e0: side.top - side.sign * origin[ k ], de: - side.sign * dir[ k ] };
+
+	} );
+	const breaks = new Set( [ from, to ] );
+	for ( const { side, e0, de } of varying ) {
+
+		if ( Math.abs( de ) < 1e-12 ) continue;
+		for ( const e of profileBreaks( side ) ) {
+
+			const s = ( e - e0 ) / de;
+			if ( s > from && s < to ) breaks.add( s );
+
+		}
+
+	}
+
+	const xs = [ ...breaks ].sort( ( a, b ) => a - b );
+	const pieces = [];
+	for ( let i = 0; i < xs.length - 1; i ++ ) {
+
+		const [ a, b ] = [ xs[ i ], xs[ i + 1 ] ];
+		if ( b - a < 1e-9 ) continue;
+		const lines = [ [ cap, 0 ] ];
+		let cut = true;
+		for ( const { side, e0, de } of varying ) {
+
+			const piece = profilePiece( side, e0, de, ( a + b ) / 2 );
+			if ( piece === null ) cut = false;
+			else if ( piece !== Infinity ) lines.push( piece );
+
+		}
+
+		if ( ! cut ) continue;
+		// The shallowest of the lines, which may change where two of them cross (a hip, cut on the
+		// slant).
+		const at = [ a, b ];
+		for ( let j = 0; j < lines.length; j ++ ) {
+
+			for ( let k = j + 1; k < lines.length; k ++ ) {
+
+				const [ [ a1, k1 ], [ a2, k2 ] ] = [ lines[ j ], lines[ k ] ];
+				if ( Math.abs( k1 - k2 ) < 1e-12 ) continue;
+				const s = ( a2 - a1 ) / ( k1 - k2 );
+				if ( s > a + 1e-9 && s < b - 1e-9 ) at.push( s );
+
+			}
+
+		}
+
+		at.sort( ( p, q ) => p - q );
+		for ( let j = 0; j < at.length - 1; j ++ ) {
+
+			const [ p, q ] = [ at[ j ], at[ j + 1 ] ];
+			if ( q - p < 1e-9 ) continue;
+			const m = ( p + q ) / 2;
+			const [ a0, k0 ] = lines.reduce( ( best, line ) => line[ 0 ] + line[ 1 ] * m < best[ 0 ] + best[ 1 ] * m ? line : best );
+			pieces.push( { s0: p, s1: q, d0: a0 + k0 * p, d1: a0 + k0 * q } );
+
+		}
+
+	}
+
+	return mergePieces( pieces );
+
+}
+
+// A pit drawn by its points, along any line: its design's depth sampled every `step` (as the
+// terrain digs it), straight between samples, where it's cut.
+function polygonAlongLine( geom, { origin, dir, cap, from, to, step } ) {
+
+	const n = Math.max( 1, Math.ceil( ( to - from ) / step ) );
+	const samples = [];
+	for ( let i = 0; i <= n; i ++ ) {
+
+		const s = i === n ? to : from + i * ( to - from ) / n;
+		const d = depthAt( geom, origin[ 0 ] + dir[ 0 ] * s, origin[ 1 ] + dir[ 1 ] * s, cap );
+		samples.push( [ s, d === - Infinity ? null : d ] );
+
+	}
+
+	const pieces = [];
+	for ( let i = 0; i < samples.length - 1; i ++ ) {
+
+		const [ [ s0, d0 ], [ s1, d1 ] ] = [ samples[ i ], samples[ i + 1 ] ];
+		if ( d0 !== null && d1 !== null && s1 - s0 > 1e-9 ) pieces.push( { s0, s1, d0, d1 } );
+
+	}
+
+	return mergePieces( pieces );
+
+}
+
+// A circle (a strut or a tendon cut square) or an ellipse (cut on the slant) as a polygon: rx across
+// the drawing, ry up it.
+export function ellipsePoints( s, y, rx, ry = rx, sides = 24 ) {
+
+	return Array.from( { length: sides }, ( _, i ) => {
+
+		const a = 2 * Math.PI * i / sides;
+		return [ s + rx * Math.cos( a ), y + ry * Math.sin( a ) ];
+
+	} );
+
+}
+
+// The section through a pit along any line in its own frame: from origin ([ u, v ], metres from the
+// pit's middle) along dir (a unit [ du, dv ]), s from `from` to `to`, y up from the rim, the ground
+// along it groundAt( s ) (metres up from the rim, null if unknown). What the pit's own section
+// draws, for a line at any angle to it (site-section.js uses sectionDrawing itself for a line square
+// to it): { from, to, top, bottom, fills, lines, dims, labels }, as sectionDrawing's.
+//   - the design surface, exactly (depthAlongLine), or a shaped pit's sampled;
+//   - each wall where the line crosses its side, its band as thick as the wall over the cosine of
+//     the angle between the line and the wall's square (as a shaped pit's edges are cut), from its
+//     stick-up to its toe, with the walers in it; a line within 20° of running along a wall shows
+//     its face only, with a note;
+//   - each strut, raker, brace and tieback where it crosses the vertical plane of the line, as a
+//     section (a circle of its size, cut: true; a tendon in its bond is a bond, before it the free
+//     length's thin tendon); members within NEAR of the plane drawn whole, as seen; king posts
+//     within NEAR of it standing;
+//   - the tiebacks' no-dig zone where the line runs through it, as a line at the ground.
+export function obliqueCut( design, { origin = [ 0, 0 ], dir = [ 1, 0 ], from = - 20, to = 20, groundAt = () => 0, unit = 1.2 } = {} ) {
+
+	const { geom, plan, stage, stages } = design;
+	const D = geom.depth;
+	const WALER = plan.waler?.depth ?? WALER_DEPTH;
+	const finished = stage.index === stages.length - 1;
+	const step = Math.min( 0.25, Math.max( 0.02, ( to - from ) / 1000 ) );
+	const along = ( cap, g = geom ) => g.polygon ? polygonAlongLine( g, { origin, dir, cap, from, to, step } ) : depthAlongLine( g, { origin, dir, cap, from, to } );
+	const ground = groundLine( groundAt, from, to, Math.max( 0.25, ( to - from ) / 600 ) );
+	const finalPieces = along( D );
+	const stagePieces = finished ? finalPieces : along( stage.dig, geometryAtStage( geom, plan, stage ) );
+	const surface = surfaceLine( stagePieces, ground );
+	const final = finished ? surface : surfaceLine( finalPieces, ground );
+	const groundTop = Math.max( 0, ...ground.map( ( [ , y ] ) => y ) );
+	// Across the line: how far a point of the pit [ u, v ] is off it, and how far along it.
+	const normal = [ - dir[ 1 ], dir[ 0 ] ];
+	const off = ( u, v ) => ( u - origin[ 0 ] ) * normal[ 0 ] + ( v - origin[ 1 ] ) * normal[ 1 ];
+	const sOf = ( u, v ) => ( u - origin[ 0 ] ) * dir[ 0 ] + ( v - origin[ 1 ] ) * dir[ 1 ];
+	// A member's point [ x, y, z ] (excavation-design.js: u, up, -v) as [ s, w (off the line), y ].
+	const toLine = ( [ x, y, z ] ) => [ sOf( x, - z ), off( x, - z ), y ];
+
+	let deepest = D + 1;
+	if ( plan.walls.length ) deepest = Math.max( deepest, D + plan.toe );
+	for ( const m of plan.members ) for ( const p of [ m.a, m.b ] ) if ( p && Math.abs( toLine( p )[ 1 ] ) <= NEAR ) deepest = Math.max( deepest, - p[ 1 ] );
+	const bottom = - deepest - 1.5;
+
+	const fills = [
+		{ kind: 'cut', points: [ ...ground, ...[ ...surface ].reverse() ] },
+		{ kind: 'soil', points: [ ...surface, [ to, bottom ], [ from, bottom ] ] },
+	];
+	if ( ! finished ) fills.push( { kind: 'todo', points: [ ...surface, ...[ ...final ].reverse() ] } );
+	const lines = [ { kind: 'ground', points: ground, dashed: true }, { kind: 'surface', points: surface } ];
+	if ( ! finished ) lines.push( { kind: 'final', points: final, dashed: true } );
+	const dims = [];
+	const labels = [];
+	const drawing = { oblique: true, from, to, top: 0, bottom, stage: finished ? null : { index: stage.index, count: stages.length, label: stage.label, dig: stage.dig }, fills, lines, dims, labels };
+	const metres = value => `${ value.toFixed( value < 10 ? 2 : 1 ) } m`;
+	const label = ( id, s, y, text, align = 'middle', kind = 'note', value ) => text !== '' && labels.push( { id, s, y, text, align, kind, value } );
+	const rect = ( s0, s1, y0, y1 ) => [ [ Math.min( s0, s1 ), y0 ], [ Math.max( s0, s1 ), y0 ], [ Math.max( s0, s1 ), y1 ], [ Math.min( s0, s1 ), y1 ] ];
+	const band = ( [ s0, y0 ], [ s1, y1 ], width ) => {
+
+		const len = Math.hypot( s1 - s0, y1 - y0 ) || 1;
+		const [ ns, ny ] = [ - ( y1 - y0 ) / len * width / 2, ( s1 - s0 ) / len * width / 2 ];
+		return [ [ s0 + ns, y0 + ny ], [ s1 + ns, y1 + ny ], [ s1 - ns, y1 - ny ], [ s0 - ns, y0 - ny ] ];
+
+	};
+
+	// The deepest the line goes, with its depth.
+	let low = null;
+	for ( const p of finalPieces ) for ( const [ s, d ] of [ [ p.s0, p.d0 ], [ p.s1, p.d1 ] ] ) if ( d > 0 && ( ! low || d > low[ 1 ] + 1e-9 ) ) low = [ s, d ];
+	if ( low ) dims.push( { id: 'depth', kind: 'v', from: 0, to: - low[ 1 ], at: low[ 0 ], base: low[ 0 ], text: `${ metres( low[ 1 ] ) } deep`, value: low[ 1 ] } );
+
+	// --- walls where the line crosses them ---------------------------------------------------
+
+	const walls = stage.walls ? wallCrossings( geom, origin, dir, from, to ) : [];
+	let toeShown = false;
+	for ( const { side, s, dir: way, slant } of walls ) {
+
+		const name = geom.polygon ? `E${ side.n }` : `side ${ side.n }`;
+		if ( slant === null ) {
+
+			label( `along-${ side.n }`, s, 0.6 * unit, `${ name } runs along the cut: its face shown only`, 'middle', 'note' );
+			lines.push( { kind: 'level', points: [ [ s, 0 ], [ s, - stage.dig ] ], dashed: true } );
+			continue;
+
+		}
+
+		const k2 = 1 / slant;
+		if ( side.method === 'trench' ) {
+
+			fills.push( { kind: 'panel', points: rect( s - way * PANEL * k2, s, - stage.dig, ABOVE ), side: side.n } );
+			label( `wall-${ side.n }`, s, ABOVE + 0.6 * unit, `${ name } · ${ sideMethodText( side ) }`, 'middle', 'side' );
+			continue;
+
+		}
+
+		const system = SYSTEMS[ side.system ];
+		const toe = - D - plan.toe;
+		const top = system.stickUp;
+		const inner = s - way * system.inner * k2;
+		if ( side.system === 'soldier-piles' ) {
+
+			fills.push( { kind: 'steel', points: rect( inner, s + way * PILE_OUT * k2, toe, top ), beyond: true, side: side.n } );
+			fills.push( { kind: 'timber', points: rect( s - way * LAGGING_IN * k2, s + way * system.back * k2, - stage.dig, 0 ), side: side.n } );
+
+		} else if ( side.system === 'sheet-piles' ) fills.push( { kind: 'steel', points: rect( inner, s + way * system.back * k2, toe, top ), side: side.n } );
+		else {
+
+			const back = s + way * system.back * k2;
+			fills.push( { kind: 'concrete', points: rect( inner, back, toe, top - CAP_DEPTH ), side: side.n } );
+			fills.push( { kind: 'concrete', points: rect( inner - way * CAP_OVER * k2, back + way * CAP_OVER * k2, top - CAP_DEPTH, top ), cap: true, side: side.n } );
+
+		}
+
+		// Its walers, cut where the line crosses the wall, once their level is in.
+		for ( const m of plan.members.filter( m => m.type === 'waler' && m.side === side.n && m.level < stage.installed ) ) {
+
+			const y = m.a[ 1 ];
+			fills.push( { kind: 'member', points: rect( inner, inner - way * WALER * k2, y - WALER_DEPTH / 2, y + WALER_DEPTH / 2 ), member: 'waler', level: m.level, cut: true } );
+
+		}
+
+		const piles = plan.pileLength[ side.system ];
+		label( `wall-${ side.n }`, s, top + 0.6 * unit, `${ name } · ${ sideMethodText( side ) }${ piles ? `, ${ piles.toFixed( 1 ) } m ${ side.system === 'sheet-piles' ? 'sheets' : 'piles' }` : '' }`, 'middle', 'side', piles );
+		if ( ! toeShown ) {
+
+			const back = s + way * Math.max( system.back, PILE_OUT ) * k2;
+			dims.push( { id: 'toe', kind: 'v', from: - D, to: toe, at: back + way * 3 * unit, base: back, text: `toe ${ metres( plan.toe ) }`, value: plan.toe } );
+			plan.levels.forEach( ( z, i ) => label( `level-${ side.n }-${ i + 1 }`, inner - way * ( WALER * k2 + 0.15 ), - z, `L${ i + 1 }`, way > 0 ? 'end' : 'start', 'level', z ) );
+			toeShown = true;
+
+		}
+
+	}
+
+	// --- members: cut where they cross the line's plane, or seen within NEAR of it -----------------
+
+	const installed = m => m.level === null || m.level === undefined || m.level < stage.installed;
+	const SIZES = { strut: STRUT, corner: STRUT, raker: RAKER };
+	for ( const m of plan.members ) {
+
+		if ( ! installed( m ) || ! stage.walls || ! m.b ) continue;
+		const [ sa, wa, ya ] = toLine( m.a );
+		const [ sb, wb, yb ] = toLine( m.b );
+		if ( m.type === 'kingpost' ) {
+
+			if ( Math.abs( wa ) <= NEAR + POST / 2 ) fills.push( { kind: 'member', points: rect( sa - POST / 2, sa + POST / 2, ya, yb ), member: 'kingpost' } );
+			continue;
+
+		}
+
+		if ( ! [ 'strut', 'corner', 'raker', 'tieback' ].includes( m.type ) ) continue;
+		// Within NEAR of the plane all along: drawn whole, as seen.
+		if ( Math.abs( wa ) <= NEAR && Math.abs( wb ) <= NEAR ) {
+
+			if ( m.type === 'tieback' ) {
+
+				const [ sf, , yf ] = toLine( m.bondStart );
+				lines.push( { kind: 'free', points: [ [ sa, ya ], [ sf, yf ] ] } );
+				fills.push( { kind: 'member', points: band( [ sf, yf ], [ sb, yb ], BOND ), member: 'bond', level: m.level, side: m.side } );
+
+			} else fills.push( { kind: 'member', points: band( [ sa, ya ], [ sb, yb ], SIZES[ m.type ] ), member: m.type, level: m.level } );
+			continue;
+
+		}
+
+		if ( wa * wb > 0 || Math.abs( wa - wb ) < 1e-9 ) continue;
+		// Where it crosses the plane, as a section: a circle of its size (an ellipse on the slant).
+		const t = wa / ( wa - wb );
+		const [ sc, yc ] = [ sa + t * ( sb - sa ), ya + t * ( yb - ya ) ];
+		// How square it crosses: its length on plan over its run across the line.
+		const [ da, db ] = [ [ m.a[ 0 ], - m.a[ 2 ] ], [ m.b[ 0 ], - m.b[ 2 ] ] ];
+		const planLength = Math.hypot( db[ 0 ] - da[ 0 ], db[ 1 ] - da[ 1 ] );
+		const stretch = planLength > 1e-9 ? Math.min( 5, planLength / Math.abs( wb - wa ) ) : 1;
+		if ( m.type === 'tieback' ) {
+
+			const bonded = t * m.length >= m.free;
+			const size = bonded ? BOND : TENDON;
+			fills.push( { kind: 'member', points: ellipsePoints( sc, yc, size / 2 * stretch, size / 2 ), member: bonded ? 'bond' : 'tendon', level: m.level, side: m.side, cut: true, circle: { s: sc, y: yc, rx: size / 2 * stretch, ry: size / 2 } } );
+			continue;
+
+		}
+
+		const size = SIZES[ m.type ];
+		fills.push( { kind: 'member', points: ellipsePoints( sc, yc, size / 2 * stretch, size / 2 ), member: m.type, level: m.level, cut: true, circle: { s: sc, y: yc, rx: size / 2 * stretch, ry: size / 2 } } );
+
+	}
+
+	// --- the tiebacks' no-dig zones the line runs through ----------------------------------------
+
+	if ( ! geom.polygon ) {
+
+		for ( const side of geom.sides ) {
+
+			const anchors = plan.anchors[ side.n ];
+			if ( ! anchors ) continue;
+			// The zone: from the side's top edge out by the anchors' reach, along the side's length.
+			const k = side.axis === 1 ? 0 : 1;
+			const [ lo, hi ] = sideExtent( geom, side );
+			const span = clipToBox( origin, dir, from, to, k, side.sign > 0 ? [ side.top, side.top + anchors.reach ] : [ - side.top - anchors.reach, - side.top ], 1 - k, [ lo, hi ] );
+			if ( ! span ) continue;
+			const y = Math.max( groundAtS( ground, span[ 0 ] ), groundAtS( ground, span[ 1 ] ) ) + 0.3 * unit;
+			lines.push( { kind: 'nodig', points: [ [ span[ 0 ], y ], [ span[ 1 ], y ] ], side: side.n } );
+			label( `nodig-${ side.n }`, ( span[ 0 ] + span[ 1 ] ) / 2, y + 0.6 * unit, `no-dig ${ metres( anchors.reach ) } (side ${ side.n }'s tiebacks)`, 'middle', 'anchor', anchors.reach );
+
+		}
+
+	}
+
+	drawing.top = groundTop + Math.max( 0, ...walls.filter( w => w.side.method === 'wall' ).map( w => SYSTEMS[ w.side.system ].stickUp ) ) + 2 * unit;
+	return drawing;
+
+}
+
+// A rectangle's side's reach along its length: between its neighbours' top edges.
+function sideExtent( geom, side ) {
+
+	const [ front, right, back, left ] = geom.sides;
+	return side.axis === 1 ? [ - back.top, front.top ] : [ - left.top, right.top ];
+
+}
+
+// Where the line (origin, dir, s from `from` to `to`) is inside a box [ a0, a1 ] on axis k and
+// [ b0, b1 ] on axis j: [ s0, s1 ] or null.
+function clipToBox( origin, dir, from, to, k, [ a0, a1 ], j, [ b0, b1 ] ) {
+
+	let [ lo, hi ] = [ from, to ];
+	for ( const [ axis, min, max ] of [ [ k, a0, a1 ], [ j, b0, b1 ] ] ) {
+
+		if ( Math.abs( dir[ axis ] ) < 1e-12 ) {
+
+			if ( origin[ axis ] < min || origin[ axis ] > max ) return null;
+			continue;
+
+		}
+
+		const [ t0, t1 ] = [ ( min - origin[ axis ] ) / dir[ axis ], ( max - origin[ axis ] ) / dir[ axis ] ].sort( ( p, q ) => p - q );
+		lo = Math.max( lo, t0 );
+		hi = Math.min( hi, t1 );
+
+	}
+
+	return hi - lo > 1e-9 ? [ lo, hi ] : null;
+
+}
+
+// Where a line crosses a pit's walls and trench systems' sides (a rectangle's sides, a shaped pit's
+// edges): [ { side, s, dir, slant } ] in order along it, as edgeCrossings gives a shaped pit's (dir
+// -1 where the pit is beyond it, towards +s; slant the cosine of the angle off square, or null
+// within 20° of along it).
+function wallCrossings( geom, origin, dir, from, to ) {
+
+	const out = [];
+	const slantOf = facing => Math.abs( facing ) < Math.cos( 70 * DEG ) ? null : Math.abs( facing );
+	if ( geom.polygon ) {
+
+		for ( const edge of geom.edges ?? [] ) {
+
+			if ( edge.method !== 'wall' && edge.method !== 'trench' ) continue;
+			const cross = dir[ 0 ] * edge.dir[ 1 ] - dir[ 1 ] * edge.dir[ 0 ];
+			if ( Math.abs( cross ) < 1e-9 ) continue;
+			const [ px, py ] = [ edge.a[ 0 ] - origin[ 0 ], edge.a[ 1 ] - origin[ 1 ] ];
+			const s = ( px * edge.dir[ 1 ] - py * edge.dir[ 0 ] ) / cross;
+			const t = ( px * dir[ 1 ] - py * dir[ 0 ] ) / cross;
+			if ( t < 0 || t > edge.length || s < from || s > to ) continue;
+			const facing = dir[ 0 ] * edge.inward[ 0 ] + dir[ 1 ] * edge.inward[ 1 ];
+			out.push( { side: edge, s, dir: facing > 0 ? - 1 : 1, slant: slantOf( facing ) } );
+
+		}
+
+		return out.sort( ( a, b ) => a.s - b.s );
+
+	}
+
+	for ( const side of geom.sides ) {
+
+		if ( side.method !== 'wall' && side.method !== 'trench' ) continue;
+		if ( side.method === 'trench' && ! lined( geom, side ) ) continue;
+		const k = side.axis === 1 ? 0 : 1;
+		if ( Math.abs( dir[ k ] ) < 1e-9 ) continue;
+		const s = ( side.sign * side.top - origin[ k ] ) / dir[ k ];
+		const [ lo, hi ] = sideExtent( geom, side );
+		const other = origin[ 1 - k ] + dir[ 1 - k ] * s;
+		if ( s < from || s > to || other < lo - 1e-9 || other > hi + 1e-9 ) continue;
+		// Inward is against the side's sign.
+		const facing = - side.sign * dir[ k ];
+		out.push( { side, s, dir: facing > 0 ? - 1 : 1, slant: slantOf( facing ) } );
+
+	}
+
+	return out.sort( ( a, b ) => a.s - b.s );
 
 }
 

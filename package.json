@@ -55,6 +55,8 @@
     "test:snaps-ui": "node --test scripts/test-snaps-ui.mjs",
     "test:measure": "node --test scripts/test-measure.mjs",
     "test:measure-ui": "node --test scripts/test-measure-ui.mjs",
+    "test:site-section": "node --test scripts/test-site-section.mjs",
+    "test:site-section-ui": "node --test scripts/test-site-section-ui.mjs",
     "test:site-items-ui": "node --test scripts/test-site-items-ui.mjs",
     "test:plant-ui": "node --test scripts/test-plant-ui.mjs",
     "test:logo-ui": "node --test scripts/test-logo-ui.mjs",
