@@ -8,7 +8,9 @@ import { useFastRaycast } from './raycast.js';
 import { frontToYaw } from './library.js';
 import { buildProcedural } from './procedural.js';
 import { getKind, kindParams } from './kinds.js';
+import { MAX_GROUND_ERROR, fitPlane, fitPoints, fitSurface, sameFit, surfaceLayout, surfacePoints } from './grade.js';
 import { addHitFilter, passesHitFilters } from './walk.js';
+import { PLACED_ORDER, drawnAfterGround } from './draw-order.js';
 
 const DOWN = new Vector3( 0, - 1, 0 );
 const _box = new Box3();
@@ -18,15 +20,26 @@ const _local = new Vector3();
 
 // Snapped models re-check the ground this often, because sharper tiles keep loading in.
 const SNAP_INTERVAL = 0.5;
+// How long (ms) a frame may spend reading the ground an area follows (readSurface).
+const SURFACE_BUDGET = 6;
 // Ground is sampled on a 3x3 grid reaching this far outside the footprint, and the median
 // height is used. A sample on the roof of Google's copy of the same building, or past the
 // berth edge in the water, is outvoted by the ones on the surrounding ground.
 const SNAP_MARGIN = 2;
+// The ground an area follows, smoothed (readSurface), is never this far (m) from the plane fitted
+// through the same ground: a reading that far out is something else, read again.
+const SURFACE_SANE = 50;
+// A smoothed ground read from coarser tiles than the plane through it now is read again, at most this
+// often (s).
+const SURFACE_REREAD = 5;
+// Ground from tiles coarser than MAX_GROUND_ERROR (grade.js) is never snapped to.
+const coarseHit = hit => ( hit.object.userData.tile?.geometricError ?? 0 ) > MAX_GROUND_ERROR;
 
 // Loads your own glTF/GLB models and places them in the terminal frame.
 // Each entry keeps an editable `state` that the placement panel changes.
 // Dispatches 'add', 'change' and 'remove' events with the entry, 'hide' with the entry when it's
-// hidden or shown by hand (setHidden), and 'visibility' when what's hidden changes at all.
+// hidden or shown by hand (setHidden), 'lock' with the entry when it's locked or unlocked
+// (setLocked), and 'visibility' when what's hidden changes at all.
 //
 // An entry is hidden (isHidden) when it's hidden by hand, which is part of the plan and saved
 // with it, or when `concealed( entry )` says so: the Show panel (layers.js) sets that, for
@@ -134,8 +147,15 @@ export class ModelManager extends EventDispatcher {
 			inConfig: !! config.inConfig,
 			// Saved for everyone by the admin (shared-items.js): its id there.
 			sharedId: config.sharedId ?? null,
+			// Its own id in the layout, given only once something refers to it (a markup pinned to
+			// it, markups.js), and saved with it from then on.
+			id: typeof config.id === 'string' && config.id ? config.id : null,
 			// Hidden by hand (the selection toolbar's Hide): saved with the layout.
 			hidden: config.hidden === true,
+			// Locked in the editor (sidebar.js), so it isn't moved, turned, resized, changed or deleted
+			// by accident: saved with the layout. Not the same as a Pro library item that's locked for
+			// a free account (premium.js), which is about picking new ones.
+			locked: config.locked === true,
 			footprint: new Box3().setFromObject( content ),
 			state: {
 				name: config.name ?? kind?.label ?? 'Model',
@@ -249,9 +269,23 @@ export class ModelManager extends EventDispatcher {
 		entry.groundError = detail.error;
 
 		const { pivot, state } = entry;
-		const up = round( ground + ( entry.parked?.rise ?? 0 ) );
-		entry.snapped = true;
-		if ( up !== state.up ) {
+		// The ground's height, and how far above it the kind puts itself (a flatten area raised or
+		// lowered, or at an exact finished height: snapLift).
+		const groundMoved = entry.groundUp !== round( ground );
+		entry.groundUp = round( ground );
+		const lift = getKind( entry.kind )?.snapLift?.( entry.params, entry.groundUp ) ?? 0;
+		const up = round( ground + ( entry.parked?.rise ?? 0 ) + lift );
+		// Still reading the ground it follows (readSurface): snapped again next frame.
+		entry.snapped = ! detail.pending;
+		// Snapped to a plane through the ground, or a smoothed surface ('plane' below): what was
+		// fitted is kept with it, and a change in that alone is a change too (a graded flatten area
+		// follows it), when it's more than a centimetre or so anywhere (grade.js sameFit).
+		const slope = detail.slope;
+		const sloped = slope && ! sameFit( slope, entry.groundSlope );
+		if ( sloped ) entry.groundSlope = slope;
+		// (At an exact height the area stays put as the ground under it changes, but its batters
+		// and the earth it moves don't.)
+		if ( up !== state.up || sloped || ( groundMoved && lift ) ) {
 
 			state.up = up;
 			if ( entry.parked ) entry.parked.up = up;
@@ -290,10 +324,16 @@ export class ModelManager extends EventDispatcher {
 		const mode = ( typeof snap === 'function' ? snap( entry.params ) : snap ) ?? 'median';
 		const original = mode.endsWith( '-original' ) && this.originalHeight;
 		pivot.updateMatrixWorld();
+		if ( mode.startsWith( 'plane' ) ) return this.readPlane( entry, original, detail );
 
+		// Round the kind's own rectangle where it gives one (centred at its x, z, 0 if left out), so
+		// what's built further out (a pit's fence) doesn't change the ground it's read from.
 		const margin = SNAP_MARGIN / state.scale;
-		const xs = [ footprint.min.x - margin, ( footprint.min.x + footprint.max.x ) / 2, footprint.max.x + margin ];
-		const zs = [ footprint.min.z - margin, ( footprint.min.z + footprint.max.z ) / 2, footprint.max.z + margin ];
+		const rect = getKind( entry.kind )?.snapRect?.( entry.params );
+		const [ x0, x1 ] = rect ? [ ( rect.x ?? 0 ) - rect.width / 2, ( rect.x ?? 0 ) + rect.width / 2 ] : [ footprint.min.x, footprint.max.x ];
+		const [ z0, z1 ] = rect ? [ ( rect.z ?? 0 ) - rect.length / 2, ( rect.z ?? 0 ) + rect.length / 2 ] : [ footprint.min.z, footprint.max.z ];
+		const xs = [ x0 - margin, ( x0 + x1 ) / 2, x1 + margin ];
+		const zs = [ z0 - margin, ( z0 + z1 ) / 2, z1 + margin ];
 		const ground = this.getGround();
 
 		const heights = [];
@@ -308,7 +348,7 @@ export class ModelManager extends EventDispatcher {
 
 					sample.error = 0;
 					const y = this.originalHeight( _origin.x, _origin.z, sample );
-					if ( y === null ) continue;
+					if ( y === null || ! ( sample.error <= MAX_GROUND_ERROR ) ) continue;
 					heights.push( y );
 					error = Math.max( error, sample.error );
 					continue;
@@ -317,7 +357,7 @@ export class ModelManager extends EventDispatcher {
 
 				_origin.y = 2000;
 				this.raycaster.set( _origin, DOWN );
-				const hit = this.raycaster.intersectObjects( ground, true ).find( h => h.object.isMesh && passesHitFilters( h ) );
+				const hit = this.raycaster.intersectObjects( ground, true ).find( h => h.object.isMesh && ! coarseHit( h ) && passesHitFilters( h ) );
 				if ( hit ) heights.push( hit.point.y );
 
 			}
@@ -332,6 +372,165 @@ export class ModelManager extends EventDispatcher {
 		const median = heights.length % 2 ? heights[ mid ] : ( heights[ mid - 1 ] + heights[ mid ] ) / 2;
 		// A flatten area goes down to the lowest ground around it, so whatever stands in it is cleared.
 		return round( mode.startsWith( 'lowest' ) ? heights[ 0 ] : median );
+
+	}
+
+	// 'plane' snapping: a plane fitted through the ground over the kind's rectangle (snapRect, or
+	// the footprint), its height at the middle returned and its slope in detail.slope, as { gx, gz }
+	// in the entry's own frame (grade.js). Seven by seven readings, so bumps and what stood on the
+	// ground don't tip it.
+	readPlane( entry, original, detail ) {
+
+		const { pivot, footprint } = entry;
+		const rect = getKind( entry.kind )?.snapRect?.( entry.params );
+		const width = rect?.width ?? footprint.max.x - footprint.min.x;
+		const length = rect?.length ?? footprint.max.z - footprint.min.z;
+		const ground = this.getGround();
+		const samples = [];
+		const sample = { error: 0 };
+		let error = 0;
+		for ( const [ x, z ] of fitPoints( width, length ) ) {
+
+			pivot.localToWorld( _origin.set( x, 0, z ) );
+			let y = null;
+			if ( original ) {
+
+				sample.error = 0;
+				y = this.originalHeight( _origin.x, _origin.z, sample );
+				if ( ! ( sample.error <= MAX_GROUND_ERROR ) ) y = null;
+				else error = Math.max( error, sample.error );
+
+			} else {
+
+				_origin.y = 2000;
+				this.raycaster.set( _origin, DOWN );
+				const hit = this.raycaster.intersectObjects( ground, true ).find( h => h.object.isMesh && ! coarseHit( h ) && passesHitFilters( h ) );
+				y = hit ? hit.point.y : null;
+
+			}
+
+			if ( y !== null ) samples.push( [ x, z, y ] );
+
+		}
+
+		const plane = fitPlane( samples );
+		if ( ! plane ) return null;
+		if ( detail ) {
+
+			detail.error = error;
+			detail.slope = { gx: Math.round( plane.gx * 1e5 ) / 1e5, gz: Math.round( plane.gz * 1e5 ) / 1e5 };
+
+		}
+
+		// A kind that follows the ground smoothed (a flatten area graded 'follow') wants the surface
+		// too: until it's read, the plane stands in (detail.pending), or what was read before while
+		// it's where it was.
+		const smoothing = getKind( entry.kind )?.snapSmoothing?.( entry.params ) ?? 0;
+		if ( smoothing > 0 ) {
+
+			const { result, pending } = this.readSurface( entry, original, { width, length, smoothing, plane, error } );
+			if ( detail && pending ) detail.pending = true;
+			if ( result ) {
+
+				if ( detail ) {
+
+					detail.slope = result.fit;
+					// As coarse as the coarsest it was read from, so a finer reading replaces it (snap()).
+					detail.error = Math.max( error, result.error ?? 0 );
+
+				}
+
+				return round( result.c );
+
+			}
+
+		} else delete entry.surfaceJob;
+
+		return round( plane.c );
+
+	}
+
+	// The ground under and round an area read on surfaceLayout's grid (up to 33 × 33 readings) and
+	// smoothed (grade.js fitSurface). That's a lot of raycasts against Google's tiles, so they're
+	// read a few milliseconds' worth a frame and kept: read again only when the area is moved,
+	// turned, resized or smoothed differently, or the ground under it changes (the 7 × 7 plane
+	// through it does: sharper tiles). { result, pending }: result is { c, fit } or null.
+	readSurface( entry, original, { width, length, smoothing, plane, error } ) {
+
+		const { pivot, state } = entry;
+		const place = [ state.east, state.north, state.heading, width, length, smoothing, !! original ].join();
+		const ground = [ Math.round( plane.c * 100 ), Math.round( plane.gx * 1e4 ), Math.round( plane.gz * 1e4 ), error ].join();
+		let job = entry.surfaceJob;
+		// Read from coarser tiles than the plane is now (tiles changed while it read, a few
+		// milliseconds a frame, as the camera moved): read again, now and then.
+		const coarser = job?.done && job.error > error * 2 + 1 && this.clock - job.finished > SURFACE_REREAD;
+		if ( ! job || job.place !== place || ( job.done && job.ground !== ground ) || coarser ) {
+
+			// Read again where it was: what was read before stands until this is.
+			const kept = job?.place === place ? job.result : null;
+			const layout = surfaceLayout( width, length, smoothing );
+			const points = surfacePoints( layout );
+			job = entry.surfaceJob = { place, ground, layout, points, heights: new Array( points.length ).fill( null ), next: 0, done: false, result: kept, error: 0, finished: 0 };
+
+		}
+
+		if ( ! job.done ) {
+
+			const scene = this.getGround();
+			const sample = { error: 0 };
+			const end = performance.now() + SURFACE_BUDGET;
+			while ( job.next < job.points.length ) {
+
+				const [ x, z ] = job.points[ job.next ];
+				pivot.localToWorld( _origin.set( x, 0, z ) );
+				let y = null;
+				if ( original ) {
+
+					y = this.originalHeight( _origin.x, _origin.z, sample );
+					// What the coarsest of Google's tiles says isn't the ground (MAX_GROUND_ERROR).
+					if ( ! ( sample.error <= MAX_GROUND_ERROR ) ) y = null;
+					else job.error = Math.max( job.error, sample.error );
+
+				} else {
+
+					_origin.y = 2000;
+					this.raycaster.set( _origin, DOWN );
+					const hit = this.raycaster.intersectObjects( scene, true ).find( h => h.object.isMesh && ! coarseHit( h ) && passesHitFilters( h ) );
+					y = hit ? hit.point.y : null;
+
+				}
+
+				job.heights[ job.next ++ ] = y;
+				if ( job.next % 16 === 0 && performance.now() > end ) break;
+
+			}
+
+			if ( job.next < job.points.length ) return { result: job.result, pending: true };
+			job.done = true;
+			job.finished = this.clock;
+			let fitted = fitSurface( job.layout, job.heights, smoothing, width, length );
+			// Absurd: nowhere near the plane through the same ground. Not taken; read again.
+			if ( fitted && ! ( Math.abs( fitted.c - plane.c ) <= SURFACE_SANE + error ) ) {
+
+				fitted = null;
+				job.ground = null;
+
+			}
+
+			// Nothing to speak of changed: the same fit, so nothing is made again for it.
+			if ( fitted && job.result && sameFit( fitted.fit, job.result.fit ) && Math.abs( fitted.c - job.result.c ) < 0.01 ) job.ground = ground;
+			else if ( fitted ) {
+
+				job.result = fitted;
+				job.result.error = job.error;
+
+			}
+
+			job.heights = null;
+
+		}
+
+		return { result: job.result, pending: ! job.done || ( job.ground === null && ! job.result ) };
 
 	}
 
@@ -443,6 +642,15 @@ export class ModelManager extends EventDispatcher {
 
 	}
 
+	// Lock an entry in the editor, or unlock it. It's saved like that.
+	setLocked( entry, locked ) {
+
+		if ( entry.locked === locked ) return;
+		entry.locked = locked;
+		this.dispatchEvent( { type: 'lock', entry } );
+
+	}
+
 	// Work out again which entries are drawn, after `concealed` changes what it says.
 	refreshHidden( entries = this.entries ) {
 
@@ -491,6 +699,22 @@ export class ModelManager extends EventDispatcher {
 
 	}
 
+	// An item's id, for what's linked to it (a markup pinned to it, a trench's end at a manhole): given
+	// one the first time it's asked for (an i and 8 letters or digits), and saved with it from then on
+	// (the 'id' event: layout.js saves).
+	idOf( entry ) {
+
+		if ( ! entry.id ) {
+
+			entry.id = `i${ Math.random().toString( 36 ).slice( 2, 10 ).padEnd( 8, '0' ) }`;
+			this.dispatchEvent( { type: 'id', entry } );
+
+		}
+
+		return entry.id;
+
+	}
+
 	toConfig( entry ) {
 
 		const { state } = entry;
@@ -517,8 +741,10 @@ export class ModelManager extends EventDispatcher {
 		if ( ! entry.recenter ) config.recenter = false;
 		if ( entry.front ) config.front = entry.front;
 		if ( entry.hidden ) config.hidden = true;
+		if ( entry.locked ) config.locked = true;
 		if ( entry.pivotAhead ) config.pivot = { ahead: round( entry.pivotAhead * state.scale ) };
 		if ( entry.library && ! entry.kind ) config.library = entry.library;
+		if ( entry.id ) config.id = entry.id;
 		return config;
 
 	}
@@ -534,19 +760,8 @@ function upgradeConfig( config ) {
 
 }
 
-// What's placed is drawn after the ground (Google's tiles and earthworks, renderOrder 0) and after a
-// flatten area's surface (flatten.js's SURFACE_ORDER, drawn over the ground without writing depth),
-// so it stands on that surface rather than under it. Parts that set an order of their own keep it.
-export const PLACED_ORDER = 1;
-function drawnAfterGround( object ) {
-
-	object.traverse( o => {
-
-		if ( ( o.isMesh || o.isLine || o.isPoints ) && o.renderOrder === 0 ) o.renderOrder = PLACED_ORDER;
-
-	} );
-
-}
+// What's placed is drawn after the ground and a flatten area's surface (draw-order.js).
+export { PLACED_ORDER, drawnAfterGround };
 
 // Whether an object is part of a hidden entry (see showOrHide).
 function inHidden( object ) {

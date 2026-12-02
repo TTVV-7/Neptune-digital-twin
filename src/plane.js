@@ -1,6 +1,7 @@
 import { AdditiveBlending, CylinderGeometry, Euler, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, Vector3 } from 'three';
 import { enuToLocal } from './geo.js';
 import { PLANE_TRICKS, countTricks, followLoop, loopGate, loopOffset, noseAngle, planeTricksOf } from './plane-tricks.js';
+import { CLIMB_EASE, COURSE_FLOOR, DASH, FLIGHT, HOOP_HEADROOM, climbRate, courseStep, createDashes, energyStep, stallStep } from './plane-flight.js';
 
 // Plane mode (World Drive): T turns the ride into a little plane. Wings swing down from its sides
 // with a jet under each, a fin rises at the back and (on a ride whose wheels can, cars.js) the
@@ -26,6 +27,7 @@ import { PLANE_TRICKS, countTricks, followLoop, loopGate, loopOffset, noseAngle,
 // It's made by the Driver it belongs to (the `plane` option) and drives that Driver's vehicle,
 // using its position (east, north, y, heading, speed), its rays and its camera.
 
+const KMH_ = 3.6;
 // How long (s) the kit takes to unfold and fold, and how high (m) it lifts as it unfolds.
 export const UNFOLD = 0.9;
 export const FOLD = 0.7;
@@ -42,8 +44,26 @@ const CEILING = 12000;
 // the one place to turn it back.) The live protocol's top speed is over the last of these
 // (live-protocol.js's TOP_SPEED, live.js's MAX_SPEED): they go up together.
 const SPEEDS = [ [ 0, 60 ], [ 30, 130 ], [ 150, 325 ], [ 600, 700 ], [ 2000, 1700 ], [ 6000, 5000 ], [ 12000, 12000 ] ];
+// On a world whose sights are far apart (WORLDS' `planeReach`: Mars's 4.5), the top speed is that
+// many times the table's at the ceiling, from REACH_FROM m up (on the same log scale of the height),
+// as it is below: 700 km/h at 600 m, about 4,100 at 2 km, 18,000 at 6 km and 54,000 at Mars's ceiling.
+// What's sent to others stays under live.js's MAX_SPEED whatever it is, so the live protocol is as it
+// was: they see it go from word to word.
+const REACH_FROM = 600;
 // Climbing or coming down (m/s): this much, plus this share of the height, up to the most.
 const CLIMB = { base: 6, share: 0.12, most: 250 };
+// Stalled, it sinks at this (m/s) till it has its speed back (plane-flight.js's stallStep).
+const STALL_SINK = 15;
+// Free flight's cruise (W and S's speed): a climb keeps at least this share of it, and level again it
+// comes back at this rate (1/s).
+const CRUISE_KEPT = 0.75;
+const CRUISE_BACK = 0.5;
+// TRICK with the phone's stick pushed past this, up or down, loops (as with UP or DOWN).
+const STICK_LOOP = 0.5;
+// Arrow keys (and the stick's flicks) a dash is asked with, by direction.
+const DASH_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+// The share of live weather's wind (m/s) the plane is carried along by (move).
+const PLANE_DRIFT = 0.7;
 // Speeding up (m/s²): at least this, or this share of the top speed there a second; slowing down
 // twice as fast.
 const ACCEL = { least: 6, share: 0.35 };
@@ -78,6 +98,42 @@ export const PARACHUTE = { open: 25, floor: 45, lead: 2, sink: 10, sinkLeast: 3,
 // and then come down `lead` 2 s at it (chuteHeight: about 135 m up spread out on the Earth) and
 // bites hard, `settle` 6, so it lands at its sink a few seconds after opening.)
 export const DROP = { terminal: 700, least: 450, dive: 1.6, pull: 60, boost: 10, shed: 1.5, steer: 30, low: 12 };
+// Course mode (World Drive's hoop runs: docs/world-drive.md, "Hoop runs"), on only while a hoop run
+// is set up and flown (challenges.js turns it on and off: setCourse). Every ride flies the same in it
+// (its own top speed counts for nothing), and its speeds are challenge-rules.js's COURSE (copied
+// here, km/h, so the challenges' code stays out of the page's first load: scripts/test-drive-plane.mjs
+// fails if they differ), whose boost is the fastest a hoop run's time and ghost are checked against:
+// nothing here goes past it.
+//   cruise, boost, least: m/s. It goes at `cruise` by itself and never hovers: W boosts (up to
+//     `boost`, speeding up at `boostAccel` m/s²), burning the tank at `burn` bars a second (`tank`
+//     bars at most, `full` at the start); S brakes (at `brake`), to `least` at slowest. Let go, it
+//     eases back to the cruise at `ease` (a share of what it's over a second, `rise` m/s² up to it).
+//   dive: m/s gained each metre it comes down (and lost each metre it climbs), so a dive is speed;
+//     climb: how fast (m/s) Space and Shift take it up and down; ceiling: m over the ground at most.
+//   turn: °/s at `least` and at `boost`; bleed: the share of its speed over the cruise a full turn
+//     sheds a second (a carve sheds none).
+//   carve: holding a hard turn (`hold` of the steering or more, at `cruise` times `fast` or more)
+//     charges it, a level at each of `levels` s (yellow, teal, pink, as the car's drift); letting
+//     go (under `release`) fires a burst: `bursts` of the cruise on top, for `times` s. Carving turns
+//     `sharper` times as fast.
+//   trick: tricks paid within `trickWindow` s of a hoop add `trick` bars (a trick hoop's `trickHoop`).
+// (Each world's pace: COURSES in challenge-rules.js; the Moon's by default, and COURSE_MODE's own.)
+export const COURSE_KMH = {
+	moon: { cruise: 450, boost: 900, least: 220 },
+	mars: { cruise: 380, boost: 780, least: 200 },
+	vesta: { cruise: 650, boost: 1300, least: 300 },
+	ceres: { cruise: 450, boost: 900, least: 220 },
+};
+export const COURSE_MODE = {
+	cruise: COURSE_KMH.moon.cruise / KMH_, boost: COURSE_KMH.moon.boost / KMH_, least: COURSE_KMH.moon.least / KMH_,
+	boostAccel: 90, brake: 110, ease: 0.35, rise: 18,
+	tank: 5, full: 3, burn: 1,
+	dive: 0.35, climb: 70, ceiling: 600,
+	turn: [ 80, 48 ], bleed: 0.18,
+	carve: { hold: 0.85, fast: 0.8, release: 0.35, levels: [ 0.7, 1.5, 2.5 ], bursts: [ 0.15, 0.25, 0.4 ], times: [ 0.8, 1.1, 1.5 ], sharper: 1.35 },
+	trick: 1, trickHoop: 2, trickWindow: 3,
+};
+
 // The gravity (a share of the Earth's) from which a fall is the Earth's, and under which `least`.
 const LIGHT = 0.165;
 
@@ -92,8 +148,19 @@ const AHEAD = 1;
 // A ↺ (TRICK) tap rolls it this much of a whole turn under the key; it coasts on round the rest.
 const TAP_ROLL = 0.9;
 
-// The top speed (m/s) at `height` m over the ground.
-export function planeTopSpeed( height ) {
+// The top speed (m/s) at `height` m over the ground, on a world whose `planeReach` is `reach`.
+export function planeTopSpeed( height, reach = 1 ) {
+
+	const base = tableSpeed( height );
+	if ( reach === 1 ) return base;
+	const h = Math.log1p( Math.max( 0, height ) );
+	const t = MathUtils.clamp( ( h - Math.log1p( REACH_FROM ) ) / ( Math.log1p( CEILING ) - Math.log1p( REACH_FROM ) ), 0, 1 );
+	return base * MathUtils.lerp( 1, reach, t );
+
+}
+
+// SPEEDS' top speed (m/s) at `height` m over the ground.
+function tableSpeed( height ) {
 
 	const h = Math.log1p( Math.max( 0, height ) );
 	for ( let i = 1; i < SPEEDS.length; i ++ ) {
@@ -189,18 +256,74 @@ export class PlaneMode {
 		this.deploy = 0;
 		this.time = 0;
 		this.vy = 0;
+		this.resetHandling();
 		this.steer = 0;
 		this.ground = null;
 		this.height = 0;
 		this.thrust = 0;
+		this.course = null;
 		this.kit?.dispose();
 		this.kit = null;
+
+	}
+
+	// Course mode on (a hoop run on `world` set up: `up` m over the ground is where it's held till GO)
+	// or off (null): its tank full to COURSE_MODE.full, no carve or burst, held where it is, at the
+	// world's pace (COURSE_KMH, m/s here: cruise, boost, least).
+	setCourse( up, world = 'moon' ) {
+
+		if ( up === null || up === undefined ) {
+
+			this.course = null;
+			return;
+
+		}
+
+		const pace = COURSE_KMH[ world ] ?? COURSE_KMH.moon;
+		this.course = {
+			held: true, up, tank: COURSE_MODE.full, carve: 0, level: 0, burst: null, sinceHoop: Infinity, trickHoop: false, empty: false,
+			cruise: pace.cruise / KMH_, boost: pace.boost / KMH_, least: pace.least / KMH_,
+		};
+
+	}
+
+	// GO: away at the cruise, the way it faces.
+	courseGo() {
+
+		if ( ! this.course ) return;
+		this.course.held = false;
+		this.driver.speed = this.course.cruise;
+
+	}
+
+	// Through a hoop (challenges.js), `trick` a trick hoop's: tricks paid soon after it boost.
+	courseHoop( trick = false ) {
+
+		if ( ! this.course ) return;
+		this.course.sinceHoop = 0;
+		this.course.trickHoop = trick;
+
+	}
+
+	// `bars` more in the tank (an orb's, a trick's), up to what it holds.
+	courseFill( bars ) {
+
+		if ( ! this.course ) return;
+		this.course.tank = Math.min( COURSE_MODE.tank, this.course.tank + bars );
+		this.course.empty = false;
 
 	}
 
 	// T: into a plane from driving (or from flying on F), or, as one, down and back into a car; while
 	// coming down, T flies on instead.
 	toggle() {
+
+		if ( this.course && this.phase !== null ) {
+
+			this.driver.hud.flash( 'No bailing out during a hoop run' );
+			return;
+
+		}
 
 		if ( this.phase === null ) this.begin();
 		else if ( this.phase === 'flying' && this.height > DROP.low ) this.drop();
@@ -256,6 +379,7 @@ export class PlaneMode {
 		this.phase = 'unfolding';
 		this.time = 0;
 		this.vy = 0;
+		this.resetHandling();
 		this.steer = d.steer;
 		this.from = d.y;
 		this.kit = createPlaneKit( { pivot: d.entry.pivot, box: d.ownBox } );
@@ -310,7 +434,7 @@ export class PlaneMode {
 
 		if ( code !== 'KeyR' || this.phase !== 'flying' ) return;
 		const { keys } = this.driver;
-		if ( keys.has( 'Space' ) || downHeld( keys ) ) return;
+		if ( keys.has( 'Space' ) || downHeld( keys ) || Math.abs( this.driver.stick?.y ?? 0 ) > STICK_LOOP ) return;
 		this.tapRoll = { dir: this.driver.steerInput() < 0 ? 1 : - 1, from: null };
 
 	}
@@ -324,8 +448,10 @@ export class PlaneMode {
 		const tap = this.tapRoll?.dir ?? 0;
 		const left = keys.has( 'KeyQ' ) || keys.has( 'Comma' ) || tap > 0;
 		const right = keys.has( 'KeyE' ) || keys.has( 'Period' ) || tap < 0;
-		const loop = keys.has( 'KeyZ' ) || keys.has( 'Slash' ) || trick && keys.has( 'Space' );
-		const outside = keys.has( 'KeyX' ) || trick && downHeld( keys );
+		// (On a phone, TRICK with the stick pushed up or down: flight-stick.js.)
+		const stick = this.driver.stick?.y ?? 0;
+		const loop = keys.has( 'KeyZ' ) || keys.has( 'Slash' ) || trick && ( keys.has( 'Space' ) || stick > STICK_LOOP );
+		const outside = keys.has( 'KeyX' ) || trick && ( downHeld( keys ) || stick < - STICK_LOOP );
 		return { yaw: 0, pitch: loop ? 1 : outside ? - 1 : 0, roll: left ? 1 : right ? - 1 : 0 };
 
 	}
@@ -335,12 +461,60 @@ export class PlaneMode {
 	// (Driver.planeSpin, as a car's tricks flying with F were), and over the loop's hump: this frame's
 	// share of it (m) goes in `loopStep`, for update to move it by. Paid once the plane has settled
 	// (see endPass).
+	// The handling's own state, from nothing: no stall, no dash, the last keys and stick seen.
+	resetHandling() {
+
+		this.stall = { timer: 0, stalled: false, warn: false };
+		this.dashes = createDashes();
+		this.burst = null;
+		this.dashed = false;
+		this.cruise = null;
+		this.lastKeys = new Set();
+
+	}
+
+	// Whether it's stalled now (the HUD, the tests).
+	get stalled() {
+
+		return !! this.stall?.stalled;
+
+	}
+
+	// The dash (plane-flight.js): an arrow key pressed twice in quick succession, or the stick flicked
+	// twice past DASH.flick the same way (flight-stick.js times those itself and hands the dash over:
+	// driver.stickDashes); a burst of DASH.boost of its speed that way for DASH.time.
+	// (A/D, W/S, Space and Shift never dash.) Only flying, and counted as a trick (dashed) but in a
+	// hoop run.
+	dashInput( keys ) {
+
+		const d = this.driver;
+		const t = d.clock ?? 0;
+		const pressed = [];
+		for ( const [ code, dir ] of Object.entries( DASH_KEYS ) ) if ( keys.has( code ) && ! this.lastKeys.has( code ) ) pressed.push( dir );
+		this.lastKeys = new Set( Object.keys( DASH_KEYS ).filter( code => keys.has( code ) ) );
+
+		// (The stick's double flicks, timed by the stick itself: flight-stick.js. Only the cooldown's
+		// here.)
+		const made = d.stickDashes?.length ? d.stickDashes.splice( 0 ) : [];
+		if ( this.phase !== 'flying' || this.course?.held ) return;
+		for ( const dir of [ ...pressed.filter( key => this.dashes.press( key, t ) ), ...made.filter( () => this.dashes.take( t ) ) ] ) {
+
+			this.burst = { dir, left: DASH.time, speed: Math.max( d.speed, 20 ) * DASH.boost };
+			this.dashed = ! this.course;
+			d.hud.flash( 'Dash!' );
+
+		}
+
+	}
+
 	trick( dt, keys ) {
 
 		const d = this.driver;
 		this.loopStep = 0;
 		const input = this.trickInput( keys );
-		const asked = input.pitch !== 0 || input.roll !== 0;
+		const dashed = this.dashed;
+		this.dashed = false;
+		const asked = input.pitch !== 0 || input.roll !== 0 || dashed;
 		if ( ! d.air ) {
 
 			if ( ! asked ) return;
@@ -355,6 +529,7 @@ export class PlaneMode {
 		}
 
 		const { air } = d;
+		if ( dashed ) air.dashes = ( air.dashes ?? 0 ) + 1;
 		// A TRICK tap rolls it until it's most of the way round; it coasts round the rest.
 		if ( this.tapRoll ) {
 
@@ -454,6 +629,16 @@ export class PlaneMode {
 
 		countTricks( this.counts, tricks );
 		d.payTricks( tricks );
+		// A hoop run's trick boost: tricks soon after a hoop fill the tank.
+		const { course } = this;
+		if ( course && course.sinceHoop <= COURSE_MODE.trickWindow ) {
+
+			const bars = course.trickHoop ? COURSE_MODE.trickHoop : COURSE_MODE.trick;
+			this.courseFill( bars );
+			course.sinceHoop = Infinity;
+			d.hud.flash( `Trick boost! +${ bars } boost` );
+
+		}
 
 	}
 
@@ -483,7 +668,11 @@ export class PlaneMode {
 		const trick = keys.has( 'KeyR' );
 		const up = ( keys.has( 'Space' ) || d.fly && keys.has( 'KeyF' ) ) && ! trick;
 		const down = downHeld( keys ) && ! trick;
-		const steerInput = d.steerInput();
+		// The keys (all or nothing) and the phone's stick (flight-stick.js: a share, −1..1) together.
+		const stick = d.stick ?? null;
+		const steerInput = MathUtils.clamp( d.steerInput() + ( stick?.x ?? 0 ), - 1, 1 );
+		const climbInput = MathUtils.clamp( ( up ? 1 : 0 ) - ( down ? 1 : 0 ) + ( trick ? 0 : stick?.y ?? 0 ), - 1, 1 );
+		this.dashInput( keys );
 
 		// The ground under it: looked for as far down as it may be, and remembered for when it can't
 		// be found (tiles not in yet), so the height doesn't jump.
@@ -498,7 +687,7 @@ export class PlaneMode {
 
 		}
 
-		const top = Math.max( planeTopSpeed( this.height ), d.spec.topSpeed / KMH * CAR_SHARE );
+		const top = Math.max( planeTopSpeed( this.height, d.planeReach ?? 1 ), d.spec.topSpeed / KMH * CAR_SHARE );
 		const rate = planeClimbRate( this.height );
 
 		// Unfolding (lifting off as it goes) and folding back (settling onto the ground).
@@ -525,13 +714,20 @@ export class PlaneMode {
 		}
 
 		const flying = this.phase === 'flying' || this.phase === 'landing';
-		if ( flying || this.phase === 'unfolding' ) {
+		const { course } = this;
+		if ( course && ( flying || this.phase === 'unfolding' ) ) this.courseThrust( dt, forward, back, steerInput );
+		else if ( flying || this.phase === 'unfolding' ) {
 
 			// Thrust: W speeds up, S slows down (to a hover), neither keeps the speed, as a plane
 			// cruises. Never over the top speed for its height: coming down, it eases off to that.
 			const accel = Math.max( ACCEL.least, top * ACCEL.share );
 			if ( forward && d.speed < top ) d.speed = Math.min( top, d.speed + accel * dt );
 			if ( back ) d.speed = Math.max( 0, d.speed - accel * 2 * dt );
+			// Its cruise: the speed W and S set (or it had when it took off). A climb costs speed but
+			// never more than CRUISE_KEPT of it (so a climb from a cruise doesn't stall: only a slow
+			// one does), and level again it eases back to it.
+			if ( this.cruise === null || forward || back ) this.cruise = d.speed;
+			else if ( Math.abs( this.vy ) < 0.5 ) d.speed += ( this.cruise - d.speed ) * Math.min( 1, dt * CRUISE_BACK );
 			if ( d.speed > top ) d.speed = Math.max( top, d.speed - ( d.speed - top ) * Math.min( 1, dt * 1.5 ) - dt );
 			this.thrust += ( ( forward ? 1 : back ? 0.15 : 0.5 ) - this.thrust ) * Math.min( 1, dt * 3 );
 
@@ -540,15 +736,28 @@ export class PlaneMode {
 		// Up and down: Space or F climbs, Shift comes down, neither holds the height; coming down to
 		// land, it comes down by itself (steering and thrust still its own). Unfolding, it lifts off.
 		let want = 0;
-		if ( this.phase === 'unfolding' ) want = ( this.from + LIFT - d.y ) * 3;
+		if ( course?.held ) want = MathUtils.clamp( ( this.ground + course.up - d.y ) * 2, - COURSE_MODE.climb, COURSE_MODE.climb );
+		else if ( this.phase === 'unfolding' ) want = ( this.from + LIFT - d.y ) * 3;
 		else if ( this.phase === 'landing' ) want = - rate;
-		else if ( flying ) want = up ? rate : down ? - rate : 0;
-		if ( this.height >= CEILING && want > 0 ) want = 0;
+		else if ( course ) want = climbInput * COURSE_MODE.climb;
+		else if ( flying ) want = climbInput * climbRate( this.height );
+		// The stall (plane-flight.js): too slow while climbing, after a warning, the nose drops and it
+		// sinks till it has its speed back.
+		if ( this.phase === 'flying' && ! course?.held ) {
+
+			// (Only climbing as asked: rising as it lifts off from a standstill is no stall.)
+			this.stall = stallStep( this.stall, { speed: d.speed, vy: climbInput > 0 ? this.vy : 0, dt, mode: course ? 'course' : 'free', ...course ? { stall: course.least * FLIGHT.course.stallShare } : {} } );
+			if ( this.stall.warn ) d.hud.flash( 'Stall!' );
+			if ( this.stall.stalled ) want = - STALL_SINK;
+
+		} else this.stall = { timer: 0, stalled: false, warn: false };
+		if ( this.height >= ( course ? COURSE_MODE.ceiling : CEILING ) && want > 0 ) want = 0;
 		// Over the ceiling, it comes back down to it: where the frame stays where it was dropped in (the
 		// Moon, Mars, the Earth) the world curves away under a level flight, so in the end flying level
 		// is climbing, up to where others would stop being sent it (live-protocol.js's STATE_RADII).
 		if ( this.height > CEILING ) want = Math.min( want, - Math.min( rate, this.height - CEILING ) );
-		this.vy += ( want - this.vy ) * Math.min( 1, dt * 2.5 );
+		// (Free flight's climb answers quicker: CLIMB_EASE; a hoop run's and landing as they were.)
+		this.vy += ( want - this.vy ) * Math.min( 1, dt * ( flying && ! course && this.phase === 'flying' ? CLIMB_EASE : 2.5 ) );
 		if ( this.vy > 0 ) {
 
 			// Not up through a roof or a bridge.
@@ -558,10 +767,12 @@ export class PlaneMode {
 		}
 
 		// Turning: banked into it, quicker slow than fast.
-		this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * 3 );
-		const turn = MathUtils.lerp( ...TURN, MathUtils.clamp( d.speed * KMH / TURN_FAST, 0, 1 ) );
+		this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * ( course ? 5 : 3 ) );
+		const turn = course ? this.courseTurn() : MathUtils.lerp( ...TURN, MathUtils.clamp( d.speed * KMH / TURN_FAST, 0, 1 ) );
 		if ( this.phase !== 'folding' ) d.heading += this.steer * turn * dt;
-		d.course = d.heading;
+		// Momentum (plane-flight.js): the way it travels follows the way it points, slower the faster
+		// it goes, so it slides wide in a hard turn.
+		d.course = this.phase === 'flying' ? courseStep( d.course ?? d.heading, d.heading, course ? d.speed / course.boost : d.speed / top, dt, course ? 'course' : 'free' ) : d.heading;
 		d.steer = this.steer;
 
 		// Tricks, flying (with stunts on: drive.js's crash: 'launch', World Drive's); anything else
@@ -587,6 +798,38 @@ export class PlaneMode {
 		this.move( dt );
 		// Its own climb, and the loop's hump (not kept in this.vy: the climb is as it was).
 		d.y += this.vy * dt + this.loopStep;
+		// Energy (plane-flight.js): a dive is speed, and a climb costs it. A hoop run's within a share
+		// of its least (so it can stall) and HOOP_HEADROOM of its boost.
+		if ( this.phase === 'flying' && ! course?.held ) {
+
+			d.speed = energyStep( d.speed, this.vy, dt, course ? 'course' : 'free' );
+			if ( course ) d.speed = MathUtils.clamp( d.speed, course.least * COURSE_FLOOR, course.boost * HOOP_HEADROOM );
+			else if ( this.cruise !== null ) d.speed = Math.max( d.speed, this.cruise * CRUISE_KEPT );
+
+		}
+
+		// The dash's burst: up or down here (not up through a roof or a bridge), to the side in move;
+		// over as it stops flying.
+		if ( this.burst && this.phase !== 'flying' ) this.burst = null;
+		if ( this.burst ) {
+
+			const step = ( this.burst.dir === 'up' ? 1 : this.burst.dir === 'down' ? - 1 : 0 ) * this.burst.speed * dt;
+			if ( step > 0 ) {
+
+				enuToLocal( d.east, d.north, d.y + d.height / 2, _a );
+				if ( d.cast( _a, UP, d.height / 2 + step + 0.3 ) ) this.burst = null;
+
+			}
+
+			if ( this.burst ) d.y += step;
+			if ( this.burst ) {
+
+				this.burst.left -= dt;
+				if ( this.burst.left <= 0 ) this.burst = null;
+
+			}
+
+		}
 		this.loopVy = dt > 0 ? this.loopStep / dt : 0;
 
 		// Never under the ground: kept CLEARANCE over it, or, coming down to land, down on it and
@@ -625,6 +868,91 @@ export class PlaneMode {
 		d.vy = this.vy + this.loopVy;
 
 		this.kit?.update( dt, this.deploy, this.thrust );
+
+	}
+
+	// A frame of course mode's speed (instead of the cruise W and S set): held at the start till GO;
+	// then W boosts while the tank lasts, S brakes, a carve charges and bursts, a hard turn sheds
+	// speed, and otherwise it eases back to the cruise. Never under its least or over the boost's top.
+	courseThrust( dt, forward, back, steerInput ) {
+
+		const d = this.driver;
+		const c = this.course;
+		const m = COURSE_MODE;
+		if ( c.held ) {
+
+			d.speed = 0;
+			this.thrust += ( 0.5 - this.thrust ) * Math.min( 1, dt * 3 );
+			return;
+
+		}
+
+		c.sinceHoop += dt;
+		// The carve: charged holding a hard turn at speed, fired letting go.
+		const hard = Math.abs( steerInput ) >= m.carve.hold && d.speed >= c.cruise * m.carve.fast;
+		if ( hard ) {
+
+			c.carve += dt;
+			const level = m.carve.levels.filter( at => c.carve >= at ).length;
+			if ( level > c.level ) {
+
+				c.level = level;
+				d.hud.flash( [ 'Carve!', 'Carve!!', 'CARVE!!!' ][ level - 1 ] );
+
+			}
+
+		} else if ( Math.abs( steerInput ) < m.carve.release || d.speed < c.cruise * m.carve.fast ) {
+
+			if ( c.level > 0 ) {
+
+				c.burst = { extra: m.carve.bursts[ c.level - 1 ] * c.cruise, left: m.carve.times[ c.level - 1 ], level: c.level };
+				d.hud.flash( `Carve boost ${ [ 'I', 'II', 'III' ][ c.level - 1 ] }!` );
+
+			}
+
+			c.carve = 0;
+			c.level = 0;
+
+		}
+
+		if ( c.burst ) {
+
+			c.burst.left -= dt;
+			if ( c.burst.left <= 0 ) c.burst = null;
+
+		}
+
+		// What it's going for: the cruise, a burst on top of it, or the boost's top while W burns the
+		// tank.
+		const boosting = forward && c.tank > 0;
+		if ( forward && c.tank <= 0 && ! c.empty ) {
+
+			c.empty = true;
+			d.hud.flash( 'Boost empty! Orbs and tricks fill it' );
+
+		}
+
+		if ( boosting ) c.tank = Math.max( 0, c.tank - m.burn * dt );
+		const goal = boosting ? c.boost : Math.min( c.boost, c.cruise + ( c.burst?.extra ?? 0 ) );
+		if ( back ) d.speed = Math.max( Math.min( c.least, d.speed ), d.speed - m.brake * dt );
+		else if ( d.speed < goal ) d.speed = Math.min( goal, d.speed + ( boosting || c.burst ? m.boostAccel : m.rise ) * dt );
+		else if ( d.speed > goal ) d.speed = Math.max( goal, d.speed - ( ( d.speed - goal ) * m.ease + 2 ) * dt );
+		// A hard turn sheds what it's over the cruise (unless it's a carve's, which is how it's charged).
+		if ( ! hard && d.speed > c.cruise ) d.speed -= ( d.speed - c.cruise ) * Math.abs( steerInput ) * m.bleed * dt;
+		// (Under its least only from a climb's cost, over the boost's top only from a dive or a dash:
+		// see update's energy.)
+		d.speed = MathUtils.clamp( d.speed, c.least * COURSE_FLOOR, c.boost * HOOP_HEADROOM );
+		this.thrust += ( ( boosting ? 1 : back ? 0.15 : c.burst ? 0.85 : 0.5 ) - this.thrust ) * Math.min( 1, dt * 3 );
+
+	}
+
+	// How fast (°/s) a hoop run's plane turns: quicker slow than fast, and quicker carving.
+	courseTurn() {
+
+		const m = COURSE_MODE;
+		const c = this.course;
+		const turn = MathUtils.lerp( ...m.turn, MathUtils.clamp( ( this.driver.speed - c.least ) / ( c.boost - c.least ), 0, 1 ) );
+		return c.held ? 0 : turn * ( c.carve > 0 ? m.carve.sharper : 1 );
 
 	}
 
@@ -715,10 +1043,33 @@ export class PlaneMode {
 	move( dt ) {
 
 		const d = this.driver;
-		const distance = d.speed * dt;
+		// Along the way it's going (its course: momentum, update) at its speed; a dash's burst to the
+		// side; and carried by live weather's wind (drive.js's wind:
+		// null but on the Earth with its effects on, never in a challenge's run), PLANE_DRIFT of it:
+		// drifting, and slower over the ground into a headwind. Its speed and heading are its own.
+		const rad = ( this.phase === 'flying' ? d.course ?? d.heading : d.heading ) * Math.PI / 180;
+		let ve = Math.sin( rad ) * d.speed, vn = Math.cos( rad ) * d.speed;
+		if ( this.burst && ( this.burst.dir === 'left' || this.burst.dir === 'right' ) ) {
+
+			// (Its right, east and north, from its heading.)
+			const side = ( this.burst.dir === 'right' ? 1 : - 1 ) * this.burst.speed;
+			const h = d.heading * Math.PI / 180;
+			ve += Math.cos( h ) * side;
+			vn -= Math.sin( h ) * side;
+
+		}
+
+		if ( d.wind && this.phase !== 'folding' ) {
+
+			ve += d.wind.east * PLANE_DRIFT;
+			vn += d.wind.north * PLANE_DRIFT;
+
+		}
+
+		const speed = Math.hypot( ve, vn );
+		const distance = speed * dt;
 		if ( distance < 1e-6 ) return;
-		const rad = d.heading * Math.PI / 180;
-		const de = Math.sin( rad ), dn = Math.cos( rad );
+		const de = ve / speed, dn = vn / speed;
 		_b.set( - de, 0, dn );
 		let travel = distance;
 		for ( const share of [ 0.3, 0.7 ] ) {
@@ -735,7 +1086,8 @@ export class PlaneMode {
 		if ( travel < distance ) {
 
 			if ( d.speed > 8 ) d.hud.flash( 'Bonk!' );
-			d.speed = 0;
+			// (A hoop run's plane never hovers: knocked down to its least.)
+			d.speed = this.course && ! this.course.held ? this.course.least : 0;
 
 		}
 

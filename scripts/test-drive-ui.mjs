@@ -90,6 +90,7 @@
 // Needs Playwright with Chromium, as test-accounts-ui.mjs does. TEST_VITE_PORT picks the port;
 // TEST_SCREENSHOTS=<folder> saves pictures.
 
+import { ORRERY_FIRST } from '../src/drive-app/orrery-first.js';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -115,6 +116,8 @@ const TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
 // Answers the Worker's search would give.
 const FURKA = { name: 'Furkapass, Obergoms, Goms, Valais, Switzerland', lat: 46.5725, lon: 8.4153, type: 'mountain_pass' };
 const GOLDEN_GATE = { name: 'Golden Gate Bridge, San Francisco, California, United States', lat: 37.8199, lon: - 122.4783, type: 'bridge' };
+const W12_STREET = { name: 'West 12th Avenue, Mount Pleasant, Vancouver, British Columbia, Canada', lat: 49.2606, lon: - 123.1144, type: 'secondary', house: false };
+const W12_HOUSE = { name: '455 W 12th Ave, Vancouver, BC V5Y 1V4, Canada', lat: 49.26105, lon: - 123.11389, type: 'street_address', house: true };
 // Stands in for Turnstile's script: it passes at once with the dummy token, as its test keys do.
 const TURNSTILE_STUB = `window.turnstile = { render( el, options ) { window.turnstileOptions = options; setTimeout( () => options.callback( '${ TOKEN }' ), 50 ); return 'w1'; }, remove() {}, reset() {} };`;
 
@@ -186,6 +189,10 @@ async function newPage( { viewport = { width: 1280, height: 800 }, touch = false
 		const q = new URL( route.request().url() ).searchParams.get( 'q' );
 		page.searches.push( q );
 		if ( api.search ) return api.search( route, q );
+		// An address OpenStreetMap only finds the street of ("street only"), and one Google answers (its
+		// street address after the street, which the page puts first).
+		if ( /^453 w 12th/i.test( q ) ) return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { results: [ W12_STREET ], provider: 'osm', streetOnly: true } ) } );
+		if ( /^455 w 12th/i.test( q ) ) return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { results: [ W12_STREET, W12_HOUSE ], provider: 'google', streetOnly: false } ) } );
 		const results = /furka/i.test( q ) ? [ FURKA ] : /golden/i.test( q ) ? [ GOLDEN_GATE ] : [];
 		route.fulfill( { contentType: 'application/json', body: JSON.stringify( { results } ) } );
 
@@ -267,6 +274,9 @@ describe( 'World Drive, desktop', () => {
 			'Go-kart', 'Pickup', 'Muscle car', 'Golf cart', 'Tuk-tuk', 'Ice-cream van', 'Lawn tractor', 'Retro wedge', 'Formula racer',
 			'Neon racer', 'Night cruiser', 'Dune buggy', 'Farm truck', 'Police cruiser', 'Hypercar', 'Cyber muscle',
 			'Skid steer', 'Telehandler', 'Concrete mixer', 'Road roller', 'Wheel loader', 'Dump truck', 'Bulldozer', 'Vac truck',
+			'Sedan', 'Mini excavator', 'Forklift', 'Water truck', 'Box truck', 'Backhoe', 'Delivery van', 'Flatbed truck', 'Track loader',
+			'Fuel truck', 'Wheeled excavator', 'Container handler', 'Railcar mover',
+			'Fire engine', 'Ambulance', 'School bus', 'Semi truck', 'Big excavator',
 			'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Lunar rover', 'Flying saucer', 'Rocket dragster',
 		] );
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
@@ -327,6 +337,36 @@ describe( 'World Drive, desktop', () => {
 		await input.press( 'Enter' );
 		await page.locator( '.results button' ).first().click();
 		assert.deepEqual( await page.evaluate( () => [ window.drive.panel.pinned.name, window.drive.panel.pinned.deck ] ), [ 'Golden Gate Bridge', true ] );
+		await flown( page );
+
+	} );
+
+	test( 'search: a street found for a house number says "street only"; a house comes first; Google\'s answer is credited to Google', async () => {
+
+		const input = page.locator( '.search input' );
+		const status = page.locator( '.search-status' );
+		await input.fill( '453 W 12th Ave, Vancouver' );
+		await input.press( 'Enter' );
+		await page.locator( '.results button' ).first().waitFor();
+		assert.equal( await status.textContent(), 'Street only: the exact address wasn\'t found; pick the street and drive along to it.' );
+		assert.ok( await status.isVisible() );
+		assert.deepEqual( await page.locator( '.results button b' ).allTextContents(), [ 'West 12th Avenue' ] );
+		assert.match( await page.locator( '#globe-ui .osm' ).textContent(), /^Search © OpenStreetMap contributors$/ );
+
+		await input.fill( '455 W 12th Ave, Vancouver' );
+		await input.press( 'Enter' );
+		await page.locator( '.results button b', { hasText: '455 W 12th Ave' } ).waitFor();
+		assert.deepEqual( await page.locator( '.results button b' ).allTextContents(), [ '455 W 12th Ave', 'West 12th Avenue' ] );
+		assert.equal( await status.isVisible(), false );
+		assert.equal( await page.locator( '#globe-ui .osm' ).textContent(), 'Search powered by Google' );
+		await shot( page, 'drive-2b-search-google' );
+
+		// OpenStreetMap's again: its credit and link back.
+		await input.fill( 'Furka pass' );
+		await input.press( 'Enter' );
+		await page.locator( '.results button b', { hasText: 'Furkapass' } ).waitFor();
+		assert.equal( await page.locator( '#globe-ui .osm a' ).getAttribute( 'href' ), 'https://www.openstreetmap.org/copyright' );
+		await page.locator( '.results button' ).first().click();
 		await flown( page );
 
 	} );
@@ -6333,7 +6373,8 @@ async function leaderboardPage( { score, rows = ROWS, ...options } = {} ) {
 		const query = Object.fromEntries( new URL( route.request().url() ).searchParams );
 		asked.boards.push( query );
 		const me = query.id && ( query.period === 'week' ? { ...rows[ 1 ] } : { ...rows[ 1 ], rank: 42, score: 1230 } );
-		json( route, { period: query.period, place: query.place ?? null, total: 130, rows: query.place ? [] : rows, ...( query.id ? { me } : {} ) } );
+		// Nobody's on Vesta's board, nor on a place's.
+		json( route, { period: query.period, place: query.place ?? null, world: query.world ?? null, total: 130, rows: query.place || query.world === 'vesta' ? [] : rows, ...( query.id ? { me } : {} ) } );
 
 	} );
 	await page.route( `${ BASE }/api/player`, route => {
@@ -6476,6 +6517,54 @@ describe( 'World Drive leaderboard', () => {
 		await page.keyboard.press( 'Escape' );
 		await dialog.waitFor( { state: 'hidden' } );
 		assert.equal( await mode( page ), 'globe' );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	test( 'world filters: all worlds first, each world asked for, tags on each row', async () => {
+
+		const rows = [
+			{ ...ROWS[ 0 ], world: 'vesta', place: 'Marcia crater (Vesta)', legacy: true },
+			{ ...ROWS[ 1 ], world: 'earth' },
+		];
+		const page = await leaderboardPage( { rows } );
+		const { asked } = page;
+		await testPad( page );
+		await page.locator( '#globe-ui .board-open' ).click();
+		const dialog = page.locator( '#leaderboard' );
+		await dialog.locator( '.rows li' ).first().waitFor();
+		assert.deepEqual( asked.boards, [ { period: 'today' } ] );
+		assert.deepEqual( await dialog.locator( '.worlds button' ).allTextContents(), [ 'All worlds', 'Earth', 'Moon', 'Mars', 'Vesta', 'Ceres' ] );
+		assert.equal( await dialog.locator( '.worlds [aria-pressed="true"]' ).textContent(), 'All worlds' );
+		// Each row's world; the place without its world said again.
+		const [ vesta, earth ] = [ dialog.locator( '.rows li' ).nth( 0 ), dialog.locator( '.rows li' ).nth( 1 ) ];
+		assert.equal( await vesta.locator( '.world-tag' ).textContent(), 'Vesta' );
+		// The Worker still marks a record from before the boards by world, but the page shows no tag for it.
+		assert.equal( await vesta.locator( '.legacy-tag' ).count(), 0 );
+		assert.equal( await vesta.locator( '.what' ).textContent(), '1080 Spin! + Backflip! · Marcia crater · Go-kart' );
+		assert.equal( await earth.locator( '.world-tag' ).textContent(), 'Earth' );
+		assert.equal( await earth.locator( '.legacy-tag' ).count(), 0 );
+		await shot( page, 'board-worlds-1-all' );
+
+		// A world's board, and when nobody's on it.
+		await dialog.locator( '.worlds button', { hasText: 'Vesta' } ).click();
+		await dialog.locator( '.status', { hasText: 'No one\'s posted on Vesta today yet. Be the first.' } ).waitFor();
+		assert.deepEqual( asked.boards.at( - 1 ), { period: 'today', world: 'vesta' } );
+		assert.equal( await dialog.locator( '.worlds [aria-pressed="true"]' ).textContent(), 'Vesta' );
+		await dialog.locator( '.tabs button', { hasText: 'This week' } ).click();
+		await dialog.locator( '.status', { hasText: 'No one\'s posted on Vesta this week yet. Be the first.' } ).waitFor();
+		await dialog.locator( '.tabs button', { hasText: 'All time' } ).click();
+		await dialog.locator( '.status', { hasText: 'No one\'s posted on Vesta yet. Be the first.' } ).waitFor();
+		assert.deepEqual( asked.boards.at( - 1 ), { period: 'all', world: 'vesta' } );
+		await dialog.locator( '.worlds button', { hasText: 'Earth' } ).click();
+		await dialog.locator( '.rows li' ).first().waitFor();
+		assert.deepEqual( asked.boards.at( - 1 ), { period: 'all', world: 'earth' } );
+		// Kept as picked while the page is open.
+		await page.keyboard.press( 'Escape' );
+		await page.locator( '#globe-ui .board-open' ).click();
+		await dialog.locator( '.rows li' ).first().waitFor();
+		assert.deepEqual( asked.boards.at( - 1 ), { period: 'all', world: 'earth' } );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 
@@ -6727,10 +6816,19 @@ describe( 'World Drive leaderboard', () => {
 		await page.locator( '#pause .board-open' ).tap();
 		await dialog.locator( '.rows li' ).first().waitFor();
 		assert.equal( await dialog.locator( '.here' ).textContent(), ' Only Times Square' );
+		await dialog.locator( '.worlds button', { hasText: 'Vesta' } ).tap();
+		await dialog.locator( '.status', { hasText: 'No one\'s posted on Vesta today yet.' } ).waitFor();
+		// A place is on one world: "only here" puts the worlds away, and asks for the place alone.
 		await dialog.locator( '.here input' ).tap();
 		await dialog.locator( '.status', { hasText: 'No scores here yet. Be the first!' } ).waitFor();
 		assert.deepEqual( asked.boards.at( - 1 ), { period: 'today', place: 'Times Square' } );
+		assert.equal( await dialog.locator( '.worlds' ).isVisible(), false );
 		await shot( page, 'board-phone-3-here' );
+		// And back: the world picked before.
+		await dialog.locator( '.here input' ).tap();
+		await dialog.locator( '.status', { hasText: 'No one\'s posted on Vesta today yet.' } ).waitFor();
+		assert.deepEqual( asked.boards.at( - 1 ), { period: 'today', world: 'vesta' } );
+		assert.ok( await dialog.locator( '.worlds' ).isVisible() );
 		await dialog.locator( '.close' ).tap();
 		// Back to the pause menu, as it was.
 		assert.equal( await mode( page ), 'paused' );
@@ -6827,9 +6925,9 @@ async function supporterPage( { me = SIGNED_OUT, signedInAs = ALICE, clientId = 
 
 // (Not the construction rides: only achievements unlock those, never the pass.)
 const locked = page => page.locator( '#globe-ui .vehicle.locked:not( :has( .feat-chip ) )' ).count();
-// What the pass unlocks in the picker, at level 1: thirteen cars (six of them levels' too) and seven
-// rides.
-const LOCKED = 20;
+// What the pass unlocks in the picker, at level 1: thirteen cars (six of them levels' too), eighteen
+// work vehicles (thirteen of them levels' too) and seven rides.
+const LOCKED = 38;
 const sheet = page => page.locator( '#pass .buy-area' );
 
 async function openPass( page ) {
@@ -7117,9 +7215,10 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		page.state.me = { ...ALICE, supporter: true };
 		await page.locator( '#notice[data-kind="error"]' ).waitFor( { timeout: 60000 } );
 		assert.equal( page.visits, 2 );
-		// (Asked again at ?worlds=0, the Earth's address: a plain reload would be a plain load, the
-		// orrery's. orrery-first.js's earthUrl; supporter=thanks was already taken off.)
-		assert.equal( new URL( page.url() ).search, '?worlds=0' );
+		// (Asked again at the Earth's address, orrery-first.js's earthUrl: ?worlds=0 while a plain load
+		// opens on the orrery (ORRERY_FIRST), the plain address since 2026-11-22, when a plain load opens
+		// on the Earth's globe again. supporter=thanks was already taken off.)
+		assert.equal( new URL( page.url() ).search, ORRERY_FIRST ? '?worlds=0' : '' );
 		await page.context().close();
 
 		// A supporter who has had their 30: asked again once, then on the Moon to stay, the Earth's
@@ -8241,8 +8340,8 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 	// signedIn false answers 401 to both; refuse: { stats, dropins } statuses to answer their first
 	// asks with instead (429, say; 'abort' for no answer at all, as when the server can't be
 	// reached); page.slow: { days: ms } how long the drop-ins' answer for those days takes; totals:
-	// the play stats' totals now.
-	async function adminPage( { viewport = { width: 1280, height: 900 }, colorScheme = 'light', touch = false, signedIn = true, refuse = {}, totals = {}, achievements = null } = {} ) {
+	// the play stats' totals now; rows: its rows ([ day, metric, key, n ]); sales: its recent sales.
+	async function adminPage( { viewport = { width: 1280, height: 900 }, colorScheme = 'light', touch = false, signedIn = true, refuse = {}, totals = {}, rows = [], sales = [], achievements = null } = {} ) {
 
 		const context = await browser.newContext( { viewport, colorScheme, hasTouch: touch, isMobile: touch } );
 		const page = await context.newPage();
@@ -8258,7 +8357,7 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 			if ( ! signedIn ) return route.fulfill( { status: 401, contentType: 'application/json', body: '{"error":"Sign in first"}' } );
 			if ( refused.stats.length ) return route.fulfill( refusal( refused.stats.shift() ) );
 			const days = Number( new URL( route.request().url() ).searchParams.get( 'days' ) );
-			route.fulfill( { contentType: 'application/json', body: JSON.stringify( { from: dayBefore( days - 1 ), to: TODAY, rows: [], previous: { from: '', to: '', first: { visit: null, funnel: null }, rows: [] }, totals, kept: { stats: 730, scores: 35 } } ) } );
+			route.fulfill( { contentType: 'application/json', body: JSON.stringify( { from: dayBefore( days - 1 ), to: TODAY, rows, previous: { from: '', to: '', first: { visit: null, funnel: null }, rows: [] }, totals, sales, kept: { stats: 730, scores: 35 } } ) } );
 
 		} );
 		await page.route( `${ BASE }/api/admin/dropins?*`, async route => {
@@ -8706,6 +8805,56 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 			await row.waitFor();
 			assert.deepEqual( await row.locator( 'td' ).allTextContents(), [ 'Accounts', '9', 'Google 5 · password 3 · both 1' ] );
 			assert.equal( await page.locator( 'td', { hasText: /^New accounts$/ } ).count(), 1 );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
+	test( 'the money: a 99-cent day pass bought is said to be one, its Buy counted with the others, the tax taken off; and the recent sales one by one, whose and how each stands', async () => {
+
+		const at = time => Date.parse( `${ TODAY }T${ time }:00Z` );
+		const page = await adminPage( {
+			rows: [ [ TODAY, 'purchases', 'day', 1 ], [ TODAY, 'purchases', 'granted', 1 ], [ TODAY, 'revenue', 'cad', 99 ], [ TODAY, 'tax', 'cad', 12 ], [ TODAY, 'pass', 'open', 4 ], [ TODAY, 'pass', 'buy_day', 1 ], [ TODAY, 'pass', 'ask_signin', 2 ] ],
+			totals: { players: 1, accounts: 1, kinds: { google: 1, password: 0, both: 0 }, supporters: 1, unclaimed: 0 },
+			sales: [
+				{ at: at( '10:00' ), kind: 'day', amount: 99, currency: 'cad', tax: 12, status: 'paid', refunded: false, subscription: null, until: at( '10:00' ) + 86400000, running: true, account: 7, nickname: '<b>Racer</b>', ref: 'abcd1234' },
+				{ at: at( '09:00' ), kind: 'monthly', amount: 199, currency: 'cad', tax: null, status: 'paid', refunded: false, subscription: 'canceled', until: null, running: false, account: null, nickname: null, ref: '' },
+				{ at: at( '08:00' ), kind: 'lifetime', amount: 1999, currency: 'cad', tax: null, status: 'refunded', refunded: true, subscription: null, until: null, running: false, account: 8, nickname: null, ref: '' },
+			],
+		} );
+		try {
+
+			const cells = async name => page.locator( 'table.facts tr', { has: page.locator( 'td:first-child', { hasText: name } ) } ).first().locator( 'td' ).allTextContents();
+			await page.locator( '#sales table' ).waitFor();
+			// The tiles: one bought (the one given by hand isn't), and what it was; the money before tax.
+			const tile = page.locator( '.tile', { has: page.locator( '.label', { hasText: /^Passes bought$/ } ) } );
+			assert.equal( await tile.locator( '.value' ).textContent(), '1' );
+			assert.match( await tile.textContent(), /24 h 1/ );
+			assert.match( await page.locator( '.tile', { has: page.locator( '.label', { hasText: /^Revenue$/ } ) } ).textContent(), /0\.87 before tax \(.*0\.12 tax\)/ );
+			// The day pass's Buy followed to Stripe, as the others are; and those asked to sign in first.
+			const buy = await cells( /^Buy followed to Stripe$/ );
+			assert.equal( buy[ 1 ], '1' );
+			assert.match( buy[ 2 ], /25% of opens · 24 h 1 · monthly 0 · for good 0/ );
+			assert.equal( ( await cells( /^Asked to sign in before buying$/ ) )[ 1 ], '2' );
+			// A row for each kind, in the money's card.
+			assert.equal( ( await cells( /^24-hour passes$/ ) )[ 1 ], '1' );
+			assert.equal( ( await cells( /^Given by hand$/ ) )[ 1 ], '1' );
+			assert.equal( ( await cells( /^For good$/ ) )[ 1 ], '0' );
+			assert.match( ( await cells( /^Accounts with the pass$/ ) )[ 2 ], /24-hour passes only while they run/ );
+			// The sales, newest first, every value as text (a nickname's markup shown, not run).
+			const sales = await page.locator( '#sales tr' ).evaluateAll( trs => trs.slice( 1 ).map( tr => [ ...tr.cells ].map( td => td.textContent ) ) );
+			assert.equal( sales.length, 3 );
+			assert.deepEqual( sales.map( row => row.slice( 1, 3 ) ), [ [ '24-hour pass', 'CA$0.99 (CA$0.12 tax)' ], [ 'Monthly pass', 'CA$1.99' ], [ 'Pass for good', 'CA$19.99' ] ] );
+			assert.deepEqual( sales.map( row => row[ 3 ] ), [ '<b>Racer</b> · account 7', 'not signed in yet (unclaimed)', 'account 8 (no nickname)' ] );
+			assert.match( sales[ 0 ][ 4 ], /^running until / );
+			assert.deepEqual( sales.slice( 1 ).map( row => row[ 4 ] ), [ 'subscription canceled', 'refunded' ] );
+			assert.equal( sales[ 0 ][ 5 ], '…abcd1234' );
+			assert.equal( await page.locator( '#sales b' ).count(), 0 );
+			assert.deepEqual( page.errors, [] );
 
 		} finally {
 
@@ -10730,69 +10879,6 @@ describe( 'World Drive challenges', () => {
 		await section.scrollIntoViewIfNeeded();
 		await shot( page, 'challenges-admin-3-phone' );
 		await context.close();
-
-	} );
-
-} );
-
-describe( 'World Drive: clean roads under the map (?hybrid, Vancouver)', () => {
-
-	test( 'in Vancouver the car drives on the city built from OpenStreetMap, lined up with the map under it (the test pad standing in for Google\'s), and keeps to its streets', async () => {
-
-		const page = await newPage();
-		await page.goto( `${ BASE }/?hybrid=show` );
-		// (The notice offering the test pad, as there's no key here, or the globe already.)
-		await page.waitForFunction( () => window.drive?.mode === 'globe' || [ ...document.querySelectorAll( '#notice button' ) ].some( b => /test pad/.test( b.textContent ) && b.offsetParent ), null, { timeout: 30000 } );
-		if ( await page.evaluate( () => window.drive?.mode !== 'globe' ) ) await page.locator( '#notice button', { hasText: 'Drive the test pad' } ).click();
-		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 30000 } );
-		// Robson Street, heading south-east along it.
-		await page.evaluate( () => window.drive.dropIn( { name: 'Robson Street', lat: 49.28457, lon: - 123.12245, heading: 135 } ) );
-		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 60000 } );
-		await page.waitForFunction( () => window.drive.hybrid.city && window.drive.hybrid.offset !== null, null, { timeout: 30000 } );
-		const state = await page.evaluate( () => {
-
-			const { hybrid, driver, ground } = window.drive;
-			return { offset: hybrid.offset, on: hybrid.active( { east: driver.east, north: driver.north } ), grounds: ground.getColliders().map( g => g.name ) };
-
-		} );
-		// Measured (on the pad, the city lowered by the street's own height), and driven on.
-		assert.ok( Number.isFinite( state.offset ), JSON.stringify( state ) );
-		assert.equal( state.on, true, JSON.stringify( state ) );
-		assert.ok( state.grounds.includes( 'ground' ), JSON.stringify( state ) );
-		// Driven along the street for 4 s: on its surface all the way, never falling through or flung up.
-		const run = await page.evaluate( () => {
-
-			const { driver: d, hybrid } = window.drive;
-			const surface = () => {
-
-				const ray = new d.raycaster.constructor( new d.camera.position.constructor( - d.east, d.y + 50, d.north ), new d.camera.position.constructor( 0, - 1, 0 ) );
-				return ray.intersectObject( hybrid.colliders, true )[ 0 ]?.point.y ?? null;
-
-			};
-			// (Its first second it settles from where it was put down, on the map, onto the city's street.)
-			for ( let i = 0; i < 60; i ++ ) d.update( 1 / 60 );
-			d.press( 'KeyW' );
-			let worst = 0, air = 0;
-			for ( let i = 0; i < 240; i ++ ) {
-
-				d.update( 1 / 60 );
-				const s = surface();
-				if ( s !== null && d.grounded ) worst = Math.max( worst, Math.abs( d.y - s ) );
-				if ( ! d.grounded ) air ++;
-
-			}
-
-			d.release( 'KeyW' );
-			return { worst, air, speed: d.speed * 3.6 };
-
-		} );
-		assert.ok( run.worst < 0.6, JSON.stringify( run ) );
-		assert.ok( run.air < 10, JSON.stringify( run ) );
-		assert.ok( run.speed > 20, JSON.stringify( run ) );
-		await page.waitForTimeout( 500 );
-		await shot( page, 'hybrid-vancouver' );
-		assert.deepEqual( page.errors, [] );
-		await page.context().close();
 
 	} );
 

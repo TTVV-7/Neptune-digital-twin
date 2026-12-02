@@ -13,7 +13,12 @@ import { isSupporter, stripeWebhook } from './supporter.js';
 import { live, liveToday, online } from './live.js';
 import { adminStats, countVisit, postStats } from './stats.js';
 import { isAdmin } from './admin.js';
+import { getWeather } from './weather.js';
 import { buildApi, isBuildApi } from './build.js';
+import { adminComp, adminComps } from './billing.js';
+import { adminBuildCustomer, adminBuildStats } from './build-stats.js';
+import { isOAuth, oauth } from './oauth.js';
+import { isMcp, mcp } from './mcp.js';
 import { adminDropins } from './dropins.js';
 import { LINK_PATH } from '../../src/drive-app/challenge-rules.js';
 import { adminChallenges, adminChange, challengeBoard, challengeGhost, challengeLink, linkPage, listChallenges, postTime } from './challenges.js';
@@ -57,6 +62,8 @@ export { DriveRoom } from './live.js';
 //   PER_VISITOR_DAILY_SUPPORTER   a supporter's visits a day (30 if unset), counted by account,
 //                                 and never turned away by DAILY_VISITS
 //   GOOGLE_CLIENT_ID, SUPPORTER_*, STRIPE_WEBHOOK_SECRET   the Supporter Pass (see supporter.js)
+//   STRIPE_SECRET_KEY, BUILD_PRICE_*, BUILD_PORTAL_CONFIG   selling World Drive Build Pro (see billing.js)
+//   BUILD_SALES   'on' shows buying Build Pro; unset (the default), buying is hidden (billing.js)
 //   PASSWORD_ACCOUNTS     'off' switches usernames and passwords off (logins.js); PASSWORD_ITERATIONS
 //                         tests only (or to lower PBKDF2's count, see logins.js)
 //   DB                    the D1 database binding: the leaderboard's and the accounts' tables
@@ -82,6 +89,8 @@ export { DriveRoom } from './live.js';
 //                         stats (GET /api/admin/stats and /api/admin/dropins, the page at
 //                         /admin.html; see admin.js, stats.js and dropins.js)
 //   ADMIN_LOOKS           the rate limiter binding for the admin page's asks, by account (admin.js)
+//   BUILD_VIEW_COST_USD   what Google bills a World Drive Build 3D map view, for the admin page's
+//                         Build tab's estimate (0.006 if unset; build-stats.js)
 //   STATS_POSTS           the rate limiter binding for each visit's posts of play stats (stats.js)
 //   DROPIN_PLACES_DAILY, DROPIN_PLACES_PER_VISITOR, DROPIN_PLACES_PER_VISIT   the most drop-in
 //                         places counted a day on each world for everyone (1500 if unset), each
@@ -107,8 +116,22 @@ export { DriveRoom } from './live.js';
 //   ADSENSE_CLIENT, ADSENSE_SLOT   Google AdSense on the globe (settings.js's adsense): the publisher
 //                         id (ca-pub-...) and, if wanted, a display unit's slot id; empty (or not
 //                         one), no ads and /ads.txt is a 404
-//   TURNSTILE_VERIFY_URL, SEARCH_UPSTREAM, TEST_CLOCK, GOOGLE_JWKS_URL   tests only (see
-//                         scripts/test-drive-worker.mjs)
+//   GOOGLE_GEOCODING_KEY  a secret: the server's own Google key, restricted to the Geocoding API,
+//                         for finding street addresses (search.js); never sent to a page. Unset,
+//                         search is OpenStreetMap's alone. GEOCODE_DAILY the most lookups sent to
+//                         Google a day from everyone together (300 if unset), GEOCODE_PER_VISITOR
+//                         the most of them for one visitor (an address, an IPv6 /48, or a Build
+//                         account; 30 if unset)
+//   OPENWEATHER_API_KEY   a secret, optional: OpenWeather's key for live weather on the Earth, for
+//                         supporters and the owner (weather.js: its free Current Weather API, never
+//                         billed); never sent to a page. Unset, there's no weather. WEATHER_DAILY_CAP
+//                         the most uncached lookups a UTC day from everyone together (1000 if
+//                         unset), WEATHER_PER_ACCOUNT from one account (100 if unset)
+//   GOOGLE_TILES_KEY      a secret, optional: the server's own key for the Map Tiles API, for the
+//                         MCP server's view_site (site-view.js); unset, it uses the Maps key
+//   TURNSTILE_VERIFY_URL, SEARCH_UPSTREAM, GEOCODING_UPSTREAM, TEST_CLOCK, GOOGLE_JWKS_URL   tests
+//                         only (see scripts/test-drive-worker.mjs); MAP_TILES_UPSTREAM the same
+//                         (scripts/test-build-mcp.mjs)
 
 // Other names the Maps key may be set under (see mapsKey).
 const KEY_NAMES = /^google_maps_api(_key)?$/i;
@@ -151,6 +174,7 @@ const ROUTES = [
 	{ method: 'POST', path: '/api/progress/places', handler: progressPlaces },
 	{ method: 'GET', path: '/api/live', handler: live },
 	{ method: 'GET', path: '/api/online', handler: online },
+	{ method: 'GET', path: '/api/weather', handler: context => getWeather( context, weatherWho ) },
 	{ method: 'POST', path: '/api/stats', handler: postStats },
 	{ method: 'GET', path: '/api/admin/stats', handler: adminStats },
 	{ method: 'POST', path: '/api/admin/reset-link', handler: adminResetLink },
@@ -158,6 +182,12 @@ const ROUTES = [
 	{ method: 'POST', path: '/api/admin/requests', handler: adminRequestChange },
 	{ method: 'GET', path: '/api/admin/dropins', handler: adminDropins },
 	{ method: 'GET', path: '/api/admin/achievements', handler: adminAchievements },
+	// World Drive Build Pro given without paying, or taken back (billing.js).
+	{ method: 'GET', path: '/api/admin/build/comps', handler: adminComps },
+	{ method: 'POST', path: '/api/admin/build/comp', handler: adminComp },
+	// World Drive Build's own numbers, and one customer looked up, for the admin page's Build tab (build-stats.js).
+	{ method: 'GET', path: '/api/admin/build', handler: adminBuildStats },
+	{ method: 'GET', path: '/api/admin/build/customer', handler: adminBuildCustomer },
 	{ method: 'GET', path: '/api/challenges', handler: listChallenges },
 	{ method: 'GET', path: '/api/challenges/board', handler: challengeBoard },
 	{ method: 'POST', path: '/api/challenges/time', handler: postTime },
@@ -184,6 +214,26 @@ export default {
 
 		// AdSense's ads.txt, saying who may sell ads here: only with a publisher id set (adsTxt).
 		if ( url.pathname === ADS_TXT ) return adsTxt( request, env );
+
+		// World Drive Build's MCP server (/mcp, mcp.js) and the OAuth that connects Claude to it (oauth.js).
+		if ( isMcp( url ) || isOAuth( url ) ) {
+
+			try {
+
+				const limits = env.LIMITS.get( env.LIMITS.idFromName( 'global' ) );
+				// The Maps key too, for view_site's satellite pictures (mcp.js, site-view.js).
+				const context = { request, env, url, ctx, limits, now: clock( request, env ), mapsKey: mapsKey( env ) };
+				return await ( isMcp( url ) ? mcp( context ) : oauth( context ) );
+
+			} catch ( err ) {
+
+				if ( err instanceof HttpError ) return errorResponse( err );
+				console.error( 'MCP error', err?.name, err?.message );
+				return json( { error: 'Something went wrong' }, 500 );
+
+			}
+
+		}
 
 		// World Drive Build's page (/build/: the construction mock-up app) asks /build/api/* (build.js).
 		if ( isBuildApi( url ) ) {
@@ -407,6 +457,24 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 
 	ctx?.waitUntil?.( countVisit( env, now, supporter ? 'earth_supporter' : 'earth', again ) );
 	return json( { mapsKey: key, left: outcome.left, visit: await makeVisit( env, now ) } );
+
+}
+
+// Who may have live weather (weather.js): the signed-in account if it has the Supporter Pass or is
+// one of the owner's, else null. If the database can't say just now, no weather.
+async function weatherWho( context ) {
+
+	try {
+
+		const account = await currentAccount( context );
+		if ( ! account ) return null;
+		return isAdmin( context.env, account ) || await isSupporter( context.env, account, context.now ) ? account : null;
+
+	} catch {
+
+		return null;
+
+	}
 
 }
 

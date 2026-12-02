@@ -69,7 +69,10 @@ address, and the construction app is unchanged by it.
    world from ([picking a world](#picking-a-world-the-orrery)).
 6. **Challenges** (under **Worlds** on the panel, and in the pause menu): a daily, a weekly
    and a monthly one on each world, a checkpoint sprint, a hunt for stars or a drive to a landmark
-   against the clock, each with its own board ([Challenges](#challenges)).
+   against the clock, each with its own board ([Challenges](#challenges)). The Moon's are **hoop
+   runs**, flown in the plane through hoops over its real ground, with a boost tank, carve boosts and
+   trick boosts, and so are Mars's, Vesta's and Ceres's, each its own way
+   ([Hoop runs](#hoop-runs-the-moons-since-2026-11-26-marss-vestas-and-ceress-since-2026-11-27)).
 7. **Discoveries and the data lens** (on the Moon, Mars, Vesta and Ceres): glowing beacons at real
    named places, the landing sites and the great craters, volcanoes and peaks, to drive or fly to and
    collect, each with a card of true facts and its height in the very data the ground is built from,
@@ -243,14 +246,59 @@ that speed is out of their sight in seconds anyway.
 
 **What it scores and what it doesn't.** Its own tricks score (below); everything else is kept apart:
 
-- **No challenges.** T does nothing during a challenge's countdown or run ("No plane during a
-  challenge run"), so no board's time is ever flown. Times are still checked against the fastest
+- **No challenges, but hoop runs.** T does nothing during a challenge's countdown or run ("No plane
+  during a challenge run"), so no driven board's time is ever flown. A hoop run (the Moon's) is flown
+  instead, in course mode ([Hoop runs](#hoop-runs-the-moons-since-2026-11-26-marss-vestas-and-ceress-since-2026-11-27)). Times are still checked against the fastest
   anything drives along the ground (`FASTEST` in `challenge-rules.js`), which the plane isn't.
 - **No car stunts or boost.** Turning into a plane drops a jump's tricks unlanded and puts the booster
   out. As a plane there's no hop, drift or booster. Its run carries on once it's down: what its tricks
   scored is kept, and a trick boost paid in the air is dropped as it lands, or the car would shoot off.
 - **No levels.** Its distance, air and the areas it flies over don't count for XP (`driven` in
   `main.js`).
+
+#### How it handles (since 2026-11-30)
+
+The plane is harder to fly than it was, and quicker (design:
+`docs/superpowers/specs/2026-11-30-plane-handling-design.md`; the rules in `src/plane-flight.js`,
+used by `src/plane.js` in free flight and in a hoop run's course mode, each with its own numbers).
+
+- **Momentum.** It travels the way it's *going* (its course), which comes round to the way it
+  points at a grip of 7/s slow down to 2.5/s at its top speed (a hoop run's 3/s). A hard turn at speed
+  slides wide, so start turns early. Hands off, it flies straight and level.
+- **Energy.** Climbing costs speed and diving gives it: 1.5 of g × sin(pitch) a second in free flight,
+  5 in a hoop run (about what its old dive gave, 0.35 m/s for each m/s of climb). So a dive into a
+  crater arrives fast at the bottom. Over its top speed, free flight eases back as it always did.
+  Free flight keeps its cruise (the speed W and S last set): a climb costs at most a quarter of it,
+  so a climb from a cruise never stalls, and level again it eases back to it (0.5/s).
+- **Stall.** Climbing on purpose (Space, UP or the stick up) below 25 m/s in free flight, or 0.9 of
+  its least speed in a hoop run, flashes "Stall!". Half a second later the nose drops and it sinks at
+  15 m/s until it's 1.2 times that speed again. Cruising never stalls, nor does a climb from a cruise,
+  nor lifting off from a standstill. A slow climb (cruising under about 33 m/s) can. In a hoop run a
+  long climb can stall: dive for speed first. A dash's hop stops under a roof or a bridge, and any
+  dash's burst ends as it stops flying.
+- **Climb.** In free flight, up and down are 3.5 times what they were near the ground (`climbRate`:
+  21 m/s at the ground, 105 at 200 m, at most 375), answering within about a tenth of a second
+  (`CLIMB_EASE` 8/s, was 2.5). A hoop run keeps its flat 70 m/s.
+- **Dash.** Double-tap an arrow key (two presses within 0.3 s): ← → a sideways burst, ↑ ↓ a hop or a
+  dip. That's 40 % of its speed for 0.4 s, then a 1 s cooldown. A/D, W/S, Space and Shift never
+  dash. On a phone, flick the stick the same way twice quickly; the stick times the flicks itself.
+  It's a trick ("Dash!", "Dash ×2", 400 points each, two at most a pass, repeats halved as any kind),
+  never scored in a hoop run.
+- **On a phone: the stick.** A circle at the bottom left while flying (`src/drive-app/flight-stick.js`).
+  Drag left/right to bank and turn and up/down to climb and dive, more drag for more. It feeds
+  `driver.stick` ({ x, y }, −1..1), which the plane adds to the keys. The steering buttons and the
+  plane's UP and DOWN give way to it, and TRICK with the stick pushed up or down loops (an outside
+  loop down).
+- **Tilt to fly.** A pause-menu switch (`world-drive.tilt`, off at first): the phone's tilt read as
+  the stick, ±30° past a 4° dead zone (a hand's shake reads as none) from where it was held when
+  **Re-centre tilt** was pressed. On its side (landscape) steering is the phone's beta and pitch its
+  gamma. Chrome and iOS ask for leave to read the motion sensors when it's switched on; refused, the
+  switch goes back off. Where the browser must ask (iOS), it starts off at each load.
+- Live weather's wind still drifts it (0.7 of the wind).
+
+Tested by `npm run test:drive-flight` (the rules), `npm run test:drive-plane` (flying them, the dash,
+the stick's share, and a flat-out hoop run against the Worker's check) and
+`npm run test:drive-flight-ui` (the stick and tilt on a phone).
 
 #### Plane tricks
 
@@ -1649,7 +1697,8 @@ show (`ground`, [below](#how-its-made)); and where its globe first looks (the Mo
 5° S 80° W, Vesta 20° S 0°, Ceres 20° N 120° W). A small world far from round has two more: its
 `level`, the spheroid whose surface is level there ([the level frame](#the-level-frame): Vesta's
 285 × 229 km, Ceres's 482 × 446 km), and `recentre`, how far the car goes before the scene follows
-it (Vesta 1,000 m, Ceres 1,500 m: [the moving recentre](#the-moving-recentre)). `WORLD_IDS` is the
+it (Vesta 1,000 m, Ceres 1,500 m: [the moving recentre](#the-moving-recentre)). Mars has a
+`recentre` too (10 km) and a `planeReach` (4.5), for its plane ([Mars](#driving-there)). `WORLD_IDS` is the
 five, `OFF_EARTH` the four made in the page, and `FALLBACK` the Moon, where a visit with no Earth
 drive left opens. `worldOf( place )` says which world a place is on (the Earth's places carry no
 `world`; one that isn't a world is none), `spotWorld( id )` whose spot an id is (by its prefix), and
@@ -2402,6 +2451,15 @@ no Maps key either.
   2,000 km, scaled to its size). (The glow's height used to be measured from the Earth's radius,
   whatever the body: the Moon has no glow, so it never showed.)
 - **No water**, and **boost pads** by the Moon's rules, as on the Moon.
+- **Its plane goes further.** Mars's sights are thousands of km apart (Olympus Mons to Valles
+  Marineris 4,377 km, to Bradbury Landing 5,385 km), 22 minutes or more at the Earth's 12,000 km/h.
+  There the plane's top speed is the Earth's up to 600 m, then 4.5 times it at the ceiling (`planeReach`
+  in worlds.js, `planeTopSpeed` in `src/plane.js`): about 4,100 km/h at 2 km, 18,000 at 6 km and
+  54,000 at 12 km, about 5 minutes between those sights. And the scene follows the car every 10 km
+  ([the moving recentre](#the-moving-recentre)): with the frame left where it dropped in, a long flight
+  rose off the ground as Mars curved away under it. What's sent to others stays under `MAX_SPEED`
+  (live.js), as it always has: they see a plane that fast go from word to word. (Since 2026-11-29: the
+  owner found Mars's distances too slow to cross.)
 - **M** goes back to Mars's globe.
 
 ### Driving with others on Mars
@@ -2486,28 +2544,6 @@ in the air, and their scores. The pause menu's **Trick mode: bounce off walls** 
 `world-drive.tricks`) brings back the bounces and launches (`walls: 'bounce'`, the stunt tests'
 setting). The help's Stunts line says both.
 
-## Clean roads under Google's map (a test: ?hybrid)
-
-Google's 3D map is one surface: parked cars, trees and the speckle on a road are all "ground" or
-"wall" to the car. In a city City Drive has (Vancouver), `?hybrid` in the address has the car drive
-on that city built from OpenStreetMap instead, invisible under Google's map, which is all that's
-seen (`src/drive-app/city/hybrid.js`): smooth streets, straight walls, bridges as decks, and
-Google's clutter passed through. `?hybrid=show` draws the city too, see-through pink, to check it
-lines up.
-
-- The city is City Drive's own (`build.js`'s `loadCity` and `buildCity`): its streets, parks and
-  buildings on its 1 m lidar ground (Natural Resources Canada's HRDEM, made by `make-city.py`), out to
-  the North Shore and Neptune Terminals.
-- It's put in the scene's frame from the city's origin, and lined up in height with Google's map by
-  measuring: from up to 24 street points within 160 m of the car, straight down onto Google's tiles,
-  the median of Google's height minus the city's (sea level and Google's ellipsoid differ by the
-  geoid, about 17 m there), again every 3 s; a measurement whose spread is over 2.5 m (tiles not fine
-  yet) is passed over. Until it's measured, and within 150 m of the city's edge, Google's mesh is the
-  ground as before. Without a key the test pad stands in for Google's map.
-- What to look for, trying it: whether the car sits on Google's road (the city a little high or low
-  in places: the elevation data is coarser than Google's mesh), how bridges and hills feel, and
-  whether being able to pass through trees and parked cars reads as better or odd.
-
 ## Hardware on the worlds
 
 The landers, rovers and crash sites people have left on the Moon and Mars are in the game, set
@@ -2526,6 +2562,102 @@ that drove on are where they ended, or for those still driving where they were l
 site's `asOf`). Vesta and Ceres have no hardware: nothing has landed on either (Dawn orbited both,
 and is still in orbit round Ceres). `scripts/preview-hardware.mjs <folder> [model:distance,height,turn]`
 photographs any model or site on a lunar surface (`scripts/preview-hardware.html`) to judge it.
+
+## Live weather
+
+On the Earth, Supporter Pass holders (and the owner) see the weather that's really where they're
+driving, now (design: `docs/superpowers/specs/2026-11-30-live-weather-design.md`). Others keep the
+clear day, and the pause menu's "Live weather" switch shows a ⭐ that opens the pass's sheet.
+
+- **What it looks like** (`src/drive-app/weather-rules.js` says, `src/drive-app/weather.js` draws):
+  - **Sky:** a dome of clouds over the sky, as covered as OpenWeather says.
+  - **Fog:** never nearer than 250 m.
+  - **Light:** the sun's and the sky's light dimmed under cloud.
+  - **Rain** in light, moderate or heavy: thin streaks slanted by the wind, small splash rings on
+    the road near the car, and in moderate and heavy rain small drops running down the screen.
+  - **Snow** in three strengths: six-armed flakes in three sizes, drifting.
+  - **Storms:** lightning flashes.
+  - **Chip:** under the place's name, e.g. "11°C · Moderate rain · 45 km/h wind" (the wind only
+    when it's 8 m/s or more).
+  - **Changes:** one look eases into the next over 5 s. Switching off or leaving the Earth takes it
+    all away at once, and it fades out climbing over 2 km.
+  - **Phones:** particles are the effects' detail's share, halved for those asking for less motion.
+- **Wind in the air** (the pause menu's "Weather effects", on by default, only with Live weather
+  on):
+  - A jump is carried along by 0.3 of the wind (`drive.js`'s `move`), and the plane by 0.7
+    (`plane.js`'s `move`).
+  - So the plane drifts, and goes slower over the ground into a headwind.
+  - Above 10 m/s it gusts.
+  - It's horizontal only, so air time and trick turns, and the scores, stay fair.
+  - Nothing on the ground, and never in a challenge's run.
+- **Where it comes from:** `GET /api/weather?lat=&lon=` (`worker/drive/weather.js`).
+  - **Source:** OpenWeather's free Current Weather API, which is never billed.
+  - **Sharing:** each 0.25° cell (about 25 km) is looked up at most every 15 minutes and shared by
+    everyone in it (D1's `weather_cells`). A failed lookup is remembered as none for 5 minutes.
+  - **Caps:** at most `WEATHER_DAILY_CAP` (1,000) uncached lookups a UTC day from everyone, and
+    `WEATHER_PER_ACCOUNT` (100) from one account, counted before OpenWeather is asked.
+  - **Who:** only a signed-in supporter or the owner gets an answer. Anyone else, and every failure,
+    gets 204, which is no weather and never an error. The page asks only while someone's signed in.
+- **Setup, once:** `npx wrangler secret put OPENWEATHER_API_KEY --config wrangler.drive.jsonc`, then
+  paste the key from the OpenWeather account. Unset, there's simply no weather.
+
+Tested by `npm run test:drive-weather` (the Worker over an in-memory D1 with OpenWeather stubbed, and
+the page's rules), `npm run test:drive-surface` and `npm run test:drive-plane` (the wind's push), and
+`npm run test:drive-weather-ui` (the page, /api/weather answered by the test).
+
+## Driving on the far worlds
+
+The Moon, Mars, Vesta and Ceres drive on loose dust, not the Earth's roads (design:
+`docs/superpowers/specs/2026-11-30-far-world-driving-feel-design.md`). Each has a `surface` in
+`worlds.js`, and `src/drive-surface.js` holds its rules; World Drive's `main.js` hands it to the
+Driver through `surfaceOf()`, which is null on the Earth and during a challenge's run (their times
+were set on the old handling), so neither changes at all.
+
+- **Grip.** A ride's own grip (how fast the way it travels comes round to the way it points) is
+  scaled by the world's: Mars 0.6, the Moon 0.35, Vesta and Ceres 0.25, never under 1.2/s, so the
+  hovercraft stays drivable. It runs wide in corners.
+- **Oversteer.** On wheels (not the hovercraft, not tracks), steering held over 0.5 s at over 40 %
+  of top speed swings the tail out, building at 40°/s (Mars's 0.6 of that) to 30°. Steering into the
+  slide catches it at 120°/s; letting go, it fades at 25°/s. So tapping the steering takes a corner
+  smoothly, and a long hold at speed loses it. A natural slide pays no boost: a Space drift is still
+  the only way to earn one.
+- **Hits.** With stunts on (World Drive's), hitting something skates the car back off it along the
+  ground and spins it (`spinOut`), by how hard and how far off its middle it was hit, at most 4 rad/s,
+  dying away at 1.5 rad/s². It isn't thrown into the air, whatever the walls setting. A nudge under
+  3 m/s stops against it as anywhere; a hit of 9 m/s or more scores a wall bounce, at most once
+  every 3 s (so a boulder can't be farmed). Knocked back, it backs off still facing what it hit, as
+  bounce's knock does, so its grip never swings it round into it again. R puts it back with no spin
+  or slide, and a new drop-in on the same world builds the boulders near it afresh.
+- **Boulders.** `src/drive-app/boulders.js` scatters solid rocks 0.5 to 3 m across, more small than
+  big, the same every time: each world cut into 200 m cells, each cell's boulders from a hash of the
+  world and the cell, up to four times as many where the ground is steep (crater walls and rims).
+  Only the cells within 600 m of the car are built (let go past 900 m), instanced, each boulder with a
+  hidden box the car hits, added to `grounds()` as the hardware's are. None within 33 m of a start
+  spot or a searched place or where the car was put down, or within 93 m of a hardware site. Fewer on
+  a phone (the effects' detail), meshes and boxes together.
+- **Tracks and dust.** `src/drive-tracks.js` lays a strip behind each rear wheel, a segment every
+  0.4 m, darker and wider while it slides. Where there's no air to blow them away (the Moon, Vesta,
+  Ceres: `trackLife` Infinity) they stay for good; Mars's thin wind fills them in over 90 s. Each
+  wheel keeps its last 1,500 segments (600 m; half that on a phone), the oldest given up first, in
+  the group that moves with the ground (carried on the asteroids' recentre), and they're kept when
+  it's put down again on the same world (a pause, a new ride, R), so you can drive back over your
+  own tracks. Only a new segment is sent to the GPU, and tracks that never fade cost nothing per
+  frame. The tyres throw up the world's dust whenever they roll (`drive-fx.js`'s `dusty`), thicker
+  sliding, half as much for those asking for less motion.
+- **Into the plane mid-slide.** A slide or spin is held while it's a plane and picks up again when
+  it folds back into a car: kept on purpose, it's fun to land into a slide.
+- **Ground.** The fine grit's 4 m tile is read pushed about by the coarse grit (`body.js`'s WARP),
+  so it doesn't show as a repeat, and is a little stronger; the grit shades small bumps, but only
+  where each of its texels is under about a pixel (closer, linearly filtered texels light as flat
+  blocks). Broad patches of lighter and darker ground, 140 m and 53 m across and up to 22 % either
+  way, are made in each ground square's points (`squareOf`), so the shader has nothing more to read;
+  they fade out on squares coarser than 8 m between points. (A first try read two more grit layers
+  in the shader: on the tests' software renderer it cost the drop-in about ten seconds.)
+- **Tracks** and **dust** together are cheap: fading tracks (Mars's) repaint ten times a second,
+  and not at all when there are none or they never fade.
+
+Tested in node by `npm run test:drive-surface` and `npm run test:drive-boulders`; the Moon's UI test
+checks the tracks and boulders are there once it drives.
 
 ## Vesta and Ceres
 
@@ -2675,8 +2807,10 @@ by the page and the Worker:
 
 ### The moving recentre
 
-On the Earth, the Moon and Mars the scene's frame is put on the place dropped in at and stays there
-while you drive (driven 10 km from it, the ground's curve leans 0.3° on the Moon). On Vesta a
+On the Earth and the Moon the scene's frame is put on the place dropped in at and stays there
+while you drive (driven 10 km from it, the ground's curve leans 0.3° on the Moon). On Mars it follows
+the car every 10 km (`recentre: 10000`, since 2026-11-29), for its plane, which goes far and fast
+there ([Mars's plane](#driving-there)); a car driving there rarely gets that far. On Vesta a
 kilometre is already a third of a degree (its level's sharpest curve, along a meridian at the
 equator, is 184 km across), so the frame follows the car (main.js's `follow`):
 
@@ -2725,7 +2859,7 @@ equator, is 184 km across), so the frame follows the car (main.js's `follow`):
 - **Its cost.** A move is done in one frame, with nothing loaded or built: only what's in the scene
   is turned and shifted. The chase camera is carried rigidly, then levelled to the new up as it
   follows the car: a turn of a third of a degree at most, at once, not eased.
-- The other worlds never move (`recentring` is null there, `shiftTo` does nothing and says null).
+- The Earth and the Moon never move (`recentring` is null there, `shiftTo` does nothing and says null).
 
 ### How they're made
 
@@ -3809,54 +3943,54 @@ changes. On the track each shows its picture, "Upgrade: Engine II" and what it d
 ### The unlock track
 
 ⭐: a Supporter Pass look or car, which the pass unlocks at once; "levels only": the pass doesn't
-give it. A car is driven from its level on (or with the pass), and is the first of its level's
-rewards.
+give it. A car or a work vehicle is driven from its level on (or with the pass). The work vehicles
+(13 of them, see [The construction rides](#the-construction-rides)) fill the levels between the cars.
 
 | Level | XP | Unlocks |
 | --- | --- | --- |
 | 1 | 0 | Title: Rookie; Steel badge |
-| 2 | 200 | Sunburst paint ⭐ |
-| 3 | 500 | Hearts boost ⭐; **Upgrade: Engine I** |
+| 2 | 200 | Sunburst paint ⭐; **Sedan** ⭐ (work vehicle) |
+| 3 | 500 | Hearts boost ⭐; **Upgrade: Engine I**; **Mini excavator** ⭐ (work vehicle) |
 | 4 | 900 | Title: Joyrider; Red flame ⭐ |
 | 5 | 1,450 | **Golf cart** ⭐; Lime paint ⭐ |
 | 6 | 2,100 | White rims ⭐; **Upgrade: Turbo I** |
-| 7 | 2,900 | Plasma boost ⭐ |
+| 7 | 2,900 | Plasma boost ⭐; **Forklift** ⭐ (work vehicle) |
 | 8 | 3,800 | **Tuk-tuk** ⭐; Title: Drifter |
 | 9 | 4,850 | Racing stripes ⭐; **Upgrade: Air control I** |
-| 10 | 6,050 | Bronze badge; Neon blue underglow ⭐ |
+| 10 | 6,050 | Bronze badge; Neon blue underglow ⭐; **Water truck** ⭐ (work vehicle) |
 | 11 | 7,450 | Teal paint ⭐; **Upgrade: Springs I** |
-| 12 | 9,050 | Title: Street Racer; Frost boost ⭐ |
+| 12 | 9,050 | Title: Street Racer; Frost boost ⭐; **Box truck** ⭐ (work vehicle) |
 | 13 | 10,750 | Pixel boost ⭐ |
-| 14 | 12,650 | Blue flame ⭐ |
+| 14 | 12,650 | Blue flame ⭐; **Backhoe** ⭐ (work vehicle) |
 | 15 | 14,850 | **Ice-cream van** ⭐; Title: Stunt Ace |
 | 16 | 17,250 | Smoke trail ⭐; **Upgrade: Engine II** |
 | 17 | 19,850 | Title: Speedster; Sky blue paint ⭐ |
-| 18 | 22,750 | Electric blue paint ⭐ |
+| 18 | 22,750 | Electric blue paint ⭐; **Delivery van** ⭐ (work vehicle) |
 | 19 | 25,850 | Title: Trickster; Gold flame ⭐ |
-| 20 | 29,250 | Silver badge; Lightning bolts ⭐ |
+| 20 | 29,250 | Silver badge; Lightning bolts ⭐; **Flatbed truck** ⭐ (work vehicle) |
 | 21 | 32,950 | Red rims ⭐; **Upgrade: Turbo II** |
 | 22 | 36,950 | **Lawn tractor** ⭐; Title: Explorer |
 | 23 | 41,250 | Glitter boost ⭐ |
 | 24 | 45,950 | Title: Globetrotter; Satin black rims ⭐ |
-| 25 | 50,950 | Copper paint (levels only); **Upgrade: Air control II** |
+| 25 | 50,950 | Copper paint (levels only); **Upgrade: Air control II**; **Track loader** ⭐ (work vehicle) |
 | 26 | 56,350 | Number decal ⭐ |
-| 27 | 62,150 | Title: Road Warrior; Spooky boost ⭐ |
+| 27 | 62,150 | Title: Road Warrior; Spooky boost ⭐; **Fuel truck** ⭐ (work vehicle) |
 | 28 | 68,350 | Green flame ⭐ |
 | 29 | 74,950 | Title: Sky Pilot; Satin finish ⭐ |
 | 30 | 82,050 | **Retro wedge** ⭐; Gold badge |
 | 31 | 89,550 | Matte finish ⭐ |
 | 32 | 97,550 | Title: Daredevil; Air horn ⭐ |
-| 33 | 106,050 | Title: Trailblazer; Teal flame ⭐ |
+| 33 | 106,050 | Title: Trailblazer; Teal flame ⭐; **Wheeled excavator** ⭐ (work vehicle) |
 | 34 | 115,050 | Violet paint ⭐; **Upgrade: Engine III** |
 | 35 | 124,650 | Mint paint (levels only) |
 | 36 | 134,750 | Title: Pathfinder; Candy apple red paint ⭐ |
-| 37 | 145,450 | Blue rims ⭐; **Upgrade: Turbo III** |
+| 37 | 145,450 | Blue rims ⭐; **Upgrade: Turbo III**; **Container handler** ⭐ (work vehicle) |
 | 38 | 156,750 | Title: Storm Chaser; Neon green underglow ⭐ |
 | 39 | 168,650 | Title: High Flyer; Dragon fire boost ⭐ |
 | 40 | 181,150 | **Formula racer** ⭐; Platinum badge; Purple flame ⭐ |
 | 41 | 194,350 | Title: Thrill Seeker; Camo ⭐; **Upgrade: Air control III** |
 | 42 | 208,250 | Title: Wheel Wizard; Chrome rims ⭐ |
-| 43 | 222,850 | Title: Night Owl; White-hot flame ⭐ |
+| 43 | 222,850 | Title: Night Owl; White-hot flame ⭐; **Railcar mover** ⭐ (work vehicle) |
 | 44 | 238,150 | Title: Road Captain; Gunmetal paint ⭐ |
 | 45 | 254,250 | Plum paint (levels only); **Upgrade: Springs III** |
 | 46 | 271,050 | Title: Cartographer; Pearl finish ⭐ |
@@ -3887,9 +4021,11 @@ first and the fast ones later. They're `ride` rewards in `REWARDS` (`rideLevel`,
 ### What the Supporter Pass gives
 
 Every Garage look at once (the 41 on the track and the 47 that are the pass's alone), the six cars
-on the track and its own eleven rides, **+50% XP**; and still a ⭐ and 30 Earth drives a day
+and 13 work vehicles on the track, five work vehicles of its own (the fire engine, ambulance, school
+bus, semi truck and big excavator) and its own eleven rides, **+50% XP**; and still a ⭐ and 30 Earth drives a day
 ([below](#supporter-pass-buying-it)). Levels' own rewards (titles, badges, the level-only colours)
-come with levels for everyone, supporters too. The ×1.5 is the Worker's: it looks up the pass of the
+come with levels for everyone, supporters too. On the Earth the pass also brings [live weather](#live-weather): the real sky,
+rain, snow, fog and wind where you're driving. The ×1.5 is the Worker's: it looks up the pass of the
 account the player is linked to, never anything the page says.
 
 A supporter has the track's 41 pass looks and its six cars already, so for them those levels bring
@@ -4790,6 +4926,9 @@ and times on every device, and driving and the leaderboard never need it.
     named by `client_reference_id`, else nobody's yet, and whoever signs in with the email paid with
     (which Google has checked is theirs) has it. With `SUPPORTER_PAYMENT_LINK_ID` set, only that
     link's checkouts count; without it any paid checkout on the account does (it's World Drive's own).
+    Each purchase also keeps the tax in its total (`tax`, the checkout's `total_details.amount_tax`, in
+    cents; `amount` includes it, as Stripe collects the sales tax as merchant of record), from
+    `0023_purchase_tax.sql`; NULL when Stripe didn't say. The admin page shows the money before tax.
   - `charge.refunded` with `refunded: true` (refunded in full) marks that payment's purchase refunded,
     which takes the pass away. A partial refund keeps it.
   - `charge.dispute.funds_withdrawn` (a chargeback: the bank has taken the money back) marks it
@@ -5474,7 +5613,7 @@ never more than one, however much you fly about:
   of token (visits.js), no key, never limited and counted against no cap, so the leaderboard,
   levels, the play stats and driving with others have a visit from the start. The Earth's drive,
   asked for at the first drive on the Earth, is the Maps key, only while the day's Earth drives are
-  under two caps: **DAILY_VISITS** for everyone together (300) and **PER_VISITOR_DAILY** for each
+  under two caps: **DAILY_VISITS** for everyone together (750) and **PER_VISITOR_DAILY** for each
   visitor (1: one free Earth drive a day; a supporter signed in has **PER_VISITOR_DAILY_SUPPORTER**,
   30, counted by their account, and never turned away by the cap for everyone). Both start again at
   midnight UTC. The owner's accounts (`ADMIN_EMAILS`, signed in) aren't counted at all. With the key
@@ -5554,13 +5693,60 @@ worlddrive.app, only for the Map Tiles API, and only up to a daily quota.
 
 ### Search
 
-`GET /api/search?q=` passes the search to OpenStreetMap's Nominatim under its usage policy: World Drive
-names itself in the User-Agent (`WorldDrive/1.0 (+https://worlddrive.app)`), sends at most one request
-a second from everyone together (a busier queue gets "try again in a moment"), keeps each answer in
-Cloudflare's cache for a day (by the tidied query, so `Furka  Pass` and `furka pass` are one lookup),
-answers only with `{ name, lat, lon, type }`, and refuses queries over 120 characters or with
-anything but letters, numbers and an address's punctuation. The globe's panel shows
-"Search © OpenStreetMap contributors".
+`GET /api/search?q=` (`worker/drive/search.js`), used by the globe, Build's start-a-project and its
+**Site** button, answers `{ results: [ { name, lat, lon, type, house } ], provider, streetOnly }`. It
+refuses queries over 120 characters or with anything but letters, numbers and an address's
+punctuation, and keeps each answer in Cloudflare's cache for a day (by the tidied query, so
+`Furka  Pass` and `furka pass` are one lookup).
+
+**Two providers.** OpenStreetMap's Nominatim finds places well but often only the street for a
+street address with a house number ("453 W 12th Ave, Vancouver" came back as West 12th Avenue). So:
+
+- **Google's Geocoding API**, when the secret `GOOGLE_GEOCODING_KEY` is set (a server-only key
+  restricted to the Geocoding API; never sent to a page, and not `GOOGLE_MAPS_API_KEY`, which is the
+  browser's): asked **first for queries with a number in them** (house numbers, postcodes,
+  "12th Ave"), which are the addresses Nominatim misses, and for other queries **only when Nominatim
+  finds nothing**. So the daily cap is spent where it helps, and place names stay OpenStreetMap's.
+  `ZERO_RESULTS` goes on to Nominatim; `OVER_QUERY_LIMIT`, `REQUEST_DENIED`, `INVALID_REQUEST`,
+  another error or no answer is logged once (per Worker instance) and Nominatim answers instead.
+- **The cap**: at most `GEOCODE_DAILY` (300 if unset) Google lookups a day from everyone together,
+  counted in the DriveLimits object (`geocodeTurn`, a count a day and nothing else), then Nominatim
+  only until midnight UTC. Cached answers don't count. Each visitor (an address, an IPv6 one by its
+  /48, or a Build account through the MCP server) gets at most `GEOCODE_PER_VISITOR` (30 if unset) of
+  them a day (hashed with the day's salt, as the leaderboard's turns), then Nominatim for it alone: a
+  script looping over made-up addresses can't use up everyone's day.
+- **Caching**: an answer is kept a day, except a Nominatim answer given only because Google
+  couldn't be asked just then (refused, failing, the day's cap or the visitor's share reached), which is kept 10 minutes so
+  Google is tried again soon. The cache key says whether the key is set, so setting it up doesn't
+  leave a day of older answers.
+- **Nominatim** stays under its usage policy: World Drive names itself in the User-Agent
+  (`WorldDrive/1.0 (+https://worlddrive.app)`), sends at most one request a second from everyone
+  together (a busier queue gets "try again in a moment"), and asks with `addressdetails=1`. When the
+  query has a house number and no answer is a house, it asks **once more** (with another turn, and
+  only if the queue has room): with the street's abbreviations written out (`W`/`E`/`N`/`S`... at the
+  start or end of the street, but not a letter that is the street's name, "100 E St NW" or "Avenue
+  E"; `St`, `Ave`, `Rd`, `Blvd`, `Dr`, `Hwy`, `Cres`, `Pl`, `Ct`, `Ln`, `Pkwy`, `Sq`, `Terr` after the
+  street's first word, with `St` only when it ends the street, so "St Clair" and "Rue St Denis" stay
+  Saint), as a structured query (`street=453 west 12th avenue&city=vancouver`) when the query is just
+  the street and a town, else as free text (so a state, province or country after the town still
+  says which town). What that finds goes first. A number after a word like Pier, Route, Highway,
+  Studio, Area or Terminal ("Pier 39, San Francisco") is a place's name, not a house number.
+
+**Ranking and the pages.** `house` marks a building or numbered address (Google's `street_address`,
+`premise`, `subpremise`; Nominatim's with a `house_number`, or a house or building); those come
+first. `streetOnly` is true when the query has a house number but the best result isn't a house:
+Build's lists then say "Street only: the exact address wasn't found; pick it and move the site into
+place", and the globe's status line "Street only: the exact address wasn't found; pick the street
+and drive along to it". `provider` (`google` or `osm`) picks the credit: the globe's panel line and
+Build's lists say "Search © OpenStreetMap contributors", or "Search powered by Google" when Google
+answered (its results are shown on Google's own 3D map). The pages' shared bits are
+`src/search-results.js`.
+
+Google's Geocoding API is billed per request past a free monthly allowance (see Google's
+[pricing page](https://developers.google.com/maps/documentation/geocoding/usage-and-billing) for
+the current numbers); 300 a day is at most about 9,000 a month: compare that with the free
+allowance there, and set a budget alert in Google Cloud. The owner's steps for the key are in
+[docs/build.md](build.md#address-search).
 
 **A plain load's visit.** A plain load (when it opened on the orrery: now it's the globe's, also free) opens on the orrery and asks for a free visit, so none of the
 day's Earth drives is spent until someone drives on the Earth (picking it turns the page to our own
@@ -5585,6 +5771,18 @@ see. There's no sign-up: a nickname is all it takes.
   (whichever place you're driving, or have pinned on the globe) shows that place's board. Your own
   row is picked out; below the top 20 it says where you are: "You're #42 of 130, with 1,230".
   Each row says the driver's [level and title](#levels) as they are now ("Lv 12 · Drifter").
+- **Each world has its board.** Under the tabs, **All worlds** (as it opens), **Earth**, **Moon**,
+  **Mars**, **Vesta** and **Ceres** pick whose board shows, kept as picked while the page is open.
+  Each row has a small tag of the world it was set on, so the place under the name doesn't say it
+  again ("Tycho crater", not "Tycho crater (Moon)"). Low gravity on Vesta and Ceres makes for long
+  airs and endless spins, so each world's board is a fair one; nothing about scoring changed. A
+  run's world is read from the place the game names it by: " (Moon)" at the end, or a dropped pin's
+  "Mars, 4.59° S, 137.44° E", else the Earth (a town called "Mars, Pennsylvania" stays on the Earth).
+  "Only Furka Pass" puts the world chips away, a place being on one world already. An empty world
+  board says "No one's posted on Vesta today yet. Be the first."
+- **Records from before.** Every record set before the boards by world (2026-12-01) is still on the
+  boards, sorted into its world. The database marks them (`legacy`, below) but the board shows no
+  tag for it.
 - **A score is a run's**: everything from dropping in until you change ride or place (pauses don't
   end it). When a landed jump takes the run past your best today, anywhere or at that place, the
   run is posted, at most one every 15 s, while you drive on (so a place's board has your best there
@@ -5658,7 +5856,8 @@ one the game could make, from a real visit. That's what the log and the console 
 
 The database is **world-drive** in D1 (binding `DB`): `players`, `best_scores` (each player's best
 on each board: `period` is `all`, `day:2026-10-30` or `week:2026-10-26`, the Monday it starts;
-`place_key` is `''` for anywhere or the place's name in lower case), `scores` (a log of every score
+`place_key` is `''` for anywhere, `'@moon'` and so on for a world's board, or the place's name in
+lower case; `legacy` is 1 for a record from before the boards by world, migration 0026), `scores` (a log of every score
 that changed a board, for 35 days) and `visits` (which player each visit made or posted for). The day and
 week boards and the log go after 35 days, tidied as scores come in; the all-time board stays.
 
@@ -6024,7 +6223,7 @@ drop-in counted with it, and time: one place each 10 s of the visit, 10 a visit.
 a day for each address (an IPv6 /48) and once for each visit, so adding one to a cell takes both a
 new visit and a new address: one robot check and its token, replayed from a block of addresses, add
 a cell once, and a /48's 65,536 /64s are one visitor. An Earth place takes an Earth visit, one of
-the day's capped drives (`DAILY_VISITS`, 300, and `PER_VISITOR_DAILY`, 1 an address): pushing an
+the day's capped drives (`DAILY_VISITS`, 750, and `PER_VISITOR_DAILY`, 1 an address): pushing an
 Earth place up the table by 50 a day spends 50 of the day's drives from 50 addresses, each passing
 the robot check. Visits to the other worlds aren't capped (they cost nothing to stream), so a place
 on either can be pushed by many robot checks from many addresses (IPv4 addresses or /48s); each
@@ -6276,6 +6475,101 @@ day's pick, and the Worker turns one away (400). The **Daily winner** achievemen
 (`retired: true`, `shownTo`): those who have it keep it and see it, nobody else sees it or counts it
 in "n / total", and **Weekly winner** (first on a weekly board) is new beside it. The rest of this
 section was written with three a world and says "daily" where it describes how they worked.
+
+### Hoop runs (the Moon's since 2026-11-26; Mars's, Vesta's and Ceres's since 2026-11-27)
+
+**The new plane, on fresh boards (2026-11-30).**
+- Hoop runs fly with the plane's new handling (momentum, energy, the stall and the dash; [How it
+  handles](#how-it-handles-since-2026-11-30)), keeping their own 70 m/s climb.
+- Since dives and dashes go past the boost's top, the Worker's check (`challenge-rules.js`'s
+  `fastestFor`, and so `ghostFault` and the least possible time) allows `HOOP_HEADROOM` (1.3) times
+  it. A flat-out run (boost held, a 6 s dive, a dash every 1.1 s) peaks at about 1.12 times on the
+  Moon, so legit runs pass.
+- Migration `0025_hoop_handling.sql` adds `handling` to `challenges` (1 the old plane and every car
+  challenge, 2 the new: `challenges.js`'s `handlingFor`). It retires the hoop runs live when it's
+  applied (replaced, their rows kept; a post from a page open from before gets "That challenge is
+  over"), so the live list fixes new ones with empty boards for the rest of their periods. They're
+  finished at their periods' end as any other (`finishEnded`); hoop runs already ended are left.
+- The Earth's challenges are untouched.
+
+Few people drove the Moon's challenges, and most visits leave after about a minute, so the Moon's
+weekly and monthly challenges (and its daily ones, if `CHALLENGE_PERIODS` brings them back) are
+**hoop runs**: the ride turns into a plane and flies a line of hoops against the clock, with the same
+boards, ghosts, Retry and links as the rest. Flying being more fun, Mars's, Vesta's and Ceres's are
+hoop runs too, each in its own look and at its own pace (below); the Earth keeps its sprints, star
+hunts and landmark drives. (`HOOP_WORLDS` in `challenge-rules.js`; `kindFor` gives those worlds
+nothing else. Design: `docs/superpowers/specs/2026-11-26-moon-hoop-runs-design.md`.)
+
+**A month's alone** (since 2026-11-27): the worlds of hoop runs have a monthly one and no weekly,
+few playing them (two of the ten live had never been driven), so each board has a month to fill: six
+live, the Earth's week and month and the four worlds' months (`HOOP_PERIODS` in `challenge-rules.js`;
+the Worker's `HOOP_PERIODS` setting, a comma-separated list as `CHALLENGE_PERIODS`, brings others
+back; `kindsOn`). A week fixed on one of them before is kept in D1, its board with it, but no longer
+listed. The nudge while driving says the month's hoop run where a world has no week's.
+
+**Each world its own** (`COURSES`, `HOOP_SHAPES`, `HOOP_FEEL` in `challenge-rules.js`; `HOOP_THEMES`
+in `challenges.js`; `COURSE_KMH` in `plane.js`, which a test keeps equal to `COURSES`):
+
+| World | Hoops | Pace (cruise / boost / least) | Week: hoops, apart, round | Feel |
+| --- | --- | --- | --- | --- |
+| Moon | gold | 450 / 900 / 220 km/h | 18, 500-800 m, 16 m | the all-rounder |
+| Mars | rust orange | 380 / 780 / 200 km/h | 18, 320-460 m, 16 m | turns 1.3 times as sharp, hoops 0.6 times as high: tight and twisting, low over canyon floors and volcano slopes |
+| Vesta | violet | 650 / 1,300 / 300 km/h | 12, 1,200-1,800 m, 24 m | turns half as sharp, hoops 1.2 times as high: long straights where the boost decides it |
+| Ceres | icy white-cyan hexagons, turning | 450 / 900 / 220 km/h | 18, 500-800 m, 18 m | every hoop anywhere from 5 to 150 m up: dives and climbs |
+
+A day's and a month's are the same per world, with 12 and 26 hoops (Vesta's 8 and 16). The
+places' styles read each world's own words: Mars's Planitia (a sea's slalom), Chasma, Valles,
+Fossae and Catena (a valley's), Mons and Tholus (a mountain's), the landers and rovers (Curiosity,
+Perseverance, Viking...) a landing site's, Hellas and Rheasilvia a basin's. Each world's times are
+checked against its own boost (`fastestFor( kind, world )`), and a missed hoop's ghost against its
+own longest leg (`hoopNear`: 1.5 km, Vesta's 3 km). On Vesta and Ceres, where the scene follows the
+plane, a recentre moves the orbs with the hoops and forgets where the plane was the frame before, so
+no hoop is crossed by the move.
+
+**The course is the place's own.** `hoopStyle` reads what kind of place the rotation picked from its
+name and region, and `layHoops` lays it out in that style (`HOOP_STYLES`):
+
+| Place | Examples | Turns | Hoops over the ground |
+| --- | --- | --- | --- |
+| crater | Copernicus, Tycho, a dropped pin | weaving left and right, 20-55° | 12-60 m |
+| mountain | Mons Huygens, Selenean summit | spiralling one way, 25-40° | 20-90 m |
+| valley | Hadley Rille, Vallis Schröteri | gently either way, 5-25° | 8-30 m |
+| sea | Mare Imbrium, Oceanus Procellarum | a hard slalom, 35-70° | 6-25 m |
+| landing site | Tranquility Base, Lunokhod 1 | one way, coming back round to the lander | 10-45 m |
+| basin or pole | South Pole-Aitken, Shackleton | long, either way, every fifth hoop a dive to 6 m | 15-140 m |
+
+12, 18 or 26 hoops (a day's, a week's, a month's), 450-900 m apart, each 16 m round; 3, 4 or 6
+boost orbs off the line beside legs spread along it; 1, 2 or 3 **trick hoops** (pink, at least 70 m
+up so there's room to loop). A route's points are `[ lat, lon, up ]`, `up` the hoop's middle in
+metres over the ground there: the Worker and the page have the same Moon heights, so the absolute
+height is never stored. The page lifts a hoop on a slope till its ring clears the ground beside it by
+2 m (`clearHoop`), and the Worker's check keeps the try with the fewest hoops on steep ground.
+
+**Course mode** (`src/plane.js`'s `COURSE_MODE`, on only during a hoop run): every ride flies the
+same. It cruises at 450 km/h by itself and never hovers. **W boosts** to 900 km/h, burning a 5-bar
+tank (3 at the start) a bar a second; **S** brakes, to 220 km/h at slowest. A dive gains speed and a
+climb costs it. Holding a hard turn charges a **carve** (yellow, teal, pink at 0.7, 1.5 and 2.5 s,
+turning tighter as it charges); letting go fires a burst of 15, 25 or 40 % over the cruise. Rolls and
+loops paid within 3 s of a hoop are a **trick boost**, +1 bar (+2 after a trick hoop). Orbs add a bar
+and come back 6 s later. A wall knocks it down to its least. It's held over the start for the
+countdown, flies no higher than 600 m over the ground, and T can't bail out of it. On a touch screen
+GAS is the boost.
+
+**Missing a hoop** (crossing its plane outside the ring, within 400 m of it, or flying through the
+hoop after it) puts 3 s on the clock at once (`HOOP_MISS`) and is posted as `[ index, ms, 1 ]`. Only
+one hoop can be skipped that way: flying through a hoop further on counts for nothing, so a loop's
+finish by its start can't be flown to straight away. The finish can't be missed: it's flown through,
+or the run isn't done. The HUD adds a dot for each hoop, the
+tank and the carve's charge; the finish card says how many were missed.
+
+**Checking a time.** A hoop run is checked against the course mode's top speed, 250 m/s
+(`COURSE_FASTEST`, `fastestFor`), rather than the ground's 119 m/s. A missed hoop doesn't say where the
+plane was, so the next leg is measured from the last hoop hit with all the time since; each miss must
+come at least `HOOP_MISS` after the pass before it. The ghost is checked at the same speed, and at a
+missed hoop it must have been within 1.5 km of it (`HOOP_NEAR`, more than any leg) rather than
+through it: every hoop "missed" on the way to the finish, the ghost flying straight there, is turned
+away. `scripts/test-drive-plane.mjs` fails if `COURSE_KMH` in `plane.js` and
+`COURSE` in `challenge-rules.js` part ways.
 
 ### What players see
 
@@ -7764,6 +8058,15 @@ challenge's ghosts (16,777,216 characters).
 
 ## Achievements and rewards
 
+**Icons**: each achievement, each Discovery's kind, each level title and each upgrade has a hi3D
+picture (`src/drive-app/icons.js`, `drive/public/icons/<group>/<id>.webp`, 96 px, under 4 kB each),
+shown round in the circle its emoji or drawing had, which comes back if the picture doesn't load.
+They're made with one style prompt (`exports/icons-src/manifest.json`; the hi3D task ids in
+`tasks.tsv`, `fetch.sh` to download the originals again) and `node scripts/drive-icons.mjs`. A new
+achievement, kind, title or upgrade needs its picture too: the levels test checks there's one for
+each. Discoveries get one picture per kind, never per place: they're real places, and a made-up
+picture of one would be wrong.
+
 Badges for what a player has done, and eight construction rides to drive for some of them: a
 reason to come back after the first minute (a skid steer after 10 km, a telehandler for three days
 in a row, a concrete mixer for a first challenge), and something to show for a challenge placed in
@@ -7966,6 +8269,20 @@ the Sketchfab skid steer (1.2 MB, against the CAD one's 218 kB), the CAD wheel l
 (687 kB and 1.8 MB, their arms out behind) and the tandem rollers (1.2 and 2.3 MB). None needed
 simplifying or compressing again: the library's are already meshopt-compressed with WebP textures,
 the biggest 612 kB, all under the cars' 2 MB limit and a quarter of the pickup's 2.8 MB.
+
+**More of them, with levels and the pass** (November 2026): 18 more library vehicles drive the same
+way (`works.js`, `WORKS_RIDES`), unlocked as the cars are rather than by an achievement. Thirteen come
+with levels (and at once with the pass): the sedan (2), mini excavator (3), forklift (7), water truck
+(10), box truck (12), backhoe (14), delivery van (18), flatbed truck (20), track loader (25), fuel
+truck (27), wheeled excavator (33), container handler (37) and railcar mover (43). Five are the
+pass's alone (`pro: true` in `works.js`): the fire engine, ambulance, school bus, semi truck and big
+excavator, shown on the pass's sheet among its rides. All are CC BY or our own CAD; each was looked at
+in its World Drive picture, and any with a maker's badge or name readable on it was left out (the
+Genie boom and scissor lifts, the 140H grader, the ARP 35 roller, the Volvo dump truck, the CAT
+excavator, the Chevrolet van and the LYNX crane truck), as were the cranes with their booms up and
+the boom pump with its legs down. Their in-game names never name a maker; their credits do, as the
+licence asks. A ride's picture is `rideThumb( id )` (`catalog.js`): `works/` for these, `cars/thumbs/`
+for the cars.
 
 **Handling** (`works.js`): all slower and heavier than the pickup (160 km/h): low top speeds, slow
 away, wide turns, barely thrown up by a hit (`launch` 0.5 to 0.85), squashing and shaking more when
@@ -8239,24 +8556,28 @@ ON CONFLICT DO NOTHING;
 The owner's own tracks, made in Suno on a paid plan (which lets World Drive use them; a free
 plan's tracks couldn't be), in `drive/public/music/` as AAC at 96 kbps (an iPhone doesn't reliably
 play the Opus Suno exports), each made -16 LUFS with ffmpeg's `loudnorm` so none is louder than
-another: about 28 MB for the twelve, each file asked for only when it's about to play.
+another: about 46 MB for the twenty, each file asked for only when it's about to play.
 
 `src/drive-app/music.js` has a playlist for each scene (`PLAYLISTS`), each played in turn:
 
 | Scene | Tracks |
 |---|---|
-| The globe (and on through a drop-in, too short for its own) | Warm Analog Pads, Drive Anywhere (the theme song, with words) |
-| Driving on the Earth | Arcade Momentum, Golden Hour Drive, Buant Groove |
-| On the Moon | Moonlit Driver (with words, about driving a grey truck on the Moon), Weightless Pulse |
-| On Mars | Canyon Echoes |
-| On Vesta | Crystalline Waves |
-| On Ceres | Crystalline Pads |
-| A challenge's run (its countdown to its finish) | Countdown Groove |
-| The plane | Gliding Above the Clouds |
+| The globe (and on through a drop-in, too short for its own) | Warm Analog Pads, Drive Anywhere (the theme song, with words), Take Me Somewhere New (with words, about dropping in anywhere) |
+| Driving or flying on the Earth | Arcade Momentum, Golden Hour Drive, Buant Groove, Windows Down (with words, about a sunset drive with nowhere to be), After Midnight Traffic (night-drive synthwave, with words), Barefoot on the Pedal (tropical pop, with words), Took the Long Way (country pop, with words), Gliding Above the Clouds |
+| On the Moon | Moonlit Driver (with words, about driving a grey truck on the Moon), Weightless Pulse, Low Gravity Love (electro-funk, with words), then the shared four |
+| On Mars | Canyon Echoes, Red Planet Roadtrip (synth-rock, with words), then the shared four |
+| On Vesta | Crystalline Waves, then the shared four |
+| On Ceres | Crystalline Pads, then the shared four |
+| A challenge's run (its countdown to its finish) | Countdown Groove, Full Throttle (EDM, with words) |
 
-The last two take over from the world's while they last (main.js tells it each frame:
-`setActivity`), and the world's is back 4 s after (so hopping out of the plane and in again doesn't
-swap it twice). A playlist of one loops; otherwise a track's end starts the next. Changing scene
+The shared four, after each other world's own: Gliding Above the Clouds, Drive Anywhere, Take Me
+Somewhere New and Windows Down (`FLYING` and `ANYWHERE`), so the small worlds' one or two don't come
+round every few minutes. Flying the plane keeps the world's music (since 2026-11-29: it had a playlist
+of its own, Gliding Above the Clouds alone, which took over while flying). A challenge's run takes
+over from the world's while it lasts (main.js tells it each frame: `setActivity`), and the world's
+is back 4 s after. A playlist of one loops; otherwise a track's end starts the next. A world's playlist
+starts on a random track (once a visit) and goes on in turn from there, so the last ones aren't heard
+only after minutes of driving, and so does a challenge's; the globe's starts from its first. Changing scene
 fades one into the next (1.5 s); paused, it plays at 40 %; with the page out of sight (another tab,
 a locked phone) it stops until it's back.
 
@@ -8415,7 +8736,7 @@ In `wrangler.drive.jsonc` (`vars`, set on every deploy; change them there, not i
 
 | Setting | Default | What it is |
 | --- | --- | --- |
-| `DAILY_VISITS` | 300 | Visits a day for everyone together; 0 closes for the day |
+| `DAILY_VISITS` | 750 (500 until 2026-11-28) | Visits a day for everyone together; 0 closes for the day |
 | `PER_VISITOR_DAILY` | 8 | Visits a day per visitor |
 | `TURNSTILE_SITE_KEY` | `0x4AAAAAAFs3k5sgUIQHSuGC` | The worlddrive.app Turnstile widget (public) |
 | `PER_VISITOR_DAILY_SUPPORTER` | 30 | Visits a day for a supporter (or a day pass), signed in |
@@ -8436,6 +8757,7 @@ Settings → Variables and Secrets, or `npx wrangler secret put NAME -c wrangler
 | Secret | What it is |
 | --- | --- |
 | `GOOGLE_MAPS_API_KEY` | The Maps key from World Drive's own Google Cloud project (below). A secret named `Google_maps_api`, in any case, is taken too. |
+| `GOOGLE_TILES_KEY` | Optional: a key for World Drive Build's `view_site` satellite pictures alone (Map Tiles API); unset, they use the Maps key |
 | `TURNSTILE_SECRET` | The Turnstile widget's secret key |
 | `STRIPE_WEBHOOK_SECRET` | The Supporter Pass webhook's signing secret, `whsec_...`; buying stays off without it |
 | `SUPPORTER_EMAILS` | Optional, comma-separated: people with the pass without paying |
@@ -9059,13 +9381,20 @@ Keep World Drive's key apart from the construction app's, so its limits and its 
    - Application restrictions: **Websites**, with `https://worlddrive.app/*` and
      `https://www.worlddrive.app/*`. (A copied key then doesn't work from other sites.)
    - API restrictions: **Restrict key** → **Map Tiles API** only.
+
+   World Drive Build's Claude connector uses the same key from the Worker for `view_site`'s
+   satellite pictures (the Map Tiles API's 2D tiles, docs/build.md), sending
+   `Referer: https://worlddrive.app/build/app/` so the Websites restriction lets it through. To keep
+   those apart (their own limits and bill), make a second key restricted to the Map Tiles API
+   alone and set it as the secret `GOOGLE_TILES_KEY`.
 4. **A daily quota cap.** APIs & Services → Map Tiles API → **Quotas & system limits**: lower the
    per-day limit on 3D Tiles root tileset requests (the sessions) to well over `DAILY_VISITS`,
-   which supporters' drives aren't counted in (e.g. 1,000 with `DAILY_VISITS` at 500), and the per-day limit on 3D tile requests to a sensible multiple of that (a long drive
+   which supporters' drives aren't counted in (e.g. 1,250 with `DAILY_VISITS` at 750), and the per-day limit on 3D tile requests to a sensible multiple of that (a long drive
    loads a few thousand tiles). The console's names for these change now and then: look for the
    per-day ones. It's the backstop if the key is copied and used from somewhere the referrer check
    doesn't stop; once a limit is reached, tiles stop loading until midnight Pacific time rather than
-   costing more.
+   costing more. Build's `view_site` uses 2D tile requests (at most 49 a look, none for one
+   Cloudflare has cached): cap those per day too.
    The admin page's **Google Maps cost** card estimates the bill from the Earth drives counted
    (`MAPS_PER_1000`, `MAPS_FREE_MONTHLY` and `MAPS_DAILY_CAP` in `drive/public/admin.html`: change
    them when Google's price or `DAILY_VISITS` does).
@@ -9139,7 +9468,9 @@ secret `1x0000000000000000000000000000000AA` always passes; secret
 
 Tests: `npm run test:drive-worker` (the Worker under `wrangler dev`, with stand-ins for Turnstile and
 Nominatim: the caps, their reset at midnight UTC, Turnstile passing and failing, same-origin and JSON
-checks, the search's validation, cache and one-a-second limit, www, and that the key is only ever in
+checks, the search's validation, cache and one-a-second limit, its second try with the street written
+out, and Google's Geocoding stood in for (used and ranked first, refused and cached briefly, the
+daily cap, no key), www, and that the key is only ever in
 the answer to a visit that passed; and the leaderboard on a throwaway D1 database: name rules, the
 filter and uniqueness, renaming, scores with a visit token, every cheat above turned away, SQL-ish
 names and places kept as text, the top 20 and your own rank, one place's board, the cache, days and

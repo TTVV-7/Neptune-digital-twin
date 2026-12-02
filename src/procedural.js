@@ -1,16 +1,11 @@
 import {
 	BoxGeometry,
-	CanvasTexture,
-	Color,
 	CylinderGeometry,
-	DoubleSide,
 	ExtrudeGeometry,
 	Group,
 	Mesh,
 	MeshStandardMaterial,
-	RepeatWrapping,
 	Shape,
-	SRGBColorSpace,
 	Vector2,
 } from 'three';
 import { buildExcavator, EXCAVATOR_20T, EXCAVATOR_MINI } from './excavator-model.js';
@@ -18,11 +13,40 @@ import { hPileBundle, hydraulicShoreItem, sheetPileBundle, trenchBoxItem, trench
 import { trailer } from './trailers.js';
 import { containerCanopy, fabricShelter, plywoodHoarding, popUpCanopy, scaffoldEnclosure, screenedFence } from './covers.js';
 import { dewateringBag, fracTank, flocDosingTrailer, sandFilterSkid, trashPump, weirTank } from './water-treatment.js';
-import { person } from './people.js';
+import { person, PEOPLE_ITEMS } from './people.js';
 import { POWER_ITEMS } from './power-models.js';
+import { TEMP_POWER_ITEMS } from './temp-power.js';
 import { CRANE_ITEMS } from './crane-models.js';
+import { MORE_CRANE_ITEMS } from './more-cranes.js';
 import { TRUCK_ITEMS } from './truck-models.js';
 import { KART_ITEM } from './kart.js';
+import { fencePanel } from './fence-panel.js';
+import { EXTRA_ITEMS } from './site-extras.js';
+import { FOUNDATION_ITEMS } from './foundation-rigs.js';
+import { MORE_PLANT_ITEMS } from './more-plant.js';
+import { BATCH_PLANT_ITEMS } from './batch-plant.js';
+import { CONTAINER_ITEMS, shippingContainer } from './containers.js';
+import { CIVIL_ITEMS } from './civil-pieces.js';
+import { ENVIRONMENTAL_ITEMS } from './environmental.js';
+import { TOOL_ITEMS } from './tools-attachments.js';
+import { HEAVY_CIVIL_ITEMS } from './heavy-civil.js';
+import { TUNNEL_FORMWORK_ITEMS } from './tunnel-formwork.js';
+import { ROAD_ITEMS } from './road-plant.js';
+import { UTILITY_PLANT_ITEMS } from './utility-plant.js';
+import { SAFETY_ITEMS } from './site-safety.js';
+import { RENEWABLE_ITEMS } from './renewables.js';
+import { PIPELINE_ITEMS } from './pipeline.js';
+import { EARTHMOVING_ITEMS } from './earthmoving.js';
+import { BUILDING_MATERIAL_ITEMS } from './building-materials.js';
+import { BRIDGE_HIGHWAY_ITEMS } from './bridge-highway.js';
+import { FITOUT_DEMO_ITEMS } from './fitout-demo.js';
+import { SITE_LOGISTICS_ITEMS } from './site-logistics.js';
+import { TRUCKS_TRAILERS_ITEMS } from './trucks-trailers.js';
+import { GROUNDWORKS_ITEMS } from './groundworks-trenchless.js';
+import { CLEARING_LANDSCAPING_ITEMS } from './clearing-landscaping.js';
+import { YARD_LOGISTICS_ITEMS } from './yard-logistics.js';
+import { MARINE_WORKS_ITEMS } from './marine-works.js';
+import { GRID_ENERGY_ITEMS } from './grid-energy.js';
 
 // Common site pieces generated in code at real North American dimensions, in metres. Each builder
 // returns a Group standing on y = 0 with its front (door, open side or sloped end) facing -Z, so
@@ -50,8 +74,8 @@ export const PROCEDURAL_ITEMS = [
 	{ id: 'office-double-wide-24x60', name: 'Site office trailer, double-wide 7.3 × 18.3 m (24 × 60 ft)', category: 'Site trailers & containers', build: () => trailer( 'office-double-wide-24x60' ) },
 	{ id: 'washroom-trailer-8x28', name: 'Washroom / shower trailer 2.4 × 8.5 m (8 × 28 ft)', category: 'Site trailers & containers', build: () => trailer( 'washroom-trailer-8x28' ) },
 	{ id: 'lunchroom-trailer-12x40', name: 'Lunchroom / dry trailer 3.7 × 12.2 m (12 × 40 ft)', category: 'Site trailers & containers', build: () => trailer( 'lunchroom-trailer-12x40' ) },
-	{ id: 'container-20', name: 'Shipping container (20 ft)', category: 'Site trailers & containers', build: () => container( 6.058, 2.591, 0x8e3b2a ) },
-	{ id: 'container-40hc', name: 'Shipping container (40 ft high cube)', category: 'Site trailers & containers', build: () => container( 12.192, 2.896, 0x2a4f8e ) },
+	{ id: 'container-20', name: 'Shipping container (20 ft)', category: 'Site trailers & containers', keywords: 'sea can seacan conex iso shipping container storage 20 foot', build: () => shippingContainer( { length: 6.058, color: 0x8e3b2a, pockets: [ - 1.025, 1.025 ] } ) },
+	{ id: 'container-40hc', name: 'Shipping container (40 ft high cube)', category: 'Site trailers & containers', keywords: 'sea can seacan conex iso shipping container storage 40 foot high cube hc', build: () => shippingContainer( { length: 12.192, height: 2.896, color: 0x2a4f8e } ) },
 	{ id: 'rolloff-20', name: 'Roll-off dumpster (20 yd)', category: 'Waste', build: () => rollOff( 4.5 * FT, 0x2f5f8f ) },
 	{ id: 'rolloff-40', name: 'Roll-off dumpster (40 yd)', category: 'Waste', build: () => rollOff( 8 * FT, 0x3d6b3d ) },
 	{ id: 'frontload-6yd', name: 'Front-load bin (6 yd)', category: 'Waste', build: frontLoadBin },
@@ -73,6 +97,8 @@ export const PROCEDURAL_ITEMS = [
 	{ id: 'worker-standing', name: 'Construction worker, standing (1.75 m)', category: 'People', build: () => person( 'worker-standing' ) },
 	{ id: 'worker-walking', name: 'Construction worker, walking (1.75 m)', category: 'People', build: () => person( 'worker-walking' ) },
 	{ id: 'flagger', name: 'Traffic control person with STOP/SLOW paddle', category: 'People', build: () => person( 'flagger' ) },
+	// Workers at their jobs and a crew of three (people.js).
+	...PEOPLE_ITEMS,
 	{ id: 'pallet', name: 'Wooden pallet (48 x 40 in)', category: 'Materials', build: pallet },
 	// Drivable: "drive" tunes race mode, and type 'excavator' gives them the digging controls (excavator.js).
 	{ id: 'excavator-20t', name: 'Excavator (20 t)', category: 'Heavy equipment', build: () => buildExcavator( EXCAVATOR_20T ), drive: { type: 'excavator', topSpeed: 5.5, accel: 1.2, brake: 3, reverse: 5.5 } },
@@ -93,10 +119,68 @@ export const PROCEDURAL_ITEMS = [
 	// (crane-models.js, tower-crane.js).
 	...POWER_ITEMS,
 	...CRANE_ITEMS,
+	// More cranes, aerial work platforms, a material hoist, tower crane parts and rigging (more-cranes.js).
+	...MORE_CRANE_ITEMS,
+	// Temporary power: service pole, spider box, cord reel, cords and lights on stands (temp-power.js).
+	...TEMP_POWER_ITEMS,
 	// Tridem dump trucks, pups, transfer, end dump, belly dump and lowboy trailers (truck-models.js).
 	...TRUCK_ITEMS,
 	// A go-kart with a driver (kart.js), drivable like the other vehicles.
 	KART_ITEM,
+	// Rail track, an indirect-fired heater with its ducts and stop signs (site-extras.js).
+	...EXTRA_ITEMS,
+	// CSM rig, trench cutter, bentonite slurry plant, rebar cages, tremie rack, guide walls (foundation-rigs.js).
+	...FOUNDATION_ITEMS,
+	// Paving, pipeline and HDD plant, a mast climber, compactors, crane mats and road plates, rebar benches (more-plant.js).
+	...MORE_PLANT_ITEMS,
+	// A portable batch plant, its bin and silo, concrete tools, formwork and shoring frames (batch-plant.js).
+	...BATCH_PLANT_ITEMS,
+	// More sea cans (10 ft, 40 ft, doors open, colours, stacked, an office conversion), tool cribs,
+	// a tool crib trailer, gang boxes and a tool cage (containers.js); the 20 ft and 40 ft high cube
+	// above are built there too.
+	...CONTAINER_ITEMS,
+	// Precast culvert, manhole and pipe, pipe stacks, site entrance pieces, a signal trailer and survey kit (civil-pieces.js).
+	...CIVIL_ITEMS,
+	// Erosion and sediment control, washouts, spill containment, tree protection, a debris chute and a glass vacuum lifter (environmental.js).
+	...ENVIRONMENTAL_ITEMS,
+	// Hi-rail trucks, track machines, a turnout and track stops, staged attachments and small site gear (tools-attachments.js).
+	...TOOL_ITEMS,
+	// Barges, a push boat, skiff, turbidity curtain and sheet pile template; a screener, cone crusher and asphalt plant; high-reach and long-reach excavators and a pile driving rig (heavy-civil.js).
+	...HEAVY_CIVIL_ITEMS,
+	// Tunnel segments, MSV, muck train, vent fan and duct, shaft gantry, cutterhead; table, climbing, wall and column forms, slab shoring; drywall cart, material lift, tilt truck, mortar mixer, stair tower (tunnel-formwork.js).
+	...TUNNEL_FORMWORK_ITEMS,
+	// Road building and paving: rollers, the paving train, striping and patching (road-plant.js).
+	...ROAD_ITEMS,
+	// Digger derricks, pole and wire reel trailers, a puller-tensioner, cable reels, a cable plow, conduit, a handhole, vault and duct bank, a splicing tent, a jetter, a hydrant meter and bypass pumping (utility-plant.js).
+	...UTILITY_PLANT_ITEMS,
+	// Edge protection, fall arrest anchors, a lifeline, CCTV tower, turnstile, barrier arm, safety signs, wind sock and weather station (site-safety.js).
+	...SAFETY_ITEMS,
+	// Solar farm, battery storage and wind turbine construction, and a substation transformer haul (renewables.js).
+	...RENEWABLE_ITEMS,
+	// A transmission pipeline spread: line pipe, stringing truck, wheel ditcher, bender, facing machine, weld shack, rig welder, vacuum lifter, holiday detector, pillows, weights, padder, track carrier, hydrotest skid and test head (pipeline.js).
+	...PIPELINE_ITEMS,
+	// Scraper, D10 dozer, 90 t and hammer excavators, 988 loader, 100 t haul truck, water wagon; drill rig, magazine, impact crusher, wash plant; truck scale and scale house; VMS, TMA and hydroseeder (earthmoving.js).
+	...EARTHMOVING_ITEMS,
+	// Building structure and envelope: braced tilt-up panel, precast plank, double tee, wall panels and stairs, joists, girder, deck, trusses, glulam, CLT, curtain wall and windows, rebar and roofing (building-materials.js).
+	...BUILDING_MATERIAL_ITEMS,
+	// Bridge girders (hauled and laid down), deck finisher, overhang brackets, pier cap falsework, tower bent, cofferdam, panel bridge, MSE panels, wall blocks, gabions, W-beam guardrail, sand barrels and an overhead sign (bridge-highway.js).
+	...BRIDGE_HIGHWAY_ITEMS,
+	// Interior fit-out (Baker scaffold, drywall lift, studs, duct, pipe cart, wire cart, threader), crated switchgear, RTU and chiller, dust wall, negative air machine, decon trailer, demolition robot, grapple and pulverizer excavators (fitout-demo.js).
+	...FITOUT_DEMO_ITEMS,
+	// Crane bucket, man basket, pallet forks, debris skip and material cage; cribbing and a cantilever rack; water and holding tanks, first aid trailer, balloon light, internet mast; barrier fence, radar speed trailer, AFAD and rumble strips (site-logistics.js).
+	...SITE_LOGISTICS_ITEMS,
+	// Knuckle-boom drywall truck, roll-off, pneumatic tanker, volumetric mixer, combo vac, side dump, crew van, 55 ft bucket truck, mechanic's truck; gooseneck, tag, utility, dump and fuel trailers and a loaded lowboy (trucks-trailers.js).
+	...TRUCKS_TRAILERS_ITEMS,
+	// Geotech drill rigs and a CPT truck, anchor, jet grout and vibro rigs, auger boring and pipe bursting pits, a microtunnel shaft, vac trailer, trench roller, mini dumper, walk-behind trencher, wellpoints and a deep well (groundworks-trenchless.js).
+	...GROUNDWORKS_ITEMS,
+	// Forestry mulcher and skid steer mulcher, feller buncher, grapple skidder, horizontal grinder, chipper, stump grinder, tree spade, compact TLB, stand-on loader, trommel, sod, bark blower and boom mower (clearing-landscaping.js).
+	...CLEARING_LANDSCAPING_ITEMS,
+	// RT forklift, yard ramp, gas cylinder cage, hazmat locker, flammables cabinet, trailer ADA ramp and stairs, GNSS base, rollback, front-load refuse, toilet service and counterweight trucks, welding screen, scaffold tubes and frames, insulation (yard-logistics.js).
+	...YARD_LOGISTICS_ITEMS,
+	// Marine works and dredging: hopper barge, split hull scow, harbour tug, landing craft, cutter suction dredge and floating pipeline, sectional barge, excavator on a spud barge, timber dolphin, work dock and gangway, buoy, wharf edge, life ring and dive station (marine-works.js).
+	...MARINE_WORKS_ITEMS,
+	// Substation transformer, breaker, bus structure, disconnect switch, control house and oil processing trailer; lattice towers, steel monopoles and a wood H-frame; a finished wind turbine and a guyed met tower (grid-energy.js).
+	...GRID_ENERGY_ITEMS,
 ].map( item => ( { ...item, front: '-z', procedural: true } ) );
 
 export function buildProcedural( id ) {
@@ -201,140 +285,7 @@ function pipeBollard() {
 
 }
 
-let chainLinkMaterial;
-function chainLink() {
-
-	if ( ! chainLinkMaterial ) {
-
-		// The wire covers about a fifth of the panel, so with ordinary mipmaps its alpha fades away a
-		// few metres off and only the frame is left. Each smaller level is drawn by hand instead,
-		// with wire at least a pixel wide, so further away the mesh becomes a see-through haze.
-		const levels = [];
-		for ( let size = 64; size >= 1; size /= 2 ) {
-
-			const canvas = document.createElement( 'canvas' );
-			canvas.width = canvas.height = size;
-			const ctx = canvas.getContext( '2d' );
-			if ( size >= 4 ) {
-
-				ctx.strokeStyle = '#c9ced2';
-				ctx.lineWidth = Math.max( 5 * size / 64, 1 );
-				ctx.beginPath();
-				ctx.moveTo( 0, 0 );
-				ctx.lineTo( size, size );
-				ctx.moveTo( size, 0 );
-				ctx.lineTo( 0, size );
-				ctx.stroke();
-
-			} else {
-
-				ctx.fillStyle = 'rgba( 201, 206, 210, 0.45 )';
-				ctx.fillRect( 0, 0, size, size );
-
-			}
-
-			levels.push( canvas );
-
-		}
-
-		const texture = new CanvasTexture( levels[ 0 ] );
-		texture.mipmaps = levels;
-		texture.generateMipmaps = false;
-		texture.colorSpace = SRGBColorSpace;
-		texture.wrapS = texture.wrapT = RepeatWrapping;
-		texture.repeat.set( 10 * FT / 0.06, 6 * FT / 0.06 );
-		// Blended, so the haze is see-through; the alpha test keeps the gaps out of the depth buffer.
-		chainLinkMaterial = new MeshStandardMaterial( { map: texture, transparent: true, alphaTest: 0.01, side: DoubleSide, metalness: 0.6, roughness: 0.5 } );
-		chainLinkMaterial.userData.shared = true;
-
-	}
-
-	return chainLinkMaterial;
-
-}
-
-function fencePanel() {
-
-	const group = new Group();
-	const width = 10 * FT;
-	const height = 6 * FT;
-	const lift = 0.08;
-	const mesh = new Mesh( new BoxGeometry( width, height, 0.005 ), chainLink() );
-	mesh.position.set( 0, lift + height / 2, 0 );
-	group.add( mesh );
-
-	// Tube frame.
-	const tube = STEEL();
-	for ( const x of [ - width / 2, width / 2 ] ) cylinder( group, tube, 0.02, height, [ x, lift, 0 ], 8 );
-	for ( const y of [ lift, lift + height ] ) {
-
-		const rail = cylinder( group, tube, 0.02, width, [ 0, 0, 0 ], 8 );
-		rail.rotation.z = Math.PI / 2;
-		rail.position.set( 0, y, 0 );
-
-	}
-
-	// Rubber feet at both ends.
-	for ( const x of [ - width / 2, width / 2 ] ) box( group, BLACK(), [ 0.2, 0.12, 0.6 ], [ x, 0, 0 ] );
-	return group;
-
-}
-
 // --- site trailers & containers --------------------------------------------------------------
-
-function container( length, height, color ) {
-
-	const group = new Group();
-	const width = 2.438;
-	const paint = mat( color, { roughness: 0.7, metalness: 0.2 } );
-	const frame = mat( new Color( color ).multiplyScalar( 0.7 ).getHex(), { roughness: 0.7, metalness: 0.2 } );
-	const post = 0.16;
-
-	// Body, with corrugation ribs on the long sides and the closed end.
-	box( group, paint, [ length - 0.04, height - 0.02, width - 0.08 ], [ 0, 0.01, 0 ] );
-	const ribs = Math.floor( ( length - 2 * post ) / 0.28 );
-	for ( let i = 0; i < ribs; i ++ ) {
-
-		const x = - length / 2 + post + 0.14 + i * 0.28;
-		for ( const z of [ - width / 2 + 0.03, width / 2 - 0.03 ] ) box( group, paint, [ 0.09, height - 0.3, 0.03 ], [ x, 0.15, z ] );
-
-	}
-
-	// Corner posts and top/bottom rails.
-	for ( const x of [ - length / 2 + post / 2, length / 2 - post / 2 ] ) {
-
-		for ( const z of [ - width / 2 + post / 2, width / 2 - post / 2 ] ) box( group, frame, [ post, height, post ], [ x, 0, z ] );
-
-	}
-
-	for ( const y of [ 0, height - 0.15 ] ) {
-
-		for ( const z of [ - width / 2 + 0.05, width / 2 - 0.05 ] ) box( group, frame, [ length, 0.15, 0.1 ], [ 0, y, z ] );
-
-	}
-
-	// Built lying along x with the doors on the -x end, then turned so the doors face -Z.
-	const doorEnd = - length / 2 - 0.01;
-	for ( const z of [ - width / 4, width / 4 ] ) {
-
-		box( group, frame, [ 0.03, height - 0.3, width / 2 - 0.12 ], [ doorEnd, 0.15, z ] );
-		for ( const dz of [ - 0.25, 0.25 ] ) cylinder( group, STEEL(), 0.02, height - 0.4, [ doorEnd - 0.03, 0.2, z + dz ], 8 );
-
-	}
-
-	group.rotation.y = - Math.PI / 2;
-	return wrap( group );
-
-}
-
-// Put a rotated part inside a plain group, so callers can treat the result like any other item.
-function wrap( object ) {
-
-	const group = new Group();
-	group.add( object );
-	return group;
-
-}
 
 // A fabric canopy over the 40 ft (12.2 m) gap between two 40 ft containers, doors to the front, as
 // set up for a covered work or storage area between them (covers.js makes the canopy).
@@ -346,7 +297,7 @@ function containerShelter() {
 	const height = 2.591;
 	for ( const [ side, color ] of [ [ - 1, 0x8e3b2a ], [ 1, 0x2a4f8e ] ] ) {
 
-		const box = container( 12.192, height, color );
+		const box = shippingContainer( { length: 12.192, height, color } );
 		box.position.x = side * ( clear / 2 + width / 2 );
 		group.add( box );
 

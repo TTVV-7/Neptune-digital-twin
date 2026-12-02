@@ -3,7 +3,7 @@
 // local server is blocked. A set is listed and found by search, follows the pointer as one,
 // turns with R about its middle, and is put down as separate items laid out as the set says. A
 // flatten area is surfaced with gravel to start, its surface stays in view when the library
-// closes (its red box doesn't), the next area takes the surface last chosen, and areas saved
+// closes (and has no red box: a bare area's shows in build mode), the next area takes the surface last chosen, and areas saved
 // without a surface load and save again without one.
 //
 // Needs Playwright with Chromium. TEST_VITE_PORT picks the port, or TEST_BASE=<url> uses a dev
@@ -236,7 +236,7 @@ test( 'flatten areas are surfaced, the surface staying in view outside build mod
 		const gravel = await models.load( { kind: 'flatten-zone', params: { width: 20, length: 14, surface: start }, east: - 15, north: 0, heading: 0, up: null } );
 		const old = await models.load( { kind: 'flatten-zone', params: { width: 10, length: 10 }, east: 15, north: 0, heading: 0, up: null } );
 		const out = { start, gravelSurface: !! surfaceOf( gravel ), oldSurface: old.params.surface };
-		out.inBuild = { surface: shown( surfaceOf( gravel ) ), red: red( gravel ).every( shown ), old: shown( old.pivot ) };
+		out.inBuild = { surface: shown( surfaceOf( gravel ) ), red: red( gravel ).length, oldRed: red( old ).length > 0 && red( old ).every( shown ) };
 		window.twin.sidebar.deselect();
 		document.getElementById( 'library-toggle' ).click();
 		out.outside = { surface: shown( surfaceOf( gravel ) ), red: red( gravel ).some( shown ), old: shown( old.pivot ) };
@@ -248,6 +248,58 @@ test( 'flatten areas are surfaced, the surface staying in view outside build mod
 		out.asphaltSurface = !! surfaceOf( gravel );
 		out.next = defaultSurface();
 		out.saved = { surfaced: models.toConfig( gravel ).params, old: models.toConfig( old ).params };
+		// Every gravel and rock type builds, and is kept as chosen.
+		const { SURFACES } = await import( '/src/flatten.js' );
+		const before = gravel.params.surface;
+		out.types = {};
+		for ( const id of Object.keys( SURFACES ) ) {
+
+			models.setParams( gravel, { surface: id } );
+			out.types[ id ] = !! gravel.pivot.getObjectByProperty( 'name', `${ SURFACES[ id ].name } surface` ) && models.toConfig( gravel ).params.surface === id;
+
+		}
+
+		models.setParams( gravel, { surface: before } );
+		// Fenced, with three entrances: panels all round as instances, saved with the area; and
+		// shown outside build mode on a bare area too.
+		models.setParams( old, { fence: 'mesh', gates: 3 } );
+		const fence = old.pivot.getObjectByProperty( 'name', 'Temporary fence' );
+		out.fence = { parts: fence?.children.length ?? 0, panels: fence?.children[ 0 ]?.count ?? 0, saved: models.toConfig( old ).params };
+		document.getElementById( 'library-toggle' ).click();
+		out.fence.outside = shown( fence );
+		document.getElementById( 'library-toggle' ).click();
+		// Every kind builds.
+		const { FENCES } = await import( '/src/flatten.js' );
+		out.fence.kinds = {};
+		for ( const kind of Object.values( FENCES ).filter( k => k !== 'none' ) ) {
+
+			models.setParams( old, { fence: kind } );
+			out.fence.kinds[ kind ] = old.pivot.getObjectByProperty( 'name', 'Temporary fence' )?.children.length ?? 0;
+
+		}
+
+		models.setParams( old, { fence: 'none' } );
+		// A pit fenced round its top, saved with it, shown outside build mode without its outlines.
+		const pit = await models.load( { kind: 'excavation', params: { width: 12, length: 16, depth: 3, fence: 'silt', gates: 1 }, east: 60, north: 0, heading: 0, up: null } );
+		const pitFence = pit.pivot.getObjectByProperty( 'name', 'Temporary fence' );
+		document.getElementById( 'library-toggle' ).click();
+		out.pit = { fence: !! pitFence, saved: models.toConfig( pit ).params, outside: shown( pitFence ), outlines: pit.pivot.children[ 0 ].children.filter( o => o.userData.buildOnly ).some( shown ) };
+		document.getElementById( 'library-toggle' ).click();
+		models.setParams( pit, { fence: 'none' } );
+		out.pit.removed = ! ( 'fence' in models.toConfig( pit ).params ) && ! pit.pivot.getObjectByProperty( 'name', 'Temporary fence' );
+		// Its way down: a stair tower or a hoist on the floor, standing at the pit's depth; a ramp is
+		// in the ground (no model); each saved with it, and none left out.
+		out.access = {};
+		for ( const access of [ 'stairs', 'hoist', 'ramp', 'none' ] ) {
+
+			models.setParams( pit, { access } );
+			const thing = pit.pivot.getObjectByProperty( 'name', access === 'stairs' ? 'Stair tower' : 'Hoist' );
+			out.access[ access ] = { model: !! thing && thing.position.y === - 3, saved: models.toConfig( pit ).params.access ?? null };
+
+		}
+
+		models.remove( pit );
+		out.fence.removed = ! old.pivot.getObjectByProperty( 'name', 'Temporary fence' ) && ! ( 'fence' in models.toConfig( old ).params );
 		return out;
 
 	} );
@@ -255,11 +307,21 @@ test( 'flatten areas are surfaced, the surface staying in view outside build mod
 	assert.equal( result.start, 'gravel', 'gravel to begin with' );
 	assert.ok( result.gravelSurface, 'gravel laid on the area' );
 	assert.equal( result.oldSurface, 'none', 'an area saved without a surface has none' );
-	assert.deepEqual( result.inBuild, { surface: true, red: true, old: true } );
+	assert.deepEqual( result.inBuild, { surface: true, red: 0, oldRed: true }, 'a surfaced area is just its surface; a bare one has its red box' );
 	assert.deepEqual( result.outside, { surface: true, red: false, old: false }, 'outside build mode: the surface shows, the red box and bare areas don\'t' );
 	assert.equal( result.changed, 'asphalt' );
 	assert.ok( result.asphaltSurface );
 	assert.equal( result.next, 'asphalt', 'the next area takes the surface last chosen' );
+	// A 10 × 10 m area (9.4 m sides inside its edge): three panels on the side with no gate, and a
+	// panel each side of the gate on the other three (the leaves are drawn apart from the panels).
+	assert.ok( result.fence.parts > 2 && result.fence.panels === 9, JSON.stringify( result.fence ) );
+	assert.deepEqual( { fence: result.fence.saved.fence, gates: result.fence.saved.gates }, { fence: 'mesh', gates: 3 } );
+	assert.equal( result.fence.outside, true, 'a fence stays in view outside build mode' );
+	assert.ok( Object.keys( result.fence.kinds ).length === 6 && Object.values( result.fence.kinds ).every( n => n > 0 ), JSON.stringify( result.fence.kinds ) );
+	assert.deepEqual( { ...result.pit, saved: { fence: result.pit.saved.fence, gates: result.pit.saved.gates } }, { fence: true, saved: { fence: 'silt', gates: 1 }, outside: true, outlines: false, removed: true } );
+	assert.deepEqual( result.access, { stairs: { model: true, saved: 'stairs' }, hoist: { model: true, saved: 'hoist' }, ramp: { model: false, saved: 'ramp' }, none: { model: false, saved: null } } );
+	assert.equal( result.fence.removed, true, 'fence: none takes it away, and out of what\'s saved' );
+	assert.ok( Object.keys( result.types ).length >= 11 && Object.values( result.types ).every( Boolean ), JSON.stringify( result.types ) );
 	assert.equal( result.saved.surfaced.surface, 'asphalt' );
 	assert.ok( ! ( 'surface' in result.saved.old ), 'saved again without a surface' );
 

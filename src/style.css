@@ -247,6 +247,28 @@ html, body {
 
 }
 
+/* − and + beside a number in the placement panel (a flatten area's raise / lower). */
+.lil-gui .lil-controller.nudged .lil-widget {
+	gap: 3px;
+}
+
+.lil-gui .lil-controller.nudged button.nudge {
+	flex: 0 0 auto;
+	width: 22px;
+	height: var( --widget-height );
+	padding: 0;
+	border: none;
+	border-radius: var( --widget-border-radius );
+	background: var( --widget-color );
+	color: var( --text-color );
+	font: inherit;
+	cursor: pointer;
+}
+
+.lil-gui .lil-controller.nudged button.nudge:hover {
+	background: var( --hover-color );
+}
+
 /* Readout notes in the placement panel (a pit's shoring, a warning): wrapped text across the
    panel rather than a field that would cut them short, under their name as a small heading, so a
    few in a row can be told apart. */
@@ -275,6 +297,169 @@ html, body {
 	white-space: normal;
 	line-height: 1.35;
 	color: var( --text-color );
+}
+
+/* The placement panel's labels start with a capital (they're written lower case for the tests and
+   the docs). */
+.lil-gui .lil-controller > .lil-name::first-letter {
+	text-transform: uppercase;
+}
+
+/* Section headings among an item's settings (placement.js): a pit's Size, Sides & shoring, Site...
+   Clicking one folds its rows away or shows them again. */
+.lil-gui button.panel-section {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	margin: 8px 0 2px;
+	padding: 5px var( --padding ) 4px;
+	border: none;
+	border-top: 1px solid rgba( 255, 255, 255, 0.08 );
+	background: none;
+	color: var( --title-text-color, var( --text-color ) );
+	font: inherit;
+	font-size: 0.85em;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	text-align: left;
+	cursor: pointer;
+	opacity: 0.85;
+}
+
+.lil-gui button.panel-section:hover {
+	opacity: 1;
+}
+
+.lil-gui button.panel-section[hidden] {
+	display: none;
+}
+
+.lil-gui button.panel-section .chevron {
+	width: 0;
+	height: 0;
+	border-left: 4px solid transparent;
+	border-right: 4px solid transparent;
+	border-top: 5px solid currentColor;
+	transition: transform 0.15s;
+}
+
+.lil-gui button.panel-section[aria-expanded='false'] .chevron {
+	transform: rotate( -90deg );
+}
+
+.lil-gui .section-folded {
+	display: none !important;
+}
+
+/* A short label with long choices (field.wide, placement.js): the label as wide as its words. */
+.lil-gui .lil-controller.wide > .lil-name {
+	min-width: 0;
+}
+
+/* An outline's points by the numbers (placement.js): a row for each point, every value typed over. */
+.lil-gui .points-table {
+	width: calc( 100% - 2 * var( --padding ) );
+	margin: 2px var( --padding ) 4px;
+	border-collapse: collapse;
+	table-layout: fixed;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+.lil-gui .points-note {
+	margin: 0 var( --padding ) 6px;
+	color: #ff9a8f;
+	font-size: 11px;
+}
+
+.lil-gui .points-table th {
+	padding: 2px 2px 3px;
+	color: var( --text-color );
+	font-weight: 600;
+	text-align: center;
+	opacity: 0.7;
+}
+
+.lil-gui .points-table td {
+	padding: 1px;
+	text-align: center;
+}
+
+.lil-gui .points-table td:first-child {
+	opacity: 0.7;
+}
+
+.lil-gui .points-table input {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	height: calc( var( --widget-height ) - 2px );
+	padding: 0 2px;
+	border: 1px solid transparent;
+	border-radius: var( --widget-border-radius );
+	background: var( --widget-color );
+	color: var( --text-color );
+	font: inherit;
+	/* A size smaller than the table's, so a coordinate past 1000 m shows whole. */
+	font-size: 10px;
+	text-align: right;
+}
+
+/* Longer still ('-1239.50'): smaller again. */
+.lil-gui .points-table input.long {
+	font-size: 9px;
+}
+
+.lil-gui .points-table input:focus {
+	border-color: var( --focus-color );
+	outline: none;
+}
+
+/* A value that wasn't taken (the edges would cross): its title says why. */
+.lil-gui .points-table input.refused {
+	border-color: #e5484d;
+	box-shadow: 0 0 0 1px rgba( 229, 72, 77, 0.6 );
+}
+
+.lil-gui .points-table button {
+	width: 100%;
+	height: calc( var( --widget-height ) - 2px );
+	padding: 0;
+	border: none;
+	border-radius: var( --widget-border-radius );
+	background: var( --widget-color );
+	color: var( --text-color );
+	font: inherit;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.lil-gui .points-table button:hover:not( :disabled ) {
+	background: var( --hover-color );
+}
+
+.lil-gui .points-table button:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+/* A pit cut edge by edge: under each point, how the edge from it is cut. */
+.lil-gui .points-table .points-edge td {
+	padding-bottom: 3px;
+	font-size: 10px;
+}
+
+.lil-gui .points-table select {
+	box-sizing: border-box;
+	width: 100%;
+	height: calc( var( --widget-height ) - 2px );
+	border: 1px solid transparent;
+	border-radius: var( --widget-border-radius );
+	background: var( --widget-color );
+	color: var( --text-color );
+	font: inherit;
 }
 
 .toast {
@@ -346,6 +531,103 @@ kbd {
 	font: inherit;
 }
 
+/* Links to each section (library-nav.js): two rows of them, and More for the rest. */
+#library .sections-wrap {
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	flex: 0 0 auto;
+}
+
+#library nav.sections {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	flex: 1;
+	min-width: 0;
+}
+
+#library nav.sections.collapsed {
+	max-height: 50px;
+	overflow: hidden;
+}
+
+#library .sections-wrap .more {
+	flex: 0 0 auto;
+	padding: 3px 8px;
+	font-size: 12px;
+}
+
+#library .sections-wrap .more[hidden] {
+	display: none;
+}
+
+#library .sections-wrap .more.naming {
+	background: var( --accent );
+	color: #fff;
+}
+
+#library nav.sections button {
+	flex: 0 0 auto;
+	padding: 3px 9px;
+	border: 1px solid #44525e;
+	border-radius: 999px;
+	background: transparent;
+	color: var( --muted );
+	font: inherit;
+	font-size: 12px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+#library nav.sections button:hover {
+	color: var( --text );
+	border-color: #6a7a88;
+}
+
+#library nav.sections button[aria-pressed='true'] {
+	background: var( --accent );
+	border-color: var( --accent );
+	color: #fff;
+}
+
+/* The handle on the right edge that makes the sidebar wider or narrower (library-nav.js). */
+#library .resize {
+	position: absolute;
+	top: 0;
+	right: -4px;
+	bottom: 0;
+	width: 8px;
+	cursor: ew-resize;
+	z-index: 1;
+	touch-action: none;
+}
+
+#library .resize::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: 2px;
+	width: 4px;
+	height: 40px;
+	margin-top: -20px;
+	border-radius: 2px;
+	background: rgba( 255, 255, 255, 0.18 );
+	transition: background 0.15s, height 0.15s;
+}
+
+#library .resize:hover::after,
+#library .resize:focus-visible::after,
+#library.resizing .resize::after {
+	height: 80px;
+	margin-top: -40px;
+	background: var( --accent );
+}
+
+#library.resizing {
+	user-select: none;
+}
+
 #library .tip {
 	margin: 0;
 	font-size: 12px;
@@ -360,7 +642,8 @@ kbd {
 	flex: 1;
 	overflow-y: auto;
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	/* Two across at the usual width, more as the sidebar is widened (library-nav.js). */
+	grid-template-columns: repeat( auto-fill, minmax( 124px, 1fr ) );
 	align-content: start;
 	gap: 8px;
 }
@@ -853,6 +1136,24 @@ code {
 	font-size: 12px;
 }
 
+/* World Drive Build's legal links (product.js setUpLegalLinks: the foot of the library and of the
+   help) and the line by each sign-in button saying signing in accepts the Terms (agreeNote). */
+.legal-links,
+.agree-note {
+	margin: 0;
+	font-size: 11px;
+	color: var( --muted );
+}
+
+.legal-links a,
+.agree-note a {
+	color: inherit;
+}
+
+#help .legal-links {
+	margin-top: 12px;
+}
+
 /* World Drive Build's Site button and search (product.js): centred in the space right of the status
    readout (top left), which moves right while the library is open, as the shared-layout banner is
    (cloud.css). */
@@ -866,7 +1167,7 @@ code {
 	display: grid;
 	justify-items: center;
 	gap: 6px;
-	max-width: 460px;
+	max-width: 680px;
 	pointer-events: none;
 }
 
@@ -891,6 +1192,47 @@ body.library-open .site-picker {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+/* The open project and whether it's saved (cloud.js renderBar). */
+.site-picker .project-status {
+	padding: 6px 12px;
+	border: 1px solid rgba( 255, 255, 255, 0.18 );
+	border-radius: 999px;
+	background: var( --panel );
+	font-size: 13px;
+	white-space: nowrap;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.site-picker .project-status[hidden] {
+	display: none;
+}
+
+.site-picker .project-status[data-state='saved']::before {
+	content: '●';
+	margin-right: 6px;
+	color: #4cd47a;
+}
+
+.site-picker .project-status[data-state='unsaved']::before,
+.site-picker .project-status[data-state='problem']::before {
+	content: '●';
+	margin-right: 6px;
+	color: #ff8a3d;
+}
+
+.site-picker .project-status button {
+	margin-left: 8px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: #ffd60a;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
 }
 
 .site-picker .site-label {
@@ -968,6 +1310,89 @@ body.library-open .site-picker {
 	opacity: 0.75;
 }
 
+/* Only the street was found for an address with a house number; and whose search answered. */
+.site-picker .street-only {
+	border-left: 3px solid currentColor;
+	opacity: 0.9;
+}
+
+.site-picker .credit {
+	padding: 2px 8px;
+	font-size: 10px;
+}
+
+/* Below the search: a blank site instead (product.js's blankChoice), or on one, its ground's slope
+   (groundSettings). */
+.site-picker .site-blank {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	padding: 8px 4px 2px;
+	border-top: 1px solid rgba( 255, 255, 255, 0.12 );
+	font-size: 13px;
+}
+
+.site-picker .site-blank > span:first-child {
+	opacity: 0.75;
+}
+
+.site-picker .site-blank button {
+	padding: 5px 12px;
+	font: inherit;
+	font-weight: 600;
+	color: inherit;
+	background: rgba( 255, 255, 255, 0.08 );
+	border: 1px solid rgba( 255, 255, 255, 0.28 );
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.site-picker .site-blank button:hover,
+.site-picker .site-blank button:focus-visible {
+	border-color: #ffd60a;
+}
+
+.site-picker .site-blank .ground-label {
+	color: #ffd60a;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	font-size: 11px;
+	opacity: 1;
+}
+
+.site-picker .site-blank label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.site-picker .site-blank input {
+	width: 4.5em;
+	padding: 4px 6px;
+}
+
+.site-picker .site-blank select {
+	padding: 4px 6px;
+	font: inherit;
+	color: inherit;
+	background: rgba( 0, 0, 0, 0.3 );
+	border: 1px solid rgba( 255, 255, 255, 0.2 );
+	border-radius: 6px;
+}
+
+.site-picker .site-blank select option {
+	color: #10161c;
+}
+
+.site-picker .site-blank .ground-now {
+	flex-basis: 100%;
+	font-size: 12px;
+	opacity: 0.75;
+}
+
 /* Notices go below the Site button (product.js), not over it (on narrow screens they're already
    below the status block, lower still). */
 body.has-site-picker #banner {
@@ -997,6 +1422,8 @@ body.has-site-picker.library-open #banner {
 
 .site-picker .site-bar {
 	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
 	gap: 6px;
 	max-width: 100%;
 	min-width: 0;
@@ -1020,4 +1447,60 @@ body.has-site-picker.library-open #banner {
 
 .site-picker .site-current {
 	min-width: 0;
+}
+
+/* A locked item's settings in the placement panel (sidebar.js locks it): read-only and greyed out,
+   all but its Locked tick box (in red) and Copy config. */
+.lil-gui .lil-controller.locked-field {
+	opacity: 0.45;
+}
+
+.lil-gui .locked-item .lil-controller.lock-toggle .lil-name {
+	color: #ff8a84;
+	font-weight: 600;
+}
+
+/* World Drive Build's blank site (blank-ground.js): the north arrow, turning as the view does, and
+   what the ground does under it. */
+#north-arrow {
+	position: fixed;
+	top: 12px;
+	right: 16px;
+	z-index: 15;
+	display: grid;
+	justify-items: center;
+	gap: 2px;
+	pointer-events: none;
+	user-select: none;
+}
+
+#north-arrow svg {
+	filter: drop-shadow( 0 2px 6px rgba( 0, 0, 0, 0.35 ) );
+}
+
+#north-arrow .ring {
+	fill: rgba( 16, 22, 28, 0.82 );
+	stroke: rgba( 255, 255, 255, 0.22 );
+	stroke-width: 1.5;
+}
+
+#north-arrow .north {
+	fill: #ffd60a;
+}
+
+#north-arrow .south {
+	fill: rgba( 255, 255, 255, 0.55 );
+}
+
+#north-arrow .n {
+	fill: #fff;
+	font: 700 9px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+#north-arrow .ground {
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: rgba( 16, 22, 28, 0.82 );
+	font-size: 11px;
+	white-space: nowrap;
 }

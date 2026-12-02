@@ -33,6 +33,9 @@
 //                              // hides a field that doesn't apply (a cone's width)
 //     actions: [ { label: 'Pour', run( entry ) {} } ],  // P panel buttons
 //     actionsFirst: true,      // the buttons before the readouts, not after (a pit's run long)
+//     actionsSection: 'Dig',   // the P panel's heading over the buttons (else Actions);
+//                              // readoutsSection over the readouts (else Figures), section over the
+//                              // fields (else Settings); a field, action or readout may name its own
 //     readouts: [ { label: 'volume', get( entry ) { return '50 m³'; } } ],  // read-only P panel
 //                              // lines, refreshed on each change (or panel.refresh( entry ))
 //     resize: {                // on-map handles to resize it (handles.js); without, it only turns
@@ -84,10 +87,27 @@
 //                              // double-click on a point takes it out
 //       points( params ),      // the points, as [ east, north ] metres from its origin as if it
 //                              // faced north (heading 0)
-//       withPoints( params, points ),  // the params with these points instead
+//       withPoints( params, points, { moved, inserted, removed } ),  // the params with these
+//                              // points instead (moved: the index of the point dragged, or -1;
+//                              // inserted: a point was added after point i; removed: point i
+//                              // was taken out)
 //       heights( entry ),      // the ground under each point, in metres above its base (optional)
+//       fixed: true,           // always this many points: no pluses to add one, no double-click
+//                              // to take one out, and never a loop (a markup, markups.js)
+//       closed: true,          // the last point joins the first without repeating it (a flatten
+//                              // area's or a pit's outline): a click picks a point out, Delete
+//                              // takes it out
+//       valid( params ),       // false for a shape it won't have (edges crossing): not taken
+//       dimensions: true,      // (closed) each edge's length written beside it, CAD-style, a
+//                              // click on it to type one in, and the picked point's angle and
+//                              // east and north to type in (polygon-edit.js)
 //       live, label,           // as above
 //     },
+//
+// And any kind:
+//
+//     pasted( params ) { return params; },  // the params a copy is pasted with (clipboard.js), e.g.
+//                              // without what pins a markup to the item it was copied beside
 
 const kinds = new Map();
 

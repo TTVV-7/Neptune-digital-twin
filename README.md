@@ -102,7 +102,8 @@ things and switches between before and after (see [Showing and hiding](#showing-
 | Square handles | On an area, excavation or stockpile: drag to resize; Shift for any size |
 | Arrow in a pit | Drag down to dig deeper, up for shallower |
 | P on a pit | Its sides sloped, stepped or shored (the whole pit or each side), support levels, dig stage; **Section across** / **Section along** cuts through it (Esc closes the section) |
-| Toolbar | The buttons over the selected item: rotate, size (type it in), drive, row (more of it along a line), break apart (a row), edit, hide, delete |
+| Toolbar | The buttons over the selected item: rotate, size (type it in), drive, row (more of it along a line), break apart (a row), edit, lock, hide, delete |
+| Ctrl/Cmd+L | Lock what's selected so it can't be moved, turned, resized, changed or deleted by accident (it's outlined red); again to unlock. Also Lock on the toolbar and the edit bar |
 | R / Shift+R | Turn the selected item 15° |
 | Delete | Remove the selected item (Undo for 5 seconds) |
 | Esc | Cancel placing or drawing / deselect |
@@ -133,7 +134,7 @@ things and switches between before and after (see [Showing and hiding](#showing-
 | Showing | |
 | --- | --- |
 | B | Before / after: the site as Google captured it (nothing flattened, dug, piled or placed), or with your changes |
-| Show panel | Above the Controls (an eye when folded): hide flatten areas, excavations, stockpiles, laydown areas, shoring in pits, tieback no-dig zones, labels, or a whole category such as Vehicles |
+| Show panel | Above the Controls (an eye when folded): hide flatten areas, excavations, stockpiles, laydown areas, shoring in pits, tieback no-dig zones, the cut & fill sides round flatten areas, labels, or a whole category such as Vehicles |
 | Hide (toolbar) | Hide just the selected item; the Show panel lists it to show again |
 
 | Other | |
@@ -539,7 +540,11 @@ What each machine is, its size and where it came from is in [docs/equipment.md](
   of large triangles, and ones that cross the edge slope up to the uncleared side. Areas show as red
   boxes while the library is open (the Show panel hides them); select one to move, turn, resize or
   delete it, which brings the original back, and **B** shows the original everywhere for a moment.
-  It only changes what this app draws; Google's data isn't touched.
+  It only changes what this app draws; Google's data isn't touched. Its P panel's **shape: by points
+  (any shape)** makes it a triangle, an L or any other outline: drag its corners, click the plus on
+  an edge to add one, click a corner and press Delete to take it out (edges never cross); give the
+  corners heights (or Alt-drag them up and down) and its ground **by points** slopes through them,
+  batters and all (docs/build.md, *Flatten areas: any shape, by its points*).
   - **Surface:** a flattened area is laid with **gravel** to start, so it reads as a finished pad
     instead of Google's photo of what stood there, pressed flat. Its P panel (and the selection's
     Size editor) switches it to **asphalt**, **concrete** or **none (just flatten)**, and the next
@@ -694,6 +699,8 @@ which you chose, and on a phone it starts folded.
   that layer again.
 - **Hidden items**: **Hide** on the selection toolbar hides just that item (with Undo). Hidden
   items are listed at the bottom of the panel with **Show** each and **Show all**.
+- **Locked items**: how many are locked in the editor (Ctrl/Cmd+L, or Lock on the toolbar), with
+  **Unlock all**.
 
 Hidden things aren't drawn, can't be clicked or selected, and don't block walking or driving;
 nothing is moved or deleted. Items hidden one by one are part of the plan: they're saved with the
@@ -890,12 +897,18 @@ the other worlds are never limited (their ground is our own, so it costs nothing
 Teleporting moves the loaded world rather than loading a new one, so it costs nothing extra. Place search goes through the
 Worker to OpenStreetMap's Nominatim, cached and at most once a second. A leaderboard keeps each
 player's best stunt run today, this week and all time (a nickname, no sign-up) in a D1 database,
-posted with the visit's signed token and checked against what the game can score.
+posted with the visit's signed token and checked against what the game can score. Each world has a
+board of its own as well as the one for all of them (its world read from the place the game already
+names, "Tycho crater (Moon)"), so an Earth run isn't up against an asteroid's endless spins; records
+from before the boards by world are sorted into theirs (migration 0026, see
+[The leaderboard](docs/world-drive.md#the-leaderboard)).
 
 **World Drive Build** (`/build/`, [docs/build.md](docs/build.md)): this construction app offered to
-anyone on World Drive's site and accounts, at any address, with a free plan (33 everyday items, 15
-3D map views a month, one saved project) and **Build Pro** (everything, 300 views, unlimited projects
-and share links) sold through Stripe; World Drive's owner has everything.
+anyone on World Drive's site and accounts, at any address, with a free plan (35 everyday items, 15
+3D map views a month, one saved project) and **Build Pro** (everything, 300 views, 200 projects
+and share links; US$5/month or US$50/year) sold through Stripe; World Drive's owner has everything.
+A project can also be a **blank site**: no map at all, plain ground with a metre grid and a north
+arrow, flat or on a gentle slope, which uses none of the month's 3D map views.
 
 **City Drive** (`/city/`, `drive/city/index.html`, `src/drive-app/city/`): a standalone page
 where you pick a city, a start spot and a ride and drive a whole city built from open data instead
@@ -989,7 +1002,11 @@ rate limiter rather than a Durable Object (see [Levels](docs/world-drive.md#leve
 Vesta and Ceres, fifteen live at once, each a place and a route the same for everyone and with its own board of
 the best times (the leaderboard's nicknames and levels): a checkpoint sprint through gates in order,
 a hunt for stars round a place in any order, or a drive to a landmark a few kilometres off, against
-the clock. Big rings, stars and beams of light mark them, on the ground the game has (the Earth's
+the clock; on the Moon, Mars, Vesta and Ceres, a **hoop run** instead (each world's own colours and
+pace: Mars's tight and slow, Vesta's fast with its hoops far apart, Ceres's climbing), flown in the
+plane through hoops set over its real ground, laid out in the style of the place (a crater weaves, a mountain spirals, a landing site loops
+back round), with a boost tank, carve and trick boosts and orbs to refill it, a miss costing 3 s
+([Hoop runs](docs/world-drive.md#hoop-runs-the-moons-since-2026-11-26-marss-vestas-and-ceress-since-2026-11-27)). Big rings, stars and beams of light mark them, on the ground the game has (the Earth's
 tiles as they load, a few rays a frame, the other worlds' own heights, their routes kept off
 crater and canyon walls, measured on Vesta and Ceres from their level, no more than three of theirs
 laid out an ask so a Worker just started keeps within its CPU, the page asking again for the rest), with an arrow to the next on the HUD, a countdown, the timer and a finish card with
@@ -1251,6 +1268,8 @@ src/shoring-models.js  the shoring pieces, for pits and the library's Shoring ca
 src/shoring-ground.js  draws a shored pit's walls straight up behind the shoring
 src/laydown.js      laydown areas: coloured site areas draped on the ground, with labels
 src/rows.js         rows: many of one library item along a line drawn on the ground (Row on a card)
+src/markups.js      markups: dimensions, height dimensions, arrows and notes, pinned to items they're
+                    drawn on (docs/build.md)
 src/excavator.js    digging with an excavator; src/excavator-model.js builds the machines
 src/cloud.js        sign in with Google, layouts in your account, share links (needs the Worker)
 src/premium.js      the Pro equipment pack: locked cards and the buy dialog (needs the Worker)

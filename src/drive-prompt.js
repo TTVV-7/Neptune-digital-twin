@@ -17,13 +17,17 @@ export function setUpDriving( { driver, models, library, camera, getSidebar, get
 
 	// The same rule as ever: the library's Vehicles, and anything else with its own "drive" tuning.
 	const vehicles = new Map( library.filter( item => item.category === 'Vehicles' || item.drive ).map( item => [ item.id, item ] ) );
-	// Not one that's hidden (layers.js): it isn't there to get into.
-	const isDrivable = entry => !! entry && vehicles.has( entry.library ) && ! entry.placing && models.entries.includes( entry ) && ! models.isHidden( entry );
+	// Not one that's hidden (layers.js): it isn't there to get into. Nor one locked in the editor
+	// (sidebar.js): driving it would move it.
+	const isDrivable = entry => !! entry && vehicles.has( entry.library ) && ! entry.placing && ! entry.locked && models.entries.includes( entry ) && ! models.isHidden( entry );
 
 	const prompt = document.getElementById( 'drive-prompt' );
 	const promptName = prompt.querySelector( '.name' );
 	const sidebarElement = document.getElementById( 'library' );
 	let promptFor = null;
+	// The new pickup on its way, while its model loads: V again meanwhile waits for it rather than
+	// bringing a second one to the same spot.
+	let coming = null;
 	prompt.querySelector( 'button' ).addEventListener( 'click', () => {
 
 		if ( promptFor ) startDriving( promptFor );
@@ -64,9 +68,14 @@ export function setUpDriving( { driver, models, library, camera, getSidebar, get
 
 		if ( driver.active ) return null;
 		if ( entry && ! isDrivable( entry ) ) return null;
-		entry ??= await newPickup();
+		entry ??= await ( coming ??= newPickup().finally( () => coming = null ) );
 		if ( ! entry || driver.active ) return null;
-		getSidebar()?.deselect();
+		// Not an item still following the pointer, or an outline half drawn: the wheel would turn the
+		// item rather than move the chase camera, and it would be waiting there after.
+		const sidebar = getSidebar();
+		sidebar?.cancelPlacing();
+		sidebar?.cancelDrawing();
+		sidebar?.deselect();
 		driver.start( entry, specFor( vehicles.get( entry.library ) ) );
 		showDrivingKeys( driver.machine ? 'excavator' : 'drive' );
 		update();

@@ -257,6 +257,7 @@ export function cardOf( id ) {
 		name: place.name,
 		region: place.region,
 		kind: kind.label,
+		kindId: find.kind,
 		icon: kind.icon,
 		facts: find.facts.map( f => f.text ),
 		seeing: find.seeing ? find.seeing.replaceAll( '{grid}', gridSize( find.world ) ) : '',

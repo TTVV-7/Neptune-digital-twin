@@ -15,14 +15,23 @@ import {
 	WebGLRenderer,
 } from 'three';
 import { itemConfig } from './library.js';
+import { setUpLibraryNav } from './library-nav.js';
 import { buildProcedural } from './procedural.js';
 import { localToEnu } from './geo.js';
 import { isTyping, passesHitFilters } from './walk.js';
-import { ZONE_ID, defaultSurface } from './flatten.js';
+import { setFromView } from './view-ray.js';
+import { ZONE_ID, defaultGrade, defaultSurface } from './flatten.js';
 import { availableSets, memberPlacement } from './sets.js';
 import { getKind } from './kinds.js';
 import { createHandles, toScreen } from './handles.js';
 import { createToolbar } from './toolbar.js';
+import { createHistory } from './history.js';
+import { createEditBar } from './edit-bar.js';
+import { clipboardOf, clipboardText, libraryIdsOf, middleOf, parseClipboard, pastedConfig, readStoredClipboard, storeClipboard } from './clipboard.js';
+import { resolveItem } from './layout.js';
+import { toast } from './placement.js';
+import { BUILD_APP } from './product.js';
+import { canRaise, createRaising } from './raise.js';
 
 const ROTATE_STEP = 15;
 // The wheel turns what's being placed or moved by ROTATE_STEP per notch of a mouse wheel; a
@@ -41,8 +50,26 @@ const LINE_DRAG = 24;
 // The pointer this close to the first point (pixels; a finger: twice that) is on it: a click there
 // closes the line into a loop.
 const CLOSE_RADIUS = 12;
+// Several selected together: their outlines (one box each), and at most this many of them.
+const GROUP_COLOR = 0xffb02e;
+const MAX_OUTLINES = 300;
+// Duplicating puts the copies this far east and south (metres), and pasting again where the last
+// paste went steps each one on as far again, so they don't land exactly on top of each other.
+const PASTE_STEP = 2;
+// Ctrl/Cmd+V waits this long (ms) for the browser's paste event, which brings what's on the system
+// clipboard, before pasting what this browser keeps.
+const PASTE_WAIT = 60;
+// Why a Pro item copied by someone with Pro isn't pasted for someone without.
+const BUILD_PRO_SAYING = BUILD_APP ? 'they need Build Pro' : 'they\'re in the Pro equipment pack';
 // A phone: the library is a sheet over the bottom of the screen there (style.css).
 const PHONE = window.matchMedia( '( max-width: 700px )' );
+// Locking what's selected (Ctrl/Cmd+L), as the key is written in what's said about it; and the
+// colour of a locked thing's outline instead of the usual blue, or the amber of several.
+const LOCK_KEY = /Mac|iPhone|iPad/.test( navigator.platform ?? '' ) ? '⌘L' : 'Ctrl+L';
+const LOCKED_COLOR = 0xe5484d;
+const SELECTED_COLOR = 0x3d9be9;
+// The same thing said about a locked item again within this long (ms) isn't said twice.
+const LOCKED_TOAST_TIME = 1500;
 // The padlock on a locked premium item's Pro badge.
 const LOCK_ICON = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3.5 5.5V3.5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="5.5" width="8" height="6" rx="1" fill="currentColor"/></svg>';
 // Three in a line, on the Row button of a card.
@@ -67,6 +94,24 @@ const _box = new Box3();
 //
 // Each card can also have a Row button (setRowMaker, from rows.js), which places a row of the item
 // along a line drawn on the ground: startLine() draws the line, clicking point after point.
+//
+// Several things can be selected together: Shift+click (or Ctrl/Cmd+click) adds or takes out one,
+// Shift+drag on the ground (or a drag with the edit bar's Select on) selects everything in the box,
+// Ctrl/Cmd+A everything shown, Esc nothing. They're outlined, moved together by dragging any of
+// them, turned together about their middle (the ring's knob, R, the toolbar), hidden and deleted
+// together; the P panel has them as "N items". Copy, Cut, Paste and Duplicate (Ctrl/Cmd+C, X, V,
+// D, and the edit bar's buttons) work on what's selected, through clipboard.js, and moving,
+// turning, resizing, deleting, cutting, pasting and duplicating are steps to undo and redo
+// (Ctrl/Cmd+Z, Shift+Z or Ctrl+Y; history.js).
+//
+// Anything placed can be locked, so it isn't changed by accident (setLocked: the toolbar's and the
+// edit bar's Lock, Ctrl/Cmd+L, or Locked in the P panel; a step to undo, and saved with the layout).
+// A locked thing can still be selected, to see its settings, copy it or unlock it: it's outlined
+// red, it has no handles, its toolbar has no turn, size or delete, and its settings are read-only.
+// Dragging, turning, deleting or cutting it says it's locked instead. Of several selected, the
+// locked ones stay as they are while the rest are moved, turned, deleted or cut, saying how many
+// stayed. Copies of a locked thing aren't locked. This isn't the Pro items' lock (setGate), which
+// is about picking new ones from the library.
 export function createSidebar( { library, models, layout, scene, camera, canvas, controls, getGround, getPlayer, panel, isDriving, onError } ) {
 
 	const root = document.getElementById( 'library' );
@@ -75,22 +120,86 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	const search = root.querySelector( 'input[type=search]' );
 	const count = root.querySelector( '.count' );
 	const raycaster = new Raycaster();
-	const highlight = new BoxHelper( undefined, 0x3d9be9 );
+	const highlight = new BoxHelper( undefined, SELECTED_COLOR );
 	highlight.visible = false;
 	scene.add( highlight );
 
 	let open = false;
 	let placing = null; // { item, entry, heading, cancelled }
 	let selected = null;
-	let dragging = null; // { entry, moved }
+	// Everything selected: [ selected ] or [], or several (selected is then the one picked last).
+	let selection = [];
+	// Several selected: one stand-in for them all, for the handles and the toolbar (see makeGroup).
+	let group = null;
+	const outlines = [];
+	// Each of several selected's box in the scene, and round them all: worked out again only when
+	// one has changed (models' 'change'), not every frame, as a few hundred selected would be slow.
+	const memberBoxes = new Map();
+	const groupBox = new Box3();
+	let groupStale = true;
+	// A box being dragged out to select what's in it: { start: { x, y }, end, add, element, pointerId }.
+	let boxing = null;
+	// The edit bar's Select: a drag on the ground selects a box, without Shift.
+	let boxMode = false;
+	// Where the last paste went ({ east, north, step }), so pasting there again steps aside.
+	let lastPaste = null;
+	// Ctrl/Cmd+V waiting for the browser's paste event: { timer, at }.
+	let pasting = null;
+	// What Ctrl/Cmd+C or X has just copied, for the copy event to put on the system clipboard.
+	let copying = null;
+	// This tab's clipboard, should the browser not keep it (clipboard.js).
+	let clipboard = null;
+	let dragging = null; // { entry, offset, press, slop, moved }
 	let suppressClick = false;
+	// Given a press on empty ground that nothing here takes (plan-view.js pans with it): true if it
+	// took it.
+	let onGroundPress = null;
 	let pointer = null; // last pointer position over the scene, in client pixels
 	let drawing = null; // { tool, start, heading, outline } while a tool is in use; a line: { tool, points, press, click, cursor }
 	let gate = null; // { isLocked( item ), onLocked( item ) }
 	let rowMaker = null; // item => starts a row of it (rows.js)
 	let wheel = 0; // trackpad scrolling not yet turned into a turn, in pixels
 
-	const handles = createHandles( { scene, camera, canvas, models } );
+	// Undo and redo (Ctrl/Cmd+Z, Shift+Z or Ctrl+Y; history.js): moves, turns, deletes, pastes, and
+	// raising and lowering flatten areas (raise.js) by the arrow, the keys or the P panel.
+	const history = createHistory( { models, onError } );
+	const raising = createRaising( { models, history } );
+	panel.onChangeParams = ( entry, patch, label ) => raising.change( entry, patch, label );
+	// Another layout opened in this one's place (a project, a shared one): its steps would put the
+	// old one's items into it, so they go, with what was selected and where the last paste went.
+	layout.onReplace?.( () => {
+
+		history.clear();
+		lastPaste = null;
+		select( null );
+
+	} );
+	// What a handle (turn, resize, a row's points) was pressed on, as it was then: a step once let go.
+	let handleStart = null;
+	const handles = createHandles( {
+		scene,
+		camera,
+		canvas,
+		models,
+		onRaised: ( entry, before, after ) => raising.record( entry, before, after ),
+		onPress: target => {
+
+			// Of several, the locked ones stay where they are as the rest are turned (groupBase).
+			const members = target.group ? target.members.filter( e => ! e.locked ) : [ target ];
+			if ( target.group ) target.base = groupBase( target );
+			handleStart = { target, members, before: members.map( stateOf ) };
+
+		},
+		onEnd: target => {
+
+			if ( handleStart?.target !== target ) return;
+			const { members, before } = handleStart;
+			handleStart = null;
+			if ( target.group ) target.base = null;
+			recordTransform( target.group ? `turn ${ members.length } items` : `change ${ target.state.name }`, members, before );
+
+		},
+	} );
 	const vehicles = new Set( library.filter( item => item.category === 'Vehicles' || item.drive ).map( item => item.id ) );
 	const toolbar = createToolbar( {
 		camera,
@@ -102,6 +211,35 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		drive,
 		canDrive: entry => vehicles.has( entry.library ),
 		hide: entry => models.setHidden( entry, true ),
+		deleteItems: entries => deleteItems( entries ),
+		copy: () => copySelection(),
+		duplicate: () => duplicateSelection(),
+		edit: target => target.group ? showGroupPanel( true ) : panel.focus( target, true ),
+		lock: () => toggleLock(),
+	} );
+	// The P panel's Remove deletes as the toolbar does, with Undo, so a misclick there isn't final.
+	panel.onRemove = entry => toolbar.remove( entry );
+	// Its Locked tick box locks and unlocks as the toolbar's Lock does, as a step to undo.
+	panel.onLock = ( entry, on ) => setLocked( [ entry ], on );
+	// The points table (an outline's points by the numbers) moves it and changes its points as a
+	// step to undo, as its handles do.
+	panel.onChangePlacement = ( entry, { east, north, params }, label ) => {
+
+		const before = [ stateOf( entry ) ];
+		Object.assign( entry.state, { east, north } );
+		models.setParams( entry, params );
+		recordTransform( label, [ entry ], before );
+
+	};
+	const editBar = createEditBar( {
+		toggleBox: () => setBoxMode( ! boxMode ),
+		copy: () => copySelection(),
+		cut: () => cutSelection(),
+		paste: () => paste( null ),
+		duplicate: () => duplicateSelection(),
+		lock: () => toggleLock(),
+		undo: () => history.undo(),
+		redo: () => history.redo(),
 	} );
 
 	// --- the list ------------------------------------------------------------------------
@@ -116,7 +254,10 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	// A tool card. spec:
 	//   name, hint (shown under the name), title (tooltip), icon (SVG markup, 64 x 64 viewBox)
 	//   mode: 'rect' to drag out a rectangle lined up with the way you're looking (a click without
-	//         a drag makes one defaultSize = [ width, length ] in metres), or 'point' to click a spot
+	//         a drag makes one defaultSize = [ width, length ] in metres), 'point' to click a spot,
+	//         'line' to click a line point by point (startLine, with the spec as its spec), or 'custom' for a tool that takes the presses itself (markups.js): onStart() when it's
+	//         picked, onPress( e ) and onMove( e ) with the scene's pointer events, onCancel() when
+	//         it ends (Esc, another tool, or cancelDrawing() once it has done its work)
 	//   color: outline colour while dragging
 	//   onDone( shape ): called with { east, north, height, heading, width, length, dragged } (just
 	//         east/north/height/heading for 'point'); may return a placed entry (or a promise of
@@ -138,7 +279,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		hint.textContent = spec.hint ?? '';
 		card.append( icon, name, hint );
 		const tool = { ...spec, mode: spec.mode ?? 'rect', card };
-		card.addEventListener( 'click', () => startDrawing( tool ) );
+		// A line tool (a trench) clicks its points as a row's line is clicked.
+		card.addEventListener( 'click', () => tool.mode === 'line' ? startLine( tool ) : startDrawing( tool ) );
 		toolCards.append( card );
 		return tool;
 
@@ -147,14 +289,14 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	// The flatten tool clears Google's mesh (rail cars, trucks, sheds) from an area.
 	addTool( {
 		name: 'Flatten area',
-		hint: 'Drag a rectangle to clear it and lay gravel, asphalt or concrete',
-		title: 'Drag a rectangle on the ground; everything in Google\'s 3D map inside it is pressed flat and surfaced (gravel to start; change it in the P panel)',
+		hint: 'Drag a rectangle to clear it and lay gravel, rock, asphalt or concrete',
+		title: 'Drag a rectangle on the ground; everything in Google\'s 3D map inside it is pressed flat and surfaced (gravel to start), graded to follow the ground\'s slope with batters at its edges (make it level, one slope, crowned or terraced in the P panel)',
 		icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M6 46h52" stroke="#8a8f86" stroke-width="3"/><rect x="14" y="30" width="18" height="16" fill="#8e3b2a" opacity=".45"/><rect x="34" y="34" width="16" height="12" fill="#2a4f8e" opacity=".45"/><rect x="10" y="20" width="44" height="28" fill="#ff5544" fill-opacity=".2" stroke="#ff3322" stroke-width="2.5" stroke-dasharray="5 3"/><path d="M32 8v10m-5-5 5 5 5-5" stroke="#eef2f5" stroke-width="2.5" fill="none"/></svg>',
 		mode: 'rect',
 		color: 0xff3322,
 		onDone: ( { east, north, heading, width, length } ) => models.load( {
 			kind: ZONE_ID,
-			params: { width, length, surface: defaultSurface() },
+			params: { width, length, surface: defaultSurface(), grade: defaultGrade() },
 			east,
 			north,
 			heading,
@@ -310,33 +452,9 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	}
 
-	search.addEventListener( 'input', () => {
-
-		const query = search.value.trim().toLowerCase();
-		// Every word has to match somewhere, so "tridem dump" finds the tridem dump truck.
-		const words = query.split( /\s+/ ).filter( Boolean );
-		for ( const { card, item } of cards ) {
-
-			const text = `${ item.name } ${ item.category } ${ item.keywords ?? '' }`.toLowerCase();
-			card.hidden = words.length > 0 && ! words.every( word => text.includes( word ) );
-
-		}
-		for ( const heading of list.querySelectorAll( 'h3' ) ) {
-
-			let next = heading.nextElementSibling;
-			let any = false;
-			while ( next && next.tagName !== 'H3' ) {
-
-				any ||= ! next.hidden;
-				next = next.nextElementSibling;
-
-			}
-
-			heading.hidden = ! any;
-
-		}
-
-	} );
+	// Links to each section under the search, which with it filter the cards, and the handle that
+	// widens the sidebar (library-nav.js).
+	setUpLibraryNav( { root, list, search, cards, toolCards } );
 
 	const hint = document.getElementById( 'hint' );
 	const walkHint = hint.innerHTML;
@@ -367,7 +485,9 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 			cancelDrawing();
 			// What only shows with the library open (an excavation, say) doesn't stay selected out of
 			// sight, with its keys in the Controls panel and Delete removing it unseen.
-			if ( selected && ! isVisible( selected.pivot ) ) select( null );
+			if ( selection.length > 1 ) setSelection( selection.filter( e => isVisible( e.pivot ) ), selected );
+			else if ( selected && ! isVisible( selected.pivot ) ) select( null );
+			setBoxMode( false );
 
 		}
 
@@ -406,7 +526,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	} );
 	models.addEventListener( 'remove', ( { entry } ) => {
 
-		if ( entry === selected ) select( null );
+		if ( selection.length > 1 && selection.includes( entry ) ) setSelection( selection.filter( e => e !== entry ), selected === entry ? null : selected );
+		else if ( entry === selected ) select( null );
 		// The preview was removed some other way, e.g. from the P panel.
 		if ( entry === placing?.entry ) {
 
@@ -419,10 +540,32 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	} );
 	updateCount();
+	// One of several selected moved, turned, resized or went: its box and theirs are measured again.
+	for ( const type of [ 'change', 'remove' ] ) models.addEventListener( type, ( { entry } ) => {
+
+		if ( memberBoxes.delete( entry ) ) groupStale = true;
+
+	} );
+	models.addEventListener( 'buildmode', () => {
+
+		memberBoxes.clear();
+		groupStale = true;
+
+	} );
 	// Hidden things can't stay selected (the Show panel, the toolbar's Hide, Before).
 	models.addEventListener( 'visibility', () => {
 
-		if ( selected && models.isHidden( selected ) ) select( null );
+		memberBoxes.clear();
+		groupStale = true;
+		if ( selection.length > 1 && selection.some( e => models.isHidden( e ) ) ) setSelection( selection.filter( e => ! models.isHidden( e ) ), selected );
+		else if ( selected && models.isHidden( selected ) ) select( null );
+
+	} );
+
+	// Locked or unlocked (here, by undo, or by the P panel): outlined in its colour again.
+	models.addEventListener( 'lock', () => {
+
+		groupStale = true;
 
 	} );
 
@@ -682,7 +825,18 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	// opens once that click has gone by (and on a phone not at all).
 	function select( entry, touch = false ) {
 
+		// Several: as one selection.
+		if ( Array.isArray( entry ) ) {
+
+			setSelection( entry );
+			return;
+
+		}
+
+		const was = selection;
 		selected = entry;
+		selection = entry ? [ entry ] : [];
+		if ( was.length > 1 ) groupChanged();
 		// A row of items (rows.js) shows as its line with dots on it instead: a box round all of a
 		// long or bent row would be mostly empty ground.
 		highlight.visible = !! entry && getKind( entry.kind )?.resize?.shape !== 'points';
@@ -713,8 +867,722 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	function rotateSelected( degrees, entry = selected ) {
 
 		if ( ! entry ) return;
+		// Several selected: all of them, about their middle, but for those that are locked.
+		if ( group && selection.includes( entry ) ) {
+
+			const free = unlockedOf( selection, 'turn', 'turned' );
+			if ( free.length === 0 ) return;
+			const before = free.map( stateOf );
+			turnGroup( groupBase( group ), degrees );
+			group.state.heading = ( group.state.heading + degrees + 360 ) % 360;
+			if ( ! dragging ) recordTransform( `turn ${ free.length } items`, free, before, true );
+			return;
+
+		}
+
+		if ( unlockedOf( [ entry ], 'turn', 'turned' ).length === 0 ) return;
+		const before = [ stateOf( entry ) ];
 		entry.state.heading = ( entry.state.heading + degrees + 360 ) % 360;
 		models.apply( entry );
+		// Unless it's following the mouse (the wheel while it's dragged: the move is the step).
+		if ( ! dragging ) recordTransform( `turn ${ entry.state.name }`, [ entry ], before, true );
+
+	}
+
+	// --- several selected together -----------------------------------------------------------
+
+	// Select these (several, or one or none as select() does). `primary`: the one picked last.
+	function setSelection( entries, primary = null ) {
+
+		// Never what's hidden (undo touching a hidden one, say): it couldn't be seen to be selected,
+		// and Delete would take it unseen.
+		const list = [ ...new Set( entries ) ].filter( e => e && models.entries.includes( e ) && ! e.placing && ! models.isHidden( e ) );
+		if ( list.length <= 1 ) {
+
+			select( list[ 0 ] ?? null );
+			return;
+
+		}
+
+		selection = list;
+		selected = primary && list.includes( primary ) ? primary : list[ list.length - 1 ];
+		highlight.visible = false;
+		groupChanged();
+
+	}
+
+	// Shift+click: add it to what's selected, or take it out.
+	function toggleSelected( entry ) {
+
+		if ( selection.includes( entry ) ) setSelection( selection.filter( e => e !== entry ) );
+		else setSelection( [ ...selection, entry ], entry );
+
+	}
+
+	// What's selected has changed between one or none and several, or which several.
+	function groupChanged() {
+
+		const several = selection.length > 1;
+		const shown = several ? Math.min( selection.length, MAX_OUTLINES ) : 0;
+		for ( let i = 0; i < Math.max( outlines.length, shown ); i ++ ) {
+
+			if ( ! outlines[ i ] ) {
+
+				outlines[ i ] = new BoxHelper( undefined, GROUP_COLOR );
+				// Seen through what stands in front, like the handles.
+				outlines[ i ].material.depthTest = false;
+				outlines[ i ].material.transparent = true;
+				outlines[ i ].renderOrder = 999;
+				outlines[ i ].userData.noCollide = true;
+				outlines[ i ].raycast = () => {};
+				scene.add( outlines[ i ] );
+
+			}
+
+			outlines[ i ].visible = i < shown;
+
+		}
+
+		group = several ? makeGroup( selection ) : null;
+		memberBoxes.clear();
+		groupStale = true;
+		showGroupPanel( false );
+
+	}
+
+	// The P panel's "N items", with what can be done to them all.
+	function showGroupPanel( show ) {
+
+		if ( ! group ) {
+
+			panel.showGroup( null );
+			return;
+
+		}
+
+		panel.showGroup( selection, {
+			'Rotate left 15°': () => rotateSelected( - ROTATE_STEP ),
+			'Rotate right 15°': () => rotateSelected( ROTATE_STEP ),
+			'Copy': () => copySelection(),
+			'Cut': () => cutSelection(),
+			'Duplicate': () => duplicateSelection(),
+			'Lock or unlock them': () => toggleLock(),
+			'Hide them': () => toolbar.hideTarget( group ),
+			'Delete them': () => deleteItems( selection ),
+		}, { open: show } );
+
+	}
+
+	// Several selected, as one for the handles (a ring round them all with a knob to turn them about
+	// their middle) and the toolbar (over them all). Its heading is the knob's: turning the knob
+	// turns every one of them by as much, about the middle of where they stand (base, while turning).
+	function makeGroup( members ) {
+
+		const stand = {
+			group: true,
+			members,
+			kind: null,
+			params: null,
+			footprint: new Box3(),
+			state: { name: `${ members.length } items`, east: 0, north: 0, up: 0, heading: 0, scale: 1 },
+			base: null,
+			apply() {
+
+				if ( stand.base ) turnGroup( stand.base, stand.state.heading - stand.base.heading );
+
+			},
+		};
+		return stand;
+
+	}
+
+	// The middle of the group (the mean of where they stand: turning about it leaves it where it is)
+	// and how far out they reach, and the box round them all in the scene (into `box`).
+	function measureGroup( stand, box ) {
+
+		box.makeEmpty();
+		let east = 0;
+		let north = 0;
+		for ( const member of stand.members ) {
+
+			box.union( memberBox( member ) );
+			east += member.state.east;
+			north += member.state.north;
+
+		}
+
+		if ( ! stand.base ) {
+
+			stand.state.east = east / stand.members.length;
+			stand.state.north = north / stand.members.length;
+
+		}
+
+		// The furthest corner of the box from the middle, as the corner of a square footprint.
+		const cx = - stand.state.east;
+		const cz = stand.state.north;
+		const reach = Math.max( ...[ [ box.min.x, box.min.z ], [ box.max.x, box.min.z ], [ box.max.x, box.max.z ], [ box.min.x, box.max.z ] ].map( ( [ x, z ] ) => Math.hypot( x - cx, z - cz ) ) );
+		const half = Number.isFinite( reach ) ? reach / Math.SQRT2 : 1;
+		stand.footprint.min.set( - half, 0, - half );
+		stand.footprint.max.set( half, 1, half );
+		stand.state.up = box.min.y;
+
+	}
+
+	function memberBox( entry ) {
+
+		let box = memberBoxes.get( entry );
+		if ( ! box ) {
+
+			box = new Box3().setFromObject( entry.pivot );
+			memberBoxes.set( entry, box );
+
+		}
+
+		return box;
+
+	}
+
+	// An outline (a BoxHelper) drawn round a box, as BoxHelper.update() draws round an object.
+	function outlineBox( helper, box ) {
+
+		if ( box.isEmpty() ) return;
+		const { min, max } = box;
+		const array = helper.geometry.attributes.position.array;
+		array.set( [
+			max.x, max.y, max.z, min.x, max.y, max.z, min.x, min.y, max.z, max.x, min.y, max.z,
+			max.x, max.y, min.z, min.x, max.y, min.z, min.x, min.y, min.z, max.x, min.y, min.z,
+		] );
+		helper.geometry.attributes.position.needsUpdate = true;
+		helper.geometry.computeBoundingSphere();
+
+	}
+
+	// Where each of the group stands now, and the middle and heading they're turned from. The locked
+	// ones aren't turned, so they're left out.
+	function groupBase( stand ) {
+
+		return {
+			heading: stand.state.heading,
+			east: stand.state.east,
+			north: stand.state.north,
+			members: stand.members.filter( entry => ! entry.locked ).map( entry => ( { entry, east: entry.state.east, north: entry.state.north, heading: entry.state.heading } ) ),
+		};
+
+	}
+
+	// Turn the group from where it stood (base) by `degrees` about its middle: each one goes round
+	// the middle, turned by as much itself, and settles on the ground where it lands.
+	function turnGroup( base, degrees ) {
+
+		const rad = degrees * Math.PI / 180;
+		const cos = Math.cos( rad );
+		const sin = Math.sin( rad );
+		for ( const { entry, east, north, heading } of base.members ) {
+
+			if ( ! models.entries.includes( entry ) ) continue;
+			const de = east - base.east;
+			const dn = north - base.north;
+			entry.state.east = round2( base.east + de * cos + dn * sin );
+			entry.state.north = round2( base.north - de * sin + dn * cos );
+			entry.state.heading = round2( ( ( heading + degrees ) % 360 + 360 ) % 360 );
+			models.apply( entry );
+
+		}
+
+	}
+
+	// --- undo and redo -----------------------------------------------------------------------
+
+	// What undo puts back: where it stands, which way it faces, its height and its params (a size).
+	function stateOf( entry ) {
+
+		const { east, north, heading, up, snap } = entry.state;
+		return { east, north, heading, up, snap, params: entry.params ? { ...entry.params } : null };
+
+	}
+
+	// Put back `to` where it differs from `from` (the other end of the step), and nothing else: a
+	// change made since that the step didn't make (a size or material typed in the P panel, the
+	// "N items" fields) stays as it is.
+	function putState( entry, to, from ) {
+
+		const changes = {};
+		for ( const key of [ 'east', 'north', 'heading', 'up', 'snap' ] ) if ( to[ key ] !== from[ key ] ) changes[ key ] = to[ key ];
+		// A snapped height follows the ground: it isn't put back unless snapping changed.
+		if ( to.snap && from.snap ) delete changes.up;
+		Object.assign( entry.state, changes );
+		const params = {};
+		for ( const key of new Set( [ ...Object.keys( to.params ?? {} ), ...Object.keys( from.params ?? {} ) ] ) ) {
+
+			if ( JSON.stringify( to.params?.[ key ] ) !== JSON.stringify( from.params?.[ key ] ) ) params[ key ] = to.params?.[ key ];
+
+		}
+
+		if ( entry.params && Object.keys( params ).length ) models.setParams( entry, params );
+		else models.apply( entry );
+
+	}
+
+	// A step for having moved, turned or resized these from `before` to where they are now, if they
+	// changed at all (snapped heights aside: they follow the ground). `merge`: one straight after
+	// another on the same items (R, R, R) is one step.
+	function recordTransform( label, entries, before, merge = false ) {
+
+		const after = entries.map( stateOf );
+		const moved = ( a, b ) => JSON.stringify( { ...a, up: a.snap ? 0 : a.up } ) !== JSON.stringify( { ...b, up: b.snap ? 0 : b.up } );
+		if ( ! after.some( ( state, i ) => moved( state, before[ i ] ) ) ) return;
+		const refs = [ ...entries ];
+		const step = {
+			label,
+			refs,
+			before,
+			after,
+			undo: () => putStates( refs, step.before, step.after ),
+			redo: () => putStates( refs, step.after, step.before ),
+		};
+		if ( merge ) step.merge = top => {
+
+			if ( top.label !== label || top.refs?.length !== refs.length || ! top.refs.every( ( e, i ) => history.resolve( e ) === refs[ i ] ) ) return false;
+			step.before = top.before;
+			return true;
+
+		};
+		history.push( step );
+
+	}
+
+	function putStates( refs, states, others ) {
+
+		const entries = [];
+		refs.forEach( ( ref, i ) => {
+
+			const entry = history.resolve( ref );
+			if ( ! entry ) return;
+			putState( entry, states[ i ], others[ i ] );
+			entries.push( entry );
+
+		} );
+		// Selected again, to see what moved back.
+		if ( entries.length && ! entries.every( e => selection.includes( e ) ) ) setSelection( entries );
+
+	}
+
+	// Delete these, as one step with an Undo toast: undoing loads each back as it was.
+	// Those that are locked stay, which the Undo toast says (or a toast of its own, if that's all).
+	function deleteItems( entries ) {
+
+		const present = entries.filter( e => models.entries.includes( e ) );
+		const targets = present.filter( e => ! e.locked );
+		const kept = present.length - targets.length;
+		if ( targets.length === 0 ) {
+
+			unlockedOf( present, 'delete', 'deleted' );
+			return;
+
+		}
+
+		const name = targets.length === 1 ? targets[ 0 ].state.name : itemCount( targets.length );
+		const step = removalStep( `delete ${ name }`, targets );
+		history.push( step );
+		step.redo();
+		const note = kept ? ` (${ kept === 1 ? '1 locked item wasn\'t' : `${ kept } locked items weren't` } deleted)` : '';
+		toolbar.offerUndo( `Deleted ${ name }${ note }`, () => history.undo( step ) );
+
+	}
+
+	// A step that takes entries away (redo) and loads them back (undo). Configs are taken as each
+	// goes, so it comes back as it was then; sharedId and inConfig too: without them an item put back
+	// would no longer be the record saved for everyone, so its panel couldn't update or remove it.
+	function removalStep( label, entries ) {
+
+		const refs = [ ...entries ];
+		let configs = [];
+		return {
+			label,
+			refs,
+			async undo() {
+
+				const epoch = history.epoch;
+				const results = await Promise.allSettled( configs.map( config => models.load( config ) ) );
+				// Another layout was opened while they loaded: not into that one.
+				if ( history.epoch !== epoch ) {
+
+					for ( const r of results ) if ( r.status === 'fulfilled' ) models.remove( r.value );
+					return;
+
+				}
+
+				const back = [];
+				results.forEach( ( r, i ) => {
+
+					if ( r.status !== 'fulfilled' ) return;
+					history.replace( refs[ i ], r.value );
+					back.push( r.value );
+
+				} );
+				updateCount();
+				const failed = results.length - back.length;
+				if ( failed ) onError( `${ failed } could not be put back: ${ results.find( r => r.status === 'rejected' ).reason?.message ?? '' }` );
+				if ( back.length ) setSelection( back );
+
+			},
+			redo() {
+
+				const gone = refs.map( ref => history.resolve( ref ) );
+				// Deselected first, not one by one as each goes.
+				if ( gone.some( e => e && selection.includes( e ) ) ) select( null );
+				configs = gone.map( entry => entry ? { ...models.toConfig( entry ), inConfig: entry.inConfig, sharedId: entry.sharedId } : null );
+				for ( const entry of gone ) if ( entry ) models.remove( entry );
+				// Those already gone (deleted some other way) aren't put back.
+				for ( let i = refs.length - 1; i >= 0; i -- ) if ( ! configs[ i ] ) {
+
+					refs.splice( i, 1 );
+					configs.splice( i, 1 );
+
+				}
+
+			},
+		};
+
+	}
+
+	// --- locking -----------------------------------------------------------------------------
+
+	// Lock these (on) or unlock them, as one step to undo. Returns how many changed.
+	function setLocked( entries, on ) {
+
+		const targets = entries.filter( e => models.entries.includes( e ) && ! e.placing && e.locked !== on );
+		if ( targets.length === 0 ) return 0;
+		const refs = [ ...targets ];
+		const put = value => {
+
+			for ( const ref of refs ) {
+
+				const entry = history.resolve( ref );
+				if ( entry ) models.setLocked( entry, value );
+
+			}
+
+		};
+		const name = targets.length === 1 ? targets[ 0 ].state.name : itemCount( targets.length );
+		history.push( { label: `${ on ? 'lock' : 'unlock' } ${ name }`, undo: () => put( ! on ), redo: () => put( on ) } );
+		put( on );
+		return targets.length;
+
+	}
+
+	// The toolbar's and the edit bar's Lock, and Ctrl/Cmd+L: what's selected is unlocked if every
+	// one of it is locked, else it's all locked.
+	function toggleLock() {
+
+		if ( selection.length === 0 ) return;
+		const on = ! selection.every( e => e.locked );
+		const changing = selection.filter( e => e.locked !== on );
+		const name = changing.length === 1 ? changing[ 0 ].state.name : itemCount( changing.length );
+		setLocked( changing, on );
+		toast( on ? `Locked ${ name }: not to be moved, changed or deleted until unlocked (${ LOCK_KEY })` : `Unlocked ${ name }` );
+
+	}
+
+	// Those of `entries` that aren't locked, to be changed. Any that are locked stay as they are,
+	// and a toast says so: `verb` (move) when that's all of them, `done` (moved) when it's some.
+	function unlockedOf( entries, verb, done ) {
+
+		const free = entries.filter( e => ! e.locked );
+		const kept = entries.length - free.length;
+		if ( kept === 0 ) return free;
+		if ( free.length === 0 ) lockedToast( kept === 1 ? `Locked: unlock it to ${ verb } it (${ LOCK_KEY })` : `They're locked: unlock them to ${ verb } them (${ LOCK_KEY })` );
+		else lockedToast( `${ kept === 1 ? '1 locked item wasn\'t' : `${ kept } locked items weren't` } ${ done }` );
+		return free;
+
+	}
+
+	// A toast about something locked; the same one again straight after (R held down) isn't shown.
+	let lockedSaid = { text: '', at: - Infinity };
+	function lockedToast( text ) {
+
+		const now = performance.now();
+		if ( text === lockedSaid.text && now - lockedSaid.at < LOCKED_TOAST_TIME ) return;
+		lockedSaid = { text, at: now };
+		toast( text );
+
+	}
+
+	// --- copy and paste ----------------------------------------------------------------------
+
+	function copySelection( { quiet = false } = {} ) {
+
+		if ( selection.length === 0 ) return null;
+		const data = clipboardOf( selection, models );
+		clipboard = data;
+		const kept = storeClipboard( data );
+		copying = clipboardText( data );
+		// The system clipboard too, where the browser lets it (for the keys, the copy event does it).
+		navigator.clipboard?.writeText( copying ).catch( () => {} );
+		if ( ! quiet ) toast( `Copied ${ itemCount( data.items.length ) }${ kept ? '' : ' (this tab only: the browser isn\'t keeping it)' }` );
+		return data;
+
+	}
+
+	// Cut: copied and taken away. Pro items stay where they are while they're locked, as paste
+	// wouldn't put them back (a free account would lose them); so do things locked in the editor;
+	// the rest are cut.
+	function cutSelection() {
+
+		const pinned = selection.filter( entry => entry.locked );
+		const locked = selection.filter( entry => ! entry.locked && configLocked( models.toConfig( entry ) ) );
+		const entries = selection.filter( entry => ! entry.locked && ! locked.includes( entry ) );
+		const notes = [
+			locked.length ? `${ locked.length === 1 ? '1 Pro item wasn\'t cut' : `${ locked.length } Pro items weren't cut` }: ${ BUILD_PRO_SAYING }` : '',
+			pinned.length ? `${ pinned.length === 1 ? '1 locked item wasn\'t cut' : `${ pinned.length } locked items weren't cut` }` : '',
+		].filter( Boolean );
+		const note = notes.join( '; ' );
+		if ( entries.length === 0 ) {
+
+			if ( pinned.length && ! locked.length ) lockedToast( pinned.length === 1 ? `Locked: unlock it to cut it (${ LOCK_KEY })` : `They're locked: unlock them to cut them (${ LOCK_KEY })` );
+			else if ( note ) toast( note );
+			return;
+
+		}
+
+		if ( locked.length || pinned.length ) setSelection( entries );
+		if ( ! copySelection( { quiet: true } ) ) return;
+		const step = removalStep( `cut ${ itemCount( entries.length ) }`, entries );
+		history.push( step );
+		step.redo();
+		toolbar.offerUndo( `Cut ${ itemCount( entries.length ) }${ note ? ` (${ note })` : '' }`, () => history.undo( step ) );
+
+	}
+
+	// Whether a saved item (a config) is Pro and locked for this account (premium.js's gate).
+	function configLocked( config ) {
+
+		return libraryIdsOf( config ).some( id => isLocked( library.find( i => i.id === id ) ?? {} ) );
+
+	}
+
+	// Duplicate: what's selected again, PASTE_STEP metres east and south, not on the clipboard.
+	function duplicateSelection() {
+
+		if ( selection.length === 0 ) return Promise.resolve( [] );
+		const data = clipboardOf( selection, models );
+		const middle = middleOf( selection );
+		return placeCopies( data, { east: middle.east + PASTE_STEP, north: middle.north - PASTE_STEP }, 'duplicate' );
+
+	}
+
+	// The clipboard: what this browser keeps, or the system clipboard's if that's newer (copied in
+	// another browser, say). `text`: what the paste event brought from the system clipboard.
+	function currentClipboard( text = '' ) {
+
+		const stored = readStoredClipboard();
+		const system = text ? parseClipboard( text ) : null;
+		const mine = [ stored, clipboard ].filter( Boolean ).sort( ( a, b ) => b.copiedAt - a.copiedAt )[ 0 ] ?? null;
+		return system && ( ! mine || system.copiedAt > mine.copiedAt ) ? system : mine;
+
+	}
+
+	// Paste at a point on the screen ({ x, y }: the pointer), or with none in the middle of the view.
+	function paste( at, text = '' ) {
+
+		const data = currentClipboard( text );
+		if ( ! data ) {
+
+			toast( 'Nothing to paste: select something and copy it first (Ctrl+C)' );
+			return Promise.resolve( [] );
+
+		}
+
+		const rect = canvas.getBoundingClientRect();
+		const spot = at ?? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+		const point = groundPoint( spot.x, spot.y );
+		let middle;
+		if ( point ) middle = localToEnu( point );
+		else {
+
+			const player = getPlayer();
+			const rad = player.heading * Math.PI / 180;
+			middle = { east: player.east + Math.sin( rad ) * 15, north: player.north + Math.cos( rad ) * 15 };
+
+		}
+
+		// Again where the last paste went: a step further along each time.
+		if ( lastPaste && Math.hypot( middle.east - lastPaste.at.east, middle.north - lastPaste.at.north ) < 0.5 ) {
+
+			lastPaste.step ++;
+			middle = { east: lastPaste.at.east + PASTE_STEP * lastPaste.step, north: lastPaste.at.north - PASTE_STEP * lastPaste.step };
+
+		} else lastPaste = { at: middle, step: 0 };
+
+		return placeCopies( data, middle, 'paste' );
+
+	}
+
+	// Load the clipboard's items round `middle` as new items, as one step, and select them. Pro
+	// items are left out while they're locked (premium.js's gate), saying how many.
+	async function placeCopies( data, middle, verb ) {
+
+		const allowed = [];
+		let locked = 0;
+		for ( const item of data.items ) {
+
+			if ( configLocked( item.config ) ) locked ++;
+			else allowed.push( item );
+
+		}
+
+		const pasted = verb === 'paste' ? 'pasted' : 'duplicated';
+		if ( locked ) toast( `${ locked === 1 ? '1 Pro item wasn\'t' : `${ locked } Pro items weren't` } ${ pasted }: ${ BUILD_PRO_SAYING }` );
+		if ( allowed.length === 0 ) return [];
+		cancelPlacing();
+		cancelDrawing();
+		const configs = allowed.map( item => resolveItem( pastedConfig( item, { east: middle.east + item.east, north: middle.north + item.north } ), library ) );
+		const epoch = history.epoch;
+		const results = await Promise.allSettled( configs.map( config => models.load( config ) ) );
+		if ( history.epoch !== epoch ) {
+
+			for ( const r of results ) if ( r.status === 'fulfilled' ) models.remove( r.value );
+			return [];
+
+		}
+
+		const placed = results.filter( r => r.status === 'fulfilled' ).map( r => r.value );
+		const failed = results.length - placed.length;
+		if ( failed ) onError( `${ failed } of ${ results.length } couldn't be ${ pasted }: ${ results.find( r => r.status === 'rejected' ).reason?.message ?? '' }` );
+		if ( placed.length === 0 ) return [];
+		updateCount();
+		setSelection( placed );
+		// Undone, they're taken away; redone, loaded again as they were.
+		const removal = removalStep( '', placed );
+		history.push( {
+			label: `${ verb } ${ itemCount( placed.length ) }`,
+			undo: () => removal.redo(),
+			redo: () => removal.undo(),
+		} );
+		if ( verb === 'paste' && ! locked ) toast( `Pasted ${ itemCount( placed.length ) }` );
+		return placed;
+
+	}
+
+	// --- selecting with a box ------------------------------------------------------------------
+
+	function setBoxMode( on ) {
+
+		boxMode = on;
+		document.body.classList.toggle( 'box-select', on );
+
+	}
+
+	function startBox( e, add ) {
+
+		const element = document.createElement( 'div' );
+		element.className = 'select-box';
+		document.body.append( element );
+		boxing = { start: { x: e.clientX, y: e.clientY }, end: { x: e.clientX, y: e.clientY }, add, element };
+		canvas.setPointerCapture( e.pointerId );
+		drawBox();
+
+	}
+
+	function drawBox() {
+
+		const { start, end, element } = boxing;
+		element.style.transform = `translate( ${ Math.min( start.x, end.x ) }px, ${ Math.min( start.y, end.y ) }px )`;
+		element.style.width = `${ Math.abs( end.x - start.x ) }px`;
+		element.style.height = `${ Math.abs( end.y - start.y ) }px`;
+
+	}
+
+	// Let go: everything whose footprint is in the box or crosses it is selected (added to what was,
+	// with Shift). A box too small to be one is a click on the ground: nothing selected, without Shift.
+	function finishBox( e ) {
+
+		const { start, add, element } = boxing;
+		boxing = null;
+		element.remove();
+		const end = e ? { x: e.clientX, y: e.clientY } : start;
+		const slop = e?.pointerType === 'touch' ? TOUCH_SLOP : CLICK_SLOP;
+		if ( Math.hypot( end.x - start.x, end.y - start.y ) < slop ) {
+
+			if ( ! add ) select( null );
+			return;
+
+		}
+
+		const box = { left: Math.min( start.x, end.x ), right: Math.max( start.x, end.x ), top: Math.min( start.y, end.y ), bottom: Math.max( start.y, end.y ) };
+		const found = selectable().filter( entry => inScreenBox( entry, box ) );
+		setSelection( add ? [ ...selection, ...found ] : found );
+
+	}
+
+	function cancelBox() {
+
+		boxing?.element.remove();
+		boxing = null;
+
+	}
+
+	// What a box or Ctrl/Cmd+A can select: what's shown and placed in this layout, not what loads for
+	// everyone (models from config.js, items saved for everyone), which Shift+click can still pick.
+	function selectable() {
+
+		return models.entries.filter( entry => ! entry.placing && ! entry.inConfig && ! models.isHidden( entry ) && isVisible( entry.pivot ) );
+
+	}
+
+	// Whether an entry's footprint on screen is in a box or crosses it: the rectangle round its box's
+	// corners overlapping it, or for a row of items (rows.js) a point along its line in it, as a
+	// row's box is mostly the ground between.
+	function inScreenBox( entry, box ) {
+
+		const rect = canvas.getBoundingClientRect();
+		const kind = getKind( entry.kind );
+		entry.pivot.updateWorldMatrix( true, false );
+		const line = kind?.resize?.shape === 'points' ? kind.resize.points( entry.params ) : null;
+		const points = [];
+		// A single point (a note, markups.js): just that.
+		if ( line?.length === 1 ) points.push( new Vector3( line[ 0 ][ 0 ], 0, - line[ 0 ][ 1 ] ) );
+		if ( line ) {
+
+			for ( let i = 0; i < line.length - 1; i ++ ) {
+
+				const [ a, b ] = [ line[ i ], line[ i + 1 ] ];
+				const n = Math.min( 50, Math.max( 1, Math.ceil( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) ) ) );
+				// In its own frame, as rows.js has them: ( east, 0, - north ).
+				for ( let k = 0; k <= n; k ++ ) points.push( new Vector3( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * k / n, 0, - ( a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * k / n ) ) );
+
+			}
+
+		} else {
+
+			const { min, max } = entry.footprint;
+			for ( const x of [ min.x, max.x ] ) for ( const y of [ min.y, max.y ] ) for ( const z of [ min.z, max.z ] ) points.push( new Vector3( x, y, z ) );
+
+		}
+
+		const screen = points.map( p => toScreen( entry.pivot.localToWorld( p ), camera, rect ) ).filter( p => p.visible );
+		if ( screen.length === 0 ) return false;
+		if ( line ) return screen.some( p => p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom );
+		const xs = screen.map( p => p.x );
+		const ys = screen.map( p => p.y );
+		return Math.min( ...xs ) <= box.right && Math.max( ...xs ) >= box.left && Math.min( ...ys ) <= box.bottom && Math.max( ...ys ) >= box.top;
+
+	}
+
+	// Whether this browser keeps a clipboard (read again at most once a second: it's JSON).
+	let stored = { at: - Infinity, has: false };
+	function hasStoredClipboard() {
+
+		const now = performance.now();
+		if ( now - stored.at > 1000 ) stored = { at: now, has: !! readStoredClipboard() };
+		return stored.has;
+
+	}
+
+	function itemCount( n ) {
+
+		return n === 1 ? '1 item' : `${ n } items`;
 
 	}
 
@@ -756,7 +1624,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	// arrives as a pointermove, not a pointerup, so presses end whenever it is no longer down.
 	function endPress( e ) {
 
-		dragging = null;
+		finishDrag();
+		if ( boxing ) finishBox( e );
 		if ( drawing?.start ) finishDrawing( e );
 		else if ( drawing?.press ) releaseLine( e );
 
@@ -765,16 +1634,51 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	canvas.addEventListener( 'pointermove', e => {
 
 		pointer = { x: e.clientX, y: e.clientY };
-		if ( ( dragging || drawing?.start || drawing?.press ) && ( e.buttons & 1 ) === 0 ) endPress( e );
+		if ( ( dragging || boxing || drawing?.start || drawing?.press ) && ( e.buttons & 1 ) === 0 ) endPress( e );
+		if ( boxing ) {
+
+			boxing.end = { x: e.clientX, y: e.clientY };
+			drawBox();
+
+		}
+
 		if ( drawing?.start ) updateDrawing();
 		if ( drawing?.tool.mode === 'line' ) moveLine( e );
+		if ( drawing?.tool.mode === 'custom' ) drawing.tool.onMove?.( e );
 		if ( placing ) followPointer();
+		// A press on an item selects it; it only moves once the pointer has gone further than a
+		// click's slip, since from afar one pixel of jitter covers metres of ground.
+		if ( dragging && ! dragging.moved && Math.hypot( e.clientX - dragging.press.x, e.clientY - dragging.press.y ) < dragging.slop ) return;
+		if ( dragging?.locked ) {
+
+			if ( ! dragging.said ) lockedToast( `Locked: unlock it to move it (${ LOCK_KEY })` );
+			dragging.said = true;
+			return;
+
+		}
+
+		if ( dragging && ! dragging.moved && dragging.kept ) lockedToast( `${ dragging.kept === 1 ? '1 locked item stays' : `${ dragging.kept } locked items stay` } where ${ dragging.kept === 1 ? 'it is' : 'they are' }` );
 		if ( dragging ) {
 
-			const point = groundPoint( e.clientX, e.clientY, dragging.entry.pivot );
+			const { entry, members } = dragging;
+			const point = groundPoint( e.clientX, e.clientY, members.map( m => m.pivot ) );
 			if ( point ) {
 
-				models.moveTo( dragging.entry, point.add( dragging.offset ) );
+				// Several: each moves as far as the one under the pointer, keeping where they are from
+				// each other, and settles on the ground where it lands.
+				const was = { east: entry.state.east, north: entry.state.north };
+				models.moveTo( entry, point.add( dragging.offset ) );
+				const de = entry.state.east - was.east;
+				const dn = entry.state.north - was.north;
+				for ( const member of members ) {
+
+					if ( member === entry || ! models.entries.includes( member ) ) continue;
+					member.state.east = round2( member.state.east + de );
+					member.state.north = round2( member.state.north + dn );
+					models.apply( member );
+
+				}
+
 				dragging.moved = true;
 
 			}
@@ -797,6 +1701,15 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		if ( drawing?.tool.mode === 'line' ) {
 
 			pressLine( e );
+			suppressClick = true;
+			return;
+
+		}
+
+		// A tool that takes the clicks itself (a markup, markups.js).
+		if ( drawing?.tool.mode === 'custom' ) {
+
+			drawing.tool.onPress?.( e );
 			suppressClick = true;
 			return;
 
@@ -829,14 +1742,66 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		}
 
-		dragging = null;
+		finishDrag();
 		const hit = pick( e.clientX, e.clientY );
+		// Shift (or Ctrl/Cmd) and a click on something: added to what's selected, or taken out.
+		const adding = e.shiftKey || e.ctrlKey || e.metaKey;
+		if ( hit && adding ) {
+
+			toggleSelected( hit.entry );
+			suppressClick = true;
+			return;
+
+		}
+
 		if ( hit ) {
 
-			if ( hit.entry !== selected ) select( hit.entry, ! mouse );
-			const ground = groundPoint( e.clientX, e.clientY, hit.entry.pivot ) ?? hit.point;
-			dragging = { entry: hit.entry, offset: _offset.copy( hit.entry.pivot.position ).sub( ground ).setY( 0 ).clone(), moved: false };
+			// One of several selected: they all move together.
+			const together = selection.length > 1 && selection.includes( hit.entry );
+			if ( ! together && hit.entry !== selected ) select( hit.entry, ! mouse );
+			const slop = e.pointerType === 'touch' ? TOUCH_SLOP : CLICK_SLOP;
+			// A locked one stays put: pressed and dragged, it says so (once the press is a drag).
+			if ( hit.entry.locked ) {
+
+				dragging = { locked: true, members: [], press: { x: e.clientX, y: e.clientY }, slop, moved: false };
+				canvas.setPointerCapture( e.pointerId );
+				suppressClick = true;
+				return;
+
+			}
+
+			// Of several, the locked ones stay where they are while the rest move.
+			const members = together ? selection.filter( m => ! m.locked ) : [ hit.entry ];
+			const ground = groundPoint( e.clientX, e.clientY, members.map( m => m.pivot ) ) ?? hit.point;
+			dragging = {
+				entry: hit.entry,
+				members,
+				kept: together ? selection.length - members.length : 0,
+				before: members.map( stateOf ),
+				offset: _offset.copy( hit.entry.pivot.position ).sub( ground ).setY( 0 ).clone(),
+				press: { x: e.clientX, y: e.clientY },
+				slop,
+				moved: false,
+			};
 			canvas.setPointerCapture( e.pointerId );
+			suppressClick = true;
+			return;
+
+		}
+
+		// On the ground with Shift, or with the edit bar's Select on: a box to select what's in it.
+		if ( boxMode || ( open && adding ) ) {
+
+			startBox( e, adding );
+			suppressClick = true;
+			return;
+
+		}
+
+		// Empty ground in plan view: a pan (plan-view.js), which lets go of what's selected if it's
+		// only a click.
+		if ( onGroundPress?.( e ) ) {
+
 			suppressClick = true;
 			return;
 
@@ -861,7 +1826,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	// dragging, so the item doesn't later jump to wherever the next touch lands.
 	canvas.addEventListener( 'pointercancel', () => {
 
-		dragging = null;
+		finishDrag();
+		cancelBox();
 		if ( drawing?.start ) cancelDrawing();
 		// A press that turned out to be the browser's (a pinch, say) isn't a point.
 		else if ( drawing?.press ) drawing.press = null;
@@ -869,9 +1835,20 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	} );
 	canvas.addEventListener( 'lostpointercapture', () => {
 
-		dragging = null;
+		finishDrag();
+		cancelBox();
 
 	} );
+
+	// Let go of what was being moved: a step to undo, if it moved.
+	function finishDrag() {
+
+		if ( ! dragging ) return;
+		const { members, before, moved } = dragging;
+		dragging = null;
+		if ( moved ) recordTransform( members.length === 1 ? `move ${ members[ 0 ].state.name }` : `move ${ members.length } items`, members, before );
+
+	}
 
 	// While editing, a click selects or places instead of capturing the mouse.
 	controls.canLockPointer = () => {
@@ -928,13 +1905,27 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	window.addEventListener( 'keydown', e => {
 
-		if ( isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey || isDriving() ) return;
+		if ( isTyping( e ) || isDriving() ) return;
+		// A selected flatten area: PageUp / PageDown raise and lower it (raise.js), with Ctrl, Cmd or
+		// Alt too (a metre).
+		if ( ( e.code === 'PageUp' || e.code === 'PageDown' ) && canRaise( selected ) && ! placing && ! drawing && ! handles.busy ) {
+
+			e.preventDefault();
+			if ( selected.locked ) lockedToast( `Locked: unlock it to raise or lower it (${ LOCK_KEY })` );
+			else raising.nudge( selected, e.code === 'PageUp' ? 1 : - 1, e );
+			return;
+
+		}
+
+		if ( e.ctrlKey || e.metaKey || e.altKey ) return;
 		if ( e.code === 'KeyL' && ! e.repeat ) setOpen( ! open );
 		else if ( e.code === 'Escape' ) {
 
 			if ( handles.busy ) handles.cancel();
+			else if ( boxing ) cancelBox();
 			else if ( drawing ) cancelDrawing();
 			else if ( placing ) cancelPlacing();
+			else if ( selection.length === 0 && boxMode ) setBoxMode( false );
 			else select( null );
 
 		} else if ( drawing?.tool.mode === 'line' && ( e.code === 'Enter' || e.code === 'NumpadEnter' ) ) {
@@ -956,11 +1947,156 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		} else if ( ( e.code === 'Delete' || e.code === 'Backspace' ) && selected && ! placing && ! handles.busy ) {
 
 			e.preventDefault();
-			toolbar.remove( selected );
+			// A point picked out on a flatten area shaped by its points goes, not the area (handles.js).
+			if ( ! group && handles.removePicked() ) return;
+			toolbar.remove( group ?? selected );
 
 		}
 
 	}, true );
+
+	// Ctrl/Cmd with A, C, X, V, D, L, Z and Y: select all, copy, cut, paste, duplicate, lock or
+	// unlock, undo and redo.
+	// Not while typing (a field's own copy and paste...), nor while text on the page is selected
+	// (copying that), nor driving. Paste opens the library if it's closed. Undo and redo work
+	// whenever editing, and also from a field of the item's panel: what's typed there is applied as
+	// it's typed, so the field lets go (keeping it, as one step) and that step is undone. A toast says
+	// what was undone, as it may be off screen.
+	window.addEventListener( 'keydown', e => {
+
+		const undoKey = e.code === 'KeyZ' || e.code === 'KeyY';
+		const panelField = undoKey && e.target instanceof HTMLElement && e.target.closest( '.lil-gui' ) && ! ( e.target instanceof HTMLTextAreaElement ) && ! e.target.isContentEditable;
+		if ( ! ( e.ctrlKey || e.metaKey ) || e.altKey || ( isTyping( e ) && ! panelField ) || isDriving() || dialogOpen() ) return;
+		const textSelected = !! window.getSelection?.()?.toString();
+		const busy = handles.busy || !! dragging || !! boxing;
+		switch ( e.code ) {
+
+			case 'KeyA':
+				// Only while building, where there's nothing else to select.
+				if ( ! open && selection.length === 0 ) return;
+				e.preventDefault();
+				cancelPlacing();
+				cancelDrawing();
+				setSelection( selectable() );
+				break;
+			case 'KeyC':
+				if ( textSelected || selection.length === 0 ) return;
+				// The browser's copy event follows, and puts it on the system clipboard (see below).
+				copySelection();
+				break;
+			case 'KeyX':
+				if ( textSelected || selection.length === 0 || busy ) return;
+				cutSelection();
+				break;
+			case 'KeyV':
+				if ( busy ) return;
+				// With the library closed (walking round, the pointer captured to look) it opens, and
+				// what's pasted goes in the middle of the view.
+				if ( ! open ) {
+
+					setOpen( true );
+					startPaste( null );
+
+				} else startPaste();
+				// The browser's paste event brings the system clipboard, if it will; else this browser's.
+				break;
+			case 'KeyD':
+				if ( selection.length === 0 || busy ) return;
+				e.preventDefault();
+				duplicateSelection();
+				break;
+			case 'KeyL':
+				// Not the browser's address bar, while something's selected.
+				if ( selection.length === 0 || busy ) return;
+				e.preventDefault();
+				toggleLock();
+				break;
+			case 'KeyZ':
+				if ( busy ) return;
+				e.preventDefault();
+				if ( panelField ) e.target.blur();
+				if ( e.shiftKey ) redoStep();
+				else undoStep();
+				break;
+			case 'KeyY':
+				if ( busy || e.metaKey ) return;
+				e.preventDefault();
+				if ( panelField ) e.target.blur();
+				redoStep();
+				break;
+
+		}
+
+	}, true );
+
+	function undoStep() {
+
+		const label = history.undoLabel;
+		if ( ! history.canUndo ) return toast( 'Nothing to undo' );
+		history.undo();
+		toast( label ? `Undone: ${ label }` : 'Undone' );
+
+	}
+
+	function redoStep() {
+
+		const label = history.redoLabel;
+		if ( ! history.canRedo ) return toast( 'Nothing to redo' );
+		history.redo();
+		toast( label ? `Redone: ${ label }` : 'Redone' );
+
+	}
+
+	// A modal dialog (a Pro dialog, a project's) has the keys.
+	function dialogOpen() {
+
+		return !! document.querySelector( 'dialog[open]' );
+
+	}
+
+	function startPaste( spot = pointer ) {
+
+		clearTimeout( pasting?.timer );
+		const at = spot ? { ...spot } : null;
+		pasting = { at, timer: setTimeout( () => {
+
+			pasting = null;
+			paste( at );
+
+		}, PASTE_WAIT ) };
+
+	}
+
+	document.addEventListener( 'copy', e => {
+
+		if ( ! copying ) return;
+		const text = copying;
+		copying = null;
+		if ( isTyping( e ) || window.getSelection?.()?.toString() ) return;
+		e.clipboardData?.setData( 'text/plain', text );
+		e.preventDefault();
+
+	} );
+	document.addEventListener( 'cut', e => {
+
+		if ( ! copying ) return;
+		const text = copying;
+		copying = null;
+		if ( isTyping( e ) || window.getSelection?.()?.toString() ) return;
+		e.clipboardData?.setData( 'text/plain', text );
+		e.preventDefault();
+
+	} );
+	document.addEventListener( 'paste', e => {
+
+		if ( ! pasting || isTyping( e ) ) return;
+		clearTimeout( pasting.timer );
+		const { at } = pasting;
+		pasting = null;
+		e.preventDefault();
+		paste( at, e.clipboardData?.getData( 'text/plain' ) ?? '' );
+
+	} );
 
 	// --- tools: drawing areas and picking points -------------------------------------------
 
@@ -977,6 +2113,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		drawing = { tool, start: null, heading: getPlayer().heading, outline };
 		root.classList.add( 'placing' );
 		tool.card.classList.add( 'active' );
+		tool.onStart?.();
 
 	}
 
@@ -1154,7 +2291,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	// points, touch ) (may return a placed entry, which is then selected), onCancel() }. Points are
 	// on the ground, as positions in the scene; cursor is the point on the ground under the pointer,
 	// or null (none, or a finger that has been lifted); it is the first point itself while the
-	// pointer is on that, about to close the loop.
+	// pointer is on that, about to close the loop. closes: false never closes it (a trench's path).
 	function startLine( spec ) {
 
 		cancelPlacing();
@@ -1192,7 +2329,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	function firstPointAt( x, y, touch ) {
 
 		const [ first ] = drawing.points;
-		if ( drawing.points.length < 3 ) return null;
+		if ( drawing.points.length < 3 || drawing.tool.closes === false ) return null;
 		const spot = toScreen( first, camera, canvas.getBoundingClientRect() );
 		return spot.visible && Math.hypot( spot.x - x, spot.y - y ) <= CLOSE_RADIUS * ( touch ? 2 : 1 ) ? first : null;
 
@@ -1315,7 +2452,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		const rect = canvas.getBoundingClientRect();
 		_ndc.set( ( x - rect.left ) / rect.width * 2 - 1, - ( y - rect.top ) / rect.height * 2 + 1 );
-		raycaster.setFromCamera( _ndc, camera );
+		setFromView( raycaster, _ndc, camera );
 		// Hidden things (flatten zones outside build mode) can't be clicked.
 		return raycaster.intersectObjects( objects, true ).filter( h => h.object.isMesh && isVisible( h.object ) && passesHitFilters( h ) );
 
@@ -1324,26 +2461,79 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	return {
 		update() {
 
-			if ( selected ) {
+			if ( group ) {
+
+				if ( groupStale ) {
+
+					groupStale = false;
+					measureGroup( group, groupBox );
+					selection.slice( 0, MAX_OUTLINES ).forEach( ( entry, i ) => {
+
+						outlineBox( outlines[ i ], memberBox( entry ) );
+						outlines[ i ].material.color.setHex( entry.locked ? LOCKED_COLOR : GROUP_COLOR );
+
+					} );
+
+				}
+
+				_box.copy( groupBox );
+
+			} else if ( selected ) {
 
 				_box.setFromObject( selected.pivot );
 				highlight.setFromObject( selected.pivot );
+				highlight.material.color.setHex( selected.locked ? LOCKED_COLOR : SELECTED_COLOR );
 
 			}
 
 			// Handles and the toolbar are for the pointer: not while it's captured to look around,
 			// or for something hidden (an excavation once the library closes).
-			const shown = selected && ! controls.locked && ! isDriving() && isVisible( selected.pivot ) ? selected : null;
-			handles.update( shown, _box );
+			const target = group ?? selected;
+			const seen = group ? selection.some( e => isVisible( e.pivot ) ) : selected && isVisible( selected.pivot );
+			const shown = target && ! controls.locked && ! isDriving() && seen ? target : null;
+			// A locked one has no handles; several have theirs while any of them isn't locked.
+			const fixed = group ? selection.every( e => e.locked ) : !! selected?.locked;
+			handles.update( fixed ? null : shown, _box );
 			// Out of the way while the item is moved or a handle dragged.
 			toolbar.update( dragging?.moved || handles.busy ? null : shown, _box, handles.onScreen() );
 			if ( placing?.entry && placing.commitWhenLoaded ) commitPlacing( false );
+			editBar.update( {
+				shown: ( open || selection.length > 1 ) && ! isDriving(),
+				boxing: boxMode,
+				selected: selection.length,
+				locked: selection.length > 0 && selection.every( e => e.locked ),
+				canPaste: !! clipboard || hasStoredClipboard(),
+				undo: history.undoLabel,
+				redo: history.redoLabel,
+			} );
 
 		},
 		isOpen: () => open,
-		getSelected: () => selected,
+		// The one selected; null with none, or with several (getSelection has those).
+		getSelected: () => selection.length > 1 ? null : selected,
+		getSelection: () => [ ...selection ],
+		setSelection: ( entries, primary ) => setSelection( entries, primary ),
 		deselect: () => select( null ),
 		select: entry => select( entry ),
+		copy: () => copySelection(),
+		cut: () => cutSelection(),
+		// Paste at a point on the screen ({ x, y }), or the middle of the view; resolves to what was placed.
+		paste: at => paste( at ?? null ),
+		duplicate: () => duplicateSelection(),
+		deleteSelected: () => deleteItems( selection ),
+		// Lock these (on) or unlock them, as one step to undo; toggleLock() does what's selected.
+		setLocked: ( entries, on ) => setLocked( entries, on ),
+		toggleLock: () => toggleLock(),
+		rotateSelected: degrees => rotateSelected( degrees ),
+		setBoxMode: on => setBoxMode( on ),
+		get boxMode() {
+
+			return boxMode;
+
+		},
+		history,
+		raising,
+		editBar,
 		addTool,
 		setGate,
 		setRowMaker,
@@ -1352,13 +2542,32 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		startLine,
 		finishLine,
 		undoPoint,
+		cancelPlacing,
 		cancelDrawing,
+		// The tool in use, if any (a markup's: markups.js).
+		getTool: () => drawing?.tool ?? null,
+		get onGroundPress() {
+
+			return onGroundPress;
+
+		},
+		set onGroundPress( fn ) {
+
+			onGroundPress = fn;
+
+		},
 		// The line being drawn, if any: { name, points } (how many).
 		getLine: () => drawing?.tool.mode === 'line' ? { name: drawing.tool.name, points: drawing.points.length } : null,
 		cardFor: id => cards.find( c => c.item.id === id )?.card ?? null,
 		handles,
 		toolbar,
 	};
+
+}
+
+function round2( v ) {
+
+	return Math.round( v * 100 ) / 100;
 
 }
 

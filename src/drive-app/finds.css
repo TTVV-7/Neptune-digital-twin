@@ -427,3 +427,18 @@ body[data-orrery='open'] :is( .finds-pins, .finds-pointer ) {
 	}
 
 }
+
+/* The hi3D icons (icons.js), round, at the size the emoji were. */
+.finds-card-icon .hi-icon {
+	display: block;
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+}
+
+.finds-tile .icon .hi-icon {
+	display: block;
+	width: 34px;
+	height: 34px;
+	border-radius: 50%;
+}

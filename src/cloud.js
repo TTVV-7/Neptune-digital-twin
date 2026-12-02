@@ -3,7 +3,8 @@ import { SITE } from './config.js';
 import { isTyping } from './walk.js';
 import { button, createLayoutsDialog, el } from './cloud-dialog.js';
 import { createPremium } from './premium.js';
-import { BUILD_APP } from './product.js';
+import { agreeNote, BUILD_APP } from './product.js';
+import { blankOf, slopeParam } from './blank-site.js';
 
 // Your account, when the site runs on its Cloudflare Worker (worker/index.js): sign in with
 // Google, save layouts to your account, open them on another computer, and share a read-only
@@ -63,10 +64,14 @@ async function fetchConfig() {
 	const url = new URL( `${ API }config`, document.baseURI );
 	const view = new URL( window.location.href ).searchParams.get( 'view' );
 	if ( view ) url.searchParams.set( 'view', view );
+	// World Drive Build's blank site (blank-site.js) has no map: no 3D map view is taken for it.
+	if ( SITE.blank ) url.searchParams.set( 'blank', '1' );
 	try {
 
-		// Give a share link longer: without the server it can't be opened at all.
-		const res = await fetch( url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout( view ? CONFIG_TIMEOUT * 3 : CONFIG_TIMEOUT ) } );
+		// Give a share link longer: without the server it can't be opened at all. World Drive Build
+		// always has its server (a slow answer is a slow phone or a cold database, not static
+		// hosting), and without it no project opens or saves.
+		const res = await fetch( url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout( view || BUILD_APP ? CONFIG_TIMEOUT * 3 : CONFIG_TIMEOUT ) } );
 		if ( ! res.ok || ! res.headers.get( 'Content-Type' )?.includes( 'application/json' ) ) return null;
 		const config = await res.json();
 		return typeof config?.signedIn === 'boolean' ? config : null;
@@ -88,6 +93,9 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 		// Plain static hosting has no server and no share links; say so rather than quietly
 		// showing the viewer's own layout instead.
 		if ( new URL( window.location.href ).searchParams.has( 'view' ) ) showBanner( 'Couldn\'t reach the server to open the shared layout. Reload to try again.', 10000 );
+		// World Drive Build always has one: say the project isn't being opened or saved, rather
+		// than leaving you editing this browser's copy without knowing.
+		else if ( BUILD_APP ) showBanner( 'Couldn\'t reach the server, so your projects can\'t be opened or saved. Changes are kept in this browser. Reload to try again.', 15000 );
 		return;
 
 	}
@@ -96,7 +104,8 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 	let link = readLink();
 	// { token, name, owner } while looking at someone's shared layout.
 	let viewing = null;
-	// Why the last save didn't happen: 'conflict', 'gone', 'failed' or 'signed-out'.
+	// Why the last save didn't happen: 'conflict', 'gone', 'failed' or 'signed-out' ('renamed' only
+	// for a moment, while saving again).
 	let problem = null;
 	let saving = null;
 	let timer = null;
@@ -110,6 +119,8 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 	const googleSlot = el( 'div', 'google-button' );
 	const note = el( 'p', 'note', 'Sign in to keep layouts in your account, open them on any computer and share them by link.' );
 	signedOut.append( googleSlot, note );
+	// In World Drive Build, signing in is accepting its Terms: say so by the button.
+	if ( BUILD_APP ) signedOut.append( agreeNote() );
 
 	const signedIn = el( 'div', 'signed-in' );
 	const chip = el( 'span', 'chip' );
@@ -120,9 +131,11 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 	initials.setAttribute( 'aria-hidden', 'true' );
 	const who = el( 'span', 'who' );
 	chip.append( avatar, initials, who );
-	const layoutsButton = button( 'Layouts', () => dialog.open( layoutsButton ) );
+	const layoutsButton = button( BUILD_APP ? 'Projects' : 'Layouts', () => dialog.open( layoutsButton ) );
 	layoutsButton.setAttribute( 'aria-haspopup', 'dialog' );
 	signedIn.append( chip, layoutsButton, button( 'Sign out', signOut ) );
+	// World Drive Build: the account page (plan and billing, sign-in, connected apps, your data).
+	if ( BUILD_APP ) layoutsButton.after( Object.assign( el( 'a', 'account-link', 'Account' ), { href: '/build/account/' } ) );
 
 	const status = el( 'p', 'cloud-status' );
 	status.setAttribute( 'role', 'status' );
@@ -181,6 +194,8 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 			premium: config.premium,
 			user,
 			fetchMe: () => call( 'GET', 'me' ),
+			// World Drive Build's: Stripe's checkout page for Build Pro, made for this account.
+			checkout: interval => call( 'POST', 'billing/checkout', { interval } ),
 			renderSignIn: renderGoogleButton,
 		} );
 
@@ -217,6 +232,8 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 	let shown = null;
 	function renderStatus() {
 
+		renderBar();
+
 		const name = link ? `"${ link.name }"` : '';
 		const line = ( text, ...actions ) => {
 
@@ -227,12 +244,44 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 
 		};
 		if ( viewing ) return line( 'Viewing a shared layout. Changes aren\'t saved.' );
-		if ( ! user ) return line( problem === 'signed-out' && link ? `You were signed out. Sign in to keep saving to ${ name }.` : '' );
+		if ( ! user ) return line( problem === 'signed-out' && link ? `You were signed out. Sign in to keep saving to ${ name }.` : BUILD_APP ? 'Sign in (above) to save this project to your account.' : '' );
+		// World Drive Build: one button, named for what it does.
+		if ( ! link && BUILD_APP ) return line( 'Not saved to your account yet.', [ 'Save as a project', saveAsProject ] );
 		if ( ! link ) return line( 'This layout is only in this browser. Layouts > Save as new keeps it in your account.' );
 		if ( problem === 'conflict' ) return line( `${ name } was changed somewhere else.`, [ 'Open that', openLatest ], [ 'Keep mine', () => saveNow( { force: true } ) ] );
 		if ( problem === 'gone' ) return line( `${ name } isn't in your account any more.`, [ 'Save as new', () => saveAsNew( link.name ).catch( report ) ] );
 		if ( problem === 'failed' ) return line( `${ name }: Couldn't save.`, [ 'Retry', () => saveNow() ] );
 		line( `${ name }: ${ saving || timer ? 'Saving...' : 'Saved' }` );
+
+	}
+
+	// World Drive Build: the same, short, in the site bar at the top (product.js), which is always
+	// in view, where the library's line above isn't while it's closed.
+	let barShown = null;
+	function renderBar() {
+
+		const bar = BUILD_APP ? document.getElementById( 'project-status' ) : null;
+		if ( ! bar ) return;
+		const show = ( text, state, ...actions ) => {
+
+			const says = [ text, state, ...actions.map( ( [ label ] ) => label ) ].join( '|' );
+			if ( says === barShown ) return;
+			barShown = says;
+			bar.hidden = false;
+			bar.dataset.state = state;
+			bar.replaceChildren( text, ...actions.map( ( [ label, action ] ) => button( label, action, 'link' ) ) );
+
+		};
+		const openLibrary = () => {
+
+			if ( ! document.body.classList.contains( 'library-open' ) ) document.getElementById( 'library-toggle' )?.click();
+
+		};
+		if ( viewing ) return show( 'Shared view: not saved', 'view' );
+		if ( ! user ) return show( 'Not saved', 'unsaved', [ 'Sign in to save', openLibrary ] );
+		if ( ! link ) return show( 'Not saved', 'unsaved', [ 'Save as a project', saveAsProject ] );
+		if ( problem === 'conflict' || problem === 'gone' || problem === 'failed' ) return show( `${ link.name }: not saved`, 'problem', [ 'Details', openLibrary ] );
+		show( `${ link.name } · ${ saving || timer ? 'Saving…' : 'Saved' }`, saving || timer ? 'saving' : 'saved' );
 
 	}
 
@@ -277,7 +326,8 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 			premium?.update( res.premium, user, { announce: true } );
 			// Changes made while signed out go to the current layout now, but ask: by now the
 			// browser's layout may be something else altogether, such as a copy of a shared one.
-			if ( link && fingerprint( layout.getData() ) !== link.fingerprint ) {
+			// Not while viewing a shared layout: what's placed is the share, not changes of yours.
+			if ( link && ! viewing && fingerprint( layout.getData() ) !== link.fingerprint ) {
 
 				if ( window.confirm( `Save the changes made in this browser while you were signed out to "${ link.name }" in your account?` ) ) scheduleSave();
 				else {
@@ -289,7 +339,7 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 
 			}
 
-			tilesNote.hidden = ! res.hasMapsKey || !! tiles;
+			tilesNote.hidden = ! res.hasMapsKey || !! tiles || !! SITE.blank;
 
 		} catch ( err ) {
 
@@ -397,7 +447,7 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 		if ( print === target.fingerprint && ! force ) return renderStatus();
 
 		const headers = force ? {} : { 'If-Match': `"${ target.updatedAt }"` };
-		saving = call( 'PUT', `layouts/${ target.id }`, { data }, { headers } );
+		saving = call( 'PUT', `layouts/${ target.id }`, BUILD_APP ? { data, site: SITE.name } : { data }, { headers } );
 		renderStatus();
 		try {
 
@@ -409,6 +459,12 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 
 			if ( link === target ) problem = await whyNotSaved( err, target, print );
 			if ( problem === 'failed' ) timer = setTimeout( saveNow, RETRY_DELAY );
+			if ( problem === 'renamed' ) {
+
+				problem = null;
+				timer = setTimeout( saveNow );
+
+			}
 
 		} finally {
 
@@ -434,6 +490,15 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 
 		}
 
+		// It still holds what this tab last saved or opened: only its name or site moved on (renamed
+		// on the dashboard), so take those and save again on top of the version it's at now.
+		if ( latest && fingerprint( latest.data ) === ( target.stored ?? target.fingerprint ) ) {
+
+			setLink( latest, target.fingerprint, target.stored );
+			return 'renamed';
+
+		}
+
 		return 'conflict';
 
 	}
@@ -449,7 +514,7 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 		forgetLink();
 		if ( viewing ) stopViewing();
 		const failed = await layout.replace( saved.data );
-		setLink( saved, fingerprint( layout.getData() ) );
+		setLink( saved, fingerprint( layout.getData() ), fingerprint( saved.data ) );
 		render();
 		toast( failed ? `Opened "${ saved.name }". ${ failed } items could not be loaded.` : `Opened "${ saved.name }"` );
 
@@ -461,6 +526,24 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 		try {
 
 			await use( await call( 'GET', `layouts/${ link.id }` ) );
+
+		} catch ( err ) {
+
+			report( err );
+
+		}
+
+	}
+
+	// World Drive Build's "Save as a project": named after its place unless you say otherwise.
+	async function saveAsProject() {
+
+		const name = window.prompt( 'Name this project:', SITE.name )?.trim();
+		if ( ! name ) return;
+		try {
+
+			const saved = await saveAsNew( name.slice( 0, 100 ) );
+			if ( saved ) toast( `Saved "${ saved.name }" to your account. Changes save as you go.` );
 
 		} catch ( err ) {
 
@@ -495,7 +578,7 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 		try {
 
 			const saved = await call( 'PUT', `layouts/${ summary.id }`, { name }, { headers: current ? { 'If-Match': `"${ link.updatedAt }"` } : {} } );
-			if ( link?.id === saved.id ) setLink( saved, link.fingerprint );
+			if ( link?.id === saved.id ) setLink( saved, link.fingerprint, link.stored );
 			renderStatus();
 			return saved;
 
@@ -514,17 +597,42 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 
 	}
 
-	function setLink( saved, print ) {
+	// print: what's placed, as of that version; stored: the version's data as the server holds it,
+	// which differs from what's placed when an opened layout loads a little differently.
+	function setLink( saved, print, stored = print ) {
 
-		link = { id: saved.id, name: saved.name, updatedAt: saved.updatedAt, fingerprint: print };
-		storage( () => localStorage.setItem( LINK_KEY, JSON.stringify( { ...link, owner: user.email } ) ) );
+		link = { id: saved.id, name: saved.name, updatedAt: saved.updatedAt, fingerprint: print, stored };
+		storage( () => localStorage.setItem( LINK_KEY, JSON.stringify( { ...link, owner: ownerOf( user ) } ) ) );
+		projectInAddress( saved.id );
+
+	}
+
+	// World Drive Build keeps the open project in the address (?project=<id>), so a reload, a
+	// bookmark or moving the site (product.js) opens the same project.
+	function projectInAddress( id ) {
+
+		if ( ! BUILD_APP || viewing ) return;
+		const url = new URL( window.location.href );
+		if ( ( url.searchParams.get( 'project' ) ?? null ) === id ) return;
+		if ( id ) url.searchParams.set( 'project', id );
+		else url.searchParams.delete( 'project' );
+		history.replaceState( history.state, '', url.href );
 
 	}
 
 	function readLink() {
 
 		const saved = storage( () => JSON.parse( localStorage.getItem( LINK_KEY ) ) );
-		return user && saved?.owner === user.email && typeof saved.id === 'string' ? saved : null;
+		// One saved before the account's id was kept has its email: still the same account's.
+		return user && ( saved?.owner === ownerOf( user ) || saved?.owner === user.email ) && typeof saved.id === 'string' ? saved : null;
+
+	}
+
+	// Whose the remembered project is: the account's id where the server gives one (World Drive
+	// Build's does), so nothing in this browser's storage holds the email; else its email, as before.
+	function ownerOf( account ) {
+
+		return account.id ? `account:${ account.id }` : account.email;
 
 	}
 
@@ -532,6 +640,7 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 
 		link = null;
 		storage( () => localStorage.removeItem( LINK_KEY ) );
+		projectInAddress( null );
 
 	}
 
@@ -575,11 +684,29 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 	if ( token ) await startViewing( token );
 	// World Drive Build's dashboard opens a project with ?project=<id> (once: then it's the current one).
 	const project = BUILD_APP && ! token ? new URL( window.location.href ).searchParams.get( 'project' ) : null;
-	if ( project && user && link?.id !== project ) {
+	if ( project && user ) {
 
 		try {
 
-			await use( await call( 'GET', `layouts/${ encodeURIComponent( project ) }` ) );
+			const opened = await call( 'GET', `layouts/${ encodeURIComponent( project ) }` );
+			// Already the current project: this browser's copy is it, unless the project was changed
+			// somewhere else since (Claude through the MCP server, another computer). Then open that,
+			// asking first if this browser's copy has changes the project doesn't have yet.
+			const current = link?.id === opened.id;
+			const open = ! current || ( opened.updatedAt !== link.updatedAt && ( safe( localLayout() ) || window.confirm( `"${ opened.name }" was changed somewhere else. Open that version? Changes made in this browser since are lost.` ) ) );
+			if ( open ) await use( opened );
+			// Moved (the site picker opens it at the new place, or on a blank site, or there with a
+			// new slope): the project moves with it.
+			const blank = blankOf( opened.data );
+			const moved = opened.site !== SITE.name || Math.abs( ( opened.lat ?? SITE.lat ) - SITE.lat ) > 1e-6 || Math.abs( ( opened.lon ?? SITE.lon ) - SITE.lon ) > 1e-6
+				|| !! blank !== !! SITE.blank || ( blank && slopeParam( blank ) !== slopeParam( SITE.blank ) );
+			if ( open && moved && link?.id === opened.id ) {
+
+				const data = layout.getData();
+				setLink( await call( 'PUT', `layouts/${ opened.id }`, { data, site: SITE.name }, { headers: { 'If-Match': `"${ link.updatedAt }"` } } ), fingerprint( data ) );
+				toast( `"${ opened.name }" moved to ${ SITE.name }` );
+
+			}
 
 		} catch ( err ) {
 
@@ -670,12 +797,25 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 
 	}
 
-	function shareLink( shareToken ) {
+	function shareLink( summary ) {
 
 		const url = new URL( window.location.href );
 		url.search = '';
 		url.hash = '';
-		url.searchParams.set( 'view', shareToken );
+		// World Drive Build's editor is wherever the project is: the link names the place, from the
+		// project itself, as the address may not (the editor opened with no query uses the last site).
+		const blank = 'blank' in summary ? summary.blank : SITE.blank;
+		if ( BUILD_APP && blank ) url.searchParams.set( 'blank', slopeParam( blank ) );
+		else if ( BUILD_APP ) {
+
+			const lat = summary.lat ?? SITE.lat;
+			const lon = summary.lon ?? SITE.lon;
+			url.searchParams.set( 'at', `${ lat.toFixed( 6 ) },${ lon.toFixed( 6 ) }` );
+			url.searchParams.set( 'place', summary.site ?? SITE.name );
+
+		}
+
+		url.searchParams.set( 'view', summary.shareToken );
 		return url.href;
 
 	}

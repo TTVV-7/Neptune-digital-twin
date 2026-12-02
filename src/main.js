@@ -1,4 +1,5 @@
 import './style.css';
+import './build-theme.css';
 import { PerspectiveCamera, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { MODELS, PLAYER, SITE, START } from './config.js';
 import { enuToLocal, localToEnu, localToLatLon, yawToHeading } from './geo.js';
@@ -25,16 +26,20 @@ import { setUpExcavator } from './excavator.js';
 import { setUpLaydown } from './laydown.js';
 import { setUpTowerCranes } from './tower-crane.js';
 import { setUpRows } from './rows.js';
+import { setUpMarkups } from './markups.js';
 import { accountMapsKey, loadConfig, setUpCloud } from './cloud.js';
-import { BUILD_APP, noMapReason, setUpSitePicker } from './product.js';
+import { BUILD_APP, noMapReason, openBlankProject, setUpLegalLinks, setUpSitePicker } from './product.js';
+import { setUpLogo } from './logo.js';
 import { getKind } from './kinds.js';
 import { setUpDriving } from './drive-prompt.js';
 import { createLegend } from './legend.js';
 import { createLayers } from './layers.js';
 import { setUpZoom } from './zoom.js';
+import { setUpPlanView } from './plan-view.js';
+import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 
 // Features that plug into the app (see `features` in start()); each is a function taking the context.
-const FEATURES = [ setUpEarthworks, setUpExcavator, setUpLaydown, setUpTowerCranes, setUpRows, setUpCloud ];
+const FEATURES = [ setUpEarthworks, setUpExcavator, setUpLaydown, setUpTowerCranes, setUpRows, setUpMarkups, setUpCloud ];
 
 const STORAGE_KEY = 'neptune-twin.google-api-key';
 const ENV_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
@@ -47,8 +52,13 @@ async function boot() {
 	// World Drive Build: the key is the account's plan's to give (worker/drive/build.js), never asked for.
 	if ( BUILD_APP ) {
 
+		// Build's own look (build-theme.css).
+		document.body.classList.add( 'build-app' );
+		if ( await openBlankProject() ) return;
 		const config = await loadConfig();
-		start( config?.mapsKey ?? null, 'World Drive Build', noMapReason( config?.mapsReason, config?.plan ) );
+		// A blank site (blank-site.js) has no map at all: no key was asked for, and nothing to say about it.
+		if ( SITE.blank ) return start( null, 'World Drive Build', null );
+		start( config?.mapsKey ?? null, 'World Drive Build', noMapReason( config ? config.mapsReason : 'unreachable', config?.plan, config?.premium?.billing?.hidden === true ) );
 		return;
 
 	}
@@ -142,7 +152,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	const camera = new PerspectiveCamera( 70, window.innerWidth / window.innerHeight, 0.1, 60000 );
 	addLights( scene );
 
-	// The ground is either Google's photorealistic tiles or a flat stand-in.
+	// The ground is either Google's photorealistic tiles or a flat stand-in, or for World Drive
+	// Build's blank site its own plain ground with a metre grid (blank-ground.js).
 	let tiles = null;
 	let ground;
 	if ( apiKey ) {
@@ -188,6 +199,12 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		} );
 		ground = tiles.group;
 
+	} else if ( SITE.blank ) {
+
+		ground = createBlankGround( SITE.blank );
+		blankFog( scene );
+		document.body.classList.add( 'blank-site' );
+
 	} else {
 
 		ground = createPlaceholderGround();
@@ -217,7 +234,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 
 	const feetPosition = () => camera.position.clone().setY( camera.position.y - PLAYER.eyeHeight );
 	const panel = createPlacementPanel( models, { getPlayerPosition: feetPosition } );
-	const flattening = setUpFlattening( { tiles, models } );
+	const flattening = setUpFlattening( { tiles, models, camera } );
 	models.originalHeight = ( x, z, detail ) => flattening.originalHeight( x, z, ground, detail );
 	const driver = new Driver( { camera, models, controls, getColliders: () => [ ...grounds, models.group ], hud: createDriveHud() } );
 
@@ -233,7 +250,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	// The library sidebar (L) and the layout of library items saved in this browser.
 	const libraryLoaded = loadLibrary();
 	const layout = setUpLayout( models, { getLibrary: () => libraryLoaded, onError: message => showBanner( message, 10000 ) } );
-	const getPlayer = () => ( { ...localToEnu( feetPosition() ), heading: yawToHeading( controls.yaw ) } );
+	// In plan view (plan-view.js) the player is the middle of the view, facing up the screen: north.
+	const getPlayer = () => ( { ...localToEnu( feetPosition() ), heading: controls.plan ? 0 : yawToHeading( controls.yaw ) } );
 	const updates = [];
 	const mapEdits = [ () => models.altersMap() ];
 	let sidebar = null;
@@ -265,7 +283,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		driving = setUpDriving( { driver, models, library, camera, getSidebar: () => sidebar, getPlayer, onError: message => showBanner( message, 8000 ) } );
 		// The Show panel: layers, items hidden by hand and Before / After. Before the saved layout is
 		// restored, so what's hidden in it stays hidden as it loads.
-		layers = createLayers( { models, layout, library, flattening, isDriving: () => driver.active, legend } );
+		layers = createLayers( { models, layout, library, flattening, isDriving: () => driver.active, legend, setLocked: ( entries, on ) => sidebar.setLocked( entries, on ) } );
+		// Build Pro's company logo on the equipment (logo.js), from the editor's own API (api/ beside it).
+		if ( BUILD_APP ) setUpLogo( { models, layers, apiBase: 'api/' } );
 
 		// Features plug in here. Each gets this context and sets itself up: kinds (kinds.js),
 		// sidebar tools (sidebar.addTool), saved state (layout.registerExtra), per-frame work
@@ -314,14 +334,16 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		for ( const config of afterFeatures ) loadFromConfig( config );
 		// What the admin saved for everyone on the live site, once the kinds it may use are known.
 		loadSharedItems( { models, getLibrary: () => libraryLoaded, onError: message => showBanner( message, 10000 ) } );
+		// Back in plan view if it was on in this session.
+		planView.restore();
 		return layout.restore();
 
 	} );
 
 	setUpDragAndDrop( models, () => {
 
-		// Drop new models 20 m in front of the player.
-		const ahead = new Vector3( - Math.sin( controls.yaw ), 0, - Math.cos( controls.yaw ) ).multiplyScalar( 20 );
+		// Drop new models 20 m in front of the player (in plan view, in the middle of the view).
+		const ahead = new Vector3( - Math.sin( controls.yaw ), 0, - Math.cos( controls.yaw ) ).multiplyScalar( controls.plan ? 0 : 20 );
 		const { east, north } = localToEnu( feetPosition().add( ahead ) );
 		return { east: Math.round( east ), north: Math.round( north ), heading: 0 };
 
@@ -331,8 +353,14 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	const player = setUpPlayer( { scene, camera, controls, driver, getColliders: () => [ ...grounds, models.group ], toast } );
 	// World Drive Build: the project's site, and a search to move it.
 	if ( BUILD_APP ) setUpSitePicker( SITE, { toast } );
+	// And links to its terms, privacy policy and the rest, in the library and the help.
+	if ( BUILD_APP ) setUpLegalLinks();
+	// A blank site's north arrow: the grid alone doesn't say which way is north.
+	const northArrow = SITE.blank ? setUpNorthArrow( SITE.blank ) : null;
 	const legend = createLegend( { controls, driver, player, models, getSidebar: () => sidebar, getDriving: () => driving, getLayers: () => layers, getUnderground: () => underground, toggleHelp } );
 	setUpZoom( { canvas: renderer.domElement, camera, controls, driver, getColliders: () => [ ...grounds, models.group ] } );
+	// Plan view (O): straight down, north up, with a metre grid.
+	const planView = setUpPlanView( { scene, camera, canvas: renderer.domElement, controls, driver, getGround, getSidebar: () => sidebar, toast } );
 
 	window.addEventListener( 'resize', () => {
 
@@ -353,14 +381,17 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		if ( driver.active ) driver.update( dt );
 		else controls.update( dt );
 		camera.updateMatrixWorld();
+		// The camera behind the walker in third person from here until the frame is drawn, so the
+		// handles, labels and toolbar placed below line up with the picture.
+		player.beforeRender( dt );
 		tiles?.update();
 		models.update( dt );
 		for ( const update of updates ) update( dt );
 		flattening.update( dt );
 		sidebar?.update();
-		player.beforeRender( dt );
 		renderer.render( scene, camera );
 		player.afterRender();
+		northArrow?.( camera );
 
 		hudTimer -= dt;
 		if ( hudTimer <= 0 ) {
@@ -378,7 +409,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	// Handy for poking around from the browser console.
 	// startDriving( entry ) drives a placed vehicle or machine (what the selection's Drive button
 	// calls); with no entry it does what V does. isDrivable( entry ) says whether it can be driven.
-	window.twin = { scene, camera, renderer, controls, models, tiles, SITE, layout, driver, flattening, legend, player, get buildStages() {
+	window.twin = { scene, camera, renderer, controls, models, tiles, SITE, layout, driver, flattening, legend, player, panel, planView, get buildStages() {
 
 		return buildStages;
 
@@ -418,15 +449,18 @@ function updateStatus( camera, controls, tiles, driver, driving, layers, undergr
 
 	const { lat, lon } = localToLatLon( camera.position );
 	const { east, north } = localToEnu( camera.position );
-	const mode = driver.active ? 'DRIVING' : controls.mode === 'walk' ? 'WALKING' : 'FLYING';
+	// Walking or flying (not driving, nor in plan view).
+	const moving = ! driver.active && ! controls.plan;
+	const mode = driver.active ? 'DRIVING' : controls.plan ? 'PLAN VIEW · O for 3D' : controls.mode === 'walk' ? 'WALKING' : 'FLYING';
 	const lines = [
-		`${ mode }${ ! driver.active && controls.ghost ? ' · ghost: through walls (G)' : '' }${ ! driver.active && controls.mode === 'walk' && ! controls.groundFound ? ' (waiting for ground)' : '' }`,
-		`lat ${ lat.toFixed( 6 ) }  lon ${ lon.toFixed( 6 ) }`,
+		`${ mode }${ moving && controls.ghost ? ' · ghost: through walls (G)' : '' }${ moving && controls.mode === 'walk' && ! controls.groundFound ? ' (waiting for ground)' : '' }`,
+		// A blank site is nowhere on the globe: its lat and lon would mean nothing.
+		SITE.blank ? 'blank site: no map' : `lat ${ lat.toFixed( 6 ) }  lon ${ lon.toFixed( 6 ) }`,
 		`east ${ east.toFixed( 1 ) } m  north ${ north.toFixed( 1 ) } m`,
-		`heading ${ yawToHeading( controls.yaw ).toFixed( 0 ) }°`,
+		controls.plan ? 'north up' : `heading ${ yawToHeading( controls.yaw ).toFixed( 0 ) }°`,
 	];
 	if ( driving ) lines.push( driving.describe() );
-	if ( layers?.before ) lines.push( 'BEFORE: the site as Google captured it (B for after)' );
+	if ( layers?.before ) lines.push( SITE.blank ? 'BEFORE: the blank ground, before your changes (B for after)' : 'BEFORE: the site as Google captured it (B for after)' );
 	if ( underground?.on ) lines.push( 'UNDERGROUND: Google\'s ground cut away over your models (U)' );
 	else if ( underground?.active ) lines.push( 'Under the ground in your model: Google\'s ground cut away over it' );
 	if ( underground?.mapHidden ) lines.push( 'Google 3D map hidden (Show panel)' );
@@ -518,10 +552,10 @@ function showLibraryCredits( library ) {
 	const link = ( href, text ) => Object.assign( document.createElement( 'a' ), { href, textContent: text, target: '_blank', rel: 'noopener' } );
 	for ( const { name, source } of downloaded ) {
 
-		// The licences ask for the licence itself and a note that the models were changed.
+		// The licences ask for the licence itself and a note of how the models were changed.
 		const item = document.createElement( 'li' );
 		item.append( `${ name }: `, link( source.url, source.title ), ` by ${ source.author }, `, link( source.licenseUrl, source.license ),
-			source.extraCredit ? `. ${ source.extraCredit }` : '', '. Modified: compressed and rescaled.' );
+			source.extraCredit ? `. ${ source.extraCredit }` : '', `. ${ source.changes ?? 'Modified: compressed and rescaled' }.` );
 		list.append( item );
 
 	}

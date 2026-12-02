@@ -41,6 +41,9 @@ const _q = new Quaternion();
 const _s = new Vector3();
 const _p = new Vector3();
 const _dir = new Vector3();
+const _along = new Vector3();
+const _side = new Vector3();
+const _up = new Vector3();
 
 function paint( color, options = {} ) {
 
@@ -130,6 +133,23 @@ export class Parts {
 
 	}
 
+	// A beam from point a to point b (its middle line), `thick` across it along `side` (a level
+	// direction square to it) and `high` square to both: a waler or a panel that follows a slope.
+	beam( material, a, b, side, thick, high ) {
+
+		_dir.subVectors( b, a );
+		const length = _dir.length();
+		_along.copy( _dir ).normalize();
+		_side.copy( side ).normalize();
+		_up.crossVectors( _along, _side ).normalize();
+		if ( _up.y < 0 ) _up.negate();
+		_side.crossVectors( _up, _along ).normalize();
+		_m.makeBasis( _side.multiplyScalar( thick ), _up.multiplyScalar( high ), _along.multiplyScalar( length ) );
+		_m.setPosition( _p.addVectors( a, b ).multiplyScalar( 0.5 ) );
+		return this.add( material, UNIT_BOX.clone().applyMatrix4( _m ) );
+
+	}
+
 	// A lifting eye standing on a panel's top edge, in the plane of a panel running along z.
 	lug( material, x, y, z ) {
 
@@ -183,14 +203,16 @@ function trenchPanel( parts, { x0, y0, z0, length, height, side, inset } ) {
 
 // A steel trench box, or a stacker (anything under 2 m tall) on top of one: two side panels
 // `length` along z and `height` tall, `width` apart outside, centred on x = 0 and z = z0 with its
-// base at y0. Spreaders join them near both ends: in a box, one near the top and one 1.2 m up,
-// leaving about 1.1 m (44 in) under it for the pipe to go through; at mid-height in a stacker.
-export function trenchBox( parts, { length, height, width, y0 = 0, z0 = 0 } ) {
+// base at y0. Spreaders join them near both ends: in a box, one near the top and one `spreaderAt` up
+// (1.2 m as boxes come, leaving about 1.1 m (44 in) under it for the pipe to go through; up to 2 m in
+// a high-clearance box, where it's the only pair once it comes within 0.3 m of the top one); at
+// mid-height in a stacker.
+export function trenchBox( parts, { length, height, width, y0 = 0, z0 = 0, spreaderAt = 1.2 } ) {
 
 	const inside = width - 2 * PANEL;
 	const inset = Math.min( 0.6, length / 4 );
 	for ( const side of [ - 1, 1 ] ) trenchPanel( parts, { x0: side * ( width - PANEL ) / 2, y0, z0, length, height, side, inset } );
-	const rows = height < 2 ? [ height / 2 ] : [ 1.2, height - 0.45 ];
+	const rows = height < 2 ? [ height / 2 ] : spreaderAt + 0.3 > height - 0.45 ? [ spreaderAt ] : [ spreaderAt, height - 0.45 ];
 	for ( const end of [ - 1, 1 ] ) {
 
 		const z = z0 + end * ( length / 2 - inset );
@@ -384,5 +406,148 @@ export function hydraulicCylinder( parts, a, b ) {
 	_dir.subVectors( b, a ).normalize();
 	const yaw = Math.atan2( _dir.x, _dir.z );
 	for ( const end of [ a, b ] ) parts.box( PAINT.cylinder, [ 0.14, 0.14, 0.03 ], [ end.x, end.y - 0.07, end.z ], yaw );
+
+}
+
+// --- trench and pit runs -----------------------------------------------------------------------------
+// The members shoring-runs.js lays along a pipe trench or round a manhole's pit, at the sizes
+// shoring.js draws them in excavations. Points are Vector3s in the frame being built in; `inward` a
+// level direction from the wall into the trench.
+
+// A slide rail post standing from y0, `height` tall at (x, z): 0.3 m along the wall (yaw: the way
+// the wall runs, as Parts.box turns) and 0.25 m deep from it.
+export function slideRailPost( parts, { x, z, y0, height, yaw = 0 } ) {
+
+	parts.box( PAINT.railPost, [ 0.25, height, 0.3 ], [ x, y0, z ], yaw );
+
+}
+
+// A slide rail panel from a to b along the wall's face (at their level y0, `height` tall), 0.12 m
+// thick standing 0.02 to 0.14 m in from the face, with the 0.04 × 0.08 m lip along its top where the
+// next one sits.
+export function slideRailPanel( parts, { a, b, inward, y0, height } ) {
+
+	const at = ( d, y ) => [ a.clone().addScaledVector( inward, d ).setY( y ), b.clone().addScaledVector( inward, d ).setY( y ) ];
+	parts.beam( PAINT.railPanel, ...at( 0.08, y0 + height / 2 ), inward, 0.12, height );
+	parts.beam( PAINT.railPanel, ...at( 0.15, y0 + height - 0.04 ), inward, 0.04, 0.08 );
+
+}
+
+// A roller strut (a carriage between facing slide rail posts) from a to b.
+export function rollerStrut( parts, a, b ) {
+
+	parts.rod( PAINT.railPost, 0.11, a, b, 10 );
+
+}
+
+// An aluminium hydraulic shore at (x, z), its rails `across` apart outside (against the walls, or
+// the sheeting) along `yaw`, from y0 to y1, with a cylinder across at each level in `rows`.
+export function hydraulicShore( parts, { x, z, yaw = 0, across, y0, y1, rows } ) {
+
+	const c = Math.cos( yaw ), s = Math.sin( yaw );
+	// Across the trench: x turned by yaw (Parts.box's frame).
+	const side = d => [ x + d * c, z - d * s ];
+	for ( const sign of [ - 1, 1 ] ) {
+
+		const [ rx, rz ] = side( sign * ( across / 2 - 0.03 ) );
+		parts.box( PAINT.aluminium, [ 0.06, y1 - y0, 0.09 ], [ rx, y0, rz ], yaw );
+
+	}
+
+	for ( const y of rows ) {
+
+		const [ ax, az ] = side( - across / 2 + 0.06 ), [ bx, bz ] = side( across / 2 - 0.06 );
+		hydraulicCylinder( parts, new Vector3( ax, y, az ), new Vector3( bx, y, bz ) );
+
+	}
+
+}
+
+// Plywood or FinForm sheeting from a to b along the wall's face, `thick`, from y0 to y1.
+export function sheetingPanel( parts, { a, b, inward, y0, y1, thick } ) {
+
+	const at = y => [ a.clone().addScaledVector( inward, thick / 2 ).setY( y ), b.clone().addScaledVector( inward, thick / 2 ).setY( y ) ];
+	parts.beam( PAINT.timber, ...at( ( y0 + y1 ) / 2 ), inward, thick, y1 - y0 );
+
+}
+
+// A W360 waler on its side against a wall's inner face from a to b (its level along their y), the
+// three plates as shoring.js builds them: two flanges 0.25 m high and the web between, 0.36 m deep.
+export function walerRun( parts, a, b, inward ) {
+
+	const at = d => [ a.clone().addScaledVector( inward, d ), b.clone().addScaledVector( inward, d ) ];
+	for ( const d of [ 0.01, 0.35 ] ) parts.beam( PAINT.waler, ...at( d ), inward, 0.02, 0.25 );
+	parts.beam( PAINT.waler, ...at( 0.18 ), inward, 0.34, 0.016 );
+
+}
+
+// A pipe strut from a to b, `radius` (324 mm pipe: 0.162), with a bearing plate at each end.
+export function strutPipe( parts, a, b, radius = 0.162 ) {
+
+	parts.rod( PAINT.strut, radius, a, b, 12 );
+	_dir.subVectors( b, a ).setY( 0 ).normalize();
+	const yaw = Math.atan2( _dir.x, _dir.z );
+	for ( const end of [ a, b ] ) parts.box( PAINT.strut, [ 2.6 * radius, 2.6 * radius, 0.03 ], [ end.x, end.y - 1.3 * radius, end.z ], yaw );
+
+}
+
+// --- manhole pits ------------------------------------------------------------------------------------
+
+// One side panel of a manhole box from a to b along the pit's wall (its middle line, PANEL / 2 in
+// from the cut line), its foot at y0 and `height` tall, `inward` into the pit: the plate, ribs down
+// its outer face, a channel along its top and a lifting eye near each end, as a trench box's panels
+// (trenchPanel). cuts: [ { from, to, top } ], pipe cut-outs from its foot up to `top`, `from` and `to`
+// along it from a: the plate is left out there, and a steel collar frames the opening.
+export function manholeBoxPanel( parts, { a, b, inward, y0, height, cuts = [] } ) {
+
+	const length = a.distanceTo( b );
+	const dir = b.clone().sub( a ).normalize();
+	const at = ( t, d, y ) => a.clone().addScaledVector( dir, t ).addScaledVector( inward, d ).setY( y );
+	// The plate, from t0 to t1 between the heights y0 and y1 above its foot.
+	const plate = ( t0, t1, h0, h1, paint = PAINT.box, d = 0, thick = PANEL ) => {
+
+		if ( t1 - t0 < 1e-3 || h1 - h0 < 1e-3 ) return;
+		parts.beam( paint, at( t0, d, y0 + ( h0 + h1 ) / 2 ), at( t1, d, y0 + ( h0 + h1 ) / 2 ), inward, thick, h1 - h0 );
+
+	};
+	const sorted = [ ...cuts ].sort( ( p, q ) => p.from - q.from );
+	let t = 0;
+	for ( const cut of sorted ) {
+
+		plate( t, cut.from, 0, height );
+		plate( cut.from, cut.to, cut.top, height );
+		// The collar round the cut-out: its sides and head, on the inner face.
+		for ( const edge of [ cut.from, cut.to ] ) plate( edge - 0.04, edge + 0.04, 0, cut.top + 0.08, PAINT.boxTrim, - 0.0, PANEL + 0.03 );
+		plate( cut.from - 0.04, cut.to + 0.04, cut.top, cut.top + 0.08, PAINT.boxTrim, 0, PANEL + 0.03 );
+		t = cut.to;
+
+	}
+
+	plate( t, length, 0, height );
+	// Ribs down the outer face, short over a cut-out.
+	const ribs = Math.max( 2, Math.round( length / 0.6 ) );
+	for ( let i = 0; i <= ribs; i ++ ) {
+
+		const r = 0.05 + i * ( length - 0.1 ) / ribs;
+		const cut = sorted.find( c => r > c.from - 0.04 && r < c.to + 0.04 );
+		plate( r - 0.035, r + 0.035, cut ? cut.top + 0.08 : 0.03, height - 0.03, PAINT.boxTrim, - ( PANEL / 2 + 0.015 ), 0.03 );
+
+	}
+
+	plate( 0, length, height - 0.06, height, PAINT.boxTrim, 0, PANEL + 0.03 );
+	for ( const r of [ Math.min( 0.6, length / 4 ), length - Math.min( 0.6, length / 4 ) ] ) {
+
+		const p = at( r, 0, y0 + height );
+		parts.add( PAINT.boxTrim, LUG.clone().rotateY( Math.atan2( dir.x, dir.z ) ).translate( p.x, p.y + 0.06, p.z ) );
+
+	}
+
+}
+
+// An aluminium waler of a hydraulic manhole brace from a to b against the wall (or its sheeting),
+// 0.1 m deep and 0.2 m high, centred at their level.
+export function braceWaler( parts, a, b, inward ) {
+
+	parts.beam( PAINT.aluminium, a.clone().addScaledVector( inward, 0.05 ), b.clone().addScaledVector( inward, 0.05 ), inward, 0.1, 0.2 );
 
 }

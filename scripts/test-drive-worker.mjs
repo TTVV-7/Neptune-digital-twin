@@ -81,6 +81,7 @@ import { MAX_SCORE, RATE, SCORING, maxRate } from '../worker/drive/scores.js';
 import { DRIVE_CARS, LIBRARY_VEHICLES, PASS_RIDES, WORKS_RIDES } from '../src/drive-app/catalog.js';
 import { ACHIEVEMENTS, PLACINGS, shownTo } from '../src/drive-app/achievement-rules.js';
 import { addressOf } from '../worker/drive/settings.js';
+import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
 import { DEVICES, FUNNEL, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf } from '../src/drive-app/stats-protocol.js';
@@ -90,8 +91,8 @@ import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metr
 import { VISITOR_PREFIX, nameCell, readTowns, topCells, topPlaces, townsFor } from '../worker/drive/dropins.js';
 import { createStats } from '../src/drive-app/stats.js';
 import {
-	BOOSTED, FASTEST, GRACE, KINDS, LEG_SLACK, LINK_PATH, MAX_RUN, RANK_MOST, SHAPES, START_SLACK, TOP_SPEED,
-	bearingTo, checkPasses, destination, leastTime, legMinimum, makeRoute, nextPeriod, parsePeriod, periodOf, periodsAt, PERIODS, PERIOD_KINDS, randomFrom, rankText, formatTime,
+	BOOSTED, COURSE, COURSES, COURSE_FASTEST, FASTEST, GRACE, HOOP_FEEL, HOOP_MISS, HOOP_NEAR, hoopNear, HOOP_STYLES, HOOP_WORLDS, KINDS, LEG_SLACK, TRICK_UP, describe as describeChallenge, fastestFor, hoopStyle, LINK_PATH, MAX_RUN, RANK_MOST, SHAPES, START_SLACK, TOP_SPEED,
+	bearingTo, checkPasses, destination, kindFor, leastTime, legMinimum, makeRoute, nextPeriod, parsePeriod, periodOf, periodsAt, PERIODS, PERIOD_KINDS, randomFrom, rankText, formatTime,
 } from '../src/drive-app/challenge-rules.js';
 import { GROUNDS, REPOST, TIME_GAP, challengeBoard, challengeFor, challengeGhost, challengeLink, legFaults, legFaultsOn, listChallenges, lookKey, moonFaults, moonSteep, placeIn, postTime, rankIn, rotationPick, routeFaults, steepOn } from '../worker/drive/challenges.js';
 import { setHeights } from '../src/drive-app/moon-height.js';
@@ -103,7 +104,8 @@ import { OFF_EARTH, WORLD_IDS } from '../src/drive-app/worlds.js';
 import {
 	GHOST_BYTES, GHOST_DENSITY, GHOST_EVERY, GHOST_SAMPLES, GHOST_TEXT, PASS_SLACK, SAMPLE_SLACK, TURN, countFor, everyFor, ghostFault, ghostText, localOf, packGhost, readGhost, sampleTime,
 } from '../src/drive-app/ghost-rules.js';
-import { HANDLE, escapeHtml, handleOf, linkWords, liveKinds } from '../worker/drive/challenges.js';
+import { HANDLE, escapeHtml, handleOf, hoopKinds, kindsOn, linkWords, liveChallenges, liveKinds } from '../worker/drive/challenges.js';
+import { HOOP_HEADROOM } from '../src/plane-flight.js';
 
 const PORT = Number( process.env.TEST_DRIVE_WORKER_PORT ) || 8796;
 const MAPS_KEY = 'test-maps-key-not-real';
@@ -484,11 +486,12 @@ describe( 'World Drive Worker', () => {
 
 		const res = await call( server, `/api/search?q=${ encodeURIComponent( 'Furka Pass' ) }`, { headers: { 'Sec-Fetch-Site': 'same-origin' } } );
 		assert.equal( res.status, 200 );
-		assert.deepEqual( res.json, { results: [ { name: 'Furkapass, Obergoms, Wallis, Switzerland', lat: 46.5725, lon: 8.4153, type: 'mountain_pass' } ] } );
+		assert.deepEqual( res.json, { results: [ { name: 'Furkapass, Obergoms, Wallis, Switzerland', lat: 46.5725, lon: 8.4153, type: 'mountain_pass', house: false } ], provider: 'osm', streetOnly: false } );
 		assert.equal( res.headers.get( 'X-Search-Cache' ), 'miss' );
+		assert.equal( res.headers.get( 'Cache-Control' ), 'public, max-age=86400' );
 		const sent = searches.at( - 1 );
 		assert.equal( sent.userAgent, 'WorldDrive/1.0 (+https://worlddrive.app)' );
-		assert.deepEqual( sent.params, { q: 'furka pass', format: 'jsonv2', limit: '6', 'accept-language': 'en' } );
+		assert.deepEqual( sent.params, { q: 'furka pass', format: 'jsonv2', addressdetails: '1', limit: '6', 'accept-language': 'en' } );
 
 	} );
 
@@ -601,6 +604,28 @@ describe( 'World Drive Worker, Turnstile failing and maps off', () => {
 			assert.equal( free.json.visit, undefined );
 
 		}
+
+	} );
+
+} );
+
+// --- a place's world -------------------------------------------------------------------
+
+// The leaderboard's boards by world (worker/drive/names.js): a place's world is in its name, as the
+// page writes it (placeLabel, src/drive-app/main.js).
+describe( 'A place\'s world', () => {
+
+	test( 'a place\'s world: its " (World)" ending or the exact pin, else the Earth', () => {
+
+		assert.equal( worldOfPlace( 'Tycho crater (Moon)' ), 'moon' );
+		assert.equal( worldOfPlace( 'Marcia crater (Vesta)' ), 'vesta' );
+		assert.equal( worldOfPlace( 'Mars, 4.59° S, 137.44° E' ), 'mars' );
+		assert.equal( worldOfPlace( 'Ceres, 12° N, 3.5° W' ), 'ceres' );
+		// A real town on the Earth named like a world stays on the Earth.
+		assert.equal( worldOfPlace( 'Mars, Pennsylvania' ), 'earth' );
+		assert.equal( worldOfPlace( 'Ceres, California' ), 'earth' );
+		assert.equal( worldOfPlace( 'Moonbeam Café' ), 'earth' );
+		assert.equal( worldOfPlace( 'Furka Pass' ), 'earth' );
 
 	} );
 
@@ -895,7 +920,7 @@ describe( 'World Drive leaderboard', () => {
 
 			const { status, json } = await board( { period } );
 			assert.equal( status, 200 );
-			assert.deepEqual( json, { period, place: null, total: 1, rows: [ { rank: 1, name: 'Ace', score: 12430, tricks, place: 'Furka Pass', vehicle: 'go-kart', airTime: 2.4, date: '2026-10-30', level: 1, title: 'rookie' } ] } );
+			assert.deepEqual( json, { period, place: null, world: null, total: 1, rows: [ { rank: 1, name: 'Ace', score: 12430, tricks, place: 'Furka Pass', world: 'earth', vehicle: 'go-kart', airTime: 2.4, date: '2026-10-30', level: 1, title: 'rookie' } ] } );
 
 		}
 
@@ -1060,7 +1085,7 @@ describe( 'World Drive leaderboard', () => {
 		assert.equal( json.total, 25 );
 		assert.deepEqual( json.rows.map( row => row.rank ), Array.from( { length: 20 }, ( v, i ) => i + 1 ) );
 		assert.deepEqual( json.rows.map( row => row.name ), crowd.map( who => who.name ) );
-		assert.deepEqual( json.me, { rank: 25, name: 'Cat', score: 3000, tricks: 'Backflip!', place: 'Furka Pass', vehicle: 'go-kart', airTime: 1.2, date: '2026-10-30', level: 1, title: 'rookie' } );
+		assert.deepEqual( json.me, { rank: 25, name: 'Cat', score: 3000, tricks: 'Backflip!', place: 'Furka Pass', world: 'earth', vehicle: 'go-kart', airTime: 1.2, date: '2026-10-30', level: 1, title: 'rookie' } );
 		assert.equal( ( await board( { period: 'all', id: late.id } ) ).json.me.rank, 21 );
 		assert.equal( 'me' in ( await board( { period: 'all' } ) ).json, false );
 		assert.equal( ( await board( { period: 'all', id: 'Q'.repeat( 16 ) } ) ).json.me, null );
@@ -1226,6 +1251,61 @@ describe( 'World Drive leaderboard', () => {
 
 	} );
 
+	// Boards by world (docs/superpowers/specs/2026-12-01-leaderboards-by-world-design.md): a
+	// month on, so today's and this week's boards are new.
+	const LATER = NOON + 40 * DAY;
+	let earthly;
+	let spinner;
+
+	test( 'a score goes on its world\'s board too, and each row says its world', async () => {
+
+		earthly = await player( 'Earth Racer', { time: LATER } );
+		spinner = await player( 'Vesta Spinner', { time: LATER } );
+		assert.equal( ( await score( earthly, { score: 1000, place: 'Furka Pass' } ) ).status, 200 );
+		assert.equal( ( await score( spinner, { score: 5000, place: 'Marcia crater (Vesta)' } ) ).status, 200 );
+		const at = LATER + HOUR;
+		const vesta = ( await board( { period: 'today', world: 'vesta' }, at ) ).json;
+		assert.deepEqual( vesta.rows.map( row => [ row.name, row.score, row.world, row.legacy ] ), [ [ 'Vesta Spinner', 5000, 'vesta', undefined ] ] );
+		assert.equal( vesta.world, 'vesta' );
+		const earth = ( await board( { period: 'today', world: 'earth' }, at ) ).json;
+		assert.deepEqual( earth.rows.map( row => [ row.name, row.world ] ), [ [ 'Earth Racer', 'earth' ] ] );
+		const all = ( await board( { period: 'today' }, at ) ).json;
+		assert.deepEqual( all.rows.map( row => [ row.name, row.world ] ), [ [ 'Vesta Spinner', 'vesta' ], [ 'Earth Racer', 'earth' ] ] );
+		assert.equal( all.world, null );
+		// All time, the Earth's board has the earlier Earth records (the top twenty beat this one) and no
+		// Vesta one.
+		const ever = ( await board( { period: 'all', world: 'earth', id: earthly.id }, at ) ).json;
+		assert.equal( ever.rows.length, 20 );
+		assert.ok( ever.rows.every( row => row.world === 'earth' ) );
+		assert.deepEqual( [ ever.me.score, ever.me.world ], [ 1000, 'earth' ] );
+		// Your own row on a world's board.
+		assert.equal( ( await board( { period: 'today', world: 'vesta', id: spinner.id }, at ) ).json.me.world, 'vesta' );
+
+	} );
+
+	test( 'a world that isn\'t one is turned away, and a place wins over a world', async () => {
+
+		const at = LATER + HOUR;
+		for ( const world of [ 'pluto', 'Earth', '@vesta', '' ] ) assert.equal( ( await board( { period: 'today', world }, at ) ).status, world === '' ? 200 : 400, world );
+		const there = ( await board( { period: 'today', world: 'vesta', place: 'Furka Pass' }, at ) ).json;
+		assert.deepEqual( there.rows.map( row => row.name ), [ 'Earth Racer' ] );
+
+	} );
+
+	test( 'a legacy record stays legacy until its owner beats it', async () => {
+
+		server.d1( `UPDATE best_scores SET legacy = 1 WHERE player_id = '${ spinner.id }'` );
+		// (This week's: today's own row was looked at already, and is kept half a minute.)
+		const looks = async () => ( await board( { period: 'week', world: 'vesta', id: spinner.id }, LATER + 3 * HOUR ) ).json.me;
+		assert.deepEqual( [ ( await looks() ).score, ( await looks() ).legacy ], [ 5000, true ] );
+		assert.equal( ( await score( spinner, { score: 4000, place: 'Marcia crater (Vesta)' }, { after: 2 * HOUR } ) ).status, 200 );
+		assert.deepEqual( [ ( await looks() ).score, ( await looks() ).legacy ], [ 5000, true ] );
+		assert.equal( ( await score( spinner, { score: 6000, place: 'Marcia crater (Vesta)' }, { after: 2 * HOUR + MINUTE } ) ).status, 200 );
+		const now = ( await board( { period: 'week', world: 'vesta', id: spinner.id }, LATER + 4 * HOUR ) ).json.me;
+		assert.deepEqual( [ now.score, now.legacy ], [ 6000, undefined ] );
+
+	} );
+
 } );
 
 // --- the Supporter Pass ------------------------------------------------------------------
@@ -1243,7 +1323,7 @@ const PASS_DAY = Date.UTC( 2026, 10, 3, 12, 0, 0 );
 
 // A Checkout Session event as Stripe sends it (only the fields read are filled in). live: a live-mode
 // event, a real payment; without it a test-mode one, as PASS_LINK (a test link) makes.
-function checkout( id, { type = 'checkout.session.completed', reference = null, email = 'alice@example.com', paid = true, link = PASS_LINK_ID, live = false } = {} ) {
+function checkout( id, { type = 'checkout.session.completed', reference = null, email = 'alice@example.com', paid = true, link = PASS_LINK_ID, live = false, metadata } = {} ) {
 
 	return {
 		id: `evt_${ id }`,
@@ -1262,6 +1342,7 @@ function checkout( id, { type = 'checkout.session.completed', reference = null, 
 			customer_email: null,
 			payment_intent: `pi_${ id }`,
 			payment_link: link,
+			...( metadata ? { metadata } : {} ),
 		} },
 	};
 
@@ -1619,6 +1700,36 @@ describe( 'World Drive Supporter Pass', () => {
 
 	} );
 
+	test( 'the live links\' own metadata (pass \'day\' or \'lifetime\') still records the purchase, each as its kind', async () => {
+
+		// The live Payment Links put pass: 'day' / 'lifetime' in the checkout's metadata; a webhook
+		// that took any metadata.pass but 'build' for something else sold dropped these as unmatched.
+		const hal = await signIn( { sub: '1032', email: 'hal@example.com', name: 'Hal' } );
+		const reference = hal.json.purchase.clientReferenceId;
+		const tagged = { purpose: 'world-drive-supporter-pass' };
+		assert.equal( ( await webhook( server, checkout( 'hal_day', { reference, email: 'hal@example.com', link: DAY_LINK_ID, metadata: { ...tagged, pass: 'day' } } ) ) ).status, 200 );
+		assert.equal( ( await webhook( server, checkout( 'hal_life', { reference, email: 'hal@example.com', metadata: { ...tagged, pass: 'lifetime' } } ) ) ).status, 200 );
+		assert.deepEqual( server.d1( 'SELECT checkout_session, pass FROM purchases WHERE checkout_session IN ( \'cs_test_hal_day\', \'cs_test_hal_life\' ) ORDER BY checkout_session' ),
+			[ { checkout_session: 'cs_test_hal_day', pass: 'day' }, { checkout_session: 'cs_test_hal_life', pass: null } ] );
+		assert.equal( ( await me( hal.cookie ) ).json.supporter, true );
+		server.d1( 'DELETE FROM purchases WHERE checkout_session IN ( \'cs_test_hal_day\', \'cs_test_hal_life\' )' );
+
+	} );
+
+	test( 'a checkout dropped as unmatched is acted on when Stripe sends it again', async () => {
+
+		const ivy = await signIn( { sub: '1033', email: 'ivy@example.com', name: 'Ivy' } );
+		const reference = ivy.json.purchase.clientReferenceId;
+		const event = checkout( 'ivy_day', { reference, email: 'ivy@example.com', link: DAY_LINK_ID, metadata: { pass: 'day' } } );
+		// As the earlier webhook left it.
+		server.d1( `INSERT INTO stripe_events ( id, type, received_at, result ) VALUES ( 'evt_ivy_day', 'checkout.session.completed', ${ PASS_DAY - 1000 }, 'unmatched' )` );
+		assert.equal( ( await webhook( server, event ) ).status, 200 );
+		assert.deepEqual( server.d1( 'SELECT pass FROM purchases WHERE checkout_session = \'cs_test_ivy_day\'' ), [ { pass: 'day' } ] );
+		assert.deepEqual( server.d1( 'SELECT result FROM stripe_events WHERE id = \'evt_ivy_day\'' ), [ { result: 'ok' } ] );
+		server.d1( 'DELETE FROM purchases WHERE checkout_session = \'cs_test_ivy_day\'' );
+
+	} );
+
 	test( 'with only some links counted (SUPPORTER_PAYMENT_LINK_ID), the day pass\'s link still counts, as a day pass', () => {
 
 		assert.deepEqual( purchaseFor( { GOOGLE_CLIENT_ID: CLIENT_ID, SUPPORTER_PAYMENT_LINK: PASS_LINK, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET, SUPPORTER_PAYMENT_LINK_ID: `${ PASS_LINK_ID }, plink_1Other`, DAY_PASS_PAYMENT_LINK: DAY_LINK, DAY_PASS_PAYMENT_LINK_ID: DAY_LINK_ID, DAY_PASS_PRICE: 'CA$0.99', SUPPORTER_PRICE: 'CA$9.99' }, null ),
@@ -1721,6 +1832,27 @@ describe( 'World Drive Supporter Pass', () => {
 		assert.equal( aliceMe.subscribed, undefined );
 		// (The suite's later tests count the purchases as they were.)
 		server.d1( 'DELETE FROM purchases WHERE checkout_session IN ( \'cs_test_dana\', \'cs_test_erin\' )' );
+
+	} );
+
+	test( 'a purchase keeps the tax in its total, NULL when Stripe sends none or nonsense', async () => {
+
+		const bought = ( id, total_details ) => {
+
+			const event = checkout( id, { email: 'tax@example.com' } );
+			Object.assign( event.data.object, { total_details } );
+			return event;
+
+		};
+		assert.equal( ( await webhook( server, bought( 'tax_some', { amount_discount: 0, amount_shipping: 0, amount_tax: 260 } ) ) ).status, 200 );
+		assert.equal( ( await webhook( server, bought( 'tax_none', undefined ) ) ).status, 200 );
+		assert.equal( ( await webhook( server, bought( 'tax_odd', { amount_tax: -1 } ) ) ).status, 200 );
+		assert.deepEqual( server.d1( 'SELECT checkout_session, tax FROM purchases WHERE checkout_session LIKE \'cs_test_tax%\' ORDER BY 1' ), [
+			{ checkout_session: 'cs_test_tax_none', tax: null },
+			{ checkout_session: 'cs_test_tax_odd', tax: null },
+			{ checkout_session: 'cs_test_tax_some', tax: 260 },
+		] );
+		server.d1( 'DELETE FROM purchases WHERE checkout_session LIKE \'cs_test_tax%\'' );
 
 	} );
 
@@ -1932,7 +2064,7 @@ describe( 'World Drive Supporter Pass', () => {
 		const { json } = await board( { period: 'all', id: starred.id } );
 		const shown = Object.fromEntries( json.rows.map( row => [ row.name, row.supporter ?? false ] ) );
 		assert.deepEqual( shown, { 'Star Driver': true, 'Plain Driver': false, 'Eve Drives': false } );
-		assert.deepEqual( json.rows[ 0 ], { rank: 1, name: 'Star Driver', score: 9000, tricks: 'Backflip!', place: 'Furka Pass', vehicle: 'go-kart', airTime: 1.2, date: '2026-11-03', level: 1, title: 'rookie', supporter: true } );
+		assert.deepEqual( json.rows[ 0 ], { rank: 1, name: 'Star Driver', score: 9000, tricks: 'Backflip!', place: 'Furka Pass', world: 'earth', vehicle: 'go-kart', airTime: 1.2, date: '2026-11-03', level: 1, title: 'rookie', supporter: true } );
 		assert.equal( json.me.supporter, true );
 		// The board of one place, too.
 		assert.equal( ( await board( { period: 'all', place: 'Furka Pass' } ) ).json.rows.find( row => row.name === 'Star Driver' ).supporter, true );
@@ -2138,6 +2270,17 @@ describe( 'World Drive Supporter Pass', () => {
 			( 'cs_admin_3', ${ account( '1202' ) }, 'oto@example.com', 1999, 'cad', 'pi_admin_3', 'refunded', ${ ADMIN_DAY - 2 * DAY }, ${ ADMIN_DAY - DAY } ),
 			( 'granted-admin', NULL, 'oto@example.com', NULL, NULL, NULL, 'granted', ${ ADMIN_DAY - 2 * DAY }, NULL ),
 			( 'cs_admin_4', ${ account( '1203' ) }, 'pia@example.com', 999, 'usd', 'pi_admin_4', 'paid', ${ ADMIN_DAY - 10 * DAY }, NULL )` );
+		// And the other kinds, each told apart: a 99-cent day pass Nia bought this morning (its 24 hours
+		// still running, the tax in it known), a monthly pass Oto started two days ago (its subscription
+		// active), Build Pro Pia bought yesterday, and a kind a later version might add.
+		server.d1( `INSERT INTO purchases ( checkout_session, account_id, email, amount, currency, payment_intent, status, created_at, refunded_at, subscription, pass, tax ) VALUES
+			( 'cs_admin_day_00000001', ${ account( '1201' ) }, 'nia@example.com', 99, 'cad', 'pi_admin_5', 'paid', ${ ADMIN_DAY - 2 * HOUR }, NULL, NULL, 'day', 12 ),
+			( 'cs_admin_month_000002', ${ account( '1202' ) }, 'oto@example.com', 299, 'cad', NULL, 'paid', ${ ADMIN_DAY - 2 * DAY + HOUR }, NULL, 'sub_admin_1', NULL, 39 ),
+			( 'cs_admin_build_000003', ${ account( '1203' ) }, 'pia@example.com', 1500, 'cad', 'pi_admin_6', 'paid', ${ ADMIN_DAY - DAY }, NULL, NULL, 'build', NULL ),
+			( 'cs_admin_odd_00000004', ${ account( '1203' ) }, 'pia@example.com', 100, 'cad', 'pi_admin_7', 'paid', ${ ADMIN_DAY - DAY - HOUR }, NULL, NULL, 'later', NULL )` );
+		server.d1( `INSERT INTO subscriptions ( id, status, event_at, updated_at ) VALUES ( 'sub_admin_1', 'active', ${ ADMIN_DAY - 2 * DAY }, ${ ADMIN_DAY - 2 * DAY } )` );
+		// Nia's nickname on the leaderboard, linked to her account.
+		server.d1( `UPDATE players SET account_id = ${ account( '1201' ) } WHERE id = 'admin-player-01'` );
 		// And the page's counts: today's, two days of the week before, and older ones (one older than
 		// two years).
 		server.d1( `INSERT INTO stats_daily ( day, metric, key, n ) VALUES ( '${ dayAt( ADMIN_DAY ) }', 'funnel', 'globe', 3 ),
@@ -2154,14 +2297,34 @@ describe( 'World Drive Supporter Pass', () => {
 		assert.deepEqual( sorted( rows ), sorted( [
 			[ today, 'funnel', 'globe', 3 ], [ today, 'players', 'new', 2 ], [ today, 'scores', 'new_best', 2 ], [ dayAt( ADMIN_DAY - DAY ), 'scores', 'new_best', 1 ],
 			[ today, 'accounts', 'new', 1 ], [ dayAt( ADMIN_DAY - 3 * DAY ), 'accounts', 'new', 1 ],
-			[ today, 'purchases', 'paid', 2 ], [ dayAt( ADMIN_DAY - 2 * DAY ), 'purchases', 'granted', 1 ], [ today, 'revenue', 'cad', 3998 ],
+			// The passes by what they were, and their money (tax included) and the tax in it, by currency.
+			[ today, 'purchases', 'lifetime', 2 ], [ today, 'purchases', 'day', 1 ], [ dayAt( ADMIN_DAY - 2 * DAY ), 'purchases', 'granted', 1 ], [ dayAt( ADMIN_DAY - 2 * DAY ), 'purchases', 'monthly', 1 ],
+			// (Build Pro's, and a kind a later version adds, are the Build tab's or nobody's: not the game's money.)
+			[ today, 'revenue', 'cad', 3998 + 99 ], [ dayAt( ADMIN_DAY - 2 * DAY ), 'revenue', 'cad', 299 ],
+			[ today, 'tax', 'cad', 12 ], [ dayAt( ADMIN_DAY - 2 * DAY ), 'tax', 'cad', 39 ],
 		] ) );
 		assert.deepEqual( rows.map( ( [ day ] ) => day ), rows.map( ( [ day ] ) => day ).sort() );
 		// The week before, added up by metric and key.
 		assert.deepEqual( { ...previous, rows: sorted( previous.rows ) }, {
 			from: dayAt( ADMIN_DAY - 13 * DAY ), to: dayAt( ADMIN_DAY - 7 * DAY ), first: { visit: null, funnel: null },
-			rows: sorted( [ [ 'play', 'go-kart', 150 ], [ 'players', 'new', 1 ], [ 'scores', 'new_best', 1 ], [ 'accounts', 'new', 1 ], [ 'purchases', 'paid', 1 ], [ 'revenue', 'usd', 999 ] ] ),
+			rows: sorted( [ [ 'play', 'go-kart', 150 ], [ 'players', 'new', 1 ], [ 'scores', 'new_best', 1 ], [ 'accounts', 'new', 1 ], [ 'purchases', 'lifetime', 1 ], [ 'revenue', 'usd', 999 ] ] ),
 		} );
+		// The week's sales one by one, the newest first (the last recorded first of two at once), taken back too: what, when, what was paid, and
+		// whose (the account and its nickname, or nobody yet), and never an email or a whole Stripe id.
+		const nia = account( '1201' ), oto = account( '1202' );
+		assert.deepEqual( res.json.sales, [
+			{ at: ADMIN_DAY - HOUR, kind: 'lifetime', amount: 1999, currency: 'cad', tax: null, status: 'paid', refunded: false, subscription: null, until: null, running: false, account: null, nickname: null, ref: '' },
+			{ at: ADMIN_DAY - HOUR, kind: 'lifetime', amount: 1999, currency: 'cad', tax: null, status: 'paid', refunded: false, subscription: null, until: null, running: false, account: nia, nickname: 'Admin Ada', ref: '' },
+			{ at: ADMIN_DAY - 2 * HOUR, kind: 'day', amount: 99, currency: 'cad', tax: 12, status: 'paid', refunded: false, subscription: null, until: ADMIN_DAY + 22 * HOUR, running: true, account: nia, nickname: 'Admin Ada', ref: '00000001' },
+			{ at: ADMIN_DAY - 2 * DAY + HOUR, kind: 'monthly', amount: 299, currency: 'cad', tax: 39, status: 'paid', refunded: false, subscription: 'active', until: null, running: false, account: oto, nickname: null, ref: 'h_000002' },
+			// Given by hand to Oto's email: Oto's, as the pass is.
+			{ at: ADMIN_DAY - 2 * DAY, kind: 'granted', amount: null, currency: null, tax: null, status: 'granted', refunded: false, subscription: null, until: null, running: false, account: oto, nickname: null, ref: '' },
+			{ at: ADMIN_DAY - 2 * DAY, kind: 'lifetime', amount: 1999, currency: 'cad', tax: null, status: 'refunded', refunded: true, subscription: null, until: null, running: false, account: oto, nickname: null, ref: '' },
+		] );
+		assert.doesNotMatch( res.text, /@example\.com|pi_admin|sub_admin|cs_admin/ );
+		// A day pass's 24 hours run out: no longer running.
+		const later = ( await call( server, '/api/admin/stats?days=7', { headers: { Cookie: boss.cookie }, time: ADMIN_DAY + DAY } ) ).json.sales;
+		assert.deepEqual( later.filter( s => s.kind === 'day' ).map( s => s.running ), [ false ] );
 		// Now: three more players and accounts, three more with the pass (Nia's and Pia's bought, Oto's
 		// given), and one bought by an email nobody has signed in with.
 		// (All three with Google alone, so the kinds of account say so.)
@@ -3224,6 +3387,90 @@ describe( 'Username and password rules', () => {
 
 	} );
 
+	test( 'merging two players keeps each record\'s legacy mark with the record that stays', async () => {
+
+		await loadWorker();
+		const { mergePlayers } = await import( '../worker/drive/accounts.js' );
+		const sqlite = new DatabaseSync( ':memory:' );
+		sqlite.exec( 'PRAGMA foreign_keys = ON' );
+		const migrations = new URL( '../worker/drive/migrations/', import.meta.url );
+		for ( const file of readdirSync( migrations ).sort() ) sqlite.exec( readFileSync( new URL( file, migrations ), 'utf8' ) );
+		// D1's prepare, bind, all and batch (one transaction) on node:sqlite.
+		const run = ( sql, values ) => /RETURNING|^\s*SELECT/i.test( sql ) ? { results: sqlite.prepare( sql ).all( ...values ) } : { meta: { changes: sqlite.prepare( sql ).run( ...values ).changes } };
+		const db = {
+			prepare: sql => ( { sql, values: [], bind: ( ...values ) => ( { sql, values, all: async () => run( sql, values ) } ) } ),
+			batch: async list => {
+
+				sqlite.exec( 'BEGIN' );
+				try {
+
+					const out = list.map( ( { sql, values } ) => run( sql, values ) );
+					sqlite.exec( 'COMMIT' );
+					return out;
+
+				} catch ( err ) {
+
+					sqlite.exec( 'ROLLBACK' );
+					throw err;
+
+				}
+
+			},
+		};
+		const best = ( player, key, score, legacy ) => `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at, legacy )
+			VALUES ( '${ player }', 'all', '${ key }', ${ score }, 'Backflip!', 'Marcia crater (Vesta)', 'go-kart', 1, 1, ${ legacy } );`;
+		sqlite.exec( `INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at ) VALUES ( 'from', 'Old Nick', 'old-nick', 's', 1, 1 ), ( 'to', 'New Nick', 'new-nick', 's', 1, 1 );
+			${ best( 'from', '@vesta', 50000, 1 ) } ${ best( 'to', '@vesta', 10000, 0 ) }
+			${ best( 'from', '', 3000, 0 ) } ${ best( 'to', '', 8000, 1 ) }
+			${ best( 'from', '@ceres', 700, 1 ) }` );
+		await mergePlayers( db, 'from', 'to' );
+		const rows = sqlite.prepare( 'SELECT place_key, score, legacy FROM best_scores WHERE player_id = \'to\' ORDER BY place_key' ).all().map( row => ( { ...row } ) );
+		assert.deepEqual( rows, [
+			// `to`'s own, not beaten: still legacy.
+			{ place_key: '', score: 8000, legacy: 1 },
+			// `from`'s, with nothing of `to`'s there: its mark comes with it.
+			{ place_key: '@ceres', score: 700, legacy: 1 },
+			// `from`'s legacy record beats `to`'s new one: it's a legacy record still.
+			{ place_key: '@vesta', score: 50000, legacy: 1 },
+		] );
+
+	} );
+
+	test( 'migration 0026 sorts every kept record into its world as a legacy record', () => {
+
+		const db = new DatabaseSync( ':memory:' );
+		db.exec( 'PRAGMA foreign_keys = ON' );
+		const migrations = new URL( '../worker/drive/migrations/', import.meta.url );
+		const files = readdirSync( migrations ).sort();
+		const at = files.indexOf( '0026_boards_by_world.sql' );
+		assert.ok( at > 0 );
+		for ( const file of files.slice( 0, at ) ) db.exec( readFileSync( new URL( file, migrations ), 'utf8' ) );
+		const best = ( player, period, key, score, place, time ) => `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at )
+			VALUES ( '${ player }', '${ period }', '${ key }', ${ score }, 'Backflip!', '${ place }', 'go-kart', 1, ${ time } );`;
+		db.exec( `INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at ) VALUES ( 'p', 'Alice', 'aiice', 's', 1, 1 ), ( 'q', 'Bob', 'bob', 's', 1, 1 );
+			${ best( 'p', 'all', '', 9000, 'Marcia crater (Vesta)', 10 ) }
+			${ best( 'p', 'all', 'furka pass', 2000, 'Furka Pass', 5 ) }
+			${ best( 'p', 'all', 'marcia crater (vesta)', 9000, 'Marcia crater (Vesta)', 10 ) }
+			${ best( 'p', 'all', 'vesta, 1° n, 2° e', 9000, 'Vesta, 1° N, 2° E', 20 ) }
+			${ best( 'p', 'all', 'mars, pennsylvania', 500, 'Mars, Pennsylvania', 30 ) }
+			${ best( 'p', 'day:2026-11-30', 'tycho crater (moon)', 300, 'Tycho crater (Moon)', 40 ) }
+			${ best( 'q', 'all', '', 700, 'Moon, 12.5° S, 3° W', 50 ) }
+			${ best( 'q', 'all', 'moon, 12.5° s, 3° w', 700, 'Moon, 12.5° S, 3° W', 50 ) }` );
+		db.exec( readFileSync( new URL( files[ at ], migrations ), 'utf8' ) );
+		const rows = db.prepare( 'SELECT player_id, period, place_key, score, place, created_at, legacy FROM best_scores WHERE place_key LIKE \'@%\' ORDER BY player_id, period, place_key' ).all().map( row => ( { ...row } ) );
+		assert.deepEqual( rows, [
+			{ player_id: 'p', period: 'all', place_key: '@earth', score: 2000, place: 'Furka Pass', created_at: 5, legacy: 1 },
+			{ player_id: 'p', period: 'all', place_key: '@vesta', score: 9000, place: 'Marcia crater (Vesta)', created_at: 10, legacy: 1 },
+			{ player_id: 'p', period: 'day:2026-11-30', place_key: '@moon', score: 300, place: 'Tycho crater (Moon)', created_at: 40, legacy: 1 },
+			{ player_id: 'q', period: 'all', place_key: '@moon', score: 700, place: 'Moon, 12.5° S, 3° W', created_at: 50, legacy: 1 },
+		] );
+		// Every record from before is a legacy one; one posted after isn't.
+		assert.equal( db.prepare( 'SELECT COUNT(*) AS n FROM best_scores WHERE legacy = 0' ).get().n, 0 );
+		db.exec( best( 'q', 'all', 'furka pass', 100, 'Furka Pass', 60 ) );
+		assert.equal( db.prepare( 'SELECT legacy FROM best_scores WHERE player_id = \'q\' AND place_key = \'furka pass\'' ).get().legacy, 0 );
+
+	} );
+
 } );
 
 describe( 'World Drive username and password accounts', () => {
@@ -4261,6 +4508,342 @@ describe( 'World Drive Worker addresses', () => {
 		const res = await worker.fetch( new Request( 'https://worlddrive.app/' ), env, {} );
 		assert.equal( await res.text(), 'site' );
 		assert.deepEqual( asked, [ 'https://worlddrive.app/' ] );
+
+	} );
+
+} );
+
+// search.js by itself (called here, the Worker's cache and DriveLimits stood in for, DriveLimits'
+// geocode count on node:sqlite): Google's Geocoding when GOOGLE_GEOCODING_KEY is set (a stand-in at
+// GEOCODING_UPSTREAM), the daily cap, the short cache when Google couldn't be asked, and
+// Nominatim's second try for an address with a house number.
+describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief cache, Nominatim\'s second try', () => {
+
+	let stand;
+	let standBase;
+	const google = [];
+	const osm = [];
+	// What each stand-in answers: Google's (params) => body, Nominatim's (params) => array.
+	let googleAnswer = () => ( { status: 'ZERO_RESULTS', results: [] } );
+	let osmAnswer = () => [];
+	let searchModule;
+	let geocodes;
+	const KEY = 'AIzaTestGeocodingKey000000000000000000';
+	const NOON = Date.UTC( 2030, 2, 4, 12 );
+	const ROUTE = { formatted_address: 'W 12th Ave, Vancouver, BC, Canada', geometry: { location: { lat: 49.2606, lng: - 123.1144 } }, types: [ 'route' ] };
+	const HOUSE = { formatted_address: '453 W 12th Ave, Vancouver, BC V5Y 1V4, Canada', geometry: { location: { lat: 49.26105, lng: - 123.11389 } }, types: [ 'street_address' ], partial_match: false };
+	const OSM_STREET = { display_name: 'West 12th Avenue, Mount Pleasant, Vancouver, British Columbia, Canada', lat: '49.2606', lon: '-123.1144', type: 'secondary', addresstype: 'road', address: { road: 'West 12th Avenue', city: 'Vancouver' } };
+	const OSM_HOUSE = { display_name: '453, West 12th Avenue, Mount Pleasant, Vancouver, British Columbia, V5Y 1V4, Canada', lat: '49.26104', lon: '-123.11391', type: 'house', addresstype: 'place', address: { house_number: '453', road: 'West 12th Avenue', city: 'Vancouver' } };
+
+	before( async () => {
+
+		await loadWorker();
+		searchModule = await import( '../worker/drive/search.js' );
+		const { DriveLimits } = await import( '../worker/drive/limits.js' );
+		const db = new DatabaseSync( ':memory:' );
+		const sql = { exec: ( query, ...values ) => {
+
+			const rows = db.prepare( query ).all( ...values ).map( row => ( { ...row } ) );
+			return { toArray: () => rows, one: () => rows[ 0 ] };
+
+		} };
+		geocodes = new DriveLimits( { storage: { sql, transactionSync: run => run() } }, { TURNSTILE_SECRET: PASS_SECRET } );
+		stand = createServer( ( req, res ) => {
+
+			const url = new URL( req.url, 'http://stand' );
+			const params = Object.fromEntries( url.searchParams );
+			if ( url.pathname === '/geocode' ) {
+
+				google.push( params );
+				return send( res, 200, googleAnswer( params ) );
+
+			}
+
+			osm.push( params );
+			send( res, 200, osmAnswer( params ) );
+
+		} );
+		await new Promise( resolve => stand.listen( 0, '127.0.0.1', resolve ) );
+		standBase = `http://127.0.0.1:${ stand.address().port }`;
+
+	} );
+
+	after( () => stand?.close() );
+
+	// Cloudflare's cache for one run of searches: what was put in it, by key.
+	function newCache() {
+
+		const kept = new Map();
+		return {
+			kept,
+			match: async request => kept.has( request.url ) ? new Response( kept.get( request.url ).body, { headers: kept.get( request.url ).headers } ) : undefined,
+			put: async ( request, response ) => kept.set( request.url, { body: await response.text(), headers: Object.fromEntries( response.headers ) } ),
+		};
+
+	}
+
+	// A search as the Worker makes it: { status, json, text, maxAge, hit, cache }.
+	async function ask( q, { env = {}, cache = newCache(), now = NOON, slot = () => ( { wait: 0 } ), ip = '203.0.113.7', account } = {} ) {
+
+		const was = globalThis.caches;
+		globalThis.caches = { default: cache };
+		const waits = [];
+		try {
+
+			const res = await searchModule.search( {
+				env: { SEARCH_UPSTREAM: `${ standBase }/search`, ...env },
+				url: new URL( `https://worlddrive.app/api/search?q=${ encodeURIComponent( q ) }` ),
+				request: new Request( 'https://worlddrive.app/api/search', { headers: { 'CF-Connecting-IP': ip } } ),
+				account,
+				ctx: { waitUntil: promise => waits.push( promise ) },
+				limits: { searchSlot: slot, geocodeTurn: options => geocodes.geocodeTurn( options ) },
+				now,
+			} );
+			await Promise.all( waits );
+			const text = await res.text();
+			return { status: res.status, json: JSON.parse( text ), text, maxAge: Number( /max-age=(\d+)/.exec( res.headers.get( 'Cache-Control' ) ?? '' )?.[ 1 ] ), hit: res.headers.get( 'X-Search-Cache' ) === 'hit', cache };
+
+		} finally {
+
+			globalThis.caches = was;
+
+		}
+
+	}
+
+	const withGoogle = ( more = {} ) => ( { GOOGLE_GEOCODING_KEY: KEY, GEOCODING_UPSTREAM: `${ standBase }/geocode`, ...more } );
+
+	test( 'addresses: a house number, a street written short, a postcode and a town told apart; the street written out; the second question', () => {
+
+		const { hasHouseNumber, expandStreet, retryOf } = searchModule;
+		for ( const q of [ '453 w 12th ave, vancouver', '10 downing street', '221b baker street, london', '1600 pennsylvania ave nw, washington', 'hauptstraße 5, berlin', '12-14 rue de rivoli, paris' ] ) assert.ok( hasHouseNumber( q ), q );
+		for ( const q of [ 'furka pass', '10115 berlin', 'route 66', 'w 12th ave, vancouver', 'cn tower', '46.57, 8.42' ] ) assert.ok( ! hasHouseNumber( q ), q );
+		assert.equal( expandStreet( '453 w 12th ave' ), '453 west 12th avenue' );
+		assert.equal( expandStreet( '1600 pennsylvania ave. nw' ), '1600 pennsylvania avenue northwest' );
+		assert.equal( expandStreet( '12 st clair ave e' ), '12 st clair avenue east' );
+		assert.equal( expandStreet( '5 n park blvd' ), '5 north park boulevard' );
+		assert.equal( expandStreet( '8 kings hwy' ), '8 kings highway' );
+		for ( const [ short, long ] of [ [ 'rd', 'road' ], [ 'dr', 'drive' ], [ 'cres', 'crescent' ], [ 'pl', 'place' ], [ 'ct', 'court' ], [ 'ln', 'lane' ], [ 'pkwy', 'parkway' ], [ 'sq', 'square' ], [ 'terr', 'terrace' ], [ 'st', 'street' ] ] ) assert.equal( expandStreet( `9 oak ${ short }` ), `9 oak ${ long }` );
+		assert.deepEqual( retryOf( '453 w 12th ave, vancouver' ), { street: '453 west 12th avenue', city: 'vancouver' } );
+		// A state, province or country after the town: the whole query, so it still says which town.
+		assert.deepEqual( retryOf( '453 w 12th ave, vancouver, bc' ), { q: '453 west 12th avenue, vancouver, bc' } );
+		assert.deepEqual( retryOf( '123 main st, springfield, illinois' ), { q: '123 main street, springfield, illinois' } );
+		assert.deepEqual( retryOf( '453 w 12th ave' ), { q: '453 west 12th avenue' } );
+		assert.equal( retryOf( '10 downing street' ), null, 'nothing new to ask' );
+		// A number in a place's own name isn't a house number.
+		for ( const q of [ 'pier 39, san francisco', 'route 66, arizona', 'highway 1, big sur', 'studio 54, new york', 'area 51, nevada', 'terminal 5, heathrow' ] ) assert.ok( ! hasHouseNumber( q ), q );
+		for ( const q of [ 'kalverstraat 10, amsterdam', 'via roma 10, milano', 'pier 39, hauptstraße 5, berlin' ] ) assert.ok( hasHouseNumber( q ), q );
+		// A letter that is the street's name stays a letter (Washington's E Street; "Avenue E"); "St"
+		// before more of the name is Saint.
+		assert.equal( expandStreet( '100 e st nw' ), '100 e street northwest' );
+		assert.equal( expandStreet( '5 n st' ), '5 n street' );
+		assert.equal( expandStreet( '1 avenue e' ), '1 avenue e' );
+		assert.equal( expandStreet( '10 rue st denis' ), '10 rue st denis' );
+		assert.equal( expandStreet( '10 w main st' ), '10 west main street' );
+		assert.deepEqual( retryOf( '100 e st nw, washington' ), { street: '100 e street northwest', city: 'washington' } );
+
+	} );
+
+	test( 'with a key, Google answers an address: its street address first, credited to Google, cached a day, the key never in the answer', async () => {
+
+		google.length = 0;
+		osm.length = 0;
+		googleAnswer = () => ( { status: 'OK', results: [ ROUTE, HOUSE, { formatted_address: 'Nowhere', geometry: { location: { lat: 200, lng: 0 } }, types: [ 'route' ] } ] } );
+		const first = await ask( '453 W 12th Ave, Vancouver', { env: withGoogle() } );
+		assert.equal( first.status, 200 );
+		assert.deepEqual( first.json, {
+			results: [
+				{ name: '453 W 12th Ave, Vancouver, BC V5Y 1V4, Canada', lat: 49.26105, lon: - 123.11389, type: 'street_address', house: true },
+				{ name: 'W 12th Ave, Vancouver, BC, Canada', lat: 49.2606, lon: - 123.1144, type: 'route', house: false },
+			],
+			provider: 'google',
+			streetOnly: false,
+		} );
+		assert.equal( first.maxAge, 86400 );
+		assert.ok( ! first.text.includes( KEY ) );
+		assert.deepEqual( google, [ { address: '453 w 12th ave, vancouver', language: 'en', key: KEY } ] );
+		assert.deepEqual( osm, [], 'OpenStreetMap was asked too' );
+		// Kept by the tidied query and that Google is set up.
+		assert.deepEqual( [ ...first.cache.kept.keys() ], [ 'https://worlddrive.app/api/search?q=453%20w%2012th%20ave%2C%20vancouver&via=google' ] );
+		const again = await ask( '453  w 12TH ave, Vancouver', { env: withGoogle(), cache: first.cache } );
+		assert.ok( again.hit );
+		assert.equal( again.json.results[ 0 ].type, 'street_address' );
+		assert.equal( google.length, 1, 'a cached answer went to Google again' );
+
+	} );
+
+	test( 'Google refusing (REQUEST_DENIED and the rest) or not answering: OpenStreetMap answers, kept 10 minutes, logged once', async () => {
+
+		google.length = 0;
+		osm.length = 0;
+		googleAnswer = () => ( { status: 'REQUEST_DENIED', error_message: 'This API project is not authorized to use this API.', results: [] } );
+		osmAnswer = () => [ OSM_HOUSE ];
+		const warned = [];
+		const warn = console.warn;
+		console.warn = message => warned.push( message );
+		try {
+
+			const res = await ask( '453 W 12th Ave, Vancouver', { env: withGoogle() } );
+			assert.equal( res.json.provider, 'osm' );
+			assert.equal( res.json.results[ 0 ].house, true );
+			assert.equal( res.json.streetOnly, false );
+			assert.equal( res.maxAge, 600 );
+			assert.equal( ( await ask( '12 Main St, Vancouver', { env: withGoogle() } ) ).maxAge, 600 );
+			assert.equal( google.length, 2 );
+			assert.equal( warned.filter( m => /REQUEST_DENIED/.test( m ) ).length, 1, warned.join( '\n' ) );
+			assert.ok( ! warned.join( ' ' ).includes( KEY ) );
+			for ( const status of [ 'OVER_QUERY_LIMIT', 'INVALID_REQUEST', 'UNKNOWN_ERROR' ] ) {
+
+				googleAnswer = () => ( { status, results: [] } );
+				const refused = await ask( '7 Oak Rd, Leeds', { env: withGoogle() } );
+				assert.deepEqual( [ refused.json.provider, refused.maxAge ], [ 'osm', 600 ], status );
+
+			}
+
+			// No answer at all (nothing listening there).
+			const closed = createServer();
+			await new Promise( resolve => closed.listen( 0, '127.0.0.1', resolve ) );
+			const nobody = `http://127.0.0.1:${ closed.address().port }/geocode`;
+			await new Promise( resolve => closed.close( resolve ) );
+			const down = await ask( '7 Oak Rd, Leeds', { env: withGoogle( { GEOCODING_UPSTREAM: nobody } ) } );
+			assert.deepEqual( [ down.status, down.json.provider, down.maxAge ], [ 200, 'osm', 600 ] );
+
+		} finally {
+
+			console.warn = warn;
+
+		}
+
+	} );
+
+	test( 'Google finding nothing (ZERO_RESULTS): OpenStreetMap\'s answer, kept a day', async () => {
+
+		googleAnswer = () => ( { status: 'ZERO_RESULTS', results: [] } );
+		osmAnswer = () => [ OSM_HOUSE ];
+		const res = await ask( '453 W 12th Ave, Vancouver', { env: withGoogle() } );
+		assert.deepEqual( [ res.json.provider, res.maxAge ], [ 'osm', 86400 ] );
+
+	} );
+
+	test( 'GEOCODE_DAILY lookups a day for everyone, then OpenStreetMap (kept 10 minutes) until midnight UTC; a place\'s name goes to OpenStreetMap first', async () => {
+
+		google.length = 0;
+		osm.length = 0;
+		googleAnswer = () => ( { status: 'OK', results: [ HOUSE ] } );
+		osmAnswer = params => params.q === 'nowhere at all' ? [] : [ OSM_STREET ];
+		const day = Date.UTC( 2030, 3, 1, 9 );
+		const env = withGoogle( { GEOCODE_DAILY: '2' } );
+		assert.equal( ( await ask( '1 A St, Vancouver', { env, now: day } ) ).json.provider, 'google' );
+		// A place's name: OpenStreetMap first, and as it found something, Google isn't asked (nor counted).
+		const named = await ask( 'Vancouver', { env, now: day } );
+		assert.deepEqual( [ named.json.provider, named.maxAge ], [ 'osm', 86400 ] );
+		// Nothing there: Google is (and counted).
+		assert.equal( ( await ask( 'Nowhere at all', { env, now: day } ) ).json.provider, 'google' );
+		assert.equal( google.length, 2 );
+		const capped = await ask( '3 C St, Vancouver', { env, now: day + HOUR } );
+		assert.deepEqual( [ capped.json.provider, capped.maxAge ], [ 'osm', 600 ] );
+		assert.equal( google.length, 2, 'Google was asked past the day\'s cap' );
+		assert.deepEqual( await geocodes.geocodeTurn( { now: day + HOUR, daily: 2 } ), { ok: false, reason: 'daily', retryAfter: 14 * 60 * 60 } );
+		// The next day, Google again.
+		assert.equal( ( await ask( '3 C St, Vancouver', { env, now: day + DAY } ) ).json.provider, 'google' );
+		assert.equal( google.length, 3 );
+		// 0 keeps Google off; unset, 300.
+		assert.equal( ( await ask( '4 D St, Vancouver', { env: withGoogle( { GEOCODE_DAILY: '0' } ), now: day + 2 * DAY } ) ).json.provider, 'osm' );
+		assert.equal( google.length, 3 );
+		assert.equal( ( await ask( '4 D St, Vancouver', { env: withGoogle(), now: day + 2 * DAY } ) ).json.provider, 'google' );
+		assert.deepEqual( await geocodes.geocodeTurn( { now: day + 2 * DAY, daily: 300 } ), { ok: true, left: 298 } );
+
+	} );
+
+	test( 'GEOCODE_PER_VISITOR lookups a day for each visitor (an address, an IPv6 one by its /48, or a Build account), then OpenStreetMap for it alone (kept 10 minutes)', async () => {
+
+		google.length = 0;
+		googleAnswer = () => ( { status: 'OK', results: [ HOUSE ] } );
+		osmAnswer = () => [ OSM_STREET ];
+		const day = Date.UTC( 2030, 5, 1, 9 );
+		const env = withGoogle( { GEOCODE_PER_VISITOR: '2' } );
+		const from = ( q, more = {} ) => ask( q, { env, now: day, ...more } ).then( res => [ res.json.provider, res.maxAge ] );
+		assert.deepEqual( await from( '1 a b st, x', { ip: '198.51.100.1' } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '2 a b st, x', { ip: '198.51.100.1' } ), [ 'google', 86400 ] );
+		// A script looping over made-up addresses from one address: OpenStreetMap, briefly kept.
+		assert.deepEqual( await from( '3 a b st, x', { ip: '198.51.100.1' } ), [ 'osm', 600 ] );
+		assert.deepEqual( await from( '4 a b st, x', { ip: '198.51.100.1' } ), [ 'osm', 600 ] );
+		assert.equal( google.length, 2, 'Google was asked past a visitor\'s share' );
+		// Everyone else still gets Google; one IPv6 /48 is one visitor; a Build account is its own.
+		assert.deepEqual( await from( '5 a b st, x', { ip: '198.51.100.2' } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '6 a b st, x', { ip: '2001:db8:1:1::1' } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '7 a b st, x', { ip: '2001:db8:1:2::1' } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '8 a b st, x', { ip: '2001:db8:1:3::1' } ), [ 'osm', 600 ] );
+		assert.deepEqual( await from( '9 a b st, x', { ip: '198.51.100.1', account: { id: 42 } } ), [ 'google', 86400 ] );
+		assert.equal( google.length, 6 );
+		// A refused visitor isn't counted towards everyone's day, nor itself.
+		assert.deepEqual( await geocodes.geocodeTurn( { now: day, daily: 300, visitor: '198.51.100.1', perVisitor: 2 } ), { ok: false, reason: 'visitor', retryAfter: 15 * 60 * 60 } );
+		assert.deepEqual( await geocodes.geocodeTurn( { now: day, daily: 300 } ), { ok: true, left: 293 } );
+		// The next day, a fresh share.
+		assert.deepEqual( await from( '3 a b st, x', { ip: '198.51.100.1', now: day + DAY } ), [ 'google', 86400 ] );
+		// Unset, 30 each.
+		google.length = 0;
+		for ( let i = 0; i < 31; i ++ ) await ask( `${ i } c d st, x`, { env: withGoogle(), now: day + 2 * DAY, ip: '198.51.100.9' } );
+		assert.equal( google.length, 30 );
+
+	} );
+
+	test( 'no key (or one that isn\'t a key): OpenStreetMap alone, as before, kept a day', async () => {
+
+		google.length = 0;
+		osm.length = 0;
+		osmAnswer = () => [ OSM_HOUSE ];
+		for ( const env of [ {}, { GOOGLE_GEOCODING_KEY: '' }, { GOOGLE_GEOCODING_KEY: 'your key here' } ] ) {
+
+			const res = await ask( '453 W 12th Ave, Vancouver', { env } );
+			assert.deepEqual( [ res.json.provider, res.maxAge, res.json.results[ 0 ].house ], [ 'osm', 86400, true ] );
+			assert.deepEqual( [ ...res.cache.kept.keys() ], [ 'https://worlddrive.app/api/search?q=453%20w%2012th%20ave%2C%20vancouver&via=osm' ] );
+
+		}
+
+		assert.equal( google.length, 0 );
+		assert.equal( osm.length, 3 );
+
+	} );
+
+	test( 'OpenStreetMap finding only the street for a house number is asked once more, the street written out (structured, with a town); the house first, else "street only"', async () => {
+
+		osm.length = 0;
+		osmAnswer = params => params.street ? [ OSM_HOUSE ] : [ OSM_STREET ];
+		const found = await ask( '453 W 12th Ave, Vancouver' );
+		assert.deepEqual( osm.map( params => params.q ?? `${ params.street } | ${ params.city }` ), [ '453 w 12th ave, vancouver', '453 west 12th avenue | vancouver' ] );
+		assert.equal( osm[ 1 ].addressdetails, '1' );
+		assert.deepEqual( found.json.results.map( r => [ r.name, r.house ] ), [ [ OSM_HOUSE.display_name, true ], [ OSM_STREET.display_name, false ] ] );
+		assert.equal( found.json.streetOnly, false );
+
+		// No town: the whole query, written out.
+		osm.length = 0;
+		osmAnswer = params => params.q === '453 west 12th avenue' ? [ OSM_HOUSE ] : [ OSM_STREET ];
+		assert.equal( ( await ask( '453 W 12th Ave' ) ).json.results[ 0 ].house, true );
+		assert.deepEqual( osm.map( params => params.q ), [ '453 w 12th ave', '453 west 12th avenue' ] );
+
+		// Still only the street: it says so.
+		osm.length = 0;
+		osmAnswer = () => [ OSM_STREET ];
+		const street = await ask( '453 W 12th Ave, Vancouver' );
+		assert.deepEqual( [ street.json.results.length, street.json.streetOnly ], [ 1, true ] );
+		assert.equal( osm.length, 2 );
+
+		// A house the first time, or no house number: asked once.
+		osm.length = 0;
+		osmAnswer = () => [ OSM_HOUSE ];
+		await ask( '453 W 12th Ave, Vancouver' );
+		osmAnswer = () => [ OSM_STREET ];
+		await ask( 'W 12th Ave, Vancouver' );
+		assert.equal( osm.length, 2 );
+
+		// The queue full for the second question: the first answer stands; a busy first is a 429.
+		osm.length = 0;
+		let turns = 0;
+		const busySecond = () => ++ turns === 1 ? { wait: 0 } : { busy: true, retryAfter: 2 };
+		const first = await ask( '453 W 12th Ave, Vancouver', { slot: busySecond } );
+		assert.deepEqual( [ first.json.streetOnly, osm.length ], [ true, 1 ] );
+		await assert.rejects( ask( '9 Oak Rd, Leeds', { slot: () => ( { busy: true, retryAfter: 2 } ) } ), err => err.status === 429 );
 
 	} );
 
@@ -5411,6 +5994,312 @@ function fairGhost( { world, route }, ms, passes, { inside = 0.95, alter = null 
 
 }
 
+describe( 'World Drive challenges: hoop runs (the Moon\'s, since 2026-11-26)', () => {
+
+	const place = name => MOON_PLACES.find( p => p.name === name );
+	// The Moon's course mode flat out (m/s).
+	const MOON_TOP = COURSE.boost / 3.6;
+	const random = ( fill = 7 ) => randomFrom( new Uint8Array( 32 ).fill( fill ) );
+	// Passes for a hoop run flown at `speed` m/s along each leg (the crow's way), each hoop hit, and
+	// with those in `missed` missed (its penalty on the clock as it's missed): { ms, passes }.
+	const flown = ( challenge, speed, missed = [] ) => {
+
+		const { world, route } = challenge;
+		let from = [ route.start.lat, route.start.lon ];
+		let fromRadius = START_SLACK;
+		let at = 0;
+		const passes = route.points.map( ( point, index ) => {
+
+			if ( missed.includes( index ) ) {
+
+				at += HOOP_MISS;
+				return [ index, at, 1 ];
+
+			}
+
+			at += Math.ceil( legMinimum( world, from, fromRadius, point, route.radius, speed ) );
+			from = point;
+			fromRadius = route.radius;
+			return [ index, at ];
+
+		} );
+		return { ms: at, passes };
+
+	};
+
+	test( 'the Moon\'s, Mars\'s, Vesta\'s and Ceres\'s challenges are all hoop runs, the Earth\'s driven; an owner\'s hoop run only on those', () => {
+
+		assert.deepEqual( HOOP_WORLDS, [ 'moon', 'mars', 'vesta', 'ceres' ] );
+		assert.ok( KINDS.includes( 'hoops' ) );
+		for ( const period of PERIODS ) for ( const u of [ 0, 0.3, 0.6, 0.99 ] ) {
+
+			for ( const world of HOOP_WORLDS ) assert.equal( kindFor( period, u, world ), 'hoops' );
+			assert.notEqual( kindFor( period, u, 'earth' ), 'hoops' );
+
+		}
+
+		assert.throws( () => makeRoute( { kind: 'hoops', size: 'week', world: 'earth', place: { name: 'Arc', lat: 48.87, lon: 2.29 } }, random() ) );
+
+	} );
+
+	test( 'each place\'s style from what it is, and a course laid out in it: hoops over the ground, trick hoops high, orbs off the line, the same from the same numbers', () => {
+
+		assert.equal( hoopStyle( place( 'Copernicus crater' ) ), 'crater' );
+		assert.equal( hoopStyle( place( 'Tranquility Base' ) ), 'landing' );
+		assert.equal( hoopStyle( place( 'Hadley Rille' ) ), 'valley' );
+		assert.equal( hoopStyle( place( 'Mons Huygens' ) ), 'mountain' );
+		assert.equal( hoopStyle( place( 'Mare Imbrium' ) ), 'sea' );
+		assert.equal( hoopStyle( place( 'South Pole-Aitken basin' ) ), 'basin' );
+		assert.equal( hoopStyle( { name: 'Dropped pin' } ), 'crater' );
+		// Every featured Moon place has a style, and every style comes up among them.
+		assert.deepEqual( [ ...new Set( MOON_PLACES.map( hoopStyle ) ) ].sort(), Object.keys( HOOP_STYLES ).sort() );
+		for ( const size of PERIODS ) for ( const name of [ 'Copernicus crater', 'Tranquility Base', 'Hadley Rille', 'Mons Huygens', 'Mare Imbrium', 'South pole' ] ) {
+
+			const shape = SHAPES.moon[ size ].hoops;
+			const route = makeRoute( { kind: 'hoops', size, world: 'moon', place: place( name ) }, random() );
+			const style = HOOP_STYLES[ route.style ];
+			assert.equal( route.style, hoopStyle( place( name ) ) );
+			assert.equal( route.points.length, shape.hoops );
+			assert.equal( route.radius, shape.radius );
+			assert.equal( route.orbs.length, shape.orbs );
+			assert.equal( route.tricks.length, shape.tricks );
+			assert.deepEqual( [ route.start.lat, route.start.lon ], [ place( name ).lat, place( name ).lon ] );
+			for ( const [ i, [ , , up ] ] of route.points.entries() ) {
+
+				assert.ok( Number.isInteger( up ) && up >= 1 && up <= Math.max( style.up[ 1 ], TRICK_UP ), `${ name } hoop ${ i } ${ up } m up` );
+				if ( route.tricks.includes( i ) ) assert.ok( up >= TRICK_UP );
+
+			}
+
+			// Never the first hoop or the finish a trick hoop; all different.
+			assert.ok( route.tricks.every( i => i > 0 && i < shape.hoops - 1 ) && new Set( route.tricks ).size === route.tricks.length );
+			// Each leg about its spacing (the style's share of the shape's).
+			let [ lat, lon ] = [ route.start.lat, route.start.lon ];
+			for ( const [ toLat, toLon ] of route.points ) {
+
+				const leg = metresOn( 'moon', lat, lon, toLat, toLon );
+				assert.ok( leg >= shape.spacing[ 0 ] * style.spacing - 1 && leg <= shape.spacing[ 1 ] * style.spacing + 1, `${ name } leg ${ leg }` );
+				[ lat, lon ] = [ toLat, toLon ];
+
+			}
+
+			assert.deepEqual( makeRoute( { kind: 'hoops', size, world: 'moon', place: place( name ) }, random() ), route );
+
+		}
+
+		// A landing site's loops back round near its start.
+		const loop = makeRoute( { kind: 'hoops', size: 'week', world: 'moon', place: place( 'Tranquility Base' ) }, random() );
+		const [ endLat, endLon ] = loop.points.at( - 1 );
+		assert.ok( metresOn( 'moon', loop.start.lat, loop.start.lon, endLat, endLon ) < 2500 );
+		const challenge = { world: 'moon', kind: 'hoops', route: loop };
+		assert.match( describeChallenge( challenge ), /^18 hoops · \d+\.\d km · 4 boost orbs · 2 trick hoops$/ );
+
+	} );
+
+	test( 'a month\'s alone on the worlds of hoop runs by default (HOOP_PERIODS), the Earth\'s week and month as before: six live, a week fixed on the Moon before no longer listed', async () => {
+
+		assert.deepEqual( hoopKinds( {} ), [ 'month' ] );
+		assert.deepEqual( hoopKinds( { HOOP_PERIODS: 'week, Month' } ), [ 'week', 'month' ] );
+		assert.deepEqual( kindsOn( {}, 'earth' ), [ 'week', 'month' ] );
+		for ( const world of HOOP_WORLDS ) assert.deepEqual( kindsOn( {}, world ), [ 'month' ] );
+		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week,month' }, 'earth' ), [ 'day', 'week', 'month' ] );
+		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week,month' }, 'moon' ), [ 'month' ] );
+		// With no month live at all, a world of hoop runs takes the longest that is.
+		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week' }, 'mars' ), [ 'week' ] );
+		const d1 = sqliteD1();
+		// A day nothing else asks for (this process keeps the live ones it fixed a minute).
+		const now = Date.UTC( 2028, 0, 12, 12 );
+		const week = periodOf( 'week', now );
+		d1.db.prepare( 'INSERT INTO challenges ( period, world, kind, place, region, route, source, starts_at, ends_at, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ? )' )
+			.run( week.key, 'moon', 'landmark', 'Grimaldi', '', JSON.stringify( { start: { lat: 0, lon: 0 }, points: [ [ 0.1, 0 ] ], radius: 60 } ), 'rotation', week.starts, week.ends, now - DAY );
+		const env = { DB: d1.DB, TURNSTILE_SECRET: PASS_SECRET, ASSETS: heightsAssets() };
+		let rows = [];
+		for ( let ask = 0; ask < 4 && rows.length < 6; ask ++ ) rows = await liveChallenges( { env, now, ctx: { waitUntil: work => d1.pending.push( work ) } } );
+		await Promise.all( d1.pending );
+		assert.deepEqual( rows.map( row => `${ row.world } ${ row.period.split( ':' )[ 0 ] } ${ row.kind === 'hoops' ? 'hoops' : 'driven' }` ), [ 'earth week driven', 'earth month driven', 'moon month hoops', 'mars month hoops', 'vesta month hoops', 'ceres month hoops' ] );
+		// The Moon's week is still in D1 (its board kept), only no longer live.
+		assert.equal( d1.db.prepare( 'SELECT COUNT(*) AS n FROM challenges WHERE world = ? AND period = ?' ).get( 'moon', week.key ).n, 1 );
+
+	} );
+
+	test( 'each world its own: Mars\'s hoops close and low, turning sharper, at a slower pace; Vesta\'s far apart, fewer and bigger, at the fastest; Ceres\'s heights jumping; their places\' styles', () => {
+
+		const places = { moon: MOON_PLACES, mars: MARS_PLACES, vesta: VESTA_PLACES, ceres: CERES_PLACES };
+		const find = ( world, name ) => places[ world ].find( p => p.name === name );
+		assert.equal( hoopStyle( find( 'mars', 'Olympus Mons' ) ), 'mountain' );
+		assert.equal( hoopStyle( find( 'mars', 'Valles Marineris' ) ), 'valley' );
+		assert.equal( hoopStyle( find( 'mars', 'Jezero crater' ) ), 'landing' );
+		assert.equal( hoopStyle( find( 'mars', 'Utopia Planitia' ) ), 'sea' );
+		assert.equal( hoopStyle( find( 'mars', 'Hellas Planitia' ) ), 'basin' );
+		assert.equal( hoopStyle( find( 'vesta', 'Rheasilvia' ) ), 'basin' );
+		assert.equal( hoopStyle( find( 'vesta', 'Divalia Fossae' ) ), 'valley' );
+		assert.equal( hoopStyle( find( 'ceres', 'Ahuna Mons' ) ), 'mountain' );
+		assert.equal( hoopStyle( find( 'ceres', 'Occator' ) ), 'crater' );
+		// Their paces: Mars slower than the Moon, Vesta faster; each checked against its own.
+		assert.ok( COURSES.mars.boost < COURSES.moon.boost && COURSES.vesta.boost > COURSES.moon.boost );
+		// (Times HOOP_HEADROOM: the plane's dives and dashes go past the boost's top, plane-flight.js.)
+		for ( const world of HOOP_WORLDS ) assert.equal( fastestFor( 'hoops', world ), COURSES[ world ].boost / 3.6 * HOOP_HEADROOM );
+		assert.equal( COURSE_FASTEST, COURSES.vesta.boost / 3.6 * HOOP_HEADROOM );
+		const legs = route => {
+
+			let [ lat, lon ] = [ route.start.lat, route.start.lon ];
+			return route.points.map( ( [ toLat, toLon ] ) => {
+
+				const leg = metresOn( route.world, lat, lon, toLat, toLon );
+				[ lat, lon ] = [ toLat, toLon ];
+				return leg;
+
+			} );
+
+		};
+		const mean = list => list.reduce( ( a, b ) => a + b, 0 ) / list.length;
+		const lay = ( world, name ) => ( { ...makeRoute( { kind: 'hoops', size: 'week', world, place: find( world, name ) }, random() ), world } );
+		const mars = lay( 'mars', 'Gusev crater' );
+		const vesta = lay( 'vesta', 'Marcia' );
+		const ceres = lay( 'ceres', 'Kerwan' );
+		const moon = lay( 'moon', 'Copernicus crater' );
+		assert.equal( mars.points.length, SHAPES.mars.week.hoops.hoops );
+		assert.equal( vesta.points.length, SHAPES.vesta.week.hoops.hoops );
+		assert.ok( vesta.points.length < moon.points.length );
+		assert.ok( mean( legs( mars ) ) < mean( legs( moon ) ) && mean( legs( vesta ) ) > 2 * mean( legs( moon ) ) );
+		assert.equal( vesta.radius, 24 );
+		assert.ok( mean( mars.points.map( p => p[ 2 ] ) ) < mean( moon.points.map( p => p[ 2 ] ) ) );
+		// Ceres's in its range, from near the ground to high up.
+		const ups = ceres.points.filter( ( _, i ) => ! ceres.tricks.includes( i ) ).map( p => p[ 2 ] );
+		assert.ok( ups.every( up => up >= HOOP_FEEL.ceres.upRange[ 0 ] && up <= HOOP_FEEL.ceres.upRange[ 1 ] ) );
+		assert.ok( Math.max( ...ups ) - Math.min( ...ups ) > 60, JSON.stringify( ups ) );
+		// A missed hoop's reach: more than any of a world's legs.
+		for ( const world of HOOP_WORLDS ) for ( const size of PERIODS ) assert.ok( hoopNear( world ) > SHAPES[ world ][ size ].hoops.spacing[ 1 ] * Math.max( ...Object.values( HOOP_STYLES ).map( style => style.spacing ) ) );
+		assert.equal( hoopNear( 'moon' ), HOOP_NEAR );
+		// A Vesta run at its boost's top taken, the same at Mars's (slower) not quicker than Mars allows.
+		const at = ( challenge, speed ) => {
+
+			let from = [ challenge.route.start.lat, challenge.route.start.lon ];
+			let fromRadius = START_SLACK;
+			let t = 0;
+			const passes = challenge.route.points.map( ( point, index ) => {
+
+				t += Math.ceil( legMinimum( challenge.world, from, fromRadius, point, challenge.route.radius, speed ) );
+				from = point;
+				fromRadius = challenge.route.radius;
+				return [ index, t ];
+
+			} );
+			return { ms: t, passes };
+
+		};
+		const onVesta = { world: 'vesta', kind: 'hoops', route: vesta };
+		const fast = at( onVesta, COURSES.vesta.boost / 3.6 );
+		assert.ok( checkPasses( onVesta, fast.ms, fast.passes ) );
+		const onMars = { world: 'mars', kind: 'hoops', route: mars };
+		const tooFast = at( onMars, COURSES.vesta.boost / 3.6 );
+		assert.equal( checkPasses( onMars, tooFast.ms, tooFast.passes ), false );
+		const fair = at( onMars, COURSES.mars.boost / 3.6 );
+		assert.ok( checkPasses( onMars, fair.ms, fair.passes ) );
+
+	} );
+
+	test( 'a hoop run\'s time: checked against the course\'s top speed, a missed hoop taking HOOP_MISS and constraining nothing, the finish never missed', () => {
+
+		assert.ok( COURSE.boost / 3.6 > FASTEST );
+		assert.equal( fastestFor( 'hoops', 'moon' ), COURSE.boost / 3.6 * HOOP_HEADROOM );
+		assert.equal( fastestFor( 'hoops' ), COURSE_FASTEST );
+		assert.equal( fastestFor( 'sprint' ), FASTEST );
+		const route = makeRoute( { kind: 'hoops', size: 'week', world: 'moon', place: place( 'Copernicus crater' ) }, random() );
+		const challenge = { world: 'moon', kind: 'hoops', route };
+		// At the cruise, and at the boost's top flat out: taken; quicker than that, not.
+		for ( const speed of [ COURSE.cruise / 3.6, MOON_TOP ] ) {
+
+			const { ms, passes } = flown( challenge, speed );
+			assert.ok( checkPasses( challenge, ms, passes ), `${ speed } m/s` );
+
+		}
+
+		// (Past even the dives' and dashes' HOOP_HEADROOM.)
+		const quick = flown( challenge, MOON_TOP * HOOP_HEADROOM * 1.3 );
+		assert.equal( checkPasses( challenge, quick.ms, quick.passes ), false );
+		// The same passes as a sprint (the ground's FASTEST): too quick.
+		const cruise = flown( challenge, COURSE.cruise / 3.6 );
+		assert.equal( checkPasses( { ...challenge, kind: 'sprint' }, cruise.ms, cruise.passes ), false );
+		// Missed hoops: with their penalty, taken; the next leg's from the last hoop hit (flown at the top
+		// speed straight past one, quicker than the crow's way to it and on).
+		const missed = flown( challenge, MOON_TOP, [ 3, 4, 9 ] );
+		assert.ok( checkPasses( challenge, missed.ms, missed.passes ) );
+		assert.equal( leastTime( challenge, missed.passes ) >= 3 * HOOP_MISS, true );
+		// A miss without its penalty, a miss marked other than 1, a miss of the finish, or a sprint's
+		// "miss": not.
+		const cheap = structuredClone( missed );
+		cheap.passes[ 3 ][ 1 ] = cheap.passes[ 2 ][ 1 ] + HOOP_MISS - 500;
+		assert.equal( checkPasses( challenge, cheap.ms, cheap.passes ), false );
+		const marked = structuredClone( missed );
+		marked.passes[ 3 ][ 2 ] = 2;
+		assert.equal( checkPasses( challenge, marked.ms, marked.passes ), false );
+		const finish = flown( challenge, MOON_TOP, [ route.points.length - 1 ] );
+		assert.equal( checkPasses( challenge, finish.ms, finish.passes ), false );
+		const sprint = makeRoute( { kind: 'sprint', size: 'week', world: 'moon', place: place( 'Copernicus crater' ) }, random() );
+		const run = fairRun( { world: 'moon', kind: 'sprint', route: sprint } );
+		run.passes[ 2 ] = [ 2, run.passes[ 2 ][ 1 ], 1 ];
+		assert.equal( checkPasses( { world: 'moon', kind: 'sprint', route: sprint }, run.ms, run.passes ), false );
+
+	} );
+
+	test( 'a hoop run\'s time posted: taken with a Moon visit, its ghost checked at the course\'s speed (missed hoops not looked for in it), its least time counting each miss', async () => {
+
+		const d1 = sqliteD1();
+		const { db } = d1;
+		const starts = Date.UTC( 2026, 10, 16 );
+		const now = starts + DAY;
+		const route = makeRoute( { kind: 'hoops', size: 'week', world: 'moon', place: place( 'Copernicus crater' ) }, random() );
+		const { lastInsertRowid: id } = db.prepare( 'INSERT INTO challenges ( period, world, kind, place, region, route, source, starts_at, ends_at, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ? )' )
+			.run( 'week:2026-11-16', 'moon', 'hoops', 'Copernicus crater', '', JSON.stringify( route ), 'rotation', starts, starts + 7 * DAY, starts );
+		const challenge = { world: 'moon', kind: 'hoops', route };
+		const had = globalThis.caches;
+		globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+		try {
+
+			const post = async ( name, runId, { ms, passes }, ghost = undefined ) => {
+
+				const { id: player, secret } = sqlitePlayer( d1, name );
+				const visit = await makeVisit( { TURNSTILE_SECRET: PASS_SECRET }, now - HOUR, 'moon' );
+				return postOver( d1, { id: player, secret, visit, challenge: Number( id ), run: runId, ms, passes, vehicle: 'go-kart', ...( ghost === undefined ? {} : { ghost } ) }, now );
+
+			};
+			// Flown at 200 m/s, quicker than any car goes: taken.
+			const run = flown( challenge, 200 );
+			const taken = await post( 'Ann', 'a'.repeat( 16 ), run );
+			assert.equal( taken.status, 200 );
+			// With two hoops missed (the ghost flying past them well off their rings): taken too.
+			const missed = flown( challenge, 200, [ 5, 6 ] );
+			const off = fairGhost( challenge, missed.ms, missed.passes.filter( pass => ! pass[ 2 ] ) );
+			assert.equal( ( await post( 'Bea', 'b'.repeat( 16 ), missed, off ) ).status, 200 );
+			// A ghost flying faster than the course goes: turned away.
+			const fast = flown( challenge, MOON_TOP );
+			const cheat = fairGhost( challenge, fast.ms, fast.passes, { alter: ghost => {
+
+				ghost.east[ 5 ] += 100000;
+
+			} } );
+			await assert.rejects( post( 'Cat', 'c'.repeat( 16 ), fast, cheat ), err => err.status === 400 );
+			// Every hoop but the finish "missed", the ghost flying straight to the finish (as near its start
+			// on a loop): its passes are possible, but it never came near the hoops it says it missed.
+			const skipping = flown( challenge, 150, route.points.slice( 0, - 1 ).map( ( _, i ) => i ) );
+			assert.ok( checkPasses( challenge, skipping.ms, skipping.passes ) );
+			const straight = fairGhost( challenge, skipping.ms, skipping.passes.filter( pass => ! pass[ 2 ] ) );
+			await assert.rejects( post( 'Dan', 'd'.repeat( 16 ), skipping, straight ), err => err.status === 400 && err.extra.fault === 'pass' );
+			assert.deepEqual( db.prepare( 'SELECT player_id FROM challenge_times ORDER BY ms' ).all().map( r => r.player_id ), [ 'AnnPlayer0000000', 'BeaPlayer0000000' ] );
+			assert.ok( HOOP_NEAR > SHAPES.moon.month.hoops.spacing[ 1 ] * Math.max( ...Object.values( HOOP_STYLES ).map( style => style.spacing ) ) );
+
+		} finally {
+
+			await Promise.all( d1.pending );
+			globalThis.caches = had;
+
+		}
+
+	} );
+
+} );
+
 describe( 'World Drive challenges: the rules', () => {
 
 	test( 'the fastest the game goes is worked out from its own numbers: the fastest ride, boosted', () => {
@@ -5640,8 +6529,9 @@ describe( 'World Drive challenges: the rules', () => {
 			const ids = picks.map( p => p.place.id );
 			for ( let i = 1; i < ids.length; i ++ ) assert.notEqual( ids[ i ], ids[ i - 1 ], `${ world } twice in a row` );
 			assert.ok( new Set( ids.slice( 0, 30 ) ).size >= ( world === 'earth' ? 14 : 20 ), `${ new Set( ids ).size } places` );
-			// Every kind comes up.
-			assert.deepEqual( [ ...new Set( picks.map( p => p.kind ) ) ].sort(), [ ...KINDS ].sort() );
+			// Every kind comes up: on a world of hoop runs (the Moon's, since 2026-11-26) only those, and
+			// elsewhere every other kind.
+			assert.deepEqual( [ ...new Set( picks.map( p => p.kind ) ) ].sort(), HOOP_WORLDS.includes( world ) ? [ 'hoops' ] : KINDS.filter( kind => kind !== 'hoops' ).sort() );
 
 		}
 
@@ -5891,7 +6781,7 @@ describe( 'World Drive challenges: the rules', () => {
 			} };
 			// A day no other test asks for the fifteen on (this process keeps the fifteen it has fixed a minute).
 			const now = Date.UTC( 2027, 2, 10, 12 );
-			const env = { DB, TURNSTILE_SECRET: PASS_SECRET, CHALLENGE_PERIODS: 'day,week,month' };
+			const env = { DB, TURNSTILE_SECRET: PASS_SECRET, CHALLENGE_PERIODS: 'day,week,month', HOOP_PERIODS: 'day,week,month' };
 			const ask = async ( handler, path ) => {
 
 				const request = new Request( `https://worlddrive.app${ path }`, { headers: { 'CF-Connecting-IP': '198.51.100.70' } } );
@@ -7354,6 +8244,9 @@ describe( 'World Drive challenges', () => {
 				// The dailies too (gone by default since 2026-11-22: liveKinds), as these tests were written
 				// with them, and they test the most periods at once.
 				CHALLENGE_PERIODS: 'day,week,month',
+				// Every period on the worlds of hoop runs too (a month's alone by default since 2026-11-27:
+				// hoopKinds), as these tests were written with them on every world.
+				HOOP_PERIODS: 'day,week,month',
 			},
 			// The towns busy places are named by, and the Moon's, Mars's, Vesta's and Ceres's heights their
 			// routes are checked on, as the site has them.
@@ -7441,7 +8334,7 @@ describe( 'World Drive challenges', () => {
 	test( 'the migration: the challenges\' tables, keyed as their asks read them, with nothing of an address', () => {
 
 		const columns = table => server.d1( `PRAGMA table_info( ${ table } )` ).map( c => c.name );
-		assert.deepEqual( columns( 'challenges' ), [ 'id', 'period', 'world', 'kind', 'place', 'region', 'route', 'source', 'starts_at', 'ends_at', 'drivers', 'created_at', 'replaced_at', 'final_at', 'ghost_bytes' ] );
+		assert.deepEqual( columns( 'challenges' ), [ 'id', 'period', 'world', 'kind', 'place', 'region', 'route', 'source', 'starts_at', 'ends_at', 'drivers', 'created_at', 'replaced_at', 'final_at', 'ghost_bytes', 'handling' ] );
 		assert.deepEqual( columns( 'challenge_picks' ), [ 'period', 'world', 'kind', 'place', 'region', 'lat', 'lon', 'heading', 'created_at' ] );
 		assert.deepEqual( columns( 'challenge_places' ), [ 'world', 'cell_row', 'cell_column', 'name', 'region', 'lat', 'lon', 'created_at' ] );
 		assert.ok( columns( 'players' ).includes( 'last_time_at' ) );
@@ -7511,7 +8404,7 @@ describe( 'World Drive challenges', () => {
 			const period = parsePeriod( c.key );
 			assert.equal( c.startsAt, period.starts );
 			assert.equal( c.endsAt, period.ends );
-			assert.equal( c.route.points.length, { sprint: SHAPES[ c.world ][ c.period ].sprint.gates, collect: SHAPES[ c.world ][ c.period ].collect.items, landmark: 1 }[ c.kind ] );
+			assert.equal( c.route.points.length, { sprint: SHAPES[ c.world ][ c.period ].sprint.gates, collect: SHAPES[ c.world ][ c.period ].collect.items, landmark: 1, hoops: SHAPES[ c.world ][ c.period ].hoops?.hoops }[ c.kind ] );
 			assert.deepEqual( [ c.total, c.top, c.me ], [ 0, [], null ] );
 			// As this process, another instance with the same secret, works it out: the place, the kind and
 			// the route, the Moon's and Mars's checked on their heights too (each from its own file).
@@ -7521,8 +8414,10 @@ describe( 'World Drive challenges', () => {
 			assert.equal( pick.kind, c.kind );
 			const made = await challengeFor( env, period, c.world, pick, CHALLENGE_DAY );
 			assert.deepEqual( JSON.parse( made.route ), c.route );
-			if ( c.world === 'moon' ) assert.equal( movableFaults( c.route ), 0, c.place );
-			if ( c.world === 'mars' ) assert.equal( movableFaults( c.route, 'mars' ), 0, c.place );
+			// (A hoop run's hoops are flown over, and one on a slope is lifted clear of it by the page:
+			// on the roughest ground, a rim or a pole, the fewest steep of the tries may be one or two.)
+			if ( c.world === 'moon' ) assert.ok( movableFaults( c.route ) <= ( c.kind === 'hoops' ? 2 : 0 ), c.place );
+			if ( c.world === 'mars' ) assert.ok( movableFaults( c.route, 'mars' ) <= ( c.kind === 'hoops' ? 2 : 0 ), c.place );
 
 		}
 
@@ -7897,7 +8792,7 @@ describe( 'World Drive challenges', () => {
 		assert.equal( tag( res.text, 'property', 'og:title' ), plain );
 		assert.notEqual( res.headers.get( 'Cache-Control' ), 'no-store' );
 		const config = JSON.parse( readFileSync( new URL( '../wrangler.drive.jsonc', import.meta.url ), 'utf8' ).replace( /^\s*\/\/.*$/gm, '' ) );
-		assert.deepEqual( config.assets.run_worker_first, [ '/api/*', LINK_PATH, '/ads.txt' ] );
+		assert.deepEqual( config.assets.run_worker_first, [ '/api/*', '/build/api/*', '/build/app/api/*', '/mcp', '/oauth/*', '/.well-known/oauth-*', LINK_PATH, '/ads.txt' ] );
 		assert.equal( LINK_PATH, '/c' );
 
 	} );

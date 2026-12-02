@@ -3,7 +3,7 @@ import { Box3, DoubleSide, Group, Mesh, MeshBasicMaterial, Plane, PlaneGeometry,
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { compareMethods, comparisonText, pitFrame, pitToEnu, planExcavation, sideLabel } from './excavation-design.js';
+import { compareMethods, comparisonText, pitFrame, pitToEnu, planExcavation, sideCompass, sideLabel } from './excavation-design.js';
 import {
 	comparisonRows,
 	conflictsText,
@@ -675,7 +675,7 @@ export function setUpSection( { scene, camera, renderer, canvas, controls, model
 		const { entry } = view;
 		const design = planExcavation( entry.params );
 		const { geom } = design;
-		const { range, left, right, far } = cutSides( geom, view.along );
+		const { range, left, right, far, near, middle } = cutSides( geom, view.along );
 		view.at = Math.min( range[ 1 ], Math.max( range[ 0 ], view.at ) );
 		const rim = rimOf( entry ) ?? entry.state.up;
 		const groundAt = groundReader( entry, view.along, view.at, rim );
@@ -708,10 +708,14 @@ export function setUpSection( { scene, camera, renderer, canvas, controls, model
 		const { top } = design.quantities;
 		card.querySelector( '.title' ).textContent = `Section ${ view.along ? 'along' : 'across' } · ${ entry.state.name }, top ${ top.width.toFixed( 1 ) } × ${ top.length.toFixed( 1 ) } m, ${ geom.depth.toFixed( 1 ) } m deep`;
 		const heading = entry.state.heading;
-		// The cut moves toward the far side (front or right) as `at` grows, the near side as it falls.
-		const toward = view.at > 0 ? far : cutSides( geom, view.along ).near;
-		const where = Math.abs( view.at ) < 0.05 ? 'Cut through the middle.' : `Cut ${ Math.abs( view.at ).toFixed( 1 ) } m from the middle, toward ${ sideLabel( heading, toward.n ) }.`;
-		card.querySelector( '.where' ).textContent = `Looking toward ${ sideLabel( heading, far.n ) }: ${ sideLabel( heading, left.n ) } (${ sideMethodText( left ) }) on the left, ${ sideLabel( heading, right.n ) } (${ sideMethodText( right ) }) on the right. ${ where }`;
+		// A polygon's sides (the box round it) by their compass points alone: they have no numbers.
+		const name = n => geom.polygon ? sideCompass( heading, n ) : sideLabel( heading, n );
+		// From the middle (a polygon's box's), a cut across moves toward the front as `at` grows, and
+		// a cut along toward the right: the far side across, the near side along.
+		const off = view.at - middle;
+		const toward = ( off > 0 ) !== view.along ? far : near;
+		const where = Math.abs( off ) < 0.05 ? 'Cut through the middle.' : `Cut ${ Math.abs( off ).toFixed( 1 ) } m from the middle, toward ${ name( toward.n ) }.`;
+		card.querySelector( '.where' ).textContent = `Looking toward ${ name( far.n ) }: ${ name( left.n ) } (${ sideMethodText( left ) }) on the left, ${ name( right.n ) } (${ sideMethodText( right ) }) on the right. ${ where }`;
 		for ( const button of card.querySelectorAll( '[data-cut]' ) ) button.setAttribute( 'aria-pressed', String( ( button.dataset.cut === 'along' ) === view.along ) );
 		const slider = card.querySelector( '.at input' );
 		slider.min = range[ 0 ].toFixed( 2 );
@@ -983,6 +987,8 @@ export function setUpSection( { scene, camera, renderer, canvas, controls, model
 		const look = toCamera.clone().negate();
 		const heading = Math.atan2( - look.x, look.z ) / DEG;
 		const pitch = - PITCH;
+		// The cut-away is seen in 3D: out of plan view first (plan-view.js), back to the view it left.
+		controls.plan?.exit( 'Back to 3D for the section' );
 		// Where the view was before it was first moved, to go back to.
 		if ( ! view.framed ) view.pose = savePose();
 		if ( controls.mode === 'walk' ) controls.setMode( 'fly' );
@@ -1003,7 +1009,8 @@ export function setUpSection( { scene, camera, renderer, canvas, controls, model
 
 	function restorePose( pose ) {
 
-		if ( ! controls.enabled ) return;
+		// Gone into plan view since: it stays there.
+		if ( ! controls.enabled || controls.plan ) return;
 		if ( controls.mode !== pose.mode ) controls.setMode( pose.mode );
 		camera.position.copy( pose.position );
 		controls.yaw = pose.yaw;

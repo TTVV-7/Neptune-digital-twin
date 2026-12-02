@@ -126,6 +126,15 @@ button.primary:active,
 	font-weight: 900;
 }
 
+/* The globe-and-road mark (public/icons/mark-128.png, the favicon's picture) before the name, as tall
+   as the name's capitals and a little more, so it scales with it wherever the name is. */
+.logo img {
+	width: auto;
+	height: 1.2em;
+	margin-right: 0.28em;
+	vertical-align: -0.24em;
+}
+
 /* --- the globe's panel ------------------------------------------------------------------- */
 
 #globe-ui .panel {
@@ -1527,6 +1536,37 @@ dialog#leaderboard .tabs button[aria-selected='true'] {
 	color: var( --accent-ink );
 }
 
+/* Which world's board: all of them, or one. Small chips under the tabs, wrapping on a phone. */
+dialog#leaderboard .worlds {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 10px;
+}
+
+dialog#leaderboard .worlds[hidden] {
+	display: none;
+}
+
+dialog#leaderboard .worlds button {
+	padding: 5px 11px;
+	border: 0;
+	border-radius: 999px;
+	background: var( --chip );
+	font-size: 13px;
+	font-weight: 700;
+	color: var( --muted );
+}
+
+dialog#leaderboard .worlds button:hover {
+	background: var( --chip-hover );
+}
+
+dialog#leaderboard .worlds button[aria-pressed='true'] {
+	background: var( --accent );
+	color: var( --accent-ink );
+}
+
 dialog#leaderboard .here {
 	display: flex;
 	align-items: center;
@@ -1595,6 +1635,26 @@ dialog#leaderboard .what {
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+
+/* The name with its world's tag beside it. */
+dialog#leaderboard .name-line {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+dialog#leaderboard .world-tag {
+	flex: none;
+	padding: 1px 7px;
+	border-radius: 999px;
+	font-size: 10.5px;
+	font-weight: 800;
+	line-height: 1.5;
+	letter-spacing: 0.02em;
+	background: var( --chip-hover );
+	color: rgba( 244, 247, 251, 0.9 );
 }
 
 dialog#leaderboard .what {
@@ -2433,4 +2493,72 @@ body:not( .touch ):is( [data-mode='driving'], [data-mode='paused'] ) {
    scale on a narrower window: the lens goes up over the card while one shows. */
 body[data-mode='globe']:has( #globe-ui .pin-card:not( [hidden] ) ) {
 	--lens-bottom: calc( 112px + var( --safe-bottom, 0px ) );
+}
+
+/* Live weather (weather.js): the chip under the place's name, and the drops on the screen over the
+   game but under its HUD. */
+#drive-ui .weather-chip {
+	position: absolute;
+	top: 88px;
+	left: 50%;
+	transform: translateX( -50% );
+	padding: 4px 12px;
+	border-radius: 999px;
+	background: rgba( 20, 22, 28, 0.72 );
+	color: #fff;
+	font-weight: 600;
+	font-size: 14px;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+body.touch #drive-ui .weather-chip {
+	top: 76px;
+	font-size: 12px;
+	padding: 3px 10px;
+}
+
+.weather-lens {
+	position: fixed;
+	inset: 0;
+	width: 100vw;
+	height: 100vh;
+	pointer-events: none;
+}
+
+/* The plane's stick on a touch screen (flight-stick.js): bottom left, over the game, clear of the
+   HUD's speed and TRICK on the right. */
+#drive-ui .flight-stick {
+	position: fixed;
+	left: 28px;
+	bottom: 28px;
+	width: 120px;
+	height: 120px;
+	border-radius: 50%;
+	background: rgba( 255, 255, 255, 0.12 );
+	border: 2px solid rgba( 255, 255, 255, 0.35 );
+	touch-action: none;
+	pointer-events: auto;
+	z-index: 5;
+}
+
+#drive-ui .flight-stick-knob {
+	position: absolute;
+	left: 25%;
+	top: 25%;
+	width: 50%;
+	height: 50%;
+	border-radius: 50%;
+	background: rgba( 255, 255, 255, 0.55 );
+	pointer-events: none;
+}
+
+/* While the stick shows, the HUD's steering and the plane's UP (the drift button's, and FLY's) and
+   DOWN give way to it: TRICK with the stick up or down loops (plane.js). */
+.dhud.flight-stick-on .dhud-touch .left,
+.dhud.flight-stick-on .dhud-touch .right,
+.dhud.flight-stick-on .dhud-touch .drift,
+.dhud.flight-stick-on .dhud-touch .fly,
+.dhud.flight-stick-on .dhud-touch .booster {
+	display: none !important;
 }

@@ -15,7 +15,7 @@ import { cleanLook } from './paint.js';
 // frames' steps, as the time is), found between the frame before and this one. It's put into the
 // ghost's frame (the route's start, ghost-rules.js) and packed only at the finish. A run long enough
 // to fill GHOST_SAMPLES drops every other sample and goes on half as often, so it never takes more.
-// On a world whose scene is moved to the car as it drives (main.js's recentre: Vesta, Ceres), the
+// On a world whose scene is moved to the car as it drives (main.js's recentre: Mars, Vesta, Ceres), the
 // samples so far are moved with it (transform), so they're all in the scene as it is at the finish.
 //
 // A ghost raced is one model, drawn as the others' ghosts are (ghosts.js's ghostModels: the ride

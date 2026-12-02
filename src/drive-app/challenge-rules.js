@@ -1,5 +1,6 @@
 import { metresOn, RADIUS } from './dropin-cells.js';
 import { WORLD_IDS, WORLDS as WORLD_DATA } from './worlds.js';
+import { HOOP_HEADROOM } from '../plane-flight.js';
 
 // Challenges (docs/world-drive.md, "Challenges"): a weekly and a monthly challenge on each world
 // (worlds.js: the Earth, the Moon, Mars, Vesta and Ceres, ten at once), each with its own
@@ -25,9 +26,30 @@ export const WORLDS = WORLD_IDS;
 // before go on working, and CHALLENGE_PERIODS "day,week,month" would bring them back.
 export const PERIODS = [ 'day', 'week', 'month' ];
 export const PERIOD_KINDS = [ 'week', 'month' ];
-export const KINDS = [ 'sprint', 'collect', 'landmark' ];
+// The kinds of period a world of hoop runs has (since 2026-11-27: a month's alone, the owner finding
+// a week's and a month's too many for worlds few play, so each board has a month to fill): the
+// Earth has every kind live.
+export const HOOP_PERIODS = [ 'month' ];
+
+// The kinds of `kinds` (the live ones: the Worker's liveKinds) that `world` has challenges for: a
+// world of hoop runs only `hoopKinds`' (HOOP_PERIODS, or the Worker's HOOP_PERIODS setting), or, with
+// none of those live, the longest that is.
+export function periodKindsOn( world, kinds = PERIOD_KINDS, hoopKinds = HOOP_PERIODS ) {
+
+	if ( ! HOOP_WORLDS.includes( world ) ) return kinds;
+	const own = kinds.filter( kind => hoopKinds.includes( kind ) );
+	return own.length ? own : kinds.slice( - 1 );
+
+}
+export const KINDS = [ 'sprint', 'collect', 'landmark', 'hoops' ];
 export const PERIOD_NAMES = { day: 'Daily', week: 'Weekly', month: 'Monthly' };
-export const KIND_NAMES = { sprint: 'Checkpoint sprint', collect: 'Collect them all', landmark: 'Drive to a landmark' };
+export const KIND_NAMES = { sprint: 'Checkpoint sprint', collect: 'Collect them all', landmark: 'Drive to a landmark', hoops: 'Hoop run' };
+// The worlds whose challenges are all hoop runs (the Moon's since 2026-11-26: few drove its
+// challenges, and its open, airless ground suits the plane; Mars's, Vesta's and Ceres's since
+// 2026-11-27, flying being more fun, each its own way: HOOP_FEEL): flown in the plane's course mode
+// (src/plane.js) through hoops standing over the ground, rather than driven (docs/world-drive.md,
+// "Hoop runs"). The Earth's are driven.
+export const HOOP_WORLDS = [ 'moon', 'mars', 'vesta', 'ceres' ];
 
 // The fastest anything in the game goes along the ground (m/s), which no leg of a route can be
 // driven faster than: the fastest ride's top speed, the hypercar's 215 km/h (src/drive-app/cars.js),
@@ -42,6 +64,39 @@ export const KIND_NAMES = { sprint: 'Checkpoint sprint', collect: 'Collect them 
 export const TOP_SPEED = 215;
 export const BOOSTED = 2;
 export const FASTEST = TOP_SPEED * BOOSTED / 3.6;
+// A hoop run is flown in the plane's course mode (src/plane.js's COURSE_KMH, a copy of these): it
+// cruises at `cruise` km/h by itself, boosts to `boost` at most (nothing in course mode goes faster:
+// a dive, a carve's burst and a boost all stop there) and brakes to `least`. Each world's own pace
+// (COURSES): Mars slower and twisting, Vesta fastest with its hoops far apart, the Moon and Ceres
+// between. So a hoop run's legs and its ghost are checked against its world's boost (fastestFor)
+// instead of the ground's FASTEST. COURSE is the Moon's; COURSE_FASTEST the fastest of any world's.
+export const COURSES = {
+	moon: { cruise: 450, boost: 900, least: 220 },
+	mars: { cruise: 380, boost: 780, least: 200 },
+	vesta: { cruise: 650, boost: 1300, least: 300 },
+	ceres: { cruise: 450, boost: 900, least: 220 },
+};
+export const COURSE = COURSES.moon;
+// (Times HOOP_HEADROOM: the plane's dives and dashes go past its boost's top, plane-flight.js.)
+export const COURSE_FASTEST = Math.max( ...Object.values( COURSES ).map( course => course.boost ) ) / 3.6 * HOOP_HEADROOM;
+// A hoop missed (flown past, or through a later one) puts this much (ms) on a hoop run's clock at
+// once, and is posted as [ index, ms, 1 ]: so cutting straight to a later hoop doesn't pay.
+export const HOOP_MISS = 3000;
+// A missed hoop was still flown by: the run's ghost is within this (m) of it across the ground at the
+// miss's time (ghost-rules.js), so a run can't skip a course by missing every hoop on the way to a
+// finish near its start (a landing site's loop). More than any of the Moon's legs (900 m at most, a
+// basin's 1.25 times that), as a hoop skipped is missed where the next is flown through; on a world
+// with longer legs, hoopNear's (Vesta's).
+export const HOOP_NEAR = 1500;
+
+// The fastest (m/s) a challenge of `kind` on `world` can be gone round: the plane's course mode there
+// for a hoop run (the fastest world's, not knowing which), the ground's for the rest.
+export function fastestFor( kind, world = null ) {
+
+	if ( kind !== 'hoops' ) return FASTEST;
+	return COURSES[ world ] ? COURSES[ world ].boost / 3.6 * HOOP_HEADROOM : COURSE_FASTEST;
+
+}
 // A run's time is the game's own clock: the steps the frames drove the car by, each at most 0.1 s
 // (main.js), so a pass is seen up to a step after the car got there. Each leg may be that much
 // quicker than FASTEST allows (ms).
@@ -104,13 +159,91 @@ export const SHAPES = {
 		month: { sprint: { gates: 14, spacing: [ 400, 600 ], turn: 65, radius: 40 }, collect: { items: 15, within: 900, apart: 150, radius: 22 }, landmark: { distance: [ 6000, 8500 ], spread: 180, radius: 60 } },
 	},
 };
-SHAPES.mars = SHAPES.moon;
+// A hoop run (the Moon's): `hoops` hoops `spacing` m apart (times its style's share, below), each
+// `radius` m round, with `orbs` boost orbs off the line and `tricks` trick hoops. About 60 to 90 s for
+// a good pilot a week's, two minutes or so a month's.
+//   hoops: { hoops, spacing: [ m, m ], radius, orbs, tricks }
+// (Each world's below, once all the worlds' shapes are made: HOOP_SHAPES.)
+// How a hoop run is laid out at each kind of place (hoopStyle), so the course is the place's own:
+//   turn: [ °, ° ] how sharp each turn is; pattern: 'weave' (left and right in turn), 'spiral' (one
+//   way all round), 'wander' (either way), 'loop' (one way, coming back round to the start);
+//   up: [ m, m ] how high each hoop's middle is over the ground under it; spacing: a share of the
+//   shape's; dives: every DIVE_EVERY'th hoop down low (DIVE_UP m).
+export const HOOP_STYLES = {
+	crater: { turn: [ 20, 55 ], pattern: 'weave', up: [ 12, 60 ], spacing: 1 },
+	mountain: { turn: [ 25, 40 ], pattern: 'spiral', up: [ 20, 90 ], spacing: 0.9 },
+	valley: { turn: [ 5, 25 ], pattern: 'wander', up: [ 8, 30 ], spacing: 1.1 },
+	sea: { turn: [ 35, 70 ], pattern: 'weave', up: [ 6, 25 ], spacing: 0.8 },
+	landing: { turn: [ 0, 0 ], pattern: 'loop', up: [ 10, 45 ], spacing: 0.85 },
+	basin: { turn: [ 10, 40 ], pattern: 'wander', up: [ 15, 140 ], spacing: 1.25, dives: true },
+};
+// A trick hoop is at least this high (m) over the ground, so a loop can be started under it
+// (plane-tricks.js's loopGate at the cruise); a dive's hoop this low; orbs this far (m) off the line.
+export const TRICK_UP = 70;
+export const DIVE_UP = 6;
+const DIVE_EVERY = 5;
+const ORB_OFF = [ 60, 140 ];
+
+// The kind of place `place` ({ id?, name, region? }) is, for its hoop run's style: by the words in
+// its id, name and region (world-places.js's places, or a drop-in place's name). A crater by default.
+export function hoopStyle( place ) {
+
+	const text = `${ place.id ?? '' } ${ place.name ?? '' } ${ place.region ?? '' }`.toLowerCase();
+	if ( /rille|vallis|valles|valley|chasma|fossae|catena|labyrinth|rupes|canyon|trough/.test( text ) ) return 'valley';
+	if ( /apollo|lunokhod|chang'?e|chandrayaan|shiv shakti|tranquility base|ranger|surveyor|luna \d|curiosity|perseverance|opportunity|spirit|viking|pathfinder|sojourner|insight|zhurong|phoenix|beagle|bradbury/.test( text ) ) return 'landing';
+	if ( /\bmons\b|montes|summit|highland|mountain|peak|tholus|tholi|terra\b|volcano|plateau/.test( text ) ) return 'mountain';
+	if ( /pole|basin|aitken|orientale|lowest|deepest/.test( text ) ) return 'basin';
+	if ( /\bmare\b|oceanus|sea of|ocean of|planitia|planum|plains/.test( text ) ) return 'sea';
+	return 'crater';
+
+}
+
+SHAPES.mars = structuredClone( SHAPES.moon );
 SHAPES.vesta = {
 	day: { ...SHAPES.moon.day, sprint: { ...SHAPES.moon.day.sprint, turn: 35 } },
 	week: { ...SHAPES.moon.week, sprint: { ...SHAPES.moon.week.sprint, turn: 40 } },
 	month: { ...SHAPES.moon.month, sprint: { ...SHAPES.moon.month.sprint, turn: 45 } },
 };
-SHAPES.ceres = SHAPES.vesta;
+SHAPES.ceres = structuredClone( SHAPES.vesta );
+// Each world's hoop runs: the Moon's the all-rounder; Mars's close together (and slower: COURSES);
+// Vesta's far apart and bigger round, for its speed; Ceres's as the Moon's, its heights jumping
+// (HOOP_FEEL).
+// (A day's, a week's and a month's: how many hoops, and how far apart. Vesta's fewer, as each leg is
+// long: about a minute and a half at its cruise either way.)
+const HOOP_SHAPES = {
+	moon: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 16 },
+	mars: { hoops: [ 12, 18, 26 ], spacing: [ [ 300, 420 ], [ 320, 460 ], [ 350, 500 ] ], radius: 16 },
+	vesta: { hoops: [ 8, 12, 16 ], spacing: [ [ 1100, 1600 ], [ 1200, 1800 ], [ 1300, 2000 ] ], radius: 24 },
+	ceres: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 18 },
+};
+for ( const [ world, { hoops, spacing, radius } ] of Object.entries( HOOP_SHAPES ) ) {
+
+	[ [ 'day', 3, 1 ], [ 'week', 4, 2 ], [ 'month', 6, 3 ] ].forEach( ( [ size, orbs, tricks ], i ) => {
+
+		SHAPES[ world ][ size ].hoops = { hoops: hoops[ i ], spacing: spacing[ i ], radius, orbs, tricks };
+
+	} );
+
+}
+
+// How each world's hoop runs feel on top of their places' styles (HOOP_STYLES): `turn` times as
+// sharp, the hoops `up` times as high over the ground (or, as `upRange`, anywhere in it, for Ceres's
+// dives and climbs).
+export const HOOP_FEEL = {
+	moon: { turn: 1, up: 1 },
+	mars: { turn: 1.3, up: 0.6 },
+	vesta: { turn: 0.5, up: 1.2 },
+	ceres: { turn: 1, up: 1, upRange: [ 5, 150 ] },
+};
+
+// How near (m) a hoop run's ghost must have come to a hoop it missed on `world`: HOOP_NEAR, or more
+// where its legs are longer (Vesta's, up to 2.5 km).
+export function hoopNear( world ) {
+
+	const longest = Math.max( ...PERIODS.map( size => SHAPES[ world ]?.[ size ]?.hoops?.spacing[ 1 ] ?? 0 ) ) * Math.max( ...Object.values( HOOP_STYLES ).map( style => style.spacing ) );
+	return Math.max( HOOP_NEAR, Math.ceil( longest * 1.2 ) );
+
+}
 // The kinds a period's challenge is picked from, with how likely each is: a daily one is mostly a
 // sprint or a hunt for items (a landmark's drive is the longest of the three), the others any.
 export const KIND_ODDS = {
@@ -229,8 +362,9 @@ export function randomFrom( bytes ) {
 }
 
 // One of KIND_ODDS[ period kind ]'s kinds, for a random number `u`.
-export function kindFor( periodKind, u ) {
+export function kindFor( periodKind, u, world = null ) {
 
+	if ( HOOP_WORLDS.includes( world ) ) return 'hoops';
 	let sum = 0;
 	for ( const [ kind, odds ] of KIND_ODDS[ periodKind ] ) {
 
@@ -306,6 +440,7 @@ function layOut( kind, world, place, shape, random ) {
 
 	const known = Number.isFinite( place.heading );
 	const at = ( lat, lon ) => [ round( lat ), round( lon ) ];
+	if ( kind === 'hoops' ) return layHoops( world, place, shape, random );
 	if ( kind === 'sprint' ) {
 
 		// Along the place's road first, then turning a little at each gate.
@@ -348,6 +483,76 @@ function layOut( kind, world, place, shape, random ) {
 	// way).
 	const back = known ? place.heading + 180 + ( random() * 2 - 1 ) * shape.spread : random() * 360;
 	return landmarkFrom( world, place, shape, back, between( shape.distance, random ) );
+
+}
+
+// A hoop run at `place` (`shape` SHAPES' hoops): laid out in its style (hoopStyle, HOOP_STYLES) from
+// the place, each hoop `up` m over the ground under it ([ lat, lon, up ], the page finding the ground
+// on the heights it has), the last the finish. Trick hoops (route.tricks, their indices: never the
+// first or the finish) stand high enough to loop under; orbs (route.orbs, [ lat, lon, up ]) beside
+// legs spread along it, off the line to one side or the other.
+function layHoops( world, place, shape, random ) {
+
+	const style = hoopStyle( place );
+	const { pattern, spacing, dives } = HOOP_STYLES[ style ];
+	// (This world's feel on top: sharper or gentler, higher or lower.)
+	const feel = HOOP_FEEL[ world ] ?? HOOP_FEEL.moon;
+	const turn = HOOP_STYLES[ style ].turn.map( degrees => degrees * feel.turn );
+	const up = feel.upRange ?? HOOP_STYLES[ style ].up.map( metres => metres * feel.up );
+	const count = shape.hoops;
+	let bearing = Number.isFinite( place.heading ) ? place.heading : random() * 360;
+	const side = random() < 0.5 ? - 1 : 1;
+	const loop = 360 / count;
+	let [ lat, lon ] = [ place.lat, place.lon ];
+	const spots = [];
+	for ( let i = 0; i < count; i ++ ) {
+
+		if ( i ) {
+
+			const sharp = turn[ 0 ] + ( turn[ 1 ] - turn[ 0 ] ) * random();
+			if ( pattern === 'weave' ) bearing += sharp * ( i % 2 ? side : - side );
+			else if ( pattern === 'spiral' ) bearing += sharp * side;
+			else if ( pattern === 'loop' ) bearing += ( loop + ( random() * 2 - 1 ) * loop * 0.15 ) * side;
+			else bearing += sharp * ( random() < 0.5 ? - 1 : 1 );
+
+		} else if ( pattern === 'loop' ) bearing += loop / 2 * side;
+
+		[ lat, lon ] = destination( world, lat, lon, bearing, between( shape.spacing, random ) * spacing );
+		let height = up[ 0 ] + ( up[ 1 ] - up[ 0 ] ) * random() ** 1.5;
+		if ( dives && i % DIVE_EVERY === DIVE_EVERY - 1 ) height = DIVE_UP;
+		spots.push( [ lat, lon, height ] );
+
+	}
+
+	// Trick hoops: spread along it, between the first and the finish.
+	const tricks = [];
+	for ( let k = 0; k < Math.min( shape.tricks, count - 2 ); k ++ ) {
+
+		let index = 1 + Math.floor( ( k + 0.3 + random() * 0.4 ) * ( count - 2 ) / shape.tricks );
+		while ( tricks.includes( index ) ) index = index % ( count - 2 ) + 1;
+		tricks.push( index );
+		spots[ index ][ 2 ] = Math.max( spots[ index ][ 2 ], TRICK_UP );
+
+	}
+
+	tricks.sort( ( a, b ) => a - b );
+	// Orbs: beside legs spread along the run (from the start or a hoop to the next), off its line.
+	const orbs = [];
+	for ( let k = 0; k < shape.orbs; k ++ ) {
+
+		const leg = Math.min( count - 1, Math.floor( ( k + 0.5 ) * count / shape.orbs ) );
+		const [ aLat, aLon, aUp ] = leg ? spots[ leg - 1 ] : [ place.lat, place.lon, spots[ 0 ][ 2 ] ];
+		const [ bLat, bLon, bUp ] = spots[ leg ];
+		const along = bearingTo( world, aLat, aLon, bLat, bLon );
+		const half = metresOn( world, aLat, aLon, bLat, bLon ) * ( 0.35 + random() * 0.3 );
+		const [ mLat, mLon ] = destination( world, aLat, aLon, along, half );
+		const [ oLat, oLon ] = destination( world, mLat, mLon, along + ( random() < 0.5 ? - 90 : 90 ), between( ORB_OFF, random ) );
+		orbs.push( [ round( oLat ), round( oLon ), Math.round( ( aUp + bUp ) / 2 ) ] );
+
+	}
+
+	const points = spots.map( ( [ pLat, pLon, height ] ) => [ round( pLat ), round( pLon ), Math.round( height ) ] );
+	return { start: start( place.lat, place.lon, bearingTo( world, place.lat, place.lon, points[ 0 ][ 0 ], points[ 0 ][ 1 ] ) ), points, radius: shape.radius, orbs, tricks, style };
 
 }
 
@@ -429,23 +634,33 @@ const LEG_SCALE = Object.fromEntries( WORLD_IDS.map( id => {
 
 // The least time (ms) a leg can take: from within `fromRadius` of `from` ([ lat, lon ]) to within
 // `toRadius` of `to`, along the ground at FASTEST (on the deepest ground the world has: LEG_SCALE).
-export function legMinimum( world, from, fromRadius, to, toRadius ) {
+export function legMinimum( world, from, fromRadius, to, toRadius, fastest = FASTEST ) {
 
-	return Math.max( 0, metresOn( world, from[ 0 ], from[ 1 ], to[ 0 ], to[ 1 ] ) * ( LEG_SCALE[ world ] ?? 1 ) - fromRadius - toRadius ) / FASTEST * 1000;
+	return Math.max( 0, metresOn( world, from[ 0 ], from[ 1 ], to[ 0 ], to[ 1 ] ) * ( LEG_SCALE[ world ] ?? 1 ) - fromRadius - toRadius ) / fastest * 1000;
 
 }
 
 // The least time (ms) a run with `passes` (checkPasses' kind, in the order passed) could take on
 // `challenge`'s route ({ world, route }): each leg's legMinimum, added up. A time near it was driven
 // as straight as the crow flies at the game's top speed, boosted all the way.
-export function leastTime( { world, route }, passes ) {
+export function leastTime( { world, kind, route }, passes ) {
 
 	let from = [ route.start.lat, route.start.lon ];
 	let fromRadius = START_SLACK;
 	let least = 0;
-	for ( const [ index ] of passes ) {
+	const fastest = fastestFor( kind, world );
+	for ( const [ index, , missed ] of passes ) {
 
-		least += legMinimum( world, from, fromRadius, route.points[ index ], route.radius );
+		// (A hoop missed: wherever the plane was, so the next leg's from the last one hit; its penalty
+		// is time it didn't fly.)
+		if ( missed ) {
+
+			least += HOOP_MISS;
+			continue;
+
+		}
+
+		least += legMinimum( world, from, fromRadius, route.points[ index ], route.radius, fastest );
 		from = route.points[ index ];
 		fromRadius = route.radius;
 
@@ -464,23 +679,38 @@ export function checkPasses( { world, kind, route }, ms, passes ) {
 
 	const count = route.points.length;
 	if ( ! Number.isSafeInteger( ms ) || ms <= 0 || ms > MAX_RUN || ! Array.isArray( passes ) || passes.length !== count ) return false;
+	const hoops = kind === 'hoops';
+	const fastest = fastestFor( kind, world );
 	const seen = new Set();
 	let from = [ route.start.lat, route.start.lon ];
 	let fromRadius = START_SLACK;
+	let fromAt = 0;
 	let last = 0;
 	for ( let i = 0; i < count; i ++ ) {
 
 		const pass = passes[ i ];
-		if ( ! Array.isArray( pass ) || pass.length !== 2 ) return false;
+		// A hoop run's missed hoop is [ index, ms, 1 ] (never its finish), its time at least HOOP_MISS
+		// after the pass before (the penalty went on the clock as it was missed).
+		const missed = hoops && Array.isArray( pass ) && pass.length === 3 && pass[ 2 ] === 1;
+		if ( ! Array.isArray( pass ) || ( pass.length !== 2 && ! missed ) || ( missed && i === count - 1 ) ) return false;
 		const [ index, at ] = pass;
 		if ( ! Number.isInteger( index ) || index < 0 || index >= count || seen.has( index ) || ( kind !== 'collect' && index !== i ) ) return false;
 		if ( ! Number.isSafeInteger( at ) || at < last || at > ms ) return false;
-		const point = route.points[ index ];
-		if ( at - last < legMinimum( world, from, fromRadius, point, route.radius ) - LEG_SLACK ) return false;
 		seen.add( index );
+		if ( missed ) {
+
+			// (Wherever the plane was: the next leg is from the last hoop hit, with all the time since.)
+			if ( at - last < HOOP_MISS - 1 ) return false;
+			last = at;
+			continue;
+
+		}
+
+		const point = route.points[ index ];
+		if ( at - fromAt < legMinimum( world, from, fromRadius, point, route.radius, fastest ) - LEG_SLACK ) return false;
 		from = point;
 		fromRadius = route.radius;
-		last = at;
+		fromAt = last = at;
 
 	}
 
@@ -529,6 +759,13 @@ export function describe( { world, kind, route } ) {
 
 	const km = metres => metres >= 1000 ? `${ ( metres / 1000 ).toFixed( 1 ) } km` : `${ Math.round( metres / 10 ) * 10 } m`;
 	if ( kind === 'sprint' ) return `${ route.points.length } gates · ${ km( routeLength( world, route ) ) }`;
+	if ( kind === 'hoops' ) {
+
+		const orbs = route.orbs?.length ?? 0;
+		const tricks = route.tricks?.length ?? 0;
+		return [ `${ route.points.length } hoops`, km( routeLength( world, route ) ), ...orbs ? [ `${ orbs } boost orbs` ] : [], ...tricks ? [ `${ tricks } trick hoop${ tricks === 1 ? '' : 's' }` ] : [] ].join( ' · ' );
+
+	}
 	if ( kind === 'collect' ) {
 
 		const reach = Math.max( ...route.points.map( ( [ lat, lon ] ) => metresOn( world, route.start.lat, route.start.lon, lat, lon ) ) );

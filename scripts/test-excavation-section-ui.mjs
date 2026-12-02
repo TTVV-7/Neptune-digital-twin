@@ -397,6 +397,17 @@ test( 'the section\'s dimensions are the design\'s: walls with struts, slopes, t
 	assert.equal( await page.evaluate( () => window.twin.section.card.querySelector( '.at output' ).textContent ), '4.0 m' );
 	assert.ok( near( Math.min( ...r.surface.map( p => p[ 1 ] ) ), - 1, 1e-9 ) );
 	assert.equal( r.dims.floor, undefined );
+	// Cut along 4 m east of its middle (u = 4): toward the east side, side 2, the near side seen
+	// from the east looking west.
+	await section( old, true );
+	await page.evaluate( () => {
+
+		const slider = window.twin.section.card.querySelector( '.at input' );
+		slider.value = '4';
+		slider.dispatchEvent( new Event( 'input' ) );
+
+	} );
+	assert.equal( ( await cardText() ).where, 'Looking toward side 4 (W): side 3 (S) (sloped 1 : 1) on the left, side 1 (N) (sloped 1 : 1) on the right. Cut 4.0 m from the middle, toward side 2 (E).' );
 	await page.evaluate( () => window.twin.section.close() );
 
 } );
@@ -795,6 +806,139 @@ test( 'the card and the cut-away share the screen: panels folded, help on top, k
 	await page.evaluate( () => window.twin.section.close() );
 	const after = await panels();
 	assert.deepEqual( after, before );
+
+} );
+
+// The card's own text: where the cut is, its quantities ({ what: value }) and its checks.
+async function cardText() {
+
+	return page.evaluate( () => {
+
+		const { section } = window.twin;
+		const card = section.card;
+		return {
+			at: section.view?.at ?? null,
+			where: card.querySelector( '.where' ).textContent,
+			quantities: Object.fromEntries( [ ...card.querySelectorAll( '.quantities tr' ) ].map( tr => [ tr.querySelector( 'th' ).textContent, tr.querySelector( 'td' ).textContent ] ) ),
+			checks: card.querySelector( '.checks ul' ).textContent,
+		};
+
+	} );
+
+}
+
+test( 'a pit by points: its section through the box round it (an L, a U, a V), and its readouts name the areas', async () => {
+
+	await clear();
+	// An L, its floor drawn by points, 2 m deep and sloped 1 : 1, off the pit's middle: the top 2 m
+	// out all round, so the box round it is -2..26 by -2..22, its middle at (12, 10).
+	const L = [ [ 0, 0 ], [ 24, 0 ], [ 24, 6 ], [ 8, 6 ], [ 8, 20 ], [ 0, 20 ] ];
+	const a = await pit( { points: L, depth: 2, outline: 'floor', slope: 1 }, 0, 0, 0 );
+	const expected = await page.evaluate( async i => {
+
+		const { planExcavation, outlines } = await import( '/src/excavation-design.js' );
+		const { topArea, topLoops } = outlines( planExcavation( window.pits[ i ].params ).geom );
+		const { perimeter } = await import( '/src/polygon.js' );
+		return { topArea, topRound: topLoops.reduce( ( sum, loop ) => sum + perimeter( loop ), 0 ) };
+
+	}, a );
+
+	// The readouts name the areas: the floor drawn by its 6 points, 256 m² and 88 m round, and the
+	// top 2 m out from them.
+	let rows = await panelOf();
+	assert.equal( rows.floor.value, '256 m², 88.0 m round, 6 points' );
+	assert.equal( rows[ 'top of the cut' ].value, `${ Math.round( expected.topArea ) } m², ${ expected.topRound.toFixed( 1 ) } m round, 2.0 m out from the points` );
+
+	// Across, through the middle of the box (v = 10), through the L's upright: the floor 0..8 at
+	// 2 m, sloped up both sides to the top edges at -2 and 10.
+	await section( a, false );
+	let r = await read( a );
+	let card = await cardText();
+	assert.equal( r.hidden, false );
+	assert.equal( r.title, 'Section across · Excavation, top 28.0 × 24.0 m, 2.0 m deep' );
+	assert.ok( near( card.at, 10 ), card.at );
+	assert.match( card.where, /^Looking toward N: W \(sloped 1 : 1\) on the left, E \(sloped 1 : 1\) on the right\. Cut through the middle\.$/ );
+	assert.ok( near( r.dims.depth.value, 2 ), r.dims.depth.value );
+	assert.ok( near( r.dims.floor.value, 8, 1e-3 ), r.dims.floor.value );
+	assert.ok( near( r.dims.top.value, 12, 1e-3 ), r.dims.top.value );
+	assert.equal( r.dims[ 'floor-2' ], undefined );
+	for ( const [ s, y ] of [ [ - 2, 0 ], [ 0, - 2 ], [ 4, - 2 ], [ 8, - 2 ], [ 10, 0 ] ] ) assert.ok( r.surface.some( p => near( p[ 0 ], s, 0.05 ) && near( p[ 1 ], y, 0.05 ) ), `surface through ${ s }, ${ y }` );
+	// Never below the floor, and back at the ground past the top edges.
+	assert.ok( Math.min( ...r.surface.map( p => p[ 1 ] ) ) > - 2 - 1e-6 );
+	assert.ok( r.surface.filter( p => p[ 0 ] < - 2.1 || p[ 0 ] > 10.1 ).every( p => near( p[ 1 ], 0, 1e-6 ) ) );
+	const slopes = Object.entries( r.labels ).filter( ( [ id ] ) => id.startsWith( 'slope-' ) );
+	assert.equal( slopes.length, 2 );
+	for ( const [ , l ] of slopes ) assert.deepEqual( l, { value: 1, text: '1 : 1' } );
+	assert.equal( r.labels[ 'side-4' ].text, 'W · sloped 1 : 1' );
+	assert.equal( r.labels[ 'side-2' ].text, 'E · sloped 1 : 1' );
+	assert.ok( r.dims[ 'spoil-4' ] && r.dims[ 'spoil-2' ] );
+	// No shoring drawn: soil and what's dug only.
+	assert.deepEqual( [ ...new Set( r.fills.map( f => f.kind ) ) ].sort(), [ 'cut', 'soil' ] );
+	// The card's quantities name the areas too.
+	assert.equal( card.quantities.Floor, '256 m², 88.0 m round, 6 points' );
+	assert.equal( card.quantities[ 'Top of the cut' ], rows[ 'top of the cut' ].value );
+	await shot( 'polygon-L-across' );
+
+	// Along, through u = 12, the L's foot: the floor 0..6, the top -2..8.
+	await section( a, true );
+	r = await read( a );
+	card = await cardText();
+	assert.ok( near( card.at, 12 ), card.at );
+	assert.ok( near( r.dims.floor.value, 6, 1e-3 ), r.dims.floor.value );
+	assert.ok( near( r.dims.top.value, 10, 1e-3 ), r.dims.top.value );
+	for ( const [ s, y ] of [ [ - 2, 0 ], [ 0, - 2 ], [ 6, - 2 ], [ 8, 0 ] ] ) assert.ok( r.surface.some( p => near( p[ 0 ], s, 0.05 ) && near( p[ 1 ], y, 0.05 ) ), `surface through ${ s }, ${ y }` );
+
+	// Moved along the slider into the upright (u = 4): the cut runs the upright's length, 0..20.
+	await page.evaluate( () => {
+
+		const slider = window.twin.section.card.querySelector( '.at input' );
+		slider.value = '4';
+		slider.dispatchEvent( new Event( 'input' ) );
+
+	} );
+	r = await read( a );
+	card = await cardText();
+	assert.ok( near( r.dims.floor.value, 20, 1e-3 ), r.dims.floor.value );
+	assert.match( card.where, /Cut 8\.0 m from the middle, toward W\.$/ );
+
+	// A U: across its middle the cut crosses both arms, a floor and a top in each, the ground
+	// between them.
+	await clear();
+	const U = [ [ 0, 0 ], [ 20, 0 ], [ 20, 20 ], [ 14, 20 ], [ 14, 6 ], [ 6, 6 ], [ 6, 20 ], [ 0, 20 ] ];
+	const b = await pit( { points: U, depth: 2, outline: 'floor', slope: 1 }, 0, 0, 0 );
+	await section( b, false );
+	r = await read( b );
+	for ( const id of [ 'floor', 'floor-2' ] ) assert.ok( near( r.dims[ id ].value, 6, 1e-3 ), `${ id } ${ r.dims[ id ]?.value }` );
+	for ( const id of [ 'top', 'top-2' ] ) assert.ok( near( r.dims[ id ].value, 10, 1e-3 ), `${ id } ${ r.dims[ id ]?.value }` );
+	for ( const [ s, y ] of [ [ 0, - 2 ], [ 6, - 2 ], [ 8, 0 ], [ 10, 0 ], [ 12, 0 ], [ 14, - 2 ], [ 20, - 2 ] ] ) assert.ok( r.surface.some( p => near( p[ 0 ], s, 0.05 ) && near( p[ 1 ], y, 0.05 ) ), `surface through ${ s }, ${ y }` );
+	assert.equal( Object.keys( r.labels ).filter( id => id.startsWith( 'slope-' ) ).length, 4 );
+	await shot( 'polygon-U-across' );
+	// Cut away in 3D too: the cut face filled in, and put back when it's closed.
+	await page.evaluate( () => window.twin.section.close() );
+	await section( b, false, true );
+	assert.equal( await page.evaluate( () => window.twin.section.view.cutaway && window.twin.scene.getObjectByName( 'section cap' ).children.length > 0 ), true );
+	await shot( 'polygon-U-cutaway' );
+	await page.evaluate( () => window.twin.section.close() );
+	assert.equal( await page.evaluate( () => window.twin.scene.getObjectByName( 'section cap' ).children.length ), 0 );
+
+	// A V: drawn by its top, 3 m wide, 3 m deep at 1 : 1, so the sides meet 1.5 m down: no floor.
+	await clear();
+	const c = await pit( { points: [ [ - 1.5, - 10 ], [ 1.5, - 10 ], [ 1.5, 10 ], [ - 1.5, 10 ] ], depth: 3, slope: 1 }, 0, 0, 0 );
+	rows = await panelOf();
+	assert.equal( rows.floor.value, 'none: the sides meet 1.5 m down' );
+	assert.equal( rows[ 'top of the cut' ].value, '60.0 m², 46.0 m round, 4 points' );
+	await section( c, false );
+	r = await read( c );
+	card = await cardText();
+	assert.equal( r.dims.floor, undefined );
+	assert.ok( near( r.dims.top.value, 3, 1e-3 ) );
+	assert.ok( near( r.dims.depth.value, 1.5, 0.05 ), r.dims.depth.value );
+	assert.ok( near( Math.min( ...r.surface.map( p => p[ 1 ] ) ), - 1.5, 0.05 ) );
+	assert.equal( card.quantities.Floor, 'none: the sides meet 1.5 m down' );
+	// The checks read naturally for a pit cut all round: the trench rule from its narrowest width.
+	assert.ok( ! /side all round|sides? all round steeper/.test( card.checks ), card.checks );
+	assert.match( card.checks, /A trench: a ladder or ramp/ );
+	await shot( 'polygon-V-across' );
 
 } );
 

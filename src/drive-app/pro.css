@@ -259,17 +259,18 @@ dialog#pass {
 	color: var( --muted );
 }
 
-/* Twenty rides: two rows of them, so the sheet stays short and each picture is still big
-   enough to make out. */
+/* Twenty-five rides (pass.js: its cars, its own work vehicles, its built rides): two rows of
+   them, so the sheet stays short enough for Buy to be on a laptop's screen, and each picture is
+   still big enough to make out. */
 #pass .ride-icons {
 	display: grid;
-	grid-template-columns: repeat( 10, minmax( 0, 1fr ) );
+	grid-template-columns: repeat( 13, minmax( 0, 1fr ) );
 	gap: 3px;
 	margin-top: 6px;
 }
 
 #pass .ride-icons .ride-icon {
-	height: 30px;
+	height: 28px;
 	padding: 2px;
 	border-radius: 8px;
 	background: rgba( 255, 255, 255, 0.06 );

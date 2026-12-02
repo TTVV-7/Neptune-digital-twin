@@ -19,13 +19,13 @@
 
 // Points for each, the car's own (drive.js's POINTS.roll and POINTS.flip: the test checks they
 // still match): a roll scores as the car's barrel roll does and a loop as a flip.
-export const PLANE_POINTS = { roll: 800, loop: 1000 };
+export const PLANE_POINTS = { roll: 800, loop: 1000, dash: 400 };
 // A whole turn give or take this many degrees counts (drive.js's FLIP_TOL).
 export const TURN_TOL = 40;
 // rolls, loops: the most of each that score in one pass. repeat: what each repeat of a kind of
 // trick in one flight is worth, as a share of the last. settle: a pass ends (and is paid) once no
 // trick key has been held for this long (s) and the plane is back within `level`° of level.
-export const PLANE_TRICKS = { rolls: 3, loops: 2, repeat: 0.5, settle: 0.4, level: 15 };
+export const PLANE_TRICKS = { rolls: 3, loops: 2, dashes: 2, repeat: 0.5, settle: 0.4, level: 15 };
 // What a pass is worth by how high (m over the ground) it was flown at its highest: all of it
 // within 300 m, half up to 2 km, a tenth over that.
 export const HEIGHTS = [ [ 300, 1 ], [ 2000, 0.5 ], [ Infinity, 0.1 ] ];
@@ -85,6 +85,18 @@ export function planeTricksOf( air, { height = 0, counts = {} } = {} ) {
 		lines.push( loops > 1 ? `${ label } ×${ loops }` : `${ label }!` );
 		const points = tens( worth( kind, PLANE_POINTS.loop * scored ) );
 		if ( points > 0 ) tricks.push( { name: scored > 1 ? `${ label } ×${ scored }` : `${ label }!`, points, kind } );
+
+	}
+
+	// Dashes (plane.js's dashInput: a double-tapped arrow), each worth PLANE_POINTS.dash, at most
+	// PLANE_TRICKS.dashes a pass, repeats halved as any other kind.
+	const dashes = air.dashes ?? 0;
+	if ( dashes > 0 ) {
+
+		const scored = Math.min( dashes, PLANE_TRICKS.dashes );
+		lines.push( dashes > 1 ? `Dash ×${ dashes }` : 'Dash!' );
+		const points = tens( worth( 'dash', PLANE_POINTS.dash * scored ) );
+		if ( points > 0 ) tricks.push( { name: scored > 1 ? `Dash ×${ scored }` : 'Dash!', points, kind: 'dash' } );
 
 	}
 

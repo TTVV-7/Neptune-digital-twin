@@ -1,0 +1,2 @@
+# The hi3D originals (95 MB): fetch.sh downloads them again; their 384 px copies (.webp) are kept.
+*.png

@@ -154,6 +154,8 @@ describe( 'World Drive Discoveries', () => {
 		assert.match( text, /In this map: [\d,]+ m (above|below) the Moon's 1,737\.4 km reference sphere/ );
 		assert.match( text, /You're driving on: NASA LRO: LOLA heights/ );
 		assert.match( text, new RegExp( `1 / ${ FINDS_ON.moon.length }` ) );
+		// Its kind's hi3D icon (icons.js): a landing site's.
+		assert.match( await card.locator( '.finds-card-icon img' ).getAttribute( 'src' ), /\/icons\/finds\/landing\.webp$/ );
 		await shot( page, 'finds-3-card' );
 
 	} );

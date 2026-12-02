@@ -2,13 +2,14 @@
 // Drive's icons and the pictures its links unfurl with into drive/public/ (icons and cards, with none
 // named):
 //
-// - icons: favicon.svg (the globe with its road, as the page always had it), favicon.ico (16, 32
-//   and 48 px), apple-touch-icon.png (180 px), and the web app manifest's icons/icon-192.png,
-//   icon-512.png and icon-maskable-512.png (its safe circle kept clear), from that drawing.
+// - icons: from World Drive's mark (exports/worlddrive-mark-transparent.png: the globe with the road
+//   and the car round it), favicon.svg, icons/favicon-32.png and favicon.ico (16, 32 and 48 px) for the
+//   tab, icons/mark-64.png and mark-128.png beside the name, apple-touch-icon.png (180 px), and the web
+//   app manifest's icons/icon-192.png, icon-512.png and icon-maskable-512.png (its safe circle kept clear).
 // - cards: og/world-drive.png, the 1200 × 630 card a link to the game shows in a chat or a post
-//   (og:image), and og/<slug>.png for each place's page (drive/site/places.js). The name, the line
-//   under it and the Earth are drawn in HTML and CSS; the car is the muscle car as World Drive
-//   draws it, on nothing. No picture of Google's tiles: the cards are World Drive's own drawing.
+//   (og:image), drawn over exports/og-hero.png (a picture made with hi3D), and og/<slug>.png for each
+//   place's page (drive/site/places.js), whose name, line and Earth are drawn in HTML and CSS and whose
+//   car is the muscle car as World Drive draws it, on nothing. No picture of Google's tiles.
 // - moon, mars, vesta, ceres (a world made in the page, worlds.js's OFF_EARTH): og/<world>.png for
 //   its page (/moon/ to /ceres/), the world from space as World Drive's globe shows it, and
 //   og/<world>-<slug>.png for each of its places' pages (drive/site/<world>.js): World Drive itself,
@@ -16,7 +17,9 @@
 //   the Moon, toward the Earth where it's low enough in the sky to share the picture with the ground,
 //   so it's where it really is), with the words over it as the other cards have them. The Moon and
 //   Mars are NASA's (public domain), Vesta and Ceres from NASA's Dawn mission, and all drawn by the
-//   game, so these are pictures of them, not of Google's tiles. Until a world's are drawn its pages
+//   game, so these are pictures of them, not of Google's tiles.
+// - build: og/build.png, World Drive Build's card (/build/'s og:image), drawn over
+//   exports/og-build-hero.png (a construction site at golden hour, made with hi3D), as the game's is. Until a world's are drawn its pages
 //   show World Drive's own card (build.js looks for each file). Slow: a drop-in in Chromium's
 //   software renderer takes 15 to 30 s and a frame a second or two, so they're only drawn when asked
 //   for by name; `moon tycho plato` draws just those places' cards, `mars hub` just Mars's own, and
@@ -46,14 +49,15 @@ const VIEW = [ 1, 0.32, - 0.95 ];
 const asked = process.argv.slice( 2 );
 const wanted = what => asked.length === 0 ? ! OFF_EARTH.includes( what ) : asked.includes( what );
 
-// The globe with a road over it, as the page's favicon has been since the start: a 64-unit square.
-const GLOBE = `<circle cx="32" cy="32" r="30" fill="#155a9c"/><path d="M10 40c8-4 14-4 22 0s14 4 22 0" stroke="#ffd23f" stroke-width="7" fill="none" stroke-linecap="round"/>`;
-const svg = ( inner, { size = 64, background = null, scale = 1 } = {} ) => {
-
-	const pad = 32 - 32 * scale;
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${ size }" height="${ size }">${ background ? `<rect width="64" height="64" fill="${ background }"/>` : '' }<g transform="translate(${ pad } ${ pad }) scale(${ scale })">${ inner }</g></svg>`;
-
-};
+// World Drive's mark: the globe with the road and the car round it (the logo's emblem, made with hi3D:
+// exports/worlddrive-logo.png), cut out on transparent. Every icon is drawn from it.
+const MARK = new URL( '../exports/worlddrive-mark-transparent.png', import.meta.url );
+// og/world-drive.png's picture: the muscle car leaping off a highway round the Earth over a city at
+// sunrise (made with hi3D, Nano-Banana-Pro), cropped to the card with the words over its dark left.
+const HERO = new URL( '../exports/og-hero.png', import.meta.url );
+const NAVY = '#070c16';
+// og/build.png's picture: a city construction site at golden hour (made with hi3D, Nano-Banana 2).
+const BUILD_HERO = new URL( '../exports/og-build-hero.png', import.meta.url );
 
 // The words on every card: the name (big, or small over a place's title), the line or the place's
 // region, the chips and the address.
@@ -168,13 +172,13 @@ for ( const word of asked ) {
 		naming = word;
 		if ( ! worldsAsked.has( word ) ) worldsAsked.set( word, [] );
 
-	} else if ( word === 'icons' || word === 'cards' ) {
+	} else if ( word === 'icons' || word === 'cards' || word === 'build' ) {
 
 		naming = null;
 
 	} else if ( ! naming ) {
 
-		throw new Error( `${ word } isn't icons, cards or a world (${ OFF_EARTH.join( ', ' ) }): name the world before its places` );
+		throw new Error( `${ word } isn't icons, cards, build or a world (${ OFF_EARTH.join( ', ' ) }): name the world before its places` );
 
 	} else {
 
@@ -188,19 +192,36 @@ for ( const word of asked ) {
 
 if ( wanted( 'icons' ) ) await drawIcons();
 if ( wanted( 'cards' ) ) await drawCards();
+if ( wanted( 'build' ) ) await drawBuildCard();
 for ( const [ world, named ] of worldsAsked ) await drawWorld( world, named.length ? named : [ 'hub', ...WORLD_SITES[ world ].pages.map( place => place.slug ) ] );
 
 async function drawIcons() {
 
 	mkdirSync( new URL( 'icons/', PUBLIC ), { recursive: true } );
-	writeFileSync( new URL( 'favicon.svg', PUBLIC ), `${ svg( GLOBE ) }\n` );
-	const png = ( text, size ) => sharp( Buffer.from( text ), { density: 72 * size / 64 } ).resize( size, size ).png( { compressionLevel: 9, palette: true } ).toBuffer();
-	writeFileSync( new URL( 'favicon.ico', PUBLIC ), ico( await Promise.all( [ 16, 32, 48 ].map( size => png( svg( GLOBE, { size } ), size ) ) ), [ 16, 32, 48 ] ) );
-	// On a home screen the icon is a square, cornered by the phone: the globe on the night sky.
-	writeFileSync( new URL( 'apple-touch-icon.png', PUBLIC ), await png( svg( GLOBE, { size: 180, background: '#070c16', scale: 0.8 } ), 180 ) );
-	for ( const size of [ 192, 512 ] ) writeFileSync( new URL( `icons/icon-${ size }.png`, PUBLIC ), await png( svg( GLOBE, { size } ), size ) );
-	// Maskable: anything outside the middle 80 % may be cut off, so the globe sits inside that.
-	writeFileSync( new URL( 'icons/icon-maskable-512.png', PUBLIC ), await png( svg( GLOBE, { size: 512, background: '#070c16', scale: 0.72 } ), 512 ) );
+	// The mark at `size`, as palette PNGs (a few kB each); on the night sky, at `scale` of the square,
+	// when it's for a home screen (a square the phone corners) or a web app's icon.
+	const mark = size => sharp( MARK.pathname ).resize( size, size, { kernel: 'lanczos3' } ).png().toBuffer();
+	const png = async ( size, { background = null, scale = 1 } = {} ) => {
+
+		if ( ! background ) return sharp( await mark( size ) ).png( { compressionLevel: 9, palette: true } ).toBuffer();
+		const inner = Math.round( size * scale );
+		return sharp( { create: { width: size, height: size, channels: 4, background } } )
+			.composite( [ { input: await mark( inner ), gravity: 'center' } ] ).png( { compressionLevel: 9, palette: true } ).toBuffer();
+
+	};
+
+	// The browser's tab: favicon.svg (the 64 px mark inside, which every browser that reads an SVG icon
+	// shows sharply in a tab), icons/favicon-32.png for the ones that don't (Safari), and favicon.ico.
+	writeFileSync( new URL( 'favicon.svg', PUBLIC ), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><image width="64" height="64" href="data:image/png;base64,${ ( await png( 64 ) ).toString( 'base64' ) }"/></svg>` );
+	writeFileSync( new URL( 'icons/favicon-32.png', PUBLIC ), await png( 32 ) );
+	writeFileSync( new URL( 'favicon.ico', PUBLIC ), ico( await Promise.all( [ 16, 32, 48 ].map( size => png( size ) ) ), [ 16, 32, 48 ] ) );
+	// Beside the name, on the game's screens and the site's pages (style.css and site.css's .logo img).
+	for ( const size of [ 64, 128 ] ) writeFileSync( new URL( `icons/mark-${ size }.png`, PUBLIC ), await png( size ) );
+	// On a home screen the icon is a square, cornered by the phone: the mark on the night sky.
+	writeFileSync( new URL( 'apple-touch-icon.png', PUBLIC ), await png( 180, { background: NAVY, scale: 0.88 } ) );
+	for ( const size of [ 192, 512 ] ) writeFileSync( new URL( `icons/icon-${ size }.png`, PUBLIC ), await png( size, { background: NAVY, scale: 0.9 } ) );
+	// Maskable: anything outside the middle 80 % may be cut off, so the mark sits inside that.
+	writeFileSync( new URL( 'icons/icon-maskable-512.png', PUBLIC ), await png( 512, { background: NAVY, scale: 0.72 } ) );
 	console.log( 'Drew favicon.svg, favicon.ico, apple-touch-icon.png and icons/' );
 
 }
@@ -247,8 +268,10 @@ async function drawCards() {
 		const trimmed = await sharp( Buffer.from( car.split( ',' )[ 1 ], 'base64' ) ).trim( { threshold: 1 } ).png().toBuffer();
 		const carUrl = `data:image/png;base64,${ trimmed.toString( 'base64' ) }`;
 
+		const hero = await sharp( HERO.pathname ).resize( CARD[ 0 ], CARD[ 1 ], { fit: 'cover', position: 'attention' } ).png().toBuffer();
+		const heroUrl = `data:image/png;base64,${ hero.toString( 'base64' ) }`;
 		const cards = [
-			{ file: 'world-drive.png', html: cardHtml( { carUrl } ) },
+			{ file: 'world-drive.png', html: heroHtml( heroUrl ) },
 			...PLACES.map( place => ( { file: `${ place.slug }.png`, html: cardHtml( { carUrl, place } ) } ) ),
 		];
 		const card = await browser.newPage( { viewport: { width: CARD[ 0 ], height: CARD[ 1 ] } } );
@@ -258,8 +281,10 @@ async function drawCards() {
 			await card.setContent( html );
 			await card.evaluate( () => document.fonts.ready );
 			const shot = await card.screenshot( { type: 'png' } );
-			// A palette keeps each card small (they're fetched by every chat a link is posted in).
-			await sharp( shot ).png( { palette: true, quality: 92, dither: 0.6, compressionLevel: 9 } ).toFile( new URL( `og/${ file }`, PUBLIC ).pathname );
+			// A palette keeps each card small (they're fetched by every chat a link is posted in); the
+			// game's own, a photograph all over, with fewer colours to stay under CARD_BYTES (250 kB).
+			const photo = file === 'world-drive.png' ? { colours: 96, quality: 60, dither: 0, effort: 10 } : { quality: 92, dither: 0.6 };
+			await sharp( shot ).png( { palette: true, compressionLevel: 9, ...photo } ).toFile( new URL( `og/${ file }`, PUBLIC ).pathname );
 			console.log( `Drew og/${ file }` );
 
 		}
@@ -270,6 +295,61 @@ async function drawCards() {
 		vite.stop();
 
 	}
+
+}
+
+// World Drive Build's card (og/build.png): its words over the dark left of its picture, as the
+// game's card has them. Only a browser to lay out the words: no dev server, nothing of the game.
+async function drawBuildCard() {
+
+	const { chromium } = require( 'playwright' );
+	const browser = await chromium.launch();
+	try {
+
+		// (Softened a touch: a photograph's fine noise is what makes a card heavy.)
+		const hero = await sharp( BUILD_HERO.pathname ).resize( CARD[ 0 ], CARD[ 1 ], { fit: 'cover', position: 'right' } ).blur( 0.8 ).png().toBuffer();
+		const card = await browser.newPage( { viewport: { width: CARD[ 0 ], height: CARD[ 1 ] } } );
+		await card.route( /^https?:\/\//, route => route.abort() );
+		await card.setContent( buildHtml( `data:image/png;base64,${ hero.toString( 'base64' ) }` ) );
+		await card.evaluate( () => document.fonts.ready );
+		const shot = await card.screenshot( { type: 'png' } );
+		// (Fewer colours than the game's: a photograph all over, it needs them to stay under the
+		// 250 kB a card may be, test-drive-seo.mjs's CARD_BYTES.)
+		await sharp( shot ).png( { palette: true, colours: 64, quality: 60, dither: 0, compressionLevel: 9, effort: 10 } ).toFile( new URL( 'og/build.png', PUBLIC ).pathname );
+		console.log( 'Drew og/build.png' );
+
+	} finally {
+
+		await browser.close();
+
+	}
+
+}
+
+function buildHtml( heroUrl ) {
+
+	return `<!doctype html><html><head><meta charset="utf-8"><style>
+		* { box-sizing: border-box; }
+		html, body { margin: 0; width: ${ CARD[ 0 ] }px; height: ${ CARD[ 1 ] }px; overflow: hidden; }
+		body { position: relative; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+			color: #f4f7fb; background: ${ NAVY } url( ${ heroUrl } ) center / cover; }
+		.shade { position: absolute; inset: 0;
+			background: linear-gradient( 90deg, rgba( 7, 12, 22, 0.92 ) 0%, rgba( 7, 12, 22, 0.7 ) 38%, rgba( 7, 12, 22, 0 ) 64% ); }
+		${ WORDS_CSS }
+		.words { text-shadow: 0 3px 18px rgba( 0, 0, 0, 0.6 ); }
+		.small-logo { font-size: 40px; }
+		.place { font-size: 92px; color: #ffd23f; }
+		.tagline { color: rgba( 244, 247, 251, 0.92 ); }
+		.chips { width: 560px; }
+		.chips span { text-shadow: none; }
+	</style></head><body>
+		<div class="shade"></div>
+		<div class="words"><p class="small-logo">World <b>Drive</b></p>
+			<h1 class="place">BUILD</h1>
+			<p class="tagline">Lay out a construction site on a 3D map of the real address.</p>
+			<p class="chips"><span>Real-scale equipment</span><span>Earthworks</span><span>In your browser</span></p></div>
+		<p class="url">worlddrive.app/build</p>
+	</body></html>`;
 
 }
 
@@ -557,6 +637,32 @@ function esc( text ) {
 
 // The card: the night sky, the top of the Earth (the test globe's blue, with its lines) curving
 // along the bottom, the car driving over it with a boost's trail, and the words.
+// World Drive's own card: the hero picture, darkened to the left under the name, the line, the chips
+// and the address.
+function heroHtml( heroUrl ) {
+
+	return `<!doctype html><html><head><meta charset="utf-8"><style>
+		* { box-sizing: border-box; }
+		html, body { margin: 0; width: ${ CARD[ 0 ] }px; height: ${ CARD[ 1 ] }px; overflow: hidden; }
+		body { position: relative; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+			color: #f4f7fb; background: ${ NAVY } url( ${ heroUrl } ) center / cover; }
+		.shade { position: absolute; inset: 0;
+			background: linear-gradient( 90deg, rgba( 7, 12, 22, 0.88 ) 0%, rgba( 7, 12, 22, 0.6 ) 34%, rgba( 7, 12, 22, 0 ) 58% ); }
+		${ WORDS_CSS }
+		.words { text-shadow: 0 3px 18px rgba( 0, 0, 0, 0.6 ); }
+		.tagline { color: rgba( 244, 247, 251, 0.92 ); }
+		.chips { width: 520px; }
+		.chips span { text-shadow: none; }
+	</style></head><body>
+		<div class="shade"></div>
+		<div class="words"><h1 class="logo">World <b>Drive</b></h1>
+			<p class="tagline">Pick anywhere on Earth. Drop in. Drive.</p>
+			<p class="chips"><span>Real cities in 3D</span><span>Stunts · Boosts · Fly</span><span>Free in your browser</span></p></div>
+		<p class="url">worlddrive.app</p>
+	</body></html>`;
+
+}
+
 function cardHtml( { carUrl, place = null } ) {
 
 	const words = place

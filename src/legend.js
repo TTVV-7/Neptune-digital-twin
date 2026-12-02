@@ -6,6 +6,7 @@
 // (layers.js) stands on top of it, in the same column (stack()), and is placed with it.
 
 import { getKind, resizeShape } from './kinds.js';
+import { SITE } from './config.js';
 
 const STORAGE_KEY = 'neptune-twin.legend';
 // Narrower than this (px) counts as a phone: the panel starts folded away.
@@ -96,8 +97,19 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 	panel.querySelector( '.hide' ).addEventListener( 'click', () => setOpen( false ) );
 	panel.querySelector( '.all' ).addEventListener( 'click', () => toggleHelp() );
 
-	// What the player is doing, as { title, rows, note }.
+	// What the player is doing, as { title, rows, note }. In plan view (plan-view.js) the mouse and
+	// the keys that move pan the plan, and O goes back to 3D.
 	function current() {
+
+		const doing = activity();
+		if ( ! controls.plan || driver.active ) return doing;
+		const rows = doing.rows.map( ( [ chips, text ] ) => [ chips, text === 'Look around' || text === 'Move' ? 'Pan' : text ] );
+		if ( ! rows.some( ( [ chips ] ) => chips[ 0 ] === 'O' ) ) rows.push( [ [ 'O' ], 'Back to the 3D view' ] );
+		return { ...doing, rows };
+
+	}
+
+	function activity() {
 
 		if ( driver.active ) {
 
@@ -109,12 +121,18 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 		const sidebar = getSidebar();
 		const line = sidebar?.getLine();
 		if ( line ) return lineRows( line );
+		// A tool that says what it does itself (a markup, markups.js), given how the pointer clicks.
+		const own = sidebar?.getTool?.()?.legend?.( { click, mouse } );
+		if ( own ) return own;
 		const tool = library.querySelector( '.card.tool.active' );
 		if ( tool ) return drawingRows( tool.querySelector( '.name' )?.textContent ?? '' );
 		if ( library.classList.contains( 'placing' ) ) return placingRows( models.entries.find( entry => entry.placing )?.state.name ?? '' );
+		const several = sidebar?.getSelection?.() ?? [];
+		if ( several.length > 1 ) return groupRows( several.length );
 		const selected = sidebar?.getSelected();
 		if ( selected ) return selectedRows( selected );
 		if ( sidebar?.isOpen() ) return libraryRows();
+		if ( controls.plan ) return planRows();
 		return controls.mode === 'walk' ? walkRows() : flyRows();
 
 	}
@@ -135,7 +153,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 	// Before / After (layers.js).
 	function beforeRow() {
 
-		return [ [ 'B' ], getLayers()?.before ? 'After: show your changes again' : 'Before: the site as Google captured it' ];
+		return [ [ 'B' ], getLayers()?.before ? 'After: show your changes again' : SITE.blank ? 'Before: the blank ground' : 'Before: the site as Google captured it' ];
 
 	}
 
@@ -161,6 +179,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			driveRow(),
 			beforeRow(),
 			...undergroundRows(),
+			[ [ 'O' ], 'Plan view (top down)' ],
 			[ [ 'L' ], 'Library: place equipment' ],
 		] };
 
@@ -178,7 +197,47 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			driveRow(),
 			beforeRow(),
 			...undergroundRows(),
+			[ [ 'O' ], 'Plan view (top down)' ],
 			[ [ 'L' ], 'Library: place equipment' ],
+		] };
+
+	}
+
+	// Plan view (plan-view.js): straight down, north up, the grid in metres east and north.
+	function planRows() {
+
+		return { title: 'Plan view', rows: [
+			[ [ '~Drag' ], 'The ground: pan' ],
+			...mouse ? [ [ [ '~Right-drag' ], 'Pan, anywhere' ] ] : [],
+			...mouse ? [ [ [ '~Wheel' ], 'Zoom about the cursor' ] ] : [],
+			[ [ 'W', 'A', 'S', 'D' ], 'Pan · Shift for faster' ],
+			[ [ 'Q', '/', 'E' ], 'Zoom out · in' ],
+			[ [ 'O' ], 'Back to the 3D view' ],
+			driveRow(),
+			beforeRow(),
+			[ [ 'L' ], 'Library: place equipment' ],
+		], note: 'The grid is in metres east and north of the site point, as on Claude\'s view_site.' };
+
+	}
+
+	// The keys for copy, paste and the rest: Ctrl, or ⌘ on a Mac.
+	const mod = /Mac|iPhone|iPad/.test( navigator.platform ?? '' ) ? '⌘' : 'Ctrl';
+
+	// Several selected together (sidebar.js).
+	function groupRows( n ) {
+
+		return { title: `Selected: ${ n } items`, rows: [
+			[ [ '~Drag' ], 'One of them: move them all' ],
+			[ [ '~Drag' ], 'The round handle: rotate them about their middle' ],
+			[ [ 'R', '/', 'Shift', '+', 'R' ], 'Turn them 15°' ],
+			[ [ 'Shift', '+', `~${ click }` ], 'Add another, or take one out' ],
+			[ [ mod, '+', 'C' ], 'Copy · X cut · V paste at the pointer (opens the library)' ],
+			[ [ mod, '+', 'D' ], 'Duplicate them' ],
+			[ [ mod, '+', 'L' ], 'Lock them, or unlock them' ],
+			[ [ 'Delete' ], 'Delete them' ],
+			[ [ mod, '+', 'Z' ], 'Undo · Shift+Z redo' ],
+			[ [ 'P' ], 'What they are, and changes to them all' ],
+			[ [ 'Esc' ], 'Deselect' ],
 		] };
 
 	}
@@ -192,6 +251,8 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			[ [ '~Row' ], 'On a card: draw a line to place many' ],
 			[ [ `~${ click }` ], 'Something placed: select it' ],
 			[ [ '~Drag' ], 'Something placed: move it' ],
+			...mouse ? [ [ [ 'Shift', '+', '~Drag' ], 'On the ground: select a box' ] ] : [ [ [ '~Select' ], 'Then drag: select a box' ] ],
+			[ [ mod, '+', 'A' ], 'Select all · V paste · Z undo' ],
 			...mouse ? [ [ [ '~Right-drag' ], 'Look around' ] ] : [],
 			...zoom,
 			[ [ 'W', 'A', 'S', 'D' ], 'Move' ],
@@ -244,6 +305,16 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 
 	function selectedRows( entry ) {
 
+		// Locked (sidebar.js): it stays as it is, so there's nothing to drag or press but to unlock it.
+		if ( entry.locked ) return { title: `Locked: ${ entry.state.name ?? '' }`, rows: [
+			[ [ mod, '+', 'L' ], 'Unlock it, to move or change it' ],
+			[ [ `~${ click }` ], 'The buttons above it: edit, unlock, hide' ],
+			[ [ 'P' ], 'Its settings (read-only while it\'s locked)' ],
+			[ [ 'Shift', '+', `~${ click }` ], 'Another: select it too' ],
+			[ [ mod, '+', 'C' ], 'Copy it (copies aren\'t locked) · Z undo' ],
+			[ [ 'Esc' ], window.twin?.section?.view ? 'Close the section' : 'Deselect' ],
+		], note: 'Locked, it can\'t be moved, turned, resized or deleted.' };
+
 		// What its handles and toolbar (handles.js, toolbar.js) offer: areas, pits and piles (kinds
 		// with `resize`) have a size to change and a pit a depth; a round pile doesn't turn. Kept
 		// short, as the panel can cover the item's handles: R and Delete are on the buttons' tips.
@@ -253,20 +324,40 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 		const drivable = getDriving()?.isDrivable( entry );
 		// Buttons other modules add (a row's Break apart, rows.js), as the toolbar shows them.
 		const extras = getSidebar()?.toolbar.labels( entry ) ?? [];
-		const buttons = [ turns && 'rotate', shape && 'size', drivable && 'drive', ...extras.map( text => text.toLowerCase() ), 'edit', 'hide', 'delete' ].filter( Boolean );
+		// A kind with fields but no handles (the tower crane) still has a Size button for its size
+		// fields (as toolbar.js's sizeFields picks them), and P is where all its settings are.
+		const sized = !! shape || !! kind?.fields?.some( f => f.size && ! f.type && ( ! f.options || f.editor ) && ( ! f.when || f.when( entry.params ) ) );
+		const settings = ! shape && kind?.fields?.length > 0;
+		const buttons = [ turns && 'rotate', sized && 'size', drivable && 'drive', ...extras.map( text => text.toLowerCase() ), 'edit', 'lock', 'hide', 'delete' ].filter( Boolean );
 		const points = shape === 'points';
+		// A markup's points (markups.js): always as many, so no pluses and none taken out.
+		const fixed = points && kind.resize.fixed;
+		// A flatten area shaped by its points (flatten.js): round its outline, each with a height.
+		const closed = points && kind.resize.closed;
 		return { title: `Selected: ${ entry.state.name ?? '' }`, rows: [
 			[ [ '~Drag' ], 'Move it' ],
 			...turns ? [ [ [ '~Drag' ], 'The round handle: rotate' ] ] : [],
-			...points ? [
+			...fixed ? [ [ [ '~Drag' ], 'A dot: move that point' ] ] : closed ? [
+				[ [ '~Drag' ], 'A dot: move that corner' ],
+				[ [ '~Drag' ], 'A plus: add a corner there (or click it)' ],
+				[ mouse ? [ '~Click', '+', 'Delete' ] : [ '~Double-tap' ], 'A dot: take that corner out' ],
+				...mouse ? [ [ [ 'Alt', '+', '~Drag' ], 'A dot up or down: its height' ] ] : [],
+			] : points ? [
 				[ [ '~Drag' ], 'A dot: move that point of the line' ],
 				[ [ '~Drag' ], 'A plus: add a point there (or click it)' ],
 				[ [ mouse ? '~Double-click' : '~Double-tap' ], 'A dot: take that point out' ],
 			] : shape ? [ [ [ '~Drag' ], shape === 'rect' ? 'The square handles: resize' : 'The square handle: resize' ] ] : [],
 			...kind?.resize?.depth ? [ [ [ '~Drag' ], 'The arrow in the middle: depth' ] ] : [],
+			...kind?.resize?.raise ? [
+				[ [ '~Drag' ], 'The arrow in the middle: raise or lower' ],
+				[ [ 'PgUp', '/', 'PgDn' ], 'Raise / lower 0.25 m (Shift 0.05, Ctrl 1 m)' ],
+				[ [ 'Ctrl', '+', 'Z' ], 'Undo that (Shift for redo)' ],
+			] : [],
 			[ [ `~${ click }` ], `The buttons above it: ${ buttons.join( ', ' ) }` ],
-			[ [ 'P' ], points ? 'Spacing, item and position' : kind?.resize?.depth ? 'Sides, shoring, section; exact size' : shape ? 'Exact size and position' : 'Exact position' ],
+			[ [ 'P' ], fixed ? 'Its words, colour and position' : closed ? 'Surface, ground, heights at its corners' : points ? 'Spacing, item and position' : kind?.resize?.depth ? 'Sides, shoring, section; exact size' : shape ? 'Exact size and position' : settings ? 'Its settings and exact position' : 'Exact position' ],
 			...drivable ? [ [ [ 'V' ], 'Drive it' ] ] : [],
+			[ [ 'Shift', '+', `~${ click }` ], 'Another: select it too' ],
+			[ [ mod, '+', 'C' ], 'Copy · D duplicate · L lock · Z undo' ],
 			// An open section closes first (excavation-section.js).
 			[ [ 'Esc' ], window.twin?.section?.view ? 'Close the section' : 'Deselect' ],
 		] };

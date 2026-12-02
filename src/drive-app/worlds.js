@@ -95,7 +95,9 @@ const CERES_GROUND = {
 // spheroid [ equatorial, polar radius ] (m) whose surface is level there, its up along that
 // spheroid's normal rather than out from the middle (level.js); and `recentre`, how far (m) the car
 // goes before the scene's frame is moved to it while driving, so the ground's curve, a few metres a
-// kilometre there, never tilts the flat frame the car drives in (main.js).
+// kilometre there, never tilts the flat frame the car drives in (main.js). Mars has a `recentre` too,
+// for its plane (below), and a `planeReach`: how many times faster than the Earth's the plane may go
+// at its ceiling (src/plane.js's planeTopSpeed), its sights being thousands of km apart.
 export const WORLDS = {
 	earth: {
 		id: EARTH,
@@ -118,6 +120,10 @@ export const WORLDS = {
 		highest: 12000,
 		credit: 'Moon: NASA LRO (LROC, LOLA)',
 		ground: MOON_GROUND,
+		// Loose regolith (drive-surface.js): a third of the Earth's grip, the tail out on a long hold, and
+		// tracks that stay for good (till the ring of them comes round: drive-tracks.js), with no air to
+		// blow them away.
+		surface: { grip: 0.35, oversteer: 1, trackLife: Infinity },
 		// By the Apollo sites, on the side facing the Earth.
 		first: { lat: 12, lon: 18 },
 	},
@@ -137,6 +143,16 @@ export const WORLDS = {
 		highest: 22500,
 		credit: 'Mars: NASA MGS MOLA, Viking (USGS)',
 		ground: MARS_GROUND,
+		// Dust over firmer soil: the most grip of the far worlds, and its thin wind fills tracks in, slowly.
+		surface: { grip: 0.6, oversteer: 0.6, trackLife: 90 },
+		// Its sights are thousands of km apart (Olympus Mons to Valles Marineris is 4,400 km), so its
+		// plane goes up to 4.5 times the Earth's top speed (54,000 km/h at the ceiling: about 5 minutes
+		// between them, not 22), and the scene follows it (every 10 km, a sixth of a degree of Mars's
+		// curve; till 2026-11-29 the frame stayed where it was dropped in, and a long flight climbed away
+		// from the ground as Mars curved off under it). 10 km is GO_NEAR's too (main.js), so going to a
+		// friend is as it was.
+		planeReach: 4.5,
+		recentre: 10000,
 		// Over Valles Marineris, with the Tharsis volcanoes to the west.
 		first: { lat: - 5, lon: - 80 },
 	},
@@ -158,6 +174,8 @@ export const WORLDS = {
 		recentre: 1000,
 		credit: 'Vesta: NASA Dawn (DLR, USGS)',
 		ground: VESTA_GROUND,
+		// Hardly any gravity holding the tyres down: the loosest.
+		surface: { grip: 0.25, oversteer: 1, trackLife: Infinity },
 		// Over the Snowman's craters and the equator's troughs, Rheasilvia's rim to the south.
 		first: { lat: - 20, lon: 0 },
 	},
@@ -179,6 +197,8 @@ export const WORLDS = {
 		recentre: 1500,
 		credit: 'Ceres: NASA Dawn (DLR, USGS)',
 		ground: CERES_GROUND,
+		// As loose as Vesta, its gravity hardly more.
+		surface: { grip: 0.25, oversteer: 1, trackLife: Infinity },
 		// Over Occator and its bright spots.
 		first: { lat: 20, lon: - 120 },
 	},

@@ -1,4 +1,5 @@
 import './finds.css';
+import { putIcon } from './icons.js';
 import {
 	AdditiveBlending, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3,
 } from 'three';
@@ -349,7 +350,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		card ??= makeCard();
 		const { have, of } = countIn( ids(), info.world );
 		card.classList.toggle( 'compact', compact );
-		card.querySelector( '.finds-card-icon' ).textContent = info.icon;
+		putIcon( card.querySelector( '.finds-card-icon' ), 'finds', info.kindId, info.icon );
 		card.querySelector( '.finds-card-kind' ).textContent = `Discovered · ${ info.kind } · ${ WORLDS[ info.world ].name }`;
 		card.querySelector( '.finds-card-count' ).textContent = `${ have } / ${ of }`;
 		card.querySelector( '.finds-card-name' ).textContent = info.name;
@@ -487,7 +488,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		const found = has( id );
 		const item = element( 'li', `finds-tile ${ found ? 'found' : 'missing' }` );
 		item.dataset.id = id;
-		const icon = element( 'span', 'icon', info.icon );
+		const icon = putIcon( element( 'span', 'icon' ), 'finds', info.kindId, info.icon );
 		icon.setAttribute( 'aria-hidden', 'true' );
 		const body = element( 'div', 'body' );
 		body.append( element( 'b', 'name', info.name ), element( 'span', 'kind small', info.kind ) );

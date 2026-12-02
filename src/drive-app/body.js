@@ -28,7 +28,7 @@ import {
 } from 'three';
 import { Ellipsoid } from '3d-tiles-renderer';
 import { useFastRaycast } from '../raycast.js';
-import { createGround } from './body-height.js';
+import { createGround, noise } from './body-height.js';
 import { moonGround } from './moon-height.js';
 import { MOON, WORLDS } from './worlds.js';
 
@@ -150,6 +150,22 @@ const RUSH = 40;
 const GRIT = 4;
 const GRAVEL = 32;
 const GRIT_FAR = 220;
+// So the fine grit's 4 m tile doesn't show as a repeat, where it's read is pushed about by the coarse
+// grit (WARP: tiles at full coarse grit); and the grit shades the ground as small bumps (BUMP: m of
+// height at full grit), but only where each of its texels is under about a pixel: closer, linearly
+// filtered, they'd light as flat blocks. Broad patches of lighter and
+// darker ground, PATCH m and a smaller PATCH_SMALL m across, PATCH_DEPTH brighter or darker at most,
+// are made in each square's points (squareOf: nothing for the shader to do), fading out on squares
+// coarser than PATCH_FROM m between points, gone by PATCH_LEVELS levels coarser.
+const WARP = 0.37;
+const PATCH = 140;
+const PATCH_SMALL = 53;
+const PATCH_DEPTH = 0.22;
+const BUMP = 0.06;
+// The grit tile's texels across (gritTexture's size).
+const GRIT_TEXELS = 256;
+const PATCH_FROM = 8;
+const PATCH_LEVELS = 4;
 // The Earth in the Moon's sky, over the middle of the near side (0° N 0° E, which always faces it):
 // 1.9° across as it really is, drawn at 2.5°, as big as it looks to someone standing there (a body
 // low in the sky looks bigger than it is, as the Moon does from the Earth).
@@ -618,6 +634,8 @@ function squareOf( node ) {
 	const { radius, ground } = space;
 	const spacing = space.face / 2 ** level / SEGMENTS;
 	const step = size / SEGMENTS;
+	// How much of the broad patches this square has, by how coarse it is (see PATCH).
+	const patchy = PATCH_DEPTH * MathUtils.clamp( 1 - Math.log2( Math.max( 1, spacing / PATCH_FROM ) ) / PATCH_LEVELS, 0, 1 );
 	for ( let j = 0; j < RING; j ++ ) {
 
 		for ( let i = 0; i < RING; i ++ ) {
@@ -633,6 +651,12 @@ function squareOf( node ) {
 			_grid[ k * 3 + 1 ] = _dir.y * r;
 			_grid[ k * 3 + 2 ] = _dir.z * r;
 			_shade[ k ] = _ground.shade;
+			if ( patchy > 0 ) {
+
+				const x = _grid[ k * 3 ], y = _grid[ k * 3 + 1 ], z = _grid[ k * 3 + 2 ];
+				_shade[ k ] *= 1 + patchy * ( 0.65 * noise( x / PATCH, y / PATCH, z / PATCH, 71 ) + 0.35 * noise( x / PATCH_SMALL, y / PATCH_SMALL, z / PATCH_SMALL, 72 ) );
+
+			}
 
 		}
 
@@ -820,6 +844,7 @@ function makeMaterial( look ) {
 			lommel: { value: shade.lommel },
 			tint: { value: new Vector3( ...shade.tint ?? [ 1, 1, 1 ] ) },
 			gritScale: { value: new Vector3( 1 / GRIT, 1 / GRAVEL, GRIT_FAR ) },
+			gritWarp: { value: new Vector3( WARP, BUMP, GRIT_TEXELS ) },
 			// The haze's colour, and how much of it there is (set as the camera climbs: placeSky); and
 			// how far off (m) it hides half of what's there (0 for none).
 			haze: { value: haze ? new Vector4( ...new Color( haze.colour ).toArray(), 1 ) : new Vector4( 0, 0, 0, 0 ) },
@@ -868,6 +893,7 @@ function makeMaterial( look ) {
 			uniform float lommel;
 			uniform vec3 tint;
 			uniform vec3 gritScale;
+			uniform vec3 gritWarp;
 			uniform vec4 haze;
 			uniform float hazeHalf;
 			uniform float lensAmount;
@@ -888,6 +914,7 @@ function makeMaterial( look ) {
 			float triplanar( vec3 p, vec3 w ) {
 				return texture2D( grit, p.yz ).r * w.x + texture2D( grit, p.zx ).r * w.y + texture2D( grit, p.xy ).r * w.z;
 			}
+
 
 			void main() {
 				#include <logdepthbuf_fragment>
@@ -927,9 +954,24 @@ function makeMaterial( look ) {
 				w /= w.x + w.y + w.z;
 				float near = 1.0 - smoothstep( gritScale.z * 0.25, gritScale.z, distance );
 				if ( near > 0.0 ) {
-					float fine = triplanar( vGrit * gritScale.x, w );
 					float coarse = triplanar( vGrit * gritScale.y, w );
-					albedo *= mix( 1.0, ( 0.78 + 0.44 * fine ) * ( 0.88 + 0.24 * coarse ), near );
+					vec3 fineAt = vGrit * gritScale.x + coarse * gritWarp.x;
+					float fine = triplanar( fineAt, w );
+					albedo *= mix( 1.0, ( 0.72 + 0.56 * fine ) * ( 0.82 + 0.36 * coarse ), near );
+					// Small bumps where the grit's texels are each under about a pixel (three.js's
+					// perturbNormalArb): the ground's normal tipped by how its height changes across the screen.
+					float fineKeep = smoothstep( 0.35, 0.9, 1.0 / ( length( fwidth( fineAt ) ) * gritWarp.z + 1e-4 ) ) ;
+					float coarseKeep = smoothstep( 0.35, 0.9, 1.0 / ( length( fwidth( vGrit * gritScale.y ) ) * gritWarp.z + 1e-4 ) );
+					fineKeep = 1.0 - fineKeep;
+					coarseKeep = 1.0 - coarseKeep;
+					float h = ( 0.4 * fine * fineKeep + coarse * coarseKeep ) * gritWarp.y * near;
+					vec3 dpx = dFdx( vWorld );
+					vec3 dpy = dFdy( vWorld );
+					vec3 r1 = cross( dpy, n );
+					vec3 r2 = cross( n, dpx );
+					float det = dot( dpx, r1 );
+					vec3 grad = sign( det ) * ( dFdx( h ) * r1 + dFdy( h ) * r2 );
+					n = normalize( abs( det ) * n - grad );
 				}
 
 				float mu0 = max( dot( n, sun ), 0.0 );

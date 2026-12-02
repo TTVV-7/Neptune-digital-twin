@@ -85,6 +85,32 @@
 		"own": "Weave-Trial: railbridge/Rail_Footbridge.glb"
 	},
 	{
+		"id": "scaffold-tower-ringlock-mobile",
+		"name": "Ringlock mobile scaffold tower (2 m bay, 5.7 m, castors)",
+		"category": "Access & scaffolding",
+		"file": "scaffold-tower-ringlock-mobile.glb",
+		"thumb": "thumbs/scaffold-tower-ringlock-mobile.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.34,
+			"width": 2.27,
+			"height": 5.75
+		},
+		"triangles": 38511,
+		"sizeKB": 367,
+		"source": {
+			"site": "Sketchfab",
+			"id": "05e5604ed6884ba8afc4736d09c5daba",
+			"url": "https://sketchfab.com/3d-models/ringlock-mobile-tower-05e5604ed6884ba8afc4736d09c5daba",
+			"title": "Ringlock Mobile Tower",
+			"author": "Meka_Canon",
+			"authorUrl": "https://sketchfab.com/Meka_Canon",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "rolling-stairs",
 		"name": "Rolling stairs (10 step)",
 		"category": "Access & scaffolding",
@@ -362,6 +388,58 @@
 		"own": "Weave-Trial: construction_site/Trailer_Concrete_Line_Pump.glb"
 	},
 	{
+		"id": "concrete-placing-boom-28m",
+		"name": "Concrete placing boom on tower (27 m reach, 20 m tower)",
+		"category": "Concrete & batching",
+		"file": "concrete-placing-boom-28m.glb",
+		"thumb": "thumbs/concrete-placing-boom-28m.webp",
+		"front": "+x",
+		"scale": 1,
+		"dimensions": {
+			"length": 29.55,
+			"width": 2.7,
+			"height": 25.03
+		},
+		"triangles": 37055,
+		"sizeKB": 332,
+		"source": {
+			"site": "Sketchfab",
+			"id": "5b059f6bc54642b0b38adf39c9952542",
+			"url": "https://sketchfab.com/3d-models/concrete-boom-5b059f6bc54642b0b38adf39c9952542",
+			"title": "Concrete Boom",
+			"author": "doty_aecom",
+			"authorUrl": "https://sketchfab.com/doty_aecom",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "mortar-silo",
+		"name": "Dry mortar / cement silo (approx. 30 m³, 8 m)",
+		"category": "Concrete & batching",
+		"file": "mortar-silo.glb",
+		"thumb": "thumbs/mortar-silo.webp",
+		"front": "+z",
+		"scale": 0.60492,
+		"dimensions": {
+			"length": 3.17,
+			"width": 3.88,
+			"height": 8.01
+		},
+		"triangles": 2379,
+		"sizeKB": 210,
+		"source": {
+			"site": "Sketchfab",
+			"id": "d984c6cd19f5459bb5004db3411a58f7",
+			"url": "https://sketchfab.com/3d-models/concrete-silo-night-racer-d984c6cd19f5459bb5004db3411a58f7",
+			"title": "Concrete Silo- Night Racer",
+			"author": "YdeJonge",
+			"authorUrl": "https://sketchfab.com/YdeJonge",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "mixer-stand",
 		"name": "Mixer stand (steel portal frame)",
 		"category": "Concrete & batching",
@@ -521,6 +599,32 @@
 		}
 	},
 	{
+		"id": "boom-lift-45ft-raised",
+		"name": "Articulating boom lift, raised (45 ft class)",
+		"category": "Cranes & lifts",
+		"file": "boom-lift-45ft-raised.glb",
+		"thumb": "thumbs/boom-lift-45ft-raised.webp",
+		"front": "+z",
+		"scale": 7.67955,
+		"dimensions": {
+			"length": 8.24,
+			"width": 2.28,
+			"height": 9.03
+		},
+		"triangles": 8033,
+		"sizeKB": 116,
+		"source": {
+			"site": "Sketchfab",
+			"id": "1b3a895ca270490f951b69bd113a884c",
+			"url": "https://sketchfab.com/3d-models/cherry-picker-raised-1b3a895ca270490f951b69bd113a884c",
+			"title": "Cherry Picker Raised",
+			"author": "doty_aecom",
+			"authorUrl": "https://sketchfab.com/doty_aecom",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "crane-carry-deck-mammoet-1824",
 		"name": "Carry-deck crane, Mammoet 1824 (boom up, outriggers set)",
 		"category": "Cranes & lifts",
@@ -564,6 +668,32 @@
 		}
 	},
 	{
+		"id": "crane-hook-block",
+		"name": "Crane hook block (50 t class)",
+		"category": "Cranes & lifts",
+		"file": "crane-hook-block.glb",
+		"thumb": "thumbs/crane-hook-block.webp",
+		"front": "+z",
+		"scale": 0.906851,
+		"dimensions": {
+			"length": 0.41,
+			"width": 0.68,
+			"height": 1.81
+		},
+		"triangles": 33178,
+		"sizeKB": 663,
+		"source": {
+			"site": "Sketchfab",
+			"id": "c23de791ddab490e86c0a27cc2ef79a9",
+			"url": "https://sketchfab.com/3d-models/crane-hook-c23de791ddab490e86c0a27cc2ef79a9",
+			"title": "Crane Hook",
+			"author": "Robert Wojciechowski",
+			"authorUrl": "https://sketchfab.com/robertvoy",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "crane-crawler",
 		"name": "Crawler crane (250 t, lattice boom)",
 		"category": "Cranes & lifts",
@@ -602,6 +732,32 @@
 				"right": 1.45,
 				"up": 2.9
 			}
+		}
+	},
+	{
+		"id": "tower-crane-luffing",
+		"name": "Luffing jib tower crane (46 m jib, raised)",
+		"category": "Cranes & lifts",
+		"file": "tower-crane-luffing.glb",
+		"thumb": "thumbs/tower-crane-luffing.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 45.8,
+			"width": 13.4,
+			"height": 73.08
+		},
+		"triangles": 12199,
+		"sizeKB": 254,
+		"source": {
+			"site": "Sketchfab",
+			"id": "e9a73f7b5cf842ada7ae97cc6282c6c6",
+			"url": "https://sketchfab.com/3d-models/self-erecting-tower-crane-e9a73f7b5cf842ada7ae97cc6282c6c6",
+			"title": "Self-erecting Tower Crane",
+			"author": "doty_aecom",
+			"authorUrl": "https://sketchfab.com/doty_aecom",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
 	},
 	{
@@ -653,6 +809,59 @@
 		"triangles": 57396,
 		"sizeKB": 402,
 		"own": "Weave-Trial: construction_site/Electric_Scissor_Lift_26ft.glb"
+	},
+	{
+		"id": "crane-truck-50t",
+		"name": "Truck crane, telescopic (50 t class, 4-axle, stowed)",
+		"category": "Cranes & lifts",
+		"file": "crane-truck-50t.glb",
+		"thumb": "thumbs/crane-truck-50t.webp",
+		"front": "+z",
+		"scale": 0.935311,
+		"dimensions": {
+			"length": 12.5,
+			"width": 2.95,
+			"height": 4.01
+		},
+		"triangles": 35778,
+		"sizeKB": 440,
+		"source": {
+			"site": "Sketchfab",
+			"id": "8c343b1ce4724631b4623e9ef7778163",
+			"url": "https://sketchfab.com/3d-models/mobile-hydraulic-truck-crane-telescopic-8c343b1ce4724631b4623e9ef7778163",
+			"title": "Mobile Hydraulic Truck Crane (Telescopic)",
+			"author": "doty_aecom",
+			"authorUrl": "https://sketchfab.com/doty_aecom",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "straw-bale-stack",
+		"name": "Straw bales, stacked (16 small square bales, 2.8 m / 9 ft long)",
+		"category": "Environmental & erosion control",
+		"file": "straw-bale-stack.glb",
+		"thumb": "thumbs/straw-bale-stack.webp",
+		"front": "+z",
+		"scale": 0.508,
+		"dimensions": {
+			"length": 1.02,
+			"width": 2.78,
+			"height": 1.48
+		},
+		"triangles": 9492,
+		"sizeKB": 1375,
+		"source": {
+			"site": "Sketchfab",
+			"id": "e01a6a0f9ed843279adfac2427c99679",
+			"url": "https://sketchfab.com/3d-models/hay-bale-e01a6a0f9ed843279adfac2427c99679",
+			"title": "Hay bale",
+			"author": "NoodlePoodle",
+			"authorUrl": "https://sketchfab.com/NoodePoodle",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "The bale stacked 16 times and recoloured to straw. Compressed and rescaled for this project"
+		}
 	},
 	{
 		"id": "backhoe-loader",
@@ -1206,6 +1415,1249 @@
 		"own": "Weave-Trial: construction_site/Wheel_Loader_3yd.glb"
 	},
 	{
+		"id": "wrecked-car",
+		"name": "Abandoned car wreck, rusted sedan (14 ft)",
+		"category": "Landscaping & site context",
+		"file": "wrecked-car.glb",
+		"thumb": "thumbs/wrecked-car.webp",
+		"front": "-x",
+		"scale": 6.54103,
+		"dimensions": {
+			"length": 4.24,
+			"width": 1.75,
+			"height": 1.15
+		},
+		"triangles": 123766,
+		"sizeKB": 1285,
+		"source": {
+			"site": "Sketchfab",
+			"id": "edf5a6638e0e4176893192a3913e195f",
+			"url": "https://sketchfab.com/3d-models/katapola-car-wreck-edf5a6638e0e4176893192a3913e195f",
+			"title": "Katapola Car Wreck",
+			"author": "vswrks",
+			"authorUrl": "https://sketchfab.com/vswrks",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; scanned ground and the shards of it hanging below the body removed"
+		}
+	},
+	{
+		"id": "tree-bb-pallet",
+		"name": "Balled-and-burlapped trees on pallet (4 nursery birches, 10 ft)",
+		"category": "Landscaping & site context",
+		"file": "tree-bb-pallet.glb",
+		"thumb": "thumbs/tree-bb-pallet.webp",
+		"front": "+z",
+		"scale": 0.01,
+		"dimensions": {
+			"length": 2.97,
+			"width": 3.18,
+			"height": 3.56
+		},
+		"triangles": 3342,
+		"sizeKB": 161,
+		"source": {
+			"site": "Sketchfab",
+			"id": "de6263e5400b4a52a795decf84f06575",
+			"url": "https://sketchfab.com/3d-models/birch-trees-de6263e5400b4a52a795decf84f06575",
+			"title": "Birch trees",
+			"author": "Igor_K.",
+			"authorUrl": "https://sketchfab.com/Igor_K.",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "One sapling from the pack, set four times on burlap root balls and a pallet modelled for this project. Compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "rock-outcrop",
+		"name": "Bedrock outcrop / rock ledge, basalt (8 × 7 m, 2.2 m high)",
+		"category": "Landscaping & site context",
+		"file": "rock-outcrop.glb",
+		"thumb": "thumbs/rock-outcrop.webp",
+		"front": "+z",
+		"scale": 0.999328,
+		"dimensions": {
+			"length": 7.1,
+			"width": 8,
+			"height": 2.21
+		},
+		"triangles": 93422,
+		"sizeKB": 1060,
+		"source": {
+			"site": "Sketchfab",
+			"id": "7cfd1e2118c54a5da3dcb0e324eefec8",
+			"url": "https://sketchfab.com/3d-models/basalt-rock-outcrop-on-beach-7cfd1e2118c54a5da3dcb0e324eefec8",
+			"title": "Basalt rock outcrop on beach",
+			"author": "b_nealie",
+			"authorUrl": "https://sketchfab.com/b_nealie",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; sand ground removed and levelled"
+		}
+	},
+	{
+		"id": "tree-birch-clump",
+		"name": "Birch tree, two-stem clump (8 m / 26 ft high)",
+		"category": "Landscaping & site context",
+		"file": "tree-birch-clump.glb",
+		"thumb": "thumbs/tree-birch-clump.webp",
+		"front": "+z",
+		"scale": 0.69,
+		"dimensions": {
+			"length": 8.67,
+			"width": 7.24,
+			"height": 8
+		},
+		"triangles": 14120,
+		"sizeKB": 842,
+		"source": {
+			"site": "Sketchfab",
+			"id": "08fe5117138e4fdaa7ca440ef1201e07",
+			"url": "https://sketchfab.com/3d-models/five-birch-trees-pack-lowpoly-lods-08fe5117138e4fdaa7ca440ef1201e07",
+			"title": "Five Birch trees pack (lowpoly, LODs)",
+			"author": "LOLIPOP",
+			"authorUrl": "https://sketchfab.com/lolipop_1707",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "One tree from the pack. Compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "boulder-large-2m",
+		"name": "Boulder, large (2 m high, ~7 t)",
+		"category": "Landscaping & site context",
+		"file": "boulder-large-2m.glb",
+		"thumb": "thumbs/boulder-large-2m.webp",
+		"front": "+z",
+		"scale": 0.6623,
+		"dimensions": {
+			"length": 1.6,
+			"width": 1.48,
+			"height": 2
+		},
+		"triangles": 11102,
+		"sizeKB": 612,
+		"source": {
+			"site": "Sketchfab",
+			"id": "620936a382274ab5bc108e1a64e17adc",
+			"url": "https://sketchfab.com/3d-models/realistic-boulder-620936a382274ab5bc108e1a64e17adc",
+			"title": "Realistic boulder",
+			"author": "Luke.G",
+			"authorUrl": "https://sketchfab.com/LukeCG",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "cattail-reed-clump",
+		"name": "Cattails / wetland reeds clump (2 m across, 1.8 m high)",
+		"category": "Landscaping & site context",
+		"file": "cattail-reed-clump.glb",
+		"thumb": "thumbs/cattail-reed-clump.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.04,
+			"width": 2.07,
+			"height": 1.76
+		},
+		"triangles": 34356,
+		"sizeKB": 323,
+		"source": {
+			"site": "Sketchfab",
+			"id": "2f35ed566d3d4d74abd6e7c48d82f8eb",
+			"url": "https://sketchfab.com/3d-models/cattails-2f35ed566d3d4d74abd6e7c48d82f8eb",
+			"title": "Cattails",
+			"author": "AlkaliDragon",
+			"authorUrl": "https://sketchfab.com/AlkaliDragon",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; 14 copies arranged into a clump"
+		}
+	},
+	{
+		"id": "commercial-building-small",
+		"name": "Commercial building, small single storey (brick, hip roof, 21 × 18 m)",
+		"category": "Landscaping & site context",
+		"file": "commercial-building-small.glb",
+		"thumb": "thumbs/commercial-building-small.webp",
+		"front": "+x",
+		"scale": 0.01,
+		"dimensions": {
+			"length": 21.17,
+			"width": 18.04,
+			"height": 4.81
+		},
+		"triangles": 42655,
+		"sizeKB": 1940,
+		"source": {
+			"site": "Sketchfab",
+			"id": "9e32430bcdfb4ee5aabcfdea64c6ee65",
+			"url": "https://sketchfab.com/3d-models/textured-commercial-building-9e32430bcdfb4ee5aabcfdea64c6ee65",
+			"title": "Textured Commercial Building",
+			"author": "Lodgelus",
+			"authorUrl": "https://sketchfab.com/lodgelus",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "cmu-block-wall",
+		"name": "Concrete block (CMU) wall section, 8 m (scanned, with kerb strip)",
+		"category": "Landscaping & site context",
+		"file": "cmu-block-wall.glb",
+		"thumb": "thumbs/cmu-block-wall.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.76,
+			"width": 8.17,
+			"height": 2.51
+		},
+		"triangles": 166216,
+		"sizeKB": 1012,
+		"source": {
+			"site": "Sketchfab",
+			"id": "ac768b3bb0b3455da44eb4acb76f896e",
+			"url": "https://sketchfab.com/3d-models/block-wall-ac768b3bb0b3455da44eb4acb76f896e",
+			"title": "Block wall",
+			"author": "Florian Stephens",
+			"authorUrl": "https://sketchfab.com/florianstephens",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "concrete-frame-under-construction",
+		"name": "Concrete frame building under construction (6 storey, block infill)",
+		"category": "Landscaping & site context",
+		"file": "concrete-frame-under-construction.glb",
+		"thumb": "thumbs/concrete-frame-under-construction.webp",
+		"front": "+z",
+		"scale": 0.62,
+		"dimensions": {
+			"length": 8.1,
+			"width": 14.35,
+			"height": 21.06
+		},
+		"triangles": 10819,
+		"sizeKB": 979,
+		"source": {
+			"site": "Sketchfab",
+			"id": "84e65d542fa9456593b10ffb0d0802ec",
+			"url": "https://sketchfab.com/3d-models/construction-84e65d542fa9456593b10ffb0d0802ec",
+			"title": "Construction",
+			"author": "Stas Gunko",
+			"authorUrl": "https://sketchfab.com/Stasgunko",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "tree-cottonwood-18m",
+		"name": "Cottonwood / poplar, mature riparian tree (18 m high, 12 m spread)",
+		"category": "Landscaping & site context",
+		"file": "tree-cottonwood-18m.glb",
+		"thumb": "thumbs/tree-cottonwood-18m.webp",
+		"front": "+z",
+		"scale": 1.1,
+		"dimensions": {
+			"length": 11.39,
+			"width": 11.35,
+			"height": 18.02
+		},
+		"triangles": 26415,
+		"sizeKB": 911,
+		"source": {
+			"site": "Sketchfab",
+			"id": "b47ff662f35644638cbf4c95eca4772a",
+			"url": "https://sketchfab.com/3d-models/poplar-tree-b47ff662f35644638cbf4c95eca4772a",
+			"title": "Poplar tree",
+			"author": "Georgeous",
+			"authorUrl": "https://sketchfab.com/intice184",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "tree-dead-snag",
+		"name": "Dead tree / hazard snag (9 m / 30 ft high)",
+		"category": "Landscaping & site context",
+		"file": "tree-dead-snag.glb",
+		"thumb": "thumbs/tree-dead-snag.webp",
+		"front": "+z",
+		"scale": 0.19,
+		"dimensions": {
+			"length": 4.84,
+			"width": 4.56,
+			"height": 8.88
+		},
+		"triangles": 37582,
+		"sizeKB": 2125,
+		"source": {
+			"site": "Sketchfab",
+			"id": "ec6a65e8a9c9440d94927a6c15ef4bf5",
+			"url": "https://sketchfab.com/3d-models/dead-tree-ec6a65e8a9c9440d94927a6c15ef4bf5",
+			"title": "Dead tree",
+			"author": "YN14R",
+			"authorUrl": "https://sketchfab.com/YN14R",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "log-fallen-tree-rootwad",
+		"name": "Fallen tree with root wad, dead pine (20 m)",
+		"category": "Landscaping & site context",
+		"file": "log-fallen-tree-rootwad.glb",
+		"thumb": "thumbs/log-fallen-tree-rootwad.webp",
+		"front": "-x",
+		"scale": 0.55,
+		"dimensions": {
+			"length": 20.1,
+			"width": 4.18,
+			"height": 2.32
+		},
+		"triangles": 22794,
+		"sizeKB": 1139,
+		"source": {
+			"site": "Sketchfab",
+			"id": "3e85a5c5759741a19599427a9486b28e",
+			"url": "https://sketchfab.com/3d-models/pinus-ponderosa-uprooted-ld-lod3-3e85a5c5759741a19599427a9486b28e",
+			"title": "Pinus Ponderosa Uprooted LD_LOD3",
+			"author": "henry-212",
+			"authorUrl": "https://sketchfab.com/henry-212",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"extraCredit": "Pinus ponderosa model from PlantCatalog (e-on software)",
+			"changes": "Cut level with the ground under the trunk. Compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "fern-clump",
+		"name": "Fern clump, woodland understory (0.8 m high)",
+		"category": "Landscaping & site context",
+		"file": "fern-clump.glb",
+		"thumb": "thumbs/fern-clump.webp",
+		"front": "+z",
+		"scale": 0.113,
+		"dimensions": {
+			"length": 1.64,
+			"width": 1.66,
+			"height": 0.8
+		},
+		"triangles": 12836,
+		"sizeKB": 618,
+		"source": {
+			"site": "Sketchfab",
+			"id": "165f3870237f488885faf406d9deddc0",
+			"url": "https://sketchfab.com/3d-models/3d-fern-01-165f3870237f488885faf406d9deddc0",
+			"title": "3D Fern - 01",
+			"author": "SanForge Studio",
+			"authorUrl": "https://sketchfab.com/SanForge",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Simplified, compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "tree-flowering-cherry-5m",
+		"name": "Flowering ornamental tree in bloom, Japanese cherry (5 m high)",
+		"category": "Landscaping & site context",
+		"file": "tree-flowering-cherry-5m.glb",
+		"thumb": "thumbs/tree-flowering-cherry-5m.webp",
+		"front": "+z",
+		"scale": 0.412,
+		"dimensions": {
+			"length": 5.89,
+			"width": 4.62,
+			"height": 5
+		},
+		"triangles": 11654,
+		"sizeKB": 999,
+		"source": {
+			"site": "Sketchfab",
+			"id": "e0306a4402b44fa08f55aa58518dcb9c",
+			"url": "https://sketchfab.com/3d-models/japanese-cherry-tree-medium-poly-e0306a4402b44fa08f55aa58518dcb9c",
+			"title": "Japanese Cherry Tree (medium-Poly)",
+			"author": "Sereib",
+			"authorUrl": "https://sketchfab.com/Sereib",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "gas-station",
+		"name": "Gas station (canopy, 2 pump islands, kiosk store, price sign)",
+		"category": "Landscaping & site context",
+		"file": "gas-station.glb",
+		"thumb": "thumbs/gas-station.webp",
+		"front": "+x",
+		"scale": 1,
+		"dimensions": {
+			"length": 31.11,
+			"width": 19.65,
+			"height": 10.17
+		},
+		"triangles": 31370,
+		"sizeKB": 511,
+		"source": {
+			"site": "Sketchfab",
+			"id": "02a11319cb744999adddd7236a46bf8e",
+			"url": "https://sketchfab.com/3d-models/lowpoly-gas-station-02a11319cb744999adddd7236a46bf8e",
+			"title": "Lowpoly Gas Station",
+			"author": "AspectStudios",
+			"authorUrl": "https://sketchfab.com/AspectStudio",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "hedge-clipped-8m",
+		"name": "Hedge, clipped (8 m run, 0.9 m high)",
+		"category": "Landscaping & site context",
+		"file": "hedge-clipped-8m.glb",
+		"thumb": "thumbs/hedge-clipped-8m.webp",
+		"front": "-z",
+		"scale": 0.7036,
+		"dimensions": {
+			"length": 0.88,
+			"width": 8,
+			"height": 0.88
+		},
+		"triangles": 1700,
+		"sizeKB": 546,
+		"source": {
+			"site": "Sketchfab",
+			"id": "96bfd9a2cb854f239c5b58ead1fb431d",
+			"url": "https://sketchfab.com/3d-models/hedge-96bfd9a2cb854f239c5b58ead1fb431d",
+			"title": "Hedge",
+			"author": "Ingenuitee",
+			"authorUrl": "https://sketchfab.com/Ingenuitee",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "house-timber-frame-framing",
+		"name": "House under construction, timber frame (2 storey, framing and roof trusses)",
+		"category": "Landscaping & site context",
+		"file": "house-timber-frame-framing.glb",
+		"thumb": "thumbs/house-timber-frame-framing.webp",
+		"front": "+z",
+		"scale": 0.3048,
+		"dimensions": {
+			"length": 13.93,
+			"width": 15.59,
+			"height": 7.54
+		},
+		"triangles": 144593,
+		"sizeKB": 1574,
+		"source": {
+			"site": "Sketchfab",
+			"id": "2c7629f083ce494f83ef4be7a7b3c602",
+			"url": "https://sketchfab.com/3d-models/standard-house-type-framing-only-2c7629f083ce494f83ef4be7a7b3c602",
+			"title": "Standard house type framing only",
+			"author": "andrew.baker-kean",
+			"authorUrl": "https://sketchfab.com/andrew.baker-kean",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "house-timber-frame-walls",
+		"name": "House under construction, timber frame walls and floors (2 storey, before roof)",
+		"category": "Landscaping & site context",
+		"file": "house-timber-frame-walls.glb",
+		"thumb": "thumbs/house-timber-frame-walls.webp",
+		"front": "+z",
+		"scale": 0.3048,
+		"dimensions": {
+			"length": 11.44,
+			"width": 14.55,
+			"height": 7.44
+		},
+		"triangles": 151562,
+		"sizeKB": 1577,
+		"source": {
+			"site": "Sketchfab",
+			"id": "df3ead9464f449d687781cf7c5e90e2d",
+			"url": "https://sketchfab.com/3d-models/house-framing-only-df3ead9464f449d687781cf7c5e90e2d",
+			"title": "House framing only",
+			"author": "andrew.baker-kean",
+			"authorUrl": "https://sketchfab.com/andrew.baker-kean",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "house-ranch-small",
+		"name": "House, small single storey (siding, front porch)",
+		"category": "Landscaping & site context",
+		"file": "house-ranch-small.glb",
+		"thumb": "thumbs/house-ranch-small.webp",
+		"front": "+x",
+		"scale": 1.35,
+		"dimensions": {
+			"length": 10.99,
+			"width": 10.92,
+			"height": 5.39
+		},
+		"triangles": 1000,
+		"sizeKB": 169,
+		"source": {
+			"site": "Sketchfab",
+			"id": "76b36c015ac3400d8539fc6f7f22d1bd",
+			"url": "https://sketchfab.com/3d-models/lowpoly-suburban-house-76b36c015ac3400d8539fc6f7f22d1bd",
+			"title": "LowPoly Suburban House",
+			"author": "DarwinDOS",
+			"authorUrl": "https://sketchfab.com/darwin.art",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "house-farmhouse-garage",
+		"name": "House, suburban single family (1½ storey, attached 2-car garage)",
+		"category": "Landscaping & site context",
+		"file": "house-farmhouse-garage.glb",
+		"thumb": "thumbs/house-farmhouse-garage.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 15.47,
+			"width": 19.5,
+			"height": 8.64
+		},
+		"triangles": 35214,
+		"sizeKB": 1559,
+		"source": {
+			"site": "Sketchfab",
+			"id": "798ffaeadacf4e08a2665785422fb45d",
+			"url": "https://sketchfab.com/3d-models/american-house-798ffaeadacf4e08a2665785422fb45d",
+			"title": "American House",
+			"author": "AleixoAlonso",
+			"authorUrl": "https://sketchfab.com/AleixoAlonso",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"extraCredit": "Textures from ambientCG.com (CC0)"
+		}
+	},
+	{
+		"id": "shrub-hydrangea-flowering",
+		"name": "Hydrangea shrub in bloom (1.5 m high)",
+		"category": "Landscaping & site context",
+		"file": "shrub-hydrangea-flowering.glb",
+		"thumb": "thumbs/shrub-hydrangea-flowering.webp",
+		"front": "+z",
+		"scale": 0.806,
+		"dimensions": {
+			"length": 1.65,
+			"width": 1.68,
+			"height": 1.5
+		},
+		"triangles": 23730,
+		"sizeKB": 1823,
+		"source": {
+			"site": "Sketchfab",
+			"id": "a4347cb0c79247f1995f280b4bc7b963",
+			"url": "https://sketchfab.com/3d-models/hydrangeas-a4347cb0c79247f1995f280b4bc7b963",
+			"title": "Hydrangeas",
+			"author": "Yoshikazu Takayama",
+			"authorUrl": "https://sketchfab.com/t.yoshi25133",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Simplified, compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "tree-linden-12m",
+		"name": "Linden tree, street tree (12 m high, 8 m spread)",
+		"category": "Landscaping & site context",
+		"file": "tree-linden-12m.glb",
+		"thumb": "thumbs/tree-linden-12m.webp",
+		"front": "+z",
+		"scale": 0.76775,
+		"dimensions": {
+			"length": 7.99,
+			"width": 7.77,
+			"height": 12
+		},
+		"triangles": 45605,
+		"sizeKB": 1242,
+		"source": {
+			"site": "Sketchfab",
+			"id": "c0c3aa73cc9945d2a36c01a0d8d6d4bb",
+			"url": "https://sketchfab.com/3d-models/linden-tree-c0c3aa73cc9945d2a36c01a0d8d6d4bb",
+			"title": "Linden tree",
+			"author": "Georgeous",
+			"authorUrl": "https://sketchfab.com/intice184",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "tree-live-oak-12m",
+		"name": "Live oak, wide spreading (12 m high, 17 m spread)",
+		"category": "Landscaping & site context",
+		"file": "tree-live-oak-12m.glb",
+		"thumb": "thumbs/tree-live-oak-12m.webp",
+		"front": "+z",
+		"scale": 0.141,
+		"dimensions": {
+			"length": 16.24,
+			"width": 17.43,
+			"height": 12.06
+		},
+		"triangles": 65340,
+		"sizeKB": 2841,
+		"source": {
+			"site": "Sketchfab",
+			"id": "4f6ab5594a8a415aba3f958682b9ced5",
+			"url": "https://sketchfab.com/3d-models/mighty-oak-trees-4f6ab5594a8a415aba3f958682b9ced5",
+			"title": "Mighty Oak Trees",
+			"author": "Jagobo",
+			"authorUrl": "https://sketchfab.com/Jagobo",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "One of the three trees, its foliage thinned. Compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "log-pile-cut",
+		"name": "Log pile, cut logs (2.6 m)",
+		"category": "Landscaping & site context",
+		"file": "log-pile-cut.glb",
+		"thumb": "thumbs/log-pile-cut.webp",
+		"front": "+x",
+		"scale": 0.990287,
+		"dimensions": {
+			"length": 2.6,
+			"width": 1.29,
+			"height": 0.71
+		},
+		"triangles": 3858,
+		"sizeKB": 671,
+		"source": {
+			"site": "Sketchfab",
+			"id": "3f4205a30a7d4adda50c775fb8cce06c",
+			"url": "https://sketchfab.com/3d-models/log-pile-game-ready-2k-pbr-3f4205a30a7d4adda50c775fb8cce06c",
+			"title": "Log Pile (Game Ready / 2K PBR)",
+			"author": "Meerschaum Digital",
+			"authorUrl": "https://sketchfab.com/meerschaumdigital",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"extraCredit": "Optimised from \"[Log pile](https://skfb.ly/op7UT)\" by matousekfoto, licensed CC BY 4.0"
+		}
+	},
+	{
+		"id": "log-stack-trunks",
+		"name": "Log stack, felled trunks (5 logs, 4 m)",
+		"category": "Landscaping & site context",
+		"file": "log-stack-trunks.glb",
+		"thumb": "thumbs/log-stack-trunks.webp",
+		"front": "+x",
+		"scale": 1.2868,
+		"dimensions": {
+			"length": 4,
+			"width": 1.43,
+			"height": 0.75
+		},
+		"triangles": 1980,
+		"sizeKB": 627,
+		"source": {
+			"site": "Sketchfab",
+			"id": "0bad9fd158ab4cc187857609f710a440",
+			"url": "https://sketchfab.com/3d-models/log-pile-game-ready-asset-0bad9fd158ab4cc187857609f710a440",
+			"title": "Log pile (game ready asset)",
+			"author": "Aparicio Silva 3D",
+			"authorUrl": "https://sketchfab.com/apariciosilva3D",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "manufactured-home-single-wide",
+		"name": "Manufactured home, single-wide (14 × 60 ft, with entry deck)",
+		"category": "Landscaping & site context",
+		"file": "manufactured-home-single-wide.glb",
+		"thumb": "thumbs/manufactured-home-single-wide.webp",
+		"front": "+z",
+		"scale": 0.0254,
+		"dimensions": {
+			"length": 5.7,
+			"width": 18.48,
+			"height": 3.36
+		},
+		"triangles": 2188,
+		"sizeKB": 61,
+		"source": {
+			"site": "Sketchfab",
+			"id": "f7423e66e638457fb2d2ad54b8ee89a4",
+			"url": "https://sketchfab.com/3d-models/hoppers-mobile-home-f7423e66e638457fb2d2ad54b8ee89a4",
+			"title": "Hopper's Mobile Home",
+			"author": "Sea Land Air",
+			"authorUrl": "https://sketchfab.com/sealandair",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "tree-maple-12m",
+		"name": "Maple tree (12 m high, 10 m spread)",
+		"category": "Landscaping & site context",
+		"file": "tree-maple-12m.glb",
+		"thumb": "thumbs/tree-maple-12m.webp",
+		"front": "+z",
+		"scale": 2.0761,
+		"dimensions": {
+			"length": 9.35,
+			"width": 10.27,
+			"height": 12.01
+		},
+		"triangles": 20921,
+		"sizeKB": 1381,
+		"source": {
+			"site": "Sketchfab",
+			"id": "b5e945e7abcc471da6547c04e314774c",
+			"url": "https://sketchfab.com/3d-models/maple-tree-b5e945e7abcc471da6547c04e314774c",
+			"title": "Maple Tree",
+			"author": "evolveduk",
+			"authorUrl": "https://sketchfab.com/evolveduk",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "tree-oak-15m",
+		"name": "Oak tree, mature (15 m high, 16 m spread)",
+		"category": "Landscaping & site context",
+		"file": "tree-oak-15m.glb",
+		"thumb": "thumbs/tree-oak-15m.webp",
+		"front": "+z",
+		"scale": 0.70126,
+		"dimensions": {
+			"length": 16.35,
+			"width": 16.11,
+			"height": 15
+		},
+		"triangles": 26723,
+		"sizeKB": 1197,
+		"source": {
+			"site": "Sketchfab",
+			"id": "748ebed1c5f244bb8f470c4ad5557431",
+			"url": "https://sketchfab.com/3d-models/petiolate-oak-tree-748ebed1c5f244bb8f470c4ad5557431",
+			"title": "Petiolate oak tree",
+			"author": "Georgeous",
+			"authorUrl": "https://sketchfab.com/intice184",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "abandoned-barn",
+		"name": "Old timber barn, weathered and broken (gable roof, 12 × 9 m)",
+		"category": "Landscaping & site context",
+		"file": "abandoned-barn.glb",
+		"thumb": "thumbs/abandoned-barn.webp",
+		"front": "+z",
+		"scale": 0.0493,
+		"dimensions": {
+			"length": 9.05,
+			"width": 12.01,
+			"height": 6.65
+		},
+		"triangles": 9374,
+		"sizeKB": 205,
+		"source": {
+			"site": "Sketchfab",
+			"id": "1d0b768a8e2449de990b3f69f94c5db6",
+			"url": "https://sketchfab.com/3d-models/american-old-barn-1d0b768a8e2449de990b3f69f94c5db6",
+			"title": "American Old Barn",
+			"author": "andrewriddle",
+			"authorUrl": "https://sketchfab.com/andrewriddle",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "old-shed",
+		"name": "Old tool shed, weathered timber, roof damaged (3.4 × 3 m)",
+		"category": "Landscaping & site context",
+		"file": "old-shed.glb",
+		"thumb": "thumbs/old-shed.webp",
+		"front": "+z",
+		"scale": 0.01,
+		"dimensions": {
+			"length": 3.06,
+			"width": 3.39,
+			"height": 3.28
+		},
+		"triangles": 18278,
+		"sizeKB": 1247,
+		"source": {
+			"site": "Sketchfab",
+			"id": "761c0879b18041e1a42bc10de88d2228",
+			"url": "https://sketchfab.com/3d-models/old-wooden-shed-761c0879b18041e1a42bc10de88d2228",
+			"title": "Old Wooden Shed",
+			"author": "donnichols",
+			"authorUrl": "https://sketchfab.com/donnichols",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "ornamental-grass-clump",
+		"name": "Ornamental grass clump, plumed (1 m / 3 ft high)",
+		"category": "Landscaping & site context",
+		"file": "ornamental-grass-clump.glb",
+		"thumb": "thumbs/ornamental-grass-clump.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.03,
+			"width": 0.95,
+			"height": 1
+		},
+		"triangles": 193,
+		"sizeKB": 385,
+		"source": {
+			"site": "Sketchfab",
+			"id": "422f42f618d342c6958b02613dc57403",
+			"url": "https://sketchfab.com/3d-models/grass-pack-lowpoly-game-ready-422f42f618d342c6958b02613dc57403",
+			"title": "Grass pack (lowpoly, game-ready)",
+			"author": "LOLIPOP",
+			"authorUrl": "https://sketchfab.com/lolipop_1707",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Three of the tall grass models grouped into one clump. Compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "tree-palm-washingtonia",
+		"name": "Palm tree, Washingtonia fan palm (40 ft)",
+		"category": "Landscaping & site context",
+		"file": "tree-palm-washingtonia.glb",
+		"thumb": "thumbs/tree-palm-washingtonia.webp",
+		"front": "+z",
+		"scale": 0.954,
+		"dimensions": {
+			"length": 5.55,
+			"width": 5.28,
+			"height": 12.2
+		},
+		"triangles": 30894,
+		"sizeKB": 1145,
+		"source": {
+			"site": "Sketchfab",
+			"id": "053319107d4949f0b504199ed762a072",
+			"url": "https://sketchfab.com/3d-models/realistic-hd-california-fan-palm-1925-053319107d4949f0b504199ed762a072",
+			"title": "Realistic HD California fan palm (19/25)",
+			"author": "PlantCatalog",
+			"authorUrl": "https://sketchfab.com/PlantCatalog",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "partially-demolished-building",
+		"name": "Partially demolished building, 2-storey concrete shell, one side torn open (28 × 17 m)",
+		"category": "Landscaping & site context",
+		"file": "partially-demolished-building.glb",
+		"thumb": "thumbs/partially-demolished-building.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 17.44,
+			"width": 28.41,
+			"height": 8.53
+		},
+		"triangles": 152662,
+		"sizeKB": 1294,
+		"source": {
+			"site": "Sketchfab",
+			"id": "f307711cf52c4bbfa67ba95d487de775",
+			"url": "https://sketchfab.com/3d-models/destroyed-building-f307711cf52c4bbfa67ba95d487de775",
+			"title": "Destroyed building",
+			"author": "soleares2018",
+			"authorUrl": "https://sketchfab.com/soleares2018",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; terrain below ground level cut off, squared to the axes, simplified"
+		}
+	},
+	{
+		"id": "tree-pine-20m",
+		"name": "Pine tree, Scots pine (20 m high, 7 m spread)",
+		"category": "Landscaping & site context",
+		"file": "tree-pine-20m.glb",
+		"thumb": "thumbs/tree-pine-20m.webp",
+		"front": "+z",
+		"scale": 1.5432,
+		"dimensions": {
+			"length": 7.63,
+			"width": 6.97,
+			"height": 19.99
+		},
+		"triangles": 20327,
+		"sizeKB": 985,
+		"source": {
+			"site": "Sketchfab",
+			"id": "6c0ca146235e49529828136cd0cee63a",
+			"url": "https://sketchfab.com/3d-models/pine-tree-6c0ca146235e49529828136cd0cee63a",
+			"title": "Pine tree",
+			"author": "Georgeous",
+			"authorUrl": "https://sketchfab.com/intice184",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "tree-aspen-grove-10m",
+		"name": "Quaking aspen grove, clump of 5 in autumn colour (10 m high, 9 m across)",
+		"category": "Landscaping & site context",
+		"file": "tree-aspen-grove-10m.glb",
+		"thumb": "thumbs/tree-aspen-grove-10m.webp",
+		"front": "+z",
+		"scale": 0.329,
+		"dimensions": {
+			"length": 9.37,
+			"width": 9.53,
+			"height": 9.99
+		},
+		"triangles": 49312,
+		"sizeKB": 2463,
+		"source": {
+			"site": "Sketchfab",
+			"id": "4b5716cb8e3845928e94c93cac6dd526",
+			"url": "https://sketchfab.com/3d-models/quaking-aspen-trees-4b5716cb8e3845928e94c93cac6dd526",
+			"title": "Quaking Aspen Trees",
+			"author": "Jagobo",
+			"authorUrl": "https://sketchfab.com/Jagobo",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Five of the six trees grouped into one clump and thinned. Compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "boulder-riprap-1m",
+		"name": "Rip-rap / armour stone boulder (1.1 m, ~2 t)",
+		"category": "Landscaping & site context",
+		"file": "boulder-riprap-1m.glb",
+		"thumb": "thumbs/boulder-riprap-1m.webp",
+		"front": "+z",
+		"scale": 0.01,
+		"dimensions": {
+			"length": 1.01,
+			"width": 1.15,
+			"height": 1.1
+		},
+		"triangles": 18024,
+		"sizeKB": 620,
+		"source": {
+			"site": "Sketchfab",
+			"id": "0079cb0e717c4aeebe6bca21ec21b0d9",
+			"url": "https://sketchfab.com/3d-models/rock-boulder-game-ready-asset-0079cb0e717c4aeebe6bca21ec21b0d9",
+			"title": "Rock boulder (game ready asset)",
+			"author": "Aparicio Silva 3D",
+			"authorUrl": "https://sketchfab.com/apariciosilva3D",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "hay-bale-round-pair",
+		"name": "Round hay bales, pair (5 ft diameter, 6 ft wide)",
+		"category": "Landscaping & site context",
+		"file": "hay-bale-round-pair.glb",
+		"thumb": "thumbs/hay-bale-round-pair.webp",
+		"front": "+z",
+		"scale": 0.79,
+		"dimensions": {
+			"length": 2.11,
+			"width": 3.36,
+			"height": 1.43
+		},
+		"triangles": 4984,
+		"sizeKB": 796,
+		"source": {
+			"site": "Sketchfab",
+			"id": "6b775049e57e4d9da87977905493ebfb",
+			"url": "https://sketchfab.com/3d-models/hay-bales-6b775049e57e4d9da87977905493ebfb",
+			"title": "Hay Bales",
+			"author": "FrodoUndead",
+			"authorUrl": "https://sketchfab.com/FrodoUndead",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "The round bale doubled into a pair, the small bale left out. Compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "cactus-saguaro-7m",
+		"name": "Saguaro cactus, branched (7.6 m / 25 ft high)",
+		"category": "Landscaping & site context",
+		"file": "cactus-saguaro-7m.glb",
+		"thumb": "thumbs/cactus-saguaro-7m.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.72,
+			"width": 3.34,
+			"height": 7.66
+		},
+		"triangles": 31402,
+		"sizeKB": 1799,
+		"source": {
+			"site": "Sketchfab",
+			"id": "532f007acf504ef49e231efbe357f79f",
+			"url": "https://sketchfab.com/3d-models/realistic-hd-saguaro-cactus-2030-532f007acf504ef49e231efbe357f79f",
+			"title": "Realistic HD Saguaro cactus (20/30)",
+			"author": "PlantCatalog",
+			"authorUrl": "https://sketchfab.com/PlantCatalog",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Simplified, compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "shrub-round",
+		"name": "Shrub, round (1.6 m across, 1.2 m high)",
+		"category": "Landscaping & site context",
+		"file": "shrub-round.glb",
+		"thumb": "thumbs/shrub-round.webp",
+		"front": "+z",
+		"scale": 0.953909,
+		"dimensions": {
+			"length": 1.6,
+			"width": 1.46,
+			"height": 1.21
+		},
+		"triangles": 244,
+		"sizeKB": 300,
+		"source": {
+			"site": "Sketchfab",
+			"id": "7a0f2bf2982c4ff8bacc67856fdbfae2",
+			"url": "https://sketchfab.com/3d-models/cliff-shrub-for-terrain-7a0f2bf2982c4ff8bacc67856fdbfae2",
+			"title": "Cliff Shrub For Terrain",
+			"author": "Natural_Disbuster",
+			"authorUrl": "https://sketchfab.com/lemedesign",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "tree-spruce-18m",
+		"name": "Spruce tree, conifer (18 m high, 9 m spread)",
+		"category": "Landscaping & site context",
+		"file": "tree-spruce-18m.glb",
+		"thumb": "thumbs/tree-spruce-18m.webp",
+		"front": "+z",
+		"scale": 1.08499,
+		"dimensions": {
+			"length": 9.14,
+			"width": 8.78,
+			"height": 18
+		},
+		"triangles": 10289,
+		"sizeKB": 757,
+		"source": {
+			"site": "Sketchfab",
+			"id": "7a5db417827244d98827459bce0cc944",
+			"url": "https://sketchfab.com/3d-models/spruce-tree-7a5db417827244d98827459bce0cc944",
+			"title": "Spruce tree",
+			"author": "Georgeous",
+			"authorUrl": "https://sketchfab.com/intice184",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "steel-portal-frame-building",
+		"name": "Steel portal frame building, erected (16.5 × 26 m, purlins and girts, no cladding)",
+		"category": "Landscaping & site context",
+		"file": "steel-portal-frame-building.glb",
+		"thumb": "thumbs/steel-portal-frame-building.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 26.2,
+			"width": 16.5,
+			"height": 7.53
+		},
+		"triangles": 81044,
+		"sizeKB": 2394,
+		"source": {
+			"site": "Sketchfab",
+			"id": "8a28911ec3d346e4b585fd9335931414",
+			"url": "https://sketchfab.com/3d-models/steel-portal-frame-building-with-doors-8a28911ec3d346e4b585fd9335931414",
+			"title": "Steel portal frame building with doors",
+			"author": "GoModl",
+			"authorUrl": "https://sketchfab.com/GoModl",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"extraCredit": "Modelled in gomodl (gomodl.com)"
+		}
+	},
+	{
+		"id": "tree-street-autumn-14m",
+		"name": "Street tree in autumn colour, deciduous (14 m high, 8 m spread)",
+		"category": "Landscaping & site context",
+		"file": "tree-street-autumn-14m.glb",
+		"thumb": "thumbs/tree-street-autumn-14m.webp",
+		"front": "+z",
+		"scale": 0.0217,
+		"dimensions": {
+			"length": 7.91,
+			"width": 7.57,
+			"height": 14.01
+		},
+		"triangles": 43037,
+		"sizeKB": 1417,
+		"source": {
+			"site": "Sketchfab",
+			"id": "ef48485b7c534acc905c0d9964c5fe7c",
+			"url": "https://sketchfab.com/3d-models/platano-tree-ef48485b7c534acc905c0d9964c5fe7c",
+			"title": "Platano Tree",
+			"author": "gelmi.com.br",
+			"authorUrl": "https://sketchfab.com/rodrigogelmi",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Simplified, compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "tree-street-young-6m",
+		"name": "Street tree, young (6 m high, 3 m spread)",
+		"category": "Landscaping & site context",
+		"file": "tree-street-young-6m.glb",
+		"thumb": "thumbs/tree-street-young-6m.webp",
+		"front": "+z",
+		"scale": 0.63158,
+		"dimensions": {
+			"length": 2.67,
+			"width": 2.72,
+			"height": 6
+		},
+		"triangles": 4512,
+		"sizeKB": 512,
+		"source": {
+			"site": "Sketchfab",
+			"id": "f36443d3e59946bfa38b3f5cb90ea5fa",
+			"url": "https://sketchfab.com/3d-models/elm-tree-f36443d3e59946bfa38b3f5cb90ea5fa",
+			"title": "Elm tree",
+			"author": "evolveduk",
+			"authorUrl": "https://sketchfab.com/evolveduk",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "tree-stump-poplar",
+		"name": "Tree stump, cut poplar (1.2 m across roots)",
+		"category": "Landscaping & site context",
+		"file": "tree-stump-poplar.glb",
+		"thumb": "thumbs/tree-stump-poplar.webp",
+		"front": "+z",
+		"scale": 0.170491,
+		"dimensions": {
+			"length": 1.2,
+			"width": 1.1,
+			"height": 1.07
+		},
+		"triangles": 31448,
+		"sizeKB": 726,
+		"source": {
+			"site": "Sketchfab",
+			"id": "604a5c25e3b84fa0ae520460112c9f92",
+			"url": "https://sketchfab.com/3d-models/old-poplar-tree-stump-free-604a5c25e3b84fa0ae520460112c9f92",
+			"title": "Old Poplar tree stump -free",
+			"author": "matousekfoto",
+			"authorUrl": "https://sketchfab.com/matousekfoto",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "tree-willow-weeping",
+		"name": "Weeping willow (11 m / 35 ft high)",
+		"category": "Landscaping & site context",
+		"file": "tree-willow-weeping.glb",
+		"thumb": "thumbs/tree-willow-weeping.webp",
+		"front": "+z",
+		"scale": 0.81,
+		"dimensions": {
+			"length": 8.94,
+			"width": 9.31,
+			"height": 10.48
+		},
+		"triangles": 40889,
+		"sizeKB": 815,
+		"source": {
+			"site": "Sketchfab",
+			"id": "6c49b1d81c4949b0a409a278a283cc0d",
+			"url": "https://sketchfab.com/3d-models/weeping-willow-6c49b1d81c4949b0a409a278a283cc0d",
+			"title": "weeping Willow",
+			"author": "Pasha",
+			"authorUrl": "https://sketchfab.com/homxis-mydqyp-juNke1",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed, thinned and rescaled for this project"
+		}
+	},
+	{
+		"id": "tree-cedar-western-red",
+		"name": "Western red cedar (18 m / 60 ft high)",
+		"category": "Landscaping & site context",
+		"file": "tree-cedar-western-red.glb",
+		"thumb": "thumbs/tree-cedar-western-red.webp",
+		"front": "+z",
+		"scale": 127,
+		"dimensions": {
+			"length": 7.31,
+			"width": 7.65,
+			"height": 18.3
+		},
+		"triangles": 28282,
+		"sizeKB": 1095,
+		"source": {
+			"site": "Sketchfab",
+			"id": "82d8305f9fd74687bedaa8be36e292d6",
+			"url": "https://sketchfab.com/3d-models/western-red-cedar-inspired-tree-spring-ver-82d8305f9fd74687bedaa8be36e292d6",
+			"title": "Western Red Cedar *Inspired* Tree - SPRING Ver.",
+			"author": "Sir Sonat",
+			"authorUrl": "https://sketchfab.com/SirSonat",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "yucca-beaked-clump",
+		"name": "Yucca clump, beaked yucca with flower spike (1.6 m high)",
+		"category": "Landscaping & site context",
+		"file": "yucca-beaked-clump.glb",
+		"thumb": "thumbs/yucca-beaked-clump.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.3,
+			"width": 1.3,
+			"height": 1.65
+		},
+		"triangles": 24241,
+		"sizeKB": 1036,
+		"source": {
+			"site": "Sketchfab",
+			"id": "06576dfa424443108ab4c8b1cf48f8e2",
+			"url": "https://sketchfab.com/3d-models/realistic-hd-beaked-yucca-1230-06576dfa424443108ab4c8b1cf48f8e2",
+			"title": "Realistic HD Beaked yucca (12/30)",
+			"author": "PlantCatalog",
+			"authorUrl": "https://sketchfab.com/PlantCatalog",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Simplified, compressed and rescaled for this project"
+		}
+	},
+	{
 		"id": "conveyor-gallery-12m",
 		"name": "Conveyor gallery module on bent (12 m)",
 		"category": "Material handling",
@@ -1319,6 +2771,32 @@
 			"title": "Mobile jaw crusher",
 			"author": "Lassi Kaukonen",
 			"authorUrl": "https://sketchfab.com/thesidekick",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "pallet-jack",
+		"name": "Pallet jack, manual (2.5 t, 27 in forks)",
+		"category": "Material handling",
+		"file": "pallet-jack.glb",
+		"thumb": "thumbs/pallet-jack.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.69,
+			"width": 0.69,
+			"height": 1.22
+		},
+		"triangles": 1840,
+		"sizeKB": 190,
+		"source": {
+			"site": "Sketchfab",
+			"id": "4f4fdcd732924ef89230eb0ccb8d688b",
+			"url": "https://sketchfab.com/3d-models/pallet-jack-4f4fdcd732924ef89230eb0ccb8d688b",
+			"title": "Pallet Jack",
+			"author": "Vadya_Rus",
+			"authorUrl": "https://sketchfab.com/Vadya_Rus",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
@@ -1498,6 +2976,32 @@
 		"own": "Weave-Trial: construction_site/Concrete_Pipe_Stack_24in.glb"
 	},
 	{
+		"id": "gravel-pile",
+		"name": "Gravel pile (6 × 4.3 m, 1.2 m high, ~20 m³)",
+		"category": "Materials",
+		"file": "gravel-pile.glb",
+		"thumb": "thumbs/gravel-pile.webp",
+		"front": "+z",
+		"scale": 0.289581,
+		"dimensions": {
+			"length": 6,
+			"width": 4.32,
+			"height": 1.25
+		},
+		"triangles": 12140,
+		"sizeKB": 578,
+		"source": {
+			"site": "Sketchfab",
+			"id": "f882c34269f54657b761e69cd18fd242",
+			"url": "https://sketchfab.com/3d-models/pile-of-gravel-f882c34269f54657b761e69cd18fd242",
+			"title": "pile of gravel",
+			"author": "xtremederpie",
+			"authorUrl": "https://sketchfab.com/xtremederpie",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "ibc-tote",
 		"name": "IBC tote (1000 L)",
 		"category": "Materials",
@@ -1519,6 +3023,32 @@
 			"title": "IBC Container",
 			"author": "tboiston",
 			"authorUrl": "https://sketchfab.com/tboiston",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "pallet-bricks",
+		"name": "Pallet of clay bricks (strapped)",
+		"category": "Materials",
+		"file": "pallet-bricks.glb",
+		"thumb": "thumbs/pallet-bricks.webp",
+		"front": "+z",
+		"scale": 0.964376,
+		"dimensions": {
+			"length": 1.5,
+			"width": 0.88,
+			"height": 0.8
+		},
+		"triangles": 1538,
+		"sizeKB": 379,
+		"source": {
+			"site": "Sketchfab",
+			"id": "2297d112371243fd85746335364ae85b",
+			"url": "https://sketchfab.com/3d-models/pallet-of-bricks-2297d112371243fd85746335364ae85b",
+			"title": "Pallet of Bricks",
+			"author": "usedm",
+			"authorUrl": "https://sketchfab.com/usedm",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
@@ -1636,6 +3166,32 @@
 		}
 	},
 	{
+		"id": "rebar-bundle-ground",
+		"name": "Rebar laid on ground (4.7 m bars, scan)",
+		"category": "Materials",
+		"file": "rebar-bundle-ground.glb",
+		"thumb": "thumbs/rebar-bundle-ground.webp",
+		"front": "+x",
+		"scale": 1,
+		"dimensions": {
+			"length": 4.71,
+			"width": 0.3,
+			"height": 0.1
+		},
+		"triangles": 131466,
+		"sizeKB": 1674,
+		"source": {
+			"site": "Sketchfab",
+			"id": "f91f714ee2d44fe09c00ff55f1ea666d",
+			"url": "https://sketchfab.com/3d-models/steel-rebar-stack-on-ground-f91f714ee2d44fe09c00ff55f1ea666d",
+			"title": "Steel Rebar Stack on ground",
+			"author": "ahmedsaeedmirza",
+			"authorUrl": "https://sketchfab.com/ahmedsaeedmirza",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "sand-pile-small",
 		"name": "Sand pile, small (3 m across)",
 		"category": "Materials",
@@ -1731,6 +3287,112 @@
 		}
 	},
 	{
+		"id": "timber-bundle",
+		"name": "Timber bundle, strapped (4.8 m boards)",
+		"category": "Materials",
+		"file": "timber-bundle.glb",
+		"thumb": "thumbs/timber-bundle.webp",
+		"front": "+x",
+		"scale": 1,
+		"dimensions": {
+			"length": 4.75,
+			"width": 1.24,
+			"height": 0.8
+		},
+		"triangles": 3038,
+		"sizeKB": 245,
+		"source": {
+			"site": "Sketchfab",
+			"id": "025e9f1cb3bd4256ba7570aa991be29b",
+			"url": "https://sketchfab.com/3d-models/pile-of-planks-freegameready-025e9f1cb3bd4256ba7570aa991be29b",
+			"title": "Pile of Planks (Free/GameReady)",
+			"author": "Sebastian Webster",
+			"authorUrl": "https://sketchfab.com/Sebastian.Hamish.Webster",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "wood-chip-pile",
+		"name": "Wood chip / mulch pile (3.7 m / 12 ft across)",
+		"category": "Materials",
+		"file": "wood-chip-pile.glb",
+		"thumb": "thumbs/wood-chip-pile.webp",
+		"front": "+z",
+		"scale": 1.13,
+		"dimensions": {
+			"length": 3.37,
+			"width": 3.67,
+			"height": 1.36
+		},
+		"triangles": 21007,
+		"sizeKB": 1093,
+		"source": {
+			"site": "Sketchfab",
+			"id": "7e12a141e87c4b23a932a5bd7754caa7",
+			"url": "https://sketchfab.com/3d-models/n042-chips-pile-7e12a141e87c4b23a932a5bd7754caa7",
+			"title": "N042 Chips Pile",
+			"author": "bimage",
+			"authorUrl": "https://sketchfab.com/bimage",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; recoloured to mulch brown"
+		}
+	},
+	{
+		"id": "wood-pallet-stack",
+		"name": "Wooden pallets, stacked 20 high (42 × 42 in, 2.7 m)",
+		"category": "Materials",
+		"file": "wood-pallet-stack.glb",
+		"thumb": "thumbs/wood-pallet-stack.webp",
+		"front": "+z",
+		"scale": 1.2125,
+		"dimensions": {
+			"length": 1.17,
+			"width": 1.16,
+			"height": 2.68
+		},
+		"triangles": 27440,
+		"sizeKB": 305,
+		"source": {
+			"site": "Sketchfab",
+			"id": "2f1abd705d4f4118b4c8d0b275441505",
+			"url": "https://sketchfab.com/3d-models/wooden-pallet-low-poly-2f1abd705d4f4118b4c8d0b275441505",
+			"title": "Wooden Pallet Low-poly",
+			"author": "MaX3Dd",
+			"authorUrl": "https://sketchfab.com/MaX3Dd",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; 20 copies stacked"
+		}
+	},
+	{
+		"id": "worker-chainsaw",
+		"name": "Arborist / worker with chainsaw, hard hat (1.75 m)",
+		"category": "People",
+		"file": "worker-chainsaw.glb",
+		"thumb": "thumbs/worker-chainsaw.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.54,
+			"width": 0.67,
+			"height": 1.76
+		},
+		"triangles": 52517,
+		"sizeKB": 756,
+		"source": {
+			"site": "Sketchfab",
+			"id": "48e0e21c308e4ec39f537c5857185a46",
+			"url": "https://sketchfab.com/3d-models/worker-chain-saw-48e0e21c308e4ec39f537c5857185a46",
+			"title": "Worker chain saw",
+			"author": "grewe.juergen",
+			"authorUrl": "https://sketchfab.com/grewe.juergen",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "worker-coverall-broom",
 		"name": "Construction labourer, hi-vis coveralls with broom (1.78 m)",
 		"category": "People",
@@ -1750,6 +3412,32 @@
 			"id": "5f04313c5a254cbf80c5002ee1ed06c7",
 			"url": "https://sketchfab.com/3d-models/construction-worker-in-high-visibility-5f04313c5a254cbf80c5002ee1ed06c7",
 			"title": "Construction Worker In High Visibility",
+			"author": "restore50",
+			"authorUrl": "https://sketchfab.com/restore50",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "worker-vest-tool-belt",
+		"name": "Construction worker, hi-vis vest and tool belt (1.78 m)",
+		"category": "People",
+		"file": "worker-vest-tool-belt.glb",
+		"thumb": "thumbs/worker-vest-tool-belt.webp",
+		"front": "+z",
+		"scale": 0.937,
+		"dimensions": {
+			"length": 0.44,
+			"width": 0.59,
+			"height": 1.78
+		},
+		"triangles": 80767,
+		"sizeKB": 1541,
+		"source": {
+			"site": "Sketchfab",
+			"id": "428d8fc1ddff4e6facdd8c60bf90f246",
+			"url": "https://sketchfab.com/3d-models/construction-worker-in-training-428d8fc1ddff4e6facdd8c60bf90f246",
+			"title": "Construction Worker in Training",
 			"author": "restore50",
 			"authorUrl": "https://sketchfab.com/restore50",
 			"license": "CC Attribution",
@@ -1804,6 +3492,266 @@
 			"title": "Pointing Construction Worker",
 			"author": "restore50",
 			"authorUrl": "https://sketchfab.com/restore50",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "worker-orange-vest-belt",
+		"name": "Construction worker, orange vest and tool belt, standing (1.78 m)",
+		"category": "People",
+		"file": "worker-orange-vest-belt.glb",
+		"thumb": "thumbs/worker-orange-vest-belt.webp",
+		"front": "+z",
+		"scale": 0.936743,
+		"dimensions": {
+			"length": 0.4,
+			"width": 0.58,
+			"height": 1.78
+		},
+		"triangles": 71893,
+		"sizeKB": 1328,
+		"source": {
+			"site": "Sketchfab",
+			"id": "1a97c94b13114a1cac814e063da45399",
+			"url": "https://sketchfab.com/3d-models/construction-worker-in-orange-safety-vest-1a97c94b13114a1cac814e063da45399",
+			"title": "Construction Worker in Orange Safety Vest",
+			"author": "restore50",
+			"authorUrl": "https://sketchfab.com/restore50",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "pedestrian-man-suit",
+		"name": "Pedestrian, man in suit, standing (1.80 m)",
+		"category": "People",
+		"file": "pedestrian-man-suit.glb",
+		"thumb": "thumbs/pedestrian-man-suit.webp",
+		"front": "+z",
+		"scale": 0.00962,
+		"dimensions": {
+			"length": 0.43,
+			"width": 0.62,
+			"height": 1.8
+		},
+		"triangles": 49982,
+		"sizeKB": 451,
+		"source": {
+			"site": "Sketchfab",
+			"id": "e211ffd52a96416e89c0cc415a388d61",
+			"url": "https://sketchfab.com/3d-models/dennis-posed-004-male-standing-business-model-e211ffd52a96416e89c0cc415a388d61",
+			"title": "Dennis Posed 004 - Male Standing Business Model",
+			"author": "Renderpeople",
+			"authorUrl": "https://sketchfab.com/renderpeople",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "pedestrian-man-dog",
+		"name": "Pedestrian, man walking a dog (1.80 m)",
+		"category": "People",
+		"file": "pedestrian-man-dog.glb",
+		"thumb": "thumbs/pedestrian-man-dog.webp",
+		"front": "+z",
+		"scale": 0.947,
+		"dimensions": {
+			"length": 1.45,
+			"width": 1,
+			"height": 1.8
+		},
+		"triangles": 57750,
+		"sizeKB": 1149,
+		"source": {
+			"site": "Sketchfab",
+			"id": "70f7994b44004eb383b85db561ec9082",
+			"url": "https://sketchfab.com/3d-models/man-walking-a-german-shepherd-70f7994b44004eb383b85db561ec9082",
+			"title": "Man Walking a German Shepherd",
+			"author": "restore50",
+			"authorUrl": "https://sketchfab.com/restore50",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "pedestrian-mother-child",
+		"name": "Pedestrian, woman carrying child (1.71 m)",
+		"category": "People",
+		"file": "pedestrian-mother-child.glb",
+		"thumb": "thumbs/pedestrian-mother-child.webp",
+		"front": "+z",
+		"scale": 0.01,
+		"dimensions": {
+			"length": 0.48,
+			"width": 0.65,
+			"height": 1.71
+		},
+		"triangles": 59940,
+		"sizeKB": 781,
+		"source": {
+			"site": "Sketchfab",
+			"id": "8c9bfd4fb8a444b3a42a4fc31935a2fb",
+			"url": "https://sketchfab.com/3d-models/fabienne-percy-001-mother-and-child-8c9bfd4fb8a444b3a42a4fc31935a2fb",
+			"title": "Fabienne & Percy 001 - Mother and Child",
+			"author": "Renderpeople",
+			"authorUrl": "https://sketchfab.com/renderpeople",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "pedestrian-stroller",
+		"name": "Pedestrian, woman pushing a stroller (1.68 m)",
+		"category": "People",
+		"file": "pedestrian-stroller.glb",
+		"thumb": "thumbs/pedestrian-stroller.webp",
+		"front": "+z",
+		"scale": 0.884,
+		"dimensions": {
+			"length": 1.26,
+			"width": 0.55,
+			"height": 1.68
+		},
+		"triangles": 58067,
+		"sizeKB": 1498,
+		"source": {
+			"site": "Sketchfab",
+			"id": "61a9ba3af5e44a8ca191c2aa12b92845",
+			"url": "https://sketchfab.com/3d-models/women-with-stroller-61a9ba3af5e44a8ca191c2aa12b92845",
+			"title": "women with stroller",
+			"author": "inescardullo",
+			"authorUrl": "https://sketchfab.com/inescardullo",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "pedestrian-woman-walking-folder",
+		"name": "Pedestrian, woman walking with folder (1.70 m)",
+		"category": "People",
+		"file": "pedestrian-woman-walking-folder.glb",
+		"thumb": "thumbs/pedestrian-woman-walking-folder.webp",
+		"front": "+x",
+		"scale": 0.01,
+		"dimensions": {
+			"length": 0.61,
+			"width": 0.54,
+			"height": 1.7
+		},
+		"triangles": 50004,
+		"sizeKB": 379,
+		"source": {
+			"site": "Sketchfab",
+			"id": "07f308b81bc045c8917104a72ce2ffe4",
+			"url": "https://sketchfab.com/3d-models/mei-posed-001-female-walking-business-model-07f308b81bc045c8917104a72ce2ffe4",
+			"title": "Mei Posed 001 - Female Walking Business Model",
+			"author": "Renderpeople",
+			"authorUrl": "https://sketchfab.com/renderpeople",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "pedestrian-woman-walking",
+		"name": "Pedestrian, young woman walking (1.66 m)",
+		"category": "People",
+		"file": "pedestrian-woman-walking.glb",
+		"thumb": "thumbs/pedestrian-woman-walking.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 0.73,
+			"width": 0.47,
+			"height": 1.65
+		},
+		"triangles": 50000,
+		"sizeKB": 723,
+		"source": {
+			"site": "Sketchfab",
+			"id": "b92bdca7a9cf4798b851a5e883e392af",
+			"url": "https://sketchfab.com/3d-models/stride-in-style-young-woman-walking-b92bdca7a9cf4798b851a5e883e392af",
+			"title": "Stride In Style Young Woman Walking",
+			"author": "kanistra",
+			"authorUrl": "https://sketchfab.com/kanistra",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "worker-walking-clipboard",
+		"name": "Site supervisor, hi-vis vest, walking with clipboard (1.78 m)",
+		"category": "People",
+		"file": "worker-walking-clipboard.glb",
+		"thumb": "thumbs/worker-walking-clipboard.webp",
+		"front": "+z",
+		"scale": 0.939298,
+		"dimensions": {
+			"length": 0.73,
+			"width": 0.67,
+			"height": 1.78
+		},
+		"triangles": 80470,
+		"sizeKB": 1371,
+		"source": {
+			"site": "Sketchfab",
+			"id": "d17e174d9bfc4c8f822072eed04b105d",
+			"url": "https://sketchfab.com/3d-models/construction-worker-in-reflective-safety-gear-d17e174d9bfc4c8f822072eed04b105d",
+			"title": "Construction Worker In Reflective Safety Gear",
+			"author": "restore50",
+			"authorUrl": "https://sketchfab.com/restore50",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "worker-welder",
+		"name": "Welder with MIG torch and mask (1.78 m)",
+		"category": "People",
+		"file": "worker-welder.glb",
+		"thumb": "thumbs/worker-welder.webp",
+		"front": "+z",
+		"scale": 0.985,
+		"dimensions": {
+			"length": 2.85,
+			"width": 1.03,
+			"height": 1.78
+		},
+		"triangles": 86011,
+		"sizeKB": 1264,
+		"source": {
+			"site": "Sketchfab",
+			"id": "24db1bbbabf349c7a202ac3a894bf939",
+			"url": "https://sketchfab.com/3d-models/009-male-worker-welder-00-24db1bbbabf349c7a202ac3a894bf939",
+			"title": "009 Male Worker Welder 00",
+			"author": "grewe.juergen",
+			"authorUrl": "https://sketchfab.com/grewe.juergen",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "worker-welder-machine",
+		"name": "Welder with MIG welding machine and gas bottle (1.78 m)",
+		"category": "People",
+		"file": "worker-welder-machine.glb",
+		"thumb": "thumbs/worker-welder-machine.webp",
+		"front": "+z",
+		"scale": 0.985,
+		"dimensions": {
+			"length": 2.85,
+			"width": 1.56,
+			"height": 1.78
+		},
+		"triangles": 198778,
+		"sizeKB": 3193,
+		"source": {
+			"site": "Sketchfab",
+			"id": "b6aa2d7b550d4b3c8a7df5c3b414e5e9",
+			"url": "https://sketchfab.com/3d-models/009-male-worker-welder-02-b6aa2d7b550d4b3c8a7df5c3b414e5e9",
+			"title": "009 Male Worker Welder 02",
+			"author": "grewe.juergen",
+			"authorUrl": "https://sketchfab.com/grewe.juergen",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
@@ -1886,6 +3834,32 @@
 		"own": "Weave-Trial: construction_site/LED_Light_Tower.glb"
 	},
 	{
+		"id": "propane-tank-500gal",
+		"name": "Propane tank on legs (500 gal, 10 ft)",
+		"category": "Power & air",
+		"file": "propane-tank-500gal.glb",
+		"thumb": "thumbs/propane-tank-500gal.webp",
+		"front": "+z",
+		"scale": 0.606855,
+		"dimensions": {
+			"length": 3.05,
+			"width": 0.85,
+			"height": 1.46
+		},
+		"triangles": 460,
+		"sizeKB": 123,
+		"source": {
+			"site": "Sketchfab",
+			"id": "0b9597d6959343409017ed7c96533f4a",
+			"url": "https://sketchfab.com/3d-models/propane-tank-0b9597d6959343409017ed7c96533f4a",
+			"title": "Propane Tank",
+			"author": "CommonSpence",
+			"authorUrl": "https://sketchfab.com/commonspence",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "work-light-tripod",
 		"name": "Work light, twin-head on tripod stand",
 		"category": "Power & air",
@@ -1929,6 +3903,32 @@
 		"own": "Weave-Trial: construction_site/Rail_Gondola_Coal.glb"
 	},
 	{
+		"id": "rail-plate-broom",
+		"name": "Plate broom, rail-bound (Knox Kershaw KPB-200 type)",
+		"category": "Rail",
+		"file": "rail-plate-broom.glb",
+		"thumb": "thumbs/rail-plate-broom.webp",
+		"front": "+z",
+		"scale": 0.949495,
+		"dimensions": {
+			"length": 5.62,
+			"width": 2.6,
+			"height": 2.14
+		},
+		"triangles": 173637,
+		"sizeKB": 1395,
+		"source": {
+			"site": "Sketchfab",
+			"id": "d44e4d7a209345f89b03950a9f9f679a",
+			"url": "https://sketchfab.com/3d-models/knox-kershaw-kpb-200-plate-broom-d44e4d7a209345f89b03950a9f9f679a",
+			"title": "Knox Kershaw KPB-200 Plate Broom",
+			"author": "znttnt11",
+			"authorUrl": "https://sketchfab.com/znttnt11",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "railcar-mover",
 		"name": "Railcar mover (road-rail)",
 		"category": "Rail",
@@ -1944,6 +3944,84 @@
 		"triangles": 54712,
 		"sizeKB": 447,
 		"own": "Weave-Trial: construction_site/Road_Rail_Railcar_Mover.glb"
+	},
+	{
+		"id": "rail-crossing-signal",
+		"name": "Railroad crossing signal with gate, arm raised (LED flashers)",
+		"category": "Rail",
+		"file": "rail-crossing-signal.glb",
+		"thumb": "thumbs/rail-crossing-signal.webp",
+		"front": "+z",
+		"scale": 0.790281,
+		"dimensions": {
+			"length": 1,
+			"width": 1.2,
+			"height": 6.1
+		},
+		"triangles": 10917,
+		"sizeKB": 221,
+		"source": {
+			"site": "Sketchfab",
+			"id": "88502dcbab414a0b8c13938caaed2be3",
+			"url": "https://sketchfab.com/3d-models/simple-wc-hayes-grade-crossing-signal-88502dcbab414a0b8c13938caaed2be3",
+			"title": "Simple WC Hayes Grade Crossing Signal",
+			"author": "Signalrenders",
+			"authorUrl": "https://sketchfab.com/Signalrenders",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "locomotive-sw1500",
+		"name": "Switcher locomotive (EMD SW1500, 1,500 hp, 45 ft)",
+		"category": "Rail",
+		"file": "locomotive-sw1500.glb",
+		"thumb": "thumbs/locomotive-sw1500.webp",
+		"front": "+x",
+		"scale": 1.01902,
+		"dimensions": {
+			"length": 13.6,
+			"width": 3.65,
+			"height": 4.75
+		},
+		"triangles": 132328,
+		"sizeKB": 1313,
+		"source": {
+			"site": "Sketchfab",
+			"id": "4777c1cf85ca4f3a9cd4898119a83d48",
+			"url": "https://sketchfab.com/3d-models/emd-sw1500-4777c1cf85ca4f3a9cd4898119a83d48",
+			"title": "EMD SW1500",
+			"author": "OUTPISTON",
+			"authorUrl": "https://sketchfab.com/outpiston",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "rail-tie-inserter",
+		"name": "Tie inserter / remover, rail-bound (Nordco TRIPP type)",
+		"category": "Rail",
+		"file": "rail-tie-inserter.glb",
+		"thumb": "thumbs/rail-tie-inserter.webp",
+		"front": "+z",
+		"scale": 0.85465,
+		"dimensions": {
+			"length": 9.51,
+			"width": 2.6,
+			"height": 3.06
+		},
+		"triangles": 120404,
+		"sizeKB": 762,
+		"source": {
+			"site": "Sketchfab",
+			"id": "5390ac5a091545a2b4a16b3afd197296",
+			"url": "https://sketchfab.com/3d-models/nordco-tripp-tie-inserter-5390ac5a091545a2b4a16b3afd197296",
+			"title": "Nordco TRIPP (Tie Inserter)",
+			"author": "znttnt11",
+			"authorUrl": "https://sketchfab.com/znttnt11",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
 	},
 	{
 		"id": "shore-post-steel",
@@ -2075,6 +4153,32 @@
 		"own": "Weave-Trial: construction_site/Vibratory_Pile_Hammer.glb"
 	},
 	{
+		"id": "bus-shelter",
+		"name": "Bus shelter with bench and bollards (13 ft)",
+		"category": "Site services",
+		"file": "bus-shelter.glb",
+		"thumb": "thumbs/bus-shelter.webp",
+		"front": "+z",
+		"scale": 0.870928,
+		"dimensions": {
+			"length": 2.18,
+			"width": 4.22,
+			"height": 2.6
+		},
+		"triangles": 11616,
+		"sizeKB": 620,
+		"source": {
+			"site": "Sketchfab",
+			"id": "32cc4c5f6aa147acabdb173e2d2373fa",
+			"url": "https://sketchfab.com/3d-models/standard-bus-stop-32cc4c5f6aa147acabdb173e2d2373fa",
+			"title": "Standard Bus Stop",
+			"author": "Pukka Films",
+			"authorUrl": "https://sketchfab.com/pukkafilms",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "wheelbarrow",
 		"name": "Contractor wheelbarrow",
 		"category": "Site services",
@@ -2126,6 +4230,58 @@
 		"own": "Weave-Trial: construction_site/Dust_Fog_Cannon.glb"
 	},
 	{
+		"id": "fire-extinguisher-20lb",
+		"name": "Fire extinguisher, ABC (20 lb)",
+		"category": "Site services",
+		"file": "fire-extinguisher-20lb.glb",
+		"thumb": "thumbs/fire-extinguisher-20lb.webp",
+		"front": "+z",
+		"scale": 0.882069,
+		"dimensions": {
+			"length": 0.15,
+			"width": 0.27,
+			"height": 0.6
+		},
+		"triangles": 9560,
+		"sizeKB": 254,
+		"source": {
+			"site": "Sketchfab",
+			"id": "7fbd47c7e423461b86d599d30f4dfb33",
+			"url": "https://sketchfab.com/3d-models/fire-extinguisher-7fbd47c7e423461b86d599d30f4dfb33",
+			"title": "Fire Extinguisher",
+			"author": "Kantemir",
+			"authorUrl": "https://sketchfab.com/mottodor",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "guard-booth",
+		"name": "Guard booth / gatehouse (8 × 8 ft, hip roof)",
+		"category": "Site services",
+		"file": "guard-booth.glb",
+		"thumb": "thumbs/guard-booth.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.65,
+			"width": 2.65,
+			"height": 2.88
+		},
+		"triangles": 4850,
+		"sizeKB": 618,
+		"source": {
+			"site": "Sketchfab",
+			"id": "181cd7b921c14f70ba5b64d3f4fdd8db",
+			"url": "https://sketchfab.com/3d-models/guard-booth-with-interior-181cd7b921c14f70ba5b64d3f4fdd8db",
+			"title": "Guard Booth with interior",
+			"author": "castleonsandYT",
+			"authorUrl": "https://sketchfab.com/castleonsandYT",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "torch-cart-oxy-acetylene",
 		"name": "Oxy-acetylene torch cart",
 		"category": "Site services",
@@ -2147,6 +4303,58 @@
 			"title": "Torch Welding Cart",
 			"author": "Jaibu10",
 			"authorUrl": "https://sketchfab.com/Jaibu10",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "park-bench",
+		"name": "Park bench, wood slats on cast iron (6 ft)",
+		"category": "Site services",
+		"file": "park-bench.glb",
+		"thumb": "thumbs/park-bench.webp",
+		"front": "+z",
+		"scale": 0.913784,
+		"dimensions": {
+			"length": 0.66,
+			"width": 1.83,
+			"height": 0.82
+		},
+		"triangles": 4796,
+		"sizeKB": 547,
+		"source": {
+			"site": "Sketchfab",
+			"id": "01a5b64427984632bb44242da3813bb1",
+			"url": "https://sketchfab.com/3d-models/classic-park-bench-low-poly-01a5b64427984632bb44242da3813bb1",
+			"title": "Classic Park Bench (Low Poly)",
+			"author": "Berk Gedik",
+			"authorUrl": "https://sketchfab.com/berkgedik",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "picnic-tables-pair",
+		"name": "Picnic tables, pair (1.6 m, worn timber)",
+		"category": "Site services",
+		"file": "picnic-tables-pair.glb",
+		"thumb": "thumbs/picnic-tables-pair.webp",
+		"front": "+z",
+		"scale": 0.0266667,
+		"dimensions": {
+			"length": 1.6,
+			"width": 3.51,
+			"height": 0.82
+		},
+		"triangles": 1924,
+		"sizeKB": 593,
+		"source": {
+			"site": "Sketchfab",
+			"id": "c962b28e2612421b9392d3ee403b9309",
+			"url": "https://sketchfab.com/3d-models/picnic-tables-c962b28e2612421b9392d3ee403b9309",
+			"title": "Picnic Tables",
+			"author": "Caboose3d",
+			"authorUrl": "https://sketchfab.com/caboose3d",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
@@ -2427,6 +4635,32 @@
 		"own": "Weave-Trial: construction_site/Traffic_Drum_Channelizer.glb"
 	},
 	{
+		"id": "traffic-signal-mast-arm",
+		"name": "Traffic signal pole with mast arm (2 signal heads)",
+		"category": "Traffic control",
+		"file": "traffic-signal-mast-arm.glb",
+		"thumb": "thumbs/traffic-signal-mast-arm.webp",
+		"front": "+z",
+		"scale": 1.53539,
+		"dimensions": {
+			"length": 1.3,
+			"width": 7.01,
+			"height": 7
+		},
+		"triangles": 6787,
+		"sizeKB": 99,
+		"source": {
+			"site": "Sketchfab",
+			"id": "d2c5b630485f42d98c45a74168757209",
+			"url": "https://sketchfab.com/3d-models/traffic-light-d2c5b630485f42d98c45a74168757209",
+			"title": "Traffic Light",
+			"author": "James",
+			"authorUrl": "https://sketchfab.com/james",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "barricade-type-2-light",
 		"name": "Type II barricade with warning light",
 		"category": "Traffic control",
@@ -2548,6 +4782,136 @@
 		}
 	},
 	{
+		"id": "transformer-pad-mount",
+		"name": "Pad-mount transformer on concrete pad (3-phase)",
+		"category": "Utilities",
+		"file": "transformer-pad-mount.glb",
+		"thumb": "thumbs/transformer-pad-mount.webp",
+		"front": "+z",
+		"scale": 1.17766,
+		"dimensions": {
+			"length": 2.21,
+			"width": 1.72,
+			"height": 1.5
+		},
+		"triangles": 66,
+		"sizeKB": 64,
+		"source": {
+			"site": "Sketchfab",
+			"id": "b55aa6ccdfd1454899e081d9b4fce48d",
+			"url": "https://sketchfab.com/3d-models/electrical-transformer-b55aa6ccdfd1454899e081d9b4fce48d",
+			"title": "Electrical Transformer",
+			"author": "Nazzareno Giannelli",
+			"authorUrl": "https://sketchfab.com/nazzarenogiannelli",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "manhole-ring-precast",
+		"name": "Precast concrete manhole ring (1.2 m OD)",
+		"category": "Utilities",
+		"file": "manhole-ring-precast.glb",
+		"thumb": "thumbs/manhole-ring-precast.webp",
+		"front": "+z",
+		"scale": 1.03166,
+		"dimensions": {
+			"length": 1.2,
+			"width": 1.2,
+			"height": 1
+		},
+		"triangles": 312,
+		"sizeKB": 219,
+		"source": {
+			"site": "Sketchfab",
+			"id": "f2b939b77fc74d70a63262bc7e688502",
+			"url": "https://sketchfab.com/3d-models/concrete-ring-game-ready-f2b939b77fc74d70a63262bc7e688502",
+			"title": "Concrete Ring - Game Ready",
+			"author": "Irog",
+			"authorUrl": "https://sketchfab.com/Irog",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "street-light-cobra",
+		"name": "Street light, cobra head on davit pole (30 ft)",
+		"category": "Utilities",
+		"file": "street-light-cobra.glb",
+		"thumb": "thumbs/street-light-cobra.webp",
+		"front": "+z",
+		"scale": 0.0248192,
+		"dimensions": {
+			"length": 0.45,
+			"width": 3.19,
+			"height": 9.5
+		},
+		"triangles": 159466,
+		"sizeKB": 1692,
+		"source": {
+			"site": "Sketchfab",
+			"id": "fdf1673f1f6d41a99a90312db9bb2351",
+			"url": "https://sketchfab.com/3d-models/chicago-il-streetlight-2-fdf1673f1f6d41a99a90312db9bb2351",
+			"title": "Chicago IL Streetlight 2",
+			"author": "Streetlights & ETC",
+			"authorUrl": "https://sketchfab.com/daffyxxcoolxx",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "utility-pole-transformers",
+		"name": "Utility pole with two transformers (wood, 40 ft class)",
+		"category": "Utilities",
+		"file": "utility-pole-transformers.glb",
+		"thumb": "thumbs/utility-pole-transformers.webp",
+		"front": "+z",
+		"scale": 0.0230988,
+		"dimensions": {
+			"length": 0.72,
+			"width": 2.15,
+			"height": 10.5
+		},
+		"triangles": 5594,
+		"sizeKB": 507,
+		"source": {
+			"site": "Sketchfab",
+			"id": "92f4d3b0ef38472d8c1c62a28fe15135",
+			"url": "https://sketchfab.com/3d-models/utility-pole-pbr-92f4d3b0ef38472d8c1c62a28fe15135",
+			"title": "Utility Pole (PBR)",
+			"author": "SLASH / RENDAR",
+			"authorUrl": "https://sketchfab.com/SLASH-RENDAR",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "ambulance-type-3",
+		"name": "Ambulance, Type III van chassis (22 ft)",
+		"category": "Vehicles",
+		"file": "ambulance-type-3.glb",
+		"thumb": "thumbs/ambulance-type-3.webp",
+		"front": "-x",
+		"scale": 1.01725,
+		"dimensions": {
+			"length": 6.7,
+			"width": 2.85,
+			"height": 2.75
+		},
+		"triangles": 5394,
+		"sizeKB": 174,
+		"source": {
+			"site": "Sketchfab",
+			"id": "3b1c46b48d1e4fbca113916774126899",
+			"url": "https://sketchfab.com/3d-models/ambulance-van-3b1c46b48d1e4fbca113916774126899",
+			"title": "Ambulance Van",
+			"author": "AxiØm",
+			"authorUrl": "https://sketchfab.com/axi0m",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "articulated-dump-truck-30t",
 		"name": "Articulated dump truck (30 t)",
 		"category": "Vehicles",
@@ -2597,6 +4961,58 @@
 		}
 	},
 	{
+		"id": "box-truck-16ft",
+		"name": "Box truck, cab-over (16 ft box)",
+		"category": "Vehicles",
+		"file": "box-truck-16ft.glb",
+		"thumb": "thumbs/box-truck-16ft.webp",
+		"front": "+z",
+		"scale": 0.169985,
+		"dimensions": {
+			"length": 6.6,
+			"width": 2.68,
+			"height": 2.97
+		},
+		"triangles": 31357,
+		"sizeKB": 595,
+		"source": {
+			"site": "Sketchfab",
+			"id": "b0e8788b6b774fe3a18eda1895a2b8fe",
+			"url": "https://sketchfab.com/3d-models/box-truck-b0e8788b6b774fe3a18eda1895a2b8fe",
+			"title": "Box-truck",
+			"author": "Cristian Rus",
+			"authorUrl": "https://sketchfab.com/CristianRus",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "car-sedan",
+		"name": "Car, sedan (midsize, 16 ft)",
+		"category": "Vehicles",
+		"file": "car-sedan.glb",
+		"thumb": "thumbs/car-sedan.webp",
+		"front": "+z",
+		"scale": 0.984382,
+		"dimensions": {
+			"length": 4.9,
+			"width": 2.13,
+			"height": 1.48
+		},
+		"triangles": 57398,
+		"sizeKB": 1941,
+		"source": {
+			"site": "Sketchfab",
+			"id": "58c33766470d46e7b2aed542650494e5",
+			"url": "https://sketchfab.com/3d-models/generic-sedan-car-58c33766470d46e7b2aed542650494e5",
+			"title": "Generic Sedan Car",
+			"author": "MMC Works",
+			"authorUrl": "https://sketchfab.com/mmcworks",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "cargo-van",
 		"name": "Cargo van, full-size (Chevrolet Express 2500)",
 		"category": "Vehicles",
@@ -2618,6 +5034,32 @@
 			"title": "2003 Chevrolet Express GMC Savana 2500 Cargo Van",
 			"author": "Ddiaz Design",
 			"authorUrl": "https://sketchfab.com/ddiaz-design",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "city-transit-bus",
+		"name": "City transit bus (40 ft, low floor)",
+		"category": "Vehicles",
+		"file": "city-transit-bus.glb",
+		"thumb": "thumbs/city-transit-bus.webp",
+		"front": "+x",
+		"scale": 7.96095,
+		"dimensions": {
+			"length": 12,
+			"width": 3.17,
+			"height": 3.67
+		},
+		"triangles": 84886,
+		"sizeKB": 766,
+		"source": {
+			"site": "Sketchfab",
+			"id": "4ef3179268ee4de8bf12e9f4905bbde9",
+			"url": "https://sketchfab.com/3d-models/public-bus-transportation-vehicle-city-transit-4ef3179268ee4de8bf12e9f4905bbde9",
+			"title": "Public Bus Transportation Vehicle City Transit",
+			"author": "N Skeba",
+			"authorUrl": "https://sketchfab.com/skeban",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
@@ -2672,6 +5114,32 @@
 		"own": "Weave-Trial: construction_site/Concrete_Mixer_Truck_8m3.glb"
 	},
 	{
+		"id": "dry-van-trailer-45",
+		"name": "Dry van trailer (45 ft, tandem), parked on landing gear",
+		"category": "Vehicles",
+		"file": "dry-van-trailer-45.glb",
+		"thumb": "thumbs/dry-van-trailer-45.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 13.6,
+			"width": 2.99,
+			"height": 4.21
+		},
+		"triangles": 3868,
+		"sizeKB": 90,
+		"source": {
+			"site": "Sketchfab",
+			"id": "0c568e77a9604c51a280588854edad38",
+			"url": "https://sketchfab.com/3d-models/semi-trailer-freestanding-0c568e77a9604c51a280588854edad38",
+			"title": "Semi trailer freestanding",
+			"author": "zairiq zairiq",
+			"authorUrl": "https://sketchfab.com/zairiqzairiq",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "dump-truck-tandem",
 		"name": "Dump truck (tandem axle)",
 		"category": "Vehicles",
@@ -2704,6 +5172,33 @@
 		}
 	},
 	{
+		"id": "fire-engine-pumper",
+		"name": "Fire engine, pumper (35 ft)",
+		"category": "Vehicles",
+		"file": "fire-engine-pumper.glb",
+		"thumb": "thumbs/fire-engine-pumper.webp",
+		"front": "-x",
+		"scale": 0.298882,
+		"dimensions": {
+			"length": 10.7,
+			"width": 3.43,
+			"height": 3.32
+		},
+		"triangles": 44312,
+		"sizeKB": 1271,
+		"source": {
+			"site": "Sketchfab",
+			"id": "1e6ca01035314dcc80a67e1b20b414a3",
+			"url": "https://sketchfab.com/3d-models/fire-engine-1e6ca01035314dcc80a67e1b20b414a3",
+			"title": "Fire Engine",
+			"author": "Builder",
+			"authorUrl": "https://sketchfab.com/overseerover12",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"extraCredit": "Credit to BonfireDeveloper (per the model's description)"
+		}
+	},
+	{
 		"id": "flatbed-trailer",
 		"name": "Flatbed trailer (48 ft)",
 		"category": "Vehicles",
@@ -2725,6 +5220,32 @@
 			"title": "Flatbed Trailer",
 			"author": "Arsen Ismailov",
 			"authorUrl": "https://sketchfab.com/fdgasd7",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "flatbed-truck-loaded",
+		"name": "Flatbed truck, loaded with rebar, block and bagged material (tandem, 24 ft deck)",
+		"category": "Vehicles",
+		"file": "flatbed-truck-loaded.glb",
+		"thumb": "thumbs/flatbed-truck-loaded.webp",
+		"front": "-x",
+		"scale": 1,
+		"dimensions": {
+			"length": 9.96,
+			"width": 2.65,
+			"height": 2.85
+		},
+		"triangles": 181900,
+		"sizeKB": 1739,
+		"source": {
+			"site": "Sketchfab",
+			"id": "e0534bcffc5948669044dfe98b2e5e3a",
+			"url": "https://sketchfab.com/3d-models/flatbed-truck-loaded-e0534bcffc5948669044dfe98b2e5e3a",
+			"title": "Flatbed Truck Loaded",
+			"author": "doty_aecom",
+			"authorUrl": "https://sketchfab.com/doty_aecom",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
@@ -2830,6 +5351,85 @@
 		}
 	},
 	{
+		"id": "pickup-service-body",
+		"name": "Pickup with service body (utility bed)",
+		"category": "Vehicles",
+		"file": "pickup-service-body.glb",
+		"thumb": "thumbs/pickup-service-body.webp",
+		"front": "+x",
+		"scale": 0.968173,
+		"dimensions": {
+			"length": 5.2,
+			"width": 1.94,
+			"height": 1.6
+		},
+		"triangles": 24664,
+		"sizeKB": 1878,
+		"source": {
+			"site": "Sketchfab",
+			"id": "d3aca50a8f2b4917bb9f4ce2bf1ccfe5",
+			"url": "https://sketchfab.com/3d-models/lightbody-90-md-utility-low-poly-model-d3aca50a8f2b4917bb9f4ce2bf1ccfe5",
+			"title": "Lightbody '90 MD Utility - Low poly model",
+			"author": "Daniel Zhabotinsky",
+			"authorUrl": "https://sketchfab.com/DanielZhabotinsky",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "police-suv",
+		"name": "Police SUV, patrol (Ford Interceptor type)",
+		"category": "Vehicles",
+		"file": "police-suv.glb",
+		"thumb": "thumbs/police-suv.webp",
+		"front": "+z",
+		"scale": 1.54791,
+		"dimensions": {
+			"length": 5.05,
+			"width": 2.22,
+			"height": 1.71
+		},
+		"triangles": 94162,
+		"sizeKB": 2378,
+		"source": {
+			"site": "Sketchfab",
+			"id": "3c00056ec42b4552804fe5f4e5af768f",
+			"url": "https://sketchfab.com/3d-models/police-car-suv-3c00056ec42b4552804fe5f4e5af768f",
+			"title": "Police car SUV",
+			"author": "Larcenie Grant",
+			"authorUrl": "https://sketchfab.com/GrantLarcenie",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"extraCredit": "Textures and model by k26_k29"
+		}
+	},
+	{
+		"id": "school-bus",
+		"name": "School bus, conventional (Type C, 38 ft)",
+		"category": "Vehicles",
+		"file": "school-bus.glb",
+		"thumb": "thumbs/school-bus.webp",
+		"front": "+z",
+		"scale": 1.16457,
+		"dimensions": {
+			"length": 11.6,
+			"width": 2.74,
+			"height": 3.26
+		},
+		"triangles": 16282,
+		"sizeKB": 472,
+		"source": {
+			"site": "Sketchfab",
+			"id": "a959ee8ce17d434f9fdbc93cad199a21",
+			"url": "https://sketchfab.com/3d-models/school-bus-a959ee8ce17d434f9fdbc93cad199a21",
+			"title": "School Bus",
+			"author": "Macaroni",
+			"authorUrl": "https://sketchfab.com/Macaroniii",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "semi-tractor-w900",
 		"name": "Semi tractor (long-nose sleeper)",
 		"category": "Vehicles",
@@ -2884,6 +5484,32 @@
 			"title": "Kenworth T 800",
 			"author": "gelber",
 			"authorUrl": "https://sketchfab.com/liebherr996litronic",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "step-van",
+		"name": "Step van, delivery (Utilimaster P900 type, 14 ft body)",
+		"category": "Vehicles",
+		"file": "step-van.glb",
+		"thumb": "thumbs/step-van.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 7.38,
+			"width": 3.05,
+			"height": 3.28
+		},
+		"triangles": 137326,
+		"sizeKB": 915,
+		"source": {
+			"site": "Sketchfab",
+			"id": "44d1e847bba4465dbf0bf5384eaa9ba9",
+			"url": "https://sketchfab.com/3d-models/3d-scanned-utilimaster-p900-step-van-free-44d1e847bba4465dbf0bf5384eaa9ba9",
+			"title": "3D Scanned Utilimaster P900 Step Van [Free]",
+			"author": "agent",
+			"authorUrl": "https://sketchfab.com/agentmooshroom5",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
@@ -2949,6 +5575,141 @@
 		"own": "Weave-Trial: construction_site/Water_Truck_4000gal.glb"
 	},
 	{
+		"id": "brick-rubble-pile",
+		"name": "Brick and masonry rubble pile (6 m / 20 ft long, 1.2 m high)",
+		"category": "Waste",
+		"file": "brick-rubble-pile.glb",
+		"thumb": "thumbs/brick-rubble-pile.webp",
+		"front": "+x",
+		"scale": 0.292227,
+		"dimensions": {
+			"length": 6,
+			"width": 3.82,
+			"height": 1.19
+		},
+		"triangles": 77948,
+		"sizeKB": 900,
+		"source": {
+			"site": "Sketchfab",
+			"id": "5a35d7918bb04a1bb21043b1915c0413",
+			"url": "https://sketchfab.com/3d-models/dirt-brick-pile-5a35d7918bb04a1bb21043b1915c0413",
+			"title": "Dirt brick pile",
+			"author": "axonite",
+			"authorUrl": "https://sketchfab.com/axonite",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; ground skirt removed and levelled"
+		}
+	},
+	{
+		"id": "broken-asphalt-pile",
+		"name": "Broken asphalt and concrete chunks pile (2.5 m / 8 ft across)",
+		"category": "Waste",
+		"file": "broken-asphalt-pile.glb",
+		"thumb": "thumbs/broken-asphalt-pile.webp",
+		"front": "+z",
+		"scale": 1.47929,
+		"dimensions": {
+			"length": 2.55,
+			"width": 2.5,
+			"height": 0.43
+		},
+		"triangles": 24286,
+		"sizeKB": 454,
+		"source": {
+			"site": "Sketchfab",
+			"id": "87687f3171cb4474b1885bfba33f1020",
+			"url": "https://sketchfab.com/3d-models/crushed-asphalt-and-concrete-rubble-small-87687f3171cb4474b1885bfba33f1020",
+			"title": "Crushed asphalt and concrete rubble small",
+			"author": "Оrрндп ЯТG",
+			"authorUrl": "https://sketchfab.com/orphanrtg",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; ground skirt and a loose block removed"
+		}
+	},
+	{
+		"id": "brush-pile",
+		"name": "Brush pile / clearing slash (5 m / 16 ft across)",
+		"category": "Waste",
+		"file": "brush-pile.glb",
+		"thumb": "thumbs/brush-pile.webp",
+		"front": "+z",
+		"scale": 1.07,
+		"dimensions": {
+			"length": 3.25,
+			"width": 5.16,
+			"height": 1.99
+		},
+		"triangles": 32437,
+		"sizeKB": 1781,
+		"source": {
+			"site": "Sketchfab",
+			"id": "31a023461b2f4b1fb912b25e86acb586",
+			"url": "https://sketchfab.com/3d-models/cut-branches-and-leaves-heap-31a023461b2f4b1fb912b25e86acb586",
+			"title": "Cut branches and leaves heap",
+			"author": "matousekfoto",
+			"authorUrl": "https://sketchfab.com/matousekfoto",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; ground skirt removed, heap made taller, green recoloured brown and branches added"
+		}
+	},
+	{
+		"id": "concrete-rubble-pile-rebar",
+		"name": "Concrete demolition rubble with exposed rebar and stacked slabs (5 m / 17 ft across, 1.8 m high)",
+		"category": "Waste",
+		"file": "concrete-rubble-pile-rebar.glb",
+		"thumb": "thumbs/concrete-rubble-pile-rebar.webp",
+		"front": "+z",
+		"scale": 1.00055,
+		"dimensions": {
+			"length": 5.28,
+			"width": 4.61,
+			"height": 1.81
+		},
+		"triangles": 115309,
+		"sizeKB": 2664,
+		"source": {
+			"site": "Sketchfab",
+			"id": "a06fea588d0a4094869a07527fdc4ec8",
+			"url": "https://sketchfab.com/3d-models/blocks-of-reinforced-concrete-scrap-a06fea588d0a4094869a07527fdc4ec8",
+			"title": "Blocks of reinforced concrete scrap",
+			"author": "Оrрндп ЯТG",
+			"authorUrl": "https://sketchfab.com/orphanrtg",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; ground skirt removed"
+		}
+	},
+	{
+		"id": "concrete-rubble-pile",
+		"name": "Concrete rubble pile, mixed demolition debris (8 m / 26 ft across, 2 m high)",
+		"category": "Waste",
+		"file": "concrete-rubble-pile.glb",
+		"thumb": "thumbs/concrete-rubble-pile.webp",
+		"front": "+z",
+		"scale": 0.368802,
+		"dimensions": {
+			"length": 8.3,
+			"width": 7.66,
+			"height": 1.99
+		},
+		"triangles": 132809,
+		"sizeKB": 2303,
+		"source": {
+			"site": "Sketchfab",
+			"id": "6c6d298a0c7d4c2792788fdb924df6ee",
+			"url": "https://sketchfab.com/3d-models/3d-scan-construction-debris-6c6d298a0c7d4c2792788fdb924df6ee",
+			"title": "3D Scan - Construction debris",
+			"author": "Ramzi Sfeir",
+			"authorUrl": "https://sketchfab.com/RamziSfeir",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; ground skirt removed and levelled, simplified"
+		}
+	},
+	{
 		"id": "frontload-4yd",
 		"name": "Front-load dumpster (4 yd)",
 		"category": "Waste",
@@ -2991,5 +5752,112 @@
 		"triangles": 4020,
 		"sizeKB": 32,
 		"own": "Weave-Trial: construction_site/Roll_Off_Dumpster_20yd.glb"
+	},
+	{
+		"id": "rusty-drum-cluster",
+		"name": "Rusty steel drums, cluster of 8 (55 gal, 3 tipped over)",
+		"category": "Waste",
+		"file": "rusty-drum-cluster.glb",
+		"thumb": "thumbs/rusty-drum-cluster.webp",
+		"front": "+z",
+		"scale": 0.371,
+		"dimensions": {
+			"length": 2.05,
+			"width": 2.8,
+			"height": 0.88
+		},
+		"triangles": 9696,
+		"sizeKB": 724,
+		"source": {
+			"site": "Sketchfab",
+			"id": "8df46c47099a4b9d9bc4a69edcad1b88",
+			"url": "https://sketchfab.com/3d-models/low-poly-closed-barrels-8df46c47099a4b9d9bc4a69edcad1b88",
+			"title": "Low Poly | Closed Barrels",
+			"author": "Anna Denisova",
+			"authorUrl": "https://sketchfab.com/Den1121",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; 8 of the drums arranged into a cluster, 3 tipped over"
+		}
+	},
+	{
+		"id": "scrap-metal-pile",
+		"name": "Scrap metal pile, mixed steel and salvage (9 m / 30 ft across)",
+		"category": "Waste",
+		"file": "scrap-metal-pile.glb",
+		"thumb": "thumbs/scrap-metal-pile.webp",
+		"front": "+z",
+		"scale": 1.00009,
+		"dimensions": {
+			"length": 7.31,
+			"width": 9.01,
+			"height": 1.59
+		},
+		"triangles": 71149,
+		"sizeKB": 2172,
+		"source": {
+			"site": "Sketchfab",
+			"id": "62a2fe42b6a748e38966c9169a1aefd3",
+			"url": "https://sketchfab.com/3d-models/scrapyard-ii-62a2fe42b6a748e38966c9169a1aefd3",
+			"title": "Scrapyard II.",
+			"author": "Оrрндп ЯТG",
+			"authorUrl": "https://sketchfab.com/orphanrtg",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; ground removed and levelled, simplified"
+		}
+	},
+	{
+		"id": "tire-pile",
+		"name": "Used tire pile (approx. 5 m / 17 ft across, 1.5 m high)",
+		"category": "Waste",
+		"file": "tire-pile.glb",
+		"thumb": "thumbs/tire-pile.webp",
+		"front": "+z",
+		"scale": 1.00094,
+		"dimensions": {
+			"length": 3.59,
+			"width": 5.22,
+			"height": 1.49
+		},
+		"triangles": 40574,
+		"sizeKB": 830,
+		"source": {
+			"site": "Sketchfab",
+			"id": "3ee27bba4aa7400aac276fb07d47cb21",
+			"url": "https://sketchfab.com/3d-models/pile-of-old-tires-3ee27bba4aa7400aac276fb07d47cb21",
+			"title": "Pile of Old Tires",
+			"author": "Оrрндп ЯТG",
+			"authorUrl": "https://sketchfab.com/orphanrtg",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; ground removed and levelled"
+		}
+	},
+	{
+		"id": "waste-lumber-pile",
+		"name": "Waste lumber / demolition wood pile (approx. 3 m across)",
+		"category": "Waste",
+		"file": "waste-lumber-pile.glb",
+		"thumb": "thumbs/waste-lumber-pile.webp",
+		"front": "+z",
+		"scale": 0.0936543,
+		"dimensions": {
+			"length": 3,
+			"width": 2.61,
+			"height": 0.75
+		},
+		"triangles": 69901,
+		"sizeKB": 950,
+		"source": {
+			"site": "Sketchfab",
+			"id": "c304473ac1484db7af09c0e516532f01",
+			"url": "https://sketchfab.com/3d-models/waste-construction-lumber-c304473ac1484db7af09c0e516532f01",
+			"title": "Waste construction lumber",
+			"author": "matousekfoto",
+			"authorUrl": "https://sketchfab.com/matousekfoto",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
 	}
 ]

@@ -5,7 +5,8 @@ import { toast } from './placement.js';
 // Library items you place are saved in this browser and come back next time. Export and Import
 // move a layout between browsers, or into the repository as a file.
 //
-// A layout is { version: 2, site, lat, lon, items: [ model configs ], extras: { name: data } }.
+// A layout is { version: 2, site, lat, lon, blank?, items: [ model configs ], extras: { name: data } }
+// (blank: World Drive Build's blank site's { slope, toward }, blank-site.js).
 // Extras are other modules' saved state that isn't a placed item, e.g. ground dug by an
 // excavator: registerExtra( name, { save, load, clear } ) and call changed() when it changes.
 // Layouts saved before version 2 are just the items array.
@@ -24,6 +25,9 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 	// Each restore or replace starts a new generation; models still arriving from an older one
 	// (a slow download when you open another layout) are dropped rather than mixed in.
 	let generation = 0;
+	// A layout replaced what's placed before the browser's own was restored (cloud.js opening a
+	// project): restoring then would load this site's local copy on top of it, and autosave the mix.
+	let replaced = false;
 	// Another tab saved a different layout; writing ours to this browser would throw that away.
 	let stale = false;
 	// What this tab last wrote or read, ignoring item order, to tell real changes from the
@@ -53,7 +57,8 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 
 	};
 
-	const data = () => ( { version: 2, site: SITE.name, lat: SITE.lat, lon: SITE.lon, items: current(), extras: extrasData() } );
+	// A blank site (World Drive Build's, blank-site.js) says so, and how its ground slopes.
+	const data = () => ( { version: 2, site: SITE.name, lat: SITE.lat, lon: SITE.lon, ...SITE.blank ? { blank: { ...SITE.blank } } : {}, items: current(), extras: extrasData() } );
 
 	// Off while viewing someone else's shared layout, so it doesn't replace yours.
 	let localSaving = true;
@@ -123,6 +128,10 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 	models.addEventListener( 'remove', save );
 	// Hidden by hand: part of the plan (layers.js).
 	models.addEventListener( 'hide', save );
+	// Locked in the editor (sidebar.js): part of the plan too.
+	models.addEventListener( 'lock', save );
+	// An item given an id (models.idOf) saves it.
+	models.addEventListener( 'id', save );
 	window.addEventListener( 'pagehide', flush );
 	document.addEventListener( 'visibilitychange', () => {
 
@@ -184,8 +193,12 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 
 	}
 
+	// Called once what's placed has been thrown away for another layout (replace) or nothing (clear).
+	const replacedListeners = new Set();
+
 	function clearAll() {
 
+		for ( const listener of replacedListeners ) listener();
 		unloaded = [];
 		pendingExtras = {};
 		for ( const entry of placed() ) models.remove( entry );
@@ -195,11 +208,19 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 
 	return {
 
+		// fn() whenever replace() or clear() throws away what's placed (the undo steps for it go too).
+		onReplace( fn ) {
+
+			replacedListeners.add( fn );
+			return () => replacedListeners.delete( fn );
+
+		},
+
 		async restore() {
 
 			// Viewing someone's shared layout instead (cloud.js turned local saving off first and
-			// replaces what's placed itself).
-			if ( ! localSaving ) return;
+			// replaces what's placed itself), or a project already opened in its place.
+			if ( ! localSaving || replaced ) return;
 			const gen = ++ generation;
 			const saved = parse( storage( () => JSON.parse( localStorage.getItem( key ) ) ) );
 			if ( ! saved ) {
@@ -260,6 +281,7 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 			const next = parse( value );
 			if ( ! next ) throw new Error( 'not a layout' );
 			const gen = ++ generation;
+			replaced = true;
 			restoring = true;
 			clearAll();
 			const failed = await load( next.items, gen );
@@ -378,8 +400,8 @@ function resolve( config, library ) {
 	if ( ! item ) return config;
 	const same = item.procedural ? config.procedural === item.id : config.url === `library/${ item.file }`;
 	if ( same ) return config;
-	const { east, north, up, heading } = config;
-	return itemConfig( item, { east, north, up: up ?? null, heading } );
+	const { east, north, up, heading, locked } = config;
+	return { ...itemConfig( item, { east, north, up: up ?? null, heading } ), ...( locked ? { locked } : {} ) };
 
 }
 
