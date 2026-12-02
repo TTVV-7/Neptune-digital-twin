@@ -73,6 +73,11 @@ const MARKUP_COLOURS = Object.keys( MARKUP_COLOUR_VALUES );
 const MARKUP_DEFAULT_COLOUR = DEFAULT_MARKUP_COLOUR;
 const MARKUP_TEXT = MAX_MARKUP_TEXT;
 const MARKUP_OFFSET = MAX_MARKUP_OFFSET;
+// What a dimension measures (aligned, or linear: AutoCAD's DIMLINEAR) as add_markup and get_project
+// say it, and as it's kept (its axis); and its ends.
+const MARKUP_MEASURES = [ 'aligned', 'east-west', 'north-south' ];
+const MARKUP_AXES = { 'east-west': 'east', 'north-south': 'north' };
+const MARKUP_ENDS = [ 'ticks', 'arrows' ];
 // Trenches (src/trench-design.js): what they carry, their pipes, and their sides as Claude names them
 // (sloped for the soil, stepped, vertical, in a trench box, or shored with hydraulic shores, slide
 // rail or sheet piles: src/trench-shoring.js), and the sheeting behind hydraulic shores' rails.
@@ -249,8 +254,8 @@ const TOOLS = [
 		run: addManhole,
 	},
 	{
-		name: 'add_markup', title: 'Add a markup', description: 'Mark up the site as on a drawing: a dimension (a measured line between two points, labelled with its length on plan in metres, or with height: true the difference in height between them), an arrow (a leader: from the point called out, where the arrowhead is, to where its words sit) or a note (a callout pinned to a spot: red for a hazard, amber for caution, blue for information). Points are metres east and north of the site point, and up (m above the site point, as the editor\'s "up") if given for every point; without up the markup sits on the ground. Returns the markup as stored (get_project lists it; remove_items takes it away).',
-		inputSchema: { type: 'object', properties: { ...project, kind: { type: 'string', enum: MARKUP_KINDS }, points: { type: 'array', minItems: 1, maxItems: 2, items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' }, up: { type: 'number', description: 'm above the site point (optional; all or none)' } }, required: [ 'east', 'north' ] }, description: 'dimension: [ A, B ]; arrow: [ the point called out, where the words go ]; note: [ the spot ]' }, text: { type: 'string', maxLength: MARKUP_TEXT, description: 'the arrow\'s or note\'s words (a note needs some)' }, colour: { type: 'string', enum: MARKUP_COLOURS, description: 'red (hazard), amber (caution), blue (info), green, white. Default: white for a dimension, red for an arrow, blue for a note' }, height: { type: 'boolean', default: false, description: 'a dimension measuring the difference in height between its points (both need up)' }, offset: { type: 'number', minimum: - MARKUP_OFFSET, maximum: MARKUP_OFFSET, default: 0, description: 'm a dimension\'s line is drawn to the left of A -> B (negative: to the right), with extension lines back to the points' } }, required: [ 'project_id', 'kind', 'points' ] },
+		name: 'add_markup', title: 'Add a markup', description: 'Mark up the site as on a drawing: a dimension (a measured line between two points, labelled with its length on plan in metres: aligned along the two points, or linear, measuring only east-west or north-south as AutoCAD\'s DIMLINEAR, with measures; or with height: true the difference in height between them; ticks or closed arrows at its ends), an arrow (a leader: from the point called out, where the arrowhead is, to where its words sit) or a note (a callout pinned to a spot: red for a hazard, amber for caution, blue for information). Points are metres east and north of the site point, and up (m above the site point, as the editor\'s "up") if given for every point; without up the markup sits on the ground. Returns the markup as stored (get_project lists it; remove_items takes it away).',
+		inputSchema: { type: 'object', properties: { ...project, kind: { type: 'string', enum: MARKUP_KINDS }, points: { type: 'array', minItems: 1, maxItems: 2, items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' }, up: { type: 'number', description: 'm above the site point (optional; all or none)' } }, required: [ 'east', 'north' ] }, description: 'dimension: [ A, B ]; arrow: [ the point called out, where the words go ]; note: [ the spot ]' }, text: { type: 'string', maxLength: MARKUP_TEXT, description: 'the arrow\'s or note\'s words (a note needs some)' }, colour: { type: 'string', enum: MARKUP_COLOURS, description: 'red (hazard), amber (caution), blue (info), green, white. Default: white for a dimension, red for an arrow, blue for a note' }, height: { type: 'boolean', default: false, description: 'a dimension measuring the difference in height between its points (both need up)' }, offset: { type: 'number', minimum: - MARKUP_OFFSET, maximum: MARKUP_OFFSET, default: 0, description: 'm a dimension\'s line is drawn to the left of A -> B (negative: to the right), with extension lines back to the points; for a linear one, m north (east-west) or east (north-south) of the points\' middle' }, measures: { type: 'string', enum: MARKUP_MEASURES, default: 'aligned', description: 'a dimension: aligned (the distance between its points on plan), or linear: east-west or north-south only' }, ends: { type: 'string', enum: MARKUP_ENDS, default: 'ticks', description: 'a dimension\'s ends: architectural ticks or closed arrows' } }, required: [ 'project_id', 'kind', 'points' ] },
 		run: addMarkup,
 	},
 	{
@@ -494,7 +499,15 @@ function describe( item, index ) {
 	}
 	// A dimension's length (or height) as its label in the editor says it.
 	const [ a, b ] = item.kind === 'markup' && item.params?.type === 'dimension' && Array.isArray( item.params.points ) ? item.params.points : [];
-	if ( a && b ) out.measures = formatLength( markupMeasure( { ...item.params, points: [ a, b ].map( p => [ p[ 0 ], p[ 1 ], p[ 2 ] ?? 0 ] ) } ) );
+	if ( a && b ) {
+
+		out.measures = formatLength( markupMeasure( { ...item.params, points: [ a, b ].map( p => [ p[ 0 ], p[ 1 ], p[ 2 ] ?? 0 ] ) } ) );
+		// A linear one says which way (an aligned one, as dimensions always were, says nothing more).
+		const linear = ! item.params.vertical && Object.keys( MARKUP_AXES ).find( k => MARKUP_AXES[ k ] === item.params.axis );
+		if ( linear ) out.linear = linear;
+		if ( item.params.ends === 'arrows' ) out.ends = 'arrows';
+
+	}
 	if ( known?.dimensions ) out.size = known.dimensions;
 	const by = placedBy( item.kind, item.params );
 	if ( by ) out.placed = by;
@@ -1340,6 +1353,12 @@ function markupOf( args ) {
 	if ( args.height !== undefined && typeof args.height !== 'boolean' ) throw new ToolError( 'height: true or false' );
 	if ( height && kind !== 'dimension' ) throw new ToolError( 'height: only for a dimension' );
 	if ( height && ! heights ) throw new ToolError( 'height: a height dimension needs up for both points' );
+	if ( args.measures !== undefined && ! MARKUP_MEASURES.includes( args.measures ) ) throw new ToolError( `measures must be one of ${ MARKUP_MEASURES.join( ', ' ) }` );
+	if ( args.measures !== undefined && kind !== 'dimension' ) throw new ToolError( 'measures: only for a dimension' );
+	const axis = MARKUP_AXES[ args.measures ] ?? null;
+	if ( axis && height ) throw new ToolError( 'measures: a height dimension measures height, not east-west or north-south' );
+	if ( args.ends !== undefined && ! MARKUP_ENDS.includes( args.ends ) ) throw new ToolError( `ends must be one of ${ MARKUP_ENDS.join( ', ' ) }` );
+	if ( args.ends !== undefined && kind !== 'dimension' ) throw new ToolError( 'ends: only for a dimension' );
 	if ( args.text !== undefined && typeof args.text !== 'string' ) throw new ToolError( 'text: words' );
 	const text = String( args.text ?? '' ).trim();
 	if ( text.length > MARKUP_TEXT ) throw new ToolError( `text: at most ${ MARKUP_TEXT } characters` );
@@ -1355,10 +1374,13 @@ function markupOf( args ) {
 	if ( kind === 'dimension' ) {
 
 		const [ a, b ] = points;
-		measured = height ? Math.abs( b.up - a.up ) : Math.hypot( b.east - a.east, b.north - a.north );
-		if ( measured < 0.01 ) throw new ToolError( height ? 'points: a height dimension\'s points must be at different heights' : 'points: a dimension\'s points must be apart' );
+		measured = height ? Math.abs( b.up - a.up ) : axis === 'east' ? Math.abs( b.east - a.east ) : axis === 'north' ? Math.abs( b.north - a.north ) : Math.hypot( b.east - a.east, b.north - a.north );
+		if ( measured < 0.01 ) throw new ToolError( height ? 'points: a height dimension\'s points must be at different heights' : axis ? `points: an ${ args.measures } dimension's points must be apart ${ args.measures }` : 'points: a dimension\'s points must be apart' );
 		params.offset = round( number( args.offset, 'offset', { min: - MARKUP_OFFSET, max: MARKUP_OFFSET, fallback: 0 } ) );
 		params.vertical = height;
+		// Only when they're not the default, as the editor saves them (markup-design.js).
+		if ( axis ) params.axis = axis;
+		if ( args.ends === 'arrows' ) params.ends = 'arrows';
 
 	}
 
@@ -1380,7 +1402,8 @@ async function addMarkup( context, args ) {
 	return await change( context, args.project_id, layout => {
 
 		layout.items.push( config );
-		const what = measured !== null ? `${ config.params.vertical ? 'a height dimension' : 'a dimension' } of ${ measured.toFixed( 1 ) } m` : `${ config.params.type === 'arrow' ? 'an arrow' : 'a note' }${ config.params.text ? ` saying "${ config.params.text }"` : '' }`;
+		const linear = Object.keys( MARKUP_AXES ).find( k => MARKUP_AXES[ k ] === config.params.axis );
+		const what = measured !== null ? `${ config.params.vertical ? 'a height dimension' : 'a dimension' } of ${ measured.toFixed( 1 ) } m${ linear ? ` ${ linear }` : '' }${ config.params.ends === 'arrows' ? ' with arrows' : '' }` : `${ config.params.type === 'arrow' ? 'an arrow' : 'a note' }${ config.params.text ? ` saying "${ config.params.text }"` : '' }`;
 		return `Added ${ what } (${ config.params.colour }), item ${ layout.items.length - 1 }: ${ JSON.stringify( config ) }`;
 
 	} );

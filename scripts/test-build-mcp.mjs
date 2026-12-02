@@ -637,6 +637,33 @@ test( 'the tools lay out a site', async () => {
 
 	const listed = ( await tool( 'get_project', { project_id: project } ) ).value.items.filter( i => i.item === 'markup' );
 	assert.deepEqual( listed.map( i => [ i.name, i.params.type, i.measures ?? null ] ), [ [ 'Dimension', 'dimension', '24.6 m' ], [ 'Height', 'dimension', '1.2 m' ], [ 'Arrow', 'arrow', null ], [ 'Note', 'note', null ] ] );
+	// An aligned dimension is listed as it always was: no linear, no ends.
+	assert.equal( 'linear' in listed[ 0 ] || 'ends' in listed[ 0 ], false );
+	// A linear dimension (DIMLINEAR) with arrows: only the east-west distance of a diagonal pair,
+	// stored as the editor keeps it, and listed saying so.
+	const linear = await tool( 'add_markup', { project_id: project, kind: 'dimension', measures: 'east-west', ends: 'arrows', points: [ { east: 0, north: 40 }, { east: 8, north: 46 } ], offset: 8 } );
+	assert.equal( linear.error, false, linear.text );
+	assert.match( linear.text, /a dimension of 8\.0 m east-west with arrows \(white\)/ );
+	const kept = JSON.parse( linear.text.slice( linear.text.indexOf( '{' ), linear.text.lastIndexOf( '}' ) + 1 ) );
+	assert.deepEqual( kept.params, { type: 'dimension', points: [ [ - 4, - 3, 0 ], [ 4, 3, 0 ] ], colour: 'white', text: '', offset: 8, vertical: false, axis: 'east', ends: 'arrows' } );
+	assert.match( ( await tool( 'add_markup', { project_id: project, kind: 'dimension', measures: 'north-south', points: [ { east: 0, north: 40 }, { east: 8, north: 46 } ] } ) ).text, /a dimension of 6\.0 m north-south \(white\)/ );
+	for ( const [ args, why ] of [
+		[ { kind: 'arrow', measures: 'east-west', text: 'x', points: [ { east: 0, north: 0 }, { east: 1, north: 1 } ] }, /measures: only for a dimension/ ],
+		[ { kind: 'dimension', measures: 'up', points: [ { east: 0, north: 0 }, { east: 1, north: 1 } ] }, /measures must be one of aligned, east-west, north-south/ ],
+		[ { kind: 'dimension', measures: 'east-west', height: true, points: [ { east: 0, north: 0, up: 0 }, { east: 1, north: 1, up: 2 } ] }, /a height dimension measures height/ ],
+		[ { kind: 'dimension', measures: 'north-south', points: [ { east: 0, north: 0 }, { east: 5, north: 0 } ] }, /points must be apart north-south/ ],
+		[ { kind: 'note', ends: 'arrows', text: 'x', points: [ { east: 0, north: 0 } ] }, /ends: only for a dimension/ ],
+		[ { kind: 'dimension', ends: 'dots', points: [ { east: 0, north: 0 }, { east: 1, north: 1 } ] }, /ends must be one of ticks, arrows/ ],
+	] ) {
+
+		const refused = await tool( 'add_markup', { project_id: project, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	const relisted = ( await tool( 'get_project', { project_id: project } ) ).value.items.filter( i => i.item === 'markup' );
+	assert.deepEqual( relisted.slice( 4 ).map( i => [ i.measures, i.linear, i.ends ?? null ] ), [ [ '8.0 m', 'east-west', 'arrows' ], [ '6.0 m', 'north-south', null ] ] );
 	const shared = await tool( 'share_project', { project_id: project } );
 	assert.match( shared.value.share, /\/build\/app\/\?at=49\.282700%2C-123\.120700&place=Vancouver\+City\+Hall&view=[\w-]{22}$/ );
 	assert.match( ( await tool( 'list_projects', {} ) ).text, /City hall staging/ );
@@ -949,10 +976,11 @@ test( 'the project opens in the editor with what was placed', async () => {
 	// The shored pits with their shoring drawn.
 	assert.deepEqual( joined.shored, [ [ 'S0', 'box' ], [ 'S1', 'slide-rail' ], [ 'S2', 'sheet-piles' ], [ 'S3', 'hydraulic' ], [ 'S4', 'hydraulic' ], [ 'S5', 'box' ] ] );
 	assert.ok( Math.abs( joined.levels.invertEnd - ( 0.25 - 1.2 + 0.3 ) ) < 1e-6 && joined.levels.from.start === 'manhole', JSON.stringify( joined.levels ) );
-	// Claude's markups, labelled in the editor as get_project measured them.
+	// Claude's markups, labelled in the editor as get_project measured them (the linear ones only
+	// east-west, 8.0 m, and north-south, 6.0 m).
 	await page.waitForFunction( () => [ ...document.querySelectorAll( '.markup-label' ) ].some( l => l.textContent === '24.6 m' ) );
 	const labels = await page.evaluate( () => [ ...document.querySelectorAll( '.markup-label' ) ].map( l => l.textContent ).sort() );
-	assert.deepEqual( labels, [ '1.2 m', '24.6 m', 'Gas main', 'Hazard: open trench' ] );
+	assert.deepEqual( labels, [ '1.2 m', '24.6 m', '6.0 m', '8.0 m', 'Gas main', 'Hazard: open trench' ] );
 	assert.equal( loaded.trailer.east, 0 );
 	assert.equal( loaded.trailer.north, 20 );
 	// The raised and the exact-height areas as Claude made them.
