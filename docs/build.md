@@ -815,7 +815,8 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
   | Manholes | the structure from base to rim, its inside hollow, rim and invert | `manhole-design.js` |
   | Items | their box from base to top where the line crosses it, named | the item's footprint |
   | Stockpiles | in the ground after, named in what it cuts | `terrain.pileAt` |
-  | Datums | a level every metre (0.5 m at 1:50, wider where they'd crowd) in the left margin with a faint line across, EL 0.00 (the site point) dash-dot, chainage ticks along the bottom (the first of 1, 2, 5, 10, 20... m giving at most ten) | |
+  | Concrete | each pour and existing structure where the line crosses its outline (any shape: an L's notch is out), from its bottom to its top: new concrete stippled, existing hatched grey, demo hatched red; "E1 (existing) · top EL 101.018" over it, its bottom ("u/s" new, "bot" existing) beside it | `concrete.js` `designOf`, `existing.js` |
+  | Datums | a level every metre (0.5 m at 1:50, wider where they'd crowd) in the left margin with a faint line across, EL 0.00 (the site point) dash-dot, chainage ticks along the bottom (the first of 1, 2, 5, 10, 20... m giving at most ten). With the project's datum set ([concrete.md](concrete.md#the-datum)) the levels fall on round geodetic ELs and every level written (the margin, rims, inverts, the concrete's tops) is an EL; the note under it says the site point's EL | |
 
   Under it: **SECTION A-A** and its scales, and a list of what it cuts in order along it, with
   their chainages. **Export SVG** saves the drawing black on white, to scale in millimetres
@@ -825,9 +826,11 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
   params: { points: [ [ e, n ], [ e, n ] ], label, looks, below } }`, its points from its origin
   as a markup's; `looks` and `below` only when they aren't 1 and 2 (`saveSection`), so old layouts
   (which have none) save byte for byte.
-- **Claude:** `get_project` lists each one ("Section A-A from (-10, 5) to (30, 5), looking north",
-  its length and its two points), `view_site` draws it as a red dashed line labelled A-A, and
-  `remove_items` takes it away. There's no tool to add one yet.
+- **Claude:** `add_section` adds one from `a` to `b` (`{ east, north }`), `looks` `left` (the
+  default) or `right` of A → B, `label` (else the next free letter) and `below`; its answer says
+  which pours and existing structures it cuts. `get_project` lists each one ("Section A-A from (-10,
+  5) to (30, 5), looking north", its length and its two points) and all of them under `sections`,
+  `view_site` draws it as a red dashed line labelled A-A, and `remove_items` takes it away.
 - **A planning aid:** the card says so; walls, supports, anchors and pipes are an engineer's to
   design.
 - **Tests:** `npm run test:site-section` (Node: a pit cut along u is its own section across, at 45°
@@ -1059,11 +1062,18 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   [earthworks.md](earthworks.md#manholes), [shoring.md](shoring.md#manhole-pits); `get_project` says
   each manhole's `pit`, with `rail_posts` and `sheeting` where they apply), concrete pours
   (`add_concrete`: a `strip-footing`, `pad-footing`, `wall`, `slab` or `column` with its forms,
-  shoring and `bars`, a wall or column `on` a footing's index, the reply giving the concrete to
-  order, form contact, the forms on level ground, the rebar by size and the checks;
+  shoring and `bars`, a wall or column `on` a footing's index, any but a slab `on` existing work,
+  `status` new, existing or demo, `against` the faces cast against existing work or the earth, the
+  reply giving the concrete to order, form contact, the forms on level ground, the rebar by size,
+  the dowels drilled and epoxied into existing work and the checks;
   [concrete.md](concrete.md#claude-add_concrete); `get_project` gives each pour's `element`,
-  `label`, `size`, `volume`, `forms`, `stage`, `rebar_kg`, `points` and `on`, and `view_site` draws
-  it light grey) and markups
+  `label`, `status`, `size`, `volume`, `forms`, `stage`, `rebar_kg`, `points`, `against`, its levels
+  where they're set and `on`, and `view_site` draws it light grey, existing darker, demo red),
+  existing structures (`add_existing`: an outline or a rectangle between a bottom and a top, existing
+  or demo; [concrete.md](concrete.md#existing-structures)), the project's datum (`set_datum`, or
+  `create_project`'s `datum`: every level argument X then takes X_el, a geodetic EL, and
+  `get_project` gives each level's `_el` beside it; [concrete.md](concrete.md#the-datum)), section
+  lines (`add_section`) and markups
   (`add_markup`: dimensions, aligned or linear, arrows and notes), move and remove things (not those locked in the
   editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour. The
   dashboard's **Build with Claude** box shows the address and disconnects every connected app.
