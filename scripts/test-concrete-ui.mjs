@@ -1006,8 +1006,9 @@ test( 'stages: bars only, formed, poured; the Rebar row', async () => {
 	[ d, b ] = [ await drawn( w ), await barsDrawn( w ) ];
 	assert.ok( ! b.shown && d.forms && d.concrete, 'poured: the bars in the concrete' );
 	await page.evaluate( w => window.twin.models.setParams( window.placed[ w ], { stage: 'formed' } ), w );
-	// The Rebar row hides every pour's bars, and shows them again.
-	assert.ok( await page.evaluate( () => [ ...document.querySelectorAll( '#layers .rows *' ) ].some( e => e.textContent === 'Rebar' ) ), 'a Rebar row in the Show panel' );
+	// The Rebar row (listed again once the panel looks at its counts, every 300 ms) hides every pour's
+	// bars, and shows them again.
+	await page.waitForFunction( () => [ ...document.querySelectorAll( '#layers .rows *' ) ].some( e => e.textContent === 'Rebar' ), null, { timeout: 5000 } );
 	await page.evaluate( () => window.twin.layers.setLayerShown( 'rebar', false ) );
 	assert.ok( ! ( await barsDrawn( w ) ).shown && ( await drawn( w ) ).forms );
 	await page.evaluate( () => window.twin.layers.setLayerShown( 'rebar', true ) );
