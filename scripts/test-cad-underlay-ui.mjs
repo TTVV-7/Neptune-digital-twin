@@ -562,6 +562,9 @@ test( 'a print sheet draws its lines and words as vectors', async () => {
 	if ( SHOTS ) writeFileSync( join( SHOTS, 'print-sheet.pdf' ), pdf );
 	await page.click( '#print-toggle' );
 	await settle( 300 );
+	// Closed, its frame goes from the plan too.
+	assert.equal( await page.evaluate( () => window.twin.print.isOpen ), false );
+	assert.equal( await page.evaluate( () => document.getElementById( 'print-frame' ).hasAttribute( 'hidden' ) ), true );
 
 } );
 

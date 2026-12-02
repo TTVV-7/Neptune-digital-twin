@@ -170,7 +170,8 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 	frame.id = 'print-frame';
 	frame.setAttribute( 'aria-hidden', 'true' );
 	frame.innerHTML = '<polygon class="area"/><line class="stem"/><circle class="knob" r="7"/><text class="label"></text>';
-	frame.hidden = true;
+	// (An <svg> has no hidden property, as HTML elements do: the attribute, which the CSS hides.)
+	frame.toggleAttribute( 'hidden', true );
 	document.body.append( frame );
 	const area = frame.querySelector( '.area' );
 	const knob = frame.querySelector( '.knob' );
@@ -289,7 +290,7 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 
 		open = false;
 		card.hidden = true;
-		frame.hidden = true;
+		frame.toggleAttribute( 'hidden', true );
 		button.setAttribute( 'aria-pressed', 'false' );
 
 	}
@@ -374,7 +375,7 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 		const plan = getPlanView();
 		const s = sheet();
 		const shown = open && !! s && !! plan?.on;
-		if ( frame.hidden === shown ) frame.hidden = ! shown;
+		if ( frame.hasAttribute( 'hidden' ) === shown ) frame.toggleAttribute( 'hidden', ! shown );
 		if ( ! shown ) return;
 		const corners = viewportCorners( s ).map( ( [ e, n ] ) => toScreen( e, n ) );
 		area.setAttribute( 'points', corners.map( p => p.map( v => v.toFixed( 1 ) ).join( ',' ) ).join( ' ' ) );

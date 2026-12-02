@@ -101,7 +101,7 @@ panel under the drawing's name, after your own layers:
 They aren't yours: they can't be the current layer, renamed (Replace drawing matches them by name)
 or deleted on their own, and the P panel's layer dropdown doesn't offer them. A drawing may bring up
 to 2000 layers; the 100 a project can have are your own. Off and frozen layers in the DXF come in
-switched off. The whole drawing's row in the Show panel's kinds, **CAD underlays**, has its eye and
+switched off, as does Defpoints (dimensions' definition points, which AutoCAD never plots). The whole drawing's row in the Show panel's kinds, **CAD underlays**, has its eye and
 padlock as any kind.
 
 ## Tracing and dimensioning over it
