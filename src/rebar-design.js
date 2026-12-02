@@ -22,7 +22,7 @@
 // Practice; [SP66] ACI SP-66 (ACI 315), the detailing manual; tool default for every value no source
 // sets.
 
-import { INCH } from './concrete-sizes.js';
+import { INCH, LB } from './concrete-sizes.js';
 import { COLUMN, FOOTING, PREFIX, SLAB, WALL, columnLength, isLoop, offsetPath } from './concrete-design.js';
 import { polygonBounds, winding } from './polygon.js';
 import { STOCK, barOf, bendDiameter, clearSpacing, compressionDevelopment, compressionLap, coverFor, hookEmbedment, hookLeg, lapLength } from './rebar-sizes.js';
@@ -49,10 +49,11 @@ const HOOP_OVERLAP = 0.15;
 export const SPIRAL = { least: { csa: 0.025, aci: INCH }, most: { csa: 0.075, aci: 3 * INCH }, ends: 1.5 };
 
 // Each shape's bending figure in the RSIC and ACI SP-66 schedules, for the bar list's code column.
-// Straight bars are type 1 in both; the rest are blank until they're read off the manuals' own
-// figures (docs/concrete.md, To check), the list still giving the shape and its legs.
+// Blank until they're read off the manuals' own figures (docs/concrete.md, To check: the manuals
+// weren't to hand when this was written, and a guessed type would be worse than none); the list
+// still gives the shape and its legs.
 export const SHAPE_CODES = {
-	straight: { rsic: '1', aci: '1' },
+	straight: { rsic: '', aci: '' },
 	L: { rsic: '', aci: '' },
 	U: { rsic: '', aci: '' },
 	tie: { rsic: '', aci: '' },
@@ -858,6 +859,99 @@ function finish( ctx, params ) {
 		code: ctx.code,
 		flags: [],
 	};
+
+}
+
+// --- the bar list --------------------------------------------------------------------------------
+
+// A pour's bar list: [ { mark, size, count, length (m), shape, code (RSIC, or ACI SP-66 by ACI), legs,
+// mass (kg), where } ], a row a mark (one size, shape and set of legs), the largest bars first, then
+// by mark. Marked with `label` where it's given (the pour's label, a dash, a number in turn).
+export function barList( plan, label = null ) {
+
+	const number = mark => Number( mark.split( '-' ).pop() );
+	const rows = plan.bars.map( bar => ( {
+		mark: label ? `${ label }-${ number( bar.mark ) }` : bar.mark,
+		size: bar.size,
+		count: bar.count,
+		length: bar.length,
+		shape: bar.shape,
+		code: SHAPE_CODES[ bar.shape ]?.[ plan.code === 'aci' ? 'aci' : 'rsic' ] ?? '',
+		legs: bar.legs,
+		mass: round( bar.count * bar.length * barOf( bar.size ).kg, 1 ),
+		where: bar.where,
+	} ) );
+	return rows.sort( ( a, b ) => barOf( b.size ).db - barOf( a.size ).db || number( a.mark ) - number( b.mark ) );
+
+}
+
+// The list's totals: { bySize: { size: { count, metres, kg } }, kg, lb }, the sizes largest first.
+export function barTotals( rows ) {
+
+	const bySize = {};
+	for ( const row of [ ...rows ].sort( ( a, b ) => barOf( b.size ).db - barOf( a.size ).db ) ) {
+
+		const t = bySize[ row.size ] ?? ( bySize[ row.size ] = { count: 0, metres: 0, kg: 0 } );
+		t.count += row.count;
+		t.metres += row.count * row.length;
+		t.kg += row.count * row.length * barOf( row.size ).kg;
+
+	}
+
+	for ( const t of Object.values( bySize ) ) Object.assign( t, { metres: round( t.metres, 2 ), kg: round( t.kg, 1 ) } );
+	const kg = round( Object.values( bySize ).reduce( ( sum, t ) => sum + t.kg, 0 ), 1 );
+	return { bySize, kg, lb: Math.round( kg / LB ) };
+
+}
+
+// Every pour's rows together, with their totals by size: [ { label, plan } ] -> { rows, totals }.
+export function projectBarList( pours ) {
+
+	const rows = pours.flatMap( ( { label, plan } ) => barList( plan, label ) );
+	return { rows, totals: barTotals( rows ) };
+
+}
+
+// A length in feet and inches to the inch: 9.85 -> 32'-4".
+export function feetInches( m ) {
+
+	let inches = Math.round( m / INCH );
+	const feet = Math.floor( inches / 12 );
+	inches -= feet * 12;
+	return `${ feet }'-${ inches }"`;
+
+}
+
+// "9.85 m (32'-4")"; by ACI, the feet first.
+export function lengthText( m, code = 'csa' ) {
+
+	return code === 'aci' ? `${ feetInches( m ) } (${ m.toFixed( 2 ) } m)` : `${ m.toFixed( 2 ) } m (${ feetInches( m ) })`;
+
+}
+
+// The list as CSV, a header row first: Mark, Size, Count, Length (m), Length (ft-in), Shape, Code, the
+// legs A to D (m; a spiral's pitch and turns in Where), Mass (kg), Where. Then the totals by size.
+export function barListCsv( rows ) {
+
+	const cell = value => {
+
+		const text = String( value ?? '' );
+		return /[",\n]/.test( text ) ? `"${ text.replace( /"/g, '""' ) }"` : text;
+
+	};
+	const lines = [ [ 'Mark', 'Size', 'Count', 'Length (m)', 'Length (ft-in)', 'Shape', 'Code', 'A', 'B', 'C', 'D', 'Mass (kg)', 'Where' ] ];
+	for ( const row of rows ) {
+
+		const legs = [ 'A', 'B', 'C', 'D' ].map( k => row.legs[ k ] === undefined ? '' : row.legs[ k ].toFixed( 3 ) );
+		const where = row.shape === 'spiral' ? `${ row.where } (${ row.legs.turns } turns)` : row.where;
+		lines.push( [ row.mark, row.size, row.count, row.length.toFixed( 3 ), feetInches( row.length ), row.shape, row.code, ...legs, row.mass.toFixed( 1 ), where ] );
+
+	}
+
+	const totals = barTotals( rows );
+	for ( const [ size, t ] of Object.entries( totals.bySize ) ) lines.push( [ 'Total', size, t.count, t.metres.toFixed( 2 ), '', '', '', '', '', '', '', t.kg.toFixed( 1 ), '' ] );
+	lines.push( [ 'Total', 'all', '', '', '', '', '', '', '', '', '', totals.kg.toFixed( 1 ), `${ totals.lb } lb` ] );
+	return lines.map( line => line.map( cell ).join( ',' ) ).join( '\n' ) + '\n';
 
 }
 

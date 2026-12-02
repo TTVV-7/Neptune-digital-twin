@@ -357,3 +357,70 @@ test( 'the saved pours with no bar keys keep their defaults, and switching the c
 	assert.equal( D.normaliseSlab( { botAt: 'x' } ).botAt, 0.3 );
 
 } );
+
+// --- the bar list ------------------------------------------------------------------------------------
+
+test( 'the bar list: marks, counts, lengths and mass by size', () => {
+
+	// The 10 m wall on its 300 mm footing: W1-1 15M × 26 verticals, W1-2 15M × 7 horizontals, W1-3
+	// 15M × 26 dowels (L).
+	const { plan } = barsIn( D.WALL, { label: 'W1', points: [ [ 0, 0 ], [ 10, 0 ] ], levelBy: 'footing', on: 'f1' }, { points: [ [ - 0.5, 0 ], [ 10.5, 0 ] ] } );
+	const rows = B.barList( plan );
+	assert.deepEqual( rows.map( row => [ row.mark, row.size, row.count, row.shape ] ), [ [ 'W1-1', '15M', 26, 'straight' ], [ 'W1-2', '15M', 7, 'straight' ], [ 'W1-3', '15M', 26, 'L' ] ] );
+	// Mass: each count × length × 1.570 kg/m, summed: 26 × 2.36 + 7 × 9.92 + 26 × 1.065 = 158.49 m,
+	// 248.8 kg (549 lb).
+	const metres = 26 * 2.36 + 7 * 9.92 + 26 * 1.065;
+	assert.ok( near( rows[ 0 ].mass, 26 * 2.36 * 1.570, 0.05 ) );
+	const totals = B.barTotals( rows );
+	assert.ok( near( totals.bySize[ '15M' ].metres, metres, 0.005 ) );
+	assert.ok( near( totals.kg, metres * 1.570, 0.05 ), String( totals.kg ) );
+	assert.equal( totals.lb, Math.round( totals.kg / 0.45359237 ) );
+	assert.equal( totals.kg, plan.total );
+	// Re-marked with another label.
+	assert.equal( B.barList( plan, 'Core A' )[ 2 ].mark, 'Core A-3' );
+
+} );
+
+test( 'the bar list: a column\'s verticals, ties and crossties, largest first', () => {
+
+	const { plan } = barsIn( D.COLUMN, { label: 'C1', width: 0.6, barCount: 12 } );
+	const rows = B.barList( plan );
+	assert.deepEqual( rows.map( row => [ row.mark, row.size, row.shape ] ), [ [ 'C1-1', '25M', 'straight' ], [ 'C1-2', '10M', 'tie' ], [ 'C1-3', '10M', 'crosstie' ] ] );
+	// The tie's legs out to out, 0.6 − 2 × 0.030 = 0.54 m each way, and two 135° hooks (75 mm each) in
+	// its length: 4 × 0.54 + 2 × 0.075 = 2.31 m.
+	assert.deepEqual( rows[ 1 ].legs, { A: 0.54, B: 0.54 } );
+	assert.equal( rows[ 1 ].length, 2.31 );
+	// A crosstie: across, a 135° hook (75 mm) and a 90° (12 × 11.3 = 135.6 mm): 0.54 + 0.075 + 0.1356.
+	assert.ok( near( rows[ 2 ].length, 0.751, 0.0005 ) );
+	// Sorted by size, largest first, whatever order they're marked in.
+	const mixed = B.barList( { code: 'csa', bars: [ { mark: 'X-1', size: '10M', shape: 'straight', legs: { A: 1 }, length: 1, count: 1, where: 'a' }, { mark: 'X-2', size: '20M', shape: 'straight', legs: { A: 1 }, length: 1, count: 1, where: 'b' } ] } );
+	assert.deepEqual( mixed.map( row => row.mark ), [ 'X-2', 'X-1' ] );
+
+} );
+
+test( 'the bar list as CSV, and lengths in feet and inches', () => {
+
+	// 9.85 m = 387.8 in = 32 ft 3.8 in, to the inch 32'-4".
+	assert.equal( B.feetInches( 9.85 ), '32\'-4"' );
+	assert.equal( B.feetInches( 3.6576 ), '12\'-0"' );
+	assert.equal( B.lengthText( 9.85, 'csa' ), '9.85 m (32\'-4")' );
+	assert.equal( B.lengthText( 9.85, 'aci' ), '32\'-4" (9.85 m)' );
+	const { plan } = barsIn( D.WALL, { label: 'W1', points: [ [ 0, 0 ], [ 10, 0 ] ] } );
+	const csv = B.barListCsv( B.barList( plan ) ).split( '\n' );
+	assert.equal( csv[ 0 ], 'Mark,Size,Count,Length (m),Length (ft-in),Shape,Code,A,B,C,D,Mass (kg),Where' );
+	// 26 × 2.285 m (from 75 mm up, cast on the ground, to 40 under the top) × 1.570 = 93.3 kg; the
+	// feet and inches quoted, for their inch mark.
+	assert.equal( csv[ 1 ], 'W1-1,15M,26,2.285,"7\'-6""",straight,,2.285,,,,93.3,"verticals, middle"' );
+	assert.equal( csv.at( - 2 ), `Total,all,,,,,,,,,,${ plan.total.toFixed( 1 ) },${ Math.round( plan.total / 0.45359237 ) } lb` );
+
+} );
+
+test( 'the project\'s bar list: every pour\'s rows, totals by size', () => {
+
+	const footing = barsIn( D.FOOTING, { label: 'F1', points: [ [ 0, 0 ], [ 0, 20 ] ] } ).plan;
+	const wall = barsIn( D.WALL, { label: 'W1', points: [ [ 0, 0 ], [ 10, 0 ] ] } ).plan;
+	const all = B.projectBarList( [ { label: 'F1', plan: footing }, { label: 'W1', plan: wall } ] );
+	assert.equal( all.rows.length, footing.bars.length + wall.bars.length );
+	assert.ok( near( all.totals.bySize[ '15M' ].kg, footing.mass[ '15M' ] + wall.mass[ '15M' ], 0.1 ) );
+
+} );
