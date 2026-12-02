@@ -5,7 +5,7 @@ its moving parts already in place: no supports, no assembly, no glue.
 
 | | Fidget | Prints |
 |---|---|---|
-| **Formula racer** (`out/formula/`) | four wheels roll | on its side, ~20 mm tall |
+| **Formula racer** (`out/formula/`) | four wheels roll, and the rear wing's flap flips open 60° and clicks at both ends | on its side, ~20 mm tall |
 | **Retro wedge** (`out/wedge/`) | rolls, and a pop-up light bar flips up and clicks back down | on its side, ~20 mm tall |
 | **Flying saucer** (`out/saucer/`) | the rim ring spins round the hull; the key ring goes through a tunnel in the dome, clear of the ring | flat |
 | **Clearance coupon** (`out/coupon/`) | five wheels at gaps of 0.25 to 0.45 mm | on its side |
@@ -46,7 +46,7 @@ parts, say **yes** (otherwise the parts lose their positions). Then assign each 
 
 | Model | Parts and suggested colours |
 |---|---|
-| Formula | body orange, accent (number 40 and stripe) white, axles black |
+| Formula | body orange; accent (number 40 and stripes) white; axles and vents (louvres, gills, undercut, visor, rain light) black; helmet and wing flap yellow |
 | Wedge | body teal, accent (WD and stripe) pink, light bar yellow, axles black |
 | Saucer | hull silver, window light blue, ring orange |
 | Coupon | body light grey, labels orange, axles black |
@@ -63,9 +63,13 @@ lies flat. Don't rotate or scale them: scaling changes the gaps.
   is stiff.
 - **Light bar (wedge):** push it up from the front edge until it clicks open, then push it down
   until it clicks shut. It loosens after a few goes.
+- **Wing flap (formula):** the yellow upper element of the rear wing. Push its front edge up until
+  it clicks open (about 60°, against a stop), then push it down until it clicks shut onto the
+  orange main plane. The first click can take a firm push; work it a few times. Closed it sits
+  between its stop and the click with a few degrees of play, which is normal for print-in-place.
 - **Saucer:** hold the hull and spin the ring with a thumb, both ways.
 
-Thread a split ring through the hole at the back of each car (7 mm on the formula, 6.2 mm on the wedge; both take a 25 mm ring), or through the tunnel in the saucer's dome. The saucer's key ring loops round the fixed dome only, so the ring stays free to spin.
+Thread a split ring through the airbox above the formula's driver (a 7.8 mm hole) or the hole at the back of the wedge (6.2 mm); both take a 25 mm ring. Or through the tunnel in the saucer's dome. The saucer's key ring loops round the fixed dome only, so the ring stays free to spin.
 
 ## Rebuilding
 
@@ -82,8 +86,8 @@ cd render && npm install && cd .. && node render/render.mjs   # preview pictures
 
 `build.py` fails if any model fails a check. The checks: every part is a valid closed solid; each
 moving part is clear of everything else by at least the gap, and by more in the first layer; it is
-held in (it can't slide out along its axle); the light bar swings its full travel hitting only its
-click finger; nothing faces down more steeply than 45° except on the bed; no outline feature is
+held in (it can't slide out along its axle); the light bar and the wing flap swing their full travel hitting only their
+click fingers; nothing faces down more steeply than 45° except on the bed; no outline feature is
 thinner than 1.2 mm; the key-ring hole is at least 4.5 mm with 2 mm of material round it (the cars' holes are bigger, because they run the full 20 mm width and a curved split ring needs the room); and each
 car's wheels are its lowest points.
 
