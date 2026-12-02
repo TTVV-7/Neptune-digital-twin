@@ -654,6 +654,87 @@ test( 'saved with the layout, pinned to an item, and back after a reload', async
 
 } );
 
+test( 'linear dimensions (DIMLINEAR), arrow ends, and the figure along the line in plan view', async () => {
+
+	await clearMarkups();
+	await page.evaluate( () => window.twin.planView.enter( { east: 10, north: 22, halfHeight: 20 } ) );
+	await settle( page, 400 );
+	// A diagonal pair, its line put straight above their middle: east-west only.
+	await startTool( 'dimension' );
+	await clickAt( await screen( 0, 20 ) );
+	await clickAt( await screen( 8, 26 ) );
+	await clickAt( await screen( 4, 31 ) );
+	let [ dim ] = await markups();
+	assert.equal( dim.params.axis, 'east' );
+	near( dim.params.offset, 8, 'its line 8 m north of the middle', 0.15 );
+	const de = dim.points[ 1 ].east - dim.points[ 0 ].east;
+	assert.deepEqual( await labels(), [ `${ Math.abs( de ).toFixed( 1 ) } m` ] );
+	assert.ok( Math.abs( de - 8 ) < 0.15 );
+	// East-west in plan: the figure isn't turned.
+	assert.equal( await page.evaluate( () => /rotate/.test( document.querySelector( '.markup-label.dimension' ).style.transform ) ), false );
+	// The P panel's measures (with its figure): north-south, one undo step.
+	assert.equal( await page.locator( '.lil-gui .lil-controller .lil-name', { hasText: /^measures 8\.\d m$/i } ).count(), 1 );
+	const measures = page.locator( '.lil-gui .lil-controller', { has: page.locator( '.lil-name', { hasText: /^measures \d+\.\d m$/i } ) } ).locator( 'select' );
+	assert.equal( await measures.count(), 1 );
+	await measures.selectOption( { label: 'north-south' } );
+	await settle( page, 200 );
+	[ dim ] = await markups();
+	assert.equal( dim.params.axis, 'north' );
+	const dn = dim.points[ 1 ].north - dim.points[ 0 ].north;
+	assert.deepEqual( await labels(), [ `${ Math.abs( dn ).toFixed( 1 ) } m` ] );
+	// Running north-south in plan, its figure is turned to read from the right.
+	assert.match( await page.evaluate( () => document.querySelector( '.markup-label.dimension' ).style.transform ), /rotate\(\s*-90(\.0)?deg\s*\)/ );
+	await page.keyboard.press( 'Control+z' );
+	await settle( page, 200 );
+	assert.equal( ( await markups() )[ 0 ].params.axis, 'east', 'undone in one step' );
+	// Closed arrows at its ends instead of ticks.
+	const arrows = () => page.evaluate( () => {
+
+		let count = 0;
+		window.twin.models.entries.find( e => e.kind === 'markup' ).pivot.traverse( o => {
+
+			if ( o.userData.dimensionArrow ) count ++;
+
+		} );
+		return count;
+
+	} );
+	assert.equal( await arrows(), 0 );
+	await page.locator( '.lil-gui .lil-controller', { has: page.locator( '.lil-name', { hasText: /^ends$/i } ) } ).locator( 'select' ).selectOption( { label: 'arrows' } );
+	await settle( page, 200 );
+	assert.equal( ( await markups() )[ 0 ].params.ends, 'arrows' );
+	assert.equal( await arrows(), 2 );
+	await shot( 'dimension-linear-arrows' );
+	// An aligned one up and to the right: its figure runs along it, upright (36.9° up the screen).
+	// (The P panel's choice let go of first, so Esc reaches the editor, and Undo's toast gone from
+	// where it clicks.)
+	await page.evaluate( () => {
+
+		document.activeElement?.blur();
+		for ( const toast of document.querySelectorAll( '.toast' ) ) toast.remove();
+
+	} );
+	await startTool( 'dimension' );
+	await clickAt( await screen( 2, 10 ) );
+	await clickAt( await screen( 10, 16 ) );
+	await clickAt( await screen( 4.2, 15.4 ) );
+	const aligned = ( await markups() ).at( - 1 );
+	assert.equal( 'axis' in aligned.params, false );
+	assert.equal( 'ends' in aligned.params, false );
+	const turn = await page.evaluate( () => [ ...document.querySelectorAll( '.markup-label.dimension' ) ].map( l => l.style.transform ).find( t => /rotate\(\s*-3/.test( t ) ) );
+	const angle = Number( /rotate\(\s*(-?[\d.]+)deg\s*\)/.exec( turn ?? '' )?.[ 1 ] );
+	assert.ok( Math.abs( angle + Math.atan2( 6, 8 ) * 180 / Math.PI ) < 1.5, `turned ${ angle }` );
+	// Saved: a dimension with no axis or ends saves without them.
+	await settle( page, 600 );
+	const saved = await page.evaluate( () => window.twin.layout.getData().items.filter( i => i.kind === 'markup' ).map( i => i.params ) );
+	assert.equal( saved.filter( p => 'axis' in p ).length, 1 );
+	assert.equal( saved.filter( p => 'ends' in p ).length, 1 );
+	await shot( 'dimensions-plan' );
+	await page.evaluate( () => window.twin.planView.exit() );
+	await settle( page, 300 );
+
+} );
+
 test( 'a layout from before markups still opens, and clearing the layout takes markups too', async () => {
 
 	assert.ok( ( await markups() ).length > 0 );

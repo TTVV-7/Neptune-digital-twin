@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo } from '../src/markup-design.js';
+import { dimensionLine, formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo } from '../src/markup-design.js';
 
 test( 'a note: one point, blue, its words, no dimension bits saved', () => {
 
@@ -102,5 +102,21 @@ test( 'formatLength: to a tenth of a metre, or the precision asked for', () => {
 	assert.equal( formatLength( 24.567, 0.01 ), '24.57 m' );
 	assert.equal( formatLength( 24.5674, 0.001 ), '24.567 m' );
 	assert.equal( formatLength( 3, 0.01 ), '3.00 m' );
+
+} );
+
+test( 'dimensionLine: square off A -> B aligned, above or beside it linear, as DIMLINEAR picks', () => {
+
+	const a = { east: 0, north: 0 }, b = { east: 8, north: 6 };
+	// Square off the line (its normal is (-0.6, 0.8)), 5 m out: aligned, 5 m to the left.
+	const square = dimensionLine( a, b, { east: 4 - 3, north: 3 + 4 } );
+	assert.equal( square.axis, null );
+	assert.ok( Math.abs( square.offset - 5 ) < 1e-9 );
+	// Straight up from the middle (37° off square): east-west, its line 6 m north of the middle.
+	assert.deepEqual( dimensionLine( a, b, { east: 4, north: 9 } ), { axis: 'east', offset: 6 } );
+	// Off to the right: north-south, 7 m east of the middle.
+	assert.deepEqual( dimensionLine( a, b, { east: 11, north: 2 } ), { axis: 'north', offset: 7 } );
+	// A due-east pair dragged out to the side: nothing north-south to measure, so aligned.
+	assert.equal( dimensionLine( a, { east: 10, north: 0 }, { east: 15, north: 1 } ).axis, null );
 
 } );

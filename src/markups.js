@@ -7,7 +7,8 @@ import { registerKind } from './kinds.js';
 import { enuToLocal, localToEnu } from './geo.js';
 import { passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
-import { COLOURS, DEFAULT_COLOUR, MARKUP, MAX_OFFSET, MAX_TEXT, formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo } from './markup-design.js';
+import { edgeLabelPlacement } from './polygon-edit.js';
+import { COLOURS, DEFAULT_COLOUR, MARKUP, MAX_OFFSET, MAX_TEXT, dimensionLine, formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo } from './markup-design.js';
 
 // The pure half (params, saving, what a dimension measures) is markup-design.js; it's handed on
 // from here as before.
@@ -20,8 +21,12 @@ export { COLOURS, MARKUP, MAX_TEXT, formatLength, markupName, measure, normalize
 //
 // - Dimension: click A, then B, then where the dimension line goes (it's offset sideways from the
 //   measured points, with extension lines back to them). The label is the distance on plan, to a
-//   tenth of a metre. Shift squares A to B to north or east. A height dimension (the Height tool,
-//   or Alt on the second click) measures how much higher one point is than the other.
+//   tenth of a metre. Put square off A -> B the line is aligned with them; put above or below
+//   them (or beside), it's linear, as AutoCAD's DIMLINEAR: only the east-west (or north-south)
+//   distance, its line running that way. The P panel's measures and ends change either, and its
+//   ends are ticks or closed arrows. In plan view the figure runs along the line. Shift squares A
+//   to B to north or east. A height dimension (the Height tool, or Alt on the second click)
+//   measures how much higher one point is than the other.
 // - Arrow: click what's called out (the arrowhead goes there), then where the text sits, and type.
 // - Note: click a spot and type: a callout pinned there, red (hazard), amber (caution), blue
 //   (info), green or white.
@@ -53,6 +58,8 @@ export { COLOURS, MARKUP, MAX_TEXT, formatLength, markupName, measure, normalize
 // screen each frame) make them clickable in build mode.
 
 const COLOUR_NAMES = { 'Red (hazard)': 'red', 'Amber (caution)': 'amber', 'Blue (info)': 'blue', Green: 'green', White: 'white' };
+const MEASURES = { 'along the line': 'aligned', 'east-west': 'east', 'north-south': 'north' };
+const ENDS = { ticks: 'ticks', arrows: 'arrows' };
 // A dimension or arrow shorter than this (m) isn't one: a second click on the first point, say.
 const MIN_LENGTH = 0.05;
 
@@ -61,6 +68,7 @@ const LINE_WIDTH = 2.5;
 const EXTENSION_WIDTH = 1.25;
 const TICK_PX = 14;
 const HEAD_PX = 18;
+const ARROW_PX = 13;
 const DOT_PX = 7;
 const PICK_PX = 14;
 // Labels hide beyond this (m), and notes sit this far (px) above their spot.
@@ -141,9 +149,44 @@ function buildMarkup( params ) {
 
 	};
 
-	const label = ( at, text, className, align = 'center' ) => {
+	// A closed arrowhead at a dimension line's end, pointing out along it, the same size on screen at
+	// any distance.
+	const arrowhead = ( at, outward ) => {
 
-		parts.labels.push( { at: at.clone(), text, className, align } );
+		const holder = new Group();
+		holder.position.copy( at );
+		holder.quaternion.setFromUnitVectors( Y_AXIS, outward.lengthSq() > 1e-8 ? outward.clone().normalize() : Y_AXIS );
+		const cone = new ConeGeometry( 0.26, 1, 12 );
+		cone.translate( 0, - 0.5, 0 );
+		const head = new Mesh( cone, solid );
+		head.renderOrder = DRAWN_LAST;
+		head.userData.dimensionArrow = true;
+		holder.add( head );
+		group.add( holder );
+		parts.scaled.push( { object: holder, px: ARROW_PX } );
+
+	};
+
+	// A dimension line's two ends: ticks (architectural, as always) or closed arrows (ends: 'arrows').
+	const ends = ( a2, b2, along, side ) => {
+
+		if ( params.ends === 'arrows' ) {
+
+			arrowhead( a2, a2.clone().sub( b2 ) );
+			arrowhead( b2, b2.clone().sub( a2 ) );
+			return;
+
+		}
+
+		tick( a2, along, side );
+		tick( b2, along, side );
+
+	};
+
+	// along: the dimension line's ends, which a label in plan view is turned to run along.
+	const label = ( at, text, className, align = 'center', along = null ) => {
+
+		parts.labels.push( { at: at.clone(), text, className, align, along: along && along.map( p => p.clone() ) } );
 		pick( { type: 'label', index: parts.labels.length - 1 } );
 
 	};
@@ -164,6 +207,38 @@ function buildMarkup( params ) {
 			tick( foot, along, side );
 			tick( top, along, side );
 			label( foot.clone().lerp( top, 0.5 ), formatLength( measure( params ) ), 'dimension height' );
+
+		} else if ( params.axis ) {
+
+			// A linear dimension: its line runs east-west (or north-south) `offset` north (or east) of
+			// A and B's middle, with extension lines square to it from each point.
+			const k = params.axis === 'east' ? 0 : 1;
+			const across = 1 - k;
+			const at = ( a[ across ] + b[ across ] ) / 2 + params.offset;
+			const onLine = p => {
+
+				const q = [ ...p ];
+				q[ across ] = at;
+				return q;
+
+			};
+			const a2 = toLocal( onLine( a ) );
+			const b2 = toLocal( onLine( b ) );
+			line( a2, b2 );
+			for ( const p of [ a, b ] ) {
+
+				const d = at - p[ across ];
+				if ( Math.abs( d ) <= 0.01 ) continue;
+				const q = [ ...p ];
+				q[ across ] = at + Math.sign( d ) * Math.min( 0.5, Math.abs( d ) * 0.2 );
+				line( toLocal( p ), toLocal( q ), thin, false );
+
+			}
+
+			const along = toLocal( k === 0 ? [ 1, 0, 0 ] : [ 0, 1, 0 ] );
+			const side = toLocal( k === 0 ? [ 0, 1, 0 ] : [ 1, 0, 0 ] );
+			ends( a2, b2, along, side );
+			label( a2.clone().lerp( b2, 0.5 ), formatLength( measure( params ) ), 'dimension', 'center', [ a2, b2 ] );
 
 		} else {
 
@@ -189,9 +264,8 @@ function buildMarkup( params ) {
 			const along = b2.clone().sub( a2 ).normalize();
 			if ( along.lengthSq() === 0 ) along.copy( X_AXIS );
 			const side = toLocal( [ left[ 0 ], left[ 1 ], 0 ] );
-			tick( a2, along, side );
-			tick( b2, along, side );
-			label( a2.clone().lerp( b2, 0.5 ), formatLength( measure( params ) ), 'dimension' );
+			ends( a2, b2, along, side );
+			label( a2.clone().lerp( b2, 0.5 ), formatLength( measure( params ) ), 'dimension', 'center', [ a2, b2 ] );
 
 		}
 
@@ -266,9 +340,15 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 			{ key: 'text', label: 'text', type: 'text', when: p => p.type !== 'dimension' },
 			{ key: 'colour', label: 'colour', options: COLOUR_NAMES },
 			{ key: 'offset', label: 'offset (m)', step: 0.1, min: - MAX_OFFSET, max: MAX_OFFSET, when: p => p.type === 'dimension' && ! p.vertical },
+			// What it measures, and how: aligned (along A -> B) or linear (only east-west or
+			// north-south, AutoCAD's DIMLINEAR); and its ends: architectural ticks or closed arrows. One
+			// undo step each.
+			{ key: 'axis', label: p => p.type === 'dimension' ? `measures ${ formatLength( measure( p ) ) }` : 'measures', options: MEASURES, get: p => p.axis ?? 'aligned', patch: value => ( { axis: value === 'aligned' ? undefined : value } ), undoable: true, when: p => p.type === 'dimension' && ! p.vertical },
+			{ key: 'ends', label: 'ends', options: ENDS, get: p => p.ends ?? 'ticks', patch: value => ( { ends: value === 'arrows' ? 'arrows' : undefined } ), undoable: true, when: p => p.type === 'dimension' },
 		],
 		readouts: [
-			{ label: 'measures', get: entry => entry.params.type === 'dimension' ? formatLength( measure( entry.params ) ) : '' },
+			// A dimension's figure is beside how it measures, among the fields; a height's is here.
+			{ label: 'measures', get: entry => entry.params.type === 'dimension' && entry.params.vertical ? formatLength( measure( entry.params ) ) : '' },
 			{ label: 'pinned to', get: entry => pinnedTo( entry ) },
 		],
 		resize: {
@@ -385,7 +465,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 	const tools = {};
 	for ( const [ key, name, hint, title ] of [
-		[ 'dimension', 'Dimension', 'Measure between two points', 'Click a point, then another, then where the dimension line goes: it shows the distance on plan. Shift squares it to north or east; Alt on the second click measures height instead. Points snap to the ground or an item, and follow the item if it moves. Esc cancels' ],
+		[ 'dimension', 'Dimension', 'Measure between two points', 'Click a point, then another, then where the dimension line goes: square off them it\'s aligned and shows the distance on plan; above, below or beside them it\'s linear (DIMLINEAR) and shows only the east-west or north-south distance. Shift squares it to north or east; Alt on the second click measures height instead. Points snap to corners and middles (F3), and follow the item if it moves. Esc cancels' ],
 		[ 'height', 'Height', 'Measure how much higher', 'Click a low point and a high one (on an item, the ground, a pile): it shows the difference in height. Esc cancels' ],
 		[ 'arrow', 'Arrow', 'Point something out', 'Click what to point at (the arrowhead goes there), then where the words go, and type them. Esc cancels' ],
 		[ 'note', 'Note', 'Pin a note to a spot', 'Click a spot and type the note; pick red for a hazard, amber for caution or blue for information. Double-click a note (or Text on its toolbar) to change it' ],
@@ -477,12 +557,13 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		const count = pointCount( d.type );
 		const cursor = d.cursor ?? d.points[ d.points.length - 1 ];
 		const points = [ ...d.points ];
-		let offset = 0;
-		if ( d.type === 'dimension' && points.length === 2 ) offset = round( offsetFrom( points[ 0 ], points[ 1 ], cursor ) );
+		// Its line where the pointer is: square off A -> B aligned, above or beside linear.
+		let line = { axis: null, offset: 0 };
+		if ( d.type === 'dimension' && points.length === 2 && ! d.vertical ) line = dimensionLine( points[ 0 ], points[ 1 ], cursor );
 		else while ( points.length < count ) points.push( nextPoint( d, cursor, e?.shiftKey ) );
 		// Alt on the second point makes it a height dimension.
 		const vertical = d.points.length === 1 ? d.vertical || !! e?.altKey : d.vertical;
-		placeAt( d.entry, points, d.type === 'dimension' ? { offset, vertical } : {} );
+		placeAt( d.entry, points, d.type === 'dimension' ? { offset: round( line.offset ), vertical, axis: line.axis ?? undefined } : {} );
 
 	}
 
@@ -607,7 +688,13 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		if ( ! entry || ! models.entries.includes( entry ) ) return null;
 		const attach = d.points.map( p => p.attach ? { item: models.idOf( p.attach.entry ), at: p.attach.at } : null );
 		const params = { ...entry.params, attach: attach.some( Boolean ) ? attach : undefined };
-		if ( d.type === 'dimension' && ! d.vertical && d.points.length === 2 ) params.offset = round( offsetFrom( d.points[ 0 ], d.points[ 1 ], d.cursor ?? d.points[ 1 ] ) );
+		if ( d.type === 'dimension' && ! d.vertical && d.points.length === 2 ) {
+
+			const line = dimensionLine( d.points[ 0 ], d.points[ 1 ], d.cursor ?? d.points[ 1 ] );
+			params.offset = round( line.offset );
+			params.axis = line.axis ?? undefined;
+
+		}
 		entry.placing = false;
 		entry.state.name = entry.pivot.name = markupName( params );
 		placeAt( entry, d.points.slice( 0, pointCount( d.type ) ), params );
@@ -944,7 +1031,10 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 				const x = rect.left + ( _v.x + 1 ) / 2 * rect.width;
 				const y = rect.top + ( 1 - _v.y ) / 2 * rect.height;
 				const above = label.align === 'above';
-				item.element.style.transform = `translate( ${ x.toFixed( 1 ) }px, ${ ( above ? y - NOTE_RISE : y ).toFixed( 1 ) }px ) translate( -50%, ${ above ? '-100%' : '-50%' } )`;
+				// In plan view a dimension's figure runs along its line, as on a drawing, read from the
+				// bottom or the right (never upside down); in 3D it faces the screen.
+				const turn = label.along && camera.userData.plan ? alongScreen( content, label.along ) : 0;
+				item.element.style.transform = `translate( ${ x.toFixed( 1 ) }px, ${ ( above ? y - NOTE_RISE : y ).toFixed( 1 ) }px ) translate( -50%, ${ above ? '-100%' : '-50%' } )${ turn ? ` rotate( ${ turn.toFixed( 1 ) }deg )` : '' }`;
 
 			} );
 
@@ -982,6 +1072,20 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		}
 
 		editor.place();
+
+	}
+
+	// The angle on screen (degrees clockwise, as CSS turns things) that text along a line from a to b
+	// (in a markup's own content) runs at, turned so it never reads upside down.
+	function alongScreen( content, [ a, b ] ) {
+
+		content.localToWorld( _a.copy( a ) ).project( camera );
+		content.localToWorld( _b.copy( b ) ).project( camera );
+		const aspect = canvas.clientWidth / ( canvas.clientHeight || 1 );
+		// edgeLabelPlacement's angle is anticlockwise, with y up, -90 to 90; a line straight up or
+		// down the screen reads from the right (up the screen) whichever way it was drawn.
+		const angle = edgeLabelPlacement( [ _a.x * aspect, _a.y ], [ _b.x * aspect, _b.y ] ).angle;
+		return Math.abs( Math.abs( angle ) - 90 ) < 0.05 ? - 90 : - angle;
 
 	}
 

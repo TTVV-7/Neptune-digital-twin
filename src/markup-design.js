@@ -12,7 +12,8 @@
 //   offset: a dimension's line, metres to the left of A -> B (negative: right)
 //   vertical: true for a height dimension
 //   axis: 'east' | 'north' for a linear dimension (AutoCAD's DIMLINEAR): only the east-west or the
-//         north-south distance; absent for an aligned one, along A -> B
+//         north-south distance; absent for an aligned one, along A -> B. A linear dimension's line
+//         is `offset` north (east-west) or east (north-south) of A and B's middle
 //   ends: 'arrows' for a dimension with closed arrowheads at its ends; absent for ticks
 //   attach: [ { item: id, at: [ x, y, z ] } or null, ... ] (only when some point is pinned)
 
@@ -25,6 +26,10 @@ export const MAX_OFFSET = 1000;
 // What a linear dimension can measure along, and its ends other than ticks.
 export const AXES = [ 'east', 'north' ];
 export const ENDS = [ 'arrows' ];
+// A dimension's third click within this many degrees of square off A -> B makes it aligned
+// (dimensionLine), and a linear one measures at least this much (m): tool defaults.
+const ALIGNED_WITHIN = 30;
+const MIN_LINEAR = 0.05;
 // What a length is written to by default (m): a tenth of a metre, as dimensions always were.
 export const PRECISION = 0.1;
 
@@ -130,5 +135,26 @@ export function offsetFrom( a, b, p ) {
 	const length = Math.hypot( de, dn );
 	if ( length < 1e-6 ) return 0;
 	return ( ( p.east - a.east ) * - dn + ( p.north - a.north ) * de ) / length;
+
+}
+
+// Where a dimension's line goes for its third click at p (A, B and p: { east, north }): within 30°
+// of square off A -> B it's aligned, `offset` to the left of A -> B; otherwise linear, as AutoCAD's
+// DIMLINEAR picks: measuring east-west when the pointer has gone more north or south of A and B's
+// middle than east or west (its line `offset` north of the middle), else north-south (`offset`
+// east). Linear only where it measures something. { axis: 'east' | 'north' | null, offset }.
+export function dimensionLine( a, b, p ) {
+
+	const de = b.east - a.east, dn = b.north - a.north;
+	const length = Math.hypot( de, dn );
+	const ve = p.east - ( a.east + b.east ) / 2, vn = p.north - ( a.north + b.north ) / 2;
+	const aligned = { axis: null, offset: offsetFrom( a, b, p ) };
+	if ( length < 1e-6 || Math.hypot( ve, vn ) < 1e-6 ) return aligned;
+	const along = Math.abs( ve * de + vn * dn ) / length;
+	const across = Math.abs( vn * de - ve * dn ) / length;
+	if ( Math.atan2( along, across ) <= ALIGNED_WITHIN * Math.PI / 180 ) return aligned;
+	const axis = Math.abs( vn ) >= Math.abs( ve ) ? 'east' : 'north';
+	if ( Math.abs( axis === 'east' ? de : dn ) < MIN_LINEAR ) return aligned;
+	return { axis, offset: axis === 'east' ? vn : ve };
 
 }
