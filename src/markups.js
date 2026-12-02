@@ -7,6 +7,11 @@ import { registerKind } from './kinds.js';
 import { localToEnu } from './geo.js';
 import { passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
+import { COLOURS, DEFAULT_COLOUR, MARKUP, MAX_OFFSET, MAX_TEXT, formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo } from './markup-design.js';
+
+// The pure half (params, saving, what a dimension measures) is markup-design.js; it's handed on
+// from here as before.
+export { COLOURS, MARKUP, MAX_TEXT, formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo };
 
 // Site markups, as on a marked-up drawing (Bluebeam Revu, SketchUp): dimensions, arrows and notes
 // drawn over the site in build mode. Each is a placed kind (kinds.js), so it's saved with the
@@ -45,13 +50,7 @@ import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 // the same size on screen at any distance. Invisible boxes over the lines and labels (sized to the
 // screen each frame) make them clickable in build mode.
 
-export const MARKUP = 'markup';
-export const COLOURS = { red: '#ff453a', amber: '#ffb020', blue: '#3d9bff', green: '#34d06b', white: '#f4f7fa' };
 const COLOUR_NAMES = { 'Red (hazard)': 'red', 'Amber (caution)': 'amber', 'Blue (info)': 'blue', Green: 'green', White: 'white' };
-const TYPES = [ 'dimension', 'arrow', 'note' ];
-const DEFAULT_COLOUR = { dimension: 'white', arrow: 'red', note: 'blue' };
-export const MAX_TEXT = 500;
-const MAX_OFFSET = 1000;
 // A dimension or arrow shorter than this (m) isn't one: a second click on the first point, say.
 const MIN_LENGTH = 0.05;
 
@@ -88,96 +87,6 @@ const _ndc = new Vector2();
 // --- the kind ------------------------------------------------------------------------------
 
 const round = ( v, places = 2 ) => Math.round( v * 10 ** places ) / 10 ** places;
-const finite = v => typeof v === 'number' && Number.isFinite( v );
-
-// How many points each type has.
-export function pointCount( type ) {
-
-	return type === 'note' ? 1 : 2;
-
-}
-
-export function normalizeMarkup( p ) {
-
-	const type = TYPES.includes( p.type ) ? p.type : 'note';
-	const count = pointCount( type );
-	const points = ( Array.isArray( p.points ) ? p.points : [] )
-		.filter( pt => Array.isArray( pt ) && finite( pt[ 0 ] ) && finite( pt[ 1 ] ) )
-		.slice( 0, count )
-		.map( pt => [ round( pt[ 0 ] ), round( pt[ 1 ] ), round( finite( pt[ 2 ] ) ? pt[ 2 ] : 0 ) ] );
-	while ( points.length < count ) points.push( points.length ? [ points[ 0 ][ 0 ] + 5, points[ 0 ][ 1 ], points[ 0 ][ 2 ] ] : [ 0, 0, 0 ] );
-	const out = {
-		type,
-		points,
-		colour: COLOURS[ p.colour ] ? p.colour : DEFAULT_COLOUR[ type ],
-		text: typeof p.text === 'string' ? p.text.slice( 0, MAX_TEXT ) : '',
-	};
-	// Only a dimension's mean anything, but every markup has them for the P panel (they're saved
-	// only for a dimension: saveMarkup).
-	out.offset = type === 'dimension' && finite( p.offset ) ? Math.max( - MAX_OFFSET, Math.min( MAX_OFFSET, round( p.offset ) ) ) : 0;
-	out.vertical = type === 'dimension' && p.vertical === true;
-
-	const pin = a => a && typeof a.item === 'string' && a.item && Array.isArray( a.at ) && a.at.length === 3 && a.at.every( finite );
-	if ( Array.isArray( p.attach ) && p.attach.some( pin ) ) out.attach = points.map( ( _, i ) => pin( p.attach[ i ] ) ? { item: p.attach[ i ].item, at: p.attach[ i ].at.map( v => round( v, 3 ) ) } : null );
-	return out;
-
-}
-
-// The params as saved: an arrow's or a note's without a dimension's offset and height flag.
-export function saveMarkup( params ) {
-
-	const out = { ...params };
-	if ( out.type !== 'dimension' ) {
-
-		delete out.offset;
-		delete out.vertical;
-
-	}
-
-	return out;
-
-}
-
-// What a dimension measures (m): on plan, or the difference in height. Null for the others.
-export function measure( params ) {
-
-	if ( params.type !== 'dimension' ) return null;
-	const [ a, b ] = params.points;
-	return params.vertical ? Math.abs( b[ 2 ] - a[ 2 ] ) : Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
-
-}
-
-export function formatLength( metres ) {
-
-	return `${ metres.toFixed( 1 ) } m`;
-
-}
-
-// A markup's name as the editor and the Show panel give it.
-export function markupName( params ) {
-
-	if ( params.type === 'dimension' ) return params.vertical ? 'Height' : 'Dimension';
-	return params.type === 'arrow' ? 'Arrow' : 'Note';
-
-}
-
-// B squared to A: due east or west of it, or due north or south, whichever it's nearer.
-export function squareTo( a, b ) {
-
-	return Math.abs( b.east - a.east ) >= Math.abs( b.north - a.north ) ? { ...b, north: a.north } : { ...b, east: a.east };
-
-}
-
-// How far p is to the left of the line A -> B on plan (negative: to the right).
-export function offsetFrom( a, b, p ) {
-
-	const de = b.east - a.east;
-	const dn = b.north - a.north;
-	const length = Math.hypot( de, dn );
-	if ( length < 1e-6 ) return 0;
-	return ( ( p.east - a.east ) * - dn + ( p.north - a.north ) * de ) / length;
-
-}
 
 const toLocal = ( p, target = new Vector3() ) => target.set( p[ 0 ], p[ 2 ], - p[ 1 ] );
 

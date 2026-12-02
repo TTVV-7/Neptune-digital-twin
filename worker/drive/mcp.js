@@ -13,6 +13,7 @@ import { SHEETING } from '../../src/shoring-sizes.js';
 import { SOILS, ratio, slopeOf } from '../../src/excavation-design.js';
 import { RAIL_POSTS, TYPES, isShoredPit, manholeLevels, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
 import { manholeShoring } from '../../src/manhole-shoring.js';
+import { COLOURS as MARKUP_COLOUR_VALUES, DEFAULT_COLOUR as DEFAULT_MARKUP_COLOUR, MAX_OFFSET as MAX_MARKUP_OFFSET, MAX_TEXT as MAX_MARKUP_TEXT, TYPES as MARKUP_TYPES, formatLength, measure as markupMeasure, pointCount } from '../../src/markup-design.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
@@ -66,13 +67,12 @@ const TOUCHING = [ 'Barriers & fencing', 'Temporary covers' ];
 const PILE_VOLUME = 20000;
 const PILE_SIZE = 200;
 const LAYDOWN_SIZE = 1000;
-// Markups (src/markups.js): their colours, how many points each takes, and the most words.
-const MARKUP_KINDS = [ 'dimension', 'arrow', 'note' ];
-const MARKUP_COLOURS = [ 'red', 'amber', 'blue', 'green', 'white' ];
-const MARKUP_DEFAULT_COLOUR = { dimension: 'white', arrow: 'red', note: 'blue' };
-const MARKUP_POINTS = { dimension: 2, arrow: 2, note: 1 };
-const MARKUP_TEXT = 500;
-const MARKUP_OFFSET = 1000;
+// Markups (src/markup-design.js): their colours, how many points each takes, and the most words.
+const MARKUP_KINDS = MARKUP_TYPES;
+const MARKUP_COLOURS = Object.keys( MARKUP_COLOUR_VALUES );
+const MARKUP_DEFAULT_COLOUR = DEFAULT_MARKUP_COLOUR;
+const MARKUP_TEXT = MAX_MARKUP_TEXT;
+const MARKUP_OFFSET = MAX_MARKUP_OFFSET;
 // Trenches (src/trench-design.js): what they carry, their pipes, and their sides as Claude names them
 // (sloped for the soil, stepped, vertical, in a trench box, or shored with hydraulic shores, slide
 // rail or sheet piles: src/trench-shoring.js), and the sheeting behind hydraulic shores' rails.
@@ -494,7 +494,7 @@ function describe( item, index ) {
 	}
 	// A dimension's length (or height) as its label in the editor says it.
 	const [ a, b ] = item.kind === 'markup' && item.params?.type === 'dimension' && Array.isArray( item.params.points ) ? item.params.points : [];
-	if ( a && b ) out.measures = `${ ( item.params.vertical ? Math.abs( ( b[ 2 ] ?? 0 ) - ( a[ 2 ] ?? 0 ) ) : Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) ).toFixed( 1 ) } m`;
+	if ( a && b ) out.measures = formatLength( markupMeasure( { ...item.params, points: [ a, b ].map( p => [ p[ 0 ], p[ 1 ], p[ 2 ] ?? 0 ] ) } ) );
 	if ( known?.dimensions ) out.size = known.dimensions;
 	const by = placedBy( item.kind, item.params );
 	if ( by ) out.placed = by;
@@ -1324,7 +1324,7 @@ function markupOf( args ) {
 
 	const kind = args.kind;
 	if ( ! MARKUP_KINDS.includes( kind ) ) throw new ToolError( `kind must be one of ${ MARKUP_KINDS.join( ', ' ) }` );
-	const count = MARKUP_POINTS[ kind ];
+	const count = pointCount( kind );
 	if ( ! Array.isArray( args.points ) || args.points.length !== count ) throw new ToolError( `points: a ${ kind } takes ${ count === 1 ? 'one point' : `${ count } points` } ({ east, north, up? })` );
 	const points = args.points.map( ( p, i ) => {
 
