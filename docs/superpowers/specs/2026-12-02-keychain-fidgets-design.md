@@ -82,3 +82,25 @@ and a README with print settings for the U1.
 
 Exact silhouettes and proportions, the number and stripe artwork, the cam size of the click (kept
 adjustable), and the coupon's layout.
+
+## Revision: formula racer v2 (after first look)
+
+Feedback: the racer is cool, but it can do better on moving parts and design.
+Decided with the user: keep its proportions; add **a flip-open rear wing flap** (an F1
+drag-reduction flap); add **more detail**.
+
+- **Flap:** the rear wing's upper element is a moving part hinged across the car (vertical in
+  print), the full width so nothing prints above or below it, built like the wedge's light bar:
+  a drum held in a socket at every angle (no straight pull frees it), stops at closed and about
+  60° open, and a flexing finger that clicks at both, pressing the drum into rigid body (not into
+  free play). The same checks and tests the wedge has: in-plane retention, click bite, stops,
+  sweep, beam thickness.
+- **Detail**, within the side-print rules: shaped wing endplates, a stepped floor and diffuser,
+  a sculpted sidepod with an undercut, a raised nose with a front wing pylon, cooling-vent louvres
+  and a driver's helmet as colour inlays, mirrors or camera pods where they stay 45°-safe.
+- **Colours (four toolheads):** body orange, accent white (number, stripes), tyres and vents
+  black, helmet and flap yellow.
+- **Key ring:** moves off the rear wing (the flap needs the space), to the airbox intake above
+  the driver or the rear crash structure; at least 6.5 mm (it runs the full 20 mm width) with
+  2 mm of wall.
+- Everything else in this document still applies.
