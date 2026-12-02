@@ -28,6 +28,14 @@ const LATERAL = { edge: 1.46, dead: 0.02 };
 const STRINGER_IN = 0.05;
 // Pieces of joist or stringer shorter than this aren't drawn (m).
 const SHORTEST = 0.1;
+// A sill runs this far past the shores at its ends; one under two shores takes a fall of no more than
+// SILL_STEP between them, else each has a short one SILL_SHORT long (m, tool default).
+const SILL_PAST = 0.2;
+const SILL_STEP = 0.15;
+const SILL_SHORT = 0.6;
+// Shores and frame legs are left out within this of a column's side (m, tool default: room for its
+// forms and clamps).
+const COLUMN_CLEAR = 0.3;
 
 const SOURCES = {
 	loads: 'ACI 347R-14 4.2.1; CSA S269.1 (verify)',
@@ -285,7 +293,9 @@ function cutByDrops( s0, s1, under ) {
 // contact, summary, flags }. shape as concrete-design.js pourShape gives it, levels its pourLevels
 // (bottom: the soffit), groundAt( u, v ) the ground's level under a point of its frame (m above the
 // site point; the editor reads the terrain, dug or not; the tests pass a flat or sloping one).
-export function slabFalsework( params, shape, levels, groundAt = () => levels.ground ) {
+// `columns`: the columns standing under it, [ { at: [ u, v ], half: [ across u, along v ] } ] (half
+// sizes, m): no shore or frame stands where one does.
+export function slabFalsework( params, shape, levels, groundAt = () => levels.ground, { columns = [] } = {} ) {
 
 	if ( params.support === 'on-grade' ) return onGrade( params, shape, levels );
 	const soffit = levels.bottom;
@@ -412,6 +422,7 @@ export function slabFalsework( params, shape, levels, groundAt = () => levels.gr
 	// The shores (or frame legs), each from the sill on the ground under it to the stringer's
 	// underside, lowered under a drop.
 	const support = shoresOf( params.support );
+	let skipped = 0;
 	for ( const line of lines ) {
 
 		for ( const s of line.posts ) {
@@ -420,27 +431,33 @@ export function slabFalsework( params, shape, levels, groundAt = () => levels.gr
 			const drop = dropAt( ...at );
 			const depth = drop?.depth ?? 0;
 			const foot = ground( ...at );
-			const post = { at, s, t: line.t, foot, top: headAt - depth, depth, line };
-			( frames ? legs : shores ).push( post );
+			const clash = columns.some( c => Math.abs( at[ 0 ] - c.at[ 0 ] ) < c.half[ 0 ] + COLUMN_CLEAR && Math.abs( at[ 1 ] - c.at[ 1 ] ) < c.half[ 1 ] + COLUMN_CLEAR );
+			const post = { at, s, t: line.t, foot, top: headAt - depth, depth, line, clash };
+			if ( clash ) skipped ++;
+			if ( frames || ! clash ) ( frames ? legs : shores ).push( post );
 
 		}
 
 	}
 
-	// Sills: a 2x10 flat under two shores (or a frame's two legs) at a time, along each line; each
-	// shore stands on its sill.
+	// Sills: a 2x10 flat under two shores (or frame legs) at a time along each line, where the ground
+	// under the two is within SILL_STEP of level; else (one at a pit's edge, one in it) a short one
+	// under each. Each shore stands on its sill.
 	let sillCount = 0;
 	const sillUnder = list => {
 
-		for ( let k = 0; k < list.length; k += 2 ) {
+		for ( let k = 0; k < list.length; ) {
 
-			const pair = list.slice( k, k + 2 );
+			const next = list[ k + 1 ];
+			const pair = next && Math.abs( next.foot - list[ k ].foot ) <= SILL_STEP ? [ list[ k ], next ] : [ list[ k ] ];
 			const [ first, last ] = [ pair[ 0 ], pair[ pair.length - 1 ] ];
 			const along = first === last ? g.dir : unitOf( first.at, last.at );
-			const a = [ first.at[ 0 ] - along[ 0 ] * 0.2, first.at[ 1 ] - along[ 1 ] * 0.2, first.foot ];
-			const b = [ last.at[ 0 ] + along[ 0 ] * 0.2, last.at[ 1 ] + along[ 1 ] * 0.2, last.foot ];
+			const past = first === last ? SILL_SHORT / 2 : SILL_PAST;
+			const a = [ first.at[ 0 ] - along[ 0 ] * past, first.at[ 1 ] - along[ 1 ] * past, first.foot ];
+			const b = [ last.at[ 0 ] + along[ 0 ] * past, last.at[ 1 ] + along[ 1 ] * past, last.foot ];
 			add( { type: 'sill', a, b, size: SILL } );
 			sillCount ++;
+			k += pair.length;
 
 		}
 
@@ -494,14 +511,19 @@ export function slabFalsework( params, shape, levels, groundAt = () => levels.gr
 		for ( let k = 0; k < lines.length; k += 2 ) {
 
 			const [ nearLine, farLine ] = [ lines[ k ], lines[ k + 1 ] ];
-			const near = legs.filter( p => p.line === nearLine );
+			// A frame where either leg would stand on a column is left out, and the braces skip it.
 			const far = legs.filter( p => p.line === farLine );
-			sillUnder( near );
-			sillUnder( far );
+			const all = legs.filter( p => p.line === nearLine ).map( ( a, i ) => [ a, far[ i ], i ] );
+			// A frame left out takes both its legs with it.
+			for ( const [ a, b ] of all ) if ( a.clash || b.clash ) a.clash = b.clash = true;
+			const pairs = all.filter( ( [ a ] ) => ! a.clash );
+			sillUnder( pairs.map( p => p[ 0 ] ) );
+			sillUnder( pairs.map( p => p[ 1 ] ) );
 			let before = null;
-			near.forEach( ( a, i ) => {
+			pairs.forEach( ( [ a, b, i ] ) => {
 
-				const b = far[ i ];
+				// Braced only to the frame next to it.
+				if ( before && before.i !== i - 1 ) before = null;
 				const [ footA, footB ] = [ a.foot + sill.b, b.foot + sill.b ];
 				const top = Math.min( a.top, b.top );
 				const high = Math.max( footA, footB );
@@ -554,7 +576,7 @@ export function slabFalsework( params, shape, levels, groundAt = () => levels.gr
 
 				}
 
-				before = { a, b, bottom: frameBottom, top: frameTop };
+				before = { a, b, i, bottom: frameBottom, top: frameTop };
 
 			} );
 
@@ -600,9 +622,10 @@ export function slabFalsework( params, shape, levels, groundAt = () => levels.gr
 
 	// Reshores for the levels below, at the shores' grid: drawn (at the stripped stage) on the ground
 	// under it, as the levels below aren't modelled.
-	const posts = frames ? legs : shores;
+	const posts = frames ? legs.filter( p => ! p.clash ) : shores;
+	if ( frames ) skipped = legs.length - posts.length;
 	if ( params.reshores > 0 ) for ( const post of posts ) add( { type: 'reshore', at: post.at, y0: post.foot + sill.b, y1: - post.depth } );
-	const reshoreCount = params.reshores * ( frames ? legs.length : shoreCount );
+	const reshoreCount = params.reshores * ( frames ? posts.length : shoreCount );
 
 	// --- quantities, flags and the summary ---
 	const sheet = SHEET_SIZE[ 0 ] * SHEET_SIZE[ 1 ];
@@ -615,8 +638,8 @@ export function slabFalsework( params, shape, levels, groundAt = () => levels.gr
 		stringers: { count: stringerCount, metres: stringerMetres, kind: params.beams },
 		shores: { count: shoreCount, bySize, kind: frames ? null : support.kind },
 		frames: { count: frameCount, tiers: frameTiers, braces },
-		legs: legs.length,
-		jacks: frames ? 2 * legs.length : 0,
+		legs: frames ? posts.length : 0,
+		jacks: frames ? 2 * posts.length : 0,
 		sills: { count: sillCount, size: SILL },
 		edges: { metres: edgeMetres, brackets },
 		reshores: reshoreCount,
@@ -636,6 +659,7 @@ export function slabFalsework( params, shape, levels, groundAt = () => levels.gr
 
 	}
 
+	if ( skipped ) flag( 'columns', 'note', `${ skipped } ${ frames ? 'frame leg' : 'shore' }${ skipped > 1 ? 's' : '' } left out where columns stand under it: the columns, poured and stripped first, carry the slab there; shore close beside them where the engineer wants it.`, 'tool default' );
 	flag( 'mudsills', 'note', `Every ${ frames ? 'frame leg' : 'shore' } stands on a ${ SILL } mudsill on firm, level, compacted ground, checked for bearing (no frozen ground, no fresh fill). Over a dug pit, the floor's.`, SOURCES.sills );
 	const lateral = Math.max( LATERAL.edge, LATERAL.dead * load.dead );
 	flag( 'lateral', 'note', `Brace the ${ frames ? 'towers' : 'shores' } both ways against ${ lateral.toFixed( 2 ) } kN/m of slab edge (the larger of ${ LATERAL.edge } kN/m and ${ Math.round( LATERAL.dead * 100 ) } % of the dead load).`, SOURCES.lateral );
@@ -647,7 +671,7 @@ export function slabFalsework( params, shape, levels, groundAt = () => levels.gr
 	const beams = params.beams === 'timber' ? 'H20 timber' : 'aluminium';
 	const sizes = Object.keys( bySize ).length > 1 ? Object.entries( bySize ).map( ( [ name, count ] ) => `${ count } ${ name }` ).join( ', ' ) : Object.keys( bySize )[ 0 ];
 	const summary = frames
-		? `${ capitalise( beams ) } joists at ${ inches( grid.joists ) } on ${ beams } stringers on ${ frameCount } frames in rows ${ grid.gap.toFixed( 1 ) } m apart, braced at ${ grid.brace.toFixed( 2 ) } m (${ legs.length } legs, ${ grid.load.toFixed( 1 ) } kN each of ${ FRAMES.leg }); ${ deckSheets } sheets`
+		? `${ capitalise( beams ) } joists at ${ inches( grid.joists ) } on ${ beams } stringers on ${ frameCount } frames in rows ${ grid.gap.toFixed( 1 ) } m apart, braced at ${ grid.brace.toFixed( 2 ) } m (${ posts.length } legs, ${ grid.load.toFixed( 1 ) } kN each of ${ FRAMES.leg }); ${ deckSheets } sheets`
 		: `${ capitalise( beams ) } joists at ${ inches( grid.joists ) } on ${ beams } stringers at ${ grid.stringers.toFixed( 1 ) } m, ${ shoreCount } ${ support.kind } post shores at ${ grid.shores.toFixed( 1 ) } m (${ sizes }), ${ grid.load.toFixed( 1 ) } kN each of ${ support.swl }; ${ deckSheets } sheets`;
 	return {
 		system: params.support,

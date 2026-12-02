@@ -189,6 +189,37 @@ async function shot( name ) {
 
 }
 
+// A picture of the scene alone: every panel, toolbar and label over it hidden while it's taken.
+async function sceneShot( name ) {
+
+	if ( ! SHOTS ) return;
+	await page.evaluate( () => {
+
+		const canvas = window.twin.renderer.domElement;
+		window.shotHidden = [];
+		for ( let e = canvas; e && e !== document.body; e = e.parentElement ) {
+
+			for ( const sibling of e.parentElement.children ) {
+
+				if ( sibling === e || sibling.style.visibility === 'hidden' ) continue;
+				sibling.style.visibility = 'hidden';
+				window.shotHidden.push( sibling );
+
+			}
+
+		}
+
+	} );
+	await frames( 2 );
+	await page.screenshot( { path: join( SHOTS, `${ name }.png` ) } );
+	await page.evaluate( () => {
+
+		for ( const e of window.shotHidden ) e.style.visibility = '';
+
+	} );
+
+}
+
 // The open P panel's rows, for a folder titled `title`: { name: { shown, value, options } }.
 function panelRows( title ) {
 
@@ -609,9 +640,9 @@ test( 'the Slab tool: an outline, shored to the ground', async () => {
 	assert.equal( rows.pressure, undefined, 'no pressure for a slab' );
 	assert.match( rows.checks.value, /mudsill/ );
 	await pose( 1500, 1072, 9, 0, - 12 );
-	await shot( 'slab-shores' );
+	await sceneShot( 'slab-shores' );
 	await pose( 1497, 1090, 1.6, 30, 18 );
-	await shot( 'slab-from-below' );
+	await sceneShot( 'slab-from-below' );
 	assert.deepEqual( errors, [] );
 
 } );
@@ -619,13 +650,13 @@ test( 'the Slab tool: an outline, shored to the ground', async () => {
 test( 'a slab over a pit: longer shores in it', async () => {
 
 	await fresh();
-	const i = await place( 'slab', { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ] }, 1500, 1600 );
+	const i = await place( 'slab', { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ] }, 1700, 1100 );
 	const before = await shored( i );
 	// A pit 2 m deep under its east half (sloped back, so the ground under each shore is its floor or
 	// the ground beside it).
 	await page.evaluate( async () => {
 
-		const pit = await window.twin.models.load( { kind: 'excavation', params: { width: 5, length: 14, depth: 2, slope: 0, support: 'none' }, east: 1503.5, north: 1600, heading: 0, up: null } );
+		const pit = await window.twin.models.load( { kind: 'excavation', params: { width: 5, length: 14, depth: 2, slope: 0, support: 'none' }, east: 1703.5, north: 1100, heading: 0, up: null } );
 		window.placed.push( pit );
 		window.twin.terrain.flush();
 
@@ -633,8 +664,8 @@ test( 'a slab over a pit: longer shores in it', async () => {
 	await frames( 6 );
 	const after = await shored( i );
 	assert.ok( near( after.soffit, before.soffit, 1e-6 ), 'the soffit stays where it was' );
-	const inPit = after.posts.filter( m => m.east > 1501.5 && m.east < 1505.5 );
-	const outside = after.posts.filter( m => m.east < 1500.5 );
+	const inPit = after.posts.filter( m => m.east > 1701.5 && m.east < 1705.5 );
+	const outside = after.posts.filter( m => m.east < 1700.5 );
 	assert.ok( inPit.length > 0 && outside.length > 0 );
 	for ( const m of inPit ) {
 
@@ -653,8 +684,8 @@ test( 'a slab over a pit: longer shores in it', async () => {
 	// Aluminium shores take it.
 	await setRow( 'support', 'aluminium post shores (45 kN)', 'S1' );
 	assert.ok( ! ( await shored( i ) ).flags.includes( 'shore-long' ) );
-	await pose( 1500, 1588, 6, 0, - 12 );
-	await shot( 'slab-over-pit' );
+	await pose( 1700, 1088, 6, 0, - 12 );
+	await sceneShot( 'slab-over-pit' );
 	assert.deepEqual( errors, [] );
 
 } );
@@ -662,7 +693,7 @@ test( 'a slab over a pit: longer shores in it', async () => {
 test( 'frames and on grade', async () => {
 
 	await fresh();
-	const i = await place( 'slab', { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ] }, 1500, 1700 );
+	const i = await place( 'slab', { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ] }, 1700, 1200 );
 	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), i );
 	await setRow( 'support', 'frame towers (22 kN a leg)', 'S1' );
 	await frames( 2 );
@@ -673,8 +704,8 @@ test( 'frames and on grade', async () => {
 	assert.ok( s.posts.every( m => near( m.foot, m.ground + 0.038, 0.02 ) ) );
 	assert.ok( ! s.flags.includes( 'jack-travel' ) );
 	assert.match( ( await panelRows( 'S1' ) ).shoring.value, /^Frame towers: Aluminium joists at 16 in on aluminium stringers on \d+ frames in rows 1\.2 m apart, braced at 2\.13 m/ );
-	await pose( 1500, 1690, 4, 0, - 5 );
-	await shot( 'slab-frames' );
+	await pose( 1693, 1190, 4.5, 35, - 10 );
+	await sceneShot( 'slab-frames' );
 	// On grade: its edge boards only, the slab on the ground.
 	await setRow( 'support', 'on grade (edge forms only)', 'S1' );
 	await frames( 2 );
@@ -693,9 +724,9 @@ test( 'frames and on grade', async () => {
 test( 'edges typed in', async () => {
 
 	await fresh();
-	const i = await place( 'slab', { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ] }, 1500, 1800 );
+	const i = await place( 'slab', { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ] }, 1700, 1300 );
 	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), i );
-	await pose( 1500, 1784, 20, 0, - 50 );
+	await pose( 1700, 1284, 20, 0, - 50 );
 	const before = await shored( i );
 	const dimensions = await page.evaluate( () => window.twin.sidebar.handles.dimensions() );
 	assert.deepEqual( dimensions.map( d => d.text ), [ 'E1 10.00 m', 'E2 10.00 m', 'E3 10.00 m', 'E4 10.00 m' ] );
@@ -720,10 +751,10 @@ test( 'edges typed in', async () => {
 test( 'the Column tool: forms by section, on a pad footing', async () => {
 
 	await fresh();
-	const pad = await place( 'footing', { label: 'F1', shape: 'pad', width: 1.5, length: 1.5, depth: 0.4 }, 1500, 1900 );
-	await pose( 1500, 1893, 6, 0, - 40 );
+	const pad = await place( 'footing', { label: 'F1', shape: 'pad', width: 1.5, length: 1.5, depth: 0.4 }, 1700, 1400 );
+	await pose( 1700, 1393, 6, 0, - 40 );
 	await page.evaluate( () => [ ...document.querySelectorAll( '#library .card.tool' ) ].find( c => c.querySelector( '.name' ).textContent === 'Column' ).click() );
-	const spot = await screenOf( 1500, 1900, 0.4 );
+	const spot = await screenOf( 1700, 1400, 0.4 );
 	await page.mouse.click( spot.x, spot.y );
 	await page.waitForFunction( () => window.twin.models.entries.some( e => e.kind === 'column' ) );
 	await frames( 4 );
@@ -753,8 +784,8 @@ test( 'the Column tool: forms by section, on a pad footing', async () => {
 	assert.match( rows.formwork.value, /^Job-built ply with column clamps: Plyform with 3 stiffeners a face \(2x4 on edge\), \d column clamps from 18 in apart at the foot/ );
 	assert.equal( rows.pressure.value, '70.6 kPa (1,475 psf): the full liquid head, 3.00 m (ACI 347)' );
 	assert.match( rows.levels.value, /\(on F1\)/ );
-	await pose( 1501.6, 1897.4, 3.2, - 30, - 22 );
-	await shot( 'column-job-built' );
+	await pose( 1701.6, 1397.4, 3.2, - 30, - 22 );
+	await sceneShot( 'column-job-built' );
 	// Round: a tube.
 	await setRow( 'section', 'round', 'C1' );
 	await setRow( 'diameter (m)', 0.6, 'C1' );
@@ -766,7 +797,7 @@ test( 'the Column tool: forms by section, on a pad footing', async () => {
 	rows = await panelRows( 'C1' );
 	assert.match( rows.formwork.value, /^Fibre tube \(Sonotube-type\): A 24 in \(610 mm\) fibre tube/ );
 	assert.match( rows.checks.value, /The nearest tube is 24 in \(610 mm\)/ );
-	await shot( 'column-tube' );
+	await sceneShot( 'column-tube' );
 	// Its handles a circle's.
 	const handles = await page.evaluate( () => window.twin.sidebar.handles.positions().map( h => h.type ) );
 	assert.ok( handles.includes( 'radius' ), handles.join() );
@@ -788,16 +819,18 @@ test( 'the Column tool: forms by section, on a pad footing', async () => {
 test( 'drops at the columns', async () => {
 
 	await fresh();
-	const i = await place( 'slab', { label: 'S1', points: [ [ - 6, - 6 ], [ 6, - 6 ], [ 6, 6 ], [ - 6, 6 ] ] }, 1500, 2000 );
-	for ( const [ e, n ] of [ [ - 3, - 3 ], [ 3, - 3 ], [ 3, 3 ], [ - 3, 3 ] ] ) await place( 'column', { label: `C${ e }${ n }` }, 1500 + e, 2000 + n );
+	const i = await place( 'slab', { label: 'S1', points: [ [ - 6, - 6 ], [ 6, - 6 ], [ 6, 6 ], [ - 6, 6 ] ] }, 1800, 1100 );
+	for ( const [ e, n ] of [ [ - 3, - 3 ], [ 3, - 3 ], [ 3, 3 ], [ - 3, 3 ] ] ) await place( 'column', { label: `C${ e }${ n }`, stage: 'stripped' }, 1800 + e, 1100 + n );
 	await page.evaluate( i => window.twin.sidebar.select( window.placed[ i ] ), i );
 	const before = await shored( i );
+	// No shore stands on a column (within 0.3 m of its sides).
+	assert.ok( before.posts.every( m => [ [ - 3, - 3 ], [ 3, - 3 ], [ 3, 3 ], [ - 3, 3 ] ].every( ( [ e, n ] ) => Math.abs( m.east - 1800 - e ) >= 0.5 - 1e-6 || Math.abs( m.north - 1100 - n ) >= 0.5 - 1e-6 ) ) );
 	await press( 'Drops at the columns under it', 'S1' );
 	await frames( 2 );
 	assert.deepEqual( ( await params( i ) ).drops, [ [ - 3, - 3, 2, 2, 0.1 ], [ 3, - 3, 2, 2, 0.1 ], [ 3, 3, 2, 2, 0.1 ], [ - 3, 3, 2, 2, 0.1 ] ] );
 	const after = await shored( i );
 	// The shores under the drops stand 0.1 m shorter; the rest as they were.
-	const inDrop = after.posts.filter( m => [ [ - 3, - 3 ], [ 3, - 3 ], [ 3, 3 ], [ - 3, 3 ] ].some( ( [ e, n ] ) => Math.abs( m.east - 1500 - e ) < 1 && Math.abs( m.north - 2000 - n ) < 1 ) );
+	const inDrop = after.posts.filter( m => [ [ - 3, - 3 ], [ 3, - 3 ], [ 3, 3 ], [ - 3, 3 ] ].some( ( [ e, n ] ) => Math.abs( m.east - 1800 - e ) < 1 && Math.abs( m.north - 1100 - n ) < 1 ) );
 	assert.ok( inDrop.length > 0 );
 	for ( const m of after.posts ) {
 
@@ -810,8 +843,8 @@ test( 'drops at the columns', async () => {
 	assert.match( rows.size.value, /4 drop panels/ );
 	// 12 × 12 × 0.2 = 28.8 m³ and four 2 × 2 × 0.1 drops, 1.6: 30.40 m³.
 	assert.match( rows.concrete.value, /^30\.40 m³ neat/ );
-	await pose( 1497, 1991, 1.6, 20, 14 );
-	await shot( 'slab-drops' );
+	await pose( 1797, 1091, 1.6, 20, 14 );
+	await sceneShot( 'slab-drops' );
 	// Undone in one step; and cleared.
 	await page.evaluate( () => window.twin.sidebar.history.undo() );
 	await frames( 2 );
@@ -829,7 +862,7 @@ test( 'drops at the columns', async () => {
 test( 'stripped: the slab and its reshores', async () => {
 
 	await fresh();
-	const i = await place( 'slab', { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ], reshores: 2 }, 1500, 2100 );
+	const i = await place( 'slab', { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ], reshores: 2 }, 1800, 1250 );
 	let s = await shored( i );
 	assert.ok( s.forms && ! s.concrete && ! s.reshores, 'formed' );
 	assert.equal( s.falsework.reshores, 2 * s.falsework.shores );
@@ -839,8 +872,8 @@ test( 'stripped: the slab and its reshores', async () => {
 	assert.ok( ! s.forms && s.concrete && s.reshores, 'stripped: the concrete and its reshores' );
 	assert.equal( s.counts.reshore, s.falsework.shores );
 	assert.match( ( await panelRows( 'S1' ) ).reshores.value, /^2 levels below: \d+ reshores at the shores' grid$/ );
-	await pose( 1500, 2088, 4, 0, - 4 );
-	await shot( 'slab-stripped' );
+	await pose( 1800, 1238, 4, 0, - 4 );
+	await sceneShot( 'slab-stripped' );
 	// The Formwork row hides them too.
 	await page.evaluate( () => window.twin.layers.setLayerShown( 'formwork', false ) );
 	assert.ok( ! ( await shored( i ) ).reshores );
@@ -853,7 +886,7 @@ test( 'the saved fixtures placed in a page save back the same', async () => {
 
 	await fresh();
 	const all = [ ...FIXTURES.saved, ...FIXTURES.saved2 ];
-	for ( const [ k, { kind, params } ] of all.entries() ) await place( kind, JSON.parse( JSON.stringify( params ) ), 1500 + ( k % 4 ) * 30, 2300 + Math.floor( k / 4 ) * 30 );
+	for ( const [ k, { kind, params } ] of all.entries() ) await place( kind, JSON.parse( JSON.stringify( params ) ), 1800 + ( k % 4 ) * 30, 1350 + Math.floor( k / 4 ) * 30 );
 	await frames( 4 );
 	const saved = await page.evaluate( () => window.twin.layout.getData().items.map( item => ( { kind: item.kind, params: item.params } ) ) );
 	assert.deepEqual( saved.map( item => JSON.stringify( item ) ), all.map( item => JSON.stringify( item ) ) );

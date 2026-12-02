@@ -176,7 +176,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		// The ground beside it, from its bottom: where braces land and stakes are driven. A wall on a
 		// footing has no stakes (it's the footing under it).
 		const ground = levels.ground - levels.bottom;
-		const plan = entry.kind === SLAB ? slabFalsework( params, shape, levels, groundUnder( entry ) ) : KINDS[ entry.kind ].forms( params, shape, levels, { ground } );
+		const plan = entry.kind === SLAB ? slabFalsework( params, shape, levels, groundUnder( entry ), { columns: columnsIn( entry ) } ) : KINDS[ entry.kind ].forms( params, shape, levels, { ground } );
 		if ( footing ) {
 
 			plan.members = plan.members.filter( m => m.type !== 'stake' );
@@ -317,7 +317,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		actions: [
 			{ label: 'Drops at the columns under it', undoable: true, when: params => params.support !== 'on-grade', run: entry => {
 
-				const drops = dropsAtColumns( entry.params, columnsIn( entry ) );
+				const drops = dropsAtColumns( entry.params, columnsIn( entry ).map( c => c.at ) );
 				if ( ! drops.length ) {
 
 					toast?.( `No columns under ${ labelOf( entry ) }: place them with the Column tool first.` );
@@ -362,11 +362,12 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		},
 	} );
 
-	// The columns under a slab, as points of its frame.
+	// The columns standing under a slab (their middles inside its outline): { at: [ u, v ] in its
+	// frame, half: their half sizes }, turned with it as they're placed.
 	function columnsIn( slab ) {
 
 		const frame = pitFrame( slab.state );
-		return pours().filter( e => e.kind === COLUMN && ! models.isHidden( e ) ).map( e => toPit( frame, - e.state.east, e.state.north ) );
+		return pours().filter( e => e.kind === COLUMN && ! models.isHidden( e ) ).map( e => ( { at: toPit( frame, - e.state.east, e.state.north ), half: [ e.params.width / 2, columnLength( e.params ) / 2 ] } ) ).filter( c => insidePolygon( slab.params.points, ...c.at ) );
 
 	}
 
@@ -560,7 +561,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		const { levels, plan, shape } = design;
 		content.position.y = levels.bottom - entry.state.up;
 		// A slab's shores follow the ground under each.
-		const feet = entry.kind === SLAB ? plan.members.filter( m => m.type === 'sill' ).map( m => round( m.a[ 2 ], 2 ) ).join() : '';
+		const feet = entry.kind === SLAB ? plan.members.filter( m => m.type === 'sill' ).map( m => `${ round( m.a[ 0 ], 2 ) } ${ round( m.a[ 1 ], 2 ) } ${ round( m.a[ 2 ], 2 ) }` ).join() : '';
 		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), round( levels.ground - levels.bottom, 2 ), !! design.footing, feet ] );
 		if ( content.userData.pourKey !== key ) {
 
@@ -648,11 +649,24 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		}
 
 	};
+	// A column placed, moved or taken away: the slabs over it shored round it again.
+	const refreshSlabs = () => {
+
+		for ( const slab of pours() ) {
+
+			if ( slab.kind !== SLAB ) continue;
+			fit( slab );
+			panel.refresh?.( slab );
+
+		}
+
+	};
 	models.addEventListener( 'add', ( { entry } ) => {
 
 		if ( ! isPour( entry ) ) return;
 		fit( entry );
 		if ( entry.kind === FOOTING ) refreshWalls( entry );
+		if ( entry.kind === COLUMN ) refreshSlabs();
 
 	} );
 	models.addEventListener( 'change', ( { entry } ) => {
@@ -660,11 +674,13 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		if ( ! isPour( entry ) ) return;
 		fit( entry );
 		if ( entry.kind === FOOTING && ! entry.placing ) refreshWalls( entry );
+		if ( entry.kind === COLUMN && ! entry.placing ) refreshSlabs();
 
 	} );
 	models.addEventListener( 'remove', ( { entry } ) => {
 
 		if ( entry.kind === FOOTING ) refreshWalls( entry );
+		if ( entry.kind === COLUMN ) refreshSlabs();
 
 	} );
 	// A footing hidden or shown again: the walls on it stand on it, or on the ground.

@@ -806,6 +806,32 @@ test( 'drops: the shores under them carry the thicker slab', () => {
 
 } );
 
+test( 'no shore where a column stands; no sill over a step', () => {
+
+	// A 400 mm column at ( 0, 1 ) under the 10 × 10 slab, by the shore at ( 0, 0.94 ): that shore's left
+	// out (within 0.3 m of its sides), and said so.
+	const slab = square( 10 );
+	const shape = D.pourShape( D.SLAB, slab );
+	const levels = D.pourLevels( D.SLAB, slab, 0 );
+	const columns = [ { at: [ 0, 1 ], half: [ 0.2, 0.2 ] } ];
+	const plan = W.slabFalsework( slab, shape, levels, () => 0, { columns } );
+	const shores = plan.members.filter( m => m.type === 'shore' );
+	assert.equal( shores.length, 54 - 1 );
+	assert.ok( shores.every( m => Math.abs( m.at[ 0 ] ) >= 0.5 - 1e-9 || Math.abs( m.at[ 1 ] - 1 ) >= 0.5 - 1e-9 ) );
+	assert.ok( plan.flags.some( f => f.id === 'columns' ) );
+	// Frames: the frame over it goes, both its legs, and its braces to its neighbours.
+	const all = W.slabFalsework( { ...slab, support: 'frames' }, shape, levels, () => 0 );
+	const leg = all.members.filter( m => m.type === 'frame' )[ 7 ].a;
+	const framed = W.slabFalsework( { ...slab, support: 'frames' }, shape, levels, () => 0, { columns: [ { at: leg, half: [ 0.2, 0.2 ] } ] } );
+	assert.equal( framed.quantities.legs, all.quantities.legs - 2 * ( all.quantities.frames.count - framed.quantities.frames.count ) );
+	assert.ok( framed.quantities.frames.count < all.quantities.frames.count );
+	// A shore at a pit's edge and one in it don't share a sill.
+	const pit = ( u, v ) => u > 0 ? - 2 : 0;
+	const stepped = falsework( square( 10 ), pit );
+	assert.ok( stepped.members.filter( m => m.type === 'sill' ).every( m => Math.abs( m.a[ 2 ] - m.b[ 2 ] ) <= 0.15 ) );
+
+} );
+
 test( 'reshores and on grade', () => {
 
 	const plan = falsework( square( 10, { reshores: 2 } ) );
