@@ -206,7 +206,14 @@ export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, max
 		return byLayer.get( name );
 
 	};
-	for ( const line of drawing.lines ) layerOf( line.layer )[ line.from === 'hatch' ? 'hatch' : 'lines' ].push( { points: line.points.map( p => [ ( p[ 0 ] - origin[ 0 ] ) * k, ( p[ 1 ] - origin[ 1 ] ) * k ] ), closed: line.closed } );
+	// (A point along a curve carries a third value, 1: its smooth flag, kept through simplifying.)
+	for ( const line of drawing.lines ) {
+
+		const smooth = new Set( line.smooth ?? [] );
+		layerOf( line.layer )[ line.from === 'hatch' ? 'hatch' : 'lines' ].push( { points: line.points.map( ( p, i ) => [ ( p[ 0 ] - origin[ 0 ] ) * k, ( p[ 1 ] - origin[ 1 ] ) * k, smooth.has( i ) ? 1 : 0 ] ), closed: line.closed } );
+
+	}
+
 	for ( const circle of drawing.circles ) layerOf( circle.layer ).circles.push( circle );
 	for ( const point of drawing.points ) layerOf( point.layer ).points.push( point );
 	for ( const text of drawing.texts ) layerOf( text.layer ).texts.push( text );
@@ -214,18 +221,63 @@ export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, max
 	const order = drawing.layers.map( l => l.name ).filter( n => byLayer.has( n ) );
 	const info = new Map( drawing.layers.map( l => [ l.name, l ] ) );
 
+	// Lines packed: each a head (its point count times 4, plus 1 if closed, plus 2 if some of its
+	// points are along a curve), then if so its runs of such points ([ how many points since the last
+	// run, how many in this one ] after their count), then its points, each a step from the last.
 	const pack = ( lines, tolerance ) => {
 
 		const numbers = [];
 		let cx = 0, cy = 0;
 		for ( const line of lines ) {
 
-			const simple = simplifyLine( line.points, tolerance, line.closed ).map( p => [ Math.round( p[ 0 ] * 1000 ), Math.round( p[ 1 ] * 1000 ) ] );
-			// Points that land on the same millimetre are one.
-			const points = simple.filter( ( p, i ) => i === 0 || p[ 0 ] !== simple[ i - 1 ][ 0 ] || p[ 1 ] !== simple[ i - 1 ][ 1 ] );
-			if ( line.closed && points.length > 2 && points[ 0 ][ 0 ] === points.at( - 1 )[ 0 ] && points[ 0 ][ 1 ] === points.at( - 1 )[ 1 ] ) points.pop();
+			const simple = simplifyLine( line.points, tolerance, line.closed ).map( p => [ Math.round( p[ 0 ] * 1000 ), Math.round( p[ 1 ] * 1000 ), p[ 2 ] ] );
+			// Points that land on the same millimetre are one (a corner if either is).
+			const points = [];
+			for ( const p of simple ) {
+
+				const last = points.at( - 1 );
+				if ( last && last[ 0 ] === p[ 0 ] && last[ 1 ] === p[ 1 ] ) {
+
+					if ( ! p[ 2 ] ) last[ 2 ] = 0;
+					continue;
+
+				}
+
+				points.push( p );
+
+			}
+
+			if ( line.closed && points.length > 2 && points[ 0 ][ 0 ] === points.at( - 1 )[ 0 ] && points[ 0 ][ 1 ] === points.at( - 1 )[ 1 ] ) {
+
+				if ( ! points.pop()[ 2 ] ) points[ 0 ][ 2 ] = 0;
+
+			}
+
 			if ( points.length < 2 ) continue;
-			numbers.push( points.length * 2 + ( line.closed && points.length > 2 ? 1 : 0 ) );
+			const runs = [];
+			for ( let i = 0; i < points.length; i ++ ) {
+
+				if ( ! points[ i ][ 2 ] ) continue;
+				const last = runs.at( - 1 );
+				if ( last && last[ 0 ] + last[ 1 ] === i ) last[ 1 ] ++;
+				else runs.push( [ i, 1 ] );
+
+			}
+
+			numbers.push( points.length * 4 + ( line.closed && points.length > 2 ? 1 : 0 ) + ( runs.length ? 2 : 0 ) );
+			if ( runs.length ) {
+
+				numbers.push( runs.length );
+				let end = 0;
+				for ( const [ start, length ] of runs ) {
+
+					numbers.push( start - end, length );
+					end = start + length;
+
+				}
+
+			}
+
 			for ( const [ x, y ] of points ) {
 
 				numbers.push( x - cx, y - cy );
@@ -393,7 +445,8 @@ export function underlayExtentsOnSite( params, at ) {
 // --- reading it back ---------------------------------------------------------------------------------
 
 // A layer's geometry as drawn: in metres east and north of the base point as if the underlay faced
-// north (heading 0), in its units and scale now. { lines: [ { points, closed } ], hatch (likewise),
+// north (heading 0), in its units and scale now. { lines: [ { points, closed, smooth? } ] (smooth: the
+// indexes of points along a curve, as dxf.js gives them), hatch (likewise),
 // circles: [ { centre, radius } ], points: [ [ e, n ] ], texts: [ { at, height, rotation, text,
 // align, valign } ] }.
 export function decodeLayer( params, layer ) {
@@ -411,9 +464,25 @@ export function decodeLayer( params, layer ) {
 		while ( i < numbers.length ) {
 
 			const head = numbers[ i ++ ];
-			const n = head >> 1;
+			const n = Math.floor( head / 4 );
+			const smooth = [];
+			if ( head & 2 ) {
+
+				const count = numbers[ i ++ ];
+				let end = 0;
+				for ( let r = 0; r < count; r ++ ) {
+
+					const start = end + numbers[ i ++ ];
+					const length = numbers[ i ++ ];
+					for ( let j = start; j < start + length; j ++ ) smooth.push( j );
+					end = start + length;
+
+				}
+
+			}
+
 			const points = [];
-			for ( let j = 0; j < n && i + 1 < numbers.length + 1; j ++ ) {
+			for ( let j = 0; j < n && i + 1 < numbers.length; j ++ ) {
 
 				cx += numbers[ i ++ ];
 				cy += numbers[ i ++ ];
@@ -421,7 +490,7 @@ export function decodeLayer( params, layer ) {
 
 			}
 
-			if ( points.length > 1 ) out.push( { points, closed: ( head & 1 ) === 1 } );
+			if ( points.length > 1 ) out.push( { points, closed: ( head & 1 ) === 1, ...smooth.length ? { smooth } : {} } );
 
 		}
 

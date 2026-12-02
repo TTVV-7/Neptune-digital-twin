@@ -80,6 +80,9 @@ test( 'R12: polyline with a bulge, nested blocks on the insert\'s layer, text, p
 	assert.deepEqual( solid.points, [ [ 18000, 0 ], [ 20000, 0 ], [ 20000, 500 ], [ 18000, 500 ] ] );
 	assert.equal( solid.closed, true );
 	assert.deepEqual( d.circles, [ { layer: 'WALLS', centre: [ 3000, 6000 ], radius: 500 } ] );
+	const ring = walls.find( l => l.from === 'circle' );
+	assert.equal( ring.smooth.length, ring.points.length, 'a circle is all curve' );
+	assert.equal( walls.find( l => l.from === 'line' ).smooth, undefined, 'a line has no curve' );
 
 	// The double door: two doors in a block, turned 90° and put in the west wall at (0, 5000); drawn on
 	// layer 0 in the blocks, so on DOORS.
@@ -124,6 +127,11 @@ test( 'R2000 in mm: bulges, ellipse, spline, MTEXT, a scaled and turned block, a
 	assert.ok( hasPoint( pit.points, [ 10000, 3000 ] ) );
 	assert.ok( hasPoint( pit.points, [ 0, 3000 ] ) );
 	assert.ok( pit.points.every( p => p[ 1 ] >= - 0.5 && p[ 1 ] <= 6000.5 ) );
+	// Its corners are its own; the points round its ends are along the curve (smooth), for snaps.
+	const index = q => pit.points.findIndex( p => Math.abs( p[ 0 ] - q[ 0 ] ) < 1 && Math.abs( p[ 1 ] - q[ 1 ] ) < 1 );
+	for ( const corner of [ [ 3000, 0 ], [ 7000, 0 ], [ 7000, 6000 ], [ 3000, 6000 ] ] ) assert.ok( ! pit.smooth.includes( index( corner ) ), `${ corner } is a corner` );
+	assert.ok( pit.smooth.includes( index( [ 10000, 3000 ] ) ) );
+	assert.equal( pit.smooth.length, pit.points.length - 4 );
 
 	// The trench's bend: a quarter circle about (10000, 15000), through its middle at -45°.
 	const trench = onLayer( d, 'C-TRENCH' ).find( l => l.from === 'polyline' );

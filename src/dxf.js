@@ -9,9 +9,11 @@
 //   units: { key, name, metres } from $INSUNITS, or null (unitless),
 //   layers: [ { name, colour: '#rrggbb', aci, on, frozen, locked } ] the LAYER table's, in order,
 //           then any used but not in it (white, on),
-//   lines: [ { layer, points: [ [ x, y ], ... ], closed, from } ] every line, polyline, arc, circle
+//   lines: [ { layer, points: [ [ x, y ], ... ], closed, from, smooth? } ] every line, polyline, arc, circle
 //          (its outline too), ellipse, spline, solid, hatch boundary and what blocks hold, from:
-//          'line' | 'polyline' | 'arc' | 'circle' | 'ellipse' | 'spline' | 'solid' | 'hatch',
+//          'line' | 'polyline' | 'arc' | 'circle' | 'ellipse' | 'spline' | 'solid' | 'hatch'; smooth:
+//          the indexes of its points that are along a curve (an arc or bulge drawn as short lines, a
+//          spline), not its own corners, left out when there are none,
 //   circles: [ { layer, centre: [ x, y ], radius } ] (also in lines, for their centres),
 //   texts: [ { layer, at: [ x, y ], height, rotation (° counterclockwise), text, align: 'left' |
 //          'center' | 'right', valign: 'baseline' | 'bottom' | 'middle' | 'top' } ],
@@ -111,6 +113,8 @@ const MAX_DEPTH = 16;
 // An array insert (MINSERT) makes no more than this many copies.
 const MAX_COPIES = 10000;
 const EPSILON = 1e-9;
+// A point's third value when it's along a curve (an arc's, a spline's), not a corner: lines' smooth.
+const SMOOTH = 1;
 
 // --- reading group codes -------------------------------------------------------------------
 
@@ -366,7 +370,7 @@ function pieces( sweep ) {
 }
 
 // Points round an arc about (cx, cy), from angle a0 through sweep (radians, counterclockwise when
-// positive), ends included.
+// positive), ends included; those between its ends marked as along a curve ([ x, y, 1 ]: SMOOTH).
 function arcPoints( cx, cy, r, a0, sweep ) {
 
 	const n = pieces( sweep );
@@ -374,7 +378,7 @@ function arcPoints( cx, cy, r, a0, sweep ) {
 	for ( let k = 0; k <= n; k ++ ) {
 
 		const a = a0 + sweep * k / n;
-		out.push( [ cx + r * Math.cos( a ), cy + r * Math.sin( a ) ] );
+		out.push( k > 0 && k < n ? [ cx + r * Math.cos( a ), cy + r * Math.sin( a ), SMOOTH ] : [ cx + r * Math.cos( a ), cy + r * Math.sin( a ) ] );
 
 	}
 
@@ -386,10 +390,10 @@ function arcPoints( cx, cy, r, a0, sweep ) {
 // counterclockwise), q left out.
 function bulgePoints( p, q, bulge ) {
 
-	if ( ! bulge || Math.abs( bulge ) < EPSILON ) return [ p ];
+	if ( ! bulge || Math.abs( bulge ) < EPSILON ) return [ [ p[ 0 ], p[ 1 ] ] ];
 	const dx = q[ 0 ] - p[ 0 ], dy = q[ 1 ] - p[ 1 ];
 	const chord = Math.hypot( dx, dy );
-	if ( chord < EPSILON ) return [ p ];
+	if ( chord < EPSILON ) return [ [ p[ 0 ], p[ 1 ] ] ];
 	const sweep = 4 * Math.atan( bulge );
 	const r = chord / ( 2 * Math.sin( Math.abs( sweep ) / 2 ) );
 	// The centre: from the chord's middle, along its normal (to the left for a positive bulge).
@@ -399,7 +403,7 @@ function bulgePoints( p, q, bulge ) {
 	const a0 = Math.atan2( p[ 1 ] - cy, p[ 0 ] - cx );
 	const points = arcPoints( cx, cy, Math.abs( r ), a0, sweep );
 	points.pop();
-	points[ 0 ] = p;
+	points[ 0 ] = [ p[ 0 ], p[ 1 ] ];
 	return points;
 
 }
@@ -444,7 +448,9 @@ function splinePoints( degree, knots, control, weights, count ) {
 		}
 
 		const [ x, y, wt ] = d[ p ];
-		out.push( wt ? [ x / wt, y / wt ] : [ x, y ] );
+		const point = wt ? [ x / wt, y / wt ] : [ x, y ];
+		if ( s > 0 && s < count - 1 ) point.push( SMOOTH );
+		out.push( point );
 
 	}
 
@@ -532,29 +538,48 @@ export function parseDxf( input ) {
 	};
 
 	const finite = p => Number.isFinite( p[ 0 ] ) && Number.isFinite( p[ 1 ] );
-	const addLine = ( layer, list, closed, from, m ) => {
+	// A line from points ([ x, y ], or [ x, y, SMOOTH ] along a curve), through m; every point along
+	// a curve (all of them, for a whole circle or ellipse: allSmooth) listed in its smooth.
+	const addLine = ( layer, list, closed, from, m, allSmooth = false ) => {
 
 		const out = [];
+		const flags = [];
 		for ( const p of list ) {
 
 			const q = apply( m, p );
 			if ( ! finite( q ) ) continue;
 			const last = out.at( - 1 );
-			if ( last && Math.abs( last[ 0 ] - q[ 0 ] ) < EPSILON && Math.abs( last[ 1 ] - q[ 1 ] ) < EPSILON ) continue;
+			if ( last && Math.abs( last[ 0 ] - q[ 0 ] ) < EPSILON && Math.abs( last[ 1 ] - q[ 1 ] ) < EPSILON ) {
+
+				// The same point again: a corner if either is.
+				if ( p[ 2 ] !== SMOOTH ) flags[ flags.length - 1 ] = false;
+				continue;
+
+			}
+
 			out.push( q );
+			flags.push( allSmooth || p[ 2 ] === SMOOTH );
 
 		}
 
 		if ( closed && out.length > 2 ) {
 
 			const [ a, b ] = [ out[ 0 ], out.at( - 1 ) ];
-			if ( Math.abs( a[ 0 ] - b[ 0 ] ) < EPSILON && Math.abs( a[ 1 ] - b[ 1 ] ) < EPSILON ) out.pop();
+			if ( Math.abs( a[ 0 ] - b[ 0 ] ) < EPSILON && Math.abs( a[ 1 ] - b[ 1 ] ) < EPSILON ) {
+
+				out.pop();
+				if ( ! flags.pop() ) flags[ 0 ] = false;
+
+			}
 
 		}
 
 		if ( out.length < 2 ) return;
 		out.forEach( grow );
-		lines.push( { layer: useLayer( layer ), points: out, closed: !! closed && out.length > 2, from } );
+		const line = { layer: useLayer( layer ), points: out, closed: !! closed && out.length > 2, from };
+		const smooth = flags.flatMap( ( f, i ) => f ? [ i ] : [] );
+		if ( smooth.length ) line.smooth = smooth;
+		lines.push( line );
 
 	};
 	// Text: at a point, its height and rotation through the transform.
@@ -638,7 +663,7 @@ export function parseDxf( input ) {
 				const mm = ocs();
 				const ring = arcPoints( e.num( 10 ), e.num( 20 ), r, 0, 2 * Math.PI );
 				ring.pop();
-				addLine( layer, ring, true, 'circle', mm );
+				addLine( layer, ring, true, 'circle', mm, true );
 				const centre = apply( mm, [ e.num( 10 ), e.num( 20 ) ] );
 				const edge = apply( mm, [ e.num( 10 ) + r, e.num( 20 ) ] );
 				circles.push( { layer: useLayer( layer ), centre: tidy( centre ), radius: tidyNumber( Math.hypot( edge[ 0 ] - centre[ 0 ], edge[ 1 ] - centre[ 1 ] ) ) } );
@@ -663,12 +688,12 @@ export function parseDxf( input ) {
 				for ( let k = 0; k <= n0; k ++ ) {
 
 					const t = t0 + ( t1 - t0 ) * k / n0;
-					list.push( [ c[ 0 ] + major[ 0 ] * Math.cos( t ) + minor[ 0 ] * Math.sin( t ), c[ 1 ] + major[ 1 ] * Math.cos( t ) + minor[ 1 ] * Math.sin( t ) ] );
+					list.push( [ c[ 0 ] + major[ 0 ] * Math.cos( t ) + minor[ 0 ] * Math.sin( t ), c[ 1 ] + major[ 1 ] * Math.cos( t ) + minor[ 1 ] * Math.sin( t ), ...k > 0 && k < n0 ? [ SMOOTH ] : [] ] );
 
 				}
 
 				if ( whole ) list.pop();
-				addLine( layer, list, whole, 'ellipse', m );
+				addLine( layer, list, whole, 'ellipse', m, whole );
 				break;
 
 			}
@@ -935,7 +960,7 @@ function hatchLoops( e ) {
 					for ( let s = 0; s <= n; s ++ ) {
 
 						const t = t0 + sweep * s / n;
-						points.push( [ cx + mx * Math.cos( t ) - my * ratio * Math.sin( t ), cy + my * Math.cos( t ) + mx * ratio * Math.sin( t ) ] );
+						points.push( [ cx + mx * Math.cos( t ) - my * ratio * Math.sin( t ), cy + my * Math.cos( t ) + mx * ratio * Math.sin( t ), ...s > 0 && s < n ? [ SMOOTH ] : [] ] );
 
 					}
 

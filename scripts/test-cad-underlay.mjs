@@ -69,6 +69,10 @@ test( 'a drawing in mm stored and read back in metres, to the millimetre', () =>
 	const slot = pit.lines.find( l => l.closed && l.points.some( p => nearPoint( p, [ 10, 3 ] ) ) );
 	assert.ok( slot, 'the slot, its round end out at 10 m' );
 	assert.ok( slot.points.some( p => nearPoint( p, [ 0, 3 ] ) ) );
+	// Its corners are corners, the points round its ends along a curve, as the DXF had them.
+	const at = q => slot.points.findIndex( p => nearPoint( p, q ) );
+	assert.ok( slot.smooth.includes( at( [ 10, 3 ] ) ) && slot.smooth.includes( at( [ 0, 3 ] ) ) );
+	for ( const corner of [ [ 3, 0 ], [ 7, 0 ], [ 7, 6 ], [ 3, 6 ] ] ) assert.ok( ! slot.smooth.includes( at( corner ) ), `${ corner }` );
 	// Every point is on the millimetre.
 	for ( const line of pit.lines ) for ( const p of line.points ) for ( const v of p ) assert.ok( near( v * 1000, Math.round( v * 1000 ), 1e-6 ) );
 	const notes = decodeLayer( placed, placed.layers.find( l => l.name === 'A-ANNO' ) ).texts;
