@@ -14,7 +14,7 @@ import { SOILS, ratio, slopeOf } from '../../src/excavation-design.js';
 import { RAIL_POSTS, TYPES, isShoredPit, manholeLevels, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
 import { manholeShoring } from '../../src/manhole-shoring.js';
 import { COLOURS as MARKUP_COLOUR_VALUES, DEFAULT_COLOUR as DEFAULT_MARKUP_COLOUR, MAX_OFFSET as MAX_MARKUP_OFFSET, MAX_TEXT as MAX_MARKUP_TEXT, TYPES as MARKUP_TYPES, formatLength, measure as markupMeasure, pointCount } from '../../src/markup-design.js';
-import { SECTION, lineOfSection, looksText, normalizeSection, sectionName } from '../../src/site-section.js';
+import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSection, sectionLine, sectionName, siteSection } from '../../src/site-section.js';
 import { layerById, normaliseLayers, rowCategories, showRowOf } from '../../src/cad-layers.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
 import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, STATUSES, WALL, WALL_FORMS, columnLength, concreteOrder, existingFlags, isExisting, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline } from '../../src/concrete-design.js';
@@ -364,6 +364,18 @@ const TOOLS = [
 		run: addMarkup,
 	},
 	{
+		name: 'add_section', title: 'Cut a section', description: 'A section line (A-A, B-B... in turn unless label is given) from a to b, looking left or right of a -> b (left: the default), as the editor\'s Section tool draws one: its drawing, to scale, is in the editor (its P panel\'s Open section), cutting the ground, pits, trenches, manholes, concrete pours and existing structures, levels in EL with a datum. The reply says what it cuts; get_project lists it under sections.',
+		inputSchema: { type: 'object', properties: {
+			...project,
+			a: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } }, required: [ 'east', 'north' ], description: 'where it starts, metres east and north of the site point' },
+			b: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } }, required: [ 'east', 'north' ], description: 'where it ends' },
+			looks: { type: 'string', enum: [ 'left', 'right' ], default: 'left', description: 'which side of a -> b it looks toward' },
+			label: { type: 'string', description: 'its letter, A to ZZZ' },
+			below: { type: 'number', minimum: 0.5, maximum: 20, default: 2, description: 'm the drawing goes under the deepest thing it cuts' },
+		}, required: [ 'project_id', 'a', 'b' ] },
+		run: addSection,
+	},
+	{
 		name: 'move_item', title: 'Move an item', description: 'Move or turn something already placed (its index from get_project). Not one that\'s locked: the person unlocks it in the editor first.',
 		inputSchema: { type: 'object', properties: { ...project, ...version, index: { type: 'number' }, east: { type: 'number' }, north: { type: 'number' }, heading: { type: 'number' } }, required: [ 'project_id', 'version', 'index' ] },
 		run: moveItem,
@@ -652,7 +664,9 @@ async function getProject( { env, account, url }, args ) {
 	// The datum, and each level's EL beside it.
 	const { el } = normaliseDatum( row.layout.extras?.datum );
 	const listed = row.layout.items.map( ( item, index, items ) => withElevations( describe( item, index, layers, items ), el ) );
-	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...el === null ? {} : { datum: { site_point_el: el } }, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, items: listed } );
+	// The section lines, A-A and on, by index.
+	const sections = listed.filter( item => item.item === SECTION ).map( item => ( { index: item.index, name: item.name, section: item.section } ) );
+	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...el === null ? {} : { datum: { site_point_el: el } }, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, ...sections.length ? { sections } : {}, items: listed } );
 
 }
 
@@ -2068,6 +2082,51 @@ function pourSaid( kind, params, footing, columns, config, { against = null, wor
 	// The forms' name, unless their summary starts with it.
 	const forms = plan.summary.toLowerCase().startsWith( plan.label.toLowerCase() ) ? `${ capitalised( plan.summary ) }${ onLevel }` : `${ capitalised( plan.label ) }${ onLevel }: ${ plan.summary }`;
 	return `Placed ${ params.label }, ${ what }, ${ level }: ${ order.neat.toFixed( 2 ) } m³ neat (${ order.yd3.toFixed( 2 ) } yd³), order ${ order.order.toFixed( 2 ) } m³ with ${ order.waste } % waste; ${ contact }. ${ forms }. ${ bars }${ doweled }${ checks( flags ) } ${ CONCRETE_AID }`;
+
+}
+
+// A section line (src/site-section.js, the editor's section-lines.js): its origin the middle of A
+// and B, its points from there, lettered in turn; the reply says what it cuts (concrete and existing
+// structures, as far as the server can tell: the ground and the earthworks are the editor's).
+async function addSection( context, args ) {
+
+	const at = ( p, name ) => {
+
+		if ( ! p || typeof p !== 'object' ) throw new ToolError( `${ name }: { east, north }` );
+		return [ round( number( p.east, `${ name }.east`, { min: - 20000, max: 20000 } ) ), round( number( p.north, `${ name }.north`, { min: - 20000, max: 20000 } ) ) ];
+
+	};
+	const [ a, b ] = [ at( args.a, 'a' ), at( args.b, 'b' ) ];
+	if ( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) < 0.5 ) throw new ToolError( 'a and b are less than 0.5 m apart' );
+	if ( args.looks !== undefined && ! [ 'left', 'right' ].includes( args.looks ) ) throw new ToolError( 'looks: left or right (of a -> b)' );
+	const label = args.label === undefined || args.label === null ? null : String( args.label ).trim().toUpperCase();
+	if ( label !== null && ! /^[A-Z]{1,3}$/.test( label ) ) throw new ToolError( 'label: a letter, A to ZZZ' );
+	const below = args.below === undefined || args.below === null ? undefined : number( args.below, 'below (m)', { min: 0.5, max: 20 } );
+	return await change( context, args.project_id, layout => {
+
+		const used = layout.items.filter( item => item.kind === SECTION ).map( item => normalizeSection( item.params ).label );
+		if ( label && used.includes( label ) ) throw new ToolError( `There's a section ${ label }-${ label } already: give another label, or leave it out for the next free one` );
+		const letter = label ?? nextLetter( used );
+		const middle = [ round( ( a[ 0 ] + b[ 0 ] ) / 2 ), round( ( a[ 1 ] + b[ 1 ] ) / 2 ) ];
+		const params = saveSection( { points: [ a, b ].map( p => [ round3( p[ 0 ] - middle[ 0 ] ), round3( p[ 1 ] - middle[ 1 ] ) ] ), label: letter, looks: args.looks === 'right' ? - 1 : 1, ...below !== undefined ? { below } : {} } );
+		const config = { kind: SECTION, name: sectionName( { label: letter } ), params, east: middle[ 0 ], north: middle[ 1 ], up: null, heading: 0, scale: 1 };
+		layout.items.push( config );
+		const line = lineOfSection( config );
+		const p = q => `(${ round( q[ 0 ] ) }, ${ round( q[ 1 ] ) })`;
+		// What it cuts of the concrete and existing structures.
+		const concrete = layout.items.flatMap( item => {
+
+			const rings = ( isPourItem( item ) || item.kind === EXISTING ) ? ringsOnSite( item ) : null;
+			if ( ! rings ) return [];
+			const levels = item.kind === EXISTING ? workLevels( item ) : pourLevels( item.kind, pourOf( item ), 0 );
+			return [ { name: item.params?.label || item.name, rings, bottom: levels.bottom, top: levels.top, status: item.kind === EXISTING ? normaliseExisting( item.params ).status : pourOf( item ).status } ];
+
+		} );
+		const parts = siteSection( sectionLine( line.a, line.b, line.looks ), { concrete } ).parts;
+		const cuts = [ ...new Set( parts.map( part => `${ part.name }${ part.kind === 'existing' || part.kind === 'demo' ? ` (${ part.kind })` : '' }` ) ) ];
+		return `Added ${ sectionName( { label: letter } ) } (index ${ layout.items.length - 1 }) from ${ p( line.a ) } to ${ p( line.b ) }, ${ round( line.length ) } m, looking ${ looksText( line ) }. ${ cuts.length ? `It cuts ${ cuts.join( ', ' ) }` : 'It cuts no concrete or existing structures' } (and the ground, and whatever's dug or placed there, in the editor). The drawing, to scale, is in the editor: its P panel's Open section.`;
+
+	} );
 
 }
 

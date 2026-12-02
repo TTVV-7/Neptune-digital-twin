@@ -433,7 +433,7 @@ test( 'initialize, tools/list and a notification', async () => {
 	assert.match( init.instructions, /find_site/ );
 	assert.match( init.instructions, /view_site/ );
 	const { tools } = await rpc( 'tools/list', {} );
-	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'set_datum', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_existing', 'add_markup', 'move_item', 'remove_items', 'share_project' ] );
+	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'set_datum', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_existing', 'add_markup', 'add_section', 'move_item', 'remove_items', 'share_project' ] );
 	for ( const t of tools ) assert.equal( t.inputSchema.type, 'object', t.name );
 	const note = await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' }, headers: { Authorization: `Bearer ${ tokens.access_token }` } } );
 	assert.equal( note.status, 202 );
@@ -1113,6 +1113,20 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 	assert.match( column.text, /Warnings: .*8 25M dowels into E1 \(its top\) are \d+ mm apart, under the 151 mm/ );
 	item = await saved();
 	assert.deepEqual( [ item.on, item.params.levelBy ], [ e1, 'footing' ] );
+
+	// 6. A section through the L and the block, looking north.
+	const section = await tool( 'add_section', { project_id: pours, a: { east: 68, north: 103 }, b: { east: 84, north: 103 } } );
+	assert.equal( section.error, false, section.text );
+	assert.match( section.text, /^Added Section A-A \(index \d+\) from \(68, 103\) to \(84, 103\), 16 m, looking north\. It cuts E1 \(existing\), B1 / );
+	item = await saved();
+	assert.deepEqual( [ item.item, item.name, item.params ], [ 'section', 'Section A-A', { points: [ [ - 8, 0 ], [ 8, 0 ] ], label: 'A' } ] );
+	const south = await tool( 'add_section', { project_id: pours, a: { east: 71, north: 98 }, b: { east: 71, north: 106 }, looks: 'right', label: 'c' } );
+	assert.match( south.text, /^Added Section C-C .*looking east\. It cuts E1 \(existing\)/ );
+	listed = await items();
+	assert.deepEqual( listed.sections.map( s => s.name ), [ 'Section A-A', 'Section C-C' ] );
+	assert.match( listed.sections[ 1 ].section, /^Section C-C from \(71, 98\) to \(71, 106\), looking east$/ );
+	assert.match( ( await tool( 'add_section', { project_id: pours, a: { east: 0, north: 0 }, b: { east: 5, north: 0 }, label: 'A' } ) ).text, /There's a section A-A already/ );
+	assert.match( ( await tool( 'add_section', { project_id: pours, a: { east: 0, north: 0 }, b: { east: 0.1, north: 0 } } ) ).text, /less than 0\.5 m apart/ );
 
 } );
 

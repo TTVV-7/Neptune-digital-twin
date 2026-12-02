@@ -490,6 +490,10 @@ export function setUpSiteSectionCard( { models, getSources, lineOf, onUpdate, to
 		card.querySelector( '.title' ).textContent = `${ sectionName( entry.params ) } · ${ line.length.toFixed( 1 ) } m`;
 		const p = q => `(${ q[ 0 ].toFixed( 1 ) }, ${ q[ 1 ].toFixed( 1 ) })`;
 		card.querySelector( '.where' ).textContent = `From A ${ p( line.a ) } to B ${ p( line.b ) } (east, north from the site point), looking ${ looksText( line ) }. A on the left.`;
+		// Its levels: above the site point, or geodetic EL with the project's datum.
+		const planning = card.querySelector( '.planning' );
+		const words = `A planning aid, not engineering design: walls, support levels, anchors and pipes are a professional engineer's to design. Ground from the map; levels are ${ drawing.datum === null || drawing.datum === undefined ? 'metres above the site point' : `geodetic EL (the site point is EL ${ drawing.datum.toFixed( 3 ) })` }.`;
+		if ( planning && planning.textContent !== words ) planning.textContent = words;
 		const list = card.querySelector( '.parts ul' );
 		list.innerHTML = drawing.parts.length
 			? drawing.parts.map( part => `<li data-kind="${ part.kind }" data-name="${ escape( part.name ) }"><span class="ch">${ chainageText( part.s0 ) } – ${ chainageText( part.s1 ) }</span> ${ escape( part.name ) } <span class="kind">${ KIND_NAMES[ part.kind ] ?? part.kind }</span></li>` ).join( '' )
