@@ -24,6 +24,7 @@ import { columnForms, footingForms, wallForms } from '../../src/formwork-design.
 import { slabFalsework } from '../../src/falsework-design.js';
 import { pourRebar } from '../../src/rebar-design.js';
 import { BAR_OPTIONS } from '../../src/rebar-sizes.js';
+import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
 // connected to someone's World Drive account through OAuth (oauth.js) lays out their construction
@@ -332,6 +333,23 @@ const TOOLS = [
 		run: addConcrete,
 	},
 	{
+		name: 'add_existing', title: 'Add an existing structure', description: 'Something already on site that new work stands on, is cast against or is dowelled into (an old foundation, a wall, a pedestal), or that comes out: an outline (points, 3 to 50 corners; or a rectangle: east, north, width, length, heading) extruded between its bottom and its top (m above the site point; bottom and top, bottom and height, or top and height; with none, 1 m tall on the ground). status existing (drawn hatched grey, or colour) or demo (to be demolished, drawn red: the reply gives the volume to break out). Labelled E1, E2... unless label is given. add_concrete\'s on and against take its index.',
+		inputSchema: { type: 'object', properties: {
+			...project,
+			points: { type: 'array', minItems: MIN_POINTS, maxItems: MAX_POINTS, description: 'its outline, corner by corner, metres east and north of the site point', items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } }, required: [ 'east', 'north' ] } },
+			...point, ...heading,
+			width: { type: 'number', minimum: 0.05, maximum: 500, description: 'm across (a rectangle)' },
+			length: { type: 'number', minimum: 0.05, maximum: 500, description: 'm along (a rectangle)' },
+			bottom: { type: 'number', description: 'm above the site point' },
+			top: { type: 'number', description: 'm above the site point' },
+			height: { type: 'number', minimum: 0.05, maximum: 100, description: 'm, its top over its bottom' },
+			label: { type: 'string', maxLength: 24 },
+			colour: { type: 'string', description: '#rrggbb (existing only)' },
+			status: { type: 'string', enum: [ 'existing', 'demo' ], default: 'existing' },
+		}, required: [ 'project_id' ] },
+		run: addExisting,
+	},
+	{
 		name: 'add_markup', title: 'Add a markup', description: 'Mark up the site as on a drawing: a dimension (a measured line between two points, labelled with its length on plan in metres: aligned along the two points, or linear, measuring only east-west or north-south as AutoCAD\'s DIMLINEAR, with measures; or with height: true the difference in height between them; ticks or closed arrows at its ends), an arrow (a leader: from the point called out, where the arrowhead is, to where its words sit) or a note (a callout pinned to a spot: red for a hazard, amber for caution, blue for information). Points are metres east and north of the site point, and up (m above the site point, as the editor\'s "up") if given for every point; without up the markup sits on the ground. Returns the markup as stored (get_project lists it; remove_items takes it away).',
 		inputSchema: { type: 'object', properties: { ...project, kind: { type: 'string', enum: MARKUP_KINDS }, points: { type: 'array', minItems: 1, maxItems: 2, items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' }, up: { type: 'number', description: 'm above the site point (optional; all or none)' } }, required: [ 'east', 'north' ] }, description: 'dimension: [ A, B ]; arrow: [ the point called out, where the words go ]; note: [ the spot ]' }, text: { type: 'string', maxLength: MARKUP_TEXT, description: 'the arrow\'s or note\'s words (a note needs some)' }, colour: { type: 'string', enum: MARKUP_COLOURS, description: 'red (hazard), amber (caution), blue (info), green, white. Default: white for a dimension, red for an arrow, blue for a note' }, height: { type: 'boolean', default: false, description: 'a dimension measuring the difference in height between its points (both need up)' }, offset: { type: 'number', minimum: - MARKUP_OFFSET, maximum: MARKUP_OFFSET, default: 0, description: 'm a dimension\'s line is drawn to the left of A -> B (negative: to the right), with extension lines back to the points; for a linear one, m north (east-west) or east (north-south) of the points\' middle' }, measures: { type: 'string', enum: MARKUP_MEASURES, default: 'aligned', description: 'a dimension: aligned (the distance between its points on plan), or linear: east-west or north-south only' }, ends: { type: 'string', enum: MARKUP_ENDS, default: 'ticks', description: 'a dimension\'s ends: architectural ticks or closed arrows' } }, required: [ 'project_id', 'kind', 'points' ] },
 		run: addMarkup,
@@ -578,6 +596,8 @@ function describe( item, index, layers = null, items = [] ) {
 	// A concrete pour: what it is, its size, volume, forms, stage, rebar, its points on the site, and
 	// the footing it stands on (its index).
 	if ( isPourItem( item ) && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) Object.assign( out, pourOut( item, items ) );
+	// An existing structure: its outline on the site, its levels and status.
+	if ( item.kind === EXISTING && item.params && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) Object.assign( out, existingOut( item ) );
 	// A dimension's length (or height) as its label in the editor says it.
 	const [ a, b ] = item.kind === 'markup' && item.params?.type === 'dimension' && Array.isArray( item.params.points ) ? item.params.points : [];
 	if ( a && b ) {
@@ -661,6 +681,13 @@ function shapeOf( item, index ) {
 
 	// A concrete pour: its outline on the site, light grey, labelled with its index and label.
 	if ( isPourItem( item ) ) return pourShapeOn( item, index );
+	// An existing structure: its outline, its colour (demo red), labelled likewise.
+	if ( item.kind === EXISTING ) {
+
+		const params = normaliseExisting( p );
+		return { type: 'polygon', points: pointsOut( { ...item, params } ).map( q => [ q.east, q.north ] ), colour: params.status === 'demo' ? COLOURS.demo : rgbOf( existingColour( params ) ), fill: 0.35, label: `${ index }${ params.label ? ` ${ short( params.label ) }` : '' }` };
+
+	}
 	// A trench: its path, orange as a pit's lines are in the editor.
 	if ( item.kind === 'trench' && Array.isArray( p.points ) && p.points.length >= MIN_PATH ) return { type: 'line', points: pointsOut( item ).map( q => [ q.east, q.north ] ), colour: COLOURS.trench, label: `${ index } trench` };
 	if ( item.kind === 'flatten-zone' && sized ) return { type: 'box', ...at, heading, width: p.width, length: p.length, colour: COLOURS.flatten, fill: 0.12, label, area: true };
@@ -1835,6 +1862,91 @@ function pourSaid( kind, params, footing, columns, config ) {
 	// The forms' name, unless their summary starts with it.
 	const forms = plan.summary.toLowerCase().startsWith( plan.label.toLowerCase() ) ? `${ capitalised( plan.summary ) }${ onLevel }` : `${ capitalised( plan.label ) }${ onLevel }: ${ plan.summary }`;
 	return `Placed ${ params.label }, ${ what }, ${ level }: ${ order.neat.toFixed( 2 ) } m³ neat (${ order.yd3.toFixed( 2 ) } yd³), order ${ order.order.toFixed( 2 ) } m³ with ${ order.waste } % waste; ${ contact }. ${ forms }. ${ bars }${ checks( flags ) } ${ CONCRETE_AID }`;
+
+}
+
+// An existing structure (src/existing-design.js): an outline (points, or a rectangle) between its
+// bottom and its top, saved as the editor saves it, labelled E1, E2... in turn.
+async function addExisting( context, args ) {
+
+	const given = value => value !== undefined && value !== null;
+	const raw = {};
+	if ( given( args.status ) && ! [ 'existing', 'demo' ].includes( args.status ) ) throw new ToolError( 'status must be existing or demo' );
+	if ( args.status === 'demo' ) raw.status = 'demo';
+	if ( given( args.colour ) ) {
+
+		if ( typeof args.colour !== 'string' || ! /^#[0-9a-f]{6}$/i.test( args.colour ) ) throw new ToolError( 'colour: #rrggbb' );
+		raw.colour = args.colour;
+
+	}
+
+	// Its levels: bottom and top, bottom and height, top and height, or height alone on the ground.
+	const level = name => number( args[ name ], `${ name } (m above the site point)`, { min: - 1000, max: 9000 } );
+	const has = { bottom: given( args.bottom ), top: given( args.top ), height: given( args.height ) };
+	if ( has.bottom && has.top && has.height ) throw new ToolError( 'Two of bottom, top and height, not all three' );
+	const height = has.height ? number( args.height, 'height (m)', { min: 0.05, max: 100 } ) : null;
+	if ( has.bottom && has.top ) {
+
+		const [ bottom, top ] = [ level( 'bottom' ), level( 'top' ) ];
+		if ( top - bottom < 0.05 ) throw new ToolError( 'top must be at least 0.05 m over bottom' );
+		Object.assign( raw, { levelBy: 'level', bottom, height: round3( top - bottom ) } );
+
+	} else if ( has.bottom ) Object.assign( raw, { levelBy: 'level', bottom: level( 'bottom' ), ...( height !== null ? { height } : {} ) } );
+	else if ( has.top ) {
+
+		if ( height === null ) throw new ToolError( 'top needs bottom or height with it (else it stands on the ground, 1 m tall)' );
+		Object.assign( raw, { levelBy: 'level', bottom: round3( level( 'top' ) - height ), height } );
+
+	} else if ( height !== null ) raw.height = height;
+	// Where: its outline's corners, or a rectangle turned to a heading.
+	let at, facing = 0;
+	if ( given( args.points ) ) {
+
+		if ( given( args.width ) || given( args.length ) ) throw new ToolError( 'Either points (its outline) or east, north, width and length (a rectangle), not both' );
+		if ( ! Array.isArray( args.points ) || args.points.length < MIN_POINTS || args.points.length > MAX_POINTS ) throw new ToolError( `points: ${ MIN_POINTS } to ${ MAX_POINTS } { east, north }, round its outline` );
+		const world = args.points.map( ( p, i ) => [ round( number( p?.east, `points[${ i }].east`, { min: - 20000, max: 20000 } ) ), round( number( p?.north, `points[${ i }].north`, { min: - 20000, max: 20000 } ) ) ] );
+		const placed = pathPlacement( world, 0 );
+		raw.points = placed.points;
+		if ( ! isSimple( raw.points ) ) throw new ToolError( 'points: its edges cross, or two corners are in one place: give the outline corner by corner, round it one way' );
+		at = { east: placed.east, north: placed.north };
+
+	} else {
+
+		if ( ! given( args.width ) || ! given( args.length ) ) throw new ToolError( 'points (its outline), or east, north, width and length (a rectangle)' );
+		raw.points = rectangleOutline( number( args.width, 'width (m)', { min: 0.05, max: 500 } ), number( args.length, 'length (m)', { min: 0.05, max: 500 } ) );
+		at = where( args );
+		facing = turned( args.heading );
+
+	}
+
+	return await change( context, args.project_id, layout => {
+
+		const label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 24 ) : nextExistingLabel( layout.items.filter( item => item.kind === EXISTING ).map( item => item.params?.label ) );
+		const params = normaliseExisting( { ...raw, label } );
+		const config = { name: label, kind: EXISTING, params: saveExisting( params ), east: at.east, north: at.north, up: null, heading: facing, scale: 1 };
+		layout.items.push( config );
+		const shape = existingShape( params );
+		const levels = existingLevels( params, 0 );
+		const where = params.levelBy === 'level' ? `its bottom at ${ levels.bottom.toFixed( 3 ) } m, its top at ${ levels.top.toFixed( 3 ) } m` : `on the ground under it, ${ params.height.toFixed( 2 ) } m tall`;
+		const demo = params.status === 'demo' ? ` To be demolished: about ${ shape.volume.toFixed( 2 ) } m³ to break out and haul (about ${ ( shape.volume * 2.4 ).toFixed( 1 ) } t if it's concrete).` : '';
+		return `Placed ${ label } (index ${ layout.items.length - 1 }), ${ params.status === 'demo' ? 'an existing structure to be demolished' : 'an existing structure' }, ${ params.points.length } corners, ${ shape.area.toFixed( 2 ) } m² on plan, ${ where }: ${ shape.volume.toFixed( 2 ) } m³.${ demo } add_concrete's on and against take its index: new pours stand on it, are cast against it, and are dowelled into it (drilled and epoxied).`;
+
+	} );
+
+}
+
+const round3 = v => Math.round( v * 1000 ) / 1000;
+
+// An existing structure as get_project lists it.
+function existingOut( item ) {
+
+	const params = normaliseExisting( item.params );
+	const shape = existingShape( params );
+	const out = { element: EXISTING, label: params.label, status: params.status, points: pointsOut( { ...item, params } ), area: round( shape.area ), height: params.height, volume: round3( shape.volume ) };
+	if ( params.levelBy === 'level' ) Object.assign( out, { bottom: params.bottom, top: round3( params.bottom + params.height ) } );
+	if ( params.colour ) out.colour = params.colour;
+	if ( item.id ) out.id = item.id;
+	return out;
 
 }
 

@@ -1030,6 +1030,33 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 
 	}
 
+	// 2. An existing L-shaped foundation by its corners, between its bottom and top; a demo pedestal
+	// as a rectangle turned 30°.
+	const L = [ [ 70, 100 ], [ 76, 100 ], [ 76, 102 ], [ 72, 102 ], [ 72, 105 ], [ 70, 105 ] ];
+	const foundation = await tool( 'add_existing', { project_id: pours, points: L.map( ( [ east, north ] ) => ( { east, north } ) ), bottom: - 1.2, top: - 0.2 } );
+	assert.equal( foundation.error, false, foundation.text );
+	assert.match( foundation.text, /^Placed E1 \(index \d+\), an existing structure, 6 corners, 18\.00 m² on plan, its bottom at -1\.200 m, its top at -0\.200 m: 18\.00 m³\./ );
+	item = await saved();
+	assert.deepEqual( item.params, { label: 'E1', points: [ [ - 3, - 2.5 ], [ 3, - 2.5 ], [ 3, - 0.5 ], [ - 1, - 0.5 ], [ - 1, 2.5 ], [ - 3, 2.5 ] ], levelBy: 'level', bottom: - 1.2 } );
+	assert.deepEqual( [ item.element, item.label, item.status, item.area, item.height, item.volume, item.bottom, item.top ], [ 'existing-structure', 'E1', 'existing', 18, 1, 18, - 1.2, - 0.2 ] );
+	assert.deepEqual( item.points, L.map( ( [ east, north ] ) => ( { east, north } ) ) );
+	const pedestal = await tool( 'add_existing', { project_id: pours, east: 80, north: 100, width: 0.8, length: 1.2, heading: 30, height: 0.9, status: 'demo', label: 'Ped' } );
+	assert.match( pedestal.text, /^Placed Ped .*to be demolished.*on the ground under it, 0\.90 m tall: 0\.86 m³\. To be demolished: about 0\.86 m³ to break out/ );
+	item = await saved();
+	assert.deepEqual( [ item.status, item.heading, item.params.height ], [ 'demo', 30, 0.9 ] );
+	for ( const [ args, why ] of [
+		[ { points: [ { east: 0, north: 0 }, { east: 5, north: 5 }, { east: 5, north: 0 }, { east: 0, north: 5 } ] }, /its edges cross/ ],
+		[ { east: 0, north: 0, width: 1 }, /points \(its outline\), or east, north, width and length/ ],
+		[ { east: 0, north: 0, width: 1, length: 1, top: 3 }, /top needs bottom or height/ ],
+		[ { east: 0, north: 0, width: 1, length: 1, status: 'gone' }, /status must be existing or demo/ ],
+	] ) {
+
+		const refused = await tool( 'add_existing', { project_id: pours, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
 } );
 
 test( 'view_site: the site from above, with the grid and what\'s placed drawn on', async () => {

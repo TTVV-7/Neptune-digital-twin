@@ -121,7 +121,7 @@ const KINDS = {
 };
 const isPour = entry => !! KINDS[ entry?.kind ];
 
-export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, terrain, layers, toast } ) {
+export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, terrain, layers, toast, datum = null, existing = null } ) {
 
 	// The Show panel's Formwork and Rebar rows: off hides every pour's forms, or bars.
 	let formsShown = true;
