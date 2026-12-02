@@ -16,6 +16,7 @@ import { manholeShoring } from '../../src/manhole-shoring.js';
 import { COLOURS as MARKUP_COLOUR_VALUES, DEFAULT_COLOUR as DEFAULT_MARKUP_COLOUR, MAX_OFFSET as MAX_MARKUP_OFFSET, MAX_TEXT as MAX_MARKUP_TEXT, TYPES as MARKUP_TYPES, formatLength, measure as markupMeasure, pointCount } from '../../src/markup-design.js';
 import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSection, sectionLine, sectionName, siteSection } from '../../src/site-section.js';
 import { layerById, normaliseLayers, rowCategories, showRowOf } from '../../src/cad-layers.js';
+import { KIND as UNDERLAY, normalizeUnderlay, underlayExtentsOnSite, underlayShapes, underlaySummary } from '../../src/cad-underlay-design.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
 import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, STATUSES, WALL, WALL_FORMS, columnLength, concreteOrder, existingFlags, isExisting, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline } from '../../src/concrete-design.js';
 import { DEFLECTION, EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concrete-sizes.js';
@@ -241,11 +242,11 @@ const TOOLS = [
 		inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, run: listProjects,
 	},
 	{
-		name: 'get_project', title: 'What\'s in a project', description: 'Everything placed in a project, each with its index (for move_item and remove_items), what it is, where and which way it faces, and its size, and locked: true on those the person locked in the editor (move_item and remove_items leave them be); layer: the drawing layer each is on, by name, with the project\'s layers listed (shown or off, locked or not: move_item and remove_items leave what\'s on a locked layer be too); and the project\'s version, which move_item and remove_items take so they don\'t act on indexes that have changed since.',
+		name: 'get_project', title: 'What\'s in a project', description: 'Everything placed in a project, each with its index (for move_item and remove_items), what it is, where and which way it faces, and its size, and locked: true on those the person locked in the editor (move_item and remove_items leave them be); layer: the drawing layer each is on, by name, with the project\'s layers listed (shown or off, locked or not: move_item and remove_items leave what\'s on a locked layer be too); and the project\'s version, which move_item and remove_items take so they don\'t act on indexes that have changed since. A CAD drawing the person imported in the editor (an AutoCAD DXF laid over the site: item cad-underlay) is listed with underlay: its file, units, base point (the drawing\'s x, y at east, north), rotation, whether it\'s draped on the ground or flat at a level, its extents on the site (metres east and north) and its layers (lines, texts, shown or off, locked) rather than its linework; view_site draws it.',
 		inputSchema: { type: 'object', properties: { ...project }, required: [ 'project_id' ] }, annotations: { readOnlyHint: true }, run: getProject,
 	},
 	{
-		name: 'view_site', title: 'Look at the site', description: `A top-down satellite picture of the project's site (Google's imagery), north up, ${ VIEW_PIXELS } px square: a grid every few metres labelled in metres east (along the top, E+20) and north (down the left, N+20) of the site point (a red cross), and everything placed drawn on as its footprint, numbered with its get_project index (equipment yellow, with a tick to its front; flatten areas cyan; laydown areas their own colour; stockpiles orange; trenches an orange line along their path; manholes grey; concrete pours light grey, existing ones darker, demo red; existing structures their colour, demo red; markups their colour; section lines red and dashed, A-A). Look before laying out, to see roads, buildings, trees, parking and open ground and to read positions for place_items off the grid, and again after, to check. The imagery can be a few years old. Each look is one of the plan's map views this month. A blank site (no map) is its plain ground with the grid instead, and isn't a map view.`,
+		name: 'view_site', title: 'Look at the site', description: `A top-down satellite picture of the project's site (Google's imagery), north up, ${ VIEW_PIXELS } px square: a grid every few metres labelled in metres east (along the top, E+20) and north (down the left, N+20) of the site point (a red cross), and everything placed drawn on as its footprint, numbered with its get_project index (equipment yellow, with a tick to its front; flatten areas cyan; laydown areas their own colour; stockpiles orange; trenches an orange line along their path; manholes grey; concrete pours light grey, existing ones darker, demo red; existing structures their colour, demo red; markups their colour; section lines red and dashed, A-A; an imported CAD drawing as its linework in its layers' colours, those shown). Look before laying out, to see roads, buildings, trees, parking and open ground and to read positions for place_items off the grid, and again after, to check. The imagery can be a few years old. Each look is one of the plan's map views this month. A blank site (no map) is its plain ground with the grid instead, and isn't a map view.`,
 		inputSchema: { type: 'object', properties: { ...project, size: { type: 'number', minimum: 20, maximum: 2000, default: 150, description: 'Metres across (and up and down): 150 for a building lot, 400 or more for the streets round it' }, east: { type: 'number', description: 'The middle, metres east of the site point (default 0)' }, north: { type: 'number', description: 'The middle, metres north of the site point (default 0)' } }, required: [ 'project_id' ] },
 		annotations: { readOnlyHint: true }, run: viewSite,
 	},
@@ -589,6 +590,15 @@ function describe( item, index, layers = null, items = [] ) {
 
 	const known = ITEMS.get( item.library );
 	const out = { index, item: item.library ?? item.kind ?? null, name: item.name ?? known?.name ?? item.kind, east: item.east, north: item.north, heading: item.heading ?? 0 };
+	// A CAD underlay (an imported DXF): what it is, where, and its layers, not its packed linework.
+	if ( item.kind === UNDERLAY ) {
+
+		out.underlay = underlaySummary( item, layers );
+		if ( item.locked === true ) out.locked = true;
+		return out;
+
+	}
+
 	if ( item.kind && item.params ) out.params = item.params;
 	// A flatten area shaped by its points: where they are on the site, as add_flatten_area takes them.
 	if ( item.kind === 'flatten-zone' && Array.isArray( item.params?.points ) && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) out.points = pointsOut( item );
@@ -660,7 +670,9 @@ async function getProject( { env, account, url }, args ) {
 	const where = row.blank ? { blank: blankOut( row.blank ) } : { lat: row.lat, lon: row.lon };
 	// The drawing layers, when the project has any (the layout's cadLayers, cad-layers.js).
 	const layers = normaliseLayers( row.layout.extras?.cadLayers );
-	const drawing = layers.layers.length ? { layers: layers.layers.map( layer => ( { name: layer.name, colour: layer.colour, ...layer.shown ? {} : { shown: false }, ...layer.locked ? { locked: true } : {}, ...layers.current === layer.id ? { current: true } : {} } ) ) } : {};
+	// (Your own: a CAD underlay's are listed with it.)
+	const own = layers.layers.filter( layer => ! layer.group );
+	const drawing = own.length ? { layers: own.map( layer => ( { name: layer.name, colour: layer.colour, ...layer.shown ? {} : { shown: false }, ...layer.locked ? { locked: true } : {}, ...layers.current === layer.id ? { current: true } : {} } ) ) } : {};
 	// The datum, and each level's EL beside it.
 	const { el } = normaliseDatum( row.layout.extras?.datum );
 	const listed = row.layout.items.map( ( item, index, items ) => withElevations( describe( item, index, layers, items ), el ) );
@@ -770,7 +782,7 @@ const short = words => words.length > 24 ? `${ words.slice( 0, 23 ) }…` : word
 
 // A placed thing as view_site draws it (site-view.js's shapes): its footprint from its size and
 // heading, numbered with its index. Areas go under everything else, and their labels after.
-function shapeOf( item, index ) {
+function shapeOf( item, index, layers = null ) {
 
 	const at = { east: Number( item.east ) || 0, north: Number( item.north ) || 0 };
 	const heading = Number( item.heading ) || 0;
@@ -824,6 +836,16 @@ function shapeOf( item, index ) {
 
 	}
 
+	// A CAD underlay: its linework in its layers' colours (those shown), labelled at its middle.
+	if ( item.kind === UNDERLAY ) {
+
+		const params = normalizeUnderlay( p );
+		const box = underlayExtentsOnSite( params, { east: at.east, north: at.north, heading } );
+		const lines = underlayShapes( item, layers ).map( l => ( { points: l.points, colour: l.colour } ) );
+		return { type: 'drawing', lines, east: ( box.east0 + box.east1 ) / 2, north: ( box.north0 + box.north1 ) / 2, colour: COLOURS.white, label: `${ index } ${ short( String( item.name ?? params.file ) ) } (CAD)`, area: true };
+
+	}
+
 	// A section line: dashed, red, labelled A-A.
 	if ( item.kind === SECTION ) {
 
@@ -864,7 +886,8 @@ async function viewSite( context, args ) {
 	const { tier } = await planOf( env, account, now );
 	const allowed = await mayView( env, account, tier, now );
 	if ( ! allowed.ok ) throw new ToolError( `This month's map views are used up (${ allowed.limit } on the plan: each look with view_site is one, as each time the editor opens the 3D map is). They start again on the 1st. Carry on without the picture: get_project has what's placed.` );
-	const shapes = row.layout.items.map( shapeOf );
+	const layers = normaliseLayers( row.layout.extras?.cadLayers );
+	const shapes = row.layout.items.map( ( item, index ) => shapeOf( item, index, layers ) );
 	const ordered = [ ...shapes.filter( s => s.area ), ...shapes.filter( s => ! s.area ) ];
 	const view = await siteView( { env, ctx, key, origin: url.origin }, { at: { lat: row.lat, lon: row.lon }, centre, size, shapes: ordered } );
 	await countView( env, account, tier, now );
@@ -873,7 +896,7 @@ async function viewSite( context, args ) {
 	const words = [
 		`${ row.site }, from above (Google's satellite imagery), north up: ${ m( size ) } m across in ${ view.width } × ${ view.height } px, ${ m( view.metresPerPixel ) } m a pixel. It runs from ${ m( view.east[ 0 ] ) } to ${ m( view.east[ 1 ] ) } m east and ${ m( view.north[ 0 ] ) } to ${ m( view.north[ 1 ] ) } m north of the site point (the red cross, 0, 0).`,
 		`Grid lines every ${ view.step } m, labelled along the top in metres east (E+${ view.step }) and down the left in metres north (N+${ view.step }) of the site point: read positions for place_items off them. Left (west) is negative east, down (south) is negative north.`,
-		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A).`,
+		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A), CAD drawings (imported DXF underlays) as their linework in their layers' colours.`,
 		'The imagery can be a few years old, and trees, shadows and bridges hide the ground: what\'s on site now may differ.',
 		counted,
 		`Imagery: Google, ${ view.copyright }.`,
@@ -887,13 +910,14 @@ async function viewSite( context, args ) {
 async function viewBlankSite( row, args ) {
 
 	const { size, centre } = viewArea( args );
-	const shapes = row.layout.items.map( shapeOf );
+	const layers = normaliseLayers( row.layout.extras?.cadLayers );
+	const shapes = row.layout.items.map( ( item, index ) => shapeOf( item, index, layers ) );
 	const view = await siteView( null, { centre, size, shapes: [ ...shapes.filter( s => s.area ), ...shapes.filter( s => ! s.area ) ], blank: true } );
 	const m = v => round( v );
 	const words = [
 		`${ row.name }, a blank site (no map: plain ground, ${ describeSlope( row.blank ).toLowerCase() }), from above, north up: ${ m( size ) } m across in ${ view.width } × ${ view.height } px, ${ m( view.metresPerPixel ) } m a pixel. It runs from ${ m( view.east[ 0 ] ) } to ${ m( view.east[ 1 ] ) } m east and ${ m( view.north[ 0 ] ) } to ${ m( view.north[ 1 ] ) } m north of the site point (the red cross, 0, 0).`,
 		`Grid lines every ${ view.step } m (fainter ones between), labelled along the top in metres east (E+${ view.step }) and down the left in metres north (N+${ view.step }) of the site point. Left (west) is negative east, down (south) is negative north. There's nothing on the ground but what's placed: lay it out wherever suits.`,
-		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A).`,
+		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A), CAD drawings (imported DXF underlays) as their linework in their layers' colours.`,
 		'A blank site has no map, so this look isn\'t one of the plan\'s map views.',
 	].join( '\n' );
 	return { content: [ { type: 'text', text: words }, { type: 'image', data: base64( view.bytes ), mimeType: view.mimeType } ] };
@@ -2359,6 +2383,17 @@ async function removeItems( context, args ) {
 		refuseLocked( layout, [ ...gone ] );
 		const names = [ ...gone ].map( i => layout.items[ i ] );
 		layout.items = layout.items.filter( ( _, i ) => ! gone.has( i ) );
+		// A CAD underlay's drawing layers go with it.
+		const groups = new Set( names.filter( item => item.kind === UNDERLAY && item.id ).map( item => item.id ) );
+		const cad = layout.extras?.cadLayers;
+		if ( groups.size && Array.isArray( cad?.layers ) ) {
+
+			cad.layers = cad.layers.filter( layer => ! groups.has( layer.group ) );
+			if ( ! cad.layers.length ) delete cad.layers;
+			if ( ! Object.keys( cad ).length ) delete layout.extras.cadLayers;
+
+		}
+
 		return `Removed ${ gone.size }: ${ summary( names ) }. The rest are numbered again: get_project for their indexes.`;
 
 	}, { version: args.version ?? null, renumbers: true } );

@@ -874,6 +874,11 @@ locked and coloured together.
 - **Colour by layer:** a markup's colour can be **By layer** (AutoCAD's ByLayer; new markups drawn
   on a layer of your own start so), drawn in its layer's colour, white on no layer. Section lines on
   a layer take its colour; on none they're red as before. Markups with a colour of their own keep it.
+- **A CAD drawing's layers** (an imported DXF, [below](#cad-drawings-dxf)) are listed under its name
+  after yours, in a group that folds away, with an eye for them all; each has its eye, colour and
+  padlock, but isn't current, renamed or deleted on its own, nor offered in the P panel's layer
+  dropdown, and doesn't count towards the 100 layers of your own (a drawing brings up to 2000).
+  Saved with `group: <its item id>`.
 - **Drawing settings:** the select beside + Layer: what dimensions (and the Measure card) are
   written to, **0.1 m** (as before), **0.01 m** or **0.001 m**.
 - **Saved** with the project: the layout extra `cadLayers` `{ layers: [ { id, name, colour, shown?,
@@ -896,6 +901,41 @@ locked and coloured together.
   unaffected; a container put on it from the P panel and undone; deleted and undone; Excavations
   locked; 0.01 m precision; saved, reloaded and opened by another viewer; an old layout byte for
   byte), and `npm run test:build-mcp`.
+
+## CAD drawings (DXF)
+
+An AutoCAD drawing laid over the site as an underlay, to plan over and trace (all of it in
+[cad-import.md](cad-import.md); `src/dxf.js`, `src/cad-underlay-design.js`, `src/cad-underlays.js`).
+
+- **Getting one:** the editor reads **DXF**, not DWG (AutoCAD's closed format, refused with what to
+  do): in AutoCAD **Save As > AutoCAD 2018 DXF** (ASCII; any version from R12 on), or convert with
+  the free **ODA File Converter**. Bind xrefs and freeze what you don't need first.
+- **Importing:** **Import** in the library takes a `.dxf` as well as a layout, or drop it on the
+  page. Its card: the file and its size, a **preview** in its layers' colours, its **units** (from
+  `$INSUNITS`, else guessed by its size; changeable later), **where it goes** (its middle in the
+  middle of the view; its coordinates as metres east and north of the site point, for a drawing
+  surveyed from it; or a point of it on the site point), its **turn**, **draped on the ground** or
+  **flat at a level**, and its **layers** with what's on each (untick to leave out) and the size
+  it'll take. One step to undo.
+- **On the site:** lines one pixel wide over the map and under what's placed, its text flat at its
+  true height, draped on the ground read under it or flat at its level; a click on a line selects
+  it (anywhere else goes through). Its **P panel**: units, scale, base point, **Pick base point on
+  the drawing**, **Base point to the site point**, **Zoom to the drawing**, **Replace drawing...**
+  (a revision in its place, its layers' colours and states kept by name).
+- **Its layers:** each DXF layer a drawing layer in a group under the drawing's name in the Show
+  panel (fold, an eye for all), each with its eye, colour (the DXF's to start: true colour or ACI)
+  and padlock (its lines not clicked; still snapped to). Off or frozen in the DXF, off here.
+- **Snaps:** its vertices (endpoint), straight pieces' and arcs' middles, circles' and arcs' centres,
+  crossings, nearest and perpendicular, named "Endpoint: plan · C-PIT", so pits, trenches and
+  dimensions are traced straight over it.
+- **Print sheets:** its lines and words as vectors in its layers' colours (white black).
+- **Size:** kept to about 750 kB of the project's 1 MB: simplified to 2 mm, to the millimetre,
+  packed; bigger drawings lose hatch outlines, then text, then detail, and say so.
+- **Claude (MCP):** no import (files don't pass through MCP); `get_project` describes it (`underlay`:
+  file, units, base point, rotation, elevation, extents, layers with counts) and `view_site` draws
+  its linework.
+- **Tests:** `npm run test:dxf`, `npm run test:cad-underlay`, `npm run test:cad-underlay-ui`, and
+  `test:snaps`, `test:build-mcp`.
 
 ## Print sheets
 
@@ -931,7 +971,8 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   white ones black on paper), section lines (chain line, heavy ends, arrows and letters), and the
   outlines of what's placed (a pit's top of the cut and its floor dashed, a trench's or a row's line,
   everything else its footprint, a shaped pit's every loop; kinds named) are vectors in their
-  layer's colour. Under them, the plan view is a picture (raster: the pits' walls, walers and
+  layer's colour, as is an imported CAD drawing's linework and text (left out of the picture under
+  them). The key lists your own layers, not a drawing's. Under them, the plan view is a picture (raster: the pits' walls, walers and
   what's placed as the 3D view draws them, so not measurable as lines), rendered at 200 dpi, camera
   straight down and orthographic to exactly the viewport's ground, tiled when it's bigger than the
   graphics card draws at once (markups and section lines are left out of the picture: they're the

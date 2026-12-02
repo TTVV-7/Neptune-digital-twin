@@ -1354,6 +1354,43 @@ test( 'a blank site: made with no place, said to be blank, and view_site draws i
 	assert.ok( trailer[ 0 ] > 200 && trailer[ 1 ] > 170 && trailer[ 2 ] < 150, `the trailer's edge is ${ trailer }` );
 	assert.ok( near( seen.image.at( 700, 764 ), ground, 30 ), `the foot is ${ seen.image.at( 700, 764 ) }` );
 
+	// A CAD drawing imported in the editor (a DXF underlay: src/cad-underlays.js): get_project says
+	// what it is, where and its layers (not its packed linework), view_site draws its lines in its
+	// layers' colours (not those that are off), and remove_items takes its layers with it.
+	const { parseDxf } = await import( '../src/dxf.js' );
+	const { makeUnderlay, placeUnderlay, withLayerIds } = await import( '../src/cad-underlay-design.js' );
+	const lot = makeUnderlay( parseDxf( readFileSync( join( ROOT, 'scripts/fixtures/r2000-lot-ft.dxf' ) ) ), { name: 'lot.dxf' } );
+	const placed = placeUnderlay( lot.params, 'point', { point: [ 0, 0 ] } );
+	const withDrawing = ( await call( `/build/api/layouts/${ id }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	withDrawing.items.push( { name: 'lot', kind: 'cad-underlay', id: 'iunder001', params: withLayerIds( placed.params, [ 'l1', 'l2' ] ), east: - 28, north: - 26, up: null, heading: 0, scale: 1 } );
+	withDrawing.extras = { ...withDrawing.extras, cadLayers: { layers: [ { id: 'l1', name: 'LOT', colour: '#ff3b30', group: 'iunder001' }, { id: 'l2', name: 'NOTES', colour: '#ffff00', shown: false, group: 'iunder001' } ] } };
+	assert.equal( ( await call( `/build/api/layouts/${ id }`, { method: 'PUT', body: { data: withDrawing }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const drawn = ( await tool( 'get_project', { project_id: id } ) ).value;
+	assert.ok( ! ( 'layers' in drawn ), 'a drawing\'s layers aren\'t the project\'s own' );
+	const described = drawn.items.find( i => i.item === 'cad-underlay' );
+	assert.equal( described.params, undefined );
+	assert.deepEqual( described.underlay, {
+		file: 'lot.dxf',
+		units: 'ft',
+		base_point: { x: 0, y: 0, east: - 28, north: - 26 },
+		rotation: 0,
+		elevation: 'on the ground',
+		extents: { east: [ - 28, 2.48 ], north: [ - 26, - 10.76 ] },
+		layers: [ { name: 'LOT', colour: '#ff3b30', lines: 1 }, { name: 'NOTES', colour: '#ffff00', texts: 1, shown: false } ],
+	} );
+	const withLot = await look( { project_id: id, size: 60 } );
+	assert.equal( withLot.error, false, withLot.text );
+	if ( SCREENSHOTS ) writeFileSync( join( SCREENSHOTS, 'view-site-cad.jpg' ), withLot.bytes );
+	assert.match( withLot.text, /CAD drawings \(imported DXF underlays\) as their linework/ );
+	// The lot's south edge, 26 m south, red as its layer is.
+	const edge = withLot.image.at( ...px( 0, - 26 ) );
+	assert.ok( edge[ 0 ] > 200 && edge[ 1 ] < 130 && edge[ 2 ] < 130, `the lot's edge is ${ edge }` );
+	const removed = await tool( 'remove_items', { project_id: id, version: drawn.version, indexes: [ drawn.items.indexOf( described ) ] } );
+	assert.equal( removed.error, false, removed.text );
+	const after = ( await call( `/build/api/layouts/${ id }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	assert.equal( after.extras.cadLayers, undefined, 'its layers went with it' );
+	assert.equal( after.items.length, 3 );
+
 	// Its share link opens it blank too.
 	assert.match( ( await tool( 'share_project', { project_id: id } ) ).value.share, /\/build\/app\/\?blank=2%2C180&view=[\w-]{22}$/ );
 

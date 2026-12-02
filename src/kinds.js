@@ -110,6 +110,11 @@
 //
 //     pasted( params ) { return params; },  // the params a copy is pasted with (clipboard.js), e.g.
 //                              // without what pins a markup to the item it was copied beside
+//     snapShapes( entry ) { return { polylines, circles }; },  // what object snaps find on it
+//                              // (snaps.js candidatesFor's shapes, on the site), instead of its box
+//     paper( entry, { lines, texts, mm } ) {},  // drawn on a print sheet as lines and words
+//                              // (print-view.js, print-sheet.js drawingOnSheet's), and left out of
+//                              // the plan's picture under them (a CAD underlay)
 
 const kinds = new Map();
 

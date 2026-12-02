@@ -161,3 +161,22 @@ test( 'every kind has a name for the tooltip', () => {
 	assert.deepEqual( SNAP_KINDS, [ 'end', 'intersection', 'centre', 'mid', 'perpendicular', 'nearest', 'grid' ] );
 
 } );
+
+test( 'a line along a curve (a CAD drawing\'s arc as short lines): no ends or middles along it, its own spots instead', () => {
+
+	// A slot's end: a corner, five points round a half circle (smooth), a corner.
+	const arc = Array.from( { length: 7 }, ( _, i ) => [ 10 + 3 * Math.sin( i * Math.PI / 6 ), 3 - 3 * Math.cos( i * Math.PI / 6 ) ] );
+	const snaps = candidatesFor( {
+		polylines: [ { name: 'Pit', points: arc, smooth: [ 1, 2, 3, 4, 5 ] } ],
+		spots: [ { name: 'Pit', kind: 'centre', at: [ 10, 3 ] }, { name: 'Pit', kind: 'mid', at: [ 13, 3 ] } ],
+	} );
+	assert.deepEqual( snaps.points.filter( p => p.kind === 'end' ).map( p => p.at.map( v => Math.round( v * 1000 ) / 1000 ) ), [ [ 10, 0 ], [ 10, 6 ] ] );
+	assert.deepEqual( snaps.points.filter( p => p.kind === 'mid' ).map( p => p.at ), [ [ 13, 3 ] ] );
+	assert.equal( snaps.segments.length, 6, 'its pieces are still there for the nearest point and crossings' );
+	// Near a point along it: no endpoint there, the nearest point on it instead.
+	const p = arc[ 2 ];
+	assert.equal( nearestSnap( snaps, [ p[ 0 ] + 0.05, p[ 1 ] ], 0.3 ).kind, 'nearest' );
+	assert.equal( nearestSnap( snaps, [ 10.1, 3.1 ], 0.3 ).kind, 'centre' );
+	assert.equal( nearestSnap( snaps, [ 12.9, 3.05 ], 0.3 ).kind, 'mid' );
+
+} );

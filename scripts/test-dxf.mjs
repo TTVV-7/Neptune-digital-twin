@@ -1,0 +1,215 @@
+// npm run test:dxf: the DXF reader (src/dxf.js) in Node, on the fixtures in scripts/fixtures: an R12
+// drawing (POLYLINE and VERTEX with a bulge, blocks inside blocks taking the insert's layer, text,
+// a point, a solid, layers off and frozen, no units), an R2000 one in mm (LWPOLYLINE with bulges,
+// an ellipse, a spline, MTEXT with its formatting, a block scaled and turned, a dimension drawn from
+// its block, a hatch's boundaries, a true-colour layer, an arc mirrored by its extrusion, something
+// it doesn't draw), one in feet, and a binary DXF and a DWG refused with a clear message.
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { ACI, DxfError, aciColour, parseDxf, unitsOf } from '../src/dxf.js';
+
+const FIXTURES = join( import.meta.dirname, 'fixtures' );
+const read = name => readFileSync( join( FIXTURES, name ) );
+
+const near = ( a, b, tol = 1 ) => Math.abs( a - b ) <= tol;
+const hasPoint = ( points, [ x, y ], tol = 1 ) => points.some( p => near( p[ 0 ], x, tol ) && near( p[ 1 ], y, tol ) );
+const onLayer = ( drawing, layer ) => drawing.lines.filter( l => l.layer === layer );
+
+test( 'the colour index: AutoCAD\'s 256 colours', () => {
+
+	assert.equal( ACI.length, 256 );
+	assert.equal( aciColour( 1 ), '#ff0000' );
+	assert.equal( aciColour( 2 ), '#ffff00' );
+	assert.equal( aciColour( 3 ), '#00ff00' );
+	assert.equal( aciColour( 5 ), '#0000ff' );
+	assert.equal( aciColour( 7 ), '#ffffff' );
+	assert.equal( aciColour( 8 ), '#414141' );
+	assert.equal( aciColour( 9 ), '#808080' );
+	assert.equal( aciColour( 10 ), '#ff0000' );
+	assert.equal( aciColour( 11 ), '#ff7f7f' );
+	assert.equal( aciColour( 12 ), '#cc0000' );
+	assert.equal( aciColour( 21 ), '#ff9f7f' );
+	assert.equal( aciColour( 23 ), '#cc7f66' );
+	assert.equal( aciColour( 30 ), '#ff7f00' );
+	assert.equal( aciColour( 60 ), '#bfff00' );
+	assert.equal( aciColour( 250 ), '#333333' );
+	assert.equal( aciColour( 255 ), '#ffffff' );
+	// Off is a negative colour: the same colour.
+	assert.equal( aciColour( - 6 ), '#ff00ff' );
+
+} );
+
+test( 'units from $INSUNITS', () => {
+
+	assert.deepEqual( unitsOf( 4 ), { key: 'mm', name: 'millimetres', metres: 0.001 } );
+	assert.equal( unitsOf( 2 ).key, 'ft' );
+	assert.equal( unitsOf( 2 ).metres, 0.3048 );
+	assert.equal( unitsOf( 6 ).key, 'm' );
+	assert.equal( unitsOf( 21 ).key, 'us-ft' );
+	assert.equal( unitsOf( 0 ), null );
+	assert.equal( unitsOf( undefined ), null );
+
+} );
+
+test( 'R12: polyline with a bulge, nested blocks on the insert\'s layer, text, point, solid, layers off and frozen', () => {
+
+	const d = parseDxf( read( 'r12-building-mm.dxf' ) );
+	assert.equal( d.version, 'AC1009' );
+	assert.equal( d.units, null, 'no $INSUNITS: unitless' );
+	const layer = name => d.layers.find( l => l.name === name );
+	assert.deepEqual( d.layers.map( l => l.name ), [ '0', 'WALLS', 'TEXT', 'DOORS', 'HIDDEN-OFF', 'FROZEN' ] );
+	assert.deepEqual( layer( 'WALLS' ), { name: 'WALLS', colour: '#ff0000', aci: 1, on: true, frozen: false, locked: false } );
+	assert.equal( layer( 'HIDDEN-OFF' ).on, false );
+	assert.equal( layer( 'HIDDEN-OFF' ).colour, '#ff00ff' );
+	assert.equal( layer( 'FROZEN' ).frozen, true );
+	assert.equal( layer( 'FROZEN' ).colour, '#414141' );
+
+	// The outline, closed, its east end a semicircle out to x = 20000.
+	const walls = onLayer( d, 'WALLS' );
+	const outline = walls.find( l => l.closed && l.from === 'polyline' );
+	assert.ok( outline, 'the closed polyline' );
+	assert.ok( hasPoint( outline.points, [ 20000, 6000 ] ), 'the bulge reaches east to (20000, 6000)' );
+	assert.ok( hasPoint( outline.points, [ 0, 12000 ] ) );
+	assert.ok( outline.points.every( p => p[ 0 ] <= 20000.5 ) );
+	assert.ok( walls.some( l => l.from === 'line' && hasPoint( l.points, [ 7000, 0 ] ) && hasPoint( l.points, [ 7000, 12000 ] ) ) );
+	// A solid's outline: corners 1, 2, 4, 3.
+	const solid = walls.find( l => l.from === 'solid' );
+	assert.deepEqual( solid.points, [ [ 18000, 0 ], [ 20000, 0 ], [ 20000, 500 ], [ 18000, 500 ] ] );
+	assert.equal( solid.closed, true );
+	assert.deepEqual( d.circles, [ { layer: 'WALLS', centre: [ 3000, 6000 ], radius: 500 } ] );
+	const ring = walls.find( l => l.from === 'circle' );
+	assert.equal( ring.smooth.length, ring.points.length, 'a circle is all curve' );
+	assert.equal( walls.find( l => l.from === 'line' ).smooth, undefined, 'a line has no curve' );
+
+	// The double door: two doors in a block, turned 90° and put in the west wall at (0, 5000); drawn on
+	// layer 0 in the blocks, so on DOORS.
+	const doors = onLayer( d, 'DOORS' );
+	assert.equal( doors.length, 4, 'two leaves and two swings' );
+	assert.ok( doors.some( l => hasPoint( l.points, [ 0, 5000 ] ) && hasPoint( l.points, [ - 900, 5000 ] ) ), 'the first leaf runs west' );
+	assert.ok( doors.some( l => hasPoint( l.points, [ 0, 6800 ] ) && hasPoint( l.points, [ - 900, 6800 ] ) ), 'the second leaf, mirrored, too' );
+	// The first swing: from the leaf's end round to the wall, radius 900 about (0, 5000).
+	const swing = doors.find( l => l.from === 'arc' && hasPoint( l.points, [ 0, 5900 ] ) );
+	assert.ok( swing, 'the first swing' );
+	assert.ok( swing.points.every( p => near( Math.hypot( p[ 0 ], p[ 1 ] - 5000 ), 900, 0.5 ) ) );
+
+	assert.deepEqual( d.texts.map( t => [ t.layer, t.text ] ), [ [ 'TEXT', 'OFFICE Ø150' ], [ 'TEXT', 'GRID A' ] ] );
+	assert.deepEqual( d.texts[ 0 ].at, [ 1000, 1000 ] );
+	assert.equal( d.texts[ 0 ].height, 350 );
+	assert.equal( d.texts[ 0 ].rotation, 0 );
+	assert.equal( d.texts[ 0 ].align, 'left' );
+	// Centred: on its alignment point, turned 90°.
+	assert.deepEqual( d.texts[ 1 ].at, [ 10500, 6000 ] );
+	assert.equal( d.texts[ 1 ].align, 'center' );
+	assert.equal( d.texts[ 1 ].rotation, 90 );
+	assert.deepEqual( d.points, [ { layer: 'TEXT', at: [ 7000, 6000 ] } ] );
+	assert.ok( onLayer( d, 'HIDDEN-OFF' ).length === 1 && onLayer( d, 'FROZEN' ).length === 1, 'layers off and frozen are still read' );
+	assert.deepEqual( d.extents, { min: [ - 900, 0 ], max: [ 20000, 12000 ] }, 'paper space left out' );
+	assert.equal( d.counts.WALLS, 4 );
+	assert.ok( d.warnings.includes( 'Left out: 1 paper space entity' ) );
+	assert.equal( d.counts.DOORS, 1, 'one insert' );
+
+} );
+
+test( 'R2000 in mm: bulges, ellipse, spline, MTEXT, a scaled and turned block, a dimension, a hatch', () => {
+
+	const d = parseDxf( read( 'r2000-site-mm.dxf' ) );
+	assert.equal( d.version, 'AC1015' );
+	assert.deepEqual( d.units, { key: 'mm', name: 'millimetres', metres: 0.001 } );
+	const layer = name => d.layers.find( l => l.name === name );
+	assert.equal( layer( 'C-TRENCH' ).colour, '#3d9bff', 'a true colour wins over the index' );
+	assert.equal( layer( 'C-PIT' ).colour, '#ff7f00' );
+
+	// The slot: round ends out to x = 10000 and x = 0, at y = 3000.
+	const pit = onLayer( d, 'C-PIT' ).find( l => l.from === 'polyline' );
+	assert.equal( pit.closed, true );
+	assert.ok( hasPoint( pit.points, [ 10000, 3000 ] ) );
+	assert.ok( hasPoint( pit.points, [ 0, 3000 ] ) );
+	assert.ok( pit.points.every( p => p[ 1 ] >= - 0.5 && p[ 1 ] <= 6000.5 ) );
+	// Its corners are its own; the points round its ends are along the curve (smooth), for snaps.
+	const index = q => pit.points.findIndex( p => Math.abs( p[ 0 ] - q[ 0 ] ) < 1 && Math.abs( p[ 1 ] - q[ 1 ] ) < 1 );
+	for ( const corner of [ [ 3000, 0 ], [ 7000, 0 ], [ 7000, 6000 ], [ 3000, 6000 ] ] ) assert.ok( ! pit.smooth.includes( index( corner ) ), `${ corner } is a corner` );
+	assert.ok( pit.smooth.includes( index( [ 10000, 3000 ] ) ) );
+	assert.equal( pit.smooth.length, pit.points.length - 4 );
+
+	// The trench's bend: a quarter circle about (10000, 15000), through its middle at -45°.
+	const trench = onLayer( d, 'C-TRENCH' ).find( l => l.from === 'polyline' );
+	assert.equal( trench.closed, false );
+	assert.deepEqual( trench.points[ 0 ], [ 0, 10000 ] );
+	assert.deepEqual( trench.points.at( - 1 ), [ 15000, 15000 ] );
+	assert.ok( hasPoint( trench.points, [ 10000 + 5000 * Math.SQRT1_2, 15000 - 5000 * Math.SQRT1_2 ], 2 ) );
+
+	// The ellipse, 4 m by 2 m.
+	const tank = onLayer( d, 'C-PIT' ).find( l => l.from === 'ellipse' );
+	assert.ok( tank.closed );
+	assert.ok( hasPoint( tank.points, [ 22000, 3000 ] ) && hasPoint( tank.points, [ 20000, 4000 ] ) && hasPoint( tank.points, [ 18000, 3000 ] ) );
+
+	// The spline (a cubic Bézier): its ends and its middle.
+	const drain = onLayer( d, 'C-TRENCH' ).find( l => l.from === 'spline' );
+	assert.deepEqual( drain.points[ 0 ], [ 0, 20000 ] );
+	assert.deepEqual( drain.points.at( - 1 ), [ 12000, 20000 ] );
+	assert.ok( hasPoint( drain.points, [ 6000, 20000 ], 2 ) );
+
+	// MTEXT, its formatting taken out.
+	const notes = d.texts.filter( t => t.layer === 'A-ANNO' );
+	assert.equal( notes[ 0 ].text, 'PIT P1\nDEPTH 2.5 m 1/2' );
+	assert.equal( notes[ 0 ].height, 500 );
+	assert.equal( notes[ 0 ].align, 'left' );
+	assert.equal( notes[ 0 ].valign, 'top' );
+	assert.equal( notes[ 1 ].text, 'TANK T1' );
+	assert.equal( notes[ 1 ].rotation, 90, 'turned by its direction' );
+	assert.equal( notes[ 1 ].align, 'center' );
+	assert.equal( notes[ 1 ].valign, 'middle' );
+
+	// The columns: a block of two in a block, scaled twice and turned 90°, at (25000, 0): 800 mm
+	// squares about (25000, 0) and (25000, 12000), on S-COLS.
+	const columns = onLayer( d, 'S-COLS' );
+	assert.equal( columns.length, 2 );
+	const square = columns.find( l => hasPoint( l.points, [ 24600, 11600 ] ) );
+	assert.ok( square && square.closed );
+	assert.ok( hasPoint( square.points, [ 25400, 12400 ] ) );
+	assert.ok( columns.some( l => hasPoint( l.points, [ 24600, - 400 ] ) && hasPoint( l.points, [ 25400, 400 ] ) ) );
+
+	// The dimension, from its block: its line, extension lines and text, on its layer.
+	const dims = onLayer( d, 'A-DIMS' );
+	assert.equal( dims.length, 3 );
+	assert.ok( dims.some( l => hasPoint( l.points, [ 0, - 1000 ] ) && hasPoint( l.points, [ 10000, - 1000 ] ) ) );
+	assert.deepEqual( d.texts.filter( t => t.layer === 'A-DIMS' ).map( t => t.text ), [ '10000' ] );
+
+	// The hatch: its two boundaries, outlines only.
+	const hatch = onLayer( d, 'A-HATCH' );
+	assert.equal( hatch.length, 2 );
+	assert.ok( hatch.every( l => l.from === 'hatch' && l.closed ) );
+	assert.ok( hatch.some( l => hasPoint( l.points, [ 34000, 14000 ] ) ) );
+	assert.ok( hatch.some( l => hasPoint( l.points, [ 42000, 12000 ] ) && hasPoint( l.points, [ 44000, 10000 ] ) ) );
+
+	// An arc with its extrusion down the Z axis: mirrored, from (35000, 0) round to (36000, 1000).
+	const mirrored = onLayer( d, 'C-PIT' ).find( l => l.from === 'arc' );
+	assert.ok( hasPoint( mirrored.points, [ 35000, 0 ] ) && hasPoint( mirrored.points, [ 36000, 1000 ] ) );
+	assert.ok( mirrored.points.every( p => p[ 0 ] >= 34999 && p[ 1 ] >= - 1 ) );
+
+	assert.ok( d.warnings.some( w => /3DSOLID/.test( w ) ), 'says what it left out' );
+
+} );
+
+test( 'R2000 in feet', () => {
+
+	const d = parseDxf( read( 'r2000-lot-ft.dxf' ).toString( 'utf8' ) );
+	assert.deepEqual( d.units, { key: 'ft', name: 'feet', metres: 0.3048 } );
+	const lot = onLayer( d, 'LOT' );
+	assert.equal( lot.length, 1 );
+	assert.deepEqual( lot[ 0 ].points, [ [ 0, 0 ], [ 100, 0 ], [ 100, 50 ], [ 0, 50 ] ] );
+	assert.deepEqual( d.texts[ 0 ], { layer: 'NOTES', at: [ 50, 25 ], height: 2.5, rotation: 0, text: 'LOT 12', align: 'center', valign: 'middle' } );
+	assert.deepEqual( d.extents, { min: [ 0, 0 ], max: [ 100, 50 ] } );
+
+} );
+
+test( 'binary DXF and DWG are refused, saying what to do', () => {
+
+	assert.throws( () => parseDxf( read( 'binary.dxf' ) ), err => err instanceof DxfError && /binary/i.test( err.message ) && /ASCII/.test( err.message ) );
+	assert.throws( () => parseDxf( Buffer.from( 'AC1032\0\0\0\0\0\0\u0001' ) ), err => err instanceof DxfError && /DWG/.test( err.message ) && /DXF/.test( err.message ) );
+	assert.throws( () => parseDxf( 'hello, world' ), err => err instanceof DxfError && /not a DXF/i.test( err.message ) );
+
+} );

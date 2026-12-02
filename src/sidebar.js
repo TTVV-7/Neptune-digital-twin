@@ -503,9 +503,18 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	} );
 	const fileInput = root.querySelector( 'input[type=file]' );
 	root.querySelector( '.import' ).addEventListener( 'click', () => fileInput.click() );
+	// Import takes a layout (.json), or a file a feature reads (addImporter: a CAD drawing, .dxf).
+	const importers = [];
+	const importFile = file => {
+
+		const importer = importers.find( i => i.test( file ) );
+		if ( importer ) importer.run( file );
+		else layout.import( file );
+
+	};
 	fileInput.addEventListener( 'change', () => {
 
-		if ( fileInput.files[ 0 ] ) layout.import( fileInput.files[ 0 ] );
+		if ( fileInput.files[ 0 ] ) importFile( fileInput.files[ 0 ] );
 		fileInput.value = '';
 
 	} );
@@ -2573,6 +2582,10 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		cardFor: id => cards.find( c => c.item.id === id )?.card ?? null,
 		handles,
 		toolbar,
+		// A kind of file Import takes besides layouts: test( file ) says it's one, run( file ) reads it.
+		addImporter: ( test, run ) => importers.push( { test, run } ),
+		// A file imported as if chosen with Import (a .dxf dropped on the page, main.js).
+		importFile,
 	};
 
 }

@@ -21,7 +21,9 @@ import { setFromView, worldPerPixel } from './view-ray.js';
 // What there is to snap to is gathered from what's placed and shown, as plain shapes on plan:
 // each item's box turned with it (its top's corners and the middles of its sides, and its
 // middle), the outline of an area, a pit or a trench drawn by its points, a pit's floor (named
-// "<pit> floor", at its level), a stockpile's middle, and the points of the markups already drawn. It's gathered again only after something changes.
+// "<pit> floor", at its level), a stockpile's middle, the points of the markups already drawn, and a
+// CAD underlay's lines, circles and points (its kind's snapShapes, cad-underlays.js). It's gathered
+// again only after something changes.
 
 // Remembered in this browser: 'off' turns object snaps off (tests set it before the app loads to
 // click where they mean to); the grid snap; the kinds turned off, as a list.
@@ -76,6 +78,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		const footprints = [];
 		const polylines = [];
 		const circles = [];
+		const spots = [];
 		for ( const entry of models.entries ) {
 
 			if ( entry.placing || entry.driving || models.isHidden?.( entry ) || ! shown( entry.pivot ) ) continue;
@@ -84,7 +87,16 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 			const resize = kind?.resize;
 			const shape = typeof resize?.shape === 'function' ? resize.shape( entry.params ) : resize?.shape;
 			const site = ( [ u, v ] ) => ownToSite( entry.state, [ u, v ] );
-			if ( entry.kind === 'markup' ) {
+			if ( kind?.snapShapes ) {
+
+				// A kind that says what it has to snap to (a CAD underlay's lines and circles).
+				const shapes = kind.snapShapes( entry );
+				// (One at a time: a big drawing has more than a spread can take.)
+				for ( const line of shapes.polylines ?? [] ) polylines.push( line );
+				for ( const spot of shapes.spots ?? [] ) spots.push( spot );
+				for ( const circle of shapes.circles ?? [] ) circles.push( circle );
+
+			} else if ( entry.kind === 'markup' ) {
 
 				// A markup's own points, at their heights (a note's spot is one end).
 				const { up } = entry.state;
@@ -133,7 +145,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 		}
 
-		candidates = candidatesFor( { footprints, polylines, circles } );
+		candidates = candidatesFor( { footprints, polylines, circles, spots } );
 		return candidates;
 
 	}

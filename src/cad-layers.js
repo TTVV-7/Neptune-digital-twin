@@ -14,6 +14,11 @@
 //           only when not 0.1
 // A layout with none of these saves no extra, so a layout from before saves byte for byte.
 //
+// A drawing imported as a CAD underlay (cad-underlays.js) brings a layer for each of its own (DXF)
+// layers, listed under it in the Show panel: those have `group`, the underlay's item id (saved).
+// Their names are unique within their group (two drawings can each have WALLS), they can't be the
+// current layer, and MAX_LAYERS is for your own: a drawing can bring up to MAX_GROUPED more.
+//
 // An item's layer is its config's `layer: id` (models.js), saved only when it has one; an id that
 // isn't in the list is no layer. Whether an item on a layer is shown or locked is the layer's
 // say together with its kind row's: off or locked if either is.
@@ -30,6 +35,7 @@ export const BY_LAYER = 'layer';
 export const NO_LAYER_COLOUR = '#f4f7fa';
 export const MAX_NAME = 60;
 export const MAX_LAYERS = 100;
+export const MAX_GROUPED = 2000;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -47,10 +53,14 @@ export function normaliseLayers( data ) {
 	const state = emptyLayers();
 	if ( ! data || typeof data !== 'object' ) return state;
 	const ids = new Set();
+	let own = 0, grouped = 0;
 	for ( const layer of Array.isArray( data.layers ) ? data.layers : [] ) {
 
-		if ( state.layers.length >= MAX_LAYERS ) break;
 		if ( ! layer || typeof layer.id !== 'string' || ! layer.id || ids.has( layer.id ) ) continue;
+		const group = typeof layer.group === 'string' && layer.group ? layer.group : null;
+		if ( group ? grouped >= MAX_GROUPED : own >= MAX_LAYERS ) continue;
+		if ( group ) grouped ++;
+		else own ++;
 		ids.add( layer.id );
 		state.layers.push( {
 			id: layer.id,
@@ -58,11 +68,12 @@ export function normaliseLayers( data ) {
 			colour: HEX.test( layer.colour ) ? layer.colour.toLowerCase() : LAYER_COLOURS[ state.layers.length % LAYER_COLOURS.length ],
 			shown: layer.shown !== false,
 			locked: layer.locked === true,
+			...group ? { group } : {},
 		} );
 
 	}
 
-	state.current = ids.has( data.current ) ? data.current : null;
+	state.current = ids.has( data.current ) && ! layerById( state, data.current ).group ? data.current : null;
 	state.kindLocks = [ ...new Set( ( Array.isArray( data.kindLocks ) ? data.kindLocks : [] ).filter( id => typeof id === 'string' && id ) ) ];
 	state.precision = PRECISIONS.includes( data.precision ) ? data.precision : DEFAULT_PRECISION;
 	return state;
@@ -73,7 +84,7 @@ export function normaliseLayers( data ) {
 export function saveLayers( state ) {
 
 	const out = {};
-	if ( state.layers.length ) out.layers = state.layers.map( ( { id, name, colour, shown, locked } ) => ( { id, name, colour, ...shown ? {} : { shown: false }, ...locked ? { locked: true } : {} } ) );
+	if ( state.layers.length ) out.layers = state.layers.map( ( { id, name, colour, shown, locked, group } ) => ( { id, name, colour, ...shown ? {} : { shown: false }, ...locked ? { locked: true } : {}, ...group ? { group } : {} } ) );
 	if ( state.current ) out.current = state.current;
 	if ( state.kindLocks.length ) out.kindLocks = [ ...state.kindLocks ];
 	if ( state.precision !== DEFAULT_PRECISION ) out.precision = state.precision;
@@ -92,20 +103,71 @@ export function layerById( state, id ) {
 // name or colour is given. Returns { state, layer }; the state given isn't changed.
 export function addLayer( state, { name, colour } = {} ) {
 
-	let n = 1;
-	while ( state.layers.some( layer => layer.id === `l${ n }` ) ) n ++;
-	const id = `l${ n }`;
-	const names = new Set( state.layers.map( layer => layer.name ) );
-	let number = state.layers.length + 1;
+	const id = freeId( state );
+	const own = state.layers.filter( layer => ! layer.group );
+	const names = new Set( own.map( layer => layer.name ) );
+	let number = own.length + 1;
 	while ( names.has( `Layer ${ number }` ) ) number ++;
 	const layer = {
 		id,
 		name: uniqueName( state, cleanName( name ) || `Layer ${ number }` ),
-		colour: HEX.test( colour ) ? colour.toLowerCase() : LAYER_COLOURS[ state.layers.length % LAYER_COLOURS.length ],
+		colour: HEX.test( colour ) ? colour.toLowerCase() : LAYER_COLOURS[ own.length % LAYER_COLOURS.length ],
 		shown: true,
 		locked: false,
 	};
 	return { state: { ...state, layers: [ ...state.layers, layer ] }, layer };
+
+}
+
+// The first id 'l<n>' not taken.
+function freeId( state, taken = new Set( state.layers.map( layer => layer.id ) ) ) {
+
+	let n = 1;
+	while ( taken.has( `l${ n }` ) ) n ++;
+	return `l${ n }`;
+
+}
+
+// A drawing's layers (cad-underlays.js), in a group of their own (its item id), after the others:
+// [ { name, colour, shown, locked } ]. Returns { state, ids } (their ids, in the same order).
+export function addGroupLayers( state, group, list ) {
+
+	const taken = new Set( state.layers.map( layer => layer.id ) );
+	const layers = [ ...state.layers ];
+	const ids = [];
+	for ( const [ i, spec ] of list.entries() ) {
+
+		const id = freeId( state, taken );
+		taken.add( id );
+		const next = { layers };
+		const layer = {
+			id,
+			name: uniqueName( next, cleanName( spec.name ) || `Layer ${ i + 1 }`, null, group ),
+			colour: HEX.test( spec.colour ) ? spec.colour.toLowerCase() : LAYER_COLOURS[ i % LAYER_COLOURS.length ],
+			shown: spec.shown !== false,
+			locked: spec.locked === true,
+			group,
+		};
+		layers.push( layer );
+		ids.push( id );
+
+	}
+
+	return { state: { ...state, layers }, ids };
+
+}
+
+// A group's layers, in order.
+export function groupLayers( state, group ) {
+
+	return state.layers.filter( layer => layer.group === group );
+
+}
+
+// A group's layers taken away (its underlay deleted).
+export function removeGroup( state, group ) {
+
+	return { ...state, layers: state.layers.filter( layer => layer.group !== group ), current: layerById( state, state.current )?.group === group ? null : state.current };
 
 }
 
@@ -116,7 +178,7 @@ export function updateLayer( state, id, changes ) {
 
 		if ( layer.id !== id ) return layer;
 		const next = { ...layer };
-		if ( 'name' in changes ) next.name = uniqueName( state, cleanName( changes.name ) || layer.name, id );
+		if ( 'name' in changes ) next.name = uniqueName( state, cleanName( changes.name ) || layer.name, id, layer.group ?? null );
 		if ( HEX.test( changes.colour ) ) next.colour = changes.colour.toLowerCase();
 		if ( 'shown' in changes ) next.shown = changes.shown !== false;
 		if ( 'locked' in changes ) next.locked = changes.locked === true;
@@ -224,10 +286,11 @@ function cleanName( name ) {
 
 }
 
-// `name`, or with " 2", " 3" ... after it if another layer (not `except`) has it.
-function uniqueName( state, name, except = null ) {
+// `name`, or with " 2", " 3" ... after it if another layer (not `except`) in the same group (or
+// none) has it.
+function uniqueName( state, name, except = null, group = null ) {
 
-	const taken = new Set( state.layers.filter( layer => layer.id !== except ).map( layer => layer.name ) );
+	const taken = new Set( state.layers.filter( layer => layer.id !== except && ( layer.group ?? null ) === group ).map( layer => layer.name ) );
 	if ( ! taken.has( name ) ) return name;
 	let n = 2;
 	while ( taken.has( `${ name } ${ n }` ) ) n ++;
