@@ -2,7 +2,7 @@
 // server with no Google tiles (every request that isn't to the local server is blocked). In plan
 // view, a Dimension started near a container's corner shows AutoCAD's endpoint marker and lands on
 // the corner, and near the middle of a pit's side on its middle, so the dimension measures exactly
-// the corner to the middle; F3 turns them off (the click lands on the ground under the pointer);
+// the corner to the middle; its dot dragged snaps too; F3 turns them off (the click lands on the ground under the pointer);
 // F9 snaps to the plan grid; Ctrl ignores them for one click; F3 while typing a note does nothing;
 // the settings survive a reload; the magnet button's menu turns a kind off; and a layout saved
 // before snaps saves the same after a reload.
@@ -255,6 +255,40 @@ test( 'in plan view a dimension snaps to a container\'s corner and the middle of
 	await settle( 200 );
 	assert.equal( await markerShown(), false );
 	await shot( 'snaps-placed' );
+
+} );
+
+test( 'a dimension\'s dot dragged snaps too (not to the dimension itself)', async () => {
+
+	// The dimension from the last test, selected: its first dot (on the container's north-east top
+	// corner) dragged near its north-west one lands on it.
+	const corner = await page.evaluate( async () => {
+
+		const { localToEnu } = await import( '/src/geo.js' );
+		const container = window.twin.models.entries.find( e => e.library === 'container-20' );
+		const box = container.footprint;
+		const corners = [ [ box.min.x, box.min.z ], [ box.max.x, box.max.z ] ].map( ( [ x, z ] ) => localToEnu( container.pivot.localToWorld( container.pivot.position.clone().set( x, box.max.y, z ) ) ) );
+		return { east: Math.min( ...corners.map( c => c.east ) ), north: Math.max( ...corners.map( c => c.north ) ) };
+
+	} );
+	await page.evaluate( () => window.twin.sidebar.select( window.twin.models.entries.find( e => e.kind === 'markup' ) ) );
+	await settle( 300 );
+	const [ before ] = await dimensions();
+	const dot = await screen( before.points[ 0 ].east, before.points[ 0 ].north, before.points[ 0 ].up );
+	const to = await screen( corner.east, corner.north );
+	await page.mouse.move( dot.x, dot.y );
+	await page.mouse.down();
+	await page.mouse.move( ( dot.x + to.x ) / 2, ( dot.y + to.y ) / 2, { steps: 4 } );
+	await page.mouse.move( to.x - 4, to.y + 5, { steps: 4 } );
+	await settle( 150 );
+	assert.equal( ( await marked() )?.kind, 'end' );
+	await page.mouse.up();
+	await settle( 300 );
+	const [ after ] = await dimensions();
+	// (A dot dragged is kept to the centimetre, as every handle's point is: polygon-edit.js recentre.)
+	assert.ok( Math.abs( after.points[ 0 ].east - corner.east ) <= 0.006 && Math.abs( after.points[ 0 ].north - corner.north ) <= 0.006, `A on the corner: ${ JSON.stringify( after.points[ 0 ] ) } vs ${ JSON.stringify( corner ) }` );
+	assert.ok( Math.abs( after.points[ 1 ].east - before.points[ 1 ].east ) < 1e-6, 'B stays' );
+	assert.equal( await markerShown(), false, 'the marker goes with the drag' );
 
 } );
 

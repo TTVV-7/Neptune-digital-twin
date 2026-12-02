@@ -165,8 +165,9 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 	// The snap for a pointer event: { east, north, up, kind, of, entry } (entry: the item it's on,
 	// or null), drawing its marker and tooltip; or null (nothing in reach, snaps off, or Ctrl held),
 	// with the marker taken away. from: the last point picked ({ east, north }), for a
-	// perpendicular; at: what's under the pointer if the caller has it already ({ east, north, up }).
-	function snap( e, { from = null, at = null } = {} ) {
+	// perpendicular; at: what's under the pointer if the caller has it already ({ east, north, up });
+	// skip: a placed item not to snap to (a markup whose dot is being dragged).
+	function snap( e, { from = null, at = null, skip = null } = {} ) {
 
 		const gridOn = grid && !! getPlanView?.()?.on;
 		if ( ( ! on && ! gridOn ) || e.ctrlKey || e.metaKey ) return clear();
@@ -176,7 +177,9 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		const modes = on ? OBJECT_KINDS.filter( kind => ! off.has( kind ) ) : [];
 		if ( gridOn ) modes.push( 'grid' );
 		const step = gridOn ? gridSteps( getPlanView().metresPerPixel() ).minor : null;
-		const found = nearestSnap( gather(), [ pointer.east, pointer.north ], reach, { modes, from: from ? [ from.east, from.north ] : null, grid: step } );
+		const all = gather();
+		const candidates = skip ? { points: all.points.filter( p => p.ref !== skip ), segments: all.segments.filter( s => s.ref !== skip ) } : all;
+		const found = nearestSnap( candidates, [ pointer.east, pointer.north ], reach, { modes, from: from ? [ from.east, from.north ] : null, grid: step } );
 		if ( ! found ) return clear();
 		const [ east, north ] = found.at;
 		const up = found.up ?? groundUp( east, north ) ?? pointer.up ?? 0;
@@ -227,10 +230,11 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 	}
 
-	// The marker goes when the tool that asked for it ends.
+	// The marker goes when the tool (or the drag of a dot) that asked for it ends.
 	function update() {
 
-		if ( marked && ! getSidebar?.()?.getTool()?.snaps ) clear();
+		const sidebar = getSidebar?.();
+		if ( marked && ! sidebar?.getTool()?.snaps && ! sidebar?.handles?.busy ) clear();
 
 	}
 

@@ -354,6 +354,8 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		resize: {
 			shape: 'points',
 			fixed: true,
+			// A dot dragged lands on an object snap near the pointer (snap-view.js).
+			snaps: true,
 			live: true,
 			points: params => params.points.map( ( [ e, n ] ) => [ e, n ] ),
 			withPoints: ( params, list, { moved = - 1 } = {} ) => {

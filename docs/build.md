@@ -748,6 +748,9 @@ behind, and object snaps for every point a markup or the Measure tool picks.
 - **Pinned:** a point snapped to an item's corner is pinned to the item as a click on its surface
   is, so a dimension to a container's corner follows the container. Snapping only decides where a
   new click lands: nothing already placed changes.
+- **Dragging a markup's dot** snaps too (to anything but that markup), to the centimetre as every
+  handle's point is (`resize.snaps`, `handles.js` `setSnapPoint`); the dot lets go of an item it was
+  pinned to, as a drag always has.
 - **Tests:** `npm run test:snaps` (Node: corners and middles of a turned box, reach, priority,
   crossings, perpendiculars, nearest, grid, kinds off, centres, heights), `npm run test:measure`
   (Node: the four readings and the card's lines), `npm run test:snaps-ui` (in plan view a dimension

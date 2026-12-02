@@ -292,6 +292,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// Object snaps (F3) for the drawing tools, and grid snap in plan view (F9).
 		const snaps = setUpSnapView( { camera, canvas: renderer.domElement, models, getGround, getPlanView: () => planView, getSidebar: () => sidebar, toast } );
 		updates.push( () => snaps.update() );
+		// A markup's dot dragged snaps too (not to the markup itself).
+		sidebar.handles.setSnapPoint( ( e, entry ) => snaps.snap( e, { skip: entry } ) );
 		if ( window.twin ) window.twin.snaps = snaps;
 
 		// Features plug in here. Each gets this context and sets itself up: kinds (kinds.js),
