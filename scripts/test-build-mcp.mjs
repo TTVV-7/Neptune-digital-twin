@@ -587,6 +587,30 @@ test( 'the tools lay out a site', async () => {
 	assert.ok( unlocked.items.every( i => ! ( 'locked' in i ) ) );
 	assert.equal( ( await tool( 'move_item', { project_id: project, version: unlocked.version, index: 0, east: unlocked.items[ 0 ].east } ) ).error, false );
 
+	// Drawing layers (the editor's Show panel, cad-layers.js): get_project lists them and says each
+	// item's by name; what's on a locked layer isn't moved or removed from here, as a locked item
+	// isn't; its layer unlocked, it moves.
+	const layered = ( await call( `/build/api/layouts/${ project }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	layered.items[ 0 ].layer = 'l1';
+	layered.extras = { ...layered.extras, cadLayers: { layers: [ { id: 'l1', name: 'Existing services', colour: '#34d06b', locked: true } ], current: 'l1' } };
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const withLayers = ( await tool( 'get_project', { project_id: project } ) ).value;
+	assert.deepEqual( withLayers.layers, [ { name: 'Existing services', colour: '#34d06b', locked: true, current: true } ] );
+	assert.equal( withLayers.items[ 0 ].layer, 'Existing services' );
+	assert.ok( withLayers.items.slice( 1 ).every( i => ! ( 'layer' in i ) ) );
+	const layerMove = await tool( 'move_item', { project_id: project, version: withLayers.version, index: 0, east: 50 } );
+	assert.ok( layerMove.error );
+	assert.match( layerMove.text, /^Item 0 \(.+\) is on the locked layer Existing services; unlock it in the editor's Show panel first\. Nothing was changed\./ );
+	assert.ok( ( await tool( 'remove_items', { project_id: project, version: withLayers.version, indexes: [ 0 ] } ) ).error );
+	layered.extras.cadLayers.layers[ 0 ].locked = false;
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const layerOpen = ( await tool( 'get_project', { project_id: project } ) ).value;
+	assert.equal( ( await tool( 'move_item', { project_id: project, version: layerOpen.version, index: 0, east: layerOpen.items[ 0 ].east } ) ).error, false );
+	delete layered.items[ 0 ].layer;
+	delete layered.extras.cadLayers;
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	assert.ok( ! ( 'layers' in ( await tool( 'get_project', { project_id: project } ) ).value ) );
+
 	// A section line drawn in the editor (A-A): get_project says where it runs and which way it
 	// looks, and remove_items takes it away.
 	const withSection = ( await call( `/build/api/layouts/${ project }`, { headers: { Cookie: proCookie } } ) ).json.data;
