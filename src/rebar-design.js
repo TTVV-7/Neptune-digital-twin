@@ -464,7 +464,8 @@ function wallBars( ctx, p, on ) {
 			// Beside its vertical, along the wall; the hook pointing in across the footing (the wall taken
 			// as standing in its middle), or where the footing's too narrow for that, turned along it
 			// towards the wall's middle.
-			const at = [ spot[ 0 ] + dir[ 0 ] * vd, spot[ 1 ] + dir[ 1 ] * vd ];
+			const step = first ? vd : - vd;
+			const at = [ spot[ 0 ] + dir[ 0 ] * step, spot[ 1 ] + dir[ 1 ] * step ];
 			const fits = hook <= across + footing.half - footing.cover + 1e-6;
 			const way = fits ? rightOf( dir ).map( x => x * inward ) : dir.map( x => x * ( first ? 1 : - 1 ) );
 			const toe = [ at[ 0 ] + way[ 0 ] * ( hook - vd / 2 ), at[ 1 ] + way[ 1 ] * ( hook - vd / 2 ) ];
@@ -854,7 +855,8 @@ function finish( ctx, params ) {
 	for ( const size of Object.keys( mass ) ) mass[ size ] = round( mass[ size ], 1 );
 	const total = round( Object.values( mass ).reduce( ( sum, kg ) => sum + kg, 0 ), 1 );
 	const count = bars.reduce( ( sum, bar ) => sum + bar.count, 0 );
-	const mm = x => Math.round( x * 1000 );
+	// To the tenth of a millimetre: ACI's covers are whole inches and halves.
+	const mm = x => Math.round( x * 10000 ) / 10;
 	return {
 		bars,
 		chairs: ctx.chairs.map( ( [ u, v, y0, y1 ] ) => [ round( u, 4 ), round( y0, 4 ), round( - v, 4 ), round( y1, 4 ) ] ),

@@ -419,7 +419,9 @@ test( 'the Wall tool over a footing stands on it, and follows it', async () => {
 
 	await fresh();
 	const f = await place( 'footing', { label: 'F1', points: [ [ 0, - 10 ], [ 0, 10 ] ] }, 1500, 1200 );
-	await pose( 1488, 1200, 14, 90, - 35 );
+	// Looking east, the wall's ends left of the Show and Controls panels (the Show panel has the Rebar
+	// row too).
+	await pose( 1482, 1194, 18, 90, - 38 );
 	await draw( 'Wall', [ [ 1500, 1193 ], [ 1500, 1207 ] ] );
 	await page.waitForFunction( () => window.twin.models.entries.some( e => e.kind === 'concrete-wall' ) );
 	await frames( 4 );
@@ -958,20 +960,34 @@ test( 'bars drawn where planned, inside the concrete', async () => {
 
 	// The slab's mats on their chairs, the top on high chairs.
 	assert.equal( await page.evaluate( s => window.placed[ s ].pivot.children[ 0 ].userData.rebar.chairs, s ), 72 );
-	await page.evaluate( w => window.twin.sidebar.select( window.placed[ w ] ), w );
-	await setRow( 'show', 'bars only (no forms)', 'W1' );
-	await page.evaluate( f => window.twin.models.setParams( window.placed[ f ], { stage: 'poured' } ), f );
+	// A suspended slab's mats are on its deck: its falsework shows with them.
+	assert.ok( ( await drawn( s ) ).forms && ! ( await drawn( s ) ).concrete );
+	// Pictures, nothing selected: the wall's curtain and its dowels on the poured footing, then inside
+	// its forms; the slab's mats on its deck; the column's cage, and a round one's spiral on a pad.
+	await page.evaluate( ( [ w, f ] ) => {
+
+		window.twin.models.setParams( window.placed[ w ], { stage: 'bars' } );
+		window.twin.models.setParams( window.placed[ f ], { stage: 'poured' } );
+		window.twin.sidebar.deselect();
+
+	}, [ w, f ] );
 	await frames( 3 );
 	await pose( 1501.6, 1596.3, 2.6, - 25, - 20 );
 	await sceneShot( 'footing-dowels' );
-	await setRow( 'show', 'formed, bars in', 'W1' );
-	await pose( 1497.4, 1597.2, 3.1, 35, - 24 );
+	await page.evaluate( w => window.twin.models.setParams( window.placed[ w ], { stage: 'formed' } ), w );
+	await pose( 1503.9, 1600.6, 3.4, - 120, - 40 );
 	await sceneShot( 'wall-bars' );
-	await pose( 1520, 1594.5, 4.5, 0, - 38 );
+	await pose( 1521.5, 1601.5, 4.6, - 150, - 35 );
 	await sceneShot( 'slab-mats' );
 	await page.evaluate( c => window.twin.models.setParams( window.placed[ c ], { stage: 'bars' } ), c );
 	await pose( 1541.4, 1598.6, 2.4, - 40, - 18 );
 	await sceneShot( 'column-cage' );
+	const pad = await place( 'footing', { label: 'F2', shape: 'pad', width: 1.5, length: 1.5, depth: 0.6, stage: 'poured' }, 1560, 1600 );
+	const padId = await page.evaluate( f => window.twin.models.idOf( window.placed[ f ] ), pad );
+	await place( 'column', { label: 'C2', section: 'round', width: 0.6, tieType: 'spiral', levelBy: 'footing', on: padId, stage: 'bars' }, 1560, 1600 );
+	await frames( 3 );
+	await pose( 1561.6, 1597.8, 2.2, - 35, - 22 );
+	await sceneShot( 'column-spiral' );
 	assert.deepEqual( errors, [] );
 
 } );
@@ -1074,7 +1090,7 @@ test( 'switching to ACI converts the sizes', async () => {
 	assert.match( rows.laps.value, /^#6 \d+ in; #5 \d+ in, top bars \d+ in \(ACI 318 class B at 3630 psi\)$/ );
 	assert.equal( rows.cover.value, '3 in bottom, 2 in sides and top (F-2)' );
 	// One undo step back to CSA.
-	await page.evaluate( () => window.twin.sidebar.undo() );
+	await page.evaluate( () => window.twin.sidebar.history.undo() );
 	await frames( 2 );
 	assert.deepEqual( await params( w ).then( q => [ q.code, q.vertSize ] ), [ 'csa', '20M' ] );
 	assert.deepEqual( errors, [] );

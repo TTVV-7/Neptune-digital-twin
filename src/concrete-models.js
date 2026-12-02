@@ -508,7 +508,8 @@ export function chair( parts, [ x, y0, z, y1 ], { block = false } = {} ) {
 	}
 
 	const splay = Math.min( 0.04, ( y1 - y0 ) * 0.35 );
-	for ( const [ dx, dz ] of [ [ 1, 1 ], [ 1, - 1 ], [ - 1, 1 ], [ - 1, - 1 ] ] ) rod( parts, FORM_PAINT.chair, 0.0018, new Vector3( x + dx * splay, y0, z + dz * splay ), new Vector3( x, y1, z ), 4 );
+	// Its feet standing on the deck (or the mat under it), not through it.
+	for ( const [ dx, dz ] of [ [ 1, 1 ], [ 1, - 1 ], [ - 1, 1 ], [ - 1, - 1 ] ] ) rod( parts, FORM_PAINT.chair, 0.0018, new Vector3( x + dx * splay, y0 + 0.002, z + dz * splay ), new Vector3( x, y1, z ), 4 );
 	rod( parts, FORM_PAINT.chair, 0.002, new Vector3( x - 0.03, y1 - 0.002, z ), new Vector3( x + 0.03, y1 - 0.002, z ), 4 );
 
 }

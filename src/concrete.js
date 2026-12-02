@@ -476,7 +476,8 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	function barFields() {
 
 		return [
-			{ key: 'code', label: 'bars by', options: CODES, section: 'Rebar' },
+			// One step to undo: the code and every size it converted.
+			{ key: 'code', label: 'bars by', options: CODES, undoable: true, section: 'Rebar' },
 			{ key: 'cover', label: 'cover (mm, 0 = by exposure)', min: 0, max: 150, step: 5, section: 'Rebar' },
 			{ key: 'aggregate', label: 'largest aggregate (mm)', min: 10, max: 40, step: 1, section: 'Rebar' },
 		];
@@ -766,16 +767,18 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	}
 
-	// What the stage shows: bars only, formed, poured with the forms on, or stripped; the forms only
-	// while the Formwork row is on, the bars while the Rebar row is.
+	// What the stage shows: bars only (a suspended slab's on its deck), formed, poured with the forms
+	// on, or stripped; the forms only while the Formwork row is on, the bars while the Rebar row is.
 	function show( entry ) {
 
 		const content = entry.pivot?.children[ 0 ];
 		if ( ! content ) return;
 		const { stage } = entry.params;
+		// A suspended slab's mats are tied on its deck: its falsework shows with them.
+		const onDeck = stage === 'bars' && entry.kind === SLAB && entry.params.support !== 'on-grade';
 		for ( const child of content.children ) {
 
-			if ( child.name === 'forms' ) child.visible = formsShown && ( stage === 'formed' || stage === 'poured' );
+			if ( child.name === 'forms' ) child.visible = formsShown && ( stage === 'formed' || stage === 'poured' || onDeck );
 			else if ( child.name === 'reshores' ) child.visible = formsShown && stage === 'stripped';
 			else if ( child.name === 'concrete' ) child.visible = stage === 'poured' || stage === 'stripped';
 			else if ( child.name === 'rebar' ) child.visible = barsShown && ( stage === 'bars' || stage === 'formed' );
@@ -863,7 +866,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	layers.addLayer( 'formwork', {
 		name: 'Formwork',
-		count: () => pours().filter( entry => entry.params.stage === 'formed' || entry.params.stage === 'poured' ).filter( entry => ! ( entry.kind === FOOTING && entry.params.forms === 'earth' ) ).length,
+		count: () => pours().filter( entry => entry.params.stage === 'formed' || entry.params.stage === 'poured' || ( entry.params.stage === 'bars' && entry.kind === SLAB && entry.params.support !== 'on-grade' ) ).filter( entry => ! ( entry.kind === FOOTING && entry.params.forms === 'earth' ) ).length,
 		setShown: on => {
 
 			formsShown = on;
