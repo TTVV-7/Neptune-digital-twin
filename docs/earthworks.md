@@ -294,6 +294,9 @@ measured from the site point, as markups and Claude's `view_site` give them.
   tiebacks with their free and bond lengths and no-dig reach, and the groundwater. A slider moves
   the cut through the pit, and with **3D** ticked the scene is cut away too, so a deep pit's profile
   can be seen in place. See [excavation-section.md](excavation-section.md).
+- A section along any line across the site, through several pits, trenches, manholes and items at
+  once and at any angle, is a **Section** line (A-A): see "Sections anywhere" in
+  [build.md](build.md#sections-anywhere).
 - The section card has the full quantities: the design's volume from flat ground at the rim (*cut
   (bank)* is measured from the map's ground, so it differs on slopes), walls, sheets or piles,
   walers, struts, rakers, tiebacks.

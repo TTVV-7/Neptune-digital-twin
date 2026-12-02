@@ -587,6 +587,19 @@ test( 'the tools lay out a site', async () => {
 	assert.ok( unlocked.items.every( i => ! ( 'locked' in i ) ) );
 	assert.equal( ( await tool( 'move_item', { project_id: project, version: unlocked.version, index: 0, east: unlocked.items[ 0 ].east } ) ).error, false );
 
+	// A section line drawn in the editor (A-A): get_project says where it runs and which way it
+	// looks, and remove_items takes it away.
+	const withSection = ( await call( `/build/api/layouts/${ project }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	withSection.items.push( { name: 'Section A-A', kind: 'section', params: { points: [ [ - 20, 0 ], [ 20, 0 ] ], label: 'A' }, east: 10, north: 5, up: null, heading: 0, scale: 1 } );
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: withSection }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const sectioned = ( await tool( 'get_project', { project_id: project } ) ).value;
+	const section = sectioned.items.find( i => i.item === 'section' );
+	assert.equal( section.section, 'Section A-A from (-10, 5) to (30, 5), looking north' );
+	assert.equal( section.length, 40 );
+	assert.deepEqual( section.points, [ { east: - 10, north: 5 }, { east: 30, north: 5 } ] );
+	assert.match( ( await tool( 'remove_items', { project_id: project, version: sectioned.version, indexes: [ section.index ] } ) ).text, /Section A-A/ );
+	assert.ok( ! ( await tool( 'get_project', { project_id: project } ) ).value.items.some( i => i.item === 'section' ) );
+
 	// A barrier loop round a 10 m square: end to end all the way, across the corners rather than
 	// short of them or sticking out past them, with what's over left where the loop closes.
 	const loop = await tool( 'place_row', { project_id: project, item: 'jersey-barrier', points: [ [ 100, 0 ], [ 110, 0 ], [ 110, 10 ], [ 100, 10 ], [ 100, 0 ] ] } );

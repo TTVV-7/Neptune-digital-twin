@@ -14,6 +14,7 @@ import { SOILS, ratio, slopeOf } from '../../src/excavation-design.js';
 import { RAIL_POSTS, TYPES, isShoredPit, manholeLevels, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
 import { manholeShoring } from '../../src/manhole-shoring.js';
 import { COLOURS as MARKUP_COLOUR_VALUES, DEFAULT_COLOUR as DEFAULT_MARKUP_COLOUR, MAX_OFFSET as MAX_MARKUP_OFFSET, MAX_TEXT as MAX_MARKUP_TEXT, TYPES as MARKUP_TYPES, formatLength, measure as markupMeasure, pointCount } from '../../src/markup-design.js';
+import { SECTION, lineOfSection, looksText, normalizeSection, sectionName } from '../../src/site-section.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
@@ -200,7 +201,7 @@ const TOOLS = [
 		inputSchema: { type: 'object', properties: { ...project }, required: [ 'project_id' ] }, annotations: { readOnlyHint: true }, run: getProject,
 	},
 	{
-		name: 'view_site', title: 'Look at the site', description: `A top-down satellite picture of the project's site (Google's imagery), north up, ${ VIEW_PIXELS } px square: a grid every few metres labelled in metres east (along the top, E+20) and north (down the left, N+20) of the site point (a red cross), and everything placed drawn on as its footprint, numbered with its get_project index (equipment yellow, with a tick to its front; flatten areas cyan; laydown areas their own colour; stockpiles orange; trenches an orange line along their path; manholes grey; markups their colour). Look before laying out, to see roads, buildings, trees, parking and open ground and to read positions for place_items off the grid, and again after, to check. The imagery can be a few years old. Each look is one of the plan's map views this month. A blank site (no map) is its plain ground with the grid instead, and isn't a map view.`,
+		name: 'view_site', title: 'Look at the site', description: `A top-down satellite picture of the project's site (Google's imagery), north up, ${ VIEW_PIXELS } px square: a grid every few metres labelled in metres east (along the top, E+20) and north (down the left, N+20) of the site point (a red cross), and everything placed drawn on as its footprint, numbered with its get_project index (equipment yellow, with a tick to its front; flatten areas cyan; laydown areas their own colour; stockpiles orange; trenches an orange line along their path; manholes grey; markups their colour; section lines red and dashed, A-A). Look before laying out, to see roads, buildings, trees, parking and open ground and to read positions for place_items off the grid, and again after, to check. The imagery can be a few years old. Each look is one of the plan's map views this month. A blank site (no map) is its plain ground with the grid instead, and isn't a map view.`,
 		inputSchema: { type: 'object', properties: { ...project, size: { type: 'number', minimum: 20, maximum: 2000, default: 150, description: 'Metres across (and up and down): 150 for a building lot, 400 or more for the streets round it' }, east: { type: 'number', description: 'The middle, metres east of the site point (default 0)' }, north: { type: 'number', description: 'The middle, metres north of the site point (default 0)' } }, required: [ 'project_id' ] },
 		annotations: { readOnlyHint: true }, run: viewSite,
 	},
@@ -508,6 +509,16 @@ function describe( item, index ) {
 		if ( item.params.ends === 'arrows' ) out.ends = 'arrows';
 
 	}
+	// A section line (A-A): where it runs and which way it looks, as the editor's P panel says it.
+	if ( item.kind === SECTION ) {
+
+		const line = lineOfSection( item );
+		const p = q => `(${ round( q[ 0 ] ) }, ${ round( q[ 1 ] ) })`;
+		const name = sectionName( normalizeSection( item.params ) );
+		Object.assign( out, { name, section: `${ name } from ${ p( line.a ) } to ${ p( line.b ) }, looking ${ looksText( line ) }`, length: round( line.length ), points: [ line.a, line.b ].map( q => ( { east: round( q[ 0 ] ), north: round( q[ 1 ] ) } ) ) } );
+
+	}
+
 	if ( known?.dimensions ) out.size = known.dimensions;
 	const by = placedBy( item.kind, item.params );
 	if ( by ) out.placed = by;
@@ -530,7 +541,7 @@ async function getProject( { env, account, url }, args ) {
 
 // What's placed is drawn in these (r, g, b); laydown areas and markups in their own colours.
 const COLOURS = {
-	equipment: [ 255, 225, 77 ], flatten: [ 56, 217, 255 ], laydown: [ 255, 214, 10 ], stockpile: [ 255, 154, 60 ], trench: [ 217, 130, 43 ], manhole: [ 200, 200, 196 ],
+	equipment: [ 255, 225, 77 ], flatten: [ 56, 217, 255 ], laydown: [ 255, 214, 10 ], stockpile: [ 255, 154, 60 ], trench: [ 217, 130, 43 ], manhole: [ 200, 200, 196 ], section: [ 255, 107, 90 ],
 	red: [ 255, 59, 48 ], amber: [ 255, 176, 0 ], blue: [ 58, 134, 255 ], green: [ 52, 199, 89 ], white: [ 255, 255, 255 ],
 };
 // src/terrain.js's materials' angles of repose (degrees), for a cone pile's footprint.
@@ -586,6 +597,15 @@ function shapeOf( item, index ) {
 
 	}
 
+	// A section line: dashed, red, labelled A-A.
+	if ( item.kind === SECTION ) {
+
+		const line = lineOfSection( item );
+		const letter = normalizeSection( item.params ).label;
+		return { type: 'line', points: [ line.a, line.b ], dashed: true, colour: COLOURS.section, label: `${ index } ${ letter }-${ letter }` };
+
+	}
+
 	// A tower crane stands by its mast (placedBy): its jib out in front, its counter-jib behind.
 	if ( item.kind === 'tower-crane' ) {
 
@@ -626,7 +646,7 @@ async function viewSite( context, args ) {
 	const words = [
 		`${ row.site }, from above (Google's satellite imagery), north up: ${ m( size ) } m across in ${ view.width } × ${ view.height } px, ${ m( view.metresPerPixel ) } m a pixel. It runs from ${ m( view.east[ 0 ] ) } to ${ m( view.east[ 1 ] ) } m east and ${ m( view.north[ 0 ] ) } to ${ m( view.north[ 1 ] ) } m north of the site point (the red cross, 0, 0).`,
 		`Grid lines every ${ view.step } m, labelled along the top in metres east (E+${ view.step }) and down the left in metres north (N+${ view.step }) of the site point: read positions for place_items off them. Left (west) is negative east, down (south) is negative north.`,
-		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour.`,
+		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A).`,
 		'The imagery can be a few years old, and trees, shadows and bridges hide the ground: what\'s on site now may differ.',
 		counted,
 		`Imagery: Google, ${ view.copyright }.`,
@@ -646,7 +666,7 @@ async function viewBlankSite( row, args ) {
 	const words = [
 		`${ row.name }, a blank site (no map: plain ground, ${ describeSlope( row.blank ).toLowerCase() }), from above, north up: ${ m( size ) } m across in ${ view.width } × ${ view.height } px, ${ m( view.metresPerPixel ) } m a pixel. It runs from ${ m( view.east[ 0 ] ) } to ${ m( view.east[ 1 ] ) } m east and ${ m( view.north[ 0 ] ) } to ${ m( view.north[ 1 ] ) } m north of the site point (the red cross, 0, 0).`,
 		`Grid lines every ${ view.step } m (fainter ones between), labelled along the top in metres east (E+${ view.step }) and down the left in metres north (N+${ view.step }) of the site point. Left (west) is negative east, down (south) is negative north. There's nothing on the ground but what's placed: lay it out wherever suits.`,
-		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour.`,
+		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A).`,
 		'A blank site has no map, so this look isn\'t one of the plan\'s map views.',
 	].join( '\n' );
 	return { content: [ { type: 'text', text: words }, { type: 'image', data: base64( view.bytes ), mimeType: view.mimeType } ] };

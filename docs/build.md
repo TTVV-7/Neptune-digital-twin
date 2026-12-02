@@ -760,6 +760,67 @@ behind, and object snaps for every point a markup or the Measure tool picks.
   an area by four corners, an offset from a pit's side to a container's corner; Copy; Keep and one
   Ctrl+Z; Esc keeps nothing; in 3D; a layout from before saves the same).
 
+## Sections anywhere
+
+A section line (A-A) drawn anywhere across the site, and a 2D section drawing, to scale, of
+everything it cuts: as a site engineer cuts a section through a drawing in AutoCAD.
+
+- **Drawing one:** the **Section** tool (with the markup tools at the top of the library;
+  `src/section-lines.js`): click **A**, click **B** (both snap as a markup's points do: F3, Ctrl to
+  ignore), then click the side it looks toward. A `section` item is placed: a chain line (long dash,
+  short dash, ISO 128's) heavier for its first and last eighth (AutoCAD's cutting-plane ends), an
+  arm and arrow at each end pointing the way it looks, and its letter in a ring by each arrow, so it
+  reads A-A. Each new one takes the next free letter: A to Z, then AA, AB... (`nextLetter`). It's
+  shown in build mode only, and listed in the Show panel as **Sections**.
+- **Like any item:** saved with the layout, moved, copied (a copy is the next letter), deleted,
+  undone and locked; selected, a dot at each end drags it (snapping, to the millimetre). Its P panel
+  has its **letter**, which way it **looks** (left or right of A → B), the **depth below** the
+  deepest thing it cuts the drawing goes (2 m), its line (length, ends, compass point it looks to),
+  what it **cuts**, and **Open section** (or double-click it).
+- **The drawing** (`src/site-section-card.js`, from `src/site-section.js`): a card beside the
+  library with the section drawn on paper in millimetres, at **H** 1:50, 1:100, 1:200, 1:500 or
+  1:1000 (first the largest that keeps it within 380 mm, about an A3 sheet's drawing area) and a
+  vertical exaggeration **V** of 1, 2, 5 or 10 (the title says "1:200, V 1:100 (2:1)"). At **100 %**
+  a millimetre on paper is a millimetre on the screen; **+**, **−** and **Fit** zoom, it pans by
+  dragging, and Ctrl and the wheel zoom. The scale and exaggeration are remembered in this browser
+  (`localStorage` `twin.siteSection`). Chainage runs from A (0+000) on the left to B. It's drawn
+  again as anything it cuts changes. What's drawn:
+
+  | What | How | From |
+  | --- | --- | --- |
+  | Ground before | thin dashed line | the map's ground (`terrain.groundAt`, else `models.originalHeight`) |
+  | Ground after | solid line; dug hatched between, piled stippled | the earthworks surface (`terrain.heightAt`) |
+  | Pits | square to the pit (within 0.5° of its u or v), the pit's own section (`sectionDrawing`) moved along; at any other angle cut on the slant (`obliqueCut`): the design surface exactly, walls as thick as they are over the cosine off square, struts, rakers, braces and tendons as sections (circles, ellipses on the slant) where they cross it, members within 0.5 m of it seen whole, king posts, walers, the tiebacks' bond and free length, the no-dig zone | `excavation-section-drawing.js` |
+  | Trenches | where the line crosses the path: the cut (floor width and side slopes), the bedding, the pipe a circle at its invert (an ellipse its width over the sine of the angle, at most 5:1, said so when nearly along), a duct bank a box, the shoring's panels; "12 in PVC SDR 35, IE 12.45" | `trench-design.js` |
+  | Manholes | the structure from base to rim, its inside hollow, rim and invert | `manhole-design.js` |
+  | Items | their box from base to top where the line crosses it, named | the item's footprint |
+  | Stockpiles | in the ground after, named in what it cuts | `terrain.pileAt` |
+  | Datums | a level every metre (0.5 m at 1:50, wider where they'd crowd) in the left margin with a faint line across, EL 0.00 (the site point) dash-dot, chainage ticks along the bottom (the first of 1, 2, 5, 10, 20... m giving at most ten) | |
+
+  Under it: **SECTION A-A** and its scales, and a list of what it cuts in order along it, with
+  their chainages. **Export SVG** saves the drawing black on white, to scale in millimetres
+  (`section-A-A.svg`), for a drawing set. Numbers that aren't from a source are tool defaults: the
+  0.5° square, 2 m below, the 5:1 stretch, the 0.25 m ground step (the length / 800 when longer).
+- **Saved:** a section's config is `{ kind: 'section', name: 'Section A-A', east, north, up, heading,
+  params: { points: [ [ e, n ], [ e, n ] ], label, looks, below } }`, its points from its origin
+  as a markup's; `looks` and `below` only when they aren't 1 and 2 (`saveSection`), so old layouts
+  (which have none) save byte for byte.
+- **Claude:** `get_project` lists each one ("Section A-A from (-10, 5) to (30, 5), looking north",
+  its length and its two points), `view_site` draws it as a red dashed line labelled A-A, and
+  `remove_items` takes it away. There's no tool to add one yet.
+- **A planning aid:** the card says so; walls, supports, anchors and pipes are an engineer's to
+  design.
+- **Tests:** `npm run test:site-section` (Node: a pit cut along u is its own section across, at 45°
+  its walls' bands are over cos 45° wide, struts crossed are circles at their levels, a line behind
+  a tied-back wall crosses the tendons and the bond; a line square across a pit equals the pit's
+  section moved along, and turned end for end run back; a stockpile's fill; a trench's pipe as a
+  circle, an ellipse twice as wide at 30°, 5:1 stretched nearly along; a manhole; a container;
+  datums; nothing crossed) and `npm run test:site-section-ui` (the owner's 20 × 30 × 8.5 m pit, a
+  trench with a 12 in PVC, a manhole and a container: a section across all four is A, snapped to
+  the pit's side; Open section lists them in order, draws the tiebacks, labels the pipe; 1:200 and
+  V 2:1 give the viewBox they should; B dragged and Ctrl+Z; a second is B, deleted and undone;
+  saved and back after a reload; a layout from before saves the same).
+
 ## How it's put together
 
 - **Pages:** `npm run build:drive` builds the dashboard into `dist-drive/build/` and the app a
