@@ -15,7 +15,7 @@ import { RAIL_POSTS, TYPES, isShoredPit, manholeLevels, manholePit, nextLabel, n
 import { manholeShoring } from '../../src/manhole-shoring.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
 import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, WALL, WALL_FORMS, columnLength, concreteOrder, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline } from '../../src/concrete-design.js';
-import { EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concrete-sizes.js';
+import { DEFLECTION, EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concrete-sizes.js';
 import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { columnForms, footingForms, wallForms } from '../../src/formwork-design.js';
 import { slabFalsework } from '../../src/falsework-design.js';
@@ -81,11 +81,11 @@ const POUR_ELEMENTS = Object.keys( POUR_KINDS );
 const POUR_SHARED = [ 'label', 'fc', 'exposure', 'code', 'bars' ];
 const POUR_PLACED = [ 'rate', 'temp', 'cement', 'placement' ];
 const POUR_TAKES = {
-	'strip-footing': [ 'points', 'loop', 'width', 'depth', 'bottom', 'forms', ...POUR_PLACED ],
-	'pad-footing': [ 'east', 'north', 'heading', 'width', 'length', 'depth', 'bottom', 'forms', ...POUR_PLACED ],
-	wall: [ 'points', 'loop', 'thickness', 'height', 'bottom', 'on', 'forms', 'tie', 'stud', 'waler', ...POUR_PLACED ],
+	'strip-footing': [ 'points', 'loop', 'width', 'depth', 'bottom', 'forms', 'surface', ...POUR_PLACED ],
+	'pad-footing': [ 'east', 'north', 'heading', 'width', 'length', 'depth', 'bottom', 'forms', 'surface', ...POUR_PLACED ],
+	wall: [ 'points', 'loop', 'thickness', 'height', 'bottom', 'on', 'forms', 'tie', 'stud', 'waler', 'surface', ...POUR_PLACED ],
 	slab: [ 'points', 'thickness', 'soffit', 'soffit_height', 'support', 'beams', 'reshores', 'buggies' ],
-	column: [ 'east', 'north', 'heading', 'section', 'width', 'length', 'diameter', 'height', 'bottom', 'on', 'forms', ...POUR_PLACED ],
+	column: [ 'east', 'north', 'heading', 'section', 'width', 'length', 'diameter', 'height', 'bottom', 'on', 'forms', 'surface', ...POUR_PLACED ],
 };
 // The forms each element takes, as add_concrete names them.
 const POUR_FORMS = { 'strip-footing': Object.values( FOOTING_FORMS ), 'pad-footing': Object.values( FOOTING_FORMS ), wall: Object.values( WALL_FORMS ), column: [ ...Object.values( COLUMN_FORMS( 'square' ) ), ...Object.values( COLUMN_FORMS( 'round' ) ) ] };
@@ -300,6 +300,7 @@ const TOOLS = [
 			tie: { type: 'string', enum: Object.values( TIE_OPTIONS ), default: 'snap' },
 			stud: { type: 'string', enum: [ '2x4', '2x6' ], default: '2x4' },
 			waler: { type: 'string', enum: [ '2x4', '2x6' ], default: '2x4', description: 'doubled' },
+			surface: { type: 'string', enum: Object.keys( DEFLECTION ), description: 'the surface job-built forms leave, its class setting how far they may deflect: A-B (exposed, L/360; a wall\'s and column\'s) or C (buried or covered, L/270; a footing\'s)' },
 			support: { type: 'string', enum: Object.values( SLAB_SUPPORTS ), default: 'post-shores' },
 			beams: { type: 'string', enum: [ 'aluminium', 'timber' ], default: 'aluminium' },
 			reshores: { type: 'number', minimum: 0, maximum: 3, default: 0 },
@@ -1581,6 +1582,13 @@ async function addConcrete( context, args ) {
 
 		if ( ! Object.values( TIE_OPTIONS ).includes( args.tie ) ) throw new ToolError( `tie must be one of ${ Object.values( TIE_OPTIONS ).join( ', ' ) }` );
 		raw.tie = args.tie;
+
+	}
+
+	if ( given( args.surface ) ) {
+
+		if ( ! Object.hasOwn( DEFLECTION, args.surface ) ) throw new ToolError( `surface must be one of ${ Object.keys( DEFLECTION ).join( ', ' ) }` );
+		raw.surface = args.surface;
 
 	}
 

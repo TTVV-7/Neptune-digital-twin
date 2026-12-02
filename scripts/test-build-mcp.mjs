@@ -871,6 +871,8 @@ test( 'add_concrete: footings, walls, slabs and columns with their forms and bar
 		[ { element: 'slab', points: [ { east: 0, north: 0 }, { east: 5, north: 5 }, { east: 5, north: 0 }, { east: 0, north: 5 } ] }, /its edges cross/ ],
 		[ { element: 'pad-footing', east: 0, north: 0, bars: { vertical: { size: '15M' } } }, /bars\.vertical doesn't go with a pad-footing: its bars take size, spacing, top_spacing/ ],
 		[ { element: 'beam', east: 0, north: 0 }, /element must be one of strip-footing, pad-footing, wall, slab, column/ ],
+		[ { element: 'wall', points: [ { east: 0, north: 0 }, { east: 5, north: 0 } ], surface: 'D' }, /surface must be one of A-B, C/ ],
+		[ { element: 'slab', points: [ { east: 0, north: 0 }, { east: 5, north: 0 }, { east: 5, north: 5 } ], surface: 'C' }, /surface doesn't go with a slab/ ],
 	] ) {
 
 		const refused = await tool( 'add_concrete', { project_id: pours, ...args } );
@@ -883,6 +885,9 @@ test( 'add_concrete: footings, walls, slabs and columns with their forms and bar
 	const panels = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: - 5, north: 40 }, { east: 5, north: 40 } ], height: 3.6, forms: 'hand-set', rate: 2 } );
 	assert.equal( panels.error, false, panels.text );
 	assert.match( panels.text, /Checks: 63\.7 kPa at 2\.0 m\/h is over the panels' 50 kPa: pour no faster than 1\.5 m\/h/ );
+	// A buried wall's class C surface saved with it.
+	assert.equal( ( await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: - 5, north: 45 }, { east: 5, north: 45 } ], surface: 'C' } ) ).error, false );
+	assert.equal( ( await saved() ).params.surface, 'C' );
 	// A pad, a column on it by ACI, with # bars.
 	assert.equal( ( await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 30, north: 20, width: 1.8, length: 1.8, depth: 0.6, bars: { size: '20M', spacing: 0.25 } } ) ).error, false );
 	( { version, items: list } = await items() );

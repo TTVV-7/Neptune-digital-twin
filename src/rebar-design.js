@@ -48,6 +48,11 @@ const HOOP_OVERLAP = 0.15;
 // and its extra turns at each end, 1.5.
 export const SPIRAL = { least: { csa: 0.025, aci: INCH }, most: { csa: 0.075, aci: 3 * INCH }, ends: 1.5 };
 
+// A bar is a top bar, its laps and development × 1.3 (k1 [A23.3] 12.2.4, ψt [ACI318] 25.4.2.5),
+// where more than 300 mm (12 in) of fresh concrete is cast in the member below it: `below`, m.
+const TOP_BAR = 0.3;
+const isTopBar = below => below > TOP_BAR + 1e-9;
+
 // Each code's sizes, smallest first.
 const BAR_SIZES = { csa: Object.fromEntries( Object.values( BAR_OPTIONS( 'csa' ) ).map( size => [ size, true ] ) ), aci: Object.fromEntries( Object.values( BAR_OPTIONS( 'aci' ) ).map( size => [ size, true ] ) ) };
 
@@ -284,7 +289,10 @@ function stripBars( ctx, p ) {
 
 	} );
 	const yTop = p.depth - cover - db( p.longSize ) / 2;
-	lines( p.topCount, p.longSize ).forEach( ( o, k ) => barsAlong( ctx, offsetPath( p.points, o ), loop, { size: p.longSize, y: yTop, end: cover, lap, where: 'top, along', flip: k % 2 === 1, lift: - db( p.longSize ) } ) );
+	// Top bars lap longer only with more than 300 mm of fresh concrete cast under them.
+	const topLap = ctx.lap( p.longSize, isTopBar( p.depth - cover - db( p.longSize ) ) );
+	if ( p.topCount && topLap > lap + 1e-9 ) ctx.topLaps[ p.longSize ] = topLap;
+	lines( p.topCount, p.longSize ).forEach( ( o, k ) => barsAlong( ctx, offsetPath( p.points, o ), loop, { size: p.longSize, y: yTop, end: cover, lap: topLap, where: 'top, along', flip: k % 2 === 1, lift: - db( p.longSize ) } ) );
 
 }
 
@@ -380,6 +388,8 @@ function wallBars( ctx, p, on ) {
 		: [ { v: 0, h: vd / 2 + hd / 2, name: 'middle' } ];
 	const top = p.height - side;
 	const vLap = ctx.lap( p.vertSize );
+	// Every horizontal laps as a top bar: true over the bottom 300 mm's, conservative under it, and
+	// the one lap length a crew works to up the wall.
 	const hLap = ctx.lap( p.horizSize, true );
 	if ( p.vertAt > 0 ) ctx.laps[ p.vertSize ] = vLap;
 	if ( p.horizAt > 0 ) {
@@ -521,7 +531,8 @@ function slabBars( ctx, p ) {
 		const ring = insetRing( p.points, sides + d / 2 );
 		const box = polygonBounds( ring );
 		const [ lo, hi ] = axis === 0 ? [ box.minY, box.maxY ] : [ box.minX, box.maxX ];
-		const lap = ctx.lap( size, where.startsWith( 'top' ) );
+		// A top-mat bar laps longer only with more than 300 mm of fresh concrete cast under it.
+		const lap = ctx.lap( size, where.startsWith( 'top' ) && isTopBar( p.thickness - top - db( size ) ) );
 		spread( lo + 1e-7, hi - 1e-7, at ).forEach( ( c, k ) => {
 
 			for ( const [ a0, b0 ] of clipLine( ring, axis, c ) ) {
@@ -557,7 +568,7 @@ function slabBars( ctx, p ) {
 
 		layer( p.topSize, p.topAt, 0, p.thickness - top - td / 2, 'top mat, along u', - td );
 		layer( p.topSize, p.topAt, 1, p.thickness - top - 1.5 * td, 'top mat, along v', - td );
-		ctx.topLaps[ p.topSize ] = ctx.lap( p.topSize, true );
+		if ( isTopBar( p.thickness - top - td ) ) ctx.topLaps[ p.topSize ] = ctx.lap( p.topSize, true );
 		ctx.laps[ p.topSize ] = ctx.laps[ p.topSize ] ?? ctx.lap( p.topSize );
 		// High chairs from the bottom mat (or the deck) up to the top mat.
 		const under = p.botAt > 0 ? ( mid ? p.thickness / 2 : bottom ) + 2 * bd : bottom;
@@ -765,7 +776,8 @@ function columnBars( ctx, p, on ) {
 
 	}
 
-	const hook90 = hookLeg( p.tieSize, 90 );
+	// A crosstie's 90° end is a tie hook: 6 db on 10M to 15M (#3 to #5).
+	const hook90 = hookLeg( p.tieSize, 90, { tie: true } );
 	for ( const y of rows ) {
 
 		for ( const axis of [ 0, 1 ] ) {
@@ -1011,8 +1023,11 @@ export function rebarFlags( kind, params, shape, plan, { on = null } = {} ) {
 		}
 
 		// Ties: their size, spacing, or a spiral's pitch.
-		const needs = code === 'aci' ? ( db( params.barSize ) > 0.0355 ? '#4' : '#3' ) : ( db( params.barSize ) > 0.0355 ? '15M' : '10M' );
-		if ( db( params.tieSize ) < Math.max( db( needs ), 0.3 * db( params.barSize ) ) - 1e-6 ) add( 'tie-size', 'warn', `${ params.tieSize } ties round ${ params.barSize } bars: ${ needs } at least.`, src.ties );
+		// ACI: #3 round #10 and smaller, #4 round #11 and larger [ACI318] 25.7.2.2; CSA: at least 30 %
+		// of the largest vertical's diameter [A23.3] 7.6.5.1, so 10M round up to 35M, 15M round 45M,
+		// 20M round 55M.
+		const needs = code === 'aci' ? ( db( params.barSize ) > 0.0355 ? '#4' : '#3' ) : Object.keys( BAR_SIZES.csa ).find( size => db( size ) >= 0.3 * db( params.barSize ) - 1e-9 );
+		if ( db( params.tieSize ) < db( needs ) - 1e-6 ) add( 'tie-size', 'warn', `${ params.tieSize } ties round ${ params.barSize } bars: ${ needs } at least.`, src.ties );
 		if ( round && params.tieType === 'spiral' ) {
 
 			const clear = spiralPitch( params ) - db( params.tieSize );
@@ -1109,12 +1124,33 @@ export function barTotals( rows ) {
 }
 
 // Every pour's rows together, with their totals by size: [ { label, plan } ] -> { rows, totals }.
+// Pours sharing a label (two unlabelled walls both W, or a label typed twice) get a letter each in
+// turn, W1a and W1b, so no two marks in the list are the same.
 export function projectBarList( pours ) {
 
-	const rows = pours.flatMap( ( { label, plan } ) => barList( plan, label ) );
+	const counts = {};
+	for ( const { label, plan } of pours ) {
+
+		const name = label || plan.bars[ 0 ]?.mark.replace( /-\d+$/, '' ) || '';
+		counts[ name ] = ( counts[ name ] ?? 0 ) + 1;
+
+	}
+
+	const seen = {};
+	const rows = pours.flatMap( ( { label, plan } ) => {
+
+		const name = label || plan.bars[ 0 ]?.mark.replace( /-\d+$/, '' ) || '';
+		if ( counts[ name ] < 2 ) return barList( plan, label );
+		const k = seen[ name ] = ( seen[ name ] ?? 0 ) + 1;
+		return barList( plan, `${ name }${ letters( k - 1 ) }` );
+
+	} );
 	return { rows, totals: barTotals( rows ) };
 
 }
+
+// 0 -> a, 25 -> z, 26 -> aa.
+const letters = i => i < 26 ? String.fromCharCode( 97 + i ) : letters( Math.floor( i / 26 ) - 1 ) + letters( i % 26 );
 
 // A length in feet and inches to the inch: 9.85 -> 32'-4".
 export function feetInches( m ) {
@@ -1133,8 +1169,10 @@ export function lengthText( m, code = 'csa' ) {
 
 }
 
-// The list as CSV, a header row first: Mark, Size, Count, Length (m), Length (ft-in), Shape, Code, the
-// legs A to D (m; a spiral's pitch and turns in Where), Mass (kg), Where. Then the totals by size.
+// The list as CSV, a header row first: Mark, Size, Count, Length (m), Length (ft-in), Shape, Code
+// (only where a row has one: SHAPE_CODES are blank until they're checked, and an empty column would
+// read as an oversight), the legs A to D (m; a spiral's pitch and turns in Where), Mass (kg), Where.
+// Then the totals by size.
 export function barListCsv( rows ) {
 
 	const cell = value => {
@@ -1143,18 +1181,20 @@ export function barListCsv( rows ) {
 		return /[",\n]/.test( text ) ? `"${ text.replace( /"/g, '""' ) }"` : text;
 
 	};
-	const lines = [ [ 'Mark', 'Size', 'Count', 'Length (m)', 'Length (ft-in)', 'Shape', 'Code', 'A', 'B', 'C', 'D', 'Mass (kg)', 'Where' ] ];
+	const coded = rows.some( row => row.code );
+	const code = value => coded ? [ value ] : [];
+	const lines = [ [ 'Mark', 'Size', 'Count', 'Length (m)', 'Length (ft-in)', 'Shape', ...code( 'Code' ), 'A', 'B', 'C', 'D', 'Mass (kg)', 'Where' ] ];
 	for ( const row of rows ) {
 
 		const legs = [ 'A', 'B', 'C', 'D' ].map( k => row.legs[ k ] === undefined ? '' : row.legs[ k ].toFixed( 3 ) );
 		const where = row.shape === 'spiral' ? `${ row.where } (${ row.legs.turns } turns)` : row.where;
-		lines.push( [ row.mark, row.size, row.count, row.length.toFixed( 3 ), feetInches( row.length ), row.shape, row.code, ...legs, row.mass.toFixed( 1 ), where ] );
+		lines.push( [ row.mark, row.size, row.count, row.length.toFixed( 3 ), feetInches( row.length ), row.shape, ...code( row.code ), ...legs, row.mass.toFixed( 1 ), where ] );
 
 	}
 
 	const totals = barTotals( rows );
-	for ( const [ size, t ] of Object.entries( totals.bySize ) ) lines.push( [ 'Total', size, t.count, t.metres.toFixed( 2 ), '', '', '', '', '', '', '', t.kg.toFixed( 1 ), '' ] );
-	lines.push( [ 'Total', 'all', '', '', '', '', '', '', '', '', '', totals.kg.toFixed( 1 ), `${ totals.lb } lb` ] );
+	for ( const [ size, t ] of Object.entries( totals.bySize ) ) lines.push( [ 'Total', size, t.count, t.metres.toFixed( 2 ), '', '', ...code( '' ), '', '', '', '', t.kg.toFixed( 1 ), '' ] );
+	lines.push( [ 'Total', 'all', '', '', '', '', ...code( '' ), '', '', '', '', totals.kg.toFixed( 1 ), `${ totals.lb } lb` ] );
 	return lines.map( line => line.map( cell ).join( ',' ) ).join( '\n' ) + '\n';
 
 }

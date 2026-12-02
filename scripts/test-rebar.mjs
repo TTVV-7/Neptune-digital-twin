@@ -235,6 +235,16 @@ test( 'a slab: mats clipped to the outline', () => {
 	const top = barsIn( D.SLAB, { points: square, topAt: 0.3 } ).plan;
 	assert.equal( counted( where( top, 'top mat' ) ), 70 );
 	assert.equal( top.chairs.length, 200 );
+	// Top bars lap longer (× 1.3) only over more than 300 mm of fresh concrete (A23.3 12.2.4, ACI 318
+	// 25.4.2.5): not in a 200 mm slab, whose top mat laps as the bottom's; in a 500 mm one it does.
+	assert.deepEqual( top.topLaps, {} );
+	assert.ok( near( top.laps[ '15M' ], R.lapLength( '15M', { code: 'csa', fc: 30 } ), 1e-6 ) );
+	const thick = barsIn( D.SLAB, { points: square, thickness: 0.5, topAt: 0.3 } ).plan;
+	assert.ok( near( thick.topLaps[ '15M' ], R.lapLength( '15M', { code: 'csa', fc: 30, top: true } ), 1e-6 ) );
+	// A strip footing's top bars likewise: 300 mm deep, no; 600 mm, 0.6 − 0.075 − 0.016 over 0.3, yes.
+	const strip = ( depth ) => barsIn( D.FOOTING, { points: [ [ 0, 0 ], [ 0, 5 ] ], depth, topCount: 2 } ).plan;
+	assert.deepEqual( strip( 0.3 ).topLaps, {} );
+	assert.ok( near( strip( 0.6 ).topLaps[ '15M' ], R.lapLength( '15M', { code: 'csa', fc: 25, top: true } ), 1e-6 ) );
 	// Longer than stock: lapped (20 m: 12 + 8.56 m, 0.6 lap).
 	const long = barsIn( D.SLAB, { points: [ [ 0, 0 ], [ 20, 0 ], [ 20, 4 ], [ 0, 4 ] ] } ).plan;
 	assert.ok( where( long, 'bottom mat, along u' ).some( bar => bar.length === 12 ) );
@@ -390,8 +400,10 @@ test( 'the bar list: a column\'s verticals, ties and crossties, largest first', 
 	// its length: 4 × 0.54 + 2 × 0.075 = 2.31 m.
 	assert.deepEqual( rows[ 1 ].legs, { A: 0.54, B: 0.54 } );
 	assert.equal( rows[ 1 ].length, 2.31 );
-	// A crosstie: across, a 135° hook (75 mm) and a 90° (12 × 11.3 = 135.6 mm): 0.54 + 0.075 + 0.1356.
-	assert.ok( near( rows[ 2 ].length, 0.751, 0.0005 ) );
+	// A crosstie: across, a 135° hook (75 mm) and a 90° tie hook (6 × 11.3 = 67.8, at least 75 mm):
+	// 0.54 + 0.075 + 0.075.
+	assert.ok( near( rows[ 2 ].length, 0.69, 0.0005 ) );
+	assert.equal( rows[ 2 ].legs.C, 0.075 );
 	// Sorted by size, largest first, whatever order they're marked in.
 	const mixed = B.barList( { code: 'csa', bars: [ { mark: 'X-1', size: '10M', shape: 'straight', legs: { A: 1 }, length: 1, count: 1, where: 'a' }, { mark: 'X-2', size: '20M', shape: 'straight', legs: { A: 1 }, length: 1, count: 1, where: 'b' } ] } );
 	assert.deepEqual( mixed.map( row => row.mark ), [ 'X-2', 'X-1' ] );
@@ -407,11 +419,16 @@ test( 'the bar list as CSV, and lengths in feet and inches', () => {
 	assert.equal( B.lengthText( 9.85, 'aci' ), '32\'-4" (9.85 m)' );
 	const { plan } = barsIn( D.WALL, { label: 'W1', points: [ [ 0, 0 ], [ 10, 0 ] ] } );
 	const csv = B.barListCsv( B.barList( plan ) ).split( '\n' );
-	assert.equal( csv[ 0 ], 'Mark,Size,Count,Length (m),Length (ft-in),Shape,Code,A,B,C,D,Mass (kg),Where' );
+	// No Code column while every shape code is blank.
+	assert.equal( csv[ 0 ], 'Mark,Size,Count,Length (m),Length (ft-in),Shape,A,B,C,D,Mass (kg),Where' );
 	// 26 × 2.285 m (from 75 mm up, cast on the ground, to 40 under the top) × 1.570 = 93.3 kg; the
 	// feet and inches quoted, for their inch mark.
-	assert.equal( csv[ 1 ], 'W1-1,15M,26,2.285,"7\'-6""",straight,,2.285,,,,93.3,"verticals, middle"' );
-	assert.equal( csv.at( - 2 ), `Total,all,,,,,,,,,,${ plan.total.toFixed( 1 ) },${ Math.round( plan.total / 0.45359237 ) } lb` );
+	assert.equal( csv[ 1 ], 'W1-1,15M,26,2.285,"7\'-6""",straight,2.285,,,,93.3,"verticals, middle"' );
+	assert.equal( csv.at( - 2 ), `Total,all,,,,,,,,,${ plan.total.toFixed( 1 ) },${ Math.round( plan.total / 0.45359237 ) } lb` );
+	// A row with a code brings the column back.
+	const coded = B.barListCsv( [ { ...B.barList( plan )[ 0 ], code: 'X' } ] ).split( '\n' );
+	assert.equal( coded[ 0 ], 'Mark,Size,Count,Length (m),Length (ft-in),Shape,Code,A,B,C,D,Mass (kg),Where' );
+	assert.equal( coded[ 1 ], 'W1-1,15M,26,2.285,"7\'-6""",straight,X,2.285,,,,93.3,"verticals, middle"' );
 
 } );
 
@@ -422,6 +439,12 @@ test( 'the project\'s bar list: every pour\'s rows, totals by size', () => {
 	const all = B.projectBarList( [ { label: 'F1', plan: footing }, { label: 'W1', plan: wall } ] );
 	assert.equal( all.rows.length, footing.bars.length + wall.bars.length );
 	assert.ok( near( all.totals.bySize[ '15M' ].kg, footing.mass[ '15M' ] + wall.mass[ '15M' ], 0.1 ) );
+	assert.ok( all.rows.some( row => row.mark === 'W1-1' ) );
+	// Two pours with the same label (two unlabelled walls, both W): a letter each, no mark twice.
+	const twice = B.projectBarList( [ { label: 'W', plan: wall }, { label: 'F1', plan: footing }, { label: 'W', plan: wall } ] );
+	const marks = twice.rows.map( row => row.mark );
+	assert.equal( new Set( marks ).size, marks.length );
+	assert.ok( marks.includes( 'Wa-1' ) && marks.includes( 'Wb-1' ) && marks.includes( 'F1-1' ) );
 
 } );
 
@@ -484,8 +507,15 @@ test( 'checks: a column\'s bars, ties and spiral; laps round corners; no bars', 
 
 	assert.equal( flag( barsIn( D.COLUMN, { barCount: 3 } ).plan, 'column-bars' )?.level, 'stop' );
 	assert.ok( ids( barsIn( D.COLUMN, { section: 'round', width: 0.6, barCount: 5 } ).plan ).includes( 'column-bars' ) );
-	// 10M ties round 35M bars: 15M at least.
-	assert.ok( ids( barsIn( D.COLUMN, { width: 0.6, barSize: '35M' } ).plan ).includes( 'tie-size' ) );
+	// CSA ties at least 30 % of the largest bar (A23.3 7.6.5.1): 10M (11.3) round 35M (0.3 × 35.7 =
+	// 10.7) passes; round 45M (13.1) 15M at least, round 55M (16.9) 20M.
+	assert.ok( ! ids( barsIn( D.COLUMN, { width: 0.6, barSize: '35M' } ).plan ).includes( 'tie-size' ) );
+	assert.match( flag( barsIn( D.COLUMN, { width: 0.8, barSize: '45M' } ).plan, 'tie-size' )?.text ?? '', /15M at least/ );
+	assert.ok( ! ids( barsIn( D.COLUMN, { width: 0.8, barSize: '45M', tieSize: '15M' } ).plan ).includes( 'tie-size' ) );
+	assert.match( flag( barsIn( D.COLUMN, { width: 0.9, barSize: '55M', tieSize: '15M' } ).plan, 'tie-size' )?.text ?? '', /20M at least/ );
+	// ACI: #3 round #10, #4 round #11.
+	assert.ok( ! ids( barsIn( D.COLUMN, { code: 'aci', width: 0.6, barSize: '#10', tieSize: '#3' } ).plan ).includes( 'tie-size' ) );
+	assert.match( flag( barsIn( D.COLUMN, { code: 'aci', width: 0.6, barSize: '#11', tieSize: '#3' } ).plan, 'tie-size' )?.text ?? '', /#4 at least/ );
 	assert.ok( ! ids( barsIn( D.COLUMN, {} ).plan ).includes( 'tie-size' ) );
 	// Ties 0.45 apart round 25M in a 400 column: 400 the most.
 	assert.ok( ids( barsIn( D.COLUMN, { tieAt: 0.45 } ).plan ).includes( 'tie-spacing' ) );

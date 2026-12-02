@@ -131,7 +131,11 @@ export const LUMBER = {
 };
 export const STUD_OPTIONS = { '2x4': '2x4', '2x6': '2x6' };
 // S-P-F No.1/No.2 [NDS] Table 4A (verify), psi: bending Fb, shear Fv, E; CD 1.25 for formwork's
-// seven-day load, Cr 1.15 for members side by side sharing it (studs, joists), not walers.
+// seven-day load, Cr 1.15 for members side by side sharing it (studs, joists), not walers. No wet
+// service factor CM, on purpose (tool default): form lumber is re-used and kept dry between pours,
+// wet only at its face for the hours the concrete's green. [NDS] 4A's CM (Fb 0.85, Fv 0.97, E 0.9),
+// which [SP4]'s tables allow for, would take about 10 to 15 % off the studs' and walers' spans;
+// docs/concrete.md says so, for whoever checks the forms.
 export const SPF = { Fb: 875, Fv: 135, E: 1.4e6, CD: 1.25, Cr: 1.15 };
 
 // A lumber member on edge (bending about its depth d), `plies` side by side (a double waler 2):
@@ -167,12 +171,12 @@ export const TIE_OPTIONS = { 'standard snap tie (10.0 kN)': 'snap', 'heavy snap 
 
 // --- panels -----------------------------------------------------------------------------------------
 
-// Modular wall panels (makers' data, verify): hand-set aluminium panels 0.61 m (2 ft) wide, 2.44 and
-// 1.22 m tall, rated 50 kPa (1,050 psf) with ties every 0.61 m along and up; crane-set steel-framed
+// Modular wall panels (makers' data, verify): hand-set aluminium panels 0.61 m (2 ft) wide, 2.44 m
+// (8 ft) tall with 4, 3 and 2 ft fillers to make up the height, rated 50 kPa (1,050 psf) with ties every 0.61 m along and up; crane-set steel-framed
 // gang panels 2.4 m wide, 2.7 and 1.2 m tall, rated 80 kPa with 15 mm rods 0.9 m along and 1.2 m up.
 // `depth` is the panel's frame out from the face, `tie` the tie it takes.
 export const PANELS = {
-	'hand-set': { label: 'hand-set aluminium panels', rating: 50, width: 2 * FT, heights: [ 8 * FT, 4 * FT ], ties: [ 2 * FT, 2 * FT ], depth: 0.076, tie: 'panel', swl: 22 },
+	'hand-set': { label: 'hand-set aluminium panels', rating: 50, width: 2 * FT, heights: [ 8 * FT, 4 * FT, 3 * FT, 2 * FT ], ties: [ 2 * FT, 2 * FT ], depth: 0.076, tie: 'panel', swl: 22 },
 	gang: { label: 'crane-set gang panels', rating: 80, width: 2.4, heights: [ 2.7, 1.2 ], ties: [ 0.9, 1.2 ], depth: 0.16, tie: 'rod', swl: TIES.rod.swl },
 };
 // Fillers at a run's ends are no narrower than this (m); a shorter run is one filler (tool default).
@@ -246,7 +250,9 @@ export const TUBE_CHECK = { height: 3.6, across: 1.2 };
 
 // --- spacing steps ------------------------------------------------------------------------------
 
-// Each spacing is the largest of its steps within its limit (tool default: 4 × 8 sheet modules), m.
+// Each spacing is the largest of its steps within its limit, m (tool default: the steps crews lay
+// out at; 12, 16 and 24 in divide a 4 × 8 sheet, and the studs' 10 in is there for high pressures,
+// where dropping from 12 straight to 8 in would put in more studs than the ply needs).
 const inches = list => list.map( n => n * INCH );
 export const STEPS = {
 	studs: inches( [ 8, 10, 12, 16, 24 ] ),
@@ -257,6 +263,12 @@ export const STEPS = {
 	stringers: [ 0.9, 1.2, 1.5, 1.8, 2.1, 2.4, 3.0 ],
 	shores: [ 0.9, 1.2, 1.5, 1.8, 2.1, 2.4 ],
 };
+// How far a form may deflect, as a fraction of its span, by the concrete surface it leaves [ACI347]
+// 3.1 (surface classes), [APA]: L / 360 for a class A or B surface (exposed, architectural or
+// finished work), L / 270 for class C (buried or covered: foundation walls below grade, footings).
+export const DEFLECTION = { 'A-B': 360, C: 270 };
+export const SURFACE_OPTIONS = { 'class A/B, exposed (deflection L/360)': 'A-B', 'class C, buried or covered (L/270)': 'C' };
+
 // The bottom waler 0.15 m up, the top one within 0.3 m of the top (tool default).
 export const WALER_ENDS = { bottom: 0.15, top: 0.3 };
 
@@ -265,13 +277,14 @@ export const WALER_ENDS = { bottom: 0.15, top: 0.3 };
 // The longest span (m) of a member over three or more equal spans under a uniform load `w` (N per m)
 // that passes [SP4] / [APA]'s checks: bending M = w L² / 10, shear V = 0.6 w L on the clear span (the
 // span less `support`: the ply's stud, 0.038, or for lumber 2 d, the load within d of each support
-// left out) and deflection w L⁴ / ( 145 E I ) at most L / 360. `member` is { M, V, EI }:
-// { span, bending, shear, deflection, governs }, each the span that check alone allows.
-export function spanLimit( w, member, { support = 0 } = {} ) {
+// left out) and deflection w L⁴ / ( 145 E I ) at most L / `limit` (360 for a class A or B surface,
+// 270 for class C, DEFLECTION). `member` is { M, V, EI }: { span, bending, shear, deflection,
+// governs }, each the span that check alone allows.
+export function spanLimit( w, member, { support = 0, limit = 360 } = {} ) {
 
 	const bending = Math.sqrt( 10 * member.M / w );
 	const shear = member.V / ( 0.6 * w ) + support;
-	const deflection = Math.cbrt( 145 * member.EI / ( 360 * w ) );
+	const deflection = Math.cbrt( 145 * member.EI / ( limit * w ) );
 	const span = Math.min( bending, shear, deflection );
 	return { span, bending, shear, deflection, governs: span === bending ? 'bending' : span === shear ? 'shear' : 'deflection' };
 

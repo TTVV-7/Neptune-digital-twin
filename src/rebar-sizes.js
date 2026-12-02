@@ -81,12 +81,16 @@ export const STOCK = { csa: 12, aci: 40 * FT };
 // --- hooks and bends ----------------------------------------------------------------------------
 
 // A standard hook's straight extension past the bend (m) [A23.1] Table 16 (verify), [ACI318] 25.3:
-// 90°: 12 db; 180°: 4 db, at least 60 mm (2.5 in); a tie or stirrup's 135°: 6 db, at least 75 mm (3 in).
-export function hookLeg( size, angle = 90 ) {
+// 90°: 12 db, a tie's or stirrup's (`tie`) 6 db on 10M to 15M (#3 to #5), at least 75 mm (3 in)
+// [ACI318] 25.3.2; 180°: 4 db, at least 60 mm (2.5 in); a tie or stirrup's 135°: 6 db, at least 75 mm
+// (3 in).
+export function hookLeg( size, angle = 90, { tie = false } = {} ) {
 
 	const { db, code } = barOf( size );
 	if ( angle === 180 ) return Math.max( 4 * db, code === 'aci' ? 2.5 * INCH : 0.06 );
 	if ( angle === 135 ) return Math.max( 6 * db, code === 'aci' ? 3 * INCH : 0.075 );
+	// A tie's or stirrup's 90° hook on 10M to 15M (#3 to #5): 6 db, at least 75 mm (3 in).
+	if ( tie && db * 1000 <= 16.5 ) return Math.max( 6 * db, code === 'aci' ? 3 * INCH : 0.075 );
 	return 12 * db;
 
 }

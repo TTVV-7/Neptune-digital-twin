@@ -26,7 +26,7 @@ import { BAR_OPTIONS } from './rebar-sizes.js';
 import { pitFrame, pitToEnu, toPit } from './excavation-design.js';
 import { MAX_POINTS, nearestOnPath, pathOf, pathPlacement } from './trench-design.js';
 import { insidePolygon, isSimple, nearestOnPolygon, perimeter, polygonArea } from './polygon.js';
-import { EXPOSURE_OPTIONS, FC, FT2, INCH, LB, PLY_OPTIONS, STUD_OPTIONS, TIE_OPTIONS } from './concrete-sizes.js';
+import { BOARD_MOST, EXPOSURE_OPTIONS, FC, FT2, INCH, LB, PLY_OPTIONS, STUD_OPTIONS, SURFACE_OPTIONS, TIE_OPTIONS } from './concrete-sizes.js';
 import { CEMENTS, PLACEMENTS } from './form-pressure.js';
 import { columnForms, footingForms, wallForms } from './formwork-design.js';
 import { slabFalsework } from './falsework-design.js';
@@ -262,7 +262,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 			const { plan } = designOf( entry );
 			const { reshores } = entry.params;
-			return reshores && plan.quantities.reshores ? `${ reshores } level${ reshores > 1 ? 's' : '' } below: ${ plan.quantities.reshores } reshores at the shores' grid` : '';
+			return reshores && plan.quantities.reshores ? `${ reshores } level${ reshores > 1 ? 's' : '' } below: up to ${ plan.quantities.reshores } (at the shores' grid)` : '';
 
 		} },
 		...rebarReadouts(),
@@ -495,6 +495,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'depth', label: 'depth (m)', min: 0.1, max: 3, step: 0.025, section: 'Size' },
 			...levelFields( LEVEL_BY ),
 			{ key: 'forms', label: 'forms', options: FOOTING_FORMS, section: 'Forms' },
+			{ key: 'surface', label: 'surface left', options: SURFACE_OPTIONS, when: params => params.forms === 'ply' || params.depth > BOARD_MOST, section: 'Forms' },
 			...pourFields( params => params.forms === 'ply' ),
 			...concreteFields(),
 			...barFields(),
@@ -546,6 +547,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			...levelFields( COLUMN_LEVEL_BY ),
 			{ key: 'forms', label: 'forms', options: COLUMN_FORMS( 'square' ), when: params => ! isRound( params ), section: 'Forms' },
 			{ key: 'forms', label: 'forms', options: COLUMN_FORMS( 'round' ), when: isRound, section: 'Forms' },
+			{ key: 'surface', label: 'surface left', options: SURFACE_OPTIONS, when: params => params.forms === 'job-built', section: 'Forms' },
 			...pourFields( () => true ),
 			...concreteFields(),
 			...barFields(),
@@ -572,6 +574,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'stud', label: 'studs', options: STUD_OPTIONS, when: jobBuilt, section: 'Forms' },
 			{ key: 'waler', label: 'walers (doubled)', options: STUD_OPTIONS, when: jobBuilt, section: 'Forms' },
 			{ key: 'tie', label: 'ties', options: TIE_OPTIONS, when: jobBuilt, section: 'Forms' },
+			{ key: 'surface', label: 'surface left', options: SURFACE_OPTIONS, when: jobBuilt, section: 'Forms' },
 			{ key: 'braces', label: 'pipe braces', options: BRACE_SIDES, section: 'Forms' },
 			...pourFields( () => true ),
 			...concreteFields(),

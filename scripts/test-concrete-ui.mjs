@@ -875,7 +875,7 @@ test( 'stripped: the slab and its reshores', async () => {
 	s = await shored( i );
 	assert.ok( ! s.forms && s.concrete && s.reshores, 'stripped: the concrete and its reshores' );
 	assert.equal( s.counts.reshore, s.falsework.shores );
-	assert.match( ( await panelRows( 'S1' ) ).reshores.value, /^2 levels below: \d+ reshores at the shores' grid$/ );
+	assert.match( ( await panelRows( 'S1' ) ).reshores.value, /^2 levels below: up to \d+ \(at the shores' grid\)$/ );
 	await pose( 1800, 1238, 4, 0, - 4 );
 	await sceneShot( 'slab-stripped' );
 	// The Formwork row hides them too.
@@ -1049,7 +1049,7 @@ test( 'the bar list card, and its CSV', async () => {
 	await page.waitForTimeout( 200 );
 	const pasted = await page.evaluate( () => navigator.clipboard.readText() );
 	assert.equal( pasted, await page.evaluate( () => window.twin.concrete.barCard.csv() ) );
-	assert.match( pasted, /^Mark,Size,Count,Length \(m\),Length \(ft-in\),Shape,Code,A,B,C,D,Mass \(kg\),Where\nW1-1,15M,/ );
+	assert.match( pasted, /^Mark,Size,Count,Length \(m\),Length \(ft-in\),Shape,A,B,C,D,Mass \(kg\),Where\nW1-1,15M,/ );
 	// Changed while it's open: worked out again.
 	await setRow( 'verticals apart (m, 0 = none)', 0.2, 'W1' );
 	await frames( 2 );

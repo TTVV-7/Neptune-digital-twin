@@ -16,7 +16,7 @@
 // first without repeating it). A pad or a column is centred on the origin, `width` across u and
 // `length` along v. Levels are metres above the project's site point.
 
-import { DENSITY, EXPOSURES, FC, WASTE, YD3, orderOf } from './concrete-sizes.js';
+import { DEFLECTION, DENSITY, EXPOSURES, FC, WASTE, YD3, orderOf } from './concrete-sizes.js';
 import { CEMENTS, PLACEMENTS } from './form-pressure.js';
 import { MAX_POINTS, MIN_POINTS, insidePolygon, isSimple, perimeter, polygonArea, polygonBounds } from './polygon.js';
 import { nearestOnPath, pathOf } from './trench-design.js';
@@ -97,17 +97,17 @@ export function defaultsFor( kind, params = {} ) {
 
 	if ( kind === COLUMN ) {
 
-		return { ...shared, fc: 30, section: 'square', width: 0.4, length: 0.4, height: 3, levelBy: 'ground', bottom: null, on: '', forms: params.section === 'round' ? 'tube' : 'job-built', ...pour, placement: 'full-head', barCount: 8, barSize: bar( '25M' ), tieSize: bar( '10M' ), tieAt: 0, tieType: 'ties', lapAbove: true };
+		return { ...shared, fc: 30, section: 'square', width: 0.4, length: 0.4, height: 3, levelBy: 'ground', bottom: null, on: '', forms: params.section === 'round' ? 'tube' : 'job-built', surface: 'A-B', ...pour, placement: 'full-head', barCount: 8, barSize: bar( '25M' ), tieSize: bar( '10M' ), tieAt: 0, tieType: 'ties', lapAbove: true };
 
 	}
 
 	if ( kind === WALL ) {
 
-		return { ...shared, exposure: 'F-2', thickness: 0.2, height: 2.4, levelBy: 'ground', bottom: null, on: '', forms: 'job-built', ply: 'plyform', stud: '2x4', waler: '2x4', tie: 'snap', braces: 'right', ...pour, vertSize: bar( '15M' ), vertAt: 0.4, horizSize: bar( '15M' ), horizAt: 0.4, curtains: 0, dowels: true };
+		return { ...shared, exposure: 'F-2', thickness: 0.2, height: 2.4, levelBy: 'ground', bottom: null, on: '', forms: 'job-built', ply: 'plyform', stud: '2x4', waler: '2x4', tie: 'snap', braces: 'right', surface: 'A-B', ...pour, vertSize: bar( '15M' ), vertAt: 0.4, horizSize: bar( '15M' ), horizAt: 0.4, curtains: 0, dowels: true };
 
 	}
 
-	return { ...shared, shape: 'strip', width: 0.6, length: 1.5, depth: 0.3, levelBy: 'ground', bottom: null, forms: 'lumber', ...pour, longSize: bar( '15M' ), longCount: 2, crossSize: bar( '10M' ), crossAt: 0, topCount: 0, matSize: bar( '15M' ), matAt: 0.3, topMatAt: 0 };
+	return { ...shared, shape: 'strip', width: 0.6, length: 1.5, depth: 0.3, levelBy: 'ground', bottom: null, forms: 'lumber', surface: 'C', ...pour, longSize: bar( '15M' ), longCount: 2, crossSize: bar( '10M' ), crossAt: 0, topCount: 0, matSize: bar( '15M' ), matAt: 0.3, topMatAt: 0 };
 
 }
 
@@ -167,6 +167,9 @@ function sharedKeys( p, d ) {
 
 }
 
+// The surface the forms leave, its class setting how far they may deflect: A-B (exposed) or C.
+const surfaceOf = ( p, d ) => Object.hasOwn( DEFLECTION, p.surface ) ? p.surface : d.surface;
+
 // The pour's keys (how fast, how warm, how heavy, what cement, how placed), clamped.
 function pourKeys( p, d ) {
 
@@ -218,6 +221,7 @@ export function normaliseFooting( p = {} ) {
 		levelBy: p.levelBy === 'level' ? 'level' : 'ground',
 		bottom: level( p.bottom ),
 		forms: Object.values( FOOTING_FORMS ).includes( p.forms ) ? p.forms : d.forms,
+		surface: surfaceOf( p, d ),
 		...pourKeys( p, d ),
 		...barKeys( p, d, { longSize: 'size', longCount: 'count', crossSize: 'size', crossAt: 'spacing', topCount: 'count', matSize: 'size', matAt: 'spacing', topMatAt: 'spacing' } ),
 	};
@@ -242,6 +246,7 @@ export function normaliseWall( p = {} ) {
 		waler: p.waler === '2x6' ? '2x6' : '2x4',
 		tie: [ 'snap', 'snap-heavy', 'coil', 'she-bolt' ].includes( p.tie ) ? p.tie : d.tie,
 		braces: Object.values( BRACE_SIDES ).includes( p.braces ) ? p.braces : d.braces,
+		surface: surfaceOf( p, d ),
 		...pourKeys( p, d ),
 		...barKeys( p, d, { vertSize: 'size', vertAt: 'spacing', horizSize: 'size', horizAt: 'spacing' } ),
 		curtains: [ 1, 2 ].includes( Number( p.curtains ) ) ? Number( p.curtains ) : 0,
@@ -294,6 +299,7 @@ export function normaliseColumn( p = {} ) {
 		bottom: level( p.bottom ),
 		on: linkId( p.on ),
 		forms: Object.values( COLUMN_FORMS( section ) ).includes( p.forms ) ? p.forms : d.forms,
+		surface: surfaceOf( p, d ),
 		...pourKeys( p, d ),
 		barCount: Math.round( clamp( p.barCount, 0, COLUMN_BARS, d.barCount ) ),
 		...barKeys( p, d, { barSize: 'size', tieSize: 'size', tieAt: 'spacing' } ),

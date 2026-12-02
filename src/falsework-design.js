@@ -621,7 +621,8 @@ export function slabFalsework( params, shape, levels, groundAt = () => levels.gr
 	}
 
 	// Reshores for the levels below, at the shores' grid: drawn (at the stripped stage) on the ground
-	// under it, as the levels below aren't modelled.
+	// under it, as the levels below aren't modelled. The count is the most it could take: the
+	// engineer's reshore layout, sized for the share of the load each floor carries, is often wider.
 	const posts = frames ? legs.filter( p => ! p.clash ) : shores;
 	if ( frames ) skipped = legs.length - posts.length;
 	if ( params.reshores > 0 ) for ( const post of posts ) add( { type: 'reshore', at: post.at, y0: post.foot + sill.b, y1: - post.depth } );
@@ -665,7 +666,7 @@ export function slabFalsework( params, shape, levels, groundAt = () => levels.gr
 	flag( 'lateral', 'note', `Brace the ${ frames ? 'towers' : 'shores' } both ways against ${ lateral.toFixed( 2 ) } kN/m of slab edge (the larger of ${ LATERAL.edge } kN/m and ${ Math.round( LATERAL.dead * 100 ) } % of the dead load).`, SOURCES.lateral );
 	if ( levels.bottom - levels.ground >= GUARDRAIL_FROM - 1e-9 ) flag( 'edge-guardrail', 'note', `The deck's ${ ( levels.bottom - levels.ground ).toFixed( 1 ) } m over the ground: guardrails round its open edges, or other fall protection, before it's worked on.`, SOURCES.guardrail );
 	flag( 'falsework-engineer', 'note', 'Falsework under a suspended slab is designed by a professional engineer, with the drawings on site and the shoring inspected before the pour.', SOURCES.engineer );
-	if ( params.reshores > 0 ) flag( 'reshore', 'note', `Reshored ${ params.reshores } level${ params.reshores > 1 ? 's' : '' } below at the shores' grid (${ reshoreCount }): how the floors share the load is the engineer's to work out. Drawn on the ground under it, as the levels below aren't drawn.`, SOURCES.reshores );
+	if ( params.reshores > 0 ) flag( 'reshore', 'note', `Reshored ${ params.reshores } level${ params.reshores > 1 ? 's' : '' } below: up to ${ reshoreCount }, a reshore at every shore's place on each level. That's the most it takes; the engineer sizes the reshores for the share of the load each floor carries, often at a wider spacing than the shores, so order to their layout. Drawn on the ground under it, as the levels below aren't drawn.`, SOURCES.reshores );
 
 	const inches = m => `${ Math.round( m / INCH ) } in`;
 	const beams = params.beams === 'timber' ? 'H20 timber' : 'aluminium';

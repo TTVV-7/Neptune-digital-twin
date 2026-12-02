@@ -106,18 +106,20 @@ For the 10 × 10 m slab 200 mm thick, 3 m up on steel post shores (`scripts/test
 - **load:** 7.7 kPa: 4.8 dead, 0.5 forms, 2.4 live (ACI 347)
 - **shoring:** Steel post shores: Aluminium joists at 16 in on aluminium stringers at 2.1 m, 54 steel
   post shores at 1.2 m (1.8-3.0 m), 19.4 kN each of 20; 34 sheets
-- **reshores:** how many, at the shores' grid, when levels below are reshored
+- **reshores:** when levels below are reshored, up to how many (a reshore at every shore's place on
+  each level: the most it takes; the engineer's layout is often wider)
 
 For the 400 mm square column 3 m tall: **pressure** 70.6 kPa (1,475 psf): the full liquid head,
 3.00 m (ACI 347); **formwork** Job-built ply with column clamps: Plyform with 3 stiffeners a face
-(2x4 on edge), 6 column clamps from 18 in apart at the foot (12.3 kN a side at most, of 22), 2
+(2x4 on edge), 6 column clamps from 18 in apart at the foot (6.1 kN a side at most, of 22), 2
 sheets, 2 pipe braces.
 
 Its **Rebar** section, for the 10 m wall standing on a 300 mm strip footing with 2-15M along it
 (`scripts/test-rebar.mjs`):
 
 - **rebar:** 248.8 kg (549 lb): 15M 248.8 kg; 52 kg/m³
-- **laps:** 15M 600 mm, top bars 800 mm (CSA A23.3 class B at 25 MPa)
+- **laps:** 15M 600 mm, top bars 800 mm (CSA A23.3 class B at 25 MPa; a wall's horizontals all lap
+  as top bars)
 - **cover:** 40 mm all round (F-2)
 - **checks:** The dowels' hooks need 224 mm in the footing and it gives 209 (its 300 less its cover
   and bottom bars): deepen it to 325 mm, or 10M dowels. (CSA A23.3-19 12.5)
@@ -158,10 +160,19 @@ fastest rate (to 0.05 m/h) whose pressure is within their rating.
 
 Each member is checked as a beam over three or more equal spans (ACI SP-4, APA V345): bending
 M = w L² / 10, shear V = 0.6 w L on the clear span, deflection w L⁴ / ( 145 E I ) no more than
-L / 360. The sheathing's span sets the studs; each stud carries the pressure over its spacing, and
+L / 360 for a class A or B surface (exposed: the default for walls and columns) or L / 270 for
+class C (buried or covered: the default for footings), set by **surface left** in the Forms section
+(ACI 347 surface classes, APA). At the default sizes bending and shear govern from about 20 kPa up,
+so the class only changes the steps on low forms (a 0.8 m ply footing form at the full head: studs
+12 in at L / 360, 16 in at L / 270). The lumber is S-P-F No.1/No.2 with CD 1.25 (a seven-day load)
+and Cr 1.15 on studs; there's no wet service factor CM, on purpose (form lumber is re-used and kept
+dry between pours, wet only at its face while the concrete's green). ACI SP-4's tables allow for
+it (NDS Fb 0.85, Fv 0.97, E 0.9), which would take about 10 to 15 % off the studs' and walers'
+spans: whoever checks the forms against SP-4 should know it's left out. The sheathing's span sets the studs; each stud carries the pressure over its spacing, and
 its span sets the walers; each double waler carries the pressure over the waler spacing, and the
 smaller of its span and a tie's safe load over that load sets the ties. Each spacing is rounded down
-to the steps forms are laid out in (studs 8, 10, 12, 16, 24 in; walers 12, 18, 24, 30, 36 in; ties
+to the steps forms are laid out in (studs 8, 10, 12, 16, 24 in, the 10 in not a sheet module but
+there so high pressures don't drop from 12 straight to 8; walers 12, 18, 24, 30, 36 in; ties
 12, 16, 24, 32, 36, 48 in). Where no step works, a **Stop** says so (a heavier stud or a slower pour)
 and it's laid out at the closest step.
 
@@ -191,13 +202,17 @@ Laid out leg by leg on both faces, as a crew builds it:
 
 ### Panels
 
-- **Hand-set aluminium panels:** 0.61 m (2 ft) wide, 2.44 and 1.22 m tall, stacked to the height
-  (2.44 + 1.22 for 3.6 m), the widest that fit with a filler at each end; ties at every joint
+- **Hand-set aluminium panels:** 0.61 m (2 ft) wide, 2.44 m (8 ft) tall with 4, 3 and 2 ft
+  panels to make up the height, stacked with the least over the top (2.44 + 1.22 for 3.6 m, 2.44 +
+  0.61 for 3.0 m), the widest that fit with a filler at each end; ties at every joint
   between panels, every 0.61 m up. Rated **50 kPa**.
-- **Crane-set gang panels:** steel-framed with a ply face, 2.4 m wide, 2.7 and 1.2 m tall; 15 mm
+- **Crane-set gang panels:** steel-framed with a ply face, 2.4 m wide, 2.7 and 1.2 m tall (a 2.7
+  at the foot, 1.2 m panels over it to the least over the top); 15 mm
   tie rods every 0.9 m along and 1.2 m up. Rated **80 kPa**.
 - Past its rating, a **Stop** with the fastest pour it takes: "63.7 kPa at 2.0 m/h is over the
-  panels' 50 kPa: pour no faster than 1.5 m/h, or use gang forms."
+  panels' 50 kPa: pour no faster than 1.5 m/h, or use gang forms." Placed at the full liquid head
+  the rate doesn't matter, so it says to place it from the top, vibrated, no faster than the
+  fastest rate, or use forms rated for the full head.
 - Braced as job-built forms, the braces on the panels' frames.
 
 ### Footing forms
@@ -259,7 +274,9 @@ carry more than their safe load, with about how many more it needs.
 **Edge forms** of ply round the outline, the slab's thickness and 50 mm more, on the deck run out
 0.2 m past the edge, with a 2x4 bracket (a cleat up its back and a kicker to the deck) every 0.6 m.
 **Reshores** (0 to 3 levels): a steel post shore at each shore's place per level, drawn under it
-once it's stripped (the levels below aren't drawn). **On grade:** 2x edge boards on stakes round the
+once it's stripped (the levels below aren't drawn). The count is an upper bound: the engineer sizes
+the reshores for the share of the load each floor carries, often at a wider spacing than the
+shores, and they're ordered to that layout. **On grade:** 2x edge boards on stakes round the
 outline, as a footing's side boards, no deck or shores.
 
 ### Column forms
@@ -268,7 +285,8 @@ outline, as a footing's side boards, no deck or shores.
   edges), 2x4 stiffeners on edge on each face no further apart than the ply spans at the pressure,
   at least two a face (400 mm at 70.6 kPa: three, 0.2 m apart), and steel **column clamps** up it:
   the first 0.15 m up, each next at the smaller of the stiffeners' span and what keeps a clamp
-  within 22 kN a side bar, both at the pressure where the one below is, rounded down to 6, 8, 12,
+  within 22 kN a side bar (the pressure over the spacing and the face's width, shared by the
+  clamp's two side bars, each in tension with half), both at the pressure where the one below is, rounded down to 6, 8, 12,
   16, 18 or 24 in; the last within 0.3 m of the top. The pressure eases off up the column as the head
   over it falls, so the clamps open out (18 in at the foot of the 3 m column, 24 in higher up).
   Over 0.9 m across: heavier clamps, or form it as a wall.
@@ -311,10 +329,17 @@ outline, as a footing's side boards, no deck or shores.
   0.75 in (slabs and walls) or 1.5 in (columns), exposed to weather or earth 1.5 in (#5 and smaller)
   or 2 in. A column's is to its ties.
 - **Laps:** class B tension laps, 1.3 ld (A23.3 12.15; ACI 318 25.5.2), rounded up to 25 mm (CSA) or
-  an inch (ACI): 15M 600 mm, 20M 750, 25M 1200 at 25 MPa; a wall's horizontals and a slab's top mat
-  are top bars (k1 1.3: 800 mm for 15M). A column's verticals lap in compression: 0.073 fy db, at
+  an inch (ACI): 15M 600 mm, 20M 750, 25M 1200 at 25 MPa (550 for 15M at a slab's 30 MPa). A bar
+  is a **top bar** (k1 / ψt 1.3, A23.3 12.2.4, ACI 318 25.4.2.5) only where more than 300 mm (12
+  in) of fresh concrete is cast under it: a slab's top mat in a slab deeper than about 350 mm (a
+  200 mm slab's top bars lap as its bottom's, 550 mm for 15M), a strip footing's top bars in one
+  deeper than about 400 mm (800 mm for 15M at 25 MPa). A wall's horizontals all lap as top bars,
+  800 mm for 15M: right over its bottom 300 mm, conservative under it, and one lap length for the
+  crew up the wall. A column's verticals lap in compression: 0.073 fy db, at
   least 300 mm (A23.3 12.16), 25M 750 mm.
-- **Hooks:** 90° hooks 12 bars out (a dowel's foot), ties' 135° hooks 6 bars out (at least 75 mm);
+- **Hooks:** 90° hooks 12 bars out (a dowel's foot), ties' 135° hooks 6 bars out (at least 75 mm),
+  a crosstie's 90° end a tie hook, 6 bars out on 10M to 15M (#3 to #5), at least 75 mm (3 in) (ACI
+  318 25.3.2; A23.1 Table 16);
   bend diameters for drawing.
 
 ### The bars in each pour (`src/rebar-design.js`)
@@ -357,16 +382,20 @@ sheets), counted in the bar list, and checked for cover and spacing.
 ### The bar list
 
 A row a **mark**: every bar of one size, shape and set of legs (to 5 mm) in the pour, marked with
-its label and a number in turn (F1-1, W1-2, S1-1, C1-3), the largest bars first. Its **count**, its
+its label and a number in turn (F1-1, W1-2, S1-1, C1-3), the largest bars first. In the list of
+every pour, pours sharing a label (two left unlabelled, or a label typed twice) get a letter each,
+W1a-1 and W1b-1, so no mark is there twice. Its **count**, its
 **length** out to out as a detailer's list gives it (its legs, the hooks' extensions in them, no
 deductions for the bends) in metres and feet and inches, its **shape** (straight, L, U, tie,
 crosstie, hoop, spiral) and its **legs** (A to D, a spiral's pitch and turns), its **mass** (count ×
 length × kg a metre) and **where** the bars go. Then the count, metres and mass of each size, and
 the mass in all in kg and lb. **Copy as CSV** puts it on the clipboard to paste into a spreadsheet
 or an order; **Download CSV** saves `<label>-bar-list.csv`, with the header
-`Mark,Size,Count,Length (m),Length (ft-in),Shape,Code,A,B,C,D,Mass (kg),Where` and the totals at the
-foot. The **Code** column is the shape's bending figure in the RSIC (CSA) or ACI SP-66 schedules:
-left blank until they're read off the manuals (see To check).
+`Mark,Size,Count,Length (m),Length (ft-in),Shape,A,B,C,D,Mass (kg),Where` and the totals at the
+foot. The shape's bending figure in the RSIC (CSA) or ACI SP-66 schedules isn't given yet: until
+the codes are read off the manuals (see To check), the list gives the shape by name and its legs,
+and there's no Code column rather than an empty one (a **Code** column after Shape appears once
+any row has one).
 
 ### The checks
 
@@ -386,8 +415,9 @@ Each with its CSA or ACI source, in the pour's **checks**:
   than the footing gives (its depth less its cover and bottom bars), with the depth or size that
   would do; **dowel-compression:** a column's dowels not developed in compression in its pad (0.24
   fy db / √f'c, A23.3 12.3).
-- **column-bars:** fewer than 4 bars (6 round); **tie-size:** ties under 10M (#3), or 15M (#4) round
-  35M (#11) and larger, or under 30 % of the bar; **tie-spacing:** ties farther apart than the most;
+- **column-bars:** fewer than 4 bars (6 round); **tie-size:** CSA ties under 30 % of the largest
+  vertical (A23.3 7.6.5.1: 10M up to 35M, 15M round 45M, 20M round 55M); ACI ties under #3, or #4
+  round #11 and larger (ACI 318 25.7.2.2); **tie-spacing:** ties farther apart than the most;
   **spiral-pitch:** a clear pitch outside 25 to 75 mm (1 to 3 in).
 - **lap-room:** a leg shorter than the lap its corner bars need: bend the bars round there instead.
 - **no-bars:** a pour with none: plain concrete, the engineer's call.
@@ -401,7 +431,7 @@ Claude places pours as the tools do, through the MCP server's `add_concrete` (`w
   `heading`. Their sizes (`width`, `length`, `depth`, `thickness`, `height`, `diameter`, `section`),
   level (`bottom`; a slab's `soffit` or `soffit_height`), `on` (the `get_project` index of the
   footing a wall or column stands on, with the project's `version`), forms (`forms`, `tie`, `stud`,
-  `waler`; a slab's `support`, `beams`, `reshores`, `buggies`), the pour (`rate`, `temp`, `cement`,
+  `waler`, `surface` A-B or C; a slab's `support`, `beams`, `reshores`, `buggies`), the pour (`rate`, `temp`, `cement`,
   `placement`), the concrete (`fc`, `exposure`, `code`) and `bars`, by element:
   - strip footing `{ size, count, top_count, cross: { size, spacing } }`;
   - pad `{ size, spacing, top_spacing }`;
@@ -428,12 +458,12 @@ Claude places pours as the tools do, through the MCP server's `add_concrete` (`w
 | Pressure | ACI 347's formulas, Cw, Cc, least and most, as above | ACI 347R-14 4.2.2 (CSA S269.3: verify it matches) |
 | Sheathing | 3/4 in Plyform Class I: Fb 1930 psi, E 1,650,000 psi, rolling shear 72 psi; S 0.455 in³, I 0.199 in⁴, Ib/Q 7.187 in² per foot | APA V345 (verify) |
 | 18.5 mm form ply | the same until checked | CSA O121, makers' data (verify) |
-| Lumber | S-P-F No.1/No.2: Fb 875, Fv 135, E 1,400,000 psi; CD 1.25; CF 1.5 to 1.0 by size; Cr 1.15 for studs, not walers | NDS Supplement Table 4A (verify) |
-| Three spans | M = w L² / 10, V = 0.6 w L on the clear span, L / 360 | ACI SP-4, APA |
-| Spacing steps | studs, walers, ties as above | tool default (4 × 8 sheet modules) |
+| Lumber | S-P-F No.1/No.2: Fb 875, Fv 135, E 1,400,000 psi; CD 1.25; CF 1.5 to 1.0 by size; Cr 1.15 for studs, not walers; no wet service CM (on purpose) | NDS Supplement Table 4A (verify); tool default |
+| Three spans | M = w L² / 10, V = 0.6 w L on the clear span, L / 360 (class A/B surface) or L / 270 (class C) | ACI SP-4, APA; ACI 347R-14 surface classes |
+| Spacing steps | studs, walers, ties as above | tool default (4 × 8 sheet modules, and 10 in studs) |
 | Walers | bottom 0.15 m up, top within 0.3 m of the top | tool default |
 | Ties | snap 10.0 kN, heavy snap 14.9, 1/2 in coil 26.7, 3/4 in she-bolt 40.0, 15 mm rod 90 | makers' data at ACI 347's factor of 2 (verify) |
-| Hand-set panels | 0.61 m wide, 2.44 + 1.22 m, 50 kPa, ties 0.61 × 0.61 m | makers' data (verify), tool default |
+| Hand-set panels | 0.61 m wide, 2.44 m with 1.22, 0.91 and 0.61 m to make up the height, 50 kPa, ties 0.61 × 0.61 m | makers' data (verify), tool default |
 | Gang panels | 2.4 m wide, 2.7 + 1.2 m, 80 kPa, rods 0.9 × 1.2 m | makers' data (verify), tool default |
 | Pipe braces | 60°, 2/3 up, 10 kN along; 1.46 kN/m or 0.72 kPa wind; at most 3 m, 0.3 m steps | ACI 347R-14 4.3; makers' data for the prop (verify) |
 | Strongbacks | a double 2x6 at each brace | tool default |
@@ -456,8 +486,8 @@ Claude places pours as the tools do, through the MCP server's `add_concrete` (`w
 | Lateral | shores braced both ways for the larger of 1.46 kN/m of edge and 2 % of the dead load | ACI 347R-14 4.3 |
 | Slab edge | guardrails or other fall protection from 3 m | WorkSafeBC Part 11 (verify the section) |
 | Falsework | designed by a professional engineer | WorkSafeBC Part 20 (formwork and falsework); CSA S269.1 |
-| Reshores | at the shores' grid, levels below; how floors share the load is the engineer's | ACI 347.2R-17 |
-| Column clamps | 22 kN a side bar, to 0.9 m; 6-24 in steps, at most 0.61 m | makers' data (verify); ACI SP-4 |
+| Reshores | up to one at each shore's place, levels below; how floors share the load, and the reshores' layout, the engineer's | ACI 347.2R-17 |
+| Column clamps | 22 kN a side bar, each carrying half the face's load over the spacing, to 0.9 m; 6-24 in steps, at most 0.61 m | makers' data (verify); ACI SP-4 |
 | Column steel forms | 100 kPa | makers' data (verify) |
 | Fibre tubes | 6-48 in; check over 3.6 m tall or 1.2 m across | makers' data (verify) |
 | Column braces | two at right angles, four over 4.5 m | ACI 347R-14 4.3; tool default |
@@ -466,7 +496,7 @@ Claude places pours as the tools do, through the MCP server's `add_concrete` (`w
 | Soft conversions | 15M ↔ #5 and the rest above | tool default (the usual) |
 | Stock lengths | 12 m; 40 ft | tool default |
 | Cover | footings 75 mm all round; slabs and walls N 20, F/S 40, C 60; columns N 30, F/S 40, C 60; at least the bar (1.5 F/S, 2 C) | CSA A23.1-19 Table 17 (verify); ACI 318-19 Table 20.5.1.3.1 |
-| Tension laps | class B, 1.3 ld, ld 0.45 k1 k2 k3 k4 fy / √f'c db (√f'c to 8 MPa); ACI fy ψt db / ( 25 or 20 √f'c ) | CSA A23.3-19 12.2.3, 12.15; ACI 318-19 25.4.2.3, 25.5.2 |
+| Tension laps | class B, 1.3 ld, ld 0.45 k1 k2 k3 k4 fy / √f'c db (√f'c to 8 MPa); ACI fy ψt db / ( 25 or 20 √f'c ); k1 / ψt 1.3 over more than 300 mm of fresh concrete (a wall's horizontals always) | CSA A23.3-19 12.2.3, 12.2.4, 12.15; ACI 318-19 25.4.2.3, 25.4.2.5, 25.5.2 |
 | Compression laps | 0.073 fy db, 300 mm; ACI 0.0005 fy db, 12 in | CSA A23.3-19 12.16; ACI 318-19 25.5.5 |
 | Hooked dowels | 100 db / √f'c × fy / 400, × 0.7 confined, 8 db and 150 mm | CSA A23.3-19 12.5; ACI 318-19 25.4.3 (318-14's form, verify) |
 | Compression development | 0.24 fy db / √f'c, 0.044 fy db | CSA A23.3-19 12.3; ACI 318-19 25.4.9 |
@@ -476,7 +506,7 @@ Claude places pours as the tools do, through the MCP server's `add_concrete` (`w
 | Most column steel | 8 %, 4 % lapped (a note) | CSA A23.3-19 10.9; ACI 318-19 10.6.1 |
 | Two curtains | walls over 210 mm (10 in) | CSA A23.3-19 14.1.8 (verify); ACI 318-19 11.7.2.3 |
 | Column bars | 4 at least, 6 round | CSA A23.3-19 10.9; ACI 318-19 10.7.3.1 |
-| Ties | 10M (#3), 15M (#4) for 35M (#11) and up, 30 % of the bar; 16 db, 48 tie db, least side; crossties within 150 mm (6 in) | CSA A23.3-19 7.6.5; ACI 318-19 25.7.2 |
+| Ties | CSA at least 30 % of the largest bar (10M to 35M, 15M for 45M, 20M for 55M); ACI #3, #4 for #11 and up; 16 db, 48 tie db, least side; crossties within 150 mm (6 in), their 90° end a 6 db tie hook | CSA A23.3-19 7.6.5; ACI 318-19 25.7.2, 25.3.2 |
 | Spirals | clear pitch 25-75 mm (1-3 in); 1.5 extra turns at each end | CSA A23.3-19 7.6.4; ACI 318-19 25.7.3 |
 | Circular ties | lapped 150 mm (6 in), hooked | ACI 318-19 25.7.2.4 (CSA the same, verify) |
 | Chairs | about 1 m apart both ways; footings on concrete blocks | tool default after CRSI Placing Reinforcing Bars |
@@ -520,7 +550,10 @@ Figures used as the plan gave them, to be checked against the source's own table
 - Rebar figures (`src/rebar-sizes.js`): CSA A23.1 Table 16's hook and bend figures and Table 17's
   cover; ACI 318-19's hooked development (318-14's form is used).
 - The bar list's shape codes (`SHAPE_CODES` in `src/rebar-design.js`): every one is blank until
-  it's read off the RSIC Manual of Standard Practice's and ACI SP-66's bar bending figures.
+  it's read off the RSIC Manual of Standard Practice's and ACI SP-66's bar bending figures (the
+  list and CSV leave the Code column out meanwhile). Straight, L (90° hook), U (hairpin), closed tie,
+  crosstie (135°/90°), hoop and spiral are the shapes to fill.
+- CSA A23.1 Table 16's 90° tie hook on 10M and 15M (6 db, the 75 mm floor taken from ACI's 3 in).
 - CSA A23.3-19 14.1.8's two-curtain thickness (210 mm) and its least wall steel, 7.4.1.2's most
   spacing and 7.8.1's least slab steel; the circular ties' 150 mm overlap in CSA's terms.
 - The column dowels' hook direction (out from the column here) and the wall dowels' (across the
@@ -568,7 +601,8 @@ Figures used as the plan gave them, to be checked against the source's own table
   'footing'` and `on` (the footing's id, `models.idOf`), as a column on a pad does. A slab saves its
   outline's points (closed, its first not repeated) and its drops only where it has some
   (`[ u, v, width, length, depth ]`); a square or round column's length isn't saved (it's its width),
-  nor a round one's `tube`. `SAVED` and `SAVED_2` in `scripts/test-concrete.mjs` pin the format byte
+  nor a round one's `tube`. A footing's, wall's or column's `surface` (`A-B`, a footing's `C`) saves
+  only where it's changed, so pours saved before it load and save as they did. `SAVED` and `SAVED_2` in `scripts/test-concrete.mjs` pin the format byte
   for byte; `scripts/test-concrete-saved.json` is their copy the UI suite places in a page.
 - **Rebar:** `src/rebar-design.js` (pure): `pourRebar( kind, params, shape, levels, { on } )` gives
   `{ bars: [ { mark, size, shape, legs, length, count, where, wheres, runs } ], chairs, covers, laps,

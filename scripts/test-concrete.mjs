@@ -165,8 +165,8 @@ test( 'new pours save only what\'s set', () => {
 	assert.deepEqual( D.saveWall( D.normaliseWall( D.newWallParams( points, 'W1' ) ) ), { label: 'W1', points } );
 	// Round trips, and with every key changed.
 	const changed = {
-		[ D.FOOTING ]: { label: 'F9', fc: 32, exposure: 'S-2', code: 'aci', cover: 60, aggregate: 28, waste: 8, stage: 'poured', shape: 'pad', points, width: 2, length: 3, depth: 0.5, levelBy: 'level', bottom: 12.5, forms: 'ply', rate: 2.5, temp: 20, density: 2300, cement: 'blend', placement: 'full-head', longSize: '#6', longCount: 3, crossSize: '#4', crossAt: 0.3, topCount: 2, matSize: '#6', matAt: 0.25, topMatAt: 0.3 },
-		[ D.WALL ]: { label: 'W9', fc: 35, exposure: 'C-1', code: 'aci', cover: 50, aggregate: 14, waste: 0, stage: 'stripped', points, thickness: 0.3, height: 3.6, levelBy: 'footing', bottom: 10, on: 'iabc12345', forms: 'gang', ply: 'formply', stud: '2x6', waler: '2x6', tie: 'she-bolt', braces: 'left', rate: 2, temp: 25, density: 2200, cement: 'high-scm', placement: 'full-head', vertSize: '#6', vertAt: 0.3, horizSize: '#4', horizAt: 0.3, curtains: 2, dowels: false },
+		[ D.FOOTING ]: { label: 'F9', fc: 32, exposure: 'S-2', code: 'aci', cover: 60, aggregate: 28, waste: 8, stage: 'poured', shape: 'pad', points, width: 2, length: 3, depth: 0.5, levelBy: 'level', bottom: 12.5, forms: 'ply', surface: 'A-B', rate: 2.5, temp: 20, density: 2300, cement: 'blend', placement: 'full-head', longSize: '#6', longCount: 3, crossSize: '#4', crossAt: 0.3, topCount: 2, matSize: '#6', matAt: 0.25, topMatAt: 0.3 },
+		[ D.WALL ]: { label: 'W9', fc: 35, exposure: 'C-1', code: 'aci', cover: 50, aggregate: 14, waste: 0, stage: 'stripped', points, thickness: 0.3, height: 3.6, levelBy: 'footing', bottom: 10, on: 'iabc12345', forms: 'gang', ply: 'formply', stud: '2x6', waler: '2x6', tie: 'she-bolt', braces: 'left', surface: 'C', rate: 2, temp: 25, density: 2200, cement: 'high-scm', placement: 'full-head', vertSize: '#6', vertAt: 0.3, horizSize: '#4', horizAt: 0.3, curtains: 2, dowels: false },
 	};
 	for ( const [ kind, normalise, save ] of kinds ) {
 
@@ -271,7 +271,7 @@ test( 'slabs and columns save only what\'s set', () => {
 	// Round trips, with every key changed.
 	const changed = {
 		[ D.SLAB ]: { label: 'S9', fc: 35, exposure: 'C-1', code: 'aci', cover: 40, aggregate: 14, waste: 3, stage: 'stripped', points: [ [ 0, 0 ], [ 12, 0 ], [ 12, 8 ], [ 0, 8 ] ], thickness: 0.25, levelBy: 'level', height: 4, soffit: 104.2, support: 'frames', beams: 'timber', buggies: true, reshores: 2, drops: [ [ 6, 4, 2, 2, 0.1 ] ], botSize: '#6', botAt: 0.25, topSize: '#4', topAt: 0.3 },
-		[ D.COLUMN ]: { label: 'C9', fc: 40, exposure: 'F-2', code: 'aci', cover: 50, aggregate: 28, waste: 2, stage: 'poured', section: 'round', width: 0.6, length: 0.8, height: 4.2, levelBy: 'footing', bottom: 99, on: 'iabc12345', forms: 'steel-round', rate: 3, temp: 20, density: 2300, cement: 'blend', placement: 'top', barCount: 12, barSize: '#9', tieSize: '#4', tieAt: 0.3, tieType: 'spiral', lapAbove: false },
+		[ D.COLUMN ]: { label: 'C9', fc: 40, exposure: 'F-2', code: 'aci', cover: 50, aggregate: 28, waste: 2, stage: 'poured', section: 'round', width: 0.6, length: 0.8, height: 4.2, levelBy: 'footing', bottom: 99, on: 'iabc12345', forms: 'steel-round', surface: 'C', rate: 3, temp: 20, density: 2300, cement: 'blend', placement: 'top', barCount: 12, barSize: '#9', tieSize: '#4', tieAt: 0.3, tieType: 'spiral', lapAbove: false },
 	};
 	for ( const [ kind, normalise, save ] of [ [ D.SLAB, D.normaliseSlab, D.saveSlab ], [ D.COLUMN, D.normaliseColumn, D.saveColumn ] ] ) {
 
@@ -435,6 +435,16 @@ test( 'job-built wall: spacing from the pressure', () => {
 	// Faster and colder pours tighten it; a retarder too.
 	const counted = params => formsOf( params ).quantities.studs.count + formsOf( params ).quantities.ties.count;
 	assert.ok( counted( { ...w, rate: 2 } ) > counted( w ) && counted( { ...w, temp: 2 } ) >= counted( w ) && counted( { ...w, cement: 'gu-retarded' } ) > counted( w ) );
+	// A class C surface (buried) lets the forms deflect L/270 for L/360: it only tells where the
+	// ply's deflection governs, at low pressures. At 19.5 kPa (a ply footing form 0.83 m deep, at the
+	// full head) the ply spans 0.399 at L/360, studs 12 in, and 0.408 at L/270 (bending), 16 in.
+	assert.equal( Math.round( F.jobBuiltSpacing( 19.5 ).studs / IN ), 12 );
+	assert.equal( Math.round( F.jobBuiltSpacing( 19.5, { surface: 'C' } ).studs / IN ), 16 );
+	assert.ok( near( S.spanLimit( 19500, S.PLY.plyform, { support: 0.038, limit: 270 } ).deflection, S.spanLimit( 19500, S.PLY.plyform, { support: 0.038 } ).deflection * Math.cbrt( 360 / 270 ), 1e-9 ) );
+	// At 49.56 bending and shear govern: the same either way.
+	assert.deepEqual( formsOf( { ...w, surface: 'C' } ).spacing.studs, plan.spacing.studs );
+	// A short wall's runs read to the tenth of a metre, not as none.
+	assert.match( formsOf( D.normaliseWall( { points: [ [ 0, 0 ], [ 0.3, 0 ] ] } ) ).summary, /: 6 studs, 3\.6 m of double waler \(7\.2 m of 2x4\), 6 ties, 1 sheet, 1 pipe brace at 2\.1 m$/ );
 	// Nothing works: a stop, laid out at the closest step.
 	const none = F.jobBuiltSpacing( 400 );
 	assert.ok( none.fails.length > 0 );
@@ -462,6 +472,17 @@ test( 'panels: rated, and the fastest pour they take', () => {
 	assert.equal( ties.length, 17 * 6 );
 	const joints = new Set( plan.members.filter( m => m.type === 'panel' && m.out[ 1 ] < 0 && m.y0 === 0 ).map( m => m.b[ 0 ].toFixed( 3 ) ) );
 	assert.ok( ties.every( m => joints.has( m.at[ 0 ].toFixed( 3 ) ) ), 'at the joints' );
+	// At the full liquid head the rate doesn't matter: place it from the top, or forms rated for it.
+	const full = formsOf( { ...w, placement: 'full-head' } ).flags.find( f => f.id === 'panel-rating' );
+	assert.match( full.text, /^84\.8 kPa at the full liquid head is over the panels' 50 kPa: place it from the top, vibrated, no faster than 1\.5 m\/h, or use forms rated for the full head\.$/ );
+	// Hand-set panels topped with 4, 3 or 2 ft fillers, the stack that runs least over the top: a
+	// 3.0 m wall 2.44 + 0.61 (3.05), not 2.44 + 1.22 (3.66).
+	const heights = S.PANELS[ 'hand-set' ].heights;
+	const stack = h => F.panelStack( h, heights ).map( x => x.toFixed( 2 ) ).join( ' + ' );
+	assert.deepEqual( [ 0.6, 1.2, 2.4, 2.6, 3, 3.3, 4.8 ].map( stack ), [ '0.61', '1.22', '2.44', '2.44 + 0.61', '2.44 + 0.61', '2.44 + 0.91', '2.44 + 2.44' ] );
+	assert.deepEqual( formsOf( { ...w, height: 3 } ).quantities.panels.stack.map( h => h.toFixed( 2 ) ), [ '2.44', '0.61' ] );
+	// Gang panels: 2.7 m with a 1.2 m panel on top, never two short ones for a tall one.
+	assert.deepEqual( [ 2.4, 3, 4.8 ].map( h => F.panelStack( h, S.PANELS.gang.heights ).join( ' + ' ) ), [ '2.7', '2.7 + 1.2', '2.7 + 1.2 + 1.2' ] );
 	const gang = formsOf( { ...w, forms: 'gang' } );
 	assert.ok( ! gang.flags.some( f => f.id === 'panel-rating' ) );
 	assert.equal( gang.pressure.rating, 80 );
@@ -837,7 +858,9 @@ test( 'reshores and on grade', () => {
 	const plan = falsework( square( 10, { reshores: 2 } ) );
 	assert.equal( plan.quantities.reshores, 108 );
 	assert.equal( plan.members.filter( m => m.type === 'reshore' ).length, 54 );
-	assert.ok( plan.flags.some( f => f.id === 'reshore' ) );
+	// The count is the most it takes, a reshore at every shore's place on each level: an upper bound
+	// for the engineer's layout, said so.
+	assert.match( plan.flags.find( f => f.id === 'reshore' ).text, /^Reshored 2 levels below: up to 108, a reshore at every shore's place on each level\. That's the most it takes;/ );
 	// On grade: edge boards on stakes, no deck or shores; 8 m² of contact.
 	const grade = falsework( square( 10, { support: 'on-grade' } ) );
 	assert.equal( grade.contact, 8 );
@@ -878,16 +901,22 @@ test( 'column forms: job-built ply with clamps up the column', () => {
 	assert.equal( plan.quantities.clamps.count, clamps.length );
 	assert.equal( plan.members.filter( m => m.type === 'stud' ).length, 12 );
 	assert.equal( plan.members.filter( m => m.type === 'ply' ).length, 4 );
-	assert.equal( plan.summary, `Plyform with 3 stiffeners a face (2x4 on edge), ${ clamps.length } column clamps from 18 in apart at the foot (12.3 kN a side at most, of 22), 2 sheets, 2 pipe braces` );
+	assert.equal( plan.summary, `Plyform with 3 stiffeners a face (2x4 on edge), ${ clamps.length } column clamps from 18 in apart at the foot (6.1 kN a side at most, of 22), 2 sheets, 2 pipe braces` );
 	// At 2 m/h from the top: 63.67 kPa, the same bottom spacing and no more clamps (the foot's clamps
 	// are set by the stiffeners' span either way).
 	const slower = columnOf( { placement: 'top', rate: 2 } );
 	assert.ok( near( slower.pressure.design, 63.67, 0.005 ) );
 	assert.ok( slower.quantities.clamps.count <= plan.quantities.clamps.count );
-	// A wide face takes more stiffeners, and the clamps close up to stay within 22 kN.
+	// Each clamp's two side bars share the face's load: the foot's, 0.15 m up under 2.85 m of head
+	// (67.10 kPa), carries 67.10 × 18 in × 0.4 m / 2 = 6.14 kN on each, well within 22 kN.
+	assert.ok( near( clamps[ 0 ].load, 2400 * 9.81 * 2.85 / 1000 * 18 * IN * 0.4 / 2, 1e-6 ), String( clamps[ 0 ].load ) );
+	// A wide face takes more stiffeners, and the clamps stay within 22 kN a side bar: 0.8 m across at
+	// 18 in is 67.10 × 0.457 × 0.8 / 2 = 12.3 kN on each (taking the whole face on one bar, 24.5 kN,
+	// would close them up to 16 in for nothing).
 	const wide = columnOf( { section: 'rect', width: 0.3, length: 0.8 } );
 	assert.deepEqual( wide.quantities.stiffeners.perFace, [ 3, 5 ] );
-	assert.ok( wide.members.filter( m => m.type === 'clamp' ).every( m => m.load <= 22 + 1e-9 ) && Math.round( wide.spacing.clamps / IN ) === 16 );
+	assert.ok( wide.members.filter( m => m.type === 'clamp' ).every( m => m.load <= 22 + 1e-9 ) && Math.round( wide.spacing.clamps / IN ) === 18 );
+	assert.ok( near( wide.quantities.clamps.most, 12.27, 0.005 ), String( wide.quantities.clamps.most ) );
 	// Over 0.9 m: heavier clamps, or a wall form.
 	assert.ok( columnOf( { width: 1.0 } ).flags.some( f => f.id === 'clamp-size' ) );
 	// Two braces at right angles; four over 4.5 m.

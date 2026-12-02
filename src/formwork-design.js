@@ -16,7 +16,7 @@
 // the pour's bottom (the ground beside it is `ground`, the same frame, for brace feet and stakes).
 // Every face is laid out leg by leg along its line, `out` the plan direction away from the concrete.
 
-import { BOARDS, BOARD_MOST, BRACE, CLAMP, COLUMN_FORMS, DENSITY, FILLER_LEAST, G, INCH, KICKED_OVER, LUMBER, PANELS, PLY, SHEET_SIZE, SPREADER_AT, STAKE, STEPS, TIES, TUBES, TUBE_CHECK, WALER_ENDS, lumberMember, spanLimit, stepDown } from './concrete-sizes.js';
+import { BOARDS, BOARD_MOST, BRACE, CLAMP, COLUMN_FORMS, DEFLECTION, DENSITY, FILLER_LEAST, G, INCH, KICKED_OVER, LUMBER, PANELS, PLY, SHEET_SIZE, SPREADER_AT, STAKE, STEPS, TIES, TUBES, TUBE_CHECK, WALER_ENDS, lumberMember, spanLimit, stepDown } from './concrete-sizes.js';
 import { formPressure, maxRate } from './form-pressure.js';
 import { columnLength, isLoop, padOutline } from './concrete-design.js';
 
@@ -167,11 +167,13 @@ export function walerRows( height, spacing ) {
 
 // A job-built form's spacing at pressure p (kPa): the sheathing's span sets the studs, the studs'
 // span (each carrying p × the stud spacing) the walers, and the smaller of the walers' span and a
-// tie's safe load over p × the waler spacing the ties, each rounded down to its steps. { studs,
-// walers, ties, tieLoad (kN), spans: { ply, stud, waler, tie }, fails: [ which had no step ] }.
-export function jobBuiltSpacing( p, { ply = 'plyform', stud = '2x4', waler = '2x4', tie = 'snap' } = {} ) {
+// tie's safe load over p × the waler spacing the ties, each rounded down to its steps; each deflecting
+// no more than the surface's class allows. { studs, walers, ties, tieLoad (kN), spans: { ply, stud,
+// waler, tie }, fails: [ which had no step ] }.
+export function jobBuiltSpacing( p, { ply = 'plyform', stud = '2x4', waler = '2x4', tie = 'snap', surface = 'A-B' } = {} ) {
 
 	const w = p * 1000;
+	const limit = DEFLECTION[ surface ] ?? DEFLECTION[ 'A-B' ];
 	const fails = [];
 	const pick = ( limit, steps, name ) => {
 
@@ -180,13 +182,13 @@ export function jobBuiltSpacing( p, { ply = 'plyform', stud = '2x4', waler = '2x
 		return step ?? steps[ 0 ];
 
 	};
-	const plySpan = spanLimit( w, PLY[ ply ] ?? PLY.plyform, { support: LUMBER[ stud ].b } );
+	const plySpan = spanLimit( w, PLY[ ply ] ?? PLY.plyform, { support: LUMBER[ stud ].b, limit } );
 	const studs = pick( plySpan.span, STEPS.studs, 'studs' );
 	const studMember = lumberMember( stud, { repetitive: true } );
-	const studSpan = spanLimit( w * studs, studMember, { support: 2 * studMember.d } );
+	const studSpan = spanLimit( w * studs, studMember, { support: 2 * studMember.d, limit } );
 	const walers = pick( studSpan.span, STEPS.walers, 'walers' );
 	const walerMember = lumberMember( waler, { plies: 2 } );
-	const walerSpan = spanLimit( w * walers, walerMember, { support: 2 * walerMember.d } );
+	const walerSpan = spanLimit( w * walers, walerMember, { support: 2 * walerMember.d, limit } );
 	const tieSpan = TIES[ tie ].swl * 1000 / ( w * walers );
 	const ties = pick( Math.min( walerSpan.span, tieSpan ), STEPS.ties, 'ties' );
 	return { studs, walers, ties, tieLoad: p * walers * ties, spans: { ply: plySpan, stud: studSpan, waler: walerSpan, tie: tieSpan }, fails };
@@ -410,19 +412,52 @@ function jobBuilt( params, shape, pressure, { faces, ground, braces, thickness =
 function jobBuiltSummary( params, spacing, q, pad ) {
 
 	const inches = m => `${ Math.round( m / INCH ) } in`;
+	// Metres to the tenth under 10, so a short run doesn't read as none.
+	const metres = m => m.toFixed( m < 10 ? 1 : 0 );
 	const ply = params.ply === 'formply' ? '18.5 mm form ply' : 'Plyform';
 	const tie = TIES[ params.tie ].label;
 	const how = `${ ply } on ${ params.stud } studs at ${ inches( spacing.studs ) }, double ${ params.waler } walers at ${ inches( spacing.walers ) }${ pad ? '' : `, ${ tie }s at ${ inches( spacing.ties ) } (${ spacing.tieLoad.toFixed( 1 ) } kN each)` }`;
 	const counts = [
 		`${ q.studs.count } studs`,
-		`${ q.walers.metres.toFixed( 0 ) } m of double waler (${ q.walers.lumber.toFixed( 0 ) } m of ${ params.waler })`,
+		`${ metres( q.walers.metres ) } m of double waler (${ metres( q.walers.lumber ) } m of ${ params.waler })`,
 		pad ? '' : `${ q.ties.count } ties`,
-		`${ q.plySheets } sheets`,
-		q.braces.count ? `${ q.braces.count } pipe braces at ${ q.braces.at.toFixed( 1 ) } m` : '',
+		`${ q.plySheets } sheet${ q.plySheets === 1 ? '' : 's' }`,
+		q.braces.count ? `${ q.braces.count } pipe brace${ q.braces.count === 1 ? '' : 's' } at ${ q.braces.at.toFixed( 1 ) } m` : '',
 		q.kickers.count ? `${ q.kickers.count } 2x4 kickers to stakes` : '',
 		q.stakes.count ? `${ q.stakes.count } stakes` : '',
 	].filter( Boolean );
 	return `${ how }: ${ counts.join( ', ' ) }`;
+
+}
+
+// The panels stacked up a wall `height` tall, bottom first: tall panels with up to two shorter ones
+// on top (fillers, a hand-set panel's 4, 3 or 2 ft), at least one tall panel where the wall's taller
+// than the shorter ones, the stack that runs least over the top, then the one with fewest panels.
+// `heights` tallest first.
+export function panelStack( height, heights ) {
+
+	const [ tall, ...shorts ] = heights;
+	const tops = [ [] ];
+	for ( let i = 0; i < shorts.length; i ++ ) {
+
+		tops.push( [ shorts[ i ] ] );
+		for ( let j = i; j < shorts.length; j ++ ) tops.push( [ shorts[ i ], shorts[ j ] ] );
+
+	}
+
+	let best = null;
+	for ( const top of tops ) {
+
+		const rest = height - top.reduce( ( sum, h ) => sum + h, 0 );
+		const n = Math.max( height > shorts[ 0 ] + 1e-6 ? 1 : 0, Math.ceil( rest / tall - 1e-6 ) );
+		const stack = [ ...Array( n ).fill( tall ), ...top ];
+		if ( ! stack.length ) continue;
+		const over = stack.reduce( ( sum, h ) => sum + h, 0 ) - height;
+		if ( ! best || over < best.over - 1e-6 || ( over < best.over + 1e-6 && stack.length < best.stack.length ) ) best = { stack, over };
+
+	}
+
+	return best.stack;
 
 }
 
@@ -435,17 +470,7 @@ function panelForms( params, shape, pressure, { faces, ground } ) {
 	const p = pressure.design;
 	const fastest = maxRate( system.rating, { element: 'wall', height, temp: params.temp, density: params.density, cement: params.cement } );
 	const members = [];
-	// The stack: tall panels, topped with a short one where that's enough, else another tall.
-	const [ tall, short ] = system.heights;
-	const stack = [];
-	let up = 0;
-	while ( up < height - 1e-6 ) {
-
-		const next = height - up <= short + 1e-6 && stack.length ? short : tall;
-		stack.push( next );
-		up += next;
-
-	}
+	const stack = panelStack( height, system.heights );
 
 	let panels = 0, fillers = 0;
 	const sizes = {};
@@ -538,10 +563,14 @@ function panelForms( params, shape, pressure, { faces, ground } ) {
 	const add = ( id, level, text, source ) => flags.push( { id, level, text, source } );
 	if ( p > system.rating + 1e-9 ) {
 
-		const rate = `${ params.rate.toFixed( params.rate < 1 ? 2 : 1 ) } m/h`;
-		const instead = params.forms === 'hand-set' ? 'or use gang forms' : 'or use forms engineered for it';
-		const slower = fastest > 0 && Number.isFinite( fastest ) ? `pour no faster than ${ fastest.toFixed( 2 ).replace( /0$/, '' ) } m/h` : 'no pour rate brings it under (the least pressure is over the rating)';
-		add( 'panel-rating', 'stop', `${ p.toFixed( 1 ) } kPa at ${ rate }${ params.placement === 'full-head' ? ' (full liquid head)' : '' } is over the panels' ${ system.rating } kPa: ${ slower }, ${ instead }.`, SOURCES.panels );
+		// At the full liquid head the rate doesn't matter: only placing it from the top, vibrated,
+		// brings the pressure down to the rate's.
+		const fullHead = params.placement === 'full-head';
+		const rate = fullHead ? 'the full liquid head' : `${ params.rate.toFixed( params.rate < 1 ? 2 : 1 ) } m/h`;
+		const instead = fullHead ? 'or use forms rated for the full head' : params.forms === 'hand-set' ? 'or use gang forms' : 'or use forms engineered for it';
+		const fits = fastest > 0 && Number.isFinite( fastest );
+		const slower = fits ? `${ fullHead ? 'place it from the top, vibrated, ' : 'pour ' }no faster than ${ fastest.toFixed( 2 ).replace( /0$/, '' ) } m/h` : 'no pour rate brings it under (the least pressure is over the rating)';
+		add( 'panel-rating', 'stop', `${ p.toFixed( 1 ) } kPa at ${ rate } is over the panels' ${ system.rating } kPa: ${ slower }, ${ instead }.`, SOURCES.panels );
 
 	}
 
@@ -791,10 +820,11 @@ function pressureAt( pressure, height, y, density = DENSITY ) {
 
 // The clamps up a job-built column form `height` tall: the first 0.15 m up, each next at the smaller
 // of the stiffeners' span and what keeps a clamp within its safe load (the pressure over the spacing
-// and the column's width, on a side bar), both at the pressure where the one below is (it eases up
-// the column as the head falls), rounded down to the clamp steps and no more than 0.61 m; the last
-// within 0.3 m of the top. { rows: [ { y, spacing, load, p } ], fails: [ the heights no step fits ] }.
-export function clampRows( pressure, { height, width, stiffeners, density = DENSITY } ) {
+// and the column's width, shared by the clamp's two side bars, each in tension with half), both at
+// the pressure where the one below is (it eases up the column as the head falls), rounded down to
+// the clamp steps and no more than 0.61 m; the last within 0.3 m of the top. { rows: [ { y, spacing, load (kN on a side bar), p } ], fails: [ the
+// heights no step fits ] }.
+export function clampRows( pressure, { height, width, stiffeners, density = DENSITY, limit = DEFLECTION[ 'A-B' ] } ) {
 
 	const member = lumberMember( STIFFENER, { repetitive: true } );
 	const rows = [];
@@ -803,11 +833,11 @@ export function clampRows( pressure, { height, width, stiffeners, density = DENS
 	for ( let guard = 0; guard < 200; guard ++ ) {
 
 		const p = pressureAt( pressure, height, y, density );
-		const span = spanLimit( Math.max( 1, p * 1000 * stiffeners ), member, { support: 2 * member.d } ).span;
-		const step = stepDown( Math.min( span, CLAMP.widest, CLAMP.side / Math.max( 1e-6, p * width ) ), STEPS.clamps );
+		const span = spanLimit( Math.max( 1, p * 1000 * stiffeners ), member, { support: 2 * member.d, limit } ).span;
+		const step = stepDown( Math.min( span, CLAMP.widest, CLAMP.side / Math.max( 1e-6, p * width / 2 ) ), STEPS.clamps );
 		if ( step === null ) fails.push( y );
 		const spacing = step ?? STEPS.clamps[ 0 ];
-		rows.push( { y, spacing, load: p * spacing * width, p } );
+		rows.push( { y, spacing, load: p * spacing * width / 2, p } );
 		if ( height - y <= WALER_ENDS.top + 1e-9 ) break;
 		y = Math.min( y + spacing, height - 0.1 );
 
@@ -840,7 +870,8 @@ export function columnForms( params, shape, levels = null, { ground = 0 } = {} )
 
 		// Ply on four faces, the two across u running past the others' edges; 2x4 stiffeners on edge
 		// on each face, no further apart than the ply spans at the pressure, at least two a face.
-		const plySpan = spanLimit( p * 1000, ply, { support: stud.b } ).span;
+		const limit = DEFLECTION[ params.surface ] ?? DEFLECTION[ 'A-B' ];
+		const plySpan = spanLimit( p * 1000, ply, { support: stud.b, limit } ).span;
 		const across = [ width, length ];
 		const counts = across.map( w => Math.max( 2, Math.ceil( w / plySpan - 1e-9 ) + 1 ) );
 		const faces = columnFaces( width, length );
@@ -858,7 +889,7 @@ export function columnForms( params, shape, levels = null, { ground = 0 } = {} )
 		} );
 		// The stiffeners' spacing on the wider face sets the clamps.
 		const gap = Math.max( ...across.map( ( w, i ) => ( w + 2 * ply.thick - stud.b ) / ( counts[ i ] - 1 ) ) );
-		const { rows, fails } = clampRows( pressure, { height, width: Math.max( width, length ), stiffeners: gap, density: params.density } );
+		const { rows, fails } = clampRows( pressure, { height, width: Math.max( width, length ), stiffeners: gap, density: params.density, limit } );
 		out = ply.thick + stud.d;
 		for ( const row of rows ) members.push( { type: 'clamp', y: row.y, width: width + 2 * out, length: length + 2 * out, load: row.load } );
 		const most = rows.reduce( ( m, r ) => Math.max( m, r.load ), 0 );
