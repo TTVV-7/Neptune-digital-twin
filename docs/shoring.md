@@ -577,7 +577,7 @@ Any can be chosen in the P panel's *support levels*.
   summary and the support levels say so (*rakers on sides 2 and 4 (no room for tiebacks)*). *all* on
   a wide pit gives rakers all round, as wide pits had before. Saved only when set.
 - **How far tiebacks reach**: one note for the tied-back sides whose tiebacks reach as far (to the
-  metre; a shaped pit's edges can differ, a note for each distance), e.g. *Sides 1, 2, 3, 4:
+  metre; a shaped pit's edges can differ, a note for each distance), e.g. *All four sides:
   tiebacks reach about 13 m behind the walls. Under a neighbour's property, a street or utilities they need
   the owner's permission first (an encroachment agreement or easement; many cities also want them
   de-tensioned or cut at the end), and every utility located.* (common practice: an anchor easement;
