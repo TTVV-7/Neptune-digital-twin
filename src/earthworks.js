@@ -34,6 +34,7 @@ import { COLOUR_OPTIONS, LINING_OPTIONS, POLY, ROLL_OPTIONS, WEIGHTS, WEIGHT_OPT
 import { SECTION_ACTIONS, SECTION_READOUTS, clipTileMaterial, setUpSection } from './excavation-section.js';
 import { setUpTrenches } from './trenches.js';
 import { setUpManholes } from './manholes.js';
+import { setUpConcrete } from './concrete.js';
 import {
 	BRACINGS,
 	DEFAULT_WALL,
@@ -984,8 +985,12 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		shoreGround: shoring,
 	} );
 
+	// Footings, walls, slabs and columns with their forms and bars (concrete.js), on the ground as
+	// it's dug.
+	const concrete = setUpConcrete( { scene, camera, canvas, models, sidebar, panel, terrain, layers, toast } );
+
 	// For tests and for other features (the excavator) to build on.
-	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream }, trenches, manholes } );
+	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream }, trenches, manholes, concrete } );
 	return { terrain, dig, pour, spoil };
 
 }

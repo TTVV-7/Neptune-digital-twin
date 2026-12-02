@@ -5,7 +5,7 @@ import { salesOn } from './billing.js';
 import { search } from './search.js';
 import { VIEW_PIXELS, base64, siteView, tilesKey } from './site-view.js';
 import CATALOG from './build-catalog.json' with { type: 'json' };
-import { MAX_POINTS, MIN_POINTS, isSimple, polygonArea } from '../../src/polygon.js';
+import { MAX_POINTS, MIN_POINTS, insidePolygon, isSimple, polygonArea } from '../../src/polygon.js';
 import { BLANK_AT, BLANK_NAME, MAX_SLOPE, blankOf, cleanSlope, describeSlope, slopeParam } from '../../src/blank-site.js';
 import { DEFAULT_DEPTH, MAX_LENGTH, MIN_PATH, PIPES, normaliseTrench, pathOf, pathPlacement, pipeOf, saveTrench, trenchFlags, trenchGeometry, trenchVolumes, trenchWidth } from '../../src/trench-design.js';
 import { trenchShoring } from '../../src/trench-shoring.js';
@@ -14,6 +14,13 @@ import { SOILS, ratio, slopeOf } from '../../src/excavation-design.js';
 import { RAIL_POSTS, TYPES, isShoredPit, manholeLevels, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
 import { manholeShoring } from '../../src/manhole-shoring.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
+import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, WALL, WALL_FORMS, columnLength, concreteOrder, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline } from '../../src/concrete-design.js';
+import { DEFLECTION, EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concrete-sizes.js';
+import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
+import { columnForms, footingForms, wallForms } from '../../src/formwork-design.js';
+import { slabFalsework } from '../../src/falsework-design.js';
+import { pourRebar } from '../../src/rebar-design.js';
+import { BAR_OPTIONS } from '../../src/rebar-sizes.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
 // connected to someone's World Drive account through OAuth (oauth.js) lays out their construction
@@ -21,7 +28,8 @@ import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly
 // satellite imagery with a metre grid and what's placed drawn on, site-view.js), looks up the
 // library (build-catalog.json, npm run make-build-catalog: every item with its real size, and the
 // sets) and places equipment, sets, rows, flatten areas, laydown areas, stockpiles, trenches,
-// manholes and markups (dimensions, arrows and notes), moves and removes them, and shares the project. Projects are
+// manholes, concrete pours (footings, walls, slabs and columns with their forms and bars) and markups
+// (dimensions, arrows and notes), moves and removes them, and shares the project. Projects are
 // World Drive Build's own (build_layouts, build.js), so what Claude lays out opens in the editor
 // (/build/app/), and the other way round. Build Pro and the owner only.
 //
@@ -66,6 +74,26 @@ const TOUCHING = [ 'Barriers & fencing', 'Temporary covers' ];
 const PILE_VOLUME = 20000;
 const PILE_SIZE = 200;
 const LAYDOWN_SIZE = 1000;
+// add_concrete's elements: the kind each is, and what each takes besides project_id, element and
+// version.
+const POUR_KINDS = { 'strip-footing': FOOTING, 'pad-footing': FOOTING, wall: WALL, slab: SLAB, column: COLUMN };
+const POUR_ELEMENTS = Object.keys( POUR_KINDS );
+const POUR_SHARED = [ 'label', 'fc', 'exposure', 'code', 'bars' ];
+const POUR_PLACED = [ 'rate', 'temp', 'cement', 'placement' ];
+const POUR_TAKES = {
+	'strip-footing': [ 'points', 'loop', 'width', 'depth', 'bottom', 'forms', 'surface', ...POUR_PLACED ],
+	'pad-footing': [ 'east', 'north', 'heading', 'width', 'length', 'depth', 'bottom', 'forms', 'surface', ...POUR_PLACED ],
+	wall: [ 'points', 'loop', 'thickness', 'height', 'bottom', 'on', 'forms', 'tie', 'stud', 'waler', 'surface', ...POUR_PLACED ],
+	slab: [ 'points', 'thickness', 'soffit', 'soffit_height', 'support', 'beams', 'reshores', 'buggies' ],
+	column: [ 'east', 'north', 'heading', 'section', 'width', 'length', 'diameter', 'height', 'bottom', 'on', 'forms', 'surface', ...POUR_PLACED ],
+};
+// The forms each element takes, as add_concrete names them.
+const POUR_FORMS = { 'strip-footing': Object.values( FOOTING_FORMS ), 'pad-footing': Object.values( FOOTING_FORMS ), wall: Object.values( WALL_FORMS ), column: [ ...Object.values( COLUMN_FORMS( 'square' ) ), ...Object.values( COLUMN_FORMS( 'round' ) ) ] };
+// What each element's bars object takes.
+const POUR_BARS = { 'strip-footing': [ 'size', 'count', 'top_count', 'cross' ], 'pad-footing': [ 'size', 'spacing', 'top_spacing' ], wall: [ 'vertical', 'horizontal', 'curtains', 'dowels' ], slab: [ 'bottom', 'top' ], column: [ 'size', 'count', 'ties', 'lap_above' ] };
+// Said in every add_concrete reply: what the figures are, and aren't.
+const CONCRETE_AID = 'A planning aid, not a design: nothing here sizes a footing, wall, slab or column for its loads. Forms and shores are laid out from typical capacities and the standard three-span checks; the formwork and falsework actually built are to a professional engineer\'s design where WorkSafeBC Part 20 and CSA S269.1 require one, and the reinforcement is the structural engineer\'s: this only checks how it\'s detailed.';
+
 // Markups (src/markups.js): their colours, how many points each takes, and the most words.
 const MARKUP_KINDS = [ 'dimension', 'arrow', 'note' ];
 const MARKUP_COLOURS = [ 'red', 'amber', 'blue', 'green', 'white' ];
@@ -195,7 +223,7 @@ const TOOLS = [
 		inputSchema: { type: 'object', properties: { ...project }, required: [ 'project_id' ] }, annotations: { readOnlyHint: true }, run: getProject,
 	},
 	{
-		name: 'view_site', title: 'Look at the site', description: `A top-down satellite picture of the project's site (Google's imagery), north up, ${ VIEW_PIXELS } px square: a grid every few metres labelled in metres east (along the top, E+20) and north (down the left, N+20) of the site point (a red cross), and everything placed drawn on as its footprint, numbered with its get_project index (equipment yellow, with a tick to its front; flatten areas cyan; laydown areas their own colour; stockpiles orange; trenches an orange line along their path; manholes grey; markups their colour). Look before laying out, to see roads, buildings, trees, parking and open ground and to read positions for place_items off the grid, and again after, to check. The imagery can be a few years old. Each look is one of the plan's map views this month. A blank site (no map) is its plain ground with the grid instead, and isn't a map view.`,
+		name: 'view_site', title: 'Look at the site', description: `A top-down satellite picture of the project's site (Google's imagery), north up, ${ VIEW_PIXELS } px square: a grid every few metres labelled in metres east (along the top, E+20) and north (down the left, N+20) of the site point (a red cross), and everything placed drawn on as its footprint, numbered with its get_project index (equipment yellow, with a tick to its front; flatten areas cyan; laydown areas their own colour; stockpiles orange; trenches an orange line along their path; manholes grey; concrete pours light grey; markups their colour). Look before laying out, to see roads, buildings, trees, parking and open ground and to read positions for place_items off the grid, and again after, to check. The imagery can be a few years old. Each look is one of the plan's map views this month. A blank site (no map) is its plain ground with the grid instead, and isn't a map view.`,
 		inputSchema: { type: 'object', properties: { ...project, size: { type: 'number', minimum: 20, maximum: 2000, default: 150, description: 'Metres across (and up and down): 150 for a building lot, 400 or more for the streets round it' }, east: { type: 'number', description: 'The middle, metres east of the site point (default 0)' }, north: { type: 'number', description: 'The middle, metres north of the site point (default 0)' } }, required: [ 'project_id' ] },
 		annotations: { readOnlyHint: true }, run: viewSite,
 	},
@@ -247,6 +275,47 @@ const TOOLS = [
 		name: 'add_manhole', title: 'Set a manhole', description: `A manhole, catch basin, utility vault or handhole (the library's precast structures: manhole 1200 mm round, ${ TYPES.manhole.depth } m to its invert unless depth is given; catch-basin 0.61 × 0.91 m inside with a ${ TYPES[ 'catch-basin' ].sump } m sump, ${ TYPES[ 'catch-basin' ].depth } m; vault 2.44 × 3.66 m inside, ${ TYPES.vault.depth } m; handhole 0.61 × 0.91 m, ${ TYPES.handhole.depth } m), set in its own pit dug round it (clearance m each side to the pit's floor, its sides sloped for the soil, stepped or vertical, or shored: box (a four-sided steel manhole box, 6 to 16 ft inside in 2 ft steps, stacked for the rim and invert, a pipe cut-out where each trench comes in), slide-rail (four-sided, rail_posts corner where each side is 4 m or less, else linear posts with end panels and roller struts; an opening for each trench), sheet-piles (round the pit on a waler frame, corner braces 6 m and over across: a professional engineer designs them) or hydraulic (a hydraulic manhole brace for pits to 12 ft (3.66 m) a side and 20 ft (6.1 m) deep, sheeting plywood unless none or finform); the pit grows by the shoring's wall). Its rim follows the ground unless rim (m above the site point) is given; its invert is depth below the rim. add_trench's from_manhole and to_manhole join trenches to it: they take their inverts from it. Labelled MH1, CB1, VLT1, HH1... in turn unless label is given.`,
 		inputSchema: { type: 'object', properties: { ...project, ...point, ...heading, type: { type: 'string', enum: MANHOLE_TYPES, default: 'manhole' }, label: { type: 'string', maxLength: 12 }, depth: { type: 'number', minimum: 0.3, maximum: 12, description: 'm from the rim to the invert' }, rim: { type: 'number', description: 'm above the site point; omitted, it follows the ground' }, sump: { type: 'number', minimum: 0, maximum: 2, description: 'm below the invert' }, clearance: { type: 'number', minimum: 0, maximum: 3, default: 0.6, description: 'm round it to its pit\'s floor' }, sides: { type: 'string', enum: Object.keys( PIT_SIDES ), default: 'sloped' }, rail_posts: { type: 'string', enum: RAIL_POSTS_SAID, default: 'auto', description: 'a slide rail pit\'s posts: auto (corner posts where they fit), corner or linear; only with sides slide-rail' }, sheeting: { type: 'string', enum: SHEETINGS, default: 'plywood', description: 'behind a hydraulic brace\'s walers; only with sides hydraulic' }, soil: { type: 'string', enum: Object.keys( SOILS ), default: 'C' } }, required: [ 'project_id', 'east', 'north' ] },
 		run: addManhole,
+	},
+	{
+		name: 'add_concrete', title: 'Place a concrete pour', description: `A concrete pour drawn at real size with the forms a crew would build for it and the bars a rodbuster would place in it, as the editor's Footing, Wall, Slab and Column tools make them. element: strip-footing (along points, 2 to 50, loop: true to close it; 0.6 m wide, 0.3 m deep unless width and depth are given; forms lumber (side boards on stakes, to 0.6 m deep), ply (a short wall form) or earth (cast against it); bars { size, count, top_count, cross: { size, spacing } }, 2-15M along its bottom by default), pad-footing (east, north, heading; width across, length along, depth; 1.5 × 1.5 × 0.3 m; forms as a strip's; bars { size, spacing, top_spacing }, a 15M mat at 0.3 m each way), wall (along points, loop: true to close it; 0.2 m thick, 2.4 m tall; forms job-built (Plyform, 2x4 or 2x6 studs, doubled walers, ties: snap 10.0 kN, snap-heavy 14.9, coil 26.7, she-bolt 40.0, spaced from the concrete's pressure by ACI 347), hand-set (aluminium panels rated 50 kPa) or gang (crane-set panels rated 80 kPa), a panel past its rating flagged with the fastest pour it takes; on: the get_project index of the strip or pad footing it stands on (its path within it; needs version), dowelled into it; bars { vertical: { size, spacing }, horizontal: { size, spacing }, curtains: 1 or 2, dowels }, 15M at 0.4 m both ways, two curtains over 210 mm thick), slab (a suspended slab round points, 3 to 50, no edges crossing; 200 mm thick, its soffit soffit_height m over the ground (3) or at a soffit level; support post-shores (steel, 20 kN), alu-shores (45 kN), frames (22 kN a leg) or on-grade, under aluminium or timber (H20) joists and stringers, reshores 0 to 3 levels below, buggies for motorized buggies' heavier live load; bars { bottom: { size, spacing }, top: { size, spacing } }, a 15M bottom mat at 0.3 m) or column (east, north, heading; section square, rect or round; 400 mm square, 3 m tall; width (and length for rect) or diameter; forms job-built (ply with column clamps) or steel for square and rect, tube (fibre, Sonotube-type) or steel-round for round; on: a pad footing's index; bars { size, count, ties: { size, spacing, type: ties or spiral }, lap_above }, 8-25M with 10M ties at the most the code allows). Every element takes label (F1, W1, S1, C1... in turn unless given), fc (MPa: ${ Object.values( FC ).join( ', ' ) }), exposure (CSA A23.1: ${ Object.keys( EXPOSURES ).join( ', ' ) }), code (csa: metric bars 10M to 55M by CSA A23.1/A23.3, or aci: #3 to #18 by ACI 318; sizes in the other system are refused), bottom (m above the site point, else on the ground under it; a slab's is soffit), and for walls, columns and ply footings the pour: rate (m/h), temp (°C), cement and placement. The reply: the concrete to order (m³, yd³), form contact, the forms or shoring on level ground, the rebar by size, and the checks (pressure, ties, shores, cover, spacing, least steel, dowel embedment); the editor has the bar list. ${ CONCRETE_AID }`,
+		inputSchema: { type: 'object', properties: {
+			...project,
+			element: { type: 'string', enum: POUR_ELEMENTS },
+			points: { type: 'array', minItems: MIN_PATH, maxItems: MAX_POINTS, description: 'a strip footing\'s or wall\'s centreline, or a slab\'s outline (3 or more), metres east and north of the site point', items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } }, required: [ 'east', 'north' ] } },
+			loop: { type: 'boolean', default: false, description: 'a strip footing or wall: its last point back to its first' },
+			...point, ...heading,
+			label: { type: 'string', maxLength: 12 },
+			width: { type: 'number', minimum: 0.15, maximum: 10, description: 'm: a footing\'s across, a column\'s side' },
+			length: { type: 'number', minimum: 0.15, maximum: 20, description: 'm: a pad\'s along, a rect column\'s other side' },
+			depth: { type: 'number', minimum: 0.1, maximum: 3, description: 'm, a footing\'s' },
+			thickness: { type: 'number', minimum: 0.075, maximum: 1.5, description: 'm, a wall\'s or slab\'s' },
+			height: { type: 'number', minimum: 0.3, maximum: 15, description: 'm, a wall\'s or column\'s' },
+			diameter: { type: 'number', minimum: 0.15, maximum: 3, description: 'm, a round column\'s' },
+			section: { type: 'string', enum: Object.values( COLUMN_SECTIONS ), default: 'square' },
+			bottom: { type: 'number', description: 'm above the site point; omitted, it stands on the ground under it' },
+			soffit: { type: 'number', description: 'm above the site point, a slab\'s underside' },
+			soffit_height: { type: 'number', minimum: 0.5, maximum: 30, default: 3, description: 'm, a slab\'s underside over the ground' },
+			on: { type: 'number', description: 'get_project index of the footing a wall or column stands on; needs version' },
+			forms: { type: 'string', enum: [ ...new Set( Object.values( POUR_FORMS ).flat() ) ] },
+			tie: { type: 'string', enum: Object.values( TIE_OPTIONS ), default: 'snap' },
+			stud: { type: 'string', enum: [ '2x4', '2x6' ], default: '2x4' },
+			waler: { type: 'string', enum: [ '2x4', '2x6' ], default: '2x4', description: 'doubled' },
+			surface: { type: 'string', enum: Object.keys( DEFLECTION ), description: 'the surface job-built forms leave, its class setting how far they may deflect: A-B (exposed, L/360; a wall\'s and column\'s) or C (buried or covered, L/270; a footing\'s)' },
+			support: { type: 'string', enum: Object.values( SLAB_SUPPORTS ), default: 'post-shores' },
+			beams: { type: 'string', enum: [ 'aluminium', 'timber' ], default: 'aluminium' },
+			reshores: { type: 'number', minimum: 0, maximum: 3, default: 0 },
+			buggies: { type: 'boolean', default: false },
+			rate: { type: 'number', minimum: 0.1, maximum: 10, default: 1.5, description: 'm/h, the rise of the concrete in the form' },
+			temp: { type: 'number', minimum: - 10, maximum: 40, default: 10, description: '°C, the concrete as placed' },
+			cement: { type: 'string', enum: Object.values( CEMENTS ), default: 'gu' },
+			placement: { type: 'string', enum: Object.values( PLACEMENTS ), description: 'top, or full-head (SCC, pumped from the bottom, slump over 175 mm, deep vibration); a column\'s is full-head' },
+			fc: { type: 'number', enum: Object.values( FC ), description: 'MPa; 25, a slab\'s or column\'s 30' },
+			exposure: { type: 'string', enum: Object.keys( EXPOSURES ), description: 'CSA A23.1 class: N; a wall F-2' },
+			code: { type: 'string', enum: [ 'csa', 'aci' ], default: 'csa' },
+			bars: { type: 'object', description: 'the element\'s bars, as the description gives them; sizes in the code\'s system (15M or #5)' },
+			...version,
+		}, required: [ 'project_id', 'element' ] },
+		run: addConcrete,
 	},
 	{
 		name: 'add_markup', title: 'Add a markup', description: 'Mark up the site as on a drawing: a dimension (a measured line between two points, labelled with its length on plan in metres, or with height: true the difference in height between them), an arrow (a leader: from the point called out, where the arrowhead is, to where its words sit) or a note (a callout pinned to a spot: red for a hazard, amber for caution, blue for information). Points are metres east and north of the site point, and up (m above the site point, as the editor\'s "up") if given for every point; without up the markup sits on the ground. Returns the markup as stored (get_project lists it; remove_items takes it away).',
@@ -462,7 +531,7 @@ async function listProjects( { env, account, url } ) {
 }
 
 // What a placed thing is, for get_project.
-function describe( item, index ) {
+function describe( item, index, items = [] ) {
 
 	const known = ITEMS.get( item.library );
 	const out = { index, item: item.library ?? item.kind ?? null, name: item.name ?? known?.name ?? item.kind, east: item.east, north: item.north, heading: item.heading ?? 0 };
@@ -492,6 +561,9 @@ function describe( item, index ) {
 		if ( params ) Object.assign( out, { length: round( pathOf( params.points ).length ), carries: pipeOf( params ).label, sides: params.method === 'slope' && params.slopeBy === 'custom' && params.slope === 0 ? 'vertical' : SIDES_SAID[ params.method ], ...( params.method === 'hydraulic' && params.sheeting !== 'none' ? { sheeting: params.sheeting } : {} ) } );
 
 	}
+	// A concrete pour: what it is, its size, volume, forms, stage, rebar, its points on the site, and
+	// the footing it stands on (its index).
+	if ( isPourItem( item ) && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) Object.assign( out, pourOut( item, items ) );
 	// A dimension's length (or height) as its label in the editor says it.
 	const [ a, b ] = item.kind === 'markup' && item.params?.type === 'dimension' && Array.isArray( item.params.points ) ? item.params.points : [];
 	if ( a && b ) out.measures = `${ ( item.params.vertical ? Math.abs( ( b[ 2 ] ?? 0 ) - ( a[ 2 ] ?? 0 ) ) : Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) ).toFixed( 1 ) } m`;
@@ -509,7 +581,7 @@ async function getProject( { env, account, url }, args ) {
 	const row = await ownProject( env, account, args.project_id );
 	// A blank site is nowhere on the map: no lat and lon, but its ground.
 	const where = row.blank ? { blank: blankOut( row.blank ) } : { lat: row.lat, lon: row.lon };
-	return text( { project_id: row.id, name: row.name, site: row.site, ...where, version: row.updated_at, editor: editorLink( url.origin, row ), items: row.layout.items.map( describe ) } );
+	return text( { project_id: row.id, name: row.name, site: row.site, ...where, version: row.updated_at, editor: editorLink( url.origin, row ), items: row.layout.items.map( ( item, index, items ) => describe( item, index, items ) ) } );
 
 }
 
@@ -517,7 +589,7 @@ async function getProject( { env, account, url }, args ) {
 
 // What's placed is drawn in these (r, g, b); laydown areas and markups in their own colours.
 const COLOURS = {
-	equipment: [ 255, 225, 77 ], flatten: [ 56, 217, 255 ], laydown: [ 255, 214, 10 ], stockpile: [ 255, 154, 60 ], trench: [ 217, 130, 43 ], manhole: [ 200, 200, 196 ],
+	equipment: [ 255, 225, 77 ], flatten: [ 56, 217, 255 ], laydown: [ 255, 214, 10 ], stockpile: [ 255, 154, 60 ], trench: [ 217, 130, 43 ], manhole: [ 200, 200, 196 ], concrete: [ 190, 190, 184 ],
 	red: [ 255, 59, 48 ], amber: [ 255, 176, 0 ], blue: [ 58, 134, 255 ], green: [ 52, 199, 89 ], white: [ 255, 255, 255 ],
 };
 // src/terrain.js's materials' angles of repose (degrees), for a cone pile's footprint.
@@ -549,6 +621,8 @@ function shapeOf( item, index ) {
 
 	}
 
+	// A concrete pour: its outline on the site, light grey, labelled with its index and label.
+	if ( isPourItem( item ) ) return pourShapeOn( item, index );
 	// A trench: its path, orange as a pit's lines are in the editor.
 	if ( item.kind === 'trench' && Array.isArray( p.points ) && p.points.length >= MIN_PATH ) return { type: 'line', points: pointsOut( item ).map( q => [ q.east, q.north ] ), colour: COLOURS.trench, label: `${ index } trench` };
 	if ( item.kind === 'flatten-zone' && sized ) return { type: 'box', ...at, heading, width: p.width, length: p.length, colour: COLOURS.flatten, fill: 0.12, label, area: true };
@@ -1317,6 +1391,393 @@ async function addManhole( context, args ) {
 	} );
 
 }
+
+// --- concrete --------------------------------------------------------------------------------------
+
+// The editor's normalise and save for a kind (src/concrete-design.js).
+const POUR_SAVE = { [ FOOTING ]: [ normaliseFooting, saveFooting ], [ WALL ]: [ normaliseWall, saveWall ], [ SLAB ]: [ normaliseSlab, saveSlab ], [ COLUMN ]: [ normaliseColumn, saveColumn ] };
+const isPourItem = item => Object.hasOwn( POUR_SAVE, item?.kind ) && item.params;
+const pourOf = item => POUR_SAVE[ item.kind ][ 0 ]( item.params );
+// A pour as get_project names it.
+const elementOf = item => item.kind === FOOTING ? ( item.params?.shape === 'pad' ? 'pad-footing' : 'strip-footing' ) : item.kind === WALL ? 'wall' : item.kind;
+
+// A pour as get_project lists it: { element, label, size, volume (m³, neat), forms, stage, rebar_kg,
+// code (aci, where its bars are # bars), id (where something stands on it), points (a strip's, wall's
+// or slab's on the site, as add_concrete takes them), on (the index of the footing a wall or column
+// stands on) }.
+function pourOut( item, items ) {
+
+	const params = pourOf( item );
+	const kind = item.kind;
+	const shape = pourShape( kind, params );
+	const at = k => Math.round( k * 1000 ) / 1000;
+	const size = {
+		[ FOOTING ]: params.shape === 'pad' ? { width: params.width, length: params.length, depth: params.depth } : { width: params.width, depth: params.depth, length: round( shape.length ) },
+		[ WALL ]: { thickness: params.thickness, height: params.height, length: round( shape.length ) },
+		[ SLAB ]: { thickness: params.thickness, area: round( shape.area ), ...( params.levelBy === 'level' && params.soffit !== null ? { soffit: params.soffit } : { soffit_height: params.height } ) },
+		[ COLUMN ]: params.section === 'round' ? { section: 'round', diameter: params.width, height: params.height } : { section: params.section, width: params.width, ...( params.section === 'rect' ? { length: params.length } : {} ), height: params.height },
+	}[ kind ];
+	const footingIndex = params.on && ( kind === WALL || kind === COLUMN ) && params.levelBy === 'footing' ? items.findIndex( other => other.kind === FOOTING && other.id === params.on ) : - 1;
+	const footing = footingIndex >= 0 ? { params: normaliseFooting( items[ footingIndex ].params ) } : null;
+	const out = { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourRebar( kind, params, shape, null, { on: footing } ).total };
+	if ( params.code === 'aci' ) out.code = 'aci';
+	// The id walls and columns standing on it name (models.js idOf), where it has one.
+	if ( item.id ) out.id = item.id;
+	if ( params.points && ( kind !== FOOTING || params.shape !== 'pad' ) ) out.points = pointsOut( { ...item, params } );
+	if ( footingIndex >= 0 ) out.on = footingIndex;
+	return out;
+
+}
+
+// A pour as view_site draws it: a strip's or wall's outline (a loop's outside edge), a slab's
+// outline, a pad or square column's box, a round column's circle; light grey, its index and label.
+function pourShapeOn( item, index ) {
+
+	const params = pourOf( item );
+	const at = { east: Number( item.east ) || 0, north: Number( item.north ) || 0 };
+	const heading = Number( item.heading ) || 0;
+	const label = `${ index }${ params.label ? ` ${ short( params.label ) }` : '' }`;
+	const onSite = ring => pointsOut( { ...at, heading, params: { points: ring } } ).map( q => [ q.east, q.north ] );
+	if ( item.kind === COLUMN && params.section === 'round' ) return { type: 'circle', ...at, radius: params.width / 2, colour: COLOURS.concrete, label };
+	if ( item.kind === COLUMN ) return { type: 'box', ...at, heading, width: params.width, length: columnLength( params ), colour: COLOURS.concrete, fill: 0.4, label };
+	if ( item.kind === FOOTING && params.shape === 'pad' ) return { type: 'box', ...at, heading, width: params.width, length: params.length, colour: COLOURS.concrete, fill: 0.3, label };
+	if ( item.kind === SLAB ) return { type: 'polygon', points: onSite( params.points ), colour: COLOURS.concrete, fill: 0.2, label, area: true };
+	const rings = stripOutline( params.points, item.kind === WALL ? params.thickness : params.width ).sort( ( a, b ) => polygonArea( b ) - polygonArea( a ) );
+	return { type: 'polygon', points: onSite( rings[ 0 ] ), colour: COLOURS.concrete, fill: isLoop( params.points ) ? 0 : 0.3, label };
+
+}
+
+// A bar size in a pour's code, or refused naming the code's sizes.
+function barSize( value, code, name ) {
+
+	const sizes = Object.values( BAR_OPTIONS( code ) );
+	if ( ! sizes.includes( value ) ) throw new ToolError( `${ name } must be one of ${ sizes.join( ', ' ) } (${ code === 'aci' ? 'ACI 318\'s # bars' : 'CSA\'s metric bars; code: aci for # bars' })` );
+	return value;
+
+}
+
+// A bars object's keys as the element's params: { size, count, ... } -> { longSize, longCount, ... }.
+function pourBars( element, bars, code ) {
+
+	if ( bars === undefined || bars === null ) return {};
+	if ( typeof bars !== 'object' || Array.isArray( bars ) ) throw new ToolError( 'bars: an object, as the description gives it for the element' );
+	for ( const key of Object.keys( bars ) ) if ( ! POUR_BARS[ element ].includes( key ) ) throw new ToolError( `bars.${ key } doesn't go with a ${ element }: its bars take ${ POUR_BARS[ element ].join( ', ' ) }` );
+	const given = value => value !== undefined && value !== null;
+	const out = {};
+	const spacing = ( value, name ) => number( value, name, { min: 0, max: 1 } );
+	// A { size, spacing } pair into two keys.
+	const pair = ( value, name, sizeKey, atKey ) => {
+
+		if ( ! given( value ) ) return;
+		if ( typeof value !== 'object' ) throw new ToolError( `bars.${ name }: { size, spacing }` );
+		if ( given( value.size ) ) out[ sizeKey ] = barSize( value.size, code, `bars.${ name }.size` );
+		if ( given( value.spacing ) ) out[ atKey ] = spacing( value.spacing, `bars.${ name }.spacing (m, 0 for none)` );
+
+	};
+	if ( element === 'strip-footing' ) {
+
+		if ( given( bars.size ) ) out.longSize = barSize( bars.size, code, 'bars.size' );
+		if ( given( bars.count ) ) out.longCount = number( bars.count, 'bars.count', { min: 0, max: 20 } );
+		if ( given( bars.top_count ) ) out.topCount = number( bars.top_count, 'bars.top_count', { min: 0, max: 20 } );
+		pair( bars.cross, 'cross', 'crossSize', 'crossAt' );
+
+	} else if ( element === 'pad-footing' ) {
+
+		if ( given( bars.size ) ) out.matSize = barSize( bars.size, code, 'bars.size' );
+		if ( given( bars.spacing ) ) out.matAt = spacing( bars.spacing, 'bars.spacing (m)' );
+		if ( given( bars.top_spacing ) ) out.topMatAt = spacing( bars.top_spacing, 'bars.top_spacing (m, 0 for none)' );
+
+	} else if ( element === 'wall' ) {
+
+		pair( bars.vertical, 'vertical', 'vertSize', 'vertAt' );
+		pair( bars.horizontal, 'horizontal', 'horizSize', 'horizAt' );
+		if ( given( bars.curtains ) && ! [ 1, 2 ].includes( bars.curtains ) ) throw new ToolError( 'bars.curtains: 1 (down the middle) or 2 (one at each face)' );
+		if ( given( bars.curtains ) ) out.curtains = bars.curtains;
+		if ( given( bars.dowels ) ) out.dowels = bars.dowels === true;
+
+	} else if ( element === 'slab' ) {
+
+		pair( bars.bottom, 'bottom', 'botSize', 'botAt' );
+		pair( bars.top, 'top', 'topSize', 'topAt' );
+
+	} else if ( element === 'column' ) {
+
+		if ( given( bars.size ) ) out.barSize = barSize( bars.size, code, 'bars.size' );
+		if ( given( bars.count ) ) out.barCount = number( bars.count, 'bars.count', { min: 0, max: 64 } );
+		if ( given( bars.ties ) ) {
+
+			const ties = bars.ties;
+			if ( typeof ties !== 'object' ) throw new ToolError( 'bars.ties: { size, spacing, type }' );
+			if ( given( ties.size ) ) out.tieSize = barSize( ties.size, code, 'bars.ties.size' );
+			if ( given( ties.spacing ) ) out.tieAt = spacing( ties.spacing, 'bars.ties.spacing (m, 0 for the most allowed)' );
+			if ( given( ties.type ) && ! [ 'ties', 'spiral' ].includes( ties.type ) ) throw new ToolError( 'bars.ties.type: ties or spiral' );
+			if ( given( ties.type ) ) out.tieType = ties.type;
+
+		}
+
+		if ( given( bars.lap_above ) ) out.lapAbove = bars.lap_above === true;
+
+	}
+
+	return out;
+
+}
+
+// A footing item (strip or pad) on the site, as concrete-design.js standsOn takes it.
+function footingOnSite( item ) {
+
+	const params = normaliseFooting( item.params );
+	if ( params.shape !== 'pad' ) return { shape: 'strip', path: pointsOut( { ...item, params } ).map( q => [ q.east, q.north ] ), width: params.width };
+	const ring = padOutline( params )[ 0 ].map( ( [ u, v ] ) => [ u, v ] );
+	return { shape: 'pad', outline: pointsOut( { ...item, params: { points: ring } } ).map( q => [ q.east, q.north ] ) };
+
+}
+
+// A concrete pour (src/concrete-design.js): a strip or pad footing, a wall, a slab or a column, with
+// its forms (formwork-design.js, falsework-design.js) and its bars (rebar-design.js), saved as the
+// editor saves it and labelled in turn by kind; the reply says what it takes on level ground.
+async function addConcrete( context, args ) {
+
+	const given = value => value !== undefined && value !== null;
+	const element = args.element;
+	if ( ! POUR_ELEMENTS.includes( element ) ) throw new ToolError( `element must be one of ${ POUR_ELEMENTS.join( ', ' ) }` );
+	const kind = POUR_KINDS[ element ];
+	// Anything that doesn't go with the element, refused, naming what does.
+	const takes = [ ...POUR_SHARED, ...POUR_TAKES[ element ] ];
+	for ( const key of Object.keys( args ) ) {
+
+		if ( [ 'project_id', 'element', 'version' ].includes( key ) || ! given( args[ key ] ) || takes.includes( key ) ) continue;
+		const goes = POUR_ELEMENTS.filter( e => POUR_TAKES[ e ].includes( key ) || POUR_SHARED.includes( key ) );
+		throw new ToolError( `${ key } doesn't go with a ${ element }${ goes.length ? ` (it goes with ${ goes.join( ', ' ) })` : '' }: a ${ element } takes ${ takes.join( ', ' ) }` );
+
+	}
+
+	const code = args.code ?? 'csa';
+	if ( ! [ 'csa', 'aci' ].includes( code ) ) throw new ToolError( 'code must be csa (metric bars, CSA A23.1 / A23.3) or aci (# bars, ACI 318)' );
+	const raw = { code };
+	if ( given( args.fc ) ) {
+
+		if ( ! Object.values( FC ).includes( Number( args.fc ) ) ) throw new ToolError( `fc must be one of ${ Object.values( FC ).join( ', ' ) } (MPa)` );
+		raw.fc = Number( args.fc );
+
+	}
+
+	if ( given( args.exposure ) ) {
+
+		if ( ! Object.hasOwn( EXPOSURES, args.exposure ) ) throw new ToolError( `exposure must be one of ${ Object.keys( EXPOSURES ).join( ', ' ) } (CSA A23.1 Table 1)` );
+		raw.exposure = args.exposure;
+
+	}
+
+	// The forms, and the pour's rate, temperature, cement and how it's placed.
+	if ( given( args.forms ) ) {
+
+		const forms = element === 'column' ? ( args.section === 'round' ? Object.values( COLUMN_FORMS( 'round' ) ) : Object.values( COLUMN_FORMS( 'square' ) ) ) : POUR_FORMS[ element ];
+		if ( ! forms.includes( args.forms ) ) throw new ToolError( `forms must be one of ${ forms.join( ', ' ) } for a ${ element === 'column' ? `${ args.section === 'round' ? 'round' : 'square or rectangular' } column` : element }` );
+		raw.forms = args.forms;
+
+	}
+
+	if ( given( args.tie ) ) {
+
+		if ( ! Object.values( TIE_OPTIONS ).includes( args.tie ) ) throw new ToolError( `tie must be one of ${ Object.values( TIE_OPTIONS ).join( ', ' ) }` );
+		raw.tie = args.tie;
+
+	}
+
+	if ( given( args.surface ) ) {
+
+		if ( ! Object.hasOwn( DEFLECTION, args.surface ) ) throw new ToolError( `surface must be one of ${ Object.keys( DEFLECTION ).join( ', ' ) }` );
+		raw.surface = args.surface;
+
+	}
+
+	for ( const key of [ 'stud', 'waler' ] ) {
+
+		if ( ! given( args[ key ] ) ) continue;
+		if ( ! [ '2x4', '2x6' ].includes( args[ key ] ) ) throw new ToolError( `${ key } must be 2x4 or 2x6` );
+		raw[ key ] = args[ key ];
+
+	}
+
+	if ( given( args.rate ) ) raw.rate = number( args.rate, 'rate (m/h)', { min: 0.1, max: 10 } );
+	if ( given( args.temp ) ) raw.temp = number( args.temp, 'temp (°C)', { min: - 10, max: 40 } );
+	if ( given( args.cement ) ) {
+
+		if ( ! Object.values( CEMENTS ).includes( args.cement ) ) throw new ToolError( `cement must be one of ${ Object.values( CEMENTS ).join( ', ' ) }` );
+		raw.cement = args.cement;
+
+	}
+
+	if ( given( args.placement ) ) {
+
+		if ( ! Object.values( PLACEMENTS ).includes( args.placement ) ) throw new ToolError( `placement must be one of ${ Object.values( PLACEMENTS ).join( ', ' ) }` );
+		raw.placement = args.placement;
+
+	}
+
+	// Its size and level.
+	const size = ( name, min, max, key = name ) => {
+
+		if ( given( args[ name ] ) ) raw[ key ] = number( args[ name ], `${ name } (m)`, { min, max } );
+
+	};
+	if ( element === 'strip-footing' || element === 'pad-footing' ) {
+
+		if ( element === 'pad-footing' ) raw.shape = 'pad';
+		size( 'width', 0.2, 10 );
+		size( 'length', 0.2, 20 );
+		size( 'depth', 0.1, 3 );
+
+	} else if ( element === 'wall' ) {
+
+		size( 'thickness', 0.1, 1.5 );
+		size( 'height', 0.3, 12 );
+
+	} else if ( element === 'slab' ) {
+
+		size( 'thickness', 0.075, 1.5 );
+		if ( given( args.support ) && ! Object.values( SLAB_SUPPORTS ).includes( args.support ) ) throw new ToolError( `support must be one of ${ Object.values( SLAB_SUPPORTS ).join( ', ' ) }` );
+		if ( given( args.support ) ) raw.support = args.support;
+		if ( given( args.beams ) && ! [ 'aluminium', 'timber' ].includes( args.beams ) ) throw new ToolError( 'beams must be aluminium or timber (H20)' );
+		if ( given( args.beams ) ) raw.beams = args.beams;
+		if ( given( args.reshores ) ) raw.reshores = number( args.reshores, 'reshores (levels below)', { min: 0, max: 3 } );
+		if ( given( args.buggies ) ) raw.buggies = args.buggies === true;
+		if ( given( args.soffit ) && given( args.soffit_height ) ) throw new ToolError( 'Either soffit (a level) or soffit_height (over the ground), not both' );
+		if ( given( args.soffit ) ) Object.assign( raw, { levelBy: 'level', soffit: number( args.soffit, 'soffit (m above the site point)', { min: - 1000, max: 9000 } ) } );
+		size( 'soffit_height', 0.5, 30, 'height' );
+
+	} else if ( element === 'column' ) {
+
+		if ( given( args.section ) && ! Object.values( COLUMN_SECTIONS ).includes( args.section ) ) throw new ToolError( `section must be one of ${ Object.values( COLUMN_SECTIONS ).join( ', ' ) }` );
+		raw.section = args.section ?? ( given( args.diameter ) ? 'round' : 'square' );
+		if ( given( args.diameter ) && raw.section !== 'round' ) throw new ToolError( 'diameter: a round column\'s (section: round); a square or rectangular one takes width (and length)' );
+		if ( raw.section === 'round' && ( given( args.width ) || given( args.length ) ) ) throw new ToolError( 'A round column takes its diameter, not width or length' );
+		if ( raw.section === 'square' && given( args.length ) ) throw new ToolError( 'length: a rectangular column\'s (section: rect); a square one takes its width' );
+		size( 'width', 0.15, 3 );
+		size( 'length', 0.15, 3 );
+		size( 'diameter', 0.15, 3, 'width' );
+		size( 'height', 0.3, 15 );
+
+	}
+
+	if ( given( args.bottom ) ) {
+
+		if ( given( args.on ) ) throw new ToolError( 'Either bottom (a level) or on (a footing to stand on), not both' );
+		Object.assign( raw, { levelBy: 'level', bottom: number( args.bottom, 'bottom (m above the site point)', { min: - 1000, max: 9000 } ) } );
+
+	}
+
+	Object.assign( raw, pourBars( element, args.bars, code ) );
+	// Where: along points (a strip, a wall, a slab's outline), or at a point.
+	const path = element === 'strip-footing' || element === 'wall' || element === 'slab';
+	let at = null;
+	let world = null;
+	if ( path ) {
+
+		const slab = element === 'slab';
+		const least = slab ? MIN_POINTS : MIN_PATH;
+		if ( ! Array.isArray( args.points ) || args.points.length < least || args.points.length > MAX_POINTS ) throw new ToolError( `points: ${ least } to ${ MAX_POINTS } { east, north }, ${ slab ? 'round its outline' : 'along its centreline' }` );
+		world = args.points.map( ( p, i ) => [ round( number( p?.east, `points[${ i }].east`, { min: - 20000, max: 20000 } ) ), round( number( p?.north, `points[${ i }].north`, { min: - 20000, max: 20000 } ) ) ] );
+		if ( args.loop === true && ! slab ) world.push( [ ...world[ 0 ] ] );
+
+	} else {
+
+		at = where( args );
+
+	}
+
+	const facing = path ? 0 : turned( args.heading );
+	const make = layout => {
+
+		const params = { ...raw };
+		let east = at?.east, north = at?.north;
+		if ( path ) {
+
+			const placed = pathPlacement( world, 0 );
+			( { east, north } = placed );
+			params.points = placed.points;
+			if ( element === 'slab' ) {
+
+				if ( ! isSimple( params.points ) ) throw new ToolError( 'points: its edges cross, or two corners are in one place: give the outline corner by corner, round it one way' );
+
+			} else if ( pathOf( params.points ).length < 0.2 ) throw new ToolError( 'points: they\'re all in one place' );
+
+		}
+
+		// Standing on a footing (its get_project index): a wall's path within a strip or pad, a
+		// column's middle on a pad.
+		let footing = null;
+		if ( given( args.on ) ) {
+
+			footing = layout.items[ index( layout, args.on ) ];
+			if ( footing.kind !== FOOTING ) throw new ToolError( `on: item ${ args.on } is ${ footing.name ?? 'something else' }, not a footing (add_concrete strip-footing or pad-footing)` );
+			const site = footingOnSite( footing );
+			if ( element === 'column' && ( site.shape !== 'pad' || ! padUnder( [ east, north ], [ site ] ) ) ) throw new ToolError( `on: the column at ${ east }, ${ north } isn't on pad footing ${ args.on }: a column stands on a pad, its middle inside it` );
+			if ( element === 'wall' && ! standsOn( pointsOut( { east, north, heading: 0, params } ).map( q => [ q.east, q.north ] ), site ) ) throw new ToolError( `on: the wall's path isn't within footing ${ args.on } (within its width less 50 mm each side, and not past its ends)` );
+			footing.id ??= newId();
+			Object.assign( params, { levelBy: 'footing', on: footing.id } );
+
+		}
+
+		const [ normalise, saved ] = POUR_SAVE[ kind ];
+		const taken = layout.items.filter( item => item.kind === kind ).map( item => item.params?.label );
+		params.label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 12 ) : nextPourLabel( kind, taken );
+		const full = normalise( params );
+		return { full, footing, config: { name: full.label, kind, params: saved( full ), east, north, up: null, heading: facing, scale: 1 } };
+
+	};
+	return await change( context, args.project_id, layout => {
+
+		const { full, footing, config } = make( layout );
+		layout.items.push( config );
+		return pourSaid( kind, full, footing ? normaliseFooting( footing.params ) : null, layout.items.filter( item => item.kind === COLUMN ).map( item => ( { item, params: normaliseColumn( item.params ) } ) ), config );
+
+	}, given( args.on ) ? { version: args.version ?? null } : {} );
+
+}
+
+// What a pour takes, on level ground, as add_concrete says it: placed where and at what level, the
+// concrete to order, form contact, the forms' or falsework's summary, the bars by size, its checks,
+// and that it's a planning aid.
+function pourSaid( kind, params, footing, columns, config ) {
+
+	const shape = pourShape( kind, params );
+	const footingTop = footing ? footing.depth : null;
+	const levels = pourLevels( kind, params, 0, { footingTop } );
+	const ground = levels.ground - levels.bottom;
+	let plan;
+	if ( kind === SLAB ) {
+
+		// The columns under it, in its frame (it's placed facing north).
+		const under = columns.map( ( { item, params: c } ) => ( { at: [ ( Number( item.east ) || 0 ) - config.east, ( Number( item.north ) || 0 ) - config.north ], half: [ c.width / 2, columnLength( c ) / 2 ] } ) ).filter( c => insidePolygon( params.points, ...c.at ) );
+		plan = slabFalsework( params, shape, levels, () => 0, { columns: under } );
+
+	} else plan = { [ FOOTING ]: footingForms, [ WALL ]: wallForms, [ COLUMN ]: columnForms }[ kind ]( params, shape, levels, { ground } );
+	const rebar = pourRebar( kind, params, shape, levels, { on: footing ? { params: footing } : null } );
+	const order = concreteOrder( kind, params, shape.volume );
+	// Only the kind's own words are worked out: the others' sizes aren't in its params.
+	const what = {
+		[ FOOTING ]: () => params.shape === 'pad' ? `a pad footing ${ params.width.toFixed( 2 ) } × ${ params.length.toFixed( 2 ) } m, ${ params.depth.toFixed( 2 ) } m deep` : `a ${ shape.length.toFixed( 1 ) } m strip footing${ isLoop( params.points ) ? ' round a loop' : '' }, ${ params.width.toFixed( 2 ) } m wide, ${ params.depth.toFixed( 2 ) } m deep`,
+		[ WALL ]: () => `a ${ shape.length.toFixed( 1 ) } m wall${ isLoop( params.points ) ? ' round a loop' : '' }, ${ params.thickness.toFixed( 2 ) } m thick, ${ params.height.toFixed( 2 ) } m tall`,
+		[ SLAB ]: () => `a ${ shape.area.toFixed( 1 ) } m² slab, ${ Math.round( params.thickness * 1000 ) } mm thick${ params.support === 'on-grade' ? ', on grade' : '' }`,
+		[ COLUMN ]: () => `a ${ params.section === 'round' ? `${ Math.round( params.width * 1000 ) } mm round` : `${ Math.round( params.width * 1000 ) } × ${ Math.round( columnLength( params ) * 1000 ) } mm` } column, ${ params.height.toFixed( 2 ) } m tall`,
+	}[ kind ]();
+	let level = 'on the ground under it';
+	if ( params.levelBy === 'footing' ) level = `standing on ${ footing.label || 'its footing' } (dowelled into it)`;
+	else if ( params.levelBy === 'level' && kind !== SLAB ) level = `its bottom at ${ params.bottom } m`;
+	if ( kind === SLAB ) level = params.support === 'on-grade' ? 'on grade' : params.levelBy === 'level' && params.soffit !== null ? `its soffit at ${ params.soffit } m` : `its soffit ${ params.height } m over the ground`;
+	const contact = plan.contact > 0 ? `${ plan.contact.toFixed( 1 ) } m² (${ Math.round( plan.contact / FT2 ).toLocaleString( 'en-CA' ) } ft²) of form contact` : 'cast against the earth (no forms)';
+	const bars = rebar.bars.length ? `Rebar: ${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ).toLocaleString( 'en-CA' ) } lb): ${ Object.entries( rebar.mass ).map( ( [ s, kg ] ) => `${ s } ${ kg.toFixed( 1 ) } kg` ).join( ', ' ) }; the bar list (marks, counts, lengths, shapes) is in the editor (the pour's Bar list).` : 'No bars: plain concrete.';
+	const flags = [ ...pourFlags( kind, params, shape, levels ), ...plan.flags, ...rebar.flags ];
+	const onLevel = kind === SLAB && params.support !== 'on-grade' ? ' (its shores from flat ground at its level; the editor takes them from the ground under each)' : '';
+	// The forms' name, unless their summary starts with it.
+	const forms = plan.summary.toLowerCase().startsWith( plan.label.toLowerCase() ) ? `${ capitalised( plan.summary ) }${ onLevel }` : `${ capitalised( plan.label ) }${ onLevel }: ${ plan.summary }`;
+	return `Placed ${ params.label }, ${ what }, ${ level }: ${ order.neat.toFixed( 2 ) } m³ neat (${ order.yd3.toFixed( 2 ) } yd³), order ${ order.order.toFixed( 2 ) } m³ with ${ order.waste } % waste; ${ contact }. ${ forms }. ${ bars }${ checks( flags ) } ${ CONCRETE_AID }`;
+
+}
+
+const capitalised = words => String( words ).charAt( 0 ).toUpperCase() + String( words ).slice( 1 );
 
 // A markup (src/markups.js): its origin in the middle of its points on plan, at the first one's
 // height (or null: on the ground), its points from there as [ east, north, up ].

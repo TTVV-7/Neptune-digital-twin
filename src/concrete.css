@@ -1,0 +1,141 @@
+/* The bar list (bar-list-card.js): a card on the left, as the trench profile's is, with a pour's
+   bars (or every pour's) in a table, the mass by size under it. */
+.bar-list-card {
+	position: fixed;
+	top: 12px;
+	left: 12px;
+	/* Under the help (1004), over the library and the panels, as the profile card. */
+	z-index: 1003;
+	box-sizing: border-box;
+	width: min( 820px, calc( 100vw - 24px ) );
+	max-height: calc( 100vh - 80px );
+	overflow-y: auto;
+	padding: 10px 12px 12px;
+	border-radius: 6px;
+	background: rgb( 16, 22, 28 );
+	font-size: 12px;
+	will-change: transform;
+	contain: paint;
+}
+
+@media ( max-width: 760px ) {
+
+	.bar-list-card {
+		top: auto;
+		bottom: 8px;
+		left: 8px;
+		width: calc( 100vw - 16px );
+		max-height: 55vh;
+	}
+
+}
+
+.bar-list-card header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.bar-list-card .title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	font-size: 13px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bar-list-card .copy,
+.bar-list-card .download {
+	padding: 3px 8px;
+	font-size: 12px;
+}
+
+.bar-list-card .close {
+	padding: 3px 7px;
+	background: none;
+	color: var( --muted );
+	font-size: 14px;
+	line-height: 1;
+}
+
+.bar-list-card .close:hover,
+.bar-list-card .close:focus-visible {
+	background: #33414d;
+	color: var( --text );
+}
+
+.bar-list-card .where {
+	margin: 6px 0;
+	color: var( --muted );
+	line-height: 1.35;
+}
+
+.bar-list-card .table {
+	overflow-x: auto;
+	border-radius: 4px;
+	background: rgba( 191, 217, 238, 0.06 );
+}
+
+.bar-list-card table {
+	width: 100%;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+
+.bar-list-card th,
+.bar-list-card td {
+	padding: 3px 6px;
+	text-align: left;
+	vertical-align: top;
+	white-space: nowrap;
+}
+
+.bar-list-card th {
+	position: sticky;
+	top: 0;
+	background: #1d2832;
+	color: var( --muted );
+	font-weight: 600;
+}
+
+.bar-list-card tbody tr:nth-child( even ) {
+	background: rgba( 191, 217, 238, 0.04 );
+}
+
+.bar-list-card .n {
+	text-align: right;
+}
+
+.bar-list-card .mark {
+	font-weight: 600;
+}
+
+.bar-list-card .legs,
+.bar-list-card .what {
+	color: #c9d1d8;
+	white-space: normal;
+}
+
+.bar-list-card tfoot td {
+	border-top: 1px solid #33414d;
+	color: #ffd29a;
+}
+
+.bar-list-card tfoot .all td {
+	font-weight: 600;
+}
+
+.bar-list-card .empty {
+	margin: 0;
+	padding: 8px;
+	color: var( --muted );
+}
+
+.bar-list-card .planning {
+	margin: 8px 0 0;
+	color: var( --muted );
+	font-size: 11px;
+	line-height: 1.35;
+}
