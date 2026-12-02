@@ -424,3 +424,82 @@ test( 'the project\'s bar list: every pour\'s rows, totals by size', () => {
 	assert.ok( near( all.totals.bySize[ '15M' ].kg, footing.mass[ '15M' ] + wall.mass[ '15M' ], 0.1 ) );
 
 } );
+
+// --- the checks --------------------------------------------------------------------------------------
+
+const ids = plan => plan.flags.map( flag => flag.id );
+const flag = ( plan, id ) => plan.flags.find( f => f.id === id );
+
+test( 'checks: dowels hooked into a footing, and developed in a pad', () => {
+
+	// A 300 mm strip with 15M bars along it, a wall on it with 15M dowels: 300 − 75 − 16 = 209 mm
+	// under the 224 mm a confined 15M hook needs at 25 MPa → dowel-hook, deepen it to 325 (224 + 75 +
+	// 16 = 315, up to 25 mm), or 10M dowels; with 10M dowels (158 mm), none.
+	const footing = { points: [ [ - 0.5, 0 ], [ 10.5, 0 ] ] };
+	const points = [ [ 0, 0 ], [ 10, 0 ] ];
+	const hooked = barsIn( D.WALL, { points, levelBy: 'footing', on: 'f1' }, footing ).plan;
+	const dowel = flag( hooked, 'dowel-hook' );
+	assert.ok( dowel && dowel.level === 'warn' && /224 mm/.test( dowel.text ) && /209/.test( dowel.text ) && /325 mm/.test( dowel.text ) && /10M dowels/.test( dowel.text ) && /A23\.3/.test( dowel.source ), JSON.stringify( dowel ) );
+	assert.ok( ! ids( barsIn( D.WALL, { points, levelBy: 'footing', on: 'f1', vertSize: '10M' }, footing ).plan ).includes( 'dowel-hook' ) );
+	// A 25M column on a 400 mm pad with a 15M mat both ways: 400 − 75 − 32 = 293 mm under 484 →
+	// dowel-compression; on a 600 mm pad (493), none.
+	const pad = { shape: 'pad', width: 1.8, length: 1.8 };
+	assert.ok( ids( barsIn( D.COLUMN, { levelBy: 'footing', on: 'f1' }, { ...pad, depth: 0.4 } ).plan ).includes( 'dowel-compression' ) );
+	assert.ok( ! ids( barsIn( D.COLUMN, { levelBy: 'footing', on: 'f1' }, { ...pad, depth: 0.6 } ).plan ).includes( 'dowel-compression' ) );
+
+} );
+
+test( 'checks: curtains, spacing and the least steel', () => {
+
+	const points = [ [ 0, 0 ], [ 10, 0 ] ];
+	// A 250 mm wall with one curtain: warn; by its thickness it'd have two.
+	assert.ok( ids( barsIn( D.WALL, { points, thickness: 0.25, curtains: 1 } ).plan ).includes( 'curtains' ) );
+	assert.ok( ! ids( barsIn( D.WALL, { points, thickness: 0.25 } ).plan ).includes( 'curtains' ) );
+	// 15M in a 200 mm wall: the most is the lesser of 3 × 200 and 500, so 0.5 passes and 0.55 is wide.
+	assert.ok( ! ids( barsIn( D.WALL, { points, vertAt: 0.5 } ).plan ).includes( 'spacing-wide' ) );
+	assert.ok( ids( barsIn( D.WALL, { points, vertAt: 0.55 } ).plan ).includes( 'spacing-wide' ) );
+	// A 200 mm slab with 10M at 0.5: 200 mm²/m, under 0.002 × 200 × 1000 = 400 → steel-low (warn).
+	const square = [ [ 0, 0 ], [ 6, 0 ], [ 6, 6 ], [ 0, 6 ] ];
+	const thin = flag( barsIn( D.SLAB, { points: square, botSize: '10M', botAt: 0.5 } ).plan, 'steel-low' );
+	assert.ok( thin && thin.level === 'warn' && /200 mm²\/m/.test( thin.text ) && /400 mm²\/m/.test( thin.text ), JSON.stringify( thin ) );
+	assert.ok( ! ids( barsIn( D.SLAB, { points: square } ).plan ).includes( 'steel-low' ) );
+	// A 0.4 m square column with 4-15M: 800 / 160,000 = 0.5 % → steel-low, a stop; 8-25M, 2.5 %, none.
+	const light = flag( barsIn( D.COLUMN, { barCount: 4, barSize: '15M' } ).plan, 'steel-low' );
+	assert.ok( light && light.level === 'stop' && /0\.5 %/.test( light.text ), JSON.stringify( light ) );
+	assert.deepEqual( ids( barsIn( D.COLUMN, {} ).plan ).filter( id => id.startsWith( 'steel' ) ), [] );
+	// Over 4 % lapped: a note; over 8 %: a stop.
+	assert.equal( flag( barsIn( D.COLUMN, { barCount: 8, barSize: '35M' } ).plan, 'steel-high' )?.level, 'note' );
+	assert.equal( flag( barsIn( D.COLUMN, { barCount: 16, barSize: '35M' } ).plan, 'steel-high' )?.level, 'stop' );
+	// Cover set to 25 mm in an F-2 wall: under its 40 → cover-low.
+	assert.ok( ids( barsIn( D.WALL, { points, cover: 25 } ).plan ).includes( 'cover-low' ) );
+	assert.ok( ! ids( barsIn( D.WALL, { points, cover: 50 } ).plan ).includes( 'cover-low' ) );
+	// 25M verticals 50 mm apart: 24.8 mm clear, under 1.4 × 25.2 = 35.3 → spacing-tight.
+	assert.ok( ids( barsIn( D.WALL, { points, thickness: 0.3, vertSize: '25M', vertAt: 0.05 } ).plan ).includes( 'spacing-tight' ) );
+	// Two curtains that don't fit a 150 mm wall: a stop.
+	assert.ok( ids( barsIn( D.WALL, { points, thickness: 0.15, curtains: 2, vertSize: '20M', horizSize: '20M' } ).plan ).includes( 'wall-fit' ) );
+
+} );
+
+test( 'checks: a column\'s bars, ties and spiral; laps round corners; no bars', () => {
+
+	assert.equal( flag( barsIn( D.COLUMN, { barCount: 3 } ).plan, 'column-bars' )?.level, 'stop' );
+	assert.ok( ids( barsIn( D.COLUMN, { section: 'round', width: 0.6, barCount: 5 } ).plan ).includes( 'column-bars' ) );
+	// 10M ties round 35M bars: 15M at least.
+	assert.ok( ids( barsIn( D.COLUMN, { width: 0.6, barSize: '35M' } ).plan ).includes( 'tie-size' ) );
+	assert.ok( ! ids( barsIn( D.COLUMN, {} ).plan ).includes( 'tie-size' ) );
+	// Ties 0.45 apart round 25M in a 400 column: 400 the most.
+	assert.ok( ids( barsIn( D.COLUMN, { tieAt: 0.45 } ).plan ).includes( 'tie-spacing' ) );
+	// A spiral at a 100 mm pitch: 88.7 clear, over 75.
+	assert.ok( ids( barsIn( D.COLUMN, { section: 'round', width: 0.6, tieType: 'spiral', tieAt: 0.1 } ).plan ).includes( 'spiral-pitch' ) );
+	assert.ok( ! ids( barsIn( D.COLUMN, { section: 'round', width: 0.6, tieType: 'spiral' } ).plan ).includes( 'spiral-pitch' ) );
+	// A wall with a 0.5 m leg, shorter than its horizontals' 800 mm top-bar lap.
+	assert.ok( ids( barsIn( D.WALL, { points: [ [ 0, 0 ], [ 6, 0 ], [ 6, 0.5 ] ] } ).plan ).includes( 'lap-room' ) );
+	assert.ok( ! ids( barsIn( D.WALL, { points: [ [ 0, 0 ], [ 6, 0 ], [ 6, 6 ] ] } ).plan ).includes( 'lap-room' ) );
+	// No bars: a note.
+	assert.deepEqual( ids( barsIn( D.FOOTING, { points: [ [ 0, 0 ], [ 0, 5 ] ], longCount: 0 } ).plan ), [ 'no-bars' ] );
+	// Defaults raise nothing but the planning notes: every kind's default bars pass.
+	for ( const [ kind, params ] of [ [ D.FOOTING, { points: [ [ 0, 0 ], [ 0, 5 ] ] } ], [ D.FOOTING, { shape: 'pad' } ], [ D.WALL, { points: [ [ 0, 0 ], [ 5, 0 ] ] } ], [ D.SLAB, {} ], [ D.COLUMN, {} ], [ D.COLUMN, { section: 'round', width: 0.6 } ] ] ) assert.deepEqual( ids( barsIn( kind, params ).plan ), [], `${ kind } ${ JSON.stringify( params ) }` );
+	// Every flag names its source.
+	for ( const plan of [ barsIn( D.COLUMN, { barCount: 3, tieAt: 0.6 } ).plan, barsIn( D.WALL, { points: [ [ 0, 0 ], [ 5, 0 ] ], cover: 10, vertAt: 0.9 } ).plan ] ) for ( const f of plan.flags ) assert.ok( f.source && f.text, f.id );
+
+} );

@@ -25,7 +25,7 @@
 import { INCH, LB } from './concrete-sizes.js';
 import { COLUMN, FOOTING, PREFIX, SLAB, WALL, columnLength, isLoop, offsetPath } from './concrete-design.js';
 import { polygonBounds, winding } from './polygon.js';
-import { STOCK, barOf, bendDiameter, clearSpacing, compressionDevelopment, compressionLap, coverFor, hookEmbedment, hookLeg, lapLength } from './rebar-sizes.js';
+import { BAR_OPTIONS, STOCK, barOf, bendDiameter, clearSpacing, compressionDevelopment, compressionLap, coverFor, hookEmbedment, hookLeg, lapLength } from './rebar-sizes.js';
 
 // Chairs (bottom mats) and high chairs (top mats) about this far apart both ways (m) (tool default
 // after [CRSI] Placing Reinforcing Bars).
@@ -48,6 +48,9 @@ const HOOP_OVERLAP = 0.15;
 // and its extra turns at each end, 1.5.
 export const SPIRAL = { least: { csa: 0.025, aci: INCH }, most: { csa: 0.075, aci: 3 * INCH }, ends: 1.5 };
 
+// Each code's sizes, smallest first.
+const BAR_SIZES = { csa: Object.fromEntries( Object.values( BAR_OPTIONS( 'csa' ) ).map( size => [ size, true ] ) ), aci: Object.fromEntries( Object.values( BAR_OPTIONS( 'aci' ) ).map( size => [ size, true ] ) ) };
+
 // Each shape's bending figure in the RSIC and ACI SP-66 schedules, for the bar list's code column.
 // Blank until they're read off the manuals' own figures (docs/concrete.md, To check: the manuals
 // weren't to hand when this was written, and a guessed type would be worse than none); the list
@@ -69,7 +72,7 @@ export const SHAPE_CODES = {
 // [ [ x, y0, z, y1 ] ] (a chair from y0 up to the bar it carries at y1), covers: { bottom, sides,
 // top } (mm), laps: { size: m }, topLaps (a wall's horizontals, a slab's top mat), compression (a
 // column's verticals), mass: { size: kg }, total (kg), count (bars), sheet (drawn as hatched sheets),
-// flags: [] (rebarFlags adds them) }. `on` is the footing a wall or column stands on, { params,
+// flags (rebarFlags') }. `on` is the footing a wall or column stands on, { params,
 // shape }, for its dowels; params are normalised.
 export function pourRebar( kind, params, shape, levels = null, { on = null } = {} ) {
 
@@ -83,7 +86,9 @@ export function pourRebar( kind, params, shape, levels = null, { on = null } = {
 	else if ( kind === SLAB ) slabBars( ctx, params );
 	else if ( kind === COLUMN ) columnBars( ctx, params, on );
 
-	return finish( ctx, params );
+	const plan = finish( ctx, params );
+	plan.flags = rebarFlags( kind, params, shape, plan, { on } );
+	return plan;
 
 }
 
@@ -859,6 +864,199 @@ function finish( ctx, params ) {
 		code: ctx.code,
 		flags: [],
 	};
+
+}
+
+// --- the checks ------------------------------------------------------------------------------------
+
+// Each code's sources, for the flags.
+const SOURCE = {
+	csa: { cover: 'CSA A23.1-19 Table 17', clear: 'CSA A23.1-19 6.6.5.2', most: 'CSA A23.3-19 7.4.1.2, 14.1.8 (verify)', least: 'CSA A23.3-19 7.8.1, 14.1.8 (verify)', column: 'CSA A23.3-19 10.9', curtains: 'CSA A23.3-19 14.1.8 (verify)', hook: 'CSA A23.3-19 12.5', compression: 'CSA A23.3-19 12.3', ties: 'CSA A23.3-19 7.6.5', spiral: 'CSA A23.3-19 7.6.4', lap: 'CSA A23.3-19 12.15' },
+	aci: { cover: 'ACI 318-19 Table 20.5.1.3.1', clear: 'ACI 318-19 25.2', most: 'ACI 318-19 7.7.2.3, 11.7.2.1', least: 'ACI 318-19 7.6.1, 11.6.1', column: 'ACI 318-19 10.6.1, 10.7.3.1', curtains: 'ACI 318-19 11.7.2.3', hook: 'ACI 318-19 25.4.3 (318-14 form, verify)', compression: 'ACI 318-19 25.4.9', ties: 'ACI 318-19 25.7.2', spiral: 'ACI 318-19 25.7.3', lap: 'ACI 318-19 25.5.2' },
+};
+// The least steel, as a share of the concrete: slabs and footings each way, a wall's verticals and
+// horizontals (ACI's for #5 and smaller; 0.0015 and 0.0025 larger), a column's [A23.3] 7.8.1, 14.1.8,
+// 10.9 (verify); [ACI318] 7.6.1, 11.6.1, 10.6.1.
+const LEAST_STEEL = { csa: { slab: 0.002, vertical: 0.0015, horizontal: 0.002 }, aci: { slab: 0.0018, vertical: 0.0012, horizontal: 0.002, verticalLarge: 0.0015, horizontalLarge: 0.0025 } };
+// A column's steel, least and most, and the most where its bars are lapped (a note).
+const COLUMN_STEEL = { least: 0.01, most: 0.08, lapped: 0.04 };
+// The most spacing in slabs, footings and walls: three times the thickness, and 500 mm (CSA) or 18
+// in (ACI).
+const MOST_APART = { csa: 0.5, aci: 18 * INCH };
+
+// What the bars' detailing checks say: [ { id, level ('stop' | 'warn' | 'note'), text, source } ].
+// `on` is the footing a wall or column stands on ({ params }), for its dowels. Nothing here checks
+// the bars for their loads: that's the structural engineer's.
+export function rebarFlags( kind, params, shape, plan, { on = null } = {} ) {
+
+	const flags = [];
+	const code = params.code === 'aci' ? 'aci' : 'csa';
+	const src = SOURCE[ code ];
+	const add = ( id, level, text, source ) => flags.push( { id, level, text, source } );
+	const mm = m => Math.round( m * 1000 );
+	const pct = x => `${ ( x * 100 ).toFixed( 2 ).replace( /0$/, '' ) } %`;
+	if ( ! plan.bars.length ) {
+
+		add( 'no-bars', 'note', 'No bars in it: plain concrete. Whether it needs any is the structural engineer\'s call.', 'tool default' );
+		return flags;
+
+	}
+
+	// A cover set under the table's, on the faces it's set for.
+	if ( params.cover > 0 ) {
+
+		const member = kind === COLUMN ? 'beam-column' : 'slab-wall';
+		const face = kind === FOOTING ? 'earth' : 'formed';
+		const size = plan.bars.reduce( ( big, bar ) => db( bar.size ) > db( big ) ? bar.size : big, plan.bars[ 0 ].size );
+		const least = coverFor( { code, exposure: params.exposure, member, face, size } );
+		if ( params.cover < least - 1e-6 ) add( 'cover-low', 'warn', `${ params.cover } mm cover is under the ${ Math.round( least ) } mm ${ face === 'earth' ? 'cast against and exposed to the earth' : `exposure ${ params.exposure } needs ${ kind === COLUMN ? 'in a column' : kind === SLAB ? 'in a slab' : 'in a wall' }` }: the bars would rust out sooner, or the concrete spall.`, src.cover );
+
+	}
+
+	// Clear spacing between parallel bars, least and most.
+	const tight = [];
+	const wide = [];
+	const least = ( size, column = false ) => clearSpacing( size, { code, aggregate: params.aggregate, column } );
+	const most = h => Math.min( 3 * h, MOST_APART[ code ] );
+	const spaced = ( name, size, at, h ) => {
+
+		if ( ! ( at > 0 ) ) return;
+		if ( at - db( size ) < least( size ) - 1e-6 ) tight.push( `${ name } ${ size } at ${ mm( at ) } (${ mm( at - db( size ) ) } mm clear, ${ Math.ceil( least( size ) * 1000 - 1e-6 ) } the least)` );
+		if ( h && at > most( h ) + 1e-6 ) wide.push( `${ name } at ${ mm( at ) } (${ mm( most( h ) ) } the most)` );
+
+	};
+	const steel = [];
+	const share = ( name, size, at, h, wanted ) => {
+
+		if ( ! ( at > 0 ) ) return;
+		const ratio = barOf( size ).area / 1e6 / at / h;
+		if ( ratio < wanted - 1e-9 ) steel.push( `${ name } ${ size } at ${ mm( at ) }: ${ Math.round( barOf( size ).area / at ) } mm²/m, ${ pct( ratio ) } of the concrete, under ${ pct( wanted ) } (${ Math.round( wanted * h * 1e6 ) } mm²/m)` );
+
+	};
+	if ( kind === FOOTING && params.shape === 'pad' ) {
+
+		spaced( 'the mat', params.matSize, params.matAt, params.depth );
+		spaced( 'the top mat', params.matSize, params.topMatAt, params.depth );
+		share( 'the mat, each way:', params.matSize, params.matAt, params.depth, LEAST_STEEL[ code ].slab );
+
+	} else if ( kind === FOOTING ) {
+
+		const cover = plan.covers.sides / 1000;
+		if ( params.longCount > 1 ) {
+
+			const apart = ( params.width - 2 * cover - db( params.longSize ) ) / ( params.longCount - 1 );
+			spaced( 'the bars along', params.longSize, apart, null );
+
+		}
+
+		spaced( 'the cross bars', params.crossSize, params.crossAt, params.depth );
+		const ratio = params.longCount * barOf( params.longSize ).area / 1e6 / ( params.width * params.depth );
+		if ( params.longCount && ratio < LEAST_STEEL[ code ].slab - 1e-9 ) steel.push( `the bars along, ${ params.longCount }-${ params.longSize }: ${ pct( ratio ) } of its ${ mm( params.width ) } × ${ mm( params.depth ) } section, under ${ pct( LEAST_STEEL[ code ].slab ) }` );
+
+	} else if ( kind === WALL ) {
+
+		const curtains = curtainsOf( params );
+		spaced( 'verticals', params.vertSize, params.vertAt, params.thickness );
+		spaced( 'horizontals', params.horizSize, params.horizAt, params.thickness );
+		const large = size => db( size ) > 0.017;
+		const rule = LEAST_STEEL[ code ];
+		const v = code === 'aci' && large( params.vertSize ) ? rule.verticalLarge : rule.vertical;
+		const h = code === 'aci' && large( params.horizSize ) ? rule.horizontalLarge : rule.horizontal;
+		share( 'verticals', params.vertSize, params.vertAt / curtains, params.thickness, v );
+		share( 'horizontals', params.horizSize, params.horizAt / curtains, params.thickness, h );
+		const two = TWO_CURTAINS[ code ];
+		if ( curtains === 1 && params.thickness > two + 1e-9 ) add( 'curtains', 'warn', `One curtain of bars in a ${ mm( params.thickness ) } mm wall: over ${ mm( two ) } mm a wall wants a curtain at each face.`, src.curtains );
+		if ( curtains === 2 ) {
+
+			const room = 2 * ( plan.covers.sides / 1000 + db( params.horizSize ) + db( params.vertSize ) ) + least( params.vertSize );
+			if ( room > params.thickness + 1e-6 ) add( 'wall-fit', 'stop', `Two curtains don't fit ${ mm( params.thickness ) } mm: two covers, two layers of bars each and the space between take ${ mm( room ) }. Thicken it, or one curtain, or smaller bars.`, src.clear );
+
+		}
+
+	} else if ( kind === SLAB ) {
+
+		spaced( 'the bottom mat', params.botSize, params.botAt, params.thickness );
+		spaced( 'the top mat', params.topSize, params.topAt, params.thickness );
+		// Each way, the mats together.
+		const area = ( params.botAt > 0 ? barOf( params.botSize ).area / params.botAt : 0 ) + ( params.topAt > 0 ? barOf( params.topSize ).area / params.topAt : 0 );
+		const wanted = LEAST_STEEL[ code ].slab;
+		if ( area / 1e6 / params.thickness < wanted - 1e-9 ) steel.push( `each way: ${ Math.round( area ) } mm²/m, ${ pct( area / 1e6 / params.thickness ) } of the concrete, under ${ pct( wanted ) } (${ Math.round( wanted * params.thickness * 1e6 ) } mm²/m)` );
+
+	} else if ( kind === COLUMN ) {
+
+		const round = params.section === 'round';
+		const fewest = round ? 6 : 4;
+		if ( params.barCount < fewest ) add( 'column-bars', 'stop', `${ params.barCount } bar${ params.barCount === 1 ? '' : 's' }: a ${ round ? 'round' : 'tied' } column wants ${ fewest } at least.`, src.column );
+		const area = params.barCount * barOf( params.barSize ).area / 1e6;
+		const ratio = area / shape.area;
+		if ( params.barCount && ratio < COLUMN_STEEL.least - 1e-9 ) add( 'steel-low', 'stop', `${ params.barCount }-${ params.barSize } is ${ pct( ratio ) } of its section: a column wants ${ pct( COLUMN_STEEL.least ) } at least.`, src.column );
+		if ( ratio > COLUMN_STEEL.most + 1e-9 ) add( 'steel-high', 'stop', `${ params.barCount }-${ params.barSize } is ${ pct( ratio ) } of its section: over the ${ pct( COLUMN_STEEL.most ) } most. Fewer or smaller bars, or a bigger column.`, src.column );
+		else if ( params.lapAbove && ratio > COLUMN_STEEL.lapped + 1e-9 ) add( 'steel-high', 'note', `${ pct( ratio ) } of its section, lapped for the next lift: ${ pct( 2 * ratio ) } at the laps. Over ${ pct( COLUMN_STEEL.lapped ) } the laps crowd it; mechanical splices, or lap them staggered.`, src.column );
+		// The verticals' clear spacing round the cage.
+		const verticals = plan.bars.find( bar => bar.where.startsWith( 'verticals' ) );
+		if ( verticals && verticals.runs.length > 1 ) {
+
+			const spots = verticals.runs.map( run => [ run[ 0 ][ 0 ], run[ 0 ][ 2 ] ] );
+			let closest = Infinity;
+			for ( let i = 0; i < spots.length; i ++ ) for ( let j = i + 1; j < spots.length; j ++ ) closest = Math.min( closest, Math.hypot( spots[ i ][ 0 ] - spots[ j ][ 0 ], spots[ i ][ 1 ] - spots[ j ][ 1 ] ) );
+			const clear = closest - db( params.barSize );
+			if ( clear < least( params.barSize, true ) - 1e-6 ) tight.push( `the verticals ${ mm( clear ) } mm clear (${ Math.ceil( least( params.barSize, true ) * 1000 - 1e-6 ) } the least)` );
+
+		}
+
+		// Ties: their size, spacing, or a spiral's pitch.
+		const needs = code === 'aci' ? ( db( params.barSize ) > 0.0355 ? '#4' : '#3' ) : ( db( params.barSize ) > 0.0355 ? '15M' : '10M' );
+		if ( db( params.tieSize ) < Math.max( db( needs ), 0.3 * db( params.barSize ) ) - 1e-6 ) add( 'tie-size', 'warn', `${ params.tieSize } ties round ${ params.barSize } bars: ${ needs } at least.`, src.ties );
+		if ( round && params.tieType === 'spiral' ) {
+
+			const clear = spiralPitch( params ) - db( params.tieSize );
+			if ( clear < SPIRAL.least[ code ] - 1e-6 || clear > SPIRAL.most[ code ] + 1e-6 ) add( 'spiral-pitch', 'warn', `The spiral's clear pitch is ${ mm( clear ) } mm: it wants ${ mm( SPIRAL.least[ code ] ) } to ${ mm( SPIRAL.most[ code ] ) }.`, src.spiral );
+
+		} else if ( params.tieAt > 0 && params.tieAt > tieSpacingMost( params ) + 1e-6 ) add( 'tie-spacing', 'warn', `Ties ${ mm( params.tieAt ) } apart: ${ mm( tieSpacingMost( params ) ) } the most (16 bar diameters, 48 tie diameters, its least side).`, src.ties );
+
+	}
+
+	if ( tight.length ) add( 'spacing-tight', 'warn', `Too close for the concrete to get between: ${ tight.join( '; ' ) }.`, src.clear );
+	if ( wide.length ) add( 'spacing-wide', 'warn', `Too far apart: ${ wide.join( '; ' ) }.`, src.most );
+	if ( steel.length ) add( 'steel-low', 'warn', `Less steel than the least: ${ steel.join( '; ' ) }.`, src.least );
+
+	// Dowels: a wall's hooked into its footing, a column's developed in compression in its pad.
+	const footing = footingBottom( on );
+	if ( footing && kind === WALL && params.dowels && params.vertAt > 0 ) {
+
+		const room = footing.depth - footing.cover - footing.layers;
+		const hook = hookEmbedment( params.vertSize, { code, fc: footing.fc, confined: true } );
+		if ( hook > room + 1e-6 ) {
+
+			const depth = Math.ceil( ( hook + footing.cover + footing.layers ) / 0.025 - 1e-6 ) * 0.025;
+			const fits = Object.keys( BAR_SIZES[ code ] ).filter( size => hookEmbedment( size, { code, fc: footing.fc, confined: true } ) <= room + 1e-6 ).pop();
+			add( 'dowel-hook', 'warn', `The dowels' hooks need ${ mm( hook ) } mm in the footing and it gives ${ mm( room ) } (its ${ mm( footing.depth ) } less its cover and bottom bars): deepen it to ${ mm( depth ) } mm${ fits ? `, or ${ fits } dowels` : '' }.`, src.hook );
+
+		}
+
+	}
+
+	if ( footing && kind === COLUMN && params.barCount ) {
+
+		const room = footing.depth - footing.cover - footing.layers;
+		const needed = compressionDevelopment( params.barSize, { code, fc: footing.fc } );
+		if ( needed > room + 1e-6 ) add( 'dowel-compression', 'warn', `The dowels need ${ mm( needed ) } mm in the pad to develop in compression and it gives ${ mm( room ) } (its ${ mm( footing.depth ) } less its cover and mat): deepen it to ${ mm( Math.ceil( ( needed + footing.cover + footing.layers ) / 0.025 - 1e-6 ) * 0.025 ) } mm, or smaller bars.`, src.compression );
+
+	}
+
+	// A corner bar's lap longer than the leg it's in.
+	if ( ( kind === WALL || ( kind === FOOTING && params.shape !== 'pad' ) ) && params.points?.length > 2 ) {
+
+		const size = kind === WALL ? params.horizSize : params.longSize;
+		const lap = kind === WALL ? plan.topLaps[ size ] : plan.laps[ size ];
+		const loop = isLoop( params.points );
+		const legs = legsOf( loop ? params.points.slice( 0, - 1 ) : params.points, loop ).filter( leg => leg.length >= SHORTEST_LEG );
+		const short = legs.filter( leg => lap && leg.length < lap - 1e-6 );
+		if ( short.length ) add( 'lap-room', 'warn', `${ short.length === 1 ? 'A leg is' : `${ short.length } legs are` } shorter than the ${ mm( lap ) } mm lap the corner bars need: bend the bars round the corners there instead.`, src.lap );
+
+	}
+
+	return flags;
 
 }
 
