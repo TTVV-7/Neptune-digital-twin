@@ -504,3 +504,34 @@ export function pdfName( sheet ) {
 	return `${ name.replace( /[\\/:*?"<>|]+/g, '-' ).trim() || 'Sheet' }.pdf`;
 
 }
+
+// A page as an SVG (print-view.js's preview): millimetres, y turned down as SVG has it, pictures
+// from their `url`, text in Helvetica as the PDF's.
+export function sheetSvg( page ) {
+
+	const f = v => ( Math.round( v * 100 ) / 100 ).toString();
+	const y = v => f( page.height - v );
+	const esc = t => String( t ).replace( /[&<>"']/g, c => ( { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' } )[ c ] );
+	const parts = [ `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ f( page.width ) } ${ f( page.height ) }" class="sheet-svg" font-family="Helvetica, Arial, sans-serif"><rect width="100%" height="100%" fill="#fff"/>` ];
+	for ( const image of page.images ) if ( image.url ) parts.push( `<image href="${ image.url }" x="${ f( image.x ) }" y="${ y( image.y + image.h ) }" width="${ f( image.w ) }" height="${ f( image.h ) }" preserveAspectRatio="none"/>` );
+	for ( const line of page.lines ) {
+
+		const points = line.points.map( ( [ px, py ] ) => `${ f( px ) },${ y( py ) }` ).join( ' ' );
+		const dash = line.dash ? ` stroke-dasharray="${ line.dash.join( ' ' ) }"` : '';
+		parts.push( `<${ line.closed ? 'polygon' : 'polyline' } points="${ points }" fill="${ line.fill ?? 'none' }" stroke="${ line.colour ?? '#000' }" stroke-width="${ f( line.width ?? 0.25 ) }" stroke-linejoin="round"${ dash }/>` );
+
+	}
+
+	for ( const label of page.texts ) {
+
+		const anchor = label.align === 'center' ? 'middle' : label.align === 'right' ? 'end' : 'start';
+		const turn = label.angle ? ` transform="rotate(${ f( - label.angle ) } ${ f( label.x ) } ${ y( label.y ) })"` : '';
+		const halo = label.halo ? ' stroke="#fff" stroke-width="0.8" paint-order="stroke"' : '';
+		parts.push( `<text x="${ f( label.x ) }" y="${ y( label.y ) }" font-size="${ f( label.size ?? 2.5 ) }" text-anchor="${ anchor }" fill="${ label.colour ?? '#000' }"${ label.bold ? ' font-weight="bold"' : '' }${ halo }${ turn }>${ esc( label.text ) }</text>` );
+
+	}
+
+	parts.push( '</svg>' );
+	return parts.join( '' );
+
+}

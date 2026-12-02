@@ -26,9 +26,9 @@ import { addLayer as addCadLayer, emptyLayers, itemLocked, itemShown, layerById,
 // onBeforeAfter( before => ... ).
 //
 // Drawing layers, as AutoCAD's (cad-layers.js): each row by kind or library category also has a
-// padlock, and under them are the project's own layers ("Your layers", + Layer): each with which is
-// current (new markups, dimensions, sections and items go on it), an eye, its name (double-click to
-// rename), how much is on it, a colour, a padlock and a delete. A layer off hides what's on it, as
+// padlock, and under them are the project's own layers ("Your layers"; + Layer in the panel's
+// header, beside the drawing settings' precision): each with which is current (new markups,
+// dimensions, sections and items go on it), an eye, its name (double-click to rename), how much is on it, a colour, a padlock and a delete. A layer off hides what's on it, as
 // the eyes by kind do; a locked layer's things, and a locked kind's, can't be selected at all (click,
 // box and Ctrl+A pass them by, sidebar.js), unlike an item locked by itself, which can. Markups and
 // sections coloured by layer take its colour, and greyed while it's locked (markups.js,
@@ -66,11 +66,14 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 	const panel = root.querySelector( '.layers-panel' );
 	const button = root.querySelector( '.layers-open' );
 	const rowsElement = panel.querySelector( '.rows' );
-	// Your layers and the drawing settings, made here, under the rows by kind.
+	// Your layers, made here, under the rows by kind.
 	const cadElement = Object.assign( document.createElement( 'div' ), { className: 'cad-layers' } );
-	const settingsElement = Object.assign( document.createElement( 'div' ), { className: 'drawing-settings' } );
-	settingsElement.innerHTML = `<label>Dimensions to <select class="precision" aria-label="What dimensions and measurements are written to">${ PRECISIONS.map( p => `<option value="${ p }">${ p } m</option>` ).join( '' ) }</select></label>`;
-	rowsElement.after( cadElement, settingsElement );
+	// + Layer and the drawing settings (what dimensions are written to) in the panel's header, so
+	// the panel is no taller until there are layers.
+	const settingsElement = Object.assign( document.createElement( 'span' ), { className: 'drawing-settings' } );
+	settingsElement.innerHTML = `<button type="button" class="add-layer" title="A drawing layer of your own: new markups, dimensions, sections and items go on it while it's current">+ Layer</button><select class="precision" title="What dimensions and measurements are written to" aria-label="What dimensions and measurements are written to">${ PRECISIONS.map( p => `<option value="${ p }">${ p } m</option>` ).join( '' ) }</select>`;
+	panel.querySelector( 'header .title' ).after( settingsElement );
+	rowsElement.after( cadElement );
 	const hiddenElement = panel.querySelector( '.hidden-items' );
 	const hiddenHeading = hiddenElement.querySelector( '.heading' );
 	const hiddenList = hiddenElement.querySelector( 'ul' );
@@ -391,6 +394,7 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 		if ( row && e.target.matches( '.colour' ) ) setCad( updateLayer( cad, row.dataset.cadLayer, { colour: e.target.value } ) );
 
 	} );
+	settingsElement.querySelector( '.add-layer' ).addEventListener( 'click', () => newLayer() );
 	settingsElement.querySelector( '.precision' ).addEventListener( 'change', e => setCad( { ...cad, precision: Number( e.target.value ) } ) );
 
 	// The name typed over: Enter or leaving it keeps it, Esc doesn't.
@@ -577,12 +581,12 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	}
 
-	// Your layers: a heading with + Layer, then a row each; and the drawing settings.
+	// Your layers: a heading and a row each (nothing while there are none); and the precision.
 	function drawCad( counts ) {
 
 		const heading = document.createElement( 'header' );
 		heading.className = 'cad-heading';
-		heading.innerHTML = '<h3>Your layers</h3><button type="button" class="add-layer" title="A drawing layer of your own: new things go on it while it\'s current">+ Layer</button>';
+		heading.innerHTML = '<h3>Your layers</h3>';
 		const rows = cad.layers.map( layer => {
 
 			const row = Object.assign( document.createElement( 'div' ), { className: `cad-layer${ layer.locked ? ' locked' : '' }${ layer.shown ? '' : ' off' }` } );
@@ -603,7 +607,7 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 			return row;
 
 		} );
-		cadElement.replaceChildren( heading, ...rows );
+		cadElement.replaceChildren( ...rows.length ? [ heading, ...rows ] : [] );
 		const select = settingsElement.querySelector( '.precision' );
 		if ( Number( select.value ) !== cad.precision ) select.value = String( cad.precision );
 

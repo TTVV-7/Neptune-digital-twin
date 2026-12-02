@@ -279,15 +279,23 @@
 	margin: 0;
 }
 
-#layers .cad-heading .add-layer,
-#layers .drawing-settings select {
-	padding: 2px 8px;
-	border-radius: 4px;
-	background: #26323c;
-	font-size: 12px;
+#layers .drawing-settings {
+	display: flex;
+	align-items: center;
+	gap: 4px;
 }
 
-#layers .cad-heading .add-layer:hover {
+#layers .drawing-settings .add-layer,
+#layers .drawing-settings select {
+	padding: 2px 6px;
+	border: none;
+	border-radius: 4px;
+	background: #26323c;
+	color: var( --text );
+	font-size: 11px;
+}
+
+#layers .drawing-settings .add-layer:hover {
 	background: #33414d;
 }
 
@@ -365,17 +373,6 @@
 #layers .cad-layer .delete {
 	font-size: 15px;
 	line-height: 14px;
-}
-
-#layers .drawing-settings {
-	margin-top: 8px;
-	color: var( --muted );
-}
-
-#layers .drawing-settings select {
-	margin-left: 4px;
-	border: none;
-	color: var( --text );
 }
 
 @media ( pointer: coarse ) {

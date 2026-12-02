@@ -57,6 +57,7 @@
     "test:cad-layers": "node --test scripts/test-cad-layers.mjs",
     "test:print-sheet": "node --test scripts/test-print-sheet.mjs",
     "test:cad-layers-ui": "node --test scripts/test-cad-layers-ui.mjs",
+    "test:print-sheet-ui": "node --test scripts/test-print-sheet-ui.mjs",
     "test:measure-ui": "node --test scripts/test-measure-ui.mjs",
     "test:site-section": "node --test scripts/test-site-section.mjs",
     "test:site-section-ui": "node --test scripts/test-site-section-ui.mjs",

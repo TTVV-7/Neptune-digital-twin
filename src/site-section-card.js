@@ -88,7 +88,7 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 	for ( const fill of drawing.fills ) {
 
 		const pattern = PATTERNS[ fill.kind ];
-		const data = [ fill.member ? ` data-member="${ fill.member }"` : '', fill.cut ? ' data-cut' : '', fill.of ? ` data-of="${ escape( fill.of ) }"` : '', fill.material ? ` data-material="${ fill.material }"` : '' ].join( '' );
+		const data = [ fill.member ? ` data-member="${ fill.member }"` : '', fill.cut ? ' data-cut=""' : '', fill.of ? ` data-of="${ escape( fill.of ) }"` : '', fill.material ? ` data-material="${ fill.material }"` : '' ].join( '' );
 		parts.push( `<path class="xs-fill xs-${ fill.kind }${ fill.beyond ? ' xs-beyond' : '' }"${ pattern ? ` fill="url(#${ pattern })"` : '' }${ data } d="${ pathOf( fill.points.map( p => map( ...p ) ), true ) }"/>` );
 
 	}

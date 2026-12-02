@@ -6,6 +6,7 @@ import { enuToLocal, localToEnu, localToLatLon, yawToHeading } from './geo.js';
 import { addLights, createGoogleTiles, createPlaceholderGround } from './world.js';
 import { ModelManager } from './models.js';
 import { createPlacementPanel, toast } from './placement.js';
+import { setUpPrintView } from './print-view.js';
 import { useSavedPlacements } from './placements.js';
 import { setUpUnderground } from './underground.js';
 import { loadSharedItems } from './shared-items.js';
@@ -338,7 +339,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
 		if ( markups ) setUpMeasureTool( { ...features, markups } );
 		// Section lines anywhere (A-A) and their drawings, from what the earthworks dig and place.
-		setUpSectionLines( { ...features, earthworks: started[ FEATURES.indexOf( setUpEarthworks ) ] } );
+		const sections = setUpSectionLines( { ...features, earthworks: started[ FEATURES.indexOf( setUpEarthworks ) ] } );
+		// Print sheets (Print, Ctrl+P): the plan at a true scale in a title block, with sections, as a PDF.
+		setUpPrintView( { ...features, sections } );
 		// Under Google's ground in your own models: the mesh over them cut away (U, or by itself).
 		underground = setUpUnderground( features );
 		// Preset views of models that carry them (the B2D2 model's Overview, C31, C32, Pit, Ground).
