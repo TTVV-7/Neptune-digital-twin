@@ -433,7 +433,7 @@ test( 'initialize, tools/list and a notification', async () => {
 	assert.match( init.instructions, /find_site/ );
 	assert.match( init.instructions, /view_site/ );
 	const { tools } = await rpc( 'tools/list', {} );
-	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_markup', 'move_item', 'remove_items', 'share_project' ] );
+	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'set_datum', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_existing', 'add_markup', 'add_section', 'move_item', 'remove_items', 'share_project' ] );
 	for ( const t of tools ) assert.equal( t.inputSchema.type, 'object', t.name );
 	const note = await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' }, headers: { Authorization: `Bearer ${ tokens.access_token }` } } );
 	assert.equal( note.status, 202 );
@@ -1000,6 +1000,133 @@ test( 'add_concrete: footings, walls, slabs and columns with their forms and bar
 	const px = ( east, north ) => [ Math.floor( east / ( 80 / 768 ) + 384 ), Math.floor( 384 - ( north - 40 ) / ( 80 / 768 ) ) ];
 	const edge = seen.image.at( ...px( 0, 65 ) );
 	assert.ok( edge.every( v => v > 150 ) && Math.max( ...edge ) - Math.min( ...edge ) < 40, `the slab's edge is ${ edge }` );
+
+} );
+
+test( 'building on existing concrete: status, existing structures, the datum, faces against, epoxied dowels, sections', async () => {
+
+	const pours = ( await tool( 'list_projects', {} ) ).value.find( p => p.name === 'Second' ).project_id;
+	const items = async () => ( await tool( 'get_project', { project_id: pours } ) ).value;
+	const saved = async () => ( await items() ).items.at( - 1 );
+	// 1. An existing pad and a demo column: no forms, bars or order; saved with their status.
+	const old = await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 60, north: 100, width: 2, length: 2, depth: 0.5, status: 'existing', label: 'X1' } );
+	assert.equal( old.error, false, old.text );
+	assert.match( old.text, /^Placed X1, existing pad footing, on the ground under it: 2\.00 m³ in place\. No forms, bars or concrete to order\. Existing concrete/ );
+	let item = await saved();
+	assert.deepEqual( item.params, { label: 'X1', status: 'existing', shape: 'pad', width: 2, length: 2, depth: 0.5 } );
+	assert.deepEqual( [ item.element, item.status, item.volume, 'forms' in item, 'rebar_kg' in item ], [ 'pad-footing', 'existing', 2, false, false ] );
+	const demo = await tool( 'add_concrete', { project_id: pours, element: 'column', east: 64, north: 100, width: 0.6, height: 1.2, status: 'demo' } );
+	assert.match( demo.text, /^Placed C\d+, to be demolished column, .*0\.43 m³ in place.*To be demolished: about 0\.43 m³ to break out and haul \(about 1\.0 t/ );
+	assert.equal( ( await saved() ).status, 'demo' );
+	for ( const [ args, why ] of [
+		[ { element: 'pad-footing', east: 0, north: 100, status: 'existing', forms: 'ply' }, /forms: existing concrete has no forms, bars or pour; leave it out/ ],
+		[ { element: 'wall', points: [ { east: 0, north: 100 }, { east: 4, north: 100 } ], status: 'demo', bars: { curtains: 1 } }, /bars: demo concrete has no forms/ ],
+		[ { element: 'wall', points: [ { east: 0, north: 100 }, { east: 4, north: 100 } ], status: 'old' }, /status must be one of new, existing, demo/ ],
+	] ) {
+
+		const refused = await tool( 'add_concrete', { project_id: pours, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	// 2. An existing L-shaped foundation by its corners, between its bottom and top; a demo pedestal
+	// as a rectangle turned 30°.
+	const L = [ [ 70, 100 ], [ 76, 100 ], [ 76, 102 ], [ 72, 102 ], [ 72, 105 ], [ 70, 105 ] ];
+	const foundation = await tool( 'add_existing', { project_id: pours, points: L.map( ( [ east, north ] ) => ( { east, north } ) ), bottom: - 1.2, top: - 0.2 } );
+	assert.equal( foundation.error, false, foundation.text );
+	assert.match( foundation.text, /^Placed E1 \(index \d+\), an existing structure, 6 corners, 18\.00 m² on plan, its bottom at -1\.200 m, its top at -0\.200 m: 18\.00 m³\./ );
+	item = await saved();
+	assert.deepEqual( item.params, { label: 'E1', points: [ [ - 3, - 2.5 ], [ 3, - 2.5 ], [ 3, - 0.5 ], [ - 1, - 0.5 ], [ - 1, 2.5 ], [ - 3, 2.5 ] ], levelBy: 'level', bottom: - 1.2 } );
+	assert.deepEqual( [ item.element, item.label, item.status, item.area, item.height, item.volume, item.bottom, item.top ], [ 'existing-structure', 'E1', 'existing', 18, 1, 18, - 1.2, - 0.2 ] );
+	assert.deepEqual( item.points, L.map( ( [ east, north ] ) => ( { east, north } ) ) );
+	const pedestal = await tool( 'add_existing', { project_id: pours, east: 80, north: 100, width: 0.8, length: 1.2, heading: 30, height: 0.9, status: 'demo', label: 'Ped' } );
+	assert.match( pedestal.text, /^Placed Ped .*to be demolished.*on the ground under it, 0\.90 m tall: 0\.86 m³\. To be demolished: about 0\.86 m³ to break out/ );
+	item = await saved();
+	assert.deepEqual( [ item.status, item.heading, item.params.height ], [ 'demo', 30, 0.9 ] );
+	for ( const [ args, why ] of [
+		[ { points: [ { east: 0, north: 0 }, { east: 5, north: 5 }, { east: 5, north: 0 }, { east: 0, north: 5 } ] }, /its edges cross/ ],
+		[ { east: 0, north: 0, width: 1 }, /points \(its outline\), or east, north, width and length/ ],
+		[ { east: 0, north: 0, width: 1, length: 1, top: 3 }, /top needs bottom or height/ ],
+		[ { east: 0, north: 0, width: 1, length: 1, status: 'gone' }, /status must be existing or demo/ ],
+	] ) {
+
+		const refused = await tool( 'add_existing', { project_id: pours, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	// 3. The datum: refused as an EL until one's set; then levels given and taken as EL.
+	assert.match( ( await tool( 'add_existing', { project_id: pours, east: 0, north: 0, width: 1, length: 1, bottom_el: 1 } ) ).text, /bottom_el: the project has no datum \(set_datum first\)/ );
+	const datum = await tool( 'set_datum', { project_id: pours, el: 2.618 } );
+	assert.equal( datum.error, false, datum.text );
+	assert.match( datum.text, /Datum set: site point = EL 2\.618/ );
+	let listed = await items();
+	assert.deepEqual( listed.datum, { site_point_el: 2.618 } );
+	const e1 = listed.items.findIndex( i => i.label === 'E1' );
+	assert.deepEqual( [ listed.items[ e1 ].bottom_el, listed.items[ e1 ].top_el ], [ 1.418, 2.418 ] );
+	const byEl = await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 60, north: 110, bottom_el: 2.118, depth: 0.5 } );
+	assert.equal( byEl.error, false, byEl.text );
+	item = await saved();
+	assert.deepEqual( [ item.params.levelBy, item.params.bottom, item.bottom, item.top, item.bottom_el, item.top_el ], [ 'level', - 0.5, - 0.5, 0, 2.118, 2.618 ] );
+	assert.match( ( await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 60, north: 110, bottom: 1, bottom_el: 2.118 } ) ).text, /Either bottom or bottom_el, not both/ );
+	const tools = ( await rpc( 'tools/list', {} ) ).tools;
+	assert.ok( tools.find( t => t.name === 'add_concrete' ).inputSchema.properties.bottom_el );
+	assert.ok( tools.find( t => t.name === 'add_existing' ).inputSchema.properties.top_el );
+	assert.ok( tools.find( t => t.name === 'add_trench' ).inputSchema.properties.invert_start_el );
+	assert.ok( tools.find( t => t.name === 'add_markup' ).inputSchema.properties.points.items.properties.up_el );
+
+	// 4. A new block in the L's notch, cast against it on the faces lying on it (its south and west),
+	// formed in ply on the other two; a wall cast against on one side.
+	let { version } = await items();
+	const block = await tool( 'add_concrete', { project_id: pours, version, element: 'pad-footing', east: 73, north: 103, width: 2, length: 2, depth: 1.2, bottom_el: 1.418, forms: 'ply', against: e1, label: 'B1' } );
+	assert.equal( block.error, false, block.text );
+	assert.match( block.text, /4\.8 m² \(52 ft²\) of form contact, faces 1, 4 cast against E1 \(4\.8 m² less\)/ );
+	// 5. Dowelled into E1 where it's cast against it: drilled and epoxied, each face's checked.
+	assert.match( block.text, /Dowels: 18 15M drilled and epoxied into E1 \(face 1\), 20 mm holes 250 mm deep, lapped 600 mm into it, 150 mm from the existing edge at the least; 18 15M drilled and epoxied into E1 \(face 4\)/ );
+	assert.match( block.text, /typical adhesive-anchor values: verify against the adhesive maker's ESR \/ CCMC data/ );
+	item = await saved();
+	assert.deepEqual( [ item.against, item.params.against, item.bottom, item.top ], [ [ 1, 4 ], [ 1, 4 ], - 1.2, 0 ] );
+	const wall = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: 90, north: 100 }, { east: 95, north: 100 } ], against: [ 1 ] } );
+	assert.match( wall.text, /Warnings: .*Formed on one side only, against existing work or the earth: no ties through it, so it's a single-sided form.*single-sided bracing system.*professional engineer/ );
+	( { version } = await items() );
+	for ( const [ args, why ] of [
+		[ { element: 'pad-footing', east: 0, north: 120, against: [ 9 ] }, /against: it has 4 faces \(1 to 4\); there's no face 9/ ],
+		[ { element: 'pad-footing', east: 0, north: 120, against: e1, version }, /against: none of its faces lies on item \d+ \(E1\) within 25 mm/ ],
+		[ { element: 'pad-footing', east: 0, north: 120, against: 'some' }, /against: face numbers/ ],
+		[ { element: 'pad-footing', east: 0, north: 120, against: e1 }, /version: the one get_project gave/ ],
+		[ { element: 'column', east: 80, north: 100, on: listed.items.findIndex( i => i.label === 'Ped' ), version }, /not a footing .* or existing work/ ],
+	] ) {
+
+		const refused = await tool( 'add_concrete', { project_id: pours, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	// A column standing on E1's foot: on its top, its verticals dowelled into it.
+	const column = await tool( 'add_concrete', { project_id: pours, version, element: 'column', east: 71, north: 101, on: e1 } );
+	assert.equal( column.error, false, column.text );
+	assert.match( column.text, /standing on E1 \(existing: dowels drilled and epoxied into it\)/ );
+	assert.match( column.text, /Dowels: 8 25M drilled and epoxied into E1 \(its top\), 32 mm holes 400 mm deep/ );
+	assert.match( column.text, /Warnings: .*8 25M dowels into E1 \(its top\) are \d+ mm apart, under the 151 mm/ );
+	item = await saved();
+	assert.deepEqual( [ item.on, item.params.levelBy ], [ e1, 'footing' ] );
+
+	// 6. A section through the L and the block, looking north.
+	const section = await tool( 'add_section', { project_id: pours, a: { east: 68, north: 103 }, b: { east: 84, north: 103 } } );
+	assert.equal( section.error, false, section.text );
+	assert.match( section.text, /^Added Section A-A \(index \d+\) from \(68, 103\) to \(84, 103\), 16 m, looking north\. It cuts E1 \(existing\), B1 / );
+	item = await saved();
+	assert.deepEqual( [ item.item, item.name, item.params ], [ 'section', 'Section A-A', { points: [ [ - 8, 0 ], [ 8, 0 ] ], label: 'A' } ] );
+	const south = await tool( 'add_section', { project_id: pours, a: { east: 71, north: 98 }, b: { east: 71, north: 106 }, looks: 'right', label: 'c' } );
+	assert.match( south.text, /^Added Section C-C .*looking east\. It cuts E1 \(existing\)/ );
+	listed = await items();
+	assert.deepEqual( listed.sections.map( s => s.name ), [ 'Section A-A', 'Section C-C' ] );
+	assert.match( listed.sections[ 1 ].section, /^Section C-C from \(71, 98\) to \(71, 106\), looking east$/ );
+	assert.match( ( await tool( 'add_section', { project_id: pours, a: { east: 0, north: 0 }, b: { east: 5, north: 0 }, label: 'A' } ) ).text, /There's a section A-A already/ );
+	assert.match( ( await tool( 'add_section', { project_id: pours, a: { east: 0, north: 0 }, b: { east: 0.1, north: 0 } } ) ).text, /less than 0\.5 m apart/ );
 
 } );
 

@@ -295,6 +295,20 @@
 	font-size: 11px;
 }
 
+#layers .drawing-settings .datum {
+	width: 74px;
+	padding: 2px 4px;
+	border: none;
+	border-radius: 4px;
+	background: #26323c;
+	color: var( --text );
+	font-size: 11px;
+}
+
+#layers .drawing-settings .datum::placeholder {
+	color: #8794a0;
+}
+
 #layers .drawing-settings .add-layer:hover {
 	background: #33414d;
 }
