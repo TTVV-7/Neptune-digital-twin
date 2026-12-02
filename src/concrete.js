@@ -21,6 +21,7 @@ import { FORM_PAINT, pour, tieHoles } from './concrete-models.js';
 import { buildForms } from './formwork-runs.js';
 import { buildRebar } from './rebar-runs.js';
 import { setUpBarListCard } from './bar-list-card.js';
+import { elevationText } from './datum.js';
 import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
 import { BAR_OPTIONS } from './rebar-sizes.js';
 import { pitFrame, pitToEnu, toPit } from './excavation-design.js';
@@ -446,13 +447,25 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	}
 
+	// Levels as the P panels show and take them: geodetic EL while the project's datum is set
+	// (datum.js), else above the site point.
+	const hasDatum = () => datum?.el !== null && datum?.el !== undefined;
+	const toShown = level => hasDatum() ? round( level + datum.el, 3 ) : level;
+	const fromShown = value => hasDatum() ? round( Number( value ) - datum.el, 3 ) : Number( value );
+	const elText = level => elevationText( level, datum?.el ?? null );
+	datum?.onChange( () => {
+
+		for ( const entry of pours() ) panel.refresh?.( entry );
+
+	} );
+
 	// The P panels' fields, in sections: size, level, forms, the pour, the concrete, the view.
 	function levelFields( options ) {
 
 		return [
 			{ key: 'levelBy', label: 'bottom', options, section: 'Level' },
 			// Until one is typed in, the level it has now.
-			{ key: 'bottom', label: 'bottom level (m)', step: 0.01, when: params => params.levelBy === 'level', section: 'Level', get: ( params, entry ) => params.bottom ?? round( designOf( entry ).levels.bottom, 3 ) },
+			{ key: 'bottom', label: () => hasDatum() ? 'bottom EL (m)' : 'bottom level (m)', step: 0.01, when: params => params.levelBy === 'level', section: 'Level', get: ( params, entry ) => toShown( params.bottom ?? round( designOf( entry ).levels.bottom, 3 ) ), patch: value => ( { bottom: fromShown( value ) } ) },
 		];
 
 	}
@@ -538,7 +551,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'levelBy', label: 'soffit', options: SLAB_LEVEL_BY, when: suspended, section: 'Level' },
 			{ key: 'height', label: 'soffit over the ground (m)', min: 0.5, max: 30, step: 0.05, when: params => suspended( params ) && params.levelBy === 'height', section: 'Level' },
 			// Until one is typed in, the soffit it has now.
-			{ key: 'soffit', label: 'soffit level (m)', step: 0.01, when: params => suspended( params ) && params.levelBy === 'level', section: 'Level', get: ( params, entry ) => params.soffit ?? round( designOf( entry ).levels.bottom, 3 ) },
+			{ key: 'soffit', label: () => hasDatum() ? 'soffit EL (m)' : 'soffit level (m)', step: 0.01, when: params => suspended( params ) && params.levelBy === 'level', section: 'Level', get: ( params, entry ) => toShown( params.soffit ?? round( designOf( entry ).levels.bottom, 3 ) ), patch: value => ( { soffit: fromShown( value ) } ) },
 			{ key: 'support', label: 'support', options: SLAB_SUPPORTS, section: 'Shoring' },
 			{ key: 'beams', label: 'joists and stringers', options: BEAM_OPTIONS, when: suspended, section: 'Shoring' },
 			{ key: 'buggies', label: 'motorized buggies (3.6 kPa live)', type: 'boolean', when: suspended, section: 'Shoring' },
@@ -642,12 +655,12 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		if ( entry.kind === SLAB ) {
 
 			const how = entry.params.support === 'on-grade' ? 'on grade' : entry.params.levelBy === 'level' && entry.params.soffit !== null ? 'set' : `${ entry.params.height.toFixed( 2 ) } m over the ground`;
-			return `soffit ${ levels.bottom.toFixed( 2 ) } (${ how }), top ${ levels.top.toFixed( 2 ) }`;
+			return `soffit ${ elText( levels.bottom ) } (${ how }), top ${ elText( levels.top ) }`;
 
 		}
 
 		const how = entry.params.levelBy === 'level' && entry.params.bottom !== null ? 'set' : footing ? `on ${ labelOf( footing ) }` : 'on the ground';
-		return `bottom ${ levels.bottom.toFixed( 2 ) } (${ how }), top ${ levels.top.toFixed( 2 ) }`;
+		return `bottom ${ elText( levels.bottom ) } (${ how }), top ${ elText( levels.top ) }`;
 
 	}
 

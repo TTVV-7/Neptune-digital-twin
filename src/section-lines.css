@@ -127,6 +127,10 @@
 .site-section-svg .ss-fill-ground { fill: #7a6248; }
 .site-section-svg .ss-concrete-ground { fill: #a9a49a; }
 .site-section-svg .ss-bedding-ground { fill: #c9b27a; }
+.site-section-svg .ss-existing-ground { fill: #8d9094; }
+.site-section-svg .ss-existing-hatch { stroke: #4a4e53; stroke-width: 0.25; }
+.site-section-svg .ss-demo-ground { fill: rgba( 217, 65, 46, 0.45 ); }
+.site-section-svg .ss-demo-hatch { stroke: #ff6b5a; stroke-width: 0.25; }
 .site-section-svg .ss-dot { fill: rgba( 16, 22, 28, 0.55 ); }
 .site-section-svg .xs-fill { stroke-width: 0.8; }
 .site-section-svg .xs-soil,

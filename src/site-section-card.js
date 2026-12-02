@@ -48,7 +48,7 @@ const escape = text => String( text ).replace( /[&<>"']/g, c => ( { '&': '&amp;'
 const f = v => ( Math.round( v * 100 ) / 100 ).toString();
 const pathOf = ( points, close = false ) => points.map( ( [ x, y ], i ) => `${ i ? 'L' : 'M' }${ f( x ) } ${ f( y ) }` ).join( '' ) + ( close ? 'Z' : '' );
 // Fills drawn with a pattern, by kind.
-const PATTERNS = { soil: 'ss-soil', dug: 'ss-dug', piled: 'ss-fill', concrete: 'ss-concrete', bedding: 'ss-bedding' };
+const PATTERNS = { soil: 'ss-soil', dug: 'ss-dug', piled: 'ss-fill', concrete: 'ss-concrete', bedding: 'ss-bedding', existing: 'ss-existing', demo: 'ss-demo' };
 
 // On a print sheet (tidy), at 1:500 and smaller, these figures are left out: the spoil setback, the
 // adjacent-load line, the tiebacks' no-dig, free and bond lengths, angle and cover (the panel and the
@@ -100,6 +100,9 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 		'<pattern id="ss-fill" patternUnits="userSpaceOnUse" width="1.6" height="1.6"><rect width="1.6" height="1.6" class="ss-fill-ground"/><circle cx="0.4" cy="0.4" r="0.22" class="ss-dot"/><circle cx="1.2" cy="1.2" r="0.22" class="ss-dot"/></pattern>',
 		'<pattern id="ss-concrete" patternUnits="userSpaceOnUse" width="3" height="3"><rect width="3" height="3" class="ss-concrete-ground"/><circle cx="0.7" cy="0.8" r="0.25" class="ss-dot"/><path d="M1.8 2.4l0.6-0.9 0.5 0.9z" class="ss-dot"/></pattern>',
 		'<pattern id="ss-bedding" patternUnits="userSpaceOnUse" width="1.2" height="1.2"><rect width="1.2" height="1.2" class="ss-bedding-ground"/><circle cx="0.6" cy="0.6" r="0.18" class="ss-dot"/></pattern>',
+		// Existing concrete hatched at 45° (ANSI31), demo hatched red.
+		'<pattern id="ss-existing" patternUnits="userSpaceOnUse" width="1.5" height="1.5" patternTransform="rotate(45)"><rect width="1.5" height="1.5" class="ss-existing-ground"/><line x1="0" y1="0" x2="0" y2="1.5" class="ss-existing-hatch"/></pattern>',
+		'<pattern id="ss-demo" patternUnits="userSpaceOnUse" width="1.5" height="1.5" patternTransform="rotate(-45)"><rect width="1.5" height="1.5" class="ss-demo-ground"/><line x1="0" y1="0" x2="0" y2="1.5" class="ss-demo-hatch"/></pattern>',
 		'</defs>' );
 
 	// Where words already are (tidy): boxes { x0, x1, y0, y1 } in mm, the levels' in the margin first.
@@ -124,7 +127,9 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 	for ( const level of drawing.datums.levels ) {
 
 		const yy = y( level );
-		const words = level.toFixed( Number.isInteger( level ) ? 1 : 2 );
+		// With a datum, the level's geodetic EL.
+		const shown = drawing.datum === null || drawing.datum === undefined ? level : Math.round( ( level + drawing.datum ) * 1000 ) / 1000;
+		const words = shown.toFixed( Number.isInteger( shown ) ? 1 : 2 );
 		taken.push( textBox( MARGIN.left - 1.5, yy, words, 2, 'end' ) );
 		drawn( `<path class="ss-grid${ level === 0 ? ' ss-zero' : '' }" d="M${ f( MARGIN.left ) } ${ f( yy ) }H${ f( right ) }"/>` );
 		drawn( `<text class="ss-level" x="${ f( MARGIN.left - 1.5 ) }" y="${ f( yy ) }" text-anchor="end" dominant-baseline="middle" data-level="${ level }">${ words }</text>` );
@@ -220,7 +225,7 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 	const vertical = exaggeration === 1 ? '' : `, V 1:${ scale / exaggeration } (${ exaggeration }:1)`;
 	const titleY = base + TICK + TEXT + LINE + 2;
 	drawn( `<text class="ss-title" x="${ f( MARGIN.left + ( right - MARGIN.left ) / 2 ) }" y="${ f( titleY ) }" text-anchor="middle"><tspan class="ss-title-name">SECTION ${ escape( label ) }-${ escape( label ) }</tspan><tspan class="ss-title-scale" dx="3">1:${ scale }${ vertical }</tspan></text>` );
-	const datum = 'Levels: EL above the site point (EL 0.00). Chainage from A.';
+	const datum = drawing.datum === null || drawing.datum === undefined ? 'Levels: EL above the site point (EL 0.00). Chainage from A.' : `Levels: geodetic EL (the site point is EL ${ drawing.datum.toFixed( 3 ) }). Chainage from A.`;
 	drawn( `<text class="ss-datum" x="${ f( MARGIN.left ) }" y="${ f( titleY + LINE ) }">${ datum }</text>` );
 	vtext( MARGIN.left, titleY + LINE, datum, 2 );
 	parts.push( '</svg>' );
@@ -289,6 +294,7 @@ const EXPORT_STYLE = [
 	'path.xs-fill{stroke:#000;stroke-width:0.18}path.xs-soil,path.xs-dug,path.xs-piled{stroke:none}',
 	'.ss-soil-ground{fill:#fff}.ss-hatch{stroke:#999;stroke-width:0.12}.ss-dug-hatch{stroke:#bbb;stroke-width:0.1}',
 	'.ss-fill-ground{fill:#fff}.ss-concrete-ground{fill:#eee}.ss-bedding-ground{fill:#fff6d8}.ss-dot{fill:#555}',
+	'.ss-existing-ground{fill:#ddd}.ss-existing-hatch{stroke:#555;stroke-width:0.15}.ss-demo-ground{fill:#fde3de}.ss-demo-hatch{stroke:#c0392b;stroke-width:0.15}',
 	'path.xs-cut{fill:#fff;stroke:none}path.xs-todo{fill:none}path.xs-steel{fill:#444}path.xs-timber{fill:#c9a36a}path.xs-panel{fill:#e6b52a}path.xs-member{fill:#bbb}path.xs-member[data-member=bond]{fill:#ff7a52}path.xs-member[data-cut]{fill:#000}',
 	'path.xs-pipe{fill:#2c9c4a}path.xs-pipe[data-material=rcp]{fill:#999}path.xs-pipe[data-material=hdpe]{fill:#222}path.xs-duct{fill:#c44}path.xs-void{fill:#fff}path.xs-item{fill:#d8e6f5}path.xs-kicker{fill:#ccc}',
 	'path.xs-beyond{fill-opacity:0.12;stroke-dasharray:1 0.6}',
@@ -303,7 +309,7 @@ const EXPORT_STYLE = [
 
 // models; getSources(): what's on the site as site-section.js takes it; lineOf( entry ): a section's
 // line; onUpdate; toast; terrain (its changes redraw the section).
-export function setUpSiteSectionCard( { models, getSources, lineOf, onUpdate, toast, terrain = null } ) {
+export function setUpSiteSectionCard( { models, getSources, lineOf, onUpdate, toast, terrain = null, datum = null } ) {
 
 	const saved = read();
 	let scale = SCALES.includes( saved.scale ) ? saved.scale : null;
@@ -412,6 +418,13 @@ export function setUpSiteSectionCard( { models, getSources, lineOf, onUpdate, to
 
 	} );
 	terrain?.addEventListener?.( 'change', () => {
+
+		dirty = true;
+		cache.clear();
+
+	} );
+	// The datum set or changed: its levels written again as EL.
+	datum?.onChange?.( () => {
 
 		dirty = true;
 		cache.clear();

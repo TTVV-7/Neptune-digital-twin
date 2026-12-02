@@ -14,6 +14,9 @@ import * as D from '../src/concrete-design.js';
 import * as F from '../src/formwork-design.js';
 import * as B from '../src/rebar-design.js';
 import * as E from '../src/existing-design.js';
+import * as T from '../src/datum.js';
+import * as S from '../src/site-section.js';
+import * as C from '../src/site-section-card.js';
 
 const near = ( a, b, tolerance ) => Math.abs( a - b ) <= tolerance;
 
@@ -96,5 +99,70 @@ test( 'an existing structure: an outline extruded between its bottom and top, sa
 	assert.equal( E.nextExistingLabel( [ 'E1', 'E4', 'W2' ] ), 'E5' );
 	assert.deepEqual( E.rectangleOutline( 2, 4 ), [ [ - 1, - 2 ], [ 1, - 2 ], [ 1, 2 ], [ - 1, 2 ] ] );
 	assert.match( E.existingNotes( set, E.existingShape( set ) )[ 0 ].text, /To be demolished: about 27\.00 m³ .*64\.8 t/ );
+
+} );
+
+// --- 3. the datum ----------------------------------------------------------------------------------
+
+test( 'the datum: the site point\'s EL, levels written and typed as EL', () => {
+
+	assert.deepEqual( T.normaliseDatum( { el: 2.6184 } ), { el: 2.618 } );
+	assert.deepEqual( T.normaliseDatum( { el: 'x' } ), { el: null } );
+	assert.deepEqual( T.normaliseDatum( null ), { el: null } );
+	assert.deepEqual( T.normaliseDatum( { el: 1e6 } ), { el: null } );
+	assert.equal( T.saveDatum( { el: null } ), null );
+	assert.deepEqual( T.saveDatum( { el: 100 } ), { el: 100 } );
+	assert.equal( T.elevationText( 0.75, 2.618 ), 'EL 3.368' );
+	assert.equal( T.elevationText( 0.75, null ), '0.75' );
+	assert.equal( T.elevationText( - 2.618, 2.618 ), 'EL 0.000' );
+	assert.ok( near( T.toElevation( 1, 2.5 ), 3.5, 1e-12 ) );
+	assert.ok( near( T.fromElevation( 3.5, 2.5 ), 1, 1e-12 ) );
+	assert.equal( T.toElevation( 1, null ), 1 );
+	assert.equal( T.datumText( 2.618 ), 'site point = EL 2.618' );
+	assert.equal( S.levelText( 0.5, 100.123 ), 'EL 100.623' );
+	assert.equal( S.levelText( 0.5 ), 'EL 0.50' );
+
+} );
+
+test( 'a section through new, existing and demo concrete: cut where it crosses, levels in EL', () => {
+
+	// An existing L-shaped foundation, a new block in its notch, a demo pedestal beyond.
+	const L = [ [ 0, 0 ], [ 6, 0 ], [ 6, 2 ], [ 2, 2 ], [ 2, 5 ], [ 0, 5 ] ];
+	const line = S.sectionLine( [ - 1, 3 ], [ 12, 3 ] );
+	// The line at north 3 crosses the L's upright (east 0 to 2) only.
+	assert.deepEqual( S.polygonSpans( line, [ L ] ).map( span => span.map( s => Math.round( s * 1000 ) / 1000 ) ), [ [ 1, 3 ] ] );
+	// Along north 1 it crosses the L's foot (0 to 6) in one span.
+	assert.deepEqual( S.polygonSpans( S.sectionLine( [ - 1, 1 ], [ 12, 1 ] ), [ L ] ).map( span => span.map( s => Math.round( s * 1000 ) / 1000 ) ), [ [ 1, 7 ] ] );
+	const concrete = [
+		{ name: 'E1', rings: [ L ], bottom: - 1.2, top: - 0.2, status: 'existing' },
+		{ name: 'F1', rings: [ [ [ 2, 2 ], [ 4, 2 ], [ 4, 4 ], [ 2, 4 ] ] ], bottom: - 1.2, top: 0, status: 'new' },
+		{ name: 'Ped', rings: [ [ [ 8, 2.5 ], [ 9, 2.5 ], [ 9, 3.5 ], [ 8, 3.5 ] ] ], bottom: 0, top: 0.9, status: 'demo' },
+	];
+	const drawing = S.siteSection( line, { groundBefore: () => 0, concrete, datum: 2.618 }, { levelStep: 1 } );
+	const fills = kind => drawing.fills.filter( f => f.kind === kind );
+	assert.equal( fills( 'existing' ).length, 1 );
+	assert.equal( fills( 'concrete' ).length, 1 );
+	assert.equal( fills( 'demo' ).length, 1 );
+	const box = f => [ Math.min( ...f.points.map( p => p[ 0 ] ) ), Math.max( ...f.points.map( p => p[ 0 ] ) ), Math.min( ...f.points.map( p => p[ 1 ] ) ), Math.max( ...f.points.map( p => p[ 1 ] ) ) ].map( v => Math.round( v * 1000 ) / 1000 );
+	assert.deepEqual( box( fills( 'existing' )[ 0 ] ), [ 1, 3, - 1.2, - 0.2 ] );
+	assert.deepEqual( box( fills( 'concrete' )[ 0 ] ), [ 3, 5, - 1.2, 0 ] );
+	assert.deepEqual( box( fills( 'demo' )[ 0 ] ), [ 9, 10, 0, 0.9 ] );
+	assert.deepEqual( drawing.parts.map( p => [ p.kind, p.name ] ), [ [ 'existing', 'E1' ], [ 'pour', 'F1' ], [ 'demo', 'Ped' ] ] );
+	// Levels in EL: the datums on round ELs, the labels' levels as EL.
+	assert.equal( drawing.datum, 2.618 );
+	for ( const level of drawing.datums.levels ) assert.ok( near( ( level + 2.618 ) % 1, 0, 1e-6 ) || near( ( level + 2.618 ) % 1, 1, 1e-6 ), `${ level }` );
+	assert.ok( drawing.labels.some( l => l.text === 'E1 (existing) · top EL 2.418' ), drawing.labels.map( l => l.text ).join( ' | ' ) );
+	assert.ok( drawing.labels.some( l => l.text === 'F1 · top EL 2.618' ) );
+	assert.ok( drawing.labels.some( l => l.text === 'Ped (demo) · top EL 3.518' ) );
+	const svg = C.sectionSvg( drawing, { scale: 100, label: 'A' } ).svg;
+	assert.match( svg, /Levels: geodetic EL \(the site point is EL 2\.618\)/ );
+	assert.match( svg, />2\.0<\/text>/ );
+	assert.match( svg, /fill="url\(#ss-existing\)"/ );
+	assert.match( svg, /fill="url\(#ss-demo\)"/ );
+	// Without a datum, as before.
+	const plain = S.siteSection( line, { groundBefore: () => 0, concrete } );
+	assert.equal( plain.datum, null );
+	assert.ok( plain.labels.some( l => l.text === 'E1 (existing) · top -0.20' ) );
+	assert.match( C.sectionSvg( plain ).svg, /Levels: EL above the site point/ );
 
 } );

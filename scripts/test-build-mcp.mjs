@@ -433,7 +433,7 @@ test( 'initialize, tools/list and a notification', async () => {
 	assert.match( init.instructions, /find_site/ );
 	assert.match( init.instructions, /view_site/ );
 	const { tools } = await rpc( 'tools/list', {} );
-	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_markup', 'move_item', 'remove_items', 'share_project' ] );
+	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'set_datum', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_existing', 'add_markup', 'move_item', 'remove_items', 'share_project' ] );
 	for ( const t of tools ) assert.equal( t.inputSchema.type, 'object', t.name );
 	const note = await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' }, headers: { Authorization: `Bearer ${ tokens.access_token }` } } );
 	assert.equal( note.status, 202 );
@@ -1056,6 +1056,26 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 		assert.match( refused.text, why );
 
 	}
+
+	// 3. The datum: refused as an EL until one's set; then levels given and taken as EL.
+	assert.match( ( await tool( 'add_existing', { project_id: pours, east: 0, north: 0, width: 1, length: 1, bottom_el: 1 } ) ).text, /bottom_el: the project has no datum \(set_datum first\)/ );
+	const datum = await tool( 'set_datum', { project_id: pours, el: 2.618 } );
+	assert.equal( datum.error, false, datum.text );
+	assert.match( datum.text, /Datum set: site point = EL 2\.618/ );
+	let listed = await items();
+	assert.deepEqual( listed.datum, { site_point_el: 2.618 } );
+	const e1 = listed.items.findIndex( i => i.label === 'E1' );
+	assert.deepEqual( [ listed.items[ e1 ].bottom_el, listed.items[ e1 ].top_el ], [ 1.418, 2.418 ] );
+	const byEl = await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 60, north: 110, bottom_el: 2.118, depth: 0.5 } );
+	assert.equal( byEl.error, false, byEl.text );
+	item = await saved();
+	assert.deepEqual( [ item.params.levelBy, item.params.bottom, item.bottom, item.top, item.bottom_el, item.top_el ], [ 'level', - 0.5, - 0.5, 0, 2.118, 2.618 ] );
+	assert.match( ( await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 60, north: 110, bottom: 1, bottom_el: 2.118 } ) ).text, /Either bottom or bottom_el, not both/ );
+	const tools = ( await rpc( 'tools/list', {} ) ).tools;
+	assert.ok( tools.find( t => t.name === 'add_concrete' ).inputSchema.properties.bottom_el );
+	assert.ok( tools.find( t => t.name === 'add_existing' ).inputSchema.properties.top_el );
+	assert.ok( tools.find( t => t.name === 'add_trench' ).inputSchema.properties.invert_start_el );
+	assert.ok( tools.find( t => t.name === 'add_markup' ).inputSchema.properties.points.items.properties.up_el );
 
 } );
 

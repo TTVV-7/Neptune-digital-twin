@@ -24,6 +24,7 @@ import { columnForms, footingForms, wallForms } from '../../src/formwork-design.
 import { slabFalsework } from '../../src/falsework-design.js';
 import { pourRebar } from '../../src/rebar-design.js';
 import { BAR_OPTIONS } from '../../src/rebar-sizes.js';
+import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/datum.js';
 import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
@@ -225,8 +226,13 @@ const TOOLS = [
 	},
 	{
 		name: 'create_project', title: 'Make a project', description: 'Make a new, empty project at a site (place, lat and lon from find_site), or with blank: true on a blank site: no map at all, plain ground with a metre grid and north up, flat or falling `slope` % toward `toward` (no place, lat or lon then). Returns its id and the editor link.',
-		inputSchema: { type: 'object', properties: { name: { type: 'string' }, place: { type: 'string', description: 'The site\'s name as people know it, e.g. "1200 Main St" (not for a blank site)' }, lat: { type: 'number' }, lon: { type: 'number' }, blank: { type: 'boolean', default: false, description: 'a blank site with no map, instead of a place' }, slope: { type: 'number', minimum: 0, maximum: MAX_SLOPE, default: 0, description: '% the blank site\'s ground falls (0 flat)' }, toward: { type: 'number', minimum: 0, maximum: 359, default: 0, description: 'degrees clockwise from north the blank site\'s ground falls toward (90 east)' } }, required: [ 'name' ] },
+		inputSchema: { type: 'object', properties: { name: { type: 'string' }, place: { type: 'string', description: 'The site\'s name as people know it, e.g. "1200 Main St" (not for a blank site)' }, lat: { type: 'number' }, lon: { type: 'number' }, datum: { type: 'number', description: 'the site point\'s geodetic elevation (m): levels are then also given and taken as EL (set_datum changes it)' }, blank: { type: 'boolean', default: false, description: 'a blank site with no map, instead of a place' }, slope: { type: 'number', minimum: 0, maximum: MAX_SLOPE, default: 0, description: '% the blank site\'s ground falls (0 flat)' }, toward: { type: 'number', minimum: 0, maximum: 359, default: 0, description: 'degrees clockwise from north the blank site\'s ground falls toward (90 east)' } }, required: [ 'name' ] },
 		run: createProject,
+	},
+	{
+		name: 'set_datum', title: 'Set the datum', description: 'Set (or clear, with el null) the project\'s datum: the geodetic elevation of its site point (level 0, what every level here is measured from). With one set, get_project gives each level\'s EL beside it (bottom_el, top_el...), every level argument X also takes X_el (an EL: X = X_el - datum), and the editor\'s panels and sections read in EL.',
+		inputSchema: { type: 'object', properties: { ...project, el: { type: [ 'number', 'null' ], description: 'm, the site point\'s EL; null clears it' } }, required: [ 'project_id', 'el' ] },
+		run: setDatum,
 	},
 	{
 		name: 'list_projects', title: 'Your projects', description: 'The account\'s projects: id, name, site and when each was saved.',
@@ -391,7 +397,7 @@ async function call( context, params ) {
 	] );
 	try {
 
-		return await tool.run( context, params.arguments ?? {} );
+		return await tool.run( context, await elevationsOf( context, tool.name, params.arguments ?? {} ) );
 
 	} catch ( err ) {
 
@@ -536,14 +542,15 @@ async function createProject( context, args ) {
 	// The same limits as a project made in the editor (build.js's createLayout): a blank site is a
 	// project like any other.
 	const most = plan.tier === 'free' ? 1 : limitsOf( env ).layouts;
-	const layout = { version: 2, site: place, lat, lon, ...blank ? { blank } : {}, items: [], extras: {} };
+	const datum = args.datum === undefined || args.datum === null ? null : saveDatum( { el: number( args.datum, 'datum (the site point\'s EL, m)', { min: - DATUM_RANGE, max: DATUM_RANGE } ) } );
+	const layout = { version: 2, site: place, lat, lon, ...blank ? { blank } : {}, items: [], extras: datum ? { datum } : {} };
 	const { count, bytes } = await env.DB.prepare( 'SELECT COUNT(*) AS count, COALESCE( SUM( LENGTH( data ) ), 0 ) AS bytes FROM build_layouts WHERE account_id = ?' ).bind( account.id ).first();
 	if ( count >= most ) throw new ToolError( 'The account has as many projects as it can. Delete some in the editor first.' );
 	if ( bytes + JSON.stringify( layout ).length > ACCOUNT_BYTES ) throw new ToolError( 'The account is full. Delete some projects in the editor first.' );
 	const id = randomToken( 12 );
 	await env.DB.prepare( 'INSERT INTO build_layouts ( id, account_id, site, name, data, created_at, updated_at, lat, lon ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ? )' )
 		.bind( id, account.id, place, name, JSON.stringify( layout ), now, now, lat, lon ).run();
-	const made = { project_id: id, name, site: place, editor: editorLink( url.origin, { id, site: place, lat, lon, blank } ) };
+	const made = { project_id: id, name, site: place, editor: editorLink( url.origin, { id, site: place, lat, lon, blank } ), ...datum ? { datum: datumText( datum.el ) } : {} };
 	return text( blank ? { ...made, blank: blankOut( blank ) } : made );
 
 }
@@ -639,7 +646,95 @@ async function getProject( { env, account, url }, args ) {
 	// The drawing layers, when the project has any (the layout's cadLayers, cad-layers.js).
 	const layers = normaliseLayers( row.layout.extras?.cadLayers );
 	const drawing = layers.layers.length ? { layers: layers.layers.map( layer => ( { name: layer.name, colour: layer.colour, ...layer.shown ? {} : { shown: false }, ...layer.locked ? { locked: true } : {}, ...layers.current === layer.id ? { current: true } : {} } ) ) } : {};
-	return text( { project_id: row.id, name: row.name, site: row.site, ...where, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, items: row.layout.items.map( ( item, index, items ) => describe( item, index, layers, items ) ) } );
+	// The datum, and each level's EL beside it.
+	const { el } = normaliseDatum( row.layout.extras?.datum );
+	const listed = row.layout.items.map( ( item, index, items ) => withElevations( describe( item, index, layers, items ), el ) );
+	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...el === null ? {} : { datum: { site_point_el: el } }, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, items: listed } );
+
+}
+
+// The levels get_project gives (m above the site point), each given again as an EL with a datum.
+const LEVELS = [ 'bottom', 'top', 'soffit', 'rim', 'invert', 'invert_start', 'invert_end' ];
+function withElevations( out, el ) {
+
+	if ( el === null ) return out;
+	for ( const key of LEVELS ) if ( Number.isFinite( out[ key ] ) ) out[ `${ key }_el` ] = round3( out[ key ] + el );
+	return out;
+
+}
+
+// The project's datum set or cleared.
+async function setDatum( context, args ) {
+
+	if ( args.el !== null && args.el !== undefined ) number( args.el, 'el (the site point\'s EL, m)', { min: - DATUM_RANGE, max: DATUM_RANGE } );
+	return await change( context, args.project_id, layout => {
+
+		const datum = saveDatum( { el: args.el ?? null } );
+		layout.extras = { ...layout.extras ?? {} };
+		if ( datum ) layout.extras.datum = datum;
+		else delete layout.extras.datum;
+		return datum ? `Datum set: ${ datumText( datum.el ) }. Levels are now also given as EL (get_project's bottom_el, top_el...), and any level argument X also takes X_el.` : 'Datum cleared: levels are above the site point.';
+
+	} );
+
+}
+
+// Level arguments as geodetic ELs (X_el for X) by tool, turned into levels above the site point with
+// the project's datum before the tool runs. A markup's points take up_el.
+const ELEVATION_ARGS = { add_flatten_area: [ 'finished_height' ], add_trench: [ 'invert_start', 'invert_end' ], add_manhole: [ 'rim' ], add_concrete: [ 'bottom', 'soffit' ], add_existing: [ 'bottom', 'top' ], add_markup: [ 'points.up' ] };
+// Each tool's schema takes X_el beside X.
+for ( const tool of TOOLS ) {
+
+	for ( const key of ELEVATION_ARGS[ tool.name ] ?? [] ) {
+
+		const props = tool.inputSchema.properties;
+		if ( key.startsWith( 'points.' ) ) {
+
+			const name = key.slice( 7 );
+			const items = props.points?.items;
+			if ( items ) items.properties = { ...items.properties, [ `${ name }_el` ]: { type: 'number', description: `${ name } as a geodetic EL (needs the project's datum)` } };
+
+		} else props[ `${ key }_el` ] = { type: 'number', description: `${ key } as a geodetic EL (m; needs the project's datum: ${ key } = ${ key }_el - datum)` };
+
+	}
+
+}
+
+async function elevationsOf( context, name, args ) {
+
+	const keys = ELEVATION_ARGS[ name ] ?? [];
+	const pointKeys = keys.filter( k => k.startsWith( 'points.' ) ).map( k => k.slice( 7 ) );
+	const named = keys.filter( k => ! k.startsWith( 'points.' ) && args[ `${ k }_el` ] !== undefined && args[ `${ k }_el` ] !== null );
+	const pointsEl = Array.isArray( args.points ) && pointKeys.some( k => args.points.some( p => p?.[ `${ k }_el` ] !== undefined && p?.[ `${ k }_el` ] !== null ) );
+	if ( ! named.length && ! pointsEl ) return args;
+	const row = await ownProject( context.env, context.account, args.project_id );
+	const { el } = normaliseDatum( row.layout.extras?.datum );
+	if ( el === null ) throw new ToolError( `${ named.length ? `${ named[ 0 ] }_el` : `points' ${ pointKeys[ 0 ] }_el` }: the project has no datum (set_datum first), so levels are above the site point: give ${ named[ 0 ] ?? pointKeys[ 0 ] } instead` );
+	const out = { ...args };
+	for ( const k of named ) {
+
+		if ( args[ k ] !== undefined && args[ k ] !== null ) throw new ToolError( `Either ${ k } or ${ k }_el, not both` );
+		out[ k ] = round3( number( args[ `${ k }_el` ], `${ k }_el (EL, m)` ) - el );
+		delete out[ `${ k }_el` ];
+
+	}
+
+	if ( pointsEl ) out.points = args.points.map( p => {
+
+		const q = { ...p };
+		for ( const k of pointKeys ) {
+
+			if ( q[ `${ k }_el` ] === undefined || q[ `${ k }_el` ] === null ) continue;
+			if ( q[ k ] !== undefined && q[ k ] !== null ) throw new ToolError( `Either ${ k } or ${ k }_el on a point, not both` );
+			q[ k ] = round3( number( q[ `${ k }_el` ], `${ k }_el (EL, m)` ) - el );
+			delete q[ `${ k }_el` ];
+
+		}
+
+		return q;
+
+	} );
+	return out;
 
 }
 
@@ -1497,6 +1592,9 @@ function pourOut( item, items ) {
 		? { element: elementOf( item ), label: params.label, status: params.status, size, volume: at( shape.volume ) }
 		: { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourRebar( kind, params, shape, null, { on: footing } ).total };
 	if ( params.code === 'aci' ) out.code = 'aci';
+	// Its levels where they're set (on the ground they're the ground's, which the editor knows).
+	if ( kind === SLAB && params.levelBy === 'level' && params.soffit !== null && params.support !== 'on-grade' ) Object.assign( out, { soffit: params.soffit, top: round3( params.soffit + params.thickness ) } );
+	else if ( kind !== SLAB && params.levelBy === 'level' && params.bottom !== null ) Object.assign( out, { bottom: params.bottom, top: round3( params.bottom + shape.height ) } );
 	// The id walls and columns standing on it name (models.js idOf), where it has one.
 	if ( item.id ) out.id = item.id;
 	if ( params.points && ( kind !== FOOTING || params.shape !== 'pad' ) ) out.points = pointsOut( { ...item, params } );

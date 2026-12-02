@@ -21,8 +21,12 @@
 // sources: { groundBefore( e, n ), groundAfter( e, n ), pits: [ { name, design, frame, rim } ],
 // trenches: [ { name, geom, params, frame } ], manholes: [ { name, centre: [ e, n ], heading, round,
 // outside: [ across, along ], wall, base, rim, invert, bottom } ], items: [ { name, corners:
-// [ [ e, n ] x 4 ], base, height } ], piles: [ { name, heightAt( e, n ) } ] }. A frame is a pit's
-// ({ east, north, sin, cos }, excavation-design.js pitFrame).
+// [ [ e, n ] x 4 ], base, height } ], piles: [ { name, heightAt( e, n ) } ], concrete: [ { name,
+// rings: [ [ [ e, n ], ... ] ] (its outline on the site: a loop's two rings), bottom, top, status
+// (new, existing or demo) } ] (concrete pours and existing structures), datum (the site point's
+// geodetic EL, or null) }. A frame is a pit's ({ east, north, sin, cos }, excavation-design.js
+// pitFrame). With a datum, levels are labelled as geodetic EL and the level datums fall on round
+// ELs: the drawing's y stays the level above the site point, and drawing.datum says what to add.
 
 import { obliqueCut, pitExtent, sectionDrawing } from './excavation-section-drawing.js';
 import { crownAt, floorAt, groundAlong, invertAt, isShored, outsideHeight, outsideWidth, pipeOf } from './trench-design.js';
@@ -79,10 +83,56 @@ export function chainageText( s ) {
 
 }
 
-// A level as a drawing writes it: EL 12.45.
-export function levelText( y ) {
+// A level as a drawing writes it: EL 12.45; with a datum (the site point's EL), the geodetic EL to
+// the millimetre: EL 102.618.
+export function levelText( y, datum = null ) {
 
+	if ( datum !== null && datum !== undefined ) return `EL ${ ( Math.abs( y + datum ) < 0.0005 ? 0 : y + datum ).toFixed( 3 ) }`;
 	return `EL ${ ( Math.abs( y ) < 0.005 ? 0 : y ).toFixed( 2 ) }`;
+
+}
+
+// A level as a label writes it: 2.00, or with a datum EL 102.618.
+function levelWords( y, datum ) {
+
+	return datum === null || datum === undefined ? y.toFixed( 2 ) : levelText( y, datum );
+
+}
+
+// Where the line is inside an outline of any shape (its rings, even-odd: a loop's hole is out):
+// [ [ s0, s1 ], ... ] in order along it.
+export function polygonSpans( line, rings ) {
+
+	const cuts = [];
+	for ( const ring of rings ) {
+
+		for ( let i = 0; i < ring.length; i ++ ) {
+
+			const [ p, q ] = [ ring[ i ], ring[ ( i + 1 ) % ring.length ] ];
+			// The line a + dir s against the edge p + ( q - p ) t.
+			const [ ex, ey ] = [ q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ];
+			const denom = line.dir[ 0 ] * ey - line.dir[ 1 ] * ex;
+			if ( Math.abs( denom ) < 1e-12 ) continue;
+			const [ wx, wy ] = [ p[ 0 ] - line.a[ 0 ], p[ 1 ] - line.a[ 1 ] ];
+			const s = ( wx * ey - wy * ex ) / denom;
+			const t = ( wx * line.dir[ 1 ] - wy * line.dir[ 0 ] ) / denom;
+			// Each corner counted once: an edge's start, not its end.
+			if ( t >= 0 && t < 1 ) cuts.push( s );
+
+		}
+
+	}
+
+	cuts.sort( ( x, y ) => x - y );
+	const spans = [];
+	for ( let k = 0; k + 1 < cuts.length; k += 2 ) {
+
+		const [ s0, s1 ] = [ Math.max( 0, cuts[ k ] ), Math.min( line.length, cuts[ k + 1 ] ) ];
+		if ( s1 - s0 > 1e-6 ) spans.push( [ s0, s1 ] );
+
+	}
+
+	return spans;
 
 }
 
@@ -197,7 +247,8 @@ function clipFill( points, s0, s1 ) {
 // datums' spacing (1 m; 0.5 m at 1:50).
 export function siteSection( line, sources = {}, { step = null, below = BELOW, unit = 1.2, levelStep = 1 } = {} ) {
 
-	const { groundBefore = () => 0, groundAfter = null, pits = [], trenches = [], manholes = [], items = [], piles = [] } = sources;
+	const { groundBefore = () => 0, groundAfter = null, pits = [], trenches = [], manholes = [], items = [], piles = [], concrete = [] } = sources;
+	const datum = Number.isFinite( sources.datum ) ? sources.datum : null;
 	const L = line.length;
 	const at = s => pointOn( line, s );
 	const before = s => {
@@ -326,7 +377,7 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 
 			}
 
-			label( `pipe-${ name }-${ parts.length }`, s, ground + 1.2 * unit, `${ pipeText( params ) }, IE ${ invert.toFixed( 2 ) }`, 'middle', 'pipe', invert, of );
+			label( `pipe-${ name }-${ parts.length }`, s, ground + 1.2 * unit, `${ pipeText( params ) }, IE ${ datum === null ? invert.toFixed( 2 ) : levelText( invert, datum ) }`, 'middle', 'pipe', invert, of );
 			if ( stretched ) label( `along-${ name }-${ parts.length }`, s, ground + 2.2 * unit, `cut nearly along the trench: drawn ${ MAX_STRETCH }:1 stretched`, 'middle', 'note', MAX_STRETCH, of );
 			parts.push( { kind: 'trench', name, s0: s - top * k, s1: s + top * k } );
 			reach( floor );
@@ -350,8 +401,8 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 		const inner = m.round ? circleSpan( line, m.centre, m.outside[ 0 ] / 2 - wall ) : spanThrough( line, boxCorners( m.centre, m.heading, m.outside.map( v => v - 2 * wall ) ) );
 		if ( inner ) solids.push( { kind: 'void', points: rectPoints( inner[ 0 ], inner[ 1 ], m.bottom + ( m.base ?? 0 ), m.rim ), of } );
 		const middle = ( s0 + s1 ) / 2;
-		label( `rim-${ of }`, middle, m.rim + 0.7 * unit, `${ of } · rim ${ m.rim.toFixed( 2 ) }`, 'middle', 'side', m.rim, of );
-		if ( Number.isFinite( m.invert ) ) label( `invert-${ of }`, s1 + 0.4 * unit, m.invert, `inv ${ m.invert.toFixed( 2 ) }`, 'start', 'level', m.invert, of );
+		label( `rim-${ of }`, middle, m.rim + 0.7 * unit, `${ of } · rim ${ levelWords( m.rim, datum ) }`, 'middle', 'side', m.rim, of );
+		if ( Number.isFinite( m.invert ) ) label( `invert-${ of }`, s1 + 0.4 * unit, m.invert, `inv ${ levelWords( m.invert, datum ) }`, 'start', 'level', m.invert, of );
 		parts.push( { kind: 'manhole', name: of, s0, s1 } );
 		reach( m.bottom );
 		reach( m.rim );
@@ -371,6 +422,32 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 		label( `item-${ parts.length }`, ( s0 + s1 ) / 2, top + 0.7 * unit, item.name, 'middle', 'item', top, of );
 		parts.push( { kind: 'item', name: of, s0, s1 } );
 		reach( top );
+
+	}
+
+	// --- concrete: pours and existing structures -------------------------------------------------
+
+	// Cut where the line crosses its outline, from its bottom to its top: new concrete stippled,
+	// existing hatched grey, demo hatched red; its name and its top's level over it.
+	for ( const c of concrete ) {
+
+		const spans = polygonSpans( line, c.rings );
+		if ( ! spans.length ) continue;
+		const of = c.name;
+		const kind = c.status === 'existing' || c.status === 'demo' ? c.status : 'concrete';
+		for ( const [ s0, s1 ] of spans ) {
+
+			solids.push( { kind, points: rectPoints( s0, s1, c.bottom, c.top ), of } );
+			parts.push( { kind: kind === 'concrete' ? 'pour' : kind, name: of, s0, s1 } );
+
+		}
+
+		const [ s0, s1 ] = [ spans[ 0 ][ 0 ], spans[ spans.length - 1 ][ 1 ] ];
+		const said = c.status === 'demo' ? ' (demo)' : c.status === 'existing' ? ' (existing)' : '';
+		label( `concrete-${ of }`, ( s0 + s1 ) / 2, c.top + 0.7 * unit, `${ of }${ said } · top ${ levelWords( c.top, datum ) }`, 'middle', 'side', c.top, of );
+		label( `concrete-bottom-${ of }`, s1 + 0.4 * unit, c.bottom, `${ c.status === 'new' || ! c.status ? 'u/s' : 'bot' } ${ levelWords( c.bottom, datum ) }`, 'start', 'level', c.bottom, of );
+		reach( c.bottom );
+		reach( c.top );
 
 	}
 
@@ -443,15 +520,17 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 	parts.sort( ( p, q ) => p.s0 - q.s0 || p.s1 - q.s1 );
 	// Over the highest thing, and the pits' own headings over their sides.
 	const top = Math.ceil( Math.max( high + 2 * unit, ...pitDrawings.map( d => d.drawing.top ) ) );
+	// The level datums on round levels: above the site point, or with a datum on round ELs.
 	const levels = [];
-	for ( let y = Math.ceil( bottom / levelStep - 1e-9 ) * levelStep; y <= top + 1e-9; y += levelStep ) levels.push( Math.round( y * 1000 ) / 1000 );
+	const shift = datum ?? 0;
+	for ( let el = Math.ceil( ( bottom + shift ) / levelStep - 1e-9 ) * levelStep; el - shift <= top + 1e-9; el += levelStep ) levels.push( Math.round( ( el - shift ) * 1000 ) / 1000 );
 	const tick = TICKS.find( t => L / t <= TICK_COUNT ) ?? TICKS[ TICKS.length - 1 ];
 	const chainages = [];
 	for ( let s = 0; s <= L + 1e-9; s += tick ) chainages.push( Math.round( s * 1000 ) / 1000 );
 	// Nothing past A or B: a trench cut on the slant, an item half across the line, are cut there.
 	const inside = clipped( { from: 0, to: L, fills, lines, dims, labels }, 0, L );
 	for ( const part of parts ) [ part.s0, part.s1 ] = [ Math.max( 0, part.s0 ), Math.min( L, part.s1 ) ];
-	return { length: L, from: 0, to: L, top, bottom, fills: inside.fills, lines: inside.lines, dims: inside.dims, labels: inside.labels, parts, datums: { levels, chainages, tick } };
+	return { length: L, from: 0, to: L, top, bottom, fills: inside.fills, lines: inside.lines, dims: inside.dims, labels: inside.labels, parts, datums: { levels, chainages, tick }, datum };
 
 }
 

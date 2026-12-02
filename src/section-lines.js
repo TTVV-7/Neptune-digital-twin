@@ -7,8 +7,9 @@ import { registerKind } from './kinds.js';
 import { localToEnu } from './geo.js';
 import { passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
-import { pitFrame, planExcavation } from './excavation-design.js';
+import { pitFrame, pitToEnu, planExcavation } from './excavation-design.js';
 import { structureSize } from './manhole-design.js';
+import { EXISTING, existingShape } from './existing-design.js';
 import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSection, sectionName } from './site-section.js';
 import { setUpSiteSectionCard } from './site-section-card.js';
 
@@ -219,7 +220,19 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 
 	// --- what a section cuts, as site-section.js takes it --------------------------------------------
 
-	const { terrain, designs } = earthworks ?? {};
+	const { terrain, designs, concrete, existing, datum } = earthworks ?? {};
+	// A pour's or existing structure's outline rings on the site.
+	const ringsOnSite = ( entry, rings ) => {
+
+		const frame = pitFrame( entry.state );
+		return rings.map( ring => ring.map( ( [ u, v ] ) => {
+
+			const { east, north } = pitToEnu( frame, u, v );
+			return [ east, north ];
+
+		} ) );
+
+	};
 	const shown = entry => ! entry.placing && ! entry.driving && ! models.isHidden?.( entry );
 	function sources() {
 
@@ -235,7 +248,7 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 			return Number.isFinite( y ) ? y : before( e, n );
 
 		};
-		const out = { groundBefore: before, groundAfter: after, pits: [], trenches: [], manholes: [], items: [], piles: [] };
+		const out = { groundBefore: before, groundAfter: after, pits: [], trenches: [], manholes: [], items: [], piles: [], concrete: [], datum: datum?.el ?? null };
 		for ( const entry of models.entries ) {
 
 			if ( ! shown( entry ) ) continue;
@@ -247,6 +260,16 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 
 				const size = structureSize( entry.params );
 				out.manholes.push( { name: entry.params.label || state.name, centre: [ state.east, state.north ], heading: state.heading, round: size.round, outside: size.outside, wall: size.wall, base: size.base, rim: design.levels.rim, invert: design.levels.invert, bottom: design.levels.bottom } );
+
+			} else if ( concrete?.isPour( entry ) ) {
+
+				const { shape, levels } = concrete.designOf( entry );
+				out.concrete.push( { name: entry.params.label || state.name, rings: ringsOnSite( entry, shape.outline ), bottom: levels.bottom, top: levels.top, status: entry.params.status } );
+
+			} else if ( entry.kind === EXISTING && existing ) {
+
+				const levels = existing.levelsOf( entry );
+				out.concrete.push( { name: entry.params.label || state.name, rings: ringsOnSite( entry, existingShape( entry.params ).outline ), bottom: levels.bottom, top: levels.top, status: entry.params.status } );
 
 			} else if ( entry.kind === 'stockpile' ) out.piles.push( { name: state.name, heightAt: ( e, n ) => terrain?.pileAt( - e, n ) === entry ? ( after( e, n ) ?? 0 ) - ( before( e, n ) ?? 0 ) : 0 } );
 			else if ( ! entry.kind && entry.footprint && ! entry.footprint.isEmpty() ) out.items.push( itemOf( entry ) );
@@ -275,7 +298,7 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 
 	}
 
-	const card = setUpSiteSectionCard( { models, getSources: sources, lineOf, onUpdate, toast, terrain } );
+	const card = setUpSiteSectionCard( { models, getSources: sources, lineOf, onUpdate, toast, terrain, datum } );
 
 	// --- drawing one: A, B, then the side it looks toward --------------------------------------------
 
