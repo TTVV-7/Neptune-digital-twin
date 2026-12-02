@@ -109,6 +109,13 @@ sitemap): the editor (`/build/app/`), the account page and the legal pages.
   every item ends with **Position** (folded to start with for areas, pits and piles, which their
   handles move) and **Item**. A kind puts a field, action or readout under a heading with
   `section`, or all of them with `section` / `actionsSection` / `readoutsSection`.
+- **Concrete: footings and walls** (*Tools* → **Footing** and **Wall**, `src/concrete.js`): strip
+  and pad footings and walls drawn at real size with their forms (lumber side boards on stakes,
+  job-built ply forms with studs, walers, ties, kickers and pipe braces, or hand-set and gang
+  panels), laid out from ACI 347's pressure for the pour rate and temperature; a wall drawn over a
+  strip footing stands on it. The P panel gives the concrete to order, form area, members and checks
+  with their sources; **View → show** picks a stage (bars, formed, poured, stripped) and the Show
+  panel's **Formwork** row hides every pour's forms. See [concrete.md](concrete.md).
 
 
 A project with no Google 3D map at all, for a site with no address yet, a yard plan, a training
