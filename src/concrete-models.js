@@ -55,6 +55,11 @@ export const FORM_PAINT = {
 	h20End: paint( 0xe2b119, { roughness: 0.7 } ),
 	tube: paint( 0x9a8468, { roughness: 0.75 } ),
 	seam: paint( 0x6e5c47, { roughness: 0.8 } ),
+	// Reinforcing steel's mill-scale brown going to rust, a wire chair's bright steel, and a footing's
+	// concrete blocks (dobies) a shade darker than the pour.
+	rebar: paint( 0x7b4a32, { metalness: 0.35, roughness: 0.75 } ),
+	chair: paint( 0x9ea4a8, { metalness: 0.6, roughness: 0.45 } ),
+	dobie: paint( 0x8f8b83, { roughness: 0.95 } ),
 };
 for ( const [ name, material ] of Object.entries( FORM_PAINT ) ) material.name = `concrete ${ name }`;
 
@@ -468,6 +473,43 @@ export function roundForm( parts, m ) {
 	shell( parts, FORM_PAINT.gang, r, m.wall, m.y0, m.y1 );
 	for ( const side of [ - 1, 1 ] ) plank( parts, FORM_PAINT.gang, { from: [ side * ( r + m.wall ), - 0.006 ], dir: [ 0, 1 ], length: 0.012, out: [ side, 0 ], thick: 0.07, y0: m.y0, y1: m.y1 } );
 	for ( let y = m.y0 + 0.3; y < m.y1 - 0.1; y += 0.6 ) shell( parts, FORM_PAINT.gang, r + m.wall, 0.04, y - 0.03, y + 0.03 );
+
+}
+
+// --- reinforcement ---------------------------------------------------------------------------------
+
+// A bar along its run ([ [ x, y, z ], ... ] in the drawing, rebar-design.js), each straight length a
+// rod of its diameter (at least 6 mm drawn); `segments` round (fewer for a pour of thousands of bars,
+// the mats then reading as hatched sheets).
+export function bar( parts, run, diameter, segments = 6 ) {
+
+	const radius = Math.max( 0.003, diameter / 2 );
+	for ( let k = 1; k < run.length; k ++ ) {
+
+		_a.set( run[ k - 1 ][ 0 ], run[ k - 1 ][ 1 ], run[ k - 1 ][ 2 ] );
+		_b.set( run[ k ][ 0 ], run[ k ][ 1 ], run[ k ][ 2 ] );
+		if ( _a.distanceTo( _b ) < 1e-4 ) continue;
+		rod( parts, FORM_PAINT.rebar, radius, _a.clone(), _b.clone(), segments );
+
+	}
+
+}
+
+// A chair under the bars at [ x, y0, z ] up to y1: on the ground (a footing's), a 75 mm concrete
+// block; on a deck, a wire chair: a ring of four legs splayed out from a saddle under the bar.
+export function chair( parts, [ x, y0, z, y1 ], { block = false } = {} ) {
+
+	if ( y1 - y0 < 0.005 ) return;
+	if ( block ) {
+
+		parts.box( FORM_PAINT.dobie, [ 0.075, y1 - y0, 0.075 ], [ x, y0, z ] );
+		return;
+
+	}
+
+	const splay = Math.min( 0.04, ( y1 - y0 ) * 0.35 );
+	for ( const [ dx, dz ] of [ [ 1, 1 ], [ 1, - 1 ], [ - 1, 1 ], [ - 1, - 1 ] ] ) rod( parts, FORM_PAINT.chair, 0.0018, new Vector3( x + dx * splay, y0, z + dz * splay ), new Vector3( x, y1, z ), 4 );
+	rod( parts, FORM_PAINT.chair, 0.002, new Vector3( x - 0.03, y1 - 0.002, z ), new Vector3( x + 0.03, y1 - 0.002, z ), 4 );
 
 }
 

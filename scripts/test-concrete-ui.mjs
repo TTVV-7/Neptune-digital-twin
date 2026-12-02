@@ -8,8 +8,10 @@
 // fastest pour instead; the stages and the Show panel's Formwork row. The Slab tool's outline shored
 // to the ground under each shore (longer in a pit dug under it), on frames or on grade, its edges
 // typed in, drop panels at the columns under it, and stripped with its reshores; the Column tool on a
-// pad footing, in a tube when round. Saved and reloaded the same (and the saved fixtures), and an old
-// layout saved back as it was.
+// pad footing, in a tube when round. The bars in every pour drawn where rebar-design.js places them,
+// inside the concrete, the stages and the Show panel's Rebar row, the bar list card and its CSV,
+// switching a pour to ACI's # bars, and the checks in the P panel. Saved and reloaded the same (and
+// the saved fixtures), and an old layout saved back as it was.
 //
 // Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
 // TEST_VITE_PORT picks the port, or TEST_BASE=<url> uses a dev server that's already running
@@ -85,7 +87,7 @@ async function openApp() {
 	await page.waitForFunction( () => window.twin?.sidebar && window.twin.terrain && window.twin.concrete && ! window.twin.layout.loading );
 	await page.evaluate( async () => {
 
-		window.cc = { design: await import( '/src/concrete-design.js' ), forms: await import( '/src/formwork-design.js' ), falsework: await import( '/src/falsework-design.js' ), kinds: await import( '/src/kinds.js' ) };
+		window.cc = { design: await import( '/src/concrete-design.js' ), forms: await import( '/src/formwork-design.js' ), falsework: await import( '/src/falsework-design.js' ), rebar: await import( '/src/rebar-design.js' ), kinds: await import( '/src/kinds.js' ) };
 
 	} );
 
@@ -878,6 +880,224 @@ test( 'stripped: the slab and its reshores', async () => {
 	await page.evaluate( () => window.twin.layers.setLayerShown( 'formwork', false ) );
 	assert.ok( ! ( await shored( i ) ).reshores );
 	await page.evaluate( () => window.twin.layers.setLayerShown( 'formwork', true ) );
+	assert.deepEqual( errors, [] );
+
+} );
+
+// --- rebar ---------------------------------------------------------------------------------------
+
+// A placed pour's bars as drawn: the marks drawn and the design's counts, and the box round its
+// rebar meshes in its content's frame (x = u, y up from its bottom, z = -v), with what bounds it.
+function barsDrawn( i ) {
+
+	return page.evaluate( i => {
+
+		const entry = window.placed[ i ];
+		const content = entry.pivot.children[ 0 ];
+		content.updateMatrixWorld( true );
+		const design = window.twin.concrete.designOf( entry );
+		const inverse = content.matrixWorld.clone().invert();
+		const box = { min: [ Infinity, Infinity, Infinity ], max: [ - Infinity, - Infinity, - Infinity ] };
+		let shown = false;
+		content.traverse( o => {
+
+			if ( ! o.isMesh || o.name !== 'rebar' ) return;
+			shown = shown || ( o.visible && o.parent.visible );
+			o.geometry.computeBoundingBox();
+			const b = o.geometry.boundingBox.clone().applyMatrix4( o.matrixWorld ).applyMatrix4( inverse );
+			for ( let k = 0; k < 3; k ++ ) {
+
+				box.min[ k ] = Math.min( box.min[ k ], b.min.getComponent( k ) );
+				box.max[ k ] = Math.max( box.max[ k ], b.max.getComponent( k ) );
+
+			}
+
+		} );
+		const expected = Object.fromEntries( design.rebar.bars.map( bar => [ bar.mark, bar.count ] ) );
+		const outline = design.shape.outline.flat();
+		return {
+			marks: content.userData.rebar?.marks ?? null,
+			expected,
+			box,
+			shown,
+			bounds: { minU: Math.min( ...outline.map( p => p[ 0 ] ) ), maxU: Math.max( ...outline.map( p => p[ 0 ] ) ), minV: Math.min( ...outline.map( p => p[ 1 ] ) ), maxV: Math.max( ...outline.map( p => p[ 1 ] ) ), height: design.shape.height },
+			covers: design.rebar.covers,
+			total: design.rebar.total,
+			flags: design.flags.map( f => f.id ),
+		};
+
+	}, i );
+
+}
+
+test( 'bars drawn where planned, inside the concrete', async () => {
+
+	await fresh();
+	const f = await place( 'footing', { label: 'F1', points: [ [ - 4, 0 ], [ 4, 0 ] ], stage: 'stripped' }, 1500, 1600 );
+	const footingId = await page.evaluate( f => window.twin.models.idOf( window.placed[ f ] ), f );
+	const w = await place( 'concrete-wall', { label: 'W1', points: [ [ - 3.5, 0 ], [ 3.5, 0 ] ], levelBy: 'footing', on: footingId }, 1500, 1600 );
+	const s = await place( 'slab', { label: 'S1', points: [ [ - 3, - 3 ], [ 3, - 3 ], [ 3, 3 ], [ - 3, 3 ] ], topAt: 0.3, stage: 'bars' }, 1520, 1600 );
+	const c = await place( 'column', { label: 'C1', lapAbove: false }, 1540, 1600 );
+	await frames( 4 );
+	for ( const i of [ w, s, c ] ) {
+
+		const d = await barsDrawn( i );
+		assert.deepEqual( d.marks, d.expected, `pour ${ i }` );
+		assert.ok( d.shown, `pour ${ i }'s bars shown` );
+		// On plan, inside its outline less the side cover (to the 0.1 mm the runs are given in, and the
+		// bars' surfaces: the box is round their outsides).
+		const side = d.covers.sides / 1000 - 1e-3;
+		assert.ok( d.box.min[ 0 ] >= d.bounds.minU + side && d.box.max[ 0 ] <= d.bounds.maxU - side, `pour ${ i } across ${ JSON.stringify( d.box ) } ${ JSON.stringify( d.bounds ) }` );
+		assert.ok( - d.box.max[ 2 ] >= d.bounds.minV + side && - d.box.min[ 2 ] <= d.bounds.maxV - side, `pour ${ i } along ${ JSON.stringify( d.box ) }` );
+		// Up: under its top less the cover; the wall's dowels down into its footing, on its bars.
+		assert.ok( d.box.max[ 1 ] <= d.bounds.height - d.covers.top / 1000 + 1e-3, `pour ${ i } top ${ d.box.max[ 1 ] }` );
+		if ( i === w ) assert.ok( near( d.box.min[ 1 ], - 0.3 + 0.075 + 0.016, 0.002 ), `the dowels' feet ${ d.box.min[ 1 ] }` );
+		else assert.ok( d.box.min[ 1 ] >= 0, `pour ${ i } bottom ${ d.box.min[ 1 ] }` );
+
+	}
+
+	// The slab's mats on their chairs, the top on high chairs.
+	assert.equal( await page.evaluate( s => window.placed[ s ].pivot.children[ 0 ].userData.rebar.chairs, s ), 72 );
+	await page.evaluate( w => window.twin.sidebar.select( window.placed[ w ] ), w );
+	await setRow( 'show', 'bars only (no forms)', 'W1' );
+	await page.evaluate( f => window.twin.models.setParams( window.placed[ f ], { stage: 'poured' } ), f );
+	await frames( 3 );
+	await pose( 1501.6, 1596.3, 2.6, - 25, - 20 );
+	await sceneShot( 'footing-dowels' );
+	await setRow( 'show', 'formed, bars in', 'W1' );
+	await pose( 1497.4, 1597.2, 3.1, 35, - 24 );
+	await sceneShot( 'wall-bars' );
+	await pose( 1520, 1594.5, 4.5, 0, - 38 );
+	await sceneShot( 'slab-mats' );
+	await page.evaluate( c => window.twin.models.setParams( window.placed[ c ], { stage: 'bars' } ), c );
+	await pose( 1541.4, 1598.6, 2.4, - 40, - 18 );
+	await sceneShot( 'column-cage' );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'stages: bars only, formed, poured; the Rebar row', async () => {
+
+	await fresh();
+	const w = await place( 'concrete-wall', { label: 'W1', points: [ [ - 3, 0 ], [ 3, 0 ] ], stage: 'bars' }, 1500, 1650 );
+	await frames( 3 );
+	let [ d, b ] = [ await drawn( w ), await barsDrawn( w ) ];
+	assert.ok( b.shown && ! d.forms && ! d.concrete, 'bars only' );
+	await page.evaluate( w => window.twin.models.setParams( window.placed[ w ], { stage: 'formed' } ), w );
+	[ d, b ] = [ await drawn( w ), await barsDrawn( w ) ];
+	assert.ok( b.shown && d.forms && ! d.concrete, 'formed, bars in' );
+	await page.evaluate( w => window.twin.models.setParams( window.placed[ w ], { stage: 'poured' } ), w );
+	[ d, b ] = [ await drawn( w ), await barsDrawn( w ) ];
+	assert.ok( ! b.shown && d.forms && d.concrete, 'poured: the bars in the concrete' );
+	await page.evaluate( w => window.twin.models.setParams( window.placed[ w ], { stage: 'formed' } ), w );
+	// The Rebar row hides every pour's bars, and shows them again.
+	assert.ok( await page.evaluate( () => [ ...document.querySelectorAll( '#layers .rows *' ) ].some( e => e.textContent === 'Rebar' ) ), 'a Rebar row in the Show panel' );
+	await page.evaluate( () => window.twin.layers.setLayerShown( 'rebar', false ) );
+	assert.ok( ! ( await barsDrawn( w ) ).shown && ( await drawn( w ) ).forms );
+	await page.evaluate( () => window.twin.layers.setLayerShown( 'rebar', true ) );
+	assert.ok( ( await barsDrawn( w ) ).shown );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'the bar list card, and its CSV', async () => {
+
+	await fresh();
+	await page.context().grantPermissions( [ 'clipboard-read', 'clipboard-write' ], { origin: base } );
+	const f = await place( 'footing', { label: 'F1', points: [ [ - 4, 0 ], [ 4, 0 ] ], stage: 'stripped' }, 1500, 1700 );
+	const footingId = await page.evaluate( f => window.twin.models.idOf( window.placed[ f ] ), f );
+	const w = await place( 'concrete-wall', { label: 'W1', points: [ [ - 3.5, 0 ], [ 3.5, 0 ] ], levelBy: 'footing', on: footingId }, 1500, 1700 );
+	await frames( 3 );
+	await page.evaluate( w => window.twin.sidebar.select( window.placed[ w ] ), w );
+	await press( 'Bar list', 'W1' );
+	const card = () => page.evaluate( () => {
+
+		const card = document.querySelector( '.bar-list-card' );
+		return { hidden: card.hidden, title: card.querySelector( '.title' ).textContent, rows: [ ...card.querySelectorAll( 'tbody tr' ) ].map( r => ( { mark: r.dataset.mark, count: Number( r.dataset.count ), mass: Number( r.dataset.mass ) } ) ), all: Number( card.querySelector( 'tfoot .all' )?.dataset.kg ) };
+
+	} );
+	let shown = await card();
+	const expected = await page.evaluate( w => {
+
+		const entry = window.placed[ w ];
+		return window.cc.rebar.barList( window.twin.concrete.designOf( entry ).rebar, 'W1' ).map( row => ( { mark: row.mark, count: row.count, mass: row.mass } ) );
+
+	}, w );
+	assert.ok( ! shown.hidden && shown.title === 'Bar list: W1', shown.title );
+	assert.deepEqual( shown.rows, expected );
+	assert.deepEqual( shown.rows.map( r => r.mark ), [ 'W1-1', 'W1-2', 'W1-3' ] );
+	await shot( 'bar-list' );
+	// Copy as CSV: the list on the clipboard, its header first.
+	await page.click( '.bar-list-card .copy' );
+	await page.waitForTimeout( 200 );
+	const pasted = await page.evaluate( () => navigator.clipboard.readText() );
+	assert.equal( pasted, await page.evaluate( () => window.twin.concrete.barCard.csv() ) );
+	assert.match( pasted, /^Mark,Size,Count,Length \(m\),Length \(ft-in\),Shape,Code,A,B,C,D,Mass \(kg\),Where\nW1-1,15M,/ );
+	// Changed while it's open: worked out again.
+	await setRow( 'verticals apart (m, 0 = none)', 0.2, 'W1' );
+	await frames( 2 );
+	shown = await card();
+	assert.ok( shown.rows[ 0 ].count > expected[ 0 ].count, 'more verticals' );
+	// Every pour's: the footing's and the wall's together.
+	await press( 'Bar list (all pours)', 'W1' );
+	shown = await card();
+	assert.equal( shown.title, 'Bar list: all pours' );
+	assert.ok( shown.rows.some( r => r.mark.startsWith( 'F1-' ) ) && shown.rows.some( r => r.mark.startsWith( 'W1-' ) ) );
+	const sum = await page.evaluate( () => window.twin.models.entries.filter( e => window.twin.concrete.isPour( e ) ).reduce( ( kg, e ) => kg + window.twin.concrete.designOf( e ).rebar.total, 0 ) );
+	assert.ok( near( shown.all, sum, 0.2 ), `${ shown.all } ${ sum }` );
+	await shot( 'bar-list-all' );
+	// Esc closes it.
+	await page.keyboard.press( 'Escape' );
+	assert.ok( ( await card() ).hidden );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'switching to ACI converts the sizes', async () => {
+
+	await fresh();
+	const w = await place( 'concrete-wall', { label: 'W1', points: [ [ - 3, 0 ], [ 3, 0 ] ], vertSize: '20M' }, 1500, 1750 );
+	await frames( 2 );
+	await page.evaluate( w => window.twin.sidebar.select( window.placed[ w ] ), w );
+	let rows = await panelRows( 'W1' );
+	assert.equal( rows.verticals.value, '20M' );
+	assert.equal( rows.laps.value, '20M 750 mm; 15M 600 mm, top bars 800 mm (CSA A23.3 class B at 25 MPa)' );
+	assert.equal( rows.cover.value, '75 mm bottom, 40 mm sides and top (F-2)' );
+	assert.match( rows.rebar.value, /^\d+\.\d kg \(\d+ lb\): 20M [\d.]+ kg, 15M [\d.]+ kg; \d+ kg\/m³$/ );
+	await setRow( 'bars by', 'ACI 318 (# bars)', 'W1' );
+	await frames( 2 );
+	const p = await params( w );
+	assert.deepEqual( [ p.code, p.vertSize, p.horizSize ], [ 'aci', '#6', '#5' ] );
+	rows = await panelRows( 'W1' );
+	assert.equal( rows.verticals.value, '#6 (19 mm)' );
+	// ACI's laps at 25 MPa (3630 psi) and covers in inches: #6 39 in, #5 33 in (top 42).
+	assert.match( rows.laps.value, /^#6 \d+ in; #5 \d+ in, top bars \d+ in \(ACI 318 class B at 3630 psi\)$/ );
+	assert.equal( rows.cover.value, '3 in bottom, 2 in sides and top (F-2)' );
+	// One undo step back to CSA.
+	await page.evaluate( () => window.twin.sidebar.undo() );
+	await frames( 2 );
+	assert.deepEqual( await params( w ).then( q => [ q.code, q.vertSize ] ), [ 'csa', '20M' ] );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'checks in the P panel', async () => {
+
+	await fresh();
+	const pad = await place( 'footing', { label: 'F1', shape: 'pad', width: 1.8, length: 1.8, depth: 0.4, stage: 'stripped' }, 1500, 1800 );
+	const padId = await page.evaluate( f => window.twin.models.idOf( window.placed[ f ] ), pad );
+	const c = await place( 'column', { label: 'C1', levelBy: 'footing', on: padId }, 1500, 1800 );
+	await frames( 3 );
+	await page.evaluate( c => window.twin.sidebar.select( window.placed[ c ] ), c );
+	let rows = await panelRows( 'C1' );
+	assert.match( rows.checks.value, /The dowels need 484 mm in the pad to develop in compression and it gives 293/ );
+	assert.match( rows.checks.value, /CSA A23\.3-19 12\.3/ );
+	assert.match( rows.laps.value, /^25M 750 mm in compression \(CSA A23\.3 12\.16\)$/ );
+	// The pad deepened to 600 mm: no flag.
+	await page.evaluate( f => window.twin.models.setParams( window.placed[ f ], { depth: 0.6 } ), pad );
+	await frames( 2 );
+	rows = await panelRows( 'C1' );
+	assert.doesNotMatch( rows.checks.value ?? '', /develop in compression/ );
 	assert.deepEqual( errors, [] );
 
 } );

@@ -19,16 +19,21 @@ import { drawnAfterGround } from './models.js';
 import { Parts } from './shoring-models.js';
 import { pour, tieHoles } from './concrete-models.js';
 import { buildForms } from './formwork-runs.js';
+import { buildRebar } from './rebar-runs.js';
+import { setUpBarListCard } from './bar-list-card.js';
+import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
+import { BAR_OPTIONS } from './rebar-sizes.js';
 import { pitFrame, pitToEnu, toPit } from './excavation-design.js';
 import { MAX_POINTS, nearestOnPath, pathOf, pathPlacement } from './trench-design.js';
 import { insidePolygon, isSimple, nearestOnPolygon, perimeter, polygonArea } from './polygon.js';
-import { EXPOSURE_OPTIONS, FC, FT2, PLY_OPTIONS, STUD_OPTIONS, TIE_OPTIONS } from './concrete-sizes.js';
+import { EXPOSURE_OPTIONS, FC, FT2, INCH, LB, PLY_OPTIONS, STUD_OPTIONS, TIE_OPTIONS } from './concrete-sizes.js';
 import { CEMENTS, PLACEMENTS } from './form-pressure.js';
 import { columnForms, footingForms, wallForms } from './formwork-design.js';
 import { slabFalsework } from './falsework-design.js';
 import {
 	BEAM_OPTIONS,
 	BRACE_SIDES,
+	CODES,
 	COLUMN,
 	COLUMN_FORMS,
 	COLUMN_LEVEL_BY,
@@ -81,13 +86,17 @@ import {
 // out for, with flags and their sources. The design is concrete-design.js's; this is the kinds (saved
 // and moved like any placed thing, their points dragged with the shared handles), the Footing, Wall,
 // Slab and Column tools, the P panels, the stages (bars, formed, poured, stripped), the Show panel's
-// Formwork row, and the links from a wall or column to the footing it stands on (models.idOf), which
-// it follows when the footing moves. docs/concrete.md explains it for users.
+// Formwork and Rebar rows, and the links from a wall or column to the footing it stands on
+// (models.idOf), which it follows when the footing moves. The bars in each pour are
+// rebar-design.js's (drawn by rebar-runs.js), with its bar list in a card (bar-list-card.js), for the
+// pour or for every pour. docs/concrete.md explains it for users.
 
 // Said in every pour's P panel: what the figures are, and aren't.
 const PLANNING_AID = 'A planning aid, not a design or a compliance check: nothing here sizes a footing or wall for its loads. Forms and shores laid out from typical capacities and the standard three-span checks; the formwork and falsework actually built are to a professional engineer\'s design where WorkSafeBC Part 20 and CSA S269.1 require one, and the reinforcement is the structural engineer\'s: this only checks how it\'s detailed.';
 // A pour's path is clicked within this far of its width (m).
 const CLICK_REACH = 0.5;
+const CURTAINS = { 'by its thickness': 0, 'one, down the middle': 1, 'two, one at each face': 2 };
+const TIE_TYPES = { 'hoops (circular ties)': 'ties', 'a spiral': 'spiral' };
 
 const SLAB_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M0 56h64v8H0z" fill="#5b4a3a"/><path d="M0 56h64" stroke="#8a8f86" stroke-width="2"/><rect x="4" y="10" width="56" height="7" fill="#b5b1a8"/><rect x="2" y="17" width="60" height="2" fill="#c9813a"/><path d="M6 20h52" stroke="#c9ced3" stroke-width="3"/><path d="M8 23h48" stroke="#c9ced3" stroke-width="3.5"/><path d="M14 25v29M32 25v29M50 25v29" stroke="#c4512b" stroke-width="3"/><path d="M14 25v12M32 25v12M50 25v12" stroke="#c4512b" stroke-width="2"/><path d="M10 55h10M28 55h10M46 55h10" stroke="#9a764b" stroke-width="2.5"/><path d="M2 9h2v10H2z" fill="#c9813a"/><path d="M60 9h2v10h-2z" fill="#c9813a"/></svg>';
 const COLUMN_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M0 56h64v8H0z" fill="#5b4a3a"/><path d="M0 56h64" stroke="#8a8f86" stroke-width="2"/><rect x="24" y="6" width="16" height="50" fill="#b5b1a8"/><rect x="21" y="6" width="3" height="50" fill="#c9813a"/><rect x="40" y="6" width="3" height="50" fill="#c9813a"/><path d="M18 12h28M18 22h28M18 33h28M18 45h28" stroke="#2b2d30" stroke-width="3"/><path d="M43 20l16 35" stroke="#3a8a4c" stroke-width="3"/><path d="M55 55h8" stroke="#2b2d30" stroke-width="3"/></svg>';
@@ -110,8 +119,9 @@ const isPour = entry => !! KINDS[ entry?.kind ];
 
 export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, terrain, layers, toast } ) {
 
-	// The Show panel's Formwork row: off hides every pour's forms.
+	// The Show panel's Formwork and Rebar rows: off hides every pour's forms, or bars.
 	let formsShown = true;
+	let barsShown = true;
 	const pours = () => models.entries.filter( e => isPour( e ) && ! e.placing );
 	const footings = () => pours().filter( e => e.kind === FOOTING );
 	const byId = id => id ? footings().find( e => e.id === id ) ?? null : null;
@@ -185,8 +195,22 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		}
 
 		const order = concreteOrder( entry.kind, params, shape.volume );
-		const flags = [ ...pourFlags( entry.kind, params, shape, levels, { offFooting: off, footingStage: footing?.params.stage ?? null } ), ...plan.flags ];
-		return { shape, levels, plan, order, flags, footing };
+		const rebar = rebarOf( entry, shape, levels, footing );
+		const flags = [ ...pourFlags( entry.kind, params, shape, levels, { offFooting: off, footingStage: footing?.params.stage ?? null } ), ...plan.flags, ...rebar.flags ];
+		return { shape, levels, plan, order, flags, footing, rebar };
+
+	}
+
+	// A pour's bars (rebar-design.js), worked out again only when its params or its footing's change.
+	const rebarPlans = new WeakMap();
+	function rebarOf( entry, shape, levels, footing ) {
+
+		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), footing ? saveFooting( footing.params ) : null ] );
+		const known = rebarPlans.get( entry );
+		if ( known?.key === key ) return known.plan;
+		const plan = pourRebar( entry.kind, entry.params, shape, levels, { on: footing ? { params: footing.params } : null } );
+		rebarPlans.set( entry, { key, plan } );
+		return plan;
 
 	}
 
@@ -214,6 +238,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 		} },
 		{ label: 'fastest pour', get: entry => fastestText( entry ) },
+		...rebarReadouts(),
 		{ label: 'checks', note: true, section: 'Notes', get: entry => designOf( entry ).flags.map( flag => `${ flag.level === 'stop' ? 'Stop: ' : '' }${ flag.text } (${ flag.source })` ).join( ' ' ) },
 		{ label: 'planning aid', note: true, section: 'Notes', get: () => PLANNING_AID },
 	];
@@ -240,8 +265,20 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			return reshores && plan.quantities.reshores ? `${ reshores } level${ reshores > 1 ? 's' : '' } below: ${ plan.quantities.reshores } reshores at the shores' grid` : '';
 
 		} },
+		...rebarReadouts(),
 		...sharedReadouts.slice( - 2 ),
 	];
+
+	// The bars: their mass by size and per m³, the laps and the covers, in the code's units.
+	function rebarReadouts() {
+
+		return [
+			{ label: 'rebar', section: 'Rebar', get: entry => rebarText( entry ) },
+			{ label: 'laps', section: 'Rebar', get: entry => lapsText( entry ) },
+			{ label: 'cover', section: 'Rebar', get: entry => coverText( entry ) },
+		];
+
+	}
 
 	const common = {
 		// Its bottom on the lowest ground under it, dug or not: a footing in a dug pit sits on its floor.
@@ -253,7 +290,26 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		shownOutsideBuild: () => true,
 		readoutsSection: 'Quantities',
 		readouts: sharedReadouts,
+		actions: barListActions(),
 	};
+
+	// The bar list card's buttons, in the Rebar section: this pour's, and every pour's.
+	function barListActions() {
+
+		return [
+			{ label: 'Bar list', section: 'Rebar', run: entry => {
+
+				barCard.open( { entry } );
+
+			} },
+			{ label: 'Bar list (all pours)', section: 'Rebar', run: () => {
+
+				barCard.open( { all: true } );
+
+			} },
+		];
+
+	}
 
 	registerKind( FOOTING, {
 		...common,
@@ -329,6 +385,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 			} },
 			{ label: 'Clear drops', undoable: true, when: params => params.drops.length > 0, run: () => ( { drops: [] } ) },
+			...barListActions(),
 		],
 		resize: {
 			shape: 'points',
@@ -406,6 +463,26 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	}
 
+	// A bar size's dropdown for the pour's code: metric sizes by CSA, # sizes by ACI (each code's
+	// field shown while it's the pour's).
+	function sizeFields( key, label, when = () => true ) {
+
+		return [ 'csa', 'aci' ].map( code => ( { key, label, options: BAR_OPTIONS( code ), when: ( params, entry ) => params.code === code && when( params, entry ), section: 'Rebar' } ) );
+
+	}
+
+	// The bars every pour has: the code they're detailed by (switching it converts every size in the
+	// pour), the cover and the largest aggregate.
+	function barFields() {
+
+		return [
+			{ key: 'code', label: 'bars by', options: CODES, section: 'Rebar' },
+			{ key: 'cover', label: 'cover (mm, 0 = by exposure)', min: 0, max: 150, step: 5, section: 'Rebar' },
+			{ key: 'aggregate', label: 'largest aggregate (mm)', min: 10, max: 40, step: 1, section: 'Rebar' },
+		];
+
+	}
+
 	function FOOTING_FIELDS() {
 
 		const strip = params => params.shape !== 'pad';
@@ -419,6 +496,15 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'forms', label: 'forms', options: FOOTING_FORMS, section: 'Forms' },
 			...pourFields( params => params.forms === 'ply' ),
 			...concreteFields(),
+			...barFields(),
+			...sizeFields( 'longSize', 'bars along', strip ),
+			{ key: 'longCount', label: 'bars along, how many', min: 0, max: 20, step: 1, when: strip, section: 'Rebar' },
+			{ key: 'topCount', label: 'bars along the top', min: 0, max: 20, step: 1, when: strip, section: 'Rebar' },
+			...sizeFields( 'crossSize', 'cross bars', strip ),
+			{ key: 'crossAt', label: 'cross bars apart (m, 0 = none)', min: 0, max: 1, step: 0.025, when: strip, section: 'Rebar' },
+			...sizeFields( 'matSize', 'mat bars', params => ! strip( params ) ),
+			{ key: 'matAt', label: 'bottom mat apart (m, 0 = none)', min: 0, max: 1, step: 0.025, when: params => ! strip( params ), section: 'Rebar' },
+			{ key: 'topMatAt', label: 'top mat apart (m, 0 = none)', min: 0, max: 1, step: 0.025, when: params => ! strip( params ), section: 'Rebar' },
 		];
 
 	}
@@ -438,6 +524,11 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'buggies', label: 'motorized buggies (3.6 kPa live)', type: 'boolean', when: suspended, section: 'Shoring' },
 			{ key: 'reshores', label: 'levels reshored below', min: 0, max: 3, step: 1, when: suspended, section: 'Shoring' },
 			...concreteFields(),
+			...barFields(),
+			...sizeFields( 'botSize', 'bottom mat' ),
+			{ key: 'botAt', label: 'bottom mat apart (m, 0 = none)', min: 0, max: 1, step: 0.025, section: 'Rebar' },
+			...sizeFields( 'topSize', 'top mat' ),
+			{ key: 'topAt', label: 'top mat apart (m, 0 = none)', min: 0, max: 1, step: 0.025, section: 'Rebar' },
 		];
 
 	}
@@ -456,6 +547,13 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'forms', label: 'forms', options: COLUMN_FORMS( 'round' ), when: isRound, section: 'Forms' },
 			...pourFields( () => true ),
 			...concreteFields(),
+			...barFields(),
+			{ key: 'barCount', label: 'verticals, how many', min: 0, max: 64, step: 1, section: 'Rebar' },
+			...sizeFields( 'barSize', 'verticals' ),
+			{ key: 'tieType', label: 'held by', options: TIE_TYPES, when: isRound, section: 'Rebar' },
+			...sizeFields( 'tieSize', 'ties' ),
+			{ key: 'tieAt', label: params => isRound( params ) && params.tieType === 'spiral' ? 'spiral pitch (m, 0 = 75 mm clear)' : 'ties apart (m, 0 = the most allowed)', min: 0, max: 1, step: 0.025, section: 'Rebar' },
+			{ key: 'lapAbove', label: 'verticals lapped above for the next lift', type: 'boolean', section: 'Rebar' },
 		];
 
 	}
@@ -476,6 +574,13 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'braces', label: 'pipe braces', options: BRACE_SIDES, section: 'Forms' },
 			...pourFields( () => true ),
 			...concreteFields(),
+			...barFields(),
+			...sizeFields( 'vertSize', 'verticals' ),
+			{ key: 'vertAt', label: 'verticals apart (m, 0 = none)', min: 0, max: 1, step: 0.025, section: 'Rebar' },
+			...sizeFields( 'horizSize', 'horizontals' ),
+			{ key: 'horizAt', label: 'horizontals apart (m, 0 = none)', min: 0, max: 1, step: 0.025, section: 'Rebar' },
+			{ key: 'curtains', label: 'curtains', options: CURTAINS, section: 'Rebar' },
+			{ key: 'dowels', label: 'dowels into the footing', type: 'boolean', when: params => params.levelBy === 'footing', section: 'Rebar' },
 		];
 
 	}
@@ -548,6 +653,46 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	}
 
+	// "412.3 kg (909 lb): 15M 380.1 kg, 10M 32.2 kg; 86 kg/m³".
+	function rebarText( entry ) {
+
+		const { rebar, shape } = designOf( entry );
+		if ( ! rebar.bars.length ) return 'none: plain concrete';
+		const sizes = Object.entries( rebar.mass ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ size, kg ] ) => `${ size } ${ kg.toFixed( 1 ) } kg` ).join( ', ' );
+		const sheet = rebar.sheet ? `; ${ rebar.count.toLocaleString( 'en-CA' ) } bars, drawn as hatched sheets` : '';
+		return `${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ).toLocaleString( 'en-CA' ) } lb): ${ sizes }; ${ Math.round( rebar.total / shape.volume ) } kg/m³${ sheet }`;
+
+	}
+
+	// A length as the code gives it: mm by CSA, inches by ACI.
+	const lapUnits = ( m, code ) => code === 'aci' ? `${ Math.round( m / INCH ) } in` : `${ Math.round( m * 1000 ) } mm`;
+
+	// "15M 600 mm, top bars 800 mm (CSA A23.3 class B at 25 MPa)"; a column's verticals in compression.
+	function lapsText( entry ) {
+
+		const { rebar } = designOf( entry );
+		const { code, fc } = entry.params;
+		const source = code === 'aci' ? `ACI 318 class B at ${ Math.round( fc * 145.038 / 10 ) * 10 } psi` : `CSA A23.3 class B at ${ fc } MPa`;
+		const tension = Object.entries( rebar.laps ).map( ( [ size, m ] ) => `${ size } ${ lapUnits( m, code ) }${ rebar.topLaps[ size ] ? `, top bars ${ lapUnits( rebar.topLaps[ size ], code ) }` : '' }` );
+		const compression = Object.entries( rebar.compression ).map( ( [ size, m ] ) => `${ size } ${ lapUnits( m, code ) } in compression (${ code === 'aci' ? 'ACI 318 25.5.5' : 'CSA A23.3 12.16' })` );
+		return [ tension.length ? `${ tension.join( '; ' ) } (${ source })` : '', ...compression ].filter( Boolean ).join( '; ' );
+
+	}
+
+	// "75 bottom, 40 sides and top (F-2)", in mm by CSA, inches by ACI.
+	function coverText( entry ) {
+
+		const { rebar } = designOf( entry );
+		if ( ! rebar.bars.length ) return '';
+		const { code, exposure } = entry.params;
+		const units = mm => code === 'aci' ? `${ String( Math.round( mm / 25.4 * 100 ) / 100 ) } in` : `${ mm } mm`;
+		const { bottom, sides, top } = rebar.covers;
+		const rest = sides === top ? `${ units( sides ) } sides and top` : `${ units( sides ) } sides, ${ units( top ) } top`;
+		const what = entry.params.cover > 0 ? 'as set' : exposure;
+		return bottom === sides && sides === top ? `${ units( sides ) } all round (${ what })` : `${ units( bottom ) } bottom, ${ rest } (${ what })`;
+
+	}
+
 	// --- drawing ---------------------------------------------------------------------------------
 
 	// The forms and the concrete drawn in a pour's content at its levels (its bottom at y = 0 of the
@@ -562,11 +707,11 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		content.position.y = levels.bottom - entry.state.up;
 		// A slab's shores follow the ground under each.
 		const feet = entry.kind === SLAB ? plan.members.filter( m => m.type === 'sill' ).map( m => `${ round( m.a[ 0 ], 2 ) } ${ round( m.a[ 1 ], 2 ) } ${ round( m.a[ 2 ], 2 ) }` ).join() : '';
-		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), round( levels.ground - levels.bottom, 2 ), !! design.footing, feet ] );
+		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), round( levels.ground - levels.bottom, 2 ), design.footing ? saveFooting( design.footing.params ) : null, feet ] );
 		if ( content.userData.pourKey !== key ) {
 
 			content.userData.pourKey = key;
-			for ( const old of content.children.filter( child => child.name === 'forms' || child.name === 'concrete' || child.name === 'reshores' ) ) {
+			for ( const old of content.children.filter( child => child.name === 'forms' || child.name === 'concrete' || child.name === 'reshores' || child.name === 'rebar' ) ) {
 
 				content.remove( old );
 				old.traverse( o => o.geometry?.dispose() );
@@ -591,7 +736,12 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			for ( const m of plan.members ) if ( m.type === 'tie' ) tieHoles( concrete, m );
 			const concreteGroup = concrete.build();
 			concreteGroup.name = 'concrete';
-			for ( const group of [ formGroup, reshoreGroup, concreteGroup ] ) {
+			// The bars and their chairs (a footing's on concrete blocks).
+			const bars = new Parts();
+			const marks = buildRebar( bars, design.rebar, { blocks: entry.kind === FOOTING } );
+			const rebarGroup = bars.build();
+			rebarGroup.name = 'rebar';
+			for ( const group of [ formGroup, reshoreGroup, concreteGroup, rebarGroup ] ) {
 
 				for ( const mesh of group.children ) {
 
@@ -607,6 +757,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			}
 
 			content.userData.forms = { system: plan.system, counts, quantities: plan.quantities, spacing: plan.spacing, pressure: plan.pressure?.design ?? null };
+			content.userData.rebar = { marks, count: design.rebar.count, total: design.rebar.total, chairs: design.rebar.chairs.length, sheet: design.rebar.sheet };
 			if ( entry.kind === SLAB ) content.userData.falsework = { shores: plan.quantities.shores.count, frames: plan.quantities.frames?.count ?? 0, legs: plan.quantities.legs ?? 0, reshores: plan.quantities.reshores, grid: plan.grid, load: plan.load?.total ?? null };
 
 		}
@@ -616,7 +767,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	}
 
 	// What the stage shows: bars only, formed, poured with the forms on, or stripped; the forms only
-	// while the Formwork row is on.
+	// while the Formwork row is on, the bars while the Rebar row is.
 	function show( entry ) {
 
 		const content = entry.pivot?.children[ 0 ];
@@ -627,6 +778,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			if ( child.name === 'forms' ) child.visible = formsShown && ( stage === 'formed' || stage === 'poured' );
 			else if ( child.name === 'reshores' ) child.visible = formsShown && stage === 'stripped';
 			else if ( child.name === 'concrete' ) child.visible = stage === 'poured' || stage === 'stripped';
+			else if ( child.name === 'rebar' ) child.visible = barsShown && ( stage === 'bars' || stage === 'formed' );
 			else if ( child.userData.buildOnly ) child.visible = models.buildMode;
 
 		}
@@ -718,6 +870,47 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			pours().forEach( show );
 
 		},
+	} );
+
+	layers.addLayer( 'rebar', {
+		name: 'Rebar',
+		count: () => pours().filter( entry => entry.params.stage === 'bars' || entry.params.stage === 'formed' ).filter( entry => designOf( entry ).rebar.bars.length ).length,
+		setShown: on => {
+
+			barsShown = on;
+			pours().forEach( show );
+
+		},
+	} );
+
+	// --- the bar list card ---------------------------------------------------------------------
+
+	// What the card shows: a pour's list, or every pour's (in the order they were placed), worked out
+	// afresh whenever a pour changes while it's open.
+	const barCard = setUpBarListCard( {
+		toast,
+		listOf: what => {
+
+			if ( what.all ) {
+
+				const all = pours().filter( entry => ! models.isHidden( entry ) ).map( entry => ( { label: labelOf( entry ), plan: designOf( entry ).rebar } ) );
+				const { rows, totals } = projectBarList( all );
+				const codes = new Set( pours().map( entry => entry.params.code ) );
+				return { title: 'Bar list: all pours', file: 'all-pours', rows, totals, code: codes.size === 1 ? [ ...codes ][ 0 ] : 'csa', where: `${ all.length } pour${ all.length === 1 ? '' : 's' }` };
+
+			}
+
+			const { entry } = what;
+			if ( ! models.entries.includes( entry ) ) return null;
+			const rows = barList( designOf( entry ).rebar, labelOf( entry ) );
+			return { title: `Bar list: ${ labelOf( entry ) }`, file: labelOf( entry ), rows, totals: barTotals( rows ), code: entry.params.code, where: sizeText( entry ) };
+
+		},
+	} );
+	for ( const type of [ 'add', 'change', 'remove' ] ) models.addEventListener( type, ( { entry } ) => {
+
+		if ( isPour( entry ) ) barCard.refresh();
+
 	} );
 
 	// --- the tools -------------------------------------------------------------------------------
@@ -871,10 +1064,14 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		},
 	} );
 
-	// For tests: each pour's design, drawn afresh, and the footing of an id.
-	return { designOf, fit, byId, isPour, get formsShown() {
+	// For tests: each pour's design, drawn afresh, the footing of an id, and the bar list card.
+	return { designOf, fit, byId, isPour, barCard, get formsShown() {
 
 		return formsShown;
+
+	}, get barsShown() {
+
+		return barsShown;
 
 	} };
 

@@ -335,7 +335,7 @@ function padBars( ctx, p ) {
 }
 
 // The bars of a footing a wall or column stands on, at its bottom: { cover, layers (m, the bottom
-// bars' depth), depth, fc }.
+// bars' depth), depth, fc, half (m, half its width) }.
 function footingBottom( on ) {
 
 	if ( ! on ) return null;
@@ -344,7 +344,9 @@ function footingBottom( on ) {
 	let layers = 0;
 	if ( p.shape === 'pad' ) layers = p.matAt > 0 ? 2 * db( p.matSize ) : 0;
 	else layers = ( p.longCount ? db( p.longSize ) : 0 ) + ( p.crossAt > 0 ? db( p.crossSize ) : 0 );
-	return { cover, layers, depth: p.depth, fc: p.fc };
+	// Half its width across what stands on it (a pad's lesser side).
+	const half = ( p.shape === 'pad' ? Math.min( p.width, p.length ) : p.width ) / 2;
+	return { cover, layers, depth: p.depth, fc: p.fc, half };
 
 }
 
@@ -405,7 +407,7 @@ function wallBars( ctx, p, on ) {
 
 				const { at: spot, leg } = pointOn( legs, s );
 				ctx.add( p.vertSize, 'straight', { A: piece[ 1 ] - piece[ 0 ] }, `verticals, ${ set.name }`, [ [ ...spot, y0 + piece[ 0 ] ], [ ...spot, y0 + piece[ 1 ] ] ] );
-				if ( piece[ 0 ] === 0 ) verticals.push( { spot, dir: leg.dir, inward: - Math.sign( set.v ) || 1 } );
+				if ( piece[ 0 ] === 0 ) verticals.push( { spot, dir: leg.dir, inward: - Math.sign( set.v ) || 1, across: Math.abs( set.v ), first: s < total / 2 } );
 
 			}
 
@@ -457,12 +459,15 @@ function wallBars( ctx, p, on ) {
 
 		const foot = footing.depth - footing.cover - footing.layers - vd / 2;
 		const hook = hookOut( p.vertSize );
-		for ( const { spot, dir, inward } of verticals ) {
+		for ( const { spot, dir, inward, across, first } of verticals ) {
 
-			// Beside its vertical, along the wall; the hook pointing in across the footing.
+			// Beside its vertical, along the wall; the hook pointing in across the footing (the wall taken
+			// as standing in its middle), or where the footing's too narrow for that, turned along it
+			// towards the wall's middle.
 			const at = [ spot[ 0 ] + dir[ 0 ] * vd, spot[ 1 ] + dir[ 1 ] * vd ];
-			const r = rightOf( dir );
-			const toe = [ at[ 0 ] + r[ 0 ] * inward * ( hook - vd / 2 ), at[ 1 ] + r[ 1 ] * inward * ( hook - vd / 2 ) ];
+			const fits = hook <= across + footing.half - footing.cover + 1e-6;
+			const way = fits ? rightOf( dir ).map( x => x * inward ) : dir.map( x => x * ( first ? 1 : - 1 ) );
+			const toe = [ at[ 0 ] + way[ 0 ] * ( hook - vd / 2 ), at[ 1 ] + way[ 1 ] * ( hook - vd / 2 ) ];
 			ctx.add( p.vertSize, 'L', { A: foot + vd / 2 + vLap, B: hook }, 'dowels into the footing', [ [ ...at, vLap ], [ ...at, - foot ], [ ...toe, - foot ] ] );
 
 		}
