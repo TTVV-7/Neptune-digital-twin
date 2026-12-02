@@ -8,7 +8,8 @@
 //   points: [ [ east, north, up ], ... ] metres from its origin, in its own frame, to the
 //           millimetre (a point snapped to a corner is the corner: snaps.js)
 //   text: the arrow's or note's words
-//   colour: 'red' | 'amber' | 'blue' | 'green' | 'white'
+//   colour: 'red' | 'amber' | 'blue' | 'green' | 'white', or 'layer': its drawing layer's colour
+//           (cad-layers.js; white on no layer)
 //   offset: a dimension's line, metres to the left of A -> B (negative: right)
 //   vertical: true for a height dimension
 //   axis: 'east' | 'north' for a linear dimension (AutoCAD's DIMLINEAR): only the east-west or the
@@ -19,6 +20,8 @@
 
 export const MARKUP = 'markup';
 export const COLOURS = { red: '#ff453a', amber: '#ffb020', blue: '#3d9bff', green: '#34d06b', white: '#f4f7fa' };
+// A markup drawn in its drawing layer's colour (layers.js), as AutoCAD's ByLayer.
+export const BY_LAYER = 'layer';
 export const TYPES = [ 'dimension', 'arrow', 'note' ];
 export const DEFAULT_COLOUR = { dimension: 'white', arrow: 'red', note: 'blue' };
 export const MAX_TEXT = 500;
@@ -55,7 +58,7 @@ export function normalizeMarkup( p ) {
 	const out = {
 		type,
 		points,
-		colour: COLOURS[ p.colour ] ? p.colour : DEFAULT_COLOUR[ type ],
+		colour: COLOURS[ p.colour ] || p.colour === BY_LAYER ? p.colour : DEFAULT_COLOUR[ type ],
 		text: typeof p.text === 'string' ? p.text.slice( 0, MAX_TEXT ) : '',
 	};
 	// Only a dimension's mean anything, but every markup has them for the P panel (they're saved

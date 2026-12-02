@@ -40,8 +40,11 @@ const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect 
 const _v = new Vector3();
 
 // camera, canvas, scene, sidebar, snaps (snap-view.js), markups (markups.js, for Keep), onUpdate,
-// toast: the editor's.
-export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, markups, onUpdate, toast } ) {
+// toast: the editor's; layers (layers.js): the precision lengths are written to.
+export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, markups, onUpdate, toast, layers = null } ) {
+
+	// Lengths to the drawing settings' precision (the Show panel's Dimensions to, layers.js).
+	const precision = () => layers?.precision ?? undefined;
 
 	let mode = 'distance';
 	// What's picked: points [ { east, north, up, attach } ], and for an offset the line { a, b, of }
@@ -200,7 +203,7 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 	function say() {
 
 		const r = reading();
-		const text = r ? readingText( r ) : [];
+		const text = r ? readingText( r, precision() ) : [];
 		lines.replaceChildren( ...text.map( words => {
 
 			const li = document.createElement( 'li' );
@@ -217,7 +220,7 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 		keepButton.textContent = KEEP_NAMES[ mode ];
 		for ( const button of card.querySelectorAll( '.modes button' ) ) button.setAttribute( 'aria-checked', String( button.dataset.mode === mode ) );
 		// The main figure by the pointer while picking.
-		const main = r && ! r.error && ! done ? ( mode === 'area' ? `${ r.area.toFixed( 1 ) } m²` : formatLength( mode === 'distance' ? r.plan : mode === 'path' ? r.total : r.distance ) ) : '';
+		const main = r && ! r.error && ! done ? ( mode === 'area' ? `${ r.area.toFixed( 1 ) } m²` : formatLength( mode === 'distance' ? r.plan : mode === 'path' ? r.total : r.distance, precision() ) ) : '';
 		tip.hidden = ! main || ! pointer;
 		if ( main ) tip.textContent = main;
 
@@ -391,7 +394,7 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 
 		const r = reading();
 		if ( ! r ) return;
-		const text = [ `${ MODE_NAMES[ mode ] }`, ...readingText( r ) ].join( '\n' );
+		const text = [ `${ MODE_NAMES[ mode ] }`, ...readingText( r, precision() ) ].join( '\n' );
 		try {
 
 			await navigator.clipboard.writeText( text );
@@ -423,7 +426,7 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 			// A note in the middle of the area (the middle of its box), saying how big it is.
 			const middle = [ 'east', 'north' ].map( k => ( Math.min( ...points.map( p => p[ k ] ) ) + Math.max( ...points.map( p => p[ k ] ) ) ) / 2 );
 			const up = Math.min( ...points.map( p => p.up ?? 0 ) );
-			specs = [ { type: 'note', colour: 'white', text: `${ r.area.toFixed( 1 ) } m² (${ formatLength( r.perimeter ) } round)`, points: [ { east: middle[ 0 ], north: middle[ 1 ], up } ] } ];
+			specs = [ { type: 'note', colour: 'white', text: `${ r.area.toFixed( 1 ) } m² (${ formatLength( r.perimeter, precision() ) } round)`, points: [ { east: middle[ 0 ], north: middle[ 1 ], up } ] } ];
 
 		}
 

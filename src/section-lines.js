@@ -28,6 +28,8 @@ import { setUpSiteSectionCard } from './site-section-card.js';
 // below } (site-section.js normalizeSection; looks and below saved only when not 1 and 2).
 
 const COLOUR = 0xff6b5a;
+// On a locked drawing layer: this see-through (as markups.js's).
+const GREYED = 0.6;
 // Pixels, at any distance.
 const LINE_PX = 2.5;
 const END_PX = 6;
@@ -72,6 +74,8 @@ function buildSection( params ) {
 	const thin = new LineMaterial( { color: COLOUR, linewidth: LINE_PX, transparent: true, depthTest: false, depthWrite: false } );
 	const heavy = new LineMaterial( { color: COLOUR, linewidth: END_PX, transparent: true, depthTest: false, depthWrite: false } );
 	const solid = new MeshBasicMaterial( { color: COLOUR, transparent: true, depthTest: false, depthWrite: false } );
+	// Painted its drawing layer's colour, and greyed, by setUpSectionLines' paint.
+	parts.materials = [ thin, heavy, solid ];
 	const segments = ( list, material ) => {
 
 		const geometry = new LineSegmentsGeometry().setPositions( list.flatMap( ( [ p, q ] ) => [ p.x, p.y, p.z, q.x, q.y, q.z ] ) );
@@ -136,8 +140,9 @@ function buildSection( params ) {
 // --- setting up ------------------------------------------------------------------------------------
 
 // The editor's context (main.js), and earthworks (earthworks.js: its terrain and the designs of
-// pits, trenches and manholes) to draw the sections from.
-export function setUpSectionLines( { camera, canvas, models, sidebar, getGround, onUpdate, toast, snaps = null, earthworks } ) {
+// pits, trenches and manholes) to draw the sections from. layers (layers.js): a section on a drawing
+// layer of your own is drawn in its colour, and greyed while it's locked.
+export function setUpSectionLines( { camera, canvas, models, sidebar, getGround, onUpdate, toast, snaps = null, earthworks, layers = null } ) {
 
 	const history = sidebar.history;
 	const raycaster = new Raycaster();
@@ -525,8 +530,36 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 
 		} );
 		drawn.set( entry, { content, elements } );
+		paint( entry );
 
 	}
+
+	// Its line and letters in its layer's colour (its own red on no layer), greyed while locked.
+	function paint( entry ) {
+
+		const shown = drawn.get( entry );
+		const parts = shown?.content.userData.section;
+		if ( ! parts ) return;
+		const layer = layers?.drawingLayerOf( entry );
+		const colour = layer ? layer.colour : `#${ COLOUR.toString( 16 ).padStart( 6, '0' ) }`;
+		const greyed = !! layers?.isGreyed( entry );
+		for ( const material of parts.materials ?? [] ) {
+
+			material.color.set( colour );
+			material.opacity = greyed ? GREYED : 1;
+
+		}
+
+		for ( const element of shown.elements ) {
+
+			element.style.borderColor = layer ? colour : '';
+			element.classList.toggle( 'greyed', greyed );
+
+		}
+
+	}
+
+	layers?.onDrawingChange( entries => entries.filter( entry => entry.kind === SECTION ).forEach( paint ) );
 
 	for ( const type of [ 'add', 'change' ] ) models.addEventListener( type, ( { entry } ) => {
 

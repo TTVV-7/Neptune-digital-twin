@@ -286,7 +286,10 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		driving = setUpDriving( { driver, models, library, camera, getSidebar: () => sidebar, getPlayer, onError: message => showBanner( message, 8000 ) } );
 		// The Show panel: layers, items hidden by hand and Before / After. Before the saved layout is
 		// restored, so what's hidden in it stays hidden as it loads.
-		layers = createLayers( { models, layout, library, flattening, isDriving: () => driver.active, legend, setLocked: ( entries, on ) => sidebar.setLocked( entries, on ) } );
+		layers = createLayers( { models, layout, library, flattening, isDriving: () => driver.active, legend, setLocked: ( entries, on ) => sidebar.setLocked( entries, on ), getSidebar: () => sidebar } );
+		// The P panel's layer dropdown: the project's drawing layers, and putting things on one.
+		panel.drawingLayers = { options: () => ( { 'no layer': '', ...Object.fromEntries( layers.drawing.layers.map( layer => [ layer.name, layer.id ] ) ) } ), assign: ( entries, id ) => layers.assignLayer( entries, id ) };
+		layers.onLayersChange( () => panel.refreshLayers() );
 		// Build Pro's company logo on the equipment (logo.js), from the editor's own API (api/ beside it).
 		if ( BUILD_APP ) setUpLogo( { models, layers, apiBase: 'api/' } );
 

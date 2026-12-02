@@ -15,6 +15,7 @@ import { RAIL_POSTS, TYPES, isShoredPit, manholeLevels, manholePit, nextLabel, n
 import { manholeShoring } from '../../src/manhole-shoring.js';
 import { COLOURS as MARKUP_COLOUR_VALUES, DEFAULT_COLOUR as DEFAULT_MARKUP_COLOUR, MAX_OFFSET as MAX_MARKUP_OFFSET, MAX_TEXT as MAX_MARKUP_TEXT, TYPES as MARKUP_TYPES, formatLength, measure as markupMeasure, pointCount } from '../../src/markup-design.js';
 import { SECTION, lineOfSection, looksText, normalizeSection, sectionName } from '../../src/site-section.js';
+import { layerById, normaliseLayers } from '../../src/cad-layers.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
@@ -197,7 +198,7 @@ const TOOLS = [
 		inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, run: listProjects,
 	},
 	{
-		name: 'get_project', title: 'What\'s in a project', description: 'Everything placed in a project, each with its index (for move_item and remove_items), what it is, where and which way it faces, and its size, and locked: true on those the person locked in the editor (move_item and remove_items leave them be); and the project\'s version, which move_item and remove_items take so they don\'t act on indexes that have changed since.',
+		name: 'get_project', title: 'What\'s in a project', description: 'Everything placed in a project, each with its index (for move_item and remove_items), what it is, where and which way it faces, and its size, and locked: true on those the person locked in the editor (move_item and remove_items leave them be); layer: the drawing layer each is on, by name, with the project\'s layers listed (shown or off, locked or not: move_item and remove_items leave what\'s on a locked layer be too); and the project\'s version, which move_item and remove_items take so they don\'t act on indexes that have changed since.',
 		inputSchema: { type: 'object', properties: { ...project }, required: [ 'project_id' ] }, annotations: { readOnlyHint: true }, run: getProject,
 	},
 	{
@@ -468,7 +469,7 @@ async function listProjects( { env, account, url } ) {
 }
 
 // What a placed thing is, for get_project.
-function describe( item, index ) {
+function describe( item, index, layers = null ) {
 
 	const known = ITEMS.get( item.library );
 	const out = { index, item: item.library ?? item.kind ?? null, name: item.name ?? known?.name ?? item.kind, east: item.east, north: item.north, heading: item.heading ?? 0 };
@@ -524,6 +525,9 @@ function describe( item, index ) {
 	if ( by ) out.placed = by;
 	// Locked in the editor, so it isn't changed by accident (move_item and remove_items refuse it).
 	if ( item.locked === true ) out.locked = true;
+	// The drawing layer it's on (the editor's Show panel), by name.
+	const layer = layers && layerById( layers, item.layer );
+	if ( layer ) out.layer = layer.name;
 	return out;
 
 }
@@ -533,7 +537,10 @@ async function getProject( { env, account, url }, args ) {
 	const row = await ownProject( env, account, args.project_id );
 	// A blank site is nowhere on the map: no lat and lon, but its ground.
 	const where = row.blank ? { blank: blankOut( row.blank ) } : { lat: row.lat, lon: row.lon };
-	return text( { project_id: row.id, name: row.name, site: row.site, ...where, version: row.updated_at, editor: editorLink( url.origin, row ), items: row.layout.items.map( describe ) } );
+	// The drawing layers, when the project has any (the layout's cadLayers, cad-layers.js).
+	const layers = normaliseLayers( row.layout.extras?.cadLayers );
+	const drawing = layers.layers.length ? { layers: layers.layers.map( layer => ( { name: layer.name, colour: layer.colour, ...layer.shown ? {} : { shown: false }, ...layer.locked ? { locked: true } : {}, ...layers.current === layer.id ? { current: true } : {} } ) ) } : {};
+	return text( { project_id: row.id, name: row.name, site: row.site, ...where, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, items: row.layout.items.map( ( item, i ) => describe( item, i, layers ) ) } );
 
 }
 
@@ -1439,8 +1446,22 @@ function index( layout, value ) {
 }
 
 // Items locked in the editor (the person's Lock, saved as locked: true) aren't moved or removed
-// from here either: they asked for them to stay as they are.
+// from here either: they asked for them to stay as they are. Nor are those on a locked drawing layer,
+// or of a kind whose Show panel row is locked (cad-layers.js).
 function refuseLocked( layout, indexes ) {
+
+	const layers = normaliseLayers( layout.extras?.cadLayers );
+	const onLocked = item => layerById( layers, item.layer )?.locked === true || ( !! item.kind && layers.kindLocks.includes( `kind:${ item.kind }` ) );
+	const onLayer = indexes.filter( i => layout.items[ i ].locked !== true && onLocked( layout.items[ i ] ) );
+	if ( onLayer.length ) {
+
+		const [ first ] = onLayer;
+		const item = layout.items[ first ];
+		const where = layerById( layers, item.layer )?.locked ? `on the locked layer ${ layerById( layers, item.layer ).name }` : 'of a kind locked in the Show panel';
+		if ( onLayer.length === 1 ) throw new ToolError( `Item ${ first } (${ item.name ?? 'it' }) is ${ where }; unlock it in the editor's Show panel first. Nothing was changed.` );
+		throw new ToolError( `Items ${ onLayer.join( ', ' ) } are on locked layers; unlock them in the editor's Show panel first. Nothing was changed.` );
+
+	}
 
 	const locked = indexes.filter( i => layout.items[ i ].locked === true );
 	if ( locked.length === 0 ) return;

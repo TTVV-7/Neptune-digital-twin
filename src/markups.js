@@ -8,7 +8,8 @@ import { enuToLocal, localToEnu } from './geo.js';
 import { passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 import { edgeLabelPlacement } from './polygon-edit.js';
-import { COLOURS, DEFAULT_COLOUR, MARKUP, MAX_OFFSET, MAX_TEXT, dimensionLine, formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo } from './markup-design.js';
+import { BY_LAYER, COLOURS, DEFAULT_COLOUR, MARKUP, MAX_OFFSET, MAX_TEXT, PRECISION, dimensionLine, formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo } from './markup-design.js';
+import { NO_LAYER_COLOUR } from './cad-layers.js';
 
 // The pure half (params, saving, what a dimension measures) is markup-design.js; it's handed on
 // from here as before.
@@ -57,7 +58,10 @@ export { COLOURS, MARKUP, MAX_TEXT, formatLength, markupName, measure, normalize
 // the same size on screen at any distance. Invisible boxes over the lines and labels (sized to the
 // screen each frame) make them clickable in build mode.
 
-const COLOUR_NAMES = { 'Red (hazard)': 'red', 'Amber (caution)': 'amber', 'Blue (info)': 'blue', Green: 'green', White: 'white' };
+const COLOUR_NAMES = { 'Red (hazard)': 'red', 'Amber (caution)': 'amber', 'Blue (info)': 'blue', Green: 'green', White: 'white', 'By layer': BY_LAYER };
+// What's on a locked drawing layer is drawn this see-through (layers.js): greyed, as AutoCAD fades
+// locked layers.
+const GREYED = 0.6;
 const MEASURES = { 'along the line': 'aligned', 'east-west': 'east', 'north-south': 'north' };
 const ENDS = { ticks: 'ticks', arrows: 'arrows' };
 // A dimension or arrow shorter than this (m) isn't one: a second click on the first point, say.
@@ -99,17 +103,21 @@ const _ndc = new Vector2();
 const round = ( v, places = 2 ) => Math.round( v * 10 ** places ) / 10 ** places;
 
 const toLocal = ( p, target = new Vector3() ) => target.set( p[ 0 ], p[ 2 ], - p[ 1 ] );
+// What dimensions' lengths are written to (m): the drawing settings' (layers.js), set up below.
+let precision = PRECISION;
 
 function buildMarkup( params ) {
 
 	const group = new Group();
 	group.name = 'markup';
-	const colour = COLOURS[ params.colour ];
+	// By layer, white until it's painted its layer's colour (setUpMarkups' paint).
+	const colour = COLOURS[ params.colour ] ?? NO_LAYER_COLOUR;
 	const parts = { picks: [], scaled: [], labels: [], lines: [] };
 	group.userData.markup = parts;
 	const material = new LineMaterial( { color: colour, linewidth: LINE_WIDTH, transparent: true, depthTest: false, depthWrite: false } );
 	const thin = new LineMaterial( { color: colour, linewidth: EXTENSION_WIDTH, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false } );
 	const solid = new MeshBasicMaterial( { color: colour, transparent: true, depthTest: false, depthWrite: false } );
+	parts.materials = [ material, thin, solid ];
 	const pickMaterial = new MeshBasicMaterial( { visible: false } );
 	const pickBox = new BoxGeometry( 1, 1, 1 );
 
@@ -206,7 +214,7 @@ function buildMarkup( params ) {
 			const side = foot.distanceTo( bottom ) > 0.01 ? bottom.clone().sub( foot ).normalize() : X_AXIS.clone();
 			tick( foot, along, side );
 			tick( top, along, side );
-			label( foot.clone().lerp( top, 0.5 ), formatLength( measure( params ) ), 'dimension height' );
+			label( foot.clone().lerp( top, 0.5 ), formatLength( measure( params ), precision ), 'dimension height' );
 
 		} else if ( params.axis ) {
 
@@ -238,7 +246,7 @@ function buildMarkup( params ) {
 			const along = toLocal( k === 0 ? [ 1, 0, 0 ] : [ 0, 1, 0 ] );
 			const side = toLocal( k === 0 ? [ 0, 1, 0 ] : [ 1, 0, 0 ] );
 			ends( a2, b2, along, side );
-			label( a2.clone().lerp( b2, 0.5 ), formatLength( measure( params ) ), 'dimension', 'center', [ a2, b2 ] );
+			label( a2.clone().lerp( b2, 0.5 ), formatLength( measure( params ), precision ), 'dimension', 'center', [ a2, b2 ] );
 
 		} else {
 
@@ -265,7 +273,7 @@ function buildMarkup( params ) {
 			if ( along.lengthSq() === 0 ) along.copy( X_AXIS );
 			const side = toLocal( [ left[ 0 ], left[ 1 ], 0 ] );
 			ends( a2, b2, along, side );
-			label( a2.clone().lerp( b2, 0.5 ), formatLength( measure( params ) ), 'dimension', 'center', [ a2, b2 ] );
+			label( a2.clone().lerp( b2, 0.5 ), formatLength( measure( params ), precision ), 'dimension', 'center', [ a2, b2 ] );
 
 		}
 
@@ -305,7 +313,7 @@ function buildMarkup( params ) {
 
 // --- setting up ----------------------------------------------------------------------------
 
-export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGround, onUpdate, toast, snaps = null } ) {
+export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGround, onUpdate, toast, snaps = null, layers = null } ) {
 
 	const history = sidebar.history;
 	const raycaster = new Raycaster();
@@ -343,12 +351,12 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 			// What it measures, and how: aligned (along A -> B) or linear (only east-west or
 			// north-south, AutoCAD's DIMLINEAR); and its ends: architectural ticks or closed arrows. One
 			// undo step each.
-			{ key: 'axis', label: p => p.type === 'dimension' ? `measures ${ formatLength( measure( p ) ) }` : 'measures', options: MEASURES, get: p => p.axis ?? 'aligned', patch: value => ( { axis: value === 'aligned' ? undefined : value } ), undoable: true, when: p => p.type === 'dimension' && ! p.vertical },
+			{ key: 'axis', label: p => p.type === 'dimension' ? `measures ${ formatLength( measure( p ), precision ) }` : 'measures', options: MEASURES, get: p => p.axis ?? 'aligned', patch: value => ( { axis: value === 'aligned' ? undefined : value } ), undoable: true, when: p => p.type === 'dimension' && ! p.vertical },
 			{ key: 'ends', label: 'ends', options: ENDS, get: p => p.ends ?? 'ticks', patch: value => ( { ends: value === 'arrows' ? 'arrows' : undefined } ), undoable: true, when: p => p.type === 'dimension' },
 		],
 		readouts: [
 			// A dimension's figure is beside how it measures, among the fields; a height's is here.
-			{ label: 'measures', get: entry => entry.params.type === 'dimension' && entry.params.vertical ? formatLength( measure( entry.params ) ) : '' },
+			{ label: 'measures', get: entry => entry.params.type === 'dimension' && entry.params.vertical ? formatLength( measure( entry.params ), precision ) : '' },
 			{ label: 'pinned to', get: entry => pinnedTo( entry ) },
 		],
 		resize: {
@@ -367,7 +375,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 			},
 			heights: entry => entry.params.points.map( p => p[ 2 ] ),
-			label: params => params.type === 'dimension' ? formatLength( measure( params ) ) : markupName( params ),
+			label: params => params.type === 'dimension' ? formatLength( measure( params ), precision ) : markupName( params ),
 		},
 	} );
 
@@ -536,7 +544,8 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		d.points.push( point );
 		const name = markupName( { type: d.type, vertical: d.vertical } );
 		const count = pointCount( d.type );
-		const params = { type: d.type, vertical: d.vertical, colour: DEFAULT_COLOUR[ d.type ], text: '', points: Array( count ).fill( [ 0, 0, 0 ] ) };
+		// On a drawing layer of your own (the current one, layers.js), by layer; else its type's colour.
+		const params = { type: d.type, vertical: d.vertical, colour: models.currentLayer ? BY_LAYER : DEFAULT_COLOUR[ d.type ], text: '', points: Array( count ).fill( [ 0, 0, 0 ] ) };
 		d.pending = models.load( { kind: MARKUP, name, params, east: point.east, north: point.north, up: point.up, heading: 0, placing: true } );
 		const entry = await d.pending;
 		if ( d.cancelled ) {
@@ -755,8 +764,9 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		const entries = [];
 		for ( const { points, ...rest } of specs ) {
 
+			// On the current drawing layer (layers.js), as anything drawn is.
 			const params = { colour: DEFAULT_COLOUR[ rest.type ], text: '', ...rest };
-			const entry = await models.load( { kind: MARKUP, name: markupName( params ), params: { ...params, points: points.map( () => [ 0, 0, 0 ] ) }, east: points[ 0 ].east, north: points[ 0 ].north, up: points[ 0 ].up, heading: 0 } );
+			const entry = await models.load( { kind: MARKUP, name: markupName( params ), params: { ...params, points: points.map( () => [ 0, 0, 0 ] ) }, east: points[ 0 ].east, north: points[ 0 ].north, up: points[ 0 ].up, heading: 0, ...models.currentLayer ? { layer: models.currentLayer } : {} } );
 			const attach = points.map( p => p.attach ? { item: models.idOf( p.attach.entry ), at: p.attach.at } : null );
 			placeAt( entry, points, { ...params, attach: attach.some( Boolean ) ? attach : undefined } );
 			entries.push( entry );
@@ -948,7 +958,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 		}
 
-		const colour = COLOURS[ entry.params.colour ];
+		const colour = colourOf( entry );
 		const elements = parts.labels.map( ( { text, className } ) => {
 
 			const element = document.createElement( 'div' );
@@ -962,6 +972,59 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 		} );
 		drawn.set( entry, { content, elements } );
+		paint( entry );
+
+	}
+
+	// The colour a markup is drawn in: its own, or its drawing layer's when it's by layer.
+	function colourOf( entry ) {
+
+		if ( entry.params.colour !== BY_LAYER ) return COLOURS[ entry.params.colour ];
+		return layers?.layerColourOf( entry ) ?? NO_LAYER_COLOUR;
+
+	}
+
+	// Its lines and labels in its colour, greyed while its layer (or kind) is locked.
+	function paint( entry ) {
+
+		const shown = drawn.get( entry );
+		const parts = shown?.content.userData.markup;
+		if ( ! parts ) return;
+		const colour = colourOf( entry );
+		const greyed = !! layers?.isGreyed( entry );
+		for ( const material of parts.materials ?? [] ) {
+
+			material.color.set( colour );
+			material.opacity = ( material.userData.opacity ??= material.opacity ) * ( greyed ? GREYED : 1 );
+
+		}
+
+		for ( const { element } of shown.elements ) {
+
+			element.style.setProperty( '--colour', colour );
+			element.classList.toggle( 'greyed', greyed );
+
+		}
+
+	}
+
+	// The drawing layers changed how some are drawn: their colour or greying (painted again), or the
+	// precision lengths are written to (drawn again, their labels with them).
+	if ( layers ) {
+
+		precision = layers.precision;
+		layers.onDrawingChange( entries => {
+
+			const rewrite = precision !== layers.precision;
+			precision = layers.precision;
+			for ( const entry of rewrite ? markups() : entries.filter( e => e.kind === MARKUP ) ) {
+
+				if ( rewrite ) models.setParams( entry, {} );
+				else paint( entry );
+
+			}
+
+		} );
 
 	}
 
@@ -1135,7 +1198,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		area.setAttribute( 'aria-label', 'Markup text' );
 		const swatches = document.createElement( 'div' );
 		swatches.className = 'swatches';
-		const buttons = Object.entries( COLOUR_NAMES ).map( ( [ title, key ] ) => {
+		const buttons = Object.entries( COLOUR_NAMES ).filter( ( [ , key ] ) => COLOURS[ key ] ).map( ( [ title, key ] ) => {
 
 			const button = document.createElement( 'button' );
 			button.type = 'button';

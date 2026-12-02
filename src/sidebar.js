@@ -833,6 +833,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		}
 
+		// Not what's on a locked drawing layer, or of a locked kind (layers.js): that can't be picked.
+		if ( entry && models.isLayerLocked( entry ) ) entry = null;
 		const was = selection;
 		selected = entry;
 		selection = entry ? [ entry ] : [];
@@ -896,7 +898,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		// Never what's hidden (undo touching a hidden one, say): it couldn't be seen to be selected,
 		// and Delete would take it unseen.
-		const list = [ ...new Set( entries ) ].filter( e => e && models.entries.includes( e ) && ! e.placing && ! models.isHidden( e ) );
+		// Nor what's on a locked drawing layer (layers.js).
+		const list = [ ...new Set( entries ) ].filter( e => e && models.entries.includes( e ) && ! e.placing && ! models.isHidden( e ) && ! models.isLayerLocked( e ) );
 		if ( list.length <= 1 ) {
 
 			select( list[ 0 ] ?? null );
@@ -1438,6 +1441,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		cancelPlacing();
 		cancelDrawing();
 		const configs = allowed.map( item => resolveItem( pastedConfig( item, { east: middle.east + item.east, north: middle.north + item.north } ), library ) );
+		// Nothing is pasted onto a locked drawing layer (layers.js): copies from one go on no layer.
+		for ( const config of configs ) if ( config.layer && models.isLayerLocked( { layer: config.layer } ) ) delete config.layer;
 		const epoch = history.epoch;
 		const results = await Promise.allSettled( configs.map( config => models.load( config ) ) );
 		if ( history.epoch !== epoch ) {
@@ -1524,10 +1529,11 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	}
 
 	// What a box or Ctrl/Cmd+A can select: what's shown and placed in this layout, not what loads for
-	// everyone (models from config.js, items saved for everyone), which Shift+click can still pick.
+	// everyone (models from config.js, items saved for everyone), which Shift+click can still pick,
+	// nor what's on a locked drawing layer (layers.js).
 	function selectable() {
 
-		return models.entries.filter( entry => ! entry.placing && ! entry.inConfig && ! models.isHidden( entry ) && isVisible( entry.pivot ) );
+		return models.entries.filter( entry => ! entry.placing && ! entry.inConfig && ! models.isHidden( entry ) && isVisible( entry.pivot ) && ! models.isLayerLocked( entry ) );
 
 	}
 
@@ -2439,10 +2445,16 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	}
 
-	// The placed model under the cursor, unless something else (a building) is in front of it.
+	// The placed model under the cursor, unless something else (a building) is in front of it. What's
+	// on a locked drawing layer (layers.js) is looked through, as if it weren't there.
 	function pick( x, y ) {
 
-		const hit = castFromScreen( x, y, [ ...getGround(), models.group ] )[ 0 ];
+		const hit = castFromScreen( x, y, [ ...getGround(), models.group ] ).find( h => {
+
+			const entry = models.entryFor( h.object );
+			return ! entry || ! models.isLayerLocked( entry );
+
+		} );
 		const entry = hit && models.entryFor( hit.object );
 		return entry && ! entry.placing ? { entry, point: hit.point } : null;
 

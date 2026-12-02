@@ -130,6 +130,8 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 	models.addEventListener( 'hide', save );
 	// Locked in the editor (sidebar.js): part of the plan too.
 	models.addEventListener( 'lock', save );
+	// Put on a drawing layer (layers.js): so is that.
+	models.addEventListener( 'layer', save );
 	// An item given an id (models.idOf) saves it.
 	models.addEventListener( 'id', save );
 	window.addEventListener( 'pagehide', flush );
@@ -400,8 +402,8 @@ function resolve( config, library ) {
 	if ( ! item ) return config;
 	const same = item.procedural ? config.procedural === item.id : config.url === `library/${ item.file }`;
 	if ( same ) return config;
-	const { east, north, up, heading, locked } = config;
-	return { ...itemConfig( item, { east, north, up: up ?? null, heading } ), ...( locked ? { locked } : {} ) };
+	const { east, north, up, heading, locked, layer } = config;
+	return { ...itemConfig( item, { east, north, up: up ?? null, heading } ), ...( locked ? { locked } : {} ), ...( layer ? { layer } : {} ) };
 
 }
 

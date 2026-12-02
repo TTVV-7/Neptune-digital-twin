@@ -39,7 +39,8 @@ const coarseHit = hit => ( hit.object.userData.tile?.geometricError ?? 0 ) > MAX
 // Each entry keeps an editable `state` that the placement panel changes.
 // Dispatches 'add', 'change' and 'remove' events with the entry, 'hide' with the entry when it's
 // hidden or shown by hand (setHidden), 'lock' with the entry when it's locked or unlocked
-// (setLocked), and 'visibility' when what's hidden changes at all.
+// (setLocked), 'layer' with the entry when it's put on a drawing layer (setLayer), and 'visibility'
+// when what's hidden changes at all.
 //
 // An entry is hidden (isHidden) when it's hidden by hand, which is part of the plan and saved
 // with it, or when `concealed( entry )` says so: the Show panel (layers.js) sets that, for
@@ -64,6 +65,11 @@ export class ModelManager extends EventDispatcher {
 		this.buildMode = false;
 		// entry -> true while it's kept out of view for this viewer (see the top of the class).
 		this.concealed = null;
+		// entry -> true while it's on a locked drawing layer, or of a locked kind (layers.js): it can't
+		// be selected at all, unlike an entry locked by itself.
+		this.layerLocked = null;
+		// The drawing layer new things go on (layers.js), or null.
+		this.currentLayer = null;
 		this.hiddenCount = 0;
 		// Rays pass through hidden entries: walking, driving, zooming and clicking.
 		addHitFilter( hit => this.hiddenCount === 0 || ! inHidden( hit.object ) );
@@ -156,6 +162,9 @@ export class ModelManager extends EventDispatcher {
 			// by accident: saved with the layout. Not the same as a Pro library item that's locked for
 			// a free account (premium.js), which is about picking new ones.
 			locked: config.locked === true,
+			// The drawing layer it's on (layers.js, cad-layers.js): its id, saved with it, or null. A new
+			// thing being placed or drawn goes on the current layer.
+			layer: typeof config.layer === 'string' && config.layer ? config.layer : config.placing ? this.currentLayer : null,
 			footprint: new Box3().setFromObject( content ),
 			state: {
 				name: config.name ?? kind?.label ?? 'Model',
@@ -651,6 +660,24 @@ export class ModelManager extends EventDispatcher {
 
 	}
 
+	// Put an entry on a drawing layer (an id), or on none (null). It's saved like that.
+	setLayer( entry, layer ) {
+
+		const value = typeof layer === 'string' && layer ? layer : null;
+		if ( entry.layer === value ) return;
+		entry.layer = value;
+		this.dispatchEvent( { type: 'layer', entry } );
+		this.refreshHidden( [ entry ] );
+
+	}
+
+	// Whether an entry is on a locked drawing layer, or of a locked kind (see the constructor).
+	isLayerLocked( entry ) {
+
+		return !! this.layerLocked?.( entry );
+
+	}
+
 	// Work out again which entries are drawn, after `concealed` changes what it says.
 	refreshHidden( entries = this.entries ) {
 
@@ -742,6 +769,7 @@ export class ModelManager extends EventDispatcher {
 		if ( entry.front ) config.front = entry.front;
 		if ( entry.hidden ) config.hidden = true;
 		if ( entry.locked ) config.locked = true;
+		if ( entry.layer ) config.layer = entry.layer;
 		if ( entry.pivotAhead ) config.pivot = { ahead: round( entry.pivotAhead * state.scale ) };
 		if ( entry.library && ! entry.kind ) config.library = entry.library;
 		if ( entry.id ) config.id = entry.id;

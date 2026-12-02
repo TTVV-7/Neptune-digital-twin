@@ -136,3 +136,8 @@ body.markup-drawing #app canvas {
 	font-size: 11px;
 	color: var( --muted );
 }
+
+/* On a locked drawing layer (layers.js): greyed, as the markup's lines are. */
+.markup-label.greyed {
+	opacity: 0.6;
+}

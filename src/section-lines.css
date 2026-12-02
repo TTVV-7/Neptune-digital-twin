@@ -180,3 +180,8 @@
 body.section-drawing #app canvas {
 	cursor: crosshair;
 }
+
+/* On a locked drawing layer (layers.js): greyed, as its line is. */
+.section-letter.greyed {
+	opacity: 0.6;
+}
