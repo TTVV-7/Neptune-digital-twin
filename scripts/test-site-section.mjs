@@ -182,7 +182,7 @@ test( 'the ground before and after: a stockpile\'s fill between them, in one pie
 	const after = drawing.lines.find( l => l.kind === 'after' );
 	assert.ok( before.dashed );
 	near( yAt( after.points, 10 ) - yAt( before.points, 10 ), 3, 1e-9 );
-	assert.equal( drawing.fills.filter( f => f.kind === 'fill' ).length, 1 );
+	assert.equal( drawing.fills.filter( f => f.kind === 'piled' ).length, 1 );
 	assert.equal( drawing.fills.filter( f => f.kind === 'dug' ).length, 0 );
 	assert.deepEqual( drawing.parts.map( p => [ p.kind, p.name ] ), [ [ 'pile', 'Topsoil' ] ] );
 

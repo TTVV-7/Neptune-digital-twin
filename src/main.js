@@ -38,6 +38,7 @@ import { setUpZoom } from './zoom.js';
 import { setUpPlanView } from './plan-view.js';
 import { setUpSnapView } from './snap-view.js';
 import { setUpMeasureTool } from './measure-tool.js';
+import { setUpSectionLines } from './section-lines.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 
 // Features that plug into the app (see `features` in start()); each is a function taking the context.
@@ -333,6 +334,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// The Measure tool (M), after the markups it keeps measurements as.
 		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
 		if ( markups ) setUpMeasureTool( { ...features, markups } );
+		// Section lines anywhere (A-A) and their drawings, from what the earthworks dig and place.
+		setUpSectionLines( { ...features, earthworks: started[ FEATURES.indexOf( setUpEarthworks ) ] } );
 		// Under Google's ground in your own models: the mesh over them cut away (U, or by itself).
 		underground = setUpUnderground( features );
 		// Preset views of models that carry them (the B2D2 model's Overview, C31, C32, Pit, Ground).

@@ -44,6 +44,9 @@ const PANEL_ABOVE = 0.3;
 // Chainage ticks this far apart: the first giving at most TICK_COUNT (tool default).
 const TICKS = [ 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000 ];
 const TICK_COUNT = 10;
+// The terrain eases a vertical face across a cell or two (0.5 m: terrain.js CELL): this far past a
+// pit's top of the cut the pit's own surface is drawn rather than the terrain's.
+const EASE = 1;
 
 // --- the line --------------------------------------------------------------------------------------
 
@@ -231,6 +234,7 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 	};
 
 	// What's dug (the ground after below before) and what's piled (above), between the two.
+	const changed = [];
 	const changes = [];
 	let run = null;
 	for ( let i = 0; i < ss.length; i ++ ) {
@@ -255,7 +259,7 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 		const last = Math.min( ss.length - 1, to + 1 );
 		const top = groundA.slice( from, last + 1 );
 		const base = groundB.slice( from, last + 1 ).reverse();
-		fills.push( { kind: sign > 0 ? 'fill' : 'dug', points: [ ...top, ...base ] } );
+		changed.push( { kind: sign > 0 ? 'piled' : 'dug', points: [ ...top, ...base ] } );
 
 	}
 
@@ -392,8 +396,37 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 	// --- putting it together ---------------------------------------------------------------------
 
 	const bottom = Math.floor( ( low - below ) * 2 ) / 2;
+	// Inside a pit's top of the cut the pit's own surface is the ground after, sharp as designed
+	// (the terrain's grid eases a wall across a cell): the ground after is the map's elsewhere, and
+	// what's dug or piled is drawn outside the pits.
+	// (EASE past the top each side, where the terrain eases a wall's face.)
+	const spans = pitDrawings.map( d => [ Math.max( 0, d.drawing.from, d.s0 - EASE ), Math.min( L, d.drawing.to, d.s1 + EASE ), d ] ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] );
+	const outside = [];
+	let cursor = 0;
+	const afterLine = [];
+	for ( const [ s0, s1, { drawing } ] of spans ) {
+
+		if ( s0 < cursor ) continue;
+		outside.push( [ cursor, s0 ] );
+		afterLine.push( ...clipLine( groundA, cursor, s0 ) );
+		const surface = drawing.lines.find( l => l.kind === 'surface' )?.points ?? [];
+		const ascending = surface.length > 1 && surface[ 0 ][ 0 ] > surface[ surface.length - 1 ][ 0 ] ? [ ...surface ].reverse() : surface;
+		afterLine.push( ...clipLine( ascending, s0, s1 ) );
+		cursor = s1;
+
+	}
+
+	outside.push( [ cursor, L ] );
+	afterLine.push( ...clipLine( groundA, cursor, L ) );
+	for ( const fill of changed ) for ( const [ a, b ] of outside ) {
+
+		const piece = b - a > 1e-9 ? clipFill( fill.points, a, b ) : [];
+		if ( piece.length >= 3 ) fills.push( { ...fill, points: piece } );
+
+	}
+
 	// The soil under the ground after, first: everything else is drawn over it.
-	fills.unshift( { kind: 'soil', points: [ ...groundA, [ L, bottom ], [ 0, bottom ] ] } );
+	fills.unshift( { kind: 'soil', points: [ ...afterLine, [ L, bottom ], [ 0, bottom ] ] } );
 	for ( const { drawing, of } of pitDrawings ) {
 
 		// The pit's own soil and cut go under the trenches and solids; its ground line is the one
@@ -406,15 +439,19 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 	}
 
 	fills.push( ...trenchFills, ...solids );
-	lines.unshift( { kind: 'before', points: groundB, dashed: true }, { kind: 'after', points: groundA } );
+	lines.unshift( { kind: 'before', points: groundB, dashed: true }, { kind: 'after', points: afterLine } );
 	parts.sort( ( p, q ) => p.s0 - q.s0 || p.s1 - q.s1 );
-	const top = Math.ceil( high + 2 * unit );
+	// Over the highest thing, and the pits' own headings over their sides.
+	const top = Math.ceil( Math.max( high + 2 * unit, ...pitDrawings.map( d => d.drawing.top ) ) );
 	const levels = [];
 	for ( let y = Math.ceil( bottom / levelStep - 1e-9 ) * levelStep; y <= top + 1e-9; y += levelStep ) levels.push( Math.round( y * 1000 ) / 1000 );
 	const tick = TICKS.find( t => L / t <= TICK_COUNT ) ?? TICKS[ TICKS.length - 1 ];
 	const chainages = [];
 	for ( let s = 0; s <= L + 1e-9; s += tick ) chainages.push( Math.round( s * 1000 ) / 1000 );
-	return { length: L, from: 0, to: L, top, bottom, fills, lines, dims, labels, parts, datums: { levels, chainages, tick } };
+	// Nothing past A or B: a trench cut on the slant, an item half across the line, are cut there.
+	const inside = clipped( { from: 0, to: L, fills, lines, dims, labels }, 0, L );
+	for ( const part of parts ) [ part.s0, part.s1 ] = [ Math.max( 0, part.s0 ), Math.min( L, part.s1 ) ];
+	return { length: L, from: 0, to: L, top, bottom, fills: inside.fills, lines: inside.lines, dims: inside.dims, labels: inside.labels, parts, datums: { levels, chainages, tick } };
 
 }
 
@@ -571,5 +608,77 @@ export function pipeText( params ) {
 	if ( params.carries === 'duct' ) return pipeOf( params ).label;
 	if ( params.material === 'custom' ) return `${ Math.round( params.od * 1000 ) } mm pipe`;
 	return `${ params.size } in ${ { pvc: 'PVC SDR 35', hdpe: 'HDPE', rcp: 'RCP' }[ params.material ] ?? 'pipe' }`;
+
+}
+
+// --- the section line kind's params (section-lines.js; the MCP server reads them too) ----------------
+
+export const SECTION = 'section';
+const COMPASS = [ 'north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west' ];
+const DEFAULT_POINTS = [ [ - 5, 0 ], [ 5, 0 ] ];
+const MAX_BELOW = 20;
+
+// The section's letter by its place: A to Z, then AA, AB ... as drawings letter them.
+export function sectionLetter( index ) {
+
+	let text = '';
+	for ( let i = index + 1; i > 0; i = Math.floor( ( i - 1 ) / 26 ) ) text = String.fromCharCode( 65 + ( i - 1 ) % 26 ) + text;
+	return text;
+
+}
+
+// The first letter not used yet.
+export function nextLetter( used ) {
+
+	const taken = new Set( used );
+	for ( let i = 0; ; i ++ ) if ( ! taken.has( sectionLetter( i ) ) ) return sectionLetter( i );
+
+}
+
+// A section's name, as its title reads: "Section A-A".
+export function sectionName( params ) {
+
+	return `Section ${ params.label }-${ params.label }`;
+
+}
+
+// The params a section is drawn and saved with: points [ [ east, north ], [ east, north ] ] (metres
+// from its origin, as if it faced north, as a markup's), label (its letter), looks (1: to the left of
+// A -> B, -1: to its right) and below (how deep the drawing goes under the deepest thing it cuts).
+export function normalizeSection( p = {} ) {
+
+	const point = ( q, d ) => Array.isArray( q ) && q.length >= 2 && q.slice( 0, 2 ).every( Number.isFinite ) ? [ q[ 0 ], q[ 1 ] ] : [ ...d ];
+	const points = Array.isArray( p.points ) && p.points.length === 2 ? p.points.map( ( q, i ) => point( q, DEFAULT_POINTS[ i ] ) ) : DEFAULT_POINTS.map( q => [ ...q ] );
+	const label = typeof p.label === 'string' && /^[A-Z]{1,3}$/.test( p.label ) ? p.label : 'A';
+	const below = Number.isFinite( p.below ) ? Math.min( MAX_BELOW, Math.max( 0.5, p.below ) ) : BELOW;
+	return { points, label, looks: p.looks === - 1 ? - 1 : 1, below };
+
+}
+
+// As saved: looks and below only when they aren't what their absence means (1 and BELOW).
+export function saveSection( params ) {
+
+	const p = normalizeSection( params );
+	return { points: p.points.map( q => [ ...q ] ), label: p.label, ...p.looks !== 1 ? { looks: p.looks } : {}, ...p.below !== BELOW ? { below: p.below } : {} };
+
+}
+
+// Which way a section line looks, as a compass point: "north-east".
+export function looksText( line ) {
+
+	const bearing = ( Math.atan2( line.normal[ 0 ], line.normal[ 1 ] ) / DEG + 360 ) % 360;
+	return COMPASS[ Math.round( bearing / 45 ) % 8 ];
+
+}
+
+// A section on the site from its config ({ east, north, heading, params }): its line.
+export function lineOfSection( config ) {
+
+	const { east = 0, north = 0, heading = 0 } = config;
+	const p = normalizeSection( config.params );
+	const rad = heading * DEG;
+	const [ cos, sin ] = [ Math.cos( rad ), Math.sin( rad ) ];
+	const site = ( [ e, n ] ) => [ east + e * cos + n * sin, north - e * sin + n * cos ];
+	return sectionLine( site( p.points[ 0 ] ), site( p.points[ 1 ] ), p.looks );
 
 }

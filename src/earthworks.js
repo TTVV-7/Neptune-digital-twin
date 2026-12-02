@@ -986,7 +986,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 	// For tests and for other features (the excavator) to build on.
 	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream }, trenches, manholes } );
-	return { terrain, dig, pour, spoil };
+	return { terrain, dig, pour, spoil, designs, trenches, manholes };
 
 }
 
