@@ -182,7 +182,7 @@ AutoCAD's PLAN view, in the editor: straight down, north up, drawn to scale.
   off one is a position on the other. The lines through the site point are yellow, and the site
   point itself is a red cross, as on `view_site`. Labels never go under the status, the north arrow
   or a bar of buttons.
-- **The scale bar:** bottom left, above the buttons: a 1-2-5 length (10 m, 20 m, 50 m, 1 km, 50 cm)
+- **The scale bar:** bottom left, above the buttons (and the snaps' magnet button over Plan O): a 1-2-5 length (10 m, 20 m, 50 m, 1 km, 50 cm)
   between 80 and 160 px long. A north arrow (always up) is top right; a blank site's own turning
   arrow is hidden meanwhile.
 - **Panning and zooming:** drag the ground to pan (the ground under the pointer stays under it), or
@@ -633,15 +633,22 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
 
 - **Tools** (with the other tools at the top of the library): **Dimension**: click A, click B, then
   click where the dimension line goes; it's drawn offset sideways from the points, with end ticks,
-  extension lines back to them and the distance on plan to a tenth of a metre ("24.6 m"). **Shift**
+  extension lines back to them and the distance on plan to a tenth of a metre ("24.6 m"). Where the
+  third click goes picks the kind, as AutoCAD's DIMLINEAR does: within 30° of square off A to B it's
+  **aligned** (along the two points, as always); above or below them it's **linear east-west** (only
+  the east-west distance, its line running east-west with extension lines square to it); beside
+  them, **linear north-south**. (Linear only where there's something that way to measure.) **Shift**
   on the second click squares it to north or east (whichever it's nearer). **Height** (or **Alt** on
   a dimension's second click): the difference in height between the two points ("2.6 m").
   **Arrow**: click what it points at (the arrowhead), then where its words go, and type them.
   **Note**: click a spot and type; red (hazard), amber (caution), blue (information), green or
   white. **Enter** puts it down (Shift+Enter for a new line), **Esc** cancels at any step. While a
   tool is in use the Controls panel says what the next click does (the sidebar's `custom` tool mode).
-- **Points snap** to what's under the pointer: the ground, or a placed item's surface. A point put on
-  an item is pinned to it: the item is given an `id` (saved with it from then on; `models.js`), and
+- **Points land** on what's under the pointer: the ground, or a placed item's surface, unless an
+  object snap is in reach (a corner, a middle, a crossing...: see
+  [Measuring and snapping](#measuring-and-snapping)). Points are kept to the millimetre (those saved
+  before, to the centimetre, load and save as they were). A point put on (or snapped to) an item is
+  pinned to it: the item is given an `id` (saved with it from then on; `models.js`), and
   the point follows it when it's moved or turned, here or after a reload; the markup's other points
   stay. Dragging the point's dot (or the markup) away from the item lets go of it. Pasted markups
   aren't pinned (`kinds.js` `pasted`), and a copy of an item gets no id.
@@ -652,25 +659,103 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
 - **Changing them:** dots on a selected markup's points to drag (always as many: no pluses, none
   taken out; `resize.fixed` in `handles.js`); **double-click** a note or arrow (or **Text** on its
   toolbar) to change its words and colour; the P panel has the words, colour and a dimension's
-  offset. Adding one, changing its words, and dragging a point are each one step in the shared undo
-  (`src/history.js`).
+  offset, **measures 8.0 m** (its figure, and *along the line*, *east-west* or *north-south*) and
+  **ends** (*ticks*, architectural, or closed *arrows*). Adding one, changing its words, its measures
+  or its ends, and dragging a point are each one step in the shared undo (`src/history.js`).
+- **In plan view** a dimension's figure runs along its line, as on a drawing, read from the bottom
+  or the right (never upside down: `edgeLabelPlacement` in `polygon-edit.js`); in 3D it faces the
+  screen. Lengths are to a tenth of a metre (`formatLength` takes a finer precision, 0.01 or
+  0.001 m, for a drawing setting to come).
 - **Show panel:** a **Markups** row with how many, to hide them all.
 - **Saved as** `{ kind: 'markup', name, east, north, up, heading, params }` with params `type`
   (`dimension`, `arrow`, `note`), `points` (`[ east, north, up ]` metres from its origin, which is the
   middle of the points on plan at the first one's height, or `up: null` to sit on the ground),
-  `text`, `colour`, a dimension's `offset` (m left of A to B) and `vertical` (a height), and, when a
-  point is pinned, `attach` (`[ { item: id, at: [ x, y, z ] } or null ]`, `at` in the item's own
-  frame). Layouts without markups load as before.
+  `text`, `colour`, a dimension's `offset` (m left of A to B; for a linear one, m north or east of
+  the points' middle) and `vertical` (a height), a linear dimension's `axis` (`'east'` measuring
+  east-west, `'north'` north-south) and `ends: 'arrows'` (both only when set, so a dimension from
+  before saves byte for byte as it was), and, when a point is pinned, `attach` (`[ { item: id, at:
+  [ x, y, z ] } or null ]`, `at` in the item's own frame). Layouts without markups load as before.
+  What a markup is (its params, saving, what a dimension measures) is `src/markup-design.js`, with
+  no three.js, which the MCP server shares.
 - **Claude (MCP):** `add_markup` takes `kind` (`dimension`, `arrow`, `note`), `points`
-  (`{ east, north, up? }`: up for all or none), `text`, `colour`, `height` (a height dimension) and
-  `offset`, refuses what doesn't make sense (a note without words, points in the same place, a
-  height without ups) and returns the markup as stored. `get_project` lists markups (a dimension
-  with what it `measures`) and `remove_items` takes them away.
-- **Tests:** `npm run test:markups-ui` (each kind placed by clicking, the length label, Shift
-  squaring, height by tool and by Alt, words typed and changed as one undo step with the camera
-  still, the Show panel's row, save and reload, a point following a dragged item and back on Undo,
-  copy and paste of several, delete, undo and redo, Esc at each step, layouts from before), and
-  `npm run test:build-mcp` (`add_markup`, good and bad, and the markups in the editor).
+  (`{ east, north, up? }`: up for all or none), `text`, `colour`, `height` (a height dimension),
+  `offset`, `measures` (`aligned`, the default, `east-west` or `north-south`) and `ends` (`ticks`, the
+  default, or `arrows`), refuses what doesn't make sense (a note without words, points in the same
+  place, a height without ups, `measures` or `ends` on an arrow or a note, a linear height, a
+  north-south dimension of two points due east of each other) and returns the markup as stored.
+  `get_project` lists markups (a dimension with what it `measures`, `"8.0 m"`, and, for a linear
+  one, `linear: 'east-west'` or `'north-south'`, and `ends: 'arrows'` when it has them) and
+  `remove_items` takes them away. There's no separate dimension tool: `add_markup` is it.
+- **Tests:** `npm run test:markups` (Node: the params as kept and saved, linear dimensions, ends,
+  a dimension from before saving byte for byte, the precision, where the third click puts the line),
+  `npm run test:markups-ui` (each kind placed by clicking, the length label, Shift squaring, height
+  by tool and by Alt, words typed and changed as one undo step with the camera still, the Show
+  panel's row, save and reload, a point following a dragged item and back on Undo, copy and paste
+  of several, delete, undo and redo, Esc at each step, layouts from before; linear dimensions,
+  measures and its undo, arrowheads, the figure along the line in plan view; object snaps are
+  turned off there, `localStorage` `twin.snaps` = `off`, so clicks land where it means them to), and
+  `npm run test:build-mcp` (`add_markup`, good and bad, linear and with arrows, and the markups in
+  the editor).
+
+## Measuring and snapping
+
+CAD drawing aids for the owner who draws in AutoCAD every day: a Measure tool that leaves nothing
+behind, and object snaps for every point a markup or the Measure tool picks.
+
+- **Measure** (**M**, or its card with the tools at the top of the library; `src/measure-tool.js`,
+  the sums in `src/measure.js`): AutoCAD's MEASUREGEOM. Its card (top left, over the library, so it
+  never covers what's being measured) has four ways, and opens in the way it was last used:
+  - **Distance:** two clicks. The distance on plan, Δ east and Δ north, the bearing (degrees
+    clockwise from north, and as a surveyor writes it: N 36°52′ E), and where both points have a
+    height, the slope distance, Δ up and the grade (%).
+  - **Path:** clicks along a line: each segment and the running total. **Backspace** takes the last
+    point back; **Enter** or a double-click ends it.
+  - **Area:** clicks round a shape: its area (m²) and perimeter. A click on the first point, or
+    **Enter**, closes it; a shape whose sides cross is refused as an outline's is (`ERRORS` in
+    `polygon-edit.js`).
+  - **Offset:** click a line (a side of an item or a pit, a trench's path, a dimension), then a
+    point: how far the point is off the line, square to it, with the foot of the square drawn and
+    how far it is from each end (or past one).
+  While picking, the figure so far shows beside the pointer (AutoCAD's dynamic input) and on the
+  card, the pointer as the next point. **Copy** puts the figures on the clipboard as text; **Keep as
+  dimension** makes them markups: a distance or an offset an aligned dimension, a path a chain of
+  them, an area a note with its area and perimeter at its middle, all one undo step, pinned to the
+  items their points snapped to. **Esc**, the card's ×, **M** again or another tool ends it, and
+  nothing is saved unless kept.
+- **Object snaps** (`src/snaps.js` does the sums, with no three.js; `src/snap-view.js` gathers what's
+  placed and draws the markers): for Measure and every markup tool, a point picked within 12 px on
+  screen (AutoCAD's aperture is 10) of one of these lands on it, and AutoCAD's yellow marker shows
+  there before the click with a tooltip naming it ("Endpoint: Shipping container (20 ft)"). When two
+  are in reach the first in this list wins:
+
+  | Marker | AutoCAD's name | What |
+  | --- | --- | --- |
+  | □ | Endpoint | A corner of an item's box (its top), a laydown or flatten area, a pit's top of cut; a point of an outline drawn by its points, a trench's path, a markup |
+  | ✕ | Intersection | Where two sides or lines cross |
+  | ○ | Centre | The middle of an item, a pit, an area, a stockpile |
+  | △ | Midpoint | The middle of a side or a segment |
+  | ⊥ | Perpendicular | The foot of a square from the last point picked to the side under the pointer |
+  | ⧗ | Nearest | The nearest point on the side under the pointer |
+  | + | Grid | In plan view, with grid snap on: the plan grid's fine step |
+
+- **Turning them on and off:** **F3** turns object snaps on and off (AutoCAD's OSNAP key), **F9** grid
+  snap in plan view (its SNAP key; out of plan view there's no grid to snap to). Neither does
+  anything while typing. Both are also the magnet button over **Plan O** (yellow while snaps are
+  on), with a menu of the kinds to tick each on or off. They're remembered in this browser
+  (`localStorage` `twin.snaps`, `twin.snaps.grid`, `twin.snaps.off`). Holding **Ctrl** (**Cmd** on a
+  Mac) while clicking ignores snaps for that click; **Shift** still squares a dimension's second
+  point to north or east.
+- **Pinned:** a point snapped to an item's corner is pinned to the item as a click on its surface
+  is, so a dimension to a container's corner follows the container. Snapping only decides where a
+  new click lands: nothing already placed changes.
+- **Tests:** `npm run test:snaps` (Node: corners and middles of a turned box, reach, priority,
+  crossings, perpendiculars, nearest, grid, kinds off, centres, heights), `npm run test:measure`
+  (Node: the four readings and the card's lines), `npm run test:snaps-ui` (in plan view a dimension
+  from a container's corner to the middle of a pit's side measures exactly that; F3 and F9, Ctrl,
+  F3 while typing, the menu, a reload; a layout from before saves the same) and
+  `npm run test:measure-ui` (M; a distance between snapped corners, a path with Backspace and Enter,
+  an area by four corners, an offset from a pit's side to a container's corner; Copy; Keep and one
+  Ctrl+Z; Esc keeps nothing; in 3D; a layout from before saves the same).
 
 ## How it's put together
 
@@ -768,7 +853,7 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
   none), the reply giving the shoring on level ground and anything that stops it;
   [earthworks.md](earthworks.md#manholes), [shoring.md](shoring.md#manhole-pits); `get_project` says
   each manhole's `pit`, with `rail_posts` and `sheeting` where they apply) and markups
-  (`add_markup`: dimensions, arrows and notes), move and remove things (not those locked in the
+  (`add_markup`: dimensions, aligned or linear, arrows and notes), move and remove things (not those locked in the
   editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour. The
   dashboard's **Build with Claude** box shows the address and disconnects every connected app.
 - **Claude looks at the site (`view_site`, `worker/drive/site-view.js`):** so Claude doesn't lay a
