@@ -22,7 +22,8 @@ import { buildForms } from './formwork-runs.js';
 import { buildRebar } from './rebar-runs.js';
 import { setUpBarListCard } from './bar-list-card.js';
 import { elevationText } from './datum.js';
-import { againstOf, applyAgainst, facesText, facesTouching, facesWords, pourFaces } from './against-design.js';
+import { againstFaces, againstOf, applyAgainst, facesText, facesTouching, facesWords, pourFaces } from './against-design.js';
+import { epoxyDowels, withDowels } from './dowel-design.js';
 import { EXISTING, existingShape } from './existing-design.js';
 import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
 import { BAR_OPTIONS } from './rebar-sizes.js';
@@ -131,7 +132,9 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	let barsShown = true;
 	const pours = () => models.entries.filter( e => isPour( e ) && ! e.placing );
 	const footings = () => pours().filter( e => e.kind === FOOTING );
-	const byId = id => id ? footings().find( e => e.id === id ) ?? null : null;
+	// What a pour stands on, by its id: a new footing (a wall's or column's), or existing work.
+	const byId = id => id ? [ ...footings().filter( e => ! isExisting( e.params ) ), ...existingWork() ].find( e => e.id === id ) ?? null : null;
+	const isWork = entry => entry.kind === EXISTING || isExisting( entry.params );
 	const labelOf = entry => entry.params.label || PREFIX[ entry.kind ];
 	// An existing or demo pour's P panel has its size, level and status only (its readouts its size,
 	// levels and notes): every other field is hidden while it's one.
@@ -140,11 +143,18 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	// Faces cast against existing work or the earth, by number (against-design.js), in the Forms
 	// section (a slab's Shoring): typed in, or found touching existing work.
 	const againstField = section => ( { key: 'against', label: 'cast against (faces: 1, 3 or all)', type: 'text', section, get: params => facesText( params.against ), patch: value => ( { against: againstOf( value ) } ) } );
+	// The dowels drilled and epoxied into existing work it stands on or is cast against (a wall's and
+	// a column's into what it stands on are its verticals'): their size and spacing.
+	const intoWork = params => params.levelBy === 'footing' || params.against === 'all' || params.against.length > 0;
+	const dowelFields = () => [
+		...[ 'csa', 'aci' ].map( code => ( { key: 'dowelSize', label: 'epoxied dowels', options: BAR_OPTIONS( code ), when: params => params.code === code && intoWork( params ), section: 'Rebar' } ) ),
+		{ key: 'dowelAt', label: 'epoxied dowels apart (m, 0 = none)', min: 0, max: 1, step: 0.025, when: intoWork, section: 'Rebar' },
+	];
 	function gated( fields ) {
 
 		const section = fields.some( field => field.section === 'Forms' ) ? 'Forms' : 'Shoring';
 		const at = fields.map( field => field.section ).lastIndexOf( section );
-		fields = [ ...fields.slice( 0, at + 1 ), againstField( section ), ...fields.slice( at + 1 ) ];
+		fields = [ ...fields.slice( 0, at + 1 ), againstField( section ), ...fields.slice( at + 1 ), ...dowelFields() ];
 		return fields.flatMap( field => field.key === 'label' ? [ field, statusField ] : [ field ] ).map( field => field.section === 'Size' || field.section === 'Level' ? field : { ...field, when: ( params, entry ) => forNewOnly( params ) && ( field.when ? field.when( params, entry ) : true ) } );
 
 	}
@@ -170,15 +180,26 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		: { id: entry.id, shape: 'strip', path: onSite( entry, entry.params.points ), width: entry.params.width };
 	// A footing's levels on the ground under it.
 	const footingLevels = entry => pourLevels( FOOTING, entry.params, entry.state.up );
-	// Whether a wall's path is within a footing, or a column's middle over a pad.
-	const isOn = ( entry, footing ) => entry.kind === WALL
-		? standsOn( onSite( entry, entry.params.points ), footingOnSite( footing ) )
-		: footing.params.shape === 'pad' && !! padUnder( [ entry.state.east, entry.state.north ], [ footingOnSite( footing ) ] );
-	// The footing a wall or column is set on and stands on, or null (and whether it's off one it's
-	// set on).
+	// What a pour stands on as standsOn takes it: a footing's strip or pad, or existing work's
+	// outline (as a pad's).
+	const supportOnSite = support => ! isWork( support ) || ( support.kind === FOOTING && support.params.shape !== 'pad' ) ? footingOnSite( support ) : { id: support.id, shape: 'pad', outline: ringsOf( support )[ 0 ] };
+	const supportTop = support => isWork( support ) ? workLevels( support ).top : footingLevels( support ).top;
+	// Whether a wall's path is within a footing or existing work, a column's middle over a pad or
+	// existing work, or a footing's outline (a strip's path) on existing work.
+	const isOn = ( entry, support ) => {
+
+		const site = supportOnSite( support );
+		if ( entry.kind === WALL ) return standsOn( onSite( entry, entry.params.points ), site );
+		if ( entry.kind === COLUMN ) return site.shape === 'pad' && !! padUnder( [ entry.state.east, entry.state.north ], [ site ] );
+		if ( entry.kind === FOOTING && isWork( support ) ) return standsOn( onSite( entry, entry.params.shape === 'pad' ? pourShape( FOOTING, entry.params ).outline[ 0 ] : entry.params.points ), site );
+		return false;
+
+	};
+	// The footing (or existing work) a pour is set on and stands on, or null (and whether it's off
+	// one it's set on). A slab never stands on one.
 	function footingOf( entry ) {
 
-		if ( ( entry.kind !== WALL && entry.kind !== COLUMN ) || entry.params.levelBy !== 'footing' ) return { footing: null, off: false };
+		if ( entry.kind === SLAB || entry.params.levelBy !== 'footing' ) return { footing: null, off: false };
 		const footing = byId( entry.params.on );
 		const on = footing && ! models.isHidden( footing ) && isOn( entry, footing );
 		return { footing: on ? footing : null, off: ! on };
@@ -187,17 +208,16 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	// --- existing work: what new pours stand on, are cast against and are dowelled into ----------
 
-	// Existing structures, and existing or demo pours (not hidden).
-	const existingWork = () => [ ...existing?.structures() ?? [], ...pours().filter( e => isExisting( e.params ) ) ].filter( e => ! models.isHidden( e ) );
+	// Existing structures and existing pours (not hidden; nor demo, which comes out).
+	const existingWork = () => [ ...existing?.structures() ?? [], ...pours().filter( e => isExisting( e.params ) ) ].filter( e => ! models.isHidden( e ) && e.params.status !== 'demo' );
 	// Its outline rings on the site, and its levels.
 	const ringsOf = other => other.kind === EXISTING ? [ onSite( other, existingShape( other.params ).outline[ 0 ] ) ] : pourShape( other.kind, other.params ).outline.map( ring => onSite( other, ring ) );
 	const workLevels = other => other.kind === EXISTING ? existing.levelsOf( other ) : designOf( other ).levels;
 	// The existing work a pour's faces lie on (within 25 mm on plan, and overlapping it in height):
 	// [ { entry, label, faces: [ n ] } ].
-	function touchingOf( entry ) {
+	function touchingOf( entry, levels = designOf( entry ).levels ) {
 
 		const faces = pourFaces( entry.kind, entry.params ).map( face => ( { ...face, a: onSite( entry, [ face.a ] )[ 0 ], b: onSite( entry, [ face.b ] )[ 0 ] } ) );
-		const levels = designOf( entry ).levels;
 		const out = [];
 		for ( const other of existingWork() ) {
 
@@ -233,7 +253,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		const { params } = entry;
 		const shape = pourShape( entry.kind, params );
 		const { footing, off } = footingOf( entry );
-		const levels = pourLevels( entry.kind, params, entry.state.up, { footingTop: footing ? footingLevels( footing ).top : null } );
+		const levels = pourLevels( entry.kind, params, entry.state.up, { footingTop: footing ? supportTop( footing ) : null } );
 		// Existing or demo: drawn as it is, with nothing to form, place or order.
 		if ( isExisting( params ) ) return { shape, levels, plan: existingPlan( params ), order: null, flags: existingFlags( params, shape ), footing, rebar: rebarOf( entry, shape, levels, null ) };
 		// The ground beside it, from its bottom: where braces land and stakes are driven. A wall on a
@@ -249,9 +269,45 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		}
 
 		const order = concreteOrder( entry.kind, params, shape.volume );
-		const rebar = rebarOf( entry, shape, levels, footing );
-		const flags = [ ...pourFlags( entry.kind, params, shape, levels, { offFooting: off, footingStage: footing?.params.stage ?? null } ), ...plan.flags, ...rebar.flags ];
+		// Its bars (a new footing's cast-in dowels hooked in it), and dowels drilled and epoxied into
+		// the existing work it stands on or is cast against (dowel-design.js).
+		const cast = footing && ! isWork( footing ) ? footing : null;
+		const bars = rebarOf( entry, shape, levels, cast );
+		const rebar = withDowels( bars, dowelsOf( entry, shape, levels, footing && isWork( footing ) ? footing : null, bars ), params, entry.kind );
+		const flags = [ ...pourFlags( entry.kind, params, shape, levels, { offFooting: off, footingStage: cast?.params.stage ?? null } ), ...plan.flags, ...rebar.flags ];
 		return { shape, levels, plan, order, flags, footing, rebar };
+
+	}
+
+	// A pour's dowels into the existing work it stands on (`support`) and the existing work its
+	// against faces lie on, in its own frame.
+	function dowelsOf( entry, shape, levels, support, rebar ) {
+
+		const frame = pitFrame( entry.state );
+		const toFrame = ring => ring.map( ( [ e, n ] ) => toPit( frame, - e, n ) );
+		const labelOfWork = work => work.params.label || work.state.name;
+		let on = null;
+		if ( support ) {
+
+			const theirs = workLevels( support );
+			on = { label: labelOfWork( support ), rings: ringsOf( support ).map( toFrame ), depth: theirs.top - theirs.bottom };
+
+		}
+
+		const faces = [];
+		const mine = againstFaces( entry.kind, entry.params );
+		if ( mine.length ) {
+
+			for ( const touch of touchingOf( entry, levels ) ) {
+
+				const theirs = workLevels( touch.entry );
+				for ( const face of mine.filter( f => touch.faces.includes( f.n ) ) ) faces.push( { face, label: touch.label, rings: ringsOf( touch.entry ).map( toFrame ), y0: theirs.bottom - levels.bottom, y1: theirs.top - levels.bottom } );
+
+			}
+
+		}
+
+		return epoxyDowels( entry.kind, entry.params, shape, { on, faces, rebar } );
 
 	}
 
@@ -806,7 +862,10 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		content.position.y = levels.bottom - entry.state.up;
 		// A slab's shores follow the ground under each.
 		const feet = entry.kind === SLAB ? plan.members.filter( m => m.type === 'sill' ).map( m => `${ round( m.a[ 0 ], 2 ) } ${ round( m.a[ 1 ], 2 ) } ${ round( m.a[ 2 ], 2 ) }` ).join() : '';
-		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), round( levels.ground - levels.bottom, 2 ), design.footing ? saveFooting( design.footing.params ) : null, feet ] );
+		// What it stands on (a footing, or existing work and its levels) and its bars with the dowels
+		// into existing work.
+		const under = design.footing ? [ design.footing.kind, design.footing.params, round( levels.bottom, 3 ) ] : null;
+		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), round( levels.ground - levels.bottom, 2 ), under, feet, design.rebar.count, design.rebar.total ] );
 		if ( content.userData.pourKey !== key ) {
 
 			content.userData.pourKey = key;
@@ -897,7 +956,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		if ( ! footing.id ) return;
 		for ( const wall of pours() ) {
 
-			if ( ( wall.kind !== WALL && wall.kind !== COLUMN ) || wall.params.on !== footing.id ) continue;
+			if ( wall.kind === SLAB || wall.params.on !== footing.id ) continue;
 			fit( wall );
 			panel.refresh?.( wall );
 
@@ -916,8 +975,24 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		}
 
 	};
+	// Existing work placed, changed, moved or taken away: the pours on it, cast against it or
+	// dowelled into it drawn afresh.
+	const refreshOnWork = work => {
+
+		if ( ! work || work.placing || ! ( work.kind === EXISTING || isExisting( work.params ) ) ) return;
+		for ( const entry of pours() ) {
+
+			if ( entry === work || isExisting( entry.params ) ) continue;
+			if ( entry.params.levelBy !== 'footing' && ! ( entry.params.against === 'all' || entry.params.against.length ) ) continue;
+			fit( entry );
+			panel.refresh?.( entry );
+
+		}
+
+	};
 	models.addEventListener( 'add', ( { entry } ) => {
 
+		refreshOnWork( entry );
 		if ( ! isPour( entry ) ) return;
 		fit( entry );
 		if ( entry.kind === FOOTING ) refreshWalls( entry );
@@ -926,22 +1001,24 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	} );
 	models.addEventListener( 'change', ( { entry } ) => {
 
+		refreshOnWork( entry );
 		if ( ! isPour( entry ) ) return;
 		fit( entry );
-		if ( entry.kind === FOOTING && ! entry.placing ) refreshWalls( entry );
+		if ( ! entry.placing ) refreshWalls( entry );
 		if ( entry.kind === COLUMN && ! entry.placing ) refreshSlabs();
 
 	} );
 	models.addEventListener( 'remove', ( { entry } ) => {
 
-		if ( entry.kind === FOOTING ) refreshWalls( entry );
+		refreshOnWork( entry );
+		if ( isPour( entry ) || entry.kind === EXISTING ) refreshWalls( entry );
 		if ( entry.kind === COLUMN ) refreshSlabs();
 
 	} );
 	// A footing hidden or shown again: the walls on it stand on it, or on the ground.
 	const onHidden = () => {
 
-		for ( const footing of footings() ) refreshWalls( footing );
+		for ( const footing of [ ...footings(), ...existingWork() ] ) refreshWalls( footing );
 
 	};
 	models.addEventListener( 'hide', onHidden );
@@ -1088,7 +1165,14 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			const { east, north, points: path } = placed( points );
 			const label = nextLabel( FOOTING, footings().map( e => e.params.label ) );
 			if ( pathOf( normaliseFooting( { points: path } ).points ).length < 0.2 ) throw new Error( 'the points are all in one place' );
-			return models.load( { kind: FOOTING, name: label, params: newFootingParams( path, label ), east, north, heading: 0, up: null } );
+			const params = newFootingParams( path, label );
+			// Drawn on existing work: it stands on it, dowelled into it.
+			const site = onSite( { state: { east, north, heading: 0 } }, path );
+			const under = existingWork().find( work => standsOn( site, supportOnSite( work ) ) );
+			if ( under ) Object.assign( params, { levelBy: 'footing', on: models.idOf( under ) } );
+			const entry = await models.load( { kind: FOOTING, name: label, params, east, north, heading: 0, up: null } );
+			if ( under ) toast?.( `${ label } stands on ${ under.params.label || under.state.name }, dowelled into it (drilled and epoxied).` );
+			return entry;
 
 		},
 	} );
@@ -1111,13 +1195,13 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			if ( pathOf( normaliseWall( params ).points ).length < 0.2 ) throw new Error( 'the points are all in one place' );
 			// Drawn within a footing: it stands on it.
 			const site = onSite( { state: { east, north, heading: 0 } }, path );
-			const under = footings().find( footing => ! models.isHidden( footing ) && standsOn( site, footingOnSite( footing ) ) );
+			const under = [ ...footings().filter( f => ! isExisting( f.params ) ), ...existingWork() ].find( footing => ! models.isHidden( footing ) && standsOn( site, supportOnSite( footing ) ) );
 			if ( under ) Object.assign( params, { levelBy: 'footing', on: models.idOf( under ) } );
 			// A footing is poured and stripped before the wall on it is formed: shown so.
-			const unpoured = under && ( under.params.stage === 'bars' || under.params.stage === 'formed' );
+			const unpoured = under && ! isWork( under ) && ( under.params.stage === 'bars' || under.params.stage === 'formed' );
 			if ( unpoured ) models.setParams( under, { stage: 'stripped' } );
 			const entry = await models.load( { kind: WALL, name: label, params, east, north, heading: 0, up: null } );
-			if ( under ) toast?.( `${ label } stands on ${ labelOf( under ) }${ unpoured ? `, shown poured and stripped (its stage, in its P panel)` : '' }.` );
+			if ( under ) toast?.( `${ label } stands on ${ under.params.label || under.state.name }${ unpoured ? `, shown poured and stripped (its stage, in its P panel)` : isWork( under ) ? ', dowelled into it (drilled and epoxied)' : '' }.` );
 			return entry;
 
 		},
@@ -1156,12 +1240,12 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			const label = nextLabel( COLUMN, pours().filter( e => e.kind === COLUMN ).map( e => e.params.label ) );
 			const params = newColumnParams( label );
 			// Dropped on a pad: it stands on it, the pad shown poured and stripped.
-			const pad = footings().find( footing => ! models.isHidden( footing ) && footing.params.shape === 'pad' && padUnder( [ east, north ], [ footingOnSite( footing ) ] ) );
+			const pad = [ ...footings().filter( f => ! isExisting( f.params ) && f.params.shape === 'pad' ), ...existingWork() ].find( footing => ! models.isHidden( footing ) && padUnder( [ east, north ], [ supportOnSite( footing ) ] ) );
 			if ( pad ) Object.assign( params, { levelBy: 'footing', on: models.idOf( pad ) } );
-			const unpoured = pad && ( pad.params.stage === 'bars' || pad.params.stage === 'formed' );
+			const unpoured = pad && ! isWork( pad ) && ( pad.params.stage === 'bars' || pad.params.stage === 'formed' );
 			if ( unpoured ) models.setParams( pad, { stage: 'stripped' } );
 			const entry = await models.load( { kind: COLUMN, name: label, params, east, north, heading: 0, up: null } );
-			if ( pad ) toast?.( `${ label } stands on ${ labelOf( pad ) }${ unpoured ? ', shown poured and stripped (its stage, in its P panel)' : '' }.` );
+			if ( pad ) toast?.( `${ label } stands on ${ pad.params.label || pad.state.name }${ unpoured ? ', shown poured and stripped (its stage, in its P panel)' : isWork( pad ) ? ', dowelled into it (drilled and epoxied)' : '' }.` );
 			return entry;
 
 		},

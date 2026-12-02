@@ -19,6 +19,8 @@ import * as S from '../src/site-section.js';
 import * as C from '../src/site-section-card.js';
 import * as A from '../src/against-design.js';
 import * as W from '../src/falsework-design.js';
+import * as G from '../src/dowel-design.js';
+import { insidePolygon } from '../src/polygon.js';
 
 const near = ( a, b, tolerance ) => Math.abs( a - b ) <= tolerance;
 
@@ -286,5 +288,84 @@ test( 'against: the faces lying on an existing L-shaped foundation, within 25 mm
 	const shifted = d => onSite.map( f => ( { ...f, a: [ f.a[ 0 ] + d, f.a[ 1 ] + d ], b: [ f.b[ 0 ] + d, f.b[ 1 ] + d ] } ) );
 	assert.deepEqual( A.facesTouching( shifted( 0.02 ), [ L ] ), [ 1, 4 ] );
 	assert.deepEqual( A.facesTouching( shifted( 0.04 ), [ L ] ), [] );
+
+} );
+
+// --- 5. dowels drilled and epoxied ----------------------------------------------------------------
+
+test( 'dowels: typical holes and embedment for the bar, to verify against the maker\'s data', () => {
+
+	assert.deepEqual( [ G.holeOf( '15M' ).mm, G.holeOf( '15M' ).words ], [ 20, '20 mm' ] );
+	assert.equal( G.holeOf( '#5' ).words, '3/4 in (19 mm)' );
+	assert.equal( G.embedmentOf( '15M' ), 0.25 );
+	assert.equal( G.embedmentOf( '25M' ), 0.4 );
+	assert.ok( near( G.embedmentOf( '#5' ), 10 * 0.0254, 1e-9 ) );
+	assert.ok( near( G.leastEdge( '15M' ), 0.096, 1e-9 ) );
+	assert.equal( G.leastEdge( '10M' ), 0.075 );
+
+} );
+
+test( 'dowels: a block cast against an existing L on two faces, drilled and epoxied into each, in its bar list', () => {
+
+	// The block 2 m square, 1.2 m deep, in the L's notch; the L's 1 m deep from the block's bottom.
+	const p = D.normaliseFooting( { shape: 'pad', width: 2, length: 2, depth: 1.2, forms: 'ply', against: [ 1, 4 ], label: 'B1' } );
+	const shape = D.pourShape( D.FOOTING, p );
+	const L = [ [ - 3, - 3 ], [ 3, - 3 ], [ 3, - 1 ], [ - 1, - 1 ], [ - 1, 2 ], [ - 3, 2 ] ];
+	const faces = A.pourFaces( D.FOOTING, p ).filter( f => [ 1, 4 ].includes( f.n ) ).map( face => ( { face, label: 'E1', rings: [ L ], y0: 0, y1: 1 } ) );
+	const dowels = G.epoxyDowels( D.FOOTING, p, shape, { faces } );
+	assert.deepEqual( dowels.groups.map( g => [ g.into, g.where, g.size, g.count, g.hole.mm, g.embed, g.projection ] ), [ [ 'E1', 'face 1', '15M', 18, 20, 0.25, 0.6 ], [ 'E1', 'face 4', '15M', 18, 20, 0.25, 0.6 ] ] );
+	for ( const g of dowels.groups ) {
+
+		assert.ok( near( g.edge, 0.15, 1e-6 ), `${ g.where } edge ${ g.edge }` );
+		assert.ok( g.spacing >= G.leastSpacing( '15M' ) );
+		assert.ok( near( g.room, 1.95, 1e-6 ), `${ g.where } room ${ g.room }` );
+
+	}
+
+	assert.deepEqual( dowels.flags.map( f => f.id ), [ 'epoxy-dowels', 'epoxy-dowels' ] );
+	assert.match( dowels.flags[ 0 ].text, /^18 15M dowels drilled and epoxied into E1 \(face 1\): 20 mm holes 250 mm deep \(typical adhesive-anchor values: verify against the adhesive maker's ESR \/ CCMC data\), each lapped 600 mm into the pour \(850 mm long\)/ );
+	// Each dowel embedded in the L and lapped into the block: one end out past the face, one in.
+	for ( const bar of dowels.bars ) {
+
+		const [ a, b ] = bar.run.map( ( [ x, , z ] ) => [ x, - z ] );
+		assert.ok( insidePolygon( L, ...a ), `${ a } in the L` );
+		assert.ok( Math.abs( b[ 0 ] ) < 1 && Math.abs( b[ 1 ] ) < 1, `${ b } in the block` );
+
+	}
+
+	// In its bar list, drilled and epoxied.
+	const rebar = B.pourRebar( D.FOOTING, p, shape, null );
+	const all = G.withDowels( rebar, dowels, p, D.FOOTING );
+	const rows = B.barList( all, 'B1' );
+	const row = rows.find( r => r.where.includes( 'drilled & epoxied' ) );
+	assert.deepEqual( [ row.size, row.count, row.length, row.shape ], [ '15M', 36, 0.85, 'straight' ] );
+	assert.match( row.where, /drilled & epoxied into E1, face 1; drilled & epoxied into E1, face 4/ );
+	assert.equal( row.mark, `B1-${ rebar.bars.length + 1 }` );
+	assert.ok( near( all.total, rebar.total + 36 * 0.85 * 1.57, 0.2 ) );
+	assert.equal( all.count, rebar.count + 36 );
+	assert.match( B.barListCsv( rows ), /drilled & epoxied into E1/ );
+
+} );
+
+test( 'dowels: a column on an existing pedestal, beside its verticals; edge distance and embedment checked', () => {
+
+	const c = D.normaliseColumn( { levelBy: 'footing', on: 'iped', label: 'C1' } );
+	const shape = D.pourShape( D.COLUMN, c );
+	const rebar = B.pourRebar( D.COLUMN, c, shape, null );
+	const square = h => [ [ - h, - h ], [ h, - h ], [ h, h ], [ - h, h ] ];
+	const big = G.epoxyDowels( D.COLUMN, c, shape, { on: { label: 'P1', rings: [ square( 0.5 ) ], depth: 0.6 }, rebar } );
+	assert.deepEqual( big.groups.map( g => [ g.where, g.size, g.count, g.embed ] ), [ [ 'its top', '25M', 8, 0.4 ] ] );
+	// Beside 8-25M verticals in a 400 mm column they're closer than 6 bars: flagged.
+	assert.deepEqual( big.flags.map( f => f.id ), [ 'epoxy-dowels', 'dowel-spacing' ] );
+	// Each dowel beside a vertical, down into the pedestal.
+	for ( const bar of big.bars ) assert.ok( near( bar.run[ 0 ][ 1 ], - 0.4, 1e-9 ) && bar.run[ 1 ][ 1 ] > 0 );
+	// A pedestal only 0.5 m across and 0.3 m deep: too near its edge, not deep enough.
+	const small = G.epoxyDowels( D.COLUMN, c, shape, { on: { label: 'P1', rings: [ square( 0.25 ) ], depth: 0.3 }, rebar } );
+	assert.deepEqual( small.flags.map( f => [ f.id, f.level ] ), [ [ 'epoxy-dowels', 'note' ], [ 'dowel-edge', 'warn' ], [ 'dowel-spacing', 'warn' ], [ 'dowel-embed', 'warn' ] ] );
+	assert.match( small.flags[ 1 ].text, /come \d+ mm from its edge, under the 151 mm \(6 bars\)/ );
+	assert.match( small.flags[ 3 ].text, /400 mm holes need more than P1 gives there \(250 mm/ );
+	// A wall on existing work, its dowels left out: none.
+	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 4, 0 ] ], dowels: false } );
+	assert.equal( G.epoxyDowels( D.WALL, w, D.pourShape( D.WALL, w ), { on: { label: 'E1', rings: [ square( 10 ) ], depth: 1 }, rebar: B.pourRebar( D.WALL, w, D.pourShape( D.WALL, w ) ) } ).bars.length, 0 );
 
 } );

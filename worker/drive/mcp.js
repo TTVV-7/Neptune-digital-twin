@@ -26,6 +26,7 @@ import { pourRebar } from '../../src/rebar-design.js';
 import { BAR_OPTIONS } from '../../src/rebar-sizes.js';
 import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/datum.js';
 import { againstOf, applyAgainst, facesTouching, pourFaces } from '../../src/against-design.js';
+import { epoxyDowels, withDowels } from '../../src/dowel-design.js';
 import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
@@ -93,8 +94,8 @@ const POUR_SHARED = [ 'label', 'fc', 'exposure', 'code', 'bars', 'status', 'agai
 const POUR_NOT_EXISTING = [ 'against', 'bars', 'forms', 'tie', 'stud', 'waler', 'surface', 'support', 'beams', 'reshores', 'buggies', 'rate', 'temp', 'cement', 'placement' ];
 const POUR_PLACED = [ 'rate', 'temp', 'cement', 'placement' ];
 const POUR_TAKES = {
-	'strip-footing': [ 'points', 'loop', 'width', 'depth', 'bottom', 'forms', 'surface', ...POUR_PLACED ],
-	'pad-footing': [ 'east', 'north', 'heading', 'width', 'length', 'depth', 'bottom', 'forms', 'surface', ...POUR_PLACED ],
+	'strip-footing': [ 'points', 'loop', 'width', 'depth', 'bottom', 'on', 'forms', 'surface', ...POUR_PLACED ],
+	'pad-footing': [ 'east', 'north', 'heading', 'width', 'length', 'depth', 'bottom', 'on', 'forms', 'surface', ...POUR_PLACED ],
 	wall: [ 'points', 'loop', 'thickness', 'height', 'bottom', 'on', 'forms', 'tie', 'stud', 'waler', 'surface', ...POUR_PLACED ],
 	slab: [ 'points', 'thickness', 'soffit', 'soffit_height', 'support', 'beams', 'reshores', 'buggies' ],
 	column: [ 'east', 'north', 'heading', 'section', 'width', 'length', 'diameter', 'height', 'bottom', 'on', 'forms', 'surface', ...POUR_PLACED ],
@@ -1588,8 +1589,8 @@ function pourOut( item, items ) {
 		[ SLAB ]: { thickness: params.thickness, area: round( shape.area ), ...( params.levelBy === 'level' && params.soffit !== null ? { soffit: params.soffit } : { soffit_height: params.height } ) },
 		[ COLUMN ]: params.section === 'round' ? { section: 'round', diameter: params.width, height: params.height } : { section: params.section, width: params.width, ...( params.section === 'rect' ? { length: params.length } : {} ), height: params.height },
 	}[ kind ];
-	const footingIndex = params.on && ( kind === WALL || kind === COLUMN ) && params.levelBy === 'footing' ? items.findIndex( other => other.kind === FOOTING && other.id === params.on ) : - 1;
-	const footing = footingIndex >= 0 ? { params: normaliseFooting( items[ footingIndex ].params ) } : null;
+	const footingIndex = params.on && kind !== SLAB && params.levelBy === 'footing' ? items.findIndex( other => other.id === params.on && ( other.kind === FOOTING || other.kind === EXISTING || isPourItem( other ) ) ) : - 1;
+	const footing = footingIndex >= 0 && items[ footingIndex ].kind === FOOTING && ! isWorkItem( items[ footingIndex ] ) ? { params: normaliseFooting( items[ footingIndex ].params ) } : null;
 	const out = isExisting( params )
 		? { element: elementOf( item ), label: params.label, status: params.status, size, volume: at( shape.volume ) }
 		: { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourRebar( kind, params, shape, null, { on: footing } ).total };
@@ -1709,6 +1710,16 @@ function footingOnSite( item ) {
 	if ( params.shape !== 'pad' ) return { shape: 'strip', path: pointsOut( { ...item, params } ).map( q => [ q.east, q.north ] ), width: params.width };
 	const ring = padOutline( params )[ 0 ].map( ( [ u, v ] ) => [ u, v ] );
 	return { shape: 'pad', outline: pointsOut( { ...item, params: { points: ring } } ).map( q => [ q.east, q.north ] ) };
+
+}
+
+// Existing work: an existing structure, or a pour with status existing (not demo: it comes out).
+const isWorkItem = item => item?.kind === EXISTING ? normaliseExisting( item.params ).status === 'existing' : isPourItem( item ) && pourOf( item ).status === 'existing';
+// Its levels with the ground at the site point (0): { bottom, top }.
+function workLevels( item ) {
+
+	if ( item.kind === EXISTING ) return existingLevels( normaliseExisting( item.params ), 0 );
+	return pourLevels( item.kind, pourOf( item ), 0 );
 
 }
 
@@ -1908,14 +1919,30 @@ async function addConcrete( context, args ) {
 
 		// Standing on a footing (its get_project index): a wall's path within a strip or pad, a
 		// column's middle on a pad.
+		// Or on existing work (an existing structure, or an existing pour): any but a slab, dowelled
+		// into it, drilled and epoxied.
 		let footing = null;
+		let work = false;
 		if ( given( args.on ) ) {
 
 			footing = layout.items[ index( layout, args.on ) ];
-			if ( footing.kind !== FOOTING ) throw new ToolError( `on: item ${ args.on } is ${ footing.name ?? 'something else' }, not a footing (add_concrete strip-footing or pad-footing)` );
-			const site = footingOnSite( footing );
-			if ( element === 'column' && ( site.shape !== 'pad' || ! padUnder( [ east, north ], [ site ] ) ) ) throw new ToolError( `on: the column at ${ east }, ${ north } isn't on pad footing ${ args.on }: a column stands on a pad, its middle inside it` );
-			if ( element === 'wall' && ! standsOn( pointsOut( { east, north, heading: 0, params } ).map( q => [ q.east, q.north ] ), site ) ) throw new ToolError( `on: the wall's path isn't within footing ${ args.on } (within its width less 50 mm each side, and not past its ends)` );
+			work = isWorkItem( footing );
+			if ( element === 'slab' ) throw new ToolError( 'on: a slab doesn\'t stand on anything here; give its soffit' );
+			if ( ! work && footing.kind !== FOOTING ) throw new ToolError( `on: item ${ args.on } is ${ footing.name ?? 'something else' }, not a footing (add_concrete strip-footing or pad-footing) or existing work (add_existing, or a pour with status existing)` );
+			if ( ! work && kind === FOOTING ) throw new ToolError( `on: a footing stands on existing work (add_existing), not on footing ${ args.on }` );
+			const site = work && ! ( footing.kind === FOOTING && pourOf( footing ).shape !== 'pad' ) ? { shape: 'pad', outline: ringsOnSite( footing )[ 0 ] } : footingOnSite( footing );
+			const what = work ? `existing work ${ args.on }` : `footing ${ args.on }`;
+			if ( element === 'column' && ( site.shape !== 'pad' || ! padUnder( [ east, north ], [ site ] ) ) ) throw new ToolError( `on: the column at ${ east }, ${ north } isn't on ${ work ? what : `pad footing ${ args.on }` }: a column stands on a pad or existing work, its middle inside it` );
+			if ( element === 'wall' && ! standsOn( pointsOut( { east, north, heading: 0, params } ).map( q => [ q.east, q.north ] ), site ) ) throw new ToolError( `on: the wall's path isn't within ${ what } (within its width less 50 mm each side, and not past its ends)` );
+			if ( kind === FOOTING ) {
+
+				const r = facing * Math.PI / 180;
+				const ring = params.shape === 'pad' ? pourShape( FOOTING, normaliseFooting( params ) ).outline[ 0 ] : params.points;
+				const spots = ring.map( ( [ u, v ] ) => [ east + u * Math.cos( r ) + v * Math.sin( r ), north - u * Math.sin( r ) + v * Math.cos( r ) ] );
+				if ( ! standsOn( spots, site ) ) throw new ToolError( `on: the footing isn't within ${ what }` );
+
+			}
+
 			footing.id ??= newId();
 			Object.assign( params, { levelBy: 'footing', on: footing.id } );
 
@@ -1951,14 +1978,14 @@ async function addConcrete( context, args ) {
 		const taken = layout.items.filter( item => item.kind === kind ).map( item => item.params?.label );
 		params.label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 12 ) : nextPourLabel( kind, taken );
 		const full = normalise( params );
-		return { full, footing, against, config: { name: full.label, kind, params: saved( full ), east, north, up: null, heading: facing, scale: 1 } };
+		return { full, footing, work, against, config: { name: full.label, kind, params: saved( full ), east, north, up: null, heading: facing, scale: 1 } };
 
 	};
 	return await change( context, args.project_id, layout => {
 
-		const { full, footing, against, config } = make( layout );
+		const { full, footing, work, against, config } = make( layout );
 		layout.items.push( config );
-		return pourSaid( kind, full, footing ? normaliseFooting( footing.params ) : null, layout.items.filter( item => item.kind === COLUMN ).map( item => ( { item, params: normaliseColumn( item.params ) } ) ), config, { against } );
+		return pourSaid( kind, full, footing && ! work ? normaliseFooting( footing.params ) : null, layout.items.filter( item => item.kind === COLUMN ).map( item => ( { item, params: normaliseColumn( item.params ) } ) ), config, { against, work: work ? footing : null } );
 
 	}, given( args.on ) || againstIndex ? { version: args.version ?? null } : {} );
 
@@ -1967,7 +1994,7 @@ async function addConcrete( context, args ) {
 // What a pour takes, on level ground, as add_concrete says it: placed where and at what level, the
 // concrete to order, form contact, the forms' or falsework's summary, the bars by size, its checks,
 // and that it's a planning aid.
-function pourSaid( kind, params, footing, columns, config, { against = null } = {} ) {
+function pourSaid( kind, params, footing, columns, config, { against = null, work = null } = {} ) {
 
 	const shape = pourShape( kind, params );
 	if ( isExisting( params ) ) {
@@ -1977,7 +2004,7 @@ function pourSaid( kind, params, footing, columns, config, { against = null } = 
 		return `Placed ${ params.label }, ${ params.status === 'demo' ? 'to be demolished' : 'existing' } ${ elementOf( { kind, params } ).replace( '-', ' ' ) }, ${ level }: ${ shape.volume.toFixed( 2 ) } m³ in place. No forms, bars or concrete to order. ${ existingFlags( params, shape ).map( flag => flag.text ).join( ' ' ) }`;
 
 	}
-	const footingTop = footing ? footing.depth : null;
+	const footingTop = work ? workLevels( work ).top : footing ? footing.depth : null;
 	const levels = pourLevels( kind, params, 0, { footingTop } );
 	const ground = levels.ground - levels.bottom;
 	let plan;
@@ -1991,7 +2018,36 @@ function pourSaid( kind, params, footing, columns, config, { against = null } = 
 	// Off the faces cast against.
 	const againstName = against ? against.params?.label || against.name || 'it' : null;
 	plan = applyAgainst( plan, kind, params, { what: againstName ?? 'existing work or the earth' } );
-	const rebar = pourRebar( kind, params, shape, levels, { on: footing ? { params: footing } : null } );
+	const cast = pourRebar( kind, params, shape, levels, { on: footing ? { params: footing } : null } );
+	// Dowels drilled and epoxied into the existing work it stands on, and the existing work it's cast
+	// against, in its frame (as placed: east, north, heading).
+	const r = ( config.heading ?? 0 ) * Math.PI / 180;
+	const toFrame = ring => ring.map( ( [ e, n ] ) => {
+
+		const [ de, dn ] = [ e - config.east, n - config.north ];
+		return [ de * Math.cos( r ) - dn * Math.sin( r ), de * Math.sin( r ) + dn * Math.cos( r ) ];
+
+	} );
+	const nameOf = item => item.params?.label || item.name || 'it';
+	let on = null;
+	if ( work ) {
+
+		const theirs = workLevels( work );
+		on = { label: nameOf( work ), rings: ringsOnSite( work ).map( toFrame ), depth: theirs.top - theirs.bottom };
+
+	}
+
+	const faces = [];
+	if ( against && isWorkItem( against ) && params.against.length ) {
+
+		const theirs = workLevels( against );
+		for ( const face of pourFaces( kind, params ).filter( f => params.against.includes( f.n ) ) ) faces.push( { face, label: nameOf( against ), rings: ringsOnSite( against ).map( toFrame ), y0: theirs.bottom - levels.bottom, y1: theirs.top - levels.bottom } );
+
+	}
+
+	const dowels = epoxyDowels( kind, params, shape, { on, faces, rebar: cast } );
+	const rebar = withDowels( cast, dowels, params, kind );
+	const doweled = dowels.groups.length ? ` Dowels: ${ dowels.groups.map( g => `${ g.count } ${ g.size } drilled and epoxied into ${ g.into } (${ g.where }), ${ g.hole.words } holes ${ Math.round( g.embed * 1000 ) } mm deep, lapped ${ Math.round( g.projection * 1000 ) } mm into it, ${ Math.round( g.edge * 1000 ) } mm from the existing edge at the least` ).join( '; ' ) } (typical adhesive-anchor values: verify against the adhesive maker's ESR / CCMC data; scan for bars before drilling); in the bar list.` : '';
 	const order = concreteOrder( kind, params, shape.volume );
 	// Only the kind's own words are worked out: the others' sizes aren't in its params.
 	const what = {
@@ -2001,7 +2057,7 @@ function pourSaid( kind, params, footing, columns, config, { against = null } = 
 		[ COLUMN ]: () => `a ${ params.section === 'round' ? `${ Math.round( params.width * 1000 ) } mm round` : `${ Math.round( params.width * 1000 ) } × ${ Math.round( columnLength( params ) * 1000 ) } mm` } column, ${ params.height.toFixed( 2 ) } m tall`,
 	}[ kind ]();
 	let level = 'on the ground under it';
-	if ( params.levelBy === 'footing' ) level = `standing on ${ footing.label || 'its footing' } (dowelled into it)`;
+	if ( params.levelBy === 'footing' ) level = work ? `standing on ${ nameOf( work ) } (existing: dowels drilled and epoxied into it)` : `standing on ${ footing.label || 'its footing' } (dowelled into it)`;
 	else if ( params.levelBy === 'level' && kind !== SLAB ) level = `its bottom at ${ params.bottom } m`;
 	if ( kind === SLAB ) level = params.support === 'on-grade' ? 'on grade' : params.levelBy === 'level' && params.soffit !== null ? `its soffit at ${ params.soffit } m` : `its soffit ${ params.height } m over the ground`;
 	const less = plan.against ? `, face${ plan.against.faces.length > 1 ? 's' : '' } ${ plan.against.faces.join( ', ' ) } cast against ${ againstName ?? 'existing work or the earth' } (${ plan.against.area.toFixed( 1 ) } m² less)` : '';
@@ -2011,7 +2067,7 @@ function pourSaid( kind, params, footing, columns, config, { against = null } = 
 	const onLevel = kind === SLAB && params.support !== 'on-grade' ? ' (its shores from flat ground at its level; the editor takes them from the ground under each)' : '';
 	// The forms' name, unless their summary starts with it.
 	const forms = plan.summary.toLowerCase().startsWith( plan.label.toLowerCase() ) ? `${ capitalised( plan.summary ) }${ onLevel }` : `${ capitalised( plan.label ) }${ onLevel }: ${ plan.summary }`;
-	return `Placed ${ params.label }, ${ what }, ${ level }: ${ order.neat.toFixed( 2 ) } m³ neat (${ order.yd3.toFixed( 2 ) } yd³), order ${ order.order.toFixed( 2 ) } m³ with ${ order.waste } % waste; ${ contact }. ${ forms }. ${ bars }${ checks( flags ) } ${ CONCRETE_AID }`;
+	return `Placed ${ params.label }, ${ what }, ${ level }: ${ order.neat.toFixed( 2 ) } m³ neat (${ order.yd3.toFixed( 2 ) } yd³), order ${ order.order.toFixed( 2 ) } m³ with ${ order.waste } % waste; ${ contact }. ${ forms }. ${ bars }${ doweled }${ checks( flags ) } ${ CONCRETE_AID }`;
 
 }
 

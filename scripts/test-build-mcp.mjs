@@ -1083,6 +1083,9 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 	const block = await tool( 'add_concrete', { project_id: pours, version, element: 'pad-footing', east: 73, north: 103, width: 2, length: 2, depth: 1.2, bottom_el: 1.418, forms: 'ply', against: e1, label: 'B1' } );
 	assert.equal( block.error, false, block.text );
 	assert.match( block.text, /4\.8 m² \(52 ft²\) of form contact, faces 1, 4 cast against E1 \(4\.8 m² less\)/ );
+	// 5. Dowelled into E1 where it's cast against it: drilled and epoxied, each face's checked.
+	assert.match( block.text, /Dowels: 18 15M drilled and epoxied into E1 \(face 1\), 20 mm holes 250 mm deep, lapped 600 mm into it, 150 mm from the existing edge at the least; 18 15M drilled and epoxied into E1 \(face 4\)/ );
+	assert.match( block.text, /typical adhesive-anchor values: verify against the adhesive maker's ESR \/ CCMC data/ );
 	item = await saved();
 	assert.deepEqual( [ item.against, item.params.against, item.bottom, item.top ], [ [ 1, 4 ], [ 1, 4 ], - 1.2, 0 ] );
 	const wall = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: 90, north: 100 }, { east: 95, north: 100 } ], against: [ 1 ] } );
@@ -1093,6 +1096,7 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 		[ { element: 'pad-footing', east: 0, north: 120, against: e1, version }, /against: none of its faces lies on item \d+ \(E1\) within 25 mm/ ],
 		[ { element: 'pad-footing', east: 0, north: 120, against: 'some' }, /against: face numbers/ ],
 		[ { element: 'pad-footing', east: 0, north: 120, against: e1 }, /version: the one get_project gave/ ],
+		[ { element: 'column', east: 80, north: 100, on: listed.items.findIndex( i => i.label === 'Ped' ), version }, /not a footing .* or existing work/ ],
 	] ) {
 
 		const refused = await tool( 'add_concrete', { project_id: pours, ...args } );
@@ -1100,6 +1104,15 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 		assert.match( refused.text, why );
 
 	}
+
+	// A column standing on E1's foot: on its top, its verticals dowelled into it.
+	const column = await tool( 'add_concrete', { project_id: pours, version, element: 'column', east: 71, north: 101, on: e1 } );
+	assert.equal( column.error, false, column.text );
+	assert.match( column.text, /standing on E1 \(existing: dowels drilled and epoxied into it\)/ );
+	assert.match( column.text, /Dowels: 8 25M drilled and epoxied into E1 \(its top\), 32 mm holes 400 mm deep/ );
+	assert.match( column.text, /Warnings: .*8 25M dowels into E1 \(its top\) are \d+ mm apart, under the 151 mm/ );
+	item = await saved();
+	assert.deepEqual( [ item.on, item.params.levelBy ], [ e1, 'footing' ] );
 
 } );
 
