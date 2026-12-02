@@ -1,5 +1,32 @@
 [
 	{
+		"id": "confined-space-tripod",
+		"name": "Confined space rescue tripod (7 ft, anchor for winch and SRL)",
+		"category": "Access & scaffolding",
+		"file": "confined-space-tripod.glb",
+		"thumb": "thumbs/confined-space-tripod.webp",
+		"front": "+z",
+		"scale": 0.0853187,
+		"dimensions": {
+			"length": 1.18,
+			"width": 1.36,
+			"height": 2.13
+		},
+		"triangles": 22908,
+		"sizeKB": 542,
+		"source": {
+			"site": "Sketchfab",
+			"id": "7bb309548a094df19757b763f3aa84db",
+			"url": "https://sketchfab.com/3d-models/anchor-device-tripod-7bb309548a094df19757b763f3aa84db",
+			"title": "Anchor device, Tripod",
+			"author": "Mirai",
+			"authorUrl": "https://sketchfab.com/MrMirai",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "confined space tripod rescue tripod manhole entry winch srl self retracting lifeline anchor fall arrest davit vault sewer entry permit space"
+	},
+	{
 		"id": "dumper-access-bridge",
 		"name": "Dumper access bridge (22 m span, stair one side)",
 		"category": "Access & scaffolding",
@@ -1494,6 +1521,33 @@
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
 			"changes": "Compressed and rescaled for this project; sand ground removed and levelled"
 		}
+	},
+	{
+		"id": "bike-rack-5",
+		"name": "Bicycle rack, 5 steel hoops on a rail (10 bikes, 3.8 m)",
+		"category": "Landscaping & site context",
+		"file": "bike-rack-5.glb",
+		"thumb": "thumbs/bike-rack-5.webp",
+		"front": "+z",
+		"scale": 2.86154,
+		"dimensions": {
+			"length": 0.93,
+			"width": 3.78,
+			"height": 0.85
+		},
+		"triangles": 7456,
+		"sizeKB": 256,
+		"source": {
+			"site": "Sketchfab",
+			"id": "597656d383f94bca8fa098905a126ee1",
+			"url": "https://sketchfab.com/3d-models/cc0-bicycle-stand-4-597656d383f94bca8fa098905a126ee1",
+			"title": "CC0 - Bicycle Stand 4",
+			"author": "plaggy",
+			"authorUrl": "https://sketchfab.com/plaggy",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "bike rack bicycle rack cycle stand hoops staple rack parking street furniture streetscape sidewalk"
 	},
 	{
 		"id": "tree-birch-clump",
@@ -3789,6 +3843,33 @@
 		"triangles": 32348,
 		"sizeKB": 231,
 		"own": "Weave-Trial: construction_site/Cable_Reel_Wooden.glb"
+	},
+	{
+		"id": "ev-charger-dc-fast",
+		"name": "EV fast charger, pedestal (DC, 2 m, cable holster)",
+		"category": "Power & air",
+		"file": "ev-charger-dc-fast.glb",
+		"thumb": "thumbs/ev-charger-dc-fast.webp",
+		"front": "+z",
+		"scale": 0.482805,
+		"dimensions": {
+			"length": 0.6,
+			"width": 1.04,
+			"height": 1.89
+		},
+		"triangles": 10672,
+		"sizeKB": 100,
+		"source": {
+			"site": "Sketchfab",
+			"id": "dd82fa534ef44037b840943a9c4f1fa7",
+			"url": "https://sketchfab.com/3d-models/ev-charger-generic-low-poly-dd82fa534ef44037b840943a9c4f1fa7",
+			"title": "EV Charger - Generic low poly",
+			"author": "LagzDesign",
+			"authorUrl": "https://sketchfab.com/LagzDesign",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "ev charger electric vehicle charging station dc fast charger level 3 charge point pedestal parking ev fleet electric truck"
 	},
 	{
 		"id": "generator-portable-7kw",
