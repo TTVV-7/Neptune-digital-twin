@@ -90,7 +90,7 @@ const FC_VALUES = Object.values( FC );
 // its tool saves only its points (or its shape), its label and what's been changed.
 export function defaultsFor( kind, params = {} ) {
 
-	const shared = { label: '', fc: 25, exposure: 'N', code: 'csa', cover: 0, aggregate: 20, waste: null, stage: 'formed', status: 'new' };
+	const shared = { label: '', fc: 25, exposure: 'N', code: 'csa', cover: 0, aggregate: 20, waste: null, stage: 'formed', status: 'new', against: [] };
 	const pour = { rate: 1.5, temp: 10, density: DENSITY, cement: 'gu', placement: 'top' };
 	// The bars' sizes are the code's: 15M, or #5 by ACI 318 (rebar-sizes.js softConvert).
 	const bar = size => softConvert( size, params.code === 'aci' ? 'aci' : 'csa' );
@@ -169,6 +169,8 @@ function sharedKeys( p, d ) {
 		waste: p.waste === null || p.waste === undefined || p.waste === '' ? null : round( clamp( p.waste, 0, 25, 5 ), 1 ),
 		stage: Object.values( STAGES ).includes( p.stage ) ? p.stage : d.stage,
 		status: Object.values( STATUSES ).includes( p.status ) ? p.status : 'new',
+		// Faces cast against existing work or the earth (against-design.js): 'all', or their numbers.
+		against: againstOf( p.against ),
 	};
 
 }
@@ -330,7 +332,7 @@ function saveOf( kind, params ) {
 
 		}
 
-		if ( key === 'drops' && Array.isArray( value ) && ! value.length ) continue;
+		if ( ( key === 'drops' || key === 'against' ) && Array.isArray( value ) && ! value.length ) continue;
 		// A square or round column's length is its width: not saved.
 		if ( kind === COLUMN && key === 'length' && params.section !== 'rect' ) continue;
 		if ( Object.hasOwn( d, key ) && d[ key ] === value ) continue;
@@ -690,6 +692,31 @@ export function pourFlags( kind, params, shape, levels, { offFooting = false, fo
 	const sharp = params.points && ( kind === WALL || ( kind === FOOTING && params.shape !== 'pad' ) ) ? sharpBends( params.points ) : 0;
 	if ( sharp ) add( 'sharp-bend', 'note', `${ sharp } bend${ sharp > 1 ? 's turn' : ' turns' } more than ${ SHARPEST }°: drawn bevelled, and hard to form; square it up or split the pour there.`, 'tool default' );
 	return flags;
+
+}
+
+// --- against -------------------------------------------------------------------------------------
+
+// At most this many faces by number (against-design.js numbers them).
+const MOST_FACES = 200;
+
+// A pour's against as kept: 'all', or the faces' numbers, each once, in order ([] for none).
+export function againstOf( value ) {
+
+	if ( value === 'all' ) return 'all';
+	if ( typeof value === 'string' ) return againstOf( parseFaces( value ) );
+	if ( ! Array.isArray( value ) ) return [];
+	const out = [ ...new Set( value.map( Number ).filter( n => Number.isInteger( n ) && n >= 1 && n <= MOST_FACES ) ) ].sort( ( a, b ) => a - b );
+	return out;
+
+}
+
+// "1, 3" or "all" typed in: [ 1, 3 ] or 'all' ('' or junk: none).
+export function parseFaces( text ) {
+
+	const words = String( text ?? '' ).trim().toLowerCase();
+	if ( words === 'all' ) return 'all';
+	return words.split( /[\s,;]+/ ).filter( Boolean ).map( Number ).filter( Number.isInteger );
 
 }
 

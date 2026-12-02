@@ -1077,6 +1077,30 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 	assert.ok( tools.find( t => t.name === 'add_trench' ).inputSchema.properties.invert_start_el );
 	assert.ok( tools.find( t => t.name === 'add_markup' ).inputSchema.properties.points.items.properties.up_el );
 
+	// 4. A new block in the L's notch, cast against it on the faces lying on it (its south and west),
+	// formed in ply on the other two; a wall cast against on one side.
+	let { version } = await items();
+	const block = await tool( 'add_concrete', { project_id: pours, version, element: 'pad-footing', east: 73, north: 103, width: 2, length: 2, depth: 1.2, bottom_el: 1.418, forms: 'ply', against: e1, label: 'B1' } );
+	assert.equal( block.error, false, block.text );
+	assert.match( block.text, /4\.8 m² \(52 ft²\) of form contact, faces 1, 4 cast against E1 \(4\.8 m² less\)/ );
+	item = await saved();
+	assert.deepEqual( [ item.against, item.params.against, item.bottom, item.top ], [ [ 1, 4 ], [ 1, 4 ], - 1.2, 0 ] );
+	const wall = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: 90, north: 100 }, { east: 95, north: 100 } ], against: [ 1 ] } );
+	assert.match( wall.text, /Warnings: .*Formed on one side only, against existing work or the earth: no ties through it, so it's a single-sided form.*single-sided bracing system.*professional engineer/ );
+	( { version } = await items() );
+	for ( const [ args, why ] of [
+		[ { element: 'pad-footing', east: 0, north: 120, against: [ 9 ] }, /against: it has 4 faces \(1 to 4\); there's no face 9/ ],
+		[ { element: 'pad-footing', east: 0, north: 120, against: e1, version }, /against: none of its faces lies on item \d+ \(E1\) within 25 mm/ ],
+		[ { element: 'pad-footing', east: 0, north: 120, against: 'some' }, /against: face numbers/ ],
+		[ { element: 'pad-footing', east: 0, north: 120, against: e1 }, /version: the one get_project gave/ ],
+	] ) {
+
+		const refused = await tool( 'add_concrete', { project_id: pours, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
 } );
 
 test( 'view_site: the site from above, with the grid and what\'s placed drawn on', async () => {

@@ -409,7 +409,7 @@ function jobBuilt( params, shape, pressure, { faces, ground, braces, thickness =
 
 // "Plyform on 2x4 studs at 10 in, double 2x4 walers at 18 in, standard snap ties at 16 in (9.2 kN
 // each): 82 studs, 120 m of double waler (240 m of 2x4), 150 ties, 17 sheets, 6 pipe braces at 2.1 m".
-function jobBuiltSummary( params, spacing, q, pad ) {
+export function jobBuiltSummary( params, spacing, q, pad ) {
 
 	const inches = m => `${ Math.round( m / INCH ) } in`;
 	// Metres to the tenth under 10, so a short run doesn't read as none.
@@ -802,11 +802,19 @@ export function footingForms( params, shape, levels = null, { ground = 0, outlin
 	const contact = shape.contact;
 	const quantities = { contact, boards: { count: boards, metres, sides, sizes: stack }, stakes: { count: stakes }, spreaders: { count: spreaders }, kickers: { count: kickers } };
 	add( 'strip-time', 'note', 'Side forms come off once the concrete holds its edges (usually the next day): strip to the specification.', SOURCES.strip );
-	const summary = `${ stack.join( ' under ' ) } side boards on edge, ${ sides.toFixed( 1 ) } m of side (${ metres.toFixed( 1 ) } m of board), ${ stakes } 2x4 stakes at ${ ( STAKE.at / INCH / 12 ).toFixed( 0 ) } ft driven ${ STAKE.driven } m, ${ spreaders } spreaders${ kickers ? `, ${ kickers } kickers` : '' }`;
+	const summary = lumberSummary( stack, quantities );
 	return { system: 'lumber', label: 'lumber side boards on stakes', pressure: null, spacing: { stakes: STAKE.at, spreaders: SPREADER_AT }, members, quantities, contact, summary, flags };
 
 }
 
+
+// "2x12 side boards on edge, 20.0 m of side (40.8 m of board), 34 2x4 stakes at 4 ft driven 0.45 m, 16
+// spreaders": a footing's lumber forms, from their quantities.
+export function lumberSummary( stack, q ) {
+
+	return `${ stack.join( ' under ' ) } side boards on edge, ${ q.boards.sides.toFixed( 1 ) } m of side (${ q.boards.metres.toFixed( 1 ) } m of board), ${ q.stakes.count } 2x4 stakes at ${ ( STAKE.at / INCH / 12 ).toFixed( 0 ) } ft driven ${ STAKE.driven } m, ${ q.spreaders.count } spreaders${ q.kickers.count ? `, ${ q.kickers.count } kickers` : '' }`;
+
+}
 
 // --- columns ---------------------------------------------------------------------------------------
 

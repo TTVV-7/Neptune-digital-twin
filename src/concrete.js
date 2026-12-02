@@ -22,6 +22,8 @@ import { buildForms } from './formwork-runs.js';
 import { buildRebar } from './rebar-runs.js';
 import { setUpBarListCard } from './bar-list-card.js';
 import { elevationText } from './datum.js';
+import { againstOf, applyAgainst, facesText, facesTouching, facesWords, pourFaces } from './against-design.js';
+import { EXISTING, existingShape } from './existing-design.js';
 import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
 import { BAR_OPTIONS } from './rebar-sizes.js';
 import { pitFrame, pitToEnu, toPit } from './excavation-design.js';
@@ -135,8 +137,14 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	// levels and notes): every other field is hidden while it's one.
 	const forNewOnly = params => ! isExisting( params );
 	const statusField = { key: 'status', label: 'status', options: STATUSES, section: 'Size' };
+	// Faces cast against existing work or the earth, by number (against-design.js), in the Forms
+	// section (a slab's Shoring): typed in, or found touching existing work.
+	const againstField = section => ( { key: 'against', label: 'cast against (faces: 1, 3 or all)', type: 'text', section, get: params => facesText( params.against ), patch: value => ( { against: againstOf( value ) } ) } );
 	function gated( fields ) {
 
+		const section = fields.some( field => field.section === 'Forms' ) ? 'Forms' : 'Shoring';
+		const at = fields.map( field => field.section ).lastIndexOf( section );
+		fields = [ ...fields.slice( 0, at + 1 ), againstField( section ), ...fields.slice( at + 1 ) ];
 		return fields.flatMap( field => field.key === 'label' ? [ field, statusField ] : [ field ] ).map( field => field.section === 'Size' || field.section === 'Level' ? field : { ...field, when: ( params, entry ) => forNewOnly( params ) && ( field.when ? field.when( params, entry ) : true ) } );
 
 	}
@@ -177,6 +185,34 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	}
 
+	// --- existing work: what new pours stand on, are cast against and are dowelled into ----------
+
+	// Existing structures, and existing or demo pours (not hidden).
+	const existingWork = () => [ ...existing?.structures() ?? [], ...pours().filter( e => isExisting( e.params ) ) ].filter( e => ! models.isHidden( e ) );
+	// Its outline rings on the site, and its levels.
+	const ringsOf = other => other.kind === EXISTING ? [ onSite( other, existingShape( other.params ).outline[ 0 ] ) ] : pourShape( other.kind, other.params ).outline.map( ring => onSite( other, ring ) );
+	const workLevels = other => other.kind === EXISTING ? existing.levelsOf( other ) : designOf( other ).levels;
+	// The existing work a pour's faces lie on (within 25 mm on plan, and overlapping it in height):
+	// [ { entry, label, faces: [ n ] } ].
+	function touchingOf( entry ) {
+
+		const faces = pourFaces( entry.kind, entry.params ).map( face => ( { ...face, a: onSite( entry, [ face.a ] )[ 0 ], b: onSite( entry, [ face.b ] )[ 0 ] } ) );
+		const levels = designOf( entry ).levels;
+		const out = [];
+		for ( const other of existingWork() ) {
+
+			if ( other === entry ) continue;
+			const theirs = workLevels( other );
+			if ( Math.min( theirs.top, levels.top ) - Math.max( theirs.bottom, levels.bottom ) < 0.01 ) continue;
+			const touching = facesTouching( faces, ringsOf( other ) );
+			if ( touching.length ) out.push( { entry: other, label: other.params.label || other.state.name, faces: touching } );
+
+		}
+
+		return out;
+
+	}
+
 	// The ground's level under a point [ u, v ] of a pour's frame, dug or not: where a slab's shores
 	// stand. The terrain's surface where it's been sampled, else the ground as it was, else its own.
 	const groundUnder = entry => {
@@ -203,7 +239,8 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		// The ground beside it, from its bottom: where braces land and stakes are driven. A wall on a
 		// footing has no stakes (it's the footing under it).
 		const ground = levels.ground - levels.bottom;
-		const plan = entry.kind === SLAB ? slabFalsework( params, shape, levels, groundUnder( entry ), { columns: columnsIn( entry ) } ) : KINDS[ entry.kind ].forms( params, shape, levels, { ground } );
+		// The forms, off any faces cast against existing work or the earth (against-design.js).
+		const plan = applyAgainst( entry.kind === SLAB ? slabFalsework( params, shape, levels, groundUnder( entry ), { columns: columnsIn( entry ) } ) : KINDS[ entry.kind ].forms( params, shape, levels, { ground } ), entry.kind, params );
 		if ( footing ) {
 
 			plan.members = plan.members.filter( m => m.type !== 'stake' );
@@ -242,13 +279,17 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		{ label: 'form contact', get: entry => {
 
 			const { plan, shape } = designOf( entry );
-			if ( ! ( plan.contact > 0 ) ) return 'none: cast against the earth';
-			const area = `${ plan.contact.toFixed( 2 ) } m² (${ Math.round( plan.contact / FT2 ).toLocaleString( 'en-CA' ) } ft²)`;
+			if ( ! ( plan.contact > 0 ) ) return plan.against ? 'none: cast against on every face' : 'none: cast against the earth';
+			// Less the faces cast against.
+			const less = plan.against?.area ? `, ${ plan.against.area.toFixed( 2 ) } m² less on face${ plan.against.faces.length > 1 ? 's' : '' } ${ plan.against.faces.join( ', ' ) }, cast against` : '';
+			const area = `${ plan.contact.toFixed( 2 ) } m² (${ Math.round( plan.contact / FT2 ).toLocaleString( 'en-CA' ) } ft²)${ less }`;
 			if ( entry.kind !== SLAB ) return area;
 			if ( entry.params.support === 'on-grade' ) return `${ area }: its edges`;
 			return `${ area }: deck ${ shape.deckArea.toFixed( 2 ) }, edges ${ shape.edges.toFixed( 2 ) }${ shape.drops ? `, drops' sides ${ shape.drops.toFixed( 2 ) }` : '' }`;
 
 		} },
+		// Its faces by number, the way each faces: what cast against names.
+		{ label: 'faces', section: 'Forms', get: entry => entry.kind === COLUMN && entry.params.section === 'round' ? '' : facesWords( entry.kind, entry.params, entry.state.heading ) },
 		{ label: 'pressure', get: entry => pressureText( entry ) },
 		{ label: 'formwork', note: true, get: entry => {
 
@@ -264,7 +305,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	// A slab's: its load, its shoring and reshores in place of the pressure and the forms.
 	const slabReadouts = [
-		...sharedReadouts.slice( 0, 4 ),
+		...sharedReadouts.slice( 0, 5 ),
 		...[ { label: 'load', get: entry => {
 
 			const { load } = designOf( entry ).plan;
@@ -309,8 +350,30 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		shownOutsideBuild: () => true,
 		readoutsSection: 'Quantities',
 		readouts: sharedReadouts,
-		actions: barListActions(),
+		actions: [ againstAction( 'Forms' ), ...barListActions() ],
 	};
+
+	// Finds the faces lying on existing work (within 25 mm) and casts them against it: one step to
+	// undo.
+	function againstAction( section ) {
+
+		return { label: 'Faces against existing work', section, undoable: true, when: forNewOnly, run: entry => {
+
+			const touching = touchingOf( entry );
+			if ( ! touching.length ) {
+
+				toast?.( `None of ${ labelOf( entry ) }'s faces lies on existing work (an existing structure, or existing concrete) within 25 mm` );
+				return null;
+
+			}
+
+			const faces = [ ...new Set( touching.flatMap( t => t.faces ) ) ].sort( ( a, b ) => a - b );
+			toast?.( `${ labelOf( entry ) }: face${ faces.length > 1 ? 's' : '' } ${ faces.join( ', ' ) } cast against ${ touching.map( t => t.label ).join( ' and ' ) }` );
+			return { against: faces };
+
+		} };
+
+	}
 
 	// The bar list card's buttons, in the Rebar section: this pour's, and every pour's.
 	function barListActions() {
@@ -403,6 +466,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 				return { drops };
 
 			} },
+			againstAction( 'Shoring' ),
 			{ label: 'Clear drops', undoable: true, when: params => params.drops.length > 0 && ! isExisting( params ), run: () => ( { drops: [] } ) },
 			...barListActions(),
 		],

@@ -25,6 +25,7 @@ import { slabFalsework } from '../../src/falsework-design.js';
 import { pourRebar } from '../../src/rebar-design.js';
 import { BAR_OPTIONS } from '../../src/rebar-sizes.js';
 import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/datum.js';
+import { againstOf, applyAgainst, facesTouching, pourFaces } from '../../src/against-design.js';
 import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
@@ -87,9 +88,9 @@ const LAYDOWN_SIZE = 1000;
 // version.
 const POUR_KINDS = { 'strip-footing': FOOTING, 'pad-footing': FOOTING, wall: WALL, slab: SLAB, column: COLUMN };
 const POUR_ELEMENTS = Object.keys( POUR_KINDS );
-const POUR_SHARED = [ 'label', 'fc', 'exposure', 'code', 'bars', 'status' ];
+const POUR_SHARED = [ 'label', 'fc', 'exposure', 'code', 'bars', 'status', 'against' ];
 // What an existing or demo pour doesn't take: it has no forms, bars or pour.
-const POUR_NOT_EXISTING = [ 'bars', 'forms', 'tie', 'stud', 'waler', 'surface', 'support', 'beams', 'reshores', 'buggies', 'rate', 'temp', 'cement', 'placement' ];
+const POUR_NOT_EXISTING = [ 'against', 'bars', 'forms', 'tie', 'stud', 'waler', 'surface', 'support', 'beams', 'reshores', 'buggies', 'rate', 'temp', 'cement', 'placement' ];
 const POUR_PLACED = [ 'rate', 'temp', 'cement', 'placement' ];
 const POUR_TAKES = {
 	'strip-footing': [ 'points', 'loop', 'width', 'depth', 'bottom', 'forms', 'surface', ...POUR_PLACED ],
@@ -333,6 +334,7 @@ const TOOLS = [
 			exposure: { type: 'string', enum: Object.keys( EXPOSURES ), description: 'CSA A23.1 class: N; a wall F-2' },
 			code: { type: 'string', enum: [ 'csa', 'aci' ], default: 'csa' },
 			bars: { type: 'object', description: 'the element\'s bars, as the description gives them; sizes in the code\'s system (15M or #5)' },
+			against: { description: 'faces cast against existing work or the earth (no forms there): their numbers ([ 1, 3 ], as the editor numbers them: round the outline; a pad\'s or column\'s 1 S, 2 E, 3 N, 4 W as placed facing north; a wall\'s or strip\'s right side leg by leg, its far end, its left side back, its near end), \'all\', or the get_project index of an existing structure or pour: the faces lying on it within 25 mm (needs version)' },
 			status: { type: 'string', enum: Object.values( STATUSES ), default: 'new', description: 'new (to pour), existing (in place: drawn hatched grey) or demo (to remove: drawn red); existing and demo have no forms, bars, pour or order' },
 			...version,
 		}, required: [ 'project_id', 'element' ] },
@@ -1592,6 +1594,7 @@ function pourOut( item, items ) {
 		? { element: elementOf( item ), label: params.label, status: params.status, size, volume: at( shape.volume ) }
 		: { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourRebar( kind, params, shape, null, { on: footing } ).total };
 	if ( params.code === 'aci' ) out.code = 'aci';
+	if ( params.against === 'all' || params.against?.length ) out.against = params.against;
 	// Its levels where they're set (on the ground they're the ground's, which the editor knows).
 	if ( kind === SLAB && params.levelBy === 'level' && params.soffit !== null && params.support !== 'on-grade' ) Object.assign( out, { soffit: params.soffit, top: round3( params.soffit + params.thickness ) } );
 	else if ( kind !== SLAB && params.levelBy === 'level' && params.bottom !== null ) Object.assign( out, { bottom: params.bottom, top: round3( params.bottom + shape.height ) } );
@@ -1706,6 +1709,16 @@ function footingOnSite( item ) {
 	if ( params.shape !== 'pad' ) return { shape: 'strip', path: pointsOut( { ...item, params } ).map( q => [ q.east, q.north ] ), width: params.width };
 	const ring = padOutline( params )[ 0 ].map( ( [ u, v ] ) => [ u, v ] );
 	return { shape: 'pad', outline: pointsOut( { ...item, params: { points: ring } } ).map( q => [ q.east, q.north ] ) };
+
+}
+
+// An existing structure's or a pour's outline rings on the site, or null for anything else.
+function ringsOnSite( item ) {
+
+	const onSite = ring => pointsOut( { ...item, params: { points: ring } } ).map( q => [ q.east, q.north ] );
+	if ( item.kind === EXISTING && item.params ) return [ onSite( normaliseExisting( item.params ).points ) ];
+	if ( isPourItem( item ) ) return pourShape( item.kind, pourOf( item ) ).outline.map( onSite );
+	return null;
 
 }
 
@@ -1848,6 +1861,15 @@ async function addConcrete( context, args ) {
 	}
 
 	Object.assign( raw, pourBars( element, args.bars, code ) );
+	// Faces cast against: 'all', their numbers, or (worked out once it's placed) an item's index.
+	const againstIndex = typeof args.against === 'number';
+	if ( given( args.against ) && ! againstIndex ) {
+
+		if ( args.against !== 'all' && ( ! Array.isArray( args.against ) || ! args.against.length || ! args.against.every( n => Number.isInteger( n ) && n >= 1 ) ) ) throw new ToolError( 'against: face numbers ([ 1, 3 ]), \'all\', or the get_project index of the existing work it\'s cast against' );
+		raw.against = againstOf( args.against );
+
+	}
+
 	// Where: along points (a strip, a wall, a slab's outline), or at a point.
 	const path = element === 'strip-footing' || element === 'wall' || element === 'slab';
 	let at = null;
@@ -1900,26 +1922,52 @@ async function addConcrete( context, args ) {
 		}
 
 		const [ normalise, saved ] = POUR_SAVE[ kind ];
+		// Its faces on the site, as placed.
+		const faces = () => {
+
+			const r = facing * Math.PI / 180;
+			const site = ( [ u, v ] ) => [ east + u * Math.cos( r ) + v * Math.sin( r ), north - u * Math.sin( r ) + v * Math.cos( r ) ];
+			return pourFaces( kind, normalise( params ) ).map( face => ( { ...face, a: site( face.a ), b: site( face.b ) } ) );
+
+		};
+		let against = null;
+		if ( againstIndex ) {
+
+			against = layout.items[ index( layout, args.against ) ];
+			const rings = ringsOnSite( against );
+			if ( ! rings ) throw new ToolError( `against: item ${ args.against } is ${ against.name ?? 'something else' }, not an existing structure (add_existing) or a concrete pour` );
+			const touching = facesTouching( faces(), rings );
+			if ( ! touching.length ) throw new ToolError( `against: none of its faces lies on item ${ args.against } (${ against.name ?? '' }) within 25 mm: give the faces by number, or place it against it` );
+			params.against = touching;
+
+		} else if ( Array.isArray( params.against ) ) {
+
+			const count = faces().length;
+			const over = params.against.filter( n => n > count );
+			if ( over.length ) throw new ToolError( `against: it has ${ count } faces (1 to ${ count }); there's no face ${ over.join( ', ' ) }` );
+
+		}
+
 		const taken = layout.items.filter( item => item.kind === kind ).map( item => item.params?.label );
 		params.label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 12 ) : nextPourLabel( kind, taken );
 		const full = normalise( params );
-		return { full, footing, config: { name: full.label, kind, params: saved( full ), east, north, up: null, heading: facing, scale: 1 } };
+		return { full, footing, against, config: { name: full.label, kind, params: saved( full ), east, north, up: null, heading: facing, scale: 1 } };
 
 	};
 	return await change( context, args.project_id, layout => {
 
-		const { full, footing, config } = make( layout );
+		const { full, footing, against, config } = make( layout );
 		layout.items.push( config );
-		return pourSaid( kind, full, footing ? normaliseFooting( footing.params ) : null, layout.items.filter( item => item.kind === COLUMN ).map( item => ( { item, params: normaliseColumn( item.params ) } ) ), config );
+		return pourSaid( kind, full, footing ? normaliseFooting( footing.params ) : null, layout.items.filter( item => item.kind === COLUMN ).map( item => ( { item, params: normaliseColumn( item.params ) } ) ), config, { against } );
 
-	}, given( args.on ) ? { version: args.version ?? null } : {} );
+	}, given( args.on ) || againstIndex ? { version: args.version ?? null } : {} );
 
 }
 
 // What a pour takes, on level ground, as add_concrete says it: placed where and at what level, the
 // concrete to order, form contact, the forms' or falsework's summary, the bars by size, its checks,
 // and that it's a planning aid.
-function pourSaid( kind, params, footing, columns, config ) {
+function pourSaid( kind, params, footing, columns, config, { against = null } = {} ) {
 
 	const shape = pourShape( kind, params );
 	if ( isExisting( params ) ) {
@@ -1940,6 +1988,9 @@ function pourSaid( kind, params, footing, columns, config ) {
 		plan = slabFalsework( params, shape, levels, () => 0, { columns: under } );
 
 	} else plan = { [ FOOTING ]: footingForms, [ WALL ]: wallForms, [ COLUMN ]: columnForms }[ kind ]( params, shape, levels, { ground } );
+	// Off the faces cast against.
+	const againstName = against ? against.params?.label || against.name || 'it' : null;
+	plan = applyAgainst( plan, kind, params, { what: againstName ?? 'existing work or the earth' } );
 	const rebar = pourRebar( kind, params, shape, levels, { on: footing ? { params: footing } : null } );
 	const order = concreteOrder( kind, params, shape.volume );
 	// Only the kind's own words are worked out: the others' sizes aren't in its params.
@@ -1953,7 +2004,8 @@ function pourSaid( kind, params, footing, columns, config ) {
 	if ( params.levelBy === 'footing' ) level = `standing on ${ footing.label || 'its footing' } (dowelled into it)`;
 	else if ( params.levelBy === 'level' && kind !== SLAB ) level = `its bottom at ${ params.bottom } m`;
 	if ( kind === SLAB ) level = params.support === 'on-grade' ? 'on grade' : params.levelBy === 'level' && params.soffit !== null ? `its soffit at ${ params.soffit } m` : `its soffit ${ params.height } m over the ground`;
-	const contact = plan.contact > 0 ? `${ plan.contact.toFixed( 1 ) } m² (${ Math.round( plan.contact / FT2 ).toLocaleString( 'en-CA' ) } ft²) of form contact` : 'cast against the earth (no forms)';
+	const less = plan.against ? `, face${ plan.against.faces.length > 1 ? 's' : '' } ${ plan.against.faces.join( ', ' ) } cast against ${ againstName ?? 'existing work or the earth' } (${ plan.against.area.toFixed( 1 ) } m² less)` : '';
+	const contact = plan.contact > 0 ? `${ plan.contact.toFixed( 1 ) } m² (${ Math.round( plan.contact / FT2 ).toLocaleString( 'en-CA' ) } ft²) of form contact${ less }` : plan.against ? 'cast against on every face (no forms)' : 'cast against the earth (no forms)';
 	const bars = rebar.bars.length ? `Rebar: ${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ).toLocaleString( 'en-CA' ) } lb): ${ Object.entries( rebar.mass ).map( ( [ s, kg ] ) => `${ s } ${ kg.toFixed( 1 ) } kg` ).join( ', ' ) }; the bar list (marks, counts, lengths, shapes) is in the editor (the pour's Bar list).` : 'No bars: plain concrete.';
 	const flags = [ ...pourFlags( kind, params, shape, levels ), ...plan.flags, ...rebar.flags ];
 	const onLevel = kind === SLAB && params.support !== 'on-grade' ? ' (its shores from flat ground at its level; the editor takes them from the ground under each)' : '';

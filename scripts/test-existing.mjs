@@ -17,6 +17,8 @@ import * as E from '../src/existing-design.js';
 import * as T from '../src/datum.js';
 import * as S from '../src/site-section.js';
 import * as C from '../src/site-section-card.js';
+import * as A from '../src/against-design.js';
+import * as W from '../src/falsework-design.js';
 
 const near = ( a, b, tolerance ) => Math.abs( a - b ) <= tolerance;
 
@@ -164,5 +166,125 @@ test( 'a section through new, existing and demo concrete: cut where it crosses, 
 	assert.equal( plain.datum, null );
 	assert.ok( plain.labels.some( l => l.text === 'E1 (existing) · top -0.20' ) );
 	assert.match( C.sectionSvg( plain ).svg, /Levels: EL above the site point/ );
+
+} );
+
+// --- 4. faces cast against -------------------------------------------------------------------------
+
+// Members on a face: those whose plan point is outside it (not past its ends by much).
+const outsideOf = ( face, members ) => members.filter( m => {
+
+	const p = m.at ?? ( m.a && m.b ? [ ( m.a[ 0 ] + m.b[ 0 ] ) / 2, ( m.a[ 1 ] + m.b[ 1 ] ) / 2 ] : m.head ?? null );
+	if ( ! p ) return false;
+	const [ x, y ] = [ p[ 0 ] - face.a[ 0 ], p[ 1 ] - face.a[ 1 ] ];
+	const t = x * face.dir[ 0 ] + y * face.dir[ 1 ];
+	const d = x * face.out[ 0 ] + y * face.out[ 1 ];
+	return d > 0.005 && d < 1 && t > 0.05 && t < face.length - 0.05;
+
+} );
+
+test( 'against: faces numbered round the outline; typed and kept', () => {
+
+	assert.deepEqual( A.againstOf( [ 3, 1, 3, 0, 'x', 2.5 ] ), [ 1, 3 ] );
+	assert.equal( A.againstOf( 'all' ), 'all' );
+	assert.deepEqual( A.againstOf( '4, 2' ), [ 2, 4 ] );
+	assert.deepEqual( A.againstOf( null ), [] );
+	assert.equal( A.facesText( [ 1, 3 ] ), '1, 3' );
+	// A pad's faces: south, east, north, west.
+	const pad = D.normaliseFooting( { shape: 'pad', width: 2, length: 3 } );
+	const faces = A.pourFaces( D.FOOTING, pad );
+	assert.deepEqual( faces.map( f => [ f.n, f.out, f.length ] ), [ [ 1, [ 0, - 1 ], 2 ], [ 2, [ 1, 0 ], 3 ], [ 3, [ 0, 1 ], 2 ], [ 4, [ - 1, 0 ], 3 ] ] );
+	assert.equal( A.facesWords( D.FOOTING, pad ), '1 S 2.00 m · 2 E 3.00 m · 3 N 2.00 m · 4 W 3.00 m' );
+	assert.equal( A.facesWords( D.FOOTING, pad, 90 ), '1 W 2.00 m · 2 S 3.00 m · 3 E 2.00 m · 4 N 3.00 m' );
+	// A wall north along u = 0: its east face, its far end, its west face, its near end.
+	const wall = D.normaliseWall( { points: [ [ 0, - 5 ], [ 0, 5 ] ] } );
+	assert.deepEqual( A.pourFaces( D.WALL, wall ).map( f => [ f.n, f.out.map( Math.round ), Math.round( f.length * 100 ) / 100 ] ), [ [ 1, [ 1, 0 ], 10 ], [ 2, [ 0, 1 ], 0.2 ], [ 3, [ - 1, 0 ], 10 ], [ 4, [ 0, - 1 ], 0.2 ] ] );
+
+} );
+
+test( 'against: a pad on two faces loses their side boards, stakes and contact', () => {
+
+	const p = D.normaliseFooting( { shape: 'pad', width: 2, length: 2, depth: 0.5, against: [ 1, 2 ] } );
+	const shape = D.pourShape( D.FOOTING, p );
+	const before = F.footingForms( p, shape );
+	const plan = A.applyAgainst( before, D.FOOTING, p );
+	assert.ok( near( before.contact, 4, 1e-9 ) );
+	assert.ok( near( plan.contact, 2, 1e-9 ) );
+	assert.ok( near( plan.quantities.contact, 2, 1e-9 ) );
+	const faces = A.pourFaces( D.FOOTING, p );
+	for ( const face of faces.slice( 0, 2 ) ) assert.equal( outsideOf( face, plan.members ).length, 0, `face ${ face.n }` );
+	for ( const face of faces.slice( 2 ) ) assert.ok( outsideOf( face, plan.members ).length > 0, `face ${ face.n }` );
+	assert.ok( plan.quantities.stakes.count < before.quantities.stakes.count );
+	assert.equal( plan.quantities.stakes.count, plan.members.filter( m => m.type === 'stake' ).length );
+	assert.equal( plan.quantities.boards.count, plan.members.filter( m => m.type === 'board' ).length );
+	assert.match( plan.summary, /side boards on edge, 4\.0 m of side/ );
+	assert.match( plan.flags.find( f => f.id === 'against' ).text, /^Faces 1, 2 cast against existing work or the earth: no forms there, 2\.00 m² less form contact/ );
+	// None against: the plan as it was.
+	const none = D.normaliseFooting( { shape: 'pad' } );
+	const plain = F.footingForms( none, D.pourShape( D.FOOTING, none ) );
+	assert.equal( A.applyAgainst( plain, D.FOOTING, none ), plain );
+
+} );
+
+test( 'against: a wall cast against on one side is a single-sided form, flagged; ply sheets and studs less', () => {
+
+	const p = D.normaliseWall( { points: [ [ 0, - 5 ], [ 0, 5 ] ], against: [ 1 ] } );
+	const shape = D.pourShape( D.WALL, p );
+	const before = F.wallForms( p, shape );
+	const plan = A.applyAgainst( before, D.WALL, p );
+	assert.ok( near( before.contact, 48.96, 1e-6 ) );
+	assert.ok( near( plan.contact, 24.96, 1e-6 ) );
+	assert.equal( plan.members.filter( m => m.type === 'tie' ).length, 0 );
+	assert.equal( plan.quantities.ties.count, 0 );
+	assert.equal( plan.oneSided, true );
+	const flag = plan.flags.find( f => f.id === 'one-sided' );
+	assert.equal( flag.level, 'warn' );
+	assert.match( flag.text, /single-sided form.*single-sided bracing system.*professional engineer/ );
+	assert.ok( ! plan.flags.some( f => f.id === 'tie-load' ) );
+	// The east face's studs and ply gone, the west's kept.
+	assert.ok( plan.members.filter( m => m.type === 'stud' ).every( m => m.at[ 0 ] < 0 ) );
+	assert.ok( plan.members.filter( m => m.type === 'ply' && ! m.end ).every( m => m.a[ 0 ] < 0 ) );
+	assert.equal( plan.quantities.studs.count, plan.members.filter( m => m.type === 'stud' ).length );
+	assert.ok( plan.quantities.studs.count < before.quantities.studs.count );
+	assert.equal( plan.quantities.plySheets, Math.ceil( 24.96 / ( 1.2192 * 2.4384 ) ) );
+	assert.match( plan.summary, /single-sided: no ties, braced back/ );
+	// Its far end against too (a bulkhead less).
+	const end = A.applyAgainst( before, D.WALL, D.normaliseWall( { points: [ [ 0, - 5 ], [ 0, 5 ] ], against: [ 2 ] } ) );
+	assert.equal( end.quantities.bulkheads.count, 1 );
+	assert.ok( end.members.some( m => m.type === 'tie' ) );
+
+} );
+
+test( 'against: a column loses its clamps, a slab its edge forms there', () => {
+
+	const c = D.normaliseColumn( { against: [ 1 ] } );
+	const plan = A.applyAgainst( F.columnForms( c, D.pourShape( D.COLUMN, c ) ), D.COLUMN, c );
+	assert.ok( near( plan.contact, 0.4 * 3 * 3, 1e-9 ) );
+	assert.equal( plan.members.filter( m => m.type === 'clamp' ).length, 0 );
+	assert.equal( plan.quantities.clamps.count, 0 );
+	assert.equal( plan.flags.find( f => f.id === 'column-against' ).level, 'warn' );
+	assert.equal( plan.members.filter( m => m.type === 'ply' ).length, 3 );
+	const s = D.normaliseSlab( { points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ], [ 0, 10 ] ], against: [ 1 ] } );
+	const shape = D.pourShape( D.SLAB, s );
+	const before = W.slabFalsework( s, shape, D.pourLevels( D.SLAB, s, 0 ), () => 0 );
+	const after = A.applyAgainst( before, D.SLAB, s );
+	assert.ok( near( before.contact - after.contact, 10 * 0.2, 1e-9 ) );
+	assert.ok( after.members.filter( m => m.type === 'edge' ).every( m => ! ( Math.abs( m.a[ 1 ] ) < 1e-6 && Math.abs( m.b[ 1 ] ) < 1e-6 ) ) );
+	assert.ok( after.quantities.edges.brackets < before.quantities.edges.brackets );
+	assert.equal( after.members.filter( m => m.type === 'shore' ).length, before.members.filter( m => m.type === 'shore' ).length );
+
+} );
+
+test( 'against: the faces lying on an existing L-shaped foundation, within 25 mm', () => {
+
+	const L = [ [ 0, 0 ], [ 6, 0 ], [ 6, 2 ], [ 2, 2 ], [ 2, 5 ], [ 0, 5 ] ];
+	// A 2 m block in the L's notch: its south face on the L's foot, its west on its upright.
+	const block = D.normaliseFooting( { shape: 'pad', width: 2, length: 2, depth: 1 } );
+	const onSite = A.pourFaces( D.FOOTING, block ).map( f => ( { ...f, a: [ f.a[ 0 ] + 3, f.a[ 1 ] + 3 ], b: [ f.b[ 0 ] + 3, f.b[ 1 ] + 3 ] } ) );
+	assert.deepEqual( A.facesTouching( onSite, [ L ] ), [ 1, 4 ] );
+	// 20 mm off still touches; 40 mm doesn't.
+	const shifted = d => onSite.map( f => ( { ...f, a: [ f.a[ 0 ] + d, f.a[ 1 ] + d ], b: [ f.b[ 0 ] + d, f.b[ 1 ] + d ] } ) );
+	assert.deepEqual( A.facesTouching( shifted( 0.02 ), [ L ] ), [ 1, 4 ] );
+	assert.deepEqual( A.facesTouching( shifted( 0.04 ), [ L ] ), [] );
 
 } );
