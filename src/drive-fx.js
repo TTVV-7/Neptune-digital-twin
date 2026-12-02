@@ -29,6 +29,7 @@ import {
 import { createBoostStyle, createSupersonic, styleEmber, styleFlame, styleTint } from './drive-boosts.js';
 import { createBursts } from './drive-bursts.js';
 import { createCrashes } from './drive-crash.js';
+import { createGrains } from './drive-grains.js';
 
 // What driving shows besides the vehicle: the booster's flame and glow, tyre smoke while drifting
 // and the sparks that say how big the drift boost will be; and with stunts, sparks, bits and a
@@ -176,6 +177,11 @@ const BURNOUT_STEP = 0.045;
 // Fewer on a phone (effects' detail) and half as many for those asking for less motion (calm).
 const DUST_STEP = 0.07;
 const DUST_FULL = 20;
+// And with them, grains (drive-grains.js) flung up and back off each rear tyre in arcs at the world's
+// gravity, GRAINS of them a tyre each dust step (fewer on a phone, half for less motion; at least
+// one). Where there's no air (the Moon, Vesta, Ceres) they're all of it: nothing floats.
+const GRAINS = 7;
+const GRAIN_POOL = 480;
 // On its wheels, within FLOOR.reach m of it (a kart's; times the vehicle's scale), the batches of
 // quads (a style's, the bursts' and the sonic boom's) fade out over the last FLOOR.soft m down to
 // the ground under it, rather than being cut off along a hard line where a flash or a ring at a
@@ -447,6 +453,9 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 	let framed = false;
 
 	const smoke = pool( SMOKE_POOL, () => new SpriteMaterial( { map: soft, color: 0xdedede, transparent: true, depthWrite: false } ) );
+	// The tyres' dust grains, made only on a world of loose dust (another world's colour; the Earth's
+	// dust is the landing's, drive-crash.js, not the tyres').
+	let grains = null;
 	const sparks = pool( SPARK_POOL, () => new SpriteMaterial( { map: glow, color: 0xffffff, transparent: true, blending: AdditiveBlending, depthWrite: false } ) );
 	// What crashing looks like (drive-crash.js): its sparks, rings and dust (another world's colour).
 	const crashes = createCrashes( root, effects, { dust: tyres } );
@@ -1036,11 +1045,32 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 				while ( dustDue <= 0 ) {
 
 					dustDue += DUST_STEP;
+					grains ??= createGrains( root, { size: GRAIN_POOL, colour: tyres ?? DUST, map: soft } );
+					const g = GRAVITY * frame.gravity;
+					const many = Math.max( 1, Math.round( GRAINS * ( effects.detail ?? 1 ) * ( effects.calm ? 0.5 : 1 ) ) );
+					const fling = 0.5 + 0.5 * Math.min( 1, speed / DUST_FULL );
 					for ( const wheel of wheels ) {
 
 						pivot.localToWorld( _p.copy( wheel ) ).y += 0.1;
-						_v.set( ( Math.random() - 0.5 ) * 0.6, 0.2 + Math.random() * 0.3 + dusty * 0.5, ( Math.random() - 0.5 ) * 0.6 ).addScaledVector( frame.back, 0.6 ).addScaledVector( velocity, 0.3 );
-						emit( smoke, _p, _v, SMOKE_LIFE * ( 0.6 + 0.4 * dusty ), 0.25 + 0.35 * dusty, 1.2 + dusty, tyres ?? DUST );
+						// A haze only where there's air to hold it (Mars's).
+						if ( frame.air ) {
+
+							_v.set( ( Math.random() - 0.5 ) * 0.6, 0.2 + Math.random() * 0.3 + dusty * 0.5, ( Math.random() - 0.5 ) * 0.6 ).addScaledVector( frame.back, 0.6 ).addScaledVector( velocity, 0.3 );
+							emit( smoke, _p, _v, SMOKE_LIFE * ( 0.6 + 0.4 * dusty ), 0.25 + 0.35 * dusty, 1.2 + dusty, tyres ?? DUST );
+
+						}
+
+						for ( let i = 0; i < many; i ++ ) {
+
+							// Up, back off the tyre and out to the sides a little, carried on with some of the car's own
+							// speed: a fan behind each wheel, higher and wider sliding.
+							_v.copy( frame.up ).multiplyScalar( ( 0.8 + 1.6 * Math.random() + 1.2 * dusty ) * fling )
+								.addScaledVector( frame.back, ( 0.6 + 1.4 * Math.random() ) * fling )
+								.addScaledVector( frame.right, ( Math.random() - 0.5 ) * ( 1.2 + dusty ) )
+								.addScaledVector( velocity, 0.45 );
+							grains.throw( _p, _v, g );
+
+						}
 
 					}
 
@@ -1099,6 +1129,7 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 
 			age( smoke, dt, 0.7 );
 			age( sparks, dt, 1 );
+			grains?.update( dt );
 			// The ground under its wheels, the last time it was on them, for bits and sparks to bounce on.
 			if ( grounded ) groundY = frame.ground.y;
 			// A hard hit's hitch: the crash's own sparks and bits held nearly still for a moment.
@@ -1168,6 +1199,13 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 		get tint() {
 
 			return hued ? null : tint;
+
+		},
+
+		// How many dust grains off the tyres are flying now (drive-grains.js).
+		get grains() {
+
+			return grains?.count ?? 0;
 
 		},
 
@@ -1315,6 +1353,7 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 
 			}
 
+			grains?.transform( matrix );
 			ribbon?.transform( matrix );
 			surface?.transform( matrix, _turn );
 			for ( const point of [ frame.nozzle, frame.lastNozzle, frame.middle, frame.ground ] ) point.applyMatrix4( matrix );
