@@ -59,7 +59,9 @@ each line is. Labels that would land on a dimension's figures are moved a line u
   secant and contiguous pile walls (concrete, with their capping beam), soldier piles (the piles
   seen past the timber lagging the cut goes through, lagging down to the floor), and trench boxes,
   slide rail and hydraulic shores' panels.
-- **Support levels**: walers cut through at each level (L1, L2...), struts cut through as squares
+- **Support levels**: walers cut through at each level (L1, L2...), as deep off the wall as the
+  plan's walers (a W360's 0.36 m, or a W610's 0.61 m where supports are 6 m apart; the quantities'
+  *Walers* row names the size), struts cut through as squares
   where they cross the cut, or drawn along it where they run with it (the one in the cut solid,
   those beyond it dashed), king posts, rakers down to their kicker blocks, and tiebacks (the free
   length thin, the bond thick), with the active wedge they reach past. A wall on the far side of

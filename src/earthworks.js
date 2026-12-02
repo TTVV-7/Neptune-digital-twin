@@ -1379,8 +1379,9 @@ const PIT_FIELDS = [
 	// Blank for the suggested levels, which show greyed in the box.
 	{ key: 'levels', label: 'levels (m down)', type: 'text', placeholder: params => designOf( params ).plan.levels.map( z => String( z ) ).join( ', ' ), when: params => anyWall( params ) && ! [ 'none', 'classic' ].includes( designOf( params ).plan.type ) },
 	// The sides (edges) with no room behind them for tiebacks, a neighbour's foundations or a street's
-	// services there: struts across or rakers instead. Shown while some wall is, or would be, tied back.
-	{ key: 'noTiebacks', label: params => `no room for tiebacks (${ params.points ? 'edges' : 'sides' })`, type: 'text', placeholder: 'e.g. 2, 4 or all', when: params => anyWall( params ) && couldTieBack( params ) },
+	// services there: struts across or rakers instead, as one step to undo. Shown while some wall is,
+	// or would be, tied back.
+	{ key: 'noTiebacks', label: params => `no room for tiebacks (${ params.points ? 'edges' : 'sides' })`, type: 'text', placeholder: 'e.g. 2, 4 or all', undoable: true, when: params => anyWall( params ) && couldTieBack( params ) },
 	// How many levels (the count is used when no levels are typed) and how far apart the supports
 	// stand along each wall: 0 for what's suggested, which the label says.
 	{ key: 'levelCount', label: params => params.levelCount > 0 ? 'number of levels (0 = auto)' : `number of levels (0 = ${ designOf( params ).plan.levels.length })`, min: 0, max: 12, step: 1, when: params => anyWall( params ) && ! params.levels && ! [ 'none', 'classic' ].includes( designOf( params ).plan.type ) },

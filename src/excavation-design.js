@@ -3369,7 +3369,7 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 	for ( const [ n, { behind, rows } ] of Object.entries( plan.anchors ) ) {
 
 		if ( ! rows.length ) continue;
-		add( `tieback-reach-${ n }`, 'note', `${ Which( [ { n: geom.edges ? `E${ n }` : n } ] ) }: tiebacks reach about ${ Math.round( behind ) } m behind the wall. Under a neighbour's property, a street or utilities they need the owner's permission first (an encroachment agreement or easement; many cities also want them de-tensioned or cut at the end), and every utility located. No room? List the side under 'no room for tiebacks': it's struts or rakers then.`, 'tool default (common practice: an anchor easement); WorkSafeBC 20.79 (underground utility services)' );
+		add( `tieback-reach-${ n }`, 'note', `${ Which( [ { n: geom.edges ? `E${ n }` : n } ] ) }: tiebacks reach about ${ Math.round( behind ) } m behind the wall. Under a neighbour's property, a street or utilities they need the owner's permission first (an encroachment agreement or easement; many cities also want them de-tensioned or cut at the end), and every utility located. No room? List the ${ geom.edges ? 'edge' : 'side' } under 'no room for tiebacks': it's struts or rakers then.`, 'tool default (common practice: an anchor easement); WorkSafeBC 20.79 (underground utility services)' );
 
 	}
 
