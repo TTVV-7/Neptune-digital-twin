@@ -31,8 +31,10 @@ person.
    walls (the excavation's fields are in [earthworks.md](earthworks.md)). Shored sides are cut
    vertical and the pit is redug; set them back to sloped and the slopes come back.
 3. For walls, set the **support levels** (suggested from the depth, or none, struts, rakers or
-   tiebacks), and if you like the **levels** themselves (metres down, e.g. *1.5, 4.5*), the
-   **embedment**, the raker or anchor angle and the bond length. Empty or 0 means suggested.
+   tiebacks), and if you like the **levels** themselves (metres down, e.g. *2, 5.5*), the
+   **embedment**, the raker or anchor angle and the bond length. Empty or 0 means suggested. Where
+   tiebacks can't go (a neighbour's basement, a street's services), list those sides under **no
+   room for tiebacks**: they strut across or take rakers instead.
 4. Move the **dig stage** slider to see the works part way: walls in, dug to the first level, level
    1 in, and so on down to the floor.
 5. **Section across** or **Section along** cuts through the pit: the walls down to their toe, the
@@ -116,7 +118,9 @@ water. For deep pits, soft ground and anywhere near the water, as on the berths 
 
 - Drawn: Z-profile sheets about 0.6 m wide and 0.38 m deep, centred on the side's line, standing
   1 m out of the ground, down to their embedment below the floor.
-- With support levels (below): a steel waler (a W360 on its side) along the inside at each level.
+- With support levels (below): a steel waler along the inside at each level: a W360 on its side
+  where the supports are 4.5 m apart or closer (tiebacks), a W610 where they're further (struts and
+  rakers, 6 m apart).
 - Pits saved before support levels could be chosen (and *one waler 0.7 m down, as first drawn*):
   sheets all round with a waler 0.7 m down; deeper than 4 m, struts across the short way (up to 12 m
   across) every 4.5 m or less, and braces across the corners of pits 6 m and wider. Wider than 12 m
@@ -127,8 +131,8 @@ water. For deep pits, soft ground and anywhere near the water, as on the berths 
 Readout, e.g. a 12 x 12 m pit 5 m deep saved before: *80 sheets, 48 m of wall, 9.0 m long each
 (Z-profile, 0.6 m wide); waler round the inside, 2 struts across, 4 corner braces*, 240 m², about
 55 t of steel. A 12 x 20 m floor 8 m deep, sheets on sides 1 and 3 and the others sloped for soil C:
-*120 sheets (Z-profile, 0.6 m wide) on sides 1 and 3, 13.0 m long each; walers at 3 levels with 9
-struts across and 3 king posts*, 384 m².
+*120 sheets (Z-profile, 0.6 m wide) on sides 1 and 3, 13.0 m long each; walers at 2 levels with 44
+tiebacks*, 384 m² (the two walls are 20 m apart: too wide to strut, so they're tied back).
 
 ### Soldier piles + lagging
 
@@ -157,7 +161,7 @@ to structures that can't take the vibration of driving.
   the toe, the checks say to check the drilling tolerance or use bigger piles.
 
 Readout, e.g. a 24 x 40 m floor 10 m deep with tiebacks: *182 secant piles (0.88 m, 150 mm overlap)
-on all four sides, 15.5 m long each, under a capping beam; walers at 3 levels with 162 tiebacks*.
+on all four sides, 15.5 m long each, under a capping beam; walers at 2 levels with 108 tiebacks*.
 
 ### Contiguous pile wall
 
@@ -199,10 +203,11 @@ are tool defaults, from suppliers' details and common practice, not a design:
 | Trench boxes | between edges facing within 10°, no more than 4.5 m between panels (spreaders), at least 2.4 m (8 ft) of overlap; an edge with none facing it is left unshored and flagged; corners, ends and bare stretches flagged | box-run.js; WorkSafeBC 20.81(2) |
 | Sharpest corner | 45° inside: no corner pile, corner post or waler mitre sharper; flagged | |
 | Shortest wall | two sheets (1.2 m) or a soldier pile bay (0.6 m): flagged | |
-| Struts | between walls facing within 10°, overlapping 2 m or more, under 20 m apart; a pair crossing struts already placed is left out | NAVFAC DM 7.02 Table 5 (20 m) |
+| Struts | between walls facing within 10°, overlapping 2 m or more, no more than 12 m apart between the walers when suggested (20 m when struts are asked for); a pair crossing struts already placed is left out | the owner (12 m); NAVFAC DM 7.02 Table 5 (20 m) |
+| Tiebacks | suggested on every wall when no edges face each other within 12 m, and on the walls the struts leave; no corner braces | the owner |
 | Corner braces | across corners under 150°, in pits at least 6 m across, legs a quarter of the shorter edge, 3.5 m at most | as a rectangle's |
 | Rakers | on walls with no strut, clear of the corner braces and of the next wall's kicker blocks at the corner; where there's no room, or kicker blocks meet or land on a king post, flagged | |
-| An inside corner | braced (over 4 m deep, or levels chosen): no members drawn, flagged for an engineer's bracing design | walers round an inside corner push it off the wall |
+| An inside corner | tied back (suggested): each wall's tiebacks as a straight wall's, less those that would come within 1.5 m of one off the other wall behind the corner, on plan; the corner is noted ("stagger their levels or splay them, the engineer's call"). Struts or rakers asked for round an inside corner: no members drawn, flagged for an engineer's bracing design | walers and struts round an inside corner push it off the wall; tiebacks hold each wall on its own |
 
 - **Walers** follow each wall, mitred at a corner with another wall (each flange cut to its own
   line, so they meet on the corner's bisector) and cut square where a slope comes down beside them;
@@ -501,32 +506,80 @@ design ([P20] 20.78), and a manhole box also only as deep as its maker tabulates
 
 ## Support levels
 
-Walls deeper than about 4 m are held up at levels down the wall. **Suggested** picks none (a
-cantilever) up to 4 m deep; deeper, struts when there's a pair of opposite walls no more than about
-20 m apart, else rakers. Any can be chosen.
+Walls deeper than about 4 m are held up at levels down the wall. **Suggested** support is what a
+shoring contractor would price first, not a thicket:
+
+| Pit | Suggested |
+| --- | --- |
+| Up to 4 m deep | none: a cantilever |
+| Deeper, with a pair of opposite walls no more than **12 m** apart between their walers | walers and struts across that pair, at fewer levels, 6 m apart, on W610 walers; corner braces; no king posts (they come only past 15 m) |
+| Deeper and wider than that | **tiebacks** on every wall: nothing inside the pit, no struts, king posts or corner braces |
+| A wall with no wall opposite | tiebacks (rakers if struts are asked for) |
+| A side listed under *no room for tiebacks* | struts across if it's one of a pair 12 m apart or less (and its partner's strutted too), else rakers; where rakers don't fit, an engineer's design, as now |
+
+The owner's pit, 20 x 30 m on plan, 8.5 m deep, sheet piles all round: **tiebacks at 2 and 5.25 m
+on all four walls, about 2.4 m apart, nothing inside the pit**; the top row's bond is about 5.3 m
+down (GEC 4 asks for 4.5 m) and the tendons reach about 13 m behind each wall.
+
+Two choices made here that are easy to change if practice on your jobs differs:
+
+1. **Narrow and deep pits still get struts.** A 10 m wide, 9 m deep pit gets two levels of struts
+   across, not tiebacks: no anchors under the neighbours, and cheap. `STRUT_PIT_SPAN` (12 m) in
+   `excavation-design.js` is the one number to change for tiebacks there too.
+2. **The new spacing applies to explicit choices too** (where the levels and spacing aren't typed):
+   choosing *walers + struts* by hand gives the same two rows, not the old 3 m ones.
+
+Any can be chosen in the P panel's *support levels*.
 
 | Support levels | Drawn | Notes |
 | --- | --- | --- |
 | None (cantilever) | the walls only | flagged past 4 m, stopped past 5.5 m (USACE, Caltrans) |
-| Walers and struts | walers along every wall at each level; pipe struts square across between the pair of walls, at most 4.5 m apart; braces across the corners of pits 6 m and wider; king posts under struts longer than 12 m | struts past about 20 m flagged: rakers or tiebacks (NAVFAC DM 7.02). A wall with no wall opposite takes rakers. Walls too close for two walers and 0.3 m between them (a sheet-piled pit about 1 m wide) get no walers: the struts bear on their faces, with a warning that a trench system may suit better |
-| Rakers to kicker blocks | inclined struts from each waler down at the raker angle (45° by default) to a concrete kicker block (1.2 x 1 x 0.6 m) half cast into the floor | flagged when rakers and kickers take more than half the floor; the berm left for them flagged when steeper than the soil's slope |
-| Tiebacks | anchor heads on the walers; the strand out through the wall and down at the anchor angle (20° by default), its unbonded length past the active wedge (which rises from the foot of the wall's face, 0.36 m behind the heads) and max( 1.5 m, 0.2 H ) more, at least 4.5 m, then the grouted bond length (9 m by default) | the no-dig zone behind the wall is in the readout; flagged when the bond's centre is under less than 4.5 m of soil (FHWA GEC 4) |
+| Walers and struts | walers along every wall at each level; pipe struts square across between the pair of walls, at most 6 m apart (W610 walers); braces across the corners of pits 6 m and wider; king posts under struts longer than 15 m | struts past about 20 m flagged: rakers or tiebacks (NAVFAC DM 7.02). A wall with no wall opposite takes rakers. Walls too close for two walers and 0.3 m between them get no walers: the struts bear on their faces, with a warning that a trench system may suit better |
+| Rakers to kicker blocks | inclined struts from each waler down at the raker angle (45° by default) to a concrete kicker block (1.2 x 1 x 0.6 m) half cast into the floor, 6 m apart (W610 walers) | flagged when rakers and kickers take more than half the floor; the berm left for them flagged when steeper than the soil's slope |
+| Tiebacks | anchor heads on the walers (W360, 2.4 m apart); the strand out through the wall and down at the anchor angle (20° by default), its unbonded length past the active wedge (which rises from the foot of the wall's face, the waler's depth behind the heads) and max( 1.5 m, 0.2 H ) more, at least 4.5 m, then the grouted bond length (9 m by default) | the no-dig zone behind the wall is in the readout; flagged when the bond's centre is under less than 4.5 m of soil (FHWA GEC 4); every tied-back side has the reach note below |
 | One waler 0.7 m down | as pits saved before had it | |
 
-- **Levels**: suggested with the first a quarter of the depth down, 1.5 m at most, then the rest of
-  the depth split evenly so no gap, nor the last level to the floor, is over 3 m (a rule of thumb
-  from CN's shoring criteria; the owner's "about every 3 m"): 6 m deep gives 1.5 and 3.75 m, 8 m
-  1.5, 3.65 and 5.85 m, 12 m 1.5, 4.15, 6.75 and 9.4 m. Left blank, the levels box shows the
-  suggested ones greyed. Typed levels are flagged if they don't keep to those limits, and come back
-  the same each time they're read (to 5 cm, at least 0.3 m apart).
-- **How many supports**, for a big, deep pit that would otherwise be a thicket of rakers: *number
-  of levels* (0 for the suggested ones; otherwise the first level as above and the rest of the depth
-  split evenly into that many, at least 0.5 m apart; levels typed in the box win) and *support
-  spacing* along each wall (0 for 4.5 m between struts and between rakers, 2.4 m between tiebacks;
-  otherwise 1.2 to 20 m, for all three). Fewer levels bring the notes on gaps over 3 m and the last
-  level's height over the floor; a spacing over the usual one notes that the walers span that far
-  between supports, so they're bigger. Both are saved only when set, so pits saved before load the
-  same.
+- **Levels**: suggested with the first a quarter of the depth down, **2 m** at most, then the rest
+  of the depth split evenly into as few gaps as keep each, and the last level to the floor, at most
+  **4.5 m** (tool default: the owner's practice, who found three rows in an 8 to 9 m pit "vast
+  overkill"). Left blank, the levels box shows the suggested ones greyed. Typed levels are flagged
+  if they don't keep to those limits, and come back the same each time they're read (to 5 cm, at
+  least 0.3 m apart). By a railway, CN's shoring criteria still ask for the first within 1.5 m and
+  no more than 3 m between levels or above the floor (items 11 to 13): the notes say so, and typed
+  levels set them. Trenches and manholes keep 1.5 m and 3 m.
+
+| Depth (m) | Before | Suggested now |
+| --- | --- | --- |
+| 4.5 | 1.15, 2.8 | 1.15 |
+| 6 | 1.5, 3.75 | 1.5 |
+| 7 | 1.5, 4.25 | 1.75, 4.4 |
+| 8 | 1.5, 3.65, 5.85 | 2, 5 |
+| 8.5 | 1.5, 3.85, 6.15 | 2, 5.25 |
+| 9 | 1.5, 4.0, 6.5 | 2, 5.5 |
+| 10 | 1.5, 4.35, 7.15 | 2, 6 |
+| 12 | 1.5, 4.15, 6.75, 9.4 | 2, 5.35, 8.65 |
+| 15 | 1.5, 4.2, 6.9, 9.6, 12.3 | 2, 6.35, 10.65 |
+
+- **How many supports**: *number of levels* (0 for the suggested ones; otherwise the first level as
+  above and the rest of the depth split evenly into that many, at least 0.5 m apart; levels typed in
+  the box win) and *support spacing* along each wall (0 for **6 m** between struts and between
+  rakers, 2.4 m between tiebacks; otherwise 1.2 to 20 m, for all three). The walers are sized by
+  that spacing: a **W360** for supports 4.5 m apart or closer, a **W610** past that (tool default: a
+  waler is sized by the span it carries between supports); the section's *Walers* row says which.
+  Fewer levels bring the notes on gaps over 4.5 m and the last level's height over the floor; a
+  spacing over the usual one notes that the walers span that far. Both are saved only when set, so
+  pits saved before load the same.
+- **No room for tiebacks** (the P panel's *no room for tiebacks (sides)*, shown while some wall is
+  or would be tied back): the side numbers (a shaped pit's edge numbers), e.g. *2, 4*, or *all*.
+  Those sides strut across if they're one of a pair 12 m apart or less, else take rakers; the
+  summary and the support levels say so (*rakers on sides 2 and 4 (no room for tiebacks)*). *all* on
+  a wide pit gives rakers all round, as wide pits had before. Saved only when set.
+- **How far tiebacks reach**: a note on every tied-back side, e.g. *Sides 1, 2, 3 and 4: tiebacks
+  reach about 13 m behind the wall. Under a neighbour's property, a street or utilities they need
+  the owner's permission first (an encroachment agreement or easement; many cities also want them
+  de-tensioned or cut at the end), and every utility located.* (common practice: an anchor easement;
+  WorkSafeBC 20.79, underground utility services). No room? List the side under *no room for
+  tiebacks*.
 - **Embedment** below the floor: suggested, as a rule of thumb, as 1.5 times the depth for a
   cantilever in loose fill, half the depth when braced or anchored, at least 1.5 m; while it's 0 its
   label says what that comes to, e.g. *embedment (0 = 4 m)*. The walls, and king posts 3 m below
@@ -570,7 +623,7 @@ so a stage just draws less of each mesh.
 | checks | The WorkSafeBC and practice checks for the pit, the gravest first, each with its source: groundwater, steeper than the soil allows, benches, pervious walls below water, cantilevers, levels, strut spans, anchor cover, rakers' floor, hydraulic shores in soft or wet ground, ladders in a trench. What the shoring notes already say isn't said again |
 
 The shoring lines are left out for an unsupported pit. The weight for walls adds the walers,
-struts, king posts, rakers and tiebacks (W360 walers 100 kg/m, strut pipe 97 to 200 kg/m by span),
+struts, king posts, rakers and tiebacks (W360 walers 100 kg/m, W610 125 kg/m, strut pipe 97 to 200 kg/m by span),
 and the concrete of pile walls, capping beams, kicker blocks and bond lengths, in m³.
 
 ## WorkSafeBC
