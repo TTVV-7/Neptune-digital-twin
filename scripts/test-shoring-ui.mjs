@@ -656,7 +656,14 @@ test( 'Shoring library pieces: listed with thumbnails, placed, turned, saved and
 	assert.match( dims[ 'trench-box-8x24' ], /^7\.3 × / );
 	assert.match( dims[ 'trench-box-8x16' ], /^4\.9 × / );
 	assert.match( dims[ 'sheet-pile-bundle' ], /^12 × 1\.[3-6] × 0\.[5-7] m$/ );
-	await page.waitForFunction( () => [ ...document.querySelectorAll( '#library .card[data-item^="trench-box"] img' ) ].every( img => img.src.startsWith( 'data:image/png' ) ) );
+	// Thumbnails draw as their cards come into view: the trench boxes, scrolled to.
+	for ( const card of await page.locator( '#library .card[data-item^="trench-box"]' ).all() ) {
+
+		await card.scrollIntoViewIfNeeded();
+		await card.locator( 'img[src^="data:image/png"]' ).waitFor( { state: 'attached', timeout: 60000 } );
+
+	}
+
 	console.log( listed.map( c => `${ c.name }: ${ c.dims }` ).join( '\n' ) );
 
 	// One placed with the mouse and turned with R, the way a person would. The P panel is still open

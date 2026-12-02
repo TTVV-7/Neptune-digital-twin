@@ -358,7 +358,7 @@ test( 'P panel: what\'s in, the support levels and the checks, each said once', 
 	assert.match( notes.shoring, /^18\d secant piles \(0\.88 m, 150 mm overlap\) on all four sides, 15\.5 m long each, under a capping beam; walers at 2 levels with 108 tiebacks$/ );
 	assert.match( notes[ 'support levels' ], /^Tiebacks: 2 levels, 2 and 6 m down .*; 108 tiebacks at 20° below level, unbonded 4\.5 to 6\.2 m, bonded 9\.0 m; no-dig zone 14\.0 m behind all four sides; embedment 5\.0 m below the floor .*; secant piles 15\.5 m long\.$/ );
 	// How far they reach, said once for the four sides.
-	assert.match( notes.checks, /All four sides: tiebacks reach about 14 m behind the wall\. Under a neighbour's property, a street or utilities they need the owner's permission first/ );
+	assert.match( notes.checks, /All four sides: tiebacks reach about 14 m behind the walls?\. Under a neighbour's property, a street or utilities they need the owner's permission first/ );
 	assert.match( notes[ 'shoring notes' ], /^A professional engineer designs the walls and their support/ );
 	assert.match( notes.checks, /Floor 8 m below the groundwater/ );
 	assert.match( notes.checks, /Secant piles this long may drift apart at the toe/ );
@@ -420,7 +420,7 @@ test( 'the owner\'s pit: tiebacks, nothing inside, and the encroachment note', a
 	let notes = await panelNotes();
 	assert.match( notes[ 'support levels' ], /^Tiebacks, suggested for 8\.5 m deep: 2 levels, 2 and 5\.25 m down \(a rule of thumb: the first within 2 m of the top, then no more than 4\.5 m apart or above the floor/ );
 	assert.match( notes.shoring, /; walers at 2 levels with 80 tiebacks$/ );
-	assert.match( notes.checks, /All four sides: tiebacks reach about 13 m behind the wall\. Under a neighbour's property, a street or utilities they need the owner's permission first \(an encroachment agreement or easement; many cities also want them de-tensioned or cut at the end\), and every utility located/ );
+	assert.match( notes.checks, /All four sides: tiebacks reach about 13 m behind the walls?\. Under a neighbour's property, a street or utilities they need the owner's permission first \(an encroachment agreement or easement; many cities also want them de-tensioned or cut at the end\), and every utility located/ );
 	// Nothing inside the pit: no struts, corner braces, king posts, rakers or kicker blocks; the
 	// strut paint is the tiebacks' heads alone.
 	const members = await page.evaluate( async i => {

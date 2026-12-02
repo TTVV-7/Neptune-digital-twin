@@ -3399,9 +3399,18 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 
 	}
 
+	// 'All four sides', 'Sides 1 and 3', 'Edges E1, E2 and E3'.
+	const reachWhich = list => {
+
+		if ( ! geom.edges && list.length === 4 ) return 'All four sides';
+		if ( list.length === 1 ) return Which( list );
+		const ns = list.map( s => s.n );
+		return `${ geom.edges ? 'Edges' : 'Sides' } ${ ns.slice( 0, - 1 ).join( ', ' ) } and ${ ns.at( - 1 ) }`;
+
+	};
 	for ( const [ behind, list ] of reaching ) {
 
-		add( `tieback-reach-${ list[ 0 ].id }`, 'note', `${ Which( list ) }: tiebacks reach about ${ behind } m behind the wall${ list.length > 1 ? 's' : '' }. Under a neighbour's property, a street or utilities they need the owner's permission first (an encroachment agreement or easement; many cities also want them de-tensioned or cut at the end), and every utility located. No room? List ${ list.length > 1 ? 'any' : 'the' } ${ geom.edges ? 'edge' : 'side' } under 'no room for tiebacks': it's struts or rakers then.`, 'tool default (common practice: an anchor easement); WorkSafeBC 20.79 (underground utility services)' );
+		add( `tieback-reach-${ list[ 0 ].id }`, 'note', `${ reachWhich( list ) }: tiebacks reach about ${ behind } m behind the wall${ list.length > 1 ? 's' : '' }. Under a neighbour's property, a street or utilities they need the owner's permission first (an encroachment agreement or easement; many cities also want them de-tensioned or cut at the end), and every utility located. No room? List ${ list.length > 1 ? 'any' : 'the' } ${ geom.edges ? 'edge' : 'side' } under 'no room for tiebacks': it's struts or rakers then.`, 'tool default (common practice: an anchor easement); WorkSafeBC 20.79 (underground utility services)' );
 
 	}
 

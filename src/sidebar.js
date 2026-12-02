@@ -2607,19 +2607,31 @@ function measure( object ) {
 }
 
 // Small renders of the built-in pieces for their cards, drawn once when the sidebar first opens.
+// Procedural cards' pictures, drawn here rather than shipped. The cards scrolled into view first, a
+// few a frame within a time budget, then the rest when idle, so opening the library never stalls on building every model at
+// once (it took seconds with hundreds of them). One renderer, let go once every picture is drawn.
 function renderThumbnails( cards ) {
 
 	const size = 128;
-	const renderer = new WebGLRenderer( { antialias: true, alpha: true, preserveDrawingBuffer: true } );
-	renderer.setSize( size, size );
-	const scene = new Scene();
-	scene.add( new HemisphereLight( 0xffffff, 0x667066, 2 ) );
-	const sun = new DirectionalLight( 0xffffff, 2 );
-	sun.position.set( - 3, 5, - 4 );
-	scene.add( sun );
-	const camera = new PerspectiveCamera( 30, 1, 0.01, 1000 );
+	const BUDGET = 8; // ms of drawing a frame
+	let renderer = null, scene, camera;
+	const queue = new Set();
+	const left = new Set( cards );
 
-	for ( const { item, thumb } of cards ) {
+	function setUp() {
+
+		renderer = new WebGLRenderer( { antialias: true, alpha: true, preserveDrawingBuffer: true } );
+		renderer.setSize( size, size );
+		scene = new Scene();
+		scene.add( new HemisphereLight( 0xffffff, 0x667066, 2 ) );
+		const sun = new DirectionalLight( 0xffffff, 2 );
+		sun.position.set( - 3, 5, - 4 );
+		scene.add( sun );
+		camera = new PerspectiveCamera( 30, 1, 0.01, 1000 );
+
+	}
+
+	function draw( { item, thumb } ) {
 
 		const object = buildProcedural( item.id );
 		scene.add( object );
@@ -2638,7 +2650,62 @@ function renderThumbnails( cards ) {
 
 	}
 
-	renderer.dispose();
-	renderer.forceContextLoss();
+	// Those in view first, a frame at a time; then the rest when the page is idle, so they're there
+	// by the time they're scrolled to.
+	const idle = window.requestIdleCallback ?? ( callback => setTimeout( () => callback( { timeRemaining: () => BUDGET } ), 50 ) );
+	let scheduled = false;
+	function schedule() {
+
+		if ( scheduled || ! left.size ) return;
+		scheduled = true;
+		if ( queue.size ) requestAnimationFrame( () => work( BUDGET ) );
+		else idle( deadline => work( Math.min( BUDGET, deadline.timeRemaining() ) ), { timeout: 1000 } );
+
+	}
+
+	function work( budget ) {
+
+		scheduled = false;
+		if ( ! renderer ) setUp();
+		const start = performance.now();
+		for ( const card of queue.size ? queue : left ) {
+
+			queue.delete( card );
+			left.delete( card );
+			draw( card );
+			if ( performance.now() - start > budget ) break;
+
+		}
+
+		if ( ! left.size ) {
+
+			observer.disconnect();
+			renderer.dispose();
+			renderer.forceContextLoss();
+			renderer = null;
+			return;
+
+		}
+
+		schedule();
+
+	}
+
+	const byThumb = new Map( cards.map( c => [ c.thumb, c ] ) );
+	const observer = new IntersectionObserver( entries => {
+
+		for ( const entry of entries ) {
+
+			const card = byThumb.get( entry.target );
+			if ( ! card || ! left.has( card ) ) continue;
+			if ( entry.isIntersecting ) queue.add( card );
+			else queue.delete( card );
+
+		}
+
+		schedule();
+
+	}, { rootMargin: '300px 0px' } );
+	for ( const { thumb } of cards ) observer.observe( thumb );
 
 }

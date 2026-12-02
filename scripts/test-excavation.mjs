@@ -738,12 +738,12 @@ test( 'no room for tiebacks: struts across if narrow, else rakers; and the reach
 	assert.equal( notes.length, 1 );
 	assert.equal( notes[ 0 ].id, 'tieback-reach-1' );
 	assert.equal( notes[ 0 ].level, 'note' );
-	assert.ok( notes[ 0 ].text.startsWith( `Sides 1, 2, 3, 4: tiebacks reach about ${ Math.round( owner.plan.anchors[ 1 ].behind ) } m behind the walls.` ), notes[ 0 ].text );
+	assert.ok( notes[ 0 ].text.startsWith( `All four sides: tiebacks reach about ${ Math.round( owner.plan.anchors[ 1 ].behind ) } m behind the walls.` ), notes[ 0 ].text );
 	for ( const n of [ 1, 2, 3, 4 ] ) assert.equal( owner.plan.anchors[ n ].behind, owner.plan.anchors[ n ].reach );
 	assert.ok( Math.abs( owner.plan.anchors[ 1 ].behind - 12.8 ) < 0.1, `${ owner.plan.anchors[ 1 ].behind }` );
 	const wideNotes = wide.flags.filter( f => f.id.startsWith( 'tieback-reach' ) );
 	assert.deepEqual( wideNotes.map( f => f.id ), [ 'tieback-reach-1' ] );
-	assert.ok( wideNotes[ 0 ].text.startsWith( 'Sides 1, 3: tiebacks reach' ), wideNotes[ 0 ].text );
+	assert.ok( wideNotes[ 0 ].text.startsWith( 'Sides 1 and 3: tiebacks reach' ), wideNotes[ 0 ].text );
 	// Reaching different distances (one side's tiebacks set lower by its levels? no: a shallower
 	// side can't be had in a rectangle), so a shaped pit's edges, grouped by the metre.
 	const ell = X.planExcavation( { points: [ [ - 15, - 10 ], [ 15, - 10 ], [ 15, 0 ], [ 0, 0 ], [ 0, 10 ], [ - 15, 10 ] ], depth: 8.5, support: 'sheet-piles', bracing: 'auto', outline: 'floor' } );
