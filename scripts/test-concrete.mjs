@@ -15,6 +15,10 @@ import * as P from '../src/form-pressure.js';
 import * as D from '../src/concrete-design.js';
 import * as F from '../src/formwork-design.js';
 import { polygonArea } from '../src/polygon.js';
+import { Box3 } from 'three';
+import { Parts } from '../src/shoring-models.js';
+import { FORM_PAINT, pour } from '../src/concrete-models.js';
+import { buildForms } from '../src/formwork-runs.js';
 
 const near = ( a, b, tolerance ) => Math.abs( a - b ) <= tolerance;
 const within = ( a, b, fraction ) => Math.abs( a - b ) <= Math.abs( b ) * fraction;
@@ -400,5 +404,48 @@ test( 'members are what the quantities count', () => {
 	const fp = F.footingForms( f, D.pourShape( D.FOOTING, f ) );
 	for ( const type of [ 'stake', 'spreader', 'kicker' ] ) assert.equal( count( fp, type ), fp.quantities[ `${ type }s` ].count, type );
 	assert.equal( count( fp, 'board' ), fp.quantities.boards.count );
+
+} );
+
+test( 'forms drawn within the pour\'s footprint plus the forms', () => {
+
+	// The 10 m wall running east: across it (z) the wall's 0.2 m and each side the ply, stud, waler and
+	// the tie's end (19 + 89 + 89 mm and 40 past); along it (x) the wall's 10 m and the bulkheads.
+	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 10, 0 ] ] } );
+	const plan = formsOf( w );
+	const parts = new Parts();
+	const counts = buildForms( parts, plan );
+	assert.equal( counts.stud, 82 );
+	assert.equal( counts.tie, 150 );
+	const group = parts.build();
+	const box = new Box3();
+	for ( const mesh of group.children ) if ( mesh.material !== FORM_PAINT.brace && mesh.material !== FORM_PAINT.hardware ) box.expandByObject( mesh );
+	const across = 0.2 + 2 * ( 0.019 + 0.089 + 0.089 + 0.04 );
+	assert.ok( near( box.max.z - box.min.z, across, 0.05 ), `${ box.max.z - box.min.z } across` );
+	assert.ok( box.min.x >= - 0.2 && box.max.x <= 10.2 && box.max.x - box.min.x >= 10, `${ box.min.x } to ${ box.max.x }` );
+	assert.ok( near( box.min.y, 0, 1e-6 ) && near( box.max.y, 2.4, 1e-6 ) );
+	// The braces reach out no further than 1.6 m / tan 60° and their foot plates, on the right (south,
+	// +z), from the form's outside.
+	const braces = new Box3();
+	for ( const mesh of group.children ) if ( mesh.material === FORM_PAINT.brace ) braces.expandByObject( mesh );
+	const reach = 0.1 + 0.019 + 0.089 + 0.089 + 1.6 / Math.tan( Math.PI / 3 ) + 0.15;
+	assert.ok( braces.max.z <= reach + 1e-6 && braces.min.z > 0, `${ braces.min.z } to ${ braces.max.z }` );
+	assert.ok( braces.min.y >= - 1e-6 );
+	// One mesh a paint: a handful of draw calls.
+	assert.ok( group.children.length <= 10, `${ group.children.length } meshes` );
+	// Footing boards, stakes and spreaders, and a pad's.
+	const f = D.normaliseFooting( { points: [ [ 0, 0 ], [ 0, 20 ] ], depth: 0.35 } );
+	const fparts = new Parts();
+	const fcounts = buildForms( fparts, F.footingForms( f, D.pourShape( D.FOOTING, f ) ) );
+	assert.deepEqual( [ fcounts.stake, fcounts.spreader, fcounts.kicker ], [ 36, 18, 36 ] );
+	const fbox = new Box3().setFromObject( fparts.build() );
+	assert.ok( fbox.min.y <= - 0.45 + 1e-6 && fbox.max.y <= 0.375 + 0.039, `${ fbox.min.y } to ${ fbox.max.y }` );
+	// The concrete itself: the outline extruded to its height, a loop's hole left open.
+	const cparts = new Parts();
+	pour( cparts, D.stripOutline( [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ], [ 0, 10 ], [ 0, 0 ] ], 0.2 ), 0, 2.4 );
+	const concrete = cparts.build().children[ 0 ];
+	concrete.geometry.computeBoundingBox();
+	const cb = concrete.geometry.boundingBox;
+	assert.ok( near( cb.max.x - cb.min.x, 10.2, 1e-6 ) && near( cb.max.y, 2.4, 1e-6 ) && near( cb.min.z, - 10.1, 1e-6 ) );
 
 } );
