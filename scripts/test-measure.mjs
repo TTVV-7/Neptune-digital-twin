@@ -72,6 +72,7 @@ test( 'an offset: how far a point is from a line, which side, the foot and how f
 	assert.equal( r.side, 'left' );
 	assert.deepEqual( r.foot, [ 4, 0 ] );
 	assert.equal( r.along, 4 );
+	assert.equal( r.length, 10 );
 	assert.equal( offsetReading( [ 0, 0 ], [ 10, 0 ], [ 12, - 2 ] ).side, 'right' );
 	assert.equal( offsetReading( [ 0, 0 ], [ 10, 0 ], [ 12, - 2 ] ).along, 12, 'past the end, along the line carried on' );
 
@@ -82,16 +83,17 @@ test( 'the card\'s lines, to the precision asked for', () => {
 	const distance = readingText( distanceReading( [ 0, 0, 0 ], [ 3, 4, 1 ] ) );
 	assert.deepEqual( distance, [
 		'Distance 5.0 m on plan',
-		'Slope 5.1 m',
-		'Δ east 3.0 m · Δ north 4.0 m · Δ up 1.0 m',
+		'Δ east 3.0 m · Δ north 4.0 m',
 		'Bearing 36.9° (N 36°52′ E)',
+		'Slope 5.1 m · Δ up 1.0 m',
 		'Grade 20.0 %',
 	] );
-	assert.equal( readingText( distanceReading( [ 0, 0, 0 ], [ 3, 4, 1 ] ), 0.01 )[ 1 ], 'Slope 5.10 m' );
+	assert.equal( readingText( distanceReading( [ 0, 0, 0 ], [ 3, 4, 1 ] ), 0.01 )[ 3 ], 'Slope 5.10 m · Δ up 1.00 m' );
 	assert.deepEqual( readingText( distanceReading( [ 0, 0, null ], [ 3, 4, null ] ) ), [ 'Distance 5.0 m on plan', 'Δ east 3.0 m · Δ north 4.0 m', 'Bearing 36.9° (N 36°52′ E)' ] );
 	assert.deepEqual( readingText( pathReading( [ [ 0, 0 ], [ 3, 4 ], [ 3, 10 ] ] ) ), [ 'Total 11.0 m on plan', '2 segments: 5.0 + 6.0 m' ] );
 	assert.deepEqual( readingText( areaReading( [ [ 0, 0 ], [ 10, 0 ], [ 10, 4 ], [ 0, 4 ] ] ), 0.01 ), [ 'Area 40.00 m²', 'Perimeter 28.00 m' ] );
 	assert.deepEqual( readingText( areaReading( [ [ 0, 0 ], [ 10, 4 ], [ 10, 0 ], [ 0, 4 ] ] ) ), [ ERRORS.cross ] );
-	assert.deepEqual( readingText( offsetReading( [ 0, 0 ], [ 10, 0 ], [ 4, 3 ] ) ), [ 'Offset 3.0 m, left of the line', '4.0 m along it from its start' ] );
+	assert.deepEqual( readingText( offsetReading( [ 0, 0 ], [ 10, 0 ], [ 4, 3 ] ) ), [ 'Offset 3.0 m square to the line', 'Its foot 4.0 m from one end, 6.0 m from the other' ] );
+	assert.deepEqual( readingText( offsetReading( [ 0, 0 ], [ 10, 0 ], [ 12, - 2 ] ) ), [ 'Offset 2.0 m square to the line', 'Its foot 2.0 m past one end' ] );
 
 } );

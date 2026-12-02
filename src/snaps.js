@@ -170,3 +170,22 @@ export function nearestSnap( candidates, at, reach, { modes = SNAP_KINDS, from =
 	return null;
 
 }
+
+// The side or line nearest the pointer at `at` within `reach` metres: { a, b, of, ref, distance },
+// a and b its ends ([ east, north, up ]), or null. For picking a line to measure from (the Measure
+// tool's offset).
+export function nearestSegment( candidates, at, reach ) {
+
+	let best = null;
+	for ( const s of candidates.segments ) {
+
+		const foot = footOf( s.a, s.b, at );
+		const t = Math.max( 0, Math.min( 1, foot.t ) );
+		const distance = Math.hypot( s.a[ 0 ] + ( s.b[ 0 ] - s.a[ 0 ] ) * t - at[ 0 ], s.a[ 1 ] + ( s.b[ 1 ] - s.a[ 1 ] ) * t - at[ 1 ] );
+		if ( distance <= reach && ( ! best || distance < best.distance ) ) best = { a: s.a, b: s.b, of: s.of, ref: s.ref ?? null, distance };
+
+	}
+
+	return best;
+
+}

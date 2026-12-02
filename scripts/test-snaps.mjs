@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SNAP_KINDS, SNAP_NAMES, candidatesFor, footOf, nearestSnap, segmentIntersection } from '../src/snaps.js';
+import { SNAP_KINDS, SNAP_NAMES, candidatesFor, footOf, nearestSegment, nearestSnap, segmentIntersection } from '../src/snaps.js';
 
 const near = ( a, b, within, message ) => assert.ok( Math.abs( a - b ) <= within, `${ message ?? '' } ${ a } is not within ${ within } of ${ b }` );
 const DEG = Math.PI / 180;
@@ -141,6 +141,17 @@ test( 'what the editor knows a shape by comes back with its snap', () => {
 	const snaps = candidatesFor( { footprints: [ { name: 'Container', corners: [ [ 0, 0 ], [ 6, 0 ], [ 6, 2.4 ], [ 0, 2.4 ] ], ref: item } ] } );
 	assert.equal( nearestSnap( snaps, [ 0.1, 0.1 ], 0.5 ).ref, item );
 	assert.equal( nearestSnap( snaps, [ 3, 1.3 ], 0.5, { grid: 1 } ).ref, null, 'a grid snap is on nothing' );
+
+} );
+
+test( 'nearestSegment: the side under the pointer, for measuring from', () => {
+
+	const square = candidatesFor( { footprints: [ { name: 'Pit', corners: [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ], [ 0, 10 ] ] } ] } );
+	const side = nearestSegment( square, [ 9.8, 4 ], 0.5 );
+	assert.deepEqual( [ side.a.slice( 0, 2 ), side.b.slice( 0, 2 ) ], [ [ 10, 0 ], [ 10, 10 ] ] );
+	assert.equal( side.of, 'Pit' );
+	near( side.distance, 0.2, 1e-9 );
+	assert.equal( nearestSegment( square, [ 5, 5 ], 0.5 ), null );
 
 } );
 

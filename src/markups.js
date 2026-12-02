@@ -611,7 +611,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		entry.placing = false;
 		entry.state.name = entry.pivot.name = markupName( params );
 		placeAt( entry, d.points.slice( 0, pointCount( d.type ) ), params );
-		recordAdded( entry );
+		recordAdded( [ entry ] );
 		if ( select ) sidebar.select( entry );
 		return entry;
 
@@ -619,41 +619,65 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 	// --- undo steps ----------------------------------------------------------------------------
 
-	// Adding a markup: undone, it's taken away; redone, it's loaded again as it was.
-	function recordAdded( entry ) {
+	// Adding markups (one, or several in one go): undone, they're taken away; redone, they're loaded
+	// again as they were.
+	function recordAdded( list, label = `add ${ list[ 0 ].state.name.toLowerCase() }` ) {
 
-		let current = entry;
-		let config = null;
+		let current = [ ...list ];
+		let configs = null;
 		history.push( {
-			label: `add ${ entry.state.name.toLowerCase() }`,
+			label,
 			undo() {
 
-				const e = history.resolve( current );
-				if ( ! e ) return;
-				config = models.toConfig( e );
-				current = e;
-				if ( sidebar.getSelection().includes( e ) ) sidebar.deselect();
-				models.remove( e );
+				const now = current.map( e => history.resolve( e ) ).filter( Boolean );
+				if ( ! now.length ) return;
+				configs = now.map( e => models.toConfig( e ) );
+				current = now;
+				if ( sidebar.getSelection().some( e => now.includes( e ) ) ) sidebar.deselect();
+				for ( const e of now ) models.remove( e );
 
 			},
 			async redo() {
 
-				if ( ! config ) return;
+				if ( ! configs ) return;
 				const epoch = history.epoch;
-				const e = await models.load( config );
+				const loaded = await Promise.all( configs.map( config => models.load( config ) ) );
 				if ( history.epoch !== epoch ) {
 
-					models.remove( e );
+					for ( const e of loaded ) models.remove( e );
 					return;
 
 				}
 
-				history.replace( current, e );
-				current = e;
-				sidebar.select( e );
+				current.forEach( ( e, i ) => history.replace( e, loaded[ i ] ) );
+				current = loaded;
+				sidebar.select( loaded.at( - 1 ) );
 
 			},
 		} );
+
+	}
+
+	// Markups made in one go from points on the site (the Measure tool's Keep, measure-tool.js):
+	// specs [ { type, points: [ { east, north, up, attach } ], text, colour, offset, ... } ], pinned to
+	// what their points were picked on, as one undo step (label), the last one selected.
+	async function add( specs, label ) {
+
+		const entries = [];
+		for ( const { points, ...rest } of specs ) {
+
+			const params = { colour: DEFAULT_COLOUR[ rest.type ], text: '', ...rest };
+			const entry = await models.load( { kind: MARKUP, name: markupName( params ), params: { ...params, points: points.map( () => [ 0, 0, 0 ] ) }, east: points[ 0 ].east, north: points[ 0 ].north, up: points[ 0 ].up, heading: 0 } );
+			const attach = points.map( p => p.attach ? { item: models.idOf( p.attach.entry ), at: p.attach.at } : null );
+			placeAt( entry, points, { ...params, attach: attach.some( Boolean ) ? attach : undefined } );
+			entries.push( entry );
+
+		}
+
+		if ( ! entries.length ) return entries;
+		recordAdded( entries, label );
+		sidebar.select( entries.at( - 1 ) );
+		return entries;
 
 	}
 
@@ -1117,6 +1141,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 	const api = {
 		tools,
 		editText,
+		add,
 		// What's being typed, if anything (for tests).
 		get editing() {
 

@@ -37,6 +37,7 @@ import { createLayers } from './layers.js';
 import { setUpZoom } from './zoom.js';
 import { setUpPlanView } from './plan-view.js';
 import { setUpSnapView } from './snap-view.js';
+import { setUpMeasureTool } from './measure-tool.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 
 // Features that plug into the app (see `features` in start()); each is a function taking the context.
@@ -312,20 +313,24 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 			showBanner: ( message, ms = 8000 ) => showBanner( message, ms ),
 			toast,
 		};
-		await Promise.all( FEATURES.map( async setUp => {
+		const started = await Promise.all( FEATURES.map( async setUp => {
 
 			try {
 
-				await setUp( features );
+				return await setUp( features );
 
 			} catch ( err ) {
 
 				console.error( err );
 				showBanner( `A feature failed to start: ${ err.message }`, 10000 );
+				return null;
 
 			}
 
 		} ) );
+		// The Measure tool (M), after the markups it keeps measurements as.
+		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
+		if ( markups ) setUpMeasureTool( { ...features, markups } );
 		// Under Google's ground in your own models: the mesh over them cut away (U, or by itself).
 		underground = setUpUnderground( features );
 		// Preset views of models that carry them (the B2D2 model's Overview, C31, C32, Pit, Ground).

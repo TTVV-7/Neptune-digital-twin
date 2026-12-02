@@ -70,7 +70,7 @@ export function areaReading( points ) {
 
 // How far p is off the line through a and b: { type: 'offset', distance (m, square to the line),
 // side ('left' or 'right' looking from a to b), foot (where the square from p meets the line),
-// along (m from a to the foot, negative behind a) }.
+// along (m from a to the foot, negative behind a), length (m from a to b) }.
 export function offsetReading( a, b, p ) {
 
 	const dx = b[ 0 ] - a[ 0 ], dy = b[ 1 ] - a[ 1 ];
@@ -78,7 +78,7 @@ export function offsetReading( a, b, p ) {
 	const ux = dx / length, uy = dy / length;
 	const along = ( p[ 0 ] - a[ 0 ] ) * ux + ( p[ 1 ] - a[ 1 ] ) * uy;
 	const left = ( p[ 1 ] - a[ 1 ] ) * ux - ( p[ 0 ] - a[ 0 ] ) * uy;
-	return { type: 'offset', distance: Math.abs( left ), side: left >= 0 ? 'left' : 'right', foot: [ a[ 0 ] + ux * along, a[ 1 ] + uy * along ], along };
+	return { type: 'offset', distance: Math.abs( left ), side: left >= 0 ? 'left' : 'right', foot: [ a[ 0 ] + ux * along, a[ 1 ] + uy * along ], along, length: Math.hypot( dx, dy ) };
 
 }
 
@@ -90,10 +90,8 @@ export function readingText( reading, precision = PRECISION ) {
 	if ( reading.type === 'distance' ) {
 
 		const r = reading;
-		const lines = [ `Distance ${ m( r.plan ) } on plan` ];
-		if ( r.dup !== null ) lines.push( `Slope ${ m( r.slope ) }` );
-		lines.push( `Δ east ${ m( r.de ) } · Δ north ${ m( r.dn ) }${ r.dup !== null ? ` · Δ up ${ m( r.dup ) }` : '' }` );
-		lines.push( `Bearing ${ r.bearing.toFixed( 1 ) }° (${ r.quadrant })` );
+		const lines = [ `Distance ${ m( r.plan ) } on plan`, `Δ east ${ m( r.de ) } · Δ north ${ m( r.dn ) }`, `Bearing ${ r.bearing.toFixed( 1 ) }° (${ r.quadrant })` ];
+		if ( r.dup !== null ) lines.push( `Slope ${ m( r.slope ) } · Δ up ${ m( r.dup ) }` );
 		if ( r.grade !== null ) lines.push( `Grade ${ r.grade.toFixed( 1 ) } %` );
 		return lines;
 
@@ -113,6 +111,9 @@ export function readingText( reading, precision = PRECISION ) {
 
 	}
 
-	return [ `Offset ${ m( reading.distance ) }, ${ reading.side } of the line`, `${ m( reading.along ) } along it from its start` ];
+	// Where the square from the point meets the line: between its ends, or past one.
+	const { along, length } = reading;
+	const foot = along < 0 ? `Its foot ${ m( - along ) } past one end` : along > length ? `Its foot ${ m( along - length ) } past one end` : `Its foot ${ m( along ) } from one end, ${ m( length - along ) } from the other`;
+	return [ `Offset ${ m( reading.distance ) } square to the line`, foot ];
 
 }
