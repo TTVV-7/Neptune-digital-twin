@@ -10,6 +10,9 @@
 //   colour: 'red' | 'amber' | 'blue' | 'green' | 'white'
 //   offset: a dimension's line, metres to the left of A -> B (negative: right)
 //   vertical: true for a height dimension
+//   axis: 'east' | 'north' for a linear dimension (AutoCAD's DIMLINEAR): only the east-west or the
+//         north-south distance; absent for an aligned one, along A -> B
+//   ends: 'arrows' for a dimension with closed arrowheads at its ends; absent for ticks
 //   attach: [ { item: id, at: [ x, y, z ] } or null, ... ] (only when some point is pinned)
 
 export const MARKUP = 'markup';
@@ -18,6 +21,11 @@ export const TYPES = [ 'dimension', 'arrow', 'note' ];
 export const DEFAULT_COLOUR = { dimension: 'white', arrow: 'red', note: 'blue' };
 export const MAX_TEXT = 500;
 export const MAX_OFFSET = 1000;
+// What a linear dimension can measure along, and its ends other than ticks.
+export const AXES = [ 'east', 'north' ];
+export const ENDS = [ 'arrows' ];
+// What a length is written to by default (m): a tenth of a metre, as dimensions always were.
+export const PRECISION = 0.1;
 
 const round = ( v, places = 2 ) => Math.round( v * 10 ** places ) / 10 ** places;
 const finite = v => typeof v === 'number' && Number.isFinite( v );
@@ -48,6 +56,9 @@ export function normalizeMarkup( p ) {
 	// only for a dimension: saveMarkup).
 	out.offset = type === 'dimension' && finite( p.offset ) ? Math.max( - MAX_OFFSET, Math.min( MAX_OFFSET, round( p.offset ) ) ) : 0;
 	out.vertical = type === 'dimension' && p.vertical === true;
+	// Kept only where they mean something, so a dimension from before them saves as it was.
+	if ( type === 'dimension' && ! out.vertical && AXES.includes( p.axis ) ) out.axis = p.axis;
+	if ( type === 'dimension' && ENDS.includes( p.ends ) ) out.ends = p.ends;
 
 	const pin = a => a && typeof a.item === 'string' && a.item && Array.isArray( a.at ) && a.at.length === 3 && a.at.every( finite );
 	if ( Array.isArray( p.attach ) && p.attach.some( pin ) ) out.attach = points.map( ( _, i ) => pin( p.attach[ i ] ) ? { item: p.attach[ i ].item, at: p.attach[ i ].at.map( v => round( v, 3 ) ) } : null );
@@ -55,7 +66,8 @@ export function normalizeMarkup( p ) {
 
 }
 
-// The params as saved: an arrow's or a note's without a dimension's offset and height flag.
+// The params as saved: an arrow's or a note's without a dimension's offset and height flag, and
+// a dimension's axis and ends only when it has them.
 export function saveMarkup( params ) {
 
 	const out = { ...params };
@@ -66,22 +78,31 @@ export function saveMarkup( params ) {
 
 	}
 
+	if ( out.type !== 'dimension' || ! AXES.includes( out.axis ) ) delete out.axis;
+	if ( out.type !== 'dimension' || ! ENDS.includes( out.ends ) ) delete out.ends;
+
 	return out;
 
 }
 
-// What a dimension measures (m): on plan, or the difference in height. Null for the others.
+// What a dimension measures (m): on plan (only east-west or north-south, for a linear one), or the
+// difference in height. Null for the others.
 export function measure( params ) {
 
 	if ( params.type !== 'dimension' ) return null;
 	const [ a, b ] = params.points;
-	return params.vertical ? Math.abs( b[ 2 ] - a[ 2 ] ) : Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+	if ( params.vertical ) return Math.abs( b[ 2 ] - a[ 2 ] );
+	if ( params.axis === 'east' ) return Math.abs( b[ 0 ] - a[ 0 ] );
+	if ( params.axis === 'north' ) return Math.abs( b[ 1 ] - a[ 1 ] );
+	return Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
 
 }
 
-export function formatLength( metres ) {
+// A length as a label says it: to a tenth of a metre, or to the precision given (0.01, 0.001 m).
+export function formatLength( metres, precision = PRECISION ) {
 
-	return `${ metres.toFixed( 1 ) } m`;
+	const places = Math.max( 0, Math.min( 4, Math.round( - Math.log10( precision > 0 ? precision : PRECISION ) ) ) );
+	return `${ metres.toFixed( places ) } m`;
 
 }
 

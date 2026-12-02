@@ -60,3 +60,47 @@ test( 'squareTo and offsetFrom', () => {
 	assert.equal( offsetFrom( { east: 0, north: 0 }, { east: 10, north: 0 }, { east: 4, north: - 2 } ), - 2 );
 
 } );
+
+test( 'a linear dimension: only the east-west or north-south distance', () => {
+
+	const east = normalizeMarkup( { type: 'dimension', points: [ [ 0, 0, 0 ], [ 3, 4, 0 ] ], axis: 'east' } );
+	assert.equal( east.axis, 'east' );
+	assert.equal( measure( east ), 3 );
+	assert.equal( measure( normalizeMarkup( { type: 'dimension', points: [ [ 0, 0, 0 ], [ 3, 4, 0 ] ] } ) ), 5, 'aligned' );
+	assert.equal( measure( normalizeMarkup( { type: 'dimension', points: [ [ 0, 0, 0 ], [ - 3, - 4, 0 ] ], axis: 'north' } ) ), 4 );
+	assert.equal( 'axis' in normalizeMarkup( { type: 'dimension', points: [ [ 0, 0, 0 ], [ 3, 4, 0 ] ], axis: 'up' } ), false, 'not an axis' );
+	assert.equal( 'axis' in normalizeMarkup( { type: 'dimension', points: [ [ 0, 0, 0 ], [ 3, 4, 1 ] ], axis: 'east', vertical: true } ), false, 'a height has none' );
+	assert.equal( 'axis' in normalizeMarkup( { type: 'arrow', points: [ [ 0, 0, 0 ], [ 3, 4, 0 ] ], axis: 'east' } ), false, 'an arrow has none' );
+	assert.equal( markupName( east ), 'Dimension' );
+
+} );
+
+test( 'arrow ends: kept for a dimension, dropped for the rest and for ticks', () => {
+
+	assert.equal( normalizeMarkup( { type: 'dimension', points: [ [ 0, 0, 0 ], [ 3, 4, 0 ] ], ends: 'arrows' } ).ends, 'arrows' );
+	assert.equal( 'ends' in normalizeMarkup( { type: 'note', points: [ [ 0, 0, 0 ] ], ends: 'arrows' } ), false );
+	assert.equal( 'ends' in normalizeMarkup( { type: 'dimension', points: [ [ 0, 0, 0 ], [ 3, 4, 0 ] ], ends: 'ticks' } ), false );
+	const saved = saveMarkup( normalizeMarkup( { type: 'dimension', points: [ [ 0, 0, 0 ], [ 3, 4, 0 ] ], axis: 'north', ends: 'arrows', attach: [ { item: 'c1', at: [ 0, 0, 0 ] }, null ] } ) );
+	assert.deepEqual( Object.keys( saved ), [ 'type', 'points', 'colour', 'text', 'offset', 'vertical', 'axis', 'ends', 'attach' ] );
+
+} );
+
+test( 'a dimension saved before linear dimensions saves byte for byte the same', () => {
+
+	const old = [
+		{ type: 'dimension', points: [ [ - 2.5, - 1, 0 ], [ 2.5, 1, 0.4 ] ], colour: 'white', text: '', offset: 1.5, vertical: false },
+		{ type: 'dimension', points: [ [ 0, 0, 0 ], [ 0, 0, 2.59 ] ], colour: 'amber', text: '', offset: 0, vertical: true, attach: [ null, { item: 'k2', at: [ 0, 2.59, 0 ] } ] },
+		{ type: 'note', points: [ [ 0, 0, 0 ] ], colour: 'red', text: 'Live services' },
+	];
+	for ( const params of old ) assert.equal( JSON.stringify( saveMarkup( normalizeMarkup( params ) ) ), JSON.stringify( params ) );
+
+} );
+
+test( 'formatLength: to a tenth of a metre, or the precision asked for', () => {
+
+	assert.equal( formatLength( 24.567 ), '24.6 m' );
+	assert.equal( formatLength( 24.567, 0.01 ), '24.57 m' );
+	assert.equal( formatLength( 24.5674, 0.001 ), '24.567 m' );
+	assert.equal( formatLength( 3, 0.01 ), '3.00 m' );
+
+} );
