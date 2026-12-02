@@ -180,8 +180,8 @@ const DUST_FULL = 20;
 // And with them, grains (drive-grains.js) flung up and back off each rear tyre in arcs at the world's
 // gravity, GRAINS of them a tyre each dust step (fewer on a phone, half for less motion; at least
 // one). Where there's no air (the Moon, Vesta, Ceres) they're all of it: nothing floats.
-const GRAINS = 3;
-const GRAIN_POOL = 240;
+const GRAINS = 7;
+const GRAIN_POOL = 480;
 // On its wheels, within FLOOR.reach m of it (a kart's; times the vehicle's scale), the batches of
 // quads (a style's, the bursts' and the sonic boom's) fade out over the last FLOOR.soft m down to
 // the ground under it, rather than being cut off along a hard line where a flash or a ring at a

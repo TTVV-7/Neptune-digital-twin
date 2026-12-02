@@ -14,7 +14,7 @@ const _turn = new Quaternion();
 export const GRAIN_LONGEST = 5;
 const FADE = 0.3;
 // How big a grain looks (m), a little either way.
-const GRAIN_SIZE = 0.09;
+const GRAIN_SIZE = 0.13;
 const OPACITY = 0.85;
 
 // root: the group to fly them in (one that stays put as the car moves: drive-fx.js's world);
