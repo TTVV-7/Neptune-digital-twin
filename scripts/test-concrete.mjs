@@ -4,7 +4,8 @@
 // (src/form-pressure.js) by ACI 347, and the fastest pour a rating takes. Footings and walls as pours
 // (src/concrete-design.js): volumes and form areas a super would check by hand, saved only where
 // they're set, the saved format pinned byte for byte, a wall drawn over a footing standing on it, and
-// the flags. Their forms (src/formwork-design.js): stud, waler and tie spacing from the pressure,
+// the flags; slabs and columns likewise, with a slab's drops at the columns under it. Their forms
+// (src/formwork-design.js): stud, waler and tie spacing from the pressure,
 // panels past their rating, braces and kickers, footing boards and stakes, and the members drawn
 // being what's counted; and drawn at real size (src/formwork-runs.js).
 
@@ -211,6 +212,132 @@ test( 'the saved format: SAVED round-trips byte for byte', () => {
 		assert.equal( JSON.stringify( save( normalise( params ) ) ), JSON.stringify( params ), params.label );
 
 	}
+
+} );
+
+// --- slabs and columns as pours --------------------------------------------------------------------
+
+test( 'slabs and columns: volumes and form areas a super would check', () => {
+
+	// A 10 × 10 × 0.2 m slab: 20.00 m³ (26.16 yd³); the deck 100 m², its edges 40 × 0.2 = 8 m², 108 in
+	// all.
+	const square = [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ];
+	const slab = D.normaliseSlab( { points: square } );
+	const s = D.pourShape( D.SLAB, slab );
+	assert.ok( near( s.volume, 20, 1e-9 ) && ( s.volume / S.YD3 ).toFixed( 2 ) === '26.16' );
+	assert.ok( near( s.deckArea, 100, 1e-9 ) && near( s.edges, 8, 1e-9 ) && near( s.contact, 108, 1e-9 ) );
+	// A 2 × 2 × 0.15 drop: 0.6 m³ more, and its sides 1.2 m² more.
+	const dropped = D.pourShape( D.SLAB, D.normaliseSlab( { points: square, drops: [ [ 0, 0, 2, 2, 0.15 ] ] } ) );
+	assert.ok( near( dropped.volume, 20.6, 1e-9 ) && near( dropped.contact, 109.2, 1e-9 ) );
+	// On grade: its edges only.
+	assert.ok( near( D.pourShape( D.SLAB, { ...slab, support: 'on-grade' } ).contact, 8, 1e-9 ) );
+	// A 0.4 × 0.4 × 3 m column: 0.48 m³, 4.8 m²; round 0.6 × 3: 0.848 m³, 5.655 m².
+	const c = D.pourShape( D.COLUMN, D.normaliseColumn( {} ) );
+	assert.ok( near( c.volume, 0.48, 1e-9 ) && near( c.contact, 4.8, 1e-9 ) );
+	const r = D.pourShape( D.COLUMN, D.normaliseColumn( { section: 'round', width: 0.6 } ) );
+	assert.ok( near( r.volume, 0.848, 0.0005 ) && near( r.contact, 5.655, 0.0005 ) );
+	// A rectangle's other side; a square one's is its width.
+	assert.ok( near( D.pourShape( D.COLUMN, D.normaliseColumn( { section: 'rect', width: 0.3, length: 0.6 } ) ).volume, 0.54, 1e-9 ) );
+	assert.ok( near( D.pourShape( D.COLUMN, D.normaliseColumn( { width: 0.5, length: 0.9 } ) ).volume, 0.75, 1e-9 ) );
+	// Levels: a slab's soffit its height over the ground, or at its level, or on grade the ground;
+	// a column's as a wall's.
+	assert.deepEqual( D.pourLevels( D.SLAB, slab, 100 ), { bottom: 103, top: 103.2, ground: 100 } );
+	assert.equal( D.pourLevels( D.SLAB, { ...slab, levelBy: 'level', soffit: 104.5 }, 100 ).bottom, 104.5 );
+	assert.equal( D.pourLevels( D.SLAB, { ...slab, support: 'on-grade' }, 100 ).top, 100.2 );
+	assert.equal( D.pourLevels( D.COLUMN, D.normaliseColumn( { levelBy: 'footing' } ), 100, { footingTop: 100.6 } ).top, 103.6 );
+	// Ordered: 20 m³ + 5 % = 21.00.
+	assert.equal( D.concreteOrder( D.SLAB, slab, s.volume ).order, 21 );
+
+} );
+
+test( 'slabs and columns save only what\'s set', () => {
+
+	const square = [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ];
+	assert.deepEqual( D.saveSlab( D.normaliseSlab( D.newSlabParams( square, 'S1' ) ) ), { label: 'S1', points: square } );
+	assert.deepEqual( D.saveColumn( D.normaliseColumn( D.newColumnParams( 'C1' ) ) ), { label: 'C1' } );
+	// Round: its tube is round's default, not saved.
+	const round = D.normaliseColumn( { label: 'C2', section: 'round' } );
+	assert.equal( round.forms, 'tube' );
+	assert.deepEqual( D.saveColumn( round ), { section: 'round', label: 'C2' } );
+	// A square column's forms on a round one turn to a tube, and back.
+	assert.equal( D.normaliseColumn( { section: 'round', forms: 'job-built' } ).forms, 'tube' );
+	assert.equal( D.normaliseColumn( { section: 'square', forms: 'steel-round' } ).forms, 'job-built' );
+	assert.equal( D.normaliseColumn( { section: 'rect', forms: 'steel' } ).forms, 'steel' );
+	// Round trips, with every key changed.
+	const changed = {
+		[ D.SLAB ]: { label: 'S9', fc: 35, exposure: 'C-1', code: 'aci', cover: 40, aggregate: 14, waste: 3, stage: 'stripped', points: [ [ 0, 0 ], [ 12, 0 ], [ 12, 8 ], [ 0, 8 ] ], thickness: 0.25, levelBy: 'level', height: 4, soffit: 104.2, support: 'frames', beams: 'timber', buggies: true, reshores: 2, drops: [ [ 6, 4, 2, 2, 0.1 ] ] },
+		[ D.COLUMN ]: { label: 'C9', fc: 40, exposure: 'F-2', code: 'aci', cover: 50, aggregate: 28, waste: 2, stage: 'poured', section: 'round', width: 0.6, length: 0.8, height: 4.2, levelBy: 'footing', bottom: 99, on: 'iabc12345', forms: 'steel-round', rate: 3, temp: 20, density: 2300, cement: 'blend', placement: 'top' },
+	};
+	for ( const [ kind, normalise, save ] of [ [ D.SLAB, D.normaliseSlab, D.saveSlab ], [ D.COLUMN, D.normaliseColumn, D.saveColumn ] ] ) {
+
+		for ( const p of [ normalise( {} ), normalise( changed[ kind ] ) ] ) assert.deepEqual( normalise( save( p ) ), p, kind );
+		const all = normalise( changed[ kind ] );
+		for ( const key of Object.keys( D.defaultsFor( kind ) ) ) assert.notDeepEqual( all[ key ], D.defaultsFor( kind )[ key ], `${ kind } ${ key } changed` );
+
+	}
+
+	// An outline that crosses itself, or has too few points, is a 10 m square; a closing repeat goes.
+	assert.deepEqual( D.normaliseSlab( { points: [ [ 0, 0 ], [ 4, 4 ], [ 4, 0 ], [ 0, 4 ] ] } ).points, D.normaliseSlab( {} ).points );
+	assert.deepEqual( D.normaliseSlab( { points: [ [ 0, 0 ], [ 4, 0 ], [ 4, 4 ], [ 0, 0 ] ] } ).points, [ [ 0, 0 ], [ 4, 0 ], [ 4, 4 ] ] );
+	// Drops clamped, and one outside the outline dropped.
+	assert.deepEqual( D.normaliseSlab( { drops: [ [ 0, 0, 20, 0.1, 3 ], [ 30, 0, 2, 2, 0.1 ], 'x' ] } ).drops, [ [ 0, 0, 10, 0.3, 1 ] ] );
+	assert.equal( D.normaliseSlab( { support: 'x', reshores: 9, buggies: 'yes' } ).support, 'post-shores' );
+	assert.equal( D.normaliseSlab( { reshores: 9 } ).reshores, 3 );
+	assert.equal( D.normaliseSlab( { buggies: 'yes' } ).buggies, false );
+	assert.equal( D.nextLabel( D.SLAB, [ 'S1' ] ), 'S2' );
+	assert.equal( D.nextLabel( D.COLUMN, [] ), 'C1' );
+
+} );
+
+// Saved slabs and columns, as saved: part of the format's contract from here on, as SAVED is.
+const SAVED_2 = [
+	{ kind: 'slab', params: { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ] } },
+	{ kind: 'slab', params: { label: 'S2', points: [ [ 0, 0 ], [ 12, 0 ], [ 12, 6 ], [ 6, 6 ], [ 6, 12 ], [ 0, 12 ] ], thickness: 0.25, levelBy: 'level', soffit: 104.2, support: 'alu-shores', beams: 'timber', buggies: true, reshores: 2 } },
+	{ kind: 'slab', params: { label: 'S3', fc: 35, exposure: 'C-1', stage: 'stripped', points: [ [ - 6, - 6 ], [ 6, - 6 ], [ 6, 6 ], [ - 6, 6 ] ], height: 4.5, support: 'frames', drops: [ [ - 3, - 3, 2, 2, 0.1 ], [ 3, 3, 2, 2, 0.1 ] ] } },
+	{ kind: 'column', params: { label: 'C1' } },
+	{ kind: 'column', params: { label: 'C2', section: 'round', width: 0.6, height: 4, levelBy: 'footing', on: 'i3k2z8q1' } },
+	{ kind: 'column', params: { label: 'C3', fc: 40, stage: 'poured', section: 'rect', width: 0.3, length: 0.6, height: 3.6, forms: 'steel', rate: 2, placement: 'top' } },
+];
+
+test( 'the saved format: SAVED_2 round-trips byte for byte', () => {
+
+	for ( const { kind, params } of SAVED_2 ) {
+
+		const [ normalise, save ] = kind === D.SLAB ? [ D.normaliseSlab, D.saveSlab ] : [ D.normaliseColumn, D.saveColumn ];
+		assert.equal( JSON.stringify( save( normalise( params ) ) ), JSON.stringify( params ), params.label );
+
+	}
+
+} );
+
+test( 'drops at the columns, and flags', () => {
+
+	// Four columns on a 6 m grid under a 12 × 12 slab: a 6 m span each way, a sixth of it each way: 2 ×
+	// 2 m, 0.2 / 4 = 0.05 deep, so the least 0.1.
+	const slab = D.normaliseSlab( { points: [ [ - 6, - 6 ], [ 6, - 6 ], [ 6, 6 ], [ - 6, 6 ] ] } );
+	const columns = [ [ - 3, - 3 ], [ 3, - 3 ], [ 3, 3 ], [ - 3, 3 ], [ 20, 0 ] ];
+	assert.equal( D.columnsUnder( slab, columns ).length, 4 );
+	assert.deepEqual( D.dropsAtColumns( slab, columns ), [ [ - 3, - 3, 2, 2, 0.1 ], [ 3, - 3, 2, 2, 0.1 ], [ 3, 3, 2, 2, 0.1 ], [ - 3, 3, 2, 2, 0.1 ] ] );
+	// One column: a third of the shorter side across; at an edge, kept within it.
+	assert.deepEqual( D.dropsAtColumns( slab, [ [ 0, 0 ] ] ), [ [ 0, 0, 4, 4, 0.1 ] ] );
+	assert.deepEqual( D.dropsAtColumns( slab, [ [ 5.5, 0 ] ] ), [ [ 4.75, 0, 2.5, 4, 0.1 ] ] );
+	// A 400 mm slab's drops a quarter of it deep.
+	assert.equal( D.dropsAtColumns( { ...slab, thickness: 0.4 }, [ [ 0, 0 ] ] )[ 0 ][ 4 ], 0.1 );
+	assert.equal( D.dropsAtColumns( { ...slab, thickness: 0.6 }, [ [ 0, 0 ] ] )[ 0 ][ 4 ], 0.15 );
+	const flags = params => D.pourFlags( D.SLAB, params, null, null ).map( f => f.id );
+	assert.ok( flags( { ...slab, thickness: 0.09 } ).includes( 'slab-thin' ) );
+	assert.ok( ! flags( { ...slab, thickness: 0.09, support: 'on-grade' } ).includes( 'slab-thin' ) );
+	assert.ok( flags( { ...slab, thickness: 0.3, drops: [ [ 0, 0, 2, 2, 0.05 ] ] } ).includes( 'drop-small' ) );
+	assert.ok( ! flags( { ...slab, drops: [ [ 0, 0, 2, 2, 0.1 ] ] } ).includes( 'drop-small' ) );
+	assert.ok( ! flags( slab ).includes( 'sharp-bend' ) );
+	const column = D.normaliseColumn( { width: 0.3, height: 3.5 } );
+	assert.ok( D.pourFlags( D.COLUMN, column, null, null ).some( f => f.id === 'column-slender' ) );
+	assert.ok( ! D.pourFlags( D.COLUMN, { ...column, height: 3 }, null, null ).some( f => f.id === 'column-slender' ) );
+	assert.ok( D.pourFlags( D.COLUMN, { ...column, exposure: 'C-1' }, null, null ).some( f => f.id === 'fc-low' ) );
+	// A column on a pad: its middle inside the pad.
+	const pads = [ { id: 'p1', shape: 'pad', outline: [ [ 0, 0 ], [ 2, 0 ], [ 2, 2 ], [ 0, 2 ] ] } ];
+	assert.equal( D.padUnder( [ 1, 1 ], pads )?.id, 'p1' );
+	assert.equal( D.padUnder( [ 3, 1 ], pads ), null );
 
 } );
 

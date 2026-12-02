@@ -1,27 +1,31 @@
 // The design of a concrete pour, worked out from its params: footings (a strip along a path, open or
-// round a loop, or a pad) and walls (along a path, on the ground, at a level or on the strip footing
-// they're drawn over). Each kind's params (defaults, clamping, saving only what's set), its shape
+// round a loop, or a pad), walls (along a path, on the ground, at a level or on the strip footing
+// they're drawn over), suspended slabs (an outline at a soffit level, with drop panels) and columns
+// (square, rectangular or round, on the ground, at a level or on a pad footing). Each kind's params (defaults, clamping, saving only what's set), its shape
 // (the outline, volume and the form contact area), its levels, the concrete to order, the links (a
 // wall standing on a footing), and the flags that aren't the forms'. No scene, no DOM and no
 // three.js, so the editor (concrete.js), the MCP server and the tests (scripts/test-concrete.mjs) all
 // use the same numbers. The forms are formwork-design.js's; docs/concrete.md explains both.
 //
-// A planning aid, not structural design: nothing here sizes a footing for bearing or a wall for its
-// loads. The concrete's volume and areas are the drawn shape's, neat.
+// A planning aid, not structural design: nothing here sizes a footing for bearing, a wall or slab for
+// its loads or a column for its axial load. The concrete's volume and areas are the drawn shape's, neat.
 //
 // Frames. A pour's points ([ [ u, v ], ... ], `params.points`) are metres from the item's origin as
 // if it faced north: u east, v north, as a trench's are. A path's last point the same as its first
-// makes a loop (a wall round a pit). A pad is centred on the origin, `width` across u and `length`
-// along v. Levels are metres above the project's site point.
+// makes a loop (a wall round a pit). A slab's points are its outline, closed (the last joins the
+// first without repeating it). A pad or a column is centred on the origin, `width` across u and
+// `length` along v. Levels are metres above the project's site point.
 
 import { DENSITY, EXPOSURES, FC, WASTE, YD3, orderOf } from './concrete-sizes.js';
 import { CEMENTS, PLACEMENTS } from './form-pressure.js';
-import { MAX_POINTS, insidePolygon } from './polygon.js';
+import { MAX_POINTS, MIN_POINTS, insidePolygon, isSimple, perimeter, polygonArea, polygonBounds } from './polygon.js';
 import { nearestOnPath, pathOf } from './trench-design.js';
 
 export const FOOTING = 'footing';
 export const WALL = 'concrete-wall';
-// Labels: F1, W1... (and S1, C1 for slabs and columns, Section 2).
+export const SLAB = 'slab';
+export const COLUMN = 'column';
+// Labels: F1, W1, S1, C1...
 export const PREFIX = { footing: 'F', 'concrete-wall': 'W', slab: 'S', column: 'C' };
 
 // A wall's path within this of its footing's edge still stands on it (m).
@@ -30,6 +34,17 @@ const ON_FOOTING = 0.05;
 const SHARPEST = 150;
 // A wall thinner than this has no room for a curtain of bars and two covers (tool default).
 const THINNEST = 0.15;
+// A suspended slab thinner than this is flagged (tool default: under 100 mm there's little room for
+// two mats and their cover).
+const SLAB_THINNEST = 0.1;
+// A column taller than this many times its least side gets a note that it's slender (tool default).
+const SLENDER = 10;
+// A round column's outline is drawn with this many sides.
+const ROUND_SIDES = 48;
+// Drops (drop panels): each side 0.3 to 10 m, 0.05 to 1 m deep, at most 50 a slab; a drop at a
+// column reaches a sixth of the span each way and projects a quarter of the slab's thickness under
+// it, at least 0.1 m ([ACI318] 8.2.4, verify; CSA A23.3 13.2.5's equivalent).
+const DROP = { least: 0.3, most: 10, shallowest: 0.05, deepest: 1, count: 50, reach: 1 / 6, project: 1 / 4, depth: 0.1 };
 
 // --- dropdowns -----------------------------------------------------------------------------------
 
@@ -41,17 +56,43 @@ export const WALL_LEVEL_BY = { 'on the ground under it': 'ground', 'at a level':
 export const BRACE_SIDES = { 'right of the path (first to last)': 'right', 'left of the path': 'left', 'none (held another way)': 'none' };
 export const CODES = { 'CSA (metric bars, A23.1 / A23.3)': 'csa', 'ACI 318 (# bars)': 'aci' };
 export const STAGES = { 'bars only (no forms)': 'bars', 'formed, bars in': 'formed', 'poured, forms on': 'poured', 'stripped': 'stripped' };
+export const SLAB_LEVEL_BY = { 'its soffit a height over the ground': 'height', 'its soffit at a level': 'level' };
+export const SLAB_SUPPORTS = { 'steel post shores (20 kN)': 'post-shores', 'aluminium post shores (45 kN)': 'alu-shores', 'frame towers (22 kN a leg)': 'frames', 'on grade (edge forms only)': 'on-grade' };
+export const BEAM_OPTIONS = { 'aluminium joists and stringers': 'aluminium', 'timber H20 beams': 'timber' };
+export const COLUMN_SECTIONS = { 'square': 'square', 'rectangular': 'rect', 'round': 'round' };
+export const COLUMN_LEVEL_BY = { 'on the ground under it': 'ground', 'at a level': 'level', 'on the pad footing it\'s on': 'footing' };
+// A column's forms, for its section.
+export function COLUMN_FORMS( section ) {
+
+	return section === 'round'
+		? { 'fibre tube (Sonotube-type)': 'tube', 'two-piece round steel form': 'steel-round' }
+		: { 'job-built ply with column clamps': 'job-built', 'modular steel forms': 'steel' };
+
+}
 
 const FC_VALUES = Object.values( FC );
 
 // --- params --------------------------------------------------------------------------------------
 
-// What each key means when it's missing, for a kind: the save leaves out keys at these values, so a
-// pour placed by its tool saves only its points (or its shape), its label and what's been changed.
-export function defaultsFor( kind ) {
+// What each key means when it's missing, for a kind (and, where one key's default hangs on another,
+// its params: a round column's forms): the save leaves out keys at these values, so a pour placed by
+// its tool saves only its points (or its shape), its label and what's been changed.
+export function defaultsFor( kind, params = {} ) {
 
 	const shared = { label: '', fc: 25, exposure: 'N', code: 'csa', cover: 0, aggregate: 20, waste: null, stage: 'formed' };
 	const pour = { rate: 1.5, temp: 10, density: DENSITY, cement: 'gu', placement: 'top' };
+	if ( kind === SLAB ) {
+
+		return { ...shared, fc: 30, thickness: 0.2, levelBy: 'height', height: 3, soffit: null, support: 'post-shores', beams: 'aluminium', buggies: false, reshores: 0, drops: [] };
+
+	}
+
+	if ( kind === COLUMN ) {
+
+		return { ...shared, fc: 30, section: 'square', width: 0.4, length: 0.4, height: 3, levelBy: 'ground', bottom: null, on: '', forms: params.section === 'round' ? 'tube' : 'job-built', ...pour, placement: 'full-head' };
+
+	}
+
 	if ( kind === WALL ) {
 
 		return { ...shared, exposure: 'F-2', thickness: 0.2, height: 2.4, levelBy: 'ground', bottom: null, on: '', forms: 'job-built', ply: 'plyform', stud: '2x4', waler: '2x4', tie: 'snap', braces: 'right', ...pour };
@@ -78,6 +119,18 @@ export function newPadParams( label = '' ) {
 export function newWallParams( points, label = '' ) {
 
 	return { label, points };
+
+}
+
+export function newSlabParams( points, label = '' ) {
+
+	return { label, points };
+
+}
+
+export function newColumnParams( label = '' ) {
+
+	return { label };
 
 }
 
@@ -165,11 +218,58 @@ export function normaliseWall( p = {} ) {
 
 }
 
+// A slab's params, likewise. Its outline keeps 3 to 50 points that make a simple polygon (else a
+// 10 m square: the handles never let it get there, resize.valid); its drops are clamped, and one
+// whose middle isn't inside the outline goes.
+export function normaliseSlab( p = {} ) {
+
+	const d = defaultsFor( SLAB );
+	let points = pathPoints( p.points );
+	if ( points && points.length > 3 && points[ 0 ][ 0 ] === points[ points.length - 1 ][ 0 ] && points[ 0 ][ 1 ] === points[ points.length - 1 ][ 1 ] ) points = points.slice( 0, - 1 );
+	if ( ! points || points.length < MIN_POINTS || ! isSimple( points ) ) points = [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ];
+	return {
+		...sharedKeys( p, d ),
+		points,
+		thickness: round( clamp( p.thickness, 0.075, 1.5, d.thickness ), 3 ),
+		levelBy: p.levelBy === 'level' ? 'level' : 'height',
+		height: round( clamp( p.height, 0.5, 30, d.height ), 3 ),
+		soffit: level( p.soffit ),
+		support: Object.values( SLAB_SUPPORTS ).includes( p.support ) ? p.support : d.support,
+		beams: p.beams === 'timber' ? 'timber' : 'aluminium',
+		buggies: p.buggies === true,
+		reshores: Math.round( clamp( p.reshores, 0, 3, 0 ) ),
+		drops: dropsOf( p.drops, points ),
+	};
+
+}
+
+// A column's params, likewise. Its forms follow its section: a square one's forms on a round column
+// turn to a tube, and back.
+export function normaliseColumn( p = {} ) {
+
+	const section = Object.values( COLUMN_SECTIONS ).includes( p.section ) ? p.section : 'square';
+	const d = defaultsFor( COLUMN, { section } );
+	const width = round( clamp( p.width, 0.15, 3, d.width ), 3 );
+	return {
+		...sharedKeys( p, d ),
+		section,
+		width,
+		length: round( clamp( p.length, 0.15, 3, d.length ), 3 ),
+		height: round( clamp( p.height, 0.3, 15, d.height ), 3 ),
+		levelBy: Object.values( COLUMN_LEVEL_BY ).includes( p.levelBy ) ? p.levelBy : 'ground',
+		bottom: level( p.bottom ),
+		on: linkId( p.on ),
+		forms: Object.values( COLUMN_FORMS( section ) ).includes( p.forms ) ? p.forms : d.forms,
+		...pourKeys( p, d ),
+	};
+
+}
+
 // The params as they're saved: the points always (where it has them), every other key only where it
-// differs from what its absence means.
+// differs from what its absence means (a slab's drops only where it has some).
 function saveOf( kind, params ) {
 
-	const d = defaultsFor( kind );
+	const d = defaultsFor( kind, params );
 	const out = {};
 	for ( const [ key, value ] of Object.entries( params ) ) {
 
@@ -180,6 +280,7 @@ function saveOf( kind, params ) {
 
 		}
 
+		if ( key === 'drops' && Array.isArray( value ) && ! value.length ) continue;
 		if ( Object.hasOwn( d, key ) && d[ key ] === value ) continue;
 		out[ key ] = value;
 
@@ -191,6 +292,8 @@ function saveOf( kind, params ) {
 
 export const saveFooting = params => saveOf( FOOTING, params );
 export const saveWall = params => saveOf( WALL, params );
+export const saveSlab = params => saveOf( SLAB, params );
+export const saveColumn = params => saveOf( COLUMN, params );
 
 // The next label for a kind: its prefix and one more than the highest number already taken by it
 // ("F1", "F2"..., "W1"...).
@@ -285,12 +388,81 @@ export function padOutline( params ) {
 
 }
 
+// A column's outline, centred on its origin: [ ring ]: a square or rectangle, or a round one's circle
+// of ROUND_SIDES sides.
+export function columnOutline( params ) {
+
+	if ( params.section === 'round' ) {
+
+		const r = params.width / 2;
+		return [ Array.from( { length: ROUND_SIDES }, ( _, k ) => [ r * Math.cos( 2 * Math.PI * k / ROUND_SIDES ), r * Math.sin( 2 * Math.PI * k / ROUND_SIDES ) ] ) ];
+
+	}
+
+	return padOutline( { width: params.width, length: columnLength( params ) } );
+
+}
+
+// A column's side along v: a square one's is its width.
+export function columnLength( params ) {
+
+	return params.section === 'rect' ? params.length : params.width;
+
+}
+
+// A drop's outline [ u, v, width, length, depth ] as a ring.
+export function dropOutline( [ u, v, w, l ] ) {
+
+	return [ [ u - w / 2, v - l / 2 ], [ u + w / 2, v - l / 2 ], [ u + w / 2, v + l / 2 ], [ u - w / 2, v + l / 2 ] ];
+
+}
+
 // What a pour is, on plan and in the air: { length (its centreline, m), area (on plan, m²), volume
 // (neat, m³), contact (the form face against the concrete, m²), ends (formed ends: 0 for a loop or a
 // pad), outline (rings, as stripOutline), legs (the path's), height (its top above its bottom) }.
 // A strip or a wall's area is its width times its centreline's length (the mitres add and take away
 // the same); a footing cast against the earth has no contact area.
 export function pourShape( kind, params ) {
+
+	// A slab: its deck, its edges (thickness all round) and its drops' sides; on grade, its edges only.
+	// { ..., deckArea, perimeter, edges, drops (their contact) }.
+	if ( kind === SLAB ) {
+
+		const area = polygonArea( params.points );
+		const around = perimeter( params.points );
+		const t = params.thickness;
+		const drops = params.drops.reduce( ( sum, [ , , w, l, depth ] ) => sum + 2 * ( w + l ) * depth, 0 );
+		const dropVolume = params.drops.reduce( ( sum, [ , , w, l, depth ] ) => sum + w * l * depth, 0 );
+		const onGrade = params.support === 'on-grade';
+		const edges = around * t;
+		return {
+			length: around,
+			area,
+			volume: area * t + dropVolume,
+			contact: onGrade ? edges : area + edges + drops,
+			deckArea: onGrade ? 0 : area,
+			perimeter: around,
+			edges,
+			drops: onGrade ? 0 : drops,
+			ends: 0,
+			outline: [ params.points ],
+			legs: [],
+			height: t,
+		};
+
+	}
+
+	// A column: its section times its height, its contact its perimeter times its height.
+	if ( kind === COLUMN ) {
+
+		const { width, height } = params;
+		const circle = params.section === 'round';
+		const length = columnLength( params );
+		const area = circle ? Math.PI * width * width / 4 : width * length;
+		const around = circle ? Math.PI * width : 2 * ( width + length );
+		return { length: 0, area, volume: area * height, contact: around * height, perimeter: around, ends: 0, outline: columnOutline( params ), legs: [], height };
+
+	}
 
 	if ( kind === FOOTING && params.shape === 'pad' ) {
 
@@ -319,13 +491,23 @@ export function pourShape( kind, params ) {
 }
 
 // { bottom, top, ground }: the bottom on the ground under it (`ground`), at its level, or for a wall
-// on a footing on the footing's top (`footingTop`, null where it doesn't stand on one).
+// or column on a footing on the footing's top (`footingTop`, null where it doesn't stand on one). A
+// slab's bottom is its soffit: `height` over the ground, or at its level; on grade, the ground.
 export function pourLevels( kind, params, ground, { footingTop = null } = {} ) {
+
+	if ( kind === SLAB ) {
+
+		let soffit = ground + params.height;
+		if ( params.support === 'on-grade' ) soffit = ground;
+		else if ( params.levelBy === 'level' && params.soffit !== null ) soffit = params.soffit;
+		return { bottom: soffit, top: soffit + params.thickness, ground };
+
+	}
 
 	let bottom = ground;
 	if ( params.levelBy === 'level' && params.bottom !== null ) bottom = params.bottom;
 	else if ( params.levelBy === 'footing' && footingTop !== null ) bottom = footingTop;
-	return { bottom, top: bottom + ( kind === WALL ? params.height : params.depth ), ground };
+	return { bottom, top: bottom + ( kind === WALL || kind === COLUMN ? params.height : params.depth ), ground };
 
 }
 
@@ -371,6 +553,62 @@ export function footingUnder( path, footings ) {
 
 }
 
+// The pad footing (of [ { id, shape, outline } ]) a column at site point [ east, north ] stands on:
+// its middle inside the pad's outline. Null where it isn't on one.
+export function padUnder( at, footings ) {
+
+	return footings.find( footing => footing.shape === 'pad' && insidePolygon( footing.outline, at[ 0 ], at[ 1 ] ) ) ?? null;
+
+}
+
+// The columns (points [ u, v ] in the slab's frame) under a slab: those inside its outline.
+export function columnsUnder( slab, columns ) {
+
+	return columns.filter( ( [ u, v ] ) => insidePolygon( slab.points, u, v ) );
+
+}
+
+// A drop panel under each column inside the slab: a sixth of the span each way from the column's
+// middle (the span the larger of the distances to the next column across and along; with no column
+// to go by, a third of the slab's shorter side across), a quarter of the slab's thickness deep, at
+// least 0.1 m ([ACI318] 8.2.4, verify; A23.3 13.2.5's equivalent). Each kept within the outline's
+// box. [ [ u, v, width, length, depth ] ], m.
+export function dropsAtColumns( slab, columns ) {
+
+	const under = columnsUnder( slab, columns );
+	const box = polygonBounds( slab.points );
+	const shorter = Math.min( box.maxX - box.minX, box.maxY - box.minY );
+	const depth = round( Math.min( DROP.deepest, Math.max( DROP.depth, slab.thickness * DROP.project ) ), 3 );
+	// The nearest other column across (u) and along (v): one counts along an axis when it's more
+	// that way than the other.
+	const spanTo = ( [ u, v ], axis ) => {
+
+		let best = Infinity;
+		for ( const [ u2, v2 ] of under ) {
+
+			const [ a, b ] = axis === 0 ? [ Math.abs( u2 - u ), Math.abs( v2 - v ) ] : [ Math.abs( v2 - v ), Math.abs( u2 - u ) ];
+			if ( a > 1e-6 && b < a / 2 ) best = Math.min( best, a );
+
+		}
+
+		return best;
+
+	};
+	return under.map( column => {
+
+		const spans = [ spanTo( column, 0 ), spanTo( column, 1 ) ].filter( Number.isFinite );
+		const span = spans.length ? Math.max( ...spans ) : shorter;
+		const reach = span * DROP.reach;
+		// Within the outline's box, a side at least the least.
+		const [ u0, u1 ] = [ Math.max( box.minX, column[ 0 ] - reach ), Math.min( box.maxX, column[ 0 ] + reach ) ];
+		const [ v0, v1 ] = [ Math.max( box.minY, column[ 1 ] - reach ), Math.min( box.maxY, column[ 1 ] + reach ) ];
+		const size = x => round( Math.min( DROP.most, Math.max( DROP.least, x ) ), 2 );
+		return [ round( ( u0 + u1 ) / 2, 2 ), round( ( v0 + v1 ) / 2, 2 ), size( u1 - u0 ), size( v1 - v0 ), depth ];
+
+	} );
+
+}
+
 // --- flags ---------------------------------------------------------------------------------------
 
 // What the checks that aren't the forms' say: [ { id, level, text, source } ]. levels as pourLevels
@@ -386,7 +624,17 @@ export function pourFlags( kind, params, shape, levels, { offFooting = false, fo
 	if ( kind === WALL && ( footingStage === 'bars' || footingStage === 'formed' ) ) add( 'footing-unpoured', 'note', 'The footing it stands on is shown not yet poured: it\'s poured (and its side forms stripped) before this wall is formed on it, with its dowels and keyway in.', 'tool default' );
 	if ( kind === WALL && params.thickness < THINNEST - 1e-9 ) add( 'wall-thin', 'note', `${ Math.round( params.thickness * 1000 ) } mm thick: under ${ THINNEST * 1000 } mm there's little room for a curtain of bars, two covers and a vibrator.`, 'tool default' );
 	if ( levels && levels.top < levels.ground - 0.01 ) add( 'under-ground', 'note', `Its top (${ levels.top.toFixed( 2 ) }) is below the ground under it (${ levels.ground.toFixed( 2 ) }), so it's buried and hidden: dig for it first (an excavation or a trench), or set its level.`, 'Tool check: levels' );
-	const sharp = params.points && ! ( kind === FOOTING && params.shape === 'pad' ) ? sharpBends( params.points ) : 0;
+	const suspended = kind === SLAB && params.support !== 'on-grade';
+	if ( suspended && params.thickness < SLAB_THINNEST - 1e-9 ) add( 'slab-thin', 'warn', `${ Math.round( params.thickness * 1000 ) } mm is thin for a suspended slab: under ${ SLAB_THINNEST * 1000 } mm there's little room for two mats of bars and their cover. The structural engineer's to say.`, 'tool default' );
+	if ( suspended && params.drops.some( drop => drop[ 4 ] < params.thickness * DROP.project - 1e-9 ) ) add( 'drop-small', 'note', `A drop panel projects less than a quarter of the slab's thickness (${ Math.round( params.thickness * DROP.project * 1000 ) } mm) under it: too shallow to count as a drop panel. The structural engineer's to say.`, 'ACI 318-19 8.2.4 (verify); CSA A23.3-19 13.2.5' );
+	if ( kind === COLUMN ) {
+
+		const least = Math.min( params.width, columnLength( params ) );
+		if ( params.height > SLENDER * least + 1e-9 ) add( 'column-slender', 'note', `${ params.height.toFixed( 2 ) } m tall is over ${ SLENDER } times its least side (${ Math.round( least * 1000 ) } mm): a slender column, the structural engineer's to check. Brace its forms well.`, 'tool default' );
+
+	}
+
+	const sharp = params.points && ( kind === WALL || ( kind === FOOTING && params.shape !== 'pad' ) ) ? sharpBends( params.points ) : 0;
 	if ( sharp ) add( 'sharp-bend', 'note', `${ sharp } bend${ sharp > 1 ? 's turn' : ' turns' } more than ${ SHARPEST }°: drawn bevelled, and hard to form; square it up or split the pour there.`, 'tool default' );
 	return flags;
 
@@ -415,6 +663,26 @@ function pathPoints( list ) {
 	// A loop of fewer than three different points isn't one: its repeat goes.
 	if ( out.length === 3 && out[ 0 ][ 0 ] === out[ 2 ][ 0 ] && out[ 0 ][ 1 ] === out[ 2 ][ 1 ] ) out.pop();
 	return out.length >= 2 ? out : null;
+
+}
+
+// A slab's drops, clamped: [ [ u, v, width, length, depth ] ], at most DROP.count, each whose middle
+// is inside the outline `points`.
+function dropsOf( list, points ) {
+
+	if ( ! Array.isArray( list ) ) return [];
+	const out = [];
+	for ( const drop of list ) {
+
+		if ( out.length >= DROP.count ) break;
+		if ( ! Array.isArray( drop ) || drop.length < 5 ) continue;
+		const [ u, v, w, l, depth ] = drop.map( Number );
+		if ( ! [ u, v, w, l, depth ].every( Number.isFinite ) || ! insidePolygon( points, u, v ) ) continue;
+		out.push( [ round( u, 2 ), round( v, 2 ), round( clamp( w, DROP.least, DROP.most, 1 ), 2 ), round( clamp( l, DROP.least, DROP.most, 1 ), 2 ), round( clamp( depth, DROP.shallowest, DROP.deepest, DROP.depth ), 3 ) ] );
+
+	}
+
+	return out;
 
 }
 
