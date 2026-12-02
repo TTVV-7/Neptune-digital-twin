@@ -612,6 +612,8 @@ ones on a free account (`sidebar.isLocked`); the editor's lock is `entry.locked`
   to them all in the P panel's **N items** pass the locked ones by.
 - **Copies aren't locked:** copying, pasting and duplicating a locked thing gives ordinary ones.
 - **Show panel:** **Locked items (N)** with **Unlock all** (one step to undo) while anything is.
+- **Not a locked layer:** a drawing layer (or a kind's row) locked in the Show panel is the other
+  kind of lock: what's on it can't be selected at all (see Drawing layers below).
 - **Saved** as `locked: true` on the item (`models.toConfig`), with the layout, the project, an
   export and a share link (which is read-only anyway); layouts and clipboards without it load
   unlocked, as before. A library item that's made differently now (`resolveItem`) keeps it.
@@ -820,6 +822,115 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
   the pit's side; Open section lists them in order, draws the tiebacks, labels the pipe; 1:200 and
   V 2:1 give the viewBox they should; B dragged and Ctrl+Z; a second is B, deleted and undone;
   saved and back after a reload; a layout from before saves the same).
+
+## Drawing layers
+
+Layers as AutoCAD has them, in the Show panel (`src/layers.js`, the state in `src/cad-layers.js`),
+for drawing a job up: existing services on one layer, temporary works on another, turned off,
+locked and coloured together.
+
+- **By kind:** each row of things placed (Excavations, Trenches, Markups, Sections, each library
+  category...) has its eye, as before, and now a **padlock**. A locked kind's things can't be
+  selected at all. The eyes stay each viewer's own (remembered in the browser); the padlocks are
+  part of the project.
+- **Your layers:** **+ Layer** (in the Show panel's header) adds "Layer 1", "Layer 2"..., each in
+  the next colour, and makes it current if none is. Under the rows by kind, each has a **current**
+  dot (new markups, dimensions, sections, Measure's Keep and items placed go on it; click again for
+  none), an **eye**, its **name** (double-click to rename; a name another layer has gets a number),
+  how much is on it, its **colour**, a **padlock** and a **delete** (what was on it goes back to no
+  layer; one step to undo, and Undo brings the layer and what was on it back).
+- **Putting things on one:** the P panel's **layer** dropdown under **Locked** (shown once the
+  project has a layer), or for several selected the **N items** folder's: one step to undo. Copies
+  keep their layer, but nothing is pasted onto a locked one: a copy from one goes on no layer.
+- **Off:** what's on it isn't drawn, clicked or bumped into, as with the eyes by kind; a thing shows
+  only while both its kind's row and its layer are on. Placing something on a layer that's off
+  turns it on again, as the eyes by kind do.
+- **Locked layer, or locked kind, versus a locked item:** a locked *item* (Ctrl+L, above) can still
+  be selected, to see its settings, copy it or unlock it. What's on a locked *layer* can't be picked
+  at all: a click looks through it (to what's under it), a box and Ctrl/Cmd+A pass it by, and
+  what was selected on it is let go of when the layer locks. Markups and section lines on it are
+  drawn greyed (60 %); models look as they are. The Locked items count is only about locked items.
+- **Colour by layer:** a markup's colour can be **By layer** (AutoCAD's ByLayer; new markups drawn
+  on a layer of your own start so), drawn in its layer's colour, white on no layer. Section lines on
+  a layer take its colour; on none they're red as before. Markups with a colour of their own keep it.
+- **Drawing settings:** the select beside + Layer: what dimensions (and the Measure card) are
+  written to, **0.1 m** (as before), **0.01 m** or **0.001 m**.
+- **Saved** with the project: the layout extra `cadLayers` `{ layers: [ { id, name, colour, shown?,
+  locked? } ], current, kindLocks: [ 'kind:excavation', 'category:Containers' ], precision }`, each
+  key left out at its default and the extra left out altogether while there are no layers, kind
+  locks or precision; an item's `layer: 'l1'` only when it has one (an id that isn't in the list is
+  no layer). So a layout from before saves byte for byte, and a share link shows the drawing as
+  its author left it (a layer off is off for everyone who opens it).
+- **Claude (MCP):** `get_project` lists `layers` (name, colour, `shown: false`, `locked`,
+  `current`) and each item's `layer` by name; `move_item` and `remove_items` refuse what's on a
+  locked layer, or of a kind locked in the Show panel ("Item 0 (Container) is on the locked layer
+  Existing services; unlock it in the editor's Show panel first. Nothing was changed.").
+- **Tests:** `npm run test:cad-layers` (Node: saved without defaults and the same after loading; no
+  extra for none; off and locked by layer or kind; an unknown id is no layer; removing frees its
+  items; colour by layer) and `npm run test:cad-layers-ui` (+ Layer renamed and current; two
+  dimensions and a section on it; green, and a red note stays red; off and unclickable; locked:
+  click, Ctrl+A and a box pass them by, a pasted copy on no layer, greyed, the Locked items count
+  unaffected; a container put on it from the P panel and undone; deleted and undone; Excavations
+  locked; 0.01 m precision; saved, reloaded and opened by another viewer; an old layout byte for
+  byte), and `npm run test:build-mcp`.
+
+## Print sheets
+
+The plan at a true scale in a title block, with sections beside it, as a PDF to print, email or put
+in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the PDF in
+`src/pdf-sheet.js`).
+
+- **Opening it:** **Print** (beside the snap buttons over Plan O), or **Ctrl/Cmd+P** while the
+  editor is open and nothing is being typed, which opens it instead of the browser's print dialog.
+  It goes into plan view, and the sheet's **viewport** is drawn on the plan as a dashed yellow frame
+  at the chosen scale: drag it to move what's on the sheet; drag its **knob** to turn the sheet
+  (north stays up until it's turned, and a turned sheet's north arrow points the true way). A new
+  sheet starts round everything placed (AutoCAD's zoom extents) at the largest scale that takes it
+  all in; **Fit view** zooms the plan view to the frame.
+- **The card:** **paper** (A3 420 × 297, A1 841 × 594, Arch D 36 × 24 in, Tabloid 11 × 17 in;
+  landscape or portrait), **scale** (1:50, 1:100, 1:200, 1:500, 1:1000), how far it's **turned**,
+  the title block's fields (project, drawing title, drawing number, revision, date (today), drawn,
+  checked, notes), which **sections** go beside the plan, and a **preview** of the sheet as it'll
+  print. **+ Sheet** adds another sheet set up as this one with the next drawing number (SK-101,
+  SK-102...); **Remove** takes one out.
+- **The sheet** (in millimetres, ISO's sheet layout): a frame 10 mm in from the edges (20 mm on the
+  left of A1 and Arch D, ISO 5457's filing margin); along the bottom a strip with the **title block**
+  in the right corner (180 mm wide, ISO 7200's fields: project, drawing title, drawing number, sheet
+  n of m, revision, scale and paper, date, drawn, checked, notes, and the planning-aid note) and to
+  its left the **north arrow**, the **scale bar** (a whole number of metres 50 to 100 mm long, in
+  black and white blocks) with "SCALE 1:200 AT A3", and a key of your layers shown; above it the
+  **plan** ("PLAN 1:200" in its corner) and, when there are sections, a column of them on the right
+  (at least 180 mm wide). Line widths are ISO 128's, simplified: frame 0.7 mm, title block 0.5 and
+  0.25, outlines 0.35, dimensions 0.25, section lines 0.5, grid 0.13.
+- **Export PDF** downloads `<project> - <drawing number>.pdf`, every sheet a page. The frame, title
+  block, grid (whole metres, 2 m apart at 1:100 and labelled every 10 m, E+10 and N-20 as the plan
+  view's), scale bar, north arrow, markups and dimensions (ticks or arrows, the figure along the line,
+  white ones black on paper), section lines (chain line, heavy ends, arrows and letters), and the
+  outlines of what's placed (a pit's top of the cut and its floor dashed, a trench's or a row's line,
+  everything else its footprint; kinds named) are vectors in their layer's colour. Under them, the
+  plan view is rendered as a picture at 200 dpi, camera straight down and orthographic to exactly
+  the viewport's ground, tiled when it's bigger than the graphics card draws at once (markups and
+  section lines are left out of the picture: they're the vectors). Each section is its drawing
+  (`sectionSvg`) at the sheet's scale, or the next that fits its room ("SCALE 1:500" under it,
+  "NOT TO SCALE" if even 1:1000 doesn't), as a 300 dpi picture with "SECTION A-A" in words under it.
+  What's hidden (a layer off, Before) isn't on the sheet. `pdf-lib` (MIT) is fetched only when
+  someone exports.
+- **Why not the browser's print:** its scale depends on the browser's margins and "fit to page", so
+  1:100 wouldn't be 1:100; a PDF made by the app measures true on every machine: 10 m at 1:100 is
+  100 mm (283.46 pt) on the page.
+- **Saved** with the project as the layout extra `sheets`: `[ { paper, landscape, scale, centre:
+  [ e, n ], turn, title: { project, drawing, number, drawnBy, checkedBy, date, revision, notes },
+  sections: [ 'A' ] } ]`, left out until a sheet is changed, so layouts from before save byte for
+  byte.
+- **Tests:** `npm run test:print-sheet` (Node: A3 at 1:100 and its viewport in metres, 10 m east
+  100 mm right; A1's binding margin; Arch D and Tabloid exactly; the scale bar; a sheet turned 30°
+  and its north arrow; the grid; clipping; sections fitted at the next scale; a two-page PDF read
+  back with pdf-lib: A3's 1190.55 × 841.89 pt, the title block's words, grid lines 10 m apart
+  283.46 pt apart from its own drawing operators) and `npm run test:print-sheet-ui` (Print opens the
+  card in plan view; A3 1:200 with the title typed and the frame 0.2 m a millimetre on the plan;
+  dragged; section A-A ticked; Export PDF read in Node: one A3 page, the title block's words, the
+  plan and the section as images, SECTION A-A; + Sheet at A1 1:500 gives two pages; saved and back
+  after a reload; Ctrl+P; an old layout byte for byte).
 
 ## How it's put together
 
