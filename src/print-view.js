@@ -21,7 +21,8 @@ import { blocks, isTyping } from './walk.js';
 // The PDF (pdf-sheet.js, with pdf-lib fetched only now) is made by the app, not the browser's print,
 // so 1:100 measures 1:100 on every machine: the title block, frame, grid, scale bar, north arrow,
 // markups and dimensions, section lines, outlines of what's placed and the layers' key are vectors
-// (print-sheet.js lays them out); under them the plan view is a picture (raster: the pits' walls,
+// (print-sheet.js lays them out), as is a CAD underlay's linework and text (cad-underlays.js); under
+// them the plan view is a picture (raster: the pits' walls,
 // walers and what's placed as the 3D view draws them), rendered at DPI (less on a sheet too big for
 // one canvas), tiled when it's bigger than the graphics card can draw at once; the sections are drawn
 // (site-section-card.js sectionSvg) at the sheet's scale, or the next that fits beside the plan, their
@@ -490,6 +491,8 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 			const kind = getKind( entry.kind );
 			if ( entry.kind === 'markup' ) markupOnPaper( entry, content, mm, precision, lines, texts );
 			else if ( entry.kind === SECTION ) sectionOnPaper( entry, mm, lines, texts );
+			// A kind that draws itself on paper (a CAD underlay's lines and words).
+			else if ( kind?.paper ) kind.paper( entry, { lines, texts, mm } );
 			else {
 
 				const colour = paperColour( entry, OUTLINE );
@@ -668,8 +671,8 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 
 	}
 
-	// The layers on the sheet, for its key: those of your own that are shown.
-	const layerKey = () => ( layers?.drawing.layers ?? [] ).filter( layer => layer.shown ).map( ( { name, colour } ) => ( { name, colour } ) );
+	// The layers on the sheet, for its key: those of your own that are shown (not a CAD drawing's).
+	const layerKey = () => ( layers?.drawing.layers ?? [] ).filter( layer => layer.shown && ! layer.group ).map( ( { name, colour } ) => ( { name, colour } ) );
 
 	// A sheet as a page (print-sheet.js), with the plan's picture (at dpi) and the sections' pictures.
 	async function pageFor( s, number, count, dpi = DPI ) {
@@ -730,7 +733,7 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 		const tile = Math.min( TILE, renderer.capabilities.maxTextureSize );
 		const selection = sidebar.getSelection();
 		sidebar.deselect();
-		const drawn = models.entries.filter( e => ( e.kind === 'markup' || e.kind === SECTION ) && e.pivot.visible );
+		const drawn = models.entries.filter( e => ( e.kind === 'markup' || e.kind === SECTION || getKind( e.kind )?.paper ) && e.pivot.visible );
 		for ( const e of drawn ) e.pivot.visible = false;
 		const was = {
 			size: renderer.getSize( new Vector2() ),
