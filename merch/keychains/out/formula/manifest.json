@@ -1,0 +1,27 @@
+{
+  "name": "formula",
+  "orientation": "side",
+  "clearance": 0.35,
+  "parts": [
+    {
+      "file": "formula-body.stl",
+      "colour": "#e8562a",
+      "moving": false
+    },
+    {
+      "file": "formula-accent.stl",
+      "colour": "#ffffff",
+      "moving": false
+    },
+    {
+      "file": "formula-axle-rear.stl",
+      "colour": "#1b1b1b",
+      "moving": true
+    },
+    {
+      "file": "formula-axle-front.stl",
+      "colour": "#1b1b1b",
+      "moving": true
+    }
+  ]
+}

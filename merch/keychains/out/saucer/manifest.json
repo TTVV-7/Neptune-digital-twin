@@ -1,0 +1,22 @@
+{
+  "name": "saucer",
+  "orientation": "flat",
+  "clearance": 0.35,
+  "parts": [
+    {
+      "file": "saucer-hull.stl",
+      "colour": "#b7c2cc",
+      "moving": false
+    },
+    {
+      "file": "saucer-window.stl",
+      "colour": "#7fd6ff",
+      "moving": false
+    },
+    {
+      "file": "saucer-ring.stl",
+      "colour": "#ff9f1c",
+      "moving": true
+    }
+  ]
+}
