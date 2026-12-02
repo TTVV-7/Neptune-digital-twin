@@ -111,12 +111,12 @@ export const PIPE_LENGTHS = { pvc: 14 * FT, hdpe: 20 * FT, rcp: 8 * FT };
 
 // --- weights -----------------------------------------------------------------------------------------
 
-// Rough weights (kg): per metre of a Z-sheet 0.6 m wide, of a W360 waler, of strut pipe (324, 508 and
+// Rough weights (kg): per metre of a Z-sheet 0.6 m wide, of a W360 waler and a W610 (W610x125), of strut pipe (324, 508 and
 // 610 mm, by span), of a tieback's strand, and a tieback's head (shoring.js's own, moved here). Then
 // per m² of slide rail panel, per metre of slide rail post, per metre of roller strut, per m² of
 // trench box panel, per metre of hydraulic shore rail, per cylinder (shoring.js's inline figures,
 // named), per sheet of plywood and FinForm, and per metre of brace waler (tool default).
-export const KG = { sheet: 65, waler: 100, strut: [ [ 12, 97 ], [ 20, 150 ], [ Infinity, 200 ] ], strand: 5, head: 30, railPanel: 120, railPost: 200, railStrut: 90, boxPanel: 105, shoreRail: 5, cylinder: 12, plywood: 20, finform: 15, braceWaler: 8 };
+export const KG = { sheet: 65, waler: 100, waler610: 125, strut: [ [ 12, 97 ], [ 20, 150 ], [ Infinity, 200 ] ], strand: 5, head: 30, railPanel: 120, railPost: 200, railStrut: 90, boxPanel: 105, shoreRail: 5, cylinder: 12, plywood: 20, finform: 15, braceWaler: 8 };
 
 // --- room for the wall -------------------------------------------------------------------------------
 

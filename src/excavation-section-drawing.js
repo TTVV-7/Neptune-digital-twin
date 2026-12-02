@@ -402,6 +402,9 @@ export function sectionDrawing( design, { along = false, at = 0, groundAt = () =
 	const { geom, plan, stage, stages, params, quantities } = design;
 	if ( geom.polygon ) return polygonSection( design, { along, at, groundAt, heading, unit } );
 	const D = geom.depth;
+	// The walers' depth from the wall's face (a plan worked out before they had sizes: a W360); cut,
+	// they're drawn that wide and a W360's flange high.
+	const WALER = plan.waler?.depth ?? WALER_DEPTH;
 	const finished = stage.index === stages.length - 1;
 	const { left, right, far } = cutSides( geom, along );
 	const { from, to } = sectionRange( design, along );
@@ -463,7 +466,7 @@ export function sectionDrawing( design, { along = false, at = 0, groundAt = () =
 		const spans = Math.min( wa, wb ) - NEAR <= at && at <= Math.max( wa, wb ) + NEAR;
 		if ( m.type === 'waler' ) {
 
-			if ( profileSide( m.side ) && spans ) inPlane.push( { kind: 'member', points: rect( sa - WALER_DEPTH / 2, sa + WALER_DEPTH / 2, ya - WALER_DEPTH / 2, ya + WALER_DEPTH / 2 ), member: 'waler', level: m.level, cut: true } );
+			if ( profileSide( m.side ) && spans ) inPlane.push( { kind: 'member', points: rect( sa - WALER / 2, sa + WALER / 2, ya - WALER_DEPTH / 2, ya + WALER_DEPTH / 2 ), member: 'waler', level: m.level, cut: true } );
 			else if ( m.side === far.n && once( `far-waler-${ m.level }` ) ) lines.push( { kind: 'level', points: [ [ sa, ya ], [ sb, yb ] ], dashed: true } );
 
 		} else if ( m.type === 'strut' ) {
@@ -546,7 +549,7 @@ export function sectionDrawing( design, { along = false, at = 0, groundAt = () =
 
 			}
 
-			return { side, dir, outline, inner, face: inner - dir * WALER_DEPTH, toe, top, system };
+			return { side, dir, outline, inner, face: inner - dir * WALER, toe, top, system };
 
 		}
 
@@ -728,6 +731,7 @@ function polygonSection( design, { along, at, groundAt, heading, unit } ) {
 
 	const { geom, plan, stage, stages, params, quantities } = design;
 	const D = geom.depth;
+	const WALER = plan.waler?.depth ?? WALER_DEPTH;
 	const { run } = geom.profile;
 	const finished = stage.index === stages.length - 1;
 	const { left, right, far } = cutSides( geom, along );
@@ -834,7 +838,7 @@ function polygonSection( design, { along, at, groundAt, heading, unit } ) {
 		for ( const m of plan.members.filter( m => m.type === 'waler' && m.side === edge.n && m.level < stage.installed ) ) {
 
 			const y = m.a[ 1 ];
-			fills.push( { kind: 'member', points: rect( inner, inner - dir * WALER_DEPTH * k2, y - WALER_DEPTH / 2, y + WALER_DEPTH / 2 ), member: 'waler', level: m.level, cut: true } );
+			fills.push( { kind: 'member', points: rect( inner, inner - dir * WALER * k2, y - WALER_DEPTH / 2, y + WALER_DEPTH / 2 ), member: 'waler', level: m.level, cut: true } );
 
 		}
 
@@ -844,7 +848,7 @@ function polygonSection( design, { along, at, groundAt, heading, unit } ) {
 
 			const back = s + dir * Math.max( system.back, PILE_OUT ) * k2;
 			dim( 'toe', 'v', - D, toe, back + dir * 3 * unit, back, `toe ${ metres( plan.toe ) }`, plan.toe );
-			plan.levels.forEach( ( z, i ) => label( `level-${ edge.n }-${ i + 1 }`, inner - dir * ( WALER_DEPTH * k2 + 0.15 ), - z, `L${ i + 1 }`, dir > 0 ? 'end' : 'start', 'level', z ) );
+			plan.levels.forEach( ( z, i ) => label( `level-${ edge.n }-${ i + 1 }`, inner - dir * ( WALER * k2 + 0.15 ), - z, `L${ i + 1 }`, dir > 0 ? 'end' : 'start', 'level', z ) );
 			toeShown = true;
 
 		}
@@ -1142,7 +1146,7 @@ export function quantityRows( design, piles = design.quantities.piles ) {
 		if ( lagging > 0 ) rows.push( [ 'Lagging', `${ volumeText( lagging ) } m²` ] );
 		rows.push( [ 'Embedment', `${ plan.toe.toFixed( 2 ) } m below the floor` ] );
 		if ( plan.levels.length ) rows.push( [ 'Support levels', plan.levels.map( z => `${ z.toFixed( 2 ) }` ).join( ', ' ) + ' m down' ] );
-		if ( q.walers > 0 ) rows.push( [ 'Walers', `${ volumeText( q.walers ) } m` ] );
+		if ( q.walers > 0 ) rows.push( [ 'Walers', `${ volumeText( q.walers ) } m${ plan.waler ? ` (${ plan.waler.size })` : '' }` ] );
 		if ( q.struts.count ) rows.push( [ 'Struts', `${ q.struts.count }, ${ volumeText( q.struts.metres ) } m in all` ] );
 		if ( q.corners ) rows.push( [ 'Corner braces', String( q.corners ) ] );
 		if ( q.kingPosts ) rows.push( [ 'King posts', String( q.kingPosts ) ] );
