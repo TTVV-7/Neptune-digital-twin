@@ -1,0 +1,32 @@
+{
+  "name": "wedge",
+  "orientation": "side",
+  "clearance": 0.35,
+  "parts": [
+    {
+      "file": "wedge-body.stl",
+      "colour": "#2fb3c0",
+      "moving": false
+    },
+    {
+      "file": "wedge-accent.stl",
+      "colour": "#ff4f9a",
+      "moving": false
+    },
+    {
+      "file": "wedge-axle-front.stl",
+      "colour": "#1b1b1b",
+      "moving": true
+    },
+    {
+      "file": "wedge-axle-rear.stl",
+      "colour": "#1b1b1b",
+      "moving": true
+    },
+    {
+      "file": "wedge-lightbar.stl",
+      "colour": "#f2c230",
+      "moving": true
+    }
+  ]
+}

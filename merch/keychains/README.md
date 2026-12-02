@@ -7,7 +7,7 @@ its moving parts already in place: no supports, no assembly, no glue.
 |---|---|---|
 | **Formula racer** (`out/formula/`) | four wheels roll | on its side, ~20 mm tall |
 | **Retro wedge** (`out/wedge/`) | rolls, and a pop-up light bar flips up and clicks back down | on its side, ~20 mm tall |
-| **Flying saucer** (`out/saucer/`) | the rim ring spins round the hull; the key ring goes through the middle | flat |
+| **Flying saucer** (`out/saucer/`) | the rim ring spins round the hull; the key ring goes through a tunnel in the dome, clear of the ring | flat |
 | **Clearance coupon** (`out/coupon/`) | five wheels at gaps of 0.25 to 0.45 mm | on its side |
 
 ![The three keychains](out/lineup.png)
@@ -65,7 +65,7 @@ lies flat. Don't rotate or scale them: scaling changes the gaps.
   until it clicks shut. It loosens after a few goes.
 - **Saucer:** hold the hull and spin the ring with a thumb, both ways.
 
-Thread a split ring through the hole: at the back of each car, through the middle of the saucer.
+Thread a split ring through the hole at the back of each car (7 mm on the formula, 6.2 mm on the wedge; both take a 25 mm ring), or through the tunnel in the saucer's dome. The saucer's key ring loops round the fixed dome only, so the ring stays free to spin.
 
 ## Rebuilding
 
@@ -84,7 +84,7 @@ cd render && npm install && cd .. && node render/render.mjs   # preview pictures
 moving part is clear of everything else by at least the gap, and by more in the first layer; it is
 held in (it can't slide out along its axle); the light bar swings its full travel hitting only its
 click finger; nothing faces down more steeply than 45° except on the bed; no outline feature is
-thinner than 1.2 mm; the key-ring hole is at least 4.5 mm with 2 mm of material round it; and each
+thinner than 1.2 mm; the key-ring hole is at least 4.5 mm with 2 mm of material round it (the cars' holes are bigger, because they run the full 20 mm width and a curved split ring needs the room); and each
 car's wheels are its lowest points.
 
 ## How it works

@@ -97,7 +97,9 @@ def test_finger_dimensions():
 
 
 def test_socket_wraps(model):
-    """The body wraps the drum at least 220 degrees (sampled off the ridge, at z = 5)."""
+    """The body wraps the drum at least 220 degrees (sampled off the ridge, at z = 5). This counts
+    the click finger, which is part of the body; that the rigid body alone holds the drum in the
+    plane is test_retained_in_plane's job."""
     sl = model.fixed().slice(5.0)
     hx, hy = wedge.HINGE
     r = wedge.R_D + CLEARANCE + 0.15

@@ -75,7 +75,7 @@ NUB_Z0 = 3.5                     # the nub runs full depth from here to W - NUB_
 
 FRONT = (32.5, 6.0)              # front axle (x, wheel_r)
 REAR = (14.5, 6.25)
-KEYRING = (5.2, 12.4, 4.8)
+KEYRING = (4.6, 13.0, 6.2)
 INLAY = 0.4
 
 
@@ -412,8 +412,10 @@ def _bar(p0, p1, w):
 
 
 STRIPE_W = 0.8
-STRIPE = [((26.2, 14.8), (10.6, 14.8)),          # under the roof and deck, over the rear wheel
-          ((10.9, 14.65), (7.6, 16.45))]         # kicking up into the spoiler
+# Kept 0.8 mm or more (body) clear of the deck and spoiler edge and of the text: the kick runs
+# parallel to the spoiler's slope rather than converging on it.
+STRIPE = [((26.2, 14.65), (10.9, 14.65)),        # under the roof and deck, over the rear wheel
+          ((11.2, 14.5), (7.8, 15.75))]          # kicking up into the spoiler
 TEXT = ("WD", 0.65, 20.5, 10.2)                  # text, pixel size, left, baseline
 
 
