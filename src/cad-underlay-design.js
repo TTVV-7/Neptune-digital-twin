@@ -316,7 +316,9 @@ export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, max
 			const g = byLayer.get( name );
 			const l = info.get( name );
 			const layer = { name, colour: l?.colour ?? aciColour( 7 ) };
-			if ( l && ( ! l.on || l.frozen ) ) layer.off = true;
+			// Off or frozen in the DXF, or Defpoints (dimensions' definition points, which AutoCAD
+			// never plots): off to start with.
+			if ( ( l && ( ! l.on || l.frozen ) ) || name.toLowerCase() === 'defpoints' ) layer.off = true;
 			const lines = pack( g.lines, tolerance );
 			if ( lines ) layer.lines = lines;
 			if ( g.circles.length ) layer.circles = packPoints( g.circles, c => [ Math.round( c.radius * k * 1000 ) ] );

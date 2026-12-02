@@ -23,7 +23,8 @@
 //   warnings: [ 'Left out: 2 3DSOLID' ... ],
 // }
 //
-// Supported: LINE, LWPOLYLINE and POLYLINE (bulges as arcs; 3D polylines flattened; meshes and
+// Only model space is read: what's in paper space (group 67 = 1: a layout's title block) is left
+// out. Supported: LINE, LWPOLYLINE and POLYLINE (bulges as arcs; 3D polylines flattened; meshes and
 // polyface meshes left out), ARC, CIRCLE, ELLIPSE, SPLINE (from its control points and knots, or its
 // fit points), TEXT, MTEXT and ATTRIB (plain text: formatting codes taken out), INSERT (scaled,
 // turned, mirrored, arrayed, nested; what's on layer 0 in a block takes the insert's layer, as
@@ -869,6 +870,14 @@ export function parseDxf( input ) {
 	}
 
 	for ( const e of entities ) {
+
+		// Paper space (a layout's title block and viewports, kept in ENTITIES too): not the drawing.
+		if ( e.get( 67 ) === '1' ) {
+
+			skip( 'paper space entity' );
+			continue;
+
+		}
 
 		if ( e.type !== 'SEQEND' ) {
 

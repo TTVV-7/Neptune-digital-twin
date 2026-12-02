@@ -200,6 +200,9 @@ test( 'a layer of its own for each DXF layer, in the underlay\'s group; off and 
 	const saved = saveLayers( updateLayer( state, added.ids[ 0 ], { locked: true, colour: '#123456' } ) );
 	assert.deepEqual( saved.layers[ 1 ], { id: added.ids[ 0 ], name: 'WALLS', colour: '#123456', locked: true, group: 'iabc12345' } );
 	assert.deepEqual( normaliseLayers( JSON.parse( JSON.stringify( saved ) ) ).layers[ 1 ].group, 'iabc12345' );
+	// Defpoints (dimensions' definition points, never plotted) comes in off.
+	const defpoints = makeUnderlay( { ...drawing( 'r2000-lot-ft.dxf' ), lines: [ { layer: 'Defpoints', points: [ [ 0, 0 ], [ 1, 1 ] ], closed: false, from: 'line' } ], texts: [], layers: [ { name: 'Defpoints', colour: '#ffffff', aci: 7, on: true, frozen: false, locked: false } ] }, { name: 'd' } );
+	assert.equal( defpoints.params.layers[ 0 ].off, true );
 	// More than a hundred layers in a drawing is fine: the hundred is for your own.
 	const many = addGroupLayers( emptyLayers(), 'ibig', Array.from( { length: 250 }, ( _, i ) => ( { name: `L${ i }` } ) ) );
 	assert.equal( normaliseLayers( saveLayers( many.state ) ).layers.length, 250 );

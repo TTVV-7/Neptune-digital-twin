@@ -106,8 +106,9 @@ test( 'R12: polyline with a bulge, nested blocks on the insert\'s layer, text, p
 	assert.equal( d.texts[ 1 ].rotation, 90 );
 	assert.deepEqual( d.points, [ { layer: 'TEXT', at: [ 7000, 6000 ] } ] );
 	assert.ok( onLayer( d, 'HIDDEN-OFF' ).length === 1 && onLayer( d, 'FROZEN' ).length === 1, 'layers off and frozen are still read' );
-	assert.deepEqual( d.extents, { min: [ - 900, 0 ], max: [ 20000, 12000 ] } );
+	assert.deepEqual( d.extents, { min: [ - 900, 0 ], max: [ 20000, 12000 ] }, 'paper space left out' );
 	assert.equal( d.counts.WALLS, 4 );
+	assert.ok( d.warnings.includes( 'Left out: 1 paper space entity' ) );
 	assert.equal( d.counts.DOORS, 1, 'one insert' );
 
 } );
