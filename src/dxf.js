@@ -144,7 +144,8 @@ function textOf( input ) {
 const binary = () => new DxfError( 'This is a binary DXF. Save it again as an ASCII DXF (in AutoCAD: Save As, DXF, Tools > Options > DXF Options: ASCII), then import that.' );
 const dwg = () => new DxfError( 'This is a DWG, AutoCAD\'s own format, which can\'t be read here. In AutoCAD use Save As and pick a DXF type (AutoCAD 2018 DXF is fine), or convert it with a free DWG to DXF converter (ODA File Converter), then import the .dxf.' );
 
-// [ [ code, value ], ... ] from the text: codes as numbers, values as trimmed strings.
+// [ [ code, value ], ... ] from the text: codes as numbers, values as trimmed strings, except text
+// (1 and 3: MTEXT is split into 250-character chunks, and a space at a join is part of the words).
 function pairsOf( text ) {
 
 	const lines = text.split( /\r\n|\r|\n/ );
@@ -160,7 +161,7 @@ function pairsOf( text ) {
 
 		}
 
-		pairs.push( [ code, code === 1 || code === 3 ? lines[ i + 1 ].replace( /^\s+/, '' ).replace( /\s+$/, '' ) : lines[ i + 1 ].trim() ] );
+		pairs.push( [ code, code === 1 || code === 3 ? lines[ i + 1 ].replace( /\r+$/, '' ) : lines[ i + 1 ].trim() ] );
 
 	}
 
@@ -397,8 +398,9 @@ function bulgePoints( p, q, bulge ) {
 	if ( chord < EPSILON ) return [ [ p[ 0 ], p[ 1 ] ] ];
 	const sweep = 4 * Math.atan( bulge );
 	const r = chord / ( 2 * Math.sin( Math.abs( sweep ) / 2 ) );
-	// The centre: from the chord's middle, along its normal (to the left for a positive bulge).
-	const h = r * Math.cos( Math.abs( sweep ) / 2 ) * Math.sign( bulge ) * ( Math.abs( sweep ) > Math.PI ? - 1 : 1 );
+	// The centre: from the chord's middle, along its normal (to the left for a positive bulge under
+	// half a circle; past half a circle the cosine turns negative and takes it across the chord).
+	const h = r * Math.cos( Math.abs( sweep ) / 2 ) * Math.sign( bulge );
 	const mx = ( p[ 0 ] + q[ 0 ] ) / 2, my = ( p[ 1 ] + q[ 1 ] ) / 2;
 	const cx = mx - dy / chord * h, cy = my + dx / chord * h;
 	const a0 = Math.atan2( p[ 1 ] - cy, p[ 0 ] - cx );
@@ -471,7 +473,8 @@ export function plainText( raw, mtext = false ) {
 	const LB = '\u0001', RB = '\u0002', BS = '\u0003';
 	s = s.replace( /\\\\/g, BS ).replace( /\\\{/g, LB ).replace( /\\\}/g, RB );
 	s = s.replace( /\\S([^;]*?)[#^/]([^;]*?);/g, '$1/$2' );
-	s = s.replace( /\\[pP]\s*[xilrjcdqt0-9.,*]*;/g, '' );
+	// Paragraph settings (\pxi-3,l3;): lowercase only; \P is a new paragraph.
+	s = s.replace( /\\p\s*[xilrjcdqt0-9.,*-]*;/g, '' );
 	s = s.replace( /\\[fFhHcCtTqQwWaAzZ][^;]*;/g, '' );
 	s = s.replace( /\\P/g, '\n' ).replace( /\\N/g, '\n' ).replace( /\\X/g, '\n' ).replace( /\\~/g, ' ' );
 	s = s.replace( /\\[lLoOkK]/g, '' );
@@ -730,12 +733,23 @@ export function parseDxf( input ) {
 
 				if ( e.type === 'ATTRIB' && ( e.num( 70, 0 ) & 1 ) ) break;
 				const h = e.num( 72, 0 ), v = e.num( 74, e.type === 'TEXT' ? e.num( 73, 0 ) : 0 );
-				const aligned = h !== 0 || v !== 0;
+				// Aligned (3) and fit (5) run from the first point to the second, on the baseline: drawn
+				// from the first, left, turned along.
+				const between = ( h === 3 || h === 5 ) && v === 0;
+				const aligned = ! between && ( h !== 0 || v !== 0 );
 				const at = aligned && e.get( 11 ) !== undefined ? [ e.num( 11 ), e.num( 21 ) ] : [ e.num( 10 ), e.num( 20 ) ];
+				let rotation = e.num( 50, 0 );
+				if ( between && e.get( 11 ) !== undefined ) {
+
+					const dx = e.num( 11 ) - e.num( 10 ), dy = e.num( 21 ) - e.num( 20 );
+					if ( Math.hypot( dx, dy ) > EPSILON ) rotation = Math.atan2( dy, dx ) * 180 / Math.PI;
+
+				}
+
 				// "Middle" (4) centres both ways.
-				const align = TEXT_ALIGN[ h ] ?? 'left';
+				const align = between ? 'left' : TEXT_ALIGN[ h ] ?? 'left';
 				const valign = h === 4 ? 'middle' : TEXT_VALIGN[ v ] ?? 'baseline';
-				addText( layer, at, e.num( 40, 1 ), e.num( 50, 0 ), plainText( e.get( 1, '' ) ), align, valign, then( ocsOf( e, e.num( 30, 0 ) ), m ) );
+				addText( layer, at, e.num( 40, 1 ), rotation, plainText( e.get( 1, '' ) ), align, valign, then( ocsOf( e, e.num( 30, 0 ) ), m ) );
 				break;
 
 			}

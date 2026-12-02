@@ -213,3 +213,73 @@ test( 'binary DXF and DWG are refused, saying what to do', () => {
 	assert.throws( () => parseDxf( 'hello, world' ), err => err instanceof DxfError && /not a DXF/i.test( err.message ) );
 
 } );
+
+// A drawing of just these entities.
+const dxfOf = ( ...entities ) => `0\nSECTION\n2\nENTITIES\n${ entities.join( '' ) }0\nENDSEC\n0\nEOF\n`;
+const lwpolyline = bulge => `0\nLWPOLYLINE\n8\nA\n90\n2\n70\n0\n10\n1\n20\n0\n42\n${ bulge }\n10\n-1\n20\n0\n`;
+const hatchLoop = bulge => `0\nHATCH\n8\nH\n10\n0\n20\n0\n30\n0\n2\nSOLID\n70\n1\n71\n0\n91\n1\n92\n2\n72\n1\n73\n1\n93\n2\n10\n1\n20\n0\n42\n${ bulge }\n10\n-1\n20\n0\n42\n0\n97\n0\n75\n0\n76\n1\n98\n0\n`;
+
+// All but (at most) one of the points are r from (cx, cy), spanning the y range given.
+function isArc( points, [ cx, cy ], r, [ y0, y1 ] ) {
+
+	const arc = points.filter( p => Math.abs( Math.hypot( p[ 0 ] - cx, p[ 1 ] - cy ) - r ) < 1e-6 );
+	assert.ok( arc.length >= points.length - 1, `points on the circle about (${ cx }, ${ cy }) r ${ r }: ${ JSON.stringify( points ) }` );
+	const ys = arc.map( p => p[ 1 ] );
+	assert.ok( Math.abs( Math.min( ...ys ) - y0 ) < 0.01 && Math.abs( Math.max( ...ys ) - y1 ) < 0.01, `y from ${ y0 } to ${ y1 }: ${ Math.min( ...ys ) }..${ Math.max( ...ys ) }` );
+
+}
+
+test( 'bulges over 1 (arcs past half a circle): the centre on the right side', () => {
+
+	// (1, 0) to (-1, 0), bulge 2: 253.7° counterclockwise about (0, 0.75), radius 1.25, over the top.
+	let d = parseDxf( dxfOf( lwpolyline( 2 ) ) );
+	let line = d.lines[ 0 ];
+	isArc( line.points, [ 0, 0.75 ], 1.25, [ 0, 2 ] );
+	assert.deepEqual( line.points[ 0 ], [ 1, 0 ] );
+	assert.deepEqual( line.points.at( - 1 ), [ - 1, 0 ] );
+	assert.ok( Math.hypot( line.points.at( - 2 )[ 0 ] + 1, line.points.at( - 2 )[ 1 ] ) < 0.3, 'it ends at the next vertex, not a jump to it' );
+	assert.ok( Math.abs( d.extents.min[ 1 ] ) < 1e-9 && Math.abs( d.extents.max[ 1 ] - 2 ) < 0.01, JSON.stringify( d.extents ) );
+
+	// Bulge -2: the mirror, underneath.
+	d = parseDxf( dxfOf( lwpolyline( - 2 ) ) );
+	isArc( d.lines[ 0 ].points, [ 0, - 0.75 ], 1.25, [ - 2, 0 ] );
+
+	// tan(3π/8) = 2.414: three quarters of a circle about (0, 1), radius √2.
+	d = parseDxf( dxfOf( lwpolyline( Math.tan( 3 * Math.PI / 8 ) ) ) );
+	isArc( d.lines[ 0 ].points, [ 0, 1 ], Math.SQRT2, [ 0, 1 + Math.SQRT2 ] );
+	assert.ok( Math.abs( d.extents.max[ 1 ] - ( 1 + Math.SQRT2 ) ) < 0.01 && Math.abs( d.extents.min[ 0 ] + Math.SQRT2 ) < 0.01, JSON.stringify( d.extents ) );
+
+	// The same in a hatch's polyline boundary.
+	for ( const [ bulge, centre, r, ys ] of [ [ 2, [ 0, 0.75 ], 1.25, [ 0, 2 ] ], [ Math.tan( 3 * Math.PI / 8 ), [ 0, 1 ], Math.SQRT2, [ 0, 1 + Math.SQRT2 ] ] ] ) {
+
+		d = parseDxf( dxfOf( hatchLoop( bulge ) ) );
+		line = d.lines[ 0 ];
+		assert.equal( line.from, 'hatch' );
+		assert.ok( line.closed );
+		isArc( line.points, centre, r, ys );
+		assert.ok( Math.hypot( line.points.at( - 1 )[ 0 ] + 1, line.points.at( - 1 )[ 1 ] ) < 0.3, 'the arc ends next to (-1, 0)' );
+
+	}
+
+} );
+
+test( 'MTEXT: spaces at the 250-character chunk joins kept, \\P a new paragraph', () => {
+
+	const mtext = '0\nMTEXT\n8\nA\n10\n0\n20\n0\n40\n1\n3\nCONTRACTOR TO VERIFY \n1\nALL DIMENSIONS\n'
+		+ '0\nMTEXT\n8\nA\n10\n0\n20\n0\n40\n1\n3\nSLAB\n1\n THK\n'
+		+ '0\nMTEXT\n8\nA\n10\n0\n20\n0\n40\n1\n1\nSLAB\\P12;THK \\pxi-3,l3;LIST\n';
+	const d = parseDxf( dxfOf( mtext ) );
+	assert.deepEqual( d.texts.map( t => t.text ), [ 'CONTRACTOR TO VERIFY ALL DIMENSIONS', 'SLAB THK', 'SLAB\n12;THK LIST' ] );
+
+} );
+
+test( 'TEXT aligned (72 = 3) and fit (72 = 5): at its first point, left, turned along to its second', () => {
+
+	const text = ( h, x2, y2, word ) => `0\nTEXT\n8\nA\n10\n2\n20\n3\n40\n1\n72\n${ h }\n11\n${ x2 }\n21\n${ y2 }\n1\n${ word }\n`;
+	const d = parseDxf( dxfOf( text( 3, 12, 3, 'ALIGNED' ), text( 5, 2, 13, 'FIT' ), text( 1, 12, 3, 'CENTRED' ) ) );
+	const [ aligned, fit, centred ] = d.texts;
+	assert.deepEqual( [ aligned.at, aligned.align, aligned.valign, aligned.rotation ], [ [ 2, 3 ], 'left', 'baseline', 0 ] );
+	assert.deepEqual( [ fit.at, fit.align, fit.valign, fit.rotation ], [ [ 2, 3 ], 'left', 'baseline', 90 ] );
+	assert.deepEqual( [ centred.at, centred.align ], [ [ 12, 3 ], 'center' ] );
+
+} );
