@@ -622,7 +622,7 @@ export function slabFalsework( params, shape, levels, groundAt = () => levels.gr
 		reshores: reshoreCount,
 		load,
 	};
-	const where = at => `E${ at[ 0 ] >= 0 ? '+' : '' }${ at[ 0 ].toFixed( 1 ) } N${ at[ 1 ] >= 0 ? '+' : '' }${ at[ 1 ].toFixed( 1 ) }`;
+	const where = at => `( ${ at[ 0 ].toFixed( 1 ) }, ${ at[ 1 ].toFixed( 1 ) } ) m from its middle`;
 	if ( grid.fails.length ) flag( 'shore-load', 'stop', `No ${ grid.fails.join( ' or ' ) } spacing carries ${ load.total.toFixed( 1 ) } kPa: a heavier beam or shore, or a thinner pour. Laid out at the closest step for now.`, SOURCES.spans );
 	if ( overloaded ) flag( 'shore-load', 'stop', `${ overloaded } shore${ overloaded > 1 ? 's carry' : ' carries' } more than ${ support.swl } kN: closer shores or heavier ones.`, SOURCES.shores );
 	if ( tooLong ) flag( 'shore-long', 'stop', `${ tooLong.length.toFixed( 1 ) } m from the sill to the stringer at ${ where( tooLong.at ) }: longer than ${ support.kind } post shores go (${ support.sizes[ support.sizes.length - 1 ][ 1 ].toFixed( 1 ) } m). Frames, or aluminium shores.`, SOURCES.shores );

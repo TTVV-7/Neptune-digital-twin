@@ -13,6 +13,7 @@
 // drops and reshores. And drawn at real size (src/formwork-runs.js).
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as S from '../src/concrete-sizes.js';
 import * as P from '../src/form-pressure.js';
@@ -311,6 +312,14 @@ test( 'the saved format: SAVED_2 round-trips byte for byte', () => {
 		assert.equal( JSON.stringify( save( normalise( params ) ) ), JSON.stringify( params ), params.label );
 
 	}
+
+} );
+
+test( 'the UI suite\'s copy of SAVED and SAVED_2 is the same', () => {
+
+	// scripts/test-concrete-saved.json: the fixtures as scripts/test-concrete-ui.mjs places them in a page.
+	const copy = JSON.parse( readFileSync( new URL( './test-concrete-saved.json', import.meta.url ), 'utf8' ) );
+	assert.deepEqual( copy, { saved: SAVED, saved2: SAVED_2 } );
 
 } );
 

@@ -254,7 +254,8 @@ export function normaliseColumn( p = {} ) {
 		...sharedKeys( p, d ),
 		section,
 		width,
-		length: round( clamp( p.length, 0.15, 3, d.length ), 3 ),
+		// A square or round column's other side is its width.
+		length: section === 'rect' ? round( clamp( p.length, 0.15, 3, d.length ), 3 ) : width,
 		height: round( clamp( p.height, 0.3, 15, d.height ), 3 ),
 		levelBy: Object.values( COLUMN_LEVEL_BY ).includes( p.levelBy ) ? p.levelBy : 'ground',
 		bottom: level( p.bottom ),
@@ -281,6 +282,8 @@ function saveOf( kind, params ) {
 		}
 
 		if ( key === 'drops' && Array.isArray( value ) && ! value.length ) continue;
+		// A square or round column's length is its width: not saved.
+		if ( kind === COLUMN && key === 'length' && params.section !== 'rect' ) continue;
 		if ( Object.hasOwn( d, key ) && d[ key ] === value ) continue;
 		out[ key ] = value;
 
@@ -621,7 +624,8 @@ export function pourFlags( kind, params, shape, levels, { offFooting = false, fo
 	const exposure = EXPOSURES[ params.exposure ];
 	if ( exposure && params.fc < exposure.fc ) add( 'fc-low', 'warn', `${ params.fc } MPa is under the ${ exposure.fc } MPa${ exposure.days ? ' at 56 days' : '' } that exposure ${ params.exposure } needs: raise f'c, or check the exposure.`, 'CSA A23.1-19 Table 2' );
 	if ( kind === WALL && offFooting ) add( 'wall-off-footing', 'warn', 'It\'s set on a footing, but its path isn\'t within that footing any more (or the footing\'s gone): it stands on the ground under it. Move it back over the footing, or set its level.', 'Tool check: levels' );
-	if ( kind === WALL && ( footingStage === 'bars' || footingStage === 'formed' ) ) add( 'footing-unpoured', 'note', 'The footing it stands on is shown not yet poured: it\'s poured (and its side forms stripped) before this wall is formed on it, with its dowels and keyway in.', 'tool default' );
+	if ( kind === COLUMN && offFooting ) add( 'column-off-footing', 'warn', 'It\'s set on a pad footing, but it isn\'t over that pad any more (or the pad\'s gone): it stands on the ground under it. Move it back over the pad, or set its level.', 'Tool check: levels' );
+	if ( ( kind === WALL || kind === COLUMN ) && ( footingStage === 'bars' || footingStage === 'formed' ) ) add( 'footing-unpoured', 'note', `The footing it stands on is shown not yet poured: it's poured (and its side forms stripped) before this ${ kind === WALL ? 'wall' : 'column' } is formed on it, with its dowels${ kind === WALL ? ' and keyway' : '' } in.`, 'tool default' );
 	if ( kind === WALL && params.thickness < THINNEST - 1e-9 ) add( 'wall-thin', 'note', `${ Math.round( params.thickness * 1000 ) } mm thick: under ${ THINNEST * 1000 } mm there's little room for a curtain of bars, two covers and a vibrator.`, 'tool default' );
 	if ( levels && levels.top < levels.ground - 0.01 ) add( 'under-ground', 'note', `Its top (${ levels.top.toFixed( 2 ) }) is below the ground under it (${ levels.ground.toFixed( 2 ) }), so it's buried and hidden: dig for it first (an excavation or a trench), or set its level.`, 'Tool check: levels' );
 	const suspended = kind === SLAB && params.support !== 'on-grade';
