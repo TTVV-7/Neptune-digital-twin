@@ -1,0 +1,187 @@
+/* Section lines (section-lines.js): their letters over the scene, and the section drawing's card
+   (site-section-card.js), which takes the pit section card's look (excavation-section.css) and its
+   fills' colours, drawn in millimetres to a true scale. */
+.section-labels {
+	position: fixed;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+/* A section's letter by each arrow: bold, as a drawing letters A-A. */
+.section-letter {
+	position: absolute;
+	left: 0;
+	top: 0;
+	min-width: 18px;
+	padding: 0 5px 1px;
+	border: 2px solid #ff6b5a;
+	border-radius: 50%;
+	background: rgba( 16, 22, 28, 0.88 );
+	color: #fff;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 20px;
+	text-align: center;
+	box-shadow: 0 1px 4px rgba( 0, 0, 0, 0.45 );
+}
+
+/* The card: wider than a pit's, its drawing scrolling (and dragged) inside it, and resizable. */
+.section-card.site-section-card {
+	width: min( 900px, calc( 100vw - 24px ) );
+	min-width: 320px;
+	resize: both;
+}
+
+.site-section-card .pick {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	color: var( --muted );
+	white-space: nowrap;
+}
+
+.site-section-card select {
+	padding: 2px 4px;
+	border: 1px solid #33414d;
+	border-radius: 4px;
+	background: rgba( 0, 0, 0, 0.35 );
+	color: var( --text );
+	font-size: 12px;
+}
+
+.site-section-card .tools {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0 0 6px;
+}
+
+.site-section-card .tools button {
+	padding: 3px 8px;
+	border-radius: 4px;
+	background: rgba( 0, 0, 0, 0.35 );
+	color: var( --text );
+	font-size: 12px;
+}
+
+.site-section-card .tools button:hover,
+.site-section-card .tools button:focus-visible {
+	background: #33414d;
+}
+
+.site-section-card .tools .zoom {
+	min-width: 44px;
+	color: var( --muted );
+	font-variant-numeric: tabular-nums;
+}
+
+.site-section-card .tools .export {
+	margin-left: auto;
+}
+
+.site-section-card .drawing {
+	max-height: min( 60vh, 560px );
+	overflow: auto;
+	cursor: grab;
+	overscroll-behavior: contain;
+}
+
+.site-section-card .drawing:active {
+	cursor: grabbing;
+}
+
+.site-section-card .drawing svg {
+	max-width: none;
+}
+
+.site-section-card .parts ul {
+	margin: 4px 0 0;
+	padding-left: 16px;
+	line-height: 1.4;
+}
+
+.site-section-card .parts .ch {
+	color: var( --muted );
+	font-variant-numeric: tabular-nums;
+}
+
+.site-section-card .parts .kind {
+	color: var( --muted );
+	font-size: 11px;
+}
+
+/* The drawing, in mm: lines keep their width on the screen at any zoom; text is sized on paper. */
+.site-section-svg .xs-fill,
+.site-section-svg .xs-line,
+.site-section-svg .xs-dim-line,
+.site-section-svg .ss-grid,
+.site-section-svg .ss-frame,
+.site-section-svg .ss-tick {
+	vector-effect: non-scaling-stroke;
+}
+
+.site-section-svg .ss-soil-ground { fill: #5d4b38; }
+.site-section-svg .ss-hatch { stroke: #7f6750; stroke-width: 0.35; }
+.site-section-svg .ss-dug-hatch { stroke: rgba( 255, 210, 154, 0.45 ); stroke-width: 0.2; }
+.site-section-svg .ss-fill-ground { fill: #7a6248; }
+.site-section-svg .ss-concrete-ground { fill: #a9a49a; }
+.site-section-svg .ss-bedding-ground { fill: #c9b27a; }
+.site-section-svg .ss-dot { fill: rgba( 16, 22, 28, 0.55 ); }
+.site-section-svg .xs-fill { stroke-width: 0.8; }
+.site-section-svg .xs-soil,
+.site-section-svg .xs-dug,
+.site-section-svg .xs-piled { stroke: none; }
+.site-section-svg .xs-cut { fill: rgba( 255, 210, 154, 0.08 ); stroke: none; }
+.site-section-svg path.xs-pipe { fill: #3fb56a; stroke: #10161c; stroke-width: 1; }
+.site-section-svg path.xs-pipe[ data-material='rcp' ] { fill: #a9a49a; }
+.site-section-svg path.xs-pipe[ data-material='hdpe' ] { fill: #26303a; stroke: #c9d1d8; }
+.site-section-svg .xs-duct { fill: #d9534f; }
+.site-section-svg .xs-void { fill: rgb( 16, 22, 28 ); }
+.site-section-svg path.xs-item { fill: rgba( 110, 160, 220, 0.35 ); stroke: #9fc4ee; stroke-width: 1; }
+.site-section-svg .xs-before { stroke: #eef2f5; stroke-opacity: 0.6; stroke-width: 1; }
+.site-section-svg .xs-after { stroke: #ffd29a; stroke-width: 1.8; }
+.site-section-svg .xs-trench { stroke: #ffd29a; stroke-width: 1.2; }
+.site-section-svg .xs-nodig { stroke: #ff8a6a; stroke-width: 1.5; stroke-dasharray: 6 3; }
+.site-section-svg .xs-tendon { fill: #eef2f5; }
+.site-section-svg .xs-dashed { stroke-dasharray: 5 4; }
+.site-section-svg .ss-grid { stroke: rgba( 238, 242, 245, 0.12 ); stroke-width: 1; }
+.site-section-svg .ss-grid.ss-zero { stroke: rgba( 238, 242, 245, 0.5 ); stroke-dasharray: 14 3 2 3; }
+.site-section-svg .ss-frame,
+.site-section-svg .ss-tick { fill: none; stroke: #c9d1d8; stroke-width: 1; }
+
+.site-section-svg text {
+	fill: #eef2f5;
+	font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.site-section-svg .xs-dim-text,
+.site-section-svg .xs-label {
+	font-size: 2.5px;
+	paint-order: stroke;
+	stroke: rgba( 16, 22, 28, 0.9 );
+	stroke-width: 0.7px;
+	stroke-linejoin: round;
+}
+
+.site-section-svg .xs-label.xs-level,
+.site-section-svg .xs-label.xs-anchor,
+.site-section-svg .xs-label.xs-water { font-size: 2.2px; }
+.site-section-svg .xs-label.xs-pipe { fill: #9fe3b4; font-weight: 600; }
+.site-section-svg .xs-label.xs-item { fill: #bcd6f5; }
+.site-section-svg .ss-level,
+.site-section-svg .ss-chainage,
+.site-section-svg .ss-datum { fill: var( --muted ); font-size: 2px; }
+.site-section-svg .ss-letter { fill: #ff8a7a; font-size: 5px; font-weight: 700; }
+.site-section-svg .ss-title-name { font-size: 4px; font-weight: 700; text-decoration: underline; }
+.site-section-svg .ss-title-scale { fill: var( --muted ); font-size: 2.5px; }
+
+/* While a section is being drawn, the pointer is a crosshair. */
+body.section-drawing #app canvas {
+	cursor: crosshair;
+}
+
+/* On a locked drawing layer (layers.js): greyed, as its line is. */
+.section-letter.greyed {
+	opacity: 0.6;
+}

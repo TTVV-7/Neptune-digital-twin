@@ -45,7 +45,8 @@ body.driving #plan-toggle {
 #plan-scale {
 	position: fixed;
 	left: 16px;
-	bottom: 56px;
+	/* Above Plan O and the snap and Measure buttons over it (snap-view.css). */
+	bottom: 114px;
 	z-index: 15;
 	display: grid;
 	justify-items: start;
@@ -73,7 +74,7 @@ body.library-open #plan-scale {
 
 	body.library-open #plan-scale {
 		left: 16px;
-		bottom: calc( 60vh + 56px );
+		bottom: calc( 60vh + 114px );
 	}
 
 }

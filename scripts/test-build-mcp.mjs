@@ -38,7 +38,7 @@ const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
 const WEBHOOK_SECRET = 'whsec_test_mcp';
 const BUILD_LINK_ID = 'plink_build0000000000000001';
 // Enough for every tool's calls in the tests before the one that runs into it.
-const HOURLY = 200;
+const HOURLY = 260;
 // Build Pro's map views a month here: view_site's pictures count against them.
 const PRO_MONTHLY = 6;
 const SCREENSHOTS = process.env.TEST_SCREENSHOTS;
@@ -591,6 +591,58 @@ test( 'the tools lay out a site', async () => {
 	assert.ok( unlocked.items.every( i => ! ( 'locked' in i ) ) );
 	assert.equal( ( await tool( 'move_item', { project_id: project, version: unlocked.version, index: 0, east: unlocked.items[ 0 ].east } ) ).error, false );
 
+	// Drawing layers (the editor's Show panel, cad-layers.js): get_project lists them and says each
+	// item's by name; what's on a locked layer isn't moved or removed from here, as a locked item
+	// isn't; its layer unlocked, it moves.
+	const layered = ( await call( `/build/api/layouts/${ project }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	layered.items[ 0 ].layer = 'l1';
+	layered.extras = { ...layered.extras, cadLayers: { layers: [ { id: 'l1', name: 'Existing services', colour: '#34d06b', locked: true } ], current: 'l1' } };
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const withLayers = ( await tool( 'get_project', { project_id: project } ) ).value;
+	assert.deepEqual( withLayers.layers, [ { name: 'Existing services', colour: '#34d06b', locked: true, current: true } ] );
+	assert.equal( withLayers.items[ 0 ].layer, 'Existing services' );
+	assert.ok( withLayers.items.slice( 1 ).every( i => ! ( 'layer' in i ) ) );
+	const layerMove = await tool( 'move_item', { project_id: project, version: withLayers.version, index: 0, east: 50 } );
+	assert.ok( layerMove.error );
+	assert.match( layerMove.text, /^Item 0 \(.+\) is on the locked layer Existing services; unlock it in the editor's Show panel first\. Nothing was changed\./ );
+	assert.ok( ( await tool( 'remove_items', { project_id: project, version: withLayers.version, indexes: [ 0 ] } ) ).error );
+	layered.extras.cadLayers.layers[ 0 ].locked = false;
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const layerOpen = ( await tool( 'get_project', { project_id: project } ) ).value;
+	assert.equal( ( await tool( 'move_item', { project_id: project, version: layerOpen.version, index: 0, east: layerOpen.items[ 0 ].east } ) ).error, false );
+	// A library item's category row locked in the Show panel (category:Containers, as layers.js
+	// names it): the editor won't select it, so it isn't moved or removed from here either.
+	const catalogue = require( '../worker/drive/build-catalog.json' );
+	const libraryIndex = layered.items.findIndex( item => ! item.kind && catalogue.items.some( c => c.id === item.library ) );
+	assert.ok( libraryIndex >= 0 );
+	const category = catalogue.items.find( c => c.id === layered.items[ libraryIndex ].library ).category;
+	layered.extras.cadLayers.kindLocks = [ `category:${ category }` ];
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const categoryLocked = ( await tool( 'get_project', { project_id: project } ) ).value;
+	const categoryMove = await tool( 'move_item', { project_id: project, version: categoryLocked.version, index: libraryIndex, east: 50 } );
+	assert.ok( categoryMove.error );
+	assert.ok( categoryMove.text.startsWith( `Item ${ libraryIndex } (` ) && categoryMove.text.includes( `) is in ${ category }, locked in the Show panel; unlock it in the editor's Show panel first. Nothing was changed.` ), categoryMove.text );
+	assert.ok( ( await tool( 'remove_items', { project_id: project, version: categoryLocked.version, indexes: [ libraryIndex ] } ) ).error );
+	assert.equal( ( await tool( 'get_project', { project_id: project } ) ).value.version, categoryLocked.version );
+	delete layered.extras.cadLayers.kindLocks;
+	delete layered.items[ 0 ].layer;
+	delete layered.extras.cadLayers;
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	assert.ok( ! ( 'layers' in ( await tool( 'get_project', { project_id: project } ) ).value ) );
+
+	// A section line drawn in the editor (A-A): get_project says where it runs and which way it
+	// looks, and remove_items takes it away.
+	const withSection = ( await call( `/build/api/layouts/${ project }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	withSection.items.push( { name: 'Section A-A', kind: 'section', params: { points: [ [ - 20, 0 ], [ 20, 0 ] ], label: 'A' }, east: 10, north: 5, up: null, heading: 0, scale: 1 } );
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: withSection }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const sectioned = ( await tool( 'get_project', { project_id: project } ) ).value;
+	const section = sectioned.items.find( i => i.item === 'section' );
+	assert.equal( section.section, 'Section A-A from (-10, 5) to (30, 5), looking north' );
+	assert.equal( section.length, 40 );
+	assert.deepEqual( section.points, [ { east: - 10, north: 5 }, { east: 30, north: 5 } ] );
+	assert.match( ( await tool( 'remove_items', { project_id: project, version: sectioned.version, indexes: [ section.index ] } ) ).text, /Section A-A/ );
+	assert.ok( ! ( await tool( 'get_project', { project_id: project } ) ).value.items.some( i => i.item === 'section' ) );
+
 	// A barrier loop round a 10 m square: end to end all the way, across the corners rather than
 	// short of them or sticking out past them, with what's over left where the loop closes.
 	const loop = await tool( 'place_row', { project_id: project, item: 'jersey-barrier', points: [ [ 100, 0 ], [ 110, 0 ], [ 110, 10 ], [ 100, 10 ], [ 100, 0 ] ] } );
@@ -641,6 +693,33 @@ test( 'the tools lay out a site', async () => {
 
 	const listed = ( await tool( 'get_project', { project_id: project } ) ).value.items.filter( i => i.item === 'markup' );
 	assert.deepEqual( listed.map( i => [ i.name, i.params.type, i.measures ?? null ] ), [ [ 'Dimension', 'dimension', '24.6 m' ], [ 'Height', 'dimension', '1.2 m' ], [ 'Arrow', 'arrow', null ], [ 'Note', 'note', null ] ] );
+	// An aligned dimension is listed as it always was: no linear, no ends.
+	assert.equal( 'linear' in listed[ 0 ] || 'ends' in listed[ 0 ], false );
+	// A linear dimension (DIMLINEAR) with arrows: only the east-west distance of a diagonal pair,
+	// stored as the editor keeps it, and listed saying so.
+	const linear = await tool( 'add_markup', { project_id: project, kind: 'dimension', measures: 'east-west', ends: 'arrows', points: [ { east: 0, north: 40 }, { east: 8, north: 46 } ], offset: 8 } );
+	assert.equal( linear.error, false, linear.text );
+	assert.match( linear.text, /a dimension of 8\.0 m east-west with arrows \(white\)/ );
+	const kept = JSON.parse( linear.text.slice( linear.text.indexOf( '{' ), linear.text.lastIndexOf( '}' ) + 1 ) );
+	assert.deepEqual( kept.params, { type: 'dimension', points: [ [ - 4, - 3, 0 ], [ 4, 3, 0 ] ], colour: 'white', text: '', offset: 8, vertical: false, axis: 'east', ends: 'arrows' } );
+	assert.match( ( await tool( 'add_markup', { project_id: project, kind: 'dimension', measures: 'north-south', points: [ { east: 0, north: 40 }, { east: 8, north: 46 } ] } ) ).text, /a dimension of 6\.0 m north-south \(white\)/ );
+	for ( const [ args, why ] of [
+		[ { kind: 'arrow', measures: 'east-west', text: 'x', points: [ { east: 0, north: 0 }, { east: 1, north: 1 } ] }, /measures: only for a dimension/ ],
+		[ { kind: 'dimension', measures: 'up', points: [ { east: 0, north: 0 }, { east: 1, north: 1 } ] }, /measures must be one of aligned, east-west, north-south/ ],
+		[ { kind: 'dimension', measures: 'east-west', height: true, points: [ { east: 0, north: 0, up: 0 }, { east: 1, north: 1, up: 2 } ] }, /a height dimension measures height/ ],
+		[ { kind: 'dimension', measures: 'north-south', points: [ { east: 0, north: 0 }, { east: 5, north: 0 } ] }, /points must be apart north-south/ ],
+		[ { kind: 'note', ends: 'arrows', text: 'x', points: [ { east: 0, north: 0 } ] }, /ends: only for a dimension/ ],
+		[ { kind: 'dimension', ends: 'dots', points: [ { east: 0, north: 0 }, { east: 1, north: 1 } ] }, /ends must be one of ticks, arrows/ ],
+	] ) {
+
+		const refused = await tool( 'add_markup', { project_id: project, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	const relisted = ( await tool( 'get_project', { project_id: project } ) ).value.items.filter( i => i.item === 'markup' );
+	assert.deepEqual( relisted.slice( 4 ).map( i => [ i.measures, i.linear, i.ends ?? null ] ), [ [ '8.0 m', 'east-west', 'arrows' ], [ '6.0 m', 'north-south', null ] ] );
 	const shared = await tool( 'share_project', { project_id: project } );
 	assert.match( shared.value.share, /\/build\/app\/\?at=49\.282700%2C-123\.120700&place=Vancouver\+City\+Hall&view=[\w-]{22}$/ );
 	assert.match( ( await tool( 'list_projects', {} ) ).text, /City hall staging/ );
@@ -1054,10 +1133,11 @@ test( 'the project opens in the editor with what was placed', async () => {
 	// The shored pits with their shoring drawn.
 	assert.deepEqual( joined.shored, [ [ 'S0', 'box' ], [ 'S1', 'slide-rail' ], [ 'S2', 'sheet-piles' ], [ 'S3', 'hydraulic' ], [ 'S4', 'hydraulic' ], [ 'S5', 'box' ] ] );
 	assert.ok( Math.abs( joined.levels.invertEnd - ( 0.25 - 1.2 + 0.3 ) ) < 1e-6 && joined.levels.from.start === 'manhole', JSON.stringify( joined.levels ) );
-	// Claude's markups, labelled in the editor as get_project measured them.
+	// Claude's markups, labelled in the editor as get_project measured them (the linear ones only
+	// east-west, 8.0 m, and north-south, 6.0 m).
 	await page.waitForFunction( () => [ ...document.querySelectorAll( '.markup-label' ) ].some( l => l.textContent === '24.6 m' ) );
 	const labels = await page.evaluate( () => [ ...document.querySelectorAll( '.markup-label' ) ].map( l => l.textContent ).sort() );
-	assert.deepEqual( labels, [ '1.2 m', '24.6 m', 'Gas main', 'Hazard: open trench' ] );
+	assert.deepEqual( labels, [ '1.2 m', '24.6 m', '6.0 m', '8.0 m', 'Gas main', 'Hazard: open trench' ] );
 	assert.equal( loaded.trailer.east, 0 );
 	assert.equal( loaded.trailer.north, 20 );
 	// The raised and the exact-height areas as Claude made them.

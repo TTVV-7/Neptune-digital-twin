@@ -4,6 +4,7 @@ import { getKind, listKinds } from './kinds.js';
 import { isTyping } from './walk.js';
 import { toast } from './placement.js';
 import { SITE } from './config.js';
+import { addLayer as addCadLayer, emptyLayers, itemLocked, itemShown, layerById, layerColour, normaliseLayers, OTHER_CATEGORY, PRECISIONS, removeLayer, rowCategories, saveLayers, setKindLocked, showRowOf, updateLayer, YOUR_MODELS as OWN_MODELS } from './cad-layers.js';
 
 // The Show panel, on the right on top of the Controls panel (legend.js places the two together):
 // what's drawn. Each layer has an eye to hide it: the flatten areas' red boxes, the excavations'
@@ -23,13 +24,24 @@ import { SITE } from './config.js';
 // Other modules add layers of their own with addLayer( id, { name, count(), setShown( on ) } )
 // (count() true: always listed, with no number), and follow Before / After with
 // onBeforeAfter( before => ... ).
+//
+// Drawing layers, as AutoCAD's (cad-layers.js): each row by kind or library category also has a
+// padlock, and under them are the project's own layers ("Your layers"; + Layer in the panel's
+// header, beside the drawing settings' precision): each with which is current (new markups,
+// dimensions, sections and items go on it), an eye, its name (double-click to rename), how much is on it, a colour, a padlock and a delete. A layer off hides what's on it, as
+// the eyes by kind do; a locked layer's things, and a locked kind's, can't be selected at all (click,
+// box and Ctrl+A pass them by, sidebar.js), unlike an item locked by itself, which can. Markups and
+// sections coloured by layer take its colour, and greyed while it's locked (markups.js,
+// section-lines.js: onDrawingChange). The project's layers, the kind locks and the drawing settings
+// (dimension precision) are saved with the layout (the cadLayers extra) and so shown on its share
+// link as their author left them; the eyes by kind stay each viewer's own.
 
 const STORAGE_KEY = 'neptune-twin.layers';
 // Narrower than this (px) counts as a phone: the panel starts folded away, as the Controls do.
 const PHONE_WIDTH = 700;
 // Placed models that aren't library items: dropped on the page or listed in config.js.
-const YOUR_MODELS = 'Your models';
-const OTHER = 'Other';
+const YOUR_MODELS = OWN_MODELS;
+const OTHER = OTHER_CATEGORY;
 const LABELS = 'labels';
 // What the Labels layer counts and hides (earthworks.js, laydown.js).
 const LABEL_ELEMENTS = '.earthworks-labels .label, .laydown-label';
@@ -40,17 +52,28 @@ const icon = paths => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidd
 const EYE_PATHS = '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>';
 const EYE = icon( EYE_PATHS );
 const EYE_OFF = icon( `${ EYE_PATHS }<path d="M4 20 20 4"/>` );
+const LOCK = icon( '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' );
+const UNLOCK = icon( '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 7.5-1.9"/>' );
 
 // models, layout, library: what's placed, the saved layout and the library's items. flattening:
 // flatten.js, turned off for Before. isDriving: Before / After waits until you get out. legend:
 // the Controls panel, which this one stands on. setLocked( entries, on ): the editor's locking, a
-// step to undo (sidebar.js).
-export function createLayers( { models, layout, library, flattening, isDriving, legend, setLocked = ( entries, on ) => entries.forEach( entry => models.setLocked( entry, on ) ) } ) {
+// step to undo (sidebar.js). getSidebar: the library sidebar once it's loaded, for undo steps and
+// what's selected.
+export function createLayers( { models, layout, library, flattening, isDriving, legend, setLocked = ( entries, on ) => entries.forEach( entry => models.setLocked( entry, on ) ), getSidebar = () => null } ) {
 
 	const root = document.getElementById( 'layers' );
 	const panel = root.querySelector( '.layers-panel' );
 	const button = root.querySelector( '.layers-open' );
 	const rowsElement = panel.querySelector( '.rows' );
+	// Your layers, made here, under the rows by kind.
+	const cadElement = Object.assign( document.createElement( 'div' ), { className: 'cad-layers' } );
+	// + Layer and the drawing settings (what dimensions are written to) in the panel's header, so
+	// the panel is no taller until there are layers.
+	const settingsElement = Object.assign( document.createElement( 'span' ), { className: 'drawing-settings' } );
+	settingsElement.innerHTML = `<button type="button" class="add-layer" title="A drawing layer of your own: new markups, dimensions, sections and items go on it while it's current">+ Layer</button><select class="precision" title="What dimensions and measurements are written to" aria-label="What dimensions and measurements are written to">${ PRECISIONS.map( p => `<option value="${ p }">${ p } m</option>` ).join( '' ) }</select>`;
+	panel.querySelector( 'header .title' ).after( settingsElement );
+	rowsElement.after( cadElement );
 	const hiddenElement = panel.querySelector( '.hidden-items' );
 	const hiddenHeading = hiddenElement.querySelector( '.heading' );
 	const hiddenList = hiddenElement.querySelector( 'ul' );
@@ -68,10 +91,10 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	const badge = button.querySelector( '.badge' );
 	const buttonIcon = button.querySelector( '.icon' );
-	const categories = new Map( library.map( item => [ item.id, item.category ] ) );
-	// Library items placed as a kind (the tower crane, set up in the P panel) go in their category's
-	// row with the other cranes, not with the site's areas; their layouts don't save the item's id.
-	const kindCategories = new Map( library.filter( item => item.kind ).map( item => [ item.kind, item.category ] ) );
+	// Each library id's category, and those of library items placed as a kind (the tower crane, set up
+	// in the P panel), which go in their category's row; their layouts don't save the item's id.
+	const rowsBy = rowCategories( library );
+	const { kindCategories } = rowsBy;
 
 	const saved = storage( () => JSON.parse( localStorage.getItem( STORAGE_KEY ) ) ) ?? {};
 	const hiddenLayers = new Set( Array.isArray( saved.hidden ) ? saved.hidden.filter( id => typeof id === 'string' ) : [] );
@@ -90,12 +113,19 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	// A row of library items (rows.js) goes with that item: a row of barriers under Barriers & fencing.
 	const itemOf = entry => getKind( entry.kind )?.item?.( entry.params ) ?? null;
-	const categoryOf = entry => kindCategories.get( entry.kind ) ?? categories.get( itemOf( entry ) ?? entry.library ) ?? ( entry.library ? OTHER : YOUR_MODELS );
-	const layerOf = entry => entry.kind && ! kindCategories.has( entry.kind ) && ! itemOf( entry ) ? `kind:${ entry.kind }` : `category:${ categoryOf( entry ) }`;
+	// Its row's id (cad-layers.js showRowOf, which the MCP server uses too, so both lock the same).
+	const layerOf = entry => showRowOf( entry, rowsBy, itemOf );
 	// What a layer's count adds up: a row counts its copies.
 	const countOf = entry => getKind( entry.kind )?.count?.( entry ) ?? 1;
 	const drawn = id => ! before && ! hiddenLayers.has( id );
-	models.concealed = entry => before || hiddenLayers.has( layerOf( entry ) );
+	// The drawing layers (cad-layers.js), saved with the layout, and who follows them.
+	let cad = emptyLayers();
+	const drawingListeners = new Set();
+	const layerListeners = new Set();
+	// The drawing layer whose name is being typed over, if any.
+	let renaming = null;
+	models.concealed = entry => before || hiddenLayers.has( layerOf( entry ) ) || ! itemShown( entry, cad );
+	models.layerLocked = entry => itemLocked( entry, cad, layerOf );
 
 	function layerName( id ) {
 
@@ -164,6 +194,15 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 		}
 
+		// Its drawing layer off (the current one, say): on again.
+		const own = layerById( cad, entry.layer );
+		if ( own && ! own.shown ) {
+
+			setCad( updateLayer( cad, own.id, { shown: true } ) );
+			toast( `${ own.name } shown again` );
+
+		}
+
 		const id = layerOf( entry );
 		if ( ! hiddenLayers.has( id ) ) return;
 		setLayerShown( id, true );
@@ -202,6 +241,116 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 	} );
 	// Hidden or shown by hand, or deleted: the panel says so straight away.
 	for ( const type of [ 'remove', 'hide', 'visibility', 'lock' ] ) models.addEventListener( type, () => render() );
+	// Put on a drawing layer: its colour and the layer's count follow.
+	models.addEventListener( 'layer', ( { entry } ) => {
+
+		for ( const fn of drawingListeners ) fn( [ entry ] );
+		render();
+
+	} );
+
+	// --- drawing layers ------------------------------------------------------------------------
+
+	// The drawing layers changed: drawn again, saved (save: false while a layout loads them) and,
+	// where something selected can no longer be, let go of.
+	function setCad( next, { save = true } = {} ) {
+
+		const was = cad;
+		cad = next;
+		models.currentLayer = cad.current;
+		models.refreshHidden();
+		const sidebar = getSidebar();
+		const selection = sidebar?.getSelection() ?? [];
+		if ( selection.some( entry => models.isLayerLocked( entry ) ) ) sidebar.setSelection( selection.filter( entry => ! models.isLayerLocked( entry ) ) );
+		// Only those whose colour, greying or lengths could have changed are drawn again.
+		const touched = new Set( [ ...was.layers, ...cad.layers ].filter( layer => JSON.stringify( layerById( was, layer.id ) ) !== JSON.stringify( layerById( cad, layer.id ) ) ).map( layer => layer.id ) );
+		const kinds = new Set( [ ...was.kindLocks.filter( id => ! cad.kindLocks.includes( id ) ), ...cad.kindLocks.filter( id => ! was.kindLocks.includes( id ) ) ] );
+		const all = was.precision !== cad.precision;
+		const changed = models.entries.filter( entry => all || touched.has( entry.layer ) || kinds.has( layerOf( entry ) ) );
+		if ( changed.length ) for ( const fn of drawingListeners ) fn( changed );
+		for ( const fn of layerListeners ) fn( cad );
+		if ( save ) layout.changed();
+		render();
+
+	}
+
+	layout.registerExtra( 'cadLayers', {
+		save: () => saveLayers( cad ),
+		// Imported into a layout that has layers of its own: those are kept.
+		load: ( data, { merge = false } = {} ) => {
+
+			if ( merge && cad.layers.length ) return;
+			setCad( normaliseLayers( data ), { save: false } );
+
+		},
+		clear: () => setCad( emptyLayers(), { save: false } ),
+	} );
+
+	// A step to undo, through the sidebar's history once it's there.
+	function record( step ) {
+
+		getSidebar()?.history.push( step );
+
+	}
+
+	// The things on a layer, as they are now (an undo step's entries, through the history).
+	function resolveAll( refs ) {
+
+		const history = getSidebar()?.history;
+		return refs.map( ref => history ? history.resolve( ref ) : models.entries.includes( ref ) ? ref : null ).filter( Boolean );
+
+	}
+
+	function newLayer() {
+
+		const { state, layer } = addCadLayer( cad );
+		setCad( { ...state, current: state.current ?? layer.id } );
+		toast( `${ layer.name } added${ cad.current === layer.id ? ': new markups, dimensions, sections and items go on it' : '' }` );
+		return layer;
+
+	}
+
+	// A layer taken away: what's on it goes back to no layer, as one step to undo.
+	function deleteLayer( id ) {
+
+		const layer = layerById( cad, id );
+		if ( ! layer ) return;
+		const refs = models.entries.filter( entry => entry.layer === id );
+		const before = cad;
+		const after = removeLayer( cad, id ).state;
+		const put = ( state, value ) => {
+
+			setCad( state );
+			for ( const entry of resolveAll( refs ) ) models.setLayer( entry, value );
+
+		};
+		record( { label: `delete layer ${ layer.name }`, undo: () => put( before, id ), redo: () => put( after, null ) } );
+		put( after, null );
+		toast( refs.length ? `${ layer.name } deleted: ${ refs.length === 1 ? 'what was on it is' : `the ${ refs.length } things on it are` } on no layer` : `${ layer.name } deleted` );
+
+	}
+
+	// Put these on a layer (an id, or null for none), as one step to undo.
+	function assignLayer( entries, id ) {
+
+		const targets = entries.filter( entry => models.entries.includes( entry ) && ! entry.placing && entry.layer !== id );
+		if ( targets.length === 0 ) return 0;
+		const refs = [ ...targets ];
+		const was = targets.map( entry => entry.layer );
+		const name = layerById( cad, id )?.name ?? 'no layer';
+		const put = values => resolveAll( refs ).forEach( ( entry, i ) => models.setLayer( entry, values[ i ] ) );
+		record( { label: `put ${ targets.length === 1 ? targets[ 0 ].state.name : `${ targets.length } items` } on ${ name }`, undo: () => put( was ), redo: () => put( targets.map( () => id ) ) } );
+		put( targets.map( () => id ) );
+		return targets.length;
+
+	}
+
+	function setKindLock( id, on ) {
+
+		setCad( setKindLocked( cad, id, on ) );
+		toast( on ? `${ layerName( id ) } locked: they can't be selected, moved or deleted until it's unlocked` : `${ layerName( id ) } unlocked` );
+
+	}
 
 	// --- the panel ---------------------------------------------------------------------------
 
@@ -210,10 +359,75 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 	for ( const view of views ) view.addEventListener( 'click', () => setBefore( view.dataset.view === 'before', true ) );
 	rowsElement.addEventListener( 'click', e => {
 
+		const lock = e.target.closest( '[data-lock]' );
+		if ( lock ) return setKindLock( lock.dataset.lock, ! cad.kindLocks.includes( lock.dataset.lock ) );
 		const row = e.target.closest( '[data-layer]' );
 		if ( row ) setLayerShown( row.dataset.layer, hiddenLayers.has( row.dataset.layer ) );
 
 	} );
+	// Your layers: add, make current, show, lock, colour, rename, delete.
+	cadElement.addEventListener( 'click', e => {
+
+		if ( e.target.closest( '.add-layer' ) ) return newLayer();
+		const row = e.target.closest( '[data-cad-layer]' );
+		const layer = row && layerById( cad, row.dataset.cadLayer );
+		if ( ! layer ) return;
+		if ( e.target.closest( '.current' ) ) setCad( { ...cad, current: cad.current === layer.id ? null : layer.id } );
+		else if ( e.target.closest( '.eye' ) ) setCad( updateLayer( cad, layer.id, { shown: ! layer.shown } ) );
+		else if ( e.target.closest( '.lock' ) ) {
+
+			setCad( updateLayer( cad, layer.id, { locked: ! layer.locked } ) );
+			toast( layer.locked ? `${ layer.name } unlocked` : `${ layer.name } locked: what's on it can't be selected, moved or deleted until it's unlocked` );
+
+		} else if ( e.target.closest( '.delete' ) ) deleteLayer( layer.id );
+
+	} );
+	cadElement.addEventListener( 'dblclick', e => {
+
+		const row = e.target.closest( '[data-cad-layer]' );
+		if ( row && e.target.closest( '.name' ) ) startRename( row.dataset.cadLayer );
+
+	} );
+	cadElement.addEventListener( 'input', e => {
+
+		const row = e.target.closest( '[data-cad-layer]' );
+		if ( row && e.target.matches( '.colour' ) ) setCad( updateLayer( cad, row.dataset.cadLayer, { colour: e.target.value } ) );
+
+	} );
+	settingsElement.querySelector( '.add-layer' ).addEventListener( 'click', () => newLayer() );
+	settingsElement.querySelector( '.precision' ).addEventListener( 'change', e => setCad( { ...cad, precision: Number( e.target.value ) } ) );
+
+	// The name typed over: Enter or leaving it keeps it, Esc doesn't.
+	function startRename( id ) {
+
+		renaming = id;
+		shown = '';
+		render();
+		const input = cadElement.querySelector( `[data-cad-layer="${ id }"] .rename` );
+		if ( ! input ) return;
+		input.focus();
+		input.select();
+		let finished = false;
+		const finish = keep => {
+
+			if ( finished ) return;
+			finished = true;
+			renaming = null;
+			shown = '';
+			if ( keep ) setCad( updateLayer( cad, id, { name: input.value } ) );
+			else render();
+
+		};
+		input.addEventListener( 'keydown', e => {
+
+			e.stopPropagation();
+			if ( e.key === 'Enter' ) finish( true );
+			else if ( e.key === 'Escape' ) finish( false );
+
+		} );
+		input.addEventListener( 'blur', () => finish( true ) );
+
+	}
 	hiddenElement.addEventListener( 'click', e => {
 
 		if ( e.target.closest( '.show-all' ) ) showItems( listed );
@@ -288,7 +502,9 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 			.sort( ( a, b ) => a.state.name.localeCompare( b.state.name ) );
 		const hidden = listed.map( entry => [ entry.state.name, layerName( layerOf( entry ) ) ] );
 		const locked = lockedEntries().length;
-		const key = JSON.stringify( [ dock.open, before, site, items, hidden, locked ] );
+		const counts = Object.fromEntries( cad.layers.map( layer => [ layer.id, 0 ] ) );
+		for ( const entry of models.entries ) if ( ! entry.placing && entry.layer in counts ) counts[ entry.layer ] ++;
+		const key = JSON.stringify( [ dock.open, before, site, items, hidden, locked, cad, counts, renaming ] );
 		if ( key !== shown ) {
 
 			shown = key;
@@ -319,6 +535,7 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 			} ) );
 
+			drawCad( counts );
 			lockedElement.hidden = locked === 0;
 			lockedHeading.textContent = `Locked items (${ locked })`;
 
@@ -349,11 +566,59 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 			row.title = on ? `Hide ${ name.toLowerCase() }` : `Show ${ name.toLowerCase() }`;
 			row.innerHTML = `${ on ? EYE : EYE_OFF }<span class="name"></span><span class="count">${ count === true ? '' : count }</span>`;
 			row.querySelector( '.name' ).textContent = name;
-			return row;
+			// Rows of things placed (kinds and library categories) can be locked as drawing layers.
+			if ( ! id.startsWith( 'kind:' ) && ! id.startsWith( 'category:' ) ) return row;
+			const lockedKind = cad.kindLocks.includes( id );
+			const wrap = Object.assign( document.createElement( 'div' ), { className: `layer-row${ lockedKind ? ' locked' : '' }` } );
+			const lock = lockButton( lockedKind, `${ lockedKind ? 'Unlock' : 'Lock' } ${ name.toLowerCase() }: ${ lockedKind ? 'they can be selected again' : 'they can\'t be selected, moved or deleted' }` );
+			lock.dataset.lock = id;
+			wrap.append( row, lock );
+			return wrap;
 
 		} );
 		if ( ! headed ) return elements;
 		return [ Object.assign( document.createElement( 'h3' ), { textContent: title } ), ...elements ];
+
+	}
+
+	// Your layers: a heading and a row each (nothing while there are none); and the precision.
+	function drawCad( counts ) {
+
+		const heading = document.createElement( 'header' );
+		heading.className = 'cad-heading';
+		heading.innerHTML = '<h3>Your layers</h3>';
+		const rows = cad.layers.map( layer => {
+
+			const row = Object.assign( document.createElement( 'div' ), { className: `cad-layer${ layer.locked ? ' locked' : '' }${ layer.shown ? '' : ' off' }` } );
+			row.dataset.cadLayer = layer.id;
+			const current = cad.current === layer.id;
+			row.innerHTML = `<button type="button" class="current" role="radio" aria-checked="${ current }" title="${ current ? 'The current layer: new things go on it. Click for none' : 'Make it current: new markups, dimensions, sections and items go on it' }"></button>`
+				+ `<button type="button" class="eye" aria-pressed="${ layer.shown }" title="${ layer.shown ? 'Hide' : 'Show' } what's on it">${ layer.shown ? EYE : EYE_OFF }</button>`
+				+ ( renaming === layer.id ? '<input class="rename" type="text" maxlength="60" aria-label="Layer name">' : '<span class="name" title="Double-click to rename"></span>' )
+				+ `<span class="count">${ counts[ layer.id ] ?? 0 }</span>`
+				+ `<input class="colour" type="color" value="${ layer.colour }" title="Its colour: markups, dimensions and sections on it drawn by layer take it" aria-label="Layer colour">`;
+			const lock = lockButton( layer.locked, layer.locked ? 'Unlock: what\'s on it can be selected again' : 'Lock: what\'s on it can\'t be selected, moved or deleted' );
+			const remove = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'delete', title: `Delete ${ layer.name }: what's on it goes on no layer`, textContent: '×' } );
+			row.append( lock, remove );
+			const name = row.querySelector( '.name' );
+			if ( name ) name.textContent = layer.name;
+			const input = row.querySelector( '.rename' );
+			if ( input ) input.value = layer.name;
+			return row;
+
+		} );
+		cadElement.replaceChildren( ...rows.length ? [ heading, ...rows ] : [] );
+		const select = settingsElement.querySelector( '.precision' );
+		if ( Number( select.value ) !== cad.precision ) select.value = String( cad.precision );
+
+	}
+
+	function lockButton( on, title ) {
+
+		const button = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'lock', title } );
+		button.setAttribute( 'aria-pressed', String( on ) );
+		button.innerHTML = on ? LOCK : UNLOCK;
+		return button;
 
 	}
 
@@ -417,6 +682,44 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 		},
 
 		setBefore,
+		// The drawing layers (cad-layers.js's state, a copy), and changing them.
+		get drawing() {
+
+			return structuredClone( cad );
+
+		},
+		setDrawing: ( state, options ) => setCad( normaliseLayers( saveLayers( state ) ?? {} ), options ),
+		addDrawingLayer: newLayer,
+		deleteDrawingLayer: deleteLayer,
+		// Put entries on a drawing layer (an id, or null), as one step to undo.
+		assignLayer,
+		// The colour something coloured by layer is drawn in ('#rrggbb'): its layer's, or white.
+		layerColourOf: entry => layerColour( { layer: entry.layer, colour: 'layer' }, cad ),
+		// The drawing layer an entry is on ({ id, name, colour, shown, locked }), or null.
+		drawingLayerOf: entry => layerById( cad, entry.layer ),
+		// Whether it's on a locked layer or of a locked kind: drawn greyed (markups, sections).
+		isGreyed: entry => itemLocked( entry, cad, layerOf ),
+		// What dimension and Measure lengths are written to (m).
+		get precision() {
+
+			return cad.precision;
+
+		},
+		// fn( entries ) whenever the layers change how those are drawn (colour, greyed, precision).
+		onDrawingChange( fn ) {
+
+			drawingListeners.add( fn );
+			return () => drawingListeners.delete( fn );
+
+		},
+		// fn( state ) whenever the drawing layers change at all (added, renamed, shown...).
+		onLayersChange( fn ) {
+
+			layerListeners.add( fn );
+			return () => layerListeners.delete( fn );
+
+		},
+		setKindLocked: setKindLock,
 		isLayerShown: id => ! hiddenLayers.has( id ),
 		setLayerShown,
 		layerOf,

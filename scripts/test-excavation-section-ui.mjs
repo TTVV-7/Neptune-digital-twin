@@ -282,7 +282,9 @@ test( 'the section\'s dimensions are the design\'s: walls with struts, slopes, t
 	await clear();
 
 	// Floor 12 × 20 m, 8 m deep, sheet piles on sides 1 and 3, sides 2 and 4 sloped for soil C.
-	const mixed = { width: 12, length: 20, depth: 8, outline: 'floor', method: 'sides', side1: 'sheet-piles', side3: 'sheet-piles', side2: 'slope', side4: 'slope', slopeBy: 'soil', bracing: 'auto' };
+	// Struts asked for, at three levels 4.5 m apart (W360 walers): suggested, walls 20 m apart are
+	// tied back (the test of the quantities below).
+	const mixed = { width: 12, length: 20, depth: 8, outline: 'floor', method: 'sides', side1: 'sheet-piles', side3: 'sheet-piles', side2: 'slope', side4: 'slope', slopeBy: 'soil', bracing: 'struts', levels: '1.5, 3.65, 5.85', spacing: 4.5 };
 	const a = await pit( mixed, 0, 0, 0 );
 	await section( a, false );
 	let r = await read( a );
@@ -339,8 +341,9 @@ test( 'the section\'s dimensions are the design\'s: walls with struts, slopes, t
 	assert.ok( r.legend.includes( 'final' ) );
 
 	// Secant piles all round with tiebacks at 20°: the research's worked example (10 m deep, top
-	// row 1.5 m down), with the heads on the walers: 6.49 m free, its bond's middle 5.26 m down.
-	const anchored = await pit( { width: 24, length: 40, depth: 10, outline: 'floor', method: 'shore', support: 'secant-piles', bracing: 'tiebacks', anchorAngle: 20 }, 200, 0, 0 );
+	// row 1.5 m down, typed: suggested, it's 2 m), with the heads on the walers: 6.49 m free, its
+	// bond's middle 5.26 m down.
+	const anchored = await pit( { width: 24, length: 40, depth: 10, outline: 'floor', method: 'shore', support: 'secant-piles', bracing: 'tiebacks', anchorAngle: 20, levels: '1.5, 5' }, 200, 0, 0 );
 	await section( anchored, false );
 	r = await read( anchored );
 	assert.equal( r.dims.toe.value, r.plan.toe );
@@ -569,8 +572,12 @@ test( 'the quantities and the comparison are the shared module\'s', async () => 
 	assert.equal( r.rows[ 'Floor' ], '12.0 × 20.0 m' );
 	assert.equal( r.rows[ 'Wall area' ], `${ Math.round( r.q.wallArea ) } m²` );
 	assert.equal( r.rows[ 'Sheet piles' ], `${ r.piles[ 'sheet-piles' ] } sheets, 13.0 m long (sides 1, 3)` );
-	assert.equal( r.rows[ 'Struts' ], `${ r.q.struts.count }, ${ Math.round( r.q.struts.metres ) } m in all` );
-	assert.equal( r.rows[ 'King posts' ], String( r.q.kingPosts ) );
+	// The walls 20 m apart: tied back, suggested, with nothing across the pit.
+	assert.equal( r.rows[ 'Tiebacks' ], `${ r.q.tiebacks.count }, ${ Math.round( r.q.tiebacks.metres ) } m drilled` );
+	assert.ok( r.q.tiebacks.count > 0 );
+	assert.equal( r.rows[ 'Struts' ], undefined );
+	assert.equal( r.rows[ 'King posts' ], undefined );
+	assert.match( r.rows[ 'Walers' ], / m \(W360\)$/ );
 	assert.equal( r.compared.length, r.list.length );
 	r.compared.forEach( ( row, k ) => assert.equal( row.volume, r.list[ k ].volume ) );
 	assert.equal( r.compared[ 0 ].current, true );

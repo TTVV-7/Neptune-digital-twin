@@ -218,7 +218,8 @@ test( 'each wall system lines only its own side, into the slopes\' wings and dow
 	assert.ok( m.materials.sheet.minX >= 7 - 0.2 && m.materials.sheet.maxX <= 7 + 0.21, JSON.stringify( m.materials.sheet ) );
 	assert.ok( m.materials.timber.maxX <= - 7 + 0.14 && m.materials.timber.minX >= - 7 + 0.05, JSON.stringify( m.materials.timber ) );
 	assert.ok( m.meshes <= 9, `${ m.meshes } meshes` );
-	assert.match( m.levels, /^Walers and struts, suggested for 6\.0 m deep: 2 levels, 1\.5 and 3\.75 m down/ );
+	// 6 m deep, the walls 10 m apart: one level of struts, 1.5 m down.
+	assert.match( m.levels, /^Walers and struts, suggested for 6\.0 m deep: 1 level, 1\.5 m down/ );
 	await look( { east: 0, north: 80, up: - 3, distance: 22, from: 215, elevation: 38 } );
 	await shot( 'mixed-walls' );
 	await look( { east: 60, north: 0, up: - 2, distance: 22, from: 250, elevation: 30 } );
@@ -231,27 +232,31 @@ test( 'support levels: none, struts, rakers, tiebacks and the first shoring\'s w
 	const deep = { width: 14, length: 22, depth: 8, outline: 'floor', method: 'shore', support: 'sheet-piles' };
 	const i = await pit( { ...deep, bracing: 'struts' }, 0, 160 );
 	let r = await inspect( i );
-	// Levels about every 3 m: 1.5, 3.65 and 5.85 m down; walers on all four walls at each, struts
-	// across the 12.9 m between the walers on the long walls with king posts, corner braces.
-	assert.match( r.levels, /^Walers and struts: 3 levels, 1\.5, 3\.65 and 5\.85 m down \(a rule of thumb from CN's shoring criteria: the first within 1\.5 m of the top, then no more than 3 m apart or above the floor\); \d+ struts 12\.9 m long, 12 corner braces, \d+ king posts under them; embedment 4\.0 m below the floor/ );
-	for ( const name of [ 'sheet', 'waler', 'strut', 'pile' ] ) assert.ok( r.materials[ name ], name );
-	// Walers at the three depths, the king posts from 3 m under the floor.
-	assert.ok( Math.abs( r.materials.waler.maxY - ( - 1.5 + 0.125 ) ) < 1e-3 && Math.abs( r.materials.waler.minY - ( - 5.85 - 0.125 ) ) < 1e-3, JSON.stringify( r.materials.waler ) );
-	assert.ok( Math.abs( r.materials.pile.minY - ( - 8 - 3 ) ) < 1e-3, `king posts from ${ r.materials.pile.minY }` );
+	// Levels at most 4.5 m apart, the first within 2 m: 2 and 5 m down; W610 walers on all four
+	// walls at each (struts 6 m apart), struts across the 12.4 m between the walers on the long
+	// walls, corner braces, and no king posts (only past 15 m).
+	assert.match( r.levels, /^Walers and struts: 2 levels, 2 and 5 m down \(a rule of thumb: the first within 2 m of the top, then no more than 4\.5 m apart or above the floor; by a railway, CN's criteria ask for 1\.5 m and 3 m\); \d+ struts 12\.4 m long, 8 corner braces; embedment 4\.0 m below the floor/ );
+	for ( const name of [ 'sheet', 'waler', 'strut' ] ) assert.ok( r.materials[ name ], name );
+	assert.ok( ! r.materials.pile, 'no king posts' );
+	// Walers at the two depths, a W610's flange (0.23 m) high; 0.61 m deep off the sheets' face.
+	assert.ok( Math.abs( r.materials.waler.maxY - ( - 2 + 0.115 ) ) < 1e-3 && Math.abs( r.materials.waler.minY - ( - 5 - 0.115 ) ) < 1e-3, JSON.stringify( r.materials.waler ) );
+	assert.ok( Math.abs( r.materials.waler.maxX - ( 7 - 0.19 ) ) < 0.02 && r.materials.waler.maxX - r.materials.waler.minX > 13, JSON.stringify( r.materials.waler ) );
 	assert.ok( Math.abs( r.materials.sheet.minY - ( - 8 - 4 ) ) < 1e-3, `sheets from ${ r.materials.sheet.minY }` );
+	await look( { east: 0, north: 160, up: - 4, distance: 26, from: 200, elevation: 40 } );
+	await shot( 'struts-14-wide' );
 
-	// Typed levels.
-	await setParams( i, { levels: '2, 5.5' } );
+	// Typed levels, the first deeper than the rule.
+	await setParams( i, { levels: '2.5, 5.5' } );
 	r = await inspect( i );
-	assert.match( r.levels, /^Walers and struts: 2 levels, 2 and 5\.5 m down; / );
-	assert.ok( Math.abs( r.materials.waler.maxY - ( - 2 + 0.125 ) ) < 1e-3 );
-	assert.match( r.checks, /First level 2 m down: usually within 1\.5 m of the top/ );
+	assert.match( r.levels, /^Walers and struts: 2 levels, 2\.5 and 5\.5 m down; / );
+	assert.ok( Math.abs( r.materials.waler.maxY - ( - 2.5 + 0.115 ) ) < 1e-3 );
+	assert.match( r.checks, /First level 2\.5 m down: usually within 2 m of the top \(by a railway, CN's criteria ask for 1\.5 m and 3 m\)/ );
 
 	// Rakers: kicker blocks on the floor, the rakers from the walers down to them.
 	await setParams( i, { levels: '', bracing: 'rakers' } );
 	r = await inspect( i );
 	assert.ok( r.materials.concrete && Math.abs( r.materials.concrete.minY - ( - 8 - 0.3 ) ) < 1e-3 && Math.abs( r.materials.concrete.maxY - ( - 8 + 0.3 ) ) < 1e-3, JSON.stringify( r.materials.concrete ) );
-	assert.match( r.levels, /^Rakers to kicker blocks: 3 levels, .* \d+ rakers at 45° to \d+ kicker blocks, taking up to [\d.]+ m of the floor from the wall/ );
+	assert.match( r.levels, /^Rakers to kicker blocks: 2 levels, .* \d+ rakers at 45° to \d+ kicker blocks, taking up to [\d.]+ m of the floor from the wall/ );
 	assert.ok( r.notes.some( n => n.startsWith( 'Rakers: the middle is dug to the floor first' ) ) );
 	await look( { east: 0, north: 160, up: - 4, distance: 26, from: 200, elevation: 40 } );
 	await shot( 'rakers' );
@@ -291,7 +296,8 @@ test( 'dig stages: walls first, then each level as it\'s dug to, without rebuild
 		return X.planExcavation( window.pits[ i ].params ).stages.map( s => s.label );
 
 	}, i );
-	assert.deepEqual( stages, [ 'Walls in, nothing dug yet', 'Dig to 2.1 m', 'Level 1 (1.5 m): walers and struts in', 'Dig to 4.25 m', 'Level 2 (3.65 m): walers and struts in', 'Dig to 6.45 m', 'Level 3 (5.85 m): walers and struts in', 'Dug to the floor' ] );
+	// The two walls 20 m apart: tied back, at two levels.
+	assert.deepEqual( stages, [ 'Walls in, nothing dug yet', 'Dig to 2.6 m', 'Level 1 (2 m): tiebacks in', 'Dig to 5.6 m', 'Level 2 (5 m): tiebacks in', 'Dug to the floor' ] );
 	const seen = [];
 	const group = await page.evaluate( i => ( window.firstGroup = window.twin.shoring.shown.get( window.pits[ i ] ).group ).uuid, i );
 	for ( let stage = 0; stage < stages.length; stage ++ ) {
@@ -308,15 +314,15 @@ test( 'dig stages: walls first, then each level as it\'s dug to, without rebuild
 	console.log( seen.map( s => `${ s.stage } ${ stages[ s.stage ] }: waler ${ s.waler }, strut ${ s.strut }, lagging ${ s.timber }, sheets ${ s.sheet }` ).join( '\n' ) );
 	// Walls from the start; no levels until the first is in; each level adds the same again.
 	assert.ok( seen.every( s => s.sheet > 0 ) );
-	assert.deepEqual( seen.map( s => s.waler > 0 ), [ false, false, true, true, true, true, true, true ] );
+	assert.deepEqual( seen.map( s => s.waler > 0 ), [ false, false, true, true, true, true ] );
 	assert.equal( seen[ 4 ].waler, 2 * seen[ 2 ].waler );
-	assert.equal( seen[ 7 ].waler, 3 * seen[ 2 ].waler );
+	assert.ok( seen[ 2 ].strut > 0 && seen[ 4 ].strut > seen[ 2 ].strut, 'tieback heads with each level' );
 	// Lagging down to the dig: none before digging, more with each lift.
 	assert.equal( seen[ 0 ].timber, 0 );
-	assert.ok( seen[ 1 ].timber > 0 && seen[ 3 ].timber > seen[ 1 ].timber && seen[ 7 ].timber > seen[ 5 ].timber );
+	assert.ok( seen[ 1 ].timber > 0 && seen[ 3 ].timber > seen[ 1 ].timber && seen[ 5 ].timber > seen[ 3 ].timber );
 	await setParams( i, { stage: 3 } );
 	await look( { east: 120, north: 160, up: - 3, distance: 24, from: 200, elevation: 35 } );
-	await shot( 'stage-dig-to-4.25' );
+	await shot( 'stage-dig-to-5.6' );
 	// Finished again: everything back.
 	await setParams( i, { stage: - 1 } );
 	const done = await inspect( i );
@@ -349,8 +355,10 @@ test( 'P panel: what\'s in, the support levels and the checks, each said once', 
 		return Object.fromEntries( [ ...folder.querySelectorAll( '.lil-controller.note' ) ].filter( c => c.style.display !== 'none' ).map( c => [ c.querySelector( '.lil-name' ).textContent, c.querySelector( '.readout-note' ).textContent ] ) );
 
 	} );
-	assert.match( notes.shoring, /^18\d secant piles \(0\.88 m, 150 mm overlap\) on all four sides, 15\.5 m long each, under a capping beam; walers at 3 levels with 162 tiebacks$/ );
-	assert.match( notes[ 'support levels' ], /^Tiebacks: 3 levels, 1\.5, 4\.35 and 7\.15 m down .*; 162 tiebacks at 20° below level, unbonded 4\.5 to 6\.5 m, bonded 9\.0 m; no-dig zone 14\.2 m behind all four sides; embedment 5\.0 m below the floor .*; secant piles 15\.5 m long\.$/ );
+	assert.match( notes.shoring, /^18\d secant piles \(0\.88 m, 150 mm overlap\) on all four sides, 15\.5 m long each, under a capping beam; walers at 2 levels with 108 tiebacks$/ );
+	assert.match( notes[ 'support levels' ], /^Tiebacks: 2 levels, 2 and 6 m down .*; 108 tiebacks at 20° below level, unbonded 4\.5 to 6\.2 m, bonded 9\.0 m; no-dig zone 14\.0 m behind all four sides; embedment 5\.0 m below the floor .*; secant piles 15\.5 m long\.$/ );
+	// How far they reach, said once for the four sides.
+	assert.match( notes.checks, /All four sides: tiebacks reach about 14 m behind the walls?\. Under a neighbour's property, a street or utilities they need the owner's permission first/ );
 	assert.match( notes[ 'shoring notes' ], /^A professional engineer designs the walls and their support/ );
 	assert.match( notes.checks, /Floor 8 m below the groundwater/ );
 	assert.match( notes.checks, /Secant piles this long may drift apart at the toe/ );
@@ -360,6 +368,102 @@ test( 'P panel: what\'s in, the support levels and the checks, each said once', 
 	await page.evaluate( () => [ ...document.querySelectorAll( '.lil-gui.lil-root .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === 'Excavation' ).scrollIntoView() );
 	await look( { east: 0, north: 240, up: - 5, distance: 40, from: 210, elevation: 40 } );
 	await shot( 'panel-secant-tiebacks' );
+	await page.evaluate( () => document.getElementById( 'library-toggle' ).click() );
+
+} );
+
+// The P panel's readout notes for the selected excavation, by name.
+function panelNotes() {
+
+	return page.evaluate( () => {
+
+		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === 'Excavation' );
+		return Object.fromEntries( [ ...folder.querySelectorAll( '.lil-controller.note' ) ].filter( c => c.style.display !== 'none' ).map( c => [ c.querySelector( '.lil-name' ).textContent, c.querySelector( '.readout-note' ).textContent ] ) );
+
+	} );
+
+}
+
+// Types into the selected excavation's text field `name`, as a person does: focus, type, leave it.
+function typeRow( name, value ) {
+
+	return page.evaluate( ( [ name, value ] ) => {
+
+		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === 'Excavation' );
+		const row = [ ...folder.querySelectorAll( '.lil-controller' ) ].find( c => c.querySelector( '.lil-name' )?.textContent === name && c.style.display !== 'none' );
+		if ( ! row ) return false;
+		const input = row.querySelector( 'input' );
+		input.focus();
+		input.value = value;
+		input.dispatchEvent( new Event( 'input' ) );
+		input.dispatchEvent( new Event( 'change' ) );
+		input.blur();
+		return input.placeholder;
+
+	}, [ name, value ] );
+
+}
+
+test( 'the owner\'s pit: tiebacks, nothing inside, and the encroachment note', async () => {
+
+	// 20 x 30 m on plan, 8.5 m deep, sheet piles all round, support suggested: what the Excavation
+	// tool gives a new pit, shored.
+	const i = await pit( { width: 20, length: 30, depth: 8.5, outline: 'floor', slopeBy: 'soil', bracing: 'auto', method: 'shore', support: 'sheet-piles' }, 0, 330 );
+	await page.evaluate( i => {
+
+		const { sidebar } = window.twin;
+		if ( ! sidebar.isOpen() ) document.getElementById( 'library-toggle' ).click();
+		sidebar.select( window.pits[ i ] );
+
+	}, i );
+	if ( await page.evaluate( () => document.querySelector( '.lil-gui.lil-root' ).style.display === 'none' ) ) await page.keyboard.press( 'KeyP' );
+	let notes = await panelNotes();
+	assert.match( notes[ 'support levels' ], /^Tiebacks, suggested for 8\.5 m deep: 2 levels, 2 and 5\.25 m down \(a rule of thumb: the first within 2 m of the top, then no more than 4\.5 m apart or above the floor/ );
+	assert.match( notes.shoring, /; walers at 2 levels with 80 tiebacks$/ );
+	assert.match( notes.checks, /All four sides: tiebacks reach about 13 m behind the walls?\. Under a neighbour's property, a street or utilities they need the owner's permission first \(an encroachment agreement or easement; many cities also want them de-tensioned or cut at the end\), and every utility located/ );
+	// Nothing inside the pit: no struts, corner braces, king posts, rakers or kicker blocks; the
+	// strut paint is the tiebacks' heads alone.
+	const members = await page.evaluate( async i => {
+
+		const X = await import( '/src/excavation-design.js' );
+		const { plan } = X.planExcavation( window.pits[ i ].params );
+		return plan.members.reduce( ( n, m ) => ( { ...n, [ m.type ]: ( n[ m.type ] ?? 0 ) + 1 } ), {} );
+
+	}, i );
+	assert.deepEqual( members, { waler: 8, tieback: 80 } );
+	let r = await inspect( i );
+	assert.ok( ! r.materials.pile && r.materials.tendon, Object.keys( r.materials ).join() );
+	await page.evaluate( () => [ ...document.querySelectorAll( '.lil-gui.lil-root .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === 'Excavation' ).scrollIntoView() );
+	await look( { east: 0, north: 330, up: - 5, distance: 42, from: 205, elevation: 42 } );
+	await shot( 'owner-pit-tiebacks' );
+	await look( { east: 0, north: 330, up: - 4, distance: 30, from: 160, elevation: 22 } );
+	await shot( 'owner-pit-tiebacks-low' );
+
+	// No room for tiebacks on sides 2 and 4 (20 m apart: too wide to strut): rakers there, as one
+	// undo step.
+	assert.equal( await typeRow( 'no room for tiebacks (sides)', '4, 2' ), 'e.g. 2, 4 or all' );
+	await page.waitForTimeout( 300 );
+	assert.equal( await page.evaluate( i => window.pits[ i ].params.noTiebacks, i ), '2, 4' );
+	notes = await panelNotes();
+	assert.match( notes.shoring, /; walers at 2 levels with \d+ rakers to kicker blocks and \d+ tiebacks; rakers on sides 2 and 4 \(no room for tiebacks\)$/ );
+	assert.match( notes[ 'support levels' ], /side 2 and side 4 on rakers \(no room for tiebacks\)/ );
+	const sides = await page.evaluate( async i => {
+
+		const X = await import( '/src/excavation-design.js' );
+		const { plan } = X.planExcavation( window.pits[ i ].params );
+		return Object.fromEntries( [ 'raker', 'kicker', 'tieback' ].map( type => [ type, [ ...new Set( plan.members.filter( m => m.type === type ).map( m => m.side ) ) ].sort() ] ) );
+
+	}, i );
+	assert.deepEqual( sides, { raker: [ 2, 4 ], kicker: [ 2, 4 ], tieback: [ 1, 3 ] } );
+	await look( { east: 0, north: 330, up: - 5, distance: 42, from: 205, elevation: 42 } );
+	await shot( 'owner-pit-no-room-2-4' );
+	await page.keyboard.press( 'Control+z' );
+	await page.waitForTimeout( 300 );
+	assert.ok( ! await page.evaluate( i => window.pits[ i ].params.noTiebacks, i ), 'undone' );
+	assert.match( ( await panelNotes() ).shoring, /walers at 2 levels with 80 tiebacks$/ );
+	await page.keyboard.press( 'Control+y' );
+	await page.waitForTimeout( 300 );
+	assert.equal( await page.evaluate( i => window.pits[ i ].params.noTiebacks, i ), '2, 4' );
 	await page.evaluate( () => document.getElementById( 'library-toggle' ).click() );
 
 } );

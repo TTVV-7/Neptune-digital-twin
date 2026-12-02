@@ -13,6 +13,9 @@ import { SHEETING } from '../../src/shoring-sizes.js';
 import { SOILS, ratio, slopeOf } from '../../src/excavation-design.js';
 import { RAIL_POSTS, TYPES, isShoredPit, manholeLevels, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
 import { manholeShoring } from '../../src/manhole-shoring.js';
+import { COLOURS as MARKUP_COLOUR_VALUES, DEFAULT_COLOUR as DEFAULT_MARKUP_COLOUR, MAX_OFFSET as MAX_MARKUP_OFFSET, MAX_TEXT as MAX_MARKUP_TEXT, TYPES as MARKUP_TYPES, formatLength, measure as markupMeasure, pointCount } from '../../src/markup-design.js';
+import { SECTION, lineOfSection, looksText, normalizeSection, sectionName } from '../../src/site-section.js';
+import { layerById, normaliseLayers, rowCategories, showRowOf } from '../../src/cad-layers.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
 import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, WALL, WALL_FORMS, columnLength, concreteOrder, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline } from '../../src/concrete-design.js';
 import { DEFLECTION, EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concrete-sizes.js';
@@ -52,6 +55,10 @@ const LAYOUT_BYTES = 1024 * 1024;
 const ID_PATTERN = /^[A-Za-z0-9_-]{16}$/;
 const ITEMS = new Map( CATALOG.items.map( item => [ item.id, item ] ) );
 const SETS = new Map( CATALOG.sets.map( set => [ set.id, set ] ) );
+// The Show panel's rows (cad-layers.js showRowOf), from the catalogue as the editor works them out
+// from its library: a row of library items (rows.js) goes in its item's category.
+const SHOW_ROWS = rowCategories( CATALOG.items );
+const rowItemOf = item => item.kind === 'row' ? item.params?.item ?? null : null;
 const MATERIALS = [ 'gravel', 'sand', 'topsoil', 'soil', 'road-base', 'riprap', 'coal', 'potash' ];
 // src/flatten.js's fences, as named in what Claude is told.
 const FENCE_NAMES = { mesh: 'chain-link', screened: 'green privacy screen', 'screened-black': 'black privacy screen', 'mesh-silt': 'chain-link with silt fence', silt: 'silt fence', safety: 'orange safety fence' };
@@ -94,13 +101,17 @@ const POUR_BARS = { 'strip-footing': [ 'size', 'count', 'top_count', 'cross' ], 
 // Said in every add_concrete reply: what the figures are, and aren't.
 const CONCRETE_AID = 'A planning aid, not a design: nothing here sizes a footing, wall, slab or column for its loads. Forms and shores are laid out from typical capacities and the standard three-span checks; the formwork and falsework actually built are to a professional engineer\'s design where WorkSafeBC Part 20 and CSA S269.1 require one, and the reinforcement is the structural engineer\'s: this only checks how it\'s detailed.';
 
-// Markups (src/markups.js): their colours, how many points each takes, and the most words.
-const MARKUP_KINDS = [ 'dimension', 'arrow', 'note' ];
-const MARKUP_COLOURS = [ 'red', 'amber', 'blue', 'green', 'white' ];
-const MARKUP_DEFAULT_COLOUR = { dimension: 'white', arrow: 'red', note: 'blue' };
-const MARKUP_POINTS = { dimension: 2, arrow: 2, note: 1 };
-const MARKUP_TEXT = 500;
-const MARKUP_OFFSET = 1000;
+// Markups (src/markup-design.js): their colours, how many points each takes, and the most words.
+const MARKUP_KINDS = MARKUP_TYPES;
+const MARKUP_COLOURS = Object.keys( MARKUP_COLOUR_VALUES );
+const MARKUP_DEFAULT_COLOUR = DEFAULT_MARKUP_COLOUR;
+const MARKUP_TEXT = MAX_MARKUP_TEXT;
+const MARKUP_OFFSET = MAX_MARKUP_OFFSET;
+// What a dimension measures (aligned, or linear: AutoCAD's DIMLINEAR) as add_markup and get_project
+// say it, and as it's kept (its axis); and its ends.
+const MARKUP_MEASURES = [ 'aligned', 'east-west', 'north-south' ];
+const MARKUP_AXES = { 'east-west': 'east', 'north-south': 'north' };
+const MARKUP_ENDS = [ 'ticks', 'arrows' ];
 // Trenches (src/trench-design.js): what they carry, their pipes, and their sides as Claude names them
 // (sloped for the soil, stepped, vertical, in a trench box, or shored with hydraulic shores, slide
 // rail or sheet piles: src/trench-shoring.js), and the sheeting behind hydraulic shores' rails.
@@ -219,11 +230,11 @@ const TOOLS = [
 		inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, run: listProjects,
 	},
 	{
-		name: 'get_project', title: 'What\'s in a project', description: 'Everything placed in a project, each with its index (for move_item and remove_items), what it is, where and which way it faces, and its size, and locked: true on those the person locked in the editor (move_item and remove_items leave them be); and the project\'s version, which move_item and remove_items take so they don\'t act on indexes that have changed since.',
+		name: 'get_project', title: 'What\'s in a project', description: 'Everything placed in a project, each with its index (for move_item and remove_items), what it is, where and which way it faces, and its size, and locked: true on those the person locked in the editor (move_item and remove_items leave them be); layer: the drawing layer each is on, by name, with the project\'s layers listed (shown or off, locked or not: move_item and remove_items leave what\'s on a locked layer be too); and the project\'s version, which move_item and remove_items take so they don\'t act on indexes that have changed since.',
 		inputSchema: { type: 'object', properties: { ...project }, required: [ 'project_id' ] }, annotations: { readOnlyHint: true }, run: getProject,
 	},
 	{
-		name: 'view_site', title: 'Look at the site', description: `A top-down satellite picture of the project's site (Google's imagery), north up, ${ VIEW_PIXELS } px square: a grid every few metres labelled in metres east (along the top, E+20) and north (down the left, N+20) of the site point (a red cross), and everything placed drawn on as its footprint, numbered with its get_project index (equipment yellow, with a tick to its front; flatten areas cyan; laydown areas their own colour; stockpiles orange; trenches an orange line along their path; manholes grey; concrete pours light grey; markups their colour). Look before laying out, to see roads, buildings, trees, parking and open ground and to read positions for place_items off the grid, and again after, to check. The imagery can be a few years old. Each look is one of the plan's map views this month. A blank site (no map) is its plain ground with the grid instead, and isn't a map view.`,
+		name: 'view_site', title: 'Look at the site', description: `A top-down satellite picture of the project's site (Google's imagery), north up, ${ VIEW_PIXELS } px square: a grid every few metres labelled in metres east (along the top, E+20) and north (down the left, N+20) of the site point (a red cross), and everything placed drawn on as its footprint, numbered with its get_project index (equipment yellow, with a tick to its front; flatten areas cyan; laydown areas their own colour; stockpiles orange; trenches an orange line along their path; manholes grey; concrete pours light grey; markups their colour; section lines red and dashed, A-A). Look before laying out, to see roads, buildings, trees, parking and open ground and to read positions for place_items off the grid, and again after, to check. The imagery can be a few years old. Each look is one of the plan's map views this month. A blank site (no map) is its plain ground with the grid instead, and isn't a map view.`,
 		inputSchema: { type: 'object', properties: { ...project, size: { type: 'number', minimum: 20, maximum: 2000, default: 150, description: 'Metres across (and up and down): 150 for a building lot, 400 or more for the streets round it' }, east: { type: 'number', description: 'The middle, metres east of the site point (default 0)' }, north: { type: 'number', description: 'The middle, metres north of the site point (default 0)' } }, required: [ 'project_id' ] },
 		annotations: { readOnlyHint: true }, run: viewSite,
 	},
@@ -318,8 +329,8 @@ const TOOLS = [
 		run: addConcrete,
 	},
 	{
-		name: 'add_markup', title: 'Add a markup', description: 'Mark up the site as on a drawing: a dimension (a measured line between two points, labelled with its length on plan in metres, or with height: true the difference in height between them), an arrow (a leader: from the point called out, where the arrowhead is, to where its words sit) or a note (a callout pinned to a spot: red for a hazard, amber for caution, blue for information). Points are metres east and north of the site point, and up (m above the site point, as the editor\'s "up") if given for every point; without up the markup sits on the ground. Returns the markup as stored (get_project lists it; remove_items takes it away).',
-		inputSchema: { type: 'object', properties: { ...project, kind: { type: 'string', enum: MARKUP_KINDS }, points: { type: 'array', minItems: 1, maxItems: 2, items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' }, up: { type: 'number', description: 'm above the site point (optional; all or none)' } }, required: [ 'east', 'north' ] }, description: 'dimension: [ A, B ]; arrow: [ the point called out, where the words go ]; note: [ the spot ]' }, text: { type: 'string', maxLength: MARKUP_TEXT, description: 'the arrow\'s or note\'s words (a note needs some)' }, colour: { type: 'string', enum: MARKUP_COLOURS, description: 'red (hazard), amber (caution), blue (info), green, white. Default: white for a dimension, red for an arrow, blue for a note' }, height: { type: 'boolean', default: false, description: 'a dimension measuring the difference in height between its points (both need up)' }, offset: { type: 'number', minimum: - MARKUP_OFFSET, maximum: MARKUP_OFFSET, default: 0, description: 'm a dimension\'s line is drawn to the left of A -> B (negative: to the right), with extension lines back to the points' } }, required: [ 'project_id', 'kind', 'points' ] },
+		name: 'add_markup', title: 'Add a markup', description: 'Mark up the site as on a drawing: a dimension (a measured line between two points, labelled with its length on plan in metres: aligned along the two points, or linear, measuring only east-west or north-south as AutoCAD\'s DIMLINEAR, with measures; or with height: true the difference in height between them; ticks or closed arrows at its ends), an arrow (a leader: from the point called out, where the arrowhead is, to where its words sit) or a note (a callout pinned to a spot: red for a hazard, amber for caution, blue for information). Points are metres east and north of the site point, and up (m above the site point, as the editor\'s "up") if given for every point; without up the markup sits on the ground. Returns the markup as stored (get_project lists it; remove_items takes it away).',
+		inputSchema: { type: 'object', properties: { ...project, kind: { type: 'string', enum: MARKUP_KINDS }, points: { type: 'array', minItems: 1, maxItems: 2, items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' }, up: { type: 'number', description: 'm above the site point (optional; all or none)' } }, required: [ 'east', 'north' ] }, description: 'dimension: [ A, B ]; arrow: [ the point called out, where the words go ]; note: [ the spot ]' }, text: { type: 'string', maxLength: MARKUP_TEXT, description: 'the arrow\'s or note\'s words (a note needs some)' }, colour: { type: 'string', enum: MARKUP_COLOURS, description: 'red (hazard), amber (caution), blue (info), green, white. Default: white for a dimension, red for an arrow, blue for a note' }, height: { type: 'boolean', default: false, description: 'a dimension measuring the difference in height between its points (both need up)' }, offset: { type: 'number', minimum: - MARKUP_OFFSET, maximum: MARKUP_OFFSET, default: 0, description: 'm a dimension\'s line is drawn to the left of A -> B (negative: to the right), with extension lines back to the points; for a linear one, m north (east-west) or east (north-south) of the points\' middle' }, measures: { type: 'string', enum: MARKUP_MEASURES, default: 'aligned', description: 'a dimension: aligned (the distance between its points on plan), or linear: east-west or north-south only' }, ends: { type: 'string', enum: MARKUP_ENDS, default: 'ticks', description: 'a dimension\'s ends: architectural ticks or closed arrows' } }, required: [ 'project_id', 'kind', 'points' ] },
 		run: addMarkup,
 	},
 	{
@@ -531,7 +542,7 @@ async function listProjects( { env, account, url } ) {
 }
 
 // What a placed thing is, for get_project.
-function describe( item, index, items = [] ) {
+function describe( item, index, layers = null, items = [] ) {
 
 	const known = ITEMS.get( item.library );
 	const out = { index, item: item.library ?? item.kind ?? null, name: item.name ?? known?.name ?? item.kind, east: item.east, north: item.north, heading: item.heading ?? 0 };
@@ -566,12 +577,33 @@ function describe( item, index, items = [] ) {
 	if ( isPourItem( item ) && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) Object.assign( out, pourOut( item, items ) );
 	// A dimension's length (or height) as its label in the editor says it.
 	const [ a, b ] = item.kind === 'markup' && item.params?.type === 'dimension' && Array.isArray( item.params.points ) ? item.params.points : [];
-	if ( a && b ) out.measures = `${ ( item.params.vertical ? Math.abs( ( b[ 2 ] ?? 0 ) - ( a[ 2 ] ?? 0 ) ) : Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) ).toFixed( 1 ) } m`;
+	if ( a && b ) {
+
+		out.measures = formatLength( markupMeasure( { ...item.params, points: [ a, b ].map( p => [ p[ 0 ], p[ 1 ], p[ 2 ] ?? 0 ] ) } ) );
+		// A linear one says which way (an aligned one, as dimensions always were, says nothing more).
+		const linear = ! item.params.vertical && Object.keys( MARKUP_AXES ).find( k => MARKUP_AXES[ k ] === item.params.axis );
+		if ( linear ) out.linear = linear;
+		if ( item.params.ends === 'arrows' ) out.ends = 'arrows';
+
+	}
+	// A section line (A-A): where it runs and which way it looks, as the editor's P panel says it.
+	if ( item.kind === SECTION ) {
+
+		const line = lineOfSection( item );
+		const p = q => `(${ round( q[ 0 ] ) }, ${ round( q[ 1 ] ) })`;
+		const name = sectionName( normalizeSection( item.params ) );
+		Object.assign( out, { name, section: `${ name } from ${ p( line.a ) } to ${ p( line.b ) }, looking ${ looksText( line ) }`, length: round( line.length ), points: [ line.a, line.b ].map( q => ( { east: round( q[ 0 ] ), north: round( q[ 1 ] ) } ) ) } );
+
+	}
+
 	if ( known?.dimensions ) out.size = known.dimensions;
 	const by = placedBy( item.kind, item.params );
 	if ( by ) out.placed = by;
 	// Locked in the editor, so it isn't changed by accident (move_item and remove_items refuse it).
 	if ( item.locked === true ) out.locked = true;
+	// The drawing layer it's on (the editor's Show panel), by name.
+	const layer = layers && layerById( layers, item.layer );
+	if ( layer ) out.layer = layer.name;
 	return out;
 
 }
@@ -581,7 +613,10 @@ async function getProject( { env, account, url }, args ) {
 	const row = await ownProject( env, account, args.project_id );
 	// A blank site is nowhere on the map: no lat and lon, but its ground.
 	const where = row.blank ? { blank: blankOut( row.blank ) } : { lat: row.lat, lon: row.lon };
-	return text( { project_id: row.id, name: row.name, site: row.site, ...where, version: row.updated_at, editor: editorLink( url.origin, row ), items: row.layout.items.map( ( item, index, items ) => describe( item, index, items ) ) } );
+	// The drawing layers, when the project has any (the layout's cadLayers, cad-layers.js).
+	const layers = normaliseLayers( row.layout.extras?.cadLayers );
+	const drawing = layers.layers.length ? { layers: layers.layers.map( layer => ( { name: layer.name, colour: layer.colour, ...layer.shown ? {} : { shown: false }, ...layer.locked ? { locked: true } : {}, ...layers.current === layer.id ? { current: true } : {} } ) ) } : {};
+	return text( { project_id: row.id, name: row.name, site: row.site, ...where, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, items: row.layout.items.map( ( item, index, items ) => describe( item, index, layers, items ) ) } );
 
 }
 
@@ -589,7 +624,7 @@ async function getProject( { env, account, url }, args ) {
 
 // What's placed is drawn in these (r, g, b); laydown areas and markups in their own colours.
 const COLOURS = {
-	equipment: [ 255, 225, 77 ], flatten: [ 56, 217, 255 ], laydown: [ 255, 214, 10 ], stockpile: [ 255, 154, 60 ], trench: [ 217, 130, 43 ], manhole: [ 200, 200, 196 ], concrete: [ 190, 190, 184 ],
+	equipment: [ 255, 225, 77 ], flatten: [ 56, 217, 255 ], laydown: [ 255, 214, 10 ], stockpile: [ 255, 154, 60 ], trench: [ 217, 130, 43 ], manhole: [ 200, 200, 196 ], section: [ 255, 107, 90 ], concrete: [ 190, 190, 184 ],
 	red: [ 255, 59, 48 ], amber: [ 255, 176, 0 ], blue: [ 58, 134, 255 ], green: [ 52, 199, 89 ], white: [ 255, 255, 255 ],
 };
 // src/terrain.js's materials' angles of repose (degrees), for a cone pile's footprint.
@@ -647,6 +682,15 @@ function shapeOf( item, index ) {
 
 	}
 
+	// A section line: dashed, red, labelled A-A.
+	if ( item.kind === SECTION ) {
+
+		const line = lineOfSection( item );
+		const letter = normalizeSection( item.params ).label;
+		return { type: 'line', points: [ line.a, line.b ], dashed: true, colour: COLOURS.section, label: `${ index } ${ letter }-${ letter }` };
+
+	}
+
 	// A tower crane stands by its mast (placedBy): its jib out in front, its counter-jib behind.
 	if ( item.kind === 'tower-crane' ) {
 
@@ -687,7 +731,7 @@ async function viewSite( context, args ) {
 	const words = [
 		`${ row.site }, from above (Google's satellite imagery), north up: ${ m( size ) } m across in ${ view.width } × ${ view.height } px, ${ m( view.metresPerPixel ) } m a pixel. It runs from ${ m( view.east[ 0 ] ) } to ${ m( view.east[ 1 ] ) } m east and ${ m( view.north[ 0 ] ) } to ${ m( view.north[ 1 ] ) } m north of the site point (the red cross, 0, 0).`,
 		`Grid lines every ${ view.step } m, labelled along the top in metres east (E+${ view.step }) and down the left in metres north (N+${ view.step }) of the site point: read positions for place_items off them. Left (west) is negative east, down (south) is negative north.`,
-		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour.`,
+		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A).`,
 		'The imagery can be a few years old, and trees, shadows and bridges hide the ground: what\'s on site now may differ.',
 		counted,
 		`Imagery: Google, ${ view.copyright }.`,
@@ -707,7 +751,7 @@ async function viewBlankSite( row, args ) {
 	const words = [
 		`${ row.name }, a blank site (no map: plain ground, ${ describeSlope( row.blank ).toLowerCase() }), from above, north up: ${ m( size ) } m across in ${ view.width } × ${ view.height } px, ${ m( view.metresPerPixel ) } m a pixel. It runs from ${ m( view.east[ 0 ] ) } to ${ m( view.east[ 1 ] ) } m east and ${ m( view.north[ 0 ] ) } to ${ m( view.north[ 1 ] ) } m north of the site point (the red cross, 0, 0).`,
 		`Grid lines every ${ view.step } m (fainter ones between), labelled along the top in metres east (E+${ view.step }) and down the left in metres north (N+${ view.step }) of the site point. Left (west) is negative east, down (south) is negative north. There's nothing on the ground but what's placed: lay it out wherever suits.`,
-		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour.`,
+		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A).`,
 		'A blank site has no map, so this look isn\'t one of the plan\'s map views.',
 	].join( '\n' );
 	return { content: [ { type: 'text', text: words }, { type: 'image', data: base64( view.bytes ), mimeType: view.mimeType } ] };
@@ -1785,7 +1829,7 @@ function markupOf( args ) {
 
 	const kind = args.kind;
 	if ( ! MARKUP_KINDS.includes( kind ) ) throw new ToolError( `kind must be one of ${ MARKUP_KINDS.join( ', ' ) }` );
-	const count = MARKUP_POINTS[ kind ];
+	const count = pointCount( kind );
 	if ( ! Array.isArray( args.points ) || args.points.length !== count ) throw new ToolError( `points: a ${ kind } takes ${ count === 1 ? 'one point' : `${ count } points` } ({ east, north, up? })` );
 	const points = args.points.map( ( p, i ) => {
 
@@ -1801,6 +1845,12 @@ function markupOf( args ) {
 	if ( args.height !== undefined && typeof args.height !== 'boolean' ) throw new ToolError( 'height: true or false' );
 	if ( height && kind !== 'dimension' ) throw new ToolError( 'height: only for a dimension' );
 	if ( height && ! heights ) throw new ToolError( 'height: a height dimension needs up for both points' );
+	if ( args.measures !== undefined && ! MARKUP_MEASURES.includes( args.measures ) ) throw new ToolError( `measures must be one of ${ MARKUP_MEASURES.join( ', ' ) }` );
+	if ( args.measures !== undefined && kind !== 'dimension' ) throw new ToolError( 'measures: only for a dimension' );
+	const axis = MARKUP_AXES[ args.measures ] ?? null;
+	if ( axis && height ) throw new ToolError( 'measures: a height dimension measures height, not east-west or north-south' );
+	if ( args.ends !== undefined && ! MARKUP_ENDS.includes( args.ends ) ) throw new ToolError( `ends must be one of ${ MARKUP_ENDS.join( ', ' ) }` );
+	if ( args.ends !== undefined && kind !== 'dimension' ) throw new ToolError( 'ends: only for a dimension' );
 	if ( args.text !== undefined && typeof args.text !== 'string' ) throw new ToolError( 'text: words' );
 	const text = String( args.text ?? '' ).trim();
 	if ( text.length > MARKUP_TEXT ) throw new ToolError( `text: at most ${ MARKUP_TEXT } characters` );
@@ -1816,10 +1866,13 @@ function markupOf( args ) {
 	if ( kind === 'dimension' ) {
 
 		const [ a, b ] = points;
-		measured = height ? Math.abs( b.up - a.up ) : Math.hypot( b.east - a.east, b.north - a.north );
-		if ( measured < 0.01 ) throw new ToolError( height ? 'points: a height dimension\'s points must be at different heights' : 'points: a dimension\'s points must be apart' );
+		measured = height ? Math.abs( b.up - a.up ) : axis === 'east' ? Math.abs( b.east - a.east ) : axis === 'north' ? Math.abs( b.north - a.north ) : Math.hypot( b.east - a.east, b.north - a.north );
+		if ( measured < 0.01 ) throw new ToolError( height ? 'points: a height dimension\'s points must be at different heights' : axis ? `points: an ${ args.measures } dimension's points must be apart ${ args.measures }` : 'points: a dimension\'s points must be apart' );
 		params.offset = round( number( args.offset, 'offset', { min: - MARKUP_OFFSET, max: MARKUP_OFFSET, fallback: 0 } ) );
 		params.vertical = height;
+		// Only when they're not the default, as the editor saves them (markup-design.js).
+		if ( axis ) params.axis = axis;
+		if ( args.ends === 'arrows' ) params.ends = 'arrows';
 
 	}
 
@@ -1841,7 +1894,8 @@ async function addMarkup( context, args ) {
 	return await change( context, args.project_id, layout => {
 
 		layout.items.push( config );
-		const what = measured !== null ? `${ config.params.vertical ? 'a height dimension' : 'a dimension' } of ${ measured.toFixed( 1 ) } m` : `${ config.params.type === 'arrow' ? 'an arrow' : 'a note' }${ config.params.text ? ` saying "${ config.params.text }"` : '' }`;
+		const linear = Object.keys( MARKUP_AXES ).find( k => MARKUP_AXES[ k ] === config.params.axis );
+		const what = measured !== null ? `${ config.params.vertical ? 'a height dimension' : 'a dimension' } of ${ measured.toFixed( 1 ) } m${ linear ? ` ${ linear }` : '' }${ config.params.ends === 'arrows' ? ' with arrows' : '' }` : `${ config.params.type === 'arrow' ? 'an arrow' : 'a note' }${ config.params.text ? ` saying "${ config.params.text }"` : '' }`;
 		return `Added ${ what } (${ config.params.colour }), item ${ layout.items.length - 1 }: ${ JSON.stringify( config ) }`;
 
 	} );
@@ -1857,8 +1911,25 @@ function index( layout, value ) {
 }
 
 // Items locked in the editor (the person's Lock, saved as locked: true) aren't moved or removed
-// from here either: they asked for them to stay as they are.
+// from here either: they asked for them to stay as they are. Nor are those on a locked drawing layer,
+// or of a kind whose Show panel row is locked (cad-layers.js).
 function refuseLocked( layout, indexes ) {
+
+	const layers = normaliseLayers( layout.extras?.cadLayers );
+	// Its kind's row (kind:excavation) or its library category's (category:Containers), as layers.js
+	// works them out.
+	const onLocked = item => layerById( layers, item.layer )?.locked === true || layers.kindLocks.includes( showRowOf( item, SHOW_ROWS, rowItemOf ) );
+	const onLayer = indexes.filter( i => layout.items[ i ].locked !== true && onLocked( layout.items[ i ] ) );
+	if ( onLayer.length ) {
+
+		const [ first ] = onLayer;
+		const item = layout.items[ first ];
+		const row = showRowOf( item, SHOW_ROWS, rowItemOf );
+		const where = layerById( layers, item.layer )?.locked ? `on the locked layer ${ layerById( layers, item.layer ).name }` : row.startsWith( 'category:' ) ? `in ${ row.slice( 'category:'.length ) }, locked in the Show panel` : 'of a kind locked in the Show panel';
+		if ( onLayer.length === 1 ) throw new ToolError( `Item ${ first } (${ item.name ?? 'it' }) is ${ where }; unlock it in the editor's Show panel first. Nothing was changed.` );
+		throw new ToolError( `Items ${ onLayer.join( ', ' ) } are on locked layers; unlock them in the editor's Show panel first. Nothing was changed.` );
+
+	}
 
 	const locked = indexes.filter( i => layout.items[ i ].locked === true );
 	if ( locked.length === 0 ) return;

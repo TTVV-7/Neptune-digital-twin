@@ -129,20 +129,38 @@ const VERTICALITY = 0.005;
 // BRACED_DEPTH); cantilevers taller than CANTILEVER_MAX are flagged harder [USACE] 2-4a(1), [CT7] 7-1.
 export const BRACE_DEPTH = 4;
 export const CANTILEVER_MAX = 5.5;
-// The first level at most 1.5 m down, levels at most 3 m apart and the last at most 3 m above the
-// floor ([CN] items 11 to 13, the owner's "about every 3 m"); a level a quarter of the depth down
-// in shallower pits (tool default).
+// Trenches and manholes (trench-shoring.js, manhole-shoring.js): the first level at most 1.5 m
+// down, levels at most 3 m apart and the last at most 3 m above the floor ([CN] items 11 to 13);
+// a level a quarter of the depth down in shallower cuts (tool default).
 export const FIRST_LEVEL = 1.5;
 export const LEVEL_SPACING = 3;
+// Pits: the first level at most 2 m down, then levels and the last to the floor at most 4.5 m apart
+// (tool default: the owner's practice, who found three rows in an 8 to 9 m pit "vast overkill";
+// two rows of anchors in a wall that deep is the usual run of tied-back walls in [GEC4]'s examples,
+// not checked here against its figures). By a railway, CN's criteria still ask for 1.5 m and 3 m
+// ([CN] items 11 to 13): the checks say so.
+export const PIT_FIRST_LEVEL = 2;
+export const PIT_LEVEL_SPACING = 4.5;
 // Each lift is dug at most this far below a level before the level goes in [GEC4] 9.5.3.
 export const OVER_DIG = 0.6;
-// Waler: a W360 on its side, 0.36 m deep from the wall's face (shoring.js).
+// Waler: a W360 on its side, 0.36 m deep from the wall's face (shoring.js); trenches, manholes and
+// the first shoring's single waler use it.
 export const WALER_DEPTH = 0.36;
-// Struts at most this far apart along the walls (shoring.js); a king post under them every this
-// much of span (tool default, no source found); cross-lot struts for pits up to about 20 m (65 ft)
-// across, rakers or tiebacks for wider [DM7] Table 5.
+// A pit's walers by the span between their supports: a W360 where they're 4.5 m apart or closer
+// (tiebacks, 2.4 m), a W610 past that (struts and rakers 6 m apart): tool default, a waler being
+// sized by the span it carries between its supports.
+export const WALERS = { W360: 0.36, W610: 0.61 };
+// Struts at most this far apart along the walls: 4.5 m in trenches and the first shoring
+// (shoring.js), 6 m in pits on their heavier walers (tool default: practice puts struts 5 to 8 m
+// apart on heavy walers; no figure checked in [DM7] or [GEC4]). Suggested struts go across a pit
+// only up to 12 m clear between its walers (tool default, the owner: struts for narrow pits only,
+// well inside [DM7] Table 5's ~20 m for cross-lot bracing), tiebacks for wider ones. King posts
+// under struts asked for past 15 m (tool default, the owner: only past about 15 m); cross-lot struts
+// up to about 20 m (65 ft) across, rakers or tiebacks for wider [DM7] Table 5.
 export const STRUT_SPACING = 4.5;
-export const KING_POST_SPAN = 12;
+export const PIT_STRUT_SPACING = 6;
+export const STRUT_PIT_SPAN = 12;
+export const KING_POST_SPAN = 15;
 export const MAX_STRUT = 20;
 // Room needed between two walers for struts to go in, besides the walers (tool default).
 const NARROW_ROOM = 0.3;
@@ -166,6 +184,9 @@ const MIN_FREE = 4.5;
 const BOND_COVER = 4.5;
 export const FRICTION_ANGLE = 32;
 export const ANCHOR_SPACING = 2.4;
+// A shaped pit's inside corner: tiebacks off the two walls meeting there that would come within this
+// of each other, on plan, in the ground behind it are left out, and the corner flagged (tool default).
+const INSIDE_CORNER_CLEAR = 1.5;
 // Support spacing set by hand (the spacing param): no closer than tiebacks may be (1.2 m, Fig. 37b),
 // and no further than a planning tool should pretend a waler spans (tool default).
 export const MIN_SPACING = 1.2;
@@ -263,8 +284,11 @@ export const DEFAULTS = {
 	ends: 'open',
 	bracing: 'classic',
 	levels: '',
+	// The sides (a rectangle's 1 to 4, a shaped pit's edges) with no room behind them for tiebacks
+	// ('2, 4', or 'all'): struts or rakers there instead.
+	noTiebacks: '',
 	// How many support levels (0: as suggested by the depth) and how far apart the supports stand
-	// along each wall (0: STRUT_SPACING for struts and rakers, ANCHOR_SPACING for tiebacks), so a
+	// along each wall (0: PIT_STRUT_SPACING for struts and rakers, ANCHOR_SPACING for tiebacks), so a
 	// big, deep pit needn't be a thicket of rakers.
 	levelCount: 0,
 	spacing: 0,
@@ -330,6 +354,7 @@ export function normaliseExcavation( p = {} ) {
 		ends: p.ends === 'sloped' ? 'sloped' : 'open',
 		bracing: BRACING_VALUES.includes( p.bracing ) ? p.bracing : DEFAULTS.bracing,
 		levels: levelsText( p.levels ),
+		noTiebacks: sidesText( p.noTiebacks, p.points ? excavationPoints( p.points )?.length ?? 4 : 4 ),
 		levelCount: Math.round( clamp( p.levelCount, 0, MAX_LEVELS, 0 ) ),
 		spacing: optional( p.spacing, MIN_SPACING, MAX_SPACING ),
 		toe: optional( p.toe, 0.5, 40 ),
@@ -443,6 +468,16 @@ function levelsText( text ) {
 	const kept = [];
 	for ( const z of values ) if ( kept.length < MAX_LEVELS && ( kept.length === 0 || z - kept[ kept.length - 1 ] >= 0.3 - 1e-9 ) ) kept.push( z );
 	return kept.map( z => String( z ) ).join( ', ' );
+
+}
+
+// Sides typed in by number ('4;2, 2, 9'): 1 to `count`, sorted, each once, as '2, 4'; or 'all'.
+export function sidesText( text, count = 4 ) {
+
+	if ( typeof text !== 'string' && typeof text !== 'number' ) return '';
+	if ( String( text ).trim().toLowerCase() === 'all' ) return 'all';
+	const values = String( text ).split( /[\s,;]+/ ).map( Number ).filter( n => Number.isInteger( n ) && n >= 1 && n <= count );
+	return [ ...new Set( values ) ].sort( ( a, b ) => a - b ).join( ', ' );
 
 }
 
@@ -1662,41 +1697,62 @@ function onEdge( edge, t, d, z ) {
 //       face to the floor), 'kicker' (a: the middle of its base, size), 'tieback' (head to the
 //       end, with free and bond lengths and bondStart),
 //     struts: { across (the side pair they span: [ n, n ]), span, positions } or null,
-//     anchors: { [n]: { reach, rows: [ { z, angle, free, bond, reach, bondCentre, count } ] } },
-//     rakers: { [n]: { reach, rows: [ { z, angle, reach, count } ] } } }
+//     anchors: { [n]: { reach, behind (the same: how far the furthest tendon's end is behind the
+//       outline, on plan), rows: [ { z, angle, free, bond, reach, bondCentre, count } ] } },
+//     rakers: { [n]: { reach, rows: [ { z, angle, reach, count } ] } },
+//     waler: { size: 'W360' | 'W610', depth } (the walers drawn),
+//     fallback: { [n]: 'struts' | 'rakers' } (sides listed with no room for tiebacks) }
 export function bracingPlan( params, geom = excavationGeometry( params ) ) {
 
 	// A shaped pit cut one way all round: nothing to brace.
-	if ( geom.polygon && ! geom.edges ) return { walls: [], type: 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {} };
+	if ( geom.polygon && ! geom.edges ) return { walls: [], type: 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {}, waler: walerOf( 'W360' ), fallback: {} };
 	if ( geom.polygon ) return polygonBracingPlan( params, geom );
 	const D = geom.depth;
 	const walls = geom.sides.filter( s => s.method === 'wall' );
-	const plan = { walls: walls.map( s => s.n ), type: 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {} };
+	const plan = { walls: walls.map( s => s.n ), type: 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {}, waler: walerOf( 'W360' ), fallback: {} };
 	if ( geom.trench ) plan.type = 'trench';
 	if ( walls.length === 0 ) return plan;
 
 	const legacy = params.method === 'shore' && ( geom.system === 'sheet-piles' || geom.system === 'soldier-piles' );
-	let type = params.bracing === 'classic' && ! legacy ? 'auto' : params.bracing;
+	const asked = params.bracing === 'classic' && ! legacy ? 'auto' : params.bracing;
+	let type = asked;
 	// The pair struts span: the long walls when all four are walls, else the one pair there is.
 	const pairs = [ [ 1, 3 ], [ 2, 4 ] ].filter( ( [ a, b ] ) => geom.sides[ a - 1 ].method === 'wall' && geom.sides[ b - 1 ].method === 'wall' );
 	const strutPair = pairs.length === 2 ? ( geom.sides[ 0 ].length >= geom.sides[ 1 ].length ? pairs[ 0 ] : pairs[ 1 ] ) : pairs[ 0 ] ?? null;
-	const span = strutPair ? spanBetween( geom, strutPair ) : Infinity;
+	// The span between the walers struts would have.
+	const strutWaler = walerOf( walerFor( supportSpacing( params, 'struts' ) ) );
+	const span = strutPair ? spanBetween( geom, strutPair, strutWaler.depth ) : Infinity;
 	// Walls closer than two walers and a little room apart: the struts bear on the walls' faces,
 	// with no walers on those two walls.
 	const clear = strutPair ? clearBetween( geom, strutPair ) : Infinity;
-	const direct = clear < 2 * WALER_DEPTH + NARROW_ROOM;
-	if ( type === 'auto' ) type = D <= BRACE_DEPTH ? 'none' : strutPair && span <= MAX_STRUT ? 'struts' : 'rakers';
+	const direct = clear < 2 * strutWaler.depth + NARROW_ROOM;
+	// Suggested: cantilevers to 4 m, then struts across a pit narrow enough, tiebacks round a wider one.
+	if ( type === 'auto' ) type = D <= BRACE_DEPTH ? 'none' : strutPair && span <= STRUT_PIT_SPAN ? 'struts' : 'tiebacks';
 	plan.type = type;
 
 	if ( type === 'classic' ) return classicPlan( params, geom, plan );
 
 	for ( const side of walls ) {
 
-		// A wall with none opposite takes rakers, unless it's an end between the two strutted walls,
-		// held by the corner braces and walers.
+		// A wall with none opposite takes rakers (tiebacks, suggested), unless it's an end between the
+		// two strutted walls, held by the corner braces and walers.
 		const [ a, b ] = neighbours( geom.sides, side );
 		const strutted = strutPair && ( strutPair.includes( side.n ) || ( strutPair.includes( a.n ) && strutPair.includes( b.n ) ) );
-		plan.sideTypes[ side.n ] = type === 'struts' && ! strutted ? 'rakers' : type;
+		plan.sideTypes[ side.n ] = type === 'struts' && ! strutted ? ( asked === 'auto' ? 'tiebacks' : 'rakers' ) : type;
+
+	}
+
+	// Sides with no room behind them for tiebacks: struts across to the wall opposite where the pit's
+	// narrow enough there (and that wall's strutted too), else rakers.
+	const none = noTiebacksOf( params, walls.map( s => s.n ) );
+	const tied = walls.filter( side => plan.sideTypes[ side.n ] === 'tiebacks' );
+	for ( const side of tied ) {
+
+		if ( ! none.has( side.n ) ) continue;
+		const across = strutPair?.includes( side.n ) && span <= STRUT_PIT_SPAN;
+		plan.fallback[ side.n ] = across ? 'struts' : 'rakers';
+		if ( across ) for ( const n of strutPair ) plan.sideTypes[ n ] = 'struts';
+		else plan.sideTypes[ side.n ] = 'rakers';
 
 	}
 
@@ -1712,6 +1768,7 @@ export function bracingPlan( params, geom = excavationGeometry( params ) ) {
 	}
 
 	const anyStruts = walls.some( s => plan.sideTypes[ s.n ] === 'struts' );
+	plan.waler = planWaler( params, Object.values( plan.sideTypes ) );
 	const strutDirect = side => direct && anyStruts && strutPair.includes( side.n ) && plan.sideTypes[ side.n ] === 'struts';
 	plan.levels.forEach( ( z, level ) => {
 
@@ -1719,13 +1776,13 @@ export function bracingPlan( params, geom = excavationGeometry( params ) ) {
 
 			if ( strutDirect( side ) ) continue;
 			const extent = walerExtent( geom, side, z );
-			if ( extent ) plan.members.push( walerMember( geom, side, level, z, extent ) );
+			if ( extent ) plan.members.push( walerMember( geom, side, level, z, extent, plan.waler.depth ) );
 
 		}
 
 	} );
 
-	if ( anyStruts && strutPair ) addStruts( geom, plan, strutPair, direct ? clear : span, direct, supportSpacing( params, 'struts' ) );
+	if ( anyStruts && strutPair ) addStruts( geom, plan, strutPair, direct ? clear : spanBetween( geom, strutPair, plan.waler.depth ), direct, supportSpacing( params, 'struts' ) );
 	for ( const side of walls ) {
 
 		if ( plan.sideTypes[ side.n ] === 'rakers' ) addRakers( params, geom, plan, side );
@@ -1750,14 +1807,16 @@ export function bracingPlan( params, geom = excavationGeometry( params ) ) {
 // Walls line their edges whatever the shape. Walers follow each wall at every level, mitred where two
 // walls meet (their ends meet on the corner's bisector) and cut square where a slope or benches beside
 // come down; struts go across between walls that face each other, corner braces across corners under
-// 150 degrees, rakers on the rest. A shape with an inside (reflex) corner isn't braced here: walers
-// and struts round an inside corner push the corner off the wall, which an engineer designs for.
+// 150 degrees, rakers on the rest. Suggested, struts go only across walls 12 m apart or less, and
+// tiebacks hold the rest. A shape with an inside (reflex) corner is tied back, or not braced here:
+// walers and struts round an inside corner push the corner off the wall, which an engineer designs
+// for; tiebacks hold each wall on its own, less those that would cross behind the corner.
 function polygonBracingPlan( params, geom ) {
 
 	const D = geom.depth;
 	const edges = geom.edges;
 	const walls = edges.filter( e => e.method === 'wall' );
-	const plan = { walls: walls.map( e => e.n ), type: geom.trench ? 'trench' : 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {}, corners: [], slideRail: null, boxes: [], issues: [] };
+	const plan = { walls: walls.map( e => e.n ), type: geom.trench ? 'trench' : 'none', sideTypes: {}, levels: [], suggested: false, dropped: [], toe: 0, pileLength: {}, members: [], struts: null, anchors: {}, rakers: {}, corners: [], slideRail: null, boxes: [], issues: [], waler: walerOf( 'W360' ), fallback: {} };
 	const issue = ( id, level, text, source = 'tool default' ) => plan.issues.push( { id, level, text, source } );
 	trenchEdges( geom, plan, issue );
 	wallCorners( geom, plan, issue );
@@ -1768,7 +1827,8 @@ function polygonBracingPlan( params, geom ) {
 	if ( walls.length === 0 ) return plan;
 
 	const convex = edges.every( e => e.angleA <= 180 + 1e-6 );
-	let type = params.bracing === 'classic' ? 'auto' : params.bracing;
+	const asked = params.bracing === 'classic' ? 'auto' : params.bracing;
+	let type = asked;
 	// Corner braces where two walls meet at under 150 degrees, in a pit at least 6 m across.
 	const across = 2 * maxInside( geom.points );
 	const braceAt = new Map();
@@ -1783,9 +1843,11 @@ function polygonBracingPlan( params, geom ) {
 
 	}
 
-	const pairs = convex ? strutPairs( geom, walls, braceAt, supportSpacing( params, 'struts' ) ) : [];
-	if ( type === 'auto' ) type = D <= BRACE_DEPTH ? 'none' : pairs.length ? 'struts' : 'rakers';
-	if ( type !== 'none' && ! convex ) {
+	// Struts across up to 12 m suggested, 20 m asked for, between the walers they'd have.
+	const strutWaler = walerOf( walerFor( supportSpacing( params, 'struts' ) ) ).depth;
+	let pairs = convex ? strutPairs( geom, walls, braceAt, supportSpacing( params, 'struts' ), asked === 'auto' ? STRUT_PIT_SPAN : MAX_STRUT, strutWaler ) : [];
+	if ( type === 'auto' ) type = D <= BRACE_DEPTH ? 'none' : pairs.length ? 'struts' : 'tiebacks';
+	if ( type !== 'none' && type !== 'tiebacks' && ! convex ) {
 
 		// Braced round an inside corner: left to the engineer.
 		plan.type = 'design';
@@ -1804,14 +1866,22 @@ function polygonBracingPlan( params, geom ) {
 	}
 
 	plan.type = type;
+	// Edges with no room behind them for tiebacks: struts across where they're one of a pair within
+	// 12 m (the pairs worked out again to that span), else rakers.
+	const none = noTiebacksOf( params, walls.map( e => e.n ) );
+	if ( type === 'tiebacks' ) pairs = none.size && convex ? strutPairs( geom, walls, braceAt, supportSpacing( params, 'struts' ), STRUT_PIT_SPAN, strutWaler ).filter( pair => pair.edges.some( n => none.has( n ) ) ) : [];
 	const strutted = new Set( pairs.flatMap( p => p.edges ) );
 	for ( const edge of walls ) {
 
-		// A wall with none opposite takes rakers, unless both its neighbours are strutted and corner
-		// braces hold its ends.
+		// A wall with none opposite takes rakers (tiebacks, suggested), unless both its neighbours are
+		// strutted and corner braces hold its ends.
 		const [ before, after ] = edgeNeighbours( geom, edge );
 		const held = strutted.has( before.n ) && strutted.has( after.n ) && braceAt.has( edge.n ) && braceAt.has( after.n );
-		plan.sideTypes[ edge.n ] = type === 'struts' && ! strutted.has( edge.n ) && ! held ? 'rakers' : type;
+		let side = type === 'struts' && ! strutted.has( edge.n ) && ! held ? ( asked === 'auto' ? 'tiebacks' : 'rakers' ) : type;
+		if ( type === 'tiebacks' && strutted.has( edge.n ) ) side = 'struts';
+		if ( side === 'tiebacks' && none.has( edge.n ) ) side = 'rakers';
+		if ( type === 'tiebacks' && none.has( edge.n ) ) plan.fallback[ edge.n ] = side;
+		plan.sideTypes[ edge.n ] = side;
 
 	}
 
@@ -1828,7 +1898,9 @@ function polygonBracingPlan( params, geom ) {
 
 	// Walers: along the middle of the waler, mitred to the next wall's at a corner. Their length is the
 	// long point's, along the wall's face, as a mitred waler is cut and ordered.
-	const middle = edge => SYSTEMS[ edge.system ].inner + WALER_DEPTH / 2;
+	plan.waler = planWaler( params, Object.values( plan.sideTypes ) );
+	const waler = plan.waler.depth;
+	const middle = edge => SYSTEMS[ edge.system ].inner + waler / 2;
 	const inner = edge => SYSTEMS[ edge.system ].inner;
 	plan.levels.forEach( ( z, level ) => {
 
@@ -1846,14 +1918,19 @@ function polygonBracingPlan( params, geom ) {
 
 	} );
 
-	if ( type === 'struts' || type === 'rakers' ) addEdgeBraces( geom, plan, braceAt );
-	if ( pairs.length && walls.some( e => plan.sideTypes[ e.n ] === 'struts' ) ) addEdgeStruts( geom, plan, pairs );
+	// Corner braces in strutted pits and round rakers; tied-back walls are tied at the corners by
+	// their walers.
+	const anyStruts = walls.some( e => plan.sideTypes[ e.n ] === 'struts' );
+	if ( type === 'struts' || type === 'rakers' || anyStruts ) addEdgeBraces( geom, plan, braceAt );
+	if ( pairs.length && anyStruts ) addEdgeStruts( geom, plan, pairs );
 	for ( const edge of walls ) {
 
 		if ( plan.sideTypes[ edge.n ] === 'rakers' ) addEdgeRakers( params, geom, plan, edge, braceAt );
 		if ( plan.sideTypes[ edge.n ] === 'tiebacks' ) addEdgeTiebacks( params, geom, plan, edge );
 
 	}
+
+	if ( ! convex ) insideCornerTiebacks( geom, plan, issue );
 
 	// Walls with no room for rakers are left to an engineer's bracing design, and the plan says so
 	// when no wall has rakers left: the walers and corner braces drawn don't hold them alone.
@@ -1882,9 +1959,64 @@ function polygonBracingPlan( params, geom ) {
 }
 
 // How far a waler's face is in from an edge's line.
-function edgeFace( edge ) {
+function edgeFace( edge, waler = WALER_DEPTH ) {
 
-	return SYSTEMS[ edge.system ].inner + WALER_DEPTH;
+	return SYSTEMS[ edge.system ].inner + waler;
+
+}
+
+// Tiebacks off the two walls at an inside corner run out into the same ground behind it: those that
+// would come within 1.5 m of one off the other wall, on plan, at the same level, are left out, and
+// the corner flagged.
+function insideCornerTiebacks( geom, plan, issue ) {
+
+	const edges = geom.edges;
+	const onPlan = m => [ [ m.a[ 0 ], m.a[ 2 ] ], [ m.b[ 0 ], m.b[ 2 ] ] ];
+	const out = new Set();
+	for ( const q of edges ) {
+
+		const p = edges[ ( q.n - 2 + edges.length ) % edges.length ];
+		if ( q.angleA <= 180 + 1e-6 || plan.sideTypes[ p.n ] !== 'tiebacks' || plan.sideTypes[ q.n ] !== 'tiebacks' ) continue;
+		const of = n => plan.members.filter( m => m.type === 'tieback' && m.side === n );
+		let left = 0;
+		for ( const a of of( p.n ) ) for ( const b of of( q.n ) ) {
+
+			if ( a.level !== b.level || segmentGap( onPlan( a ), onPlan( b ) ) >= INSIDE_CORNER_CLEAR ) continue;
+			for ( const m of [ a, b ] ) if ( ! out.has( m ) ) {
+
+				out.add( m );
+				left ++;
+
+			}
+
+		}
+
+		if ( left ) issue( 'tieback-inside-corner', 'note', `Tiebacks from E${ p.n } and E${ q.n } would cross in the ground behind the inside corner at point ${ q.n }: ${ left } left out; stagger their levels or splay them (the engineer's call).` );
+
+	}
+
+	if ( out.size === 0 ) return;
+	plan.members = plan.members.filter( m => ! out.has( m ) );
+	for ( const [ n, anchors ] of Object.entries( plan.anchors ) ) anchors.rows.forEach( ( row, level ) => {
+
+		row.count = plan.members.filter( m => m.type === 'tieback' && m.side === Number( n ) && m.level === level ).length;
+
+	} );
+
+}
+
+// The least distance between two segments [ [ x, y ], [ x, y ] ].
+function segmentGap( [ a, b ], [ c, d ] ) {
+
+	if ( segmentsCross( a, b, c, d ) ) return 0;
+	const toSegment = ( p, [ q, r ] ) => {
+
+		const [ dx, dy ] = [ r[ 0 ] - q[ 0 ], r[ 1 ] - q[ 1 ] ];
+		const t = Math.max( 0, Math.min( 1, ( ( p[ 0 ] - q[ 0 ] ) * dx + ( p[ 1 ] - q[ 1 ] ) * dy ) / ( dx * dx + dy * dy || 1 ) ) );
+		return Math.hypot( p[ 0 ] - q[ 0 ] - t * dx, p[ 1 ] - q[ 1 ] - t * dy );
+
+	};
+	return Math.min( toSegment( a, [ c, d ] ), toSegment( b, [ c, d ] ), toSegment( c, [ a, b ] ), toSegment( d, [ a, b ] ) );
 
 }
 
@@ -1893,7 +2025,7 @@ function edgeFace( edge ) {
 // pairs that overlap most go first, and a pair whose struts would cross ones already placed is left
 // out (a square's second pair: its other two walls are held by the corner braces). [ { edges: [ i, j ],
 // t0, t1 (the overlap along i), span, positions } ].
-function strutPairs( geom, walls, braceAt, spacing ) {
+function strutPairs( geom, walls, braceAt, spacing, longest = MAX_STRUT, waler = WALER_DEPTH ) {
 
 	const parallel = Math.cos( STRUT_PARALLEL * DEG );
 	const options = [];
@@ -1908,8 +2040,8 @@ function strutPairs( geom, walls, braceAt, spacing ) {
 		const t0 = Math.max( 0, Math.min( along( q.a ), along( q.b ) ) );
 		const t1 = Math.min( p.length, Math.max( along( q.a ), along( q.b ) ) );
 		if ( t1 - t0 < STRUT_OVERLAP ) continue;
-		const span = strutSpan( p, q, ( t0 + t1 ) / 2 );
-		if ( span > MAX_STRUT ) continue;
+		const span = strutSpan( p, q, ( t0 + t1 ) / 2, waler );
+		if ( span > longest ) continue;
 		// Clear of the corner braces at a corner, as a rectangle's struts are.
 		const clear = ( n, atCorner ) => atCorner && braceAt.has( n ) ? Math.max( 1.5, braceAt.get( n ) + 1 ) : 1.5;
 		const c0 = clear( p.n, t0 < 0.01 );
@@ -1925,7 +2057,7 @@ function strutPairs( geom, walls, braceAt, spacing ) {
 	for ( const option of options ) {
 
 		if ( used.has( option.edges[ 0 ] ) || used.has( option.edges[ 1 ] ) || option.positions.length === 0 ) continue;
-		const mine = option.positions.map( t => strutEnds( option.p, option.q, t ) );
+		const mine = option.positions.map( t => strutEnds( option.p, option.q, t, waler ) );
 		if ( mine.some( ( [ a, b ] ) => lines.some( ( [ c, d ] ) => segmentsCross( a, b, c, d ) ) ) ) continue;
 		chosen.push( option );
 		lines.push( ...mine );
@@ -1938,9 +2070,9 @@ function strutPairs( geom, walls, braceAt, spacing ) {
 }
 
 // A strut from wall p's waler face, t along p, square off p to wall q's waler face: its ends [ u, v ].
-function strutEnds( p, q, t ) {
+function strutEnds( p, q, t, waler = WALER_DEPTH ) {
 
-	const fp = edgeFace( p ), fq = edgeFace( q );
+	const fp = edgeFace( p, waler ), fq = edgeFace( q, waler );
 	const start = [ p.a[ 0 ] + p.dir[ 0 ] * t + p.inward[ 0 ] * fp, p.a[ 1 ] + p.dir[ 1 ] * t + p.inward[ 1 ] * fp ];
 	// How far in from q's waler face the start is, and how fast that falls going along p's inward.
 	const ahead = ( start[ 0 ] - q.a[ 0 ] ) * q.inward[ 0 ] + ( start[ 1 ] - q.a[ 1 ] ) * q.inward[ 1 ] - fq;
@@ -1950,9 +2082,9 @@ function strutEnds( p, q, t ) {
 
 }
 
-function strutSpan( p, q, t ) {
+function strutSpan( p, q, t, waler = WALER_DEPTH ) {
 
-	const [ a, b ] = strutEnds( p, q, t );
+	const [ a, b ] = strutEnds( p, q, t, waler );
 	return Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
 
 }
@@ -1969,7 +2101,8 @@ function segmentsCross( a, b, c, d ) {
 function addEdgeStruts( geom, plan, pairs ) {
 
 	const D = geom.depth;
-	const longest = Math.max( ...pairs.map( pair => Math.max( ...pair.positions.map( t => strutSpan( pair.p, pair.q, t ) ) ) ) );
+	const waler = plan.waler.depth;
+	const longest = Math.max( ...pairs.map( pair => Math.max( ...pair.positions.map( t => strutSpan( pair.p, pair.q, t, waler ) ) ) ) );
 	const posts = longest > KING_POST_SPAN ? Math.ceil( longest / KING_POST_SPAN - 1e-9 ) - 1 : 0;
 	plan.struts = { across: pairs[ 0 ].edges, pairs: pairs.map( pair => pair.edges ), span: longest, positions: pairs.flatMap( pair => pair.positions ), kingPosts: posts, direct: false };
 	const frame = ( [ u, v ], z ) => [ u, - z, - v ];
@@ -1977,7 +2110,7 @@ function addEdgeStruts( geom, plan, pairs ) {
 
 		for ( const pair of pairs ) for ( const t of pair.positions ) {
 
-			const [ a, b ] = strutEnds( pair.p, pair.q, t );
+			const [ a, b ] = strutEnds( pair.p, pair.q, t, waler );
 			plan.members.push( member( 'strut', null, level, frame( a, z ), frame( b, z ) ) );
 
 		}
@@ -1986,7 +2119,7 @@ function addEdgeStruts( geom, plan, pairs ) {
 
 	for ( const pair of pairs ) for ( const t of pair.positions ) {
 
-		const [ a, b ] = strutEnds( pair.p, pair.q, t );
+		const [ a, b ] = strutEnds( pair.p, pair.q, t, waler );
 		for ( let k = 1; k <= posts; k ++ ) {
 
 			const f = k / ( posts + 1 );
@@ -2009,7 +2142,8 @@ function addEdgeBraces( geom, plan, braceAt ) {
 		for ( const [ n, leg ] of braceAt ) {
 
 			const [ p, q ] = [ edges[ ( n - 2 + edges.length ) % edges.length ], edges[ n - 1 ] ];
-			plan.members.push( member( 'corner', null, level, onEdge( p, p.length - leg, edgeFace( p ), z ), onEdge( q, leg, edgeFace( q ), z ) ) );
+			const face = e => edgeFace( e, plan.waler.depth );
+			plan.members.push( member( 'corner', null, level, onEdge( p, p.length - leg, face( p ), z ), onEdge( q, leg, face( q ), z ) ) );
 
 		}
 
@@ -2023,8 +2157,8 @@ function addEdgeRakers( params, geom, plan, edge, braceAt ) {
 
 	const D = geom.depth;
 	const angle = params.rakerAngle * DEG;
-	const face = edgeFace( edge );
-	const floor = edgeExtent( geom, edge, face, D, edgeFace );
+	const face = edgeFace( edge, plan.waler.depth );
+	const floor = edgeExtent( geom, edge, face, D, e => edgeFace( e, plan.waler.depth ) );
 	if ( ! floor ) return;
 	const after = edge.n % geom.edges.length + 1;
 	const [ before, next ] = edgeNeighbours( geom, edge );
@@ -2087,14 +2221,15 @@ function addEdgeTiebacks( params, geom, plan, edge ) {
 	const theta = params.anchorAngle * DEG;
 	const wedge = Math.tan( ( 45 + FRICTION_ANGLE / 2 ) * DEG );
 	const bond = params.bondLength;
-	const face = edgeFace( edge );
-	const middle = e => SYSTEMS[ e.system ].inner + WALER_DEPTH / 2;
+	const waler = plan.waler.depth;
+	const face = edgeFace( edge, waler );
+	const middle = e => SYSTEMS[ e.system ].inner + waler / 2;
 	const rows = [];
 	plan.levels.forEach( ( z, level ) => {
 
 		const extent = edgeExtent( geom, edge, middle( edge ), z, middle );
 		if ( ! extent || extent[ 1 ] - extent[ 0 ] <= 0.5 ) return;
-		const crossing = ( D - z + WALER_DEPTH * wedge ) / ( wedge + Math.tan( theta ) );
+		const crossing = ( D - z + waler * wedge ) / ( wedge + Math.tan( theta ) );
 		const free = Math.max( MIN_FREE, crossing / Math.cos( theta ) + Math.max( 1.5, 0.2 * D ) );
 		const total = free + bond;
 		const reach = total * Math.cos( theta ) - face;
@@ -2111,7 +2246,8 @@ function addEdgeTiebacks( params, geom, plan, edge ) {
 
 	} );
 
-	plan.anchors[ edge.n ] = { reach: rows.length ? Math.max( ...rows.map( row => row.reach ) ) : 0, rows };
+	const reach = rows.length ? Math.max( ...rows.map( row => row.reach ) ) : 0;
+	plan.anchors[ edge.n ] = { reach, behind: reach, rows };
 
 }
 
@@ -2294,8 +2430,7 @@ function listOf( items ) {
 
 }
 
-// Levels typed in, or suggested: the first a quarter of the depth down, 1.5 m at most, then the
-// rest of the depth split evenly so no gap, nor the last to the floor, is over 3 m.
+// Levels typed in, or suggested (pitLevels).
 function levelsFor( params, D, plan ) {
 
 	const typed = params.levels ? params.levels.split( ',' ).map( Number ) : [];
@@ -2307,15 +2442,51 @@ function levelsFor( params, D, plan ) {
 
 	}
 
-	if ( params.levelCount > 0 ) return suggestedLevels( D, params.levelCount );
+	if ( params.levelCount > 0 ) return pitLevels( D, params.levelCount );
 	plan.suggested = true;
-	return suggestedLevels( D );
+	// With tiebacks, the first level low enough that their bond zone is under enough soil.
+	const tied = Object.values( plan.sideTypes ).includes( 'tiebacks' );
+	return pitLevels( D, 0, tied ? coveredLevel( params, D ) : 0 );
 
 }
 
-// The levels for a pit D deep: the first a quarter of the depth down, 1.5 m at most, then the rest
-// of the depth split evenly, into as many gaps as keep each under 3 m, or `count` levels in all
-// (at most as many as leave half a metre between them).
+// How far down a pit D deep a row of tiebacks has to be for the middle of its bond zone to have
+// BOND_COVER of soil over it ([GEC4] 5.3.7), worked out as addTiebacks lays them out (with the
+// lighter waler: a smaller free length, so the shallower bond), to the 5 cm; at most
+// PIT_FIRST_LEVEL, past which the flags say so.
+function coveredLevel( params, D ) {
+
+	const theta = params.anchorAngle * DEG;
+	const wedge = Math.tan( ( 45 + FRICTION_ANGLE / 2 ) * DEG );
+	const centre = z => {
+
+		const crossing = ( D - z + WALERS.W360 * wedge ) / ( wedge + Math.tan( theta ) );
+		const free = Math.max( MIN_FREE, crossing / Math.cos( theta ) + Math.max( 1.5, 0.2 * D ) );
+		return z + ( free + params.bondLength / 2 ) * Math.sin( theta );
+
+	};
+	for ( let i = 0; i * 0.05 < PIT_FIRST_LEVEL; i ++ ) if ( centre( i * 0.05 ) >= BOND_COVER + 1e-9 ) return i * 0.05;
+	return PIT_FIRST_LEVEL;
+
+}
+
+// A pit's levels D deep: the first a quarter of the depth down, 2 m at most (or `low` if that's
+// lower: tiebacks' cover), then the rest of the depth split evenly into as few gaps as keep each,
+// and the last to the floor, at most 4.5 m; or `count` levels in all (at most as many as leave half
+// a metre between them).
+export function pitLevels( D, count = 0, low = 0 ) {
+
+	const first = Math.max( low, Math.min( PIT_FIRST_LEVEL, D / 4 ) );
+	const most = Math.max( 1, Math.floor( ( D - first ) / 0.5 ) );
+	const n = count > 0 ? Math.min( count, most ) : Math.max( 1, Math.ceil( ( D - first ) / PIT_LEVEL_SPACING - 1e-9 ) );
+	const spacing = ( D - first ) / n;
+	return Array.from( { length: n }, ( _, i ) => Math.round( ( first + i * spacing ) * 20 ) / 20 );
+
+}
+
+// The levels for a trench or manhole D deep: the first a quarter of the depth down, 1.5 m at most,
+// then the rest of the depth split evenly, into as many gaps as keep each under 3 m, or `count`
+// levels in all (at most as many as leave half a metre between them).
 export function suggestedLevels( D, count = 0 ) {
 
 	const first = Math.min( FIRST_LEVEL, D / 4 );
@@ -2330,7 +2501,36 @@ export function suggestedLevels( D, count = 0 ) {
 // pit's support type (tiebacks closer than struts and rakers).
 export function supportSpacing( params, type ) {
 
-	return params.spacing > 0 ? params.spacing : type === 'tiebacks' ? ANCHOR_SPACING : STRUT_SPACING;
+	return params.spacing > 0 ? params.spacing : type === 'tiebacks' ? ANCHOR_SPACING : PIT_STRUT_SPACING;
+
+}
+
+// The waler for supports this far apart: a W360 up to 4.5 m, a W610 past that.
+export function walerFor( spacing ) {
+
+	return spacing <= STRUT_SPACING + 1e-9 ? 'W360' : 'W610';
+
+}
+
+function walerOf( size ) {
+
+	return { size, depth: WALERS[ size ] };
+
+}
+
+// The walers a plan draws: the heaviest its sides' supports need, at the spacing they're set.
+function planWaler( params, types ) {
+
+	const sizes = types.filter( t => t === 'struts' || t === 'rakers' || t === 'tiebacks' ).map( t => walerFor( supportSpacing( params, t ) ) );
+	return walerOf( sizes.includes( 'W610' ) ? 'W610' : 'W360' );
+
+}
+
+// The sides listed with no room for tiebacks, of those given.
+function noTiebacksOf( params, sides ) {
+
+	if ( params.noTiebacks === 'all' ) return new Set( sides );
+	return new Set( String( params.noTiebacks ?? '' ).split( ',' ).map( Number ).filter( n => sides.includes( n ) ) );
 
 }
 
@@ -2342,17 +2542,17 @@ export function pileLength( stickUp, depth, toe ) {
 }
 
 // How far a waler's face is in from the outline on a side: the wall's face plus the waler.
-function faceOf( side ) {
+function faceOf( side, waler = WALER_DEPTH ) {
 
-	return SYSTEMS[ side.system ].inner + WALER_DEPTH;
+	return SYSTEMS[ side.system ].inner + waler;
 
 }
 
 // The clear span between the walers of two opposite walls.
-function spanBetween( geom, [ a, b ] ) {
+function spanBetween( geom, [ a, b ], waler = WALER_DEPTH ) {
 
 	const [ sa, sb ] = [ geom.sides[ a - 1 ], geom.sides[ b - 1 ] ];
-	return sa.top + sb.top - faceOf( sa ) - faceOf( sb );
+	return sa.top + sb.top - faceOf( sa, waler ) - faceOf( sb, waler );
 
 }
 
@@ -2386,9 +2586,9 @@ function walerExtent( geom, side, z ) {
 
 }
 
-function walerMember( geom, side, level, z, [ t0, t1 ] ) {
+function walerMember( geom, side, level, z, [ t0, t1 ], waler = WALER_DEPTH ) {
 
-	const d = SYSTEMS[ side.system ].inner + WALER_DEPTH / 2;
+	const d = SYSTEMS[ side.system ].inner + waler / 2;
 	return member( 'waler', side.n, level, onSide( side, t0, d, z ), onSide( side, t1, d, z ) );
 
 }
@@ -2436,12 +2636,13 @@ function addStruts( geom, plan, [ a, b ], span, direct = false, spacing = STRUT_
 	const at = positions( t0, t1, Math.max( corner + 1, 1.5 ), spacing );
 	const posts = span > KING_POST_SPAN ? Math.ceil( span / KING_POST_SPAN - 1e-9 ) - 1 : 0;
 	plan.struts = { across: [ a, b ], span, positions: at, kingPosts: posts, direct };
-	const fa = direct ? SYSTEMS[ sa.system ].inner : faceOf( sa );
-	const fb = direct ? SYSTEMS[ sb.system ].inner : faceOf( sb );
+	const waler = plan.waler.depth;
+	const fa = direct ? SYSTEMS[ sa.system ].inner : faceOf( sa, waler );
+	const fb = direct ? SYSTEMS[ sb.system ].inner : faceOf( sb, waler );
 	plan.levels.forEach( ( z, level ) => {
 
 		for ( const t of at ) plan.members.push( member( 'strut', null, level, onSide( sa, t, fa, z ), onSide( sb, t, fb, z ) ) );
-		if ( corner ) for ( const [ p, q ] of corners ) plan.members.push( cornerBrace( p, q, corner, z, level ) );
+		if ( corner ) for ( const [ p, q ] of corners ) plan.members.push( cornerBrace( p, q, corner, z, level, waler ) );
 
 	} );
 
@@ -2473,14 +2674,14 @@ function cornersOf( geom ) {
 
 // A brace across the inside of the corner where side p ends and side q begins, its legs `leg`
 // along each wall from the corner.
-function cornerBrace( p, q, leg, z, level ) {
+function cornerBrace( p, q, leg, z, level, waler = WALER_DEPTH ) {
 
 	// t of the corner along each side: front and back run with u, right and left with v.
 	const cornerT = ( s, other ) => other.sign * other.top;
 	const tp = cornerT( p, q );
 	const tq = cornerT( q, p );
-	const a = onSide( p, tp - Math.sign( tp ) * leg, faceOf( p ), z );
-	const b = onSide( q, tq - Math.sign( tq ) * leg, faceOf( q ), z );
+	const a = onSide( p, tp - Math.sign( tp ) * leg, faceOf( p, waler ), z );
+	const b = onSide( q, tq - Math.sign( tq ) * leg, faceOf( q, waler ), z );
 	return member( 'corner', null, level, a, b );
 
 }
@@ -2493,7 +2694,7 @@ function addRakers( params, geom, plan, side ) {
 	const angle = params.rakerAngle * DEG;
 	const [ l, r ] = neighbours( geom.sides, side );
 	const along = positions( - l.toe, r.toe, 1.5, supportSpacing( params, 'rakers' ) );
-	const face = faceOf( side );
+	const face = faceOf( side, plan.waler.depth );
 	const rows = [];
 	plan.levels.forEach( ( z, level ) => {
 
@@ -2521,15 +2722,16 @@ function addTiebacks( params, geom, plan, side ) {
 	const theta = params.anchorAngle * DEG;
 	const wedge = Math.tan( ( 45 + FRICTION_ANGLE / 2 ) * DEG );
 	const bond = params.bondLength;
-	const face = faceOf( side );
+	const waler = plan.waler.depth;
+	const face = faceOf( side, waler );
 	const rows = [];
 	plan.levels.forEach( ( z, level ) => {
 
 		const extent = walerExtent( geom, side, z );
 		if ( ! extent ) return;
 		// How far out from the head (on the waler's face) the tendon crosses the wedge, which rises
-		// from the foot of the wall's face, WALER_DEPTH behind the head.
-		const crossing = ( D - z + WALER_DEPTH * wedge ) / ( wedge + Math.tan( theta ) );
+		// from the foot of the wall's face, the waler's depth behind the head.
+		const crossing = ( D - z + waler * wedge ) / ( wedge + Math.tan( theta ) );
 		const free = Math.max( MIN_FREE, crossing / Math.cos( theta ) + Math.max( 1.5, 0.2 * D ) );
 		const total = free + bond;
 		const reach = total * Math.cos( theta ) - face;
@@ -2548,7 +2750,8 @@ function addTiebacks( params, geom, plan, side ) {
 
 	} );
 
-	plan.anchors[ side.n ] = { reach: rows.length ? Math.max( ...rows.map( row => row.reach ) ) : 0, rows };
+	const reach = rows.length ? Math.max( ...rows.map( row => row.reach ) ) : 0;
+	plan.anchors[ side.n ] = { reach, behind: reach, rows };
 
 }
 
@@ -3145,9 +3348,12 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 
 		const levels = plan.levels;
 		const gaps = levels.slice( 1 ).map( ( z, i ) => z - levels[ i ] );
-		if ( levels[ 0 ] > FIRST_LEVEL + 0.05 ) add( 'first-level', 'note', `First level ${ round( levels[ 0 ], 2 ) } m down: usually within 1.5 m of the top.`, 'CN shoring criteria item 11' );
-		if ( gaps.some( g => g > LEVEL_SPACING + 0.05 ) ) add( 'level-gap', 'note', 'Levels more than 3 m apart.', 'CN shoring criteria item 12' );
-		if ( D - levels[ levels.length - 1 ] > LEVEL_SPACING + 0.05 ) add( 'last-level', 'note', `The last level is ${ round( D - levels[ levels.length - 1 ], 2 ) } m above the floor: usually 3 m at most.`, 'CN shoring criteria item 13' );
+		// The pit's own limits; by a railway, CN's tighter ones.
+		const railway = '(by a railway, CN\'s criteria ask for 1.5 m and 3 m)';
+		const source = 'tool default; CN shoring criteria items 11 to 13 by a railway';
+		if ( levels[ 0 ] > PIT_FIRST_LEVEL + 0.05 ) add( 'first-level', 'note', `First level ${ round( levels[ 0 ], 2 ) } m down: usually within 2 m of the top ${ railway }.`, source );
+		if ( gaps.some( g => g > PIT_LEVEL_SPACING + 0.05 ) ) add( 'level-gap', 'note', `Levels more than 4.5 m apart ${ railway }.`, source );
+		if ( D - levels[ levels.length - 1 ] > PIT_LEVEL_SPACING + 0.05 ) add( 'last-level', 'note', `The last level is ${ round( D - levels[ levels.length - 1 ], 2 ) } m above the floor: usually 4.5 m at most ${ railway }.`, source );
 
 	}
 
@@ -3181,6 +3387,40 @@ export function excavationFlags( params, geom = excavationGeometry( params ), pl
 		if ( rows.some( r => r.bondCentre < BOND_COVER ) ) add( `anchor-cover-${ n }`, 'warn', `${ Which( [ { n: geom.edges ? `E${ n }` : n } ] ) }: the top tiebacks' bond zone is under less than 4.5 m of soil: steeper anchors or a lower first level.`, 'FHWA GEC 4 5.3.7' );
 
 	}
+
+	// How far the tiebacks reach under the ground behind the walls: often a neighbour's. One note for
+	// the walls whose tiebacks reach about as far (to the metre), not one each.
+	const reaching = new Map();
+	for ( const [ n, { behind, rows } ] of Object.entries( plan.anchors ) ) {
+
+		if ( ! rows.length ) continue;
+		const metresBehind = Math.round( behind );
+		reaching.set( metresBehind, [ ...reaching.get( metresBehind ) ?? [], { n: geom.edges ? `E${ n }` : n, id: n } ] );
+
+	}
+
+	// 'All four sides', 'Sides 1 and 3', 'Edges E1, E2 and E3'.
+	const reachWhich = list => {
+
+		if ( ! geom.edges && list.length === 4 ) return 'All four sides';
+		if ( list.length === 1 ) return Which( list );
+		const ns = list.map( s => s.n );
+		return `${ geom.edges ? 'Edges' : 'Sides' } ${ ns.slice( 0, - 1 ).join( ', ' ) } and ${ ns.at( - 1 ) }`;
+
+	};
+	for ( const [ behind, list ] of reaching ) {
+
+		add( `tieback-reach-${ list[ 0 ].id }`, 'note', `${ reachWhich( list ) }: tiebacks reach about ${ behind } m behind the wall${ list.length > 1 ? 's' : '' }. Under a neighbour's property, a street or utilities they need the owner's permission first (an encroachment agreement or easement; many cities also want them de-tensioned or cut at the end), and every utility located. No room? List ${ list.length > 1 ? 'any' : 'the' } ${ geom.edges ? 'edge' : 'side' } under 'no room for tiebacks': it's struts or rakers then.`, 'tool default (common practice: an anchor easement); WorkSafeBC 20.79 (underground utility services)' );
+
+	}
+
+	// Tiebacks in soft, sandy or filled ground (soil C), or bonded below the groundwater: anchors
+	// grouted in soft clay or fill may not hold their load or may creep, so they're bonded in
+	// competent ground beyond it, and each one proof- and creep-tested.
+	const tied = Object.values( plan.anchors ).flatMap( a => a.rows );
+	const soft = params.soil === 'C' || params.soil === 'wet';
+	const underWater = tied.some( row => row.bondCentre > params.groundwater );
+	if ( tied.length && ( soft || underWater ) ) add( 'tieback-ground', 'note', `Tiebacks ${ soft ? `in soil ${ params.soil === 'wet' ? 'C, wet' : 'C' } (soft, sandy, filled or loose)` : '' }${ soft && underWater ? ', ' : '' }${ underWater ? 'bonded below the groundwater' : '' }: their bond zones have to be in competent ground, past any fill or soft clay (a geotechnical engineer says where), and every anchor proof-tested and creep-tested (PTI). Where there's no competent ground in reach, rakers or struts.`, 'FHWA GEC 4 ch. 4 (ground suitable for anchors); PTI DC35.1 (testing)' );
 
 	for ( const [ n, { reach } ] of Object.entries( plan.rakers ) ) {
 

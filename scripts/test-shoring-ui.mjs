@@ -592,13 +592,18 @@ test( 'shaped pits: walls along every edge from the toe to the stick-up, mitred 
 
 	}
 
-	// The readouts name the edges and the counts; the L's bracing is left to an engineer.
+	// The readouts name the edges and the counts. Suggested, both are tied back (6 m deep: one
+	// level); the L's tiebacks that would cross behind its inside corner are left out, and said so.
 	const lPlan = await inspect( l );
-	assert.match( lPlan.summary, /^\d+ sheets \(Z-profile, 0\.6 m wide\) on every edge, [\d.]+ m long each, with 6 corner piles; support levels to an engineer's design/ );
+	assert.match( lPlan.summary, /^\d+ sheets \(Z-profile, 0\.6 m wide\) on every edge, [\d.]+ m long each, with 6 corner piles; walers at 1 level, mitred at the corners, with \d+ tiebacks$/ );
 	const checks = await page.evaluate( i => window.twin.shoring.planShoring( window.pits[ i ].params ).checks, l );
-	assert.match( checks, /walers, struts or rakers for this shape need an engineer's bracing design; none are drawn/ );
+	assert.match( checks, /Tiebacks from E3 and E4 would cross in the ground behind the inside corner at point 4: \d+ left out; stagger their levels or splay them \(the engineer's call\)/ );
+	assert.match( checks, /Edges E1, E2, E3, E4, E5 and E6: tiebacks reach about \d+ m behind the wall/ );
+	// Struts asked for round the inside corner: left to an engineer.
+	const asked = await page.evaluate( i => window.twin.shoring.planShoring( { ...window.pits[ i ].params, bracing: 'struts' } ).checks, l );
+	assert.match( asked, /walers, struts or rakers for this shape need an engineer's bracing design; none are drawn/ );
 	const pPlan = await inspect( p );
-	assert.match( pPlan.summary, /\d+ soldier piles \(HP310, [\d.]+ m apart or less\) on every edge.*walers at 2 levels, mitred at the corners, with 10 corner braces and \d+ rakers to kicker blocks/ );
+	assert.match( pPlan.summary, /\d+ soldier piles \(HP310, [\d.]+ m apart or less\) on every edge.*walers at 1 level, mitred at the corners, with \d+ tiebacks$/ );
 	// The pentagon's walers: each meets the next at the corner.
 	const walers = await page.evaluate( i => window.twin.shoring.planShoring( window.pits[ i ].params ).design.plan.members.filter( m => m.type === 'waler' && m.level === 0 ), p );
 	assert.equal( walers.length, 5 );
@@ -614,7 +619,7 @@ test( 'shaped pits: walls along every edge from the toe to the stick-up, mitred 
 	// The dig stages: walls first, then each level, as a rectangle's.
 	const stages = await page.evaluate( i => window.twin.shoring.planShoring( window.pits[ i ].params ).design.stages.map( s => [ s.installed, s.walls ] ), p );
 	assert.deepEqual( stages[ 0 ], [ 0, true ] );
-	assert.deepEqual( stages[ stages.length - 1 ], [ 2, true ] );
+	assert.deepEqual( stages[ stages.length - 1 ], [ 1, true ] );
 	if ( SHOTS ) {
 
 		await look( { east: 460, north: 300, distance: 48, from: 200, elevation: 45 } );
@@ -651,7 +656,14 @@ test( 'Shoring library pieces: listed with thumbnails, placed, turned, saved and
 	assert.match( dims[ 'trench-box-8x24' ], /^7\.3 × / );
 	assert.match( dims[ 'trench-box-8x16' ], /^4\.9 × / );
 	assert.match( dims[ 'sheet-pile-bundle' ], /^12 × 1\.[3-6] × 0\.[5-7] m$/ );
-	await page.waitForFunction( () => [ ...document.querySelectorAll( '#library .card[data-item^="trench-box"] img' ) ].every( img => img.src.startsWith( 'data:image/png' ) ) );
+	// Thumbnails draw as their cards come into view: the trench boxes, scrolled to.
+	for ( const card of await page.locator( '#library .card[data-item^="trench-box"]' ).all() ) {
+
+		await card.scrollIntoViewIfNeeded();
+		await card.locator( 'img[src^="data:image/png"]' ).waitFor( { state: 'attached', timeout: 60000 } );
+
+	}
+
 	console.log( listed.map( c => `${ c.name }: ${ c.dims }` ).join( '\n' ) );
 
 	// One placed with the mouse and turned with R, the way a person would. The P panel is still open

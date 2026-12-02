@@ -250,10 +250,12 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 			dimensions: true,
 			depth: true,
 			label: resizeText,
+			// The top of the cut and its floor: a rectangle's as { u0, u1, v0, v1 }; a shaped pit's as
+			// its largest piece's points, with every loop of each (topLoops, floorLoops) as well.
 			outlines: params => {
 
-				const { top, floor } = outlines( planExcavation( params ).geom );
-				return { top, floor };
+				const { top, floor, topLoops, floorLoops } = outlines( planExcavation( params ).geom );
+				return topLoops ? { top, floor, topLoops, floorLoops } : { top, floor };
 
 			},
 		},
@@ -991,7 +993,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 	// For tests and for other features (the excavator) to build on.
 	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream }, trenches, manholes, concrete } );
-	return { terrain, dig, pour, spoil };
+	return { terrain, dig, pour, spoil, designs, trenches, manholes };
 
 }
 
@@ -1276,6 +1278,8 @@ const anySloped = params => params.points ? params.method === 'slope' || edgesWh
 const anyBenched = params => params.points ? params.method === 'bench' || edgesWhere( params, edge => edge.method === 'bench' ) : sidesWhere( params, side => side.method === 'bench' );
 const anyWall = params => designOf( params ).plan.walls.length > 0;
 const levelTypes = params => Object.values( designOf( params ).plan.sideTypes );
+// Some wall is tied back, or would be but for 'no room for tiebacks'.
+const couldTieBack = params => levelTypes( params ).includes( 'tiebacks' ) || Object.keys( designOf( params ).plan.fallback ?? {} ).length > 0;
 // A pit that still has the first shoring's single waler (a layout saved before support levels).
 const classic = params => params.bracing === 'classic' && params.method === 'shore' && ( params.support === 'sheet-piles' || params.support === 'soldier-piles' );
 const stagesOf = params => designOf( params ).stages;
@@ -1381,6 +1385,10 @@ const PIT_FIELDS = [
 	{ key: 'bracing', label: 'support levels', options: LEVEL_OPTIONS, get: params => params.bracing === 'classic' ? 'auto' : params.bracing, when: params => anyWall( params ) && ! classic( params ) },
 	// Blank for the suggested levels, which show greyed in the box.
 	{ key: 'levels', label: 'levels (m down)', type: 'text', placeholder: params => designOf( params ).plan.levels.map( z => String( z ) ).join( ', ' ), when: params => anyWall( params ) && ! [ 'none', 'classic' ].includes( designOf( params ).plan.type ) },
+	// The sides (edges) with no room behind them for tiebacks, a neighbour's foundations or a street's
+	// services there: struts across or rakers instead, as one step to undo. Shown while some wall is,
+	// or would be, tied back.
+	{ key: 'noTiebacks', label: params => `no room for tiebacks (${ params.points ? 'edges' : 'sides' })`, type: 'text', placeholder: 'e.g. 2, 4 or all', undoable: true, when: params => anyWall( params ) && couldTieBack( params ) },
 	// How many levels (the count is used when no levels are typed) and how far apart the supports
 	// stand along each wall: 0 for what's suggested, which the label says.
 	{ key: 'levelCount', label: params => params.levelCount > 0 ? 'number of levels (0 = auto)' : `number of levels (0 = ${ designOf( params ).plan.levels.length })`, min: 0, max: 12, step: 1, when: params => anyWall( params ) && ! params.levels && ! [ 'none', 'classic' ].includes( designOf( params ).plan.type ) },

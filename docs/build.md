@@ -199,7 +199,7 @@ AutoCAD's PLAN view, in the editor: straight down, north up, drawn to scale.
   off one is a position on the other. The lines through the site point are yellow, and the site
   point itself is a red cross, as on `view_site`. Labels never go under the status, the north arrow
   or a bar of buttons.
-- **The scale bar:** bottom left, above the buttons: a 1-2-5 length (10 m, 20 m, 50 m, 1 km, 50 cm)
+- **The scale bar:** bottom left, above the buttons (and the snaps' magnet button over Plan O): a 1-2-5 length (10 m, 20 m, 50 m, 1 km, 50 cm)
   between 80 and 160 px long. A north arrow (always up) is top right; a blank site's own turning
   arrow is hidden meanwhile.
 - **Panning and zooming:** drag the ground to pan (the ground under the pointer stays under it), or
@@ -629,6 +629,8 @@ ones on a free account (`sidebar.isLocked`); the editor's lock is `entry.locked`
   to them all in the P panel's **N items** pass the locked ones by.
 - **Copies aren't locked:** copying, pasting and duplicating a locked thing gives ordinary ones.
 - **Show panel:** **Locked items (N)** with **Unlock all** (one step to undo) while anything is.
+- **Not a locked layer:** a drawing layer (or a kind's row) locked in the Show panel is the other
+  kind of lock: what's on it can't be selected at all (see Drawing layers below).
 - **Saved** as `locked: true` on the item (`models.toConfig`), with the layout, the project, an
   export and a share link (which is read-only anyway); layouts and clipboards without it load
   unlocked, as before. A library item that's made differently now (`resolveItem`) keeps it.
@@ -650,15 +652,22 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
 
 - **Tools** (with the other tools at the top of the library): **Dimension**: click A, click B, then
   click where the dimension line goes; it's drawn offset sideways from the points, with end ticks,
-  extension lines back to them and the distance on plan to a tenth of a metre ("24.6 m"). **Shift**
+  extension lines back to them and the distance on plan to a tenth of a metre ("24.6 m"). Where the
+  third click goes picks the kind, as AutoCAD's DIMLINEAR does: within 30° of square off A to B it's
+  **aligned** (along the two points, as always); above or below them it's **linear east-west** (only
+  the east-west distance, its line running east-west with extension lines square to it); beside
+  them, **linear north-south**. (Linear only where there's something that way to measure.) **Shift**
   on the second click squares it to north or east (whichever it's nearer). **Height** (or **Alt** on
   a dimension's second click): the difference in height between the two points ("2.6 m").
   **Arrow**: click what it points at (the arrowhead), then where its words go, and type them.
   **Note**: click a spot and type; red (hazard), amber (caution), blue (information), green or
   white. **Enter** puts it down (Shift+Enter for a new line), **Esc** cancels at any step. While a
   tool is in use the Controls panel says what the next click does (the sidebar's `custom` tool mode).
-- **Points snap** to what's under the pointer: the ground, or a placed item's surface. A point put on
-  an item is pinned to it: the item is given an `id` (saved with it from then on; `models.js`), and
+- **Points land** on what's under the pointer: the ground, or a placed item's surface, unless an
+  object snap is in reach (a corner, a middle, a crossing...: see
+  [Measuring and snapping](#measuring-and-snapping)). Points are kept to the millimetre (those saved
+  before, to the centimetre, load and save as they were). A point put on (or snapped to) an item is
+  pinned to it: the item is given an `id` (saved with it from then on; `models.js`), and
   the point follows it when it's moved or turned, here or after a reload; the markup's other points
   stay. Dragging the point's dot (or the markup) away from the item lets go of it. Pasted markups
   aren't pinned (`kinds.js` `pasted`), and a copy of an item gets no id.
@@ -669,25 +678,289 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
 - **Changing them:** dots on a selected markup's points to drag (always as many: no pluses, none
   taken out; `resize.fixed` in `handles.js`); **double-click** a note or arrow (or **Text** on its
   toolbar) to change its words and colour; the P panel has the words, colour and a dimension's
-  offset. Adding one, changing its words, and dragging a point are each one step in the shared undo
-  (`src/history.js`).
+  offset, **measures 8.0 m** (its figure, and *along the line*, *east-west* or *north-south*) and
+  **ends** (*ticks*, architectural, or closed *arrows*). Adding one, changing its words, its measures
+  or its ends, and dragging a point are each one step in the shared undo (`src/history.js`).
+- **In plan view** a dimension's figure runs along its line, as on a drawing, read from the bottom
+  or the right (never upside down: `edgeLabelPlacement` in `polygon-edit.js`); in 3D it faces the
+  screen. Lengths are to a tenth of a metre (`formatLength` takes a finer precision, 0.01 or
+  0.001 m, for a drawing setting to come).
 - **Show panel:** a **Markups** row with how many, to hide them all.
 - **Saved as** `{ kind: 'markup', name, east, north, up, heading, params }` with params `type`
   (`dimension`, `arrow`, `note`), `points` (`[ east, north, up ]` metres from its origin, which is the
   middle of the points on plan at the first one's height, or `up: null` to sit on the ground),
-  `text`, `colour`, a dimension's `offset` (m left of A to B) and `vertical` (a height), and, when a
-  point is pinned, `attach` (`[ { item: id, at: [ x, y, z ] } or null ]`, `at` in the item's own
-  frame). Layouts without markups load as before.
+  `text`, `colour`, a dimension's `offset` (m left of A to B; for a linear one, m north or east of
+  the points' middle) and `vertical` (a height), a linear dimension's `axis` (`'east'` measuring
+  east-west, `'north'` north-south) and `ends: 'arrows'` (both only when set, so a dimension from
+  before saves byte for byte as it was), and, when a point is pinned, `attach` (`[ { item: id, at:
+  [ x, y, z ] } or null ]`, `at` in the item's own frame). Layouts without markups load as before.
+  What a markup is (its params, saving, what a dimension measures) is `src/markup-design.js`, with
+  no three.js, which the MCP server shares.
 - **Claude (MCP):** `add_markup` takes `kind` (`dimension`, `arrow`, `note`), `points`
-  (`{ east, north, up? }`: up for all or none), `text`, `colour`, `height` (a height dimension) and
-  `offset`, refuses what doesn't make sense (a note without words, points in the same place, a
-  height without ups) and returns the markup as stored. `get_project` lists markups (a dimension
-  with what it `measures`) and `remove_items` takes them away.
-- **Tests:** `npm run test:markups-ui` (each kind placed by clicking, the length label, Shift
-  squaring, height by tool and by Alt, words typed and changed as one undo step with the camera
-  still, the Show panel's row, save and reload, a point following a dragged item and back on Undo,
-  copy and paste of several, delete, undo and redo, Esc at each step, layouts from before), and
-  `npm run test:build-mcp` (`add_markup`, good and bad, and the markups in the editor).
+  (`{ east, north, up? }`: up for all or none), `text`, `colour`, `height` (a height dimension),
+  `offset`, `measures` (`aligned`, the default, `east-west` or `north-south`) and `ends` (`ticks`, the
+  default, or `arrows`), refuses what doesn't make sense (a note without words, points in the same
+  place, a height without ups, `measures` or `ends` on an arrow or a note, a linear height, a
+  north-south dimension of two points due east of each other) and returns the markup as stored.
+  `get_project` lists markups (a dimension with what it `measures`, `"8.0 m"`, and, for a linear
+  one, `linear: 'east-west'` or `'north-south'`, and `ends: 'arrows'` when it has them) and
+  `remove_items` takes them away. There's no separate dimension tool: `add_markup` is it.
+- **Tests:** `npm run test:markups` (Node: the params as kept and saved, linear dimensions, ends,
+  a dimension from before saving byte for byte, the precision, where the third click puts the line),
+  `npm run test:markups-ui` (each kind placed by clicking, the length label, Shift squaring, height
+  by tool and by Alt, words typed and changed as one undo step with the camera still, the Show
+  panel's row, save and reload, a point following a dragged item and back on Undo, copy and paste
+  of several, delete, undo and redo, Esc at each step, layouts from before; linear dimensions,
+  measures and its undo, arrowheads, the figure along the line in plan view; object snaps are
+  turned off there, `localStorage` `twin.snaps` = `off`, so clicks land where it means them to), and
+  `npm run test:build-mcp` (`add_markup`, good and bad, linear and with arrows, and the markups in
+  the editor).
+
+## Measuring and snapping
+
+CAD drawing aids for the owner who draws in AutoCAD every day: a Measure tool that leaves nothing
+behind, and object snaps for every point a markup or the Measure tool picks.
+
+- **Measure** (**M**, or its card with the tools at the top of the library; `src/measure-tool.js`,
+  the sums in `src/measure.js`): AutoCAD's MEASUREGEOM. Its card (top left, over the library, so it
+  never covers what's being measured) has four ways, and opens in the way it was last used:
+  - **Distance:** two clicks. The distance on plan, Δ east and Δ north, the bearing (degrees
+    clockwise from north, and as a surveyor writes it: N 36°52′ E), and where both points have a
+    height, the slope distance, Δ up and the grade (%).
+  - **Path:** clicks along a line: each segment and the running total. **Backspace** takes the last
+    point back; **Enter** or a double-click ends it.
+  - **Area:** clicks round a shape: its area (m²) and perimeter. A click on the first point, or
+    **Enter**, closes it; a shape whose sides cross is refused as an outline's is (`ERRORS` in
+    `polygon-edit.js`).
+  - **Offset:** click a line (a side of an item or a pit, a trench's path, a dimension), then a
+    point: how far the point is off the line, square to it, with the foot of the square drawn and
+    how far it is from each end (or past one).
+  While picking, the figure so far shows beside the pointer (AutoCAD's dynamic input) and on the
+  card, the pointer as the next point. **Copy** puts the figures on the clipboard as text; **Keep as
+  dimension** makes them markups: a distance or an offset an aligned dimension, a path a chain of
+  them, an area a note with its area and perimeter at its middle, all one undo step, pinned to the
+  items their points snapped to. **Esc**, the card's ×, **M** again or another tool ends it, and
+  nothing is saved unless kept.
+- **Object snaps** (`src/snaps.js` does the sums, with no three.js; `src/snap-view.js` gathers what's
+  placed and draws the markers): for Measure and every markup tool, a point picked within 12 px on
+  screen (AutoCAD's aperture is 10) of one of these lands on it, and AutoCAD's yellow marker shows
+  there before the click with a tooltip naming it ("Endpoint: Shipping container (20 ft)"). When two
+  are in reach the first in this list wins:
+
+  | Marker | AutoCAD's name | What |
+  | --- | --- | --- |
+  | □ | Endpoint | A corner of an item's box (its top), a laydown or flatten area, a pit's top of cut or its floor (at the floor's level, "Endpoint: Pit floor"); a point of an outline drawn by its points, a trench's path, a markup |
+  | ✕ | Intersection | Where two sides or lines cross |
+  | ○ | Centre | The middle of an item, a pit, an area, a stockpile |
+  | △ | Midpoint | The middle of a side or a segment |
+  | ⊥ | Perpendicular | The foot of a square from the last point picked to the side under the pointer |
+  | ⧗ | Nearest | The nearest point on the side under the pointer |
+  | + | Grid | In plan view, with grid snap on: the plan grid's fine step |
+
+- **Turning them on and off:** **F3** turns object snaps on and off (AutoCAD's OSNAP key), **F9** grid
+  snap in plan view (its SNAP key; out of plan view there's no grid to snap to). On a Mac or a
+  laptop whose F keys are media keys unless **Fn** is held, **N** and **Shift+N** do the same (in
+  the editor). None does anything while typing. Both are also the magnet button over **Plan O** (yellow while snaps are
+  on), with a menu of the kinds to tick each on or off. They're remembered in this browser
+  (`localStorage` `twin.snaps`, `twin.snaps.grid`, `twin.snaps.off`). Holding **Ctrl** (**Cmd** on a
+  Mac) while clicking ignores snaps for that click; **Shift** still squares a dimension's second
+  point to north or east.
+- **Pinned:** a point snapped to an item's corner is pinned to the item as a click on its surface
+  is, so a dimension to a container's corner follows the container. Snapping only decides where a
+  new click lands: nothing already placed changes.
+- **Dragging a markup's dot** snaps too (to anything but that markup), to the centimetre as every
+  handle's point is (`resize.snaps`, `handles.js` `setSnapPoint`); the dot lets go of an item it was
+  pinned to, as a drag always has.
+- **Tests:** `npm run test:snaps` (Node: corners and middles of a turned box, reach, priority,
+  crossings, perpendiculars, nearest, grid, kinds off, centres, heights), `npm run test:measure`
+  (Node: the four readings and the card's lines), `npm run test:snaps-ui` (in plan view a dimension
+  from a container's corner to the middle of a pit's side measures exactly that; F3 and F9, Ctrl,
+  F3 while typing, the menu, a reload; a layout from before saves the same) and
+  `npm run test:measure-ui` (M; a distance between snapped corners, a path with Backspace and Enter,
+  an area by four corners, an offset from a pit's side to a container's corner; Copy; Keep and one
+  Ctrl+Z; Esc keeps nothing; in 3D; a layout from before saves the same).
+
+## Sections anywhere
+
+A section line (A-A) drawn anywhere across the site, and a 2D section drawing, to scale, of
+everything it cuts: as a site engineer cuts a section through a drawing in AutoCAD.
+
+- **Drawing one:** the **Section** tool (with the markup tools at the top of the library;
+  `src/section-lines.js`): click **A**, click **B** (both snap as a markup's points do: F3, Ctrl to
+  ignore), then click the side it looks toward. A `section` item is placed: a chain line (long dash,
+  short dash, ISO 128's) heavier for its first and last eighth (AutoCAD's cutting-plane ends), an
+  arm and arrow at each end pointing the way it looks, and its letter in a ring by each arrow, so it
+  reads A-A. Each new one takes the next free letter: A to Z, then AA, AB... (`nextLetter`). It's
+  shown in build mode only, and listed in the Show panel as **Sections**.
+- **Like any item:** saved with the layout, moved, copied (a copy is the next letter), deleted,
+  undone and locked; selected, a dot at each end drags it (snapping, to the millimetre). Its P panel
+  has its **letter**, which way it **looks** (left or right of A → B), the **depth below** the
+  deepest thing it cuts the drawing goes (2 m), its line (length, ends, compass point it looks to),
+  what it **cuts**, and **Open section** (or double-click it).
+- **The drawing** (`src/site-section-card.js`, from `src/site-section.js`): a card beside the
+  library with the section drawn on paper in millimetres, at **H** 1:50, 1:100, 1:200, 1:500 or
+  1:1000 (first the largest that keeps it within 380 mm, about an A3 sheet's drawing area) and a
+  vertical exaggeration **V** of 1, 2, 5 or 10 (the title says "1:200, V 1:100 (2:1)"). At **100 %**
+  a millimetre on paper is a millimetre on the screen; **+**, **−** and **Fit** zoom, it pans by
+  dragging, and Ctrl and the wheel zoom. The scale and exaggeration are remembered in this browser
+  (`localStorage` `twin.siteSection`). Chainage runs from A (0+000) on the left to B. It's drawn
+  again as anything it cuts changes. What's drawn:
+
+  | What | How | From |
+  | --- | --- | --- |
+  | Ground before | thin dashed line | the map's ground (`terrain.groundAt`, else `models.originalHeight`) |
+  | Ground after | solid line; dug hatched between, piled stippled | the earthworks surface (`terrain.heightAt`) |
+  | Pits | square to the pit (within 0.5° of its u or v), the pit's own section (`sectionDrawing`) moved along; at any other angle cut on the slant (`obliqueCut`): the design surface exactly, walls as thick as they are over the cosine off square, struts, rakers, braces and tendons as sections (circles, ellipses on the slant) where they cross it, members within 0.5 m of it seen whole, king posts, walers, the tiebacks' bond and free length, the no-dig zone | `excavation-section-drawing.js` |
+  | Trenches | where the line crosses the path: the cut (floor width and side slopes), the bedding, the pipe a circle at its invert (an ellipse its width over the sine of the angle, at most 5:1, said so when nearly along), a duct bank a box, the shoring's panels; "12 in PVC SDR 35, IE 12.45" | `trench-design.js` |
+  | Manholes | the structure from base to rim, its inside hollow, rim and invert | `manhole-design.js` |
+  | Items | their box from base to top where the line crosses it, named | the item's footprint |
+  | Stockpiles | in the ground after, named in what it cuts | `terrain.pileAt` |
+  | Datums | a level every metre (0.5 m at 1:50, wider where they'd crowd) in the left margin with a faint line across, EL 0.00 (the site point) dash-dot, chainage ticks along the bottom (the first of 1, 2, 5, 10, 20... m giving at most ten) | |
+
+  Under it: **SECTION A-A** and its scales, and a list of what it cuts in order along it, with
+  their chainages. **Export SVG** saves the drawing black on white, to scale in millimetres
+  (`section-A-A.svg`), for a drawing set. Numbers that aren't from a source are tool defaults: the
+  0.5° square, 2 m below, the 5:1 stretch, the 0.25 m ground step (the length / 800 when longer).
+- **Saved:** a section's config is `{ kind: 'section', name: 'Section A-A', east, north, up, heading,
+  params: { points: [ [ e, n ], [ e, n ] ], label, looks, below } }`, its points from its origin
+  as a markup's; `looks` and `below` only when they aren't 1 and 2 (`saveSection`), so old layouts
+  (which have none) save byte for byte.
+- **Claude:** `get_project` lists each one ("Section A-A from (-10, 5) to (30, 5), looking north",
+  its length and its two points), `view_site` draws it as a red dashed line labelled A-A, and
+  `remove_items` takes it away. There's no tool to add one yet.
+- **A planning aid:** the card says so; walls, supports, anchors and pipes are an engineer's to
+  design.
+- **Tests:** `npm run test:site-section` (Node: a pit cut along u is its own section across, at 45°
+  its walls' bands are over cos 45° wide, struts crossed are circles at their levels, a line behind
+  a tied-back wall crosses the tendons and the bond; a line square across a pit equals the pit's
+  section moved along, and turned end for end run back; a stockpile's fill; a trench's pipe as a
+  circle, an ellipse twice as wide at 30°, 5:1 stretched nearly along; a manhole; a container;
+  datums; nothing crossed) and `npm run test:site-section-ui` (the owner's 20 × 30 × 8.5 m pit, a
+  trench with a 12 in PVC, a manhole and a container: a section across all four is A, snapped to
+  the pit's side; Open section lists them in order, draws the tiebacks, labels the pipe; 1:200 and
+  V 2:1 give the viewBox they should; B dragged and Ctrl+Z; a second is B, deleted and undone;
+  saved and back after a reload; a layout from before saves the same).
+
+## Drawing layers
+
+Layers as AutoCAD has them, in the Show panel (`src/layers.js`, the state in `src/cad-layers.js`),
+for drawing a job up: existing services on one layer, temporary works on another, turned off,
+locked and coloured together.
+
+- **By kind:** each row of things placed (Excavations, Trenches, Markups, Sections, each library
+  category...) has its eye, as before, and now a **padlock**. A locked kind's things can't be
+  selected at all. The eyes stay each viewer's own (remembered in the browser); the padlocks are
+  part of the project.
+- **Your layers:** **+ Layer** (in the Show panel's header) adds "Layer 1", "Layer 2"..., each in
+  the next colour, and makes it current if none is. Under the rows by kind, each has a **current**
+  dot (new markups, dimensions, sections, Measure's Keep and items placed go on it; click again for
+  none), an **eye**, its **name** (double-click to rename; a name another layer has gets a number),
+  how much is on it, its **colour**, a **padlock** and a **delete** (what was on it goes back to no
+  layer; one step to undo, and Undo brings the layer and what was on it back).
+- **Putting things on one:** the P panel's **layer** dropdown under **Locked** (shown once the
+  project has a layer), or for several selected the **N items** folder's: one step to undo. Copies
+  keep their layer, but nothing is pasted onto a locked one: a copy from one goes on no layer.
+- **Off:** what's on it isn't drawn, clicked or bumped into, as with the eyes by kind; a thing shows
+  only while both its kind's row and its layer are on. Placing something on a layer that's off
+  turns it on again, as the eyes by kind do.
+- **Locked layer, or locked kind, versus a locked item:** a locked *item* (Ctrl+L, above) can still
+  be selected, to see its settings, copy it or unlock it. What's on a locked *layer* can't be picked
+  at all: a click looks through it (to what's under it), a box and Ctrl/Cmd+A pass it by, and
+  what was selected on it is let go of when the layer locks. Markups and section lines on it are
+  drawn greyed (60 %); models look as they are. The Locked items count is only about locked items.
+- **Colour by layer:** a markup's colour can be **By layer** (AutoCAD's ByLayer; new markups drawn
+  on a layer of your own start so), drawn in its layer's colour, white on no layer. Section lines on
+  a layer take its colour; on none they're red as before. Markups with a colour of their own keep it.
+- **Drawing settings:** the select beside + Layer: what dimensions (and the Measure card) are
+  written to, **0.1 m** (as before), **0.01 m** or **0.001 m**.
+- **Saved** with the project: the layout extra `cadLayers` `{ layers: [ { id, name, colour, shown?,
+  locked? } ], current, kindLocks: [ 'kind:excavation', 'category:Containers' ], precision }`, each
+  key left out at its default and the extra left out altogether while there are no layers, kind
+  locks or precision; an item's `layer: 'l1'` only when it has one (an id that isn't in the list is
+  no layer). So a layout from before saves byte for byte, and a share link shows the drawing as
+  its author left it (a layer off is off for everyone who opens it).
+- **Claude (MCP):** `get_project` lists `layers` (name, colour, `shown: false`, `locked`,
+  `current`) and each item's `layer` by name; `move_item` and `remove_items` refuse what's on a
+  locked layer, or in a row locked in the Show panel, by kind or by library category, worked out as
+  the editor does (`cad-layers.js` `showRowOf`, from the catalogue): "Item 0 (Container) is on the
+  locked layer Existing services; unlock it in the editor's Show panel first. Nothing was changed.",
+  "Item 0 (Container) is in Containers, locked in the Show panel; ...".
+- **Tests:** `npm run test:cad-layers` (Node: saved without defaults and the same after loading; no
+  extra for none; off and locked by layer or kind; an unknown id is no layer; removing frees its
+  items; colour by layer) and `npm run test:cad-layers-ui` (+ Layer renamed and current; two
+  dimensions and a section on it; green, and a red note stays red; off and unclickable; locked:
+  click, Ctrl+A and a box pass them by, a pasted copy on no layer, greyed, the Locked items count
+  unaffected; a container put on it from the P panel and undone; deleted and undone; Excavations
+  locked; 0.01 m precision; saved, reloaded and opened by another viewer; an old layout byte for
+  byte), and `npm run test:build-mcp`.
+
+## Print sheets
+
+The plan at a true scale in a title block, with sections beside it, as a PDF to print, email or put
+in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the PDF in
+`src/pdf-sheet.js`).
+
+- **Opening it:** **Print** (beside the snap buttons over Plan O), or **Ctrl/Cmd+P** while the
+  editor is open and nothing is being typed, which opens it instead of the browser's print dialog.
+  It goes into plan view, and the sheet's **viewport** is drawn on the plan as a dashed yellow frame
+  at the chosen scale: drag it to move what's on the sheet; drag its **knob** to turn the sheet
+  (north stays up until it's turned, and a turned sheet's north arrow points the true way). A new
+  sheet starts round everything placed (AutoCAD's zoom extents) at the largest scale that takes it
+  all in; **Fit view** zooms the plan view to the frame.
+- **The card:** **paper** (A3 420 × 297, A1 841 × 594, Arch D 36 × 24 in, Tabloid 11 × 17 in;
+  landscape or portrait), **scale** (1:50, 1:100, 1:200, 1:500, 1:1000), how far it's **turned**,
+  the title block's fields (project, drawing title, drawing number, revision, date (today), drawn,
+  checked, notes), which **sections** go beside the plan, and a **preview** of the sheet as it'll
+  print. **+ Sheet** adds another sheet set up as this one with the next drawing number (SK-101,
+  SK-102...); **Remove** takes one out.
+- **The sheet** (in millimetres, ISO's sheet layout): a frame 10 mm in from the edges (20 mm on the
+  left of A1 and Arch D, ISO 5457's filing margin); along the bottom a strip with the **title block**
+  in the right corner (180 mm wide, ISO 7200's fields: project, drawing title, drawing number, sheet
+  n of m, revision, scale and paper, date, drawn, checked, notes, and the planning-aid note) and to
+  its left the **north arrow**, the **scale bar** (a whole number of metres 50 to 100 mm long, in
+  black and white blocks) with "SCALE 1:200 AT A3", and a key of your layers shown; above it the
+  **plan** ("PLAN 1:200" in its corner) and, when there are sections, a column of them on the right
+  (at least 180 mm wide). Line widths are ISO 128's, simplified: frame 0.7 mm, title block 0.5 and
+  0.25, outlines 0.35, dimensions 0.25, section lines 0.5, grid 0.13.
+- **Export PDF** downloads `<project> - <drawing number>.pdf`, every sheet a page. The frame, title
+  block, grid (whole metres, 2 m apart at 1:100 and labelled every 10 m, E+10 and N-20 as the plan
+  view's), scale bar, north arrow, markups and dimensions (ticks or arrows, the figure along the line,
+  white ones black on paper), section lines (chain line, heavy ends, arrows and letters), and the
+  outlines of what's placed (a pit's top of the cut and its floor dashed, a trench's or a row's line,
+  everything else its footprint, a shaped pit's every loop; kinds named) are vectors in their
+  layer's colour. Under them, the plan view is a picture (raster: the pits' walls, walers and
+  what's placed as the 3D view draws them, so not measurable as lines), rendered at 200 dpi, camera
+  straight down and orthographic to exactly the viewport's ground, tiled when it's bigger than the
+  graphics card draws at once (markups and section lines are left out of the picture: they're the
+  vectors). A sheet whose picture would be over 16 million pixels at 200 dpi (A1 or Arch D) is drawn
+  at less, as iPad and iPhone Safari give a blank canvas past about 16.7 million; the status line
+  says the dpi it came out at. Each section is its drawing (`sectionSvg`) at the sheet's scale, or
+  the next that fits its room (1:250 between 1:200 and 1:500; "SCALE 1:500" under it, "NOT TO
+  SCALE" if even 1:1000 doesn't): its lines and words are the PDF's own (vectors at their size, so
+  they measure and select in a PDF viewer), over a 300 dpi picture of its fills (the soil's hatching,
+  walls, walers, pipes), with "SECTION A-A" in words under it. On a sheet its words are kept apart
+  (moved up or down, or along their dimension line; a note with nowhere to go left out), and at
+  1:500 and smaller the secondary figures go: the spoil setback, adjacent-load line, and the
+  tiebacks' no-dig, free and bond lengths, angle and cover (the section card has them). A point that
+  isn't a number is never written into the PDF.
+  What's hidden (a layer off, Before) isn't on the sheet. `pdf-lib` (MIT) is fetched only when
+  someone exports.
+- **Why not the browser's print:** its scale depends on the browser's margins and "fit to page", so
+  1:100 wouldn't be 1:100; a PDF made by the app measures true on every machine: 10 m at 1:100 is
+  100 mm (283.46 pt) on the page.
+- **Saved** with the project as the layout extra `sheets`: `[ { paper, landscape, scale, centre:
+  [ e, n ], turn, title: { project, drawing, number, drawnBy, checkedBy, date, revision, notes },
+  sections: [ 'A' ] } ]`, left out until a sheet is changed, so layouts from before save byte for
+  byte.
+- **Tests:** `npm run test:print-sheet` (Node: A3 at 1:100 and its viewport in metres, 10 m east
+  100 mm right; A1's binding margin; Arch D and Tabloid exactly; the scale bar; a sheet turned 30°
+  and its north arrow; the grid; clipping; sections fitted at the next scale; a two-page PDF read
+  back with pdf-lib: A3's 1190.55 × 841.89 pt, the title block's words, grid lines 10 m apart
+  283.46 pt apart from its own drawing operators) and `npm run test:print-sheet-ui` (Print opens the
+  card in plan view; A3 1:200 with the title typed and the frame 0.2 m a millimetre on the plan;
+  dragged; section A-A ticked; Export PDF read in Node: one A3 page, the title block's words, the
+  plan and the section as images, SECTION A-A; + Sheet at A1 1:500 gives two pages; saved and back
+  after a reload; Ctrl+P; an old layout byte for byte).
 
 ## How it's put together
 
@@ -790,7 +1063,8 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
   order, form contact, the forms on level ground, the rebar by size and the checks;
   [concrete.md](concrete.md#claude-add_concrete); `get_project` gives each pour's `element`,
   `label`, `size`, `volume`, `forms`, `stage`, `rebar_kg`, `points` and `on`, and `view_site` draws
-  it light grey) and markups (`add_markup`: dimensions, arrows and notes), move and remove things (not those locked in the
+  it light grey) and markups
+  (`add_markup`: dimensions, aligned or linear, arrows and notes), move and remove things (not those locked in the
   editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour. The
   dashboard's **Build with Claude** box shows the address and disconnects every connected app.
 - **Claude looks at the site (`view_site`, `worker/drive/site-view.js`):** so Claude doesn't lay a

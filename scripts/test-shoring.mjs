@@ -411,10 +411,10 @@ test( 'the ground beside slopes: only a wall\'s own face moves, onto its back, d
 test( 'each wall system on its own sides, with as many piles or sheets drawn as the summary says', () => {
 
 	const cases = [
-		[ { width: 24, length: 40, depth: 10, outline: 'floor', method: 'shore', support: 'secant-piles', bracing: 'tiebacks' }, /^182 secant piles \(0\.88 m, 150 mm overlap\) on all four sides, 15\.5 m long each, under a capping beam; walers at 3 levels with 162 tiebacks$/ ],
+		[ { width: 24, length: 40, depth: 10, outline: 'floor', method: 'shore', support: 'secant-piles', bracing: 'tiebacks' }, /^182 secant piles \(0\.88 m, 150 mm overlap\) on all four sides, 15\.5 m long each, under a capping beam; walers at 2 levels with 108 tiebacks$/ ],
 		[ { width: 10, length: 8, depth: 3.5, outline: 'floor', method: 'shore', support: 'contiguous-piles', bracing: 'auto' }, /^58 contiguous piles \(0\.6 m, 100 mm gaps\) on all four sides, 9\.5 m long each, under a capping beam; cantilevered, with no support levels$/ ],
-		[ { width: 12, length: 20, depth: 8, outline: 'floor', slopeBy: 'soil', bracing: 'auto', method: 'sides', side1: 'sheet-piles', side2: 'slope', side3: 'sheet-piles', side4: 'slope' }, /^120 sheets \(Z-profile, 0\.6 m wide\) on sides 1 and 3, 13\.0 m long each; walers at 3 levels with 9 struts across and 3 king posts$/ ],
-		[ { width: 14, length: 10, depth: 6, outline: 'floor', bracing: 'auto', method: 'sides', side1: 'secant-piles', side2: 'sheet-piles', side3: 'contiguous-piles', side4: 'soldier-piles' }, /^19 sheets .* on side 2, 10\.0 m long each; 6 soldier piles \(HP310, 2\.3 m apart or less\) on side 4, 9\.5 m long each, 63 m² of timber lagging \(4\.7 m³\); 19 secant piles .* on side 1, .*; 20 contiguous piles .* on side 3, .*; walers at 2 levels with 6 struts across and 8 corner braces$/ ],
+		[ { width: 12, length: 20, depth: 8, outline: 'floor', slopeBy: 'soil', bracing: 'auto', method: 'sides', side1: 'sheet-piles', side2: 'slope', side3: 'sheet-piles', side4: 'slope' }, /^120 sheets \(Z-profile, 0\.6 m wide\) on sides 1 and 3, 13\.0 m long each; walers at 2 levels with 44 tiebacks$/ ],
+		[ { width: 14, length: 10, depth: 6, outline: 'floor', bracing: 'auto', method: 'sides', side1: 'secant-piles', side2: 'sheet-piles', side3: 'contiguous-piles', side4: 'soldier-piles' }, /^19 sheets .* on side 2, 10\.0 m long each; 6 soldier piles \(HP310, 2\.3 m apart or less\) on side 4, 9\.5 m long each, 63 m² of timber lagging \(4\.7 m³\); 19 secant piles .* on side 1, .*; 20 contiguous piles .* on side 3, .*; walers at 1 level with 3 struts across and 4 corner braces$/ ],
 	];
 	for ( const [ params, summary ] of cases ) {
 
@@ -477,13 +477,18 @@ test( 'dig stages: walls first, each level once it\'s in, lagging as it\'s dug; 
 		return [ m.sheet.drawn, m.waler.drawn, m.strut.drawn, m.pile.drawn, m.timber.drawn ];
 
 	} );
-	// sheets, walers, struts, soldier and king posts, lagging.
+	// sheets, walers, struts (here the tiebacks' heads: suggested for a pit 20 m across), soldier and
+	// king posts, lagging; two levels.
+	// The lower row's walers are shorter (the slopes beside come in as they go down), so it has fewer.
 	const [ sheet, waler, strut ] = seen[ seen.length - 1 ];
-	assert.deepEqual( seen.map( s => s.slice( 0, 3 ) ), [ [ sheet, 0, 0 ], [ sheet, 0, 0 ], [ sheet, waler / 3, strut / 3 ], [ sheet, waler / 3, strut / 3 ], [ sheet, 2 * waler / 3, 2 * strut / 3 ], [ sheet, 2 * waler / 3, 2 * strut / 3 ], [ sheet, waler, strut ], [ sheet, waler, strut ] ] );
+	const { plan } = X.planExcavation( entry.params );
+	const first = type => plan.members.filter( mm => mm.type === type && mm.level === 0 ).length / plan.members.filter( mm => mm.type === type ).length;
+	const [ w1, s1 ] = [ waler * first( 'waler' ), strut * first( 'tieback' ) ];
+	assert.deepEqual( seen.map( s => s.slice( 0, 3 ) ), [ [ sheet, 0, 0 ], [ sheet, 0, 0 ], [ sheet, w1, s1 ], [ sheet, w1, s1 ], [ sheet, waler, strut ], [ sheet, waler, strut ] ] );
 	assert.ok( seen.every( s => s[ 3 ] === seen[ 0 ][ 3 ] && s[ 3 ] > 0 ), 'piles and king posts in from the start' );
 	const lagging = seen.map( s => s[ 4 ] );
 	assert.equal( lagging[ 0 ], 0 );
-	assert.ok( lagging.every( ( n, k ) => k === 0 || n >= lagging[ k - 1 ] ) && lagging[ 7 ] > lagging[ 1 ] );
+	assert.ok( lagging.every( ( n, k ) => k === 0 || n >= lagging[ k - 1 ] ) && lagging[ 5 ] > lagging[ 1 ] );
 	// Back to finished: whole again.
 	change( entry, { stage: - 1 } );
 	assert.ok( Object.values( meshes( entry ) ).every( ( { vertices, drawn } ) => vertices === drawn ) );
@@ -494,7 +499,8 @@ test( 'dig stages: walls first, each level once it\'s in, lagging as it\'s dug; 
 
 	// Rakers: while the berm is left, its walls are still straightened (between the floor's corners).
 	const rakers = place( { width: 30, length: 30, depth: 7, outline: 'floor', method: 'shore', support: 'sheet-piles', bracing: 'rakers', stage: 2 } );
-	assert.equal( X.planExcavation( rakers.params ).stage.berm, 2.1 );
+	// The first level 1.75 m down (a quarter of 7 m), dug 0.6 m below it.
+	assert.equal( X.planExcavation( rakers.params ).stage.berm, 2.35 );
 	const values = shoring.ground.uniforms.twinShore.value;
 	const k = [ ...shoring.shown.keys() ].indexOf( rakers );
 	assert.deepEqual( [ 1, 2, 3, 4 ].map( n => values[ 6 * k + 1 + n ].x ), [ 15, 15, 15, 15 ] );
@@ -517,8 +523,9 @@ test( 'P panel text: the support levels, and the checks less what the notes say,
 	assert.equal( plan.weight, '173 m³ concrete' );
 	const deep = planShoring( { width: 24, length: 40, depth: 10, outline: 'floor', method: 'shore', support: 'secant-piles', bracing: 'tiebacks' } );
 	for ( const id of X.COVERED ) assert.ok( ! deep.design.flags.some( f => f.id === id && deep.checks.includes( f.text.slice( 0, 30 ) ) ), id );
-	// 14.2 m: the wedge rises from the wall's face, 0.36 m behind the anchor heads on the walers.
-	assert.match( deep.levels, /no-dig zone 14\.2 m behind all four sides/ );
+	// 14.0 m (two rows, 2 and 6 m down): the wedge rises from the wall's face, 0.36 m behind the
+	// anchor heads on the walers.
+	assert.match( deep.levels, /no-dig zone 14\.0 m behind all four sides/ );
 	// Sloped trench ends: no open-ends note, boxes on the 14 m of floor between them (24 + 20 ft).
 	const sloped = planShoring( { width: 3, length: 20, depth: 3, outline: 'top', method: 'shore', support: 'trench-box', ends: 'sloped', slope: 1 } );
 	assert.ok( ! sloped.notes.some( n => n.startsWith( 'Ends are open' ) ) );

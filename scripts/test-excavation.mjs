@@ -491,21 +491,27 @@ test( 'trench systems shore the whole pit; their ends can be sloped', () => {
 
 // --- support levels -------------------------------------------------------------------------------
 
-test( 'levels: suggested about every 3 m, the first within 1.5 m, or as typed', () => {
+test( 'levels: suggested about every 4.5 m, the first within 2 m, or as typed', () => {
 
+	// A pit's own levels: the first a quarter of the depth down, 2 m at most, then as few gaps as
+	// keep each, and the last to the floor, at most 4.5 m.
+	const table = { 4.5: [ 1.15 ], 6: [ 1.5 ], 7: [ 1.75, 4.4 ], 8: [ 2, 5 ], 8.5: [ 2, 5.25 ], 9: [ 2, 5.5 ], 10: [ 2, 6 ], 12: [ 2, 5.35, 8.65 ], 15: [ 2, 6.35, 10.65 ] };
+	for ( const [ D, levels ] of Object.entries( table ) ) assert.deepEqual( X.pitLevels( Number( D ) ), levels, D );
+	for ( let D = 4.1; D <= 30; D += 0.7 ) {
+
+		const levels = X.pitLevels( D );
+		assert.ok( levels[ 0 ] <= 2, `${ D }: ${ levels }` );
+		for ( let i = 1; i < levels.length; i ++ ) assert.ok( levels[ i ] - levels[ i - 1 ] <= 4.55, `${ D }: ${ levels }` );
+		assert.ok( D - levels[ levels.length - 1 ] <= 4.55, `${ D }: ${ levels }` );
+
+	}
+
+	// Trenches and manholes keep theirs: the first within 1.5 m, then every 3 m or so.
 	assert.deepEqual( X.suggestedLevels( 3 ), [ 0.75 ] );
 	assert.deepEqual( X.suggestedLevels( 5 ), [ 1.25, 3.15 ] );
 	assert.deepEqual( X.suggestedLevels( 6 ), [ 1.5, 3.75 ] );
 	assert.deepEqual( X.suggestedLevels( 10 ), [ 1.5, 4.35, 7.15 ] );
 	assert.deepEqual( X.suggestedLevels( 12 ), [ 1.5, 4.15, 6.75, 9.4 ] );
-	for ( let D = 1.5; D <= 30; D += 0.7 ) {
-
-		const levels = X.suggestedLevels( D );
-		assert.ok( levels[ 0 ] <= 1.5 );
-		for ( let i = 1; i < levels.length; i ++ ) assert.ok( levels[ i ] - levels[ i - 1 ] <= 3.05, `${ D }: ${ levels }` );
-		assert.ok( D - levels[ levels.length - 1 ] <= 3.05, `${ D }: ${ levels }` );
-
-	}
 
 	assert.equal( X.normaliseExcavation( { levels: ' 4.5;1.5 , 1.6, x, 7.52 , -2' } ).levels, '1.5, 4.5, 7.5' );
 	const plan = X.bracingPlan( X.normaliseExcavation( { width: 10, length: 20, depth: 6, support: 'sheet-piles', bracing: 'struts', levels: '1, 3, 6.5' } ) );
@@ -521,27 +527,37 @@ test( 'how many supports: a number of levels and a spacing along the walls, or a
 	const plan = extra => X.bracingPlan( X.normaliseExcavation( { ...pit, ...extra } ) );
 	const count = ( extra, type ) => plan( extra ).members.filter( m => m.type === type ).length;
 
-	// A number of levels: the first within 1.5 m, the rest of the depth split evenly; typed levels win.
-	assert.deepEqual( plan( {} ).levels, X.suggestedLevels( 9 ) );
-	assert.deepEqual( X.suggestedLevels( 9, 1 ), [ 1.5 ] );
-	assert.deepEqual( X.suggestedLevels( 9, 2 ), [ 1.5, 5.25 ] );
-	assert.deepEqual( plan( { levelCount: 2 } ).levels, [ 1.5, 5.25 ] );
-	assert.equal( plan( { levelCount: 2 } ).suggested, false );
+	// A number of levels: the first within 2 m, the rest of the depth split evenly; typed levels win.
+	assert.deepEqual( plan( {} ).levels, X.pitLevels( 9 ) );
+	assert.deepEqual( X.pitLevels( 9, 1 ), [ 2 ] );
+	assert.deepEqual( X.pitLevels( 9, 2 ), [ 2, 5.5 ] );
+	assert.deepEqual( plan( { levelCount: 3 } ).levels, X.pitLevels( 9, 3 ) );
+	assert.equal( plan( { levelCount: 3 } ).suggested, false );
 	assert.deepEqual( plan( { levelCount: 1, levels: '2, 5' } ).levels, [ 2, 5 ] );
 	// No more than leave half a metre between them.
 	assert.equal( X.suggestedLevels( 3, 12 ).length, 4 );
+	assert.equal( X.pitLevels( 3, 12 ).length, 4 );
 
 	// Spacing: fewer rakers and kickers (one each a level), struts and tiebacks the same way.
 	const rakers = count( {}, 'raker' );
 	assert.equal( count( {}, 'kicker' ), rakers );
-	assert.ok( count( { spacing: 9 }, 'raker' ) < rakers * 0.65, `${ count( { spacing: 9 }, 'raker' ) } of ${ rakers }` );
-	assert.equal( count( { levelCount: 1 }, 'raker' ) * 3, rakers );
+	assert.ok( count( { spacing: 12 }, 'raker' ) < rakers * 0.65, `${ count( { spacing: 12 }, 'raker' ) } of ${ rakers }` );
+	// 9 m deep is two levels now, not three.
+	assert.equal( count( { levelCount: 1 }, 'raker' ) * 2, rakers );
 	const struts = { width: 30, length: 14, bracing: 'struts' };
 	assert.ok( count( { ...struts, spacing: 8 }, 'strut' ) < count( struts, 'strut' ) );
 	const tiebacks = { bracing: 'tiebacks' };
 	assert.ok( count( { ...tiebacks, spacing: 5 }, 'tieback' ) < count( tiebacks, 'tieback' ) / 2 + 1 );
-	assert.equal( X.supportSpacing( { spacing: 0 }, 'rakers' ), X.STRUT_SPACING );
+	assert.equal( X.supportSpacing( { spacing: 0 }, 'rakers' ), X.PIT_STRUT_SPACING );
+	assert.equal( X.supportSpacing( { spacing: 0 }, 'struts' ), 6 );
 	assert.equal( X.supportSpacing( { spacing: 0 }, 'tiebacks' ), X.ANCHOR_SPACING );
+	// Rakers and struts 6 m apart on W610 walers; 4 m apart, W360; tiebacks 2.4 m apart, W360.
+	assert.deepEqual( plan( {} ).waler, { size: 'W610', depth: 0.61 } );
+	assert.deepEqual( plan( { spacing: 4 } ).waler, { size: 'W360', depth: 0.36 } );
+	assert.deepEqual( plan( { width: 10, length: 30, bracing: 'struts' } ).waler, { size: 'W610', depth: 0.61 } );
+	assert.deepEqual( plan( { bracing: 'tiebacks' } ).waler, { size: 'W360', depth: 0.36 } );
+	const raker = plan( {} ).members.find( m => m.type === 'raker' && m.side === 1 );
+	assert.ok( Math.abs( - raker.a[ 2 ] - ( 20 - 0.19 - 0.61 ) ) < 1e-9, 'the rakers bear on the W610\'s face' );
 
 	// Clamped, and left out of a save at their defaults so pits saved before save the same.
 	const n = X.normaliseExcavation( { spacing: 0.3, levelCount: 40 } );
@@ -560,43 +576,210 @@ test( 'how many supports: a number of levels and a spacing along the walls, or a
 
 } );
 
-test( 'bracing: struts across the short way, corner braces, king posts past 12 m, rakers past 20 m', () => {
+test( 'suggested: cantilever to 4 m, struts across narrow pits, tiebacks for wide ones', () => {
 
 	const at = ( width, length, depth, extra = {} ) => X.planExcavation( { width, length, depth, support: 'sheet-piles', bracing: 'auto', outline: 'floor', ...extra } );
+	const count = ( d, type ) => d.plan.members.filter( m => m.type === type ).length;
 	// Cantilever up to 4 m, with a 1.5 H toe.
 	const shallow = at( 10, 20, 4 );
 	assert.equal( shallow.plan.type, 'none' );
 	assert.equal( shallow.plan.toe, 6 );
 	assert.ok( shallow.flags.every( f => f.id !== 'cantilever' ) );
-	// 8 m: two levels of walers and struts across the 10 m width, corner braces, a 0.5 H toe.
+	// 8 m deep, 10 m across: two levels of W610 walers and struts across the 10 m width, corner
+	// braces, a 0.5 H toe.
 	const deep = at( 10, 30, 8 );
 	assert.equal( deep.plan.type, 'struts' );
-	// Two levels would leave 3.25 m gaps: three.
-	assert.deepEqual( deep.plan.levels, [ 1.5, 3.65, 5.85 ] );
+	assert.deepEqual( deep.plan.levels, [ 2, 5 ] );
+	assert.equal( deep.plan.waler.size, 'W610' );
 	assert.equal( deep.plan.toe, 4 );
 	assert.deepEqual( deep.plan.struts.across, [ 2, 4 ] );
-	assert.ok( Math.abs( deep.plan.struts.span - ( 10 - 2 * ( 0.19 + 0.36 ) ) ) < 1e-9 );
+	assert.ok( Math.abs( deep.plan.struts.span - ( 10 - 2 * ( 0.19 + 0.61 ) ) ) < 1e-9 );
 	assert.equal( deep.plan.struts.kingPosts, 0 );
+	assert.equal( count( deep, 'kingpost' ), 0 );
 	const struts = deep.plan.members.filter( m => m.type === 'strut' );
 	assert.equal( struts.length, deep.plan.struts.positions.length * deep.plan.levels.length );
 	// Along u, square across: same z, x from one face to the other.
 	for ( const s of struts ) assert.ok( Math.abs( s.a[ 2 ] - s.b[ 2 ] ) < 1e-12 && Math.abs( Math.abs( s.a[ 0 ] - s.b[ 0 ] ) - deep.plan.struts.span ) < 1e-9 );
 	const gaps = deep.plan.struts.positions.slice( 1 ).map( ( t, i ) => t - deep.plan.struts.positions[ i ] );
-	assert.ok( gaps.every( g => g <= 4.5 + 1e-9 ) );
-	assert.equal( deep.plan.members.filter( m => m.type === 'corner' ).length, 12 );
-	assert.equal( deep.plan.members.filter( m => m.type === 'waler' ).length, 12 );
-	// 16 m across: king posts under the struts.
+	assert.ok( gaps.every( g => g <= 6 + 1e-9 ) );
+	assert.equal( count( deep, 'corner' ), 4 * 2 );
+	assert.equal( count( deep, 'waler' ), 4 * 2 );
+	// 16 m across (14.4 m clear): tiebacks all round, nothing inside the pit.
 	const wide = at( 16, 30, 8 );
-	assert.equal( wide.plan.type, 'struts' );
-	assert.equal( wide.plan.struts.kingPosts, 1 );
-	assert.equal( wide.plan.members.filter( m => m.type === 'kingpost' ).length, wide.plan.struts.positions.length );
-	assert.ok( wide.flags.some( f => f.id === 'king-posts' ) );
-	// 30 m across: too far to strut, rakers instead; struts asked for anyway are flagged.
+	assert.equal( wide.plan.type, 'tiebacks' );
+	assert.deepEqual( wide.plan.sideTypes, { 1: 'tiebacks', 2: 'tiebacks', 3: 'tiebacks', 4: 'tiebacks' } );
+	for ( const type of [ 'strut', 'corner', 'kingpost' ] ) assert.equal( count( wide, type ), 0, type );
+	// The owner's pit: 20 x 30 m, 8.5 m deep, sheet piles all round. Tiebacks at 2 and 5.25 m on all
+	// four walls, about 2.4 m apart, and nothing inside it.
+	const owner = at( 20, 30, 8.5 );
+	assert.equal( owner.plan.type, 'tiebacks' );
+	assert.deepEqual( owner.plan.levels, [ 2, 5.25 ] );
+	for ( const type of [ 'strut', 'corner', 'kingpost', 'raker', 'kicker' ] ) assert.equal( count( owner, type ), 0, type );
+	for ( const side of owner.geom.sides ) {
+
+		const walers = owner.plan.members.filter( m => m.type === 'waler' && m.side === side.n && m.level === 0 );
+		assert.equal( walers.length, 1 );
+		const each = owner.plan.members.filter( m => m.type === 'tieback' && m.side === side.n && m.level === 0 ).length;
+		assert.equal( each, Math.max( 1, Math.round( walers[ 0 ].length / 2.4 ) ), `side ${ side.n }` );
+
+	}
+
+	assert.ok( owner.plan.anchors[ 1 ].rows[ 0 ].bondCentre > 4.5 );
+	assert.ok( ! owner.flags.some( f => f.id.startsWith( 'anchor-cover' ) ) );
+	// No suggested plan fails its own cover check: from 4 to 15 m deep and 6 to 60 m wide, the top
+	// row of tiebacks goes low enough for 4.5 m of soil over its bond zone (a 4.5 m deep, 20 m wide
+	// pit's single row 1.45 m down, not a quarter of the depth).
+	for ( let depth = 4; depth <= 15; depth += 0.5 ) for ( const width of [ 6, 10, 14, 20, 30, 45, 60 ] ) {
+
+		const pit = at( width, Math.max( width, 30 ), depth );
+		assert.ok( ! pit.flags.some( f => f.id.startsWith( 'anchor-cover' ) ), `${ width } m wide, ${ depth } m deep: ${ pit.plan.levels }` );
+
+	}
+
+	const single = at( 20, 30, 4.5 );
+	assert.equal( single.plan.type, 'tiebacks' );
+	assert.deepEqual( single.plan.levels, [ 1.45 ] );
+	assert.ok( single.plan.anchors[ 1 ].rows[ 0 ].bondCentre >= 4.5 );
+	// 30 m across: tiebacks (rakers before). Struts asked for anyway are flagged, with king posts
+	// past 15 m.
 	const huge = at( 30, 40, 8 );
-	assert.equal( huge.plan.type, 'rakers' );
-	assert.ok( Object.values( huge.plan.sideTypes ).every( t => t === 'rakers' ) );
+	assert.equal( huge.plan.type, 'tiebacks' );
+	assert.ok( Object.values( huge.plan.sideTypes ).every( t => t === 'tiebacks' ) );
 	const forced = at( 30, 40, 8, { bracing: 'struts' } );
+	assert.equal( forced.plan.type, 'struts' );
 	assert.ok( forced.flags.some( f => f.id === 'strut-span' ) );
+	assert.equal( forced.plan.struts.kingPosts, Math.ceil( forced.plan.struts.span / 15 ) - 1 );
+	assert.equal( count( forced, 'kingpost' ), forced.plan.struts.kingPosts * forced.plan.struts.positions.length );
+	// 14.4 m struts asked for: no king posts (under 15 m).
+	const asked = at( 16, 30, 8, { bracing: 'struts' } );
+	assert.ok( Math.abs( asked.plan.struts.span - 14.4 ) < 1e-9 );
+	assert.equal( count( asked, 'kingpost' ), 0 );
+	assert.ok( ! asked.flags.some( f => f.id === 'king-posts' ) );
+
+} );
+
+test( 'a shaped pit: struts between facing edges 12 m apart or less, else tiebacks, round an inside corner too', () => {
+
+	const L = [ [ 0, 0 ], [ 20, 0 ], [ 20, 8 ], [ 8, 8 ], [ 8, 20 ], [ 0, 20 ] ];
+	const d = X.planExcavation( { depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'auto', points: L } );
+	assert.equal( d.plan.type, 'tiebacks' );
+	assert.ok( Object.values( d.plan.sideTypes ).every( t => t === 'tiebacks' ) );
+	assert.ok( ! d.flags.some( f => f.id === 'needs-bracing-design' ) );
+	const corner = d.flags.find( f => f.id === 'tieback-inside-corner' );
+	assert.equal( corner.level, 'note' );
+	assert.match( corner.text, /^Tiebacks from E3 and E4 would cross in the ground behind the inside corner at point 4: \d+ left out; stagger their levels or splay them \(the engineer's call\)/ );
+	// E3 and E4 are 12 m long, as E1 and E6 nearly are: they get fewer than a straight edge would.
+	const per = n => d.plan.members.filter( m => m.type === 'tieback' && m.side === n && m.level === 0 ).length;
+	const straight = Math.round( 12 / 2.4 );
+	assert.ok( per( 3 ) < straight && per( 4 ) < straight, `${ per( 3 ) }, ${ per( 4 ) }` );
+	assert.equal( d.plan.anchors[ 3 ].rows[ 0 ].count, per( 3 ) );
+	// The tendons left near the corner come no closer than 1.5 m on plan.
+	const plan = m => [ [ m.a[ 0 ], m.a[ 2 ] ], [ m.b[ 0 ], m.b[ 2 ] ] ];
+	const near = d.plan.members.filter( m => m.type === 'tieback' && m.level === 0 && ( m.side === 3 || m.side === 4 ) );
+	for ( const p of near.filter( m => m.side === 3 ) ) for ( const q of near.filter( m => m.side === 4 ) ) assert.ok( segmentGap( plan( p ), plan( q ) ) >= 1.5 - 1e-9 );
+	// The pentagon (no edges facing): tiebacks.
+	const pentagon = Array.from( { length: 5 }, ( _, i ) => [ 16 * Math.cos( Math.PI / 2 + i * 2 * Math.PI / 5 ), 16 * Math.sin( Math.PI / 2 + i * 2 * Math.PI / 5 ) ].map( x => Math.round( x * 100 ) / 100 ) );
+	assert.equal( X.planExcavation( { depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'auto', points: pentagon } ).plan.type, 'tiebacks' );
+	// Edges facing 10 m apart: struts; 20 m apart: tiebacks, unless struts are asked for.
+	const box = ( w, extra = {} ) => X.planExcavation( { depth: 8, method: 'shore', support: 'sheet-piles', bracing: 'auto', points: [ [ 0, 0 ], [ 30, 0 ], [ 30, w ], [ 0, w ] ], ...extra } );
+	assert.equal( box( 10 ).plan.type, 'struts' );
+	assert.equal( box( 20 ).plan.type, 'tiebacks' );
+	assert.equal( box( 20, { bracing: 'struts' } ).plan.type, 'struts' );
+	// Struts round an inside corner are still the engineer's.
+	assert.equal( X.planExcavation( { depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'struts', points: L } ).plan.type, 'design' );
+
+} );
+
+// The least distance between two segments on plan.
+function segmentGap( [ a, b ], [ c, d ] ) {
+
+	const point = ( p, [ q, r ] ) => {
+
+		const [ dx, dy ] = [ r[ 0 ] - q[ 0 ], r[ 1 ] - q[ 1 ] ];
+		const t = Math.max( 0, Math.min( 1, ( ( p[ 0 ] - q[ 0 ] ) * dx + ( p[ 1 ] - q[ 1 ] ) * dy ) / ( dx * dx + dy * dy ) ) );
+		return Math.hypot( p[ 0 ] - q[ 0 ] - t * dx, p[ 1 ] - q[ 1 ] - t * dy );
+
+	};
+	const side = ( p, q, r ) => ( q[ 0 ] - p[ 0 ] ) * ( r[ 1 ] - p[ 1 ] ) - ( q[ 1 ] - p[ 1 ] ) * ( r[ 0 ] - p[ 0 ] );
+	if ( side( a, b, c ) * side( a, b, d ) < 0 && side( c, d, a ) * side( c, d, b ) < 0 ) return 0;
+	return Math.min( point( a, [ c, d ] ), point( b, [ c, d ] ), point( c, [ a, b ] ), point( d, [ a, b ] ) );
+
+}
+
+test( 'no room for tiebacks: struts across if narrow, else rakers; and the reach note', () => {
+
+	const at = ( width, extra ) => X.planExcavation( { width, length: 30, depth: 8.5, support: 'sheet-piles', bracing: 'auto', outline: 'floor', ...extra } );
+	// 10 m wide, tiebacks asked for, none on sides 2 and 4 (8.4 m apart between W610 walers): struts
+	// across them; sides 1 and 3 tied back.
+	const narrow = at( 10, { bracing: 'tiebacks', noTiebacks: '2, 4' } );
+	assert.deepEqual( narrow.plan.sideTypes, { 1: 'tiebacks', 2: 'struts', 3: 'tiebacks', 4: 'struts' } );
+	assert.deepEqual( narrow.plan.fallback, { 2: 'struts', 4: 'struts' } );
+	assert.ok( Math.abs( narrow.plan.struts.span - 8.4 ) < 1e-9 );
+	assert.ok( narrow.plan.members.some( m => m.type === 'tieback' && m.side === 1 ) );
+	// The owner's 20 m: too wide to strut, so rakers on 2 and 4.
+	const wide = at( 20, { noTiebacks: '2, 4' } );
+	assert.deepEqual( wide.plan.sideTypes, { 1: 'tiebacks', 2: 'rakers', 3: 'tiebacks', 4: 'rakers' } );
+	assert.deepEqual( wide.plan.fallback, { 2: 'rakers', 4: 'rakers' } );
+	assert.ok( ! wide.plan.members.some( m => m.type === 'strut' ) );
+	// None at all: rakers all round, as wide pits had before.
+	const none = at( 20, { noTiebacks: 'all' } );
+	assert.ok( Object.values( none.plan.sideTypes ).every( t => t === 'rakers' ) );
+	assert.equal( none.plan.members.filter( m => m.type === 'tieback' ).length, 0 );
+	// Kept as text like the levels, and left out of a save when empty.
+	assert.equal( X.normaliseExcavation( { noTiebacks: ' 4;2, 2, 9, x ' } ).noTiebacks, '2, 4' );
+	assert.equal( X.normaliseExcavation( { noTiebacks: ' ALL ' } ).noTiebacks, 'all' );
+	assert.equal( X.normaliseExcavation( {} ).noTiebacks, '' );
+	assert.equal( X.sidesText( '1, 5, 3', 4 ), '1, 3' );
+	assert.ok( ! ( 'noTiebacks' in X.saveExcavation( X.normaliseExcavation( { width: 20 } ) ) ) );
+	assert.equal( X.saveExcavation( X.normaliseExcavation( { noTiebacks: '4, 2' } ) ).noTiebacks, '2, 4' );
+	// The reach, in whole metres: one note for the sides whose tiebacks reach as far, not one each.
+	const owner = at( 20 );
+	const notes = owner.flags.filter( f => f.id.startsWith( 'tieback-reach' ) );
+	assert.equal( notes.length, 1 );
+	assert.equal( notes[ 0 ].id, 'tieback-reach-1' );
+	assert.equal( notes[ 0 ].level, 'note' );
+	assert.ok( notes[ 0 ].text.startsWith( `All four sides: tiebacks reach about ${ Math.round( owner.plan.anchors[ 1 ].behind ) } m behind the walls.` ), notes[ 0 ].text );
+	for ( const n of [ 1, 2, 3, 4 ] ) assert.equal( owner.plan.anchors[ n ].behind, owner.plan.anchors[ n ].reach );
+	assert.ok( Math.abs( owner.plan.anchors[ 1 ].behind - 12.8 ) < 0.1, `${ owner.plan.anchors[ 1 ].behind }` );
+	const wideNotes = wide.flags.filter( f => f.id.startsWith( 'tieback-reach' ) );
+	assert.deepEqual( wideNotes.map( f => f.id ), [ 'tieback-reach-1' ] );
+	assert.ok( wideNotes[ 0 ].text.startsWith( 'Sides 1 and 3: tiebacks reach' ), wideNotes[ 0 ].text );
+	// Reaching different distances (one side's tiebacks set lower by its levels? no: a shallower
+	// side can't be had in a rectangle), so a shaped pit's edges, grouped by the metre.
+	const ell = X.planExcavation( { points: [ [ - 15, - 10 ], [ 15, - 10 ], [ 15, 0 ], [ 0, 0 ], [ 0, 10 ], [ - 15, 10 ] ], depth: 8.5, support: 'sheet-piles', bracing: 'auto', outline: 'floor' } );
+	const ellNotes = ell.flags.filter( f => f.id.startsWith( 'tieback-reach' ) );
+	assert.ok( ellNotes.length >= 1 && ellNotes.length < Object.keys( ell.plan.anchors ).length, ellNotes.map( f => f.text ).join( '\n' ) );
+	const metres = new Set( Object.values( ell.plan.anchors ).filter( a => a.rows.length ).map( a => Math.round( a.behind ) ) );
+	assert.equal( ellNotes.length, metres.size );
+	// Tiebacks in soil C (the default) or bonded below the groundwater: their bond in competent
+	// ground, and every one tested; in hard soil above the water, no such note.
+	assert.match( owner.flags.find( f => f.id === 'tieback-ground' ).text, /^Tiebacks in soil C \(soft, sandy, filled or loose\)(, bonded below the groundwater)?: their bond zones have to be in competent ground.*proof-tested and creep-tested \(PTI\)/ );
+	assert.ok( ! at( 20, { soil: 'A', groundwater: 30 } ).flags.some( f => f.id === 'tieback-ground' ) );
+	assert.match( at( 20, { soil: 'A', groundwater: 3 } ).flags.find( f => f.id === 'tieback-ground' ).text, /^Tiebacks bonded below the groundwater:/ );
+	assert.ok( ! at( 10, { bracing: 'struts' } ).flags.some( f => f.id === 'tieback-ground' ) );
+
+} );
+
+test( 'the walers\' size is the plan\'s, and the section draws them so', () => {
+
+	// Tiebacks 2.4 m apart, the first shoring's waler: W360s. Struts 6 m apart: W610s.
+	assert.deepEqual( X.planExcavation( { width: 20, length: 30, depth: 8.5, support: 'sheet-piles', bracing: 'auto', outline: 'floor' } ).plan.waler, { size: 'W360', depth: 0.36 } );
+	assert.deepEqual( X.planExcavation( { width: 12, length: 12, depth: 5, slope: 1, support: 'sheet-piles' } ).plan.waler, { size: 'W360', depth: 0.36 } );
+	const strutted = X.planExcavation( { width: 10, length: 30, depth: 8, support: 'sheet-piles', bracing: 'auto', outline: 'floor' } );
+	assert.deepEqual( strutted.plan.waler, { size: 'W610', depth: 0.61 } );
+	// Across the pit: the walers cut on sides 2 and 4, 0.61 m deep from the sheets' face (0.19 in
+	// from the outline at u = ±5).
+	const drawing = sectionDrawing( strutted, { along: false, at: 0 } );
+	const walers = drawing.fills.filter( f => f.member === 'waler' );
+	assert.equal( walers.length, 2 * strutted.plan.levels.length );
+	for ( const w of walers ) {
+
+		const xs = w.points.map( p => Math.abs( p[ 0 ] ) );
+		assert.ok( Math.abs( Math.max( ...xs ) - ( 5 - 0.19 ) ) < 1e-9 && Math.abs( Math.min( ...xs ) - ( 5 - 0.19 - 0.61 ) ) < 1e-9, JSON.stringify( w.points ) );
+
+	}
+
+	assert.match( Object.fromEntries( quantityRows( strutted ) ).Walers, / m \(W610\)$/ );
 
 } );
 
@@ -655,10 +838,11 @@ test( 'mixed walls: struts need a wall opposite, else rakers; walers stop at the
 	// Walls on sides 2 and 4, slopes on 1 and 3: struts across between the walls.
 	const pair = X.planExcavation( { width: 12, length: 20, depth: 7, outline: 'floor', method: 'sides', side1: 'slope', side2: 'sheet-piles', side3: 'slope', side4: 'soldier-piles', slope: 1, bracing: 'struts' } );
 	assert.deepEqual( pair.plan.struts.across, [ 2, 4 ] );
-	assert.ok( Math.abs( pair.plan.struts.span - ( 12 - ( 0.19 + 0.36 ) - ( 0.15 + 0.36 ) ) ) < 1e-9 );
+	// Between W610 walers (struts 6 m apart).
+	assert.ok( Math.abs( pair.plan.struts.span - ( 12 - ( 0.19 + 0.61 ) - ( 0.15 + 0.61 ) ) ) < 1e-9 );
 	assert.equal( pair.plan.members.filter( m => m.type === 'corner' ).length, 0 );
-	// No corner braces, so the struts start 1.5 m from the floor's ends: 5 along its 20 m.
-	assert.equal( pair.plan.struts.positions.length, 5 );
+	// No corner braces, so the struts start 1.5 m from the floor's ends: 4 along its 20 m.
+	assert.equal( pair.plan.struts.positions.length, 4 );
 	assert.ok( Math.abs( pair.plan.struts.positions[ 0 ] - ( - 10 + 1.5 ) ) < 1e-9 );
 	// The wall runs on into the slopes' wings; the waler at z only as far as the slope is below z.
 	const side2 = pair.geom.sides[ 1 ];
@@ -1400,7 +1584,8 @@ test( 'a convex pentagon of soldier piles: rakers, corner braces and walers mitr
 
 	// 32 m across, 6 m deep.
 	const pentagon = Array.from( { length: 5 }, ( _, i ) => [ 16 * Math.cos( Math.PI / 2 + i * 2 * Math.PI / 5 ), 16 * Math.sin( Math.PI / 2 + i * 2 * Math.PI / 5 ) ].map( x => Math.round( x * 100 ) / 100 ) );
-	const design = X.planExcavation( { depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'auto', points: pentagon } );
+	// Rakers asked for (suggested, it's tied back).
+	const design = X.planExcavation( { depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'rakers', points: pentagon } );
 	const { plan, quantities } = design;
 	// No two edges face each other: rakers on all five.
 	assert.equal( plan.type, 'rakers' );
@@ -1433,7 +1618,7 @@ test( 'a convex pentagon of soldier piles: rakers, corner braces and walers mitr
 	assert.ok( ! design.flags.some( f => f.id === 'raker-clash' || f.id === 'raker-room' ) );
 	// Half the size, there's no room for rakers off any wall beside another's: said plainly, and none
 	// drawn as if they held it.
-	const small = X.planExcavation( { depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'auto', points: pentagon.map( p => p.map( x => x / 2 ) ) } );
+	const small = X.planExcavation( { depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'rakers', points: pentagon.map( p => p.map( x => x / 2 ) ) } );
 	assert.match( small.flags.find( f => f.id === 'raker-room' ).text, /No room on the floor for rakers off E1, E2, E3, E4 and E5/ );
 	// And the plan says so: no rakers drawn, so it isn't called rakers, but an engineer's bracing design
 	// (the walers and corner braces drawn stay in).
@@ -1441,7 +1626,7 @@ test( 'a convex pentagon of soldier piles: rakers, corner braces and walers mitr
 	assert.deepEqual( Object.values( small.plan.sideTypes ), Array( 5 ).fill( 'design' ) );
 	assert.equal( small.quantities.rakers.count, 0 );
 	assert.ok( small.quantities.corners > 0 );
-	const read = planShoring( { type: 'excavation', width: 10, length: 10, depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'auto', points: pentagon.map( p => p.map( x => x / 2 ) ) } );
+	const read = planShoring( { type: 'excavation', width: 10, length: 10, depth: 6, method: 'shore', support: 'soldier-piles', bracing: 'rakers', points: pentagon.map( p => p.map( x => x / 2 ) ) } );
 	assert.match( read.levels, /^To an engineer's bracing design \(no room on the floor for rakers\)/ );
 	assert.doesNotMatch( read.levels, /Rakers to kicker blocks/ );
 	assert.match( read.summary, /no room for rakers, so the bracing is to an engineer's design/ );
@@ -1454,7 +1639,9 @@ test( 'a shaped pit\'s end wall is held by its corner braces when both its corne
 	// corners 1 and 2 (E1's ends) are square and braced. Corner 3 (169°) isn't, but it's E2's far end,
 	// not E1's: E1 is held as a rectangle's end wall is, with no rakers.
 	const points = [ [ - 5, - 7 ], [ 5, - 7 ], [ 5, 5 ], [ 4.2, 9 ], [ - 5, 9 ] ];
-	const design = X.planExcavation( { depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'auto', points } );
+	// Struts asked for (suggested, E3 and E4 are tied back), at the two levels and 4.5 m spacing on
+	// W360 walers this pit had before (one level on W610s leaves room for rakers off E3 and E4).
+	const design = X.planExcavation( { depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'struts', spacing: 4.5, levels: '1.5, 3.75', points } );
 	const { plan } = design;
 	assert.equal( plan.type, 'struts' );
 	assert.deepEqual( plan.struts.pairs.flat().sort(), [ 2, 5 ] );
@@ -1464,7 +1651,7 @@ test( 'a shaped pit\'s end wall is held by its corner braces when both its corne
 	// E3 and E4, with no wall opposite and no room for rakers: said to be to an engineer's design,
 	// not rakers.
 	for ( const n of [ 3, 4 ] ) assert.equal( plan.sideTypes[ n ], 'design' );
-	const read = planShoring( { type: 'excavation', width: 10, length: 10, depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'auto', points } );
+	const read = planShoring( { type: 'excavation', width: 10, length: 10, depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'struts', spacing: 4.5, levels: '1.5, 3.75', points } );
 	assert.match( read.summary, /no room for rakers off E3 and E4/ );
 	assert.match( read.levels, /^Walers and struts.*E3 and E4 to an engineer's bracing design/ );
 
@@ -1472,7 +1659,8 @@ test( 'a shaped pit\'s end wall is held by its corner braces when both its corne
 
 test( 'an L of sheet piles: braced, it needs an engineer; a cantilever, it doesn\'t', () => {
 
-	const deep = X.planExcavation( { width: 10, length: 10, depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'auto', points: L } );
+	// Rakers asked for (suggested, it's tied back: see the test above).
+	const deep = X.planExcavation( { width: 10, length: 10, depth: 6, method: 'shore', support: 'sheet-piles', bracing: 'rakers', points: L } );
 	assert.equal( deep.plan.type, 'design' );
 	assert.equal( deep.plan.members.length, 0 );
 	const flag = deep.flags.find( f => f.id === 'needs-bracing-design' );
