@@ -8,9 +8,9 @@ import { formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCo
 
 test( 'a note: one point, blue, its words, no dimension bits saved', () => {
 
-	const note = normalizeMarkup( { type: 'note', points: [ [ 1.234, 2.345, 0.5 ] ], text: 'Hard hats' } );
-	assert.deepEqual( note, { type: 'note', points: [ [ 1.23, 2.35, 0.5 ] ], colour: 'blue', text: 'Hard hats', offset: 0, vertical: false } );
-	assert.deepEqual( saveMarkup( note ), { type: 'note', points: [ [ 1.23, 2.35, 0.5 ] ], colour: 'blue', text: 'Hard hats' } );
+	const note = normalizeMarkup( { type: 'note', points: [ [ 1.2344, 2.3456, 0.5 ] ], text: 'Hard hats' } );
+	assert.deepEqual( note, { type: 'note', points: [ [ 1.234, 2.346, 0.5 ] ], colour: 'blue', text: 'Hard hats', offset: 0, vertical: false } );
+	assert.deepEqual( saveMarkup( note ), { type: 'note', points: [ [ 1.234, 2.346, 0.5 ] ], colour: 'blue', text: 'Hard hats' } );
 	assert.equal( measure( note ), null );
 	assert.equal( markupName( note ), 'Note' );
 	assert.equal( pointCount( 'note' ), 1 );

@@ -36,6 +36,7 @@ import { createLegend } from './legend.js';
 import { createLayers } from './layers.js';
 import { setUpZoom } from './zoom.js';
 import { setUpPlanView } from './plan-view.js';
+import { setUpSnapView } from './snap-view.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 
 // Features that plug into the app (see `features` in start()); each is a function taking the context.
@@ -287,6 +288,11 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// Build Pro's company logo on the equipment (logo.js), from the editor's own API (api/ beside it).
 		if ( BUILD_APP ) setUpLogo( { models, layers, apiBase: 'api/' } );
 
+		// Object snaps (F3) for the drawing tools, and grid snap in plan view (F9).
+		const snaps = setUpSnapView( { camera, canvas: renderer.domElement, models, getGround, getPlanView: () => planView, getSidebar: () => sidebar, toast } );
+		updates.push( () => snaps.update() );
+		if ( window.twin ) window.twin.snaps = snaps;
+
 		// Features plug in here. Each gets this context and sets itself up: kinds (kinds.js),
 		// sidebar tools (sidebar.addTool), saved state (layout.registerExtra), per-frame work
 		// (onUpdate), rows in the Show panel and what Before takes away (layers.addLayer,
@@ -294,7 +300,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// restored, so their kinds and extras are known by then.
 		const features = {
 			scene, camera, renderer, canvas: renderer.domElement, tiles, ground, models, layout, sidebar, panel,
-			controls, driver, flattening, layers, library, getGround, getPlayer, feetPosition,
+			controls, driver, flattening, layers, library, getGround, getPlayer, feetPosition, snaps,
+			getPlanView: () => planView,
 			isDriving: () => driver.active,
 			// Make an object walkable and drivable, and somewhere models snap to.
 			addGround: object => grounds.push( object ),

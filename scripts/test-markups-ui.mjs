@@ -62,6 +62,9 @@ before( async () => {
 		return url.startsWith( base ) || url.startsWith( 'data:' ) || url.startsWith( 'blob:' ) ? route.continue() : route.abort();
 
 	} );
+	// Object snaps off (snap-view.js), so every click lands where these tests mean it to: snapping is
+	// test-snaps-ui's.
+	await context.addInitScript( () => localStorage.setItem( 'twin.snaps', 'off' ) );
 	page = await context.newPage();
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
 	await page.goto( `${ base }/?prompt` );

@@ -135,6 +135,15 @@ test( 'heights: a snap on something up keeps its height; on the ground it has no
 
 } );
 
+test( 'what the editor knows a shape by comes back with its snap', () => {
+
+	const item = { id: 'container' };
+	const snaps = candidatesFor( { footprints: [ { name: 'Container', corners: [ [ 0, 0 ], [ 6, 0 ], [ 6, 2.4 ], [ 0, 2.4 ] ], ref: item } ] } );
+	assert.equal( nearestSnap( snaps, [ 0.1, 0.1 ], 0.5 ).ref, item );
+	assert.equal( nearestSnap( snaps, [ 3, 1.3 ], 0.5, { grid: 1 } ).ref, null, 'a grid snap is on nothing' );
+
+} );
+
 test( 'every kind has a name for the tooltip', () => {
 
 	for ( const kind of SNAP_KINDS ) assert.equal( typeof SNAP_NAMES[ kind ], 'string' );

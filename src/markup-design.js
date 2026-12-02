@@ -5,7 +5,8 @@
 //
 // A markup's params:
 //   type: 'dimension' | 'arrow' | 'note'
-//   points: [ [ east, north, up ], ... ] metres from its origin, in its own frame
+//   points: [ [ east, north, up ], ... ] metres from its origin, in its own frame, to the
+//           millimetre (a point snapped to a corner is the corner: snaps.js)
 //   text: the arrow's or note's words
 //   colour: 'red' | 'amber' | 'blue' | 'green' | 'white'
 //   offset: a dimension's line, metres to the left of A -> B (negative: right)
@@ -44,7 +45,7 @@ export function normalizeMarkup( p ) {
 	const points = ( Array.isArray( p.points ) ? p.points : [] )
 		.filter( pt => Array.isArray( pt ) && finite( pt[ 0 ] ) && finite( pt[ 1 ] ) )
 		.slice( 0, count )
-		.map( pt => [ round( pt[ 0 ] ), round( pt[ 1 ] ), round( finite( pt[ 2 ] ) ? pt[ 2 ] : 0 ) ] );
+		.map( pt => [ round( pt[ 0 ], 3 ), round( pt[ 1 ], 3 ), round( finite( pt[ 2 ] ) ? pt[ 2 ] : 0, 3 ) ] );
 	while ( points.length < count ) points.push( points.length ? [ points[ 0 ][ 0 ] + 5, points[ 0 ][ 1 ], points[ 0 ][ 2 ] ] : [ 0, 0, 0 ] );
 	const out = {
 		type,

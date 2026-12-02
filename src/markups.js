@@ -4,7 +4,7 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { registerKind } from './kinds.js';
-import { localToEnu } from './geo.js';
+import { enuToLocal, localToEnu } from './geo.js';
 import { passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 import { COLOURS, DEFAULT_COLOUR, MARKUP, MAX_OFFSET, MAX_TEXT, formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo } from './markup-design.js';
@@ -26,8 +26,10 @@ export { COLOURS, MARKUP, MAX_TEXT, formatLength, markupName, measure, normalize
 // - Note: click a spot and type: a callout pinned there, red (hazard), amber (caution), blue
 //   (info), green or white.
 //
-// Points snap to whatever is under the pointer: the ground, or a placed item's surface. A point put
-// on an item is pinned to it (the item is given an id: models.js), and follows it when it's moved
+// Points land on whatever is under the pointer: the ground, or a placed item's surface; near a
+// corner, the middle of a side, a crossing or a centre they snap to it, as AutoCAD's object snaps
+// do (snap-view.js: F3 turns them off, Ctrl while clicking ignores them). A point put on an item
+// (or snapped to one) is pinned to it (the item is given an id: models.js), and follows it when it's moved
 // or turned; the markup's other points stay where they are. Moving a markup's own point (or the
 // markup) away from the item lets go of it.
 //
@@ -229,7 +231,7 @@ function buildMarkup( params ) {
 
 // --- setting up ----------------------------------------------------------------------------
 
-export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGround, onUpdate, toast } ) {
+export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGround, onUpdate, toast, snaps = null } ) {
 
 	const history = sidebar.history;
 	const raycaster = new Raycaster();
@@ -336,6 +338,22 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 	}
 
+	// The point a press or a move picks: snapped (snap-view.js) to a corner, a middle, a crossing...
+	// near the pointer, pinned to the item it's on, or else what's under the pointer. from: the last
+	// point picked, for a perpendicular to a side from it.
+	function pickPoint( e, from = null ) {
+
+		const point = pointAt( e.clientX, e.clientY );
+		const snapped = snaps?.snap( e, { from, at: point } );
+		if ( ! snapped ) return point;
+		const entry = snapped.entry;
+		const world = enuToLocal( snapped.east, snapped.north, snapped.up );
+		// Pinned only to what's saved with the layout (not models from config.js), and not to a markup.
+		const attach = entry && entry.kind !== MARKUP && ! entry.inConfig && ! entry.driving ? { entry, at: entry.pivot.worldToLocal( world ).toArray().map( v => round( v, 3 ) ) } : null;
+		return { east: snapped.east, north: snapped.north, up: snapped.up, attach };
+
+	}
+
 	// Where markup points are on the site: [ { east, north, up } ].
 	function sitePoints( entry ) {
 
@@ -355,7 +373,8 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		const north = round( ( Math.min( ...points.map( p => p.north ) ) + Math.max( ...points.map( p => p.north ) ) ) / 2 );
 		const up = round( points[ 0 ].up );
 		Object.assign( entry.state, { east, north, up, heading: 0, snap: false } );
-		models.setParams( entry, { ...params, points: points.map( p => [ round( p.east - east ), round( p.north - north ), round( p.up - up ) ] ) } );
+		// To the millimetre, so a point snapped to a corner is on the corner.
+		models.setParams( entry, { ...params, points: points.map( p => [ round( p.east - east, 3 ), round( p.north - north, 3 ), round( p.up - up, 3 ) ] ) } );
 
 	}
 
@@ -379,6 +398,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 			icon: ICONS[ key ],
 			mode: 'custom',
 			markup: key,
+			snaps: true,
 			onStart: () => start( key ),
 			onPress: e => press( e ),
 			onMove: e => move( e ),
@@ -404,7 +424,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 			[ [ 'Esc' ], 'Cancel' ],
 			...mouse ? [ [ [ '~Right-drag' ], 'Look around' ] ] : [],
 			[ [ 'W', 'A', 'S', 'D' ], 'Move' ],
-		], note: 'Points snap to the ground or an item, and follow the item when it moves.' };
+		], note: 'Points snap to corners and middles (F3), and follow an item that moves.' };
 
 	}
 
@@ -417,6 +437,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 	function cancel() {
 
+		snaps?.clear();
 		document.body.classList.remove( 'markup-drawing' );
 		const was = draft;
 		draft = null;
@@ -465,6 +486,14 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 	}
 
+	// The point a perpendicular snap is from: the last one picked, while the next is a point of the
+	// markup (not a dimension's line).
+	function fromPoint( d ) {
+
+		return d.points.length === 1 ? d.points[ 0 ] : null;
+
+	}
+
 	// The second point of a dimension at the pointer: squared to the first with Shift.
 	function nextPoint( d, cursor, shift ) {
 
@@ -475,9 +504,10 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 	function move( e ) {
 
 		const d = draft;
-		if ( ! d || ! d.entry ) return;
-		const point = pointAt( e.clientX, e.clientY );
-		if ( ! point ) return;
+		if ( ! d ) return;
+		// Before the first click too, so the marker shows where it will land.
+		const point = pickPoint( e, fromPoint( d ) );
+		if ( ! point || ! d.entry ) return;
 		d.cursor = point;
 		follow( d, e );
 
@@ -489,7 +519,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		e.preventDefault();
 		const d = draft;
 		if ( ! d || d.pending && ! d.entry ) return;
-		const point = pointAt( e.clientX, e.clientY );
+		const point = pickPoint( e, fromPoint( d ) );
 		if ( ! point ) return;
 		if ( d.points.length === 0 ) {
 
@@ -774,7 +804,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		const rad = heading * Math.PI / 180;
 		const de = p.east - east;
 		const dn = p.north - north;
-		return [ round( de * Math.cos( rad ) - dn * Math.sin( rad ) ), round( de * Math.sin( rad ) + dn * Math.cos( rad ) ), round( p.up - up ) ];
+		return [ round( de * Math.cos( rad ) - dn * Math.sin( rad ), 3 ), round( de * Math.sin( rad ) + dn * Math.cos( rad ), 3 ), round( p.up - up, 3 ) ];
 
 	}
 
