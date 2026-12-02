@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import * as S from '../src/concrete-sizes.js';
 import * as P from '../src/form-pressure.js';
 import * as D from '../src/concrete-design.js';
+import * as F from '../src/formwork-design.js';
 import { polygonArea } from '../src/polygon.js';
 
 const near = ( a, b, tolerance ) => Math.abs( a - b ) <= tolerance;
@@ -240,5 +241,164 @@ test( 'flags: f\'c under the exposure\'s least', () => {
 	assert.ok( D.pourFlags( D.WALL, { ...w, thickness: 0.12 }, null, null ).some( f => f.id === 'wall-thin' ) );
 	assert.ok( D.pourFlags( D.FOOTING, strip( [ [ 0, 0 ], [ 0, 5 ] ] ), null, { bottom: 8, top: 8.3, ground: 10 } ).some( f => f.id === 'under-ground' ) );
 	assert.ok( D.pourFlags( D.WALL, wall( [ [ 0, 0 ], [ 10, 0 ], [ 0, 1 ] ] ), null, null ).some( f => f.id === 'sharp-bend' ) );
+
+} );
+
+// --- forms -----------------------------------------------------------------------------------------
+
+const IN = S.INCH;
+const formsOf = params => F.wallForms( params, D.pourShape( D.WALL, params ) );
+const count = ( plan, type ) => plan.members.filter( m => m.type === type ).length;
+
+test( 'job-built wall: spacing from the pressure', () => {
+
+	// 2.4 m at 1.5 m/h, 10 °C: 49.56 kPa. Plyform spans 0.256 m (bending) → studs 10 in; a 2x4 stud
+	// carrying 49.56 × 0.254 spans 0.525 (shear) → walers 18 in; a double 2x4 waler carrying
+	// 49.56 × 0.457 spans 0.564, a snap tie's 10 kN reaches 0.441 → ties 16 in, 9.21 kN each.
+	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 10, 0 ] ] } );
+	const plan = formsOf( w );
+	assert.ok( near( plan.pressure.design, 49.56, 0.005 ) );
+	assert.deepEqual( [ plan.spacing.studs, plan.spacing.walers, plan.spacing.ties ].map( m => Math.round( m / IN ) ), [ 10, 18, 16 ] );
+	assert.ok( near( plan.quantities.ties.load, 9.21, 0.005 ) );
+	// A 10 m wall: 41 studs a face, 6 waler rows, 25 ties a row, 48.96 / 2.973 → 17 sheets.
+	assert.equal( plan.quantities.studs.count, 82 );
+	assert.equal( plan.quantities.walers.rows, 6 );
+	assert.equal( plan.quantities.ties.count, 150 );
+	assert.equal( plan.quantities.plySheets, 17 );
+	assert.ok( near( plan.quantities.walers.metres, 120, 1e-6 ) );
+	assert.equal( plan.summary, 'Plyform on 2x4 studs at 10 in, double 2x4 walers at 18 in, standard snap ties at 16 in (9.2 kN each): 82 studs, 120 m of double waler (240 m of 2x4), 150 ties, 17 sheets, 6 pipe braces at 2.1 m' );
+	// 30 kPa (0.5 m/h): studs 12 in, walers 24 in, and the tie limits the ties: 30 × 0.61 × 0.61 =
+	// 11.2 kN is over 10.0, so 16 in.
+	const slow = formsOf( { ...w, rate: 0.5 } );
+	assert.deepEqual( [ slow.spacing.studs, slow.spacing.walers, slow.spacing.ties ].map( m => Math.round( m / IN ) ), [ 12, 24, 16 ] );
+	// 2x6 studs, double 2x6 walers and coil ties at 49.56: 10, 30 and 24 in, 23.02 kN a tie.
+	const heavy = formsOf( { ...w, stud: '2x6', waler: '2x6', tie: 'coil' } );
+	assert.deepEqual( [ heavy.spacing.studs, heavy.spacing.walers, heavy.spacing.ties ].map( m => Math.round( m / IN ) ), [ 10, 30, 24 ] );
+	assert.ok( near( heavy.quantities.ties.load, 23.02, 0.005 ) );
+	// 63.67 kPa (3.6 m at 2 m/h): 8, 18 and 12 in, 8.87 kN.
+	const tall = formsOf( { ...w, height: 3.6, rate: 2 } );
+	assert.deepEqual( [ tall.spacing.studs, tall.spacing.walers, tall.spacing.ties ].map( m => Math.round( m / IN ) ), [ 8, 18, 12 ] );
+	assert.ok( near( tall.quantities.ties.load, 8.87, 0.005 ) );
+	assert.ok( tall.flags.some( f => f.id === 'engineer' ) && ! plan.flags.some( f => f.id === 'engineer' ) );
+	// Faster and colder pours tighten it; a retarder too.
+	const counted = params => formsOf( params ).quantities.studs.count + formsOf( params ).quantities.ties.count;
+	assert.ok( counted( { ...w, rate: 2 } ) > counted( w ) && counted( { ...w, temp: 2 } ) >= counted( w ) && counted( { ...w, cement: 'gu-retarded' } ) > counted( w ) );
+	// Nothing works: a stop, laid out at the closest step.
+	const none = F.jobBuiltSpacing( 400 );
+	assert.ok( none.fails.length > 0 );
+	assert.ok( formsOf( { ...w, height: 12, placement: 'full-head', tie: 'snap' } ).flags.some( f => f.id === 'no-spacing' && f.level === 'stop' ) );
+
+} );
+
+test( 'panels: rated, and the fastest pour they take', () => {
+
+	// Hand-set, 3.6 m at 2 m/h, 10 °C: 63.67 > 50 kPa, the fastest 1.5 m/h (1.5 gives 49.56, 1.55
+	// gives 50.97: the first formula, 3.6 m being under 4.2).
+	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 10, 0 ] ], height: 3.6, rate: 2, forms: 'hand-set' } );
+	const plan = formsOf( w );
+	const stop = plan.flags.find( f => f.id === 'panel-rating' );
+	assert.ok( stop && stop.level === 'stop', JSON.stringify( plan.flags ) );
+	assert.equal( plan.pressure.maxRate, 1.5 );
+	assert.match( stop.text, /^63\.7 kPa at 2\.0 m\/h is over the panels' 50 kPa: pour no faster than 1\.5 m\/h, or use gang forms\.$/ );
+	// Stacked 2.44 + 1.22; 16 full panels and two fillers a face (10 / 0.6096 = 16.4).
+	assert.deepEqual( plan.quantities.panels.stack.map( h => h.toFixed( 2 ) ), [ '2.44', '1.22' ] );
+	assert.equal( plan.quantities.panels.count, 2 * 16 * 2 );
+	assert.equal( plan.quantities.fillers.count, 2 * 2 * 2 );
+	const gang = formsOf( { ...w, forms: 'gang' } );
+	assert.ok( ! gang.flags.some( f => f.id === 'panel-rating' ) );
+	assert.equal( gang.pressure.rating, 80 );
+
+} );
+
+test( 'braces and kickers', () => {
+
+	// 10 m × 2.4 m: 1.46 kN/m at the top is 2.19 kN/m at the heads 1.6 m up (the wind's 1.73 kN/m at
+	// 1.2 m is 1.30 there); 5 kN across a brace / 2.19 = 2.28 → 2.1 m; ceil( 9.4 / 2.1 ) + 1 = 6.
+	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 10, 0 ] ] } );
+	const plan = formsOf( w );
+	assert.ok( near( F.braceSpacing( 2.4 ).load, 2.19, 0.005 ) );
+	assert.equal( plan.spacing.braces, 2.1 );
+	assert.equal( count( plan, 'brace' ), 6 );
+	// One side: the right of the path, south of a wall running east.
+	assert.ok( plan.members.filter( m => m.type === 'brace' ).every( m => m.foot[ 1 ] < - 0.5 && near( m.head[ 2 ], 1.6, 1e-9 ) && m.foot[ 2 ] === 0 ) );
+	assert.ok( formsOf( { ...w, braces: 'left' } ).members.filter( m => m.type === 'brace' ).every( m => m.foot[ 1 ] > 0.5 ) );
+	assert.equal( count( plan, 'kicker' ), 2 );
+	// A 1.2 m wall: no braces, kickers and stakes.
+	const low = formsOf( { ...w, height: 1.2 } );
+	assert.equal( count( low, 'brace' ), 0 );
+	assert.equal( count( low, 'kicker' ), 2 );
+	assert.ok( count( low, 'stake' ) >= 2 * 9 );
+
+} );
+
+test( 'footing forms', () => {
+
+	const plan = ( depth, more = {} ) => {
+
+		const f = D.normaliseFooting( { points: [ [ 0, 0 ], [ 0, 20 ] ], depth, ...more } );
+		return F.footingForms( f, D.pourShape( D.FOOTING, f ) );
+
+	};
+	// 0.28 deep: 2x12 boards both sides (40 m of side), 2 × ( ceil( 20 / 1.2 ) + 1 ) = 36 stakes, 18
+	// spreaders.
+	const s = plan( 0.28 );
+	assert.deepEqual( s.quantities.boards.sizes, [ '2x12' ] );
+	assert.ok( near( s.quantities.boards.sides, 40, 1e-6 ) );
+	assert.equal( s.quantities.stakes.count, 36 );
+	assert.equal( s.quantities.spreaders.count, 18 );
+	assert.equal( s.quantities.kickers.count, 0 );
+	assert.deepEqual( plan( 0.25 ).quantities.boards.sizes, [ '2x12' ] );
+	assert.deepEqual( plan( 0.2 ).quantities.boards.sizes, [ '2x10' ] );
+	assert.deepEqual( plan( 0.18 ).quantities.boards.sizes, [ '2x8' ] );
+	// 0.3: two boards a side, a 2x12 under a 2x4; deeper than 0.3, a kicker at each stake.
+	assert.deepEqual( plan( 0.3 ).quantities.boards.sizes, [ '2x12', '2x4' ] );
+	assert.equal( plan( 0.35 ).quantities.kickers.count, 36 );
+	// Too deep for boards: ply, warned.
+	const deep = plan( 0.7 );
+	assert.equal( deep.system, 'job-built' );
+	assert.ok( deep.flags.some( f => f.id === 'boards-deep' && f.level === 'warn' ) );
+	assert.equal( count( deep, 'brace' ), 0 );
+	// Cast against the earth: nothing.
+	const earth = plan( 0.3, { forms: 'earth' } );
+	assert.equal( earth.members.length, 0 );
+	assert.equal( earth.contact, 0 );
+	// A pad: boards round its four sides.
+	const pad = D.normaliseFooting( { shape: 'pad', width: 1.5, length: 1.5, depth: 0.4 } );
+	const padPlan = F.footingForms( pad, D.pourShape( D.FOOTING, pad ) );
+	assert.equal( padPlan.members.filter( m => m.type === 'board' ).length, 4 * 2 );
+	assert.equal( padPlan.quantities.stakes.count, 4 * 3 );
+
+} );
+
+test( 'members are what the quantities count', () => {
+
+	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 6 ] ] } );
+	const cases = [
+		formsOf( w ),
+		formsOf( { ...w, points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ], [ 0, 10 ], [ 0, 0 ] ] } ),
+		formsOf( { ...w, height: 1, braces: 'left' } ),
+		formsOf( { ...w, forms: 'hand-set' } ),
+		formsOf( { ...w, forms: 'gang', height: 3.6 } ),
+	];
+	for ( const plan of cases ) {
+
+		const q = plan.quantities;
+		assert.equal( count( plan, 'tie' ), q.ties.count, plan.summary );
+		assert.equal( count( plan, 'brace' ), q.braces.count, plan.summary );
+		if ( plan.system === 'job-built' ) {
+
+			assert.equal( count( plan, 'stud' ), q.studs.count );
+			assert.equal( count( plan, 'stake' ), q.stakes.count );
+			const walers = plan.members.filter( m => m.type === 'waler' ).reduce( ( sum, m ) => sum + Math.hypot( m.b[ 0 ] - m.a[ 0 ], m.b[ 1 ] - m.a[ 1 ] ), 0 );
+			assert.ok( near( walers, q.walers.metres, 1e-6 ) );
+
+		} else assert.equal( plan.members.filter( m => m.type === 'panel' && ! m.filler ).length, q.panels.count );
+
+	}
+
+	const f = D.normaliseFooting( { points: [ [ 0, 0 ], [ 12, 0 ], [ 12, 6 ] ], depth: 0.4 } );
+	const fp = F.footingForms( f, D.pourShape( D.FOOTING, f ) );
+	for ( const type of [ 'stake', 'spreader', 'kicker' ] ) assert.equal( count( fp, type ), fp.quantities[ `${ type }s` ].count, type );
+	assert.equal( count( fp, 'board' ), fp.quantities.boards.count );
 
 } );
