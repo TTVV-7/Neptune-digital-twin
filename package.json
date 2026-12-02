@@ -55,6 +55,7 @@
     "test:snaps-ui": "node --test scripts/test-snaps-ui.mjs",
     "test:measure": "node --test scripts/test-measure.mjs",
     "test:cad-layers": "node --test scripts/test-cad-layers.mjs",
+    "test:print-sheet": "node --test scripts/test-print-sheet.mjs",
     "test:measure-ui": "node --test scripts/test-measure-ui.mjs",
     "test:site-section": "node --test scripts/test-site-section.mjs",
     "test:site-section-ui": "node --test scripts/test-site-section-ui.mjs",
@@ -111,6 +112,7 @@
     "@neondatabase/serverless": "^1.2.0",
     "lil-gui": "^0.21.0",
     "meshoptimizer": "^1.3.0",
+    "pdf-lib": "^1.17.1",
     "polygon-clipping": "^0.15.7",
     "three": "^0.186.1",
     "three-mesh-bvh": "0.9.16"
@@ -120,7 +122,6 @@
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
-    "pdf-lib": "^1.17.1",
     "sharp": "^0.35.5",
     "vite": "^8.3.5",
     "wrangler": "^4.156.0"
