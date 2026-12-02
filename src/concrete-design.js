@@ -61,6 +61,11 @@ export const LEVEL_BY = { 'on the ground under it': 'ground', 'at a level': 'lev
 export const WALL_LEVEL_BY = { 'on the ground under it': 'ground', 'at a level': 'level', 'on the footing it\'s drawn over': 'footing' };
 export const BRACE_SIDES = { 'right of the path (first to last)': 'right', 'left of the path': 'left', 'none (held another way)': 'none' };
 export const CODES = { 'CSA (metric bars, A23.1 / A23.3)': 'csa', 'ACI 318 (# bars)': 'aci' };
+// A pour's status: new (to be poured: the default, formed, barred and ordered), existing (in place:
+// drawn for reference, hatched grey) or demo (to be demolished: drawn red). Existing and demo pours
+// have no forms, bars, order or form pressure.
+export const STATUSES = { 'new: to be poured': 'new', 'existing: in place': 'existing', 'demo: to be demolished': 'demo' };
+export const isExisting = params => params?.status === 'existing' || params?.status === 'demo';
 export const STAGES = { 'bars only (no forms)': 'bars', 'formed, bars in': 'formed', 'poured, forms on': 'poured', 'stripped': 'stripped' };
 export const SLAB_LEVEL_BY = { 'its soffit a height over the ground': 'height', 'its soffit at a level': 'level' };
 export const SLAB_SUPPORTS = { 'steel post shores (20 kN)': 'post-shores', 'aluminium post shores (45 kN)': 'alu-shores', 'frame towers (22 kN a leg)': 'frames', 'on grade (edge forms only)': 'on-grade' };
@@ -85,7 +90,7 @@ const FC_VALUES = Object.values( FC );
 // its tool saves only its points (or its shape), its label and what's been changed.
 export function defaultsFor( kind, params = {} ) {
 
-	const shared = { label: '', fc: 25, exposure: 'N', code: 'csa', cover: 0, aggregate: 20, waste: null, stage: 'formed' };
+	const shared = { label: '', fc: 25, exposure: 'N', code: 'csa', cover: 0, aggregate: 20, waste: null, stage: 'formed', status: 'new' };
 	const pour = { rate: 1.5, temp: 10, density: DENSITY, cement: 'gu', placement: 'top' };
 	// The bars' sizes are the code's: 15M, or #5 by ACI 318 (rebar-sizes.js softConvert).
 	const bar = size => softConvert( size, params.code === 'aci' ? 'aci' : 'csa' );
@@ -163,6 +168,7 @@ function sharedKeys( p, d ) {
 		aggregate: Math.round( clamp( p.aggregate, 10, 40, d.aggregate ) ),
 		waste: p.waste === null || p.waste === undefined || p.waste === '' ? null : round( clamp( p.waste, 0, 25, 5 ), 1 ),
 		stage: Object.values( STAGES ).includes( p.stage ) ? p.stage : d.stage,
+		status: Object.values( STATUSES ).includes( p.status ) ? p.status : 'new',
 	};
 
 }
@@ -684,6 +690,26 @@ export function pourFlags( kind, params, shape, levels, { offFooting = false, fo
 	const sharp = params.points && ( kind === WALL || ( kind === FOOTING && params.shape !== 'pad' ) ) ? sharpBends( params.points ) : 0;
 	if ( sharp ) add( 'sharp-bend', 'note', `${ sharp } bend${ sharp > 1 ? 's turn' : ' turns' } more than ${ SHARPEST }°: drawn bevelled, and hard to form; square it up or split the pour there.`, 'tool default' );
 	return flags;
+
+}
+
+// --- existing and demo -----------------------------------------------------------------------------
+
+// An existing or demo pour's forms plan: none (nothing to form), as wallForms' plan is shaped.
+export function existingPlan( params ) {
+
+	return { system: 'none', label: params.status === 'demo' ? 'to be demolished' : 'existing', pressure: null, spacing: {}, members: [], quantities: { contact: 0 }, contact: 0, summary: '', flags: [] };
+
+}
+
+// Demo concrete's weight to haul (t/m³, tool default: reinforced concrete at about 2.4).
+export const DEMO_DENSITY = 2.4;
+
+// What an existing or demo pour's Notes say: [ { id, level, text, source } ].
+export function existingFlags( params, shape ) {
+
+	if ( params.status === 'demo' ) return [ { id: 'demo', level: 'note', text: `To be demolished: about ${ shape.volume.toFixed( 2 ) } m³ to break out and haul (about ${ ( shape.volume * DEMO_DENSITY ).toFixed( 1 ) } t at ${ DEMO_DENSITY } t/m³). Check it for bars, post-tensioning and services, and shore whatever it holds up, before it's cut.`, source: 'tool default; WorkSafeBC Part 20 (demolition, verify)' } ];
+	return [ { id: 'existing', level: 'note', text: 'Existing concrete, drawn as it is: nothing to form, place or order. Check its size, level and condition on site, and scan it (GPR) for bars before drilling into it.', source: 'tool default' } ];
 
 }
 

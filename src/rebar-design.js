@@ -23,7 +23,7 @@
 // sets.
 
 import { INCH, LB } from './concrete-sizes.js';
-import { COLUMN, FOOTING, PREFIX, SLAB, WALL, columnLength, isLoop, offsetPath } from './concrete-design.js';
+import { COLUMN, FOOTING, PREFIX, SLAB, WALL, columnLength, isExisting, isLoop, offsetPath } from './concrete-design.js';
 import { polygonBounds, winding } from './polygon.js';
 import { BAR_OPTIONS, STOCK, barOf, bendDiameter, clearSpacing, compressionDevelopment, compressionLap, coverFor, hookEmbedment, hookLeg, lapLength } from './rebar-sizes.js';
 
@@ -82,6 +82,8 @@ export const SHAPE_CODES = {
 export function pourRebar( kind, params, shape, levels = null, { on = null } = {} ) {
 
 	const ctx = context( kind, params );
+	// Existing or demo concrete: nothing to place.
+	if ( isExisting( params ) ) return finish( ctx, params );
 	if ( kind === FOOTING ) {
 
 		if ( params.shape === 'pad' ) padBars( ctx, params );

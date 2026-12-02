@@ -17,7 +17,7 @@ import { COLOURS as MARKUP_COLOUR_VALUES, DEFAULT_COLOUR as DEFAULT_MARKUP_COLOU
 import { SECTION, lineOfSection, looksText, normalizeSection, sectionName } from '../../src/site-section.js';
 import { layerById, normaliseLayers, rowCategories, showRowOf } from '../../src/cad-layers.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
-import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, WALL, WALL_FORMS, columnLength, concreteOrder, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline } from '../../src/concrete-design.js';
+import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, STATUSES, WALL, WALL_FORMS, columnLength, concreteOrder, existingFlags, isExisting, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline } from '../../src/concrete-design.js';
 import { DEFLECTION, EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concrete-sizes.js';
 import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { columnForms, footingForms, wallForms } from '../../src/formwork-design.js';
@@ -85,7 +85,9 @@ const LAYDOWN_SIZE = 1000;
 // version.
 const POUR_KINDS = { 'strip-footing': FOOTING, 'pad-footing': FOOTING, wall: WALL, slab: SLAB, column: COLUMN };
 const POUR_ELEMENTS = Object.keys( POUR_KINDS );
-const POUR_SHARED = [ 'label', 'fc', 'exposure', 'code', 'bars' ];
+const POUR_SHARED = [ 'label', 'fc', 'exposure', 'code', 'bars', 'status' ];
+// What an existing or demo pour doesn't take: it has no forms, bars or pour.
+const POUR_NOT_EXISTING = [ 'bars', 'forms', 'tie', 'stud', 'waler', 'surface', 'support', 'beams', 'reshores', 'buggies', 'rate', 'temp', 'cement', 'placement' ];
 const POUR_PLACED = [ 'rate', 'temp', 'cement', 'placement' ];
 const POUR_TAKES = {
 	'strip-footing': [ 'points', 'loop', 'width', 'depth', 'bottom', 'forms', 'surface', ...POUR_PLACED ],
@@ -324,6 +326,7 @@ const TOOLS = [
 			exposure: { type: 'string', enum: Object.keys( EXPOSURES ), description: 'CSA A23.1 class: N; a wall F-2' },
 			code: { type: 'string', enum: [ 'csa', 'aci' ], default: 'csa' },
 			bars: { type: 'object', description: 'the element\'s bars, as the description gives them; sizes in the code\'s system (15M or #5)' },
+			status: { type: 'string', enum: Object.values( STATUSES ), default: 'new', description: 'new (to pour), existing (in place: drawn hatched grey) or demo (to remove: drawn red); existing and demo have no forms, bars, pour or order' },
 			...version,
 		}, required: [ 'project_id', 'element' ] },
 		run: addConcrete,
@@ -624,7 +627,7 @@ async function getProject( { env, account, url }, args ) {
 
 // What's placed is drawn in these (r, g, b); laydown areas and markups in their own colours.
 const COLOURS = {
-	equipment: [ 255, 225, 77 ], flatten: [ 56, 217, 255 ], laydown: [ 255, 214, 10 ], stockpile: [ 255, 154, 60 ], trench: [ 217, 130, 43 ], manhole: [ 200, 200, 196 ], section: [ 255, 107, 90 ], concrete: [ 190, 190, 184 ],
+	equipment: [ 255, 225, 77 ], flatten: [ 56, 217, 255 ], laydown: [ 255, 214, 10 ], stockpile: [ 255, 154, 60 ], trench: [ 217, 130, 43 ], manhole: [ 200, 200, 196 ], section: [ 255, 107, 90 ], concrete: [ 190, 190, 184 ], existing: [ 128, 130, 134 ], demo: [ 235, 64, 40 ],
 	red: [ 255, 59, 48 ], amber: [ 255, 176, 0 ], blue: [ 58, 134, 255 ], green: [ 52, 199, 89 ], white: [ 255, 255, 255 ],
 };
 // src/terrain.js's materials' angles of repose (degrees), for a cone pile's footprint.
@@ -1463,7 +1466,9 @@ function pourOut( item, items ) {
 	}[ kind ];
 	const footingIndex = params.on && ( kind === WALL || kind === COLUMN ) && params.levelBy === 'footing' ? items.findIndex( other => other.kind === FOOTING && other.id === params.on ) : - 1;
 	const footing = footingIndex >= 0 ? { params: normaliseFooting( items[ footingIndex ].params ) } : null;
-	const out = { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourRebar( kind, params, shape, null, { on: footing } ).total };
+	const out = isExisting( params )
+		? { element: elementOf( item ), label: params.label, status: params.status, size, volume: at( shape.volume ) }
+		: { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourRebar( kind, params, shape, null, { on: footing } ).total };
 	if ( params.code === 'aci' ) out.code = 'aci';
 	// The id walls and columns standing on it name (models.js idOf), where it has one.
 	if ( item.id ) out.id = item.id;
@@ -1481,13 +1486,15 @@ function pourShapeOn( item, index ) {
 	const at = { east: Number( item.east ) || 0, north: Number( item.north ) || 0 };
 	const heading = Number( item.heading ) || 0;
 	const label = `${ index }${ params.label ? ` ${ short( params.label ) }` : '' }`;
+	// Existing concrete darker grey, demo red.
+	const colour = COLOURS[ params.status === 'new' ? 'concrete' : params.status ];
 	const onSite = ring => pointsOut( { ...at, heading, params: { points: ring } } ).map( q => [ q.east, q.north ] );
-	if ( item.kind === COLUMN && params.section === 'round' ) return { type: 'circle', ...at, radius: params.width / 2, colour: COLOURS.concrete, label };
-	if ( item.kind === COLUMN ) return { type: 'box', ...at, heading, width: params.width, length: columnLength( params ), colour: COLOURS.concrete, fill: 0.4, label };
-	if ( item.kind === FOOTING && params.shape === 'pad' ) return { type: 'box', ...at, heading, width: params.width, length: params.length, colour: COLOURS.concrete, fill: 0.3, label };
-	if ( item.kind === SLAB ) return { type: 'polygon', points: onSite( params.points ), colour: COLOURS.concrete, fill: 0.2, label, area: true };
+	if ( item.kind === COLUMN && params.section === 'round' ) return { type: 'circle', ...at, radius: params.width / 2, colour, label };
+	if ( item.kind === COLUMN ) return { type: 'box', ...at, heading, width: params.width, length: columnLength( params ), colour, fill: 0.4, label };
+	if ( item.kind === FOOTING && params.shape === 'pad' ) return { type: 'box', ...at, heading, width: params.width, length: params.length, colour, fill: 0.3, label };
+	if ( item.kind === SLAB ) return { type: 'polygon', points: onSite( params.points ), colour, fill: 0.2, label, area: true };
 	const rings = stripOutline( params.points, item.kind === WALL ? params.thickness : params.width ).sort( ( a, b ) => polygonArea( b ) - polygonArea( a ) );
-	return { type: 'polygon', points: onSite( rings[ 0 ] ), colour: COLOURS.concrete, fill: isLoop( params.points ) ? 0 : 0.3, label };
+	return { type: 'polygon', points: onSite( rings[ 0 ] ), colour, fill: isLoop( params.points ) ? 0 : 0.3, label };
 
 }
 
@@ -1596,9 +1603,12 @@ async function addConcrete( context, args ) {
 
 	}
 
+	const status = args.status ?? 'new';
+	if ( ! Object.values( STATUSES ).includes( status ) ) throw new ToolError( `status must be one of ${ Object.values( STATUSES ).join( ', ' ) }` );
+	if ( status !== 'new' ) for ( const key of POUR_NOT_EXISTING ) if ( given( args[ key ] ) ) throw new ToolError( `${ key }: ${ status } concrete has no forms, bars or pour; leave it out` );
 	const code = args.code ?? 'csa';
 	if ( ! [ 'csa', 'aci' ].includes( code ) ) throw new ToolError( 'code must be csa (metric bars, CSA A23.1 / A23.3) or aci (# bars, ACI 318)' );
-	const raw = { code };
+	const raw = { code, ...( status !== 'new' ? { status } : {} ) };
 	if ( given( args.fc ) ) {
 
 		if ( ! Object.values( FC ).includes( Number( args.fc ) ) ) throw new ToolError( `fc must be one of ${ Object.values( FC ).join( ', ' ) } (MPa)` );
@@ -1787,6 +1797,13 @@ async function addConcrete( context, args ) {
 function pourSaid( kind, params, footing, columns, config ) {
 
 	const shape = pourShape( kind, params );
+	if ( isExisting( params ) ) {
+
+		const levels = pourLevels( kind, params, 0 );
+		const level = params.levelBy === 'level' && params.bottom !== null && kind !== SLAB ? `its bottom at ${ params.bottom } m (top ${ round( levels.top ) } m)` : kind === SLAB && params.levelBy === 'level' && params.soffit !== null ? `its soffit at ${ params.soffit } m` : 'on the ground under it';
+		return `Placed ${ params.label }, ${ params.status === 'demo' ? 'to be demolished' : 'existing' } ${ elementOf( { kind, params } ).replace( '-', ' ' ) }, ${ level }: ${ shape.volume.toFixed( 2 ) } m³ in place. No forms, bars or concrete to order. ${ existingFlags( params, shape ).map( flag => flag.text ).join( ' ' ) }`;
+
+	}
 	const footingTop = footing ? footing.depth : null;
 	const levels = pourLevels( kind, params, 0, { footingTop } );
 	const ground = levels.ground - levels.bottom;

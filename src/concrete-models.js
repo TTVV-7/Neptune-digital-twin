@@ -1,11 +1,14 @@
 import {
 	BoxGeometry,
 	CylinderGeometry,
+	DataTexture,
+	DoubleSide,
 	ExtrudeGeometry,
 	Matrix4,
 	MeshStandardMaterial,
 	Path,
 	Quaternion,
+	RepeatWrapping,
 	Shape,
 	Vector2,
 	Vector3,
@@ -61,7 +64,55 @@ export const FORM_PAINT = {
 	chair: paint( 0x9ea4a8, { metalness: 0.6, roughness: 0.45 } ),
 	dobie: paint( 0x8f8b83, { roughness: 0.95 } ),
 };
+// Existing concrete, hatched as a drawing hatches it (45° lines, a 16 px tile made here, no DOM)
+// in a flat grey; demo concrete red and see-through, to come out. An existing structure in its own
+// colour takes the hatch too (existingPaint).
+const HATCH = hatchTexture();
+const hatched = new Map();
+FORM_PAINT.existing = existingPaint( 0x9a9c9e );
+FORM_PAINT.demo = paint( 0xd9412e, { roughness: 0.9, transparent: true, opacity: 0.55, depthWrite: false, side: DoubleSide } );
 for ( const [ name, material ] of Object.entries( FORM_PAINT ) ) material.name = `concrete ${ name }`;
+
+// A hatched paint of a colour, shared by every existing thing of that colour.
+export function existingPaint( color ) {
+
+	if ( ! hatched.has( color ) ) {
+
+		const material = paint( color, { roughness: 0.95, map: HATCH } );
+		material.name = 'concrete existing';
+		hatched.set( color, material );
+
+	}
+
+	return hatched.get( color );
+
+}
+
+// White with a darker 45° line through each tile, repeated four times a metre (the extruded faces'
+// uv are metres).
+function hatchTexture() {
+
+	const size = 16;
+	const data = new Uint8Array( size * size * 4 );
+	for ( let y = 0; y < size; y ++ ) {
+
+		for ( let x = 0; x < size; x ++ ) {
+
+			const line = Math.abs( ( ( x + y ) % size ) - size / 2 ) < 1.5;
+			const v = line ? 120 : 255;
+			data.set( [ v, v, v, 255 ], ( y * size + x ) * 4 );
+
+		}
+
+	}
+
+	const texture = new DataTexture( data, size, size );
+	texture.wrapS = texture.wrapT = RepeatWrapping;
+	texture.repeat.set( 4, 4 );
+	texture.needsUpdate = true;
+	return texture;
+
+}
 
 const UNIT_BOX = new BoxGeometry( 1, 1, 1 ).toNonIndexed();
 const UP = new Vector3( 0, 1, 0 );

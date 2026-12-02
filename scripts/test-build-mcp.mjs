@@ -1003,6 +1003,35 @@ test( 'add_concrete: footings, walls, slabs and columns with their forms and bar
 
 } );
 
+test( 'building on existing concrete: status, existing structures, the datum, faces against, epoxied dowels, sections', async () => {
+
+	const pours = ( await tool( 'list_projects', {} ) ).value.find( p => p.name === 'Second' ).project_id;
+	const items = async () => ( await tool( 'get_project', { project_id: pours } ) ).value;
+	const saved = async () => ( await items() ).items.at( - 1 );
+	// 1. An existing pad and a demo column: no forms, bars or order; saved with their status.
+	const old = await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 60, north: 100, width: 2, length: 2, depth: 0.5, status: 'existing', label: 'X1' } );
+	assert.equal( old.error, false, old.text );
+	assert.match( old.text, /^Placed X1, existing pad footing, on the ground under it: 2\.00 m³ in place\. No forms, bars or concrete to order\. Existing concrete/ );
+	let item = await saved();
+	assert.deepEqual( item.params, { label: 'X1', status: 'existing', shape: 'pad', width: 2, length: 2, depth: 0.5 } );
+	assert.deepEqual( [ item.element, item.status, item.volume, 'forms' in item, 'rebar_kg' in item ], [ 'pad-footing', 'existing', 2, false, false ] );
+	const demo = await tool( 'add_concrete', { project_id: pours, element: 'column', east: 64, north: 100, width: 0.6, height: 1.2, status: 'demo' } );
+	assert.match( demo.text, /^Placed C\d+, to be demolished column, .*0\.43 m³ in place.*To be demolished: about 0\.43 m³ to break out and haul \(about 1\.0 t/ );
+	assert.equal( ( await saved() ).status, 'demo' );
+	for ( const [ args, why ] of [
+		[ { element: 'pad-footing', east: 0, north: 100, status: 'existing', forms: 'ply' }, /forms: existing concrete has no forms, bars or pour; leave it out/ ],
+		[ { element: 'wall', points: [ { east: 0, north: 100 }, { east: 4, north: 100 } ], status: 'demo', bars: { curtains: 1 } }, /bars: demo concrete has no forms/ ],
+		[ { element: 'wall', points: [ { east: 0, north: 100 }, { east: 4, north: 100 } ], status: 'old' }, /status must be one of new, existing, demo/ ],
+	] ) {
+
+		const refused = await tool( 'add_concrete', { project_id: pours, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+} );
+
 test( 'view_site: the site from above, with the grid and what\'s placed drawn on', async () => {
 
 	const proCookie = await signIn( { sub: 'mcp-pro', email: 'pro@example.com', name: 'Pat Pro' } );

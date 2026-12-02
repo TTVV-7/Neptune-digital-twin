@@ -17,7 +17,7 @@ import { toScreen } from './handles.js';
 import { useFastRaycast } from './raycast.js';
 import { drawnAfterGround } from './models.js';
 import { Parts } from './shoring-models.js';
-import { pour, tieHoles } from './concrete-models.js';
+import { FORM_PAINT, pour, tieHoles } from './concrete-models.js';
 import { buildForms } from './formwork-runs.js';
 import { buildRebar } from './rebar-runs.js';
 import { setUpBarListCard } from './bar-list-card.js';
@@ -47,6 +47,7 @@ import {
 	SLAB_LEVEL_BY,
 	SLAB_SUPPORTS,
 	STAGES,
+	STATUSES,
 	WALL,
 	WALL_FORMS,
 	WALL_LEVEL_BY,
@@ -54,6 +55,9 @@ import {
 	concreteOrder,
 	dropOutline,
 	dropsAtColumns,
+	existingFlags,
+	existingPlan,
+	isExisting,
 	isLoop,
 	newColumnParams,
 	newFootingParams,
@@ -126,6 +130,16 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	const footings = () => pours().filter( e => e.kind === FOOTING );
 	const byId = id => id ? footings().find( e => e.id === id ) ?? null : null;
 	const labelOf = entry => entry.params.label || PREFIX[ entry.kind ];
+	// An existing or demo pour's P panel has its size, level and status only (its readouts its size,
+	// levels and notes): every other field is hidden while it's one.
+	const forNewOnly = params => ! isExisting( params );
+	const statusField = { key: 'status', label: 'status', options: STATUSES, section: 'Size' };
+	function gated( fields ) {
+
+		return fields.flatMap( field => field.key === 'label' ? [ field, statusField ] : [ field ] ).map( field => field.section === 'Size' || field.section === 'Level' ? field : { ...field, when: ( params, entry ) => forNewOnly( params ) && ( field.when ? field.when( params, entry ) : true ) } );
+
+	}
+
 
 	// --- the design of each, worked out afresh ----------------------------------------------------
 
@@ -183,6 +197,8 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		const shape = pourShape( entry.kind, params );
 		const { footing, off } = footingOf( entry );
 		const levels = pourLevels( entry.kind, params, entry.state.up, { footingTop: footing ? footingLevels( footing ).top : null } );
+		// Existing or demo: drawn as it is, with nothing to form, place or order.
+		if ( isExisting( params ) ) return { shape, levels, plan: existingPlan( params ), order: null, flags: existingFlags( params, shape ), footing, rebar: rebarOf( entry, shape, levels, null ) };
 		// The ground beside it, from its bottom: where braces land and stakes are driven. A wall on a
 		// footing has no stakes (it's the footing under it).
 		const ground = levels.ground - levels.bottom;
@@ -216,10 +232,12 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	// --- the kinds -------------------------------------------------------------------------------
 
+	// What an existing or demo pour leaves out: everything but its size, levels and notes.
+	const forNew = readout => ( { ...readout, get: entry => isExisting( entry.params ) ? '' : readout.get( entry ) } );
 	const sharedReadouts = [
 		{ label: 'size', get: entry => sizeText( entry ) },
 		{ label: 'levels', get: entry => levelsText( entry ) },
-		{ label: 'concrete', get: entry => concreteText( designOf( entry ) ) },
+		...[ { label: 'concrete', get: entry => concreteText( designOf( entry ) ) },
 		{ label: 'form contact', get: entry => {
 
 			const { plan, shape } = designOf( entry );
@@ -238,15 +256,15 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 		} },
 		{ label: 'fastest pour', get: entry => fastestText( entry ) },
-		...rebarReadouts(),
+		...rebarReadouts() ].map( forNew ),
 		{ label: 'checks', note: true, section: 'Notes', get: entry => designOf( entry ).flags.map( flag => `${ flag.level === 'stop' ? 'Stop: ' : '' }${ flag.text } (${ flag.source })` ).join( ' ' ) },
-		{ label: 'planning aid', note: true, section: 'Notes', get: () => PLANNING_AID },
+		forNew( { label: 'planning aid', note: true, section: 'Notes', get: () => PLANNING_AID } ),
 	];
 
 	// A slab's: its load, its shoring and reshores in place of the pressure and the forms.
 	const slabReadouts = [
 		...sharedReadouts.slice( 0, 4 ),
-		{ label: 'load', get: entry => {
+		...[ { label: 'load', get: entry => {
 
 			const { load } = designOf( entry ).plan;
 			return load ? `${ load.total.toFixed( 1 ) } kPa: ${ load.dead.toFixed( 1 ) } dead, ${ load.forms.toFixed( 1 ) } forms, ${ load.live.toFixed( 1 ) } live${ entry.params.buggies ? ' (motorized buggies)' : '' } (ACI 347)` : '';
@@ -265,7 +283,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			return reshores && plan.quantities.reshores ? `${ reshores } level${ reshores > 1 ? 's' : '' } below: up to ${ plan.quantities.reshores } (at the shores' grid)` : '';
 
 		} },
-		...rebarReadouts(),
+		...rebarReadouts() ].map( forNew ),
 		...sharedReadouts.slice( - 2 ),
 	];
 
@@ -297,12 +315,12 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	function barListActions() {
 
 		return [
-			{ label: 'Bar list', section: 'Rebar', run: entry => {
+			{ label: 'Bar list', section: 'Rebar', when: forNewOnly, run: entry => {
 
 				barCard.open( { entry } );
 
 			} },
-			{ label: 'Bar list (all pours)', section: 'Rebar', run: () => {
+			{ label: 'Bar list (all pours)', section: 'Rebar', when: forNewOnly, run: () => {
 
 				barCard.open( { all: true } );
 
@@ -326,7 +344,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			return nearestOnPath( pathOf( params.points ), point.x, - point.z ).d <= params.width / 2 + CLICK_REACH;
 
 		},
-		fields: FOOTING_FIELDS(),
+		fields: gated( FOOTING_FIELDS() ),
 		resize: {
 			shape: params => params.shape === 'pad' ? 'rect' : 'points',
 			points: params => params.points ?? [],
@@ -346,7 +364,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		contains: ( entry, point ) => nearestOnPath( pathOf( entry.params.points ), point.x, - point.z ).d <= entry.params.thickness / 2 + CLICK_REACH,
 		// A copy stands on the ground: it isn't on the footing the original is.
 		pasted: params => params.levelBy === 'footing' ? { ...params, levelBy: 'ground', on: '' } : params,
-		fields: WALL_FIELDS(),
+		fields: gated( WALL_FIELDS() ),
 		resize: {
 			shape: 'points',
 			points: params => params.points,
@@ -368,10 +386,10 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		save: saveSlab,
 		readouts: slabReadouts,
 		contains: ( entry, point ) => insidePolygon( entry.params.points, point.x, - point.z ) || nearestOnPolygon( entry.params.points, point.x, - point.z )[ 2 ] <= CLICK_REACH,
-		fields: SLAB_FIELDS(),
+		fields: gated( SLAB_FIELDS() ),
 		actionsSection: 'Drops',
 		actions: [
-			{ label: 'Drops at the columns under it', undoable: true, when: params => params.support !== 'on-grade', run: entry => {
+			{ label: 'Drops at the columns under it', undoable: true, when: params => params.support !== 'on-grade' && ! isExisting( params ), run: entry => {
 
 				const drops = dropsAtColumns( entry.params, columnsIn( entry ).map( c => c.at ) );
 				if ( ! drops.length ) {
@@ -384,7 +402,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 				return { drops };
 
 			} },
-			{ label: 'Clear drops', undoable: true, when: params => params.drops.length > 0, run: () => ( { drops: [] } ) },
+			{ label: 'Clear drops', undoable: true, when: params => params.drops.length > 0 && ! isExisting( params ), run: () => ( { drops: [] } ) },
 			...barListActions(),
 		],
 		resize: {
@@ -409,7 +427,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		contains: ( entry, point ) => Math.abs( point.x ) <= entry.params.width / 2 + CLICK_REACH && Math.abs( point.z ) <= columnLength( entry.params ) / 2 + CLICK_REACH,
 		// A copy stands on the ground: it isn't on the pad the original is.
 		pasted: params => params.levelBy === 'footing' ? { ...params, levelBy: 'ground', on: '' } : params,
-		fields: COLUMN_FIELDS(),
+		fields: gated( COLUMN_FIELDS() ),
 		resize: {
 			shape: params => params.section === 'round' ? 'circle' : 'rect',
 			radius: params => params.width / 2,
@@ -733,9 +751,10 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			const reshoreGroup = reshores.build();
 			reshoreGroup.name = 'reshores';
 			const concrete = new Parts();
-			pour( concrete, shape.outline, 0, shape.height );
+			const status = entry.params.status;
+			pour( concrete, shape.outline, 0, shape.height, status === 'existing' ? FORM_PAINT.existing : status === 'demo' ? FORM_PAINT.demo : FORM_PAINT.concrete );
 			// A slab's drop panels, under it.
-			for ( const drop of entry.kind === SLAB ? entry.params.drops : [] ) pour( concrete, [ dropOutline( drop ) ], - drop[ 4 ], 0 );
+			for ( const drop of entry.kind === SLAB ? entry.params.drops : [] ) pour( concrete, [ dropOutline( drop ) ], - drop[ 4 ], 0, status === 'existing' ? FORM_PAINT.existing : status === 'demo' ? FORM_PAINT.demo : FORM_PAINT.concrete );
 			// Stripped, the ties' holes show in its faces.
 			for ( const m of plan.members ) if ( m.type === 'tie' ) tieHoles( concrete, m );
 			const concreteGroup = concrete.build();
@@ -776,7 +795,8 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 		const content = entry.pivot?.children[ 0 ];
 		if ( ! content ) return;
-		const { stage } = entry.params;
+		// Existing or demo concrete is shown as it is, whatever its stage.
+		const stage = isExisting( entry.params ) ? 'stripped' : entry.params.stage;
 		// A suspended slab's mats are tied on its deck: its falsework shows with them.
 		const onDeck = stage === 'bars' && entry.kind === SLAB && entry.params.support !== 'on-grade';
 		for ( const child of content.children ) {
@@ -869,7 +889,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	layers.addLayer( 'formwork', {
 		name: 'Formwork',
-		count: () => pours().filter( entry => entry.params.stage === 'formed' || entry.params.stage === 'poured' || ( entry.params.stage === 'bars' && entry.kind === SLAB && entry.params.support !== 'on-grade' ) ).filter( entry => ! ( entry.kind === FOOTING && entry.params.forms === 'earth' ) ).length,
+		count: () => pours().filter( entry => ! isExisting( entry.params ) ).filter( entry => entry.params.stage === 'formed' || entry.params.stage === 'poured' || ( entry.params.stage === 'bars' && entry.kind === SLAB && entry.params.support !== 'on-grade' ) ).filter( entry => ! ( entry.kind === FOOTING && entry.params.forms === 'earth' ) ).length,
 		setShown: on => {
 
 			formsShown = on;
@@ -880,7 +900,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	layers.addLayer( 'rebar', {
 		name: 'Rebar',
-		count: () => pours().filter( entry => entry.params.stage === 'bars' || entry.params.stage === 'formed' ).filter( entry => designOf( entry ).rebar.bars.length ).length,
+		count: () => pours().filter( entry => ! isExisting( entry.params ) && ( entry.params.stage === 'bars' || entry.params.stage === 'formed' ) ).filter( entry => designOf( entry ).rebar.bars.length ).length,
 		setShown: on => {
 
 			barsShown = on;
@@ -899,7 +919,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 			if ( what.all ) {
 
-				const all = pours().filter( entry => ! models.isHidden( entry ) ).map( entry => ( { label: labelOf( entry ), plan: designOf( entry ).rebar } ) );
+				const all = pours().filter( entry => ! models.isHidden( entry ) && ! isExisting( entry.params ) ).map( entry => ( { label: labelOf( entry ), plan: designOf( entry ).rebar } ) );
 				const { rows, totals } = projectBarList( all );
 				const codes = new Set( pours().map( entry => entry.params.code ) );
 				return { title: 'Bar list: all pours', file: 'all-pours', rows, totals, code: codes.size === 1 ? [ ...codes ][ 0 ] : 'csa', where: `${ all.length } pour${ all.length === 1 ? '' : 's' }` };
