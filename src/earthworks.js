@@ -35,6 +35,8 @@ import { SECTION_ACTIONS, SECTION_READOUTS, clipTileMaterial, setUpSection } fro
 import { setUpTrenches } from './trenches.js';
 import { setUpManholes } from './manholes.js';
 import { setUpConcrete } from './concrete.js';
+import { setUpExisting } from './existing.js';
+import { setUpDatum } from './datum-setting.js';
 import {
 	BRACINGS,
 	DEFAULT_WALL,
@@ -989,11 +991,16 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 
 	// Footings, walls, slabs and columns with their forms and bars (concrete.js), on the ground as
 	// it's dug.
-	const concrete = setUpConcrete( { scene, camera, canvas, models, sidebar, panel, terrain, layers, toast } );
+	// The project's datum (the site point's EL), and existing structures that new pours stand on,
+	// are cast against and are dowelled into.
+	const datum = setUpDatum( { layout, getSidebar: () => sidebar, toast } );
+	const existing = setUpExisting( { scene, camera, canvas, models, sidebar, panel, datum, toast } );
+	const concrete = setUpConcrete( { scene, camera, canvas, models, sidebar, panel, terrain, layers, toast, datum, existing } );
+	existing.addTool();
 
 	// For tests and for other features (the excavator) to build on.
-	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream }, trenches, manholes, concrete } );
-	return { terrain, dig, pour, spoil, designs, trenches, manholes };
+	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream }, trenches, manholes, concrete, existing, datum } );
+	return { terrain, dig, pour, spoil, designs, trenches, manholes, concrete, existing, datum };
 
 }
 

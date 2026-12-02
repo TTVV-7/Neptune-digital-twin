@@ -32,24 +32,29 @@ const upAlong = ( a, b, t ) => a[ 2 ] !== null && b[ 2 ] !== null ? a[ 2 ] + ( b
 //   footprints: [ { name, corners: [ [ e, n ], ... ], up, centre: [ e, n ] } ]: an item's, a pit's
 //               or an area's outline, closed (up: its top's height, or none; centre: its own
 //               middle, if it has one to snap to)
-//   polylines: [ { name, points: [ [ e, n, up? ], ... ], closed } ]: a trench's path, a markup's
-//               line
+//   polylines: [ { name, points: [ [ e, n, up? ], ... ], closed, smooth? } ]: a trench's path, a
+//               markup's line, a CAD drawing's lines (smooth: the indexes of points along a curve
+//               drawn as short lines, which aren't ends, nor the sides beside them middles)
 //   circles: [ { name, centre: [ e, n ], radius, up } ]: a manhole, a pile
+//   spots: [ { name, kind, at: [ e, n ], up } ]: points of a kind worked out by the editor (an arc's
+//               middle and centre)
 // each with a ref, if the editor wants one back.
-export function candidatesFor( { footprints = [], polylines = [], circles = [] } = {} ) {
+export function candidatesFor( { footprints = [], polylines = [], circles = [], spots = [] } = {} ) {
 
 	const points = [];
 	const segments = [];
-	const outline = ( name, list, closed, ref ) => {
+	const outline = ( name, list, closed, ref, smooth = null ) => {
 
 		const n = list.length;
-		for ( const p of list ) points.push( { kind: 'end', at: plan( p ), up: upOf( p ), of: name, ref } );
+		const curved = smooth?.length ? new Set( smooth ) : null;
+		for ( const [ i, p ] of list.entries() ) if ( ! curved?.has( i ) ) points.push( { kind: 'end', at: plan( p ), up: upOf( p ), of: name, ref } );
 		for ( let i = 0; i < ( closed ? n : n - 1 ); i ++ ) {
 
 			const a = withUp( list[ i ], upOf( list[ i ] ) );
 			const b = withUp( list[ ( i + 1 ) % n ], upOf( list[ ( i + 1 ) % n ] ) );
 			if ( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) < EPSILON ) continue;
 			segments.push( { a, b, of: name, ref } );
+			if ( curved?.has( i ) || curved?.has( ( i + 1 ) % n ) ) continue;
 			points.push( { kind: 'mid', at: [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ], up: upAlong( a, b, 0.5 ), of: name, ref } );
 
 		}
@@ -65,8 +70,9 @@ export function candidatesFor( { footprints = [], polylines = [], circles = [] }
 
 	}
 
-	for ( const l of polylines ) if ( Array.isArray( l.points ) && l.points.length > 1 ) outline( l.name, l.points, !! l.closed && l.points.length > 2, l.ref ?? null );
+	for ( const l of polylines ) if ( Array.isArray( l.points ) && l.points.length > 1 ) outline( l.name, l.points, !! l.closed && l.points.length > 2, l.ref ?? null, l.smooth ?? null );
 	for ( const c of circles ) if ( c.centre ) points.push( { kind: 'centre', at: plan( c.centre ), up: typeof c.up === 'number' ? c.up : null, of: c.name, ref: c.ref ?? null } );
+	for ( const s of spots ) if ( s.at && SNAP_KINDS.includes( s.kind ) ) points.push( { kind: s.kind, at: plan( s.at ), up: typeof s.up === 'number' ? s.up : null, of: s.name, ref: s.ref ?? null } );
 	return { points, segments };
 
 }
@@ -128,6 +134,10 @@ export function nearestSnap( candidates, at, reach, { modes = SNAP_KINDS, from =
 			const s = close[ i ], r = close[ j ];
 			const cross = segmentIntersection( s.a, s.b, r.a, r.b );
 			if ( ! cross ) continue;
+			// Two sides meeting end to end (one line's pieces, round a curve) aren't a crossing: an
+			// end is an end, and along a curve there's nothing to snap to.
+			const atEnd = ( p, q ) => Math.abs( p[ 0 ] - q[ 0 ] ) < 1e-6 && Math.abs( p[ 1 ] - q[ 1 ] ) < 1e-6;
+			if ( ( atEnd( cross, s.a ) || atEnd( cross, s.b ) ) && ( atEnd( cross, r.a ) || atEnd( cross, r.b ) ) ) continue;
 			const t = footOf( s.a, s.b, cross ).t;
 			offer( 'intersection', cross, upAlong( s.a, s.b, t ), s.of === r.of ? s.of : `${ s.of } and ${ r.of }`, s.ref );
 

@@ -72,7 +72,27 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 			folder.add( state, 'east' ).step( 0.1 ).name( 'east (m)' ).onChange( apply ),
 			folder.add( state, 'north' ).step( 0.1 ).name( 'north (m)' ).onChange( apply ),
 		];
-		const up = folder.add( state, 'up' ).step( 0.05 ).name( 'up (m)' ).onChange( apply );
+		// A kind may show its height otherwise (kinds.js level: an underlay's as an EL with the datum
+		// set), through a view of it that converts each way.
+		const level = kind?.level;
+		const upView = level ? {
+			get up() {
+
+				return level.toShown( state.up );
+
+			},
+			set up( value ) {
+
+				state.up = level.fromShown( Number( value ) );
+
+			},
+		} : state;
+		const up = folder.add( upView, 'up' ).step( level?.step?.() ?? 0.05 ).name( level ? level.name() : 'up (m)' ).onChange( apply );
+		if ( level ) onDisplay( up, () => {
+
+			if ( up._name !== level.name() ) up.name( level.name() ).step( level.step?.() ?? 0.05 );
+
+		} );
 		position.push( up, folder.add( state, 'snap' ).name( 'snap to ground' ).onChange( v => {
 
 			up.enable( ! v );

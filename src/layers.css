@@ -287,12 +287,28 @@
 
 #layers .drawing-settings .add-layer,
 #layers .drawing-settings select {
+	white-space: nowrap;
 	padding: 2px 6px;
 	border: none;
 	border-radius: 4px;
 	background: #26323c;
 	color: var( --text );
 	font-size: 11px;
+}
+
+#layers .drawing-settings .datum {
+	width: 52px;
+	min-width: 0;
+	padding: 2px 4px;
+	border: none;
+	border-radius: 4px;
+	background: #26323c;
+	color: var( --text );
+	font-size: 11px;
+}
+
+#layers .drawing-settings .datum::placeholder {
+	color: #8794a0;
 }
 
 #layers .drawing-settings .add-layer:hover {
@@ -392,4 +408,49 @@
 body.labels-hidden .earthworks-labels,
 body.labels-hidden .laydown-labels {
 	display: none;
+}
+
+/* A CAD drawing's layers (cad-underlays.js), under its name, folding away. */
+#layers .cad-group {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 8px;
+	padding: 4px 0 2px;
+	border-top: 1px solid rgba( 255, 255, 255, 0.1 );
+	font-weight: 600;
+}
+
+#layers .cad-group button {
+	flex: none;
+	padding: 3px 4px;
+	border-radius: 4px;
+	background: none;
+	color: var( --muted );
+	line-height: 1;
+}
+
+#layers .cad-group .eye[aria-pressed='true'] {
+	color: var( --accent );
+}
+
+#layers .cad-group .name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#layers .cad-group .count {
+	color: var( --muted );
+	font-weight: 400;
+}
+
+#layers .cad-layer.grouped {
+	padding-left: 22px;
+}
+
+#layers .cad-layer.grouped .name {
+	cursor: default;
 }

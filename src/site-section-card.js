@@ -48,7 +48,7 @@ const escape = text => String( text ).replace( /[&<>"']/g, c => ( { '&': '&amp;'
 const f = v => ( Math.round( v * 100 ) / 100 ).toString();
 const pathOf = ( points, close = false ) => points.map( ( [ x, y ], i ) => `${ i ? 'L' : 'M' }${ f( x ) } ${ f( y ) }` ).join( '' ) + ( close ? 'Z' : '' );
 // Fills drawn with a pattern, by kind.
-const PATTERNS = { soil: 'ss-soil', dug: 'ss-dug', piled: 'ss-fill', concrete: 'ss-concrete', bedding: 'ss-bedding' };
+const PATTERNS = { soil: 'ss-soil', dug: 'ss-dug', piled: 'ss-fill', concrete: 'ss-concrete', bedding: 'ss-bedding', existing: 'ss-existing', demo: 'ss-demo' };
 
 // On a print sheet (tidy), at 1:500 and smaller, these figures are left out: the spoil setback, the
 // adjacent-load line, the tiebacks' no-dig, free and bond lengths, angle and cover (the panel and the
@@ -64,6 +64,8 @@ const LINE_STYLE = {
 	line: { width: 0.25 }, before: { width: 0.18 }, after: { width: 0.4 }, surface: { width: 0.4 }, ground: { width: 0.15 }, level: { width: 0.15 }, free: { width: 0.2 },
 	groundwater: { colour: '#0066cc' }, nodig: { colour: '#cc3300', dash: [ 1, 0.5 ] }, wedge: { colour: '#cc3300', dash: [ 0.6, 0.8 ] },
 };
+// What's cut that a level beside something else isn't put over.
+const SOLIDS = [ 'concrete', 'existing', 'demo', 'item' ];
 // Fills drawn without an outline.
 const UNOUTLINED = [ 'soil', 'dug', 'piled', 'cut', 'todo' ];
 
@@ -100,6 +102,9 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 		'<pattern id="ss-fill" patternUnits="userSpaceOnUse" width="1.6" height="1.6"><rect width="1.6" height="1.6" class="ss-fill-ground"/><circle cx="0.4" cy="0.4" r="0.22" class="ss-dot"/><circle cx="1.2" cy="1.2" r="0.22" class="ss-dot"/></pattern>',
 		'<pattern id="ss-concrete" patternUnits="userSpaceOnUse" width="3" height="3"><rect width="3" height="3" class="ss-concrete-ground"/><circle cx="0.7" cy="0.8" r="0.25" class="ss-dot"/><path d="M1.8 2.4l0.6-0.9 0.5 0.9z" class="ss-dot"/></pattern>',
 		'<pattern id="ss-bedding" patternUnits="userSpaceOnUse" width="1.2" height="1.2"><rect width="1.2" height="1.2" class="ss-bedding-ground"/><circle cx="0.6" cy="0.6" r="0.18" class="ss-dot"/></pattern>',
+		// Existing concrete hatched at 45° (ANSI31), demo hatched red.
+		'<pattern id="ss-existing" patternUnits="userSpaceOnUse" width="1.5" height="1.5" patternTransform="rotate(45)"><rect width="1.5" height="1.5" class="ss-existing-ground"/><line x1="0" y1="0" x2="0" y2="1.5" class="ss-existing-hatch"/></pattern>',
+		'<pattern id="ss-demo" patternUnits="userSpaceOnUse" width="1.5" height="1.5" patternTransform="rotate(-45)"><rect width="1.5" height="1.5" class="ss-demo-ground"/><line x1="0" y1="0" x2="0" y2="1.5" class="ss-demo-hatch"/></pattern>',
 		'</defs>' );
 
 	// Where words already are (tidy): boxes { x0, x1, y0, y1 } in mm, the levels' in the margin first.
@@ -121,10 +126,13 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 	// The level datums: a faint line across at each, its level in the margin.
 	const right = x( to );
 	parts.push( '<g class="ss-datums">' );
+	// With a datum, each level's geodetic EL; all to as many decimals as the finest needs (1 to 3).
+	const shownOf = level => drawing.datum === null || drawing.datum === undefined ? level : Math.round( ( level + drawing.datum ) * 1000 ) / 1000;
+	const decimals = [ 1, 2, 3 ].find( d => drawing.datums.levels.every( level => Math.abs( Number( shownOf( level ).toFixed( d ) ) - shownOf( level ) ) < 1e-6 ) ) ?? 3;
 	for ( const level of drawing.datums.levels ) {
 
 		const yy = y( level );
-		const words = level.toFixed( Number.isInteger( level ) ? 1 : 2 );
+		const words = shownOf( level ).toFixed( decimals );
 		taken.push( textBox( MARGIN.left - 1.5, yy, words, 2, 'end' ) );
 		drawn( `<path class="ss-grid${ level === 0 ? ' ss-zero' : '' }" d="M${ f( MARGIN.left ) } ${ f( yy ) }H${ f( right ) }"/>` );
 		drawn( `<text class="ss-level" x="${ f( MARGIN.left - 1.5 ) }" y="${ f( yy ) }" text-anchor="end" dominant-baseline="middle" data-level="${ level }">${ words }</text>` );
@@ -177,21 +185,46 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 
 	}
 
+	// What's cut (concrete, existing work, items): a level beside one isn't put over another.
+	const solidBoxes = drawing.fills.filter( fill => fill.of && SOLIDS.includes( fill.kind ) ).map( fill => {
+
+		const points = fill.points.map( p => map( ...p ) );
+		return { of: fill.of, x0: Math.min( ...points.map( p => p[ 0 ] ) ), x1: Math.max( ...points.map( p => p[ 0 ] ) ), y0: Math.min( ...points.map( p => p[ 1 ] ) ), y1: Math.max( ...points.map( p => p[ 1 ] ) ) };
+
+	} );
 	for ( const l of drawing.labels.filter( kept ) ) {
 
 		let [ lx, ly ] = map( l.s, l.y );
+		let align = l.align;
 		const size = [ 'level', 'anchor', 'water' ].includes( l.kind ) ? 2.2 : TEXT;
-		if ( tidy ) {
+		// A level beside what it's of (a bottom, an invert): on its right, else its left, else under it,
+		// wherever it's clear of the others cut.
+		if ( l.span ) {
 
-			const dy = [ 0, - 1, 1, - 2, 2 ].map( k => k * ( size + 0.4 ) ).find( d => ! clashes( textBox( lx, ly + d, l.text, size, l.align ) ) );
-			if ( dy === undefined && ( l.kind === 'note' || l.kind === 'anchor' ) ) continue;
-			ly += dy ?? 0;
-			taken.push( textBox( lx, ly, l.text, size, l.align ) );
+			const [ a, b ] = l.span.map( x );
+			const gap = lx - b;
+			const over = ( tx, ty, anchor ) => {
+
+				const box = textBox( tx, ty, l.text, size, anchor );
+				return solidBoxes.some( t => t.of !== l.of && box.x0 < t.x1 && box.x1 > t.x0 && box.y0 < t.y1 && box.y1 > t.y0 );
+
+			};
+			const spot = [ [ lx, ly, 'start' ], [ a - gap, ly, 'end' ], [ ( a + b ) / 2, ly + size + 0.6, 'middle' ] ].find( ( [ tx, ty, anchor ] ) => ! over( tx, ty, anchor ) );
+			if ( spot ) [ lx, ly, align ] = spot;
 
 		}
 
-		drawn( `<text class="xs-label xs-${ l.kind }" data-id="${ escape( l.id ) }"${ l.value === undefined ? '' : ` data-value="${ l.value }"` } x="${ f( lx ) }" y="${ f( ly ) }" text-anchor="${ l.align }" dominant-baseline="middle">${ escape( l.text ) }</text>` );
-		vtext( lx, ly, l.text, size, l.align, { middle: true } );
+		if ( tidy ) {
+
+			const dy = [ 0, - 1, 1, - 2, 2 ].map( k => k * ( size + 0.4 ) ).find( d => ! clashes( textBox( lx, ly + d, l.text, size, align ) ) );
+			if ( dy === undefined && ( l.kind === 'note' || l.kind === 'anchor' ) ) continue;
+			ly += dy ?? 0;
+			taken.push( textBox( lx, ly, l.text, size, align ) );
+
+		}
+
+		drawn( `<text class="xs-label xs-${ l.kind }" data-id="${ escape( l.id ) }"${ l.value === undefined ? '' : ` data-value="${ l.value }"` } x="${ f( lx ) }" y="${ f( ly ) }" text-anchor="${ align }" dominant-baseline="middle">${ escape( l.text ) }</text>` );
+		vtext( lx, ly, l.text, size, align, { middle: true } );
 
 	}
 
@@ -220,7 +253,7 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 	const vertical = exaggeration === 1 ? '' : `, V 1:${ scale / exaggeration } (${ exaggeration }:1)`;
 	const titleY = base + TICK + TEXT + LINE + 2;
 	drawn( `<text class="ss-title" x="${ f( MARGIN.left + ( right - MARGIN.left ) / 2 ) }" y="${ f( titleY ) }" text-anchor="middle"><tspan class="ss-title-name">SECTION ${ escape( label ) }-${ escape( label ) }</tspan><tspan class="ss-title-scale" dx="3">1:${ scale }${ vertical }</tspan></text>` );
-	const datum = 'Levels: EL above the site point (EL 0.00). Chainage from A.';
+	const datum = drawing.datum === null || drawing.datum === undefined ? 'Levels: EL above the site point (EL 0.00). Chainage from A.' : `Levels: geodetic EL (the site point is EL ${ drawing.datum.toFixed( 3 ) }). Chainage from A.`;
 	drawn( `<text class="ss-datum" x="${ f( MARGIN.left ) }" y="${ f( titleY + LINE ) }">${ datum }</text>` );
 	vtext( MARGIN.left, titleY + LINE, datum, 2 );
 	parts.push( '</svg>' );
@@ -289,6 +322,7 @@ const EXPORT_STYLE = [
 	'path.xs-fill{stroke:#000;stroke-width:0.18}path.xs-soil,path.xs-dug,path.xs-piled{stroke:none}',
 	'.ss-soil-ground{fill:#fff}.ss-hatch{stroke:#999;stroke-width:0.12}.ss-dug-hatch{stroke:#bbb;stroke-width:0.1}',
 	'.ss-fill-ground{fill:#fff}.ss-concrete-ground{fill:#eee}.ss-bedding-ground{fill:#fff6d8}.ss-dot{fill:#555}',
+	'.ss-existing-ground{fill:#ddd}.ss-existing-hatch{stroke:#555;stroke-width:0.15}.ss-demo-ground{fill:#fde3de}.ss-demo-hatch{stroke:#c0392b;stroke-width:0.15}',
 	'path.xs-cut{fill:#fff;stroke:none}path.xs-todo{fill:none}path.xs-steel{fill:#444}path.xs-timber{fill:#c9a36a}path.xs-panel{fill:#e6b52a}path.xs-member{fill:#bbb}path.xs-member[data-member=bond]{fill:#ff7a52}path.xs-member[data-cut]{fill:#000}',
 	'path.xs-pipe{fill:#2c9c4a}path.xs-pipe[data-material=rcp]{fill:#999}path.xs-pipe[data-material=hdpe]{fill:#222}path.xs-duct{fill:#c44}path.xs-void{fill:#fff}path.xs-item{fill:#d8e6f5}path.xs-kicker{fill:#ccc}',
 	'path.xs-beyond{fill-opacity:0.12;stroke-dasharray:1 0.6}',
@@ -303,7 +337,7 @@ const EXPORT_STYLE = [
 
 // models; getSources(): what's on the site as site-section.js takes it; lineOf( entry ): a section's
 // line; onUpdate; toast; terrain (its changes redraw the section).
-export function setUpSiteSectionCard( { models, getSources, lineOf, onUpdate, toast, terrain = null } ) {
+export function setUpSiteSectionCard( { models, getSources, lineOf, onUpdate, toast, terrain = null, datum = null } ) {
 
 	const saved = read();
 	let scale = SCALES.includes( saved.scale ) ? saved.scale : null;
@@ -417,6 +451,13 @@ export function setUpSiteSectionCard( { models, getSources, lineOf, onUpdate, to
 		cache.clear();
 
 	} );
+	// The datum set or changed: its levels written again as EL.
+	datum?.onChange?.( () => {
+
+		dirty = true;
+		cache.clear();
+
+	} );
 	onUpdate( dt => {
 
 		since += dt ?? 0;
@@ -477,6 +518,10 @@ export function setUpSiteSectionCard( { models, getSources, lineOf, onUpdate, to
 		card.querySelector( '.title' ).textContent = `${ sectionName( entry.params ) } · ${ line.length.toFixed( 1 ) } m`;
 		const p = q => `(${ q[ 0 ].toFixed( 1 ) }, ${ q[ 1 ].toFixed( 1 ) })`;
 		card.querySelector( '.where' ).textContent = `From A ${ p( line.a ) } to B ${ p( line.b ) } (east, north from the site point), looking ${ looksText( line ) }. A on the left.`;
+		// Its levels: above the site point, or geodetic EL with the project's datum.
+		const planning = card.querySelector( '.planning' );
+		const words = `A planning aid, not engineering design: walls, support levels, anchors and pipes are a professional engineer's to design. Ground from the map; levels are ${ drawing.datum === null || drawing.datum === undefined ? 'metres above the site point' : `geodetic EL (the site point is EL ${ drawing.datum.toFixed( 3 ) })` }.`;
+		if ( planning && planning.textContent !== words ) planning.textContent = words;
 		const list = card.querySelector( '.parts ul' );
 		list.innerHTML = drawing.parts.length
 			? drawing.parts.map( part => `<li data-kind="${ part.kind }" data-name="${ escape( part.name ) }"><span class="ch">${ chainageText( part.s0 ) } – ${ chainageText( part.s1 ) }</span> ${ escape( part.name ) } <span class="kind">${ KIND_NAMES[ part.kind ] ?? part.kind }</span></li>` ).join( '' )

@@ -422,6 +422,105 @@ Each with its CSA or ACI source, in the pour's **checks**:
 - **lap-room:** a leg shorter than the lap its corner bars need: bend the bars round there instead.
 - **no-bars:** a pour with none: plain concrete, the engineer's call.
 
+## Building on existing concrete
+
+New blocks formed on and against what's already there, dowelled in: the existing concrete drawn as
+it is, the new pours standing on it, their faces against it left unformed, and their dowels drilled
+and epoxied into it.
+
+### Status: new, existing, demo
+
+Every pour has a **status** (its P panel's Size section): **new** (to be poured: the default, and not
+saved, so old layouts save byte for byte), **existing** (in place: drawn in flat grey concrete
+hatched at 45°) or **demo** (to be demolished: drawn red and see-through). Existing and demo pours
+have no forms, no bars, nothing to order and no form pressure: their P panel shows only their size,
+level and status, and under **Notes** what they are (existing: check it on site, scan it before
+drilling; demo: the volume to break out and haul, about 2.4 t/m³, and to check it for bars,
+post-tensioning and services first). They're left out of the Formwork and Rebar rows and the bar list
+of all pours.
+
+### Existing structures
+
+The **Existing structure** tool (after Column in the library) is clicked round an outline corner by
+corner, as the Slab tool is: anything already on site (an old foundation, a wall, a pedestal, a slab),
+an extrusion of its outline from its **bottom** (on the ground under it, or at a level) up its
+**height**, or to its **top** (typing a top sets the height). Its P panel has its **label** (E1,
+E2...), **status** (existing, or demo: red), **colour** (an existing one's hatch is drawn in it) and
+its levels; its readouts its area, perimeter, height and volume, its levels and its notes. Its corners
+drag, add and come out as a slab's, with each edge's length to type in. The Show panel lists them as
+**Existing structures**. Saved compactly: its points always, `label`, and `status`, `colour`,
+`levelBy`, `bottom`, `height` only where they aren't the defaults (existing, its grey, on the ground,
+1 m).
+
+### The datum
+
+The project's **datum** is the site point's geodetic elevation: typed in the Show panel's header
+("datum EL", beside + Layer and the precision), saved with the layout as the `datum` extra
+(`{ el: 100.618 }`) and shown on its share link. While it's set the P panels show levels as EL to
+the millimetre ("bottom EL 100.018 (set), top EL 101.218") and take them as EL (**bottom EL (m)**,
+**soffit EL (m)**, **top EL (m)**); levels are still kept above the site point, so clearing the datum
+changes nothing but how they're written. Section drawings put their level lines on round ELs and
+write every level as one (the margin, rims, inverts, the concrete's tops), with the site point's EL
+in the note under them.
+
+### Faces cast against existing work or the earth
+
+A pour's **cast against** (its Forms section; a slab's Shoring) names the faces cast against
+existing work or the earth: by number, "1, 3", or "all". Its **faces** readout numbers them, each
+with the way it faces and its length: round the outline as it's drawn, a pad's or a column's 1 S,
+2 E, 3 N, 4 W (as placed facing north), a wall's or strip's right side leg by leg, its far end, its
+left side back and its near end, a loop's outside ring then its inside, a slab's edges round it.
+**Faces against existing work** finds the faces lying on an existing structure or existing pour (within
+25 mm on plan, overlapping it in height) and sets them, as one step to undo. A round column has no
+faces to name: it's cast against **all** round or not at all (face numbers typed for one are left
+out, and its checks say so; the button says to type all).
+
+On those faces: no forms (sheathing, studs, walers, kickers, stakes, braces, side boards, panels, a
+slab's edge forms and brackets, the spreaders and ties that cross to them), the **form contact**
+less their area (said beside it), and the quantities and the forms' summary counted again from
+what's left. A face lying on existing work only part of its height (the work lower, or not as tall
+as the pour) is cast against only there: the form contact drops by that part (its length × the
+height they share), the members wholly within it come out (the ties, walers and spreaders at its
+height, a kicker at its foot), the sheathing, studs and panels running past it are cut back to the
+part left, and the ties and braces above or below it stay.
+A face given by number with nothing known behind it (the earth) is cast against all the way up. A
+wall (or a ply-formed strip) left formed on one side only has no ties: it's a **single-sided form**,
+flagged (warn) that the concrete's full pressure goes back through a single-sided bracing system
+designed by a professional engineer; one cast against on both sides (its ends formed, or not) or on
+every face isn't ("cast against on every face": no forms at all). A column cast against something on
+a face loses its clamps where it is (they can't wrap it): flagged to tie the forms back to the
+existing work, to an engineer's design.
+
+### Dowels drilled and epoxied into existing concrete
+
+A pour can stand **on** existing work (its level "on the footing or existing work it's drawn over";
+the Footing, Wall and Column tools set it when they're drawn on an existing structure or existing
+pour): its bottom is the existing work's top, and it follows it. Its dowels into what it stands on,
+and into the existing work its against faces lie on, are **post-installed**: holes drilled into the
+existing concrete, cleaned, filled with adhesive, the bars set in them and lapped into the new pour
+(`src/dowel-design.js`):
+
+- **Where:** into the top of what it stands on, beside each of a wall's or column's verticals (a
+  wall's only with its **dowels** on), or round a footing's edge at **epoxied dowels apart** (0.4 m),
+  150 mm in from it (a 10 × 20 m pad: 150 dowels), or with **epoxied dowels as a grid over it** on
+  (`dowelGrid`) a grid at that spacing over its whole plan (that pad: 1326); into each face cast
+  against existing work, along it at that spacing in rows up the height the two share, 150 mm in
+  from the ends. Worked out again only when the pour, its levels, its bars or the work it's on or
+  against change.
+- **Each group:** its **hole** (typical for the bar: 10M 14, 15M 20, 20M 25, 25M 32, 30M 38, 35M
+  44 mm; #4 5/8, #5 3/4, #6 7/8, #8 1-1/8 in), its **embedment** (15 bar diameters, to 25 mm or an
+  inch: 15M 250 mm, 25M 400 mm), its projection into the pour (a tension lap, or as far as it goes
+  less 75 mm), all marked "typical adhesive-anchor values: verify against the adhesive maker's
+  ESR / CCMC data".
+- **Checks** (warn): the **edge distance** to the existing element's edges (on plan, and its top
+  and bottom for a face), the **spacing** between dowels, both at least 6 bar diameters and 75 mm
+  (ACI 318-19 17.9 for adhesive anchors, verify; the maker's data governs), and the **embedment**
+  against the existing element's depth (its depth, or its thickness behind a face, less 50 mm).
+- **In the bar list:** straight bars, marked in turn after the pour's own, "drilled & epoxied into E1,
+  face 1", with the mass and counts; drawn at real size, down into the existing work.
+
+A demo element is neither stood on nor dowelled into: it comes out.
+
 ## Claude (`add_concrete`)
 
 Claude places pours as the tools do, through the MCP server's `add_concrete` (`worker/drive/mcp.js`):
@@ -450,6 +549,30 @@ Claude places pours as the tools do, through the MCP server's `add_concrete` (`w
   its `points` on the site, and `on` (its footing's index). `view_site` draws each light grey:
   strips and walls by their outline, pads and square columns as boxes, round columns as circles,
   slabs by their outline, numbered with their index and label.
+- `status`: `existing` or `demo` (no `forms`, `bars`, pour or `against` with them; listed with their
+  `status`, without forms, stage or rebar; drawn darker grey or red).
+- `against`: face numbers (`[ 1, 4 ]`), `'all'`, or the `get_project` index of an existing structure
+  or pour (with `version`): the faces lying on it within 25 mm on plan and sharing at least 10 mm
+  of height with it (as the editor's button; refused, saying both levels, where they don't), cast
+  against only as far up as it goes. Faces by number are cast against all the way up. A round
+  column takes `'all'` only. The reply gives the contact less, and a single-sided wall's warning.
+  Listed as `against`.
+- `on` also takes existing work (an `add_existing` structure, or a pour with status existing), for
+  any element but a slab: it stands on its top. Its dowels into it, and into existing work it's
+  cast `against` by index, are drilled and epoxied: the reply gives each group's count, size, hole,
+  embedment, lap and least edge distance, and any edge, spacing or embedment warning.
+- `add_existing`: an outline (`points`) or a rectangle (`east`, `north`, `width`, `length`,
+  `heading`) between `bottom` and `top` (or either with `height`; with none, 1 m on the ground;
+  100 m tall at the most, a taller one refused),
+  `label` (E1...), `colour`, `status` existing or demo. Listed with its `points`, `area`, `height`,
+  `volume`, `bottom`, `top`; drawn its colour, demo red.
+- The datum: `set_datum` (`el`, null to clear) or `create_project`'s `datum`. With one set,
+  `get_project` gives `datum: { site_point_el }` and each level's EL beside it (`bottom_el`,
+  `top_el`, `soffit_el`), and every level argument X takes `X_el` instead (`bottom_el`, `top_el`,
+  `soffit_el`, `rim_el`, `invert_start_el`, `invert_end_el`, `finished_height_el`, a markup point's
+  `up_el`): X = X_el minus the datum. Without one, an `_el` is refused.
+- `add_section`: a section line from `a` to `b` looking `left` or `right`; the reply says which pours
+  and existing structures it cuts, and `get_project` lists the sections.
 
 ## The rules
 
@@ -511,6 +634,12 @@ Claude places pours as the tools do, through the MCP server's `add_concrete` (`w
 | Circular ties | lapped 150 mm (6 in), hooked | ACI 318-19 25.7.2.4 (CSA the same, verify) |
 | Chairs | about 1 m apart both ways; footings on concrete blocks | tool default after CRSI Placing Reinforcing Bars |
 | Hatched sheets | over 4000 bars in a pour | tool default |
+| Against | a face lies on existing work within 25 mm (its quarter, middle and three-quarter points) | tool default |
+| Single-sided forms | a wall formed one side only: no ties, braced back to an engineer's design | ACI 347R-14; WorkSafeBC Part 20; CSA S269.1 |
+| Adhesive dowel holes | 10M 14, 15M 20, 20M 25, 25M 32, 30M 38, 35M 44, 45M 57, 55M 70 mm; #3 1/2 to #18 2-3/4 in | typical; verify against the adhesive maker's ESR / CCMC data |
+| Adhesive dowel embedment | 15 db, to 25 mm (CSA) or 1 in (ACI) | typical; verify against the adhesive maker's ESR / CCMC data |
+| Adhesive dowel edge and spacing | at least 6 db and 75 mm | ACI 318-19 17.9 (verify); the maker's data |
+| Demo haul | 2.4 t/m³ | tool default |
 
 ### WorkSafeBC and CSA
 
@@ -558,6 +687,9 @@ Figures used as the plan gave them, to be checked against the source's own table
   spacing and 7.8.1's least slab steel; the circular ties' 150 mm overlap in CSA's terms.
 - The column dowels' hook direction (out from the column here) and the wall dowels' (across the
   footing, or along a narrow one): the engineer's drawings say which.
+- The adhesive dowels' holes, 15 db embedment and 6 db edge distance and spacing against an
+  adhesive maker's evaluation report (ICC-ES ESR, CCMC), and ACI 318-19 17.9's clause numbers; the
+  CSA A23.3 Annex D equivalents.
 
 ## For developers
 
@@ -621,6 +753,18 @@ Figures used as the plan gave them, to be checked against the source's own table
   The card is `src/bar-list-card.js` (`setUpBarListCard`), styled in `src/concrete.css`.
   `window.twin.concrete` adds `barCard` (its `open`, `refresh`, `csv`) and `barsShown`, and
   `designOf( entry )` adds `rebar`.
+- **Existing work:** `src/existing-design.js` (`EXISTING` = `existing-structure`, `normaliseExisting`,
+  `saveExisting`, `existingShape`, `existingLevels`, `rectangleOutline`, `existingNotes`), drawn and
+  edited by `src/existing.js` (`setUpExisting`: the kind, the tool, `structures`, `levelsOf`); a
+  pour's `status` (`STATUSES`, `isExisting`, `existingPlan`, `existingFlags` in
+  `concrete-design.js`); `src/against-design.js` (`pourFaces`, `againstFaces`, `applyAgainst`,
+  `facesTouching`, `facesWords`; `againstOf` in `concrete-design.js`); `src/dowel-design.js`
+  (`epoxyDowels`, `withDowels`, `holeOf`, `embedmentOf`, `leastEdge`, `leastSpacing`); the datum
+  `src/datum.js` (`normaliseDatum`, `saveDatum`, `elevationText`) and `src/datum-setting.js` (the
+  Show panel's input, the `datum` layout extra; `window.twin.datum`). New keys save only where set:
+  `status`, `against`, `dowelSize`, `dowelAt`, a footing's `on` and `dowelGrid`. `designOf( entry )`'s `rebar` has
+  `dowels` (the groups) where there are some, and its plan `against` and `oneSided`. Sections take
+  `concrete` and `datum` in their sources (`site-section.js` `polygonSpans`, `levelText( y, datum )`).
 - **Claude:** `worker/drive/mcp.js`'s `add_concrete` (`addConcrete`, `pourBars`, `pourSaid`) and
   `get_project`'s and `view_site`'s pours (`pourOut`, `pourShapeOn`), using the same pure modules;
   the Worker bundle has no three.js.
@@ -629,4 +773,9 @@ Figures used as the plan gave them, to be checked against the source's own table
   test:concrete-ui` (Playwright, `TEST_VITE_PORT`, `TEST_SCREENSHOTS=<folder>` for pictures: the
   bars drawn where planned, the stages and the Rebar row, the bar list card and its CSV, switching
   to ACI, the checks in the P panel) and `npm run test:build-mcp` (`add_concrete`, `get_project`'s
-  pours and `view_site`).
+  pours and `view_site`; building on existing concrete: status, `add_existing`, `set_datum` and the
+  `_el` arguments, `against`, the epoxied dowels, `add_section`). `npm run test:existing` (Node: the
+  status, existing structures, the datum, faces against, the dowels, a section through them) and
+  `npm run test:existing-ui` (Playwright, `TEST_SCREENSHOTS`: the datum typed in, the Existing
+  structure tool, a block cast against an existing L and dowelled in, a demo pedestal, an existing
+  pour's P panel, a column on existing work, a section in EL, saved and reloaded).

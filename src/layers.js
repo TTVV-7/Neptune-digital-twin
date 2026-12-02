@@ -34,7 +34,9 @@ import { addLayer as addCadLayer, emptyLayers, itemLocked, itemShown, layerById,
 // sections coloured by layer take its colour, and greyed while it's locked (markups.js,
 // section-lines.js: onDrawingChange). The project's layers, the kind locks and the drawing settings
 // (dimension precision) are saved with the layout (the cadLayers extra) and so shown on its share
-// link as their author left them; the eyes by kind stay each viewer's own.
+// link as their author left them; the eyes by kind stay each viewer's own. A CAD drawing's layers
+// (cad-underlays.js) are listed under its name after yours, folding away, each with its eye,
+// colour and padlock, and an eye for them all.
 
 const STORAGE_KEY = 'neptune-twin.layers';
 // Narrower than this (px) counts as a phone: the panel starts folded away, as the Controls do.
@@ -124,6 +126,10 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 	const layerListeners = new Set();
 	// The drawing layer whose name is being typed over, if any.
 	let renaming = null;
+	// A CAD drawing's layers (cad-layers.js groups, cad-underlays.js): what each group is called and
+	// what's on each of its layers ({ nameOf( group ), countOf( layer ) }), and the groups folded.
+	let groups = { nameOf: () => null, countOf: () => 0 };
+	const folded = new Set();
 	models.concealed = entry => before || hiddenLayers.has( layerOf( entry ) ) || ! itemShown( entry, cad );
 	models.layerLocked = entry => itemLocked( entry, cad, layerOf );
 
@@ -369,6 +375,29 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 	cadElement.addEventListener( 'click', e => {
 
 		if ( e.target.closest( '.add-layer' ) ) return newLayer();
+		// A drawing's group: folded or opened, or all its layers shown or hidden.
+		const fold = e.target.closest( '[data-fold]' );
+		if ( fold ) {
+
+			const group = fold.dataset.fold;
+			if ( folded.has( group ) ) folded.delete( group );
+			else folded.add( group );
+			return render();
+
+		}
+
+		const all = e.target.closest( '[data-group-eye]' );
+		if ( all ) {
+
+			const group = all.dataset.groupEye;
+			const own = cad.layers.filter( layer => layer.group === group );
+			const on = ! own.some( layer => layer.shown );
+			let next = cad;
+			for ( const layer of own ) next = updateLayer( next, layer.id, { shown: on } );
+			return setCad( next );
+
+		}
+
 		const row = e.target.closest( '[data-cad-layer]' );
 		const layer = row && layerById( cad, row.dataset.cadLayer );
 		if ( ! layer ) return;
@@ -385,7 +414,8 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 	cadElement.addEventListener( 'dblclick', e => {
 
 		const row = e.target.closest( '[data-cad-layer]' );
-		if ( row && e.target.closest( '.name' ) ) startRename( row.dataset.cadLayer );
+		// A drawing's layers keep their names (Replace drawing matches them by name).
+		if ( row && ! row.dataset.group && e.target.closest( '.name' ) ) startRename( row.dataset.cadLayer );
 
 	} );
 	cadElement.addEventListener( 'input', e => {
@@ -504,7 +534,8 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 		const locked = lockedEntries().length;
 		const counts = Object.fromEntries( cad.layers.map( layer => [ layer.id, 0 ] ) );
 		for ( const entry of models.entries ) if ( ! entry.placing && entry.layer in counts ) counts[ entry.layer ] ++;
-		const key = JSON.stringify( [ dock.open, before, site, items, hidden, locked, cad, counts, renaming ] );
+		const groupNames = [ ...new Set( cad.layers.filter( layer => layer.group ).map( layer => layer.group ) ) ].map( group => [ group, groups.nameOf( group ) ] );
+		const key = JSON.stringify( [ dock.open, before, site, items, hidden, locked, cad, counts, renaming, groupNames, [ ...folded ] ] );
 		if ( key !== shown ) {
 
 			shown = key;
@@ -581,13 +612,15 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	}
 
-	// Your layers: a heading and a row each (nothing while there are none); and the precision.
+	// Your layers: a heading and a row each (nothing while there are none); then each CAD drawing's
+	// layers under its name, folding away; and the precision.
 	function drawCad( counts ) {
 
 		const heading = document.createElement( 'header' );
 		heading.className = 'cad-heading';
 		heading.innerHTML = '<h3>Your layers</h3>';
-		const rows = cad.layers.map( layer => {
+		const own = cad.layers.filter( layer => ! layer.group );
+		const rows = own.map( layer => {
 
 			const row = Object.assign( document.createElement( 'div' ), { className: `cad-layer${ layer.locked ? ' locked' : '' }${ layer.shown ? '' : ' off' }` } );
 			row.dataset.cadLayer = layer.id;
@@ -607,7 +640,43 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 			return row;
 
 		} );
-		cadElement.replaceChildren( ...rows.length ? [ heading, ...rows ] : [] );
+		// A CAD drawing's layers: its name with a fold and an eye for them all, then a row each (an eye,
+		// its name as in the drawing, what's on it, its colour and a padlock: locked, its lines can't be
+		// clicked; they're deleted with the drawing).
+		const drawings = [];
+		for ( const group of new Set( cad.layers.filter( layer => layer.group ).map( layer => layer.group ) ) ) {
+
+			const list = cad.layers.filter( layer => layer.group === group );
+			const open = ! folded.has( group );
+			const anyShown = list.some( layer => layer.shown );
+			const head = Object.assign( document.createElement( 'div' ), { className: 'cad-group' } );
+			head.innerHTML = `<button type="button" class="fold" data-fold="${ group }" aria-expanded="${ open }" title="${ open ? 'Fold its layers away' : 'Show its layers' }">${ open ? '▾' : '▸' }</button>`
+				+ `<button type="button" class="eye" data-group-eye="${ group }" aria-pressed="${ anyShown }" title="${ anyShown ? 'Hide all its layers' : 'Show all its layers' }">${ anyShown ? EYE : EYE_OFF }</button>`
+				+ '<span class="name"></span>'
+				+ `<span class="count">${ list.length } layer${ list.length === 1 ? '' : 's' }</span>`;
+			head.querySelector( '.name' ).textContent = groups.nameOf( group ) ?? 'CAD drawing';
+			head.querySelector( '.name' ).title = 'A CAD drawing\'s layers (DXF)';
+			drawings.push( head );
+			if ( ! open ) continue;
+			for ( const layer of list ) {
+
+				const row = Object.assign( document.createElement( 'div' ), { className: `cad-layer grouped${ layer.locked ? ' locked' : '' }${ layer.shown ? '' : ' off' }` } );
+				row.dataset.cadLayer = layer.id;
+				row.dataset.group = group;
+				row.innerHTML = `<button type="button" class="eye" aria-pressed="${ layer.shown }" title="${ layer.shown ? 'Hide' : 'Show' } this layer">${ layer.shown ? EYE : EYE_OFF }</button>`
+					+ '<span class="name"></span>'
+					+ `<span class="count">${ groups.countOf( layer ) }</span>`
+					+ `<input class="colour" type="color" value="${ layer.colour }" title="Its colour" aria-label="Layer colour">`;
+				row.append( lockButton( layer.locked, layer.locked ? 'Unlock: its lines can be clicked again' : 'Lock: its lines can\'t be clicked (snaps still find them)' ) );
+				row.querySelector( '.name' ).textContent = layer.name;
+				row.querySelector( '.name' ).title = layer.name;
+				drawings.push( row );
+
+			}
+
+		}
+
+		cadElement.replaceChildren( ...rows.length ? [ heading, ...rows ] : [], ...drawings );
 		const select = settingsElement.querySelector( '.precision' );
 		if ( Number( select.value ) !== cad.precision ) select.value = String( cad.precision );
 
@@ -689,6 +758,14 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 		},
 		setDrawing: ( state, options ) => setCad( normaliseLayers( saveLayers( state ) ?? {} ), options ),
+		// How a CAD drawing's group of layers is named and counted ({ nameOf( group ), countOf( layer ) }).
+		setGroups( spec ) {
+
+			groups = { ...groups, ...spec };
+			shown = '';
+			render();
+
+		},
 		addDrawingLayer: newLayer,
 		deleteDrawingLayer: deleteLayer,
 		// Put entries on a drawing layer (an id, or null), as one step to undo.

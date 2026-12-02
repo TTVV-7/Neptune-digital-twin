@@ -57,16 +57,21 @@ const BAR_SPACING = { least: 0.05, most: 1 };
 export const FOOTING_SHAPES = { 'strip, along a path': 'strip', 'pad': 'pad' };
 export const FOOTING_FORMS = { 'lumber side boards on stakes': 'lumber', 'ply forms (studs, walers, ties)': 'ply', 'none: cast against the earth': 'earth' };
 export const WALL_FORMS = { 'job-built ply (studs, walers, ties)': 'job-built', 'hand-set aluminium panels': 'hand-set', 'crane-set gang panels': 'gang' };
-export const LEVEL_BY = { 'on the ground under it': 'ground', 'at a level': 'level' };
-export const WALL_LEVEL_BY = { 'on the ground under it': 'ground', 'at a level': 'level', 'on the footing it\'s drawn over': 'footing' };
+export const LEVEL_BY = { 'on the ground under it': 'ground', 'at a level': 'level', 'on the existing work it\'s drawn over': 'footing' };
+export const WALL_LEVEL_BY = { 'on the ground under it': 'ground', 'at a level': 'level', 'on the footing or existing work it\'s drawn over': 'footing' };
 export const BRACE_SIDES = { 'right of the path (first to last)': 'right', 'left of the path': 'left', 'none (held another way)': 'none' };
 export const CODES = { 'CSA (metric bars, A23.1 / A23.3)': 'csa', 'ACI 318 (# bars)': 'aci' };
+// A pour's status: new (to be poured: the default, formed, barred and ordered), existing (in place:
+// drawn for reference, hatched grey) or demo (to be demolished: drawn red). Existing and demo pours
+// have no forms, bars, order or form pressure.
+export const STATUSES = { 'new: to be poured': 'new', 'existing: in place': 'existing', 'demo: to be demolished': 'demo' };
+export const isExisting = params => params?.status === 'existing' || params?.status === 'demo';
 export const STAGES = { 'bars only (no forms)': 'bars', 'formed, bars in': 'formed', 'poured, forms on': 'poured', 'stripped': 'stripped' };
 export const SLAB_LEVEL_BY = { 'its soffit a height over the ground': 'height', 'its soffit at a level': 'level' };
 export const SLAB_SUPPORTS = { 'steel post shores (20 kN)': 'post-shores', 'aluminium post shores (45 kN)': 'alu-shores', 'frame towers (22 kN a leg)': 'frames', 'on grade (edge forms only)': 'on-grade' };
 export const BEAM_OPTIONS = { 'aluminium joists and stringers': 'aluminium', 'timber H20 beams': 'timber' };
 export const COLUMN_SECTIONS = { 'square': 'square', 'rectangular': 'rect', 'round': 'round' };
-export const COLUMN_LEVEL_BY = { 'on the ground under it': 'ground', 'at a level': 'level', 'on the pad footing it\'s on': 'footing' };
+export const COLUMN_LEVEL_BY = { 'on the ground under it': 'ground', 'at a level': 'level', 'on the pad footing or existing work it\'s on': 'footing' };
 // A column's forms, for its section.
 export function COLUMN_FORMS( section ) {
 
@@ -85,7 +90,8 @@ const FC_VALUES = Object.values( FC );
 // its tool saves only its points (or its shape), its label and what's been changed.
 export function defaultsFor( kind, params = {} ) {
 
-	const shared = { label: '', fc: 25, exposure: 'N', code: 'csa', cover: 0, aggregate: 20, waste: null, stage: 'formed' };
+	// Dowels drilled and epoxied into existing work (dowel-design.js): their size and spacing.
+	const shared = { label: '', fc: 25, exposure: 'N', code: 'csa', cover: 0, aggregate: 20, waste: null, stage: 'formed', status: 'new', against: [], dowelSize: softConvert( '15M', params.code === 'aci' ? 'aci' : 'csa' ), dowelAt: 0.4 };
 	const pour = { rate: 1.5, temp: 10, density: DENSITY, cement: 'gu', placement: 'top' };
 	// The bars' sizes are the code's: 15M, or #5 by ACI 318 (rebar-sizes.js softConvert).
 	const bar = size => softConvert( size, params.code === 'aci' ? 'aci' : 'csa' );
@@ -107,7 +113,7 @@ export function defaultsFor( kind, params = {} ) {
 
 	}
 
-	return { ...shared, shape: 'strip', width: 0.6, length: 1.5, depth: 0.3, levelBy: 'ground', bottom: null, forms: 'lumber', surface: 'C', ...pour, longSize: bar( '15M' ), longCount: 2, crossSize: bar( '10M' ), crossAt: 0, topCount: 0, matSize: bar( '15M' ), matAt: 0.3, topMatAt: 0 };
+	return { ...shared, shape: 'strip', width: 0.6, length: 1.5, depth: 0.3, levelBy: 'ground', bottom: null, on: '', forms: 'lumber', surface: 'C', ...pour, longSize: bar( '15M' ), longCount: 2, crossSize: bar( '10M' ), crossAt: 0, topCount: 0, matSize: bar( '15M' ), matAt: 0.3, topMatAt: 0, dowelGrid: false };
 
 }
 
@@ -163,6 +169,10 @@ function sharedKeys( p, d ) {
 		aggregate: Math.round( clamp( p.aggregate, 10, 40, d.aggregate ) ),
 		waste: p.waste === null || p.waste === undefined || p.waste === '' ? null : round( clamp( p.waste, 0, 25, 5 ), 1 ),
 		stage: Object.values( STAGES ).includes( p.stage ) ? p.stage : d.stage,
+		status: Object.values( STATUSES ).includes( p.status ) ? p.status : 'new',
+		// Faces cast against existing work or the earth (against-design.js): 'all', or their numbers.
+		against: againstOf( p.against ),
+		...barKeys( p, d, { dowelSize: 'size', dowelAt: 'spacing' } ),
 	};
 
 }
@@ -218,12 +228,16 @@ export function normaliseFooting( p = {} ) {
 		width: round( clamp( p.width, 0.2, 10, d.width ), 3 ),
 		length: round( clamp( p.length, 0.2, 20, d.length ), 3 ),
 		depth: round( clamp( p.depth, 0.1, 3, d.depth ), 3 ),
-		levelBy: p.levelBy === 'level' ? 'level' : 'ground',
+		levelBy: Object.values( LEVEL_BY ).includes( p.levelBy ) ? p.levelBy : 'ground',
 		bottom: level( p.bottom ),
+		// The existing work it stands on (levelBy 'footing'): its id.
+		on: linkId( p.on ),
 		forms: Object.values( FOOTING_FORMS ).includes( p.forms ) ? p.forms : d.forms,
 		surface: surfaceOf( p, d ),
 		...pourKeys( p, d ),
 		...barKeys( p, d, { longSize: 'size', longCount: 'count', crossSize: 'size', crossAt: 'spacing', topCount: 'count', matSize: 'size', matAt: 'spacing', topMatAt: 'spacing' } ),
+		// Its epoxied dowels into existing work it stands on as a grid over its plan, not round its edge.
+		dowelGrid: p.dowelGrid === true,
 	};
 
 }
@@ -324,7 +338,7 @@ function saveOf( kind, params ) {
 
 		}
 
-		if ( key === 'drops' && Array.isArray( value ) && ! value.length ) continue;
+		if ( ( key === 'drops' || key === 'against' ) && Array.isArray( value ) && ! value.length ) continue;
 		// A square or round column's length is its width: not saved.
 		if ( kind === COLUMN && key === 'length' && params.section !== 'rect' ) continue;
 		if ( Object.hasOwn( d, key ) && d[ key ] === value ) continue;
@@ -684,6 +698,51 @@ export function pourFlags( kind, params, shape, levels, { offFooting = false, fo
 	const sharp = params.points && ( kind === WALL || ( kind === FOOTING && params.shape !== 'pad' ) ) ? sharpBends( params.points ) : 0;
 	if ( sharp ) add( 'sharp-bend', 'note', `${ sharp } bend${ sharp > 1 ? 's turn' : ' turns' } more than ${ SHARPEST }°: drawn bevelled, and hard to form; square it up or split the pour there.`, 'tool default' );
 	return flags;
+
+}
+
+// --- against -------------------------------------------------------------------------------------
+
+// At most this many faces by number (against-design.js numbers them).
+const MOST_FACES = 200;
+
+// A pour's against as kept: 'all', or the faces' numbers, each once, in order ([] for none).
+export function againstOf( value ) {
+
+	if ( value === 'all' ) return 'all';
+	if ( typeof value === 'string' ) return againstOf( parseFaces( value ) );
+	if ( ! Array.isArray( value ) ) return [];
+	const out = [ ...new Set( value.map( Number ).filter( n => Number.isInteger( n ) && n >= 1 && n <= MOST_FACES ) ) ].sort( ( a, b ) => a - b );
+	return out;
+
+}
+
+// "1, 3" or "all" typed in: [ 1, 3 ] or 'all' ('' or junk: none).
+export function parseFaces( text ) {
+
+	const words = String( text ?? '' ).trim().toLowerCase();
+	if ( words === 'all' ) return 'all';
+	return words.split( /[\s,;]+/ ).filter( Boolean ).map( Number ).filter( Number.isInteger );
+
+}
+
+// --- existing and demo -----------------------------------------------------------------------------
+
+// An existing or demo pour's forms plan: none (nothing to form), as wallForms' plan is shaped.
+export function existingPlan( params ) {
+
+	return { system: 'none', label: params.status === 'demo' ? 'to be demolished' : 'existing', pressure: null, spacing: {}, members: [], quantities: { contact: 0 }, contact: 0, summary: '', flags: [] };
+
+}
+
+// Demo concrete's weight to haul (t/m³, tool default: reinforced concrete at about 2.4).
+export const DEMO_DENSITY = 2.4;
+
+// What an existing or demo pour's Notes say: [ { id, level, text, source } ].
+export function existingFlags( params, shape ) {
+
+	if ( params.status === 'demo' ) return [ { id: 'demo', level: 'note', text: `To be demolished: about ${ shape.volume.toFixed( 2 ) } m³ to break out and haul (about ${ ( shape.volume * DEMO_DENSITY ).toFixed( 1 ) } t at ${ DEMO_DENSITY } t/m³). Check it for bars, post-tensioning and services, and shore whatever it holds up, before it's cut.`, source: 'tool default; WorkSafeBC Part 20 (demolition, verify)' } ];
+	return [ { id: 'existing', level: 'note', text: 'Existing concrete, drawn as it is: nothing to form, place or order. Check its size, level and condition on site, and scan it (GPR) for bars before drilling into it.', source: 'tool default' } ];
 
 }
 

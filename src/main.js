@@ -28,6 +28,7 @@ import { setUpLaydown } from './laydown.js';
 import { setUpTowerCranes } from './tower-crane.js';
 import { setUpRows } from './rows.js';
 import { setUpMarkups } from './markups.js';
+import { setUpCadUnderlays } from './cad-underlays.js';
 import { accountMapsKey, loadConfig, setUpCloud } from './cloud.js';
 import { BUILD_APP, noMapReason, openBlankProject, setUpLegalLinks, setUpSitePicker } from './product.js';
 import { setUpLogo } from './logo.js';
@@ -43,7 +44,7 @@ import { setUpSectionLines } from './section-lines.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 
 // Features that plug into the app (see `features` in start()); each is a function taking the context.
-const FEATURES = [ setUpEarthworks, setUpExcavator, setUpLaydown, setUpTowerCranes, setUpRows, setUpMarkups, setUpCloud ];
+const FEATURES = [ setUpEarthworks, setUpExcavator, setUpLaydown, setUpTowerCranes, setUpRows, setUpMarkups, setUpCadUnderlays, setUpCloud ];
 
 const STORAGE_KEY = 'neptune-twin.google-api-key';
 const ENV_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
@@ -289,7 +290,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// restored, so what's hidden in it stays hidden as it loads.
 		layers = createLayers( { models, layout, library, flattening, isDriving: () => driver.active, legend, setLocked: ( entries, on ) => sidebar.setLocked( entries, on ), getSidebar: () => sidebar } );
 		// The P panel's layer dropdown: the project's drawing layers, and putting things on one.
-		panel.drawingLayers = { options: () => ( { 'no layer': '', ...Object.fromEntries( layers.drawing.layers.map( layer => [ layer.name, layer.id ] ) ) } ), assign: ( entries, id ) => layers.assignLayer( entries, id ) };
+		// (Your own layers: not a CAD drawing's, which are its own.)
+		panel.drawingLayers = { options: () => ( { 'no layer': '', ...Object.fromEntries( layers.drawing.layers.filter( layer => ! layer.group ).map( layer => [ layer.name, layer.id ] ) ) } ), assign: ( entries, id ) => layers.assignLayer( entries, id ) };
 		layers.onLayersChange( () => panel.refreshLayers() );
 		// Build Pro's company logo on the equipment (logo.js), from the editor's own API (api/ beside it).
 		if ( BUILD_APP ) setUpLogo( { models, layers, apiBase: 'api/' } );
@@ -306,6 +308,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// (onUpdate), rows in the Show panel and what Before takes away (layers.addLayer,
 		// layers.onBeforeAfter) and its own DOM and CSS. They're set up before the saved layout is
 		// restored, so their kinds and extras are known by then.
+		let datumSetting = null;
 		const features = {
 			scene, camera, renderer, canvas: renderer.domElement, tiles, ground, models, layout, sidebar, panel,
 			controls, driver, flattening, layers, library, getGround, getPlayer, feetPosition, snaps,
@@ -319,6 +322,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 			addMapEdit: fn => mapEdits.push( fn ),
 			showBanner: ( message, ms = 8000 ) => showBanner( message, ms ),
 			toast,
+			// The project's datum (the site point's EL, datum.js), or null: set up with the earthworks.
+			getDatum: () => datumSetting?.el ?? null,
 		};
 		const started = await Promise.all( FEATURES.map( async setUp => {
 
@@ -335,6 +340,13 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 			}
 
 		} ) );
+		datumSetting = started[ FEATURES.indexOf( setUpEarthworks ) ]?.datum ?? null;
+		// A new datum: the panels that show levels as EL (an underlay's) shown again.
+		datumSetting?.onChange( () => {
+
+			for ( const entry of models.entries ) panel.refresh?.( entry );
+
+		} );
 		// The Measure tool (M), after the markups it keeps measurements as.
 		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
 		if ( markups ) setUpMeasureTool( { ...features, markups } );
@@ -363,7 +375,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 
 	} );
 
-	setUpDragAndDrop( models, () => {
+	setUpDragAndDrop( models, () => sidebar, () => {
 
 		// Drop new models 20 m in front of the player (in plan view, in the middle of the view).
 		const ahead = new Vector3( - Math.sin( controls.yaw ), 0, - Math.cos( controls.yaw ) ).multiplyScalar( controls.plan ? 0 : 20 );
@@ -587,7 +599,7 @@ function showLibraryCredits( library ) {
 
 }
 
-function setUpDragAndDrop( models, getPlacement ) {
+function setUpDragAndDrop( models, getSidebar, getPlacement ) {
 
 	// Files can be dropped anywhere; library cards only on the scene (see sidebar.js).
 	window.addEventListener( 'dragover', e => {
@@ -601,6 +613,15 @@ function setUpDragAndDrop( models, getPlacement ) {
 		// Library items dragged from the sidebar are handled there.
 		if ( ! e.dataTransfer.types.includes( 'Files' ) ) return;
 		const files = [ ...e.dataTransfer.files ];
+		// A CAD drawing (.dxf, or a .dwg to be told to save as DXF): as the library's Import takes it.
+		const drawing = files.find( file => /\.(dxf|dwg)$/i.test( file.name ) );
+		if ( drawing && getSidebar() ) {
+
+			getSidebar().importFile( drawing );
+			return;
+
+		}
+
 		const isModel = file => /\.(glb|gltf)$/i.test( file.name );
 		const modelFiles = files.filter( isModel );
 		// Anything else dropped alongside a .gltf is treated as its .bin and texture files.

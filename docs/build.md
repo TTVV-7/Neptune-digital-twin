@@ -815,7 +815,8 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
   | Manholes | the structure from base to rim, its inside hollow, rim and invert | `manhole-design.js` |
   | Items | their box from base to top where the line crosses it, named | the item's footprint |
   | Stockpiles | in the ground after, named in what it cuts | `terrain.pileAt` |
-  | Datums | a level every metre (0.5 m at 1:50, wider where they'd crowd) in the left margin with a faint line across, EL 0.00 (the site point) dash-dot, chainage ticks along the bottom (the first of 1, 2, 5, 10, 20... m giving at most ten) | |
+  | Concrete | each pour and existing structure where the line crosses its outline (any shape: an L's notch is out), from its bottom to its top: new concrete stippled, existing hatched grey, demo hatched red; "E1 (existing) · top EL 101.018" over it, its bottom ("u/s" new, "bot" existing) beside it, on its right, or its left or under it where that would land on something else cut | `concrete.js` `designOf`, `existing.js` |
+  | Datums | a level every metre (0.5 m at 1:50, wider where they'd crowd) in the left margin with a faint line across (all to the same decimals: 101.0, 101.5), EL 0.00 (the site point) dash-dot, chainage ticks along the bottom (the first of 1, 2, 5, 10, 20... m giving at most ten). With the project's datum set ([concrete.md](concrete.md#the-datum)) the levels fall on round geodetic ELs and every level written (the margin, rims, inverts, the concrete's tops) is an EL; the note under it says the site point's EL | |
 
   Under it: **SECTION A-A** and its scales, and a list of what it cuts in order along it, with
   their chainages. **Export SVG** saves the drawing black on white, to scale in millimetres
@@ -825,9 +826,11 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
   params: { points: [ [ e, n ], [ e, n ] ], label, looks, below } }`, its points from its origin
   as a markup's; `looks` and `below` only when they aren't 1 and 2 (`saveSection`), so old layouts
   (which have none) save byte for byte.
-- **Claude:** `get_project` lists each one ("Section A-A from (-10, 5) to (30, 5), looking north",
-  its length and its two points), `view_site` draws it as a red dashed line labelled A-A, and
-  `remove_items` takes it away. There's no tool to add one yet.
+- **Claude:** `add_section` adds one from `a` to `b` (`{ east, north }`), `looks` `left` (the
+  default) or `right` of A → B, `label` (else the next free letter) and `below`; its answer says
+  which pours and existing structures it cuts. `get_project` lists each one ("Section A-A from (-10,
+  5) to (30, 5), looking north", its length and its two points) and all of them under `sections`,
+  `view_site` draws it as a red dashed line labelled A-A, and `remove_items` takes it away.
 - **A planning aid:** the card says so; walls, supports, anchors and pipes are an engineer's to
   design.
 - **Tests:** `npm run test:site-section` (Node: a pit cut along u is its own section across, at 45°
@@ -871,6 +874,11 @@ locked and coloured together.
 - **Colour by layer:** a markup's colour can be **By layer** (AutoCAD's ByLayer; new markups drawn
   on a layer of your own start so), drawn in its layer's colour, white on no layer. Section lines on
   a layer take its colour; on none they're red as before. Markups with a colour of their own keep it.
+- **A CAD drawing's layers** (an imported DXF, [below](#cad-drawings-dxf)) are listed under its name
+  after yours, in a group that folds away, with an eye for them all; each has its eye, colour and
+  padlock, but isn't current, renamed or deleted on its own, nor offered in the P panel's layer
+  dropdown, and doesn't count towards the 100 layers of your own (a drawing brings up to 2000).
+  Saved with `group: <its item id>`.
 - **Drawing settings:** the select beside + Layer: what dimensions (and the Measure card) are
   written to, **0.1 m** (as before), **0.01 m** or **0.001 m**.
 - **Saved** with the project: the layout extra `cadLayers` `{ layers: [ { id, name, colour, shown?,
@@ -893,6 +901,42 @@ locked and coloured together.
   unaffected; a container put on it from the P panel and undone; deleted and undone; Excavations
   locked; 0.01 m precision; saved, reloaded and opened by another viewer; an old layout byte for
   byte), and `npm run test:build-mcp`.
+
+## CAD drawings (DXF)
+
+An AutoCAD drawing laid over the site as an underlay, to plan over and trace (all of it in
+[cad-import.md](cad-import.md); `src/dxf.js`, `src/cad-underlay-design.js`, `src/cad-underlays.js`).
+
+- **Getting one:** the editor reads **DXF**, not DWG (AutoCAD's closed format, refused with what to
+  do): in AutoCAD **Save As > AutoCAD 2018 DXF** (ASCII; any version from R12 on), or convert with
+  the free **ODA File Converter**. Bind xrefs and freeze what you don't need first.
+- **Importing:** **Import** in the library takes a `.dxf` as well as a layout, or drop it on the
+  page. Its card: the file and its size, a **preview** in its layers' colours, its **units** (from
+  `$INSUNITS`, else guessed by its size; changeable later), **where it goes** (its middle in the
+  middle of the view; its coordinates as metres east and north of the site point, for a drawing
+  surveyed from it; or a point of it on the site point), its **turn**, **draped on the ground** or
+  **flat at a level**, and its **layers** with what's on each (untick to leave out) and the size
+  it'll take. One step to undo.
+- **On the site:** lines one pixel wide over the map and under what's placed, its text flat at its
+  true height, draped on the ground read under it or flat at its level; a click on a line selects
+  it (anywhere else goes through). Its **P panel**: units, scale, base point, **Pick base point on
+  the drawing**, **Base point to the site point**, **Zoom to the drawing**, **Replace drawing...**
+  (a revision in its place, its layers' colours and states kept by name).
+- **Its layers:** each DXF layer a drawing layer in a group under the drawing's name in the Show
+  panel (fold, an eye for all), each with its eye, colour (the DXF's to start: true colour or ACI)
+  and padlock (its lines not clicked; still snapped to). Off or frozen in the DXF, off here.
+- **Snaps:** its vertices (endpoint), straight pieces' and arcs' middles, circles' and arcs' centres,
+  crossings, nearest and perpendicular, named "Endpoint: plan · C-PIT", so pits, trenches and
+  dimensions are traced straight over it.
+- **Print sheets:** its lines and words as vectors in its layers' colours (white black).
+- **Size:** kept to the room left in the project's 1 MB (750 kB at most): simplified to 2 mm, to the
+  millimetre, packed; bigger drawings lose hatch outlines, then text, then detail, and say so; one
+  that doesn't fit even then is refused, saying so.
+- **Claude (MCP):** no import (files don't pass through MCP); `get_project` describes it (`underlay`:
+  file, units, base point, rotation, elevation, extents, layers with counts) and `view_site` draws
+  its linework.
+- **Tests:** `npm run test:dxf`, `npm run test:cad-underlay`, `npm run test:cad-underlay-ui`, and
+  `test:snaps`, `test:build-mcp`.
 
 ## Print sheets
 
@@ -928,7 +972,8 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   white ones black on paper), section lines (chain line, heavy ends, arrows and letters), and the
   outlines of what's placed (a pit's top of the cut and its floor dashed, a trench's or a row's line,
   everything else its footprint, a shaped pit's every loop; kinds named) are vectors in their
-  layer's colour. Under them, the plan view is a picture (raster: the pits' walls, walers and
+  layer's colour, as is an imported CAD drawing's linework and text (left out of the picture under
+  them). The key lists your own layers, not a drawing's. Under them, the plan view is a picture (raster: the pits' walls, walers and
   what's placed as the 3D view draws them, so not measurable as lines), rendered at 200 dpi, camera
   straight down and orthographic to exactly the viewport's ground, tiled when it's bigger than the
   graphics card draws at once (markups and section lines are left out of the picture: they're the
@@ -1059,11 +1104,18 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   [earthworks.md](earthworks.md#manholes), [shoring.md](shoring.md#manhole-pits); `get_project` says
   each manhole's `pit`, with `rail_posts` and `sheeting` where they apply), concrete pours
   (`add_concrete`: a `strip-footing`, `pad-footing`, `wall`, `slab` or `column` with its forms,
-  shoring and `bars`, a wall or column `on` a footing's index, the reply giving the concrete to
-  order, form contact, the forms on level ground, the rebar by size and the checks;
+  shoring and `bars`, a wall or column `on` a footing's index, any but a slab `on` existing work,
+  `status` new, existing or demo, `against` the faces cast against existing work or the earth, the
+  reply giving the concrete to order, form contact, the forms on level ground, the rebar by size,
+  the dowels drilled and epoxied into existing work and the checks;
   [concrete.md](concrete.md#claude-add_concrete); `get_project` gives each pour's `element`,
-  `label`, `size`, `volume`, `forms`, `stage`, `rebar_kg`, `points` and `on`, and `view_site` draws
-  it light grey) and markups
+  `label`, `status`, `size`, `volume`, `forms`, `stage`, `rebar_kg`, `points`, `against`, its levels
+  where they're set and `on`, and `view_site` draws it light grey, existing darker, demo red),
+  existing structures (`add_existing`: an outline or a rectangle between a bottom and a top, existing
+  or demo; [concrete.md](concrete.md#existing-structures)), the project's datum (`set_datum`, or
+  `create_project`'s `datum`: every level argument X then takes X_el, a geodetic EL, and
+  `get_project` gives each level's `_el` beside it; [concrete.md](concrete.md#the-datum)), section
+  lines (`add_section`) and markups
   (`add_markup`: dimensions, aligned or linear, arrows and notes), move and remove things (not those locked in the
   editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour. The
   dashboard's **Build with Claude** box shows the address and disconnects every connected app.

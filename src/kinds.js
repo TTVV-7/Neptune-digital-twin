@@ -24,6 +24,8 @@
 //                              // mode after all, but without its parts marked userData.buildOnly
 //                              // (a flatten area's gravel stays, its red box goes)
 //     altersMap: true,         // changes how Google's mesh is drawn (shown in the attribution)
+//     level: { name(), step(), toShown( up ), fromShown( value ) },  // its height in the P panel
+//                              // shown and typed otherwise (an underlay's as an EL with a datum)
 //     fields: [ { key: 'width', label: 'width (m)', min: 1, step: 0.5, size: true } ],  // P panel
 //                              // numbers; also { key, label, options: { Gravel: 'gravel', ... } } for
 //                              // a dropdown, { key, label, type: 'text' } and { key, label, type: 'color' }.
@@ -110,6 +112,11 @@
 //
 //     pasted( params ) { return params; },  // the params a copy is pasted with (clipboard.js), e.g.
 //                              // without what pins a markup to the item it was copied beside
+//     snapShapes( entry ) { return { polylines, circles }; },  // what object snaps find on it
+//                              // (snaps.js candidatesFor's shapes, on the site), instead of its box
+//     paper( entry, { lines, texts, mm } ) {},  // drawn on a print sheet as lines and words
+//                              // (print-view.js, print-sheet.js drawingOnSheet's), and left out of
+//                              // the plan's picture under them (a CAD underlay)
 
 const kinds = new Map();
 
