@@ -1,0 +1,665 @@
+import {
+	BufferGeometry,
+	DoubleSide,
+	Float32BufferAttribute,
+	Group,
+	Line,
+	LineBasicMaterial,
+	LineLoop,
+	Mesh,
+	MeshBasicMaterial,
+	ShapeUtils,
+	Vector2,
+} from 'three';
+import { registerKind } from './kinds.js';
+import { localToEnu } from './geo.js';
+import { toScreen } from './handles.js';
+import { useFastRaycast } from './raycast.js';
+import { drawnAfterGround } from './models.js';
+import { Parts } from './shoring-models.js';
+import { pour, tieHoles } from './concrete-models.js';
+import { buildForms } from './formwork-runs.js';
+import { pitFrame, pitToEnu } from './excavation-design.js';
+import { MAX_POINTS, nearestOnPath, pathOf, pathPlacement } from './trench-design.js';
+import { EXPOSURE_OPTIONS, FC, FT2, PLY_OPTIONS, STUD_OPTIONS, TIE_OPTIONS } from './concrete-sizes.js';
+import { CEMENTS, PLACEMENTS } from './form-pressure.js';
+import { footingForms, wallForms } from './formwork-design.js';
+import {
+	BRACE_SIDES,
+	FOOTING,
+	FOOTING_FORMS,
+	FOOTING_SHAPES,
+	LEVEL_BY,
+	PREFIX,
+	STAGES,
+	WALL,
+	WALL_FORMS,
+	WALL_LEVEL_BY,
+	concreteOrder,
+	isLoop,
+	newFootingParams,
+	newWallParams,
+	nextLabel,
+	normaliseFooting,
+	normaliseWall,
+	pourFlags,
+	pourLevels,
+	pourShape,
+	saveFooting,
+	saveWall,
+	standsOn,
+} from './concrete-design.js';
+
+// Concrete pours: footings (a strip along a path, or a pad) and walls (along a path, on the ground,
+// at a level or standing on the strip footing they're drawn over), each drawn at real size with the
+// forms a crew would build for it (formwork-design.js lays them out from the concrete's pressure,
+// formwork-runs.js draws them), its concrete, and in its P panel what it takes: concrete to order,
+// form contact area, studs, walers, ties and braces, the pressure the forms are laid out for, with
+// flags and their sources. The design is concrete-design.js's; this is the kinds (saved and moved
+// like any placed thing, their points dragged with the shared handles), the Footing and Wall tools,
+// the P panels, the stages (bars, formed, poured, stripped), the Show panel's Formwork row, and the
+// link from a wall to the footing it stands on (models.idOf), which it follows when the footing
+// moves. docs/concrete.md explains it for users.
+
+// Said in every pour's P panel: what the figures are, and aren't.
+const PLANNING_AID = 'A planning aid, not a design or a compliance check: nothing here sizes a footing or wall for its loads. Forms and shores laid out from typical capacities and the standard three-span checks; the formwork and falsework actually built are to a professional engineer\'s design where WorkSafeBC Part 20 and CSA S269.1 require one, and the reinforcement is the structural engineer\'s: this only checks how it\'s detailed.';
+// A pour's path is clicked within this far of its width (m).
+const CLICK_REACH = 0.5;
+
+const FOOTING_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M0 40h64v24H0z" fill="#5b4a3a"/><path d="M0 40h64" stroke="#8a8f86" stroke-width="2"/><rect x="18" y="30" width="28" height="12" fill="#b5b1a8"/><rect x="14" y="29" width="4" height="13" fill="#c9813a"/><rect x="46" y="29" width="4" height="13" fill="#c9813a"/><path d="M11 26v24M53 26v24" stroke="#b89463" stroke-width="3"/><path d="M9 27h46" stroke="#b89463" stroke-width="3"/><path d="M11 30l-8 10M53 30l8 10" stroke="#b89463" stroke-width="2.5"/><path d="M24 38h16" stroke="#2b2d30" stroke-width="1.6"/></svg>';
+const WALL_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M0 54h64v10H0z" fill="#5b4a3a"/><path d="M0 54h64" stroke="#8a8f86" stroke-width="2"/><rect x="20" y="8" width="10" height="46" fill="#b5b1a8"/><rect x="17" y="8" width="3" height="46" fill="#c9813a"/><rect x="30" y="8" width="3" height="46" fill="#c9813a"/><path d="M33 14h6M33 24h6M33 34h6M33 44h6M11 14h6M11 24h6M11 34h6M11 44h6" stroke="#9a764b" stroke-width="3"/><path d="M14 14v40M36 14v40" stroke="#b89463" stroke-width="2"/><path d="M39 22l19 32" stroke="#3a8a4c" stroke-width="3"/><path d="M54 53h8" stroke="#2b2d30" stroke-width="3"/><path d="M8 19h40M8 39h40" stroke="#e4e7ea" stroke-width="1"/></svg>';
+
+const shared = material => Object.assign( material, { userData: { shared: true } } );
+const capMaterial = shared( new MeshBasicMaterial( { color: 0x9aa7b4, transparent: true, opacity: 0.18, side: DoubleSide, depthWrite: false } ) );
+const outlineLine = shared( new LineBasicMaterial( { color: 0xd9d4c8 } ) );
+const drawLine = shared( new LineBasicMaterial( { color: 0xc9813a, depthTest: false, transparent: true } ) );
+
+// The two kinds' own: their normalise, save, prefix, and their forms plan.
+const KINDS = {
+	[ FOOTING ]: { normalise: normaliseFooting, save: saveFooting, forms: footingForms },
+	[ WALL ]: { normalise: normaliseWall, save: saveWall, forms: wallForms },
+};
+const isPour = entry => !! KINDS[ entry?.kind ];
+
+export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, terrain, layers, toast } ) {
+
+	// The Show panel's Formwork row: off hides every pour's forms.
+	let formsShown = true;
+	const pours = () => models.entries.filter( e => isPour( e ) && ! e.placing );
+	const footings = () => pours().filter( e => e.kind === FOOTING );
+	const byId = id => id ? footings().find( e => e.id === id ) ?? null : null;
+	const labelOf = entry => entry.params.label || PREFIX[ entry.kind ];
+
+	// --- the design of each, worked out afresh ----------------------------------------------------
+
+	// A pour's points (a strip's or wall's path, a pad's outline) on the site: [ [ east, north ], ... ].
+	const onSite = ( entry, list ) => {
+
+		const frame = pitFrame( entry.state );
+		return list.map( ( [ u, v ] ) => {
+
+			const { east, north } = pitToEnu( frame, u, v );
+			return [ east, north ];
+
+		} );
+
+	};
+	// A footing as standsOn takes it.
+	const footingOnSite = entry => entry.params.shape === 'pad'
+		? { id: entry.id, shape: 'pad', outline: onSite( entry, pourShape( FOOTING, entry.params ).outline[ 0 ] ) }
+		: { id: entry.id, shape: 'strip', path: onSite( entry, entry.params.points ), width: entry.params.width };
+	// A footing's levels on the ground under it.
+	const footingLevels = entry => pourLevels( FOOTING, entry.params, entry.state.up );
+	// The footing a wall is set on and stands on, or null (and whether it's off one it's set on).
+	function footingOf( entry ) {
+
+		if ( entry.kind !== WALL || entry.params.levelBy !== 'footing' ) return { footing: null, off: false };
+		const footing = byId( entry.params.on );
+		const on = footing && ! models.isHidden( footing ) && standsOn( onSite( entry, entry.params.points ), footingOnSite( footing ) );
+		return { footing: on ? footing : null, off: ! on };
+
+	}
+
+	// { shape, levels, plan, order, flags, footing }: everything the P panel and the drawing need.
+	function designOf( entry ) {
+
+		const { params } = entry;
+		const shape = pourShape( entry.kind, params );
+		const { footing, off } = footingOf( entry );
+		const levels = pourLevels( entry.kind, params, entry.state.up, { footingTop: footing ? footingLevels( footing ).top : null } );
+		// The ground beside it, from its bottom: where braces land and stakes are driven. A wall on a
+		// footing has no stakes (it's the footing under it).
+		const ground = levels.ground - levels.bottom;
+		const plan = KINDS[ entry.kind ].forms( params, shape, levels, { ground } );
+		if ( footing ) {
+
+			plan.members = plan.members.filter( m => m.type !== 'stake' );
+			if ( plan.quantities.stakes ) plan.quantities.stakes.count = 0;
+
+		}
+
+		const order = concreteOrder( entry.kind, params, shape.volume );
+		const flags = [ ...pourFlags( entry.kind, params, shape, levels, { offFooting: off, footingStage: footing?.params.stage ?? null } ), ...plan.flags ];
+		return { shape, levels, plan, order, flags, footing };
+
+	}
+
+	// --- the kinds -------------------------------------------------------------------------------
+
+	const sharedReadouts = [
+		{ label: 'size', get: entry => sizeText( entry ) },
+		{ label: 'levels', get: entry => levelsText( entry ) },
+		{ label: 'concrete', get: entry => concreteText( designOf( entry ) ) },
+		{ label: 'form contact', get: entry => {
+
+			const { plan } = designOf( entry );
+			return plan.contact > 0 ? `${ plan.contact.toFixed( 2 ) } m² (${ Math.round( plan.contact / FT2 ).toLocaleString( 'en-CA' ) } ft²)` : 'none: cast against the earth';
+
+		} },
+		{ label: 'pressure', get: entry => pressureText( entry ) },
+		{ label: 'formwork', note: true, get: entry => {
+
+			const { plan } = designOf( entry );
+			return `${ capitalise( plan.label ) }: ${ plan.summary }.`;
+
+		} },
+		{ label: 'fastest pour', get: entry => fastestText( entry ) },
+		{ label: 'checks', note: true, section: 'Notes', get: entry => designOf( entry ).flags.map( flag => `${ flag.level === 'stop' ? 'Stop: ' : '' }${ flag.text } (${ flag.source })` ).join( ' ' ) },
+		{ label: 'planning aid', note: true, section: 'Notes', get: () => PLANNING_AID },
+	];
+
+	const common = {
+		// Its bottom on the lowest ground under it, dug or not: a footing in a dug pit sits on its floor.
+		snap: 'lowest',
+		solid: false,
+		buildOnly: true,
+		// Forms and concrete are real things on site, shown outside build mode too; the outline and the
+		// see-through cap aren't.
+		shownOutsideBuild: () => true,
+		readoutsSection: 'Quantities',
+		readouts: sharedReadouts,
+	};
+
+	registerKind( FOOTING, {
+		...common,
+		build: params => buildPour( FOOTING, params ),
+		label: 'Footing',
+		layer: 'Footings',
+		normalize: normaliseFooting,
+		save: saveFooting,
+		// Its box is mostly ground beside a long strip.
+		contains: ( entry, point ) => {
+
+			const { params } = entry;
+			if ( params.shape === 'pad' ) return Math.abs( point.x ) <= params.width / 2 + CLICK_REACH && Math.abs( point.z ) <= params.length / 2 + CLICK_REACH;
+			return nearestOnPath( pathOf( params.points ), point.x, - point.z ).d <= params.width / 2 + CLICK_REACH;
+
+		},
+		fields: FOOTING_FIELDS(),
+		resize: {
+			shape: params => params.shape === 'pad' ? 'rect' : 'points',
+			points: params => params.points ?? [],
+			withPoints: ( params, points ) => points.length > MAX_POINTS ? params : { ...params, points: points.map( ( [ u, v ] ) => [ u, v ] ) },
+			live: true,
+			label: params => params.shape === 'pad' ? `pad ${ params.width.toFixed( 2 ) } × ${ params.length.toFixed( 2 ) } m` : `${ pathOf( params.points ).length.toFixed( 1 ) } m · ${ params.width.toFixed( 2 ) } × ${ params.depth.toFixed( 2 ) } m`,
+		},
+	} );
+
+	registerKind( WALL, {
+		...common,
+		build: params => buildPour( WALL, params ),
+		label: 'Concrete wall',
+		layer: 'Concrete walls',
+		normalize: normaliseWall,
+		save: saveWall,
+		contains: ( entry, point ) => nearestOnPath( pathOf( entry.params.points ), point.x, - point.z ).d <= entry.params.thickness / 2 + CLICK_REACH,
+		// A copy stands on the ground: it isn't on the footing the original is.
+		pasted: params => params.levelBy === 'footing' ? { ...params, levelBy: 'ground', on: '' } : params,
+		fields: WALL_FIELDS(),
+		resize: {
+			shape: 'points',
+			points: params => params.points,
+			withPoints: ( params, points ) => points.length > MAX_POINTS ? params : { ...params, points: points.map( ( [ u, v ] ) => [ u, v ] ) },
+			live: true,
+			label: params => `${ pathOf( params.points ).length.toFixed( 1 ) } m · ${ params.thickness.toFixed( 2 ) } × ${ params.height.toFixed( 2 ) } m`,
+		},
+	} );
+
+	// The P panels' fields, in sections: size, level, forms, the pour, the concrete, the view.
+	function levelFields( options ) {
+
+		return [
+			{ key: 'levelBy', label: 'bottom', options, section: 'Level' },
+			// Until one is typed in, the level it has now.
+			{ key: 'bottom', label: 'bottom level (m)', step: 0.01, when: params => params.levelBy === 'level', section: 'Level', get: ( params, entry ) => params.bottom ?? round( designOf( entry ).levels.bottom, 3 ) },
+		];
+
+	}
+
+	function pourFields( when ) {
+
+		return [
+			{ key: 'rate', label: 'pour rate (m/h, rise in the form)', min: 0.1, max: 10, step: 0.1, when, section: 'Pour' },
+			{ key: 'temp', label: 'concrete temperature (°C)', min: - 10, max: 40, step: 1, when, section: 'Pour' },
+			{ key: 'density', label: 'unit weight (kg/m³)', min: 1800, max: 2500, step: 10, when, section: 'Pour' },
+			{ key: 'cement', label: 'cement', options: CEMENTS, when, section: 'Pour' },
+			{ key: 'placement', label: 'placed', options: PLACEMENTS, when, section: 'Pour' },
+		];
+
+	}
+
+	function concreteFields() {
+
+		return [
+			{ key: 'fc', label: 'strength f\'c', options: FC, section: 'Concrete' },
+			{ key: 'exposure', label: 'exposure (CSA A23.1)', options: EXPOSURE_OPTIONS, section: 'Concrete' },
+			// Until one is typed in, the kind's (10 % cast against the earth, else 5).
+			{ key: 'waste', label: 'waste over neat (%)', min: 0, max: 25, step: 0.5, section: 'Concrete', get: ( params, entry ) => concreteOrder( entry.kind, params, 0 ).waste },
+			{ key: 'stage', label: 'show', options: STAGES, section: 'View' },
+		];
+
+	}
+
+	function FOOTING_FIELDS() {
+
+		const strip = params => params.shape !== 'pad';
+		return [
+			{ key: 'label', label: 'label', type: 'text', section: 'Size' },
+			{ key: 'shape', label: 'shape', options: FOOTING_SHAPES, section: 'Size' },
+			{ key: 'width', label: params => strip( params ) ? 'width (m)' : 'width, across (m)', min: 0.2, max: 10, step: 0.05, section: 'Size' },
+			{ key: 'length', label: 'length, along (m)', min: 0.2, max: 20, step: 0.05, when: params => ! strip( params ), section: 'Size' },
+			{ key: 'depth', label: 'depth (m)', min: 0.1, max: 3, step: 0.025, section: 'Size' },
+			...levelFields( LEVEL_BY ),
+			{ key: 'forms', label: 'forms', options: FOOTING_FORMS, section: 'Forms' },
+			...pourFields( params => params.forms === 'ply' ),
+			...concreteFields(),
+		];
+
+	}
+
+	function WALL_FIELDS() {
+
+		const jobBuilt = params => params.forms === 'job-built';
+		return [
+			{ key: 'label', label: 'label', type: 'text', section: 'Size' },
+			{ key: 'thickness', label: 'thickness (m)', min: 0.1, max: 1.5, step: 0.025, section: 'Size' },
+			{ key: 'height', label: 'height (m)', min: 0.3, max: 12, step: 0.05, section: 'Size' },
+			...levelFields( WALL_LEVEL_BY ),
+			{ key: 'forms', label: 'forms', options: WALL_FORMS, section: 'Forms' },
+			{ key: 'ply', label: 'sheathing', options: PLY_OPTIONS, when: jobBuilt, section: 'Forms' },
+			{ key: 'stud', label: 'studs', options: STUD_OPTIONS, when: jobBuilt, section: 'Forms' },
+			{ key: 'waler', label: 'walers (doubled)', options: STUD_OPTIONS, when: jobBuilt, section: 'Forms' },
+			{ key: 'tie', label: 'ties', options: TIE_OPTIONS, when: jobBuilt, section: 'Forms' },
+			{ key: 'braces', label: 'pipe braces', options: BRACE_SIDES, section: 'Forms' },
+			...pourFields( () => true ),
+			...concreteFields(),
+		];
+
+	}
+
+	// --- readouts --------------------------------------------------------------------------------
+
+	// "20.0 m strip, 0.60 × 0.30 m, 3 legs", "pad 1.50 × 1.50 × 0.40 m", "10.0 m long, 0.20 m thick,
+	// 2.40 m tall".
+	function sizeText( entry ) {
+
+		const { params } = entry;
+		if ( entry.kind === FOOTING && params.shape === 'pad' ) return `pad ${ params.width.toFixed( 2 ) } × ${ params.length.toFixed( 2 ) } m, ${ params.depth.toFixed( 2 ) } m deep`;
+		const { length, legs } = pathOf( params.points );
+		const shape = isLoop( params.points ) ? ', a loop' : legs.length > 1 ? `, ${ legs.length } legs` : '';
+		if ( entry.kind === WALL ) return `${ length.toFixed( 1 ) } m long${ shape }, ${ params.thickness.toFixed( 2 ) } m thick, ${ params.height.toFixed( 2 ) } m tall`;
+		return `${ length.toFixed( 1 ) } m strip${ shape }, ${ params.width.toFixed( 2 ) } m wide, ${ params.depth.toFixed( 2 ) } m deep`;
+
+	}
+
+	function levelsText( entry ) {
+
+		const { levels, footing } = designOf( entry );
+		const how = entry.params.levelBy === 'level' && entry.params.bottom !== null ? 'set' : footing ? `on ${ labelOf( footing ) }` : 'on the ground';
+		return `bottom ${ levels.bottom.toFixed( 2 ) } (${ how }), top ${ levels.top.toFixed( 2 ) }`;
+
+	}
+
+	function pressureText( entry ) {
+
+		const { plan } = designOf( entry );
+		const p = plan.pressure;
+		if ( ! p ) return '';
+		const { params } = entry;
+		const psf = Math.round( p.design * 1000 / 47.880259 ).toLocaleString( 'en-CA' );
+		const cement = { gu: 'GU', 'gu-retarded': 'with a retarder', blend: 'a blend', 'blend-retarded': 'a blend with a retarder', 'high-scm': 'high slag or fly ash' }[ params.cement ];
+		const how = p.formula === 'head' ? `the full liquid head, ${ ( p.head * 1000 / ( params.density * 9.81 ) ).toFixed( 2 ) } m` : `${ params.rate } m/h at ${ params.temp } °C, ${ cement }${ p.formula === 'least' ? ', the least (30 Cw)' : '' }`;
+		return `${ p.design.toFixed( 1 ) } kPa (${ psf } psf): ${ how } (ACI 347)`;
+
+	}
+
+	function fastestText( entry ) {
+
+		const { plan } = designOf( entry );
+		const fastest = plan.pressure?.maxRate;
+		if ( fastest === null || fastest === undefined ) return '';
+		const { params } = entry;
+		if ( ! Number.isFinite( fastest ) ) return `any rate: the full head is under ${ plan.pressure.rating } kPa`;
+		return fastest > 0 ? `${ fastest } m/h at ${ params.temp } °C for ${ plan.pressure.rating } kPa` : `none: even the least pressure is over ${ plan.pressure.rating } kPa`;
+
+	}
+
+	// --- drawing ---------------------------------------------------------------------------------
+
+	// The forms and the concrete drawn in a pour's content at its levels (its bottom at y = 0 of the
+	// fitted group, the content raised or lowered to its bottom), built again when its params, the
+	// ground beside it or the Formwork row change; the stage shows and hides what's built.
+	function fit( entry ) {
+
+		const content = entry.pivot?.children[ 0 ];
+		if ( ! content ) return;
+		const design = designOf( entry );
+		const { levels, plan, shape } = design;
+		content.position.y = levels.bottom - entry.state.up;
+		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), round( levels.ground - levels.bottom, 2 ), !! design.footing ] );
+		if ( content.userData.pourKey !== key ) {
+
+			content.userData.pourKey = key;
+			for ( const old of content.children.filter( child => child.name === 'forms' || child.name === 'concrete' ) ) {
+
+				content.remove( old );
+				old.traverse( o => o.geometry?.dispose() );
+
+			}
+
+			const forms = new Parts();
+			const counts = buildForms( forms, plan );
+			const formGroup = forms.build();
+			formGroup.name = 'forms';
+			const concrete = new Parts();
+			pour( concrete, shape.outline, 0, shape.height );
+			// Stripped, the ties' holes show in its faces.
+			for ( const m of plan.members ) if ( m.type === 'tie' ) tieHoles( concrete, m );
+			const concreteGroup = concrete.build();
+			concreteGroup.name = 'concrete';
+			for ( const group of [ formGroup, concreteGroup ] ) {
+
+				for ( const mesh of group.children ) {
+
+					mesh.name = group.name;
+					mesh.castShadow = mesh.receiveShadow = true;
+
+				}
+
+				useFastRaycast( group );
+				drawnAfterGround( group );
+				content.add( group );
+
+			}
+
+			content.userData.forms = { system: plan.system, counts, quantities: plan.quantities, spacing: plan.spacing, pressure: plan.pressure?.design ?? null };
+
+		}
+
+		show( entry );
+
+	}
+
+	// What the stage shows: bars only, formed, poured with the forms on, or stripped; the forms only
+	// while the Formwork row is on.
+	function show( entry ) {
+
+		const content = entry.pivot?.children[ 0 ];
+		if ( ! content ) return;
+		const { stage } = entry.params;
+		for ( const child of content.children ) {
+
+			if ( child.name === 'forms' ) child.visible = formsShown && ( stage === 'formed' || stage === 'poured' );
+			else if ( child.name === 'concrete' ) child.visible = stage === 'poured' || stage === 'stripped';
+			else if ( child.userData.buildOnly ) child.visible = models.buildMode;
+
+		}
+
+	}
+
+	// --- links: walls on footings ----------------------------------------------------------------
+
+	// A pour changed, moved or was snapped: drawn afresh, and the walls on a footing with it.
+	const refreshWalls = footing => {
+
+		if ( ! footing.id ) return;
+		for ( const wall of pours() ) {
+
+			if ( wall.kind !== WALL || wall.params.on !== footing.id ) continue;
+			fit( wall );
+			panel.refresh?.( wall );
+
+		}
+
+	};
+	models.addEventListener( 'add', ( { entry } ) => {
+
+		if ( ! isPour( entry ) ) return;
+		fit( entry );
+		if ( entry.kind === FOOTING ) refreshWalls( entry );
+
+	} );
+	models.addEventListener( 'change', ( { entry } ) => {
+
+		if ( ! isPour( entry ) ) return;
+		fit( entry );
+		if ( entry.kind === FOOTING && ! entry.placing ) refreshWalls( entry );
+
+	} );
+	models.addEventListener( 'remove', ( { entry } ) => {
+
+		if ( entry.kind === FOOTING ) refreshWalls( entry );
+
+	} );
+	// A footing hidden or shown again: the walls on it stand on it, or on the ground.
+	const onHidden = () => {
+
+		for ( const footing of footings() ) refreshWalls( footing );
+
+	};
+	models.addEventListener( 'hide', onHidden );
+	models.addEventListener( 'visibility', onHidden );
+	models.addEventListener( 'buildmode', () => pours().forEach( show ) );
+	// Dug or filled under them: each pour's ground read again now, not at its next snap.
+	terrain?.addEventListener( 'change', () => {
+
+		for ( const entry of pours() ) if ( entry.state.snap ) models.snap( entry );
+
+	} );
+
+	// --- the Show panel --------------------------------------------------------------------------
+
+	layers.addLayer( 'formwork', {
+		name: 'Formwork',
+		count: () => pours().filter( entry => entry.params.stage === 'formed' || entry.params.stage === 'poured' ).filter( entry => ! ( entry.kind === FOOTING && entry.params.forms === 'earth' ) ).length,
+		setShown: on => {
+
+			formsShown = on;
+			pours().forEach( show );
+
+		},
+	} );
+
+	// --- the tools -------------------------------------------------------------------------------
+
+	// While a path is drawn: the line so far and on to the pointer, and its length by the pointer.
+	let preview = null;
+	const stopPreview = () => {
+
+		if ( ! preview ) return;
+		scene.remove( preview.line );
+		preview.line.geometry.dispose();
+		preview.label.remove();
+		preview = null;
+
+	};
+	const drawing = what => ( points, cursor ) => {
+
+		const all = [ ...points, ...cursor ? [ cursor ] : [] ];
+		if ( ! preview ) {
+
+			const line = new Line( new BufferGeometry(), drawLine );
+			line.renderOrder = 1002;
+			line.frustumCulled = false;
+			line.raycast = () => {};
+			const label = document.createElement( 'div' );
+			label.className = 'handle-label row-label drawing-label';
+			document.body.append( label );
+			scene.add( line );
+			preview = { line, label };
+
+		}
+
+		preview.line.geometry.dispose();
+		preview.line.geometry = new BufferGeometry().setFromPoints( all.map( p => p.clone().setY( p.y + 0.1 ) ) );
+		let length = 0;
+		for ( let i = 1; i < all.length; i ++ ) length += Math.hypot( all[ i ].x - all[ i - 1 ].x, all[ i ].z - all[ i - 1 ].z );
+		const end = all[ all.length - 1 ];
+		const spot = end && toScreen( end, camera, canvas.getBoundingClientRect() );
+		preview.label.hidden = ! spot?.visible || all.length < 2;
+		if ( spot ) preview.label.style.transform = `translate( ${ spot.x.toFixed( 1 ) }px, ${ ( spot.y - 26 ).toFixed( 1 ) }px ) translate( -50%, -100% )`;
+		const closing = cursor && points.length >= 3 && cursor === points[ 0 ];
+		const text = `${ length.toFixed( 1 ) } m · ${ what }${ closing ? ' · closes the loop' : '' }${ points.length >= MAX_POINTS ? ' · 50 points at most' : '' }`;
+		if ( preview.label.textContent !== text ) preview.label.textContent = text;
+
+	};
+	// The clicked points as a path placed as the trench tool places one: its origin the middle of the
+	// box round it, facing north.
+	const placed = points => {
+
+		const world = points.slice( 0, MAX_POINTS ).map( p => {
+
+			const { east, north } = localToEnu( p );
+			return [ east, north ];
+
+		} );
+		return pathPlacement( world, 0 );
+
+	};
+
+	sidebar.addTool( {
+		name: 'Footing',
+		hint: 'Click its path, double-click to end',
+		title: 'Click along a strip footing\'s centreline, double-click to end (a click on the first point makes a loop): 0.6 m wide, 0.3 m deep, in lumber side boards on stakes. Press P for a pad footing, its size, level and forms (ply, or cast against the earth), and what it takes.',
+		icon: FOOTING_ICON,
+		mode: 'line',
+		closes: true,
+		onChange: drawing( 'strip footing 0.6 × 0.3 m' ),
+		onCancel: stopPreview,
+		onDone: async points => {
+
+			stopPreview();
+			const { east, north, points: path } = placed( points );
+			const label = nextLabel( FOOTING, footings().map( e => e.params.label ) );
+			if ( pathOf( normaliseFooting( { points: path } ).points ).length < 0.2 ) throw new Error( 'the points are all in one place' );
+			return models.load( { kind: FOOTING, name: label, params: newFootingParams( path, label ), east, north, heading: 0, up: null } );
+
+		},
+	} );
+
+	sidebar.addTool( {
+		name: 'Wall',
+		hint: 'Click its centreline, double-click to end',
+		title: 'Click along a concrete wall\'s centreline, double-click to end (a click on the first point makes a loop): 0.2 m thick, 2.4 m tall, in job-built ply forms. Drawn over a strip footing, it stands on it. Press P for its size, forms (hand-set or gang panels), the pour and what it takes.',
+		icon: WALL_ICON,
+		mode: 'line',
+		closes: true,
+		onChange: drawing( 'wall 0.2 × 2.4 m' ),
+		onCancel: stopPreview,
+		onDone: async points => {
+
+			stopPreview();
+			const { east, north, points: path } = placed( points );
+			const label = nextLabel( WALL, pours().filter( e => e.kind === WALL ).map( e => e.params.label ) );
+			const params = newWallParams( path, label );
+			if ( pathOf( normaliseWall( params ).points ).length < 0.2 ) throw new Error( 'the points are all in one place' );
+			// Drawn within a footing: it stands on it.
+			const site = onSite( { state: { east, north, heading: 0 } }, path );
+			const under = footings().find( footing => ! models.isHidden( footing ) && standsOn( site, footingOnSite( footing ) ) );
+			if ( under ) Object.assign( params, { levelBy: 'footing', on: models.idOf( under ) } );
+			// A footing is poured and stripped before the wall on it is formed: shown so.
+			const unpoured = under && ( under.params.stage === 'bars' || under.params.stage === 'formed' );
+			if ( unpoured ) models.setParams( under, { stage: 'stripped' } );
+			const entry = await models.load( { kind: WALL, name: label, params, east, north, heading: 0, up: null } );
+			if ( under ) toast?.( `${ label } stands on ${ labelOf( under ) }${ unpoured ? `, shown poured and stripped (its stage, in its P panel)` : '' }.` );
+			return entry;
+
+		},
+	} );
+
+	// For tests: each pour's design, drawn afresh, and the footing of an id.
+	return { designOf, fit, byId, isPour, get formsShown() {
+
+		return formsShown;
+
+	} };
+
+}
+
+// --- building --------------------------------------------------------------------------------
+
+// What the kind builds: the pour's outline on plan at its bottom and its top, and a see-through cap
+// over its top to click and see it by in build mode; fit() adds the forms and the concrete at its
+// levels. Its bottom at y = 0, x = u, z = -v.
+function buildPour( kind, params ) {
+
+	const group = new Group();
+	group.name = 'Concrete pour';
+	const shape = pourShape( kind, params );
+	const top = shape.height;
+	for ( const ring of shape.outline ) {
+
+		for ( const y of [ 0.02, top + 0.01 ] ) {
+
+			const geometry = new BufferGeometry();
+			geometry.setAttribute( 'position', new Float32BufferAttribute( ring.flatMap( ( [ u, v ] ) => [ u, y, - v ] ), 3 ) );
+			const line = new LineLoop( geometry, outlineLine );
+			line.raycast = () => {};
+			line.userData.noCollide = line.userData.buildOnly = true;
+			group.add( line );
+
+		}
+
+	}
+
+	// The cap: the outline's area at its top (a loop's ring between its two rings).
+	const rings = [ ...shape.outline ].sort( ( a, b ) => Math.abs( ShapeUtils.area( b.map( toV2 ) ) ) - Math.abs( ShapeUtils.area( a.map( toV2 ) ) ) );
+	const contour = rings[ 0 ].map( toV2 );
+	const holes = rings.slice( 1 ).map( ring => ring.map( toV2 ) );
+	const triangles = ShapeUtils.triangulateShape( contour, holes );
+	const all = [ ...contour, ...holes.flat() ];
+	const positions = [];
+	for ( const tri of triangles ) for ( const k of tri ) positions.push( all[ k ].x, top + 0.02, - all[ k ].y );
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( 'position', new Float32BufferAttribute( positions, 3 ) );
+	const cap = new Mesh( geometry, capMaterial );
+	cap.name = 'Concrete cap';
+	cap.renderOrder = 1;
+	cap.userData.noCollide = true;
+	cap.userData.buildOnly = true;
+	group.add( cap );
+	return group;
+
+}
+
+const toV2 = ( [ u, v ] ) => new Vector2( u, v );
+
+// "4.80 m³ neat (6.28 yd³) + 5 % = 5.04 m³: order 5.25 m³".
+function concreteText( { order } ) {
+
+	return `${ order.neat.toFixed( 2 ) } m³ neat (${ order.yd3.toFixed( 2 ) } yd³) + ${ order.waste } % = ${ order.total.toFixed( 2 ) } m³: order ${ order.order.toFixed( 2 ) } m³`;
+
+}
+
+function capitalise( text ) {
+
+	return text.charAt( 0 ).toUpperCase() + text.slice( 1 );
+
+}
+
+function round( value, digits ) {
+
+	const f = 10 ** digits;
+	return Math.round( value * f ) / f;
+
+}

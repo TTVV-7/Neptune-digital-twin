@@ -245,6 +245,9 @@ test( 'flags: f\'c under the exposure\'s least', () => {
 	assert.ok( D.pourFlags( D.WALL, { ...w, thickness: 0.12 }, null, null ).some( f => f.id === 'wall-thin' ) );
 	assert.ok( D.pourFlags( D.FOOTING, strip( [ [ 0, 0 ], [ 0, 5 ] ] ), null, { bottom: 8, top: 8.3, ground: 10 } ).some( f => f.id === 'under-ground' ) );
 	assert.ok( D.pourFlags( D.WALL, wall( [ [ 0, 0 ], [ 10, 0 ], [ 0, 1 ] ] ), null, null ).some( f => f.id === 'sharp-bend' ) );
+	// On a footing still shown formed: a note that it's poured first.
+	assert.ok( D.pourFlags( D.WALL, w, null, null, { footingStage: 'formed' } ).some( f => f.id === 'footing-unpoured' ) );
+	assert.ok( ! D.pourFlags( D.WALL, w, null, null, { footingStage: 'stripped' } ).some( f => f.id === 'footing-unpoured' ) );
 
 } );
 
@@ -270,6 +273,11 @@ test( 'job-built wall: spacing from the pressure', () => {
 	assert.equal( plan.quantities.ties.count, 150 );
 	assert.equal( plan.quantities.plySheets, 17 );
 	assert.ok( near( plan.quantities.walers.metres, 120, 1e-6 ) );
+	// The ties go through the ply between studs, never more than 16 in apart.
+	const ties = plan.members.filter( m => m.type === 'tie' && m.y === plan.members.find( t => t.type === 'tie' ).y ).map( m => m.at[ 0 ] ).sort( ( a, b ) => a - b );
+	const studs = plan.members.filter( m => m.type === 'stud' ).map( m => m.at[ 0 ] );
+	assert.ok( ties.every( x => studs.every( st => Math.abs( x - st ) >= 0.019 + 0.012 - 1e-9 ) ) );
+	assert.ok( ties.every( ( x, k ) => k === 0 || x - ties[ k - 1 ] <= 16 * IN + 1e-9 ), String( ties.map( ( x, k ) => k && ( x - ties[ k - 1 ] ) / IN ) ) );
 	assert.equal( plan.summary, 'Plyform on 2x4 studs at 10 in, double 2x4 walers at 18 in, standard snap ties at 16 in (9.2 kN each): 82 studs, 120 m of double waler (240 m of 2x4), 150 ties, 17 sheets, 6 pipe braces at 2.1 m' );
 	// 30 kPa (0.5 m/h): studs 12 in, walers 24 in, and the tie limits the ties: 30 × 0.61 × 0.61 =
 	// 11.2 kN is over 10.0, so 16 in.
@@ -308,6 +316,12 @@ test( 'panels: rated, and the fastest pour they take', () => {
 	assert.deepEqual( plan.quantities.panels.stack.map( h => h.toFixed( 2 ) ), [ '2.44', '1.22' ] );
 	assert.equal( plan.quantities.panels.count, 2 * 16 * 2 );
 	assert.equal( plan.quantities.fillers.count, 2 * 2 * 2 );
+	// Their ties at every joint between panels: 16 joints between 16 panels and the two fillers'
+	// joints, 17 along each of 6 rows every 0.61 m up.
+	const ties = plan.members.filter( m => m.type === 'tie' );
+	assert.equal( ties.length, 17 * 6 );
+	const joints = new Set( plan.members.filter( m => m.type === 'panel' && m.out[ 1 ] < 0 && m.y0 === 0 ).map( m => m.b[ 0 ].toFixed( 3 ) ) );
+	assert.ok( ties.every( m => joints.has( m.at[ 0 ].toFixed( 3 ) ) ), 'at the joints' );
 	const gang = formsOf( { ...w, forms: 'gang' } );
 	assert.ok( ! gang.flags.some( f => f.id === 'panel-rating' ) );
 	assert.equal( gang.pressure.rating, 80 );
@@ -326,12 +340,24 @@ test( 'braces and kickers', () => {
 	// One side: the right of the path, south of a wall running east.
 	assert.ok( plan.members.filter( m => m.type === 'brace' ).every( m => m.foot[ 1 ] < - 0.5 && near( m.head[ 2 ], 1.6, 1e-9 ) && m.foot[ 2 ] === 0 ) );
 	assert.ok( formsOf( { ...w, braces: 'left' } ).members.filter( m => m.type === 'brace' ).every( m => m.foot[ 1 ] > 0.5 ) );
+	// Each brace on a double 2x6 strongback over the walers, its bracket on the strongback's face.
+	assert.equal( count( plan, 'strongback' ), 6 );
+	assert.equal( plan.quantities.braces.strongbacks, 6 );
+	assert.ok( plan.members.filter( m => m.type === 'brace' ).every( m => near( m.head[ 1 ], - ( 0.1 + 0.019 + 0.089 + 0.089 + 0.14 ), 1e-9 ) ) );
 	assert.equal( count( plan, 'kicker' ), 2 );
-	// A 1.2 m wall: no braces, kickers and stakes.
+	// A 1.2 m wall: no braces; kickers along the feet and stakes outside them every 1.2 m, and on the
+	// brace side 2x4 kickers from the top waler down to stakes out on the ground.
 	const low = formsOf( { ...w, height: 1.2 } );
 	assert.equal( count( low, 'brace' ), 0 );
-	assert.equal( count( low, 'kicker' ), 2 );
-	assert.ok( count( low, 'stake' ) >= 2 * 9 );
+	const cleats = low.members.filter( m => m.type === 'kicker' && ! m.from );
+	const diagonals = low.members.filter( m => m.type === 'kicker' && m.from );
+	assert.equal( cleats.length, 2 );
+	assert.equal( diagonals.length, low.quantities.kickers.count );
+	assert.equal( diagonals.length, 9 );
+	assert.ok( diagonals.every( m => m.to[ 1 ] < - 1 && near( m.from[ 2 ], low.members.filter( x => x.type === 'waler' ).reduce( ( top, x ) => Math.max( top, x.y ), 0 ), 1e-9 ) ) );
+	assert.equal( count( low, 'stake' ), 2 * 10 + 9 );
+	// On a footing (the ground 0.3 m below its bottom): no stakes at its foot, only out on the ground.
+	assert.equal( F.wallForms( { ...w, height: 1.2 }, D.pourShape( D.WALL, w ), null, { ground: - 0.3 } ).members.filter( m => m.type === 'stake' ).length, 9 );
 
 } );
 
@@ -370,7 +396,9 @@ test( 'footing forms', () => {
 	const pad = D.normaliseFooting( { shape: 'pad', width: 1.5, length: 1.5, depth: 0.4 } );
 	const padPlan = F.footingForms( pad, D.pourShape( D.FOOTING, pad ) );
 	assert.equal( padPlan.members.filter( m => m.type === 'board' ).length, 4 * 2 );
-	assert.equal( padPlan.quantities.stakes.count, 4 * 3 );
+	// Three stakes a side, and deeper than 0.3 m a kicker from each to a stake out on the ground.
+	assert.equal( padPlan.quantities.stakes.count, 4 * 3 * 2 );
+	assert.equal( padPlan.quantities.kickers.count, 4 * 3 );
 
 } );
 
@@ -409,8 +437,9 @@ test( 'members are what the quantities count', () => {
 
 test( 'forms drawn within the pour\'s footprint plus the forms', () => {
 
-	// The 10 m wall running east: across it (z) the wall's 0.2 m and each side the ply, stud, waler and
-	// the tie's end (19 + 89 + 89 mm and 40 past); along it (x) the wall's 10 m and the bulkheads.
+	// The 10 m wall running east: across it (z) the wall's 0.2 m, on the north side the ply, stud,
+	// waler and the tie's end (19 + 89 + 89 mm and 40 past), on the braced south side the strongbacks
+	// (140 mm) over the walers instead; along it (x) the wall's 10 m and the bulkheads.
 	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 10, 0 ] ] } );
 	const plan = formsOf( w );
 	const parts = new Parts();
@@ -420,7 +449,7 @@ test( 'forms drawn within the pour\'s footprint plus the forms', () => {
 	const group = parts.build();
 	const box = new Box3();
 	for ( const mesh of group.children ) if ( mesh.material !== FORM_PAINT.brace && mesh.material !== FORM_PAINT.hardware ) box.expandByObject( mesh );
-	const across = 0.2 + 2 * ( 0.019 + 0.089 + 0.089 + 0.04 );
+	const across = 0.2 + 2 * ( 0.019 + 0.089 + 0.089 ) + 0.04 + 0.14;
 	assert.ok( near( box.max.z - box.min.z, across, 0.05 ), `${ box.max.z - box.min.z } across` );
 	assert.ok( box.min.x >= - 0.2 && box.max.x <= 10.2 && box.max.x - box.min.x >= 10, `${ box.min.x } to ${ box.max.x }` );
 	assert.ok( near( box.min.y, 0, 1e-6 ) && near( box.max.y, 2.4, 1e-6 ) );
@@ -428,7 +457,7 @@ test( 'forms drawn within the pour\'s footprint plus the forms', () => {
 	// +z), from the form's outside.
 	const braces = new Box3();
 	for ( const mesh of group.children ) if ( mesh.material === FORM_PAINT.brace ) braces.expandByObject( mesh );
-	const reach = 0.1 + 0.019 + 0.089 + 0.089 + 1.6 / Math.tan( Math.PI / 3 ) + 0.15;
+	const reach = 0.1 + 0.019 + 0.089 + 0.089 + 0.14 + 1.6 / Math.tan( Math.PI / 3 ) + 0.15;
 	assert.ok( braces.max.z <= reach + 1e-6 && braces.min.z > 0, `${ braces.min.z } to ${ braces.max.z }` );
 	assert.ok( braces.min.y >= - 1e-6 );
 	// One mesh a paint: a handful of draw calls.
@@ -437,7 +466,7 @@ test( 'forms drawn within the pour\'s footprint plus the forms', () => {
 	const f = D.normaliseFooting( { points: [ [ 0, 0 ], [ 0, 20 ] ], depth: 0.35 } );
 	const fparts = new Parts();
 	const fcounts = buildForms( fparts, F.footingForms( f, D.pourShape( D.FOOTING, f ) ) );
-	assert.deepEqual( [ fcounts.stake, fcounts.spreader, fcounts.kicker ], [ 36, 18, 36 ] );
+	assert.deepEqual( [ fcounts.stake, fcounts.spreader, fcounts.kicker ], [ 72, 18, 36 ] );
 	const fbox = new Box3().setFromObject( fparts.build() );
 	assert.ok( fbox.min.y <= - 0.45 + 1e-6 && fbox.max.y <= 0.375 + 0.039, `${ fbox.min.y } to ${ fbox.max.y }` );
 	// The concrete itself: the outline extruded to its height, a loop's hole left open.

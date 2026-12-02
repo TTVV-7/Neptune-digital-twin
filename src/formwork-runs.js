@@ -1,4 +1,4 @@
-import { board, cleat, formPanel, kicker, pipeBrace, plyFace, spreader, stake, stud, tie, waler } from './concrete-models.js';
+import { board, cleat, formPanel, kicker, pipeBrace, plyFace, spreader, stake, strongback, stud, tie, waler } from './concrete-models.js';
 
 // A form plan's members (formwork-design.js) built into shoring-models.js's Parts, each by its
 // builder in concrete-models.js, where the plan puts it: in the pour's frame, x = u, z = -v, y up from
@@ -8,6 +8,7 @@ const BUILDERS = {
 	ply: plyFace,
 	stud,
 	waler,
+	strongback,
 	tie,
 	kicker,
 	stake,

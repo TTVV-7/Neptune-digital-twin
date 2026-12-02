@@ -31,6 +31,14 @@ const WALER_GAP = 0.013;
 const TIE_PAST = 0.04;
 // A bend sharper than this (degrees of turn) is bevelled, as concrete-design.js offsetPath does it.
 const SHARPEST = 150;
+// A tie keeps this clear of a stud's side (m): it goes through the ply between them.
+const TIE_CLEAR = 0.012;
+// Each pipe brace bears on a strongback, a double 2x6 standing over the walers (tool default: a
+// brace's bracket isn't bolted to a single waler).
+const STRONGBACK = '2x6';
+// A low wall's 2x4 kickers run from its top waler down to a stake this far out per metre of its
+// height (tool default).
+const KICK_OUT = 0.8;
 
 const SOURCES = {
 	pressure: 'ACI 347R-14 4.2.2',
@@ -218,7 +226,7 @@ function jobBuilt( params, shape, pressure, { faces, ground, braces, thickness =
 	// The walers' depth out from the studs, and where each layer's line is out from the concrete.
 	const [ toStud, toWaler ] = [ ply.thick, ply.thick + stud.d ];
 	const outside = toWaler + waler.d;
-	let studCount = 0, studMetres = 0, walerMetres = 0, kickerMetres = 0, stakes = 0;
+	let studCount = 0, studMetres = 0, walerMetres = 0, kickerMetres = 0, stakes = 0, kickers = 0;
 	const low = height <= BRACE.least + 1e-9;
 	for ( const side of faces ) {
 
@@ -252,13 +260,33 @@ function jobBuilt( params, shape, pressure, { faces, ground, braces, thickness =
 			// A 2x4 kicker cleat along the foot, outside the studs.
 			members.push( { type: 'kicker', a: along( wl, 0 ), b: along( wl, wl.length ), out: wl.out, dir: wl.dir } );
 			kickerMetres += wl.length;
-			// Low forms: 2x4 stakes driven outside the kicker every 1.2 m.
-			if ( low ) {
+			// Low forms on the ground: 2x4 stakes driven outside the kicker every 1.2 m (not where it
+			// stands on a footing: it's held by its kicker nailed down there).
+			const at = faceLegs( points, sign * ( half + outside ) )[ i ];
+			if ( low && ground > - 0.01 ) {
 
-				const at = faceLegs( points, sign * ( half + outside ) )[ i ];
 				for ( const s of fromEnd( at.length, STAKE.at, LUMBER[ '2x4' ].b ) ) {
 
 					members.push( { type: 'stake', at: along( at, s ), out: at.out, dir: at.dir, top: Math.min( height, 0.3 ), bottom: ground - STAKE.driven } );
+					stakes ++;
+
+				}
+
+			}
+
+			// And held plumb on the brace side by 2x4 kickers from the top waler down to stakes out on
+			// the ground, every 1.2 m.
+			if ( low && ! pad && braces !== 'none' && side === ( braces === 'left' ? - 1 : 1 ) ) {
+
+				const top = rows[ rows.length - 1 ];
+				const run = KICK_OUT * ( top - ground );
+				for ( const s of spread( at.length, countFor( Math.max( 0, at.length - 2 * END_IN ), STAKE.at ), Math.min( END_IN, at.length / 2 ) ) ) {
+
+					const head = along( at, s );
+					const foot = outward( head, at.out, run );
+					members.push( { type: 'kicker', from: [ ...head, top ], to: [ ...foot, ground + 0.1 ], out: at.out, dir: at.dir } );
+					members.push( { type: 'stake', at: outward( foot, at.out, LUMBER[ '2x4' ].b ), out: at.out, dir: at.dir, top: ground + 0.2, bottom: ground - STAKE.driven } );
+					kickers ++;
 					stakes ++;
 
 				}
@@ -289,16 +317,37 @@ function jobBuilt( params, shape, pressure, { faces, ground, braces, thickness =
 	}
 
 	// Ties through, in each waler row: evenly along the centreline at no more than their spacing,
-	// set in the middle of a bay between studs where the bays are no wider than the ties are apart.
+	// each moved off any stud it would hit on either face to the side of it nearer, or the side that
+	// keeps it within the spacing of the one before, through the ply in the bay beside it.
 	let ties = 0;
 	if ( ! pad ) {
 
-		for ( const leg of faceLegs( points, 0 ) ) {
+		const studsOn = faces.map( side => faceLegs( points, side * ( half + toStud ) ) );
+		faceLegs( points, 0 ).forEach( ( leg, i ) => {
 
+			// The studs of both faces, as distances along this leg's centreline.
+			const studsAt = studsOn.flatMap( legs => {
+
+				const sl = legs[ i ];
+				const from = ( sl.a[ 0 ] - leg.a[ 0 ] ) * leg.dir[ 0 ] + ( sl.a[ 1 ] - leg.a[ 1 ] ) * leg.dir[ 1 ];
+				return fromEnd( sl.length, spacing.studs, stud.b / 2 ).map( s => from + s );
+
+			} );
+			const clear = stud.b / 2 + TIE_CLEAR;
+			const free = s => s > 0 && s < leg.length && studsAt.every( t => Math.abs( s - t ) >= clear - 1e-9 );
 			const n = Math.max( 1, Math.ceil( leg.length / spacing.ties - 1e-9 ) );
-			const at = Array.from( { length: n }, ( _, k ) => ( k + 0.5 ) * leg.length / n );
-			const snapped = spacing.ties >= spacing.studs - 1e-9 ? at.map( s => Math.min( leg.length - spacing.studs / 2, ( Math.floor( s / spacing.studs ) + 0.5 ) * spacing.studs ) ) : at;
-			const list = new Set( snapped.map( s => Math.round( s * 1000 ) ) ).size === n ? snapped : at;
+			const list = [];
+			for ( let k = 0; k < n; k ++ ) {
+
+				const before = list[ k - 1 ] ?? - Infinity;
+				const s = Math.min( ( k + 0.5 ) * leg.length / n, k ? before + spacing.ties : Infinity );
+				const sides = free( s ) ? [ s ] : studsAt.filter( t => Math.abs( s - t ) < clear ).flatMap( t => [ t - clear, t + clear ] ).filter( free );
+				const within = sides.filter( x => x - before <= spacing.ties + 1e-9 );
+				const pick = ( within.length ? within : sides ).reduce( ( best, x ) => Math.abs( x - s ) < Math.abs( best - s ) ? x : best, ( within.length ? within : sides )[ 0 ] ?? s );
+				list.push( pick );
+
+			}
+
 			for ( const y of rows ) {
 
 				for ( const s of list ) members.push( { type: 'tie', at: along( leg, s ), across: [ leg.dir[ 1 ], - leg.dir[ 0 ] ], y, kind: params.tie, face: half, reach: half + outside + TIE_PAST } );
@@ -306,11 +355,11 @@ function jobBuilt( params, shape, pressure, { faces, ground, braces, thickness =
 
 			}
 
-		}
+		} );
 
 	}
 
-	const braced = bracesFor( members, { points, half: half + outside, height, side: braces, ground, low, pad } );
+	const braced = bracesFor( members, { points, half: half + outside, height, side: braces, ground, low, pad, strongback: { y0: rows[ 0 ] - 0.1, y1: Math.min( height, rows[ rows.length - 1 ] + 0.1 ) } } );
 	const contact = shape.contact;
 	const sheets = Math.ceil( contact / ( SHEET_SIZE[ 0 ] * SHEET_SIZE[ 1 ] ) - 1e-9 );
 	const quantities = {
@@ -320,8 +369,8 @@ function jobBuilt( params, shape, pressure, { faces, ground, braces, thickness =
 		studs: { count: studCount, metres: studMetres, size: params.stud },
 		walers: { rows: rows.length, metres: walerMetres, size: params.waler, lumber: 2 * walerMetres },
 		ties: { count: ties, kind: params.tie, load: spacing.tieLoad, holes: TIES[ params.tie ].cone ? 2 * ties : 0 },
-		kickers: { metres: kickerMetres },
-		braces: { count: braced.count, at: braced.spacing },
+		kickers: { metres: kickerMetres, count: kickers },
+		braces: { count: braced.count, at: braced.spacing, strongbacks: braced.strongbacks },
 		stakes: { count: stakes },
 		bulkheads: { count: bulkheads },
 	};
@@ -359,6 +408,7 @@ function jobBuiltSummary( params, spacing, q, pad ) {
 		pad ? '' : `${ q.ties.count } ties`,
 		`${ q.plySheets } sheets`,
 		q.braces.count ? `${ q.braces.count } pipe braces at ${ q.braces.at.toFixed( 1 ) } m` : '',
+		q.kickers.count ? `${ q.kickers.count } 2x4 kickers to stakes` : '',
 		q.stakes.count ? `${ q.stakes.count } stakes` : '',
 	].filter( Boolean );
 	return `${ how }: ${ counts.join( ', ' ) }`;
@@ -388,18 +438,24 @@ function panelForms( params, shape, pressure, { faces, ground } ) {
 
 	let panels = 0, fillers = 0;
 	const sizes = {};
+	// The widest panels that fit along a length, a filler at each end for what's left.
+	const panelWidths = length => {
+
+		const full = Math.floor( length / system.width + 1e-9 );
+		const rest = length - full * system.width;
+		const widths = [];
+		if ( rest >= 2 * FILLER_LEAST - 1e-9 ) widths.push( rest / 2 );
+		else if ( rest >= FILLER_LEAST - 1e-9 || full === 0 ) widths.push( rest );
+		for ( let k = 0; k < full; k ++ ) widths.push( system.width );
+		if ( rest >= 2 * FILLER_LEAST - 1e-9 ) widths.push( rest / 2 );
+		return widths;
+
+	};
 	for ( const side of faces ) {
 
 		for ( const leg of faceLegs( params.points, side * half ) ) {
 
-			// The widest that fit, a filler at each end for what's left.
-			const full = Math.floor( leg.length / system.width + 1e-9 );
-			const rest = leg.length - full * system.width;
-			const widths = [];
-			if ( rest >= 2 * FILLER_LEAST - 1e-9 ) widths.push( rest / 2 );
-			else if ( rest >= FILLER_LEAST - 1e-9 || full === 0 ) widths.push( rest );
-			for ( let k = 0; k < full; k ++ ) widths.push( system.width );
-			if ( rest >= 2 * FILLER_LEAST - 1e-9 ) widths.push( rest / 2 );
+			const widths = panelWidths( leg.length );
 			let s = 0;
 			for ( const width of widths ) {
 
@@ -429,8 +485,9 @@ function panelForms( params, shape, pressure, { faces, ground } ) {
 
 	}
 
-	// Ties at the system's pattern: along every `ties[ 0 ]` (at the panel joints for hand-set panels)
-	// and up every `ties[ 1 ]`, half a spacing in from the ends, bottom and top.
+	// Ties at the system's pattern, up every `ties[ 1 ]` from half a spacing up: a hand-set panel's
+	// at every joint between panels, where the ties' ends are pinned between the side rails; a gang
+	// panel's rods every `ties[ 0 ]` along, half a spacing in from the ends.
 	const [ tieAlong, tieUp ] = system.ties;
 	const rows = [];
 	for ( let y = tieUp / 2; y < height - 0.05; y += tieUp ) rows.push( y );
@@ -438,11 +495,25 @@ function panelForms( params, shape, pressure, { faces, ground } ) {
 	let ties = 0;
 	for ( const leg of faceLegs( params.points, 0 ) ) {
 
-		const n = Math.max( 1, Math.ceil( leg.length / tieAlong - 1e-9 ) );
+		let at;
+		if ( params.forms === 'hand-set' ) {
+
+			const widths = panelWidths( leg.length );
+			at = [];
+			for ( let s = 0, k = 0; k < widths.length - 1; k ++ ) at.push( s += widths[ k ] );
+			if ( ! at.length ) at.push( leg.length / 2 );
+
+		} else {
+
+			const n = Math.max( 1, Math.ceil( leg.length / tieAlong - 1e-9 ) );
+			at = Array.from( { length: n }, ( _, k ) => ( k + 0.5 ) * leg.length / n );
+
+		}
+
 		for ( const y of rows ) {
 
-			for ( let k = 0; k < n; k ++ ) members.push( { type: 'tie', at: along( leg, ( k + 0.5 ) * leg.length / n ), across: [ leg.dir[ 1 ], - leg.dir[ 0 ] ], y, kind: system.tie, face: half, reach: half + system.depth + TIE_PAST } );
-			ties += n;
+			for ( const s of at ) members.push( { type: 'tie', at: along( leg, s ), across: [ leg.dir[ 1 ], - leg.dir[ 0 ] ], y, kind: system.tie, face: half, reach: half + system.depth + TIE_PAST } );
+			ties += at.length;
 
 		}
 
@@ -484,11 +555,14 @@ function panelForms( params, shape, pressure, { faces, ground } ) {
 // Pipe braces on one side of a form whose outside is `half` from the centreline: each leg's at no
 // more than braceSpacing apart, from END_IN in from its ends, their heads 2/3 up at the form, their
 // feet out at 60° on the ground beside it. None on a low form (stakes instead), or with no side.
-function bracesFor( members, { points, half, height, side, ground, low, pad = false } ) {
+// A job-built form (`strongback` its height) has each brace's bracket on a double 2x6 strongback
+// standing over its walers; a panel's goes on the panel's frame.
+function bracesFor( members, { points, half, height, side, ground, low, pad = false, strongback = null } ) {
 
-	if ( low || side === 'none' || pad ) return { count: 0, spacing: null };
+	if ( low || side === 'none' || pad ) return { count: 0, spacing: null, strongbacks: 0 };
 	const { spacing } = braceSpacing( height );
 	const head = height * BRACE.at;
+	const back = strongback ? LUMBER[ STRONGBACK ].d : 0;
 	const run = ( head - ground ) / Math.tan( BRACE.angle * Math.PI / 180 );
 	let count = 0;
 	for ( const leg of faceLegs( points, ( side === 'left' ? - 1 : 1 ) * half ) ) {
@@ -497,14 +571,16 @@ function bracesFor( members, { points, half, height, side, ground, low, pad = fa
 		for ( const s of spread( leg.length, n, Math.min( END_IN, leg.length / 2 ) ) ) {
 
 			const at = along( leg, s );
-			members.push( { type: 'brace', head: [ ...at, head ], foot: [ ...outward( at, leg.out, run ), ground ], out: leg.out, dir: leg.dir } );
+			if ( strongback ) members.push( { type: 'strongback', at, out: leg.out, dir: leg.dir, y0: strongback.y0, y1: strongback.y1, size: STRONGBACK } );
+			const bracket = outward( at, leg.out, back );
+			members.push( { type: 'brace', head: [ ...bracket, head ], foot: [ ...outward( bracket, leg.out, run ), ground ], out: leg.out, dir: leg.dir } );
 			count ++;
 
 		}
 
 	}
 
-	return { count, spacing };
+	return { count, spacing, strongbacks: strongback ? count : 0 };
 
 }
 
@@ -618,10 +694,13 @@ export function footingForms( params, shape, levels = null, { ground = 0 } = {} 
 				stakes ++;
 				if ( params.depth > KICKED_OVER + 1e-9 ) {
 
-					// A 2x4 from the stake's top down to the ground, out at 45°.
+					// A 2x4 from the stake's top down at 45° to a short stake driven out on the ground.
 					const run = top - ground;
-					members.push( { type: 'kicker', from: [ ...outward( at, leg.out, LUMBER[ '2x4' ].b ), top - 0.05 ], to: [ ...outward( at, leg.out, run ), ground ], out: leg.out, dir: leg.dir } );
+					const foot = outward( at, leg.out, run );
+					members.push( { type: 'kicker', from: [ ...outward( at, leg.out, LUMBER[ '2x4' ].b ), top - 0.05 ], to: [ ...foot, ground + 0.08 ], out: leg.out, dir: leg.dir } );
+					members.push( { type: 'stake', at: outward( foot, leg.out, LUMBER[ '2x4' ].b ), out: leg.out, dir: leg.dir, top: ground + 0.15, bottom: ground - STAKE.driven } );
 					kickers ++;
+					stakes ++;
 
 				}
 
@@ -663,7 +742,11 @@ export function footingForms( params, shape, levels = null, { ground = 0 } = {} 
 
 		const right = [ leg.dir[ 1 ], - leg.dir[ 0 ] ];
 		const reach = leg.across / 2 + 2 * board;
-		for ( const s of spread( leg.length, countFor( leg.length, SPREADER_AT ), Math.min( 0.1, leg.length / 2 ) ) ) {
+		// Clear of the next leg's where it meets another at a bend.
+		const [ s0, s1 ] = [ leg.starts ? leg.across / 2 + 0.1 : 0.1, leg.length - ( leg.ends ? leg.across / 2 + 0.1 : 0.1 ) ];
+		if ( s1 < s0 ) continue;
+		const n = countFor( s1 - s0, SPREADER_AT );
+		for ( const s of Array.from( { length: n }, ( _, k ) => n > 1 ? s0 + ( s1 - s0 ) * k / ( n - 1 ) : ( s0 + s1 ) / 2 ) ) {
 
 			const at = along( leg, s );
 			members.push( { type: 'spreader', a: outward( at, right, reach ), b: outward( at, right, - reach ), y: top, dir: right } );

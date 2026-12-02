@@ -43,6 +43,7 @@ export const FORM_PAINT = {
 	hardware: paint( 0x2b2d30, { metalness: 0.5, roughness: 0.5 } ),
 	cone: paint( 0x3c6fb0, { roughness: 0.6 } ),
 	concrete: paint( 0xb5b1a8, { roughness: 0.95 } ),
+	patch: paint( 0x8d8a83, { roughness: 0.95 } ),
 	brace: paint( 0x3a8a4c, { metalness: 0.5, roughness: 0.45 } ),
 };
 for ( const [ name, material ] of Object.entries( FORM_PAINT ) ) material.name = `concrete ${ name }`;
@@ -146,6 +147,15 @@ export function tie( parts, m ) {
 
 }
 
+// A strongback: two pieces on edge side by side (a double 2x6), standing over the walers where a
+// pipe brace's bracket goes.
+export function strongback( parts, m ) {
+
+	const { b, d } = LUMBER[ m.size ];
+	plank( parts, FORM_PAINT.waler, { from: [ m.at[ 0 ] - m.dir[ 0 ] * b, m.at[ 1 ] - m.dir[ 1 ] * b ], dir: m.dir, length: 2 * b, out: m.out, thick: d, y0: m.y0, y1: m.y1 } );
+
+}
+
 // A 2x4 kicker cleat flat along the foot of a form, outside its studs; or, given `from` and `to`
 // ([ u, v, y ]), a 2x4 kicker down from a stake to the ground.
 export function kicker( parts, m ) {
@@ -207,7 +217,7 @@ export function pipeBrace( parts, m ) {
 	const across = [ m.dir[ 0 ], m.dir[ 1 ] ];
 	// The foot plate, flat on the ground, and the head's bracket on the form.
 	plank( parts, FORM_PAINT.hardware, { from: [ m.foot[ 0 ] - across[ 0 ] * 0.075 - m.out[ 0 ] * 0.075, m.foot[ 1 ] - across[ 1 ] * 0.075 - m.out[ 1 ] * 0.075 ], dir: across, length: 0.15, out: m.out, thick: 0.15, y0: m.foot[ 2 ], y1: m.foot[ 2 ] + 0.012 } );
-	plank( parts, FORM_PAINT.hardware, { from: [ m.head[ 0 ] - across[ 0 ] * 0.05, m.head[ 1 ] - across[ 1 ] * 0.05 ], dir: across, length: 0.1, out: m.out, thick: 0.06, y0: m.head[ 2 ] - 0.08, y1: m.head[ 2 ] + 0.08 } );
+	plank( parts, FORM_PAINT.hardware, { from: [ m.head[ 0 ] - across[ 0 ] * 0.04, m.head[ 1 ] - across[ 1 ] * 0.04 ], dir: across, length: 0.08, out: m.out, thick: 0.04, y0: m.head[ 2 ] - 0.06, y1: m.head[ 2 ] + 0.06 } );
 
 }
 
@@ -234,6 +244,21 @@ export function formPanel( parts, m ) {
 }
 
 // --- the pour --------------------------------------------------------------------------------------
+
+// A tie's holes in the stripped concrete: a cone's recess (patched) or a snap tie's broken-back end,
+// a small dark square just proud of each face.
+export function tieHoles( parts, m ) {
+
+	const along = [ m.across[ 1 ], - m.across[ 0 ] ];
+	for ( const side of [ - 1, 1 ] ) {
+
+		const out = m.across.map( x => x * side );
+		const face = [ m.at[ 0 ] + out[ 0 ] * m.face, m.at[ 1 ] + out[ 1 ] * m.face ];
+		plank( parts, FORM_PAINT.patch, { from: [ face[ 0 ] - along[ 0 ] * 0.0125, face[ 1 ] - along[ 1 ] * 0.0125 ], dir: along, length: 0.025, out, thick: 0.002, y0: m.y - 0.0125, y1: m.y + 0.0125 } );
+
+	}
+
+}
 
 // The concrete: its outline rings (concrete-design.js: [ ring ], or a loop's two, the larger outside)
 // extruded from y0 up to y1.
