@@ -7,7 +7,10 @@
 // the flags; slabs and columns likewise, with a slab's drops at the columns under it. Their forms
 // (src/formwork-design.js): stud, waler and tie spacing from the pressure,
 // panels past their rating, braces and kickers, footing boards and stakes, and the members drawn
-// being what's counted; and drawn at real size (src/formwork-runs.js).
+// being what's counted; columns in clamped ply, steel forms or tubes. A slab's falsework
+// (src/falsework-design.js): the grid from the deck, joists, stringers and shores' spans and
+// capacities, laid out under its outline, shores by the ground under each, frames on their jacks,
+// drops and reshores. And drawn at real size (src/formwork-runs.js).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -15,7 +18,8 @@ import * as S from '../src/concrete-sizes.js';
 import * as P from '../src/form-pressure.js';
 import * as D from '../src/concrete-design.js';
 import * as F from '../src/formwork-design.js';
-import { polygonArea } from '../src/polygon.js';
+import * as W from '../src/falsework-design.js';
+import { insidePolygon, polygonArea } from '../src/polygon.js';
 import { Box3 } from 'three';
 import { Parts } from '../src/shoring-models.js';
 import { FORM_PAINT, pour } from '../src/concrete-models.js';
@@ -603,5 +607,281 @@ test( 'forms drawn within the pour\'s footprint plus the forms', () => {
 	concrete.geometry.computeBoundingBox();
 	const cb = concrete.geometry.boundingBox;
 	assert.ok( near( cb.max.x - cb.min.x, 10.2, 1e-6 ) && near( cb.max.y, 2.4, 1e-6 ) && near( cb.min.z, - 10.1, 1e-6 ) );
+
+} );
+
+// --- slab falsework --------------------------------------------------------------------------------
+
+const square = ( side, more = {} ) => D.normaliseSlab( { points: [ [ - side / 2, - side / 2 ], [ side / 2, - side / 2 ], [ side / 2, side / 2 ], [ - side / 2, side / 2 ] ], ...more } );
+const falsework = ( slab, ground = () => 0 ) => W.slabFalsework( slab, D.pourShape( D.SLAB, slab ), D.pourLevels( D.SLAB, slab, ground( 0, 0 ) ), ground );
+
+test( 'grid: the most area per shore within each member\'s span', () => {
+
+	const grid = ( t, more = {} ) => {
+
+		const load = W.slabLoad( t, more );
+		return { ...W.slabGrid( load.total, more ), w: load };
+
+	};
+	// 200 mm, aluminium beams, steel post shores (20 kN): 4.8 + 0.5 + 2.4 = 7.7 kPa; the deck spans
+	// 0.545 (deflection) → joists 16 in; 2.1 × 1.2 m, 19.40 kN a shore (and 1.2 × 2.1 ties it: the
+	// wider stringer spacing wins).
+	let g = grid( 0.2 );
+	assert.ok( near( g.w.total, 7.7, 1e-9 ) );
+	assert.deepEqual( [ Math.round( g.joists / IN ), g.stringers, g.shores ], [ 16, 2.1, 1.2 ] );
+	assert.ok( near( g.load, 19.40, 0.005 ) );
+	// 300 mm: 10.1 kPa, 2.1 × 0.9, 19.09 kN.
+	g = grid( 0.3 );
+	assert.deepEqual( [ g.stringers, g.shores ], [ 2.1, 0.9 ] );
+	assert.ok( near( g.load, 19.09, 0.005 ) );
+	// 200 mm on H20 timber beams: the stringer's shear holds it to 1.5 × 1.5, 17.33 kN.
+	g = grid( 0.2, { beams: 'timber' } );
+	assert.deepEqual( [ g.stringers, g.shores ], [ 1.5, 1.5 ] );
+	assert.ok( near( g.load, 17.33, 0.005 ) );
+	// Aluminium shores (45 kN): 2.4 × 2.4, 44.35 kN.
+	g = grid( 0.2, { support: 'alu-shores' } );
+	assert.deepEqual( [ g.stringers, g.shores ], [ 2.4, 2.4 ] );
+	assert.ok( near( g.load, 44.35, 0.005 ) );
+	// Motorized buggies: 3.6 kPa live, 8.9 in all, and a tighter grid.
+	g = grid( 0.2, { buggies: true } );
+	assert.ok( near( g.w.total, 8.9, 1e-9 ) );
+	assert.ok( g.stringers * g.shores < 2.1 * 1.2 - 1e-9, `${ g.stringers } × ${ g.shores }` );
+	// The least load: a 50 mm topping still 4.8 kPa.
+	assert.equal( W.slabLoad( 0.05 ).total, 4.8 );
+
+} );
+
+test( 'a 10 × 10 m slab 3 m up: 54 shores', () => {
+
+	const plan = falsework( square( 10 ) );
+	const q = plan.quantities;
+	// 6 stringer lines (9.4 / 2.1 → 5 spaces), 9 shores each (9.4 / 1.2 → 8 spaces), 26 joists (9.8 /
+	// 0.406 → 25 spaces), 100 m² of deck → 34 sheets.
+	assert.equal( q.stringers.count, 6 );
+	assert.equal( q.shores.count, 54 );
+	assert.equal( q.joists.count, 26 );
+	assert.equal( q.deckSheets, 34 );
+	// Every shore from its 2x10 sill (38 mm flat) to the stringer's underside: 3 − 0.019 − 0.165 −
+	// 0.225 = 2.591 m over the ground, so 2.553 m of shore: the 1.8-3.0 m size.
+	const shores = plan.members.filter( m => m.type === 'shore' );
+	assert.equal( shores.length, 54 );
+	assert.ok( shores.every( m => near( m.y1, - 0.409, 1e-9 ) && near( m.y0, - 3 + 0.038, 1e-9 ) && m.size === '1.8-3.0 m' ) );
+	assert.deepEqual( q.shores.bySize, { '1.8-3.0 m': 54 } );
+	// Two shores to a sill along each line: 5 a line.
+	assert.equal( q.sills.count, 30 );
+	assert.equal( plan.members.filter( m => m.type === 'sill' ).length, 30 );
+	assert.equal( plan.summary, 'Aluminium joists at 16 in on aluminium stringers at 2.1 m, 54 steel post shores at 1.2 m (1.8-3.0 m), 19.4 kN each of 20; 34 sheets' );
+	// Joists on the stringers, stringers on the shores' heads, the deck on the joists.
+	const [ joist, stringer ] = [ plan.members.find( m => m.type === 'joist' ), plan.members.find( m => m.type === 'stringer' ) ];
+	assert.ok( near( joist.y, - 0.019, 1e-9 ) && near( stringer.y, - 0.019 - 0.165, 1e-9 ) );
+	// The checks: sills, lateral bracing, a guardrail at 3 m, the engineer's design.
+	const ids = plan.flags.map( f => f.id );
+	for ( const id of [ 'mudsills', 'lateral', 'edge-guardrail', 'falsework-engineer' ] ) assert.ok( ids.includes( id ), id );
+	assert.ok( ! plan.flags.some( f => f.level === 'stop' ) );
+	assert.ok( ! falsework( square( 10, { height: 2.5 } ) ).flags.some( f => f.id === 'edge-guardrail' ) );
+	// Edge forms round it: 40 m, on brackets every 0.6 m.
+	assert.ok( near( q.edges.metres, 40, 1e-9 ) );
+	assert.equal( plan.members.filter( m => m.type === 'edge' ).length, 4 );
+
+} );
+
+test( 'an L-shaped slab: only what\'s under it', () => {
+
+	const outline = [ [ 0, 0 ], [ 12, 0 ], [ 12, 6 ], [ 6, 6 ], [ 6, 12 ], [ 0, 12 ] ];
+	const slab = D.normaliseSlab( { points: outline } );
+	const plan = falsework( slab );
+	const inside = ( [ u, v ] ) => insidePolygon( outline, u, v );
+	assert.ok( plan.members.filter( m => m.type === 'shore' ).every( m => inside( m.at ) ) );
+	assert.ok( plan.members.filter( m => m.type === 'joist' || m.type === 'stringer' ).every( m => inside( m.a ) && inside( m.b ) ) );
+	// No joist runs on more than 0.45 m past the last stringer under it (an extra line along the
+	// inside corner's edges).
+	const overhang = p => {
+
+		const stringers = p.members.filter( m => m.type === 'stringer' );
+		let most = 0;
+		for ( const j of p.members.filter( m => m.type === 'joist' ) ) {
+
+			const u = j.a[ 0 ];
+			const under = stringers.filter( m => u >= Math.min( m.a[ 0 ], m.b[ 0 ] ) - 1e-6 && u <= Math.max( m.a[ 0 ], m.b[ 0 ] ) + 1e-6 ).map( m => m.a[ 1 ] );
+			const [ lo, hi ] = [ Math.min( j.a[ 1 ], j.b[ 1 ] ), Math.max( j.a[ 1 ], j.b[ 1 ] ) ];
+			const on = under.filter( v => v >= lo - 1e-6 && v <= hi + 1e-6 );
+			most = Math.max( most, Math.min( ...on ) - lo, hi - Math.max( ...on ) );
+
+		}
+
+		return most;
+
+	};
+	assert.ok( overhang( plan ) <= 0.45, `${ overhang( plan ) } m` );
+	// Its stringers run along a 12 m edge (east here): a line across the notch's part is shorter;
+	// the joists across the notch end at it.
+	const stringers = plan.members.filter( m => m.type === 'stringer' );
+	assert.ok( stringers.some( m => Math.max( m.a[ 1 ], m.b[ 1 ] ) < 6 ) && stringers.some( m => Math.max( m.a[ 1 ], m.b[ 1 ] ) > 11 ) );
+	// A line crossing the notch is two: a U-shaped slab's lines through both arms.
+	const u = D.normaliseSlab( { points: [ [ 0, 0 ], [ 12, 0 ], [ 12, 10 ], [ 8, 10 ], [ 8, 4 ], [ 4, 4 ], [ 4, 10 ], [ 0, 10 ] ] } );
+	const uPlan = falsework( u );
+	const joists = uPlan.members.filter( m => m.type === 'joist' );
+	// The joists run across (v) the U's base, and on up each arm: above v = 4, two at each line.
+	const high = joists.filter( m => Math.min( m.a[ 1 ], m.b[ 1 ] ) > 4 );
+	assert.ok( high.length === 0 || high.length >= 2 );
+	const stringersU = uPlan.members.filter( m => m.type === 'stringer' && near( m.a[ 1 ], m.b[ 1 ], 1e-9 ) && m.a[ 1 ] > 4.5 );
+	assert.ok( stringersU.length >= 2 && stringersU.every( m => Math.max( m.a[ 0 ], m.b[ 0 ] ) < 4 || Math.min( m.a[ 0 ], m.b[ 0 ] ) > 8 ), JSON.stringify( stringersU.map( m => [ m.a, m.b ] ) ) );
+	assert.ok( uPlan.members.filter( m => m.type === 'shore' ).every( m => insidePolygon( u.points, ...m.at ) ) );
+	assert.ok( overhang( uPlan ) <= 0.45, `${ overhang( uPlan ) } m` );
+
+} );
+
+test( 'sloping ground: heights by the ground under each shore', () => {
+
+	// The ground falling 10 % to the north: each shore as much longer as the ground under it is lower.
+	const fall = ( u, v ) => - 0.1 * v;
+	const plan = falsework( square( 10 ), fall );
+	for ( const m of plan.members.filter( m => m.type === 'shore' ) ) assert.ok( near( m.y0, - 3 + 0.1 * - m.at[ 1 ] + 0.038, 1e-9 ), `${ m.y0 } at ${ m.at }` );
+	// Its sills follow the slope.
+	assert.ok( plan.members.filter( m => m.type === 'sill' ).every( m => near( m.a[ 2 ] - m.b[ 2 ], fall( ...m.a ) - fall( ...m.b ) + 0, 0.05 ) ) );
+	// 5 m up: steel shores don't reach; frames take it.
+	const tall = square( 10, { height: 5 } );
+	const stop = falsework( tall ).flags.find( f => f.id === 'shore-long' );
+	assert.ok( stop && stop.level === 'stop' && /Frames, or aluminium shores/.test( stop.text ), JSON.stringify( stop ) );
+	assert.ok( ! falsework( { ...tall, support: 'frames' } ).flags.some( f => f.level === 'stop' ) );
+	assert.ok( ! falsework( { ...tall, support: 'alu-shores' } ).flags.some( f => f.level === 'stop' ) );
+
+} );
+
+test( 'frames: legs within 22 kN, jacks within their travel', () => {
+
+	const g = W.frameGrid( 7.7 );
+	// At 2.13 m braces, the widest gap whose legs stay within 22 kN: 7.7 × ( 1.22 + 1.2 ) / 2 × 2.13 =
+	// 19.87 kN.
+	assert.ok( near( g.brace, 7 * S.FT, 1e-9 ) && g.gap === 1.2 && near( g.load, 19.87, 0.005 ) );
+	assert.ok( W.frameGrid( 14 ).load <= 22 + 1e-9 );
+	// Stacks: the fewest frames that leave the jacks 0.1 to 0.9 m between them.
+	assert.deepEqual( W.frameStack( 2.5 ).map( h => h.toFixed( 2 ) ), [ '1.83' ] );
+	assert.deepEqual( W.frameStack( 4.5 ).map( h => h.toFixed( 2 ) ), [ '1.83', '1.83' ] );
+	assert.deepEqual( W.frameStack( 3.5 ).map( h => h.toFixed( 2 ) ), [ '1.83', '1.22' ] );
+	assert.equal( W.frameStack( 0.5 ), null );
+	for ( const height of [ 3, 4.2, 5, 6.5 ] ) {
+
+		const plan = falsework( square( 10, { height, support: 'frames' } ) );
+		const jacks = plan.members.filter( m => m.type === 'jack' );
+		assert.ok( jacks.length === 2 * plan.quantities.legs && jacks.every( m => m.y1 - m.y0 >= 0.05 - 1e-9 && m.y1 - m.y0 <= 0.45 + 1e-9 ), `${ height } m` );
+		assert.ok( plan.grid.load <= 22 + 1e-9 );
+		// Each frame stands on its base jacks and its U-heads reach the stringers.
+		const frames = plan.members.filter( m => m.type === 'frame' );
+		assert.ok( frames.length >= plan.quantities.frames.count );
+		assert.ok( ! plan.flags.some( f => f.level === 'stop' || f.id === 'jack-travel' ), `${ height } m: ${ plan.flags.map( f => f.id ) }` );
+
+	}
+
+	// The ground falling too far under a frame: its jacks run out.
+	assert.ok( falsework( square( 10, { support: 'frames' } ), ( u, v ) => - 0.5 * v ).flags.some( f => f.id === 'jack-travel' ) );
+
+} );
+
+test( 'drops: the shores under them carry the thicker slab', () => {
+
+	// A 0.3 m drop under a 200 mm slab: the shores in it checked at 0.5 m: 24 × 0.5 + 0.5 + 2.4 = 14.9
+	// kPa × 2.52 m² = 37.5 kN, over 20.
+	const slab = square( 10, { drops: [ [ 0, 0, 3, 3, 0.3 ] ] } );
+	const plan = falsework( slab );
+	const warn = plan.flags.find( f => f.id === 'drop-load' );
+	assert.ok( warn && warn.level === 'warn' && /37\.5 kN of 20/.test( warn.text ), JSON.stringify( plan.flags ) );
+	// Those shores stand 0.3 m shorter, to the drop's soffit; the deck at its bottom, its sides formed.
+	const inDrop = plan.members.filter( m => m.type === 'shore' && Math.abs( m.at[ 0 ] ) < 1.5 && Math.abs( m.at[ 1 ] ) < 1.5 );
+	assert.ok( inDrop.length > 0 && inDrop.every( m => near( m.y1, - 0.409 - 0.3, 1e-9 ) ) );
+	assert.ok( plan.members.some( m => m.type === 'deck' && m.y === - 0.3 ) );
+	assert.equal( plan.members.filter( m => m.type === 'edge' && m.drop ).length, 4 );
+	assert.ok( plan.members.filter( m => m.type === 'joist' && near( m.y, - 0.319, 1e-9 ) ).length > 0 );
+	// A 0.1 m drop: 9.3 × 2.52 = 23.4 kN, still over; nothing under a slab without drops.
+	assert.ok( ! falsework( square( 10 ) ).flags.some( f => f.id === 'drop-load' ) );
+
+} );
+
+test( 'reshores and on grade', () => {
+
+	const plan = falsework( square( 10, { reshores: 2 } ) );
+	assert.equal( plan.quantities.reshores, 108 );
+	assert.equal( plan.members.filter( m => m.type === 'reshore' ).length, 54 );
+	assert.ok( plan.flags.some( f => f.id === 'reshore' ) );
+	// On grade: edge boards on stakes, no deck or shores; 8 m² of contact.
+	const grade = falsework( square( 10, { support: 'on-grade' } ) );
+	assert.equal( grade.contact, 8 );
+	assert.equal( grade.quantities.shores.count, 0 );
+	assert.ok( ! grade.members.some( m => m.type === 'shore' || m.type === 'deck' ) );
+	assert.equal( grade.members.filter( m => m.type === 'board' ).length, 4 );
+	// The boards outside the concrete: every board's out away from the middle.
+	assert.ok( grade.members.filter( m => m.type === 'board' ).every( m => m.a[ 0 ] * m.out[ 0 ] + m.a[ 1 ] * m.out[ 1 ] > 0 ) );
+	assert.match( grade.summary, /^2x10 edge boards/ );
+
+} );
+
+// --- column forms ----------------------------------------------------------------------------------
+
+const columnOf = ( more = {} ) => {
+
+	const c = D.normaliseColumn( more );
+	return F.columnForms( c, D.pourShape( D.COLUMN, c ) );
+
+};
+
+test( 'column forms: job-built ply with clamps up the column', () => {
+
+	// A 0.4 m square column 3 m tall at the full head (70.63 kPa): the ply spans 0.215 → 3 stiffeners
+	// a face, 0.2 m apart; they span 0.488 (shear) carrying 70.63 × 0.2 → clamps 18 in at the foot,
+	// and never closer up the column as the head falls.
+	const plan = columnOf();
+	assert.ok( near( plan.pressure.design, 70.63, 0.005 ) );
+	assert.deepEqual( plan.quantities.stiffeners.perFace, [ 3, 3 ] );
+	assert.ok( near( plan.spacing.stiffeners, 0.2, 1e-9 ) );
+	const clamps = plan.members.filter( m => m.type === 'clamp' );
+	assert.equal( Math.round( plan.spacing.clamps / IN ), 18 );
+	const gaps = clamps.slice( 1 ).map( ( m, k ) => m.y - clamps[ k ].y );
+	assert.ok( gaps.slice( 0, - 1 ).every( ( g, k ) => k === 0 || g >= gaps[ k - 1 ] - 1e-9 ), String( gaps ) );
+	assert.ok( clamps.length >= 6 && clamps.length <= 9, `${ clamps.length } clamps` );
+	assert.ok( near( clamps[ 0 ].y, 0.15, 1e-9 ) && 3 - clamps[ clamps.length - 1 ].y <= 0.3 + 1e-9 );
+	assert.ok( clamps.every( m => m.load <= 22 + 1e-9 ) );
+	assert.equal( plan.quantities.clamps.count, clamps.length );
+	assert.equal( plan.members.filter( m => m.type === 'stud' ).length, 12 );
+	assert.equal( plan.members.filter( m => m.type === 'ply' ).length, 4 );
+	assert.equal( plan.summary, `Plyform with 3 stiffeners a face (2x4 on edge), ${ clamps.length } column clamps from 18 in apart at the foot (12.3 kN a side at most, of 22), 2 sheets, 2 pipe braces` );
+	// At 2 m/h from the top: 63.67 kPa, the same bottom spacing and no more clamps (the foot's clamps
+	// are set by the stiffeners' span either way).
+	const slower = columnOf( { placement: 'top', rate: 2 } );
+	assert.ok( near( slower.pressure.design, 63.67, 0.005 ) );
+	assert.ok( slower.quantities.clamps.count <= plan.quantities.clamps.count );
+	// A wide face takes more stiffeners, and the clamps close up to stay within 22 kN.
+	const wide = columnOf( { section: 'rect', width: 0.3, length: 0.8 } );
+	assert.deepEqual( wide.quantities.stiffeners.perFace, [ 3, 5 ] );
+	assert.ok( wide.members.filter( m => m.type === 'clamp' ).every( m => m.load <= 22 + 1e-9 ) && Math.round( wide.spacing.clamps / IN ) === 16 );
+	// Over 0.9 m: heavier clamps, or a wall form.
+	assert.ok( columnOf( { width: 1.0 } ).flags.some( f => f.id === 'clamp-size' ) );
+	// Two braces at right angles; four over 4.5 m.
+	assert.equal( plan.members.filter( m => m.type === 'brace' ).length, 2 );
+	assert.equal( columnOf( { height: 5 } ).members.filter( m => m.type === 'brace' ).length, 4 );
+
+} );
+
+test( 'column forms: steel, tubes and round steel', () => {
+
+	// Steel forms on a 4 m column at the full head: 94.2 kPa, under 100; at 4.5 m 105.9, over: the
+	// fastest pour (from the top, the column formula) 3.25 m/h.
+	const four = columnOf( { forms: 'steel', height: 4 } );
+	assert.ok( near( four.pressure.design, 94.18, 0.005 ) && ! four.flags.some( f => f.id === 'panel-rating' ) );
+	assert.equal( four.pressure.maxRate, Infinity );
+	const tall = columnOf( { forms: 'steel', height: 4.5 } );
+	const stop = tall.flags.find( f => f.id === 'panel-rating' );
+	assert.ok( stop && stop.level === 'stop' && /pour no faster than 3\.25 m\/h/.test( stop.text ), JSON.stringify( stop ) );
+	assert.equal( tall.pressure.maxRate, 3.25 );
+	assert.equal( tall.members.filter( m => m.type === 'panel' ).length, 4 );
+	// A 600 mm round column in a tube: the 24 in tube (610 mm), noted; 4 m tall, checked.
+	const tube = columnOf( { section: 'round', width: 0.6 } );
+	assert.equal( tube.quantities.tube.size, 24 );
+	assert.ok( tube.flags.some( f => f.id === 'tube-size' && f.level === 'note' && /24 in \(610 mm\)/.test( f.text ) ) );
+	assert.ok( ! tube.flags.some( f => f.id === 'tube-check' ) );
+	assert.ok( columnOf( { section: 'round', width: 0.6, height: 4 } ).flags.some( f => f.id === 'tube-check' ) );
+	assert.ok( ! columnOf( { section: 'round', width: 0.3 } ).flags.some( f => f.id === 'tube-size' ) );
+	assert.ok( columnOf( { section: 'round', width: 1.5 } ).flags.some( f => f.id === 'tube-size' && f.level === 'stop' ) );
+	assert.equal( tube.members.filter( m => m.type === 'tube' ).length, 1 );
+	assert.equal( columnOf( { section: 'round', forms: 'steel-round' } ).members.filter( m => m.type === 'roundForm' ).length, 1 );
 
 } );

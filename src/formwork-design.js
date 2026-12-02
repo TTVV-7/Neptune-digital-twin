@@ -1,7 +1,9 @@
-// The forms for footings and walls, laid out from the fresh concrete's pressure: job-built ply forms
-// (sheathing on studs, double walers, ties through, kickers along the foot and pipe braces one side),
-// hand-set aluminium and crane-set gang panels with their ties, lumber side boards on stakes for
-// footings, or nothing where a footing's cast against the earth. Each plan lists the members where a
+// The forms for footings, walls and columns, laid out from the fresh concrete's pressure: job-built
+// ply forms (sheathing on studs, double walers, ties through, kickers along the foot and pipe braces
+// one side), hand-set aluminium and crane-set gang panels with their ties, lumber side boards on
+// stakes for footings, nothing where a footing's cast against the earth, and a column's job-built ply
+// with stiffeners and steel clamps up it, modular steel forms, a fibre tube or a round steel form,
+// braced two or four ways. Each plan lists the members where a
 // crew would set them (formwork-runs.js draws them), what to order, a one-line summary and the flags.
 // No scene, no DOM and no three.js: the editor (concrete.js), the MCP server and the tests
 // (scripts/test-concrete.mjs) all read the same plan. docs/concrete.md explains it.
@@ -14,9 +16,9 @@
 // the pour's bottom (the ground beside it is `ground`, the same frame, for brace feet and stakes).
 // Every face is laid out leg by leg along its line, `out` the plan direction away from the concrete.
 
-import { BOARDS, BOARD_MOST, BRACE, FILLER_LEAST, INCH, KICKED_OVER, LUMBER, PANELS, PLY, SHEET_SIZE, SPREADER_AT, STAKE, STEPS, TIES, WALER_ENDS, lumberMember, spanLimit, stepDown } from './concrete-sizes.js';
+import { BOARDS, BOARD_MOST, BRACE, CLAMP, COLUMN_FORMS, DENSITY, FILLER_LEAST, G, INCH, KICKED_OVER, LUMBER, PANELS, PLY, SHEET_SIZE, SPREADER_AT, STAKE, STEPS, TIES, TUBES, TUBE_CHECK, WALER_ENDS, lumberMember, spanLimit, stepDown } from './concrete-sizes.js';
 import { formPressure, maxRate } from './form-pressure.js';
-import { isLoop, padOutline } from './concrete-design.js';
+import { columnLength, isLoop, padOutline } from './concrete-design.js';
 
 // Job-built forms past this pressure get a note to check the details (tool default).
 const HIGH_PRESSURE = 75;
@@ -48,7 +50,16 @@ const SOURCES = {
 	braces: 'ACI 347R-14 4.3; makers\' data for the prop',
 	engineer: 'WorkSafeBC Part 20 (formwork and falsework); CSA S269.1',
 	strip: 'CSA A23.1-19; the engineer\'s specification',
+	clamps: 'ACI SP-4 three-span checks; makers\' data for the clamps (verify)',
+	tubes: 'makers\' data (verify)',
 };
+// A column's stiffeners are 2x4s on edge; a modular steel form's yokes stand every this far up (m,
+// drawing only); a column with more than this many metres of height gets four braces, not two.
+const STIFFENER = '2x4';
+const YOKE_AT = 0.6;
+const FOUR_BRACES_OVER = 4.5;
+// A tube more than this over the column's diameter is noted (m).
+const TUBE_OVER = 0.006;
 
 // --- faces -----------------------------------------------------------------------------------------
 
@@ -625,9 +636,11 @@ export function boardStack( depth ) {
 // A footing's forms, as wallForms' plan: lumber side boards on stakes with spreaders across the top
 // (and a kicker at each stake past 0.3 m deep), ply forms (a short job-built wall form, no braces),
 // or none where it's cast against the earth. Too deep for boards (over 0.6 m): ply, flagged.
-export function footingForms( params, shape, levels = null, { ground = 0 } = {} ) {
+// `outline`, a closed ring going anticlockwise, boards round it as round a pad (a slab on grade's
+// edge forms, falsework-design.js).
+export function footingForms( params, shape, levels = null, { ground = 0, outline = null } = {} ) {
 
-	const pad = params.shape === 'pad';
+	const pad = params.shape === 'pad' || !! outline;
 	const flags = [];
 	const add = ( id, level, text, source ) => flags.push( { id, level, text, source } );
 	if ( params.forms === 'earth' ) {
@@ -637,7 +650,8 @@ export function footingForms( params, shape, levels = null, { ground = 0 } = {} 
 
 	}
 
-	const points = pad ? [ ...padOutline( params )[ 0 ], padOutline( params )[ 0 ][ 0 ] ] : params.points;
+	const ring = outline ?? ( pad ? padOutline( params )[ 0 ] : null );
+	const points = ring ? [ ...ring, ring[ 0 ] ] : params.points;
 	const thickness = pad ? 0 : params.width;
 	if ( params.forms === 'ply' || params.depth > BOARD_MOST + 1e-9 ) {
 
@@ -737,7 +751,7 @@ export function footingForms( params, shape, levels = null, { ground = 0 } = {} 
 	// Spreaders: a 2x4 across the top, stake to stake, every 1.2 m along a strip (the right side's
 	// legs) or across a pad's width along its length.
 	let spreaders = 0;
-	const crossing = pad ? [ { a: [ 0, - params.length / 2 ], dir: [ 0, 1 ], length: params.length, across: params.width } ] : faceLegs( points, 0 ).map( leg => ( { ...leg, across: thickness } ) );
+	const crossing = outline ? [] : pad ? [ { a: [ 0, - params.length / 2 ], dir: [ 0, 1 ], length: params.length, across: params.width } ] : faceLegs( points, 0 ).map( leg => ( { ...leg, across: thickness } ) );
 	for ( const leg of crossing ) {
 
 		const right = [ leg.dir[ 1 ], - leg.dir[ 0 ] ];
@@ -764,3 +778,221 @@ export function footingForms( params, shape, levels = null, { ground = 0 } = {} 
 
 }
 
+
+// --- columns ---------------------------------------------------------------------------------------
+
+// The pressure on a column's form `height` tall, `y` up from its foot: the design pressure, no more
+// than the liquid head over that point.
+function pressureAt( pressure, height, y, density = DENSITY ) {
+
+	return Math.min( pressure.design, density * G * Math.max( 0, height - y ) / 1000 );
+
+}
+
+// The clamps up a job-built column form `height` tall: the first 0.15 m up, each next at the smaller
+// of the stiffeners' span and what keeps a clamp within its safe load (the pressure over the spacing
+// and the column's width, on a side bar), both at the pressure where the one below is (it eases up
+// the column as the head falls), rounded down to the clamp steps and no more than 0.61 m; the last
+// within 0.3 m of the top. { rows: [ { y, spacing, load, p } ], fails: [ the heights no step fits ] }.
+export function clampRows( pressure, { height, width, stiffeners, density = DENSITY } ) {
+
+	const member = lumberMember( STIFFENER, { repetitive: true } );
+	const rows = [];
+	let y = CLAMP.first;
+	const fails = [];
+	for ( let guard = 0; guard < 200; guard ++ ) {
+
+		const p = pressureAt( pressure, height, y, density );
+		const span = spanLimit( Math.max( 1, p * 1000 * stiffeners ), member, { support: 2 * member.d } ).span;
+		const step = stepDown( Math.min( span, CLAMP.widest, CLAMP.side / Math.max( 1e-6, p * width ) ), STEPS.clamps );
+		if ( step === null ) fails.push( y );
+		const spacing = step ?? STEPS.clamps[ 0 ];
+		rows.push( { y, spacing, load: p * spacing * width, p } );
+		if ( height - y <= WALER_ENDS.top + 1e-9 ) break;
+		y = Math.min( y + spacing, height - 0.1 );
+
+	}
+
+	return { rows, fails };
+
+}
+
+// A column's forms: { system, label, pressure, spacing, members, quantities, contact, summary, flags },
+// as wallForms'. shape as concrete-design.js pourShape gives it; `ground`: the ground beside it, m
+// above (or, below zero, under) its bottom, where its braces land.
+export function columnForms( params, shape, levels = null, { ground = 0 } = {} ) {
+
+	const height = params.height;
+	const width = params.width;
+	const length = columnLength( params );
+	const round = params.section === 'round';
+	const pressure = formPressure( { element: 'column', height, rate: params.rate, temp: params.temp, density: params.density, cement: params.cement, placement: params.placement } );
+	const p = pressure.design;
+	const members = [];
+	const flags = [];
+	const add = ( id, level, text, source ) => flags.push( { id, level, text, source } );
+	const ply = PLY.plyform;
+	const stud = LUMBER[ STIFFENER ];
+	let out = 0;
+	let quantities, summary, label, spacing = {}, maxRateOf = null, rating = null;
+
+	if ( params.forms === 'job-built' ) {
+
+		// Ply on four faces, the two across u running past the others' edges; 2x4 stiffeners on edge
+		// on each face, no further apart than the ply spans at the pressure, at least two a face.
+		const plySpan = spanLimit( p * 1000, ply, { support: stud.b } ).span;
+		const across = [ width, length ];
+		const counts = across.map( w => Math.max( 2, Math.ceil( w / plySpan - 1e-9 ) + 1 ) );
+		const faces = columnFaces( width, length );
+		let stiffeners = 0;
+		faces.forEach( ( face, i ) => {
+
+			const run = i % 2 ? length : width;
+			const lap = i % 2 ? 0 : ply.thick;
+			members.push( { type: 'ply', a: along( face, - lap ), b: along( face, run + lap ), out: face.out, dir: face.dir, y0: 0, y1: height, thick: ply.thick } );
+			const n = counts[ i % 2 ];
+			// The face's stiffeners, outside the ply (and the side ply's edges, on the lapped faces).
+			for ( const s of spreadAcross( run + 2 * ply.thick, n, stud.b / 2 ) ) members.push( { type: 'stud', at: outward( along( face, s - ply.thick ), face.out, ply.thick ), out: face.out, dir: face.dir, y0: 0, y1: height, size: STIFFENER } );
+			stiffeners += n;
+
+		} );
+		// The stiffeners' spacing on the wider face sets the clamps.
+		const gap = Math.max( ...across.map( ( w, i ) => ( w + 2 * ply.thick - stud.b ) / ( counts[ i ] - 1 ) ) );
+		const { rows, fails } = clampRows( pressure, { height, width: Math.max( width, length ), stiffeners: gap, density: params.density } );
+		out = ply.thick + stud.d;
+		for ( const row of rows ) members.push( { type: 'clamp', y: row.y, width: width + 2 * out, length: length + 2 * out, load: row.load } );
+		const most = rows.reduce( ( m, r ) => Math.max( m, r.load ), 0 );
+		const sheets = Math.ceil( shape.contact / ( SHEET_SIZE[ 0 ] * SHEET_SIZE[ 1 ] ) - 1e-9 );
+		quantities = { contact: shape.contact, plySheets: sheets, stiffeners: { count: stiffeners, metres: stiffeners * height, size: STIFFENER, perFace: counts }, clamps: { count: rows.length, first: rows[ 0 ].spacing, most } };
+		spacing = { stiffeners: gap, clamps: rows[ 0 ].spacing };
+		label = 'job-built ply with column clamps';
+		if ( fails.length ) add( 'no-spacing', 'stop', `No clamp spacing works at ${ p.toFixed( 1 ) } kPa: heavier stiffeners, or a slower pour. Laid out at the closest step for now.`, SOURCES.clamps );
+		if ( most > CLAMP.side + 1e-9 ) add( 'clamp-load', 'stop', `The clamps carry up to ${ most.toFixed( 1 ) } kN a side bar, over their ${ CLAMP.side } kN: closer clamps, heavier ones, or a slower pour.`, SOURCES.clamps );
+		if ( Math.max( width, length ) > CLAMP.most + 1e-9 ) add( 'clamp-size', 'warn', `${ Math.round( Math.max( width, length ) * 1000 ) } mm across is wider than column clamps go (${ Math.round( CLAMP.most * 1000 ) } mm, 36 in): heavier clamps, or form it as a wall with walers and ties through.`, SOURCES.clamps );
+		const inches = m => `${ Math.round( m / INCH ) } in`;
+		const perFace = counts[ 0 ] === counts[ 1 ] ? `${ counts[ 0 ] } stiffeners a face` : `${ counts[ 0 ] } and ${ counts[ 1 ] } stiffeners a face`;
+		summary = `Plyform with ${ perFace } (2x4 on edge), ${ rows.length } column clamps from ${ inches( rows[ 0 ].spacing ) } apart at the foot (${ most.toFixed( 1 ) } kN a side at most, of ${ CLAMP.side }), ${ sheets } sheets`;
+
+	} else if ( params.forms === 'steel' ) {
+
+		// Modular steel panels round it, yoked every 0.6 m.
+		const depth = 0.08;
+		const faces = columnFaces( width, length );
+		faces.forEach( ( face, i ) => {
+
+			const run = i % 2 ? length : width;
+			members.push( { type: 'panel', a: along( face, 0 ), b: along( face, run ), out: face.out, dir: face.dir, y0: 0, y1: height, kind: 'steel', depth } );
+
+		} );
+		let yokes = 0;
+		for ( let y = CLAMP.first; y < height - 0.05; y += YOKE_AT ) {
+
+			members.push( { type: 'clamp', y, width: width + 2 * depth, length: length + 2 * depth, yoke: true } );
+			yokes ++;
+
+		}
+
+		out = depth;
+		label = 'modular steel column forms';
+		rating = COLUMN_FORMS.steel.rating;
+		quantities = { contact: shape.contact, panels: { count: 4 }, yokes: { count: yokes } };
+		spacing = { yokes: YOKE_AT };
+		summary = `Modular steel panels on four faces, rated ${ rating } kPa, ${ yokes } yokes at ${ YOKE_AT } m`;
+
+	} else {
+
+		// Round: a fibre tube, the nearest size at or over the diameter, or a two-piece steel form.
+		const steel = params.forms === 'steel-round';
+		const tube = TUBES.find( n => n * INCH >= width - 1e-9 ) ?? null;
+		const diameter = steel ? width : ( tube ?? TUBES[ TUBES.length - 1 ] ) * INCH;
+		const wall = steel ? 0.006 : 0.01;
+		members.push( { type: steel ? 'roundForm' : 'tube', y0: 0, y1: height, diameter, wall } );
+		out = ( diameter - width ) / 2 + wall + ( steel ? 0.05 : 0 );
+		if ( steel ) {
+
+			rating = COLUMN_FORMS[ 'steel-round' ].rating;
+			label = 'two-piece round steel form';
+			quantities = { contact: shape.contact, forms: { count: 1 } };
+			summary = `A two-piece round steel form ${ Math.round( width * 1000 ) } mm across, bolted at its flanges, rated ${ rating } kPa`;
+
+		} else {
+
+			label = 'fibre tube (Sonotube-type)';
+			quantities = { contact: shape.contact, tube: { size: tube, count: 1, length: height } };
+			summary = tube ? `A ${ tube } in (${ Math.round( tube * INCH * 1000 ) } mm) fibre tube, ${ height.toFixed( 2 ) } m, single use` : 'No fibre tube is that big';
+			if ( ! tube ) add( 'tube-size', 'stop', `${ Math.round( width * 1000 ) } mm is wider than fibre tubes come (${ TUBES[ TUBES.length - 1 ] } in): a round steel form.`, SOURCES.tubes );
+			else if ( diameter - width > TUBE_OVER + 1e-9 ) add( 'tube-size', 'note', `The nearest tube is ${ tube } in (${ Math.round( diameter * 1000 ) } mm), ${ Math.round( ( diameter - width ) * 1000 ) } mm over the ${ Math.round( width * 1000 ) } mm drawn: the column comes out that size, or order a metric tube.`, SOURCES.tubes );
+			if ( height > TUBE_CHECK.height + 1e-9 || width > TUBE_CHECK.across + 1e-9 ) add( 'tube-check', 'warn', `${ height.toFixed( 1 ) } m tall and ${ Math.round( width * 1000 ) } mm across: check the tube maker's pour rate for it, and brace it well.`, SOURCES.tubes );
+
+		}
+
+	}
+
+	// Steel forms past their rating: the fastest pour they take.
+	if ( rating !== null ) {
+
+		maxRateOf = maxRate( rating, { element: 'column', height, temp: params.temp, density: params.density, cement: params.cement } );
+		if ( p > rating + 1e-9 ) {
+
+			const rate = params.placement === 'full-head' ? 'the full liquid head' : `${ params.rate.toFixed( params.rate < 1 ? 2 : 1 ) } m/h`;
+			const slower = maxRateOf > 0 && Number.isFinite( maxRateOf ) ? `pour no faster than ${ maxRateOf.toFixed( 2 ).replace( /0$/, '' ) } m/h from the top` : 'no pour rate brings it under';
+			add( 'panel-rating', 'stop', `${ p.toFixed( 1 ) } kPa (${ rate }) is over the forms' ${ rating } kPa: ${ slower }, or use forms rated for it.`, SOURCES.panels );
+
+		}
+
+	}
+
+	// Braces: two at right angles on plan (four over 4.5 m), their heads 2/3 up on the form, their
+	// feet out at 60° on the ground beside it.
+	const four = height > FOUR_BRACES_OVER + 1e-9;
+	const head = height * BRACE.at;
+	const run = Math.max( 0.3, ( head - ground ) / Math.tan( BRACE.angle * Math.PI / 180 ) );
+	const sides = four ? [ [ 0, - 1 ], [ 1, 0 ], [ 0, 1 ], [ - 1, 0 ] ] : [ [ 0, - 1 ], [ 1, 0 ] ];
+	for ( const dir of sides ) {
+
+		const reach = ( round ? width / 2 : Math.abs( dir[ 0 ] ) ? width / 2 : length / 2 ) + out;
+		const at = [ dir[ 0 ] * reach, dir[ 1 ] * reach ];
+		members.push( { type: 'brace', head: [ ...at, head ], foot: [ at[ 0 ] + dir[ 0 ] * run, at[ 1 ] + dir[ 1 ] * run, ground ], out: dir, dir: [ - dir[ 1 ], dir[ 0 ] ] } );
+
+	}
+
+	quantities.braces = { count: sides.length };
+	summary += `, ${ sides.length } pipe braces`;
+	add( 'braces', 'note', `Braced ${ sides.length === 4 ? 'four ways' : 'two ways at right angles' }, pipe braces at ${ BRACE.angle }° to ${ Math.round( BRACE.at * 100 ) } % up: plumb it both ways before the pour, and anchor the feet.`, SOURCES.braces );
+	if ( height > ENGINEER_OVER + 1e-9 ) add( 'engineer', 'note', `${ height.toFixed( 2 ) } m tall: WorkSafeBC Part 20 (formwork and falsework) and CSA S269.1 may call for forms this tall to be designed by a professional engineer, with the drawings on site.`, SOURCES.engineer );
+	add( 'strip-time', 'note', 'Column forms come off once the concrete holds its shape (often the next day): strip to the specification, and cure what\'s stripped.', SOURCES.strip );
+	return {
+		system: params.forms,
+		label,
+		pressure: { ...pressure, maxRate: maxRateOf, ...( rating !== null ? { rating } : {} ) },
+		spacing,
+		members,
+		quantities,
+		contact: shape.contact,
+		summary,
+		flags,
+	};
+
+}
+
+// A rectangular column's four faces, anticlockwise from its south (−v) face: each { a (its start
+// corner), dir (along it), out (away from the concrete), length }.
+function columnFaces( width, length ) {
+
+	const [ hw, hl ] = [ width / 2, length / 2 ];
+	return [
+		{ a: [ - hw, - hl ], dir: [ 1, 0 ], out: [ 0, - 1 ], length: width },
+		{ a: [ hw, - hl ], dir: [ 0, 1 ], out: [ 1, 0 ], length },
+		{ a: [ hw, hl ], dir: [ - 1, 0 ], out: [ 0, 1 ], length: width },
+		{ a: [ - hw, hl ], dir: [ 0, - 1 ], out: [ - 1, 0 ], length },
+	];
+
+}
+
+// n positions spread evenly over a length, `inset` from each end.
+function spreadAcross( length, n, inset ) {
+
+	const run = Math.max( 0, length - 2 * inset );
+	return Array.from( { length: n }, ( _, k ) => inset + run * k / Math.max( 1, n - 1 ) );
+
+}

@@ -215,12 +215,22 @@ export const LEAST_LOAD = { normal: 4.8, buggies: 6.0 };
 // Post shores (makers' data, verify): steel, 20 kN at any extension in three sizes (m); aluminium, 45 kN.
 export const SHORES = { steel: { swl: 20, sizes: [ [ 1.8, 3.0 ], [ 2.2, 3.5 ], [ 2.6, 4.0 ] ] }, aluminium: { swl: 45, sizes: [ [ 1.5, 6.0 ] ] } };
 // Frame towers (makers' data, verify): 1.22 m wide, 1.83 m tall, cross-braced 2.13 m apart (1.52 m
-// where needed), 22 kN a leg, screw jacks and U-heads 0.05 to 0.45 m.
-export const FRAMES = { width: 4 * FT, height: 6 * FT, braces: [ 7 * FT, 5 * FT ], leg: 22, jack: [ 0.05, 0.45 ] };
-// Shore lines start this far in from the slab's edge, joists this far (tool default); sills are 2x10.
+// where needed), 22 kN a leg, screw jacks and U-heads 0.05 to 0.45 m. Stacked from 1.83 m frames
+// with 1.22 m (4 ft) and 0.91 m (3 ft) frames to make up the height, as the makers sell them; the
+// legs 48 mm (1.9 in) tube. A U-head is set out this far where the stack leaves it the choice.
+export const FRAMES = { width: 4 * FT, height: 6 * FT, heights: [ 6 * FT, 4 * FT, 3 * FT ], braces: [ 7 * FT, 5 * FT ], leg: 22, jack: [ 0.05, 0.45 ], tube: 0.048 };
+// Frame rows stand this far apart (m, tool default), the joists spanning the gap.
+export const FRAME_GAPS = [ 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4 ];
+// Shore lines start this far in from the slab's edge, joists this far (tool default); sills are 2x10,
+// laid flat under two shores each. The deck runs this far out past the slab's edge to carry the edge
+// form and its brackets, which stand every EDGE_BRACKET along it (tool default).
 export const EDGE_IN = 0.3;
 export const JOIST_IN = 0.1;
 export const SILL = '2x10';
+export const DECK_OUT = 0.2;
+export const EDGE_BRACKET = 0.6;
+// An edge form stands this far over the slab's top (m, tool default).
+export const EDGE_OVER = 0.05;
 
 // --- column forms (Section 2) -------------------------------------------------------------------
 
