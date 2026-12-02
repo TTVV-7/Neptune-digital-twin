@@ -2,7 +2,9 @@
 // (worker/drive/oauth.js) in World Drive's Worker under wrangler dev, end to end as Claude uses them:
 // /mcp's 401 points to the metadata; the client registers, the person signs in and allows it (only
 // Build Pro and the owner can), the code and PKCE verifier become tokens, and every tool lays out a
-// project, which then opens in the real editor (/build/app/) in a browser with what was placed. And:
+// project (concrete pours too: footings, walls on them, slabs and columns, with their forms, bars and
+// checks in the reply), which then opens in the real editor (/build/app/) in a browser with what was
+// placed. And:
 // codes are used once, refresh tokens are replaced, signing out everywhere disconnects, a plan that
 // lapses stops the tools, the hourly limit holds, and items locked in the editor are reported and
 // left alone. view_site's satellite picture is made from a stand-in for Google's Map Tiles API
@@ -24,6 +26,8 @@ import { join, relative } from 'node:path';
 import { after, before, test } from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { CLIENT_ID, ROOT, makeKey, makeToken, serveKeys, startWorker, stripeSignature } from './worker-harness.mjs';
+import * as D from '../src/concrete-design.js';
+import * as B from '../src/rebar-design.js';
 
 const require = createRequire( import.meta.url );
 const PORT = Number( process.env.TEST_BUILD_MCP_PORT ) || 8784;
@@ -429,7 +433,7 @@ test( 'initialize, tools/list and a notification', async () => {
 	assert.match( init.instructions, /find_site/ );
 	assert.match( init.instructions, /view_site/ );
 	const { tools } = await rpc( 'tools/list', {} );
-	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_markup', 'move_item', 'remove_items', 'share_project' ] );
+	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_markup', 'move_item', 'remove_items', 'share_project' ] );
 	for ( const t of tools ) assert.equal( t.inputSchema.type, 'object', t.name );
 	const note = await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' }, headers: { Authorization: `Bearer ${ tokens.access_token }` } } );
 	assert.equal( note.status, 202 );
@@ -880,6 +884,107 @@ test( 'add_manhole, and trenches joined to manholes', async () => {
 		assert.match( refused.text, why );
 
 	}
+
+} );
+
+test( 'add_concrete: footings, walls, slabs and columns with their forms and bars', async () => {
+
+	// On the account's second project, out of the way of the first's.
+	const pours = ( await tool( 'list_projects', {} ) ).value.find( p => p.name === 'Second' ).project_id;
+	const items = async () => ( await tool( 'get_project', { project_id: pours } ) ).value;
+	const saved = async () => ( await items() ).items.at( - 1 );
+	// A 20 m strip footing, as the editor's Footing tool places one: its middle the origin, facing north.
+	const strip = await tool( 'add_concrete', { project_id: pours, element: 'strip-footing', points: [ { east: - 10, north: 20 }, { east: 10, north: 20 } ] } );
+	assert.equal( strip.error, false, strip.text );
+	const footing = D.normaliseFooting( { label: 'F1', points: [ [ - 10, 0 ], [ 10, 0 ] ] } );
+	const order = D.concreteOrder( D.FOOTING, footing, D.pourShape( D.FOOTING, footing ).volume );
+	assert.match( strip.text, new RegExp( `^Placed F1, a 20\\.0 m strip footing, 0\\.60 m wide, 0\\.30 m deep, on the ground under it: 3\\.60 m³ neat \\(4\\.71 yd³\\), order ${ order.order.toFixed( 2 ) } m³ with 5 % waste; 12\\.4 m² \\(133 ft²\\) of form contact\\. Lumber side boards` ) );
+	assert.match( strip.text, /Rebar: [\d.]+ kg \([\d,]+ lb\): 15M [\d.]+ kg; the bar list .* is in the editor/ );
+	assert.match( strip.text, /A planning aid, not a design/ );
+	let item = await saved();
+	assert.deepEqual( item.params, D.saveFooting( footing ) );
+	assert.deepEqual( [ item.element, item.label, item.east, item.north, item.forms, item.stage ], [ 'strip-footing', 'F1', 0, 20, 'lumber', 'formed' ] );
+	assert.deepEqual( item.size, { width: 0.6, depth: 0.3, length: 20 } );
+	assert.equal( item.volume, 3.6 );
+	assert.equal( item.rebar_kg, B.pourRebar( D.FOOTING, footing, D.pourShape( D.FOOTING, footing ) ).total );
+	assert.deepEqual( item.points, [ { east: - 10, north: 20 }, { east: 10, north: 20 } ] );
+	let { version, items: list } = await items();
+	const f1 = list.length - 1;
+	// A wall on it: its level from the footing, dowelled in; the footing given an id.
+	const wall = await tool( 'add_concrete', { project_id: pours, version, element: 'wall', points: [ { east: - 9, north: 20 }, { east: 9, north: 20 } ], on: f1, bars: { vertical: { size: '15M', spacing: 0.3 } } } );
+	assert.equal( wall.error, false, wall.text );
+	assert.match( wall.text, /^Placed W1, a 18\.0 m wall, 0\.20 m thick, 2\.40 m tall, standing on F1 \(dowelled into it\)/ );
+	assert.match( wall.text, /Job-built ply forms/i );
+	// Its dowels' hooks need more than the 300 mm footing gives: a warning, with what would do.
+	assert.match( wall.text, /Warnings: .*The dowels' hooks need 224 mm in the footing and it gives 209/ );
+	( { version, items: list } = await items() );
+	item = list.at( - 1 );
+	assert.equal( item.on, f1 );
+	assert.match( list[ f1 ].id, /^i[a-z0-9]{8}$/ );
+	assert.deepEqual( item.params, D.saveWall( D.normaliseWall( { label: 'W1', points: [ [ - 9, 0 ], [ 9, 0 ] ], levelBy: 'footing', on: list[ f1 ].id, vertAt: 0.3 } ) ) );
+	// Refused: a stale version, a wall off its footing, things that don't go with the element, a size
+	// in the other code's system.
+	for ( const [ args, why ] of [
+		[ { element: 'wall', points: [ { east: - 9, north: 20 }, { east: 9, north: 20 } ], on: f1, version: 1 }, /The project has changed since those indexes were read/ ],
+		[ { element: 'wall', points: [ { east: - 9, north: 20 }, { east: 9, north: 20 } ], on: f1 }, /version: the one get_project gave/ ],
+		[ { element: 'wall', points: [ { east: - 9, north: 21 }, { east: 9, north: 21 } ], on: f1, version }, /on: the wall's path isn't within footing/ ],
+		[ { element: 'column', east: 0, north: 20, on: f1, version }, /isn't on pad footing/ ],
+		[ { element: 'column', east: 0, north: 0, forms: 'tube' }, /forms must be one of job-built, steel for a square or rectangular column/ ],
+		[ { element: 'column', east: 0, north: 0, bars: { size: '#5' } }, /bars\.size must be one of 10M, 15M, 20M, 25M, 30M, 35M, 45M, 55M/ ],
+		[ { element: 'wall', points: [ { east: 0, north: 0 }, { east: 5, north: 0 } ], depth: 0.4 }, /depth doesn't go with a wall \(it goes with strip-footing, pad-footing\)/ ],
+		[ { element: 'slab', points: [ { east: 0, north: 0 }, { east: 5, north: 5 }, { east: 5, north: 0 }, { east: 0, north: 5 } ] }, /its edges cross/ ],
+		[ { element: 'pad-footing', east: 0, north: 0, bars: { vertical: { size: '15M' } } }, /bars\.vertical doesn't go with a pad-footing: its bars take size, spacing, top_spacing/ ],
+		[ { element: 'beam', east: 0, north: 0 }, /element must be one of strip-footing, pad-footing, wall, slab, column/ ],
+		[ { element: 'wall', points: [ { east: 0, north: 0 }, { east: 5, north: 0 } ], surface: 'D' }, /surface must be one of A-B, C/ ],
+		[ { element: 'slab', points: [ { east: 0, north: 0 }, { east: 5, north: 0 }, { east: 5, north: 5 } ], surface: 'C' }, /surface doesn't go with a slab/ ],
+	] ) {
+
+		const refused = await tool( 'add_concrete', { project_id: pours, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	// A hand-set wall 3.6 m tall poured at 2 m/h: over the panels' rating, with the fastest pour.
+	const panels = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: - 5, north: 40 }, { east: 5, north: 40 } ], height: 3.6, forms: 'hand-set', rate: 2 } );
+	assert.equal( panels.error, false, panels.text );
+	assert.match( panels.text, /Checks: 63\.7 kPa at 2\.0 m\/h is over the panels' 50 kPa: pour no faster than 1\.5 m\/h/ );
+	// A buried wall's class C surface saved with it.
+	assert.equal( ( await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: - 5, north: 45 }, { east: 5, north: 45 } ], surface: 'C' } ) ).error, false );
+	assert.equal( ( await saved() ).params.surface, 'C' );
+	// A pad, a column on it by ACI, with # bars.
+	assert.equal( ( await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 30, north: 20, width: 1.8, length: 1.8, depth: 0.6, bars: { size: '20M', spacing: 0.25 } } ) ).error, false );
+	( { version, items: list } = await items() );
+	const pad = list.at( - 1 );
+	assert.deepEqual( [ pad.element, pad.label, pad.size ], [ 'pad-footing', 'F2', { width: 1.8, length: 1.8, depth: 0.6 } ] );
+	assert.deepEqual( pad.params, { label: 'F2', shape: 'pad', width: 1.8, length: 1.8, depth: 0.6, matSize: '20M', matAt: 0.25 } );
+	const column = await tool( 'add_concrete', { project_id: pours, version, element: 'column', east: 30, north: 20, on: pad.index, code: 'aci', bars: { size: '#9', count: 8, ties: { size: '#3' } } } );
+	assert.equal( column.error, false, column.text );
+	assert.match( column.text, /^Placed C1, a 400 × 400 mm column, 3\.00 m tall, standing on F2 \(dowelled into it\)/ );
+	assert.match( column.text, /Rebar: [\d.]+ kg .*#9 [\d.]+ kg, #3 [\d.]+ kg/ );
+	item = await saved();
+	assert.deepEqual( item.params, { label: 'C1', code: 'aci', levelBy: 'footing', on: list[ pad.index ].id ?? ( await items() ).items[ pad.index ].id, barSize: '#9' } );
+	assert.deepEqual( [ item.element, item.size, item.on, item.code ], [ 'column', { section: 'square', width: 0.4, height: 3 }, pad.index, 'aci' ] );
+	// A round one: its diameter, in a tube.
+	const round = await tool( 'add_concrete', { project_id: pours, element: 'column', east: 40, north: 20, diameter: 0.6, bars: { ties: { type: 'spiral' } } } );
+	assert.match( round.text, /^Placed C2, a 600 mm round column/ );
+	assert.match( round.text, /Fibre tube/ );
+	assert.deepEqual( ( await saved() ).params, { label: 'C2', section: 'round', width: 0.6, tieType: 'spiral' } );
+	// A slab on post shores: its shores counted, from flat ground at its level.
+	const slab = await tool( 'add_concrete', { project_id: pours, element: 'slab', points: [ { east: - 5, north: 55 }, { east: 5, north: 55 }, { east: 5, north: 65 }, { east: - 5, north: 65 } ] } );
+	assert.equal( slab.error, false, slab.text );
+	assert.match( slab.text, /^Placed S1, a 100\.0 m² slab, 200 mm thick, its soffit 3 m over the ground: 20\.00 m³ neat/ );
+	assert.match( slab.text, /Steel post shores \(its shores from flat ground at its level; the editor takes them from the ground under each\): .*54 steel post shores/ );
+	item = await saved();
+	assert.deepEqual( item.params, { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ] } );
+	assert.deepEqual( [ item.element, item.forms, item.size ], [ 'slab', 'post-shores', { thickness: 0.2, area: 100, soffit_height: 3 } ] );
+	// view_site draws them: the slab's outline light grey.
+	const seen = await look( { project_id: pours, east: 0, north: 40, size: 80 } );
+	assert.equal( seen.error, false, seen.text );
+	if ( SCREENSHOTS ) writeFileSync( join( SCREENSHOTS, 'view-site-concrete.jpg' ), seen.bytes );
+	const px = ( east, north ) => [ Math.floor( east / ( 80 / 768 ) + 384 ), Math.floor( 384 - ( north - 40 ) / ( 80 / 768 ) ) ];
+	const edge = seen.image.at( ...px( 0, 65 ) );
+	assert.ok( edge.every( v => v > 150 ) && Math.max( ...edge ) - Math.min( ...edge ) < 40, `the slab's edge is ${ edge }` );
 
 } );
 
