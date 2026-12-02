@@ -8,8 +8,13 @@
 // on an against face (its sheathing, studs, walers, kickers, stakes, braces, side boards, panels, a
 // slab's edge forms and their brackets), the spreaders and ties that cross to it, a column's clamps
 // (they can't wrap it); the contact area drops by the faces' area and the quantities are counted
-// again from what's left. A wall (or a ply-formed strip) left formed on one side only has no ties:
-// it's a single-sided form, flagged for a single-sided bracing system and an engineer's design.
+// again from what's left. A face may be covered only part of its height (existing work lower or
+// shorter than the pour: `covered`, each face's spans up from the pour's bottom): the contact drops
+// by the part covered, and only the members wholly within it come out (the form above or below it
+// stays). A face with nothing known behind it (typed by number, or the earth) is covered all the way
+// up. A wall (or a ply-formed strip) left formed on one side only has no ties: it's a single-sided
+// form, flagged for a single-sided bracing system and an engineer's design; one cast against on
+// every face has no forms at all. A round column is cast against all round ('all') or not at all.
 // facesTouching finds the faces lying on another outline (an existing structure's, a pour's) within
 // TOUCHING, for `against: <index>` and the editor's Faces against existing work.
 //
@@ -65,11 +70,15 @@ export function pourFaces( kind, params ) {
 
 }
 
+// Whether a pour is a round column given faces by number (it has none: 'all' or nothing).
+export const roundByNumber = ( kind, params ) => kind === COLUMN && params.section === 'round' && Array.isArray( params.against ) && params.against.length > 0;
+
 // The faces a pour's against names.
 export function againstFaces( kind, params ) {
 
 	const against = params.against ?? [];
 	if ( against !== 'all' && ! against.length ) return [];
+	if ( roundByNumber( kind, params ) ) return [];
 	const faces = pourFaces( kind, params );
 	return against === 'all' ? faces : faces.filter( face => against.includes( face.n ) );
 
@@ -115,22 +124,92 @@ function onFace( face, p, tol = 0.03 ) {
 const planPoint = m => m.at ?? ( m.a && m.b ? [ ( m.a[ 0 ] + m.b[ 0 ] ) / 2, ( m.a[ 1 ] + m.b[ 1 ] ) / 2 ] : m.head ? m.head.slice( 0, 2 ) : m.from ? m.from.slice( 0, 2 ) : null );
 const span = m => Math.hypot( m.b[ 0 ] - m.a[ 0 ], m.b[ 1 ] - m.a[ 1 ] );
 
+// Spans [ y0, y1 ] clipped to [ 0, top ], sorted and merged where they touch.
+function mergeSpans( spans, top ) {
+
+	const clipped = spans.map( ( [ a, b ] ) => [ Math.max( 0, a ), Math.min( top, b ) ] ).filter( ( [ a, b ] ) => b - a > 1e-6 ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] );
+	const out = [];
+	for ( const span of clipped ) {
+
+		const last = out.at( - 1 );
+		if ( last && span[ 0 ] <= last[ 1 ] + 1e-6 ) last[ 1 ] = Math.max( last[ 1 ], span[ 1 ] );
+		else out.push( [ ...span ] );
+
+	}
+
+	return out;
+
+}
+
+// A member's height, up from the pour's bottom: [ low, high ] (a kicker along the bottom at 0).
+function heightOf( m ) {
+
+	if ( m.y0 !== undefined && m.y1 !== undefined ) return [ Math.min( m.y0, m.y1 ), Math.max( m.y0, m.y1 ) ];
+	if ( m.y !== undefined ) return [ m.y, m.y ];
+	if ( m.top !== undefined && m.bottom !== undefined ) return [ m.bottom, m.top ];
+	if ( m.head && m.foot ) return [ Math.min( m.head[ 2 ], m.foot[ 2 ] ), Math.max( m.head[ 2 ], m.foot[ 2 ] ) ];
+	if ( m.from && m.to ) return [ Math.min( m.from[ 2 ], m.to[ 2 ] ), Math.max( m.from[ 2 ], m.to[ 2 ] ) ];
+	return [ 0, 0 ];
+
+}
+
+const TOL = 0.01;
+
 // A forms plan with the forms off the pour's against faces: { ...plan, members, quantities, contact,
-// summary, flags, against: { faces, area }, oneSided }. `what`: what they're cast against, in words.
-// Unchanged where none are against (and for existing or demo concrete, which has no forms).
-export function applyAgainst( plan, kind, params, { what = 'existing work or the earth' } = {} ) {
+// summary, flags, against: { faces, area }, oneSided }. `what`: what they're cast against, in words;
+// `covered`: { [ n ]: [ [ y0, y1 ], ... ] }, where on each face (m up from the pour's bottom) the work
+// it's cast against is (a face left out of it is covered all the way up). Unchanged where none are
+// against (and for existing or demo concrete, which has no forms).
+export function applyAgainst( plan, kind, params, { what = 'existing work or the earth', covered = null } = {} ) {
+
+	if ( plan.system !== 'none' && roundByNumber( kind, params ) ) {
+
+		return { ...plan, flags: [ ...plan.flags, { id: 'against-round', level: 'note', text: `A round column is cast against all round or not at all: its face numbers (${ params.against.join( ', ' ) }) are left out. Give all to cast it against all round.`, source: 'tool default' } ] };
+
+	}
 
 	if ( plan.system === 'none' || ! againstFaces( kind, params ).length ) return plan;
 	const faces = pourFaces( kind, params );
-	const against = params.against === 'all' ? faces : faces.filter( face => params.against.includes( face.n ) );
-	const isAgainst = face => !! face && against.includes( face );
-	const area = against.reduce( ( sum, face ) => sum + face.length * face.height, 0 );
+	// How tall a face is: a slab's edge its thickness.
+	const top = face => kind === SLAB ? params.thickness : face.height;
+	const named = params.against === 'all' ? faces : faces.filter( face => params.against.includes( face.n ) );
+	// Each face's covered spans; a face sharing no height with what's behind it left out.
+	const spans = new Map();
+	for ( const face of named ) {
+
+		const list = mergeSpans( covered?.[ face.n ] ?? [ [ - Infinity, Infinity ] ], top( face ) );
+		if ( list.length ) spans.set( face, list );
+
+	}
+
+	const against = named.filter( face => spans.has( face ) );
+	if ( ! against.length ) return plan;
+	const full = face => {
+
+		const list = spans.get( face );
+		return list.length === 1 && list[ 0 ][ 0 ] <= TOL && list[ 0 ][ 1 ] >= top( face ) - TOL;
+
+	};
+	// Whether a height on a face (a member's, clipped to the face) lies within what covers it there.
+	const coveredAt = ( face, [ lo, hi ] ) => {
+
+		if ( full( face ) ) return true;
+		const clip = y => Math.max( 0, Math.min( y, top( face ) ) );
+		const [ a, b ] = [ clip( lo ), clip( hi ) ];
+		return spans.get( face ).some( ( [ y0, y1 ] ) => a >= y0 - TOL && b <= y1 + TOL );
+
+	};
+	const onAgainst = ( face, m ) => !! face && spans.has( face ) && coveredAt( face, heightOf( m ) );
+	const area = against.reduce( ( sum, face ) => sum + face.length * spans.get( face ).reduce( ( h, [ a, b ] ) => h + b - a, 0 ), 0 );
 	const numbers = against.map( face => face.n );
-	const list = params.against === 'all' ? 'All its faces' : `Face${ numbers.length > 1 ? 's' : '' } ${ numbers.join( ', ' ) }`;
+	const list = against.length === faces.length ? 'All its faces' : `Face${ numbers.length > 1 ? 's' : '' } ${ numbers.join( ', ' ) }`;
+	// Faces covered only part of their height, in words: "face 1 to 1.00 m up".
+	const partial = against.filter( face => ! full( face ) ).map( face => `face ${ face.n } ${ spans.get( face ).map( ( [ a, b ] ) => a <= TOL ? `to ${ b.toFixed( 2 ) } m up` : `${ a.toFixed( 2 ) } to ${ b.toFixed( 2 ) } m up` ).join( ' and ' ) }` );
+	const part = partial.length ? ` (${ partial.join( ', ' ) }, formed the rest of its height)` : '';
 	const flags = [ ...plan.flags ];
 	if ( ! ( plan.contact > 0 ) ) {
 
-		flags.push( { id: 'against', level: 'note', text: `${ list } cast against ${ what }.`, source: 'tool default' } );
+		flags.push( { id: 'against', level: 'note', text: `${ list } cast against ${ what }${ part }.`, source: 'tool default' } );
 		return { ...plan, flags, against: { faces: numbers, area: 0 }, oneSided: false };
 
 	}
@@ -141,16 +220,16 @@ export function applyAgainst( plan, kind, params, { what = 'existing work or the
 		if ( m.type === 'tie' ) {
 
 			const ends = [ 1, - 1 ].map( k => [ m.at[ 0 ] + m.across[ 0 ] * m.face * k, m.at[ 1 ] + m.across[ 1 ] * m.face * k ] );
-			const cut = ends.some( p => against.some( face => onFace( face, p ) ) );
+			const cut = ends.some( p => against.some( face => onFace( face, p ) && coveredAt( face, [ m.y, m.y ] ) ) );
 			if ( cut ) ties ++;
 			return ! cut;
 
 		}
 
-		// A column's clamps can't wrap it, cast against something on a face.
+		// A column's clamps can't wrap it where it's cast against something on a face.
 		if ( m.type === 'clamp' ) {
 
-			if ( kind !== COLUMN ) return true;
+			if ( kind !== COLUMN || ! against.some( face => coveredAt( face, [ m.y, m.y ] ) ) ) return true;
 			clamps ++;
 			return false;
 
@@ -159,22 +238,29 @@ export function applyAgainst( plan, kind, params, { what = 'existing work or the
 		// A round column's tube or form: only cast against all round leaves it out.
 		if ( m.type === 'tube' || m.type === 'roundForm' ) return params.against !== 'all';
 
-		if ( m.type === 'spreader' ) return ! [ m.a, m.b ].some( p => isAgainst( faceOf( faces, p ) ) );
+		if ( m.type === 'spreader' ) return ! [ m.a, m.b ].some( p => onAgainst( faceOf( faces, p ), m ) );
 		if ( m.type === 'reshore' ) return true;
 		const p = planPoint( m );
 		if ( ! p ) return true;
-		return ! isAgainst( faceOf( faces, p, m.out ?? null ) );
+		return ! onAgainst( faceOf( faces, p, m.out ?? null ), m );
 
 	} );
-	const contact = Math.max( 0, plan.contact - ( kind === SLAB ? against.reduce( ( sum, face ) => sum + face.length * params.thickness, 0 ) : area ) );
+	// Every face against all the way up: none at all (a round column's faces are its outline's chords).
+	const contact = against.length === faces.length && against.every( full ) ? 0 : Math.max( 0, plan.contact - area );
+	// Cast against on every face: nothing left to form.
+	const none = contact < 1e-6;
 	const quantities = recount( plan, members, contact );
-	const oneSided = ties > 0 && ! members.some( m => m.type === 'tie' );
-	if ( oneSided ) quantities.ties = { ...quantities.ties, count: 0, holes: 0 };
-	flags.push( { id: 'against', level: 'note', text: `${ list } cast against ${ what }: no forms there, ${ ( plan.contact - contact ).toFixed( 2 ) } m² less form contact. Clean and roughen the existing face (or place a bond break) as the engineer specifies.`, source: 'tool default' } );
+	// Single-sided: its ties all gone and a side still formed.
+	const sideFormed = members.some( m => ( m.type === 'ply' || m.type === 'panel' || m.type === 'board' ) && ! m.end );
+	const oneSided = ! none && ties > 0 && sideFormed && ! members.some( m => m.type === 'tie' );
+	if ( ( oneSided || none ) && quantities.ties ) quantities.ties = { ...quantities.ties, count: 0, holes: 0 };
+	if ( none ) flags.push( { id: 'against', level: 'note', text: `${ list } cast against ${ what }: cast against on every face, no forms (${ plan.contact.toFixed( 2 ) } m² less form contact). Clean and roughen the existing faces (or place a bond break) as the engineer specifies.`, source: 'tool default' } );
+	else flags.push( { id: 'against', level: 'note', text: `${ list } cast against ${ what }${ part }: no forms there, ${ ( plan.contact - contact ).toFixed( 2 ) } m² less form contact. Clean and roughen the existing face (or place a bond break) as the engineer specifies.`, source: 'tool default' } );
 	if ( oneSided ) flags.push( { id: 'one-sided', level: 'warn', text: `Formed on one side only, against ${ what }: no ties through it, so it's a single-sided form. The concrete's full pressure${ plan.pressure ? ` (${ plan.pressure.design.toFixed( 1 ) } kPa)` : '' } goes back through a single-sided bracing system (strongbacks or brace frames anchored to the slab or the ground), designed by a professional engineer.`, source: SOURCE } );
-	else if ( ties ) flags.push( { id: 'ties-against', level: 'note', text: `${ ties } ties left out where they'd pass through a face cast against ${ what }.`, source: 'tool default' } );
-	if ( clamps ) flags.push( { id: 'column-against', level: 'warn', text: 'Column clamps can\'t wrap a column cast against something on a face: tie the forms back to the existing work with anchors and strongbacks, to an engineer\'s design.', source: SOURCE } );
-	return { ...plan, members, quantities, contact, summary: summaryOf( plan, kind, params, quantities, members, { oneSided } ), flags: flags.filter( f => ! ( oneSided && f.id === 'tie-load' ) ), against: { faces: numbers, area: plan.contact - contact }, oneSided };
+	else if ( ties && ! none ) flags.push( { id: 'ties-against', level: 'note', text: `${ ties } ties left out where they'd pass through a face cast against ${ what }.`, source: 'tool default' } );
+	if ( clamps && ! none ) flags.push( { id: 'column-against', level: 'warn', text: 'Column clamps can\'t wrap a column cast against something on a face: tie the forms back to the existing work with anchors and strongbacks, to an engineer\'s design.', source: SOURCE } );
+	const summary = none ? 'none: cast against on every face' : summaryOf( plan, kind, params, quantities, members, { oneSided } );
+	return { ...plan, members, quantities, contact, summary, flags: flags.filter( f => ! ( ( oneSided || none ) && f.id === 'tie-load' ) ), against: { faces: numbers, area: plan.contact - contact }, oneSided };
 
 }
 

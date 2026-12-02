@@ -142,7 +142,14 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	const statusField = { key: 'status', label: 'status', options: STATUSES, section: 'Size' };
 	// Faces cast against existing work or the earth, by number (against-design.js), in the Forms
 	// section (a slab's Shoring): typed in, or found touching existing work.
-	const againstField = section => ( { key: 'against', label: 'cast against (faces: 1, 3 or all)', type: 'text', section, get: params => facesText( params.against ), patch: value => ( { against: againstOf( value ) } ) } );
+	const againstField = section => ( { key: 'against', label: 'cast against (faces: 1, 3 or all)', type: 'text', section, get: params => facesText( params.against ), patch: ( value, params, entry ) => {
+
+		const against = againstOf( value );
+		// A round column has no faces to name: all round, or none (the numbers are kept, and left out).
+		if ( entry?.kind === COLUMN && params?.section === 'round' && Array.isArray( against ) && against.length ) toast?.( 'A round column is cast against all round or not at all: face numbers are left out (type all)' );
+		return { against };
+
+	} } );
 	// The dowels drilled and epoxied into existing work it stands on or is cast against (a wall's and
 	// a column's into what it stands on are its verticals'): their size and spacing.
 	const intoWork = params => params.levelBy === 'footing' || params.against === 'all' || params.against.length > 0;
@@ -259,8 +266,10 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		// The ground beside it, from its bottom: where braces land and stakes are driven. A wall on a
 		// footing has no stakes (it's the footing under it).
 		const ground = levels.ground - levels.bottom;
-		// The forms, off any faces cast against existing work or the earth (against-design.js).
-		const plan = applyAgainst( entry.kind === SLAB ? slabFalsework( params, shape, levels, groundUnder( entry ), { columns: columnsIn( entry ) } ) : KINDS[ entry.kind ].forms( params, shape, levels, { ground } ), entry.kind, params );
+		// The forms, off any faces cast against existing work or the earth (against-design.js): those
+		// lying on existing work only as far up as it goes, the rest all the way up.
+		const touching = againstFaces( entry.kind, params ).length ? touchingOf( entry, levels ) : [];
+		const plan = applyAgainst( entry.kind === SLAB ? slabFalsework( params, shape, levels, groundUnder( entry ), { columns: columnsIn( entry ) } ) : KINDS[ entry.kind ].forms( params, shape, levels, { ground } ), entry.kind, params, { covered: coveredOf( touching, levels ) } );
 		if ( footing ) {
 
 			plan.members = plan.members.filter( m => m.type !== 'stake' );
@@ -273,16 +282,38 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		// the existing work it stands on or is cast against (dowel-design.js).
 		const cast = footing && ! isWork( footing ) ? footing : null;
 		const bars = rebarOf( entry, shape, levels, cast );
-		const rebar = withDowels( bars, dowelsOf( entry, shape, levels, footing && isWork( footing ) ? footing : null, bars ), params, entry.kind );
+		const rebar = withDowels( bars, dowelsOf( entry, shape, levels, footing && isWork( footing ) ? footing : null, bars, touching ), params, entry.kind );
 		const flags = [ ...pourFlags( entry.kind, params, shape, levels, { offFooting: off, footingStage: cast?.params.stage ?? null } ), ...plan.flags, ...rebar.flags ];
 		return { shape, levels, plan, order, flags, footing, rebar };
 
 	}
 
-	// A pour's dowels into the existing work it stands on (`support`) and the existing work its
-	// against faces lie on, in its own frame.
-	function dowelsOf( entry, shape, levels, support, rebar ) {
+	// Where on each of a pour's faces the existing work it lies on is, up from its bottom: { [ n ]:
+	// [ [ y0, y1 ], ... ] } (touchingOf's). A face against nothing known (the earth) isn't in it.
+	function coveredOf( touching, levels ) {
 
+		const covered = {};
+		for ( const touch of touching ) {
+
+			const theirs = workLevels( touch.entry );
+			for ( const n of touch.faces ) ( covered[ n ] ??= [] ).push( [ theirs.bottom - levels.bottom, theirs.top - levels.bottom ] );
+
+		}
+
+		return covered;
+
+	}
+
+	// A pour's dowels into the existing work it stands on (`support`) and the existing work its
+	// against faces lie on (`touching`, touchingOf's), in its own frame: worked out again only when
+	// its params, its levels, its bars or that work change.
+	const dowelPlans = new WeakMap();
+	function dowelsOf( entry, shape, levels, support, rebar, touching ) {
+
+		const workKey = work => [ work.id, work.kind, work.kind === EXISTING ? work.params : KINDS[ work.kind ].save( work.params ), work.state.east, work.state.north, work.state.heading, workLevels( work ) ];
+		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), entry.state.east, entry.state.north, entry.state.heading, levels.bottom, levels.top, support ? workKey( support ) : null, touching.map( t => [ workKey( t.entry ), t.faces ] ) ] );
+		const known = dowelPlans.get( entry );
+		if ( known?.key === key && known.rebar === rebar ) return known.plan;
 		const frame = pitFrame( entry.state );
 		const toFrame = ring => ring.map( ( [ e, n ] ) => toPit( frame, - e, n ) );
 		const labelOfWork = work => work.params.label || work.state.name;
@@ -296,18 +327,16 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 		const faces = [];
 		const mine = againstFaces( entry.kind, entry.params );
-		if ( mine.length ) {
+		for ( const touch of mine.length ? touching : [] ) {
 
-			for ( const touch of touchingOf( entry, levels ) ) {
-
-				const theirs = workLevels( touch.entry );
-				for ( const face of mine.filter( f => touch.faces.includes( f.n ) ) ) faces.push( { face, label: touch.label, rings: ringsOf( touch.entry ).map( toFrame ), y0: theirs.bottom - levels.bottom, y1: theirs.top - levels.bottom } );
-
-			}
+			const theirs = workLevels( touch.entry );
+			for ( const face of mine.filter( f => touch.faces.includes( f.n ) ) ) faces.push( { face, label: touch.label, rings: ringsOf( touch.entry ).map( toFrame ), y0: theirs.bottom - levels.bottom, y1: theirs.top - levels.bottom } );
 
 		}
 
-		return epoxyDowels( entry.kind, entry.params, shape, { on, faces, rebar } );
+		const plan = epoxyDowels( entry.kind, entry.params, shape, { on, faces, rebar } );
+		dowelPlans.set( entry, { key, rebar, plan } );
+		return plan;
 
 	}
 
@@ -416,6 +445,14 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		return { label: 'Faces against existing work', section, undoable: true, when: forNewOnly, run: entry => {
 
 			const touching = touchingOf( entry );
+			// A round column has no faces to name: all round, or none.
+			if ( entry.kind === COLUMN && entry.params.section === 'round' ) {
+
+				toast?.( touching.length ? `A round column is cast against all round or not at all: type all in cast against to cast ${ labelOf( entry ) } against ${ touching.map( t => t.label ).join( ' and ' ) } all round` : `${ labelOf( entry ) } doesn't lie on existing work (an existing structure, or existing concrete) within 25 mm` );
+				return null;
+
+			}
+
 			if ( ! touching.length ) {
 
 				toast?.( `None of ${ labelOf( entry ) }'s faces lies on existing work (an existing structure, or existing concrete) within 25 mm` );
@@ -658,6 +695,8 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			...sizeFields( 'matSize', 'mat bars', params => ! strip( params ) ),
 			{ key: 'matAt', label: 'bottom mat apart (m, 0 = none)', min: 0, max: 1, step: 0.025, when: params => ! strip( params ), section: 'Rebar' },
 			{ key: 'topMatAt', label: 'top mat apart (m, 0 = none)', min: 0, max: 1, step: 0.025, when: params => ! strip( params ), section: 'Rebar' },
+			// Its epoxied dowels into existing work it stands on: round its edge, or a grid over it.
+			{ key: 'dowelGrid', label: 'epoxied dowels as a grid over it (else round its edge)', type: 'boolean', when: params => params.levelBy === 'footing', section: 'Rebar' },
 		];
 
 	}

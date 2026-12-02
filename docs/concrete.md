@@ -471,16 +471,24 @@ with the way it faces and its length: round the outline as it's drawn, a pad's o
 2 E, 3 N, 4 W (as placed facing north), a wall's or strip's right side leg by leg, its far end, its
 left side back and its near end, a loop's outside ring then its inside, a slab's edges round it.
 **Faces against existing work** finds the faces lying on an existing structure or existing pour (within
-25 mm on plan, overlapping it in height) and sets them, as one step to undo.
+25 mm on plan, overlapping it in height) and sets them, as one step to undo. A round column has no
+faces to name: it's cast against **all** round or not at all (face numbers typed for one are left
+out, and its checks say so; the button says to type all).
 
 On those faces: no forms (sheathing, studs, walers, kickers, stakes, braces, side boards, panels, a
 slab's edge forms and brackets, the spreaders and ties that cross to them), the **form contact**
 less their area (said beside it), and the quantities and the forms' summary counted again from
-what's left. A wall (or a ply-formed strip) left formed on one side only has no ties: it's a
-**single-sided form**, flagged (warn) that the concrete's full pressure goes back through a
-single-sided bracing system designed by a professional engineer. A column cast against something on
-a face loses its clamps (they can't wrap it): flagged to tie the forms back to the existing work, to
-an engineer's design.
+what's left. A face lying on existing work only part of its height (the work lower, or not as tall
+as the pour) is cast against only there: the form contact drops by that part (its length × the
+height they share), only the members wholly within it come out (the ties, walers and spreaders at
+its height, a kicker at its foot), and the sheathing, studs, ties and braces above or below it stay.
+A face given by number with nothing known behind it (the earth) is cast against all the way up. A
+wall (or a ply-formed strip) left formed on one side only has no ties: it's a **single-sided form**,
+flagged (warn) that the concrete's full pressure goes back through a single-sided bracing system
+designed by a professional engineer; one cast against on both sides (its ends formed, or not) or on
+every face isn't ("cast against on every face": no forms at all). A column cast against something on
+a face loses its clamps where it is (they can't wrap it): flagged to tie the forms back to the
+existing work, to an engineer's design.
 
 ### Dowels drilled and epoxied into existing concrete
 
@@ -492,9 +500,12 @@ existing concrete, cleaned, filled with adhesive, the bars set in them and lappe
 (`src/dowel-design.js`):
 
 - **Where:** into the top of what it stands on, beside each of a wall's or column's verticals (a
-  wall's only with its **dowels** on), or a grid at **epoxied dowels apart** (0.4 m) over a
-  footing's plan; into each face cast against existing work, along it at that spacing in rows up
-  the height the two share, 150 mm in from the ends.
+  wall's only with its **dowels** on), or round a footing's edge at **epoxied dowels apart** (0.4 m),
+  150 mm in from it (a 10 × 20 m pad: 150 dowels), or with **epoxied dowels as a grid over it** on
+  (`dowelGrid`) a grid at that spacing over its whole plan (that pad: 1326); into each face cast
+  against existing work, along it at that spacing in rows up the height the two share, 150 mm in
+  from the ends. Worked out again only when the pour, its levels, its bars or the work it's on or
+  against change.
 - **Each group:** its **hole** (typical for the bar: 10M 14, 15M 20, 20M 25, 25M 32, 30M 38, 35M
   44 mm; #4 5/8, #5 3/4, #6 7/8, #8 1-1/8 in), its **embedment** (15 bar diameters, to 25 mm or an
   inch: 15M 250 mm, 25M 400 mm), its projection into the pour (a tension lap, or as far as it goes
@@ -540,14 +551,18 @@ Claude places pours as the tools do, through the MCP server's `add_concrete` (`w
 - `status`: `existing` or `demo` (no `forms`, `bars`, pour or `against` with them; listed with their
   `status`, without forms, stage or rebar; drawn darker grey or red).
 - `against`: face numbers (`[ 1, 4 ]`), `'all'`, or the `get_project` index of an existing structure
-  or pour (with `version`): the faces lying on it within 25 mm. The reply gives the contact less,
-  and a single-sided wall's warning. Listed as `against`.
+  or pour (with `version`): the faces lying on it within 25 mm on plan and sharing at least 10 mm
+  of height with it (as the editor's button; refused, saying both levels, where they don't), cast
+  against only as far up as it goes. Faces by number are cast against all the way up. A round
+  column takes `'all'` only. The reply gives the contact less, and a single-sided wall's warning.
+  Listed as `against`.
 - `on` also takes existing work (an `add_existing` structure, or a pour with status existing), for
   any element but a slab: it stands on its top. Its dowels into it, and into existing work it's
   cast `against` by index, are drilled and epoxied: the reply gives each group's count, size, hole,
   embedment, lap and least edge distance, and any edge, spacing or embedment warning.
 - `add_existing`: an outline (`points`) or a rectangle (`east`, `north`, `width`, `length`,
-  `heading`) between `bottom` and `top` (or either with `height`; with none, 1 m on the ground),
+  `heading`) between `bottom` and `top` (or either with `height`; with none, 1 m on the ground;
+  100 m tall at the most, a taller one refused),
   `label` (E1...), `colour`, `status` existing or demo. Listed with its `points`, `area`, `height`,
   `volume`, `bottom`, `top`; drawn its colour, demo red.
 - The datum: `set_datum` (`el`, null to clear) or `create_project`'s `datum`. With one set,
@@ -746,7 +761,7 @@ Figures used as the plan gave them, to be checked against the source's own table
   (`epoxyDowels`, `withDowels`, `holeOf`, `embedmentOf`, `leastEdge`, `leastSpacing`); the datum
   `src/datum.js` (`normaliseDatum`, `saveDatum`, `elevationText`) and `src/datum-setting.js` (the
   Show panel's input, the `datum` layout extra; `window.twin.datum`). New keys save only where set:
-  `status`, `against`, `dowelSize`, `dowelAt`, a footing's `on`. `designOf( entry )`'s `rebar` has
+  `status`, `against`, `dowelSize`, `dowelAt`, a footing's `on` and `dowelGrid`. `designOf( entry )`'s `rebar` has
   `dowels` (the groups) where there are some, and its plan `against` and `oneSided`. Sections take
   `concrete` and `datum` in their sources (`site-section.js` `polygonSpans`, `levelText( y, datum )`).
 - **Claude:** `worker/drive/mcp.js`'s `add_concrete` (`addConcrete`, `pourBars`, `pourSaid`) and

@@ -257,6 +257,89 @@ test( 'against: a wall cast against on one side is a single-sided form, flagged;
 
 } );
 
+test( 'against: a wall cast against on every face has no forms and isn\'t single-sided; on both sides, only its ends formed', () => {
+
+	for ( const against of [ 'all', [ 1, 2, 3, 4 ] ] ) {
+
+		const p = D.normaliseWall( { points: [ [ 0, - 5 ], [ 0, 5 ] ], against } );
+		const plan = A.applyAgainst( F.wallForms( p, D.pourShape( D.WALL, p ) ), D.WALL, p );
+		assert.equal( plan.contact, 0 );
+		assert.equal( plan.members.length, 0 );
+		assert.equal( plan.oneSided, false, JSON.stringify( against ) );
+		assert.ok( ! plan.flags.some( f => f.id === 'one-sided' || f.id === 'ties-against' ) );
+		assert.match( plan.flags.find( f => f.id === 'against' ).text, /cast against on every face/ );
+		assert.equal( plan.summary, 'none: cast against on every face' );
+
+	}
+
+	// Both sides against, its ends formed: bulkheads only, not a single-sided form.
+	const p = D.normaliseWall( { points: [ [ 0, - 5 ], [ 0, 5 ] ], against: [ 1, 3 ] } );
+	const plan = A.applyAgainst( F.wallForms( p, D.pourShape( D.WALL, p ) ), D.WALL, p );
+	assert.ok( near( plan.contact, 0.96, 1e-6 ) );
+	assert.equal( plan.oneSided, false );
+	assert.ok( ! plan.flags.some( f => f.id === 'one-sided' ) );
+
+} );
+
+test( 'against: existing work covering part of a face\'s height takes off only that part', () => {
+
+	// A 2.4 m wall, its east face (1) against existing work its bottom 0.5 m.
+	const p = D.normaliseWall( { points: [ [ 0, - 5 ], [ 0, 5 ] ], against: [ 1 ] } );
+	const before = F.wallForms( p, D.pourShape( D.WALL, p ) );
+	const low = A.applyAgainst( before, D.WALL, p, { what: 'E1', covered: { 1: [ [ - 1, 0.5 ] ] } } );
+	assert.ok( near( low.contact, 48.96 - 10 * 0.5, 1e-6 ), `${ low.contact }` );
+	assert.ok( near( low.against.area, 5, 1e-6 ) );
+	// The east face's ply and studs stay (they run on up), ties above it too: not single-sided.
+	assert.equal( low.oneSided, false );
+	assert.ok( ! low.flags.some( f => f.id === 'one-sided' ) );
+	assert.ok( low.members.some( m => m.type === 'stud' && m.at[ 0 ] > 0 ) );
+	assert.ok( low.members.some( m => m.type === 'ply' && ! m.end && m.a[ 0 ] > 0 ) );
+	const ties = low.members.filter( m => m.type === 'tie' );
+	assert.ok( ties.length > 0 && ties.every( m => m.y > 0.5 ) );
+	assert.ok( ties.length < before.members.filter( m => m.type === 'tie' ).length );
+	assert.equal( low.quantities.ties.count, ties.length );
+	// Walers within its bottom 0.5 m come off; those above stay.
+	const walers = m => m.type === 'waler' && ( m.a[ 0 ] + m.b[ 0 ] ) > 0;
+	assert.ok( low.members.filter( walers ).every( m => m.y > 0.5 ) );
+	assert.ok( low.members.filter( walers ).length > 0 );
+	assert.match( low.flags.find( f => f.id === 'against' ).text, /^Face 1 cast against E1 \(face 1 to 0\.50 m up, formed the rest of its height\): no forms there, 5\.00 m² less/ );
+	// Covered all the way up (or nothing known behind it): as before, single-sided.
+	const tall = A.applyAgainst( before, D.WALL, p, { covered: { 1: [ [ - 1, 3 ] ] } } );
+	const typed = A.applyAgainst( before, D.WALL, p );
+	for ( const plan of [ tall, typed ] ) {
+
+		assert.ok( near( plan.contact, 24.96, 1e-6 ) );
+		assert.equal( plan.oneSided, true );
+
+	}
+
+	// Work beside it but wholly above or below it: nothing cast against.
+	assert.equal( A.applyAgainst( before, D.WALL, p, { covered: { 1: [ [ 3, 4 ] ] } } ), before );
+	// A pad 1.2 m deep against work 1 m tall on two faces: 2 m² off each, its ply kept above.
+	const pad = D.normaliseFooting( { shape: 'pad', width: 2, length: 2, depth: 1.2, forms: 'ply', against: [ 1, 4 ] } );
+	const padPlan = A.applyAgainst( F.footingForms( pad, D.pourShape( D.FOOTING, pad ) ), D.FOOTING, pad, { covered: { 1: [ [ 0, 1 ] ], 4: [ [ 0, 1 ] ] } } );
+	assert.ok( near( padPlan.contact, 9.6 - 4, 1e-6 ), `${ padPlan.contact }` );
+	// A slab's edge against work its lower half: half its thickness off.
+	const s = D.normaliseSlab( { points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ], [ 0, 10 ] ], against: [ 1 ] } );
+	const slab = W.slabFalsework( s, D.pourShape( D.SLAB, s ), D.pourLevels( D.SLAB, s, 0 ), () => 0 );
+	assert.ok( near( slab.contact - A.applyAgainst( slab, D.SLAB, s, { covered: { 1: [ [ - 1, 0.1 ] ] } } ).contact, 10 * 0.1, 1e-9 ) );
+
+} );
+
+test( 'against: a round column is cast against all round or not at all', () => {
+
+	const c = D.normaliseColumn( { section: 'round', against: [ 1, 3 ] } );
+	const before = F.columnForms( c, D.pourShape( D.COLUMN, c ) );
+	const plan = A.applyAgainst( before, D.COLUMN, c );
+	assert.equal( plan.contact, before.contact );
+	assert.equal( plan.members.length, before.members.length );
+	assert.match( plan.flags.find( f => f.id === 'against-round' ).text, /round column is cast against all round or not at all: its face numbers \(1, 3\) are left out/ );
+	assert.deepEqual( A.againstFaces( D.COLUMN, c ), [] );
+	const all = D.normaliseColumn( { section: 'round', against: 'all' } );
+	assert.equal( A.applyAgainst( F.columnForms( all, D.pourShape( D.COLUMN, all ) ), D.COLUMN, all ).contact, 0 );
+
+} );
+
 test( 'against: a column loses its clamps, a slab its edge forms there', () => {
 
 	const c = D.normaliseColumn( { against: [ 1 ] } );
@@ -364,6 +447,30 @@ test( 'dowels: a column on an existing pedestal, beside its verticals; edge dist
 	assert.deepEqual( small.flags.map( f => [ f.id, f.level ] ), [ [ 'epoxy-dowels', 'note' ], [ 'dowel-edge', 'warn' ], [ 'dowel-spacing', 'warn' ], [ 'dowel-embed', 'warn' ] ] );
 	assert.match( small.flags[ 1 ].text, /come \d+ mm from its edge, under the 151 mm \(6 bars\)/ );
 	assert.match( small.flags[ 3 ].text, /400 mm holes need more than P1 gives there \(250 mm/ );
+	// A 10 × 20 m pad on existing work: round its edge at 400 mm by default (not 1326 over its
+	// plan), a grid when asked for; worked out quickly either way.
+	const pad = D.normaliseFooting( { shape: 'pad', width: 10, length: 20, depth: 1, levelBy: 'footing', on: 'ie1' } );
+	const padShape = D.pourShape( D.FOOTING, pad );
+	const under = { label: 'E1', rings: [ padShape.outline[ 0 ].map( ( [ u, v ] ) => [ u * 1.2, v * 1.2 ] ) ], depth: 0.6 };
+	let t = performance.now();
+	const edge = G.epoxyDowels( D.FOOTING, pad, padShape, { on: under } );
+	assert.deepEqual( edge.groups.map( g => [ g.where, g.count ] ), [ [ 'its top', 150 ] ] );
+	assert.ok( near( edge.groups[ 0 ].spacing, 9.7 / 25, 1e-9 ), `${ edge.groups[ 0 ].spacing }` );
+	assert.ok( near( edge.groups[ 0 ].edge, 1.15, 1e-9 ) );
+	for ( const bar of edge.bars ) {
+
+		const [ u, v ] = [ bar.run[ 0 ][ 0 ], - bar.run[ 0 ][ 2 ] ];
+		assert.ok( near( Math.abs( u ), 4.85, 1e-9 ) || near( Math.abs( v ), 9.85, 1e-9 ), `${ u }, ${ v } round its edge` );
+
+	}
+
+	const grid = G.epoxyDowels( D.FOOTING, { ...pad, dowelGrid: true }, padShape, { on: under } );
+	assert.equal( grid.groups[ 0 ].count, 1326 );
+	assert.ok( near( grid.groups[ 0 ].spacing, 0.388, 1e-3 ) );
+	assert.ok( performance.now() - t < 150, `${ performance.now() - t } ms` );
+	assert.equal( D.normaliseFooting( { dowelGrid: 'yes' } ).dowelGrid, false );
+	assert.deepEqual( D.saveFooting( { ...D.normaliseFooting( { shape: 'pad' } ), dowelGrid: true } ), { shape: 'pad', dowelGrid: true } );
+	assert.ok( ! ( 'dowelGrid' in D.saveFooting( D.normaliseFooting( { shape: 'pad' } ) ) ) );
 	// A wall on existing work, its dowels left out: none.
 	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 4, 0 ] ], dowels: false } );
 	assert.equal( G.epoxyDowels( D.WALL, w, D.pourShape( D.WALL, w ), { on: { label: 'E1', rings: [ square( 10 ) ], depth: 1 }, rebar: B.pourRebar( D.WALL, w, D.pourShape( D.WALL, w ) ) } ).bars.length, 0 );

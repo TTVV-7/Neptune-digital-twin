@@ -107,11 +107,18 @@ function spread( a, b, at ) {
 
 }
 
-// The least distance between any two points.
+// The least distance between any two points: swept in order along x, each only against those
+// within the best yet of it that way (a grid's neighbours, not every pair).
 function leastApart( points ) {
 
+	const sorted = points.slice().sort( ( p, q ) => p[ 0 ] - q[ 0 ] );
 	let best = Infinity;
-	for ( let i = 0; i < points.length; i ++ ) for ( let j = i + 1; j < points.length; j ++ ) best = Math.min( best, Math.hypot( ...points[ i ].map( ( x, k ) => x - points[ j ][ k ] ) ) );
+	for ( let i = 0; i < sorted.length; i ++ ) {
+
+		for ( let j = i + 1; j < sorted.length && sorted[ j ][ 0 ] - sorted[ i ][ 0 ] < best; j ++ ) best = Math.min( best, Math.hypot( ...sorted[ i ].map( ( x, k ) => x - sorted[ j ][ k ] ) ) );
+
+	}
+
 	return best;
 
 }
@@ -124,7 +131,7 @@ function leastApart( points ) {
 // the pour's frame), depth (m, its top to its bottom) }; faces: those cast against existing work,
 // [ { face (against-design.js pourFaces'), label, rings (in the pour's frame), y0, y1 (where the
 // existing work is, up from the pour's bottom) } ]; rebar: the pour's bars (rebar-design.js), whose
-// verticals a wall's or column's dowels stand beside. params as normalised (dowelSize, dowelAt).
+// verticals a wall's or column's dowels stand beside. params as normalised (dowelSize, dowelAt, a footing's dowelGrid).
 export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar = null } = {} ) {
 
 	const out = { groups: [], bars: [], flags: [] };
@@ -138,8 +145,8 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 
 	};
 
-	// Into the top of what it stands on: beside each of a wall's or column's verticals, or a grid
-	// over a footing's or slab's plan.
+	// Into the top of what it stands on: beside each of a wall's or column's verticals, or round a
+	// footing's edge (a grid over its plan where its dowelGrid asks for one).
 	if ( on && kind !== SLAB && ! ( kind === WALL && params.dowels === false ) ) {
 
 		const vertical = ( kind === WALL || kind === COLUMN ) && rebar;
@@ -149,7 +156,12 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 
 			for ( const bar of rebar.bars.filter( b => b.where.startsWith( 'verticals' ) ) ) for ( const run of bar.runs ) spots.push( [ run[ 0 ][ 0 ] + db( size ), - run[ 0 ][ 2 ] ] );
 
-		} else spots = params.dowelAt > 0 ? gridIn( shape.outline, params.dowelAt, DOWEL.inset ) : [];
+		} else if ( params.dowelAt > 0 ) {
+
+			// A footing's: round its edge, or a grid over its plan where one's asked for.
+			spots = params.dowelGrid ? gridIn( shape.outline, params.dowelAt, DOWEL.inset ) : roundEdge( shape.outline, params.dowelAt, DOWEL.inset );
+
+		}
 		spots = spots.filter( p => inside( on.rings, p ) );
 		if ( spots.length ) {
 
@@ -219,6 +231,38 @@ function gridIn( rings, at, inset ) {
 	const [ x0, x1, y0, y1 ] = [ Math.min( ...xs ) + inset, Math.max( ...xs ) - inset, Math.min( ...ys ) + inset, Math.max( ...ys ) - inset ];
 	const out = [];
 	for ( const x of spread( x0, x1, at ) ) for ( const y of spread( y0, y1, at ) ) if ( inside( rings, [ x, y ] ) && edgeDistance( rings, [ x, y ] ) >= inset - 1e-6 ) out.push( [ x, y ] );
+	return out;
+
+}
+
+// Points `at` apart at most round an outline's edges (rings, even-odd), `inset` in from them, each
+// edge's from `inset` past its ends (a corner's one point), none nearer another edge than `inset`.
+function roundEdge( rings, at, inset ) {
+
+	const out = [];
+	const seen = new Set();
+	for ( const ring of rings ) for ( let i = 0; i < ring.length; i ++ ) {
+
+		const [ a, b ] = [ ring[ i ], ring[ ( i + 1 ) % ring.length ] ];
+		const length = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+		if ( length < 2 * inset + 1e-6 ) continue;
+		const dir = [ ( b[ 0 ] - a[ 0 ] ) / length, ( b[ 1 ] - a[ 1 ] ) / length ];
+		const mid = [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ];
+		// The side the concrete's on.
+		const left = [ - dir[ 1 ], dir[ 0 ] ];
+		const into = inside( rings, [ mid[ 0 ] + left[ 0 ] * 0.005, mid[ 1 ] + left[ 1 ] * 0.005 ] ) ? left : left.map( x => - x );
+		for ( const t of spread( inset, length - inset, at ) ) {
+
+			const p = [ a[ 0 ] + dir[ 0 ] * t + into[ 0 ] * inset, a[ 1 ] + dir[ 1 ] * t + into[ 1 ] * inset ];
+			const key = `${ Math.round( p[ 0 ] / 0.005 ) },${ Math.round( p[ 1 ] / 0.005 ) }`;
+			if ( seen.has( key ) || ! inside( rings, p ) || edgeDistance( rings, p ) < inset - 1e-6 ) continue;
+			seen.add( key );
+			out.push( p );
+
+		}
+
+	}
+
 	return out;
 
 }

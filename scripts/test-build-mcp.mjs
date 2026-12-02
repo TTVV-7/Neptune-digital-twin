@@ -38,7 +38,7 @@ const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
 const WEBHOOK_SECRET = 'whsec_test_mcp';
 const BUILD_LINK_ID = 'plink_build0000000000000001';
 // Enough for every tool's calls in the tests before the one that runs into it.
-const HOURLY = 260;
+const HOURLY = 270;
 // Build Pro's map views a month here: view_site's pictures count against them.
 const PRO_MONTHLY = 6;
 const SCREENSHOTS = process.env.TEST_SCREENSHOTS;
@@ -1049,6 +1049,7 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 		[ { east: 0, north: 0, width: 1 }, /points \(its outline\), or east, north, width and length/ ],
 		[ { east: 0, north: 0, width: 1, length: 1, top: 3 }, /top needs bottom or height/ ],
 		[ { east: 0, north: 0, width: 1, length: 1, status: 'gone' }, /status must be existing or demo/ ],
+		[ { east: 0, north: 0, width: 1, length: 1, bottom: - 1, top: 150 }, /top is 151 m over bottom: an existing structure is 100 m tall at the most/ ],
 	] ) {
 
 		const refused = await tool( 'add_existing', { project_id: pours, ...args } );
@@ -1082,7 +1083,8 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 	let { version } = await items();
 	const block = await tool( 'add_concrete', { project_id: pours, version, element: 'pad-footing', east: 73, north: 103, width: 2, length: 2, depth: 1.2, bottom_el: 1.418, forms: 'ply', against: e1, label: 'B1' } );
 	assert.equal( block.error, false, block.text );
-	assert.match( block.text, /4\.8 m² \(52 ft²\) of form contact, faces 1, 4 cast against E1 \(4\.8 m² less\)/ );
+	// E1 is 1 m tall, the block 1.2 m deep: those faces formed their top 0.2 m.
+	assert.match( block.text, /5\.6 m² \(60 ft²\) of form contact, faces 1, 4 cast against E1 \(4\.0 m² less\)/ );
 	// 5. Dowelled into E1 where it's cast against it: drilled and epoxied, each face's checked.
 	assert.match( block.text, /Dowels: 18 15M drilled and epoxied into E1 \(face 1\), 20 mm holes 250 mm deep, lapped 600 mm into it, 150 mm from the existing edge at the least; 18 15M drilled and epoxied into E1 \(face 4\)/ );
 	assert.match( block.text, /typical adhesive-anchor values: verify against the adhesive maker's ESR \/ CCMC data/ );
@@ -1090,12 +1092,20 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 	assert.deepEqual( [ item.against, item.params.against, item.bottom, item.top ], [ [ 1, 4 ], [ 1, 4 ], - 1.2, 0 ] );
 	const wall = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: 90, north: 100 }, { east: 95, north: 100 } ], against: [ 1 ] } );
 	assert.match( wall.text, /Warnings: .*Formed on one side only, against existing work or the earth: no ties through it, so it's a single-sided form.*single-sided bracing system.*professional engineer/ );
+	// Cast against on every face: no forms, and not a single-sided form.
+	const boxed = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: 90, north: 104 }, { east: 95, north: 104 } ], against: 'all' } );
+	assert.match( boxed.text, /; cast against on every face \(no forms\)\./ );
+	assert.doesNotMatch( boxed.text, /one side only|single-sided/ );
 	( { version } = await items() );
 	for ( const [ args, why ] of [
 		[ { element: 'pad-footing', east: 0, north: 120, against: [ 9 ] }, /against: it has 4 faces \(1 to 4\); there's no face 9/ ],
 		[ { element: 'pad-footing', east: 0, north: 120, against: e1, version }, /against: none of its faces lies on item \d+ \(E1\) within 25 mm/ ],
 		[ { element: 'pad-footing', east: 0, north: 120, against: 'some' }, /against: face numbers/ ],
 		[ { element: 'pad-footing', east: 0, north: 120, against: e1 }, /version: the one get_project gave/ ],
+		// In E1's notch on plan, but 5 m over it.
+		[ { element: 'pad-footing', east: 73, north: 103, width: 2, length: 2, bottom: 5, against: e1, version }, /against: its faces lie on item \d+ \(E1\) on plan, but not at its height \(it's 5 to 5\.3 m, item \d+ -1\.2 to -0\.2 m\)/ ],
+		[ { element: 'column', east: 0, north: 120, diameter: 0.6, against: [ 1 ] }, /against: a round column is cast against all round \('all'\) or not at all/ ],
+		[ { element: 'column', east: 71, north: 101, diameter: 0.6, against: e1, version }, /against: a round column is cast against all round/ ],
 		[ { element: 'column', east: 80, north: 100, on: listed.items.findIndex( i => i.label === 'Ped' ), version }, /not a footing .* or existing work/ ],
 	] ) {
 

@@ -113,7 +113,7 @@ export function defaultsFor( kind, params = {} ) {
 
 	}
 
-	return { ...shared, shape: 'strip', width: 0.6, length: 1.5, depth: 0.3, levelBy: 'ground', bottom: null, on: '', forms: 'lumber', surface: 'C', ...pour, longSize: bar( '15M' ), longCount: 2, crossSize: bar( '10M' ), crossAt: 0, topCount: 0, matSize: bar( '15M' ), matAt: 0.3, topMatAt: 0 };
+	return { ...shared, shape: 'strip', width: 0.6, length: 1.5, depth: 0.3, levelBy: 'ground', bottom: null, on: '', forms: 'lumber', surface: 'C', ...pour, longSize: bar( '15M' ), longCount: 2, crossSize: bar( '10M' ), crossAt: 0, topCount: 0, matSize: bar( '15M' ), matAt: 0.3, topMatAt: 0, dowelGrid: false };
 
 }
 
@@ -236,6 +236,8 @@ export function normaliseFooting( p = {} ) {
 		surface: surfaceOf( p, d ),
 		...pourKeys( p, d ),
 		...barKeys( p, d, { longSize: 'size', longCount: 'count', crossSize: 'size', crossAt: 'spacing', topCount: 'count', matSize: 'size', matAt: 'spacing', topMatAt: 'spacing' } ),
+		// Its epoxied dowels into existing work it stands on as a grid over its plan, not round its edge.
+		dowelGrid: p.dowelGrid === true,
 	};
 
 }

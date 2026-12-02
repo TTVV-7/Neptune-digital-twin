@@ -1919,6 +1919,9 @@ async function addConcrete( context, args ) {
 
 	}
 
+	// A round column has no faces to name: all round, or none.
+	if ( element === 'column' && raw.section === 'round' && ( againstIndex || Array.isArray( raw.against ) && raw.against.length ) ) throw new ToolError( 'against: a round column is cast against all round (\'all\') or not at all, not by face number or an item\'s index' );
+
 	// Where: along points (a strip, a wall, a slab's outline), or at a point.
 	const path = element === 'strip-footing' || element === 'wall' || element === 'slab';
 	let at = null;
@@ -2001,8 +2004,12 @@ async function addConcrete( context, args ) {
 			against = layout.items[ index( layout, args.against ) ];
 			const rings = ringsOnSite( against );
 			if ( ! rings ) throw new ToolError( `against: item ${ args.against } is ${ against.name ?? 'something else' }, not an existing structure (add_existing) or a concrete pour` );
+			// As the editor's: on plan within 25 mm, and sharing at least 10 mm of height with it.
+			const mine = pourLevels( kind, normalise( params ), 0, { footingTop: footing ? ( work ? workLevels( footing ).top : normaliseFooting( footing.params ).depth ) : null } );
+			const theirs = workLevels( against );
 			const touching = facesTouching( faces(), rings );
 			if ( ! touching.length ) throw new ToolError( `against: none of its faces lies on item ${ args.against } (${ against.name ?? '' }) within 25 mm: give the faces by number, or place it against it` );
+			if ( Math.min( theirs.top, mine.top ) - Math.max( theirs.bottom, mine.bottom ) < 0.01 ) throw new ToolError( `against: its faces lie on item ${ args.against } (${ against.name ?? '' }) on plan, but not at its height (it's ${ round( mine.bottom ) } to ${ round( mine.top ) } m, item ${ args.against } ${ round( theirs.bottom ) } to ${ round( theirs.top ) } m): give the faces by number, or its level` );
 			params.against = touching;
 
 		} else if ( Array.isArray( params.against ) ) {
@@ -2055,7 +2062,17 @@ function pourSaid( kind, params, footing, columns, config, { against = null, wor
 	} else plan = { [ FOOTING ]: footingForms, [ WALL ]: wallForms, [ COLUMN ]: columnForms }[ kind ]( params, shape, levels, { ground } );
 	// Off the faces cast against.
 	const againstName = against ? against.params?.label || against.name || 'it' : null;
-	plan = applyAgainst( plan, kind, params, { what: againstName ?? 'existing work or the earth' } );
+	// The faces lying on it (against: its index) only as far up as it goes; faces typed by number
+	// all the way up.
+	let covered = null;
+	if ( against && Array.isArray( params.against ) ) {
+
+		const theirs = workLevels( against );
+		covered = Object.fromEntries( params.against.map( n => [ n, [ [ theirs.bottom - levels.bottom, theirs.top - levels.bottom ] ] ] ) );
+
+	}
+
+	plan = applyAgainst( plan, kind, params, { what: againstName ?? 'existing work or the earth', covered } );
 	const cast = pourRebar( kind, params, shape, levels, { on: footing ? { params: footing } : null } );
 	// Dowels drilled and epoxied into the existing work it stands on, and the existing work it's cast
 	// against, in its frame (as placed: east, north, heading).
@@ -2178,6 +2195,7 @@ async function addExisting( context, args ) {
 
 		const [ bottom, top ] = [ level( 'bottom' ), level( 'top' ) ];
 		if ( top - bottom < 0.05 ) throw new ToolError( 'top must be at least 0.05 m over bottom' );
+		if ( top - bottom > 100 ) throw new ToolError( `top is ${ round( top - bottom ) } m over bottom: an existing structure is 100 m tall at the most` );
 		Object.assign( raw, { levelBy: 'level', bottom, height: round3( top - bottom ) } );
 
 	} else if ( has.bottom ) Object.assign( raw, { levelBy: 'level', bottom: level( 'bottom' ), ...( height !== null ? { height } : {} ) } );
