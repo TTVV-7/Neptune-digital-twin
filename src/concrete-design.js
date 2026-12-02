@@ -20,6 +20,7 @@ import { DENSITY, EXPOSURES, FC, WASTE, YD3, orderOf } from './concrete-sizes.js
 import { CEMENTS, PLACEMENTS } from './form-pressure.js';
 import { MAX_POINTS, MIN_POINTS, insidePolygon, isSimple, perimeter, polygonArea, polygonBounds } from './polygon.js';
 import { nearestOnPath, pathOf } from './trench-design.js';
+import { BARS, softConvert } from './rebar-sizes.js';
 
 export const FOOTING = 'footing';
 export const WALL = 'concrete-wall';
@@ -45,6 +46,11 @@ const ROUND_SIDES = 48;
 // column reaches a sixth of the span each way and projects a quarter of the slab's thickness under
 // it, at least 0.1 m ([ACI318] 8.2.4, verify; CSA A23.3 13.2.5's equivalent).
 const DROP = { least: 0.3, most: 10, shallowest: 0.05, deepest: 1, count: 50, reach: 1 / 6, project: 1 / 4, depth: 0.1 };
+// Bars: at most this many in a line (a strip's along it) and round a column, and spaced this far
+// apart at the least and the most (m) (tool default).
+const BAR_COUNT = 20;
+const COLUMN_BARS = 64;
+const BAR_SPACING = { least: 0.05, most: 1 };
 
 // --- dropdowns -----------------------------------------------------------------------------------
 
@@ -81,25 +87,27 @@ export function defaultsFor( kind, params = {} ) {
 
 	const shared = { label: '', fc: 25, exposure: 'N', code: 'csa', cover: 0, aggregate: 20, waste: null, stage: 'formed' };
 	const pour = { rate: 1.5, temp: 10, density: DENSITY, cement: 'gu', placement: 'top' };
+	// The bars' sizes are the code's: 15M, or #5 by ACI 318 (rebar-sizes.js softConvert).
+	const bar = size => softConvert( size, params.code === 'aci' ? 'aci' : 'csa' );
 	if ( kind === SLAB ) {
 
-		return { ...shared, fc: 30, thickness: 0.2, levelBy: 'height', height: 3, soffit: null, support: 'post-shores', beams: 'aluminium', buggies: false, reshores: 0, drops: [] };
+		return { ...shared, fc: 30, thickness: 0.2, levelBy: 'height', height: 3, soffit: null, support: 'post-shores', beams: 'aluminium', buggies: false, reshores: 0, drops: [], botSize: bar( '15M' ), botAt: 0.3, topSize: bar( '15M' ), topAt: 0 };
 
 	}
 
 	if ( kind === COLUMN ) {
 
-		return { ...shared, fc: 30, section: 'square', width: 0.4, length: 0.4, height: 3, levelBy: 'ground', bottom: null, on: '', forms: params.section === 'round' ? 'tube' : 'job-built', ...pour, placement: 'full-head' };
+		return { ...shared, fc: 30, section: 'square', width: 0.4, length: 0.4, height: 3, levelBy: 'ground', bottom: null, on: '', forms: params.section === 'round' ? 'tube' : 'job-built', ...pour, placement: 'full-head', barCount: 8, barSize: bar( '25M' ), tieSize: bar( '10M' ), tieAt: 0, tieType: 'ties', lapAbove: true };
 
 	}
 
 	if ( kind === WALL ) {
 
-		return { ...shared, exposure: 'F-2', thickness: 0.2, height: 2.4, levelBy: 'ground', bottom: null, on: '', forms: 'job-built', ply: 'plyform', stud: '2x4', waler: '2x4', tie: 'snap', braces: 'right', ...pour };
+		return { ...shared, exposure: 'F-2', thickness: 0.2, height: 2.4, levelBy: 'ground', bottom: null, on: '', forms: 'job-built', ply: 'plyform', stud: '2x4', waler: '2x4', tie: 'snap', braces: 'right', ...pour, vertSize: bar( '15M' ), vertAt: 0.4, horizSize: bar( '15M' ), horizAt: 0.4, curtains: 0, dowels: true };
 
 	}
 
-	return { ...shared, shape: 'strip', width: 0.6, length: 1.5, depth: 0.3, levelBy: 'ground', bottom: null, forms: 'lumber', ...pour };
+	return { ...shared, shape: 'strip', width: 0.6, length: 1.5, depth: 0.3, levelBy: 'ground', bottom: null, forms: 'lumber', ...pour, longSize: bar( '15M' ), longCount: 2, crossSize: bar( '10M' ), crossAt: 0, topCount: 0, matSize: bar( '15M' ), matAt: 0.3, topMatAt: 0 };
 
 }
 
@@ -172,12 +180,32 @@ function pourKeys( p, d ) {
 
 }
 
+// The bars' keys, clamped: `keys` maps each to what it is. A size is one of the code's, a size in the
+// other system soft-converted to it (so switching the code converts every size in the pour); a count
+// 0 to BAR_COUNT; a spacing 0 (none, or a column's ties at the most the code allows) or BAR_SPACING's
+// range, to the millimetre.
+function barKeys( p, d, keys ) {
+
+	const code = p.code === 'aci' ? 'aci' : 'csa';
+	const out = {};
+	for ( const [ key, what ] of Object.entries( keys ) ) {
+
+		if ( what === 'size' ) out[ key ] = BARS[ p[ key ] ] ? softConvert( p[ key ], code ) : d[ key ];
+		else if ( what === 'count' ) out[ key ] = Math.round( clamp( p[ key ], 0, BAR_COUNT, d[ key ] ) );
+		else out[ key ] = Number( p[ key ] ) === 0 && p[ key ] !== null && p[ key ] !== '' ? 0 : round( clamp( p[ key ], BAR_SPACING.least, BAR_SPACING.most, d[ key ] ), 3 );
+
+	}
+
+	return out;
+
+}
+
 // A footing's params with defaults filled in and clamped. Cheap, and never throws. A strip whose
 // points are fewer than two keeps a stub; a pad keeps whatever points it had, unused, so switching
 // back loses nothing.
 export function normaliseFooting( p = {} ) {
 
-	const d = defaultsFor( FOOTING );
+	const d = defaultsFor( FOOTING, p );
 	const shape = p.shape === 'pad' ? 'pad' : 'strip';
 	const points = pathPoints( p.points ) ?? ( shape === 'strip' ? [ [ 0, - 1.5 ], [ 0, 1.5 ] ] : null );
 	return {
@@ -191,6 +219,7 @@ export function normaliseFooting( p = {} ) {
 		bottom: level( p.bottom ),
 		forms: Object.values( FOOTING_FORMS ).includes( p.forms ) ? p.forms : d.forms,
 		...pourKeys( p, d ),
+		...barKeys( p, d, { longSize: 'size', longCount: 'count', crossSize: 'size', crossAt: 'spacing', topCount: 'count', matSize: 'size', matAt: 'spacing', topMatAt: 'spacing' } ),
 	};
 
 }
@@ -198,7 +227,7 @@ export function normaliseFooting( p = {} ) {
 // A wall's params, likewise.
 export function normaliseWall( p = {} ) {
 
-	const d = defaultsFor( WALL );
+	const d = defaultsFor( WALL, p );
 	return {
 		...sharedKeys( p, d ),
 		points: pathPoints( p.points ) ?? [ [ 0, - 1.5 ], [ 0, 1.5 ] ],
@@ -214,6 +243,9 @@ export function normaliseWall( p = {} ) {
 		tie: [ 'snap', 'snap-heavy', 'coil', 'she-bolt' ].includes( p.tie ) ? p.tie : d.tie,
 		braces: Object.values( BRACE_SIDES ).includes( p.braces ) ? p.braces : d.braces,
 		...pourKeys( p, d ),
+		...barKeys( p, d, { vertSize: 'size', vertAt: 'spacing', horizSize: 'size', horizAt: 'spacing' } ),
+		curtains: [ 1, 2 ].includes( Number( p.curtains ) ) ? Number( p.curtains ) : 0,
+		dowels: p.dowels !== false,
 	};
 
 }
@@ -223,7 +255,7 @@ export function normaliseWall( p = {} ) {
 // whose middle isn't inside the outline goes.
 export function normaliseSlab( p = {} ) {
 
-	const d = defaultsFor( SLAB );
+	const d = defaultsFor( SLAB, p );
 	let points = pathPoints( p.points );
 	if ( points && points.length > 3 && points[ 0 ][ 0 ] === points[ points.length - 1 ][ 0 ] && points[ 0 ][ 1 ] === points[ points.length - 1 ][ 1 ] ) points = points.slice( 0, - 1 );
 	if ( ! points || points.length < MIN_POINTS || ! isSimple( points ) ) points = [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ];
@@ -239,6 +271,7 @@ export function normaliseSlab( p = {} ) {
 		buggies: p.buggies === true,
 		reshores: Math.round( clamp( p.reshores, 0, 3, 0 ) ),
 		drops: dropsOf( p.drops, points ),
+		...barKeys( p, d, { botSize: 'size', botAt: 'spacing', topSize: 'size', topAt: 'spacing' } ),
 	};
 
 }
@@ -248,7 +281,7 @@ export function normaliseSlab( p = {} ) {
 export function normaliseColumn( p = {} ) {
 
 	const section = Object.values( COLUMN_SECTIONS ).includes( p.section ) ? p.section : 'square';
-	const d = defaultsFor( COLUMN, { section } );
+	const d = defaultsFor( COLUMN, { section, code: p.code } );
 	const width = round( clamp( p.width, 0.15, 3, d.width ), 3 );
 	return {
 		...sharedKeys( p, d ),
@@ -262,6 +295,10 @@ export function normaliseColumn( p = {} ) {
 		on: linkId( p.on ),
 		forms: Object.values( COLUMN_FORMS( section ) ).includes( p.forms ) ? p.forms : d.forms,
 		...pourKeys( p, d ),
+		barCount: Math.round( clamp( p.barCount, 0, COLUMN_BARS, d.barCount ) ),
+		...barKeys( p, d, { barSize: 'size', tieSize: 'size', tieAt: 'spacing' } ),
+		tieType: section === 'round' && p.tieType === 'spiral' ? 'spiral' : 'ties',
+		lapAbove: p.lapAbove !== false,
 	};
 
 }

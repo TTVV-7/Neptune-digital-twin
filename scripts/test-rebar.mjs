@@ -1,12 +1,19 @@
 // npm run test:rebar: reinforcing bars and their detailing rules (src/rebar-sizes.js) in Node, no
 // browser. Sizes, masses and soft conversions in both systems; class B tension laps by CSA A23.3 and
 // by ACI 318; hooks, compression laps and development; cover by exposure and face; clear spacing.
+// Then the bars placed in each pour (src/rebar-design.js): a strip's bars along it lapped at stock
+// length with corner bars at its bends, a pad's mats, a wall's curtains and its dowels into the
+// footing, a slab's mats clipped to its outline on chairs, a column's cage with ties at the code's
+// spacing and crossties where they're needed; and every bar inside the concrete with its cover.
 // Every expected number is worked out by hand in the comment beside it.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as R from '../src/rebar-sizes.js';
+import * as B from '../src/rebar-design.js';
+import * as D from '../src/concrete-design.js';
 import { INCH } from '../src/concrete-sizes.js';
+import { insidePolygon, nearestOnPolygon } from '../src/polygon.js';
 
 const near = ( a, b, tolerance ) => Math.abs( a - b ) <= tolerance;
 const mm = metres => Math.round( metres * 1000 * 10 ) / 10;
@@ -96,5 +103,257 @@ test( 'clear spacing', () => {
 	// 25M with 20 mm aggregate: 1.4 × 25.2 = 35.3 mm; 10M: 30 mm.
 	assert.equal( mm( R.clearSpacing( '25M', { aggregate: 20 } ) ), 35.3 );
 	assert.equal( mm( R.clearSpacing( '10M', { aggregate: 20 } ) ), 30 );
+
+} );
+
+// --- bars placed in the pours ----------------------------------------------------------------------
+
+const NORMALISE = { [ D.FOOTING ]: D.normaliseFooting, [ D.WALL ]: D.normaliseWall, [ D.SLAB ]: D.normaliseSlab, [ D.COLUMN ]: D.normaliseColumn };
+// A pour's params normalised, its shape, and its bars (standing on `on`, a footing's params).
+function barsIn( kind, params, on = null ) {
+
+	const p = NORMALISE[ kind ]( params );
+	const footing = on && { params: D.normaliseFooting( on ), shape: D.pourShape( D.FOOTING, D.normaliseFooting( on ) ) };
+	return { p, shape: D.pourShape( kind, p ), plan: B.pourRebar( kind, p, D.pourShape( kind, p ), null, { on: footing } ) };
+
+}
+
+// The marks with bars where `text` says (its start), each with only those bars counted.
+const where = ( plan, text ) => plan.bars.map( bar => ( { ...bar, count: Object.entries( bar.wheres ).filter( ( [ w ] ) => w.startsWith( text ) ).reduce( ( sum, [ , n ] ) => sum + n, 0 ) } ) ).filter( bar => bar.count > 0 );
+const counted = bars => bars.reduce( ( sum, bar ) => sum + bar.count, 0 );
+
+test( 'a strip footing: bars along, laps at stock length, corner bars at a bend', () => {
+
+	// 20 m straight, 2 × 15M: each line 20 − 2 × 0.075 = 19.85 m, in two bars lapped 0.6: a 12 m
+	// stock length and 19.85 − 11.4 = 8.45 m; the second line's laps staggered (its short bar first).
+	const { plan } = barsIn( D.FOOTING, { points: [ [ 0, 0 ], [ 0, 20 ] ] } );
+	assert.equal( counted( where( plan, 'bottom, along' ) ), 4 );
+	assert.deepEqual( plan.bars.map( bar => [ bar.size, bar.length, bar.count ] ), [ [ '15M', 12, 2 ], [ '15M', 8.45, 2 ] ] );
+	const firsts = plan.bars.flatMap( bar => bar.runs ).filter( run => near( run[ 0 ][ 2 ], - 0.075, 1e-6 ) );
+	assert.equal( firsts.length, 2 );
+	assert.notEqual( Math.abs( firsts[ 0 ][ 1 ][ 2 ] - firsts[ 1 ][ 1 ][ 2 ] ) < 1e-6, true, 'the two lines\' laps are staggered' );
+	assert.equal( plan.laps[ '15M' ], 0.6 );
+	// The bars on concrete blocks every metre along each line; 75 mm cover all round.
+	assert.equal( plan.chairs.length, 2 * 20 );
+	assert.deepEqual( plan.covers, { bottom: 75, sides: 75, top: 75 } );
+	// An L, 10 + 10: a corner bar for each line, an L 0.6 + 0.6.
+	const l = barsIn( D.FOOTING, { points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ] ] } ).plan;
+	const corners = l.bars.filter( bar => bar.shape === 'L' );
+	assert.equal( counted( corners ), 2 );
+	assert.deepEqual( corners[ 0 ].legs, { A: 0.6, B: 0.6 } );
+	assert.equal( corners[ 0 ].length, 1.2 );
+	// Cross bars 10M at 0.3, under the bars along: the width less the covers, 0.45 m; (20 − 0.15 − 0.0113)
+	// / 0.3 → 67 spaces, 68 bars.
+	const crossed = barsIn( D.FOOTING, { points: [ [ 0, 0 ], [ 0, 20 ] ], crossAt: 0.3 } ).plan;
+	const cross = where( crossed, 'bottom, across' );
+	assert.equal( counted( cross ), 68 );
+	assert.equal( cross[ 0 ].length, 0.45 );
+	const along = where( crossed, 'bottom, along' )[ 0 ].runs[ 0 ][ 0 ][ 1 ];
+	assert.ok( near( along, 0.075 + 0.0113 + 0.008, 1e-6 ), 'the bars along sit on the cross bars' );
+	// Top bars, and a loop's bars lap where they close: corner bars at all four corners.
+	assert.equal( counted( where( barsIn( D.FOOTING, { points: [ [ 0, 0 ], [ 0, 20 ] ], topCount: 2 } ).plan, 'top, along' ) ), 4 );
+	const loop = barsIn( D.FOOTING, { points: [ [ 0, 0 ], [ 8, 0 ], [ 8, 8 ], [ 0, 8 ], [ 0, 0 ] ] } ).plan;
+	assert.equal( counted( loop.bars.filter( bar => bar.shape === 'L' ) ), 8 );
+
+} );
+
+test( 'a pad: the mat each way inside the cover', () => {
+
+	// 1.5 m square, 15M at 0.3: ( 1.5 − 2 × 0.075 − 0.016 ) / 0.3 → 5 spaces, 6 bars each way, each
+	// 1.5 − 2 × 0.075 = 1.35 m.
+	const { plan } = barsIn( D.FOOTING, { shape: 'pad', width: 1.5, length: 1.5 } );
+	assert.equal( plan.bars.length, 1 );
+	assert.equal( plan.bars[ 0 ].count, 12 );
+	assert.equal( plan.bars[ 0 ].length, 1.35 );
+	// The long way below: a 2.4 × 1.2 pad's bars along u (across) are the lower layer.
+	const long = barsIn( D.FOOTING, { shape: 'pad', width: 2.4, length: 1.2 } ).plan;
+	const [ low, high ] = [ where( long, 'bottom mat, across' )[ 0 ], where( long, 'bottom mat, along' )[ 0 ] ];
+	assert.ok( low.runs[ 0 ][ 0 ][ 1 ] < high.runs[ 0 ][ 0 ][ 1 ] );
+	assert.equal( low.length, 2.25 );
+	// 12 kg: 12 × 1.35 × 1.570 = 25.43 kg.
+	assert.ok( near( plan.total, 25.4, 0.05 ), String( plan.total ) );
+	// A top mat as well.
+	assert.equal( counted( where( barsIn( D.FOOTING, { shape: 'pad', width: 1.5, length: 1.5, topMatAt: 0.3 } ).plan, 'top mat' ) ), 12 );
+
+} );
+
+test( 'a wall: curtains, verticals and horizontals, dowels into its footing', () => {
+
+	// 10 m × 2.4 × 0.2 (one curtain at 200 mm), 15M at 0.4, F-2's 40 mm cover: ceil( ( 10 − 2 × 0.04 −
+	// 0.016 ) / 0.4 ) + 1 = 26 verticals; ( 2.4 − 2 × 0.04 − 0.016 ) / 0.4 → 6 spaces, 7 horizontals,
+	// each 10 m line in one bar of 10 − 2 × 0.04 = 9.92 m.
+	const points = [ [ 0, 0 ], [ 10, 0 ] ];
+	const { plan } = barsIn( D.WALL, { points } );
+	assert.equal( B.curtainsOf( D.normaliseWall( { points } ) ), 1 );
+	assert.equal( counted( where( plan, 'verticals' ) ), 26 );
+	assert.equal( counted( where( plan, 'horizontals' ) ), 7 );
+	assert.equal( where( plan, 'horizontals' )[ 0 ].length, 9.92 );
+	assert.deepEqual( plan.covers, { bottom: 75, sides: 40, top: 40 } );
+	// Two curtains at 250 mm: twice the bars, hairpins at its two free ends (one a row).
+	const two = barsIn( D.WALL, { points, thickness: 0.25 } ).plan;
+	assert.equal( counted( where( two, 'verticals' ) ), 52 );
+	assert.equal( counted( where( two, 'horizontals' ) ), 14 );
+	assert.equal( counted( where( two, 'hairpins' ) ), 14 );
+	// On a 300 mm footing: 26 L dowels, hooked on its bars, standing 0.6 m (the class B lap) up.
+	const on = barsIn( D.WALL, { points, levelBy: 'footing', on: 'f1' }, { points: [ [ - 0.5, 0 ], [ 10.5, 0 ] ] } ).plan;
+	const dowels = where( on, 'dowels' );
+	assert.equal( counted( dowels ), 26 );
+	assert.equal( dowels[ 0 ].shape, 'L' );
+	const run = dowels[ 0 ].runs[ 0 ];
+	assert.ok( near( run[ 0 ][ 1 ], 0.6, 1e-6 ), 'a lap above the footing' );
+	// Its foot on the footing's bars: 0.3 − 0.075 − 0.016 − 0.008 = 0.201 m down.
+	assert.ok( near( run[ 1 ][ 1 ], - 0.201, 1e-6 ) && near( run[ 2 ][ 1 ], - 0.201, 1e-6 ) );
+	// The verticals start on the footing, and horizontals' laps are top bars' (800 mm).
+	assert.ok( near( where( on, 'verticals' )[ 0 ].runs[ 0 ][ 0 ][ 1 ], 0, 1e-6 ) );
+	assert.equal( on.topLaps[ '15M' ], 0.8 );
+	// No dowels when they're turned off.
+	assert.equal( where( barsIn( D.WALL, { points, levelBy: 'footing', on: 'f1', dowels: false }, { points: [ [ - 0.5, 0 ], [ 10.5, 0 ] ] } ).plan, 'dowels' ).length, 0 );
+	// An L wall: corner bars at the bend, one a row.
+	assert.equal( counted( barsIn( D.WALL, { points: [ [ 0, 0 ], [ 6, 0 ], [ 6, 6 ] ] } ).plan.bars.filter( bar => bar.shape === 'L' ) ), 7 );
+
+} );
+
+test( 'a slab: mats clipped to the outline', () => {
+
+	// 10 × 10, 15M at 0.3: ( 10 − 2 × 0.02 − 0.016 ) / 0.3 → 34 spaces, 35 bars each way, each 10 − 2 ×
+	// 0.02 = 9.96 m (N's 20 mm cover).
+	const square = [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ], [ 0, 10 ] ];
+	const { plan } = barsIn( D.SLAB, { points: square } );
+	assert.equal( counted( where( plan, 'bottom mat, along u' ) ), 35 );
+	assert.equal( counted( where( plan, 'bottom mat, along v' ) ), 35 );
+	assert.equal( plan.bars[ 0 ].length, 9.96 );
+	// Chairs every metre both ways: 100.
+	assert.equal( plan.chairs.length, 100 );
+	// An L-shaped slab: the bars across the notch split, each part out to the cover.
+	const l = barsIn( D.SLAB, { points: [ [ 0, 0 ], [ 12, 0 ], [ 12, 6 ], [ 6, 6 ], [ 6, 12 ], [ 0, 12 ] ] } ).plan;
+	const runs = l.bars.flatMap( bar => bar.runs );
+	// Every bar's ends inside the L.
+	for ( const run of runs ) for ( const [ x, , z ] of run ) assert.ok( insidePolygon( [ [ 0, 0 ], [ 12, 0 ], [ 12, 6 ], [ 6, 6 ], [ 6, 12 ], [ 0, 12 ] ], x, - z ), `${ x } ${ - z }` );
+	// Bars along u above v = 6 stop at the notch: 6 − 2 × 0.02 = 5.96 m.
+	assert.ok( l.bars.some( bar => bar.length === 5.96 ) && l.bars.some( bar => bar.length === 11.96 ) );
+	// A top mat, on high chairs.
+	const top = barsIn( D.SLAB, { points: square, topAt: 0.3 } ).plan;
+	assert.equal( counted( where( top, 'top mat' ) ), 70 );
+	assert.equal( top.chairs.length, 200 );
+	// Longer than stock: lapped (20 m: 12 + 8.56 m, 0.6 lap).
+	const long = barsIn( D.SLAB, { points: [ [ 0, 0 ], [ 20, 0 ], [ 20, 4 ], [ 0, 4 ] ] } ).plan;
+	assert.ok( where( long, 'bottom mat, along u' ).some( bar => bar.length === 12 ) );
+
+} );
+
+test( 'a column: cage, ties at the code\'s spacing, crossties', () => {
+
+	// 0.4 square, 8-25M, 10M ties: the most spacing min( 16 × 25.2, 48 × 11.3, 400 ) = 400 mm → ties at
+	// 0.4, the first at 0.2: 8 ties in 3 m (0.2 to 2.6 m every 0.4, and one 0.2 under the top).
+	const { p, plan } = barsIn( D.COLUMN, {} );
+	assert.ok( near( B.tieSpacingMost( p ), 0.4, 1e-9 ) );
+	const ties = where( plan, 'ties' );
+	assert.equal( counted( ties ), 8 );
+	assert.deepEqual( ties[ 0 ].runs.map( run => Math.round( run[ 0 ][ 1 ] * 1000 ) ), [ 200, 600, 1000, 1400, 1800, 2200, 2600, 2800 ] );
+	// The tie's legs out to out: 0.4 − 2 × 0.030 = 0.34 m each way; its length 4 × 0.34 + 2 × 0.075.
+	assert.deepEqual( ties[ 0 ].legs, { A: 0.34, B: 0.34 } );
+	assert.ok( near( ties[ 0 ].length, 1.51, 1e-9 ) );
+	// No crossties: each face's middle bar is 121 mm clear of its corner bars (the bars' centres 0.4 −
+	// 2 × ( 0.030 + 0.0113 + 0.0126 ) = 0.292 apart corner to corner).
+	assert.equal( where( plan, 'crossties' ).length, 0 );
+	assert.equal( counted( where( plan, 'verticals' ) ), 8 );
+	// The verticals run a compression lap (0.75 m) above the top for the next lift.
+	assert.ok( near( where( plan, 'verticals' )[ 0 ].runs[ 0 ][ 1 ][ 1 ], 3.75, 1e-6 ) );
+	assert.equal( plan.compression[ '25M' ], 0.75 );
+	// 12-25M in a 0.6 m square: two bars side by side between the corners, the second held by a
+	// crosstie: one each way at each tie.
+	const big = barsIn( D.COLUMN, { width: 0.6, barCount: 12 } ).plan;
+	assert.equal( counted( where( big, 'crossties' ) ), 2 * counted( where( big, 'ties' ) ) );
+	// Round: hoops, or a spiral (10M at 85 mm: 75 mm clear and the bar, to 5 mm under).
+	const hoops = barsIn( D.COLUMN, { section: 'round', width: 0.6 } ).plan;
+	assert.ok( where( hoops, 'hoops' )[ 0 ].shape === 'hoop' && counted( where( hoops, 'verticals' ) ) === 8 );
+	const spiral = barsIn( D.COLUMN, { section: 'round', width: 0.6, tieType: 'spiral' } ).plan;
+	assert.ok( where( spiral, 'spiral' )[ 0 ].legs.pitch === 0.085 );
+	// On a pad: an L dowel by each vertical, hooked on its mat, a compression lap above its top.
+	const on = barsIn( D.COLUMN, { levelBy: 'footing', on: 'f1' }, { shape: 'pad', width: 1.8, length: 1.8, depth: 0.6 } ).plan;
+	const dowels = where( on, 'dowels' );
+	assert.equal( counted( dowels ), 8 );
+	assert.ok( near( dowels[ 0 ].runs[ 0 ][ 0 ][ 1 ], 0.75, 1e-6 ) );
+
+} );
+
+// How far a point [ u, v, y ] is inside a pour: the least of its distances to the faces (its outline's
+// edges, its bottom and its top); negative outside.
+function inside( shape, [ u, v, y ] ) {
+
+	const rings = shape.outline;
+	const [ outer, ...holes ] = [ ...rings ].sort( ( a, b ) => Math.abs( area( b ) ) - Math.abs( area( a ) ) );
+	const plan = Math.min( ...rings.map( ring => nearestOnPolygon( ring, u, v )[ 2 ] ) );
+	const within = insidePolygon( outer, u, v ) && ! holes.some( hole => insidePolygon( hole, u, v ) );
+	return Math.min( within ? plan : - plan, y, shape.height - y );
+
+}
+
+const area = ring => ring.reduce( ( sum, [ x, y ], i ) => sum + x * ring[ ( i + 1 ) % ring.length ][ 1 ] - ring[ ( i + 1 ) % ring.length ][ 0 ] * y, 0 ) / 2;
+
+test( 'every bar is inside the concrete with its cover', () => {
+
+	const cases = [
+		[ D.FOOTING, { points: [ [ 0, 0 ], [ 0, 20 ] ], crossAt: 0.3, topCount: 2 } ],
+		[ D.FOOTING, { points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ] ], longCount: 3, crossAt: 0.4 } ],
+		[ D.FOOTING, { points: [ [ 0, 0 ], [ 8, 0 ], [ 8, 8 ], [ 0, 8 ], [ 0, 0 ] ] } ],
+		[ D.FOOTING, { shape: 'pad', width: 2.4, length: 1.8, depth: 0.5, topMatAt: 0.3 } ],
+		[ D.WALL, { points: [ [ 0, 0 ], [ 10, 0 ] ] } ],
+		[ D.WALL, { points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 6 ] ], thickness: 0.3 } ],
+		[ D.WALL, { points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 10 ], [ 0, 10 ], [ 0, 0 ] ], thickness: 0.25, exposure: 'C-1' } ],
+		[ D.SLAB, { points: [ [ 0, 0 ], [ 12, 0 ], [ 12, 6 ], [ 6, 6 ], [ 6, 12 ], [ 0, 12 ] ], topAt: 0.25 } ],
+		[ D.SLAB, { points: [ [ 0, 0 ], [ 9, 1 ], [ 7, 8 ] ], botAt: 0.2 } ],
+		[ D.SLAB, { points: [ [ 0, 0 ], [ 6, 0 ], [ 6, 6 ], [ 0, 6 ] ], support: 'on-grade' } ],
+		[ D.COLUMN, { lapAbove: false } ],
+		[ D.COLUMN, { section: 'rect', width: 0.4, length: 0.9, barCount: 14, lapAbove: false } ],
+		[ D.COLUMN, { section: 'round', width: 0.6, lapAbove: false } ],
+		[ D.COLUMN, { section: 'round', width: 0.6, tieType: 'spiral', lapAbove: false } ],
+	];
+	for ( const [ kind, params ] of cases ) {
+
+		const { p, shape, plan } = barsIn( kind, params );
+		assert.ok( plan.bars.length, `${ kind } has bars` );
+		const covers = plan.covers;
+		const least = Math.min( covers.bottom, covers.sides, covers.top ) / 1000;
+		for ( const bar of plan.bars ) {
+
+			const radius = R.barOf( bar.size ).db / 2;
+			for ( const run of bar.runs ) {
+
+				// Every point at least the cover from every face (a bar's cut end is its centre's), and
+				// every segment's middle the cover and half the bar (to the 0.1 mm the runs are given in).
+				for ( const [ x, y, z ] of run ) assert.ok( inside( shape, [ x, - z, y ] ) >= least - 1e-4, `${ kind } ${ bar.where } ${ x } ${ y } ${ z }: ${ inside( shape, [ x, - z, y ] ) }` );
+				for ( let k = 1; k < run.length; k ++ ) {
+
+					const mid = [ ( run[ k ][ 0 ] + run[ k - 1 ][ 0 ] ) / 2, ( run[ k ][ 1 ] + run[ k - 1 ][ 1 ] ) / 2, ( run[ k ][ 2 ] + run[ k - 1 ][ 2 ] ) / 2 ];
+					const length = Math.hypot( run[ k ][ 0 ] - run[ k - 1 ][ 0 ], run[ k ][ 1 ] - run[ k - 1 ][ 1 ], run[ k ][ 2 ] - run[ k - 1 ][ 2 ] );
+					if ( length > 0.2 ) assert.ok( inside( shape, [ mid[ 0 ], - mid[ 2 ], mid[ 1 ] ] ) >= least + radius - 1e-4, `${ kind } ${ p.label } ${ bar.where } mid ${ mid }` );
+
+				}
+
+			}
+
+		}
+
+	}
+
+} );
+
+test( 'the saved pours with no bar keys keep their defaults, and switching the code converts sizes', () => {
+
+	// Absent, the bars are the defaults; in the other code's system, soft-converted.
+	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 5, 0 ] ] } );
+	assert.equal( w.vertSize, '15M' );
+	const aci = D.normaliseWall( { points: [ [ 0, 0 ], [ 5, 0 ] ], code: 'aci', vertSize: '20M', horizSize: '15M' } );
+	assert.deepEqual( [ aci.vertSize, aci.horizSize ], [ '#6', '#5' ] );
+	// #5, ACI's default, isn't saved; #6 is.
+	assert.deepEqual( D.saveWall( aci ), { code: 'aci', points: [ [ 0, 0 ], [ 5, 0 ] ], vertSize: '#6' } );
+	// And back.
+	assert.equal( D.normaliseWall( { ...aci, code: 'csa' } ).vertSize, '20M' );
+	assert.equal( D.normaliseColumn( { code: 'aci' } ).barSize, '#8' );
+	// Spacings: 0 is none; else clamped to 50 mm to 1 m.
+	assert.equal( D.normaliseSlab( { topAt: 0 } ).topAt, 0 );
+	assert.equal( D.normaliseSlab( { botAt: 0.01 } ).botAt, 0.05 );
+	assert.equal( D.normaliseSlab( { botAt: 'x' } ).botAt, 0.3 );
 
 } );
