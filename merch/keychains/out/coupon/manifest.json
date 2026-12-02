@@ -1,0 +1,42 @@
+{
+  "name": "coupon",
+  "orientation": "side",
+  "clearance": 0.35,
+  "parts": [
+    {
+      "file": "coupon-body.stl",
+      "colour": "#d8d8d8",
+      "moving": false
+    },
+    {
+      "file": "coupon-labels.stl",
+      "colour": "#e8562a",
+      "moving": false
+    },
+    {
+      "file": "coupon-axle-25.stl",
+      "colour": "#1b1b1b",
+      "moving": true
+    },
+    {
+      "file": "coupon-axle-30.stl",
+      "colour": "#1b1b1b",
+      "moving": true
+    },
+    {
+      "file": "coupon-axle-35.stl",
+      "colour": "#1b1b1b",
+      "moving": true
+    },
+    {
+      "file": "coupon-axle-40.stl",
+      "colour": "#1b1b1b",
+      "moving": true
+    },
+    {
+      "file": "coupon-axle-45.stl",
+      "colour": "#1b1b1b",
+      "moving": true
+    }
+  ]
+}

@@ -24,10 +24,13 @@ def check_model(model, clearance, overhang_max=2.0, length=(45, 60), car=True):
             if q.name > p.name:
                 g2 = min_gap(p.solid, q.solid)
                 out.append((f"gap {p.name}/{q.name}", g2 >= 0.95 * clearance, f"{g2:.3f} mm"))
-    for p in model.parts:
-        oa = overhang_area(p.solid)
-        regions = overhang_regions(p.solid)[:5] if oa >= overhang_max else ""
-        out.append((f"overhang {p.name}", oa < overhang_max, f"{oa:.2f} mm2 {regions}"))
+    # Overhangs: the fixed parts as one (an inlay rests on the body), and each moving part alone.
+    for name, solid in [("fixed parts", fixed)] + [(p.name, p.solid) for p in model.moving()]:
+        oa = overhang_area(solid)
+        regions = overhang_regions(solid)[:5] if oa >= overhang_max else ""
+        out.append((f"overhang {name}", oa < overhang_max, f"{oa:.2f} mm2 {regions}"))
+    pieces = len(fixed.decompose())
+    out.append(("fixed parts one piece", pieces == 1, f"{pieces} pieces"))
     if model.silhouette is not None:
         sil = model.silhouette
         for ok_cs in model.thin_ok:

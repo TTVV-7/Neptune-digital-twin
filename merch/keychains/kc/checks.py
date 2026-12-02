@@ -8,7 +8,7 @@ from .solid import rotate_about
 
 
 def is_solid(m: Manifold) -> bool:
-    return (not m.is_empty()) and m.status().name == "NoError" and m.genus() >= 0 and m.volume() > 0
+    return (not m.is_empty()) and m.status().name == "NoError" and m.volume() > 0
 
 
 def min_gap(a: Manifold, b: Manifold, search=3.0) -> float:
