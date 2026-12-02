@@ -15,7 +15,7 @@ export function setUpDatum( { layout, getSidebar = () => null, toast = null } ) 
 	const input = Object.assign( document.createElement( 'input' ), {
 		type: 'text',
 		className: 'datum',
-		placeholder: 'datum EL',
+		placeholder: 'EL',
 		inputMode: 'decimal',
 		title: 'The project\'s datum: the site point\'s geodetic elevation (EL of level 0.00). Set, levels in the P panels and on sections read as EL. Empty for none.',
 	} );
