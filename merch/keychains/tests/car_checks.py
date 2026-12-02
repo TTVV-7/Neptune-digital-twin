@@ -53,7 +53,7 @@ def check_model(model, clearance, overhang_max=2.0, length=(45, 60), car=True):
     size = (bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2])
     out.append(("size", length[0] <= max(size[0], size[1]) <= length[1], " x ".join(f"{s:.1f}" for s in size)))
     if car:
-        lowest_wheel = min(p.solid.bounding_box()[1] for p in model.moving() if p.name.endswith(tuple("axle"+str(i) for i in range(4))) or "axle" in p.name)
+        lowest_wheel = min(p.solid.bounding_box()[1] for p in model.moving() if "axle" in p.name)
         lowest_body = fixed.bounding_box()[1]
         out.append(("wheels lowest", lowest_wheel < lowest_body - 1.0, f"{lowest_body - lowest_wheel:.2f} mm below body"))
     return out
