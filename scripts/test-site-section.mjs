@@ -11,6 +11,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { planExcavation } from '../src/excavation-design.js';
 import { obliqueCut, sectionDrawing } from '../src/excavation-section-drawing.js';
+import { pitFrame } from '../src/excavation-design.js';
+import * as T from '../src/trench-design.js';
+import { chainageText, levelText, sectionLine, siteSection } from '../src/site-section.js';
 
 const near = ( a, b, within, message ) => assert.ok( Math.abs( a - b ) <= within, `${ message ?? '' } ${ a } is not within ${ within } of ${ b }` );
 const DEG = Math.PI / 180;
@@ -126,5 +129,148 @@ test( 'tiebacks: a line along a tied-back wall behind it crosses the tendons, in
 		assert.ok( cut.lines.some( l => l.kind === 'nodig' && l.side === 1 ) );
 
 	}
+
+} );
+
+// --- siteSection ---------------------------------------------------------------------------------
+
+// A trench on flat ground at `ground`, its path given on the site (heading 0, origin at the site
+// point), and its source for the section.
+function trench( points, extra = {}, ground = 0 ) {
+
+	const params = T.normaliseTrench( { ...T.newTrenchParams( points ), ...extra } );
+	const length = T.pathOf( params.points ).length;
+	const along = Float64Array.from( { length: Math.ceil( length / T.GROUND_STEP ) + 1 }, () => ground );
+	const geom = T.trenchGeometry( params, { along, step: T.GROUND_STEP } );
+	return { name: 'Trench 1', params, geom, frame: pitFrame( { east: 0, north: 0, heading: 0 } ) };
+
+}
+
+// Drop what a part adds (of) to compare with the pit's own drawing.
+const bare = list => list.map( ( { of, ...rest } ) => rest );
+
+test( 'a line square across a pit: the pit\'s own section, moved along by the chainage of its middle', () => {
+
+	const design = planExcavation( { width: 10, length: 20, depth: 4, support: 'sheet-piles', outline: 'floor' } );
+	const pit = { name: 'Pit', design, frame: pitFrame( { east: 0, north: 0, heading: 0 } ), rim: 0 };
+	const line = sectionLine( [ - 40, 0 ], [ 40, 0 ] );
+	const drawing = siteSection( line, { pits: [ pit ] }, { unit: 1.2 } );
+	const own = sectionDrawing( design, { along: false, at: 0, groundAt: () => 0, unit: 1.2 } );
+	const shift = ( [ s, y ] ) => [ s + 40, y ];
+	const mine = kind => bare( drawing[ kind ].filter( x => x.of === 'Pit' ) );
+	assert.deepEqual( mine( 'fills' ).map( f => f.points ), own.fills.map( f => f.points.map( shift ) ) );
+	assert.deepEqual( mine( 'fills' ).map( f => f.kind ), own.fills.map( f => f.kind ) );
+	assert.deepEqual( mine( 'lines' ).map( l => l.points ), own.lines.map( l => l.points.map( shift ) ) );
+	assert.deepEqual( mine( 'labels' ).map( l => [ l.id, l.s, l.y, l.text ] ), own.labels.map( l => [ l.id, l.s + 40, l.y, l.text ] ) );
+	assert.deepEqual( mine( 'dims' ).map( d => [ d.id, d.text ] ), own.dims.map( d => [ d.id, d.text ] ) );
+	assert.deepEqual( drawing.parts.map( p => p.kind ), [ 'pit' ] );
+	// Run the other way (B to A), it's the same section turned end for end (its points in the
+	// pit's order, so running back along the site's s).
+	const back = siteSection( sectionLine( [ 40, 0 ], [ - 40, 0 ] ), { pits: [ pit ] } );
+	const surface = d => d.lines.find( l => l.kind === 'surface' ).points;
+	for ( let s = 31; s < 49; s += 0.7 ) near( yAt( surface( back ).map( ( [ x, y ] ) => [ 80 - x, y ] ), s ), yAt( surface( drawing ), s ), 1e-9 );
+
+} );
+
+test( 'the ground before and after: a stockpile\'s fill between them, in one piece', () => {
+
+	// A cone 3 m high, 8 m round, at (10, 0).
+	const cone = ( e, n ) => Math.max( 0, 3 - Math.hypot( e - 10, n ) * 3 / 8 );
+	const line = sectionLine( [ 0, 0 ], [ 30, 0 ] );
+	const drawing = siteSection( line, { groundBefore: () => 1, groundAfter: ( e, n ) => 1 + cone( e, n ), piles: [ { name: 'Topsoil', heightAt: cone } ] } );
+	const before = drawing.lines.find( l => l.kind === 'before' );
+	const after = drawing.lines.find( l => l.kind === 'after' );
+	assert.ok( before.dashed );
+	near( yAt( after.points, 10 ) - yAt( before.points, 10 ), 3, 1e-9 );
+	assert.equal( drawing.fills.filter( f => f.kind === 'fill' ).length, 1 );
+	assert.equal( drawing.fills.filter( f => f.kind === 'dug' ).length, 0 );
+	assert.deepEqual( drawing.parts.map( p => [ p.kind, p.name ] ), [ [ 'pile', 'Topsoil' ] ] );
+
+} );
+
+test( 'a trench: the pipe a circle at its invert, square; an ellipse twice as wide at 30°; stretched 5:1 nearly along it', () => {
+
+	// A 300 mm (12 in) PVC trench running north from (12, -20) to (12, 20).
+	const t = trench( [ [ 12, - 20 ], [ 12, 20 ] ], { material: 'pvc', size: 12 }, 0 );
+	const od = T.outsideWidth( t.params );
+	const square = siteSection( sectionLine( [ 0, 0 ], [ 30, 0 ] ), { trenches: [ t ] } );
+	const pipe = square.fills.find( f => f.kind === 'pipe' );
+	near( pipe.circle.s, 12, 1e-9 );
+	const invert = T.invertAt( t.geom.levels, 20 );
+	near( pipe.circle.y, invert + od / 2, 1e-9 );
+	near( pipe.circle.rx * 2, od, 1e-9 );
+	near( pipe.circle.ry * 2, od, 1e-9 );
+	const label = square.labels.find( l => l.kind === 'pipe' );
+	assert.equal( label.text, `12 in PVC SDR 35, IE ${ invert.toFixed( 2 ) }` );
+	assert.deepEqual( square.parts.map( p => p.kind ), [ 'trench' ] );
+	// At 30° to the path (60° off east): twice as wide, as high.
+	const dir = [ Math.cos( 60 * Math.PI / 180 ), Math.sin( 60 * Math.PI / 180 ) ];
+	const slant = siteSection( sectionLine( [ 12 - dir[ 0 ] * 10, - dir[ 1 ] * 10 ], [ 12 + dir[ 0 ] * 10, dir[ 1 ] * 10 ] ), { trenches: [ t ] } ).fills.find( f => f.kind === 'pipe' );
+	near( slant.circle.rx * 2, 2 * od, 1e-9 );
+	near( slant.circle.ry * 2, od, 1e-9 );
+	// 1° off the path: drawn stretched 5:1, and said so.
+	const r = 1 * Math.PI / 180;
+	const along = siteSection( sectionLine( [ 12 - Math.sin( r ) * 15, - Math.cos( r ) * 15 ], [ 12 + Math.sin( r ) * 15, Math.cos( r ) * 15 ] ), { trenches: [ t ] } );
+	near( along.fills.find( f => f.kind === 'pipe' ).circle.rx * 2, 5 * od, 1e-9 );
+	assert.ok( along.labels.some( l => /nearly along the trench/.test( l.text ) ) );
+
+} );
+
+test( 'a manhole: a box from rim to base where the line crosses it', () => {
+
+	const manhole = { name: 'MH1', centre: [ 20, 0 ], heading: 0, round: true, outside: [ 1.47, 1.47 ], wall: 0.127, base: 0.2, rim: 0.5, invert: - 1.9, bottom: - 2.1 };
+	const drawing = siteSection( sectionLine( [ 0, 0 ], [ 40, 0 ] ), { manholes: [ manhole ] } );
+	const box = drawing.fills.find( f => f.kind === 'concrete' && f.of === 'MH1' );
+	const ss = box.points.map( p => p[ 0 ] );
+	const ys = box.points.map( p => p[ 1 ] );
+	near( Math.min( ...ss ), 20 - 0.735, 1e-9 );
+	near( Math.max( ...ss ), 20 + 0.735, 1e-9 );
+	near( Math.min( ...ys ), - 2.1, 1e-9 );
+	near( Math.max( ...ys ), 0.5, 1e-9 );
+	assert.ok( drawing.labels.some( l => l.text === 'MH1 · rim 0.50' ) );
+
+} );
+
+test( 'an item: a 20 ft container crossed square, 2.44 wide and 2.59 high on the ground, named', () => {
+
+	// Lying east-west, 6.06 long and 2.44 wide, at (15, 0), on ground at 1.
+	const corners = [ [ 15 - 3.03, - 1.22 ], [ 15 + 3.03, - 1.22 ], [ 15 + 3.03, 1.22 ], [ 15 - 3.03, 1.22 ] ];
+	const drawing = siteSection( sectionLine( [ 15, - 10 ], [ 15, 10 ] ), { groundBefore: () => 1, items: [ { name: 'Shipping container (20 ft)', corners, base: 1, height: 2.59 } ] } );
+	const box = drawing.fills.find( f => f.kind === 'item' );
+	const ss = box.points.map( p => p[ 0 ] );
+	const ys = box.points.map( p => p[ 1 ] );
+	near( Math.max( ...ss ) - Math.min( ...ss ), 2.44, 1e-9 );
+	near( Math.min( ...ys ), 1, 1e-9 );
+	near( Math.max( ...ys ) - Math.min( ...ys ), 2.59, 1e-9 );
+	assert.ok( drawing.labels.some( l => l.text === 'Shipping container (20 ft)' ) );
+	assert.deepEqual( drawing.parts.map( p => [ p.kind, p.name ] ), [ [ 'item', 'Shipping container (20 ft)' ] ] );
+	near( drawing.parts[ 0 ].s0, 10 - 1.22, 1e-9 );
+	near( drawing.parts[ 0 ].s1, 10 + 1.22, 1e-9 );
+
+} );
+
+test( 'datums: a level every metre from the bottom to the top, chainage ticks every 5 m on 40 m', () => {
+
+	const t = trench( [ [ 20, - 10 ], [ 20, 10 ] ], { depthStart: 2, depthEnd: 2 }, 0 );
+	const drawing = siteSection( sectionLine( [ 0, 0 ], [ 40, 0 ] ), { trenches: [ t ] }, { below: 2 } );
+	const floor = T.floorAt( t.geom.levels, t.params, 10 );
+	assert.ok( drawing.bottom <= floor - 2 + 1e-9 );
+	const { levels, chainages } = drawing.datums;
+	assert.equal( levels[ 0 ], Math.ceil( drawing.bottom ) );
+	for ( let i = 1; i < levels.length; i ++ ) near( levels[ i ] - levels[ i - 1 ], 1, 1e-9 );
+	assert.ok( levels.at( - 1 ) <= drawing.top );
+	assert.deepEqual( chainages, [ 0, 5, 10, 15, 20, 25, 30, 35, 40 ] );
+	assert.equal( chainageText( 12.5 ), '0+012.5' );
+	assert.equal( chainageText( 1040 ), '1+040' );
+	assert.equal( levelText( - 2.345 ), 'EL -2.35' );
+
+} );
+
+test( 'nothing crossed: the ground lines, and no parts', () => {
+
+	const drawing = siteSection( sectionLine( [ 0, 0 ], [ 30, 0 ] ), { groundBefore: () => 2 } );
+	assert.deepEqual( drawing.parts, [] );
+	assert.deepEqual( drawing.lines.map( l => l.kind ), [ 'before', 'after' ] );
+	assert.deepEqual( drawing.fills.map( f => f.kind ), [ 'soil' ] );
 
 } );

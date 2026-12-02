@@ -143,6 +143,21 @@ export function sectionRange( design, along ) {
 
 }
 
+// What a pit covers on plan, in its own frame: the box round its top of the cut ({ u0, u1, v0, v1 }),
+// and the box its sections reach (past the top by the ground, the tiebacks and the adjacent band, as
+// sectionRange), for a section along any line through the site (site-section.js).
+export function pitExtent( design ) {
+
+	const { geom } = design;
+	const [ across, along ] = [ cutSides( geom, false ), cutSides( geom, true ) ];
+	const [ u, v ] = [ sectionRange( design, false ), sectionRange( design, true ) ];
+	return {
+		top: { u0: - across.left.top, u1: across.right.top, v0: - along.left.top, v1: along.right.top },
+		reach: { u0: u.from, u1: u.to, v0: v.from, v1: v.to },
+	};
+
+}
+
 // --- the design surface along the cut --------------------------------------------------------------
 
 // A side's profile, sharp, at e (its distance inside the top edge): the depth it allows, Infinity
