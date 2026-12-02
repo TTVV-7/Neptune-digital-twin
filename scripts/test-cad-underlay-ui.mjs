@@ -608,6 +608,99 @@ test( 'a drawing in feet, at a level; and the middle of the view by default', as
 
 } );
 
+test( 'with the datum set, its level is an EL: typed so in the import card, shown and typed so in the P panel', async () => {
+
+	await page.evaluate( () => {
+
+		const { sidebar, cadUnderlays, models, datum } = window.twin;
+		sidebar.deselect();
+		for ( const entry of cadUnderlays.underlays() ) models.remove( entry );
+		datum.set( 100 );
+
+	} );
+	await importFixture( join( FIXTURES, 'r2000-lot-ft.dxf' ), { where: null } );
+	await page.selectOption( '.cad-import-card .lies', 'level' );
+	assert.match( await page.textContent( '.cad-import-card .level-field' ), /^Level EL \(m\)/ );
+	assert.equal( await page.inputValue( '.cad-import-card .level' ), '100' );
+	await page.fill( '.cad-import-card .level', '102.5' );
+	await page.click( '.cad-import-card .go' );
+	await page.waitForFunction( () => window.twin.cadUnderlays.underlays().length === 1 );
+	await settle( 300 );
+	assert.equal( ( await underlay() ).state.up, 2.5 );
+	// Its P panel: level EL (m) 102.5; typed there as an EL too.
+	const name = await page.evaluate( () => {
+
+		const { sidebar, cadUnderlays } = window.twin;
+		const entry = cadUnderlays.underlays()[ 0 ];
+		sidebar.select( entry );
+		return entry.state.name;
+
+	} );
+	await settle( 200 );
+	const row = () => page.evaluate( title => {
+
+		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root > .lil-children > .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === title );
+		const c = [ ...folder.querySelectorAll( '.lil-controller' ) ].find( c => /^(up|level EL) \(m\)$/.test( c.querySelector( '.lil-name' )?.textContent ) );
+		return { name: c.querySelector( '.lil-name' ).textContent, value: c.querySelector( 'input' ).value };
+
+	}, name );
+	assert.deepEqual( await row(), { name: 'level EL (m)', value: '102.5' } );
+	await page.evaluate( title => {
+
+		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root > .lil-children > .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === title );
+		const input = [ ...folder.querySelectorAll( '.lil-controller' ) ].find( c => c.querySelector( '.lil-name' )?.textContent === 'level EL (m)' ).querySelector( 'input' );
+		input.focus();
+		input.value = '101.25';
+		input.dispatchEvent( new Event( 'input' ) );
+		input.dispatchEvent( new Event( 'change' ) );
+		input.blur();
+
+	}, name );
+	await settle( 200 );
+	assert.ok( Math.abs( ( await underlay() ).state.up - 1.25 ) < 1e-9 );
+	// The datum cleared: back to up (m) above the site point.
+	await page.evaluate( () => window.twin.datum.set( null ) );
+	await settle( 200 );
+	assert.deepEqual( await row(), { name: 'up (m)', value: '1.25' } );
+
+} );
+
+test( 'its size kept to the room the project has left; one too big even at its coarsest is refused', async () => {
+
+	// The room: 1 MB less the project (without the one it would replace), less 32 kB, 750 kB at most.
+	const room = await page.evaluate( () => {
+
+		const { cadUnderlays, layout, models } = window.twin;
+		const entry = cadUnderlays.underlays()[ 0 ];
+		return { all: cadUnderlays.roomFor(), without: cadUnderlays.roomFor( entry ), size: JSON.stringify( layout.getData() ).length, own: JSON.stringify( models.toConfig( entry ) ).length };
+
+	} );
+	assert.equal( room.all, Math.max( 0, Math.min( 750000, 1048576 - room.size - 32000 ) ) );
+	assert.equal( room.without, Math.max( 0, Math.min( 750000, 1048576 - ( room.size - room.own - 1 ) - 32000 ) ) );
+	// 90,000 short lines scattered over 100 m: nothing to simplify, more than the project has room for.
+	const before = await page.evaluate( () => window.twin.cadUnderlays.underlays().length );
+	await page.evaluate( () => {
+
+		const parts = [ '0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n' ];
+		for ( let i = 0; i < 90000; i ++ ) parts.push( `0\nLINE\n8\nL${ i % 5 }\n10\n${ ( i * 37 ) % 100 }.${ i % 997 }\n20\n${ ( i * 91 ) % 100 }.${ i % 991 }\n11\n${ ( i * 53 ) % 100 }.${ i % 983 }\n21\n${ ( i * 17 ) % 100 }.${ i % 977 }\n` );
+		parts.push( '0\nENDSEC\n0\nEOF\n' );
+		window.twin.cadUnderlays.openText( parts.join( '' ), 'huge.dxf' );
+
+	} );
+	const pending = await page.evaluate( () => window.twin.cadUnderlays.pending );
+	assert.equal( pending.fits, false, `${ pending.bytes } bytes in ${ pending.room }` );
+	assert.equal( await page.isDisabled( '.cad-import-card .go' ), true );
+	assert.match( await page.textContent( '.cad-import-card .size' ), /Too big for this project: even with its hatch and text left out and its lines simplified to 1000 mm it's \d+ kB, and the project has room for \d+ kB more\. Untick layers/ );
+	assert.equal( await page.evaluate( () => window.twin.cadUnderlays.finish() ), null );
+	assert.match( await page.textContent( '#banner' ), /huge\.dxf: Too big for this project/ );
+	assert.equal( await page.evaluate( () => window.twin.cadUnderlays.underlays().length ), before );
+	// Two of its five layers do fit.
+	for ( const layer of [ 'L0', 'L1', 'L2' ] ) await page.uncheck( `.cad-import-card input[data-layer="${ layer }"]` );
+	assert.equal( await page.isDisabled( '.cad-import-card .go' ), false );
+	await page.evaluate( () => window.twin.cadUnderlays.close() );
+
+} );
+
 test( 'a DWG, or a binary DXF, is refused saying what to do', async () => {
 
 	await page.setInputFiles( '#library input[type=file]', { name: 'site.dwg', mimeType: 'application/octet-stream', buffer: Buffer.from( 'AC1032\0\0\0\0' ) } );

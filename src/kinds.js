@@ -24,6 +24,8 @@
 //                              // mode after all, but without its parts marked userData.buildOnly
 //                              // (a flatten area's gravel stays, its red box goes)
 //     altersMap: true,         // changes how Google's mesh is drawn (shown in the attribution)
+//     level: { name(), step(), toShown( up ), fromShown( value ) },  // its height in the P panel
+//                              // shown and typed otherwise (an underlay's as an EL with a datum)
 //     fields: [ { key: 'width', label: 'width (m)', min: 1, step: 0.5, size: true } ],  // P panel
 //                              // numbers; also { key, label, options: { Gravel: 'gravel', ... } } for
 //                              // a dropdown, { key, label, type: 'text' } and { key, label, type: 'color' }.

@@ -1,4 +1,4 @@
-import { normaliseDatum, saveDatum } from './datum.js';
+import { DATUM_RANGE, normaliseDatum, saveDatum } from './datum.js';
 
 // The project's datum in the editor (datum.js): the site point's geodetic EL, typed in the Show
 // panel's header beside the drawing settings ("EL of 0.00"), saved with the layout as the `datum`
@@ -47,6 +47,16 @@ export function setUpDatum( { layout, getSidebar = () => null, toast = null } ) 
 		if ( typed !== '' && ! Number.isFinite( Number( typed ) ) ) {
 
 			toast?.( 'The datum is a number: the site point\'s EL, in metres' );
+			show();
+			return;
+
+		}
+
+		// Past the range: refused, the datum kept as it was (not cleared).
+		if ( typed !== '' && Math.abs( Number( typed ) ) > DATUM_RANGE ) {
+
+			toast?.( `The datum is between -${ DATUM_RANGE } and ${ DATUM_RANGE } m: ${ typed } isn't a site point's EL${ el === null ? '' : ` (still EL ${ el.toFixed( 3 ) })` }` );
+			input.blur();
 			show();
 			return;
 

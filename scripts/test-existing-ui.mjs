@@ -291,6 +291,12 @@ test( 'the datum, typed in the Show panel: levels as EL in the P panel, and take
 	await input.fill( String( DATUM ) );
 	await input.press( 'Enter' );
 	assert.equal( await page.evaluate( () => window.twin.datum.el ), DATUM );
+	// Past ±9000 m: refused with a toast, the datum kept (not cleared).
+	await input.fill( '12000' );
+	await input.press( 'Enter' );
+	assert.equal( await page.evaluate( () => window.twin.datum.el ), DATUM );
+	assert.equal( await input.inputValue(), DATUM.toFixed( 3 ) );
+	assert.match( await page.locator( '.toast' ).last().textContent(), /The datum is between -9000 and 9000 m: 12000 isn't a site point's EL \(still EL / );
 	await pose( AT[ 0 ], AT[ 1 ] - 16, 14, 0, - 35 );
 	// The Existing structure tool, clicked round an L.
 	await draw( 'Existing structure', L.map( ( [ u, v ] ) => [ AT[ 0 ] + u, AT[ 1 ] + v ] ) );
@@ -352,12 +358,13 @@ test( 'a block in the notch of an existing L: cast against it on two faces, dowe
 
 		const d = window.twin.concrete.designOf( window.placed[ i ] );
 		const content = window.placed[ i ].pivot.children[ 0 ];
-		return { contact: d.plan.contact, oneSided: d.plan.oneSided, dowels: d.rebar.dowels, flags: d.flags.map( f => [ f.id, f.level ] ), plies: d.plan.members.filter( m => m.type === 'ply' ).map( m => m.out ), rebar: content.userData.rebar };
+		return { contact: d.plan.contact, oneSided: d.plan.oneSided, dowels: d.rebar.dowels, flags: d.flags.map( f => [ f.id, f.level ] ), plies: d.plan.members.filter( m => m.type === 'ply' ).map( m => [ m.out, m.y0, m.y1 ] ), rebar: content.userData.rebar };
 
 	}, block );
-	// Formed on its north and east faces only: 2 x 2 m x 1.2 m.
-	assert.ok( near( design.contact, 4.8, 1e-6 ) );
-	assert.deepEqual( design.plies.map( out => out.map( v => Math.round( v ) + 0 ) ).sort(), [ [ 0, 1 ], [ 1, 0 ] ] );
+	// Formed on its north and east faces, and on the south and west only over the L (1 m tall, the
+	// block 1.2 m deep): 2 × 2 × 1.2 + 2 × 2 × 0.2 m.
+	assert.ok( near( design.contact, 5.6, 1e-6 ), `${ design.contact }` );
+	assert.deepEqual( design.plies.map( ( [ out, y0, y1 ] ) => [ ...out.map( v => Math.round( v ) + 0 ), Math.round( y0 * 1000 ) / 1000, Math.round( y1 * 1000 ) / 1000 ] ).sort(), [ [ - 1, 0, 1, 1.2 ], [ 0, - 1, 1, 1.2 ], [ 0, 1, 0, 1.2 ], [ 1, 0, 0, 1.2 ] ] );
 	assert.deepEqual( design.dowels.map( g => [ g.into, g.where, g.size, g.count ] ), [ [ 'E1', 'face 1', '15M', 18 ], [ 'E1', 'face 4', '15M', 18 ] ] );
 	assert.ok( design.flags.some( ( [ id ] ) => id === 'against' ) );
 	assert.ok( design.flags.some( ( [ id ] ) => id === 'epoxy-dowels' ) );
@@ -365,7 +372,7 @@ test( 'a block in the notch of an existing L: cast against it on two faces, dowe
 	let rows = await panelRows( 'B1' );
 	assert.equal( rows[ 'cast against (faces: 1, 3 or all)' ].value, '1, 4' );
 	assert.equal( rows.faces.value, '1 S 2.00 m · 2 E 2.00 m · 3 N 2.00 m · 4 W 2.00 m' );
-	assert.match( rows[ 'form contact' ].value, /^4\.80 m² \(52 ft²\), 4\.80 m² less on faces 1, 4, cast against$/ );
+	assert.match( rows[ 'form contact' ].value, /^5\.60 m² \(60 ft²\), 4\.00 m² less on faces 1, 4, cast against$/ );
 	assert.match( rows.checks.value, /18 15M dowels drilled and epoxied into E1 \(face 1\): 20 mm holes 250 mm deep \(typical adhesive-anchor values: verify against the adhesive maker's ESR \/ CCMC data\)/ );
 	assert.equal( rows[ 'epoxied dowels apart (m, 0 = none)' ].shown, true );
 	// Its bar list: the dowels drilled and epoxied.

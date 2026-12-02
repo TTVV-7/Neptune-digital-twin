@@ -23,9 +23,11 @@
 //   dropped: [ 'hatch', 'text' ] what was left out to keep it small, tolerance: how far (m) lines
 //          were simplified, when more than SIMPLIFY[ 0 ]
 //
-// A project can be saved at up to 1 MB (worker/drive/build.js), so a drawing is kept under
-// MAX_BYTES: hatches' boundaries are left out first, then text, then lines are simplified further
-// (to SIMPLIFY's steps) until it fits.
+// A project can be saved at up to 1 MB (worker/drive/build.js), so a drawing is kept under the room
+// the project has left for it (underlayRoom: 1 MB less the rest of the project, less a margin, and
+// MAX_BYTES at the most): hatches' boundaries are left out first, then text, then lines are
+// simplified further (to SIMPLIFY's steps) until it fits. One that doesn't fit even then is
+// reported so (report.fits false), and not imported.
 
 import { aciColour } from './dxf.js';
 import { groupLayers, layerById } from './cad-layers.js';
@@ -44,8 +46,20 @@ export const UNITS = {
 	yd: { name: 'yards', metres: 0.9144 },
 	mi: { name: 'miles', metres: 1609.344 },
 };
-// How big (bytes, as saved) an underlay is kept under: a project with one still saves (1 MB).
+// The most a project saves at (bytes: worker/drive/build.js's LAYOUT_BYTES).
+export const LAYOUT_BYTES = 1024 * 1024;
+// How big (bytes, as saved) an underlay is kept under at the most, in an empty project.
 export const MAX_BYTES = 750000;
+// Room kept for the rest of the project beside it (bytes): the items placed after it, its layers.
+export const ROOM_MARGIN = 32000;
+
+// The room (bytes) a project of projectBytes (as saved, without the underlay, or the one it
+// replaces) has for an underlay.
+export function underlayRoom( projectBytes ) {
+
+	return Math.max( 0, Math.min( MAX_BYTES, LAYOUT_BYTES - projectBytes - ROOM_MARGIN ) );
+
+}
 // How far (m) lines are simplified: the first always, the rest in turn until it fits.
 export const SIMPLIFY = [ 0.002, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1 ];
 // A unitless drawing this many units across (or more) is taken to be in millimetres.
@@ -185,7 +199,8 @@ function guessUnits( drawing ) {
 // A drawing (dxf.js parseDxf) as an underlay's params, kept under maxBytes as saved. Options: name
 // (its file name), units (a UNITS key: the DXF's own, else a guess). { params, report }: report is
 // { bytes, layers: [ { name, colour, off, lines, circles, texts, points, hatch } ], dropped,
-// tolerance (m), guessedUnits (the guess, or null when the DXF says), warnings }. params.base is
+// tolerance (m), guessedUnits (the guess, or null when the DXF says), warnings, fits (whether it's
+// within maxBytes: underlayRoom's, else MAX_BYTES) }. params.base is
 // the middle of the drawing until it's placed (placeUnderlay).
 export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, maxBytes = MAX_BYTES } = {} ) {
 
@@ -376,9 +391,11 @@ export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, max
 	if ( params.dropped?.includes( 'hatch' ) ) warnings.push( 'Hatch outlines left out to keep the project small enough to save' );
 	if ( params.dropped?.includes( 'text' ) ) warnings.push( 'Text left out to keep the project small enough to save' );
 	if ( params.tolerance ) warnings.push( `Lines simplified to within ${ Math.round( params.tolerance * 1000 ) } mm to keep the project small enough to save` );
-	if ( bytes > maxBytes ) warnings.push( `Still ${ Math.round( bytes / 1000 ) } kB: the project may be too big to save to your account. Turn off or purge layers you don't need in AutoCAD (or export only the part you need) and import that` );
+	const fits = bytes <= maxBytes;
+	if ( ! fits ) warnings.push( `Too big for this project: even with its hatch and text left out and its lines simplified to ${ Math.round( SIMPLIFY.at( - 1 ) * 1000 ) } mm it's ${ Math.round( bytes / 1000 ) } kB, and the project has room for ${ Math.round( maxBytes / 1000 ) } kB more. Untick layers you don't need, purge them in AutoCAD (or export only the part you need), or make room in the project, and import it again` );
 	const report = {
 		bytes,
+		fits,
 		layers: params.layers.map( l => ( { name: l.name, colour: l.colour, off: !! l.off, lines: l.n[ 0 ], circles: l.n[ 1 ], texts: l.n[ 2 ], points: l.n[ 3 ], hatch: l.n[ 4 ] } ) ),
 		dropped: params.dropped ?? [],
 		tolerance: params.tolerance ?? SIMPLIFY[ 0 ],

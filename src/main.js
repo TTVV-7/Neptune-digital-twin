@@ -308,6 +308,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// (onUpdate), rows in the Show panel and what Before takes away (layers.addLayer,
 		// layers.onBeforeAfter) and its own DOM and CSS. They're set up before the saved layout is
 		// restored, so their kinds and extras are known by then.
+		let datumSetting = null;
 		const features = {
 			scene, camera, renderer, canvas: renderer.domElement, tiles, ground, models, layout, sidebar, panel,
 			controls, driver, flattening, layers, library, getGround, getPlayer, feetPosition, snaps,
@@ -321,6 +322,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 			addMapEdit: fn => mapEdits.push( fn ),
 			showBanner: ( message, ms = 8000 ) => showBanner( message, ms ),
 			toast,
+			// The project's datum (the site point's EL, datum.js), or null: set up with the earthworks.
+			getDatum: () => datumSetting?.el ?? null,
 		};
 		const started = await Promise.all( FEATURES.map( async setUp => {
 
@@ -337,6 +340,13 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 			}
 
 		} ) );
+		datumSetting = started[ FEATURES.indexOf( setUpEarthworks ) ]?.datum ?? null;
+		// A new datum: the panels that show levels as EL (an underlay's) shown again.
+		datumSetting?.onChange( () => {
+
+			for ( const entry of models.entries ) panel.refresh?.( entry );
+
+		} );
 		// The Measure tool (M), after the markups it keeps measurements as.
 		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
 		if ( markups ) setUpMeasureTool( { ...features, markups } );

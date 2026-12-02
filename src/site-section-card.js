@@ -64,6 +64,8 @@ const LINE_STYLE = {
 	line: { width: 0.25 }, before: { width: 0.18 }, after: { width: 0.4 }, surface: { width: 0.4 }, ground: { width: 0.15 }, level: { width: 0.15 }, free: { width: 0.2 },
 	groundwater: { colour: '#0066cc' }, nodig: { colour: '#cc3300', dash: [ 1, 0.5 ] }, wedge: { colour: '#cc3300', dash: [ 0.6, 0.8 ] },
 };
+// What's cut that a level beside something else isn't put over.
+const SOLIDS = [ 'concrete', 'existing', 'demo', 'item' ];
 // Fills drawn without an outline.
 const UNOUTLINED = [ 'soil', 'dug', 'piled', 'cut', 'todo' ];
 
@@ -124,12 +126,13 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 	// The level datums: a faint line across at each, its level in the margin.
 	const right = x( to );
 	parts.push( '<g class="ss-datums">' );
+	// With a datum, each level's geodetic EL; all to as many decimals as the finest needs (1 to 3).
+	const shownOf = level => drawing.datum === null || drawing.datum === undefined ? level : Math.round( ( level + drawing.datum ) * 1000 ) / 1000;
+	const decimals = [ 1, 2, 3 ].find( d => drawing.datums.levels.every( level => Math.abs( Number( shownOf( level ).toFixed( d ) ) - shownOf( level ) ) < 1e-6 ) ) ?? 3;
 	for ( const level of drawing.datums.levels ) {
 
 		const yy = y( level );
-		// With a datum, the level's geodetic EL.
-		const shown = drawing.datum === null || drawing.datum === undefined ? level : Math.round( ( level + drawing.datum ) * 1000 ) / 1000;
-		const words = shown.toFixed( Number.isInteger( shown ) ? 1 : 2 );
+		const words = shownOf( level ).toFixed( decimals );
 		taken.push( textBox( MARGIN.left - 1.5, yy, words, 2, 'end' ) );
 		drawn( `<path class="ss-grid${ level === 0 ? ' ss-zero' : '' }" d="M${ f( MARGIN.left ) } ${ f( yy ) }H${ f( right ) }"/>` );
 		drawn( `<text class="ss-level" x="${ f( MARGIN.left - 1.5 ) }" y="${ f( yy ) }" text-anchor="end" dominant-baseline="middle" data-level="${ level }">${ words }</text>` );
@@ -182,21 +185,46 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 
 	}
 
+	// What's cut (concrete, existing work, items): a level beside one isn't put over another.
+	const solidBoxes = drawing.fills.filter( fill => fill.of && SOLIDS.includes( fill.kind ) ).map( fill => {
+
+		const points = fill.points.map( p => map( ...p ) );
+		return { of: fill.of, x0: Math.min( ...points.map( p => p[ 0 ] ) ), x1: Math.max( ...points.map( p => p[ 0 ] ) ), y0: Math.min( ...points.map( p => p[ 1 ] ) ), y1: Math.max( ...points.map( p => p[ 1 ] ) ) };
+
+	} );
 	for ( const l of drawing.labels.filter( kept ) ) {
 
 		let [ lx, ly ] = map( l.s, l.y );
+		let align = l.align;
 		const size = [ 'level', 'anchor', 'water' ].includes( l.kind ) ? 2.2 : TEXT;
-		if ( tidy ) {
+		// A level beside what it's of (a bottom, an invert): on its right, else its left, else under it,
+		// wherever it's clear of the others cut.
+		if ( l.span ) {
 
-			const dy = [ 0, - 1, 1, - 2, 2 ].map( k => k * ( size + 0.4 ) ).find( d => ! clashes( textBox( lx, ly + d, l.text, size, l.align ) ) );
-			if ( dy === undefined && ( l.kind === 'note' || l.kind === 'anchor' ) ) continue;
-			ly += dy ?? 0;
-			taken.push( textBox( lx, ly, l.text, size, l.align ) );
+			const [ a, b ] = l.span.map( x );
+			const gap = lx - b;
+			const over = ( tx, ty, anchor ) => {
+
+				const box = textBox( tx, ty, l.text, size, anchor );
+				return solidBoxes.some( t => t.of !== l.of && box.x0 < t.x1 && box.x1 > t.x0 && box.y0 < t.y1 && box.y1 > t.y0 );
+
+			};
+			const spot = [ [ lx, ly, 'start' ], [ a - gap, ly, 'end' ], [ ( a + b ) / 2, ly + size + 0.6, 'middle' ] ].find( ( [ tx, ty, anchor ] ) => ! over( tx, ty, anchor ) );
+			if ( spot ) [ lx, ly, align ] = spot;
 
 		}
 
-		drawn( `<text class="xs-label xs-${ l.kind }" data-id="${ escape( l.id ) }"${ l.value === undefined ? '' : ` data-value="${ l.value }"` } x="${ f( lx ) }" y="${ f( ly ) }" text-anchor="${ l.align }" dominant-baseline="middle">${ escape( l.text ) }</text>` );
-		vtext( lx, ly, l.text, size, l.align, { middle: true } );
+		if ( tidy ) {
+
+			const dy = [ 0, - 1, 1, - 2, 2 ].map( k => k * ( size + 0.4 ) ).find( d => ! clashes( textBox( lx, ly + d, l.text, size, align ) ) );
+			if ( dy === undefined && ( l.kind === 'note' || l.kind === 'anchor' ) ) continue;
+			ly += dy ?? 0;
+			taken.push( textBox( lx, ly, l.text, size, align ) );
+
+		}
+
+		drawn( `<text class="xs-label xs-${ l.kind }" data-id="${ escape( l.id ) }"${ l.value === undefined ? '' : ` data-value="${ l.value }"` } x="${ f( lx ) }" y="${ f( ly ) }" text-anchor="${ align }" dominant-baseline="middle">${ escape( l.text ) }</text>` );
+		vtext( lx, ly, l.text, size, align, { middle: true } );
 
 	}
 

@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { parseDxf } from '../src/dxf.js';
-import { KIND, UNITS, decodeLayer, decodeNumbers, drawingOf, encodeNumbers, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, simplifyLine, siteOf, underlayExtentsOnSite, underlayShapes, underlaySummary, withLayerIds } from '../src/cad-underlay-design.js';
+import { KIND, LAYOUT_BYTES, MAX_BYTES, ROOM_MARGIN, UNITS, decodeLayer, decodeNumbers, drawingOf, encodeNumbers, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, simplifyLine, siteOf, underlayExtentsOnSite, underlayShapes, underlayRoom, underlaySummary, withLayerIds } from '../src/cad-underlay-design.js';
 import { addGroupLayers, addLayer, emptyLayers, groupLayers, normaliseLayers, removeGroup, saveLayers, updateLayer } from '../src/cad-layers.js';
 
 const FIXTURES = join( import.meta.dirname, 'fixtures' );
@@ -174,6 +174,23 @@ test( 'kept under the size a project can be saved at: hatches, then text, then d
 	// The default budget keeps a project under the 1 MB a project can be saved at.
 	const fits = makeUnderlay( big, { name: 'big.dxf' } );
 	assert.ok( fits.report.bytes < 900000, `${ fits.report.bytes } bytes` );
+	assert.equal( fits.report.fits, true );
+
+	// The room a project has for one: 1 MB less the project without it, less a margin; MAX_BYTES at
+	// the most, none when it's full.
+	assert.equal( LAYOUT_BYTES, 1024 * 1024 );
+	assert.equal( underlayRoom( 2000 ), MAX_BYTES );
+	assert.equal( underlayRoom( 600000 ), LAYOUT_BYTES - 600000 - ROOM_MARGIN );
+	assert.equal( underlayRoom( 2e6 ), 0 );
+	// A project with 600 kB in it already: the drawing simplified further to fit what's left.
+	const room = underlayRoom( 600000 );
+	const crowded = makeUnderlay( big, { name: 'big.dxf', maxBytes: room } );
+	assert.ok( crowded.report.bytes <= room && crowded.report.fits );
+	assert.ok( crowded.report.tolerance >= fits.report.tolerance );
+	// Even the coarsest try doesn't fit: said plainly, and not to be imported.
+	const full = makeUnderlay( big, { name: 'big.dxf', maxBytes: 5000 } );
+	assert.equal( full.report.fits, false );
+	assert.ok( full.report.warnings.some( w => /^Too big for this project: even with its hatch and text left out and its lines simplified to 1000 mm it's \d+ kB, and the project has room for 5 kB more\. Untick layers/.test( w ) ), full.report.warnings.join( ' | ' ) );
 
 } );
 

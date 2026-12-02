@@ -38,7 +38,7 @@ const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
 const WEBHOOK_SECRET = 'whsec_test_mcp';
 const BUILD_LINK_ID = 'plink_build0000000000000001';
 // Enough for every tool's calls in the tests before the one that runs into it.
-const HOURLY = 270;
+const HOURLY = 275;
 // Build Pro's map views a month here: view_site's pictures count against them.
 const PRO_MONTHLY = 6;
 const SCREENSHOTS = process.env.TEST_SCREENSHOTS;
@@ -1063,6 +1063,10 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 	const datum = await tool( 'set_datum', { project_id: pours, el: 2.618 } );
 	assert.equal( datum.error, false, datum.text );
 	assert.match( datum.text, /Datum set: site point = EL 2\.618/ );
+	// Past the range: refused, the datum kept (not cleared).
+	const far = await tool( 'set_datum', { project_id: pours, el: 12000 } );
+	assert.equal( far.error, true );
+	assert.match( far.text, /el \(the site point's EL, m\) must be a number from -9000 to 9000/ );
 	let listed = await items();
 	assert.deepEqual( listed.datum, { site_point_el: 2.618 } );
 	const e1 = listed.items.findIndex( i => i.label === 'E1' );

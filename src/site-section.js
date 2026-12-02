@@ -402,7 +402,7 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 		if ( inner ) solids.push( { kind: 'void', points: rectPoints( inner[ 0 ], inner[ 1 ], m.bottom + ( m.base ?? 0 ), m.rim ), of } );
 		const middle = ( s0 + s1 ) / 2;
 		label( `rim-${ of }`, middle, m.rim + 0.7 * unit, `${ of } · rim ${ levelWords( m.rim, datum ) }`, 'middle', 'side', m.rim, of );
-		if ( Number.isFinite( m.invert ) ) label( `invert-${ of }`, s1 + 0.4 * unit, m.invert, `inv ${ levelWords( m.invert, datum ) }`, 'start', 'level', m.invert, of );
+		if ( Number.isFinite( m.invert ) && label( `invert-${ of }`, s1 + 0.4 * unit, m.invert, `inv ${ levelWords( m.invert, datum ) }`, 'start', 'level', m.invert, of ) ) labels.at( - 1 ).span = [ s0, s1 ];
 		parts.push( { kind: 'manhole', name: of, s0, s1 } );
 		reach( m.bottom );
 		reach( m.rim );
@@ -445,7 +445,9 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 		const [ s0, s1 ] = [ spans[ 0 ][ 0 ], spans[ spans.length - 1 ][ 1 ] ];
 		const said = c.status === 'demo' ? ' (demo)' : c.status === 'existing' ? ' (existing)' : '';
 		label( `concrete-${ of }`, ( s0 + s1 ) / 2, c.top + 0.7 * unit, `${ of }${ said } · top ${ levelWords( c.top, datum ) }`, 'middle', 'side', c.top, of );
-		label( `concrete-bottom-${ of }`, s1 + 0.4 * unit, c.bottom, `${ c.status === 'new' || ! c.status ? 'u/s' : 'bot' } ${ levelWords( c.bottom, datum ) }`, 'start', 'level', c.bottom, of );
+		// Its bottom's level beside it on the right; the drawing moves it to the left, or under it,
+		// where that's over something else (span: where it is along the line).
+		if ( label( `concrete-bottom-${ of }`, s1 + 0.4 * unit, c.bottom, `${ c.status === 'new' || ! c.status ? 'u/s' : 'bot' } ${ levelWords( c.bottom, datum ) }`, 'start', 'level', c.bottom, of ) ) labels.at( - 1 ).span = [ s0, s1 ];
 		reach( c.bottom );
 		reach( c.top );
 

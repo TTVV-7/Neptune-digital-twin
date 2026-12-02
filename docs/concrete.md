@@ -480,8 +480,9 @@ slab's edge forms and brackets, the spreaders and ties that cross to them), the 
 less their area (said beside it), and the quantities and the forms' summary counted again from
 what's left. A face lying on existing work only part of its height (the work lower, or not as tall
 as the pour) is cast against only there: the form contact drops by that part (its length × the
-height they share), only the members wholly within it come out (the ties, walers and spreaders at
-its height, a kicker at its foot), and the sheathing, studs, ties and braces above or below it stay.
+height they share), the members wholly within it come out (the ties, walers and spreaders at its
+height, a kicker at its foot), the sheathing, studs and panels running past it are cut back to the
+part left, and the ties and braces above or below it stay.
 A face given by number with nothing known behind it (the earth) is cast against all the way up. A
 wall (or a ply-formed strip) left formed on one side only has no ties: it's a **single-sided form**,
 flagged (warn) that the concrete's full pressure goes back through a single-sided bracing system

@@ -10,8 +10,8 @@
 // (they can't wrap it); the contact area drops by the faces' area and the quantities are counted
 // again from what's left. A face may be covered only part of its height (existing work lower or
 // shorter than the pour: `covered`, each face's spans up from the pour's bottom): the contact drops
-// by the part covered, and only the members wholly within it come out (the form above or below it
-// stays). A face with nothing known behind it (typed by number, or the earth) is covered all the way
+// by the part covered, the members wholly within it come out and those running past it (sheathing,
+// studs, panels) are cut back to the part left (the form above or below it stays). A face with nothing known behind it (typed by number, or the earth) is covered all the way
 // up. A wall (or a ply-formed strip) left formed on one side only has no ties: it's a single-sided
 // form, flagged for a single-sided bracing system and an engineer's design; one cast against on
 // every face has no forms at all. A round column is cast against all round ('all') or not at all.
@@ -243,6 +243,24 @@ export function applyAgainst( plan, kind, params, { what = 'existing work or the
 		const p = planPoint( m );
 		if ( ! p ) return true;
 		return ! onAgainst( faceOf( faces, p, m.out ?? null ), m );
+
+	} ).map( m => {
+
+		// Sheathing, studs, panels on a face covered at its foot (or its head) only: from the top of
+		// what covers it up (or to its bottom), not down through it.
+		if ( m.y0 === undefined || m.y1 === undefined || m.type === 'shore' || m.type === 'jack' || m.type === 'frame' ) return m;
+		const p = planPoint( m );
+		const face = p && faceOf( faces, p, m.out ?? null );
+		if ( ! face || ! spans.has( face ) || full( face ) ) return m;
+		let [ y0, y1 ] = [ m.y0, m.y1 ];
+		for ( const [ a, b ] of spans.get( face ) ) {
+
+			if ( a <= y0 + TOL && b > y0 && b < y1 - TOL ) y0 = b;
+			else if ( b >= y1 - TOL && a < y1 && a > y0 + TOL ) y1 = a;
+
+		}
+
+		return y0 === m.y0 && y1 === m.y1 ? m : { ...m, y0, y1 };
 
 	} );
 	// Every face against all the way up: none at all (a round column's faces are its outline's chords).

@@ -54,7 +54,9 @@ AutoCAD's own closed format: a .dwg chosen or dropped is refused with what to do
 - **Turn** (degrees clockwise, as headings are everywhere in the editor; 0 keeps the drawing's +y
   north).
 - **Lies:** **draped on the ground** (it follows the ground, as read under it) or **flat at a
-  level** (m above the site point, as the editor's "up").
+  level** (m above the site point, as the editor's "up"; with the project's datum set, typed as an
+  EL, and its P panel shows and takes it as **level EL (m)**, as the concrete's levels are).
+- **Size:** how big it'll be in the project, and the room the project has left for it.
 - **Layers:** every DXF layer with something on it, with its colour and what's on it (lines, text,
   points, hatch), and whether it's off or frozen in the DXF (those come in switched off). Untick a
   layer to leave it out (All / None); the size it'll take in the project is under the list.
@@ -133,10 +135,12 @@ drawing's.
 A project saves up to 1 MB (to your account; this browser keeps it too), so a drawing is stored
 compactly in the project: its lines simplified (points within 2 mm of the line through their
 neighbours go), to the millimetre, as steps from point to point packed into short strings, and
-kept to about **750 kB**. A bigger drawing loses, in turn: its hatches' outlines, then its text, then
-detail (simplified to 1 cm, 2.5 cm, 5 cm, 10 cm ... 1 m) until it fits; the card and its P panel say
-what went. If it's still too big, the card says to turn layers off in AutoCAD (or untick them in
-the card) and import again.
+kept to the room the project has left: 1 MB less the project as it is (without the drawing it
+replaces), less 32 kB for what's placed after it, and **750 kB** at the most. A bigger drawing loses,
+in turn: its hatches' outlines, then its text, then detail (simplified to 1 cm, 2.5 cm, 5 cm, 10 cm
+... 1 m) until it fits; the card and its P panel say what went. One too big even then is refused:
+the card says how big it is and how much room there is, and Import stays off until enough layers
+are unticked (or turned off in AutoCAD, or the project made smaller).
 
 Read and drawn:
 

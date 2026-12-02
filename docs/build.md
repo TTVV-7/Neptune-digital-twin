@@ -815,8 +815,8 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
   | Manholes | the structure from base to rim, its inside hollow, rim and invert | `manhole-design.js` |
   | Items | their box from base to top where the line crosses it, named | the item's footprint |
   | Stockpiles | in the ground after, named in what it cuts | `terrain.pileAt` |
-  | Concrete | each pour and existing structure where the line crosses its outline (any shape: an L's notch is out), from its bottom to its top: new concrete stippled, existing hatched grey, demo hatched red; "E1 (existing) · top EL 101.018" over it, its bottom ("u/s" new, "bot" existing) beside it | `concrete.js` `designOf`, `existing.js` |
-  | Datums | a level every metre (0.5 m at 1:50, wider where they'd crowd) in the left margin with a faint line across, EL 0.00 (the site point) dash-dot, chainage ticks along the bottom (the first of 1, 2, 5, 10, 20... m giving at most ten). With the project's datum set ([concrete.md](concrete.md#the-datum)) the levels fall on round geodetic ELs and every level written (the margin, rims, inverts, the concrete's tops) is an EL; the note under it says the site point's EL | |
+  | Concrete | each pour and existing structure where the line crosses its outline (any shape: an L's notch is out), from its bottom to its top: new concrete stippled, existing hatched grey, demo hatched red; "E1 (existing) · top EL 101.018" over it, its bottom ("u/s" new, "bot" existing) beside it, on its right, or its left or under it where that would land on something else cut | `concrete.js` `designOf`, `existing.js` |
+  | Datums | a level every metre (0.5 m at 1:50, wider where they'd crowd) in the left margin with a faint line across (all to the same decimals: 101.0, 101.5), EL 0.00 (the site point) dash-dot, chainage ticks along the bottom (the first of 1, 2, 5, 10, 20... m giving at most ten). With the project's datum set ([concrete.md](concrete.md#the-datum)) the levels fall on round geodetic ELs and every level written (the margin, rims, inverts, the concrete's tops) is an EL; the note under it says the site point's EL | |
 
   Under it: **SECTION A-A** and its scales, and a list of what it cuts in order along it, with
   their chainages. **Export SVG** saves the drawing black on white, to scale in millimetres
@@ -929,8 +929,9 @@ An AutoCAD drawing laid over the site as an underlay, to plan over and trace (al
   crossings, nearest and perpendicular, named "Endpoint: plan · C-PIT", so pits, trenches and
   dimensions are traced straight over it.
 - **Print sheets:** its lines and words as vectors in its layers' colours (white black).
-- **Size:** kept to about 750 kB of the project's 1 MB: simplified to 2 mm, to the millimetre,
-  packed; bigger drawings lose hatch outlines, then text, then detail, and say so.
+- **Size:** kept to the room left in the project's 1 MB (750 kB at most): simplified to 2 mm, to the
+  millimetre, packed; bigger drawings lose hatch outlines, then text, then detail, and say so; one
+  that doesn't fit even then is refused, saying so.
 - **Claude (MCP):** no import (files don't pass through MCP); `get_project` describes it (`underlay`:
   file, units, base point, rotation, elevation, extents, layers with counts) and `view_site` draws
   its linework.

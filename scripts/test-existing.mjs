@@ -163,6 +163,26 @@ test( 'a section through new, existing and demo concrete: cut where it crosses, 
 	assert.match( svg, />2\.0<\/text>/ );
 	assert.match( svg, /fill="url\(#ss-existing\)"/ );
 	assert.match( svg, /fill="url\(#ss-demo\)"/ );
+	// E1's bottom level would land on F1 beside it: it's put on E1's left instead; F1's, clear, on
+	// its right; neither over the other's box.
+	const at = ( text, id ) => {
+
+		const m = text.match( new RegExp( `data-id="${ id }"[^>]* x="([\\d.]+)" y="([\\d.]+)" text-anchor="(\\w+)"` ) );
+		return m && { x: Number( m[ 1 ] ), y: Number( m[ 2 ] ), anchor: m[ 3 ] };
+
+	};
+	const e1 = at( svg, 'concrete-bottom-E1' ), f1 = at( svg, 'concrete-bottom-F1' );
+	assert.ok( e1 && f1, svg.match( /concrete-bottom[^<]*/g )?.join( ' | ' ) );
+	assert.equal( e1.anchor, 'end' );
+	assert.equal( f1.anchor, 'start' );
+	assert.ok( f1.x > e1.x );
+	// The margin's levels all to the same decimals: every half metre, 1.5 and 2.0.
+	const halves = C.sectionSvg( S.siteSection( line, { groundBefore: () => 0, concrete }, { levelStep: 0.5 } ), { scale: 100 } ).svg;
+	const margin = [ ...halves.matchAll( /class="ss-level"[^>]*>([^<]+)</g ) ].map( m => m[ 1 ] );
+	assert.ok( margin.length > 3 && margin.every( w => /^-?\d+\.\d$/.test( w ) ), margin.join( ' ' ) );
+	const quarters = C.sectionSvg( S.siteSection( line, { groundBefore: () => 0, concrete, datum: 2.618 }, { levelStep: 0.25 } ), { scale: 100 } ).svg;
+	const marginEl = [ ...quarters.matchAll( /class="ss-level"[^>]*>([^<]+)</g ) ].map( m => m[ 1 ] );
+	assert.ok( marginEl.every( w => /^-?\d+\.\d\d$/.test( w ) ), marginEl.join( ' ' ) );
 	// Without a datum, as before.
 	const plain = S.siteSection( line, { groundBefore: () => 0, concrete } );
 	assert.equal( plain.datum, null );
@@ -289,11 +309,15 @@ test( 'against: existing work covering part of a face\'s height takes off only t
 	const low = A.applyAgainst( before, D.WALL, p, { what: 'E1', covered: { 1: [ [ - 1, 0.5 ] ] } } );
 	assert.ok( near( low.contact, 48.96 - 10 * 0.5, 1e-6 ), `${ low.contact }` );
 	assert.ok( near( low.against.area, 5, 1e-6 ) );
-	// The east face's ply and studs stay (they run on up), ties above it too: not single-sided.
+	// The east face's ply and studs stay over it (cut back to its top), ties above it too: not
+	// single-sided. The west face's as they were.
 	assert.equal( low.oneSided, false );
 	assert.ok( ! low.flags.some( f => f.id === 'one-sided' ) );
-	assert.ok( low.members.some( m => m.type === 'stud' && m.at[ 0 ] > 0 ) );
-	assert.ok( low.members.some( m => m.type === 'ply' && ! m.end && m.a[ 0 ] > 0 ) );
+	const east = low.members.filter( m => ( m.type === 'stud' && m.at[ 0 ] > 0 ) || ( m.type === 'ply' && ! m.end && m.a[ 0 ] > 0 ) );
+	assert.ok( east.some( m => m.type === 'stud' ) && east.some( m => m.type === 'ply' ) );
+	assert.ok( east.every( m => m.y0 === 0.5 && m.y1 === 2.4 ), JSON.stringify( east.map( m => [ m.type, m.y0, m.y1 ] ) ) );
+	assert.ok( low.members.filter( m => m.type === 'stud' && m.at[ 0 ] < 0 ).every( m => m.y0 === 0 ) );
+	assert.ok( near( low.quantities.studs.metres, before.quantities.studs.metres - 0.5 * east.filter( m => m.type === 'stud' ).length, 1e-6 ) );
 	const ties = low.members.filter( m => m.type === 'tie' );
 	assert.ok( ties.length > 0 && ties.every( m => m.y > 0.5 ) );
 	assert.ok( ties.length < before.members.filter( m => m.type === 'tie' ).length );

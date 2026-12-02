@@ -2,9 +2,10 @@ import './cad-underlays.css';
 import { BufferAttribute, BufferGeometry, CanvasTexture, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Ray, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
 import { registerKind } from './kinds.js';
 import { DxfError, parseDxf } from './dxf.js';
-import { KIND, MAX_BYTES, UNITS, decodeLayer, drawingOf, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, siteOf, underlayExtentsOnSite, withLayerIds } from './cad-underlay-design.js';
+import { KIND, MAX_BYTES, UNITS, underlayRoom, decodeLayer, drawingOf, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, siteOf, underlayExtentsOnSite, withLayerIds } from './cad-underlay-design.js';
 import { addGroupLayers, groupLayers, layerById, removeGroup } from './cad-layers.js';
 import { localToEnu } from './geo.js';
+import { fromElevation, toElevation } from './datum.js';
 import { ownToSite } from './polygon-edit.js';
 import { passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel } from './view-ray.js';
@@ -471,7 +472,10 @@ function nearestLine( index, layers, u, v, reach ) {
 
 // The editor's: camera, canvas, models, layout, sidebar, panel, layers (the Show panel), getGround,
 // getPlayer, getPlanView, onUpdate, toast, showBanner.
-export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, panel, layers, snaps = null, getGround, getPlayer, getPlanView, onUpdate, toast, showBanner } ) {
+export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, panel, layers, snaps = null, getGround, getPlayer, getPlanView, onUpdate, toast, showBanner, getDatum = () => null } ) {
+
+	// The project's datum (datum.js: the site point's EL), or null: levels shown and typed as EL.
+	const datumEl = () => getDatum() ?? null;
 
 	view.camera = camera;
 	view.canvas = canvas;
@@ -504,6 +508,13 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		pasted: params => ( { ...params, layers: params.layers.map( ( { id, ...layer } ) => layer ) } ),
 		snapShapes: entry => snapShapes( entry ),
 		paper: ( entry, sheet ) => onPaper( entry, sheet ),
+		// Its level in the P panel: as an EL to the millimetre with the datum set, as the concrete's.
+		level: {
+			name: () => datumEl() === null ? 'up (m)' : 'level EL (m)',
+			step: () => datumEl() === null ? 0.05 : 0.001,
+			toShown: up => up === null || up === undefined ? up : round( toElevation( up, datumEl() ), 3 ),
+			fromShown: value => fromElevation( value, datumEl() ),
+		},
 		fields: [
 			{ key: 'units', label: 'drawing units', options: UNIT_OPTIONS, undoable: true, section: 'Drawing' },
 			{ key: 'scale', label: 'scale (× units)', min: 0.0001, step: 0.001, undoable: true, section: 'Drawing' },
@@ -1074,10 +1085,23 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		if ( ! drawing.lines.length && ! drawing.texts.length && ! drawing.points.length ) throw new DxfError( `${ name } has nothing in it that can be drawn (lines, arcs, polylines, text...). Is everything in it 3D solids, or in paper space? Explode or flatten it in AutoCAD, or export the model space, and import that.` );
 		const replaceEntry = replace ? history.resolve( replace ) : null;
 		const included = new Set( drawing.layers.map( l => l.name ) );
-		const first = makeUnderlay( drawing, { name, units: replaceEntry?.params.units ?? null } );
-		pending = { name, drawing, report: first.report, params: first.params, units: first.params.units, included, replace: replaceEntry };
+		const room = roomFor( replaceEntry );
+		const first = makeUnderlay( drawing, { name, units: replaceEntry?.params.units ?? null, maxBytes: room } );
+		pending = { name, drawing, report: first.report, params: first.params, units: first.params.units, included, replace: replaceEntry, room };
 		renderCard();
 		card.hidden = false;
+
+	}
+
+	// The room (bytes) the project has for an underlay (cad-underlay-design.js underlayRoom): 1 MB
+	// less the project as it is, without the one it replaces, less a margin.
+	function roomFor( replace = null ) {
+
+		const data = layout.getData?.();
+		if ( ! data ) return MAX_BYTES;
+		let bytes = JSON.stringify( data ).length;
+		if ( replace ) bytes -= JSON.stringify( models.toConfig( replace ) ).length + 1;
+		return underlayRoom( bytes );
 
 	}
 
@@ -1121,7 +1145,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 			<div class="grid">
 				<label>Turn (° clockwise) <input class="turn" type="number" step="any" value="0"></label>
 				<label>Lies <select class="lies"><option value="ground">draped on the ground</option><option value="level">flat at a level</option></select></label>
-				<label class="level-field" hidden>Level (m above the site point) <input class="level" type="number" step="any" value="0"></label>
+				<label class="level-field" hidden>${ datumEl() === null ? 'Level (m above the site point)' : 'Level EL (m)' } <input class="level" type="number" step="any" value="${ datumEl() === null ? 0 : round( datumEl(), 3 ) }"></label>
 			</div>` }
 			<div class="layers"><div class="layers-head"><span>Layers (${ p.report.layers.length })</span><button type="button" class="all">All</button><button type="button" class="none">None</button></div>${ layerRows }</div>
 			<p class="size"></p>
@@ -1203,9 +1227,12 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		const share = all ? chosen.reduce( ( n, l ) => n + l.lines + l.circles + l.texts + l.hatch + l.points + 1, 0 ) / Math.max( 1, p.report.layers.reduce( ( n, l ) => n + l.lines + l.circles + l.texts + l.hatch + l.points + 1, 0 ) ) : 0;
 		const kb = Math.round( p.report.bytes * share / 1000 );
 		const notes = [ ...p.drawing.warnings ];
-		if ( p.report.dropped.length ) notes.push( `To keep the project under 1 MB: ${ p.report.warnings.filter( w => /left out|simplified/i.test( w ) ).join( '; ' ).toLowerCase() }. Untick layers you don't need to keep more of the rest.` );
-		element.innerHTML = `${ chosen.length } of ${ all } layers, about ${ kb.toLocaleString( 'en-CA' ) } kB in the project.${ notes.length ? `<br><span class="warn">${ notes.map( html ).join( '<br>' ) }</span>` : '' }`;
-		card.querySelector( '.go' ).disabled = chosen.length === 0;
+		// Too big even at its coarsest (for all its layers): what's ticked may fit.
+		const over = ! p.report.fits && p.report.bytes * share > p.room;
+		if ( over ) notes.push( p.report.warnings.find( w => /^Too big/.test( w ) ) );
+		else if ( p.report.dropped.length ) notes.push( `To keep the project under 1 MB: ${ p.report.warnings.filter( w => /left out|simplified/i.test( w ) ).join( '; ' ).toLowerCase() }. Untick layers you don't need to keep more of the rest.` );
+		element.innerHTML = `${ chosen.length } of ${ all } layers, about ${ kb.toLocaleString( 'en-CA' ) } kB in the project (room for ${ Math.round( p.room / 1000 ).toLocaleString( 'en-CA' ) } kB).${ notes.length ? `<br><span class="warn">${ notes.map( html ).join( '<br>' ) }</span>` : '' }`;
+		card.querySelector( '.go' ).disabled = chosen.length === 0 || over;
 
 	}
 
@@ -1259,7 +1286,15 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 		const p = pending;
 		const read = selector => card.querySelector( selector );
-		const { params, report } = makeUnderlay( chosenDrawing(), { name: p.name, units: p.units } );
+		const { params, report } = makeUnderlay( chosenDrawing(), { name: p.name, units: p.units, maxBytes: p.room } );
+		// Too big for the project even at its coarsest: refused, the card left open to untick layers.
+		if ( ! report.fits ) {
+
+			showBanner( `${ p.name }: ${ report.warnings.find( w => /^Too big/.test( w ) ) }`, 12000 );
+			return null;
+
+		}
+
 		if ( p.replace ) {
 
 			replaceDrawing( p.replace, params, report );
@@ -1271,7 +1306,8 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		const where = card.querySelector( 'input[name="cad-where"]:checked' )?.value ?? 'centre';
 		const centre = viewCentre();
 		const placed = placeUnderlay( params, where, { centre, point: [ Number( read( '.px' ).value ), Number( read( '.py' ).value ) ] } );
-		const level = read( '.lies' ).value === 'level' ? Number( read( '.level' ).value ) || 0 : null;
+		// Typed as an EL with the datum set; kept above the site point.
+		const level = read( '.lies' ).value === 'level' ? fromElevation( Number( read( '.level' ).value ) || 0, datumEl() ) : null;
 		const name = p.name.replace( /\.dxf$/i, '' );
 		const config = { kind: KIND, name, east: placed.east, north: placed.north, up: level, heading: ( ( Number( read( '.turn' ).value ) || 0 ) % 360 + 360 ) % 360, scale: 1, params: placed.params };
 		closeCard();
@@ -1381,7 +1417,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		close: closeCard,
 		get pending() {
 
-			return pending ? { name: pending.name, units: pending.units, layers: pending.report.layers.map( l => l.name ), included: [ ...pending.included ], bytes: pending.report.bytes } : null;
+			return pending ? { name: pending.name, units: pending.units, layers: pending.report.layers.map( l => l.name ), included: [ ...pending.included ], bytes: pending.report.bytes, fits: pending.report.fits, room: pending.room } : null;
 
 		},
 		card,
@@ -1391,6 +1427,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		zoomTo,
 		startPick,
 		maxBytes: MAX_BYTES,
+		roomFor,
 	};
 	if ( window.twin ) window.twin.cadUnderlays = api;
 	return api;
