@@ -164,7 +164,10 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 		} else if ( count > 0 ) {
 
 			// So many, evenly round its edge (inset), or one in the middle.
-			spots = count === 1 ? [ middleOf( shape.outline ) ] : evenly( roundEdge( shape.outline, 0.01, DOWEL.inset ), count );
+			// on.clip (an extrude's, over only part of what's under it): taken from where it's over it.
+			const round = roundEdge( shape.outline, 0.01, DOWEL.inset );
+			const over = on.clip ? round.filter( p => inside( on.rings, p ) ) : round;
+			spots = count === 1 ? [ on.clip ? over[ Math.floor( over.length / 2 ) ] ?? middleOf( shape.outline ) : middleOf( shape.outline ) ] : evenly( over, count );
 
 		} else if ( params.dowelAt > 0 ) {
 
@@ -193,7 +196,7 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 		return hi - lo >= 0.1 && f.face.length >= 0.1;
 
 	} );
-	for ( const [ k, { face, label, rings, y0, y1 } ] of asked.entries() ) {
+	for ( const [ k, { face, label, rings, y0, y1, cast: castFace = false } ] of asked.entries() ) {
 
 		const size = params.dowelSize;
 		const at = params.dowelAt;
@@ -208,7 +211,6 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 		const ys = each || hi - lo <= 2 * at ? [ ( lo + hi ) / 2 ] : spread( lo + inset, hi - inset, at );
 		const holes = alongs.flatMap( t => ys.map( y => [ t, y ] ) );
 		const plan = t => [ face.a[ 0 ] + face.dir[ 0 ] * t, face.a[ 1 ] + face.dir[ 1 ] * t ];
-		const embed = embedOf( size );
 		// Into the new pour: a lap, or as far as it goes less its cover.
 		const across = runInside( shape.outline, plan( face.length / 2 ), face.out.map( x => - x ) );
 		const projection = params.dowelProjection > 0 ? params.dowelProjection : round3( Math.min( lap( size ), Math.max( 0.1, ( Number.isFinite( across ) ? across : 1 ) - 0.075 ) ) );
@@ -216,14 +218,22 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 		const edge = Math.min( ...holes.map( ( [ t, y ] ) => Math.min( edgeDistance( rings, plan( t ), 0.01 ), y - y0, y1 - y ) ) );
 		const spacing = leastApart( holes );
 		const room = Math.min( ...alongs.map( t => runInside( rings, plan( t ), face.out ) ) ) - DOWEL.back;
-		const group = { into: label, where: `face ${ face.n }`, size, count: holes.length, hole: holeOf( size ), embed, projection, length: round3( embed + projection ), edge, spacing, room };
+		// Into new concrete beside it (an extrude's face on a new pour, castFace): cast in, set before
+		// that's poured, as deep as it develops in compression or it goes.
+		const develop = castFace ? compressionDevelopment( size, { code, fc: params.fc } ) : 0;
+		const embed = castFace ? ( params.dowelEmbed > 0 ? params.dowelEmbed : round3( Math.max( 0.1, Math.min( room, develop ) ) ) ) : embedOf( size );
+		const group = castFace
+			? { cast: true, into: label, where: `face ${ face.n }`, size, count: holes.length, embed, projection, length: round3( embed + projection ), spacing, room, develop, lap: lap( size ) }
+			: { into: label, where: `face ${ face.n }`, size, count: holes.length, hole: holeOf( size ), embed, projection, length: round3( embed + projection ), edge, spacing, room };
 		out.groups.push( group );
-		add( group, holes, ( [ t, y ] ) => {
+		const runOf = ( [ t, y ] ) => {
 
 			const p = plan( t );
 			return [ [ p[ 0 ] + face.out[ 0 ] * embed, y, - ( p[ 1 ] + face.out[ 1 ] * embed ) ], [ p[ 0 ] - face.out[ 0 ] * projection, y, - ( p[ 1 ] - face.out[ 1 ] * projection ) ] ];
 
-		} );
+		};
+		if ( castFace ) for ( const h of holes ) out.bars.push( { size, length: group.length, where: `cast into ${ label }`, run: runOf( h ) } );
+		else add( group, holes, runOf );
 
 	}
 
@@ -240,7 +250,10 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 	if ( cast && given && params.dowelFace === 'top' && kind !== SLAB ) {
 
 		const size = params.dowelSize;
-		const spots = count > 0 ? ( count === 1 ? [ middleOf( shape.outline ) ] : evenly( roundEdge( shape.outline, 0.01, DOWEL.inset ), count ) ) : params.dowelAt > 0 ? roundEdge( shape.outline, params.dowelAt, DOWEL.inset ) : [];
+		// cast.rings (an extrude's, over only part of it): where it's over it.
+		const over = list => cast.rings ? list.filter( p => inside( cast.rings, p ) ) : list;
+		const round = over( roundEdge( shape.outline, 0.01, DOWEL.inset ) );
+		const spots = count > 0 ? ( count === 1 ? [ cast.rings ? round[ Math.floor( round.length / 2 ) ] ?? middleOf( shape.outline ) : middleOf( shape.outline ) ] : evenly( round, count ) ) : params.dowelAt > 0 ? over( roundEdge( shape.outline, params.dowelAt, DOWEL.inset ) ) : [];
 		if ( spots.length ) {
 
 			const room = cast.depth - CAST_COVER;
