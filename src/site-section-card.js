@@ -73,6 +73,10 @@ const SOLIDS = [ 'concrete', 'existing', 'demo', 'item', 'grout', 'plate' ];
 const UNOUTLINED = [ 'soil', 'dug', 'piled', 'cut', 'todo' ];
 // Labels over their items are stacked this far apart (mm), and kept this far below the drawing's top.
 const LABEL_GAP = 0.8;
+// A line of text's height over its size (its ascent and descent, as the browser lays it out).
+const LINE_HEIGHT = 1.2;
+// A character's width over the size, wide enough for the bold rebar labels.
+const BOLD_WIDTH = 0.6;
 const LABEL_ROOM = 1;
 
 // The section's drawing (site-section.js siteSection) at 1 : scale across and `exaggeration` times
@@ -105,10 +109,10 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 
 			const [ ax, ay ] = mapAt( l.at?.[ 0 ] ?? l.s, l.value );
 			// Dowels' and rods' labels go clear of the pour they're in too.
-			return { x: ax, y: ay, w: String( l.text ).length * TEXT * CHAR_WIDTH, h: TEXT, align: l.align, of: l.kind === 'rebar' ? undefined : l.of };
+			return { x: ax, y: ay, w: String( l.text ).length * TEXT * BOLD_WIDTH, h: TEXT * LINE_HEIGHT, align: l.align, of: l.kind === 'rebar' ? undefined : l.of };
 
 		} );
-		return staggerLabels( boxes, { obstacles: solidsOf( mapAt ), gap: LABEL_GAP, x0: MARGIN.left, x1: MARGIN.left + ( to - from ) * k } );
+		return staggerLabels( boxes, { obstacles: solidsOf( mapAt ), gap: LABEL_GAP, x0: MARGIN.left } );
 
 	};
 	let top = drawing.top;
@@ -121,7 +125,8 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 
 	}
 
-	const width = MARGIN.left + ( to - from ) * k + MARGIN.right;
+	// Clear of the levels down the left; the sheet wider where one goes further right than the drawing.
+	const width = Math.max( MARGIN.left + ( to - from ) * k + MARGIN.right, ...placedOver.map( b => b.x1 + 2 ) );
 	const height = MARGIN.top + ( top - bottom ) * kv + MARGIN.bottom;
 	const x = s => MARGIN.left + ( s - from ) * k;
 	const y = level => MARGIN.top + ( top - level ) * kv;
