@@ -816,8 +816,16 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
   | Items | their box from base to top where the line crosses it, named | the item's footprint |
   | Stockpiles | in the ground after, named in what it cuts | `terrain.pileAt` |
   | Concrete | each pour and existing structure where the line crosses its outline (any shape: an L's notch is out), from its bottom to its top: new concrete stippled, existing hatched grey, demo hatched red; "E1 (existing) · top EL 101.018" over it, its bottom ("u/s" new, "bot" existing) beside it, on its right, or its left or under it where that would land on something else cut | `concrete.js` `designOf`, `existing.js` |
+  | Dowels | a pour's dowels (`rebar.dowels`) where the line passes within half their spacing (at least 50 mm, at most 0.5 m): each bar a line, its embed (into the existing or the pour below) drawn heavier, dashed red where it's epoxied, a dot where the line is square across it; one label for the group, "25M dowels @350, 250 embed, epoxied into EX-GB-SOUTH" | `section-sources.js` `dowelSources`, from `rebar.js` |
+  | Anchor rods | an embed whose plate the line crosses, or whose rods it passes within 50 mm: each rod a line from its embed's bottom to its projection and the nut's allowance, a nut tick at its top (and at its bottom, cast in), the base plate a thick black bar on the grout, the grout a thin hatched layer 50 mm wider each side; "AR1: 4 3/4" rods, 300 embed, 150 proj, PL 25" and "grout 25" | `section-sources.js` `embedSource`, from `embed.js` |
+  | Grout | a pour's or extrude's grout on its top (`grout.thickness`, not slabs), hatched, "grout 25" beside it | `concrete.js` |
   | Datums | a level every metre (0.5 m at 1:50, wider where they'd crowd) in the left margin with a faint line across (all to the same decimals: 101.0, 101.5), EL 0.00 (the site point) dash-dot, chainage ticks along the bottom (the first of 1, 2, 5, 10, 20... m giving at most ten). With the project's datum set ([concrete.md](concrete.md#the-datum)) the levels fall on round geodetic ELs and every level written (the margin, rims, inverts, the concrete's tops) is an EL; the note under it says the site point's EL | |
 
+  Labels over what's cut (a pour's or an existing structure's tag, dowels, rods) are stacked
+  (`staggerLabels` in `site-section.js`): each goes in the lowest row over its item clear of the
+  labels already placed and the other items, and one moved off its item gets a thin leader line back
+  to it, so two side by side (EX-GB-SOUTH under P1-W in B-B) no longer sit on each other. The sheet
+  grows upward when they need the room. `view_section`'s PNG stacks them the same way.
   Under it: **SECTION A-A** and its scales, and a list of what it cuts in order along it, with
   their chainages. **Export SVG** saves the drawing black on white, to scale in millimetres
   (`section-A-A.svg`), for a drawing set. Numbers that aren't from a source are tool defaults: the
@@ -849,6 +857,31 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
   the pit's side; Open section lists them in order, draws the tiebacks, labels the pipe; 1:200 and
   V 2:1 give the viewBox they should; B dragged and Ctrl+Z; a second is B, deleted and undone;
   saved and back after a reload; a layout from before saves the same).
+
+## Seeing below ground
+
+The ground made see-through, to see what's under it: existing foundations, grade beams, footings
+below grade, dowels and anchor rods, trenches, manholes, what's in a pit (`src/see-below.js`).
+
+- **Switching it:** **I** (not while typing, nor in plan view), or the **Solid ground** row's eye in
+  the Show panel (its eye off is see below). It's remembered with the Show panel's other rows
+  (`localStorage` `neptune-twin.layers`, already in `BUILD_STORAGE`): no new key.
+- **What it does:** the ground's materials (Google's tiles as they load, a blank site's ground or the
+  stand-in, and the earthworks) are drawn at 28 % and behind what's placed (transparent, not writing
+  depth, both faces), so what's under them shows through. Each item reaching more than 0.1 m below
+  the ground under its middle is outlined in yellow over everything, so it's seen through the
+  ground and through what's in front of it. Flying, the camera passes through the ground to look up
+  at the underside; walking, it's still there to stand on. A click on the ground passes through it,
+  so what's under it can be picked.
+- **Fast:** nothing is done a frame. Switching changes the ground's materials once; the outlines are
+  made from each item's own meshes (edges over 30°, a mesh of more than 60,000 vertices left out)
+  only after what's placed changes, at most every 0.4 s, and only while it's on.
+- **Plan view and print sheets** draw what's on the screen: they're as before unless it's on.
+- **Map or blank site:** both. (**U** is different: it cuts Google's ground away over your own
+  models.)
+- **Tests:** `npm run test:build-ui` (a footing 1.5 m below grade on a blank site: hidden by the
+  ground with it off, seen and outlined with it on; screenshots `below-ground-off.png` and
+  `below-ground-on.png`).
 
 ## Drawing layers
 

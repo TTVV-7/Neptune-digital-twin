@@ -9,6 +9,7 @@ import { createPlacementPanel, toast } from './placement.js';
 import { setUpPrintView } from './print-view.js';
 import { useSavedPlacements } from './placements.js';
 import { setUpUnderground } from './underground.js';
+import { setUpSeeBelow } from './see-below.js';
 import { loadSharedItems } from './shared-items.js';
 import { setUpViews } from './views.js';
 import { setUpBuildStages } from './build-stages.js';
@@ -263,6 +264,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	let driving = null;
 	let layers = null;
 	let underground = null;
+	let seeBelow = null;
 	let views = null;
 	let repairAreas = null;
 	let modelEdits = null;
@@ -356,6 +358,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		setUpPrintView( { ...features, sections } );
 		// Under Google's ground in your own models: the mesh over them cut away (U, or by itself).
 		underground = setUpUnderground( features );
+		// See below ground (I): the ground see-through, what's under it outlined (map or blank site).
+		seeBelow = setUpSeeBelow( features );
 		// Preset views of models that carry them (the B2D2 model's Overview, C31, C32, Pit, Ground).
 		views = setUpViews( { models, controls, onUpdate: features.onUpdate, getUnderground: () => underground, toast } );
 		// How C32's take-up is built, stage by stage (a picker in the views bar).
@@ -392,7 +396,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	if ( BUILD_APP ) setUpLegalLinks();
 	// A blank site's north arrow: the grid alone doesn't say which way is north.
 	const northArrow = SITE.blank ? setUpNorthArrow( SITE.blank ) : null;
-	const legend = createLegend( { controls, driver, player, models, getSidebar: () => sidebar, getDriving: () => driving, getLayers: () => layers, getUnderground: () => underground, toggleHelp } );
+	const legend = createLegend( { controls, driver, player, models, getSidebar: () => sidebar, getDriving: () => driving, getLayers: () => layers, getUnderground: () => underground, getSeeBelow: () => seeBelow, toggleHelp } );
 	setUpZoom( { canvas: renderer.domElement, camera, controls, driver, getColliders: () => [ ...grounds, models.group ] } );
 	// Plan view (O): straight down, north up, with a metre grid.
 	const planView = setUpPlanView( { scene, camera, canvas: renderer.domElement, controls, driver, getGround, getSidebar: () => sidebar, toast } );
@@ -459,6 +463,10 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	}, get underground() {
 
 		return underground;
+
+	}, get seeBelow() {
+
+		return seeBelow;
 
 	}, get views() {
 

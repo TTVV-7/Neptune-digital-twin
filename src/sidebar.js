@@ -2462,7 +2462,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		const hit = castFromScreen( x, y, [ ...getGround(), models.group ] ).find( h => {
 
 			const entry = models.entryFor( h.object );
-			return ! entry || ! models.isLayerLocked( entry );
+			// Seeing below ground (see-below.js), a click goes through the ground to what's under it.
+			return entry ? ! models.isLayerLocked( entry ) : ! models.seeBelow;
 
 		} );
 		const entry = hit && models.entryFor( hit.object );

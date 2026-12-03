@@ -1076,7 +1076,8 @@ export class WalkController {
 		this.raycaster.set( origin, direction );
 		this.raycaster.far = far;
 		// Lines and points in user models have fat pick thresholds; only solid meshes block.
-		return this.raycaster.intersectObjects( objects, true ).filter( blocks );
+		// passThrough( hit ): what the camera goes through as well (see-below.js: the ground, flying).
+		return this.raycaster.intersectObjects( objects, true ).filter( hit => blocks( hit ) && ! this.passThrough?.( hit ) );
 
 	}
 
