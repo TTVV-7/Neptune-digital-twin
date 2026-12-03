@@ -401,7 +401,7 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 		const inner = m.round ? circleSpan( line, m.centre, m.outside[ 0 ] / 2 - wall ) : spanThrough( line, boxCorners( m.centre, m.heading, m.outside.map( v => v - 2 * wall ) ) );
 		if ( inner ) solids.push( { kind: 'void', points: rectPoints( inner[ 0 ], inner[ 1 ], m.bottom + ( m.base ?? 0 ), m.rim ), of } );
 		const middle = ( s0 + s1 ) / 2;
-		label( `rim-${ of }`, middle, m.rim + 0.7 * unit, `${ of } · rim ${ levelWords( m.rim, datum ) }`, 'middle', 'side', m.rim, of );
+		if ( label( `rim-${ of }`, middle, m.rim + 0.7 * unit, `${ of } · rim ${ levelWords( m.rim, datum ) }`, 'middle', 'side', m.rim, of ) ) labels.at( - 1 ).above = true;
 		if ( Number.isFinite( m.invert ) && label( `invert-${ of }`, s1 + 0.4 * unit, m.invert, `inv ${ levelWords( m.invert, datum ) }`, 'start', 'level', m.invert, of ) ) labels.at( - 1 ).span = [ s0, s1 ];
 		parts.push( { kind: 'manhole', name: of, s0, s1 } );
 		reach( m.bottom );
@@ -419,7 +419,7 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 		const of = item.name;
 		const top = item.base + item.height;
 		solids.push( { kind: 'item', points: rectPoints( s0, s1, item.base, top ), of } );
-		label( `item-${ parts.length }`, ( s0 + s1 ) / 2, top + 0.7 * unit, item.name, 'middle', 'item', top, of );
+		if ( label( `item-${ parts.length }`, ( s0 + s1 ) / 2, top + 0.7 * unit, item.name, 'middle', 'item', top, of ) ) labels.at( - 1 ).above = true;
 		parts.push( { kind: 'item', name: of, s0, s1 } );
 		reach( top );
 
@@ -468,7 +468,7 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 		c = { ...c, bottom: cBottom, top: cTop };
 		const said = c.status === 'demo' ? ' (demo)' : cut !== null ? ' (existing, demo above the cut)' : c.status === 'existing' ? ' (existing)' : '';
 		const tags = [ c.verify ? 'VERIFY ON SITE' : '', c.condition && c.condition !== 'sound' ? c.condition : '', c.adjacent?.length ? `against ${ c.adjacent.join( ', ' ) }` : '' ].filter( Boolean );
-		label( `concrete-${ of }`, ( s0 + s1 ) / 2, c.top + 0.7 * unit, `${ of }${ said } · top ${ levelWords( c.top, datum ) }${ tags.length ? ` · ${ tags.join( ' · ' ) }` : '' }`, 'middle', 'side', c.top, of );
+		if ( label( `concrete-${ of }`, ( s0 + s1 ) / 2, c.top + 0.7 * unit, `${ of }${ said } · top ${ levelWords( c.top, datum ) }${ tags.length ? ` · ${ tags.join( ' · ' ) }` : '' }`, 'middle', 'side', c.top, of ) ) labels.at( - 1 ).above = true;
 		if ( cut !== null && label( `concrete-cut-${ of }`, s1 + 0.4 * unit, cut, `cut ${ levelWords( cut, datum ) }`, 'start', 'level', cut, of ) ) labels.at( - 1 ).span = [ s0, s1 ];
 		// Its bottom's level beside it on the right; the drawing moves it to the left, or under it,
 		// where that's over something else (span: where it is along the line).

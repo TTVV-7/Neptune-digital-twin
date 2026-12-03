@@ -115,25 +115,36 @@ export async function sectionView( drawing, { scale = null, vertical = 1, title 
 	}
 
 	// The labels: each where it's put, moved up (or down, a level's) clear of those placed already.
+	// An item's label (above: its top is its value) sits just over its top, kept inside the plot,
+	// on two lines when long (its name and top, then its notes).
 	const placed = [];
+	const right = x0 + L * k;
 	for ( const label of drawing.labels ) {
 
-		const words = clean( label.text );
-		const w = textWidth( words ), h = 13;
-		let [ px, py ] = toPixel( [ label.s, label.y ] );
+		const parts = String( label.text ).split( ' · ' );
+		const long = label.above && parts.length > 2 && textWidth( clean( label.text ) ) > ( right - x0 ) / 2;
+		const rows = ( long ? [ parts.slice( 0, 2 ).join( ' · ' ), parts.slice( 2 ).join( ' · ' ) ] : [ label.text ] ).map( clean );
+		const w = Math.max( ...rows.map( textWidth ) ), h = 13 * rows.length;
+		const [ sx, sy ] = toPixel( [ label.s, label.above ? label.value : label.y ] );
+		let [ px, py ] = [ sx, label.above ? sy - h - 3 : sy - h / 2 ];
 		if ( label.align === 'middle' ) px -= w / 2;
 		else if ( label.align === 'end' ) px -= w;
-		py -= h / 2;
+		if ( label.above ) {
+
+			px = w + 4 < right - x0 ? Math.max( x0 + 2, Math.min( right - w - 2, px ) ) : px;
+			py = Math.max( yTop + 2, Math.min( base - h - 2, py ) );
+
+		}
+
 		px = Math.max( 2, Math.min( width - w - 2, px ) );
 		const way = label.kind === 'level' ? 1 : - 1;
 		for ( let tries = 0; tries < 12 && placed.some( b => px < b[ 2 ] && px + w > b[ 0 ] && py < b[ 3 ] && py + h > b[ 1 ] ); tries ++ ) py += way * ( h + 2 );
-		py = Math.max( 2, Math.min( height - h - 2, py ) );
+		py = Math.max( label.above ? 20 : 2, Math.min( height - h - 2, py ) );
 		placed.push( [ px - 2, py - 1, px + w + 2, py + h + 1 ] );
 		// A leader back to its spot where it's been moved off it.
-		const [ sx, sy ] = toPixel( [ label.s, label.y ] );
-		if ( Math.abs( sy - ( py + h / 2 ) ) > h ) segment( image, [ sx, sy ], [ Math.max( px, Math.min( px + w, sx ) ), py + ( sy > py ? h : 0 ) ], 1, [ 120, 120, 120 ] );
+		if ( label.above ? sy - py - h > h : Math.abs( sy - ( py + h / 2 ) ) > h ) segment( image, [ sx, sy ], [ Math.max( px, Math.min( px + w, sx ) ), py + ( sy > py ? h : 0 ) ], 1, [ 120, 120, 120 ] );
 		for ( let y = Math.floor( py - 1 ); y < py + h + 1; y ++ ) for ( let x = Math.floor( px - 2 ); x < px + w + 2; x ++ ) blend( image, x, y, PAPER, 0.75 );
-		text( image, words, px, py, LABEL_INK[ label.kind ] ?? INK, { halo: 0 } );
+		rows.forEach( ( words, i ) => text( image, words, px, py + 13 * i, LABEL_INK[ label.kind ] ?? INK, { halo: 0 } ) );
 
 	}
 
