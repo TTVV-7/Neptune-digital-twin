@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EMBED, embedTakeoff, nextEmbedLabel, normaliseEmbed, rodSpots, saveEmbed } from '../src/embed-design.js';
-import { ADHESIVE_WASTE, adhesiveFor } from '../src/dowel-design.js';
+import { ADHESIVE_WASTE, adhesiveFor, epoxyDowels } from '../src/dowel-design.js';
 import { pourWorks } from '../src/pour-works.js';
 import { TRUCK_M3, linesOf, rowOut, takeoff, tabulate } from '../src/takeoff-design.js';
 
@@ -114,5 +114,63 @@ test( 'takeoff: grouped by status, label and pour; trucks per pour; CSV', () => 
 	const big = [ { kind: 'slab', id: 's1', east: 0, north: 0, heading: 0, params: { label: 'S1', points: square( 10, 10 ), thickness: 0.2, support: 'on-grade', pour: 'Pour 3' } } ];
 	assert.equal( tabulate( linesOf( big ), { groupBy: 'pour', truckM3: 8 } ).rows[ 0 ].trucks, 3 );
 	assert.equal( tabulate( linesOf( big ), { groupBy: 'pour', truckM3: 4 } ).rows[ 0 ].trucks, 6 );
+
+} );
+
+test( 'takeoff: extruded pours (new: order, forms, bars, grout, its pour; demo and cut: what comes out), cut existing structures', () => {
+
+	const items = [
+		{ id: 'a', kind: 'extrude', east: 0, north: 0, heading: 0, params: { label: 'X1', points: square( 2 ), height: 1, barAt: 0.3, pour: 'Pour 1', grout: 0.02 } },
+		{ id: 'b', kind: 'extrude', east: 5, north: 0, heading: 0, params: { label: 'X2', points: square( 2 ), height: 1, status: 'demo' } },
+		{ id: 'c', kind: 'extrude', east: 9, north: 0, heading: 0, params: { label: 'X3', points: square( 2 ), height: 2, status: 'existing', levelBy: 'level', bottom: 0, cutAt: 0.5 } },
+		{ id: 'd', kind: 'extrude', east: 13, north: 0, heading: 0, params: { label: 'X4', points: square( 2 ), height: 2, status: 'existing' } },
+		{ id: 'e', kind: 'existing-structure', east: 20, north: 0, heading: 0, params: { label: 'E1', points: square( 2 ), height: 2, levelBy: 'level', bottom: 0, cutAt: 1 } },
+	];
+	const lines = linesOf( items );
+	assert.deepEqual( lines.map( l => [ l.label, l.status, l.pour ] ), [ [ 'X1', 'new', 'Pour 1' ], [ 'X2', 'demo', 'demo' ], [ 'X3', 'demo', 'demo' ], [ 'E1', 'demo', 'demo' ] ] );
+	const x1 = lines[ 0 ].line;
+	assert.equal( x1.concrete, 4 );
+	assert.ok( Math.abs( x1.order - 4.2 ) < 1e-9 );
+	assert.equal( x1.forms, 8 );
+	assert.ok( x1.rebarKg > 0 && Object.keys( x1.rebar ).length === 1 );
+	assert.ok( Math.abs( x1.grout - 4 * 0.02 ) < 1e-9 );
+	assert.deepEqual( [ lines[ 1 ].line.demo, lines[ 2 ].line.demo, lines[ 3 ].line.demo ], [ 4, 6, 4 ] );
+	const table = takeoff( items, { groupBy: 'pour' } );
+	const pour1 = rowOut( table.rows.find( r => r.group === 'Pour 1' ) );
+	assert.deepEqual( { order: pour1.order_m3, trucks: pour1.trucks, forms: pour1.form_contact_m2 }, { order: 4.25, trucks: 1, forms: 8 } );
+	assert.equal( rowOut( table.rows.find( r => r.group === 'demo' ) ).demo_m3, 14 );
+	assert.match( table.csv, /X1/ );
+
+} );
+
+test( 'takeoff: an extrude cast against existing work loses that face\'s forms only as far up as it goes', () => {
+
+	// E1 4 x 2 m, 0.5 m tall; X1 a 2 m square 1 m tall north of it, its first face (south) on E1.
+	const wall = { id: 'e', kind: 'existing-structure', east: 0, north: 0, heading: 0, params: { label: 'E1', points: square( 4, 2 ), height: 0.5, levelBy: 'level', bottom: 0 } };
+	const block = { id: 'x', kind: 'extrude', east: 0, north: 2, heading: 0, params: { label: 'X1', points: square( 2 ), height: 1, levelBy: 'level', bottom: 0, against: [ 1 ] } };
+	const [ line ] = linesOf( [ wall, block ] );
+	assert.ok( Math.abs( line.line.forms - ( 8 - 1 ) ) < 1e-6, `forms ${ line.line.forms }` );
+
+} );
+
+test( 'takeoff: lines of some items worked out among all of them (context)', () => {
+
+	const items = layout();
+	const ours = items.filter( item => item.kind === 'column' || item.kind === 'embed' );
+	const among = linesOf( ours, null, items );
+	assert.deepEqual( among.map( l => l.label ), [ 'C1', 'AR1' ] );
+	// The column stands on and is dowelled into what's in the context, as in the whole layout's.
+	const whole = linesOf( items ).filter( l => ours.includes( l.item ) );
+	assert.deepEqual( among.map( l => l.line ), whole.map( l => l.line ) );
+
+} );
+
+test( 'dowels: a count split over faces totals the count', () => {
+
+	const face = n => ( { face: { n, a: [ 0, 0 ], b: [ 2, 0 ], dir: [ 1, 0 ], out: [ 0, - 1 ], length: 2 }, label: 'E1', rings: [ [ [ - 1, - 2 ], [ 3, - 2 ], [ 3, 0 ], [ - 1, 0 ] ] ], y0: 0, y1: 1 } );
+	const params = { code: 'csa', fc: 25, dowelSize: '15M', dowelAt: 0.4, dowelCount: 5, dowelFace: [ 1, 2 ], dowelEmbed: 0, dowelProjection: 0, adhesive: 'epoxy' };
+	const shape = { outline: [ [ [ 0, 0 ], [ 2, 0 ], [ 2, 2 ], [ 0, 2 ] ] ], height: 1 };
+	const total = count => epoxyDowels( 'concrete-wall', { ...params, dowelCount: count }, shape, { faces: [ face( 1 ), face( 2 ) ] } ).groups.reduce( ( n, g ) => n + g.count, 0 );
+	assert.deepEqual( [ total( 5 ), total( 1 ), total( 4 ) ], [ 5, 1, 4 ] );
 
 } );

@@ -18,7 +18,7 @@
 
 import { MAX_POINTS, MIN_POINTS, isSimple, perimeter, polygonArea } from './polygon.js';
 import { DEMO_DENSITY } from './concrete-design.js';
-import { chamferOf, solidShape, solidVolume, stepsOf } from './extrude-shape.js';
+import { chamferOf, cutTiers, solidShape, solidVolume, stepsOf } from './extrude-shape.js';
 
 export const EXISTING = 'existing-structure';
 export const EXISTING_STATUSES = { 'existing: in place': 'existing', 'demo: to be demolished': 'demo' };
@@ -161,9 +161,8 @@ export function existingDemo( params, levels ) {
 	const at = levels.cut - levels.bottom;
 	const above = solidVolume( solid.tiers, at, Infinity );
 	let length = 0, area = 0;
-	for ( const tier of solid.tiers ) {
+	for ( const tier of cutTiers( solid.tiers, at ) ) {
 
-		if ( at <= tier.from || at >= tier.to ) continue;
 		const t = Math.max( 0, tier.from + tier.bottom - at ) + Math.max( 0, at - ( tier.to - tier.top ) );
 		const a = tier.terms.area - tier.terms.perimeter * t + tier.terms.k * t * t;
 		length += tier.terms.perimeter - 2 * tier.terms.k * t;

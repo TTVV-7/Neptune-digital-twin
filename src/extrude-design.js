@@ -22,7 +22,7 @@ import { clipLine } from './rebar-design.js';
 import { footingForms } from './formwork-design.js';
 import { againstOf, applyAgainst } from './against-design.js';
 import { DEMO_DENSITY } from './concrete-design.js';
-import { EXTRUDE, anticlockwise, chamferOf, insetBy, insetTerms, outlineOf, solidShape, solidVolume, stepsOf, tiersOf, tiersOverlap } from './extrude-shape.js';
+import { EXTRUDE, anticlockwise, chamferOf, cutTiers, insetBy, insetTerms, outlineOf, solidShape, solidVolume, stepsOf, tiersOf, tiersOverlap } from './extrude-shape.js';
 
 export { EXTRUDE };
 export const EXTRUDE_STATUSES = { 'new: to be poured': 'new', 'existing: in place': 'existing', 'demo: to be demolished': 'demo' };
@@ -49,6 +49,7 @@ export function extrudeDefaults( p = {} ) {
 		rate: 1.5, temp: 10, density: DENSITY, cement: 'gu', placement: 'top',
 		barSize: bar( '15M' ), barAt: 0, topBarAt: 0,
 		cutAt: null, condition: '', verify: false, adjacent: [],
+		pour: '', grout: 0,
 	};
 
 }
@@ -99,6 +100,9 @@ export function normaliseExtrude( p = {} ) {
 		barAt: spacing( p.barAt ),
 		topBarAt: spacing( p.topBarAt ),
 		...existingKeys( p ),
+		// Its pour group (the takeoff's trucks) and grout on its top (m thick, 0 for none), as a pour's.
+		pour: typeof p.pour === 'string' ? p.pour.trim().slice( 0, 24 ) : '',
+		grout: round( clamp( p.grout, 0, 0.2, 0 ), 3 ),
 		...steps.length ? { steps } : {},
 	};
 
@@ -201,9 +205,8 @@ export function demoOf( params, shape, levels ) {
 	const below = shape.volume - above;
 	// The saw cut: round each tier's section at the cut, and its area.
 	let length = 0, area = 0;
-	for ( const tier of shape.tiers ) {
+	for ( const tier of cutTiers( shape.tiers, at ) ) {
 
-		if ( at <= tier.from || at >= tier.to ) continue;
 		const t = Math.max( 0, tier.from + tier.bottom - at ) + Math.max( 0, at - ( tier.to - tier.top ) );
 		const ring = insetBy( tier.ring, t );
 		const terms = insetTerms( ring );

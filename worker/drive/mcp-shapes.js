@@ -10,10 +10,10 @@ import { pathPlacement } from '../../src/trench-design.js';
 import { normaliseDatum } from '../../src/datum.js';
 import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { DEFLECTION, EXPOSURES, FC, FT2, LB } from '../../src/concrete-sizes.js';
-import { DEMO_DENSITY, againstOf, pourLevels, pourShape } from '../../src/concrete-design.js';
-import { facesTouching } from '../../src/against-design.js';
+import { DEMO_DENSITY, againstOf, pourShape } from '../../src/concrete-design.js';
+import { extrudeWorks, levelsOf, ringsOnSite } from '../../src/pour-works.js';
 import { EXISTING, existingDemo, existingLevels, existingNotes, existingShape, normaliseExisting, saveExisting } from '../../src/existing-design.js';
-import { CONDITIONS, EXTRUDE, demoOf, extrudeFaces, extrudeFlags, extrudeForms, extrudeLevels, extrudeOrder, extrudeRebar, extrudeShape, nextExtrudeLabel, normaliseExtrude, overlappingTiers, saveExtrude } from '../../src/extrude-design.js';
+import { CONDITIONS, EXTRUDE, demoOf, extrudeFaces, extrudeFlags, extrudeLevels, extrudeShape, nextExtrudeLabel, normaliseExtrude, overlappingTiers, saveExtrude } from '../../src/extrude-design.js';
 import { CHAMFER_MOST, MOST_TIERS, insetHolds, sectionTiers, solidShape, tiersOf } from '../../src/extrude-shape.js';
 import { SECTION, lineOfSection, looksText, normalizeSection, sectionLine, sectionName, siteSection } from '../../src/site-section.js';
 import { blankOf } from '../../src/blank-site.js';
@@ -29,6 +29,7 @@ const DEG = Math.PI / 180;
 // A DXF fetched by URL: at most this big (bytes), this long (ms).
 const DXF_BYTES = 12 * 1024 * 1024;
 const DXF_WAIT = 15000;
+const DXF_HOPS = 5;
 // Lines meeting within this (m) join into one loop (outline_from).
 const JOIN = 0.005;
 
@@ -82,12 +83,12 @@ export function shapeTools( tools, kit ) {
 		if ( tool.name === 'add_concrete' ) {
 
 			props.element = { ...props.element, enum: [ ...props.element.enum, 'extrude' ] };
-			Object.assign( props, { outline_from: outlineFrom, path_from: pathFrom, steps: stepsSchema, chamfer: chamferSchema, top: { type: 'number', description: 'm above the site point (an extrude\'s top, with bottom or alone with height)' }, top_el: { type: 'number', description: 'top as a geodetic EL' }, ...existingExtras } );
-			props.height = { ...props.height, description: `${ props.height?.description ? `${ props.height.description}; ` : '' }an extrude's, m` };
+			// Merged with what add_concrete's own say (its top, top_el, height), not over them.
+			for ( const [ key, value ] of Object.entries( { outline_from: outlineFrom, path_from: pathFrom, steps: stepsSchema, chamfer: chamferSchema, top: { type: 'number', description: 'an extrude\'s top (m above the site point), with bottom or alone with height' }, top_el: { type: 'number', description: 'top as a geodetic EL' }, height: { type: 'number', description: 'an extrude\'s, m' }, ...existingExtras } ) ) props[ key ] = described( props[ key ], value );
 			tool.description += ' extrude: any outline (points, 3 to 50, or outline_from an underlay layer) between bottom and top (or height; _el with a datum), steps for tiers (an L-shaped notched block), chamfer { top, bottom, vertical } (m, 45°); new: exact volume, job-built ply forms round each tier (faces numbered round each tier\'s outline from its first point, tier by tier: against takes them, or an index), bars { size, spacing, top_spacing } only if given (a mat each way like a pad); existing or demo: condition, verify, adjacent.';
 			tool.run = async ( context, args ) => {
 
-				const resolved = await fromLayers( kit(), context, args, args.element === 'slab' || args.element === 'extrude' || args.element === 'pad-footing' ? 'outline' : 'path' );
+				const resolved = await fromLayers( kit(), context, args );
 				return resolved.element === 'extrude' ? addExtrude( kit(), context, resolved ) : run( context, resolved );
 
 			};
@@ -158,6 +159,10 @@ export function shapeTools( tools, kit ) {
 	}
 
 }
+
+// A schema property merged with another's: the one there first keeps its type, their descriptions
+// joined.
+const described = ( old, add ) => old ? { ...add, ...old, description: [ old.description, add.description ].filter( Boolean ).join( '; ' ) } : add;
 
 // --- levels ------------------------------------------------------------------------------------------
 
@@ -396,20 +401,20 @@ export function existingTail( params, items ) {
 
 const capital = words => words.charAt( 0 ).toUpperCase() + words.slice( 1 );
 
-// Existing work, for mcp.js's isWorkItem: an existing extruded pour.
-export const extrudeIsWork = item => normaliseExtrude( item.params ).status === 'existing';
-
 const adjacentIndexes = ( ids, items ) => ids.map( id => items.findIndex( other => other.id === id ) ).filter( i => i >= 0 );
 
 // --- extruded pours ----------------------------------------------------------------------------------
 
-const EXTRUDE_TAKES = [ 'project_id', 'element', 'version', 'label', 'points', 'steps', 'bottom', 'top', 'top_el', 'height', 'chamfer', 'status', 'against', 'bars', 'fc', 'exposure', 'code', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement', 'condition', 'verify', 'adjacent' ];
-const NEW_ONLY = [ 'against', 'bars', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement' ];
+const EXTRUDE_TAKES = [ 'project_id', 'element', 'version', 'label', 'points', 'steps', 'bottom', 'bottom_el', 'top', 'top_el', 'height', 'chamfer', 'status', 'against', 'against_faces', 'against_item', 'bars', 'fc', 'exposure', 'code', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement', 'pour', 'grout', 'condition', 'verify', 'adjacent' ];
+const NEW_ONLY = [ 'against', 'against_faces', 'against_item', 'bars', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement', 'pour', 'grout' ];
 const EXISTING_ONLY = [ 'condition', 'verify', 'adjacent' ];
 
-// An extruded pour's params from add_concrete's arguments (but its place and levels).
+// An extruded pour's params from add_concrete's arguments (but its place and levels): { raw,
+// againstItems (indexes of what it's cast against) }.
 function extrudeRaw( kit, args ) {
 
+	if ( given( args.dowels ) ) throw new kit.ToolError( 'dowels: an extruded pour\'s dowels aren\'t designed here (its faces run tier by tier): leave them out and detail them as the engineer has them, or place the element as a pad footing, wall or column, whose dowels are' );
+	if ( given( args.on ) ) throw new kit.ToolError( 'on: an extruded pour stands at its bottom (bottom or bottom_el), or on the ground under it' );
 	for ( const key of Object.keys( args ) ) if ( given( args[ key ] ) && ! EXTRUDE_TAKES.includes( key ) ) throw new kit.ToolError( `${ key } doesn't go with an extrude: it takes ${ EXTRUDE_TAKES.slice( 3 ).join( ', ' ) }` );
 	const status = args.status ?? 'new';
 	if ( ! [ 'new', 'existing', 'demo' ].includes( status ) ) throw new kit.ToolError( 'status must be new, existing or demo' );
@@ -473,53 +478,35 @@ function extrudeRaw( kit, args ) {
 
 	}
 
-	if ( given( args.against ) && typeof args.against !== 'number' ) {
-
-		if ( args.against !== 'all' && ( ! Array.isArray( args.against ) || ! args.against.length || ! args.against.every( n => Number.isInteger( n ) && n >= 1 ) ) ) throw new kit.ToolError( 'against: face numbers ([ 1, 3 ], round each tier\'s outline from its first point, tier by tier), \'all\', or the get_project index of the existing work it\'s cast against' );
-		raw.against = againstOf( args.against );
-
-	}
-
-	return raw;
+	// Faces cast against: by number (against_faces, or against: [ 1, 3 ], "1,3", 'all') and by the
+	// work they lie on (against_item, or a bare index in against with version), as add_concrete's.
+	const { faces, items } = kit.againstArgs( args );
+	if ( faces !== null ) raw.against = againstOf( faces );
+	if ( given( args.pour ) && String( args.pour ).trim() ) raw.pour = String( args.pour ).trim().slice( 0, 24 );
+	if ( given( args.grout ) ) raw.grout = kit.groutArg( args.grout );
+	return { raw, againstItems: items };
 
 }
 
-// add_concrete element extrude.
-export async function addExtrude( kit, context, args ) {
+// add_concrete element extrude: its arguments read and checked, and make( layout ): it placed in it
+// (its faces lying on what against_item names found), { config, touched, said( items, index ) }.
+// add_concrete_batch makes it so too.
+export function extrudeMaker( kit, args ) {
 
-	const raw = extrudeRaw( kit, args );
-	const againstIndex = typeof args.against === 'number';
-	return await kit.change( context, args.project_id, layout => {
+	const { raw, againstItems } = extrudeRaw( kit, args );
+	const make = layout => {
 
-		const el = elOf( layout );
-		const placed = placeSolid( kit, args, el );
+		const placed = placeSolid( kit, args, elOf( layout ) );
 		const params = { ...raw, points: placed.points, height: placed.height, ...placed.steps ? { steps: placed.steps } : {}, ...placed.bottom === null ? {} : { levelBy: 'level', bottom: placed.bottom }, ...existingParams( kit, layout, args ) };
 		const full0 = normaliseExtrude( params );
 		checkChamfers( kit, full0 );
 		const { east, north } = placed.at;
 		const faces = extrudeFaces( full0 );
-		const toSite = ( [ u, v ] ) => [ east + u, north + v ];
-		let against = null;
-		let covered = null;
-		const levels0 = extrudeLevels( full0, 0 );
-		if ( againstIndex ) {
-
-			against = layout.items[ kit.index( layout, args.against ) ];
-			const rings = kit.ringsOnSite( against );
-			if ( ! rings ) throw new kit.ToolError( `against: item ${ args.against } is ${ against.name ?? 'something else' }, not an existing structure or a concrete pour` );
-			const theirs = kit.workLevels( against );
-			// A face counts where it lies on it within 25 mm and shares height with it (its tier's).
-			const touching = facesTouching( faces.map( f => ( { ...f, a: toSite( f.a ), b: toSite( f.b ) } ) ), rings ).filter( n => {
-
-				const f = faces[ n - 1 ];
-				return Math.min( theirs.top, levels0.bottom + f.to ) - Math.max( theirs.bottom, levels0.bottom + f.from ) >= 0.01;
-
-			} );
-			if ( ! touching.length ) throw new kit.ToolError( `against: none of its faces lies on item ${ args.against } (${ against.name ?? '' }) within 25 mm at its height: give the faces by number, or place it against it` );
-			params.against = touching;
-			covered = Object.fromEntries( touching.map( n => [ n, [ [ theirs.bottom - levels0.bottom, theirs.top - levels0.bottom ] ] ] ) );
-
-		} else if ( Array.isArray( params.against ) ) {
+		// Cast against by index: each face lying on it within 25 mm at its tier's height.
+		const self = { east, north, heading: 0, kind: EXTRUDE };
+		const touched = againstItems.map( at => kit.againstItem( self, full0, extrudeLevels( full0, 0 ), layout.items, layout.items[ kit.index( layout, at ) ], at ) );
+		if ( touched.length ) params.against = params.against === 'all' ? 'all' : againstOf( [ ...Array.isArray( params.against ) ? params.against : [], ...touched.flatMap( t => t.faces ) ] );
+		if ( Array.isArray( params.against ) ) {
 
 			const over = params.against.filter( n => n > faces.length );
 			if ( over.length ) throw new kit.ToolError( `against: it has ${ faces.length } faces (1 to ${ faces.length }, round each tier's outline from its first point, tier by tier); there's no face ${ over.join( ', ' ) }` );
@@ -529,19 +516,33 @@ export async function addExtrude( kit, context, args ) {
 		params.label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 12 ) : nextExtrudeLabel( layout.items.filter( item => item.kind === EXTRUDE ).map( item => item.params?.label ) );
 		const full = normaliseExtrude( params );
 		const config = { name: full.label, kind: EXTRUDE, params: saveExtrude( full ), east, north, up: null, heading: 0, scale: 1 };
-		layout.items.push( config );
-		const name = against ? against.params?.label || against.name || 'it' : null;
-		return extrudeSaid( kit, full, layout.items.length - 1, { covered, what: name ?? 'existing work or the earth' } );
+		return { config, touched, said: ( items, index ) => extrudeSaid( kit, config, items, index, touched ) };
 
-	}, args.version !== undefined || againstIndex || given( args.adjacent ) ? { version: args.version ?? null } : {} );
+	};
+	return { make, indexed: againstItems.length > 0 || given( args.adjacent ) };
 
 }
 
-// What an extruded pour takes, as add_concrete says it.
-function extrudeSaid( kit, params, index, { covered = null, what } = {} ) {
+// add_concrete element extrude.
+export async function addExtrude( kit, context, args ) {
 
-	const shape = extrudeShape( params );
-	const levels = extrudeLevels( params, 0 );
+	const { make, indexed } = extrudeMaker( kit, args );
+	return await kit.change( context, args.project_id, layout => {
+
+		const { config, said } = make( layout );
+		layout.items.push( config );
+		return said( layout.items, layout.items.length - 1 );
+
+	}, args.version !== undefined || indexed ? { version: args.version ?? null } : {} );
+
+}
+
+// What an extruded pour takes, as add_concrete says it (pour-works.js extrudeWorks: its forms off the
+// faces lying on existing work only as far up as that goes, tier by tier).
+function extrudeSaid( kit, config, items, index, touched = [] ) {
+
+	const works = extrudeWorks( config, items );
+	const { params, shape, levels } = works;
 	const tiers = tiersOf( params );
 	const level = params.levelBy === 'level' && params.bottom !== null ? `its bottom at ${ levels.bottom.toFixed( 3 ) } m, its top at ${ levels.top.toFixed( 3 ) } m` : `on the ground under it, ${ params.height.toFixed( 2 ) } m tall`;
 	const chamfers = [ [ 'top', params.chamferTop ], [ 'bottom', params.chamferBottom ], [ 'vertical', params.chamferVertical ] ].filter( ( [ , c ] ) => c > 0 ).map( ( [ k, c ] ) => `${ Math.round( c * 1000 ) } mm ${ k }` );
@@ -554,9 +555,9 @@ function extrudeSaid( kit, params, index, { covered = null, what } = {} ) {
 
 	}
 
-	const forms = extrudeForms( params, levels, { ground: 0, covered, what } );
-	const order = extrudeOrder( params, shape.volume );
-	const rebar = extrudeRebar( params );
+	const { forms, order, rebar, grout } = works;
+	const named = touched.length ? touched : works.touching;
+	const what = named.length ? [ ...new Set( named.map( t => t.label ) ) ].join( ' and ' ) : 'existing work or the earth';
 	const faces = extrudeFaces( params );
 	const ranges = tiers.map( ( t, i ) => {
 
@@ -569,7 +570,9 @@ function extrudeSaid( kit, params, index, { covered = null, what } = {} ) {
 	const bars = rebar.bars.length ? `Rebar: ${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ).toLocaleString( 'en-CA' ) } lb): ${ rebar.bars.map( b => `${ b.count } ${ b.size } × ${ b.length.toFixed( 2 ) } m (${ b.layer })` ).join( '; ' ) }.` : 'No bars (none given: bars { size, spacing, top_spacing } for a mat each way).';
 	const flags = [ ...extrudeFlags( params, shape, levels ), ...forms.flags, ...rebar.flags ];
 	const formsWords = forms.summary ? ` Forms (job-built ply round each tier, the footing forms' design, no ties through): ${ forms.summary }.` : '';
-	return `Placed ${ params.label } (index ${ index }), an extruded pour: ${ what0 }, ${ level }: ${ order.neat.toFixed( 3 ) } m³ neat, exact with its chamfers (${ order.yd3.toFixed( 2 ) } yd³), order ${ order.order.toFixed( 2 ) } m³ with ${ order.waste } % waste; ${ contact }.${ formsWords } ${ bars }${ kit.checks( flags ) } ${ kit.CONCRETE_AID }`;
+	const grouted = grout ? ` Grout: ${ grout.flag.text }` : '';
+	const pour = params.pour ? ` In ${ params.pour }.` : '';
+	return `Placed ${ params.label } (index ${ index }), an extruded pour: ${ what0 }, ${ level }: ${ order.neat.toFixed( 3 ) } m³ neat, exact with its chamfers (${ order.yd3.toFixed( 2 ) } yd³), order ${ order.order.toFixed( 2 ) } m³ with ${ order.waste } % waste; ${ contact }.${ formsWords } ${ bars }${ grouted }${ pour }${ kit.checks( flags ) } ${ kit.CONCRETE_AID }`;
 
 }
 
@@ -591,8 +594,10 @@ export function extrudeOut( item, items ) {
 	if ( p.levelBy === 'level' && p.bottom !== null ) Object.assign( out, { bottom: p.bottom, top: round3( p.bottom + p.height ) } );
 	if ( p.status === 'new' ) {
 
-		const forms = extrudeForms( p, levels );
-		Object.assign( out, { forms: p.forms, contact: round( forms.contact ), rebar_kg: round( extrudeRebar( p ).total ) } );
+		const works = extrudeWorks( item, items );
+		Object.assign( out, { forms: p.forms, contact: round( works.forms.contact ), rebar_kg: round( works.rebar.total ) } );
+		if ( p.pour ) out.pour = p.pour;
+		if ( p.grout ) out.grout = p.grout;
 		if ( p.against === 'all' || p.against.length ) out.against = p.against;
 
 	} else {
@@ -620,13 +625,6 @@ export function extrudeRings( item ) {
 	return tiersOf( p ).map( t => t.points.map( site ) );
 
 }
-
-export const extrudeWorkLevels = item => {
-
-	const l = extrudeLevels( normaliseExtrude( item.params ), 0 );
-	return { bottom: l.bottom, top: l.top };
-
-};
 
 // view_site's shape for an extruded pour: its biggest tier's outline, labelled (VERIFY, cut).
 export function extrudeShapeOn( item, index, colours ) {
@@ -665,7 +663,7 @@ async function cutExisting( kit, context, args ) {
 			if ( p.status !== 'existing' ) throw new kit.ToolError( `Item ${ i } (${ p.label }) is ${ p.status === 'demo' ? 'all to be demolished already' : 'new concrete, not existing' }: cut_existing cuts existing work` );
 			const shape = pourShape( item.kind, p );
 			if ( shape.outline.length !== 1 || shape.outline[ 0 ].length > MAX_POINTS ) throw new kit.ToolError( `Item ${ i } (${ p.label }) runs round a loop: add it as existing structures (add_existing) to cut it` );
-			const levels = pourLevels( item.kind, p, 0 );
+			const levels = levelsOf( item, layout.items );
 			const params = { label: p.label, points: shape.outline[ 0 ].map( q => [ round( q[ 0 ] ), round( q[ 1 ] ) ] ), height: round3( levels.top - levels.bottom ), ...p.levelBy === 'ground' ? {} : { levelBy: 'level', bottom: round3( levels.bottom ) } };
 			item = { ...item, kind: EXISTING, name: p.label || item.name, params: saveExisting( normaliseExisting( params ) ) };
 			layout.items[ i ] = item;
@@ -757,8 +755,8 @@ export function concreteSources( kit, items ) {
 
 		if ( kit.isPourItem( item ) ) {
 
-			const rings = kit.ringsOnSite( item );
-			const levels = pourLevels( item.kind, kit.pourOf( item ), 0 );
+			const rings = ringsOnSite( item );
+			const levels = levelsOf( item, items );
 			return [ { name: item.params?.label || item.name, rings, bottom: levels.bottom, top: levels.top, status: kit.pourOf( item ).status } ];
 
 		}
@@ -826,14 +824,22 @@ async function importUnderlay( kit, context, args ) {
 		}
 
 		if ( url.protocol !== 'https:' ) throw new kit.ToolError( 'url: https only' );
-		const res = await fetch( url, { signal: AbortSignal.timeout( DXF_WAIT ), redirect: 'follow' } ).catch( () => null );
-		if ( ! res || ! res.ok ) throw new kit.ToolError( `url: couldn't fetch it${ res ? ` (HTTP ${ res.status })` : '' }` );
-		const length = Number( res.headers.get( 'content-length' ) );
-		if ( length > DXF_BYTES ) throw new kit.ToolError( `url: ${ Math.round( length / 1e6 ) } MB is more than a DXF can be here (${ DXF_BYTES / 1e6 | 0 } MB)` );
-		const bytes = new Uint8Array( await res.arrayBuffer() );
-		if ( bytes.length > DXF_BYTES ) throw new kit.ToolError( `url: more than ${ DXF_BYTES / 1e6 | 0 } MB` );
-		source = bytes;
-		name ??= decodeURIComponent( url.pathname.split( '/' ).pop() || 'drawing.dxf' );
+		// The project's theirs before anything's fetched for it.
+		await kit.ownProject( context.env, context.account, args.project_id );
+		source = await fetchDxf( kit, url );
+		if ( name === null ) {
+
+			try {
+
+				name = decodeURIComponent( url.pathname.split( '/' ).pop() || 'drawing.dxf' );
+
+			} catch {
+
+				throw new kit.ToolError( 'url: its file name isn\'t valid percent-encoding: give name, or fix the URL' );
+
+			}
+
+		}
 
 	}
 
@@ -880,6 +886,85 @@ async function importUnderlay( kit, context, args ) {
 		return `Imported ${ name } (index ${ layout.items.length - 1 }) as a CAD underlay: units ${ params.units } (${ report.guessedUnits ? 'guessed: give units if that\'s wrong' : 'as the DXF says' }; a unit is ${ k } m), ${ Math.round( report.bytes / 1000 ) } kB of the project's ${ Math.round( room / 1000 ) } kB of room, placed ${ placement === 'site' ? 'by its own coordinates (metres east and north of the site point, in its units)' : placement === 'centre' ? 'with its middle on the site point' : `its point (${ placement.base.join( ', ' ) }) at (${ placed.east }, ${ placed.north })` }${ rotation ? `, turned ${ rotation }°` : '' }${ level === null ? ', draped on the ground' : `, flat at ${ level } m` }. On the site it spans ${ round( box.east0 ) } to ${ round( box.east1 ) } m east, ${ round( box.north0 ) } to ${ round( box.north1 ) } m north. ${ layers.length } layers: ${ layers.join( '; ' ) }.${ notes } list_layers gives each layer's extents; add_concrete, add_existing and add_trench take outline_from / path_from { layer, near }.`;
 
 	} );
+
+}
+
+// A DXF by https URL: redirects followed by hand (at most DXF_HOPS, each https), its body read as it
+// comes and refused past DXF_BYTES, all within DXF_WAIT. Its bytes.
+export async function fetchDxf( kit, url ) {
+
+	const signal = AbortSignal.timeout( DXF_WAIT );
+	let res = null;
+	for ( let hop = 0; ; hop ++ ) {
+
+		res = await fetch( url, { signal, redirect: 'manual' } ).catch( () => null );
+		if ( ! res ) throw new kit.ToolError( 'url: couldn\'t fetch it' );
+		if ( res.status < 300 || res.status >= 400 ) break;
+		const to = res.headers.get( 'location' );
+		await res.body?.cancel().catch( () => {} );
+		if ( ! to || hop >= DXF_HOPS ) throw new kit.ToolError( `url: ${ to ? `more than ${ DXF_HOPS } redirects` : `a redirect (HTTP ${ res.status }) with nowhere to go` }` );
+		try {
+
+			url = new URL( to, url );
+
+		} catch {
+
+			throw new kit.ToolError( 'url: it redirects to something that isn\'t a URL' );
+
+		}
+
+		if ( url.protocol !== 'https:' ) throw new kit.ToolError( 'url: it redirects off https; https only' );
+
+	}
+
+	if ( ! res.ok ) throw new kit.ToolError( `url: couldn't fetch it (HTTP ${ res.status })` );
+	const length = Number( res.headers.get( 'content-length' ) );
+	const tooBig = () => new kit.ToolError( `url: more than ${ DXF_BYTES / 1e6 | 0 } MB, more than a DXF can be here` );
+	if ( length > DXF_BYTES ) {
+
+		await res.body?.cancel().catch( () => {} );
+		throw tooBig();
+
+	}
+
+	const chunks = [];
+	let total = 0;
+	const reader = res.body.getReader();
+	try {
+
+		for ( ;; ) {
+
+			const { done, value } = await reader.read();
+			if ( done ) break;
+			total += value.length;
+			if ( total > DXF_BYTES ) {
+
+				await reader.cancel().catch( () => {} );
+				throw tooBig();
+
+			}
+
+			chunks.push( value );
+
+		}
+
+	} catch ( err ) {
+
+		if ( err instanceof kit.ToolError ) throw err;
+		throw new kit.ToolError( 'url: the download was cut off (or took too long)' );
+
+	}
+
+	const bytes = new Uint8Array( total );
+	let at = 0;
+	for ( const chunk of chunks ) {
+
+		bytes.set( chunk, at );
+		at += chunk.length;
+
+	}
+
+	return bytes;
 
 }
 
@@ -1101,8 +1186,9 @@ export function shapeFromLayer( kit, layout, spec, mode ) {
 
 }
 
-// A tool's outline_from / path_from (and its steps') turned into points before it runs.
-async function fromLayers( kit, context, args, mode ) {
+// A tool's outline_from / path_from (and its steps') turned into points before it runs. mode:
+// 'outline' or 'path' (add_concrete's by its element unless given). add_concrete_batch's elements too.
+export async function fromLayers( kit, context, args, mode = args.element === 'slab' || args.element === 'extrude' || args.element === 'pad-footing' ? 'outline' : 'path' ) {
 
 	const uses = given( args.outline_from ) || given( args.path_from ) || ( Array.isArray( args.steps ) && args.steps.some( s => given( s?.outline_from ) ) );
 	if ( ! uses ) return args;

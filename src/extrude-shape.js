@@ -374,6 +374,15 @@ export function solidShape( params ) {
 
 }
 
+// The tiers a cut at `at` (m over its bottom) goes through: those it's within, or where it's on a
+// step (between tiers), the tiers just below it.
+export function cutTiers( tiers, at ) {
+
+	const within = tiers.filter( t => at > t.from + 1e-9 && at < t.to - 1e-9 );
+	return within.length ? within : tiers.filter( t => at > t.from + 1e-9 && Math.abs( at - t.to ) <= 1e-9 );
+
+}
+
 // A tier's levels for a section (site-section.js's concrete tiers): { points, bottom, top,
 // chamfer: { top, bottom } } with bottom its from plus `base`.
 export function sectionTiers( shape, base ) {

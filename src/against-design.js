@@ -87,12 +87,16 @@ const boxy = ( kind, params ) => ( kind === COLUMN && params.section !== 'round'
 const frontFirst = ( kind, params ) => boxy( kind, params ) && params.faceOrder !== 'south';
 
 // A pad's or column's faces as the P panel and add_concrete name them now: what its against (and
-// faces typed in the old order) become in the front-first order, { against, faceOrder: 'front' };
-// unchanged for any other pour. `against`: faces in the order params has.
+// faces typed in the old order) become in the front-first order, { against, faceOrder: 'front' },
+// and its dowelFace with them where it had faces in the old order; unchanged for any other pour. `against`: faces in the order params has.
 export function inFrontOrder( kind, params, against = params.against ) {
 
 	if ( ! boxy( kind, params ) ) return { against };
-	return { against: params.faceOrder === 'south' && Array.isArray( against ) ? againstOf( against.map( n => SWAP[ n ] ?? n ) ) : against, faceOrder: 'front' };
+	const old = params.faceOrder === 'south';
+	const out = { against: old && Array.isArray( against ) ? againstOf( against.map( n => SWAP[ n ] ?? n ) ) : against, faceOrder: 'front' };
+	// Its dowels' faces likewise, numbered in the order it had.
+	if ( old && Array.isArray( params.dowelFace ) && params.dowelFace.length ) out.dowelFace = [ ...new Set( params.dowelFace.map( n => SWAP[ n ] ?? n ) ) ].sort( ( a, b ) => a - b );
+	return out;
 
 }
 

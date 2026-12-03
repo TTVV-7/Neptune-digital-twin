@@ -9,9 +9,10 @@
 
 import { DEMO_DENSITY, FOOTING, GROUTS, isExisting, pourShape } from './concrete-design.js';
 import { orderOf } from './concrete-sizes.js';
-import { EXISTING, existingShape, normaliseExisting } from './existing-design.js';
+import { EXISTING, existingDemo, existingLevels, normaliseExisting } from './existing-design.js';
 import { EMBED, embedTakeoff, normaliseEmbed } from './embed-design.js';
-import { isPourItem, pourParams, pourWorks, ringsOnSite, toFrame, levelsOf } from './pour-works.js';
+import { EXTRUDE, normaliseExtrude } from './extrude-design.js';
+import { extrudeWorks, isExtrudeItem, isPourItem, isWorkItem, levelsOf, pourParams, pourWorks, tiersOnSite, toFrame, topRings } from './pour-works.js';
 
 // A mixer truck's load (m³): the library's 10 yd³ truck.
 export const TRUCK_M3 = 7.65;
@@ -82,13 +83,14 @@ export function embedConcrete( item, items ) {
 
 	const params = normaliseEmbed( item.params );
 	const pour = params.on ? items.find( other => other.id === params.on ) : null;
-	if ( ! pour ) return null;
-	const rings = ringsOnSite( pour );
-	if ( ! rings ) return null;
-	const frame = toFrame( item );
+	if ( ! pour || ! ( pour.kind === EXISTING || isExtrudeItem( pour ) || isPourItem( pour ) ) ) return null;
+	// Set in its top (cut existing work's, the cut): the tiers that make it.
 	const levels = levelsOf( pour, items );
-	const existing = pour.kind === EXISTING || ( isPourItem( pour ) && isExisting( pourParams( pour ) ) );
-	return { item: pour, label: pour.params?.label || pour.name || 'it', rings: rings.map( ring => ring.map( frame ) ), depth: levels.top - levels.bottom, existing };
+	const tiers = tiersOnSite( pour, items, levels );
+	if ( ! tiers.length ) return null;
+	const frame = toFrame( item );
+	const existing = pour.kind === EXISTING || isWorkItem( pour ) || ( isPourItem( pour ) && isExisting( pourParams( pour ) ) );
+	return { item: pour, label: pour.params?.label || pour.name || 'it', rings: topRings( tiers ).map( ring => ring.map( frame ) ), depth: levels.top - levels.bottom, existing };
 
 }
 
@@ -100,8 +102,32 @@ export function takeoff( items, { groupBy = 'status', truckM3 = TRUCK_M3, design
 
 }
 
-// Each item's line with what it's grouped by: [ { label, status, pour, line } ].
-export function linesOf( items, designs = null ) {
+// An extruded pour's line (pour-works.js extrudeWorks' design): new, its concrete to order, form
+// contact, bars and grout; demo, or existing cut at a level, what comes out.
+export function extrudeLine( design ) {
+
+	const line = blank( null );
+	if ( design.params.status !== 'new' ) {
+
+		if ( design.demo ) Object.assign( line, { demo: design.demo.volume, demoT: design.demo.tonnes } );
+		return line;
+
+	}
+
+	line.concrete = design.shape.volume;
+	line.order = design.order.total;
+	line.forms = design.forms.contact;
+	for ( const [ size, kg ] of Object.entries( design.rebar.mass ) ) line.rebar[ size ] = kg;
+	line.rebarKg = design.rebar.total;
+	if ( design.grout ) line.grout += design.grout.volume;
+	return line;
+
+}
+
+// Each item's line with what it's grouped by: [ { label, status, pour, line } ]. context: the items
+// they're worked out among (what they stand on, are cast against, are set in), all of `items` unless
+// given.
+export function linesOf( items, designs = null, context = items ) {
 
 	const out = [];
 	for ( const item of items ) {
@@ -110,21 +136,30 @@ export function linesOf( items, designs = null ) {
 
 			const params = pourParams( item );
 			if ( params.status === 'existing' ) continue;
-			const design = designs?.get( item ) ?? pourWorks( item, items );
+			const design = designs?.get( item ) ?? pourWorks( item, context );
 			out.push( { item, label: params.label || item.name || item.kind, status: params.status, pour: params.status === 'demo' ? 'demo' : params.pour || '(no pour)', kind: item.kind === FOOTING && params.shape === 'pad' ? 'pad-footing' : item.kind, line: pourLine( item.kind, params, design ) } );
 
 		} else if ( item.kind === EXISTING && item.params ) {
 
+			// Demo, all of it; existing cut at a level, what's over the cut.
 			const params = normaliseExisting( item.params );
-			if ( params.status !== 'demo' ) continue;
-			const volume = existingShape( params ).volume;
-			out.push( { item, label: params.label, status: 'demo', pour: 'demo', kind: EXISTING, line: { ...blank( null ), demo: volume, demoT: volume * DEMO_DENSITY } } );
+			const demo = existingDemo( params, existingLevels( params, 0 ) );
+			if ( ! demo ) continue;
+			out.push( { item, label: params.label, status: 'demo', pour: 'demo', kind: EXISTING, line: { ...blank( null ), demo: demo.volume, demoT: demo.volume * DEMO_DENSITY } } );
+
+		} else if ( isExtrudeItem( item ) ) {
+
+			const design = designs?.get( item ) ?? extrudeWorks( item, context );
+			const { params } = design;
+			if ( params.status !== 'new' && ! design.demo ) continue;
+			const status = params.status === 'new' ? 'new' : 'demo';
+			out.push( { item, label: params.label || item.name || EXTRUDE, status, pour: status === 'demo' ? 'demo' : params.pour || '(no pour)', kind: EXTRUDE, line: extrudeLine( design ) } );
 
 		} else if ( item.kind === EMBED && item.params ) {
 
 			const params = normaliseEmbed( item.params );
-			const concrete = embedConcrete( item, items );
-			const into = concrete?.item && isPourItem( concrete.item ) ? pourParams( concrete.item ) : null;
+			const concrete = embedConcrete( item, context );
+			const into = concrete?.item && isPourItem( concrete.item ) ? pourParams( concrete.item ) : concrete?.item && isExtrudeItem( concrete.item ) ? normaliseExtrude( concrete.item.params ) : null;
 			out.push( { item, label: params.label, status: 'new', pour: into?.pour || '(no pour)', into: concrete?.label ?? null, kind: EMBED, line: embedLine( embedTakeoff( params, concrete ) ) } );
 
 		}

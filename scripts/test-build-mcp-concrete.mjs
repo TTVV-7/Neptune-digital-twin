@@ -242,3 +242,70 @@ test( 'add_concrete_batch: "$0" references, one save, their takeoff; all or noth
 	ok( await tool( 'add_concrete_batch', { project_id: project, version, elements: [ { element: 'column', east: 0.2, north: 20, width: 0.3, on: before } ] } ) );
 
 } );
+
+test( 'extruded pours and cut existing work with the concrete tools: on, against_item, add_embed, pour, grout, takeoff, batch', async () => {
+
+	const { tools } = ( await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: ++ rpcId, method: 'tools/list', params: {} }, headers: { Authorization: `Bearer ${ tokens.access_token }`, Accept: 'application/json, text/event-stream' } } ) ).json.result;
+	// add_concrete's own top described, and an extrude's beside it.
+	const top = tools.find( t => t.name === 'add_concrete' ).inputSchema.properties.top.description;
+	assert.match( top, /instead of height \(wall, column\)/ );
+	assert.match( top, /an extrude's top/ );
+
+	project = ok( await tool( 'create_project', { name: 'Shapes and concrete', blank: true } ) ).value.project_id;
+	const square = ( e, n, w, l = w ) => [ { east: e - w / 2, north: n - l / 2 }, { east: e + w / 2, north: n - l / 2 }, { east: e + w / 2, north: n + l / 2 }, { east: e - w / 2, north: n + l / 2 } ];
+	// An existing extruded block (index 0): stood on, cast against, set in.
+	ok( await tool( 'add_concrete', { project_id: project, element: 'extrude', status: 'existing', points: square( 0, 0, 4, 2 ), bottom: - 1, top: 0, label: 'X1' } ) );
+	const v = async () => ( await listed() ).version;
+	const wall = ok( await tool( 'add_concrete', { project_id: project, version: await v(), element: 'wall', points: [ { east: - 1.5, north: 0 }, { east: 1.5, north: 0 } ], height: 2, on: 0 } ) );
+	assert.match( wall.text, /standing on X1 .*its top at 2 m/ );
+	const pad = ok( await tool( 'add_concrete', { project_id: project, version: await v(), element: 'pad-footing', east: 0, north: 1.5, width: 1, length: 1, bottom: - 1, depth: 0.5, against_item: 0 } ) );
+	assert.match( pad.text, /face 3 \(south\) cast against X1/ );
+	const rods = ok( await tool( 'add_embed', { project_id: project, version: await v(), into: 0 } ) );
+	assert.match( rods.text, /into X1 \(existing: drilled and epoxied\), its top at 0 m/ );
+
+	// A 3 m existing block cut at 1 m: what stands on it sits at the cut; cast against it, 1 m of face.
+	ok( await tool( 'add_existing', { project_id: project, points: square( 20, 0, 4, 2 ), bottom: 0, top: 3, label: 'E1' } ) );
+	let { items, version } = await listed();
+	const e1 = items.findIndex( i => i.label === 'E1' );
+	ok( await tool( 'cut_existing', { project_id: project, version: ( await listed() ).version, index: e1, cut_at: 1 } ) );
+	assert.match( ok( await tool( 'add_concrete', { project_id: project, version: await v(), element: 'wall', points: [ { east: 19, north: 0 }, { east: 21, north: 0 } ], height: 3, on: e1 } ) ).text, /its top at 4 m/ );
+	const against = ok( await tool( 'add_concrete', { project_id: project, version: await v(), element: 'wall', points: [ { east: 18, north: 1.1 }, { east: 22, north: 1.1 } ], bottom: 0, height: 3, thickness: 0.2, against_item: e1 } ) );
+	assert.match( against.text, /cast against E1 \(4\.0 m² less\)/ );
+
+	// A new extrude against it by index, in a pour, grouted; another by face number; dowels refused.
+	const block = ok( await tool( 'add_concrete', { project_id: project, version: await v(), element: 'extrude', points: square( 20, - 2, 2 ), bottom: 0, height: 2, against_item: e1, pour: 'Pour X', grout: { thickness: 0.02 } } ) );
+	assert.match( block.text, /face 3 cast against E1 \(2\.00 m² less\)/ );
+	assert.match( block.text, /Grout: Non-shrink grout 20 mm on 4\.00 m²/ );
+	assert.match( block.text, /In Pour X\./ );
+	ok( await tool( 'add_concrete', { project_id: project, element: 'extrude', points: square( 30, 0, 1 ), against_faces: '2,3', label: 'XF' } ) );
+	( { items, version } = await listed() );
+	assert.deepEqual( items.find( i => i.label === 'XF' ).against, [ 2, 3 ] );
+	assert.deepEqual( [ items.at( - 2 ).pour, items.at( - 2 ).grout ], [ 'Pour X', 0.02 ] );
+	assert.match( ( await tool( 'add_concrete', { project_id: project, element: 'extrude', points: square( 30, 5, 1 ), dowels: { size: '15M' } } ) ).text, /dowels: an extruded pour's dowels aren't designed here/ );
+
+	// An existing column on a footing, cut: its levels from what it stands on.
+	ok( await tool( 'add_concrete', { project_id: project, element: 'pad-footing', east: 40, north: 0, width: 1, length: 1, depth: 0.5, bottom: 0, label: 'F9' } ) );
+	( { items, version } = await listed() );
+	ok( await tool( 'add_concrete', { project_id: project, version, element: 'column', east: 40, north: 0, width: 0.4, height: 2, on: items.length - 1, status: 'existing', label: 'C9' } ) );
+	( { items, version } = await listed() );
+	assert.match( ok( await tool( 'cut_existing', { project_id: project, version, index: items.length - 1, cut_at: 1.5 } ) ).text, /cut at 1\.500 m.*: 0\.160 m³ above it/ );
+
+	// The takeoff: the extrude in its pour with its truck, E1's and C9's tops to come out.
+	const byPour = ok( await tool( 'takeoff', { project_id: project, group_by: 'pour' } ) ).value;
+	const x = byPour.rows.find( r => r.group === 'Pour X' );
+	assert.deepEqual( [ x.items, x.concrete_m3, x.order_m3, x.trucks, x.form_contact_m2 ], [ [ 'X2' ], 8, 8.5, 2, 14 ] );
+	assert.ok( Math.abs( x.grout_m3 - 0.08 ) < 1e-9 );
+	assert.equal( byPour.rows.find( r => r.group === 'demo' ).demo_m3, 16.16 );
+
+	// A batch: an existing extrude, a column on it and an extrude against it by "$0".
+	const batch = ok( await tool( 'add_concrete_batch', { project_id: project, elements: [
+		{ element: 'extrude', status: 'existing', points: square( 60, 0, 2 ), bottom: - 1, top: 0, label: 'BX' },
+		{ element: 'column', east: 60, north: 0, width: 0.4, height: 1, on: '$0', label: 'BC' },
+		{ element: 'extrude', points: square( 60, 1.5, 1 ), bottom: - 1, height: 1, against_item: '$0', label: 'BY', pour: 'Pour B' },
+	] } ) );
+	assert.match( batch.text, /\[\$0 = index \d+\] Placed BX \(index \d+\), existing: an extrude/ );
+	assert.match( batch.text, /\[\$1 = index \d+\] Placed BC, .*standing on BX/ );
+	assert.match( batch.text, /\[\$2 = index \d+\] Placed BY .*face 1 cast against BX \(1\.00 m² less\)/ );
+	assert.match( batch.text, /Together: \{"rows":\[.*"group":"Pour B"/ );
+
+} );

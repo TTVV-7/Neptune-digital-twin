@@ -11,7 +11,7 @@ import { existingDemo, existingLevels, existingNotes, existingShape, normaliseEx
 import { pourShape } from '../src/concrete-design.js';
 import { sectionLine, siteSection } from '../src/site-section.js';
 import { sectionView } from '../worker/drive/section-view.js';
-import { joinLines } from '../worker/drive/mcp-shapes.js';
+import { fetchDxf, joinLines } from '../worker/drive/mcp-shapes.js';
 
 const near = ( a, b, tol = 1e-6, what = '' ) => assert.ok( Math.abs( a - b ) <= tol, `${ what } ${ a } vs ${ b }` );
 const SQUARE = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ];
@@ -124,5 +124,62 @@ test( 'lines end to end join into a loop (outline_from), open ones stay a path',
 	assert.equal( loops.filter( l => l.closed ).length, 1 );
 	assert.equal( loops.find( l => l.closed ).points.length, 5 );
 	assert.equal( loops.filter( l => ! l.closed ).length, 1 );
+
+} );
+
+test( 'a saw cut on a step: the tier just below it', () => {
+
+	const p = normaliseExtrude( { status: 'existing', levelBy: 'level', bottom: 0, cutAt: 1, steps: [ { points: L1, from: 0, to: 1 }, { points: L2, from: 1, to: 2 } ] } );
+	const demo = demoOf( p, extrudeShape( p ), extrudeLevels( p, 0 ) );
+	near( demo.cut.length, insetTerms( L1 ).perimeter, 1e-6, 'length' );
+	near( demo.cut.area, insetTerms( L1 ).area, 1e-6, 'area' );
+
+} );
+
+test( 'a DXF by URL: redirects checked hop by hop, the body capped as it streams', async () => {
+
+	class ToolError extends Error {}
+	const kit = { ToolError };
+	const real = globalThis.fetch;
+	const seen = [];
+	const big = () => new ReadableStream( { pull( c ) {
+
+		seen.push( 'chunk' );
+		c.enqueue( new Uint8Array( 1024 * 1024 ) );
+
+	} } );
+	globalThis.fetch = async ( url, init ) => {
+
+		assert.equal( init.redirect, 'manual' );
+		const u = String( url );
+		if ( u.endsWith( '/to-http' ) ) return new Response( null, { status: 302, headers: { location: 'http://example.com/a.dxf' } } );
+		if ( u.endsWith( '/hop' ) ) return new Response( null, { status: 301, headers: { location: '/ok.dxf' } } );
+		if ( u.endsWith( '/ok.dxf' ) ) return new Response( '0\nEOF\n' );
+		if ( u.endsWith( '/huge.dxf' ) ) return new Response( big() );
+		return new Response( 'no', { status: 404 } );
+
+	};
+	try {
+
+		await assert.rejects( fetchDxf( kit, new URL( 'https://example.com/to-http' ) ), /redirects off https/ );
+		assert.equal( new TextDecoder().decode( await fetchDxf( kit, new URL( 'https://example.com/hop' ) ) ), '0\nEOF\n' );
+		await assert.rejects( fetchDxf( kit, new URL( 'https://example.com/huge.dxf' ) ), /more than 12 MB/ );
+		assert.ok( seen.length <= 14, `${ seen.length } MB read` );
+		await assert.rejects( fetchDxf( kit, new URL( 'https://example.com/none' ) ), /HTTP 404/ );
+
+	} finally {
+
+		globalThis.fetch = real;
+
+	}
+
+} );
+
+test( 'an extrude\'s pour and grout: kept and saved only where set', () => {
+
+	assert.deepEqual( saveExtrude( normaliseExtrude( { points: SQUARE } ) ), { points: SQUARE } );
+	const p = normaliseExtrude( { points: SQUARE, pour: ' Pour 2 ', grout: 0.025 } );
+	assert.deepEqual( [ p.pour, p.grout ], [ 'Pour 2', 0.025 ] );
+	assert.deepEqual( saveExtrude( p ), { points: SQUARE, pour: 'Pour 2', grout: 0.025 } );
 
 } );
