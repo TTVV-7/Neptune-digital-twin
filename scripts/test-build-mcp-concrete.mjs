@@ -14,6 +14,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { CLIENT_ID, makeKey, makeToken, serveKeys, startWorker } from './worker-harness.mjs';
+import { logAppend, onlyAppended, onlyAppendedSince } from '../worker/drive/mcp-appends.js';
 
 const PORT = Number( process.env.TEST_BUILD_MCP_CONCRETE_PORT ) || 7611;
 const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
@@ -342,6 +343,25 @@ test( 'a stale version passes while every change since only appended: parallel a
 	assert.match( refused.text, /changed since those indexes were read \(something removed, moved or edited/ );
 	assert.ok( ( await tool( 'add_embed', { project_id: project, version: now, into: 0 } ) ).error, 'the version before the move is stale too' );
 	ok( await tool( 'add_embed', { project_id: project, version: ( await listed() ).version, into: 0, label: 'AR8' } ) );
+
+} );
+
+test( 'the append log: ids stamped in count as appending; a log saved with a loop in it (or made over a later version) ends, not hangs', () => {
+
+	const before = [ { name: 'P1', east: 0 } ].map( i => JSON.stringify( i ) );
+	assert.equal( onlyAppended( before, [ { name: 'P1', east: 0, id: 'abc' }, { name: 'AR1' } ] ), true );
+	assert.equal( onlyAppended( before, [ { name: 'P1', east: 1 }, { name: 'AR1' } ] ), false );
+	const layout = { items: [], extras: {} };
+	logAppend( layout, { v: 20, from: 10, n: 1 } );
+	logAppend( layout, { v: 30, from: 20, n: 2 } );
+	assert.equal( onlyAppendedSince( layout, 30, 10 ), true );
+	assert.equal( onlyAppendedSince( layout, 30, 15 ), false );
+	// Saved by hand (or by an old editor) with entries that loop: left out, so the walk back ends.
+	layout.extras.mcpAppends.push( { v: 40, from: 40 }, { v: 50, from: 60 }, { v: 60, from: 50 } );
+	assert.equal( onlyAppendedSince( layout, 40, 10 ), false );
+	assert.equal( onlyAppendedSince( layout, 60, 10 ), false );
+	logAppend( layout, null );
+	assert.equal( layout.extras.mcpAppends, undefined );
 
 } );
 

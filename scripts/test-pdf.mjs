@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import { parseDxf } from '../src/dxf.js';
 import { POINT_MM, PdfError, lzwDecode, parsePdf, pdfInMillimetres, pdfReferences, pdfScale } from '../src/pdf.js';
 import { decodeLayer, makeUnderlay } from '../src/cad-underlay-design.js';
-import { dxfAsPdf, encryptedPdf, ocgPdf, rasterPdf, simplePdf } from './pdf-fixtures.mjs';
+import { dxfAsPdf, encryptedPdf, handPdf, ocgPdf, rasterPdf, simplePdf, stream } from './pdf-fixtures.mjs';
 
 const near = ( a, b, tol = 0.01 ) => Math.abs( a - b ) <= tol;
 const samePoint = ( p, q, tol = 0.01 ) => near( p[ 0 ], q[ 0 ], tol ) && near( p[ 1 ], q[ 1 ], tol );
@@ -178,5 +178,35 @@ test( 'stored as an underlay: its rectangles closed, at 1:50 in millimetres', as
 	assert.ok( near( Math.max( ...xs ) - Math.min( ...xs ), 100 * POINT_MM * 50 / 1000, 0.002 ) );
 	assert.ok( near( Math.max( ...ys ) - Math.min( ...ys ), 50 * POINT_MM * 50 / 1000, 0.002 ) );
 	assert.equal( layer.texts.length, 2 );
+
+} );
+
+test( 'malformed and hostile files end quickly: a form drawing itself over and over, an object stream claiming millions of objects, an LZW stream past the cap', async () => {
+
+	const page = ( contents, res = '' ) => [
+		'<< /Type /Catalog /Pages 2 0 R >>',
+		'<< /Type /Pages /Kids [ 3 0 R ] /Count 1 >>',
+		`<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 612 792 ] /Resources << ${ res } >> /Contents 4 0 R >>`,
+		stream( contents ),
+	];
+	// 50 calls of itself at each of 12 levels: 50^12 drawings, cut short at the operations' cap.
+	let t0 = Date.now();
+	const calls = Array.from( { length: 50 }, () => '/X Do' ).join( '\n' );
+	const forms = await parsePdf( handPdf( [ ...page( '/X Do', '/XObject << /X 5 0 R >>' ), stream( `0 0 m 1 1 l S\n${ calls }`, '/Type /XObject /Subtype /Form /BBox [ 0 0 10 10 ] /Resources << /XObject << /X 5 0 R >> >>' ) ] ) );
+	assert.ok( Date.now() - t0 < 15000, `${ Date.now() - t0 } ms` );
+	assert.ok( forms.lines.length > 0 );
+	assert.match( forms.warnings.join( ' ' ), /Only the first \d+ drawing operations read/ );
+	// N of 300 million in an object stream holding one pair.
+	t0 = Date.now();
+	const objstm = await parsePdf( handPdf( [ ...page( '0 0 m 100 100 l S' ), stream( '6 0', '/Type /ObjStm /N 300000000 /First 4' ) ] ) );
+	assert.ok( Date.now() - t0 < 2000, `${ Date.now() - t0 } ms` );
+	assert.equal( objstm.lines.length, 1 );
+	// LZW codes each a letter longer than the last: past the most it may unpack to, refused.
+	const codes = [ 65 ];
+	for ( let c = 258; c < 511; c ++ ) codes.push( c );
+	const bits = codes.flatMap( c => Array.from( { length: 9 }, ( _, b ) => ( c >> ( 8 - b ) ) & 1 ) );
+	const bytes = Uint8Array.from( { length: Math.ceil( bits.length / 8 ) }, ( _, i ) => parseInt( bits.slice( i * 8, i * 8 + 8 ).join( '' ).padEnd( 8, '0' ), 2 ) );
+	assert.equal( lzwDecode( bytes ).length, 32385 );
+	assert.throws( () => lzwDecode( bytes, 1, 10000 ), PdfError );
 
 } );

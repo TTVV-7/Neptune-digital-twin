@@ -48,6 +48,9 @@ export const POINT_MM = 25.4 / 72;
 // The most points a page's linework may come to, and the most bytes its decoded streams may.
 const MOST_POINTS = 2000000;
 const MOST_DECODED = 96 * 1024 * 1024;
+// The most content operators a page is read for, forms drawn within forms counted each time they're
+// drawn (a form drawing itself many times over grows as a power of its depth).
+const MOST_OPERATORS = 4000000;
 const NO_LINEWORK = 'export it from CAD as DXF or vector PDF';
 
 class Name {
@@ -401,7 +404,7 @@ function unpredict( bytes, parms ) {
 }
 
 // LZW, as older PDFs (Acrobat 2 and 3) packed their content.
-export function lzwDecode( bytes, early = 1 ) {
+export function lzwDecode( bytes, early = 1, most = MOST_DECODED ) {
 
 	const out = [];
 	let table = [], prev = null, bits = 9, buf = 0, have = 0, i = 0;
@@ -443,6 +446,7 @@ export function lzwDecode( bytes, early = 1 ) {
 
 		}
 
+		if ( out.length + entry.length > most ) throw new PdfError( 'a stream in it unpacks to more than can be read here' );
 		for ( const b of entry ) out.push( b );
 		if ( prev && table.length < 4096 ) table.push( [ ...prev, entry[ 0 ] ] );
 		prev = entry;
@@ -493,11 +497,12 @@ function ascii85( s ) {
 
 }
 
-function runLength( bytes ) {
+function runLength( bytes, most = MOST_DECODED ) {
 
 	const out = [];
 	for ( let i = 0; i < bytes.length; ) {
 
+		if ( out.length > most ) throw new PdfError( 'a stream in it unpacks to more than can be read here' );
 		const n = bytes[ i ++ ];
 		if ( n === 128 ) break;
 		if ( n < 128 ) {
@@ -624,10 +629,17 @@ class PdfFile {
 			}
 
 			const first = Number( this.resolve( value.dict.First ) ) || 0;
-			const n = Number( this.resolve( value.dict.N ) ) || 0;
+			// No more pairs than its text holds (N is the file's word for it).
+			const n = Math.min( Number( this.resolve( value.dict.N ) ) || 0, text.length );
 			const lx = new Lexer( text, 0, false );
 			const pairs = [];
-			for ( let i = 0; i < n; i ++ ) pairs.push( [ lx.token(), lx.token() ] );
+			for ( let i = 0; i < n; i ++ ) {
+
+				const pair = [ lx.token(), lx.token() ];
+				if ( pair[ 1 ] === EOF ) break;
+				pairs.push( pair );
+
+			}
 			for ( const [ objNum, offset ] of pairs ) {
 
 				if ( typeof objNum !== 'number' || typeof offset !== 'number' || this.objects.has( objNum ) ) continue;
@@ -677,14 +689,14 @@ class PdfFile {
 
 			const f = filters[ i ];
 			if ( f === 'FlateDecode' || f === 'Fl' ) bytes = unpredict( await inflate( bytes ), parms[ i ] );
-			else if ( f === 'LZWDecode' || f === 'LZW' ) bytes = unpredict( lzwDecode( bytes, parms[ i ]?.EarlyChange ?? 1 ), parms[ i ] );
+			else if ( f === 'LZWDecode' || f === 'LZW' ) bytes = unpredict( lzwDecode( bytes, parms[ i ]?.EarlyChange ?? 1, MOST_DECODED - this.decoded ), parms[ i ] );
 			else if ( f === 'ASCIIHexDecode' || f === 'AHx' ) {
 
 				const hex = latin1( bytes ).replace( />.*$/s, '' ).replace( /[^0-9a-fA-F]/g, '' );
 				bytes = Uint8Array.from( { length: Math.ceil( hex.length / 2 ) }, ( _, j ) => parseInt( hex.slice( j * 2, j * 2 + 2 ).padEnd( 2, '0' ), 16 ) );
 
 			} else if ( f === 'ASCII85Decode' || f === 'A85' ) bytes = ascii85( latin1( bytes ) );
-			else if ( f === 'RunLengthDecode' || f === 'RL' ) bytes = runLength( bytes );
+			else if ( f === 'RunLengthDecode' || f === 'RL' ) bytes = runLength( bytes, MOST_DECODED - this.decoded );
 			else return null;
 
 		}
@@ -792,7 +804,7 @@ export async function parsePdf( input, { page: number = 1 } = {} ) {
 	const paths = [];
 	const texts = [];
 	const warnings = [];
-	let images = 0, points = 0, unreadText = 0, tooMany = false;
+	let images = 0, points = 0, unreadText = 0, tooMany = false, operators = 0;
 
 	// Optional content: groups by object, their names, and those off in the default view.
 	const ocNames = new Map();
@@ -1148,7 +1160,7 @@ export async function parsePdf( input, { page: number = 1 } = {} ) {
 
 			}
 
-			if ( type !== 'Form' || depth > 12 ) return;
+			if ( type !== 'Form' || depth > 12 || operators > MOST_OPERATORS ) return;
 			let data = forms.get( xo );
 			if ( data === undefined ) {
 
@@ -1180,6 +1192,8 @@ export async function parsePdf( input, { page: number = 1 } = {} ) {
 			}
 
 			const op = t.word;
+			// So much read: the rest left (said in its warnings).
+			if ( ++ operators > MOST_OPERATORS ) break;
 			const a = ops;
 			const n = i => Number( a[ a.length - i ] ) || 0;
 			switch ( op ) {
@@ -1398,6 +1412,7 @@ export async function parsePdf( input, { page: number = 1 } = {} ) {
 	if ( images ) warnings.push( `Left out: ${ images } image${ images === 1 ? '' : 's' }` );
 	if ( unreadText ) warnings.push( `Left out: ${ unreadText } run${ unreadText === 1 ? '' : 's' } of text in fonts it doesn't say the letters of` );
 	if ( tooMany ) warnings.push( `Only the first ${ MOST_POINTS } points of its linework read` );
+	if ( operators > MOST_OPERATORS ) warnings.push( `Only the first ${ MOST_OPERATORS } drawing operations read (forms drawn within forms over and over)` );
 	return {
 		version: file.version,
 		units: null,

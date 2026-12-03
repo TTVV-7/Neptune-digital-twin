@@ -27,6 +27,7 @@ import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/dat
 import { againstOf, facesCompass, facesTouching, pourFaces } from '../../src/against-design.js';
 import { facesOnSite, fixedLevels, isWorkItem, levelsOf, pourWorks, ringsOnSite, tiersOnSite, topRings, touchingOf } from '../../src/pour-works.js';
 import { ADHESIVES } from '../../src/concrete-design.js';
+import { itemKey, logAppend, onlyAppended, onlyAppendedSince } from './mcp-appends.js';
 import { EMBED, INSTALLS as EMBED_INSTALLS, PATTERNS as EMBED_PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbed, saveEmbed } from '../../src/embed-design.js';
 import { GROUP_BY, TRUCK_M3, embedConcrete, linesOf, rowOut, tabulate } from '../../src/takeoff-design.js';
 import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
@@ -624,23 +625,8 @@ async function save( env, account, row, layout, now ) {
 
 }
 
-// The project's recent append-only changes, in its extras (which the editor's saves keep, as any
-// extras it doesn't know): [ { v: the version it made, from: the version it was made over, n: the
-// items before it } ], the newest last. A change that only appends adds one; any other change (or an
-// editor save, which adds none) breaks the chain, so a version from before it no longer passes.
-const APPENDS = 'mcpAppends';
-const APPENDS_KEPT = 32;
 // How many times a change is read and made again when another save lands first.
 const SAVE_TRIES = 12;
-
-// An item as compared for "unchanged": all but its id (given to one when something's set in it).
-function itemKey( item ) {
-
-	if ( ! item || typeof item !== 'object' ) return JSON.stringify( item );
-	const { id, ...rest } = item;
-	return JSON.stringify( rest );
-
-}
 
 // A change to a project: fn( layout ) changes it and says what it did. Given `version` (what
 // indexes were read from), it's refused if the project has been saved since, unless every save since
@@ -660,7 +646,7 @@ async function change( context, id, fn, { version, renumbers = false } = {} ) {
 		const before = row.layout.items.map( itemKey );
 		const said = fn( row.layout );
 		const { items } = row.layout;
-		const appended = items.length >= before.length && before.every( ( key, i ) => itemKey( items[ i ] ) === key );
+		const appended = onlyAppended( before, items );
 		const next = Math.max( now, row.updated_at + 1 );
 		logAppend( row.layout, appended ? { v: next, from: row.updated_at, n: before.length } : null );
 		const updatedAt = await save( env, account, row, row.layout, next );
@@ -678,21 +664,6 @@ async function change( context, id, fn, { version, renumbers = false } = {} ) {
 
 }
 
-// The append-only log (APPENDS) as saved, or [] where there's none.
-function appendsOf( layout ) {
-
-	const log = layout.extras?.[ APPENDS ];
-	return Array.isArray( log ) ? log.filter( e => e && Number.isFinite( e.v ) && Number.isFinite( e.from ) ) : [];
-
-}
-
-function logAppend( layout, entry ) {
-
-	if ( entry ) ( layout.extras ??= {} )[ APPENDS ] = [ ...appendsOf( layout ), entry ].slice( - APPENDS_KEPT );
-	else if ( layout.extras ) delete layout.extras[ APPENDS ];
-
-}
-
 // Indexes read at version `value` still hold: it's the project's version, or every save since it only
 // appended.
 function sameVersion( row, value ) {
@@ -700,10 +671,7 @@ function sameVersion( row, value ) {
 	if ( value === undefined || value === null ) throw new ToolError( 'version: the one get_project gave with the indexes' );
 	const wanted = Number( value );
 	if ( wanted === row.updated_at ) return;
-	const from = new Map( appendsOf( row.layout ).map( e => [ e.v, e.from ] ) );
-	let at = row.updated_at;
-	while ( at > wanted && from.has( at ) ) at = from.get( at );
-	if ( at !== wanted ) throw new ToolError( 'The project has changed since those indexes were read (something removed, moved or edited since, in the editor or by another change), so they may be other things now. get_project again for its indexes and version.' );
+	if ( ! onlyAppendedSince( row.layout, row.updated_at, wanted ) ) throw new ToolError( 'The project has changed since those indexes were read (something removed, moved or edited since, in the editor or by another change), so they may be other things now. get_project again for its indexes and version.' );
 
 }
 
