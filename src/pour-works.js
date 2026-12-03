@@ -447,19 +447,24 @@ export function extrudeDowels( item, params, levels, items, support = supportIte
 
 		} else {
 
+			// The faces asked for, over what's beside them (into, or existing work), sharing height with it:
+			// a face over only part of it, that part.
 			const list = [];
-			for ( const touch of touchingOf( item, params, levels, items, into ? [ into ] : null ) ) {
+			const others = into ? [ into ] : items.filter( other => other !== item && isWorkItem( other ) );
+			for ( const other of others ) {
 
-				const fresh = ! isWorkItem( touch.item );
-				for ( const n of touch.faces ) {
+				const fresh = ! isWorkItem( other );
+				const theirs = tiersOnSite( other, items );
+				for ( const face of faces ) {
 
-					if ( typeof d.face === 'number' && n !== d.face ) continue;
-					const face = faces[ n - 1 ];
-					for ( const tier of touch.spans[ n ] ) {
+					if ( typeof d.face === 'number' && face.n !== d.face ) continue;
+					const [ fb, ft ] = [ levels.bottom + face.from, levels.bottom + face.to ];
+					for ( const tier of theirs ) {
 
+						if ( Math.min( tier.top, ft ) - Math.max( tier.bottom, fb ) < 0.01 ) continue;
 						const rings = tier.rings.map( ring => ring.map( frame ) );
 						const part = faceOver( face, rings );
-						if ( part ) list.push( { face: part, label: touch.label, rings, y0: Math.max( tier.bottom - levels.bottom, face.from ), y1: Math.min( tier.top - levels.bottom, face.to ), cast: fresh } );
+						if ( part ) list.push( { face: part, label: labelOf( other ), rings, y0: Math.max( tier.bottom, fb ) - levels.bottom, y1: Math.min( tier.top, ft ) - levels.bottom, cast: fresh } );
 
 					}
 
