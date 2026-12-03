@@ -11,17 +11,21 @@ import './see-below.css';
 // models whole) is outlined thinly over everything, its silhouette and sharp edges only, so it's
 // found through what's in front. Forms, stakes and bars aren't outlined: they'd make a buried
 // footing a solid mass of lines.
-// Flying, the camera goes through the ground (walking, it's still there to stand on), and a click
-// on the ground passes through it to what's under it.
+// Flying, the camera goes through the ground (walking, it's still there to stand on), the wheel
+// zooms through it to what's under the cursor (zoom.js), and a click on the ground passes through
+// it to what's under it.
 //
-// I, or the "Solid ground" row's eye in the Show panel (off is see below; listed while anything
-// placed reaches below the ground, or while it's on), switches it; it's
+// The Below ground button (bottom left, beside Plan O: a tap on a touch screen), I, or the "Solid
+// ground" row's eye in the Show panel (off is see below; always listed) switches it; it's
 // remembered with the panel's rows (layers.js's neptune-twin.layers). Plan view and print sheets
 // draw what's on the screen, so they show it too while it's on, and are as before while it's off.
 //
-// Nothing is done a frame: switching it changes the ground's materials once (and a tile's as it
-// loads), and the outlines are made again only after what's placed changes (at most every OUTLINE_WAIT
-// seconds), from each item's own meshes.
+// Every Google tile is seen through, loaded or cached: as it loads, as it's shown again (the view
+// swapping levels of detail), and those out of view when it's switched; off, every material it
+// changed is put back. While it's on the ground is looked over again twice a second for anything
+// new in it (the earthworks' chunks). The outlines are made again only after what's placed changes
+// (at most every OUTLINE_WAIT seconds), from each item's own meshes, and again while the ground
+// under an item isn't there to read yet (the map still loading).
 
 export const SEE_BELOW_LAYER = 'solid-ground';
 // How much of the ground is drawn while it's seen through.

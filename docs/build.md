@@ -863,26 +863,47 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
 The ground made see-through, to see what's under it: existing foundations, grade beams, footings
 below grade, dowels and anchor rods, trenches, manholes, what's in a pit (`src/see-below.js`).
 
-- **Switching it:** **I** (not while typing, nor in plan view), or the **Solid ground** row's eye in
-  the Show panel (its eye off is see below; the row, and I in the Controls, are listed while
-  anything placed reaches below the ground, or while it's on). It's remembered with the Show panel's other rows
-  (`localStorage` `neptune-twin.layers`, already in `BUILD_STORAGE`): no new key.
-- **What it does:** the ground's materials (Google's tiles as they load, a blank site's ground or the
-  stand-in, and the earthworks) are drawn at 28 % and behind what's placed (transparent, not writing
-  depth, both faces), so what's under them shows through. Each item reaching more than 0.1 m below
-  the ground under its middle is outlined in yellow over everything, so it's seen through the
-  ground and through what's in front of it. Flying, the camera passes through the ground to look up
-  at the underside; walking, it's still there to stand on. A click on the ground passes through it,
-  so what's under it can be picked.
-- **Fast:** nothing is done a frame. Switching changes the ground's materials once; the outlines are
-  made from each item's own meshes (edges over 30°, a mesh of more than 60,000 vertices left out)
-  only after what's placed changes, at most every 0.4 s, and only while it's on.
+- **Switching it:** the **Below ground I** button at the bottom left (just right of **Plan O**; lit
+  while it's on; a tap on a phone or tablet), **I** (not while typing in a field or with a dropdown
+  focused, where the key is the field's: the button always works), or the **Solid ground** row's eye
+  in the Show panel (its eye off is see below). The button, the row and I in the Controls are always
+  there in Build, whatever's placed. It's remembered with the Show panel's other rows
+  (`localStorage` `neptune-twin.layers`, already in `BUILD_STORAGE`): no new key. It works in plan
+  view too.
+- **What it does:** the ground's materials are drawn at 22 % and behind what's placed (transparent,
+  not writing depth, both faces), so what's under them shows through: every Google tile loaded,
+  shown or not (a tile as it loads, as it's shown again when the view swaps levels of detail, and the
+  ones kept in the cache out of view, so a coarse tile coming back when you zoom out is see-through
+  too), a blank site's ground or the stand-in, and the earthworks (looked over twice a second while
+  it's on, for ground made since). Off, every material it changed is put back exactly as it was,
+  cached tiles included. Each item reaching more than 0.1 m below the ground under its middle is
+  outlined in yellow over everything, so it's seen through the ground and through what's in front
+  of it. Where the ground isn't there to read yet (a project opening before Google's tiles are in),
+  it's looked for again until it is, rather than taken as nothing below.
+- **Getting down there:** flying, the camera passes through the ground to look up at the underside;
+  the wheel zooms to what's under the cursor through the ground (to a buried footing, not the
+  ground over it), and on past the surface; walking, the ground is still there to stand on. A click
+  on the ground passes through it, so what's under it can be picked.
+- **Fast:** switching changes the ground's materials once; the outlines are made from each item's
+  own meshes (edges over 30°, a mesh of more than 60,000 vertices left out) only after what's placed
+  changes, at most every 0.4 s, and only while it's on.
 - **Plan view and print sheets** draw what's on the screen: they're as before unless it's on.
 - **Map or blank site:** both. (**U** is different: it cuts Google's ground away over your own
   models.)
+- **VERIFY ON SITE tags** (`src/verify-tags.js`) over existing work are drawn a fixed 16 px tall
+  however near they are (never more than their 0.4 m), and where two would overlap on the screen
+  only the nearer is shown, so a row of pedestals doesn't stack yellow over the work; they never
+  take a click.
 - **Tests:** `npm run test:build-ui` (a footing 1.5 m below grade on a blank site: hidden by the
-  ground with it off, seen and outlined with it on; screenshots `below-ground-off.png` and
-  `below-ground-on.png`).
+  ground with it off, seen and outlined with it on, the button and row there before anything's
+  buried; and a map site whose Google tiles are a stand-in tileset, `scripts/fake-google-tiles.mjs`:
+  a coarse root tile and four finer ones, so tiles load, swap and come back from the cache: work
+  placed before the map is in found once it is, every tile see-through with the button and solid
+  again after, zoomed down to through the ground; the buried foundation's pixels compared off and
+  on; screenshots `below-ground-*.png`), and `test-build-mcp-shapes` (a site built by the MCP:
+  datum, existing foundation and grade beam below grade by EL, pedestals, one cut, an extrude on the
+  foundation and rods; opened in the editor, seen below ground through the button, the VERIFY ON
+  SITE tags apart and small).
 
 ## Drawing layers
 
