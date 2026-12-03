@@ -10,7 +10,8 @@ import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 import { pitFrame, pitToEnu, planExcavation } from './excavation-design.js';
 import { structureSize } from './manhole-design.js';
 import { EXISTING } from './existing-design.js';
-import { EXTRUDE, extrudeLevels } from './extrude-design.js';
+import { EXTRUDE } from './extrude-design.js';
+import { extrudeLevelsOf } from './extrude-levels.js';
 import { sectionTiers, solidShape } from './extrude-shape.js';
 import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSection, sectionName } from './site-section.js';
 import { setUpSiteSectionCard } from './site-section-card.js';
@@ -272,7 +273,7 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 
 				// Existing structures and extruded pours: tier by tier with their chamfers, a cut (existing
 				// below, demo above), VERIFY ON SITE, condition and what they adjoin.
-				const levels = entry.kind === EXTRUDE ? extrudeLevels( entry.params, state.up ) : existing.levelsOf( entry );
+				const levels = entry.kind === EXTRUDE ? extrudeLevelsOf( entry ) : existing.levelsOf( entry );
 				const p = entry.params;
 				const tiers = sectionTiers( solidShape( p ), levels.bottom ).map( t => ( { rings: ringsOnSite( entry, [ t.points ] ), bottom: t.bottom, top: t.top, chamfer: t.chamfer } ) );
 				const adjacent = ( p.adjacent ?? [] ).map( id => models.entries.find( other => other.id === id ) ).filter( Boolean ).map( other => other.params?.label || other.state.name );
