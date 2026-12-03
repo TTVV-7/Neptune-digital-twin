@@ -5,7 +5,7 @@ import { salesOn } from './billing.js';
 import { search } from './search.js';
 import { VIEW_PIXELS, base64, siteView, tilesKey } from './site-view.js';
 import CATALOG from './build-catalog.json' with { type: 'json' };
-import { MAX_POINTS, MIN_POINTS, insidePolygon, isSimple, polygonArea } from '../../src/polygon.js';
+import { MAX_POINTS, MIN_POINTS, isSimple, polygonArea } from '../../src/polygon.js';
 import { BLANK_AT, BLANK_NAME, MAX_SLOPE, blankOf, cleanSlope, describeSlope, slopeParam } from '../../src/blank-site.js';
 import { DEFAULT_DEPTH, MAX_LENGTH, MIN_PATH, PIPES, normaliseTrench, pathOf, pathPlacement, pipeOf, saveTrench, trenchFlags, trenchGeometry, trenchVolumes, trenchWidth } from '../../src/trench-design.js';
 import { trenchShoring } from '../../src/trench-shoring.js';
@@ -18,16 +18,17 @@ import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSe
 import { layerById, normaliseLayers, rowCategories, showRowOf } from '../../src/cad-layers.js';
 import { KIND as UNDERLAY, normalizeUnderlay, underlayExtentsOnSite, underlayShapes, underlaySummary } from '../../src/cad-underlay-design.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
-import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, STATUSES, WALL, WALL_FORMS, columnLength, concreteOrder, existingFlags, isExisting, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline } from '../../src/concrete-design.js';
+import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, STATUSES, WALL, WALL_FORMS, columnLength, existingFlags, isExisting, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline } from '../../src/concrete-design.js';
 import { DEFLECTION, EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concrete-sizes.js';
 import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
-import { columnForms, footingForms, wallForms } from '../../src/formwork-design.js';
-import { slabFalsework } from '../../src/falsework-design.js';
 import { pourRebar } from '../../src/rebar-design.js';
 import { BAR_OPTIONS } from '../../src/rebar-sizes.js';
 import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/datum.js';
-import { againstOf, applyAgainst, facesTouching, pourFaces } from '../../src/against-design.js';
-import { epoxyDowels, withDowels } from '../../src/dowel-design.js';
+import { againstOf, facesCompass, facesTouching, pourFaces } from '../../src/against-design.js';
+import { facesOnSite, fixedLevels, pourWorks, ringsOnSite as workRingsOnSite } from '../../src/pour-works.js';
+import { ADHESIVES } from '../../src/concrete-design.js';
+import { EMBED, PATTERNS as EMBED_PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbed, saveEmbed } from '../../src/embed-design.js';
+import { GROUP_BY, TRUCK_M3, embedConcrete, linesOf, rowOut, tabulate } from '../../src/takeoff-design.js';
 import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
@@ -90,9 +91,9 @@ const LAYDOWN_SIZE = 1000;
 // version.
 const POUR_KINDS = { 'strip-footing': FOOTING, 'pad-footing': FOOTING, wall: WALL, slab: SLAB, column: COLUMN };
 const POUR_ELEMENTS = Object.keys( POUR_KINDS );
-const POUR_SHARED = [ 'label', 'fc', 'exposure', 'code', 'bars', 'status', 'against' ];
+const POUR_SHARED = [ 'label', 'fc', 'exposure', 'code', 'bars', 'status', 'against', 'against_faces', 'against_item', 'dowels', 'pour', 'grout', 'top' ];
 // What an existing or demo pour doesn't take: it has no forms, bars or pour.
-const POUR_NOT_EXISTING = [ 'against', 'bars', 'forms', 'tie', 'stud', 'waler', 'surface', 'support', 'beams', 'reshores', 'buggies', 'rate', 'temp', 'cement', 'placement' ];
+const POUR_NOT_EXISTING = [ 'against', 'against_faces', 'against_item', 'dowels', 'grout', 'bars', 'forms', 'tie', 'stud', 'waler', 'surface', 'support', 'beams', 'reshores', 'buggies', 'rate', 'temp', 'cement', 'placement' ];
 const POUR_PLACED = [ 'rate', 'temp', 'cement', 'placement' ];
 const POUR_TAKES = {
 	'strip-footing': [ 'points', 'loop', 'width', 'depth', 'bottom', 'on', 'forms', 'surface', ...POUR_PLACED ],
@@ -105,6 +106,8 @@ const POUR_TAKES = {
 const POUR_FORMS = { 'strip-footing': Object.values( FOOTING_FORMS ), 'pad-footing': Object.values( FOOTING_FORMS ), wall: Object.values( WALL_FORMS ), column: [ ...Object.values( COLUMN_FORMS( 'square' ) ), ...Object.values( COLUMN_FORMS( 'round' ) ) ] };
 // What each element's bars object takes.
 const POUR_BARS = { 'strip-footing': [ 'size', 'count', 'top_count', 'cross' ], 'pad-footing': [ 'size', 'spacing', 'top_spacing' ], wall: [ 'vertical', 'horizontal', 'curtains', 'dowels' ], slab: [ 'bottom', 'top' ], column: [ 'size', 'count', 'ties', 'lap_above' ] };
+// How faces are numbered, said in add_concrete's description and its refusals.
+const FACES_HELP = 'A pad\'s or column\'s: 1 front (the way its heading faces), 2 right, 3 back, 4 left, clockwise seen from above (heading 0: 1 north, 2 east, 3 south, 4 west); a wall\'s or strip\'s round its outline: its right side leg by leg (looking from its first point to its last), its far end, its left side back, its near end; a slab\'s edges in order round it';
 // Said in every add_concrete reply: what the figures are, and aren't.
 const CONCRETE_AID = 'A planning aid, not a design: nothing here sizes a footing, wall, slab or column for its loads. Forms and shores are laid out from typical capacities and the standard three-span checks; the formwork and falsework actually built are to a professional engineer\'s design where WorkSafeBC Part 20 and CSA S269.1 require one, and the reinforcement is the structural engineer\'s: this only checks how it\'s detailed.';
 
@@ -229,7 +232,7 @@ const TOOLS = [
 	},
 	{
 		name: 'create_project', title: 'Make a project', description: 'Make a new, empty project at a site (place, lat and lon from find_site), or with blank: true on a blank site: no map at all, plain ground with a metre grid and north up, flat or falling `slope` % toward `toward` (no place, lat or lon then). Returns its id and the editor link.',
-		inputSchema: { type: 'object', properties: { name: { type: 'string' }, place: { type: 'string', description: 'The site\'s name as people know it, e.g. "1200 Main St" (not for a blank site)' }, lat: { type: 'number' }, lon: { type: 'number' }, datum: { type: 'number', description: 'the site point\'s geodetic elevation (m): levels are then also given and taken as EL (set_datum changes it)' }, blank: { type: 'boolean', default: false, description: 'a blank site with no map, instead of a place' }, slope: { type: 'number', minimum: 0, maximum: MAX_SLOPE, default: 0, description: '% the blank site\'s ground falls (0 flat)' }, toward: { type: 'number', minimum: 0, maximum: 359, default: 0, description: 'degrees clockwise from north the blank site\'s ground falls toward (90 east)' } }, required: [ 'name' ] },
+		inputSchema: { type: 'object', properties: { name: { type: 'string' }, place: { type: 'string', description: 'The site\'s name as people know it, e.g. "1200 Main St" (not for a blank site)' }, lat: { type: 'number' }, lon: { type: 'number' }, datum: { type: 'number', description: 'the site point\'s geodetic elevation (m): levels are then also given and taken as EL (set_datum changes it)' }, datum_el: { type: 'number', description: 'the same as datum' }, blank: { type: 'boolean', default: false, description: 'a blank site with no map, instead of a place' }, slope: { type: 'number', minimum: 0, maximum: MAX_SLOPE, default: 0, description: '% the blank site\'s ground falls (0 flat)' }, toward: { type: 'number', minimum: 0, maximum: 359, default: 0, description: 'degrees clockwise from north the blank site\'s ground falls toward (90 east)' } }, required: [ 'name' ] },
 		run: createProject,
 	},
 	{
@@ -300,7 +303,7 @@ const TOOLS = [
 		run: addManhole,
 	},
 	{
-		name: 'add_concrete', title: 'Place a concrete pour', description: `A concrete pour drawn at real size with the forms a crew would build for it and the bars a rodbuster would place in it, as the editor's Footing, Wall, Slab and Column tools make them. element: strip-footing (along points, 2 to 50, loop: true to close it; 0.6 m wide, 0.3 m deep unless width and depth are given; forms lumber (side boards on stakes, to 0.6 m deep), ply (a short wall form) or earth (cast against it); bars { size, count, top_count, cross: { size, spacing } }, 2-15M along its bottom by default), pad-footing (east, north, heading; width across, length along, depth; 1.5 × 1.5 × 0.3 m; forms as a strip's; bars { size, spacing, top_spacing }, a 15M mat at 0.3 m each way), wall (along points, loop: true to close it; 0.2 m thick, 2.4 m tall; forms job-built (Plyform, 2x4 or 2x6 studs, doubled walers, ties: snap 10.0 kN, snap-heavy 14.9, coil 26.7, she-bolt 40.0, spaced from the concrete's pressure by ACI 347), hand-set (aluminium panels rated 50 kPa) or gang (crane-set panels rated 80 kPa), a panel past its rating flagged with the fastest pour it takes; on: the get_project index of the strip or pad footing it stands on (its path within it; needs version), dowelled into it; bars { vertical: { size, spacing }, horizontal: { size, spacing }, curtains: 1 or 2, dowels }, 15M at 0.4 m both ways, two curtains over 210 mm thick), slab (a suspended slab round points, 3 to 50, no edges crossing; 200 mm thick, its soffit soffit_height m over the ground (3) or at a soffit level; support post-shores (steel, 20 kN), alu-shores (45 kN), frames (22 kN a leg) or on-grade, under aluminium or timber (H20) joists and stringers, reshores 0 to 3 levels below, buggies for motorized buggies' heavier live load; bars { bottom: { size, spacing }, top: { size, spacing } }, a 15M bottom mat at 0.3 m) or column (east, north, heading; section square, rect or round; 400 mm square, 3 m tall; width (and length for rect) or diameter; forms job-built (ply with column clamps) or steel for square and rect, tube (fibre, Sonotube-type) or steel-round for round; on: a pad footing's index; bars { size, count, ties: { size, spacing, type: ties or spiral }, lap_above }, 8-25M with 10M ties at the most the code allows). Every element takes label (F1, W1, S1, C1... in turn unless given), fc (MPa: ${ Object.values( FC ).join( ', ' ) }), exposure (CSA A23.1: ${ Object.keys( EXPOSURES ).join( ', ' ) }), code (csa: metric bars 10M to 55M by CSA A23.1/A23.3, or aci: #3 to #18 by ACI 318; sizes in the other system are refused), bottom (m above the site point, else on the ground under it; a slab's is soffit), and for walls, columns and ply footings the pour: rate (m/h), temp (°C), cement and placement. Existing work: status existing or demo (drawn for reference or to remove: no forms, bars or order); on also takes an existing structure (add_existing) or existing pour, for any element but a slab; against: the faces cast against existing work or the earth (numbers, 'all', or an index: those lying on it), no forms there. Dowels into existing work are drilled and epoxied (hole, embedment, edge distance and spacing checked; typical values, to verify against the adhesive maker's data). The reply: the concrete to order (m³, yd³), form contact, the forms or shoring on level ground, the rebar by size, the epoxied dowels, and the checks (pressure, ties, shores, cover, spacing, least steel, dowel embedment); the editor has the bar list. ${ CONCRETE_AID }`,
+		name: 'add_concrete', title: 'Place a concrete pour', description: `A concrete pour drawn at real size with the forms a crew would build for it and the bars a rodbuster would place in it, as the editor's Footing, Wall, Slab and Column tools make them. element: strip-footing (along points, 2 to 50, loop: true to close it; 0.6 m wide, 0.3 m deep unless width and depth are given; forms lumber (side boards on stakes, to 0.6 m deep), ply (a short wall form) or earth (cast against it); bars { size, count, top_count, cross: { size, spacing } }, 2-15M along its bottom by default), pad-footing (east, north, heading; width across, length along, depth; 1.5 × 1.5 × 0.3 m; forms as a strip's; bars { size, spacing, top_spacing }, a 15M mat at 0.3 m each way), wall (along points, loop: true to close it; 0.2 m thick, 2.4 m tall; forms job-built (Plyform, 2x4 or 2x6 studs, doubled walers, ties: snap 10.0 kN, snap-heavy 14.9, coil 26.7, she-bolt 40.0, spaced from the concrete's pressure by ACI 347), hand-set (aluminium panels rated 50 kPa) or gang (crane-set panels rated 80 kPa), a panel past its rating flagged with the fastest pour it takes; on: the get_project index of the strip or pad footing it stands on (its path within it; needs version), dowelled into it; bars { vertical: { size, spacing }, horizontal: { size, spacing }, curtains: 1 or 2, dowels }, 15M at 0.4 m both ways, two curtains over 210 mm thick), slab (a suspended slab round points, 3 to 50, no edges crossing; 200 mm thick, its soffit soffit_height m over the ground (3) or at a soffit level; support post-shores (steel, 20 kN), alu-shores (45 kN), frames (22 kN a leg) or on-grade, under aluminium or timber (H20) joists and stringers, reshores 0 to 3 levels below, buggies for motorized buggies' heavier live load; bars { bottom: { size, spacing }, top: { size, spacing } }, a 15M bottom mat at 0.3 m) or column (east, north, heading; section square, rect or round; 400 mm square, 3 m tall; width (and length for rect) or diameter; forms job-built (ply with column clamps) or steel for square and rect, tube (fibre, Sonotube-type) or steel-round for round; on: a pad footing's index; bars { size, count, ties: { size, spacing, type: ties or spiral }, lap_above }, 8-25M with 10M ties at the most the code allows). Every element takes label (F1, W1, S1, C1... in turn unless given), fc (MPa: ${ Object.values( FC ).join( ', ' ) }), exposure (CSA A23.1: ${ Object.keys( EXPOSURES ).join( ', ' ) }), code (csa: metric bars 10M to 55M by CSA A23.1/A23.3, or aci: #3 to #18 by ACI 318; sizes in the other system are refused), bottom (m above the site point, else on the ground under it; a slab's is soffit), and for walls, columns and ply footings the pour: rate (m/h), temp (°C), cement and placement. Existing work: status existing or demo (drawn for reference or to remove: no forms, bars or order); on also takes an existing structure (add_existing) or existing pour, for any element but a slab; against_faces: faces cast against existing work or the earth, no forms there (${ FACES_HELP }); against_item: the get_project index (or indexes) of existing work it's cast against: the faces lying on each (within 25 mm, sharing height), formed above or below it (needs version); against: either (a bare number is an index with version, else a face). top (or top_el) instead of height (a wall's, column's), depth (a footing's) or thickness (a slab's, over its soffit level). dowels: { size, count or spacing, embed, projection, into (an index: existing work, drilled and epoxied; or the new footing it stands on, cast in), adhesive (${ Object.keys( ADHESIVES ).join( ', ' ) }), face ('top' or face numbers) }: hole, embedment, edge distance, spacing and adhesive cartridges (typical, verify with the maker). pour: a pour group ('Pour 1') for takeoff's trucks. grout: { thickness (m), type: non-shrink } on its top. The reply: the concrete to order (m³, yd³), form contact (faces cast against and formed, with their compass directions), the forms or shoring on level ground, the rebar by size, the dowels and adhesive, grout, and the checks; the editor has the bar list. ${ CONCRETE_AID }`,
 		inputSchema: { type: 'object', properties: {
 			...project,
 			element: { type: 'string', enum: POUR_ELEMENTS },
@@ -336,7 +339,13 @@ const TOOLS = [
 			exposure: { type: 'string', enum: Object.keys( EXPOSURES ), description: 'CSA A23.1 class: N; a wall F-2' },
 			code: { type: 'string', enum: [ 'csa', 'aci' ], default: 'csa' },
 			bars: { type: 'object', description: 'the element\'s bars, as the description gives them; sizes in the code\'s system (15M or #5)' },
-			against: { description: 'faces cast against existing work or the earth (no forms there): their numbers ([ 1, 3 ], as the editor numbers them: round the outline; a pad\'s or column\'s 1 S, 2 E, 3 N, 4 W as placed facing north; a wall\'s or strip\'s right side leg by leg, its far end, its left side back, its near end), \'all\', or the get_project index of an existing structure or pour: the faces lying on it within 25 mm (needs version)' },
+			against_faces: { anyOf: [ { type: 'array', items: { type: 'number' } }, { type: 'number' }, { type: 'string' } ], description: `faces cast against (no forms there): [ 2, 4 ], 3, "2,4" or 'all'. ${ FACES_HELP }` },
+			against_item: { anyOf: [ { type: 'number' }, { type: 'array', items: { type: 'number' } }, { type: 'string' } ], description: 'get_project index (or [ indexes ]) of existing work it\'s cast against: forms off the faces touching each, over the height they share; needs version' },
+			against: { anyOf: [ { type: 'array', items: { type: 'number' } }, { type: 'number' }, { type: 'string' } ], description: 'against_faces or against_item in one (kept for older clients): a bare number is an item index when version is given, else a face' },
+			top: { type: 'number', description: 'm above the site point, its top: instead of height (wall, column), depth (footing) or thickness (slab, over its soffit); measured from bottom, soffit or what it stands on' },
+			dowels: { type: 'object', description: 'dowels into what it stands on or is cast against: { size, count | spacing (m), embed (m), projection (m), into (get_project index; needs version), adhesive, face (\'top\' or face numbers) }' },
+			pour: { type: 'string', maxLength: 24, description: 'the pour it goes in (\'Pour 1\'): takeoff groups by it, trucks per pour' },
+			grout: { type: 'object', description: '{ thickness (m, 0.005 to 0.2), type: \'non-shrink\' } on its top' },
 			status: { type: 'string', enum: Object.values( STATUSES ), default: 'new', description: 'new (to pour), existing (in place: drawn hatched grey) or demo (to remove: drawn red); existing and demo have no forms, bars, pour or order' },
 			...version,
 		}, required: [ 'project_id', 'element' ] },
@@ -358,6 +367,40 @@ const TOOLS = [
 			status: { type: 'string', enum: [ 'existing', 'demo' ], default: 'existing' },
 		}, required: [ 'project_id' ] },
 		run: addExisting,
+	},
+	{
+		name: 'add_embed', title: 'Set anchor rods', description: 'Anchor rods (and their base plate, sleeves and template) set into a pour or existing concrete, drawn at real size: into (a get_project index; needs version) at its top, centred on it unless east and north are given, turned with it unless heading is; or at east, north and a top level. A bolt circle (diameter, count; the first rod on its front, clockwise) or a grid (rows × cols at spacing). Into new concrete they are cast in (a heavy hex nut and plate washer on each embedded end, a template); into existing work drilled and epoxied (holes, adhesive, a GPR scan). The reply: the rod list (mark, size, length = embed + projection + a nut allowance, count), nuts and washers, sleeves, template, plate grout (bags), and the checks (embedment, edge distance, spacing: typical values to verify, ACI 318 Ch. 17 / CSA A23.3 Annex D; the anchors\' design is the engineer\'s). Labelled AR1, AR2... unless label is given.',
+		inputSchema: { type: 'object', properties: {
+			...project, ...version,
+			into: { type: 'number', description: 'get_project index of the pour or existing structure they go into (needs version)' },
+			...point, ...heading,
+			top: { type: 'number', description: 'm above the site point, the concrete\'s top they stand out of (without into)' },
+			size: { type: 'string', enum: Object.keys( ROD_SIZES ), default: '3/4"' },
+			pattern: { type: 'string', enum: EMBED_PATTERNS, default: 'circle' },
+			diameter: { type: 'number', minimum: 0.05, maximum: 5, default: 0.3, description: 'm, a bolt circle\'s' },
+			count: { type: 'number', minimum: 1, maximum: 64, default: 4, description: 'rods in a bolt circle' },
+			rows: { type: 'number', minimum: 1, maximum: 20, default: 2 },
+			cols: { type: 'number', minimum: 1, maximum: 20, default: 2 },
+			spacing: { anyOf: [ { type: 'number' }, { type: 'array', items: { type: 'number' } } ], description: 'm a grid\'s rods apart: one figure, or [ across, along ]' },
+			projection: { type: 'number', minimum: 0.01, maximum: 2, default: 0.15, description: 'm out of the concrete (through grout and plate)' },
+			embed: { type: 'number', minimum: 0.03, maximum: 3, default: 0.3, description: 'm into the concrete' },
+			sleeves: { type: 'object', description: '{ diameter (m), length (m) }: sleeves round the rods\' tops' },
+			template: { type: 'boolean', default: true },
+			plate: { type: 'object', description: '{ width, length, thickness } (m): the base plate' },
+			grout: { anyOf: [ { type: 'object' }, { type: 'number' } ], description: '{ thickness (m), type: non-shrink } under the plate' },
+			label: { type: 'string', maxLength: 12 },
+		}, required: [ 'project_id' ] },
+		run: addEmbed,
+	},
+	{
+		name: 'add_concrete_batch', title: 'Place several pours', description: 'Several add_concrete elements in one change: each as add_concrete takes it (without project_id), checked in turn, all placed or none, saved once. An element can name one placed before it in the batch as "$0", "$1"... (its place in elements) in on, against_item and dowels.into. The reply: each one\'s index and add_concrete\'s reply, then their takeoff together. version: needed where an element names an index from get_project.',
+		inputSchema: { type: 'object', properties: { ...project, ...version, elements: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object' }, description: 'add_concrete arguments, each with its element' } }, required: [ 'project_id', 'elements' ] },
+		run: addConcreteBatch,
+	},
+	{
+		name: 'takeoff', title: 'Takeoff', description: `The project's quantities in one table, as the editor works them out: concrete (m³ neat, m³ and yd³ to order, waste), mixer trucks (each group's order over truck_m3, ${ TRUCK_M3 } m³ for the library's 10 yd³ truck), form contact, rebar by size (kg), demo (m³, t at 2.4 t/m³), dowels (count, holes drilled, adhesive cartridges), anchor rods (by size and length), grout (m³, bags). group_by status (new, demo), label (each pour) or pour (each pour's pour group). As JSON and as CSV text.`,
+		inputSchema: { type: 'object', properties: { ...project, group_by: { type: 'string', enum: GROUP_BY, default: 'status' }, truck_m3: { type: 'number', minimum: 1, maximum: 15, default: TRUCK_M3, description: 'a mixer truck\'s load (m³): 7.65 for 10 yd³, 8...' } }, required: [ 'project_id' ] },
+		annotations: { readOnlyHint: true }, run: takeoffOf,
 	},
 	{
 		name: 'add_markup', title: 'Add a markup', description: 'Mark up the site as on a drawing: a dimension (a measured line between two points, labelled with its length on plan in metres: aligned along the two points, or linear, measuring only east-west or north-south as AutoCAD\'s DIMLINEAR, with measures; or with height: true the difference in height between them; ticks or closed arrows at its ends), an arrow (a leader: from the point called out, where the arrowhead is, to where its words sit) or a note (a callout pinned to a spot: red for a hazard, amber for caution, blue for information). Points are metres east and north of the site point, and up (m above the site point, as the editor\'s "up") if given for every point; without up the markup sits on the ground. Returns the markup as stored (get_project lists it; remove_items takes it away).',
@@ -413,7 +456,7 @@ async function call( context, params ) {
 	] );
 	try {
 
-		return await tool.run( context, await elevationsOf( context, tool.name, params.arguments ?? {} ) );
+		return await tool.run( context, await elevationsOf( context, tool.name, coerced( tool.inputSchema, params.arguments ?? {} ) ) );
 
 	} catch ( err ) {
 
@@ -428,6 +471,77 @@ async function call( context, params ) {
 function text( value, isError = false ) {
 
 	return { content: [ { type: 'text', text: typeof value === 'string' ? value : JSON.stringify( value, null, 1 ) } ], ...( isError ? { isError: true } : {} ) };
+
+}
+
+// Arguments as the schema has them, from clients with stale schemas that send every value as a
+// string: a numeric string where a number goes, 'true' or 'false' where a boolean does, JSON where
+// an array or object does (and their items and properties likewise). Anything that can be a string
+// is left to its tool to read.
+function coerced( schema, value ) {
+
+	if ( value === null || value === undefined || ! schema || typeof schema !== 'object' ) return value;
+	const types = [ schema.type ?? ( schema.anyOf ?? schema.oneOf ?? [] ).map( s => s.type ) ].flat().filter( Boolean );
+	if ( typeof value === 'string' && ! types.includes( 'string' ) ) {
+
+		const t = value.trim();
+		if ( types.includes( 'number' ) && t !== '' && Number.isFinite( Number( t ) ) ) return Number( t );
+		if ( types.includes( 'boolean' ) && ( t === 'true' || t === 'false' ) ) return t === 'true';
+		if ( ( types.includes( 'array' ) || types.includes( 'object' ) ) && /^[[{]/.test( t ) ) {
+
+			try {
+
+				return coerced( schema, JSON.parse( t ) );
+
+			} catch {
+
+				return value;
+
+			}
+
+		}
+
+		return value;
+
+	}
+
+	if ( Array.isArray( value ) ) return schema.items ? value.map( v => coerced( schema.items, v ) ) : value;
+	if ( typeof value === 'object' && schema.properties ) {
+
+		const out = { ...value };
+		for ( const [ key, sub ] of Object.entries( schema.properties ) ) if ( Object.hasOwn( out, key ) ) out[ key ] = coerced( sub, out[ key ] );
+		return out;
+
+	}
+
+	return value;
+
+}
+
+// A list from what a client sends: a number, a numeric string, an array, a JSON array ("[2,4]"), a
+// comma or space list ("2, 4"), or 'all' (null where nothing's given).
+function listArg( value ) {
+
+	if ( value === undefined || value === null || value === '' ) return null;
+	if ( typeof value === 'number' ) return [ value ];
+	if ( Array.isArray( value ) ) return value.flatMap( v => listArg( v ) ?? [] );
+	const t = String( value ).trim();
+	if ( t.toLowerCase() === 'all' ) return 'all';
+	if ( t.startsWith( '[' ) ) {
+
+		try {
+
+			return listArg( JSON.parse( t ) );
+
+		} catch {
+
+			// As words.
+
+		}
+
+	}
+
+	return t.replace( /[[\]]/g, ' ' ).split( /[\s,;]+/ ).filter( Boolean ).map( w => /^\$\d+$/.test( w ) ? w : Number( w ) );
 
 }
 
@@ -558,7 +672,10 @@ async function createProject( context, args ) {
 	// The same limits as a project made in the editor (build.js's createLayout): a blank site is a
 	// project like any other.
 	const most = plan.tier === 'free' ? 1 : limitsOf( env ).layouts;
-	const datum = args.datum === undefined || args.datum === null ? null : saveDatum( { el: number( args.datum, 'datum (the site point\'s EL, m)', { min: - DATUM_RANGE, max: DATUM_RANGE } ) } );
+	const given = value => value !== undefined && value !== null;
+	if ( given( args.datum ) && given( args.datum_el ) && Number( args.datum ) !== Number( args.datum_el ) ) throw new ToolError( 'datum and datum_el are the same thing: give one' );
+	const datumArg = given( args.datum ) ? args.datum : args.datum_el;
+	const datum = ! given( datumArg ) ? null : saveDatum( { el: number( datumArg, 'datum (the site point\'s EL, m)', { min: - DATUM_RANGE, max: DATUM_RANGE } ) } );
 	const layout = { version: 2, site: place, lat, lon, ...blank ? { blank } : {}, items: [], extras: datum ? { datum } : {} };
 	const { count, bytes } = await env.DB.prepare( 'SELECT COUNT(*) AS count, COALESCE( SUM( LENGTH( data ) ), 0 ) AS bytes FROM build_layouts WHERE account_id = ?' ).bind( account.id ).first();
 	if ( count >= most ) throw new ToolError( 'The account has as many projects as it can. Delete some in the editor first.' );
@@ -630,6 +747,8 @@ function describe( item, index, layers = null, items = [] ) {
 	if ( isPourItem( item ) && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) Object.assign( out, pourOut( item, items ) );
 	// An existing structure: its outline on the site, its levels and status.
 	if ( item.kind === EXISTING && item.params && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) Object.assign( out, existingOut( item ) );
+	// Anchor rods: what, how many, and what they're set in (its index).
+	if ( item.kind === EMBED && item.params ) Object.assign( out, embedOut( item, items ) );
 	// A dimension's length (or height) as its label in the editor says it.
 	const [ a, b ] = item.kind === 'markup' && item.params?.type === 'dimension' && Array.isArray( item.params.points ) ? item.params.points : [];
 	if ( a && b ) {
@@ -710,7 +829,7 @@ async function setDatum( context, args ) {
 
 // Level arguments as geodetic ELs (X_el for X) by tool, turned into levels above the site point with
 // the project's datum before the tool runs. A markup's points take up_el.
-const ELEVATION_ARGS = { add_flatten_area: [ 'finished_height' ], add_trench: [ 'invert_start', 'invert_end' ], add_manhole: [ 'rim' ], add_concrete: [ 'bottom', 'soffit' ], add_existing: [ 'bottom', 'top' ], add_markup: [ 'points.up' ] };
+const ELEVATION_ARGS = { add_flatten_area: [ 'finished_height' ], add_trench: [ 'invert_start', 'invert_end' ], add_manhole: [ 'rim' ], add_concrete: [ 'bottom', 'soffit', 'top' ], add_existing: [ 'bottom', 'top' ], add_markup: [ 'points.up' ], add_embed: [ 'top' ] };
 // Each tool's schema takes X_el beside X.
 for ( const tool of TOOLS ) {
 
@@ -810,6 +929,14 @@ function shapeOf( item, index, layers = null ) {
 
 		const params = normaliseExisting( p );
 		return { type: 'polygon', points: pointsOut( { ...item, params } ).map( q => [ q.east, q.north ] ), colour: params.status === 'demo' ? COLOURS.demo : rgbOf( existingColour( params ) ), fill: 0.35, label: `${ index }${ params.label ? ` ${ short( params.label ) }` : '' }` };
+
+	}
+	// Anchor rods: a circle round their pattern, yellow as equipment.
+	if ( item.kind === EMBED ) {
+
+		const params = normaliseEmbed( p );
+		const radius = params.pattern === 'circle' ? params.diameter / 2 : Math.hypot( ( params.cols - 1 ) * params.spacingX, ( params.rows - 1 ) * params.spacingY ) / 2;
+		return { type: 'circle', ...at, radius: Math.max( 0.1, radius ), colour: COLOURS.equipment, label: `${ index }${ params.label ? ` ${ short( params.label ) }` : '' }` };
 
 	}
 	// A trench: its path, orange as a pit's lines are in the editor.
@@ -1522,7 +1649,9 @@ async function addTrench( context, args ) {
 		const between = ends.start || ends.end ? `, from ${ ends.start ? labelOf( ends.start ) : 'its first point' } to ${ ends.end ? labelOf( ends.end ) : 'its last point' }` : '';
 		const levelsSaid = ends.start && ends.end ? 'its inverts from the manholes' : ends.start || ends.end ? `${ levelsText } (the joined end's from its manhole)` : levelsText;
 		layout.items.push( config );
-		return `Dug a ${ pathOf( config.params.points ).length.toFixed( 1 ) } m trench for ${ pipeOf( params ).label }, ${ width.toFixed( 2 ) } m wide at the floor${ between }, ${ levelsSaid }, ${ sidesText }${ dug }.${ shored }`;
+		const el = normaliseDatum( layout.extras?.datum ).el;
+		const elSaid = el !== null && params.invertBy === 'level' && ! ends.start && ! ends.end ? ` (EL ${ round3( params.invertStart + el ).toFixed( 3 ) } and ${ round3( params.invertEnd + el ).toFixed( 3 ) })` : '';
+		return `Dug a ${ pathOf( config.params.points ).length.toFixed( 1 ) } m trench for ${ pipeOf( params ).label }, ${ width.toFixed( 2 ) } m wide at the floor${ between }, ${ levelsSaid }${ elSaid }, ${ sidesText }${ dug }.${ shored }`;
 
 	}, joins ? { version: args.version ?? null } : {} );
 
@@ -1596,7 +1725,7 @@ async function addManhole( context, args ) {
 
 		}
 
-		return `Set ${ label } (${ TYPES[ type ].label.replace( /^[A-Z]/, c => c.toLowerCase() ) }), ${ params.depth } m to its invert, ${ params.rimBy === 'level' ? `its rim at ${ params.rimLevel } m` : 'following the ground' }, in a pit ${ pit.width.toFixed( 2 ) } × ${ pit.length.toFixed( 2 ) } m at its floor${ shored }.`;
+		return `Set ${ label } (${ TYPES[ type ].label.replace( /^[A-Z]/, c => c.toLowerCase() ) }), ${ params.depth } m to its invert, ${ params.rimBy === 'level' ? `its rim at ${ levelWords( params.rimLevel, normaliseDatum( layout.extras?.datum ).el ) }, its invert at ${ levelWords( params.rimLevel - params.depth, normaliseDatum( layout.extras?.datum ).el ) }` : 'following the ground' }, in a pit ${ pit.width.toFixed( 2 ) } × ${ pit.length.toFixed( 2 ) } m at its floor${ shored }.`;
 
 	} );
 
@@ -1774,7 +1903,10 @@ function ringsOnSite( item ) {
 // A concrete pour (src/concrete-design.js): a strip or pad footing, a wall, a slab or a column, with
 // its forms (formwork-design.js, falsework-design.js) and its bars (rebar-design.js), saved as the
 // editor saves it and labelled in turn by kind; the reply says what it takes on level ground.
-async function addConcrete( context, args ) {
+// add_concrete's arguments read and checked, and make( layout ): the pour placed in it (its faces
+// against, its footing, its dowels worked out there), { full, touched, config }; indexed: whether it
+// names indexes (needs version).
+function concreteMaker( args ) {
 
 	const given = value => value !== undefined && value !== null;
 	const element = args.element;
@@ -1910,17 +2042,21 @@ async function addConcrete( context, args ) {
 	}
 
 	Object.assign( raw, pourBars( element, args.bars, code ) );
-	// Faces cast against: 'all', their numbers, or (worked out once it's placed) an item's index.
-	const againstIndex = typeof args.against === 'number';
-	if ( given( args.against ) && ! againstIndex ) {
-
-		if ( args.against !== 'all' && ( ! Array.isArray( args.against ) || ! args.against.length || ! args.against.every( n => Number.isInteger( n ) && n >= 1 ) ) ) throw new ToolError( 'against: face numbers ([ 1, 3 ]), \'all\', or the get_project index of the existing work it\'s cast against' );
-		raw.against = againstOf( args.against );
-
-	}
+	// A pad's and a rectangular column's faces front first, clockwise (against-design.js).
+	if ( element === 'pad-footing' || ( element === 'column' && raw.section !== 'round' ) ) raw.faceOrder = 'front';
+	// Faces cast against: by number, and (worked out once it's placed) by the existing work they lie on.
+	const { faces: facesGiven, items: againstItems } = againstArgs( args );
+	const againstIndex = againstItems.length > 0;
+	if ( facesGiven !== null ) raw.against = againstOf( facesGiven );
 
 	// A round column has no faces to name: all round, or none.
 	if ( element === 'column' && raw.section === 'round' && ( againstIndex || Array.isArray( raw.against ) && raw.against.length ) ) throw new ToolError( 'against: a round column is cast against all round (\'all\') or not at all, not by face number or an item\'s index' );
+	// Its pour (takeoff's group), grout on its top, its dowels, and its top for its height.
+	if ( given( args.pour ) && String( args.pour ).trim() ) raw.pour = String( args.pour ).trim().slice( 0, 24 );
+	if ( given( args.grout ) ) raw.grout = groutArg( args.grout );
+	const dowels = dowelsArg( args.dowels, code );
+	if ( dowels ) Object.assign( raw, dowels.raw );
+	const top = given( args.top ) ? number( args.top, 'top (m above the site point)', { min: - 1000, max: 9000 } ) : null;
 
 	// Where: along points (a strip, a wall, a slab's outline), or at a point.
 	const path = element === 'strip-footing' || element === 'wall' || element === 'slab';
@@ -1998,112 +2134,249 @@ async function addConcrete( context, args ) {
 			return pourFaces( kind, normalise( params ) ).map( face => ( { ...face, a: site( face.a ), b: site( face.b ) } ) );
 
 		};
-		let against = null;
+		// Its height (or depth, or thickness) from its top, measured from its bottom: a level, its
+		// soffit's, or the top of what it stands on where that's at a level.
+		if ( top !== null ) {
+
+			const [ key, name, min, max ] = { [ WALL ]: [ 'height', 'height', 0.3, 12 ], [ COLUMN ]: [ 'height', 'height', 0.3, 15 ], [ FOOTING ]: [ 'depth', 'depth', 0.1, 3 ], [ SLAB ]: [ 'thickness', 'thickness', 0.075, 1.5 ] }[ kind ];
+			const from = kind === SLAB ? ( params.levelBy === 'level' ? params.soffit : null ) : params.levelBy === 'level' ? params.bottom : footing ? fixedLevels( footing, layout.items )?.top ?? null : null;
+			if ( from === null || from === undefined ) throw new ToolError( `top: its ${ name } is measured from its ${ kind === SLAB ? 'soffit level (soffit or soffit_el)' : 'bottom (bottom or bottom_el), or the top of what it stands on (on) where that\'s at a level' }; on the ground, give ${ name } instead` );
+			const value = round3( top - from );
+			if ( value < min || value > max ) throw new ToolError( `top: ${ top } m less its ${ kind === SLAB ? 'soffit' : 'bottom' } at ${ round3( from ) } m is ${ value } m, and its ${ name } is ${ min } to ${ max } m` );
+			const said = key === 'thickness' ? args.thickness : args[ name ];
+			if ( given( said ) && Math.abs( Number( said ) - value ) > 0.005 ) throw new ToolError( `Either top or ${ name }, or both agreeing: top ${ top } m less its ${ kind === SLAB ? 'soffit' : 'bottom' } at ${ round3( from ) } m is ${ value } m, not the ${ said } m given` );
+			params[ key ] = value;
+
+		}
+
+		// Cast against existing work by its index (one or more): the faces lying on each, within 25 mm
+		// on plan and sharing at least 10 mm of height with it, as the editor finds them.
+		const touched = [];
 		if ( againstIndex ) {
 
-			against = layout.items[ index( layout, args.against ) ];
-			const rings = ringsOnSite( against );
-			if ( ! rings ) throw new ToolError( `against: item ${ args.against } is ${ against.name ?? 'something else' }, not an existing structure (add_existing) or a concrete pour` );
-			// As the editor's: on plan within 25 mm, and sharing at least 10 mm of height with it.
-			const mine = pourLevels( kind, normalise( params ), 0, { footingTop: footing ? ( work ? workLevels( footing ).top : normaliseFooting( footing.params ).depth ) : null } );
-			const theirs = workLevels( against );
-			const touching = facesTouching( faces(), rings );
-			if ( ! touching.length ) throw new ToolError( `against: none of its faces lies on item ${ args.against } (${ against.name ?? '' }) within 25 mm: give the faces by number, or place it against it` );
-			if ( Math.min( theirs.top, mine.top ) - Math.max( theirs.bottom, mine.bottom ) < 0.01 ) throw new ToolError( `against: its faces lie on item ${ args.against } (${ against.name ?? '' }) on plan, but not at its height (it's ${ round( mine.bottom ) } to ${ round( mine.top ) } m, item ${ args.against } ${ round( theirs.bottom ) } to ${ round( theirs.top ) } m): give the faces by number, or its level` );
-			params.against = touching;
+			const mine = pourLevels( kind, normalise( params ), 0, { footingTop: footing ? fixedLevels( footing, layout.items )?.top ?? ( work ? workLevels( footing ).top : normaliseFooting( footing.params ).depth ) : null } );
+			const onSite = facesOnSite( { east, north, heading: facing, kind }, normalise( params ) );
+			for ( const at of againstItems ) {
 
-		} else if ( Array.isArray( params.against ) ) {
+				const other = layout.items[ index( layout, at ) ];
+				const rings = workRingsOnSite( other );
+				const name = `item ${ at } (${ other.params?.label || other.name || '' })`;
+				if ( ! rings ) throw new ToolError( `against_item: ${ name } is ${ other.name ?? 'something else' }, not an existing structure (add_existing) or a concrete pour` );
+				const theirs = workLevels( other );
+				const touching = facesTouching( onSite, rings );
+				if ( ! touching.length ) throw new ToolError( `against_item: none of its faces lies on ${ name } within 25 mm: give the faces by number (against_faces: ${ FACES_HELP }), or place it against it` );
+				if ( Math.min( theirs.top, mine.top ) - Math.max( theirs.bottom, mine.bottom ) < 0.01 ) throw new ToolError( `against_item: its faces lie on ${ name } on plan, but not at its height (it's ${ round( mine.bottom ) } to ${ round( mine.top ) } m, item ${ at } ${ round( theirs.bottom ) } to ${ round( theirs.top ) } m): give the faces by number, or its level` );
+				touched.push( { index: at, label: other.params?.label || other.name || `item ${ at }`, faces: touching } );
+
+			}
+
+			const named = touched.flatMap( t => t.faces );
+			params.against = params.against === 'all' ? 'all' : againstOf( [ ...( params.against ?? [] ), ...named ] );
+
+		}
+
+		if ( Array.isArray( params.against ) ) {
 
 			const count = faces().length;
 			const over = params.against.filter( n => n > count );
-			if ( over.length ) throw new ToolError( `against: it has ${ count } faces (1 to ${ count }); there's no face ${ over.join( ', ' ) }` );
+			if ( over.length ) throw new ToolError( `against: it has ${ count } faces (1 to ${ count }); there's no face ${ over.join( ', ' ) }. ${ FACES_HELP }.` );
+
+		}
+
+		// The dowels given: into an item (its id), and where (its top, or faces).
+		if ( dowels ) {
+
+			let face = dowels.face;
+			const numbers = () => faces().map( f => f.n );
+			if ( dowels.into !== null ) {
+
+				const target = layout.items[ index( layout, dowels.into ) ];
+				const name = `item ${ dowels.into } (${ target.params?.label || target.name || '' })`;
+				if ( ! workRingsOnSite( target ) ) throw new ToolError( `dowels.into: ${ name } is ${ target.name ?? 'something else' }, not existing work (add_existing) or a concrete pour` );
+				const existingWork = isWorkItem( target );
+				if ( face === null ) {
+
+					if ( footing === target ) face = 'top';
+					else if ( existingWork ) {
+
+						const mine = pourLevels( kind, normalise( params ), 0, { footingTop: footing ? fixedLevels( footing, layout.items )?.top ?? null : null } );
+						const theirs = workLevels( target );
+						const touching = Math.min( theirs.top, mine.top ) - Math.max( theirs.bottom, mine.bottom ) >= 0.01 ? facesTouching( facesOnSite( { east, north, heading: facing, kind }, normalise( params ) ), workRingsOnSite( target ) ) : [];
+						if ( ! touching.length ) throw new ToolError( `dowels.into: it neither stands on ${ name } (on) nor has a face lying on it (within 25 mm, sharing height)` );
+						face = touching;
+
+					}
+
+				}
+
+				if ( ! existingWork && footing !== target ) throw new ToolError( `dowels.into: ${ name } is new concrete: dowels cast into it go into its top, and it stands on it (on: ${ dowels.into })` );
+				if ( ! existingWork ) face = 'top';
+				target.id ??= newId();
+				params.dowelInto = target.id;
+
+			} else if ( face === null ) {
+
+				face = footing ? 'top' : params.against === 'all' ? 'all' : Array.isArray( params.against ) && params.against.length ? params.against : null;
+				if ( face === null ) throw new ToolError( 'dowels: into what? It stands on nothing (on) and is cast against nothing (against_faces, against_item): give one, or dowels.into' );
+
+			}
+
+			if ( face === 'top' && ! footing ) throw new ToolError( 'dowels.face top: it stands on nothing (on): its dowels go into the faces it\'s cast against, or give on' );
+			if ( face === 'all' ) face = numbers();
+			if ( Array.isArray( face ) && face.some( n => ! numbers().includes( n ) ) ) throw new ToolError( `dowels.face: it has faces 1 to ${ numbers().length }. ${ FACES_HELP }` );
+			params.dowelFace = face;
 
 		}
 
 		const taken = layout.items.filter( item => item.kind === kind ).map( item => item.params?.label );
 		params.label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 12 ) : nextPourLabel( kind, taken );
 		const full = normalise( params );
-		return { full, footing, work, against, config: { name: full.label, kind, params: saved( full ), east, north, up: null, heading: facing, scale: 1 } };
+		return { full, touched, config: { name: full.label, kind, params: saved( full ), east, north, up: null, heading: facing, scale: 1 } };
 
 	};
-	return await change( context, args.project_id, layout => {
-
-		const { full, footing, work, against, config } = make( layout );
-		layout.items.push( config );
-		return pourSaid( kind, full, footing && ! work ? normaliseFooting( footing.params ) : null, layout.items.filter( item => item.kind === COLUMN ).map( item => ( { item, params: normaliseColumn( item.params ) } ) ), config, { against, work: work ? footing : null } );
-
-	}, given( args.on ) || againstIndex ? { version: args.version ?? null } : {} );
+	return { make, indexed: given( args.on ) || againstIndex || ( dowels?.into ?? null ) !== null };
 
 }
 
-// What a pour takes, on level ground, as add_concrete says it: placed where and at what level, the
-// concrete to order, form contact, the forms' or falsework's summary, the bars by size, its checks,
-// and that it's a planning aid.
-function pourSaid( kind, params, footing, columns, config, { against = null, work = null } = {} ) {
+async function addConcrete( context, args ) {
 
-	const shape = pourShape( kind, params );
+	const { make, indexed } = concreteMaker( args );
+	return await change( context, args.project_id, layout => {
+
+		const { touched, config } = make( layout );
+		layout.items.push( config );
+		return pourSaid( config, layout.items, { touched, el: normaliseDatum( layout.extras?.datum ).el } );
+
+	}, indexed ? { version: args.version ?? null } : {} );
+
+}
+
+// Faces cast against, by number and by the existing work they lie on: { faces: 'all' | [ n ] | null,
+// items: [ index ] }. against_faces and against_item, and against for older clients: a bare number in
+// it an item's index when version is given, else a face; anything else faces.
+function againstArgs( args ) {
+
+	let faces = null;
+	const items = [];
+	const add = list => {
+
+		faces = faces === 'all' || list === 'all' ? 'all' : [ ...( faces ?? [] ), ...list ];
+
+	};
+	const facesOf = ( value, name ) => {
+
+		const list = listArg( value );
+		if ( list === 'all' ) return 'all';
+		if ( ! list?.length || ! list.every( n => Number.isInteger( n ) && n >= 1 ) ) throw new ToolError( `${ name }: face numbers ([ 2, 4 ], 3, "2,4") or 'all'. ${ FACES_HELP }. Or against_item: the index of existing work it's cast against` );
+		return list;
+
+	};
+	if ( args.against_faces !== undefined && args.against_faces !== null ) add( facesOf( args.against_faces, 'against_faces' ) );
+	if ( args.against_item !== undefined && args.against_item !== null ) {
+
+		const list = listArg( args.against_item );
+		if ( list === 'all' || ! list?.length || ! list.every( n => Number.isInteger( n ) && n >= 0 ) ) throw new ToolError( 'against_item: the get_project index of the existing work it\'s cast against, or [ indexes ]' );
+		items.push( ...list );
+
+	}
+
+	if ( args.against !== undefined && args.against !== null && args.against !== '' ) {
+
+		const bare = typeof args.against === 'number' || ( typeof args.against === 'string' && /^\s*\d+\s*$/.test( args.against ) );
+		if ( bare && args.version !== undefined && args.version !== null ) items.push( Number( args.against ) );
+		else add( facesOf( args.against, 'against' ) );
+
+	}
+
+	return { faces, items: [ ...new Set( items ) ] };
+
+}
+
+// grout: { thickness (m), type } -> its thickness.
+function groutArg( value ) {
+
+	const grout = typeof value === 'number' ? { thickness: value } : value;
+	if ( ! grout || typeof grout !== 'object' || Array.isArray( grout ) ) throw new ToolError( 'grout: { thickness (m), type: non-shrink }' );
+	if ( grout.type !== undefined && grout.type !== null && grout.type !== 'non-shrink' ) throw new ToolError( 'grout.type: non-shrink' );
+	return round3( number( grout.thickness, 'grout.thickness (m)', { min: 0.005, max: 0.2 } ) );
+
+}
+
+// dowels: { size, count | spacing, embed, projection, into, adhesive, face } -> { raw (its params),
+// into (an index, or null), face ('top', faces, 'all', or null: worked out once placed) }.
+const ADHESIVE_NAMES = { HITRE500: 'HIT-RE500', RE500: 'HIT-RE500', HITRE500V3: 'HIT-RE500', HITHY200: 'HIT-HY200', HY200: 'HIT-HY200', HITHY200A: 'HIT-HY200', HITHY200R: 'HIT-HY200', EPOXY: 'epoxy' };
+function dowelsArg( value, code ) {
+
+	if ( value === undefined || value === null ) return null;
+	if ( typeof value !== 'object' || Array.isArray( value ) ) throw new ToolError( 'dowels: { size, count or spacing, embed, projection, into, adhesive, face }' );
+	const keys = [ 'size', 'count', 'spacing', 'embed', 'projection', 'into', 'adhesive', 'face' ];
+	for ( const key of Object.keys( value ) ) if ( ! keys.includes( key ) ) throw new ToolError( `dowels.${ key }: dowels take ${ keys.join( ', ' ) }` );
+	const given = k => value[ k ] !== undefined && value[ k ] !== null && value[ k ] !== '';
+	const raw = {};
+	if ( given( 'size' ) ) raw.dowelSize = barSize( String( value.size ).trim(), code, 'dowels.size' );
+	if ( given( 'count' ) && given( 'spacing' ) ) throw new ToolError( 'dowels: count or spacing, not both' );
+	if ( given( 'count' ) ) {
+
+		raw.dowelCount = number( value.count, 'dowels.count', { min: 1, max: 500 } );
+		if ( ! Number.isInteger( raw.dowelCount ) ) throw new ToolError( 'dowels.count: a whole number' );
+
+	}
+
+	if ( given( 'spacing' ) ) raw.dowelAt = round3( number( value.spacing, 'dowels.spacing (m)', { min: 0.05, max: 1 } ) );
+	if ( given( 'embed' ) ) raw.dowelEmbed = round3( number( value.embed, 'dowels.embed (m)', { min: 0.05, max: 3 } ) );
+	if ( given( 'projection' ) ) raw.dowelProjection = round3( number( value.projection, 'dowels.projection (m)', { min: 0.05, max: 3 } ) );
+	if ( given( 'adhesive' ) ) {
+
+		const key = ADHESIVE_NAMES[ String( value.adhesive ).toUpperCase().replace( /[\s-]/g, '' ) ];
+		if ( ! key ) throw new ToolError( `dowels.adhesive: ${ Object.keys( ADHESIVES ).join( ', ' ) } (epoxy: a generic epoxy anchoring adhesive)` );
+		raw.adhesive = key;
+
+	}
+
+	let face = null;
+	if ( given( 'face' ) ) {
+
+		const list = String( value.face ).trim().toLowerCase() === 'top' ? 'top' : listArg( value.face );
+		if ( list !== 'top' && list !== 'all' && ! ( list?.length && list.every( n => Number.isInteger( n ) && n >= 1 ) ) ) throw new ToolError( `dowels.face: 'top' (into what it stands on) or face numbers. ${ FACES_HELP }` );
+		face = list;
+
+	}
+
+	let into = null;
+	if ( given( 'into' ) ) {
+
+		into = Number( value.into );
+		if ( ! Number.isInteger( into ) || into < 0 ) throw new ToolError( 'dowels.into: the get_project index of what they go into' );
+
+	}
+
+	return { raw, into, face };
+
+}
+
+// A level in words, with its EL where the project has a datum: "-0.5 m (EL 2.118)".
+const levelWords = ( m, el ) => `${ round3( m ) } m${ el === null || el === undefined ? '' : ` (EL ${ round3( m + el ).toFixed( 3 ) })` }`;
+
+// What a pour takes, on level ground, as add_concrete says it (src/pour-works.js, as the editor works
+// it out): placed where and at what level, the concrete to order, form contact (the faces cast
+// against and those formed, with the way each faces), the forms' or falsework's summary, the bars by
+// size, the dowels and their adhesive, grout, its checks, and that it's a planning aid. touched: the
+// existing work it was cast against by index, [ { label, faces } ]; el: the project's datum.
+function pourSaid( config, items, { touched = [], el = null } = {} ) {
+
+	const kind = config.kind;
+	const works = pourWorks( config, items );
+	const { params, shape, levels } = works;
+	const lvl = m => levelWords( m, el );
 	if ( isExisting( params ) ) {
 
-		const levels = pourLevels( kind, params, 0 );
-		const level = params.levelBy === 'level' && params.bottom !== null && kind !== SLAB ? `its bottom at ${ params.bottom } m (top ${ round( levels.top ) } m)` : kind === SLAB && params.levelBy === 'level' && params.soffit !== null ? `its soffit at ${ params.soffit } m` : 'on the ground under it';
+		const level = params.levelBy === 'level' && params.bottom !== null && kind !== SLAB ? `its bottom at ${ lvl( params.bottom ) } (top ${ lvl( levels.top ) })` : kind === SLAB && params.levelBy === 'level' && params.soffit !== null ? `its soffit at ${ lvl( params.soffit ) }` : 'on the ground under it';
 		return `Placed ${ params.label }, ${ params.status === 'demo' ? 'to be demolished' : 'existing' } ${ elementOf( { kind, params } ).replace( '-', ' ' ) }, ${ level }: ${ shape.volume.toFixed( 2 ) } m³ in place. No forms, bars or concrete to order. ${ existingFlags( params, shape ).map( flag => flag.text ).join( ' ' ) }`;
 
 	}
-	const footingTop = work ? workLevels( work ).top : footing ? footing.depth : null;
-	const levels = pourLevels( kind, params, 0, { footingTop } );
-	const ground = levels.ground - levels.bottom;
-	let plan;
-	if ( kind === SLAB ) {
 
-		// The columns under it, in its frame (it's placed facing north).
-		const under = columns.map( ( { item, params: c } ) => ( { at: [ ( Number( item.east ) || 0 ) - config.east, ( Number( item.north ) || 0 ) - config.north ], half: [ c.width / 2, columnLength( c ) / 2 ] } ) ).filter( c => insidePolygon( params.points, ...c.at ) );
-		plan = slabFalsework( params, shape, levels, () => 0, { columns: under } );
-
-	} else plan = { [ FOOTING ]: footingForms, [ WALL ]: wallForms, [ COLUMN ]: columnForms }[ kind ]( params, shape, levels, { ground } );
-	// Off the faces cast against.
-	const againstName = against ? against.params?.label || against.name || 'it' : null;
-	// The faces lying on it (against: its index) only as far up as it goes; faces typed by number
-	// all the way up.
-	let covered = null;
-	if ( against && Array.isArray( params.against ) ) {
-
-		const theirs = workLevels( against );
-		covered = Object.fromEntries( params.against.map( n => [ n, [ [ theirs.bottom - levels.bottom, theirs.top - levels.bottom ] ] ] ) );
-
-	}
-
-	plan = applyAgainst( plan, kind, params, { what: againstName ?? 'existing work or the earth', covered } );
-	const cast = pourRebar( kind, params, shape, levels, { on: footing ? { params: footing } : null } );
-	// Dowels drilled and epoxied into the existing work it stands on, and the existing work it's cast
-	// against, in its frame (as placed: east, north, heading).
-	const r = ( config.heading ?? 0 ) * Math.PI / 180;
-	const toFrame = ring => ring.map( ( [ e, n ] ) => {
-
-		const [ de, dn ] = [ e - config.east, n - config.north ];
-		return [ de * Math.cos( r ) - dn * Math.sin( r ), de * Math.sin( r ) + dn * Math.cos( r ) ];
-
-	} );
+	const { plan, rebar, dowels, order, grout, support } = works;
 	const nameOf = item => item.params?.label || item.name || 'it';
-	let on = null;
-	if ( work ) {
-
-		const theirs = workLevels( work );
-		on = { label: nameOf( work ), rings: ringsOnSite( work ).map( toFrame ), depth: theirs.top - theirs.bottom };
-
-	}
-
-	const faces = [];
-	if ( against && isWorkItem( against ) && params.against.length ) {
-
-		const theirs = workLevels( against );
-		for ( const face of pourFaces( kind, params ).filter( f => params.against.includes( f.n ) ) ) faces.push( { face, label: nameOf( against ), rings: ringsOnSite( against ).map( toFrame ), y0: theirs.bottom - levels.bottom, y1: theirs.top - levels.bottom } );
-
-	}
-
-	const dowels = epoxyDowels( kind, params, shape, { on, faces, rebar: cast } );
-	const rebar = withDowels( cast, dowels, params, kind );
-	const doweled = dowels.groups.length ? ` Dowels: ${ dowels.groups.map( g => `${ g.count } ${ g.size } drilled and epoxied into ${ g.into } (${ g.where }), ${ g.hole.words } holes ${ Math.round( g.embed * 1000 ) } mm deep, lapped ${ Math.round( g.projection * 1000 ) } mm into it, ${ Math.round( g.edge * 1000 ) } mm from the existing edge at the least` ).join( '; ' ) } (typical adhesive-anchor values: verify against the adhesive maker's ESR / CCMC data; scan for bars before drilling); in the bar list.` : '';
-	const order = concreteOrder( kind, params, shape.volume );
 	// Only the kind's own words are worked out: the others' sizes aren't in its params.
 	const what = {
 		[ FOOTING ]: () => params.shape === 'pad' ? `a pad footing ${ params.width.toFixed( 2 ) } × ${ params.length.toFixed( 2 ) } m, ${ params.depth.toFixed( 2 ) } m deep` : `a ${ shape.length.toFixed( 1 ) } m strip footing${ isLoop( params.points ) ? ' round a loop' : '' }, ${ params.width.toFixed( 2 ) } m wide, ${ params.depth.toFixed( 2 ) } m deep`,
@@ -2112,17 +2385,262 @@ function pourSaid( kind, params, footing, columns, config, { against = null, wor
 		[ COLUMN ]: () => `a ${ params.section === 'round' ? `${ Math.round( params.width * 1000 ) } mm round` : `${ Math.round( params.width * 1000 ) } × ${ Math.round( columnLength( params ) * 1000 ) } mm` } column, ${ params.height.toFixed( 2 ) } m tall`,
 	}[ kind ]();
 	let level = 'on the ground under it';
-	if ( params.levelBy === 'footing' ) level = work ? `standing on ${ nameOf( work ) } (existing: dowels drilled and epoxied into it)` : `standing on ${ footing.label || 'its footing' } (dowelled into it)`;
-	else if ( params.levelBy === 'level' && kind !== SLAB ) level = `its bottom at ${ params.bottom } m`;
-	if ( kind === SLAB ) level = params.support === 'on-grade' ? 'on grade' : params.levelBy === 'level' && params.soffit !== null ? `its soffit at ${ params.soffit } m` : `its soffit ${ params.height } m over the ground`;
-	const less = plan.against ? `, face${ plan.against.faces.length > 1 ? 's' : '' } ${ plan.against.faces.join( ', ' ) } cast against ${ againstName ?? 'existing work or the earth' } (${ plan.against.area.toFixed( 1 ) } m² less)` : '';
-	const contact = plan.contact > 0 ? `${ plan.contact.toFixed( 1 ) } m² (${ Math.round( plan.contact / FT2 ).toLocaleString( 'en-CA' ) } ft²) of form contact${ less }` : plan.against ? 'cast against on every face (no forms)' : 'cast against the earth (no forms)';
+	if ( params.levelBy === 'footing' && support ) level = support.work ? `standing on ${ nameOf( support.item ) } (existing: ${ dowels?.groups.some( g => ! g.cast ) ? 'dowels drilled and epoxied into it' : 'no dowels into it' })` : `standing on ${ nameOf( support.item ) } (dowelled into it)`;
+	else if ( params.levelBy === 'level' && kind !== SLAB ) level = `its bottom at ${ lvl( params.bottom ) }`;
+	if ( kind === SLAB ) level = params.support === 'on-grade' ? 'on grade' : params.levelBy === 'level' && params.soffit !== null ? `its soffit at ${ lvl( params.soffit ) }` : `its soffit ${ params.height } m over the ground`;
+	if ( params.levelBy === 'level' || ( support && fixedLevels( support.item, items ) ) ) level += `, its top at ${ lvl( levels.top ) }`;
+	// The faces cast against and those formed, each with the way it faces.
+	const compass = facesCompass( kind, params, config.heading ?? 0 );
+	const face = n => `${ n } (${ compass[ n ] })`;
+	const join = list => list.length > 1 ? `${ list.slice( 0, - 1 ).join( ', ' ) } and ${ list.at( - 1 ) }` : list[ 0 ] ?? '';
+	const againstName = touched.length ? join( [ ...new Set( touched.map( t => t.label ) ) ] ) : works.touching.length ? join( works.touching.map( t => t.label ) ) : 'existing work or the earth';
+	const all = Object.keys( compass ).map( Number );
+	const cast = plan.against ? plan.against.faces : [];
+	const formed = all.filter( n => ! cast.includes( n ) );
+	const boxy = all.length <= 8;
+	const castWords = boxy ? join( cast.map( face ) ) : cast.join( ', ' );
+	const byItem = touched.length > 1 || ( touched.length === 1 && touched[ 0 ].faces.length !== cast.length ) ? ` (${ touched.map( t => `face${ t.faces.length > 1 ? 's' : '' } ${ t.faces.join( ', ' ) } on ${ t.label }` ).join( '; ' ) })` : '';
+	const formedWords = formed.length && boxy ? `; formed ${ join( formed.map( face ) ) }` : '';
+	const less = plan.against ? `, face${ cast.length > 1 ? 's' : '' } ${ castWords } cast against ${ againstName }${ byItem } (${ plan.against.area.toFixed( 1 ) } m² less)${ formedWords }` : '';
+	const contact = plan.contact > 0 ? `${ plan.contact.toFixed( 1 ) } m² (${ Math.round( plan.contact / FT2 ).toLocaleString( 'en-CA' ) } ft²) of form contact${ less }` : plan.against ? `cast against on every face (no forms)${ boxy && cast.length ? `: ${ castWords } against ${ againstName }${ byItem }` : '' }` : 'cast against the earth (no forms)';
 	const bars = rebar.bars.length ? `Rebar: ${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ).toLocaleString( 'en-CA' ) } lb): ${ Object.entries( rebar.mass ).map( ( [ s, kg ] ) => `${ s } ${ kg.toFixed( 1 ) } kg` ).join( ', ' ) }; the bar list (marks, counts, lengths, shapes) is in the editor (the pour's Bar list).` : 'No bars: plain concrete.';
+	const mm = m => Math.round( m * 1000 );
+	const epoxied = dowels.groups.filter( g => ! g.cast );
+	const castIn = dowels.groups.filter( g => g.cast );
+	const doweled = [
+		epoxied.length ? ` Dowels: ${ epoxied.map( g => `${ g.count } ${ g.size } drilled and epoxied into ${ g.into } (${ g.where }), ${ g.hole.words } holes ${ mm( g.embed ) } mm deep, lapped ${ mm( g.projection ) } mm into it, ${ mm( g.edge ) } mm from the existing edge at the least, ${ g.count > 1 ? `${ mm( g.spacing ) } mm apart at the least, ` : '' }adhesive about ${ Math.round( g.adhesive.perHole ) } mL a hole: ${ g.adhesive.cartridges } × ${ g.adhesive.cartridge } mL cartridge${ g.adhesive.cartridges > 1 ? 's' : '' } of ${ g.adhesive.name }` ).join( '; ' ) } (typical adhesive-anchor values: verify against the adhesive maker's ESR / CCMC data and calculator; GPR scan the existing concrete for bars before drilling); in the bar list.` : '',
+		castIn.length ? ` Cast-in dowels: ${ castIn.map( g => `${ g.count } ${ g.size } into ${ g.into }, ${ mm( g.embed ) } mm in and ${ mm( g.projection ) } mm out (${ mm( g.length ) } mm long)` ).join( '; ' ) }; set before it's poured, in the bar list.` : '',
+	].join( '' );
+	const grouted = grout ? ` Grout: ${ grout.flag.text }` : '';
+	const pour = params.pour ? ` In ${ params.pour }.` : '';
 	const flags = [ ...pourFlags( kind, params, shape, levels ), ...plan.flags, ...rebar.flags ];
 	const onLevel = kind === SLAB && params.support !== 'on-grade' ? ' (its shores from flat ground at its level; the editor takes them from the ground under each)' : '';
 	// The forms' name, unless their summary starts with it.
 	const forms = plan.summary.toLowerCase().startsWith( plan.label.toLowerCase() ) ? `${ capitalised( plan.summary ) }${ onLevel }` : `${ capitalised( plan.label ) }${ onLevel }: ${ plan.summary }`;
-	return `Placed ${ params.label }, ${ what }, ${ level }: ${ order.neat.toFixed( 2 ) } m³ neat (${ order.yd3.toFixed( 2 ) } yd³), order ${ order.order.toFixed( 2 ) } m³ with ${ order.waste } % waste; ${ contact }. ${ forms }. ${ bars }${ doweled }${ checks( flags ) } ${ CONCRETE_AID }`;
+	return `Placed ${ params.label }, ${ what }, ${ level }: ${ order.neat.toFixed( 2 ) } m³ neat (${ order.yd3.toFixed( 2 ) } yd³), order ${ order.order.toFixed( 2 ) } m³ with ${ order.waste } % waste; ${ contact }. ${ forms }. ${ bars }${ doweled }${ grouted }${ pour }${ checks( flags ) } ${ CONCRETE_AID }`;
+
+}
+
+// Several pours in one change: each element made as add_concrete makes it, in turn, "$n" naming the
+// nth placed before it; any refusal refuses the lot (nothing's saved); their takeoff together.
+async function addConcreteBatch( context, args ) {
+
+	const elements = Array.isArray( args.elements ) ? args.elements : null;
+	if ( ! elements?.length || elements.length > 50 ) throw new ToolError( 'elements: 1 to 50 add_concrete arguments, each with its element' );
+	const schema = TOOLS.find( t => t.name === 'add_concrete' ).inputSchema;
+	const prepared = [];
+	let indexed = false;
+	for ( const [ i, raw ] of elements.entries() ) {
+
+		if ( ! raw || typeof raw !== 'object' || Array.isArray( raw ) ) throw new ToolError( `elements[${ i }]: add_concrete's arguments, { element, ... }` );
+		const el = await elevationsOf( context, 'add_concrete', coerced( schema, { ...raw, project_id: args.project_id } ) );
+		// A reference to one before it ("$0") is to what this batch placed; anything else, get_project's.
+		const refs = [ el.on, el.against_item, el.dowels?.into ];
+		if ( el.against !== undefined && el.against !== null && /\$/.test( JSON.stringify( el.against ) ) ) {
+
+			el.against_item = [ ...( listArg( el.against_item ) ?? [] ), ...listArg( el.against ) ];
+			delete el.against;
+
+		}
+
+		const bare = v => typeof v === 'number' || ( typeof v === 'string' && /^\s*\d+\s*$/.test( v ) );
+		if ( refs.some( v => ( listArg( v ) ?? [] ).some( w => typeof w === 'number' ) ) || bare( el.against ) ) indexed = true;
+		for ( const ref of [ el.on, el.against_item, el.dowels?.into ].flatMap( v => listArg( v ) ?? [] ) ) {
+
+			if ( typeof ref === 'string' && Number( ref.slice( 1 ) ) >= i ) throw new ToolError( `elements[${ i }]: ${ ref } is element ${ ref.slice( 1 ) }, not one placed before it` );
+
+		}
+
+		prepared.push( el );
+
+	}
+
+	if ( indexed && ( args.version === undefined || args.version === null ) ) throw new ToolError( 'version: an element names a get_project index, so the version those indexes are from' );
+	return await change( context, args.project_id, layout => {
+
+		const base = layout.items.length;
+		const ref = v => {
+
+			if ( v === undefined || v === null ) return v;
+			const list = listArg( v );
+			const resolved = ( Array.isArray( list ) ? list : [] ).map( w => typeof w === 'string' && w.startsWith( '$' ) ? base + Number( w.slice( 1 ) ) : w );
+			return Array.isArray( v ) || resolved.length > 1 ? resolved : resolved[ 0 ];
+
+		};
+		const made = [];
+		for ( const [ i, el ] of prepared.entries() ) {
+
+			const args1 = { ...el, version: args.version ?? 0, on: ref( el.on ), against_item: ref( el.against_item ), ...el.dowels ? { dowels: { ...el.dowels, into: ref( el.dowels.into ) } } : {} };
+			for ( const key of [ 'on', 'against_item', 'dowels', 'version' ] ) if ( args1[ key ] === undefined ) delete args1[ key ];
+			// A bare number in against is a face here unless the element was given version itself.
+			if ( el.version === undefined && args1.against !== undefined ) delete args1.version;
+			try {
+
+				const { touched, config } = concreteMaker( args1 ).make( layout );
+				layout.items.push( config );
+				made.push( { config, touched } );
+
+			} catch ( err ) {
+
+				if ( err instanceof ToolError ) throw new ToolError( `elements[${ i }] (${ el.element ?? '?' }): ${ err.message } Nothing was placed.` );
+				throw err;
+
+			}
+
+		}
+
+		const el = normaliseDatum( layout.extras?.datum ).el;
+		const said = made.map( ( { config, touched }, i ) => `[$${ i } = index ${ base + i }] ${ pourSaid( config, layout.items, { touched, el } ).replace( ` ${ CONCRETE_AID }`, '' ) }` );
+		const ours = new Set( made.map( m => m.config ) );
+		const table = tabulate( linesOf( layout.items ).filter( line => ours.has( line.item ) ), { groupBy: made.some( m => m.config.params.pour ) ? 'pour' : 'status' } );
+		return `${ said.join( '\n' ) }\nTogether: ${ JSON.stringify( { rows: table.rows.map( rowOut ), total: rowOut( table.total ) } ) }\n${ CONCRETE_AID }`;
+
+	}, indexed ? { version: args.version } : {} );
+
+}
+
+// The project's takeoff (src/takeoff-design.js), grouped, as JSON rows and CSV.
+async function takeoffOf( { env, account }, args ) {
+
+	const row = await ownProject( env, account, args.project_id );
+	const groupBy = args.group_by ?? 'status';
+	if ( ! GROUP_BY.includes( groupBy ) ) throw new ToolError( `group_by: ${ GROUP_BY.join( ', ' ) }` );
+	const truckM3 = args.truck_m3 === undefined || args.truck_m3 === null ? TRUCK_M3 : number( args.truck_m3, 'truck_m3 (m³ a truck)', { min: 1, max: 15 } );
+	const table = tabulate( linesOf( row.layout.items ), { groupBy, truckM3 } );
+	if ( ! table.rows.length ) return text( 'Nothing to take off: no new or demo concrete, existing structures to demolish or anchor rods.' );
+	return text( { group_by: groupBy, truck_m3: truckM3, rows: table.rows.map( rowOut ), total: rowOut( table.total ), csv: table.csv, note: `Concrete ordered per group to the next 0.25 m³ with each pour's waste; trucks of ${ truckM3 } m³ per group. Adhesive in whole cartridges and grout in 25 kg bags of about ${ 0.0125 } m³ (10 % over): verify with the makers. ${ CONCRETE_AID }` } );
+
+}
+
+// Anchor rods (src/embed-design.js) into a pour or existing work (its id, at its top), or at a
+// point and level.
+async function addEmbed( context, args ) {
+
+	const given = value => value !== undefined && value !== null && value !== '';
+	const raw = {};
+	if ( given( args.size ) ) {
+
+		const size = String( args.size ).trim().replace( /in(ch)?$/i, '"' ).replace( /^m/, 'M' );
+		if ( ! Object.hasOwn( ROD_SIZES, size ) ) throw new ToolError( `size: ${ Object.keys( ROD_SIZES ).join( ', ' ) }` );
+		raw.size = size;
+
+	}
+
+	if ( given( args.pattern ) ) {
+
+		if ( ! EMBED_PATTERNS.includes( args.pattern ) ) throw new ToolError( `pattern: ${ EMBED_PATTERNS.join( ' or ' ) }` );
+		raw.pattern = args.pattern;
+
+	}
+
+	const whole = ( key, min, max ) => {
+
+		const n = number( args[ key ], key, { min, max } );
+		if ( ! Number.isInteger( n ) ) throw new ToolError( `${ key }: a whole number` );
+		return n;
+
+	};
+	if ( given( args.diameter ) ) raw.diameter = round3( number( args.diameter, 'diameter (m)', { min: 0.05, max: 5 } ) );
+	if ( given( args.count ) ) raw.count = whole( 'count', 1, 64 );
+	if ( given( args.rows ) ) raw.rows = whole( 'rows', 1, 20 );
+	if ( given( args.cols ) ) raw.cols = whole( 'cols', 1, 20 );
+	if ( given( args.spacing ) ) {
+
+		const list = listArg( args.spacing );
+		if ( ! Array.isArray( list ) || ! list.length || list.length > 2 ) throw new ToolError( 'spacing: m apart, or [ across, along ]' );
+		[ raw.spacingX, raw.spacingY ] = [ list[ 0 ], list[ 1 ] ?? list[ 0 ] ].map( v => round3( number( v, 'spacing (m)', { min: 0.02, max: 5 } ) ) );
+
+	}
+
+	if ( ( raw.rows || raw.cols || raw.spacingX ) && ( raw.pattern ?? 'circle' ) === 'circle' && ! given( args.pattern ) ) raw.pattern = 'grid';
+	if ( given( args.projection ) ) raw.projection = round3( number( args.projection, 'projection (m)', { min: 0.01, max: 2 } ) );
+	if ( given( args.embed ) ) raw.embed = round3( number( args.embed, 'embed (m)', { min: 0.03, max: 3 } ) );
+	if ( given( args.sleeves ) ) {
+
+		if ( typeof args.sleeves !== 'object' ) throw new ToolError( 'sleeves: { diameter (m), length (m) }' );
+		raw.sleeveDia = round3( number( args.sleeves.diameter, 'sleeves.diameter (m)', { min: 0.01, max: 0.3 } ) );
+		raw.sleeveLength = round3( number( args.sleeves.length, 'sleeves.length (m)', { min: 0.01, max: 2 } ) );
+
+	}
+
+	if ( args.template === false ) raw.template = false;
+	if ( given( args.plate ) ) {
+
+		if ( typeof args.plate !== 'object' ) throw new ToolError( 'plate: { width, length, thickness } (m)' );
+		raw.plateWidth = round3( number( args.plate.width, 'plate.width (m)', { min: 0.05, max: 3 } ) );
+		raw.plateLength = round3( number( args.plate.length ?? args.plate.width, 'plate.length (m)', { min: 0.05, max: 3 } ) );
+		if ( given( args.plate.thickness ) ) raw.plateThickness = round3( number( args.plate.thickness, 'plate.thickness (m)', { min: 0.005, max: 0.15 } ) );
+
+	}
+
+	if ( given( args.grout ) ) {
+
+		if ( ! raw.plateWidth ) throw new ToolError( 'grout: under a plate (give plate: { width, length, thickness }); grout on a pour\'s top is add_concrete\'s grout' );
+		raw.grout = groutArg( args.grout );
+
+	}
+
+	const into = given( args.into ) ? Number( args.into ) : null;
+	if ( into !== null && ( ! Number.isInteger( into ) || into < 0 ) ) throw new ToolError( 'into: the get_project index of the pour or existing structure they go into' );
+	if ( into === null && ( ! given( args.east ) || ! given( args.north ) || ! given( args.top ) ) ) throw new ToolError( 'into (the index of the pour or existing structure), or east, north and top' );
+	if ( into !== null && given( args.top ) ) throw new ToolError( 'top: they stand out of the top of what they go into; leave top out with into' );
+	if ( given( args.top ) ) raw.top = round3( number( args.top, 'top (m above the site point)', { min: - 1000, max: 9000 } ) );
+	return await change( context, args.project_id, layout => {
+
+		let at = given( args.east ) || given( args.north ) ? where( args ) : null;
+		let facing = given( args.heading ) ? turned( args.heading ) : 0;
+		if ( into !== null ) {
+
+			const target = layout.items[ index( layout, into ) ];
+			if ( ! workRingsOnSite( target ) ) throw new ToolError( `into: item ${ into } is ${ target.name ?? 'something else' }, not a concrete pour or an existing structure` );
+			target.id ??= newId();
+			raw.on = target.id;
+			at ??= { east: Number( target.east ) || 0, north: Number( target.north ) || 0 };
+			if ( ! given( args.heading ) ) facing = Number( target.heading ) || 0;
+
+		}
+
+		raw.label = given( args.label ) ? String( args.label ).trim().slice( 0, 12 ) : nextEmbedLabel( layout.items.filter( item => item.kind === EMBED ).map( item => item.params?.label ) );
+		const params = normaliseEmbed( raw );
+		const config = { name: params.label, kind: EMBED, params: saveEmbed( params ), east: at.east, north: at.north, up: null, heading: facing, scale: 1 };
+		layout.items.push( config );
+		return embedSaid( config, layout.items, layout.items.length - 1, normaliseDatum( layout.extras?.datum ).el );
+
+	}, into !== null ? { version: args.version ?? null } : {} );
+
+}
+
+// What anchor rods take, and their checks, as add_embed says it.
+function embedSaid( config, items, at, el ) {
+
+	const params = normaliseEmbed( config.params );
+	const concrete = embedConcrete( config, items );
+	const take = embedTakeoff( params, concrete );
+	const mm = m => Math.round( m * 1000 );
+	const pattern = params.pattern === 'circle' ? ( params.count === 1 ? 'a single rod' : `a ${ mm( params.diameter ) } mm bolt circle` ) : `a ${ params.rows } × ${ params.cols } grid at ${ mm( params.spacingX ) } × ${ mm( params.spacingY ) } mm`;
+	const into = concrete ? ` into ${ concrete.label } (${ concrete.existing ? 'existing: drilled and epoxied' : 'cast in' })` : '';
+	const fixed = concrete ? fixedLevels( concrete.item, items ) : null;
+	const top = concrete ? ( fixed ? `, its top at ${ levelWords( fixed.top, el ) }` : ', at its top' ) : params.top !== null ? `, the concrete's top at ${ levelWords( params.top, el ) }` : '';
+	const rods = take.rods.map( r => `${ r.mark }: ${ r.count } × ${ r.size } × ${ mm( r.length ) } mm` ).join( '; ' );
+	const parts = [ `${ take.nuts } nuts`, `${ take.washers } washers` ];
+	if ( take.sleeves ) parts.push( `${ take.sleeves.count } sleeves ${ mm( take.sleeves.diameter ) } × ${ mm( take.sleeves.length ) } mm` );
+	if ( take.template ) parts.push( 'a setting template' );
+	if ( take.plate ) parts.push( `a ${ mm( take.plate.width ) } × ${ mm( take.plate.length ) } × ${ mm( take.plate.thickness ) } mm base plate` );
+	const notes = take.flags.filter( f => f.level === 'note' && f.id !== 'rods' ).map( f => f.text ).join( ' ' );
+	return `Placed ${ params.label } (index ${ at }), ${ take.rods[ 0 ].count } ${ params.size } anchor rod${ take.rods[ 0 ].count > 1 ? 's' : '' } in ${ pattern }${ into }${ top }. Rods: ${ rods } (${ mm( params.embed ) } embedded + ${ mm( params.projection ) } out + the nut and washer). ${ parts.join( ', ' ) }.${ checks( take.flags ) } ${ notes }`;
+
+}
+
+// Anchor rods as get_project lists them.
+function embedOut( item, items ) {
+
+	const params = normaliseEmbed( item.params );
+	const intoIndex = params.on ? items.findIndex( other => other.id === params.on ) : - 1;
+	const out = { element: EMBED, label: params.label, size: params.size, pattern: params.pattern, rods: params.pattern === 'circle' ? params.count : params.rows * params.cols, embed: params.embed, projection: params.projection };
+	if ( params.pattern === 'circle' ) out.diameter = params.diameter;
+	if ( intoIndex >= 0 ) out.into = intoIndex;
+	if ( params.top !== null ) out.top = params.top;
+	return out;
 
 }
 
@@ -2234,7 +2752,8 @@ async function addExisting( context, args ) {
 		layout.items.push( config );
 		const shape = existingShape( params );
 		const levels = existingLevels( params, 0 );
-		const where = params.levelBy === 'level' ? `its bottom at ${ levels.bottom.toFixed( 3 ) } m, its top at ${ levels.top.toFixed( 3 ) } m` : `on the ground under it, ${ params.height.toFixed( 2 ) } m tall`;
+		const el = normaliseDatum( layout.extras?.datum ).el;
+		const where = params.levelBy === 'level' ? `its bottom at ${ levels.bottom.toFixed( 3 ) } m${ el === null ? '' : ` (EL ${ round3( levels.bottom + el ).toFixed( 3 ) })` }, its top at ${ levels.top.toFixed( 3 ) } m${ el === null ? '' : ` (EL ${ round3( levels.top + el ).toFixed( 3 ) })` }` : `on the ground under it, ${ params.height.toFixed( 2 ) } m tall`;
 		const demo = params.status === 'demo' ? ` To be demolished: about ${ shape.volume.toFixed( 2 ) } m³ to break out and haul (about ${ ( shape.volume * 2.4 ).toFixed( 1 ) } t if it's concrete).` : '';
 		return `Placed ${ label } (index ${ layout.items.length - 1 }), ${ params.status === 'demo' ? 'an existing structure to be demolished' : 'an existing structure' }, ${ params.points.length } corners, ${ shape.area.toFixed( 2 ) } m² on plan, ${ where }: ${ shape.volume.toFixed( 2 ) } m³.${ demo } add_concrete's on and against take its index: new pours stand on it, are cast against it, and are dowelled into it (drilled and epoxied).`;
 
@@ -2332,7 +2851,10 @@ async function addMarkup( context, args ) {
 		layout.items.push( config );
 		const linear = Object.keys( MARKUP_AXES ).find( k => MARKUP_AXES[ k ] === config.params.axis );
 		const what = measured !== null ? `${ config.params.vertical ? 'a height dimension' : 'a dimension' } of ${ measured.toFixed( 1 ) } m${ linear ? ` ${ linear }` : '' }${ config.params.ends === 'arrows' ? ' with arrows' : '' }` : `${ config.params.type === 'arrow' ? 'an arrow' : 'a note' }${ config.params.text ? ` saying "${ config.params.text }"` : '' }`;
-		return `Added ${ what } (${ config.params.colour }), item ${ layout.items.length - 1 }: ${ JSON.stringify( config ) }`;
+		const el = normaliseDatum( layout.extras?.datum ).el;
+		const ups = config.params.points.filter( q => Number.isFinite( q[ 2 ] ) ).map( q => q[ 2 ] + ( Number( config.up ) || 0 ) );
+		const elSaid = el !== null && ups.length ? ` At ${ ups.map( u => levelWords( u, el ) ).join( ' and ' ) }.` : '';
+		return `Added ${ what } (${ config.params.colour }), item ${ layout.items.length - 1 }:${ elSaid } ${ JSON.stringify( config ) }`;
 
 	} );
 

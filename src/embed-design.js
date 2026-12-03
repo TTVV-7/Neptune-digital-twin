@@ -1,0 +1,219 @@
+// Embeds: anchor rods cast into a pour (or drilled and epoxied into existing concrete), with their
+// base plate, the non-shrink grout under it, sleeves round the rods' tops and a template to set them
+// by. In a bolt circle (its diameter and how many) or a grid (rows × columns at a spacing), turned to
+// a heading. Its rods stand `projection` m clear above the concrete's top (through the grout and the
+// plate) and go `embed` m into it, a heavy hex nut and plate washer on their embedded ends (cast in);
+// each rod is embed + projection + a nut and washer's allowance long. Checked for embedment, edge
+// distance and spacing against typical figures (to verify: ACI 318-19 Chapter 17, CSA A23.3-19 Annex
+// D), the anchors' design (breakout, pullout, side-face blowout) the engineer's.
+//
+// Saved as a kind of its own (EMBED), into a pour (on: its id) at the pour's top, or at a level (top).
+// Frames: its own (plan [ u, v ], y up from the concrete's top).
+//
+// No scene, no DOM and no three.js: the editor (embed.js), the MCP server and the tests use it.
+
+import { adhesiveFor } from './dowel-design.js';
+import { GROUTS } from './concrete-design.js';
+import { insidePolygon } from './polygon.js';
+
+export const EMBED = 'embed';
+const INCH = 0.0254;
+// Anchor rod sizes and their diameters (m): ASTM F1554 in inches, metric property class rods in mm.
+export const ROD_SIZES = {
+	'1/2"': 0.5 * INCH, '5/8"': 0.625 * INCH, '3/4"': 0.75 * INCH, '7/8"': 0.875 * INCH, '1"': INCH, '1-1/4"': 1.25 * INCH, '1-1/2"': 1.5 * INCH, '1-3/4"': 1.75 * INCH, '2"': 2 * INCH,
+	M12: 0.012, M16: 0.016, M20: 0.02, M24: 0.024, M30: 0.03, M36: 0.036,
+};
+export const PATTERNS = [ 'circle', 'grid' ];
+// Typical least figures for headed cast-in anchor rods, in rod diameters: embedment 12 (common
+// practice), edge distance 6 (ACI 318-19 17.9.2 for torqued anchors), spacing 4 (17.9.2).
+export const LEAST = { embed: 12, edge: 6, spacing: 4 };
+const SOURCE = 'ACI 318-19 Chapter 17 (17.9.2) / CSA A23.3-19 Annex D (verify); typical values';
+
+export function embedDefaults() {
+
+	return { label: '', size: '3/4"', pattern: 'circle', diameter: 0.3, count: 4, rows: 2, cols: 2, spacingX: 0.3, spacingY: 0.3, projection: 0.15, embed: 0.3, sleeveDia: 0, sleeveLength: 0, template: true, plateWidth: 0, plateLength: 0, plateThickness: 0.025, grout: 0, on: '', top: null };
+
+}
+
+const clamp = ( value, min, max, fallback ) => {
+
+	if ( value === null || value === undefined || value === '' ) return fallback;
+	const n = Number( value );
+	return Number.isFinite( n ) ? Math.min( max, Math.max( min, n ) ) : fallback;
+
+};
+const r3 = v => Math.round( v * 1000 ) / 1000;
+
+// Its params with defaults filled in and clamped. Cheap, and never throws.
+export function normaliseEmbed( p = {} ) {
+
+	const d = embedDefaults();
+	return {
+		label: typeof p.label === 'string' ? p.label.trim().slice( 0, 12 ) : '',
+		size: Object.hasOwn( ROD_SIZES, p.size ) ? p.size : d.size,
+		pattern: PATTERNS.includes( p.pattern ) ? p.pattern : d.pattern,
+		diameter: r3( clamp( p.diameter, 0.05, 5, d.diameter ) ),
+		count: Math.round( clamp( p.count, 1, 64, d.count ) ),
+		rows: Math.round( clamp( p.rows, 1, 20, d.rows ) ),
+		cols: Math.round( clamp( p.cols, 1, 20, d.cols ) ),
+		spacingX: r3( clamp( p.spacingX, 0.02, 5, d.spacingX ) ),
+		spacingY: r3( clamp( p.spacingY, 0.02, 5, d.spacingY ) ),
+		projection: r3( clamp( p.projection, 0.01, 2, d.projection ) ),
+		embed: r3( clamp( p.embed, 0.03, 3, d.embed ) ),
+		sleeveDia: r3( clamp( p.sleeveDia, 0, 0.3, 0 ) ),
+		sleeveLength: r3( clamp( p.sleeveLength, 0, 2, 0 ) ),
+		template: p.template !== false,
+		plateWidth: r3( clamp( p.plateWidth, 0, 3, 0 ) ),
+		plateLength: r3( clamp( p.plateLength, 0, 3, 0 ) ),
+		plateThickness: r3( clamp( p.plateThickness, 0.005, 0.15, d.plateThickness ) ),
+		grout: r3( clamp( p.grout, 0, 0.2, 0 ) ),
+		on: typeof p.on === 'string' && /^[a-z0-9]{1,20}$/i.test( p.on ) ? p.on : '',
+		top: p.top === null || p.top === undefined || p.top === '' || ! Number.isFinite( Number( p.top ) ) ? null : r3( Math.min( 9000, Math.max( - 1000, Number( p.top ) ) ) ),
+	};
+
+}
+
+// As saved: every key only where it differs from its default.
+export function saveEmbed( params ) {
+
+	const d = embedDefaults();
+	const out = {};
+	for ( const [ key, value ] of Object.entries( params ) ) if ( d[ key ] !== value ) out[ key ] = value;
+	return out;
+
+}
+
+export function nextEmbedLabel( labels ) {
+
+	const taken = labels.map( label => /^AR(\d+)$/i.exec( String( label ?? '' ).trim() ) ).filter( Boolean ).map( m => Number( m[ 1 ] ) );
+	return `AR${ taken.length ? Math.max( ...taken ) + 1 : 1 }`;
+
+}
+
+export const rodDiameter = params => ROD_SIZES[ params.size ];
+
+// The rods' positions in its frame: [ [ u, v ], ... ].
+export function rodSpots( params ) {
+
+	if ( params.pattern === 'circle' ) {
+
+		const r = params.diameter / 2;
+		if ( params.count === 1 ) return [ [ 0, 0 ] ];
+		// The first on its front (+v), clockwise from above, as faces are numbered.
+		return Array.from( { length: params.count }, ( _, k ) => {
+
+			const a = 2 * Math.PI * k / params.count;
+			return [ r3( r * Math.sin( a ) ) + 0, r3( r * Math.cos( a ) ) + 0 ];
+
+		} );
+
+	}
+
+	const out = [];
+	for ( let i = 0; i < params.rows; i ++ ) for ( let j = 0; j < params.cols; j ++ ) out.push( [ r3( ( j - ( params.cols - 1 ) / 2 ) * params.spacingX ), r3( ( ( params.rows - 1 ) / 2 - i ) * params.spacingY ) ] );
+	return out;
+
+}
+
+// A nut and washer's allowance past the projection (m): about two rod diameters (a heavy hex nut, a
+// washer and a few threads past it), to 5 mm.
+export const nutAllowance = d => Math.ceil( 2 * d / 0.005 - 1e-9 ) * 0.005;
+
+// Its base plate (where it has one): its size, or the rods' pattern plus 2 × 1.5 d edge each way.
+export function plateOf( params ) {
+
+	if ( ! ( params.plateWidth > 0 ) || ! ( params.plateLength > 0 ) ) return null;
+	return { width: params.plateWidth, length: params.plateLength, thickness: params.plateThickness };
+
+}
+
+// What it takes, and its checks: { rods: [ { mark, size, diameter, length, count } ], nuts, washers,
+// sleeves, template, grout (under its plate: { volume, bags }), plate, flags }. `concrete`: what it's
+// set in, { label, rings (its outline in the embed's frame), depth (m below its top), existing } or
+// null.
+export function embedTakeoff( params, concrete = null ) {
+
+	const d = rodDiameter( params );
+	const spots = rodSpots( params );
+	const count = spots.length;
+	const length = r3( params.embed + params.projection + nutAllowance( d ) );
+	const label = params.label || 'AR';
+	const rods = [ { mark: `${ label }-1`, size: params.size, diameter: d, length, count, embed: params.embed, projection: params.projection } ];
+	const existing = concrete?.existing === true;
+	const plate = plateOf( params );
+	const flags = [];
+	const add = ( id, level, text, source = SOURCE ) => flags.push( { id, level, text, source } );
+	const mm = m => Math.round( m * 1000 );
+	// Hardware: a nut and washer on top, a levelling nut and washer under a plate on grout, and a heavy
+	// hex nut with a plate washer on a cast-in rod's embedded end.
+	const perRod = { nuts: 1 + ( plate && params.grout > 0 ? 1 : 0 ) + ( existing ? 0 : 1 ), washers: 1 + ( plate && params.grout > 0 ? 1 : 0 ) + ( existing ? 0 : 1 ) };
+	const grout = plate && params.grout > 0 ? groutUnder( plate, params.grout ) : null;
+	const out = { rods, nuts: perRod.nuts * count, washers: perRod.washers * count, sleeves: params.sleeveDia > 0 && params.sleeveLength > 0 ? { count, diameter: params.sleeveDia, length: params.sleeveLength } : null, template: params.template && ! existing ? 1 : 0, plate, grout, existing, flags };
+	if ( existing ) {
+
+		// Drilled and epoxied into existing concrete: a hole about 4 mm over the rod.
+		const hole = { mm: Math.round( d * 1000 + 4 ), words: `${ Math.round( d * 1000 + 4 ) } mm` };
+		out.adhesive = adhesiveFor( { hole, size: null, embed: params.embed, count, rod: d }, 'epoxy' );
+		out.hole = hole;
+
+	}
+
+	add( 'rods', 'note', `${ count } ${ params.size } anchor rod${ count > 1 ? 's' : '' } ${ mm( length ) } mm long (${ mm( params.embed ) } mm embedded, ${ mm( params.projection ) } mm out, ${ mm( nutAllowance( d ) ) } mm for the nut and washer)${ existing ? ', drilled and epoxied' : ', cast in with a heavy hex nut and plate washer on each embedded end' }; ${ out.nuts } nuts, ${ out.washers } washers${ out.sleeves ? `, ${ count } sleeves ${ mm( params.sleeveDia ) } × ${ mm( params.sleeveLength ) } mm` : '' }${ out.template ? ', a template to set them by (checked against the steel drawings before the pour)' : '' }.`, 'tool default' );
+	if ( params.embed < LEAST.embed * d - 1e-6 ) add( 'embed-short', 'warn', `${ mm( params.embed ) } mm embedded is under the ${ mm( LEAST.embed * d ) } mm (12 rod diameters) anchor rods are typically given: deeper, or the engineer's design (concrete breakout, pullout).` );
+	const spacing = leastApart( spots );
+	if ( count > 1 && spacing < LEAST.spacing * d - 1e-6 ) add( 'embed-spacing', 'warn', `The rods are ${ mm( spacing ) } mm apart, under the ${ mm( LEAST.spacing * d ) } mm (4 rod diameters) least for cast-in anchors: spread them, or the engineer's to check.` );
+	if ( concrete?.rings?.length ) {
+
+		const edges = spots.map( p => inside( concrete.rings, p ) ? edgeDistance( concrete.rings, p ) : - 1 );
+		if ( edges.some( e => e < 0 ) ) add( 'embed-outside', 'stop', `Some rods are outside ${ concrete.label } on plan: move them, or the pattern, into it.`, 'tool default' );
+		else {
+
+			const edge = Math.min( ...edges );
+			out.edge = edge;
+			if ( edge < LEAST.edge * d - 1e-6 ) add( 'embed-edge', 'warn', `The nearest rod is ${ mm( edge ) } mm from ${ concrete.label }'s edge, under the ${ mm( LEAST.edge * d ) } mm (6 rod diameters) for anchors that are torqued: move them in, add hairpins or ties round them, or the engineer's to check side-face blowout and breakout.` );
+
+		}
+
+	}
+
+	if ( concrete && Number.isFinite( concrete.depth ) && params.embed > concrete.depth - 0.075 + 1e-6 ) add( 'embed-deep', 'warn', `${ mm( params.embed ) } mm embedded, and ${ concrete.label } is ${ mm( concrete.depth ) } mm deep: leave 75 mm under the rods' ends (shorter rods, or a deeper pour).`, 'CSA A23.1-19 Table 17 (cover); tool default' );
+	if ( existing ) add( 'embed-existing', 'note', `Into existing concrete (${ concrete.label }): ${ out.hole.words } holes ${ mm( params.embed ) } mm deep, about ${ Math.round( out.adhesive.perHole ) } mL of adhesive a hole (${ out.adhesive.cartridges } × ${ out.adhesive.cartridge } mL cartridge${ out.adhesive.cartridges > 1 ? 's' : '' }, verify with the maker's calculator). GPR scan the existing concrete for bars before drilling.`, 'the adhesive maker\'s ESR / CCMC data' );
+	if ( grout ) add( 'embed-grout', 'note', `Non-shrink grout under the plate, ${ mm( params.grout ) } mm: ${ grout.volume.toFixed( 3 ) } m³, ${ grout.bags } × ${ GROUTS[ 'non-shrink' ].bag } kg bag${ grout.bags > 1 ? 's' : '' } (about ${ GROUTS[ 'non-shrink' ].yield } m³ a bag, 10 % over and a 50 mm skirt round the plate: verify the yield on the bag).`, 'the grout maker\'s data' );
+	add( 'embed-design', 'note', 'Typical figures only: the anchors\' design (steel, concrete breakout, pullout, side-face blowout) is the engineer\'s, to ACI 318-19 Chapter 17 / CSA A23.3-19 Annex D; check the rods\' layout against the steel erector\'s drawings.', SOURCE );
+	return out;
+
+}
+
+// Grout under a plate: its area plus a 50 mm skirt round it, its thickness; bags 10 % over.
+export function groutUnder( plate, thickness ) {
+
+	const volume = ( plate.width + 0.1 ) * ( plate.length + 0.1 ) * thickness;
+	return { volume, bags: Math.ceil( volume * 1.1 / GROUTS[ 'non-shrink' ].yield - 1e-9 ) };
+
+}
+
+const edgesOf = rings => rings.flatMap( ring => ring.map( ( p, i ) => [ p, ring[ ( i + 1 ) % ring.length ] ] ) );
+const inside = ( rings, [ x, y ] ) => rings.reduce( ( odd, ring ) => insidePolygon( ring, x, y ) ? ! odd : odd, false );
+function edgeDistance( rings, [ x, y ] ) {
+
+	let best = Infinity;
+	for ( const [ p, q ] of edgesOf( rings ) ) {
+
+		const [ ex, ey ] = [ q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ];
+		const l2 = ex * ex + ey * ey;
+		const t = l2 > 0 ? Math.max( 0, Math.min( 1, ( ( x - p[ 0 ] ) * ex + ( y - p[ 1 ] ) * ey ) / l2 ) ) : 0;
+		best = Math.min( best, Math.hypot( x - p[ 0 ] - ex * t, y - p[ 1 ] - ey * t ) );
+
+	}
+
+	return best;
+
+}
+
+function leastApart( points ) {
+
+	let best = Infinity;
+	for ( let i = 0; i < points.length; i ++ ) for ( let j = i + 1; j < points.length; j ++ ) best = Math.min( best, Math.hypot( points[ i ][ 0 ] - points[ j ][ 0 ], points[ i ][ 1 ] - points[ j ][ 1 ] ) );
+	return best;
+
+}

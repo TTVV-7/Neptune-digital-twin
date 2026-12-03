@@ -22,9 +22,11 @@ import { buildForms } from './formwork-runs.js';
 import { buildRebar } from './rebar-runs.js';
 import { setUpBarListCard } from './bar-list-card.js';
 import { elevationText } from './datum.js';
-import { againstFaces, againstOf, applyAgainst, facesText, facesTouching, facesWords, pourFaces } from './against-design.js';
+import { againstFaces, againstOf, applyAgainst, facesText, facesTouching, facesWords, inFrontOrder, pourFaces } from './against-design.js';
 import { epoxyDowels, withDowels } from './dowel-design.js';
 import { EXISTING, existingShape } from './existing-design.js';
+import { groutOf } from './pour-works.js';
+import { takeoff } from './takeoff-design.js';
 import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
 import { BAR_OPTIONS } from './rebar-sizes.js';
 import { pitFrame, pitToEnu, toPit } from './excavation-design.js';
@@ -35,6 +37,7 @@ import { CEMENTS, PLACEMENTS } from './form-pressure.js';
 import { columnForms, footingForms, wallForms } from './formwork-design.js';
 import { slabFalsework } from './falsework-design.js';
 import {
+	ADHESIVES,
 	BEAM_OPTIONS,
 	BRACE_SIDES,
 	CODES,
@@ -147,21 +150,43 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		const against = againstOf( value );
 		// A round column has no faces to name: all round, or none (the numbers are kept, and left out).
 		if ( entry?.kind === COLUMN && params?.section === 'round' && Array.isArray( against ) && against.length ) toast?.( 'A round column is cast against all round or not at all: face numbers are left out (type all)' );
-		return { against };
+		// Typed as its faces readout numbers them; a pad or column saved in the old order takes the
+		// front-first one from here on.
+		return entry ? inFrontOrder( entry.kind, params, against ) : { against };
 
 	} } );
 	// The dowels drilled and epoxied into existing work it stands on or is cast against (a wall's and
 	// a column's into what it stands on are its verticals'): their size and spacing.
-	const intoWork = params => params.levelBy === 'footing' || params.against === 'all' || params.against.length > 0;
+	const intoWork = params => params.levelBy === 'footing' || params.against === 'all' || params.against.length > 0 || !! params.dowelInto;
 	const dowelFields = () => [
 		...[ 'csa', 'aci' ].map( code => ( { key: 'dowelSize', label: 'epoxied dowels', options: BAR_OPTIONS( code ), when: params => params.code === code && intoWork( params ), section: 'Rebar' } ) ),
 		{ key: 'dowelAt', label: 'epoxied dowels apart (m, 0 = none)', min: 0, max: 1, step: 0.025, when: intoWork, section: 'Rebar' },
+		// Given: how many (else by spacing), how deep, how far out, the adhesive, and where (top or faces).
+		{ key: 'dowelCount', label: 'dowels (count, 0 = by spacing)', min: 0, max: 500, step: 1, when: intoWork, section: 'Rebar' },
+		{ key: 'dowelEmbed', label: 'dowels embedded (m, 0 = typical)', min: 0, max: 3, step: 0.01, when: intoWork, section: 'Rebar' },
+		{ key: 'dowelProjection', label: 'dowels out (m, 0 = a lap)', min: 0, max: 3, step: 0.01, when: intoWork, section: 'Rebar' },
+		{ key: 'adhesive', label: 'adhesive', options: Object.fromEntries( Object.entries( ADHESIVES ).map( ( [ key, a ] ) => [ `${ a.name } (${ a.cartridge } mL)`, key ] ) ), when: intoWork, section: 'Rebar' },
+		{ key: 'dowelFace', label: 'dowels into (top, or faces: 2, 4)', type: 'text', when: intoWork, section: 'Rebar',
+			get: params => params.dowelFace === 'top' ? 'top' : Array.isArray( params.dowelFace ) ? params.dowelFace.join( ', ' ) : '',
+			patch: value => {
+
+				const t = String( value ?? '' ).trim().toLowerCase();
+				if ( t === 'top' ) return { dowelFace: 'top' };
+				const faces = t.split( /[\s,;]+/ ).map( Number ).filter( n => Number.isInteger( n ) && n >= 1 );
+				return { dowelFace: faces.length ? [ ...new Set( faces ) ].sort( ( a, b ) => a - b ) : '' };
+
+			} },
+	];
+	// The pour it goes in (for the takeoff's trucks), and grout on its top.
+	const groupFields = () => [
+		{ key: 'pour', label: 'pour (Pour 1: the takeoff groups by it)', type: 'text', section: 'Size', when: forNewOnly },
+		{ key: 'grout', label: 'non-shrink grout on top (m, 0 = none)', min: 0, max: 0.2, step: 0.005, section: 'Level', when: ( params, entry ) => forNewOnly( params ) && entry?.kind !== SLAB },
 	];
 	function gated( fields ) {
 
 		const section = fields.some( field => field.section === 'Forms' ) ? 'Forms' : 'Shoring';
 		const at = fields.map( field => field.section ).lastIndexOf( section );
-		fields = [ ...fields.slice( 0, at + 1 ), againstField( section ), ...fields.slice( at + 1 ), ...dowelFields() ];
+		fields = [ ...fields.slice( 0, at + 1 ), againstField( section ), ...fields.slice( at + 1 ), ...dowelFields(), ...groupFields() ];
 		return fields.flatMap( field => field.key === 'label' ? [ field, statusField ] : [ field ] ).map( field => field.section === 'Size' || field.section === 'Level' ? field : { ...field, when: ( params, entry ) => forNewOnly( params ) && ( field.when ? field.when( params, entry ) : true ) } );
 
 	}
@@ -282,9 +307,10 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		// the existing work it stands on or is cast against (dowel-design.js).
 		const cast = footing && ! isWork( footing ) ? footing : null;
 		const bars = rebarOf( entry, shape, levels, cast );
-		const rebar = withDowels( bars, dowelsOf( entry, shape, levels, footing && isWork( footing ) ? footing : null, bars, touching ), params, entry.kind );
-		const flags = [ ...pourFlags( entry.kind, params, shape, levels, { offFooting: off, footingStage: cast?.params.stage ?? null } ), ...plan.flags, ...rebar.flags ];
-		return { shape, levels, plan, order, flags, footing, rebar };
+		const rebar = withDowels( bars, dowelsOf( entry, shape, levels, footing && isWork( footing ) ? footing : null, bars, touching, cast ), params, entry.kind );
+		const grout = groutOf( entry.kind, params, shape );
+		const flags = [ ...pourFlags( entry.kind, params, shape, levels, { offFooting: off, footingStage: cast?.params.stage ?? null } ), ...plan.flags, ...rebar.flags, ...grout ? [ grout.flag ] : [] ];
+		return { shape, levels, plan, order, flags, footing, rebar, grout };
 
 	}
 
@@ -308,33 +334,40 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	// against faces lie on (`touching`, touchingOf's), in its own frame: worked out again only when
 	// its params, its levels, its bars or that work change.
 	const dowelPlans = new WeakMap();
-	function dowelsOf( entry, shape, levels, support, rebar, touching ) {
+	function dowelsOf( entry, shape, levels, support, rebar, touching, fresh = null ) {
 
 		const workKey = work => [ work.id, work.kind, work.kind === EXISTING ? work.params : KINDS[ work.kind ].save( work.params ), work.state.east, work.state.north, work.state.heading, workLevels( work ) ];
-		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), entry.state.east, entry.state.north, entry.state.heading, levels.bottom, levels.top, support ? workKey( support ) : null, touching.map( t => [ workKey( t.entry ), t.faces ] ) ] );
+		// Given dowelInto: that item (existing work, drilled and epoxied; a new footing, cast in).
+		const into = entry.params.dowelInto ? [ ...pours(), ...existing?.structures() ?? [] ].find( e => e.id === entry.params.dowelInto && e !== entry && ! models.isHidden( e ) ) ?? null : null;
+		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), entry.state.east, entry.state.north, entry.state.heading, levels.bottom, levels.top, support ? workKey( support ) : null, touching.map( t => [ workKey( t.entry ), t.faces ] ), into ? workKey( into ) : null, fresh ? workKey( fresh ) : null ] );
 		const known = dowelPlans.get( entry );
 		if ( known?.key === key && known.rebar === rebar ) return known.plan;
 		const frame = pitFrame( entry.state );
 		const toFrame = ring => ring.map( ( [ e, n ] ) => toPit( frame, - e, n ) );
 		const labelOfWork = work => work.params.label || work.state.name;
+		// As pour-works.js's dowelsOf: into what it stands on, or the faces lying on what it's given.
+		const work = into ? ( isWork( into ) ? into : null ) : support;
 		let on = null;
-		if ( support ) {
+		if ( work && ( ! into || work === support ) ) {
 
-			const theirs = workLevels( support );
-			on = { label: labelOfWork( support ), rings: ringsOf( support ).map( toFrame ), depth: theirs.top - theirs.bottom };
+			const theirs = workLevels( work );
+			on = { label: labelOfWork( work ), rings: ringsOf( work ).map( toFrame ), depth: theirs.top - theirs.bottom };
 
 		}
 
+		const target = into && ! isWork( into ) ? into : ! into ? fresh : null;
+		const cast = target && entry.params.dowelFace === 'top' ? { label: labelOfWork( target ), depth: workLevels( target ).top - workLevels( target ).bottom } : null;
 		const faces = [];
 		const mine = againstFaces( entry.kind, entry.params );
-		for ( const touch of mine.length ? touching : [] ) {
+		const lying = into && work && ! on ? touchingOf( entry, levels ).filter( t => t.entry === work ) : ! into && mine.length ? touching.map( t => ( { ...t, faces: t.faces.filter( n => mine.some( f => f.n === n ) ) } ) ) : [];
+		for ( const touch of lying ) {
 
 			const theirs = workLevels( touch.entry );
-			for ( const face of mine.filter( f => touch.faces.includes( f.n ) ) ) faces.push( { face, label: touch.label, rings: ringsOf( touch.entry ).map( toFrame ), y0: theirs.bottom - levels.bottom, y1: theirs.top - levels.bottom } );
+			for ( const face of pourFaces( entry.kind, entry.params ).filter( f => touch.faces.includes( f.n ) ) ) faces.push( { face, label: touch.label, rings: ringsOf( touch.entry ).map( toFrame ), y0: theirs.bottom - levels.bottom, y1: theirs.top - levels.bottom } );
 
 		}
 
-		const plan = epoxyDowels( entry.kind, entry.params, shape, { on, faces, rebar } );
+		const plan = epoxyDowels( entry.kind, entry.params, shape, { on, faces, rebar, cast } );
 		dowelPlans.set( entry, { key, rebar, plan } );
 		return plan;
 
@@ -462,7 +495,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 			const faces = [ ...new Set( touching.flatMap( t => t.faces ) ) ].sort( ( a, b ) => a - b );
 			toast?.( `${ labelOf( entry ) }: face${ faces.length > 1 ? 's' : '' } ${ faces.join( ', ' ) } cast against ${ touching.map( t => t.label ).join( ' and ' ) }` );
-			return { against: faces };
+			return inFrontOrder( entry.kind, entry.params, faces );
 
 		} };
 
@@ -482,6 +515,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 				barCard.open( { all: true } );
 
 			} },
+			{ label: 'Takeoff (CSV)', section: 'Quantities', run: () => downloadTakeoff() },
 		];
 
 	}
@@ -928,6 +962,8 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			const concrete = new Parts();
 			const status = entry.params.status;
 			pour( concrete, shape.outline, 0, shape.height, status === 'existing' ? FORM_PAINT.existing : status === 'demo' ? FORM_PAINT.demo : FORM_PAINT.concrete );
+			// Grout on its top, a thin layer.
+			if ( design.grout ) pour( concrete, shape.outline, shape.height, shape.height + design.grout.thickness, FORM_PAINT.grout );
 			// A slab's drop panels, under it.
 			for ( const drop of entry.kind === SLAB ? entry.params.drops : [] ) pour( concrete, [ dropOutline( drop ) ], - drop[ 4 ], 0, status === 'existing' ? FORM_PAINT.existing : status === 'demo' ? FORM_PAINT.demo : FORM_PAINT.concrete );
 			// Stripped, the ties' holes show in its faces.
@@ -1290,8 +1326,43 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		},
 	} );
 
+	// The project's takeoff (takeoff-design.js) by pour group, from each pour's design as drawn here,
+	// saved as a CSV file.
+	function takeoffNow( groupBy = 'pour' ) {
+
+		const designs = new Map();
+		const items = models.entries.filter( e => ! e.placing && e.params && ! models.isHidden( e ) ).map( e => {
+
+			const item = models.toConfig( e );
+			if ( isPour( e ) ) designs.set( item, designOf( e ) );
+			return item;
+
+		} );
+		return takeoff( items, { groupBy, designs } );
+
+	}
+
+	function downloadTakeoff() {
+
+		const table = takeoffNow();
+		if ( ! table.rows.length ) {
+
+			toast?.( 'Nothing to take off: no new or demo concrete, or anchor rods' );
+			return;
+
+		}
+
+		const url = URL.createObjectURL( new Blob( [ table.csv ], { type: 'text/csv' } ) );
+		const link = document.createElement( 'a' );
+		link.href = url;
+		link.download = 'takeoff.csv';
+		link.click();
+		setTimeout( () => URL.revokeObjectURL( url ), 1000 );
+
+	}
+
 	// For tests: each pour's design, drawn afresh, the footing of an id, and the bar list card.
-	return { designOf, fit, byId, isPour, barCard, get formsShown() {
+	return { designOf, fit, byId, isPour, barCard, takeoffNow, get formsShown() {
 
 		return formsShown;
 

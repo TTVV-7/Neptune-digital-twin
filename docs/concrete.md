@@ -467,13 +467,19 @@ in the note under them.
 
 A pour's **cast against** (its Forms section; a slab's Shoring) names the faces cast against
 existing work or the earth: by number, "1, 3", or "all". Its **faces** readout numbers them, each
-with the way it faces and its length: round the outline as it's drawn, a pad's or a column's 1 S,
-2 E, 3 N, 4 W (as placed facing north), a wall's or strip's right side leg by leg, its far end, its
+with the way it faces and its length: round the outline as it's drawn, a pad's or a column's 1
+front (the way its heading faces), 2 right, 3 back, 4 left, clockwise seen from above (facing north:
+1 N, 2 E, 3 S, 4 W), a wall's or strip's right side leg by leg, its far end, its
 left side back and its near end, a loop's outside ring then its inside, a slab's edges round it.
 **Faces against existing work** finds the faces lying on an existing structure or existing pour (within
 25 mm on plan, overlapping it in height) and sets them, as one step to undo. A round column has no
 faces to name: it's cast against **all** round or not at all (face numbers typed for one are left
 out, and its checks say so; the button says to type all).
+
+Pads and columns saved before this numbering (1 S, 2 E, 3 N, 4 W) keep it: their params have no
+`faceOrder`, so they load and save byte for byte, and their faces are read the old way. Setting
+their faces (typed, the button, or Claude) saves them in the front-first order with
+`faceOrder: 'front'`.
 
 On those faces: no forms (sheathing, studs, walers, kickers, stakes, braces, side boards, panels, a
 slab's edge forms and brackets, the spreaders and ties that cross to them), the **form contact**
@@ -489,7 +495,9 @@ flagged (warn) that the concrete's full pressure goes back through a single-side
 designed by a professional engineer; one cast against on both sides (its ends formed, or not) or on
 every face isn't ("cast against on every face": no forms at all). A column cast against something on
 a face loses its clamps where it is (they can't wrap it): flagged to tie the forms back to the
-existing work, to an engineer's design.
+existing work, to an engineer's design. The form checks (clamps, ties, stiffeners, pressure, panel
+rating, tubes, braces, kickers, stakes, strip time) aren't made of faces cast against, and none at
+all where nothing is formed.
 
 ### Dowels drilled and epoxied into existing concrete
 
@@ -519,11 +527,61 @@ existing concrete, cleaned, filled with adhesive, the bars set in them and lappe
 - **In the bar list:** straight bars, marked in turn after the pour's own, "drilled & epoxied into E1,
   face 1", with the mass and counts; drawn at real size, down into the existing work.
 
+Given (the Rebar section, or Claude's `dowels`): **dowels (count)** instead of a spacing (shared
+evenly round the edge, or along each face in one row at mid-height), **embedded** and **out** (else
+typical), the **adhesive** (Hilti HIT-RE 500 V3, 500 mL cartridges; HIT-HY 200, 330 mL; a generic
+epoxy, 600 mL) and **dowels into** (`top`, or face numbers). Each group's adhesive: (hole area − bar
+area) × embedment × 1.15 a hole, the total in whole cartridges, "verify with the maker's
+calculator"; every drilled group says to GPR scan the existing concrete for bars first. Dowels into
+a **new** footing it stands on with dowels into `top` (`dowelInto`, its id) are **cast in**: set
+before it's poured, checked for their embedment against the footing's depth (compression
+development, A23.3 12.3) and their lap into the pour.
+
 A demo element is neither stood on nor dowelled into: it comes out.
+
+### Grout, pours and the takeoff
+
+**Grout on top** (the Level section, m; not a slab): non-shrink grout drawn as a thin pale layer on
+its top, its volume and 25 kg bags (about 0.0125 m³ a bag, 10 % over: verify the yield on the bag)
+in its notes. **Pour** (the Size section, "Pour 1") names the pour it goes in: saved only when set.
+**Takeoff (CSV)** (its Quantities section) saves the project's takeoff by pour group
+(`src/takeoff-design.js`, from each pour's design as drawn): concrete neat and to order (m³, yd³,
+waste), mixer trucks per pour (7.65 m³, the library's 10 yd³ truck), form contact, rebar by size,
+demo (m³, t at 2.4 t/m³), dowels and holes, adhesive cartridges, anchor rods by size and length,
+grout and bags.
+
+### Anchor rods
+
+The **Anchor rods** tool (clicked on a pour or existing structure) sets rods in its top
+(`src/embed.js`, `src/embed-design.js`, saved as kind `embed` following the pour's id): a bolt
+circle (diameter, count; the first rod at its front, clockwise) or a grid (rows × columns at a
+spacing), ASTM F1554 1/2" to 2" or M12 to M36, embedded and out, sleeves, a template, a base plate
+and the grout under it (its area plus a 50 mm skirt). Drawn at real size. Its P panel's rod list:
+the mark, size, count and length (embedment + projection + about two diameters for the nut and
+washer), the nuts and washers (a heavy hex nut and plate washer on each cast-in end, a levelling
+nut under a grouted plate), and checks against typical figures (embedment 12 d, edge distance 6 d,
+spacing 4 d, 75 mm under the ends; ACI 318-19 Chapter 17 / CSA A23.3-19 Annex D, verify: the
+anchors' design is the engineer's). Into existing concrete they're drilled and epoxied (holes,
+adhesive, a GPR scan).
 
 ## Claude (`add_concrete`)
 
-Claude places pours as the tools do, through the MCP server's `add_concrete` (`worker/drive/mcp.js`):
+Claude places pours as the tools do, through the MCP server's `add_concrete` (`worker/drive/mcp.js`).
+Besides what's below: `against_faces` (`[ 2, 4 ]`, `3`, `"2,4"`, `"[2,4]"` or `'all'`),
+`against_item` (an index or indexes: the faces lying on each within 25 mm and sharing height,
+refused naming the face numbering when none does; needs `version`) and `against` (either: a bare
+number is an index with `version`, else a face); `top` / `top_el` instead of a height, depth or
+thickness (refused when both disagree); `dowels: { size, count | spacing, embed, projection, into,
+adhesive, face }`; `grout: { thickness, type: 'non-shrink' }`; `pour: 'Pour 1'`. The reply names
+the faces cast against and formed with their compass directions ("faces 2 (east) and 4 (west) cast
+against E1 and E2 (face 4 on E1; face 2 on E2); formed 1 (north) and 3 (south)"), the dowels with
+their adhesive cartridges, the grout, the pour, and its levels with their EL where the project has
+a datum. `add_embed` sets anchor rods (into an index, or at `east`, `north` and `top`);
+`add_concrete_batch` places up to 50 elements in one save, all or none, "$0", "$1" naming earlier
+ones in `on`, `against_item` and `dowels.into`, with their takeoff together; `takeoff` gives the
+project's table (`group_by` status, label or pour; `truck_m3`) as JSON and CSV. Every tool's
+arguments may come as strings ("3", "[2,4]", '{"thickness":0.025}'): they're read as the schema has
+them.
 
 - `element`: `strip-footing` or `wall` along `points` (2 to 50, `loop: true` to close it), `slab`
   round `points` (3 to 50, no edges crossing), `pad-footing` or `column` at `east`, `north` and

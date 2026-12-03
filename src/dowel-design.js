@@ -13,8 +13,8 @@
 // A planning aid: the dowels' size, spacing and embedment are the structural engineer's, the
 // adhesive and its installation the maker's (its evaluation report: ICC-ES ESR, CCMC).
 
-import { BARS, barOf, lapLength } from './rebar-sizes.js';
-import { COLUMN, PREFIX, SLAB, WALL } from './concrete-design.js';
+import { BARS, barOf, compressionDevelopment, lapLength } from './rebar-sizes.js';
+import { ADHESIVES, COLUMN, PREFIX, SLAB, WALL } from './concrete-design.js';
 import { insidePolygon } from './polygon.js';
 
 const INCH = 0.0254;
@@ -132,7 +132,7 @@ function leastApart( points ) {
 // [ { face (against-design.js pourFaces'), label, rings (in the pour's frame), y0, y1 (where the
 // existing work is, up from the pour's bottom) } ]; rebar: the pour's bars (rebar-design.js), whose
 // verticals a wall's or column's dowels stand beside. params as normalised (dowelSize, dowelAt, a footing's dowelGrid).
-export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar = null } = {} ) {
+export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar = null, cast = null } = {} ) {
 
 	const out = { groups: [], bars: [], flags: [] };
 	const code = params.code === 'aci' ? 'aci' : 'csa';
@@ -147,14 +147,24 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 
 	// Into the top of what it stands on: beside each of a wall's or column's verticals, or round a
 	// footing's edge (a grid over its plan where its dowelGrid asks for one).
-	if ( on && kind !== SLAB && ! ( kind === WALL && params.dowels === false ) ) {
+	// Dowels given (add_concrete's dowels, the P panel): where they go (its top, or faces by number),
+	// how many, how deep and how far out; else as worked out.
+	const given = params.dowelFace === 'top' || Array.isArray( params.dowelFace );
+	const count = given ? params.dowelCount ?? 0 : 0;
+	const embedOf = size => params.dowelEmbed > 0 ? params.dowelEmbed : embedmentOf( size );
+	if ( on && kind !== SLAB && ! ( kind === WALL && params.dowels === false && ! given ) && ( ! given || params.dowelFace === 'top' ) ) {
 
-		const vertical = ( kind === WALL || kind === COLUMN ) && rebar;
+		const vertical = ( kind === WALL || kind === COLUMN ) && rebar && ! given;
 		const size = vertical ? ( kind === WALL ? params.vertSize : params.barSize ) : params.dowelSize;
 		let spots = [];
 		if ( vertical ) {
 
 			for ( const bar of rebar.bars.filter( b => b.where.startsWith( 'verticals' ) ) ) for ( const run of bar.runs ) spots.push( [ run[ 0 ][ 0 ] + db( size ), - run[ 0 ][ 2 ] ] );
+
+		} else if ( count > 0 ) {
+
+			// So many, evenly round its edge (inset), or one in the middle.
+			spots = count === 1 ? [ middleOf( shape.outline ) ] : evenly( roundEdge( shape.outline, 0.01, DOWEL.inset ), count );
 
 		} else if ( params.dowelAt > 0 ) {
 
@@ -165,8 +175,8 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 		spots = spots.filter( p => inside( on.rings, p ) );
 		if ( spots.length ) {
 
-			const embed = embedmentOf( size );
-			const projection = round3( Math.min( lap( size ), Math.max( 0.1, shape.height - 0.075 ) ) );
+			const embed = embedOf( size );
+			const projection = params.dowelProjection > 0 ? params.dowelProjection : round3( Math.min( lap( size ), Math.max( 0.1, shape.height - 0.075 ) ) );
 			const group = { into: on.label, where: 'its top', size, count: spots.length, hole: holeOf( size ), embed, projection, length: round3( embed + projection ), edge: Math.min( ...spots.map( p => edgeDistance( on.rings, p ) ) ), spacing: leastApart( spots ), room: on.depth - DOWEL.back };
 			out.groups.push( group );
 			add( group, spots, ( [ u, v ] ) => [ [ u, - embed, - v ], [ u, projection, - v ] ] );
@@ -176,22 +186,25 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 	}
 
 	// Into the faces it's cast against: along each at dowelAt, in rows up the height they share.
-	for ( const { face, label, rings, y0, y1 } of faces ) {
+	const asked = given ? faces.filter( f => Array.isArray( params.dowelFace ) && params.dowelFace.includes( f.face.n ) ) : faces;
+	for ( const { face, label, rings, y0, y1 } of asked ) {
 
 		const size = params.dowelSize;
 		const at = params.dowelAt;
-		if ( ! ( at > 0 ) ) continue;
+		if ( ! ( at > 0 ) && ! ( count > 0 ) ) continue;
 		const [ lo, hi ] = [ Math.max( 0, y0 ), Math.min( shape.height, y1 ) ];
 		if ( hi - lo < 0.1 || face.length < 0.1 ) continue;
 		const inset = Math.min( DOWEL.inset, face.length / 2, ( hi - lo ) / 2 );
-		const alongs = spread( inset, face.length - inset, at );
-		const ys = hi - lo <= 2 * at ? [ ( lo + hi ) / 2 ] : spread( lo + inset, hi - inset, at );
+		// So many shared between the faces, in a row half way up what they share; else at dowelAt.
+		const each = count > 0 ? Math.max( 1, Math.round( count / asked.length ) ) : 0;
+		const alongs = each ? ( each === 1 ? [ face.length / 2 ] : spread( inset, face.length - inset, ( face.length - 2 * inset ) / ( each - 1 ) ) ) : spread( inset, face.length - inset, at );
+		const ys = each || hi - lo <= 2 * at ? [ ( lo + hi ) / 2 ] : spread( lo + inset, hi - inset, at );
 		const holes = alongs.flatMap( t => ys.map( y => [ t, y ] ) );
 		const plan = t => [ face.a[ 0 ] + face.dir[ 0 ] * t, face.a[ 1 ] + face.dir[ 1 ] * t ];
-		const embed = embedmentOf( size );
+		const embed = embedOf( size );
 		// Into the new pour: a lap, or as far as it goes less its cover.
 		const across = runInside( shape.outline, plan( face.length / 2 ), face.out.map( x => - x ) );
-		const projection = round3( Math.min( lap( size ), Math.max( 0.1, ( Number.isFinite( across ) ? across : 1 ) - 0.075 ) ) );
+		const projection = params.dowelProjection > 0 ? params.dowelProjection : round3( Math.min( lap( size ), Math.max( 0.1, ( Number.isFinite( across ) ? across : 1 ) - 0.075 ) ) );
 		// Edge distances: to the existing work's other edges on plan, and its top and bottom.
 		const edge = Math.min( ...holes.map( ( [ t, y ] ) => Math.min( edgeDistance( rings, plan( t ), 0.01 ), y - y0, y1 - y ) ) );
 		const spacing = leastApart( holes );
@@ -207,12 +220,51 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 
 	}
 
+	// Faces asked for with nothing existing behind them: said.
+	if ( given && Array.isArray( params.dowelFace ) && ! cast ) {
+
+		const missing = params.dowelFace.filter( n => ! faces.some( f => f.face.n === n ) );
+		if ( missing.length ) out.flags.push( { id: 'dowel-face', level: 'warn', text: `Dowels asked for on face${ missing.length > 1 ? 's' : '' } ${ missing.join( ', ' ) }, which ${ missing.length > 1 ? 'don\'t' : 'doesn\'t' } lie on existing work: none drilled there.`, source: 'tool default' } );
+
+	}
+
+	// Cast into new concrete it stands on (cast: { label, depth (m, its top to its bottom) }), given:
+	// straight bars set in it before it's poured, lapped into this pour; embedment and lap checked.
+	if ( cast && given && params.dowelFace === 'top' && kind !== SLAB ) {
+
+		const size = params.dowelSize;
+		const spots = count > 0 ? ( count === 1 ? [ middleOf( shape.outline ) ] : evenly( roundEdge( shape.outline, 0.01, DOWEL.inset ), count ) ) : params.dowelAt > 0 ? roundEdge( shape.outline, params.dowelAt, DOWEL.inset ) : [];
+		if ( spots.length ) {
+
+			const room = cast.depth - CAST_COVER;
+			const develop = compressionDevelopment( size, { code, fc: params.fc } );
+			const embed = params.dowelEmbed > 0 ? params.dowelEmbed : round3( Math.max( 0.1, Math.min( room, develop ) ) );
+			const projection = params.dowelProjection > 0 ? params.dowelProjection : round3( lap( size ) );
+			const group = { cast: true, into: cast.label, where: 'cast in', size, count: spots.length, embed, projection, length: round3( embed + projection ), spacing: leastApart( spots ), room, develop, lap: lap( size ) };
+			out.groups.push( group );
+			for ( const p of spots ) out.bars.push( { size, length: group.length, where: `cast into ${ cast.label }`, run: [ [ p[ 0 ], - embed, - p[ 1 ] ], [ p[ 0 ], projection, - p[ 1 ] ] ] } );
+
+		}
+
+	}
+
 	// What they need, and the checks.
 	const mm = m => Math.round( m * 1000 );
-	for ( const g of out.groups ) {
+	for ( const g of out.groups.filter( g => g.cast ) ) {
 
 		const count = `${ g.count } ${ g.size } dowel${ g.count > 1 ? 's' : '' }`;
-		out.flags.push( { id: 'epoxy-dowels', level: 'note', text: `${ count } drilled and epoxied into ${ g.into } (${ g.where }): ${ g.hole.words } holes ${ mm( g.embed ) } mm deep (${ VERIFY }), each lapped ${ mm( g.projection ) } mm into the pour (${ mm( g.length ) } mm long). Scan the existing concrete (GPR) for bars first; blow, brush and blow the holes clean, and install to the maker's instructions.`, source: SOURCE } );
+		out.flags.push( { id: 'cast-dowels', level: 'note', text: `${ count } cast into ${ g.into }: set before it's poured, ${ mm( g.embed ) } mm into it and ${ mm( g.projection ) } mm out (${ mm( g.length ) } mm long), tied in place (a template keeps them true).`, source: 'CSA A23.3-19 12; ACI 318-19 25.4, 25.5 (verify)' } );
+		if ( g.embed > g.room + 1e-6 ) out.flags.push( { id: 'dowel-embed', level: 'warn', text: `${ count } go ${ mm( g.embed ) } mm into ${ g.into }, deeper than it gives (${ mm( Math.max( 0, g.room ) ) } mm less its cover): shorter, or hooked on its bottom bars.`, source: 'CSA A23.1-19 Table 17 (cover)' } );
+		else if ( g.embed < g.develop - 1e-6 ) out.flags.push( { id: 'dowel-develop', level: 'warn', text: `${ count } go ${ mm( g.embed ) } mm into ${ g.into }, under the ${ mm( g.develop ) } mm a ${ g.size } needs to develop in compression: hook them on its bottom bars, or the engineer's to say.`, source: 'CSA A23.3-19 12.3; ACI 318-19 25.4.9 (verify)' } );
+		if ( g.projection < g.lap - 1e-6 ) out.flags.push( { id: 'dowel-lap', level: 'warn', text: `${ count } stand ${ mm( g.projection ) } mm out, under a ${ mm( g.lap ) } mm lap for a ${ g.size }: longer, or the engineer's to say.`, source: 'CSA A23.3-19 12.15; ACI 318-19 25.5 (verify)' } );
+
+	}
+
+	for ( const g of out.groups.filter( g => ! g.cast ) ) {
+
+		const count = `${ g.count } ${ g.size } dowel${ g.count > 1 ? 's' : '' }`;
+		g.adhesive = adhesiveFor( g, params.adhesive );
+		out.flags.push( { id: 'epoxy-dowels', level: 'note', text: `${ count } drilled and epoxied into ${ g.into } (${ g.where }): ${ g.hole.words } holes ${ mm( g.embed ) } mm deep (${ VERIFY }), each lapped ${ mm( g.projection ) } mm into the pour (${ mm( g.length ) } mm long). ${ adhesiveWords( g.adhesive ) } Scan the existing concrete (GPR) for bars first; blow, brush and blow the holes clean, and install to the maker's instructions.`, source: SOURCE } );
 		if ( g.edge < leastEdge( g.size ) - 1e-6 ) out.flags.push( { id: 'dowel-edge', level: 'warn', text: `${ count } into ${ g.into } (${ g.where }) come ${ mm( g.edge ) } mm from its edge, under the ${ mm( leastEdge( g.size ) ) } mm (6 bars) an adhesive anchor wants: move them in, or the engineer's to check the edge's breakout.`, source: SOURCE } );
 		if ( g.count > 1 && g.spacing < leastSpacing( g.size ) - 1e-6 ) out.flags.push( { id: 'dowel-spacing', level: 'warn', text: `${ count } into ${ g.into } (${ g.where }) are ${ mm( g.spacing ) } mm apart, under the ${ mm( leastSpacing( g.size ) ) } mm (6 bars) adhesive anchors want: space them out, or the engineer's to check.`, source: SOURCE } );
 		if ( g.embed > g.room + 1e-6 ) out.flags.push( { id: 'dowel-embed', level: 'warn', text: `${ count }' ${ mm( g.embed ) } mm holes need more than ${ g.into } gives there (${ mm( Math.max( 0, g.room ) ) } mm, less 50 mm short of its far side): shorter, to the maker's data, or the engineer's to say.`, source: SOURCE } );
@@ -220,6 +272,49 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 	}
 
 	return out;
+
+}
+
+// Adhesive for a group's holes: each hole's annulus (the hole's area less the bar's) times its depth,
+// 15 % over for waste, in the adhesive's cartridges: { key, name, cartridge (mL), perHole (mL),
+// total (mL), cartridges }. Typical: verify with the maker's calculator.
+export const ADHESIVE_WASTE = 1.15;
+export function adhesiveFor( group, key = 'epoxy' ) {
+
+	const adhesive = ADHESIVES[ key ] ?? ADHESIVES.epoxy;
+	const dh = group.hole.mm / 1000;
+	const bar = group.rod ?? db( group.size );
+	const perHole = Math.PI / 4 * Math.max( 0, dh * dh - bar * bar ) * group.embed * ADHESIVE_WASTE * 1e6;
+	const total = perHole * group.count;
+	return { key: ADHESIVES[ key ] ? key : 'epoxy', name: adhesive.name, cartridge: adhesive.cartridge, perHole, total, cartridges: Math.ceil( total / adhesive.cartridge - 1e-9 ) };
+
+}
+
+// "Adhesive: about 33 mL a hole, 590 mL in all (...): 1 × 600 mL cartridge of epoxy anchoring
+// adhesive (verify with the maker's calculator)."
+export function adhesiveWords( a ) {
+
+	return `Adhesive: about ${ Math.round( a.perHole ) } mL a hole, ${ Math.round( a.total ) } mL in all (hole less bar × depth, ${ Math.round( ( ADHESIVE_WASTE - 1 ) * 100 ) } % over): ${ a.cartridges } × ${ a.cartridge } mL cartridge${ a.cartridges === 1 ? '' : 's' } of ${ a.name } (verify with the maker's calculator).`;
+
+}
+
+// Cover under cast-in dowels' ends in the concrete they're set in (m): cast against the earth.
+const CAST_COVER = 0.075;
+
+// n points taken evenly from a list (in order round an edge).
+function evenly( points, n ) {
+
+	if ( points.length <= n ) return points;
+	return Array.from( { length: n }, ( _, k ) => points[ Math.floor( k * points.length / n ) ] );
+
+}
+
+// The middle of an outline's box.
+function middleOf( rings ) {
+
+	const xs = rings.flat().map( p => p[ 0 ] );
+	const ys = rings.flat().map( p => p[ 1 ] );
+	return [ ( Math.min( ...xs ) + Math.max( ...xs ) ) / 2, ( Math.min( ...ys ) + Math.max( ...ys ) ) / 2 ];
 
 }
 

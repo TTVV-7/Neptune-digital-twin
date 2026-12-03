@@ -63,6 +63,8 @@ export const FORM_PAINT = {
 	rebar: paint( 0x7b4a32, { metalness: 0.35, roughness: 0.75 } ),
 	chair: paint( 0x9ea4a8, { metalness: 0.6, roughness: 0.45 } ),
 	dobie: paint( 0x8f8b83, { roughness: 0.95 } ),
+	// Non-shrink grout's pale cement grey, on a pour's top or under a base plate.
+	grout: paint( 0xd6d1c4, { roughness: 0.9 } ),
 };
 // Existing concrete, hatched as a drawing hatches it (45° lines, a 16 px tile made here, no DOM)
 // in a flat grey; demo concrete red and see-through, to come out. An existing structure in its own

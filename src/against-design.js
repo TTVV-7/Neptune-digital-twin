@@ -1,8 +1,11 @@
 // Faces cast against existing work or the earth: a pour's `against` (its faces by number, or 'all')
 // takes the forms off those faces. Its faces are its outline's edges in order, as pourShape gives the
-// outline: an open strip's or wall's right side leg by leg, its far end, its left side back and its
-// near end; a loop's outside ring then its inside; a pad's or a column's south, east, north and west
-// (as it's placed, facing north); a slab's edges round it. The P panel numbers them so.
+// outline: an open strip's or wall's right side leg by leg (right looking from its first point to its
+// last), its far end, its left side back and its near end; a loop's outside ring then its inside; a
+// slab's edges round it. A pad's or a rectangular column's: 1 its front (the way its heading faces),
+// 2 its right, 3 its back, 4 its left, clockwise seen from above (north, east, south, west placed
+// facing north); one saved before that order (faceOrder 'south', concrete-design.js faceOrderOf)
+// keeps the old one, 1 back, 2 right, 3 front, 4 left. The P panel numbers them so.
 //
 // applyAgainst takes a forms plan (formwork-design.js, falsework-design.js) and leaves out every member
 // on an against face (its sheathing, studs, walers, kickers, stakes, braces, side boards, panels, a
@@ -21,7 +24,7 @@
 // No scene, no DOM and no three.js: the editor (concrete.js), the MCP server and the tests use it.
 
 import { SHEET_SIZE } from './concrete-sizes.js';
-import { COLUMN, SLAB, againstOf, parseFaces, pourShape } from './concrete-design.js';
+import { COLUMN, FOOTING, SLAB, againstOf, parseFaces, pourShape } from './concrete-design.js';
 
 export { againstOf, parseFaces };
 import { insidePolygon } from './polygon.js';
@@ -66,7 +69,45 @@ export function pourFaces( kind, params ) {
 
 	}
 
+	// A pad's or rectangular column's faces front first, clockwise (its outline runs back, right,
+	// front, left): 1 and 3 swapped, unless it keeps the old order.
+	if ( frontFirst( kind, params ) && faces.length === 4 ) {
+
+		for ( const face of faces ) face.n = SWAP[ face.n ];
+		faces.sort( ( p, q ) => p.n - q.n );
+
+	}
+
 	return faces;
+
+}
+
+const SWAP = { 1: 3, 2: 2, 3: 1, 4: 4 };
+const boxy = ( kind, params ) => ( kind === COLUMN && params.section !== 'round' ) || ( kind === FOOTING && params.shape === 'pad' );
+const frontFirst = ( kind, params ) => boxy( kind, params ) && params.faceOrder !== 'south';
+
+// A pad's or column's faces as the P panel and add_concrete name them now: what its against (and
+// faces typed in the old order) become in the front-first order, { against, faceOrder: 'front' };
+// unchanged for any other pour. `against`: faces in the order params has.
+export function inFrontOrder( kind, params, against = params.against ) {
+
+	if ( ! boxy( kind, params ) ) return { against };
+	return { against: params.faceOrder === 'south' && Array.isArray( against ) ? againstOf( against.map( n => SWAP[ n ] ?? n ) ) : against, faceOrder: 'front' };
+
+}
+
+// The way each of a pour's faces faces on the site, by number: { [ n ]: 'north' ... } (8 points),
+// heading its own (degrees clockwise from north).
+export function facesCompass( kind, params, heading = 0 ) {
+
+	const names = [ 'north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west' ];
+	const r = heading * Math.PI / 180;
+	return Object.fromEntries( pourFaces( kind, params ).map( face => {
+
+		const [ e, n ] = [ face.out[ 0 ] * Math.cos( r ) + face.out[ 1 ] * Math.sin( r ), - face.out[ 0 ] * Math.sin( r ) + face.out[ 1 ] * Math.cos( r ) ];
+		return [ face.n, names[ Math.round( ( ( Math.atan2( e, n ) * 180 / Math.PI + 360 ) % 360 ) / 45 ) % 8 ] ];
+
+	} ) );
 
 }
 
@@ -154,6 +195,9 @@ function heightOf( m ) {
 }
 
 const TOL = 0.01;
+// The forms' own checks (formwork-design.js, falsework-design.js), left out where nothing's formed.
+const FORM_CHECKS = [ 'clamp-size', 'clamp-load', 'no-spacing', 'pressure-high', 'tie-load', 'panel-rating', 'tube-size', 'tube-check', 'braces', 'engineer', 'strip-time', 'boards-deep', 'kickers', 'stakes' ];
+const CLAMP_CHECKS = [ 'clamp-size', 'clamp-load', 'no-spacing' ];
 
 // A forms plan with the forms off the pour's against faces: { ...plan, members, quantities, contact,
 // summary, flags, against: { faces, area }, oneSided }. `what`: what they're cast against, in words;
@@ -278,7 +322,10 @@ export function applyAgainst( plan, kind, params, { what = 'existing work or the
 	else if ( ties && ! none ) flags.push( { id: 'ties-against', level: 'note', text: `${ ties } ties left out where they'd pass through a face cast against ${ what }.`, source: 'tool default' } );
 	if ( clamps && ! none ) flags.push( { id: 'column-against', level: 'warn', text: 'Column clamps can\'t wrap a column cast against something on a face: tie the forms back to the existing work with anchors and strongbacks, to an engineer\'s design.', source: SOURCE } );
 	const summary = none ? 'none: cast against on every face' : summaryOf( plan, kind, params, quantities, members, { oneSided } );
-	return { ...plan, members, quantities, contact, summary, flags: flags.filter( f => ! ( ( oneSided || none ) && f.id === 'tie-load' ) ), against: { faces: numbers, area: plan.contact - contact }, oneSided };
+	// The forms' checks only for what's still formed: none at all with nothing formed; a column's
+	// clamp checks (its width among them) gone with its clamps; ties' with its ties.
+	const unformed = id => ( none && FORM_CHECKS.includes( id ) ) || ( ( oneSided || none ) && id === 'tie-load' ) || ( clamps && CLAMP_CHECKS.includes( id ) );
+	return { ...plan, members, quantities, contact, summary, flags: flags.filter( f => ! unformed( f.id ) ), against: { faces: numbers, area: plan.contact - contact }, oneSided };
 
 }
 

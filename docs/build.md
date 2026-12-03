@@ -1105,15 +1105,18 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   each manhole's `pit`, with `rail_posts` and `sheeting` where they apply), concrete pours
   (`add_concrete`: a `strip-footing`, `pad-footing`, `wall`, `slab` or `column` with its forms,
   shoring and `bars`, a wall or column `on` a footing's index, any but a slab `on` existing work,
-  `status` new, existing or demo, `against` the faces cast against existing work or the earth, the
-  reply giving the concrete to order, form contact, the forms on level ground, the rebar by size,
-  the dowels drilled and epoxied into existing work and the checks;
+  `status` new, existing or demo, `against_faces` / `against_item` the faces cast against existing
+  work or the earth (a pad's or column's 1 front, 2 right, 3 back, 4 left), `top`, `dowels`,
+  `grout` and `pour`, the reply giving the concrete to order, form contact (faces cast against and
+  formed, with compass directions), the forms on level ground, the rebar by size, the dowels and
+  their adhesive, grout and the checks; `add_concrete_batch` for several in one save, `add_embed`
+  for anchor rods and `takeoff` for the project's quantities as JSON and CSV;
   [concrete.md](concrete.md#claude-add_concrete); `get_project` gives each pour's `element`,
   `label`, `status`, `size`, `volume`, `forms`, `stage`, `rebar_kg`, `points`, `against`, its levels
   where they're set and `on`, and `view_site` draws it light grey, existing darker, demo red),
   existing structures (`add_existing`: an outline or a rectangle between a bottom and a top, existing
   or demo; [concrete.md](concrete.md#existing-structures)), the project's datum (`set_datum`, or
-  `create_project`'s `datum`: every level argument X then takes X_el, a geodetic EL, and
+  `create_project`'s `datum` or `datum_el`: every level argument X then takes X_el, a geodetic EL, and
   `get_project` gives each level's `_el` beside it; [concrete.md](concrete.md#the-datum)), section
   lines (`add_section`) and markups
   (`add_markup`: dimensions, aligned or linear, arrows and notes), move and remove things (not those locked in the
