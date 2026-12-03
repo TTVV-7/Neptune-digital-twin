@@ -178,6 +178,14 @@ test( 'drilled and epoxied into existing work: adhesive cartridges, GPR; refusal
 
 	}
 
+	// The same words across elements: top with height (its bottom under it), forms job-built or ply.
+	ok( await tool( 'add_concrete', { project_id: project, element: 'wall', points: [ { east: 40, north: 0 }, { east: 44, north: 0 } ], height: 2, top: 3, forms: 'ply' } ) );
+	( { items } = await listed() );
+	assert.deepEqual( [ items.at( - 1 ).params.levelBy, items.at( - 1 ).params.bottom, items.at( - 1 ).params.height, items.at( - 1 ).params.forms ?? 'job-built' ], [ 'level', 1, 2, 'job-built' ] );
+	ok( await tool( 'add_concrete', { project_id: project, element: 'pad-footing', east: 50, north: 0, forms: 'job-built' } ) );
+	( { items } = await listed() );
+	assert.equal( items.at( - 1 ).params.forms, 'ply' );
+
 } );
 
 test( 'against, leniently: a number, "3", [ 2, 4 ], "[2,4]", "2,4", \'all\'', async () => {
@@ -281,7 +289,7 @@ test( 'extruded pours and cut existing work with the concrete tools: on, against
 	( { items, version } = await listed() );
 	assert.deepEqual( items.find( i => i.label === 'XF' ).against, [ 2, 3 ] );
 	assert.deepEqual( [ items.at( - 2 ).pour, items.at( - 2 ).grout ], [ 'Pour X', 0.02 ] );
-	assert.match( ( await tool( 'add_concrete', { project_id: project, element: 'extrude', points: square( 30, 5, 1 ), dowels: { size: '15M' } } ) ).text, /dowels: an extruded pour's dowels aren't designed here/ );
+	assert.match( ( await tool( 'add_concrete', { project_id: project, element: 'extrude', points: square( 30, 5, 1 ), dowels: { size: '15M' } } ) ).text, /dowels: into what\? It's set on nothing/ );
 
 	// An existing column on a footing, cut: its levels from what it stands on.
 	ok( await tool( 'add_concrete', { project_id: project, element: 'pad-footing', east: 40, north: 0, width: 1, length: 1, depth: 0.5, bottom: 0, label: 'F9' } ) );
