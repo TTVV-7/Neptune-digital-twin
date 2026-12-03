@@ -1936,8 +1936,13 @@ function concreteMaker( args ) {
 	if ( given( args.forms ) ) {
 
 		const forms = element === 'column' ? ( args.section === 'round' ? Object.values( COLUMN_FORMS( 'round' ) ) : Object.values( COLUMN_FORMS( 'square' ) ) ) : POUR_FORMS[ element ];
-		if ( ! forms.includes( args.forms ) ) throw new ToolError( `forms must be one of ${ forms.join( ', ' ) } for a ${ element === 'column' ? `${ args.section === 'round' ? 'round' : 'square or rectangular' } column` : element }` );
-		raw.forms = args.forms;
+		// The same words across the elements: job-built and ply are a footing's ply forms and a wall's
+		// or square column's job-built ply; none is earth.
+		const word = String( args.forms ).trim().toLowerCase();
+		const alias = { 'job-built': 'ply', none: 'earth', ply: 'job-built' }[ word ];
+		const said = forms.includes( word ) ? word : forms.includes( alias ) ? alias : null;
+		if ( ! said ) throw new ToolError( `forms must be one of ${ forms.join( ', ' ) } for a ${ element === 'column' ? `${ args.section === 'round' ? 'round' : 'square or rectangular' } column` : element }${ forms.includes( 'job-built' ) ? ' (ply: job-built)' : forms.includes( 'ply' ) ? ' (job-built: ply)' : '' }` );
+		raw.forms = said;
 
 	}
 
@@ -2129,7 +2134,17 @@ function concreteMaker( args ) {
 		if ( top !== null ) {
 
 			const [ key, name, min, max ] = { [ WALL ]: [ 'height', 'height', 0.3, 12 ], [ COLUMN ]: [ 'height', 'height', 0.3, 15 ], [ FOOTING ]: [ 'depth', 'depth', 0.1, 3 ], [ SLAB ]: [ 'thickness', 'thickness', 0.075, 1.5 ] }[ kind ];
-			const from = kind === SLAB ? ( params.levelBy === 'level' ? params.soffit : null ) : params.levelBy === 'level' ? params.bottom : footing ? fixedLevels( footing, layout.items )?.top ?? null : null;
+			let from = kind === SLAB ? ( params.levelBy === 'level' ? params.soffit : null ) : params.levelBy === 'level' ? params.bottom : footing ? fixedLevels( footing, layout.items )?.top ?? null : null;
+			// On the ground with its size given too, as an extrude takes them: its bottom (a slab's
+			// soffit) that much under its top.
+			const sized = key === 'thickness' ? args.thickness : args[ name ];
+			if ( ( from === null || from === undefined ) && ! footing && given( sized ) ) {
+
+				from = round3( top - number( sized, `${ name } (m)` ) );
+				Object.assign( params, kind === SLAB ? { levelBy: 'level', soffit: from } : { levelBy: 'level', bottom: from } );
+
+			}
+
 			if ( from === null || from === undefined ) throw new ToolError( `top: its ${ name } is measured from its ${ kind === SLAB ? 'soffit level (soffit or soffit_el)' : 'bottom (bottom or bottom_el), or the top of what it stands on (on) where that\'s at a level' }; on the ground, give ${ name } instead` );
 			const value = round3( top - from );
 			if ( value < min || value > max ) throw new ToolError( `top: ${ top } m less its ${ kind === SLAB ? 'soffit' : 'bottom' } at ${ round3( from ) } m is ${ value } m, and its ${ name } is ${ min } to ${ max } m` );
@@ -2312,7 +2327,10 @@ const ADHESIVE_NAMES = { HITRE500: 'HIT-RE500', RE500: 'HIT-RE500', HITRE500V3: 
 function dowelsArg( value, code ) {
 
 	if ( value === undefined || value === null ) return null;
-	if ( typeof value !== 'object' || Array.isArray( value ) ) throw new ToolError( 'dowels: { size, count or spacing, embed, projection, into, adhesive, face }' );
+	// A list of one, as an extrude takes a list.
+	if ( Array.isArray( value ) && value.length === 1 ) value = value[ 0 ];
+	else if ( Array.isArray( value ) ) throw new ToolError( 'dowels: one group here ({ size, count or spacing, embed, projection, into, adhesive, face }, or a list of one); a list of several is an extrude\'s (element extrude)' );
+	if ( typeof value !== 'object' || ! value ) throw new ToolError( 'dowels: { size, count or spacing, embed, projection, into, adhesive, face }' );
 	const keys = [ 'size', 'count', 'spacing', 'embed', 'projection', 'into', 'adhesive', 'face' ];
 	for ( const key of Object.keys( value ) ) if ( ! keys.includes( key ) ) throw new ToolError( `dowels.${ key }: dowels take ${ keys.join( ', ' ) }` );
 	const given = k => value[ k ] !== undefined && value[ k ] !== null && value[ k ] !== '';
@@ -2425,6 +2443,9 @@ function pourSaid( config, items, { touched = [], el = null } = {} ) {
 
 }
 
+// The items an element's dowels name (into): one group's, or each of a list's.
+const dowelIntos = dowels => ( Array.isArray( dowels ) ? dowels : [ dowels ] ).map( d => d?.into );
+
 // Several pours in one change: each element made as add_concrete makes it, in turn, "$n" naming the
 // nth placed before it; any refusal refuses the lot (nothing's saved); their takeoff together.
 async function addConcreteBatch( context, args ) {
@@ -2440,7 +2461,7 @@ async function addConcreteBatch( context, args ) {
 		// As add_concrete takes it: levels as EL, outlines and paths off an underlay's layers.
 		const el = await fromLayers( kit(), context, await elevationsOf( context, 'add_concrete', coerced( schema, { ...raw, project_id: args.project_id } ) ) );
 		// A reference to one before it ("$0") is to what this batch placed; anything else, get_project's.
-		const refs = [ el.on, el.against_item, el.dowels?.into ];
+		const refs = [ el.on, el.against_item, ...dowelIntos( el.dowels ) ];
 		if ( el.against !== undefined && el.against !== null && /\$/.test( JSON.stringify( el.against ) ) ) {
 
 			el.against_item = [ ...( listArg( el.against_item ) ?? [] ), ...listArg( el.against ) ];
@@ -2450,7 +2471,7 @@ async function addConcreteBatch( context, args ) {
 
 		const bare = v => typeof v === 'number' || ( typeof v === 'string' && /^\s*\d+\s*$/.test( v ) );
 		if ( refs.some( v => ( listArg( v ) ?? [] ).some( w => typeof w === 'number' ) ) || bare( el.against ) ) indexed = true;
-		for ( const ref of [ el.on, el.against_item, el.dowels?.into ].flatMap( v => listArg( v ) ?? [] ) ) {
+		for ( const ref of [ el.on, el.against_item, ...dowelIntos( el.dowels ) ].flatMap( v => listArg( v ) ?? [] ) ) {
 
 			if ( typeof ref === 'string' && Number( ref.slice( 1 ) ) >= i ) throw new ToolError( `elements[${ i }]: ${ ref } is element ${ ref.slice( 1 ) }, not one placed before it` );
 
@@ -2475,7 +2496,7 @@ async function addConcreteBatch( context, args ) {
 		const made = [];
 		for ( const [ i, el ] of prepared.entries() ) {
 
-			const args1 = { ...el, version: args.version ?? 0, on: ref( el.on ), against_item: ref( el.against_item ), ...el.dowels ? { dowels: { ...el.dowels, into: ref( el.dowels.into ) } } : {} };
+			const args1 = { ...el, version: args.version ?? 0, on: ref( el.on ), against_item: ref( el.against_item ), ...el.dowels ? { dowels: Array.isArray( el.dowels ) ? el.dowels.map( d => d && typeof d === 'object' ? { ...d, into: ref( d.into ) } : d ) : { ...el.dowels, into: ref( el.dowels.into ) } } : {} };
 			for ( const key of [ 'on', 'against_item', 'dowels', 'version' ] ) if ( args1[ key ] === undefined ) delete args1[ key ];
 			// A bare number in against is a face here unless the element was given version itself.
 			if ( el.version === undefined && args1.against !== undefined ) delete args1.version;

@@ -8,7 +8,8 @@ import { EMBED, PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbe
 import { embedConcrete } from './takeoff-design.js';
 import { ringsOnSite, standing } from './pour-works.js';
 import { EXISTING } from './existing-design.js';
-import { EXTRUDE, extrudeLevels } from './extrude-design.js';
+import { EXTRUDE } from './extrude-design.js';
+import { extrudeLevelsOf } from './extrude-levels.js';
 import { insidePolygon } from './polygon.js';
 import { elevationText } from './datum.js';
 
@@ -37,7 +38,7 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 		if ( into && concrete?.isPour( into ) ) return concrete.designOf( into ).levels.top;
 		// Existing work cut for partial demo: its cut.
 		if ( into && existing && into.kind === EXISTING ) return standing( existing.levelsOf( into ), into.params.status ).top;
-		if ( into && into.kind === EXTRUDE ) return standing( extrudeLevels( into.params, into.state.up ), into.params.status ).top;
+		if ( into && into.kind === EXTRUDE ) return standing( extrudeLevelsOf( into ), into.params.status ).top;
 		return entry.params.top ?? entry.state.up;
 
 	}

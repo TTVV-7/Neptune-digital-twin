@@ -27,7 +27,8 @@ import { epoxyDowels, withDowels } from './dowel-design.js';
 import { EXISTING } from './existing-design.js';
 import { coveredOf, groutOf, standing, topRings, touchingTiers, workTiers } from './pour-works.js';
 import { takeoff } from './takeoff-design.js';
-import { EXTRUDE, extrudeLevels } from './extrude-design.js';
+import { EXTRUDE } from './extrude-design.js';
+import { extrudeLevelsOf } from './extrude-levels.js';
 import { tiersOf } from './extrude-shape.js';
 import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
 import { BAR_OPTIONS } from './rebar-sizes.js';
@@ -248,7 +249,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	const existingWork = () => [ ...existing?.structures() ?? [], ...extrudes(), ...pours().filter( e => isExisting( e.params ) ) ].filter( e => ! models.isHidden( e ) && e.params.status === 'existing' );
 	// Its outline rings on the site, and its levels (existing work cut for partial demo, to its cut).
 	const ringsOf = other => other.kind === EXISTING || other.kind === EXTRUDE ? tiersOf( other.params ).map( t => onSite( other, t.points ) ) : pourShape( other.kind, other.params ).outline.map( ring => onSite( other, ring ) );
-	const workLevels = other => other.kind === EXISTING ? standing( existing.levelsOf( other ), other.params.status ) : other.kind === EXTRUDE ? standing( extrudeLevels( other.params, other.state.up ), other.params.status ) : designOf( other ).levels;
+	const workLevels = other => other.kind === EXISTING ? standing( existing.levelsOf( other ), other.params.status ) : other.kind === EXTRUDE ? standing( extrudeLevelsOf( other ), other.params.status ) : designOf( other ).levels;
 	// What's there of it tier by tier (pour-works.js tiersOnSite's): [ { rings, bottom, top } ].
 	const tiersOn = other => other.kind === EXISTING || other.kind === EXTRUDE ? workTiers( tiersOf( other.params ), workLevels( other ), ring => onSite( other, ring ) ) : [ { rings: ringsOf( other ), bottom: workLevels( other ).bottom, top: workLevels( other ).top } ];
 	// The existing work a pour's faces lie on (within 25 mm on plan, and sharing height with it, tier

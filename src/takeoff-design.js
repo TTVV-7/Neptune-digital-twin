@@ -37,17 +37,8 @@ export function pourLine( kind, params, design ) {
 	line.forms = design.plan.contact;
 	for ( const [ size, kg ] of Object.entries( design.rebar.mass ) ) line.rebar[ size ] = kg;
 	line.rebarKg = design.rebar.total;
-	for ( const g of design.rebar.dowels ?? [] ) {
-
-		line.dowels += g.count;
-		if ( g.cast ) continue;
-		line.holes += g.count;
-		const name = `${ g.adhesive.cartridge } mL ${ g.adhesive.key }`;
-		line.cartridges[ name ] = ( line.cartridges[ name ] ?? 0 ) + g.adhesive.total;
-
-	}
-
-	const grout = design.grout ?? ( params.grout > 0 && kind !== 'slab' ? { volume: pourShape( kind, params ).area * params.grout } : null );
+	dowelsInto( line, design.rebar.dowels );
+	const grout = design.grout ??( params.grout > 0 && kind !== 'slab' ? { volume: pourShape( kind, params ).area * params.grout } : null );
 	if ( grout ) line.grout += grout.volume;
 	return line;
 
@@ -119,8 +110,24 @@ export function extrudeLine( design ) {
 	line.forms = design.forms.contact;
 	for ( const [ size, kg ] of Object.entries( design.rebar.mass ) ) line.rebar[ size ] = kg;
 	line.rebarKg = design.rebar.total;
+	dowelsInto( line, design.rebar.dowels );
 	if ( design.grout ) line.grout += design.grout.volume;
 	return line;
+
+}
+
+// Dowel groups (dowel-design.js's) counted into a line: the dowels, the holes drilled, the adhesive.
+function dowelsInto( line, groups ) {
+
+	for ( const g of groups ?? [] ) {
+
+		line.dowels += g.count;
+		if ( g.cast ) continue;
+		line.holes += g.count;
+		const name = `${ g.adhesive.cartridge } mL ${ g.adhesive.key }`;
+		line.cartridges[ name ] = ( line.cartridges[ name ] ?? 0 ) + g.adhesive.total;
+
+	}
 
 }
 

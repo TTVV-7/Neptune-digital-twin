@@ -581,9 +581,25 @@ topmost tier's top edges), `chamferBottom` (the lowest's) and `chamferVertical` 
   are numbered round each tier from its first point, tier by tier (tier 1 faces 1-6, tier 2 7-12...),
   and `against` takes them (or `all`, or from Claude an index: the faces lying on that work within
   25 mm at its height) through the shared against machinery. Chamfers up to 50 mm are chamfer strip
-  in the forms; bigger ones a sloped form face. `forms: 'earth'` casts it against the excavation.
+  in the forms; bigger ones a sloped form face. `forms: 'earth'` casts it against the excavation
+  (`job-built`, `lumber` read as `ply`, `none` as `earth`; old values load as they were).
 - **Bars:** none unless given; then a mat each way like a pad's (`barSize`, `barAt`, `topBarAt`),
-  straight and clipped to each tier's outline, 75 mm up and 50 mm in.
+  straight and clipped to each tier's outline, 75 mm up and 50 mm in. Or **as drawn** (`bars`, which
+  replaces the mats): `cage { size, spacing, faceSize?, faceSpacing? }` (each face both ways, top and
+  bottom mats, U-bars over the top and bottom edges), `faces: [ { face: n | 'all', size, spacing,
+  vertical?, horizontal? } ]`, `top`, `bottom`, `mid: [ { at (m over its bottom), size, spacing } ]`,
+  `cover` (default 75 mm against earth, 50 mm formed; 50 mm under it set on concrete, else 75).
+  Every bar is laid tier by tier inside each tier's outline (a face bar once at a corner) and drawn in
+  3D at the **bars only** and **formed** stages (`stage`, as pours); the weight by size is in its
+  readout, the reply and the takeoff (`rebar_by_size_kg`).
+- **Set on** (`levelBy: 'footing'`, `on`: an id): its bottom is the top of that pour, existing
+  structure or extrude under its footprint (its cut where cut), followed as that moves.
+- **Dowels** (`dowels: [ { into, face, size, count | spacing, embed, projection, adhesive } ]`, up to
+  12): `face: 'bottom'` down into what it's set on (or `into`), over the part of its footprint over
+  it; a face number, or `'against'` (every face lying on `into` within 25 mm), along the part of the
+  face and height they share. Into existing work they're drilled and epoxied (dowel-design.js: holes,
+  edge distances, cartridges); into new concrete, cast in. One that finds nothing is flagged.
+- **Pour and grout** as the other pours (`pour`, `grout`), in its P panel too.
 - **Status** new, existing or demo, as other pours.
 
 Existing structures take `steps` and the chamfers too, and, kept only where set (old layouts save
@@ -616,10 +632,14 @@ step takes the saw cut round the tier just below.
 Element `extrude` (`worker/drive/mcp-shapes.js`): `points` or `outline_from` (an underlay layer's
 nearest closed polyline), `bottom`/`top`/`height` (or `_el`), `steps: [ { points, bottom, top } ]`,
 `chamfer: { top, bottom, vertical }`, `against` (faces, `all` or an index), `bars { size, spacing,
-top_spacing }`, `status`, `pour`, `grout` (`{ thickness, type: 'non-shrink' }` on its top); `against_faces` and
+top_spacing }` or as drawn (`{ cage: { size, spacing, face_size, face_spacing }, faces, top, bottom,
+mid: [ { at | at_el | 'mid', size, spacing } ], cover }`), `on` (an index or "$n": its bottom the top
+of that under it; not with `bottom`; with `steps`, the lowest step's bottom is that top), `dowels`
+(one or a list: `{ into, face: 'bottom' | n | 'against', size, count | spacing, embed, projection,
+adhesive }`; refused, saying why, where one places none), `status`, `pour`, `grout` (`{ thickness, type: 'non-shrink' }` on its top); `against_faces` and
 `against_item` as the other pours take them (faces cast against each item within 25 mm and
-sharing height, tier by tier). `dowels` are refused on an extruded pour (its faces run tier by
-tier and the dowel design is one face's): place a pad, wall or slab for doweled work. Existing or demo also `condition`, `verify`, `adjacent` (indexes, with
+sharing height, tier by tier). The reply gives the bars by size and each layer, and the dowels as a
+pour's; get_project gives `on`, `bottom`/`top` where fixed, `rebar_by_size_kg` and `dowels`. Existing or demo also `condition`, `verify`, `adjacent` (indexes, with
 `version`). `add_existing` takes `steps`, `chamfer`, `condition`, `verify`, `adjacent` and
 `outline_from`. `cut_existing { index, cut_at | cut_at_el }` cuts existing work (an existing pour of
 another element becomes an existing structure of the same outline and levels; one standing on the
@@ -636,7 +656,9 @@ adhesive, face }`; `grout: { thickness, type: 'non-shrink' }`; `pour: 'Pour 1'`.
 the faces cast against and formed with their compass directions ("faces 2 (east) and 4 (west) cast
 against E1 and E2 (face 4 on E1; face 2 on E2); formed 1 (north) and 3 (south)"), the dowels with
 their adhesive cartridges, the grout, the pour, and its levels with their EL where the project has
-a datum. `add_embed` sets anchor rods (into an index, or at `east`, `north` and `top`);
+a datum. Across the elements: `top` with `height`/`depth`/`thickness` and no `bottom` puts its bottom
+that far under the top; `forms` takes `job-built` or `ply` for either (a footing's ply, a wall's or
+column's job-built) and `none` for `earth`; `dowels` may be a list of one. `add_embed` sets anchor rods (into an index, or at `east`, `north` and `top`);
 `add_concrete_batch` places up to 50 elements in one save, all or none, "$0", "$1" naming earlier
 ones in `on`, `against_item` and `dowels.into`, with their takeoff together (extrudes too, and
 `outline_from` / `path_from` from an underlay); `takeoff` gives the

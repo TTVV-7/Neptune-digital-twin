@@ -270,6 +270,83 @@ test( 'a section through the block and the pedestal: tiers, the cut two-tone, VE
 	assert.match( seen.text, /VERIFY ON SITE/ );
 	await page.evaluate( () => document.querySelector( '.site-section-card [data-zoom=fit]' )?.click() );
 	if ( SHOTS ) await page.locator( '.site-section-card' ).screenshot( { path: join( SHOTS, 'extrude-section-card.png' ) } );
+	await page.evaluate( () => window.twin.sections.card.close?.() );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'an anchor block set on an existing footing: its cage and dowels drawn, P panel bars, following the footing', async () => {
+
+	const [ e0, n0 ] = [ AT[ 0 ] + 14, AT[ 1 ] ];
+	const rect = ( a, b, c, d ) => [ [ a, b ], [ c, b ], [ c, d ], [ a, d ] ];
+	await page.evaluate( async ( [ e0, n0, fdn, ped ] ) => {
+
+		const { models } = window.twin;
+		await models.load( { id: 'exfdn', kind: 'existing-structure', name: 'EX-FDN', params: { label: 'EX-FDN', points: fdn, height: 1 }, east: e0, north: n0, heading: 0, up: null } );
+		await models.load( { id: 'exped', kind: 'existing-structure', name: 'PED', params: { label: 'PED', points: ped, height: 3 }, east: e0, north: n0, heading: 0, up: null } );
+
+	}, [ e0, n0, rect( - 1, - 2, 7, 2 ), rect( 6, - 0.5, 7, 0.5 ) ] );
+	const BLOCK = { label: 'BLK', points: rect( 0, - 1.5, 6, 1.5 ), height: 2, levelBy: 'footing', on: 'exfdn', pour: 'Pour A', grout: 0.025,
+		bars: { cage: { size: '25M', spacing: 0.25, faceSize: '20M', faceSpacing: 0.3 } },
+		dowels: [ { into: 'exfdn', face: 'bottom', size: '25M', count: 0, spacing: 0.35, embed: 0, projection: 0, adhesive: 'epoxy' }, { into: 'exped', face: 2, size: '20M', count: 6, spacing: 0, embed: 0, projection: 0, adhesive: 'epoxy' } ], stage: 'bars' };
+	const x = await place( 'extrude', BLOCK, e0, n0 );
+	assert.deepEqual( await saved( x ), BLOCK, 'saved as given' );
+	await focus( x );
+	const fdnTop = await page.evaluate( () => {
+
+		const fdn = window.twin.models.entries.find( e => e.id === 'exfdn' );
+		return window.twin.existing.levelsOf( fdn ).top;
+
+	} );
+	const bottom = () => page.evaluate( i => window.twin.extrude.levelsOf( window.placed[ i ] ).bottom, x );
+	assert.ok( Math.abs( await bottom() - fdnTop ) < 1e-6, 'its bottom on the footing\'s top' );
+	assert.match( await readout( 'levels' ), /set on EX-FDN/ );
+	assert.match( await readout( 'rebar' ), /25M \d+ kg, 20M \d+ kg/ );
+	const dowels = await readout( 'dowels' );
+	assert.match( dowels, /25M/ );
+	assert.match( dowels, /^.*6 20M/ );
+	// Bars only: the bars drawn, the concrete left out.
+	const shown = await page.evaluate( i => {
+
+		const content = window.placed[ i ].pivot.children[ 0 ];
+		return { rebar: content.getObjectByName( 'rebar' )?.visible ?? null, concrete: content.getObjectByName( 'extrude' )?.visible ?? null };
+
+	}, x );
+	assert.deepEqual( shown, { rebar: true, concrete: false } );
+	// P panel: the cage's spacing and a top mat of its own.
+	const setField = ( label, value ) => page.evaluate( ( [ label, value ] ) => {
+
+		const found = [ ...document.querySelectorAll( '.lil-gui .lil-controller' ) ].filter( c => c.querySelector( '.lil-name' )?.textContent === label ).at( - 1 );
+		const input = found.querySelector( 'input' );
+		input.value = value;
+		input.dispatchEvent( new Event( 'input' ) );
+		input.dispatchEvent( new Event( 'change' ) );
+		input.dispatchEvent( new Event( 'blur' ) );
+
+	}, [ label, value ] );
+	await setField( 'cage: bars apart (m, 0 = none)', '0.2' );
+	await setField( 'top mat (20M@250, blank = none)', '15M@200' );
+	const bars = ( await saved( x ) ).bars;
+	assert.equal( bars.cage.spacing, 0.2 );
+	assert.deepEqual( bars.top, { size: '15M', spacing: 0.2 } );
+	// The footing made taller: the block follows it up.
+	await page.evaluate( () => window.twin.models.setParams( window.twin.models.entries.find( e => e.id === 'exfdn' ), { height: 1.5 } ) );
+	await frames( 2 );
+	assert.ok( Math.abs( await bottom() - ( fdnTop + 0.5 ) ) < 1e-6, 'it follows the footing' );
+	await pose( e0 + 3, n0 - 9, 6, 0, - 22 );
+	await shot( 'extrude-anchor-block-cage-dowels' );
+	// The existing work hidden: the dowels into it show.
+	await page.evaluate( () => {
+
+		for ( const e of window.twin.models.entries.filter( e => e.id === 'exfdn' || e.id === 'exped' ) ) e.pivot.visible = false;
+
+	} );
+	await shot( 'extrude-anchor-block-dowels-below' );
+	await page.evaluate( () => {
+
+		for ( const e of window.twin.models.entries.filter( e => e.id === 'exfdn' || e.id === 'exped' ) ) e.pivot.visible = true;
+
+	} );
 	assert.deepEqual( errors, [] );
 
 } );

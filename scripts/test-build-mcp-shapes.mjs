@@ -410,3 +410,46 @@ test( 'the project opens in the editor: the extrudes and the cut pedestal loaded
 	assert.deepEqual( errors, [] );
 
 } );
+
+test( 'an anchor block set on existing work: on, job-built forms, a cage, dowels into the footing and a pedestal', async () => {
+
+	const site = ( await tool( 'create_project', { name: 'Anchor block', blank: true } ) ).value.project_id;
+	const v = async () => ( await tool( 'get_project', { project_id: site } ) ).value.version;
+	const rect = ( a, b, c, d ) => [ P( a, b ), P( c, b ), P( c, d ), P( a, d ) ];
+	const fdn = await tool( 'add_existing', { project_id: site, label: 'EX-FDN', points: rect( - 1, - 2, 7, 2 ), bottom: - 2, top: - 1 } );
+	assert.equal( fdn.error, false, fdn.text );
+	const ped = await tool( 'add_existing', { project_id: site, version: await v(), label: 'PED', points: rect( 6, - 0.5, 7, 0.5 ), bottom: - 1, top: 1.5 } );
+	assert.equal( ped.error, false, ped.text );
+	const block = { project_id: site, element: 'extrude', label: 'BLK', points: rect( 0, - 1.5, 6, 1.5 ), on: 0, height: 2, forms: 'job-built', pour: 'Pour A',
+		bars: { cage: { size: '25M', spacing: 0.25, face_size: '20M', face_spacing: 0.3 } },
+		dowels: [ { into: 0, face: 'bottom', size: '25M', spacing: 0.35 }, { into: 1, face: 2, size: '20M', count: 6 } ] };
+	// Refused: on with a bottom; dowels by a face it hasn't; on something not under it.
+	assert.match( ( await tool( 'add_concrete', { ...block, version: await v(), bottom: - 1 } ) ).text, /Either bottom .* or on/ );
+	assert.match( ( await tool( 'add_concrete', { ...block, version: await v(), dowels: [ { into: 1, face: 9, size: '20M', count: 2 } ] } ) ).text, /faces 1 to 4/ );
+	const { dowels: _, ...plain } = block;
+	assert.match( ( await tool( 'add_concrete', { ...plain, version: await v(), points: rect( 20, 20, 21, 21 ) } ) ).text, /isn't over/ );
+	const x = await tool( 'add_concrete', { ...block, version: await v() } );
+	assert.equal( x.error, false, x.text );
+	assert.match( x.text, /set on EX-FDN/ );
+	assert.match( x.text, /25M [\d,.]+ kg/ );
+	assert.match( x.text, /20M [\d,.]+ kg/ );
+	assert.match( x.text, /Dowels/ );
+	const item = ( await tool( 'get_project', { project_id: site } ) ).value.items[ 2 ];
+	assert.equal( item.on, 0 );
+	assert.equal( item.bottom, - 1 );
+	assert.equal( item.top, 1 );
+	assert.deepEqual( Object.keys( item.rebar_by_size_kg ).sort(), [ '20M', '25M' ] );
+	assert.ok( item.dowels.length >= 2, JSON.stringify( item.dowels ) );
+	const takeoff = await tool( 'takeoff', { project_id: site, group_by: 'pour' } );
+	assert.equal( takeoff.error, false, takeoff.text );
+	assert.match( takeoff.text, /25M/ );
+
+	// In a batch: a plinth, and a block set on it with its dowels cast into it ("$0").
+	const batch = await tool( 'add_concrete_batch', { project_id: site, version: await v(), elements: [
+		{ element: 'extrude', label: 'PLINTH', points: rect( 10, 0, 13, 3 ), bottom: 0, height: 0.5 },
+		{ element: 'extrude', label: 'BLK2', points: rect( 10.5, 0.5, 12.5, 2.5 ), on: '$0', height: 1, bars: { cage: { size: '20M', spacing: 0.3 } }, dowels: [ { into: '$0', face: 'bottom', size: '20M', spacing: 0.3 } ] },
+	] } );
+	assert.equal( batch.error, false, batch.text );
+	assert.match( batch.text, /[Cc]ast-in dowels/ );
+
+} );
