@@ -29,6 +29,8 @@ import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/dat
 import { againstOf, applyAgainst, facesTouching, pourFaces } from '../../src/against-design.js';
 import { epoxyDowels, withDowels } from '../../src/dowel-design.js';
 import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
+import { EXTRUDE } from '../../src/extrude-design.js';
+import { concreteSources, existingAfter, existingArgs, existingMore, existingTail, extrudeIsWork, extrudeOut, extrudeRings, extrudeShapeOn, extrudeWorkLevels, shapeTools, tags as existingTags } from './mcp-shapes.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
 // connected to someone's World Drive account through OAuth (oauth.js) lays out their construction
@@ -629,7 +631,9 @@ function describe( item, index, layers = null, items = [] ) {
 	// the footing it stands on (its index).
 	if ( isPourItem( item ) && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) Object.assign( out, pourOut( item, items ) );
 	// An existing structure: its outline on the site, its levels and status.
-	if ( item.kind === EXISTING && item.params && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) Object.assign( out, existingOut( item ) );
+	if ( item.kind === EXISTING && item.params && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) Object.assign( out, existingOut( item, items ) );
+	// An extruded pour (mcp-shapes.js): its outline and tiers on the site, levels, volume, forms.
+	if ( item.kind === EXTRUDE && item.params && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) Object.assign( out, extrudeOut( item, items ) );
 	// A dimension's length (or height) as its label in the editor says it.
 	const [ a, b ] = item.kind === 'markup' && item.params?.type === 'dimension' && Array.isArray( item.params.points ) ? item.params.points : [];
 	if ( a && b ) {
@@ -678,12 +682,14 @@ async function getProject( { env, account, url }, args ) {
 	const listed = row.layout.items.map( ( item, index, items ) => withElevations( describe( item, index, layers, items ), el ) );
 	// The section lines, A-A and on, by index.
 	const sections = listed.filter( item => item.item === SECTION ).map( item => ( { index: item.index, name: item.name, section: item.section } ) );
-	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...el === null ? {} : { datum: { site_point_el: el } }, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, ...sections.length ? { sections } : {}, items: listed } );
+	// Existing work tagged VERIFY ON SITE.
+	const verify = listed.filter( item => item.verify === true ).map( item => ( { index: item.index, label: item.label ?? item.name } ) );
+	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...el === null ? {} : { datum: { site_point_el: el } }, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, ...sections.length ? { sections } : {}, ...verify.length ? { verify_on_site: verify } : {}, items: listed } );
 
 }
 
 // The levels get_project gives (m above the site point), each given again as an EL with a datum.
-const LEVELS = [ 'bottom', 'top', 'soffit', 'rim', 'invert', 'invert_start', 'invert_end' ];
+const LEVELS = [ 'bottom', 'top', 'soffit', 'rim', 'invert', 'invert_start', 'invert_end', 'cut_at' ];
 function withElevations( out, el ) {
 
 	if ( el === null ) return out;
@@ -809,9 +815,10 @@ function shapeOf( item, index, layers = null ) {
 	if ( item.kind === EXISTING ) {
 
 		const params = normaliseExisting( p );
-		return { type: 'polygon', points: pointsOut( { ...item, params } ).map( q => [ q.east, q.north ] ), colour: params.status === 'demo' ? COLOURS.demo : rgbOf( existingColour( params ) ), fill: 0.35, label: `${ index }${ params.label ? ` ${ short( params.label ) }` : '' }` };
+		return { type: 'polygon', points: pointsOut( { ...item, params } ).map( q => [ q.east, q.north ] ), colour: params.status === 'demo' ? COLOURS.demo : rgbOf( existingColour( params ) ), fill: 0.35, label: `${ index }${ params.label ? ` ${ short( params.label ) }` : '' }${ existingTags( params ) }` };
 
 	}
+	if ( item.kind === EXTRUDE && item.params ) return extrudeShapeOn( item, index, COLOURS );
 	// A trench: its path, orange as a pit's lines are in the editor.
 	if ( item.kind === 'trench' && Array.isArray( p.points ) && p.points.length >= MIN_PATH ) return { type: 'line', points: pointsOut( item ).map( q => [ q.east, q.north ] ), colour: COLOURS.trench, label: `${ index } trench` };
 	if ( item.kind === 'flatten-zone' && sized ) return { type: 'box', ...at, heading, width: p.width, length: p.length, colour: COLOURS.flatten, fill: 0.12, label, area: true };
@@ -1752,11 +1759,12 @@ function footingOnSite( item ) {
 }
 
 // Existing work: an existing structure, or a pour with status existing (not demo: it comes out).
-const isWorkItem = item => item?.kind === EXISTING ? normaliseExisting( item.params ).status === 'existing' : isPourItem( item ) && pourOf( item ).status === 'existing';
+const isWorkItem = item => item?.kind === EXTRUDE ? extrudeIsWork( item ) : item?.kind === EXISTING ? normaliseExisting( item.params ).status === 'existing' : isPourItem( item ) && pourOf( item ).status === 'existing';
 // Its levels with the ground at the site point (0): { bottom, top }.
 function workLevels( item ) {
 
 	if ( item.kind === EXISTING ) return existingLevels( normaliseExisting( item.params ), 0 );
+	if ( item.kind === EXTRUDE ) return extrudeWorkLevels( item );
 	return pourLevels( item.kind, pourOf( item ), 0 );
 
 }
@@ -1766,6 +1774,7 @@ function ringsOnSite( item ) {
 
 	const onSite = ring => pointsOut( { ...item, params: { points: ring } } ).map( q => [ q.east, q.north ] );
 	if ( item.kind === EXISTING && item.params ) return [ onSite( normaliseExisting( item.params ).points ) ];
+	if ( item.kind === EXTRUDE && item.params ) return extrudeRings( item );
 	if ( isPourItem( item ) ) return pourShape( item.kind, pourOf( item ) ).outline.map( onSite );
 	return null;
 
@@ -2155,17 +2164,10 @@ async function addSection( context, args ) {
 		const line = lineOfSection( config );
 		const p = q => `(${ round( q[ 0 ] ) }, ${ round( q[ 1 ] ) })`;
 		// What it cuts of the concrete and existing structures.
-		const concrete = layout.items.flatMap( item => {
-
-			const rings = ( isPourItem( item ) || item.kind === EXISTING ) ? ringsOnSite( item ) : null;
-			if ( ! rings ) return [];
-			const levels = item.kind === EXISTING ? workLevels( item ) : pourLevels( item.kind, pourOf( item ), 0 );
-			return [ { name: item.params?.label || item.name, rings, bottom: levels.bottom, top: levels.top, status: item.kind === EXISTING ? normaliseExisting( item.params ).status : pourOf( item ).status } ];
-
-		} );
+		const concrete = concreteSources( kit(), layout.items );
 		const parts = siteSection( sectionLine( line.a, line.b, line.looks ), { concrete } ).parts;
 		const cuts = [ ...new Set( parts.map( part => `${ part.name }${ part.kind === 'existing' || part.kind === 'demo' ? ` (${ part.kind })` : '' }` ) ) ];
-		return `Added ${ sectionName( { label: letter } ) } (index ${ layout.items.length - 1 }) from ${ p( line.a ) } to ${ p( line.b ) }, ${ round( line.length ) } m, looking ${ looksText( line ) }. ${ cuts.length ? `It cuts ${ cuts.join( ', ' ) }` : 'It cuts no concrete or existing structures' } (and the ground, and whatever's dug or placed there, in the editor). The drawing, to scale, is in the editor: its P panel's Open section.`;
+		return `Added ${ sectionName( { label: letter } ) } (index ${ layout.items.length - 1 }) from ${ p( line.a ) } to ${ p( line.b ) }, ${ round( line.length ) } m, looking ${ looksText( line ) }. ${ cuts.length ? `It cuts ${ cuts.join( ', ' ) }` : 'It cuts no concrete or existing structures' } (and the ground, and whatever's dug or placed there, in the editor). The drawing, to scale, is in the editor (its P panel's Open section), and view_section shows it here.`;
 
 	} );
 
@@ -2179,6 +2181,8 @@ async function addExisting( context, args ) {
 	const raw = {};
 	if ( given( args.status ) && ! [ 'existing', 'demo' ].includes( args.status ) ) throw new ToolError( 'status must be existing or demo' );
 	if ( args.status === 'demo' ) raw.status = 'demo';
+	// Its chamfers (and its steps, condition, verify and adjacency in the change: mcp-shapes.js).
+	Object.assign( raw, existingArgs( kit(), args ).raw );
 	if ( given( args.colour ) ) {
 
 		if ( typeof args.colour !== 'string' || ! /^#[0-9a-f]{6}$/i.test( args.colour ) ) throw new ToolError( 'colour: #rrggbb' );
@@ -2229,29 +2233,32 @@ async function addExisting( context, args ) {
 	return await change( context, args.project_id, layout => {
 
 		const label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 24 ) : nextExistingLabel( layout.items.filter( item => item.kind === EXISTING ).map( item => item.params?.label ) );
-		const params = normaliseExisting( { ...raw, label } );
+		const more = existingAfter( kit(), layout, args, { ...raw, label } );
+		const params = normaliseExisting( more.params );
+		if ( more.at ) [ at, facing ] = [ more.at, 0 ];
 		const config = { name: label, kind: EXISTING, params: saveExisting( params ), east: at.east, north: at.north, up: null, heading: facing, scale: 1 };
 		layout.items.push( config );
 		const shape = existingShape( params );
 		const levels = existingLevels( params, 0 );
 		const where = params.levelBy === 'level' ? `its bottom at ${ levels.bottom.toFixed( 3 ) } m, its top at ${ levels.top.toFixed( 3 ) } m` : `on the ground under it, ${ params.height.toFixed( 2 ) } m tall`;
 		const demo = params.status === 'demo' ? ` To be demolished: about ${ shape.volume.toFixed( 2 ) } m³ to break out and haul (about ${ ( shape.volume * 2.4 ).toFixed( 1 ) } t if it's concrete).` : '';
-		return `Placed ${ label } (index ${ layout.items.length - 1 }), ${ params.status === 'demo' ? 'an existing structure to be demolished' : 'an existing structure' }, ${ params.points.length } corners, ${ shape.area.toFixed( 2 ) } m² on plan, ${ where }: ${ shape.volume.toFixed( 2 ) } m³.${ demo } add_concrete's on and against take its index: new pours stand on it, are cast against it, and are dowelled into it (drilled and epoxied).`;
+		return `Placed ${ label } (index ${ layout.items.length - 1 }), ${ params.status === 'demo' ? 'an existing structure to be demolished' : 'an existing structure' }, ${ params.points.length } corners, ${ shape.area.toFixed( 2 ) } m² on plan, ${ where }: ${ shape.volume.toFixed( 2 ) } m³.${ demo } add_concrete's on and against take its index: new pours stand on it, are cast against it, and are dowelled into it (drilled and epoxied).${ existingTail( params, layout.items ) }`;
 
-	} );
+	}, given( args.adjacent ) ? { version: args.version ?? null } : {} );
 
 }
 
 const round3 = v => Math.round( v * 1000 ) / 1000;
 
 // An existing structure as get_project lists it.
-function existingOut( item ) {
+function existingOut( item, items = [] ) {
 
 	const params = normaliseExisting( item.params );
 	const shape = existingShape( params );
 	const out = { element: EXISTING, label: params.label, status: params.status, points: pointsOut( { ...item, params } ), area: round( shape.area ), height: params.height, volume: round3( shape.volume ) };
 	if ( params.levelBy === 'level' ) Object.assign( out, { bottom: params.bottom, top: round3( params.bottom + params.height ) } );
 	if ( params.colour ) out.colour = params.colour;
+	Object.assign( out, existingMore( item, items, params ) );
 	if ( item.id ) out.id = item.id;
 	return out;
 
@@ -2435,3 +2442,13 @@ async function shareProject( { env, account, url }, args ) {
 	return text( { share: link.href, note: 'Anyone with the link sees the project, read only.' } );
 
 }
+
+// mcp-shapes.js's tools (extruded pours, partial demo, sections as pictures, CAD underlays) and its
+// additions to add_concrete, add_existing, add_trench and add_section, with the helpers it shares.
+function kit() {
+
+	return { ToolError, number, change, ownProject, index, newId, checks, barSize, text, CONCRETE_AID, isPourItem, pourOf, ringsOnSite, workLevels };
+
+}
+
+shapeTools( TOOLS, kit );

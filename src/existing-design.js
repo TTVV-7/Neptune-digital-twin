@@ -5,12 +5,20 @@
 // (dowel-design.js). No scene, no DOM and no three.js: the editor (existing.js), the MCP server
 // (add_existing) and the tests (scripts/test-existing.mjs) use the same numbers.
 //
+// It may be stepped (steps: two or more tiers, each an outline between two heights over its bottom,
+// extrude-shape.js) and chamfered (chamferTop, chamferBottom, chamferVertical), cut at a level for
+// partial demo (cutAt: existing below, demo above), marked with its condition (sound, delaminated,
+// unknown) and VERIFY ON SITE (verify), and linked to the items it adjoins (adjacent: their ids).
+// Those keys are kept, and saved, only where they're set: a structure without them is as it always
+// was.
+//
 // Its points are metres from the item's origin as if it faced north (u east, v north), closed (the
 // last joins the first without repeating it), as a slab's are. Levels are metres above the project's
 // site point: its bottom on the ground under it, or at a level, and its top its height over that.
 
 import { MAX_POINTS, MIN_POINTS, isSimple, perimeter, polygonArea } from './polygon.js';
 import { DEMO_DENSITY } from './concrete-design.js';
+import { chamferOf, solidShape, solidVolume, stepsOf } from './extrude-shape.js';
 
 export const EXISTING = 'existing-structure';
 export const EXISTING_STATUSES = { 'existing: in place': 'existing', 'demo: to be demolished': 'demo' };
@@ -36,6 +44,14 @@ export function normaliseExisting( p = {} ) {
 	const d = existingDefaults();
 	let points = polygonPoints( p.points );
 	if ( ! points || points.length < MIN_POINTS || ! isSimple( points ) ) points = SQUARE.map( q => [ ...q ] );
+	// Steps set its outline (the first's) and its height (the highest top).
+	const steps = stepsOf( p.steps );
+	if ( steps.length > 1 ) {
+
+		points = steps[ 0 ].points.map( q => [ ...q ] );
+		p = { ...p, height: Math.max( ...steps.map( t => t.to ) ) };
+
+	}
 	return {
 		label: typeof p.label === 'string' ? p.label.trim().slice( 0, 24 ) : '',
 		status: p.status === 'demo' ? 'demo' : 'existing',
@@ -44,7 +60,31 @@ export function normaliseExisting( p = {} ) {
 		levelBy: p.levelBy === 'level' ? 'level' : 'ground',
 		bottom: level( p.bottom ),
 		height: round( clamp( p.height, HEIGHT.least, HEIGHT.most, d.height ), 3 ),
+		...extrasOf( p ),
 	};
+
+}
+
+export const CONDITIONS = [ 'sound', 'delaminated', 'unknown' ];
+
+// The keys kept only where they're set: steps (two or more; they set its points and height),
+// chamfers, cutAt, condition, verify, adjacent.
+function extrasOf( p ) {
+
+	const out = {};
+	const steps = stepsOf( p.steps );
+	if ( steps.length > 1 ) out.steps = steps;
+	const c = chamferOf( p );
+	if ( c.top ) out.chamferTop = c.top;
+	if ( c.bottom ) out.chamferBottom = c.bottom;
+	if ( c.vertical ) out.chamferVertical = c.vertical;
+	const cut = level( p.cutAt );
+	if ( cut !== null ) out.cutAt = cut;
+	if ( CONDITIONS.includes( p.condition ) ) out.condition = p.condition;
+	if ( p.verify === true ) out.verify = true;
+	const adjacent = Array.isArray( p.adjacent ) ? [ ...new Set( p.adjacent.filter( id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test( id ) ) ) ].slice( 0, 20 ) : [];
+	if ( adjacent.length ) out.adjacent = adjacent;
+	return out;
 
 }
 
@@ -57,6 +97,9 @@ export function saveExisting( params ) {
 	for ( const [ key, value ] of Object.entries( p ) ) {
 
 		if ( key === 'points' ) out.points = value.map( q => [ ...q ] );
+		else if ( key === 'steps' ) out.steps = value.map( s => ( { points: s.points.map( q => [ ...q ] ), from: s.from, to: s.to } ) );
+		else if ( key === 'adjacent' ) out.adjacent = [ ...value ];
+		else if ( key === 'height' && p.steps ) continue;
 		else if ( d[ key ] !== value ) out[ key ] = value;
 
 	}
@@ -73,19 +116,62 @@ export function rectangleOutline( width, length ) {
 
 }
 
-// { outline: [ ring ], area, perimeter, volume, height }.
+// { outline: [ ring ], area, perimeter, volume, height }; stepped or chamfered, also tiers (as
+// extrude-shape.js solidShape gives them) and its volume exact.
 export function existingShape( params ) {
+
+	if ( params.steps?.length || params.chamferTop || params.chamferBottom || params.chamferVertical ) {
+
+		const solid = solidShape( params );
+		return { ...solid, perimeter: perimeter( params.points ) };
+
+	}
 
 	const area = polygonArea( params.points );
 	return { outline: [ params.points ], area, perimeter: perimeter( params.points ), volume: area * params.height, height: params.height };
 
 }
 
-// { bottom, top, ground }: its bottom on the ground under it, or at its level.
+// The tiers it's drawn and cut with (solidShape's), stepped or not.
+export function existingTiers( params ) {
+
+	return solidShape( params ).tiers;
+
+}
+
+// { bottom, top, ground, cut }: its bottom on the ground under it, or at its level; cut, its cutAt
+// where that's between its bottom and its top (else left out).
 export function existingLevels( params, ground ) {
 
 	const bottom = params.levelBy === 'level' && params.bottom !== null ? params.bottom : ground;
-	return { bottom, top: bottom + params.height, ground };
+	const top = bottom + params.height;
+	const cut = Number.isFinite( params.cutAt ) && params.cutAt > bottom + 1e-3 && params.cutAt < top - 1e-3 ? params.cutAt : null;
+	return cut === null ? { bottom, top, ground } : { bottom, top, ground, cut };
+
+}
+
+// What comes out of it: all of it to demolish, or what's over its cut. { volume, tonnes, below,
+// cut: { level, length, area } (the saw cut round it there) } or null.
+export function existingDemo( params, levels ) {
+
+	const shape = existingShape( params );
+	if ( params.status === 'demo' ) return { volume: shape.volume, tonnes: shape.volume * DEMO_DENSITY, below: 0, cut: null };
+	if ( levels.cut === undefined || levels.cut === null ) return null;
+	const solid = solidShape( params );
+	const at = levels.cut - levels.bottom;
+	const above = solidVolume( solid.tiers, at, Infinity );
+	let length = 0, area = 0;
+	for ( const tier of solid.tiers ) {
+
+		if ( at <= tier.from || at >= tier.to ) continue;
+		const t = Math.max( 0, tier.from + tier.bottom - at ) + Math.max( 0, at - ( tier.to - tier.top ) );
+		const a = tier.terms.area - tier.terms.perimeter * t + tier.terms.k * t * t;
+		length += tier.terms.perimeter - 2 * tier.terms.k * t;
+		area += a;
+
+	}
+
+	return { volume: above, tonnes: above * DEMO_DENSITY, below: shape.volume - above, cut: { level: levels.cut, length, area } };
 
 }
 
@@ -104,8 +190,20 @@ export function existingColour( params ) {
 
 }
 
-// What its Notes say: [ { id, level, text, source } ].
-export function existingNotes( params, shape ) {
+// What its Notes say: [ { id, level, text, source } ]. levels (existingLevels) for its cut.
+export function existingNotes( params, shape, levels = null ) {
+
+	const extra = [];
+	if ( params.condition === 'delaminated' ) extra.push( { id: 'delaminated', level: 'warn', text: 'Marked delaminated: sound it out and remove the loose concrete back to sound before anything is cast against or dowelled into it.', source: 'tool default; ICRI 310.1R (verify)' } );
+	else if ( params.condition === 'unknown' ) extra.push( { id: 'condition-unknown', level: 'note', text: 'Its condition is unknown: inspect it (sound it, core it if need be) before it\'s relied on.', source: 'tool default' } );
+	if ( params.verify ) extra.push( { id: 'verify', level: 'note', text: 'VERIFY ON SITE: its size, level and position are to be checked on site before work that depends on them.', source: 'tool default' } );
+	const cut = params.status !== 'demo' && levels ? existingDemo( params, levels ) : null;
+	if ( cut ) return [ { id: 'cut', level: 'note', text: `Cut at ${ cut.cut.level.toFixed( 3 ) }: about ${ cut.volume.toFixed( 2 ) } m³ above it to break out and haul (about ${ cut.tonnes.toFixed( 1 ) } t at ${ DEMO_DENSITY } t/m³ if it's concrete), ${ cut.below.toFixed( 2 ) } m³ left in place; a saw cut ${ cut.cut.length.toFixed( 2 ) } m round, ${ cut.cut.area.toFixed( 2 ) } m² of section. Scan it (GPR) for bars and services before cutting, and shore whatever it holds up.`, source: 'tool default; WorkSafeBC Part 20 (demolition, verify)' }, ...extra ];
+	return [ ...existingNotesOf( params, shape ), ...extra ];
+
+}
+
+function existingNotesOf( params, shape ) {
 
 	if ( params.status === 'demo' ) return [ { id: 'demo', level: 'note', text: `To be demolished: about ${ shape.volume.toFixed( 2 ) } m³ to break out and haul (about ${ ( shape.volume * DEMO_DENSITY ).toFixed( 1 ) } t at ${ DEMO_DENSITY } t/m³ if it's concrete). Check it for bars, post-tensioning and services, and shore whatever it holds up, before it's cut.`, source: 'tool default; WorkSafeBC Part 20 (demolition, verify)' } ];
 	return [ { id: 'existing', level: 'note', text: 'Existing, drawn as surveyed or as the record drawings have it: check its size, level and condition on site, and scan it (GPR) for bars before drilling into it.', source: 'tool default' } ];

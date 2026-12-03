@@ -429,22 +429,47 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 
 	// Cut where the line crosses its outline, from its bottom to its top: new concrete stippled,
 	// existing hatched grey, demo hatched red; its name and its top's level over it.
-	for ( const c of concrete ) {
+	// A stepped one (tiers: [ { rings, bottom, top, chamfer: { top, bottom } } ]) is cut tier by tier,
+	// its chamfers cut off its corners; an existing one cut at a level (cut) is existing below it and
+	// demo above.
+	for ( let c of concrete ) {
 
-		const spans = polygonSpans( line, c.rings );
-		if ( ! spans.length ) continue;
+		const tiers = c.tiers?.length ? c.tiers : [ { rings: c.rings, bottom: c.bottom, top: c.top, chamfer: c.chamfer } ];
+		const cBottom = Number.isFinite( c.bottom ) ? c.bottom : Math.min( ...tiers.map( t => t.bottom ) );
+		const cTop = Number.isFinite( c.top ) ? c.top : Math.max( ...tiers.map( t => t.top ) );
+		const cut = c.status === 'existing' && Number.isFinite( c.cut ) && c.cut > cBottom && c.cut < cTop ? c.cut : null;
+		const spans = [];
 		const of = c.name;
 		const kind = c.status === 'existing' || c.status === 'demo' ? c.status : 'concrete';
-		for ( const [ s0, s1 ] of spans ) {
+		for ( const tier of tiers ) {
 
-			solids.push( { kind, points: rectPoints( s0, s1, c.bottom, c.top ), of } );
-			parts.push( { kind: kind === 'concrete' ? 'pour' : kind, name: of, s0, s1 } );
+			for ( const [ s0, s1 ] of polygonSpans( line, tier.rings ) ) {
+
+				spans.push( [ s0, s1 ] );
+				const pieces = cut !== null && cut > tier.bottom && cut < tier.top ? [ [ tier.bottom, cut, 'existing' ], [ cut, tier.top, 'demo' ] ] : [ [ tier.bottom, tier.top, cut !== null && tier.bottom >= cut ? 'demo' : kind ] ];
+				for ( const [ y0, y1, k ] of pieces ) {
+
+					// Chamfered where the piece has the tier's edge, not where the line's end cuts it.
+					const ends = [ s0 > 1e-6, s1 < L - 1e-6 ];
+					const ct = y1 === tier.top ? tier.chamfer?.top ?? 0 : 0;
+					const cb = y0 === tier.bottom ? tier.chamfer?.bottom ?? 0 : 0;
+					solids.push( { kind: k, points: chamferedRect( s0, s1, y0, y1, ct, cb, ends ), of } );
+					parts.push( { kind: k === 'concrete' ? 'pour' : k, name: of, s0, s1 } );
+
+				}
+
+			}
 
 		}
 
-		const [ s0, s1 ] = [ spans[ 0 ][ 0 ], spans[ spans.length - 1 ][ 1 ] ];
-		const said = c.status === 'demo' ? ' (demo)' : c.status === 'existing' ? ' (existing)' : '';
-		label( `concrete-${ of }`, ( s0 + s1 ) / 2, c.top + 0.7 * unit, `${ of }${ said } · top ${ levelWords( c.top, datum ) }`, 'middle', 'side', c.top, of );
+		if ( ! spans.length ) continue;
+		spans.sort( ( p, q ) => p[ 0 ] - q[ 0 ] );
+		const [ s0, s1 ] = [ spans[ 0 ][ 0 ], Math.max( ...spans.map( p => p[ 1 ] ) ) ];
+		c = { ...c, bottom: cBottom, top: cTop };
+		const said = c.status === 'demo' ? ' (demo)' : cut !== null ? ' (existing, demo above the cut)' : c.status === 'existing' ? ' (existing)' : '';
+		const tags = [ c.verify ? 'VERIFY ON SITE' : '', c.condition && c.condition !== 'sound' ? c.condition : '', c.adjacent?.length ? `against ${ c.adjacent.join( ', ' ) }` : '' ].filter( Boolean );
+		label( `concrete-${ of }`, ( s0 + s1 ) / 2, c.top + 0.7 * unit, `${ of }${ said } · top ${ levelWords( c.top, datum ) }${ tags.length ? ` · ${ tags.join( ' · ' ) }` : '' }`, 'middle', 'side', c.top, of );
+		if ( cut !== null && label( `concrete-cut-${ of }`, s1 + 0.4 * unit, cut, `cut ${ levelWords( cut, datum ) }`, 'start', 'level', cut, of ) ) labels.at( - 1 ).span = [ s0, s1 ];
 		// Its bottom's level beside it on the right; the drawing moves it to the left, or under it,
 		// where that's over something else (span: where it is along the line).
 		if ( label( `concrete-bottom-${ of }`, s1 + 0.4 * unit, c.bottom, `${ c.status === 'new' || ! c.status ? 'u/s' : 'bot' } ${ levelWords( c.bottom, datum ) }`, 'start', 'level', c.bottom, of ) ) labels.at( - 1 ).span = [ s0, s1 ];
@@ -646,6 +671,43 @@ function clipped( drawing, s0, s1 ) {
 function rectPoints( s0, s1, y0, y1 ) {
 
 	return [ [ s0, y0 ], [ s1, y0 ], [ s1, y1 ], [ s0, y1 ] ];
+
+}
+
+// A rectangle with its top corners chamfered by ct and its bottom ones by cb, at the ends that are
+// edges ([ left, right ]), each no more than half its width or height.
+function chamferedRect( s0, s1, y0, y1, ct, cb, [ left, right ] = [ true, true ] ) {
+
+	if ( ! ( ct > 0 ) && ! ( cb > 0 ) ) return rectPoints( s0, s1, y0, y1 );
+	const most = Math.min( ( s1 - s0 ) / 2, y1 - y0 );
+	const [ t, b ] = [ Math.min( ct || 0, most ), Math.min( cb || 0, most ) ];
+	const out = [];
+	const at = ( p ) => out.push( p );
+	if ( b > 0 && left ) {
+
+		at( [ s0, y0 + b ] );
+		at( [ s0 + b, y0 ] );
+
+	} else at( [ s0, y0 ] );
+	if ( b > 0 && right ) {
+
+		at( [ s1 - b, y0 ] );
+		at( [ s1, y0 + b ] );
+
+	} else at( [ s1, y0 ] );
+	if ( t > 0 && right ) {
+
+		at( [ s1, y1 - t ] );
+		at( [ s1 - t, y1 ] );
+
+	} else at( [ s1, y1 ] );
+	if ( t > 0 && left ) {
+
+		at( [ s0 + t, y1 ] );
+		at( [ s0, y1 - t ] );
+
+	} else at( [ s0, y1 ] );
+	return out;
 
 }
 
