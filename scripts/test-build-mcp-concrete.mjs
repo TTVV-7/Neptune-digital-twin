@@ -5,7 +5,8 @@
 // datum given as datum_el and levels as *_el with replies in EL, top instead of height or depth,
 // dowels cast in and drilled and epoxied (adhesive cartridges, a GPR scan), grout, add_embed (an
 // anchor rod bolt circle with its plate and grout), takeoff grouped three ways with trucks per pour
-// and CSV, and add_concrete_batch ("$0" references, all or nothing).
+// and CSV, add_concrete_batch ("$0" references, all or nothing, embeds in it), a stale version
+// passing over appends only (parallel add_embed calls all landing), and post-installed anchor rods.
 // TEST_BUILD_MCP_CONCRETE_PORT (7611 unless given).
 
 import assert from 'node:assert/strict';
@@ -315,5 +316,87 @@ test( 'extruded pours and cut existing work with the concrete tools: on, against
 	assert.match( batch.text, /\[\$1 = index \d+\] Placed BC, .*standing on BX/ );
 	assert.match( batch.text, /\[\$2 = index \d+\] Placed BY .*face 1 cast against BX \(1\.00 m² less\)/ );
 	assert.match( batch.text, /Together: \{"rows":\[.*"group":"Pour B"/ );
+
+} );
+
+test( 'a stale version passes while every change since only appended: parallel add_embed calls all land; anything else refuses it', async () => {
+
+	project = ok( await tool( 'create_project', { name: 'B2D2 pedestals', blank: true } ) ).value.project_id;
+	ok( await tool( 'add_concrete', { project_id: project, element: 'column', east: 0, north: 0, width: 1.2, height: 1.5, label: 'P1' } ) );
+	ok( await tool( 'add_existing', { project_id: project, east: 10, north: 0, width: 2, length: 2, bottom: 0, top: 1, label: 'E1' } ) );
+	const { version } = await listed();
+	// Six at once, all with the one version: none refused, none lost.
+	const placed = await Promise.all( [ 0, 1, 2, 3, 4, 5 ].map( k => tool( 'add_embed', { project_id: project, version, into: k % 2, label: `AR${ k + 1 }` } ) ) );
+	for ( const p of placed ) ok( p );
+	let { items, version: now } = await listed();
+	assert.equal( items.length, 8 );
+	assert.deepEqual( items.slice( 2 ).map( i => i.label ).sort(), [ 'AR1', 'AR2', 'AR3', 'AR4', 'AR5', 'AR6' ] );
+	for ( const item of items.slice( 2 ) ) assert.equal( item.into, ( Number( item.label.slice( 2 ) ) - 1 ) % 2, JSON.stringify( item ) );
+	// A batch on the old version too (appends).
+	ok( await tool( 'add_concrete_batch', { project_id: project, version, elements: [ { element: 'embed', into: 1, label: 'AR7' } ] } ) );
+	// A move is not an append: the old versions are refused, the newest passes.
+	( { version: now } = await listed() );
+	ok( await tool( 'move_item', { project_id: project, version: now, index: 1, east: 12 } ) );
+	const refused = await tool( 'add_embed', { project_id: project, version, into: 0 } );
+	assert.ok( refused.error );
+	assert.match( refused.text, /changed since those indexes were read \(something removed, moved or edited/ );
+	assert.ok( ( await tool( 'add_embed', { project_id: project, version: now, into: 0 } ) ).error, 'the version before the move is stale too' );
+	ok( await tool( 'add_embed', { project_id: project, version: ( await listed() ).version, into: 0, label: 'AR8' } ) );
+
+} );
+
+test( 'add_embed install: post-installed (HIT-RE500 V3, embedded 200) into a new pedestal; holes and cartridges in the takeoff; in a batch with "$n"', async () => {
+
+	let { items, version } = await listed();
+	const p1 = items.findIndex( i => i.label === 'P1' );
+	const e1 = items.findIndex( i => i.label === 'E1' );
+	const post = ok( await tool( 'add_embed', { project_id: project, version, into: p1, size: 'M20', count: 4, diameter: 0.6, embed: 0.2, projection: 0.1, install: 'post-installed', adhesive: 'HIT-RE500 V3', label: 'PA1' } ) );
+	assert.match( post.text, /into P1 \(post-installed: drilled and bonded\)/ );
+	assert.match( post.text, /Rods: PA1-1: 4 × M20 × 340 mm \(200 embedded \+ 100 out \+ the nut and washer, threaded full length\)/ );
+	assert.match( post.text, /4 nuts, 4 washers/ );
+	assert.doesNotMatch( post.text, /template|GPR/ );
+	assert.match( post.text, /4 holes 24 mm across, 200 mm deep; about \d+ mL of adhesive a hole, \d+ mL in all: 1 × 500 mL cartridge of Hilti HIT-RE 500 V3 epoxy/ );
+	assert.match( post.text, /about 7 h at 20 °C/ );
+	assert.match( post.text, /at least 21 days old/ );
+	( { items, version } = await listed() );
+	assert.deepEqual( [ items.at( - 1 ).install, items.at( - 1 ).adhesive, items.at( - 1 ).params.install, items.at( - 1 ).params.adhesive ], [ 'post-installed', 'HIT-RE500', 'post-installed', 'HIT-RE500' ] );
+	// An adhesive alone into new concrete: post-installed. Into existing: install left unsaved.
+	ok( await tool( 'add_embed', { project_id: project, version, into: p1, adhesive: 'HY200', label: 'PA2' } ) );
+	ok( await tool( 'add_embed', { project_id: project, version, into: e1, adhesive: 'HY200', label: 'PA3' } ) );
+	( { items, version } = await listed() );
+	assert.deepEqual( [ items.at( - 2 ).params.install, items.at( - 2 ).params.adhesive ], [ 'post-installed', 'HIT-HY200' ] );
+	assert.deepEqual( [ items.at( - 1 ).params.install, items.at( - 1 ).params.adhesive ], [ undefined, 'HIT-HY200' ] );
+	for ( const [ args, why ] of [
+		[ { into: e1, install: 'cast-in' }, /E1 is existing concrete: rods can only be drilled and bonded into it/ ],
+		[ { into: p1, install: 'glued' }, /install: cast-in or post-installed/ ],
+		[ { into: p1, install: 'cast-in', adhesive: 'epoxy' }, /adhesive: cast-in rods take none/ ],
+		[ { into: p1, adhesive: 'glue' }, /adhesive: HIT-RE500, HIT-HY200, epoxy/ ],
+	] ) {
+
+		const refused = await tool( 'add_embed', { project_id: project, version, ...args } );
+		assert.ok( refused.error, JSON.stringify( args ) );
+		assert.match( refused.text, why );
+
+	}
+
+	const row = ok( await tool( 'takeoff', { project_id: project, group_by: 'label' } ) ).value.rows.find( r => r.group === 'PA1' );
+	assert.deepEqual( [ row.holes, row.cartridges ], [ 4, { '500 mL HIT-RE500': 1 } ] );
+
+	// A pedestal and its rods in one batch: "$0".
+	const before = items.length;
+	const batch = ok( await tool( 'add_concrete_batch', { project_id: project, elements: [
+		{ element: 'column', east: 30, north: 0, width: 1.2, height: 1.5, label: 'P9', pour: 'Pour 9' },
+		{ element: 'embed', into: '$0', size: 'M20', count: 4, diameter: 0.6, embed: 0.2, install: 'post-installed', adhesive: 'HIT-RE500', label: 'PA9' },
+	] } ) );
+	assert.match( batch.text, new RegExp( `\\[\\$1 = index ${ before + 1 }\\] Placed PA9 \\(index ${ before + 1 }\\), 4 M20 anchor rods in a 600 mm bolt circle into P9 \\(post-installed: drilled and bonded\\)` ) );
+	assert.match( batch.text, /Together: \{"rows":\[.*"holes":4/ );
+	( { items } = await listed() );
+	assert.deepEqual( [ items.length, items.at( - 1 ).into ], [ before + 2, before ] );
+	// All or nothing, and "$n" only to one before it.
+	assert.match( ( await tool( 'add_concrete_batch', { project_id: project, elements: [ { element: 'embed', into: '$0' } ] } ) ).text, /elements\[0\] \(embed\): \$0 is element 0, not one placed before it/ );
+	const bad = await tool( 'add_concrete_batch', { project_id: project, elements: [ { element: 'column', east: 40, north: 0 }, { element: 'embed', into: '$0', install: 'nailed' } ] } );
+	assert.match( bad.text, /elements\[1\] \(embed\): install/ );
+	assert.equal( ( await listed() ).items.length, before + 2 );
+	assert.match( ( await tool( 'add_concrete_batch', { project_id: project, elements: [ { element: 'embed', into: 0 } ] } ) ).text, /version: an element names a get_project index/ );
 
 } );

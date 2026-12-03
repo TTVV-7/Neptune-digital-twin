@@ -1129,7 +1129,14 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   CAD underlays (`import_underlay`, `list_layers`, `outline_from` / `path_from`;
   [cad-import.md](cad-import.md#claude-mcp)) and markups
   (`add_markup`: dimensions, aligned or linear, arrows and notes), move and remove things (not those locked in the
-  editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour. The
+  editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour.
+  **Versions:** a tool naming `get_project` indexes takes the `version` they're from. A stale one
+  still passes while every save since only appended (nothing removed, moved, edited or reordered,
+  so the indexes hold): each change that only appends is logged in the layout's
+  `extras.mcpAppends` (`{ v, from, n }`, the last 32), and any other change, or an editor save,
+  breaks the chain, so a version from before it is refused as before. Saves are compare-and-swap
+  on `updated_at` (D1); a change that loses the race is read and made again over the newer save (up
+  to 12 times), so parallel appends (several `add_embed` calls on one version) all land. The
   dashboard's **Build with Claude** box shows the address and disconnects every connected app.
 - **Claude looks at the site (`view_site`, `worker/drive/site-view.js`):** so Claude doesn't lay a
   site out blind, `view_site` answers with a picture (an MCP `image` block, a 768 × 768 JPEG) and

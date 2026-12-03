@@ -27,7 +27,7 @@ import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/dat
 import { againstOf, facesCompass, facesTouching, pourFaces } from '../../src/against-design.js';
 import { facesOnSite, fixedLevels, isWorkItem, levelsOf, pourWorks, ringsOnSite, tiersOnSite, topRings, touchingOf } from '../../src/pour-works.js';
 import { ADHESIVES } from '../../src/concrete-design.js';
-import { EMBED, PATTERNS as EMBED_PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbed, saveEmbed } from '../../src/embed-design.js';
+import { EMBED, INSTALLS as EMBED_INSTALLS, PATTERNS as EMBED_PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbed, saveEmbed } from '../../src/embed-design.js';
 import { GROUP_BY, TRUCK_M3, embedConcrete, linesOf, rowOut, tabulate } from '../../src/takeoff-design.js';
 import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
 import { EXTRUDE } from '../../src/extrude-design.js';
@@ -371,7 +371,7 @@ const TOOLS = [
 		run: addExisting,
 	},
 	{
-		name: 'add_embed', title: 'Set anchor rods', description: 'Anchor rods (and their base plate, sleeves and template) set into a pour or existing concrete, drawn at real size: into (a get_project index; needs version) at its top, centred on it unless east and north are given, turned with it unless heading is; or at east, north and a top level. A bolt circle (diameter, count; the first rod on its front, clockwise) or a grid (rows × cols at spacing). Into new concrete they are cast in (a heavy hex nut and plate washer on each embedded end, a template); into existing work drilled and epoxied (holes, adhesive, a GPR scan). The reply: the rod list (mark, size, length = embed + projection + a nut allowance, count), nuts and washers, sleeves, template, plate grout (bags), and the checks (embedment, edge distance, spacing: typical values to verify, ACI 318 Ch. 17 / CSA A23.3 Annex D; the anchors\' design is the engineer\'s). Labelled AR1, AR2... unless label is given.',
+		name: 'add_embed', title: 'Set anchor rods', description: 'Anchor rods (and their base plate, sleeves and template) set into a pour or existing concrete, drawn at real size: into (a get_project index; needs version) at its top, centred on it unless east and north are given, turned with it unless heading is; or at east, north and a top level. A bolt circle (diameter, count; the first rod on its front, clockwise) or a grid (rows × cols at spacing). install: cast-in (into new concrete, the default there: a heavy hex nut and plate washer on each embedded end, a template) or post-installed (drilled and bonded once it has hardened, the default into existing work, which also gets a GPR scan: rods threaded full length, holes (diameter, depth), adhesive a hole and in all in the adhesive\'s cartridges (HIT-RE500 V3 500 mL, HIT-HY200 330 mL, epoxy: generic 600 mL), its cure time, and into new concrete its least age, 21 days unless the maker approves earlier). The reply: the rod list (mark, size, length = embed + projection + a nut allowance, count), nuts and washers, sleeves, template, plate grout (bags), holes and adhesive, and the checks (embedment, edge distance, spacing: typical values to verify, ACI 318 Ch. 17 / CSA A23.3 Annex D; the anchors\' design is the engineer\'s). Labelled AR1, AR2... unless label is given.',
 		inputSchema: { type: 'object', properties: {
 			...project, ...version,
 			into: { type: 'number', description: 'get_project index of the pour or existing structure they go into (needs version)' },
@@ -391,12 +391,14 @@ const TOOLS = [
 			plate: { type: 'object', description: '{ width, length, thickness } (m): the base plate' },
 			grout: { anyOf: [ { type: 'object' }, { type: 'number' } ], description: '{ thickness (m), type: non-shrink } under the plate' },
 			label: { type: 'string', maxLength: 12 },
+			install: { type: 'string', enum: [ 'cast-in', 'post-installed' ], description: 'left out: cast into new concrete, post-installed into existing' },
+			adhesive: { type: 'string', description: `post-installed rods' adhesive: ${ Object.keys( ADHESIVES ).join( ', ' ) } (epoxy, a generic one, unless given; named alone into new concrete, they're post-installed)` },
 		}, required: [ 'project_id' ] },
 		run: addEmbed,
 	},
 	{
-		name: 'add_concrete_batch', title: 'Place several pours', description: 'Several add_concrete elements in one change: each as add_concrete takes it (without project_id), checked in turn, all placed or none, saved once. An element can name one placed before it in the batch as "$0", "$1"... (its place in elements) in on, against_item and dowels.into. The reply: each one\'s index and add_concrete\'s reply, then their takeoff together. version: needed where an element names an index from get_project.',
-		inputSchema: { type: 'object', properties: { ...project, ...version, elements: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object' }, description: 'add_concrete arguments, each with its element' } }, required: [ 'project_id', 'elements' ] },
+		name: 'add_concrete_batch', title: 'Place several pours', description: 'Several add_concrete elements in one change: each as add_concrete takes it (without project_id), checked in turn, all placed or none, saved once. An element can name one placed before it in the batch as "$0", "$1"... (its place in elements) in on, against_item and dowels.into. element: embed is add_embed\'s anchor rods (its arguments; into: "$n" or an index), placed in the same change. The reply: each one\'s index and add_concrete\'s reply, then their takeoff together. version: needed where an element names an index from get_project.',
+		inputSchema: { type: 'object', properties: { ...project, ...version, elements: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object' }, description: 'add_concrete arguments, each with its element; or element: embed with add_embed\'s' } }, required: [ 'project_id', 'elements' ] },
 		run: addConcreteBatch,
 	},
 	{
@@ -606,7 +608,8 @@ async function ownProject( env, account, id ) {
 
 // Saves a project's layout after a change (the editor, if open on it, says it changed and offers
 // it), within what the account may store in all as the editor's saves are (build.js's
-// updateLayout), so they don't then fail for the account being full. Returns its new version.
+// updateLayout), so they don't then fail for the account being full. Saved only over the version it
+// was read at (compare and swap): its new version, or null when another save got in first.
 async function save( env, account, row, layout, now ) {
 
 	if ( layout.items.length > PROJECT_ITEMS ) throw new ToolError( `A project holds at most ${ PROJECT_ITEMS } things` );
@@ -617,32 +620,90 @@ async function save( env, account, row, layout, now ) {
 	const updatedAt = Math.max( now, row.updated_at + 1 );
 	const updated = await env.DB.prepare( 'UPDATE build_layouts SET data = ?, updated_at = ? WHERE id = ? AND updated_at = ?' )
 		.bind( data, updatedAt, row.id, row.updated_at ).run();
-	if ( ! updated.meta.changes ) throw new ToolError( 'The project was changed somewhere else just then. Try again.' );
-	return updatedAt;
+	return updated.meta.changes ? updatedAt : null;
+
+}
+
+// The project's recent append-only changes, in its extras (which the editor's saves keep, as any
+// extras it doesn't know): [ { v: the version it made, from: the version it was made over, n: the
+// items before it } ], the newest last. A change that only appends adds one; any other change (or an
+// editor save, which adds none) breaks the chain, so a version from before it no longer passes.
+const APPENDS = 'mcpAppends';
+const APPENDS_KEPT = 32;
+// How many times a change is read and made again when another save lands first.
+const SAVE_TRIES = 12;
+
+// An item as compared for "unchanged": all but its id (given to one when something's set in it).
+function itemKey( item ) {
+
+	if ( ! item || typeof item !== 'object' ) return JSON.stringify( item );
+	const { id, ...rest } = item;
+	return JSON.stringify( rest );
 
 }
 
 // A change to a project: fn( layout ) changes it and says what it did. Given `version` (what
-// indexes were read from), it's refused if the project has been saved since: the editor saves its
-// items in the order they finished loading, and anyone's add or remove shifts the rest, so an old
-// index may well be something else now. The new version comes back, unless the change renumbers
-// what's left (removing), when the old indexes are no good anyway.
+// indexes were read from), it's refused if the project has been saved since, unless every save since
+// only appended (nothing removed, moved, edited or reordered, so the indexes still hold): the editor
+// saves its items in the order they finished loading, and anyone's add or remove shifts the rest, so
+// an old index may well be something else now. Saved over the version it read; if another save got
+// in first (two appends at once), it's read and made again over that one, so neither is lost. The
+// new version comes back, unless the change renumbers what's left (removing), when the old indexes
+// are no good anyway.
 async function change( context, id, fn, { version, renumbers = false } = {} ) {
 
 	const { env, account, now, url } = context;
-	const row = await ownProject( env, account, id );
-	if ( version !== undefined ) sameVersion( row, version );
-	const said = fn( row.layout );
-	const updatedAt = await save( env, account, row, row.layout, now );
-	const versionText = renumbers ? '' : ` (version ${ updatedAt }: indexes from before still hold)`;
-	return text( `${ said }\nThe project has ${ row.layout.items.length } things now${ versionText }. Open it: ${ editorLink( url.origin, row ) }` );
+	for ( let tries = 1; ; tries ++ ) {
+
+		const row = await ownProject( env, account, id );
+		if ( version !== undefined ) sameVersion( row, version );
+		const before = row.layout.items.map( itemKey );
+		const said = fn( row.layout );
+		const { items } = row.layout;
+		const appended = items.length >= before.length && before.every( ( key, i ) => itemKey( items[ i ] ) === key );
+		const next = Math.max( now, row.updated_at + 1 );
+		logAppend( row.layout, appended ? { v: next, from: row.updated_at, n: before.length } : null );
+		const updatedAt = await save( env, account, row, row.layout, next );
+		if ( updatedAt === null ) {
+
+			if ( tries < SAVE_TRIES ) continue;
+			throw new ToolError( 'The project was changed somewhere else just then. Try again.' );
+
+		}
+
+		const versionText = renumbers ? '' : ` (version ${ updatedAt }: indexes from before still hold)`;
+		return text( `${ said }\nThe project has ${ items.length } things now${ versionText }. Open it: ${ editorLink( url.origin, row ) }` );
+
+	}
 
 }
 
+// The append-only log (APPENDS) as saved, or [] where there's none.
+function appendsOf( layout ) {
+
+	const log = layout.extras?.[ APPENDS ];
+	return Array.isArray( log ) ? log.filter( e => e && Number.isFinite( e.v ) && Number.isFinite( e.from ) ) : [];
+
+}
+
+function logAppend( layout, entry ) {
+
+	if ( entry ) ( layout.extras ??= {} )[ APPENDS ] = [ ...appendsOf( layout ), entry ].slice( - APPENDS_KEPT );
+	else if ( layout.extras ) delete layout.extras[ APPENDS ];
+
+}
+
+// Indexes read at version `value` still hold: it's the project's version, or every save since it only
+// appended.
 function sameVersion( row, value ) {
 
 	if ( value === undefined || value === null ) throw new ToolError( 'version: the one get_project gave with the indexes' );
-	if ( Number( value ) !== row.updated_at ) throw new ToolError( 'The project has changed since those indexes were read (in the editor, or by another change), so they may be other things now. get_project again for its indexes and version.' );
+	const wanted = Number( value );
+	if ( wanted === row.updated_at ) return;
+	const from = new Map( appendsOf( row.layout ).map( e => [ e.v, e.from ] ) );
+	let at = row.updated_at;
+	while ( at > wanted && from.has( at ) ) at = from.get( at );
+	if ( at !== wanted ) throw new ToolError( 'The project has changed since those indexes were read (something removed, moved or edited since, in the editor or by another change), so they may be other things now. get_project again for its indexes and version.' );
 
 }
 
@@ -2453,11 +2514,35 @@ async function addConcreteBatch( context, args ) {
 	const elements = Array.isArray( args.elements ) ? args.elements : null;
 	if ( ! elements?.length || elements.length > 50 ) throw new ToolError( 'elements: 1 to 50 add_concrete arguments, each with its element' );
 	const schema = TOOLS.find( t => t.name === 'add_concrete' ).inputSchema;
+	const embedSchema = TOOLS.find( t => t.name === 'add_embed' ).inputSchema;
 	const prepared = [];
 	let indexed = false;
 	for ( const [ i, raw ] of elements.entries() ) {
 
 		if ( ! raw || typeof raw !== 'object' || Array.isArray( raw ) ) throw new ToolError( `elements[${ i }]: add_concrete's arguments, { element, ... }` );
+		if ( raw.element === 'embed' ) {
+
+			// Anchor rods, as add_embed takes them; into "$n" (one placed before it) or an index.
+			const el = await elevationsOf( context, 'add_embed', coerced( embedSchema, { ...raw, project_id: args.project_id } ) );
+			const into = typeof el.into === 'string' && /^\s*\$\d+\s*$/.test( el.into ) ? el.into.trim() : null;
+			try {
+
+				if ( into !== null && Number( into.slice( 1 ) ) >= i ) throw new ToolError( `${ into } is element ${ into.slice( 1 ) }, not one placed before it` );
+				const index = into === null ? embedInto( el.into ) : null;
+				if ( index !== null ) indexed = true;
+				prepared.push( { ...el, embed: { raw: embedRaw( el, into !== null || index !== null ), into: into ?? index } } );
+
+			} catch ( err ) {
+
+				if ( err instanceof ToolError ) throw new ToolError( `elements[${ i }] (embed): ${ err.message }` );
+				throw err;
+
+			}
+
+			continue;
+
+		}
+
 		// As add_concrete takes it: levels as EL, outlines and paths off an underlay's layers.
 		const el = await fromLayers( kit(), context, await elevationsOf( context, 'add_concrete', coerced( schema, { ...raw, project_id: args.project_id } ) ) );
 		// A reference to one before it ("$0") is to what this batch placed; anything else, get_project's.
@@ -2495,6 +2580,25 @@ async function addConcreteBatch( context, args ) {
 		};
 		const made = [];
 		for ( const [ i, el ] of prepared.entries() ) {
+
+			if ( el.embed ) {
+
+				try {
+
+					const { raw, into } = el.embed;
+					const config = placeEmbed( layout, el, { ...raw }, typeof into === 'string' ? base + Number( into.slice( 1 ) ) : into );
+					made.push( { config, index: layout.items.length - 1, said: ( items, at ) => embedSaid( config, items, at, normaliseDatum( layout.extras?.datum ).el ) } );
+
+				} catch ( err ) {
+
+					if ( err instanceof ToolError ) throw new ToolError( `elements[${ i }] (embed): ${ err.message } Nothing was placed.` );
+					throw err;
+
+				}
+
+				continue;
+
+			}
 
 			const args1 = { ...el, version: args.version ?? 0, on: ref( el.on ), against_item: ref( el.against_item ), ...el.dowels ? { dowels: Array.isArray( el.dowels ) ? el.dowels.map( d => d && typeof d === 'object' ? { ...d, into: ref( d.into ) } : d ) : { ...el.dowels, into: ref( el.dowels.into ) } } : {} };
 			for ( const key of [ 'on', 'against_item', 'dowels', 'version' ] ) if ( args1[ key ] === undefined ) delete args1[ key ];
@@ -2542,6 +2646,31 @@ async function takeoffOf( { env, account }, args ) {
 // Anchor rods (src/embed-design.js) into a pour or existing work (its id, at its top), or at a
 // point and level.
 async function addEmbed( context, args ) {
+
+	const into = embedInto( args.into );
+	const raw = embedRaw( args, into !== null );
+	return await change( context, args.project_id, layout => {
+
+		const config = placeEmbed( layout, args, { ...raw }, into );
+		return embedSaid( config, layout.items, layout.items.length - 1, normaliseDatum( layout.extras?.datum ).el );
+
+	}, into !== null ? { version: args.version ?? null } : {} );
+
+}
+
+// add_embed's into: a get_project index, or null.
+function embedInto( value ) {
+
+	if ( value === undefined || value === null || value === '' ) return null;
+	const into = Number( value );
+	if ( ! Number.isInteger( into ) || into < 0 ) throw new ToolError( 'into: the get_project index of the pour or existing structure they go into' );
+	return into;
+
+}
+
+// add_embed's arguments as an embed's params (but where it's set in, and its label): checked before
+// anything's read. hasInto: they go into something (not at a level).
+function embedRaw( args, hasInto ) {
 
 	const given = value => value !== undefined && value !== null && value !== '';
 	const raw = {};
@@ -2607,33 +2736,61 @@ async function addEmbed( context, args ) {
 
 	}
 
-	const into = given( args.into ) ? Number( args.into ) : null;
-	if ( into !== null && ( ! Number.isInteger( into ) || into < 0 ) ) throw new ToolError( 'into: the get_project index of the pour or existing structure they go into' );
-	if ( into === null && ( ! given( args.east ) || ! given( args.north ) || ! given( args.top ) ) ) throw new ToolError( 'into (the index of the pour or existing structure), or east, north and top' );
-	if ( into !== null && given( args.top ) ) throw new ToolError( 'top: they stand out of the top of what they go into; leave top out with into' );
+	// Post-installed (drilled and bonded) or cast in; an adhesive named alone means post-installed.
+	if ( given( args.install ) ) {
+
+		const install = String( args.install ).trim().toLowerCase().replace( /[\s_]+/g, '-' ).replace( /^castin$/, 'cast-in' ).replace( /^post-?installed$/, 'post-installed' );
+		if ( ! EMBED_INSTALLS.includes( install ) ) throw new ToolError( `install: ${ EMBED_INSTALLS.join( ' or ' ) } (left out: cast into new concrete, post-installed into existing)` );
+		raw.install = install;
+
+	}
+
+	if ( given( args.adhesive ) ) {
+
+		const key = ADHESIVE_NAMES[ String( args.adhesive ).toUpperCase().replace( /[\s-]/g, '' ) ];
+		if ( ! key ) throw new ToolError( `adhesive: ${ Object.keys( ADHESIVES ).join( ', ' ) } (epoxy: a generic epoxy anchoring adhesive)` );
+		if ( raw.install === 'cast-in' ) throw new ToolError( 'adhesive: cast-in rods take none; it\'s for post-installed ones (install: post-installed)' );
+		raw.adhesive = key;
+
+	}
+
+	if ( ! hasInto && ( ! given( args.east ) || ! given( args.north ) || ! given( args.top ) ) ) throw new ToolError( 'into (the index of the pour or existing structure), or east, north and top' );
+	if ( hasInto && given( args.top ) ) throw new ToolError( 'top: they stand out of the top of what they go into; leave top out with into' );
 	if ( given( args.top ) ) raw.top = round3( number( args.top, 'top (m above the site point)', { min: - 1000, max: 9000 } ) );
-	return await change( context, args.project_id, layout => {
+	return raw;
 
-		let at = given( args.east ) || given( args.north ) ? where( args ) : null;
-		let facing = given( args.heading ) ? turned( args.heading ) : 0;
-		if ( into !== null ) {
+}
 
-			const target = layout.items[ index( layout, into ) ];
-			if ( ! ringsOnSite( target ) ) throw new ToolError( `into: item ${ into } is ${ target.name ?? 'something else' }, not a concrete pour, an extruded pour or an existing structure` );
-			target.id ??= newId();
-			raw.on = target.id;
-			at ??= { east: Number( target.east ) || 0, north: Number( target.north ) || 0 };
-			if ( ! given( args.heading ) ) facing = Number( target.heading ) || 0;
+// Anchor rods placed in a layout (pushed onto its items): raw from embedRaw, into an index or null.
+// Their config.
+function placeEmbed( layout, args, raw, into ) {
 
-		}
+	const given = value => value !== undefined && value !== null && value !== '';
+	let at = given( args.east ) || given( args.north ) ? where( args ) : null;
+	let facing = given( args.heading ) ? turned( args.heading ) : 0;
+	if ( into !== null ) {
 
-		raw.label = given( args.label ) ? String( args.label ).trim().slice( 0, 12 ) : nextEmbedLabel( layout.items.filter( item => item.kind === EMBED ).map( item => item.params?.label ) );
-		const params = normaliseEmbed( raw );
-		const config = { name: params.label, kind: EMBED, params: saveEmbed( params ), east: at.east, north: at.north, up: null, heading: facing, scale: 1 };
-		layout.items.push( config );
-		return embedSaid( config, layout.items, layout.items.length - 1, normaliseDatum( layout.extras?.datum ).el );
+		const target = layout.items[ index( layout, into ) ];
+		if ( ! ringsOnSite( target ) ) throw new ToolError( `into: item ${ into } is ${ target.name ?? 'something else' }, not a concrete pour, an extruded pour or an existing structure` );
+		target.id ??= newId();
+		raw.on = target.id;
+		at ??= { east: Number( target.east ) || 0, north: Number( target.north ) || 0 };
+		if ( ! given( args.heading ) ) facing = Number( target.heading ) || 0;
 
-	}, into !== null ? { version: args.version ?? null } : {} );
+	}
+
+	raw.label = given( args.label ) ? String( args.label ).trim().slice( 0, 12 ) : nextEmbedLabel( layout.items.filter( item => item.kind === EMBED ).map( item => item.params?.label ) );
+	const config = { name: raw.label, kind: EMBED, params: {}, east: at.east, north: at.north, up: null, heading: facing, scale: 1 };
+	// Into existing work they're post-installed anyway (install saved only when asked for); into new
+	// concrete, an adhesive alone makes them post-installed.
+	const concrete = embedConcrete( { ...config, params: saveEmbed( normaliseEmbed( raw ) ) }, layout.items );
+	if ( concrete?.existing && raw.install === 'cast-in' ) throw new ToolError( `install: ${ concrete.label } is existing concrete: rods can only be drilled and bonded into it (post-installed; leave install out)` );
+	if ( raw.adhesive && ! raw.install && ! concrete?.existing ) raw.install = 'post-installed';
+	const params = normaliseEmbed( raw );
+	config.name = params.label;
+	config.params = saveEmbed( params );
+	layout.items.push( config );
+	return config;
 
 }
 
@@ -2645,7 +2802,9 @@ function embedSaid( config, items, at, el ) {
 	const take = embedTakeoff( params, concrete );
 	const mm = m => Math.round( m * 1000 );
 	const pattern = params.pattern === 'circle' ? ( params.count === 1 ? 'a single rod' : `a ${ mm( params.diameter ) } mm bolt circle` ) : `a ${ params.rows } × ${ params.cols } grid at ${ mm( params.spacingX ) } × ${ mm( params.spacingY ) } mm`;
-	const into = concrete ? ` into ${ concrete.label } (${ concrete.existing ? 'existing: drilled and epoxied' : 'cast in' })` : '';
+	const post = take.install === 'post-installed';
+	const how = concrete?.existing ? 'existing: drilled and epoxied' : post ? 'post-installed: drilled and bonded' : 'cast in';
+	const into = concrete ? ` into ${ concrete.label } (${ how })` : post ? ' (post-installed: drilled and bonded)' : '';
 	const fixed = concrete ? fixedLevels( concrete.item, items ) : null;
 	const top = concrete ? ( fixed ? `, its top at ${ levelWords( fixed.top, el ) }` : ', at its top' ) : params.top !== null ? `, the concrete's top at ${ levelWords( params.top, el ) }` : '';
 	const rods = take.rods.map( r => `${ r.mark }: ${ r.count } × ${ r.size } × ${ mm( r.length ) } mm` ).join( '; ' );
@@ -2654,7 +2813,7 @@ function embedSaid( config, items, at, el ) {
 	if ( take.template ) parts.push( 'a setting template' );
 	if ( take.plate ) parts.push( `a ${ mm( take.plate.width ) } × ${ mm( take.plate.length ) } × ${ mm( take.plate.thickness ) } mm base plate` );
 	const notes = take.flags.filter( f => f.level === 'note' && f.id !== 'rods' ).map( f => f.text ).join( ' ' );
-	return `Placed ${ params.label } (index ${ at }), ${ take.rods[ 0 ].count } ${ params.size } anchor rod${ take.rods[ 0 ].count > 1 ? 's' : '' } in ${ pattern }${ into }${ top }. Rods: ${ rods } (${ mm( params.embed ) } embedded + ${ mm( params.projection ) } out + the nut and washer). ${ parts.join( ', ' ) }.${ checks( take.flags ) } ${ notes }`;
+	return `Placed ${ params.label } (index ${ at }), ${ take.rods[ 0 ].count } ${ params.size } anchor rod${ take.rods[ 0 ].count > 1 ? 's' : '' } in ${ pattern }${ into }${ top }. Rods: ${ rods } (${ mm( params.embed ) } embedded + ${ mm( params.projection ) } out + the nut and washer${ post ? ', threaded full length' : '' }). ${ parts.join( ', ' ) }.${ checks( take.flags ) } ${ notes }`;
 
 }
 
@@ -2667,6 +2826,8 @@ function embedOut( item, items ) {
 	if ( params.pattern === 'circle' ) out.diameter = params.diameter;
 	if ( intoIndex >= 0 ) out.into = intoIndex;
 	if ( params.top !== null ) out.top = params.top;
+	if ( params.install ) out.install = params.install;
+	if ( params.install === 'post-installed' || params.adhesive !== 'epoxy' ) out.adhesive = params.adhesive;
 	return out;
 
 }

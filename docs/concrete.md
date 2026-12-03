@@ -565,6 +565,18 @@ spacing 4 d, 75 mm under the ends; ACI 318-19 Chapter 17 / CSA A23.3-19 Annex D,
 anchors' design is the engineer's). Into existing concrete they're drilled and epoxied (holes,
 adhesive, a GPR scan).
 
+**Installed** (`install`, P panel): left as it is, cast into new concrete and post-installed into
+existing; `cast-in` (refused into existing work) or `post-installed`, for adhesive anchors drilled
+into a new pedestal once it's hard ("HIT-RE500 V3, embedded 200"). Post-installed: no embedded nut
+or template, rods threaded full length, holes (about 4 mm over the rod, as deep as the embedment),
+adhesive a hole and in all ((hole − rod) × depth, 15 % over) in whole cartridges of the `adhesive`
+(HIT-RE500 V3 500 mL, HIT-HY200 330 mL, `epoxy` generic 600 mL), its cure before loading (RE500 V3
+about 7 h at 20 °C, HY200-A about 1 h, generic epoxy about 24 h; longer in the cold: verify with
+the maker's data), and into new concrete a note that adhesive anchors want concrete 21 days old
+unless the maker approves earlier (ACI 318-19 17.2.2, verify). The GPR note is for existing work
+only. The takeoff counts their holes and cartridges. `install` and `adhesive` are saved only when
+set (older layouts are unchanged).
+
 ### Extruded pours, steps and chamfers (`src/extrude-shape.js`, `src/extrude-design.js`)
 
 An **extruded pour** (kind `extrude`, the **Extruded pour** tool, labelled X1, X2...) is any outline
@@ -658,9 +670,12 @@ against E1 and E2 (face 4 on E1; face 2 on E2); formed 1 (north) and 3 (south)")
 their adhesive cartridges, the grout, the pour, and its levels with their EL where the project has
 a datum. Across the elements: `top` with `height`/`depth`/`thickness` and no `bottom` puts its bottom
 that far under the top; `forms` takes `job-built` or `ply` for either (a footing's ply, a wall's or
-column's job-built) and `none` for `earth`; `dowels` may be a list of one. `add_embed` sets anchor rods (into an index, or at `east`, `north` and `top`);
+column's job-built) and `none` for `earth`; `dowels` may be a list of one. `add_embed` sets anchor
+rods (into an index, or at `east`, `north` and `top`; `install` `cast-in` or `post-installed`,
+`adhesive`: an adhesive named alone into new concrete makes them post-installed);
 `add_concrete_batch` places up to 50 elements in one save, all or none, "$0", "$1" naming earlier
-ones in `on`, `against_item` and `dowels.into`, with their takeoff together (extrudes too, and
+ones in `on`, `against_item` and `dowels.into`, and `element: 'embed'` with add_embed's arguments
+(`into: "$0"` or an index) for rods in the same save, with their takeoff together (extrudes too, and
 `outline_from` / `path_from` from an underlay); `takeoff` gives the
 project's table (`group_by` status, label or pour; `truck_m3`) as JSON and CSV. Every tool's
 arguments may come as strings ("3", "[2,4]", '{"thickness":0.025}'): they're read as the schema has
@@ -680,7 +695,8 @@ them.
   - column `{ size, count, ties: { size, spacing, type }, lap_above }`.
 - Anything that doesn't go with the element is refused, naming what does; a size in the other
   code's system is refused (`15M` with `code: 'aci'`), as are forms that don't suit (a tube on a
-  square column), a wall whose path isn't within the footing it's `on`, and a stale `version`.
+  square column), a wall whose path isn't within the footing it's `on`, and a stale `version` (one from
+  before a change that did more than append).
 - Stored as the editor saves it, labelled in turn by kind. The reply says what was placed and its
   level, the concrete to order (m³ and yd³), the form contact, the forms or shoring on level ground
   (a slab's shores from flat ground at its level), the rebar by size, any stops and warnings with

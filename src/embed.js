@@ -4,6 +4,7 @@ import { useFastRaycast } from './raycast.js';
 import { drawnAfterGround } from './models.js';
 import { Parts } from './shoring-models.js';
 import { FORM_PAINT } from './concrete-models.js';
+import { ADHESIVES } from './concrete-design.js';
 import { EMBED, PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbed, nutAllowance, rodDiameter, rodSpots, saveEmbed } from './embed-design.js';
 import { embedConcrete } from './takeoff-design.js';
 import { ringsOnSite, standing } from './pour-works.js';
@@ -17,8 +18,9 @@ import { elevationText } from './datum.js';
 // concrete's, drilled and epoxied), with their base plate, the grout under it and sleeves round their
 // tops, drawn at real size. Placed with the Anchor rods tool (a click on a pour sets them into it),
 // or by the MCP's add_embed; saved as their own kind, following the pour they're in (on: its id) to
-// its top. Their P panel has their size, pattern, embedment and projection, the plate and grout, and
-// the rod list with the checks.
+// its top. Their P panel has their size, pattern, embedment and projection, how they're installed
+// (cast in, or post-installed with an adhesive), the plate and grout, and the rod list with the
+// checks.
 //
 // concrete, existing: concrete.js's and existing.js's (a pour's levels, an existing structure's).
 
@@ -82,7 +84,9 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 			{ key: 'projection', label: 'out of the concrete (m)', min: 0.01, max: 2, step: 0.01, section: 'Rods' },
 			{ key: 'sleeveDia', label: 'sleeves (m across, 0 = none)', min: 0, max: 0.3, step: 0.005, section: 'Rods' },
 			{ key: 'sleeveLength', label: 'sleeves long (m)', min: 0, max: 2, step: 0.01, when: p => p.sleeveDia > 0, section: 'Rods' },
-			{ key: 'template', label: 'setting template', type: 'boolean', section: 'Rods' },
+			{ key: 'install', label: 'installed', options: { 'cast in new, drilled into existing': '', 'cast in': 'cast-in', 'post-installed (drilled, adhesive)': 'post-installed' }, section: 'Rods' },
+			{ key: 'adhesive', label: 'adhesive', options: Object.fromEntries( Object.entries( ADHESIVES ).map( ( [ key, a ] ) => [ `${ a.name } (${ a.cartridge } mL)`, key ] ) ), when: p => p.install !== 'cast-in', section: 'Rods' },
+			{ key: 'template', label: 'setting template', type: 'boolean', when: p => p.install !== 'post-installed', section: 'Rods' },
 			{ key: 'plateWidth', label: 'base plate across (m, 0 = none)', min: 0, max: 3, step: 0.01, section: 'Plate' },
 			{ key: 'plateLength', label: 'base plate along (m)', min: 0, max: 3, step: 0.01, when: p => p.plateWidth > 0, section: 'Plate' },
 			{ key: 'plateThickness', label: 'base plate thick (m)', min: 0.005, max: 0.15, step: 0.001, when: p => p.plateWidth > 0, section: 'Plate' },
@@ -99,7 +103,7 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 			{ label: 'rods', get: entry => {
 
 				const t = take( entry );
-				return `${ t.rods.map( r => `${ r.mark }: ${ r.count } × ${ r.size } × ${ mm( r.length ) } mm` ).join( '; ' ) }; ${ t.nuts } nuts, ${ t.washers } washers${ t.template ? ', a template' : '' }${ t.grout ? `; grout ${ t.grout.volume.toFixed( 3 ) } m³ (${ t.grout.bags } bags)` : '' }`;
+				return `${ t.rods.map( r => `${ r.mark }: ${ r.count } × ${ r.size } × ${ mm( r.length ) } mm` ).join( '; ' ) }; ${ t.nuts } nuts, ${ t.washers } washers${ t.template ? ', a template' : '' }${ t.adhesive ? `; ${ t.hole.count } holes ${ t.hole.words } × ${ mm( t.hole.depth ) } mm, ${ t.adhesive.cartridges } × ${ t.adhesive.cartridge } mL ${ t.adhesive.key }` : '' }${ t.grout ? `; grout ${ t.grout.volume.toFixed( 3 ) } m³ (${ t.grout.bags } bags)` : '' }`;
 
 			} },
 			{ label: 'checks', note: true, section: 'Notes', get: entry => take( entry ).flags.map( f => `${ f.text } (${ f.source })` ).join( ' ' ) },
@@ -158,7 +162,7 @@ export function buildEmbed( params ) {
 		parts.rod( FORM_PAINT.galv, d / 2, new Vector3( u, - params.embed, - v ), new Vector3( u, top, - v ), 10 );
 		// The nut on top, and the heavy hex nut and plate washer on the embedded end.
 		parts.rod( FORM_PAINT.hardware, d * 0.85, new Vector3( u, params.projection, - v ), new Vector3( u, params.projection + d, - v ), 6 );
-		parts.box( FORM_PAINT.hardware, [ d * 3, 0.006, d * 3 ], [ u, - params.embed, - v ] );
+		if ( params.install !== 'post-installed' ) parts.box( FORM_PAINT.hardware, [ d * 3, 0.006, d * 3 ], [ u, - params.embed, - v ] );
 		if ( params.sleeveDia > 0 && params.sleeveLength > 0 ) parts.rod( sleeveMaterial, params.sleeveDia / 2, new Vector3( u, - params.sleeveLength, - v ), new Vector3( u, 0.001, - v ), 12 );
 
 	}
