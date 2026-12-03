@@ -25,13 +25,13 @@ import { pourRebar } from '../../src/rebar-design.js';
 import { BAR_OPTIONS } from '../../src/rebar-sizes.js';
 import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/datum.js';
 import { againstOf, facesCompass, facesTouching, pourFaces } from '../../src/against-design.js';
-import { facesOnSite, fixedLevels, pourWorks, ringsOnSite as workRingsOnSite } from '../../src/pour-works.js';
+import { facesOnSite, fixedLevels, isWorkItem, levelsOf, pourWorks, ringsOnSite, tiersOnSite, topRings, touchingOf } from '../../src/pour-works.js';
 import { ADHESIVES } from '../../src/concrete-design.js';
 import { EMBED, PATTERNS as EMBED_PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbed, saveEmbed } from '../../src/embed-design.js';
 import { GROUP_BY, TRUCK_M3, embedConcrete, linesOf, rowOut, tabulate } from '../../src/takeoff-design.js';
 import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
 import { EXTRUDE } from '../../src/extrude-design.js';
-import { concreteSources, existingAfter, existingArgs, existingMore, existingTail, extrudeIsWork, extrudeOut, extrudeRings, extrudeShapeOn, extrudeWorkLevels, shapeTools, tags as existingTags } from './mcp-shapes.js';
+import { concreteSources, existingAfter, existingArgs, existingMore, existingTail, extrudeMaker, extrudeOut, extrudeShapeOn, fromLayers, shapeTools, tags as existingTags } from './mcp-shapes.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
 // connected to someone's World Drive account through OAuth (oauth.js) lays out their construction
@@ -1887,27 +1887,8 @@ function footingOnSite( item ) {
 
 }
 
-// Existing work: an existing structure, or a pour with status existing (not demo: it comes out).
-const isWorkItem = item => item?.kind === EXTRUDE ? extrudeIsWork( item ) : item?.kind === EXISTING ? normaliseExisting( item.params ).status === 'existing' : isPourItem( item ) && pourOf( item ).status === 'existing';
-// Its levels with the ground at the site point (0): { bottom, top }.
-function workLevels( item ) {
-
-	if ( item.kind === EXISTING ) return existingLevels( normaliseExisting( item.params ), 0 );
-	if ( item.kind === EXTRUDE ) return extrudeWorkLevels( item );
-	return pourLevels( item.kind, pourOf( item ), 0 );
-
-}
-
-// An existing structure's or a pour's outline rings on the site, or null for anything else.
-function ringsOnSite( item ) {
-
-	const onSite = ring => pointsOut( { ...item, params: { points: ring } } ).map( q => [ q.east, q.north ] );
-	if ( item.kind === EXISTING && item.params ) return [ onSite( normaliseExisting( item.params ).points ) ];
-	if ( item.kind === EXTRUDE && item.params ) return extrudeRings( item );
-	if ( isPourItem( item ) ) return pourShape( item.kind, pourOf( item ) ).outline.map( onSite );
-	return null;
-
-}
+// Existing work (isWorkItem), its levels (levelsOf) and its rings on the site (ringsOnSite):
+// src/pour-works.js's, as the editor and the takeoff have them.
 
 // A concrete pour (src/concrete-design.js): a strip or pad footing, a wall, a slab or a column, with
 // its forms (formwork-design.js, falsework-design.js) and its bars (rebar-design.js), saved as the
@@ -2116,7 +2097,7 @@ function concreteMaker( args ) {
 			if ( element === 'slab' ) throw new ToolError( 'on: a slab doesn\'t stand on anything here; give its soffit' );
 			if ( ! work && footing.kind !== FOOTING ) throw new ToolError( `on: item ${ args.on } is ${ footing.name ?? 'something else' }, not a footing (add_concrete strip-footing or pad-footing) or existing work (add_existing, or a pour with status existing)` );
 			if ( ! work && kind === FOOTING ) throw new ToolError( `on: a footing stands on existing work (add_existing), not on footing ${ args.on }` );
-			const site = work && ! ( footing.kind === FOOTING && pourOf( footing ).shape !== 'pad' ) ? { shape: 'pad', outline: ringsOnSite( footing )[ 0 ] } : footingOnSite( footing );
+			const site = work && ! ( footing.kind === FOOTING && pourOf( footing ).shape !== 'pad' ) ? { shape: 'pad', outline: topRings( tiersOnSite( footing, layout.items ) )[ 0 ] } : footingOnSite( footing );
 			const what = work ? `existing work ${ args.on }` : `footing ${ args.on }`;
 			if ( element === 'column' && ( site.shape !== 'pad' || ! padUnder( [ east, north ], [ site ] ) ) ) throw new ToolError( `on: the column at ${ east }, ${ north } isn't on ${ work ? what : `pad footing ${ args.on }` }: a column stands on a pad or existing work, its middle inside it` );
 			if ( element === 'wall' && ! standsOn( pointsOut( { east, north, heading: 0, params } ).map( q => [ q.east, q.north ] ), site ) ) throw new ToolError( `on: the wall's path isn't within ${ what } (within its width less 50 mm each side, and not past its ends)` );
@@ -2163,19 +2144,12 @@ function concreteMaker( args ) {
 		const touched = [];
 		if ( againstIndex ) {
 
-			const mine = pourLevels( kind, normalise( params ), 0, { footingTop: footing ? fixedLevels( footing, layout.items )?.top ?? ( work ? workLevels( footing ).top : normaliseFooting( footing.params ).depth ) : null } );
-			const onSite = facesOnSite( { east, north, heading: facing, kind }, normalise( params ) );
+			const mine = pourLevels( kind, normalise( params ), 0, { footingTop: footing ? levelsOf( footing, layout.items ).top : null } );
+			const self = { east, north, heading: facing, kind };
 			for ( const at of againstItems ) {
 
 				const other = layout.items[ index( layout, at ) ];
-				const rings = workRingsOnSite( other );
-				const name = `item ${ at } (${ other.params?.label || other.name || '' })`;
-				if ( ! rings ) throw new ToolError( `against_item: ${ name } is ${ other.name ?? 'something else' }, not an existing structure (add_existing) or a concrete pour` );
-				const theirs = workLevels( other );
-				const touching = facesTouching( onSite, rings );
-				if ( ! touching.length ) throw new ToolError( `against_item: none of its faces lies on ${ name } within 25 mm: give the faces by number (against_faces: ${ FACES_HELP }), or place it against it` );
-				if ( Math.min( theirs.top, mine.top ) - Math.max( theirs.bottom, mine.bottom ) < 0.01 ) throw new ToolError( `against_item: its faces lie on ${ name } on plan, but not at its height (it's ${ round( mine.bottom ) } to ${ round( mine.top ) } m, item ${ at } ${ round( theirs.bottom ) } to ${ round( theirs.top ) } m): give the faces by number, or its level` );
-				touched.push( { index: at, label: other.params?.label || other.name || `item ${ at }`, faces: touching } );
+				touched.push( againstItem( self, normalise( params ), mine, layout.items, other, at ) );
 
 			}
 
@@ -2201,16 +2175,15 @@ function concreteMaker( args ) {
 
 				const target = layout.items[ index( layout, dowels.into ) ];
 				const name = `item ${ dowels.into } (${ target.params?.label || target.name || '' })`;
-				if ( ! workRingsOnSite( target ) ) throw new ToolError( `dowels.into: ${ name } is ${ target.name ?? 'something else' }, not existing work (add_existing) or a concrete pour` );
+				if ( ! ringsOnSite( target ) ) throw new ToolError( `dowels.into: ${ name } is ${ target.name ?? 'something else' }, not existing work (add_existing) or a concrete pour` );
 				const existingWork = isWorkItem( target );
 				if ( face === null ) {
 
 					if ( footing === target ) face = 'top';
 					else if ( existingWork ) {
 
-						const mine = pourLevels( kind, normalise( params ), 0, { footingTop: footing ? fixedLevels( footing, layout.items )?.top ?? null : null } );
-						const theirs = workLevels( target );
-						const touching = Math.min( theirs.top, mine.top ) - Math.max( theirs.bottom, mine.bottom ) >= 0.01 ? facesTouching( facesOnSite( { east, north, heading: facing, kind }, normalise( params ) ), workRingsOnSite( target ) ) : [];
+						const mine = pourLevels( kind, normalise( params ), 0, { footingTop: footing ? levelsOf( footing, layout.items ).top : null } );
+						const touching = touchingOf( { east, north, heading: facing, kind }, normalise( params ), mine, layout.items, [ target ] )[ 0 ]?.faces ?? [];
 						if ( ! touching.length ) throw new ToolError( `dowels.into: it neither stands on ${ name } (on) nor has a face lying on it (within 25 mm, sharing height)` );
 						face = touching;
 
@@ -2298,6 +2271,28 @@ function againstArgs( args ) {
 	}
 
 	return { faces, items: [ ...new Set( items ) ] };
+
+}
+
+// Cast against an item by its index (against_item): the faces lying on it within 25 mm on plan and
+// sharing at least 10 mm of height with it, tier by tier (pour-works.js touchingOf), refused where
+// none does. self: { east, north, heading, kind } as placed; params normalised; mine, its levels.
+// { index, label, faces }.
+function againstItem( self, params, mine, items, other, at ) {
+
+	const name = `item ${ at } (${ other.params?.label || other.name || '' })`;
+	const rings = ringsOnSite( other );
+	if ( ! rings ) throw new ToolError( `against_item: ${ name } is ${ other.name ?? 'something else' }, not an existing structure (add_existing), an extruded pour or a concrete pour` );
+	if ( ! facesTouching( facesOnSite( self, params ), rings ).length ) throw new ToolError( `against_item: none of its faces lies on ${ name } within 25 mm: give the faces by number (against_faces: ${ FACES_HELP }), or place it against it` );
+	const hit = touchingOf( self, params, mine, items, [ other ] )[ 0 ];
+	if ( ! hit ) {
+
+		const theirs = levelsOf( other, items );
+		throw new ToolError( `against_item: its faces lie on ${ name } on plan, but not at its height (it's ${ round( mine.bottom ) } to ${ round( mine.top ) } m, item ${ at } ${ round( theirs.bottom ) } to ${ round( theirs.top ) } m): give the faces by number, or its level` );
+
+	}
+
+	return { index: at, label: other.params?.label || other.name || `item ${ at }`, faces: hit.faces };
 
 }
 
@@ -2442,7 +2437,8 @@ async function addConcreteBatch( context, args ) {
 	for ( const [ i, raw ] of elements.entries() ) {
 
 		if ( ! raw || typeof raw !== 'object' || Array.isArray( raw ) ) throw new ToolError( `elements[${ i }]: add_concrete's arguments, { element, ... }` );
-		const el = await elevationsOf( context, 'add_concrete', coerced( schema, { ...raw, project_id: args.project_id } ) );
+		// As add_concrete takes it: levels as EL, outlines and paths off an underlay's layers.
+		const el = await fromLayers( kit(), context, await elevationsOf( context, 'add_concrete', coerced( schema, { ...raw, project_id: args.project_id } ) ) );
 		// A reference to one before it ("$0") is to what this batch placed; anything else, get_project's.
 		const refs = [ el.on, el.against_item, el.dowels?.into ];
 		if ( el.against !== undefined && el.against !== null && /\$/.test( JSON.stringify( el.against ) ) ) {
@@ -2485,9 +2481,10 @@ async function addConcreteBatch( context, args ) {
 			if ( el.version === undefined && args1.against !== undefined ) delete args1.version;
 			try {
 
-				const { touched, config } = concreteMaker( args1 ).make( layout );
-				layout.items.push( config );
-				made.push( { config, touched } );
+				// An extruded pour as add_concrete makes one (mcp-shapes.js), any other pour here.
+				const one = el.element === 'extrude' ? extrudeMaker( kit(), args1 ).make( layout ) : concreteMaker( args1 ).make( layout );
+				layout.items.push( one.config );
+				made.push( { ...one, index: layout.items.length - 1 } );
 
 			} catch ( err ) {
 
@@ -2499,9 +2496,9 @@ async function addConcreteBatch( context, args ) {
 		}
 
 		const el = normaliseDatum( layout.extras?.datum ).el;
-		const said = made.map( ( { config, touched }, i ) => `[$${ i } = index ${ base + i }] ${ pourSaid( config, layout.items, { touched, el } ).replace( ` ${ CONCRETE_AID }`, '' ) }` );
-		const ours = new Set( made.map( m => m.config ) );
-		const table = tabulate( linesOf( layout.items ).filter( line => ours.has( line.item ) ), { groupBy: made.some( m => m.config.params.pour ) ? 'pour' : 'status' } );
+		const said = made.map( ( { config, touched, said: words, index: at }, i ) => `[$${ i } = index ${ base + i }] ${ ( words ? words( layout.items, at ) : pourSaid( config, layout.items, { touched, el } ) ).replace( ` ${ CONCRETE_AID }`, '' ) }` );
+		// Their lines alone, worked out among everything in the project.
+		const table = tabulate( linesOf( made.map( m => m.config ), null, layout.items ), { groupBy: made.some( m => m.config.params.pour ) ? 'pour' : 'status' } );
 		return `${ said.join( '\n' ) }\nTogether: ${ JSON.stringify( { rows: table.rows.map( rowOut ), total: rowOut( table.total ) } ) }\n${ CONCRETE_AID }`;
 
 	}, indexed ? { version: args.version } : {} );
@@ -2601,7 +2598,7 @@ async function addEmbed( context, args ) {
 		if ( into !== null ) {
 
 			const target = layout.items[ index( layout, into ) ];
-			if ( ! workRingsOnSite( target ) ) throw new ToolError( `into: item ${ into } is ${ target.name ?? 'something else' }, not a concrete pour or an existing structure` );
+			if ( ! ringsOnSite( target ) ) throw new ToolError( `into: item ${ into } is ${ target.name ?? 'something else' }, not a concrete pour, an extruded pour or an existing structure` );
 			target.id ??= newId();
 			raw.on = target.id;
 			at ??= { east: Number( target.east ) || 0, north: Number( target.north ) || 0 };
@@ -2969,7 +2966,7 @@ async function shareProject( { env, account, url }, args ) {
 // additions to add_concrete, add_existing, add_trench and add_section, with the helpers it shares.
 function kit() {
 
-	return { ToolError, number, change, ownProject, index, newId, checks, barSize, text, CONCRETE_AID, isPourItem, pourOf, ringsOnSite, workLevels };
+	return { ToolError, number, change, ownProject, index, newId, checks, barSize, text, CONCRETE_AID, isPourItem, pourOf, againstArgs, groutArg, againstItem, FACES_HELP };
 
 }
 

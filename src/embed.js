@@ -6,8 +6,9 @@ import { Parts } from './shoring-models.js';
 import { FORM_PAINT } from './concrete-models.js';
 import { EMBED, PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbed, nutAllowance, rodDiameter, rodSpots, saveEmbed } from './embed-design.js';
 import { embedConcrete } from './takeoff-design.js';
-import { ringsOnSite } from './pour-works.js';
+import { ringsOnSite, standing } from './pour-works.js';
 import { EXISTING } from './existing-design.js';
+import { EXTRUDE, extrudeLevels } from './extrude-design.js';
 import { insidePolygon } from './polygon.js';
 import { elevationText } from './datum.js';
 
@@ -34,7 +35,9 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 
 		const into = intoOf( entry );
 		if ( into && concrete?.isPour( into ) ) return concrete.designOf( into ).levels.top;
-		if ( into && existing && into.kind === EXISTING ) return existing.levelsOf( into ).top;
+		// Existing work cut for partial demo: its cut.
+		if ( into && existing && into.kind === EXISTING ) return standing( existing.levelsOf( into ), into.params.status ).top;
+		if ( into && into.kind === EXTRUDE ) return standing( extrudeLevels( into.params, into.state.up ), into.params.status ).top;
 		return entry.params.top ?? entry.state.up;
 
 	}
@@ -123,7 +126,7 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 		mode: 'point',
 		onDone: async ( { east, north } ) => {
 
-			const into = models.entries.filter( e => ! e.placing && ( concrete?.isPour( e ) || e.kind === EXISTING ) ).find( e => ( ringsOnSite( models.toConfig( e ) ) ?? [] ).some( ring => insidePolygon( ring, east, north ) ) );
+			const into = models.entries.filter( e => ! e.placing && ( concrete?.isPour( e ) || e.kind === EXISTING || e.kind === EXTRUDE ) ).find( e => ( ringsOnSite( models.toConfig( e ) ) ?? [] ).some( ring => insidePolygon( ring, east, north ) ) );
 			const label = nextEmbedLabel( embeds().map( e => e.params.label ) );
 			const params = { label, ...into ? { on: models.idOf( into ) } : {} };
 			const entry = await models.load( { kind: EMBED, name: label, params, east, north, heading: into?.state.heading ?? 0, up: null } );

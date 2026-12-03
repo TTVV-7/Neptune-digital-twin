@@ -280,6 +280,11 @@ test( 'import_underlay, list_layers, and outlines and paths off its layers', asy
 	const path = await tool( 'add_trench', { project_id: project, path_from: { layer: 'C-TRENCH', near: [ trench.extents.east[ 0 ], trench.extents.north[ 1 ] ] } } );
 	assert.equal( path.error, false, path.text );
 	assert.match( ( await tool( 'add_concrete', { project_id: project, element: 'extrude', outline_from: { layer: 'NOPE', near: [ 0, 0 ] } } ) ).text, /no layer NOPE/ );
+	// In a batch too: an extrude off the other column's outline.
+	const batch = await tool( 'add_concrete_batch', { project_id: project, elements: [ { element: 'extrude', outline_from: { layer: 'S-COLS', near: [ cols.extents.east[ 1 ], cols.extents.north[ 1 ] ] }, height: 0.6, label: 'COL2', pour: 'Pour C' } ] } );
+	assert.equal( batch.error, false, batch.text );
+	assert.match( batch.text, /^\[\$0 = index \d+\] Placed COL2 \(index \d+\), an extruded pour: 4 corners/ );
+	assert.match( batch.text, /Together: \{"rows":\[\{"group":"Pour C","items":\["COL2"\]/ );
 
 } );
 
@@ -296,7 +301,7 @@ test( 'the project opens in the editor: the extrudes and the cut pedestal loaded
 	const stored = ( await tool( 'get_project', { project_id: project } ) ).value;
 	const link = new URL( stored.editor );
 	await page.goto( server.base + link.pathname + link.search );
-	await page.waitForFunction( () => window.twin?.models?.entries.filter( e => e.kind === 'extrude' && ! e.placing ).length === 2, null, { timeout: 60000 } );
+	await page.waitForFunction( () => window.twin?.models?.entries.filter( e => e.kind === 'extrude' && ! e.placing ).length === 3, null, { timeout: 60000 } );
 	const loaded = await page.evaluate( () => window.twin.models.entries.filter( e => e.kind === 'extrude' || e.kind === 'existing-structure' ).map( e => ( { kind: e.kind, params: window.twin.models.toConfig( e ).params, verify: !! e.pivot.getObjectByName( 'VERIFY ON SITE' ) } ) ) );
 	const byLabel = Object.fromEntries( loaded.map( l => [ l.params.label, l ] ) );
 	for ( const item of stored.items.filter( i => i.params && ( i.item === 'extrude' || i.item === 'existing-structure' ) ) ) assert.deepEqual( byLabel[ item.params.label ].params, item.params, item.params.label );

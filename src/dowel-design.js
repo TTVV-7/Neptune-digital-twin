@@ -186,17 +186,24 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 	}
 
 	// Into the faces it's cast against: along each at dowelAt, in rows up the height they share.
-	const asked = given ? faces.filter( f => Array.isArray( params.dowelFace ) && params.dowelFace.includes( f.face.n ) ) : faces;
-	for ( const { face, label, rings, y0, y1 } of asked ) {
+	const span = f => [ Math.max( 0, f.y0 ), Math.min( shape.height, f.y1 ) ];
+	const asked = ( given ? faces.filter( f => Array.isArray( params.dowelFace ) && params.dowelFace.includes( f.face.n ) ) : faces ).filter( f => {
+
+		const [ lo, hi ] = span( f );
+		return hi - lo >= 0.1 && f.face.length >= 0.1;
+
+	} );
+	for ( const [ k, { face, label, rings, y0, y1 } ] of asked.entries() ) {
 
 		const size = params.dowelSize;
 		const at = params.dowelAt;
 		if ( ! ( at > 0 ) && ! ( count > 0 ) ) continue;
-		const [ lo, hi ] = [ Math.max( 0, y0 ), Math.min( shape.height, y1 ) ];
-		if ( hi - lo < 0.1 || face.length < 0.1 ) continue;
+		const [ lo, hi ] = span( { y0, y1 } );
 		const inset = Math.min( DOWEL.inset, face.length / 2, ( hi - lo ) / 2 );
-		// So many shared between the faces, in a row half way up what they share; else at dowelAt.
-		const each = count > 0 ? Math.max( 1, Math.round( count / asked.length ) ) : 0;
+		// So many shared between the faces (the first faces one more each till they're all placed), in
+		// a row half way up what they share; else at dowelAt.
+		const each = count > 0 ? Math.floor( count / asked.length ) + ( k < count % asked.length ? 1 : 0 ) : 0;
+		if ( count > 0 && ! each ) continue;
 		const alongs = each ? ( each === 1 ? [ face.length / 2 ] : spread( inset, face.length - inset, ( face.length - 2 * inset ) / ( each - 1 ) ) ) : spread( inset, face.length - inset, at );
 		const ys = each || hi - lo <= 2 * at ? [ ( lo + hi ) / 2 ] : spread( lo + inset, hi - inset, at );
 		const holes = alongs.flatMap( t => ys.map( y => [ t, y ] ) );

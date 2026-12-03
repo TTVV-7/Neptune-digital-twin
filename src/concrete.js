@@ -22,12 +22,13 @@ import { buildForms } from './formwork-runs.js';
 import { buildRebar } from './rebar-runs.js';
 import { setUpBarListCard } from './bar-list-card.js';
 import { elevationText } from './datum.js';
-import { againstFaces, againstOf, applyAgainst, facesText, facesTouching, facesWords, inFrontOrder, pourFaces } from './against-design.js';
+import { againstFaces, againstOf, applyAgainst, facesText, facesWords, inFrontOrder, pourFaces } from './against-design.js';
 import { epoxyDowels, withDowels } from './dowel-design.js';
-import { EXISTING, existingShape } from './existing-design.js';
-import { groutOf } from './pour-works.js';
+import { EXISTING } from './existing-design.js';
+import { coveredOf, groutOf, standing, topRings, touchingTiers, workTiers } from './pour-works.js';
 import { takeoff } from './takeoff-design.js';
 import { EXTRUDE, extrudeLevels } from './extrude-design.js';
+import { tiersOf } from './extrude-shape.js';
 import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
 import { BAR_OPTIONS } from './rebar-sizes.js';
 import { pitFrame, pitToEnu, toPit } from './excavation-design.js';
@@ -138,7 +139,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	const footings = () => pours().filter( e => e.kind === FOOTING );
 	// What a pour stands on, by its id: a new footing (a wall's or column's), or existing work.
 	const byId = id => id ? [ ...footings().filter( e => ! isExisting( e.params ) ), ...existingWork() ].find( e => e.id === id ) ?? null : null;
-	const isWork = entry => entry.kind === EXISTING || isExisting( entry.params );
+	const isWork = entry => entry.kind === EXISTING || entry.kind === EXTRUDE || isExisting( entry.params );
 	const labelOf = entry => entry.params.label || PREFIX[ entry.kind ];
 	// An existing or demo pour's P panel has its size, level and status only (its readouts its size,
 	// levels and notes): every other field is hidden while it's one.
@@ -215,7 +216,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	const footingLevels = entry => pourLevels( FOOTING, entry.params, entry.state.up );
 	// What a pour stands on as standsOn takes it: a footing's strip or pad, or existing work's
 	// outline (as a pad's).
-	const supportOnSite = support => ! isWork( support ) || ( support.kind === FOOTING && support.params.shape !== 'pad' ) ? footingOnSite( support ) : { id: support.id, shape: 'pad', outline: ringsOf( support )[ 0 ] };
+	const supportOnSite = support => ! isWork( support ) || ( support.kind === FOOTING && support.params.shape !== 'pad' ) ? footingOnSite( support ) : { id: support.id, shape: 'pad', outline: topRings( tiersOn( support ) )[ 0 ] };
 	const supportTop = support => isWork( support ) ? workLevels( support ).top : footingLevels( support ).top;
 	// Whether a wall's path is within a footing or existing work, a column's middle over a pad or
 	// existing work, or a footing's outline (a strip's path) on existing work.
@@ -241,24 +242,26 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	// --- existing work: what new pours stand on, are cast against and are dowelled into ----------
 
-	// Existing structures and existing pours (not hidden; nor demo, which comes out).
-	const existingWork = () => [ ...existing?.structures() ?? [], ...pours().filter( e => isExisting( e.params ) ) ].filter( e => ! models.isHidden( e ) && e.params.status !== 'demo' );
-	// Its outline rings on the site, and its levels.
-	const ringsOf = other => other.kind === EXISTING ? [ onSite( other, existingShape( other.params ).outline[ 0 ] ) ] : pourShape( other.kind, other.params ).outline.map( ring => onSite( other, ring ) );
-	const workLevels = other => other.kind === EXISTING ? existing.levelsOf( other ) : other.kind === EXTRUDE ? extrudeLevels( other.params, other.state.up ) : designOf( other ).levels;
-	// The existing work a pour's faces lie on (within 25 mm on plan, and overlapping it in height):
-	// [ { entry, label, faces: [ n ] } ].
+	// Existing structures, existing extruded pours and existing pours (not hidden; nor demo, which
+	// comes out).
+	const extrudes = () => models.entries.filter( e => e.kind === EXTRUDE && ! e.placing );
+	const existingWork = () => [ ...existing?.structures() ?? [], ...extrudes(), ...pours().filter( e => isExisting( e.params ) ) ].filter( e => ! models.isHidden( e ) && e.params.status === 'existing' );
+	// Its outline rings on the site, and its levels (existing work cut for partial demo, to its cut).
+	const ringsOf = other => other.kind === EXISTING || other.kind === EXTRUDE ? tiersOf( other.params ).map( t => onSite( other, t.points ) ) : pourShape( other.kind, other.params ).outline.map( ring => onSite( other, ring ) );
+	const workLevels = other => other.kind === EXISTING ? standing( existing.levelsOf( other ), other.params.status ) : other.kind === EXTRUDE ? standing( extrudeLevels( other.params, other.state.up ), other.params.status ) : designOf( other ).levels;
+	// What's there of it tier by tier (pour-works.js tiersOnSite's): [ { rings, bottom, top } ].
+	const tiersOn = other => other.kind === EXISTING || other.kind === EXTRUDE ? workTiers( tiersOf( other.params ), workLevels( other ), ring => onSite( other, ring ) ) : [ { rings: ringsOf( other ), bottom: workLevels( other ).bottom, top: workLevels( other ).top } ];
+	// The existing work a pour's faces lie on (within 25 mm on plan, and sharing height with it, tier
+	// by tier): [ { entry, label, faces: [ n ], spans } ].
 	function touchingOf( entry, levels = designOf( entry ).levels ) {
 
-		const faces = pourFaces( entry.kind, entry.params ).map( face => ( { ...face, a: onSite( entry, [ face.a ] )[ 0 ], b: onSite( entry, [ face.b ] )[ 0 ] } ) );
+		const faces = pourFaces( entry.kind, entry.params ).map( face => ( { ...face, a: onSite( entry, [ face.a ] )[ 0 ], b: onSite( entry, [ face.b ] )[ 0 ], bottom: levels.bottom, top: levels.top } ) );
 		const out = [];
 		for ( const other of existingWork() ) {
 
 			if ( other === entry ) continue;
-			const theirs = workLevels( other );
-			if ( Math.min( theirs.top, levels.top ) - Math.max( theirs.bottom, levels.bottom ) < 0.01 ) continue;
-			const touching = facesTouching( faces, ringsOf( other ) );
-			if ( touching.length ) out.push( { entry: other, label: other.params.label || other.state.name, faces: touching } );
+			const hit = touchingTiers( faces, tiersOn( other ) );
+			if ( hit ) out.push( { entry: other, label: other.params.label || other.state.name, ...hit } );
 
 		}
 
@@ -315,22 +318,6 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	}
 
-	// Where on each of a pour's faces the existing work it lies on is, up from its bottom: { [ n ]:
-	// [ [ y0, y1 ], ... ] } (touchingOf's). A face against nothing known (the earth) isn't in it.
-	function coveredOf( touching, levels ) {
-
-		const covered = {};
-		for ( const touch of touching ) {
-
-			const theirs = workLevels( touch.entry );
-			for ( const n of touch.faces ) ( covered[ n ] ??= [] ).push( [ theirs.bottom - levels.bottom, theirs.top - levels.bottom ] );
-
-		}
-
-		return covered;
-
-	}
-
 	// A pour's dowels into the existing work it stands on (`support`) and the existing work its
 	// against faces lie on (`touching`, touchingOf's), in its own frame: worked out again only when
 	// its params, its levels, its bars or that work change.
@@ -339,7 +326,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 		const workKey = work => [ work.id, work.kind, work.kind === EXISTING || work.kind === EXTRUDE ? work.params : KINDS[ work.kind ].save( work.params ), work.state.east, work.state.north, work.state.heading, workLevels( work ) ];
 		// Given dowelInto: that item (existing work, drilled and epoxied; a new footing, cast in).
-		const into = entry.params.dowelInto ? [ ...pours(), ...existing?.structures() ?? [] ].find( e => e.id === entry.params.dowelInto && e !== entry && ! models.isHidden( e ) ) ?? null : null;
+		const into = entry.params.dowelInto ? [ ...pours(), ...existing?.structures() ?? [], ...extrudes() ].find( e => e.id === entry.params.dowelInto && e !== entry && ! models.isHidden( e ) ) ?? null : null;
 		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), entry.state.east, entry.state.north, entry.state.heading, levels.bottom, levels.top, support ? workKey( support ) : null, touching.map( t => [ workKey( t.entry ), t.faces ] ), into ? workKey( into ) : null, fresh ? workKey( fresh ) : null ] );
 		const known = dowelPlans.get( entry );
 		if ( known?.key === key && known.rebar === rebar ) return known.plan;
@@ -352,7 +339,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		if ( work && ( ! into || work === support ) ) {
 
 			const theirs = workLevels( work );
-			on = { label: labelOfWork( work ), rings: ringsOf( work ).map( toFrame ), depth: theirs.top - theirs.bottom };
+			on = { label: labelOfWork( work ), rings: topRings( tiersOn( work ) ).map( toFrame ), depth: theirs.top - theirs.bottom };
 
 		}
 
@@ -363,8 +350,12 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		const lying = into && work && ! on ? touchingOf( entry, levels ).filter( t => t.entry === work ) : ! into && mine.length ? touching.map( t => ( { ...t, faces: t.faces.filter( n => mine.some( f => f.n === n ) ) } ) ) : [];
 		for ( const touch of lying ) {
 
-			const theirs = workLevels( touch.entry );
-			for ( const face of pourFaces( entry.kind, entry.params ).filter( f => touch.faces.includes( f.n ) ) ) faces.push( { face, label: touch.label, rings: ringsOf( touch.entry ).map( toFrame ), y0: theirs.bottom - levels.bottom, y1: theirs.top - levels.bottom } );
+			// Tier by tier: each tier's outline, from its bottom to its top (or the cut).
+			for ( const face of pourFaces( entry.kind, entry.params ).filter( f => touch.faces.includes( f.n ) ) ) {
+
+				for ( const tier of touch.spans[ face.n ] ) faces.push( { face, label: touch.label, rings: tier.rings.map( toFrame ), y0: tier.bottom - levels.bottom, y1: tier.top - levels.bottom } );
+
+			}
 
 		}
 

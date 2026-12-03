@@ -173,7 +173,7 @@ layers in the `cadLayers` extra with `group: <its id>`.
 
 `import_underlay` imports a DXF server-side (`worker/drive/mcp-shapes.js`, with `src/dxf.js` and
 `src/cad-underlay-design.js`, kept within the project's room as the editor does): `dxf` (the file's
-text) or `url` (https, 12 MB at most), `units` (else the DXF's own, else guessed), `placement`
+text) or `url` (https at every redirect, up to 5 followed; streamed and stopped at 12 MB; 15 s; fetched only once the project is yours), `units` (else the DXF's own, else guessed), `placement`
 (`site`: its coordinates are east and north of the site point; `centre`; or `{ base: [ x, y ], at:
 [ east, north ] }`), `rotation` and `level` (or `level_el`; omitted, draped). `list_layers` gives each
 underlay's layers with entity counts (polylines, closed ones, lines, circles, texts) and extents on

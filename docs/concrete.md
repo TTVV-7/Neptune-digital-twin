@@ -548,7 +548,8 @@ in its notes. **Pour** (the Size section, "Pour 1") names the pour it goes in: s
 (`src/takeoff-design.js`, from each pour's design as drawn): concrete neat and to order (m³, yd³,
 waste), mixer trucks per pour (7.65 m³, the library's 10 yd³ truck), form contact, rebar by size,
 demo (m³, t at 2.4 t/m³), dowels and holes, adhesive cartridges, anchor rods by size and length,
-grout and bags.
+grout and bags. Extruded pours are in it (new by their `pour`, demo as demo) with their form contact
+less the faces cast against work, and so is the demo above a cut on existing work.
 
 ### Anchor rods
 
@@ -591,6 +592,11 @@ over it in 3D, on view_site's label and in sections; get_project lists them unde
 `verify_on_site`) and `adjacent` (the ids of what it adjoins; Claude gives and reads indexes;
 sections label "against X1").
 
+Work is matched **tier by tier**: a face cast against stepped work counts only where a tier of it
+stands at that height (from its bottom up to its top), dowels go into the tier under them, and
+what stands on it stands on its topmost tier. Existing extruded pours are work like existing
+structures (to stand on, cast against, dowel and set anchor rods into).
+
 ### Partial demo: a cut (`cutAt`)
 
 Existing work (an existing structure, or an existing extruded pour) can be **cut** at a level
@@ -601,12 +607,19 @@ volume above (exact, chamfers and tiers included), tonnes at 2.4 t/m³, what's l
 round it at the cut (its length and its section's area); its notes say to scan it (GPR) for bars,
 post-tensioning and services and to shore whatever it holds up before it's cut.
 
+Once cut, the work **stands to its cut** for everything else: what's built on it sits at the cut,
+faces cast against it count only below the cut, and dowels go into its cut face. A cut exactly at a
+step takes the saw cut round the tier just below.
+
 ## Claude (`add_concrete`)
 
 Element `extrude` (`worker/drive/mcp-shapes.js`): `points` or `outline_from` (an underlay layer's
 nearest closed polyline), `bottom`/`top`/`height` (or `_el`), `steps: [ { points, bottom, top } ]`,
 `chamfer: { top, bottom, vertical }`, `against` (faces, `all` or an index), `bars { size, spacing,
-top_spacing }`, `status`; existing or demo also `condition`, `verify`, `adjacent` (indexes, with
+top_spacing }`, `status`, `pour`, `grout` (`{ thickness, type: 'non-shrink' }` on its top); `against_faces` and
+`against_item` as the other pours take them (faces cast against each item within 25 mm and
+sharing height, tier by tier). `dowels` are refused on an extruded pour (its faces run tier by
+tier and the dowel design is one face's): place a pad, wall or slab for doweled work. Existing or demo also `condition`, `verify`, `adjacent` (indexes, with
 `version`). `add_existing` takes `steps`, `chamfer`, `condition`, `verify`, `adjacent` and
 `outline_from`. `cut_existing { index, cut_at | cut_at_el }` cuts existing work (an existing pour of
 another element becomes an existing structure of the same outline and levels; one standing on the
@@ -625,7 +638,8 @@ against E1 and E2 (face 4 on E1; face 2 on E2); formed 1 (north) and 3 (south)")
 their adhesive cartridges, the grout, the pour, and its levels with their EL where the project has
 a datum. `add_embed` sets anchor rods (into an index, or at `east`, `north` and `top`);
 `add_concrete_batch` places up to 50 elements in one save, all or none, "$0", "$1" naming earlier
-ones in `on`, `against_item` and `dowels.into`, with their takeoff together; `takeoff` gives the
+ones in `on`, `against_item` and `dowels.into`, with their takeoff together (extrudes too, and
+`outline_from` / `path_from` from an underlay); `takeoff` gives the
 project's table (`group_by` status, label or pour; `truck_m3`) as JSON and CSV. Every tool's
 arguments may come as strings ("3", "[2,4]", '{"thickness":0.025}'): they're read as the schema has
 them.
