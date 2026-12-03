@@ -1,0 +1,128 @@
+// node --test scripts/test-extrude.mjs: extruded pours and stepped / chamfered / cut existing work
+// (src/extrude-shape.js, src/extrude-design.js, src/existing-design.js's extras), their sections
+// (src/site-section.js) and pictures of them (worker/drive/section-view.js), and lines joined into
+// outlines off an underlay layer (worker/drive/mcp-shapes.js).
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { solidShape, cutCorners, insetTerms } from '../src/extrude-shape.js';
+import { EXTRUDE, demoOf, extrudeFaces, extrudeForms, extrudeLevels, extrudeRebar, extrudeShape, nextExtrudeLabel, normaliseExtrude, overlappingTiers, saveExtrude } from '../src/extrude-design.js';
+import { existingDemo, existingLevels, existingNotes, existingShape, normaliseExisting, saveExisting } from '../src/existing-design.js';
+import { pourShape } from '../src/concrete-design.js';
+import { sectionLine, siteSection } from '../src/site-section.js';
+import { sectionView } from '../worker/drive/section-view.js';
+import { joinLines } from '../worker/drive/mcp-shapes.js';
+
+const near = ( a, b, tol = 1e-6, what = '' ) => assert.ok( Math.abs( a - b ) <= tol, `${ what } ${ a } vs ${ b }` );
+const SQUARE = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ];
+const L1 = [ [ 0, 0 ], [ 3, 0 ], [ 3, 1 ], [ 1, 1 ], [ 1, 2 ], [ 0, 2 ] ];
+const L2 = [ [ 0, 0 ], [ 2.5, 0 ], [ 2.5, 1 ], [ 1, 1 ], [ 1, 2 ], [ 0, 2 ] ];
+
+test( 'volumes are exact: a prism, a top chamfer, a bottom and corner chamfers', () => {
+
+	near( solidShape( { points: SQUARE, height: 1 } ).volume, 4 );
+	// A 2 x 2 x 1 block with a 0.2 m top chamfer: 4 - (L c² / 2 - K c³ / 3), L = 8, K = 4.
+	near( solidShape( { points: SQUARE, height: 1, chamferTop: 0.2 } ).volume, 4 - ( 8 * 0.04 / 2 - 4 * 0.008 / 3 ) );
+	// Corner chamfers cut a c² / 2 triangle off each convex corner, the whole height.
+	near( solidShape( { points: SQUARE, height: 1, chamferVertical: 0.1 } ).volume, 4 - 4 * 0.005 );
+	assert.equal( cutCorners( SQUARE, 0.1 ).length, 8 );
+	// The L's reflex corner isn't cut.
+	assert.equal( cutCorners( L1, 0.1 ).length, 11 );
+	near( insetTerms( L1 ).area, 4 );
+
+} );
+
+test( 'an L-shaped notched block in two tiers: one element, its faces numbered tier by tier, forms and against', () => {
+
+	const p = normaliseExtrude( { points: L1, steps: [ { points: L1, from: 0, to: 0.525 }, { points: L2, from: 0.525, to: 1 } ], levelBy: 'level', bottom: - 1, against: [ 1 ] } );
+	assert.equal( p.height, 1 );
+	const shape = extrudeShape( p );
+	near( shape.volume, 4 * 0.525 + 3.5 * 0.475, 1e-9, 'volume' );
+	const faces = extrudeFaces( p );
+	assert.equal( faces.length, 12 );
+	assert.deepEqual( faces.map( f => f.tier ), [ 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2 ] );
+	assert.deepEqual( faces[ 0 ].a, [ 0, 0 ] );
+	const forms = extrudeForms( p, extrudeLevels( p, 0 ) );
+	assert.notEqual( forms.system, 'earth' );
+	near( forms.against.area, 3 * 0.525, 1e-6, 'face 1 against' );
+	// Every vertical face formed but face 1 (the notch's top included only as its riser).
+	near( forms.contact, 10 * 0.525 + 9 * 0.475 - 3 * 0.525, 1e-6, 'contact' );
+	assert.deepEqual( overlappingTiers( { steps: [ { points: L1, from: 0, to: 1 }, { points: L2, from: 0.5, to: 1.5 } ] } ).length, 1 );
+	// No bars unless asked for.
+	assert.equal( extrudeRebar( p ).bars.length, 0 );
+	assert.ok( extrudeRebar( { ...p, barAt: 0.3 } ).total > 0 );
+
+} );
+
+test( 'saved as given, a plain extrude small; labels X1, X2...; the against machinery takes a tier', () => {
+
+	const plain = saveExtrude( normaliseExtrude( { label: 'X1', points: SQUARE } ) );
+	assert.deepEqual( plain, { label: 'X1', points: SQUARE } );
+	const stepped = saveExtrude( normaliseExtrude( { points: L1, steps: [ { points: L1, from: 0, to: 0.5 }, { points: L2, from: 0.5, to: 1 } ], chamferTop: 0.02 } ) );
+	assert.equal( stepped.height, undefined );
+	assert.equal( stepped.steps.length, 2 );
+	assert.deepEqual( saveExtrude( normaliseExtrude( stepped ) ), stepped );
+	assert.equal( nextExtrudeLabel( [ 'X1', 'X3', 'F1' ] ), 'X4' );
+	near( pourShape( EXTRUDE, normaliseExtrude( { points: SQUARE, height: 2 } ) ).volume, 8 );
+
+} );
+
+test( 'existing structures: old layouts save byte for byte; steps, chamfers, condition, verify, adjacent saved only when set', () => {
+
+	const old = { label: 'E1', points: SQUARE, levelBy: 'level', bottom: - 1, height: 2 };
+	assert.equal( JSON.stringify( saveExisting( normaliseExisting( old ) ) ), JSON.stringify( old ) );
+	const more = saveExisting( normaliseExisting( { ...old, chamferTop: 0.025, condition: 'delaminated', verify: true, adjacent: [ 'abc' ], cutAt: 0.2 } ) );
+	assert.deepEqual( more, { ...old, chamferTop: 0.025, cutAt: 0.2, condition: 'delaminated', verify: true, adjacent: [ 'abc' ] } );
+	const notes = existingNotes( normaliseExisting( more ), existingShape( normaliseExisting( more ) ) ).map( n => n.id );
+	assert.ok( notes.includes( 'verify' ) && notes.includes( 'delaminated' ), notes.join() );
+
+} );
+
+test( 'partial demo: a 1 x 1 x 2 pedestal cut 1.2 m up: 0.8 m³ (1.92 t) out, a 4 m saw cut of 1 m²', () => {
+
+	const p = normaliseExisting( { points: [ [ - 0.5, - 0.5 ], [ 0.5, - 0.5 ], [ 0.5, 0.5 ], [ - 0.5, 0.5 ] ], levelBy: 'level', bottom: - 1, height: 2, cutAt: 0.2 } );
+	const levels = existingLevels( p, 0 );
+	assert.equal( levels.cut, 0.2 );
+	const demo = existingDemo( p, levels );
+	near( demo.volume, 0.8 );
+	near( demo.tonnes, 1.92 );
+	near( demo.below, 1.2 );
+	near( demo.cut.length, 4 );
+	near( demo.cut.area, 1 );
+	const notes = existingNotes( p, existingShape( p ), levels );
+	assert.match( notes[ 0 ].text, /GPR/ );
+	assert.match( notes[ 0 ].text, /shore/ );
+	// A cut outside it isn't one.
+	assert.equal( existingLevels( { ...p, cutAt: 5 }, 0 ).cut, undefined );
+	// An existing extrude cut likewise.
+	const x = normaliseExtrude( { points: p.points, levelBy: 'level', bottom: - 1, height: 2, status: 'existing', cutAt: 0.2 } );
+	near( demoOf( x, extrudeShape( x ), extrudeLevels( x, 0 ) ).volume, 0.8 );
+
+} );
+
+test( 'a section cuts tiers and a cut two-tone, tagged VERIFY ON SITE; drawn as a PNG', async () => {
+
+	const drawing = siteSection( sectionLine( [ - 1, 0.5 ], [ 6, 0.5 ] ), { concrete: [
+		{ name: 'X1', status: 'new', tiers: [ { rings: [ L1 ], bottom: - 1, top: - 0.475, chamfer: { top: 0, bottom: 0 } }, { rings: [ L2 ], bottom: - 0.475, top: 0, chamfer: { top: 0.2, bottom: 0 } } ] },
+		{ name: 'E1', status: 'existing', rings: [ [ [ 4, 0 ], [ 5, 0 ], [ 5, 1 ], [ 4, 1 ] ] ], bottom: - 1, top: 1, cut: 0.2, verify: true },
+	], datum: 100 } );
+	const kinds = drawing.parts.map( part => `${ part.name }:${ part.kind }` );
+	assert.ok( kinds.includes( 'E1:existing' ) && kinds.includes( 'E1:demo' ), kinds.join() );
+	assert.equal( kinds.filter( k => k.startsWith( 'X1' ) ).length, 2 );
+	assert.ok( drawing.labels.some( l => /VERIFY ON SITE/.test( l.text ) ), JSON.stringify( drawing.labels.map( l => l.text ) ) );
+	const view = await sectionView( drawing, { title: 'Section A-A' } );
+	assert.equal( view.mimeType, 'image/png' );
+	assert.deepEqual( [ ...view.bytes.slice( 0, 8 ) ], [ 137, 80, 78, 71, 13, 10, 26, 10 ] );
+	assert.ok( view.width > 300 && view.height > 200 );
+
+} );
+
+test( 'lines end to end join into a loop (outline_from), open ones stay a path', () => {
+
+	const seg = ( a, b ) => ( { points: [ a, b ], closed: false } );
+	const loops = joinLines( [ seg( [ 0, 0 ], [ 2, 0 ] ), seg( [ 2, 1 ], [ 2, 0 ] ), seg( [ 2, 1 ], [ 0, 1 ] ), seg( [ 0, 1 ], [ 0, 0 ] ), seg( [ 5, 5 ], [ 6, 5 ] ) ] );
+	assert.equal( loops.filter( l => l.closed ).length, 1 );
+	assert.equal( loops.find( l => l.closed ).points.length, 5 );
+	assert.equal( loops.filter( l => ! l.closed ).length, 1 );
+
+} );

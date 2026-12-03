@@ -320,7 +320,7 @@ function resample( mosaic, image ) {
 
 // --- drawing ---------------------------------------------------------------------------------
 
-function blend( image, x, y, colour, alpha ) {
+export function blend( image, x, y, colour, alpha ) {
 
 	if ( x < 0 || y < 0 || x >= image.width || y >= image.height || alpha <= 0 ) return;
 	const k = ( y * image.width + x ) * 3;
@@ -340,7 +340,7 @@ function fillRect( image, x0, y0, x1, y1, colour, alpha ) {
 }
 
 // A line `width` px wide from a to b, its edges smoothed.
-function segment( image, [ ax, ay ], [ bx, by ], width, colour, alpha = 1 ) {
+export function segment( image, [ ax, ay ], [ bx, by ], width, colour, alpha = 1 ) {
 
 	const reach = width / 2 + 1;
 	const dx = bx - ax, dy = by - ay;
@@ -421,10 +421,10 @@ function glyphOf( ch ) {
 
 }
 
-const textWidth = text => [ ...text ].length * GLYPH_W;
+export const textWidth = text => [ ...text ].length * GLYPH_W;
 
 // Words with their top left at (x, y), with a dark halo round each letter to read on any ground.
-function text( image, words, x, y, colour = WHITE, { halo = 0.85 } = {} ) {
+export function text( image, words, x, y, colour = WHITE, { halo = 0.85 } = {} ) {
 
 	const chars = [ ...words ];
 	const glyphs = chars.map( glyphOf );
@@ -856,7 +856,7 @@ function quantTable( base, quality ) {
 }
 
 // { width, height, rgb } as a JPEG's bytes.
-function encodeJpeg( { width, height, rgb }, quality = JPEG_QUALITY ) {
+export function encodeJpeg( { width, height, rgb }, quality = JPEG_QUALITY ) {
 
 	const tables = [ quantTable( LUMA_Q, quality ), quantTable( CHROMA_Q, quality ) ];
 	const codes = Object.fromEntries( Object.entries( HUFFMAN ).map( ( [ name, table ] ) => [ name, huffmanCodes( table ) ] ) );

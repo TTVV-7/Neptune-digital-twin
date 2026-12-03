@@ -27,6 +27,7 @@ import { epoxyDowels, withDowels } from './dowel-design.js';
 import { EXISTING, existingShape } from './existing-design.js';
 import { groutOf } from './pour-works.js';
 import { takeoff } from './takeoff-design.js';
+import { EXTRUDE, extrudeLevels } from './extrude-design.js';
 import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
 import { BAR_OPTIONS } from './rebar-sizes.js';
 import { pitFrame, pitToEnu, toPit } from './excavation-design.js';
@@ -244,7 +245,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	const existingWork = () => [ ...existing?.structures() ?? [], ...pours().filter( e => isExisting( e.params ) ) ].filter( e => ! models.isHidden( e ) && e.params.status !== 'demo' );
 	// Its outline rings on the site, and its levels.
 	const ringsOf = other => other.kind === EXISTING ? [ onSite( other, existingShape( other.params ).outline[ 0 ] ) ] : pourShape( other.kind, other.params ).outline.map( ring => onSite( other, ring ) );
-	const workLevels = other => other.kind === EXISTING ? existing.levelsOf( other ) : designOf( other ).levels;
+	const workLevels = other => other.kind === EXISTING ? existing.levelsOf( other ) : other.kind === EXTRUDE ? extrudeLevels( other.params, other.state.up ) : designOf( other ).levels;
 	// The existing work a pour's faces lie on (within 25 mm on plan, and overlapping it in height):
 	// [ { entry, label, faces: [ n ] } ].
 	function touchingOf( entry, levels = designOf( entry ).levels ) {
@@ -336,7 +337,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	const dowelPlans = new WeakMap();
 	function dowelsOf( entry, shape, levels, support, rebar, touching, fresh = null ) {
 
-		const workKey = work => [ work.id, work.kind, work.kind === EXISTING ? work.params : KINDS[ work.kind ].save( work.params ), work.state.east, work.state.north, work.state.heading, workLevels( work ) ];
+		const workKey = work => [ work.id, work.kind, work.kind === EXISTING || work.kind === EXTRUDE ? work.params : KINDS[ work.kind ].save( work.params ), work.state.east, work.state.north, work.state.heading, workLevels( work ) ];
 		// Given dowelInto: that item (existing work, drilled and epoxied; a new footing, cast in).
 		const into = entry.params.dowelInto ? [ ...pours(), ...existing?.structures() ?? [] ].find( e => e.id === entry.params.dowelInto && e !== entry && ! models.isHidden( e ) ) ?? null : null;
 		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), entry.state.east, entry.state.north, entry.state.heading, levels.bottom, levels.top, support ? workKey( support ) : null, touching.map( t => [ workKey( t.entry ), t.faces ] ), into ? workKey( into ) : null, fresh ? workKey( fresh ) : null ] );

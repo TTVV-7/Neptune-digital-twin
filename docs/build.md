@@ -830,7 +830,13 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
   default) or `right` of A → B, `label` (else the next free letter) and `below`; its answer says
   which pours and existing structures it cuts. `get_project` lists each one ("Section A-A from (-10,
   5) to (30, 5), looking north", its length and its two points) and all of them under `sections`,
-  `view_site` draws it as a red dashed line labelled A-A, and `remove_items` takes it away.
+  `view_site` draws it as a red dashed line labelled A-A, and `remove_items` takes it away. It also
+  takes `points: [ A, B ]` for `a` and `b`, and `depth` for `below`. `view_section` gives its drawing
+  as a PNG (`worker/drive/section-view.js`, from site-section.js): to scale (`scale` 1:n, fitted by
+  default; `vertical` exaggeration), level datums in EL down the left, chainages along the bottom,
+  new concrete stippled, existing hatched grey, demo hatched red, cuts two-tone, tiers and chamfers as
+  they are, labels with tops, cuts and VERIFY ON SITE. The server has no terrain: the ground is level
+  at the site point (a blank site's slope), and only pours and existing structures are cut.
 - **A planning aid:** the card says so; walls, supports, anchors and pipes are an engineer's to
   design.
 - **Tests:** `npm run test:site-section` (Node: a pit cut along u is its own section across, at 45°
@@ -1118,7 +1124,10 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   or demo; [concrete.md](concrete.md#existing-structures)), the project's datum (`set_datum`, or
   `create_project`'s `datum` or `datum_el`: every level argument X then takes X_el, a geodetic EL, and
   `get_project` gives each level's `_el` beside it; [concrete.md](concrete.md#the-datum)), section
-  lines (`add_section`) and markups
+  lines (`add_section`, and `view_section`'s picture), extruded pours and partial demo
+  (`add_concrete` element `extrude`, `cut_existing`; [concrete.md](concrete.md#extruded-pours-steps-and-chamfers-srcextrude-shapejs-srcextrude-designjs)),
+  CAD underlays (`import_underlay`, `list_layers`, `outline_from` / `path_from`;
+  [cad-import.md](cad-import.md#claude-mcp)) and markups
   (`add_markup`: dimensions, aligned or linear, arrows and notes), move and remove things (not those locked in the
   editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour. The
   dashboard's **Build with Claude** box shows the address and disconnects every connected app.

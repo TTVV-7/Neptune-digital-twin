@@ -9,7 +9,9 @@ import { passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 import { pitFrame, pitToEnu, planExcavation } from './excavation-design.js';
 import { structureSize } from './manhole-design.js';
-import { EXISTING, existingShape } from './existing-design.js';
+import { EXISTING } from './existing-design.js';
+import { EXTRUDE, extrudeLevels } from './extrude-design.js';
+import { sectionTiers, solidShape } from './extrude-shape.js';
 import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSection, sectionName } from './site-section.js';
 import { setUpSiteSectionCard } from './site-section-card.js';
 
@@ -266,10 +268,15 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 				const { shape, levels } = concrete.designOf( entry );
 				out.concrete.push( { name: entry.params.label || state.name, rings: ringsOnSite( entry, shape.outline ), bottom: levels.bottom, top: levels.top, status: entry.params.status } );
 
-			} else if ( entry.kind === EXISTING && existing ) {
+			} else if ( ( entry.kind === EXISTING && existing ) || entry.kind === EXTRUDE ) {
 
-				const levels = existing.levelsOf( entry );
-				out.concrete.push( { name: entry.params.label || state.name, rings: ringsOnSite( entry, existingShape( entry.params ).outline ), bottom: levels.bottom, top: levels.top, status: entry.params.status } );
+				// Existing structures and extruded pours: tier by tier with their chamfers, a cut (existing
+				// below, demo above), VERIFY ON SITE, condition and what they adjoin.
+				const levels = entry.kind === EXTRUDE ? extrudeLevels( entry.params, state.up ) : existing.levelsOf( entry );
+				const p = entry.params;
+				const tiers = sectionTiers( solidShape( p ), levels.bottom ).map( t => ( { rings: ringsOnSite( entry, [ t.points ] ), bottom: t.bottom, top: t.top, chamfer: t.chamfer } ) );
+				const adjacent = ( p.adjacent ?? [] ).map( id => models.entries.find( other => other.id === id ) ).filter( Boolean ).map( other => other.params?.label || other.state.name );
+				out.concrete.push( { name: p.label || state.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut ?? null, verify: p.verify === true, condition: p.condition || '', adjacent } );
 
 			} else if ( entry.kind === 'stockpile' ) out.piles.push( { name: state.name, heightAt: ( e, n ) => terrain?.pileAt( - e, n ) === entry ? ( after( e, n ) ?? 0 ) - ( before( e, n ) ?? 0 ) : 0 } );
 			else if ( ! entry.kind && entry.footprint && ! entry.footprint.isEmpty() ) out.items.push( itemOf( entry ) );

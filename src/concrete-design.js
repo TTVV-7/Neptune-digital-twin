@@ -21,6 +21,7 @@ import { CEMENTS, PLACEMENTS } from './form-pressure.js';
 import { MAX_POINTS, MIN_POINTS, insidePolygon, isSimple, perimeter, polygonArea, polygonBounds } from './polygon.js';
 import { nearestOnPath, pathOf } from './trench-design.js';
 import { BARS, softConvert } from './rebar-sizes.js';
+import { EXTRUDE, extrudePourShape } from './extrude-shape.js';
 
 export const FOOTING = 'footing';
 export const WALL = 'concrete-wall';
@@ -504,6 +505,9 @@ export function dropOutline( [ u, v, w, l ] ) {
 // A strip or a wall's area is its width times its centreline's length (the mitres add and take away
 // the same); a footing cast against the earth has no contact area.
 export function pourShape( kind, params ) {
+
+	// An extruded pour's tier (extrude-design.js), for against-design.js.
+	if ( kind === EXTRUDE ) return extrudePourShape( params );
 
 	// A slab: its deck, its edges (thickness all round) and its drops' sides; on grade, its edges only.
 	// { ..., deckArea, perimeter, edges, drops (their contact) }.

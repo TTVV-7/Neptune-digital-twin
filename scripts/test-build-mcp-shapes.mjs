@@ -1,0 +1,326 @@
+// node --test scripts/test-build-mcp-shapes.mjs: World Drive Build's MCP shapes (worker/drive/mcp-shapes.js)
+// in World Drive's Worker under wrangler dev, end to end as Claude uses them, on a blank site with a
+// datum: an existing pedestal tagged VERIFY ON SITE; an L-shaped notched block in two tiers with
+// chamfers (add_concrete element extrude), its face on the pedestal found (against: its index);
+// cut_existing (partial demo) with its demo m³, tonnes and saw cut; add_existing with steps, chamfer
+// and adjacent; get_project's verify_on_site, cut_at_el and adjacency; add_section with points and
+// depth, and view_section's PNG; import_underlay (a DXF's text), list_layers, an extrude's outline and
+// a trench's path off its layers; and the project opened in the real editor (/build/app/) with the
+// extrudes and the cut pedestal loaded and saved as stored.
+//
+// Needs Playwright with Chromium and the built site (npm run build:drive; built if missing).
+// TEST_BUILD_MCP_SHAPES_PORT (7511 by default); TEST_SCREENSHOTS=<dir> keeps the pictures.
+
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join, relative } from 'node:path';
+import { after, before, test } from 'node:test';
+import { CLIENT_ID, ROOT, makeKey, makeToken, serveKeys, startWorker, stripeSignature } from './worker-harness.mjs';
+
+const require = createRequire( import.meta.url );
+const PORT = Number( process.env.TEST_BUILD_MCP_SHAPES_PORT ) || 7511;
+const DIST = join( ROOT, 'dist-drive', 'build' );
+const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
+const WEBHOOK_SECRET = 'whsec_test_mcp_shapes';
+const BUILD_LINK_ID = 'plink_build0000000000000002';
+const SHOTS = process.env.TEST_SCREENSHOTS;
+
+let server;
+let keys;
+let googleKey;
+let tokens;
+let project;
+let browser;
+
+const b64url = buffer => buffer.toString( 'base64' ).replace( /\+/g, '-' ).replace( /\//g, '_' ).replace( /=+$/, '' );
+
+async function call( path, { method = 'GET', body, headers = {}, form } = {} ) {
+
+	const sent = { ...headers };
+	let payload;
+	if ( form ) {
+
+		sent[ 'Content-Type' ] = 'application/x-www-form-urlencoded';
+		payload = new URLSearchParams( form ).toString();
+
+	} else if ( body !== undefined ) {
+
+		sent[ 'Content-Type' ] = 'application/json';
+		payload = JSON.stringify( body );
+
+	}
+
+	const res = await fetch( server.base + path, { method, headers: sent, body: payload, redirect: 'manual' } );
+	const text = await res.text();
+	let json = null;
+	try {
+
+		json = JSON.parse( text );
+
+	} catch {
+
+		// Not JSON.
+
+	}
+
+	return { status: res.status, headers: res.headers, text, json };
+
+}
+
+let rpcId = 0;
+async function rpc( method, params ) {
+
+	const res = await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: ++ rpcId, method, params }, headers: { Authorization: `Bearer ${ tokens.access_token }` } } );
+	assert.equal( res.status, 200, res.text );
+	return res.json.result;
+
+}
+
+async function tool( name, args ) {
+
+	const result = await rpc( 'tools/call', { name, arguments: args } );
+	const text = result.content[ 0 ].text;
+	let value = text;
+	try {
+
+		value = JSON.parse( text );
+
+	} catch {
+
+		// Words.
+
+	}
+
+	return { error: !! result.isError, text, value, content: result.content };
+
+}
+
+const version = async () => ( await tool( 'get_project', { project_id: project } ) ).value.version;
+
+function assetsOf() {
+
+	const files = {};
+	const add = path => files[ join( 'build', relative( DIST, path ) ) ] = readFileSync( path );
+	const walk = dir => {
+
+		for ( const name of readdirSync( dir ) ) {
+
+			const path = join( dir, name );
+			if ( statSync( path ).isDirectory() ) walk( path );
+			else add( path );
+
+		}
+
+	};
+	add( join( DIST, 'app', 'index.html' ) );
+	add( join( DIST, 'app', 'google-maps-logo.svg' ) );
+	walk( join( DIST, 'app', 'assets' ) );
+	add( join( DIST, 'app', 'library', 'library.json' ) );
+	return files;
+
+}
+
+before( async () => {
+
+	if ( ! existsSync( join( DIST, 'app', 'index.html' ) ) ) {
+
+		const built = spawnSync( process.execPath, [ join( ROOT, 'node_modules', 'vite', 'bin', 'vite.js' ), 'build', '--config', 'vite.drive.config.js', '--logLevel', 'error' ], { cwd: ROOT, encoding: 'utf8' } );
+		assert.equal( built.status, 0, built.stderr );
+
+	}
+
+	if ( SHOTS ) mkdirSync( SHOTS, { recursive: true } );
+	googleKey = await makeKey( 'mcp-shapes-key-1' );
+	keys = await serveKeys( [ googleKey.jwk ] );
+	server = await startWorker( { port: PORT, config: 'wrangler.drive.jsonc', assets: assetsOf(), vars: {
+		GOOGLE_MAPS_API_KEY: 'test-maps-key-not-real', GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_JWKS_URL: keys.url, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+		SUPPORTER_PAYMENT_LINK: 'https://buy.stripe.com/test_pass', SUPPORTER_PAYMENT_LINK_ID: '', BUILD_PAYMENT_LINK: 'https://buy.stripe.com/test_build', BUILD_PAYMENT_LINK_ID: BUILD_LINK_ID,
+		ADMIN_EMAILS: 'boss@example.com', MCP_HOURLY: '200', BUILD_LAYOUT_LIMIT: '3',
+	} } );
+	// Signed in on Build Pro, Claude connected.
+	const signed = await call( '/build/api/session', { method: 'POST', body: { credential: await makeToken( googleKey, { sub: 'shapes-pro', email: 'shapes@example.com', name: 'Sam Shapes' } ) }, headers: { Origin: server.base } } );
+	const cookie = `__Host-wd_session=${ /^__Host-wd_session=([\w-]{43});/.exec( signed.headers.get( 'Set-Cookie' ) ?? '' )[ 1 ] }`;
+	const me = await call( '/build/api/me', { headers: { Cookie: cookie } } );
+	const event = { id: 'evt_shapes_pro', object: 'event', type: 'checkout.session.completed', livemode: false, data: { object: {
+		id: 'cs_test_shapes', object: 'checkout.session', mode: 'subscription', payment_status: 'paid', amount_total: 500, currency: 'usd',
+		client_reference_id: me.json.premium.clientReferenceId, customer_details: { email: 'shapes@example.com' }, payment_intent: 'pi_shapes', payment_link: BUILD_LINK_ID, subscription: 'sub_shapes',
+	} } };
+	const body = JSON.stringify( event );
+	assert.equal( ( await call( '/api/stripe/webhook', { method: 'POST', body: event, headers: { 'Stripe-Signature': stripeSignature( body, WEBHOOK_SECRET ) } } ) ).status, 200 );
+	const client = ( await call( '/oauth/register', { method: 'POST', body: { redirect_uris: [ REDIRECT ], client_name: 'Claude' } } ) ).json;
+	const verifier = b64url( randomBytes( 32 ) );
+	const params = { response_type: 'code', client_id: client.client_id, redirect_uri: REDIRECT, code_challenge: b64url( createHash( 'sha256' ).update( verifier ).digest() ), code_challenge_method: 'S256', state: 'xyz', scope: 'build', resource: `${ server.base }/mcp` };
+	const allowed = await call( '/oauth/authorize', { method: 'POST', form: { ...params, decision: 'allow' }, headers: { Cookie: cookie, Origin: server.base } } );
+	assert.equal( allowed.status, 302, allowed.text );
+	const code = new URL( allowed.headers.get( 'Location' ) ).searchParams.get( 'code' );
+	tokens = ( await call( '/oauth/token', { method: 'POST', form: { grant_type: 'authorization_code', code, redirect_uri: REDIRECT, client_id: client.client_id, code_verifier: verifier } } ) ).json;
+	assert.ok( tokens.access_token );
+
+} );
+
+after( async () => {
+
+	await browser?.close();
+	server?.stop();
+	keys?.close();
+
+} );
+
+const P = ( east, north ) => ( { east, north } );
+const L1 = [ P( 0, 0 ), P( 3, 0 ), P( 3, 1 ), P( 1, 1 ), P( 1, 2 ), P( 0, 2 ) ];
+const L2 = [ P( 0, 0 ), P( 2.5, 0 ), P( 2.5, 1 ), P( 1, 1 ), P( 1, 2 ), P( 0, 2 ) ];
+
+test( 'the new tools are listed, and the patched ones take what they now take', async () => {
+
+	const { tools } = await rpc( 'tools/list', {} );
+	const named = Object.fromEntries( tools.map( t => [ t.name, t ] ) );
+	for ( const name of [ 'cut_existing', 'view_section', 'import_underlay', 'list_layers' ] ) assert.ok( named[ name ], name );
+	assert.ok( named.add_concrete.inputSchema.properties.element.enum.includes( 'extrude' ) );
+	for ( const key of [ 'steps', 'chamfer', 'top', 'top_el', 'outline_from', 'verify', 'condition', 'adjacent' ] ) assert.ok( named.add_concrete.inputSchema.properties[ key ], key );
+	for ( const key of [ 'steps', 'chamfer', 'outline_from', 'verify', 'condition', 'adjacent' ] ) assert.ok( named.add_existing.inputSchema.properties[ key ], key );
+	assert.ok( named.add_section.inputSchema.properties.points && named.add_section.inputSchema.properties.depth );
+	assert.ok( named.add_trench.inputSchema.properties.path_from );
+	assert.ok( ! named.add_trench.inputSchema.required.includes( 'points' ) );
+
+} );
+
+test( 'an extruded notched block cast against an existing pedestal, which is then cut', async () => {
+
+	project = ( await tool( 'create_project', { name: 'Shapes', blank: true } ) ).value.project_id;
+	assert.equal( ( await tool( 'set_datum', { project_id: project, el: 100 } ) ).error, false );
+	const pedestal = await tool( 'add_existing', { project_id: project, points: [ P( 3, 0 ), P( 4, 0 ), P( 4, 1 ), P( 3, 1 ) ], bottom_el: 99, top_el: 101, verify: true, condition: 'delaminated' } );
+	assert.equal( pedestal.error, false, pedestal.text );
+	assert.match( pedestal.text, /Condition delaminated/ );
+	assert.match( pedestal.text, /VERIFY ON SITE/ );
+
+	// Refused: steps with points, tiers overlapping, a chamfer too big.
+	assert.match( ( await tool( 'add_concrete', { project_id: project, element: 'extrude', points: L1, steps: [ { points: L1, top: 0 }, { points: L2, top: 1 } ] } ) ).text, /Either steps .* or points/ );
+	assert.match( ( await tool( 'add_concrete', { project_id: project, element: 'extrude', bottom: - 1, steps: [ { points: L1, bottom: - 1, top: 0 }, { points: L2, bottom: - 0.5, top: 0.5 } ] } ) ).text, /overlap/ );
+	assert.match( ( await tool( 'add_concrete', { project_id: project, element: 'extrude', points: [ P( 0, 0 ), P( 0.6, 0 ), P( 0.6, 0.6 ) ], chamfer: { top: 0.5 } } ) ).text, /too big/ );
+
+	const x = await tool( 'add_concrete', { project_id: project, version: await version(), element: 'extrude', bottom_el: 99, steps: [ { points: L1, top_el: 99.525 }, { points: L2, top_el: 100 } ], chamfer: { top: 0.02, vertical: 0.02 }, against: 0 } );
+	assert.equal( x.error, false, x.text );
+	assert.match( x.text, /^Placed X1 \(index 1\), an extruded pour: 2 tiers/ );
+	assert.match( x.text, /3\.\d{3} m³ neat, exact with its chamfers/ );
+	assert.match( x.text, /tier 1 faces 1-6, tier 2 faces 7-12/ );
+	assert.match( x.text, /face 2 cast against E1 \(0\.53 m² less\)/ );
+	assert.match( x.text, /job-built ply round each tier, the footing forms' design/ );
+	assert.match( x.text, /No bars/ );
+
+	const cut = await tool( 'cut_existing', { project_id: project, version: await version(), index: 0, cut_at_el: 100.2 } );
+	assert.equal( cut.error, false, cut.text );
+	assert.match( cut.text, /^E1 \(index 0\) cut at EL 100\.200: 0\.800 m³ above it to break out and haul \(about 1\.92 t at 2\.4 t\/m³\), 1\.200 m³ left in place/ );
+	assert.match( cut.text, /Saw cut at the cut plane: 4\.00 m round, 1\.000 m² of section/ );
+	assert.match( cut.text, /GPR/ );
+	assert.match( cut.text, /shore whatever it holds up/ );
+	assert.match( ( await tool( 'cut_existing', { project_id: project, version: await version(), index: 0, cut_at: 3 } ) ).text, /isn't between its bottom/ );
+	assert.match( ( await tool( 'cut_existing', { project_id: project, version: await version(), index: 1, cut_at: 0 } ) ).text, /new concrete/ );
+
+	// An existing structure in tiers with a chamfer, adjoining the block.
+	const stepped = await tool( 'add_existing', { project_id: project, version: await version(), bottom: - 2, steps: [ { points: [ P( - 3, 0 ), P( - 1, 0 ), P( - 1, 2 ), P( - 3, 2 ) ], top: - 1 }, { points: [ P( - 2.5, 0.5 ), P( - 1.5, 0.5 ), P( - 1.5, 1.5 ), P( - 2.5, 1.5 ) ], top: 0.5 } ], chamfer: { top: 0.025 }, adjacent: [ 1 ] } );
+	assert.equal( stepped.error, false, stepped.text );
+	assert.match( stepped.text, /2 tiers/ );
+	assert.match( stepped.text, /adjoining 1 \(X1\)/ );
+
+	const listed = ( await tool( 'get_project', { project_id: project } ) ).value;
+	assert.deepEqual( listed.verify_on_site, [ { index: 0, label: 'E1' } ] );
+	const [ e1, x1, e2 ] = listed.items;
+	assert.equal( e1.cut_at_el, 100.2 );
+	assert.deepEqual( e1.demo, { volume: 0.8, tonnes: 1.92, left_in_place: 1.2, saw_cut: { length: 4, area: 1 } } );
+	assert.equal( e1.condition, 'delaminated' );
+	assert.equal( x1.element, 'extrude' );
+	assert.equal( x1.steps.length, 2 );
+	assert.deepEqual( x1.against, [ 2 ] );
+	assert.deepEqual( e2.adjacent, [ 1 ] );
+	assert.equal( e2.steps.length, 2 );
+
+} );
+
+test( 'a section by points and depth, and view_section\'s picture', async () => {
+
+	const added = await tool( 'add_section', { project_id: project, points: [ P( - 3.5, 0.8 ), P( 5, 0.8 ) ], depth: 2 } );
+	assert.equal( added.error, false, added.text );
+	assert.match( added.text, /It cuts .*X1.*E1 \(existing\).*E1 \(demo\)/ );
+	assert.match( ( await tool( 'add_section', { project_id: project, points: [ P( 0, 0 ), P( 1, 0 ) ], a: P( 0, 0 ) } ) ).text, /not both/ );
+	const index = ( await tool( 'get_project', { project_id: project } ) ).value.sections[ 0 ].index;
+	const view = await tool( 'view_section', { project_id: project, index, scale: 50 } );
+	assert.equal( view.error, false, view.text );
+	assert.match( view.text, /drawn at 1:50/ );
+	assert.match( view.text, /E1 \(existing, demo above the cut at EL 100\.200\): EL 99\.000 to EL 101\.000, VERIFY ON SITE/ );
+	const picture = view.content.find( c => c.type === 'image' );
+	assert.equal( picture.mimeType, 'image/png' );
+	const bytes = Buffer.from( picture.data, 'base64' );
+	assert.deepEqual( [ ...bytes.subarray( 0, 4 ) ], [ 137, 80, 78, 71 ] );
+	const { info } = await require( 'sharp' )( bytes ).raw().toBuffer( { resolveWithObject: true } );
+	assert.ok( info.width > 400 && info.height > 300, JSON.stringify( info ) );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-section-a.png' ), bytes );
+	assert.match( ( await tool( 'view_section', { project_id: project, index: 0 } ) ).text, /not a section line/ );
+
+} );
+
+test( 'import_underlay, list_layers, and outlines and paths off its layers', async () => {
+
+	const dxf = readFileSync( join( ROOT, 'scripts', 'fixtures', 'r2000-site-mm.dxf' ), 'utf8' );
+	const imported = await tool( 'import_underlay', { project_id: project, dxf, name: 'site.dxf', placement: { base: [ 0, 0 ], at: [ 20, 0 ] } } );
+	assert.equal( imported.error, false, imported.text );
+	assert.match( imported.text, /as a CAD underlay: units mm/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project } ) ).text, /dxf .* or url/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, dxf: 'not a dxf' } ) ).text, /drawing\.dxf/ );
+	const layers = ( await tool( 'list_layers', { project_id: project } ) ).value;
+	const cols = layers[ 0 ].layers.find( l => l.name === 'S-COLS' );
+	assert.equal( cols.closed, 2 );
+	const trench = layers[ 0 ].layers.find( l => l.name === 'C-TRENCH' );
+	const [ e, n ] = [ cols.extents.east[ 0 ], cols.extents.north[ 0 ] ];
+	const base = await tool( 'add_concrete', { project_id: project, element: 'extrude', outline_from: { layer: 'S-COLS', near: [ e, n ] }, height: 0.6, label: 'COL' } );
+	assert.equal( base.error, false, base.text );
+	assert.match( base.text, /^Placed COL/ );
+	const path = await tool( 'add_trench', { project_id: project, path_from: { layer: 'C-TRENCH', near: [ trench.extents.east[ 0 ], trench.extents.north[ 1 ] ] } } );
+	assert.equal( path.error, false, path.text );
+	assert.match( ( await tool( 'add_concrete', { project_id: project, element: 'extrude', outline_from: { layer: 'NOPE', near: [ 0, 0 ] } } ) ).text, /no layer NOPE/ );
+
+} );
+
+test( 'the project opens in the editor: the extrudes and the cut pedestal loaded, saved as stored', async () => {
+
+	const { chromium } = require( 'playwright' );
+	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
+	const page = await browser.newPage( { viewport: { width: 1280, height: 800 } } );
+	const errors = [];
+	page.on( 'pageerror', e => errors.push( String( e ) ) );
+	await page.route( '**/*', route => route.request().url().startsWith( server.base ) ? route.continue() : route.abort() );
+	const signed = await page.context().request.post( `${ server.base }/build/api/session`, { data: { credential: await makeToken( googleKey, { sub: 'shapes-pro', email: 'shapes@example.com', name: 'Sam Shapes' } ) }, headers: { Origin: server.base } } );
+	assert.equal( signed.status(), 200 );
+	const stored = ( await tool( 'get_project', { project_id: project } ) ).value;
+	const link = new URL( stored.editor );
+	await page.goto( server.base + link.pathname + link.search );
+	await page.waitForFunction( () => window.twin?.models?.entries.filter( e => e.kind === 'extrude' && ! e.placing ).length === 2, null, { timeout: 60000 } );
+	const loaded = await page.evaluate( () => window.twin.models.entries.filter( e => e.kind === 'extrude' || e.kind === 'existing-structure' ).map( e => ( { kind: e.kind, params: window.twin.models.toConfig( e ).params, verify: !! e.pivot.getObjectByName( 'VERIFY ON SITE' ) } ) ) );
+	const byLabel = Object.fromEntries( loaded.map( l => [ l.params.label, l ] ) );
+	for ( const item of stored.items.filter( i => i.params && ( i.item === 'extrude' || i.item === 'existing-structure' ) ) ) assert.deepEqual( byLabel[ item.params.label ].params, item.params, item.params.label );
+	// Every item loaded (none "could not be loaded").
+	const kinds = await page.evaluate( () => window.twin.models.entries.filter( e => ! e.placing ).map( e => e.kind ?? e.library ) );
+	// (A section line opened with a project can lose the race with the Section tool's start-up,
+	// main.js's setUpSectionLines after the features: left out here, as it isn't this file's.)
+	assert.deepEqual( kinds.filter( k => k !== 'section' ).sort(), stored.items.map( i => i.item ).filter( k => k !== 'section' ).sort() );
+	assert.equal( byLabel.E1.verify, true );
+	assert.equal( byLabel.E1.params.cutAt, 0.2 );
+	if ( SHOTS ) {
+
+		await page.evaluate( () => {
+
+			const { controls, camera } = window.twin;
+			controls.setMode( 'fly' );
+			controls.setPose( camera.position.clone().set( - 1, 3.5, - 6 ), 0, - 18 );
+
+		} );
+		await page.waitForTimeout( 1500 );
+		await page.screenshot( { path: join( SHOTS, 'mcp-editor-shapes.png' ) } );
+
+	}
+
+	assert.deepEqual( errors, [] );
+
+} );

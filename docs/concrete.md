@@ -564,7 +564,54 @@ spacing 4 d, 75 mm under the ends; ACI 318-19 Chapter 17 / CSA A23.3-19 Annex D,
 anchors' design is the engineer's). Into existing concrete they're drilled and epoxied (holes,
 adhesive, a GPR scan).
 
+### Extruded pours, steps and chamfers (`src/extrude-shape.js`, `src/extrude-design.js`)
+
+An **extruded pour** (kind `extrude`, the **Extruded pour** tool, labelled X1, X2...) is any outline
+(3 to 50 corners) between a bottom and a top. `steps` stacks tiers, each its own outline between its
+own levels (an L-shaped notched block is the full L to the notch, then the notched L, one element);
+tiers sharing height may not overlap on plan. Chamfers are 45°, up to 0.5 m: `chamferTop` (the
+topmost tier's top edges), `chamferBottom` (the lowest's) and `chamferVertical` (convex corners).
+
+- **Volume, exact:** a tier's section t in from its outline has area A - L t + K t² (A its area, L
+  its perimeter, K = Σ tan(turn / 2)); a top or bottom chamfer c takes L c² / 2 - K c³ / 3 off, a
+  corner chamfer cuts a c² / 2 triangle off each convex corner the whole height.
+- **Forms (new):** the footing forms' design (job-built Plyform on 2x4 studs and doubled walers,
+  stakes, no ties: `footingForms` with forms `ply`) round each tier's anticlockwise outline; faces
+  are numbered round each tier from its first point, tier by tier (tier 1 faces 1-6, tier 2 7-12...),
+  and `against` takes them (or `all`, or from Claude an index: the faces lying on that work within
+  25 mm at its height) through the shared against machinery. Chamfers up to 50 mm are chamfer strip
+  in the forms; bigger ones a sloped form face. `forms: 'earth'` casts it against the excavation.
+- **Bars:** none unless given; then a mat each way like a pad's (`barSize`, `barAt`, `topBarAt`),
+  straight and clipped to each tier's outline, 75 mm up and 50 mm in.
+- **Status** new, existing or demo, as other pours.
+
+Existing structures take `steps` and the chamfers too, and, kept only where set (old layouts save
+byte for byte), `condition` (sound, delaminated, unknown), `verify` (a yellow **VERIFY ON SITE** tag
+over it in 3D, on view_site's label and in sections; get_project lists them under
+`verify_on_site`) and `adjacent` (the ids of what it adjoins; Claude gives and reads indexes;
+sections label "against X1").
+
+### Partial demo: a cut (`cutAt`)
+
+Existing work (an existing structure, or an existing extruded pour) can be **cut** at a level
+(`cutAt`, absolute, m above the site point): existing below, demo above, drawn hatched grey under
+red in 3D and in sections. Its P panel's **Cut (partial demo)** starts one halfway up (its bottom is
+fixed at the level it has: a cut is at a level) and **Clear the cut** takes it away. The demo: the
+volume above (exact, chamfers and tiers included), tonnes at 2.4 t/m³, what's left, and the saw cut
+round it at the cut (its length and its section's area); its notes say to scan it (GPR) for bars,
+post-tensioning and services and to shore whatever it holds up before it's cut.
+
 ## Claude (`add_concrete`)
+
+Element `extrude` (`worker/drive/mcp-shapes.js`): `points` or `outline_from` (an underlay layer's
+nearest closed polyline), `bottom`/`top`/`height` (or `_el`), `steps: [ { points, bottom, top } ]`,
+`chamfer: { top, bottom, vertical }`, `against` (faces, `all` or an index), `bars { size, spacing,
+top_spacing }`, `status`; existing or demo also `condition`, `verify`, `adjacent` (indexes, with
+`version`). `add_existing` takes `steps`, `chamfer`, `condition`, `verify`, `adjacent` and
+`outline_from`. `cut_existing { index, cut_at | cut_at_el }` cuts existing work (an existing pour of
+another element becomes an existing structure of the same outline and levels; one standing on the
+ground gets its bottom at 0, the ground the server knows); `cut_at: null` clears it. The replies give
+the volumes, forms, demo m³ and tonnes, the saw cut, and the GPR and shoring notes.
 
 Claude places pours as the tools do, through the MCP server's `add_concrete` (`worker/drive/mcp.js`).
 Besides what's below: `against_faces` (`[ 2, 4 ]`, `3`, `"2,4"`, `"[2,4]"` or `'all'`),
