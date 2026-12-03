@@ -9,7 +9,8 @@ import { isTyping } from './walk.js';
 // Flying, the camera goes through the ground (walking, it's still there to stand on), and a click
 // on the ground passes through it to what's under it.
 //
-// I, or the "Solid ground" row's eye in the Show panel (off is see below), switches it; it's
+// I, or the "Solid ground" row's eye in the Show panel (off is see below; listed while anything
+// placed reaches below the ground, or while it's on), switches it; it's
 // remembered with the panel's rows (layers.js's neptune-twin.layers). Plan view and print sheets
 // draw what's on the screen, so they show it too while it's on, and are as before while it's off.
 //
@@ -40,6 +41,9 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 
 	let on = false;
 	let dirty = true;
+	// Whether anything placed reaches below the ground: the Show panel's row and the Controls' I are
+	// listed only then (or while it's on).
+	let anyBelow = false;
 	let wait = 0;
 	const outlines = new Group();
 	outlines.name = 'below-ground outlines';
@@ -150,6 +154,7 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 
 		dirty = false;
 		const keep = new Set( candidates().filter( below ) );
+		anyBelow = keep.size > 0;
 		for ( const entry of [ ...made.keys() ] ) if ( ! keep.has( entry ) ) drop( entry );
 		for ( const entry of keep ) {
 
@@ -171,9 +176,12 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 	onUpdate?.( dt => {
 
 		wait -= dt ?? 0;
-		if ( ! on || ! dirty || wait > 0 ) return;
+		if ( ! dirty || wait > 0 ) return;
 		wait = OUTLINE_WAIT;
-		remake();
+		if ( on ) return remake();
+		// Off, only whether there's anything below (no outlines made).
+		dirty = false;
+		anyBelow = candidates().some( below );
 
 	} );
 
@@ -200,7 +208,7 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 	let starting = true;
 	if ( layers ) layers.addLayer( SEE_BELOW_LAYER, {
 		name: 'Solid ground',
-		count: () => true,
+		count: () => anyBelow ? true : 0,
 		setShown: () => set( ! layers.isLayerShown( SEE_BELOW_LAYER ), ! starting ),
 	} );
 	starting = false;
@@ -209,6 +217,12 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 		get on() {
 
 			return on;
+
+		},
+		// Whether anything placed reaches below the ground (as of the last change).
+		get anyBelow() {
+
+			return anyBelow;
 
 		},
 		// How many items are outlined below the ground now.

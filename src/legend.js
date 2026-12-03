@@ -170,7 +170,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 	function seeBelowRows() {
 
 		const seeBelow = getSeeBelow?.();
-		if ( ! seeBelow ) return [];
+		if ( ! seeBelow || ! ( seeBelow.on || seeBelow.anyBelow ) ) return [];
 		return [ [ [ 'I' ], seeBelow.on ? 'Below ground is shown: I makes the ground solid' : 'See below ground' ] ];
 
 	}

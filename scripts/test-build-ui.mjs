@@ -742,7 +742,9 @@ test( 'a blank site signed out: plain ground with its grid and north arrow, no G
 
 test( 'see below ground (I): a footing below grade on a blank site, hidden by the ground, then seen through it and outlined', async () => {
 
-	// The blank site from the test before: a pad footing 1.5 m down (top 0.9 m below the ground).
+	// The blank site from the test before: nothing below the ground, so no Solid ground row yet.
+	assert.equal( await page.evaluate( () => !! document.querySelector( '#layers [data-layer="solid-ground"]' ) ), false );
+	// A pad footing 1.5 m down (top 0.9 m below the ground).
 	await page.evaluate( async () => {
 
 		await window.twin.models.load( { kind: 'footing', east: 0, north: 0, heading: 0, up: null, params: { label: 'F-BELOW', shape: 'pad', width: 3, length: 3, depth: 0.6, levelBy: 'level', bottom: - 1.5 } } );

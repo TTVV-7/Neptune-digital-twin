@@ -864,7 +864,8 @@ The ground made see-through, to see what's under it: existing foundations, grade
 below grade, dowels and anchor rods, trenches, manholes, what's in a pit (`src/see-below.js`).
 
 - **Switching it:** **I** (not while typing, nor in plan view), or the **Solid ground** row's eye in
-  the Show panel (its eye off is see below). It's remembered with the Show panel's other rows
+  the Show panel (its eye off is see below; the row, and I in the Controls, are listed while
+  anything placed reaches below the ground, or while it's on). It's remembered with the Show panel's other rows
   (`localStorage` `neptune-twin.layers`, already in `BUILD_STORAGE`): no new key.
 - **What it does:** the ground's materials (Google's tiles as they load, a blank site's ground or the
   stand-in, and the earthworks) are drawn at 28 % and behind what's placed (transparent, not writing
