@@ -288,6 +288,27 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 	const labels = [];
 	const parts = [];
 	const label = ( id, s, y, text, align = 'middle', kind = 'note', value, of ) => text !== '' && labels.push( { id, s, y, text, align, kind, value, ...of ? { of } : {} } );
+	// Grout's thickness beside it (s0 to s1 along the line, on base): where it runs on from grout
+	// already labelled at its level (a plate's on a pour's, both 25), the one label, beside both, and
+	// both thicknesses where they differ ("grout 25 / 40"), so two don't land on each other.
+	const groutLabel = ( id, s0, s1, base, thickness, of ) => {
+
+		const y = base + thickness / 2;
+		const mm = mmText( thickness );
+		const by = labels.find( l => l.grout && Math.abs( l.y - y ) <= 0.05 && l.span[ 0 ] <= s1 + unit && l.span[ 1 ] >= s0 - unit );
+		if ( ! by ) {
+
+			if ( label( id, s1 + 0.4 * unit, y, `grout ${ mm }`, 'start', 'level', thickness, of ) ) Object.assign( labels.at( - 1 ), { span: [ s0, s1 ], grout: [ mm ] } );
+			return;
+
+		}
+
+		if ( ! by.grout.includes( mm ) ) by.grout.push( mm );
+		by.text = `grout ${ by.grout.join( ' / ' ) }`;
+		by.span = [ Math.min( by.span[ 0 ], s0 ), Math.max( by.span[ 1 ], s1 ) ];
+		by.s = by.span[ 1 ] + 0.4 * unit;
+
+	};
 	let low = Math.min( ...groundA.map( p => p[ 1 ] ), ...groundB.map( p => p[ 1 ] ) );
 	let high = Math.max( ...groundA.map( p => p[ 1 ] ), ...groundB.map( p => p[ 1 ] ) );
 	const reach = y => {
@@ -500,7 +521,7 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 
 			}
 
-			if ( on.length && label( `grout-${ of }`, Math.max( ...on.map( p => p[ 1 ] ) ) + 0.4 * unit, cTop + c.grout / 2, `grout ${ mmText( c.grout ) }`, 'start', 'level', c.grout, of ) ) labels.at( - 1 ).span = [ on[ 0 ][ 0 ], Math.max( ...on.map( p => p[ 1 ] ) ) ];
+			if ( on.length ) groutLabel( `grout-${ of }`, on[ 0 ][ 0 ], Math.max( ...on.map( p => p[ 1 ] ) ), cTop, c.grout, of );
 			reach( cTop + c.grout );
 
 		}
@@ -593,7 +614,7 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 			if ( grout > 0 ) {
 
 				solids.push( { kind: 'grout', points: rectPoints( p0 - GROUT_SKIRT, p1 + GROUT_SKIRT, top, top + grout ), of } );
-				if ( label( `grout-${ of }`, p1 + GROUT_SKIRT + 0.4 * unit, top + grout / 2, `grout ${ mmText( grout ) }`, 'start', 'level', grout, of ) ) labels.at( - 1 ).span = [ p0 - GROUT_SKIRT, p1 + GROUT_SKIRT ];
+				groutLabel( `grout-${ of }`, p0 - GROUT_SKIRT, p1 + GROUT_SKIRT, top, grout, of );
 
 			}
 

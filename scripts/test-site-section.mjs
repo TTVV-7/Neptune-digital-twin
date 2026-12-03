@@ -504,3 +504,24 @@ test( 'post-installed anchor rods into new concrete: drawn drilled (no embedded 
 	assert.equal( savedSectionSources( [ gradeBeam, wallOn, rods ] ).embeds[ 0 ].existing, false );
 
 } );
+
+test( 'grout under a plate on a pour\'s grout: one label beside both, both thicknesses where they differ', async () => {
+
+	const { savedSectionSources } = await import( '../src/section-sources.js' );
+	const wallRings = [ [ [ - 3, - 0.15 ], [ 3, - 0.15 ], [ 3, 0.15 ], [ - 3, 0.15 ] ] ];
+	const concrete = [ { name: 'P1-W', rings: wallRings, bottom: - 0.6, top: 1.4, status: 'new', grout: 0.025 } ];
+	const line = sectionLine( [ 2.1, - 3 ], [ 2.1, 3 ] );
+	const grouts = drawing => drawing.labels.filter( l => /^grout/.test( l.text ) );
+	const same = siteSection( line, { concrete, ...savedSectionSources( [ gradeBeam, wallOn, rods ] ) } );
+	assert.deepEqual( grouts( same ).map( l => l.text ), [ 'grout 25' ] );
+	// Beside the wider of the two (the plate's skirt past the wall's 0.3 m).
+	near( grouts( same )[ 0 ].span[ 1 ], 3.25, 1e-6 );
+	assert.equal( same.fills.filter( f => f.kind === 'grout' ).length, 2 );
+	const thicker = { ...rods, params: { ...rods.params, grout: 0.04 } };
+	const differ = siteSection( line, { concrete, ...savedSectionSources( [ gradeBeam, wallOn, thicker ] ) } );
+	assert.deepEqual( grouts( differ ).map( l => l.text ), [ 'grout 25 / 40' ] );
+	// Apart (another pour's grout 1 m up): each its own.
+	const apart = siteSection( line, { concrete: [ ...concrete, { name: 'P2', rings: [ [ [ 2, 1 ], [ 2.5, 1 ], [ 2.5, 2 ], [ 2, 2 ] ] ], bottom: 1.4, top: 2.4, status: 'new', grout: 0.025 } ] } );
+	assert.equal( grouts( apart ).length, 2 );
+
+} );
