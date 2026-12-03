@@ -141,7 +141,7 @@ before( async () => {
 	server = await startWorker( { port: PORT, config: 'wrangler.drive.jsonc', assets: assetsOf(), vars: {
 		GOOGLE_MAPS_API_KEY: 'test-maps-key-not-real', GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_JWKS_URL: keys.url, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
 		SUPPORTER_PAYMENT_LINK: 'https://buy.stripe.com/test_pass', SUPPORTER_PAYMENT_LINK_ID: '', BUILD_PAYMENT_LINK: 'https://buy.stripe.com/test_build', BUILD_PAYMENT_LINK_ID: BUILD_LINK_ID,
-		ADMIN_EMAILS: 'boss@example.com', MCP_HOURLY: '200', BUILD_LAYOUT_LIMIT: '4',
+		ADMIN_EMAILS: 'boss@example.com', MCP_HOURLY: '200', BUILD_LAYOUT_LIMIT: '5',
 	} } );
 	// Signed in on Build Pro, Claude connected.
 	const signed = await call( '/build/api/session', { method: 'POST', body: { credential: await makeToken( googleKey, { sub: 'shapes-pro', email: 'shapes@example.com', name: 'Sam Shapes' } ) }, headers: { Origin: server.base } } );
@@ -506,5 +506,139 @@ test( 'an anchor block set on existing work: on, job-built forms, a cage, dowels
 	const view = await tool( 'view_section', { project_id: site, index: sections.at( - 1 ).index, scale: 50 } );
 	assert.equal( view.error, false, view.text );
 	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-section-extrude-dowels.png' ), Buffer.from( view.content.find( c => c.type === 'image' ).data, 'base64' ) );
+
+} );
+
+test( 'below ground in the editor: existing foundations, a grade beam and pedestals placed by the MCP with levels and a datum, seen through the blank site\'s ground', async () => {
+
+	// As the owner lays out a site: a datum, existing work below grade by EL (a foundation and a grade
+	// beam, tagged VERIFY ON SITE), existing pedestals up through the ground (one cut), and a new
+	// block set on the foundation with its dowels and rods.
+	const made = await tool( 'create_project', { name: 'Below ground', blank: true } );
+	assert.equal( made.error, false, made.text );
+	const site = made.value.project_id;
+	const v = async () => ( await tool( 'get_project', { project_id: site } ) ).value.version;
+	const rect = ( a, b, c, d ) => [ P( a, b ), P( c, b ), P( c, d ), P( a, d ) ];
+	const datum = await tool( 'set_datum', { project_id: site, el: 100 } );
+	assert.equal( datum.error, false, datum.text );
+	for ( const args of [
+		{ label: 'EX-FDN', points: rect( - 2, - 2, 2, 2 ), bottom_el: 97.5, top_el: 98.4, verify: true },
+		{ label: 'EX-GB', points: rect( 2, - 0.3, 9, 0.3 ), bottom_el: 98.6, top_el: 99.3, verify: true },
+		{ label: 'EX-PED1', points: rect( 8, - 0.5, 9, 0.5 ), bottom_el: 98.6, top_el: 100.8, verify: true },
+		{ label: 'EX-PED2', points: rect( 8, 2, 9, 3 ), bottom_el: 98.6, top_el: 100.8, verify: true },
+	] ) {
+
+		const added = await tool( 'add_existing', { project_id: site, version: await v(), ...args } );
+		assert.equal( added.error, false, added.text );
+
+	}
+
+	const cut = await tool( 'cut_existing', { project_id: site, version: await v(), index: 2, cut_at_el: 100.2 } );
+	assert.equal( cut.error, false, cut.text );
+	const block = await tool( 'add_concrete', { project_id: site, version: await v(), element: 'extrude', label: 'BLK', points: rect( - 1, - 1, 1, 1 ), on: 0, height: 2.1, dowels: [ { into: 0, face: 'bottom', size: '20M', spacing: 0.3 } ] } );
+	assert.equal( block.error, false, block.text );
+	const rods = await tool( 'add_embed', { project_id: site, version: await v(), into: 4, east: 0, north: 0, label: 'AR1', plate: { width: 0.4, length: 0.4, thickness: 0.025 } } );
+	assert.equal( rods.error, false, rods.text );
+
+	const page = await browser.newPage( { viewport: { width: 1280, height: 800 } } );
+	const errors = [];
+	page.on( 'pageerror', e => errors.push( String( e ) ) );
+	await page.route( '**/*', route => route.request().url().startsWith( server.base ) ? route.continue() : route.abort() );
+	const signed = await page.context().request.post( `${ server.base }/build/api/session`, { data: { credential: await makeToken( googleKey, { sub: 'shapes-pro', email: 'shapes@example.com', name: 'Sam Shapes' } ) }, headers: { Origin: server.base } } );
+	assert.equal( signed.status(), 200 );
+	const link = new URL( ( await tool( 'get_project', { project_id: site } ) ).value.editor );
+	await page.goto( server.base + link.pathname + link.search );
+	await page.waitForFunction( () => window.twin?.seeBelow && window.twin.models.entries.filter( e => e.kind === 'existing-structure' && ! e.placing ).length === 4 && window.twin.models.entries.some( e => e.kind === 'extrude' && ! e.placing ), null, { timeout: 60000 } );
+	await page.evaluate( () => {
+
+		const { controls, camera } = window.twin;
+		controls.setMode( 'fly' );
+		controls.setPose( camera.position.clone().set( - 9, 9, - 9 ), 320, - 35 );
+
+	} );
+	await page.mouse.move( 5, 5 );
+	await page.waitForTimeout( 1500 );
+	// The button beside Plan O, and the Show panel's row, there whatever's placed.
+	const state = () => page.evaluate( () => {
+
+		const { seeBelow, scene } = window.twin;
+		const materials = [];
+		scene.getObjectByName( 'blank-site-ground' )?.traverse( o => o.isMesh && materials.push( o.material ) );
+		const button = document.getElementById( 'below-toggle' );
+		return {
+			on: seeBelow.on,
+			anyBelow: seeBelow.anyBelow,
+			outlined: seeBelow.outlined,
+			opacity: Math.min( ...materials.map( m => m.transparent ? m.opacity : 1 ) ),
+			button: button && getComputedStyle( button ).display !== 'none' ? button.getAttribute( 'aria-pressed' ) : null,
+			row: !! document.querySelector( '#layers [data-layer="solid-ground"]' ),
+		};
+
+	} );
+	const off = await state();
+	assert.deepEqual( [ off.on, off.anyBelow, off.opacity, off.button, off.row ], [ false, true, 1, 'false', true ], JSON.stringify( off ) );
+	// Where the buried foundation is on the screen (its middle, under the ground).
+	const clip = await page.evaluate( () => {
+
+		const { camera } = window.twin;
+		const v = camera.position.clone().set( 0, - 1.8, 0 ).project( camera );
+		const [ x, y ] = [ ( v.x + 1 ) / 2 * innerWidth, ( 1 - v.y ) / 2 * innerHeight ];
+		return { x: Math.round( x - 60 ), y: Math.round( y - 60 ), width: 120, height: 120 };
+
+	} );
+	const before = await page.screenshot( { clip } );
+	if ( SHOTS ) await page.screenshot( { path: join( SHOTS, 'mcp-below-ground-off.png' ) } );
+	await page.click( '#below-toggle' );
+	await page.waitForFunction( () => window.twin.seeBelow.outlined >= 4, null, { timeout: 10000 } );
+	await page.waitForTimeout( 600 );
+	const on = await state();
+	assert.equal( on.on, true );
+	assert.equal( on.button, 'true' );
+	assert.ok( on.opacity < 0.5, `the ground see-through (${ on.opacity })` );
+	const after = await page.screenshot( { clip } );
+	if ( SHOTS ) await page.screenshot( { path: join( SHOTS, 'mcp-below-ground-on.png' ) } );
+	// The foundation shows where the ground was: its pixels changed, and its outline's yellow is there.
+	const sharp = require( 'sharp' );
+	const [ a, b ] = await Promise.all( [ before, after ].map( png => sharp( png ).raw().toBuffer( { resolveWithObject: true } ) ) );
+	let differ = 0, yellow = 0;
+	for ( let i = 0; i < a.data.length; i += a.info.channels ) {
+
+		if ( Math.abs( a.data[ i ] - b.data[ i ] ) + Math.abs( a.data[ i + 1 ] - b.data[ i + 1 ] ) + Math.abs( a.data[ i + 2 ] - b.data[ i + 2 ] ) > 60 ) differ ++;
+		if ( b.data[ i ] > 200 && b.data[ i + 1 ] > 170 && b.data[ i + 2 ] < 120 ) yellow ++;
+
+	}
+
+	assert.ok( differ > a.info.width * a.info.height * 0.25, `pixels changed: ${ differ }` );
+	assert.ok( yellow > 20, `outline pixels: ${ yellow }` );
+	// The VERIFY ON SITE tags: none overlapping another on the screen, and small.
+	const tags = await page.evaluate( () => {
+
+		const { camera, models } = window.twin;
+		const boxes = [];
+		for ( const e of models.entries ) e.pivot.traverse( o => {
+
+			if ( ! o.isSprite || o.name !== 'VERIFY ON SITE' || ! o.visible ) return;
+			const p = o.getWorldPosition( camera.position.clone() );
+			const d = p.distanceTo( camera.position );
+			const px = o.getWorldScale( p.clone() ).y / ( 2 * Math.tan( camera.fov * Math.PI / 360 ) * d ) * innerHeight;
+			p.project( camera );
+			const [ x, y ] = [ ( p.x + 1 ) / 2 * innerWidth, ( 1 - p.y ) / 2 * innerHeight ];
+			boxes.push( { left: x - px * 3, right: x + px * 3, top: y - px, bottom: y, px } );
+
+		} );
+		const overlaps = boxes.filter( ( b, i ) => boxes.some( ( c, j ) => j !== i && b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top ) ).length;
+		return { shown: boxes.length, overlaps, tallest: Math.max( ...boxes.map( b => b.px ) ), ...window.twin.verifyTags.counts };
+
+	} );
+	assert.equal( tags.all, 4 );
+	assert.ok( tags.shown >= 1 );
+	assert.equal( tags.overlaps, 0, JSON.stringify( tags ) );
+	assert.ok( tags.tallest <= 20, JSON.stringify( tags ) );
+	// Off again: the ground as it was.
+	await page.keyboard.press( 'KeyI' );
+	const back = await state();
+	assert.deepEqual( [ back.on, back.opacity, back.button ], [ false, 1, 'false' ] );
+	assert.deepEqual( errors, [] );
+	await page.close();
 
 } );
