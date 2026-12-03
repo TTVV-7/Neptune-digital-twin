@@ -542,6 +542,17 @@ test( 'a pedestal against two existing blocks: cast-in dowels, grout on its top,
 	// Saved as it was given (the embed kind too).
 	const saved = await page.evaluate( () => window.twin.layout.getData().items.find( item => item.kind === 'embed' ) );
 	assert.deepEqual( saved.params, { label: 'AR1', diameter: 0.4, plateWidth: 0.5, plateLength: 0.5, grout: 0.03, on: pedestalId } );
+	// Post-installed rods in the same new pedestal: holes and adhesive cartridges in the takeoff.
+	const post = await place( 'embed', { label: 'AR2', on: pedestalId, size: 'M20', count: 4, diameter: 0.75, embed: 0.2, install: 'post-installed', adhesive: 'HIT-RE500' }, e, n );
+	await frames( 2 );
+	const drilled = await page.evaluate( () => {
+
+		const row = window.twin.concrete.takeoffNow( 'pour' ).rows.find( r => r.group === 'Pour 2' );
+		return { holes: row.holes, cartridges: row.cartridgeCount };
+
+	} );
+	assert.deepEqual( drilled, { holes: 4, cartridges: { '500 mL HIT-RE500': 1 } } );
+	assert.deepEqual( await page.evaluate( i => window.twin.layout.getData().items.find( item => item.params?.label === 'AR2' ).params, post ), { label: 'AR2', size: 'M20', diameter: 0.75, embed: 0.2, install: 'post-installed', adhesive: 'HIT-RE500', on: pedestalId } );
 	await focus( rods );
 	await pose( e + 2.6, n - 2.6, 2.4, - 45, - 28 );
 	await sceneShot( 'pedestal-dowels-anchor-rods-grout' );
