@@ -1171,6 +1171,11 @@ code {
 	pointer-events: none;
 }
 
+/* While it's being used (finding a site, a blank site's slope), over the Show panel's top. */
+.site-picker:focus-within {
+	z-index: 1003;
+}
+
 body.library-open .site-picker {
 	left: 572px;
 }

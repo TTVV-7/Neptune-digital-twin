@@ -740,6 +740,80 @@ test( 'a blank site signed out: plain ground with its grid and north arrow, no G
 
 } );
 
+test( 'see below ground (I): a footing below grade on a blank site, hidden by the ground, then seen through it and outlined', async () => {
+
+	// The blank site from the test before: nothing below the ground, so no Solid ground row yet.
+	assert.equal( await page.evaluate( () => !! document.querySelector( '#layers [data-layer="solid-ground"]' ) ), false );
+	// A pad footing 1.5 m down (top 0.9 m below the ground).
+	await page.evaluate( async () => {
+
+		await window.twin.models.load( { kind: 'footing', east: 0, north: 0, heading: 0, up: null, params: { label: 'F-BELOW', shape: 'pad', width: 3, length: 3, depth: 0.6, levelBy: 'level', bottom: - 1.5 } } );
+
+	} );
+	// Looking down at it from the south-east, close.
+	await page.evaluate( () => window.twin.controls.setPose( window.twin.camera.position.clone().set( - 7, 6, - 7 ), 315, - 35 ) );
+	await page.mouse.move( 5, 5 );
+	await page.waitForTimeout( 1200 );
+	// Where the footing is on the screen.
+	const clip = await page.evaluate( () => {
+
+		const { camera, renderer } = window.twin;
+		const v = camera.position.clone().set( 0, - 1.2, 0 ).project( camera );
+		const r = renderer.domElement.getBoundingClientRect();
+		const [ x, y ] = [ r.left + ( v.x + 1 ) / 2 * r.width, r.top + ( 1 - v.y ) / 2 * r.height ];
+		return { x: Math.max( 0, x - 90 ), y: Math.max( 0, y - 90 ), width: 180, height: 180 };
+
+	} );
+	const state = () => page.evaluate( () => {
+
+		const { seeBelow, scene } = window.twin;
+		const ground = scene.getObjectByName( 'blank-site-ground' );
+		const materials = [];
+		ground?.traverse( o => o.isMesh && materials.push( o.material ) );
+		return {
+			on: seeBelow.on,
+			outlined: seeBelow.outlined,
+			opacity: Math.min( ...materials.map( m => m.transparent ? m.opacity : 1 ) ),
+			body: document.body.classList.contains( 'see-below' ),
+			row: !! document.querySelector( '#layers [data-layer="solid-ground"]' ),
+			legend: document.body.textContent.includes( 'See below ground' ),
+		};
+
+	} );
+	const off = await state();
+	assert.equal( off.on, false );
+	assert.equal( off.opacity, 1, 'the ground is solid' );
+	assert.equal( off.row, true, 'a Solid ground row in the Show panel' );
+	const before = await page.screenshot( { clip } );
+	await shot( 'below-ground-off' );
+
+	// I: the ground see-through and the footing outlined.
+	await page.keyboard.press( 'KeyI' );
+	await page.waitForFunction( () => window.twin.seeBelow.on && window.twin.seeBelow.outlined > 0, null, { timeout: 10000 } );
+	await page.waitForTimeout( 800 );
+	const on = await state();
+	assert.ok( on.opacity < 0.5, `the ground see-through (${ on.opacity })` );
+	assert.ok( on.outlined >= 1 );
+	assert.equal( on.body, true );
+	const after = await page.screenshot( { clip } );
+	await shot( 'below-ground-on' );
+	assert.notDeepEqual( before, after, 'the footing shows where the ground was' );
+	// The outline's yellow is there.
+	const { data, info } = await require( 'sharp' )( after ).raw().toBuffer( { resolveWithObject: true } );
+	let yellow = 0;
+	for ( let i = 0; i < data.length; i += info.channels ) if ( data[ i ] > 200 && data[ i + 1 ] > 170 && data[ i + 2 ] < 120 ) yellow ++;
+	assert.ok( yellow > 40, `yellow outline pixels: ${ yellow }` );
+
+	// The Show panel's row puts the ground back, and is remembered with the panel.
+	await page.evaluate( () => window.twin.seeBelow.set( false ) );
+	const back = await state();
+	assert.equal( back.on, false );
+	assert.equal( back.opacity, 1 );
+	assert.equal( back.body, false );
+	await page.evaluate( () => window.twin.models.entries.filter( e => e.state?.params?.label === 'F-BELOW' ).forEach( e => window.twin.models.remove( e ) ) );
+
+} );
+
 test( 'a blank project from the dashboard: no 3D map view, placing and flattening on it, its slope, and the free plan\'s one project', async () => {
 
 	await page.goto( `${ server.base }/build/` );

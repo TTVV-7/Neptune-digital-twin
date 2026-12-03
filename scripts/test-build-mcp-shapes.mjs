@@ -264,6 +264,42 @@ test( 'a section by points and depth, and view_section\'s picture', async () => 
 
 } );
 
+test( 'view_section draws dowels, anchor rods, the plate and grout, and stacks its labels with leaders', async () => {
+
+	// Section B-B: an existing grade beam, a wall on it dowelled in with grout on its top, anchor rods
+	// with a plate on grout in the wall's top; the beam's tag no longer on the wall's.
+	const id = ( await tool( 'create_project', { name: 'Dowels', blank: true } ) ).value.project_id;
+	const beam = await tool( 'add_existing', { project_id: id, label: 'EX-GB-SOUTH', points: [ P( - 4, - 0.4 ), P( 4, - 0.4 ), P( 4, 0.4 ), P( - 4, 0.4 ) ], bottom: - 1.2, top: - 0.6 } );
+	assert.equal( beam.error, false, beam.text );
+	const v = async () => ( await tool( 'get_project', { project_id: id } ) ).value.version;
+	const wall = await tool( 'add_concrete', { project_id: id, version: await v(), element: 'wall', label: 'P1-W', points: [ P( - 3, 0 ), P( 3, 0 ) ], thickness: 0.3, height: 2, on: 0, dowels: { size: '25M', spacing: 0.35, face: 'top' }, grout: { thickness: 0.025 } } );
+	assert.equal( wall.error, false, wall.text );
+	const rods = await tool( 'add_embed', { project_id: id, version: await v(), into: 1, east: 2, north: 0, label: 'AR1', plate: { width: 0.4, length: 0.4, thickness: 0.025 }, grout: { thickness: 0.025 } } );
+	assert.equal( rods.error, false, rods.text );
+	assert.equal( ( await tool( 'add_section', { project_id: id, points: [ P( 2.1, - 3 ), P( 2.1, 3 ) ], label: 'B' } ) ).error, false );
+	const index = ( await tool( 'get_project', { project_id: id } ) ).value.sections[ 0 ].index;
+	const view = await tool( 'view_section', { project_id: id, index, scale: 25 } );
+	assert.equal( view.error, false, view.text );
+	assert.match( view.text, /Dowels: P1-W: 25M dowels @\d+, \d+ embed, epoxied into EX-GB-SOUTH/ );
+	assert.match( view.text, /Anchor rods: AR1: 4 3\/4" rods, 300 embed, 150 proj, PL 25/ );
+	assert.match( view.text, /Grout: .*grout 25 mm/ );
+	const bytes = Buffer.from( view.content.find( c => c.type === 'image' ).data, 'base64' );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-section-b-dowels.png' ), bytes );
+	const { data, info } = await require( 'sharp' )( bytes ).raw().toBuffer( { resolveWithObject: true } );
+	// The dowels' orange and the epoxied part's red are in it.
+	let orange = 0, red = 0;
+	for ( let i = 0; i < data.length; i += info.channels ) {
+
+		const [ r, g, b ] = [ data[ i ], data[ i + 1 ], data[ i + 2 ] ];
+		if ( r > 150 && g > 70 && g < 120 && b < 60 ) orange ++;
+		if ( r > 160 && g < 70 && b < 60 ) red ++;
+
+	}
+
+	assert.ok( orange > 30 && red > 20, `orange ${ orange }, red ${ red }` );
+
+} );
+
 test( 'import_underlay, list_layers, and outlines and paths off its layers', async () => {
 
 	const dxf = readFileSync( join( ROOT, 'scripts', 'fixtures', 'r2000-site-mm.dxf' ), 'utf8' );

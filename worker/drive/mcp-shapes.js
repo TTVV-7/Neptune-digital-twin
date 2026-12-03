@@ -22,6 +22,7 @@ import { POINT_MM, PdfError, parsePdf, pdfInMillimetres, pdfReferences, pdfScale
 import { KIND as UNDERLAY, UNITS, decodeLayer, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, simplifyLine, underlayRoom } from '../../src/cad-underlay-design.js';
 import { base64 } from './site-view.js';
 import { sectionView } from './section-view.js';
+import { savedSectionSources } from '../../src/section-sources.js';
 
 const round = v => Math.round( v * 100 ) / 100;
 const round3 = v => Math.round( v * 1000 ) / 1000;
@@ -986,7 +987,7 @@ export function concreteSources( kit, items ) {
 			const rings = extrudeRings( item );
 			const levels = extrudeLevels( p, 0, onTopOf( item, p, items ) );
 			const tiers = sectionTiers( solidShape( p ), levels.bottom ).map( ( t, k ) => ( { rings: [ rings[ k ] ], bottom: t.bottom, top: t.top, chamfer: t.chamfer } ) );
-			return [ { name: p.label || item.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut, verify: p.verify, condition: p.condition, adjacent: p.adjacent.map( nameOf ).filter( Boolean ) } ];
+			return [ { name: p.label || item.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut, verify: p.verify, condition: p.condition, adjacent: p.adjacent.map( nameOf ).filter( Boolean ), ...p.status === 'new' && p.grout > 0 ? { grout: p.grout } : {} } ];
 
 		}
 
@@ -1005,7 +1006,10 @@ export function concreteSources( kit, items ) {
 
 			const rings = ringsOnSite( item );
 			const levels = levelsOf( item, items );
-			return [ { name: item.params?.label || item.name, rings, bottom: levels.bottom, top: levels.top, status: kit.pourOf( item ).status } ];
+			const p = kit.pourOf( item );
+			// Grout on its top (not a slab's: pour-works.js groutOf).
+			const grout = p.status !== 'existing' && p.status !== 'demo' && p.grout > 0 && item.kind !== 'slab' ? { grout: p.grout } : {};
+			return [ { name: item.params?.label || item.name, rings, bottom: levels.bottom, top: levels.top, status: p.status, ...grout } ];
 
 		}
 
@@ -1034,7 +1038,8 @@ async function viewSection( kit, context, args ) {
 	const fall = blank ? Math.tan( Math.atan( blank.slope / 100 ) ) : 0;
 	const toward = blank ? blank.toward * DEG : 0;
 	const groundAt = ( e, n ) => blank ? - fall * ( e * Math.sin( toward ) + n * Math.cos( toward ) ) : 0;
-	const sources = { groundBefore: groundAt, concrete: concreteSources( kit, layout.items ), datum: el };
+	// Dowels (drilled and epoxied, or cast in) and anchor rods with their plates and grout too.
+	const sources = { groundBefore: groundAt, concrete: concreteSources( kit, layout.items ), ...savedSectionSources( layout.items ), datum: el };
 	const drawing = siteSection( sectionLine( line.a, line.b, line.looks ), sources, { below: params.below, levelStep: 0.5 } );
 	const name = sectionName( params );
 	const view = await sectionView( drawing, { scale, vertical, title: `${ name } (looking ${ looksText( line ) })` } );
@@ -1044,6 +1049,19 @@ async function viewSection( kit, context, args ) {
 	const words = [
 		`${ name }, from (${ round( line.a[ 0 ] ) }, ${ round( line.a[ 1 ] ) }) to (${ round( line.b[ 0 ] ) }, ${ round( line.b[ 1 ] ) }), ${ round( line.length ) } m, looking ${ looksText( line ) }: drawn at 1:${ view.scale }${ view.refitted ? ` (refitted: the scale asked for made too big a picture)` : '' }${ vertical !== 1 ? `, its heights ${ vertical } times` : '' }, ${ view.width } × ${ view.height } px.`,
 		said.length ? `It cuts: ${ said.join( '; ' ) }.` : 'It cuts no concrete or existing structures.',
+		// The dowels and anchor rods it passes (within half their spacing, or the rods' pattern), and grout.
+		...[ [ 'Dowels', 'dowels' ], [ 'Anchor rods', 'embed' ] ].map( ( [ what, kind ] ) => {
+
+			const named = drawing.labels.filter( l => l.kind === 'rebar' && l.id.startsWith( kind === 'embed' ? 'embed-' : 'dowels-' ) ).map( l => kind === 'dowels' ? `${ l.of }: ${ l.text }` : l.text );
+			return named.length ? `${ what }: ${ [ ...new Set( named ) ].join( '; ' ) } (sizes in mm).` : '';
+
+		} ).filter( Boolean ),
+		...( () => {
+
+			const grout = drawing.labels.filter( l => l.id.startsWith( 'grout-' ) ).map( l => `${ l.of } ${ l.text } mm` );
+			return grout.length ? [ `Grout: ${ grout.join( '; ' ) }.` ] : [];
+
+		} )(),
 		`New concrete stippled, existing hatched grey, demo hatched red; levels ${ el === null ? 'm above the site point' : 'in EL' }. The ground is ${ blank ? 'the blank site\'s slope' : 'drawn level at the site point (the server doesn\'t know the terrain)' }; the editor's section card (its P panel's Open section) also cuts the terrain, pits, trenches and manholes.`,
 	].join( '\n' );
 	return { content: [ { type: 'text', text: words }, { type: 'image', data: base64( view.bytes ), mimeType: view.mimeType } ] };
