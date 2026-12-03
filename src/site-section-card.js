@@ -1,4 +1,4 @@
-import { SECTION, chainageText, looksText, sectionName, siteSection } from './site-section.js';
+import { SECTION, chainageText, looksText, sectionName, siteSection, staggerLabels } from './site-section.js';
 import { isTyping } from './walk.js';
 
 // The drawing of a section line (section-lines.js): a card, as the pit's section card
@@ -48,7 +48,7 @@ const escape = text => String( text ).replace( /[&<>"']/g, c => ( { '&': '&amp;'
 const f = v => ( Math.round( v * 100 ) / 100 ).toString();
 const pathOf = ( points, close = false ) => points.map( ( [ x, y ], i ) => `${ i ? 'L' : 'M' }${ f( x ) } ${ f( y ) }` ).join( '' ) + ( close ? 'Z' : '' );
 // Fills drawn with a pattern, by kind.
-const PATTERNS = { soil: 'ss-soil', dug: 'ss-dug', piled: 'ss-fill', concrete: 'ss-concrete', bedding: 'ss-bedding', existing: 'ss-existing', demo: 'ss-demo' };
+const PATTERNS = { soil: 'ss-soil', dug: 'ss-dug', piled: 'ss-fill', concrete: 'ss-concrete', bedding: 'ss-bedding', existing: 'ss-existing', demo: 'ss-demo', grout: 'ss-grout' };
 
 // On a print sheet (tidy), at 1:500 and smaller, these figures are left out: the spoil setback, the
 // adjacent-load line, the tiebacks' no-dig, free and bond lengths, angle and cover (the panel and the
@@ -63,11 +63,21 @@ const CHAR_WIDTH = 0.55;
 const LINE_STYLE = {
 	line: { width: 0.25 }, before: { width: 0.18 }, after: { width: 0.4 }, surface: { width: 0.4 }, ground: { width: 0.15 }, level: { width: 0.15 }, free: { width: 0.2 },
 	groundwater: { colour: '#0066cc' }, nodig: { colour: '#cc3300', dash: [ 1, 0.5 ] }, wedge: { colour: '#cc3300', dash: [ 0.6, 0.8 ] },
+	// Dowels and anchor rods: bars as lines, a nut a tick; the part of a dowel drilled and epoxied
+	// into existing work dashed.
+	dowel: { width: 0.35 }, rod: { width: 0.35 }, nut: { width: 0.6 }, epoxied: { width: 0.35, dash: [ 0.8, 0.4 ] }, leader: { width: 0.12 },
 };
 // What's cut that a level beside something else isn't put over.
-const SOLIDS = [ 'concrete', 'existing', 'demo', 'item' ];
+const SOLIDS = [ 'concrete', 'existing', 'demo', 'item', 'grout', 'plate' ];
 // Fills drawn without an outline.
 const UNOUTLINED = [ 'soil', 'dug', 'piled', 'cut', 'todo' ];
+// Labels over their items are stacked this far apart (mm), and kept this far below the drawing's top.
+const LABEL_GAP = 0.8;
+// A line of text's height over its size (its ascent and descent, as the browser lays it out).
+const LINE_HEIGHT = 1.2;
+// A character's width over the size, wide enough for the bold rebar labels.
+const BOLD_WIDTH = 0.6;
+const LABEL_ROOM = 1;
 
 // The section's drawing (site-section.js siteSection) at 1 : scale across and `exaggeration` times
 // that up, in millimetres on paper: { svg, width, height, vectors } (mm). label: the section's
@@ -82,8 +92,41 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 
 	const k = 1000 / scale;
 	const kv = k * exaggeration;
-	const { from, to, top, bottom } = drawing;
-	const width = MARGIN.left + ( to - from ) * k + MARGIN.right;
+	const { from, to, bottom } = drawing;
+	// Labels over their items, stacked where they'd land on each other (staggerLabels): the drawing
+	// goes up as far as they do.
+	const solidsOf = ( mapAt ) => drawing.fills.filter( fill => fill.of && SOLIDS.includes( fill.kind ) ).map( fill => {
+
+		const points = fill.points.map( p => mapAt( ...p ) );
+		return { of: fill.of, x0: Math.min( ...points.map( p => p[ 0 ] ) ), x1: Math.max( ...points.map( p => p[ 0 ] ) ), y0: Math.min( ...points.map( p => p[ 1 ] ) ), y1: Math.max( ...points.map( p => p[ 1 ] ) ) };
+
+	} );
+	const overs = drawing.labels.filter( l => l.above && Number.isFinite( l.value ) );
+	const stacked = atTop => {
+
+		const mapAt = ( s, level ) => [ MARGIN.left + ( s - from ) * k, MARGIN.top + ( atTop - level ) * kv ];
+		const boxes = overs.map( l => {
+
+			const [ ax, ay ] = mapAt( l.at?.[ 0 ] ?? l.s, l.value );
+			// Dowels' and rods' labels go clear of the pour they're in too.
+			return { x: ax, y: ay, w: String( l.text ).length * TEXT * BOLD_WIDTH, h: TEXT * LINE_HEIGHT, align: l.align, of: l.kind === 'rebar' ? undefined : l.of };
+
+		} );
+		return staggerLabels( boxes, { obstacles: solidsOf( mapAt ), gap: LABEL_GAP, x0: MARGIN.left } );
+
+	};
+	let top = drawing.top;
+	let placedOver = stacked( top );
+	const highest = Math.min( Infinity, ...placedOver.map( b => b.y0 ) );
+	if ( highest < LABEL_ROOM ) {
+
+		top += ( LABEL_ROOM - highest ) / kv;
+		placedOver = stacked( top );
+
+	}
+
+	// Clear of the levels down the left; the sheet wider where one goes further right than the drawing.
+	const width = Math.max( MARGIN.left + ( to - from ) * k + MARGIN.right, ...placedOver.map( b => b.x1 + 2 ) );
 	const height = MARGIN.top + ( top - bottom ) * kv + MARGIN.bottom;
 	const x = s => MARGIN.left + ( s - from ) * k;
 	const y = level => MARGIN.top + ( top - level ) * kv;
@@ -105,6 +148,8 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 		// Existing concrete hatched at 45° (ANSI31), demo hatched red.
 		'<pattern id="ss-existing" patternUnits="userSpaceOnUse" width="1.5" height="1.5" patternTransform="rotate(45)"><rect width="1.5" height="1.5" class="ss-existing-ground"/><line x1="0" y1="0" x2="0" y2="1.5" class="ss-existing-hatch"/></pattern>',
 		'<pattern id="ss-demo" patternUnits="userSpaceOnUse" width="1.5" height="1.5" patternTransform="rotate(-45)"><rect width="1.5" height="1.5" class="ss-demo-ground"/><line x1="0" y1="0" x2="0" y2="1.5" class="ss-demo-hatch"/></pattern>',
+		// Grout: a fine cross-hatch.
+		'<pattern id="ss-grout" patternUnits="userSpaceOnUse" width="0.6" height="0.6" patternTransform="rotate(45)"><rect width="0.6" height="0.6" class="ss-grout-ground"/><line x1="0" y1="0" x2="0" y2="0.6" class="ss-grout-hatch"/><line x1="0" y1="0" x2="0.6" y2="0" class="ss-grout-hatch"/></pattern>',
 		'</defs>' );
 
 	// Where words already are (tidy): boxes { x0, x1, y0, y1 } in mm, the levels' in the margin first.
@@ -146,7 +191,7 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 	for ( const fill of drawing.fills ) {
 
 		const pattern = PATTERNS[ fill.kind ];
-		const data = [ fill.member ? ` data-member="${ fill.member }"` : '', fill.cut ? ' data-cut=""' : '', fill.of ? ` data-of="${ escape( fill.of ) }"` : '', fill.material ? ` data-material="${ fill.material }"` : '' ].join( '' );
+		const data = [ fill.member ? ` data-member="${ fill.member }"` : '', fill.cut ? ' data-cut=""' : '', fill.of ? ` data-of="${ escape( fill.of ) }"` : '', fill.material ? ` data-material="${ fill.material }"` : '', fill.epoxied ? ' data-epoxied=""' : '' ].join( '' );
 		parts.push( `<path class="xs-fill xs-${ fill.kind }${ fill.beyond ? ' xs-beyond' : '' }"${ pattern ? ` fill="url(#${ pattern })"` : '' }${ data } d="${ pathOf( fill.points.map( p => map( ...p ) ), true ) }"/>` );
 		if ( ! UNOUTLINED.includes( fill.kind ) ) vline( fill.points.map( p => map( ...p ) ), { width: 0.18, ...fill.beyond ? { dash: [ 1, 0.6 ] } : {} }, true );
 
@@ -154,8 +199,8 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 
 	for ( const line of drawing.lines ) {
 
-		drawn( `<path class="xs-line xs-${ line.kind }${ line.dashed ? ' xs-dashed' : '' }"${ line.of ? ` data-of="${ escape( line.of ) }"` : '' } d="${ pathOf( line.points.map( p => map( ...p ) ) ) }"/>` );
-		const style = { ...LINE_STYLE.line, ...LINE_STYLE[ line.kind ] };
+		drawn( `<path class="xs-line xs-${ line.kind }${ line.dashed ? ' xs-dashed' : '' }${ line.embedded ? ' xs-embedded' : '' }${ line.epoxied ? ' xs-epoxied' : '' }"${ line.of ? ` data-of="${ escape( line.of ) }"` : '' } d="${ pathOf( line.points.map( p => map( ...p ) ) ) }"/>` );
+		const style = { ...LINE_STYLE.line, ...LINE_STYLE[ line.kind ], ...line.epoxied ? LINE_STYLE.epoxied : {} };
 		vline( line.points.map( p => map( ...p ) ), line.dashed && ! style.dash ? { ...style, dash: [ 1.5, 1 ] } : style );
 
 	}
@@ -186,13 +231,29 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 	}
 
 	// What's cut (concrete, existing work, items): a level beside one isn't put over another.
-	const solidBoxes = drawing.fills.filter( fill => fill.of && SOLIDS.includes( fill.kind ) ).map( fill => {
+	const solidBoxes = solidsOf( map );
+	// Those over their items first, where staggerLabels put them, a leader back to the item where
+	// they were moved up off it.
+	overs.forEach( ( l, i ) => {
 
-		const points = fill.points.map( p => map( ...p ) );
-		return { of: fill.of, x0: Math.min( ...points.map( p => p[ 0 ] ) ), x1: Math.max( ...points.map( p => p[ 0 ] ) ), y0: Math.min( ...points.map( p => p[ 1 ] ) ), y1: Math.max( ...points.map( p => p[ 1 ] ) ) };
+		const b = placedOver[ i ];
+		const [ lx, ly ] = [ ( b.x0 + b.x1 ) / 2, ( b.y0 + b.y1 ) / 2 ];
+		if ( b.leader ) {
+
+			const [ [ ax, ay ], [ bx, by ] ] = b.leader;
+			drawn( `<path class="xs-leader" data-of="${ escape( l.of ?? '' ) }" d="M${ f( ax ) } ${ f( ay ) }L${ f( bx ) } ${ f( by ) }"/>` );
+			vline( [ [ ax, ay ], [ bx, by ] ], LINE_STYLE.leader );
+
+		}
+
+		if ( tidy ) taken.push( { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 } );
+		drawn( `<text class="xs-label xs-${ l.kind } xs-staggered" data-id="${ escape( l.id ) }"${ l.value === undefined ? '' : ` data-value="${ l.value }"` } data-row="${ b.row }" x="${ f( lx ) }" y="${ f( ly ) }" text-anchor="middle" dominant-baseline="middle">${ escape( l.text ) }</text>` );
+		vtext( lx, ly, l.text, TEXT, 'middle', { middle: true } );
 
 	} );
 	for ( const l of drawing.labels.filter( kept ) ) {
+
+		if ( overs.includes( l ) ) continue;
 
 		let [ lx, ly ] = map( l.s, l.y );
 		let align = l.align;
@@ -326,6 +387,8 @@ const EXPORT_STYLE = [
 	'path.xs-cut{fill:#fff;stroke:none}path.xs-todo{fill:none}path.xs-steel{fill:#444}path.xs-timber{fill:#c9a36a}path.xs-panel{fill:#e6b52a}path.xs-member{fill:#bbb}path.xs-member[data-member=bond]{fill:#ff7a52}path.xs-member[data-cut]{fill:#000}',
 	'path.xs-pipe{fill:#2c9c4a}path.xs-pipe[data-material=rcp]{fill:#999}path.xs-pipe[data-material=hdpe]{fill:#222}path.xs-duct{fill:#c44}path.xs-void{fill:#fff}path.xs-item{fill:#d8e6f5}path.xs-kicker{fill:#ccc}',
 	'path.xs-beyond{fill-opacity:0.12;stroke-dasharray:1 0.6}',
+	'.ss-grout-ground{fill:#fff}.ss-grout-hatch{stroke:#555;stroke-width:0.08}path.xs-plate{fill:#222}path.xs-bar{fill:#000}',
+	'.xs-dowel,.xs-rod{stroke-width:0.35}.xs-nut{stroke-width:0.6}.xs-epoxied{stroke-dasharray:0.8 0.4}.xs-leader{fill:none;stroke:#000;stroke-width:0.12}',
 	'.xs-line{fill:none;stroke:#000;stroke-width:0.25}.xs-dashed{stroke-dasharray:1.5 1}.xs-before{stroke-width:0.18}.xs-after{stroke-width:0.4}.xs-surface{stroke-width:0.4}.xs-ground{stroke-width:0.15}.xs-level{stroke-width:0.15}',
 	'.xs-groundwater{stroke:#06c}.xs-nodig{stroke:#c30;stroke-dasharray:1 0.5}.xs-free{stroke-width:0.2}.xs-wedge{stroke:#c30;stroke-dasharray:0.6 0.8}',
 	'.xs-dim-line{fill:none;stroke:#000;stroke-width:0.15}.xs-dim-text,.xs-label{font-size:2.5px;fill:#000}.xs-label.xs-level,.xs-label.xs-anchor,.xs-label.xs-water{font-size:2.2px}',
@@ -639,7 +702,7 @@ export function setUpSiteSectionCard( { models, getSources, lineOf, onUpdate, to
 
 }
 
-const KIND_NAMES = { pit: 'excavation', trench: 'trench', manhole: 'structure', item: 'item', pile: 'stockpile' };
+const KIND_NAMES = { pit: 'excavation', trench: 'trench', manhole: 'structure', item: 'item', pile: 'stockpile', dowels: 'dowels', embed: 'anchor rods', grout: 'grout' };
 
 function read() {
 
@@ -665,7 +728,9 @@ function clearLabels( svg ) {
 	if ( ! ( perUnit > 0 ) ) return;
 	const placed = [];
 	const hits = r => placed.some( p => r.width > 0 && p.width > 0 && r.left < p.right - 0.5 && r.right > p.left + 0.5 && r.top < p.bottom - 0.5 && r.bottom > p.top + 0.5 );
-	for ( const text of svg.querySelectorAll( '.xs-dim-text, .xs-label' ) ) {
+	// Those stacked over their items (with their leaders) stay put: the others move off them.
+	for ( const text of svg.querySelectorAll( '.xs-staggered' ) ) placed.push( text.getBoundingClientRect() );
+	for ( const text of svg.querySelectorAll( '.xs-dim-text, .xs-label:not(.xs-staggered)' ) ) {
 
 		const rect = text.getBoundingClientRect();
 		const turned = text.getAttribute( 'transform' ) ?? '';

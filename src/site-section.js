@@ -27,6 +27,13 @@
 // geodetic EL, or null) }. A frame is a pit's ({ east, north, sin, cos }, excavation-design.js
 // pitFrame). With a datum, levels are labelled as geodetic EL and the level datums fall on round
 // ELs: the drawing's y stays the level above the site point, and drawing.datum says what to add.
+// Pours may carry grout (m thick on their top); dowels: [ { name (the pour's), size, db (m), at
+// (their spacing, m), embed, projection (m), epoxied (into existing work), into (what they go into),
+// bars: [ [ [ e, n, y ], [ e, n, y ] ] ] (the embedded end first) } ]; embeds (anchor rods): [ { name,
+// size, d (m), centre: [ e, n ], radius (the pattern's), rods: [ [ e, n ] ], top (the concrete's
+// top), embed, projection, nut (m past the projection), plate: { corners: [ [ e, n ] x 4 ],
+// thickness } or null, grout (m under the plate), existing (drilled and epoxied) } ]
+// (section-sources.js makes them from a pour's design and anchor rods' params).
 
 import { obliqueCut, pitExtent, sectionDrawing } from './excavation-section-drawing.js';
 import { crownAt, floorAt, groundAlong, invertAt, isShored, outsideHeight, outsideWidth, pipeOf } from './trench-design.js';
@@ -51,6 +58,12 @@ const TICK_COUNT = 10;
 // The terrain eases a vertical face across a cell or two (0.5 m: terrain.js CELL): this far past a
 // pit's top of the cut the pit's own surface is drawn rather than the terrain's.
 const EASE = 1;
+// Dowels are drawn within half their spacing of the line, at least and at most these (m); anchor
+// rods where it passes within their pattern's radius and this of their middle; grout under a plate
+// runs this far past it each side (embed-design.js groutUnder's skirt).
+const DOWEL_NEAR = { least: 0.05, most: 0.5 };
+const ROD_NEAR = 0.05;
+const GROUT_SKIRT = 0.05;
 
 // --- the line --------------------------------------------------------------------------------------
 
@@ -247,7 +260,7 @@ function clipFill( points, s0, s1 ) {
 // datums' spacing (1 m; 0.5 m at 1:50).
 export function siteSection( line, sources = {}, { step = null, below = BELOW, unit = 1.2, levelStep = 1 } = {} ) {
 
-	const { groundBefore = () => 0, groundAfter = null, pits = [], trenches = [], manholes = [], items = [], piles = [], concrete = [] } = sources;
+	const { groundBefore = () => 0, groundAfter = null, pits = [], trenches = [], manholes = [], items = [], piles = [], concrete = [], dowels = [], embeds = [] } = sources;
 	const datum = Number.isFinite( sources.datum ) ? sources.datum : null;
 	const L = line.length;
 	const at = s => pointOn( line, s );
@@ -275,6 +288,27 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 	const labels = [];
 	const parts = [];
 	const label = ( id, s, y, text, align = 'middle', kind = 'note', value, of ) => text !== '' && labels.push( { id, s, y, text, align, kind, value, ...of ? { of } : {} } );
+	// Grout's thickness beside it (s0 to s1 along the line, on base): where it runs on from grout
+	// already labelled at its level (a plate's on a pour's, both 25), the one label, beside both, and
+	// both thicknesses where they differ ("grout 25 / 40"), so two don't land on each other.
+	const groutLabel = ( id, s0, s1, base, thickness, of ) => {
+
+		const y = base + thickness / 2;
+		const mm = mmText( thickness );
+		const by = labels.find( l => l.grout && Math.abs( l.y - y ) <= 0.05 && l.span[ 0 ] <= s1 + unit && l.span[ 1 ] >= s0 - unit );
+		if ( ! by ) {
+
+			if ( label( id, s1 + 0.4 * unit, y, `grout ${ mm }`, 'start', 'level', thickness, of ) ) Object.assign( labels.at( - 1 ), { span: [ s0, s1 ], grout: [ mm ] } );
+			return;
+
+		}
+
+		if ( ! by.grout.includes( mm ) ) by.grout.push( mm );
+		by.text = `grout ${ by.grout.join( ' / ' ) }`;
+		by.span = [ Math.min( by.span[ 0 ], s0 ), Math.max( by.span[ 1 ], s1 ) ];
+		by.s = by.span[ 1 ] + 0.4 * unit;
+
+	};
 	let low = Math.min( ...groundA.map( p => p[ 1 ] ), ...groundB.map( p => p[ 1 ] ) );
 	let high = Math.max( ...groundA.map( p => p[ 1 ] ), ...groundB.map( p => p[ 1 ] ) );
 	const reach = y => {
@@ -475,6 +509,128 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 		if ( label( `concrete-bottom-${ of }`, s1 + 0.4 * unit, c.bottom, `${ c.status === 'new' || ! c.status ? 'u/s' : 'bot' } ${ levelWords( c.bottom, datum ) }`, 'start', 'level', c.bottom, of ) ) labels.at( - 1 ).span = [ s0, s1 ];
 		reach( c.bottom );
 		reach( c.top );
+		// Grout on its top (a pour's grout, m thick over its plan): a thin hatched layer, its thickness.
+		if ( c.grout > 0 ) {
+
+			const topTiers = tiers.filter( t => Math.abs( t.top - cTop ) < 1e-6 );
+			const on = topTiers.flatMap( t => polygonSpans( line, t.rings ) );
+			for ( const [ g0, g1 ] of on ) {
+
+				solids.push( { kind: 'grout', points: rectPoints( g0, g1, cTop, cTop + c.grout ), of } );
+				parts.push( { kind: 'grout', name: of, s0: g0, s1: g1 } );
+
+			}
+
+			if ( on.length ) groutLabel( `grout-${ of }`, on[ 0 ][ 0 ], Math.max( ...on.map( p => p[ 1 ] ) ), cTop, c.grout, of );
+			reach( cTop + c.grout );
+
+		}
+
+	}
+
+	// --- dowels: lines with their embed and projection -------------------------------------------
+
+	// Each group's bars ( [ [ e, n, y ], [ e, n, y ] ], the embedded end first) within half their
+	// spacing of the line, as lines on the section: the part embedded marked (drilled and epoxied
+	// into existing work, or cast into a new footing), the part standing out plain; a bar square to
+	// the line a dot. One label a group: "25M dowels @350, 250 embed".
+	for ( const g of dowels ) {
+
+		const near = Math.max( DOWEL_NEAR.least, Math.min( DOWEL_NEAR.most, ( g.at > 0 ? g.at : 0.3 ) / 2 ) );
+		const of = g.name;
+		const seen = new Set();
+		const drawn = [];
+		for ( const [ p, q ] of g.bars ?? [] ) {
+
+			const [ sp, op ] = onLine( line, p );
+			const [ sq, oq ] = onLine( line, q );
+			const off = op * oq <= 0 ? 0 : Math.min( Math.abs( op ), Math.abs( oq ) );
+			if ( off > near + 1e-9 || Math.max( sp, sq ) < 0 || Math.min( sp, sq ) > L ) continue;
+			const key = [ sp, sq, p[ 2 ], q[ 2 ] ].map( v => Math.round( v / 0.005 ) ).join( ',' );
+			if ( seen.has( key ) ) continue;
+			seen.add( key );
+			const length = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ], q[ 2 ] - p[ 2 ] );
+			const k = length > 0 ? Math.min( 1, ( g.embed ?? 0 ) / length ) : 0;
+			const [ sj, yj ] = [ sp + ( sq - sp ) * k, p[ 2 ] + ( q[ 2 ] - p[ 2 ] ) * k ];
+			if ( Math.hypot( sq - sp, q[ 2 ] - p[ 2 ] ) < 0.01 ) {
+
+				// Square to the line: the bar's end, a dot.
+				const r = Math.max( 0.008, ( g.db ?? 0.016 ) / 2 );
+				fills.push( { kind: 'bar', points: ellipse( sp, p[ 2 ], r, r, 12 ), of, circle: { s: sp, y: p[ 2 ], rx: r, ry: r }, ...g.epoxied ? { epoxied: true } : {} } );
+
+			} else {
+
+				lines.push( { kind: 'dowel', points: [ [ sp, p[ 2 ] ], [ sj, yj ] ], of, embedded: true, ...g.epoxied ? { epoxied: true } : {} } );
+				lines.push( { kind: 'dowel', points: [ [ sj, yj ], [ sq, q[ 2 ] ] ], of } );
+
+			}
+
+			drawn.push( { s: ( sp + sq ) / 2, low: Math.min( p[ 2 ], q[ 2 ] ), high: Math.max( p[ 2 ], q[ 2 ] ), s0: Math.min( sp, sq ), s1: Math.max( sp, sq ) } );
+
+		}
+
+		if ( ! drawn.length ) continue;
+		drawn.sort( ( a, b ) => a.s - b.s );
+		const high = Math.max( ...drawn.map( d => d.high ) );
+		const at = drawn[ Math.floor( ( drawn.length - 1 ) / 2 ) ].s;
+		const into = g.epoxied ? `, epoxied into ${ g.into }` : g.into ? `, cast into ${ g.into }` : '';
+		if ( label( `dowels-${ of }-${ g.size }-${ parts.length }`, at, high + 0.7 * unit, `${ g.size } dowels${ g.at > 0 ? ` @${ mmText( g.at ) }` : '' }, ${ mmText( g.embed ?? 0 ) } embed${ into }`, 'middle', 'rebar', high, of ) ) Object.assign( labels.at( - 1 ), { above: true, at: [ at, high ] } );
+		parts.push( { kind: 'dowels', name: of, s0: Math.min( ...drawn.map( d => d.s0 ) ), s1: Math.max( ...drawn.map( d => d.s1 ) ) } );
+		reach( Math.min( ...drawn.map( d => d.low ) ) );
+		reach( high );
+
+	}
+
+	// --- anchor rods, their plate and grout -------------------------------------------------------
+
+	// Where the line passes within the rods' pattern (its radius) of an embed's middle, or across its
+	// plate: every rod seen in elevation, from its embedded end to its nut (a tick at the nut, and at
+	// a cast-in rod's embedded nut), the plate a thick line on its grout, the grout a thin hatched
+	// layer with its thickness.
+	for ( const e of embeds ) {
+
+		const [ sc, oc ] = onLine( line, e.centre );
+		const plateSpan = e.plate ? spanThrough( line, e.plate.corners ) : null;
+		if ( ! plateSpan && ( Math.abs( oc ) > ( e.radius ?? 0 ) + ROD_NEAR || sc < 0 || sc > L ) ) continue;
+		const of = e.name;
+		const d = e.d ?? 0.02;
+		const top = e.top;
+		const nutAt = top + e.projection;
+		const end = nutAt + ( e.nut ?? 2 * d );
+		const tick = Math.max( 1.5 * d, 0.02 );
+		const ss = [ ...new Set( e.rods.map( p => Math.round( onLine( line, p )[ 0 ] / 0.005 ) ) ) ].map( k => k * 0.005 ).filter( s => s >= 0 && s <= L ).sort( ( a, b ) => a - b );
+		for ( const s of ss ) {
+
+			lines.push( { kind: 'rod', points: [ [ s, top - e.embed ], [ s, end ] ], of } );
+			lines.push( { kind: 'nut', points: [ [ s - tick, nutAt ], [ s + tick, nutAt ] ], of } );
+			if ( ! e.existing ) lines.push( { kind: 'nut', points: [ [ s - tick, top - e.embed ], [ s + tick, top - e.embed ] ], of } );
+
+		}
+
+		const grout = e.plate && e.grout > 0 ? e.grout : 0;
+		if ( e.plate ) {
+
+			const [ p0, p1 ] = plateSpan ?? extentOn( line, e.plate.corners );
+			if ( grout > 0 ) {
+
+				solids.push( { kind: 'grout', points: rectPoints( p0 - GROUT_SKIRT, p1 + GROUT_SKIRT, top, top + grout ), of } );
+				groutLabel( `grout-${ of }`, p0 - GROUT_SKIRT, p1 + GROUT_SKIRT, top, grout, of );
+
+			}
+
+			solids.push( { kind: 'plate', points: rectPoints( p0, p1, top + grout, top + grout + e.plate.thickness ), of } );
+
+		}
+
+		const s0 = Math.min( ...ss, ...( e.plate ? [ ( plateSpan ?? extentOn( line, e.plate.corners ) )[ 0 ] - ( grout ? GROUT_SKIRT : 0 ) ] : [] ) );
+		const s1 = Math.max( ...ss, ...( e.plate ? [ ( plateSpan ?? extentOn( line, e.plate.corners ) )[ 1 ] + ( grout ? GROUT_SKIRT : 0 ) ] : [] ) );
+		if ( ! Number.isFinite( s0 ) ) continue;
+		const words = [ `${ of }: ${ e.rods.length } ${ e.size } rod${ e.rods.length > 1 ? 's' : '' }`, `${ mmText( e.embed ) } embed`, `${ mmText( e.projection ) } proj`, e.plate ? `PL ${ mmText( e.plate.thickness ) }` : '', e.existing ? 'epoxied' : '' ].filter( Boolean ).join( ', ' );
+		const middle = ss.length ? ( ss[ 0 ] + ss[ ss.length - 1 ] ) / 2 : ( s0 + s1 ) / 2;
+		if ( label( `embed-${ of }`, middle, end + 0.7 * unit, words, 'middle', 'rebar', end, of ) ) Object.assign( labels.at( - 1 ), { above: true, at: [ middle, end ] } );
+		parts.push( { kind: 'embed', name: of, s0: Math.max( 0, s0 ), s1: Math.min( L, s1 ) } );
+		reach( top - e.embed );
+		reach( end );
 
 	}
 
@@ -668,6 +824,25 @@ function clipped( drawing, s0, s1 ) {
 
 // --- shapes -----------------------------------------------------------------------------------------
 
+// A point on the site ([ e, n, ... ]) on the line: [ s along it, its offset (to the left of A -> B) ].
+function onLine( line, p ) {
+
+	const [ dx, dy ] = [ p[ 0 ] - line.a[ 0 ], p[ 1 ] - line.a[ 1 ] ];
+	return [ dx * line.dir[ 0 ] + dy * line.dir[ 1 ], - dx * line.dir[ 1 ] + dy * line.dir[ 0 ] ];
+
+}
+
+// Where corners ([ [ e, n ] ]) fall along the line, seen square to it: [ s0, s1 ].
+function extentOn( line, corners ) {
+
+	const ss = corners.map( p => onLine( line, p )[ 0 ] );
+	return [ Math.min( ...ss ), Math.max( ...ss ) ];
+
+}
+
+// Millimetres, as a section writes a size: 25.
+const mmText = m => `${ Math.round( m * 1000 ) }`;
+
 function rectPoints( s0, s1, y0, y1 ) {
 
 	return [ [ s0, y0 ], [ s1, y0 ], [ s1, y1 ], [ s0, y1 ] ];
@@ -751,6 +926,61 @@ export function pipeText( params ) {
 	if ( params.carries === 'duct' ) return pipeOf( params ).label;
 	if ( params.material === 'custom' ) return `${ Math.round( params.od * 1000 ) } mm pipe`;
 	return `${ params.size } in ${ { pvc: 'PVC SDR 35', hdpe: 'HDPE', rcp: 'RCP' }[ params.material ] ?? 'pipe' }`;
+
+}
+
+// --- labels over what they're of ----------------------------------------------------------------------
+
+// Labels over their items laid out greedily, in the drawing's own units with y down (mm on paper, or
+// px): each just over its item's top; where that lands on a label placed already (or on something
+// else cut), a row higher, and so on, with a leader line from it back down to its item. The highest
+// items' labels go first, so the lower ones step up round them. boxes: [ { x, y (its item's top,
+// where its leader ends), w, h, align ('middle', 'start' or 'end' at x), of } ]; obstacles: [ { x0,
+// x1, y0, y1, of } ] (what's cut: a label isn't put over another's); gap: between rows and over the
+// item; least: the highest a label may go (its top's y); x0, x1: the room across. Returns, in their
+// order, [ { x0, y0, x1, y1, row, leader: [ [ x, y ], [ x, y ] ] or null } ].
+export function staggerLabels( boxes, { obstacles = [], gap = 1, least = - Infinity, x0: left = - Infinity, x1: right = Infinity, rows = 40 } = {} ) {
+
+	const placed = [];
+	const out = new Array( boxes.length );
+	const hits = ( b, list ) => list.some( o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0 );
+	const order = boxes.map( ( b, i ) => i ).sort( ( i, j ) => boxes[ i ].y - boxes[ j ].y || boxes[ i ].x - boxes[ j ].x );
+	for ( const i of order ) {
+
+		const b = boxes[ i ];
+		let x0 = b.align === 'start' ? b.x : b.align === 'end' ? b.x - b.w : b.x - b.w / 2;
+		if ( b.w < right - left ) x0 = Math.max( left, Math.min( right - b.w, x0 ) );
+		const at = row => {
+
+			const y1 = b.y - gap - row * ( b.h + gap );
+			return { x0, x1: x0 + b.w, y0: y1 - b.h, y1, row };
+
+		};
+		const others = obstacles.filter( o => o.of === undefined || o.of !== b.of );
+		let box = null;
+		// Clear of the labels and what else is cut; failing that, of the labels alone.
+		for ( const against of [ [ ...placed, ...others ], placed ] ) {
+
+			for ( let row = 0; row <= rows && ! box; row ++ ) {
+
+				const c = at( row );
+				if ( c.y0 < least && row > 0 ) break;
+				if ( ! hits( c, against ) ) box = c;
+
+			}
+
+			if ( box ) break;
+
+		}
+
+		box ??= at( 0 );
+		placed.push( box );
+		const tx = Math.max( box.x0, Math.min( box.x1, b.x ) );
+		out[ i ] = { ...box, leader: box.row > 0 || tx !== b.x ? [ [ b.x, b.y ], [ tx, box.y1 ] ] : null };
+
+	}
+
+	return out;
 
 }
 

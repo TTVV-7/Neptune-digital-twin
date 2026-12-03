@@ -330,6 +330,69 @@ test( 'saved with the layout, and back the same after a reload', async () => {
 
 } );
 
+test( 'section B-B through a dowelled wall on a grade beam and anchor rods: dowels, rods, the plate, grout, labels stacked with leaders', async () => {
+
+	// Away from the pit: an existing grade beam, a wall on it dowelled in (25M @350, epoxied) with
+	// grout on top, anchor rods with a plate on grout in the wall's top, and a section across them.
+	const at = [ 80, 40 ];
+	await page.evaluate( async ( [ e, n ] ) => {
+
+		const { models } = window.twin;
+		const beam = await models.load( { kind: 'existing-structure', name: 'EX-GB-SOUTH', east: e, north: n, heading: 0, up: null, params: { label: 'EX-GB-SOUTH', points: [ [ - 4, - 0.4 ], [ 4, - 0.4 ], [ 4, 0.4 ], [ - 4, 0.4 ] ], levelBy: 'level', bottom: - 1.2, height: 0.6 } } );
+		const wall = await models.load( { kind: 'concrete-wall', name: 'P1-W', east: e, north: n, heading: 0, up: null, params: { label: 'P1-W', points: [ [ - 3, 0 ], [ 3, 0 ] ], levelBy: 'footing', on: models.idOf( beam ), height: 2, thickness: 0.3, dowelSize: '25M', dowelAt: 0.35, dowelFace: 'top', grout: 0.025 } } );
+		await models.load( { kind: 'embed', name: 'AR1', east: e + 2, north: n, heading: 0, up: null, params: { label: 'AR1', on: models.idOf( wall ), plateWidth: 0.4, plateLength: 0.4, grout: 0.025 } } );
+		await models.load( { kind: 'section', name: 'Section C-C', east: e + 2.1, north: n, heading: 0, up: 0, params: { label: 'C', points: [ [ 0, - 3 ], [ 0, 3 ] ] } } );
+
+	}, at );
+	await settle( 1500 );
+	await page.evaluate( () => window.twin.sections.open( window.twin.models.entries.find( e => e.kind === 'section' && e.params.label === 'C' ) ) );
+	await page.waitForFunction( () => document.querySelector( '.site-section-card:not([hidden]) .title' )?.textContent.startsWith( 'Section C-C' ), null, { timeout: 10000 } );
+	await page.selectOption( '.site-section-card .scale', '50' );
+	await page.selectOption( '.site-section-card .exaggeration', '1' );
+	await settle( 300 );
+	await page.evaluate( () => document.querySelector( '.site-section-card [data-zoom=fit]' ).click() );
+	await settle( 400 );
+	const svg = await page.evaluate( () => {
+
+		const root = document.querySelector( '.site-section-card .drawing svg' );
+		const boxes = [ ...root.querySelectorAll( '.xs-staggered' ) ].map( t => {
+
+			const b = t.getBBox();
+			return { text: t.textContent, x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height };
+
+		} );
+		return {
+			boxes,
+			leaders: [ ...root.querySelectorAll( '.xs-leader' ) ].map( l => l.dataset.of ),
+			dowels: root.querySelectorAll( '.xs-dowel' ).length,
+			epoxied: root.querySelectorAll( '.xs-epoxied' ).length,
+			rods: root.querySelectorAll( '.xs-rod' ).length,
+			nuts: root.querySelectorAll( '.xs-nut' ).length,
+			plate: root.querySelectorAll( '.xs-plate' ).length,
+			grout: root.querySelectorAll( '[fill="url(#ss-grout)"], .xs-grout' ).length,
+			parts: [ ...document.querySelectorAll( '.site-section-card .parts li' ) ].map( li => li.dataset.kind ),
+		};
+
+	} );
+	await shot( 'site-section-card-dowels' );
+	assert.ok( svg.dowels > 0 && svg.epoxied > 0, JSON.stringify( svg ) );
+	assert.ok( svg.rods >= 2 && svg.nuts >= 2 && svg.plate >= 1 && svg.grout >= 1, JSON.stringify( svg ) );
+	assert.ok( svg.boxes.some( b => /25M dowels @\d+, \d+ embed, epoxied into EX-GB-SOUTH/.test( b.text ) ), JSON.stringify( svg.boxes ) );
+	assert.ok( svg.boxes.some( b => /^AR1: /.test( b.text ) ) );
+	assert.ok( svg.leaders.length > 0, 'a label moved off its item has a leader' );
+	// No two stacked labels on each other.
+	for ( const [ i, a ] of svg.boxes.entries() ) for ( const b of svg.boxes.slice( i + 1 ) ) {
+
+		assert.ok( a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0, `${ a.text } on ${ b.text }` );
+
+	}
+
+	await page.evaluate( () => document.querySelector( '.site-section-card .close' )?.click() );
+	await page.evaluate( () => window.twin.models.entries.filter( e => [ 'existing-structure', 'concrete-wall', 'embed' ].includes( e.kind ) || e.params?.label === 'C' ).forEach( e => window.twin.models.remove( e ) ) );
+	await settle( 500 );
+
+} );
+
 test( 'a layout from before saves the same after a reload', async () => {
 
 	const old = [

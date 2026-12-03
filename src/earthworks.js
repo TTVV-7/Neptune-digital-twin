@@ -1004,7 +1004,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	embeds.addTool();
 
 	// Extruded pours (any outline, steps, chamfers), after the existing structures.
-	const extrude = setUpExtrude( { scene, camera, canvas, models, sidebar, datum, toast } );
+	const extrude = setUpExtrude( { scene, camera, canvas, models, sidebar, datum, toast, concrete, existing } );
 	extrude.addTool();
 
 	// For tests and for other features (the excavator) to build on.

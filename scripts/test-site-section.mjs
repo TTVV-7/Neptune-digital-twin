@@ -324,3 +324,204 @@ test( 'on a print sheet: at 1:500 the secondary figures go, no two words land on
 	assert.equal( sectionSvg( drawing, { scale: 200 } ).svg, sectionSvg( drawing, { scale: 200, fillsOnly: false } ).svg );
 
 } );
+
+// --- dowels, anchor rods, plates and grout; labels stacked with leaders ------------------------------
+
+// Saved items (pour-works.js): EX-GB-SOUTH, an existing grade beam 8 x 0.8 m, 0.6 m deep to -0.6; P1-W,
+// a wall standing on it with 25M dowels at 0.35 m drilled and epoxied into its top, 25 mm grout on
+// its top; AR1, four 3/4" rods in a 300 mm circle in the wall's top with a 400 mm plate on 25 mm grout.
+const gradeBeam = { id: 'gb', kind: 'existing-structure', name: 'EX-GB-SOUTH', east: 0, north: 0, heading: 0, params: { label: 'EX-GB-SOUTH', points: [ [ - 4, - 0.4 ], [ 4, - 0.4 ], [ 4, 0.4 ], [ - 4, 0.4 ] ], levelBy: 'level', bottom: - 1.2, height: 0.6 } };
+const wallOn = { id: 'w', kind: 'concrete-wall', name: 'P1-W', east: 0, north: 0, heading: 0, params: { label: 'P1-W', points: [ [ - 3, 0 ], [ 3, 0 ] ], levelBy: 'footing', on: 'gb', height: 2, thickness: 0.3, dowelSize: '25M', dowelAt: 0.35, dowelFace: 'top', grout: 0.025 } };
+const rods = { id: 'ar', kind: 'embed', name: 'AR1', east: 2, north: 0, heading: 0, params: { label: 'AR1', on: 'w', plateWidth: 0.4, plateLength: 0.4, grout: 0.025 } };
+
+test( 'dowels: lines with their embed (epoxied, into the existing work) and projection, within half their spacing, labelled', async () => {
+
+	const { savedSectionSources } = await import( '../src/section-sources.js' );
+	const { dowels } = savedSectionSources( [ gradeBeam, wallOn ] );
+	assert.equal( dowels.length, 1 );
+	const [ g ] = dowels;
+	assert.equal( g.size, '25M' );
+	assert.equal( g.epoxied, true );
+	assert.equal( g.into, 'EX-GB-SOUTH' );
+	// Across the wall at e = 1: its bars there, from 0.4 down into the beam's top (-0.6) to 1.2 up.
+	const across = siteSection( sectionLine( [ 1, - 2 ], [ 1, 2 ] ), { dowels } );
+	const lines = across.lines.filter( l => l.kind === 'dowel' );
+	assert.ok( lines.length >= 2, `${ lines.length } dowel lines` );
+	const embedded = lines.filter( l => l.embedded );
+	assert.ok( embedded.length && embedded.every( l => l.epoxied ) );
+	for ( const l of embedded ) {
+
+		near( Math.min( ...l.points.map( p => p[ 1 ] ) ), - 0.6 - g.embed, 1e-6 );
+		near( Math.max( ...l.points.map( p => p[ 1 ] ) ), - 0.6, 1e-6 );
+
+	}
+
+	const out = lines.filter( l => ! l.embedded );
+	for ( const l of out ) near( Math.max( ...l.points.map( p => p[ 1 ] ) ), - 0.6 + g.projection, 1e-6 );
+	const label = across.labels.find( l => l.kind === 'rebar' );
+	assert.match( label.text, /^25M dowels @\d+, 400 embed, epoxied into EX-GB-SOUTH$/ );
+	assert.equal( label.above, true );
+	assert.ok( across.parts.some( p => p.kind === 'dowels' && p.name === 'P1-W' ) );
+	// A line 2 m off the wall: none.
+	assert.equal( siteSection( sectionLine( [ - 5, 2 ], [ 5, 2 ] ), { dowels } ).lines.filter( l => l.kind === 'dowel' ).length, 0 );
+
+} );
+
+test( 'anchor rods: each rod a line with a nut tick at its top (and its embedded end, cast in), the plate on its grout', async () => {
+
+	const { savedSectionSources } = await import( '../src/section-sources.js' );
+	const { embeds } = savedSectionSources( [ gradeBeam, wallOn, rods ] );
+	assert.equal( embeds.length, 1 );
+	const [ e ] = embeds;
+	// In the wall's top (on the beam's top at -0.6, 2 m tall).
+	near( e.top, 1.4, 1e-9 );
+	const drawing = siteSection( sectionLine( [ 0, 0 ], [ 4, 0 ] ), { embeds } );
+	const rodLines = drawing.lines.filter( l => l.kind === 'rod' );
+	// Four rods in a circle seen along e: three places (two in line).
+	assert.equal( rodLines.length, 3 );
+	for ( const l of rodLines ) {
+
+		near( Math.min( ...l.points.map( p => p[ 1 ] ) ), 1.4 - 0.3, 1e-9 );
+		near( Math.max( ...l.points.map( p => p[ 1 ] ) ), 1.4 + 0.15 + e.nut, 1e-9 );
+
+	}
+
+	assert.equal( drawing.lines.filter( l => l.kind === 'nut' ).length, 6 );
+	const plate = drawing.fills.find( f => f.kind === 'plate' );
+	const grout = drawing.fills.find( f => f.kind === 'grout' );
+	near( Math.min( ...plate.points.map( p => p[ 1 ] ) ), 1.425, 1e-9 );
+	near( Math.max( ...plate.points.map( p => p[ 1 ] ) ), 1.45, 1e-9 );
+	near( Math.max( ...plate.points.map( p => p[ 0 ] ) ) - Math.min( ...plate.points.map( p => p[ 0 ] ) ), 0.4, 1e-9 );
+	near( Math.max( ...grout.points.map( p => p[ 0 ] ) ) - Math.min( ...grout.points.map( p => p[ 0 ] ) ), 0.5, 1e-9 );
+	assert.ok( drawing.labels.some( l => l.text === 'grout 25' ) );
+	assert.ok( drawing.labels.some( l => l.text === 'AR1: 4 3/4" rods, 300 embed, 150 proj, PL 25' ) );
+	// Missed by a line 1 m off.
+	assert.equal( siteSection( sectionLine( [ 0, 1 ], [ 4, 1 ] ), { embeds } ).lines.length, 2 );
+
+} );
+
+test( 'a pour\'s grout: a thin layer on its top, its thickness said', () => {
+
+	const rings = [ [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ] ];
+	const drawing = siteSection( sectionLine( [ - 3, 0 ], [ 3, 0 ] ), { concrete: [ { name: 'F1', rings, bottom: - 0.5, top: 0, status: 'new', grout: 0.03 } ] } );
+	const grout = drawing.fills.find( f => f.kind === 'grout' );
+	near( Math.min( ...grout.points.map( p => p[ 1 ] ) ), 0, 1e-9 );
+	near( Math.max( ...grout.points.map( p => p[ 1 ] ) ), 0.03, 1e-9 );
+	assert.ok( drawing.labels.some( l => l.text === 'grout 30' ) );
+
+} );
+
+test( 'labels over their items stacked: one landing on another goes up a row with a leader to its item', async () => {
+
+	const { staggerLabels } = await import( '../src/site-section.js' );
+	// Two items side by side, their labels too wide to sit side by side.
+	const out = staggerLabels( [ { x: 10, y: 50, w: 30, h: 3, align: 'middle' }, { x: 20, y: 50, w: 30, h: 3, align: 'middle' } ], { gap: 1 } );
+	assert.equal( out[ 0 ].row, 0 );
+	assert.equal( out[ 0 ].leader, null );
+	assert.equal( out[ 1 ].row, 1 );
+	near( out[ 1 ].y1, 50 - 1 - 4, 1e-9 );
+	assert.deepEqual( out[ 1 ].leader[ 0 ], [ 20, 50 ] );
+	near( out[ 1 ].leader[ 1 ][ 1 ], out[ 1 ].y1, 1e-9 );
+	// The higher item's goes first, just over it; the lower one's steps up past it and its item.
+	const tall = staggerLabels( [ { x: 10, y: 50, w: 30, h: 3, align: 'middle', of: 'low' }, { x: 12, y: 20, w: 10, h: 3, align: 'middle', of: 'tall' } ], { gap: 1, obstacles: [ { x0: 9, x1: 15, y0: 20, y1: 50, of: 'tall' } ] } );
+	assert.equal( tall[ 1 ].row, 0 );
+	assert.ok( tall[ 0 ].y1 <= tall[ 1 ].y0 + 1e-9, JSON.stringify( tall ) );
+	assert.ok( tall[ 0 ].leader );
+
+} );
+
+test( 'section B-B: EX-GB-SOUTH\'s tag no longer on P1-W\'s, in the card\'s SVG and as vectors', async () => {
+
+	const { sectionSvg } = await import( '../src/site-section-card.js' );
+	const { savedSectionSources } = await import( '../src/section-sources.js' );
+	const wallRings = [ [ [ - 3, - 0.15 ], [ 3, - 0.15 ], [ 3, 0.15 ], [ - 3, 0.15 ] ] ];
+	const beamRings = [ gradeBeam.params.points ];
+	const concrete = [ { name: 'EX-GB-SOUTH', rings: beamRings, bottom: - 1.2, top: - 0.6, status: 'existing', verify: true }, { name: 'P1-W', rings: wallRings, bottom: - 0.6, top: 1.4, status: 'new', grout: 0.025 } ];
+	const drawing = siteSection( sectionLine( [ 2.1, - 3 ], [ 2.1, 3 ] ), { concrete, ...savedSectionSources( [ gradeBeam, wallOn, rods ] ) } );
+	const { svg, vectors } = sectionSvg( drawing, { scale: 50, label: 'B' } );
+	const boxes = [ ...svg.matchAll( /<text class="xs-label[^"]*xs-staggered" data-id="([^"]+)"[^>]*x="([\d.-]+)" y="([\d.-]+)"[^>]*>([^<]*)</g ) ].map( m => ( { id: m[ 1 ], x: Number( m[ 2 ] ), y: Number( m[ 3 ] ), w: m[ 4 ].length * 2.5 * 0.55 } ) );
+	const gb = boxes.find( b => b.id === 'concrete-EX-GB-SOUTH' );
+	const wall = boxes.find( b => b.id === 'concrete-P1-W' );
+	assert.ok( gb && wall, boxes.map( b => b.id ).join( ' ' ) );
+	const overlap = ( a, b ) => Math.abs( a.x - b.x ) < ( a.w + b.w ) / 2 && Math.abs( a.y - b.y ) < 2.5;
+	for ( let i = 0; i < boxes.length; i ++ ) for ( let j = i + 1; j < boxes.length; j ++ ) assert.ok( ! overlap( boxes[ i ], boxes[ j ] ), `${ boxes[ i ].id } on ${ boxes[ j ].id }` );
+	// The beam's moved up off the wall, a leader back down to it.
+	assert.match( svg, /<path class="xs-leader" data-of="EX-GB-SOUTH"/ );
+	assert.ok( vectors.lines.some( l => l.width === 0.12 ) );
+	// The dowels, rods and plate are drawn.
+	assert.match( svg, /class="xs-line xs-dowel xs-embedded xs-epoxied"/ );
+	assert.match( svg, /class="xs-fill xs-plate"/ );
+	assert.match( svg, /class="xs-fill xs-grout" fill="url\(#ss-grout\)"/ );
+
+} );
+
+test( 'an extrude\'s dowels list in a section: each group drawn as itself (two of one size and length too), cast in or drilled, face dowels across', async () => {
+
+	const { savedSectionSources } = await import( '../src/section-sources.js' );
+	const rect = ( e0, n0, e1, n1 ) => [ [ e0, n0 ], [ e1, n0 ], [ e1, n1 ], [ e0, n1 ] ];
+	// ANCHOR-BLK 6 x 3 m set on EX-FDN; a new block X9 and an existing pedestal PED against its north
+	// face: 25M into EX-FDN's top, 25M into X9 (cast in, the same size and length) and 20M into PED.
+	const fdn = { id: 'fdn', kind: 'existing-structure', east: 0, north: 0, heading: 0, params: { label: 'EX-FDN', points: rect( - 1, - 2, 7, 2 ), levelBy: 'level', bottom: - 2, height: 1 } };
+	const x9 = { id: 'x9', kind: 'extrude', east: 0, north: 0, heading: 0, params: { label: 'X9', points: rect( 3, 1.5, 5, 2.5 ), levelBy: 'level', bottom: - 1, height: 2 } };
+	const ped = { id: 'ped', kind: 'existing-structure', east: 0, north: 0, heading: 0, params: { label: 'PED', points: rect( 1, 1.5, 2.8, 2.5 ), levelBy: 'level', bottom: - 1, height: 2 } };
+	const blk = { id: 'blk', kind: 'extrude', east: 0, north: 0, heading: 0, params: { label: 'ANCHOR-BLK', points: rect( 0, - 1.5, 6, 1.5 ), height: 2, levelBy: 'footing', on: 'fdn',
+		dowels: [ { into: 'fdn', face: 'bottom', size: '25M', count: 8, embed: 0.4, projection: 0.6 }, { into: 'x9', face: 3, size: '25M', count: 3, embed: 0.4, projection: 0.6 }, { into: 'ped', face: 3, size: '20M', count: 4 } ] } };
+	const { dowels } = savedSectionSources( [ fdn, x9, ped, blk ] );
+	assert.deepEqual( dowels.map( d => [ d.name, d.size, d.into, d.epoxied, d.bars.length ] ), [ [ 'ANCHOR-BLK', '25M', 'EX-FDN', true, 8 ], [ 'ANCHOR-BLK', '25M', 'X9', false, 3 ], [ 'ANCHOR-BLK', '20M', 'PED', true, 4 ] ] );
+	// Into EX-FDN: down from its bottom (-1) into the foundation's top; into X9 and PED: level, north.
+	for ( const [ p, q ] of dowels[ 0 ].bars ) {
+
+		near( p[ 2 ], - 1.4, 1e-6 );
+		near( q[ 2 ], - 0.4, 1e-6 );
+
+	}
+
+	for ( const g of dowels.slice( 1 ) ) for ( const [ p, q ] of g.bars ) {
+
+		near( p[ 2 ], q[ 2 ], 1e-6 );
+		assert.ok( p[ 1 ] > 1.5 && q[ 1 ] < 1.5, `${ p } ${ q }` );
+
+	}
+
+	// A line north-south through one of X9's dowels: drawn across it, cast in (not epoxied), labelled so.
+	const e = dowels[ 1 ].bars[ 1 ][ 0 ][ 0 ];
+	const drawing = siteSection( sectionLine( [ e, - 3 ], [ e, 4 ] ), { dowels } );
+	const cast = drawing.lines.filter( l => l.kind === 'dowel' && l.embedded && ! l.epoxied && l.of === 'ANCHOR-BLK' );
+	assert.ok( cast.length >= 1 );
+	assert.ok( drawing.labels.some( l => /^25M dowels @\d+, 400 embed, cast into X9$/.test( l.text ) ), drawing.labels.map( l => l.text ).join( ' | ' ) );
+
+} );
+
+test( 'post-installed anchor rods into new concrete: drawn drilled (no embedded nut), as into existing work', async () => {
+
+	const { savedSectionSources } = await import( '../src/section-sources.js' );
+	const post = { ...rods, params: { ...rods.params, install: 'post-installed', adhesive: 'HIT-RE500' } };
+	const [ e ] = savedSectionSources( [ gradeBeam, wallOn, post ] ).embeds;
+	assert.equal( e.existing, true );
+	const drawing = siteSection( sectionLine( [ 0, 0 ], [ 4, 0 ] ), { embeds: [ e ] } );
+	assert.equal( drawing.lines.filter( l => l.kind === 'nut' ).length, 3, 'a nut at the top of each, none embedded' );
+	assert.match( drawing.labels.find( l => l.kind === 'rebar' ).text, /epoxied$/ );
+	assert.equal( savedSectionSources( [ gradeBeam, wallOn, rods ] ).embeds[ 0 ].existing, false );
+
+} );
+
+test( 'grout under a plate on a pour\'s grout: one label beside both, both thicknesses where they differ', async () => {
+
+	const { savedSectionSources } = await import( '../src/section-sources.js' );
+	const wallRings = [ [ [ - 3, - 0.15 ], [ 3, - 0.15 ], [ 3, 0.15 ], [ - 3, 0.15 ] ] ];
+	const concrete = [ { name: 'P1-W', rings: wallRings, bottom: - 0.6, top: 1.4, status: 'new', grout: 0.025 } ];
+	const line = sectionLine( [ 2.1, - 3 ], [ 2.1, 3 ] );
+	const grouts = drawing => drawing.labels.filter( l => /^grout/.test( l.text ) );
+	const same = siteSection( line, { concrete, ...savedSectionSources( [ gradeBeam, wallOn, rods ] ) } );
+	assert.deepEqual( grouts( same ).map( l => l.text ), [ 'grout 25' ] );
+	// Beside the wider of the two (the plate's skirt past the wall's 0.3 m).
+	near( grouts( same )[ 0 ].span[ 1 ], 3.25, 1e-6 );
+	assert.equal( same.fills.filter( f => f.kind === 'grout' ).length, 2 );
+	const thicker = { ...rods, params: { ...rods.params, grout: 0.04 } };
+	const differ = siteSection( line, { concrete, ...savedSectionSources( [ gradeBeam, wallOn, thicker ] ) } );
+	assert.deepEqual( grouts( differ ).map( l => l.text ), [ 'grout 25 / 40' ] );
+	// Apart (another pour's grout 1 m up): each its own.
+	const apart = siteSection( line, { concrete: [ ...concrete, { name: 'P2', rings: [ [ [ 2, 1 ], [ 2.5, 1 ], [ 2.5, 2 ], [ 2, 2 ] ] ], bottom: 1.4, top: 2.4, status: 'new', grout: 0.025 } ] } );
+	assert.equal( grouts( apart ).length, 2 );
+
+} );

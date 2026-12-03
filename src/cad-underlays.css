@@ -82,7 +82,8 @@
 }
 
 .cad-import-card select,
-.cad-import-card input[type='number'] {
+.cad-import-card input[type='number'],
+.cad-import-card input.pdf-scale {
 	min-width: 0;
 	padding: 3px 4px;
 	border: 1px solid rgba( 255, 255, 255, 0.18 );
@@ -228,4 +229,7 @@ body.cad-picking canvas {
 		grid-template-columns: 1fr;
 	}
 
+}
+.cad-import-card input.pdf-scale.invalid {
+	border-color: #ff5a5a;
 }

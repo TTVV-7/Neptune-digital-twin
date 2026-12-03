@@ -15,7 +15,8 @@ import { againstFaces, applyAgainst, facesTouching, pourFaces } from './against-
 import { epoxyDowels, withDowels } from './dowel-design.js';
 import { EXISTING, existingLevels, normaliseExisting } from './existing-design.js';
 import { EXTRUDE, demoOf, extrudeFaces, extrudeForms, extrudeLevels, extrudeOrder, extrudeRebar, extrudeShape, normaliseExtrude } from './extrude-design.js';
-import { tiersOf } from './extrude-shape.js';
+import { anticlockwise, tiersOf, tiersOverlap } from './extrude-shape.js';
+import { barOf } from './rebar-sizes.js';
 import { insidePolygon, polygonArea } from './polygon.js';
 
 export const NORMALISE = { [ FOOTING ]: normaliseFooting, [ WALL ]: normaliseWall, [ SLAB ]: normaliseSlab, [ COLUMN ]: normaliseColumn };
@@ -108,7 +109,7 @@ export function levelsOf( item, items, depth = 0 ) {
 	if ( item.kind === EXTRUDE ) {
 
 		const p = normaliseExtrude( item.params );
-		return standing( extrudeLevels( p, 0 ), p.status );
+		return standing( extrudeLevels( p, 0, onTopOf( item, p, items, depth ) ), p.status );
 
 	}
 
@@ -125,6 +126,14 @@ export function fixedLevels( item, items, depth = 0 ) {
 	if ( item.kind === EXISTING || item.kind === EXTRUDE ) {
 
 		const p = item.kind === EXISTING ? normaliseExisting( item.params ) : normaliseExtrude( item.params );
+		// An extrude set on something (on): where that is.
+		if ( item.kind === EXTRUDE && p.levelBy === 'footing' ) {
+
+			const support = depth < 4 ? supportItem( item, p, items ) : null;
+			return support && fixedLevels( support, items, depth + 1 ) ? levelsOf( item, items ) : null;
+
+		}
+
 		return p.levelBy === 'level' && p.bottom !== null ? levelsOf( item, items ) : null;
 
 	}
@@ -338,29 +347,215 @@ function facesOn( item, params, levels, items, touching ) {
 }
 
 // An extruded pour's design (extrude-design.js) from saved items: { kind, params, shape, levels,
-// forms, order, rebar, grout, demo, touching }. New: its forms off the faces cast against (those
-// lying on existing work only as far up as it goes, tier by tier), its order, bars and grout; existing
-// or demo: what comes out (demo all of it, existing cut at a level what's over the cut), or null.
+// forms, order, rebar, dowels, grout, demo, touching, support }. New: its forms off the faces cast
+// against (those lying on existing work only as far up as it goes, tier by tier), its order, bars,
+// dowels (extrudeDowels: drilled and epoxied into existing work, cast into new) and grout; existing
+// or demo: what comes out (demo all of it, existing cut at a level what's over the cut), or null. Set
+// on something (on), its bottom is that's top under it.
 export function extrudeWorks( item, items ) {
 
 	const params = normaliseExtrude( item.params );
 	const shape = extrudeShape( params );
-	const levels = extrudeLevels( params, 0 );
-	if ( params.status !== 'new' ) return { kind: EXTRUDE, params, shape, levels, forms: null, order: null, rebar: null, grout: null, demo: demoOf( params, shape, levels ), touching: [] };
+	const levels = extrudeLevels( params, 0, onTopOf( item, params, items ) );
+	const support = params.levelBy === 'footing' ? supportItem( item, params, items ) : null;
+	if ( params.status !== 'new' ) return { kind: EXTRUDE, params, shape, levels, forms: null, order: null, rebar: null, dowels: null, grout: null, demo: demoOf( params, shape, levels ), touching: [], support };
 	const named = params.against === 'all' || params.against.length > 0;
 	const touching = named && params.forms !== 'earth' ? touchingOf( item, params, levels, items ) : [];
 	const covered = coveredOf( touching, levels );
 	const what = touching.length ? touching.map( t => t.label ).join( ' and ' ) : 'existing work or the earth';
 	const forms = extrudeForms( params, levels, { ground: 0, covered: Object.keys( covered ).length ? covered : null, what } );
 	const order = extrudeOrder( params, shape.volume );
-	const rebar = extrudeRebar( params );
+	const dowels = extrudeDowels( item, params, levels, items, support );
+	const rebar = withExtrudeDowels( extrudeRebar( params ), dowels );
 	// Grout over its top: the tiers whose tops are its top.
 	const top = tiersOf( params ).filter( t => Math.abs( t.to - params.height ) < 1e-6 ).reduce( ( sum, t ) => sum + Math.abs( polygonArea( t.points ) ), 0 );
 	const grout = params.grout > 0 ? groutVolume( top, params.grout ) : null;
-	return { kind: EXTRUDE, params, shape, levels, forms, order, rebar, grout, demo: null, touching };
+	return { kind: EXTRUDE, params, shape, levels, forms, order, rebar, dowels, grout, demo: null, touching, support };
 
 }
 
+// What an extrude is set on (its on), or null.
+export function supportItem( item, params, items ) {
+
+	if ( params.levelBy !== 'footing' || ! params.on ) return null;
+	return items.find( other => other !== item && other.id === params.on && ringsOnSite( other ) ) ?? null;
+
+}
+
+// The level an extrude set on something (levelBy footing, on) stands at: the top of that's tiers
+// under its footprint (its bottom tiers' outlines), cut where it's cut; its top where none is under
+// it; null where it's set on nothing there.
+export function onTopOf( item, params, items, depth = 0 ) {
+
+	if ( depth > 4 ) return null;
+	const support = supportItem( item, params, items );
+	if ( ! support ) return null;
+	const site = toSite( item );
+	const footprint = tiersOf( params ).filter( t => t.from < 1e-6 ).map( t => t.points.map( site ) );
+	return topUnder( tiersOnSite( support, items, levelsOf( support, items, depth + 1 ) ), footprint );
+
+}
+
+// The highest top of the tiers ([ { rings, bottom, top } ], on the site) that overlap a footprint
+// (rings on the site) on plan; of them all where none does. The editor's too.
+export function topUnder( tiers, footprint ) {
+
+	const ring = points => ( { points, from: 0, to: 1 } );
+	const over = tiers.filter( t => t.rings.some( r => footprint.some( f => tiersOverlap( ring( r ), ring( f ) ) ) ) );
+	const list = over.length ? over : tiers;
+	return list.length ? Math.max( ...list.map( t => t.top ) ) : null;
+
+}
+
+// An extrude's dowels (its params.dowels), in its own frame, each as dowel-design.js works them out:
+// face 'bottom', down into what it stands on (its on, or into) over the part of its footprint over
+// it; a face number, along that face into what it lies on (into, or the existing work there) over
+// the part of the face and the height they share; 'against', every face lying on into (or on
+// existing work). Into existing work: drilled and epoxied (holes, edge distance and spacing against
+// its outline, adhesive); into new concrete: cast in. { groups (each with spec, its dowel's index),
+// bars, flags }.
+export function extrudeDowels( item, params, levels, items, support = supportItem( item, params, items ) ) {
+
+	const out = { groups: [], bars: [], flags: [] };
+	if ( params.status !== 'new' || ! params.dowels?.length ) return out;
+	const frame = toFrame( item );
+	const tiers = tiersOf( params );
+	const faces = extrudeFaces( params );
+	const bottoms = tiers.filter( t => t.from < 1e-6 ).map( t => anticlockwise( t.points ) );
+	const none = ( i, why ) => out.flags.push( { id: 'dowel-none', level: 'warn', text: `Dowels ${ i + 1 } (${ params.dowels[ i ].count || '' }${ params.dowels[ i ].count ? ' ' : '' }${ params.dowels[ i ].size }${ params.dowels[ i ].count ? '' : ` at ${ Math.round( params.dowels[ i ].spacing * 1000 ) } mm` }, ${ typeof params.dowels[ i ].face === 'number' ? `face ${ params.dowels[ i ].face }` : params.dowels[ i ].face }): ${ why }: none placed.`, source: 'tool default' } );
+	params.dowels.forEach( ( d, i ) => {
+
+		const into = d.into ? items.find( other => other !== item && other.id === d.into && ringsOnSite( other ) ) ?? null : null;
+		if ( d.into && ! into ) return none( i, 'what they go into isn\'t there' );
+		const p = { code: params.code, fc: params.fc, dowelSize: d.size, dowelCount: d.count, dowelAt: d.spacing, dowelEmbed: d.embed, dowelProjection: d.projection, adhesive: d.adhesive };
+		let one;
+		if ( d.face === 'bottom' ) {
+
+			const target = into ?? support;
+			if ( ! target ) return none( i, 'it stands on nothing (on), and into names nothing' );
+			const theirs = levelsOf( target, items );
+			const them = tiersOnSite( target, items, theirs );
+			// The tiers whose tops it stands on (within 25 mm of its bottom), else its top's.
+			let near = them.filter( t => Math.abs( t.top - levels.bottom ) <= 0.025 );
+			if ( ! near.length ) near = them.filter( t => t.top >= theirs.top - 1e-3 );
+			const rings = near.flatMap( t => t.rings ).map( ring => ring.map( frame ) );
+			const shape = { outline: bottoms, height: params.height };
+			p.dowelFace = 'top';
+			one = isWorkItem( target )
+				? epoxyDowels( EXTRUDE, p, shape, { on: { label: labelOf( target ), rings, depth: theirs.top - theirs.bottom, clip: true } } )
+				: epoxyDowels( EXTRUDE, p, shape, { cast: { label: labelOf( target ), depth: theirs.top - theirs.bottom, rings } } );
+
+		} else {
+
+			// The faces asked for, over what's beside them (into, or existing work), sharing height with it:
+			// a face over only part of it, that part.
+			const list = [];
+			const others = into ? [ into ] : items.filter( other => other !== item && isWorkItem( other ) );
+			for ( const other of others ) {
+
+				const fresh = ! isWorkItem( other );
+				const theirs = tiersOnSite( other, items );
+				for ( const face of faces ) {
+
+					if ( typeof d.face === 'number' && face.n !== d.face ) continue;
+					const [ fb, ft ] = [ levels.bottom + face.from, levels.bottom + face.to ];
+					for ( const tier of theirs ) {
+
+						if ( Math.min( tier.top, ft ) - Math.max( tier.bottom, fb ) < 0.01 ) continue;
+						const rings = tier.rings.map( ring => ring.map( frame ) );
+						const part = faceOver( face, rings );
+						if ( part ) list.push( { face: part, label: labelOf( other ), rings, y0: Math.max( tier.bottom, fb ) - levels.bottom, y1: Math.min( tier.top, ft ) - levels.bottom, cast: fresh } );
+
+					}
+
+				}
+
+			}
+
+			if ( ! list.length ) return none( i, typeof d.face === 'number' ? `face ${ d.face } lies on ${ into ? labelOf( into ) : 'no existing work' } nowhere (within 25 mm, sharing height)` : `none of its faces lies on ${ into ? labelOf( into ) : 'existing work' }` );
+			p.dowelFace = [ ...new Set( list.map( f => f.face.n ) ) ];
+			const outline = [ ...new Set( list.map( f => f.face.tier ) ) ].map( k => anticlockwise( tiers[ k - 1 ].points ) );
+			one = epoxyDowels( EXTRUDE, p, { outline, height: params.height }, { faces: list } );
+
+		}
+
+		if ( ! one.groups.length ) none( i, 'there\'s no room for them where it\'s over it' );
+		for ( const g of one.groups ) out.groups.push( { ...g, spec: i } );
+		out.bars.push( ...one.bars );
+		out.flags.push( ...one.flags );
+
+	} );
+	return out;
+
+}
+
+// The part of a face (extrudeFaces') over rings beside it (just out from it, within 30 mm), as a face
+// of its own, or null where it's under 50 mm.
+function faceOver( face, rings ) {
+
+	const off = 0.03;
+	const at = t => [ face.a[ 0 ] + face.dir[ 0 ] * t + face.out[ 0 ] * off, face.a[ 1 ] + face.dir[ 1 ] * t + face.out[ 1 ] * off ];
+	const [ p, q ] = [ at( 0 ), at( face.length ) ];
+	const ts = [ 0, face.length ];
+	for ( const ring of rings ) for ( let i = 0; i < ring.length; i ++ ) {
+
+		const [ a, b ] = [ ring[ i ], ring[ ( i + 1 ) % ring.length ] ];
+		const [ rx, ry, sx, sy ] = [ q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ], b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ];
+		const denom = rx * sy - ry * sx;
+		if ( Math.abs( denom ) < 1e-12 ) continue;
+		const t = ( ( a[ 0 ] - p[ 0 ] ) * sy - ( a[ 1 ] - p[ 1 ] ) * sx ) / denom;
+		const s = ( ( a[ 0 ] - p[ 0 ] ) * ry - ( a[ 1 ] - p[ 1 ] ) * rx ) / denom;
+		if ( t > 0 && t < 1 && s >= 0 && s <= 1 ) ts.push( t * face.length );
+
+	}
+
+	ts.sort( ( x, y ) => x - y );
+	const inside = pt => rings.reduce( ( odd, ring ) => insidePolygon( ring, pt[ 0 ], pt[ 1 ] ) ? ! odd : odd, false );
+	let [ t0, t1 ] = [ Infinity, - Infinity ];
+	for ( let k = 0; k + 1 < ts.length; k ++ ) {
+
+		if ( ts[ k + 1 ] - ts[ k ] < 1e-6 || ! inside( at( ( ts[ k ] + ts[ k + 1 ] ) / 2 ) ) ) continue;
+		[ t0, t1 ] = [ Math.min( t0, ts[ k ] ), Math.max( t1, ts[ k + 1 ] ) ];
+
+	}
+
+	if ( ! ( t1 - t0 >= 0.05 ) ) return null;
+	if ( t0 < 1e-6 && t1 > face.length - 1e-6 ) return face;
+	const a = [ face.a[ 0 ] + face.dir[ 0 ] * t0, face.a[ 1 ] + face.dir[ 1 ] * t0 ];
+	return { ...face, a, b: [ face.a[ 0 ] + face.dir[ 0 ] * t1, face.a[ 1 ] + face.dir[ 1 ] * t1 ], length: t1 - t0 };
+
+}
+
+// An extrude's bars with its dowels added: a mark each (size, length to 5 mm and where), straight,
+// the mass and count with them, their groups (rebar.dowels) and flags after its own.
+export function withExtrudeDowels( rebar, dowels ) {
+
+	if ( ! dowels.bars.length ) return { ...rebar, flags: [ ...rebar.flags, ...dowels.flags ], dowels: dowels.groups };
+	const groups = new Map();
+	for ( const bar of dowels.bars ) {
+
+		const key = `${ bar.size }|${ Math.round( bar.length / 0.005 ) }|${ bar.where }`;
+		if ( ! groups.has( key ) ) groups.set( key, { size: bar.size, length: Math.round( bar.length * 1000 ) / 1000, where: bar.where, runs: [] } );
+		groups.get( key ).runs.push( bar.run.map( p => p.map( x => Math.round( x * 10000 ) / 10000 ) ) );
+
+	}
+
+	const bars = [ ...rebar.bars ];
+	const mass = { ...rebar.mass };
+	let [ total, count ] = [ rebar.total, rebar.count ?? 0 ];
+	for ( const g of groups.values() ) {
+
+		bars.push( { mark: `X${ bars.length + 1 }`, size: g.size, count: g.runs.length, length: g.length, layer: `dowels ${ g.where }`, runs: g.runs, shape: 'straight', epoxied: ! g.where.startsWith( 'cast' ) } );
+		const kg = g.runs.length * g.length * barOf( g.size ).kg;
+		mass[ g.size ] = ( mass[ g.size ] ?? 0 ) + kg;
+		total += kg;
+		count += g.runs.length;
+
+	}
+
+	return { ...rebar, bars, mass, total, count, flags: [ ...rebar.flags, ...dowels.flags ], dowels: dowels.groups };
+
+}
 // Grout on a pour's top (params.grout m thick over its plan): { thickness, area, volume, bags, flag }.
 export const GROUT_BAG = { kg: GROUTS[ 'non-shrink' ].bag, yield: GROUTS[ 'non-shrink' ].yield };
 export function groutOf( kind, params, shape ) {
