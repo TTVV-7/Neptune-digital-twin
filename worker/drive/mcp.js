@@ -371,7 +371,7 @@ const TOOLS = [
 		run: addExisting,
 	},
 	{
-		name: 'add_embed', title: 'Set anchor rods', description: 'Anchor rods (and their base plate, sleeves and template) set into a pour or existing concrete, drawn at real size: into (a get_project index; needs version) at its top, centred on it unless east and north are given, turned with it unless heading is; or at east, north and a top level. A bolt circle (diameter, count; the first rod on its front, clockwise) or a grid (rows × cols at spacing). install: cast-in (into new concrete, the default there: a heavy hex nut and plate washer on each embedded end, a template) or post-installed (drilled and bonded once it's hard, the default into existing work, which also gets a GPR scan: rods threaded full length, holes (diameter, depth), adhesive a hole and in all in the adhesive's cartridges (HIT-RE500 V3 500 mL, HIT-HY200 330 mL, epoxy: generic 600 mL), its cure time, and into new concrete its least age, 21 days unless the maker approves earlier). The reply: the rod list (mark, size, length = embed + projection + a nut allowance, count), nuts and washers, sleeves, template, plate grout (bags), holes and adhesive, and the checks (embedment, edge distance, spacing: typical values to verify, ACI 318 Ch. 17 / CSA A23.3 Annex D; the anchors\' design is the engineer\'s). Labelled AR1, AR2... unless label is given.',
+		name: 'add_embed', title: 'Set anchor rods', description: 'Anchor rods (and their base plate, sleeves and template) set into a pour or existing concrete, drawn at real size: into (a get_project index; needs version) at its top, centred on it unless east and north are given, turned with it unless heading is; or at east, north and a top level. A bolt circle (diameter, count; the first rod on its front, clockwise) or a grid (rows × cols at spacing). install: cast-in (into new concrete, the default there: a heavy hex nut and plate washer on each embedded end, a template) or post-installed (drilled and bonded once it has hardened, the default into existing work, which also gets a GPR scan: rods threaded full length, holes (diameter, depth), adhesive a hole and in all in the adhesive\'s cartridges (HIT-RE500 V3 500 mL, HIT-HY200 330 mL, epoxy: generic 600 mL), its cure time, and into new concrete its least age, 21 days unless the maker approves earlier). The reply: the rod list (mark, size, length = embed + projection + a nut allowance, count), nuts and washers, sleeves, template, plate grout (bags), holes and adhesive, and the checks (embedment, edge distance, spacing: typical values to verify, ACI 318 Ch. 17 / CSA A23.3 Annex D; the anchors\' design is the engineer\'s). Labelled AR1, AR2... unless label is given.',
 		inputSchema: { type: 'object', properties: {
 			...project, ...version,
 			into: { type: 'number', description: 'get_project index of the pour or existing structure they go into (needs version)' },
@@ -397,7 +397,7 @@ const TOOLS = [
 		run: addEmbed,
 	},
 	{
-		name: 'add_concrete_batch', title: 'Place several pours', description: 'Several add_concrete elements in one change: each as add_concrete takes it (without project_id), checked in turn, all placed or none, saved once. An element can name one placed before it in the batch as "$0", "$1"... (its place in elements) in on, against_item and dowels.into. element: 'embed' is add_embed's anchor rods (its arguments; into: "$n" or an index), placed in the same change. The reply: each one\'s index and add_concrete\'s reply, then their takeoff together. version: needed where an element names an index from get_project.',
+		name: 'add_concrete_batch', title: 'Place several pours', description: 'Several add_concrete elements in one change: each as add_concrete takes it (without project_id), checked in turn, all placed or none, saved once. An element can name one placed before it in the batch as "$0", "$1"... (its place in elements) in on, against_item and dowels.into. element: embed is add_embed\'s anchor rods (its arguments; into: "$n" or an index), placed in the same change. The reply: each one\'s index and add_concrete\'s reply, then their takeoff together. version: needed where an element names an index from get_project.',
 		inputSchema: { type: 'object', properties: { ...project, ...version, elements: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object' }, description: 'add_concrete arguments, each with its element; or element: embed with add_embed\'s' } }, required: [ 'project_id', 'elements' ] },
 		run: addConcreteBatch,
 	},
@@ -631,7 +631,7 @@ async function save( env, account, row, layout, now ) {
 const APPENDS = 'mcpAppends';
 const APPENDS_KEPT = 32;
 // How many times a change is read and made again when another save lands first.
-const SAVE_TRIES = 6;
+const SAVE_TRIES = 12;
 
 // An item as compared for "unchanged": all but its id (given to one when something's set in it).
 function itemKey( item ) {

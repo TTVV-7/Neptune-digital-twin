@@ -230,7 +230,8 @@ export function rowOut( row ) {
 	if ( row.forms > 0 ) out.form_contact_m2 = r2( row.forms );
 	if ( row.rebarKg > 0 ) Object.assign( out, { rebar_kg: r2( row.rebarKg ), rebar_by_size_kg: Object.fromEntries( Object.entries( row.rebar ).map( ( [ s, kg ] ) => [ s, r2( kg ) ] ) ) } );
 	if ( row.demo > 0 ) Object.assign( out, { demo_m3: r2( row.demo ), demo_t: r2( row.demoT ) } );
-	if ( row.dowels > 0 ) Object.assign( out, { dowels: row.dowels, holes: row.holes } );
+	// Holes drilled for dowels, and for post-installed anchor rods.
+	if ( row.dowels > 0 || row.holes > 0 ) Object.assign( out, row.dowels > 0 ? { dowels: row.dowels } : {}, { holes: row.holes } );
 	if ( Object.keys( row.cartridgeCount ).length ) out.cartridges = row.cartridgeCount;
 	if ( row.embeds > 0 ) Object.assign( out, { embeds: row.embeds, anchor_rods: row.rods } );
 	if ( row.grout > 0 ) Object.assign( out, { grout_m3: Math.round( row.grout * 1000 ) / 1000, grout_bags: row.groutBags } );
