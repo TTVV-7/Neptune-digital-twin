@@ -353,7 +353,7 @@ test( 'a block in the notch of an existing L: cast against it on two faces, dowe
 	await focus( block );
 	await clickAction( 'Faces against existing work' );
 	await frames( 3 );
-	assert.deepEqual( ( await params( block ) ).against, [ 1, 4 ] );
+	assert.deepEqual( ( await params( block ) ).against, [ 3, 4 ] );
 	const design = await page.evaluate( i => {
 
 		const d = window.twin.concrete.designOf( window.placed[ i ] );
@@ -365,21 +365,21 @@ test( 'a block in the notch of an existing L: cast against it on two faces, dowe
 	// block 1.2 m deep): 2 × 2 × 1.2 + 2 × 2 × 0.2 m.
 	assert.ok( near( design.contact, 5.6, 1e-6 ), `${ design.contact }` );
 	assert.deepEqual( design.plies.map( ( [ out, y0, y1 ] ) => [ ...out.map( v => Math.round( v ) + 0 ), Math.round( y0 * 1000 ) / 1000, Math.round( y1 * 1000 ) / 1000 ] ).sort(), [ [ - 1, 0, 1, 1.2 ], [ 0, - 1, 1, 1.2 ], [ 0, 1, 0, 1.2 ], [ 1, 0, 0, 1.2 ] ] );
-	assert.deepEqual( design.dowels.map( g => [ g.into, g.where, g.size, g.count ] ), [ [ 'E1', 'face 1', '15M', 18 ], [ 'E1', 'face 4', '15M', 18 ] ] );
+	assert.deepEqual( design.dowels.map( g => [ g.into, g.where, g.size, g.count ] ), [ [ 'E1', 'face 3', '15M', 18 ], [ 'E1', 'face 4', '15M', 18 ] ] );
 	assert.ok( design.flags.some( ( [ id ] ) => id === 'against' ) );
 	assert.ok( design.flags.some( ( [ id ] ) => id === 'epoxy-dowels' ) );
 	// Its P panel: the faces, what's cast against, the contact less, and the dowels in the checks.
 	let rows = await panelRows( 'B1' );
-	assert.equal( rows[ 'cast against (faces: 1, 3 or all)' ].value, '1, 4' );
-	assert.equal( rows.faces.value, '1 S 2.00 m · 2 E 2.00 m · 3 N 2.00 m · 4 W 2.00 m' );
-	assert.match( rows[ 'form contact' ].value, /^5\.60 m² \(60 ft²\), 4\.00 m² less on faces 1, 4, cast against$/ );
-	assert.match( rows.checks.value, /18 15M dowels drilled and epoxied into E1 \(face 1\): 20 mm holes 250 mm deep \(typical adhesive-anchor values: verify against the adhesive maker's ESR \/ CCMC data\)/ );
+	assert.equal( rows[ 'cast against (faces: 1, 3 or all)' ].value, '3, 4' );
+	assert.equal( rows.faces.value, '1 N 2.00 m · 2 E 2.00 m · 3 S 2.00 m · 4 W 2.00 m' );
+	assert.match( rows[ 'form contact' ].value, /^5\.60 m² \(60 ft²\), 4\.00 m² less on faces 3, 4, cast against$/ );
+	assert.match( rows.checks.value, /18 15M dowels drilled and epoxied into E1 \(face 3\): 20 mm holes 250 mm deep \(typical adhesive-anchor values: verify against the adhesive maker's ESR \/ CCMC data\)/ );
 	assert.equal( rows[ 'epoxied dowels apart (m, 0 = none)' ].shown, true );
 	// Its bar list: the dowels drilled and epoxied.
 	await clickAction( 'Bar list' );
 	await page.waitForSelector( '.bar-list-card:not([hidden])' );
 	const csv = await page.evaluate( () => window.twin.concrete.barCard.csv() );
-	assert.match( csv, /B1-\d+,15M,36,0\.850,.*,straight,.*drilled & epoxied into E1, face 1; drilled & epoxied into E1, face 4/ );
+	assert.match( csv, /B1-\d+,15M,36,0\.850,.*,straight,.*drilled & epoxied into E1, face 3; drilled & epoxied into E1, face 4/ );
 	await page.evaluate( () => document.querySelector( '.bar-list-card .close' )?.click() );
 	// The demo pedestal red and see-through; the existing pour hatched, its P panel its size, level,
 	// status and notes only.
@@ -488,7 +488,7 @@ test( 'saved and reloaded the same: the datum, existing structures, statuses, ag
 	const E1 = before.items.find( item => item.kind === 'existing-structure' && item.params.label === 'E1' );
 	assert.deepEqual( E1.params, { label: 'E1', points: L, levelBy: 'level', bottom: - 0.6 } );
 	const B1 = before.items.find( item => item.params?.label === 'B1' );
-	assert.deepEqual( B1.params.against, [ 1, 4 ] );
+	assert.deepEqual( B1.params.against, [ 3, 4 ] );
 	assert.equal( before.items.find( item => item.params?.label === 'P1' ).params.status, 'demo' );
 	assert.equal( before.items.find( item => item.params?.label === 'X1' ).params.status, 'existing' );
 	await page.evaluate( ( [ key, value ] ) => localStorage.setItem( key, value ), [ LAYOUT_KEY, JSON.stringify( { version: 2, site: 'Neptune Terminals', lat: 49.605, lon: - 123.0218, items: before.items, extras: before.extras } ) ] );
@@ -502,6 +502,49 @@ test( 'saved and reloaded the same: the datum, existing structures, statuses, ag
 	// The block's dowels into the L again, after the reload.
 	const dowels = await page.evaluate( () => window.twin.concrete.designOf( window.twin.models.entries.find( e => e.params?.label === 'B1' ) ).rebar.dowels?.length );
 	assert.equal( dowels, 2 );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'a pedestal against two existing blocks: cast-in dowels, grout on its top, an anchor rod bolt circle under a grouted plate; the takeoff', async () => {
+
+	await fresh();
+	const [ e, n ] = [ AT[ 0 ] + 20, AT[ 1 ] ];
+	const block = [ [ - 0.25, - 0.5 ], [ 0.25, - 0.5 ], [ 0.25, 0.5 ], [ - 0.25, 0.5 ] ];
+	await place( 'existing-structure', { label: 'E1', points: block, levelBy: 'level', bottom: 0, height: 1 }, e - 0.75, n );
+	await place( 'existing-structure', { label: 'E2', points: block, levelBy: 'level', bottom: 0, height: 1 }, e + 0.75, n );
+	const footing = await place( 'footing', { label: 'F1', shape: 'pad', width: 2.5, length: 2.5, depth: 0.5, levelBy: 'level', bottom: - 0.5, stage: 'stripped', pour: 'Pour 1' }, e, n );
+	const footingId = await page.evaluate( i => window.twin.models.idOf( window.placed[ i ] ), footing );
+	const pedestal = await place( 'column', { label: 'P1', width: 1, height: 1, levelBy: 'footing', on: footingId, against: [ 2, 4 ], faceOrder: 'front', dowelFace: 'top', dowelCount: 4, dowelInto: footingId, grout: 0.025, pour: 'Pour 2', stage: 'stripped' }, e, n );
+	const pedestalId = await page.evaluate( i => window.twin.models.idOf( window.placed[ i ] ), pedestal );
+	const rods = await place( 'embed', { label: 'AR1', on: pedestalId, count: 4, diameter: 0.4, plateWidth: 0.5, plateLength: 0.5, grout: 0.03 }, e, n );
+	await frames( 4 );
+	const design = await page.evaluate( i => {
+
+		const d = window.twin.concrete.designOf( window.placed[ i ] );
+		return { against: d.plan.against?.faces, dowels: d.rebar.dowels?.map( g => [ g.cast === true, g.count ] ), grout: d.grout?.volume, top: d.levels.top };
+
+	}, pedestal );
+	assert.deepEqual( design.against, [ 2, 4 ] );
+	assert.deepEqual( design.dowels, [ [ true, 4 ] ] );
+	assert.ok( Math.abs( design.grout - 0.025 ) < 1e-9 );
+	// The rods stand out of the pedestal's top.
+	assert.ok( Math.abs( await page.evaluate( i => window.twin.embeds.topOf( window.placed[ i ] ), rods ) - design.top ) < 1e-6 );
+	const table = await page.evaluate( () => {
+
+		const t = window.twin.concrete.takeoffNow( 'pour' );
+		return { groups: t.rows.map( r => r.group ), rods: t.rows.find( r => r.group === 'Pour 2' )?.rods, csv: t.csv };
+
+	} );
+	assert.deepEqual( table.groups, [ 'Pour 1', 'Pour 2' ] );
+	assert.deepEqual( table.rods, { '3/4" × 490 mm': 4 } );
+	assert.match( table.csv, /^pour,items,/ );
+	// Saved as it was given (the embed kind too).
+	const saved = await page.evaluate( () => window.twin.layout.getData().items.find( item => item.kind === 'embed' ) );
+	assert.deepEqual( saved.params, { label: 'AR1', diameter: 0.4, plateWidth: 0.5, plateLength: 0.5, grout: 0.03, on: pedestalId } );
+	await focus( rods );
+	await pose( e + 2.6, n - 2.6, 2.4, - 45, - 28 );
+	await sceneShot( 'pedestal-dowels-anchor-rods-grout' );
 	assert.deepEqual( errors, [] );
 
 } );

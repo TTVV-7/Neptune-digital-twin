@@ -433,7 +433,7 @@ test( 'initialize, tools/list and a notification', async () => {
 	assert.match( init.instructions, /find_site/ );
 	assert.match( init.instructions, /view_site/ );
 	const { tools } = await rpc( 'tools/list', {} );
-	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'set_datum', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_existing', 'add_markup', 'add_section', 'move_item', 'remove_items', 'share_project' ] );
+	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'set_datum', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_existing', 'add_embed', 'add_concrete_batch', 'takeoff', 'add_markup', 'add_section', 'move_item', 'remove_items', 'share_project', 'cut_existing', 'view_section', 'import_underlay', 'list_layers' ] );
 	for ( const t of tools ) assert.equal( t.inputSchema.type, 'object', t.name );
 	const note = await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' }, headers: { Authorization: `Bearer ${ tokens.access_token }` } } );
 	assert.equal( note.status, 202 );
@@ -822,7 +822,7 @@ test( 'add_manhole, and trenches joined to manholes', async () => {
 	assert.equal( mh.error, false, mh.text );
 	assert.match( mh.text, /^Set MH1 \(1200 mm manhole\), 2\.4 m to its invert, following the ground, in a pit 2\.67 × 2\.67 m at its floor\./ );
 	const cb = await tool( 'add_manhole', { project_id: project, east: 60, north: - 70, heading: 90, type: 'catch-basin', rim: 0.25, sides: 'vertical' } );
-	assert.match( cb.text, /^Set CB1 \(catch basin\), 1\.2 m to its invert, its rim at 0\.25 m, in a pit 2\.11 × 2\.42 m at its floor\./ );
+	assert.match( cb.text, /^Set CB1 \(catch basin\), 1\.2 m to its invert, its rim at 0\.25 m, its invert at -0\.95 m, in a pit 2\.11 × 2\.42 m at its floor\./ );
 	assert.match( ( await tool( 'add_manhole', { project_id: project, east: 90, north: - 70, label: 'MH-A', depth: 3.2, clearance: 0.9, sides: 'stepped', soil: 'A' } ) ).text, /^Set MH-A \(1200 mm manhole\), 3\.2 m/ );
 	let { items: list, version } = await items();
 	const [ m1, c1, m2 ] = list.slice( - 3 );
@@ -1088,26 +1088,27 @@ test( 'building on existing concrete: status, existing structures, the datum, fa
 	const block = await tool( 'add_concrete', { project_id: pours, version, element: 'pad-footing', east: 73, north: 103, width: 2, length: 2, depth: 1.2, bottom_el: 1.418, forms: 'ply', against: e1, label: 'B1' } );
 	assert.equal( block.error, false, block.text );
 	// E1 is 1 m tall, the block 1.2 m deep: those faces formed their top 0.2 m.
-	assert.match( block.text, /5\.6 m² \(60 ft²\) of form contact, faces 1, 4 cast against E1 \(4\.0 m² less\)/ );
+	assert.match( block.text, /5\.6 m² \(60 ft²\) of form contact, faces 3 \(south\) and 4 \(west\) cast against E1 \(4\.0 m² less\); formed 1 \(north\) and 2 \(east\)/ );
 	// 5. Dowelled into E1 where it's cast against it: drilled and epoxied, each face's checked.
-	assert.match( block.text, /Dowels: 18 15M drilled and epoxied into E1 \(face 1\), 20 mm holes 250 mm deep, lapped 600 mm into it, 150 mm from the existing edge at the least; 18 15M drilled and epoxied into E1 \(face 4\)/ );
+	assert.match( block.text, /Dowels: 18 15M drilled and epoxied into E1 \(face 3\), 20 mm holes 250 mm deep, lapped 600 mm into it, 150 mm from the existing edge at the least, [^;]*adhesive about \d+ mL a hole: \d+ × 600 mL cartridges? of epoxy anchoring adhesive; 18 15M drilled and epoxied into E1 \(face 4\)/ );
+	assert.match( block.text, /GPR scan the existing concrete for bars before drilling/ );
 	assert.match( block.text, /typical adhesive-anchor values: verify against the adhesive maker's ESR \/ CCMC data/ );
 	item = await saved();
-	assert.deepEqual( [ item.against, item.params.against, item.bottom, item.top ], [ [ 1, 4 ], [ 1, 4 ], - 1.2, 0 ] );
+	assert.deepEqual( [ item.against, item.params.against, item.params.faceOrder, item.bottom, item.top ], [ [ 3, 4 ], [ 3, 4 ], 'front', - 1.2, 0 ] );
 	const wall = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: 90, north: 100 }, { east: 95, north: 100 } ], against: [ 1 ] } );
 	assert.match( wall.text, /Warnings: .*Formed on one side only, against existing work or the earth: no ties through it, so it's a single-sided form.*single-sided bracing system.*professional engineer/ );
 	// Cast against on every face: no forms, and not a single-sided form.
 	const boxed = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: 90, north: 104 }, { east: 95, north: 104 } ], against: 'all' } );
-	assert.match( boxed.text, /; cast against on every face \(no forms\)\./ );
+	assert.match( boxed.text, /; cast against on every face \(no forms\): 1 \(south\), 2 \(east\), 3 \(north\) and 4 \(west\) against existing work or the earth\./ );
 	assert.doesNotMatch( boxed.text, /one side only|single-sided/ );
 	( { version } = await items() );
 	for ( const [ args, why ] of [
 		[ { element: 'pad-footing', east: 0, north: 120, against: [ 9 ] }, /against: it has 4 faces \(1 to 4\); there's no face 9/ ],
-		[ { element: 'pad-footing', east: 0, north: 120, against: e1, version }, /against: none of its faces lies on item \d+ \(E1\) within 25 mm/ ],
+		[ { element: 'pad-footing', east: 0, north: 120, against: e1, version }, /against_item: none of its faces lies on item \d+ \(E1\) within 25 mm/ ],
 		[ { element: 'pad-footing', east: 0, north: 120, against: 'some' }, /against: face numbers/ ],
-		[ { element: 'pad-footing', east: 0, north: 120, against: e1 }, /version: the one get_project gave/ ],
+		[ { element: 'pad-footing', east: 0, north: 120, against_item: e1 }, /version: the one get_project gave/ ],
 		// In E1's notch on plan, but 5 m over it.
-		[ { element: 'pad-footing', east: 73, north: 103, width: 2, length: 2, bottom: 5, against: e1, version }, /against: its faces lie on item \d+ \(E1\) on plan, but not at its height \(it's 5 to 5\.3 m, item \d+ -1\.2 to -0\.2 m\)/ ],
+		[ { element: 'pad-footing', east: 73, north: 103, width: 2, length: 2, bottom: 5, against: e1, version }, /against_item: its faces lie on item \d+ \(E1\) on plan, but not at its height \(it's 5 to 5\.3 m, item \d+ -1\.2 to -0\.2 m\)/ ],
 		[ { element: 'column', east: 0, north: 120, diameter: 0.6, against: [ 1 ] }, /against: a round column is cast against all round \('all'\) or not at all/ ],
 		[ { element: 'column', east: 71, north: 101, diameter: 0.6, against: e1, version }, /against: a round column is cast against all round/ ],
 		[ { element: 'column', east: 80, north: 100, on: listed.items.findIndex( i => i.label === 'Ped' ), version }, /not a footing .* or existing work/ ],

@@ -461,6 +461,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	const editHint = 'Click an item to select it, drag to move &middot; drag its handles to turn or resize &middot; right-drag to look &middot; <b>L</b> closes';
 
 	let thumbnailsRendered = false;
+	let thumbnails = null;
 	function setOpen( value ) {
 
 		open = value;
@@ -475,7 +476,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 			if ( ! thumbnailsRendered ) {
 
 				thumbnailsRendered = true;
-				renderThumbnails( cards.filter( c => c.item.procedural ) );
+				thumbnails = renderThumbnails( cards.filter( c => c.item.procedural ) );
 
 			}
 
@@ -2480,6 +2481,13 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	}
 
 	return {
+		// A built-in card's drawn picture (a data URL) now, drawing it first if it isn't yet (the
+		// Pro pack's dialog shows them before they're scrolled to); null before the library opens.
+		thumbnailOf( id ) {
+
+			return thumbnails?.now( id ) ?? null;
+
+		},
 		update() {
 
 			if ( group ) {
@@ -2720,5 +2728,25 @@ function renderThumbnails( cards ) {
 
 	}, { rootMargin: '300px 0px' } );
 	for ( const { thumb } of cards ) observer.observe( thumb );
+
+	return {
+		now( id ) {
+
+			const card = cards.find( c => c.item.id === id );
+			if ( ! card ) return null;
+			if ( left.has( card ) ) {
+
+				if ( ! renderer ) setUp();
+				queue.delete( card );
+				left.delete( card );
+				draw( card );
+				if ( ! left.size ) work( 0 );
+
+			}
+
+			return card.thumb.src || null;
+
+		},
+	};
 
 }

@@ -21,6 +21,7 @@ import { CEMENTS, PLACEMENTS } from './form-pressure.js';
 import { MAX_POINTS, MIN_POINTS, insidePolygon, isSimple, perimeter, polygonArea, polygonBounds } from './polygon.js';
 import { nearestOnPath, pathOf } from './trench-design.js';
 import { BARS, softConvert } from './rebar-sizes.js';
+import { EXTRUDE, extrudePourShape } from './extrude-shape.js';
 
 export const FOOTING = 'footing';
 export const WALL = 'concrete-wall';
@@ -91,7 +92,11 @@ const FC_VALUES = Object.values( FC );
 export function defaultsFor( kind, params = {} ) {
 
 	// Dowels drilled and epoxied into existing work (dowel-design.js): their size and spacing.
-	const shared = { label: '', fc: 25, exposure: 'N', code: 'csa', cover: 0, aggregate: 20, waste: null, stage: 'formed', status: 'new', against: [], dowelSize: softConvert( '15M', params.code === 'aci' ? 'aci' : 'csa' ), dowelAt: 0.4 };
+	// Given (add_concrete's dowels, the P panel): how many (0: by their spacing), how deep and how far
+	// out (0: typical), the adhesive, where (dowelFace: '' as worked out, 'top', or faces by number)
+	// and into what (dowelInto: its id, '' for what it stands on or is cast against). Its pour (a
+	// group: takeoff's), and grout on its top (m thick, 0 for none).
+	const shared = { label: '', fc: 25, exposure: 'N', code: 'csa', cover: 0, aggregate: 20, waste: null, stage: 'formed', status: 'new', against: [], dowelSize: softConvert( '15M', params.code === 'aci' ? 'aci' : 'csa' ), dowelAt: 0.4, dowelCount: 0, dowelEmbed: 0, dowelProjection: 0, adhesive: 'epoxy', dowelFace: '', dowelInto: '', pour: '', grout: 0 };
 	const pour = { rate: 1.5, temp: 10, density: DENSITY, cement: 'gu', placement: 'top' };
 	// The bars' sizes are the code's: 15M, or #5 by ACI 318 (rebar-sizes.js softConvert).
 	const bar = size => softConvert( size, params.code === 'aci' ? 'aci' : 'csa' );
@@ -173,6 +178,14 @@ function sharedKeys( p, d ) {
 		// Faces cast against existing work or the earth (against-design.js): 'all', or their numbers.
 		against: againstOf( p.against ),
 		...barKeys( p, d, { dowelSize: 'size', dowelAt: 'spacing' } ),
+		dowelCount: Math.round( clamp( p.dowelCount, 0, 500, 0 ) ),
+		dowelEmbed: round( clamp( p.dowelEmbed, 0, 3, 0 ), 3 ),
+		dowelProjection: round( clamp( p.dowelProjection, 0, 3, 0 ), 3 ),
+		adhesive: Object.hasOwn( ADHESIVES, p.adhesive ) ? p.adhesive : 'epoxy',
+		dowelFace: dowelFaceOf( p.dowelFace ),
+		dowelInto: linkId( p.dowelInto ),
+		pour: typeof p.pour === 'string' ? p.pour.trim().slice( 0, 24 ) : '',
+		grout: round( clamp( p.grout, 0, 0.2, 0 ), 3 ),
 	};
 
 }
@@ -238,6 +251,7 @@ export function normaliseFooting( p = {} ) {
 		...barKeys( p, d, { longSize: 'size', longCount: 'count', crossSize: 'size', crossAt: 'spacing', topCount: 'count', matSize: 'size', matAt: 'spacing', topMatAt: 'spacing' } ),
 		// Its epoxied dowels into existing work it stands on as a grid over its plan, not round its edge.
 		dowelGrid: p.dowelGrid === true,
+		...( shape === 'pad' ? { faceOrder: faceOrderOf( p ) } : {} ),
 	};
 
 }
@@ -319,6 +333,7 @@ export function normaliseColumn( p = {} ) {
 		...barKeys( p, d, { barSize: 'size', tieSize: 'size', tieAt: 'spacing' } ),
 		tieType: section === 'round' && p.tieType === 'spiral' ? 'spiral' : 'ties',
 		lapAbove: p.lapAbove !== false,
+		...( section !== 'round' ? { faceOrder: faceOrderOf( p ) } : {} ),
 	};
 
 }
@@ -338,7 +353,14 @@ function saveOf( kind, params ) {
 
 		}
 
-		if ( ( key === 'drops' || key === 'against' ) && Array.isArray( value ) && ! value.length ) continue;
+		if ( ( key === 'drops' || key === 'against' || key === 'dowelFace' ) && Array.isArray( value ) && ! value.length ) continue;
+		// A pad's or column's face order: saved only as 'front' with faces named (none: the old order).
+		if ( key === 'faceOrder' ) {
+
+			if ( value === 'front' && Array.isArray( params.against ) && params.against.length ) out.faceOrder = value;
+			continue;
+
+		}
 		// A square or round column's length is its width: not saved.
 		if ( kind === COLUMN && key === 'length' && params.section !== 'rect' ) continue;
 		if ( Object.hasOwn( d, key ) && d[ key ] === value ) continue;
@@ -483,6 +505,9 @@ export function dropOutline( [ u, v, w, l ] ) {
 // A strip or a wall's area is its width times its centreline's length (the mitres add and take away
 // the same); a footing cast against the earth has no contact area.
 export function pourShape( kind, params ) {
+
+	// An extruded pour's tier (extrude-design.js), for against-design.js.
+	if ( kind === EXTRUDE ) return extrudePourShape( params );
 
 	// A slab: its deck, its edges (thickness all round) and its drops' sides; on grade, its edges only.
 	// { ..., deckArea, perimeter, edges, drops (their contact) }.
@@ -723,6 +748,43 @@ export function parseFaces( text ) {
 	const words = String( text ?? '' ).trim().toLowerCase();
 	if ( words === 'all' ) return 'all';
 	return words.split( /[\s,;]+/ ).filter( Boolean ).map( Number ).filter( Number.isInteger );
+
+}
+
+// A pad's or a rectangular column's faces, numbered: 'front' (1 its front, the way it faces, then
+// clockwise seen from above: 2 right, 3 back, 4 left), as everything placed since is saved
+// (faceOrder: 'front' beside its against); or 'south', the order before (1 back, 2 right, 3 front,
+// 4 left: south, east, north, west as placed facing north), which a pour saved then with faces named
+// and no faceOrder keeps, so it loads and saves as it was.
+export const FACE_ORDERS = [ 'front', 'south' ];
+export function faceOrderOf( p ) {
+
+	if ( FACE_ORDERS.includes( p.faceOrder ) ) return p.faceOrder;
+	const against = againstOf( p.against );
+	return Array.isArray( against ) && against.length ? 'south' : 'front';
+
+}
+
+// --- dowels and grout ------------------------------------------------------------------------------
+
+// Adhesives for dowels drilled into existing concrete (dowel-design.js), each with the cartridge it's
+// counted in: typical, to verify with the maker's calculator.
+export const ADHESIVES = {
+	'HIT-RE500': { name: 'Hilti HIT-RE 500 V3 epoxy', cartridge: 500 },
+	'HIT-HY200': { name: 'Hilti HIT-HY 200 hybrid', cartridge: 330 },
+	epoxy: { name: 'epoxy anchoring adhesive', cartridge: 600 },
+};
+// The grout under base plates and on top of pours (non-shrink: the one kind), with a bag's yield (m³ a 25 kg bag mixed to a
+// flowable consistency: typical, to verify on the bag).
+export const GROUTS = { 'non-shrink': { name: 'non-shrink cementitious grout', bag: 25, yield: 0.0125 } };
+
+// Where explicit dowels go: '' (worked out), 'top', or faces by number.
+export function dowelFaceOf( value ) {
+
+	if ( value === 'top' ) return 'top';
+	if ( value === '' || value === null || value === undefined ) return '';
+	const faces = againstOf( value );
+	return faces === 'all' || ! faces.length ? '' : faces;
 
 }
 

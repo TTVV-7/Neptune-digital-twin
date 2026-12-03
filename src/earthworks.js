@@ -36,6 +36,8 @@ import { setUpTrenches } from './trenches.js';
 import { setUpManholes } from './manholes.js';
 import { setUpConcrete } from './concrete.js';
 import { setUpExisting } from './existing.js';
+import { setUpEmbeds } from './embed.js';
+import { setUpExtrude } from './extrude.js';
 import { setUpDatum } from './datum-setting.js';
 import {
 	BRACINGS,
@@ -997,10 +999,17 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	const existing = setUpExisting( { scene, camera, canvas, models, sidebar, panel, datum, toast } );
 	const concrete = setUpConcrete( { scene, camera, canvas, models, sidebar, panel, terrain, layers, toast, datum, existing } );
 	existing.addTool();
+	// Anchor rods set in a pour's top (embed.js), their tool after the existing structure's.
+	const embeds = setUpEmbeds( { models, panel, sidebar, datum, concrete, existing, toast } );
+	embeds.addTool();
+
+	// Extruded pours (any outline, steps, chamfers), after the existing structures.
+	const extrude = setUpExtrude( { scene, camera, canvas, models, sidebar, datum, toast } );
+	extrude.addTool();
 
 	// For tests and for other features (the excavator) to build on.
-	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream }, trenches, manholes, concrete, existing, datum } );
-	return { terrain, dig, pour, spoil, designs, trenches, manholes, concrete, existing, datum };
+	if ( window.twin ) Object.assign( window.twin, { terrain, earthworks: { dig, pour, spoil, designs, anims, labels, stream }, trenches, manholes, concrete, existing, embeds, extrude, datum } );
+	return { terrain, dig, pour, spoil, designs, trenches, manholes, concrete, existing, embeds, extrude, datum };
 
 }
 

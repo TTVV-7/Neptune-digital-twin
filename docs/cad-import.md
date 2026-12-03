@@ -171,8 +171,19 @@ layers in the `cadLayers` extra with `group: <its id>`.
 
 ## Claude (MCP)
 
-Files don't pass through MCP easily, so there's no import tool; Claude sees what was imported in the
-editor: `get_project` lists it (item `cad-underlay`) with `underlay`: its file, units, base point
+`import_underlay` imports a DXF server-side (`worker/drive/mcp-shapes.js`, with `src/dxf.js` and
+`src/cad-underlay-design.js`, kept within the project's room as the editor does): `dxf` (the file's
+text) or `url` (https at every redirect, up to 5 followed; streamed and stopped at 12 MB; 15 s; fetched only once the project is yours), `units` (else the DXF's own, else guessed), `placement`
+(`site`: its coordinates are east and north of the site point; `centre`; or `{ base: [ x, y ], at:
+[ east, north ] }`), `rotation` and `level` (or `level_el`; omitted, draped). `list_layers` gives each
+underlay's layers with entity counts (polylines, closed ones, lines, circles, texts) and extents on
+the site. Then `outline_from: { layer, near: [ east, north ] }` on `add_concrete` (extrude, slab, a
+pad footing from a rectangle), `add_existing` and extrude `steps` takes the closed polyline (or loop
+of lines end to end, or circle) round or nearest that point, simplified to 50 corners if need be;
+`path_from` on `add_trench` and on strip footings and walls takes the nearest polyline. PDF
+underlays aren't imported (nothing reads a PDF's vectors server-side here): export a DXF.
+
+Claude also sees what was imported in the editor: `get_project` lists it (item `cad-underlay`) with `underlay`: its file, units, base point
 (the drawing's x, y and where it is, east and north), rotation, whether it's on the ground or flat at
 a level, its **extents** on the site (metres east and north) and its **layers** (name, colour, how
 many lines, texts, points and hatch outlines, `shown: false`, `locked`), not its linework; the

@@ -21,6 +21,8 @@ import * as A from '../src/against-design.js';
 import * as W from '../src/falsework-design.js';
 import * as G from '../src/dowel-design.js';
 import { insidePolygon } from '../src/polygon.js';
+import * as P from '../src/pour-works.js';
+import { embedConcrete } from '../src/takeoff-design.js';
 
 const near = ( a, b, tolerance ) => Math.abs( a - b ) <= tolerance;
 
@@ -212,12 +214,27 @@ test( 'against: faces numbered round the outline; typed and kept', () => {
 	assert.deepEqual( A.againstOf( '4, 2' ), [ 2, 4 ] );
 	assert.deepEqual( A.againstOf( null ), [] );
 	assert.equal( A.facesText( [ 1, 3 ] ), '1, 3' );
-	// A pad's faces: south, east, north, west.
+	// A pad's faces: its front (north, placed facing north), then clockwise: east, south, west.
 	const pad = D.normaliseFooting( { shape: 'pad', width: 2, length: 3 } );
+	assert.equal( pad.faceOrder, 'front' );
 	const faces = A.pourFaces( D.FOOTING, pad );
-	assert.deepEqual( faces.map( f => [ f.n, f.out, f.length ] ), [ [ 1, [ 0, - 1 ], 2 ], [ 2, [ 1, 0 ], 3 ], [ 3, [ 0, 1 ], 2 ], [ 4, [ - 1, 0 ], 3 ] ] );
-	assert.equal( A.facesWords( D.FOOTING, pad ), '1 S 2.00 m · 2 E 3.00 m · 3 N 2.00 m · 4 W 3.00 m' );
-	assert.equal( A.facesWords( D.FOOTING, pad, 90 ), '1 W 2.00 m · 2 S 3.00 m · 3 E 2.00 m · 4 N 3.00 m' );
+	assert.deepEqual( faces.map( f => [ f.n, f.out, f.length ] ), [ [ 1, [ 0, 1 ], 2 ], [ 2, [ 1, 0 ], 3 ], [ 3, [ 0, - 1 ], 2 ], [ 4, [ - 1, 0 ], 3 ] ] );
+	assert.equal( A.facesWords( D.FOOTING, pad ), '1 N 2.00 m · 2 E 3.00 m · 3 S 2.00 m · 4 W 3.00 m' );
+	assert.equal( A.facesWords( D.FOOTING, pad, 90 ), '1 E 2.00 m · 2 S 3.00 m · 3 W 2.00 m · 4 N 3.00 m' );
+	assert.deepEqual( A.facesCompass( D.COLUMN, D.normaliseColumn( {} ), 90 ), { 1: 'east', 2: 'south', 3: 'west', 4: 'north' } );
+	// Saved before (faces named, no faceOrder): the old order, south first, loaded and saved as it was.
+	const old = D.normaliseFooting( { shape: 'pad', width: 2, length: 3, against: [ 1 ] } );
+	assert.equal( old.faceOrder, 'south' );
+	assert.deepEqual( A.pourFaces( D.FOOTING, old ).map( f => [ f.n, f.out ] ), [ [ 1, [ 0, - 1 ] ], [ 2, [ 1, 0 ] ], [ 3, [ 0, 1 ] ], [ 4, [ - 1, 0 ] ] ] );
+	assert.deepEqual( D.saveFooting( old ), { shape: 'pad', width: 2, length: 3, against: [ 1 ] } );
+	// In the front order its south face is 3; saved with the order beside it.
+	const moved = D.normaliseFooting( { ...old, ...A.inFrontOrder( D.FOOTING, old ) } );
+	assert.deepEqual( D.saveFooting( moved ), { shape: 'pad', width: 2, length: 3, against: [ 3 ], faceOrder: 'front' } );
+	assert.deepEqual( D.normaliseFooting( D.saveFooting( moved ) ), moved );
+	assert.deepEqual( A.againstFaces( D.FOOTING, moved ).map( f => f.out ), [ [ 0, - 1 ] ] );
+	// A column likewise; a round one has no order.
+	assert.deepEqual( D.saveColumn( D.normaliseColumn( { against: [ 2 ], faceOrder: 'front' } ) ), { against: [ 2 ], faceOrder: 'front' } );
+	assert.ok( ! ( 'faceOrder' in D.normaliseColumn( { section: 'round' } ) ) );
 	// A wall north along u = 0: its east face, its far end, its west face, its near end.
 	const wall = D.normaliseWall( { points: [ [ 0, - 5 ], [ 0, 5 ] ] } );
 	assert.deepEqual( A.pourFaces( D.WALL, wall ).map( f => [ f.n, f.out.map( Math.round ), Math.round( f.length * 100 ) / 100 ] ), [ [ 1, [ 1, 0 ], 10 ], [ 2, [ 0, 1 ], 0.2 ], [ 3, [ - 1, 0 ], 10 ], [ 4, [ 0, - 1 ], 0.2 ] ] );
@@ -384,16 +401,38 @@ test( 'against: a column loses its clamps, a slab its edge forms there', () => {
 
 } );
 
+test( 'against: no form checks on faces not formed; none at all with nothing formed', () => {
+
+	// A 1500 mm column, wider than clamps go: warned formed, not cast against all round or on a face.
+	const wide = against => D.normaliseColumn( { width: 1.5, height: 2, against, faceOrder: 'front' } );
+	const ids = against => A.applyAgainst( F.columnForms( wide( against ), D.pourShape( D.COLUMN, wide( against ) ) ), D.COLUMN, wide( against ) ).flags.map( f => f.id );
+	assert.ok( ids( [] ).includes( 'clamp-size' ) );
+	for ( const against of [ 'all', [ 1, 2, 3, 4 ] ] ) {
+
+		const left = ids( against );
+		assert.deepEqual( left, [ 'against' ], JSON.stringify( left ) );
+
+	}
+
+	assert.ok( ! ids( [ 2 ] ).includes( 'clamp-size' ) );
+	assert.ok( ids( [ 2 ] ).includes( 'column-against' ) );
+	// A wall cast against on both sides and its ends: no tie, brace or pressure notes.
+	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 6, 0 ] ], height: 4, against: 'all' } );
+	assert.deepEqual( A.applyAgainst( F.wallForms( w, D.pourShape( D.WALL, w ) ), D.WALL, w ).flags.map( f => f.id ), [ 'against' ] );
+
+} );
+
 test( 'against: the faces lying on an existing L-shaped foundation, within 25 mm', () => {
 
 	const L = [ [ 0, 0 ], [ 6, 0 ], [ 6, 2 ], [ 2, 2 ], [ 2, 5 ], [ 0, 5 ] ];
 	// A 2 m block in the L's notch: its south face on the L's foot, its west on its upright.
 	const block = D.normaliseFooting( { shape: 'pad', width: 2, length: 2, depth: 1 } );
 	const onSite = A.pourFaces( D.FOOTING, block ).map( f => ( { ...f, a: [ f.a[ 0 ] + 3, f.a[ 1 ] + 3 ], b: [ f.b[ 0 ] + 3, f.b[ 1 ] + 3 ] } ) );
-	assert.deepEqual( A.facesTouching( onSite, [ L ] ), [ 1, 4 ] );
+	// Its back (3, south) and left (4, west).
+	assert.deepEqual( A.facesTouching( onSite, [ L ] ), [ 3, 4 ] );
 	// 20 mm off still touches; 40 mm doesn't.
 	const shifted = d => onSite.map( f => ( { ...f, a: [ f.a[ 0 ] + d, f.a[ 1 ] + d ], b: [ f.b[ 0 ] + d, f.b[ 1 ] + d ] } ) );
-	assert.deepEqual( A.facesTouching( shifted( 0.02 ), [ L ] ), [ 1, 4 ] );
+	assert.deepEqual( A.facesTouching( shifted( 0.02 ), [ L ] ), [ 3, 4 ] );
 	assert.deepEqual( A.facesTouching( shifted( 0.04 ), [ L ] ), [] );
 
 } );
@@ -498,5 +537,93 @@ test( 'dowels: a column on an existing pedestal, beside its verticals; edge dist
 	// A wall on existing work, its dowels left out: none.
 	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 4, 0 ] ], dowels: false } );
 	assert.equal( G.epoxyDowels( D.WALL, w, D.pourShape( D.WALL, w ), { on: { label: 'E1', rings: [ square( 10 ) ], depth: 1 }, rebar: B.pourRebar( D.WALL, w, D.pourShape( D.WALL, w ) ) } ).bars.length, 0 );
+
+} );
+
+// Saved items for pour-works.js: an existing block E (4 x 2 m), and a wall along its north face.
+const block = more => ( { id: 'e', kind: E.EXISTING, east: 0, north: 0, heading: 0, params: { points: [ [ - 2, - 1 ], [ 2, - 1 ], [ 2, 1 ], [ - 2, 1 ] ], levelBy: 'level', bottom: 0, ...more } } );
+const northWall = more => ( { id: 'w', kind: D.WALL, east: 0, north: 0, heading: 0, params: { points: [ [ - 2, 1.1 ], [ 2, 1.1 ] ], levelBy: 'level', bottom: 0, height: 3, thickness: 0.2, ...more } } );
+
+test( 'existing work cut for partial demo stands to its cut: what stands on it, and what\'s cast against it', () => {
+
+	const cut = block( { height: 3, cutAt: 1 } );
+	assert.deepEqual( P.levelsOf( cut, [ cut ] ), { bottom: 0, top: 1, ground: 0, cut: 1, whole: 3 } );
+	// A wall on it sits at the cut.
+	const on = { id: 'w', kind: D.WALL, east: 0, north: 0, heading: 0, params: { points: [ [ - 1, 0 ], [ 1, 0 ] ], levelBy: 'footing', on: 'e', height: 3 } };
+	assert.equal( P.pourWorks( on, [ cut, on ] ).levels.bottom, 1 );
+	// Cast against its 1 m left: 4 m², not 12.
+	const wall = northWall( { against: [ 1 ] } );
+	const works = P.pourWorks( wall, [ cut, wall ] );
+	assert.ok( Math.abs( works.plan.against.area - 4 ) < 0.01, `against ${ works.plan.against.area }` );
+	// Its dowels into it, drilled only into what's left.
+	const dowelled = northWall( { against: [ 1 ], dowelAt: 0.4 } );
+	const group = P.pourWorks( dowelled, [ cut, dowelled ] ).dowels.groups[ 0 ];
+	assert.ok( group && group.edge <= 0.5 + 1e-6, JSON.stringify( group ) );
+	// Anchor rods set in its top: as deep as what's left.
+	const rods = { id: 'm', kind: 'embed', east: 0, north: 0, heading: 0, params: { on: 'e' } };
+	assert.equal( embedConcrete( rods, [ cut, rods ] ).depth, 1 );
+
+} );
+
+test( 'stepped existing work is cast against tier by tier', () => {
+
+	// A 1 m lower tier, its upper tier (to 3 m) set back from the wall's face: as a plain 1 m block.
+	const stepped = block( { steps: [ { points: [ [ - 2, - 1 ], [ 2, - 1 ], [ 2, 1 ], [ - 2, 1 ] ], from: 0, to: 1 }, { points: [ [ - 2, - 1 ], [ 2, - 1 ], [ 2, 0 ], [ - 2, 0 ] ], from: 1, to: 3 } ] } );
+	const plain = block( { height: 1 } );
+	const of = ex => {
+
+		const wall = northWall( { against: 'all', dowelAt: 0.4 } );
+		const w = P.pourWorks( wall, [ ex, wall ] );
+		return { contact: w.plan.contact.toFixed( 2 ), against: w.plan.against.area.toFixed( 2 ), faces: w.touching.map( t => t.faces ), dowels: w.dowels.groups.map( g => [ g.where, g.count ] ) };
+
+	};
+	assert.deepEqual( of( stepped ), of( plain ) );
+	assert.equal( of( plain ).contact, '8.00' );
+	// Flush with both tiers: covered all the way up, each tier's dowels in its own height.
+	const flush = block( { steps: [ { points: [ [ - 2, - 1 ], [ 2, - 1 ], [ 2, 1 ], [ - 2, 1 ] ], from: 0, to: 1 }, { points: [ [ - 2, 0 ], [ 2, 0 ], [ 2, 1 ], [ - 2, 1 ] ], from: 1, to: 3 } ] } );
+	const wall = northWall( { against: [ 1 ] } );
+	assert.ok( Math.abs( P.pourWorks( wall, [ flush, wall ] ).plan.against.area - 12 ) < 0.01 );
+
+} );
+
+test( 'existing extruded pours are existing work: rings of every tier, stood on, cast against, set in', () => {
+
+	const ext = { id: 'x', kind: 'extrude', east: 0, north: 0, heading: 0, params: { points: [ [ - 2, - 1 ], [ 2, - 1 ], [ 2, 1 ], [ - 2, 1 ] ], height: 1, status: 'existing', levelBy: 'level', bottom: - 1 } };
+	assert.ok( P.isWorkItem( ext ) );
+	assert.ok( ! P.isWorkItem( { ...ext, params: { ...ext.params, status: 'new' } } ) );
+	assert.equal( P.ringsOnSite( { ...ext, params: { ...ext.params, steps: [ { points: ext.params.points, from: 0, to: 0.5 }, { points: [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ], from: 0.5, to: 1 } ] } } ).length, 2 );
+	const wall = { id: 'w', kind: D.WALL, east: 0, north: 0, heading: 0, params: { points: [ [ - 1.5, 0 ], [ 1.5, 0 ] ], levelBy: 'footing', on: 'x', height: 2 } };
+	const w = P.pourWorks( wall, [ ext, wall ] );
+	assert.ok( w.support?.work );
+	assert.deepEqual( [ w.levels.bottom, w.levels.top ], [ 0, 2 ] );
+	assert.ok( w.dowels.groups.length > 0 );
+	const rods = { id: 'm', kind: 'embed', east: 0, north: 0, heading: 0, params: { on: 'x' } };
+	const concrete = embedConcrete( rods, [ ext, rods ] );
+	assert.deepEqual( [ concrete.depth, concrete.existing ], [ 1, true ] );
+	// Cast against it.
+	const against = northWall( { against: [ 1 ], bottom: - 1, height: 2 } );
+	assert.ok( Math.abs( P.pourWorks( against, [ ext, against ] ).plan.against.area - 4 ) < 0.01 );
+
+} );
+
+test( 'a saw cut on a step: the tier just below it', () => {
+
+	const steps = [ { points: [ [ - 2, - 1 ], [ 2, - 1 ], [ 2, 1 ], [ - 2, 1 ] ], from: 0, to: 1 }, { points: [ [ - 2, - 1 ], [ 2, - 1 ], [ 2, 0 ], [ - 2, 0 ] ], from: 1, to: 3 } ];
+	const p = E.normaliseExisting( { steps, levelBy: 'level', bottom: 0, cutAt: 1 } );
+	const demo = E.existingDemo( p, E.existingLevels( p, 0 ) );
+	assert.ok( Math.abs( demo.cut.length - 12 ) < 1e-6 && Math.abs( demo.cut.area - 8 ) < 1e-6, JSON.stringify( demo.cut ) );
+	assert.ok( Math.abs( demo.volume - 8 ) < 1e-6 );
+
+} );
+
+test( 'a pad saved in the old face order: its dowel faces renumbered with its against', () => {
+
+	const old = D.normaliseFooting( { shape: 'pad', width: 2, length: 3, against: [ 1 ], dowelFace: [ 1, 2 ] } );
+	assert.equal( old.faceOrder, 'south' );
+	assert.deepEqual( A.inFrontOrder( D.FOOTING, old ), { against: [ 3 ], faceOrder: 'front', dowelFace: [ 2, 3 ] } );
+	// Its faces in the new order are the same faces.
+	const moved = D.normaliseFooting( { ...old, ...A.inFrontOrder( D.FOOTING, old ) } );
+	const out = ( params, list ) => A.pourFaces( D.FOOTING, params ).filter( f => list.includes( f.n ) ).map( f => f.out.join() ).sort();
+	assert.deepEqual( out( moved, moved.dowelFace ), out( old, old.dowelFace ) );
 
 } );
