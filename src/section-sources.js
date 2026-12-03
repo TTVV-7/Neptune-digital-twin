@@ -6,8 +6,8 @@
 //
 // No scene, no DOM and no three.js.
 
-import { isPourItem, levelsOf, pourWorks, toSite } from './pour-works.js';
-import { EMBED, normaliseEmbed, nutAllowance, plateOf, rodDiameter, rodSpots } from './embed-design.js';
+import { extrudeWorks, isExtrudeItem, isPourItem, levelsOf, pourWorks, toSite } from './pour-works.js';
+import { EMBED, normaliseEmbed, nutAllowance, plateOf, postInstalled, rodDiameter, rodSpots } from './embed-design.js';
 import { embedConcrete } from './takeoff-design.js';
 import { barOf } from './rebar-sizes.js';
 
@@ -22,14 +22,29 @@ export function dowelSources( item, name, design ) {
 	const bottom = design.levels?.bottom ?? 0;
 	// A bar's run in the pour's frame ([ x = u, y up from its bottom, z = - v ]) on the site.
 	const onSite = ( [ x, y, z ] ) => [ ...site( [ x, - z ] ), bottom + y ];
+	// The dowels' runs, in the order their groups made them, by size and length (a pour's marks,
+	// withDowels'), and by where too for an extrude's (withExtrudeDowels' marks, "dowels <where>",
+	// cast in or drilled): each group takes its count of them in turn, so two groups of one size and
+	// length (two faces, or into two things) are each drawn and labelled as themselves.
+	const len = m => Math.round( m / 0.005 );
+	const pools = new Map();
+	for ( const b of design.rebar.bars ?? [] ) {
+
+		const where = typeof b.layer === 'string' && b.layer.startsWith( 'dowels ' ) ? b.layer.slice( 7 ) : b.epoxied ? '' : null;
+		if ( where === null ) continue;
+		const key = `${ b.size }|${ len( b.length ) }|${ where }`;
+		if ( ! pools.has( key ) ) pools.set( key, [] );
+		pools.get( key ).push( ...b.runs );
+
+	}
+
 	const out = [];
-	const used = new Set();
 	for ( const g of groups ) {
 
-		// Its bars: the dowel marks of its size and length (withDowels groups them so).
-		const bars = design.rebar.bars.filter( b => b.epoxied && b.size === g.size && Math.abs( b.length - g.length ) < 0.003 && ! used.has( b ) );
-		if ( ! bars.length ) continue;
-		bars.forEach( b => used.add( b ) );
+		const where = g.cast ? `cast into ${ g.into }` : `drilled & epoxied into ${ g.into }, ${ g.where }`;
+		const pool = pools.get( `${ g.size }|${ len( g.length ) }|${ where }` ) ?? pools.get( `${ g.size }|${ len( g.length ) }|` );
+		const runs = pool?.splice( 0, g.count > 0 ? g.count : pool.length ) ?? [];
+		if ( ! runs.length ) continue;
 		const at = Number.isFinite( g.spacing ) && g.spacing > 0 && g.spacing < 20 ? Math.round( g.spacing / 0.005 ) * 0.005 : 0;
 		out.push( {
 			name,
@@ -40,7 +55,7 @@ export function dowelSources( item, name, design ) {
 			projection: g.projection,
 			epoxied: ! g.cast,
 			into: g.into,
-			bars: bars.flatMap( b => b.runs.map( run => [ onSite( run[ 0 ] ), onSite( run[ run.length - 1 ] ) ] ) ),
+			bars: runs.map( run => [ onSite( run[ 0 ] ), onSite( run[ run.length - 1 ] ) ] ),
 		} );
 
 	}
@@ -73,7 +88,8 @@ export function embedSource( item, top, existing = false ) {
 		nut: nutAllowance( d ),
 		plate: plate ? { corners: [ [ - w, - l ], [ w, - l ], [ w, l ], [ - w, l ] ].map( site ), thickness: plate.thickness } : null,
 		grout: plate ? p.grout : 0,
-		existing,
+		// Drilled and bonded (post-installed, or into existing work): no embedded nut.
+		existing: postInstalled( p, existing ),
 	};
 
 }
@@ -86,11 +102,11 @@ export function savedSectionSources( items ) {
 	const embeds = [];
 	for ( const item of items ) {
 
-		if ( isPourItem( item ) && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) {
+		if ( ( isPourItem( item ) || isExtrudeItem( item ) ) && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) {
 
 			try {
 
-				dowels.push( ...dowelSources( item, item.params?.label || item.name || 'it', pourWorks( item, items ) ) );
+				dowels.push( ...dowelSources( item, item.params?.label || item.name || 'it', isExtrudeItem( item ) ? extrudeWorks( item, items ) : pourWorks( item, items ) ) );
 
 			} catch {
 

@@ -412,7 +412,8 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 		},
 	} );
 
-	return { pours, levelsOf, fit, addTool };
+	// rebarOf( entry ): a new one's bars with its dowels (withExtrudeDowels'), or null.
+	return { pours, levelsOf, rebarOf, fit, addTool };
 
 }
 

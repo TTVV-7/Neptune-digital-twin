@@ -225,7 +225,7 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 
 	// --- what a section cuts, as site-section.js takes it --------------------------------------------
 
-	const { terrain, designs, concrete, existing, embeds, datum } = earthworks ?? {};
+	const { terrain, designs, concrete, existing, embeds, extrude, datum } = earthworks ?? {};
 	// A pour's or existing structure's outline rings on the site.
 	const ringsOnSite = ( entry, rings ) => {
 
@@ -284,6 +284,9 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 				const tiers = sectionTiers( solidShape( p ), levels.bottom ).map( t => ( { rings: ringsOnSite( entry, [ t.points ] ), bottom: t.bottom, top: t.top, chamfer: t.chamfer } ) );
 				const adjacent = ( p.adjacent ?? [] ).map( id => models.entries.find( other => other.id === id ) ).filter( Boolean ).map( other => other.params?.label || other.state.name );
 				out.concrete.push( { name: p.label || state.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut ?? null, verify: p.verify === true, condition: p.condition || '', adjacent, ...entry.kind === EXTRUDE && p.status === 'new' && p.grout > 0 ? { grout: p.grout } : {} } );
+				// A new extruded pour's dowels (its dowels list), drilled and epoxied or cast in.
+				const rebar = entry.kind === EXTRUDE ? extrude?.rebarOf?.( entry ) : null;
+				if ( rebar?.dowels?.length ) out.dowels.push( ...dowelSources( state, p.label || state.name, { levels, rebar } ) );
 
 			} else if ( entry.kind === EMBED && embeds ) {
 

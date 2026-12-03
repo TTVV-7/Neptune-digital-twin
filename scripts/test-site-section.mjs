@@ -454,3 +454,53 @@ test( 'section B-B: EX-GB-SOUTH\'s tag no longer on P1-W\'s, in the card\'s SVG 
 	assert.match( svg, /class="xs-fill xs-grout" fill="url\(#ss-grout\)"/ );
 
 } );
+
+test( 'an extrude\'s dowels list in a section: each group drawn as itself (two of one size and length too), cast in or drilled, face dowels across', async () => {
+
+	const { savedSectionSources } = await import( '../src/section-sources.js' );
+	const rect = ( e0, n0, e1, n1 ) => [ [ e0, n0 ], [ e1, n0 ], [ e1, n1 ], [ e0, n1 ] ];
+	// ANCHOR-BLK 6 x 3 m set on EX-FDN; a new block X9 and an existing pedestal PED against its north
+	// face: 25M into EX-FDN's top, 25M into X9 (cast in, the same size and length) and 20M into PED.
+	const fdn = { id: 'fdn', kind: 'existing-structure', east: 0, north: 0, heading: 0, params: { label: 'EX-FDN', points: rect( - 1, - 2, 7, 2 ), levelBy: 'level', bottom: - 2, height: 1 } };
+	const x9 = { id: 'x9', kind: 'extrude', east: 0, north: 0, heading: 0, params: { label: 'X9', points: rect( 3, 1.5, 5, 2.5 ), levelBy: 'level', bottom: - 1, height: 2 } };
+	const ped = { id: 'ped', kind: 'existing-structure', east: 0, north: 0, heading: 0, params: { label: 'PED', points: rect( 1, 1.5, 2.8, 2.5 ), levelBy: 'level', bottom: - 1, height: 2 } };
+	const blk = { id: 'blk', kind: 'extrude', east: 0, north: 0, heading: 0, params: { label: 'ANCHOR-BLK', points: rect( 0, - 1.5, 6, 1.5 ), height: 2, levelBy: 'footing', on: 'fdn',
+		dowels: [ { into: 'fdn', face: 'bottom', size: '25M', count: 8, embed: 0.4, projection: 0.6 }, { into: 'x9', face: 3, size: '25M', count: 3, embed: 0.4, projection: 0.6 }, { into: 'ped', face: 3, size: '20M', count: 4 } ] } };
+	const { dowels } = savedSectionSources( [ fdn, x9, ped, blk ] );
+	assert.deepEqual( dowels.map( d => [ d.name, d.size, d.into, d.epoxied, d.bars.length ] ), [ [ 'ANCHOR-BLK', '25M', 'EX-FDN', true, 8 ], [ 'ANCHOR-BLK', '25M', 'X9', false, 3 ], [ 'ANCHOR-BLK', '20M', 'PED', true, 4 ] ] );
+	// Into EX-FDN: down from its bottom (-1) into the foundation's top; into X9 and PED: level, north.
+	for ( const [ p, q ] of dowels[ 0 ].bars ) {
+
+		near( p[ 2 ], - 1.4, 1e-6 );
+		near( q[ 2 ], - 0.4, 1e-6 );
+
+	}
+
+	for ( const g of dowels.slice( 1 ) ) for ( const [ p, q ] of g.bars ) {
+
+		near( p[ 2 ], q[ 2 ], 1e-6 );
+		assert.ok( p[ 1 ] > 1.5 && q[ 1 ] < 1.5, `${ p } ${ q }` );
+
+	}
+
+	// A line north-south through one of X9's dowels: drawn across it, cast in (not epoxied), labelled so.
+	const e = dowels[ 1 ].bars[ 1 ][ 0 ][ 0 ];
+	const drawing = siteSection( sectionLine( [ e, - 3 ], [ e, 4 ] ), { dowels } );
+	const cast = drawing.lines.filter( l => l.kind === 'dowel' && l.embedded && ! l.epoxied && l.of === 'ANCHOR-BLK' );
+	assert.ok( cast.length >= 1 );
+	assert.ok( drawing.labels.some( l => /^25M dowels @\d+, 400 embed, cast into X9$/.test( l.text ) ), drawing.labels.map( l => l.text ).join( ' | ' ) );
+
+} );
+
+test( 'post-installed anchor rods into new concrete: drawn drilled (no embedded nut), as into existing work', async () => {
+
+	const { savedSectionSources } = await import( '../src/section-sources.js' );
+	const post = { ...rods, params: { ...rods.params, install: 'post-installed', adhesive: 'HIT-RE500' } };
+	const [ e ] = savedSectionSources( [ gradeBeam, wallOn, post ] ).embeds;
+	assert.equal( e.existing, true );
+	const drawing = siteSection( sectionLine( [ 0, 0 ], [ 4, 0 ] ), { embeds: [ e ] } );
+	assert.equal( drawing.lines.filter( l => l.kind === 'nut' ).length, 3, 'a nut at the top of each, none embedded' );
+	assert.match( drawing.labels.find( l => l.kind === 'rebar' ).text, /epoxied$/ );
+	assert.equal( savedSectionSources( [ gradeBeam, wallOn, rods ] ).embeds[ 0 ].existing, false );
+
+} );
