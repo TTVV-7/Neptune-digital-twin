@@ -96,6 +96,8 @@ export function toScreen( point, camera, rect, target = {} ) {
 export function createHandles( { scene, camera, canvas, models, onPress = () => {}, onEnd = () => {}, onRaised = () => {} } ) {
 
 	const applyTo = entry => entry.apply ? entry.apply() : models.apply( entry );
+	// Object snaps for a dragged point (setSnapPoint), or none.
+	let snapPoint = null;
 
 	const root = document.createElement( 'div' );
 	root.className = 'handles';
@@ -362,9 +364,14 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 		if ( handle.type === 'point' || handle.type === 'insert' ) {
 
+			// A point of a kind that snaps (a markup's: resize.snaps) goes to an object snap near the
+			// pointer (snap-view.js), if there is one.
+			const snapped = handle.type === 'point' && kind.resize.snaps ? snapPoint?.( e, entry ) : null;
+			const pe = snapped ? snapped.east - start.east : de;
+			const pn = snapped ? snapped.north - start.north : dn;
 			// Into its own frame, as if it faced north: across (east) and along (north).
 			const rad = start.heading * DEG;
-			const at = [ de * Math.cos( rad ) - dn * Math.sin( rad ), de * Math.sin( rad ) + dn * Math.cos( rad ) ];
+			const at = [ pe * Math.cos( rad ) - pn * Math.sin( rad ), pe * Math.sin( rad ) + pn * Math.cos( rad ) ];
 			const list = kind.resize.points( start.params );
 			// A loop's first point is its last too: they move together, so it stays closed.
 			const moves = i => i === handle.index || ( handle.index === 0 && i === list.length - 1 && isLoop( list, kind ) );
@@ -1172,6 +1179,13 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		update,
 		cancel,
 		removePicked,
+		// Where a dragged point of a kind that snaps lands: fn( event, entry ) gives { east, north }
+		// or null (snap-view.js snap, set once it's up).
+		setSnapPoint( fn ) {
+
+			snapPoint = fn;
+
+		},
 		// The point picked out (a click on a flatten area's), as { index }, or null (for tests).
 		get picked() {
 

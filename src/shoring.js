@@ -603,7 +603,7 @@ function planWalls( { geom, plan: bp, quantities } ) {
 	const tiebacks = members( 'tieback' );
 	const span = bp.struts?.span ?? 0;
 	const strutKg = KG.strut.find( ( [ upTo ] ) => span <= upTo )[ 1 ];
-	steel += sum( walers, m => m.length ) * KG.waler + sum( struts, m => m.length ) * strutKg + sum( [ ...corners, ...rakers ], m => m.length ) * KG.strut[ 0 ][ 1 ];
+	steel += sum( walers, m => m.length ) * walerKg( bp ) + sum( struts, m => m.length ) * strutKg + sum( [ ...corners, ...rakers ], m => m.length ) * KG.strut[ 0 ][ 1 ];
 	steel += sum( posts, m => m.length ) * H_PILE.kgPerM + sum( tiebacks, m => m.length * KG.strand + KG.head );
 	concrete += kickers.length * KICKER_VOLUME + sum( tiebacks, m => Math.PI * BOND_RADIUS ** 2 * m.bond );
 
@@ -616,6 +616,8 @@ function planWalls( { geom, plan: bp, quantities } ) {
 	].filter( Boolean );
 	const levels = bp.levels.length;
 	summary.push( levels ? `walers at ${ plural( levels, 'level' ) }${ what.length ? ` with ${ listText( what ) }` : '' }` : 'cantilevered, with no support levels' );
+	const fallback = fallbackText( bp, sidesText );
+	if ( fallback ) summary.push( fallback );
 
 	const notes = [ 'A professional engineer designs the walls and their support: the pile lengths, sizes and levels here are rough.' ];
 	const wings = walls.filter( w => w.wing > 0.05 );
@@ -764,10 +766,24 @@ function buildWall( parts, w, D, bp ) {
 
 }
 
+// A waler's flanges, as wide as the W shape's (CISC: W360x101 255 mm, W610x125 229 mm), drawn to
+// the nearest centimetre or so.
+const WALER_FLANGE = { W360: 0.25, W610: 0.23 };
+
+// The weight of a plan's walers a metre.
+function walerKg( bp ) {
+
+	return bp.waler?.size === 'W610' ? KG.waler610 : KG.waler;
+
+}
+
 // The support levels' members, each level after the walls and the one above it.
 function buildMembers( parts, geom, bp ) {
 
 	const D = geom.depth;
+	const waler = bp.waler ?? { size: 'W360', depth: WALER_DEPTH };
+	const half = waler.depth / 2;
+	const flange = WALER_FLANGE[ waler.size ];
 	const sideOf = n => geom.sides[ n - 1 ];
 	const v = ( [ x, y, z ] ) => new Vector3( x, y, z );
 	for ( const m of bp.members ) {
@@ -775,14 +791,14 @@ function buildMembers( parts, geom, bp ) {
 		parts.when = m.level === null || m.level === undefined ? 0 : m.level + 1;
 		if ( m.type === 'waler' ) {
 
-			// A W360 on its side against the wall: flanges up and down its face, web level.
+			// A W360 (or W610) on its side against the wall: flanges up and down its face, web level.
 			const side = sideOf( m.side );
 			const t0 = side.axis ? - m.a[ 2 ] : m.a[ 0 ];
 			const t1 = side.axis ? - m.b[ 2 ] : m.b[ 0 ];
-			const d = SYSTEMS[ side.system ].inner + WALER_DEPTH / 2;
+			const d = SYSTEMS[ side.system ].inner + waler.depth / 2;
 			const y = m.a[ 1 ];
-			for ( const f of [ - 1, 1 ] ) sideBox( parts, PAINT.waler, side, Math.min( t0, t1 ), Math.max( t0, t1 ), d + f * 0.16, d + f * 0.18, y - 0.125, y + 0.125 );
-			sideBox( parts, PAINT.waler, side, Math.min( t0, t1 ), Math.max( t0, t1 ), d - 0.17, d + 0.17, y - 0.008, y + 0.008 );
+			for ( const f of [ - 1, 1 ] ) sideBox( parts, PAINT.waler, side, Math.min( t0, t1 ), Math.max( t0, t1 ), d + f * ( half - 0.02 ), d + f * half, y - flange / 2, y + flange / 2 );
+			sideBox( parts, PAINT.waler, side, Math.min( t0, t1 ), Math.max( t0, t1 ), d - half + 0.01, d + half - 0.01, y - 0.008, y + 0.008 );
 
 		} else if ( m.type === 'strut' ) {
 
@@ -820,7 +836,7 @@ function buildMembers( parts, geom, bp ) {
 			const end = v( m.b );
 			const back = a.clone().sub( end ).normalize();
 			const t = side.axis ? - m.a[ 2 ] : m.a[ 0 ];
-			const d = SYSTEMS[ side.system ].inner + WALER_DEPTH;
+			const d = SYSTEMS[ side.system ].inner + waler.depth;
 			sideBox( parts, PAINT.strut, side, t - 0.17, t + 0.17, d, d + 0.04, a.y - 0.17, a.y + 0.17 );
 			parts.rod( PAINT.strut, 0.07, a.clone().addScaledVector( back, 0.03 ), a.clone().addScaledVector( back, 0.16 ), 10 );
 			parts.rod( PAINT.tendon, 0.035, a, start, 8 );
@@ -954,7 +970,7 @@ function planPolygonShoring( { geom, plan: bp, quantities } ) {
 	const tiebacks = members( 'tieback' );
 	const span = bp.struts?.span ?? 0;
 	const strutKg = KG.strut.find( ( [ upTo ] ) => span <= upTo )[ 1 ];
-	steel += sum( walers, m => m.length ) * KG.waler + sum( struts, m => m.length ) * strutKg + sum( [ ...braces, ...rakers ], m => m.length ) * KG.strut[ 0 ][ 1 ];
+	steel += sum( walers, m => m.length ) * walerKg( bp ) + sum( struts, m => m.length ) * strutKg + sum( [ ...braces, ...rakers ], m => m.length ) * KG.strut[ 0 ][ 1 ];
 	steel += sum( posts, m => m.length ) * H_PILE.kgPerM + sum( tiebacks, m => m.length * KG.strand + KG.head );
 	concrete += kickers.length * KICKER_VOLUME + sum( tiebacks, m => Math.PI * BOND_RADIUS ** 2 * m.bond );
 	if ( walls.length ) {
@@ -975,6 +991,8 @@ function planPolygonShoring( { geom, plan: bp, quantities } ) {
 		// Walls beside struts with no room for rakers either.
 		const unheld = Object.entries( bp.sideTypes ).filter( ( [ , type ] ) => type === 'design' ).map( ( [ n ] ) => Number( n ) );
 		if ( bp.type !== 'design' && unheld.length ) summary.push( `no room for rakers off ${ edgesText( unheld, edges.length ) }: their bracing is to an engineer's design (see the checks)` );
+		const fallback = fallbackText( bp, list => edgesText( list, edges.length ) );
+		if ( fallback ) summary.push( fallback );
 		notes.unshift( 'A professional engineer designs the walls and their support: the pile lengths, sizes and levels here are rough.' );
 		if ( walls.some( w => w.edge.system === 'soldier-piles' ) ) notes.push( 'The lagging goes in from the top down, 1.2 to 1.5 m at a time, as the face is dug (FHWA GEC 4).' );
 		if ( rakers.length ) notes.push( 'Rakers: on a shaped pit the plan digs each lift flat; on site leave a berm against the walls until the kicker blocks and rakers are in.' );
@@ -1246,6 +1264,9 @@ function buildBoxes( parts, geom, bp ) {
 function buildEdgeMembers( parts, geom, bp ) {
 
 	const D = geom.depth;
+	const waler = bp.waler ?? { size: 'W360', depth: WALER_DEPTH };
+	const half = waler.depth / 2;
+	const flange = WALER_FLANGE[ waler.size ];
 	const v = ( [ x, y, z ] ) => new Vector3( x, y, z );
 	for ( const m of bp.members ) {
 
@@ -1253,7 +1274,7 @@ function buildEdgeMembers( parts, geom, bp ) {
 		const edge = m.side ? geom.edges[ m.side - 1 ] : null;
 		if ( m.type === 'waler' ) {
 
-			// A W360 on its side: flanges up and down its face, web level; each flange and the web cut
+			// A W360 (or W610) on its side: flanges up and down its face, web level; each flange and the web cut
 			// to the corner's bisector, so an inner one is shorter than the outer.
 			const wall = edgeWall( edge );
 			const a = v( m.a );
@@ -1268,8 +1289,8 @@ function buildEdgeMembers( parts, geom, bp ) {
 
 			};
 			const y = m.a[ 1 ];
-			for ( const f of [ - 1, 1 ] ) piece( f * 0.17, 0.02, 0.25, y - 0.125 );
-			piece( 0, 0.34, 0.016, y - 0.008 );
+			for ( const f of [ - 1, 1 ] ) piece( f * ( half - 0.01 ), 0.02, flange, y - flange / 2 );
+			piece( 0, waler.depth - 0.02, 0.016, y - 0.008 );
 
 		} else if ( m.type === 'strut' ) {
 
@@ -1307,6 +1328,17 @@ function buildEdgeMembers( parts, geom, bp ) {
 	}
 
 	parts.when = 0;
+
+}
+
+// Sides listed with no room for tiebacks: 'struts across sides 2 and 4, rakers on side 1 (no room for
+// tiebacks)', or ''.
+function fallbackText( bp, name ) {
+
+	const by = type => Object.entries( bp.fallback ?? {} ).filter( ( [ , t ] ) => t === type ).map( ( [ n ] ) => Number( n ) );
+	const [ struts, rakers ] = [ by( 'struts' ), by( 'rakers' ) ];
+	const parts = [ struts.length ? `struts across ${ name( struts ) }` : '', rakers.length ? `rakers on ${ name( rakers ) }` : '' ].filter( Boolean );
+	return parts.length ? `${ parts.join( ', ' ) } (no room for tiebacks)` : '';
 
 }
 
@@ -1746,7 +1778,7 @@ function levelsText( { params, geom, plan, quantities } ) {
 	const head = `${ title }${ params.bracing === 'auto' ? `, suggested for ${ metres( D ) } deep` : '' }`;
 	if ( plan.levels.length ) {
 
-		const how = plan.suggested ? ' (a rule of thumb from CN\'s shoring criteria: the first within 1.5 m of the top, then no more than 3 m apart or above the floor)' : '';
+		const how = plan.suggested ? ' (a rule of thumb: the first within 2 m of the top, then no more than 4.5 m apart or above the floor; by a railway, CN\'s criteria ask for 1.5 m and 3 m)' : '';
 		parts.push( `${ head }: ${ plural( plan.levels.length, 'level' ) }, ${ listText( plan.levels.map( z => String( round( z, 2 ) ) ) ) } m down${ plan.type === 'classic' ? '' : how }` );
 
 	} else parts.push( `${ head }: no support levels` );
@@ -1755,9 +1787,22 @@ function levelsText( { params, geom, plan, quantities } ) {
 	const types = Object.entries( plan.sideTypes ).filter( ( [ , type ] ) => type !== plan.type && plan.type !== 'classic' && type !== 'none' );
 	const name = n => geom.edges ? `E${ n }` : `side ${ n }`;
 	// (Walls alike together: "E3 and E4 to an engineer's ...".)
-	const held = type => type === 'rakers' ? 'on rakers, with no wall opposite' : type === 'struts' ? 'held by the corner braces' : type === 'design' ? 'to an engineer\'s bracing design, with no room for rakers' : type;
+	const held = type => ( {
+		rakers: 'on rakers, with no wall opposite',
+		struts: plan.type === 'tiebacks' ? 'strutted across' : 'held by the corner braces',
+		tiebacks: 'tied back, with no wall opposite',
+		design: 'to an engineer\'s bracing design, with no room for rakers',
+		'rakers-fallback': 'on rakers (no room for tiebacks)',
+		'struts-fallback': 'strutted across (no room for tiebacks)',
+	} )[ type ] ?? type;
 	const alike = new Map();
-	for ( const [ n, type ] of types ) alike.set( type, [ ...alike.get( type ) ?? [], name( n ) ] );
+	for ( const [ n, side ] of types ) {
+
+		const type = plan.fallback?.[ n ] ? `${ side }-fallback` : side;
+		alike.set( type, [ ...alike.get( type ) ?? [], name( n ) ] );
+
+	}
+
 	if ( types.length ) parts.push( [ ...alike ].map( ( [ type, list ] ) => `${ listText( list ) } ${ held( type ) }` ).join( ', ' ) );
 
 	if ( quantities.struts.count ) parts.push( `${ plural( quantities.struts.count, 'strut' ) } ${ metres( Math.max( 0, plan.struts.span ) ) } long${ quantities.corners ? `, ${ plural( quantities.corners, 'corner brace' ) }` : '' }${ quantities.kingPosts ? `, ${ plural( quantities.kingPosts, 'king post' ) } under them` : '' }` );

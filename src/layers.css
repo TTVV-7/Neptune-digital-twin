@@ -231,6 +231,166 @@
 	background: #33414d;
 }
 
+/* A row by kind with its padlock (drawing layers, cad-layers.js); and your own layers. */
+#layers .layer-row {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+
+#layers .layer-row .layer {
+	flex: 1;
+	min-width: 0;
+}
+
+#layers .lock,
+#layers .cad-layer button {
+	flex: none;
+	padding: 3px 4px;
+	border-radius: 4px;
+	background: none;
+	color: var( --muted );
+	line-height: 0;
+}
+
+#layers .lock:hover,
+#layers .cad-layer button:hover {
+	background: rgba( 255, 255, 255, 0.08 );
+	color: var( --text );
+}
+
+#layers .lock[aria-pressed='true'] {
+	color: #ffb020;
+}
+
+#layers .layer-row.locked .layer .name,
+#layers .cad-layer.locked .name {
+	opacity: 0.6;
+}
+
+#layers .cad-heading {
+	margin-top: 10px;
+	padding-top: 6px;
+	border-top: 1px solid rgba( 255, 255, 255, 0.1 );
+}
+
+#layers .cad-heading h3 {
+	flex: 1;
+	margin: 0;
+}
+
+#layers .drawing-settings {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+#layers .drawing-settings .add-layer,
+#layers .drawing-settings select {
+	white-space: nowrap;
+	padding: 2px 6px;
+	border: none;
+	border-radius: 4px;
+	background: #26323c;
+	color: var( --text );
+	font-size: 11px;
+}
+
+#layers .drawing-settings .datum {
+	width: 52px;
+	min-width: 0;
+	padding: 2px 4px;
+	border: none;
+	border-radius: 4px;
+	background: #26323c;
+	color: var( --text );
+	font-size: 11px;
+}
+
+#layers .drawing-settings .datum::placeholder {
+	color: #8794a0;
+}
+
+#layers .drawing-settings .add-layer:hover {
+	background: #33414d;
+}
+
+#layers .cad-layer {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 0 2px 2px;
+}
+
+#layers .cad-layer .eye {
+	color: var( --accent );
+}
+
+#layers .cad-layer.off .eye {
+	color: var( --muted );
+}
+
+#layers .cad-layer .name,
+#layers .cad-layer .rename {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: text;
+}
+
+#layers .cad-layer .rename {
+	padding: 1px 4px;
+	border: 1px solid var( --accent );
+	border-radius: 3px;
+	background: rgba( 0, 0, 0, 0.35 );
+	color: var( --text );
+	font: inherit;
+}
+
+#layers .cad-layer .count {
+	color: var( --muted );
+	font-variant-numeric: tabular-nums;
+}
+
+/* Which layer is current: a radio dot. */
+#layers .cad-layer .current {
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	line-height: 0;
+}
+
+#layers .cad-layer .current::before {
+	content: '';
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border: 1.5px solid var( --muted );
+	border-radius: 50%;
+}
+
+#layers .cad-layer .current[aria-checked='true']::before {
+	border-color: var( --accent );
+	background: radial-gradient( circle, var( --accent ) 0 40%, transparent 45% );
+}
+
+#layers .cad-layer .colour {
+	flex: none;
+	width: 20px;
+	height: 18px;
+	padding: 0;
+	border: none;
+	background: none;
+	cursor: pointer;
+}
+
+#layers .cad-layer .delete {
+	font-size: 15px;
+	line-height: 14px;
+}
+
 @media ( pointer: coarse ) {
 
 	#layers .layer {
@@ -248,4 +408,49 @@
 body.labels-hidden .earthworks-labels,
 body.labels-hidden .laydown-labels {
 	display: none;
+}
+
+/* A CAD drawing's layers (cad-underlays.js), under its name, folding away. */
+#layers .cad-group {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 8px;
+	padding: 4px 0 2px;
+	border-top: 1px solid rgba( 255, 255, 255, 0.1 );
+	font-weight: 600;
+}
+
+#layers .cad-group button {
+	flex: none;
+	padding: 3px 4px;
+	border-radius: 4px;
+	background: none;
+	color: var( --muted );
+	line-height: 1;
+}
+
+#layers .cad-group .eye[aria-pressed='true'] {
+	color: var( --accent );
+}
+
+#layers .cad-group .name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#layers .cad-group .count {
+	color: var( --muted );
+	font-weight: 400;
+}
+
+#layers .cad-layer.grouped {
+	padding-left: 22px;
+}
+
+#layers .cad-layer.grouped .name {
+	cursor: default;
 }

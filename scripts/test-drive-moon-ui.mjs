@@ -251,6 +251,8 @@ describe( 'World Drive on the Moon', () => {
 		// Its tyres leave tracks in the dust behind it (drive-tracks.js), and boulders lie round it
 		// (boulders.js), off the start spot.
 		await page.waitForFunction( () => window.drive.driver.tracks?.count > 2, null, { timeout: 60000 } );
+		// And its tyres throw dust up in arcs (drive-grains.js) that fall at the Moon's gravity.
+		await page.waitForFunction( () => window.drive.driver.fx.grains > 0, null, { timeout: 60000 } );
 		await page.keyboard.up( 'KeyW' );
 		assert.ok( await page.evaluate( () => window.drive.driver.grounded ) );
 		assert.ok( await page.evaluate( () => window.drive.boulders.count > 0 ) );

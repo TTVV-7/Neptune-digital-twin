@@ -1178,7 +1178,7 @@ function cardSvg( drawing, map, { width, height, k } ) {
 
 	const parts = [ `<svg xmlns="${ SVG }" class="section-svg" width="${ width }" height="${ height }" viewBox="0 0 ${ width } ${ height }" role="img" aria-label="Section drawing">` ];
 	parts.push( '<defs><pattern id="xs-soil" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><rect width="8" height="8" class="xs-soil-ground"/><line x1="0" y1="0" x2="0" y2="8" class="xs-soil-hatch"/></pattern><pattern id="xs-todo" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="6" class="xs-todo-hatch"/></pattern></defs>' );
-	for ( const fill of drawing.fills ) parts.push( `<path class="xs-fill xs-${ fill.kind }${ fill.beyond ? ' xs-beyond' : '' }"${ fill.member ? ` data-member="${ fill.member }"` : '' }${ fill.cut ? ' data-cut' : '' } d="${ pathOf( fill.points.map( p => map( ...p ) ), true ) }"/>` );
+	for ( const fill of drawing.fills ) parts.push( `<path class="xs-fill xs-${ fill.kind }${ fill.beyond ? ' xs-beyond' : '' }"${ fill.member ? ` data-member="${ fill.member }"` : '' }${ fill.cut ? ' data-cut=""' : '' } d="${ pathOf( fill.points.map( p => map( ...p ) ), true ) }"/>` );
 	for ( const line of drawing.lines ) parts.push( `<path class="xs-line xs-${ line.kind }${ line.dashed ? ' xs-dashed' : '' }" d="${ pathOf( line.points.map( p => map( ...p ) ) ) }"/>` );
 	for ( const dim of drawing.dims ) parts.push( dimSvg( dim, map ) );
 	for ( const label of drawing.labels ) parts.push( labelSvg( label, map ) );

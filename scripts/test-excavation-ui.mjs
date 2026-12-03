@@ -465,18 +465,16 @@ test( 'per side: a wall, a slope, benches and secant piles in one pit, corners w
 test( 'dig stages: walls in, each lift to 0.6 m below a level, then the floor; rakers leave a berm', async () => {
 
 	await fresh();
-	// 8 m deep between sheet piles 10 m apart: struts at 1.5, 3.65 and 5.85 m.
+	// 8 m deep between sheet piles 10 m apart: struts at 2 and 5 m.
 	const strutted = await place( { outline: 'floor', slopeBy: 'soil', bracing: 'auto', width: 10, length: 16, depth: 8, support: 'sheet-piles' }, - 1500, 500 );
 	const raked = await place( { outline: 'floor', slopeBy: 'soil', bracing: 'rakers', width: 30, length: 30, depth: 6, support: 'sheet-piles' }, - 1400, 500 );
 	const stages = await page.evaluate( i => window.exc.design.planExcavation( window.placed[ i ].params ).stages.map( s => `${ s.label } (${ Math.round( s.dig * 1000 ) / 1000 })` ), strutted );
 	assert.deepEqual( stages, [
 		'Walls in, nothing dug yet (0)',
-		'Dig to 2.1 m (2.1)',
-		'Level 1 (1.5 m): walers and struts in (2.1)',
-		'Dig to 4.25 m (4.25)',
-		'Level 2 (3.65 m): walers and struts in (4.25)',
-		'Dig to 6.45 m (6.45)',
-		'Level 3 (5.85 m): walers and struts in (6.45)',
+		'Dig to 2.6 m (2.6)',
+		'Level 1 (2 m): walers and struts in (2.6)',
+		'Dig to 5.6 m (5.6)',
+		'Level 2 (5 m): walers and struts in (5.6)',
 		'Dug to the floor (8)',
 	] );
 	const middle = ( i, u = 0, v = 0 ) => page.evaluate( ( [ i, u, v ] ) => {
@@ -488,13 +486,13 @@ test( 'dig stages: walls in, each lift to 0.6 m below a level, then the floor; r
 
 	}, [ i, u, v ] );
 	assert.equal( await middle( strutted ), - 8 );
-	for ( const [ stage, depth ] of [ [ 0, 0 ], [ 1, 2.1 ], [ 4, 4.25 ], [ - 1, 8 ] ] ) {
+	for ( const [ stage, depth ] of [ [ 0, 0 ], [ 1, 2.6 ], [ 3, 5.6 ], [ - 1, 8 ] ] ) {
 
 		await page.evaluate( ( [ i, stage ] ) => window.twin.models.setParams( window.placed[ i ], { stage } ), [ strutted, stage ] );
 		const r = await inspect( strutted );
 		assert.equal( r.wrong, 0, JSON.stringify( r.first ) );
 		assert.ok( near( await middle( strutted ), - depth, 1e-6 ), `stage ${ stage }: ${ await middle( strutted ) }` );
-		assert.equal( r.stage, stage === - 1 ? '' : `${ stage + 1 } of 8: ${ stages[ stage ].replace( / \([\d.]+\)$/, '' ) }` );
+		assert.equal( r.stage, stage === - 1 ? '' : `${ stage + 1 } of 6: ${ stages[ stage ].replace( / \([\d.]+\)$/, '' ) }` );
 		assert.ok( near( r.cut, 10 * 16 * depth, 10 * 16 * depth * 0.01 + 1 ), `stage ${ stage }: ${ r.cut }` );
 
 	}
@@ -504,7 +502,8 @@ test( 'dig stages: walls in, each lift to 0.6 m below a level, then the floor; r
 	await page.evaluate( i => window.twin.models.setParams( window.placed[ i ], { stage: 2 } ), raked );
 	const berm = await inspect( raked );
 	assert.equal( berm.wrong, 0, JSON.stringify( berm.first ) );
-	assert.match( berm.stage, /^3 of 7: Dig the middle to the floor, leaving a berm/ );
+	// 6 m deep: one level of rakers, 1.5 m down.
+	assert.match( berm.stage, /^3 of 5: Dig the middle to the floor, leaving a berm/ );
 	assert.equal( await middle( raked ), - 6 );
 	// 1 m in from the right-hand wall: the berm's top (2.1 m) and 1 m down its face.
 	assert.equal( await middle( raked, 14, 0 ), Math.fround( - 3.1 ) );
@@ -659,7 +658,7 @@ test( 'P panel: the method for all sides or each, with what each needs; per-side
 	await setRow( 'support levels', 'walers + struts' );
 	assert.ok( ( await showing() ).includes( 'levels (m down)' ) );
 	// Blank: the suggested levels show greyed in the box.
-	assert.equal( await page.evaluate( () => [ ...document.querySelectorAll( '.lil-controller' ) ].find( c => c.querySelector( '.lil-name' )?.textContent === 'levels (m down)' && c.style.display !== 'none' ).querySelector( 'input' ).placeholder ), '1.5, 3.65, 5.85' );
+	assert.equal( await page.evaluate( () => [ ...document.querySelectorAll( '.lil-controller' ) ].find( c => c.querySelector( '.lil-name' )?.textContent === 'levels (m down)' && c.style.display !== 'none' ).querySelector( 'input' ).placeholder ), '2, 5' );
 	await setRow( 'levels (m down)', '4.5; 1.5' );
 	p = await params();
 	assert.equal( p.levels, '1.5, 4.5' );

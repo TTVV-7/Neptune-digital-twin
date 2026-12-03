@@ -280,6 +280,10 @@ export const BUILD_STORAGE = [
 	[ 'neptune-twin.player-view', 'first or third person, when walking round the site' ],
 	[ 'neptune-twin.player-character', 'which worker you walk as' ],
 	[ 'drive.stunt-best', 'your best score driving a machine round the site' ],
+	[ 'twin.siteSection', 'the scale and vertical exaggeration you last chose for a section drawing' ],
+	[ 'twin.snaps', 'whether object snaps are turned off' ],
+	[ 'twin.snaps.grid', 'the snap grid spacing you last chose' ],
+	[ 'twin.snaps.off', 'which kinds of snap you turned off' ],
 ];
 // Keys the same code keeps only outside Build (the Neptune project's own site), never on worlddrive.app.
 export const NOT_IN_BUILD_STORAGE = [ 'neptune-twin.google-api-key', 'twin.placementKey' ];

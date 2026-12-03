@@ -1,0 +1,231 @@
+/* CAD underlays (cad-underlays.js): the import card on the right, over the P and Show panels. */
+.cad-import-card {
+	position: fixed;
+	right: 12px;
+	top: 12px;
+	z-index: 1004;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: min( 420px, calc( 100vw - 24px ) );
+	max-height: calc( 100vh - 24px );
+	overflow-y: auto;
+	padding: 8px 10px 10px;
+	border: 1px solid rgba( 255, 214, 10, 0.4 );
+	border-radius: 6px;
+	background: rgb( 16, 22, 28 );
+	color: var( --text );
+	font-size: 12px;
+}
+
+.cad-import-card[hidden] {
+	display: none;
+}
+
+.cad-import-card header,
+.cad-import-card footer {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.cad-import-card footer {
+	justify-content: flex-end;
+}
+
+.cad-import-card .title {
+	flex: 1;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.cad-import-card .close {
+	padding: 2px 8px;
+	background: none;
+	color: var( --muted );
+	font-size: 16px;
+}
+
+.cad-import-card p {
+	margin: 0;
+}
+
+.cad-import-card .file {
+	color: var( --muted );
+	overflow-wrap: anywhere;
+}
+
+.cad-import-card .file b {
+	color: var( --text );
+}
+
+.cad-import-card .preview {
+	width: 100%;
+	aspect-ratio: 396 / 220;
+	border-radius: 4px;
+	border: 1px solid rgba( 255, 255, 255, 0.1 );
+}
+
+.cad-import-card .grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px 8px;
+	align-items: end;
+}
+
+.cad-import-card label {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	color: var( --muted );
+}
+
+.cad-import-card select,
+.cad-import-card input[type='number'] {
+	min-width: 0;
+	padding: 3px 4px;
+	border: 1px solid rgba( 255, 255, 255, 0.18 );
+	border-radius: 4px;
+	background: rgba( 0, 0, 0, 0.35 );
+	color: var( --text );
+	font: inherit;
+}
+
+.cad-import-card .hint {
+	color: var( --muted );
+	font-size: 11px;
+}
+
+.cad-import-card fieldset {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	padding: 6px 8px;
+	border: 1px solid rgba( 255, 255, 255, 0.12 );
+	border-radius: 4px;
+}
+
+.cad-import-card legend {
+	padding: 0 4px;
+	color: var( --muted );
+}
+
+.cad-import-card fieldset label {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-items: start;
+	gap: 6px;
+	color: var( --text );
+}
+
+.cad-import-card fieldset label input[type='radio'] {
+	margin: 1px 0 0;
+}
+
+.cad-import-card fieldset .xy {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 3px;
+	color: var( --muted );
+}
+
+.cad-import-card fieldset input[type='number'] {
+	width: 84px;
+}
+
+.cad-import-card .layers {
+	display: flex;
+	flex-direction: column;
+	max-height: 210px;
+	overflow-y: auto;
+	border: 1px solid rgba( 255, 255, 255, 0.12 );
+	border-radius: 4px;
+}
+
+.cad-import-card .layers-head {
+	position: sticky;
+	top: 0;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 6px;
+	background: rgb( 22, 30, 38 );
+	color: var( --muted );
+}
+
+.cad-import-card .layers-head span {
+	flex: 1;
+}
+
+.cad-import-card .layers-head button {
+	padding: 1px 6px;
+	font-size: 11px;
+}
+
+.cad-import-card .layer {
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 6px;
+	color: var( --text );
+}
+
+.cad-import-card .layer.off .name {
+	opacity: 0.6;
+}
+
+.cad-import-card .swatch {
+	flex: none;
+	width: 10px;
+	height: 10px;
+	border-radius: 2px;
+	border: 1px solid rgba( 255, 255, 255, 0.3 );
+}
+
+.cad-import-card .layer .name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cad-import-card .layer .what {
+	color: var( --muted );
+	font-size: 11px;
+	white-space: nowrap;
+}
+
+.cad-import-card .size {
+	color: var( --muted );
+}
+
+.cad-import-card .warn {
+	color: #ffb020;
+}
+
+.cad-import-card .primary {
+	background: #ffd60a;
+	color: #10161c;
+	font-weight: 600;
+}
+
+.cad-import-card .primary:disabled {
+	opacity: 0.5;
+}
+
+/* Picking a base point: a crosshair over the map. */
+body.cad-picking canvas {
+	cursor: crosshair;
+}
+
+@media ( max-width: 600px ) {
+
+	.cad-import-card .grid {
+		grid-template-columns: 1fr;
+	}
+
+}

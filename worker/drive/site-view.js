@@ -320,7 +320,7 @@ function resample( mosaic, image ) {
 
 // --- drawing ---------------------------------------------------------------------------------
 
-function blend( image, x, y, colour, alpha ) {
+export function blend( image, x, y, colour, alpha ) {
 
 	if ( x < 0 || y < 0 || x >= image.width || y >= image.height || alpha <= 0 ) return;
 	const k = ( y * image.width + x ) * 3;
@@ -340,7 +340,7 @@ function fillRect( image, x0, y0, x1, y1, colour, alpha ) {
 }
 
 // A line `width` px wide from a to b, its edges smoothed.
-function segment( image, [ ax, ay ], [ bx, by ], width, colour, alpha = 1 ) {
+export function segment( image, [ ax, ay ], [ bx, by ], width, colour, alpha = 1 ) {
 
 	const reach = width / 2 + 1;
 	const dx = bx - ax, dy = by - ay;
@@ -421,10 +421,10 @@ function glyphOf( ch ) {
 
 }
 
-const textWidth = text => [ ...text ].length * GLYPH_W;
+export const textWidth = text => [ ...text ].length * GLYPH_W;
 
 // Words with their top left at (x, y), with a dark halo round each letter to read on any ground.
-function text( image, words, x, y, colour = WHITE, { halo = 0.85 } = {} ) {
+export function text( image, words, x, y, colour = WHITE, { halo = 0.85 } = {} ) {
 
 	const chars = [ ...words ];
 	const glyphs = chars.map( glyphOf );
@@ -518,8 +518,11 @@ function drawSitePoint( image, toPixel ) {
 //     label }
 //   { type: 'circle', east, north, radius, colour, label }
 //   { type: 'polygon', points: [ [ east, north ], ... ], colour, fill?, label } (a flatten area by its points)
-//   { type: 'line', points: [ [ east, north ], ... ], colour, arrow? (a head at the first), label }
+//   { type: 'line', points: [ [ east, north ], ... ], colour, arrow? (a head at the first), dashed?
+//     (a section line: 12 px dashes, 5 px gaps, no ticks at its ends), label }
 //   { type: 'spot', east, north, colour, label }
+//   { type: 'drawing', lines: [ { points: [ [ east, north ], ... ], colour } ], east, north, colour,
+//     label } (a CAD underlay's linework: plain lines in their layers' colours, labelled at east, north)
 // label: words put at its middle (or for an arrow, where its words go) where they don't cover
 // another's; area: true for an area (flatten, laydown), drawn under the rest and labelled after.
 function drawShape( image, shape, toPixel, metresPerPixel, labels ) {
@@ -574,10 +577,29 @@ function drawShape( image, shape, toPixel, metresPerPixel, labels ) {
 
 		const points = shape.points.map( ( [ e, n ] ) => toPixel( e, n ) );
 		if ( ! inView( points ) ) return false;
-		for ( let k = 1; k < points.length; k ++ ) line( image, points[ k - 1 ], points[ k ], shape.colour );
+		for ( let k = 1; k < points.length; k ++ ) {
+
+			if ( ! shape.dashed ) {
+
+				line( image, points[ k - 1 ], points[ k ], shape.colour );
+				continue;
+
+			}
+
+			const [ p, q ] = [ points[ k - 1 ], points[ k ] ];
+			const run = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] );
+			const along = t => [ p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * t / run, p[ 1 ] + ( q[ 1 ] - p[ 1 ] ) * t / run ];
+			for ( let t = 0; t < run; t += 17 ) line( image, along( t ), along( Math.min( run, t + 12 ) ), shape.colour );
+
+		}
+
 		const [ a, b ] = points;
 		const length = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
-		if ( shape.arrow && length > 1 ) {
+		if ( shape.dashed ) {
+
+			// A section line: no ticks.
+
+		} else if ( shape.arrow && length > 1 ) {
 
 			const u = [ ( a[ 0 ] - b[ 0 ] ) / length, ( a[ 1 ] - b[ 1 ] ) / length ];
 			for ( const side of [ - 1, 1 ] ) line( image, a, [ a[ 0 ] - u[ 0 ] * 10 + side * u[ 1 ] * 6, a[ 1 ] - u[ 1 ] * 10 - side * u[ 0 ] * 6 ], shape.colour );
@@ -591,6 +613,21 @@ function drawShape( image, shape, toPixel, metresPerPixel, labels ) {
 		}
 
 		at = shape.arrow ? points.at( - 1 ) : [ ( a[ 0 ] + points.at( - 1 )[ 0 ] ) / 2, ( a[ 1 ] + points.at( - 1 )[ 1 ] ) / 2 ];
+
+	} else if ( shape.type === 'drawing' ) {
+
+		let any = false;
+		for ( const { points: list, colour } of shape.lines ) {
+
+			const points = list.map( ( [ e, n ] ) => toPixel( e, n ) );
+			if ( ! inView( points ) ) continue;
+			any = true;
+			for ( let k = 1; k < points.length; k ++ ) line( image, points[ k - 1 ], points[ k ], colour );
+
+		}
+
+		if ( ! any ) return false;
+		at = toPixel( shape.east, shape.north );
 
 	} else {
 
@@ -819,7 +856,7 @@ function quantTable( base, quality ) {
 }
 
 // { width, height, rgb } as a JPEG's bytes.
-function encodeJpeg( { width, height, rgb }, quality = JPEG_QUALITY ) {
+export function encodeJpeg( { width, height, rgb }, quality = JPEG_QUALITY ) {
 
 	const tables = [ quantTable( LUMA_Q, quality ), quantTable( CHROMA_Q, quality ) ];
 	const codes = Object.fromEntries( Object.entries( HUFFMAN ).map( ( [ name, table ] ) => [ name, huffmanCodes( table ) ] ) );

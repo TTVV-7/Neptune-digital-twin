@@ -2,7 +2,9 @@
 // (worker/drive/oauth.js) in World Drive's Worker under wrangler dev, end to end as Claude uses them:
 // /mcp's 401 points to the metadata; the client registers, the person signs in and allows it (only
 // Build Pro and the owner can), the code and PKCE verifier become tokens, and every tool lays out a
-// project, which then opens in the real editor (/build/app/) in a browser with what was placed. And:
+// project (concrete pours too: footings, walls on them, slabs and columns, with their forms, bars and
+// checks in the reply), which then opens in the real editor (/build/app/) in a browser with what was
+// placed. And:
 // codes are used once, refresh tokens are replaced, signing out everywhere disconnects, a plan that
 // lapses stops the tools, the hourly limit holds, and items locked in the editor are reported and
 // left alone. view_site's satellite picture is made from a stand-in for Google's Map Tiles API
@@ -24,6 +26,8 @@ import { join, relative } from 'node:path';
 import { after, before, test } from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { CLIENT_ID, ROOT, makeKey, makeToken, serveKeys, startWorker, stripeSignature } from './worker-harness.mjs';
+import * as D from '../src/concrete-design.js';
+import * as B from '../src/rebar-design.js';
 
 const require = createRequire( import.meta.url );
 const PORT = Number( process.env.TEST_BUILD_MCP_PORT ) || 8784;
@@ -34,7 +38,7 @@ const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
 const WEBHOOK_SECRET = 'whsec_test_mcp';
 const BUILD_LINK_ID = 'plink_build0000000000000001';
 // Enough for every tool's calls in the tests before the one that runs into it.
-const HOURLY = 200;
+const HOURLY = 275;
 // Build Pro's map views a month here: view_site's pictures count against them.
 const PRO_MONTHLY = 6;
 const SCREENSHOTS = process.env.TEST_SCREENSHOTS;
@@ -429,7 +433,7 @@ test( 'initialize, tools/list and a notification', async () => {
 	assert.match( init.instructions, /find_site/ );
 	assert.match( init.instructions, /view_site/ );
 	const { tools } = await rpc( 'tools/list', {} );
-	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_markup', 'move_item', 'remove_items', 'share_project' ] );
+	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'set_datum', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_existing', 'add_embed', 'add_concrete_batch', 'takeoff', 'add_markup', 'add_section', 'move_item', 'remove_items', 'share_project', 'cut_existing', 'view_section', 'import_underlay', 'list_layers' ] );
 	for ( const t of tools ) assert.equal( t.inputSchema.type, 'object', t.name );
 	const note = await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' }, headers: { Authorization: `Bearer ${ tokens.access_token }` } } );
 	assert.equal( note.status, 202 );
@@ -587,6 +591,58 @@ test( 'the tools lay out a site', async () => {
 	assert.ok( unlocked.items.every( i => ! ( 'locked' in i ) ) );
 	assert.equal( ( await tool( 'move_item', { project_id: project, version: unlocked.version, index: 0, east: unlocked.items[ 0 ].east } ) ).error, false );
 
+	// Drawing layers (the editor's Show panel, cad-layers.js): get_project lists them and says each
+	// item's by name; what's on a locked layer isn't moved or removed from here, as a locked item
+	// isn't; its layer unlocked, it moves.
+	const layered = ( await call( `/build/api/layouts/${ project }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	layered.items[ 0 ].layer = 'l1';
+	layered.extras = { ...layered.extras, cadLayers: { layers: [ { id: 'l1', name: 'Existing services', colour: '#34d06b', locked: true } ], current: 'l1' } };
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const withLayers = ( await tool( 'get_project', { project_id: project } ) ).value;
+	assert.deepEqual( withLayers.layers, [ { name: 'Existing services', colour: '#34d06b', locked: true, current: true } ] );
+	assert.equal( withLayers.items[ 0 ].layer, 'Existing services' );
+	assert.ok( withLayers.items.slice( 1 ).every( i => ! ( 'layer' in i ) ) );
+	const layerMove = await tool( 'move_item', { project_id: project, version: withLayers.version, index: 0, east: 50 } );
+	assert.ok( layerMove.error );
+	assert.match( layerMove.text, /^Item 0 \(.+\) is on the locked layer Existing services; unlock it in the editor's Show panel first\. Nothing was changed\./ );
+	assert.ok( ( await tool( 'remove_items', { project_id: project, version: withLayers.version, indexes: [ 0 ] } ) ).error );
+	layered.extras.cadLayers.layers[ 0 ].locked = false;
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const layerOpen = ( await tool( 'get_project', { project_id: project } ) ).value;
+	assert.equal( ( await tool( 'move_item', { project_id: project, version: layerOpen.version, index: 0, east: layerOpen.items[ 0 ].east } ) ).error, false );
+	// A library item's category row locked in the Show panel (category:Containers, as layers.js
+	// names it): the editor won't select it, so it isn't moved or removed from here either.
+	const catalogue = require( '../worker/drive/build-catalog.json' );
+	const libraryIndex = layered.items.findIndex( item => ! item.kind && catalogue.items.some( c => c.id === item.library ) );
+	assert.ok( libraryIndex >= 0 );
+	const category = catalogue.items.find( c => c.id === layered.items[ libraryIndex ].library ).category;
+	layered.extras.cadLayers.kindLocks = [ `category:${ category }` ];
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const categoryLocked = ( await tool( 'get_project', { project_id: project } ) ).value;
+	const categoryMove = await tool( 'move_item', { project_id: project, version: categoryLocked.version, index: libraryIndex, east: 50 } );
+	assert.ok( categoryMove.error );
+	assert.ok( categoryMove.text.startsWith( `Item ${ libraryIndex } (` ) && categoryMove.text.includes( `) is in ${ category }, locked in the Show panel; unlock it in the editor's Show panel first. Nothing was changed.` ), categoryMove.text );
+	assert.ok( ( await tool( 'remove_items', { project_id: project, version: categoryLocked.version, indexes: [ libraryIndex ] } ) ).error );
+	assert.equal( ( await tool( 'get_project', { project_id: project } ) ).value.version, categoryLocked.version );
+	delete layered.extras.cadLayers.kindLocks;
+	delete layered.items[ 0 ].layer;
+	delete layered.extras.cadLayers;
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	assert.ok( ! ( 'layers' in ( await tool( 'get_project', { project_id: project } ) ).value ) );
+
+	// A section line drawn in the editor (A-A): get_project says where it runs and which way it
+	// looks, and remove_items takes it away.
+	const withSection = ( await call( `/build/api/layouts/${ project }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	withSection.items.push( { name: 'Section A-A', kind: 'section', params: { points: [ [ - 20, 0 ], [ 20, 0 ] ], label: 'A' }, east: 10, north: 5, up: null, heading: 0, scale: 1 } );
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: withSection }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const sectioned = ( await tool( 'get_project', { project_id: project } ) ).value;
+	const section = sectioned.items.find( i => i.item === 'section' );
+	assert.equal( section.section, 'Section A-A from (-10, 5) to (30, 5), looking north' );
+	assert.equal( section.length, 40 );
+	assert.deepEqual( section.points, [ { east: - 10, north: 5 }, { east: 30, north: 5 } ] );
+	assert.match( ( await tool( 'remove_items', { project_id: project, version: sectioned.version, indexes: [ section.index ] } ) ).text, /Section A-A/ );
+	assert.ok( ! ( await tool( 'get_project', { project_id: project } ) ).value.items.some( i => i.item === 'section' ) );
+
 	// A barrier loop round a 10 m square: end to end all the way, across the corners rather than
 	// short of them or sticking out past them, with what's over left where the loop closes.
 	const loop = await tool( 'place_row', { project_id: project, item: 'jersey-barrier', points: [ [ 100, 0 ], [ 110, 0 ], [ 110, 10 ], [ 100, 10 ], [ 100, 0 ] ] } );
@@ -637,6 +693,33 @@ test( 'the tools lay out a site', async () => {
 
 	const listed = ( await tool( 'get_project', { project_id: project } ) ).value.items.filter( i => i.item === 'markup' );
 	assert.deepEqual( listed.map( i => [ i.name, i.params.type, i.measures ?? null ] ), [ [ 'Dimension', 'dimension', '24.6 m' ], [ 'Height', 'dimension', '1.2 m' ], [ 'Arrow', 'arrow', null ], [ 'Note', 'note', null ] ] );
+	// An aligned dimension is listed as it always was: no linear, no ends.
+	assert.equal( 'linear' in listed[ 0 ] || 'ends' in listed[ 0 ], false );
+	// A linear dimension (DIMLINEAR) with arrows: only the east-west distance of a diagonal pair,
+	// stored as the editor keeps it, and listed saying so.
+	const linear = await tool( 'add_markup', { project_id: project, kind: 'dimension', measures: 'east-west', ends: 'arrows', points: [ { east: 0, north: 40 }, { east: 8, north: 46 } ], offset: 8 } );
+	assert.equal( linear.error, false, linear.text );
+	assert.match( linear.text, /a dimension of 8\.0 m east-west with arrows \(white\)/ );
+	const kept = JSON.parse( linear.text.slice( linear.text.indexOf( '{' ), linear.text.lastIndexOf( '}' ) + 1 ) );
+	assert.deepEqual( kept.params, { type: 'dimension', points: [ [ - 4, - 3, 0 ], [ 4, 3, 0 ] ], colour: 'white', text: '', offset: 8, vertical: false, axis: 'east', ends: 'arrows' } );
+	assert.match( ( await tool( 'add_markup', { project_id: project, kind: 'dimension', measures: 'north-south', points: [ { east: 0, north: 40 }, { east: 8, north: 46 } ] } ) ).text, /a dimension of 6\.0 m north-south \(white\)/ );
+	for ( const [ args, why ] of [
+		[ { kind: 'arrow', measures: 'east-west', text: 'x', points: [ { east: 0, north: 0 }, { east: 1, north: 1 } ] }, /measures: only for a dimension/ ],
+		[ { kind: 'dimension', measures: 'up', points: [ { east: 0, north: 0 }, { east: 1, north: 1 } ] }, /measures must be one of aligned, east-west, north-south/ ],
+		[ { kind: 'dimension', measures: 'east-west', height: true, points: [ { east: 0, north: 0, up: 0 }, { east: 1, north: 1, up: 2 } ] }, /a height dimension measures height/ ],
+		[ { kind: 'dimension', measures: 'north-south', points: [ { east: 0, north: 0 }, { east: 5, north: 0 } ] }, /points must be apart north-south/ ],
+		[ { kind: 'note', ends: 'arrows', text: 'x', points: [ { east: 0, north: 0 } ] }, /ends: only for a dimension/ ],
+		[ { kind: 'dimension', ends: 'dots', points: [ { east: 0, north: 0 }, { east: 1, north: 1 } ] }, /ends must be one of ticks, arrows/ ],
+	] ) {
+
+		const refused = await tool( 'add_markup', { project_id: project, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	const relisted = ( await tool( 'get_project', { project_id: project } ) ).value.items.filter( i => i.item === 'markup' );
+	assert.deepEqual( relisted.slice( 4 ).map( i => [ i.measures, i.linear, i.ends ?? null ] ), [ [ '8.0 m', 'east-west', 'arrows' ], [ '6.0 m', 'north-south', null ] ] );
 	const shared = await tool( 'share_project', { project_id: project } );
 	assert.match( shared.value.share, /\/build\/app\/\?at=49\.282700%2C-123\.120700&place=Vancouver\+City\+Hall&view=[\w-]{22}$/ );
 	assert.match( ( await tool( 'list_projects', {} ) ).text, /City hall staging/ );
@@ -739,7 +822,7 @@ test( 'add_manhole, and trenches joined to manholes', async () => {
 	assert.equal( mh.error, false, mh.text );
 	assert.match( mh.text, /^Set MH1 \(1200 mm manhole\), 2\.4 m to its invert, following the ground, in a pit 2\.67 × 2\.67 m at its floor\./ );
 	const cb = await tool( 'add_manhole', { project_id: project, east: 60, north: - 70, heading: 90, type: 'catch-basin', rim: 0.25, sides: 'vertical' } );
-	assert.match( cb.text, /^Set CB1 \(catch basin\), 1\.2 m to its invert, its rim at 0\.25 m, in a pit 2\.11 × 2\.42 m at its floor\./ );
+	assert.match( cb.text, /^Set CB1 \(catch basin\), 1\.2 m to its invert, its rim at 0\.25 m, its invert at -0\.95 m, in a pit 2\.11 × 2\.42 m at its floor\./ );
 	assert.match( ( await tool( 'add_manhole', { project_id: project, east: 90, north: - 70, label: 'MH-A', depth: 3.2, clearance: 0.9, sides: 'stepped', soil: 'A' } ) ).text, /^Set MH-A \(1200 mm manhole\), 3\.2 m/ );
 	let { items: list, version } = await items();
 	const [ m1, c1, m2 ] = list.slice( - 3 );
@@ -816,6 +899,249 @@ test( 'add_manhole, and trenches joined to manholes', async () => {
 		assert.match( refused.text, why );
 
 	}
+
+} );
+
+test( 'add_concrete: footings, walls, slabs and columns with their forms and bars', async () => {
+
+	// On the account's second project, out of the way of the first's.
+	const pours = ( await tool( 'list_projects', {} ) ).value.find( p => p.name === 'Second' ).project_id;
+	const items = async () => ( await tool( 'get_project', { project_id: pours } ) ).value;
+	const saved = async () => ( await items() ).items.at( - 1 );
+	// A 20 m strip footing, as the editor's Footing tool places one: its middle the origin, facing north.
+	const strip = await tool( 'add_concrete', { project_id: pours, element: 'strip-footing', points: [ { east: - 10, north: 20 }, { east: 10, north: 20 } ] } );
+	assert.equal( strip.error, false, strip.text );
+	const footing = D.normaliseFooting( { label: 'F1', points: [ [ - 10, 0 ], [ 10, 0 ] ] } );
+	const order = D.concreteOrder( D.FOOTING, footing, D.pourShape( D.FOOTING, footing ).volume );
+	assert.match( strip.text, new RegExp( `^Placed F1, a 20\\.0 m strip footing, 0\\.60 m wide, 0\\.30 m deep, on the ground under it: 3\\.60 m³ neat \\(4\\.71 yd³\\), order ${ order.order.toFixed( 2 ) } m³ with 5 % waste; 12\\.4 m² \\(133 ft²\\) of form contact\\. Lumber side boards` ) );
+	assert.match( strip.text, /Rebar: [\d.]+ kg \([\d,]+ lb\): 15M [\d.]+ kg; the bar list .* is in the editor/ );
+	assert.match( strip.text, /A planning aid, not a design/ );
+	let item = await saved();
+	assert.deepEqual( item.params, D.saveFooting( footing ) );
+	assert.deepEqual( [ item.element, item.label, item.east, item.north, item.forms, item.stage ], [ 'strip-footing', 'F1', 0, 20, 'lumber', 'formed' ] );
+	assert.deepEqual( item.size, { width: 0.6, depth: 0.3, length: 20 } );
+	assert.equal( item.volume, 3.6 );
+	assert.equal( item.rebar_kg, B.pourRebar( D.FOOTING, footing, D.pourShape( D.FOOTING, footing ) ).total );
+	assert.deepEqual( item.points, [ { east: - 10, north: 20 }, { east: 10, north: 20 } ] );
+	let { version, items: list } = await items();
+	const f1 = list.length - 1;
+	// A wall on it: its level from the footing, dowelled in; the footing given an id.
+	const wall = await tool( 'add_concrete', { project_id: pours, version, element: 'wall', points: [ { east: - 9, north: 20 }, { east: 9, north: 20 } ], on: f1, bars: { vertical: { size: '15M', spacing: 0.3 } } } );
+	assert.equal( wall.error, false, wall.text );
+	assert.match( wall.text, /^Placed W1, a 18\.0 m wall, 0\.20 m thick, 2\.40 m tall, standing on F1 \(dowelled into it\)/ );
+	assert.match( wall.text, /Job-built ply forms/i );
+	// Its dowels' hooks need more than the 300 mm footing gives: a warning, with what would do.
+	assert.match( wall.text, /Warnings: .*The dowels' hooks need 224 mm in the footing and it gives 209/ );
+	( { version, items: list } = await items() );
+	item = list.at( - 1 );
+	assert.equal( item.on, f1 );
+	assert.match( list[ f1 ].id, /^i[a-z0-9]{8}$/ );
+	assert.deepEqual( item.params, D.saveWall( D.normaliseWall( { label: 'W1', points: [ [ - 9, 0 ], [ 9, 0 ] ], levelBy: 'footing', on: list[ f1 ].id, vertAt: 0.3 } ) ) );
+	// Refused: a stale version, a wall off its footing, things that don't go with the element, a size
+	// in the other code's system.
+	for ( const [ args, why ] of [
+		[ { element: 'wall', points: [ { east: - 9, north: 20 }, { east: 9, north: 20 } ], on: f1, version: 1 }, /The project has changed since those indexes were read/ ],
+		[ { element: 'wall', points: [ { east: - 9, north: 20 }, { east: 9, north: 20 } ], on: f1 }, /version: the one get_project gave/ ],
+		[ { element: 'wall', points: [ { east: - 9, north: 21 }, { east: 9, north: 21 } ], on: f1, version }, /on: the wall's path isn't within footing/ ],
+		[ { element: 'column', east: 0, north: 20, on: f1, version }, /isn't on pad footing/ ],
+		[ { element: 'column', east: 0, north: 0, forms: 'tube' }, /forms must be one of job-built, steel for a square or rectangular column/ ],
+		[ { element: 'column', east: 0, north: 0, bars: { size: '#5' } }, /bars\.size must be one of 10M, 15M, 20M, 25M, 30M, 35M, 45M, 55M/ ],
+		[ { element: 'wall', points: [ { east: 0, north: 0 }, { east: 5, north: 0 } ], depth: 0.4 }, /depth doesn't go with a wall \(it goes with strip-footing, pad-footing\)/ ],
+		[ { element: 'slab', points: [ { east: 0, north: 0 }, { east: 5, north: 5 }, { east: 5, north: 0 }, { east: 0, north: 5 } ] }, /its edges cross/ ],
+		[ { element: 'pad-footing', east: 0, north: 0, bars: { vertical: { size: '15M' } } }, /bars\.vertical doesn't go with a pad-footing: its bars take size, spacing, top_spacing/ ],
+		[ { element: 'beam', east: 0, north: 0 }, /element must be one of strip-footing, pad-footing, wall, slab, column/ ],
+		[ { element: 'wall', points: [ { east: 0, north: 0 }, { east: 5, north: 0 } ], surface: 'D' }, /surface must be one of A-B, C/ ],
+		[ { element: 'slab', points: [ { east: 0, north: 0 }, { east: 5, north: 0 }, { east: 5, north: 5 } ], surface: 'C' }, /surface doesn't go with a slab/ ],
+	] ) {
+
+		const refused = await tool( 'add_concrete', { project_id: pours, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	// A hand-set wall 3.6 m tall poured at 2 m/h: over the panels' rating, with the fastest pour.
+	const panels = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: - 5, north: 40 }, { east: 5, north: 40 } ], height: 3.6, forms: 'hand-set', rate: 2 } );
+	assert.equal( panels.error, false, panels.text );
+	assert.match( panels.text, /Checks: 63\.7 kPa at 2\.0 m\/h is over the panels' 50 kPa: pour no faster than 1\.5 m\/h/ );
+	// A buried wall's class C surface saved with it.
+	assert.equal( ( await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: - 5, north: 45 }, { east: 5, north: 45 } ], surface: 'C' } ) ).error, false );
+	assert.equal( ( await saved() ).params.surface, 'C' );
+	// A pad, a column on it by ACI, with # bars.
+	assert.equal( ( await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 30, north: 20, width: 1.8, length: 1.8, depth: 0.6, bars: { size: '20M', spacing: 0.25 } } ) ).error, false );
+	( { version, items: list } = await items() );
+	const pad = list.at( - 1 );
+	assert.deepEqual( [ pad.element, pad.label, pad.size ], [ 'pad-footing', 'F2', { width: 1.8, length: 1.8, depth: 0.6 } ] );
+	assert.deepEqual( pad.params, { label: 'F2', shape: 'pad', width: 1.8, length: 1.8, depth: 0.6, matSize: '20M', matAt: 0.25 } );
+	const column = await tool( 'add_concrete', { project_id: pours, version, element: 'column', east: 30, north: 20, on: pad.index, code: 'aci', bars: { size: '#9', count: 8, ties: { size: '#3' } } } );
+	assert.equal( column.error, false, column.text );
+	assert.match( column.text, /^Placed C1, a 400 × 400 mm column, 3\.00 m tall, standing on F2 \(dowelled into it\)/ );
+	assert.match( column.text, /Rebar: [\d.]+ kg .*#9 [\d.]+ kg, #3 [\d.]+ kg/ );
+	item = await saved();
+	assert.deepEqual( item.params, { label: 'C1', code: 'aci', levelBy: 'footing', on: list[ pad.index ].id ?? ( await items() ).items[ pad.index ].id, barSize: '#9' } );
+	assert.deepEqual( [ item.element, item.size, item.on, item.code ], [ 'column', { section: 'square', width: 0.4, height: 3 }, pad.index, 'aci' ] );
+	// A round one: its diameter, in a tube.
+	const round = await tool( 'add_concrete', { project_id: pours, element: 'column', east: 40, north: 20, diameter: 0.6, bars: { ties: { type: 'spiral' } } } );
+	assert.match( round.text, /^Placed C2, a 600 mm round column/ );
+	assert.match( round.text, /Fibre tube/ );
+	assert.deepEqual( ( await saved() ).params, { label: 'C2', section: 'round', width: 0.6, tieType: 'spiral' } );
+	// A slab on post shores: its shores counted, from flat ground at its level.
+	const slab = await tool( 'add_concrete', { project_id: pours, element: 'slab', points: [ { east: - 5, north: 55 }, { east: 5, north: 55 }, { east: 5, north: 65 }, { east: - 5, north: 65 } ] } );
+	assert.equal( slab.error, false, slab.text );
+	assert.match( slab.text, /^Placed S1, a 100\.0 m² slab, 200 mm thick, its soffit 3 m over the ground: 20\.00 m³ neat/ );
+	assert.match( slab.text, /Steel post shores \(its shores from flat ground at its level; the editor takes them from the ground under each\): .*54 steel post shores/ );
+	item = await saved();
+	assert.deepEqual( item.params, { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ] } );
+	assert.deepEqual( [ item.element, item.forms, item.size ], [ 'slab', 'post-shores', { thickness: 0.2, area: 100, soffit_height: 3 } ] );
+	// view_site draws them: the slab's outline light grey.
+	const seen = await look( { project_id: pours, east: 0, north: 40, size: 80 } );
+	assert.equal( seen.error, false, seen.text );
+	if ( SCREENSHOTS ) writeFileSync( join( SCREENSHOTS, 'view-site-concrete.jpg' ), seen.bytes );
+	const px = ( east, north ) => [ Math.floor( east / ( 80 / 768 ) + 384 ), Math.floor( 384 - ( north - 40 ) / ( 80 / 768 ) ) ];
+	const edge = seen.image.at( ...px( 0, 65 ) );
+	assert.ok( edge.every( v => v > 150 ) && Math.max( ...edge ) - Math.min( ...edge ) < 40, `the slab's edge is ${ edge }` );
+
+} );
+
+test( 'building on existing concrete: status, existing structures, the datum, faces against, epoxied dowels, sections', async () => {
+
+	const pours = ( await tool( 'list_projects', {} ) ).value.find( p => p.name === 'Second' ).project_id;
+	const items = async () => ( await tool( 'get_project', { project_id: pours } ) ).value;
+	const saved = async () => ( await items() ).items.at( - 1 );
+	// 1. An existing pad and a demo column: no forms, bars or order; saved with their status.
+	const old = await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 60, north: 100, width: 2, length: 2, depth: 0.5, status: 'existing', label: 'X1' } );
+	assert.equal( old.error, false, old.text );
+	assert.match( old.text, /^Placed X1, existing pad footing, on the ground under it: 2\.00 m³ in place\. No forms, bars or concrete to order\. Existing concrete/ );
+	let item = await saved();
+	assert.deepEqual( item.params, { label: 'X1', status: 'existing', shape: 'pad', width: 2, length: 2, depth: 0.5 } );
+	assert.deepEqual( [ item.element, item.status, item.volume, 'forms' in item, 'rebar_kg' in item ], [ 'pad-footing', 'existing', 2, false, false ] );
+	const demo = await tool( 'add_concrete', { project_id: pours, element: 'column', east: 64, north: 100, width: 0.6, height: 1.2, status: 'demo' } );
+	assert.match( demo.text, /^Placed C\d+, to be demolished column, .*0\.43 m³ in place.*To be demolished: about 0\.43 m³ to break out and haul \(about 1\.0 t/ );
+	assert.equal( ( await saved() ).status, 'demo' );
+	for ( const [ args, why ] of [
+		[ { element: 'pad-footing', east: 0, north: 100, status: 'existing', forms: 'ply' }, /forms: existing concrete has no forms, bars or pour; leave it out/ ],
+		[ { element: 'wall', points: [ { east: 0, north: 100 }, { east: 4, north: 100 } ], status: 'demo', bars: { curtains: 1 } }, /bars: demo concrete has no forms/ ],
+		[ { element: 'wall', points: [ { east: 0, north: 100 }, { east: 4, north: 100 } ], status: 'old' }, /status must be one of new, existing, demo/ ],
+	] ) {
+
+		const refused = await tool( 'add_concrete', { project_id: pours, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	// 2. An existing L-shaped foundation by its corners, between its bottom and top; a demo pedestal
+	// as a rectangle turned 30°.
+	const L = [ [ 70, 100 ], [ 76, 100 ], [ 76, 102 ], [ 72, 102 ], [ 72, 105 ], [ 70, 105 ] ];
+	const foundation = await tool( 'add_existing', { project_id: pours, points: L.map( ( [ east, north ] ) => ( { east, north } ) ), bottom: - 1.2, top: - 0.2 } );
+	assert.equal( foundation.error, false, foundation.text );
+	assert.match( foundation.text, /^Placed E1 \(index \d+\), an existing structure, 6 corners, 18\.00 m² on plan, its bottom at -1\.200 m, its top at -0\.200 m: 18\.00 m³\./ );
+	item = await saved();
+	assert.deepEqual( item.params, { label: 'E1', points: [ [ - 3, - 2.5 ], [ 3, - 2.5 ], [ 3, - 0.5 ], [ - 1, - 0.5 ], [ - 1, 2.5 ], [ - 3, 2.5 ] ], levelBy: 'level', bottom: - 1.2 } );
+	assert.deepEqual( [ item.element, item.label, item.status, item.area, item.height, item.volume, item.bottom, item.top ], [ 'existing-structure', 'E1', 'existing', 18, 1, 18, - 1.2, - 0.2 ] );
+	assert.deepEqual( item.points, L.map( ( [ east, north ] ) => ( { east, north } ) ) );
+	const pedestal = await tool( 'add_existing', { project_id: pours, east: 80, north: 100, width: 0.8, length: 1.2, heading: 30, height: 0.9, status: 'demo', label: 'Ped' } );
+	assert.match( pedestal.text, /^Placed Ped .*to be demolished.*on the ground under it, 0\.90 m tall: 0\.86 m³\. To be demolished: about 0\.86 m³ to break out/ );
+	item = await saved();
+	assert.deepEqual( [ item.status, item.heading, item.params.height ], [ 'demo', 30, 0.9 ] );
+	for ( const [ args, why ] of [
+		[ { points: [ { east: 0, north: 0 }, { east: 5, north: 5 }, { east: 5, north: 0 }, { east: 0, north: 5 } ] }, /its edges cross/ ],
+		[ { east: 0, north: 0, width: 1 }, /points \(its outline\), or east, north, width and length/ ],
+		[ { east: 0, north: 0, width: 1, length: 1, top: 3 }, /top needs bottom or height/ ],
+		[ { east: 0, north: 0, width: 1, length: 1, status: 'gone' }, /status must be existing or demo/ ],
+		[ { east: 0, north: 0, width: 1, length: 1, bottom: - 1, top: 150 }, /top is 151 m over bottom: an existing structure is 100 m tall at the most/ ],
+	] ) {
+
+		const refused = await tool( 'add_existing', { project_id: pours, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	// 3. The datum: refused as an EL until one's set; then levels given and taken as EL.
+	assert.match( ( await tool( 'add_existing', { project_id: pours, east: 0, north: 0, width: 1, length: 1, bottom_el: 1 } ) ).text, /bottom_el: the project has no datum \(set_datum first\)/ );
+	const datum = await tool( 'set_datum', { project_id: pours, el: 2.618 } );
+	assert.equal( datum.error, false, datum.text );
+	assert.match( datum.text, /Datum set: site point = EL 2\.618/ );
+	// Past the range: refused, the datum kept (not cleared).
+	const far = await tool( 'set_datum', { project_id: pours, el: 12000 } );
+	assert.equal( far.error, true );
+	assert.match( far.text, /el \(the site point's EL, m\) must be a number from -9000 to 9000/ );
+	let listed = await items();
+	assert.deepEqual( listed.datum, { site_point_el: 2.618 } );
+	const e1 = listed.items.findIndex( i => i.label === 'E1' );
+	assert.deepEqual( [ listed.items[ e1 ].bottom_el, listed.items[ e1 ].top_el ], [ 1.418, 2.418 ] );
+	const byEl = await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 60, north: 110, bottom_el: 2.118, depth: 0.5 } );
+	assert.equal( byEl.error, false, byEl.text );
+	item = await saved();
+	assert.deepEqual( [ item.params.levelBy, item.params.bottom, item.bottom, item.top, item.bottom_el, item.top_el ], [ 'level', - 0.5, - 0.5, 0, 2.118, 2.618 ] );
+	assert.match( ( await tool( 'add_concrete', { project_id: pours, element: 'pad-footing', east: 60, north: 110, bottom: 1, bottom_el: 2.118 } ) ).text, /Either bottom or bottom_el, not both/ );
+	const tools = ( await rpc( 'tools/list', {} ) ).tools;
+	assert.ok( tools.find( t => t.name === 'add_concrete' ).inputSchema.properties.bottom_el );
+	assert.ok( tools.find( t => t.name === 'add_existing' ).inputSchema.properties.top_el );
+	assert.ok( tools.find( t => t.name === 'add_trench' ).inputSchema.properties.invert_start_el );
+	assert.ok( tools.find( t => t.name === 'add_markup' ).inputSchema.properties.points.items.properties.up_el );
+
+	// 4. A new block in the L's notch, cast against it on the faces lying on it (its south and west),
+	// formed in ply on the other two; a wall cast against on one side.
+	let { version } = await items();
+	const block = await tool( 'add_concrete', { project_id: pours, version, element: 'pad-footing', east: 73, north: 103, width: 2, length: 2, depth: 1.2, bottom_el: 1.418, forms: 'ply', against: e1, label: 'B1' } );
+	assert.equal( block.error, false, block.text );
+	// E1 is 1 m tall, the block 1.2 m deep: those faces formed their top 0.2 m.
+	assert.match( block.text, /5\.6 m² \(60 ft²\) of form contact, faces 3 \(south\) and 4 \(west\) cast against E1 \(4\.0 m² less\); formed 1 \(north\) and 2 \(east\)/ );
+	// 5. Dowelled into E1 where it's cast against it: drilled and epoxied, each face's checked.
+	assert.match( block.text, /Dowels: 18 15M drilled and epoxied into E1 \(face 3\), 20 mm holes 250 mm deep, lapped 600 mm into it, 150 mm from the existing edge at the least, [^;]*adhesive about \d+ mL a hole: \d+ × 600 mL cartridges? of epoxy anchoring adhesive; 18 15M drilled and epoxied into E1 \(face 4\)/ );
+	assert.match( block.text, /GPR scan the existing concrete for bars before drilling/ );
+	assert.match( block.text, /typical adhesive-anchor values: verify against the adhesive maker's ESR \/ CCMC data/ );
+	item = await saved();
+	assert.deepEqual( [ item.against, item.params.against, item.params.faceOrder, item.bottom, item.top ], [ [ 3, 4 ], [ 3, 4 ], 'front', - 1.2, 0 ] );
+	const wall = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: 90, north: 100 }, { east: 95, north: 100 } ], against: [ 1 ] } );
+	assert.match( wall.text, /Warnings: .*Formed on one side only, against existing work or the earth: no ties through it, so it's a single-sided form.*single-sided bracing system.*professional engineer/ );
+	// Cast against on every face: no forms, and not a single-sided form.
+	const boxed = await tool( 'add_concrete', { project_id: pours, element: 'wall', points: [ { east: 90, north: 104 }, { east: 95, north: 104 } ], against: 'all' } );
+	assert.match( boxed.text, /; cast against on every face \(no forms\): 1 \(south\), 2 \(east\), 3 \(north\) and 4 \(west\) against existing work or the earth\./ );
+	assert.doesNotMatch( boxed.text, /one side only|single-sided/ );
+	( { version } = await items() );
+	for ( const [ args, why ] of [
+		[ { element: 'pad-footing', east: 0, north: 120, against: [ 9 ] }, /against: it has 4 faces \(1 to 4\); there's no face 9/ ],
+		[ { element: 'pad-footing', east: 0, north: 120, against: e1, version }, /against_item: none of its faces lies on item \d+ \(E1\) within 25 mm/ ],
+		[ { element: 'pad-footing', east: 0, north: 120, against: 'some' }, /against: face numbers/ ],
+		[ { element: 'pad-footing', east: 0, north: 120, against_item: e1 }, /version: the one get_project gave/ ],
+		// In E1's notch on plan, but 5 m over it.
+		[ { element: 'pad-footing', east: 73, north: 103, width: 2, length: 2, bottom: 5, against: e1, version }, /against_item: its faces lie on item \d+ \(E1\) on plan, but not at its height \(it's 5 to 5\.3 m, item \d+ -1\.2 to -0\.2 m\)/ ],
+		[ { element: 'column', east: 0, north: 120, diameter: 0.6, against: [ 1 ] }, /against: a round column is cast against all round \('all'\) or not at all/ ],
+		[ { element: 'column', east: 71, north: 101, diameter: 0.6, against: e1, version }, /against: a round column is cast against all round/ ],
+		[ { element: 'column', east: 80, north: 100, on: listed.items.findIndex( i => i.label === 'Ped' ), version }, /not a footing .* or existing work/ ],
+	] ) {
+
+		const refused = await tool( 'add_concrete', { project_id: pours, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	// A column standing on E1's foot: on its top, its verticals dowelled into it.
+	const column = await tool( 'add_concrete', { project_id: pours, version, element: 'column', east: 71, north: 101, on: e1 } );
+	assert.equal( column.error, false, column.text );
+	assert.match( column.text, /standing on E1 \(existing: dowels drilled and epoxied into it\)/ );
+	assert.match( column.text, /Dowels: 8 25M drilled and epoxied into E1 \(its top\), 32 mm holes 400 mm deep/ );
+	assert.match( column.text, /Warnings: .*8 25M dowels into E1 \(its top\) are \d+ mm apart, under the 151 mm/ );
+	item = await saved();
+	assert.deepEqual( [ item.on, item.params.levelBy ], [ e1, 'footing' ] );
+
+	// 6. A section through the L and the block, looking north.
+	const section = await tool( 'add_section', { project_id: pours, a: { east: 68, north: 103 }, b: { east: 84, north: 103 } } );
+	assert.equal( section.error, false, section.text );
+	assert.match( section.text, /^Added Section A-A \(index \d+\) from \(68, 103\) to \(84, 103\), 16 m, looking north\. It cuts E1 \(existing\), B1 / );
+	item = await saved();
+	assert.deepEqual( [ item.item, item.name, item.params ], [ 'section', 'Section A-A', { points: [ [ - 8, 0 ], [ 8, 0 ] ], label: 'A' } ] );
+	const south = await tool( 'add_section', { project_id: pours, a: { east: 71, north: 98 }, b: { east: 71, north: 106 }, looks: 'right', label: 'c' } );
+	assert.match( south.text, /^Added Section C-C .*looking east\. It cuts E1 \(existing\)/ );
+	listed = await items();
+	assert.deepEqual( listed.sections.map( s => s.name ), [ 'Section A-A', 'Section C-C' ] );
+	assert.match( listed.sections[ 1 ].section, /^Section C-C from \(71, 98\) to \(71, 106\), looking east$/ );
+	assert.match( ( await tool( 'add_section', { project_id: pours, a: { east: 0, north: 0 }, b: { east: 5, north: 0 }, label: 'A' } ) ).text, /There's a section A-A already/ );
+	assert.match( ( await tool( 'add_section', { project_id: pours, a: { east: 0, north: 0 }, b: { east: 0.1, north: 0 } } ) ).text, /less than 0\.5 m apart/ );
 
 } );
 
@@ -949,10 +1275,11 @@ test( 'the project opens in the editor with what was placed', async () => {
 	// The shored pits with their shoring drawn.
 	assert.deepEqual( joined.shored, [ [ 'S0', 'box' ], [ 'S1', 'slide-rail' ], [ 'S2', 'sheet-piles' ], [ 'S3', 'hydraulic' ], [ 'S4', 'hydraulic' ], [ 'S5', 'box' ] ] );
 	assert.ok( Math.abs( joined.levels.invertEnd - ( 0.25 - 1.2 + 0.3 ) ) < 1e-6 && joined.levels.from.start === 'manhole', JSON.stringify( joined.levels ) );
-	// Claude's markups, labelled in the editor as get_project measured them.
+	// Claude's markups, labelled in the editor as get_project measured them (the linear ones only
+	// east-west, 8.0 m, and north-south, 6.0 m).
 	await page.waitForFunction( () => [ ...document.querySelectorAll( '.markup-label' ) ].some( l => l.textContent === '24.6 m' ) );
 	const labels = await page.evaluate( () => [ ...document.querySelectorAll( '.markup-label' ) ].map( l => l.textContent ).sort() );
-	assert.deepEqual( labels, [ '1.2 m', '24.6 m', 'Gas main', 'Hazard: open trench' ] );
+	assert.deepEqual( labels, [ '1.2 m', '24.6 m', '6.0 m', '8.0 m', 'Gas main', 'Hazard: open trench' ] );
 	assert.equal( loaded.trailer.east, 0 );
 	assert.equal( loaded.trailer.north, 20 );
 	// The raised and the exact-height areas as Claude made them.
@@ -1041,6 +1368,43 @@ test( 'a blank site: made with no place, said to be blank, and view_site draws i
 	const trailer = seen.image.at( ...px( - 10 + 2.9, 13 ) );
 	assert.ok( trailer[ 0 ] > 200 && trailer[ 1 ] > 170 && trailer[ 2 ] < 150, `the trailer's edge is ${ trailer }` );
 	assert.ok( near( seen.image.at( 700, 764 ), ground, 30 ), `the foot is ${ seen.image.at( 700, 764 ) }` );
+
+	// A CAD drawing imported in the editor (a DXF underlay: src/cad-underlays.js): get_project says
+	// what it is, where and its layers (not its packed linework), view_site draws its lines in its
+	// layers' colours (not those that are off), and remove_items takes its layers with it.
+	const { parseDxf } = await import( '../src/dxf.js' );
+	const { makeUnderlay, placeUnderlay, withLayerIds } = await import( '../src/cad-underlay-design.js' );
+	const lot = makeUnderlay( parseDxf( readFileSync( join( ROOT, 'scripts/fixtures/r2000-lot-ft.dxf' ) ) ), { name: 'lot.dxf' } );
+	const placed = placeUnderlay( lot.params, 'point', { point: [ 0, 0 ] } );
+	const withDrawing = ( await call( `/build/api/layouts/${ id }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	withDrawing.items.push( { name: 'lot', kind: 'cad-underlay', id: 'iunder001', params: withLayerIds( placed.params, [ 'l1', 'l2' ] ), east: - 28, north: - 26, up: null, heading: 0, scale: 1 } );
+	withDrawing.extras = { ...withDrawing.extras, cadLayers: { layers: [ { id: 'l1', name: 'LOT', colour: '#ff3b30', group: 'iunder001' }, { id: 'l2', name: 'NOTES', colour: '#ffff00', shown: false, group: 'iunder001' } ] } };
+	assert.equal( ( await call( `/build/api/layouts/${ id }`, { method: 'PUT', body: { data: withDrawing }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const drawn = ( await tool( 'get_project', { project_id: id } ) ).value;
+	assert.ok( ! ( 'layers' in drawn ), 'a drawing\'s layers aren\'t the project\'s own' );
+	const described = drawn.items.find( i => i.item === 'cad-underlay' );
+	assert.equal( described.params, undefined );
+	assert.deepEqual( described.underlay, {
+		file: 'lot.dxf',
+		units: 'ft',
+		base_point: { x: 0, y: 0, east: - 28, north: - 26 },
+		rotation: 0,
+		elevation: 'on the ground',
+		extents: { east: [ - 28, 2.48 ], north: [ - 26, - 10.76 ] },
+		layers: [ { name: 'LOT', colour: '#ff3b30', lines: 1 }, { name: 'NOTES', colour: '#ffff00', texts: 1, shown: false } ],
+	} );
+	const withLot = await look( { project_id: id, size: 60 } );
+	assert.equal( withLot.error, false, withLot.text );
+	if ( SCREENSHOTS ) writeFileSync( join( SCREENSHOTS, 'view-site-cad.jpg' ), withLot.bytes );
+	assert.match( withLot.text, /CAD drawings \(imported DXF underlays\) as their linework/ );
+	// The lot's south edge, 26 m south, red as its layer is.
+	const edge = withLot.image.at( ...px( 0, - 26 ) );
+	assert.ok( edge[ 0 ] > 200 && edge[ 1 ] < 130 && edge[ 2 ] < 130, `the lot's edge is ${ edge }` );
+	const removed = await tool( 'remove_items', { project_id: id, version: drawn.version, indexes: [ drawn.items.indexOf( described ) ] } );
+	assert.equal( removed.error, false, removed.text );
+	const after = ( await call( `/build/api/layouts/${ id }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	assert.equal( after.extras.cadLayers, undefined, 'its layers went with it' );
+	assert.equal( after.items.length, 3 );
 
 	// Its share link opens it blank too.
 	assert.match( ( await tool( 'share_project', { project_id: id } ) ).value.share, /\/build\/app\/\?blank=2%2C180&view=[\w-]{22}$/ );

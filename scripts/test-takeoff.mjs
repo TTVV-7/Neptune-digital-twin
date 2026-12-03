@@ -1,0 +1,176 @@
+// Anchor rods (src/embed-design.js), a pour's dowels into an item and its grout (src/pour-works.js),
+// and the takeoff (src/takeoff-design.js) the MCP's takeoff tool and the editor's Takeoff button give.
+// node --test scripts/test-takeoff.mjs
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { EMBED, embedTakeoff, nextEmbedLabel, normaliseEmbed, rodSpots, saveEmbed } from '../src/embed-design.js';
+import { ADHESIVE_WASTE, adhesiveFor, epoxyDowels } from '../src/dowel-design.js';
+import { pourWorks } from '../src/pour-works.js';
+import { TRUCK_M3, linesOf, rowOut, takeoff, tabulate } from '../src/takeoff-design.js';
+
+const square = ( w, l = w ) => [ [ - w / 2, - l / 2 ], [ w / 2, - l / 2 ], [ w / 2, l / 2 ], [ - w / 2, l / 2 ] ];
+
+test( 'embeds: defaults save as nothing; a bolt circle starts at its front, clockwise', () => {
+
+	assert.deepEqual( saveEmbed( normaliseEmbed( {} ) ), {} );
+	const p = normaliseEmbed( { count: 4, diameter: 0.4 } );
+	assert.deepEqual( rodSpots( p ), [ [ 0, 0.2 ], [ 0.2, 0 ], [ 0, - 0.2 ], [ - 0.2, 0 ] ] );
+	assert.equal( rodSpots( normaliseEmbed( { pattern: 'grid', rows: 2, cols: 3, spacingX: 0.2, spacingY: 0.3 } ) ).length, 6 );
+	assert.equal( nextEmbedLabel( [ 'AR1', 'AR4', 'x' ] ), 'AR5' );
+	const changed = { label: 'AR2', size: '1"', pattern: 'grid', diameter: 0.5, count: 6, rows: 3, cols: 3, spacingX: 0.25, spacingY: 0.2, projection: 0.2, embed: 0.45, sleeveDia: 0.05, sleeveLength: 0.25, template: false, plateWidth: 0.5, plateLength: 0.6, plateThickness: 0.032, grout: 0.03, on: 'iabc', top: 1.25 };
+	assert.deepEqual( saveEmbed( normaliseEmbed( changed ) ), changed );
+
+} );
+
+test( 'embeds: rod list, hardware, grout under the plate and checks; drilled into existing work', () => {
+
+	const p = normaliseEmbed( { label: 'AR1', size: '3/4"', count: 4, diameter: 0.3, embed: 0.3, projection: 0.15, plateWidth: 0.4, plateLength: 0.4, grout: 0.025 } );
+	const cast = embedTakeoff( p, { label: 'F1', rings: [ square( 1.5 ) ], depth: 0.6, existing: false } );
+	assert.equal( cast.rods.length, 1 );
+	assert.deepEqual( { mark: cast.rods[ 0 ].mark, count: cast.rods[ 0 ].count, length: cast.rods[ 0 ].length }, { mark: 'AR1-1', count: 4, length: 0.49 } );
+	// A nut and washer on top, a levelling nut and washer under the plate, a heavy hex nut and plate
+	// washer on the embedded end.
+	assert.equal( cast.nuts, 12 );
+	assert.equal( cast.template, 1 );
+	assert.ok( Math.abs( cast.grout.volume - 0.5 * 0.5 * 0.025 ) < 1e-9 );
+	assert.equal( cast.grout.bags, 1 );
+	assert.ok( ! cast.flags.some( f => f.level !== 'note' ), JSON.stringify( cast.flags ) );
+	// Too near the edge, too shallow, too deep for the pour.
+	const tight = embedTakeoff( normaliseEmbed( { count: 4, diameter: 1.4, embed: 0.15 } ), { label: 'F1', rings: [ square( 1.5 ) ], depth: 0.2, existing: false } );
+	assert.deepEqual( tight.flags.filter( f => f.level !== 'note' ).map( f => f.id ).sort(), [ 'embed-deep', 'embed-edge', 'embed-short' ] );
+	assert.ok( embedTakeoff( normaliseEmbed( { diameter: 3 } ), { label: 'F1', rings: [ square( 1.5 ) ], depth: 0.6 } ).flags.some( f => f.id === 'embed-outside' && f.level === 'stop' ) );
+	// Into existing concrete: drilled and epoxied, a GPR scan.
+	const drilled = embedTakeoff( p, { label: 'E1', rings: [ square( 1.5 ) ], depth: 1, existing: true } );
+	assert.equal( drilled.template, 0 );
+	assert.equal( drilled.hole.mm, 23 );
+	assert.ok( drilled.adhesive.cartridges >= 1 );
+	assert.match( drilled.flags.find( f => f.id === 'embed-existing' ).text, /GPR scan/ );
+	assert.match( drilled.flags.find( f => f.id === 'embed-design' ).source, /ACI 318-19 Chapter 17.*CSA A23\.3-19 Annex D/ );
+
+} );
+
+test( 'adhesive: (hole less bar) × depth, 15 % over, whole cartridges of the one chosen', () => {
+
+	const a = adhesiveFor( { hole: { mm: 20 }, rod: 0.016, embed: 0.2, count: 10 }, 'HIT-RE500' );
+	const perHole = Math.PI / 4 * ( 0.02 ** 2 - 0.016 ** 2 ) * 0.2 * ADHESIVE_WASTE * 1e6;
+	assert.equal( ADHESIVE_WASTE, 1.15 );
+	assert.ok( Math.abs( a.perHole - perHole ) < 1e-9 );
+	assert.equal( a.cartridge, 500 );
+	assert.equal( a.cartridges, Math.ceil( perHole * 10 / 500 ) );
+	assert.equal( adhesiveFor( { hole: { mm: 20 }, rod: 0.016, embed: 0.2, count: 1 }, 'nonsense' ).key, 'epoxy' );
+
+} );
+
+// A pedestal against two existing blocks, dowelled into its footing (cast in) and grouted, with
+// anchor rods in its top; a block to demolish.
+const layout = () => [
+	{ id: 'e1', kind: 'existing-structure', east: - 0.75, north: 0, heading: 0, params: { label: 'E1', points: square( 0.5, 1 ), levelBy: 'level', bottom: 0, height: 1 } },
+	{ id: 'e2', kind: 'existing-structure', east: 0.75, north: 0, heading: 0, params: { label: 'E2', points: square( 0.5, 1 ), levelBy: 'level', bottom: 0, height: 1 } },
+	{ id: 'e3', kind: 'existing-structure', east: 10, north: 0, heading: 0, params: { label: 'E3', status: 'demo', points: square( 1 ), height: 0.5 } },
+	{ id: 'f1', kind: 'footing', east: 0, north: 0, heading: 0, params: { label: 'F1', shape: 'pad', width: 1, length: 1, depth: 0.5, levelBy: 'level', bottom: - 0.5, pour: 'Pour 1' } },
+	{ id: 'c1', kind: 'column', east: 0, north: 0, heading: 0, params: { label: 'C1', width: 1, height: 1, levelBy: 'footing', on: 'f1', against: [ 2, 4 ], faceOrder: 'front', dowelFace: 'top', dowelCount: 4, dowelInto: 'f1', pour: 'Pour 2', grout: 0.025 } },
+	{ id: 'a1', kind: EMBED, east: 0, north: 0, heading: 0, params: { label: 'AR1', on: 'c1', count: 4, diameter: 0.4, plateWidth: 0.5, plateLength: 0.5, grout: 0.03 } },
+];
+
+test( 'pour works: against two items, cast-in dowels into its footing, grout on its top', () => {
+
+	const items = layout();
+	const works = pourWorks( items[ 4 ], items );
+	assert.deepEqual( works.plan.against.faces, [ 2, 4 ] );
+	assert.deepEqual( works.touching.map( t => [ t.label, t.faces ] ), [ [ 'E1', [ 4 ] ], [ 'E2', [ 2 ] ] ] );
+	const cast = works.rebar.dowels.filter( g => g.cast );
+	assert.equal( cast.reduce( ( n, g ) => n + g.count, 0 ), 4 );
+	assert.ok( ! works.plan.flags.some( f => [ 'clamp-size', 'clamp-load', 'no-spacing' ].includes( f.id ) && /face [24]\b/.test( f.text ) ) );
+	assert.ok( Math.abs( works.grout.volume - 0.025 ) < 1e-9 );
+	assert.equal( works.grout.bags, 3 );
+
+} );
+
+test( 'takeoff: grouped by status, label and pour; trucks per pour; CSV', () => {
+
+	const items = layout();
+	const byPour = takeoff( items, { groupBy: 'pour' } );
+	assert.deepEqual( byPour.rows.map( r => r.group ), [ 'demo', 'Pour 1', 'Pour 2' ] );
+	const [ demo, one, two ] = byPour.rows.map( rowOut );
+	assert.deepEqual( { m3: demo.demo_m3, t: demo.demo_t }, { m3: 0.5, t: 1.2 } );
+	assert.equal( one.concrete_m3, 0.5 );
+	assert.equal( one.trucks, 1 );
+	assert.equal( two.items.join(), 'C1,AR1' );
+	assert.equal( two.dowels, 4 );
+	assert.equal( two.holes, 0 );
+	assert.deepEqual( two.anchor_rods, { '3/4" × 490 mm': 4 } );
+	assert.ok( two.grout_m3 > 0.025 && two.grout_bags >= 3 );
+	assert.equal( byPour.truckM3, TRUCK_M3 );
+	// The total's trucks are each pour's, not the sum's.
+	assert.equal( byPour.total.trucks, 2 );
+	assert.equal( takeoff( items, { groupBy: 'status' } ).rows.length, 2 );
+	assert.equal( takeoff( items, { groupBy: 'label' } ).rows.length, 4 );
+	const csv = byPour.csv.split( '\n' );
+	assert.equal( csv.length, 5 );
+	assert.match( csv[ 0 ], /^pour,items,concrete m3,order m3,order yd3,waste %,trucks,form contact m2,rebar kg/ );
+	assert.match( csv[ 4 ], /^total,/ );
+	// A smaller truck: more of them.
+	const big = [ { kind: 'slab', id: 's1', east: 0, north: 0, heading: 0, params: { label: 'S1', points: square( 10, 10 ), thickness: 0.2, support: 'on-grade', pour: 'Pour 3' } } ];
+	assert.equal( tabulate( linesOf( big ), { groupBy: 'pour', truckM3: 8 } ).rows[ 0 ].trucks, 3 );
+	assert.equal( tabulate( linesOf( big ), { groupBy: 'pour', truckM3: 4 } ).rows[ 0 ].trucks, 6 );
+
+} );
+
+test( 'takeoff: extruded pours (new: order, forms, bars, grout, its pour; demo and cut: what comes out), cut existing structures', () => {
+
+	const items = [
+		{ id: 'a', kind: 'extrude', east: 0, north: 0, heading: 0, params: { label: 'X1', points: square( 2 ), height: 1, barAt: 0.3, pour: 'Pour 1', grout: 0.02 } },
+		{ id: 'b', kind: 'extrude', east: 5, north: 0, heading: 0, params: { label: 'X2', points: square( 2 ), height: 1, status: 'demo' } },
+		{ id: 'c', kind: 'extrude', east: 9, north: 0, heading: 0, params: { label: 'X3', points: square( 2 ), height: 2, status: 'existing', levelBy: 'level', bottom: 0, cutAt: 0.5 } },
+		{ id: 'd', kind: 'extrude', east: 13, north: 0, heading: 0, params: { label: 'X4', points: square( 2 ), height: 2, status: 'existing' } },
+		{ id: 'e', kind: 'existing-structure', east: 20, north: 0, heading: 0, params: { label: 'E1', points: square( 2 ), height: 2, levelBy: 'level', bottom: 0, cutAt: 1 } },
+	];
+	const lines = linesOf( items );
+	assert.deepEqual( lines.map( l => [ l.label, l.status, l.pour ] ), [ [ 'X1', 'new', 'Pour 1' ], [ 'X2', 'demo', 'demo' ], [ 'X3', 'demo', 'demo' ], [ 'E1', 'demo', 'demo' ] ] );
+	const x1 = lines[ 0 ].line;
+	assert.equal( x1.concrete, 4 );
+	assert.ok( Math.abs( x1.order - 4.2 ) < 1e-9 );
+	assert.equal( x1.forms, 8 );
+	assert.ok( x1.rebarKg > 0 && Object.keys( x1.rebar ).length === 1 );
+	assert.ok( Math.abs( x1.grout - 4 * 0.02 ) < 1e-9 );
+	assert.deepEqual( [ lines[ 1 ].line.demo, lines[ 2 ].line.demo, lines[ 3 ].line.demo ], [ 4, 6, 4 ] );
+	const table = takeoff( items, { groupBy: 'pour' } );
+	const pour1 = rowOut( table.rows.find( r => r.group === 'Pour 1' ) );
+	assert.deepEqual( { order: pour1.order_m3, trucks: pour1.trucks, forms: pour1.form_contact_m2 }, { order: 4.25, trucks: 1, forms: 8 } );
+	assert.equal( rowOut( table.rows.find( r => r.group === 'demo' ) ).demo_m3, 14 );
+	assert.match( table.csv, /X1/ );
+
+} );
+
+test( 'takeoff: an extrude cast against existing work loses that face\'s forms only as far up as it goes', () => {
+
+	// E1 4 x 2 m, 0.5 m tall; X1 a 2 m square 1 m tall north of it, its first face (south) on E1.
+	const wall = { id: 'e', kind: 'existing-structure', east: 0, north: 0, heading: 0, params: { label: 'E1', points: square( 4, 2 ), height: 0.5, levelBy: 'level', bottom: 0 } };
+	const block = { id: 'x', kind: 'extrude', east: 0, north: 2, heading: 0, params: { label: 'X1', points: square( 2 ), height: 1, levelBy: 'level', bottom: 0, against: [ 1 ] } };
+	const [ line ] = linesOf( [ wall, block ] );
+	assert.ok( Math.abs( line.line.forms - ( 8 - 1 ) ) < 1e-6, `forms ${ line.line.forms }` );
+
+} );
+
+test( 'takeoff: lines of some items worked out among all of them (context)', () => {
+
+	const items = layout();
+	const ours = items.filter( item => item.kind === 'column' || item.kind === 'embed' );
+	const among = linesOf( ours, null, items );
+	assert.deepEqual( among.map( l => l.label ), [ 'C1', 'AR1' ] );
+	// The column stands on and is dowelled into what's in the context, as in the whole layout's.
+	const whole = linesOf( items ).filter( l => ours.includes( l.item ) );
+	assert.deepEqual( among.map( l => l.line ), whole.map( l => l.line ) );
+
+} );
+
+test( 'dowels: a count split over faces totals the count', () => {
+
+	const face = n => ( { face: { n, a: [ 0, 0 ], b: [ 2, 0 ], dir: [ 1, 0 ], out: [ 0, - 1 ], length: 2 }, label: 'E1', rings: [ [ [ - 1, - 2 ], [ 3, - 2 ], [ 3, 0 ], [ - 1, 0 ] ] ], y0: 0, y1: 1 } );
+	const params = { code: 'csa', fc: 25, dowelSize: '15M', dowelAt: 0.4, dowelCount: 5, dowelFace: [ 1, 2 ], dowelEmbed: 0, dowelProjection: 0, adhesive: 'epoxy' };
+	const shape = { outline: [ [ [ 0, 0 ], [ 2, 0 ], [ 2, 2 ], [ 0, 2 ] ] ], height: 1 };
+	const total = count => epoxyDowels( 'concrete-wall', { ...params, dowelCount: count }, shape, { faces: [ face( 1 ), face( 2 ) ] } ).groups.reduce( ( n, g ) => n + g.count, 0 );
+	assert.deepEqual( [ total( 5 ), total( 1 ), total( 4 ) ], [ 5, 1, 4 ] );
+
+} );

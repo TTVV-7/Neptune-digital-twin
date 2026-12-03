@@ -4,9 +4,16 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { registerKind } from './kinds.js';
-import { localToEnu } from './geo.js';
+import { enuToLocal, localToEnu } from './geo.js';
 import { passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
+import { edgeLabelPlacement } from './polygon-edit.js';
+import { BY_LAYER, COLOURS, DEFAULT_COLOUR, MARKUP, MAX_OFFSET, MAX_TEXT, PRECISION, dimensionLine, formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo } from './markup-design.js';
+import { NO_LAYER_COLOUR } from './cad-layers.js';
+
+// The pure half (params, saving, what a dimension measures) is markup-design.js; it's handed on
+// from here as before.
+export { COLOURS, MARKUP, MAX_TEXT, formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo };
 
 // Site markups, as on a marked-up drawing (Bluebeam Revu, SketchUp): dimensions, arrows and notes
 // drawn over the site in build mode. Each is a placed kind (kinds.js), so it's saved with the
@@ -15,14 +22,20 @@ import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 //
 // - Dimension: click A, then B, then where the dimension line goes (it's offset sideways from the
 //   measured points, with extension lines back to them). The label is the distance on plan, to a
-//   tenth of a metre. Shift squares A to B to north or east. A height dimension (the Height tool,
-//   or Alt on the second click) measures how much higher one point is than the other.
+//   tenth of a metre. Put square off A -> B the line is aligned with them; put above or below
+//   them (or beside), it's linear, as AutoCAD's DIMLINEAR: only the east-west (or north-south)
+//   distance, its line running that way. The P panel's measures and ends change either, and its
+//   ends are ticks or closed arrows. In plan view the figure runs along the line. Shift squares A
+//   to B to north or east. A height dimension (the Height tool, or Alt on the second click)
+//   measures how much higher one point is than the other.
 // - Arrow: click what's called out (the arrowhead goes there), then where the text sits, and type.
 // - Note: click a spot and type: a callout pinned there, red (hazard), amber (caution), blue
 //   (info), green or white.
 //
-// Points snap to whatever is under the pointer: the ground, or a placed item's surface. A point put
-// on an item is pinned to it (the item is given an id: models.js), and follows it when it's moved
+// Points land on whatever is under the pointer: the ground, or a placed item's surface; near a
+// corner, the middle of a side, a crossing or a centre they snap to it, as AutoCAD's object snaps
+// do (snap-view.js: F3 turns them off, Ctrl while clicking ignores them). A point put on an item
+// (or snapped to one) is pinned to it (the item is given an id: models.js), and follows it when it's moved
 // or turned; the markup's other points stay where they are. Moving a markup's own point (or the
 // markup) away from the item lets go of it.
 //
@@ -45,13 +58,12 @@ import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 // the same size on screen at any distance. Invisible boxes over the lines and labels (sized to the
 // screen each frame) make them clickable in build mode.
 
-export const MARKUP = 'markup';
-export const COLOURS = { red: '#ff453a', amber: '#ffb020', blue: '#3d9bff', green: '#34d06b', white: '#f4f7fa' };
-const COLOUR_NAMES = { 'Red (hazard)': 'red', 'Amber (caution)': 'amber', 'Blue (info)': 'blue', Green: 'green', White: 'white' };
-const TYPES = [ 'dimension', 'arrow', 'note' ];
-const DEFAULT_COLOUR = { dimension: 'white', arrow: 'red', note: 'blue' };
-export const MAX_TEXT = 500;
-const MAX_OFFSET = 1000;
+const COLOUR_NAMES = { 'Red (hazard)': 'red', 'Amber (caution)': 'amber', 'Blue (info)': 'blue', Green: 'green', White: 'white', 'By layer': BY_LAYER };
+// What's on a locked drawing layer is drawn this see-through (layers.js): greyed, as AutoCAD fades
+// locked layers.
+const GREYED = 0.6;
+const MEASURES = { 'along the line': 'aligned', 'east-west': 'east', 'north-south': 'north' };
+const ENDS = { ticks: 'ticks', arrows: 'arrows' };
 // A dimension or arrow shorter than this (m) isn't one: a second click on the first point, say.
 const MIN_LENGTH = 0.05;
 
@@ -60,6 +72,7 @@ const LINE_WIDTH = 2.5;
 const EXTENSION_WIDTH = 1.25;
 const TICK_PX = 14;
 const HEAD_PX = 18;
+const ARROW_PX = 13;
 const DOT_PX = 7;
 const PICK_PX = 14;
 // Labels hide beyond this (m), and notes sit this far (px) above their spot.
@@ -88,109 +101,23 @@ const _ndc = new Vector2();
 // --- the kind ------------------------------------------------------------------------------
 
 const round = ( v, places = 2 ) => Math.round( v * 10 ** places ) / 10 ** places;
-const finite = v => typeof v === 'number' && Number.isFinite( v );
-
-// How many points each type has.
-export function pointCount( type ) {
-
-	return type === 'note' ? 1 : 2;
-
-}
-
-export function normalizeMarkup( p ) {
-
-	const type = TYPES.includes( p.type ) ? p.type : 'note';
-	const count = pointCount( type );
-	const points = ( Array.isArray( p.points ) ? p.points : [] )
-		.filter( pt => Array.isArray( pt ) && finite( pt[ 0 ] ) && finite( pt[ 1 ] ) )
-		.slice( 0, count )
-		.map( pt => [ round( pt[ 0 ] ), round( pt[ 1 ] ), round( finite( pt[ 2 ] ) ? pt[ 2 ] : 0 ) ] );
-	while ( points.length < count ) points.push( points.length ? [ points[ 0 ][ 0 ] + 5, points[ 0 ][ 1 ], points[ 0 ][ 2 ] ] : [ 0, 0, 0 ] );
-	const out = {
-		type,
-		points,
-		colour: COLOURS[ p.colour ] ? p.colour : DEFAULT_COLOUR[ type ],
-		text: typeof p.text === 'string' ? p.text.slice( 0, MAX_TEXT ) : '',
-	};
-	// Only a dimension's mean anything, but every markup has them for the P panel (they're saved
-	// only for a dimension: saveMarkup).
-	out.offset = type === 'dimension' && finite( p.offset ) ? Math.max( - MAX_OFFSET, Math.min( MAX_OFFSET, round( p.offset ) ) ) : 0;
-	out.vertical = type === 'dimension' && p.vertical === true;
-
-	const pin = a => a && typeof a.item === 'string' && a.item && Array.isArray( a.at ) && a.at.length === 3 && a.at.every( finite );
-	if ( Array.isArray( p.attach ) && p.attach.some( pin ) ) out.attach = points.map( ( _, i ) => pin( p.attach[ i ] ) ? { item: p.attach[ i ].item, at: p.attach[ i ].at.map( v => round( v, 3 ) ) } : null );
-	return out;
-
-}
-
-// The params as saved: an arrow's or a note's without a dimension's offset and height flag.
-export function saveMarkup( params ) {
-
-	const out = { ...params };
-	if ( out.type !== 'dimension' ) {
-
-		delete out.offset;
-		delete out.vertical;
-
-	}
-
-	return out;
-
-}
-
-// What a dimension measures (m): on plan, or the difference in height. Null for the others.
-export function measure( params ) {
-
-	if ( params.type !== 'dimension' ) return null;
-	const [ a, b ] = params.points;
-	return params.vertical ? Math.abs( b[ 2 ] - a[ 2 ] ) : Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
-
-}
-
-export function formatLength( metres ) {
-
-	return `${ metres.toFixed( 1 ) } m`;
-
-}
-
-// A markup's name as the editor and the Show panel give it.
-export function markupName( params ) {
-
-	if ( params.type === 'dimension' ) return params.vertical ? 'Height' : 'Dimension';
-	return params.type === 'arrow' ? 'Arrow' : 'Note';
-
-}
-
-// B squared to A: due east or west of it, or due north or south, whichever it's nearer.
-export function squareTo( a, b ) {
-
-	return Math.abs( b.east - a.east ) >= Math.abs( b.north - a.north ) ? { ...b, north: a.north } : { ...b, east: a.east };
-
-}
-
-// How far p is to the left of the line A -> B on plan (negative: to the right).
-export function offsetFrom( a, b, p ) {
-
-	const de = b.east - a.east;
-	const dn = b.north - a.north;
-	const length = Math.hypot( de, dn );
-	if ( length < 1e-6 ) return 0;
-	return ( ( p.east - a.east ) * - dn + ( p.north - a.north ) * de ) / length;
-
-}
 
 const toLocal = ( p, target = new Vector3() ) => target.set( p[ 0 ], p[ 2 ], - p[ 1 ] );
+// What dimensions' lengths are written to (m): the drawing settings' (layers.js), set up below.
+let precision = PRECISION;
 
 function buildMarkup( params ) {
 
 	const group = new Group();
 	group.name = 'markup';
-	const colour = COLOURS[ params.colour ];
+	// By layer, white until it's painted its layer's colour (setUpMarkups' paint).
+	const colour = COLOURS[ params.colour ] ?? NO_LAYER_COLOUR;
 	const parts = { picks: [], scaled: [], labels: [], lines: [] };
 	group.userData.markup = parts;
 	const material = new LineMaterial( { color: colour, linewidth: LINE_WIDTH, transparent: true, depthTest: false, depthWrite: false } );
 	const thin = new LineMaterial( { color: colour, linewidth: EXTENSION_WIDTH, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false } );
 	const solid = new MeshBasicMaterial( { color: colour, transparent: true, depthTest: false, depthWrite: false } );
+	parts.materials = [ material, thin, solid ];
 	const pickMaterial = new MeshBasicMaterial( { visible: false } );
 	const pickBox = new BoxGeometry( 1, 1, 1 );
 
@@ -230,9 +157,44 @@ function buildMarkup( params ) {
 
 	};
 
-	const label = ( at, text, className, align = 'center' ) => {
+	// A closed arrowhead at a dimension line's end, pointing out along it, the same size on screen at
+	// any distance.
+	const arrowhead = ( at, outward ) => {
 
-		parts.labels.push( { at: at.clone(), text, className, align } );
+		const holder = new Group();
+		holder.position.copy( at );
+		holder.quaternion.setFromUnitVectors( Y_AXIS, outward.lengthSq() > 1e-8 ? outward.clone().normalize() : Y_AXIS );
+		const cone = new ConeGeometry( 0.26, 1, 12 );
+		cone.translate( 0, - 0.5, 0 );
+		const head = new Mesh( cone, solid );
+		head.renderOrder = DRAWN_LAST;
+		head.userData.dimensionArrow = true;
+		holder.add( head );
+		group.add( holder );
+		parts.scaled.push( { object: holder, px: ARROW_PX } );
+
+	};
+
+	// A dimension line's two ends: ticks (architectural, as always) or closed arrows (ends: 'arrows').
+	const ends = ( a2, b2, along, side ) => {
+
+		if ( params.ends === 'arrows' ) {
+
+			arrowhead( a2, a2.clone().sub( b2 ) );
+			arrowhead( b2, b2.clone().sub( a2 ) );
+			return;
+
+		}
+
+		tick( a2, along, side );
+		tick( b2, along, side );
+
+	};
+
+	// along: the dimension line's ends, which a label in plan view is turned to run along.
+	const label = ( at, text, className, align = 'center', along = null ) => {
+
+		parts.labels.push( { at: at.clone(), text, className, align, along: along && along.map( p => p.clone() ) } );
 		pick( { type: 'label', index: parts.labels.length - 1 } );
 
 	};
@@ -252,7 +214,39 @@ function buildMarkup( params ) {
 			const side = foot.distanceTo( bottom ) > 0.01 ? bottom.clone().sub( foot ).normalize() : X_AXIS.clone();
 			tick( foot, along, side );
 			tick( top, along, side );
-			label( foot.clone().lerp( top, 0.5 ), formatLength( measure( params ) ), 'dimension height' );
+			label( foot.clone().lerp( top, 0.5 ), formatLength( measure( params ), precision ), 'dimension height' );
+
+		} else if ( params.axis ) {
+
+			// A linear dimension: its line runs east-west (or north-south) `offset` north (or east) of
+			// A and B's middle, with extension lines square to it from each point.
+			const k = params.axis === 'east' ? 0 : 1;
+			const across = 1 - k;
+			const at = ( a[ across ] + b[ across ] ) / 2 + params.offset;
+			const onLine = p => {
+
+				const q = [ ...p ];
+				q[ across ] = at;
+				return q;
+
+			};
+			const a2 = toLocal( onLine( a ) );
+			const b2 = toLocal( onLine( b ) );
+			line( a2, b2 );
+			for ( const p of [ a, b ] ) {
+
+				const d = at - p[ across ];
+				if ( Math.abs( d ) <= 0.01 ) continue;
+				const q = [ ...p ];
+				q[ across ] = at + Math.sign( d ) * Math.min( 0.5, Math.abs( d ) * 0.2 );
+				line( toLocal( p ), toLocal( q ), thin, false );
+
+			}
+
+			const along = toLocal( k === 0 ? [ 1, 0, 0 ] : [ 0, 1, 0 ] );
+			const side = toLocal( k === 0 ? [ 0, 1, 0 ] : [ 1, 0, 0 ] );
+			ends( a2, b2, along, side );
+			label( a2.clone().lerp( b2, 0.5 ), formatLength( measure( params ), precision ), 'dimension', 'center', [ a2, b2 ] );
 
 		} else {
 
@@ -278,9 +272,8 @@ function buildMarkup( params ) {
 			const along = b2.clone().sub( a2 ).normalize();
 			if ( along.lengthSq() === 0 ) along.copy( X_AXIS );
 			const side = toLocal( [ left[ 0 ], left[ 1 ], 0 ] );
-			tick( a2, along, side );
-			tick( b2, along, side );
-			label( a2.clone().lerp( b2, 0.5 ), formatLength( measure( params ) ), 'dimension' );
+			ends( a2, b2, along, side );
+			label( a2.clone().lerp( b2, 0.5 ), formatLength( measure( params ), precision ), 'dimension', 'center', [ a2, b2 ] );
 
 		}
 
@@ -320,7 +313,7 @@ function buildMarkup( params ) {
 
 // --- setting up ----------------------------------------------------------------------------
 
-export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGround, onUpdate, toast } ) {
+export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGround, onUpdate, toast, snaps = null, layers = null } ) {
 
 	const history = sidebar.history;
 	const raycaster = new Raycaster();
@@ -355,14 +348,22 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 			{ key: 'text', label: 'text', type: 'text', when: p => p.type !== 'dimension' },
 			{ key: 'colour', label: 'colour', options: COLOUR_NAMES },
 			{ key: 'offset', label: 'offset (m)', step: 0.1, min: - MAX_OFFSET, max: MAX_OFFSET, when: p => p.type === 'dimension' && ! p.vertical },
+			// What it measures, and how: aligned (along A -> B) or linear (only east-west or
+			// north-south, AutoCAD's DIMLINEAR); and its ends: architectural ticks or closed arrows. One
+			// undo step each.
+			{ key: 'axis', label: p => p.type === 'dimension' ? `measures ${ formatLength( measure( p ), precision ) }` : 'measures', options: MEASURES, get: p => p.axis ?? 'aligned', patch: value => ( { axis: value === 'aligned' ? undefined : value } ), undoable: true, when: p => p.type === 'dimension' && ! p.vertical },
+			{ key: 'ends', label: 'ends', options: ENDS, get: p => p.ends ?? 'ticks', patch: value => ( { ends: value === 'arrows' ? 'arrows' : undefined } ), undoable: true, when: p => p.type === 'dimension' },
 		],
 		readouts: [
-			{ label: 'measures', get: entry => entry.params.type === 'dimension' ? formatLength( measure( entry.params ) ) : '' },
+			// A dimension's figure is beside how it measures, among the fields; a height's is here.
+			{ label: 'measures', get: entry => entry.params.type === 'dimension' && entry.params.vertical ? formatLength( measure( entry.params ), precision ) : '' },
 			{ label: 'pinned to', get: entry => pinnedTo( entry ) },
 		],
 		resize: {
 			shape: 'points',
 			fixed: true,
+			// A dot dragged lands on an object snap near the pointer (snap-view.js).
+			snaps: true,
 			live: true,
 			points: params => params.points.map( ( [ e, n ] ) => [ e, n ] ),
 			withPoints: ( params, list, { moved = - 1 } = {} ) => {
@@ -374,7 +375,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 			},
 			heights: entry => entry.params.points.map( p => p[ 2 ] ),
-			label: params => params.type === 'dimension' ? formatLength( measure( params ) ) : markupName( params ),
+			label: params => params.type === 'dimension' ? formatLength( measure( params ), precision ) : markupName( params ),
 		},
 	} );
 
@@ -427,6 +428,22 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 	}
 
+	// The point a press or a move picks: snapped (snap-view.js) to a corner, a middle, a crossing...
+	// near the pointer, pinned to the item it's on, or else what's under the pointer. from: the last
+	// point picked, for a perpendicular to a side from it.
+	function pickPoint( e, from = null ) {
+
+		const point = pointAt( e.clientX, e.clientY );
+		const snapped = snaps?.snap( e, { from, at: point } );
+		if ( ! snapped ) return point;
+		const entry = snapped.entry;
+		const world = enuToLocal( snapped.east, snapped.north, snapped.up );
+		// Pinned only to what's saved with the layout (not models from config.js), and not to a markup.
+		const attach = entry && entry.kind !== MARKUP && ! entry.inConfig && ! entry.driving ? { entry, at: entry.pivot.worldToLocal( world ).toArray().map( v => round( v, 3 ) ) } : null;
+		return { east: snapped.east, north: snapped.north, up: snapped.up, attach };
+
+	}
+
 	// Where markup points are on the site: [ { east, north, up } ].
 	function sitePoints( entry ) {
 
@@ -446,7 +463,8 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		const north = round( ( Math.min( ...points.map( p => p.north ) ) + Math.max( ...points.map( p => p.north ) ) ) / 2 );
 		const up = round( points[ 0 ].up );
 		Object.assign( entry.state, { east, north, up, heading: 0, snap: false } );
-		models.setParams( entry, { ...params, points: points.map( p => [ round( p.east - east ), round( p.north - north ), round( p.up - up ) ] ) } );
+		// To the millimetre, so a point snapped to a corner is on the corner.
+		models.setParams( entry, { ...params, points: points.map( p => [ round( p.east - east, 3 ), round( p.north - north, 3 ), round( p.up - up, 3 ) ] ) } );
 
 	}
 
@@ -457,7 +475,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 	const tools = {};
 	for ( const [ key, name, hint, title ] of [
-		[ 'dimension', 'Dimension', 'Measure between two points', 'Click a point, then another, then where the dimension line goes: it shows the distance on plan. Shift squares it to north or east; Alt on the second click measures height instead. Points snap to the ground or an item, and follow the item if it moves. Esc cancels' ],
+		[ 'dimension', 'Dimension', 'Measure between two points', 'Click a point, then another, then where the dimension line goes: square off them it\'s aligned and shows the distance on plan; above, below or beside them it\'s linear (DIMLINEAR) and shows only the east-west or north-south distance. Shift squares it to north or east; Alt on the second click measures height instead. Points snap to corners and middles (F3), and follow the item if it moves. Esc cancels' ],
 		[ 'height', 'Height', 'Measure how much higher', 'Click a low point and a high one (on an item, the ground, a pile): it shows the difference in height. Esc cancels' ],
 		[ 'arrow', 'Arrow', 'Point something out', 'Click what to point at (the arrowhead goes there), then where the words go, and type them. Esc cancels' ],
 		[ 'note', 'Note', 'Pin a note to a spot', 'Click a spot and type the note; pick red for a hazard, amber for caution or blue for information. Double-click a note (or Text on its toolbar) to change it' ],
@@ -470,6 +488,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 			icon: ICONS[ key ],
 			mode: 'custom',
 			markup: key,
+			snaps: true,
 			onStart: () => start( key ),
 			onPress: e => press( e ),
 			onMove: e => move( e ),
@@ -495,7 +514,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 			[ [ 'Esc' ], 'Cancel' ],
 			...mouse ? [ [ [ '~Right-drag' ], 'Look around' ] ] : [],
 			[ [ 'W', 'A', 'S', 'D' ], 'Move' ],
-		], note: 'Points snap to the ground or an item, and follow the item when it moves.' };
+		], note: 'Points snap to corners and middles (F3), and follow an item that moves.' };
 
 	}
 
@@ -508,6 +527,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 	function cancel() {
 
+		snaps?.clear();
 		document.body.classList.remove( 'markup-drawing' );
 		const was = draft;
 		draft = null;
@@ -524,7 +544,8 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		d.points.push( point );
 		const name = markupName( { type: d.type, vertical: d.vertical } );
 		const count = pointCount( d.type );
-		const params = { type: d.type, vertical: d.vertical, colour: DEFAULT_COLOUR[ d.type ], text: '', points: Array( count ).fill( [ 0, 0, 0 ] ) };
+		// On a drawing layer of your own (the current one, layers.js), by layer; else its type's colour.
+		const params = { type: d.type, vertical: d.vertical, colour: models.currentLayer ? BY_LAYER : DEFAULT_COLOUR[ d.type ], text: '', points: Array( count ).fill( [ 0, 0, 0 ] ) };
 		d.pending = models.load( { kind: MARKUP, name, params, east: point.east, north: point.north, up: point.up, heading: 0, placing: true } );
 		const entry = await d.pending;
 		if ( d.cancelled ) {
@@ -547,12 +568,21 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		const count = pointCount( d.type );
 		const cursor = d.cursor ?? d.points[ d.points.length - 1 ];
 		const points = [ ...d.points ];
-		let offset = 0;
-		if ( d.type === 'dimension' && points.length === 2 ) offset = round( offsetFrom( points[ 0 ], points[ 1 ], cursor ) );
+		// Its line where the pointer is: square off A -> B aligned, above or beside linear.
+		let line = { axis: null, offset: 0 };
+		if ( d.type === 'dimension' && points.length === 2 && ! d.vertical ) line = dimensionLine( points[ 0 ], points[ 1 ], cursor );
 		else while ( points.length < count ) points.push( nextPoint( d, cursor, e?.shiftKey ) );
 		// Alt on the second point makes it a height dimension.
 		const vertical = d.points.length === 1 ? d.vertical || !! e?.altKey : d.vertical;
-		placeAt( d.entry, points, d.type === 'dimension' ? { offset, vertical } : {} );
+		placeAt( d.entry, points, d.type === 'dimension' ? { offset: round( line.offset ), vertical, axis: line.axis ?? undefined } : {} );
+
+	}
+
+	// The point a perpendicular snap is from: the last one picked, while the next is a point of the
+	// markup (not a dimension's line).
+	function fromPoint( d ) {
+
+		return d.points.length === 1 ? d.points[ 0 ] : null;
 
 	}
 
@@ -566,9 +596,10 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 	function move( e ) {
 
 		const d = draft;
-		if ( ! d || ! d.entry ) return;
-		const point = pointAt( e.clientX, e.clientY );
-		if ( ! point ) return;
+		if ( ! d ) return;
+		// Before the first click too, so the marker shows where it will land.
+		const point = pickPoint( e, fromPoint( d ) );
+		if ( ! point || ! d.entry ) return;
 		d.cursor = point;
 		follow( d, e );
 
@@ -580,7 +611,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		e.preventDefault();
 		const d = draft;
 		if ( ! d || d.pending && ! d.entry ) return;
-		const point = pointAt( e.clientX, e.clientY );
+		const point = pickPoint( e, fromPoint( d ) );
 		if ( ! point ) return;
 		if ( d.points.length === 0 ) {
 
@@ -668,11 +699,17 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		if ( ! entry || ! models.entries.includes( entry ) ) return null;
 		const attach = d.points.map( p => p.attach ? { item: models.idOf( p.attach.entry ), at: p.attach.at } : null );
 		const params = { ...entry.params, attach: attach.some( Boolean ) ? attach : undefined };
-		if ( d.type === 'dimension' && ! d.vertical && d.points.length === 2 ) params.offset = round( offsetFrom( d.points[ 0 ], d.points[ 1 ], d.cursor ?? d.points[ 1 ] ) );
+		if ( d.type === 'dimension' && ! d.vertical && d.points.length === 2 ) {
+
+			const line = dimensionLine( d.points[ 0 ], d.points[ 1 ], d.cursor ?? d.points[ 1 ] );
+			params.offset = round( line.offset );
+			params.axis = line.axis ?? undefined;
+
+		}
 		entry.placing = false;
 		entry.state.name = entry.pivot.name = markupName( params );
 		placeAt( entry, d.points.slice( 0, pointCount( d.type ) ), params );
-		recordAdded( entry );
+		recordAdded( [ entry ] );
 		if ( select ) sidebar.select( entry );
 		return entry;
 
@@ -680,41 +717,66 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 	// --- undo steps ----------------------------------------------------------------------------
 
-	// Adding a markup: undone, it's taken away; redone, it's loaded again as it was.
-	function recordAdded( entry ) {
+	// Adding markups (one, or several in one go): undone, they're taken away; redone, they're loaded
+	// again as they were.
+	function recordAdded( list, label = `add ${ list[ 0 ].state.name.toLowerCase() }` ) {
 
-		let current = entry;
-		let config = null;
+		let current = [ ...list ];
+		let configs = null;
 		history.push( {
-			label: `add ${ entry.state.name.toLowerCase() }`,
+			label,
 			undo() {
 
-				const e = history.resolve( current );
-				if ( ! e ) return;
-				config = models.toConfig( e );
-				current = e;
-				if ( sidebar.getSelection().includes( e ) ) sidebar.deselect();
-				models.remove( e );
+				const now = current.map( e => history.resolve( e ) ).filter( Boolean );
+				if ( ! now.length ) return;
+				configs = now.map( e => models.toConfig( e ) );
+				current = now;
+				if ( sidebar.getSelection().some( e => now.includes( e ) ) ) sidebar.deselect();
+				for ( const e of now ) models.remove( e );
 
 			},
 			async redo() {
 
-				if ( ! config ) return;
+				if ( ! configs ) return;
 				const epoch = history.epoch;
-				const e = await models.load( config );
+				const loaded = await Promise.all( configs.map( config => models.load( config ) ) );
 				if ( history.epoch !== epoch ) {
 
-					models.remove( e );
+					for ( const e of loaded ) models.remove( e );
 					return;
 
 				}
 
-				history.replace( current, e );
-				current = e;
-				sidebar.select( e );
+				current.forEach( ( e, i ) => history.replace( e, loaded[ i ] ) );
+				current = loaded;
+				sidebar.select( loaded.at( - 1 ) );
 
 			},
 		} );
+
+	}
+
+	// Markups made in one go from points on the site (the Measure tool's Keep, measure-tool.js):
+	// specs [ { type, points: [ { east, north, up, attach } ], text, colour, offset, ... } ], pinned to
+	// what their points were picked on, as one undo step (label), the last one selected.
+	async function add( specs, label ) {
+
+		const entries = [];
+		for ( const { points, ...rest } of specs ) {
+
+			// On the current drawing layer (layers.js), as anything drawn is.
+			const params = { colour: DEFAULT_COLOUR[ rest.type ], text: '', ...rest };
+			const entry = await models.load( { kind: MARKUP, name: markupName( params ), params: { ...params, points: points.map( () => [ 0, 0, 0 ] ) }, east: points[ 0 ].east, north: points[ 0 ].north, up: points[ 0 ].up, heading: 0, ...models.currentLayer ? { layer: models.currentLayer } : {} } );
+			const attach = points.map( p => p.attach ? { item: models.idOf( p.attach.entry ), at: p.attach.at } : null );
+			placeAt( entry, points, { ...params, attach: attach.some( Boolean ) ? attach : undefined } );
+			entries.push( entry );
+
+		}
+
+		if ( ! entries.length ) return entries;
+		recordAdded( entries, label );
+		sidebar.select( entries.at( - 1 ) );
+		return entries;
 
 	}
 
@@ -865,7 +927,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		const rad = heading * Math.PI / 180;
 		const de = p.east - east;
 		const dn = p.north - north;
-		return [ round( de * Math.cos( rad ) - dn * Math.sin( rad ) ), round( de * Math.sin( rad ) + dn * Math.cos( rad ) ), round( p.up - up ) ];
+		return [ round( de * Math.cos( rad ) - dn * Math.sin( rad ), 3 ), round( de * Math.sin( rad ) + dn * Math.cos( rad ), 3 ), round( p.up - up, 3 ) ];
 
 	}
 
@@ -896,7 +958,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 		}
 
-		const colour = COLOURS[ entry.params.colour ];
+		const colour = colourOf( entry );
 		const elements = parts.labels.map( ( { text, className } ) => {
 
 			const element = document.createElement( 'div' );
@@ -910,6 +972,59 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 		} );
 		drawn.set( entry, { content, elements } );
+		paint( entry );
+
+	}
+
+	// The colour a markup is drawn in: its own, or its drawing layer's when it's by layer.
+	function colourOf( entry ) {
+
+		if ( entry.params.colour !== BY_LAYER ) return COLOURS[ entry.params.colour ];
+		return layers?.layerColourOf( entry ) ?? NO_LAYER_COLOUR;
+
+	}
+
+	// Its lines and labels in its colour, greyed while its layer (or kind) is locked.
+	function paint( entry ) {
+
+		const shown = drawn.get( entry );
+		const parts = shown?.content.userData.markup;
+		if ( ! parts ) return;
+		const colour = colourOf( entry );
+		const greyed = !! layers?.isGreyed( entry );
+		for ( const material of parts.materials ?? [] ) {
+
+			material.color.set( colour );
+			material.opacity = ( material.userData.opacity ??= material.opacity ) * ( greyed ? GREYED : 1 );
+
+		}
+
+		for ( const { element } of shown.elements ) {
+
+			element.style.setProperty( '--colour', colour );
+			element.classList.toggle( 'greyed', greyed );
+
+		}
+
+	}
+
+	// The drawing layers changed how some are drawn: their colour or greying (painted again), or the
+	// precision lengths are written to (drawn again, their labels with them).
+	if ( layers ) {
+
+		precision = layers.precision;
+		layers.onDrawingChange( entries => {
+
+			const rewrite = precision !== layers.precision;
+			precision = layers.precision;
+			for ( const entry of rewrite ? markups() : entries.filter( e => e.kind === MARKUP ) ) {
+
+				if ( rewrite ) models.setParams( entry, {} );
+				else paint( entry );
+
+			}
+
+		} );
 
 	}
 
@@ -981,7 +1096,10 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 				const x = rect.left + ( _v.x + 1 ) / 2 * rect.width;
 				const y = rect.top + ( 1 - _v.y ) / 2 * rect.height;
 				const above = label.align === 'above';
-				item.element.style.transform = `translate( ${ x.toFixed( 1 ) }px, ${ ( above ? y - NOTE_RISE : y ).toFixed( 1 ) }px ) translate( -50%, ${ above ? '-100%' : '-50%' } )`;
+				// In plan view a dimension's figure runs along its line, as on a drawing, read from the
+				// bottom or the right (never upside down); in 3D it faces the screen.
+				const turn = label.along && camera.userData.plan ? alongScreen( content, label.along ) : 0;
+				item.element.style.transform = `translate( ${ x.toFixed( 1 ) }px, ${ ( above ? y - NOTE_RISE : y ).toFixed( 1 ) }px ) translate( -50%, ${ above ? '-100%' : '-50%' } )${ turn ? ` rotate( ${ turn.toFixed( 1 ) }deg )` : '' }`;
 
 			} );
 
@@ -1019,6 +1137,20 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		}
 
 		editor.place();
+
+	}
+
+	// The angle on screen (degrees clockwise, as CSS turns things) that text along a line from a to b
+	// (in a markup's own content) runs at, turned so it never reads upside down.
+	function alongScreen( content, [ a, b ] ) {
+
+		content.localToWorld( _a.copy( a ) ).project( camera );
+		content.localToWorld( _b.copy( b ) ).project( camera );
+		const aspect = canvas.clientWidth / ( canvas.clientHeight || 1 );
+		// edgeLabelPlacement's angle is anticlockwise, with y up, -90 to 90; a line straight up or
+		// down the screen reads from the right (up the screen) whichever way it was drawn.
+		const angle = edgeLabelPlacement( [ _a.x * aspect, _a.y ], [ _b.x * aspect, _b.y ] ).angle;
+		return Math.abs( Math.abs( angle ) - 90 ) < 0.05 ? - 90 : - angle;
 
 	}
 
@@ -1066,7 +1198,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		area.setAttribute( 'aria-label', 'Markup text' );
 		const swatches = document.createElement( 'div' );
 		swatches.className = 'swatches';
-		const buttons = Object.entries( COLOUR_NAMES ).map( ( [ title, key ] ) => {
+		const buttons = Object.entries( COLOUR_NAMES ).filter( ( [ , key ] ) => COLOURS[ key ] ).map( ( [ title, key ] ) => {
 
 			const button = document.createElement( 'button' );
 			button.type = 'button';
@@ -1178,6 +1310,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 	const api = {
 		tools,
 		editText,
+		add,
 		// What's being typed, if anything (for tests).
 		get editing() {
 

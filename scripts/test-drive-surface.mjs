@@ -635,3 +635,116 @@ describe( 'Wind', () => {
 	} );
 
 } );
+
+describe( 'Dust grains', () => {
+
+	const MOON_G = 9.81 * 0.165;
+	const VESTA_G = 0.25;
+	const flown = ( grains, seconds, dt = DT ) => {
+
+		for ( let t = 0; t < seconds - 1e-9; t += dt ) grains.update( dt );
+
+	};
+
+	test( 'a grain arcs up and is gone once back down to where it started', async () => {
+
+		const { createGrains } = await import( '../src/drive-grains.js' );
+		const root = new Group();
+		const grains = createGrains( root, { colour: 0x999999 } );
+		grains.throw( new Vector3( 0, 0.1, 0 ), new Vector3( 0, 2, - 1 ), MOON_G );
+		assert.equal( grains.count, 1 );
+		flown( grains, 1 );
+		assert.equal( grains.count, 1, 'still flying after 1 s (2 m/s up at the Moon\'s gravity: about 2.5 s)' );
+		const sprite = root.children.find( child => child.visible );
+		assert.ok( sprite.position.y > 0.1, `higher than it started: ${ sprite.position.y }` );
+		flown( grains, 1.6 );
+		assert.equal( grains.count, 0, 'back down and gone: nothing hangs in the air' );
+		assert.ok( root.children.every( child => ! child.visible ) );
+
+	} );
+
+	test( 'low gravity: the same throw lasts longer, but never past GRAIN_LONGEST', async () => {
+
+		const { createGrains, GRAIN_LONGEST } = await import( '../src/drive-grains.js' );
+		const moon = createGrains( new Group(), { colour: 0x999999 } );
+		const vesta = createGrains( new Group(), { colour: 0x999999 } );
+		moon.throw( new Vector3(), new Vector3( 0, 1, 0 ), MOON_G );
+		vesta.throw( new Vector3(), new Vector3( 0, 1, 0 ), VESTA_G );
+		flown( moon, 1.5 );
+		flown( vesta, 1.5 );
+		assert.equal( moon.count, 0 );
+		assert.equal( vesta.count, 1 );
+		// 1 m/s up at 0.25 m/s² would be 8 s up and down: cut short.
+		flown( vesta, GRAIN_LONGEST - 1.5 + 0.05 );
+		assert.equal( vesta.count, 0 );
+		assert.ok( GRAIN_LONGEST < 8 );
+
+	} );
+
+	test( 'no upward throw: gone at once, never stuck', async () => {
+
+		const { createGrains } = await import( '../src/drive-grains.js' );
+		const grains = createGrains( new Group(), { colour: 0x999999 } );
+		grains.throw( new Vector3(), new Vector3( 1, 0, 0 ), MOON_G );
+		grains.throw( new Vector3(), new Vector3( 0, - 1, 0 ), MOON_G );
+		grains.throw( new Vector3(), new Vector3( 0, 1, 0 ), 0 );
+		flown( grains, 0.1 );
+		assert.equal( grains.count, 0 );
+
+	} );
+
+	test( 'a pool\'s worth at most, the oldest reused', async () => {
+
+		const { createGrains } = await import( '../src/drive-grains.js' );
+		const root = new Group();
+		const grains = createGrains( root, { size: 10, colour: 0x999999 } );
+		for ( let i = 0; i < 25; i ++ ) grains.throw( new Vector3(), new Vector3( 0, 2, 0 ), MOON_G );
+		assert.equal( grains.count, 10 );
+		assert.equal( root.children.length, 10 );
+
+	} );
+
+	test( 'a huge dt leaves none flying, and none under the ground', async () => {
+
+		const { createGrains } = await import( '../src/drive-grains.js' );
+		const root = new Group();
+		const grains = createGrains( root, { colour: 0x999999 } );
+		grains.throw( new Vector3( 0, 0.1, 0 ), new Vector3( 0, 2, 0 ), MOON_G );
+		grains.update( 30 );
+		assert.equal( grains.count, 0 );
+		assert.ok( root.children.every( child => ! child.visible ) );
+
+	} );
+
+	test( 'moved with the frame as it\'s recentred, still arcing the same way', async () => {
+
+		const { createGrains } = await import( '../src/drive-grains.js' );
+		const root = new Group();
+		const grains = createGrains( root, { colour: 0x999999 } );
+		grains.throw( new Vector3( 0, 0.1, 0 ), new Vector3( 1, 2, 0 ), MOON_G );
+		grains.update( 0.5 );
+		const sprite = root.children.find( child => child.visible );
+		const before = sprite.position.clone();
+		grains.transform( new Matrix4().makeTranslation( - 100, 0, 0 ) );
+		assert.ok( sprite.position.distanceTo( before.clone().add( new Vector3( - 100, 0, 0 ) ) ) < 1e-9 );
+		// A quarter turn about up: its sideways speed turns with it.
+		grains.transform( new Matrix4().makeRotationY( Math.PI / 2 ) );
+		const x = sprite.position.x;
+		grains.update( 0.1 );
+		assert.ok( Math.abs( sprite.position.x - x ) < 1e-6, 'its +x speed is now along -z' );
+
+	} );
+
+	test( 'clear hides them all', async () => {
+
+		const { createGrains } = await import( '../src/drive-grains.js' );
+		const root = new Group();
+		const grains = createGrains( root, { colour: 0x999999 } );
+		for ( let i = 0; i < 5; i ++ ) grains.throw( new Vector3(), new Vector3( 0, 2, 0 ), MOON_G );
+		grains.clear();
+		assert.equal( grains.count, 0 );
+		assert.ok( root.children.every( child => ! child.visible ) );
+
+	} );
+
+} );

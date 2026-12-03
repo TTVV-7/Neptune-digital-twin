@@ -461,6 +461,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	const editHint = 'Click an item to select it, drag to move &middot; drag its handles to turn or resize &middot; right-drag to look &middot; <b>L</b> closes';
 
 	let thumbnailsRendered = false;
+	let thumbnails = null;
 	function setOpen( value ) {
 
 		open = value;
@@ -475,7 +476,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 			if ( ! thumbnailsRendered ) {
 
 				thumbnailsRendered = true;
-				renderThumbnails( cards.filter( c => c.item.procedural ) );
+				thumbnails = renderThumbnails( cards.filter( c => c.item.procedural ) );
 
 			}
 
@@ -503,9 +504,18 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	} );
 	const fileInput = root.querySelector( 'input[type=file]' );
 	root.querySelector( '.import' ).addEventListener( 'click', () => fileInput.click() );
+	// Import takes a layout (.json), or a file a feature reads (addImporter: a CAD drawing, .dxf).
+	const importers = [];
+	const importFile = file => {
+
+		const importer = importers.find( i => i.test( file ) );
+		if ( importer ) importer.run( file );
+		else layout.import( file );
+
+	};
 	fileInput.addEventListener( 'change', () => {
 
-		if ( fileInput.files[ 0 ] ) layout.import( fileInput.files[ 0 ] );
+		if ( fileInput.files[ 0 ] ) importFile( fileInput.files[ 0 ] );
 		fileInput.value = '';
 
 	} );
@@ -833,6 +843,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		}
 
+		// Not what's on a locked drawing layer, or of a locked kind (layers.js): that can't be picked.
+		if ( entry && models.isLayerLocked( entry ) ) entry = null;
 		const was = selection;
 		selected = entry;
 		selection = entry ? [ entry ] : [];
@@ -896,7 +908,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		// Never what's hidden (undo touching a hidden one, say): it couldn't be seen to be selected,
 		// and Delete would take it unseen.
-		const list = [ ...new Set( entries ) ].filter( e => e && models.entries.includes( e ) && ! e.placing && ! models.isHidden( e ) );
+		// Nor what's on a locked drawing layer (layers.js).
+		const list = [ ...new Set( entries ) ].filter( e => e && models.entries.includes( e ) && ! e.placing && ! models.isHidden( e ) && ! models.isLayerLocked( e ) );
 		if ( list.length <= 1 ) {
 
 			select( list[ 0 ] ?? null );
@@ -1438,6 +1451,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		cancelPlacing();
 		cancelDrawing();
 		const configs = allowed.map( item => resolveItem( pastedConfig( item, { east: middle.east + item.east, north: middle.north + item.north } ), library ) );
+		// Nothing is pasted onto a locked drawing layer (layers.js): copies from one go on no layer.
+		for ( const config of configs ) if ( config.layer && models.isLayerLocked( { layer: config.layer } ) ) delete config.layer;
 		const epoch = history.epoch;
 		const results = await Promise.allSettled( configs.map( config => models.load( config ) ) );
 		if ( history.epoch !== epoch ) {
@@ -1524,10 +1539,11 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	}
 
 	// What a box or Ctrl/Cmd+A can select: what's shown and placed in this layout, not what loads for
-	// everyone (models from config.js, items saved for everyone), which Shift+click can still pick.
+	// everyone (models from config.js, items saved for everyone), which Shift+click can still pick,
+	// nor what's on a locked drawing layer (layers.js).
 	function selectable() {
 
-		return models.entries.filter( entry => ! entry.placing && ! entry.inConfig && ! models.isHidden( entry ) && isVisible( entry.pivot ) );
+		return models.entries.filter( entry => ! entry.placing && ! entry.inConfig && ! models.isHidden( entry ) && isVisible( entry.pivot ) && ! models.isLayerLocked( entry ) );
 
 	}
 
@@ -2439,10 +2455,16 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	}
 
-	// The placed model under the cursor, unless something else (a building) is in front of it.
+	// The placed model under the cursor, unless something else (a building) is in front of it. What's
+	// on a locked drawing layer (layers.js) is looked through, as if it weren't there.
 	function pick( x, y ) {
 
-		const hit = castFromScreen( x, y, [ ...getGround(), models.group ] )[ 0 ];
+		const hit = castFromScreen( x, y, [ ...getGround(), models.group ] ).find( h => {
+
+			const entry = models.entryFor( h.object );
+			return ! entry || ! models.isLayerLocked( entry );
+
+		} );
 		const entry = hit && models.entryFor( hit.object );
 		return entry && ! entry.placing ? { entry, point: hit.point } : null;
 
@@ -2459,6 +2481,13 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	}
 
 	return {
+		// A built-in card's drawn picture (a data URL) now, drawing it first if it isn't yet (the
+		// Pro pack's dialog shows them before they're scrolled to); null before the library opens.
+		thumbnailOf( id ) {
+
+			return thumbnails?.now( id ) ?? null;
+
+		},
 		update() {
 
 			if ( group ) {
@@ -2561,6 +2590,10 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		cardFor: id => cards.find( c => c.item.id === id )?.card ?? null,
 		handles,
 		toolbar,
+		// A kind of file Import takes besides layouts: test( file ) says it's one, run( file ) reads it.
+		addImporter: ( test, run ) => importers.push( { test, run } ),
+		// A file imported as if chosen with Import (a .dxf dropped on the page, main.js).
+		importFile,
 	};
 
 }
@@ -2595,19 +2628,31 @@ function measure( object ) {
 }
 
 // Small renders of the built-in pieces for their cards, drawn once when the sidebar first opens.
+// Procedural cards' pictures, drawn here rather than shipped. The cards scrolled into view first, a
+// few a frame within a time budget, then the rest when idle, so opening the library never stalls on building every model at
+// once (it took seconds with hundreds of them). One renderer, let go once every picture is drawn.
 function renderThumbnails( cards ) {
 
 	const size = 128;
-	const renderer = new WebGLRenderer( { antialias: true, alpha: true, preserveDrawingBuffer: true } );
-	renderer.setSize( size, size );
-	const scene = new Scene();
-	scene.add( new HemisphereLight( 0xffffff, 0x667066, 2 ) );
-	const sun = new DirectionalLight( 0xffffff, 2 );
-	sun.position.set( - 3, 5, - 4 );
-	scene.add( sun );
-	const camera = new PerspectiveCamera( 30, 1, 0.01, 1000 );
+	const BUDGET = 8; // ms of drawing a frame
+	let renderer = null, scene, camera;
+	const queue = new Set();
+	const left = new Set( cards );
 
-	for ( const { item, thumb } of cards ) {
+	function setUp() {
+
+		renderer = new WebGLRenderer( { antialias: true, alpha: true, preserveDrawingBuffer: true } );
+		renderer.setSize( size, size );
+		scene = new Scene();
+		scene.add( new HemisphereLight( 0xffffff, 0x667066, 2 ) );
+		const sun = new DirectionalLight( 0xffffff, 2 );
+		sun.position.set( - 3, 5, - 4 );
+		scene.add( sun );
+		camera = new PerspectiveCamera( 30, 1, 0.01, 1000 );
+
+	}
+
+	function draw( { item, thumb } ) {
 
 		const object = buildProcedural( item.id );
 		scene.add( object );
@@ -2626,7 +2671,82 @@ function renderThumbnails( cards ) {
 
 	}
 
-	renderer.dispose();
-	renderer.forceContextLoss();
+	// Those in view first, a frame at a time; then the rest when the page is idle, so they're there
+	// by the time they're scrolled to.
+	const idle = window.requestIdleCallback ?? ( callback => setTimeout( () => callback( { timeRemaining: () => BUDGET } ), 50 ) );
+	let scheduled = false;
+	function schedule() {
+
+		if ( scheduled || ! left.size ) return;
+		scheduled = true;
+		if ( queue.size ) requestAnimationFrame( () => work( BUDGET ) );
+		else idle( deadline => work( Math.min( BUDGET, deadline.timeRemaining() ) ), { timeout: 1000 } );
+
+	}
+
+	function work( budget ) {
+
+		scheduled = false;
+		if ( ! renderer ) setUp();
+		const start = performance.now();
+		for ( const card of queue.size ? queue : left ) {
+
+			queue.delete( card );
+			left.delete( card );
+			draw( card );
+			if ( performance.now() - start > budget ) break;
+
+		}
+
+		if ( ! left.size ) {
+
+			observer.disconnect();
+			renderer.dispose();
+			renderer.forceContextLoss();
+			renderer = null;
+			return;
+
+		}
+
+		schedule();
+
+	}
+
+	const byThumb = new Map( cards.map( c => [ c.thumb, c ] ) );
+	const observer = new IntersectionObserver( entries => {
+
+		for ( const entry of entries ) {
+
+			const card = byThumb.get( entry.target );
+			if ( ! card || ! left.has( card ) ) continue;
+			if ( entry.isIntersecting ) queue.add( card );
+			else queue.delete( card );
+
+		}
+
+		schedule();
+
+	}, { rootMargin: '300px 0px' } );
+	for ( const { thumb } of cards ) observer.observe( thumb );
+
+	return {
+		now( id ) {
+
+			const card = cards.find( c => c.item.id === id );
+			if ( ! card ) return null;
+			if ( left.has( card ) ) {
+
+				if ( ! renderer ) setUp();
+				queue.delete( card );
+				left.delete( card );
+				draw( card );
+				if ( ! left.size ) work( 0 );
+
+			}
+
+			return card.thumb.src || null;
+
+		},
+	};
 
 }

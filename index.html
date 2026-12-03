@@ -54,6 +54,8 @@
 						<tr><td><span class="gesture">Click</span> the map</td><td>Capture the mouse to look around; <kbd>Esc</kbd> frees it</td></tr>
 						<tr><td><span class="gesture">Right-drag</span></td><td>Look around without capturing the mouse</td></tr>
 						<tr><td><kbd>O</kbd> or <b>Plan</b></td><td>Plan view: straight down, north up, with a metre grid (labelled in metres east and north of the site point, as Claude's view_site pictures are) and a scale bar. Drag the ground, or right-drag anywhere, to pan; the wheel zooms about the cursor; <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> pan and <kbd>Q</kbd> / <kbd>E</kbd> zoom. Selecting, moving, the handles and the drawing tools work as in 3D. <kbd>O</kbd> again goes back to the 3D view where you left it</td></tr>
+						<tr><td><kbd>M</kbd></td><td>Measure (build mode): a distance with its bearing and grade, a path's length, an area, or how far a point is off a line, read out on a card; Copy the figures, or Keep them as dimensions. Nothing is kept otherwise</td></tr>
+						<tr><td><kbd>F3</kbd> / <kbd>F9</kbd></td><td>Object snaps on or off (AutoCAD's OSNAP): markup and Measure points land on corners, middles, crossings, centres, perpendiculars and nearest points, with AutoCAD's yellow marker; grid snap in plan view (SNAP). Hold <kbd>Ctrl</kbd> while clicking to ignore them</td></tr>
 					</table>
 				</section>
 				<section>
@@ -215,10 +217,10 @@
 				<span class="count"></span>
 				<div class="buttons">
 					<button type="button" class="export">Export layout</button>
-					<button type="button" class="import">Import</button>
+					<button type="button" class="import" title="A layout (.json), or an AutoCAD drawing saved as DXF (.dxf) to lay over the site">Import</button>
 					<button type="button" class="clear">Clear</button>
 				</div>
-				<input type="file" accept=".json,application/json" hidden />
+				<input type="file" accept=".json,application/json,.dxf,.dwg" hidden />
 			</footer>
 		</aside>
 

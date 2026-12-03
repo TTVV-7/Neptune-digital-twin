@@ -1,0 +1,311 @@
+// node --test scripts/test-build-mcp-concrete.mjs: the MCP server's concrete tools beyond
+// test-build-mcp.mjs (in World Drive's Worker under wrangler dev, on its own ports so its calls don't
+// eat into that suite's hourly budget): lenient against (a number, "3", [ 2, 4 ], "[2,4]", "2,4",
+// 'all'), against_item by geometry against two items, faces echoed with their compass directions, a
+// datum given as datum_el and levels as *_el with replies in EL, top instead of height or depth,
+// dowels cast in and drilled and epoxied (adhesive cartridges, a GPR scan), grout, add_embed (an
+// anchor rod bolt circle with its plate and grout), takeoff grouped three ways with trucks per pour
+// and CSV, and add_concrete_batch ("$0" references, all or nothing).
+// TEST_BUILD_MCP_CONCRETE_PORT (7611 unless given).
+
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import { after, before, test } from 'node:test';
+import { CLIENT_ID, makeKey, makeToken, serveKeys, startWorker } from './worker-harness.mjs';
+
+const PORT = Number( process.env.TEST_BUILD_MCP_CONCRETE_PORT ) || 7611;
+const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
+
+let server, keys, googleKey, upstream, tokens, project;
+const b64url = buffer => buffer.toString( 'base64' ).replace( /\+/g, '-' ).replace( /\//g, '_' ).replace( /=+$/, '' );
+
+async function call( path, { method = 'GET', body, headers = {}, form } = {} ) {
+
+	const sent = { ...headers };
+	let payload;
+	if ( form ) {
+
+		sent[ 'Content-Type' ] = 'application/x-www-form-urlencoded';
+		payload = new URLSearchParams( form ).toString();
+
+	} else if ( body !== undefined ) {
+
+		sent[ 'Content-Type' ] = 'application/json';
+		payload = JSON.stringify( body );
+
+	}
+
+	const res = await fetch( server.base + path, { method, headers: sent, body: payload, redirect: 'manual' } );
+	const text = await res.text();
+	let json = null;
+	try {
+
+		json = JSON.parse( text );
+
+	} catch {
+
+		// Not JSON.
+
+	}
+
+	return { status: res.status, headers: res.headers, text, json };
+
+}
+
+let rpcId = 0;
+async function tool( name, args ) {
+
+	const res = await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: ++ rpcId, method: 'tools/call', params: { name, arguments: args } }, headers: { Authorization: `Bearer ${ tokens.access_token }`, Accept: 'application/json, text/event-stream' } } );
+	assert.equal( res.status, 200, res.text );
+	const text = res.json.result.content[ 0 ].text;
+	let value = text;
+	try {
+
+		value = JSON.parse( text );
+
+	} catch {
+
+		// Words.
+
+	}
+
+	return { error: !! res.json.result.isError, text, value };
+
+}
+
+const listed = async () => ( await tool( 'get_project', { project_id: project } ) ).value;
+const ok = result => {
+
+	assert.equal( result.error, false, result.text );
+	return result;
+
+};
+
+before( async () => {
+
+	upstream = createServer( ( req, res ) => res.end( '[]' ) );
+	await new Promise( resolve => upstream.listen( 0, '127.0.0.1', resolve ) );
+	googleKey = await makeKey( 'mcp-concrete-key' );
+	keys = await serveKeys( [ googleKey.jwk ] );
+	server = await startWorker( { port: PORT, config: 'wrangler.drive.jsonc', vars: {
+		GOOGLE_MAPS_API_KEY: '', GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_JWKS_URL: keys.url, STRIPE_WEBHOOK_SECRET: 'whsec_x', ADMIN_EMAILS: 'boss@example.com',
+		MCP_HOURLY: '300', BUILD_LAYOUT_LIMIT: '5', SEARCH_UPSTREAM: `http://127.0.0.1:${ upstream.address().port }/search`, MAP_TILES_UPSTREAM: `http://127.0.0.1:${ upstream.address().port }`,
+	} } );
+	// The owner connects as Claude does.
+	const session = await call( '/build/api/session', { method: 'POST', body: { credential: await makeToken( googleKey, { sub: 'boss', email: 'boss@example.com', name: 'Boss' } ) }, headers: { Origin: server.base } } );
+	const cookie = `__Host-wd_session=${ /^__Host-wd_session=([\w-]{43});/.exec( session.headers.get( 'Set-Cookie' ) ?? '' )[ 1 ] }`;
+	const client = ( await call( '/oauth/register', { method: 'POST', body: { redirect_uris: [ REDIRECT ], client_name: 'test' } } ) ).json;
+	const verifier = b64url( randomBytes( 32 ) );
+	const params = { response_type: 'code', client_id: client.client_id, redirect_uri: REDIRECT, code_challenge: b64url( createHash( 'sha256' ).update( verifier ).digest() ), code_challenge_method: 'S256', state: 's', scope: 'build', resource: `${ server.base }/mcp` };
+	const allowed = await call( '/oauth/authorize', { method: 'POST', form: { ...params, decision: 'allow' }, headers: { Cookie: cookie, Origin: server.base } } );
+	assert.equal( allowed.status, 302, allowed.text );
+	const code = new URL( allowed.headers.get( 'Location' ) ).searchParams.get( 'code' );
+	tokens = ( await call( '/oauth/token', { method: 'POST', form: { grant_type: 'authorization_code', code, redirect_uri: REDIRECT, client_id: client.client_id, code_verifier: verifier } } ) ).json;
+	assert.ok( tokens?.access_token );
+
+} );
+
+after( () => {
+
+	server?.stop();
+	keys?.close();
+	upstream?.close();
+
+} );
+
+test( 'datum_el, levels as EL; a pedestal against two existing blocks with cast-in dowels, grout and anchor rods', async () => {
+
+	const made = ok( await tool( 'create_project', { name: 'Pedestal', blank: true, datum_el: 100 } ) );
+	project = made.value.project_id;
+	assert.equal( made.value.datum, 'site point = EL 100.000' );
+	assert.match( ( await tool( 'create_project', { name: 'x', blank: true, datum: 1, datum_el: 2 } ) ).text, /datum and datum_el are the same thing/ );
+	const e1 = ok( await tool( 'add_existing', { project_id: project, east: - 0.75, north: 0, width: 0.5, length: 1, bottom_el: 99.5, top_el: 100.5 } ) );
+	assert.match( e1.text, /its bottom at -0\.500 m \(EL 99\.500\), its top at 0\.500 m \(EL 100\.500\)/ );
+	ok( await tool( 'add_existing', { project_id: project, east: 0.75, north: 0, width: 0.5, length: 1, bottom_el: 99.5, top_el: 100.5 } ) );
+	// A footing under it by its top's EL, not its depth.
+	const footing = ok( await tool( 'add_concrete', { project_id: project, element: 'pad-footing', east: 0, north: 0, width: 2.5, length: 2.5, bottom_el: 99, top_el: 99.5, pour: 'Pour 1' } ) );
+	assert.match( footing.text, /a pad footing 2\.50 × 2\.50 m, 0\.50 m deep, its bottom at -1 m \(EL 99\.000\), its top at -0\.5 m \(EL 99\.500\).*In Pour 1\./ );
+	let { version, items } = await listed();
+	assert.deepEqual( items[ 2 ].params.pour, 'Pour 1' );
+	// The pedestal: on the footing, its top by EL, against both blocks (a JSON string of indexes).
+	const pedestal = ok( await tool( 'add_concrete', { project_id: project, version, element: 'column', east: 0, north: 0, width: 1, on: 2, top_el: 100.5, against_item: '[0,1]', dowels: { size: '15M', count: 4, face: 'top' }, grout: { thickness: 0.025, type: 'non-shrink' }, pour: 'Pour 2', label: 'P1' } ) );
+	assert.match( pedestal.text, /1000 × 1000 mm column, 1\.00 m tall, standing on F1 \(dowelled into it\), its top at 0\.5 m \(EL 100\.500\)/ );
+	assert.match( pedestal.text, /faces 2 \(east\) and 4 \(west\) cast against E1 and E2 \(face 4 on E1; face 2 on E2\) \([\d.]+ m² less\); formed 1 \(north\) and 3 \(south\)/ );
+	assert.match( pedestal.text, /Cast-in dowels: 4 15M into F1, \d+ mm in and \d+ mm out/ );
+	assert.match( pedestal.text, /Grout: Non-shrink grout 25 mm on 1\.00 m²: 0\.025 m³, 3 × 25 kg bags/ );
+	assert.match( pedestal.text, /In Pour 2\./ );
+	// Clamps on the formed faces only.
+	assert.match( pedestal.text, /Job-built ply with column clamps on 2 faces, no clamps \(cast against on the others\)/ );
+	( { version, items } = await listed() );
+	const saved = items[ 3 ];
+	assert.deepEqual( [ saved.params.against, saved.params.faceOrder, saved.params.dowelFace, saved.params.dowelCount, saved.params.grout, saved.params.pour, saved.params.height ], [ [ 2, 4 ], 'front', 'top', 4, 0.025, 'Pour 2', 1 ] );
+	// Anchor rods in its top: a bolt circle under a grouted plate.
+	const rods = ok( await tool( 'add_embed', { project_id: project, version, into: 3, count: 4, diameter: 0.4, embed: 0.3, projection: 0.15, plate: { width: 0.5, length: 0.5, thickness: 0.025 }, grout: { thickness: 0.03 } } ) );
+	assert.match( rods.text, /^Placed AR1 \(index 4\), 4 3\/4" anchor rods in a 400 mm bolt circle into P1 \(cast in\), its top at 0\.5 m \(EL 100\.500\)\. Rods: AR1-1: 4 × 3\/4" × 490 mm/ );
+	assert.match( rods.text, /12 nuts, 12 washers, a setting template, a 500 × 500 × 25 mm base plate/ );
+	assert.match( rods.text, /Non-shrink grout under the plate, 30 mm: 0\.011 m³, 1 × 25 kg bag/ );
+	assert.match( rods.text, /ACI 318-19 Chapter 17 \/ CSA A23\.3-19 Annex D/ );
+	( { version, items } = await listed() );
+	assert.deepEqual( [ items[ 4 ].element, items[ 4 ].into, items[ 4 ].rods, items[ 4 ].params ], [ 'embed', 3, 4, { label: 'AR1', diameter: 0.4, plateWidth: 0.5, plateLength: 0.5, grout: 0.03, on: items[ 3 ].id } ] );
+	assert.match( ( await tool( 'add_embed', { project_id: project, east: 0, north: 0 } ) ).text, /into \(the index of the pour or existing structure\), or east, north and top/ );
+	assert.match( ( await tool( 'add_embed', { project_id: project, version, into: 3, top: 1 } ) ).text, /leave top out with into/ );
+
+} );
+
+test( 'drilled and epoxied into existing work: adhesive cartridges, GPR; refusals name the faces', async () => {
+
+	ok( await tool( 'add_existing', { project_id: project, east: 10, north: 0, width: 2, length: 2, bottom: 0, top: 1, label: 'E3' } ) );
+	let { version, items } = await listed();
+	const e3 = items.findIndex( i => i.label === 'E3' );
+	const column = ok( await tool( 'add_concrete', { project_id: project, version, element: 'column', east: 10, north: 0, width: 0.4, height: 2, on: e3, dowels: { size: '15M', count: 4, embed: 0.2, adhesive: 'HIT-RE 500' } } ) );
+	assert.match( column.text, /standing on E3 \(existing: dowels drilled and epoxied into it\)/ );
+	assert.match( column.text, /Dowels: 4 15M drilled and epoxied into E3 \(its top\), \d+ mm holes 200 mm deep.*adhesive about \d+ mL a hole: 1 × 500 mL cartridge of Hilti HIT-RE 500 V3 epoxy/ );
+	assert.match( column.text, /GPR scan the existing concrete for bars before drilling/ );
+	( { version, items } = await listed() );
+	assert.deepEqual( [ items.at( - 1 ).params.adhesive, items.at( - 1 ).params.dowelCount, items.at( - 1 ).params.dowelEmbed ], [ 'HIT-RE500', 4, 0.2 ] );
+	for ( const [ args, why ] of [
+		[ { element: 'pad-footing', east: 30, north: 0, against_item: e3, version }, /against_item: none of its faces lies on item \d+ \(E3\) within 25 mm: give the faces by number \(against_faces: A pad's or column's: 1 front/ ],
+		[ { element: 'pad-footing', east: 30, north: 0, against_item: e3 }, /version: the one get_project gave/ ],
+		[ { element: 'pad-footing', east: 30, north: 0, against: [ 7 ] }, /it has 4 faces \(1 to 4\); there's no face 7\. A pad's or column's: 1 front/ ],
+		[ { element: 'pad-footing', east: 30, north: 0, dowels: { size: '15M', adhesive: 'glue' } }, /dowels\.adhesive: HIT-RE500, HIT-HY200, epoxy/ ],
+		[ { element: 'wall', points: [ { east: 30, north: 0 }, { east: 34, north: 0 } ], bottom: 0, height: 2, top: 3 }, /top/ ],
+	] ) {
+
+		const refused = await tool( 'add_concrete', { project_id: project, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+} );
+
+test( 'against, leniently: a number, "3", [ 2, 4 ], "[2,4]", "2,4", \'all\'', async () => {
+
+	const cases = [ [ 3, [ 3 ] ], [ '3', [ 3 ] ], [ [ 2, 4 ], [ 2, 4 ] ], [ '[2,4]', [ 2, 4 ] ], [ '2, 4', [ 2, 4 ] ], [ 'all', 'all' ] ];
+	for ( const [ i, [ against, want ] ] of cases.entries() ) {
+
+		const placed = await tool( 'add_concrete', { project_id: project, element: 'pad-footing', east: 40 + 4 * i, north: 0, against } );
+		assert.equal( placed.error, false, `${ JSON.stringify( against ) }: ${ placed.text }` );
+		assert.deepEqual( ( await listed() ).items.at( - 1 ).params.against, want, JSON.stringify( against ) );
+
+	}
+
+	const faces = ok( await tool( 'add_concrete', { project_id: project, element: 'pad-footing', east: 70, north: 0, heading: 90, against_faces: '1' } ) );
+	// Turned to face east: its front is east.
+	assert.match( faces.text, /face 1 \(east\) cast against existing work or the earth \([\d.]+ m² less\); formed 2 \(south\), 3 \(west\) and 4 \(north\)/ );
+
+} );
+
+test( 'takeoff: by status, label and pour, trucks per pour, CSV', async () => {
+
+	const byPour = ok( await tool( 'takeoff', { project_id: project, group_by: 'pour', truck_m3: '8' } ) ).value;
+	assert.equal( byPour.truck_m3, 8 );
+	const groups = byPour.rows.map( r => r.group );
+	assert.ok( groups.includes( 'Pour 1' ) && groups.includes( 'Pour 2' ) && groups.includes( '(no pour)' ), groups.join() );
+	const two = byPour.rows.find( r => r.group === 'Pour 2' );
+	assert.deepEqual( [ two.items, two.trucks, two.dowels, two.holes, two.anchor_rods ], [ [ 'P1', 'AR1' ], 1, 4, 0, { '3/4" × 490 mm': 4 } ] );
+	assert.ok( two.grout_m3 > 0.03 && two.grout_bags >= 3 );
+	const none = byPour.rows.find( r => r.group === '(no pour)' );
+	assert.ok( none.cartridges[ '500 mL HIT-RE500' ] === 1 && none.holes === 4, JSON.stringify( none ) );
+	assert.ok( byPour.total.rebar_kg > 0 && byPour.total.order_yd3 > 0 && byPour.total.form_contact_m2 > 0 );
+	assert.match( byPour.csv, /^pour,items,concrete m3,order m3,order yd3,waste %,trucks/ );
+	assert.match( byPour.csv.split( '\n' ).at( - 1 ), /^total,/ );
+	const byStatus = ok( await tool( 'takeoff', { project_id: project } ) ).value;
+	assert.deepEqual( byStatus.rows.map( r => r.group ), [ 'new' ] );
+	assert.ok( ok( await tool( 'takeoff', { project_id: project, group_by: 'label' } ) ).value.rows.some( r => r.group === 'AR1' ) );
+	assert.match( ( await tool( 'takeoff', { project_id: project, group_by: 'colour' } ) ).text, /group_by/ );
+
+} );
+
+test( 'add_concrete_batch: "$0" references, one save, their takeoff; all or nothing', async () => {
+
+	const before = ( await listed() ).items.length;
+	const batch = ok( await tool( 'add_concrete_batch', { project_id: project, elements: [
+		{ element: 'pad-footing', east: 0, north: 20, width: 1.5, length: 1.5, depth: 0.5, pour: 'Pour 3', label: 'BF' },
+		{ element: 'column', east: 0, north: 20, width: 0.5, height: 2, on: '$0', pour: 'Pour 4', label: 'BC' },
+	] } ) );
+	assert.match( batch.text, new RegExp( `^\\[\\$0 = index ${ before }\\] Placed BF, a pad footing` ) );
+	assert.match( batch.text, new RegExp( `\\[\\$1 = index ${ before + 1 }\\] Placed BC, a 500 × 500 mm column, 2\\.00 m tall, standing on BF` ) );
+	assert.match( batch.text, /Together: \{"rows":\[\{"group":"Pour 3"/ );
+	assert.equal( batch.text.match( /A planning aid, not a design/g ).length, 1 );
+	const { items, version } = await listed();
+	assert.equal( items.length, before + 2 );
+	assert.equal( items.at( - 1 ).on, before );
+	// One bad element: nothing placed.
+	const bad = await tool( 'add_concrete_batch', { project_id: project, elements: [ { element: 'pad-footing', east: 0, north: 30 }, { element: 'column', east: 0, north: 30, against: [ 9 ] } ] } );
+	assert.ok( bad.error );
+	assert.match( bad.text, /^elements\[1\] \(column\): against: it has 4 faces.*Nothing was placed\./ );
+	assert.equal( ( await listed() ).items.length, before + 2 );
+	assert.match( ( await tool( 'add_concrete_batch', { project_id: project, elements: [ { element: 'column', east: 0, north: 30, on: '$0' } ] } ) ).text, /\$0 is element 0, not one placed before it/ );
+	assert.match( ( await tool( 'add_concrete_batch', { project_id: project, elements: [ { element: 'column', east: 0, north: 20, on: before } ] } ) ).text, /version: an element names a get_project index/ );
+	ok( await tool( 'add_concrete_batch', { project_id: project, version, elements: [ { element: 'column', east: 0.2, north: 20, width: 0.3, on: before } ] } ) );
+
+} );
+
+test( 'extruded pours and cut existing work with the concrete tools: on, against_item, add_embed, pour, grout, takeoff, batch', async () => {
+
+	const { tools } = ( await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: ++ rpcId, method: 'tools/list', params: {} }, headers: { Authorization: `Bearer ${ tokens.access_token }`, Accept: 'application/json, text/event-stream' } } ) ).json.result;
+	// add_concrete's own top described, and an extrude's beside it.
+	const top = tools.find( t => t.name === 'add_concrete' ).inputSchema.properties.top.description;
+	assert.match( top, /instead of height \(wall, column\)/ );
+	assert.match( top, /an extrude's top/ );
+
+	project = ok( await tool( 'create_project', { name: 'Shapes and concrete', blank: true } ) ).value.project_id;
+	const square = ( e, n, w, l = w ) => [ { east: e - w / 2, north: n - l / 2 }, { east: e + w / 2, north: n - l / 2 }, { east: e + w / 2, north: n + l / 2 }, { east: e - w / 2, north: n + l / 2 } ];
+	// An existing extruded block (index 0): stood on, cast against, set in.
+	ok( await tool( 'add_concrete', { project_id: project, element: 'extrude', status: 'existing', points: square( 0, 0, 4, 2 ), bottom: - 1, top: 0, label: 'X1' } ) );
+	const v = async () => ( await listed() ).version;
+	const wall = ok( await tool( 'add_concrete', { project_id: project, version: await v(), element: 'wall', points: [ { east: - 1.5, north: 0 }, { east: 1.5, north: 0 } ], height: 2, on: 0 } ) );
+	assert.match( wall.text, /standing on X1 .*its top at 2 m/ );
+	const pad = ok( await tool( 'add_concrete', { project_id: project, version: await v(), element: 'pad-footing', east: 0, north: 1.5, width: 1, length: 1, bottom: - 1, depth: 0.5, against_item: 0 } ) );
+	assert.match( pad.text, /face 3 \(south\) cast against X1/ );
+	const rods = ok( await tool( 'add_embed', { project_id: project, version: await v(), into: 0 } ) );
+	assert.match( rods.text, /into X1 \(existing: drilled and epoxied\), its top at 0 m/ );
+
+	// A 3 m existing block cut at 1 m: what stands on it sits at the cut; cast against it, 1 m of face.
+	ok( await tool( 'add_existing', { project_id: project, points: square( 20, 0, 4, 2 ), bottom: 0, top: 3, label: 'E1' } ) );
+	let { items, version } = await listed();
+	const e1 = items.findIndex( i => i.label === 'E1' );
+	ok( await tool( 'cut_existing', { project_id: project, version: ( await listed() ).version, index: e1, cut_at: 1 } ) );
+	assert.match( ok( await tool( 'add_concrete', { project_id: project, version: await v(), element: 'wall', points: [ { east: 19, north: 0 }, { east: 21, north: 0 } ], height: 3, on: e1 } ) ).text, /its top at 4 m/ );
+	const against = ok( await tool( 'add_concrete', { project_id: project, version: await v(), element: 'wall', points: [ { east: 18, north: 1.1 }, { east: 22, north: 1.1 } ], bottom: 0, height: 3, thickness: 0.2, against_item: e1 } ) );
+	assert.match( against.text, /cast against E1 \(4\.0 m² less\)/ );
+
+	// A new extrude against it by index, in a pour, grouted; another by face number; dowels refused.
+	const block = ok( await tool( 'add_concrete', { project_id: project, version: await v(), element: 'extrude', points: square( 20, - 2, 2 ), bottom: 0, height: 2, against_item: e1, pour: 'Pour X', grout: { thickness: 0.02 } } ) );
+	assert.match( block.text, /face 3 cast against E1 \(2\.00 m² less\)/ );
+	assert.match( block.text, /Grout: Non-shrink grout 20 mm on 4\.00 m²/ );
+	assert.match( block.text, /In Pour X\./ );
+	ok( await tool( 'add_concrete', { project_id: project, element: 'extrude', points: square( 30, 0, 1 ), against_faces: '2,3', label: 'XF' } ) );
+	( { items, version } = await listed() );
+	assert.deepEqual( items.find( i => i.label === 'XF' ).against, [ 2, 3 ] );
+	assert.deepEqual( [ items.at( - 2 ).pour, items.at( - 2 ).grout ], [ 'Pour X', 0.02 ] );
+	assert.match( ( await tool( 'add_concrete', { project_id: project, element: 'extrude', points: square( 30, 5, 1 ), dowels: { size: '15M' } } ) ).text, /dowels: an extruded pour's dowels aren't designed here/ );
+
+	// An existing column on a footing, cut: its levels from what it stands on.
+	ok( await tool( 'add_concrete', { project_id: project, element: 'pad-footing', east: 40, north: 0, width: 1, length: 1, depth: 0.5, bottom: 0, label: 'F9' } ) );
+	( { items, version } = await listed() );
+	ok( await tool( 'add_concrete', { project_id: project, version, element: 'column', east: 40, north: 0, width: 0.4, height: 2, on: items.length - 1, status: 'existing', label: 'C9' } ) );
+	( { items, version } = await listed() );
+	assert.match( ok( await tool( 'cut_existing', { project_id: project, version, index: items.length - 1, cut_at: 1.5 } ) ).text, /cut at 1\.500 m.*: 0\.160 m³ above it/ );
+
+	// The takeoff: the extrude in its pour with its truck, E1's and C9's tops to come out.
+	const byPour = ok( await tool( 'takeoff', { project_id: project, group_by: 'pour' } ) ).value;
+	const x = byPour.rows.find( r => r.group === 'Pour X' );
+	assert.deepEqual( [ x.items, x.concrete_m3, x.order_m3, x.trucks, x.form_contact_m2 ], [ [ 'X2' ], 8, 8.5, 2, 14 ] );
+	assert.ok( Math.abs( x.grout_m3 - 0.08 ) < 1e-9 );
+	assert.equal( byPour.rows.find( r => r.group === 'demo' ).demo_m3, 16.16 );
+
+	// A batch: an existing extrude, a column on it and an extrude against it by "$0".
+	const batch = ok( await tool( 'add_concrete_batch', { project_id: project, elements: [
+		{ element: 'extrude', status: 'existing', points: square( 60, 0, 2 ), bottom: - 1, top: 0, label: 'BX' },
+		{ element: 'column', east: 60, north: 0, width: 0.4, height: 1, on: '$0', label: 'BC' },
+		{ element: 'extrude', points: square( 60, 1.5, 1 ), bottom: - 1, height: 1, against_item: '$0', label: 'BY', pour: 'Pour B' },
+	] } ) );
+	assert.match( batch.text, /\[\$0 = index \d+\] Placed BX \(index \d+\), existing: an extrude/ );
+	assert.match( batch.text, /\[\$1 = index \d+\] Placed BC, .*standing on BX/ );
+	assert.match( batch.text, /\[\$2 = index \d+\] Placed BY .*face 1 cast against BX \(1\.00 m² less\)/ );
+	assert.match( batch.text, /Together: \{"rows":\[.*"group":"Pour B"/ );
+
+} );

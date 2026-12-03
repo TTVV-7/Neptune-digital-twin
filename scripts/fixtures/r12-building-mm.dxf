@@ -1,0 +1,440 @@
+  0
+SECTION
+  2
+HEADER
+  9
+$ACADVER
+  1
+AC1009
+  9
+$EXTMIN
+ 10
+0
+ 20
+0
+ 30
+0
+  9
+$EXTMAX
+ 10
+20000
+ 20
+12000
+ 30
+0
+  0
+ENDSEC
+  0
+SECTION
+  2
+TABLES
+  0
+TABLE
+  2
+LAYER
+ 70
+6
+  0
+LAYER
+  2
+0
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+WALLS
+ 70
+0
+ 62
+1
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+TEXT
+ 70
+0
+ 62
+3
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+DOORS
+ 70
+0
+ 62
+5
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+HIDDEN-OFF
+ 70
+0
+ 62
+-6
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+FROZEN
+ 70
+1
+ 62
+8
+  6
+CONTINUOUS
+  0
+ENDTAB
+  0
+ENDSEC
+  0
+SECTION
+  2
+BLOCKS
+  0
+BLOCK
+  8
+0
+  2
+DOOR
+ 70
+0
+ 10
+0
+ 20
+0
+ 30
+0
+  3
+DOOR
+  0
+LINE
+  8
+0
+ 10
+0
+ 20
+0
+ 30
+0
+ 11
+0
+ 21
+900
+ 31
+0
+  0
+ARC
+  8
+0
+ 10
+0
+ 20
+0
+ 30
+0
+ 40
+900
+ 50
+0
+ 51
+90
+  0
+ENDBLK
+  8
+0
+  0
+BLOCK
+  8
+0
+  2
+DOUBLEDOOR
+ 70
+0
+ 10
+0
+ 20
+0
+ 30
+0
+  3
+DOUBLEDOOR
+  0
+INSERT
+  8
+0
+  2
+DOOR
+ 10
+0
+ 20
+0
+ 30
+0
+  0
+INSERT
+  8
+0
+  2
+DOOR
+ 10
+1800
+ 20
+0
+ 30
+0
+ 41
+-1
+  0
+ENDBLK
+  8
+0
+  0
+ENDSEC
+  0
+SECTION
+  2
+ENTITIES
+  0
+POLYLINE
+  8
+WALLS
+ 66
+1
+ 10
+0
+ 20
+0
+ 30
+0
+ 70
+1
+  0
+VERTEX
+  8
+WALLS
+ 10
+0
+ 20
+0
+ 30
+0
+  0
+VERTEX
+  8
+WALLS
+ 10
+14000
+ 20
+0
+ 30
+0
+ 42
+1
+  0
+VERTEX
+  8
+WALLS
+ 10
+14000
+ 20
+12000
+ 30
+0
+  0
+VERTEX
+  8
+WALLS
+ 10
+0
+ 20
+12000
+ 30
+0
+  0
+SEQEND
+  8
+WALLS
+  0
+LINE
+  8
+WALLS
+ 10
+7000
+ 20
+0
+ 30
+0
+ 11
+7000
+ 21
+12000
+ 31
+0
+  0
+CIRCLE
+  8
+WALLS
+ 10
+3000
+ 20
+6000
+ 30
+0
+ 40
+500
+  0
+TEXT
+  8
+TEXT
+ 10
+1000
+ 20
+1000
+ 30
+0
+ 40
+350
+  1
+OFFICE %%c150
+  0
+TEXT
+  8
+TEXT
+ 10
+0
+ 20
+0
+ 30
+0
+ 40
+250
+ 50
+90
+  1
+GRID A
+ 72
+1
+ 11
+10500
+ 21
+6000
+ 31
+0
+  0
+POINT
+  8
+TEXT
+ 10
+7000
+ 20
+6000
+ 30
+0
+  0
+INSERT
+  8
+DOORS
+  2
+DOUBLEDOOR
+ 10
+0
+ 20
+5000
+ 30
+0
+ 50
+90
+  0
+LINE
+  8
+HIDDEN-OFF
+ 10
+0
+ 20
+0
+ 30
+0
+ 11
+20000
+ 21
+12000
+ 31
+0
+  0
+LINE
+  8
+FROZEN
+ 10
+0
+ 20
+12000
+ 30
+0
+ 11
+20000
+ 21
+0
+ 31
+0
+  0
+LINE
+  8
+WALLS
+ 67
+1
+ 10
+0
+ 20
+0
+ 30
+0
+ 11
+420000
+ 21
+297000
+ 31
+0
+  0
+SOLID
+  8
+WALLS
+ 10
+18000
+ 20
+0
+ 30
+0
+ 11
+20000
+ 21
+0
+ 31
+0
+ 12
+18000
+ 22
+500
+ 32
+0
+ 13
+20000
+ 23
+500
+ 33
+0
+  0
+ENDSEC
+  0
+EOF

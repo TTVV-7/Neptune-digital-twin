@@ -184,6 +184,7 @@ async function placed() {
 test( 'cards: every new item is listed with its thumbnail and real size', async () => {
 
 	await library( true );
+	await page.evaluate( ids => ids.forEach( id => window.twin.sidebar.thumbnailOf( id ) ), Object.keys( SIZES ) );
 	await page.waitForFunction( ids => ids.every( id => document.querySelector( `#library .card[data-item="${ id }"] img` )?.src.startsWith( 'data:image/png' ) ), Object.keys( SIZES ) );
 	const cards = await page.evaluate( ids => ids.map( id => {
 

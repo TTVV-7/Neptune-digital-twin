@@ -42,6 +42,11 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 	const lockViews = new Map();
 	// entry -> () => void: shows its section headings as their rows say (sectionHeadings).
 	const sectionViews = new Map();
+	// entry -> { view, controller, options }: its drawing layer dropdown, while there are layers.
+	const layerViews = new Map();
+	// The drawing layers (layers.js): { options() -> { name: id ('' for none) }, assign( entries,
+	// id ) }, once the Show panel is there.
+	let drawingLayers = null;
 
 	function addEntry( entry ) {
 
@@ -54,6 +59,9 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		const lockController = folder.add( lockView, 'locked' ).name( `Locked (${ LOCK_KEY })` ).onChange( on => lockEntry( entry, on ) );
 		lockController.domElement.classList.add( 'lock-toggle' );
 		lockController.domElement.title = 'Locked, it can\'t be moved, turned, resized, changed or deleted by accident; untick to change it';
+		// Its drawing layer (layers.js), while the project has layers of its own.
+		const layerView = { layer: entry.layer ?? '' };
+		layerViews.set( entry, { view: layerView, controller: folder.add( layerView, 'layer', { 'no layer': '' } ).hide(), options: '' } );
 
 		const kind = getKind( entry.kind );
 		// Kinds (areas, pits, piles) are sized by their own params rather than scaled, and their
@@ -64,7 +72,27 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 			folder.add( state, 'east' ).step( 0.1 ).name( 'east (m)' ).onChange( apply ),
 			folder.add( state, 'north' ).step( 0.1 ).name( 'north (m)' ).onChange( apply ),
 		];
-		const up = folder.add( state, 'up' ).step( 0.05 ).name( 'up (m)' ).onChange( apply );
+		// A kind may show its height otherwise (kinds.js level: an underlay's as an EL with the datum
+		// set), through a view of it that converts each way.
+		const level = kind?.level;
+		const upView = level ? {
+			get up() {
+
+				return level.toShown( state.up );
+
+			},
+			set up( value ) {
+
+				state.up = level.fromShown( Number( value ) );
+
+			},
+		} : state;
+		const up = folder.add( upView, 'up' ).step( level?.step?.() ?? 0.05 ).name( level ? level.name() : 'up (m)' ).onChange( apply );
+		if ( level ) onDisplay( up, () => {
+
+			if ( up._name !== level.name() ) up.name( level.name() ).step( level.step?.() ?? 0.05 );
+
+		} );
 		position.push( up, folder.add( state, 'snap' ).name( 'snap to ground' ).onChange( v => {
 
 			up.enable( ! v );
@@ -156,6 +184,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 
 		folders.set( entry, folder );
 		lockViews.set( entry, { view: lockView, controller: lockController, keep: [ lockController, copy ] } );
+		showLayer( entry );
 		showLocked( entry );
 
 	}
@@ -377,6 +406,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 	} );
 	models.addEventListener( 'change', ( { entry } ) => refresh( entry ) );
 	models.addEventListener( 'lock', ( { entry } ) => showLocked( entry ) );
+	models.addEventListener( 'layer', ( { entry } ) => showLayer( entry ) );
 	models.addEventListener( 'remove', ( { entry } ) => {
 
 		folders.get( entry )?.destroy();
@@ -385,10 +415,36 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		readoutViews.delete( entry );
 		fieldViews.delete( entry );
 		lockViews.delete( entry );
+		layerViews.delete( entry );
 		sectionViews.delete( entry );
 		if ( folders.size === 0 ) empty.show();
 
 	} );
+
+	// An entry's layer dropdown as the layers are now: the project's layers to choose from (made
+	// again when they change), hidden while it has none.
+	function showLayer( entry ) {
+
+		const layer = layerViews.get( entry );
+		if ( ! layer ) return;
+		const options = drawingLayers?.options() ?? { 'no layer': '' };
+		const key = JSON.stringify( options );
+		const any = Object.keys( options ).length > 1;
+		if ( key !== layer.options ) {
+
+			layer.options = key;
+			layer.controller = layer.controller.options( options ).name( 'layer' );
+			layer.controller.onChange( id => drawingLayers?.assign( [ entry ], id || null ) );
+			layer.controller.domElement.title = 'The drawing layer it\'s on (the Show panel\'s Your layers): its colour, whether it\'s shown and whether it\'s locked';
+			showLocked( entry );
+
+		}
+
+		layer.view.layer = entry.layer && Object.values( options ).includes( entry.layer ) ? entry.layer : '';
+		layer.controller.updateDisplay();
+		layer.controller.show( any );
+
+	}
 
 	// Locked, every field and button of an entry's but Locked and Copy config is greyed out and can't
 	// be used (inert, which also keeps the keyboard out); unlocked, they work again. Inert rather than
@@ -521,6 +577,16 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 
 		}
 
+		// Their drawing layer, all at once (one step to undo), while the project has layers.
+		const options = drawingLayers?.options() ?? {};
+		if ( Object.keys( options ).length > 1 ) {
+
+			const layers = new Set( entries.map( e => e.layer ?? '' ) );
+			const view = { layer: layers.size === 1 ? [ ...layers ][ 0 ] : '' };
+			folder.add( view, 'layer', options ).name( 'layer' ).onChange( id => drawingLayers.assign( entries, id || null ) );
+
+		}
+
 		for ( const [ label, run ] of Object.entries( actions ) ) folder.add( { run }, 'run' ).name( label );
 		for ( const f of folders.values() ) f.close();
 		if ( open ) gui.show();
@@ -562,6 +628,19 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		set onChangeParams( fn ) {
 
 			changeParams = fn;
+
+		},
+		// The drawing layers to choose from and put things on (layers.js): { options(), assign(
+		// entries, id ) }; refreshLayers() after they change.
+		set drawingLayers( spec ) {
+
+			drawingLayers = spec;
+			for ( const entry of layerViews.keys() ) showLayer( entry );
+
+		},
+		refreshLayers() {
+
+			for ( const entry of layerViews.keys() ) showLayer( entry );
 
 		},
 		// How the Locked tick box locks or unlocks: ( entry, on ) (sidebar.js).

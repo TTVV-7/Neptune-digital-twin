@@ -259,7 +259,14 @@ test( 'listed by category with their size and a thumbnail', async () => {
 
 	const start = Date.now();
 	await library( true );
-	await page.waitForFunction( ids => ids.every( id => document.querySelector( `#library .card[data-item="${ id }"] img` )?.src.startsWith( 'data:image/png' ) ), IDS );
+	// Thumbnails draw as their cards come into view (then the rest when idle): look at each in turn.
+	for ( const id of IDS ) {
+
+		await page.locator( `#library .card[data-item="${ id }"]` ).scrollIntoViewIfNeeded();
+		await page.waitForFunction( id => document.querySelector( `#library .card[data-item="${ id }"] img` )?.src.startsWith( 'data:image/png' ), id );
+
+	}
+
 	console.log( `library opened with every thumbnail drawn in ${ Date.now() - start } ms` );
 	const listed = await page.evaluate( () => {
 

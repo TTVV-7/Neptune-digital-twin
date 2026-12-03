@@ -47,8 +47,8 @@ under *planning aid*.
      vertical, 0 (vertical) to 4. A 1 : 1 slope goes out 1 m for every 1 m down.
    - **bench height**, **bench width** (stepped sides): 0 for WorkSafeBC's figure (below); while
      it's 0 the label says what it works out to, e.g. *bench height (0 = 1.2 m)*.
-   - **support levels**, **levels**, **embedment** and the raker or tieback angles (walls): the
-     shoring's, see [shoring.md](shoring.md).
+   - **support levels**, **levels**, **no room for tiebacks**, **embedment** and the raker or
+     tieback angles (walls): the shoring's, see [shoring.md](shoring.md).
    - **groundwater (m down)**: 2 m to start with, Neptune being on the water.
    - **dig stage**: a slider through the order the pit is dug in (below), counted from 1, its label
      saying how many there are or that the pit shown is *finished*. Pits dug in one go (sloped,
@@ -89,7 +89,12 @@ keeps climbing (up to 3 m out) until it meets it.
   and OSHA allows none in type C: the checks say so.
 - **Shored**: the side is cut vertical and held by its wall or the trench system, drawn in the pit
   ([shoring.md](shoring.md)). Next to a slope or benches, the wall runs the whole length of its top
-  edge, standing in the slope's wing.
+  edge, standing in the slope's wing. Deeper than 4 m the walls are held at levels: suggested, struts
+  across a pit no more than 12 m wide between its walers, and **tiebacks** round a wider one with
+  nothing inside it, at levels the first within 2 m and the rest no more than 4.5 m apart (an
+  8.5 m pit: two rows, 2 and 5.25 m down). Sides with no room behind them for tiebacks (a
+  neighbour's basement, a street's services) can be listed: they strut across or take rakers. See
+  *Support levels* in [shoring.md](shoring.md).
 
 The corners work themselves out where two sides meet, and the volumes and the top of the cut
 follow. With the rectangle as the floor, changing how the sides are cut changes the top of the cut
@@ -201,9 +206,12 @@ Edges are saved only for a pit cut per side.
   down beside them. Their length is the long point's, along the wall's face, as a mitred waler is
   ordered.
 - **Bracing**, when the pit is over 4 m deep (or as chosen):
+  - **Suggested**, struts only across walls facing each other no more than 12 m apart (between their
+    walers); anything wider, and any shape with no such pair, is **tied back** on every wall, as a
+    rectangle is. The rest of this list is for struts or rakers asked for.
   - **A convex shape** (no inside corner): struts across between walls that face each other (within
     10°), overlap by 2 m or more and are under 20 m apart, square off one of them, with king posts
-    past 12 m; a pair whose struts would cross ones already placed is left out (a square's second
+    past 15 m; a pair whose struts would cross ones already placed is left out (a square's second
     pair, held by the corner braces). Corner braces across corners under 150°, in a pit at least
     6 m across. Rakers on the walls with nothing to strut against, kept clear of the corner braces
     and of the rakers off the wall beside them; where their kicker blocks meet across a small pit
@@ -212,9 +220,13 @@ Edges are saved only for a pit cut per side.
     checks), not rakers; when no wall has room, the whole pit is. Its walers and corner braces are
     still drawn. A wall with no wall opposite is held without rakers when both walls beside it are
     strutted and both its corners are braced, as a rectangle's end wall is. Tiebacks when chosen.
-  - **A shape with an inside corner**: nothing is drawn, and it's flagged: *walers, struts or
-    rakers for this shape need an engineer's bracing design*. Walers pushed round an inside corner
-    push the corner off the wall; that's a design, not a rule of thumb.
+  - **A shape with an inside corner**, tied back (suggested): each wall's tiebacks as a straight
+    wall's, less those that would come within 1.5 m of one off the other wall in the ground behind
+    the corner (on plan), and the corner noted: *Tiebacks from E3 and E4 would cross in the ground
+    behind the inside corner at point 4: 4 left out; stagger their levels or splay them (the
+    engineer's call)*. With struts or rakers asked for, nothing is drawn, and it's flagged: *walers,
+    struts or rakers for this shape need an engineer's bracing design*. Walers pushed round an
+    inside corner push the corner off the wall; that's a design, not a rule of thumb.
   - A cantilever (4 m deep or less, or *none*) is fine for any shape.
 - **Too sharp or too short.** A corner under 45° gets no corner piece (no corner pile or waler
   mitre is made that sharp), and an edge under two sheets (1.2 m) or a soldier pile bay (0.6 m) is
@@ -282,6 +294,9 @@ measured from the site point, as markups and Claude's `view_site` give them.
   tiebacks with their free and bond lengths and no-dig reach, and the groundwater. A slider moves
   the cut through the pit, and with **3D** ticked the scene is cut away too, so a deep pit's profile
   can be seen in place. See [excavation-section.md](excavation-section.md).
+- A section along any line across the site, through several pits, trenches, manholes and items at
+  once and at any angle, is a **Section** line (A-A): see "Sections anywhere" in
+  [build.md](build.md#sections-anywhere).
 - The section card has the full quantities: the design's volume from flat ground at the rim (*cut
   (bank)* is measured from the map's ground, so it differs on slopes), walls, sheets or piles,
   walers, struts, rakers, tiebacks.
@@ -312,9 +327,9 @@ measured from the site point, as markups and Claude's `view_site` give them.
 | Pervious wall | soldier piles or a contiguous wall below the groundwater | NAVFAC DM 7.02, FHWA GEC 4 |
 | Secant overlap | under 75 mm, or gone at the toe from drilling drift | Lindquist (DFI 2011) |
 | Cantilever | walls with no support levels: over 4 m (warn), over 5.5 m (stop: a practice limit, not WorkSafeBC's) | USACE EM 1110-2-2504, Caltrans |
-| Levels | typed levels: the first over 1.5 m down, gaps over 3 m, the last over 3 m above the floor; levels at or below the floor | CN shoring criteria 11-13 |
-| Struts | over 12 m long (king posts), over about 20 m (rakers or tiebacks); a wall with no wall opposite (rakers instead); walls too close for walers (the struts bear on their faces) | NAVFAC DM 7.02 Table 5; planning default |
-| Tiebacks | the top row's bond under 4.5 m of soil | FHWA GEC 4 5.3.7 |
+| Levels | typed levels: the first over 2 m down, gaps over 4.5 m, the last over 4.5 m above the floor (by a railway CN asks for 1.5 m and 3 m: the notes say so); levels at or below the floor | tool default; CN shoring criteria 11-13 by a railway |
+| Struts | over 15 m long (king posts), over about 20 m (rakers or tiebacks); a wall with no wall opposite (rakers instead); walls too close for walers (the struts bear on their faces) | NAVFAC DM 7.02 Table 5; planning default |
+| Tiebacks | the top row's bond under 4.5 m of soil; on every tied-back side, how far they reach behind the wall, and that under a neighbour's property, a street or utilities they need an encroachment agreement or easement and every utility located; a shaped pit's inside corner where tiebacks would cross (some left out) | FHWA GEC 4 5.3.7; common practice (anchor easements); WorkSafeBC 20.79 |
 | Rakers | rakers and kicker blocks over half the floor; the berm left for them steeper than the soil's slope | NAVFAC DM 7.02 Table 6 |
 | Hydraulic shores | in type C or wet ground, or below the water | NAXSA; OSHA App. D |
 | Access | a trench over 1.2 m deep: a ladder or ramp within 8 m of anyone in it | WorkSafeBC 20.87(2) |
