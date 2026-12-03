@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { EMBED, embedTakeoff, nextEmbedLabel, normaliseEmbed, rodSpots, saveEmbed } from '../src/embed-design.js';
 import { ADHESIVE_WASTE, adhesiveFor, epoxyDowels } from '../src/dowel-design.js';
 import { pourWorks } from '../src/pour-works.js';
-import { TRUCK_M3, linesOf, rowOut, takeoff, tabulate } from '../src/takeoff-design.js';
+import { TRUCK_M3, embedLine, linesOf, rowOut, takeoff, tabulate } from '../src/takeoff-design.js';
 
 const square = ( w, l = w ) => [ [ - w / 2, - l / 2 ], [ w / 2, - l / 2 ], [ w / 2, l / 2 ], [ - w / 2, l / 2 ] ];
 
@@ -47,6 +47,47 @@ test( 'embeds: rod list, hardware, grout under the plate and checks; drilled int
 	assert.ok( drilled.adhesive.cartridges >= 1 );
 	assert.match( drilled.flags.find( f => f.id === 'embed-existing' ).text, /GPR scan/ );
 	assert.match( drilled.flags.find( f => f.id === 'embed-design' ).source, /ACI 318-19 Chapter 17.*CSA A23\.3-19 Annex D/ );
+
+} );
+
+test( 'embeds: post-installed into new concrete (install), cast in only where it can be; saved only when set', () => {
+
+	// Old layouts: no install or adhesive saved, and none read back.
+	assert.deepEqual( saveEmbed( normaliseEmbed( { label: 'AR1' } ) ), { label: 'AR1' } );
+	assert.deepEqual( saveEmbed( normaliseEmbed( { install: 'post-installed', adhesive: 'HIT-RE500' } ) ), { install: 'post-installed', adhesive: 'HIT-RE500' } );
+	assert.equal( normaliseEmbed( { install: 'glued' } ).install, '' );
+	const pedestal = { label: 'P1', rings: [ square( 1.2 ) ], depth: 1.5, existing: false };
+	// HIT-RE500 V3, embedded 200, 4 × M20 into a new pedestal.
+	const p = normaliseEmbed( { label: 'AR1', size: 'M20', count: 4, diameter: 0.5, embed: 0.2, projection: 0.1, install: 'post-installed', adhesive: 'HIT-RE500' } );
+	const post = embedTakeoff( p, pedestal );
+	assert.equal( post.install, 'post-installed' );
+	assert.equal( post.template, 0 );
+	// No heavy hex nut on the embedded end: a nut and washer on top only.
+	assert.deepEqual( [ post.nuts, post.washers ], [ 4, 4 ] );
+	assert.deepEqual( [ post.hole.mm, post.hole.depth, post.hole.count ], [ 24, 0.2, 4 ] );
+	assert.equal( post.adhesive.key, 'HIT-RE500' );
+	assert.equal( post.adhesive.cartridge, 500 );
+	assert.equal( post.rods[ 0 ].length, 0.34 );
+	const ids = post.flags.map( f => f.id );
+	assert.ok( ! ids.includes( 'embed-existing' ), 'no GPR into new concrete' );
+	assert.ok( ! post.flags.some( f => /GPR/.test( f.text ) ) );
+	assert.match( post.flags.find( f => f.id === 'embed-post' ).text, /4 holes 24 mm across, 200 mm deep; about \d+ mL of adhesive a hole, \d+ mL in all: 1 × 500 mL cartridge of Hilti HIT-RE 500 V3 epoxy/ );
+	assert.match( post.flags.find( f => f.id === 'embed-cure' ).text, /about 7 h at 20 °C.*verify/ );
+	assert.match( post.flags.find( f => f.id === 'embed-age' ).text, /21 days/ );
+	assert.match( post.flags.find( f => f.id === 'embed-age' ).source, /ACI 318-19 17\.2\.2/ );
+	assert.match( post.flags.find( f => f.id === 'rods' ).text, /post-installed.*threaded full length/ );
+	// The takeoff: holes and cartridges.
+	const line = embedLine( post );
+	assert.equal( line.holes, 4 );
+	assert.ok( line.cartridges[ '500 mL HIT-RE500' ] > 0 );
+	// Default: cast into new (no holes), post-installed into existing (GPR, no age note).
+	assert.equal( embedLine( embedTakeoff( normaliseEmbed( {} ), pedestal ) ).holes, 0 );
+	const old = embedTakeoff( normaliseEmbed( { adhesive: 'HIT-HY200' } ), { ...pedestal, existing: true } );
+	assert.deepEqual( [ old.install, old.adhesive.cartridge ], [ 'post-installed', 330 ] );
+	assert.ok( old.flags.some( f => f.id === 'embed-existing' && /GPR/.test( f.text ) ) );
+	assert.ok( ! old.flags.some( f => f.id === 'embed-age' ) );
+	// Cast in, into existing work: can't be.
+	assert.ok( embedTakeoff( normaliseEmbed( { install: 'cast-in' } ), { ...pedestal, existing: true } ).flags.some( f => f.id === 'embed-cast-existing' && f.level === 'stop' ) );
 
 } );
 
