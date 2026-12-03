@@ -335,6 +335,27 @@ test( 'a stale version passes while every change since only appended: parallel a
 	for ( const item of items.slice( 2 ) ) assert.equal( item.into, ( Number( item.label.slice( 2 ) ) - 1 ) % 2, JSON.stringify( item ) );
 	// A batch on the old version too (appends).
 	ok( await tool( 'add_concrete_batch', { project_id: project, version, elements: [ { element: 'embed', into: 1, label: 'AR7' } ] } ) );
+	// Batches at once (each read and made again over the others' saves): an extrude set on E1 with
+	// its dowels into it, a block on that ("$0") and rods in it ("$1"); each lands whole, its "$n"
+	// its own, nothing doubled or carried over from a try that lost.
+	const square = ( e, n, w ) => [ { east: e - w / 2, north: n - w / 2 }, { east: e + w / 2, north: n - w / 2 }, { east: e + w / 2, north: n + w / 2 }, { east: e - w / 2, north: n + w / 2 } ];
+	const batches = await Promise.all( [ 0, 1, 2, 3 ].map( k => tool( 'add_concrete_batch', { project_id: project, version, elements: [
+		{ element: 'extrude', points: square( 9.5 + k * 0.3, 0, 0.25 ), on: 1, height: 0.5, label: `PX${ k }`, dowels: [ { into: 1, face: 'bottom', size: '15M', count: 1 } ] },
+		{ element: 'extrude', points: square( 9.5 + k * 0.3, 0, 0.2 ), on: '$0', height: 0.3, label: `PY${ k }` },
+		{ element: 'embed', into: '$1', size: 'M12', count: 1, embed: 0.1, label: `PR${ k }` },
+	] } ) ) );
+	for ( const b of batches ) ok( b );
+	const after = ( await listed() ).items;
+	assert.equal( after.length, 8 + 1 + 12 );
+	for ( let k = 0; k < 4; k ++ ) {
+
+		const [ x, y, r ] = [ `PX${ k }`, `PY${ k }`, `PR${ k }` ].map( label => after.findIndex( i => i.label === label ) );
+		assert.ok( x >= 0 && y === x + 1 && r === x + 2, `${ k }: ${ x } ${ y } ${ r }` );
+		assert.deepEqual( [ after[ x ].on, after[ y ].on, after[ r ].into ], [ 1, x, y ], JSON.stringify( after.slice( x, x + 3 ) ) );
+		assert.equal( after[ x ].dowels.length, 1 );
+
+	}
+
 	// A move is not an append: the old versions are refused, the newest passes.
 	( { version: now } = await listed() );
 	ok( await tool( 'move_item', { project_id: project, version: now, index: 1, east: 12 } ) );
