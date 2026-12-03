@@ -1,5 +1,7 @@
 import { Box3, DoubleSide, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Vector3 } from 'three';
 import { isTyping } from './walk.js';
+import './see-below.css';
+import { BUILD_APP } from './product.js';
 
 // See below ground: the ground made see-through, so what's under it shows (existing foundations,
 // grade beams, footings, dowels and anchor rods, trenches, manholes, what's in a pit). Google's map
@@ -10,17 +12,21 @@ import { isTyping } from './walk.js';
 // models whole) is outlined thinly over everything, its silhouette and sharp edges only, so it's
 // found through what's in front. Forms, stakes and bars aren't outlined: they'd make a buried
 // footing a solid mass of lines.
-// Flying, the camera goes through the ground (walking, it's still there to stand on), and a click
-// on the ground passes through it to what's under it.
+// Flying, the camera goes through the ground (walking, it's still there to stand on), the wheel
+// zooms through it to what's under the cursor (zoom.js), and a click on the ground passes through
+// it to what's under it.
 //
-// I, or the "Solid ground" row's eye in the Show panel (off is see below; listed while anything
-// placed reaches below the ground, or while it's on), switches it; it's
+// The Below ground button (bottom left, beside Plan O: a tap on a touch screen), I, or the "Solid
+// ground" row's eye in the Show panel (off is see below; always listed) switches it; it's
 // remembered with the panel's rows (layers.js's neptune-twin.layers). Plan view and print sheets
 // draw what's on the screen, so they show it too while it's on, and are as before while it's off.
 //
-// Nothing is done a frame: switching it changes the ground's materials once (and a tile's as it
-// loads), and the outlines are made again only after what's placed changes (at most every OUTLINE_WAIT
-// seconds), from each item's own meshes.
+// Every Google tile is seen through, loaded or cached: as it loads, as it's shown again (the view
+// swapping levels of detail), and those out of view when it's switched; off, every material it
+// changed is put back. While it's on the ground is looked over again twice a second for anything
+// new in it (the earthworks' chunks). The outlines are made again only after what's placed changes
+// (at most every OUTLINE_WAIT seconds), from each item's own meshes, and again while the ground
+// under an item isn't there to read yet (the map still loading).
 
 export const SEE_BELOW_LAYER = 'solid-ground';
 // How much of the ground is drawn while it's seen through.
@@ -34,6 +40,8 @@ const OUTLINE_OPACITY = 0.9;
 const EDGE_ANGLE = 30;
 const MOST_VERTICES = 60000;
 const OUTLINE_WAIT = 0.4;
+// While it's on, the ground is looked over again this often (s) for anything new in it.
+const AGAIN = 0.5;
 // Not outlined: the earthworks and areas (they are the ground), drawings and sections.
 const NOT_OUTLINED = new Set( [ 'excavation', 'stockpile', 'flatten', 'laydown', 'markup', 'section', 'row' ] );
 // An item's body, outlined, by the names its kind's meshes (or the groups they're in) go by: a pour's
@@ -72,7 +80,10 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 	// entry -> its outline (a Group of LineSegments), kept until it changes.
 	const made = new Map();
 
-	// The ground's materials, see-through or as they were (kept on the material to put back).
+	// The ground's materials, see-through or as they were (kept on the material to put back). Every
+	// material made see-through is kept here too, so all are put back when it's switched off, even a
+	// Google tile's that's out of the scene by then (cached, or swapped for a finer or coarser one).
+	const changed = new Set();
 	const seeThrough = ( material, through ) => {
 
 		if ( through && ! material.userData.seeBelow ) {
@@ -81,43 +92,61 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 			Object.assign( material, { transparent: true, opacity: Math.min( material.opacity, GROUND_OPACITY ), depthWrite: false } );
 			if ( material.isMeshStandardMaterial || material.isMeshBasicMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial ) material.side = DoubleSide;
 			material.needsUpdate = true;
+			changed.add( material );
 
 		} else if ( ! through && material.userData.seeBelow ) {
 
 			Object.assign( material, material.userData.seeBelow );
 			delete material.userData.seeBelow;
 			material.needsUpdate = true;
+			changed.delete( material );
 
 		}
 
 	};
-	const groundMaterials = ( root, through ) => root.traverse( object => {
+	const groundMaterials = ( root, through ) => root?.traverse( object => {
 
 		if ( object.isMesh || object.isLine ) for ( const material of [ object.material ].flat() ) if ( material ) seeThrough( material, through );
 
 	} );
+	// All of the ground: what's drawn now (getGround(): the map or a blank site's ground, the
+	// earthworks), and every Google tile loaded, shown or not (a tile out of view, or one a finer or
+	// coarser tile stands in for, comes back from the cache as it was left).
 	const applyGround = () => {
 
 		for ( const root of getGround() ) groundMaterials( root, on );
+		tiles?.forEachLoadedModel?.( scene => groundMaterials( scene, on ) );
+		if ( ! on ) for ( const material of [ ...changed ] ) seeThrough( material, false );
 
 	};
+	// A tile as it loads, and as it's shown again (its LOD swapped back in): as the rest are now.
 	tiles?.addEventListener( 'load-model', ( { scene: tile } ) => {
 
-		if ( on ) groundMaterials( tile, true );
+		groundMaterials( tile, on );
+		// There's ground where there wasn't: what's below it is looked for again.
+		dirty = true;
 
 	} );
+	tiles?.addEventListener( 'tile-visibility-change', ( { scene: tile, visible } ) => visible && groundMaterials( tile, on ) );
+	tiles?.addEventListener( 'dispose-model', ( { scene: tile } ) => tile?.traverse( object => {
 
-	// Whether an object is part of the ground.
+		for ( const material of [ object.material ].flat() ) if ( material ) changed.delete( material );
+
+	} ) );
+
+	// Whether an object is part of the ground (a Google tile too, even one that's out of the scene's
+	// group by now and kept only for its world matrix).
 	const isGround = object => {
 
 		const roots = getGround();
-		for ( let o = object; o; o = o.parent ) if ( roots.includes( o ) ) return true;
+		for ( let o = object; o; o = o.parent ) if ( roots.includes( o ) || o.userData.googleTile ) return true;
 		return false;
 
 	};
-	// Flying, the camera passes through the ground; walking, it stands on it as ever.
+	// Flying, the camera passes through the ground; walking, it stands on it as ever. Zooming (the
+	// wheel, zoom.js) heads for what's under the cursor through the ground, as flying would.
 	const previous = controls?.passThrough ?? null;
-	if ( controls ) controls.passThrough = hit => ( on && controls.mode === 'fly' && isGround( hit.object ) ) || !! previous?.( hit );
+	if ( controls ) controls.passThrough = ( hit, zooming = false ) => ( on && ( zooming || controls.mode !== 'walk' ) && isGround( hit.object ) ) || !! previous?.( hit );
 
 	// --- the outlines --------------------------------------------------------------------------------
 
@@ -129,6 +158,8 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 		return Number.isFinite( y ) ? y : null;
 
 	};
+	// Set when an item's ground wasn't there to read (Google's tiles not in yet): looked for again.
+	let groundMissing = false;
 	const candidates = () => models.entries.filter( entry => ! entry.placing && ! entry.hidden && entry.pivot.visible && ! models.isHidden?.( entry ) && ! NOT_OUTLINED.has( entry.kind ) );
 	// Below the ground: its box's bottom under the ground at its middle.
 	const below = entry => {
@@ -137,6 +168,7 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 		if ( _box.isEmpty() ) return false;
 		_box.getCenter( _centre );
 		const ground = groundAt( _centre.x, _centre.z );
+		if ( ground === null ) groundMissing = true;
 		return ground !== null && _box.min.y < ground - BELOW;
 
 	};
@@ -172,7 +204,10 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 	const remake = () => {
 
 		dirty = false;
+		groundMissing = false;
 		const keep = new Set( candidates().filter( below ) );
+		// Ground not read yet under some (the map still loading): again in a moment.
+		if ( groundMissing ) dirty = true;
 		anyBelow = keep.size > 0;
 		for ( const entry of [ ...made.keys() ] ) if ( ! keep.has( entry ) ) drop( entry );
 		for ( const entry of keep ) {
@@ -192,15 +227,28 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 		dirty = true;
 
 	} );
+	let again = 0;
 	onUpdate?.( dt => {
 
 		wait -= dt ?? 0;
+		again -= dt ?? 0;
+		// While it's on, ground made since (the earthworks' new chunks, a stand-in rebuilt, a tile
+		// whose events were missed) made see-through too, a couple of times a second.
+		if ( on && again <= 0 ) {
+
+			again = AGAIN;
+			for ( const root of getGround() ) groundMaterials( root, true );
+
+		}
+
 		if ( ! dirty || wait > 0 ) return;
 		wait = OUTLINE_WAIT;
 		if ( on ) return remake();
 		// Off, only whether there's anything below (no outlines made).
 		dirty = false;
-		anyBelow = candidates().some( below );
+		groundMissing = false;
+		anyBelow = candidates().filter( below ).length > 0;
+		if ( groundMissing ) dirty = true;
 
 	} );
 
@@ -218,16 +266,49 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 		wait = 0;
 		if ( on ) remake();
 		document.body.classList.toggle( 'see-below', on );
+		button.setAttribute( 'aria-pressed', String( on ) );
 		if ( say ) toast( on
-			? `See below ground: the ground is see-through, and what's below it outlined${ api.outlined ? ` (${ api.outlined })` : '' }. Flying goes through it. I puts it back`
+			? `Below ground: the ground is see-through, and what's below it outlined${ api.outlined ? ` (${ api.outlined })` : '' }. Zoom or fly down through it. I (or Below ground) puts it back`
 			: 'The ground is solid again' );
 
 	};
 
+	// The button beside Plan O (bottom left), for a mouse or a finger: no key needed.
+	const button = document.createElement( 'button' );
+	button.type = 'button';
+	button.id = 'below-toggle';
+	button.setAttribute( 'aria-pressed', 'false' );
+	button.title = 'Below ground: the ground see-through, and what\'s under it (footings, existing foundations, grade beams, pipes) outlined (I)';
+	button.innerHTML = 'Below ground <kbd>I</kbd>';
+	button.addEventListener( 'click', () => {
+
+		api.toggle();
+		button.blur();
+
+	} );
+	const plan = document.getElementById( 'plan-toggle' );
+	if ( plan ) plan.after( button );
+	else document.body.append( button );
+	// Just right of Plan O, wherever that is (beside the library, or above it on a phone).
+	const besidePlan = () => {
+
+		const r = ( plan ?? document.getElementById( 'library-toggle' ) )?.getBoundingClientRect();
+		if ( ! r || ! r.width ) return;
+		button.style.left = `${ Math.round( r.right + 8 ) }px`;
+		button.style.bottom = `${ Math.round( window.innerHeight - r.bottom ) }px`;
+
+	};
+	besidePlan();
+	requestAnimationFrame( besidePlan );
+	window.addEventListener( 'resize', besidePlan );
+	new MutationObserver( () => requestAnimationFrame( besidePlan ) ).observe( document.body, { attributes: true, attributeFilter: [ 'class' ] } );
+
 	let starting = true;
 	if ( layers ) layers.addLayer( SEE_BELOW_LAYER, {
 		name: 'Solid ground',
-		count: () => anyBelow || on ? true : 0,
+		// Always listed in Build, the way to see below the ground whatever is or isn't there yet;
+		// elsewhere (the twin) while anything placed reaches below it, or while it's on.
+		count: () => BUILD_APP || anyBelow || on ? true : 0,
 		setShown: () => set( ! layers.isLayerShown( SEE_BELOW_LAYER ), ! starting ),
 	} );
 	starting = false;
@@ -261,6 +342,7 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 			api.set( ! on );
 
 		},
+		button,
 		// For tests: the outlines made now, whatever the wait.
 		refresh() {
 
@@ -272,7 +354,6 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 	window.addEventListener( 'keydown', e => {
 
 		if ( e.code !== 'KeyI' || e.repeat || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey ) return;
-		if ( controls?.plan ) return;
 		api.toggle();
 
 	} );

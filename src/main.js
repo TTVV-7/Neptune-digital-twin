@@ -10,6 +10,7 @@ import { setUpPrintView } from './print-view.js';
 import { useSavedPlacements } from './placements.js';
 import { setUpUnderground } from './underground.js';
 import { setUpSeeBelow } from './see-below.js';
+import { setUpVerifyTags } from './verify-tags.js';
 import { loadSharedItems } from './shared-items.js';
 import { setUpViews } from './views.js';
 import { setUpBuildStages } from './build-stages.js';
@@ -360,6 +361,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		underground = setUpUnderground( features );
 		// See below ground (I): the ground see-through, what's under it outlined (map or blank site).
 		seeBelow = setUpSeeBelow( features );
+		// VERIFY ON SITE tags kept small and apart.
+		const verifyTags = setUpVerifyTags( features );
+		if ( window.twin ) window.twin.verifyTags = verifyTags;
 		// Preset views of models that carry them (the B2D2 model's Overview, C31, C32, Pit, Ground).
 		views = setUpViews( { models, controls, onUpdate: features.onUpdate, getUnderground: () => underground, toast } );
 		// How C32's take-up is built, stage by stage (a picker in the views bar).
