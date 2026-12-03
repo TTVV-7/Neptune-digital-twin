@@ -4,8 +4,12 @@ import { isTyping } from './walk.js';
 // See below ground: the ground made see-through, so what's under it shows (existing foundations,
 // grade beams, footings, dowels and anchor rods, trenches, manholes, what's in a pit). Google's map
 // (its tiles), a blank site's ground or the stand-in, and the earthworks (dug and piled ground, a
-// pit's sides) are drawn faint and behind what's placed, and each item reaching below the ground
-// under it is outlined over everything, so it's seen through the ground and through what's in front.
+// pit's sides) are drawn faint and behind what's placed, so what's under them is seen as itself
+// (bars, dowels, rods and forms too); and the body of each item reaching below the ground under it
+// (a pour's concrete, an existing structure, an extruded pour, a manhole, a trench's pipe; your own
+// models whole) is outlined thinly over everything, its silhouette and sharp edges only, so it's
+// found through what's in front. Forms, stakes and bars aren't outlined: they'd make a buried
+// footing a solid mass of lines.
 // Flying, the camera goes through the ground (walking, it's still there to stand on), and a click
 // on the ground passes through it to what's under it.
 //
@@ -20,7 +24,7 @@ import { isTyping } from './walk.js';
 
 export const SEE_BELOW_LAYER = 'solid-ground';
 // How much of the ground is drawn while it's seen through.
-export const GROUND_OPACITY = 0.28;
+export const GROUND_OPACITY = 0.22;
 // An item counts as below ground where its bottom is this far (m) under the ground at its middle.
 const BELOW = 0.1;
 // The outlines: their colour, how see-through, the least angle (degrees) between faces that makes an
@@ -32,6 +36,21 @@ const MOST_VERTICES = 60000;
 const OUTLINE_WAIT = 0.4;
 // Not outlined: the earthworks and areas (they are the ground), drawings and sections.
 const NOT_OUTLINED = new Set( [ 'excavation', 'stockpile', 'flatten', 'laydown', 'markup', 'section', 'row' ] );
+// An item's body, outlined, by the names its kind's meshes (or the groups they're in) go by: a pour's
+// concrete (concrete.js: outlined even while it's only formed, where it's going), an existing
+// structure's and an extruded pour's body, a manhole's structure.
+const BODIES = new Set( [ 'concrete', 'existing', 'extrude', 'structure' ] );
+// A trench's pipe, duct bank or library model in it (trenches.js names them), not its bedding or boxes.
+const TRENCH_BODY = /^(pipe:|duct bank|model:)/;
+// What of an item is outlined: your own models and library items whole; of a kind, its body alone.
+export function isBody( entry, object ) {
+
+	if ( ! entry.kind ) return true;
+	if ( entry.kind === 'trench' ) return TRENCH_BODY.test( object.name );
+	for ( let o = object; o && o !== entry.pivot; o = o.parent ) if ( BODIES.has( o.name ) ) return true;
+	return false;
+
+}
 
 const outlineMaterial = new LineBasicMaterial( { color: OUTLINE_COLOUR, transparent: true, opacity: OUTLINE_OPACITY, depthTest: false, depthWrite: false } );
 
@@ -129,7 +148,7 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 		entry.pivot.traverse( object => {
 
 			if ( ! object.isMesh || object.isInstancedMesh || ! object.visible || ! object.geometry?.attributes?.position ) return;
-			if ( object.geometry.attributes.position.count > MOST_VERTICES ) return;
+			if ( object.geometry.attributes.position.count > MOST_VERTICES || ! isBody( entry, object ) ) return;
 			const lines = new LineSegments( new EdgesGeometry( object.geometry, EDGE_ANGLE ), outlineMaterial );
 			lines.matrixAutoUpdate = false;
 			lines.matrix.copy( object.matrixWorld );
@@ -200,7 +219,7 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 		if ( on ) remake();
 		document.body.classList.toggle( 'see-below', on );
 		if ( say ) toast( on
-			? `See below ground: the ground is see-through, and what's below it outlined${ made.size ? ` (${ made.size })` : '' }. Flying goes through it. I puts it back`
+			? `See below ground: the ground is see-through, and what's below it outlined${ api.outlined ? ` (${ api.outlined })` : '' }. Flying goes through it. I puts it back`
 			: 'The ground is solid again' );
 
 	};
@@ -208,7 +227,7 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 	let starting = true;
 	if ( layers ) layers.addLayer( SEE_BELOW_LAYER, {
 		name: 'Solid ground',
-		count: () => anyBelow ? true : 0,
+		count: () => anyBelow || on ? true : 0,
 		setShown: () => set( ! layers.isLayerShown( SEE_BELOW_LAYER ), ! starting ),
 	} );
 	starting = false;
@@ -228,7 +247,7 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 		// How many items are outlined below the ground now.
 		get outlined() {
 
-			return made.size;
+			return [ ...made.values() ].filter( group => group.children.length ).length;
 
 		},
 		set( value ) {

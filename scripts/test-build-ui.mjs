@@ -795,6 +795,28 @@ test( 'see below ground (I): a footing below grade on a blank site, hidden by th
 	assert.ok( on.opacity < 0.5, `the ground see-through (${ on.opacity })` );
 	assert.ok( on.outlined >= 1 );
 	assert.equal( on.body, true );
+	// Its concrete outlined alone (a few lines: its silhouette and corners), not its forms, stakes or
+	// bars, which are seen through the ground as themselves.
+	const lines = await page.evaluate( () => {
+
+		const { scene, models } = window.twin;
+		const outlines = scene.getObjectByName( 'below-ground outlines' );
+		let segments = 0, pieces = 0;
+		outlines.traverse( o => {
+
+			if ( ! o.isLineSegments ) return;
+			pieces ++;
+			segments += o.geometry.attributes.position.count / 2;
+
+		} );
+		const entry = models.entries.find( e => ( e.params ?? e.state?.params )?.label === 'F-BELOW' );
+		let concrete = 0;
+		entry.pivot.traverse( o => o.isMesh && o.name === 'concrete' && concrete ++ );
+		return { segments, pieces, concrete };
+
+	} );
+	assert.equal( lines.pieces, lines.concrete, JSON.stringify( lines ) );
+	assert.ok( lines.segments > 0 && lines.segments <= 40, `${ lines.segments } outline segments` );
 	const after = await page.screenshot( { clip } );
 	await shot( 'below-ground-on' );
 	assert.notDeepEqual( before, after, 'the footing shows where the ground was' );
@@ -810,7 +832,7 @@ test( 'see below ground (I): a footing below grade on a blank site, hidden by th
 	assert.equal( back.on, false );
 	assert.equal( back.opacity, 1 );
 	assert.equal( back.body, false );
-	await page.evaluate( () => window.twin.models.entries.filter( e => e.state?.params?.label === 'F-BELOW' ).forEach( e => window.twin.models.remove( e ) ) );
+	await page.evaluate( () => window.twin.models.entries.filter( e => ( e.params ?? e.state?.params )?.label === 'F-BELOW' ).forEach( e => window.twin.models.remove( e ) ) );
 
 } );
 
