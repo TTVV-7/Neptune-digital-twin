@@ -1,0 +1,114 @@
+// What a section (site-section.js) draws of a pour's dowels and of anchor rods, as plain data: the
+// dowels from a pour's design (pour-works.js, or the editor's concrete.js designOf: its bars, the
+// dowels dowel-design.js added among them, and its levels), the rods, plate and grout from anchor
+// rods' params (embed-design.js) and the level of the concrete's top they stand out of. The editor
+// (section-lines.js) and the MCP server's view_section (worker/drive/mcp-shapes.js) both use it.
+//
+// No scene, no DOM and no three.js.
+
+import { isPourItem, levelsOf, pourWorks, toSite } from './pour-works.js';
+import { EMBED, normaliseEmbed, nutAllowance, plateOf, rodDiameter, rodSpots } from './embed-design.js';
+import { embedConcrete } from './takeoff-design.js';
+import { barOf } from './rebar-sizes.js';
+
+// A pour's dowels on the site: [ { name, size, db, at, embed, projection, epoxied, into, bars } ]
+// (site-section.js's dowels). item: as saved or the editor's config ({ east, north, heading }); name:
+// its label; design: { levels: { bottom }, rebar } (its bars, with rebar.dowels the groups).
+export function dowelSources( item, name, design ) {
+
+	const groups = design?.rebar?.dowels ?? [];
+	if ( ! groups.length ) return [];
+	const site = toSite( item );
+	const bottom = design.levels?.bottom ?? 0;
+	// A bar's run in the pour's frame ([ x = u, y up from its bottom, z = - v ]) on the site.
+	const onSite = ( [ x, y, z ] ) => [ ...site( [ x, - z ] ), bottom + y ];
+	const out = [];
+	const used = new Set();
+	for ( const g of groups ) {
+
+		// Its bars: the dowel marks of its size and length (withDowels groups them so).
+		const bars = design.rebar.bars.filter( b => b.epoxied && b.size === g.size && Math.abs( b.length - g.length ) < 0.003 && ! used.has( b ) );
+		if ( ! bars.length ) continue;
+		bars.forEach( b => used.add( b ) );
+		const at = Number.isFinite( g.spacing ) && g.spacing > 0 && g.spacing < 20 ? Math.round( g.spacing / 0.005 ) * 0.005 : 0;
+		out.push( {
+			name,
+			size: g.size,
+			db: barOf( g.size )?.db ?? 0.016,
+			at,
+			embed: g.embed,
+			projection: g.projection,
+			epoxied: ! g.cast,
+			into: g.into,
+			bars: bars.flatMap( b => b.runs.map( run => [ onSite( run[ 0 ] ), onSite( run[ run.length - 1 ] ) ] ) ),
+		} );
+
+	}
+
+	return out;
+
+}
+
+// Anchor rods on the site (site-section.js's embeds). item: as saved or the editor's config ({ east,
+// north, heading, params }); top: the level of the concrete's top they stand out of; existing: set
+// in existing work (drilled and epoxied).
+export function embedSource( item, top, existing = false ) {
+
+	const p = normaliseEmbed( item.params );
+	const site = toSite( item );
+	const spots = rodSpots( p );
+	const d = rodDiameter( p );
+	const plate = plateOf( p );
+	const [ w, l ] = plate ? [ plate.width / 2, plate.length / 2 ] : [ 0, 0 ];
+	return {
+		name: p.label || item.name || 'AR',
+		size: p.size,
+		d,
+		centre: site( [ 0, 0 ] ),
+		radius: Math.max( 0, ...spots.map( ( [ u, v ] ) => Math.hypot( u, v ) ) ),
+		rods: spots.map( site ),
+		top,
+		embed: p.embed,
+		projection: p.projection,
+		nut: nutAllowance( d ),
+		plate: plate ? { corners: [ [ - w, - l ], [ w, - l ], [ w, l ], [ - w, l ] ].map( site ), thickness: plate.thickness } : null,
+		grout: plate ? p.grout : 0,
+		existing,
+	};
+
+}
+
+// From a saved layout's items (the server's, with the ground at the site point): every pour's dowels
+// and every set of anchor rods, { dowels, embeds }.
+export function savedSectionSources( items ) {
+
+	const dowels = [];
+	const embeds = [];
+	for ( const item of items ) {
+
+		if ( isPourItem( item ) && Number.isFinite( item.east ) && Number.isFinite( item.north ) ) {
+
+			try {
+
+				dowels.push( ...dowelSources( item, item.params?.label || item.name || 'it', pourWorks( item, items ) ) );
+
+			} catch {
+
+				// A pour that can't be worked out draws no dowels.
+
+			}
+
+		} else if ( item.kind === EMBED && item.params ) {
+
+			const concrete = embedConcrete( item, items );
+			const p = normaliseEmbed( item.params );
+			const top = concrete ? levelsOf( concrete.item, items ).top : p.top ?? ( Number( item.up ) || 0 );
+			embeds.push( embedSource( item, top, concrete?.existing === true ) );
+
+		}
+
+	}
+
+	return { dowels, embeds };
+
+}

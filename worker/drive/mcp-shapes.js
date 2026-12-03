@@ -21,6 +21,7 @@ import { DxfError, parseDxf } from '../../src/dxf.js';
 import { KIND as UNDERLAY, UNITS, decodeLayer, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, simplifyLine, underlayRoom } from '../../src/cad-underlay-design.js';
 import { base64 } from './site-view.js';
 import { sectionView } from './section-view.js';
+import { savedSectionSources } from '../../src/section-sources.js';
 
 const round = v => Math.round( v * 100 ) / 100;
 const round3 = v => Math.round( v * 1000 ) / 1000;
@@ -738,7 +739,7 @@ export function concreteSources( kit, items ) {
 			const rings = extrudeRings( item );
 			const levels = extrudeLevels( p, 0 );
 			const tiers = sectionTiers( solidShape( p ), levels.bottom ).map( ( t, k ) => ( { rings: [ rings[ k ] ], bottom: t.bottom, top: t.top, chamfer: t.chamfer } ) );
-			return [ { name: p.label || item.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut, verify: p.verify, condition: p.condition, adjacent: p.adjacent.map( nameOf ).filter( Boolean ) } ];
+			return [ { name: p.label || item.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut, verify: p.verify, condition: p.condition, adjacent: p.adjacent.map( nameOf ).filter( Boolean ), ...p.status === 'new' && p.grout > 0 ? { grout: p.grout } : {} } ];
 
 		}
 
@@ -757,7 +758,10 @@ export function concreteSources( kit, items ) {
 
 			const rings = ringsOnSite( item );
 			const levels = levelsOf( item, items );
-			return [ { name: item.params?.label || item.name, rings, bottom: levels.bottom, top: levels.top, status: kit.pourOf( item ).status } ];
+			const p = kit.pourOf( item );
+			// Grout on its top (not a slab's: pour-works.js groutOf).
+			const grout = p.status !== 'existing' && p.status !== 'demo' && p.grout > 0 && item.kind !== 'slab' ? { grout: p.grout } : {};
+			return [ { name: item.params?.label || item.name, rings, bottom: levels.bottom, top: levels.top, status: p.status, ...grout } ];
 
 		}
 
@@ -786,7 +790,8 @@ async function viewSection( kit, context, args ) {
 	const fall = blank ? Math.tan( Math.atan( blank.slope / 100 ) ) : 0;
 	const toward = blank ? blank.toward * DEG : 0;
 	const groundAt = ( e, n ) => blank ? - fall * ( e * Math.sin( toward ) + n * Math.cos( toward ) ) : 0;
-	const sources = { groundBefore: groundAt, concrete: concreteSources( kit, layout.items ), datum: el };
+	// Dowels (drilled and epoxied, or cast in) and anchor rods with their plates and grout too.
+	const sources = { groundBefore: groundAt, concrete: concreteSources( kit, layout.items ), ...savedSectionSources( layout.items ), datum: el };
 	const drawing = siteSection( sectionLine( line.a, line.b, line.looks ), sources, { below: params.below, levelStep: 0.5 } );
 	const name = sectionName( params );
 	const view = await sectionView( drawing, { scale, vertical, title: `${ name } (looking ${ looksText( line ) })` } );

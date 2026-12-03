@@ -172,6 +172,20 @@
 .site-section-svg .xs-label.xs-anchor,
 .site-section-svg .xs-label.xs-water { font-size: 2.2px; }
 .site-section-svg .xs-label.xs-pipe { fill: #9fe3b4; font-weight: 600; }
+.site-section-svg .xs-label.xs-rebar { fill: #ffc98a; font-weight: 600; }
+/* Dowels and anchor rods: bars as lines (the part drilled and epoxied into existing work dashed), nuts
+   as ticks, the plate dark on its grout (a fine cross-hatch); leaders from stacked labels. */
+.site-section-svg .xs-dowel,
+.site-section-svg .xs-rod { stroke: #ff9f43; stroke-width: 1.6; fill: none; }
+.site-section-svg .xs-dowel.xs-embedded { stroke: #ffb36b; }
+.site-section-svg .xs-dowel.xs-epoxied { stroke: #ff6b5a; stroke-dasharray: 4 2; }
+.site-section-svg .xs-rod { stroke: #c9ced3; }
+.site-section-svg .xs-nut { stroke: #eef2f5; stroke-width: 2.6; fill: none; }
+.site-section-svg path.xs-bar { fill: #ff9f43; stroke: none; }
+.site-section-svg path.xs-plate { fill: #52687c; stroke: #eef2f5; stroke-width: 1; }
+.site-section-svg .ss-grout-ground { fill: #d8d2c4; }
+.site-section-svg .ss-grout-hatch { stroke: #6b6458; stroke-width: 0.1; }
+.site-section-svg .xs-leader { fill: none; stroke: #c9d1d8; stroke-width: 0.8; vector-effect: non-scaling-stroke; }
 .site-section-svg .xs-label.xs-item { fill: #bcd6f5; }
 .site-section-svg .ss-level,
 .site-section-svg .ss-chainage,

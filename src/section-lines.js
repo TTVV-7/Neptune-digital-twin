@@ -14,6 +14,8 @@ import { EXTRUDE, extrudeLevels } from './extrude-design.js';
 import { sectionTiers, solidShape } from './extrude-shape.js';
 import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSection, sectionName } from './site-section.js';
 import { setUpSiteSectionCard } from './site-section-card.js';
+import { dowelSources, embedSource } from './section-sources.js';
+import { EMBED } from './embed-design.js';
 
 // Section lines anywhere on the site, as a drawing's A-A: the Section tool (with the markup tools)
 // is two clicks, A and B, both snapping as a markup's points do (snap-view.js), then a click on the
@@ -222,7 +224,7 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 
 	// --- what a section cuts, as site-section.js takes it --------------------------------------------
 
-	const { terrain, designs, concrete, existing, datum } = earthworks ?? {};
+	const { terrain, designs, concrete, existing, embeds, datum } = earthworks ?? {};
 	// A pour's or existing structure's outline rings on the site.
 	const ringsOnSite = ( entry, rings ) => {
 
@@ -250,7 +252,7 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 			return Number.isFinite( y ) ? y : before( e, n );
 
 		};
-		const out = { groundBefore: before, groundAfter: after, pits: [], trenches: [], manholes: [], items: [], piles: [], concrete: [], datum: datum?.el ?? null };
+		const out = { groundBefore: before, groundAfter: after, pits: [], trenches: [], manholes: [], items: [], piles: [], concrete: [], dowels: [], embeds: [], datum: datum?.el ?? null };
 		for ( const entry of models.entries ) {
 
 			if ( ! shown( entry ) ) continue;
@@ -265,8 +267,12 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 
 			} else if ( concrete?.isPour( entry ) ) {
 
-				const { shape, levels } = concrete.designOf( entry );
-				out.concrete.push( { name: entry.params.label || state.name, rings: ringsOnSite( entry, shape.outline ), bottom: levels.bottom, top: levels.top, status: entry.params.status } );
+				const design = concrete.designOf( entry );
+				const { shape, levels } = design;
+				const name = entry.params.label || state.name;
+				out.concrete.push( { name, rings: ringsOnSite( entry, shape.outline ), bottom: levels.bottom, top: levels.top, status: entry.params.status, ...design.grout ? { grout: design.grout.thickness } : {} } );
+				// Its dowels, drilled and epoxied or cast in.
+				out.dowels.push( ...dowelSources( state, name, design ) );
 
 			} else if ( ( entry.kind === EXISTING && existing ) || entry.kind === EXTRUDE ) {
 
@@ -276,7 +282,14 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 				const p = entry.params;
 				const tiers = sectionTiers( solidShape( p ), levels.bottom ).map( t => ( { rings: ringsOnSite( entry, [ t.points ] ), bottom: t.bottom, top: t.top, chamfer: t.chamfer } ) );
 				const adjacent = ( p.adjacent ?? [] ).map( id => models.entries.find( other => other.id === id ) ).filter( Boolean ).map( other => other.params?.label || other.state.name );
-				out.concrete.push( { name: p.label || state.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut ?? null, verify: p.verify === true, condition: p.condition || '', adjacent } );
+				out.concrete.push( { name: p.label || state.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut ?? null, verify: p.verify === true, condition: p.condition || '', adjacent, ...entry.kind === EXTRUDE && p.status === 'new' && p.grout > 0 ? { grout: p.grout } : {} } );
+
+			} else if ( entry.kind === EMBED && embeds ) {
+
+				// Anchor rods, their plate and grout, out of the top of what they're set in.
+				const into = entry.params.on ? models.entries.find( other => other.id === entry.params.on ) : null;
+				const work = into && ( into.kind === EXISTING || into.params?.status === 'existing' );
+				out.embeds.push( embedSource( { ...state, params: entry.params }, embeds.topOf( entry ), !! work ) );
 
 			} else if ( entry.kind === 'stockpile' ) out.piles.push( { name: state.name, heightAt: ( e, n ) => terrain?.pileAt( - e, n ) === entry ? ( after( e, n ) ?? 0 ) - ( before( e, n ) ?? 0 ) : 0 } );
 			else if ( ! entry.kind && entry.footprint && ! entry.footprint.isEmpty() ) out.items.push( itemOf( entry ) );
