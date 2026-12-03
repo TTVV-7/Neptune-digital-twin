@@ -153,6 +153,23 @@ test( 'takeoff: an extrude cast against existing work loses that face\'s forms o
 
 } );
 
+test( 'takeoff: an extrude\'s bars as drawn by size, and its dowels (holes, adhesive) set on existing work', () => {
+
+	const rect = ( e0, n0, e1, n1 ) => [ [ e0, n0 ], [ e1, n0 ], [ e1, n1 ], [ e0, n1 ] ];
+	const fdn = { id: 'fdn', kind: 'existing-structure', east: 0, north: 0, heading: 0, params: { label: 'EX-FDN', points: rect( - 1, - 2, 7, 2 ), levelBy: 'level', bottom: - 2, height: 1 } };
+	const blk = { id: 'blk', kind: 'extrude', east: 0, north: 0, heading: 0, params: { label: 'ANCHOR-BLK', points: rect( 0, - 1.5, 6, 1.5 ), height: 2, levelBy: 'footing', on: 'fdn', pour: 'Pour A',
+		bars: { cage: { size: '25M', spacing: 0.25, faceSize: '20M', faceSpacing: 0.3 } }, dowels: [ { into: 'fdn', face: 'bottom', size: '25M', spacing: 0.35 } ] } };
+	const [ line ] = linesOf( [ fdn, blk ] ).map( l => l.line );
+	assert.deepEqual( Object.keys( line.rebar ).sort(), [ '20M', '25M' ] );
+	assert.ok( Math.abs( line.rebarKg - line.rebar[ '20M' ] - line.rebar[ '25M' ] ) < 1e-6 );
+	assert.ok( line.dowels > 40 && line.holes === line.dowels, `${ line.dowels } dowels` );
+	assert.ok( Object.values( line.cartridges ).every( mL => mL > 0 ) );
+	const row = rowOut( takeoff( [ fdn, blk ], { groupBy: 'pour' } ).rows.find( r => r.group === 'Pour A' ) );
+	assert.deepEqual( Object.keys( row.rebar_by_size_kg ).sort(), [ '20M', '25M' ] );
+	assert.equal( row.holes, line.holes );
+
+} );
+
 test( 'takeoff: lines of some items worked out among all of them (context)', () => {
 
 	const items = layout();
