@@ -2,6 +2,7 @@ import './cad-underlays.css';
 import { BufferAttribute, BufferGeometry, CanvasTexture, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Ray, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
 import { registerKind } from './kinds.js';
 import { DxfError, parseDxf } from './dxf.js';
+import { POINT_MM, PdfError, parsePdf, pdfInMillimetres, pdfScale } from './pdf.js';
 import { KIND, MAX_BYTES, UNITS, underlayRoom, decodeLayer, drawingOf, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, siteOf, underlayExtentsOnSite, withLayerIds } from './cad-underlay-design.js';
 import { addGroupLayers, groupLayers, layerById, removeGroup } from './cad-layers.js';
 import { localToEnu } from './geo.js';
@@ -20,6 +21,8 @@ import { setFromView, worldPerPixel } from './view-ray.js';
 // Show panel, to switch off, lock or recolour. Object snaps (snap-view.js) find its lines' ends,
 // middles and crossings, its circles' centres and the nearest point on any line, so pits, trenches
 // and pours can be traced over it and dimensioned. Print sheets draw it as lines (print-view.js).
+// A vector PDF plotted from CAD (pdf.js reads its first page's linework) comes in the same way, its
+// card asking its scale (1:100 to start) in place of units: it's kept in millimetres on the site.
 //
 // It's drawn over the map and under what's placed, as an underlay is in AutoCAD: its lines in their
 // layers' colours, one pixel wide at any zoom, and its text flat on the ground at its true height
@@ -1034,7 +1037,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 	// --- importing ------------------------------------------------------------------------------------
 
-	const fileInput = Object.assign( document.createElement( 'input' ), { type: 'file', accept: '.dxf,.dwg', hidden: true } );
+	const fileInput = Object.assign( document.createElement( 'input' ), { type: 'file', accept: '.dxf,.dwg,.pdf', hidden: true } );
 	document.body.append( fileInput );
 	let replacing = null;
 	fileInput.addEventListener( 'change', () => {
@@ -1069,25 +1072,33 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 			if ( /\.dwg$/i.test( file.name ) ) throw new DxfError( `${ file.name } is a DWG, AutoCAD's own format, which can't be read here. In AutoCAD use Save As and pick a DXF type (AutoCAD 2018 DXF is fine), or convert it with a free DWG to DXF converter (ODA File Converter), then import the .dxf.` );
 			const bytes = new Uint8Array( await file.arrayBuffer() );
-			openDrawing( parseDxf( bytes ), file.name, { replace } );
+			if ( /\.pdf$/i.test( file.name ) || /^%PDF-/.test( String.fromCharCode( ...bytes.subarray( 0, 5 ) ) ) ) openPdf( await parsePdf( bytes ), file.name, { replace } );
+			else openDrawing( parseDxf( bytes ), file.name, { replace } );
 
 		} catch ( err ) {
 
-			showBanner( err instanceof DxfError ? err.message : `Could not read ${ file.name }: ${ err.message }`, 12000 );
+			showBanner( err instanceof DxfError ? err.message : err instanceof PdfError ? `${ file.name }: ${ err.message }` : `Could not read ${ file.name }: ${ err.message }`, 12000 );
 
 		}
 
 	}
 
-	// A drawing read (dxf.js) into the card.
-	function openDrawing( drawing, name, { replace = null } = {} ) {
+	// A PDF's page read (pdf.js, in points) into the card at 1:ratio, in millimetres on the site.
+	function openPdf( raw, name, { replace = null, ratio = 100 } = {} ) {
+
+		openDrawing( pdfInMillimetres( raw, POINT_MM * ratio ), name, { replace, pdf: { raw, ratio } } );
+
+	}
+
+	// A drawing read (dxf.js, or pdf.js scaled) into the card.
+	function openDrawing( drawing, name, { replace = null, pdf = null } = {} ) {
 
 		if ( ! drawing.lines.length && ! drawing.texts.length && ! drawing.points.length ) throw new DxfError( `${ name } has nothing in it that can be drawn (lines, arcs, polylines, text...). Is everything in it 3D solids, or in paper space? Explode or flatten it in AutoCAD, or export the model space, and import that.` );
 		const replaceEntry = replace ? history.resolve( replace ) : null;
 		const included = new Set( drawing.layers.map( l => l.name ) );
 		const room = roomFor( replaceEntry );
-		const first = makeUnderlay( drawing, { name, units: replaceEntry?.params.units ?? null, maxBytes: room } );
-		pending = { name, drawing, report: first.report, params: first.params, units: first.params.units, included, replace: replaceEntry, room };
+		const first = makeUnderlay( drawing, { name, units: pdf ? 'mm' : replaceEntry?.params.units ?? null, maxBytes: room } );
+		pending = { name, drawing, report: first.report, params: first.params, units: first.params.units, included, replace: replaceEntry, room, pdf };
 		renderCard();
 		card.hidden = false;
 
@@ -1130,10 +1141,10 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		const replacing = !! p.replace;
 		card.innerHTML = `
 			<header><span class="title">${ replacing ? 'Replace drawing' : 'Import CAD drawing' }</span><button type="button" class="close" title="Cancel" aria-label="Cancel">×</button></header>
-			<p class="file"><b>${ html( p.name ) }</b> · ${ p.drawing.version ? `DXF ${ html( versionName( p.drawing.version ) )}` : 'DXF' } · ${ fmt( w ) } × ${ fmt( h ) } drawing units</p>
+			<p class="file"><b>${ html( p.name ) }</b> · ${ p.pdf ? `PDF ${ html( p.drawing.version ?? '' ) } · page 1 of ${ p.pdf.raw.page.count } · ${ fmt( p.pdf.raw.page.width * POINT_MM ) } × ${ fmt( p.pdf.raw.page.height * POINT_MM ) } mm sheet` : `${ p.drawing.version ? `DXF ${ html( versionName( p.drawing.version ) )}` : 'DXF' } · ${ fmt( w ) } × ${ fmt( h ) } drawing units` }</p>
 			<canvas class="preview" width="${ PREVIEW[ 0 ] * 2 }" height="${ PREVIEW[ 1 ] * 2 }" aria-label="Preview of the drawing"></canvas>
 			<div class="grid">
-				<label>Drawing units <select class="units">${ Object.entries( UNITS ).map( ( [ key, u ] ) => `<option value="${ key }" ${ key === p.units ? 'selected' : '' }>${ u.name }</option>` ).join( '' ) }</select></label>
+				${ p.pdf ? `<label>Scale <input class="pdf-scale" type="text" value="1:${ round( p.pdf.ratio, 3 ) }" title="1:50, or 1/4&quot; = 1'-0&quot;"></label>` : `<label>Drawing units <select class="units">${ Object.entries( UNITS ).map( ( [ key, u ] ) => `<option value="${ key }" ${ key === p.units ? 'selected' : '' }>${ u.name }</option>` ).join( '' ) }</select></label>` }
 				<span class="hint units-hint">${ unitsHint() }</span>
 			</div>
 			${ replacing ? '<p class="hint">The new drawing goes where this one is: the same base point, turn, scale and level. Layers with the same names keep their colour, and whether they\'re shown or locked.</p>' : `
@@ -1153,10 +1164,27 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		card.querySelector( '.close' ).addEventListener( 'click', closeCard );
 		card.querySelector( '.cancel' ).addEventListener( 'click', closeCard );
 		card.querySelector( '.go' ).addEventListener( 'click', () => finish() );
-		card.querySelector( '.units' ).addEventListener( 'change', e => {
+		card.querySelector( '.units' )?.addEventListener( 'change', e => {
 
 			p.units = e.target.value;
 			card.querySelector( '.units-hint' ).innerHTML = unitsHint();
+
+		} );
+		// A PDF's scale: its drawing made again at it (and the point fields with its middle).
+		card.querySelector( '.pdf-scale' )?.addEventListener( 'change', e => {
+
+			const ratio = pdfScale( e.target.value.trim() );
+			e.target.classList.toggle( 'invalid', ratio === null );
+			if ( ratio === null ) return;
+			p.pdf.ratio = ratio;
+			p.drawing = pdfInMillimetres( p.pdf.raw, POINT_MM * ratio );
+			( { report: p.report, params: p.params } = makeUnderlay( p.drawing, { name: p.name, units: 'mm', maxBytes: p.room } ) );
+			const e2 = p.drawing.extents;
+			const [ px, py ] = [ card.querySelector( '.px' ), card.querySelector( '.py' ) ];
+			if ( px && py ) [ px.value, py.value ] = [ round( ( e2.min[ 0 ] + e2.max[ 0 ] ) / 2, 3 ), round( ( e2.min[ 1 ] + e2.max[ 1 ] ) / 2, 3 ) ];
+			card.querySelector( '.units-hint' ).innerHTML = unitsHint();
+			refreshSize();
+			drawPreview();
 
 		} );
 		card.querySelector( '.lies' )?.addEventListener( 'change', e => {
@@ -1202,6 +1230,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		const p = pending;
 		const { min, max } = p.drawing.extents ?? { min: [ 0, 0 ], max: [ 0, 0 ] };
 		const k = UNITS[ p.units ].metres;
+		if ( p.pdf ) return `At 1:${ round( p.pdf.ratio, 3 ) } its linework is ${ fmt( ( max[ 0 ] - min[ 0 ] ) * k ) } × ${ fmt( ( max[ 1 ] - min[ 1 ] ) * k ) } m (1:50, or 1/4" = 1'-0")`;
 		const from = p.drawing.units ? `From the file: ${ p.drawing.units.name }` : p.report.guessedUnits === 'mm' ? 'Not in the file: it\'s big, so probably millimetres' : 'Not in the file: taken as metres';
 		return `${ html( from ) }. ${ fmt( ( max[ 0 ] - min[ 0 ] ) * k ) } × ${ fmt( ( max[ 1 ] - min[ 1 ] ) * k ) } m`;
 
@@ -1308,7 +1337,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		const placed = placeUnderlay( params, where, { centre, point: [ Number( read( '.px' ).value ), Number( read( '.py' ).value ) ] } );
 		// Typed as an EL with the datum set; kept above the site point.
 		const level = read( '.lies' ).value === 'level' ? fromElevation( Number( read( '.level' ).value ) || 0, datumEl() ) : null;
-		const name = p.name.replace( /\.dxf$/i, '' );
+		const name = p.name.replace( /\.(dxf|pdf)$/i, '' );
 		const config = { kind: KIND, name, east: placed.east, north: placed.north, up: level, heading: ( ( Number( read( '.turn' ).value ) || 0 ) % 360 + 360 ) % 360, scale: 1, params: placed.params };
 		closeCard();
 		try {
@@ -1406,8 +1435,8 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 	}
 
-	// The library's Import button takes .dxf (and says what to do with a .dwg).
-	sidebar.addImporter?.( file => /\.(dxf|dwg)$/i.test( file.name ), file => openFile( file ) );
+	// The library's Import button takes .dxf and .pdf (and says what to do with a .dwg).
+	sidebar.addImporter?.( file => /\.(dxf|dwg|pdf)$/i.test( file.name ), file => openFile( file ) );
 
 	const api = {
 		openFile,

@@ -613,8 +613,8 @@ function setUpDragAndDrop( models, getSidebar, getPlacement ) {
 		// Library items dragged from the sidebar are handled there.
 		if ( ! e.dataTransfer.types.includes( 'Files' ) ) return;
 		const files = [ ...e.dataTransfer.files ];
-		// A CAD drawing (.dxf, or a .dwg to be told to save as DXF): as the library's Import takes it.
-		const drawing = files.find( file => /\.(dxf|dwg)$/i.test( file.name ) );
+		// A CAD drawing (.dxf or a vector .pdf, or a .dwg to be told to save as DXF): as the library's Import takes it.
+		const drawing = files.find( file => /\.(dxf|dwg|pdf)$/i.test( file.name ) );
 		if ( drawing && getSidebar() ) {
 
 			getSidebar().importFile( drawing );
