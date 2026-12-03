@@ -145,8 +145,8 @@ export function createPremium( { library, sidebar, toast, showBanner, premium, u
 		opener = document.activeElement;
 		for ( const [ thumb, { id } ] of drawn ) {
 
-			const card = document.querySelector( `#library .card[data-item="${ id }"] img` );
-			if ( ! thumb.src && card?.src ) thumb.src = card.src;
+			const src = thumb.src ? null : sidebar.thumbnailOf?.( id ) ?? document.querySelector( `#library .card[data-item="${ id }"] img` )?.src;
+			if ( src ) thumb.src = src;
 
 		}
 
