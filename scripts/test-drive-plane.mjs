@@ -5,7 +5,9 @@
 // slope), with rays that find only that ground. Checks: the top speeds; the drop's falling speed
 // on the Earth spread out and diving and on the Moon, and the plane's speed shed after a bail-out;
 // the parachute's sink on the Earth, the Moon and Vesta, doubled spilling air, and opening earlier
-// over ground rising along the way it's going; the tricks' names and scores (a roll, a loop, an
+// over ground rising along the way it's going; boosting in the drop (the boost keys lighting the booster, the
+// parachute packed away while it fires, driving on to the booster's top speed, the gauge running
+// dry and the parachute opening again); the tricks' names and scores (a roll, a loop, an
 // outside loop, the caps, the repeats rule, the height rule) and a ↺ (TRICK) tap; the loop's hump
 // (gone again once it's level, never under the floor, an outside loop refused too low); the
 // leaderboard's TRICK pattern (worker/drive/scores.js) taking the plane's names; and the points
@@ -194,6 +196,83 @@ describe( 'the drop (bailing out)', () => {
 		run( r, 3 );
 		assert.ok( r.d.speed <= CAR_TOP / KMH + 1e-6, `${ r.d.speed } m/s` );
 		assert.equal( r.flashes.length, 0 );
+
+	} );
+
+} );
+
+// The booster on, with a full gauge, as World Drive's rides have it (the rig's Driver has none).
+function boosted( r ) {
+
+	Object.assign( r.d, { booster: true, gauge: 1, turbo: 1, firing: false, ranDry: false, fx: null, jolt() {} } );
+	return r;
+
+}
+
+// Under the parachute, open as the drop opens it, `seconds` after that.
+function underChute( r ) {
+
+	run( r, 600, { until: () => r.d.chute?.open } );
+	assert.ok( r.d.chute?.open, 'the parachute never opened' );
+	return r;
+
+}
+
+describe( 'boosting in the drop', () => {
+
+	test( 'the boost keys light the booster while it falls out of a plane', () => {
+
+		for ( const key of [ 'KeyB', 'ShiftLeft' ] ) {
+
+			const r = boosted( dropping( rig( { gravity: G.vesta, y: 2000 } ) ) );
+			r.d.press( key );
+			assert.equal( r.d.firing, true, key );
+			r.d.release( key );
+			assert.equal( r.d.firing, false, `${ key } let go` );
+
+		}
+
+	} );
+
+	test( 'on Vesta, boosting under the parachute packs it away and gets it down sooner', () => {
+
+		const slow = underChute( boosted( dropping( rig( { gravity: G.vesta, y: 2000 } ) ) ) );
+		const hanging = run( slow, 600, { until: () => ! slow.plane.on } );
+		const fast = underChute( boosted( dropping( rig( { gravity: G.vesta, y: 2000 } ) ) ) );
+		fast.d.press( 'KeyB' );
+		let reopened = false;
+		const down = run( fast, 600, { each: () => fast.d.firing && fast.d.chute?.open && ( reopened = true ), until: () => ! fast.plane.on } );
+		assert.ok( ! fast.plane.on, 'it never landed' );
+		assert.equal( reopened, false, 'the parachute stayed packed away while it boosted' );
+		assert.ok( down < hanging * 0.6, `${ down.toFixed( 1 ) } s boosting, ${ hanging.toFixed( 1 ) } s without` );
+
+	} );
+
+	test( 'boosting drives it on the way it faces, up to the booster\'s top speed and no faster', () => {
+
+		const r = boosted( dropping( rig( { gravity: G.vesta, y: 5000, speed: 0 } ) ) );
+		r.d.press( 'KeyB' );
+		let fastest = 0;
+		run( r, 2, { each: () => fastest = Math.max( fastest, r.d.speed ) } );
+		assert.ok( r.d.speed > 40 / KMH, `${ ( r.d.speed * KMH ).toFixed( 0 ) } km/h` );
+		assert.ok( fastest <= CAR_TOP * 2 / KMH + 1e-6, `${ ( fastest * KMH ).toFixed( 0 ) } km/h` );
+		assert.ok( r.d.north > 1, 'it went the way it faces (north)' );
+
+	} );
+
+	test( 'the gauge drains as it boosts; run dry, the booster goes out and the parachute opens again', () => {
+
+		const r = underChute( boosted( dropping( rig( { gravity: G.vesta, y: 20000 } ) ) ) );
+		// High enough that it's still falling when the gauge is empty.
+		r.d.y += 3000;
+		r.d.press( 'KeyB' );
+		run( r, 0.5 );
+		assert.ok( r.d.gauge < 1 && r.d.firing );
+		run( r, 600, { until: () => ! r.d.firing } );
+		assert.equal( r.d.gauge, 0 );
+		assert.equal( r.d.ranDry, true );
+		run( r, 600, { until: () => r.d.chute?.open || ! r.plane.on } );
+		assert.ok( r.plane.on && r.d.chute.open, 'the parachute opened again before the ground' );
 
 	} );
 
