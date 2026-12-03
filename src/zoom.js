@@ -41,7 +41,8 @@ export function setUpZoom( { canvas, camera, controls, driver, getColliders } ) 
 		else _ndc.set( ( x - rect.left ) / rect.width * 2 - 1, - ( y - rect.top ) / rect.height * 2 + 1 );
 		setFromView( raycaster, _ndc, camera );
 		raycaster.far = Infinity;
-		const hit = raycaster.intersectObjects( getColliders(), true ).find( h => blocks( h ) && isVisible( h.object ) );
+		// Seeing below ground (see-below.js), through the ground to what's under it.
+		const hit = raycaster.intersectObjects( getColliders(), true ).find( h => blocks( h ) && isVisible( h.object ) && ! controls.passThrough?.( h, true ) );
 		if ( hit ) return _point.copy( hit.point );
 		const distance = Math.max( SKY_NEAREST, Math.abs( camera.position.y ) * SKY_SCALE );
 		return _point.copy( raycaster.ray.origin ).addScaledVector( raycaster.ray.direction, distance );
