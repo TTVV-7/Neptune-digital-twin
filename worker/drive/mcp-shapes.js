@@ -61,8 +61,8 @@ export const SHAPE_TOOLS = [
 		annotations: { readOnlyHint: true }, run: viewSection,
 	},
 	{
-		name: 'import_underlay', title: 'Import a CAD underlay', description: 'A DXF drawing, or a page of a vector PDF plotted from CAD (a structural sheet), as an underlay to trace (the editor\'s CAD import): dxf (the file\'s text), pdf (the PDF, base64) or url (https, a .dxf or .pdf). A PDF takes page (1 on) and scale: \'1:50\', an imperial one (\'1/4" = 1\'-0"\'), or { ref: [ { page: [ x, y ], site: [ east, north ] }, a second one ] }: two points of the sheet (PDF points, 1/72 in, from its bottom left as shown) where they are on the site, which fix its scale, turn and place; its layers are its own (optional content) or else its colours; a scanned page is refused. A DXF\'s units: what a drawing unit is (the DXF\'s own, else guessed). placement: site (its coordinates are metres, in its units, east and north of the site point; a PDF\'s, its sheet\'s corner on the site point), centre (its middle on the site point), or { base: [ x, y ] in drawing units (a PDF\'s in points), at: [ east, north ] }; rotation (degrees clockwise); level (m above the site point, or level_el; omitted, draped on the ground). Kept within the project\'s room (hatch, then text left out, then lines simplified). Its layers then feed outline_from / path_from on add_concrete, add_existing and add_trench; list_layers lists them.',
-		inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, dxf: { type: 'string', description: 'the DXF file\'s text' }, pdf: { type: 'string', description: 'a vector PDF, base64' }, url: { type: 'string', description: 'https URL of a .dxf or .pdf' }, page: { type: 'integer', minimum: 1, default: 1, description: 'a PDF\'s page' }, scale: { description: 'a PDF\'s: \'1:50\', \'1/4" = 1\'-0"\', or { ref: [ { page: [ x, y ], site: [ east, north ] }, two ] }' }, name: { type: 'string', description: 'its file name (default from the URL, else drawing.dxf or drawing.pdf)' }, units: { type: 'string', enum: Object.keys( UNITS ) }, placement: { description: 'site, centre, or { base: [ x, y ], at: [ east, north ] }' }, rotation: { type: 'number', default: 0 }, level: { type: 'number' }, level_el: { type: 'number' } }, required: [ 'project_id' ] },
+		name: 'import_underlay', title: 'Import a CAD underlay', description: 'A DXF drawing, or a page of a vector PDF plotted from CAD (a structural sheet), as an underlay to trace (the editor\'s CAD import): dxf (the file\'s text), pdf (the PDF, base64) or url (https, a .dxf or .pdf). A PDF takes page (1 on) and scale: \'1:50\', an imperial one (\'1/4" = 1\'-0"\'), or { ref: [ { page: [ x, y ], site: [ east, north ] }, a second one ] }: two points of the sheet (PDF points, 1/72 in, from its bottom left as shown) where they are on the site, which fix its scale, turn and place; its layers are its own (optional content) or else its colours; a scanned page is refused. A DXF\'s units: what a drawing unit is (the DXF\'s own, else guessed). placement: site (its coordinates are metres, in its units, east and north of the site point; a PDF\'s, its sheet\'s corner on the site point), centre (its middle on the site point), or { base: [ x, y ] in drawing units (a PDF\'s in points), at: [ east, north ] }; rotation (degrees clockwise); level (m above the site point, or level_el; omitted, draped on the ground). Kept within the project\'s room (hatch, then text left out, then lines simplified; layers: [ names ] imports only those). Its layers then feed outline_from / path_from on add_concrete, add_existing and add_trench; list_layers lists them.',
+		inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, dxf: { type: 'string', description: 'the DXF file\'s text' }, pdf: { type: 'string', description: 'a vector PDF, base64' }, url: { type: 'string', description: 'https URL of a .dxf or .pdf' }, page: { type: 'integer', minimum: 1, default: 1, description: 'a PDF\'s page' }, scale: { description: 'a PDF\'s: \'1:50\', \'1/4" = 1\'-0"\', or { ref: [ { page: [ x, y ], site: [ east, north ] }, two ] }' }, name: { type: 'string', description: 'its file name (default from the URL, else drawing.dxf or drawing.pdf)' }, units: { type: 'string', enum: Object.keys( UNITS ) }, layers: { type: 'array', items: { type: 'string' }, description: 'only these of its layers (all by default): for a drawing too big for the project' }, placement: { description: 'site, centre, or { base: [ x, y ], at: [ east, north ] }' }, rotation: { type: 'number', default: 0 }, level: { type: 'number' }, level_el: { type: 'number' } }, required: [ 'project_id' ] },
 		run: importUnderlay,
 	},
 	{
@@ -882,13 +882,27 @@ async function importUnderlay( kit, context, args ) {
 
 	}
 
+	if ( given( args.layers ) ) {
+
+		const used = new Set( [ ...drawing.lines, ...drawing.texts ].map( item => item.layer ) );
+		const allLayers = drawing.layers.map( l => l.name ).filter( n => used.has( n ) );
+
+		// Only these layers (as the editor's card unticks the rest).
+		const keep = new Set( Array.isArray( args.layers ) ? args.layers.map( String ) : [] );
+		const unknown = [ ...keep ].filter( n => ! drawing.layers.some( l => l.name === n ) );
+		if ( ! keep.size || unknown.length ) throw new kit.ToolError( `layers: ${ unknown.length ? `no layer ${ unknown.join( ', ' ) } in ${ name }; ` : '' }some of its layers by name: ${ allLayers.join( ', ' ) }` );
+		const on = item => keep.has( item.layer );
+		drawing = { ...drawing, lines: drawing.lines.filter( on ), circles: ( drawing.circles ?? [] ).filter( on ), texts: drawing.texts.filter( on ), points: drawing.points.filter( on ) };
+
+	}
+
 	if ( ! drawing.lines.length && ! drawing.texts.length && ! drawing.points.length && ! drawing.circles?.length ) throw new kit.ToolError( `${ name } has nothing in it that can be drawn (lines, arcs, polylines, text): explode or flatten it, or export the model space` );
 	const rotation = pdf?.ref ? Math.round( pdf.ref.heading * 100 ) / 100 : ( ( kit.number( args.rotation, 'rotation (degrees)', { min: - 3600, max: 3600, fallback: 0 } ) % 360 ) + 360 ) % 360;
 	return await kit.change( context, args.project_id, layout => {
 
 		const room = underlayRoom( JSON.stringify( layout ).length );
 		const { params, report } = makeUnderlay( drawing, { name, units: args.units ?? null, maxBytes: room } );
-		if ( ! report.fits ) throw new kit.ToolError( `${ name }: ${ report.warnings.find( w => /^Too big/.test( w ) ) ?? 'too big for the project' }` );
+		if ( ! report.fits ) throw new kit.ToolError( `${ name }: ${ report.warnings.find( w => /^Too big/.test( w ) ) ?? 'too big for the project' }. Here, give layers: [ names ] to import only those you need (its layers: ${ report.layers.map( l => `${ l.name } ${ l.lines + l.hatch } lines` ).join( ', ' ) })` );
 		let placed;
 		const placement = pdf?.ref ? { base: pdf.ref.base, at: pdf.ref.at } : args.placement ?? 'centre';
 		// A PDF's base is in points on the sheet; its drawing is in millimetres on the site.

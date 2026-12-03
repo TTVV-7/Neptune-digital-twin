@@ -340,6 +340,12 @@ test( 'import_underlay from a vector PDF: at a scale or by two points, its layer
 	assert.ok( Math.abs( turned.extents.east[ 0 ] - Math.min( ...east ) ) < 0.02 && Math.abs( turned.extents.east[ 1 ] - Math.max( ...east ) ) < 0.02, JSON.stringify( turned.extents ) );
 	assert.ok( Math.abs( turned.extents.north[ 0 ] - Math.min( ...north ) ) < 0.02 && Math.abs( turned.extents.north[ 1 ] - Math.max( ...north ) ) < 0.02, JSON.stringify( turned.extents ) );
 
+	// Only the layers asked for (as the editor's card unticks the rest).
+	const some = await tool( 'import_underlay', { project_id: project, pdf, name: 'cols.pdf', scale: '1:100', layers: [ 'S-COLS' ], placement: 'site' } );
+	assert.equal( some.error, false, some.text );
+	assert.match( some.text, /1 layers: S-COLS \(2 lines\)/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf, scale: '1:100', layers: [ 'NOPE' ] } ) ).text, /layers: no layer NOPE in drawing\.pdf; .*S-COLS/ );
+
 	// Refused: no scale, a scan, a page it hasn't, units, both a dxf and a pdf, not base64.
 	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf } ) ).text, /scale: '1:50'/ );
 	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf: Buffer.from( rasterPdf() ).toString( 'base64' ), scale: '1:50' } ) ).text, /no vector linework.*scanned.*export it from CAD as DXF or vector PDF/ );

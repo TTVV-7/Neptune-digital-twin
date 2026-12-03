@@ -211,7 +211,8 @@ two points on the sheet (PDF points, 1/72 in, from its bottom left corner as sho
 the site, which fix its scale, turn and place (so no `placement` or `rotation` with it). With a ratio,
 `placement` is as a DXF's (`site`: the sheet's corner on the site point; `base` in points). `units`
 is refused for a PDF. Its layers then work with `list_layers`, `outline_from` and `path_from` as a
-DXF's do.
+DXF's do. `layers: [ names ]` (a DXF's or a PDF's) imports only those, as unticking them in the card
+does: a dense sheet too big for the project says its layers and their line counts.
 
 Claude also sees what was imported in the editor: `get_project` lists it (item `cad-underlay`) with `underlay`: its file, units, base point
 (the drawing's x, y and where it is, east and north), rotation, whether it's on the ground or flat at
