@@ -41,7 +41,7 @@ const OUTLINED = new Set( [ 'concrete', 'existing', 'demo', 'item', 'void', 'pip
 const LABEL_INK = { level: [ 40, 40, 40 ], side: INK, item: [ 30, 60, 140 ], pipe: [ 30, 60, 140 ], note: [ 120, 60, 0 ], rebar: [ 150, 70, 0 ] };
 // Dowels and anchor rods (site-section.js): px wide and their colour; the part of a dowel drilled and
 // epoxied into existing work dashed red.
-const BARS = { dowel: { width: 2, colour: [ 190, 90, 20 ] }, rod: { width: 2, colour: [ 60, 60, 60 ] }, nut: { width: 3, colour: INK }, epoxied: { width: 2, colour: [ 200, 40, 30 ] } };
+const BARS = { dowel: { width: 3, colour: [ 190, 90, 20 ] }, rod: { width: 2.5, colour: [ 60, 60, 60 ] }, nut: { width: 3, colour: INK }, epoxied: { width: 3, colour: [ 200, 40, 30 ] } };
 // The lowest a label over its item may sit (px from the top: under the title), and the gap between
 // stacked ones.
 const LABEL_TOP = 22;
@@ -91,7 +91,7 @@ export async function sectionView( drawing, { scale = null, vertical = 1, title 
 
 			const rows = rowsOf( l );
 			const [ sx, sy ] = toPixelAt( [ l.at?.[ 0 ] ?? l.s, l.value ] );
-			return { x: sx, y: sy, w: Math.max( ...rows.map( textWidth ) ) + 4, h: 13 * rows.length + 2, align: 'middle', of: l.of };
+			return { x: sx, y: sy, w: Math.max( ...rows.map( textWidth ) ) + 4, h: 13 * rows.length + 2, align: 'middle', of: l.kind === 'rebar' ? undefined : l.of };
 
 		} );
 		const obstacles = drawing.fills.filter( f => f.of && OUTLINED.has( f.kind ) ).map( f => {

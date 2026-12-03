@@ -104,7 +104,8 @@ export function sectionSvg( drawing, { scale = 200, exaggeration = 1, label = 'A
 		const boxes = overs.map( l => {
 
 			const [ ax, ay ] = mapAt( l.at?.[ 0 ] ?? l.s, l.value );
-			return { x: ax, y: ay, w: String( l.text ).length * TEXT * CHAR_WIDTH, h: TEXT, align: l.align, of: l.of };
+			// Dowels' and rods' labels go clear of the pour they're in too.
+			return { x: ax, y: ay, w: String( l.text ).length * TEXT * CHAR_WIDTH, h: TEXT, align: l.align, of: l.kind === 'rebar' ? undefined : l.of };
 
 		} );
 		return staggerLabels( boxes, { obstacles: solidsOf( mapAt ), gap: LABEL_GAP, x0: MARGIN.left, x1: MARGIN.left + ( to - from ) * k } );

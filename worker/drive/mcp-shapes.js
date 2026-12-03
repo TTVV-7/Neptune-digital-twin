@@ -801,6 +801,19 @@ async function viewSection( kit, context, args ) {
 	const words = [
 		`${ name }, from (${ round( line.a[ 0 ] ) }, ${ round( line.a[ 1 ] ) }) to (${ round( line.b[ 0 ] ) }, ${ round( line.b[ 1 ] ) }), ${ round( line.length ) } m, looking ${ looksText( line ) }: drawn at 1:${ view.scale }${ view.refitted ? ` (refitted: the scale asked for made too big a picture)` : '' }${ vertical !== 1 ? `, its heights ${ vertical } times` : '' }, ${ view.width } × ${ view.height } px.`,
 		said.length ? `It cuts: ${ said.join( '; ' ) }.` : 'It cuts no concrete or existing structures.',
+		// The dowels and anchor rods it passes (within half their spacing, or the rods' pattern), and grout.
+		...[ [ 'Dowels', 'dowels' ], [ 'Anchor rods', 'embed' ] ].map( ( [ what, kind ] ) => {
+
+			const named = drawing.labels.filter( l => l.kind === 'rebar' && l.id.startsWith( kind === 'embed' ? 'embed-' : 'dowels-' ) ).map( l => kind === 'dowels' ? `${ l.of }: ${ l.text }` : l.text );
+			return named.length ? `${ what }: ${ [ ...new Set( named ) ].join( '; ' ) } (sizes in mm).` : '';
+
+		} ).filter( Boolean ),
+		...( () => {
+
+			const grout = drawing.labels.filter( l => l.id.startsWith( 'grout-' ) ).map( l => `${ l.of } ${ l.text } mm` );
+			return grout.length ? [ `Grout: ${ grout.join( '; ' ) }.` ] : [];
+
+		} )(),
 		`New concrete stippled, existing hatched grey, demo hatched red; levels ${ el === null ? 'm above the site point' : 'in EL' }. The ground is ${ blank ? 'the blank site\'s slope' : 'drawn level at the site point (the server doesn\'t know the terrain)' }; the editor's section card (its P panel's Open section) also cuts the terrain, pits, trenches and manholes.`,
 	].join( '\n' );
 	return { content: [ { type: 'text', text: words }, { type: 'image', data: base64( view.bytes ), mimeType: view.mimeType } ] };
