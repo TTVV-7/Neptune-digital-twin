@@ -18,6 +18,7 @@ import { CHAMFER_MOST, MOST_TIERS, insetHolds, sectionTiers, solidShape, tiersOf
 import { SECTION, lineOfSection, looksText, normalizeSection, sectionLine, sectionName, siteSection } from '../../src/site-section.js';
 import { blankOf } from '../../src/blank-site.js';
 import { DxfError, parseDxf } from '../../src/dxf.js';
+import { POINT_MM, PdfError, parsePdf, pdfInMillimetres, pdfReferences, pdfScale } from '../../src/pdf.js';
 import { KIND as UNDERLAY, UNITS, decodeLayer, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, simplifyLine, underlayRoom } from '../../src/cad-underlay-design.js';
 import { base64 } from './site-view.js';
 import { sectionView } from './section-view.js';
@@ -36,7 +37,7 @@ const JOIN = 0.005;
 // --- the tools' schemas and runs -------------------------------------------------------------------
 
 const siteXY = { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } }, required: [ 'east', 'north' ] };
-const fromLayer = what => ( { type: 'object', properties: { layer: { type: 'string', description: 'an underlay layer\'s name (list_layers)' }, near: { description: '[ east, north ] (or { east, north }): the one nearest this point' }, underlay: { type: 'number', description: 'get_project index of the underlay, if more than one has that layer' } }, required: [ 'layer', 'near' ], description: `${ what }, taken off an imported DXF's layer (import_underlay) instead of points` } );
+const fromLayer = what => ( { type: 'object', properties: { layer: { type: 'string', description: 'an underlay layer\'s name (list_layers)' }, near: { description: '[ east, north ] (or { east, north }): the one nearest this point' }, underlay: { type: 'number', description: 'get_project index of the underlay, if more than one has that layer' } }, required: [ 'layer', 'near' ], description: `${ what }, taken off an imported DXF's or PDF's layer (import_underlay) instead of points` } );
 const outlineFrom = fromLayer( 'the closed polyline (or loop of lines) on the layer nearest near, as its outline' );
 const pathFrom = fromLayer( 'the polyline on the layer nearest near, as its path' );
 const chamferSchema = { type: 'object', properties: { top: { type: 'number', minimum: 0, maximum: CHAMFER_MOST }, bottom: { type: 'number', minimum: 0, maximum: CHAMFER_MOST }, vertical: { type: 'number', minimum: 0, maximum: CHAMFER_MOST } }, description: '45° chamfers, m: top (its top edges), bottom (its bottom edges), vertical (its convex corners)' };
@@ -60,8 +61,8 @@ export const SHAPE_TOOLS = [
 		annotations: { readOnlyHint: true }, run: viewSection,
 	},
 	{
-		name: 'import_underlay', title: 'Import a CAD underlay', description: 'A DXF drawing as an underlay (the editor\'s CAD import): dxf (the file\'s text) or url (https, a .dxf). units: what a drawing unit is (the DXF\'s own, else guessed). placement: site (its coordinates are metres, in its units, east and north of the site point), centre (its middle on the site point), or { base: [ x, y ] in drawing units, at: [ east, north ] }; rotation (degrees clockwise); level (m above the site point, or level_el; omitted, draped on the ground). Kept within the project\'s room (hatch, then text left out, then lines simplified). Its layers then feed outline_from / path_from on add_concrete, add_existing and add_trench; list_layers lists them.',
-		inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, dxf: { type: 'string', description: 'the DXF file\'s text' }, url: { type: 'string', description: 'https URL of a .dxf' }, name: { type: 'string', description: 'its file name (default from the URL, else drawing.dxf)' }, units: { type: 'string', enum: Object.keys( UNITS ) }, placement: { description: 'site, centre, or { base: [ x, y ], at: [ east, north ] }' }, rotation: { type: 'number', default: 0 }, level: { type: 'number' }, level_el: { type: 'number' } }, required: [ 'project_id' ] },
+		name: 'import_underlay', title: 'Import a CAD underlay', description: 'A DXF drawing, or a page of a vector PDF plotted from CAD (a structural sheet), as an underlay to trace (the editor\'s CAD import): dxf (the file\'s text), pdf (the PDF, base64) or url (https, a .dxf or .pdf). A PDF takes page (1 on) and scale: \'1:50\', an imperial one (\'1/4" = 1\'-0"\'), or { ref: [ { page: [ x, y ], site: [ east, north ] }, a second one ] }: two points of the sheet (PDF points, 1/72 in, from its bottom left as shown) where they are on the site, which fix its scale, turn and place; its layers are its own (optional content) or else its colours; a scanned page is refused. A DXF\'s units: what a drawing unit is (the DXF\'s own, else guessed). placement: site (its coordinates are metres, in its units, east and north of the site point; a PDF\'s, its sheet\'s corner on the site point), centre (its middle on the site point), or { base: [ x, y ] in drawing units (a PDF\'s in points), at: [ east, north ] }; rotation (degrees clockwise); level (m above the site point, or level_el; omitted, draped on the ground). Kept within the project\'s room (hatch, then text left out, then lines simplified). Its layers then feed outline_from / path_from on add_concrete, add_existing and add_trench; list_layers lists them.',
+		inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, dxf: { type: 'string', description: 'the DXF file\'s text' }, pdf: { type: 'string', description: 'a vector PDF, base64' }, url: { type: 'string', description: 'https URL of a .dxf or .pdf' }, page: { type: 'integer', minimum: 1, default: 1, description: 'a PDF\'s page' }, scale: { description: 'a PDF\'s: \'1:50\', \'1/4" = 1\'-0"\', or { ref: [ { page: [ x, y ], site: [ east, north ] }, two ] }' }, name: { type: 'string', description: 'its file name (default from the URL, else drawing.dxf or drawing.pdf)' }, units: { type: 'string', enum: Object.keys( UNITS ) }, placement: { description: 'site, centre, or { base: [ x, y ], at: [ east, north ] }' }, rotation: { type: 'number', default: 0 }, level: { type: 'number' }, level_el: { type: 'number' } }, required: [ 'project_id' ] },
 		run: importUnderlay,
 	},
 	{
@@ -807,9 +808,25 @@ async function viewSection( kit, context, args ) {
 // import_underlay.
 async function importUnderlay( kit, context, args ) {
 
-	if ( given( args.dxf ) === given( args.url ) ) throw new kit.ToolError( 'dxf (the file\'s text) or url (https, a .dxf), one of them' );
+	if ( [ args.dxf, args.pdf, args.url ].filter( given ).length !== 1 ) throw new kit.ToolError( 'dxf (the file\'s text), pdf (a PDF, base64) or url (https, a .dxf or .pdf), one of them' );
 	let source = args.dxf;
 	let name = given( args.name ) ? String( args.name ).trim().slice( 0, 100 ) : null;
+	if ( given( args.pdf ) ) {
+
+		const text = String( args.pdf ).replace( /^data:[^,]*,/, '' ).replace( /\s+/g, '' );
+		if ( text.length > Math.ceil( DXF_BYTES / 3 ) * 4 ) throw new kit.ToolError( `pdf: more than ${ DXF_BYTES / 1e6 | 0 } MB` );
+		try {
+
+			source = Uint8Array.from( atob( text ), c => c.charCodeAt( 0 ) );
+
+		} catch {
+
+			throw new kit.ToolError( 'pdf: the PDF\'s bytes as base64' );
+
+		}
+
+	}
+
 	if ( given( args.url ) ) {
 
 		let url;
@@ -819,7 +836,7 @@ async function importUnderlay( kit, context, args ) {
 
 		} catch {
 
-			throw new kit.ToolError( 'url: an https URL of a .dxf' );
+			throw new kit.ToolError( 'url: an https URL of a .dxf or .pdf' );
 
 		}
 
@@ -831,7 +848,7 @@ async function importUnderlay( kit, context, args ) {
 
 			try {
 
-				name = decodeURIComponent( url.pathname.split( '/' ).pop() || 'drawing.dxf' );
+				name = decodeURIComponent( url.pathname.split( '/' ).pop() ) || null;
 
 			} catch {
 
@@ -844,48 +861,90 @@ async function importUnderlay( kit, context, args ) {
 	}
 
 	if ( typeof source === 'string' && source.length > DXF_BYTES ) throw new kit.ToolError( `dxf: more than ${ DXF_BYTES / 1e6 | 0 } MB` );
-	name ??= 'drawing.dxf';
+	const isPdf = source instanceof Uint8Array && /%PDF-/.test( String.fromCharCode( ...source.subarray( 0, 1024 ) ) );
+	if ( given( args.pdf ) && ! isPdf ) throw new kit.ToolError( `${ name ?? 'pdf' }: it isn't a PDF` );
+	name ??= isPdf ? 'drawing.pdf' : 'drawing.dxf';
 	if ( given( args.units ) && ! UNITS[ args.units ] ) throw new kit.ToolError( `units: ${ Object.keys( UNITS ).join( ', ' ) }` );
-	let drawing;
-	try {
+	let drawing, pdf = null;
+	if ( isPdf ) ( { drawing, pdf } = await pdfDrawing( kit, source, name, args ) );
+	else {
 
-		drawing = parseDxf( source );
+		try {
 
-	} catch ( err ) {
+			drawing = parseDxf( source );
 
-		if ( err instanceof DxfError ) throw new kit.ToolError( `${ name }: ${ err.message }` );
-		throw new kit.ToolError( `${ name } couldn't be read as a DXF` );
+		} catch ( err ) {
+
+			if ( err instanceof DxfError ) throw new kit.ToolError( `${ name }: ${ err.message }` );
+			throw new kit.ToolError( `${ name } couldn't be read as a DXF` );
+
+		}
 
 	}
 
 	if ( ! drawing.lines.length && ! drawing.texts.length && ! drawing.points.length && ! drawing.circles?.length ) throw new kit.ToolError( `${ name } has nothing in it that can be drawn (lines, arcs, polylines, text): explode or flatten it, or export the model space` );
-	const rotation = ( ( kit.number( args.rotation, 'rotation (degrees)', { min: - 3600, max: 3600, fallback: 0 } ) % 360 ) + 360 ) % 360;
+	const rotation = pdf?.ref ? Math.round( pdf.ref.heading * 100 ) / 100 : ( ( kit.number( args.rotation, 'rotation (degrees)', { min: - 3600, max: 3600, fallback: 0 } ) % 360 ) + 360 ) % 360;
 	return await kit.change( context, args.project_id, layout => {
 
 		const room = underlayRoom( JSON.stringify( layout ).length );
 		const { params, report } = makeUnderlay( drawing, { name, units: args.units ?? null, maxBytes: room } );
 		if ( ! report.fits ) throw new kit.ToolError( `${ name }: ${ report.warnings.find( w => /^Too big/.test( w ) ) ?? 'too big for the project' }` );
 		let placed;
-		const placement = args.placement ?? 'centre';
+		const placement = pdf?.ref ? { base: pdf.ref.base, at: pdf.ref.at } : args.placement ?? 'centre';
+		// A PDF's base is in points on the sheet; its drawing is in millimetres on the site.
+		const k0 = pdf ? pdf.mm : 1;
 		if ( placement === 'site' ) placed = placeUnderlay( params, 'origin' );
 		else if ( placement === 'centre' ) placed = placeUnderlay( params, 'centre', { centre: { east: 0, north: 0 } } );
 		else if ( placement && typeof placement === 'object' && Array.isArray( placement.base ) && Array.isArray( placement.at ) ) {
 
-			placed = placeUnderlay( params, 'point', { point: placement.base.map( Number ) } );
+			placed = placeUnderlay( params, 'point', { point: placement.base.map( v => Number( v ) * k0 ) } );
 			placed.east = round3( kit.number( placement.at[ 0 ], 'placement.at[0] (east)', { min: - 20000, max: 20000 } ) );
 			placed.north = round3( kit.number( placement.at[ 1 ], 'placement.at[1] (north)', { min: - 20000, max: 20000 } ) );
 
 		} else throw new kit.ToolError( 'placement: site, centre, or { base: [ x, y ], at: [ east, north ] }' );
 		const level = levelOf( kit, args, 'level', elOf( layout ) );
-		const config = { kind: UNDERLAY, name: name.replace( /\.dxf$/i, '' ), east: placed.east, north: placed.north, up: level, heading: rotation, scale: 1, params: saveUnderlay( placed.params ) };
+		const config = { kind: UNDERLAY, name: name.replace( /\.(dxf|pdf)$/i, '' ), east: placed.east, north: placed.north, up: level, heading: rotation, scale: 1, params: saveUnderlay( placed.params ) };
 		layout.items.push( config );
 		const box = extentsOf( config );
 		const k = Number( UNITS[ params.units ]?.metres ?? 1 );
 		const layers = report.layers.map( l => `${ l.name } (${ [ l.lines && `${ l.lines } lines`, l.circles && `${ l.circles } circles`, l.texts && `${ l.texts } texts`, l.points && `${ l.points } points` ].filter( Boolean ).join( ', ' ) || 'empty' }${ l.off ? ', off' : '' })` );
 		const notes = report.warnings.length ? ` ${ report.warnings.join( '. ' ) }.` : '';
-		return `Imported ${ name } (index ${ layout.items.length - 1 }) as a CAD underlay: units ${ params.units } (${ report.guessedUnits ? 'guessed: give units if that\'s wrong' : 'as the DXF says' }; a unit is ${ k } m), ${ Math.round( report.bytes / 1000 ) } kB of the project's ${ Math.round( room / 1000 ) } kB of room, placed ${ placement === 'site' ? 'by its own coordinates (metres east and north of the site point, in its units)' : placement === 'centre' ? 'with its middle on the site point' : `its point (${ placement.base.join( ', ' ) }) at (${ placed.east }, ${ placed.north })` }${ rotation ? `, turned ${ rotation }°` : '' }${ level === null ? ', draped on the ground' : `, flat at ${ level } m` }. On the site it spans ${ round( box.east0 ) } to ${ round( box.east1 ) } m east, ${ round( box.north0 ) } to ${ round( box.north1 ) } m north. ${ layers.length } layers: ${ layers.join( '; ' ) }.${ notes } list_layers gives each layer's extents; add_concrete, add_existing and add_trench take outline_from / path_from { layer, near }.`;
+		const what = pdf
+			? `${ name } page ${ pdf.page } of ${ pdf.count } (index ${ layout.items.length - 1 }) as a CAD underlay at 1:${ round( pdf.ratio ) }${ pdf.ref ? ' (by your two points)' : '' } (a point on the sheet is ${ round3( pdf.mm ) } mm on the site; the sheet is ${ Math.round( pdf.width ) } × ${ Math.round( pdf.height ) } points)`
+			: `${ name } (index ${ layout.items.length - 1 }) as a CAD underlay: units ${ params.units } (${ report.guessedUnits ? 'guessed: give units if that\'s wrong' : 'as the DXF says' }; a unit is ${ k } m)`;
+		const where = pdf?.ref ? `its point (${ pdf.ref.base.map( round ).join( ', ' ) }) on the sheet at (${ placed.east }, ${ placed.north })` : placement === 'site' ? `by its own coordinates (${ pdf ? 'its sheet\'s bottom left corner on the site point' : 'metres east and north of the site point, in its units' })` : placement === 'centre' ? 'with its middle on the site point' : `its point (${ placement.base.join( ', ' ) }) at (${ placed.east }, ${ placed.north })`;
+		return `Imported ${ what }, ${ Math.round( report.bytes / 1000 ) } kB of the project's ${ Math.round( room / 1000 ) } kB of room, placed ${ where }${ rotation ? `, turned ${ rotation }°` : '' }${ level === null ? ', draped on the ground' : `, flat at ${ level } m` }. On the site it spans ${ round( box.east0 ) } to ${ round( box.east1 ) } m east, ${ round( box.north0 ) } to ${ round( box.north1 ) } m north. ${ layers.length } layers: ${ layers.join( '; ' ) }.${ notes } list_layers gives each layer's extents; add_concrete, add_existing and add_trench take outline_from / path_from { layer, near }.`;
 
 	} );
+
+}
+
+// A PDF's page (args.page) read and scaled (args.scale: a ratio, or two reference points) into
+// millimetres on the site: { drawing, pdf: { page, count, width, height, ratio, mm (a point is), ref } }.
+async function pdfDrawing( kit, bytes, name, args ) {
+
+	if ( given( args.units ) ) throw new kit.ToolError( 'units: for a DXF; a PDF\'s size on the site comes from its scale' );
+	const scale = args.scale;
+	const ref = scale && typeof scale === 'object' && ! Array.isArray( scale ) && given( scale.ref );
+	if ( ! given( scale ) || ( ! ref && pdfScale( scale ) === null ) ) throw new kit.ToolError( 'scale: \'1:50\' (the drawing\'s scale), an imperial one (\'1/4" = 1\'-0"\'), or { ref: [ { page: [ x, y ], site: [ east, north ] }, a second one ] }: two points of the sheet (PDF points from its bottom left) where they are on the site' );
+	if ( ref && ( given( args.placement ) || given( args.rotation ) ) ) throw new kit.ToolError( 'placement and rotation: not with scale.ref, whose two points place and turn it' );
+	const page = kit.number( args.page, 'page', { min: 1, max: 100000, fallback: 1 } );
+	let drawing, refs = null;
+	try {
+
+		if ( ref ) refs = pdfReferences( scale.ref );
+		drawing = await parsePdf( bytes, { page: Math.round( page ) } );
+
+	} catch ( err ) {
+
+		if ( err instanceof PdfError ) throw new kit.ToolError( refs || ! ref ? `${ name }: ${ err.message }` : `scale.${ err.message }` );
+		throw new kit.ToolError( `${ name } couldn't be read as a PDF` );
+
+	}
+
+	if ( refs && ( Math.abs( refs.at[ 0 ] ) > 20000 || Math.abs( refs.at[ 1 ] ) > 20000 ) ) throw new kit.ToolError( 'scale.ref: its site points must be within 20 km of the site point' );
+	const mm = refs ? refs.mmPerPoint : POINT_MM * pdfScale( scale );
+	return { drawing: pdfInMillimetres( drawing, mm ), pdf: { ...drawing.page, page: drawing.page.number, ratio: mm / POINT_MM, mm, ref: refs } };
 
 }
 

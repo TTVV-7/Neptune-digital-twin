@@ -5,7 +5,8 @@
 // cut_existing (partial demo) with its demo m³, tonnes and saw cut; add_existing with steps, chamfer
 // and adjacent; get_project's verify_on_site, cut_at_el and adjacency; add_section with points and
 // depth, and view_section's PNG; import_underlay (a DXF's text), list_layers, an extrude's outline and
-// a trench's path off its layers; and the project opened in the real editor (/build/app/) with the
+// a trench's path off its layers; import_underlay from a vector PDF (pdf-fixtures.mjs: the DXF plotted
+// at 1:100) at its scale and by two reference points, traced likewise, and a scanned page refused; and the project opened in the real editor (/build/app/) with the
 // extrudes and the cut pedestal loaded and saved as stored.
 //
 // Needs Playwright with Chromium and the built site (npm run build:drive; built if missing).
@@ -19,6 +20,8 @@ import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import { after, before, test } from 'node:test';
 import { CLIENT_ID, ROOT, makeKey, makeToken, serveKeys, startWorker, stripeSignature } from './worker-harness.mjs';
+import { parseDxf } from '../src/dxf.js';
+import { dxfAsPdf, rasterPdf } from './pdf-fixtures.mjs';
 
 const require = createRequire( import.meta.url );
 const PORT = Number( process.env.TEST_BUILD_MCP_SHAPES_PORT ) || 7511;
@@ -286,6 +289,78 @@ test( 'import_underlay, list_layers, and outlines and paths off its layers', asy
 	assert.match( batch.text, /^\[\$0 = index \d+\] Placed COL2 \(index \d+\), an extruded pour: 4 corners/ );
 	assert.match( batch.text, /Together: \{"rows":\[\{"group":"Pour C","items":\["COL2"\]/ );
 
+} );
+
+test( 'import_underlay from a vector PDF: at a scale or by two points, its layers traced, a scan refused', async () => {
+
+	const drawing = parseDxf( readFileSync( join( ROOT, 'scripts', 'fixtures', 'r2000-site-mm.dxf' ) ) );
+	const { bytes, toPage } = await dxfAsPdf( drawing, { ratio: 100 } );
+	const pdf = Buffer.from( bytes ).toString( 'base64' );
+	const before = ( await tool( 'list_layers', { project_id: project } ) ).value;
+	const dxfCols = before[ 0 ].layers.find( l => l.name === 'S-COLS' );
+	// At 1:100, the DXF's 0, 0 (where the sheet has it) 20 m east of where the DXF's own went.
+	const scaled = await tool( 'import_underlay', { project_id: project, pdf, name: 'S-101.pdf', scale: '1:100', placement: { base: toPage( [ 0, 0 ] ), at: [ 40, 0 ] } } );
+	assert.equal( scaled.error, false, scaled.text );
+	assert.match( scaled.text, /^Imported S-101\.pdf page 1 of 2 \(index \d+\) as a CAD underlay at 1:100 / );
+	assert.match( scaled.text, /S-COLS \(2 lines\)/ );
+	const pdfIndex = Number( /\(index (\d+)\)/.exec( scaled.text )[ 1 ] );
+	let layers = ( await tool( 'list_layers', { project_id: project } ) ).value;
+	const mine = layers.find( u => u.index === pdfIndex );
+	assert.equal( mine.file, 'S-101.pdf' );
+	const cols = mine.layers.find( l => l.name === 'S-COLS' );
+	assert.equal( cols.closed, 2 );
+	for ( const k of [ 0, 1 ] ) {
+
+		assert.ok( Math.abs( cols.extents.east[ k ] - dxfCols.extents.east[ k ] - 20 ) < 0.02, JSON.stringify( [ cols.extents, dxfCols.extents ] ) );
+		assert.ok( Math.abs( cols.extents.north[ k ] - dxfCols.extents.north[ k ] ) < 0.02, JSON.stringify( [ cols.extents, dxfCols.extents ] ) );
+
+	}
+
+	// Traced off it: a column's outline, a trench's path.
+	// (An existing column: the editor test below counts the extrudes.)
+	const col = await tool( 'add_existing', { project_id: project, outline_from: { layer: 'S-COLS', near: [ cols.extents.east[ 0 ], cols.extents.north[ 0 ] ], underlay: pdfIndex }, bottom: 0, top: 3 } );
+	assert.equal( col.error, false, col.text );
+	const placed = ( await tool( 'get_project', { project_id: project } ) ).value.items.at( - 1 );
+	assert.equal( placed.params.points.length, 4 );
+	const trench = mine.layers.find( l => l.name === 'C-TRENCH' );
+	const path = await tool( 'add_trench', { project_id: project, path_from: { layer: 'C-TRENCH', near: [ trench.extents.east[ 0 ], trench.extents.north[ 1 ] ], underlay: pdfIndex } } );
+	assert.equal( path.error, false, path.text );
+
+	// By two points: the DXF's 0, 0 and 10 m along its x at (60, 0) and (60, 10): turned, x north.
+	const refd = await tool( 'import_underlay', { project_id: project, pdf, name: 'S-101.pdf', scale: { ref: [ { page: toPage( [ 0, 0 ] ), site: [ 60, 0 ] }, { page: toPage( [ 10000, 0 ] ), site: { east: 60, north: 10 } } ] }, level: 0 } );
+	assert.equal( refd.error, false, refd.text );
+	assert.match( refd.text, /at 1:100 \(by your two points\)/ );
+	assert.match( refd.text, /turned 270°/ );
+	const refIndex = Number( /\(index (\d+)\)/.exec( refd.text )[ 1 ] );
+	layers = ( await tool( 'list_layers', { project_id: project } ) ).value;
+	const turned = layers.find( u => u.index === refIndex ).layers.find( l => l.name === 'S-COLS' );
+	// A DXF point (x, y) mm is at (60 - y / 1000, x / 1000).
+	const dxfLines = drawing.lines.filter( l => l.layer === 'S-COLS' ).flatMap( l => l.points );
+	const east = dxfLines.map( p => 60 - p[ 1 ] / 1000 ), north = dxfLines.map( p => p[ 0 ] / 1000 );
+	assert.ok( Math.abs( turned.extents.east[ 0 ] - Math.min( ...east ) ) < 0.02 && Math.abs( turned.extents.east[ 1 ] - Math.max( ...east ) ) < 0.02, JSON.stringify( turned.extents ) );
+	assert.ok( Math.abs( turned.extents.north[ 0 ] - Math.min( ...north ) ) < 0.02 && Math.abs( turned.extents.north[ 1 ] - Math.max( ...north ) ) < 0.02, JSON.stringify( turned.extents ) );
+
+	// Refused: no scale, a scan, a page it hasn't, units, both a dxf and a pdf, not base64.
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf } ) ).text, /scale: '1:50'/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf: Buffer.from( rasterPdf() ).toString( 'base64' ), scale: '1:50' } ) ).text, /no vector linework.*scanned.*export it from CAD as DXF or vector PDF/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf, scale: '1:50', page: 3 } ) ).text, /page 3: it has 2 pages/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf, scale: '1:50', units: 'mm' } ) ).text, /units: .*DXF/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf, dxf: 'x' } ) ).text, /one of them/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf: '%%%', scale: '1:50' } ) ).text, /base64/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf, scale: { ref: [ { page: [ 0, 0 ], site: [ 0, 0 ] } ] } } ) ).text, /two points/ );
+
+	// Seen from above.
+	const view = await tool( 'view_site', { project_id: project } );
+	assert.equal( view.error, false, view.text );
+	const picture = view.content.find( c => c.type === 'image' );
+	assert.ok( picture );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-site-pdf-underlay.png' ), Buffer.from( picture.data, 'base64' ) );
+	// And alone on a site of its own, its middle on the site point.
+	const alone = ( await tool( 'create_project', { name: 'PDF alone', blank: true } ) ).value.project_id;
+	const centred = await tool( 'import_underlay', { project_id: alone, pdf, name: 'S-101.pdf', scale: '1:100' } );
+	assert.match( centred.text, /with its middle on the site point/ );
+	const look = await tool( 'view_site', { project_id: alone } );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-site-pdf-alone.png' ), Buffer.from( look.content.find( c => c.type === 'image' ).data, 'base64' ) );
 } );
 
 test( 'the project opens in the editor: the extrudes and the cut pedestal loaded, saved as stored', async () => {
