@@ -5306,6 +5306,33 @@
 		}
 	},
 	{
+		"id": "flatbed-truck-1ton",
+		"name": "Flatbed truck, 1-ton with headache rack (12 ft steel deck)",
+		"category": "Vehicles",
+		"file": "flatbed-truck-1ton.glb",
+		"thumb": "thumbs/flatbed-truck-1ton.webp",
+		"front": "+x",
+		"scale": 1.1193,
+		"dimensions": {
+			"length": 5.9,
+			"width": 2.24,
+			"height": 1.88
+		},
+		"triangles": 22228,
+		"sizeKB": 1853,
+		"source": {
+			"site": "Sketchfab",
+			"id": "39195e554c7a41a2884186c10d5079c0",
+			"url": "https://sketchfab.com/3d-models/lightbody-90-md-flatbed-low-poly-model-39195e554c7a41a2884186c10d5079c0",
+			"title": "Lightbody '90 MD Flatbed - Low poly model",
+			"author": "Daniel Zhabotinsky",
+			"authorUrl": "https://sketchfab.com/DanielZhabotinsky",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "flatbed truck 1 ton one ton pickup flat deck stake bed headache rack work truck dually"
+	},
+	{
 		"id": "flatbed-truck-loaded",
 		"name": "Flatbed truck, loaded with rebar, block and bagged material (tandem, 24 ft deck)",
 		"category": "Vehicles",
@@ -5570,6 +5597,33 @@
 		}
 	},
 	{
+		"id": "site-utility-cart",
+		"name": "Site utility cart, electric with roof and cage (2-seat, 8 ft)",
+		"category": "Vehicles",
+		"file": "site-utility-cart.glb",
+		"thumb": "thumbs/site-utility-cart.webp",
+		"front": "+x",
+		"scale": 0.949169,
+		"dimensions": {
+			"length": 2.45,
+			"width": 1.17,
+			"height": 1.76
+		},
+		"triangles": 7403,
+		"sizeKB": 1250,
+		"source": {
+			"site": "Sketchfab",
+			"id": "5c3f4d1c558746808711eb84ec4b5731",
+			"url": "https://sketchfab.com/3d-models/club-90-low-poly-model-5c3f4d1c558746808711eb84ec4b5731",
+			"title": "Club '90 - Low Poly model",
+			"author": "Daniel Zhabotinsky",
+			"authorUrl": "https://sketchfab.com/DanielZhabotinsky",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "golf cart utility cart electric cart site cart buggy supervisor cart people mover utv side by side"
+	},
+	{
 		"id": "step-van",
 		"name": "Step van, delivery (Utilimaster P900 type, 14 ft body)",
 		"category": "Vehicles",
@@ -5596,6 +5650,33 @@
 		}
 	},
 	{
+		"id": "suv-compact-crossover",
+		"name": "SUV, compact crossover (15 ft)",
+		"category": "Vehicles",
+		"file": "suv-compact-crossover.glb",
+		"thumb": "thumbs/suv-compact-crossover.webp",
+		"front": "+x",
+		"scale": 1.04841,
+		"dimensions": {
+			"length": 4.5,
+			"width": 1.97,
+			"height": 1.59
+		},
+		"triangles": 13696,
+		"sizeKB": 1699,
+		"source": {
+			"site": "Sketchfab",
+			"id": "2866efdfa943484391ef8313768e074d",
+			"url": "https://sketchfab.com/3d-models/urban-10-low-poly-model-2866efdfa943484391ef8313768e074d",
+			"title": "Urban '10 - Low poly model",
+			"author": "Daniel Zhabotinsky",
+			"authorUrl": "https://sketchfab.com/DanielZhabotinsky",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "suv crossover car parked car street car passenger vehicle sport utility compact staff parking"
+	},
+	{
 		"id": "tanker-trailer",
 		"name": "Tanker trailer, tri-axle (36,000 L fuel)",
 		"category": "Vehicles",
@@ -5620,6 +5701,33 @@
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
+	},
+	{
+		"id": "tow-truck-light-duty",
+		"name": "Tow truck, light-duty wrecker (1-ton, boom and wheel lift, 21 ft)",
+		"category": "Vehicles",
+		"file": "tow-truck-light-duty.glb",
+		"thumb": "thumbs/tow-truck-light-duty.webp",
+		"front": "+x",
+		"scale": 1.13095,
+		"dimensions": {
+			"length": 6.4,
+			"width": 2.26,
+			"height": 2.23
+		},
+		"triangles": 24288,
+		"sizeKB": 1906,
+		"source": {
+			"site": "Sketchfab",
+			"id": "5cba208001c64e8ea164f89e4dde91e7",
+			"url": "https://sketchfab.com/3d-models/lightbody-90-md-tow-truck-low-poly-model-5cba208001c64e8ea164f89e4dde91e7",
+			"title": "Lightbody '90 MD Tow Truck - Low poly model",
+			"author": "Daniel Zhabotinsky",
+			"authorUrl": "https://sketchfab.com/DanielZhabotinsky",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "tow truck wrecker recovery truck wheel lift boom tow breakdown 1 ton pickup hook truck"
 	},
 	{
 		"id": "road-sweeper",
