@@ -5,7 +5,8 @@
 // datum given as datum_el and levels as *_el with replies in EL, top instead of height or depth,
 // dowels cast in and drilled and epoxied (adhesive cartridges, a GPR scan), grout, add_embed (an
 // anchor rod bolt circle with its plate and grout), takeoff grouped three ways with trucks per pour
-// and CSV, and add_concrete_batch ("$0" references, all or nothing).
+// and CSV, add_concrete_batch ("$0" references, all or nothing, embeds in it), a stale version
+// passing over appends only (parallel add_embed calls all landing), and post-installed anchor rods.
 // TEST_BUILD_MCP_CONCRETE_PORT (7611 unless given).
 
 import assert from 'node:assert/strict';
