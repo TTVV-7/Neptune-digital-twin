@@ -141,7 +141,7 @@ before( async () => {
 	server = await startWorker( { port: PORT, config: 'wrangler.drive.jsonc', assets: assetsOf(), vars: {
 		GOOGLE_MAPS_API_KEY: 'test-maps-key-not-real', GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_JWKS_URL: keys.url, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
 		SUPPORTER_PAYMENT_LINK: 'https://buy.stripe.com/test_pass', SUPPORTER_PAYMENT_LINK_ID: '', BUILD_PAYMENT_LINK: 'https://buy.stripe.com/test_build', BUILD_PAYMENT_LINK_ID: BUILD_LINK_ID,
-		ADMIN_EMAILS: 'boss@example.com', MCP_HOURLY: '200', BUILD_LAYOUT_LIMIT: '3',
+		ADMIN_EMAILS: 'boss@example.com', MCP_HOURLY: '200', BUILD_LAYOUT_LIMIT: '4',
 	} } );
 	// Signed in on Build Pro, Claude connected.
 	const signed = await call( '/build/api/session', { method: 'POST', body: { credential: await makeToken( googleKey, { sub: 'shapes-pro', email: 'shapes@example.com', name: 'Sam Shapes' } ) }, headers: { Origin: server.base } } );
@@ -484,8 +484,27 @@ test( 'an anchor block set on existing work: on, job-built forms, a cage, dowels
 	const batch = await tool( 'add_concrete_batch', { project_id: site, version: await v(), elements: [
 		{ element: 'extrude', label: 'PLINTH', points: rect( 10, 0, 13, 3 ), bottom: 0, height: 0.5 },
 		{ element: 'extrude', label: 'BLK2', points: rect( 10.5, 0.5, 12.5, 2.5 ), on: '$0', height: 1, bars: { cage: { size: '20M', spacing: 0.3 } }, dowels: [ { into: '$0', face: 'bottom', size: '20M', spacing: 0.3 } ] },
+		// Rods post-installed into the block placed just before them, in the same change.
+		{ element: 'embed', into: '$1', size: 'M20', count: 4, diameter: 0.6, embed: 0.25, adhesive: 'HIT-RE500', label: 'AR9' },
 	] } );
 	assert.equal( batch.error, false, batch.text );
 	assert.match( batch.text, /[Cc]ast-in dowels/ );
+	assert.match( batch.text, /\[\$2 = index \d+\] Placed AR9 .* into BLK2 \(post-installed/ );
+	const placed = ( await tool( 'get_project', { project_id: site } ) ).value.items;
+	const [ plinth, blk2, ar9 ] = placed.slice( - 3 );
+	assert.deepEqual( [ blk2.on, ar9.into, blk2.bottom, blk2.top ], [ placed.length - 3, placed.length - 2, 0.5, 1.5 ], JSON.stringify( [ plinth, blk2, ar9 ] ) );
+	// The takeoff: the block's bars and dowels by size, and the rods' holes and cartridges, together.
+	const rows = ( await tool( 'takeoff', { project_id: site, group_by: 'label' } ) ).value.rows;
+	const blkRow = rows.find( r => r.group === 'BLK2' );
+	const arRow = rows.find( r => r.group === 'AR9' );
+	assert.ok( blkRow.rebar_by_size_kg[ '20M' ] > 0 && blkRow.dowels > 0 && ! blkRow.holes, JSON.stringify( blkRow ) );
+	assert.deepEqual( [ arRow.holes, arRow.cartridges ], [ 4, { '500 mL HIT-RE500': 1 } ] );
+	// A section across them: the block's dowels cast into the plinth, the rods drilled.
+	const cut = await tool( 'add_section', { project_id: site, points: [ P( 11.5, - 1 ), P( 11.5, 4 ) ], depth: 1 } );
+	assert.equal( cut.error, false, cut.text );
+	const sections = ( await tool( 'get_project', { project_id: site } ) ).value.sections;
+	const view = await tool( 'view_section', { project_id: site, index: sections.at( - 1 ).index, scale: 50 } );
+	assert.equal( view.error, false, view.text );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-section-extrude-dowels.png' ), Buffer.from( view.content.find( c => c.type === 'image' ).data, 'base64' ) );
 
 } );
