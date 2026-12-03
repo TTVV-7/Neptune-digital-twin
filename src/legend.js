@@ -5,6 +5,7 @@
 // starts as the button. H (or its All controls button) opens the full help. The Show panel
 // (layers.js) stands on top of it, in the same column (stack()), and is placed with it.
 
+import { BUILD_APP } from './product.js';
 import { getKind, resizeShape } from './kinds.js';
 import { SITE } from './config.js';
 
@@ -170,7 +171,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 	function seeBelowRows() {
 
 		const seeBelow = getSeeBelow?.();
-		if ( ! seeBelow ) return [];
+		if ( ! seeBelow || ! ( BUILD_APP || seeBelow.on || seeBelow.anyBelow ) ) return [];
 		return [ [ [ 'I' ], seeBelow.on ? 'Below ground is shown: I makes the ground solid' : 'Below ground: see through the ground' ] ];
 
 	}

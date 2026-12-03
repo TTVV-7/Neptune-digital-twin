@@ -1,6 +1,7 @@
 import { Box3, DoubleSide, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Vector3 } from 'three';
 import { isTyping } from './walk.js';
 import './see-below.css';
+import { BUILD_APP } from './product.js';
 
 // See below ground: the ground made see-through, so what's under it shows (existing foundations,
 // grade beams, footings, dowels and anchor rods, trenches, manholes, what's in a pit). Google's map
@@ -305,8 +306,9 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 	let starting = true;
 	if ( layers ) layers.addLayer( SEE_BELOW_LAYER, {
 		name: 'Solid ground',
-		// Always listed: it's how to see below the ground, whatever is or isn't there yet.
-		count: () => true,
+		// Always listed in Build, the way to see below the ground whatever is or isn't there yet;
+		// elsewhere (the twin) while anything placed reaches below it, or while it's on.
+		count: () => BUILD_APP || anyBelow || on ? true : 0,
 		setShown: () => set( ! layers.isLayerShown( SEE_BELOW_LAYER ), ! starting ),
 	} );
 	starting = false;
