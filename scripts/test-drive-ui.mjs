@@ -380,6 +380,9 @@ describe( 'World Drive, desktop', () => {
 		await page.locator( '.pin-card .go' ).click();
 		assert.equal( await mode( page ), 'dropping' );
 		assert.ok( await page.locator( '#loading' ).isVisible() );
+		// The card's picture: one of the Earth's paintings, never the Moon's or the others' here.
+		const art = await page.locator( '#loading .scene img.art' ).getAttribute( 'src' );
+		assert.match( art, /^\/wait\/(coast|city|alps|desert|neon)\.webp$/ );
 		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 60000 } );
 		assert.equal( await page.locator( '#loading' ).isVisible(), false );
 		assert.ok( await page.locator( '#drive-ui .topbar' ).isVisible() );

@@ -1754,6 +1754,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// The world left lets go of all but its coarsest ground (built again when it's back).
 		body()?.release();
 		world = next;
+		screens.setLoadingWorld( world );
 		music.update( { mode: state.mode, world } );
 		// The world's Discoveries (its beacons on its ground, its pins on its globe; none on the Earth),
 		// and the data lens's heights for it.

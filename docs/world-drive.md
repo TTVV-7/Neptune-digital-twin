@@ -5906,7 +5906,11 @@ last one in that browser): a sunset coast, a night city, an alpine pass, a deser
 Mars or a neon night, with two layers of scenery rolling by at different speeds and a car of a random
 colour (or now and then a monster truck) bumping along the road, hopping every few seconds. Under it,
 tips (the keys, the other worlds, challenges, a few real facts) change every few seconds. The drop-in's
-loading card shows the same scene, smaller, and the same tips. It's drawn by a small script in
+loading card shows the same scene, smaller, and the same tips, and over the scene, once it has loaded, a painting of where you're going (drifting slowly
+across): the Moon's, Mars's, Vesta's or Ceres's own there, and on the Earth one of five (a sunset
+coast, a night city, an alpine pass, a desert highway, a neon night), never the same as last time
+(`src/drive-app/wait-art.js`, the pictures in `drive/public/wait/`, made with hi3D). A picture that
+doesn't load leaves the drawn scene. The scene is drawn by a small script in
 `drive/index.html`, right after the splash, so it's there at the first paint, before the game's code;
 `?scene=<id>` (`sunset`, `city`, `alps`, `desert`, `moon`, `mars`, `neon`) picks one. With reduced
 motion asked for, nothing moves.
