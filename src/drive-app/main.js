@@ -1396,9 +1396,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	if ( adsense ) {
 
 		const later = fn => window.requestIdleCallback ? requestIdleCallback( fn, { timeout: 5000 } ) : setTimeout( fn, 3000 );
-		supporter.known.then( () => later( () => isPro() || import( './ads.js' ).then( ads => ads.showAds( {
-			...adsense, root: $( 'globe-ui' ), onShown: () => stats.once( 'ad', 'shown' ), onBlocked: () => stats.once( 'ad', 'blocked' ),
-		} ), err => console.warn( 'Ads didn\'t load', err?.message ) ) ) );
+		// And one on the drop-in's card, up only while the ground loads (the card goes when it has).
+		supporter.known.then( () => later( () => isPro() || import( './ads.js' ).then( ads => {
+
+			ads.showAds( { ...adsense, root: $( 'globe-ui' ), onShown: () => stats.once( 'ad', 'shown' ), onBlocked: () => stats.once( 'ad', 'blocked' ) } );
+			ads.showAds( { ...adsense, root: $( 'loading' ), place: 'wait', onShown: () => stats.once( 'ad', 'wait_shown' ), onBlocked: () => stats.once( 'ad', 'wait_blocked' ) } );
+
+		}, err => console.warn( 'Ads didn\'t load', err?.message ) ) ) );
 
 	}
 
