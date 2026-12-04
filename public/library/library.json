@@ -1550,6 +1550,33 @@
 		"keywords": "bike rack bicycle rack cycle stand hoops staple rack parking street furniture streetscape sidewalk"
 	},
 	{
+		"id": "bicycle-city",
+		"name": "Bicycle, city / commuter (28 in wheels, 1.8 m)",
+		"category": "Landscaping & site context",
+		"file": "bicycle-city.glb",
+		"thumb": "thumbs/bicycle-city.webp",
+		"front": "+x",
+		"scale": 0.113876,
+		"dimensions": {
+			"length": 1.8,
+			"width": 0.43,
+			"height": 0.99
+		},
+		"triangles": 51201,
+		"sizeKB": 637,
+		"source": {
+			"site": "Sketchfab",
+			"id": "17ab00cb733443a2b552a2b620a68087",
+			"url": "https://sketchfab.com/3d-models/old-bicycle-17ab00cb733443a2b552a2b620a68087",
+			"title": "Old Bicycle",
+			"author": "Tidominer",
+			"authorUrl": "https://sketchfab.com/tidominer",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "bicycle bike cyclist commuter bike city bike pedal cycle street context cycle lane"
+	},
+	{
 		"id": "tree-birch-clump",
 		"name": "Birch tree, two-stem clump (8 m / 26 ft high)",
 		"category": "Landscaping & site context",
@@ -2207,6 +2234,33 @@
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
+	},
+	{
+		"id": "office-building-midrise",
+		"name": "Office building, mid-rise (10 storey, 35 m high)",
+		"category": "Landscaping & site context",
+		"file": "office-building-midrise.glb",
+		"thumb": "thumbs/office-building-midrise.webp",
+		"front": "+z",
+		"scale": 0.00994646,
+		"dimensions": {
+			"length": 30,
+			"width": 31.83,
+			"height": 35.13
+		},
+		"triangles": 1423,
+		"sizeKB": 64,
+		"source": {
+			"site": "Sketchfab",
+			"id": "1f341f8261af4fb6a0dc910c2aae37a6",
+			"url": "https://sketchfab.com/3d-models/low-rise-wall-to-wall-office-building-1f341f8261af4fb6a0dc910c2aae37a6",
+			"title": "Low rise wall to wall office building",
+			"author": "aitortilla01",
+			"authorUrl": "https://sketchfab.com/aitortilla01",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "office building mid rise midrise commercial building tower block existing building neighbouring building street context 10 storey concrete frame curtain wall"
 	},
 	{
 		"id": "abandoned-barn",
@@ -4602,6 +4656,33 @@
 		"triangles": 62504,
 		"sizeKB": 518,
 		"own": "Weave-Trial: construction_site/Solar_Arrow_Board_Trailer.glb"
+	},
+	{
+		"id": "traffic-mirror-convex",
+		"name": "Convex traffic safety mirror on post (32 in / 800 mm, 8 ft)",
+		"category": "Traffic control",
+		"file": "traffic-mirror-convex.glb",
+		"thumb": "thumbs/traffic-mirror-convex.webp",
+		"front": "-z",
+		"scale": 0.402556,
+		"dimensions": {
+			"length": 0.39,
+			"width": 0.81,
+			"height": 2.39
+		},
+		"triangles": 7596,
+		"sizeKB": 53,
+		"source": {
+			"site": "Sketchfab",
+			"id": "6b7baf381f6c45ef8d92411e0467492b",
+			"url": "https://sketchfab.com/3d-models/blind-spot-traffic-mirror-6b7baf381f6c45ef8d92411e0467492b",
+			"title": "Blind spot traffic mirror",
+			"author": "Insane Ninja",
+			"authorUrl": "https://sketchfab.com/guru2fifa",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "convex mirror traffic mirror safety mirror blind spot mirror blind corner driveway mirror site exit mirror gate mirror wide angle post mounted"
 	},
 	{
 		"id": "delineator-post",
