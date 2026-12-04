@@ -284,6 +284,7 @@ export const BUILD_STORAGE = [
 	[ 'twin.snaps', 'whether object snaps are turned off' ],
 	[ 'twin.snaps.grid', 'the snap grid spacing you last chose' ],
 	[ 'twin.snaps.off', 'which kinds of snap you turned off' ],
+	[ 'twin.viewCube.front', 'which way the view cube\'s front looks: the site\'s or the selected item\'s' ],
 ];
 // Keys the same code keeps only outside Build (the Neptune project's own site), never on worlddrive.app.
 export const NOT_IN_BUILD_STORAGE = [ 'neptune-twin.google-api-key', 'twin.placementKey' ];

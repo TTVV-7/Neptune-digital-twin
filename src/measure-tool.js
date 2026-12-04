@@ -7,8 +7,9 @@ import { enuToLocal } from './geo.js';
 import { isTyping } from './walk.js';
 import { worldPerPixel } from './view-ray.js';
 import { SNAP_PX, nearestSegment } from './snaps.js';
-import { areaReading, distanceReading, offsetReading, pathReading, readingText } from './measure.js';
+import { areaReading, distanceReading, heightReading, levelsText, offsetReading, pathReading, readingText } from './measure.js';
 import { formatLength } from './markup-design.js';
+import { elevationText } from './datum.js';
 
 // The Measure tool (M, or its card among the tools): a tape on the drawing that leaves nothing
 // behind, as AutoCAD's MEASUREGEOM. Four ways (the buttons on its card):
@@ -24,6 +25,10 @@ import { formatLength } from './markup-design.js';
 // out; Copy puts the figures on the clipboard as text, and Keep makes them markups (a dimension, a
 // chain of them, or a note with the area), one undo step. Esc, or another tool, ends it and nothing
 // is kept. It opens in the way it was last used.
+// In an elevation (the view cube's, plan-view.js) a distance is a height: how far up, how far
+// across the view, the slope, and both points' levels (EL with a datum); Keep makes it a height
+// dimension (or, flatter than 45°, a dimension along the slope). In 3D, a distance between points
+// snapped to items gives their levels too.
 
 export const MODES = [ 'distance', 'path', 'area', 'offset' ];
 const MODE_NAMES = { distance: 'Distance', path: 'Path', area: 'Area', offset: 'Offset' };
@@ -41,10 +46,18 @@ const _v = new Vector3();
 
 // camera, canvas, scene, sidebar, snaps (snap-view.js), markups (markups.js, for Keep), onUpdate,
 // toast: the editor's; layers (layers.js): the precision lengths are written to.
-export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, markups, onUpdate, toast, layers = null } ) {
+export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, markups, onUpdate, toast, layers = null, getPlanView = () => null, getDatum = () => null } ) {
 
 	// Lengths to the drawing settings' precision (the Show panel's Dimensions to, layers.js).
 	const precision = () => layers?.precision ?? undefined;
+	// The way across an elevation ([ east, north, 0 ]) while one's on, else null (plan view and
+	// looking up measure on plan).
+	const elevation = () => {
+
+		const plan = getPlanView?.();
+		return plan?.elevation && plan.face !== 'bottom' ? plan.basis.right : null;
+
+	};
 
 	let mode = 'distance';
 	// What's picked: points [ { east, north, up, attach } ], and for an offset the line { a, b, of }
@@ -192,6 +205,8 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 
 		const live = ! done && cursor ? [ ...points, cursor ] : points;
 		const flat = live.map( p => [ p.east, p.north, p.up ?? null ] );
+		const right = elevation();
+		if ( mode === 'distance' && right ) return flat.length >= 2 ? heightReading( flat[ 0 ], flat[ 1 ], right ) : null;
 		if ( mode === 'distance' ) return flat.length >= 2 ? distanceReading( flat[ 0 ], flat[ 1 ] ) : null;
 		if ( mode === 'path' ) return flat.length >= 2 ? pathReading( flat ) : null;
 		if ( mode === 'area' ) return flat.length >= 3 ? areaReading( flat ) : null;
@@ -203,7 +218,20 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 	function say() {
 
 		const r = reading();
-		const text = r ? readingText( r, precision() ) : [];
+		const text = r ? readingText( r, precision(), getDatum() ) : [];
+		// In 3D, the levels of points snapped to items.
+		if ( r?.type === 'distance' ) {
+
+			const live = ! done && cursor ? [ ...points, cursor ] : points;
+			if ( live.slice( 0, 2 ).some( p => p.attach ) ) text.push( levelsText( live.slice( 0, 2 ).map( p => p.up ?? 0 ), getDatum() ) );
+
+		} else if ( ! r && mode === 'distance' && ( points[ 0 ] ?? cursor )?.up != null && ( elevation() || ( points[ 0 ] ?? cursor ).attach ) ) {
+
+			// The first point's level before there's a second.
+			text.push( `Level ${ elevationText( ( points[ 0 ] ?? cursor ).up, getDatum() ) }` );
+
+		}
+
 		lines.replaceChildren( ...text.map( words => {
 
 			const li = document.createElement( 'li' );
@@ -217,10 +245,10 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 		const complete = done && r && ! r.error;
 		copyButton.disabled = ! complete;
 		keepButton.disabled = ! complete;
-		keepButton.textContent = KEEP_NAMES[ mode ];
+		keepButton.textContent = r?.type === 'height' ? ( keptHeight( r ) ? 'Keep as height' : KEEP_NAMES[ mode ] ) : KEEP_NAMES[ mode ];
 		for ( const button of card.querySelectorAll( '.modes button' ) ) button.setAttribute( 'aria-checked', String( button.dataset.mode === mode ) );
 		// The main figure by the pointer while picking.
-		const main = r && ! r.error && ! done ? ( mode === 'area' ? `${ r.area.toFixed( 1 ) } m²` : formatLength( mode === 'distance' ? r.plan : mode === 'path' ? r.total : r.distance, precision() ) ) : '';
+		const main = r && ! r.error && ! done ? ( mode === 'area' ? `${ r.area.toFixed( 1 ) } m²` : r.type === 'height' ? `↕ ${ formatLength( Math.abs( r.dup ), precision() ) }` : formatLength( mode === 'distance' ? r.plan : mode === 'path' ? r.total : r.distance, precision() ) ) : '';
 		tip.hidden = ! main || ! pointer;
 		if ( main ) tip.textContent = main;
 
@@ -243,7 +271,7 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 	function pick( e ) {
 
 		const from = points.length && ! done ? points.at( - 1 ) : null;
-		const snapped = snaps.snap( e, { from } );
+		const snapped = snaps.snap( e, { from, levels: true } );
 		const point = snapped ?? snaps.pointAt( e.clientX, e.clientY );
 		if ( ! point ) return null;
 		const entry = snapped?.entry;
@@ -322,7 +350,7 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 		const point = pick( e );
 		if ( ! point ) return;
 		const last = points.at( - 1 );
-		const same = last && Math.hypot( point.east - last.east, point.north - last.north ) < SAME;
+		const same = last && Math.hypot( point.east - last.east, point.north - last.north, ( point.up ?? 0 ) - ( last.up ?? 0 ) ) < SAME;
 		if ( mode === 'path' && same ) return finish();
 		if ( mode === 'area' ) {
 
@@ -394,7 +422,7 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 
 		const r = reading();
 		if ( ! r ) return;
-		const text = [ `${ MODE_NAMES[ mode ] }`, ...readingText( r, precision() ) ].join( '\n' );
+		const text = [ r.type === 'height' ? 'Height' : `${ MODE_NAMES[ mode ] }`, ...readingText( r, precision(), getDatum() ) ].join( '\n' );
 		try {
 
 			await navigator.clipboard.writeText( text );
@@ -408,13 +436,21 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 
 	}
 
+	// Whether a height is kept as a height dimension: steeper than 45°.
+	function keptHeight( r ) {
+
+		return Math.abs( r.dup ) >= Math.abs( r.across ) && Math.abs( r.dup ) >= 0.001;
+
+	}
+
 	// Make it markups, as one undo step, and end the tool.
 	async function keep() {
 
 		const r = reading();
 		if ( ! r || r.error || ! done ) return;
 		let specs = [];
-		if ( mode === 'distance' ) specs = [ { type: 'dimension', points: points.slice( 0, 2 ), offset: 0 } ];
+		if ( r.type === 'height' && keptHeight( r ) ) specs = [ { type: 'dimension', vertical: true, points: points.slice( 0, 2 ), offset: 0 } ];
+		else if ( mode === 'distance' ) specs = [ { type: 'dimension', points: points.slice( 0, 2 ), offset: 0 } ];
 		else if ( mode === 'path' ) specs = points.slice( 1 ).map( ( p, i ) => ( { type: 'dimension', points: [ points[ i ], p ], offset: 0 } ) );
 		else if ( mode === 'offset' ) {
 
@@ -430,7 +466,7 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 
 		}
 
-		const label = specs.length > 1 ? `add ${ specs.length } dimensions` : `add ${ specs[ 0 ].type === 'note' ? 'note' : 'dimension' }`;
+		const label = specs.length > 1 ? `add ${ specs.length } dimensions` : `add ${ specs[ 0 ].type === 'note' ? 'note' : specs[ 0 ].vertical ? 'height' : 'dimension' }`;
 		sidebar.cancelDrawing();
 		await markups.add( specs.map( spec => ( { ...spec, points: spec.points.map( p => ( { east: p.east, north: p.north, up: p.up ?? 0, attach: p.attach ?? null } ) ) } ) ), label );
 

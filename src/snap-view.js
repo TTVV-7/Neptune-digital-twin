@@ -1,5 +1,5 @@
 import './snap-view.css';
-import { Raycaster, Vector2, Vector3 } from 'three';
+import { Box3, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import { getKind } from './kinds.js';
 import { enuToLocal, localToEnu } from './geo.js';
 import { gridSteps } from './plan-grid.js';
@@ -7,6 +7,7 @@ import { ownToSite } from './polygon-edit.js';
 import { SNAP_KINDS, SNAP_NAMES, SNAP_PX, candidatesFor, nearestSnap } from './snaps.js';
 import { isTyping, passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel } from './view-ray.js';
+import { fromView, gridAxis, gridSnap, toView, viewRect } from './view-cube-design.js';
 
 // Object snaps in the editor (snaps.js does the sums): while a drawing tool that uses them is on
 // (a markup's, the Measure tool's), a point picked near the corner of an item, the middle of a
@@ -24,6 +25,13 @@ import { setFromView, worldPerPixel } from './view-ray.js';
 // "<pit> floor", at its level), a stockpile's middle, the points of the markups already drawn, and a
 // CAD underlay's lines, circles and points (its kind's snapShapes, cad-underlays.js). It's gathered
 // again only after something changes.
+//
+// In an elevation (or looking up: the view cube's, plan-view.js) what's snapped to is what's seen
+// that way: every mesh of every item shown (an item with more than ELEVATION_MESHES of them, its
+// whole box) as the rectangle it makes on the view, so a footing's and a pedestal's tops and
+// bottoms, a dowel's or an anchor rod's top, are corners and middles to click, and the markups'
+// points; all in the view's own terms (across and up the screen, view-cube-design.js), the same
+// sums then finding the nearest. Grid snap lands on the elevation's grid (levels, EL with a datum).
 
 // Remembered in this browser: 'off' turns object snaps off (tests set it before the app loads to
 // click where they mean to); the grid snap; the kinds turned off, as a list.
@@ -49,12 +57,17 @@ const MAGNET = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="tru
 const _ndc = new Vector2();
 const _v = new Vector3();
 const _corner = new Vector3();
+const _meshBox = new Box3();
+// An item with more meshes than this is snapped to as its whole box in an elevation (tool default:
+// a footing's concrete, bars and forms are each their own; a library model's hundred parts aren't).
+const ELEVATION_MESHES = 60;
 const DOWN = new Vector3( 0, - 1, 0 );
+const IDENTITY = new Matrix4();
 
 // camera, canvas, models, getGround: the editor's. getPlanView: plan view (plan-view.js), for the
 // grid snap. getSidebar: the library sidebar, for the tool in use. toast: says F3's and F9's
 // changes, as AutoCAD's command line does.
-export function setUpSnapView( { camera, canvas, models, getGround, getPlanView, getSidebar, toast } ) {
+export function setUpSnapView( { camera, canvas, models, getGround, getPlanView, getSidebar, toast, getDatum = () => null } ) {
 
 	const raycaster = new Raycaster();
 	const down = new Raycaster();
@@ -66,11 +79,117 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 	// --- what there is to snap to ---------------------------------------------------------
 
 	let candidates = null;
+	// An elevation's, and the view (its face and front) they were gathered for.
+	let seen = null;
 	for ( const type of [ 'add', 'remove', 'change', 'hide', 'visibility' ] ) models.addEventListener( type, () => {
 
 		candidates = null;
+		seen = null;
 
 	} );
+
+	// The view an elevation's snaps are in: { key, basis } while one is on (or the bottom view), else null.
+	function sideView() {
+
+		const plan = getPlanView?.();
+		if ( ! plan?.ortho || plan.on ) return null;
+		const v = plan.view;
+		const middle = toView( plan.basis, [ v.east, v.north, v.up ] )[ 2 ];
+		const section = plan.section;
+		return { key: `${ plan.face },${ plan.front },${ middle.toFixed( 2 ) },${ section }`, basis: plan.basis, middle, section };
+
+	}
+
+	// What there is to snap to in an elevation: each item's meshes as the rectangles they make on the
+	// view ([ across, height ] corners, their depth as `up`), and the markups' points.
+	function gatherSeen( side ) {
+
+		if ( seen?.key === side.key ) return seen.candidates;
+		const footprints = [];
+		const polylines = [];
+		const corner = ( m, x, y, z ) => {
+
+			const p = localToEnu( _corner.set( x, y, z ).applyMatrix4( m ) );
+			return [ p.east, p.north, p.up ];
+
+		};
+		const boxCorners = ( box, m ) => {
+
+			const out = [];
+			for ( const x of [ box.min.x, box.max.x ] ) for ( const y of [ box.min.y, box.max.y ] ) for ( const z of [ box.min.z, box.max.z ] ) out.push( corner( m, x, y, z ) );
+			return out;
+
+		};
+		const rectOf = ( name, entry, corners ) => {
+
+			const r = viewRect( corners, side.basis );
+			if ( ! r || ( r.a1 - r.a0 < 1e-3 && r.b1 - r.b0 < 1e-3 ) ) return;
+			// Cut away by the section: not seen, so not snapped to.
+			if ( side.section != null && ( r.far < side.middle - side.section || r.near > side.middle + side.section ) ) return;
+			// To a tenth of a millimetre: a mesh's corners are single precision.
+			const [ a0, a1, b0, b1 ] = [ r.a0, r.a1, r.b0, r.b1 ].map( v => Math.round( v * 1e4 ) / 1e4 );
+			footprints.push( { name, ref: entry, corners: [ [ a0, b0 ], [ a1, b0 ], [ a1, b1 ], [ a0, b1 ] ], up: r.depth, centre: [ ( a0 + a1 ) / 2, ( b0 + b1 ) / 2 ] } );
+
+		};
+		for ( const entry of models.entries ) {
+
+			if ( entry.placing || entry.driving || models.isHidden?.( entry ) || ! shown( entry.pivot ) ) continue;
+			const name = entry.state.name;
+			if ( entry.kind === 'markup' ) {
+
+				const site = ( [ u, v ] ) => ownToSite( entry.state, [ u, v ] );
+				const { up } = entry.state;
+				polylines.push( { name, ref: entry, points: entry.params.points.map( p => {
+
+					const [ e, n ] = site( p );
+					const [ a, b, d ] = toView( side.basis, [ e, n, up + p[ 2 ] ] );
+					return [ a, b, d ];
+
+				} ) } );
+				continue;
+
+			}
+
+			const meshes = [];
+			entry.pivot.updateWorldMatrix( true, true );
+			entry.pivot.traverse( o => {
+
+				// Not a plan view's aids: a pour's cap, drawn just over its top, isn't the pour.
+				if ( o.isMesh && ! o.userData.markupPick && ! ( o.userData.noCollide && o.userData.buildOnly ) && o.material?.visible !== false && shown( o ) ) meshes.push( o );
+
+			} );
+			const boxOf = mesh => {
+
+				if ( mesh.isInstancedMesh ) {
+
+					if ( ! mesh.boundingBox ) mesh.computeBoundingBox();
+					return mesh.boundingBox;
+
+				}
+
+				if ( ! mesh.geometry.boundingBox ) mesh.geometry.computeBoundingBox();
+				return mesh.geometry.boundingBox;
+
+			};
+			if ( meshes.length > ELEVATION_MESHES ) {
+
+				_meshBox.makeEmpty();
+				for ( const mesh of meshes ) _meshBox.union( boxOf( mesh ).clone().applyMatrix4( mesh.matrixWorld ) );
+				if ( ! _meshBox.isEmpty() ) rectOf( name, entry, boxCorners( _meshBox, IDENTITY ) );
+
+			} else for ( const mesh of meshes ) {
+
+				const box = boxOf( mesh );
+				if ( box && ! box.isEmpty() ) rectOf( name, entry, boxCorners( box, mesh.matrixWorld ) );
+
+			}
+
+		}
+
+		seen = { key: side.key, candidates: candidatesFor( { footprints, polylines } ) };
+		return seen.candidates;
+
+	}
 
 	function gather() {
 
@@ -177,7 +296,28 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 			return ! entry || ( entry.kind !== 'markup' && ! entry.placing );
 
 		} );
-		return hit ? localToEnu( hit.point ) : null;
+		if ( hit ) return Object.assign( localToEnu( hit.point ), { entry: models.entryFor( hit.object ) ?? null } );
+		// In an elevation, the open air on the plane through the middle of the view: a level to
+		// measure to.
+		const plan = getPlanView?.();
+		return plan?.ortho && ! plan.on ? plan.pointAt( x, y ) : null;
+
+	}
+
+	// The level nearest `up` (within reach, m) of a top or a bottom of an item's meshes: `up` if none.
+	function levelOn( entry, up, reach ) {
+
+		let best = null, off = reach;
+		entry.pivot.updateWorldMatrix( true, true );
+		entry.pivot.traverse( o => {
+
+			if ( ! o.isMesh || ( o.userData.noCollide && o.userData.buildOnly ) || ! shown( o ) ) return;
+			if ( ! o.geometry.boundingBox ) o.geometry.computeBoundingBox();
+			_meshBox.copy( o.geometry.boundingBox ).applyMatrix4( o.matrixWorld );
+			for ( const y of [ _meshBox.min.y, _meshBox.max.y ] ) if ( Math.abs( y - up ) <= off ) [ best, off ] = [ y, Math.abs( y - up ) ];
+
+		} );
+		return best === null ? up : Math.round( best * 1e4 ) / 1e4;
 
 	}
 
@@ -197,12 +337,16 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 	// with the marker taken away. from: the last point picked ({ east, north }), for a
 	// perpendicular; at: what's under the pointer if the caller has it already ({ east, north, up });
 	// skip: a placed item not to snap to (a markup whose dot is being dragged).
-	function snap( e, { from = null, at = null, skip = null } = {} ) {
+	// levels: in 3D, a point on an item's side or top at the level of the box it's on (the Measure
+	// tool's: a pedestal's top corner at its top, not on the ground under it).
+	function snap( e, { from = null, at = null, skip = null, levels = false } = {} ) {
 
-		const gridOn = grid && !! getPlanView?.()?.on;
+		const gridOn = grid && !! getPlanView?.()?.ortho;
 		if ( ( ! on && ! gridOn ) || e.ctrlKey || e.metaKey ) return clear();
 		const pointer = at ?? pointAt( e.clientX, e.clientY );
 		if ( ! pointer ) return clear();
+		const side = sideView();
+		if ( side ) return snapSeen( side, pointer, { from, skip, gridOn } );
 		const reach = SNAP_PX * worldPerPixel( camera, enuToLocal( pointer.east, pointer.north, pointer.up ?? 0, _v ), canvas.clientHeight );
 		const modes = on ? OBJECT_KINDS.filter( kind => ! off.has( kind ) ) : [];
 		if ( gridOn ) modes.push( 'grid' );
@@ -212,7 +356,37 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		const found = nearestSnap( candidates, [ pointer.east, pointer.north ], reach, { modes, from: from ? [ from.east, from.north ] : null, grid: step } );
 		if ( ! found ) return clear();
 		const [ east, north ] = found.at;
-		const up = found.up ?? groundUp( east, north ) ?? pointer.up ?? 0;
+		let up = found.up ?? null;
+		if ( up === null && levels && ! getPlanView?.()?.ortho && pointer.entry && pointer.entry === found.ref ) up = levelOn( pointer.entry, pointer.up, reach );
+		up ??= groundUp( east, north ) ?? pointer.up ?? 0;
+		const result = { east, north, up, kind: found.kind, of: found.of, entry: found.ref ?? null };
+		show( result );
+		return result;
+
+	}
+
+	// An elevation's snap: as snap(), in the view's own terms.
+	function snapSeen( side, pointer, { from, skip, gridOn } ) {
+
+		const { basis } = side;
+		const reach = SNAP_PX * getPlanView().metresPerPixel();
+		const modes = on ? OBJECT_KINDS.filter( kind => ! off.has( kind ) ) : [];
+		const all = gatherSeen( side );
+		const candidates = skip ? { points: all.points.filter( p => p.ref !== skip ), segments: all.segments.filter( s => s.ref !== skip ) } : all;
+		const [ a, b, d ] = toView( basis, [ pointer.east, pointer.north, pointer.up ?? 0 ] );
+		const last = from ? toView( basis, [ from.east, from.north, from.up ?? 0 ] ) : null;
+		let found = modes.length ? nearestSnap( candidates, [ a, b ], reach, { modes, from: last ? [ last[ 0 ], last[ 1 ] ] : null } ) : null;
+		if ( ! found && gridOn ) {
+
+			const step = gridSteps( getPlanView().metresPerPixel() ).minor;
+			const el = getDatum?.();
+			const at = gridSnap( [ a, b ], step, { right: gridAxis( basis.right ), up: gridAxis( basis.up, Number.isFinite( el ) ? el : null ) } );
+			found = { kind: 'grid', at, up: null, of: `${ step } m grid`, ref: null };
+
+		}
+
+		if ( ! found ) return clear();
+		const [ east, north, up ] = fromView( basis, [ found.at[ 0 ], found.at[ 1 ], found.up ?? d ] );
 		const result = { east, north, up, kind: found.kind, of: found.of, entry: found.ref ?? null };
 		show( result );
 		return result;
@@ -436,8 +610,13 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		setOn: value => setOn( value, false ),
 		setGrid: value => setGrid( value, false ),
 		setKind,
-		// What there is to snap to now (for tests).
-		candidates: () => gather(),
+		// What there is to snap to now (for tests): in an elevation, in its own terms.
+		candidates: () => {
+
+			const side = sideView();
+			return side ? gatherSeen( side ) : gather();
+
+		},
 		// The marker shown, if any: { kind, of, east, north, up } (for tests).
 		get marked() {
 
