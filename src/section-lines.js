@@ -15,7 +15,7 @@ import { extrudeLevelsOf } from './extrude-levels.js';
 import { sectionTiers, solidShape } from './extrude-shape.js';
 import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSection, sectionName } from './site-section.js';
 import { setUpSiteSectionCard } from './site-section-card.js';
-import { dowelSources, embedSource } from './section-sources.js';
+import { barSources, dowelSources, embedSource } from './section-sources.js';
 import { EMBED, plateGrouted } from './embed-design.js';
 
 // Section lines anywhere on the site, as a drawing's A-A: the Section tool (with the markup tools)
@@ -255,7 +255,7 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 			return Number.isFinite( y ) ? y : before( e, n );
 
 		};
-		const out = { groundBefore: before, groundAfter: after, pits: [], trenches: [], manholes: [], items: [], piles: [], concrete: [], dowels: [], embeds: [], datum: datum?.el ?? null };
+		const out = { groundBefore: before, groundAfter: after, pits: [], trenches: [], manholes: [], items: [], piles: [], concrete: [], dowels: [], bars: [], embeds: [], datum: datum?.el ?? null };
 		for ( const entry of models.entries ) {
 
 			if ( ! shown( entry ) ) continue;
@@ -274,8 +274,9 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 				const { shape, levels } = design;
 				const name = entry.params.label || state.name;
 				out.concrete.push( { name, rings: ringsOnSite( entry, shape.outline ), bottom: levels.bottom, top: levels.top, status: entry.params.status, ...design.grout?.thickness > 0 ? { grout: design.grout.thickness } : {} } );
-				// Its dowels, drilled and epoxied or cast in.
+				// Its bars, and its dowels, drilled and epoxied or cast in.
 				out.dowels.push( ...dowelSources( state, name, design ) );
+				out.bars.push( ...barSources( state, name, design ) );
 
 			} else if ( ( entry.kind === EXISTING && existing ) || entry.kind === EXTRUDE ) {
 
@@ -286,9 +287,10 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 				const tiers = sectionTiers( solidShape( p ), levels.bottom ).map( t => ( { rings: ringsOnSite( entry, [ t.points ] ), bottom: t.bottom, top: t.top, chamfer: t.chamfer } ) );
 				const adjacent = ( p.adjacent ?? [] ).map( id => models.entries.find( other => other.id === id ) ).filter( Boolean ).map( other => other.params?.label || other.state.name );
 				out.concrete.push( { name: p.label || state.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut ?? null, verify: p.verify === true, condition: p.condition || '', adjacent, ...entry.kind === EXTRUDE && p.status === 'new' && p.grout > 0 && ! plated( entry ) ? { grout: p.grout } : {} } );
-				// A new extruded pour's dowels (its dowels list), drilled and epoxied or cast in.
+				// A new extruded pour's bars, and its dowels (its dowels list), drilled and epoxied or cast in.
 				const rebar = entry.kind === EXTRUDE ? extrude?.rebarOf?.( entry ) : null;
 				if ( rebar?.dowels?.length ) out.dowels.push( ...dowelSources( state, p.label || state.name, { levels, rebar } ) );
+				if ( rebar ) out.bars.push( ...barSources( state, p.label || state.name, { levels, rebar } ) );
 
 			} else if ( entry.kind === EMBED && embeds ) {
 

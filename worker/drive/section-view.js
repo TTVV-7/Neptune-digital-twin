@@ -33,15 +33,18 @@ const FILLS = {
 	duct: { ground: [ 210, 210, 210 ] },
 	panel: { ground: [ 230, 181, 42 ] },
 	// Grout a fine hatch, a base plate dark steel, a bar's end (square to the line) a dot.
-	grout: { ground: [ 236, 232, 222 ], hatch: [ 120, 112, 100 ], spacing: 3 },
+	grout: { ground: [ 236, 232, 222 ], hatch: [ 120, 112, 100 ], spacing: 3, lineWidth: 1 },
 	plate: { ground: [ 70, 84, 98 ] },
 	bar: { ground: [ 190, 90, 20 ] },
 };
+// A hatch line's width (px across the scanline) unless its fill gives one: one pixel a row drew a
+// 45° line as a stair of dots.
+const HATCH_WIDTH = 2;
 const OUTLINED = new Set( [ 'concrete', 'existing', 'demo', 'item', 'void', 'pipe', 'duct', 'panel', 'grout', 'plate' ] );
 const LABEL_INK = { level: [ 40, 40, 40 ], side: INK, item: [ 30, 60, 140 ], pipe: [ 30, 60, 140 ], note: [ 120, 60, 0 ], rebar: [ 150, 70, 0 ] };
-// Dowels and anchor rods (site-section.js): px wide and their colour; the part of a dowel drilled and
-// epoxied into existing work dashed red.
-const BARS = { dowel: { width: 3, colour: [ 190, 90, 20 ] }, rod: { width: 2.5, colour: [ 60, 60, 60 ] }, nut: { width: 3, colour: INK }, epoxied: { width: 3, colour: [ 200, 40, 30 ] } };
+// Dowels, a pour's bars and anchor rods (site-section.js): px wide and their colour; the part of a
+// dowel drilled and epoxied into existing work dashed red.
+const BARS = { dowel: { width: 3, colour: [ 190, 90, 20 ] }, rebar: { width: 2, colour: [ 190, 90, 20 ] }, rod: { width: 2.5, colour: [ 60, 60, 60 ] }, nut: { width: 3, colour: INK }, epoxied: { width: 3, colour: [ 200, 40, 30 ] } };
 // The lowest a label over its item may sit (px from the top: under the title), and the gap between
 // stacked ones.
 const LABEL_TOP = 22;
@@ -244,7 +247,7 @@ function paint( image, points, style ) {
 			for ( let x = Math.max( 0, Math.round( crossings[ c ] ) ); x < Math.min( image.width, Math.round( crossings[ c + 1 ] ) ); x ++ ) {
 
 				let colour = style.ground;
-				if ( style.hatch && ( ( x + y ) % style.spacing + style.spacing ) % style.spacing === 0 ) colour = style.hatch;
+				if ( style.hatch && ( ( x + y ) % style.spacing + style.spacing ) % style.spacing < ( style.lineWidth ?? HATCH_WIDTH ) ) colour = style.hatch;
 				else if ( style.dots && dot( x, y ) ) colour = style.dots;
 				const k = ( y * image.width + x ) * 3;
 				image.rgb[ k ] = colour[ 0 ];

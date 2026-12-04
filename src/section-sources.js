@@ -1,7 +1,7 @@
-// What a section (site-section.js) draws of a pour's dowels and of anchor rods, as plain data: the
-// dowels from a pour's design (pour-works.js, or the editor's concrete.js designOf: its bars, the
-// dowels dowel-design.js added among them, and its levels), the rods, plate and grout from anchor
-// rods' params (embed-design.js) and the level of the concrete's top they stand out of. The editor
+// What a section (site-section.js) draws of a pour's bars and dowels and of anchor rods, as plain
+// data: the bars and dowels from a pour's design (pour-works.js, or the editor's concrete.js
+// designOf: its bars, the dowels dowel-design.js added among them, and its levels), the rods, plate
+// and grout from anchor rods' params (embed-design.js) and the level of the concrete's top they stand out of. The editor
 // (section-lines.js) and the MCP server's view_section (worker/drive/mcp-shapes.js) both use it.
 //
 // No scene, no DOM and no three.js.
@@ -64,6 +64,24 @@ export function dowelSources( item, name, design ) {
 
 }
 
+// A pour's own bars on the site (site-section.js's bars), its dowels left out (dowelSources draws
+// them): [ { name, covers: { bottom, sides, top } (mm), groups: [ { size, db, runs: [ [ [ e, n, y ],
+// ... ] ] } ] } ], a group a bar mark. item, name and design as dowelSources'.
+export function barSources( item, name, design ) {
+
+	const marks = ( design?.rebar?.bars ?? [] ).filter( b => ! b.epoxied && ! ( typeof b.layer === 'string' && b.layer.startsWith( 'dowels' ) ) && b.runs?.length );
+	if ( ! marks.length ) return [];
+	const site = toSite( item );
+	const bottom = design.levels?.bottom ?? 0;
+	const onSite = ( [ x, y, z ] ) => [ ...site( [ x, - z ] ), bottom + y ];
+	return [ {
+		name,
+		covers: design.rebar.covers ?? null,
+		groups: marks.map( b => ( { size: b.size, db: barOf( b.size )?.db ?? 0.016, runs: b.runs.map( run => run.map( onSite ) ) } ) ),
+	} ];
+
+}
+
 // Anchor rods on the site (site-section.js's embeds). item: as saved or the editor's config ({ east,
 // north, heading, params }); top: the level of the concrete's top they stand out of; existing: set
 // in existing work (drilled and epoxied).
@@ -95,10 +113,11 @@ export function embedSource( item, top, existing = false ) {
 }
 
 // From a saved layout's items (the server's, with the ground at the site point): every pour's dowels
-// and every set of anchor rods, { dowels, embeds }.
+// and bars and every set of anchor rods, { dowels, bars, embeds }.
 export function savedSectionSources( items ) {
 
 	const dowels = [];
+	const bars = [];
 	const embeds = [];
 	for ( const item of items ) {
 
@@ -106,11 +125,14 @@ export function savedSectionSources( items ) {
 
 			try {
 
-				dowels.push( ...dowelSources( item, item.params?.label || item.name || 'it', isExtrudeItem( item ) ? extrudeWorks( item, items ) : pourWorks( item, items ) ) );
+				const name = item.params?.label || item.name || 'it';
+				const works = isExtrudeItem( item ) ? extrudeWorks( item, items ) : pourWorks( item, items );
+				dowels.push( ...dowelSources( item, name, works ) );
+				bars.push( ...barSources( item, name, works ) );
 
 			} catch {
 
-				// A pour that can't be worked out draws no dowels.
+				// A pour that can't be worked out draws no dowels or bars.
 
 			}
 
@@ -125,6 +147,6 @@ export function savedSectionSources( items ) {
 
 	}
 
-	return { dowels, embeds };
+	return { dowels, bars, embeds };
 
 }
