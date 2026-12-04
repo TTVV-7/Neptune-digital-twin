@@ -10,9 +10,9 @@ import { listOf, OFF_EARTH } from './worlds.js';
 import { FINISHES, SWATCHES } from './paint.js';
 import { chipOf, lookOf } from './weather-rules.js';
 
-// The Supporter Pass sheet: what the pass is and what comes with it (live weather on the Earth, the
-// rides, every Garage look at once, +50% XP for levels, the ⭐, more drives a day), each shown as the
-// game shows it (since 2026-12-04): the weather's real chip and each condition's sky in the game's
+// The Supporter Pass sheet: what the pass is and what comes with it (more Earth drives a day, first;
+// live weather on the Earth; the rides, every Garage look at once, +50% XP for levels, the ⭐), each
+// shown as the game shows it (since 2026-12-04): the weather's real chip and each condition's sky in the game's
 // own colours (weather-rules.js), the rides' thumbnails, the Garage's paint, a leaderboard row. Only
 // the picture at the top is an illustration (drive/public/pass/hero.webp, made with hi3D), and it
 // says so. The sheet scrolls under its buy area, which stays in view; opened from the globe's panel, the pause
@@ -121,6 +121,7 @@ function build() {
 				</header>
 				<p class="lead">World Drive streams the real 3D world, and every drive costs us a little. The pass helps keep it running: <b>${ MONTHLY_PRICE }</b>, <b class="pass-price">${ PRICE }</b> once for good, or try it for a day. It comes with:</p>
 				<ul class="perks">
+					<li class="drives"><b>30 Earth drives a day</b><span>Instead of 1, even once the day's free drives are all taken. ${ FREE_WORLDS } are free for everyone.</span></li>
 					<li class="weather">
 						<span class="new">New</span>
 						<b>Live weather on the real Earth</b>
@@ -132,7 +133,6 @@ function build() {
 					<li class="garage"><b>The whole Garage, now</b><span>Every look at once: ${ count( SWATCHES.length ).toLowerCase() } colours, finishes up to chrome, eight decals, rims, underglow, horns, ${ count( PASS_BOOSTS ).toLowerCase() } more boost styles (a galaxy, dragon fire...), flame colours and trails. Levels unlock some as you drive; the pass doesn't wait.</span><div class="swatches"></div><div class="finishes"></div></li>
 					<li class="xp"><b>+50% XP</b><span>Every level sooner, with its titles and level-only colours.</span><p class="xp-sample"><s>+46 XP</s> <b>+69 XP</b> · 1.4 km</p></li>
 					<li class="board"><b>A ⭐ on the leaderboard</b><span>By your name, for everyone to see.</span><p class="board-row"><i>1</i><b>You</b><span class="star" role="img" aria-label="Supporter Pass">⭐</span><em>52,340</em></p></li>
-					<li class="drives"><b>30 Earth drives a day</b><span>Instead of 1, even once the day's free drives are all taken. ${ FREE_WORLDS } are free for everyone.</span></li>
 				</ul>
 			</div>
 			<div class="buy-area">

@@ -501,7 +501,9 @@ describe( 'Supporter Pass, without it', () => {
 		await page.locator( '#pass' ).waitFor();
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
 		const sheet = page.locator( '#pass' );
-		assert.match( await sheet.textContent(), /38 more rides[\s\S]*whole Garage[\s\S]*on the leaderboard[\s\S]*30 Earth drives a day[\s\S]*Instead of 1/ );
+		// The Earth drives first (since 2026-12-04, the owner's call), then live weather, new.
+		assert.match( await sheet.textContent(), /30 Earth drives a day[\s\S]*Instead of 1[\s\S]*Live weather[\s\S]*38 more rides[\s\S]*whole Garage[\s\S]*on the leaderboard/ );
+		assert.match( ( await sheet.locator( '.perks > li' ).first().textContent() ).trim(), /^30 Earth drives a day/ );
 		assert.match( await sheet.locator( '.rides' ).textContent(), /Thirteen cars, eighteen work vehicles and seven built rides; levels bring nineteen of them too\./ );
 		// Each ride named by its picture, for a screen reader too.
 		assert.equal( await sheet.locator( '.ride-icon' ).count(), SHEET.length );
@@ -512,8 +514,8 @@ describe( 'Supporter Pass, without it', () => {
 		// The picture at the top: an illustration, and said to be one.
 		assert.equal( await sheet.locator( '.hero img' ).evaluate( img => img.complete && img.naturalWidth > 0 ), true );
 		assert.equal( await sheet.locator( '.hero .art-note' ).textContent(), 'Illustration' );
-		// Live weather first, new, with the game's own chip and a tile for each condition in its sky's colours.
-		assert.match( await sheet.locator( '.perks li' ).first().textContent(), /New[\s\S]*Live weather on the real Earth/ );
+		// Live weather, new, with the game's own chip and a tile for each condition in its sky's colours.
+		assert.match( ( await sheet.locator( '.perks > li.weather' ).textContent() ).trim(), /^New[\s\S]*Live weather on the real Earth/ );
 		assert.equal( await sheet.locator( '.weather .weather-chip' ).textContent(), '12°C · Light rain · 30 km/h wind' );
 		assert.deepEqual( await sheet.locator( '.weather .sky b' ).allTextContents(), [ 'Clear', 'Clouds', 'Fog', 'Rain', 'Snow', 'Storms' ] );
 		assert.equal( await sheet.locator( '.weather .sky' ).first().evaluate( tile => getComputedStyle( tile ).backgroundImage.includes( 'gradient' ) ), true );
