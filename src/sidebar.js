@@ -27,7 +27,8 @@ import { createHandles, toScreen } from './handles.js';
 import { createToolbar } from './toolbar.js';
 import { createHistory } from './history.js';
 import { createEditBar } from './edit-bar.js';
-import { clipboardOf, clipboardText, libraryIdsOf, middleOf, parseClipboard, pastedConfig, readStoredClipboard, storeClipboard } from './clipboard.js';
+import { clipboardOf, clipboardText, libraryIdsOf, middleOf, parseClipboard, pastedConfigs, readStoredClipboard, storeClipboard } from './clipboard.js';
+import { withFollowers } from './follow.js';
 import { resolveItem } from './layout.js';
 import { toast } from './placement.js';
 import { BUILD_APP } from './product.js';
@@ -1186,11 +1187,12 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	function deleteItems( entries ) {
 
 		const present = entries.filter( e => models.entries.includes( e ) );
-		const targets = present.filter( e => ! e.locked );
-		// What's set in them (anchor rods in a pour: their kind's follows) goes with them.
-		const ids = new Set( targets.map( e => e.id ).filter( Boolean ) );
-		for ( const e of models.entries ) if ( ! e.locked && ! targets.includes( e ) && ids.has( getKind( e.kind )?.follows?.( e.params ) ) ) targets.push( e );
-		const kept = present.length - targets.length;
+		const chosen = present.filter( e => ! e.locked );
+		// What follows them (anchor rods set in a pour, columns and walls standing on a footing, and
+		// what's set in those: follow.js) goes with them in the same step, the toast naming it.
+		const carried = withFollowers( chosen, models.entries.filter( e => ! e.placing ) ).filter( f => f.leader && ! f.item.locked );
+		const targets = [ ...chosen, ...carried.map( f => f.item ) ];
+		const kept = present.length - chosen.length;
 		if ( targets.length === 0 ) {
 
 			unlockedOf( present, 'delete', 'deleted' );
@@ -1198,12 +1200,14 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		}
 
-		const name = targets.length === 1 ? targets[ 0 ].state.name : itemCount( targets.length );
+		const name = chosen.length === 1 ? chosen[ 0 ].state.name : itemCount( chosen.length );
+		const nameOf = e => e.params?.label || e.state.name;
+		const withThem = carried.length ? `, with ${ carried.map( f => `${ nameOf( f.item ) } (${ getKind( f.item.kind )?.followsKinds ? 'standing on' : 'set in' } ${ chosen.length === 1 && f.leader === chosen[ 0 ] ? 'it' : nameOf( f.leader ) })` ).join( ', ' ) }` : '';
 		const step = removalStep( `delete ${ name }`, targets );
 		history.push( step );
 		step.redo();
 		const note = kept ? ` (${ kept === 1 ? '1 locked item wasn\'t' : `${ kept } locked items weren't` } deleted)` : '';
-		toolbar.offerUndo( `Deleted ${ name }${ note }`, () => history.undo( step ) );
+		toolbar.offerUndo( `Deleted ${ name }${ withThem }${ note }`, () => history.undo( step ) );
 
 	}
 
@@ -1453,7 +1457,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		if ( allowed.length === 0 ) return [];
 		cancelPlacing();
 		cancelDrawing();
-		const configs = allowed.map( item => resolveItem( pastedConfig( item, { east: middle.east + item.east, north: middle.north + item.north } ), library ) );
+		// What followed another copied with it (anchor rods, a column on its footing) follows the copy.
+		const configs = pastedConfigs( allowed, middle ).map( config => resolveItem( config, library ) );
 		// Nothing is pasted onto a locked drawing layer (layers.js): copies from one go on no layer.
 		for ( const config of configs ) if ( config.layer && models.isLayerLocked( { layer: config.layer } ) ) delete config.layer;
 		const epoch = history.epoch;
