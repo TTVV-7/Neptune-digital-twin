@@ -143,6 +143,9 @@ test( 'datum_el, levels as EL; a pedestal against two existing blocks with cast-
 	const saved = items[ 3 ];
 	// Standing on a footing at a level, its levels are known too (and as EL).
 	assert.deepEqual( [ saved.bottom, saved.top, saved.bottom_el, saved.top_el ], [ - 0.5, 0.5, 99.5, 100.5 ] );
+	// Its footing shown poured and stripped, as the editor shows it (not formed under a pedestal).
+	assert.equal( items[ 2 ].params.stage, 'stripped' );
+	assert.ok( ! pedestal.text.includes( 'footing it stands on is shown not yet poured' ) );
 	assert.deepEqual( [ saved.params.against, saved.params.faceOrder, saved.params.dowelFace, saved.params.dowelCount, saved.params.grout, saved.params.pour, saved.params.height ], [ [ 2, 4 ], 'front', 'top', 4, 0.025, 'Pour 2', 1 ] );
 	// Anchor rods in its top: a bolt circle under a grouted plate.
 	const rods = ok( await tool( 'add_embed', { project_id: project, version, into: 3, count: 4, diameter: 0.4, embed: 0.3, projection: 0.15, plate: { width: 0.5, length: 0.5, thickness: 0.025 }, grout: { thickness: 0.03 } } ) );

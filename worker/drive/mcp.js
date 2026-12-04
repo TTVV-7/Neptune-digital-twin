@@ -2153,6 +2153,9 @@ function concreteMaker( args ) {
 
 			footing.id ??= newId();
 			Object.assign( params, { levelBy: 'footing', on: footing.id } );
+			// A footing is poured and stripped before the wall or column on it is formed: shown so, as
+			// the editor does.
+			if ( ! work && ( kind === WALL || kind === COLUMN ) && footing.params && [ 'bars', 'formed' ].includes( normaliseFooting( footing.params ).stage ) ) footing.params.stage = 'stripped';
 
 		}
 
