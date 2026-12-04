@@ -1086,7 +1086,7 @@ test( 'switching to ACI converts the sizes', async () => {
 	const p = await params( w );
 	assert.deepEqual( [ p.code, p.vertSize, p.horizSize ], [ 'aci', '#6', '#5' ] );
 	rows = await panelRows( 'W1' );
-	assert.equal( rows.verticals.value, '#6 (19 mm)' );
+	assert.equal( rows.verticals.value, '#6 (3/4 in)' );
 	// ACI's laps at 25 MPa (3630 psi) and covers in inches: #6 39 in, #5 33 in (top 42).
 	assert.match( rows.laps.value, /^#6 \d+ in; #5 \d+ in, top bars \d+ in \(ACI 318 class B at 3630 psi\)$/ );
 	assert.equal( rows.cover.value, '3 in bottom, 2 in sides and top (F-2)' );

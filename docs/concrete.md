@@ -67,8 +67,25 @@ engineer's, and the bar list isn't a placing drawing. Every P panel says so unde
    spacing), its curtains (by its thickness: two over 210 mm, or one or two) and its dowels into the
    footing it stands on; a slab's bottom and top mats; a column's verticals (how many, what size),
    its ties (size and spacing, 0 for the most the code allows), a round one's hoops or spiral, and
-   whether its verticals run on a compression lap above it for the next lift. **Bar list** opens the
-   pour's list in a card; **Bar list (all pours)** every pour's together.
+   whether its verticals run on a compression lap above it for the next lift (**auto**: unless grout
+   or anchor rods are on its top; **yes** laps them even then, warned that they'd hit the plate,
+   `lap-above-plate`; **no**). **Bar list** opens the pour's list in a card; **Bar list (all
+   pours)** every pour's together.
+9. A footing's, wall's or column's **Level** section has its **top level** (EL with a datum): typing
+   one sets its depth or height, its bottom kept, as the MCP's `top` and `top_el` do.
+10. A column or wall standing on a footing goes with it, as anchor rods go with their pour
+   (`src/follow.js`, by the kinds' `follows`): the footing moved or turned (dragged, R, the MCP's
+   `move_item`), they keep where they stood on it, their rods with them, and an undone move takes them
+   back too. Deleting the footing deletes them too, one step Ctrl+Z takes back, the toast naming them
+   ("Deleted F1, with C1 (standing on it), AR1 (set in C1)"); the MCP's `remove_items` says so in its
+   reply. Copied, duplicated or pasted, a pour brings what follows it, linked to the copy (a footing
+   its columns and walls and their rods, a pedestal its rods); one undo takes the lot away. A column,
+   wall or rods copied without what they stand on stand on the ground, or are set in nothing.
+11. Labels are one item's alone: the MCP's `add_concrete`, `add_concrete_batch`, `add_embed` and
+   `add_existing` refuse one already used by any pour, extruded pour, existing structure or anchor
+   rods (case aside), naming it ("label: there's a C32 already (index 0): give another label, or
+   leave it out for the next free one"); a batch places none. Left out, the next free one, past those
+   of every kind.
 
 The points are dragged, added (the plus between two) and taken out (double-click) with the same
 handles as a trench's; a column's are a rectangle's corners, or a round one's radius. A pour sits on the lowest ground under it, so one drawn in a dug pit or
@@ -368,7 +385,9 @@ outline, as a footing's side boards, no deck or shores.
   it. They run from the bottom (or the pad's top, lapping its dowels) to a compression lap above the
   top for the next lift (or to the top less the cover). A pedestal with grout on its top, or anchor
   rods set in it, has nothing cast on it: its verticals stop at the top less the cover, not up
-  through the base plate, with a note (`no-lap-above`). **Ties** the first half a spacing up, then at
+  through the base plate, with a note (`no-lap-above`). Set to lap above (`lapAbove: true`, saved
+  only when set; `'auto'` the default) they lap anyway, with a warning that they'd hit the plate
+  (`lap-above-plate`). **Ties** the first half a spacing up, then at
   the spacing (by default the most allowed: the least of 16 bars, 48 ties and the least side, A23.3
   7.6.5.2 and ACI 318 25.7.2.1, to 25 mm or an inch under), their 135° hooks at a corner;
   **crossties** where a bar between corners would be next to an unheld one or more than 150 mm (6
@@ -379,7 +398,12 @@ outline, as a footing's side boards, no deck or shores.
 
 Every bar's centreline is worked out once and used three times: drawn at its real diameter (at
 least 6 mm; over 4000 bars in a pour each is drawn with three sides, the mats reading as hatched
-sheets), counted in the bar list, and checked for cover and spacing.
+sheets), counted in the bar list, and checked for cover and spacing. A section through a pour
+(the Section tool, the MCP's `add_section` / `view_section`) draws them too (`barSources` in
+`section-sources.js`): a dot at each bar it cuts, and a line for each bar along it, the nearest of
+its mark within half the gap to the next (so a mat reads as one line, not every bar behind), its
+label giving the size and cover ("F1 bars: 20M, cover 75 bottom, 75 sides"). Dowels and epoxied
+bars are left out (they're drawn as dowels).
 
 ### The bar list
 
@@ -434,7 +458,8 @@ and epoxied into it.
 
 Every pour has a **status** (its P panel's Size section): **new** (to be poured: the default, and not
 saved, so old layouts save byte for byte), **existing** (in place: drawn in flat grey concrete
-hatched at 45°) or **demo** (to be demolished: drawn red and see-through). Existing and demo pours
+hatched at 45°: a smooth anti-aliased line in a 64 px tile, mipmapped and filtered, so it stays a line
+at any distance or angle rather than breaking into zigzags) or **demo** (to be demolished: drawn red and see-through). Existing and demo pours
 have no forms, no bars, nothing to order and no form pressure: their P panel shows only their size,
 level and status, and under **Notes** what they are (existing: check it on site, scan it before
 drilling; demo: the volume to break out and haul, about 2.4 t/m³, and to check it for bars,
@@ -572,7 +597,12 @@ adhesive, a GPR scan).
 They go with what they're set in: moved or turned (dragged, R, the MCP's `move_item`), they keep
 where they stood in it, and an undone move takes them back too; rods moved by themselves keep their
 new place in it. Deleting the pour (or `remove_items`) deletes its rods with it, and Ctrl+Z brings
-both back.
+both back. Copying, duplicating or pasting the pour brings them, set in the copy.
+
+Grout under the plate and grout on the pour's own top: the plate's is the grout there. The pour's
+own isn't drawn, counted or taken off while rods with grouted plates are set in it, said in a note
+on the rods (`grout-plate`) and on the pour (`grout-under-plate`): set the pour's grout to 0 to say
+so.
 
 **Installed** (`install`, P panel): left as it is, cast into new concrete and post-installed into
 existing; `cast-in` (refused into existing work) or `post-installed`, for adhesive anchors drilled
@@ -621,7 +651,11 @@ topmost tier's top edges), `chamferBottom` (the lowest's) and `chamferVertical` 
   12): `face: 'bottom'` down into what it's set on (or `into`), over the part of its footprint over
   it; a face number, or `'against'` (every face lying on `into` within 25 mm), along the part of the
   face and height they share. Into existing work they're drilled and epoxied (dowel-design.js: holes,
-  edge distances, cartridges); into new concrete, cast in. One that finds nothing is flagged.
+  edge distances, cartridges); into new concrete, cast in. One that finds nothing is flagged. In
+  its P panel (Rebar) they're typed as one line, groups split by semicolons: **dowels**
+  "15M@300 bottom; 6 20M face 2 into E1" (a count or `@` a spacing in m, the size, `bottom`,
+  `against` or a face number, and `into` a label); each group keeps the embedment, projection and
+  adhesive of the one it replaces. A part it can't read is toasted and nothing changes.
 - **Pour and grout** as the other pours (`pour`, `grout`), in its P panel too.
 - **Status** new, existing or demo, as other pours.
 
@@ -739,6 +773,11 @@ them.
   `top_el`, `soffit_el`), and every level argument X takes `X_el` instead (`bottom_el`, `top_el`,
   `soffit_el`, `rim_el`, `invert_start_el`, `invert_end_el`, `finished_height_el`, a markup point's
   `up_el`): X = X_el minus the datum. Without one, an `_el` is refused.
+- `move_item` moves and turns what follows the item with it (anchor rods set in it; columns and
+  walls standing on a footing, and their rods), keeping where each stood on it, and says so ("P50
+  (standing on it), AR50 (set in P50) moved with it."); `remove_items` removes them with it ("...
+  went with it."). An ACI pour's reply gives its sizes in inches and feet ("a 15-3/4 in × 15-3/4 in
+  column"), its bars by # size.
 - `add_section`: a section line from `a` to `b` looking `left` or `right`; the reply says which pours
   and existing structures it cuts, and `get_project` lists the sections.
 

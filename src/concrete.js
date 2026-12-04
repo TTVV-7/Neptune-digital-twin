@@ -27,7 +27,7 @@ import { epoxyDowels, withDowels } from './dowel-design.js';
 import { EXISTING } from './existing-design.js';
 import { coveredOf, groutOf, standing, topRings, touchingTiers, workTiers } from './pour-works.js';
 import { takeoff } from './takeoff-design.js';
-import { EXTRUDE } from './extrude-design.js';
+import { EXTRUDE, extrudeRebar } from './extrude-design.js';
 import { extrudeLevelsOf } from './extrude-levels.js';
 import { tiersOf } from './extrude-shape.js';
 import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
@@ -532,6 +532,9 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	}
 
+	// What a wall or column stands on, by id (a footing's; follow.js keeps to those).
+	const standingOn = params => params.levelBy === 'footing' && params.on || null;
+
 	registerKind( FOOTING, {
 		...common,
 		build: params => buildPour( FOOTING, params ),
@@ -565,7 +568,10 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		normalize: normaliseWall,
 		save: saveWall,
 		contains: ( entry, point ) => nearestOnPath( pathOf( entry.params.points ), point.x, - point.z ).d <= entry.params.thickness / 2 + CLICK_REACH,
-		// A copy stands on the ground: it isn't on the footing the original is.
+		// Standing on a footing, it moves, turns, is deleted and is copied with it (follow.js); a copy
+		// pasted without it stands on the ground.
+		follows: standingOn,
+		followsKinds: [ FOOTING ],
 		pasted: params => params.levelBy === 'footing' ? { ...params, levelBy: 'ground', on: '' } : params,
 		fields: gated( WALL_FIELDS() ),
 		resize: {
@@ -629,7 +635,9 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		normalize: normaliseColumn,
 		save: saveColumn,
 		contains: ( entry, point ) => Math.abs( point.x ) <= entry.params.width / 2 + CLICK_REACH && Math.abs( point.z ) <= columnLength( entry.params ) / 2 + CLICK_REACH,
-		// A copy stands on the ground: it isn't on the pad the original is.
+		// As a wall: it follows the footing it stands on.
+		follows: standingOn,
+		followsKinds: [ FOOTING ],
 		pasted: params => params.levelBy === 'footing' ? { ...params, levelBy: 'ground', on: '' } : params,
 		fields: gated( COLUMN_FIELDS() ),
 		resize: {
@@ -663,12 +671,23 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	} );
 
 	// The P panels' fields, in sections: size, level, forms, the pour, the concrete, the view.
-	function levelFields( options ) {
+	// size: the key its top is from ({ key: 'depth' or 'height', min, max }): its top level, typed in,
+	// changes that, its bottom kept (as the MCP's top and top_el do).
+	function levelFields( options, size ) {
 
 		return [
 			{ key: 'levelBy', label: 'bottom', options, section: 'Level' },
 			// Until one is typed in, the level it has now.
 			{ key: 'bottom', label: () => hasDatum() ? 'bottom EL (m)' : 'bottom level (m)', step: 0.01, when: params => params.levelBy === 'level', section: 'Level', get: ( params, entry ) => toShown( params.bottom ?? round( designOf( entry ).levels.bottom, 3 ) ), patch: value => ( { bottom: fromShown( value ) } ) },
+			{ key: 'top', label: () => hasDatum() ? 'top EL (m)' : 'top level (m)', step: 0.01, section: 'Level', get: ( params, entry ) => toShown( round( designOf( entry ).levels.top, 3 ) ), patch: ( value, params, entry ) => {
+
+				const bottom = designOf( entry ).levels.bottom;
+				const want = round( fromShown( value ) - bottom, 3 );
+				if ( ! Number.isFinite( want ) ) return {};
+				if ( want < size.min || want > size.max ) toast?.( `Its top is ${ size.min }–${ size.max } m over its bottom (${ elText( bottom ) }): ${ size.key } ${ want < size.min ? size.min : size.max } m` );
+				return { [ size.key ]: Math.min( size.max, Math.max( size.min, want ) ) };
+
+			} },
 		];
 
 	}
@@ -727,7 +746,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'width', label: params => strip( params ) ? 'width (m)' : 'width, across (m)', min: 0.2, max: 10, step: 0.05, section: 'Size' },
 			{ key: 'length', label: 'length, along (m)', min: 0.2, max: 20, step: 0.05, when: params => ! strip( params ), section: 'Size' },
 			{ key: 'depth', label: 'depth (m)', min: 0.1, max: 3, step: 0.025, section: 'Size' },
-			...levelFields( LEVEL_BY ),
+			...levelFields( LEVEL_BY, { key: 'depth', min: 0.1, max: 3 } ),
 			{ key: 'forms', label: 'forms', options: FOOTING_FORMS, section: 'Forms' },
 			{ key: 'surface', label: 'surface left', options: SURFACE_OPTIONS, when: params => params.forms === 'ply' || params.depth > BOARD_MOST, section: 'Forms' },
 			...pourFields( params => params.forms === 'ply' ),
@@ -780,7 +799,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'width', label: params => isRound( params ) ? 'diameter (m)' : params.section === 'rect' ? 'width, across (m)' : 'side (m)', min: 0.15, max: 3, step: 0.025, section: 'Size' },
 			{ key: 'length', label: 'length, along (m)', min: 0.15, max: 3, step: 0.025, when: params => params.section === 'rect', section: 'Size' },
 			{ key: 'height', label: 'height (m)', min: 0.3, max: 15, step: 0.05, section: 'Size' },
-			...levelFields( COLUMN_LEVEL_BY ),
+			...levelFields( COLUMN_LEVEL_BY, { key: 'height', min: 0.3, max: 15 } ),
 			{ key: 'forms', label: 'forms', options: COLUMN_FORMS( 'square' ), when: params => ! isRound( params ), section: 'Forms' },
 			{ key: 'forms', label: 'forms', options: COLUMN_FORMS( 'round' ), when: isRound, section: 'Forms' },
 			{ key: 'surface', label: 'surface left', options: SURFACE_OPTIONS, when: params => params.forms === 'job-built', section: 'Forms' },
@@ -792,7 +811,8 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'tieType', label: 'held by', options: TIE_TYPES, when: isRound, section: 'Rebar' },
 			...sizeFields( 'tieSize', 'ties' ),
 			{ key: 'tieAt', label: params => isRound( params ) && params.tieType === 'spiral' ? 'spiral pitch (m, 0 = 75 mm clear)' : 'ties apart (m, 0 = the most allowed)', min: 0, max: 1, step: 0.025, section: 'Rebar' },
-			{ key: 'lapAbove', label: 'verticals lapped above for the next lift', type: 'boolean', section: 'Rebar' },
+			// auto laps them unless grout or anchor rods are on its top; yes laps them even then (warned).
+			{ key: 'lapAbove', label: 'verticals lapped above for the next lift', options: { 'auto: not under grout or a base plate': 'auto', yes: 'yes', no: 'no' }, section: 'Rebar', get: params => params.lapAbove === true ? 'yes' : params.lapAbove === false ? 'no' : 'auto', patch: value => ( { lapAbove: value === 'yes' ? true : value === 'no' ? false : 'auto' } ) },
 		];
 
 	}
@@ -804,7 +824,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			{ key: 'label', label: 'label', type: 'text', section: 'Size' },
 			{ key: 'thickness', label: 'thickness (m)', min: 0.1, max: 1.5, step: 0.025, section: 'Size' },
 			{ key: 'height', label: 'height (m)', min: 0.3, max: 12, step: 0.05, section: 'Size' },
-			...levelFields( WALL_LEVEL_BY ),
+			...levelFields( WALL_LEVEL_BY, { key: 'height', min: 0.3, max: 12 } ),
 			{ key: 'forms', label: 'forms', options: WALL_FORMS, section: 'Forms' },
 			{ key: 'ply', label: 'sheathing', options: PLY_OPTIONS, when: jobBuilt, section: 'Forms' },
 			{ key: 'stud', label: 'studs', options: STUD_OPTIONS, when: jobBuilt, section: 'Forms' },
@@ -841,8 +861,13 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 		if ( entry.kind === COLUMN ) {
 
-			const section = params.section === 'round' ? `${ Math.round( params.width * 1000 ) } mm round` : `${ Math.round( params.width * 1000 ) } × ${ Math.round( columnLength( params ) * 1000 ) } mm`;
-			return `${ section }, ${ params.height.toFixed( 2 ) } m tall`;
+			// By ACI, its section in inches ("11-3/4 in × 11-3/4 in"); its height in metres as the site's
+			// levels are, with feet and inches after.
+			const aci = params.code === 'aci';
+			const section = aci
+				? ( params.section === 'round' ? `${ sizeWords( params.width, 'aci' ) } round` : `${ sizeWords( params.width, 'aci' ) } × ${ sizeWords( columnLength( params ), 'aci' ) }` )
+				: params.section === 'round' ? `${ Math.round( params.width * 1000 ) } mm round` : `${ Math.round( params.width * 1000 ) } × ${ Math.round( columnLength( params ) * 1000 ) } mm`;
+			return `${ section }, ${ params.height.toFixed( 2 ) } m tall${ aci ? ` (${ sizeWords( params.height, 'aci' ) })` : '' }`;
 
 		}
 
@@ -1128,9 +1153,13 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	// --- the Show panel --------------------------------------------------------------------------
 
+	// The new extruded pours (extrude.js) are counted here too: their forms and bars follow these rows.
+	const newExtrudes = () => extrudes().filter( entry => entry.params.status === 'new' );
+
 	layers.addLayer( 'formwork', {
 		name: 'Formwork',
-		count: () => pours().filter( entry => ! isExisting( entry.params ) ).filter( entry => entry.params.stage === 'formed' || entry.params.stage === 'poured' || ( entry.params.stage === 'bars' && entry.kind === SLAB && entry.params.support !== 'on-grade' ) ).filter( entry => ! ( entry.kind === FOOTING && entry.params.forms === 'earth' ) ).length,
+		count: () => pours().filter( entry => ! isExisting( entry.params ) ).filter( entry => entry.params.stage === 'formed' || entry.params.stage === 'poured' || ( entry.params.stage === 'bars' && entry.kind === SLAB && entry.params.support !== 'on-grade' ) ).filter( entry => ! ( entry.kind === FOOTING && entry.params.forms === 'earth' ) ).length
+			+ newExtrudes().filter( entry => ( entry.params.stage === 'formed' || entry.params.stage === 'poured' ) && entry.params.forms !== 'earth' ).length,
 		setShown: on => {
 
 			formsShown = on;
@@ -1142,7 +1171,8 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	layers.addLayer( 'rebar', {
 		name: 'Rebar',
-		count: () => pours().filter( entry => ! isExisting( entry.params ) && ( entry.params.stage === 'bars' || entry.params.stage === 'formed' ) ).filter( entry => designOf( entry ).rebar.bars.length ).length,
+		count: () => pours().filter( entry => ! isExisting( entry.params ) && ( entry.params.stage === 'bars' || entry.params.stage === 'formed' ) ).filter( entry => designOf( entry ).rebar.bars.length ).length
+			+ newExtrudes().filter( entry => ( entry.params.stage === 'bars' || entry.params.stage === 'formed' ) && extrudeRebar( entry.params ).bars.length ).length,
 		setShown: on => {
 
 			barsShown = on;

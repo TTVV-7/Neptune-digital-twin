@@ -6,7 +6,9 @@
 // dowels cast in and drilled and epoxied (adhesive cartridges, a GPR scan), grout, add_embed (an
 // anchor rod bolt circle with its plate and grout), takeoff grouped three ways with trucks per pour
 // and CSV, add_concrete_batch ("$0" references, all or nothing, embeds in it), a stale version
-// passing over appends only (parallel add_embed calls all landing), and post-installed anchor rods.
+// passing over appends only (parallel add_embed calls all landing), post-installed anchor rods,
+// labels refused where one's already used, an ACI pour's reply in inches and feet, and a column on a
+// footing moving, turning and going with it.
 // TEST_BUILD_MCP_CONCRETE_PORT (7611 unless given).
 
 import assert from 'node:assert/strict';
@@ -150,7 +152,7 @@ test( 'datum_el, levels as EL; a pedestal against two existing blocks with cast-
 	// Anchor rods in its top: a bolt circle under a grouted plate.
 	const rods = ok( await tool( 'add_embed', { project_id: project, version, into: 3, count: 4, diameter: 0.4, embed: 0.3, projection: 0.15, plate: { width: 0.5, length: 0.5, thickness: 0.025 }, grout: { thickness: 0.03 } } ) );
 	assert.match( rods.text, /^Placed AR1 \(index 4\), 4 3\/4" anchor rods in a 400 mm bolt circle into P1 \(cast in\), its top at 0\.5 m \(EL 100\.500\)\. Rods: AR1-1: 4 × 3\/4" × 490 mm/ );
-	assert.match( rods.text, /12 nuts, 12 washers, a setting template, a 500 × 500 × 25 mm base plate/ );
+	assert.match( rods.text, /12 nuts, 12 washers, a setting template, a 500 mm × 500 mm × 25 mm base plate/ );
 	assert.match( rods.text, /Non-shrink grout under the plate, 30 mm: 0\.011 m³, 1 × 25 kg bag/ );
 	assert.match( rods.text, /ACI 318-19 Chapter 17 \/ CSA A23\.3-19 Annex D/ );
 	( { version, items } = await listed() );
@@ -220,7 +222,8 @@ test( 'takeoff: by status, label and pour, trucks per pour, CSV', async () => {
 	assert.ok( groups.includes( 'Pour 1' ) && groups.includes( 'Pour 2' ) && groups.includes( '(no pour)' ), groups.join() );
 	const two = byPour.rows.find( r => r.group === 'Pour 2' );
 	assert.deepEqual( [ two.items, two.trucks, two.dowels, two.holes, two.anchor_rods ], [ [ 'P1', 'AR1' ], 1, 4, 0, { '3/4" × 490 mm': 4 } ] );
-	assert.ok( two.grout_m3 > 0.03 && two.grout_bags >= 3 );
+	// Only the plate's 30 mm: P1's own 25 mm under the plate isn't counted (the plate's grout is the grout there).
+	assert.ok( two.grout_m3 > 0.005 && two.grout_m3 < 0.02 && two.grout_bags === 1, JSON.stringify( two ) );
 	const none = byPour.rows.find( r => r.group === '(no pour)' );
 	assert.ok( none.cartridges[ '500 mL HIT-RE500' ] === 1 && none.holes === 4, JSON.stringify( none ) );
 	assert.ok( byPour.total.rebar_kg > 0 && byPour.total.order_yd3 > 0 && byPour.total.form_contact_m2 > 0 );
@@ -398,7 +401,7 @@ test( 'add_embed install: post-installed (HIT-RE500 V3, embedded 200) into a new
 	const e1 = items.findIndex( i => i.label === 'E1' );
 	const post = ok( await tool( 'add_embed', { project_id: project, version, into: p1, size: 'M20', count: 4, diameter: 0.6, embed: 0.2, projection: 0.1, install: 'post-installed', adhesive: 'HIT-RE500 V3', label: 'PA1' } ) );
 	assert.match( post.text, /into P1 \(post-installed: drilled and bonded\)/ );
-	assert.match( post.text, /Rods: PA1-1: 4 × M20 × 340 mm \(200 embedded \+ 100 out \+ the nut and washer, threaded full length\)/ );
+	assert.match( post.text, /Rods: PA1-1: 4 × M20 × 340 mm \(200 mm embedded \+ 100 mm out \+ the nut and washer, threaded full length\)/ );
 	assert.match( post.text, /4 nuts, 4 washers/ );
 	assert.doesNotMatch( post.text, /template|GPR/ );
 	assert.match( post.text, /4 holes 24 mm across, 200 mm deep; about \d+ mL of adhesive a hole, \d+ mL in all: 1 × 500 mL cartridge of Hilti HIT-RE 500 V3 epoxy/ );
@@ -477,5 +480,63 @@ test( 'with a datum: an extruded pour\'s reply gives its levels as EL too', asyn
 	project = ok( await tool( 'create_project', { name: 'Thrust block', blank: true, datum_el: 50 } ) ).value.project_id;
 	const block = ok( await tool( 'add_concrete', { project_id: project, element: 'extrude', points: [ { east: - 1.5, north: - 1 }, { east: 1, north: - 1 }, { east: 1.5, north: 0 }, { east: 1, north: 1 }, { east: - 1.5, north: 1 } ], bottom_el: 48.8, top_el: 49.9, label: 'TB1' } ) );
 	assert.match( block.text, /its bottom at -1\.200 m \(EL 48\.800\), its top at -0\.100 m \(EL 49\.900\)/ );
+
+} );
+
+test( 'labels are one pour\'s alone: add_concrete and add_concrete_batch refuse one already used, naming it', async () => {
+
+	project = ok( await tool( 'create_project', { name: 'Labels', blank: true } ) ).value.project_id;
+	ok( await tool( 'add_concrete', { project_id: project, element: 'column', east: 0, north: 0, label: 'C32' } ) );
+	const again = await tool( 'add_concrete', { project_id: project, element: 'column', east: 5, north: 0, label: 'c32' } );
+	assert.equal( again.error, true );
+	assert.match( again.text, /label: there's a C32 already \(index 0\): give another label, or leave it out for the next free one/ );
+	// In a batch: the second C32 clashes with the first, and nothing is placed.
+	const batch = await tool( 'add_concrete_batch', { project_id: project, elements: [ { element: 'column', east: 10, north: 0, label: 'C40' }, { element: 'column', east: 12, north: 0, label: 'C40' } ] } );
+	assert.equal( batch.error, true );
+	assert.match( batch.text, /elements\[1\] \(column\): label: there's a C40 already \(index 1\).*Nothing was placed\./ );
+	// Across kinds too: anchor rods, extruded pours and existing work share them.
+	assert.match( ( await tool( 'add_existing', { project_id: project, east: 20, north: 0, width: 1, length: 1, label: 'C32' } ) ).text, /there's a C32 already/ );
+	assert.match( ( await tool( 'add_concrete', { project_id: project, element: 'extrude', points: [ { east: 30, north: 0 }, { east: 31, north: 0 }, { east: 31, north: 1 } ], height: 1, label: 'C32' } ) ).text, /there's a C32 already/ );
+	const { items } = await listed();
+	assert.equal( items.length, 1 );
+	// Left out, the next free one, past those of any kind.
+	ok( await tool( 'add_concrete', { project_id: project, element: 'column', east: 40, north: 0 } ) );
+	assert.equal( ( await listed() ).items.at( - 1 ).label, 'C33' );
+
+} );
+
+test( 'an ACI pour\'s reply gives its sizes in inches and feet, # bars, not mm', async () => {
+
+	const pad = ok( await tool( 'add_concrete', { project_id: project, element: 'pad-footing', east: 60, north: 0, width: 1.8, length: 1.8, depth: 0.15, code: 'aci', bars: { size: '#5', spacing: 0.3 } } ) );
+	assert.ok( ! /\d mm\b/.test( pad.text ), pad.text.match( /.{80}\d mm\b.{20}/ )?.[ 0 ] );
+	assert.match( pad.text, /#5/ );
+	const { version, items } = await listed();
+	const column = ok( await tool( 'add_concrete', { project_id: project, version, element: 'column', on: items.length - 1, east: 60, north: 0, width: 0.3, height: 6, code: 'aci', bars: { size: '#8', count: 4 } } ) );
+	assert.ok( ! /\d mm\b/.test( column.text ), column.text.match( /.{80}\d mm\b.{20}/ )?.[ 0 ] );
+	assert.match( column.text, /\d+(-\d+\/\d+)? in\b|\d+'-\d+"/ );
+
+} );
+
+test( 'move_item and remove_items: a column standing on a footing moves and turns with it, its rods too, and goes with it', async () => {
+
+	let { items, version } = await listed();
+	const before = items.length;
+	ok( await tool( 'add_concrete_batch', { project_id: project, version, elements: [
+		{ element: 'pad-footing', east: 80, north: 0, width: 2, length: 2, depth: 0.5, label: 'F50' },
+		{ element: 'column', on: '$0', east: 80.2, north: 0, width: 0.6, height: 1.2, label: 'P50' },
+		{ element: 'embed', into: '$1', rows: 2, cols: 2, spacing: 0.3, label: 'AR50' },
+	] } ) );
+	( { items, version } = await listed() );
+	const moved = ok( await tool( 'move_item', { project_id: project, version, index: before, east: 90, north: 0, heading: 90 } ) );
+	assert.match( moved.text, /P50 \(standing on it\), AR50 \(set in P50\) moved with it/ );
+	( { items, version } = await listed() );
+	// 200 mm east of the footing's middle, turned a quarter: 200 mm south of it.
+	const column = items.find( i => i.label === 'P50' );
+	assert.deepEqual( [ column.east, column.north, column.heading ], [ 90, - 0.2, 90 ] );
+	const rods = items.find( i => i.label === 'AR50' );
+	assert.deepEqual( [ rods.east, rods.north, rods.heading ], [ 90, - 0.2, 90 ] );
+	const gone = ok( await tool( 'remove_items', { project_id: project, version, indexes: [ before ] } ) );
+	assert.match( gone.text, /^Removed 3: .* P50 \(standing on F50\), AR50 \(set in P50\) went with it\./ );
+	assert.equal( ( await listed() ).items.length, before );
 
 } );

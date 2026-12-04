@@ -34,7 +34,7 @@ test( 'bars: sizes, masses and soft conversions', () => {
 	for ( const [ size, b ] of Object.entries( R.BARS ) ) assert.ok( Math.abs( b.kg - Math.PI / 4 * b.db ** 2 * 7850 ) <= 0.01 * b.kg, size );
 	assert.ok( Math.abs( R.BARS[ '15M' ].kg - 200 * 7850 / 1e6 ) <= 0.01 * R.BARS[ '15M' ].kg );
 	assert.deepEqual( Object.values( R.BAR_OPTIONS( 'csa' ) ), [ '10M', '15M', '20M', '25M', '30M', '35M', '45M', '55M' ] );
-	assert.equal( Object.keys( R.BAR_OPTIONS( 'aci' ) )[ 2 ], '#5 (16 mm)' );
+	assert.equal( Object.keys( R.BAR_OPTIONS( 'aci' ) )[ 2 ], '#5 (5/8 in)' );
 
 } );
 
@@ -577,5 +577,16 @@ test( 'a pedestal with grout on top, or anchor rods in it, laps no verticals up 
 	assert.ok( capped.total < lapped.plan.total, 'less steel' );
 	assert.equal( B.lapsAbove( p ), true );
 	assert.equal( B.lapsAbove( { ...p, lapAbove: false } ), false );
+	// Set to lap above (not left at auto), it laps even capped, warned that the bars would hit the plate.
+	const set = D.normaliseColumn( { ...column, lapAbove: true } );
+	const forced = B.pourRebar( D.COLUMN, set, D.pourShape( D.COLUMN, set ), null, { on: { params: D.normaliseFooting( pad ) }, capped: true } );
+	assert.ok( topOf( forced ) > 1.2 + 0.4 );
+	assert.match( forced.flags.find( f => f.id === 'lap-above-plate' ).text, /up through the anchor rods' base plate on its top: they'd hit the plate/ );
+	assert.equal( forced.flags.find( f => f.id === 'lap-above-plate' ).level, 'warn' );
+	assert.ok( ! forced.flags.some( f => f.id === 'no-lap-above' ) );
+	assert.ok( ! lapped.plan.flags.some( f => f.id === 'lap-above-plate' ), 'set, with nothing on its top: no warning' );
+	assert.ok( ! barsIn( D.COLUMN, { ...column, lapAbove: true }, pad ).plan.flags.some( f => f.id === 'lap-above-plate' ) );
+	// Saved: auto left out, yes and no kept.
+	assert.deepEqual( [ 'auto', true, false, undefined ].map( v => D.saveColumn( D.normaliseColumn( { ...column, lapAbove: v } ) ).lapAbove ), [ undefined, true, false, undefined ] );
 
 } );

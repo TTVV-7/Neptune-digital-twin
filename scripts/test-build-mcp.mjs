@@ -975,7 +975,7 @@ test( 'add_concrete: footings, walls, slabs and columns with their forms and bar
 	assert.deepEqual( pad.params, { label: 'F2', shape: 'pad', width: 1.8, length: 1.8, depth: 0.6, matSize: '20M', matAt: 0.25 } );
 	const column = await tool( 'add_concrete', { project_id: pours, version, element: 'column', east: 30, north: 20, on: pad.index, code: 'aci', bars: { size: '#9', count: 8, ties: { size: '#3' } } } );
 	assert.equal( column.error, false, column.text );
-	assert.match( column.text, /^Placed C1, a 400 × 400 mm column, 3\.00 m tall, standing on F2 \(dowelled into it\)/ );
+	assert.match( column.text, /^Placed C1, a 15-3\/4 in × 15-3\/4 in column, 3\.00 m tall, standing on F2 \(dowelled into it\)/ );
 	assert.match( column.text, /Rebar: [\d.]+ kg .*#9 [\d.]+ kg, #3 [\d.]+ kg/ );
 	item = await saved();
 	assert.deepEqual( item.params, { label: 'C1', code: 'aci', levelBy: 'footing', on: list[ pad.index ].id ?? ( await items() ).items[ pad.index ].id, barSize: '#9' } );

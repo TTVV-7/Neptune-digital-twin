@@ -232,6 +232,28 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 
 	} ).filter( Boolean );
 	const drawn = params => isNew( params ) && !! params.bars;
+	// Its dowels as the P panel writes and reads them (extrude-design.js dowelsOf keeps the rest).
+	const dowelsText = ( dowels, entry ) => dowels.map( d => {
+
+		const into = d.into ? models.entries.find( e => e.id === d.into && ! e.placing ) : null;
+		const face = typeof d.face === 'number' ? `face ${ d.face }` : d.face;
+		return `${ d.count ? `${ d.count } ${ d.size }` : `${ d.size }@${ Math.round( d.spacing * 1000 ) }` } ${ face }${ into && into !== entry ? ` into ${ labelOfEntry( into ) }` : '' }`;
+
+	} ).join( '; ' );
+	const dowelFrom = ( text, entry, was = {} ) => {
+
+		const m = text.match( /^(?:(\d+)\s+)?(#?\d+M?)(?:\s*@\s*([\d.]+))?\s+(bottom|against|(?:face\s*)?(\d+))(?:\s+into\s+(\S+))?$/i );
+		if ( ! m || ( ! m[ 1 ] && ! m[ 3 ] ) ) return null;
+		const size = m[ 2 ].toUpperCase();
+		if ( ! BARS[ size ] ) return null;
+		const into = m[ 6 ] ? named( entry, m[ 6 ] ) : null;
+		if ( m[ 6 ] && ! into ) return null;
+		const at = Number( m[ 3 ] );
+		const face = m[ 5 ] ? Number( m[ 5 ] ) : m[ 4 ].toLowerCase();
+		const { embed = 0, projection = 0, adhesive = 'epoxy' } = was ?? {};
+		return { into: into ? models.idOf( into ) : '', face, size, count: m[ 1 ] ? Number( m[ 1 ] ) : 0, spacing: m[ 1 ] ? 0 : at >= 10 ? at / 1000 : at, embed, projection, adhesive };
+
+	};
 	// What it can be set on: a pour, an existing structure or another extruded pour, by its label.
 	const named = ( entry, text ) => {
 
@@ -344,6 +366,25 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 					else delete b.mid;
 
 				} ) },
+			// Its dowels, one group a part: "15M@300 bottom", "6 20M face 2", "15M@400 against into E1";
+			// what each part leaves out (embedment, projection, adhesive) kept from the group it replaces.
+			{ key: 'dowelsText', label: 'dowels (15M@300 bottom; 6 20M face 2 into E1)', type: 'text', section: 'Rebar', when: isNew,
+				get: ( params, entry ) => dowelsText( params.dowels, entry ),
+				patch: ( value, params, entry ) => {
+
+					const parts = String( value ).split( /[;\n]/ ).map( part => part.trim() ).filter( Boolean );
+					const dowels = parts.map( ( part, i ) => dowelFrom( part, entry, params.dowels[ i ] ) );
+					const bad = parts.filter( ( part, i ) => ! dowels[ i ] );
+					if ( bad.length ) {
+
+						toast?.( `Dowels as "15M@300 bottom", "6 20M face 2" or "15M@400 against into E1" (bottom, against or a face number; into a label): ${ bad.join( '; ' ) } isn't one.` );
+						return {};
+
+					}
+
+					return { dowels };
+
+				} },
 			{ key: 'barsCover', label: 'cover (mm, 0 = 75 to earth, 50 formed)', min: 0, max: 150, step: 5, section: 'Rebar', when: drawn,
 				get: params => Math.round( ( params.bars?.cover ?? 0 ) * 1000 ),
 				patch: ( value, params ) => barsWith( params, b => {

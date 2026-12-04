@@ -94,6 +94,20 @@ const LAYDOWN_SIZE = 1000;
 // version.
 const POUR_KINDS = { 'strip-footing': FOOTING, 'pad-footing': FOOTING, wall: WALL, slab: SLAB, column: COLUMN };
 const POUR_ELEMENTS = Object.keys( POUR_KINDS );
+
+// Pours, extruded pours, existing work and anchor rods are named by their labels (on, against, the
+// takeoff's rows, the editor's P panels), so a label is one item's alone, whatever its case: one
+// already used is refused, as a section's is. labelsIn: those used, for the next free one.
+const LABELLED = new Set( [ FOOTING, WALL, SLAB, COLUMN, EXTRUDE, EXISTING, EMBED ] );
+const labelsIn = layout => layout.items.filter( item => LABELLED.has( item.kind ) ).map( item => item.params?.label );
+function labelFree( layout, label ) {
+
+	const want = String( label ?? '' ).trim().toLowerCase();
+	const at = want ? layout.items.findIndex( item => LABELLED.has( item.kind ) && String( item.params?.label ?? '' ).trim().toLowerCase() === want ) : - 1;
+	if ( at >= 0 ) throw new ToolError( `label: there's a ${ layout.items[ at ].params.label } already (index ${ at }): give another label, or leave it out for the next free one` );
+	return label;
+
+}
 const POUR_SHARED = [ 'label', 'fc', 'exposure', 'code', 'bars', 'status', 'against', 'against_faces', 'against_item', 'dowels', 'pour', 'grout', 'top' ];
 // What an existing or demo pour doesn't take: it has no forms, bars or pour.
 const POUR_NOT_EXISTING = [ 'against', 'against_faces', 'against_item', 'dowels', 'grout', 'bars', 'forms', 'tie', 'stud', 'waler', 'surface', 'support', 'beams', 'reshores', 'buggies', 'rate', 'temp', 'cement', 'placement' ];
@@ -306,7 +320,7 @@ const TOOLS = [
 		run: addManhole,
 	},
 	{
-		name: 'add_concrete', title: 'Place a concrete pour', description: `A concrete pour drawn at real size with the forms a crew would build for it and the bars a rodbuster would place in it, as the editor's Footing, Wall, Slab and Column tools make them. element: strip-footing (along points, 2 to 50, loop: true to close it; 0.6 m wide, 0.3 m deep unless width and depth are given; forms lumber (side boards on stakes, to 0.6 m deep), ply (a short wall form) or earth (cast against it); bars { size, count, top_count, cross: { size, spacing } }, 2-15M along its bottom by default), pad-footing (east, north, heading; width across, length along, depth; 1.5 × 1.5 × 0.3 m; forms as a strip's; bars { size, spacing, top_spacing }, a 15M mat at 0.3 m each way), wall (along points, loop: true to close it; 0.2 m thick, 2.4 m tall; forms job-built (Plyform, 2x4 or 2x6 studs, doubled walers, ties: snap 10.0 kN, snap-heavy 14.9, coil 26.7, she-bolt 40.0, spaced from the concrete's pressure by ACI 347), hand-set (aluminium panels rated 50 kPa) or gang (crane-set panels rated 80 kPa), a panel past its rating flagged with the fastest pour it takes; on: the get_project index of the strip or pad footing it stands on (its path within it; needs version), dowelled into it; bars { vertical: { size, spacing }, horizontal: { size, spacing }, curtains: 1 or 2, dowels }, 15M at 0.4 m both ways, two curtains over 210 mm thick), slab (a suspended slab round points, 3 to 50, no edges crossing; 200 mm thick, its soffit soffit_height m over the ground (3) or at a soffit level; support post-shores (steel, 20 kN), alu-shores (45 kN), frames (22 kN a leg) or on-grade, under aluminium or timber (H20) joists and stringers, reshores 0 to 3 levels below, buggies for motorized buggies' heavier live load; bars { bottom: { size, spacing }, top: { size, spacing } }, a 15M bottom mat at 0.3 m) or column (east, north, heading; section square, rect or round; 400 mm square, 3 m tall; width (and length for rect) or diameter; forms job-built (ply with column clamps) or steel for square and rect, tube (fibre, Sonotube-type) or steel-round for round; on: a pad footing's index; bars { size, count, ties: { size, spacing, type: ties or spiral }, lap_above }, 8-25M with 10M ties at the most the code allows). Every element takes label (F1, W1, S1, C1... in turn unless given), fc (MPa: ${ Object.values( FC ).join( ', ' ) }), exposure (CSA A23.1: ${ Object.keys( EXPOSURES ).join( ', ' ) }), code (csa: metric bars 10M to 55M by CSA A23.1/A23.3, or aci: #3 to #18 by ACI 318; sizes in the other system are refused), bottom (m above the site point, else on the ground under it; a slab's is soffit), and for walls, columns and ply footings the pour: rate (m/h), temp (°C), cement and placement. Existing work: status existing or demo (drawn for reference or to remove: no forms, bars or order); on also takes an existing structure (add_existing) or existing pour, for any element but a slab; against_faces: faces cast against existing work or the earth, no forms there (${ FACES_HELP }); against_item: the get_project index (or indexes) of existing work it's cast against: the faces lying on each (within 25 mm, sharing height), formed above or below it (needs version); against: either (a bare number is an index with version, else a face). top (or top_el) instead of height (a wall's, column's), depth (a footing's) or thickness (a slab's, over its soffit level). dowels: { size, count or spacing, embed, projection, into (an index: existing work, drilled and epoxied; or the new footing it stands on, cast in), adhesive (${ Object.keys( ADHESIVES ).join( ', ' ) }), face ('top' or face numbers) }: hole, embedment, edge distance, spacing and adhesive cartridges (typical, verify with the maker). pour: a pour group ('Pour 1') for takeoff's trucks. grout: { thickness (m), type: non-shrink } on its top. The reply: the concrete to order (m³, yd³), form contact (faces cast against and formed, with their compass directions), the forms or shoring on level ground, the rebar by size, the dowels and adhesive, grout, and the checks; the editor has the bar list. ${ CONCRETE_AID }`,
+		name: 'add_concrete', title: 'Place a concrete pour', description: `A concrete pour drawn at real size with the forms a crew would build for it and the bars a rodbuster would place in it, as the editor's Footing, Wall, Slab and Column tools make them. element: strip-footing (along points, 2 to 50, loop: true to close it; 0.6 m wide, 0.3 m deep unless width and depth are given; forms lumber (side boards on stakes, to 0.6 m deep), ply (a short wall form) or earth (cast against it); bars { size, count, top_count, cross: { size, spacing } }, 2-15M along its bottom by default), pad-footing (east, north, heading; width across, length along, depth; 1.5 × 1.5 × 0.3 m; forms as a strip's; bars { size, spacing, top_spacing }, a 15M mat at 0.3 m each way), wall (along points, loop: true to close it; 0.2 m thick, 2.4 m tall; forms job-built (Plyform, 2x4 or 2x6 studs, doubled walers, ties: snap 10.0 kN, snap-heavy 14.9, coil 26.7, she-bolt 40.0, spaced from the concrete's pressure by ACI 347), hand-set (aluminium panels rated 50 kPa) or gang (crane-set panels rated 80 kPa), a panel past its rating flagged with the fastest pour it takes; on: the get_project index of the strip or pad footing it stands on (its path within it; needs version), dowelled into it; bars { vertical: { size, spacing }, horizontal: { size, spacing }, curtains: 1 or 2, dowels }, 15M at 0.4 m both ways, two curtains over 210 mm thick), slab (a suspended slab round points, 3 to 50, no edges crossing; 200 mm thick, its soffit soffit_height m over the ground (3) or at a soffit level; support post-shores (steel, 20 kN), alu-shores (45 kN), frames (22 kN a leg) or on-grade, under aluminium or timber (H20) joists and stringers, reshores 0 to 3 levels below, buggies for motorized buggies' heavier live load; bars { bottom: { size, spacing }, top: { size, spacing } }, a 15M bottom mat at 0.3 m) or column (east, north, heading; section square, rect or round; 400 mm square, 3 m tall; width (and length for rect) or diameter; forms job-built (ply with column clamps) or steel for square and rect, tube (fibre, Sonotube-type) or steel-round for round; on: a pad footing's index; bars { size, count, ties: { size, spacing, type: ties or spiral }, lap_above (true: lapped for the next lift even under grout or anchor rods, false: stopped under its top; left out, lapped unless grout or rods are on it) }, 8-25M with 10M ties at the most the code allows). Every element takes label (F1, W1, S1, C1... in turn unless given), fc (MPa: ${ Object.values( FC ).join( ', ' ) }), exposure (CSA A23.1: ${ Object.keys( EXPOSURES ).join( ', ' ) }), code (csa: metric bars 10M to 55M by CSA A23.1/A23.3, or aci: #3 to #18 by ACI 318; sizes in the other system are refused), bottom (m above the site point, else on the ground under it; a slab's is soffit), and for walls, columns and ply footings the pour: rate (m/h), temp (°C), cement and placement. Existing work: status existing or demo (drawn for reference or to remove: no forms, bars or order); on also takes an existing structure (add_existing) or existing pour, for any element but a slab; against_faces: faces cast against existing work or the earth, no forms there (${ FACES_HELP }); against_item: the get_project index (or indexes) of existing work it's cast against: the faces lying on each (within 25 mm, sharing height), formed above or below it (needs version); against: either (a bare number is an index with version, else a face). top (or top_el) instead of height (a wall's, column's), depth (a footing's) or thickness (a slab's, over its soffit level). dowels: { size, count or spacing, embed, projection, into (an index: existing work, drilled and epoxied; or the new footing it stands on, cast in), adhesive (${ Object.keys( ADHESIVES ).join( ', ' ) }), face ('top' or face numbers) }: hole, embedment, edge distance, spacing and adhesive cartridges (typical, verify with the maker). pour: a pour group ('Pour 1') for takeoff's trucks. grout: { thickness (m), type: non-shrink } on its top. The reply: the concrete to order (m³, yd³), form contact (faces cast against and formed, with their compass directions), the forms or shoring on level ground, the rebar by size, the dowels and adhesive, grout, and the checks; the editor has the bar list. ${ CONCRETE_AID }`,
 		inputSchema: { type: 'object', properties: {
 			...project,
 			element: { type: 'string', enum: POUR_ELEMENTS },
@@ -425,12 +439,12 @@ const TOOLS = [
 		run: addSection,
 	},
 	{
-		name: 'move_item', title: 'Move an item', description: 'Move or turn something already placed (its index from get_project). Not one that\'s locked: the person unlocks it in the editor first.',
+		name: 'move_item', title: 'Move an item', description: 'Move or turn something already placed (its index from get_project). Anchor rods set in it, and the columns and walls standing on a footing, move and turn with it. Not one that\'s locked: the person unlocks it in the editor first.',
 		inputSchema: { type: 'object', properties: { ...project, ...version, index: { type: 'number' }, east: { type: 'number' }, north: { type: 'number' }, heading: { type: 'number' } }, required: [ 'project_id', 'version', 'index' ] },
 		run: moveItem,
 	},
 	{
-		name: 'remove_items', title: 'Remove items', description: 'Remove things already placed, by their indexes from get_project. Not those that are locked: the person unlocks them in the editor first.',
+		name: 'remove_items', title: 'Remove items', description: 'Remove things already placed, by their indexes from get_project. Anchor rods set in what goes, and the columns and walls standing on a footing that goes, go with it (the reply names them). Not those that are locked: the person unlocks them in the editor first.',
 		inputSchema: { type: 'object', properties: { ...project, ...version, indexes: { type: 'array', items: { type: 'number' } } }, required: [ 'project_id', 'version', 'indexes' ] },
 		annotations: { destructiveHint: true }, run: removeItems,
 	},
@@ -2264,8 +2278,7 @@ function concreteMaker( args ) {
 
 		}
 
-		const taken = layout.items.filter( item => item.kind === kind ).map( item => item.params?.label );
-		params.label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 12 ) : nextPourLabel( kind, taken );
+		params.label = given( args.label ) && String( args.label ).trim() ? labelFree( layout, String( args.label ).trim().slice( 0, 12 ) ) : nextPourLabel( kind, labelsIn( layout ) );
 		const full = normalise( params );
 		return { full, touched, config: { name: full.label, kind, params: saved( full ), east, north, up: null, heading: facing, scale: 1 } };
 
@@ -2758,7 +2771,7 @@ function placeEmbed( layout, args, raw, into ) {
 
 	}
 
-	raw.label = given( args.label ) ? String( args.label ).trim().slice( 0, 12 ) : nextEmbedLabel( layout.items.filter( item => item.kind === EMBED ).map( item => item.params?.label ) );
+	raw.label = given( args.label ) && String( args.label ).trim() ? labelFree( layout, String( args.label ).trim().slice( 0, 12 ) ) : nextEmbedLabel( labelsIn( layout ) );
 	const config = { name: raw.label, kind: EMBED, params: {}, east: at.east, north: at.north, up: null, heading: facing, scale: 1 };
 	// Into existing work they're post-installed anyway (install saved only when asked for); into new
 	// concrete, an adhesive alone makes them post-installed.
@@ -2909,7 +2922,7 @@ async function addExisting( context, args ) {
 
 	return await change( context, args.project_id, layout => {
 
-		const label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 24 ) : nextExistingLabel( layout.items.filter( item => item.kind === EXISTING ).map( item => item.params?.label ) );
+		const label = given( args.label ) && String( args.label ).trim() ? labelFree( layout, String( args.label ).trim().slice( 0, 24 ) ) : nextExistingLabel( labelsIn( layout ) );
 		const more = existingAfter( kit(), layout, args, { ...raw, label } );
 		const params = normaliseExisting( more.params );
 		if ( more.at ) [ at, facing ] = [ more.at, 0 ];
@@ -3063,10 +3076,24 @@ function refuseLocked( layout, indexes ) {
 
 }
 
-// What's set in an item and follows it (anchor rods in a pour: params.on its id).
-function followersOf( layout, item ) {
+// What follows an item, as in the editor: anchor rods set in it, and when it's a footing the columns
+// and walls standing on it (each params.on its id), and what follows those in turn; each as
+// { item, in: what it follows }.
+function followersOf( layout, item, seen = new Set( [ item ] ) ) {
 
-	return item?.id ? layout.items.filter( other => other !== item && other.kind === 'embed' && other.params?.on === item.id ) : [];
+	if ( ! item?.id ) return [];
+	const carries = other => other.kind === 'embed' || ( item.kind === FOOTING && ( other.kind === COLUMN || other.kind === WALL ) && other.params?.levelBy === 'footing' );
+	const direct = layout.items.filter( other => ! seen.has( other ) && other.params?.on === item.id && carries( other ) );
+	for ( const other of direct ) seen.add( other );
+	return direct.flatMap( other => [ { item: other, in: item }, ...followersOf( layout, other, seen ) ] );
+
+}
+
+// What followed an item, in words: "C1 (standing on it), AR1 (set in C1)".
+function followersSaid( item, followers ) {
+
+	const name = one => one.params?.label || one.name;
+	return followers.map( f => `${ name( f.item ) } (${ f.item.kind === 'embed' ? 'set in' : 'standing on' } ${ f.in === item ? 'it' : name( f.in ) })` ).join( ', ' );
 
 }
 
@@ -3089,9 +3116,10 @@ async function moveItem( context, args ) {
 		if ( args.east !== undefined ) item.east = where( { east: args.east, north: 0 } ).east;
 		if ( args.north !== undefined ) item.north = where( { east: 0, north: args.north } ).north;
 		if ( args.heading !== undefined ) item.heading = turned( args.heading );
-		// Anchor rods set in it move and turn with it, where they stood in it (as in the editor).
-		const rods = followersOf( layout, item ).filter( rod => rod.locked !== true );
-		for ( const rod of rods ) {
+		// Anchor rods set in it, and columns and walls on a footing, move and turn with it, where they
+		// stood on it (as in the editor); one locked in the editor stays.
+		const followers = followersOf( layout, item ).filter( f => f.item.locked !== true );
+		for ( const { item: rod } of followers ) {
 
 			const [ u, v ] = turnBy( ( Number( rod.east ) || 0 ) - was.east, ( Number( rod.north ) || 0 ) - was.north, - was.heading );
 			const [ e, n ] = turnBy( u, v, item.heading );
@@ -3101,7 +3129,7 @@ async function moveItem( context, args ) {
 
 		}
 
-		const withIt = rods.length ? ` ${ rods.map( rod => rod.params?.label || rod.name ).join( ', ' ) } (set in it) moved with it.` : '';
+		const withIt = followers.length ? ` ${ followersSaid( item, followers ) } moved with it.` : '';
 		return `Moved ${ item.name } to ${ item.east } m east, ${ item.north } m north, facing ${ item.heading }°.${ withIt }`;
 
 	}, { version: args.version ?? null } );
@@ -3115,8 +3143,18 @@ async function removeItems( context, args ) {
 	return await change( context, args.project_id, layout => {
 
 		const gone = new Set( indexes.map( i => index( layout, i ) ) );
-		// Anchor rods set in what goes go with it (as in the editor).
-		for ( const i of [ ...gone ] ) for ( const rod of followersOf( layout, layout.items[ i ] ) ) gone.add( layout.items.indexOf( rod ) );
+		// Anchor rods set in what goes, and columns and walls on a footing that goes, go with it (as in
+		// the editor), said in the reply.
+		const went = [];
+		for ( const i of [ ...gone ] ) for ( const f of followersOf( layout, layout.items[ i ] ) ) {
+
+			const at = layout.items.indexOf( f.item );
+			if ( gone.has( at ) ) continue;
+			gone.add( at );
+			went.push( `${ f.item.params?.label || f.item.name } (${ f.item.kind === 'embed' ? 'set in' : 'standing on' } ${ f.in.params?.label || f.in.name })` );
+
+		}
+
 		refuseLocked( layout, [ ...gone ] );
 		const names = [ ...gone ].map( i => layout.items[ i ] );
 		layout.items = layout.items.filter( ( _, i ) => ! gone.has( i ) );
@@ -3131,7 +3169,8 @@ async function removeItems( context, args ) {
 
 		}
 
-		return `Removed ${ gone.size }: ${ summary( names ) }. The rest are numbered again: get_project for their indexes.`;
+		const withThem = went.length ? ` ${ went.join( ', ' ) } went with ${ indexes.length === 1 ? 'it' : 'them' }.` : '';
+		return `Removed ${ gone.size }: ${ summary( names ) }.${ withThem } The rest are numbered again: get_project for their indexes.`;
 
 	}, { version: args.version ?? null, renumbers: true } );
 
@@ -3159,7 +3198,7 @@ async function shareProject( { env, account, url }, args ) {
 // additions to add_concrete, add_existing, add_trench and add_section, with the helpers it shares.
 function kit() {
 
-	return { ToolError, number, change, ownProject, index, newId, checks, barSize, text, CONCRETE_AID, isPourItem, pourOf, againstArgs, groutArg, againstItem, FACES_HELP };
+	return { ToolError, number, change, ownProject, index, newId, checks, barSize, text, CONCRETE_AID, isPourItem, pourOf, againstArgs, groutArg, againstItem, FACES_HELP, labelFree, labelsIn };
 
 }
 

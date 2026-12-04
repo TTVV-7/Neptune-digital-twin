@@ -45,10 +45,10 @@ export const BARS = {
 	'#18': us( 2.257, 2581, 20.24 ),
 };
 
-// Dropdown names -> sizes for a code: '15M' or '#5 (16 mm)'.
+// Dropdown names -> sizes for a code: '15M' or '#5 (5/8 in)'.
 export function BAR_OPTIONS( code = 'csa' ) {
 
-	return Object.fromEntries( Object.entries( BARS ).filter( ( [ , b ] ) => b.code === code ).map( ( [ size, b ] ) => [ code === 'aci' ? `${ size } (${ Math.round( b.db * 1000 ) } mm)` : size, size ] ) );
+	return Object.fromEntries( Object.entries( BARS ).filter( ( [ , b ] ) => b.code === code ).map( ( [ size, b ] ) => [ code === 'aci' ? `${ size } (${ sizeText( b.db, 'aci' ) })` : size, size ] ) );
 
 }
 

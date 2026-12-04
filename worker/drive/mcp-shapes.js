@@ -720,7 +720,7 @@ export function extrudeMaker( kit, args ) {
 
 		} );
 
-		params.label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 12 ) : nextExtrudeLabel( layout.items.filter( item => item.kind === EXTRUDE ).map( item => item.params?.label ) );
+		params.label = given( args.label ) && String( args.label ).trim() ? kit.labelFree( layout, String( args.label ).trim().slice( 0, 12 ) ) : nextExtrudeLabel( kit.labelsIn( layout ) );
 		const full = normaliseExtrude( params );
 		const config = { name: full.label, kind: EXTRUDE, params: saveExtrude( full ), east, north, up: null, heading: 0, scale: 1 };
 		// Dowels that find nothing to go into, refused (each said why).
