@@ -80,7 +80,10 @@
 	.facts { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 	.facts td { padding: 5px 0; border-bottom: 1px solid var(--line); }
 	.facts td.num { text-align: right; white-space: nowrap; padding-left: 8px; }
-	.facts td.change { text-align: right; white-space: nowrap; padding-left: 8px; font-size: 12px; width: 1%; }
+	/* The notes wrap in a column of their own, so a long one never pushes the card (and the page) wider
+	   or squeezes the names to a word a line. */
+	.facts td:first-child { min-width: 8em; }
+	.facts td.change { text-align: right; white-space: normal; padding-left: 8px; font-size: 12px; width: 40%; }
 	/* A note that says what a figure is made of ("24 h 1 · monthly 0 · for good 0") wraps on a phone
 	   rather than pushing the page wider than it. */
 	@media ( max-width: 600px ) { .facts td.change { white-space: normal; width: 40%; } }
@@ -190,6 +193,12 @@
 	.jump { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; margin: -6px 0 12px; background: var(--bg); border-bottom: 1px solid var(--line); scrollbar-width: thin; }
 	.jump a { flex: none; font-size: 13px; text-decoration: none; color: var(--text); border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 11px; }
 	.jump a:hover, .jump a:focus-visible { border-color: var(--accent); color: var(--accent); }
+	/* Where there's room, every jump on show (two rows), none cut off at the edge. */
+	@media ( min-width: 900px ) { .jump { flex-wrap: wrap; overflow-x: visible; } }
+	/* The busy places, folded until opened: a long list seldom needed. */
+	.ch-busy-box { margin-top: 18px; }
+	.ch-busy-box > summary { cursor: pointer; font-weight: 700; font-size: 15px; padding: 6px 0; }
+	.ch-busy-box > summary .muted { font-weight: 400; font-size: 13px; }
 	:target, #todo, #tiles, .card[id] { scroll-margin-top: 12px; }
 	/* What to work on: the advice picked from the numbers, the most pressing first. */
 	.todo { margin-top: 12px; }
@@ -313,9 +322,11 @@
 			<div class="full row"><button type="submit">Save</button><button type="button" id="ch-rotate">Back to the rotation</button><span class="muted small ch-say" id="ch-say" role="status"></span></div>
 			<div class="full ch-warn" id="ch-warn" hidden></div>
 		</form>
-		<h3>Busy drop-in places for the rotation</h3>
+		<details class="ch-busy-box" id="ch-busy-box">
+		<summary>Busy drop-in places for the rotation <span class="muted" id="ch-busy-count"></span></summary>
 		<div id="ch-busy"></div>
 		<p class="note">The rotation goes round the game's own places (the start spots, the places' pages and the other worlds' places) and the busy drop-in places approved here, a new order each time round, one a period; a period's challenge is fixed the first time anyone asks for it, so nothing changed here changes a live one, unless you change that one, which starts a new board (the old one is kept apart). Busy places are where people drop in that aren't the game's own: anyone with many addresses can push one up the list, so none goes into the rotation without your approval. Your own runs (this page's accounts) are taken but kept off the boards, as you know each place and kind before it's live, and choose them. Back to the rotation on a live one the rotation chose leaves it as it is (it's the rotation's already).</p>
+		</details>
 	</section>
 	<section class="card achievements" id="achievements" aria-labelledby="achievements-title" hidden>
 		<h2 id="achievements-title">Achievements</h2>
@@ -354,6 +365,11 @@
 	const hours = seconds => seconds >= 3600 ? `${ ( seconds / 3600 ).toFixed( seconds >= 36000 ? 0 : 1 ) } h` : `${ Math.round( seconds / 60 ) } min`;
 	const percent = ( part, whole ) => whole ? `${ Math.round( 100 * part / whole ) }%` : '-';
 	const pretty = id => id.replace( /[-_]/g, ' ' ).replace( /^./, c => c.toUpperCase() );
+	// A ride's name as the game says it, from its id: its model's sizes and versions left off
+	// ('forklift-5000lb' is the Forklift, 'mini-excavator-cad' the Mini excavator), and the few
+	// whose id isn't their name.
+	const RIDE_NAMES = { 'car-sedan': 'Sedan', 'go-kart': 'Go-kart', 'tuk-tuk': 'Tuk-tuk' };
+	const rideName = id => RIDE_NAMES[ id ] ?? pretty( id.replace( /-(cad|\d+(lb|gal|ft|t|k)|t\d+|type-\d+|empty|stowed|loaded)(?=-|$)/g, '' ) );
 	const LOAD_ORDER = [ 'under 2 s', '2-5 s', '5-10 s', '10-20 s', 'over 20 s' ];
 	const DROPIN_ORDER = [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ];
 	// The funnel's steps after the visit itself (src/drive-app/stats-protocol.js, FUNNEL).
@@ -579,7 +595,7 @@
 		const offset = - Math.round( new Date().getTimezoneOffset() / 60 );
 		const byHour = Array.from( { length: 24 }, ( _, h ) => keys( 'visit_hour' ).get( String( ( h - offset + 48 ) % 24 ).padStart( 2, '0' ) ) ?? 0 );
 		const named = ( metric, names ) => new Map( names.map( ( [ key, name ] ) => [ name, total( metric, key ) ] ) );
-		const renamed = metric => new Map( [ ...keys( metric ) ].map( ( [ k, v ] ) => [ pretty( k ), v ] ) );
+		const renamed = metric => new Map( [ ...keys( metric ) ].map( ( [ k, v ] ) => [ metric === 'play' || metric === 'ride' ? rideName( k ) : pretty( k ), v ] ) );
 
 		// The funnel: the visits, then each step, with its share of the visits and of the step before.
 		const steps = [ [ 'Visits', visits ], ...FUNNEL.map( ( [ key, name ] ) => [ name, total( 'funnel', key ) ] ) ];
@@ -589,7 +605,7 @@
 		if ( worst ) funnelRows[ worst.index ][ 2 ] += ' ⚠ biggest drop';
 		// The rides side by side: how often each is picked, how long it's driven, and for how long a pick.
 		const rideIds = [ ...new Set( [ ...keys( 'ride' ).keys(), ...keys( 'play' ).keys() ] ) ];
-		const rideRows = rideIds.map( id => ( { id, name: pretty( id ), picks: total( 'ride', id ), play: total( 'play', id ) } ) ).map( r => ( { ...r, each: r.picks ? r.play / r.picks : 0 } ) ).sort( ( a, b ) => b.picks - a.picks || b.play - a.play );
+		const rideRows = rideIds.map( id => ( { id, name: rideName( id ), picks: total( 'ride', id ), play: total( 'play', id ) } ) ).map( r => ( { ...r, each: r.picks ? r.play / r.picks : 0 } ) ).sort( ( a, b ) => b.picks - a.picks || b.play - a.play );
 		const eachs = rideRows.filter( r => r.picks >= 5 ).map( r => r.each );
 		const ridesTable = rideRows.length ? `<table class="rides"><tr><th>Ride</th><th>Picked</th><th>Share</th><th>Played</th><th>Per pick</th></tr>${ rideRows.slice( 0, 15 ).map( r => `<tr><td>${ esc( r.name ) }</td><td>${ num( r.picks ) }</td><td>${ percent( r.picks, total( 'ride' ) ) }</td><td>${ hours( r.play ) }</td><td class="${ r.picks >= 5 && eachs.length > 2 && r.each === Math.max( ...eachs ) ? 'hi' : r.picks >= 5 && eachs.length > 2 && r.each === Math.min( ...eachs ) ? 'lo' : '' }">${ r.picks ? hours( r.each ) : '-' }</td></tr>` ).join( '' ) }</table><p class="note">Per pick: play time divided by drop-ins with it. Green keeps people longest, red least (rides picked 5 times or more). A ride picked a lot but driven briefly is the one to tune.</p>` : '<p class="muted">Nothing yet.</p>';
 		// Challenges played, each step's share of the one before it.
@@ -2454,6 +2470,7 @@
 		fillPeriods();
 		fillPlaces();
 		$( 'ch-busy' ).innerHTML = busyTable();
+		$( 'ch-busy-count' ).textContent = busyCount();
 
 	}
 
@@ -2543,6 +2560,15 @@
 			+ ( busy.length ? `<optgroup label="Busy drop-in places (the last 30 days)">${ busy.map( p => option( `cell:${ p.cell }`, `${ p.name } (${ p.n })` ) ).join( '' ) }</optgroup>` : '' )
 			+ `<optgroup label="Anywhere">${ option( 'custom', 'Coordinates and a name...' ) }</optgroup>`;
 		$( 'ch-custom' ).hidden = select.value !== 'custom';
+
+	}
+
+	// What the folded busy places say beside their title: how many approved, how many waiting.
+	function busyCount() {
+
+		const approved = data.approved.length;
+		const waiting = Object.values( data.busy ?? {} ).flat().filter( p => p.cell && ! data.approved.some( a => a.cell === p.cell ) ).length;
+		return `(${ approved } approved · ${ waiting } to look at)`;
 
 	}
 

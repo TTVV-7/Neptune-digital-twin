@@ -8464,6 +8464,31 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 
 	}
 
+	test( 'long notes in the cards wrap, never widening the page; rides by the game\'s names', async () => {
+
+		const rows = [ [ 'visit', 'all', 900 ], [ 'pass', 'open', 775 ], [ 'pass', 'pitch', 560 ], [ 'pass', 'buy', 20 ], [ 'pass', 'buy_day', 24 ], [ 'pass', 'buy_month', 16 ], [ 'pass', 'ask_signin', 117 ],
+			[ 'ride', 'car-sedan', 28 ], [ 'play', 'car-sedan', 26064 ], [ 'ride', 'forklift-5000lb', 5 ], [ 'play', 'forklift-5000lb', 900 ], [ 'ride', 'mini-excavator-cad', 6 ], [ 'play', 'mini-excavator-cad', 600 ] ]
+			.map( ( [ metric, key, n ] ) => [ TODAY, metric, key, n ] );
+		const totals = { players: 2400, accounts: 310, kinds: { google: 200, password: 80, both: 30 }, supporters: 45, unclaimed: 3 };
+		const page = await adminPage( { rows, totals } );
+		try {
+
+			await page.locator( '#rides' ).waitFor();
+			await page.waitForTimeout( 500 );
+			assert.ok( await page.evaluate( () => document.documentElement.scrollWidth <= innerWidth ), 'the page scrolls sideways' );
+			assert.ok( await page.evaluate( () => [ ...document.querySelectorAll( '.card' ) ].every( card => [ ...card.querySelectorAll( 'table.facts' ) ].every( t => t.getBoundingClientRect().right <= card.getBoundingClientRect().right + 1 ) ) ), 'a card\'s facts are wider than it' );
+			const names = await page.locator( '#rides tbody td:first-child' ).allTextContents();
+			for ( const name of [ 'Sedan', 'Forklift', 'Mini excavator' ] ) assert.ok( names.includes( name ), `${ name }: ${ names }` );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
 	test( 'the achievements: how many players have each, its share, checked or trusted and the ride it unlocks; nothing signed out', async () => {
 
 		const achievements = ACHIEVEMENTS.map( ( a, i ) => ( { id: a.id, name: a.name, goal: a.goal, checked: a.count !== 'km', ride: a.id === 'weekly-podium' ? 'Vac truck' : null, players: Math.max( 0, 120 - i * 9 ) } ) );
@@ -10947,7 +10972,12 @@ describe( 'World Drive challenges', () => {
 		assert.deepEqual( sent.at( - 1 ), { action: 'unpick', period: 'day:2026-11-16', world: 'earth' } );
 		assert.match( await section.locator( '#ch-warn' ).textContent(), /5 drivers have times on it/ );
 		await section.locator( '#ch-keep' ).click();
-		// A busy place approved for the rotation, and offered among the places to choose.
+		// The busy places folded until opened, their counts beside the title; then one approved for the
+		// rotation, and offered among the places to choose.
+		assert.equal( await section.locator( '#ch-busy-box' ).evaluate( box => box.open ), false );
+		assert.equal( await section.locator( '#ch-busy button[data-approve]' ).first().isVisible(), false );
+		assert.match( await section.locator( '#ch-busy-count' ).textContent(), /^\(\d+ approved · \d+ to look at\)$/ );
+		await section.locator( '#ch-busy-box > summary' ).click();
 		await section.locator( '#ch-busy button[data-approve]' ).click();
 		await section.locator( '#ch-busy button[data-unapprove]' ).waitFor();
 		assert.deepEqual( sent.at( - 1 ), { action: 'approve', world: 'earth', cell: cellOf( 'earth', 45.83862, 4.95052 ) } );

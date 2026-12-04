@@ -1040,7 +1040,9 @@ body.touch #pause kbd {
 }
 
 #splash .scene {
-	height: 150px;
+	position: relative;
+	overflow: hidden;
+	height: 190px;
 	margin: -26px -26px 18px;
 	border-radius: 20px 20px 0 0;
 }
@@ -1057,6 +1059,7 @@ body.touch #pause kbd {
 
 /* The painting of where you're going (wait-art.js), over the drawn scene once it's loaded, drifting
    slowly across while you wait. */
+#splash .scene .art,
 #loading .scene .art {
 	position: absolute;
 	inset: 0;
@@ -1069,6 +1072,7 @@ body.touch #pause kbd {
 	animation: art-drift 30s ease-in-out infinite alternate;
 }
 
+#splash .scene .art.in,
 #loading .scene .art.in {
 	opacity: 1;
 }
@@ -1175,6 +1179,7 @@ body.touch #pause kbd {
 @media ( prefers-reduced-motion: reduce ) {
 
 	.scene *,
+	#splash .scene .art,
 	#loading .scene .art,
 	#splash .tip,
 	#loading .tip {
