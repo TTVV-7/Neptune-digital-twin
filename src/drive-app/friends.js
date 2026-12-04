@@ -1,4 +1,5 @@
 import { hornAudio, hornsOn, playHorn, setHornsOn } from './horns.js';
+import { goldName } from './gold-name.js';
 import { EARTH, FLAGS, cellOf, isLiveWorld, placeWorld } from './live-protocol.js';
 import { hideKeys, toast } from './screens.js';
 import { listOf, onWorld } from './worlds.js';
@@ -492,14 +493,10 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 
 }
 
-// A driver's name, as text, with their ⭐ if they have the Supporter Pass.
+// A driver's name, as text, in gold if they have the Supporter Pass (gold-name.js).
 function nameOf( p ) {
 
-	const name = Object.assign( document.createElement( 'b' ), { textContent: p.name } );
-	if ( ! p.star ) return name;
-	const span = document.createElement( 'span' );
-	span.append( name, Object.assign( document.createElement( 'span' ), { className: 'star', textContent: ' ⭐', title: 'Supporter' } ) );
-	return span;
+	return goldName( p.name, !! p.star );
 
 }
 

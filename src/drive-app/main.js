@@ -31,6 +31,7 @@ import { createSea, lakeShore, lakesNear, seaLevel, seaLevelNow, waterAt, waterA
 import { setUpLeaderboard } from './leaderboard.js';
 import { buyArea, onPassOpen, openPass } from './pass.js';
 import { fillAccountArea, fillBuyArea, linkPlayer, onLinked, setUpSupporter } from './supporter.js';
+import { setUpMePanel } from './me-panel.js';
 import { isPro, onProChange } from './pro.js';
 import { applyLook } from './paint.js';
 import { liftGlow } from './underglow.js';
@@ -1156,6 +1157,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		fillAccountArea( $( 'pause' ).querySelector( '.account' ) );
 
 	}
+
+	// The corner button (me-panel.js): account and settings, from the globe or while driving (which
+	// pauses first).
+	setUpMePanel( {
+		buttons: [ ...document.querySelectorAll( '.me-open' ) ], pause: $( 'pause' ), accounts: supporter.on, openPass,
+		beforeOpen: () => state.mode === 'driving' && pauseDrive(),
+	} );
 
 	// About, with the credits the vehicle models' licences ask for.
 	const about = $( 'about' );

@@ -452,7 +452,8 @@ describe( 'World Drive, driving with others', () => {
 		assert.equal( drawn[ 0 ].vehicle, 'go-kart' );
 		// The names are the leaderboard's, looked up by the room: Ana has the pass; Bo's name has
 		// HTML in it, which is only ever text.
-		assert.equal( drawn[ 0 ].label, 'Ana⭐' );
+		assert.equal( drawn[ 0 ].label, 'Ana' );
+		assert.equal( await b.evaluate( () => window.drive.ghosts.list()[ 0 ].tag.querySelectorAll( '.label b.gold-name' ).length ), 1 );
 		const label = await a.waitForFunction( () => window.drive.ghosts.list()[ 0 ]?.tag.querySelector( '.label' ).textContent );
 		assert.equal( await label.jsonValue(), BO_SAYS );
 		assert.equal( await a.evaluate( () => document.querySelectorAll( '#live-tags img, #live-tags .label b b' ).length ), 0 );
@@ -1151,7 +1152,7 @@ describe( 'World Drive, a party', () => {
 		assert.equal( await a.locator( '#pause .friends .link-text' ).inputValue(), `${ BASE }/?party=${ code }` );
 		assert.equal( new URL( a.url() ).searchParams.get( 'party' ), code );
 		// You, by the name the others see.
-		assert.equal( await a.locator( '#pause .friends .members' ).textContent(), 'You (Ana ⭐)' );
+		assert.equal( await a.locator( '#pause .friends .members' ).textContent(), 'You (Ana)' );
 		assert.equal( await a.locator( '#pause .friends .invite' ).isVisible(), false );
 		await shot( a, 'live-5-invite' );
 		await a.keyboard.press( 'Escape' );
@@ -1165,7 +1166,7 @@ describe( 'World Drive, a party', () => {
 		await waitLive( b, `party:${ code }` );
 		const banner = b.locator( '#globe-ui .party-banner' );
 		await banner.locator( '.join' ).waitFor();
-		assert.equal( await banner.locator( 'span' ).first().textContent(), 'Ana ⭐ is driving at Test Pad' );
+		assert.equal( await banner.locator( 'span' ).first().textContent(), 'Ana is driving at Test Pad' );
 		await shot( b, 'live-6-banner' );
 		// On A's side, B has joined (on the globe), a guest.
 		await a.waitForFunction( () => window.drive.live.players.size === 1 );
@@ -1281,7 +1282,7 @@ describe( 'World Drive, a party', () => {
 		await waitLive( b, `party:${ code }` );
 		assert.notEqual( ( await live( b ) ).you, first );
 		const banner = b.locator( '#globe-ui .party-banner' );
-		await banner.locator( 'span', { hasText: 'Ana ⭐ is driving at Over There' } ).waitFor( { timeout: 15000 } );
+		await banner.locator( 'span', { hasText: 'Ana is driving at Over There' } ).waitFor( { timeout: 15000 } );
 		// A saw B go and come back.
 		await a.waitForFunction( () => window.drive.live.players.size === 1 );
 		// A back to the globe and in again: the banner says so, and no toast says it again.
@@ -1290,7 +1291,7 @@ describe( 'World Drive, a party', () => {
 		await banner.locator( 'span', { hasText: 'Waiting for your friends' } ).waitFor( { timeout: 15000 } );
 		await dropIn( a, THERE );
 		await placeCar( a, 0, 0, 0 );
-		await banner.locator( 'span', { hasText: 'Ana ⭐ is driving at Over There' } ).waitFor( { timeout: 15000 } );
+		await banner.locator( 'span', { hasText: 'Ana is driving at Over There' } ).waitFor( { timeout: 15000 } );
 		await b.waitForTimeout( 500 );
 		assert.doesNotMatch( await b.locator( '#toast' ).textContent(), /went to/ );
 		await banner.locator( '.join' ).click();
@@ -2055,7 +2056,7 @@ describe( 'World Drive, driving with others on the Moon', () => {
 		await waitLive( d, `party:${ code }` );
 		const banner = d.locator( '#globe-ui .party-banner' );
 		await banner.locator( '.join' ).waitFor( { timeout: 30000 } );
-		assert.equal( await banner.locator( 'span' ).first().textContent(), 'Ana ⭐ is driving at Tranquility Base (Moon)' );
+		assert.equal( await banner.locator( 'span' ).first().textContent(), 'Ana is driving at Tranquility Base (Moon)' );
 		assert.equal( await d.evaluate( () => window.drive.world ), 'earth' );
 		await shot( d, 'moon-live-4-phone-banner-on-earth' );
 		await banner.locator( '.join' ).click();
@@ -2362,7 +2363,7 @@ describe( 'World Drive, driving with others on Mars and Vesta, in a party across
 		await c.waitForFunction( room => window.drive.live.status === 'live' && window.drive.live.room === room, `party:${ code }`, { timeout: 90000 } );
 		const banner = c.locator( '#globe-ui .party-banner' );
 		await banner.locator( '.join' ).waitFor( { timeout: 30000 } );
-		assert.match( await banner.locator( 'span' ).first().textContent(), /^Ana ⭐ is driving at Bradbury Landing.*\(Mars\)$/ );
+		assert.match( await banner.locator( 'span' ).first().textContent(), /^Ana is driving at Bradbury Landing.*\(Mars\)$/ );
 		assert.equal( await c.evaluate( () => window.drive.world ), 'earth' );
 		const friend = await c.evaluate( () => ( ( { world, away, place } ) => ( { world, away, placeWorld: place?.world } ) )( [ ...window.drive.live.players.values() ][ 0 ] ) );
 		assert.deepEqual( friend, { world: 'mars', away: false, placeWorld: 'mars' } );

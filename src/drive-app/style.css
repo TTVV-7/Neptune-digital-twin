@@ -932,7 +932,8 @@ body.touch #pause kbd {
 	color: var( --accent );
 }
 
-/* A setting: the boost pads, on or off. */
+/* A setting: the boost pads, on or off. (#me: the same block, moved into the corner panel while
+   it's open: me-panel.js.) */
 #pause .settings {
 	display: flex;
 	flex-wrap: wrap;
@@ -953,7 +954,8 @@ body.touch #pause kbd {
 
 }
 
-#pause .setting {
+#pause .setting,
+#me .setting {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
@@ -963,14 +965,16 @@ body.touch #pause kbd {
 	cursor: pointer;
 }
 
-#pause .setting input {
+#pause .setting input,
+#me .setting input {
 	width: 18px;
 	height: 18px;
 	margin: 0;
 	accent-color: var( --accent );
 }
 
-#pause .setting.music-volume input {
+#pause .setting.music-volume input,
+#me .setting.music-volume input {
 	width: 110px;
 }
 

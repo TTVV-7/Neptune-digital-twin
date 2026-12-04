@@ -98,3 +98,56 @@
 	outline: 3px solid var( --ink );
 	outline-offset: 2px;
 }
+
+/* A supporter's name, in gold (gold-name.js), a light sweeping across it now and then: the pass's
+   mark wherever others see the name, and the corner button's initial (me.css). */
+.gold-name,
+.me-open.supporter .initial {
+	background: linear-gradient( 100deg, #c8931a 0%, #ffd23f 30%, #fff6c4 45%, #ffd23f 60%, #c8931a 100% ) 0 0 / 250% 100%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	animation: gold-sweep 4s ease-in-out infinite;
+}
+
+/* A text shadow would show through the clear text and muddy it: a soft shadow round the letters
+   instead, so a name over a car still reads against the sky. */
+.gold-name {
+	text-shadow: none;
+	filter: drop-shadow( 0 1px 2px rgba( 0, 0, 0, 0.75 ) );
+}
+
+@keyframes gold-sweep {
+
+	0%, 55% {
+		background-position: 100% 0;
+	}
+
+	100% {
+		background-position: -50% 0;
+	}
+
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+
+	.gold-name,
+	.me-open.supporter .initial {
+		animation: none;
+		background-position: 40% 0;
+	}
+
+}
+
+/* Words for a screen reader only. */
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect( 0, 0, 0, 0 );
+	white-space: nowrap;
+	border: 0;
+}

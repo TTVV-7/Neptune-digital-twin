@@ -1,0 +1,124 @@
+/* The corner button and its panel (me-panel.js): account and settings. */
+
+/* On the globe, top right, left of the trophy (when there is one). */
+#globe-ui .me-open {
+	position: fixed;
+	top: calc( 16px + env( safe-area-inset-top, 0px ) );
+	right: 16px;
+	z-index: 11;
+	width: 46px;
+	height: 46px;
+	border: 1px solid var( --line );
+	border-radius: 14px;
+	background: var( --panel );
+	backdrop-filter: blur( 10px );
+}
+
+#globe-ui:has( .board-open:not( [hidden] ) ) .me-open {
+	right: 70px;
+}
+
+#globe-ui .me-open:hover {
+	background: var( --panel-solid );
+}
+
+#drive-ui .topbar .me-open {
+	justify-content: center;
+	width: 40px;
+	padding: 0;
+}
+
+.me-open {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	color: var( --ink );
+}
+
+.me-open .initial {
+	display: none;
+	font: 900 italic 21px/1 var( --font );
+}
+
+.me-open.signed-in .person {
+	display: none;
+}
+
+.me-open.signed-in .initial {
+	display: block;
+}
+
+/* A supporter's initial: in gold, as a supporter's name is everywhere (supporter.css's .gold-name). */
+.me-open.supporter {
+	border-color: rgba( 255, 210, 63, 0.55 );
+}
+
+/* The panel. */
+dialog#me {
+	width: min( 460px, calc( 100% - 32px ) );
+	max-height: calc( 100% - 32px );
+	padding: 0;
+	border: 1px solid var( --line );
+	border-radius: 20px;
+	background: var( --panel-solid );
+	color: var( --ink );
+	box-shadow: 0 24px 80px rgba( 0, 0, 0, 0.6 );
+}
+
+dialog#me::backdrop {
+	background: rgba( 4, 8, 16, 0.62 );
+}
+
+#me .sheet {
+	position: relative;
+	padding: 22px 22px 24px;
+}
+
+#me .close {
+	position: absolute;
+	top: 14px;
+	right: 14px;
+}
+
+#me h2 {
+	margin: 0 0 14px;
+	font: 900 italic 26px/1 var( --font );
+	text-transform: uppercase;
+}
+
+#me .part {
+	padding: 12px 14px 14px;
+	border-radius: 14px;
+	background: var( --chip );
+}
+
+#me .part + .part {
+	margin-top: 10px;
+}
+
+#me h3 {
+	margin: 0 0 8px;
+	font-size: 13px;
+	font-weight: 800;
+	color: var( --muted );
+}
+
+#me .account > * {
+	margin: 0;
+}
+
+#me .pass-line {
+	margin: 0;
+	font-weight: 700;
+}
+
+#me .pass-line button {
+	width: 100%;
+}
+
+#me .settings {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+}

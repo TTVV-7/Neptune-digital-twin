@@ -330,6 +330,22 @@ function isObjectLike( value ) {
 
 }
 
+// fn() whenever who's signed in, or whether they're a supporter, may have changed (the corner
+// button's initial, me-panel.js). Returns a function that stops listening.
+export function onAccountChange( fn ) {
+
+	changed.add( fn );
+	return () => changed.delete( fn );
+
+}
+
+// Who's signed in here as the Worker last said: { signedIn, name, supporter }, or null before it has.
+export function accountState() {
+
+	return me ? { signedIn: !! me.signedIn, name: who(), supporter: !! me.supporter } : null;
+
+}
+
 // fn( player ) whenever this browser's player is linked to the account signed in here.
 export function onLinked( fn ) {
 
