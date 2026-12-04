@@ -108,7 +108,7 @@ export function defaultsFor( kind, params = {} ) {
 
 	if ( kind === COLUMN ) {
 
-		return { ...shared, fc: 30, section: 'square', width: 0.4, length: 0.4, height: 3, levelBy: 'ground', bottom: null, on: '', forms: params.section === 'round' ? 'tube' : 'job-built', surface: 'A-B', ...pour, placement: 'full-head', barCount: 8, barSize: bar( '25M' ), tieSize: bar( '10M' ), tieAt: 0, tieType: 'ties', lapAbove: true };
+		return { ...shared, fc: 30, section: 'square', width: 0.4, length: 0.4, height: 3, levelBy: 'ground', bottom: null, on: '', forms: params.section === 'round' ? 'tube' : 'job-built', surface: 'A-B', ...pour, placement: 'full-head', barCount: 8, barSize: bar( '25M' ), tieSize: bar( '10M' ), tieAt: 0, tieType: 'ties', lapAbove: 'auto' };
 
 	}
 
@@ -332,7 +332,9 @@ export function normaliseColumn( p = {} ) {
 		barCount: Math.round( clamp( p.barCount, 0, COLUMN_BARS, d.barCount ) ),
 		...barKeys( p, d, { barSize: 'size', tieSize: 'size', tieAt: 'spacing' } ),
 		tieType: section === 'round' && p.tieType === 'spiral' ? 'spiral' : 'ties',
-		lapAbove: p.lapAbove !== false,
+		// 'auto': lapped above unless grout or anchor rods are on its top (rebar-design.js lapsAbove);
+		// true or false as set.
+		lapAbove: p.lapAbove === false || p.lapAbove === true ? p.lapAbove : 'auto',
 		...( section !== 'round' ? { faceOrder: faceOrderOf( p ) } : {} ),
 	};
 

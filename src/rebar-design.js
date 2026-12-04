@@ -669,10 +669,12 @@ export function heldBars( bars, size, unheld ) {
 
 }
 
-// Whether a column's verticals go on up to lap the next lift's: lapAbove, but not through the grout
-// and base plate on its top (grout, or anchor rods set in it: capped).
+// Whether a column's verticals go on up to lap the next lift's: lapAbove 'auto' (the default) laps
+// them, but not through the grout and base plate on its top (grout, or anchor rods set in it:
+// capped); true or false as set, true even then (rebarFlags warns that they'd hit the plate).
 export function lapsAbove( p, capped = false ) {
 
+	if ( p.lapAbove === true || p.lapAbove === false ) return p.lapAbove;
 	return !! p.lapAbove && ! ( p.grout > 0 ) && ! capped;
 
 }
@@ -1030,7 +1032,8 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 		if ( params.barCount && ratio < COLUMN_STEEL.least - 1e-9 ) add( 'steel-low', 'stop', `${ params.barCount }-${ params.barSize } is ${ pct( ratio ) } of its section: a column wants ${ pct( COLUMN_STEEL.least ) } at least.`, src.column );
 		if ( ratio > COLUMN_STEEL.most + 1e-9 ) add( 'steel-high', 'stop', `${ params.barCount }-${ params.barSize } is ${ pct( ratio ) } of its section: over the ${ pct( COLUMN_STEEL.most ) } most. Fewer or smaller bars, or a bigger column.`, src.column );
 		else if ( lapsAbove( params, capped ) && ratio > COLUMN_STEEL.lapped + 1e-9 ) add( 'steel-high', 'note', `${ pct( ratio ) } of its section, lapped for the next lift: ${ pct( 2 * ratio ) } at the laps. Over ${ pct( COLUMN_STEEL.lapped ) } the laps crowd it; mechanical splices, or lap them staggered.`, src.column );
-		if ( params.lapAbove && params.barCount && ! lapsAbove( params, capped ) ) add( 'no-lap-above', 'note', `Its verticals stop ${ mm( coverOf( { code }, params, { member: 'beam-column', size: params.barSize } ) ) } under its top, not lapped above: ${ params.grout > 0 ? 'grout' : 'anchor rods' } on it, so no lift is cast on it. Hooked or headed tops if the engineer wants them developed there.`, src.column );
+		if ( params.lapAbove === true && params.barCount && ( params.grout > 0 || capped ) ) add( 'lap-above-plate', 'warn', `Its verticals are lapped above as set, up through the ${ params.grout > 0 ? 'grout' : 'anchor rods\' base plate' } on its top: they'd hit the plate. Set them to stop under its top (verticals lapped above: auto or no), or have the plate detailed round them.`, src.column );
+		if ( params.lapAbove === 'auto' && params.barCount && ! lapsAbove( params, capped ) ) add( 'no-lap-above', 'note', `Its verticals stop ${ mm( coverOf( { code }, params, { member: 'beam-column', size: params.barSize } ) ) } under its top, not lapped above: ${ params.grout > 0 ? 'grout' : 'anchor rods' } on it, so no lift is cast on it. Hooked or headed tops if the engineer wants them developed there.`, src.column );
 		// The verticals' clear spacing round the cage.
 		const verticals = plan.bars.find( bar => bar.where.startsWith( 'verticals' ) );
 		if ( verticals && verticals.runs.length > 1 ) {
