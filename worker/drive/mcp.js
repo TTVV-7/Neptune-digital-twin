@@ -1796,7 +1796,7 @@ function pourOut( item, items ) {
 	const footing = footingIndex >= 0 && items[ footingIndex ].kind === FOOTING && ! isWorkItem( items[ footingIndex ] ) ? { params: normaliseFooting( items[ footingIndex ].params ) } : null;
 	const out = isExisting( params )
 		? { element: elementOf( item ), label: params.label, status: params.status, size, volume: at( shape.volume ) }
-		: { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourRebar( kind, params, shape, null, { on: footing } ).total };
+		: { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourRebar( kind, params, shape, null, { on: footing, capped: !! item.id && items.some( other => other.kind === EMBED && other.params?.on === item.id ) } ).total };
 	if ( params.code === 'aci' ) out.code = 'aci';
 	if ( params.against === 'all' || params.against?.length ) out.against = params.against;
 	// Its levels where they're set (on the ground they're the ground's, which the editor knows).

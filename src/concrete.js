@@ -31,6 +31,7 @@ import { EXTRUDE } from './extrude-design.js';
 import { extrudeLevelsOf } from './extrude-levels.js';
 import { tiersOf } from './extrude-shape.js';
 import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
+import { EMBED } from './embed-design.js';
 import { BAR_OPTIONS } from './rebar-sizes.js';
 import { pitFrame, pitToEnu, toPit } from './excavation-design.js';
 import { MAX_POINTS, nearestOnPath, pathOf, pathPlacement } from './trench-design.js';
@@ -370,10 +371,12 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	const rebarPlans = new WeakMap();
 	function rebarOf( entry, shape, levels, footing ) {
 
-		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), footing ? saveFooting( footing.params ) : null ] );
+		// Anchor rods set in it (a pedestal): nothing's cast on it, its bars stop under its top.
+		const capped = !! entry.id && models.entries.some( e => e.kind === EMBED && ! e.placing && e.params?.on === entry.id );
+		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), footing ? saveFooting( footing.params ) : null, capped ] );
 		const known = rebarPlans.get( entry );
 		if ( known?.key === key ) return known.plan;
-		const plan = pourRebar( entry.kind, entry.params, shape, levels, { on: footing ? { params: footing.params } : null } );
+		const plan = pourRebar( entry.kind, entry.params, shape, levels, { on: footing ? { params: footing.params } : null, capped } );
 		rebarPlans.set( entry, { key, plan } );
 		return plan;
 

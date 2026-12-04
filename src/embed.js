@@ -163,15 +163,52 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 		queueMicrotask( follow );
 
 	};
+	// A pour gaining or losing rods redraws its bars: a pedestal with rods in it laps none above
+	// (rebar-design.js lapsAbove).
+	const setIn = new WeakMap(); // rods -> the id of what they were set in, last seen
+	const redrawInto = id => {
+
+		const into = id ? models.entries.find( e => e.id === id && ! e.placing ) : null;
+		if ( into && concrete?.isPour( into ) ) {
+
+			concrete.fit( into );
+			panel.refresh?.( into );
+
+		}
+
+	};
+	const rodsMoved = entry => {
+
+		const was = setIn.get( entry ) ?? '';
+		const now = models.entries.includes( entry ) ? entry.params.on ?? '' : '';
+		if ( was === now ) return;
+		setIn.set( entry, now );
+		redrawInto( was );
+		redrawInto( now );
+
+	};
 	models.addEventListener( 'add', ( { entry } ) => {
 
-		if ( entry.kind === EMBED ) fit( entry );
+		if ( entry.kind === EMBED ) {
+
+			fit( entry );
+			rodsMoved( entry );
+
+		}
+
 		later();
 
 	} );
+	models.addEventListener( 'remove', ( { entry } ) => entry.kind === EMBED && rodsMoved( entry ) );
 	models.addEventListener( 'change', ( { entry } ) => {
 
-		if ( entry.kind === EMBED ) fit( entry );
+		if ( entry.kind === EMBED ) {
+
+			fit( entry );
+			rodsMoved( entry );
+
+		}
+
 		// The pour they're in moved, or its levels changed: they follow its top.
 		else if ( entry.id ) for ( const e of embeds() ) if ( e.params.on === entry.id ) fit( e );
 		if ( entry.kind === EMBED || ( entry.id && embeds().some( e => e.params.on === entry.id ) ) ) later();

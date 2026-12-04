@@ -366,7 +366,9 @@ outline, as a footing's side boards, no deck or shores.
 - **Column:** its verticals inside the ties: a rectangular cage's four corners, then the rest in
   pairs on opposite faces, to the faces where they're farthest apart; a round cage's evenly round
   it. They run from the bottom (or the pad's top, lapping its dowels) to a compression lap above the
-  top for the next lift (or to the top less the cover). **Ties** the first half a spacing up, then at
+  top for the next lift (or to the top less the cover). A pedestal with grout on its top, or anchor
+  rods set in it, has nothing cast on it: its verticals stop at the top less the cover, not up
+  through the base plate, with a note (`no-lap-above`). **Ties** the first half a spacing up, then at
   the spacing (by default the most allowed: the least of 16 bars, 48 ties and the least side, A23.3
   7.6.5.2 and ACI 318 25.7.2.1, to 25 mm or an inch under), their 135° hooks at a corner;
   **crossties** where a bar between corners would be next to an unheld one or more than 150 mm (6

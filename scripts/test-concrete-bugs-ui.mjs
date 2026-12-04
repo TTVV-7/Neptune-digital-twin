@@ -254,3 +254,31 @@ test( 'anchor rods move and turn with the pedestal they\'re set in, back with Ct
 	assert.deepEqual( errors, [] );
 
 } );
+
+test( 'a pedestal\'s verticals stop under its top once anchor rods are set in it, and lap above again when they go', async () => {
+
+	await load( [ PAD, PEDESTAL ].map( item => ( { ...item, params: { ...item.params, grout: 0 } } ) ) );
+	const topOfBars = () => page.evaluate( () => {
+
+		const e = window.twin.models.entries.find( e => e.params?.label === 'C1' );
+		const bars = window.twin.concrete.designOf( e ).rebar.bars.filter( b => b.where.startsWith( 'verticals' ) );
+		return Math.max( ...bars.flatMap( b => b.runs.flatMap( run => run.map( p => p[ 1 ] ) ) ) );
+
+	} );
+	assert.ok( await topOfBars() > 1.6, 'lapped above, nothing on it' );
+	await page.evaluate( async () => {
+
+		const c = window.twin.models.entries.find( e => e.params?.label === 'C1' );
+		await window.twin.models.load( { kind: 'embed', name: 'AR1', params: { label: 'AR1', on: c.id }, east: c.state.east, north: c.state.north, heading: 0, up: null } );
+
+	} );
+	await frames( 3 );
+	assert.ok( Math.abs( await topOfBars() - 1.17 ) < 0.002, 'under its top with rods in it' );
+	await shot( 'pedestal-bars-under-rods' );
+	await select( 'AR1' );
+	await page.evaluate( () => window.dispatchEvent( new KeyboardEvent( 'keydown', { code: 'Delete', key: 'Delete', bubbles: true } ) ) );
+	await frames( 3 );
+	assert.ok( await topOfBars() > 1.6, 'lapped above again' );
+	assert.deepEqual( errors, [] );
+
+} );

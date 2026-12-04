@@ -79,9 +79,10 @@ export const SHAPE_CODES = {
 // column's verticals), mass: { size: kg }, total (kg), count (bars), sheet (drawn as hatched sheets),
 // flags (rebarFlags') }. `on` is the footing a wall or column stands on, { params,
 // shape }, for its dowels; params are normalised.
-export function pourRebar( kind, params, shape, levels = null, { on = null } = {} ) {
+export function pourRebar( kind, params, shape, levels = null, { on = null, capped = false } = {} ) {
 
 	const ctx = context( kind, params );
+	ctx.capped = capped;
 	// Existing or demo concrete: nothing to place.
 	if ( isExisting( params ) ) return finish( ctx, params );
 	if ( kind === FOOTING ) {
@@ -94,7 +95,7 @@ export function pourRebar( kind, params, shape, levels = null, { on = null } = {
 	else if ( kind === COLUMN ) columnBars( ctx, params, on );
 
 	const plan = finish( ctx, params );
-	plan.flags = rebarFlags( kind, params, shape, plan, { on } );
+	plan.flags = rebarFlags( kind, params, shape, plan, { on, capped } );
 	return plan;
 
 }
@@ -668,6 +669,14 @@ export function heldBars( bars, size, unheld ) {
 
 }
 
+// Whether a column's verticals go on up to lap the next lift's: lapAbove, but not through the grout
+// and base plate on its top (grout, or anchor rods set in it: capped).
+export function lapsAbove( p, capped = false ) {
+
+	return !! p.lapAbove && ! ( p.grout > 0 ) && ! capped;
+
+}
+
 // A column: its verticals inside its ties (or hoops, or a spiral) from the bottom (or the pad's top,
 // lapping its dowels) to the top plus a compression lap for the next lift; ties the first half a
 // spacing up, with crossties where a bar's too far from a held one; dowels from a pad under it.
@@ -681,7 +690,9 @@ function columnBars( ctx, p, on ) {
 	ctx.covers = { bottom: footing ? side : bottom, sides: side, top: side };
 	const lap = compressionLap( p.barSize, { code: ctx.code } );
 	if ( p.barCount ) ctx.compression[ p.barSize ] = lap;
-	const top = p.lapAbove ? p.height + lap : p.height - side;
+	// Nothing is cast on a pedestal topped with grout or set with anchor rods (capped): its bars stop
+	// under its top, not up through the base plate.
+	const top = lapsAbove( p, ctx.capped ) ? p.height + lap : p.height - side;
 	// The verticals' centres on plan.
 	let spots = [];
 	if ( round ) {
@@ -907,7 +918,7 @@ const MOST_APART = { csa: 0.5, aci: 18 * INCH };
 // What the bars' detailing checks say: [ { id, level ('stop' | 'warn' | 'note'), text, source } ].
 // `on` is the footing a wall or column stands on ({ params }), for its dowels. Nothing here checks
 // the bars for their loads: that's the structural engineer's.
-export function rebarFlags( kind, params, shape, plan, { on = null } = {} ) {
+export function rebarFlags( kind, params, shape, plan, { on = null, capped = false } = {} ) {
 
 	const flags = [];
 	const code = params.code === 'aci' ? 'aci' : 'csa';
@@ -1011,7 +1022,8 @@ export function rebarFlags( kind, params, shape, plan, { on = null } = {} ) {
 		const ratio = area / shape.area;
 		if ( params.barCount && ratio < COLUMN_STEEL.least - 1e-9 ) add( 'steel-low', 'stop', `${ params.barCount }-${ params.barSize } is ${ pct( ratio ) } of its section: a column wants ${ pct( COLUMN_STEEL.least ) } at least.`, src.column );
 		if ( ratio > COLUMN_STEEL.most + 1e-9 ) add( 'steel-high', 'stop', `${ params.barCount }-${ params.barSize } is ${ pct( ratio ) } of its section: over the ${ pct( COLUMN_STEEL.most ) } most. Fewer or smaller bars, or a bigger column.`, src.column );
-		else if ( params.lapAbove && ratio > COLUMN_STEEL.lapped + 1e-9 ) add( 'steel-high', 'note', `${ pct( ratio ) } of its section, lapped for the next lift: ${ pct( 2 * ratio ) } at the laps. Over ${ pct( COLUMN_STEEL.lapped ) } the laps crowd it; mechanical splices, or lap them staggered.`, src.column );
+		else if ( lapsAbove( params, capped ) && ratio > COLUMN_STEEL.lapped + 1e-9 ) add( 'steel-high', 'note', `${ pct( ratio ) } of its section, lapped for the next lift: ${ pct( 2 * ratio ) } at the laps. Over ${ pct( COLUMN_STEEL.lapped ) } the laps crowd it; mechanical splices, or lap them staggered.`, src.column );
+		if ( params.lapAbove && params.barCount && ! lapsAbove( params, capped ) ) add( 'no-lap-above', 'note', `Its verticals stop ${ mm( coverOf( { code }, params, { member: 'beam-column', size: params.barSize } ) ) } mm under its top, not lapped above: ${ params.grout > 0 ? 'grout' : 'anchor rods' } on it, so no lift is cast on it. Hooked or headed tops if the engineer wants them developed there.`, src.column );
 		// The verticals' clear spacing round the cage.
 		const verticals = plan.bars.find( bar => bar.where.startsWith( 'verticals' ) );
 		if ( verticals && verticals.runs.length > 1 ) {

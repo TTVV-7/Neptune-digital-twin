@@ -11,6 +11,7 @@ import { COLUMN, FOOTING, GROUTS, SLAB, WALL, columnLength, concreteOrder, exist
 import { columnForms, footingForms, wallForms } from './formwork-design.js';
 import { slabFalsework } from './falsework-design.js';
 import { pourRebar } from './rebar-design.js';
+import { EMBED } from './embed-design.js';
 import { againstFaces, applyAgainst, facesTouching, pourFaces } from './against-design.js';
 import { epoxyDowels, withDowels } from './dowel-design.js';
 import { EXISTING, existingLevels, normaliseExisting } from './existing-design.js';
@@ -277,7 +278,9 @@ export function pourWorks( item, items ) {
 	}
 
 	const footing = support && ! support.work ? { params: normaliseFooting( support.item.params ) } : null;
-	const cast = pourRebar( kind, params, shape, levels, { on: footing } );
+	// Anchor rods set in it (a pedestal): nothing's cast on it, its bars stop under its top.
+	const capped = !! item.id && items.some( other => other.kind === EMBED && other.params?.on === item.id );
+	const cast = pourRebar( kind, params, shape, levels, { on: footing, capped } );
 	const dowels = dowelsOf( item, params, shape, levels, items, support, touching, cast );
 	const rebar = withDowels( cast, dowels, params, kind );
 	const order = concreteOrder( kind, params, shape.volume );
