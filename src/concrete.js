@@ -31,6 +31,7 @@ import { EXTRUDE } from './extrude-design.js';
 import { extrudeLevelsOf } from './extrude-levels.js';
 import { tiersOf } from './extrude-shape.js';
 import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
+import { EMBED } from './embed-design.js';
 import { BAR_OPTIONS } from './rebar-sizes.js';
 import { pitFrame, pitToEnu, toPit } from './excavation-design.js';
 import { MAX_POINTS, nearestOnPath, pathOf, pathPlacement } from './trench-design.js';
@@ -136,6 +137,10 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	// The Show panel's Formwork and Rebar rows: off hides every pour's forms, or bars.
 	let formsShown = true;
 	let barsShown = true;
+	// Others drawn with forms and bars (extruded pours, extrude.js): told when the Show panel's rows
+	// change.
+	const shownListeners = [];
+	const shownChanged = () => shownListeners.forEach( fn => fn() );
 	const pours = () => models.entries.filter( e => isPour( e ) && ! e.placing );
 	const footings = () => pours().filter( e => e.kind === FOOTING );
 	// What a pour stands on, by its id: a new footing (a wall's or column's), or existing work.
@@ -161,14 +166,21 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	// The dowels drilled and epoxied into existing work it stands on or is cast against (a wall's and
 	// a column's into what it stands on are its verticals'): their size and spacing.
 	const intoWork = params => params.levelBy === 'footing' || params.against === 'all' || params.against.length > 0 || !! params.dowelInto;
+	// Into nothing but the new footing it stands on: its dowels are cast in, not drilled and epoxied.
+	const castOnly = params => {
+
+		const footing = params.levelBy === 'footing' ? byId( params.on ) : null;
+		return !! footing && footing.kind === FOOTING && ! isExisting( footing.params ) && ! ( params.against === 'all' || params.against.length > 0 ) && ( ! params.dowelInto || params.dowelInto === params.on );
+
+	};
 	const dowelFields = () => [
-		...[ 'csa', 'aci' ].map( code => ( { key: 'dowelSize', label: 'epoxied dowels', options: BAR_OPTIONS( code ), when: params => params.code === code && intoWork( params ), section: 'Rebar' } ) ),
-		{ key: 'dowelAt', label: 'epoxied dowels apart (m, 0 = none)', min: 0, max: 1, step: 0.025, when: intoWork, section: 'Rebar' },
+		...[ 'csa', 'aci' ].map( code => ( { key: 'dowelSize', label: params => castOnly( params ) ? 'cast-in dowels' : 'epoxied dowels', options: BAR_OPTIONS( code ), when: params => params.code === code && intoWork( params ), section: 'Rebar' } ) ),
+		{ key: 'dowelAt', label: params => `${ castOnly( params ) ? 'cast-in' : 'epoxied' } dowels apart (m, 0 = none)`, min: 0, max: 1, step: 0.025, when: intoWork, section: 'Rebar' },
 		// Given: how many (else by spacing), how deep, how far out, the adhesive, and where (top or faces).
 		{ key: 'dowelCount', label: 'dowels (count, 0 = by spacing)', min: 0, max: 500, step: 1, when: intoWork, section: 'Rebar' },
 		{ key: 'dowelEmbed', label: 'dowels embedded (m, 0 = typical)', min: 0, max: 3, step: 0.01, when: intoWork, section: 'Rebar' },
 		{ key: 'dowelProjection', label: 'dowels out (m, 0 = a lap)', min: 0, max: 3, step: 0.01, when: intoWork, section: 'Rebar' },
-		{ key: 'adhesive', label: 'adhesive', options: Object.fromEntries( Object.entries( ADHESIVES ).map( ( [ key, a ] ) => [ `${ a.name } (${ a.cartridge } mL)`, key ] ) ), when: intoWork, section: 'Rebar' },
+		{ key: 'adhesive', label: 'adhesive', options: Object.fromEntries( Object.entries( ADHESIVES ).map( ( [ key, a ] ) => [ `${ a.name } (${ a.cartridge } mL)`, key ] ) ), when: params => intoWork( params ) && ! castOnly( params ), section: 'Rebar' },
 		{ key: 'dowelFace', label: 'dowels into (top, or faces: 2, 4)', type: 'text', when: intoWork, section: 'Rebar',
 			get: params => params.dowelFace === 'top' ? 'top' : Array.isArray( params.dowelFace ) ? params.dowelFace.join( ', ' ) : '',
 			patch: value => {
@@ -370,10 +382,12 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	const rebarPlans = new WeakMap();
 	function rebarOf( entry, shape, levels, footing ) {
 
-		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), footing ? saveFooting( footing.params ) : null ] );
+		// Anchor rods set in it (a pedestal): nothing's cast on it, its bars stop under its top.
+		const capped = !! entry.id && models.entries.some( e => e.kind === EMBED && ! e.placing && e.params?.on === entry.id );
+		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), footing ? saveFooting( footing.params ) : null, capped ] );
 		const known = rebarPlans.get( entry );
 		if ( known?.key === key ) return known.plan;
-		const plan = pourRebar( entry.kind, entry.params, shape, levels, { on: footing ? { params: footing.params } : null } );
+		const plan = pourRebar( entry.kind, entry.params, shape, levels, { on: footing ? { params: footing.params } : null, capped } );
 		rebarPlans.set( entry, { key, plan } );
 		return plan;
 
@@ -452,6 +466,8 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	}
 
 	const common = {
+		// Every P panel edit is a step Ctrl+Z takes back (placement.js).
+		undoable: true,
 		// Its bottom on the lowest ground under it, dug or not: a footing in a dug pit sits on its floor.
 		snap: 'lowest',
 		solid: false,
@@ -1116,6 +1132,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 			formsShown = on;
 			pours().forEach( show );
+			shownChanged();
 
 		},
 	} );
@@ -1127,6 +1144,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 			barsShown = on;
 			pours().forEach( show );
+			shownChanged();
 
 		},
 	} );
@@ -1355,7 +1373,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	}
 
 	// For tests: each pour's design, drawn afresh, the footing of an id, and the bar list card.
-	return { designOf, fit, byId, isPour, barCard, takeoffNow, get formsShown() {
+	return { designOf, fit, byId, isPour, barCard, takeoffNow, onShown: fn => shownListeners.push( fn ), get formsShown() {
 
 		return formsShown;
 

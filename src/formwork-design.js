@@ -910,7 +910,7 @@ export function columnForms( params, shape, levels = null, { ground = 0 } = {} )
 		if ( Math.max( width, length ) > CLAMP.most + 1e-9 ) add( 'clamp-size', 'warn', `${ Math.round( Math.max( width, length ) * 1000 ) } mm across is wider than column clamps go (${ Math.round( CLAMP.most * 1000 ) } mm, 36 in): heavier clamps, or form it as a wall with walers and ties through.`, SOURCES.clamps );
 		const inches = m => `${ Math.round( m / INCH ) } in`;
 		const perFace = counts[ 0 ] === counts[ 1 ] ? `${ counts[ 0 ] } stiffeners a face` : `${ counts[ 0 ] } and ${ counts[ 1 ] } stiffeners a face`;
-		summary = `Plyform with ${ perFace } (2x4 on edge), ${ rows.length } column clamps from ${ inches( rows[ 0 ].spacing ) } apart at the foot (${ most.toFixed( 1 ) } kN a side at most, of ${ CLAMP.side }), ${ sheets } sheets`;
+		summary = `Plyform with ${ perFace } (2x4 on edge), ${ rows.length } column clamps from ${ inches( rows[ 0 ].spacing ) } apart at the foot (${ most.toFixed( 1 ) } kN a side at most, of ${ CLAMP.side }), ${ sheets } sheet${ sheets === 1 ? '' : 's' }`;
 
 	} else if ( params.forms === 'steel' ) {
 

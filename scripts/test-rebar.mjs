@@ -533,3 +533,24 @@ test( 'checks: a column\'s bars, ties and spiral; laps round corners; no bars', 
 	for ( const plan of [ barsIn( D.COLUMN, { barCount: 3, tieAt: 0.6 } ).plan, barsIn( D.WALL, { points: [ [ 0, 0 ], [ 5, 0 ] ], cover: 10, vertAt: 0.9 } ).plan ] ) for ( const f of plan.flags ) assert.ok( f.source && f.text, f.id );
 
 } );
+
+test( 'a pedestal with grout on top, or anchor rods in it, laps no verticals up through its base plate', () => {
+
+	const topOf = plan => Math.max( ...plan.bars.filter( bar => bar.where.startsWith( 'verticals' ) ).flatMap( bar => bar.runs.flatMap( run => run.map( point => point[ 1 ] ) ) ) );
+	const pad = { shape: 'pad', width: 2.4, length: 2.4, depth: 0.6 };
+	const column = { width: 0.6, height: 1.2, levelBy: 'footing', barSize: '20M' };
+	const lapped = barsIn( D.COLUMN, column, pad );
+	assert.ok( topOf( lapped.plan ) > 1.2 + 0.4, 'lapped above for the next lift, as before' );
+	assert.ok( ! lapped.plan.flags.some( f => f.id === 'no-lap-above' ) );
+	const grouted = barsIn( D.COLUMN, { ...column, grout: 0.025 }, pad );
+	assert.ok( Math.abs( topOf( grouted.plan ) - ( 1.2 - 0.03 ) ) < 0.002, `under its top: ${ topOf( grouted.plan ) }` );
+	assert.match( grouted.plan.flags.find( f => f.id === 'no-lap-above' ).text, /stop 30 mm under its top, not lapped above: grout on it/ );
+	const p = D.normaliseColumn( column );
+	const capped = B.pourRebar( D.COLUMN, p, D.pourShape( D.COLUMN, p ), null, { on: { params: D.normaliseFooting( pad ) }, capped: true } );
+	assert.ok( topOf( capped ) < 1.2 );
+	assert.match( capped.flags.find( f => f.id === 'no-lap-above' ).text, /anchor rods on it/ );
+	assert.ok( capped.total < lapped.plan.total, 'less steel' );
+	assert.equal( B.lapsAbove( p ), true );
+	assert.equal( B.lapsAbove( { ...p, lapAbove: false } ), false );
+
+} );

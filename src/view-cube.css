@@ -1,0 +1,306 @@
+/* The view cube (view-cube.js): top right, a small CSS 3D cube on a compass ring, turning with the
+   view; home and ⚙ above it, the arrows beside it in an elevation. ⚙ opens which way is the front
+   and, in an elevation, its section, to the cube's left. */
+#view-cube {
+	position: fixed;
+	top: 12px;
+	right: 16px;
+	z-index: 16;
+	display: grid;
+	justify-items: center;
+	gap: 2px;
+	padding: 3px 4px 4px;
+	border-radius: 8px;
+	background: rgba( 16, 22, 28, 0.55 );
+	color: #fff;
+	font: 600 11px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: none;
+}
+
+body.driving #view-cube {
+	display: none;
+}
+
+#view-cube button {
+	font: inherit;
+	color: inherit;
+}
+
+#view-cube .cube-top {
+	justify-self: stretch;
+	display: flex;
+	justify-content: space-between;
+	height: 18px;
+}
+
+#view-cube .cube-home,
+#view-cube .cube-more {
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 18px;
+	padding: 0;
+	border: 1px solid rgba( 255, 255, 255, 0.25 );
+	border-radius: 4px;
+	background: rgba( 16, 22, 28, 0.82 );
+	cursor: pointer;
+}
+
+#view-cube .cube-more {
+	font-size: 12px;
+	line-height: 1;
+}
+
+#view-cube .cube-more[aria-expanded='true'] {
+	background: #ffd60a;
+	color: #10161c;
+}
+
+#view-cube .cube-home:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+#view-cube .cube-more:hover,
+#view-cube .cube-home:not( :disabled ):hover {
+	background: #ffd60a;
+	color: #10161c;
+}
+
+#view-cube .cube-stage {
+	position: relative;
+}
+
+/* The arrows over the cube's box at either side, so they take no room of their own. */
+#view-cube .cube-turn {
+	position: absolute;
+	top: calc( 50% - 12px );
+	z-index: 1;
+	width: 13px;
+	height: 24px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: rgba( 16, 22, 28, 0.82 );
+	font-size: 10px;
+	cursor: pointer;
+	visibility: hidden;
+}
+
+#view-cube .cube-turn.left {
+	left: -2px;
+}
+
+#view-cube .cube-turn.right {
+	right: -2px;
+}
+
+#view-cube.elevation .cube-turn {
+	visibility: visible;
+}
+
+#view-cube .cube-turn:hover {
+	background: #ffd60a;
+	color: #10161c;
+}
+
+/* The cube's box: the cube in the middle of it, turned in 3D with no perspective (orthographic). */
+#view-cube .cube-view {
+	position: relative;
+	width: 90px;
+	height: 90px;
+	cursor: grab;
+}
+
+#view-cube.orbiting .cube-view {
+	cursor: grabbing;
+}
+
+#view-cube .cube {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 0;
+	height: 0;
+	transform-style: preserve-3d;
+}
+
+#view-cube .cube-face,
+#view-cube .cube-ring {
+	position: absolute;
+	left: -25px;
+	top: -25px;
+	width: 50px;
+	height: 50px;
+	box-sizing: border-box;
+	transform-origin: 50% 50%;
+}
+
+#view-cube .cube-face {
+	display: grid;
+	grid-template-columns: 10px 1fr 10px;
+	grid-template-rows: 10px 1fr 10px;
+	border: 1px solid rgba( 16, 22, 28, 0.9 );
+	background: #dfe6ec;
+	color: #10161c;
+}
+
+#view-cube .cube-face.away {
+	visibility: hidden;
+}
+
+#view-cube .cube-face.bottom {
+	background: #c2ccd4;
+}
+
+#view-cube .cube-face.current {
+	background: #ffd60a;
+}
+
+#view-cube .cell {
+	min-width: 0;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: inherit;
+	font: 700 7px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+	letter-spacing: 0.02em;
+	cursor: pointer;
+}
+
+#view-cube .cell.edge,
+#view-cube .cell.corner {
+	background: rgba( 16, 22, 28, 0.08 );
+}
+
+#view-cube .cell:hover {
+	background: #38d9ff;
+	color: #10161c;
+}
+
+#view-cube.orbiting .cell:hover {
+	background: transparent;
+}
+
+#view-cube .cube-north {
+	position: absolute;
+	transform: translate( -50%, -50% );
+	color: #c77700;
+	font: 800 7px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+	pointer-events: none;
+}
+
+/* The compass ring at the cube's foot: N yellow, E S W white. */
+#view-cube .cube-ring {
+	left: -41px;
+	top: -41px;
+	width: 82px;
+	height: 82px;
+	border: 2px solid rgba( 255, 255, 255, 0.35 );
+	border-radius: 50%;
+	pointer-events: none;
+}
+
+#view-cube .cube-ring span {
+	position: absolute;
+	transform: translate( -50%, -50% );
+	font: 800 8px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+	color: #fff;
+	text-shadow: 0 1px 2px rgba( 0, 0, 0, 0.8 );
+}
+
+#view-cube .cube-ring .n {
+	left: 50%;
+	top: 0;
+	color: #ffd60a;
+	font-size: 10px;
+}
+
+#view-cube .cube-ring .e {
+	left: 100%;
+	top: 50%;
+}
+
+#view-cube .cube-ring .s {
+	left: 50%;
+	top: 100%;
+}
+
+#view-cube .cube-ring .w {
+	left: 0;
+	top: 50%;
+}
+
+/* ⚙'s settings: a small panel to the cube's left, so it never pushes the cube about. */
+#view-cube .cube-menu {
+	position: absolute;
+	top: 3px;
+	right: calc( 100% + 6px );
+	display: grid;
+	gap: 6px;
+	padding: 8px;
+	border-radius: 8px;
+	background: rgba( 16, 22, 28, 0.92 );
+	white-space: nowrap;
+}
+
+#view-cube .cube-menu[hidden] {
+	display: none;
+}
+
+#view-cube .cube-front {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	font-weight: 500;
+}
+
+#view-cube .cube-front span {
+	margin-right: 3px;
+	opacity: 0.8;
+}
+
+#view-cube .cube-front button {
+	padding: 1px 6px;
+	border: 1px solid rgba( 255, 255, 255, 0.25 );
+	border-radius: 4px;
+	background: rgba( 16, 22, 28, 0.82 );
+	cursor: pointer;
+}
+
+#view-cube .cube-front button[aria-checked='true'] {
+	background: #ffd60a;
+	border-color: #ffd60a;
+	color: #10161c;
+}
+
+#view-cube .cube-section {
+	display: none;
+	align-items: center;
+	gap: 4px;
+	font-weight: 500;
+}
+
+#view-cube.sectioned .cube-section {
+	display: flex;
+}
+
+#view-cube .cube-section select {
+	max-width: 150px;
+	font: inherit;
+	color: inherit;
+	background: rgba( 16, 22, 28, 0.82 );
+	border: 1px solid rgba( 255, 255, 255, 0.25 );
+	border-radius: 4px;
+}
+
+/* A blank site's words on its ground ("Flat") under the cube, the cube in its arrow's place. */
+#north-arrow.under-cube {
+	position: static;
+}
+
+#north-arrow.under-cube svg {
+	display: none;
+}

@@ -61,6 +61,8 @@ export function setUpExisting( { scene, camera, canvas, models, sidebar, panel, 
 	}
 
 	registerKind( EXISTING, {
+		// Every P panel edit is a step Ctrl+Z takes back (placement.js).
+		undoable: true,
 		label: 'Existing structure',
 		layer: 'Existing structures',
 		build: params => buildExisting( params ),

@@ -1796,12 +1796,19 @@ function pourOut( item, items ) {
 	const footing = footingIndex >= 0 && items[ footingIndex ].kind === FOOTING && ! isWorkItem( items[ footingIndex ] ) ? { params: normaliseFooting( items[ footingIndex ].params ) } : null;
 	const out = isExisting( params )
 		? { element: elementOf( item ), label: params.label, status: params.status, size, volume: at( shape.volume ) }
-		: { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourRebar( kind, params, shape, null, { on: footing } ).total };
+		: { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourRebar( kind, params, shape, null, { on: footing, capped: !! item.id && items.some( other => other.kind === EMBED && other.params?.on === item.id ) } ).total };
 	if ( params.code === 'aci' ) out.code = 'aci';
 	if ( params.against === 'all' || params.against?.length ) out.against = params.against;
 	// Its levels where they're set (on the ground they're the ground's, which the editor knows).
 	if ( kind === SLAB && params.levelBy === 'level' && params.soffit !== null && params.support !== 'on-grade' ) Object.assign( out, { soffit: params.soffit, top: round3( params.soffit + params.thickness ) } );
 	else if ( kind !== SLAB && params.levelBy === 'level' && params.bottom !== null ) Object.assign( out, { bottom: params.bottom, top: round3( params.bottom + shape.height ) } );
+	// Standing on a footing (or existing work) that's at a level: its bottom that one's top.
+	else if ( kind !== SLAB && params.levelBy === 'footing' ) {
+
+		const fixed = fixedLevels( item, items );
+		if ( fixed ) Object.assign( out, { bottom: round3( fixed.bottom ), top: round3( fixed.bottom + shape.height ) } );
+
+	}
 	// The id walls and columns standing on it name (models.js idOf), where it has one.
 	if ( item.id ) out.id = item.id;
 	if ( params.points && ( kind !== FOOTING || params.shape !== 'pad' ) ) out.points = pointsOut( { ...item, params } );
@@ -2146,6 +2153,9 @@ function concreteMaker( args ) {
 
 			footing.id ??= newId();
 			Object.assign( params, { levelBy: 'footing', on: footing.id } );
+			// A footing is poured and stripped before the wall or column on it is formed: shown so, as
+			// the editor does.
+			if ( ! work && ( kind === WALL || kind === COLUMN ) && footing.params && [ 'bars', 'formed' ].includes( normaliseFooting( footing.params ).stage ) ) footing.params.stage = 'stripped';
 
 		}
 
@@ -3051,6 +3061,21 @@ function refuseLocked( layout, indexes ) {
 
 }
 
+// What's set in an item and follows it (anchor rods in a pour: params.on its id).
+function followersOf( layout, item ) {
+
+	return item?.id ? layout.items.filter( other => other !== item && other.kind === 'embed' && other.params?.on === item.id ) : [];
+
+}
+
+// (east, north) turned clockwise by degrees, as a heading turns.
+function turnBy( east, north, degrees ) {
+
+	const a = degrees * Math.PI / 180;
+	return [ east * Math.cos( a ) + north * Math.sin( a ), north * Math.cos( a ) - east * Math.sin( a ) ];
+
+}
+
 async function moveItem( context, args ) {
 
 	return await change( context, args.project_id, layout => {
@@ -3058,10 +3083,24 @@ async function moveItem( context, args ) {
 		const i = index( layout, args.index );
 		refuseLocked( layout, [ i ] );
 		const item = layout.items[ i ];
+		const was = { east: Number( item.east ) || 0, north: Number( item.north ) || 0, heading: Number( item.heading ) || 0 };
 		if ( args.east !== undefined ) item.east = where( { east: args.east, north: 0 } ).east;
 		if ( args.north !== undefined ) item.north = where( { east: 0, north: args.north } ).north;
 		if ( args.heading !== undefined ) item.heading = turned( args.heading );
-		return `Moved ${ item.name } to ${ item.east } m east, ${ item.north } m north, facing ${ item.heading }°.`;
+		// Anchor rods set in it move and turn with it, where they stood in it (as in the editor).
+		const rods = followersOf( layout, item ).filter( rod => rod.locked !== true );
+		for ( const rod of rods ) {
+
+			const [ u, v ] = turnBy( ( Number( rod.east ) || 0 ) - was.east, ( Number( rod.north ) || 0 ) - was.north, - was.heading );
+			const [ e, n ] = turnBy( u, v, item.heading );
+			rod.east = round( item.east + e );
+			rod.north = round( item.north + n );
+			rod.heading = turned( ( Number( rod.heading ) || 0 ) + item.heading - was.heading );
+
+		}
+
+		const withIt = rods.length ? ` ${ rods.map( rod => rod.params?.label || rod.name ).join( ', ' ) } (set in it) moved with it.` : '';
+		return `Moved ${ item.name } to ${ item.east } m east, ${ item.north } m north, facing ${ item.heading }°.${ withIt }`;
 
 	}, { version: args.version ?? null } );
 
@@ -3074,6 +3113,8 @@ async function removeItems( context, args ) {
 	return await change( context, args.project_id, layout => {
 
 		const gone = new Set( indexes.map( i => index( layout, i ) ) );
+		// Anchor rods set in what goes go with it (as in the editor).
+		for ( const i of [ ...gone ] ) for ( const rod of followersOf( layout, layout.items[ i ] ) ) gone.add( layout.items.indexOf( rod ) );
 		refuseLocked( layout, [ ...gone ] );
 		const names = [ ...gone ].map( i => layout.items[ i ] );
 		layout.items = layout.items.filter( ( _, i ) => ! gone.has( i ) );

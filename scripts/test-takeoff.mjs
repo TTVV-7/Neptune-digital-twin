@@ -36,6 +36,9 @@ test( 'embeds: rod list, hardware, grout under the plate and checks; drilled int
 	assert.ok( Math.abs( cast.grout.volume - 0.5 * 0.5 * 0.025 ) < 1e-9 );
 	assert.equal( cast.grout.bags, 1 );
 	assert.ok( ! cast.flags.some( f => f.level !== 'note' ), JSON.stringify( cast.flags ) );
+	// Grout on the pour's top as well as under the plate: said, not taken as one layer silently.
+	const twice = embedTakeoff( p, { label: 'P1', rings: [ square( 1.5 ) ], depth: 0.6, existing: false, grout: 0.025 } );
+	assert.match( twice.flags.find( f => f.id === 'grout-twice' ).text, /^Grout twice: P1 has 25 mm on its top and the plate 25 mm under it/ );
 	// Too near the edge, too shallow, too deep for the pour.
 	const tight = embedTakeoff( normaliseEmbed( { count: 4, diameter: 1.4, embed: 0.15 } ), { label: 'F1', rings: [ square( 1.5 ) ], depth: 0.2, existing: false } );
 	assert.deepEqual( tight.flags.filter( f => f.level !== 'note' ).map( f => f.id ).sort(), [ 'embed-deep', 'embed-edge', 'embed-short' ] );
@@ -122,6 +125,12 @@ test( 'pour works: against two items, cast-in dowels into its footing, grout on 
 	assert.deepEqual( works.touching.map( t => [ t.label, t.faces ] ), [ [ 'E1', [ 4 ] ], [ 'E2', [ 2 ] ] ] );
 	const cast = works.rebar.dowels.filter( g => g.cast );
 	assert.equal( cast.reduce( ( n, g ) => n + g.count, 0 ), 4 );
+	// The dowels given are the only ones into the footing: not on top of the column's own L dowels
+	// (one beside each vertical), which doubled them.
+	assert.ok( ! works.rebar.bars.some( b => b.where.startsWith( 'dowels into the pad' ) ), works.rebar.bars.map( b => b.where ).join( '; ' ) );
+	assert.ok( ! works.flags.some( f => f.id === 'dowel-compression' ) );
+	const own = pourWorks( { ...items[ 4 ], params: { ...items[ 4 ].params, dowelFace: '', dowelCount: 0, dowelInto: '' } }, items );
+	assert.equal( own.rebar.bars.filter( b => b.where.startsWith( 'dowels into the pad' ) ).reduce( ( n, b ) => n + b.count, 0 ), 8, 'none given: one beside each of its 8 verticals' );
 	assert.ok( ! works.plan.flags.some( f => [ 'clamp-size', 'clamp-load', 'no-spacing' ].includes( f.id ) && /face [24]\b/.test( f.text ) ) );
 	assert.ok( Math.abs( works.grout.volume - 0.025 ) < 1e-9 );
 	assert.equal( works.grout.bags, 3 );
@@ -230,5 +239,13 @@ test( 'dowels: a count split over faces totals the count', () => {
 	const shape = { outline: [ [ [ 0, 0 ], [ 2, 0 ], [ 2, 2 ], [ 0, 2 ] ] ], height: 1 };
 	const total = count => epoxyDowels( 'concrete-wall', { ...params, dowelCount: count }, shape, { faces: [ face( 1 ), face( 2 ) ] } ).groups.reduce( ( n, g ) => n + g.count, 0 );
 	assert.deepEqual( [ total( 5 ), total( 1 ), total( 4 ) ], [ 5, 1, 4 ] );
+
+} );
+
+test( 'one sheet, one bag: a small pedestal\'s forms and grout say them singly', () => {
+
+	const works = pourWorks( { id: 'c', kind: 'column', east: 0, north: 0, heading: 0, params: { label: 'C1', width: 0.25, height: 0.5, grout: 0.02 } }, [] );
+	assert.match( works.plan.summary, /, 1 sheet(,|$)/ );
+	assert.match( works.grout.flag.text, /: [\d.]+ m³, 1 × 25 kg bag \(about/ );
 
 } );

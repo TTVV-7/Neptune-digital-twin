@@ -366,7 +366,9 @@ outline, as a footing's side boards, no deck or shores.
 - **Column:** its verticals inside the ties: a rectangular cage's four corners, then the rest in
   pairs on opposite faces, to the faces where they're farthest apart; a round cage's evenly round
   it. They run from the bottom (or the pad's top, lapping its dowels) to a compression lap above the
-  top for the next lift (or to the top less the cover). **Ties** the first half a spacing up, then at
+  top for the next lift (or to the top less the cover). A pedestal with grout on its top, or anchor
+  rods set in it, has nothing cast on it: its verticals stop at the top less the cover, not up
+  through the base plate, with a note (`no-lap-above`). **Ties** the first half a spacing up, then at
   the spacing (by default the most allowed: the least of 16 bars, 48 ties and the least side, A23.3
   7.6.5.2 and ACI 318 25.7.2.1, to 25 mm or an inch under), their 135° hooks at a corner;
   **crossties** where a bar between corners would be next to an unheld one or more than 150 mm (6
@@ -535,7 +537,9 @@ area) × embedment × 1.15 a hole, the total in whole cartridges, "verify with t
 calculator"; every drilled group says to GPR scan the existing concrete for bars first. Dowels into
 a **new** footing it stands on with dowels into `top` (`dowelInto`, its id) are **cast in**: set
 before it's poured, checked for their embedment against the footing's depth (compression
-development, A23.3 12.3) and their lap into the pour.
+development, A23.3 12.3) and their lap into the pour. They're its only dowels into it: a column's
+or wall's own L dowels beside its verticals (and their dowel-hook and dowel-compression checks) are
+left out, not added to them.
 
 A demo element is neither stood on nor dowelled into: it comes out.
 
@@ -564,6 +568,11 @@ nut under a grouted plate), and checks against typical figures (embedment 12 d, 
 spacing 4 d, 75 mm under the ends; ACI 318-19 Chapter 17 / CSA A23.3-19 Annex D, verify: the
 anchors' design is the engineer's). Into existing concrete they're drilled and epoxied (holes,
 adhesive, a GPR scan).
+
+They go with what they're set in: moved or turned (dragged, R, the MCP's `move_item`), they keep
+where they stood in it, and an undone move takes them back too; rods moved by themselves keep their
+new place in it. Deleting the pour (or `remove_items`) deletes its rods with it, and Ctrl+Z brings
+both back.
 
 **Installed** (`install`, P panel): left as it is, cast into new concrete and post-installed into
 existing; `cast-in` (refused into existing work) or `post-installed`, for adhesive anchors drilled
@@ -594,7 +603,9 @@ topmost tier's top edges), `chamferBottom` (the lowest's) and `chamferVertical` 
   and `against` takes them (or `all`, or from Claude an index: the faces lying on that work within
   25 mm at its height) through the shared against machinery. Chamfers up to 50 mm are chamfer strip
   in the forms; bigger ones a sloped form face. `forms: 'earth'` casts it against the excavation
-  (`job-built`, `lumber` read as `ply`, `none` as `earth`; old values load as they were).
+  (`job-built`, `lumber` read as `ply`, `none` as `earth`; old values load as they were). The
+  editor draws them, each tier's up from its own bottom, while it's formed or poured (forms on) and
+  the Show panel's Formwork row is on; its bars follow the Rebar row.
 - **Bars:** none unless given; then a mat each way like a pad's (`barSize`, `barAt`, `topBarAt`),
   straight and clipped to each tier's outline, 75 mm up and 50 mm in. Or **as drawn** (`bars`, which
   replaces the mats): `cage { size, spacing, faceSize?, faceSpacing? }` (each face both ways, top and

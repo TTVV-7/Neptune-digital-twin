@@ -141,6 +141,11 @@ test( 'datum_el, levels as EL; a pedestal against two existing blocks with cast-
 	assert.match( pedestal.text, /Job-built ply with column clamps on 2 faces, no clamps \(cast against on the others\)/ );
 	( { version, items } = await listed() );
 	const saved = items[ 3 ];
+	// Standing on a footing at a level, its levels are known too (and as EL).
+	assert.deepEqual( [ saved.bottom, saved.top, saved.bottom_el, saved.top_el ], [ - 0.5, 0.5, 99.5, 100.5 ] );
+	// Its footing shown poured and stripped, as the editor shows it (not formed under a pedestal).
+	assert.equal( items[ 2 ].params.stage, 'stripped' );
+	assert.ok( ! pedestal.text.includes( 'footing it stands on is shown not yet poured' ) );
 	assert.deepEqual( [ saved.params.against, saved.params.faceOrder, saved.params.dowelFace, saved.params.dowelCount, saved.params.grout, saved.params.pour, saved.params.height ], [ [ 2, 4 ], 'front', 'top', 4, 0.025, 'Pour 2', 1 ] );
 	// Anchor rods in its top: a bolt circle under a grouted plate.
 	const rods = ok( await tool( 'add_embed', { project_id: project, version, into: 3, count: 4, diameter: 0.4, embed: 0.3, projection: 0.15, plate: { width: 0.5, length: 0.5, thickness: 0.025 }, grout: { thickness: 0.03 } } ) );
@@ -439,5 +444,38 @@ test( 'add_embed install: post-installed (HIT-RE500 V3, embedded 200) into a new
 	assert.match( bad.text, /elements\[1\] \(embed\): install/ );
 	assert.equal( ( await listed() ).items.length, before + 2 );
 	assert.match( ( await tool( 'add_concrete_batch', { project_id: project, elements: [ { element: 'embed', into: 0 } ] } ) ).text, /version: an element names a get_project index/ );
+
+} );
+
+test( 'move_item and remove_items: anchor rods set in a pour move, turn and go with it', async () => {
+
+	let { items, version } = await listed();
+	const before = items.length;
+	ok( await tool( 'add_concrete_batch', { project_id: project, version, elements: [
+		{ element: 'column', east: 50, north: 5, width: 0.8, height: 1.2, label: 'P20' },
+		{ element: 'embed', into: '$0', rows: 2, cols: 2, spacing: 0.3, label: 'AR20' },
+	] } ) );
+	( { items, version } = await listed() );
+	const rods = items.findIndex( i => i.label === 'AR20' );
+	// The rods off its middle, so a turn swings them round it.
+	ok( await tool( 'move_item', { project_id: project, version, index: rods, east: 50.2, north: 5 } ) );
+	( { items, version } = await listed() );
+	const moved = ok( await tool( 'move_item', { project_id: project, version, index: before, east: 60, north: 0, heading: 90 } ) );
+	assert.match( moved.text, /AR20 \(set in it\) moved with it/ );
+	( { items, version } = await listed() );
+	assert.deepEqual( [ items[ rods ].east, items[ rods ].north, items[ rods ].heading ], [ 60, - 0.2, 90 ] );
+	const gone = ok( await tool( 'remove_items', { project_id: project, version, indexes: [ before ] } ) );
+	assert.match( gone.text, /Removed 2: / );
+	( { items } = await listed() );
+	assert.equal( items.length, before );
+	assert.ok( ! items.some( i => i.label === 'AR20' || i.label === 'P20' ) );
+
+} );
+
+test( 'with a datum: an extruded pour\'s reply gives its levels as EL too', async () => {
+
+	project = ok( await tool( 'create_project', { name: 'Thrust block', blank: true, datum_el: 50 } ) ).value.project_id;
+	const block = ok( await tool( 'add_concrete', { project_id: project, element: 'extrude', points: [ { east: - 1.5, north: - 1 }, { east: 1, north: - 1 }, { east: 1.5, north: 0 }, { east: 1, north: 1 }, { east: - 1.5, north: 1 } ], bottom_el: 48.8, top_el: 49.9, label: 'TB1' } ) );
+	assert.match( block.text, /its bottom at -1\.200 m \(EL 48\.800\), its top at -0\.100 m \(EL 49\.900\)/ );
 
 } );

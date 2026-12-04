@@ -224,6 +224,90 @@ AutoCAD's PLAN view, in the editor: straight down, north up, drawn to scale.
   the wheel and a drag, a resize, the button, the session, a vehicle; and in plan view selecting,
   moving, the depth arrow, every drawing tool, a point handle and a box).
 
+## The view cube and elevations
+
+AutoCAD's ViewCube, for looking at the work from the side: a pedestal's height on its footing, a
+dowel's projection, an anchor rod's top against the datum.
+
+- **The cube** (top right, `src/view-cube.js`): it turns with the view. Its faces are **TOP**,
+  **FRONT**, **RIGHT**, **BACK**, **LEFT** and **BOTTOM**. It sits on a compass ring with **N** in
+  yellow, and a yellow N marks TOP's north edge, so north is never in doubt. It's small,
+  about 90 px, and stands where the north arrow was, with home and **⚙** above it. A blank site's
+  **Flat** (or slope) words sit under it, and still turn the ground flat. It stays at the top right
+  of the part of the screen no panel covers: when the views bar, Show, Controls or the P panel would
+  cover it, it moves beside or under them.
+- **A click on a face** looks square at it, orthographic (drawn to scale, with no perspective):
+  - TOP is plan view (**O**).
+  - The sides are elevations.
+  - BOTTOM looks up from under the ground.
+  
+  **A click on an edge or a corner** is a 3D view from that way, at what's in the middle of the view
+  (or what's selected). **Dragging the cube** orbits round it.
+- **Home** (the house over the cube, or **0**) goes back to the 3D view you came from before the
+  cube moved it: the same place, the same way you were looking, walking or flying.
+- **Keys** (none while typing, with Ctrl/Alt, or while driving): **1** Front, **2** Right, **3**
+  Back, **4** Left, **5** Top, **6** Bottom, **0** home. The number row and the numpad both work.
+  In an elevation, **[** and **]** (and the arrows beside the cube) turn a quarter to the next side
+  round. **O** is still plan view and back. **I**, **U**, **M**, **F3** and **F9** work as before.
+- **Which way is the front:** in **⚙**'s menu (it opens to the cube's left; a click elsewhere or
+  **Esc** folds it away), **Front: Site | Item**, remembered in this browser
+  (`localStorage` `twin.viewCube.front`).
+  - **Site** (the default) is how a drawing set names elevations: FRONT looks north at the site's
+    south elevation, RIGHT looks west at the east elevation, BACK looks south, LEFT looks east.
+  - **Item** turns the cube square to the one item selected: FRONT looks at its front face (the way
+    its heading faces), and RIGHT at its right side.
+  - The status says which way an elevation looks: "FRONT ELEVATION · looking north".
+- **The section:** with something selected, an elevation fits round it, in the part of the screen
+  no panel covers (in from the library, the measure card, Show, Controls, the P panel, the cube and
+  the bars along the top and foot), so it never lands under one. It is also cut to a section
+  through it, using the camera's near and far planes, so the ground, the existing work and anything
+  in front don't hide it. The depth is **Section** in **⚙**'s menu while an elevation is on:
+  - **round the selection** (its depth plus 0.5 m each way);
+  - 0.5 to 50 m either side;
+  - **everything**.
+  
+  With nothing selected it's 10 m either side of the middle. **I** (see below ground) works in an
+  elevation as in 3D.
+- **The grid in an elevation:**
+  - Level lines are labelled with their height above the site point (**+1.5**). With a datum
+    (`set_datum`), they're labelled as **EL 101.5**, and the site point's level is a yellow line.
+  - Lines across are labelled east or north (**E+20**, **N-15**), or metres along for an item's
+    own front.
+  - The labels go along the top, or along the foot where something covers the top.
+  - The scale bar is as in plan view.
+  - Panning and zooming are as in plan view: drag, the wheel, **W A S D**, **Q**/**E**.
+- **Working in an elevation:**
+  - Clicking selects, and the P panel, copy, paste and undo work.
+  - Dragging moves the item across the view (sideways, and up or down for something that doesn't
+    sit on the ground), never into the screen. Something on the ground moves only across: a toast
+    says its level is set in the P panel. The resize handles are hidden.
+  - The drawing tools draw as in 3D, on what's under the pointer.
+- **Measuring a height:** with **M**'s Distance in an elevation, the two clicks read:
+  - the height up or down, to the millimetre;
+  - how far across the view, and the distance on the slope;
+  - the angle and the grade;
+  - both levels (as EL with a datum).
+  
+  Points snap to what the view shows: every mesh of every item seen is a rectangle on the view (an
+  item with more than 60 meshes is snapped to as its whole box). Its corners, the middles of its
+  sides and its middle all snap, the markups' points too. A plan view's aids (a pour's cap drawn
+  just over its top) aren't snapped to, nor is anything cut away by the section. With **F9**, points
+  snap to the elevation's grid. **Keep as height** makes a height dimension: a vertical line from
+  one level to the other, with ticks and its figure, pinned to the item. It's a markup like any
+  other, so it's there in 3D and in plan view too. A line flatter than 45° is kept as an ordinary
+  dimension. In 3D, a distance between points snapped to an item gives their levels too, with a
+  point on an item's top or side taking the level of the top or bottom it's nearest.
+- **Printing:** print sheets are still drawn from plan view; an elevation isn't printed.
+- **Tests:** `npm run test:view-cube-ui`:
+  - a click on FRONT looks north in an orthographic elevation, and 2 to 6 look the other ways;
+  - **]** and the arrow turn it;
+  - home and **0** go back exactly;
+  - a corner looks from that corner, and a drag orbits;
+  - a front elevation of a 1.2 m pedestal on a 0.4 m pad measures 1.200 m between its snapped foot
+    and top, with both levels, and Keep makes a height dimension still there in 3D;
+  - with a datum, the grid and the levels read EL, and a point snapped to the pedestal's top in 3D
+    gives its EL.
+
 ## Flatten areas: grading
 
 A flatten area (the library's **Flatten area** tool, `src/flatten.js`) presses whatever stands in
@@ -755,7 +839,7 @@ behind, and object snaps for every point a markup or the Measure tool picks.
   | △ | Midpoint | The middle of a side or a segment |
   | ⊥ | Perpendicular | The foot of a square from the last point picked to the side under the pointer |
   | ⧗ | Nearest | The nearest point on the side under the pointer |
-  | + | Grid | In plan view, with grid snap on: the plan grid's fine step |
+  | + | Grid | In plan view or an elevation, with grid snap on: the grid's fine step |
 
 - **Turning them on and off:** **F3** turns object snaps on and off (AutoCAD's OSNAP key), **F9** grid
   snap in plan view (its SNAP key; out of plan view there's no grid to snap to). On a Mac or a
@@ -1074,6 +1158,14 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   second time with `--mode worlddrive` (`vite.drive.config.js`'s `buildApp`) into
   `dist-drive/build/app/`, with the library and the walking workers copied in. `src/product.js`
   holds everything that differs in that mode.
+- **The view cube and elevations** (`src/view-cube.js`, the sums in `src/view-cube-design.js`): plan
+  view (`src/plan-view.js`) is one of six orthographic views. `camera.userData.plan` carries the
+  way it looks (`dir`, plan view's straight down) and how deep its rays reach (`reach`, an
+  elevation's section), and `setFromView` casts each ray along it. In an elevation, the camera
+  stands `halfHeight / tan( fov / 2 ) + 150` m back from the middle, looking level. Its near and far
+  planes are that distance less and more the section. Snaps in an elevation (`snap-view.js`) work in
+  the view's own terms, across and up the screen with the depth carried along, so `snaps.js`'s sums
+  are the same as on plan.
 - **Plan view** (`src/plan-view.js`, its numbers in `src/plan-grid.js`): the editor keeps one
   `PerspectiveCamera`, which every module holds (the sidebar, the handles, markups, the tiles, the
   player, the section view). In plan view its projection matrix is made orthographic (its own

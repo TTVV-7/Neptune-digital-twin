@@ -736,7 +736,7 @@ export function extrudeMaker( kit, args ) {
 
 		}
 
-		return { config, touched, said: ( items, index ) => extrudeSaid( kit, config, items, index, touched ) };
+		return { config, touched, said: ( items, index ) => extrudeSaid( kit, config, items, index, touched, el ) };
 
 	};
 	return { make, indexed: againstItems.length > 0 || given( args.adjacent ) || given( args.on ) || dowels.some( d => d.into !== null ) };
@@ -759,12 +759,14 @@ export async function addExtrude( kit, context, args ) {
 
 // What an extruded pour takes, as add_concrete says it (pour-works.js extrudeWorks: its forms off the
 // faces lying on existing work only as far up as that goes, tier by tier).
-function extrudeSaid( kit, config, items, index, touched = [] ) {
+function extrudeSaid( kit, config, items, index, touched = [], el = null ) {
 
 	const works = extrudeWorks( config, items );
 	const { params, shape, levels } = works;
 	const tiers = tiersOf( params );
-	const level = works.support ? `set on ${ works.support.params?.label || works.support.name || 'it' } (its bottom at the top of it under it, ${ levels.bottom.toFixed( 3 ) } m), its top at ${ levels.top.toFixed( 3 ) } m` : params.levelBy === 'level' && params.bottom !== null ? `its bottom at ${ levels.bottom.toFixed( 3 ) } m, its top at ${ levels.top.toFixed( 3 ) } m` : `on the ground under it, ${ params.height.toFixed( 2 ) } m tall`;
+	// Levels in m above the site point, and as EL with the project's datum.
+	const at = m => `${ m.toFixed( 3 ) } m${ el === null ? '' : ` (EL ${ round3( m + el ).toFixed( 3 ) })` }`;
+	const level = works.support ? `set on ${ works.support.params?.label || works.support.name || 'it' } (its bottom at the top of it under it, ${ at( levels.bottom ) }), its top at ${ at( levels.top ) }` : params.levelBy === 'level' && params.bottom !== null ? `its bottom at ${ at( levels.bottom ) }, its top at ${ at( levels.top ) }` : `on the ground under it, ${ params.height.toFixed( 2 ) } m tall`;
 	const chamfers = [ [ 'top', params.chamferTop ], [ 'bottom', params.chamferBottom ], [ 'vertical', params.chamferVertical ] ].filter( ( [ , c ] ) => c > 0 ).map( ( [ k, c ] ) => `${ Math.round( c * 1000 ) } mm ${ k }` );
 	const what0 = `${ tiers.length > 1 ? `${ tiers.length } tiers (${ tiers.map( ( t, i ) => `${ i + 1 }: ${ t.points.length } corners, ${ t.from.toFixed( 3 ) } to ${ t.to.toFixed( 3 ) } m up` ).join( '; ' ) })` : `${ params.points.length } corners` }, ${ shape.area.toFixed( 2 ) } m² on plan${ chamfers.length ? `, chamfered ${ chamfers.join( ', ' ) }` : '' }`;
 	if ( params.status !== 'new' ) {

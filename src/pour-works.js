@@ -11,6 +11,7 @@ import { COLUMN, FOOTING, GROUTS, SLAB, WALL, columnLength, concreteOrder, exist
 import { columnForms, footingForms, wallForms } from './formwork-design.js';
 import { slabFalsework } from './falsework-design.js';
 import { pourRebar } from './rebar-design.js';
+import { EMBED } from './embed-design.js';
 import { againstFaces, applyAgainst, facesTouching, pourFaces } from './against-design.js';
 import { epoxyDowels, withDowels } from './dowel-design.js';
 import { EXISTING, existingLevels, normaliseExisting } from './existing-design.js';
@@ -277,7 +278,9 @@ export function pourWorks( item, items ) {
 	}
 
 	const footing = support && ! support.work ? { params: normaliseFooting( support.item.params ) } : null;
-	const cast = pourRebar( kind, params, shape, levels, { on: footing } );
+	// Anchor rods set in it (a pedestal): nothing's cast on it, its bars stop under its top.
+	const capped = !! item.id && items.some( other => other.kind === EMBED && other.params?.on === item.id );
+	const cast = pourRebar( kind, params, shape, levels, { on: footing, capped } );
 	const dowels = dowelsOf( item, params, shape, levels, items, support, touching, cast );
 	const rebar = withDowels( cast, dowels, params, kind );
 	const order = concreteOrder( kind, params, shape.volume );
@@ -569,6 +572,6 @@ export function groutVolume( area, thickness ) {
 
 	const volume = area * thickness;
 	const bags = Math.ceil( volume * 1.1 / GROUT_BAG.yield - 1e-9 );
-	return { thickness, area, volume, bags, flag: { id: 'grout', level: 'note', text: `Non-shrink grout ${ Math.round( thickness * 1000 ) } mm on ${ area.toFixed( 2 ) } m²: ${ volume.toFixed( 3 ) } m³, ${ bags } × ${ GROUT_BAG.kg } kg bags (about ${ GROUT_BAG.yield } m³ a bag, 10 % over: verify the yield on the bag). Prepare the surface, saturate it, and place it from one side.`, source: 'tool default; the grout maker\'s data' } };
+	return { thickness, area, volume, bags, flag: { id: 'grout', level: 'note', text: `Non-shrink grout ${ Math.round( thickness * 1000 ) } mm on ${ area.toFixed( 2 ) } m²: ${ volume.toFixed( 3 ) } m³, ${ bags } × ${ GROUT_BAG.kg } kg bag${ bags === 1 ? '' : 's' } (about ${ GROUT_BAG.yield } m³ a bag, 10 % over: verify the yield on the bag). Prepare the surface, saturate it, and place it from one side.`, source: 'tool default; the grout maker\'s data' } };
 
 }

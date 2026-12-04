@@ -116,11 +116,12 @@ body.library-open #plan-scale {
 
 /* The blank site's own north arrow turns with the view: in plan view north is always up. */
 body.plan-view #north-arrow,
-body.plan-view #hint {
+body.ortho-view #hint {
 	display: none;
 }
 
-body.plan-view canvas:not( #plan-grid ) {
+/* Plan view and the elevations (body.ortho-view: any of the view cube's faces). */
+body.ortho-view canvas:not( #plan-grid ) {
 	cursor: grab;
 }
 

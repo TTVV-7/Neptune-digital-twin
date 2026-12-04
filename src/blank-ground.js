@@ -150,7 +150,7 @@ export function setUpNorthArrow( blank ) {
 	document.body.append( dial );
 	let shown = null;
 
-	return camera => {
+	const follow = camera => {
 
 		// Which way the view looks, on the ground: straight down, which way the screen's top is.
 		camera.getWorldDirection( _forward );
@@ -164,5 +164,8 @@ export function setUpNorthArrow( blank ) {
 		needle.setAttribute( 'transform', `rotate(${ turn })` );
 
 	};
+	// The arrow itself, which the view cube (view-cube.js) takes the words on the ground from.
+	follow.element = dial;
+	return follow;
 
 }

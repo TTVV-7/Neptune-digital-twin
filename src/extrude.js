@@ -17,6 +17,7 @@ import { cutActions, extrasFields, outlineTool } from './existing.js';
 import { EXISTING } from './existing-design.js';
 import { extrudeDowels, standing, supportItem, tiersOnSite, toSite, topUnder, withExtrudeDowels } from './pour-works.js';
 import { buildRebar } from './rebar-runs.js';
+import { buildForms } from './formwork-runs.js';
 import { setExtrudeLevels } from './extrude-levels.js';
 
 // Extruded pours (extrude-design.js): a pour of any outline between its bottom and its top, in tiers
@@ -134,10 +135,52 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 
 		}
 
+		// Its forms: each tier's (extrude-design.js extrudeForms, the footing forms round its faces),
+		// up from that tier's bottom; built again only when they change, and only while it's formed
+		// or poured (its forms on).
+		const formStage = isNew( entry.params ) && ( entry.params.stage === 'formed' || entry.params.stage === 'poured' );
+		const levels = levelsOf( entry );
+		const formsKey = formStage ? JSON.stringify( [ saveExtrude( entry.params ), round( levels.bottom, 3 ), round( entry.state.up, 2 ) ] ) : '';
+		if ( content.userData.formsKey !== formsKey ) {
+
+			content.userData.formsKey = formsKey;
+			for ( const old of content.children.filter( child => child.name === 'forms' ) ) {
+
+				content.remove( old );
+				old.traverse( o => o.geometry?.dispose() );
+
+			}
+
+			const tiers = tiersOf( entry.params );
+			const plans = formStage ? extrudeForms( entry.params, levels, { ground: entry.state.up } ).tiers : [];
+			for ( const { tier, plan } of plans ) {
+
+				const parts = new Parts();
+				buildForms( parts, plan );
+				const group = parts.build();
+				group.name = 'forms';
+				group.position.y = tiers[ tier - 1 ]?.from ?? 0;
+				for ( const mesh of group.children ) {
+
+					mesh.name = 'forms';
+					mesh.castShadow = mesh.receiveShadow = true;
+
+				}
+
+				useFastRaycast( group );
+				drawnAfterGround( group );
+				content.add( group );
+
+			}
+
+		}
+
 		// The stage: bars only or formed show the bars, the concrete left out (its outlines kept);
-		// poured or stripped, the concrete. Existing or demo, as it is.
+		// poured or stripped, the concrete. Existing or demo, as it is. The forms and bars only while
+		// the Show panel's Formwork and Rebar rows are on.
 		const barsStage = isNew( entry.params ) && ( entry.params.stage === 'bars' || entry.params.stage === 'formed' );
-		for ( const child of content.children ) if ( child.name === 'rebar' ) child.visible = barsStage;
+		for ( const child of content.children ) if ( child.name === 'rebar' ) child.visible = barsStage && ( concrete?.barsShown ?? true );
+		for ( const child of content.children ) if ( child.name === 'forms' ) child.visible = concrete?.formsShown ?? true;
 		const solid = content.getObjectByName( 'extrude' );
 		if ( solid ) solid.visible = ! barsStage;
 
@@ -199,6 +242,8 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 	const labelOfEntry = e => e ? e.params?.label || e.state.name : '';
 
 	registerKind( EXTRUDE, {
+		// Every P panel edit is a step Ctrl+Z takes back (placement.js).
+		undoable: true,
 		label: 'Extruded pour',
 		layer: 'Concrete',
 		build: params => buildExtrude( params ),
@@ -395,6 +440,8 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 	models.addEventListener( 'add', changed );
 	models.addEventListener( 'change', changed );
 	models.addEventListener( 'remove', changed );
+	// The Show panel's Formwork and Rebar rows.
+	concrete?.onShown?.( () => pours().forEach( fit ) );
 
 	const addTool = () => outlineTool( { scene, camera, canvas, sidebar }, {
 		name: 'Extruded pour',

@@ -14,18 +14,23 @@ const DEG = Math.PI / 180;
 // raycaster.setFromCamera, from where the picture on screen was drawn. In plan view
 // (plan-view.js: camera.userData.plan is set, and its projection is orthographic, though it is
 // still the one PerspectiveCamera) the ray goes straight down from the point on screen, at the
-// camera's near plane.
+// camera's near plane; in an elevation or the bottom view, along the way it looks (plan.dir), only
+// as far as its section reaches (plan.reach), so what's cut away can't be picked.
 export function setFromView( raycaster, ndc, camera ) {
 
-	if ( camera.userData.plan ) {
+	const plan = camera.userData.plan;
+	if ( plan ) {
 
 		raycaster.ray.origin.set( ndc.x, ndc.y, - 1 ).unproject( camera );
-		raycaster.ray.direction.copy( DOWN );
+		raycaster.ray.direction.copy( plan.dir ?? DOWN );
+		raycaster.near = 0;
+		raycaster.far = plan.reach ?? Infinity;
 		raycaster.camera = camera;
 		return raycaster;
 
 	}
 
+	raycaster.far = Infinity;
 	raycaster.setFromCamera( ndc, camera );
 	raycaster.ray.origin.add( viewOffset );
 	return raycaster;

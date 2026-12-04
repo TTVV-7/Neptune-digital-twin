@@ -40,6 +40,7 @@ import { createLegend } from './legend.js';
 import { createLayers } from './layers.js';
 import { setUpZoom } from './zoom.js';
 import { setUpPlanView } from './plan-view.js';
+import { setUpViewCube } from './view-cube.js';
 import { setUpSnapView } from './snap-view.js';
 import { setUpMeasureTool } from './measure-tool.js';
 import { setUpSectionLines } from './section-lines.js';
@@ -257,11 +258,25 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	// The library sidebar (L) and the layout of library items saved in this browser.
 	const libraryLoaded = loadLibrary();
 	const layout = setUpLayout( models, { getLibrary: () => libraryLoaded, onError: message => showBanner( message, 10000 ) } );
-	// In plan view (plan-view.js) the player is the middle of the view, facing up the screen: north.
-	const getPlayer = () => ( { ...localToEnu( feetPosition() ), heading: controls.plan ? 0 : yawToHeading( controls.yaw ) } );
+	// In plan view (plan-view.js) the player is the middle of the view, facing up the screen: north;
+	// in an elevation (or looking up from below), the middle of the view, facing north.
+	const getPlayer = () => {
+
+		if ( controls.plan?.ortho && ! controls.plan.on ) {
+
+			const { east, north, up } = controls.plan.view;
+			return { east, north, up, heading: 0 };
+
+		}
+
+		return { ...localToEnu( feetPosition() ), heading: controls.plan ? 0 : yawToHeading( controls.yaw ) };
+
+	};
 	const updates = [];
 	const mapEdits = [ () => models.altersMap() ];
 	let sidebar = null;
+	// The project's datum (the site point's EL), once the earthworks have set it up.
+	let getDatumEl = () => null;
 	let driving = null;
 	let layers = null;
 	let underground = null;
@@ -300,7 +315,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		if ( BUILD_APP ) setUpLogo( { models, layers, apiBase: 'api/' } );
 
 		// Object snaps (F3) for the drawing tools, and grid snap in plan view (F9).
-		const snaps = setUpSnapView( { camera, canvas: renderer.domElement, models, getGround, getPlanView: () => planView, getSidebar: () => sidebar, toast } );
+		const snaps = setUpSnapView( { camera, canvas: renderer.domElement, models, getGround, getPlanView: () => planView, getSidebar: () => sidebar, toast, getDatum: () => getDatumEl() } );
 		updates.push( () => snaps.update() );
 		// A markup's dot dragged snaps too (not to the markup itself).
 		sidebar.handles.setSnapPoint( ( e, entry ) => snaps.snap( e, { skip: entry } ) );
@@ -344,6 +359,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 
 		} ) );
 		datumSetting = started[ FEATURES.indexOf( setUpEarthworks ) ]?.datum ?? null;
+		getDatumEl = () => datumSetting?.el ?? null;
 		// A new datum: the panels that show levels as EL (an underlay's) shown again.
 		datumSetting?.onChange( () => {
 
@@ -385,9 +401,10 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 
 	setUpDragAndDrop( models, () => sidebar, () => {
 
-		// Drop new models 20 m in front of the player (in plan view, in the middle of the view).
+		// Drop new models 20 m in front of the player (in plan view or an elevation, in the middle of
+		// the view).
 		const ahead = new Vector3( - Math.sin( controls.yaw ), 0, - Math.cos( controls.yaw ) ).multiplyScalar( controls.plan ? 0 : 20 );
-		const { east, north } = localToEnu( feetPosition().add( ahead ) );
+		const { east, north } = controls.plan ? getPlayer() : localToEnu( feetPosition().add( ahead ) );
 		return { east: Math.round( east ), north: Math.round( north ), heading: 0 };
 
 	} );
@@ -402,8 +419,11 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	const northArrow = SITE.blank ? setUpNorthArrow( SITE.blank ) : null;
 	const legend = createLegend( { controls, driver, player, models, getSidebar: () => sidebar, getDriving: () => driving, getLayers: () => layers, getUnderground: () => underground, getSeeBelow: () => seeBelow, toggleHelp } );
 	setUpZoom( { canvas: renderer.domElement, camera, controls, driver, getColliders: () => [ ...grounds, models.group ] } );
-	// Plan view (O): straight down, north up, with a metre grid.
-	const planView = setUpPlanView( { scene, camera, canvas: renderer.domElement, controls, driver, getGround, getSidebar: () => sidebar, toast } );
+	// Plan view (O): straight down, north up, with a metre grid; and the elevations, the view cube's.
+	const planView = setUpPlanView( { scene, camera, canvas: renderer.domElement, controls, driver, getGround, getSidebar: () => sidebar, toast, getDatum: () => getDatumEl() } );
+	// The view cube (top right): faces for plan view and the elevations, edges and corners for 3D
+	// views, a drag to orbit, home. On a blank site its words on the ground go under it.
+	const viewCube = setUpViewCube( { camera, canvas: renderer.domElement, controls, planView, models, getSidebar: () => sidebar, getGround, driver, toast, ground: northArrow?.element ?? null } );
 
 	window.addEventListener( 'resize', () => {
 
@@ -434,7 +454,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		sidebar?.update();
 		renderer.render( scene, camera );
 		player.afterRender();
-		northArrow?.( camera );
+		viewCube.update( dt );
 
 		hudTimer -= dt;
 		if ( hudTimer <= 0 ) {
@@ -452,7 +472,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	// Handy for poking around from the browser console.
 	// startDriving( entry ) drives a placed vehicle or machine (what the selection's Drive button
 	// calls); with no entry it does what V does. isDrivable( entry ) says whether it can be driven.
-	window.twin = { scene, camera, renderer, controls, models, tiles, SITE, layout, driver, flattening, legend, player, panel, planView, get buildStages() {
+	window.twin = { scene, camera, renderer, controls, models, tiles, SITE, layout, driver, flattening, legend, player, panel, planView, viewCube, get buildStages() {
 
 		return buildStages;
 
@@ -498,13 +518,15 @@ function updateStatus( camera, controls, tiles, driver, driving, layers, undergr
 	const { east, north } = localToEnu( camera.position );
 	// Walking or flying (not driving, nor in plan view).
 	const moving = ! driver.active && ! controls.plan;
-	const mode = driver.active ? 'DRIVING' : controls.plan ? 'PLAN VIEW · O for 3D' : controls.mode === 'walk' ? 'WALKING' : 'FLYING';
+	const mode = driver.active ? 'DRIVING' : controls.plan ? controls.plan.describe() : controls.mode === 'walk' ? 'WALKING' : 'FLYING';
+	// In an elevation, where its middle is (the camera stands well back from it).
+	const middle = controls.plan?.ortho && ! controls.plan.on ? controls.plan.view : null;
 	const lines = [
 		`${ mode }${ moving && controls.ghost ? ' · ghost: through walls (G)' : '' }${ moving && controls.mode === 'walk' && ! controls.groundFound ? ' (waiting for ground)' : '' }`,
 		// A blank site is nowhere on the globe: its lat and lon would mean nothing.
 		SITE.blank ? 'blank site: no map' : `lat ${ lat.toFixed( 6 ) }  lon ${ lon.toFixed( 6 ) }`,
-		`east ${ east.toFixed( 1 ) } m  north ${ north.toFixed( 1 ) } m`,
-		controls.plan ? 'north up' : `heading ${ yawToHeading( controls.yaw ).toFixed( 0 ) }°`,
+		middle ? `middle: east ${ middle.east.toFixed( 1 ) } m  north ${ middle.north.toFixed( 1 ) } m  up ${ middle.up.toFixed( 2 ) } m` : `east ${ east.toFixed( 1 ) } m  north ${ north.toFixed( 1 ) } m`,
+		controls.plan ? ( controls.plan.on ? 'north up' : controls.plan.section === null ? 'section: all of it' : `section ± ${ controls.plan.section } m` ) : `heading ${ yawToHeading( controls.yaw ).toFixed( 0 ) }°`,
 	];
 	if ( driving ) lines.push( driving.describe() );
 	if ( layers?.before ) lines.push( SITE.blank ? 'BEFORE: the blank ground, before your changes (B for after)' : 'BEFORE: the site as Google captured it (B for after)' );
