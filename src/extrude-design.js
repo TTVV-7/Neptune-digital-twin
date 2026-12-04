@@ -335,14 +335,46 @@ export function extrudeForms( params, levels = null, { ground = 0, covered = nul
 	// Chamfers: a strip in the form's corner where it's small, a sloped face formed where it isn't.
 	const topTiers = tiers.filter( t => Math.abs( t.to - params.height ) < 1e-6 );
 	const bottomTiers = tiers.filter( t => t.from < 1e-6 );
-	const around = list => list.reduce( ( s, t ) => s + insetTerms( t.points ).perimeter, 0 );
 	let strip = 0, sloped = 0;
-	if ( chamfer.vertical > 0 ) strip += tiers.reduce( ( s, t ) => s + convexCorners( t.points ) * ( t.to - t.from ), 0 );
-	for ( const [ c, list ] of [ [ chamfer.top, topTiers ], [ chamfer.bottom, bottomTiers ] ] ) {
+	// Only on formed edges: a face cast against existing work or the earth has no form there to fix a
+	// strip to (or to form a sloped face on). Its height y from its bottom, against all the way up
+	// unless it lies on work (covered: the spans it lies on it).
+	const against = ( n, y ) => named.includes( n ) && ( ! covered?.[ n ] || covered[ n ].some( ( [ a, b ] ) => y >= a - 1e-6 && y <= b + 1e-6 ) );
+	const formedAt = ( list, edge ) => faces.filter( f => list.includes( tiers[ f.tier - 1 ] ) && ! against( f.n, edge( f ) ) ).reduce( ( s, f ) => s + f.length, 0 );
+	if ( chamfer.vertical > 0 ) {
+
+		// A convex corner's strip where both faces meeting there are formed, for the height both are.
+		tiers.forEach( ( tier, k ) => {
+
+			const own = faces.filter( f => f.tier === k + 1 );
+			own.forEach( ( f, i ) => {
+
+				const next = own[ ( i + 1 ) % own.length ];
+				const turn = f.dir[ 0 ] * next.dir[ 1 ] - f.dir[ 1 ] * next.dir[ 0 ];
+				const ccw = anticlockwise( tier.points ) === tier.points;
+				if ( ( ccw ? turn : - turn ) <= 1e-9 ) return;
+				const steps = 20;
+				let formed = 0;
+				for ( let s = 0; s < steps; s ++ ) {
+
+					const y = tier.from + ( tier.to - tier.from ) * ( s + 0.5 ) / steps;
+					if ( ! against( f.n, y ) && ! against( next.n, y ) ) formed ++;
+
+				}
+
+				strip += ( tier.to - tier.from ) * formed / steps;
+
+			} );
+
+		} );
+
+	}
+
+	for ( const [ c, list, edge ] of [ [ chamfer.top, topTiers, f => f.to ], [ chamfer.bottom, bottomTiers, f => f.from ] ] ) {
 
 		if ( ! ( c > 0 ) ) continue;
-		if ( c <= STRIP_MOST + 1e-9 ) strip += around( list );
-		else sloped += around( list ) * c * Math.SQRT2;
+		if ( c <= STRIP_MOST + 1e-9 ) strip += formedAt( list, edge );
+		else sloped += formedAt( list, edge ) * c * Math.SQRT2;
 
 	}
 
@@ -361,23 +393,6 @@ export function extrudeForms( params, levels = null, { ground = 0, covered = nul
 		flags,
 		against: againstArea > 0 || named.length ? { faces: named, area: againstArea } : null,
 	};
-
-}
-
-// How many convex corners an outline has.
-function convexCorners( points ) {
-
-	const ring = anticlockwise( points );
-	const n = ring.length;
-	let count = 0;
-	for ( let i = 0; i < n; i ++ ) {
-
-		const [ a, b, c ] = [ ring[ ( i + n - 1 ) % n ], ring[ i ], ring[ ( i + 1 ) % n ] ];
-		if ( ( b[ 0 ] - a[ 0 ] ) * ( c[ 1 ] - b[ 1 ] ) - ( b[ 1 ] - a[ 1 ] ) * ( c[ 0 ] - b[ 0 ] ) > 1e-9 ) count ++;
-
-	}
-
-	return count;
 
 }
 

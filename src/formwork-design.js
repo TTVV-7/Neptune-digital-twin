@@ -668,8 +668,9 @@ export function boardStack( depth ) {
 // or none where it's cast against the earth. Too deep for boards (over 0.6 m): ply, flagged.
 // `outline`, a closed ring going anticlockwise, boards round it as round a pad (a slab on grade's
 // edge forms, falsework-design.js).
-export function footingForms( params, shape, levels = null, { ground = 0, outline = null } = {} ) {
+export function footingForms( params, shape, levels = null, { ground: beside = 0, outline = null } = {} ) {
 
+	let ground = beside;
 	const pad = params.shape === 'pad' || !! outline;
 	const flags = [];
 	const add = ( id, level, text, source ) => flags.push( { id, level, text, source } );
@@ -677,6 +678,16 @@ export function footingForms( params, shape, levels = null, { ground = 0, outlin
 
 		add( 'earth', 'note', `Cast against the earth: no forms, ${ sizeText( 0.075, params.code ) } cover to the bars, the bottom firm, level and clean, the concrete ordered with 10 % over the neat volume.`, 'CSA A23.1-19 Table 17; tool default' );
 		return { system: 'earth', label: 'cast against the earth', pressure: null, spacing: {}, members: [], quantities: { contact: 0 }, contact: 0, summary: 'None: cast neat against the excavation', flags };
+
+	}
+
+	// Buried with no pit or trench dug for it (the ground beside it over its bottom): forms can't be set
+	// there, so they're drawn within its depth as if it were dug to its bottom (no stakes or kickers up
+	// through the ground), and it says to dig for it.
+	if ( ground > BURIED + 1e-9 ) {
+
+		add( 'no-pit', 'warn', `The ground beside it is ${ ground.toFixed( 2 ) } m over its bottom, with no pit or trench dug for it: its forms are drawn as if it were dug to its bottom. Dig for it (an excavation or a trench), or cast it against the earth.`, 'tool default' );
+		ground = 0;
 
 	}
 
@@ -816,6 +827,10 @@ export function lumberSummary( stack, q ) {
 	return `${ stack.join( ' under ' ) } side boards on edge, ${ q.boards.sides.toFixed( 1 ) } m of side (${ q.boards.metres.toFixed( 1 ) } m of board), ${ q.stakes.count } 2x4 stakes at ${ ( STAKE.at / INCH / 12 ).toFixed( 0 ) } ft driven ${ STAKE.driven } m, ${ q.spreaders.count } spreaders${ q.kickers.count ? `, ${ q.kickers.count } kickers` : '' }`;
 
 }
+
+// The ground beside a footing this far over its bottom (m) or more is ground it's buried in, with no
+// pit dug for it (tool default).
+const BURIED = 0.05;
 
 // --- columns ---------------------------------------------------------------------------------------
 
