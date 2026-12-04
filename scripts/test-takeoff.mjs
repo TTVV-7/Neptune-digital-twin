@@ -241,3 +241,11 @@ test( 'dowels: a count split over faces totals the count', () => {
 	assert.deepEqual( [ total( 5 ), total( 1 ), total( 4 ) ], [ 5, 1, 4 ] );
 
 } );
+
+test( 'one sheet, one bag: a small pedestal\'s forms and grout say them singly', () => {
+
+	const works = pourWorks( { id: 'c', kind: 'column', east: 0, north: 0, heading: 0, params: { label: 'C1', width: 0.25, height: 0.5, grout: 0.02 } }, [] );
+	assert.match( works.plan.summary, /, 1 sheet(,|$)/ );
+	assert.match( works.grout.flag.text, /: [\d.]+ m³, 1 × 25 kg bag \(about/ );
+
+} );
