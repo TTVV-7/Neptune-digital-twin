@@ -231,10 +231,11 @@ dowel's projection, an anchor rod's top against the datum.
 
 - **The cube** (top right, `src/view-cube.js`): it turns with the view. Its faces are **TOP**,
   **FRONT**, **RIGHT**, **BACK**, **LEFT** and **BOTTOM**. It sits on a compass ring with **N** in
-  yellow, and a yellow N marks TOP's north edge, so north is never in doubt. It stands where the
-  north arrow was. A blank site's **Flat** (or slope) words sit under it, and still turn the ground
-  flat. It keeps clear of the bars and panels (the views bar, Show, Controls, the P panel): when
-  they're in the way, it moves beside or under them.
+  yellow, and a yellow N marks TOP's north edge, so north is never in doubt. It's small,
+  about 90 px, and stands where the north arrow was, with home and **⚙** above it. A blank site's
+  **Flat** (or slope) words sit under it, and still turn the ground flat. It stays at the top right
+  of the part of the screen no panel covers: when the views bar, Show, Controls or the P panel would
+  cover it, it moves beside or under them.
 - **A click on a face** looks square at it, orthographic (drawn to scale, with no perspective):
   - TOP is plan view (**O**).
   - The sides are elevations.
@@ -248,17 +249,19 @@ dowel's projection, an anchor rod's top against the datum.
   Back, **4** Left, **5** Top, **6** Bottom, **0** home. The number row and the numpad both work.
   In an elevation, **[** and **]** (and the arrows beside the cube) turn a quarter to the next side
   round. **O** is still plan view and back. **I**, **U**, **M**, **F3** and **F9** work as before.
-- **Which way is the front:** under the cube, **Front: Site | Item**, remembered in this browser
+- **Which way is the front:** in **⚙**'s menu (it opens to the cube's left; a click elsewhere or
+  **Esc** folds it away), **Front: Site | Item**, remembered in this browser
   (`localStorage` `twin.viewCube.front`).
   - **Site** (the default) is how a drawing set names elevations: FRONT looks north at the site's
     south elevation, RIGHT looks west at the east elevation, BACK looks south, LEFT looks east.
   - **Item** turns the cube square to the one item selected: FRONT looks at its front face (the way
     its heading faces), and RIGHT at its right side.
   - The status says which way an elevation looks: "FRONT ELEVATION · looking north".
-- **The section:** with something selected, an elevation fits round it. It is also cut to a section
+- **The section:** with something selected, an elevation fits round it, in the part of the screen
+  no panel covers (in from the library, the measure card, Show, Controls, the P panel, the cube and
+  the bars along the top and foot), so it never lands under one. It is also cut to a section
   through it, using the camera's near and far planes, so the ground, the existing work and anything
-  in front don't hide it. The depth is the **Section** menu under the cube while an elevation is
-  on:
+  in front don't hide it. The depth is **Section** in **⚙**'s menu while an elevation is on:
   - **round the selection** (its depth plus 0.5 m each way);
   - 0.5 to 50 m either side;
   - **everything**.

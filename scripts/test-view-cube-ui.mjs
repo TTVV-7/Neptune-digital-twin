@@ -300,6 +300,37 @@ test( 'a pedestal\'s height measured in a front elevation, and kept', async () =
 	await page.keyboard.press( 'Digit1' );
 	await settle( 600 );
 	assert.equal( ( await looking() ).face, 'front' );
+	// Fitted into the clear part of the screen: the pedestal and its pad under no panel, nor the cube.
+	const clash = await page.evaluate( () => {
+
+		const { camera, renderer } = window.twin;
+		const canvas = renderer.domElement.getBoundingClientRect();
+		const at = ( e, n, u ) => {
+
+			const v = camera.position.clone().set( - e, u, n ).project( camera );
+			return [ canvas.left + ( v.x + 1 ) / 2 * canvas.width, canvas.top + ( 1 - v.y ) / 2 * canvas.height ];
+
+		};
+		const corners = [ at( - 0.75, 0, 0 ), at( 0.75, 0, 0 ), at( - 0.25, 0, 1.6 ), at( 0.25, 0, 1.6 ) ];
+		const panels = [ '#view-cube', '#library', '#layers', '#legend', '.lil-gui.lil-root', '.edit-bar', '#views' ].flatMap( q => [ ...document.querySelectorAll( q ) ] ).filter( el => ! el.hidden && el.offsetWidth );
+		return panels.filter( el => {
+
+			const r = el.getBoundingClientRect();
+			return corners.some( ( [ x, y ] ) => x > r.left && x < r.right && y > r.top && y < r.bottom );
+
+		} ).map( el => el.id || el.className );
+
+	} );
+	assert.deepEqual( clash, [], 'nothing covers the pedestal' );
+	// The cube is small, its settings folded into ⚙.
+	const size = await page.evaluate( () => document.querySelector( '#view-cube .cube-view' ).getBoundingClientRect().width );
+	assert.ok( size <= 100, `the cube's ${ size } px` );
+	assert.equal( await page.isVisible( '#view-cube .cube-front' ), false );
+	await page.click( '#view-cube .cube-more' );
+	assert.equal( await page.isVisible( '#view-cube .cube-front' ), true );
+	assert.equal( await page.isVisible( '#view-cube .cube-section select' ), true );
+	await page.keyboard.press( 'Escape' );
+	assert.equal( await page.isVisible( '#view-cube .cube-front' ), false );
 	// Its section round the selection: the pedestal and its pad, and no more.
 	const section = await page.evaluate( () => window.twin.planView.section );
 	assert.ok( section > 0 && section < 5, `section ${ section }` );

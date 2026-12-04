@@ -27,12 +27,14 @@ import { setFromView } from './view-ray.js';
 // Which way is the front, remembered in this browser: 'item' or 'site' (the default).
 const FRAME_KEY = 'twin.viewCube.front';
 // The cube's side and its compass ring's radius (px).
-const SIZE = 64;
+const SIZE = 50;
 const RING = 52;
 // Dragging the cube turns the view this many degrees a pixel; a press that moves less than this
 // (px) is a click.
 // The panels and bars the cube keeps clear of (placeClear).
 const CLEAR_OF = '#views, #layers, #legend, #status, #library, .lil-gui.lil-root, .edit-bar';
+// The buttons along the foot of the screen, which an elevation fitted round something keeps above.
+const FOOT_BUTTONS = '#plan-toggle, #below-toggle, #print-toggle, #snap-tools';
 const ORBIT_PER_PX = 0.45;
 const CLICK_SLOP = 4;
 // A 3D view from an edge or a corner, or an orbit, stands this far (m) from what it looks at, at
@@ -74,13 +76,15 @@ export function setUpViewCube( { camera, canvas, controls, planView, models, get
 	root.setAttribute( 'aria-label', 'View cube: a face looks square at it, an edge or corner in 3D from there; drag to orbit' );
 	root.innerHTML = `
 		<div class="cube-top">
-			<button type="button" class="cube-home" title="Home: back to the 3D view you came from (0)" aria-label="Home view"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 8 L8 2.5 L14 8 M4 6.5 V13.5 H12 V6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+			<button type="button" class="cube-home" title="Home: back to the 3D view you came from (0)" aria-label="Home view"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 8 L8 2.5 L14 8 M4 6.5 V13.5 H12 V6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+			<button type="button" class="cube-more" title="Which way is the front, and the section" aria-label="View cube settings" aria-expanded="false" aria-haspopup="true">⚙</button>
 		</div>
 		<div class="cube-stage">
 			<button type="button" class="cube-turn left" title="Turn to the next side on the left ([)" aria-label="Turn left">◀</button>
 			<div class="cube-view"><div class="cube"></div></div>
 			<button type="button" class="cube-turn right" title="Turn to the next side on the right (])" aria-label="Turn right">▶</button>
 		</div>
+		<div class="cube-menu" hidden>
 		<div class="cube-front" role="radiogroup" aria-label="Which way is the front">
 			<span>Front</span>
 			<button type="button" role="radio" data-frame="site" title="FRONT looks north, at the site's south elevation">Site</button>
@@ -92,11 +96,38 @@ export function setUpViewCube( { camera, canvas, controls, planView, models, get
 				${ SECTIONS.map( d => `<option value="${ d }">± ${ d } m</option>` ).join( '' ) }
 				<option value="all">all of it</option>
 			</select>
-		</label>`;
+		</label>
+		</div>`;
 	const cube = root.querySelector( '.cube' );
 	const view = root.querySelector( '.cube-view' );
 	const select = root.querySelector( '.cube-section select' );
 	const homeButton = root.querySelector( '.cube-home' );
+	// The settings (which way is the front, the section) folded into ⚙, beside the cube when open.
+	const moreButton = root.querySelector( '.cube-more' );
+	const menu = root.querySelector( '.cube-menu' );
+	const showMenu = open => {
+
+		menu.hidden = ! open;
+		moreButton.setAttribute( 'aria-expanded', String( open ) );
+
+	};
+	moreButton.addEventListener( 'click', () => {
+
+		showMenu( menu.hidden );
+		moreButton.blur();
+
+	} );
+	// A press anywhere else, or Esc, folds it away.
+	window.addEventListener( 'pointerdown', e => {
+
+		if ( ! menu.hidden && ! menu.contains( e.target ) && ! moreButton.contains( e.target ) ) showMenu( false );
+
+	}, true );
+	window.addEventListener( 'keydown', e => {
+
+		if ( e.code === 'Escape' && ! menu.hidden ) showMenu( false );
+
+	} );
 
 	// The faces, each a 3 by 3 of cells, placed round the middle in the cube's own terms (x right of
 	// the front, y to the back, z up).
@@ -296,10 +327,43 @@ export function setUpViewCube( { camera, canvas, controls, planView, models, get
 
 		const rect = viewRect( corners, basis );
 		if ( ! rect ) return null;
-		const [ east, north, up ] = fromView( basis, [ ( rect.a0 + rect.a1 ) / 2, ( rect.b0 + rect.b1 ) / 2, rect.depth ] );
-		const aspect = canvas.clientWidth / ( canvas.clientHeight || 1 );
-		const halfHeight = Math.max( 2, FIT * Math.max( ( rect.b1 - rect.b0 ) / 2, ( rect.a1 - rect.a0 ) / 2 / aspect ) );
+		// Fitted into the part of the screen nothing covers, the middle of what's selected in the middle
+		// of it: the view's own middle moved by as much as that part's is off the screen's.
+		const width = canvas.clientWidth || 1, height = canvas.clientHeight || 1;
+		const clear = clearArea();
+		const perPixel = Math.max( FIT * ( rect.b1 - rect.b0 ) / clear.height, FIT * ( rect.a1 - rect.a0 ) / clear.width, 4 / height );
+		const halfHeight = perPixel * height / 2;
+		const across = ( clear.x + clear.width / 2 - width / 2 ) * perPixel;
+		const downward = ( clear.y + clear.height / 2 - height / 2 ) * perPixel;
+		const [ east, north, up ] = fromView( basis, [ ( rect.a0 + rect.a1 ) / 2 - across, ( rect.b0 + rect.b1 ) / 2 + downward, rect.depth ] );
 		return { at: { east, north, up, halfHeight }, section: Math.round( ( ( rect.far - rect.near ) / 2 + SECTION_MARGIN ) * 1000 ) / 1000 };
+
+	}
+
+	// The part of the canvas no panel covers ({ x, y, width, height }, px from its top left): in from
+	// the library and anything else down the left, the panels and the cube on the right, the bars
+	// along the top and the buttons along the foot. The whole canvas if that leaves too little.
+	function clearArea() {
+
+		const box = canvas.getBoundingClientRect();
+		const W = box.width || 1, H = box.height || 1;
+		let left = 0, right = 0, top = 0, bottom = 0;
+		for ( const el of document.querySelectorAll( `${ CLEAR_OF }, #view-cube, .measure-card, ${ FOOT_BUTTONS }` ) ) {
+
+			if ( el.hidden ) continue;
+			const r = el.getBoundingClientRect();
+			if ( r.width <= 0 || r.height <= 0 || r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom ) continue;
+			const x0 = r.left - box.left, x1 = r.right - box.left, y0 = r.top - box.top, y1 = r.bottom - box.top;
+			const middle = ( x0 + x1 ) / 2;
+			if ( middle > W * 0.6 ) right = Math.max( right, W - x0 );
+			else if ( y1 - y0 > H * 0.5 ) left = Math.max( left, x1 );
+			else if ( y1 < H * 0.3 ) top = Math.max( top, y1 );
+			else if ( y0 > H * 0.7 ) bottom = Math.max( bottom, H - y0 );
+
+		}
+
+		const clear = { x: left, y: top, width: W - left - right, height: H - top - bottom };
+		return clear.width >= 160 && clear.height >= 120 ? clear : { x: 0, y: 0, width: W, height: H };
 
 	}
 
@@ -556,6 +620,7 @@ export function setUpViewCube( { camera, canvas, controls, planView, models, get
 		root.classList.toggle( 'ortho', planView.ortho );
 		root.classList.toggle( 'sectioned', planView.ortho && planView.face !== 'top' );
 		homeButton.disabled = ! planView.ortho && ! home;
+		moreButton.title = `Front: ${ frameChoice === 'item' ? 'the selected item\'s' : 'the site\'s (looking north)' }${ planView.ortho && planView.face !== 'top' ? `; section ${ planView.section === null ? 'all of it' : `± ${ planView.section } m` }` : '' }`;
 		for ( const button of root.querySelectorAll( '.cube-front button' ) ) button.setAttribute( 'aria-checked', String( button.dataset.frame === frameChoice ) );
 		if ( planView.ortho && planView.face !== 'top' && select.value !== 'fit' ) {
 

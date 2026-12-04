@@ -126,7 +126,7 @@ export function readingText( reading, precision = PRECISION, el = null ) {
 		const r = reading;
 		return [
 			`Height ${ mm( Math.abs( r.dup ) ) } ${ r.dup >= 0 ? 'up' : 'down' }`,
-			`Across ${ mm( Math.abs( r.across ) ) } · on the slope ${ mm( r.slope ) }`,
+			`Across ${ mm( Math.abs( r.across ) ) } · slope ${ mm( r.slope ) }`,
 			r.grade === null ? 'Straight up (90.0°)' : `Slope ${ r.angle.toFixed( 1 ) }° · grade ${ r.grade.toFixed( 1 ) } %`,
 			levelsText( r.levels, el ),
 		];
