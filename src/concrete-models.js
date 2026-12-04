@@ -4,6 +4,8 @@ import {
 	DataTexture,
 	DoubleSide,
 	ExtrudeGeometry,
+	LinearFilter,
+	LinearMipmapLinearFilter,
 	Matrix4,
 	MeshStandardMaterial,
 	Path,
@@ -91,17 +93,22 @@ export function existingPaint( color ) {
 }
 
 // White with a darker 45° line through each tile, repeated four times a metre (the extruded faces'
-// uv are metres).
+// uv are metres). The line is anti-aliased (each texel shaded by how much of it the line covers)
+// and the texture mipmapped and filtered, so it reads as straight lines near and far: a small
+// tile sampled nearest drew them as stair-stepped zigzags.
 function hatchTexture() {
 
-	const size = 16;
+	const size = 64;
+	const half = 2.5; // the line's half width, in texels
 	const data = new Uint8Array( size * size * 4 );
 	for ( let y = 0; y < size; y ++ ) {
 
 		for ( let x = 0; x < size; x ++ ) {
 
-			const line = Math.abs( ( ( x + y ) % size ) - size / 2 ) < 1.5;
-			const v = line ? 120 : 255;
+			// How far the texel's middle is from the line x + y = size / 2 (and its repeats), square to it.
+			const d = Math.abs( ( ( x + y + 1 ) % size ) - size / 2 ) / Math.SQRT2;
+			const cover = Math.min( 1, Math.max( 0, half + 0.5 - d ) );
+			const v = Math.round( 255 - 135 * cover );
 			data.set( [ v, v, v, 255 ], ( y * size + x ) * 4 );
 
 		}
@@ -111,6 +118,10 @@ function hatchTexture() {
 	const texture = new DataTexture( data, size, size );
 	texture.wrapS = texture.wrapT = RepeatWrapping;
 	texture.repeat.set( 4, 4 );
+	texture.magFilter = LinearFilter;
+	texture.minFilter = LinearMipmapLinearFilter;
+	texture.generateMipmaps = true;
+	texture.anisotropy = 8;
 	texture.needsUpdate = true;
 	return texture;
 
