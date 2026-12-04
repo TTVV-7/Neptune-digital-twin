@@ -913,6 +913,26 @@ function inSection( view, name ) {
 // apart from a model's.
 function sectionHeadings( folder, scope ) {
 
+	// Rows of a section that come apart (a pour's dowel and grout fields, added after its others, or
+	// its readouts and buttons after its fields) are put together first, after the section's earlier
+	// rows, so each section has one heading: in the order they first come, rows kept in order.
+	const lastOf = new Map(); // section -> its last row so far
+	for ( const element of [ ...folder.$children.children ] ) {
+
+		const name = element.dataset.section;
+		if ( ! name ) {
+
+			lastOf.clear();
+			continue;
+
+		}
+
+		const last = lastOf.get( name );
+		if ( last && element.previousElementSibling !== last ) last.after( element );
+		lastOf.set( name, element );
+
+	}
+
 	const sections = [];
 	let current = null;
 	for ( const element of [ ...folder.$children.children ] ) {

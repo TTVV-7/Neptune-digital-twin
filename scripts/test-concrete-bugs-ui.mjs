@@ -321,3 +321,36 @@ test( 'an extruded pour draws its forms, each tier\'s from its own bottom, while
 	assert.deepEqual( errors, [] );
 
 } );
+
+test( 'each P panel section has one heading: a pour\'s dowel, grout, faces and quantities rows go in theirs', async () => {
+
+	await load( [ PAD, PEDESTAL, RODS,
+		{ kind: 'extrude', east: 10, params: { label: 'TB1', points: [ [ - 1.5, - 1 ], [ 1, - 1 ], [ 1.5, 0 ], [ 1, 1 ], [ - 1.5, 1 ] ], height: 1.1, levelBy: 'level', bottom: - 1.2 } },
+		{ kind: 'concrete-wall', east: - 10, params: { label: 'W1', points: [ [ - 3, 0 ], [ 3, 0 ] ] } },
+		{ kind: 'slab', east: - 10, north: 10, params: { label: 'S1', points: [ [ - 3, - 3 ], [ 3, - 3 ], [ 3, 3 ], [ - 3, 3 ] ] } },
+	] );
+	for ( const label of [ 'F1', 'C1', 'AR1', 'TB1', 'W1', 'S1' ] ) {
+
+		await select( label );
+		await frames( 2 );
+		const headings = await page.evaluate( () => [ ...document.querySelectorAll( '.lil-gui.lil-root .panel-section' ) ].filter( h => h.offsetParent ).map( h => h.dataset.name ) );
+		assert.ok( headings.length > 2, label );
+		assert.deepEqual( headings, [ ...new Set( headings ) ], `${ label }: ${ headings.join( ', ' ) }` );
+
+	}
+
+	// The rows stay with their heading: the pour field under Size, grout under Level.
+	await select( 'C1' );
+	const under = await page.evaluate( () => {
+
+		const rows = [ ...document.querySelectorAll( '.lil-gui.lil-root .panel-section, .lil-gui.lil-root .lil-controller' ) ].filter( e => e.offsetParent );
+		const at = text => rows.findIndex( e => e.classList.contains( 'lil-controller' ) && e.querySelector( '.lil-name' )?.textContent.startsWith( text ) );
+		const heading = i => rows.slice( 0, i ).reverse().find( e => e.classList.contains( 'panel-section' ) )?.dataset.name;
+		return { pour: heading( at( 'pour (' ) ), grout: heading( at( 'non-shrink grout on top' ) ) };
+
+	} );
+	assert.deepEqual( under, { pour: 'Size', grout: 'Level' } );
+	await shot( 'panel-headings' );
+	assert.deepEqual( errors, [] );
+
+} );
