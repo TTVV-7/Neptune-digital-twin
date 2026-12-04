@@ -15,6 +15,7 @@
 import { adhesiveFor } from './dowel-design.js';
 import { ADHESIVES, GROUTS } from './concrete-design.js';
 import { insidePolygon } from './polygon.js';
+import { sizeText } from './rebar-sizes.js';
 
 export const EMBED = 'embed';
 const INCH = 0.0254;
@@ -146,6 +147,10 @@ export function plateOf( params ) {
 
 }
 
+// Whether it has grout under a base plate: then that grout is the grout on the pour's top (the
+// pour's own isn't drawn or counted: pour-works.js groutOf).
+export const plateGrouted = params => !! plateOf( params ) && params.grout > 0;
+
 // What it takes, and its checks: { rods: [ { mark, size, diameter, length, count } ], nuts, washers,
 // sleeves, template, grout (under its plate: { volume, bags }), plate, flags }. `concrete`: what it's
 // set in, { label, rings (its outline in the embed's frame), depth (m below its top), existing } or
@@ -164,26 +169,28 @@ export function embedTakeoff( params, concrete = null ) {
 	const plate = plateOf( params );
 	const flags = [];
 	const add = ( id, level, text, source = SOURCE ) => flags.push( { id, level, text, source } );
-	const mm = m => Math.round( m * 1000 );
+	// Sizes as the pour it's set in writes them: mm by CSA, inches by ACI.
+	const code = concrete?.code === 'aci' ? 'aci' : 'csa';
+	const mm = m => sizeText( m, code );
 	// Hardware: a nut and washer on top, a levelling nut and washer under a plate on grout, and a heavy
 	// hex nut with a plate washer on a cast-in rod's embedded end.
 	const perRod = { nuts: 1 + ( plate && params.grout > 0 ? 1 : 0 ) + ( drilled ? 0 : 1 ), washers: 1 + ( plate && params.grout > 0 ? 1 : 0 ) + ( drilled ? 0 : 1 ) };
 	const grout = plate && params.grout > 0 ? groutUnder( plate, params.grout ) : null;
-	const out = { rods, nuts: perRod.nuts * count, washers: perRod.washers * count, sleeves: params.sleeveDia > 0 && params.sleeveLength > 0 ? { count, diameter: params.sleeveDia, length: params.sleeveLength } : null, template: params.template && ! drilled ? 1 : 0, plate, grout, existing, install: drilled ? 'post-installed' : 'cast-in', flags };
+	const out = { code, rods, nuts: perRod.nuts * count, washers: perRod.washers * count, sleeves: params.sleeveDia > 0 && params.sleeveLength > 0 ? { count, diameter: params.sleeveDia, length: params.sleeveLength } : null, template: params.template && ! drilled ? 1 : 0, plate, grout, existing, install: drilled ? 'post-installed' : 'cast-in', flags };
 	if ( drilled ) {
 
 		// Drilled and bonded: a hole about 4 mm over the rod, as deep as the embedment.
-		const hole = { mm: Math.round( d * 1000 + 4 ), words: `${ Math.round( d * 1000 + 4 ) } mm` };
+		const hole = { mm: Math.round( d * 1000 + 4 ), words: sizeText( Math.round( d * 1000 + 4 ) / 1000, code ) };
 		out.adhesive = adhesiveFor( { hole, size: null, embed: params.embed, count, rod: d }, params.adhesive );
 		out.hole = { ...hole, depth: params.embed, count };
 
 	}
 
 	const how = existing && drilled && params.install === '' ? ', drilled and epoxied, threaded full length' : drilled ? `, post-installed (drilled and bonded with ${ out.adhesive.name }), threaded full length` : ', cast in with a heavy hex nut and plate washer on each embedded end';
-	add( 'rods', 'note', `${ count } ${ params.size } anchor rod${ count > 1 ? 's' : '' } ${ mm( length ) } mm long (${ mm( params.embed ) } mm embedded, ${ mm( params.projection ) } mm out, ${ mm( nutAllowance( d ) ) } mm for the nut and washer)${ how }; ${ out.nuts } nuts, ${ out.washers } washers${ out.sleeves ? `, ${ count } sleeves ${ mm( params.sleeveDia ) } × ${ mm( params.sleeveLength ) } mm` : '' }${ out.template ? ', a template to set them by (checked against the steel drawings before the pour)' : '' }.`, 'tool default' );
-	if ( params.embed < LEAST.embed * d - 1e-6 ) add( 'embed-short', 'warn', `${ mm( params.embed ) } mm embedded is under the ${ mm( LEAST.embed * d ) } mm (12 rod diameters) anchor rods are typically given: deeper, or the engineer's design (concrete breakout, pullout).` );
+	add( 'rods', 'note', `${ count } ${ params.size } anchor rod${ count > 1 ? 's' : '' } ${ mm( length ) } long (${ mm( params.embed ) } embedded, ${ mm( params.projection ) } out, ${ mm( nutAllowance( d ) ) } for the nut and washer)${ how }; ${ out.nuts } nuts, ${ out.washers } washers${ out.sleeves ? `, ${ count } sleeves ${ mm( params.sleeveDia ) } × ${ mm( params.sleeveLength ) }` : '' }${ out.template ? ', a template to set them by (checked against the steel drawings before the pour)' : '' }.`, 'tool default' );
+	if ( params.embed < LEAST.embed * d - 1e-6 ) add( 'embed-short', 'warn', `${ mm( params.embed ) } embedded is under the ${ mm( LEAST.embed * d ) } (12 rod diameters) anchor rods are typically given: deeper, or the engineer's design (concrete breakout, pullout).` );
 	const spacing = leastApart( spots );
-	if ( count > 1 && spacing < LEAST.spacing * d - 1e-6 ) add( 'embed-spacing', 'warn', `The rods are ${ mm( spacing ) } mm apart, under the ${ mm( LEAST.spacing * d ) } mm (4 rod diameters) least for ${ drilled ? 'anchors (the adhesive\'s ESR / CCMC data gives its own)' : 'cast-in anchors' }: spread them, or the engineer's to check.` );
+	if ( count > 1 && spacing < LEAST.spacing * d - 1e-6 ) add( 'embed-spacing', 'warn', `The rods are ${ mm( spacing ) } apart, under the ${ mm( LEAST.spacing * d ) } (4 rod diameters) least for ${ drilled ? 'anchors (the adhesive\'s ESR / CCMC data gives its own)' : 'cast-in anchors' }: spread them, or the engineer's to check.` );
 	if ( concrete?.rings?.length ) {
 
 		const edges = spots.map( p => inside( concrete.rings, p ) ? edgeDistance( concrete.rings, p ) : - 1 );
@@ -192,26 +199,27 @@ export function embedTakeoff( params, concrete = null ) {
 
 			const edge = Math.min( ...edges );
 			out.edge = edge;
-			if ( edge < LEAST.edge * d - 1e-6 ) add( 'embed-edge', 'warn', `The nearest rod is ${ mm( edge ) } mm from ${ concrete.label }'s edge, under the ${ mm( LEAST.edge * d ) } mm (6 rod diameters) for anchors that are torqued: move them in, add hairpins or ties round them, or the engineer's to check side-face blowout and breakout.` );
+			if ( edge < LEAST.edge * d - 1e-6 ) add( 'embed-edge', 'warn', `The nearest rod is ${ mm( edge ) } from ${ concrete.label }'s edge, under the ${ mm( LEAST.edge * d ) } (6 rod diameters) for anchors that are torqued: move them in, add hairpins or ties round them, or the engineer's to check side-face blowout and breakout.` );
 
 		}
 
 	}
 
-	if ( concrete && Number.isFinite( concrete.depth ) && params.embed > concrete.depth - 0.075 + 1e-6 ) add( 'embed-deep', 'warn', `${ mm( params.embed ) } mm embedded, and ${ concrete.label } is ${ mm( concrete.depth ) } mm deep: leave 75 mm under the rods' ends (shorter rods, or a deeper pour).`, 'CSA A23.1-19 Table 17 (cover); tool default' );
+	if ( concrete && Number.isFinite( concrete.depth ) && params.embed > concrete.depth - 0.075 + 1e-6 ) add( 'embed-deep', 'warn', `${ mm( params.embed ) } embedded, and ${ concrete.label } is ${ mm( concrete.depth ) } deep: leave ${ mm( 0.075 ) } under the rods' ends (shorter rods, or a deeper pour).`, 'CSA A23.1-19 Table 17 (cover); tool default' );
 	if ( existing && ! drilled ) add( 'embed-cast-existing', 'stop', `Cast in, but ${ concrete.label } is existing concrete: they can only be drilled and bonded into it (post-installed).`, 'tool default' );
 	if ( drilled && ! existing ) {
 
 		const a = out.adhesive;
-		add( 'embed-post', 'note', `Post-installed into new concrete${ concrete ? ` (${ concrete.label })` : '' }: ${ count } holes ${ out.hole.words } across, ${ mm( params.embed ) } mm deep; about ${ Math.round( a.perHole ) } mL of adhesive a hole, ${ Math.round( a.total ) } mL in all: ${ a.cartridges } × ${ a.cartridge } mL cartridge${ a.cartridges > 1 ? 's' : '' } of ${ a.name } (verify with the maker's calculator). Rods threaded full length.`, 'the adhesive maker\'s ESR / CCMC data' );
+		add( 'embed-post', 'note', `Post-installed into new concrete${ concrete ? ` (${ concrete.label })` : '' }: ${ count } holes ${ out.hole.words } across, ${ mm( params.embed ) } deep; about ${ Math.round( a.perHole ) } mL of adhesive a hole, ${ Math.round( a.total ) } mL in all: ${ a.cartridges } × ${ a.cartridge } mL cartridge${ a.cartridges > 1 ? 's' : '' } of ${ a.name } (verify with the maker's calculator). Rods threaded full length.`, 'the adhesive maker\'s ESR / CCMC data' );
 		add( 'embed-age', 'note', `Adhesive anchors go into concrete at least ${ ADHESIVE_AGE } days old: drilling sooner needs the adhesive maker's approval for early-age concrete (verify).`, 'ACI 318-19 17.2.2 (verify)' );
 
 	}
 
 	if ( drilled ) add( 'embed-cure', 'note', `Cure before loading or torquing the nuts: ${ CURE[ out.adhesive.key ] ?? CURE.epoxy }; verify with the maker's data for the concrete's temperature.`, 'the adhesive maker\'s data (verify)' );
-	if ( drilled && existing ) add( 'embed-existing', 'note', `Into existing concrete (${ concrete.label }): ${ out.hole.words } holes ${ mm( params.embed ) } mm deep, about ${ Math.round( out.adhesive.perHole ) } mL of adhesive a hole (${ out.adhesive.cartridges } × ${ out.adhesive.cartridge } mL cartridge${ out.adhesive.cartridges > 1 ? 's' : '' } of ${ out.adhesive.name }, verify with the maker's calculator). GPR scan the existing concrete for bars before drilling.`, 'the adhesive maker\'s ESR / CCMC data' );
-	if ( grout && concrete?.grout > 0 ) add( 'grout-twice', 'warn', `Grout twice: ${ concrete.label } has ${ mm( concrete.grout ) } mm on its top and the plate ${ mm( params.grout ) } mm under it, counted and drawn as two layers. The plate's grout is the one: set ${ concrete.label }'s grout to 0 (or the plate's).`, 'tool default' );
-	if ( grout ) add( 'embed-grout', 'note', `Non-shrink grout under the plate, ${ mm( params.grout ) } mm: ${ grout.volume.toFixed( 3 ) } m³, ${ grout.bags } × ${ GROUTS[ 'non-shrink' ].bag } kg bag${ grout.bags > 1 ? 's' : '' } (about ${ GROUTS[ 'non-shrink' ].yield } m³ a bag, 10 % over and a 50 mm skirt round the plate: verify the yield on the bag).`, 'the grout maker\'s data' );
+	if ( drilled && existing ) add( 'embed-existing', 'note', `Into existing concrete (${ concrete.label }): ${ out.hole.words } holes ${ mm( params.embed ) } deep, about ${ Math.round( out.adhesive.perHole ) } mL of adhesive a hole (${ out.adhesive.cartridges } × ${ out.adhesive.cartridge } mL cartridge${ out.adhesive.cartridges > 1 ? 's' : '' } of ${ out.adhesive.name }, verify with the maker's calculator). GPR scan the existing concrete for bars before drilling.`, 'the adhesive maker\'s ESR / CCMC data' );
+	// The plate's grout wins over the grout on the pour's top: that isn't drawn or counted while it's here.
+	if ( grout && concrete?.grout > 0 ) add( 'grout-plate', 'note', `${ concrete.label }'s own ${ mm( concrete.grout ) } of grout on its top isn't drawn or counted: the plate's grout (${ mm( params.grout ) }) is the grout there. Set ${ concrete.label }'s grout to 0 to say so.`, 'tool default' );
+	if ( grout ) add( 'embed-grout', 'note', `Non-shrink grout under the plate, ${ mm( params.grout ) }: ${ grout.volume.toFixed( 3 ) } m³, ${ grout.bags } × ${ GROUTS[ 'non-shrink' ].bag } kg bag${ grout.bags > 1 ? 's' : '' } (about ${ GROUTS[ 'non-shrink' ].yield } m³ a bag, 10 % over and a ${ mm( 0.05 ) } skirt round the plate: verify the yield on the bag).`, 'the grout maker\'s data' );
 	add( 'embed-design', 'note', 'Typical figures only: the anchors\' design (steel, concrete breakout, pullout, side-face blowout) is the engineer\'s, to ACI 318-19 Chapter 17 / CSA A23.3-19 Annex D; check the rods\' layout against the steel erector\'s drawings.', SOURCE );
 	return out;
 

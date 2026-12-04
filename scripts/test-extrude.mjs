@@ -304,3 +304,24 @@ test( 'set on existing work (on): its bottom the top under its outline, cut wher
 	assert.match( none.rebar.flags.map( f => f.text ).join( ' ' ), /Dowels 1 .*face 1 lies on GB nowhere/ );
 
 } );
+
+test( 'chamfer strip only on formed edges: none along faces cast against the earth or existing work', () => {
+
+	// A 2 x 2 x 1 block, 20 mm chamfers top, bottom and on its corners: 8 m round the top and the
+	// bottom and 4 corners 1 m tall, 20 m of strip.
+	const block = normaliseExtrude( { points: SQUARE, height: 1, levelBy: 'level', bottom: 0, chamferTop: 0.02, chamferBottom: 0.02, chamferVertical: 0.02 } );
+	near( extrudeForms( block, extrudeLevels( block, 0 ) ).chamfer.strip, 20 );
+	// Face 1 cast against the earth all the way up: its 2 m top and bottom edges and both corners at
+	// its ends come off: 20 - 4 - 2 = 14 m.
+	const one = normaliseExtrude( { ...block, against: [ 1 ] } );
+	near( extrudeForms( one, extrudeLevels( one, 0 ) ).chamfer.strip, 14 );
+	// Every face against: none.
+	const all = normaliseExtrude( { ...block, against: 'all' } );
+	near( extrudeForms( all, extrudeLevels( all, 0 ) ).chamfer.strip, 0 );
+	// Face 1 on existing work only to 0.5 m up: its top edge and the corners' upper halves are formed.
+	near( extrudeForms( one, extrudeLevels( one, 0 ), { covered: { 1: [ [ 0, 0.5 ] ] } } ).chamfer.strip, 20 - 2 - 2 * 0.5 );
+	// A 100 mm sloped face likewise: none formed along face 1.
+	const sloped = normaliseExtrude( { points: SQUARE, height: 1, chamferTop: 0.1, against: [ 1 ] } );
+	near( extrudeForms( sloped, extrudeLevels( sloped, 0 ) ).chamfer.sloped, 6 * 0.1 * Math.SQRT2 );
+
+} );

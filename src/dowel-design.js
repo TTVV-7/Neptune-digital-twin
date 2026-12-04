@@ -13,7 +13,7 @@
 // A planning aid: the dowels' size, spacing and embedment are the structural engineer's, the
 // adhesive and its installation the maker's (its evaluation report: ICC-ES ESR, CCMC).
 
-import { BARS, barOf, compressionDevelopment, lapLength } from './rebar-sizes.js';
+import { BARS, barOf, compressionDevelopment, lapLength, sizeText } from './rebar-sizes.js';
 import { ADHESIVES, COLUMN, PREFIX, SLAB, WALL } from './concrete-design.js';
 import { insidePolygon } from './polygon.js';
 
@@ -269,14 +269,15 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 	}
 
 	// What they need, and the checks.
-	const mm = m => Math.round( m * 1000 );
+	// Sizes as the pour's code writes them: mm by CSA, inches by ACI.
+	const mm = m => sizeText( m, code );
 	for ( const g of out.groups.filter( g => g.cast ) ) {
 
 		const count = `${ g.count } ${ g.size } dowel${ g.count > 1 ? 's' : '' }`;
-		out.flags.push( { id: 'cast-dowels', level: 'note', text: `${ count } cast into ${ g.into }: set before it's poured, ${ mm( g.embed ) } mm into it and ${ mm( g.projection ) } mm out (${ mm( g.length ) } mm long), tied in place (a template keeps them true).`, source: 'CSA A23.3-19 12; ACI 318-19 25.4, 25.5 (verify)' } );
-		if ( g.embed > g.room + 1e-6 ) out.flags.push( { id: 'dowel-embed', level: 'warn', text: `${ count } go ${ mm( g.embed ) } mm into ${ g.into }, deeper than it gives (${ mm( Math.max( 0, g.room ) ) } mm less its cover): shorter, or hooked on its bottom bars.`, source: 'CSA A23.1-19 Table 17 (cover)' } );
-		else if ( g.embed < g.develop - 1e-6 ) out.flags.push( { id: 'dowel-develop', level: 'warn', text: `${ count } go ${ mm( g.embed ) } mm into ${ g.into }, under the ${ mm( g.develop ) } mm a ${ g.size } needs to develop in compression: hook them on its bottom bars, or the engineer's to say.`, source: 'CSA A23.3-19 12.3; ACI 318-19 25.4.9 (verify)' } );
-		if ( g.projection < g.lap - 1e-6 ) out.flags.push( { id: 'dowel-lap', level: 'warn', text: `${ count } stand ${ mm( g.projection ) } mm out, under a ${ mm( g.lap ) } mm lap for a ${ g.size }: longer, or the engineer's to say.`, source: 'CSA A23.3-19 12.15; ACI 318-19 25.5 (verify)' } );
+		out.flags.push( { id: 'cast-dowels', level: 'note', text: `${ count } cast into ${ g.into }: set before it's poured, ${ mm( g.embed ) } into it and ${ mm( g.projection ) } out (${ mm( g.length ) } long), tied in place (a template keeps them true).`, source: 'CSA A23.3-19 12; ACI 318-19 25.4, 25.5 (verify)' } );
+		if ( g.embed > g.room + 1e-6 ) out.flags.push( { id: 'dowel-embed', level: 'warn', text: `${ count } go ${ mm( g.embed ) } into ${ g.into }, deeper than it gives (${ mm( Math.max( 0, g.room ) ) } less its cover): shorter, or hooked on its bottom bars.`, source: 'CSA A23.1-19 Table 17 (cover)' } );
+		else if ( g.embed < g.develop - 1e-6 ) out.flags.push( { id: 'dowel-develop', level: 'warn', text: `${ count } go ${ mm( g.embed ) } into ${ g.into }, under the ${ mm( g.develop ) } a ${ g.size } needs to develop in compression: hook them on its bottom bars, or the engineer's to say.`, source: 'CSA A23.3-19 12.3; ACI 318-19 25.4.9 (verify)' } );
+		if ( g.projection < g.lap - 1e-6 ) out.flags.push( { id: 'dowel-lap', level: 'warn', text: `${ count } stand ${ mm( g.projection ) } out, under a ${ mm( g.lap ) } lap for a ${ g.size }: longer, or the engineer's to say.`, source: 'CSA A23.3-19 12.15; ACI 318-19 25.5 (verify)' } );
 
 	}
 
@@ -284,10 +285,10 @@ export function epoxyDowels( kind, params, shape, { on = null, faces = [], rebar
 
 		const count = `${ g.count } ${ g.size } dowel${ g.count > 1 ? 's' : '' }`;
 		g.adhesive = adhesiveFor( g, params.adhesive );
-		out.flags.push( { id: 'epoxy-dowels', level: 'note', text: `${ count } drilled and epoxied into ${ g.into } (${ g.where }): ${ g.hole.words } holes ${ mm( g.embed ) } mm deep (${ VERIFY }), each lapped ${ mm( g.projection ) } mm into the pour (${ mm( g.length ) } mm long). ${ adhesiveWords( g.adhesive ) } Scan the existing concrete (GPR) for bars first; blow, brush and blow the holes clean, and install to the maker's instructions.`, source: SOURCE } );
-		if ( g.edge < leastEdge( g.size ) - 1e-6 ) out.flags.push( { id: 'dowel-edge', level: 'warn', text: `${ count } into ${ g.into } (${ g.where }) come ${ mm( g.edge ) } mm from its edge, under the ${ mm( leastEdge( g.size ) ) } mm (6 bars) an adhesive anchor wants: move them in, or the engineer's to check the edge's breakout.`, source: SOURCE } );
-		if ( g.count > 1 && g.spacing < leastSpacing( g.size ) - 1e-6 ) out.flags.push( { id: 'dowel-spacing', level: 'warn', text: `${ count } into ${ g.into } (${ g.where }) are ${ mm( g.spacing ) } mm apart, under the ${ mm( leastSpacing( g.size ) ) } mm (6 bars) adhesive anchors want: space them out, or the engineer's to check.`, source: SOURCE } );
-		if ( g.embed > g.room + 1e-6 ) out.flags.push( { id: 'dowel-embed', level: 'warn', text: `${ count }' ${ mm( g.embed ) } mm holes need more than ${ g.into } gives there (${ mm( Math.max( 0, g.room ) ) } mm, less 50 mm short of its far side): shorter, to the maker's data, or the engineer's to say.`, source: SOURCE } );
+		out.flags.push( { id: 'epoxy-dowels', level: 'note', text: `${ count } drilled and epoxied into ${ g.into } (${ g.where }): ${ g.hole.words } holes ${ mm( g.embed ) } deep (${ VERIFY }), each lapped ${ mm( g.projection ) } into the pour (${ mm( g.length ) } long). ${ adhesiveWords( g.adhesive ) } Scan the existing concrete (GPR) for bars first; blow, brush and blow the holes clean, and install to the maker's instructions.`, source: SOURCE } );
+		if ( g.edge < leastEdge( g.size ) - 1e-6 ) out.flags.push( { id: 'dowel-edge', level: 'warn', text: `${ count } into ${ g.into } (${ g.where }) come ${ mm( g.edge ) } from its edge, under the ${ mm( leastEdge( g.size ) ) } (6 bars) an adhesive anchor wants: move them in, or the engineer's to check the edge's breakout.`, source: SOURCE } );
+		if ( g.count > 1 && g.spacing < leastSpacing( g.size ) - 1e-6 ) out.flags.push( { id: 'dowel-spacing', level: 'warn', text: `${ count } into ${ g.into } (${ g.where }) are ${ mm( g.spacing ) } apart, under the ${ mm( leastSpacing( g.size ) ) } (6 bars) adhesive anchors want: space them out, or the engineer's to check.`, source: SOURCE } );
+		if ( g.embed > g.room + 1e-6 ) out.flags.push( { id: 'dowel-embed', level: 'warn', text: `${ count }' ${ mm( g.embed ) } holes need more than ${ g.into } gives there (${ mm( Math.max( 0, g.room ) ) }, less ${ mm( DOWEL.back ) } short of its far side): shorter, to the maker's data, or the engineer's to say.`, source: SOURCE } );
 
 	}
 

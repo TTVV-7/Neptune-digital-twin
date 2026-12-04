@@ -45,10 +45,10 @@ export const BARS = {
 	'#18': us( 2.257, 2581, 20.24 ),
 };
 
-// Dropdown names -> sizes for a code: '15M' or '#5 (16 mm)'.
+// Dropdown names -> sizes for a code: '15M' or '#5 (5/8 in)'.
 export function BAR_OPTIONS( code = 'csa' ) {
 
-	return Object.fromEntries( Object.entries( BARS ).filter( ( [ , b ] ) => b.code === code ).map( ( [ size, b ] ) => [ code === 'aci' ? `${ size } (${ Math.round( b.db * 1000 ) } mm)` : size, size ] ) );
+	return Object.fromEntries( Object.entries( BARS ).filter( ( [ , b ] ) => b.code === code ).map( ( [ size, b ] ) => [ code === 'aci' ? `${ size } (${ sizeText( b.db, 'aci' ) })` : size, size ] ) );
 
 }
 
@@ -219,5 +219,52 @@ export function clearSpacing( size, { code = barOf( size ).code, aggregate = 20,
 	const agg = aggregate / 1000;
 	if ( code === 'aci' ) return column ? Math.max( 1.5 * INCH, 1.5 * db, 4 / 3 * agg ) : Math.max( INCH, db, 4 / 3 * agg );
 	return Math.max( 1.4 * db, 1.4 * agg, 0.03 );
+
+}
+
+// --- sizes in words -----------------------------------------------------------------------------
+
+// A size (m) as a pour's code writes it, for its checks, notes and replies: whole millimetres by
+// CSA ("625 mm"); by ACI inches to the eighth under 3 ft ("24-5/8 in", "1-1/2 in", "3/4 in") and
+// feet and inches from 3 ft ("4'-2""). `code` is 'aci', or anything else for CSA.
+export function sizeText( m, code = 'csa' ) {
+
+	if ( code !== 'aci' ) return `${ Math.round( m * 1000 ) } mm`;
+	const eighths = Math.round( m / INCH * 8 );
+	if ( eighths >= 36 * 8 ) {
+
+		let inches = Math.round( eighths / 8 );
+		const feet = Math.floor( inches / 12 );
+		inches -= feet * 12;
+		return `${ feet }'-${ inches }"`;
+
+	}
+
+	const whole = Math.floor( eighths / 8 );
+	let n = eighths - whole * 8;
+	let d = 8;
+	while ( n && n % 2 === 0 ) {
+
+		n /= 2;
+		d /= 2;
+
+	}
+
+	const fraction = n ? `${ n }/${ d }` : '';
+	return `${ whole && fraction ? `${ whole }-${ fraction }` : whole || fraction || 0 } in`;
+
+}
+
+// A size rounded up to the step a depth or length is given in: 25 mm by CSA, an inch by ACI.
+export function roundUpSize( m, code = 'csa' ) {
+
+	return up( m, code === 'aci' ? INCH : 0.025 );
+
+}
+
+// Steel for a width (mm² a metre) as the code writes it: "667 mm²/m"; by ACI in² a foot, "0.32 in²/ft".
+export function steelText( mm2PerM, code = 'csa' ) {
+
+	return code === 'aci' ? `${ ( mm2PerM / 645.16 * FT ).toFixed( 2 ) } in²/ft` : `${ Math.round( mm2PerM ) } mm²/m`;
 
 }

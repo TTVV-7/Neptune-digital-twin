@@ -11,7 +11,8 @@ import { normaliseDatum } from '../../src/datum.js';
 import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { DEFLECTION, EXPOSURES, FC, FT2, LB } from '../../src/concrete-sizes.js';
 import { DEMO_DENSITY, againstOf, pourShape } from '../../src/concrete-design.js';
-import { extrudeWorks, fixedLevels, levelsOf, onTopOf, ringsOnSite, tiersOnSite, topUnder } from '../../src/pour-works.js';
+import { sizeText } from '../../src/rebar-sizes.js';
+import { extrudeWorks, fixedLevels, levelsOf, onTopOf, platesOn, ringsOnSite, tiersOnSite, topUnder } from '../../src/pour-works.js';
 import { EXISTING, existingDemo, existingLevels, existingNotes, existingShape, normaliseExisting, saveExisting } from '../../src/existing-design.js';
 import { CONDITIONS, EXTRUDE, demoOf, extrudeFaces, extrudeFlags, extrudeLevels, extrudeShape, formsOf, nextExtrudeLabel, normaliseExtrude, overlappingTiers, saveExtrude } from '../../src/extrude-design.js';
 import { CHAMFER_MOST, MOST_TIERS, insetHolds, sectionTiers, solidShape, tiersOf, tiersOverlap } from '../../src/extrude-shape.js';
@@ -720,7 +721,7 @@ export function extrudeMaker( kit, args ) {
 
 		} );
 
-		params.label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 12 ) : nextExtrudeLabel( layout.items.filter( item => item.kind === EXTRUDE ).map( item => item.params?.label ) );
+		params.label = given( args.label ) && String( args.label ).trim() ? kit.labelFree( layout, String( args.label ).trim().slice( 0, 12 ) ) : nextExtrudeLabel( kit.labelsIn( layout ) );
 		const full = normaliseExtrude( params );
 		const config = { name: full.label, kind: EXTRUDE, params: saveExtrude( full ), east, north, up: null, heading: 0, scale: 1 };
 		// Dowels that find nothing to go into, refused (each said why).
@@ -804,12 +805,13 @@ function extrudeSaid( kit, config, items, index, touched = [], el = null ) {
 
 	const listed = params.bars ? [ ...layers ].map( ( [ key, l ] ) => `${ l.count } ${ key } (${ l.metres.toFixed( 1 ) } m)` ).join( '; ' ) : own.map( b => `${ b.count } ${ b.size } × ${ b.length.toFixed( 2 ) } m (${ b.layer })` ).join( '; ' );
 	const bars = rebar.bars.length ? `Rebar: ${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ).toLocaleString( 'en-CA' ) } lb)${ params.bars || rebar.dowels?.length ? `, by size ${ bySize }` : '' }${ listed ? `: ${ listed }` : '' }${ rebar.dowels?.length ? `${ listed ? ';' : ':' } the dowels below` : '' }.` : 'No bars (none given: bars { size, spacing, top_spacing } for a mat each way, or as the drawings give them: { cage, faces, top, bottom, mid }).';
-	const mm = m => Math.round( m * 1000 );
+	// Sizes as its code writes them: mm by CSA, inches by ACI.
+	const mm = m => sizeText( m, params.code );
 	const epoxied = ( rebar.dowels ?? [] ).filter( g => ! g.cast );
 	const castIn = ( rebar.dowels ?? [] ).filter( g => g.cast );
 	const doweled = [
-		epoxied.length ? ` Dowels: ${ epoxied.map( g => `${ g.count } ${ g.size } drilled and epoxied into ${ g.into } (${ g.where }), ${ g.hole.words } holes ${ mm( g.embed ) } mm deep, lapped ${ mm( g.projection ) } mm into it, ${ mm( g.edge ) } mm from its edge at the least, ${ g.count > 1 ? `${ mm( g.spacing ) } mm apart at the least, ` : '' }adhesive about ${ Math.round( g.adhesive.perHole ) } mL a hole: ${ g.adhesive.cartridges } × ${ g.adhesive.cartridge } mL cartridge${ g.adhesive.cartridges > 1 ? 's' : '' } of ${ g.adhesive.name }` ).join( '; ' ) } (typical adhesive-anchor values: verify against the adhesive maker's ESR / CCMC data and calculator; GPR scan the existing concrete for bars before drilling).` : '',
-		castIn.length ? ` Cast-in dowels: ${ castIn.map( g => `${ g.count } ${ g.size } into ${ g.into } (${ g.where }), ${ mm( g.embed ) } mm in and ${ mm( g.projection ) } mm out (${ mm( g.length ) } mm long)` ).join( '; ' ) }; set before it's poured.` : '',
+		epoxied.length ? ` Dowels: ${ epoxied.map( g => `${ g.count } ${ g.size } drilled and epoxied into ${ g.into } (${ g.where }), ${ g.hole.words } holes ${ mm( g.embed ) } deep, lapped ${ mm( g.projection ) } into it, ${ mm( g.edge ) } from its edge at the least, ${ g.count > 1 ? `${ mm( g.spacing ) } apart at the least, ` : '' }adhesive about ${ Math.round( g.adhesive.perHole ) } mL a hole: ${ g.adhesive.cartridges } × ${ g.adhesive.cartridge } mL cartridge${ g.adhesive.cartridges > 1 ? 's' : '' } of ${ g.adhesive.name }` ).join( '; ' ) } (typical adhesive-anchor values: verify against the adhesive maker's ESR / CCMC data and calculator; GPR scan the existing concrete for bars before drilling).` : '',
+		castIn.length ? ` Cast-in dowels: ${ castIn.map( g => `${ g.count } ${ g.size } into ${ g.into } (${ g.where }), ${ mm( g.embed ) } in and ${ mm( g.projection ) } out (${ mm( g.length ) } long)` ).join( '; ' ) }; set before it's poured.` : '',
 	].join( '' );
 	const flags = [ ...extrudeFlags( params, shape, levels ), ...forms.flags, ...rebar.flags ];
 	const formsWords = forms.summary ? ` Forms (job-built ply round each tier, the footing forms' design, no ties through): ${ forms.summary }.` : '';
@@ -845,8 +847,8 @@ export function extrudeOut( item, items ) {
 	if ( p.status === 'new' ) {
 
 		const works = extrudeWorks( item, items );
-		Object.assign( out, { forms: p.forms, contact: round( works.forms.contact ), rebar_kg: round( works.rebar.total ) } );
-		if ( p.bars || works.rebar.dowels?.length ) out.rebar_by_size_kg = Object.fromEntries( Object.entries( works.rebar.mass ).map( ( [ s, kg ] ) => [ s, round( kg ) ] ) );
+		Object.assign( out, { forms: p.forms, contact: round( works.forms.contact ), rebar_kg: Math.round( works.rebar.total * 10 ) / 10 } );
+		if ( p.bars || works.rebar.dowels?.length ) out.rebar_by_size_kg = Object.fromEntries( Object.entries( works.rebar.mass ).map( ( [ s, kg ] ) => [ s, Math.round( kg * 10 ) / 10 ] ) );
 		if ( works.rebar.dowels?.length ) out.dowels = works.rebar.dowels.map( g => ( { count: g.count, size: g.size, into: g.into, where: g.where, ...g.cast ? { cast_in: true } : { holes_mm: g.hole.mm, embed: g.embed, cartridges: g.adhesive.cartridges } } ) );
 		if ( p.pour ) out.pour = p.pour;
 		if ( p.grout ) out.grout = p.grout;
@@ -1011,7 +1013,8 @@ export function concreteSources( kit, items ) {
 			const levels = levelsOf( item, items );
 			const p = kit.pourOf( item );
 			// Grout on its top (not a slab's: pour-works.js groutOf).
-			const grout = p.status !== 'existing' && p.status !== 'demo' && p.grout > 0 && item.kind !== 'slab' ? { grout: p.grout } : {};
+			// Not under a base plate's grout: that's the grout there (platesOn).
+			const grout = p.status !== 'existing' && p.status !== 'demo' && p.grout > 0 && item.kind !== 'slab' && ! platesOn( item, items ).length ? { grout: p.grout } : {};
 			return [ { name: item.params?.label || item.name, rings, bottom: levels.bottom, top: levels.top, status: p.status, ...grout } ];
 
 		}

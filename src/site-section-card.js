@@ -66,6 +66,8 @@ const LINE_STYLE = {
 	// Dowels and anchor rods: bars as lines, a nut a tick; the part of a dowel drilled and epoxied
 	// into existing work dashed.
 	dowel: { width: 0.35 }, rod: { width: 0.35 }, nut: { width: 0.6 }, epoxied: { width: 0.35, dash: [ 0.8, 0.4 ] }, leader: { width: 0.12 },
+	// A pour's bars along the line (those it cuts are dots).
+	rebar: { width: 0.25 },
 };
 // What's cut that a level beside something else isn't put over.
 const SOLIDS = [ 'concrete', 'existing', 'demo', 'item', 'grout', 'plate' ];
@@ -388,7 +390,7 @@ const EXPORT_STYLE = [
 	'path.xs-pipe{fill:#2c9c4a}path.xs-pipe[data-material=rcp]{fill:#999}path.xs-pipe[data-material=hdpe]{fill:#222}path.xs-duct{fill:#c44}path.xs-void{fill:#fff}path.xs-item{fill:#d8e6f5}path.xs-kicker{fill:#ccc}',
 	'path.xs-beyond{fill-opacity:0.12;stroke-dasharray:1 0.6}',
 	'.ss-grout-ground{fill:#fff}.ss-grout-hatch{stroke:#555;stroke-width:0.08}path.xs-plate{fill:#222}path.xs-bar{fill:#000}',
-	'.xs-dowel,.xs-rod{stroke-width:0.35}.xs-nut{stroke-width:0.6}.xs-epoxied{stroke-dasharray:0.8 0.4}.xs-leader{fill:none;stroke:#000;stroke-width:0.12}',
+	'.xs-dowel,.xs-rod{stroke-width:0.35}.xs-rebar{stroke-width:0.25}.xs-nut{stroke-width:0.6}.xs-epoxied{stroke-dasharray:0.8 0.4}.xs-leader{fill:none;stroke:#000;stroke-width:0.12}',
 	'.xs-line{fill:none;stroke:#000;stroke-width:0.25}.xs-dashed{stroke-dasharray:1.5 1}.xs-before{stroke-width:0.18}.xs-after{stroke-width:0.4}.xs-surface{stroke-width:0.4}.xs-ground{stroke-width:0.15}.xs-level{stroke-width:0.15}',
 	'.xs-groundwater{stroke:#06c}.xs-nodig{stroke:#c30;stroke-dasharray:1 0.5}.xs-free{stroke-width:0.2}.xs-wedge{stroke:#c30;stroke-dasharray:0.6 0.8}',
 	'.xs-dim-line{fill:none;stroke:#000;stroke-width:0.15}.xs-dim-text,.xs-label{font-size:2.5px;fill:#000}.xs-label.xs-level,.xs-label.xs-anchor,.xs-label.xs-water{font-size:2.2px}',
@@ -702,7 +704,7 @@ export function setUpSiteSectionCard( { models, getSources, lineOf, onUpdate, to
 
 }
 
-const KIND_NAMES = { pit: 'excavation', trench: 'trench', manhole: 'structure', item: 'item', pile: 'stockpile', dowels: 'dowels', embed: 'anchor rods', grout: 'grout' };
+const KIND_NAMES = { pit: 'excavation', trench: 'trench', manhole: 'structure', item: 'item', pile: 'stockpile', dowels: 'dowels', bars: 'bars', embed: 'anchor rods', grout: 'grout' };
 
 function read() {
 

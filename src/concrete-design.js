@@ -20,7 +20,7 @@ import { DEFLECTION, DENSITY, EXPOSURES, FC, WASTE, YD3, orderOf } from './concr
 import { CEMENTS, PLACEMENTS } from './form-pressure.js';
 import { MAX_POINTS, MIN_POINTS, insidePolygon, isSimple, perimeter, polygonArea, polygonBounds } from './polygon.js';
 import { nearestOnPath, pathOf } from './trench-design.js';
-import { BARS, softConvert } from './rebar-sizes.js';
+import { BARS, sizeText, softConvert } from './rebar-sizes.js';
 import { EXTRUDE, extrudePourShape } from './extrude-shape.js';
 
 export const FOOTING = 'footing';
@@ -108,7 +108,7 @@ export function defaultsFor( kind, params = {} ) {
 
 	if ( kind === COLUMN ) {
 
-		return { ...shared, fc: 30, section: 'square', width: 0.4, length: 0.4, height: 3, levelBy: 'ground', bottom: null, on: '', forms: params.section === 'round' ? 'tube' : 'job-built', surface: 'A-B', ...pour, placement: 'full-head', barCount: 8, barSize: bar( '25M' ), tieSize: bar( '10M' ), tieAt: 0, tieType: 'ties', lapAbove: true };
+		return { ...shared, fc: 30, section: 'square', width: 0.4, length: 0.4, height: 3, levelBy: 'ground', bottom: null, on: '', forms: params.section === 'round' ? 'tube' : 'job-built', surface: 'A-B', ...pour, placement: 'full-head', barCount: 8, barSize: bar( '25M' ), tieSize: bar( '10M' ), tieAt: 0, tieType: 'ties', lapAbove: 'auto' };
 
 	}
 
@@ -332,7 +332,9 @@ export function normaliseColumn( p = {} ) {
 		barCount: Math.round( clamp( p.barCount, 0, COLUMN_BARS, d.barCount ) ),
 		...barKeys( p, d, { barSize: 'size', tieSize: 'size', tieAt: 'spacing' } ),
 		tieType: section === 'round' && p.tieType === 'spiral' ? 'spiral' : 'ties',
-		lapAbove: p.lapAbove !== false,
+		// 'auto': lapped above unless grout or anchor rods are on its top (rebar-design.js lapsAbove);
+		// true or false as set.
+		lapAbove: p.lapAbove === false || p.lapAbove === true ? p.lapAbove : 'auto',
 		...( section !== 'round' ? { faceOrder: faceOrderOf( p ) } : {} ),
 	};
 
@@ -703,20 +705,24 @@ export function pourFlags( kind, params, shape, levels, { offFooting = false, fo
 
 	const flags = [];
 	const add = ( id, level, text, source ) => flags.push( { id, level, text, source } );
+	// Sizes and strengths as the pour's code writes them: mm and MPa by CSA, inches and psi by ACI.
+	const aci = params.code === 'aci';
+	const size = m => sizeText( m, params.code );
+	const strength = fc => aci ? `${ ( Math.round( fc * 145.038 / 10 ) * 10 ).toLocaleString( 'en-US' ) } psi` : `${ fc } MPa`;
 	const exposure = EXPOSURES[ params.exposure ];
-	if ( exposure && params.fc < exposure.fc ) add( 'fc-low', 'warn', `${ params.fc } MPa is under the ${ exposure.fc } MPa${ exposure.days ? ' at 56 days' : '' } that exposure ${ params.exposure } needs: raise f'c, or check the exposure.`, 'CSA A23.1-19 Table 2' );
+	if ( exposure && params.fc < exposure.fc ) add( 'fc-low', 'warn', `${ strength( params.fc ) } is under the ${ strength( exposure.fc ) }${ exposure.days ? ' at 56 days' : '' } that exposure ${ params.exposure } needs: raise f'c, or check the exposure.`, 'CSA A23.1-19 Table 2' );
 	if ( kind === WALL && offFooting ) add( 'wall-off-footing', 'warn', 'It\'s set on a footing, but its path isn\'t within that footing any more (or the footing\'s gone): it stands on the ground under it. Move it back over the footing, or set its level.', 'Tool check: levels' );
 	if ( kind === COLUMN && offFooting ) add( 'column-off-footing', 'warn', 'It\'s set on a pad footing, but it isn\'t over that pad any more (or the pad\'s gone): it stands on the ground under it. Move it back over the pad, or set its level.', 'Tool check: levels' );
 	if ( ( kind === WALL || kind === COLUMN ) && ( footingStage === 'bars' || footingStage === 'formed' ) ) add( 'footing-unpoured', 'note', `The footing it stands on is shown not yet poured: it's poured (and its side forms stripped) before this ${ kind === WALL ? 'wall' : 'column' } is formed on it, with its dowels${ kind === WALL ? ' and keyway' : '' } in.`, 'tool default' );
-	if ( kind === WALL && params.thickness < THINNEST - 1e-9 ) add( 'wall-thin', 'note', `${ Math.round( params.thickness * 1000 ) } mm thick: under ${ THINNEST * 1000 } mm there's little room for a curtain of bars, two covers and a vibrator.`, 'tool default' );
+	if ( kind === WALL && params.thickness < THINNEST - 1e-9 ) add( 'wall-thin', 'note', `${ size( params.thickness ) } thick: under ${ size( THINNEST ) } there's little room for a curtain of bars, two covers and a vibrator.`, 'tool default' );
 	if ( levels && levels.top < levels.ground - 0.01 ) add( 'under-ground', 'note', `Its top (${ levels.top.toFixed( 2 ) }) is below the ground under it (${ levels.ground.toFixed( 2 ) }), so it's buried and hidden: dig for it first (an excavation or a trench), or set its level.`, 'Tool check: levels' );
 	const suspended = kind === SLAB && params.support !== 'on-grade';
-	if ( suspended && params.thickness < SLAB_THINNEST - 1e-9 ) add( 'slab-thin', 'warn', `${ Math.round( params.thickness * 1000 ) } mm is thin for a suspended slab: under ${ SLAB_THINNEST * 1000 } mm there's little room for two mats of bars and their cover. The structural engineer's to say.`, 'tool default' );
-	if ( suspended && params.drops.some( drop => drop[ 4 ] < params.thickness * DROP.project - 1e-9 ) ) add( 'drop-small', 'note', `A drop panel projects less than a quarter of the slab's thickness (${ Math.round( params.thickness * DROP.project * 1000 ) } mm) under it: too shallow to count as a drop panel. The structural engineer's to say.`, 'ACI 318-19 8.2.4 (verify); CSA A23.3-19 13.2.5' );
+	if ( suspended && params.thickness < SLAB_THINNEST - 1e-9 ) add( 'slab-thin', 'warn', `${ size( params.thickness ) } is thin for a suspended slab: under ${ size( SLAB_THINNEST ) } there's little room for two mats of bars and their cover. The structural engineer's to say.`, 'tool default' );
+	if ( suspended && params.drops.some( drop => drop[ 4 ] < params.thickness * DROP.project - 1e-9 ) ) add( 'drop-small', 'note', `A drop panel projects less than a quarter of the slab's thickness (${ size( params.thickness * DROP.project ) }) under it: too shallow to count as a drop panel. The structural engineer's to say.`, 'ACI 318-19 8.2.4 (verify); CSA A23.3-19 13.2.5' );
 	if ( kind === COLUMN ) {
 
 		const least = Math.min( params.width, columnLength( params ) );
-		if ( params.height > SLENDER * least + 1e-9 ) add( 'column-slender', 'note', `${ params.height.toFixed( 2 ) } m tall is over ${ SLENDER } times its least side (${ Math.round( least * 1000 ) } mm): a slender column, the structural engineer's to check. Brace its forms well.`, 'tool default' );
+		if ( params.height > SLENDER * least + 1e-9 ) add( 'column-slender', 'note', `${ aci ? size( params.height ) : `${ params.height.toFixed( 2 ) } m` } tall is over ${ SLENDER } times its least side (${ size( least ) }): a slender column, the structural engineer's to check. Brace its forms well.`, 'tool default' );
 
 	}
 

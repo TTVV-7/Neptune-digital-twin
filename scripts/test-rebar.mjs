@@ -34,7 +34,7 @@ test( 'bars: sizes, masses and soft conversions', () => {
 	for ( const [ size, b ] of Object.entries( R.BARS ) ) assert.ok( Math.abs( b.kg - Math.PI / 4 * b.db ** 2 * 7850 ) <= 0.01 * b.kg, size );
 	assert.ok( Math.abs( R.BARS[ '15M' ].kg - 200 * 7850 / 1e6 ) <= 0.01 * R.BARS[ '15M' ].kg );
 	assert.deepEqual( Object.values( R.BAR_OPTIONS( 'csa' ) ), [ '10M', '15M', '20M', '25M', '30M', '35M', '45M', '55M' ] );
-	assert.equal( Object.keys( R.BAR_OPTIONS( 'aci' ) )[ 2 ], '#5 (16 mm)' );
+	assert.equal( Object.keys( R.BAR_OPTIONS( 'aci' ) )[ 2 ], '#5 (5/8 in)' );
 
 } );
 
@@ -472,6 +472,31 @@ test( 'checks: dowels hooked into a footing, and developed in a pad', () => {
 
 } );
 
+test( 'checks: an ACI pour\'s checks give sizes in inches and feet, and # bars', () => {
+
+	// The same wall and strip by ACI (#5 bars): the hook needs 0.7 × 0.02 × 60,000 × 0.625 / √3626 =
+	// 8.72 in, and the 300 mm footing (11-3/4 in) gives 11.81 − 3 − 0.625 = 8.19 in → deepen it to 8.72 + 3 + 0.625 =
+	// 12.35, up to the inch: 13 in.
+	const footing = { points: [ [ - 0.5, 0 ], [ 10.5, 0 ] ], code: 'aci' };
+	const hooked = barsIn( D.WALL, { points: [ [ 0, 0 ], [ 10, 0 ] ], levelBy: 'footing', on: 'f1', code: 'aci' }, footing ).plan;
+	const dowel = flag( hooked, 'dowel-hook' );
+	assert.match( dowel.text, /^The dowels' hooks need 8-3\/4 in in the footing and it gives 8-1\/8 in \(its 11-3\/4 in less its cover and bottom bars\): deepen it to 13 in, or #4 dowels\.$/ );
+	// No millimetres in any check of an ACI pour, and the # sizes named.
+	const slab = barsIn( D.SLAB, { points: [ [ 0, 0 ], [ 6, 0 ], [ 6, 6 ], [ 0, 6 ] ], code: 'aci', botSize: '#3', botAt: 0.5 } ).plan;
+	const low = flag( slab, 'steel-low' );
+	assert.match( low.text, /each way: 0\.07 in²\/ft, .* \(0\.17 in²\/ft\)/ );
+	const wall = barsIn( D.WALL, { points: [ [ 0, 0 ], [ 5, 0 ] ], thickness: 0.3, curtains: 1, code: 'aci', vertAt: 0.6 } ).plan;
+	assert.match( flag( wall, 'curtains' ).text, /^One curtain of bars in a 11-3\/4 in wall: over 10 in a wall wants/ );
+	assert.match( flag( wall, 'spacing-wide' ).text, /verticals at 23-5\/8 in \(18 in the most\)/ );
+	for ( const plan of [ hooked, slab, wall ] ) for ( const f of plan.flags ) assert.ok( ! /\bmm\b/.test( f.text ), f.text );
+	// The column's pad check, and a CSA pour's still in mm.
+	const column = barsIn( D.COLUMN, { levelBy: 'footing', on: 'f1', code: 'aci' }, { shape: 'pad', width: 1.8, length: 1.8, depth: 0.4, code: 'aci' } ).plan;
+	assert.match( flag( column, 'dowel-compression' ).text, /^The dowels need [\d-/]+ in in the pad .*: deepen it to (\d+ in|\d+'-\d+"), or smaller bars\.$/ );
+	assert.equal( R.sizeText( 0.625, 'csa' ), '625 mm' );
+	assert.deepEqual( [ 0.019, 0.0381, 0.3, 0.9144, 1.27 ].map( m => R.sizeText( m, 'aci' ) ), [ '3/4 in', '1-1/2 in', '11-3/4 in', '3\'-0"', '4\'-2"' ] );
+
+} );
+
 test( 'checks: curtains, spacing and the least steel', () => {
 
 	const points = [ [ 0, 0 ], [ 10, 0 ] ];
@@ -552,5 +577,16 @@ test( 'a pedestal with grout on top, or anchor rods in it, laps no verticals up 
 	assert.ok( capped.total < lapped.plan.total, 'less steel' );
 	assert.equal( B.lapsAbove( p ), true );
 	assert.equal( B.lapsAbove( { ...p, lapAbove: false } ), false );
+	// Set to lap above (not left at auto), it laps even capped, warned that the bars would hit the plate.
+	const set = D.normaliseColumn( { ...column, lapAbove: true } );
+	const forced = B.pourRebar( D.COLUMN, set, D.pourShape( D.COLUMN, set ), null, { on: { params: D.normaliseFooting( pad ) }, capped: true } );
+	assert.ok( topOf( forced ) > 1.2 + 0.4 );
+	assert.match( forced.flags.find( f => f.id === 'lap-above-plate' ).text, /up through the anchor rods' base plate on its top: they'd hit the plate/ );
+	assert.equal( forced.flags.find( f => f.id === 'lap-above-plate' ).level, 'warn' );
+	assert.ok( ! forced.flags.some( f => f.id === 'no-lap-above' ) );
+	assert.ok( ! lapped.plan.flags.some( f => f.id === 'lap-above-plate' ), 'set, with nothing on its top: no warning' );
+	assert.ok( ! barsIn( D.COLUMN, { ...column, lapAbove: true }, pad ).plan.flags.some( f => f.id === 'lap-above-plate' ) );
+	// Saved: auto left out, yes and no kept.
+	assert.deepEqual( [ 'auto', true, false, undefined ].map( v => D.saveColumn( D.normaliseColumn( { ...column, lapAbove: v } ) ).lapAbove ), [ undefined, true, false, undefined ] );
 
 } );

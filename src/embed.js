@@ -5,7 +5,7 @@ import { drawnAfterGround } from './models.js';
 import { Parts } from './shoring-models.js';
 import { FORM_PAINT } from './concrete-models.js';
 import { ADHESIVES } from './concrete-design.js';
-import { EMBED, PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbed, nutAllowance, rodDiameter, rodSpots, saveEmbed } from './embed-design.js';
+import { EMBED, PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbed, nutAllowance, plateGrouted, rodDiameter, rodSpots, saveEmbed } from './embed-design.js';
 import { embedConcrete } from './takeoff-design.js';
 import { ringsOnSite, standing } from './pour-works.js';
 import { EXISTING } from './existing-design.js';
@@ -13,6 +13,7 @@ import { EXTRUDE } from './extrude-design.js';
 import { extrudeLevelsOf } from './extrude-levels.js';
 import { insidePolygon } from './polygon.js';
 import { elevationText } from './datum.js';
+import { sizeText } from './rebar-sizes.js';
 
 // Anchor rods (embed-design.js): a bolt circle or grid of rods set into a pour's top (or existing
 // concrete's, drilled and epoxied), with their base plate, the grout under it and sleeves round their
@@ -58,8 +59,6 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 		return embedTakeoff( entry.params, embedConcrete( config, configs() ) );
 
 	};
-	const mm = m => Math.round( m * 1000 );
-	const round3 = v => Math.round( v * 1000 ) / 1000;
 	registerKind( EMBED, {
 		// Every P panel edit is a step Ctrl+Z takes back (placement.js).
 		undoable: true,
@@ -68,8 +67,10 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 		build: params => buildEmbed( params ),
 		normalize: normaliseEmbed,
 		save: saveEmbed,
-		// The pour (or existing work) they're set in, by id: deleted with it (sidebar.js).
+		// The pour (or existing work) they're set in, by id: moved, turned, deleted and copied with it
+		// (follow.js). A copy pasted without it is set in nothing.
 		follows: params => params.on || null,
+		pasted: params => ( { ...params, on: '' } ),
 		// On the ground under it until fit() raises it to the concrete's top.
 		snap: 'median',
 		solid: false,
@@ -108,64 +109,20 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 			{ label: 'rods', get: entry => {
 
 				const t = take( entry );
-				return `${ t.rods.map( r => `${ r.mark }: ${ r.count } × ${ r.size } × ${ mm( r.length ) } mm` ).join( '; ' ) }; ${ t.nuts } nuts, ${ t.washers } washers${ t.template ? ', a template' : '' }${ t.adhesive ? `; ${ t.hole.count } holes ${ t.hole.words } × ${ mm( t.hole.depth ) } mm, ${ t.adhesive.cartridges } × ${ t.adhesive.cartridge } mL ${ t.adhesive.key }` : '' }${ t.grout ? `; grout ${ t.grout.volume.toFixed( 3 ) } m³ (${ t.grout.bags } bags)` : '' }`;
+				// Sizes as the pour they're in writes them: mm by CSA, inches by ACI.
+				const mm = m => sizeText( m, t.code );
+				return `${ t.rods.map( r => `${ r.mark }: ${ r.count } × ${ r.size } × ${ mm( r.length ) }` ).join( '; ' ) }; ${ t.nuts } nuts, ${ t.washers } washers${ t.template ? ', a template' : '' }${ t.adhesive ? `; ${ t.hole.count } holes ${ t.hole.words } × ${ mm( t.hole.depth ) }, ${ t.adhesive.cartridges } × ${ t.adhesive.cartridge } mL ${ t.adhesive.key }` : '' }${ t.grout ? `; grout ${ t.grout.volume.toFixed( 3 ) } m³ (${ t.grout.bags } bags)` : '' }`;
 
 			} },
 			{ label: 'checks', note: true, section: 'Notes', get: entry => take( entry ).flags.map( f => `${ f.text } (${ f.source })` ).join( ' ' ) },
 		],
 	} );
-	// Moved or turned with the pour they're in. Where each was last seen (east, north, heading), and
-	// where the rods stand in their pour's frame: after a batch of changes (follow), rods whose pour
-	// moved and they didn't are put back where they stood in it; rods moved themselves (or with it, a
-	// selection of both) keep where they now are. An undone move of the pour takes them back too.
-	const seen = new WeakMap(); // entry -> { east, north, heading }
-	const inFrame = new WeakMap(); // rods -> { into, u, v, turn }
-	const at = entry => ( { east: entry.state.east, north: entry.state.north, heading: entry.state.heading } );
-	const moved = ( was, entry ) => !! was && ( was.east !== entry.state.east || was.north !== entry.state.north || was.heading !== entry.state.heading );
-	const turn = ( e, n, degrees ) => {
+	// Moved or turned with the pour they're in, deleted and copied with it: follow.js, by their kind's
+	// follows.
 
-		const a = degrees * Math.PI / 180;
-		return [ e * Math.cos( a ) + n * Math.sin( a ), n * Math.cos( a ) - e * Math.sin( a ) ];
-
-	};
-	let following = false;
-	function follow() {
-
-		following = false;
-		for ( const entry of embeds() ) {
-
-			const into = intoOf( entry );
-			const frame = inFrame.get( entry );
-			if ( into && frame?.into === into && moved( seen.get( into ), into ) && ! moved( seen.get( entry ), entry ) ) {
-
-				const [ e, n ] = turn( frame.u, frame.v, into.state.heading );
-				entry.state.east = round3( into.state.east + e );
-				entry.state.north = round3( into.state.north + n );
-				entry.state.heading = ( ( into.state.heading + frame.turn ) % 360 + 360 ) % 360;
-				models.apply( entry );
-
-			} else if ( into ) {
-
-				const [ u, v ] = turn( entry.state.east - into.state.east, entry.state.north - into.state.north, - into.state.heading );
-				inFrame.set( entry, { into, u, v, turn: entry.state.heading - into.state.heading } );
-
-			} else inFrame.delete( entry );
-			seen.set( entry, at( entry ) );
-			if ( into ) seen.set( into, at( into ) );
-
-		}
-
-	}
-	const later = () => {
-
-		if ( following ) return;
-		following = true;
-		queueMicrotask( follow );
-
-	};
 	// A pour gaining or losing rods redraws its bars: a pedestal with rods in it laps none above
 	// (rebar-design.js lapsAbove).
-	const setIn = new WeakMap(); // rods -> the id of what they were set in, last seen
+	const setIn = new WeakMap(); // rods -> { on: the id of what they were set in, plated }, last seen
 	const redrawInto = id => {
 
 		const into = id ? models.entries.find( e => e.id === id && ! e.placing ) : null;
@@ -179,12 +136,13 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 	};
 	const rodsMoved = entry => {
 
-		const was = setIn.get( entry ) ?? '';
-		const now = models.entries.includes( entry ) ? entry.params.on ?? '' : '';
-		if ( was === now ) return;
+		// Grout under their plate, too: it's the pour's grout there (pour-works.js groutOf).
+		const was = setIn.get( entry ) ?? { on: '', plated: false };
+		const now = models.entries.includes( entry ) ? { on: entry.params.on ?? '', plated: plateGrouted( entry.params ) } : { on: '', plated: false };
+		if ( was.on === now.on && was.plated === now.plated ) return;
 		setIn.set( entry, now );
-		redrawInto( was );
-		redrawInto( now );
+		redrawInto( was.on );
+		if ( now.on !== was.on ) redrawInto( now.on );
 
 	};
 	models.addEventListener( 'add', ( { entry } ) => {
@@ -195,8 +153,6 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 			rodsMoved( entry );
 
 		}
-
-		later();
 
 	} );
 	models.addEventListener( 'remove', ( { entry } ) => entry.kind === EMBED && rodsMoved( entry ) );
@@ -211,7 +167,6 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 
 		// The pour they're in moved, or its levels changed: they follow its top.
 		else if ( entry.id ) for ( const e of embeds() ) if ( e.params.on === entry.id ) fit( e );
-		if ( entry.kind === EMBED || ( entry.id && embeds().some( e => e.params.on === entry.id ) ) ) later();
 
 	} );
 	datum?.onChange( () => {

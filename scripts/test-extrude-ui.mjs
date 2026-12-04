@@ -301,7 +301,7 @@ test( 'an anchor block set on an existing footing: its cage and dowels drawn, P 
 	const bottom = () => page.evaluate( i => window.twin.extrude.levelsOf( window.placed[ i ] ).bottom, x );
 	assert.ok( Math.abs( await bottom() - fdnTop ) < 1e-6, 'its bottom on the footing\'s top' );
 	assert.match( await readout( 'levels' ), /set on EX-FDN/ );
-	assert.match( await readout( 'rebar' ), /25M \d+ kg, 20M \d+ kg/ );
+	assert.match( await readout( 'rebar' ), /25M \d+\.\d kg, 20M \d+\.\d kg/ );
 	const dowels = await readout( 'dowels' );
 	assert.match( dowels, /25M/ );
 	assert.match( dowels, /^.*6 20M/ );

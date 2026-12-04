@@ -32,8 +32,9 @@
 // bars: [ [ [ e, n, y ], [ e, n, y ] ] ] (the embedded end first) } ]; embeds (anchor rods): [ { name,
 // size, d (m), centre: [ e, n ], radius (the pattern's), rods: [ [ e, n ] ], top (the concrete's
 // top), embed, projection, nut (m past the projection), plate: { corners: [ [ e, n ] x 4 ],
-// thickness } or null, grout (m under the plate), existing (drilled and epoxied) } ]
-// (section-sources.js makes them from a pour's design and anchor rods' params).
+// thickness } or null, grout (m under the plate), existing (drilled and epoxied) } ]; bars (a pour's
+// own): [ { name, covers: { bottom, sides, top } (mm), groups: [ { size, db (m), runs: [ [ [ e, n,
+// y ], ... ] ] } ] } ] (section-sources.js makes them from a pour's design and anchor rods' params).
 
 import { obliqueCut, pitExtent, sectionDrawing } from './excavation-section-drawing.js';
 import { crownAt, floorAt, groundAlong, invertAt, isShored, outsideHeight, outsideWidth, pipeOf } from './trench-design.js';
@@ -62,6 +63,9 @@ const EASE = 1;
 // rods where it passes within their pattern's radius and this of their middle; grout under a plate
 // runs this far past it each side (embed-design.js groutUnder's skirt).
 const DOWEL_NEAR = { least: 0.05, most: 0.5 };
+// A pour's bars along the line are drawn within half the gap to the next bar of their mark, at most
+// this (m); one of a mark at no other offset, within this.
+const BAR_NEAR = 0.5;
 const ROD_NEAR = 0.05;
 const GROUT_SKIRT = 0.05;
 
@@ -260,7 +264,7 @@ function clipFill( points, s0, s1 ) {
 // datums' spacing (1 m; 0.5 m at 1:50).
 export function siteSection( line, sources = {}, { step = null, below = BELOW, unit = 1.2, levelStep = 1 } = {} ) {
 
-	const { groundBefore = () => 0, groundAfter = null, pits = [], trenches = [], manholes = [], items = [], piles = [], concrete = [], dowels = [], embeds = [] } = sources;
+	const { groundBefore = () => 0, groundAfter = null, pits = [], trenches = [], manholes = [], items = [], piles = [], concrete = [], dowels = [], bars = [], embeds = [] } = sources;
 	const datum = Number.isFinite( sources.datum ) ? sources.datum : null;
 	const L = line.length;
 	const at = s => pointOn( line, s );
@@ -581,6 +585,78 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 
 	}
 
+	// --- a pour's bars: dots where the line cuts them, lines along it -----------------------------
+
+	// Each mark's runs, segment by segment: one crossing the line's plane a dot where it's cut (the bar
+	// across); one lying along it (within its own size of square to it), if it's the nearest of its
+	// mark to the line (within half the gap to the next one at another offset), a line, as a section
+	// shows the layer it cuts through. They lie where they're placed, inside the cover. One label a
+	// pour: its sizes and covers.
+	for ( const g of bars ) {
+
+		const of = g.name;
+		const drawn = [];
+		for ( const group of g.groups ) {
+
+			const r = Math.max( 0.006, ( group.db ?? 0.016 ) / 2 );
+			const along = [];
+			for ( const run of group.runs ) {
+
+				for ( let i = 1; i < run.length; i ++ ) {
+
+					const p = run[ i - 1 ], q = run[ i ];
+					const [ sp, op ] = onLine( line, p );
+					const [ sq, oq ] = onLine( line, q );
+					if ( Math.abs( op - oq ) <= Math.max( r, 0.002 ) ) {
+
+						if ( Math.max( sp, sq ) >= 0 && Math.min( sp, sq ) <= L ) along.push( { o: ( op + oq ) / 2, points: [ [ sp, p[ 2 ] ], [ sq, q[ 2 ] ] ] } );
+						continue;
+
+					}
+
+					if ( op * oq > 0 ) continue;
+					const t = op / ( op - oq );
+					const s = sp + ( sq - sp ) * t, y = p[ 2 ] + ( q[ 2 ] - p[ 2 ] ) * t;
+					if ( s < 0 || s > L ) continue;
+					fills.push( { kind: 'bar', points: ellipse( s, y, r, r, 12 ), of, circle: { s, y, rx: r, ry: r } } );
+					drawn.push( { s0: s, s1: s, low: y, high: y, size: group.size } );
+
+				}
+
+			}
+
+			if ( ! along.length ) continue;
+			const offsets = [ ...new Set( along.map( a => Math.round( a.o / 0.002 ) ) ) ].map( k => k * 0.002 ).sort( ( a, b ) => a - b );
+			const gaps = offsets.slice( 1 ).map( ( o, i ) => o - offsets[ i ] ).filter( d => d > 0.005 );
+			const near = Math.max( r, Math.min( BAR_NEAR, gaps.length ? Math.min( ...gaps ) / 2 : BAR_NEAR ) );
+			const nearest = Math.min( ...along.map( a => Math.abs( a.o ) ) );
+			if ( nearest > near + 1e-9 ) continue;
+			for ( const a of along ) {
+
+				if ( Math.abs( a.o ) > near + 1e-9 ) continue;
+				const [ [ s0, y0 ], [ s1, y1 ] ] = a.points;
+				// Clipped to the line's length (one standing square to it, as it is).
+				const upright = Math.abs( s1 - s0 ) < 1e-9;
+				const at = s => y0 + ( y1 - y0 ) * ( s - s0 ) / ( s1 - s0 );
+				const [ c0, c1 ] = [ Math.max( 0, Math.min( L, s0 ) ), Math.max( 0, Math.min( L, s1 ) ) ];
+				lines.push( { kind: 'rebar', points: upright ? [ [ s0, y0 ], [ s1, y1 ] ] : [ [ c0, at( c0 ) ], [ c1, at( c1 ) ] ], of } );
+				drawn.push( { s0: Math.min( c0, c1 ), s1: Math.max( c0, c1 ), low: Math.min( y0, y1 ), high: Math.max( y0, y1 ), size: group.size } );
+
+			}
+
+		}
+
+		if ( ! drawn.length ) continue;
+		const high = Math.max( ...drawn.map( d => d.high ) );
+		const [ s0, s1 ] = [ Math.min( ...drawn.map( d => d.s0 ) ), Math.max( ...drawn.map( d => d.s1 ) ) ];
+		const sizes = [ ...new Set( drawn.map( d => d.size ) ) ].join( ', ' );
+		const c = g.covers;
+		const cover = c ? `, cover ${ Math.round( c.bottom ) } bottom, ${ Math.round( c.sides ) } sides` : '';
+		if ( label( `bars-${ of }`, ( s0 + s1 ) / 2, high + 0.7 * unit, `${ of } bars: ${ sizes }${ cover }`, 'middle', 'rebar', high, of ) ) Object.assign( labels.at( - 1 ), { above: true, at: [ ( s0 + s1 ) / 2, high ] } );
+		parts.push( { kind: 'bars', name: of, s0, s1 } );
+
+	}
+
 	// --- anchor rods, their plate and grout -------------------------------------------------------
 
 	// Where the line passes within the rods' pattern (its radius) of an embed's middle, or across its
@@ -698,7 +774,9 @@ export function siteSection( line, sources = {}, { step = null, below = BELOW, u
 
 	}
 
-	fills.push( ...trenchFills, ...solids );
+	// The bars' cut ends (a pour's, a dowel's) over the concrete they're in.
+	const cutEnds = fills.filter( fill => fill.kind === 'bar' );
+	fills.splice( 0, fills.length, ...fills.filter( fill => fill.kind !== 'bar' ), ...trenchFills, ...solids, ...cutEnds );
 	lines.unshift( { kind: 'before', points: groundB, dashed: true }, { kind: 'after', points: afterLine } );
 	parts.sort( ( p, q ) => p.s0 - q.s0 || p.s1 - q.s1 );
 	// Over the highest thing, and the pits' own headings over their sides.

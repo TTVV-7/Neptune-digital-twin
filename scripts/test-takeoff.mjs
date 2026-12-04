@@ -36,9 +36,17 @@ test( 'embeds: rod list, hardware, grout under the plate and checks; drilled int
 	assert.ok( Math.abs( cast.grout.volume - 0.5 * 0.5 * 0.025 ) < 1e-9 );
 	assert.equal( cast.grout.bags, 1 );
 	assert.ok( ! cast.flags.some( f => f.level !== 'note' ), JSON.stringify( cast.flags ) );
-	// Grout on the pour's top as well as under the plate: said, not taken as one layer silently.
+	// Grout on the pour's top as well as under the plate: the plate's is the grout there, said in a
+	// note (the pour's own isn't drawn or counted: pour-works.js groutOf).
 	const twice = embedTakeoff( p, { label: 'P1', rings: [ square( 1.5 ) ], depth: 0.6, existing: false, grout: 0.025 } );
-	assert.match( twice.flags.find( f => f.id === 'grout-twice' ).text, /^Grout twice: P1 has 25 mm on its top and the plate 25 mm under it/ );
+	assert.ok( ! twice.flags.some( f => f.id === 'grout-twice' ) );
+	const said = twice.flags.find( f => f.id === 'grout-plate' );
+	assert.equal( said.level, 'note' );
+	assert.match( said.text, /^P1's own 25 mm of grout on its top isn't drawn or counted: the plate's grout \(25 mm\) is the grout there/ );
+	// In an ACI pour the sizes are in inches.
+	const imperial = embedTakeoff( p, { label: 'P1', rings: [ square( 1.5 ) ], depth: 0.6, existing: false, grout: 0.025, code: 'aci' } );
+	assert.match( imperial.flags.find( f => f.id === 'rods' ).text, /anchor rods 19-1\/4 in long \(11-3\/4 in embedded, 5-7\/8 in out/ );
+	assert.ok( ! imperial.flags.some( f => / mm\b/.test( f.text ) && f.id !== 'rods' ), imperial.flags.map( f => f.text ).join( ' | ' ) );
 	// Too near the edge, too shallow, too deep for the pour.
 	const tight = embedTakeoff( normaliseEmbed( { count: 4, diameter: 1.4, embed: 0.15 } ), { label: 'F1', rings: [ square( 1.5 ) ], depth: 0.2, existing: false } );
 	assert.deepEqual( tight.flags.filter( f => f.level !== 'note' ).map( f => f.id ).sort(), [ 'embed-deep', 'embed-edge', 'embed-short' ] );
@@ -132,8 +140,13 @@ test( 'pour works: against two items, cast-in dowels into its footing, grout on 
 	const own = pourWorks( { ...items[ 4 ], params: { ...items[ 4 ].params, dowelFace: '', dowelCount: 0, dowelInto: '' } }, items );
 	assert.equal( own.rebar.bars.filter( b => b.where.startsWith( 'dowels into the pad' ) ).reduce( ( n, b ) => n + b.count, 0 ), 8, 'none given: one beside each of its 8 verticals' );
 	assert.ok( ! works.plan.flags.some( f => [ 'clamp-size', 'clamp-load', 'no-spacing' ].includes( f.id ) && /face [24]\b/.test( f.text ) ) );
-	assert.ok( Math.abs( works.grout.volume - 0.025 ) < 1e-9 );
-	assert.equal( works.grout.bags, 3 );
+	// AR1's plate is grouted on it: that's the grout there, C1's own isn't drawn or counted.
+	assert.deepEqual( [ works.grout.volume, works.grout.bags, works.grout.under ], [ 0, 0, [ 'AR1' ] ] );
+	assert.match( works.flags.find( f => f.id === 'grout-under-plate' ).text, /^Its own 25 mm of grout on its top isn't drawn or counted: the grout under AR1's base plate is the grout there/ );
+	// Without the rods, its own grout counts.
+	const bare = pourWorks( items[ 4 ], items.filter( item => item.kind !== EMBED ) );
+	assert.ok( Math.abs( bare.grout.volume - 0.025 ) < 1e-9 );
+	assert.equal( bare.grout.bags, 3 );
 
 } );
 
@@ -150,7 +163,9 @@ test( 'takeoff: grouped by status, label and pour; trucks per pour; CSV', () => 
 	assert.equal( two.dowels, 4 );
 	assert.equal( two.holes, 0 );
 	assert.deepEqual( two.anchor_rods, { '3/4" × 490 mm': 4 } );
-	assert.ok( two.grout_m3 > 0.025 && two.grout_bags >= 3 );
+	// The plate's grout only (0.6 m square with its skirt, 30 mm): C1's own under it isn't counted.
+	assert.equal( two.grout_m3, 0.011 );
+	assert.equal( two.grout_bags, 1 );
 	assert.equal( byPour.truckM3, TRUCK_M3 );
 	// The total's trucks are each pour's, not the sum's.
 	assert.equal( byPour.total.trucks, 2 );
@@ -216,6 +231,12 @@ test( 'takeoff: an extrude\'s bars as drawn by size, and its dowels (holes, adhe
 	assert.ok( Object.values( line.cartridges ).every( mL => mL > 0 ) );
 	const row = rowOut( takeoff( [ fdn, blk ], { groupBy: 'pour' } ).rows.find( r => r.group === 'Pour A' ) );
 	assert.deepEqual( Object.keys( row.rebar_by_size_kg ).sort(), [ '20M', '25M' ] );
+	// To 0.1 kg as every pour gives it, the total the sum of the sizes (not 338.5 kg of 15M 339 kg).
+	const tenths = kg => Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9;
+	assert.ok( tenths( row.rebar_kg ) && Object.values( row.rebar_by_size_kg ).every( tenths ), JSON.stringify( row ) );
+	assert.ok( Math.abs( row.rebar_kg - row.rebar_by_size_kg[ '20M' ] - row.rebar_by_size_kg[ '25M' ] ) < 1e-9 );
+	const plain = rowOut( takeoff( [ { id: 'p', kind: 'extrude', east: 0, north: 0, heading: 0, params: { label: 'X9', points: square( 2.3 ), height: 0.7, barAt: 0.2, topBarAt: 0.2 } } ] ).rows[ 0 ] );
+	assert.ok( tenths( plain.rebar_kg ) && Object.values( plain.rebar_by_size_kg ).every( tenths ), JSON.stringify( plain ) );
 	assert.equal( row.holes, line.holes );
 
 } );

@@ -83,7 +83,9 @@ export function embedConcrete( item, items ) {
 	const existing = pour.kind === EXISTING || isWorkItem( pour ) || ( isPourItem( pour ) && isExisting( pourParams( pour ) ) );
 	// The grout the pour has on its top (m), if any: a second layer to the plate's.
 	const poured = existing ? 0 : Number( pour.params?.grout ) || 0;
-	return { item: pour, label: pour.params?.label || pour.name || 'it', rings: topRings( tiers ).map( ring => ring.map( frame ) ), depth: levels.top - levels.bottom, existing, grout: poured };
+	// The code it's detailed by, for the rods' sizes in words (inches by ACI).
+	const code = pour.params?.code === 'aci' ? 'aci' : 'csa';
+	return { item: pour, label: pour.params?.label || pour.name || 'it', rings: topRings( tiers ).map( ring => ring.map( frame ) ), depth: levels.top - levels.bottom, existing, grout: poured, code };
 
 }
 
@@ -237,7 +239,9 @@ export function rowOut( row ) {
 	const out = { group: row.group, items: row.pours };
 	if ( row.concrete > 0 ) Object.assign( out, { concrete_m3: r2( row.concrete ), order_m3: r2( row.order ), order_yd3: r2( row.orderYd3 ), waste_pct: row.waste, trucks: row.trucks } );
 	if ( row.forms > 0 ) out.form_contact_m2 = r2( row.forms );
-	if ( row.rebarKg > 0 ) Object.assign( out, { rebar_kg: r2( row.rebarKg ), rebar_by_size_kg: Object.fromEntries( Object.entries( row.rebar ).map( ( [ s, kg ] ) => [ s, r2( kg ) ] ) ) } );
+	// Rebar to 0.1 kg, as each pour gives it.
+	const r1 = v => Math.round( v * 10 ) / 10;
+	if ( row.rebarKg > 0 ) Object.assign( out, { rebar_kg: r1( row.rebarKg ), rebar_by_size_kg: Object.fromEntries( Object.entries( row.rebar ).map( ( [ s, kg ] ) => [ s, r1( kg ) ] ) ) } );
 	if ( row.demo > 0 ) Object.assign( out, { demo_m3: r2( row.demo ), demo_t: r2( row.demoT ) } );
 	// Holes drilled for dowels, and for post-installed anchor rods.
 	if ( row.dowels > 0 || row.holes > 0 ) Object.assign( out, row.dowels > 0 ? { dowels: row.dowels } : {}, { holes: row.holes } );
@@ -261,7 +265,8 @@ export function csvOf( rows, total, groupBy = 'status' ) {
 		return /[",\n]/.test( text ) ? `"${ text.replace( /"/g, '""' ) }"` : text;
 
 	};
-	const line = r => [ r.group, r.pours.join( ' ' ), r.concrete, r.order, r.orderYd3 ?? 0, r.waste, r.trucks, r.forms, r.rebarKg, ...sizes.map( s => r.rebar[ s ] ?? 0 ), r.demo, r.demoT, r.dowels, r.holes, ...cartridges.map( c => r.cartridgeCount?.[ c ] ?? 0 ), r.embeds, ...rods.map( n => r.rods[ n ] ?? 0 ), r.grout, r.groutBags ].map( cell ).join( ',' );
+	const tenth = v => Math.round( v * 10 ) / 10;
+	const line = r => [ r.group, r.pours.join( ' ' ), r.concrete, r.order, r.orderYd3 ?? 0, r.waste, r.trucks, r.forms, tenth( r.rebarKg ), ...sizes.map( s => tenth( r.rebar[ s ] ?? 0 ) ), r.demo, r.demoT, r.dowels, r.holes, ...cartridges.map( c => r.cartridgeCount?.[ c ] ?? 0 ), r.embeds, ...rods.map( n => r.rods[ n ] ?? 0 ), r.grout, r.groutBags ].map( cell ).join( ',' );
 	return [ head.map( cell ).join( ',' ), ...rows.map( line ), line( total ) ].join( '\n' );
 
 }
