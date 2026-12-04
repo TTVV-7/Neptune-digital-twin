@@ -449,6 +449,20 @@
 				const splash = document.getElementById( 'splash' );
 				splash.dataset.scene = scene.id;
 				splash.querySelector( '.scene' ).innerHTML = `${ svg( 'sp' ) }<span class="scene-name">${ scene.name }</span>`;
+				// Over it, once loaded, the scene's painting (drive/public/wait/, the drop-in's card's too:
+				// src/drive-app/wait-art.js); fetched after the game's own files, and the drawn scene stays
+				// if it doesn't come.
+				const ART = { sunset: 'coast', city: 'city', alps: 'alps', desert: 'desert', moon: 'moon', mars: 'mars', neon: 'neon' };
+				if ( ART[ scene.id ] ) {
+
+					const art = Object.assign( document.createElement( 'img' ), { className: 'art', alt: '', decoding: 'async' } );
+					art.setAttribute( 'fetchpriority', 'low' );
+					art.onload = () => art.classList.add( 'in' );
+					art.onerror = () => art.remove();
+					art.src = `/wait/${ ART[ scene.id ] }.webp`;
+					splash.querySelector( '.scene' ).insertBefore( art, splash.querySelector( '.scene-name' ) );
+
+				}
 				document.querySelector( '#loading .scene' ).innerHTML = svg( 'ld' );
 
 				// The tips, shuffled, one every few seconds while the splash is up.
