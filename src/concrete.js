@@ -166,14 +166,21 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	// The dowels drilled and epoxied into existing work it stands on or is cast against (a wall's and
 	// a column's into what it stands on are its verticals'): their size and spacing.
 	const intoWork = params => params.levelBy === 'footing' || params.against === 'all' || params.against.length > 0 || !! params.dowelInto;
+	// Into nothing but the new footing it stands on: its dowels are cast in, not drilled and epoxied.
+	const castOnly = params => {
+
+		const footing = params.levelBy === 'footing' ? byId( params.on ) : null;
+		return !! footing && footing.kind === FOOTING && ! isExisting( footing.params ) && ! ( params.against === 'all' || params.against.length > 0 ) && ( ! params.dowelInto || params.dowelInto === params.on );
+
+	};
 	const dowelFields = () => [
-		...[ 'csa', 'aci' ].map( code => ( { key: 'dowelSize', label: 'epoxied dowels', options: BAR_OPTIONS( code ), when: params => params.code === code && intoWork( params ), section: 'Rebar' } ) ),
-		{ key: 'dowelAt', label: 'epoxied dowels apart (m, 0 = none)', min: 0, max: 1, step: 0.025, when: intoWork, section: 'Rebar' },
+		...[ 'csa', 'aci' ].map( code => ( { key: 'dowelSize', label: params => castOnly( params ) ? 'cast-in dowels' : 'epoxied dowels', options: BAR_OPTIONS( code ), when: params => params.code === code && intoWork( params ), section: 'Rebar' } ) ),
+		{ key: 'dowelAt', label: params => `${ castOnly( params ) ? 'cast-in' : 'epoxied' } dowels apart (m, 0 = none)`, min: 0, max: 1, step: 0.025, when: intoWork, section: 'Rebar' },
 		// Given: how many (else by spacing), how deep, how far out, the adhesive, and where (top or faces).
 		{ key: 'dowelCount', label: 'dowels (count, 0 = by spacing)', min: 0, max: 500, step: 1, when: intoWork, section: 'Rebar' },
 		{ key: 'dowelEmbed', label: 'dowels embedded (m, 0 = typical)', min: 0, max: 3, step: 0.01, when: intoWork, section: 'Rebar' },
 		{ key: 'dowelProjection', label: 'dowels out (m, 0 = a lap)', min: 0, max: 3, step: 0.01, when: intoWork, section: 'Rebar' },
-		{ key: 'adhesive', label: 'adhesive', options: Object.fromEntries( Object.entries( ADHESIVES ).map( ( [ key, a ] ) => [ `${ a.name } (${ a.cartridge } mL)`, key ] ) ), when: intoWork, section: 'Rebar' },
+		{ key: 'adhesive', label: 'adhesive', options: Object.fromEntries( Object.entries( ADHESIVES ).map( ( [ key, a ] ) => [ `${ a.name } (${ a.cartridge } mL)`, key ] ) ), when: params => intoWork( params ) && ! castOnly( params ), section: 'Rebar' },
 		{ key: 'dowelFace', label: 'dowels into (top, or faces: 2, 4)', type: 'text', when: intoWork, section: 'Rebar',
 			get: params => params.dowelFace === 'top' ? 'top' : Array.isArray( params.dowelFace ) ? params.dowelFace.join( ', ' ) : '',
 			patch: value => {

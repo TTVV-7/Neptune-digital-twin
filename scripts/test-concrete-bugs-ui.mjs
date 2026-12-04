@@ -354,3 +354,22 @@ test( 'each P panel section has one heading: a pour\'s dowel, grout, faces and q
 	assert.deepEqual( errors, [] );
 
 } );
+
+test( 'a pedestal on a new footing calls its dowels cast in, with no adhesive; on existing work, epoxied', async () => {
+
+	await load( [ PAD, PEDESTAL, { name: 'SOG', kind: 'existing-structure', id: 'sog', east: 10, params: { label: 'SOG', points: [ [ - 3, - 3 ], [ 3, - 3 ], [ 3, 3 ], [ - 3, 3 ] ], levelBy: 'level', bottom: - 0.3, height: 0.3 } },
+		{ name: 'P2', kind: 'column', east: 10, params: { label: 'P2', width: 0.6, height: 1, levelBy: 'footing', on: 'sog' } } ] );
+	const labels = async label => {
+
+		await select( label );
+		await frames( 2 );
+		return page.evaluate( () => [ ...document.querySelectorAll( '.lil-gui.lil-root .lil-controller' ) ].filter( c => c.offsetParent ).map( c => c.querySelector( '.lil-name' )?.textContent.trim() ).filter( t => /dowel|adhesive/.test( t ) ) );
+
+	};
+	const cast = await labels( 'C1' );
+	assert.ok( cast.includes( 'cast-in dowels' ) && ! cast.some( t => /epoxied|adhesive/.test( t ) ), cast.join( '; ' ) );
+	const drilled = await labels( 'P2' );
+	assert.ok( drilled.includes( 'epoxied dowels' ) && drilled.includes( 'adhesive' ), drilled.join( '; ' ) );
+	assert.deepEqual( errors, [] );
+
+} );
