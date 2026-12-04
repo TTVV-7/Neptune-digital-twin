@@ -527,7 +527,8 @@ test( 'a pedestal against two existing blocks: cast-in dowels, grout on its top,
 	}, pedestal );
 	assert.deepEqual( design.against, [ 2, 4 ] );
 	assert.deepEqual( design.dowels, [ [ true, 4 ] ] );
-	assert.ok( Math.abs( design.grout - 0.025 ) < 1e-9 );
+	// Its own 25 mm of grout isn't counted: AR1's grout under its plate is the grout there.
+	assert.equal( design.grout, 0 );
 	// The rods stand out of the pedestal's top.
 	assert.ok( Math.abs( await page.evaluate( i => window.twin.embeds.topOf( window.placed[ i ] ), rods ) - design.top ) < 1e-6 );
 	const table = await page.evaluate( () => {
