@@ -1802,6 +1802,13 @@ function pourOut( item, items ) {
 	// Its levels where they're set (on the ground they're the ground's, which the editor knows).
 	if ( kind === SLAB && params.levelBy === 'level' && params.soffit !== null && params.support !== 'on-grade' ) Object.assign( out, { soffit: params.soffit, top: round3( params.soffit + params.thickness ) } );
 	else if ( kind !== SLAB && params.levelBy === 'level' && params.bottom !== null ) Object.assign( out, { bottom: params.bottom, top: round3( params.bottom + shape.height ) } );
+	// Standing on a footing (or existing work) that's at a level: its bottom that one's top.
+	else if ( kind !== SLAB && params.levelBy === 'footing' ) {
+
+		const fixed = fixedLevels( item, items );
+		if ( fixed ) Object.assign( out, { bottom: round3( fixed.bottom ), top: round3( fixed.bottom + shape.height ) } );
+
+	}
 	// The id walls and columns standing on it name (models.js idOf), where it has one.
 	if ( item.id ) out.id = item.id;
 	if ( params.points && ( kind !== FOOTING || params.shape !== 'pad' ) ) out.points = pointsOut( { ...item, params } );
