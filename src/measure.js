@@ -6,6 +6,7 @@
 import { ERRORS } from './polygon-edit.js';
 import { MIN_POINTS, isSimple, perimeter, polygonArea } from './polygon.js';
 import { PRECISION, formatLength } from './markup-design.js';
+import { elevationText } from './datum.js';
 
 const DEG = Math.PI / 180;
 const upOf = p => typeof p[ 2 ] === 'number' && Number.isFinite( p[ 2 ] ) ? p[ 2 ] : null;
@@ -48,6 +49,36 @@ export function distanceReading( a, b ) {
 
 }
 
+// From a to b seen in an elevation (the view cube's, plan-view.js), `right` the way across the
+// screen ([ east, north, 0 ]): { type: 'height', dup, across, slope, angle, grade, levels }. How far
+// up (m, negative down), how far across the view (m, square to the way it looks: what's seen of
+// the distance on plan), the distance on the slope between them as seen, its angle above level
+// (degrees) and its grade (%, null straight up), and the two levels (m above the site point).
+export function heightReading( a, b, right ) {
+
+	const ua = upOf( a ) ?? 0, ub = upOf( b ) ?? 0;
+	const dup = ub - ua;
+	const across = ( b[ 0 ] - a[ 0 ] ) * right[ 0 ] + ( b[ 1 ] - a[ 1 ] ) * right[ 1 ];
+	const flat = Math.abs( across );
+	return {
+		type: 'height',
+		dup,
+		across,
+		slope: Math.hypot( flat, dup ),
+		angle: Math.atan2( Math.abs( dup ), flat ) / DEG,
+		grade: flat > 1e-9 ? dup / flat * 100 : null,
+		levels: [ ua, ub ],
+	};
+
+}
+
+// Two levels as the P panels write them (EL with a datum: datum.js), from the first to the second.
+export function levelsText( levels, el = null ) {
+
+	return `Levels ${ levels.map( v => elevationText( v, el ) ).join( ' → ' ) }`;
+
+}
+
 // Along points in turn: { type: 'path', total, segments } (m on plan).
 export function pathReading( points ) {
 
@@ -82,11 +113,26 @@ export function offsetReading( a, b, p ) {
 
 }
 
-// The lines the card shows (and Copy copies), lengths to `precision` metres.
-export function readingText( reading, precision = PRECISION ) {
+// The lines the card shows (and Copy copies), lengths to `precision` metres; levels as EL with a
+// datum (el, datum.js).
+export function readingText( reading, precision = PRECISION, el = null ) {
 
 	const m = v => formatLength( v, precision );
 	const places = Math.max( 0, Math.round( - Math.log10( precision ) ) );
+	if ( reading.type === 'height' ) {
+
+		// Heights to the millimetre at least, as levels are.
+		const mm = v => formatLength( v, Math.min( precision, 0.001 ) );
+		const r = reading;
+		return [
+			`Height ${ mm( Math.abs( r.dup ) ) } ${ r.dup >= 0 ? 'up' : 'down' }`,
+			`Across ${ mm( Math.abs( r.across ) ) } · on the slope ${ mm( r.slope ) }`,
+			r.grade === null ? 'Straight up (90.0°)' : `Slope ${ r.angle.toFixed( 1 ) }° · grade ${ r.grade.toFixed( 1 ) } %`,
+			levelsText( r.levels, el ),
+		];
+
+	}
+
 	if ( reading.type === 'distance' ) {
 
 		const r = reading;

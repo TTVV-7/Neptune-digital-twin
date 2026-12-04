@@ -1674,6 +1674,13 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		}
 
 		if ( dragging && ! dragging.moved && dragging.kept ) lockedToast( `${ dragging.kept === 1 ? '1 locked item stays' : `${ dragging.kept } locked items stay` } where ${ dragging.kept === 1 ? 'it is' : 'they are' }` );
+		if ( dragging?.side ) {
+
+			dragSideways( e );
+			return;
+
+		}
+
 		if ( dragging ) {
 
 			const { entry, members } = dragging;
@@ -1788,6 +1795,25 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 			// Of several, the locked ones stay where they are while the rest move.
 			const members = together ? selection.filter( m => ! m.locked ) : [ hit.entry ];
+			if ( sideways() ) {
+
+				// In an elevation: across the screen and up it, never into it.
+				dragging = {
+					side: { from: viewPlanePoint( e.clientX, e.clientY, hit.point ), through: hit.point.clone(), starts: members.map( m => ( { east: m.state.east, north: m.state.north, up: m.state.up } ) ), said: false },
+					entry: hit.entry,
+					members,
+					kept: together ? selection.length - members.length : 0,
+					before: members.map( stateOf ),
+					press: { x: e.clientX, y: e.clientY },
+					slop,
+					moved: false,
+				};
+				canvas.setPointerCapture( e.pointerId );
+				suppressClick = true;
+				return;
+
+			}
+
 			const ground = groundPoint( e.clientX, e.clientY, members.map( m => m.pivot ) ) ?? hit.point;
 			dragging = {
 				entry: hit.entry,
@@ -1855,6 +1881,57 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		cancelBox();
 
 	} );
+
+	// Whether the view is an elevation or looking up (plan-view.js), where a drag on the ground's plane
+	// would run off into the distance.
+	function sideways() {
+
+		const face = camera.userData.plan?.face;
+		return !! face && face !== 'top';
+
+	}
+
+	// The point under a point on screen on the plane square to the view through `through` (scene).
+	function viewPlanePoint( x, y, through ) {
+
+		const rect = canvas.getBoundingClientRect();
+		_ndc.set( ( x - rect.left ) / rect.width * 2 - 1, - ( y - rect.top ) / rect.height * 2 + 1 );
+		setFromView( raycaster, _ndc, camera );
+		const { origin, direction } = raycaster.ray;
+		return origin.clone().addScaledVector( direction, _offset.copy( through ).sub( origin ).dot( direction ) );
+
+	}
+
+	// A drag in an elevation: what's moved goes across the screen as the pointer does, and up or down
+	// with it if it stands at a level of its own; what sits on the ground stays on it (a toast says
+	// so once), its level being the P panel's.
+	function dragSideways( e ) {
+
+		const { side, members } = dragging;
+		const to = viewPlanePoint( e.clientX, e.clientY, side.through );
+		const { east: de, north: dn, up: du } = localToEnu( to.sub( side.from ) );
+		let grounded = false;
+		members.forEach( ( member, i ) => {
+
+			if ( ! models.entries.includes( member ) ) return;
+			const start = side.starts[ i ];
+			member.state.east = round2( start.east + de );
+			member.state.north = round2( start.north + dn );
+			if ( member.state.snap ) grounded ||= Math.abs( du ) > 0.05;
+			else member.state.up = round2( start.up + du );
+			models.apply( member );
+
+		} );
+		if ( grounded && ! side.said ) {
+
+			side.said = true;
+			toast( 'In an elevation it moves across: it sits on the ground, so its level is set in the P panel' );
+
+		}
+
+		dragging.moved = true;
+
+	}
 
 	// Let go of what was being moved: a step to undo, if it moved.
 	function finishDrag() {
@@ -2523,7 +2600,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 			const shown = target && ! controls.locked && ! isDriving() && seen ? target : null;
 			// A locked one has no handles; several have theirs while any of them isn't locked.
 			const fixed = group ? selection.every( e => e.locked ) : !! selected?.locked;
-			handles.update( fixed ? null : shown, _box );
+			// In an elevation or looking up (plan-view.js) the handles, made for the ground, aren't shown.
+			handles.update( fixed || sideways() ? null : shown, _box );
 			// Out of the way while the item is moved or a handle dragged.
 			toolbar.update( dragging?.moved || handles.busy ? null : shown, _box, handles.onScreen() );
 			if ( placing?.entry && placing.commitWhenLoaded ) commitPlacing( false );

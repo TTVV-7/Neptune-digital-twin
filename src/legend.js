@@ -105,7 +105,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 		const doing = activity();
 		if ( ! controls.plan || driver.active ) return doing;
 		const rows = doing.rows.map( ( [ chips, text ] ) => [ chips, text === 'Look around' || text === 'Move' ? 'Pan' : text ] );
-		if ( ! rows.some( ( [ chips ] ) => chips[ 0 ] === 'O' ) ) rows.push( [ [ 'O' ], 'Back to the 3D view' ] );
+		if ( ! rows.some( ( [ chips ] ) => chips[ 0 ] === 'O' || chips[ 0 ] === '0' ) ) rows.push( controls.plan.on ? [ [ 'O' ], 'Back to the 3D view' ] : [ [ '0' ], 'Back to the 3D view' ] );
 		return { ...doing, rows };
 
 	}
@@ -191,6 +191,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			...undergroundRows(),
 			...seeBelowRows(),
 			[ [ 'O' ], 'Plan view (top down)' ],
+			...cubeRows(),
 			[ [ 'L' ], 'Library: place equipment' ],
 		] };
 
@@ -210,13 +211,42 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			...undergroundRows(),
 			...seeBelowRows(),
 			[ [ 'O' ], 'Plan view (top down)' ],
+			...cubeRows(),
 			[ [ 'L' ], 'Library: place equipment' ],
 		] };
 
 	}
 
-	// Plan view (plan-view.js): straight down, north up, the grid in metres east and north.
+	// The view cube's keys (view-cube.js).
+	function cubeRows() {
+
+		return [ [ [ '1', '/', '2', '/', '3', '/', '4' ], 'Front, right, back, left elevation' ], [ [ '5', '/', '6' ], 'Top (plan) · bottom' ], [ [ '0' ], 'Home: the 3D view you came from' ] ];
+
+	}
+
+	// Plan view (plan-view.js): straight down, north up, the grid in metres east and north. An
+	// elevation or the bottom (the view cube's): levels across, a section through the middle.
 	function planRows() {
+
+		if ( ! controls.plan.on ) {
+
+			const elevation = controls.plan.elevation;
+			return { title: elevation ? `${ controls.plan.face[ 0 ].toUpperCase() }${ controls.plan.face.slice( 1 ) } elevation` : 'Bottom view', rows: [
+				[ [ '~Drag' ], 'Empty space: pan' ],
+				...mouse ? [ [ [ '~Right-drag' ], 'Pan, anywhere' ] ] : [],
+				...mouse ? [ [ [ '~Wheel' ], 'Zoom about the cursor' ] ] : [],
+				[ [ 'W', 'A', 'S', 'D' ], 'Pan · Shift for faster' ],
+				[ [ 'Q', '/', 'E' ], 'Zoom out · in' ],
+				...elevation ? [ [ [ '[', '/', ']' ], 'Turn to the next side' ] ] : [],
+				[ [ 'M' ], 'Measure: a height, across and the slope' ],
+				...cubeRows(),
+				[ [ 'O' ], 'Plan view' ],
+				...seeBelowRows(),
+			], note: elevation
+				? 'Levels are above the site point (EL with a datum). Only the section either side of the middle is shown. A drag moves an item sideways (and up or down, if it isn\'t on the ground); its handles are in plan view and 3D.'
+				: 'Looking up from under the ground, north up the screen.' };
+
+		}
 
 		return { title: 'Plan view', rows: [
 			[ [ '~Drag' ], 'The ground: pan' ],
@@ -225,6 +255,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			[ [ 'W', 'A', 'S', 'D' ], 'Pan · Shift for faster' ],
 			[ [ 'Q', '/', 'E' ], 'Zoom out · in' ],
 			[ [ 'O' ], 'Back to the 3D view' ],
+			[ [ '1', '/', '2', '/', '3', '/', '4' ], 'Elevations · 6 bottom' ],
 			...seeBelowRows(),
 			driveRow(),
 			beforeRow(),
