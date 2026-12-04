@@ -467,7 +467,7 @@ function wallBars( ctx, p, on ) {
 
 	// Dowels: an L by each vertical, its foot a 90° hook resting on the footing's bottom bars, standing
 	// a class B lap up past its top.
-	if ( footing && p.dowels ) {
+	if ( footing && p.dowels && ! dowelsGiven( p ) ) {
 
 		const foot = footing.depth - footing.cover - footing.layers - vd / 2;
 		const hook = hookOut( p.vertSize );
@@ -816,9 +816,13 @@ function columnBars( ctx, p, on ) {
 
 // A column's dowels from the pad under it: an L by each vertical, its foot hooked on the pad's bottom
 // mat (pointing out from the column's middle), a compression lap up past the pad's top.
+// Dowels given for its top (dowelFace 'top': add_concrete's dowels, the P panel) are the ones cast
+// into the footing (dowel-design.js), in place of these.
+export const dowelsGiven = p => p.dowelFace === 'top';
+
 function dowels( ctx, p, footing, spots, lap ) {
 
-	if ( ! footing ) return;
+	if ( ! footing || dowelsGiven( p ) ) return;
 	const bd = db( p.barSize );
 	const foot = footing.depth - footing.cover - footing.layers - bd / 2;
 	const hook = hookOut( p.barSize );
@@ -1057,7 +1061,7 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 
 	// Dowels: a wall's hooked into its footing, a column's developed in compression in its pad.
 	const footing = footingBottom( on );
-	if ( footing && kind === WALL && params.dowels && params.vertAt > 0 ) {
+	if ( footing && kind === WALL && params.dowels && params.vertAt > 0 && ! dowelsGiven( params ) ) {
 
 		const room = footing.depth - footing.cover - footing.layers;
 		const hook = hookEmbedment( params.vertSize, { code, fc: footing.fc, confined: true } );
@@ -1071,7 +1075,7 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 
 	}
 
-	if ( footing && kind === COLUMN && params.barCount ) {
+	if ( footing && kind === COLUMN && params.barCount && ! dowelsGiven( params ) ) {
 
 		const room = footing.depth - footing.cover - footing.layers;
 		const needed = compressionDevelopment( params.barSize, { code, fc: footing.fc } );

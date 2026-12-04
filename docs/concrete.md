@@ -537,7 +537,9 @@ area) × embedment × 1.15 a hole, the total in whole cartridges, "verify with t
 calculator"; every drilled group says to GPR scan the existing concrete for bars first. Dowels into
 a **new** footing it stands on with dowels into `top` (`dowelInto`, its id) are **cast in**: set
 before it's poured, checked for their embedment against the footing's depth (compression
-development, A23.3 12.3) and their lap into the pour.
+development, A23.3 12.3) and their lap into the pour. They're its only dowels into it: a column's
+or wall's own L dowels beside its verticals (and their dowel-hook and dowel-compression checks) are
+left out, not added to them.
 
 A demo element is neither stood on nor dowelled into: it comes out.
 

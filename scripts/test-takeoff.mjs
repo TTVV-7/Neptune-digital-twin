@@ -122,6 +122,12 @@ test( 'pour works: against two items, cast-in dowels into its footing, grout on 
 	assert.deepEqual( works.touching.map( t => [ t.label, t.faces ] ), [ [ 'E1', [ 4 ] ], [ 'E2', [ 2 ] ] ] );
 	const cast = works.rebar.dowels.filter( g => g.cast );
 	assert.equal( cast.reduce( ( n, g ) => n + g.count, 0 ), 4 );
+	// The dowels given are the only ones into the footing: not on top of the column's own L dowels
+	// (one beside each vertical), which doubled them.
+	assert.ok( ! works.rebar.bars.some( b => b.where.startsWith( 'dowels into the pad' ) ), works.rebar.bars.map( b => b.where ).join( '; ' ) );
+	assert.ok( ! works.flags.some( f => f.id === 'dowel-compression' ) );
+	const own = pourWorks( { ...items[ 4 ], params: { ...items[ 4 ].params, dowelFace: '', dowelCount: 0, dowelInto: '' } }, items );
+	assert.equal( own.rebar.bars.filter( b => b.where.startsWith( 'dowels into the pad' ) ).reduce( ( n, b ) => n + b.count, 0 ), 8, 'none given: one beside each of its 8 verticals' );
 	assert.ok( ! works.plan.flags.some( f => [ 'clamp-size', 'clamp-load', 'no-spacing' ].includes( f.id ) && /face [24]\b/.test( f.text ) ) );
 	assert.ok( Math.abs( works.grout.volume - 0.025 ) < 1e-9 );
 	assert.equal( works.grout.bags, 3 );
