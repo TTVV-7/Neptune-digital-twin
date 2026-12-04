@@ -177,22 +177,77 @@ dialog .close:hover {
 	background: var( --chip-hover );
 }
 
-/* The pass. */
+/* The pass (pass.js): an illustration at the top with the title on it, the perks each shown as the
+   game shows them, all scrolling under the buy area, which stays at the bottom in view. */
 dialog#pass {
-	width: min( 460px, calc( 100% - 32px ) );
+	width: min( 640px, calc( 100% - 32px ) );
+	max-height: calc( 100% - 32px );
+	overflow: hidden;
 }
 
 #pass .sheet {
 	position: relative;
-	padding: 24px;
-	text-align: center;
-	background: radial-gradient( ellipse at 50% -20%, rgba( 255, 207, 74, 0.18 ), transparent 60% );
+	display: flex;
+	flex-direction: column;
+	max-height: min( 860px, calc( 100vh - 34px ) );
+	max-height: min( 860px, calc( 100dvh - 34px ) );
+}
+
+#pass .scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	padding: 0 22px 18px;
 }
 
 #pass .close {
 	position: absolute;
-	top: 14px;
-	right: 14px;
+	top: 12px;
+	right: 12px;
+	z-index: 2;
+	background: rgba( 8, 12, 22, 0.6 );
+	color: #fff;
+}
+
+#pass .hero {
+	position: relative;
+	margin: 0 -22px 16px;
+	aspect-ratio: 16 / 7;
+	overflow: hidden;
+	background: #0b1424;
+}
+
+#pass .hero img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: 60% 55%;
+}
+
+#pass .hero::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient( 90deg, rgba( 8, 12, 22, 0.78 ) 0%, rgba( 8, 12, 22, 0.25 ) 55%, transparent 75% ), linear-gradient( 0deg, var( --panel-solid ) 0%, transparent 30% );
+}
+
+#pass .hero-text {
+	position: absolute;
+	left: 22px;
+	bottom: 26px;
+	z-index: 1;
+	text-align: left;
+}
+
+#pass .art-note {
+	position: absolute;
+	right: 12px;
+	bottom: 10px;
+	z-index: 1;
+	font-size: 11px;
+	color: rgba( 255, 255, 255, 0.6 );
 }
 
 #pass .pro-badge {
@@ -201,13 +256,15 @@ dialog#pass {
 }
 
 #pass h2 {
-	margin: 10px 0 8px;
-	font: 900 italic 30px/1 var( --font );
+	margin: 8px 0 0;
+	font: 900 italic clamp( 28px, 6vw, 40px )/1 var( --font );
 	text-transform: uppercase;
+	color: #fff;
+	text-shadow: 0 2px 12px rgba( 0, 0, 0, 0.5 );
 }
 
 #pass .lead {
-	margin: 0 0 16px;
+	margin: 0 0 14px;
 	color: var( --muted );
 }
 
@@ -217,28 +274,28 @@ dialog#pass {
 
 #pass .perks {
 	display: grid;
-	gap: 8px;
-	margin: 0 0 18px;
+	gap: 10px;
+	margin: 0;
 	padding: 0;
 	list-style: none;
 	text-align: left;
 }
 
-#pass .perks li {
+#pass .perks > li {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
-	padding: 10px 12px 10px 38px;
-	border-radius: 12px;
+	gap: 3px;
+	padding: 12px 14px 14px 40px;
+	border-radius: 14px;
 	background: var( --chip );
 	position: relative;
 }
 
-#pass .perks li::before {
+#pass .perks > li::before {
 	content: '✓';
 	position: absolute;
-	left: 12px;
-	top: 10px;
+	left: 13px;
+	top: 13px;
 	width: 18px;
 	height: 18px;
 	border-radius: 50%;
@@ -250,37 +307,180 @@ dialog#pass {
 	text-align: center;
 }
 
-#pass .perks b {
-	font-size: 15px;
+#pass .perks > li > b {
+	font-size: 16px;
 }
 
-#pass .perks span {
-	font-size: 12.5px;
+#pass .perks > li > span {
+	font-size: 13px;
 	color: var( --muted );
 }
 
-/* Twenty-five rides (pass.js: its cars, its own work vehicles, its built rides): two rows of
-   them, so the sheet stays short enough for Buy to be on a laptop's screen, and each picture is
-   still big enough to make out. */
+/* Live weather: new, the game's own chip, and a tile for each condition in its sky's colours. */
+#pass .weather {
+	background: linear-gradient( 160deg, rgba( 47, 111, 214, 0.22 ), var( --chip ) 70% );
+}
+
+#pass .new {
+	align-self: flex-start;
+	margin-bottom: 2px;
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: var( --gold );
+	color: var( --gold-ink );
+	font-size: 11px;
+	font-weight: 900;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+#pass .weather-chip {
+	align-self: flex-start;
+	margin: 8px 0 2px;
+	padding: 4px 12px;
+	border-radius: 999px;
+	background: rgba( 20, 22, 28, 0.72 );
+	color: #fff;
+	font-weight: 600;
+	font-size: 14px;
+	white-space: nowrap;
+}
+
+#pass .skies {
+	display: grid;
+	grid-template-columns: repeat( 6, minmax( 0, 1fr ) );
+	gap: 6px;
+	margin-top: 8px;
+}
+
+#pass .sky {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	height: 58px;
+	padding: 5px 7px;
+	border-radius: 10px;
+	overflow: hidden;
+	box-shadow: inset 0 0 0 1px rgba( 255, 255, 255, 0.08 );
+}
+
+#pass .sky b {
+	position: relative;
+	font-size: 12px;
+	color: #fff;
+	text-shadow: 0 1px 3px rgba( 0, 0, 0, 0.6 );
+}
+
+#pass .sky.wet::before,
+#pass .sky.snowy::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+}
+
+#pass .sky.wet::before {
+	background: repeating-linear-gradient( 105deg, transparent 0 7px, rgba( 255, 255, 255, 0.28 ) 7px 8px );
+}
+
+#pass .sky.snowy::before {
+	background: radial-gradient( circle, rgba( 255, 255, 255, 0.9 ) 1.3px, transparent 1.6px ) 0 0 / 11px 11px, radial-gradient( circle, rgba( 255, 255, 255, 0.7 ) 1px, transparent 1.3px ) 5px 6px / 11px 11px;
+}
+
+/* The rides (pass.js: its cars, its own work vehicles, its built rides), each picture big enough to
+   make out. */
 #pass .ride-icons {
 	display: grid;
-	grid-template-columns: repeat( 13, minmax( 0, 1fr ) );
-	gap: 3px;
-	margin-top: 6px;
+	grid-template-columns: repeat( auto-fill, minmax( 52px, 1fr ) );
+	gap: 5px;
+	margin-top: 8px;
 }
 
 #pass .ride-icons .ride-icon {
-	height: 28px;
-	padding: 2px;
-	border-radius: 8px;
+	height: 44px;
+	padding: 3px;
+	border-radius: 10px;
 	background: rgba( 255, 255, 255, 0.06 );
 }
 
-#pass .ride-icons .ride-icon img {
+#pass .ride-icons .ride-icon img,
+#pass .ride-icons .ride-icon svg {
 	display: block;
 	width: 100%;
 	height: 100%;
 	object-fit: contain;
+}
+
+/* The Garage's paint, as dots, and its finishes. */
+#pass .swatches {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+	margin-top: 8px;
+}
+
+#pass .swatch {
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	box-shadow: inset 0 -3px 5px rgba( 0, 0, 0, 0.3 ), inset 0 2px 3px rgba( 255, 255, 255, 0.35 ), 0 0 0 1px rgba( 255, 255, 255, 0.12 );
+}
+
+#pass .finishes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+	margin-top: 6px;
+}
+
+#pass .finish {
+	padding: 2px 9px;
+	border-radius: 999px;
+	background: rgba( 255, 255, 255, 0.08 );
+	font-size: 12px;
+	font-weight: 600;
+}
+
+/* +50% XP, as the drive's pop-up says it (its own class: levels.css's .xp-pop fades away); a
+   leaderboard row with the ⭐. */
+#pass .xp-sample,
+#pass .board-row {
+	align-self: flex-start;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 8px 0 0;
+	padding: 5px 12px;
+	border-radius: 10px;
+	background: rgba( 8, 12, 22, 0.5 );
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+#pass .xp-sample s {
+	color: var( --muted );
+}
+
+#pass .xp-sample b {
+	color: var( --gold );
+}
+
+#pass .board-row i {
+	font-weight: 900;
+	color: var( --gold );
+}
+
+#pass .board-row em {
+	margin-left: 18px;
+	font-style: normal;
+	font-weight: 900;
+}
+
+#pass .buy-area {
+	flex: none;
+	padding: 14px 22px 18px;
+	border-top: 1px solid var( --line );
+	background: var( --panel-solid );
+	text-align: center;
 }
 
 #pass .buy-area button {
@@ -297,6 +497,27 @@ dialog#pass {
 
 #pass .small {
 	margin: 10px 0 0;
+}
+
+@media ( max-width: 520px ) {
+
+	#pass .scroll {
+		padding: 0 14px 14px;
+	}
+
+	#pass .hero {
+		margin: 0 -14px 12px;
+		aspect-ratio: 16 / 9;
+	}
+
+	#pass .skies {
+		grid-template-columns: repeat( 3, minmax( 0, 1fr ) );
+	}
+
+	#pass .buy-area {
+		padding: 12px 14px 14px;
+	}
+
 }
 
 /* The Garage: the ride turning on the left, its choices on the right; on a phone, one above the

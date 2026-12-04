@@ -501,15 +501,30 @@ describe( 'Supporter Pass, without it', () => {
 		await page.locator( '#pass' ).waitFor();
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
 		const sheet = page.locator( '#pass' );
-		assert.match( await sheet.textContent(), /38 more rides[\s\S]*whole Garage[\s\S]*on the leaderboard[\s\S]*30 Earth drives a day[\s\S]*Instead of 1/ );
+		// The Earth drives first (since 2026-12-04, the owner's call), then live weather, new.
+		assert.match( await sheet.textContent(), /30 Earth drives a day[\s\S]*Instead of 1[\s\S]*Live weather[\s\S]*38 more rides[\s\S]*whole Garage[\s\S]*on the leaderboard/ );
+		assert.match( ( await sheet.locator( '.perks > li' ).first().textContent() ).trim(), /^30 Earth drives a day/ );
 		assert.match( await sheet.locator( '.rides' ).textContent(), /Thirteen cars, eighteen work vehicles and seven built rides; levels bring nineteen of them too\./ );
 		// Each ride named by its picture, for a screen reader too.
 		assert.equal( await sheet.locator( '.ride-icon' ).count(), SHEET.length );
 		assert.deepEqual( await sheet.locator( '.ride-icon' ).evaluateAll( icons => icons.map( icon => icon.title ) ), SHEET );
 		assert.deepEqual( await sheet.locator( '.ride-icon[role="img"]' ).evaluateAll( icons => icons.map( icon => icon.getAttribute( 'aria-label' ) ) ), SHEET );
-		// In two rows, as before the work vehicles came.
-		assert.equal( new Set( await sheet.locator( '.ride-icon' ).evaluateAll( icons => icons.map( icon => Math.round( icon.getBoundingClientRect().top ) ) ) ).size, 2 );
-		// Short enough for Buy and signing in under it to be on a laptop's screen (1280 × 800).
+		// Big enough to make out (since 2026-12-04's remake: they were 28 px in two rows).
+		assert.ok( await sheet.locator( '.ride-icon' ).evaluateAll( icons => icons.every( icon => icon.getBoundingClientRect().height >= 40 ) ) );
+		// The picture at the top: an illustration, and said to be one.
+		assert.equal( await sheet.locator( '.hero img' ).evaluate( img => img.complete && img.naturalWidth > 0 ), true );
+		assert.equal( await sheet.locator( '.hero .art-note' ).textContent(), 'Illustration' );
+		// Live weather, new, with the game's own chip and a tile for each condition in its sky's colours.
+		assert.match( ( await sheet.locator( '.perks > li.weather' ).textContent() ).trim(), /^New[\s\S]*Live weather on the real Earth/ );
+		assert.equal( await sheet.locator( '.weather .weather-chip' ).textContent(), '12°C · Light rain · 30 km/h wind' );
+		assert.deepEqual( await sheet.locator( '.weather .sky b' ).allTextContents(), [ 'Clear', 'Clouds', 'Fog', 'Rain', 'Snow', 'Storms' ] );
+		assert.equal( await sheet.locator( '.weather .sky' ).first().evaluate( tile => getComputedStyle( tile ).backgroundImage.includes( 'gradient' ) ), true );
+		// The Garage's real colours, the leaderboard's ⭐ on a row, and XP and drives as numbers.
+		assert.ok( await sheet.locator( '.garage .swatch' ).count() >= 20 );
+		assert.equal( await sheet.locator( '.board-row .star' ).textContent(), '⭐' );
+		// The sheet scrolls; Buy and signing in stay on a laptop's screen (1280 × 800) under it.
+		assert.ok( await sheet.locator( '.buy-area' ).evaluate( area => area.getBoundingClientRect().bottom <= innerHeight ) );
+		await sheet.locator( '.scroll' ).evaluate( scroll => scroll.scrollTo( 0, scroll.scrollHeight ) );
 		assert.ok( await sheet.locator( '.buy-area' ).evaluate( area => area.getBoundingClientRect().bottom <= innerHeight ) );
 		assert.equal( await sheet.locator( '.buy' ).textContent(), 'Coming soon' );
 		assert.ok( await sheet.locator( '.buy' ).isDisabled() );

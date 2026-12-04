@@ -7,9 +7,15 @@ import { rideThumb } from './catalog.js';
 import { RIDE_FEATS } from './achievement-rules.js';
 import { WORKS } from './works.js';
 import { listOf, OFF_EARTH } from './worlds.js';
+import { FINISHES, SWATCHES } from './paint.js';
+import { chipOf, lookOf } from './weather-rules.js';
 
-// The Supporter Pass sheet: what the pass is and what comes with it (the rides, every Garage look at
-// once, +50% XP for levels, the ⭐, more drives a day), opened from the globe's panel, the pause
+// The Supporter Pass sheet: what the pass is and what comes with it (more Earth drives a day, first;
+// live weather on the Earth; the rides, every Garage look at once, +50% XP for levels, the ⭐), each
+// shown as the game shows it (since 2026-12-04): the weather's real chip and each condition's sky in the game's
+// own colours (weather-rules.js), the rides' thumbnails, the Garage's paint, a leaderboard row. Only
+// the picture at the top is an illustration (drive/public/pass/hero.webp, made with hi3D), and it
+// says so. The sheet scrolls under its buy area, which stays in view; opened from the globe's panel, the pause
 // menu, the Garage, and anything locked (see pro.js). Its buy area says "Coming soon" until the
 // payments code (supporter.js: signing in and Stripe) fills it with its own, and that calls
 // setPro( true ) in pro.js once the pass is bought. The pass is bought once and kept for good, or
@@ -35,6 +41,11 @@ const FREE = listOf( OFF_EARTH );
 const FREE_WORLDS = FREE[ 0 ].toUpperCase() + FREE.slice( 1 );
 // How many of the Garage's boost styles the pass adds to the free ones (boosts.js).
 const PASS_BOOSTS = BOOSTS.filter( style => ! style.free ).length;
+// Live weather's example chip (as the game writes it: chipOf), and a tile for each condition in its
+// sky's colours (lookOf's), streaked where it rains and dotted where it snows.
+const CHIP = { temp: 12, text: 'light rain', wind: 8.4 };
+const SKIES = [ [ 'clear', 'Clear' ], [ 'clouds', 'Clouds' ], [ 'fog', 'Fog' ], [ 'rain', 'Rain' ], [ 'snow', 'Snow' ], [ 'storm', 'Storms' ] ];
+const hex = n => `#${ n.toString( 16 ).padStart( 6, '0' ) }`;
 
 let sheet = null;
 // Called each time the sheet opens (main.js counts it for the play stats).
@@ -99,21 +110,51 @@ function build() {
 	dialog.innerHTML = `
 		<div class="sheet">
 			<button type="button" class="close" aria-label="Close">&times;</button>
-			<p class="pro-badge">${ BADGE }</p>
-			<h2 id="pass-title">Supporter Pass</h2>
-			<p class="lead">World Drive streams the real 3D world, and every drive costs us a little. The pass helps keep it running: <b>${ MONTHLY_PRICE }</b>, <b class="pass-price">${ PRICE }</b> once for good, or try it for a day. It comes with:</p>
-			<ul class="perks">
-				<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
-				<li><b>The whole Garage, now</b><span>Every look at once: 20 colours, finishes up to chrome, eight decals, rims, underglow, horns, ${ count( PASS_BOOSTS ).toLowerCase() } more boost styles (a galaxy, dragon fire...), flame colours and trails. Levels unlock some as you drive; the pass doesn't wait.</span></li>
-				<li><b>+50% XP</b><span>Every level sooner, with its titles and level-only colours.</span></li>
-				<li><b>A ⭐ on the leaderboard</b><span>By your name, for everyone to see.</span></li>
-				<li><b>30 Earth drives a day</b><span>Instead of 1, even once the day's free drives are all taken. ${ FREE_WORLDS } are free for everyone.</span></li>
-			</ul>
+			<div class="scroll">
+				<header class="hero">
+					<img src="${ new URL( 'pass/hero.webp', document.baseURI ).href }" alt="" width="1200" height="670" />
+					<div class="hero-text">
+						<p class="pro-badge">⭐ Support World Drive</p>
+						<h2 id="pass-title">Supporter Pass</h2>
+					</div>
+					<span class="art-note">Illustration</span>
+				</header>
+				<p class="lead">World Drive streams the real 3D world, and every drive costs us a little. The pass helps keep it running: <b>${ MONTHLY_PRICE }</b>, <b class="pass-price">${ PRICE }</b> once for good, or try it for a day. It comes with:</p>
+				<ul class="perks">
+					<li class="drives"><b>30 Earth drives a day</b><span>Instead of 1, even once the day's free drives are all taken. ${ FREE_WORLDS } are free for everyone.</span></li>
+					<li class="weather">
+						<span class="new">New</span>
+						<b>Live weather on the real Earth</b>
+						<span>The weather where you're driving, now: its clouds, fog, rain, snow and storms, its sky and its light, and the wind pushing you in the air.</span>
+						<p class="weather-chip"></p>
+						<div class="skies"></div>
+					</li>
+					<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
+					<li class="garage"><b>The whole Garage, now</b><span>Every look at once: ${ count( SWATCHES.length ).toLowerCase() } colours, finishes up to chrome, eight decals, rims, underglow, horns, ${ count( PASS_BOOSTS ).toLowerCase() } more boost styles (a galaxy, dragon fire...), flame colours and trails. Levels unlock some as you drive; the pass doesn't wait.</span><div class="swatches"></div><div class="finishes"></div></li>
+					<li class="xp"><b>+50% XP</b><span>Every level sooner, with its titles and level-only colours.</span><p class="xp-sample"><s>+46 XP</s> <b>+69 XP</b> · 1.4 km</p></li>
+					<li class="board"><b>A ⭐ on the leaderboard</b><span>By your name, for everyone to see.</span><p class="board-row"><i>1</i><b>You</b><span class="star" role="img" aria-label="Supporter Pass">⭐</span><em>52,340</em></p></li>
+				</ul>
+			</div>
 			<div class="buy-area">
 				<button type="button" class="primary buy" disabled>Coming soon</button>
 				<p class="small">Pay once, keep it for good. Buying opens soon.</p>
 			</div>
 		</div>`;
+	dialog.querySelector( '.weather-chip' ).textContent = chipOf( CHIP );
+	dialog.querySelector( '.skies' ).replaceChildren( ...SKIES.map( ( [ kind, name ] ) => {
+
+		const look = lookOf( { kind, strength: 'moderate' } );
+		const tile = document.createElement( 'span' );
+		tile.className = `sky${ look.rain ? ' wet' : '' }${ look.snow ? ' snowy' : '' }`;
+		tile.style.backgroundImage = `linear-gradient( ${ hex( look.sky[ 0 ] ) }, ${ hex( look.sky[ 1 ] ) } )`;
+		tile.append( Object.assign( document.createElement( 'b' ), { textContent: name } ) );
+		return tile;
+
+	} ) );
+	dialog.querySelector( '.swatches' ).replaceChildren( ...SWATCHES.map( swatch => Object.assign( document.createElement( 'span' ), {
+		className: 'swatch', title: swatch.name, style: `background: ${ hex( swatch.hex ) }`,
+	} ) ) );
+	dialog.querySelector( '.finishes' ).replaceChildren( ...FINISHES.map( finish => Object.assign( document.createElement( 'span' ), { className: 'finish', textContent: finish.name } ) ) );
 	dialog.querySelector( '.ride-icons' ).replaceChildren( ...[ ...PASS_CARS, ...WORKS_ONLY, ...PRO_RIDES ].map( ride => {
 
 		// Each named by its picture alone, in two rows, which keeps the sheet short enough for Buy and
