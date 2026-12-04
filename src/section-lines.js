@@ -16,7 +16,7 @@ import { sectionTiers, solidShape } from './extrude-shape.js';
 import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSection, sectionName } from './site-section.js';
 import { setUpSiteSectionCard } from './site-section-card.js';
 import { dowelSources, embedSource } from './section-sources.js';
-import { EMBED } from './embed-design.js';
+import { EMBED, plateGrouted } from './embed-design.js';
 
 // Section lines anywhere on the site, as a drawing's A-A: the Section tool (with the markup tools)
 // is two clicks, A and B, both snapping as a markup's points do (snap-view.js), then a click on the
@@ -239,6 +239,8 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 
 	};
 	const shown = entry => ! entry.placing && ! entry.driving && ! models.isHidden?.( entry );
+	// Anchor rods with grout under their base plate set in it: theirs is the grout there.
+	const plated = entry => !! entry.id && models.entries.some( e => e.kind === EMBED && ! e.placing && e.params?.on === entry.id && plateGrouted( e.params ) );
 	function sources() {
 
 		const before = ( e, n ) => {
@@ -271,7 +273,7 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 				const design = concrete.designOf( entry );
 				const { shape, levels } = design;
 				const name = entry.params.label || state.name;
-				out.concrete.push( { name, rings: ringsOnSite( entry, shape.outline ), bottom: levels.bottom, top: levels.top, status: entry.params.status, ...design.grout ? { grout: design.grout.thickness } : {} } );
+				out.concrete.push( { name, rings: ringsOnSite( entry, shape.outline ), bottom: levels.bottom, top: levels.top, status: entry.params.status, ...design.grout?.thickness > 0 ? { grout: design.grout.thickness } : {} } );
 				// Its dowels, drilled and epoxied or cast in.
 				out.dowels.push( ...dowelSources( state, name, design ) );
 
@@ -283,7 +285,7 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 				const p = entry.params;
 				const tiers = sectionTiers( solidShape( p ), levels.bottom ).map( t => ( { rings: ringsOnSite( entry, [ t.points ] ), bottom: t.bottom, top: t.top, chamfer: t.chamfer } ) );
 				const adjacent = ( p.adjacent ?? [] ).map( id => models.entries.find( other => other.id === id ) ).filter( Boolean ).map( other => other.params?.label || other.state.name );
-				out.concrete.push( { name: p.label || state.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut ?? null, verify: p.verify === true, condition: p.condition || '', adjacent, ...entry.kind === EXTRUDE && p.status === 'new' && p.grout > 0 ? { grout: p.grout } : {} } );
+				out.concrete.push( { name: p.label || state.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut ?? null, verify: p.verify === true, condition: p.condition || '', adjacent, ...entry.kind === EXTRUDE && p.status === 'new' && p.grout > 0 && ! plated( entry ) ? { grout: p.grout } : {} } );
 				// A new extruded pour's dowels (its dowels list), drilled and epoxied or cast in.
 				const rebar = entry.kind === EXTRUDE ? extrude?.rebarOf?.( entry ) : null;
 				if ( rebar?.dowels?.length ) out.dowels.push( ...dowelSources( state, p.label || state.name, { levels, rebar } ) );

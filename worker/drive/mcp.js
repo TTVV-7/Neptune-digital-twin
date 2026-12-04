@@ -22,7 +22,7 @@ import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SL
 import { DEFLECTION, EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concrete-sizes.js';
 import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { pourRebar } from '../../src/rebar-design.js';
-import { BAR_OPTIONS } from '../../src/rebar-sizes.js';
+import { BAR_OPTIONS, sizeText } from '../../src/rebar-sizes.js';
 import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/datum.js';
 import { againstOf, facesCompass, facesTouching, pourFaces } from '../../src/against-design.js';
 import { facesOnSite, fixedLevels, isWorkItem, levelsOf, pourWorks, ringsOnSite, tiersOnSite, topRings, touchingOf } from '../../src/pour-works.js';
@@ -2442,8 +2442,8 @@ function pourSaid( config, items, { touched = [], el = null } = {} ) {
 	const what = {
 		[ FOOTING ]: () => params.shape === 'pad' ? `a pad footing ${ params.width.toFixed( 2 ) } × ${ params.length.toFixed( 2 ) } m, ${ params.depth.toFixed( 2 ) } m deep` : `a ${ shape.length.toFixed( 1 ) } m strip footing${ isLoop( params.points ) ? ' round a loop' : '' }, ${ params.width.toFixed( 2 ) } m wide, ${ params.depth.toFixed( 2 ) } m deep`,
 		[ WALL ]: () => `a ${ shape.length.toFixed( 1 ) } m wall${ isLoop( params.points ) ? ' round a loop' : '' }, ${ params.thickness.toFixed( 2 ) } m thick, ${ params.height.toFixed( 2 ) } m tall`,
-		[ SLAB ]: () => `a ${ shape.area.toFixed( 1 ) } m² slab, ${ Math.round( params.thickness * 1000 ) } mm thick${ params.support === 'on-grade' ? ', on grade' : '' }`,
-		[ COLUMN ]: () => `a ${ params.section === 'round' ? `${ Math.round( params.width * 1000 ) } mm round` : `${ Math.round( params.width * 1000 ) } × ${ Math.round( columnLength( params ) * 1000 ) } mm` } column, ${ params.height.toFixed( 2 ) } m tall`,
+		[ SLAB ]: () => `a ${ shape.area.toFixed( 1 ) } m² slab, ${ sizeText( params.thickness, params.code ) } thick${ params.support === 'on-grade' ? ', on grade' : '' }`,
+		[ COLUMN ]: () => `a ${ params.section === 'round' ? `${ sizeText( params.width, params.code ) } round` : params.code === 'aci' ? `${ sizeText( params.width, 'aci' ) } × ${ sizeText( columnLength( params ), 'aci' ) }` : `${ Math.round( params.width * 1000 ) } × ${ Math.round( columnLength( params ) * 1000 ) } mm` } column, ${ params.height.toFixed( 2 ) } m tall`,
 	}[ kind ]();
 	let level = 'on the ground under it';
 	if ( params.levelBy === 'footing' && support ) level = support.work ? `standing on ${ nameOf( support.item ) } (existing: ${ dowels?.groups.some( g => ! g.cast ) ? 'dowels drilled and epoxied into it' : 'no dowels into it' })` : `standing on ${ nameOf( support.item ) } (dowelled into it)`;
@@ -2465,12 +2465,13 @@ function pourSaid( config, items, { touched = [], el = null } = {} ) {
 	const less = plan.against ? `, face${ cast.length > 1 ? 's' : '' } ${ castWords } cast against ${ againstName }${ byItem } (${ plan.against.area.toFixed( 1 ) } m² less)${ formedWords }` : '';
 	const contact = plan.contact > 0 ? `${ plan.contact.toFixed( 1 ) } m² (${ Math.round( plan.contact / FT2 ).toLocaleString( 'en-CA' ) } ft²) of form contact${ less }` : plan.against ? `cast against on every face (no forms)${ boxy && cast.length ? `: ${ castWords } against ${ againstName }${ byItem }` : '' }` : 'cast against the earth (no forms)';
 	const bars = rebar.bars.length ? `Rebar: ${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ).toLocaleString( 'en-CA' ) } lb): ${ Object.entries( rebar.mass ).map( ( [ s, kg ] ) => `${ s } ${ kg.toFixed( 1 ) } kg` ).join( ', ' ) }; the bar list (marks, counts, lengths, shapes) is in the editor (the pour's Bar list).` : 'No bars: plain concrete.';
-	const mm = m => Math.round( m * 1000 );
+	// Sizes as the pour's code writes them: mm by CSA, inches by ACI.
+	const mm = m => sizeText( m, params.code );
 	const epoxied = dowels.groups.filter( g => ! g.cast );
 	const castIn = dowels.groups.filter( g => g.cast );
 	const doweled = [
-		epoxied.length ? ` Dowels: ${ epoxied.map( g => `${ g.count } ${ g.size } drilled and epoxied into ${ g.into } (${ g.where }), ${ g.hole.words } holes ${ mm( g.embed ) } mm deep, lapped ${ mm( g.projection ) } mm into it, ${ mm( g.edge ) } mm from the existing edge at the least, ${ g.count > 1 ? `${ mm( g.spacing ) } mm apart at the least, ` : '' }adhesive about ${ Math.round( g.adhesive.perHole ) } mL a hole: ${ g.adhesive.cartridges } × ${ g.adhesive.cartridge } mL cartridge${ g.adhesive.cartridges > 1 ? 's' : '' } of ${ g.adhesive.name }` ).join( '; ' ) } (typical adhesive-anchor values: verify against the adhesive maker's ESR / CCMC data and calculator; GPR scan the existing concrete for bars before drilling); in the bar list.` : '',
-		castIn.length ? ` Cast-in dowels: ${ castIn.map( g => `${ g.count } ${ g.size } into ${ g.into }, ${ mm( g.embed ) } mm in and ${ mm( g.projection ) } mm out (${ mm( g.length ) } mm long)` ).join( '; ' ) }; set before it's poured, in the bar list.` : '',
+		epoxied.length ? ` Dowels: ${ epoxied.map( g => `${ g.count } ${ g.size } drilled and epoxied into ${ g.into } (${ g.where }), ${ g.hole.words } holes ${ mm( g.embed ) } deep, lapped ${ mm( g.projection ) } into it, ${ mm( g.edge ) } from the existing edge at the least, ${ g.count > 1 ? `${ mm( g.spacing ) } apart at the least, ` : '' }adhesive about ${ Math.round( g.adhesive.perHole ) } mL a hole: ${ g.adhesive.cartridges } × ${ g.adhesive.cartridge } mL cartridge${ g.adhesive.cartridges > 1 ? 's' : '' } of ${ g.adhesive.name }` ).join( '; ' ) } (typical adhesive-anchor values: verify against the adhesive maker's ESR / CCMC data and calculator; GPR scan the existing concrete for bars before drilling); in the bar list.` : '',
+		castIn.length ? ` Cast-in dowels: ${ castIn.map( g => `${ g.count } ${ g.size } into ${ g.into }, ${ mm( g.embed ) } in and ${ mm( g.projection ) } out (${ mm( g.length ) } long)` ).join( '; ' ) }; set before it's poured, in the bar list.` : '',
 	].join( '' );
 	const grouted = grout ? ` Grout: ${ grout.flag.text }` : '';
 	const pour = params.pour ? ` In ${ params.pour }.` : '';
@@ -2778,18 +2779,19 @@ function embedSaid( config, items, at, el ) {
 	const params = normaliseEmbed( config.params );
 	const concrete = embedConcrete( config, items );
 	const take = embedTakeoff( params, concrete );
-	const mm = m => Math.round( m * 1000 );
-	const pattern = params.pattern === 'circle' ? ( params.count === 1 ? 'a single rod' : `a ${ mm( params.diameter ) } mm bolt circle` ) : `a ${ params.rows } × ${ params.cols } grid at ${ mm( params.spacingX ) } × ${ mm( params.spacingY ) } mm`;
+	// Sizes as the pour they're in writes them: mm by CSA, inches by ACI.
+	const mm = m => sizeText( m, take.code );
+	const pattern = params.pattern === 'circle' ? ( params.count === 1 ? 'a single rod' : `a ${ mm( params.diameter ) } bolt circle` ) : `a ${ params.rows } × ${ params.cols } grid at ${ mm( params.spacingX ) } × ${ mm( params.spacingY ) }`;
 	const post = take.install === 'post-installed';
 	const how = concrete?.existing ? 'existing: drilled and epoxied' : post ? 'post-installed: drilled and bonded' : 'cast in';
 	const into = concrete ? ` into ${ concrete.label } (${ how })` : post ? ' (post-installed: drilled and bonded)' : '';
 	const fixed = concrete ? fixedLevels( concrete.item, items ) : null;
 	const top = concrete ? ( fixed ? `, its top at ${ levelWords( fixed.top, el ) }` : ', at its top' ) : params.top !== null ? `, the concrete's top at ${ levelWords( params.top, el ) }` : '';
-	const rods = take.rods.map( r => `${ r.mark }: ${ r.count } × ${ r.size } × ${ mm( r.length ) } mm` ).join( '; ' );
+	const rods = take.rods.map( r => `${ r.mark }: ${ r.count } × ${ r.size } × ${ mm( r.length ) }` ).join( '; ' );
 	const parts = [ `${ take.nuts } nuts`, `${ take.washers } washers` ];
-	if ( take.sleeves ) parts.push( `${ take.sleeves.count } sleeves ${ mm( take.sleeves.diameter ) } × ${ mm( take.sleeves.length ) } mm` );
+	if ( take.sleeves ) parts.push( `${ take.sleeves.count } sleeves ${ mm( take.sleeves.diameter ) } × ${ mm( take.sleeves.length ) }` );
 	if ( take.template ) parts.push( 'a setting template' );
-	if ( take.plate ) parts.push( `a ${ mm( take.plate.width ) } × ${ mm( take.plate.length ) } × ${ mm( take.plate.thickness ) } mm base plate` );
+	if ( take.plate ) parts.push( `a ${ mm( take.plate.width ) } × ${ mm( take.plate.length ) } × ${ mm( take.plate.thickness ) } base plate` );
 	const notes = take.flags.filter( f => f.level === 'note' && f.id !== 'rods' ).map( f => f.text ).join( ' ' );
 	return `Placed ${ params.label } (index ${ at }), ${ take.rods[ 0 ].count } ${ params.size } anchor rod${ take.rods[ 0 ].count > 1 ? 's' : '' } in ${ pattern }${ into }${ top }. Rods: ${ rods } (${ mm( params.embed ) } embedded + ${ mm( params.projection ) } out + the nut and washer${ post ? ', threaded full length' : '' }). ${ parts.join( ', ' ) }.${ checks( take.flags ) } ${ notes }`;
 

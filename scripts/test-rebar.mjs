@@ -472,6 +472,31 @@ test( 'checks: dowels hooked into a footing, and developed in a pad', () => {
 
 } );
 
+test( 'checks: an ACI pour\'s checks give sizes in inches and feet, and # bars', () => {
+
+	// The same wall and strip by ACI (#5 bars): the hook needs 0.7 × 0.02 × 60,000 × 0.625 / √3626 =
+	// 8.72 in, and the 300 mm footing (11-3/4 in) gives 11.81 − 3 − 0.625 = 8.19 in → deepen it to 8.72 + 3 + 0.625 =
+	// 12.35, up to the inch: 13 in.
+	const footing = { points: [ [ - 0.5, 0 ], [ 10.5, 0 ] ], code: 'aci' };
+	const hooked = barsIn( D.WALL, { points: [ [ 0, 0 ], [ 10, 0 ] ], levelBy: 'footing', on: 'f1', code: 'aci' }, footing ).plan;
+	const dowel = flag( hooked, 'dowel-hook' );
+	assert.match( dowel.text, /^The dowels' hooks need 8-3\/4 in in the footing and it gives 8-1\/8 in \(its 11-3\/4 in less its cover and bottom bars\): deepen it to 13 in, or #4 dowels\.$/ );
+	// No millimetres in any check of an ACI pour, and the # sizes named.
+	const slab = barsIn( D.SLAB, { points: [ [ 0, 0 ], [ 6, 0 ], [ 6, 6 ], [ 0, 6 ] ], code: 'aci', botSize: '#3', botAt: 0.5 } ).plan;
+	const low = flag( slab, 'steel-low' );
+	assert.match( low.text, /each way: 0\.07 in²\/ft, .* \(0\.17 in²\/ft\)/ );
+	const wall = barsIn( D.WALL, { points: [ [ 0, 0 ], [ 5, 0 ] ], thickness: 0.3, curtains: 1, code: 'aci', vertAt: 0.6 } ).plan;
+	assert.match( flag( wall, 'curtains' ).text, /^One curtain of bars in a 11-3\/4 in wall: over 10 in a wall wants/ );
+	assert.match( flag( wall, 'spacing-wide' ).text, /verticals at 23-5\/8 in \(18 in the most\)/ );
+	for ( const plan of [ hooked, slab, wall ] ) for ( const f of plan.flags ) assert.ok( ! /\bmm\b/.test( f.text ), f.text );
+	// The column's pad check, and a CSA pour's still in mm.
+	const column = barsIn( D.COLUMN, { levelBy: 'footing', on: 'f1', code: 'aci' }, { shape: 'pad', width: 1.8, length: 1.8, depth: 0.4, code: 'aci' } ).plan;
+	assert.match( flag( column, 'dowel-compression' ).text, /^The dowels need [\d-/]+ in in the pad .*: deepen it to (\d+ in|\d+'-\d+"), or smaller bars\.$/ );
+	assert.equal( R.sizeText( 0.625, 'csa' ), '625 mm' );
+	assert.deepEqual( [ 0.019, 0.0381, 0.3, 0.9144, 1.27 ].map( m => R.sizeText( m, 'aci' ) ), [ '3/4 in', '1-1/2 in', '11-3/4 in', '3\'-0"', '4\'-2"' ] );
+
+} );
+
 test( 'checks: curtains, spacing and the least steel', () => {
 
 	const points = [ [ 0, 0 ], [ 10, 0 ] ];

@@ -31,8 +31,8 @@ import { EXTRUDE } from './extrude-design.js';
 import { extrudeLevelsOf } from './extrude-levels.js';
 import { tiersOf } from './extrude-shape.js';
 import { barList, barTotals, pourRebar, projectBarList } from './rebar-design.js';
-import { EMBED } from './embed-design.js';
-import { BAR_OPTIONS } from './rebar-sizes.js';
+import { EMBED, plateGrouted } from './embed-design.js';
+import { BAR_OPTIONS, sizeText as sizeWords } from './rebar-sizes.js';
 import { pitFrame, pitToEnu, toPit } from './excavation-design.js';
 import { MAX_POINTS, nearestOnPath, pathOf, pathPlacement } from './trench-design.js';
 import { insidePolygon, isSimple, nearestOnPolygon, perimeter, polygonArea } from './polygon.js';
@@ -325,7 +325,10 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		const cast = footing && ! isWork( footing ) ? footing : null;
 		const bars = rebarOf( entry, shape, levels, cast );
 		const rebar = withDowels( bars, dowelsOf( entry, shape, levels, footing && isWork( footing ) ? footing : null, bars, touching, cast ), params, entry.kind );
-		const grout = groutOf( entry.kind, params, shape );
+		// Anchor rods with grout under their base plate on it: theirs is the grout there, its own isn't
+		// drawn or counted (pour-works.js groutOf).
+		const plates = entry.id ? models.entries.filter( e => e.kind === EMBED && ! e.placing && e.params?.on === entry.id && plateGrouted( e.params ) ).map( e => e.params.label || e.state.name ) : [];
+		const grout = groutOf( entry.kind, params, shape, plates );
 		const flags = [ ...pourFlags( entry.kind, params, shape, levels, { offFooting: off, footingStage: cast?.params.stage ?? null } ), ...plan.flags, ...rebar.flags, ...grout ? [ grout.flag ] : [] ];
 		return { shape, levels, plan, order, flags, footing, rebar, grout };
 
@@ -901,8 +904,8 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	}
 
-	// A length as the code gives it: mm by CSA, inches by ACI.
-	const lapUnits = ( m, code ) => code === 'aci' ? `${ Math.round( m / INCH ) } in` : `${ Math.round( m * 1000 ) } mm`;
+	// A lap as the code gives it: mm by CSA, whole inches by ACI (however long).
+	const lapUnits = ( m, code ) => code === 'aci' ? `${ Math.round( m / INCH ) } in` : sizeWords( m, code );
 
 	// "15M 600 mm, top bars 800 mm (CSA A23.3 class B at 25 MPa)"; a column's verticals in compression.
 	function lapsText( entry ) {
@@ -922,7 +925,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		const { rebar } = designOf( entry );
 		if ( ! rebar.bars.length ) return '';
 		const { code, exposure } = entry.params;
-		const units = mm => code === 'aci' ? `${ String( Math.round( mm / 25.4 * 100 ) / 100 ) } in` : `${ mm } mm`;
+		const units = mm => sizeWords( mm / 1000, code );
 		const { bottom, sides, top } = rebar.covers;
 		const rest = sides === top ? `${ units( sides ) } sides and top` : `${ units( sides ) } sides, ${ units( top ) } top`;
 		const what = entry.params.cover > 0 ? 'as set' : exposure;
@@ -947,7 +950,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		// What it stands on (a footing, or existing work and its levels) and its bars with the dowels
 		// into existing work.
 		const under = design.footing ? [ design.footing.kind, design.footing.params, round( levels.bottom, 3 ) ] : null;
-		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), round( levels.ground - levels.bottom, 2 ), under, feet, design.rebar.count, design.rebar.total ] );
+		const key = JSON.stringify( [ KINDS[ entry.kind ].save( entry.params ), round( levels.ground - levels.bottom, 2 ), under, feet, design.rebar.count, design.rebar.total, design.grout?.thickness ?? 0 ] );
 		if ( content.userData.pourKey !== key ) {
 
 			content.userData.pourKey = key;
@@ -972,7 +975,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			const status = entry.params.status;
 			pour( concrete, shape.outline, 0, shape.height, status === 'existing' ? FORM_PAINT.existing : status === 'demo' ? FORM_PAINT.demo : FORM_PAINT.concrete );
 			// Grout on its top, a thin layer.
-			if ( design.grout ) pour( concrete, shape.outline, shape.height, shape.height + design.grout.thickness, FORM_PAINT.grout );
+			if ( design.grout?.thickness > 0 ) pour( concrete, shape.outline, shape.height, shape.height + design.grout.thickness, FORM_PAINT.grout );
 			// A slab's drop panels, under it.
 			for ( const drop of entry.kind === SLAB ? entry.params.drops : [] ) pour( concrete, [ dropOutline( drop ) ], - drop[ 4 ], 0, status === 'existing' ? FORM_PAINT.existing : status === 'demo' ? FORM_PAINT.demo : FORM_PAINT.concrete );
 			// Stripped, the ties' holes show in its faces.

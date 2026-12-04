@@ -11,13 +11,13 @@ import { COLUMN, FOOTING, GROUTS, SLAB, WALL, columnLength, concreteOrder, exist
 import { columnForms, footingForms, wallForms } from './formwork-design.js';
 import { slabFalsework } from './falsework-design.js';
 import { pourRebar } from './rebar-design.js';
-import { EMBED } from './embed-design.js';
+import { EMBED, normaliseEmbed, plateGrouted } from './embed-design.js';
 import { againstFaces, applyAgainst, facesTouching, pourFaces } from './against-design.js';
 import { epoxyDowels, withDowels } from './dowel-design.js';
 import { EXISTING, existingLevels, normaliseExisting } from './existing-design.js';
-import { EXTRUDE, demoOf, extrudeFaces, extrudeForms, extrudeLevels, extrudeOrder, extrudeRebar, extrudeShape, normaliseExtrude } from './extrude-design.js';
+import { EXTRUDE, demoOf, extrudeFaces, extrudeForms, extrudeLevels, extrudeOrder, extrudeRebar, extrudeShape, inTenths, normaliseExtrude } from './extrude-design.js';
 import { anticlockwise, tiersOf, tiersOverlap } from './extrude-shape.js';
-import { barOf } from './rebar-sizes.js';
+import { barOf, sizeText } from './rebar-sizes.js';
 import { insidePolygon, polygonArea } from './polygon.js';
 
 export const NORMALISE = { [ FOOTING ]: normaliseFooting, [ WALL ]: normaliseWall, [ SLAB ]: normaliseSlab, [ COLUMN ]: normaliseColumn };
@@ -284,7 +284,9 @@ export function pourWorks( item, items ) {
 	const dowels = dowelsOf( item, params, shape, levels, items, support, touching, cast );
 	const rebar = withDowels( cast, dowels, params, kind );
 	const order = concreteOrder( kind, params, shape.volume );
-	const grout = groutOf( kind, params, shape );
+	// The grout under a base plate on it wins: its own on its top isn't drawn or counted then.
+	const plates = platesOn( item, items );
+	const grout = groutOf( kind, params, shape, plates );
 	const flags = [ ...pourFlags( kind, params, shape, levels ), ...plan.flags, ...rebar.flags, ...grout ? [ grout.flag ] : [] ];
 	return { kind, params, shape, levels, plan, rebar, dowels, order, grout, flags, support, touching };
 
@@ -372,7 +374,7 @@ export function extrudeWorks( item, items ) {
 	const rebar = withExtrudeDowels( extrudeRebar( params ), dowels );
 	// Grout over its top: the tiers whose tops are its top.
 	const top = tiersOf( params ).filter( t => Math.abs( t.to - params.height ) < 1e-6 ).reduce( ( sum, t ) => sum + Math.abs( polygonArea( t.points ) ), 0 );
-	const grout = params.grout > 0 ? groutVolume( top, params.grout ) : null;
+	const grout = params.grout > 0 && ! platesOn( item, items ).length ? groutVolume( top, params.grout, params.code ) : null;
 	return { kind: EXTRUDE, params, shape, levels, forms, order, rebar, dowels, grout, demo: null, touching, support };
 
 }
@@ -556,22 +558,33 @@ export function withExtrudeDowels( rebar, dowels ) {
 
 	}
 
-	return { ...rebar, bars, mass, total, count, flags: [ ...rebar.flags, ...dowels.flags ], dowels: dowels.groups };
+	return inTenths( { ...rebar, bars, mass, total, count, flags: [ ...rebar.flags, ...dowels.flags ], dowels: dowels.groups } );
 
 }
 // Grout on a pour's top (params.grout m thick over its plan): { thickness, area, volume, bags, flag }.
 export const GROUT_BAG = { kg: GROUTS[ 'non-shrink' ].bag, yield: GROUTS[ 'non-shrink' ].yield };
-export function groutOf( kind, params, shape ) {
+// `plates`: the labels of anchor rods on it with grout under their base plates (platesOn): the
+// plates' grout is the grout there, so this isn't drawn or counted, and its note says so.
+export function groutOf( kind, params, shape, plates = [] ) {
 
 	if ( ! ( params.grout > 0 ) || kind === SLAB ) return null;
-	return groutVolume( shape.area, params.grout );
+	if ( plates.length ) return { thickness: 0, area: shape.area, volume: 0, bags: 0, under: plates, flag: { id: 'grout-under-plate', level: 'note', text: `Its own ${ sizeText( params.grout, params.code ) } of grout on its top isn't drawn or counted: the grout under ${ plates.join( ' and ' ) }'s base plate is the grout there. Set its grout to 0 to say so.`, source: 'tool default' } };
+	return groutVolume( shape.area, params.grout, params.code );
 
 }
 
-export function groutVolume( area, thickness ) {
+// The labels of the anchor rods set in an item (by its id) with grout under their base plates.
+export function platesOn( item, items ) {
+
+	if ( ! item?.id ) return [];
+	return items.filter( other => other.kind === EMBED && other.params?.on === item.id && plateGrouted( normaliseEmbed( other.params ) ) ).map( other => normaliseEmbed( other.params ).label || other.name || 'the anchor rods' );
+
+}
+
+export function groutVolume( area, thickness, code = 'csa' ) {
 
 	const volume = area * thickness;
 	const bags = Math.ceil( volume * 1.1 / GROUT_BAG.yield - 1e-9 );
-	return { thickness, area, volume, bags, flag: { id: 'grout', level: 'note', text: `Non-shrink grout ${ Math.round( thickness * 1000 ) } mm on ${ area.toFixed( 2 ) } m²: ${ volume.toFixed( 3 ) } m³, ${ bags } × ${ GROUT_BAG.kg } kg bag${ bags === 1 ? '' : 's' } (about ${ GROUT_BAG.yield } m³ a bag, 10 % over: verify the yield on the bag). Prepare the surface, saturate it, and place it from one side.`, source: 'tool default; the grout maker\'s data' } };
+	return { thickness, area, volume, bags, flag: { id: 'grout', level: 'note', text: `Non-shrink grout ${ sizeText( thickness, code ) } on ${ area.toFixed( 2 ) } m²: ${ volume.toFixed( 3 ) } m³, ${ bags } × ${ GROUT_BAG.kg } kg bag${ bags === 1 ? '' : 's' } (about ${ GROUT_BAG.yield } m³ a bag, 10 % over: verify the yield on the bag). Prepare the surface, saturate it, and place it from one side.`, source: 'tool default; the grout maker\'s data' } };
 
 }

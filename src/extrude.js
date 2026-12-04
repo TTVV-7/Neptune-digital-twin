@@ -396,7 +396,7 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 				if ( ! isNew( entry.params ) ) return '';
 				const rebar = rebarOf( entry );
 				if ( ! rebar.bars.length ) return 'none';
-				const sizes = Object.entries( rebar.mass ?? {} ).filter( ( [ , kg ] ) => kg > 0 ).map( ( [ size, kg ] ) => `${ size } ${ Math.round( kg ) } kg` ).join( ', ' );
+				const sizes = Object.entries( rebar.mass ?? {} ).filter( ( [ , kg ] ) => kg > 0 ).map( ( [ size, kg ] ) => `${ size } ${ kg.toFixed( 1 ) } kg` ).join( ', ' );
 				return `${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ) } lb)${ sizes ? `: ${ sizes }` : '' }`;
 
 			} },

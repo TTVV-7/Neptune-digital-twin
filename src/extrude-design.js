@@ -17,7 +17,7 @@
 
 import { DEFLECTION, DENSITY, EXPOSURES, FC, WASTE, YD3, orderOf } from './concrete-sizes.js';
 import { CEMENTS, PLACEMENTS, formPressure } from './form-pressure.js';
-import { BARS, barOf, lapLength, softConvert } from './rebar-sizes.js';
+import { BARS, barOf, lapLength, sizeText, softConvert } from './rebar-sizes.js';
 import { clipLine } from './rebar-design.js';
 import { footingForms } from './formwork-design.js';
 import { againstOf, applyAgainst } from './against-design.js';
@@ -292,7 +292,7 @@ export function extrudeForms( params, levels = null, { ground = 0, covered = nul
 	const chamfer = chamferOf( params );
 	if ( params.forms === 'earth' ) {
 
-		flags.push( { id: 'earth', level: 'note', text: 'Cast against the earth: no forms, 75 mm cover to the bars, the excavation\'s sides firm and clean, the concrete ordered with 10 % over the neat volume.', source: 'CSA A23.1-19 Table 17; tool default' } );
+		flags.push( { id: 'earth', level: 'note', text: `Cast against the earth: no forms, ${ sizeText( 0.075, params.code ) } cover to the bars, the excavation's sides firm and clean, the concrete ordered with 10 % over the neat volume.`, source: 'CSA A23.1-19 Table 17; tool default' } );
 		return { system: 'earth', label: 'cast against the earth', contact: 0, tiers: [], quantities: {}, chamfer: { strip: 0, sloped: 0 }, summary: 'None: cast neat against the excavation', flags, against: null };
 
 	}
@@ -346,7 +346,7 @@ export function extrudeForms( params, levels = null, { ground = 0, covered = nul
 
 	}
 
-	if ( sloped > 0 ) flags.push( { id: 'chamfer-sloped', level: 'note', text: `A ${ Math.round( Math.max( chamfer.top, chamfer.bottom ) * 1000 ) } mm chamfer is a sloped face, not a strip: about ${ sloped.toFixed( 2 ) } m² of it formed (a hinged or fixed top form, held down against uplift), or finished by hand if the concrete's stiff enough.`, source: 'tool default' } );
+	if ( sloped > 0 ) flags.push( { id: 'chamfer-sloped', level: 'note', text: `A ${ sizeText( Math.max( chamfer.top, chamfer.bottom ), params.code ) } chamfer is a sloped face, not a strip: about ${ sloped.toFixed( 2 ) } m² of it formed (a hinged or fixed top form, held down against uplift), or finished by hand if the concrete's stiff enough.`, source: 'tool default' } );
 	const labels = plans.map( ( { tier, plan } ) => plans.length > 1 ? `tier ${ tier }: ${ plan.summary }` : plan.summary ).filter( Boolean );
 	const strips = strip > 0 ? `; ${ strip.toFixed( 1 ) } m of chamfer strip` : '';
 	const summary = contact > 0 ? `${ labels.join( '; ' ) }${ strips }` : 'none: cast against on every face';
@@ -387,8 +387,23 @@ function convexCorners( points ) {
 // mat each way at barAt across its bottom tier (75 mm up, 50 mm in from its sides) and, with
 // topBarAt, across its top tier (50 mm down), straight, clipped to the outline. { bars: [ { mark,
 // size, count, length (each, m), layer, runs (each bar's points in its frame, [ u, y, -v ]), shape } ],
-// total (kg), mass: { size: kg }, count, flags }.
+// total (kg), mass: { size: kg }, count, flags }. The mass by size to 0.1 kg and the total their sum, as
+// a pour's (rebar-design.js), so the readout, the reply and the takeoff agree.
 export function extrudeRebar( params ) {
+
+	return inTenths( placedBars( params ) );
+
+}
+
+// The mass by size to 0.1 kg, and the total the sum of those.
+export function inTenths( rebar ) {
+
+	const mass = Object.fromEntries( Object.entries( rebar.mass ).map( ( [ size, kg ] ) => [ size, Math.round( kg * 10 ) / 10 ] ) );
+	return { ...rebar, mass, total: Math.round( Object.values( mass ).reduce( ( sum, kg ) => sum + kg, 0 ) * 10 ) / 10 };
+
+}
+
+function placedBars( params ) {
 
 	const out = { bars: [], total: 0, mass: {}, count: 0, flags: [] };
 	if ( params.status !== 'new' ) return out;
@@ -447,7 +462,7 @@ export function extrudeRebar( params ) {
 	};
 	mat( bottom, params.barAt, 'bottom mat', COVER.bottom + db / 2, false );
 	mat( top, params.topBarAt, 'top mat', params.height - COVER.top - db / 2, true );
-	if ( out.bars.length ) out.flags.push( { id: 'bars-simple', level: 'note', text: `Bars laid out simply: ${ COVER.bottom * 1000 } mm up from its bottom, ${ COVER.side * 1000 } mm in from its sides, straight and clipped to its outline, no hooks or laps: the structural drawings' bars, bends and dowels are what's placed.`, source: 'tool default; CSA A23.1-19 Table 17' } );
+	if ( out.bars.length ) out.flags.push( { id: 'bars-simple', level: 'note', text: `Bars laid out simply: ${ sizeText( COVER.bottom, params.code ) } up from its bottom, ${ sizeText( COVER.side, params.code ) } in from its sides, straight and clipped to its outline, no hooks or laps: the structural drawings' bars, bends and dowels are what's placed.`, source: 'tool default; CSA A23.1-19 Table 17' } );
 	return out;
 
 }
@@ -612,7 +627,7 @@ function drawnBars( params, out ) {
 
 	}
 
-	if ( out.bars.length ) out.flags.push( { id: 'bars-drawn', level: 'note', text: `Bars as given, clipped to each tier less ${ Math.round( side * 1000 ) } mm cover at its sides (${ spec.cover ? 'as given' : params.forms === 'earth' ? 'cast against the earth' : 'formed' }), ${ Math.round( under * 1000 ) } mm at its bottom (${ spec.cover ? 'as given' : params.levelBy === 'footing' ? 'on concrete' : 'on the ground' }) and ${ Math.round( over * 1000 ) } mm at its top; ${ u ? 'U-bars outermost, then ' : '' }the face bars, the mats inside them. Straight runs (U-bar legs a lap, or as far as they go): add stock-length splices and corner bars as the drawings detail them.`, source: 'CSA A23.1-19 Table 17; tool default' } );
+	if ( out.bars.length ) out.flags.push( { id: 'bars-drawn', level: 'note', text: `Bars as given, clipped to each tier less ${ sizeText( side, params.code ) } cover at its sides (${ spec.cover ? 'as given' : params.forms === 'earth' ? 'cast against the earth' : 'formed' }), ${ sizeText( under, params.code ) } at its bottom (${ spec.cover ? 'as given' : params.levelBy === 'footing' ? 'on concrete' : 'on the ground' }) and ${ sizeText( over, params.code ) } at its top; ${ u ? 'U-bars outermost, then ' : '' }the face bars, the mats inside them. Straight runs (U-bar legs a lap, or as far as they go): add stock-length splices and corner bars as the drawings detail them.`, source: 'CSA A23.1-19 Table 17; tool default' } );
 	return out;
 
 }

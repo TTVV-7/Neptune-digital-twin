@@ -25,7 +25,7 @@
 import { INCH, LB } from './concrete-sizes.js';
 import { COLUMN, FOOTING, PREFIX, SLAB, WALL, columnLength, isExisting, isLoop, offsetPath } from './concrete-design.js';
 import { polygonBounds, winding } from './polygon.js';
-import { BAR_OPTIONS, STOCK, barOf, bendDiameter, clearSpacing, compressionDevelopment, compressionLap, coverFor, hookEmbedment, hookLeg, lapLength } from './rebar-sizes.js';
+import { BAR_OPTIONS, STOCK, barOf, bendDiameter, clearSpacing, compressionDevelopment, compressionLap, coverFor, hookEmbedment, hookLeg, lapLength, roundUpSize, sizeText, steelText } from './rebar-sizes.js';
 
 // Chairs (bottom mats) and high chairs (top mats) about this far apart both ways (m) (tool default
 // after [CRSI] Placing Reinforcing Bars).
@@ -742,7 +742,7 @@ function columnBars( ctx, p, on ) {
 
 		}
 
-		ctx.add( p.tieSize, 'spiral', { D: 2 * r + td, pitch, turns: Math.round( turns * 10 ) / 10 }, `spiral, ${ Math.round( pitch * 1000 ) } mm pitch`, run );
+		ctx.add( p.tieSize, 'spiral', { D: 2 * r + td, pitch, turns: Math.round( turns * 10 ) / 10 }, `spiral, ${ sizeText( pitch, p.code ) } pitch`, run );
 		return dowels( ctx, p, footing, spots, lap );
 
 	}
@@ -928,7 +928,10 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 	const code = params.code === 'aci' ? 'aci' : 'csa';
 	const src = SOURCE[ code ];
 	const add = ( id, level, text, source ) => flags.push( { id, level, text, source } );
-	const mm = m => Math.round( m * 1000 );
+	// Sizes as the pour's code writes them: mm by CSA, inches by ACI.
+	const mm = m => sizeText( m, code );
+	// A least clear spacing, up to the next mm by CSA.
+	const leastText = m => code === 'aci' ? mm( m ) : `${ Math.ceil( m * 1000 - 1e-6 ) } mm`;
 	const pct = x => `${ ( x * 100 ).toFixed( 2 ).replace( /0$/, '' ) } %`;
 	if ( ! plan.bars.length ) {
 
@@ -944,7 +947,7 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 		const face = kind === FOOTING ? 'earth' : 'formed';
 		const size = plan.bars.reduce( ( big, bar ) => db( bar.size ) > db( big ) ? bar.size : big, plan.bars[ 0 ].size );
 		const least = coverFor( { code, exposure: params.exposure, member, face, size } );
-		if ( params.cover < least - 1e-6 ) add( 'cover-low', 'warn', `${ params.cover } mm cover is under the ${ Math.round( least ) } mm ${ face === 'earth' ? 'cast against and exposed to the earth' : `exposure ${ params.exposure } needs ${ kind === COLUMN ? 'in a column' : kind === SLAB ? 'in a slab' : 'in a wall' }` }: the bars would rust out sooner, or the concrete spall.`, src.cover );
+		if ( params.cover < least - 1e-6 ) add( 'cover-low', 'warn', `${ mm( params.cover / 1000 ) } cover is under the ${ mm( least / 1000 ) } ${ face === 'earth' ? 'cast against and exposed to the earth' : `exposure ${ params.exposure } needs ${ kind === COLUMN ? 'in a column' : kind === SLAB ? 'in a slab' : 'in a wall' }` }: the bars would rust out sooner, or the concrete spall.`, src.cover );
 
 	}
 
@@ -956,7 +959,7 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 	const spaced = ( name, size, at, h ) => {
 
 		if ( ! ( at > 0 ) ) return;
-		if ( at - db( size ) < least( size ) - 1e-6 ) tight.push( `${ name } ${ size } at ${ mm( at ) } (${ mm( at - db( size ) ) } mm clear, ${ Math.ceil( least( size ) * 1000 - 1e-6 ) } the least)` );
+		if ( at - db( size ) < least( size ) - 1e-6 ) tight.push( `${ name } ${ size } at ${ mm( at ) } (${ mm( at - db( size ) ) } clear, ${ leastText( least( size ) ) } the least)` );
 		if ( h && at > most( h ) + 1e-6 ) wide.push( `${ name } at ${ mm( at ) } (${ mm( most( h ) ) } the most)` );
 
 	};
@@ -965,7 +968,7 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 
 		if ( ! ( at > 0 ) ) return;
 		const ratio = barOf( size ).area / 1e6 / at / h;
-		if ( ratio < wanted - 1e-9 ) steel.push( `${ name } ${ size } at ${ mm( at ) }: ${ Math.round( barOf( size ).area / at ) } mm²/m, ${ pct( ratio ) } of the concrete, under ${ pct( wanted ) } (${ Math.round( wanted * h * 1e6 ) } mm²/m)` );
+		if ( ratio < wanted - 1e-9 ) steel.push( `${ name } ${ size } at ${ mm( at ) }: ${ steelText( barOf( size ).area / at, code ) }, ${ pct( ratio ) } of the concrete, under ${ pct( wanted ) } (${ steelText( wanted * h * 1e6, code ) })` );
 
 	};
 	if ( kind === FOOTING && params.shape === 'pad' ) {
@@ -1000,11 +1003,11 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 		share( 'verticals', params.vertSize, params.vertAt / curtains, params.thickness, v );
 		share( 'horizontals', params.horizSize, params.horizAt / curtains, params.thickness, h );
 		const two = TWO_CURTAINS[ code ];
-		if ( curtains === 1 && params.thickness > two + 1e-9 ) add( 'curtains', 'warn', `One curtain of bars in a ${ mm( params.thickness ) } mm wall: over ${ mm( two ) } mm a wall wants a curtain at each face.`, src.curtains );
+		if ( curtains === 1 && params.thickness > two + 1e-9 ) add( 'curtains', 'warn', `One curtain of bars in a ${ mm( params.thickness ) } wall: over ${ mm( two ) } a wall wants a curtain at each face.`, src.curtains );
 		if ( curtains === 2 ) {
 
 			const room = 2 * ( plan.covers.sides / 1000 + db( params.horizSize ) + db( params.vertSize ) ) + least( params.vertSize );
-			if ( room > params.thickness + 1e-6 ) add( 'wall-fit', 'stop', `Two curtains don't fit ${ mm( params.thickness ) } mm: two covers, two layers of bars each and the space between take ${ mm( room ) }. Thicken it, or one curtain, or smaller bars.`, src.clear );
+			if ( room > params.thickness + 1e-6 ) add( 'wall-fit', 'stop', `Two curtains don't fit ${ mm( params.thickness ) }: two covers, two layers of bars each and the space between take ${ mm( room ) }. Thicken it, or one curtain, or smaller bars.`, src.clear );
 
 		}
 
@@ -1015,7 +1018,7 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 		// Each way, the mats together.
 		const area = ( params.botAt > 0 ? barOf( params.botSize ).area / params.botAt : 0 ) + ( params.topAt > 0 ? barOf( params.topSize ).area / params.topAt : 0 );
 		const wanted = LEAST_STEEL[ code ].slab;
-		if ( area / 1e6 / params.thickness < wanted - 1e-9 ) steel.push( `each way: ${ Math.round( area ) } mm²/m, ${ pct( area / 1e6 / params.thickness ) } of the concrete, under ${ pct( wanted ) } (${ Math.round( wanted * params.thickness * 1e6 ) } mm²/m)` );
+		if ( area / 1e6 / params.thickness < wanted - 1e-9 ) steel.push( `each way: ${ steelText( area, code ) }, ${ pct( area / 1e6 / params.thickness ) } of the concrete, under ${ pct( wanted ) } (${ steelText( wanted * params.thickness * 1e6, code ) })` );
 
 	} else if ( kind === COLUMN ) {
 
@@ -1027,7 +1030,7 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 		if ( params.barCount && ratio < COLUMN_STEEL.least - 1e-9 ) add( 'steel-low', 'stop', `${ params.barCount }-${ params.barSize } is ${ pct( ratio ) } of its section: a column wants ${ pct( COLUMN_STEEL.least ) } at least.`, src.column );
 		if ( ratio > COLUMN_STEEL.most + 1e-9 ) add( 'steel-high', 'stop', `${ params.barCount }-${ params.barSize } is ${ pct( ratio ) } of its section: over the ${ pct( COLUMN_STEEL.most ) } most. Fewer or smaller bars, or a bigger column.`, src.column );
 		else if ( lapsAbove( params, capped ) && ratio > COLUMN_STEEL.lapped + 1e-9 ) add( 'steel-high', 'note', `${ pct( ratio ) } of its section, lapped for the next lift: ${ pct( 2 * ratio ) } at the laps. Over ${ pct( COLUMN_STEEL.lapped ) } the laps crowd it; mechanical splices, or lap them staggered.`, src.column );
-		if ( params.lapAbove && params.barCount && ! lapsAbove( params, capped ) ) add( 'no-lap-above', 'note', `Its verticals stop ${ mm( coverOf( { code }, params, { member: 'beam-column', size: params.barSize } ) ) } mm under its top, not lapped above: ${ params.grout > 0 ? 'grout' : 'anchor rods' } on it, so no lift is cast on it. Hooked or headed tops if the engineer wants them developed there.`, src.column );
+		if ( params.lapAbove && params.barCount && ! lapsAbove( params, capped ) ) add( 'no-lap-above', 'note', `Its verticals stop ${ mm( coverOf( { code }, params, { member: 'beam-column', size: params.barSize } ) ) } under its top, not lapped above: ${ params.grout > 0 ? 'grout' : 'anchor rods' } on it, so no lift is cast on it. Hooked or headed tops if the engineer wants them developed there.`, src.column );
 		// The verticals' clear spacing round the cage.
 		const verticals = plan.bars.find( bar => bar.where.startsWith( 'verticals' ) );
 		if ( verticals && verticals.runs.length > 1 ) {
@@ -1036,7 +1039,7 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 			let closest = Infinity;
 			for ( let i = 0; i < spots.length; i ++ ) for ( let j = i + 1; j < spots.length; j ++ ) closest = Math.min( closest, Math.hypot( spots[ i ][ 0 ] - spots[ j ][ 0 ], spots[ i ][ 1 ] - spots[ j ][ 1 ] ) );
 			const clear = closest - db( params.barSize );
-			if ( clear < least( params.barSize, true ) - 1e-6 ) tight.push( `the verticals ${ mm( clear ) } mm clear (${ Math.ceil( least( params.barSize, true ) * 1000 - 1e-6 ) } the least)` );
+			if ( clear < least( params.barSize, true ) - 1e-6 ) tight.push( `the verticals ${ mm( clear ) } clear (${ leastText( least( params.barSize, true ) ) } the least)` );
 
 		}
 
@@ -1049,7 +1052,7 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 		if ( round && params.tieType === 'spiral' ) {
 
 			const clear = spiralPitch( params ) - db( params.tieSize );
-			if ( clear < SPIRAL.least[ code ] - 1e-6 || clear > SPIRAL.most[ code ] + 1e-6 ) add( 'spiral-pitch', 'warn', `The spiral's clear pitch is ${ mm( clear ) } mm: it wants ${ mm( SPIRAL.least[ code ] ) } to ${ mm( SPIRAL.most[ code ] ) }.`, src.spiral );
+			if ( clear < SPIRAL.least[ code ] - 1e-6 || clear > SPIRAL.most[ code ] + 1e-6 ) add( 'spiral-pitch', 'warn', `The spiral's clear pitch is ${ mm( clear ) }: it wants ${ mm( SPIRAL.least[ code ] ) } to ${ mm( SPIRAL.most[ code ] ) }.`, src.spiral );
 
 		} else if ( params.tieAt > 0 && params.tieAt > tieSpacingMost( params ) + 1e-6 ) add( 'tie-spacing', 'warn', `Ties ${ mm( params.tieAt ) } apart: ${ mm( tieSpacingMost( params ) ) } the most (16 bar diameters, 48 tie diameters, its least side).`, src.ties );
 
@@ -1067,9 +1070,9 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 		const hook = hookEmbedment( params.vertSize, { code, fc: footing.fc, confined: true } );
 		if ( hook > room + 1e-6 ) {
 
-			const depth = Math.ceil( ( hook + footing.cover + footing.layers ) / 0.025 - 1e-6 ) * 0.025;
+			const depth = roundUpSize( hook + footing.cover + footing.layers, code );
 			const fits = Object.keys( BAR_SIZES[ code ] ).filter( size => hookEmbedment( size, { code, fc: footing.fc, confined: true } ) <= room + 1e-6 ).pop();
-			add( 'dowel-hook', 'warn', `The dowels' hooks need ${ mm( hook ) } mm in the footing and it gives ${ mm( room ) } (its ${ mm( footing.depth ) } less its cover and bottom bars): deepen it to ${ mm( depth ) } mm${ fits ? `, or ${ fits } dowels` : '' }.`, src.hook );
+			add( 'dowel-hook', 'warn', `The dowels' hooks need ${ mm( hook ) } in the footing and it gives ${ mm( room ) } (its ${ mm( footing.depth ) } less its cover and bottom bars): deepen it to ${ mm( depth ) }${ fits ? `, or ${ fits } dowels` : '' }.`, src.hook );
 
 		}
 
@@ -1079,7 +1082,7 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 
 		const room = footing.depth - footing.cover - footing.layers;
 		const needed = compressionDevelopment( params.barSize, { code, fc: footing.fc } );
-		if ( needed > room + 1e-6 ) add( 'dowel-compression', 'warn', `The dowels need ${ mm( needed ) } mm in the pad to develop in compression and it gives ${ mm( room ) } (its ${ mm( footing.depth ) } less its cover and mat): deepen it to ${ mm( Math.ceil( ( needed + footing.cover + footing.layers ) / 0.025 - 1e-6 ) * 0.025 ) } mm, or smaller bars.`, src.compression );
+		if ( needed > room + 1e-6 ) add( 'dowel-compression', 'warn', `The dowels need ${ mm( needed ) } in the pad to develop in compression and it gives ${ mm( room ) } (its ${ mm( footing.depth ) } less its cover and mat): deepen it to ${ mm( roundUpSize( needed + footing.cover + footing.layers, code ) ) }, or smaller bars.`, src.compression );
 
 	}
 
@@ -1091,7 +1094,7 @@ export function rebarFlags( kind, params, shape, plan, { on = null, capped = fal
 		const loop = isLoop( params.points );
 		const legs = legsOf( loop ? params.points.slice( 0, - 1 ) : params.points, loop ).filter( leg => leg.length >= SHORTEST_LEG );
 		const short = legs.filter( leg => lap && leg.length < lap - 1e-6 );
-		if ( short.length ) add( 'lap-room', 'warn', `${ short.length === 1 ? 'A leg is' : `${ short.length } legs are` } shorter than the ${ mm( lap ) } mm lap the corner bars need: bend the bars round the corners there instead.`, src.lap );
+		if ( short.length ) add( 'lap-room', 'warn', `${ short.length === 1 ? 'A leg is' : `${ short.length } legs are` } shorter than the ${ mm( lap ) } lap the corner bars need: bend the bars round the corners there instead.`, src.lap );
 
 	}
 
