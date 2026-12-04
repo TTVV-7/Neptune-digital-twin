@@ -137,6 +137,10 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	// The Show panel's Formwork and Rebar rows: off hides every pour's forms, or bars.
 	let formsShown = true;
 	let barsShown = true;
+	// Others drawn with forms and bars (extruded pours, extrude.js): told when the Show panel's rows
+	// change.
+	const shownListeners = [];
+	const shownChanged = () => shownListeners.forEach( fn => fn() );
 	const pours = () => models.entries.filter( e => isPour( e ) && ! e.placing );
 	const footings = () => pours().filter( e => e.kind === FOOTING );
 	// What a pour stands on, by its id: a new footing (a wall's or column's), or existing work.
@@ -1121,6 +1125,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 			formsShown = on;
 			pours().forEach( show );
+			shownChanged();
 
 		},
 	} );
@@ -1132,6 +1137,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 			barsShown = on;
 			pours().forEach( show );
+			shownChanged();
 
 		},
 	} );
@@ -1360,7 +1366,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	}
 
 	// For tests: each pour's design, drawn afresh, the footing of an id, and the bar list card.
-	return { designOf, fit, byId, isPour, barCard, takeoffNow, get formsShown() {
+	return { designOf, fit, byId, isPour, barCard, takeoffNow, onShown: fn => shownListeners.push( fn ), get formsShown() {
 
 		return formsShown;
 

@@ -282,3 +282,42 @@ test( 'a pedestal\'s verticals stop under its top once anchor rods are set in it
 	assert.deepEqual( errors, [] );
 
 } );
+
+test( 'an extruded pour draws its forms, each tier\'s from its own bottom, while formed or poured and the Formwork row is on', async () => {
+
+	const square = h => [ [ - h, - 1 ], [ h, - 1 ], [ h, 1 ], [ - h, 1 ] ];
+	await load( [ { kind: 'extrude', params: { label: 'TB2', points: square( 1.5 ), height: 1.5, levelBy: 'level', bottom: 0, stage: 'formed', steps: [ { points: square( 1.5 ), from: 0, to: 0.6 }, { points: [ [ - 0.5, - 0.5 ], [ 0.5, - 0.5 ], [ 0.5, 0.5 ], [ - 0.5, 0.5 ] ], from: 0.6, to: 1.5 } ] } } ] );
+	const forms = () => page.evaluate( () => {
+
+		const e = window.twin.models.entries.find( e => e.params?.label === 'TB2' );
+		return e.pivot.children[ 0 ].children.filter( c => c.name === 'forms' ).map( g => {
+
+			let top = - Infinity;
+			g.traverse( o => {
+
+				if ( ! o.geometry ) return;
+				o.geometry.computeBoundingBox();
+				top = Math.max( top, o.geometry.boundingBox.max.y + g.position.y );
+
+			} );
+			return { from: g.position.y, top: Math.round( top * 100 ) / 100, visible: g.visible, meshes: g.children.length };
+
+		} );
+
+	} );
+	const formed = await forms();
+	assert.equal( formed.length, 2, 'a set of forms for each tier' );
+	assert.deepEqual( formed.map( f => [ f.from, f.top, f.visible ] ), [ [ 0, 0.6, true ], [ 0.6, 1.5, true ] ] );
+	assert.ok( formed.every( f => f.meshes > 0 ) );
+	await shot( 'extrude-formed' );
+	// Hidden with the Show panel's Formwork row, and gone once stripped.
+	await page.evaluate( () => window.twin.layers.setLayerShown( 'formwork', false ) );
+	assert.ok( ( await forms() ).every( f => ! f.visible ) );
+	await page.evaluate( () => window.twin.layers.setLayerShown( 'formwork', true ) );
+	await select( 'TB2' );
+	await setField( 'show', 'stripped' );
+	await frames( 2 );
+	assert.equal( ( await forms() ).length, 0 );
+	assert.deepEqual( errors, [] );
+
+} );

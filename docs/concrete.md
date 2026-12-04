@@ -603,7 +603,9 @@ topmost tier's top edges), `chamferBottom` (the lowest's) and `chamferVertical` 
   and `against` takes them (or `all`, or from Claude an index: the faces lying on that work within
   25 mm at its height) through the shared against machinery. Chamfers up to 50 mm are chamfer strip
   in the forms; bigger ones a sloped form face. `forms: 'earth'` casts it against the excavation
-  (`job-built`, `lumber` read as `ply`, `none` as `earth`; old values load as they were).
+  (`job-built`, `lumber` read as `ply`, `none` as `earth`; old values load as they were). The
+  editor draws them, each tier's up from its own bottom, while it's formed or poured (forms on) and
+  the Show panel's Formwork row is on; its bars follow the Rebar row.
 - **Bars:** none unless given; then a mat each way like a pad's (`barSize`, `barAt`, `topBarAt`),
   straight and clipped to each tier's outline, 75 mm up and 50 mm in. Or **as drawn** (`bars`, which
   replaces the mats): `cage { size, spacing, faceSize?, faceSpacing? }` (each face both ways, top and
