@@ -1052,10 +1052,11 @@ locked and coloured together.
 An AutoCAD drawing laid over the site as an underlay, to plan over and trace (all of it in
 [cad-import.md](cad-import.md); `src/dxf.js`, `src/cad-underlay-design.js`, `src/cad-underlays.js`).
 
-- **Getting one:** the editor reads **DXF**, not DWG (AutoCAD's closed format, refused with what to
-  do): in AutoCAD **Save As > AutoCAD 2018 DXF** (ASCII; any version from R12 on), or convert with
-  the free **ODA File Converter**. Bind xrefs and freeze what you don't need first.
-- **Importing:** **Import** in the library takes a `.dxf` as well as a layout, or drop it on the
+- **Getting one:** the editor reads **DXF**: in AutoCAD **Save As > AutoCAD 2018 DXF** (ASCII; any
+  version from R12 on), or convert with the free **ODA File Converter**. Bind xrefs and freeze what
+  you don't need first. A **DWG** is converted to DXF by Autodesk on the way in ("DWG drawings",
+  below), once that's set up; until then it's refused with what to do, and that DWG import is coming.
+- **Importing:** **Import** in the library takes a `.dxf` (or `.dwg`) as well as a layout, or drop it on the
   page. Its card: the file and its size, a **preview** in its layers' colours, its **units** (from
   `$INSUNITS`, else guessed by its size; changeable later), **where it goes** (its middle in the
   middle of the view; its coordinates as metres east and north of the site point, for a drawing
@@ -1077,11 +1078,80 @@ An AutoCAD drawing laid over the site as an underlay, to plan over and trace (al
 - **Size:** kept to the room left in the project's 1 MB (750 kB at most): simplified to 2 mm, to the
   millimetre, packed; bigger drawings lose hatch outlines, then text, then detail, and say so; one
   that doesn't fit even then is refused, saying so.
-- **Claude (MCP):** no import (files don't pass through MCP); `get_project` describes it (`underlay`:
-  file, units, base point, rotation, elevation, extents, layers with counts) and `view_site` draws
-  its linework.
+- **Claude (MCP):** `import_underlay` takes a DXF's text, a PDF or a DWG (base64), or an https URL
+  of any of them (a DWG converted as below); `get_project` describes it (`underlay`: file, units,
+  base point, rotation, elevation, extents, layers with counts) and `view_site` draws its linework.
 - **Tests:** `npm run test:dxf`, `npm run test:cad-underlay`, `npm run test:cad-underlay-ui`, and
-  `test:snaps`, `test:build-mcp`.
+  `test:snaps`, `test:build-mcp`; DWG import `test:dwg` and `test:dwg-ui`.
+
+## DWG drawings
+
+A `.dwg` (picked, dropped, Import, **Replace drawing...**, or Claude's `import_underlay`) is
+converted to DXF by **AutoCAD itself, in Autodesk's cloud**: Autodesk Platform Services' **Design
+Automation for AutoCAD** (`worker/drive/dwg.js`). The editor sends the file to
+`POST /build/app/api/dwg-to-dxf` and says **Converting site.dwg with Autodesk… (this can take up to
+a minute)**; the DXF that comes back opens in the import card like any DXF (units, layers,
+placement), and what's saved is the underlay made from it, never the DWG. (Model Derivative, APS's
+other converter, has no DXF output for a DWG, so it isn't used.)
+
+- **How it works:** a 2-legged token (client credentials); a transient OSS bucket named from the
+  client id (`wd-dwg-<id>`, Autodesk empties it after 24 hours); the DWG uploaded through OSS's
+  signed S3 upload; an Activity (`WorldDriveDwgToDxf`, alias `live`) made once on the AutoCAD engine
+  (`APS_DA_ENGINE`, AutoCAD 2025's `Autodesk.AutoCAD+25_0` by default), whose script runs
+  `_.DXFOUT result.dxf _V 2018 16` then `_.QUIT` (no appbundle); a WorkItem polled with backoff for
+  up to 3 minutes; the DXF fetched and both files deleted from OSS. A changed engine or script makes
+  a new version of the Activity and moves the alias to it.
+- **Each file once:** the DXF is kept 30 days by the DWG's SHA-256, in D1 (`dwg_cache`, those that
+  gzip under about 1.9 MB) or, with an R2 bucket bound as `DWG_CACHE`, any size (comments in
+  `wrangler.drive.jsonc`). The same file again comes back at once and costs nothing.
+- **Limits:** signed in only; 50 MB a DWG (and 60 MB for the DXF it becomes); a DWG's first bytes
+  must be `AC10`; 4 a minute an account (`DWG_CONVERTS` rate limiter); `DWG_PER_ACCOUNT_DAILY` (20)
+  new conversions an account a UTC day and `DWG_DAILY` (200) for everyone, counted in D1 (only
+  today's rows are kept).
+- **Errors:** too big, not a DWG, conversion failed (AutoCAD couldn't open it: its report's last 2,000
+  characters go to the Worker's logs, never to the page), took too long, today's used up, and not set
+  up: each says so, and how to save it as DXF instead.
+- **Privacy:** the drawing is sent to Autodesk to be converted, and deleted from Autodesk's storage
+  as soon as it's done (the Privacy Policy names Autodesk; `drive/site/legal.js`).
+
+### Setting up DWG import (the owner)
+
+1. Sign in at **[aps.autodesk.com](https://aps.autodesk.com)** (any Autodesk account) → **My Apps**
+   (Developer hub) → **Create application**. Name it "World Drive Build DWG import", type
+   **Traditional Web App** (server-to-server). Under **APIs**, tick **Design Automation API** and
+   **Data Management API** (OSS storage comes with it). No callback URL is needed (it never signs a
+   person in); put `https://worlddrive.app/build/` if the form wants one. Save.
+2. Copy the app's **Client ID** and **Client Secret** (show it, copy).
+3. Add them to the drive Worker as secrets, from this repo:
+
+   ```sh
+   npx wrangler secret put APS_CLIENT_ID -c wrangler.drive.jsonc
+   npx wrangler secret put APS_CLIENT_SECRET -c wrangler.drive.jsonc
+   ```
+
+   (paste each when asked), or in the **Cloudflare dashboard → Workers & Pages →** `world-drive`
+   **→ Settings → Variables and Secrets → Add →** type **Secret**, each name and value → **Deploy**.
+   That's all: the next DWG imported makes the bucket and the Activity itself. Remove either secret
+   to switch DWG import off again.
+4. Optional settings (vars or secrets): `APS_DA_ENGINE` to use another AutoCAD engine (the ids are
+   listed by `GET https://developer.api.autodesk.com/da/us-east/v3/engines` with a token);
+   `APS_DA_NICKNAME` for a Design Automation nickname for the app (only settable before anything is
+   made under it; unset, the client id is used); `DWG_PER_ACCOUNT_DAILY`, `DWG_DAILY`.
+5. **Cost:** Design Automation is billed in **Flex tokens** for AutoCAD processing time (Autodesk
+   charges by the processing hour; check the current rate on Autodesk's APS pricing page), and a
+   small DWG takes a few seconds to a minute, so each conversion is a small fraction of a token. Buy
+   Flex tokens for the Autodesk account the app belongs to (or use its trial allowance) before
+   turning it on; with none left, conversions fail and the editor says so. Data Management's OSS
+   storage used here is transient and tiny. The caps above bound the worst case:
+   `DWG_DAILY` conversions a day of at most 3 minutes each.
+6. **Check it:** in `/build/app/`, drop a small DWG on the library: it should say *Converting...*,
+   then open the import card. If it says it isn't working, the Worker's logs (`npx wrangler tail -c
+   wrangler.drive.jsonc`) say which call APS refused: a 401 or 403 on the token means a wrong ID or
+   secret, or an API not ticked; a failed WorkItem logs the end of AutoCAD's report.
+
+Locally: put `APS_CLIENT_ID` and `APS_CLIENT_SECRET` in `.dev.vars.drive` (every conversion costs
+Flex tokens there too), or run `node scripts/fake-aps.mjs` (a stand-in for APS, on port 7409) and
+set `APS_BASE=http://127.0.0.1:7409` with its made-up id and secret.
 
 ## Print sheets
 

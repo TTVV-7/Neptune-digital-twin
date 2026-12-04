@@ -43,6 +43,8 @@
     "test:trench-shoring": "node --test scripts/test-trench-shoring.mjs",
     "test:manhole": "node --test scripts/test-manhole.mjs",
     "test:concrete": "node --test scripts/test-concrete.mjs",
+    "test:dwg": "node --test scripts/test-dwg.mjs",
+    "test:dwg-ui": "node --test scripts/test-dwg-ui.mjs",
     "test:rebar": "node --test scripts/test-rebar.mjs",
     "test:concrete-ui": "node --test scripts/test-concrete-ui.mjs",
     "test:concrete-bugs-ui": "node --test scripts/test-concrete-bugs-ui.mjs",

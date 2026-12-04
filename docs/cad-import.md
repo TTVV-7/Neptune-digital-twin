@@ -12,8 +12,10 @@ import card and its P panel, and `src/cad-layers.js` / `src/layers.js` its layer
 
 ## Getting a DXF out of AutoCAD
 
-The editor reads **DXF** (Drawing Exchange Format), AutoCAD's open format. It can't read **DWG**,
-AutoCAD's own closed format: a .dwg chosen or dropped is refused with what to do.
+The editor reads **DXF** (Drawing Exchange Format), AutoCAD's open format. A **DWG**, AutoCAD's own
+closed format, is sent to the server and converted to DXF by AutoCAD in Autodesk's cloud (Autodesk
+Platform Services' Design Automation; [build.md, "DWG drawings"](build.md#dwg-drawings)), then
+opened as that DXF; until the owner has set that up, a .dwg is refused with what to do (below).
 
 - **In AutoCAD:** `SAVEAS` (or File > Save As), *Files of type*: **AutoCAD 2018 DXF** (any DXF from
   R12 on works), Save. Keep it **ASCII**, the default: a binary DXF is refused too (*Tools > Options*
@@ -241,7 +243,7 @@ layers away.
   middle, and a dimension traced over the pit measuring 10 m; a click on a line selects it, beside
   it doesn't, a locked layer passes it through; units changed and undone; a base point picked; saved
   and reloaded the same; deleted and undone; replaced by a revision and undone; a print sheet with its
-  lines and words; feet at a level, turned; a DWG and a binary DXF refused. `TEST_SCREENSHOTS=<dir>`
+  lines and words; feet at a level, turned; a DWG (where DWG import isn't set up) and a binary DXF refused. `TEST_SCREENSHOTS=<dir>`
   keeps pictures of each.
 - `npm run test:pdf` (Node, PDFs made by `scripts/pdf-fixtures.mjs`): a page by hand (lines, `re`,
   a closed path, a bézier, a circle, `cm`, a clip, text turned and invisible), `/Rotate`; optional

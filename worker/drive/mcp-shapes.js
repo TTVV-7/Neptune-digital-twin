@@ -21,6 +21,7 @@ import { DxfError, parseDxf } from '../../src/dxf.js';
 import { POINT_MM, PdfError, parsePdf, pdfInMillimetres, pdfReferences, pdfScale } from '../../src/pdf.js';
 import { KIND as UNDERLAY, UNITS, decodeLayer, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, simplifyLine, underlayRoom } from '../../src/cad-underlay-design.js';
 import { base64 } from './site-view.js';
+import { DWG_BYTES, DwgError, convertDwg, isDwg } from './dwg.js';
 import { sectionView } from './section-view.js';
 import { savedSectionSources } from '../../src/section-sources.js';
 
@@ -62,8 +63,8 @@ export const SHAPE_TOOLS = [
 		annotations: { readOnlyHint: true }, run: viewSection,
 	},
 	{
-		name: 'import_underlay', title: 'Import a CAD underlay', description: 'A DXF drawing, or a page of a vector PDF plotted from CAD (a structural sheet), as an underlay to trace (the editor\'s CAD import): dxf (the file\'s text), pdf (the PDF, base64) or url (https, a .dxf or .pdf). A PDF takes page (1 on) and scale: \'1:50\', an imperial one (\'1/4" = 1\'-0"\'), or { ref: [ { page: [ x, y ], site: [ east, north ] }, a second one ] }: two points of the sheet (PDF points, 1/72 in, from its bottom left as shown) where they are on the site, which fix its scale, turn and place; its layers are its own (optional content) or else its colours; a scanned page is refused. A DXF\'s units: what a drawing unit is (the DXF\'s own, else guessed). placement: site (its coordinates are metres, in its units, east and north of the site point; a PDF\'s, its sheet\'s corner on the site point), centre (its middle on the site point), or { base: [ x, y ] in drawing units (a PDF\'s in points), at: [ east, north ] }; rotation (degrees clockwise); level (m above the site point, or level_el; omitted, draped on the ground). Kept within the project\'s room (hatch, then text left out, then lines simplified; layers: [ names ] imports only those). Its layers then feed outline_from / path_from on add_concrete, add_existing and add_trench; list_layers lists them.',
-		inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, dxf: { type: 'string', description: 'the DXF file\'s text' }, pdf: { type: 'string', description: 'a vector PDF, base64' }, url: { type: 'string', description: 'https URL of a .dxf or .pdf' }, page: { type: 'integer', minimum: 1, default: 1, description: 'a PDF\'s page' }, scale: { description: 'a PDF\'s: \'1:50\', \'1/4" = 1\'-0"\', or { ref: [ { page: [ x, y ], site: [ east, north ] }, two ] }' }, name: { type: 'string', description: 'its file name (default from the URL, else drawing.dxf or drawing.pdf)' }, units: { type: 'string', enum: Object.keys( UNITS ) }, layers: { type: 'array', items: { type: 'string' }, description: 'only these of its layers (all by default): for a drawing too big for the project' }, placement: { description: 'site, centre, or { base: [ x, y ], at: [ east, north ] }' }, rotation: { type: 'number', default: 0 }, level: { type: 'number' }, level_el: { type: 'number' } }, required: [ 'project_id' ] },
+		name: 'import_underlay', title: 'Import a CAD underlay', description: 'A DXF drawing, or a page of a vector PDF plotted from CAD (a structural sheet), as an underlay to trace (the editor\'s CAD import): dxf (the file\'s text), pdf (the PDF, base64), dwg (a DWG, base64) or url (https, a .dxf, .dwg or .pdf). A DWG (or a URL\'s file that is one) is converted to DXF by Autodesk first (AutoCAD in its cloud, up to a minute or two; a few new ones a day an account) and imported as that DXF. A PDF takes page (1 on) and scale: \'1:50\', an imperial one (\'1/4" = 1\'-0"\'), or { ref: [ { page: [ x, y ], site: [ east, north ] }, a second one ] }: two points of the sheet (PDF points, 1/72 in, from its bottom left as shown) where they are on the site, which fix its scale, turn and place; its layers are its own (optional content) or else its colours; a scanned page is refused. A DXF\'s units: what a drawing unit is (the DXF\'s own, else guessed). placement: site (its coordinates are metres, in its units, east and north of the site point; a PDF\'s, its sheet\'s corner on the site point), centre (its middle on the site point), or { base: [ x, y ] in drawing units (a PDF\'s in points), at: [ east, north ] }; rotation (degrees clockwise); level (m above the site point, or level_el; omitted, draped on the ground). Kept within the project\'s room (hatch, then text left out, then lines simplified; layers: [ names ] imports only those). Its layers then feed outline_from / path_from on add_concrete, add_existing and add_trench; list_layers lists them.',
+		inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, dxf: { type: 'string', description: 'the DXF file\'s text' }, pdf: { type: 'string', description: 'a vector PDF, base64' }, dwg: { type: 'string', description: 'a DWG, base64 (converted to DXF by Autodesk)' }, url: { type: 'string', description: 'https URL of a .dxf, .dwg or .pdf' }, page: { type: 'integer', minimum: 1, default: 1, description: 'a PDF\'s page' }, scale: { description: 'a PDF\'s: \'1:50\', \'1/4" = 1\'-0"\', or { ref: [ { page: [ x, y ], site: [ east, north ] }, two ] }' }, name: { type: 'string', description: 'its file name (default from the URL, else drawing.dxf or drawing.pdf)' }, units: { type: 'string', enum: Object.keys( UNITS ) }, layers: { type: 'array', items: { type: 'string' }, description: 'only these of its layers (all by default): for a drawing too big for the project' }, placement: { description: 'site, centre, or { base: [ x, y ], at: [ east, north ] }' }, rotation: { type: 'number', default: 0 }, level: { type: 'number' }, level_el: { type: 'number' } }, required: [ 'project_id' ] },
 		run: importUnderlay,
 	},
 	{
@@ -1075,7 +1076,7 @@ async function viewSection( kit, context, args ) {
 // import_underlay.
 async function importUnderlay( kit, context, args ) {
 
-	if ( [ args.dxf, args.pdf, args.url ].filter( given ).length !== 1 ) throw new kit.ToolError( 'dxf (the file\'s text), pdf (a PDF, base64) or url (https, a .dxf or .pdf), one of them' );
+	if ( [ args.dxf, args.pdf, args.dwg, args.url ].filter( given ).length !== 1 ) throw new kit.ToolError( 'dxf (the file\'s text), pdf (a PDF, base64), dwg (a DWG, base64) or url (https, a .dxf, .dwg or .pdf), one of them' );
 	let source = args.dxf;
 	let name = given( args.name ) ? String( args.name ).trim().slice( 0, 100 ) : null;
 	if ( given( args.pdf ) ) {
@@ -1094,6 +1095,25 @@ async function importUnderlay( kit, context, args ) {
 
 	}
 
+	if ( given( args.dwg ) ) {
+
+		const text = String( args.dwg ).replace( /^data:[^,]*,/, '' ).replace( /\s+/g, '' );
+		if ( text.length > Math.ceil( DWG_BYTES / 3 ) * 4 ) throw new kit.ToolError( `dwg: more than ${ DWG_BYTES / 1024 / 1024 } MB` );
+		try {
+
+			source = Uint8Array.from( atob( text ), c => c.charCodeAt( 0 ) );
+
+		} catch {
+
+			throw new kit.ToolError( 'dwg: the DWG\'s bytes as base64' );
+
+		}
+
+		if ( ! isDwg( source ) ) throw new kit.ToolError( `${ name ?? 'dwg' }: it isn't a DWG (a DWG starts with AC10)` );
+		name ??= 'drawing.dwg';
+
+	}
+
 	if ( given( args.url ) ) {
 
 		let url;
@@ -1103,14 +1123,15 @@ async function importUnderlay( kit, context, args ) {
 
 		} catch {
 
-			throw new kit.ToolError( 'url: an https URL of a .dxf or .pdf' );
+			throw new kit.ToolError( 'url: an https URL of a .dxf, .dwg or .pdf' );
 
 		}
 
 		if ( url.protocol !== 'https:' ) throw new kit.ToolError( 'url: https only' );
 		// The project's theirs before anything's fetched for it.
 		await kit.ownProject( context.env, context.account, args.project_id );
-		source = await fetchDxf( kit, url );
+		// (A .dwg may be as big as dwg.js takes; anything else, as big as a DXF.)
+		source = await fetchDxf( kit, url, /\.dwg$/i.test( url.pathname ) ? DWG_BYTES : DXF_BYTES );
 		if ( name === null ) {
 
 			try {
@@ -1124,6 +1145,28 @@ async function importUnderlay( kit, context, args ) {
 			}
 
 		}
+
+	}
+
+	// A DWG (by its first bytes, whatever it's called): converted to DXF by Autodesk (dwg.js), the same
+	// way as the editor's, under the same limits; then read as that DXF.
+	let converted = false;
+	if ( source instanceof Uint8Array && isDwg( source ) ) {
+
+		await kit.ownProject( context.env, context.account, args.project_id );
+		try {
+
+			source = ( await convertDwg( context, source, { account: context.account, name: name ?? 'drawing.dwg' } ) ).dxf;
+			converted = true;
+
+		} catch ( err ) {
+
+			if ( err instanceof DwgError ) throw new kit.ToolError( `${ name ?? 'drawing.dwg' }: ${ err.message }${ err.reason === 'off' ? ' (DWG import isn\'t set up on this server: send the drawing as DXF, from AutoCAD\'s Save As)' : '' }` );
+			throw err;
+
+		}
+
+		name ??= 'drawing.dwg';
 
 	}
 
@@ -1184,7 +1227,7 @@ async function importUnderlay( kit, context, args ) {
 
 		} else throw new kit.ToolError( 'placement: site, centre, or { base: [ x, y ], at: [ east, north ] }' );
 		const level = levelOf( kit, args, 'level', elOf( layout ) );
-		const config = { kind: UNDERLAY, name: name.replace( /\.(dxf|pdf)$/i, '' ), east: placed.east, north: placed.north, up: level, heading: rotation, scale: 1, params: saveUnderlay( placed.params ) };
+		const config = { kind: UNDERLAY, name: name.replace( /\.(dxf|dwg|pdf)$/i, '' ), east: placed.east, north: placed.north, up: level, heading: rotation, scale: 1, params: saveUnderlay( placed.params ) };
 		layout.items.push( config );
 		const box = extentsOf( config );
 		const k = Number( UNITS[ params.units ]?.metres ?? 1 );
@@ -1192,7 +1235,7 @@ async function importUnderlay( kit, context, args ) {
 		const notes = report.warnings.length ? ` ${ report.warnings.join( '. ' ) }.` : '';
 		const what = pdf
 			? `${ name } page ${ pdf.page } of ${ pdf.count } (index ${ layout.items.length - 1 }) as a CAD underlay at 1:${ round( pdf.ratio ) }${ pdf.ref ? ' (by your two points)' : '' } (a point on the sheet is ${ round3( pdf.mm ) } mm on the site; the sheet is ${ Math.round( pdf.width ) } × ${ Math.round( pdf.height ) } points)`
-			: `${ name } (index ${ layout.items.length - 1 }) as a CAD underlay: units ${ params.units } (${ report.guessedUnits ? 'guessed: give units if that\'s wrong' : 'as the DXF says' }; a unit is ${ k } m)`;
+			: `${ name } (index ${ layout.items.length - 1 })${ converted ? ' (converted to DXF by Autodesk)' : '' } as a CAD underlay: units ${ params.units } (${ report.guessedUnits ? 'guessed: give units if that\'s wrong' : 'as the DXF says' }; a unit is ${ k } m)`;
 		const where = pdf?.ref ? `its point (${ pdf.ref.base.map( round ).join( ', ' ) }) on the sheet at (${ placed.east }, ${ placed.north })` : placement === 'site' ? `by its own coordinates (${ pdf ? 'its sheet\'s bottom left corner on the site point' : 'metres east and north of the site point, in its units' })` : placement === 'centre' ? 'with its middle on the site point' : `its point (${ placement.base.join( ', ' ) }) at (${ placed.east }, ${ placed.north })`;
 		return `Imported ${ what }, ${ Math.round( report.bytes / 1000 ) } kB of the project's ${ Math.round( room / 1000 ) } kB of room, placed ${ where }${ rotation ? `, turned ${ rotation }°` : '' }${ level === null ? ', draped on the ground' : `, flat at ${ level } m` }. On the site it spans ${ round( box.east0 ) } to ${ round( box.east1 ) } m east, ${ round( box.north0 ) } to ${ round( box.north1 ) } m north. ${ layers.length } layers: ${ layers.join( '; ' ) }.${ notes } list_layers gives each layer's extents; add_concrete, add_existing and add_trench take outline_from / path_from { layer, near }.`;
 
@@ -1230,8 +1273,8 @@ async function pdfDrawing( kit, bytes, name, args ) {
 }
 
 // A DXF by https URL: redirects followed by hand (at most DXF_HOPS, each https), its body read as it
-// comes and refused past DXF_BYTES, all within DXF_WAIT. Its bytes.
-export async function fetchDxf( kit, url ) {
+// comes and refused past `most` (DXF_BYTES, or a DWG's DWG_BYTES), all within DXF_WAIT. Its bytes.
+export async function fetchDxf( kit, url, most = DXF_BYTES ) {
 
 	const signal = AbortSignal.timeout( DXF_WAIT );
 	let res = null;
@@ -1259,8 +1302,8 @@ export async function fetchDxf( kit, url ) {
 
 	if ( ! res.ok ) throw new kit.ToolError( `url: couldn't fetch it (HTTP ${ res.status })` );
 	const length = Number( res.headers.get( 'content-length' ) );
-	const tooBig = () => new kit.ToolError( `url: more than ${ DXF_BYTES / 1e6 | 0 } MB, more than a DXF can be here` );
-	if ( length > DXF_BYTES ) {
+	const tooBig = () => new kit.ToolError( `url: more than ${ most / 1e6 | 0 } MB, more than a ${ most > DXF_BYTES ? 'DWG' : 'DXF' } can be here` );
+	if ( length > most ) {
 
 		await res.body?.cancel().catch( () => {} );
 		throw tooBig();
@@ -1277,7 +1320,7 @@ export async function fetchDxf( kit, url ) {
 			const { done, value } = await reader.read();
 			if ( done ) break;
 			total += value.length;
-			if ( total > DXF_BYTES ) {
+			if ( total > most ) {
 
 				await reader.cancel().catch( () => {} );
 				throw tooBig();

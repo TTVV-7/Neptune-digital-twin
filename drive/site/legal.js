@@ -245,7 +245,7 @@ function contactPage( contact ) {
 // should read the Terms, Privacy Policy and Refunds once before Build Pro is sold, and they change
 // here when what Build does changes.
 
-export const BUILD_UPDATED = '24 November 2026';
+export const BUILD_UPDATED = '4 December 2026';
 // As Checkout charges them (docs/build.md, "The owner's steps"): change them with the Stripe prices
 // and BUILD_PRICE_LABEL_MONTHLY and BUILD_PRICE_LABEL_ANNUAL, never one without the others.
 export const BUILD_PRICES = { monthly: 'US$5 a month', annual: 'US$50 a year' };
@@ -473,6 +473,7 @@ function buildPrivacy( contact ) {
 		<li><b>Signing in:</b> a random token in the sign-in cookie, of which only a hash is kept.</li>
 		<li><b>Your projects:</b> each one's name, the site's name or address and where it is (latitude and longitude), and the layout: what's placed where, and the areas you draw.</li>
 		<li><b>Your logo</b>, if you upload one, and the tokens of the share links you make.</li>
+		<li><b>DWG drawings</b> you import: converted to DXF on our server, which keeps the converted drawing for 30 days, by a fingerprint of the file and not with your account, so the same file isn't converted twice; and how many you've converted today, for the daily limit.</li>
 		<li><b>Your plan and payments:</b> your plan, and Stripe's references for you as a customer and for your subscription, invoices and charges, with their amounts, dates, renewal and cancelling, refunds and disputes. Stripe collects your card, billing address and any tax ID; we never see your card number.</li>
 		<li><b>Claude and other AI apps</b>, if you connect one: the app's name and web address as it registers itself, its access tokens (kept only as hashes), and a log of when it made each call.</li>
 		<li><b>Use:</b> each 3D map view (whose allowance it counted against, on which plan, and when), and daily totals of how Build is used that don't tell one person from another.</li>
@@ -492,6 +493,7 @@ function buildPrivacy( contact ) {
 		<li><b>Google</b> provides the 3D map: your browser asks Google for it directly, so Google sees your IP address and the area you're looking at. Google also runs sign-in when you press its button. Google's use is under the <a href="${ GOOGLE_PRIVACY }">Google Privacy Policy</a>.</li>
 		<li><b>Stripe</b> takes payments and works out tax, under <a href="https://stripe.com/privacy">its privacy policy</a>.</li>
 		<li><b>OpenStreetMap</b> answers address searches through our server, so it never sees your IP address; so does Google's Geocoding service, for street addresses OpenStreetMap can't place exactly.</li>
+		<li><b>Autodesk</b> converts a DWG drawing you import to DXF (with AutoCAD, in Autodesk Platform Services): the file is sent to Autodesk through our server, and deleted from Autodesk's storage once it's converted. Autodesk's use is under <a href="https://www.autodesk.com/company/legal-notices-trademarks/privacy-statement">its privacy statement</a>.</li>
 		<li><b>Anthropic</b> (or another AI app's maker), only if you connect its app, under your own agreement with it.</li>
 	</ul>
 	<p>Nothing is sold, or shared for advertising. These services keep data in the United States and elsewhere outside Canada, where other laws apply; we use them under their data protection terms, including the safeguards they offer for information from the EU and the UK.</p>
@@ -499,6 +501,7 @@ function buildPrivacy( contact ) {
 	<ul>
 		<li>Your account, projects and logo: until you delete them or close your account. Deleting your account deletes its projects at once; an account we close has its projects deleted within 30 days.</li>
 		<li>Map view and AI app call logs: up to 13 months.</li>
+		<li>Converted DWG drawings: 30 days; the day's count of conversions: until the day ends.</li>
 		<li>Payment records: six years, as Canadian tax law requires.</li>
 		<li>Database backups: up to 30 days more.</li>
 	</ul>

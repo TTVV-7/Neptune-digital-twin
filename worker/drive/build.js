@@ -8,6 +8,7 @@ import { deleteAccount, disconnectClient, exportAccount, getAccount } from './bu
 import { countDaily } from './stats.js';
 import { METRICS } from '../../src/drive-app/stats-protocol.js';
 import { blankOf } from '../../src/blank-site.js';
+import { dwgToDxf } from './dwg.js';
 
 // World Drive Build (worlddrive.app/build/, docs/build.md): the construction mock-up app (the
 // Neptune digital twin's app, built for World Drive by vite.drive.config.js's buildApp) on World
@@ -88,6 +89,7 @@ const ROUTES = [
 	[ 'GET', 'shared-items', () => json( { items: [] } ) ],
 	[ 'GET', 'placements', () => json( { placements: {} } ) ],
 ];
+// And POST dwg-to-dxf: a DWG converted to DXF by Autodesk (dwg.js), taken before these (buildApi).
 
 export function isBuildApi( url ) {
 
@@ -102,9 +104,17 @@ export async function buildApi( context ) {
 	const { request, url } = context;
 	const site = request.headers.get( 'Sec-Fetch-Site' );
 	if ( site && site !== 'same-origin' && site !== 'none' ) throw new HttpError( 403, 'Forbidden' );
-	checkSameOrigin( request, url );
 	const prefix = PREFIXES.find( p => url.pathname.startsWith( p ) );
 	const parts = url.pathname.slice( prefix.length ).split( '/' );
+	// A DWG to convert to DXF (dwg.js): its bytes, not JSON, so it makes its own same-origin checks.
+	if ( parts.join( '/' ) === 'dwg-to-dxf' ) {
+
+		if ( request.method !== 'POST' ) throw new HttpError( 405, 'Method not allowed', {}, { Allow: 'POST' } );
+		return await dwgToDxf( context );
+
+	}
+
+	checkSameOrigin( request, url );
 	let allowed = [];
 	for ( const [ method, path, handler ] of ROUTES ) {
 
