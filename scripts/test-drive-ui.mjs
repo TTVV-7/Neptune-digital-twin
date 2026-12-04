@@ -7198,18 +7198,20 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 
 	} );
 
-	test( 'a ⭐ by a supporter\'s name on the leaderboard', async () => {
+	test( 'a supporter\'s name in gold on the leaderboard (since 2026-12-04; a ⭐ by it before)', async () => {
 
 		const page = await leaderboardPage( { rows: [ { ...ROWS[ 0 ], supporter: true }, ROWS[ 1 ], { ...ROWS[ 2 ], supporter: 'yes' } ] } );
 		await testPad( page );
 		await page.locator( '#globe-ui .board-open' ).click();
 		const rows = page.locator( '#leaderboard .rows li' );
 		await rows.first().waitFor();
-		assert.deepEqual( await rows.locator( '.who b' ).allTextContents(), [ 'Ace⭐', 'Speed Demon', 'Zoë' ] );
-		const star = rows.first().locator( '.supporter-star' );
-		assert.equal( await star.getAttribute( 'aria-label' ), 'Supporter Pass' );
-		assert.equal( await star.getAttribute( 'title' ), 'Supporter Pass' );
-		assert.equal( await rows.locator( '.supporter-star' ).count(), 1 );
+		// (A screen reader hears it said: the hidden words after the name.)
+		assert.deepEqual( await rows.locator( '.who b' ).allTextContents(), [ 'Ace (Supporter Pass)', 'Speed Demon', 'Zoë' ] );
+		const gold = rows.first().locator( '.who b.gold-name' );
+		assert.equal( await gold.getAttribute( 'title' ), 'Supporter Pass' );
+		assert.equal( await gold.locator( '.sr-only' ).evaluate( said => getComputedStyle( said ).position ), 'absolute' );
+		assert.equal( await rows.locator( '.gold-name' ).count(), 1 );
+		assert.equal( await rows.locator( '.supporter-star' ).count(), 0 );
 		await shot( page, 'pass-6-board-star' );
 		await page.context().close();
 

@@ -1,4 +1,5 @@
 import { createPlayer, getBoard, postScore, renamePlayer } from './api.js';
+import { goldName } from './gold-name.js';
 import { LEVEL_MAX, levelLine } from './levels.js';
 import { storage } from './places.js';
 import { WORLDS, isWorld } from './worlds.js';
@@ -479,16 +480,8 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		const place = on && typeof row.place === 'string' && row.place.endsWith( ` (${ on })` ) ? row.place.slice( 0, - ` (${ on })`.length ) : row.place;
 		const what = [ row.tricks, place, vehicle, when ].filter( Boolean ).join( ' · ' );
 		const who = Object.assign( document.createElement( 'span' ), { className: 'who' } );
-		const name = Object.assign( document.createElement( 'b' ), { textContent: row.name } );
-		// A Supporter Pass holder's (supporter.js).
-		if ( row.supporter === true ) {
-
-			const star = Object.assign( document.createElement( 'span' ), { className: 'supporter-star', textContent: '⭐', title: 'Supporter Pass' } );
-			star.setAttribute( 'role', 'img' );
-			star.setAttribute( 'aria-label', 'Supporter Pass' );
-			name.append( star );
-
-		}
+		// A Supporter Pass holder's in gold (gold-name.js; supporter.js).
+		const name = goldName( row.name, row.supporter === true, { said: true } );
 
 		// Their level and title, as the Worker has them now.
 		const level = Number.isInteger( row.level ) && row.level >= 1 && row.level <= LEVEL_MAX ? levelLine( row.level, row.title ) : '';

@@ -502,7 +502,7 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
 		const sheet = page.locator( '#pass' );
 		// The Earth drives first (since 2026-12-04, the owner's call), then live weather, new.
-		assert.match( await sheet.textContent(), /30 Earth drives a day[\s\S]*Instead of 1[\s\S]*Live weather[\s\S]*38 more rides[\s\S]*whole Garage[\s\S]*on the leaderboard/ );
+		assert.match( await sheet.textContent(), /30 Earth drives a day[\s\S]*Instead of 1[\s\S]*Live weather[\s\S]*38 more rides[\s\S]*whole Garage[\s\S]*in gold on the leaderboard/ );
 		assert.match( ( await sheet.locator( '.perks > li' ).first().textContent() ).trim(), /^30 Earth drives a day/ );
 		assert.match( await sheet.locator( '.rides' ).textContent(), /Thirteen cars, eighteen work vehicles and seven built rides; levels bring nineteen of them too\./ );
 		// Each ride named by its picture, for a screen reader too.
@@ -519,9 +519,9 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await sheet.locator( '.weather .weather-chip' ).textContent(), '12°C · Light rain · 30 km/h wind' );
 		assert.deepEqual( await sheet.locator( '.weather .sky b' ).allTextContents(), [ 'Clear', 'Clouds', 'Fog', 'Rain', 'Snow', 'Storms' ] );
 		assert.equal( await sheet.locator( '.weather .sky' ).first().evaluate( tile => getComputedStyle( tile ).backgroundImage.includes( 'gradient' ) ), true );
-		// The Garage's real colours, the leaderboard's ⭐ on a row, and XP and drives as numbers.
+		// The Garage's real colours, a leaderboard row with the name in gold, and XP and drives as numbers.
 		assert.ok( await sheet.locator( '.garage .swatch' ).count() >= 20 );
-		assert.equal( await sheet.locator( '.board-row .star' ).textContent(), '⭐' );
+		assert.equal( await sheet.locator( '.board-row .gold-name' ).textContent(), 'You' );
 		// The sheet scrolls; Buy and signing in stay on a laptop's screen (1280 × 800) under it.
 		assert.ok( await sheet.locator( '.buy-area' ).evaluate( area => area.getBoundingClientRect().bottom <= innerHeight ) );
 		await sheet.locator( '.scroll' ).evaluate( scroll => scroll.scrollTo( 0, scroll.scrollHeight ) );

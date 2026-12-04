@@ -1,4 +1,5 @@
 import './challenges.css';
+import { goldName } from './gold-name.js';
 import {
 	Color, CylinderGeometry, DataTexture, DoubleSide, InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, OctahedronGeometry, Quaternion,
 	LinearFilter, Shape, ShapeGeometry, TorusGeometry, Vector2, Vector3,
@@ -664,22 +665,14 @@ export function setUpChallenges( app ) {
 
 	}
 
-	// A board's row: the rank, the name (a supporter's ⭐ and their level as the leaderboard shows
+	// A board's row: the rank, the name (a supporter's in gold, and their level as the leaderboard shows
 	// them), the ride and the time.
 	function rowItem( row, own = false ) {
 
 		const li = document.createElement( 'li' );
 		li.classList.toggle( 'me', own );
 		const who = el( 'span', 'who' );
-		const name = el( 'b', '', row.name );
-		if ( row.supporter === true ) {
-
-			const star = el( 'span', 'supporter-star', '⭐' );
-			star.setAttribute( 'role', 'img' );
-			star.setAttribute( 'aria-label', 'Supporter Pass' );
-			name.append( star );
-
-		}
+		const name = goldName( row.name, row.supporter === true, { said: true } );
 
 		who.append( name );
 		if ( Number.isInteger( row.level ) && row.level >= 1 && row.level <= LEVEL_MAX ) who.append( el( 'span', 'lvl', levelLine( row.level, row.title ) ) );

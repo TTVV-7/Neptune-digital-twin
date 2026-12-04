@@ -1,4 +1,5 @@
 import { Box3, Group, MathUtils, Quaternion, Vector3 } from 'three';
+import { goldName } from './gold-name.js';
 import { clone as cloneModel } from 'three/addons/utils/SkeletonUtils.js';
 import { createDriveFx } from '../drive-fx.js';
 import { specFor } from '../drive.js';
@@ -621,8 +622,8 @@ export function createGhosts( { scene, earth, frame = () => earth, camera, vehic
 		const pop = Object.assign( document.createElement( 'span' ), { className: 'pop', hidden: true } );
 		const label = Object.assign( document.createElement( 'span' ), { className: 'label' } );
 		// Names are other people's: only ever text.
-		label.append( Object.assign( document.createElement( 'b' ), { textContent: name } ) );
-		if ( star ) label.append( Object.assign( document.createElement( 'span' ), { className: 'star', textContent: '⭐', title: 'Supporter' } ) );
+		// A supporter's in gold (gold-name.js).
+		label.append( goldName( name, !! star ) );
 		root.append( honk, pop, label );
 		// A player's level and title, small under the name ("Lv 12 · Drifter"); a guest has none.
 		if ( level ) root.append( Object.assign( document.createElement( 'span' ), { className: 'level', textContent: levelLine( level, title ) } ) );

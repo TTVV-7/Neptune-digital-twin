@@ -49,38 +49,9 @@
 	display: block;
 }
 
-/* A supporter's initial: the pass's mark, gold, a light sweeping across it now and then. */
-.me-open.supporter .initial {
-	background: linear-gradient( 100deg, #b8860b 0%, #ffd23f 30%, #fff6c4 45%, #ffd23f 60%, #b8860b 100% ) 0 0 / 250% 100%;
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
-	animation: gold-sweep 4s ease-in-out infinite;
-}
-
+/* A supporter's initial: in gold, as a supporter's name is everywhere (supporter.css's .gold-name). */
 .me-open.supporter {
 	border-color: rgba( 255, 210, 63, 0.55 );
-}
-
-@keyframes gold-sweep {
-
-	0%, 55% {
-		background-position: 100% 0;
-	}
-
-	100% {
-		background-position: -50% 0;
-	}
-
-}
-
-@media ( prefers-reduced-motion: reduce ) {
-
-	.me-open.supporter .initial {
-		animation: none;
-		background-position: 40% 0;
-	}
-
 }
 
 /* The panel. */
