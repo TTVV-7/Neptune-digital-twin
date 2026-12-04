@@ -1187,6 +1187,9 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		const present = entries.filter( e => models.entries.includes( e ) );
 		const targets = present.filter( e => ! e.locked );
+		// What's set in them (anchor rods in a pour: their kind's follows) goes with them.
+		const ids = new Set( targets.map( e => e.id ).filter( Boolean ) );
+		for ( const e of models.entries ) if ( ! e.locked && ! targets.includes( e ) && ids.has( getKind( e.kind )?.follows?.( e.params ) ) ) targets.push( e );
 		const kept = present.length - targets.length;
 		if ( targets.length === 0 ) {
 

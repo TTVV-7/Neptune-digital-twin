@@ -441,3 +441,28 @@ test( 'add_embed install: post-installed (HIT-RE500 V3, embedded 200) into a new
 	assert.match( ( await tool( 'add_concrete_batch', { project_id: project, elements: [ { element: 'embed', into: 0 } ] } ) ).text, /version: an element names a get_project index/ );
 
 } );
+
+test( 'move_item and remove_items: anchor rods set in a pour move, turn and go with it', async () => {
+
+	let { items, version } = await listed();
+	const before = items.length;
+	ok( await tool( 'add_concrete_batch', { project_id: project, version, elements: [
+		{ element: 'column', east: 50, north: 5, width: 0.8, height: 1.2, label: 'P20' },
+		{ element: 'embed', into: '$0', rows: 2, cols: 2, spacing: 0.3, label: 'AR20' },
+	] } ) );
+	( { items, version } = await listed() );
+	const rods = items.findIndex( i => i.label === 'AR20' );
+	// The rods off its middle, so a turn swings them round it.
+	ok( await tool( 'move_item', { project_id: project, version, index: rods, east: 50.2, north: 5 } ) );
+	( { items, version } = await listed() );
+	const moved = ok( await tool( 'move_item', { project_id: project, version, index: before, east: 60, north: 0, heading: 90 } ) );
+	assert.match( moved.text, /AR20 \(set in it\) moved with it/ );
+	( { items, version } = await listed() );
+	assert.deepEqual( [ items[ rods ].east, items[ rods ].north, items[ rods ].heading ], [ 60, - 0.2, 90 ] );
+	const gone = ok( await tool( 'remove_items', { project_id: project, version, indexes: [ before ] } ) );
+	assert.match( gone.text, /Removed 2: / );
+	( { items } = await listed() );
+	assert.equal( items.length, before );
+	assert.ok( ! items.some( i => i.label === 'AR20' || i.label === 'P20' ) );
+
+} );

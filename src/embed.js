@@ -59,6 +59,7 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 
 	};
 	const mm = m => Math.round( m * 1000 );
+	const round3 = v => Math.round( v * 1000 ) / 1000;
 	registerKind( EMBED, {
 		// Every P panel edit is a step Ctrl+Z takes back (placement.js).
 		undoable: true,
@@ -67,6 +68,8 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 		build: params => buildEmbed( params ),
 		normalize: normaliseEmbed,
 		save: saveEmbed,
+		// The pour (or existing work) they're set in, by id: deleted with it (sidebar.js).
+		follows: params => params.on || null,
 		// On the ground under it until fit() raises it to the concrete's top.
 		snap: 'median',
 		solid: false,
@@ -111,12 +114,67 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 			{ label: 'checks', note: true, section: 'Notes', get: entry => take( entry ).flags.map( f => `${ f.text } (${ f.source })` ).join( ' ' ) },
 		],
 	} );
-	models.addEventListener( 'add', ( { entry } ) => entry.kind === EMBED && fit( entry ) );
+	// Moved or turned with the pour they're in. Where each was last seen (east, north, heading), and
+	// where the rods stand in their pour's frame: after a batch of changes (follow), rods whose pour
+	// moved and they didn't are put back where they stood in it; rods moved themselves (or with it, a
+	// selection of both) keep where they now are. An undone move of the pour takes them back too.
+	const seen = new WeakMap(); // entry -> { east, north, heading }
+	const inFrame = new WeakMap(); // rods -> { into, u, v, turn }
+	const at = entry => ( { east: entry.state.east, north: entry.state.north, heading: entry.state.heading } );
+	const moved = ( was, entry ) => !! was && ( was.east !== entry.state.east || was.north !== entry.state.north || was.heading !== entry.state.heading );
+	const turn = ( e, n, degrees ) => {
+
+		const a = degrees * Math.PI / 180;
+		return [ e * Math.cos( a ) + n * Math.sin( a ), n * Math.cos( a ) - e * Math.sin( a ) ];
+
+	};
+	let following = false;
+	function follow() {
+
+		following = false;
+		for ( const entry of embeds() ) {
+
+			const into = intoOf( entry );
+			const frame = inFrame.get( entry );
+			if ( into && frame?.into === into && moved( seen.get( into ), into ) && ! moved( seen.get( entry ), entry ) ) {
+
+				const [ e, n ] = turn( frame.u, frame.v, into.state.heading );
+				entry.state.east = round3( into.state.east + e );
+				entry.state.north = round3( into.state.north + n );
+				entry.state.heading = ( ( into.state.heading + frame.turn ) % 360 + 360 ) % 360;
+				models.apply( entry );
+
+			} else if ( into ) {
+
+				const [ u, v ] = turn( entry.state.east - into.state.east, entry.state.north - into.state.north, - into.state.heading );
+				inFrame.set( entry, { into, u, v, turn: entry.state.heading - into.state.heading } );
+
+			} else inFrame.delete( entry );
+			seen.set( entry, at( entry ) );
+			if ( into ) seen.set( into, at( into ) );
+
+		}
+
+	}
+	const later = () => {
+
+		if ( following ) return;
+		following = true;
+		queueMicrotask( follow );
+
+	};
+	models.addEventListener( 'add', ( { entry } ) => {
+
+		if ( entry.kind === EMBED ) fit( entry );
+		later();
+
+	} );
 	models.addEventListener( 'change', ( { entry } ) => {
 
 		if ( entry.kind === EMBED ) fit( entry );
 		// The pour they're in moved, or its levels changed: they follow its top.
 		else if ( entry.id ) for ( const e of embeds() ) if ( e.params.on === entry.id ) fit( e );
+		if ( entry.kind === EMBED || ( entry.id && embeds().some( e => e.params.on === entry.id ) ) ) later();
 
 	} );
 	datum?.onChange( () => {

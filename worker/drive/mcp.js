@@ -3051,6 +3051,21 @@ function refuseLocked( layout, indexes ) {
 
 }
 
+// What's set in an item and follows it (anchor rods in a pour: params.on its id).
+function followersOf( layout, item ) {
+
+	return item?.id ? layout.items.filter( other => other !== item && other.kind === 'embed' && other.params?.on === item.id ) : [];
+
+}
+
+// (east, north) turned clockwise by degrees, as a heading turns.
+function turnBy( east, north, degrees ) {
+
+	const a = degrees * Math.PI / 180;
+	return [ east * Math.cos( a ) + north * Math.sin( a ), north * Math.cos( a ) - east * Math.sin( a ) ];
+
+}
+
 async function moveItem( context, args ) {
 
 	return await change( context, args.project_id, layout => {
@@ -3058,10 +3073,24 @@ async function moveItem( context, args ) {
 		const i = index( layout, args.index );
 		refuseLocked( layout, [ i ] );
 		const item = layout.items[ i ];
+		const was = { east: Number( item.east ) || 0, north: Number( item.north ) || 0, heading: Number( item.heading ) || 0 };
 		if ( args.east !== undefined ) item.east = where( { east: args.east, north: 0 } ).east;
 		if ( args.north !== undefined ) item.north = where( { east: 0, north: args.north } ).north;
 		if ( args.heading !== undefined ) item.heading = turned( args.heading );
-		return `Moved ${ item.name } to ${ item.east } m east, ${ item.north } m north, facing ${ item.heading }°.`;
+		// Anchor rods set in it move and turn with it, where they stood in it (as in the editor).
+		const rods = followersOf( layout, item ).filter( rod => rod.locked !== true );
+		for ( const rod of rods ) {
+
+			const [ u, v ] = turnBy( ( Number( rod.east ) || 0 ) - was.east, ( Number( rod.north ) || 0 ) - was.north, - was.heading );
+			const [ e, n ] = turnBy( u, v, item.heading );
+			rod.east = round( item.east + e );
+			rod.north = round( item.north + n );
+			rod.heading = turned( ( Number( rod.heading ) || 0 ) + item.heading - was.heading );
+
+		}
+
+		const withIt = rods.length ? ` ${ rods.map( rod => rod.params?.label || rod.name ).join( ', ' ) } (set in it) moved with it.` : '';
+		return `Moved ${ item.name } to ${ item.east } m east, ${ item.north } m north, facing ${ item.heading }°.${ withIt }`;
 
 	}, { version: args.version ?? null } );
 
@@ -3074,6 +3103,8 @@ async function removeItems( context, args ) {
 	return await change( context, args.project_id, layout => {
 
 		const gone = new Set( indexes.map( i => index( layout, i ) ) );
+		// Anchor rods set in what goes go with it (as in the editor).
+		for ( const i of [ ...gone ] ) for ( const rod of followersOf( layout, layout.items[ i ] ) ) gone.add( layout.items.indexOf( rod ) );
 		refuseLocked( layout, [ ...gone ] );
 		const names = [ ...gone ].map( i => layout.items[ i ] );
 		layout.items = layout.items.filter( ( _, i ) => ! gone.has( i ) );

@@ -184,3 +184,73 @@ test( 'every P panel edit to a pour, an extruded pour, existing work and anchor 
 	assert.deepEqual( errors, [] );
 
 } );
+
+const key = ( code, opts = {} ) => page.evaluate( ( [ code, opts ] ) => window.dispatchEvent( new KeyboardEvent( 'keydown', { code, key: code.replace( 'Key', '' ).toLowerCase(), shiftKey: !! opts.shift, bubbles: true } ) ), [ code, opts ] );
+const rounded = v => Math.round( v * 1000 ) / 1000;
+// Moves an item by (east, north), as dragging it does.
+const shove = ( label, east, north ) => page.evaluate( ( [ label, east, north ] ) => {
+
+	const e = window.twin.models.entries.find( e => e.params?.label === label );
+	e.state.east += east;
+	e.state.north += north;
+	window.twin.models.apply( e );
+
+}, [ label, east, north ] );
+
+test( 'anchor rods move and turn with the pedestal they\'re set in, back with Ctrl+Z, and are deleted with it', async () => {
+
+	// The rods 100 mm east of the pedestal's middle, so turning it swings them round.
+	await load( [ PAD, PEDESTAL, { ...RODS, east: 0.1 } ] );
+	await select( 'C1' );
+	await frames( 2 );
+	await key( 'KeyR' );
+	await frames( 3 );
+	const column = await entryOf( 'C1' );
+	const rods = await entryOf( 'AR1' );
+	assert.notEqual( column.heading, 0, 'R turned the pedestal' );
+	assert.equal( rods.heading, column.heading, 'the rods turned with it' );
+	const a = column.heading * Math.PI / 180;
+	assert.equal( rounded( rods.east - column.east ), rounded( 0.1 * Math.cos( a ) ), 'the rods swung round its middle (east)' );
+	assert.equal( rounded( rods.north - column.north ), rounded( - 0.1 * Math.sin( a ) ), 'the rods swung round its middle (north)' );
+	await shot( 'rods-turned-with-pedestal' );
+
+	// Moved: they keep where they stood in it.
+	await shove( 'C1', 2, - 1 );
+	await frames( 2 );
+	const movedRods = await entryOf( 'AR1' );
+	assert.equal( rounded( movedRods.east - rods.east ), 2, 'moved east with it' );
+	assert.equal( rounded( movedRods.north - rods.north ), - 1, 'moved north with it' );
+	await shove( 'C1', - 2, 1 );
+	await frames( 2 );
+
+	// Undone, they turn back.
+	await undo();
+	await frames( 3 );
+	assert.equal( ( await entryOf( 'C1' ) ).heading, 0 );
+	const back = await entryOf( 'AR1' );
+	assert.equal( back.heading, 0, 'the rods turned back' );
+	assert.equal( rounded( back.east - column.east ), 0.1, 'and are back where they were' );
+
+	// Rods moved by themselves stay where they're put in it.
+	await shove( 'AR1', 0, 0.05 );
+	await frames( 2 );
+	await select( 'C1' );
+	await key( 'KeyR' );
+	await frames( 3 );
+	const turned = await entryOf( 'AR1' );
+	const c = await entryOf( 'C1' );
+	const b = c.heading * Math.PI / 180;
+	assert.equal( rounded( turned.east - c.east ), rounded( 0.1 * Math.cos( b ) + 0.05 * Math.sin( b ) ) );
+	assert.equal( rounded( turned.north - c.north ), rounded( 0.05 * Math.cos( b ) - 0.1 * Math.sin( b ) ) );
+
+	// Deleted with it, and back with it.
+	await select( 'C1' );
+	await key( 'Delete' );
+	await frames( 3 );
+	assert.equal( await indexOf( 'C1' ), - 1, 'the pedestal is deleted' );
+	assert.equal( await indexOf( 'AR1' ), - 1, 'its anchor rods went with it' );
+	await undo();
+	await page.waitForFunction( () => window.twin.models.entries.some( e => e.params?.label === 'AR1' ) && window.twin.models.entries.some( e => e.params?.label === 'C1' ) );
+	assert.deepEqual( errors, [] );
+
+} );

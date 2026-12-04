@@ -565,6 +565,11 @@ spacing 4 d, 75 mm under the ends; ACI 318-19 Chapter 17 / CSA A23.3-19 Annex D,
 anchors' design is the engineer's). Into existing concrete they're drilled and epoxied (holes,
 adhesive, a GPR scan).
 
+They go with what they're set in: moved or turned (dragged, R, the MCP's `move_item`), they keep
+where they stood in it, and an undone move takes them back too; rods moved by themselves keep their
+new place in it. Deleting the pour (or `remove_items`) deletes its rods with it, and Ctrl+Z brings
+both back.
+
 **Installed** (`install`, P panel): left as it is, cast into new concrete and post-installed into
 existing; `cast-in` (refused into existing work) or `post-installed`, for adhesive anchors drilled
 into a new pedestal once it's hard ("HIT-RE500 V3, embedded 200"). Post-installed: no embedded nut
