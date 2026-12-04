@@ -234,7 +234,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 			if ( value === valueOf( field ) ) return;
 			// A field may change other params with it (patch: a pit's method sets its support too).
 			const patch = field.patch ? field.patch( value, entry.params, entry ) : { [ field.key ]: value };
-			if ( field.undoable ) changeParams( entry, patch, labelOf( field, entry ) );
+			if ( undoable( field ) ) changeParams( entry, patch, labelOf( field, entry ) );
 			else models.setParams( entry, patch );
 			Object.assign( params, entry.params );
 			for ( const [ f, v ] of views ) v.value = valueOf( f );
@@ -255,6 +255,9 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		const fields = [ ...kind.fields.filter( f => f.size ), ...kind.fields.filter( f => ! f.size ) ];
 		// Rows go under headings (sectionHeadings): a field's own section, else the kind's.
 		const sectionOf = field => field.section ?? kind.section ?? 'Settings';
+		// A kind may make all its fields undo steps (undoable: true on the kind), a field opting out
+		// with undoable: false.
+		const undoable = item => item.undoable ?? kind.undoable ?? false;
 		const made = [];
 		for ( const field of fields ) {
 
@@ -308,7 +311,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 			// A number with nudge: − and + buttons beside it, a nudge down or up (a flatten area's raise).
 			if ( field.nudge ) addNudges( controller, field, object, property, () => set( field ) );
 			// Undoable numbers are one change when finished (a step each), not one per keystroke or drag.
-			if ( field.type === 'text' || field.type === 'color' || ( field.undoable && ! field.options && field.type !== 'boolean' ) ) controller.onFinishChange( () => set( field ) );
+			if ( field.type === 'text' || field.type === 'color' || ( undoable( field ) && ! field.options && field.type !== 'boolean' ) ) controller.onFinishChange( () => set( field ) );
 			else controller.onChange( () => set( field ) );
 			if ( field.type === 'color' ) controller.$input.addEventListener( 'change', () => set( field ) );
 			made.push( [ field, controller ] );

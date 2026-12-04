@@ -60,6 +60,8 @@ export function setUpEmbeds( { models, panel, sidebar, datum = null, concrete = 
 	};
 	const mm = m => Math.round( m * 1000 );
 	registerKind( EMBED, {
+		// Every P panel edit is a step Ctrl+Z takes back (placement.js).
+		undoable: true,
 		label: 'Anchor rods',
 		layer: 'Anchor rods',
 		build: params => buildEmbed( params ),

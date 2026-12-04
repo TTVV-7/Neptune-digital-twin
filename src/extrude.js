@@ -199,6 +199,8 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 	const labelOfEntry = e => e ? e.params?.label || e.state.name : '';
 
 	registerKind( EXTRUDE, {
+		// Every P panel edit is a step Ctrl+Z takes back (placement.js).
+		undoable: true,
 		label: 'Extruded pour',
 		layer: 'Concrete',
 		build: params => buildExtrude( params ),

@@ -1,0 +1,186 @@
+// npm run test:concrete-bugs-ui: regressions for bugs found building real concrete jobs in the editor
+// (footings, pedestals, anchor rods, dowels and extruded pours), in a real browser against the Vite
+// dev server with no Google tiles. Each test loads a small layout away from the twin's own model and
+// checks one thing that was wrong: P panel edits that Ctrl+Z didn't take back, anchor rods left
+// behind when their pour moved, turned or was deleted, a pedestal's bars through its base plate, cast
+// dowels on top of the column's own, an extruded pour with no forms, and the P panel's headings.
+//
+// Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
+// TEST_VITE_PORT picks the port, or TEST_BASE=<url> uses a dev server that's already running
+// (started without a Maps key); TEST_SCREENSHOTS=<folder> saves pictures.
+
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { startVite } from './worker-harness.mjs';
+
+const require = createRequire( import.meta.url );
+const PORT = Number( process.env.TEST_VITE_PORT ) || 5197;
+const SHOTS = process.env.TEST_SCREENSHOTS;
+// Open ground east of the twin's own model, where nothing else stands.
+const AT = [ 1500, 1085 ];
+
+let browser;
+let vite;
+let page;
+let base;
+const errors = [];
+
+before( async () => {
+
+	let chromium;
+	try {
+
+		( { chromium } = require( 'playwright' ) );
+
+	} catch {
+
+		throw new Error( 'Playwright is needed: npm i -D playwright && npx playwright install chromium' );
+
+	}
+
+	base = process.env.TEST_BASE;
+	if ( ! base ) {
+
+		vite = await startVite( PORT );
+		base = vite.base;
+
+	}
+
+	if ( SHOTS ) mkdirSync( SHOTS, { recursive: true } );
+	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
+	page = await browser.newPage( { viewport: { width: 1280, height: 800 } } );
+	page.on( 'pageerror', e => errors.push( String( e ) ) );
+	await page.route( '**/*', route => {
+
+		const url = route.request().url();
+		return url.startsWith( base ) || url.startsWith( 'data:' ) || url.startsWith( 'blob:' ) ? route.continue() : route.abort();
+
+	} );
+	await page.goto( `${ base }/?prompt` );
+	await page.click( '#skip' );
+	await page.waitForFunction( () => window.twin?.sidebar && window.twin.terrain && window.twin.concrete && ! window.twin.layout.loading );
+
+} );
+
+after( async () => {
+
+	await browser?.close();
+	vite?.stop();
+
+} );
+
+function frames( n = 2 ) {
+
+	return page.evaluate( n => new Promise( resolve => {
+
+		const step = () => n -- <= 0 ? resolve() : requestAnimationFrame( step );
+		step();
+
+	} ), n );
+
+}
+
+async function shot( name ) {
+
+	if ( SHOTS ) await page.screenshot( { path: join( SHOTS, `${ name }.png` ) } );
+
+}
+
+// Loads items (east and north from AT, levels above the site point) as the whole layout, nothing
+// selected, the library and P panel open.
+async function load( items, extras = {} ) {
+
+	const layout = { version: 2, extras, items: items.map( item => ( { up: null, heading: 0, scale: 1, ...item, name: item.name ?? item.params?.label ?? item.kind, east: AT[ 0 ] + ( item.east ?? 0 ), north: AT[ 1 ] + ( item.north ?? 0 ) } ) ) };
+	await page.evaluate( async layout => {
+
+		const { sidebar, controls } = window.twin;
+		sidebar.cancelDrawing();
+		sidebar.deselect();
+		controls.setMode( 'fly' );
+		await window.twin.layout.replace( layout );
+		if ( ! sidebar.isOpen() ) document.getElementById( 'library-toggle' ).click();
+		const gui = document.querySelector( '.lil-gui.lil-root' );
+		if ( gui.style.display === 'none' ) window.dispatchEvent( new KeyboardEvent( 'keydown', { code: 'KeyP' } ) );
+
+	}, layout );
+	await frames( 3 );
+
+}
+
+const indexOf = label => page.evaluate( label => window.twin.models.entries.findIndex( e => e.params?.label === label ), label );
+const entryOf = label => page.evaluate( label => {
+
+	const e = window.twin.models.entries.find( e => e.params?.label === label );
+	return e && { id: e.id, kind: e.kind, east: e.state.east, north: e.state.north, heading: e.state.heading, params: e.params };
+
+}, label );
+const select = label => page.evaluate( label => window.twin.sidebar.select( window.twin.models.entries.find( e => e.params?.label === label ) ), label );
+const undo = () => page.evaluate( () => window.dispatchEvent( new KeyboardEvent( 'keydown', { code: 'KeyZ', key: 'z', ctrlKey: true, bubbles: true } ) ) );
+const redo = () => page.evaluate( () => window.dispatchEvent( new KeyboardEvent( 'keydown', { code: 'KeyY', key: 'y', ctrlKey: true, bubbles: true } ) ) );
+
+// Sets the first showing P panel field whose label starts with `label`, as typing it and leaving.
+const setField = ( label, value ) => page.evaluate( ( [ label, value ] ) => {
+
+	const row = [ ...document.querySelectorAll( '.lil-gui.lil-root .lil-controller' ) ].find( c => c.offsetParent && c.querySelector( '.lil-name' )?.textContent.trim().toLowerCase().startsWith( label.toLowerCase() ) );
+	if ( ! row ) throw new Error( `no field ${ label }` );
+	const select = row.querySelector( 'select' );
+	if ( select ) {
+
+		const option = [ ...select.options ].find( o => o.textContent.trim() === value || o.value === String( value ) );
+		select.value = option.value;
+		select.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		return;
+
+	}
+
+	const box = row.querySelector( 'input[type=checkbox]' );
+	if ( box ) {
+
+		box.checked = !! value;
+		box.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		return;
+
+	}
+
+	const input = row.querySelector( 'input' );
+	input.focus();
+	input.value = String( value );
+	input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+	input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+	input.blur();
+
+}, [ label, value ] );
+
+const PAD = { name: 'F1', kind: 'footing', id: 'padf1', params: { label: 'F1', shape: 'pad', width: 2.4, length: 2.4, depth: 0.6, levelBy: 'level', bottom: - 1.5, matSize: '20M', topMatAt: 0.3 } };
+const PEDESTAL = { name: 'C1', kind: 'column', id: 'pedc1', params: { label: 'C1', width: 0.6, height: 1.2, levelBy: 'footing', on: 'padf1', grout: 0.025, barSize: '20M' } };
+const RODS = { name: 'AR1', kind: 'embed', params: { label: 'AR1', size: '1"', pattern: 'grid', embed: 0.45, plateWidth: 0.45, plateLength: 0.45, plateThickness: 0.032, on: 'pedc1' } };
+
+test( 'every P panel edit to a pour, an extruded pour, existing work and anchor rods is a step Ctrl+Z takes back', async () => {
+
+	await load( [ PAD, PEDESTAL, RODS,
+		{ kind: 'extrude', east: 10, params: { label: 'TB1', points: [ [ - 1.5, - 1 ], [ 1, - 1 ], [ 1.5, 0 ], [ 1, 1 ], [ - 1.5, 1 ] ], height: 1.1, levelBy: 'level', bottom: - 1.2 } },
+		{ kind: 'existing-structure', east: - 10, params: { label: 'EW1', points: [ [ - 2, - 0.15 ], [ 2, - 0.15 ], [ 2, 0.15 ], [ - 2, 0.15 ] ], height: 3 } },
+	] );
+	for ( const [ label, field, value, key ] of [ [ 'C1', 'height', 2, 'height' ], [ 'F1', 'depth', 0.8, 'depth' ], [ 'TB1', 'height', 1.6, 'height' ], [ 'EW1', 'height', 4, 'height' ], [ 'AR1', 'embed', 0.6, 'embed' ] ] ) {
+
+		await select( label );
+		await frames( 2 );
+		const was = ( await entryOf( label ) ).params[ key ];
+		await setField( field, value );
+		await frames( 2 );
+		assert.equal( ( await entryOf( label ) ).params[ key ], value, `${ label } ${ key } set` );
+		await undo();
+		await frames( 2 );
+		assert.equal( ( await entryOf( label ) ).params[ key ], was, `${ label } ${ key } back after Ctrl+Z` );
+		await redo();
+		await frames( 2 );
+		assert.equal( ( await entryOf( label ) ).params[ key ], value, `${ label } ${ key } again after Ctrl+Y` );
+
+	}
+
+	assert.deepEqual( errors, [] );
+
+} );

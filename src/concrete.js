@@ -452,6 +452,8 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 	}
 
 	const common = {
+		// Every P panel edit is a step Ctrl+Z takes back (placement.js).
+		undoable: true,
 		// Its bottom on the lowest ground under it, dug or not: a footing in a dug pit sits on its floor.
 		snap: 'lowest',
 		solid: false,

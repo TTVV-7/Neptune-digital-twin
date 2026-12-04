@@ -45,6 +45,7 @@
     "test:concrete": "node --test scripts/test-concrete.mjs",
     "test:rebar": "node --test scripts/test-rebar.mjs",
     "test:concrete-ui": "node --test scripts/test-concrete-ui.mjs",
+    "test:concrete-bugs-ui": "node --test scripts/test-concrete-bugs-ui.mjs",
     "test:existing": "node --test scripts/test-existing.mjs",
     "test:existing-ui": "node --test scripts/test-existing-ui.mjs",
     "test:extrude": "node --test scripts/test-extrude.mjs",
