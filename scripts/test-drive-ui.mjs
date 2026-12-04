@@ -7033,6 +7033,53 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 
 	} );
 
+	test( 'the corner button: account and settings in one panel, from the globe and while driving; a supporter\'s initial in gold', async () => {
+
+		const page = await supporterPage();
+		await testPad( page );
+		const button = page.locator( '#globe-ui .me-open' );
+		assert.ok( await button.isVisible() );
+		assert.equal( await button.getAttribute( 'aria-label' ), 'Account and settings' );
+		assert.equal( await page.locator( '#drive-ui .me-open' ).count(), 1, 'in the top bar too, while driving' );
+		// Signed out: no initial, no gold.
+		assert.equal( ( await button.textContent() ).trim(), '' );
+		assert.equal( await button.evaluate( b => b.classList.contains( 'supporter' ) ), false );
+		await button.click();
+		const panel = page.locator( '#me' );
+		await panel.waitFor();
+		// Signing in, the pass, and the settings: the pause menu's own (moved here while it's open, so
+		// they're the same switches), back in the pause menu once it's closed.
+		await panel.locator( '.account .stub-google' ).waitFor();
+		assert.equal( await panel.locator( '.settings .weather-toggle' ).count(), 1 );
+		assert.equal( await page.locator( '#pause .settings' ).count(), 0 );
+		const tricks = await panel.locator( '.settings .tricks-toggle' ).isChecked();
+		await panel.locator( '.settings .tricks-toggle' ).click();
+		await shot( page, 'me-1-signed-out' );
+		await panel.locator( 'button', { hasText: 'See the Supporter Pass' } ).click();
+		await page.locator( '#pass' ).waitFor();
+		await page.locator( '#pass .close' ).click();
+		assert.equal( await panel.isVisible(), false, 'the pass took its place' );
+		assert.equal( await page.locator( '#pause .settings .weather-toggle' ).count(), 1 );
+		assert.equal( await page.locator( '#pause .settings .tricks-toggle' ).isChecked(), ! tricks, 'the same switch' );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+		// A supporter: the initial, in gold.
+		const theirs = await supporterPage( { me: { ...ALICE, supporter: true } } );
+		await testPad( theirs );
+		const gold = theirs.locator( '#globe-ui .me-open' );
+		await theirs.waitForFunction( () => document.querySelector( '#globe-ui .me-open' )?.textContent.trim() === 'A' );
+		assert.equal( await gold.evaluate( b => b.classList.contains( 'supporter' ) ), true );
+		await gold.click();
+		const mine = theirs.locator( '#me' );
+		await mine.waitFor();
+		assert.match( await mine.locator( '.pass-line' ).textContent(), /Supporter Pass: yours/ );
+		await shot( theirs, 'me-2-supporter' );
+		assert.deepEqual( theirs.errors, [] );
+		await theirs.context().close();
+
+	} );
+
 	test( 'a supporter\'s pass is back on every load, quietly; signing out locks it again', async () => {
 
 		const page = await supporterPage( { me: { ...ALICE, supporter: true } } );
