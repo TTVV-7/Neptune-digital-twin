@@ -93,3 +93,39 @@ body.ad-on[data-mode='globe'] .world-credit {
 	}
 
 }
+
+/* The drop-in card's (ads.js, place 'wait'): under the tip, a 320 × 100 banner, the "Ad" over it.
+   It's in the card, so it goes as soon as the ground has loaded and never holds the drive back. */
+#loading .wait-ad {
+	display: flex;
+	justify-content: center;
+	margin: 10px 0 8px;
+}
+
+#loading .wait-ad .ad-frame {
+	display: flex;
+	flex-direction: column;
+	width: min( 320px, 100% );
+}
+
+#loading .wait-ad .ad-label {
+	align-self: flex-start;
+	padding: 0 6px;
+	border-radius: 6px 6px 0 0;
+	background: rgba( 255, 255, 255, 0.08 );
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 14px;
+	letter-spacing: 0.06em;
+	color: var( --muted );
+	text-transform: uppercase;
+}
+
+#loading .wait-ad ins.adsbygoogle {
+	display: block;
+	width: 100%;
+	height: 100px;
+	overflow: hidden;
+	border-radius: 0 6px 6px 6px;
+	background: rgba( 255, 255, 255, 0.05 );
+}

@@ -5906,7 +5906,11 @@ last one in that browser): a sunset coast, a night city, an alpine pass, a deser
 Mars or a neon night, with two layers of scenery rolling by at different speeds and a car of a random
 colour (or now and then a monster truck) bumping along the road, hopping every few seconds. Under it,
 tips (the keys, the other worlds, challenges, a few real facts) change every few seconds. The drop-in's
-loading card shows the same scene, smaller, and the same tips. It's drawn by a small script in
+loading card shows the same scene, smaller, and the same tips, and over the scene, once it has loaded, a painting of where you're going (drifting slowly
+across): the Moon's, Mars's, Vesta's or Ceres's own there, and on the Earth one of five (a sunset
+coast, a night city, an alpine pass, a desert highway, a neon night), never the same as last time
+(`src/drive-app/wait-art.js`, the pictures in `drive/public/wait/`, made with hi3D). A picture that
+doesn't load leaves the drawn scene. The scene is drawn by a small script in
 `drive/index.html`, right after the splash, so it's there at the first paint, before the game's code;
 `?scene=<id>` (`sunset`, `city`, `alps`, `desert`, `moon`, `mars`, `neon`) picks one. With reduced
 motion asked for, nothing moves.
@@ -8605,7 +8609,8 @@ music is off unless a test sets `window.worldDriveMusicTest`, so the other tests
 
 ## Ads
 
-World Drive can show one Google AdSense display ad, and only on the globe: off until the owner sets
+World Drive can show Google AdSense display ads in two places, the globe and the drop-in's wait
+(below), never while you drive: off until the owner sets
 a publisher id, and never for anyone with the [Supporter Pass](#supporter-pass-buying-it). A plain
 load opens on [the orrery](#picking-a-world-the-orrery), and ads.js holds every ad while
 `body[data-orrery='open']`, so the first ad waits until it's closed (as it does under `?worlds=1`).
@@ -8617,11 +8622,18 @@ load opens on [the orrery](#picking-a-world-the-orrery), and ads.js holds every 
   upright, 320 × 50 just above the sheet along the bottom; on a phone on its side, 320 × 50 at the
   bottom beside the panel. The pin's card, a party's banner and the map's credits move up out of its
   way while it's there, so it covers none of the panel, the search, the trophy or the buttons.
-- **Never anywhere else.** It's in the globe's own section (`#globe-ui`), so it's gone, and takes no
+- **The globe's is in the globe's own section** (`#globe-ui`), so it's gone, and takes no
   room, while dropping in, driving, paused, on the loading, robot-check, used-up and other screens,
   and back when the globe is (**M**). It's the one ad a visit asks for, so there's nothing between
   drops either. The places' pages and the other worlds' (`/drive/`, `/moon/`, `/mars/`, `/vesta/`,
   `/ceres/`) have none: they have no script at all.
+- **And on the drop-in's wait.** The drop-in's loading card has a 320 × 100 banner under its tip,
+  "Ad" over it, above Back to the globe. It's part of the card, so it's only there while the ground
+  loads and goes the moment the drive starts: it never makes the wait any longer (Google doesn't
+  allow holding a game back for an ad). It's asked for at the first drop-in (an ad slot with no
+  width can't be filled), with the same ad unit and the same one script as the globe's, and blocked
+  or unfilled it goes as the globe's does. The admin page counts it on its own ("the drop-in
+  wait's ad").
 - **Supporters never see one**, and Google's script isn't even loaded for them: the page waits for
   the Worker's word on the pass (`/api/me`, which `supporter.js` asks anyway) before asking for the
   ad's code. A pass that comes mid-visit (bought, or signed in) takes the ad away at once, with its

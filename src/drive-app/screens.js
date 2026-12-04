@@ -3,6 +3,7 @@
 // loading card, the pause menu, the keys card and short messages.
 
 import { listOf, MOON, OFF_EARTH, onWorld } from './worlds.js';
+import { artFor, artUrl } from './wait-art.js';
 
 const $ = id => document.getElementById( id );
 // "The Moon, Mars, Vesta and Ceres": every world but the Earth (all free), for the used-up notice.
@@ -104,11 +105,43 @@ export function notice( kind, { retryAfter = 0, reason = '', message = '', onRet
 
 }
 
+// The world the next drop-in's card is for (main.js, as the world changes): its picture's.
+let artWorld = 'earth';
+export function setLoadingWorld( world ) {
+
+	artWorld = world;
+
+}
+
+// The drop-in's card's picture (wait-art.js): fades in over the drawn scene once it's loaded, so a
+// slow or failed fetch leaves the drawn one.
+function showArt( root ) {
+
+	const scene = root.querySelector( '.scene' );
+	scene.querySelector( '.art' )?.remove();
+	let last = null;
+	try { last = localStorage.getItem( 'worldDriveWaitArt' ); } catch {}
+	const id = artFor( artWorld, last );
+	try { localStorage.setItem( 'worldDriveWaitArt', id ); } catch {}
+	const img = Object.assign( document.createElement( 'img' ), { className: 'art', alt: '', decoding: 'async' } );
+	img.dataset.art = id;
+	img.addEventListener( 'load', () => img.classList.add( 'in' ) );
+	img.addEventListener( 'error', () => img.remove() );
+	img.src = artUrl( id );
+	scene.append( img );
+
+}
+
 // The drop-in's card: what's happening, and how far the tiles have loaded (0 to 1, or null).
 export function loading( title, progress = null ) {
 
 	const root = $( 'loading' );
-	if ( root.hidden ) startTips( root );
+	if ( root.hidden ) {
+
+		startTips( root );
+		showArt( root );
+
+	}
 	root.hidden = false;
 	root.querySelector( '.title' ).textContent = title;
 	setProgress( progress );

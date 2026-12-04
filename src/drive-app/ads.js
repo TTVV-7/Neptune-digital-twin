@@ -1,7 +1,10 @@
 import './ads.css';
 import { isPro, onProChange } from './pro.js';
 
-// Google AdSense's one banner, on the globe and nowhere else (docs/world-drive.md, "Ads"). This
+// Google AdSense's banners (docs/world-drive.md, "Ads"): one on the globe, and one on the drop-in's
+// card (the wait while the ground loads: `place: 'wait'`), up only as long as the card is, so it never
+// makes the wait longer; never while you drive. What follows is the globe's; the card's is the same but
+// sits in the card and keeps no room of its own anywhere else. This
 // module, its styles and Google's script are only loaded when /api/config has a publisher id
 // (ADSENSE_CLIENT) and this visitor has no Supporter Pass, once the globe is up and the browser
 // idle (main.js), so none of it is in the first load. The banner is in the globe's own section
@@ -18,22 +21,27 @@ const SLOT = /^(\d{6,12})?$/;
 // that (a blocker that stood in a script of its own for Google's, say), it's taken as blocked.
 const FILL_WAIT = 20000;
 
-let shown = null;
+// The banners up, by place ('globe', 'wait'): once a page each.
+const shown = new Map();
+// Google's script, once a page for both: a promise of it, rejected if it doesn't come.
+let script = null;
 // What About World Drive says of the ads, for whoever they're shown to (a supporter, who has none,
 // never loads this). The page's other words on what's kept are drive/index.html's.
-const ABOUT = 'Ads: on the globe (never while you drive), World Drive shows an ad from Google AdSense, which helps pay for the 3D map; there\'s none with the Supporter Pass. Google and its partners use cookies and similar to show the ad, count it, keep it from showing too often and, where you allow it, choose it by what you like. In the EEA, the UK and Switzerland, Google asks you first. How Google uses this: ';
+const ABOUT = 'Ads: on the globe, and while a drop-in loads (never while you drive), World Drive shows an ad from Google AdSense, which helps pay for the 3D map; there\'s none with the Supporter Pass. Google and its partners use cookies and similar to show the ad, count it, keep it from showing too often and, where you allow it, choose it by what you like. In the EEA, the UK and Switzerland, Google asks you first. How Google uses this: ';
 const GOOGLE_POLICY = 'https://policies.google.com/technologies/partner-sites';
 
-// Puts the banner in `root` (the globe's section): client, slot as /api/config has them (slot ''
-// for a responsive unit with no slot id); onShown() once an ad is in it, onBlocked() when Google's
-// script or its ad didn't come. Once a page: { remove() }, or null when there's to be no ad.
-export function showAds( { client, slot = '', root, onShown = () => {}, onBlocked = () => {} } ) {
+// Puts the banner in `root` (the globe's section, or the drop-in's card for place 'wait'): client,
+// slot as /api/config has them (slot '' for a responsive unit with no slot id); onShown() once an ad
+// is in it, onBlocked() when Google's script or its ad didn't come. Once a page for each place:
+// { remove() }, or null when there's to be no ad (a supporter never has one).
+export function showAds( { client, slot = '', root, place = 'globe', onShown = () => {}, onBlocked = () => {} } ) {
 
-	if ( shown ) return shown;
+	if ( shown.has( place ) ) return shown.get( place );
 	if ( isPro() || ! CLIENT.test( client ?? '' ) || ! SLOT.test( slot ?? '' ) || ! root ) return null;
+	const globe = place === 'globe';
 
 	const box = document.createElement( 'aside' );
-	box.className = 'ad-slot';
+	box.className = globe ? 'ad-slot' : 'ad-slot wait-ad';
 	box.setAttribute( 'aria-label', 'Advertisement' );
 	const frame = Object.assign( document.createElement( 'div' ), { className: 'ad-frame' } );
 	const label = Object.assign( document.createElement( 'span' ), { className: 'ad-label', textContent: 'Ad' } );
@@ -46,8 +54,11 @@ export function showAds( { client, slot = '', root, onShown = () => {}, onBlocke
 	ins.dataset.fullWidthResponsive = 'false';
 	frame.append( label, ins );
 	box.append( frame );
-	root.append( box );
-	document.body.classList.add( 'ad-on' );
+	// (The card's under its tip, above Back to the globe.)
+	const cancel = globe ? null : root.querySelector( '.cancel' );
+	if ( cancel ) cancel.before( box );
+	else root.append( box );
+	if ( globe ) document.body.classList.add( 'ad-on' );
 	aboutAds();
 
 	let gone = false;
@@ -76,7 +87,7 @@ export function showAds( { client, slot = '', root, onShown = () => {}, onBlocke
 		waiting?.disconnect();
 		stopListening();
 		box.remove();
-		document.body.classList.remove( 'ad-on' );
+		if ( globe ) document.body.classList.remove( 'ad-on' );
 
 	}
 
@@ -95,17 +106,11 @@ export function showAds( { client, slot = '', root, onShown = () => {}, onBlocke
 	const load = () => {
 
 		if ( gone ) return;
-		const script = document.createElement( 'script' );
-		script.async = true;
-		script.crossOrigin = 'anonymous';
-		script.src = `${ SCRIPT }?client=${ encodeURIComponent( client ) }`;
-		script.addEventListener( 'error', blocked );
-		script.addEventListener( 'load', () => {
+		googleScript( client ).then( () => {
 
-			if ( ! ins.hasAttribute( 'data-ad-status' ) ) timer = setTimeout( blocked, FILL_WAIT );
+			if ( ! gone && ! ins.hasAttribute( 'data-ad-status' ) ) timer = setTimeout( blocked, FILL_WAIT );
 
-		} );
-		document.head.append( script );
+		}, blocked );
 		try {
 
 			( window.adsbygoogle = window.adsbygoogle || [] ).push( {} );
@@ -136,12 +141,31 @@ export function showAds( { client, slot = '', root, onShown = () => {}, onBlocke
 
 	}
 
-	shown = { remove, get gone() {
+	const handle = { remove, get gone() {
 
 		return gone;
 
 	} };
-	return shown;
+	shown.set( place, handle );
+	return handle;
+
+}
+
+// Google's script, added once for both banners.
+function googleScript( client ) {
+
+	script ??= new Promise( ( resolve, reject ) => {
+
+		const tag = document.createElement( 'script' );
+		tag.async = true;
+		tag.crossOrigin = 'anonymous';
+		tag.src = `${ SCRIPT }?client=${ encodeURIComponent( client ) }`;
+		tag.addEventListener( 'load', resolve );
+		tag.addEventListener( 'error', reject );
+		document.head.append( tag );
+
+	} );
+	return script;
 
 }
 

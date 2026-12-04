@@ -1,0 +1,22 @@
+// The drop-in card's picture (docs/world-drive.md, "The loading screen"): a painting of where you're
+// going, from drive/public/wait/. On the Moon, Mars, Vesta and Ceres it's that world's own; on the
+// Earth one of five, never the same as the last one this browser saw. Only the one shown is fetched.
+
+export const WAIT_ART = {
+	earth: [ 'coast', 'city', 'alps', 'desert', 'neon' ],
+	moon: [ 'moon' ],
+	mars: [ 'mars' ],
+	vesta: [ 'vesta' ],
+	ceres: [ 'ceres' ],
+};
+
+// The picture's id for a drop-in on `world`, not `last` where there's another to choose.
+export function artFor( world, last = null, random = Math.random ) {
+
+	const list = WAIT_ART[ world ] ?? WAIT_ART.earth;
+	const choices = list.length > 1 ? list.filter( id => id !== last ) : list;
+	return choices[ Math.floor( random() * choices.length ) ];
+
+}
+
+export const artUrl = id => `/wait/${ id }.webp`;

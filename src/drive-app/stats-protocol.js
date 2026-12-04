@@ -89,7 +89,7 @@ export const METRICS = {
 	level_up: { key: ALL, most: 10 },
 	// Google's ad on the globe (ads.js), once a visit each: shown (an ad filled it), or blocked (its
 	// script, or its ad, didn't come: an ad blocker, mostly).
-	ad: { key: oneOf( [ 'shown', 'blocked' ] ), most: 2 },
+	ad: { key: oneOf( [ 'shown', 'blocked', 'wait_shown', 'wait_blocked' ] ), most: 4 },
 	// Challenges (challenges.js): the list opened, a run started (at GO), finished, and its time
 	// posted to a board; and the word to a visit driving a while (main.js) said, and its button
 	// pressed; a "challenge a friend" link shared (or copied), a page opened on one, and a run
