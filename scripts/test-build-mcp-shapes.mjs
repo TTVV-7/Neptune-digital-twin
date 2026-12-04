@@ -5,7 +5,8 @@
 // cut_existing (partial demo) with its demo m³, tonnes and saw cut; add_existing with steps, chamfer
 // and adjacent; get_project's verify_on_site, cut_at_el and adjacency; add_section with points and
 // depth, and view_section's PNG; import_underlay (a DXF's text), list_layers, an extrude's outline and
-// a trench's path off its layers; and the project opened in the real editor (/build/app/) with the
+// a trench's path off its layers; import_underlay from a vector PDF (pdf-fixtures.mjs: the DXF plotted
+// at 1:100) at its scale and by two reference points, traced likewise, and a scanned page refused; and the project opened in the real editor (/build/app/) with the
 // extrudes and the cut pedestal loaded and saved as stored.
 //
 // Needs Playwright with Chromium and the built site (npm run build:drive; built if missing).
@@ -19,6 +20,8 @@ import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import { after, before, test } from 'node:test';
 import { CLIENT_ID, ROOT, makeKey, makeToken, serveKeys, startWorker, stripeSignature } from './worker-harness.mjs';
+import { parseDxf } from '../src/dxf.js';
+import { dxfAsPdf, rasterPdf } from './pdf-fixtures.mjs';
 
 const require = createRequire( import.meta.url );
 const PORT = Number( process.env.TEST_BUILD_MCP_SHAPES_PORT ) || 7511;
@@ -138,7 +141,7 @@ before( async () => {
 	server = await startWorker( { port: PORT, config: 'wrangler.drive.jsonc', assets: assetsOf(), vars: {
 		GOOGLE_MAPS_API_KEY: 'test-maps-key-not-real', GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_JWKS_URL: keys.url, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
 		SUPPORTER_PAYMENT_LINK: 'https://buy.stripe.com/test_pass', SUPPORTER_PAYMENT_LINK_ID: '', BUILD_PAYMENT_LINK: 'https://buy.stripe.com/test_build', BUILD_PAYMENT_LINK_ID: BUILD_LINK_ID,
-		ADMIN_EMAILS: 'boss@example.com', MCP_HOURLY: '200', BUILD_LAYOUT_LIMIT: '3',
+		ADMIN_EMAILS: 'boss@example.com', MCP_HOURLY: '200', BUILD_LAYOUT_LIMIT: '5',
 	} } );
 	// Signed in on Build Pro, Claude connected.
 	const signed = await call( '/build/api/session', { method: 'POST', body: { credential: await makeToken( googleKey, { sub: 'shapes-pro', email: 'shapes@example.com', name: 'Sam Shapes' } ) }, headers: { Origin: server.base } } );
@@ -261,6 +264,42 @@ test( 'a section by points and depth, and view_section\'s picture', async () => 
 
 } );
 
+test( 'view_section draws dowels, anchor rods, the plate and grout, and stacks its labels with leaders', async () => {
+
+	// Section B-B: an existing grade beam, a wall on it dowelled in with grout on its top, anchor rods
+	// with a plate on grout in the wall's top; the beam's tag no longer on the wall's.
+	const id = ( await tool( 'create_project', { name: 'Dowels', blank: true } ) ).value.project_id;
+	const beam = await tool( 'add_existing', { project_id: id, label: 'EX-GB-SOUTH', points: [ P( - 4, - 0.4 ), P( 4, - 0.4 ), P( 4, 0.4 ), P( - 4, 0.4 ) ], bottom: - 1.2, top: - 0.6 } );
+	assert.equal( beam.error, false, beam.text );
+	const v = async () => ( await tool( 'get_project', { project_id: id } ) ).value.version;
+	const wall = await tool( 'add_concrete', { project_id: id, version: await v(), element: 'wall', label: 'P1-W', points: [ P( - 3, 0 ), P( 3, 0 ) ], thickness: 0.3, height: 2, on: 0, dowels: { size: '25M', spacing: 0.35, face: 'top' }, grout: { thickness: 0.025 } } );
+	assert.equal( wall.error, false, wall.text );
+	const rods = await tool( 'add_embed', { project_id: id, version: await v(), into: 1, east: 2, north: 0, label: 'AR1', plate: { width: 0.4, length: 0.4, thickness: 0.025 }, grout: { thickness: 0.025 } } );
+	assert.equal( rods.error, false, rods.text );
+	assert.equal( ( await tool( 'add_section', { project_id: id, points: [ P( 2.1, - 3 ), P( 2.1, 3 ) ], label: 'B' } ) ).error, false );
+	const index = ( await tool( 'get_project', { project_id: id } ) ).value.sections[ 0 ].index;
+	const view = await tool( 'view_section', { project_id: id, index, scale: 25 } );
+	assert.equal( view.error, false, view.text );
+	assert.match( view.text, /Dowels: P1-W: 25M dowels @\d+, \d+ embed, epoxied into EX-GB-SOUTH/ );
+	assert.match( view.text, /Anchor rods: AR1: 4 3\/4" rods, 300 embed, 150 proj, PL 25/ );
+	assert.match( view.text, /Grout: .*grout 25 mm/ );
+	const bytes = Buffer.from( view.content.find( c => c.type === 'image' ).data, 'base64' );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-section-b-dowels.png' ), bytes );
+	const { data, info } = await require( 'sharp' )( bytes ).raw().toBuffer( { resolveWithObject: true } );
+	// The dowels' orange and the epoxied part's red are in it.
+	let orange = 0, red = 0;
+	for ( let i = 0; i < data.length; i += info.channels ) {
+
+		const [ r, g, b ] = [ data[ i ], data[ i + 1 ], data[ i + 2 ] ];
+		if ( r > 150 && g > 70 && g < 120 && b < 60 ) orange ++;
+		if ( r > 160 && g < 70 && b < 60 ) red ++;
+
+	}
+
+	assert.ok( orange > 30 && red > 20, `orange ${ orange }, red ${ red }` );
+
+} );
+
 test( 'import_underlay, list_layers, and outlines and paths off its layers', async () => {
 
 	const dxf = readFileSync( join( ROOT, 'scripts', 'fixtures', 'r2000-site-mm.dxf' ), 'utf8' );
@@ -286,6 +325,84 @@ test( 'import_underlay, list_layers, and outlines and paths off its layers', asy
 	assert.match( batch.text, /^\[\$0 = index \d+\] Placed COL2 \(index \d+\), an extruded pour: 4 corners/ );
 	assert.match( batch.text, /Together: \{"rows":\[\{"group":"Pour C","items":\["COL2"\]/ );
 
+} );
+
+test( 'import_underlay from a vector PDF: at a scale or by two points, its layers traced, a scan refused', async () => {
+
+	const drawing = parseDxf( readFileSync( join( ROOT, 'scripts', 'fixtures', 'r2000-site-mm.dxf' ) ) );
+	const { bytes, toPage } = await dxfAsPdf( drawing, { ratio: 100 } );
+	const pdf = Buffer.from( bytes ).toString( 'base64' );
+	const before = ( await tool( 'list_layers', { project_id: project } ) ).value;
+	const dxfCols = before[ 0 ].layers.find( l => l.name === 'S-COLS' );
+	// At 1:100, the DXF's 0, 0 (where the sheet has it) 20 m east of where the DXF's own went.
+	const scaled = await tool( 'import_underlay', { project_id: project, pdf, name: 'S-101.pdf', scale: '1:100', placement: { base: toPage( [ 0, 0 ] ), at: [ 40, 0 ] } } );
+	assert.equal( scaled.error, false, scaled.text );
+	assert.match( scaled.text, /^Imported S-101\.pdf page 1 of 2 \(index \d+\) as a CAD underlay at 1:100 / );
+	assert.match( scaled.text, /S-COLS \(2 lines\)/ );
+	const pdfIndex = Number( /\(index (\d+)\)/.exec( scaled.text )[ 1 ] );
+	let layers = ( await tool( 'list_layers', { project_id: project } ) ).value;
+	const mine = layers.find( u => u.index === pdfIndex );
+	assert.equal( mine.file, 'S-101.pdf' );
+	const cols = mine.layers.find( l => l.name === 'S-COLS' );
+	assert.equal( cols.closed, 2 );
+	for ( const k of [ 0, 1 ] ) {
+
+		assert.ok( Math.abs( cols.extents.east[ k ] - dxfCols.extents.east[ k ] - 20 ) < 0.02, JSON.stringify( [ cols.extents, dxfCols.extents ] ) );
+		assert.ok( Math.abs( cols.extents.north[ k ] - dxfCols.extents.north[ k ] ) < 0.02, JSON.stringify( [ cols.extents, dxfCols.extents ] ) );
+
+	}
+
+	// Traced off it: a column's outline, a trench's path.
+	// (An existing column: the editor test below counts the extrudes.)
+	const col = await tool( 'add_existing', { project_id: project, outline_from: { layer: 'S-COLS', near: [ cols.extents.east[ 0 ], cols.extents.north[ 0 ] ], underlay: pdfIndex }, bottom: 0, top: 3 } );
+	assert.equal( col.error, false, col.text );
+	const placed = ( await tool( 'get_project', { project_id: project } ) ).value.items.at( - 1 );
+	assert.equal( placed.params.points.length, 4 );
+	const trench = mine.layers.find( l => l.name === 'C-TRENCH' );
+	const path = await tool( 'add_trench', { project_id: project, path_from: { layer: 'C-TRENCH', near: [ trench.extents.east[ 0 ], trench.extents.north[ 1 ] ], underlay: pdfIndex } } );
+	assert.equal( path.error, false, path.text );
+
+	// By two points: the DXF's 0, 0 and 10 m along its x at (60, 0) and (60, 10): turned, x north.
+	const refd = await tool( 'import_underlay', { project_id: project, pdf, name: 'S-101.pdf', scale: { ref: [ { page: toPage( [ 0, 0 ] ), site: [ 60, 0 ] }, { page: toPage( [ 10000, 0 ] ), site: { east: 60, north: 10 } } ] }, level: 0 } );
+	assert.equal( refd.error, false, refd.text );
+	assert.match( refd.text, /at 1:100 \(by your two points\)/ );
+	assert.match( refd.text, /turned 270°/ );
+	const refIndex = Number( /\(index (\d+)\)/.exec( refd.text )[ 1 ] );
+	layers = ( await tool( 'list_layers', { project_id: project } ) ).value;
+	const turned = layers.find( u => u.index === refIndex ).layers.find( l => l.name === 'S-COLS' );
+	// A DXF point (x, y) mm is at (60 - y / 1000, x / 1000).
+	const dxfLines = drawing.lines.filter( l => l.layer === 'S-COLS' ).flatMap( l => l.points );
+	const east = dxfLines.map( p => 60 - p[ 1 ] / 1000 ), north = dxfLines.map( p => p[ 0 ] / 1000 );
+	assert.ok( Math.abs( turned.extents.east[ 0 ] - Math.min( ...east ) ) < 0.02 && Math.abs( turned.extents.east[ 1 ] - Math.max( ...east ) ) < 0.02, JSON.stringify( turned.extents ) );
+	assert.ok( Math.abs( turned.extents.north[ 0 ] - Math.min( ...north ) ) < 0.02 && Math.abs( turned.extents.north[ 1 ] - Math.max( ...north ) ) < 0.02, JSON.stringify( turned.extents ) );
+
+	// Only the layers asked for (as the editor's card unticks the rest).
+	const some = await tool( 'import_underlay', { project_id: project, pdf, name: 'cols.pdf', scale: '1:100', layers: [ 'S-COLS' ], placement: 'site' } );
+	assert.equal( some.error, false, some.text );
+	assert.match( some.text, /1 layers: S-COLS \(2 lines\)/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf, scale: '1:100', layers: [ 'NOPE' ] } ) ).text, /layers: no layer NOPE in drawing\.pdf; .*S-COLS/ );
+
+	// Refused: no scale, a scan, a page it hasn't, units, both a dxf and a pdf, not base64.
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf } ) ).text, /scale: '1:50'/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf: Buffer.from( rasterPdf() ).toString( 'base64' ), scale: '1:50' } ) ).text, /no vector linework.*scanned.*export it from CAD as DXF or vector PDF/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf, scale: '1:50', page: 3 } ) ).text, /page 3: it has 2 pages/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf, scale: '1:50', units: 'mm' } ) ).text, /units: .*DXF/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf, dxf: 'x' } ) ).text, /one of them/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf: '%%%', scale: '1:50' } ) ).text, /base64/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, pdf, scale: { ref: [ { page: [ 0, 0 ], site: [ 0, 0 ] } ] } } ) ).text, /two points/ );
+
+	// Seen from above.
+	const view = await tool( 'view_site', { project_id: project } );
+	assert.equal( view.error, false, view.text );
+	const picture = view.content.find( c => c.type === 'image' );
+	assert.ok( picture );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-site-pdf-underlay.png' ), Buffer.from( picture.data, 'base64' ) );
+	// And alone on a site of its own, its middle on the site point.
+	const alone = ( await tool( 'create_project', { name: 'PDF alone', blank: true } ) ).value.project_id;
+	const centred = await tool( 'import_underlay', { project_id: alone, pdf, name: 'S-101.pdf', scale: '1:100' } );
+	assert.match( centred.text, /with its middle on the site point/ );
+	const look = await tool( 'view_site', { project_id: alone } );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-site-pdf-alone.png' ), Buffer.from( look.content.find( c => c.type === 'image' ).data, 'base64' ) );
 } );
 
 test( 'the project opens in the editor: the extrudes and the cut pedestal loaded, saved as stored', async () => {
@@ -327,5 +444,201 @@ test( 'the project opens in the editor: the extrudes and the cut pedestal loaded
 	}
 
 	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'an anchor block set on existing work: on, job-built forms, a cage, dowels into the footing and a pedestal', async () => {
+
+	const site = ( await tool( 'create_project', { name: 'Anchor block', blank: true } ) ).value.project_id;
+	const v = async () => ( await tool( 'get_project', { project_id: site } ) ).value.version;
+	const rect = ( a, b, c, d ) => [ P( a, b ), P( c, b ), P( c, d ), P( a, d ) ];
+	const fdn = await tool( 'add_existing', { project_id: site, label: 'EX-FDN', points: rect( - 1, - 2, 7, 2 ), bottom: - 2, top: - 1 } );
+	assert.equal( fdn.error, false, fdn.text );
+	const ped = await tool( 'add_existing', { project_id: site, version: await v(), label: 'PED', points: rect( 6, - 0.5, 7, 0.5 ), bottom: - 1, top: 1.5 } );
+	assert.equal( ped.error, false, ped.text );
+	const block = { project_id: site, element: 'extrude', label: 'BLK', points: rect( 0, - 1.5, 6, 1.5 ), on: 0, height: 2, forms: 'job-built', pour: 'Pour A',
+		bars: { cage: { size: '25M', spacing: 0.25, face_size: '20M', face_spacing: 0.3 } },
+		dowels: [ { into: 0, face: 'bottom', size: '25M', spacing: 0.35 }, { into: 1, face: 2, size: '20M', count: 6 } ] };
+	// Refused: on with a bottom; dowels by a face it hasn't; on something not under it.
+	assert.match( ( await tool( 'add_concrete', { ...block, version: await v(), bottom: - 1 } ) ).text, /Either bottom .* or on/ );
+	assert.match( ( await tool( 'add_concrete', { ...block, version: await v(), dowels: [ { into: 1, face: 9, size: '20M', count: 2 } ] } ) ).text, /faces 1 to 4/ );
+	const { dowels: _, ...plain } = block;
+	assert.match( ( await tool( 'add_concrete', { ...plain, version: await v(), points: rect( 20, 20, 21, 21 ) } ) ).text, /isn't over/ );
+	const x = await tool( 'add_concrete', { ...block, version: await v() } );
+	assert.equal( x.error, false, x.text );
+	assert.match( x.text, /set on EX-FDN/ );
+	assert.match( x.text, /25M [\d,.]+ kg/ );
+	assert.match( x.text, /20M [\d,.]+ kg/ );
+	assert.match( x.text, /Dowels/ );
+	const item = ( await tool( 'get_project', { project_id: site } ) ).value.items[ 2 ];
+	assert.equal( item.on, 0 );
+	assert.equal( item.bottom, - 1 );
+	assert.equal( item.top, 1 );
+	assert.deepEqual( Object.keys( item.rebar_by_size_kg ).sort(), [ '20M', '25M' ] );
+	assert.ok( item.dowels.length >= 2, JSON.stringify( item.dowels ) );
+	const takeoff = await tool( 'takeoff', { project_id: site, group_by: 'pour' } );
+	assert.equal( takeoff.error, false, takeoff.text );
+	assert.match( takeoff.text, /25M/ );
+
+	// In a batch: a plinth, and a block set on it with its dowels cast into it ("$0").
+	const batch = await tool( 'add_concrete_batch', { project_id: site, version: await v(), elements: [
+		{ element: 'extrude', label: 'PLINTH', points: rect( 10, 0, 13, 3 ), bottom: 0, height: 0.5 },
+		{ element: 'extrude', label: 'BLK2', points: rect( 10.5, 0.5, 12.5, 2.5 ), on: '$0', height: 1, bars: { cage: { size: '20M', spacing: 0.3 } }, dowels: [ { into: '$0', face: 'bottom', size: '20M', spacing: 0.3 } ] },
+		// Rods post-installed into the block placed just before them, in the same change.
+		{ element: 'embed', into: '$1', size: 'M20', count: 4, diameter: 0.6, embed: 0.25, adhesive: 'HIT-RE500', label: 'AR9' },
+	] } );
+	assert.equal( batch.error, false, batch.text );
+	assert.match( batch.text, /[Cc]ast-in dowels/ );
+	assert.match( batch.text, /\[\$2 = index \d+\] Placed AR9 .* into BLK2 \(post-installed/ );
+	const placed = ( await tool( 'get_project', { project_id: site } ) ).value.items;
+	const [ plinth, blk2, ar9 ] = placed.slice( - 3 );
+	assert.deepEqual( [ blk2.on, ar9.into, blk2.bottom, blk2.top ], [ placed.length - 3, placed.length - 2, 0.5, 1.5 ], JSON.stringify( [ plinth, blk2, ar9 ] ) );
+	// The takeoff: the block's bars and dowels by size, and the rods' holes and cartridges, together.
+	const rows = ( await tool( 'takeoff', { project_id: site, group_by: 'label' } ) ).value.rows;
+	const blkRow = rows.find( r => r.group === 'BLK2' );
+	const arRow = rows.find( r => r.group === 'AR9' );
+	assert.ok( blkRow.rebar_by_size_kg[ '20M' ] > 0 && blkRow.dowels > 0 && ! blkRow.holes, JSON.stringify( blkRow ) );
+	assert.deepEqual( [ arRow.holes, arRow.cartridges ], [ 4, { '500 mL HIT-RE500': 1 } ] );
+	// A section across them: the block's dowels cast into the plinth, the rods drilled.
+	const cut = await tool( 'add_section', { project_id: site, points: [ P( 11.5, - 1 ), P( 11.5, 4 ) ], depth: 1 } );
+	assert.equal( cut.error, false, cut.text );
+	const sections = ( await tool( 'get_project', { project_id: site } ) ).value.sections;
+	const view = await tool( 'view_section', { project_id: site, index: sections.at( - 1 ).index, scale: 50 } );
+	assert.equal( view.error, false, view.text );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-section-extrude-dowels.png' ), Buffer.from( view.content.find( c => c.type === 'image' ).data, 'base64' ) );
+
+} );
+
+test( 'below ground in the editor: existing foundations, a grade beam and pedestals placed by the MCP with levels and a datum, seen through the blank site\'s ground', async () => {
+
+	// As the owner lays out a site: a datum, existing work below grade by EL (a foundation and a grade
+	// beam, tagged VERIFY ON SITE), existing pedestals up through the ground (one cut), and a new
+	// block set on the foundation with its dowels and rods.
+	const made = await tool( 'create_project', { name: 'Below ground', blank: true } );
+	assert.equal( made.error, false, made.text );
+	const site = made.value.project_id;
+	const v = async () => ( await tool( 'get_project', { project_id: site } ) ).value.version;
+	const rect = ( a, b, c, d ) => [ P( a, b ), P( c, b ), P( c, d ), P( a, d ) ];
+	const datum = await tool( 'set_datum', { project_id: site, el: 100 } );
+	assert.equal( datum.error, false, datum.text );
+	for ( const args of [
+		{ label: 'EX-FDN', points: rect( - 2, - 2, 2, 2 ), bottom_el: 97.5, top_el: 98.4, verify: true },
+		{ label: 'EX-GB', points: rect( 2, - 0.3, 9, 0.3 ), bottom_el: 98.6, top_el: 99.3, verify: true },
+		{ label: 'EX-PED1', points: rect( 8, - 0.5, 9, 0.5 ), bottom_el: 98.6, top_el: 100.8, verify: true },
+		{ label: 'EX-PED2', points: rect( 8, 2, 9, 3 ), bottom_el: 98.6, top_el: 100.8, verify: true },
+	] ) {
+
+		const added = await tool( 'add_existing', { project_id: site, version: await v(), ...args } );
+		assert.equal( added.error, false, added.text );
+
+	}
+
+	const cut = await tool( 'cut_existing', { project_id: site, version: await v(), index: 2, cut_at_el: 100.2 } );
+	assert.equal( cut.error, false, cut.text );
+	const block = await tool( 'add_concrete', { project_id: site, version: await v(), element: 'extrude', label: 'BLK', points: rect( - 1, - 1, 1, 1 ), on: 0, height: 2.1, dowels: [ { into: 0, face: 'bottom', size: '20M', spacing: 0.3 } ] } );
+	assert.equal( block.error, false, block.text );
+	const rods = await tool( 'add_embed', { project_id: site, version: await v(), into: 4, east: 0, north: 0, label: 'AR1', plate: { width: 0.4, length: 0.4, thickness: 0.025 } } );
+	assert.equal( rods.error, false, rods.text );
+
+	const page = await browser.newPage( { viewport: { width: 1280, height: 800 } } );
+	const errors = [];
+	page.on( 'pageerror', e => errors.push( String( e ) ) );
+	await page.route( '**/*', route => route.request().url().startsWith( server.base ) ? route.continue() : route.abort() );
+	const signed = await page.context().request.post( `${ server.base }/build/api/session`, { data: { credential: await makeToken( googleKey, { sub: 'shapes-pro', email: 'shapes@example.com', name: 'Sam Shapes' } ) }, headers: { Origin: server.base } } );
+	assert.equal( signed.status(), 200 );
+	const link = new URL( ( await tool( 'get_project', { project_id: site } ) ).value.editor );
+	await page.goto( server.base + link.pathname + link.search );
+	await page.waitForFunction( () => window.twin?.seeBelow && window.twin.models.entries.filter( e => e.kind === 'existing-structure' && ! e.placing ).length === 4 && window.twin.models.entries.some( e => e.kind === 'extrude' && ! e.placing ), null, { timeout: 60000 } );
+	await page.evaluate( () => {
+
+		const { controls, camera } = window.twin;
+		controls.setMode( 'fly' );
+		controls.setPose( camera.position.clone().set( - 9, 9, - 9 ), 320, - 35 );
+
+	} );
+	await page.mouse.move( 5, 5 );
+	await page.waitForTimeout( 1500 );
+	// The button beside Plan O, and the Show panel's row, there whatever's placed.
+	const state = () => page.evaluate( () => {
+
+		const { seeBelow, scene } = window.twin;
+		const materials = [];
+		scene.getObjectByName( 'blank-site-ground' )?.traverse( o => o.isMesh && materials.push( o.material ) );
+		const button = document.getElementById( 'below-toggle' );
+		return {
+			on: seeBelow.on,
+			anyBelow: seeBelow.anyBelow,
+			outlined: seeBelow.outlined,
+			opacity: Math.min( ...materials.map( m => m.transparent ? m.opacity : 1 ) ),
+			button: button && getComputedStyle( button ).display !== 'none' ? button.getAttribute( 'aria-pressed' ) : null,
+			row: !! document.querySelector( '#layers [data-layer="solid-ground"]' ),
+		};
+
+	} );
+	const off = await state();
+	assert.deepEqual( [ off.on, off.anyBelow, off.opacity, off.button, off.row ], [ false, true, 1, 'false', true ], JSON.stringify( off ) );
+	// Where the buried foundation is on the screen (its middle, under the ground).
+	const clip = await page.evaluate( () => {
+
+		const { camera } = window.twin;
+		const v = camera.position.clone().set( 0, - 1.8, 0 ).project( camera );
+		const [ x, y ] = [ ( v.x + 1 ) / 2 * innerWidth, ( 1 - v.y ) / 2 * innerHeight ];
+		return { x: Math.round( x - 60 ), y: Math.round( y - 60 ), width: 120, height: 120 };
+
+	} );
+	const before = await page.screenshot( { clip } );
+	if ( SHOTS ) await page.screenshot( { path: join( SHOTS, 'mcp-below-ground-off.png' ) } );
+	await page.click( '#below-toggle' );
+	await page.waitForFunction( () => window.twin.seeBelow.outlined >= 4, null, { timeout: 10000 } );
+	await page.waitForTimeout( 600 );
+	const on = await state();
+	assert.equal( on.on, true );
+	assert.equal( on.button, 'true' );
+	assert.ok( on.opacity < 0.5, `the ground see-through (${ on.opacity })` );
+	const after = await page.screenshot( { clip } );
+	if ( SHOTS ) await page.screenshot( { path: join( SHOTS, 'mcp-below-ground-on.png' ) } );
+	// The foundation shows where the ground was: its pixels changed, and its outline's yellow is there.
+	const sharp = require( 'sharp' );
+	const [ a, b ] = await Promise.all( [ before, after ].map( png => sharp( png ).raw().toBuffer( { resolveWithObject: true } ) ) );
+	let differ = 0, yellow = 0;
+	for ( let i = 0; i < a.data.length; i += a.info.channels ) {
+
+		if ( Math.abs( a.data[ i ] - b.data[ i ] ) + Math.abs( a.data[ i + 1 ] - b.data[ i + 1 ] ) + Math.abs( a.data[ i + 2 ] - b.data[ i + 2 ] ) > 60 ) differ ++;
+		if ( b.data[ i ] > 200 && b.data[ i + 1 ] > 170 && b.data[ i + 2 ] < 120 ) yellow ++;
+
+	}
+
+	assert.ok( differ > a.info.width * a.info.height * 0.25, `pixels changed: ${ differ }` );
+	assert.ok( yellow > 20, `outline pixels: ${ yellow }` );
+	// The VERIFY ON SITE tags: none overlapping another on the screen, and small.
+	const tags = await page.evaluate( () => {
+
+		const { camera, models } = window.twin;
+		const boxes = [];
+		for ( const e of models.entries ) e.pivot.traverse( o => {
+
+			if ( ! o.isSprite || o.name !== 'VERIFY ON SITE' || ! o.visible ) return;
+			const p = o.getWorldPosition( camera.position.clone() );
+			const d = p.distanceTo( camera.position );
+			const px = o.getWorldScale( p.clone() ).y / ( 2 * Math.tan( camera.fov * Math.PI / 360 ) * d ) * innerHeight;
+			p.project( camera );
+			const [ x, y ] = [ ( p.x + 1 ) / 2 * innerWidth, ( 1 - p.y ) / 2 * innerHeight ];
+			boxes.push( { left: x - px * 3, right: x + px * 3, top: y - px, bottom: y, px } );
+
+		} );
+		const overlaps = boxes.filter( ( b, i ) => boxes.some( ( c, j ) => j !== i && b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top ) ).length;
+		return { shown: boxes.length, overlaps, tallest: Math.max( ...boxes.map( b => b.px ) ), ...window.twin.verifyTags.counts };
+
+	} );
+	assert.equal( tags.all, 4 );
+	assert.ok( tags.shown >= 1 );
+	assert.equal( tags.overlaps, 0, JSON.stringify( tags ) );
+	assert.ok( tags.tallest <= 20, JSON.stringify( tags ) );
+	// Off again: the ground as it was.
+	await page.keyboard.press( 'KeyI' );
+	const back = await state();
+	assert.deepEqual( [ back.on, back.opacity, back.button ], [ false, 1, 'false' ] );
+	assert.deepEqual( errors, [] );
+	await page.close();
 
 } );

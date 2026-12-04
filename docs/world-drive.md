@@ -87,7 +87,7 @@ address, and the construction app is unchanged by it.
 | A / D | Steer |
 | Space | Drift: hold it and steer round a bend, let go for a mini-turbo; tap it to jump (about 5 m, over a car or a barrier) |
 | Shift (or B) | Booster: hold for overdrive while the gauge lasts; let go to save the rest |
-| F or T | Plane: your ride turns into a little plane ([Plane mode](#plane-mode)); again bails out (a free fall, W to dive, then a parachute; S under it drops faster), or lands it low down |
+| F or T | Plane: your ride turns into a little plane ([Plane mode](#plane-mode)); again bails out (a free fall, W to dive, Boost to drive on and fall faster, then a parachute; S under it drops faster), or lands it low down |
 | Q / E (or , / .), Z / X (or /) | As a plane: roll it left / right (a barrel roll), loop it nose up and over / nose down and under ([Plane tricks](#plane-tricks)) |
 | In the air | A / D spin, W / S flip (W forward, S back), Q / E roll (or Space with A / D) |
 | R | Stuck? Back on the road a few metres on (on water too). As a plane: a whole roll, a loop with Space, an outside loop with Shift ([Plane tricks](#plane-tricks)) |
@@ -197,7 +197,12 @@ the fall hard (`PARACHUTE.settle`, 6 a second), so it still lands at its sink, a
 Mars, 4 on the Moon and 3 on Vesta and Ceres (`chuteSink`: the square root of the gravity, never under
 3 m/s), and **S** (or ↓) spills air from the canopy to come down twice as fast. **A**/**D** steer it a
 little, and it rights the car to land on its wheels, driving on at the speed it landed with (never
-more than the booster's). Press **T** while falling to be a plane again. Where it lands is found from over where it was
+more than the booster's). **Boost** (B or Shift, BOOST on a touch screen) works all the way down,
+as it does in a jump (since 2026-12-03; until then every car key was dead from the bail-out to the
+ground): it packs the parachute away and won't let it open while it fires, falls head-down (as W
+does) and drives the car on the way it faces, up to the booster's top speed, its gauge draining
+as it fires and refilling as it doesn't (drive.js's `boostDrop`, plane.js's `fall`). Let go or run
+it dry and the parachute opens again in good time, as above. Press **T** while falling to be a plane again. Where it lands is found from over where it was
 before each frame's fall, not from where it is after it (`fall`): falling metres a frame, the ray
 from under the road found nothing (the map is a skin seen only from above) and it landed on the
 ground found the frame before, under the road, standing half in it. And a car with nothing under

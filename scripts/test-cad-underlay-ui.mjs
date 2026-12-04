@@ -7,7 +7,8 @@
 // centres, and a dimension traced over it measures it; a click on a line selects it and a click beside it doesn't; its units changed
 // in the P panel; a base point picked on it; saved, reloaded and the same; deleted with its layers
 // and put back by Undo as it was; replaced by a revision, keeping its place and its layers' colours;
-// a drawing in feet at a level; a print sheet with its lines and words as vectors; a DWG and a binary
+// a drawing in feet at a level; a print sheet with its lines and words as vectors; a vector PDF (its
+// card's scale in place of units, imported in mm with its layers) and a scanned one refused; a DWG and a binary
 // DXF refused with what to do.
 //
 // Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
@@ -20,6 +21,8 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { dropProjectModels, startVite } from './worker-harness.mjs';
+import { parseDxf } from '../src/dxf.js';
+import { dxfAsPdf, rasterPdf } from './pdf-fixtures.mjs';
 
 const require = createRequire( import.meta.url );
 const PORT = Number( process.env.TEST_VITE_PORT ) || 5231;
@@ -698,6 +701,61 @@ test( 'its size kept to the room the project has left; one too big even at its c
 	for ( const layer of [ 'L0', 'L1', 'L2' ] ) await page.uncheck( `.cad-import-card input[data-layer="${ layer }"]` );
 	assert.equal( await page.isDisabled( '.cad-import-card .go' ), false );
 	await page.evaluate( () => window.twin.cadUnderlays.close() );
+
+} );
+
+test( 'a vector PDF: its card asks its scale for units; imported in millimetres with its layers; a scan refused', async () => {
+
+	await page.evaluate( () => {
+
+		const { sidebar, cadUnderlays, models } = window.twin;
+		sidebar.deselect();
+		cadUnderlays.close();
+		for ( const entry of cadUnderlays.underlays() ) models.remove( entry );
+
+	} );
+	await planView( 0, 0, 30 );
+	const { bytes } = await dxfAsPdf( parseDxf( readFileSync( SITE_DXF ) ), { ratio: 100 } );
+	await page.setInputFiles( '#library input[type=file]', { name: 'S-101.pdf', mimeType: 'application/pdf', buffer: Buffer.from( bytes ) } );
+	await page.waitForSelector( '.cad-import-card:not([hidden])' );
+	assert.match( await page.textContent( '.cad-import-card .file' ), /S-101\.pdf · PDF 1\.7 · page 1 of 2 · \d+ × \d+ mm sheet/ );
+	assert.equal( await page.inputValue( '.cad-import-card .pdf-scale' ), '1:100' );
+	assert.equal( await page.$( '.cad-import-card .units' ), null );
+	const width = async () => Number( /linework is ([\d.]+) ×/.exec( await page.textContent( '.cad-import-card .units-hint' ) )[ 1 ] );
+	assert.ok( Math.abs( await width() - 44 ) < 0.5, String( await width() ) );
+	await page.fill( '.cad-import-card .pdf-scale', '1:50' );
+	await page.dispatchEvent( '.cad-import-card .pdf-scale', 'change' );
+	assert.ok( Math.abs( await width() - 22 ) < 0.3, String( await width() ) );
+	await page.fill( '.cad-import-card .pdf-scale', 'nonsense' );
+	await page.dispatchEvent( '.cad-import-card .pdf-scale', 'change' );
+	assert.equal( await page.evaluate( () => document.querySelector( '.cad-import-card .pdf-scale' ).classList.contains( 'invalid' ) ), true );
+	await page.fill( '.cad-import-card .pdf-scale', '1:100' );
+	await page.dispatchEvent( '.cad-import-card .pdf-scale', 'change' );
+	const names = await page.evaluate( () => [ ...document.querySelectorAll( '.cad-import-card .layer .name' ) ].map( n => n.textContent ) );
+	for ( const name of [ 'C-PIT', 'C-TRENCH', 'S-COLS' ] ) assert.ok( names.includes( name ), name );
+	await shot( 'pdf-import-card' );
+	await page.click( '.cad-import-card .go' );
+	await page.waitForFunction( () => window.twin.cadUnderlays.underlays().length === 1 );
+	await settle( 500 );
+	const u = await underlay();
+	assert.equal( u.name, 'S-101' );
+	assert.equal( u.params.units, 'mm' );
+	assert.equal( u.params.file, 'S-101.pdf' );
+	assert.ok( u.drawn[ 'S-COLS' ].pieces >= 8 );
+	// As wide on the site as the DXF (44 m), in millimetres.
+	const across = await page.evaluate( () => {
+
+		const { min, max } = window.twin.cadUnderlays.underlays()[ 0 ].params.extents;
+		return max[ 0 ] - min[ 0 ];
+
+	} );
+	assert.ok( Math.abs( across - 44000 ) < 500, String( across ) );
+	await shot( 'pdf-imported' );
+	const scan = rasterPdf();
+	await page.setInputFiles( '#library input[type=file]', { name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from( scan ) } );
+	await page.waitForFunction( () => /no vector linework/.test( document.getElementById( 'banner' ).textContent ) );
+	assert.match( await page.textContent( '#banner' ), /scan\.pdf: page 1 has no vector linework: it's a scanned or raster drawing.*export it from CAD as DXF or vector PDF/ );
+	assert.equal( await page.evaluate( () => document.querySelector( '.cad-import-card' ).hidden ), true );
 
 } );
 

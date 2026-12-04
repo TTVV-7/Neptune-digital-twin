@@ -238,6 +238,14 @@ export class PlaneMode {
 
 	}
 
+	// Whether it's falling out of a plane (the drop, the parachute and all): the car's booster
+	// works then (drive.js's press and boostDrop).
+	get dropping() {
+
+		return this.phase === 'dropping';
+
+	}
+
 	// Off at once (a new drive, or getting out), with the kit gone, and a trick being flown with
 	// it, unpaid.
 	reset() {
@@ -965,7 +973,21 @@ export class PlaneMode {
 		const chute = d.chute ?? ( d.chute = { open: false, t: 0 } );
 		this.time += dt;
 		this.deploy = Math.max( 0, this.deploy - dt / FOLD );
-		if ( ! chute.open && this.vy < 0 && this.height <= chuteHeight( this.closingSpeed(), d.gravity ) ) {
+		// The car's booster (B or Shift, drive.js's boostDrop: { top, accel } while it fires, its gauge
+		// draining): it packs the parachute away and won't let it open while it fires, falls
+		// head-down, and drives the car on the way it faces. Let go or run dry, the parachute opens
+		// again in time, as ever.
+		const boosting = d.boostDrop?.( dt ) ?? null;
+		if ( boosting && chute.open ) {
+
+			d.showChute( false );
+			chute.open = false;
+			chute.t = 0;
+			d.chute = chute;
+
+		}
+
+		if ( ! boosting && ! chute.open && this.vy < 0 && this.height <= chuteHeight( this.closingSpeed(), d.gravity ) ) {
 
 			chute.open = true;
 			d.showChute( true );
@@ -986,14 +1008,17 @@ export class PlaneMode {
 
 			// Falling faster up to a skydiver's speed (more head-down, W or ↑), and no faster: one
 			// falling faster than that (out of a plane diving, or let go of W) eases back to it.
-			const terminal = dropTerminal( d.gravity, keys.has( 'KeyW' ) || keys.has( 'ArrowUp' ) );
+			const terminal = dropTerminal( d.gravity, !! boosting || keys.has( 'KeyW' ) || keys.has( 'ArrowUp' ) );
 			if ( this.vy > - terminal ) this.vy = Math.max( - terminal, this.vy - dropPull( d.gravity ) * dt );
 			else this.vy += ( - terminal - this.vy ) * Math.min( 1, dt * 2 );
 
 		}
 
-		// What's left of the plane's speed over the car's own is shed fast, chute or not.
-		if ( d.speed > top ) d.speed = Math.max( top, d.speed * Math.exp( - DROP.shed * dt ) );
+		// What's left of the plane's speed over the car's own is shed fast, chute or not; boosting, over
+		// the booster's top speed, which it drives the car on towards.
+		const most = boosting ? boosting.top : top;
+		if ( d.speed > most ) d.speed = Math.max( most, d.speed * Math.exp( - DROP.shed * dt ) );
+		else if ( boosting ) d.speed = Math.min( most, d.speed + boosting.accel * dt );
 
 		d.heading += steerInput * DROP.steer * dt;
 		d.course = d.heading;

@@ -1,4 +1,5 @@
 import { blend, segment, text, textWidth } from './site-view.js';
+import { staggerLabels } from '../../src/site-section.js';
 
 // A section drawing as a picture, for the MCP server's view_section (mcp.js, mcp-shapes.js): what
 // src/site-section.js's siteSection works out along a section line (the same data the editor's
@@ -31,9 +32,20 @@ const FILLS = {
 	pipe: { ground: [ 210, 210, 210 ] },
 	duct: { ground: [ 210, 210, 210 ] },
 	panel: { ground: [ 230, 181, 42 ] },
+	// Grout a fine hatch, a base plate dark steel, a bar's end (square to the line) a dot.
+	grout: { ground: [ 236, 232, 222 ], hatch: [ 120, 112, 100 ], spacing: 3 },
+	plate: { ground: [ 70, 84, 98 ] },
+	bar: { ground: [ 190, 90, 20 ] },
 };
-const OUTLINED = new Set( [ 'concrete', 'existing', 'demo', 'item', 'void', 'pipe', 'duct', 'panel' ] );
-const LABEL_INK = { level: [ 40, 40, 40 ], side: INK, item: [ 30, 60, 140 ], pipe: [ 30, 60, 140 ], note: [ 120, 60, 0 ] };
+const OUTLINED = new Set( [ 'concrete', 'existing', 'demo', 'item', 'void', 'pipe', 'duct', 'panel', 'grout', 'plate' ] );
+const LABEL_INK = { level: [ 40, 40, 40 ], side: INK, item: [ 30, 60, 140 ], pipe: [ 30, 60, 140 ], note: [ 120, 60, 0 ], rebar: [ 150, 70, 0 ] };
+// Dowels and anchor rods (site-section.js): px wide and their colour; the part of a dowel drilled and
+// epoxied into existing work dashed red.
+const BARS = { dowel: { width: 3, colour: [ 190, 90, 20 ] }, rod: { width: 2.5, colour: [ 60, 60, 60 ] }, nut: { width: 3, colour: INK }, epoxied: { width: 3, colour: [ 200, 40, 30 ] } };
+// The lowest a label over its item may sit (px from the top: under the title), and the gap between
+// stacked ones.
+const LABEL_TOP = 22;
+const LABEL_GAP = 3;
 
 // The picture: { bytes (a PNG's), mimeType, width, height, scale (1:n across), vertical (the
 // exaggeration), pxPerMetre }. drawing: siteSection's. options: scale (1:n, chosen to fit when not
@@ -57,12 +69,53 @@ export async function sectionView( drawing, { scale = null, vertical = 1, title 
 
 	const k = pxAt( n );
 	const width = Math.round( Math.max( LEAST.width, Math.min( MOST.width, L * k + MARGIN.left + MARGIN.right ) ) );
-	const height = Math.round( Math.max( LEAST.height, Math.min( MOST.height, span * vertical * k + MARGIN.top + MARGIN.bottom ) ) );
+	let height = Math.round( Math.max( LEAST.height, Math.min( MOST.height, span * vertical * k + MARGIN.top + MARGIN.bottom ) ) );
+	const x0 = MARGIN.left;
+	const right = x0 + L * k;
+	const at = h => ( [ s, y ] ) => [ x0 + s * k, h - MARGIN.bottom - ( y - drawing.bottom ) * vertical * k ];
+	// The labels over their items (concrete, items, dowels, rods), stacked where they'd land on each
+	// other, a leader back down to each one moved up (staggerLabels); the picture taller (to its most)
+	// where they go up past the title.
+	const overs = drawing.labels.filter( l => l.above && Number.isFinite( l.value ) );
+	const rowsOf = label => {
+
+		const parts = String( label.text ).split( ' · ' );
+		const long = parts.length > 2 && textWidth( clean( label.text ) ) > ( right - x0 ) / 2;
+		return ( long ? [ parts.slice( 0, 2 ).join( ' · ' ), parts.slice( 2 ).join( ' · ' ) ] : [ label.text ] ).map( clean );
+
+	};
+	const stack = h => {
+
+		const toPixelAt = at( h );
+		const boxes = overs.map( l => {
+
+			const rows = rowsOf( l );
+			const [ sx, sy ] = toPixelAt( [ l.at?.[ 0 ] ?? l.s, l.value ] );
+			return { x: sx, y: sy, w: Math.max( ...rows.map( textWidth ) ) + 4, h: 13 * rows.length + 2, align: 'middle', of: l.kind === 'rebar' ? undefined : l.of };
+
+		} );
+		const obstacles = drawing.fills.filter( f => f.of && OUTLINED.has( f.kind ) ).map( f => {
+
+			const pts = f.points.map( toPixelAt );
+			return { of: f.of, x0: Math.min( ...pts.map( p => p[ 0 ] ) ), x1: Math.max( ...pts.map( p => p[ 0 ] ) ), y0: Math.min( ...pts.map( p => p[ 1 ] ) ), y1: Math.max( ...pts.map( p => p[ 1 ] ) ) };
+
+		} );
+		return staggerLabels( boxes, { obstacles, gap: LABEL_GAP, x0: x0 + 2, x1: right - 2 } );
+
+	};
+	let stacked = stack( height );
+	const highest = Math.min( Infinity, ...stacked.map( b => b.y0 ) );
+	if ( highest < LABEL_TOP && height < MOST.height ) {
+
+		height = Math.min( MOST.height, height + Math.ceil( LABEL_TOP - highest ) );
+		stacked = stack( height );
+
+	}
+
 	const image = { width, height, rgb: new Uint8Array( width * height * 3 ) };
 	image.rgb.fill( 255 );
-	const x0 = MARGIN.left;
 	const yTop = height - MARGIN.bottom - span * vertical * k;
-	const toPixel = ( [ s, y ] ) => [ x0 + s * k, height - MARGIN.bottom - ( y - drawing.bottom ) * vertical * k ];
+	const toPixel = at( height );
 	const datum = drawing.datum;
 
 	// The level datums: faint lines across, labelled down the left.
@@ -87,15 +140,16 @@ export async function sectionView( drawing, { scale = null, vertical = 1, title 
 
 	}
 
-	// Lines: the ground after solid, before dashed, the rest thin.
+	// Lines: the ground after solid, before dashed, the rest thin; dowels and rods bars, nuts ticks.
 	for ( const line of drawing.lines ) {
 
 		const pts = line.points.map( toPixel );
-		const w = line.kind === 'after' ? 2 : 1.2;
+		const bar = line.epoxied ? BARS.epoxied : BARS[ line.kind ];
+		const w = bar?.width ?? ( line.kind === 'after' ? 2 : 1.2 );
 		for ( let i = 1; i < pts.length; i ++ ) {
 
-			if ( line.dashed ) dashed( image, pts[ i - 1 ], pts[ i ], w, [ 90, 90, 90 ] );
-			else segment( image, pts[ i - 1 ], pts[ i ], w, INK );
+			if ( line.dashed || line.epoxied ) dashed( image, pts[ i - 1 ], pts[ i ], w, bar?.colour ?? [ 90, 90, 90 ] );
+			else segment( image, pts[ i - 1 ], pts[ i ], w, bar?.colour ?? INK );
 
 		}
 
@@ -118,8 +172,19 @@ export async function sectionView( drawing, { scale = null, vertical = 1, title 
 	// An item's label (above: its top is its value) sits just over its top, kept inside the plot,
 	// on two lines when long (its name and top, then its notes).
 	const placed = [];
-	const right = x0 + L * k;
+	overs.forEach( ( label, i ) => {
+
+		const b = stacked[ i ];
+		const rows = rowsOf( label );
+		if ( b.leader ) segment( image, b.leader[ 0 ], b.leader[ 1 ], 1, [ 110, 110, 110 ] );
+		for ( let y = Math.floor( b.y0 ); y < b.y1; y ++ ) for ( let x = Math.floor( b.x0 ); x < b.x1; x ++ ) blend( image, x, y, PAPER, 0.75 );
+		rows.forEach( ( words, r ) => text( image, words, ( b.x0 + b.x1 ) / 2 - textWidth( words ) / 2, b.y0 + 1 + 13 * r, LABEL_INK[ label.kind ] ?? INK, { halo: 0 } ) );
+		placed.push( [ b.x0, b.y0, b.x1, b.y1 ] );
+
+	} );
 	for ( const label of drawing.labels ) {
+
+		if ( overs.includes( label ) ) continue;
 
 		const parts = String( label.text ).split( ' · ' );
 		const long = label.above && parts.length > 2 && textWidth( clean( label.text ) ) > ( right - x0 ) / 2;

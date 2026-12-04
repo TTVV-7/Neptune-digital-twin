@@ -484,6 +484,16 @@ export class Driver {
 
 		}
 
+		// Falling out of a plane, the booster still works (boostDrop and plane.js's fall): a way down,
+		// and on, rather than hanging there with nothing to do.
+		if ( this.aircraft?.dropping && this.booster && ( code === 'KeyB' || code === 'ShiftLeft' || code === 'ShiftRight' ) ) {
+
+			this.ranDry = false;
+			this.fireBooster();
+			return;
+
+		}
+
 		if ( this.aircraft?.on ) {
 
 			if ( this.launch ) this.aircraft.press( code );
@@ -1479,6 +1489,35 @@ export class Driver {
 
 	}
 
+	// The booster in a plane's drop (plane.js's fall): lit again while a boost key is held, as
+	// thrust() does, its gauge draining while it fires (run dry, it goes out until a key is pressed
+	// again) and refilling while it doesn't. Returns { top, accel } (m/s, m/s²) while it fires,
+	// for the fall to drive the car on by, else null.
+	boostDrop( dt ) {
+
+		if ( ! this.booster ) return null;
+		if ( ! this.firing && ! this.ranDry && this.gauge >= BOOST_MIN && this.boostHeld() ) this.fireBooster();
+		if ( ! this.firing ) {
+
+			this.gauge = Math.min( 1, this.gauge + dt / BOOST_RECHARGE * this.turbo );
+			return null;
+
+		}
+
+		this.gauge = Math.max( 0, this.gauge - dt / ( BOOST_TIME * this.turbo ) );
+		if ( this.gauge === 0 ) {
+
+			this.firing = false;
+			this.ranDry = true;
+			this.fx?.cool( true );
+			return null;
+
+		}
+
+		return { top: this.spec.topSpeed / KMH * BOOST_SPEED, accel: BOOST_ACCEL };
+
+	}
+
 	// Let go of the booster before it runs dry: the exhaust cools, and the gauge starts refilling.
 	cutBooster() {
 
@@ -2015,7 +2054,7 @@ export class Driver {
 			wheels: [ _a.set( - track, 0.05, wheel ), _b.set( track, 0.05, wheel ) ],
 			velocity: _target.set( - Math.sin( this.course * Math.PI / 180 ) * this.speed, this.vy, Math.cos( this.course * Math.PI / 180 ) * this.speed ),
 			// As a plane, no exhaust: a trick boost paid in the air waits for the wheels (plane.js).
-			flame: this.aircraft?.on ? 0 : this.firing ? 1 : this.boost ? 0.55 : 0,
+			flame: this.aircraft?.on && ! this.aircraft.dropping ? 0 : this.firing ? 1 : this.boost ? 0.55 : 0,
 			// A trail (World Drive's Garage) shows behind it boosting or flying.
 			trail: this.firing || this.boost || this.flying || this.aircraft?.on ? 1 : 0,
 			drifting: !! this.drifting && this.grounded,

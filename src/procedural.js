@@ -48,6 +48,7 @@ import { YARD_LOGISTICS_ITEMS } from './yard-logistics.js';
 import { MARINE_WORKS_ITEMS } from './marine-works.js';
 import { GRID_ENERGY_ITEMS } from './grid-energy.js';
 import { CIVIL_RAIL_STOCK_ITEMS } from './civil-rail-stock.js';
+import { RAIL_SITE_GEAR_ITEMS } from './rail-site-gear.js';
 
 // Common site pieces generated in code at real North American dimensions, in metres. Each builder
 // returns a Group standing on y = 0 with its front (door, open side or sloped end) facing -Z, so
@@ -184,6 +185,8 @@ export const PROCEDURAL_ITEMS = [
 	...GRID_ENERGY_ITEMS,
 	// Ductile iron pipe, new rail and concrete ties as stocked, geotextile and geogrid rolls, nested stormwater chambers, a signal controller cabinet and raking shores (civil-rail-stock.js).
 	...CIVIL_RAIL_STOCK_ITEMS,
+	// An overhead line mast with its cantilever and wires, a colour light signal and a bulkhead flatcar of ties; a retractable loading platform, a chain-lift skip and welded wire mesh (rail-site-gear.js).
+	...RAIL_SITE_GEAR_ITEMS,
 ].map( item => ( { ...item, front: '-z', procedural: true } ) );
 
 export function buildProcedural( id ) {

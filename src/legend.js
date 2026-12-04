@@ -5,6 +5,7 @@
 // starts as the button. H (or its All controls button) opens the full help. The Show panel
 // (layers.js) stands on top of it, in the same column (stack()), and is placed with it.
 
+import { BUILD_APP } from './product.js';
 import { getKind, resizeShape } from './kinds.js';
 import { SITE } from './config.js';
 
@@ -51,7 +52,7 @@ const EXCAVATOR = [
 // controls, driver, models: the walk controller, race mode and what's placed. getSidebar: the
 // library sidebar, once loaded. getDriving: what V does (drive-prompt.js), once loaded.
 // getLayers: the Show panel, once loaded. toggleHelp: shows or hides the full help.
-export function createLegend( { controls, driver, player, models, getSidebar, getDriving, getLayers, getUnderground, toggleHelp } ) {
+export function createLegend( { controls, driver, player, models, getSidebar, getDriving, getLayers, getUnderground, getSeeBelow, toggleHelp } ) {
 
 	const root = document.getElementById( 'legend' );
 	const openButton = root.querySelector( '.legend-open' );
@@ -166,6 +167,15 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 
 	}
 
+	// See below ground (see-below.js): the ground see-through, on the map or a blank site.
+	function seeBelowRows() {
+
+		const seeBelow = getSeeBelow?.();
+		if ( ! seeBelow || ! ( BUILD_APP || seeBelow.on || seeBelow.anyBelow ) ) return [];
+		return [ [ [ 'I' ], seeBelow.on ? 'Below ground is shown: I makes the ground solid' : 'Below ground: see through the ground' ] ];
+
+	}
+
 	function walkRows() {
 
 		return { title: 'Walking', rows: [
@@ -179,6 +189,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			driveRow(),
 			beforeRow(),
 			...undergroundRows(),
+			...seeBelowRows(),
 			[ [ 'O' ], 'Plan view (top down)' ],
 			[ [ 'L' ], 'Library: place equipment' ],
 		] };
@@ -197,6 +208,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			driveRow(),
 			beforeRow(),
 			...undergroundRows(),
+			...seeBelowRows(),
 			[ [ 'O' ], 'Plan view (top down)' ],
 			[ [ 'L' ], 'Library: place equipment' ],
 		] };
@@ -213,6 +225,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			[ [ 'W', 'A', 'S', 'D' ], 'Pan · Shift for faster' ],
 			[ [ 'Q', '/', 'E' ], 'Zoom out · in' ],
 			[ [ 'O' ], 'Back to the 3D view' ],
+			...seeBelowRows(),
 			driveRow(),
 			beforeRow(),
 			[ [ 'L' ], 'Library: place equipment' ],

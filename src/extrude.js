@@ -7,13 +7,17 @@ import { FORM_PAINT } from './concrete-models.js';
 import { MAX_POINTS } from './trench-design.js';
 import { insidePolygon, isSimple, nearestOnPolygon, perimeter, polygonArea } from './polygon.js';
 import { EXPOSURE_OPTIONS, FC, FT2, LB } from './concrete-sizes.js';
-import { BAR_OPTIONS } from './rebar-sizes.js';
+import { BAR_OPTIONS, BARS } from './rebar-sizes.js';
 import { againstOf, facesText } from './against-design.js';
 import { elevationText } from './datum.js';
 import { solidInto, solidOutlines, verifyTag } from './extrude-models.js';
-import { EXTRUDE, EXTRUDE_FORMS, EXTRUDE_LEVEL_BY, EXTRUDE_STATUSES, demoOf, extrudeFaces, extrudeFlags, extrudeForms, extrudeLevels, extrudeOrder, extrudeRebar, extrudeShape, nextExtrudeLabel, normaliseExtrude, saveExtrude } from './extrude-design.js';
-import { solidShape } from './extrude-shape.js';
+import { EXTRUDE, EXTRUDE_FORMS, EXTRUDE_LEVEL_BY, EXTRUDE_STATUSES, STAGES, demoOf, extrudeFaces, extrudeFlags, extrudeForms, extrudeLevels, extrudeOrder, extrudeRebar, extrudeShape, nextExtrudeLabel, normaliseExtrude, saveExtrude } from './extrude-design.js';
+import { solidShape, tiersOf } from './extrude-shape.js';
 import { cutActions, extrasFields, outlineTool } from './existing.js';
+import { EXISTING } from './existing-design.js';
+import { extrudeDowels, standing, supportItem, tiersOnSite, toSite, topUnder, withExtrudeDowels } from './pour-works.js';
+import { buildRebar } from './rebar-runs.js';
+import { setExtrudeLevels } from './extrude-levels.js';
 
 // Extruded pours (extrude-design.js): a pour of any outline between its bottom and its top, in tiers
 // (steps: an L-shaped notched block is one element) with chamfered edges, new (its exact volume, the
@@ -30,22 +34,169 @@ const shared = material => Object.assign( material, { userData: { shared: true }
 const capMaterial = shared( new MeshBasicMaterial( { color: 0x9aa7b4, transparent: true, opacity: 0.18, side: DoubleSide, depthWrite: false } ) );
 const outlineLine = shared( new LineBasicMaterial( { color: 0xd9d4c8 } ) );
 
-export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = null, toast } ) {
+export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = null, toast, concrete = null, existing = null } ) {
 
 	const pours = () => models.entries.filter( e => e.kind === EXTRUDE && ! e.placing );
-	const levelsOf = entry => extrudeLevels( entry.params, entry.state.up );
 	const el = level => elevationText( level, datum?.el ?? null );
 	const datumSet = () => datum?.el !== null && datum?.el !== undefined;
 	const toShown = level => datumSet() ? round( level + datum.el, 3 ) : level;
 	const fromShown = value => datumSet() ? round( Number( value ) - datum.el, 3 ) : Number( value );
 	const isNew = params => params.status === 'new';
 
+	// --- what it's set on (levelBy 'footing', on): its bottom the top of that under its outline ----
+
+	// An entry as pour-works.js takes items.
+	const configOf = e => ( { id: e.id, kind: e.kind, name: e.state.name, params: e.params, east: e.state.east, north: e.state.north, heading: e.state.heading } );
+	const supportOf = entry => entry.params.levelBy === 'footing' && entry.params.on ? models.entries.find( e => e !== entry && e.id === entry.params.on && ! e.placing && e.params ) ?? null : null;
+	// The levels of what it's set on, as the editor has them (the ground under each where it's on it).
+	function supportLevels( support, depth ) {
+
+		if ( support.kind === EXTRUDE ) return standing( levelsAt( support, depth + 1 ), support.params.status );
+		if ( support.kind === EXISTING && existing ) return standing( existing.levelsOf( support ), support.params.status );
+		if ( concrete?.isPour( support ) ) return concrete.designOf( support ).levels;
+		return null;
+
+	}
+
+	function onTop( entry, depth ) {
+
+		const support = depth < 5 ? supportOf( entry ) : null;
+		const levels = support ? supportLevels( support, depth ) : null;
+		if ( ! levels ) return null;
+		const site = toSite( configOf( entry ) );
+		const footprint = tiersOf( entry.params ).filter( t => t.from < 1e-6 ).map( t => t.points.map( site ) );
+		return topUnder( tiersOnSite( configOf( support ), [], levels ), footprint );
+
+	}
+
+	const levelsAt = ( entry, depth = 0 ) => extrudeLevels( entry.params, entry.state.up, entry.params.levelBy === 'footing' ? onTop( entry, depth ) : null );
+	const levelsOf = entry => levelsAt( entry );
+	setExtrudeLevels( levelsOf );
+
+	// --- its bars (as drawn, or the plain mats) and its dowels, worked out again as they change ----
+
+	let version = 0;
+	const designs = new WeakMap(); // entry -> { key, rebar }
+	function rebarOf( entry ) {
+
+		const p = entry.params;
+		if ( ! isNew( p ) ) return null;
+		const levels = levelsOf( entry );
+		// Dowels follow what they go into (anything that changes); bars only its own params and levels.
+		const key = `${ p.dowels.length ? `${ version } ${ entry.state.east } ${ entry.state.north } ${ entry.state.heading }` : '' } ${ levels.bottom }`;
+		const cached = designs.get( entry );
+		if ( cached?.key === key && cached.params === p ) return cached.rebar;
+		let dowels = { groups: [], bars: [], flags: [] };
+		if ( p.dowels.length ) {
+
+			const self = configOf( entry );
+			const items = [ ...models.entries.filter( e => e !== entry && ! e.placing && e.kind && e.params ).map( configOf ), self ];
+			dowels = extrudeDowels( self, p, levels, items, supportItem( self, p, items ) );
+
+		}
+
+		const rebar = withExtrudeDowels( extrudeRebar( p ), dowels );
+		designs.set( entry, { key, params: p, rebar } );
+		return rebar;
+
+	}
+
 	function fit( entry ) {
 
 		const content = entry.pivot?.children[ 0 ];
-		if ( content ) content.position.y = levelsOf( entry ).bottom - entry.state.up;
+		if ( ! content ) return;
+		content.position.y = levelsOf( entry ).bottom - entry.state.up;
+		// The bars (and dowels), built again only when they change.
+		const rebar = rebarOf( entry );
+		const key = rebar ? JSON.stringify( [ rebar.count, rebar.total, rebar.bars.map( b => b.runs?.length ?? 0 ), rebar.bars.map( b => b.runs?.[ 0 ] ?? null ) ] ) : '';
+		if ( content.userData.barsKey !== key ) {
+
+			content.userData.barsKey = key;
+			for ( const old of content.children.filter( child => child.name === 'rebar' ) ) {
+
+				content.remove( old );
+				old.traverse( o => o.geometry?.dispose() );
+
+			}
+
+			if ( rebar?.bars.length ) {
+
+				const parts = new Parts();
+				buildRebar( parts, rebar );
+				const group = parts.build();
+				group.name = 'rebar';
+				for ( const mesh of group.children ) mesh.name = 'rebar';
+				useFastRaycast( group );
+				drawnAfterGround( group );
+				content.add( group );
+
+			}
+
+		}
+
+		// The stage: bars only or formed show the bars, the concrete left out (its outlines kept);
+		// poured or stripped, the concrete. Existing or demo, as it is.
+		const barsStage = isNew( entry.params ) && ( entry.params.stage === 'bars' || entry.params.stage === 'formed' );
+		for ( const child of content.children ) if ( child.name === 'rebar' ) child.visible = barsStage;
+		const solid = content.getObjectByName( 'extrude' );
+		if ( solid ) solid.visible = ! barsStage;
 
 	}
+
+	// Refit what's set on it, or dowelled into it, when anything moves or changes.
+	const refitAll = () => {
+
+		version ++;
+		for ( const e of pours() ) fit( e );
+
+	};
+
+	// Its bars as drawn (params.bars), field by field: a copy changed and kept (extrude-design.js
+	// barsOf drops what's incomplete).
+	const barsWith = ( params, change ) => {
+
+		const bars = JSON.parse( JSON.stringify( params.bars ?? {} ) );
+		change( bars );
+		return { bars: Object.keys( bars ).length ? bars : null };
+
+	};
+	const sizeAt = text => {
+
+		const m = String( text ).trim().match( /^(#?\d+M?)\s*@\s*([\d.]+)$/i );
+		if ( ! m ) return null;
+		const size = m[ 1 ].toUpperCase();
+		const at = Number( m[ 2 ] );
+		return BARS[ size ] && at > 0 ? { size, spacing: at >= 10 ? at / 1000 : at } : null;
+
+	};
+	const specText = s => s ? `${ s.size }@${ Math.round( s.spacing * 1000 ) }` : '';
+	const facesText1 = faces => ( faces ?? [] ).map( f => `${ f.face } ${ specText( f ) }${ f.vertical && f.horizontal ? '' : f.vertical ? ' v' : ' h' }` ).join( '; ' );
+	const facesFrom = text => String( text ).split( /[;\n]/ ).map( part => {
+
+		const m = part.trim().match( /^(all|\d+)\s+(\S+(?:\s*@\s*\S+)?)\s*(v|h|vertical|horizontal)?$/i );
+		const spec = m ? sizeAt( m[ 2 ] ) : null;
+		if ( ! spec ) return null;
+		const only = m[ 3 ]?.[ 0 ]?.toLowerCase();
+		return { face: m[ 1 ].toLowerCase() === 'all' ? 'all' : Number( m[ 1 ] ), ...spec, ...only === 'v' ? { horizontal: false } : only === 'h' ? { vertical: false } : {} };
+
+	} ).filter( Boolean );
+	const midText = ( params, entry ) => ( params.bars?.mid ?? [] ).map( m => `${ toShown( round( levelsOf( entry ).bottom + m.at, 3 ) ) } ${ specText( m ) }` ).join( '; ' );
+	const midFrom = ( text, entry ) => String( text ).split( /[;\n]/ ).map( part => {
+
+		const m = part.trim().match( /^(-?[\d.]+)\s+(\S+(?:\s*@\s*\S+)?)$/ );
+		const spec = m ? sizeAt( m[ 2 ] ) : null;
+		return spec ? { at: round( fromShown( m[ 1 ] ) - levelsOf( entry ).bottom, 3 ), ...spec } : null;
+
+	} ).filter( Boolean );
+	const drawn = params => isNew( params ) && !! params.bars;
+	// What it can be set on: a pour, an existing structure or another extruded pour, by its label.
+	const named = ( entry, text ) => {
+
+		const want = String( text ).trim().toLowerCase();
+		return models.entries.find( e => e !== entry && ! e.placing && ( e.kind === EXTRUDE || e.kind === EXISTING || concrete?.isPour( e ) ) && [ e.params?.label, e.state.name ].some( n => n && String( n ).toLowerCase() === want ) ) ?? null;
+
+	};
+	const labelOfEntry = e => e ? e.params?.label || e.state.name : '';
 
 	registerKind( EXTRUDE, {
 		label: 'Extruded pour',
@@ -62,7 +213,18 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 			{ key: 'label', label: 'label', type: 'text', section: 'Size' },
 			{ key: 'status', label: 'status', options: EXTRUDE_STATUSES, section: 'Size' },
 			{ key: 'height', label: 'height (m)', min: 0.05, max: 30, step: 0.05, section: 'Size', when: params => ! params.steps },
+			{ key: 'pour', label: 'pour (Pour 1: the takeoff groups by it)', type: 'text', section: 'Size', when: isNew },
 			{ key: 'levelBy', label: 'bottom', options: EXTRUDE_LEVEL_BY, section: 'Level' },
+			{ key: 'on', label: 'set on (its label)', type: 'text', section: 'Level', when: params => params.levelBy === 'footing',
+				get: ( params, entry ) => labelOfEntry( supportOf( entry ) ) || ( params.on ? '(not there)' : '' ),
+				patch: ( value, params, entry ) => {
+
+					const other = named( entry, value );
+					if ( ! other && String( value ).trim() ) toast?.( `Nothing labelled ${ String( value ).trim() } to set it on (a pour, an existing structure or an extruded pour).` );
+					return other ? { on: models.idOf( other ) } : String( value ).trim() ? {} : { on: '' };
+
+				} },
+			{ key: 'grout', label: 'non-shrink grout on top (m, 0 = none)', min: 0, max: 0.2, step: 0.005, section: 'Level', when: isNew },
 			{ key: 'bottom', label: () => datumSet() ? 'bottom EL (m)' : 'bottom level (m)', step: 0.001, when: params => params.levelBy === 'level', section: 'Level',
 				get: ( params, entry ) => toShown( params.bottom ?? round( levelsOf( entry ).bottom, 3 ) ),
 				patch: value => ( { bottom: fromShown( value ) } ) },
@@ -74,9 +236,78 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 			{ key: 'exposure', label: 'exposure (CSA A23.1)', options: EXPOSURE_OPTIONS, section: 'Concrete', when: isNew },
 			{ key: 'forms', label: 'forms', options: EXTRUDE_FORMS, section: 'Forms', when: isNew },
 			{ key: 'against', label: 'cast against (faces: 1, 3 or all)', type: 'text', section: 'Forms', when: isNew, get: params => facesText( params.against ), patch: value => ( { against: againstOf( value ) } ) },
-			...[ 'csa', 'aci' ].map( code => ( { key: 'barSize', label: 'bars', options: BAR_OPTIONS( code ), section: 'Rebar', when: params => isNew( params ) && params.code === code } ) ),
-			{ key: 'barAt', label: 'bottom mat apart (m, 0 = none)', min: 0, max: 1, step: 0.025, section: 'Rebar', when: isNew },
-			{ key: 'topBarAt', label: 'top mat apart (m, 0 = none)', min: 0, max: 1, step: 0.025, section: 'Rebar', when: isNew },
+			// A plain mat or two (no bars as drawn), or its bars as drawn: a cage (each face both
+			// ways, top and bottom mats, U-bars at the edges), face by face, top, bottom and mid mats.
+			...[ 'csa', 'aci' ].map( code => ( { key: 'barSize', label: 'bars', options: BAR_OPTIONS( code ), section: 'Rebar', when: params => isNew( params ) && ! params.bars && params.code === code } ) ),
+			{ key: 'barAt', label: 'bottom mat apart (m, 0 = none)', min: 0, max: 1, step: 0.025, section: 'Rebar', when: params => isNew( params ) && ! params.bars },
+			{ key: 'topBarAt', label: 'top mat apart (m, 0 = none)', min: 0, max: 1, step: 0.025, section: 'Rebar', when: params => isNew( params ) && ! params.bars },
+			{ key: 'cageAt', label: 'cage: bars apart (m, 0 = none)', min: 0, max: 1, step: 0.025, section: 'Rebar', when: isNew,
+				get: params => params.bars?.cage?.spacing ?? 0,
+				patch: ( value, params ) => barsWith( params, b => {
+
+					if ( ! ( value > 0 ) ) delete b.cage;
+					else b.cage = { ...b.cage ?? { size: params.code === 'aci' ? '#6' : '20M' }, spacing: value };
+
+				} ) },
+			...[ 'csa', 'aci' ].map( code => ( { key: `cageSize${ code }`, label: 'cage: bars', options: BAR_OPTIONS( code ), section: 'Rebar', when: params => isNew( params ) && !! params.bars?.cage && params.code === code,
+				get: params => params.bars?.cage?.size ?? '',
+				patch: ( value, params ) => barsWith( params, b => {
+
+					if ( b.cage ) b.cage.size = value;
+
+				} ) } ) ),
+			...[ 'csa', 'aci' ].map( code => ( { key: `cageFace${ code }`, label: 'cage: face bars', options: { 'as the mats': '', ...BAR_OPTIONS( code ) }, section: 'Rebar', when: params => isNew( params ) && !! params.bars?.cage && params.code === code,
+				get: params => params.bars?.cage?.faceSize ?? '',
+				patch: ( value, params ) => barsWith( params, b => {
+
+					if ( value && b.cage ) b.cage.faceSize = value;
+					else delete b.cage?.faceSize;
+
+				} ) } ) ),
+			{ key: 'cageFaceAt', label: 'cage: face bars apart (m, 0 = as the mats)', min: 0, max: 1, step: 0.025, section: 'Rebar', when: params => isNew( params ) && !! params.bars?.cage,
+				get: params => params.bars?.cage?.faceSpacing ?? 0,
+				patch: ( value, params ) => barsWith( params, b => {
+
+					if ( value > 0 && b.cage ) b.cage.faceSpacing = value;
+					else delete b.cage?.faceSpacing;
+
+				} ) },
+			{ key: 'facesBars', label: 'face bars (all 15M@300; 3 20M@200 v)', type: 'text', section: 'Rebar', when: isNew,
+				get: params => facesText1( params.bars?.faces ),
+				patch: ( value, params ) => barsWith( params, b => {
+
+					const faces = facesFrom( value );
+					if ( faces.length ) b.faces = faces;
+					else delete b.faces;
+
+				} ) },
+			...[ [ 'top', 'top mat (20M@250, blank = none)' ], [ 'bottom', 'bottom mat (20M@250, blank = none)' ] ].map( ( [ which, label ] ) => ( { key: `${ which }Mat`, label, type: 'text', section: 'Rebar', when: isNew,
+				get: params => specText( params.bars?.[ which ] ),
+				patch: ( value, params ) => barsWith( params, b => {
+
+					const spec = sizeAt( value );
+					if ( spec ) b[ which ] = spec;
+					else delete b[ which ];
+
+				} ) } ) ),
+			{ key: 'midMats', label: () => `mid mats (${ datumSet() ? 'EL' : 'level' } 20M@300; ...)`, type: 'text', section: 'Rebar', when: isNew,
+				get: ( params, entry ) => midText( params, entry ),
+				patch: ( value, params, entry ) => barsWith( params, b => {
+
+					const mid = midFrom( value, entry );
+					if ( mid.length ) b.mid = mid;
+					else delete b.mid;
+
+				} ) },
+			{ key: 'barsCover', label: 'cover (mm, 0 = 75 to earth, 50 formed)', min: 0, max: 150, step: 5, section: 'Rebar', when: drawn,
+				get: params => Math.round( ( params.bars?.cover ?? 0 ) * 1000 ),
+				patch: ( value, params ) => barsWith( params, b => {
+
+					if ( value > 0 ) b.cover = value / 1000;
+					else delete b.cover;
+
+				} ) },
+			{ key: 'stage', label: 'show', options: STAGES, section: 'View', when: isNew },
 		],
 		readoutsSection: 'Quantities',
 		readouts: [
@@ -90,7 +321,9 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 			{ label: 'levels', get: entry => {
 
 				const levels = levelsOf( entry );
-				return `bottom ${ el( levels.bottom ) } (${ entry.params.levelBy === 'level' && entry.params.bottom !== null ? 'set' : 'on the ground' }), top ${ el( levels.top ) }`;
+				const support = supportOf( entry );
+				const how = entry.params.levelBy === 'level' && entry.params.bottom !== null ? 'set' : support ? `set on ${ labelOfEntry( support ) }` : 'on the ground';
+				return `bottom ${ el( levels.bottom ) } (${ how }), top ${ el( levels.top ) }`;
 
 			} },
 			{ label: 'order', get: entry => {
@@ -116,15 +349,24 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 			{ label: 'rebar', get: entry => {
 
 				if ( ! isNew( entry.params ) ) return '';
-				const rebar = extrudeRebar( entry.params );
-				return rebar.bars.length ? `${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ) } lb)` : 'none';
+				const rebar = rebarOf( entry );
+				if ( ! rebar.bars.length ) return 'none';
+				const sizes = Object.entries( rebar.mass ?? {} ).filter( ( [ , kg ] ) => kg > 0 ).map( ( [ size, kg ] ) => `${ size } ${ Math.round( kg ) } kg` ).join( ', ' );
+				return `${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ) } lb)${ sizes ? `: ${ sizes }` : '' }`;
+
+			} },
+			{ label: 'dowels', get: entry => {
+
+				if ( ! isNew( entry.params ) || ! entry.params.dowels.length ) return '';
+				const bars = rebarOf( entry ).bars.filter( b => b.layer?.startsWith( 'dowels' ) );
+				return bars.length ? bars.map( b => `${ b.count } ${ b.size } × ${ b.length.toFixed( 2 ) } m ${ b.layer.slice( 7 ) }` ).join( '; ' ) : 'none placed (see the notes)';
 
 			} },
 			{ label: 'notes', note: true, section: 'Notes', get: entry => {
 
 				const levels = levelsOf( entry );
 				const shape = extrudeShape( entry.params );
-				const flags = [ ...extrudeFlags( entry.params, shape, levels ), ...isNew( entry.params ) ? [ ...extrudeForms( entry.params, levels, { ground: entry.state.up } ).flags, ...extrudeRebar( entry.params ).flags ] : [] ];
+				const flags = [ ...extrudeFlags( entry.params, shape, levels ), ...isNew( entry.params ) ? [ ...extrudeForms( entry.params, levels, { ground: entry.state.up } ).flags, ...rebarOf( entry ).flags ] : [] ];
 				return flags.map( flag => `${ flag.text }${ flag.source ? ` (${ flag.source })` : '' }` ).join( ' ' );
 
 			} },
@@ -142,8 +384,17 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 		},
 	} );
 
-	models.addEventListener( 'add', ( { entry } ) => entry.kind === EXTRUDE && fit( entry ) );
-	models.addEventListener( 'change', ( { entry } ) => entry.kind === EXTRUDE && fit( entry ) );
+	// One set on something or dowelled into it follows it: every extrude refitted while any is.
+	const linked = () => pours().some( e => ( e.params.levelBy === 'footing' && e.params.on ) || e.params.dowels.length );
+	const changed = ( { entry } ) => {
+
+		if ( linked() ) refitAll();
+		else if ( entry?.kind === EXTRUDE ) fit( entry );
+
+	};
+	models.addEventListener( 'add', changed );
+	models.addEventListener( 'change', changed );
+	models.addEventListener( 'remove', changed );
 
 	const addTool = () => outlineTool( { scene, camera, canvas, sidebar }, {
 		name: 'Extruded pour',
@@ -161,7 +412,8 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 		},
 	} );
 
-	return { pours, levelsOf, fit, addTool };
+	// rebarOf( entry ): a new one's bars with its dowels (withExtrudeDowels'), or null.
+	return { pours, levelsOf, rebarOf, fit, addTool };
 
 }
 

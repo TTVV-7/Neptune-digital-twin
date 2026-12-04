@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { solidShape, cutCorners, insetTerms } from '../src/extrude-shape.js';
-import { EXTRUDE, demoOf, extrudeFaces, extrudeForms, extrudeLevels, extrudeRebar, extrudeShape, nextExtrudeLabel, normaliseExtrude, overlappingTiers, saveExtrude } from '../src/extrude-design.js';
+import { EXTRUDE, barsOf, demoOf, dowelsOf, extrudeFaces, extrudeForms, extrudeLevels, extrudeRebar, extrudeShape, formsOf, nextExtrudeLabel, normaliseExtrude, overlappingTiers, saveExtrude } from '../src/extrude-design.js';
+import { extrudeWorks, fixedLevels, levelsOf } from '../src/pour-works.js';
 import { existingDemo, existingLevels, existingNotes, existingShape, normaliseExisting, saveExisting } from '../src/existing-design.js';
 import { pourShape } from '../src/concrete-design.js';
 import { sectionLine, siteSection } from '../src/site-section.js';
@@ -181,5 +182,125 @@ test( 'an extrude\'s pour and grout: kept and saved only where set', () => {
 	const p = normaliseExtrude( { points: SQUARE, pour: ' Pour 2 ', grout: 0.025 } );
 	assert.deepEqual( [ p.pour, p.grout ], [ 'Pour 2', 0.025 ] );
 	assert.deepEqual( saveExtrude( p ), { points: SQUARE, pour: 'Pour 2', grout: 0.025 } );
+
+} );
+
+// --- bars as drawn, dowels, on and forms words (B2D2's anchor block) --------------------------------
+
+const rect = ( e0, n0, e1, n1 ) => [ [ e0, n0 ], [ e1, n0 ], [ e1, n1 ], [ e0, n1 ] ];
+const BLOCK = rect( 0, - 1.5, 6, 1.5 );
+const insideBox = ( [ u, , z ], [ u0, v0, u1, v1 ] ) => u >= u0 - 1e-6 && u <= u1 + 1e-6 && - z >= v0 - 1e-6 && - z <= v1 + 1e-6;
+
+test( 'forms take every element\'s words, old saved values load; bars, dowels, on and stage saved only where set', () => {
+
+	for ( const [ word, kept ] of [ [ 'job-built', 'ply' ], [ 'ply', 'ply' ], [ 'lumber', 'ply' ], [ 'earth', 'earth' ], [ 'none', 'earth' ], [ 'junk', 'ply' ] ] ) assert.equal( normaliseExtrude( { points: SQUARE, forms: word } ).forms, kept, word );
+	assert.equal( formsOf( 'Job-Built' ), 'ply' );
+	assert.equal( formsOf( 'tube' ), null );
+	// An old layout's extrude saves as it was, byte for byte.
+	const old = { points: SQUARE, height: 1.2, levelBy: 'level', bottom: - 1, barAt: 0.3, topBarAt: 0.3, forms: 'earth', against: [ 1, 2 ], pour: 'Pour 1' };
+	assert.deepEqual( saveExtrude( normaliseExtrude( old ) ), old );
+	const drawn = { points: SQUARE, levelBy: 'footing', on: 'iabc', stage: 'bars',
+		bars: { cage: { size: '25M', spacing: 0.25, faceSize: '20M', faceSpacing: 0.3 }, faces: [ { face: 2, size: '15M', spacing: 0.2, vertical: true, horizontal: false } ], mid: [ { at: 0.5, size: '20M', spacing: 0.3 } ], cover: 0.06 },
+		dowels: [ { into: 'iabc', face: 'bottom', size: '25M', count: 20, spacing: 0, embed: 0, projection: 0, adhesive: 'epoxy' }, { into: '', face: 3, size: '20M', count: 0, spacing: 0.35, embed: 0.3, projection: 0.6, adhesive: 'HIT-RE500' } ] };
+	assert.deepEqual( saveExtrude( normaliseExtrude( drawn ) ), drawn );
+	// Junk left out: a bar spec without a size, a mid mat out of reach, a face of no number.
+	assert.equal( barsOf( { top: { spacing: 0.3 } } ), null );
+	assert.deepEqual( barsOf( { top: { size: '15M', spacing: 0.3 }, mid: [ { at: - 1, size: '15M', spacing: 0.3 } ], faces: [ { face: 'x', size: '15M', spacing: 0.3 } ] } ), { top: { size: '15M', spacing: 0.3 } } );
+	// ACI bars as #, CSA as M.
+	assert.equal( barsOf( { cage: { size: '25M', spacing: 0.25 } }, 'aci' ).cage.size, '#8' );
+	assert.deepEqual( dowelsOf( { face: 'bottom', size: '25M', count: 4 } ).map( d => [ d.face, d.count, d.spacing ] ), [ [ 'bottom', 4, 0 ] ] );
+
+} );
+
+test( 'a cage: each face both ways, top and bottom mats, U-bars round its edges, clipped to its tiers, by size', () => {
+
+	const p = normaliseExtrude( { points: BLOCK, height: 2, bars: { cage: { size: '25M', spacing: 0.25, faceSize: '20M', faceSpacing: 0.3 }, mid: [ { at: 1, size: '20M', spacing: 0.3 } ] } } );
+	const t0 = performance.now();
+	const r = extrudeRebar( p );
+	assert.ok( performance.now() - t0 < 200, 'fast' );
+	const by = layer => r.bars.filter( b => b.layer.startsWith( layer ) ).reduce( ( n, b ) => n + b.count, 0 );
+	// 6 m faces at 300: 21 positions less the corner's; 3 m faces 11 less one. Heights 2 - 0.125 at 300: 8 rows.
+	assert.equal( by( 'face 1 verticals' ), 20 );
+	assert.equal( by( 'face 2 verticals' ), 10 );
+	assert.equal( by( 'face 1 horizontals' ), 8 );
+	assert.ok( by( 'U-bars' ) >= 68 && by( 'U-bars' ) <= 76, `U-bars ${ by( 'U-bars' ) }` );
+	assert.ok( by( 'bottom mat' ) > 0 && by( 'top mat' ) > 0 && by( 'mat 1.00 m up' ) > 0 );
+	// Weight by size, and the total theirs.
+	assert.deepEqual( Object.keys( r.mass ).sort(), [ '20M', '25M' ] );
+	near( r.total, Object.values( r.mass ).reduce( ( a, b ) => a + b, 0 ), 1e-6, 'total' );
+	assert.ok( r.total > 2500 && r.total < 4000, `${ r.total } kg` );
+	near( r.count, r.bars.reduce( ( n, b ) => n + b.count, 0 ), 0, 'count' );
+	// Every bar within the block less its cover (50 mm formed), up from 75 mm on the ground to 50 under its top.
+	for ( const b of r.bars ) for ( const run of b.runs ) for ( const pt of run ) {
+
+		assert.ok( insideBox( pt, [ 0.05, - 1.45, 5.95, 1.45 ] ), `${ b.layer } ${ pt }` );
+		assert.ok( pt[ 1 ] >= 0.075 - 1e-6 && pt[ 1 ] <= 1.95 + 1e-6, `${ b.layer } y ${ pt[ 1 ] }` );
+
+	}
+
+	// A U-bar: a leg into each mat, down the face between them.
+	const u = r.bars.find( b => b.shape === 'U' );
+	assert.equal( u.runs[ 0 ].length, 4 );
+	assert.match( r.flags.map( f => f.text ).join( ' ' ), /50 mm cover at its sides \(formed\), 75 mm at its bottom \(on the ground\)/ );
+	// Cast against the earth: 75 mm at its sides.
+	const earth = extrudeRebar( normaliseExtrude( { points: BLOCK, height: 2, forms: 'earth', bars: { faces: { size: '20M', spacing: 0.3 } } } ) );
+	for ( const b of earth.bars ) for ( const run of b.runs ) for ( const pt of run ) assert.ok( insideBox( pt, [ 0.075, - 1.425, 5.925, 1.425 ] ), `${ b.layer } ${ pt }` );
+	assert.equal( earth.bars.filter( b => b.layer.includes( 'mat' ) ).length, 0 );
+
+} );
+
+test( 'drawn bars follow each tier: a notched block\'s upper tier has its own faces and top mat', () => {
+
+	const p = normaliseExtrude( { points: L1, steps: [ { points: L1, from: 0, to: 0.6 }, { points: L2, from: 0.6, to: 1.2 } ], bars: { faces: [ { face: 'all', size: '15M', spacing: 0.3 } ], top: { size: '15M', spacing: 0.3 }, bottom: { size: '15M', spacing: 0.3 } } } );
+	const r = extrudeRebar( p );
+	const layers = new Set( r.bars.map( b => b.layer ) );
+	assert.ok( layers.has( 'face 7 verticals, tier 2' ) );
+	assert.ok( [ ...layers ].some( l => l.startsWith( 'bottom mat, tier 1' ) ) );
+	assert.ok( [ ...layers ].some( l => l.startsWith( 'top mat, tier 2' ) ) );
+	assert.ok( ! [ ...layers ].some( l => l.startsWith( 'top mat, tier 1' ) || l.startsWith( 'bottom mat, tier 2' ) ) );
+	// Tier 2's bars inside its own outline (L2: 2.5 m long at its foot).
+	for ( const b of r.bars.filter( b => b.layer.endsWith( 'tier 2' ) || b.layer.includes( 'tier 2,' ) ) ) for ( const run of b.runs ) for ( const pt of run ) assert.ok( pt[ 0 ] <= 2.45 + 1e-6 && pt[ 1 ] >= 0.6 - 1e-6, `${ b.layer } ${ pt }` );
+
+} );
+
+test( 'set on existing work (on): its bottom the top under its outline, cut where it\'s cut; dowels into it and beside it', () => {
+
+	// EX-FDN under its west part, a grade beam under its east, an existing pedestal against part of its north face.
+	const fdn = { id: 'fdn', kind: 'existing-structure', east: 0, north: 0, heading: 0, params: { label: 'EX-FDN', points: rect( - 1, - 2, 3, 2 ), levelBy: 'level', bottom: - 2, height: 1 } };
+	const gb = { id: 'gb', kind: 'existing-structure', east: 0, north: 0, heading: 0, params: { label: 'GB', points: rect( 3, - 1, 7, 0.5 ), levelBy: 'level', bottom: - 1.6, height: 0.6 } };
+	const ped = { id: 'ped', kind: 'existing-structure', east: 0, north: 0, heading: 0, params: { label: 'PED', points: rect( 1, 1.5, 3, 2.5 ), levelBy: 'level', bottom: - 1, height: 2 } };
+	const blk = { id: 'blk', kind: 'extrude', east: 0, north: 0, heading: 0, params: { label: 'ANCHOR-BLK', points: BLOCK, height: 2, levelBy: 'footing', on: 'fdn', forms: 'job-built',
+		bars: { cage: { size: '25M', spacing: 0.25, faceSize: '20M', faceSpacing: 0.3 } },
+		dowels: [ { into: 'fdn', face: 'bottom', size: '25M', count: 20 }, { into: 'gb', face: 'bottom', size: '20M', spacing: 0.35 }, { into: 'ped', face: 3, size: '25M', count: 9 } ] } };
+	const items = [ fdn, gb, ped, blk ];
+	assert.deepEqual( levelsOf( blk, items ), { bottom: - 1, top: 1, ground: 0, cut: null } );
+	assert.deepEqual( fixedLevels( blk, items ), { bottom: - 1, top: 1, ground: 0, cut: null } );
+	// Cut, it stands on the cut.
+	assert.equal( levelsOf( blk, [ { ...fdn, params: { ...fdn.params, cutAt: - 1.2 } }, gb, ped, blk ] ).bottom, - 1.2 );
+	// Gone, on the ground.
+	assert.equal( levelsOf( blk, [ gb, ped, blk ] ).bottom, 0 );
+	const w = extrudeWorks( blk, items );
+	assert.equal( w.support, fdn );
+	const groups = w.rebar.dowels;
+	assert.deepEqual( groups.map( g => [ g.spec, g.into, g.where, g.size, g.cast ?? false ] ), [ [ 0, 'EX-FDN', 'its top', '25M', false ], [ 1, 'GB', 'its top', '20M', false ], [ 2, 'PED', 'face 3', '25M', false ] ] );
+	assert.equal( groups[ 0 ].count, 20 );
+	assert.equal( groups[ 2 ].count, 9 );
+	// Into EX-FDN only where it's over it (x under 3), into PED only along the part of face 3 on it (x 1 to 3).
+	const runs = layer => w.rebar.bars.filter( b => b.layer.startsWith( 'dowels' ) && b.layer.includes( layer ) ).flatMap( b => b.runs );
+	for ( const run of runs( 'EX-FDN' ) ) assert.ok( run[ 0 ][ 0 ] < 3 && run[ 0 ][ 1 ] < 0, `${ run }` );
+	for ( const run of runs( 'PED' ) ) assert.ok( run[ 0 ][ 0 ] > 1 && run[ 0 ][ 0 ] < 3 && - run[ 0 ][ 2 ] > 1.5, `${ run }` );
+	// Holes, adhesive and the GPR note; the dowels in the bars by size.
+	assert.ok( groups.every( g => g.hole && g.adhesive.cartridges > 0 ) );
+	assert.match( w.rebar.flags.map( f => f.text ).join( ' ' ), /GPR/ );
+	const cage = extrudeRebar( normaliseExtrude( blk.params ) );
+	near( w.rebar.total - cage.total, groups.reduce( ( kg, g ) => kg + g.count * g.length * ( g.size === '25M' ? 3.925 : 2.355 ), 0 ), 0.5, 'dowels kg' );
+	// Into new concrete beside it: cast in.
+	const fresh = { id: 'new', kind: 'extrude', east: 0, north: 0, heading: 0, params: { label: 'X9', points: rect( 1, 1.5, 3, 2.5 ), levelBy: 'level', bottom: - 1, height: 2 } };
+	const cast = extrudeWorks( { ...blk, params: { ...blk.params, dowels: [ { into: 'new', face: 'against', size: '20M', count: 4 } ] } }, [ fdn, gb, fresh, blk ] );
+	assert.deepEqual( cast.rebar.dowels.map( g => [ g.into, g.cast, g.count ] ), [ [ 'X9', true, 4 ] ] );
+	// Into nothing there: said, none placed.
+	const none = extrudeWorks( { ...blk, params: { ...blk.params, dowels: [ { into: 'gb', face: 1, size: '20M', count: 4 } ] } }, items );
+	assert.equal( none.rebar.dowels.length, 0 );
+	assert.match( none.rebar.flags.map( f => f.text ).join( ' ' ), /Dowels 1 .*face 1 lies on GB nowhere/ );
 
 } );

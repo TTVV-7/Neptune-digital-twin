@@ -816,8 +816,16 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
   | Items | their box from base to top where the line crosses it, named | the item's footprint |
   | Stockpiles | in the ground after, named in what it cuts | `terrain.pileAt` |
   | Concrete | each pour and existing structure where the line crosses its outline (any shape: an L's notch is out), from its bottom to its top: new concrete stippled, existing hatched grey, demo hatched red; "E1 (existing) · top EL 101.018" over it, its bottom ("u/s" new, "bot" existing) beside it, on its right, or its left or under it where that would land on something else cut | `concrete.js` `designOf`, `existing.js` |
+  | Dowels | a pour's dowels (`rebar.dowels`) where the line passes within half their spacing (at least 50 mm, at most 0.5 m): each bar a line, its embed (into the existing or the pour below) drawn heavier, dashed red where it's epoxied, a dot where the line is square across it; one label for the group, "25M dowels @350, 250 embed, epoxied into EX-GB-SOUTH" | `section-sources.js` `dowelSources`, from `rebar.js` |
+  | Anchor rods | an embed whose plate the line crosses, or whose rods it passes within 50 mm: each rod a line from its embed's bottom to its projection and the nut's allowance, a nut tick at its top (and at its bottom, cast in), the base plate a thick black bar on the grout, the grout a thin hatched layer 50 mm wider each side; "AR1: 4 3/4" rods, 300 embed, 150 proj, PL 25" and "grout 25" | `section-sources.js` `embedSource`, from `embed.js` |
+  | Grout | a pour's or extrude's grout on its top (`grout.thickness`, not slabs), hatched, "grout 25" beside it | `concrete.js` |
   | Datums | a level every metre (0.5 m at 1:50, wider where they'd crowd) in the left margin with a faint line across (all to the same decimals: 101.0, 101.5), EL 0.00 (the site point) dash-dot, chainage ticks along the bottom (the first of 1, 2, 5, 10, 20... m giving at most ten). With the project's datum set ([concrete.md](concrete.md#the-datum)) the levels fall on round geodetic ELs and every level written (the margin, rims, inverts, the concrete's tops) is an EL; the note under it says the site point's EL | |
 
+  Labels over what's cut (a pour's or an existing structure's tag, dowels, rods) are stacked
+  (`staggerLabels` in `site-section.js`): each goes in the lowest row over its item clear of the
+  labels already placed and the other items, and one moved off its item gets a thin leader line back
+  to it, so two side by side (EX-GB-SOUTH under P1-W in B-B) no longer sit on each other. The sheet
+  grows upward when they need the room. `view_section`'s PNG stacks them the same way.
   Under it: **SECTION A-A** and its scales, and a list of what it cuts in order along it, with
   their chainages. **Export SVG** saves the drawing black on white, to scale in millimetres
   (`section-A-A.svg`), for a drawing set. Numbers that aren't from a source are tool defaults: the
@@ -849,6 +857,53 @@ everything it cuts: as a site engineer cuts a section through a drawing in AutoC
   the pit's side; Open section lists them in order, draws the tiebacks, labels the pipe; 1:200 and
   V 2:1 give the viewBox they should; B dragged and Ctrl+Z; a second is B, deleted and undone;
   saved and back after a reload; a layout from before saves the same).
+
+## Seeing below ground
+
+The ground made see-through, to see what's under it: existing foundations, grade beams, footings
+below grade, dowels and anchor rods, trenches, manholes, what's in a pit (`src/see-below.js`).
+
+- **Switching it:** the **Below ground I** button at the bottom left (just right of **Plan O**; lit
+  while it's on; a tap on a phone or tablet), **I** (not while typing in a field or with a dropdown
+  focused, where the key is the field's: the button always works), or the **Solid ground** row's eye
+  in the Show panel (its eye off is see below). The button, the row and I in the Controls are always
+  there in Build, whatever's placed. It's remembered with the Show panel's other rows
+  (`localStorage` `neptune-twin.layers`, already in `BUILD_STORAGE`): no new key. It works in plan
+  view too.
+- **What it does:** the ground's materials are drawn at 22 % and behind what's placed (transparent,
+  not writing depth, both faces), so what's under them shows through: every Google tile loaded,
+  shown or not (a tile as it loads, as it's shown again when the view swaps levels of detail, and the
+  ones kept in the cache out of view, so a coarse tile coming back when you zoom out is see-through
+  too), a blank site's ground or the stand-in, and the earthworks (looked over twice a second while
+  it's on, for ground made since). Off, every material it changed is put back exactly as it was,
+  cached tiles included. Each item reaching more than 0.1 m below the ground under its middle is
+  outlined in yellow over everything, so it's seen through the ground and through what's in front
+  of it. Where the ground isn't there to read yet (a project opening before Google's tiles are in),
+  it's looked for again until it is, rather than taken as nothing below.
+- **Getting down there:** flying, the camera passes through the ground to look up at the underside;
+  the wheel zooms to what's under the cursor through the ground (to a buried footing, not the
+  ground over it), and on past the surface; walking, the ground is still there to stand on. A click
+  on the ground passes through it, so what's under it can be picked.
+- **Fast:** switching changes the ground's materials once; the outlines are made from each item's
+  own meshes (edges over 30°, a mesh of more than 60,000 vertices left out) only after what's placed
+  changes, at most every 0.4 s, and only while it's on.
+- **Plan view and print sheets** draw what's on the screen: they're as before unless it's on.
+- **Map or blank site:** both. (**U** is different: it cuts Google's ground away over your own
+  models.)
+- **VERIFY ON SITE tags** (`src/verify-tags.js`) over existing work are drawn a fixed 16 px tall
+  however near they are (never more than their 0.4 m), and where two would overlap on the screen
+  only the nearer is shown, so a row of pedestals doesn't stack yellow over the work; they never
+  take a click.
+- **Tests:** `npm run test:build-ui` (a footing 1.5 m below grade on a blank site: hidden by the
+  ground with it off, seen and outlined with it on, the button and row there before anything's
+  buried; and a map site whose Google tiles are a stand-in tileset, `scripts/fake-google-tiles.mjs`:
+  a coarse root tile and four finer ones, so tiles load, swap and come back from the cache: work
+  placed before the map is in found once it is, every tile see-through with the button and solid
+  again after, zoomed down to through the ground; the buried foundation's pixels compared off and
+  on; screenshots `below-ground-*.png`), and `test-build-mcp-shapes` (a site built by the MCP:
+  datum, existing foundation and grade beam below grade by EL, pedestals, one cut, an extrude on the
+  foundation and rods; opened in the editor, seen below ground through the button, the VERIFY ON
+  SITE tags apart and small).
 
 ## Drawing layers
 
@@ -1129,7 +1184,14 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   CAD underlays (`import_underlay`, `list_layers`, `outline_from` / `path_from`;
   [cad-import.md](cad-import.md#claude-mcp)) and markups
   (`add_markup`: dimensions, aligned or linear, arrows and notes), move and remove things (not those locked in the
-  editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour. The
+  editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour.
+  **Versions:** a tool naming `get_project` indexes takes the `version` they're from. A stale one
+  still passes while every save since only appended (nothing removed, moved, edited or reordered,
+  so the indexes hold): each change that only appends is logged in the layout's
+  `extras.mcpAppends` (`{ v, from, n }`, the last 32), and any other change, or an editor save,
+  breaks the chain, so a version from before it is refused as before. Saves are compare-and-swap
+  on `updated_at` (D1); a change that loses the race is read and made again over the newer save (up
+  to 12 times), so parallel appends (several `add_embed` calls on one version) all land. The
   dashboard's **Build with Claude** box shows the address and disconnects every connected app.
 - **Claude looks at the site (`view_site`, `worker/drive/site-view.js`):** so Claude doesn't lay a
   site out blind, `view_site` answers with a picture (an MCP `image` block, a 768 × 768 JPEG) and

@@ -11,16 +11,18 @@ import { normaliseDatum } from '../../src/datum.js';
 import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { DEFLECTION, EXPOSURES, FC, FT2, LB } from '../../src/concrete-sizes.js';
 import { DEMO_DENSITY, againstOf, pourShape } from '../../src/concrete-design.js';
-import { extrudeWorks, levelsOf, ringsOnSite } from '../../src/pour-works.js';
+import { extrudeWorks, fixedLevels, levelsOf, onTopOf, ringsOnSite, tiersOnSite, topUnder } from '../../src/pour-works.js';
 import { EXISTING, existingDemo, existingLevels, existingNotes, existingShape, normaliseExisting, saveExisting } from '../../src/existing-design.js';
-import { CONDITIONS, EXTRUDE, demoOf, extrudeFaces, extrudeFlags, extrudeLevels, extrudeShape, nextExtrudeLabel, normaliseExtrude, overlappingTiers, saveExtrude } from '../../src/extrude-design.js';
-import { CHAMFER_MOST, MOST_TIERS, insetHolds, sectionTiers, solidShape, tiersOf } from '../../src/extrude-shape.js';
+import { CONDITIONS, EXTRUDE, demoOf, extrudeFaces, extrudeFlags, extrudeLevels, extrudeShape, formsOf, nextExtrudeLabel, normaliseExtrude, overlappingTiers, saveExtrude } from '../../src/extrude-design.js';
+import { CHAMFER_MOST, MOST_TIERS, insetHolds, sectionTiers, solidShape, tiersOf, tiersOverlap } from '../../src/extrude-shape.js';
 import { SECTION, lineOfSection, looksText, normalizeSection, sectionLine, sectionName, siteSection } from '../../src/site-section.js';
 import { blankOf } from '../../src/blank-site.js';
 import { DxfError, parseDxf } from '../../src/dxf.js';
+import { POINT_MM, PdfError, parsePdf, pdfInMillimetres, pdfReferences, pdfScale } from '../../src/pdf.js';
 import { KIND as UNDERLAY, UNITS, decodeLayer, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, simplifyLine, underlayRoom } from '../../src/cad-underlay-design.js';
 import { base64 } from './site-view.js';
 import { sectionView } from './section-view.js';
+import { savedSectionSources } from '../../src/section-sources.js';
 
 const round = v => Math.round( v * 100 ) / 100;
 const round3 = v => Math.round( v * 1000 ) / 1000;
@@ -36,7 +38,7 @@ const JOIN = 0.005;
 // --- the tools' schemas and runs -------------------------------------------------------------------
 
 const siteXY = { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } }, required: [ 'east', 'north' ] };
-const fromLayer = what => ( { type: 'object', properties: { layer: { type: 'string', description: 'an underlay layer\'s name (list_layers)' }, near: { description: '[ east, north ] (or { east, north }): the one nearest this point' }, underlay: { type: 'number', description: 'get_project index of the underlay, if more than one has that layer' } }, required: [ 'layer', 'near' ], description: `${ what }, taken off an imported DXF's layer (import_underlay) instead of points` } );
+const fromLayer = what => ( { type: 'object', properties: { layer: { type: 'string', description: 'an underlay layer\'s name (list_layers)' }, near: { description: '[ east, north ] (or { east, north }): the one nearest this point' }, underlay: { type: 'number', description: 'get_project index of the underlay, if more than one has that layer' } }, required: [ 'layer', 'near' ], description: `${ what }, taken off an imported DXF's or PDF's layer (import_underlay) instead of points` } );
 const outlineFrom = fromLayer( 'the closed polyline (or loop of lines) on the layer nearest near, as its outline' );
 const pathFrom = fromLayer( 'the polyline on the layer nearest near, as its path' );
 const chamferSchema = { type: 'object', properties: { top: { type: 'number', minimum: 0, maximum: CHAMFER_MOST }, bottom: { type: 'number', minimum: 0, maximum: CHAMFER_MOST }, vertical: { type: 'number', minimum: 0, maximum: CHAMFER_MOST } }, description: '45° chamfers, m: top (its top edges), bottom (its bottom edges), vertical (its convex corners)' };
@@ -60,8 +62,8 @@ export const SHAPE_TOOLS = [
 		annotations: { readOnlyHint: true }, run: viewSection,
 	},
 	{
-		name: 'import_underlay', title: 'Import a CAD underlay', description: 'A DXF drawing as an underlay (the editor\'s CAD import): dxf (the file\'s text) or url (https, a .dxf). units: what a drawing unit is (the DXF\'s own, else guessed). placement: site (its coordinates are metres, in its units, east and north of the site point), centre (its middle on the site point), or { base: [ x, y ] in drawing units, at: [ east, north ] }; rotation (degrees clockwise); level (m above the site point, or level_el; omitted, draped on the ground). Kept within the project\'s room (hatch, then text left out, then lines simplified). Its layers then feed outline_from / path_from on add_concrete, add_existing and add_trench; list_layers lists them.',
-		inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, dxf: { type: 'string', description: 'the DXF file\'s text' }, url: { type: 'string', description: 'https URL of a .dxf' }, name: { type: 'string', description: 'its file name (default from the URL, else drawing.dxf)' }, units: { type: 'string', enum: Object.keys( UNITS ) }, placement: { description: 'site, centre, or { base: [ x, y ], at: [ east, north ] }' }, rotation: { type: 'number', default: 0 }, level: { type: 'number' }, level_el: { type: 'number' } }, required: [ 'project_id' ] },
+		name: 'import_underlay', title: 'Import a CAD underlay', description: 'A DXF drawing, or a page of a vector PDF plotted from CAD (a structural sheet), as an underlay to trace (the editor\'s CAD import): dxf (the file\'s text), pdf (the PDF, base64) or url (https, a .dxf or .pdf). A PDF takes page (1 on) and scale: \'1:50\', an imperial one (\'1/4" = 1\'-0"\'), or { ref: [ { page: [ x, y ], site: [ east, north ] }, a second one ] }: two points of the sheet (PDF points, 1/72 in, from its bottom left as shown) where they are on the site, which fix its scale, turn and place; its layers are its own (optional content) or else its colours; a scanned page is refused. A DXF\'s units: what a drawing unit is (the DXF\'s own, else guessed). placement: site (its coordinates are metres, in its units, east and north of the site point; a PDF\'s, its sheet\'s corner on the site point), centre (its middle on the site point), or { base: [ x, y ] in drawing units (a PDF\'s in points), at: [ east, north ] }; rotation (degrees clockwise); level (m above the site point, or level_el; omitted, draped on the ground). Kept within the project\'s room (hatch, then text left out, then lines simplified; layers: [ names ] imports only those). Its layers then feed outline_from / path_from on add_concrete, add_existing and add_trench; list_layers lists them.',
+		inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, dxf: { type: 'string', description: 'the DXF file\'s text' }, pdf: { type: 'string', description: 'a vector PDF, base64' }, url: { type: 'string', description: 'https URL of a .dxf or .pdf' }, page: { type: 'integer', minimum: 1, default: 1, description: 'a PDF\'s page' }, scale: { description: 'a PDF\'s: \'1:50\', \'1/4" = 1\'-0"\', or { ref: [ { page: [ x, y ], site: [ east, north ] }, two ] }' }, name: { type: 'string', description: 'its file name (default from the URL, else drawing.dxf or drawing.pdf)' }, units: { type: 'string', enum: Object.keys( UNITS ) }, layers: { type: 'array', items: { type: 'string' }, description: 'only these of its layers (all by default): for a drawing too big for the project' }, placement: { description: 'site, centre, or { base: [ x, y ], at: [ east, north ] }' }, rotation: { type: 'number', default: 0 }, level: { type: 'number' }, level_el: { type: 'number' } }, required: [ 'project_id' ] },
 		run: importUnderlay,
 	},
 	{
@@ -85,7 +87,9 @@ export function shapeTools( tools, kit ) {
 			props.element = { ...props.element, enum: [ ...props.element.enum, 'extrude' ] };
 			// Merged with what add_concrete's own say (its top, top_el, height), not over them.
 			for ( const [ key, value ] of Object.entries( { outline_from: outlineFrom, path_from: pathFrom, steps: stepsSchema, chamfer: chamferSchema, top: { type: 'number', description: 'an extrude\'s top (m above the site point), with bottom or alone with height' }, top_el: { type: 'number', description: 'top as a geodetic EL' }, height: { type: 'number', description: 'an extrude\'s, m' }, ...existingExtras } ) ) props[ key ] = described( props[ key ], value );
-			tool.description += ' extrude: any outline (points, 3 to 50, or outline_from an underlay layer) between bottom and top (or height; _el with a datum), steps for tiers (an L-shaped notched block), chamfer { top, bottom, vertical } (m, 45°); new: exact volume, job-built ply forms round each tier (faces numbered round each tier\'s outline from its first point, tier by tier: against takes them, or an index), bars { size, spacing, top_spacing } only if given (a mat each way like a pad); existing or demo: condition, verify, adjacent.';
+			// dowels: one group, or a list (an extrude's; any other element's list of one).
+			props.dowels = { anyOf: [ { type: 'object' }, { type: 'array', items: { type: 'object' } } ], description: `${ props.dowels?.description ?? '' }; or a list of them (an extrude's: each { into, face: 'bottom' | a face number | 'against', size, count | spacing, embed, projection, adhesive })` };
+			tool.description += ' extrude: any outline (points, 3 to 50, or outline_from an underlay layer) between bottom and top (or height; _el with a datum), or on: the index ("$n" in a batch) of what it\'s set on (its bottom that one\'s top under it, cut where it\'s cut); steps for tiers (an L-shaped notched block), chamfer { top, bottom, vertical } (m, 45°); new: exact volume, job-built ply forms round each tier (forms job-built or ply, or earth; faces numbered round each tier\'s outline from its first point, tier by tier: against takes them, or an index); bars only if given: { size, spacing, top_spacing } (a mat each way like a pad), or as the drawings give them { cage: { size, spacing, face_size, face_spacing } (each face both ways, top and bottom mats, U-bars round the edges), faces: { size, spacing } or [ { face, size, spacing, vertical, horizontal } ], top, bottom: { size, spacing }, mid: [ { at | at_el (or \'mid\'), size, spacing } ], cover (m; else 75 mm against the earth, 50 formed) }, clipped to each tier, reported by size; dowels: [ { into, face: \'bottom\' (down into what it stands on, over the part it\'s over) | a face number (into what lies on that face, over the part they share) | \'against\' (every face on into), size, count | spacing, embed, projection, adhesive } ]: into existing work drilled and epoxied (holes, edge distance, spacing, cartridges), into new cast in; existing or demo: condition, verify, adjacent.';
 			tool.run = async ( context, args ) => {
 
 				const resolved = await fromLayers( kit(), context, args );
@@ -242,10 +246,11 @@ export function placeSolid( kit, args, el, { defaultHeight = 1, maxHeight = 30 }
 	const world = sitePoints( kit, args.points, 'points' );
 	const placed = pathPlacement( world, 0 );
 	if ( ! isSimple( placed.points ) ) throw new kit.ToolError( 'points: its edges cross, or two corners are in one place: give the outline corner by corner, round it one way' );
-	if ( has.bottom && has.top && has.height ) throw new kit.ToolError( 'Two of bottom, top and height, not all three' );
 	const bottomGiven = levelOf( kit, args, 'bottom', el );
 	const topGiven = levelOf( kit, args, 'top', el );
 	const height = has.height ? kit.number( args.height, 'height (m)', { min: 0.05, max: maxHeight } ) : null;
+	// All three, as the other elements take them: agreeing.
+	if ( bottomGiven !== null && topGiven !== null && height !== null && Math.abs( topGiven - bottomGiven - height ) > 0.005 ) throw new kit.ToolError( `Either top or height, or both agreeing: top ${ topGiven } m less its bottom at ${ bottomGiven } m is ${ round3( topGiven - bottomGiven ) } m, not the ${ height } m given` );
 	let bottom = null, h = height ?? defaultHeight;
 	if ( bottomGiven !== null && topGiven !== null ) {
 
@@ -405,16 +410,140 @@ const adjacentIndexes = ( ids, items ) => ids.map( id => items.findIndex( other 
 
 // --- extruded pours ----------------------------------------------------------------------------------
 
-const EXTRUDE_TAKES = [ 'project_id', 'element', 'version', 'label', 'points', 'steps', 'bottom', 'bottom_el', 'top', 'top_el', 'height', 'chamfer', 'status', 'against', 'against_faces', 'against_item', 'bars', 'fc', 'exposure', 'code', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement', 'pour', 'grout', 'condition', 'verify', 'adjacent' ];
-const NEW_ONLY = [ 'against', 'against_faces', 'against_item', 'bars', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement', 'pour', 'grout' ];
+const EXTRUDE_TAKES = [ 'project_id', 'element', 'version', 'label', 'points', 'steps', 'bottom', 'bottom_el', 'top', 'top_el', 'height', 'on', 'chamfer', 'status', 'against', 'against_faces', 'against_item', 'bars', 'dowels', 'fc', 'exposure', 'code', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement', 'pour', 'grout', 'condition', 'verify', 'adjacent' ];
+const NEW_ONLY = [ 'against', 'against_faces', 'against_item', 'bars', 'dowels', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement', 'pour', 'grout' ];
 const EXISTING_ONLY = [ 'condition', 'verify', 'adjacent' ];
+// An extrude's bars: the simple mat (size, spacing, top_spacing), or as the drawings give them.
+const BARS_SIMPLE = [ 'size', 'spacing', 'top_spacing' ];
+const BARS_DRAWN = [ 'cage', 'faces', 'top', 'bottom', 'mid', 'cover' ];
+const DOWEL_KEYS = [ 'into', 'face', 'size', 'count', 'spacing', 'embed', 'projection', 'adhesive' ];
+const ADHESIVE_WORDS = { HITRE500: 'HIT-RE500', RE500: 'HIT-RE500', HITRE500V3: 'HIT-RE500', HITHY200: 'HIT-HY200', HY200: 'HIT-HY200', HITHY200A: 'HIT-HY200', HITHY200R: 'HIT-HY200', EPOXY: 'epoxy' };
+
+// bars as the drawings give them: { raw (params.bars; its mid mats' at set once it's placed),
+// midAt ([ { at, at_el, name } ], each mid mat's as given) }.
+function drawnBarsArg( kit, bars, code ) {
+
+	if ( given( bars.spacing ) || given( bars.top_spacing ) ) throw new kit.ToolError( 'bars: spacing and top_spacing are the simple mat\'s (a mat each way); with cage, faces, top, bottom or mid, give each its own { size, spacing } (bars.size is their size where they leave it out)' );
+	const fallback = given( bars.size ) ? kit.barSize( bars.size, code, 'bars.size' ) : null;
+	const spec = ( s, name, extra = [] ) => {
+
+		if ( ! s || typeof s !== 'object' || Array.isArray( s ) ) throw new kit.ToolError( `${ name }: { size, spacing (m)${ extra.map( k => `, ${ k }` ).join( '' ) } }` );
+		for ( const key of Object.keys( s ) ) if ( ! [ 'size', 'spacing', ...extra ].includes( key ) ) throw new kit.ToolError( `${ name }.${ key }: it takes size, spacing${ extra.map( k => `, ${ k }` ).join( '' ) }` );
+		const size = given( s.size ) ? kit.barSize( s.size, code, `${ name }.size` ) : fallback;
+		if ( ! size ) throw new kit.ToolError( `${ name }.size: the bar size (or bars.size for all of them)` );
+		if ( ! given( s.spacing ) ) throw new kit.ToolError( `${ name }.spacing: how far apart (m)` );
+		return { size, spacing: round3( kit.number( s.spacing, `${ name }.spacing (m)`, { min: 0.05, max: 1 } ) ) };
+
+	};
+	const raw = {};
+	if ( given( bars.cage ) ) {
+
+		raw.cage = spec( bars.cage, 'bars.cage', [ 'face_size', 'face_spacing' ] );
+		if ( given( bars.cage.face_size ) ) raw.cage.faceSize = kit.barSize( bars.cage.face_size, code, 'bars.cage.face_size' );
+		if ( given( bars.cage.face_spacing ) ) raw.cage.faceSpacing = round3( kit.number( bars.cage.face_spacing, 'bars.cage.face_spacing (m)', { min: 0.05, max: 1 } ) );
+
+	}
+
+	if ( given( bars.faces ) ) {
+
+		const list = Array.isArray( bars.faces ) ? bars.faces : [ bars.faces ];
+		raw.faces = list.map( ( f, i ) => {
+
+			const name = Array.isArray( bars.faces ) ? `bars.faces[${ i }]` : 'bars.faces';
+			const s = spec( { size: f?.size, spacing: f?.spacing }, name );
+			for ( const key of Object.keys( f ?? {} ) ) if ( ! [ 'face', 'size', 'spacing', 'vertical', 'horizontal' ].includes( key ) ) throw new kit.ToolError( `${ name }.${ key }: a face's bars take face, size, spacing, vertical, horizontal` );
+			const face = ! given( f.face ) || f.face === 'all' ? 'all' : Number( f.face );
+			if ( face !== 'all' && ! ( Number.isInteger( face ) && face >= 1 ) ) throw new kit.ToolError( `${ name }.face: a face number (round each tier's outline from its first point) or 'all'` );
+			if ( f.vertical === false && f.horizontal === false ) throw new kit.ToolError( `${ name }: vertical and horizontal both false leaves no bars` );
+			return { face, ...s, vertical: f.vertical !== false, horizontal: f.horizontal !== false };
+
+		} );
+
+	}
+
+	for ( const key of [ 'top', 'bottom' ] ) if ( given( bars[ key ] ) ) raw[ key ] = spec( bars[ key ], `bars.${ key }` );
+	const midAt = [];
+	if ( given( bars.mid ) ) {
+
+		const list = Array.isArray( bars.mid ) ? bars.mid : [ bars.mid ];
+		raw.mid = list.map( ( m, i ) => {
+
+			const name = Array.isArray( bars.mid ) ? `bars.mid[${ i }]` : 'bars.mid';
+			const s = spec( { size: m?.size, spacing: m?.spacing }, name );
+			for ( const key of Object.keys( m ?? {} ) ) if ( ! [ 'at', 'at_el', 'size', 'spacing' ].includes( key ) ) throw new kit.ToolError( `${ name }.${ key }: a mid mat takes at (a level, m above the site point; 'mid' half way up), at_el, size, spacing` );
+			midAt.push( { at: m.at, at_el: m.at_el, name } );
+			return { at: 0, ...s };
+
+		} );
+
+	}
+
+	if ( given( bars.cover ) ) raw.cover = round3( kit.number( bars.cover, 'bars.cover (m)', { min: 0.02, max: 0.15 } ) );
+	if ( ! raw.cage && ! raw.faces && ! raw.top && ! raw.bottom && ! raw.mid ) throw new kit.ToolError( 'bars: cage, faces, top, bottom or mid (cover alone places no bars)' );
+	return { raw, midAt };
+
+}
+
+// dowels: one { into, face, size, count | spacing, embed, projection, adhesive } or a list of them:
+// [ { raw (a params.dowels entry, into still an index), into (index or null), face (null: worked out
+// once placed) } ].
+function extrudeDowelsArg( kit, value, code ) {
+
+	const list = Array.isArray( value ) ? value : [ value ];
+	if ( ! list.length || list.length > 12 ) throw new kit.ToolError( 'dowels: 1 to 12 { into, face, size, count or spacing, embed, projection, adhesive }' );
+	return list.map( ( d, i ) => {
+
+		const name = Array.isArray( value ) ? `dowels[${ i }]` : 'dowels';
+		if ( ! d || typeof d !== 'object' || Array.isArray( d ) ) throw new kit.ToolError( `${ name }: { into, face, size, count or spacing, embed, projection, adhesive }` );
+		for ( const key of Object.keys( d ) ) if ( ! DOWEL_KEYS.includes( key ) ) throw new kit.ToolError( `${ name }.${ key }: dowels take ${ DOWEL_KEYS.join( ', ' ) }` );
+		const raw = { size: given( d.size ) ? kit.barSize( String( d.size ).trim(), code, `${ name }.size` ) : code === 'aci' ? '#5' : '15M' };
+		if ( given( d.count ) && given( d.spacing ) ) throw new kit.ToolError( `${ name }: count or spacing, not both` );
+		if ( given( d.count ) ) {
+
+			raw.count = kit.number( d.count, `${ name }.count`, { min: 1, max: 500 } );
+			if ( ! Number.isInteger( raw.count ) ) throw new kit.ToolError( `${ name }.count: a whole number` );
+
+		}
+
+		if ( given( d.spacing ) ) raw.spacing = round3( kit.number( d.spacing, `${ name }.spacing (m)`, { min: 0.05, max: 1 } ) );
+		if ( given( d.embed ) ) raw.embed = round3( kit.number( d.embed, `${ name }.embed (m)`, { min: 0.05, max: 3 } ) );
+		if ( given( d.projection ) ) raw.projection = round3( kit.number( d.projection, `${ name }.projection (m)`, { min: 0.05, max: 3 } ) );
+		if ( given( d.adhesive ) ) {
+
+			const key = ADHESIVE_WORDS[ String( d.adhesive ).toUpperCase().replace( /[\s-]/g, '' ) ];
+			if ( ! key ) throw new kit.ToolError( `${ name }.adhesive: HIT-RE500, HIT-HY200 or epoxy (a generic epoxy anchoring adhesive)` );
+			raw.adhesive = key;
+
+		}
+
+		let face = null;
+		if ( given( d.face ) ) {
+
+			const word = String( d.face ).trim().toLowerCase();
+			if ( word === 'bottom' || word === 'against' ) face = word;
+			else if ( /^\d+$/.test( word ) && Number( word ) >= 1 ) face = Number( word );
+			else throw new kit.ToolError( `${ name }.face: 'bottom' (down into what it stands on), a face number (into what lies on that face), or 'against' (every face cast against into)` );
+
+		}
+
+		let into = null;
+		if ( given( d.into ) ) {
+
+			into = Number( d.into );
+			if ( ! Number.isInteger( into ) || into < 0 ) throw new kit.ToolError( `${ name }.into: the get_project index of what they go into ("$n" in a batch)` );
+
+		}
+
+		return { raw, into, face, name };
+
+	} );
+
+}
 
 // An extruded pour's params from add_concrete's arguments (but its place and levels): { raw,
-// againstItems (indexes of what it's cast against) }.
+// againstItems (indexes of what it's cast against), drawn (its mid mats' levels), dowels }.
 function extrudeRaw( kit, args ) {
 
-	if ( given( args.dowels ) ) throw new kit.ToolError( 'dowels: an extruded pour\'s dowels aren\'t designed here (its faces run tier by tier): leave them out and detail them as the engineer has them, or place the element as a pad footing, wall or column, whose dowels are' );
-	if ( given( args.on ) ) throw new kit.ToolError( 'on: an extruded pour stands at its bottom (bottom or bottom_el), or on the ground under it' );
 	for ( const key of Object.keys( args ) ) if ( given( args[ key ] ) && ! EXTRUDE_TAKES.includes( key ) ) throw new kit.ToolError( `${ key } doesn't go with an extrude: it takes ${ EXTRUDE_TAKES.slice( 3 ).join( ', ' ) }` );
 	const status = args.status ?? 'new';
 	if ( ! [ 'new', 'existing', 'demo' ].includes( status ) ) throw new kit.ToolError( 'status must be new, existing or demo' );
@@ -439,8 +568,10 @@ function extrudeRaw( kit, args ) {
 
 	if ( given( args.forms ) ) {
 
-		if ( ! [ 'ply', 'earth' ].includes( args.forms ) ) throw new kit.ToolError( 'forms: ply (job-built round its faces) or earth (cast against the excavation)' );
-		raw.forms = args.forms;
+		// As any element names them: job-built (a wall's, a column's), ply or lumber (a footing's).
+		const forms = formsOf( args.forms );
+		if ( ! forms ) throw new kit.ToolError( 'forms: job-built (or ply: job-built ply round its faces) or earth (cast against the excavation, no forms)' );
+		if ( forms !== 'ply' ) raw.forms = forms;
 
 	}
 
@@ -467,16 +598,24 @@ function extrudeRaw( kit, args ) {
 
 	}
 
+	let drawn = null;
 	if ( given( args.bars ) ) {
 
 		const bars = args.bars;
-		if ( typeof bars !== 'object' || Array.isArray( bars ) ) throw new kit.ToolError( 'bars: { size, spacing, top_spacing }' );
-		for ( const key of Object.keys( bars ) ) if ( ! [ 'size', 'spacing', 'top_spacing' ].includes( key ) ) throw new kit.ToolError( `bars.${ key }: an extrude's bars take size, spacing and top_spacing (a mat each way, as a pad's)` );
-		if ( given( bars.size ) ) raw.barSize = kit.barSize( bars.size, code, 'bars.size' );
-		raw.barAt = given( bars.spacing ) ? kit.number( bars.spacing, 'bars.spacing (m)', { min: 0.05, max: 1 } ) : 0.3;
-		if ( given( bars.top_spacing ) ) raw.topBarAt = kit.number( bars.top_spacing, 'bars.top_spacing (m, 0 for none)', { min: 0, max: 1 } );
+		if ( typeof bars !== 'object' || Array.isArray( bars ) ) throw new kit.ToolError( 'bars: { size, spacing, top_spacing } (a mat each way), or as the drawings give them: { cage, faces, top, bottom, mid, cover }' );
+		for ( const key of Object.keys( bars ) ) if ( ! [ ...BARS_SIMPLE, ...BARS_DRAWN ].includes( key ) ) throw new kit.ToolError( `bars.${ key }: an extrude's bars take size, spacing and top_spacing (a mat each way, as a pad's), or cage, faces, top, bottom, mid and cover` );
+		if ( BARS_DRAWN.some( key => given( bars[ key ] ) ) ) drawn = drawnBarsArg( kit, bars, code );
+		else {
+
+			if ( given( bars.size ) ) raw.barSize = kit.barSize( bars.size, code, 'bars.size' );
+			raw.barAt = given( bars.spacing ) ? kit.number( bars.spacing, 'bars.spacing (m)', { min: 0.05, max: 1 } ) : 0.3;
+			if ( given( bars.top_spacing ) ) raw.topBarAt = kit.number( bars.top_spacing, 'bars.top_spacing (m, 0 for none)', { min: 0, max: 1 } );
+
+		}
 
 	}
+
+	const dowels = given( args.dowels ) ? extrudeDowelsArg( kit, args.dowels, code ) : [];
 
 	// Faces cast against: by number (against_faces, or against: [ 1, 3 ], "1,3", 'all') and by the
 	// work they lie on (against_item, or a bare index in against with version), as add_concrete's.
@@ -484,27 +623,66 @@ function extrudeRaw( kit, args ) {
 	if ( faces !== null ) raw.against = againstOf( faces );
 	if ( given( args.pour ) && String( args.pour ).trim() ) raw.pour = String( args.pour ).trim().slice( 0, 24 );
 	if ( given( args.grout ) ) raw.grout = kit.groutArg( args.grout );
-	return { raw, againstItems: items };
+	return { raw, againstItems: items, drawn, dowels };
 
 }
 
 // add_concrete element extrude: its arguments read and checked, and make( layout ): it placed in it
-// (its faces lying on what against_item names found), { config, touched, said( items, index ) }.
-// add_concrete_batch makes it so too.
+// (what it's set on, its faces lying on what against_item names found, its dowels' items), {
+// config, touched, said( items, index ) }. add_concrete_batch makes it so too.
 export function extrudeMaker( kit, args ) {
 
-	const { raw, againstItems } = extrudeRaw( kit, args );
+	const { raw, againstItems, drawn, dowels } = extrudeRaw( kit, args );
+	if ( given( args.on ) && ( given( args.bottom ) || given( args.bottom_el ) ) ) throw new kit.ToolError( 'Either bottom (a level) or on (what it\'s set on: its bottom that one\'s top under it), not both' );
 	const make = layout => {
 
-		const placed = placeSolid( kit, args, elOf( layout ) );
-		const params = { ...raw, points: placed.points, height: placed.height, ...placed.steps ? { steps: placed.steps } : {}, ...placed.bottom === null ? {} : { levelBy: 'level', bottom: placed.bottom }, ...existingParams( kit, layout, args ) };
+		const el = elOf( layout );
+		// Set on something: its bottom the top of that under its outline (the top of the tier under it,
+		// or the cut), worked out again whenever that moves.
+		let support = null, onTop = null;
+		if ( given( args.on ) ) {
+
+			support = layout.items[ kit.index( layout, args.on ) ];
+			const name = `item ${ args.on } (${ support.params?.label || support.name || '' })`;
+			if ( ! ringsOnSite( support ) ) throw new kit.ToolError( `on: ${ name } is ${ support.name ?? 'something else' }, not a concrete pour, an extruded pour or an existing structure` );
+			const outline = given( args.steps ) ? args.steps[ 0 ]?.points : args.points;
+			const footprint = [ sitePoints( kit, outline, given( args.steps ) ? 'steps[0].points' : 'points' ) ];
+			const ring = points => ( { points, from: 0, to: 1 } );
+			const tiers = tiersOnSite( support, layout.items );
+			if ( ! tiers.some( t => t.rings.some( r => tiersOverlap( ring( r ), ring( footprint[ 0 ] ) ) ) ) ) throw new kit.ToolError( `on: its outline isn't over ${ name } on plan` );
+			onTop = round3( topUnder( tiers, footprint ) );
+			if ( ( given( args.top ) || given( args.top_el ) ) && ! fixedLevels( support, layout.items ) ) throw new kit.ToolError( `top: ${ name } stands on the ground, whose level only the editor knows: give height instead (with on, its bottom is that one's top)` );
+
+		}
+
+		const placed = placeSolid( kit, support ? { ...args, bottom: onTop, bottom_el: undefined } : args, el );
+		if ( support && placed.steps && Math.abs( placed.bottom - onTop ) > 1e-3 ) throw new kit.ToolError( `steps: with on, its lowest step starts at the top of what it's set on (${ onTop } m); leave the first step's bottom out` );
+		const level = support ? { levelBy: 'footing', on: support.id ??= kit.newId() } : placed.bottom === null ? {} : { levelBy: 'level', bottom: placed.bottom };
+		const params = { ...raw, points: placed.points, height: placed.height, ...placed.steps ? { steps: placed.steps } : {}, ...level, ...existingParams( kit, layout, args ) };
 		const full0 = normaliseExtrude( params );
 		checkChamfers( kit, full0 );
 		const { east, north } = placed.at;
 		const faces = extrudeFaces( full0 );
+		const bottom = support ? onTop : placed.bottom ?? 0;
+		const mine = extrudeLevels( full0, 0, onTop );
+		// Bars as drawn: the mid mats' levels over its bottom.
+		if ( drawn ) {
+
+			params.bars = { ...drawn.raw };
+			if ( drawn.raw.mid ) params.bars.mid = drawn.raw.mid.map( ( m, i ) => {
+
+				const given1 = drawn.midAt[ i ];
+				const at = given1.at === 'mid' || ( ! given( given1.at ) && ! given( given1.at_el ) ) ? placed.height / 2 : levelOf( kit, given1, 'at', el, `${ given1.name }.at` ) - bottom;
+				if ( ! ( at > 0.05 && at < placed.height - 0.05 ) ) throw new kit.ToolError( `${ given1.name }.at: a level between its bottom (${ round3( bottom ) } m) and its top (${ round3( bottom + placed.height ) } m), or 'mid'` );
+				return { ...m, at: round3( at ) };
+
+			} );
+
+		}
+
 		// Cast against by index: each face lying on it within 25 mm at its tier's height.
 		const self = { east, north, heading: 0, kind: EXTRUDE };
-		const touched = againstItems.map( at => kit.againstItem( self, full0, extrudeLevels( full0, 0 ), layout.items, layout.items[ kit.index( layout, at ) ], at ) );
+		const touched = againstItems.map( at => kit.againstItem( self, full0, mine, layout.items, layout.items[ kit.index( layout, at ) ], at ) );
 		if ( touched.length ) params.against = params.against === 'all' ? 'all' : againstOf( [ ...Array.isArray( params.against ) ? params.against : [], ...touched.flatMap( t => t.faces ) ] );
 		if ( Array.isArray( params.against ) ) {
 
@@ -513,13 +691,55 @@ export function extrudeMaker( kit, args ) {
 
 		}
 
+		// Its dowels: into an item (its id), and where (its bottom, a face, or every face against it).
+		if ( dowels.length ) params.dowels = dowels.map( ( { raw: d, into, face, name } ) => {
+
+			let target = null;
+			if ( into !== null ) {
+
+				target = layout.items[ kit.index( layout, into ) ];
+				if ( ! ringsOnSite( target ) ) throw new kit.ToolError( `${ name }.into: item ${ into } is ${ target.name ?? 'something else' }, not a concrete pour, an extruded pour or an existing structure` );
+				target.id ??= kit.newId();
+
+			}
+
+			let where = face;
+			if ( where === null ) {
+
+				if ( target ) where = target === support ? 'bottom' : 'against';
+				else if ( support ) where = 'bottom';
+				else if ( params.against === 'all' || params.against?.length ) where = 'against';
+				else throw new kit.ToolError( `${ name }: into what? It's set on nothing (on) and cast against nothing (against_faces, against_item): give into (an index) and face ('bottom', a face number or 'against')` );
+
+			}
+
+			if ( typeof where === 'number' && where > faces.length ) throw new kit.ToolError( `${ name }.face: it has faces 1 to ${ faces.length } (round each tier's outline from its first point, tier by tier)` );
+			if ( where === 'bottom' && ! target && ! support ) throw new kit.ToolError( `${ name }.face bottom: it's set on nothing (on): give on, or into (what's under it)` );
+			return { ...d, ...target ? { into: target.id } : {}, face: where };
+
+		} );
+
 		params.label = given( args.label ) && String( args.label ).trim() ? String( args.label ).trim().slice( 0, 12 ) : nextExtrudeLabel( layout.items.filter( item => item.kind === EXTRUDE ).map( item => item.params?.label ) );
 		const full = normaliseExtrude( params );
 		const config = { name: full.label, kind: EXTRUDE, params: saveExtrude( full ), east, north, up: null, heading: 0, scale: 1 };
+		// Dowels that find nothing to go into, refused (each said why).
+		if ( full.dowels.length ) {
+
+			const works = extrudeWorks( config, [ ...layout.items, config ] );
+			full.dowels.forEach( ( d, i ) => {
+
+				if ( works.rebar.dowels.some( g => g.spec === i ) ) return;
+				const why = works.rebar.flags.find( f => f.id === 'dowel-none' && f.text.startsWith( `Dowels ${ i + 1 } ` ) );
+				throw new kit.ToolError( `${ dowels[ i ].name }: ${ why ? why.text.replace( /^Dowels \d+ \([^)]*\): /, '' ) : 'none placed' }. Check into, face and the levels (its faces lie on what they go into within 25 mm, sharing height; 'bottom' needs it over what's under it)` );
+
+			} );
+
+		}
+
 		return { config, touched, said: ( items, index ) => extrudeSaid( kit, config, items, index, touched ) };
 
 	};
-	return { make, indexed: againstItems.length > 0 || given( args.adjacent ) };
+	return { make, indexed: againstItems.length > 0 || given( args.adjacent ) || given( args.on ) || dowels.some( d => d.into !== null ) };
 
 }
 
@@ -544,7 +764,7 @@ function extrudeSaid( kit, config, items, index, touched = [] ) {
 	const works = extrudeWorks( config, items );
 	const { params, shape, levels } = works;
 	const tiers = tiersOf( params );
-	const level = params.levelBy === 'level' && params.bottom !== null ? `its bottom at ${ levels.bottom.toFixed( 3 ) } m, its top at ${ levels.top.toFixed( 3 ) } m` : `on the ground under it, ${ params.height.toFixed( 2 ) } m tall`;
+	const level = works.support ? `set on ${ works.support.params?.label || works.support.name || 'it' } (its bottom at the top of it under it, ${ levels.bottom.toFixed( 3 ) } m), its top at ${ levels.top.toFixed( 3 ) } m` : params.levelBy === 'level' && params.bottom !== null ? `its bottom at ${ levels.bottom.toFixed( 3 ) } m, its top at ${ levels.top.toFixed( 3 ) } m` : `on the ground under it, ${ params.height.toFixed( 2 ) } m tall`;
 	const chamfers = [ [ 'top', params.chamferTop ], [ 'bottom', params.chamferBottom ], [ 'vertical', params.chamferVertical ] ].filter( ( [ , c ] ) => c > 0 ).map( ( [ k, c ] ) => `${ Math.round( c * 1000 ) } mm ${ k }` );
 	const what0 = `${ tiers.length > 1 ? `${ tiers.length } tiers (${ tiers.map( ( t, i ) => `${ i + 1 }: ${ t.points.length } corners, ${ t.from.toFixed( 3 ) } to ${ t.to.toFixed( 3 ) } m up` ).join( '; ' ) })` : `${ params.points.length } corners` }, ${ shape.area.toFixed( 2 ) } m² on plan${ chamfers.length ? `, chamfered ${ chamfers.join( ', ' ) }` : '' }`;
 	if ( params.status !== 'new' ) {
@@ -567,12 +787,32 @@ function extrudeSaid( kit, config, items, index, touched = [] ) {
 	} ).join( ', ' );
 	const against = forms.against?.faces?.length ? `, face${ forms.against.faces.length > 1 ? 's' : '' } ${ forms.against.faces.join( ', ' ) } cast against ${ what } (${ forms.against.area.toFixed( 2 ) } m² less)` : '';
 	const contact = forms.system === 'earth' ? 'cast against the earth (no forms)' : forms.contact > 0 ? `${ forms.contact.toFixed( 2 ) } m² (${ Math.round( forms.contact / FT2 ).toLocaleString( 'en-CA' ) } ft²) of form contact (${ ranges }, numbered round each tier's outline from its first point${ against })` : `cast against on every face (no forms)${ against }`;
-	const bars = rebar.bars.length ? `Rebar: ${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ).toLocaleString( 'en-CA' ) } lb): ${ rebar.bars.map( b => `${ b.count } ${ b.size } × ${ b.length.toFixed( 2 ) } m (${ b.layer })` ).join( '; ' ) }.` : 'No bars (none given: bars { size, spacing, top_spacing } for a mat each way).';
+	const own = rebar.bars.filter( b => ! b.layer.startsWith( 'dowels ' ) );
+	const bySize = Object.entries( rebar.mass ).map( ( [ s, kg ] ) => `${ s } ${ kg.toFixed( 1 ) } kg` ).join( ', ' );
+	// As drawn: by layer (a face's bars as the faces'); the simple mat bar by bar.
+	const layers = new Map();
+	for ( const b of own ) {
+
+		const key = `${ b.size } ${ b.layer.replace( /^face \d+ /, 'face ' ) }`;
+		const l = layers.get( key ) ?? { count: 0, metres: 0 };
+		layers.set( key, { count: l.count + b.count, metres: l.metres + b.count * b.length } );
+
+	}
+
+	const listed = params.bars ? [ ...layers ].map( ( [ key, l ] ) => `${ l.count } ${ key } (${ l.metres.toFixed( 1 ) } m)` ).join( '; ' ) : own.map( b => `${ b.count } ${ b.size } × ${ b.length.toFixed( 2 ) } m (${ b.layer })` ).join( '; ' );
+	const bars = rebar.bars.length ? `Rebar: ${ rebar.total.toFixed( 1 ) } kg (${ Math.round( rebar.total / LB ).toLocaleString( 'en-CA' ) } lb)${ params.bars || rebar.dowels?.length ? `, by size ${ bySize }` : '' }${ listed ? `: ${ listed }` : '' }${ rebar.dowels?.length ? `${ listed ? ';' : ':' } the dowels below` : '' }.` : 'No bars (none given: bars { size, spacing, top_spacing } for a mat each way, or as the drawings give them: { cage, faces, top, bottom, mid }).';
+	const mm = m => Math.round( m * 1000 );
+	const epoxied = ( rebar.dowels ?? [] ).filter( g => ! g.cast );
+	const castIn = ( rebar.dowels ?? [] ).filter( g => g.cast );
+	const doweled = [
+		epoxied.length ? ` Dowels: ${ epoxied.map( g => `${ g.count } ${ g.size } drilled and epoxied into ${ g.into } (${ g.where }), ${ g.hole.words } holes ${ mm( g.embed ) } mm deep, lapped ${ mm( g.projection ) } mm into it, ${ mm( g.edge ) } mm from its edge at the least, ${ g.count > 1 ? `${ mm( g.spacing ) } mm apart at the least, ` : '' }adhesive about ${ Math.round( g.adhesive.perHole ) } mL a hole: ${ g.adhesive.cartridges } × ${ g.adhesive.cartridge } mL cartridge${ g.adhesive.cartridges > 1 ? 's' : '' } of ${ g.adhesive.name }` ).join( '; ' ) } (typical adhesive-anchor values: verify against the adhesive maker's ESR / CCMC data and calculator; GPR scan the existing concrete for bars before drilling).` : '',
+		castIn.length ? ` Cast-in dowels: ${ castIn.map( g => `${ g.count } ${ g.size } into ${ g.into } (${ g.where }), ${ mm( g.embed ) } mm in and ${ mm( g.projection ) } mm out (${ mm( g.length ) } mm long)` ).join( '; ' ) }; set before it's poured.` : '',
+	].join( '' );
 	const flags = [ ...extrudeFlags( params, shape, levels ), ...forms.flags, ...rebar.flags ];
 	const formsWords = forms.summary ? ` Forms (job-built ply round each tier, the footing forms' design, no ties through): ${ forms.summary }.` : '';
 	const grouted = grout ? ` Grout: ${ grout.flag.text }` : '';
 	const pour = params.pour ? ` In ${ params.pour }.` : '';
-	return `Placed ${ params.label } (index ${ index }), an extruded pour: ${ what0 }, ${ level }: ${ order.neat.toFixed( 3 ) } m³ neat, exact with its chamfers (${ order.yd3.toFixed( 2 ) } yd³), order ${ order.order.toFixed( 2 ) } m³ with ${ order.waste } % waste; ${ contact }.${ formsWords } ${ bars }${ grouted }${ pour }${ kit.checks( flags ) } ${ kit.CONCRETE_AID }`;
+	return `Placed ${ params.label } (index ${ index }), an extruded pour: ${ what0 }, ${ level }: ${ order.neat.toFixed( 3 ) } m³ neat, exact with its chamfers (${ order.yd3.toFixed( 2 ) } yd³), order ${ order.order.toFixed( 2 ) } m³ with ${ order.waste } % waste; ${ contact }.${ formsWords } ${ bars }${ doweled }${ grouted }${ pour }${ kit.checks( flags ) } ${ kit.CONCRETE_AID }`;
 
 }
 
@@ -581,7 +821,7 @@ export function extrudeOut( item, items ) {
 
 	const p = normaliseExtrude( item.params );
 	const shape = extrudeShape( p );
-	const levels = extrudeLevels( p, 0 );
+	const levels = extrudeLevels( p, 0, onTopOf( item, p, items ) );
 	const site = ( [ u, v ] ) => {
 
 		const r = ( Number( item.heading ) || 0 ) * DEG;
@@ -592,10 +832,19 @@ export function extrudeOut( item, items ) {
 	if ( p.steps ) out.steps = p.steps.map( s => ( { points: s.points.map( site ), from: s.from, to: s.to } ) );
 	if ( p.chamferTop || p.chamferBottom || p.chamferVertical ) out.chamfer = { top: p.chamferTop, bottom: p.chamferBottom, vertical: p.chamferVertical };
 	if ( p.levelBy === 'level' && p.bottom !== null ) Object.assign( out, { bottom: p.bottom, top: round3( p.bottom + p.height ) } );
+	else if ( p.levelBy === 'footing' && p.on ) {
+
+		const on = items.findIndex( other => other !== item && other.id === p.on );
+		if ( on >= 0 ) Object.assign( out, { on, ...fixedLevels( item, items ) ? { bottom: round3( levels.bottom ), top: round3( levels.top ) } : {} } );
+
+	}
+
 	if ( p.status === 'new' ) {
 
 		const works = extrudeWorks( item, items );
 		Object.assign( out, { forms: p.forms, contact: round( works.forms.contact ), rebar_kg: round( works.rebar.total ) } );
+		if ( p.bars || works.rebar.dowels?.length ) out.rebar_by_size_kg = Object.fromEntries( Object.entries( works.rebar.mass ).map( ( [ s, kg ] ) => [ s, round( kg ) ] ) );
+		if ( works.rebar.dowels?.length ) out.dowels = works.rebar.dowels.map( g => ( { count: g.count, size: g.size, into: g.into, where: g.where, ...g.cast ? { cast_in: true } : { holes_mm: g.hole.mm, embed: g.embed, cartridges: g.adhesive.cartridges } } ) );
 		if ( p.pour ) out.pour = p.pour;
 		if ( p.grout ) out.grout = p.grout;
 		if ( p.against === 'all' || p.against.length ) out.against = p.against;
@@ -675,10 +924,10 @@ async function cutExisting( kit, context, args ) {
 
 			const p = normaliseExtrude( item.params );
 			if ( p.status !== 'existing' ) throw new kit.ToolError( `Item ${ i } (${ p.label }) is ${ p.status === 'demo' ? 'all to be demolished already' : 'new concrete' }: cut_existing cuts existing work` );
-			const levels = extrudeLevels( p, 0 );
+			const levels = extrudeLevels( p, 0, onTopOf( item, p, layout.items ) );
 			if ( cut !== null && ( cut <= levels.bottom + 1e-3 || cut >= levels.top - 1e-3 ) ) throw new kit.ToolError( `cut_at ${ cut } isn't between its bottom (${ round3( levels.bottom ) }) and its top (${ round3( levels.top ) })${ p.levelBy === 'ground' ? ' (it stands on the ground, taken here as level 0)' : '' }` );
-			const next = normaliseExtrude( { ...p, cutAt: cut, ...cut !== null && p.levelBy !== 'level' ? { levelBy: 'level', bottom: 0 } : {} } );
-			if ( cut !== null && p.levelBy !== 'level' ) converted += FROZEN;
+			const next = normaliseExtrude( { ...p, cutAt: cut, ...cut !== null && p.levelBy !== 'level' ? { levelBy: 'level', bottom: round3( levels.bottom ) } : {} } );
+			if ( cut !== null && p.levelBy === 'ground' ) converted += FROZEN;
 			item.params = saveExtrude( next );
 			return cutSaid( next.label, i, demoOf( next, extrudeShape( next ), extrudeLevels( next, 0 ) ), extrudeShape( next ).volume, el, converted );
 
@@ -736,9 +985,9 @@ export function concreteSources( kit, items ) {
 
 			const p = normaliseExtrude( item.params );
 			const rings = extrudeRings( item );
-			const levels = extrudeLevels( p, 0 );
+			const levels = extrudeLevels( p, 0, onTopOf( item, p, items ) );
 			const tiers = sectionTiers( solidShape( p ), levels.bottom ).map( ( t, k ) => ( { rings: [ rings[ k ] ], bottom: t.bottom, top: t.top, chamfer: t.chamfer } ) );
-			return [ { name: p.label || item.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut, verify: p.verify, condition: p.condition, adjacent: p.adjacent.map( nameOf ).filter( Boolean ) } ];
+			return [ { name: p.label || item.name, tiers, bottom: levels.bottom, top: levels.top, status: p.status, cut: levels.cut, verify: p.verify, condition: p.condition, adjacent: p.adjacent.map( nameOf ).filter( Boolean ), ...p.status === 'new' && p.grout > 0 ? { grout: p.grout } : {} } ];
 
 		}
 
@@ -757,7 +1006,10 @@ export function concreteSources( kit, items ) {
 
 			const rings = ringsOnSite( item );
 			const levels = levelsOf( item, items );
-			return [ { name: item.params?.label || item.name, rings, bottom: levels.bottom, top: levels.top, status: kit.pourOf( item ).status } ];
+			const p = kit.pourOf( item );
+			// Grout on its top (not a slab's: pour-works.js groutOf).
+			const grout = p.status !== 'existing' && p.status !== 'demo' && p.grout > 0 && item.kind !== 'slab' ? { grout: p.grout } : {};
+			return [ { name: item.params?.label || item.name, rings, bottom: levels.bottom, top: levels.top, status: p.status, ...grout } ];
 
 		}
 
@@ -786,7 +1038,8 @@ async function viewSection( kit, context, args ) {
 	const fall = blank ? Math.tan( Math.atan( blank.slope / 100 ) ) : 0;
 	const toward = blank ? blank.toward * DEG : 0;
 	const groundAt = ( e, n ) => blank ? - fall * ( e * Math.sin( toward ) + n * Math.cos( toward ) ) : 0;
-	const sources = { groundBefore: groundAt, concrete: concreteSources( kit, layout.items ), datum: el };
+	// Dowels (drilled and epoxied, or cast in) and anchor rods with their plates and grout too.
+	const sources = { groundBefore: groundAt, concrete: concreteSources( kit, layout.items ), ...savedSectionSources( layout.items ), datum: el };
 	const drawing = siteSection( sectionLine( line.a, line.b, line.looks ), sources, { below: params.below, levelStep: 0.5 } );
 	const name = sectionName( params );
 	const view = await sectionView( drawing, { scale, vertical, title: `${ name } (looking ${ looksText( line ) })` } );
@@ -796,6 +1049,19 @@ async function viewSection( kit, context, args ) {
 	const words = [
 		`${ name }, from (${ round( line.a[ 0 ] ) }, ${ round( line.a[ 1 ] ) }) to (${ round( line.b[ 0 ] ) }, ${ round( line.b[ 1 ] ) }), ${ round( line.length ) } m, looking ${ looksText( line ) }: drawn at 1:${ view.scale }${ view.refitted ? ` (refitted: the scale asked for made too big a picture)` : '' }${ vertical !== 1 ? `, its heights ${ vertical } times` : '' }, ${ view.width } × ${ view.height } px.`,
 		said.length ? `It cuts: ${ said.join( '; ' ) }.` : 'It cuts no concrete or existing structures.',
+		// The dowels and anchor rods it passes (within half their spacing, or the rods' pattern), and grout.
+		...[ [ 'Dowels', 'dowels' ], [ 'Anchor rods', 'embed' ] ].map( ( [ what, kind ] ) => {
+
+			const named = drawing.labels.filter( l => l.kind === 'rebar' && l.id.startsWith( kind === 'embed' ? 'embed-' : 'dowels-' ) ).map( l => kind === 'dowels' ? `${ l.of }: ${ l.text }` : l.text );
+			return named.length ? `${ what }: ${ [ ...new Set( named ) ].join( '; ' ) } (sizes in mm).` : '';
+
+		} ).filter( Boolean ),
+		...( () => {
+
+			const grout = drawing.labels.filter( l => l.id.startsWith( 'grout-' ) ).map( l => `${ l.of } ${ l.text } mm` );
+			return grout.length ? [ `Grout: ${ grout.join( '; ' ) }.` ] : [];
+
+		} )(),
 		`New concrete stippled, existing hatched grey, demo hatched red; levels ${ el === null ? 'm above the site point' : 'in EL' }. The ground is ${ blank ? 'the blank site\'s slope' : 'drawn level at the site point (the server doesn\'t know the terrain)' }; the editor's section card (its P panel's Open section) also cuts the terrain, pits, trenches and manholes.`,
 	].join( '\n' );
 	return { content: [ { type: 'text', text: words }, { type: 'image', data: base64( view.bytes ), mimeType: view.mimeType } ] };
@@ -807,9 +1073,25 @@ async function viewSection( kit, context, args ) {
 // import_underlay.
 async function importUnderlay( kit, context, args ) {
 
-	if ( given( args.dxf ) === given( args.url ) ) throw new kit.ToolError( 'dxf (the file\'s text) or url (https, a .dxf), one of them' );
+	if ( [ args.dxf, args.pdf, args.url ].filter( given ).length !== 1 ) throw new kit.ToolError( 'dxf (the file\'s text), pdf (a PDF, base64) or url (https, a .dxf or .pdf), one of them' );
 	let source = args.dxf;
 	let name = given( args.name ) ? String( args.name ).trim().slice( 0, 100 ) : null;
+	if ( given( args.pdf ) ) {
+
+		const text = String( args.pdf ).replace( /^data:[^,]*,/, '' ).replace( /\s+/g, '' );
+		if ( text.length > Math.ceil( DXF_BYTES / 3 ) * 4 ) throw new kit.ToolError( `pdf: more than ${ DXF_BYTES / 1e6 | 0 } MB` );
+		try {
+
+			source = Uint8Array.from( atob( text ), c => c.charCodeAt( 0 ) );
+
+		} catch {
+
+			throw new kit.ToolError( 'pdf: the PDF\'s bytes as base64' );
+
+		}
+
+	}
+
 	if ( given( args.url ) ) {
 
 		let url;
@@ -819,7 +1101,7 @@ async function importUnderlay( kit, context, args ) {
 
 		} catch {
 
-			throw new kit.ToolError( 'url: an https URL of a .dxf' );
+			throw new kit.ToolError( 'url: an https URL of a .dxf or .pdf' );
 
 		}
 
@@ -831,7 +1113,7 @@ async function importUnderlay( kit, context, args ) {
 
 			try {
 
-				name = decodeURIComponent( url.pathname.split( '/' ).pop() || 'drawing.dxf' );
+				name = decodeURIComponent( url.pathname.split( '/' ).pop() ) || null;
 
 			} catch {
 
@@ -844,48 +1126,104 @@ async function importUnderlay( kit, context, args ) {
 	}
 
 	if ( typeof source === 'string' && source.length > DXF_BYTES ) throw new kit.ToolError( `dxf: more than ${ DXF_BYTES / 1e6 | 0 } MB` );
-	name ??= 'drawing.dxf';
+	const isPdf = source instanceof Uint8Array && /%PDF-/.test( String.fromCharCode( ...source.subarray( 0, 1024 ) ) );
+	if ( given( args.pdf ) && ! isPdf ) throw new kit.ToolError( `${ name ?? 'pdf' }: it isn't a PDF` );
+	name ??= isPdf ? 'drawing.pdf' : 'drawing.dxf';
 	if ( given( args.units ) && ! UNITS[ args.units ] ) throw new kit.ToolError( `units: ${ Object.keys( UNITS ).join( ', ' ) }` );
-	let drawing;
-	try {
+	let drawing, pdf = null;
+	if ( isPdf ) ( { drawing, pdf } = await pdfDrawing( kit, source, name, args ) );
+	else {
 
-		drawing = parseDxf( source );
+		try {
 
-	} catch ( err ) {
+			drawing = parseDxf( source );
 
-		if ( err instanceof DxfError ) throw new kit.ToolError( `${ name }: ${ err.message }` );
-		throw new kit.ToolError( `${ name } couldn't be read as a DXF` );
+		} catch ( err ) {
+
+			if ( err instanceof DxfError ) throw new kit.ToolError( `${ name }: ${ err.message }` );
+			throw new kit.ToolError( `${ name } couldn't be read as a DXF` );
+
+		}
+
+	}
+
+	if ( given( args.layers ) ) {
+
+		const used = new Set( [ ...drawing.lines, ...drawing.texts ].map( item => item.layer ) );
+		const allLayers = drawing.layers.map( l => l.name ).filter( n => used.has( n ) );
+
+		// Only these layers (as the editor's card unticks the rest).
+		const keep = new Set( Array.isArray( args.layers ) ? args.layers.map( String ) : [] );
+		const unknown = [ ...keep ].filter( n => ! drawing.layers.some( l => l.name === n ) );
+		if ( ! keep.size || unknown.length ) throw new kit.ToolError( `layers: ${ unknown.length ? `no layer ${ unknown.join( ', ' ) } in ${ name }; ` : '' }some of its layers by name: ${ allLayers.join( ', ' ) }` );
+		const on = item => keep.has( item.layer );
+		drawing = { ...drawing, lines: drawing.lines.filter( on ), circles: ( drawing.circles ?? [] ).filter( on ), texts: drawing.texts.filter( on ), points: drawing.points.filter( on ) };
 
 	}
 
 	if ( ! drawing.lines.length && ! drawing.texts.length && ! drawing.points.length && ! drawing.circles?.length ) throw new kit.ToolError( `${ name } has nothing in it that can be drawn (lines, arcs, polylines, text): explode or flatten it, or export the model space` );
-	const rotation = ( ( kit.number( args.rotation, 'rotation (degrees)', { min: - 3600, max: 3600, fallback: 0 } ) % 360 ) + 360 ) % 360;
+	const rotation = pdf?.ref ? Math.round( pdf.ref.heading * 100 ) / 100 : ( ( kit.number( args.rotation, 'rotation (degrees)', { min: - 3600, max: 3600, fallback: 0 } ) % 360 ) + 360 ) % 360;
 	return await kit.change( context, args.project_id, layout => {
 
 		const room = underlayRoom( JSON.stringify( layout ).length );
 		const { params, report } = makeUnderlay( drawing, { name, units: args.units ?? null, maxBytes: room } );
-		if ( ! report.fits ) throw new kit.ToolError( `${ name }: ${ report.warnings.find( w => /^Too big/.test( w ) ) ?? 'too big for the project' }` );
+		if ( ! report.fits ) throw new kit.ToolError( `${ name }: ${ report.warnings.find( w => /^Too big/.test( w ) ) ?? 'too big for the project' }. Here, give layers: [ names ] to import only those you need (its layers: ${ report.layers.map( l => `${ l.name } ${ l.lines + l.hatch } lines` ).join( ', ' ) })` );
 		let placed;
-		const placement = args.placement ?? 'centre';
+		const placement = pdf?.ref ? { base: pdf.ref.base, at: pdf.ref.at } : args.placement ?? 'centre';
+		// A PDF's base is in points on the sheet; its drawing is in millimetres on the site.
+		const k0 = pdf ? pdf.mm : 1;
 		if ( placement === 'site' ) placed = placeUnderlay( params, 'origin' );
 		else if ( placement === 'centre' ) placed = placeUnderlay( params, 'centre', { centre: { east: 0, north: 0 } } );
 		else if ( placement && typeof placement === 'object' && Array.isArray( placement.base ) && Array.isArray( placement.at ) ) {
 
-			placed = placeUnderlay( params, 'point', { point: placement.base.map( Number ) } );
+			placed = placeUnderlay( params, 'point', { point: placement.base.map( v => Number( v ) * k0 ) } );
 			placed.east = round3( kit.number( placement.at[ 0 ], 'placement.at[0] (east)', { min: - 20000, max: 20000 } ) );
 			placed.north = round3( kit.number( placement.at[ 1 ], 'placement.at[1] (north)', { min: - 20000, max: 20000 } ) );
 
 		} else throw new kit.ToolError( 'placement: site, centre, or { base: [ x, y ], at: [ east, north ] }' );
 		const level = levelOf( kit, args, 'level', elOf( layout ) );
-		const config = { kind: UNDERLAY, name: name.replace( /\.dxf$/i, '' ), east: placed.east, north: placed.north, up: level, heading: rotation, scale: 1, params: saveUnderlay( placed.params ) };
+		const config = { kind: UNDERLAY, name: name.replace( /\.(dxf|pdf)$/i, '' ), east: placed.east, north: placed.north, up: level, heading: rotation, scale: 1, params: saveUnderlay( placed.params ) };
 		layout.items.push( config );
 		const box = extentsOf( config );
 		const k = Number( UNITS[ params.units ]?.metres ?? 1 );
 		const layers = report.layers.map( l => `${ l.name } (${ [ l.lines && `${ l.lines } lines`, l.circles && `${ l.circles } circles`, l.texts && `${ l.texts } texts`, l.points && `${ l.points } points` ].filter( Boolean ).join( ', ' ) || 'empty' }${ l.off ? ', off' : '' })` );
 		const notes = report.warnings.length ? ` ${ report.warnings.join( '. ' ) }.` : '';
-		return `Imported ${ name } (index ${ layout.items.length - 1 }) as a CAD underlay: units ${ params.units } (${ report.guessedUnits ? 'guessed: give units if that\'s wrong' : 'as the DXF says' }; a unit is ${ k } m), ${ Math.round( report.bytes / 1000 ) } kB of the project's ${ Math.round( room / 1000 ) } kB of room, placed ${ placement === 'site' ? 'by its own coordinates (metres east and north of the site point, in its units)' : placement === 'centre' ? 'with its middle on the site point' : `its point (${ placement.base.join( ', ' ) }) at (${ placed.east }, ${ placed.north })` }${ rotation ? `, turned ${ rotation }°` : '' }${ level === null ? ', draped on the ground' : `, flat at ${ level } m` }. On the site it spans ${ round( box.east0 ) } to ${ round( box.east1 ) } m east, ${ round( box.north0 ) } to ${ round( box.north1 ) } m north. ${ layers.length } layers: ${ layers.join( '; ' ) }.${ notes } list_layers gives each layer's extents; add_concrete, add_existing and add_trench take outline_from / path_from { layer, near }.`;
+		const what = pdf
+			? `${ name } page ${ pdf.page } of ${ pdf.count } (index ${ layout.items.length - 1 }) as a CAD underlay at 1:${ round( pdf.ratio ) }${ pdf.ref ? ' (by your two points)' : '' } (a point on the sheet is ${ round3( pdf.mm ) } mm on the site; the sheet is ${ Math.round( pdf.width ) } × ${ Math.round( pdf.height ) } points)`
+			: `${ name } (index ${ layout.items.length - 1 }) as a CAD underlay: units ${ params.units } (${ report.guessedUnits ? 'guessed: give units if that\'s wrong' : 'as the DXF says' }; a unit is ${ k } m)`;
+		const where = pdf?.ref ? `its point (${ pdf.ref.base.map( round ).join( ', ' ) }) on the sheet at (${ placed.east }, ${ placed.north })` : placement === 'site' ? `by its own coordinates (${ pdf ? 'its sheet\'s bottom left corner on the site point' : 'metres east and north of the site point, in its units' })` : placement === 'centre' ? 'with its middle on the site point' : `its point (${ placement.base.join( ', ' ) }) at (${ placed.east }, ${ placed.north })`;
+		return `Imported ${ what }, ${ Math.round( report.bytes / 1000 ) } kB of the project's ${ Math.round( room / 1000 ) } kB of room, placed ${ where }${ rotation ? `, turned ${ rotation }°` : '' }${ level === null ? ', draped on the ground' : `, flat at ${ level } m` }. On the site it spans ${ round( box.east0 ) } to ${ round( box.east1 ) } m east, ${ round( box.north0 ) } to ${ round( box.north1 ) } m north. ${ layers.length } layers: ${ layers.join( '; ' ) }.${ notes } list_layers gives each layer's extents; add_concrete, add_existing and add_trench take outline_from / path_from { layer, near }.`;
 
 	} );
+
+}
+
+// A PDF's page (args.page) read and scaled (args.scale: a ratio, or two reference points) into
+// millimetres on the site: { drawing, pdf: { page, count, width, height, ratio, mm (a point is), ref } }.
+async function pdfDrawing( kit, bytes, name, args ) {
+
+	if ( given( args.units ) ) throw new kit.ToolError( 'units: for a DXF; a PDF\'s size on the site comes from its scale' );
+	const scale = args.scale;
+	const ref = scale && typeof scale === 'object' && ! Array.isArray( scale ) && given( scale.ref );
+	if ( ! given( scale ) || ( ! ref && pdfScale( scale ) === null ) ) throw new kit.ToolError( 'scale: \'1:50\' (the drawing\'s scale), an imperial one (\'1/4" = 1\'-0"\'), or { ref: [ { page: [ x, y ], site: [ east, north ] }, a second one ] }: two points of the sheet (PDF points from its bottom left) where they are on the site' );
+	if ( ref && ( given( args.placement ) || given( args.rotation ) ) ) throw new kit.ToolError( 'placement and rotation: not with scale.ref, whose two points place and turn it' );
+	const page = kit.number( args.page, 'page', { min: 1, max: 100000, fallback: 1 } );
+	let drawing, refs = null;
+	try {
+
+		if ( ref ) refs = pdfReferences( scale.ref );
+		drawing = await parsePdf( bytes, { page: Math.round( page ) } );
+
+	} catch ( err ) {
+
+		if ( err instanceof PdfError ) throw new kit.ToolError( refs || ! ref ? `${ name }: ${ err.message }` : `scale.${ err.message }` );
+		throw new kit.ToolError( `${ name } couldn't be read as a PDF` );
+
+	}
+
+	if ( refs && ( Math.abs( refs.at[ 0 ] ) > 20000 || Math.abs( refs.at[ 1 ] ) > 20000 ) ) throw new kit.ToolError( 'scale.ref: its site points must be within 20 km of the site point' );
+	const mm = refs ? refs.mmPerPoint : POINT_MM * pdfScale( scale );
+	return { drawing: pdfInMillimetres( drawing, mm ), pdf: { ...drawing.page, page: drawing.page.number, ratio: mm / POINT_MM, mm, ref: refs } };
 
 }
 

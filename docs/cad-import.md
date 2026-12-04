@@ -1,4 +1,4 @@
-# Importing CAD drawings (DXF)
+# Importing CAD drawings (DXF, vector PDF)
 
 Lay an AutoCAD drawing over the site in World Drive Build (worlddrive.app/build): a site plan, a
 survey, an excavation or services layout. It's drawn as lines on the map (and in plan view), each of
@@ -29,6 +29,28 @@ AutoCAD's own closed format: a .dwg chosen or dropped is refused with what to do
 - **Xrefs:** `BIND` (or `XREF` > Bind) them first, or they won't be in the DXF.
 - **3D solids, surfaces and meshes** aren't drawn (the card says how many were left out): `FLATSHOT`
   or `EXPLODE` them to lines in AutoCAD if you need them.
+
+## Vector PDFs (structural drawings)
+
+A sheet plotted to PDF from CAD (a structural plan such as ST231) is vector linework, and can be
+imported as an underlay too: `src/pdf.js` reads one page's content stream (paths `m l c v y h re`,
+`S s f B b n`, `cm q Q`, colours, form XObjects, optional content, text) into the same model as a
+DXF. Its own small reader (cross-reference by scanning `n g obj`, object streams, Flate through
+`DecompressionStream`, LZW, ASCIIHex/85, RunLength, PNG predictors): no PDF library, about 14 kB
+gzipped in the Worker.
+
+- **Layers:** one per optional content group when it was plotted with layer information (AutoCAD:
+  *Include layer information*), off as the PDF's default view has them; otherwise one per stroke
+  colour: `PDF` for black (drawn white on the map), `PDF #rrggbb` for the others. Curves become short
+  lines along the curve (smooth for snaps), closed paths and `re` closed polylines, circles of
+  béziers circles too; fills are hatch (unless nothing is stroked); text in fonts with a ToUnicode map
+  or single-byte fonts is read, invisible (OCR) text isn't.
+- **Scale:** it's stored in millimetres on the site. In the editor the card asks **Scale** (`1:100`
+  to start; `1:50`, or an imperial scale `1/4" = 1'-0"`) in place of units; the first page is read.
+- **Refused:** a page with images and no linework ("this page has no vector linework: it's a scanned
+  or raster drawing — export it from CAD as DXF or vector PDF"), an encrypted PDF (even one that
+  opens without a password: save it again without security), a page it doesn't have.
+- Images, shading, dash patterns and line weights aren't kept.
 
 ## Importing
 
@@ -180,8 +202,17 @@ underlay's layers with entity counts (polylines, closed ones, lines, circles, te
 the site. Then `outline_from: { layer, near: [ east, north ] }` on `add_concrete` (extrude, slab, a
 pad footing from a rectangle), `add_existing` and extrude `steps` takes the closed polyline (or loop
 of lines end to end, or circle) round or nearest that point, simplified to 50 corners if need be;
-`path_from` on `add_trench` and on strip footings and walls takes the nearest polyline. PDF
-underlays aren't imported (nothing reads a PDF's vectors server-side here): export a DXF.
+`path_from` on `add_trench` and on strip footings and walls takes the nearest polyline.
+
+A vector PDF: `pdf` (its bytes, base64, up to 12 MB) or a `url` that turns out to be a PDF (the same
+fetch), `page` (1 on), and `scale`, needed: `'1:50'` (a point on the sheet is 25.4 / 72 × 50 mm on
+the site), `'1/4" = 1\'-0"'`, or `{ ref: [ { page: [ x, y ], site: [ east, north ] }, { ... } ] }`:
+two points on the sheet (PDF points, 1/72 in, from its bottom left corner as shown) where they are on
+the site, which fix its scale, turn and place (so no `placement` or `rotation` with it). With a ratio,
+`placement` is as a DXF's (`site`: the sheet's corner on the site point; `base` in points). `units`
+is refused for a PDF. Its layers then work with `list_layers`, `outline_from` and `path_from` as a
+DXF's do. `layers: [ names ]` (a DXF's or a PDF's) imports only those, as unticking them in the card
+does: a dense sheet too big for the project says its layers and their line counts.
 
 Claude also sees what was imported in the editor: `get_project` lists it (item `cad-underlay`) with `underlay`: its file, units, base point
 (the drawing's x, y and where it is, east and north), rotation, whether it's on the ground or flat at
@@ -212,5 +243,12 @@ layers away.
   and reloaded the same; deleted and undone; replaced by a revision and undone; a print sheet with its
   lines and words; feet at a level, turned; a DWG and a binary DXF refused. `TEST_SCREENSHOTS=<dir>`
   keeps pictures of each.
+- `npm run test:pdf` (Node, PDFs made by `scripts/pdf-fixtures.mjs`): a page by hand (lines, `re`,
+  a closed path, a bézier, a circle, `cm`, a clip, text turned and invisible), `/Rotate`; optional
+  content on and off with a form drawn twice; the R2000 fixture plotted at 1:100 by pdf-lib
+  (compressed, object streams) read back line for line; a scan, an encrypted file and not a PDF
+  refused; LZW; scales and two reference points; stored as an underlay. `test:build-mcp-shapes`
+  imports that PDF by MCP at 1:100 and by two points, traces it and refuses a scan;
+  `test:cad-underlay-ui` imports it in the editor.
 - `npm run test:snaps` (curves: no ends along an arc, its middle and centre), `npm run
   test:build-mcp` (an underlay in `get_project` and `view_site`, removed with its layers).

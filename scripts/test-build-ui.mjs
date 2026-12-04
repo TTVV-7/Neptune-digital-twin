@@ -22,6 +22,7 @@ import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import { after, before, test } from 'node:test';
 import { CLIENT_ID, ROOT, makeKey, makeToken, serveKeys, startWorker, stripeSignature } from './worker-harness.mjs';
+import { routeFakeGoogleTiles } from './fake-google-tiles.mjs';
 
 const require = createRequire( import.meta.url );
 const PORT = Number( process.env.TEST_BUILD_UI_PORT ) || 8785;
@@ -737,6 +738,217 @@ test( 'a blank site signed out: plain ground with its grid and north arrow, no G
 	assert.equal( state.arrow, 'Flat' );
 	assert.equal( state.attribution, true, 'no Google attribution: nothing of Google\'s is shown' );
 	assert.deepEqual( googleAsked, [] );
+
+} );
+
+test( 'see below ground (I): a footing below grade on a blank site, hidden by the ground, then seen through it and outlined', async () => {
+
+	// The blank site from the test before, nothing below the ground yet: the Solid ground row and the
+	// Below ground button there all the same, so it can be found before anything's buried.
+	assert.deepEqual( await page.evaluate( () => [ !! document.querySelector( '#layers [data-layer="solid-ground"]' ), document.getElementById( 'below-toggle' )?.getAttribute( 'aria-pressed' ) ] ), [ true, 'false' ] );
+	// A pad footing 1.5 m down (top 0.9 m below the ground).
+	await page.evaluate( async () => {
+
+		await window.twin.models.load( { kind: 'footing', east: 0, north: 0, heading: 0, up: null, params: { label: 'F-BELOW', shape: 'pad', width: 3, length: 3, depth: 0.6, levelBy: 'level', bottom: - 1.5 } } );
+
+	} );
+	// Looking down at it from the south-east, close.
+	await page.evaluate( () => window.twin.controls.setPose( window.twin.camera.position.clone().set( - 7, 6, - 7 ), 315, - 35 ) );
+	await page.mouse.move( 5, 5 );
+	await page.waitForTimeout( 1200 );
+	// Where the footing is on the screen.
+	const clip = await page.evaluate( () => {
+
+		const { camera, renderer } = window.twin;
+		const v = camera.position.clone().set( 0, - 1.2, 0 ).project( camera );
+		const r = renderer.domElement.getBoundingClientRect();
+		const [ x, y ] = [ r.left + ( v.x + 1 ) / 2 * r.width, r.top + ( 1 - v.y ) / 2 * r.height ];
+		return { x: Math.max( 0, x - 90 ), y: Math.max( 0, y - 90 ), width: 180, height: 180 };
+
+	} );
+	const state = () => page.evaluate( () => {
+
+		const { seeBelow, scene } = window.twin;
+		const ground = scene.getObjectByName( 'blank-site-ground' );
+		const materials = [];
+		ground?.traverse( o => o.isMesh && materials.push( o.material ) );
+		return {
+			on: seeBelow.on,
+			outlined: seeBelow.outlined,
+			opacity: Math.min( ...materials.map( m => m.transparent ? m.opacity : 1 ) ),
+			body: document.body.classList.contains( 'see-below' ),
+			row: !! document.querySelector( '#layers [data-layer="solid-ground"]' ),
+			legend: document.body.textContent.includes( 'See below ground' ),
+		};
+
+	} );
+	const off = await state();
+	assert.equal( off.on, false );
+	assert.equal( off.opacity, 1, 'the ground is solid' );
+	assert.equal( off.row, true, 'a Solid ground row in the Show panel' );
+	const before = await page.screenshot( { clip } );
+	await shot( 'below-ground-off' );
+
+	// I: the ground see-through and the footing outlined.
+	await page.keyboard.press( 'KeyI' );
+	await page.waitForFunction( () => window.twin.seeBelow.on && window.twin.seeBelow.outlined > 0, null, { timeout: 10000 } );
+	await page.waitForTimeout( 800 );
+	const on = await state();
+	assert.ok( on.opacity < 0.5, `the ground see-through (${ on.opacity })` );
+	assert.ok( on.outlined >= 1 );
+	assert.equal( on.body, true );
+	// Its concrete outlined alone (a few lines: its silhouette and corners), not its forms, stakes or
+	// bars, which are seen through the ground as themselves.
+	const lines = await page.evaluate( () => {
+
+		const { scene, models } = window.twin;
+		const outlines = scene.getObjectByName( 'below-ground outlines' );
+		let segments = 0, pieces = 0;
+		outlines.traverse( o => {
+
+			if ( ! o.isLineSegments ) return;
+			pieces ++;
+			segments += o.geometry.attributes.position.count / 2;
+
+		} );
+		const entry = models.entries.find( e => ( e.params ?? e.state?.params )?.label === 'F-BELOW' );
+		let concrete = 0;
+		entry.pivot.traverse( o => o.isMesh && o.name === 'concrete' && concrete ++ );
+		return { segments, pieces, concrete };
+
+	} );
+	assert.equal( lines.pieces, lines.concrete, JSON.stringify( lines ) );
+	assert.ok( lines.segments > 0 && lines.segments <= 40, `${ lines.segments } outline segments` );
+	const after = await page.screenshot( { clip } );
+	await shot( 'below-ground-on' );
+	assert.notDeepEqual( before, after, 'the footing shows where the ground was' );
+	// The outline's yellow is there.
+	const { data, info } = await require( 'sharp' )( after ).raw().toBuffer( { resolveWithObject: true } );
+	let yellow = 0;
+	for ( let i = 0; i < data.length; i += info.channels ) if ( data[ i ] > 200 && data[ i + 1 ] > 170 && data[ i + 2 ] < 120 ) yellow ++;
+	assert.ok( yellow > 40, `yellow outline pixels: ${ yellow }` );
+
+	// The Show panel's row puts the ground back, and is remembered with the panel.
+	await page.evaluate( () => window.twin.seeBelow.set( false ) );
+	const back = await state();
+	assert.equal( back.on, false );
+	assert.equal( back.opacity, 1 );
+	assert.equal( back.body, false );
+	await page.evaluate( () => window.twin.models.entries.filter( e => ( e.params ?? e.state?.params )?.label === 'F-BELOW' ).forEach( e => window.twin.models.remove( e ) ) );
+
+} );
+
+test( 'below ground on a map site: Google\'s tiles (a stand-in tileset) see-through as they load and swap, buried work found once the map is in, zoomed down to through the ground', async () => {
+
+	// Signed in, so the editor makes Google's tiles; they're answered by fake-google-tiles.mjs (a
+	// coarse root tile and four finer ones), so the real tiles path runs.
+	await signInAs( { sub: 'ui-map', email: 'map@example.com', name: 'Mo Map' } );
+	const [ lat, lon ] = [ 49.31, - 123.08 ];
+	await routeFakeGoogleTiles( page, { lat, lon } );
+	try {
+
+		await open( `/build/app/?at=${ lat },${ lon }&place=Stand-in` );
+		// Placed straight away, as a project opens, before the map is in (its ground isn't there to
+		// read yet): an existing foundation below grade by level with a datum, and a footing.
+		await page.evaluate( async () => {
+
+			const { models, datum } = window.twin;
+			datum?.set( 100 );
+			await models.load( { kind: 'existing-structure', name: 'EX-F', east: 0, north: 0, heading: 0, up: null, params: { label: 'EX-F', points: [ [ - 1.5, - 1.5 ], [ 1.5, - 1.5 ], [ 1.5, 1.5 ], [ - 1.5, 1.5 ] ], levelBy: 'level', bottom: - 2.5, height: 1.2, verify: true } } );
+			await models.load( { kind: 'footing', east: - 4, north: 0, heading: 0, up: null, params: { label: 'F-MAP', shape: 'pad', width: 2, length: 2, depth: 0.6, levelBy: 'level', bottom: - 1.5 } } );
+			window.twin.controls.setMode( 'fly' );
+			window.twin.controls.setPose( window.twin.camera.position.clone().set( - 8, 8, - 8 ), 315, - 38 );
+
+		} );
+		await page.mouse.move( 5, 5 );
+		await page.waitForFunction( () => window.twin.tiles.visibleTiles.size >= 4, null, { timeout: 30000 } );
+		// Found below once the tiles came in.
+		await page.waitForFunction( () => window.twin.seeBelow.anyBelow, null, { timeout: 10000 } );
+		await page.waitForTimeout( 1000 );
+		const tileOpacity = () => page.evaluate( () => {
+
+			const { tiles } = window.twin;
+			const all = [];
+			tiles.forEachLoadedModel( ( scene, tile ) => scene.traverse( o => o.isMesh && all.push( { error: tile.geometricError, shown: tiles.visibleTiles.has( tile ), opacity: o.material.transparent ? o.material.opacity : 1, basic: o.material.isMeshBasicMaterial } ) ) );
+			return all;
+
+		} );
+		const offTiles = await tileOpacity();
+		assert.ok( offTiles.length >= 4 && offTiles.every( t => t.opacity === 1 && t.basic ), JSON.stringify( offTiles ) );
+		assert.equal( await page.evaluate( () => document.getElementById( 'below-toggle' ).getAttribute( 'aria-pressed' ) ), 'false' );
+		const clip = await page.evaluate( () => {
+
+			const { camera } = window.twin;
+			const v = camera.position.clone().set( 0, - 1.9, 0 ).project( camera );
+			const [ x, y ] = [ ( v.x + 1 ) / 2 * innerWidth, ( 1 - v.y ) / 2 * innerHeight ];
+			return { x: Math.round( x - 70 ), y: Math.round( y - 70 ), width: 140, height: 140 };
+
+		} );
+		const before = await page.screenshot( { clip } );
+		await shot( 'below-ground-map-off' );
+
+		// The button: every tile see-through, the buried work outlined and shown.
+		await page.click( '#below-toggle' );
+		await page.waitForFunction( () => window.twin.seeBelow.outlined >= 2, null, { timeout: 10000 } );
+		await page.waitForTimeout( 800 );
+		const onTiles = await tileOpacity();
+		assert.ok( onTiles.every( t => t.opacity < 0.5 ), JSON.stringify( onTiles ) );
+		assert.equal( await page.evaluate( () => document.getElementById( 'below-toggle' ).getAttribute( 'aria-pressed' ) ), 'true' );
+		const after = await page.screenshot( { clip } );
+		await shot( 'below-ground-map-on' );
+		const [ a, b ] = await Promise.all( [ before, after ].map( png => require( 'sharp' )( png ).raw().toBuffer( { resolveWithObject: true } ) ) );
+		let differ = 0, yellow = 0;
+		for ( let i = 0; i < a.data.length; i += a.info.channels ) {
+
+			if ( Math.abs( a.data[ i ] - b.data[ i ] ) + Math.abs( a.data[ i + 1 ] - b.data[ i + 1 ] ) + Math.abs( a.data[ i + 2 ] - b.data[ i + 2 ] ) > 60 ) differ ++;
+			if ( b.data[ i ] > 200 && b.data[ i + 1 ] > 170 && b.data[ i + 2 ] < 120 ) yellow ++;
+
+		}
+
+		assert.ok( differ > a.info.width * a.info.height * 0.25, `pixels changed where the foundation is: ${ differ }` );
+		assert.ok( yellow > 20, `outline pixels: ${ yellow }` );
+
+		// High up the coarse tile comes back from the cache: see-through as well.
+		await page.evaluate( () => window.twin.controls.setPose( window.twin.camera.position.clone().set( - 300, 700, - 300 ), 315, - 60 ) );
+		await page.waitForFunction( () => [ ...window.twin.tiles.visibleTiles ].some( t => t.geometricError > 0 ), null, { timeout: 15000 } );
+		await page.waitForTimeout( 500 );
+		const far = await tileOpacity();
+		assert.ok( far.some( t => t.shown && t.error > 0 ) && far.every( t => t.opacity < 0.5 ), JSON.stringify( far ) );
+
+		// The wheel over the foundation zooms to it, through the ground, and down below it.
+		await page.evaluate( () => window.twin.controls.setPose( window.twin.camera.position.clone().set( - 6, 6, - 6 ), 315, - 38 ) );
+		await page.waitForTimeout( 800 );
+		const at = await page.evaluate( () => {
+
+			const v = window.twin.camera.position.clone().set( 0, - 1.3, 0 ).project( window.twin.camera );
+			return [ ( v.x + 1 ) / 2 * innerWidth, ( 1 - v.y ) / 2 * innerHeight ];
+
+		} );
+		await page.mouse.move( ...at );
+		for ( let i = 0; i < 12; i ++ ) {
+
+			await page.mouse.wheel( 0, - 100 );
+			await page.waitForTimeout( 120 );
+
+		}
+
+		await page.waitForTimeout( 600 );
+		const y = await page.evaluate( () => window.twin.camera.position.y );
+		assert.ok( y < 0, `the camera went below the ground: y ${ y.toFixed( 2 ) }` );
+		await shot( 'below-ground-map-under' );
+
+		// Off: every tile solid again, the cached ones too.
+		await page.keyboard.press( 'KeyI' );
+		const back = await tileOpacity();
+		assert.ok( back.every( t => t.opacity === 1 ), JSON.stringify( back ) );
+		assert.equal( await page.evaluate( () => document.getElementById( 'below-toggle' ).getAttribute( 'aria-pressed' ) ), 'false' );
+
+	} finally {
+
+		await page.unroute( /^https:\/\/tile\.googleapis\.com\// );
+		await page.evaluate( () => window.twin.models.entries.slice().forEach( e => window.twin.models.remove( e ) ) ).catch( () => {} );
+
+	}
 
 } );
 
