@@ -81,7 +81,9 @@ export function embedConcrete( item, items ) {
 	if ( ! tiers.length ) return null;
 	const frame = toFrame( item );
 	const existing = pour.kind === EXISTING || isWorkItem( pour ) || ( isPourItem( pour ) && isExisting( pourParams( pour ) ) );
-	return { item: pour, label: pour.params?.label || pour.name || 'it', rings: topRings( tiers ).map( ring => ring.map( frame ) ), depth: levels.top - levels.bottom, existing };
+	// The grout the pour has on its top (m), if any: a second layer to the plate's.
+	const poured = existing ? 0 : Number( pour.params?.grout ) || 0;
+	return { item: pour, label: pour.params?.label || pour.name || 'it', rings: topRings( tiers ).map( ring => ring.map( frame ) ), depth: levels.top - levels.bottom, existing, grout: poured };
 
 }
 

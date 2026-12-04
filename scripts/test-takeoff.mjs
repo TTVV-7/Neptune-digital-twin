@@ -36,6 +36,9 @@ test( 'embeds: rod list, hardware, grout under the plate and checks; drilled int
 	assert.ok( Math.abs( cast.grout.volume - 0.5 * 0.5 * 0.025 ) < 1e-9 );
 	assert.equal( cast.grout.bags, 1 );
 	assert.ok( ! cast.flags.some( f => f.level !== 'note' ), JSON.stringify( cast.flags ) );
+	// Grout on the pour's top as well as under the plate: said, not taken as one layer silently.
+	const twice = embedTakeoff( p, { label: 'P1', rings: [ square( 1.5 ) ], depth: 0.6, existing: false, grout: 0.025 } );
+	assert.match( twice.flags.find( f => f.id === 'grout-twice' ).text, /^Grout twice: P1 has 25 mm on its top and the plate 25 mm under it/ );
 	// Too near the edge, too shallow, too deep for the pour.
 	const tight = embedTakeoff( normaliseEmbed( { count: 4, diameter: 1.4, embed: 0.15 } ), { label: 'F1', rings: [ square( 1.5 ) ], depth: 0.2, existing: false } );
 	assert.deepEqual( tight.flags.filter( f => f.level !== 'note' ).map( f => f.id ).sort(), [ 'embed-deep', 'embed-edge', 'embed-short' ] );
