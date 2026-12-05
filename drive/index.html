@@ -309,6 +309,7 @@
 				<p class="status">Warming up the engine...</p>
 				<div class="road" aria-hidden="true"><i></i></div>
 				<p class="tip" aria-live="off"></p>
+				<p class="follow"><a class="follow-ig" href="https://www.instagram.com/printyours.ca/" target="_blank" rel="noopener"><svg class="ig" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg><span>Follow us on Instagram</span> <b>@printyours.ca</b></a></p>
 				<div id="robot-check"></div>
 			</div>
 		</section>
@@ -528,7 +529,11 @@
 		<dialog id="about" aria-labelledby="about-title">
 			<h2 id="about-title">World Drive</h2>
 			<p>Pick a spot anywhere on Earth, drop in and drive the real world in 3D: city streets, mountain passes, bridges, wherever you like. Or switch to the Moon, Mars, Vesta or Ceres and drive that.</p>
-			<p>Made by Thomas in Vancouver, Canada. Follow along on Instagram: <a href="https://www.instagram.com/printyours.ca/" target="_blank" rel="noopener">@printyours.ca</a>.</p>
+			<p>Made by Thomas in Vancouver, Canada.</p>
+			<p><a class="follow-ig" href="https://www.instagram.com/printyours.ca/" target="_blank" rel="noopener"><svg class="ig" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg><span>Follow us on Instagram</span> <b>@printyours.ca</b></a></p>
+			<!-- The rest, folded until opened: how the game works, what's kept about you, and credits. -->
+			<details class="about-more">
+			<summary>How it works, what's kept about you, and credits</summary>
 			<p>The 3D world is Google's photorealistic map, streamed as you go. Every drive on it costs a little, so everyone gets one free Earth drive a day, with a limit for everyone together; the globe you pick a place on is our own picture of the Earth (NASA's Blue Marble), and the 3D map is only opened when you press Drive here on the Earth. Past either limit, the Moon, Mars, Vesta and Ceres are still free and unlimited. An Earth drive lasts as long as you keep the page open: fly off and drop in somewhere else as often as you like.</p>
 			<p>The leaderboard keeps the nickname you pick and your best scores, with where you set them and in what, your best time on each challenge you finish (with when you passed each gate and in what), and your XP and level, with the areas and start spots you've driven (until you pick a nickname, that's kept in this browser); nothing else about you.</p>
 			<p>While <b>Show me to drivers nearby</b> is on (it is unless you switch it off in the pause menu), or while you're in a party, the others driving there see your leaderboard nickname (or a guest name) with your level and title, your ride and where your car is in the game, including the spot you dropped in and its name. Nothing else about you, and never where you really are.</p>
@@ -542,6 +547,7 @@
 			<h3>Vehicle models</h3>
 			<ul class="credits small"></ul>
 			<p class="small">World Drive is checked by Cloudflare Turnstile so the free drives go to people rather than robots.</p>
+			</details>
 			<p class="small"><a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/terms/" target="_blank" rel="noopener">Terms</a> · <a href="/refunds/" target="_blank" rel="noopener">Refunds</a> · <a href="/contact/" target="_blank" rel="noopener">Contact</a></p>
 			<form method="dialog"><button type="submit" class="primary">Close</button></form>
 		</dialog>

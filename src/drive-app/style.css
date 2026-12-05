@@ -2597,3 +2597,57 @@ body.touch #drive-ui .weather-chip {
 .dhud.flight-stick-on .dhud-touch .booster {
 	display: none !important;
 }
+
+/* Follow us on Instagram (the splash and About): a small pill with its icon, opening in a tab of its own. */
+.follow-ig {
+	display: inline-flex;
+	align-items: center;
+	gap: 0 7px;
+	padding: 6px 12px;
+	border: 1px solid var( --line );
+	border-radius: 999px;
+	background: var( --chip );
+	color: var( --ink );
+	font-size: 13px;
+	font-weight: 600;
+	text-decoration: none;
+	flex-wrap: wrap;
+	justify-content: center;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+/* On a narrow card the handle drops under the words, each staying whole. */
+.follow-ig span,
+.follow-ig b {
+	white-space: nowrap;
+}
+
+.follow-ig:hover,
+.follow-ig:focus-visible {
+	border-color: #e1306c;
+	color: #fff;
+	background: linear-gradient( 45deg, rgba( 245, 133, 41, 0.35 ), rgba( 221, 42, 123, 0.35 ), rgba( 129, 52, 175, 0.35 ) );
+}
+
+.follow-ig b {
+	font-weight: 800;
+}
+
+#splash .follow {
+	margin: 14px 0 0;
+}
+
+/* About's long part, folded under a line to open. */
+dialog#about .about-more {
+	margin: 14px 0 10px;
+	border-top: 1px solid var( --line );
+	padding-top: 10px;
+}
+
+dialog#about .about-more > summary {
+	cursor: pointer;
+	font-weight: 700;
+	font-size: 14px;
+	color: var( --accent );
+}

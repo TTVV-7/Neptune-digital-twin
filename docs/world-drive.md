@@ -5913,7 +5913,9 @@ coast, a night city, an alpine pass, a desert highway, a neon night), never the 
 doesn't load leaves the drawn scene. The splash's scene has its painting too (the coast, the city, the alps, the desert, the Moon, Mars or the neon night), fetched after the game's own files. The scene is drawn by a small script in
 `drive/index.html`, right after the splash, so it's there at the first paint, before the game's code;
 `?scene=<id>` (`sunset`, `city`, `alps`, `desert`, `moon`, `mars`, `neon`) picks one. With reduced
-motion asked for, nothing moves.
+motion asked for, nothing moves. Under the tip, a small pill, **Follow us on Instagram @printyours.ca**, opens
+the studio's Instagram in a tab of its own (the same pill sits near the top of About, whose long
+part, how it works, what's kept about you and the credits, is folded under a line to open).
 
 ## Play stats
 
@@ -8610,7 +8612,9 @@ music is off unless a test sets `window.worldDriveMusicTest`, so the other tests
 ## Ads
 
 World Drive can show Google AdSense display ads in two places, the globe and the drop-in's wait
-(below), never while you drive: off until the owner sets
+(below), never while you drive. The wait's is switched off for now (`WAIT_AD` in `main.js`, since
+2026-12-05, while AdSense reviews the site after a "low value content" notice); set it true again
+once the site's approved. Ads are off until the owner sets
 a publisher id, and never for anyone with the [Supporter Pass](#supporter-pass-buying-it). A plain
 load opens on [the orrery](#picking-a-world-the-orrery), and ads.js holds every ad while
 `body[data-orrery='open']`, so the first ad waits until it's closed (as it does under `?worlds=1`).
