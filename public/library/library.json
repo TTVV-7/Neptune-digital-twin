@@ -2858,6 +2858,33 @@
 		}
 	},
 	{
+		"id": "hand-truck",
+		"name": "Hand truck / sack truck (1.2 m high, ~270 kg capacity)",
+		"category": "Material handling",
+		"file": "hand-truck.glb",
+		"thumb": "thumbs/hand-truck.webp",
+		"front": "+z",
+		"scale": 0.0100281,
+		"dimensions": {
+			"length": 0.48,
+			"width": 0.57,
+			"height": 1.19
+		},
+		"triangles": 2176,
+		"sizeKB": 139,
+		"source": {
+			"site": "Sketchfab",
+			"id": "4ca4915c16e64a5c8f46fe03ac8777bf",
+			"url": "https://sketchfab.com/3d-models/hand-truck-cart-4ca4915c16e64a5c8f46fe03ac8777bf",
+			"title": "Hand Truck Cart",
+			"author": "louis-muir",
+			"authorUrl": "https://sketchfab.com/louir-muir",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "hand truck sack truck dolly two wheeler hand cart barrow trolley moving dolly nose plate appliance"
+	},
+	{
 		"id": "mobile-jaw-crusher",
 		"name": "Mobile jaw crusher, tracked (Lokotrack LT96 class)",
 		"category": "Material handling",
