@@ -37,6 +37,7 @@ import { setUpManholes } from './manholes.js';
 import { setUpConcrete } from './concrete.js';
 import { setUpExisting } from './existing.js';
 import { setUpEmbeds } from './embed.js';
+import { setUpFollowing } from './follow.js';
 import { setUpExtrude } from './extrude.js';
 import { setUpDatum } from './datum-setting.js';
 import {
@@ -999,6 +1000,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	const existing = setUpExisting( { scene, camera, canvas, models, sidebar, panel, datum, toast } );
 	const concrete = setUpConcrete( { scene, camera, canvas, models, sidebar, panel, terrain, layers, toast, datum, existing } );
 	existing.addTool();
+	// Anchor rods follow the pour they're set in, columns and walls the footing they stand on.
+	setUpFollowing( models );
 	// Anchor rods set in a pour's top (embed.js), their tool after the existing structure's.
 	const embeds = setUpEmbeds( { models, panel, sidebar, datum, concrete, existing, toast } );
 	embeds.addTool();

@@ -2,6 +2,11 @@ import './cad-underlays.css';
 import { BufferAttribute, BufferGeometry, CanvasTexture, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Ray, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
 import { registerKind } from './kinds.js';
 import { DxfError, parseDxf } from './dxf.js';
+
+// The most a DWG sent to be converted may be (worker/drive/dwg.js's DWG_BYTES).
+const DWG_BYTES = 50 * 1024 * 1024;
+// A DWG's first bytes: AC10 and its version's two digits (AC1032: 2018 on).
+const isDwg = bytes => bytes.length >= 6 && String.fromCharCode( ...bytes.subarray( 0, 4 ) ) === 'AC10';
 import { POINT_MM, PdfError, parsePdf, pdfInMillimetres, pdfScale } from './pdf.js';
 import { KIND, MAX_BYTES, UNITS, underlayRoom, decodeLayer, drawingOf, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, siteOf, underlayExtentsOnSite, withLayerIds } from './cad-underlay-design.js';
 import { addGroupLayers, groupLayers, layerById, removeGroup } from './cad-layers.js';
@@ -1064,15 +1069,16 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 	// The drawing being set up: { name, drawing, report, replace }.
 	let pending = null;
 
-	// A file chosen (Import, a drop, or Replace drawing): read, and its card opened. DWG and binary
-	// DXF are refused, saying how to get a DXF.
+	// A file chosen (Import, a drop, or Replace drawing): read, and its card opened. A DWG is converted
+	// to DXF by Autodesk first (convertDwg) and then opened as the DXF it became; a binary DXF is
+	// refused, saying how to get an ASCII one.
 	async function openFile( file, { replace = null } = {} ) {
 
 		try {
 
-			if ( /\.dwg$/i.test( file.name ) ) throw new DxfError( `${ file.name } is a DWG, AutoCAD's own format, which can't be read here. In AutoCAD use Save As and pick a DXF type (AutoCAD 2018 DXF is fine), or convert it with a free DWG to DXF converter (ODA File Converter), then import the .dxf.` );
 			const bytes = new Uint8Array( await file.arrayBuffer() );
-			if ( /\.pdf$/i.test( file.name ) || /^%PDF-/.test( String.fromCharCode( ...bytes.subarray( 0, 5 ) ) ) ) openPdf( await parsePdf( bytes ), file.name, { replace } );
+			if ( /\.dwg$/i.test( file.name ) || isDwg( bytes ) ) openDrawing( parseDxf( await convertDwg( file, bytes ) ), file.name, { replace } );
+			else if ( /\.pdf$/i.test( file.name ) || /^%PDF-/.test( String.fromCharCode( ...bytes.subarray( 0, 5 ) ) ) ) openPdf( await parsePdf( bytes ), file.name, { replace } );
 			else openDrawing( parseDxf( bytes ), file.name, { replace } );
 
 		} catch ( err ) {
@@ -1080,6 +1086,47 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 			showBanner( err instanceof DxfError ? err.message : err instanceof PdfError ? `${ file.name }: ${ err.message }` : `Could not read ${ file.name }: ${ err.message }`, 12000 );
 
 		}
+
+	}
+
+	// A DWG's bytes sent to the server (worker/drive/dwg.js: AutoCAD in Autodesk's cloud saves it as
+	// DXF), and the DXF's bytes back. What's stored is the underlay made from the DXF, as for any DXF.
+	// Where DWG import isn't set up (no Autodesk keys, or a server without the route), it says how to
+	// convert it instead.
+	async function convertDwg( file, bytes ) {
+
+		const convertIt = `In AutoCAD use Save As and pick a DXF type (AutoCAD 2018 DXF is fine), or convert it with a free DWG to DXF converter (ODA File Converter), then import the .dxf.`;
+		if ( ! isDwg( bytes ) ) throw new DxfError( `${ file.name } isn't a DWG (a DWG starts with AC10): is it another kind of file renamed? ${ convertIt }` );
+		if ( bytes.length > DWG_BYTES ) throw new DxfError( `${ file.name } is ${ Math.round( bytes.length / 1048576 ) } MB, more than the ${ DWG_BYTES / 1048576 } MB a DWG can be here. Purge it and leave out what isn't needed (or bind fewer xrefs), or save it as DXF: ${ convertIt }` );
+		showBanner( `Converting ${ file.name } with Autodesk… (this can take up to a minute)`, 240000 );
+		let res;
+		try {
+
+			res = await fetch( new URL( `api/dwg-to-dxf?name=${ encodeURIComponent( file.name ) }`, document.baseURI ), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes, credentials: 'same-origin' } );
+
+		} catch {
+
+			throw new DxfError( `${ file.name } couldn't be sent to be converted: are you online? Try again, or: ${ convertIt }` );
+
+		}
+
+		if ( res.ok ) {
+
+			showBanner( `${ file.name } converted to DXF`, 2500 );
+			return new Uint8Array( await res.arrayBuffer() );
+
+		}
+
+		const said = await res.json().catch( () => ( {} ) );
+		const reason = said.reason ?? ( res.status === 401 ? 'sign-in' : res.status === 404 || res.status === 405 ? 'off' : 'failed' );
+		const why = {
+			off: `${ file.name } is a DWG, AutoCAD's own format. DWG import is coming; until then: ${ convertIt }`,
+			'sign-in': `Sign in to import a DWG (it's converted to DXF by Autodesk), or: ${ convertIt }`,
+			'too-big': `${ file.name } is too big to convert (${ said.error ?? `over ${ DWG_BYTES / 1048576 } MB` }). Purge it, or: ${ convertIt }`,
+			'not-dwg': `${ file.name } isn't a DWG Autodesk can read. ${ convertIt }`,
+			busy: `${ file.name } wasn't converted: ${ said.error ?? 'too many at once' }.`,
+		}[ reason ] ?? `${ file.name } wasn't converted: ${ said.error ?? `the server answered ${ res.status }` }.${ /DXF/.test( said.error ?? '' ) ? '' : ` ${ convertIt }` }`;
+		throw new DxfError( why );
 
 	}
 
@@ -1337,7 +1384,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		const placed = placeUnderlay( params, where, { centre, point: [ Number( read( '.px' ).value ), Number( read( '.py' ).value ) ] } );
 		// Typed as an EL with the datum set; kept above the site point.
 		const level = read( '.lies' ).value === 'level' ? fromElevation( Number( read( '.level' ).value ) || 0, datumEl() ) : null;
-		const name = p.name.replace( /\.(dxf|pdf)$/i, '' );
+		const name = p.name.replace( /\.(dxf|dwg|pdf)$/i, '' );
 		const config = { kind: KIND, name, east: placed.east, north: placed.north, up: level, heading: ( ( Number( read( '.turn' ).value ) || 0 ) % 360 + 360 ) % 360, scale: 1, params: placed.params };
 		closeCard();
 		try {
@@ -1435,7 +1482,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 	}
 
-	// The library's Import button takes .dxf and .pdf (and says what to do with a .dwg).
+	// The library's Import button takes .dxf, .dwg (converted by Autodesk) and .pdf.
 	sidebar.addImporter?.( file => /\.(dxf|dwg|pdf)$/i.test( file.name ), file => openFile( file ) );
 
 	const api = {

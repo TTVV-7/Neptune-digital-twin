@@ -525,3 +525,65 @@ test( 'grout under a plate on a pour\'s grout: one label beside both, both thick
 	assert.equal( grouts( apart ).length, 2 );
 
 } );
+
+test( 'a pour\'s bars: dots where the line cuts them, the nearest of each set along it a line, inside the cover, labelled', async () => {
+
+	const { savedSectionSources } = await import( '../src/section-sources.js' );
+	const { sectionSvg } = await import( '../src/site-section-card.js' );
+	// F1: a pad 2.4 m square, 0.6 m deep to -1.5, a 20M mat at 0.3 m each way and a top mat; C1, a
+	// 600 mm pedestal 1.2 m tall standing on it with 8-20M verticals and 10M ties.
+	const pad = { id: 'pad', kind: 'footing', name: 'F1', east: 0, north: 0, heading: 0, params: { label: 'F1', shape: 'pad', width: 2.4, length: 2.4, depth: 0.6, levelBy: 'level', bottom: - 1.5, matSize: '20M', matAt: 0.3, topMatAt: 0.3 } };
+	const ped = { id: 'ped', kind: 'column', name: 'C1', east: 0, north: 0, heading: 0, params: { label: 'C1', width: 0.6, height: 1.2, levelBy: 'footing', on: 'pad', barSize: '20M', barCount: 8 } };
+	const { bars } = savedSectionSources( [ pad, ped ] );
+	assert.deepEqual( bars.map( b => b.name ), [ 'F1', 'C1' ] );
+	// Across both, east-west through their middles.
+	const concrete = [ { name: 'F1', rings: [ [ [ - 1.2, - 1.2 ], [ 1.2, - 1.2 ], [ 1.2, 1.2 ], [ - 1.2, 1.2 ] ] ], bottom: - 1.5, top: - 0.9, status: 'new' } ];
+	const drawing = siteSection( sectionLine( [ - 2, 0 ], [ 2, 0 ] ), { bars, concrete } );
+	const of = ( name, kind ) => kind === 'bar' ? drawing.fills.filter( f => f.kind === 'bar' && f.of === name ) : drawing.lines.filter( l => l.kind === 'rebar' && l.of === name );
+	// The pad's bars running north-south are cut: a dot each, 0.3 m or so apart, near its bottom (75
+	// cover) and its top.
+	const dots = of( 'F1', 'bar' ).map( f => f.circle );
+	assert.ok( dots.length >= 14, `${ dots.length } dots` );
+	const low = dots.filter( d => d.y < - 1.2 ), high = dots.filter( d => d.y > - 1.2 );
+	assert.ok( low.length >= 7 && high.length >= 7, `${ low.length } low, ${ high.length } high` );
+	for ( const d of low ) assert.ok( d.y > - 1.5 + 0.075 - 1e-6 && d.y < - 1.5 + 0.075 + 0.05, `bottom bar at ${ d.y }` );
+	for ( const d of high ) assert.ok( d.y < - 0.9 - 0.05 + 0.03 && d.y > - 0.9 - 0.15, `top bar at ${ d.y }` );
+	// Inside its sides less the cover, and the size of a 20M across.
+	for ( const d of dots ) {
+
+		assert.ok( Math.abs( d.s - 2 ) < 1.2 - 0.05, `at s ${ d.s }` );
+		near( d.rx, 0.0195 / 2, 0.002 );
+
+	}
+
+	// Those running east-west, along the line: the nearest of each mat a line, one a mat.
+	const along = of( 'F1', 'line' );
+	assert.ok( along.length >= 2, `${ along.length } lines` );
+	for ( const l of along ) assert.ok( Math.abs( l.points[ 0 ][ 1 ] - l.points[ 1 ][ 1 ] ) < 1e-6 && Math.abs( l.points[ 1 ][ 0 ] - l.points[ 0 ][ 0 ] ) > 2, JSON.stringify( l.points ) );
+	// The pedestal's verticals in the line's plane: lines up its height, at its faces less the cover.
+	const verticals = of( 'C1', 'line' ).filter( l => Math.abs( l.points[ 0 ][ 0 ] - l.points[ 1 ][ 0 ] ) < 1e-6 );
+	assert.ok( verticals.length >= 2, `${ verticals.length } verticals` );
+	for ( const l of verticals ) {
+
+		assert.ok( Math.abs( Math.abs( l.points[ 0 ][ 0 ] - 2 ) - 0.3 ) < 0.08, `at ${ l.points[ 0 ][ 0 ] }` );
+		// From the pad's top (where they lap its dowels) to under its top.
+		assert.ok( Math.min( ...l.points.map( p => p[ 1 ] ) ) <= - 0.9 + 1e-6 && Math.max( ...l.points.map( p => p[ 1 ] ) ) > 0.3 - 0.1, JSON.stringify( l.points ) );
+
+	}
+
+	// The dots over the concrete they're in.
+	const order = drawing.fills.map( f => f.kind );
+	assert.ok( order.includes( 'concrete' ) && order.lastIndexOf( 'concrete' ) < order.indexOf( 'bar' ) );
+	// Its ties: cut where they cross the line (dots), each side.
+	assert.ok( of( 'C1', 'bar' ).length >= 4 );
+	// One label a pour, with its sizes and covers.
+	assert.match( drawing.labels.find( l => l.id === 'bars-F1' ).text, /^F1 bars: 20M, cover 75 bottom, \d+ sides$/ );
+	assert.ok( drawing.parts.some( p => p.kind === 'bars' && p.name === 'C1' ) );
+	// In the card's SVG: the lines as xs-rebar, the dots as bars.
+	const { svg } = sectionSvg( drawing, { scale: 25, label: 'A' } );
+	assert.match( svg, /class="xs-line xs-rebar" data-of="F1"/ );
+	assert.match( svg, /class="xs-fill xs-bar" data-of="C1"|class="xs-fill xs-bar"[^>]*data-of="C1"/ );
+	// A line clear of both: none.
+	assert.equal( siteSection( sectionLine( [ - 2, 3 ], [ 2, 3 ] ), { bars } ).fills.filter( f => f.kind === 'bar' ).length, 0 );
+
+} );

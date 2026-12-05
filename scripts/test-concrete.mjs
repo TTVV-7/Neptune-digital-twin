@@ -563,6 +563,31 @@ test( 'footing forms', () => {
 
 } );
 
+test( 'a pad buried with no pit dug for it: its forms within its depth, no stakes or kickers up through the ground, and a warning', () => {
+
+	// A 0.6 m pad 1.5 m down (the ground beside it 1.5 m over its bottom), nothing dug.
+	for ( const forms of [ 'lumber', 'ply' ] ) {
+
+		const pad = D.normaliseFooting( { shape: 'pad', width: 2.4, length: 2.4, depth: 0.6, forms } );
+		const buried = F.footingForms( pad, D.pourShape( D.FOOTING, pad ), null, { ground: 1.5 } );
+		const tops = buried.members.flatMap( m => [ m.top, m.y1, m.y, m.from?.[ 2 ], m.to?.[ 2 ] ] ).filter( Number.isFinite );
+		// (A board stack reaches a little past its depth: 2x12 under 2x4 is 0.66 m.)
+		assert.ok( Math.max( ...tops ) <= 0.6 + 0.07, `${ forms }: nothing over its top (${ Math.max( ...tops ) })` );
+		// Stakes driven from its bottom, kickers down to it (not up toward the ground).
+		for ( const m of buried.members.filter( m => m.type === 'stake' ) ) assert.ok( Math.abs( m.bottom + S.STAKE.driven ) < 1e-9, `${ forms } stake from ${ m.bottom }` );
+		for ( const m of buried.members.filter( m => m.type === 'kicker' && m.from ) ) assert.ok( m.to[ 2 ] < m.from[ 2 ], `${ forms } kicker goes down` );
+		const warn = buried.flags.find( f => f.id === 'no-pit' );
+		assert.equal( warn?.level, 'warn', forms );
+		assert.match( warn.text, /^The ground beside it is 1\.50 m over its bottom, with no pit or trench dug for it: its forms are drawn as if it were dug to its bottom\. Dig for it/ );
+		// In a pit dug to its bottom: no warning, the same forms.
+		const dug = F.footingForms( pad, D.pourShape( D.FOOTING, pad ), null, { ground: 0 } );
+		assert.ok( ! dug.flags.some( f => f.id === 'no-pit' ) );
+		assert.equal( dug.members.length, buried.members.length );
+
+	}
+
+} );
+
 test( 'members are what the quantities count', () => {
 
 	const w = D.normaliseWall( { points: [ [ 0, 0 ], [ 10, 0 ], [ 10, 6 ] ] } );

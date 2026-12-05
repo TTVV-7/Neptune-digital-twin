@@ -48,3 +48,9 @@ ADSENSE_SLOT=
 # their limits stay the same, with no prices and no checkout. The legal pages are built, so the
 # build reads BUILD_SALES too (from the shell or a .env file): set it there as well.
 BUILD_SALES=
+
+# DWG import in World Drive Build (docs/build.md, "DWG drawings"; worker/drive/dwg.js): an Autodesk
+# Platform Services app's client id and secret. Blank, DWG import is off and the editor says how to
+# convert one to DXF. Every DWG converted costs Flex tokens, local ones too.
+APS_CLIENT_ID=
+APS_CLIENT_SECRET=

@@ -19,6 +19,7 @@
 import { BOARDS, BOARD_MOST, BRACE, CLAMP, COLUMN_FORMS, DEFLECTION, DENSITY, FILLER_LEAST, G, INCH, KICKED_OVER, LUMBER, PANELS, PLY, SHEET_SIZE, SPREADER_AT, STAKE, STEPS, TIES, TUBES, TUBE_CHECK, WALER_ENDS, lumberMember, spanLimit, stepDown } from './concrete-sizes.js';
 import { formPressure, maxRate } from './form-pressure.js';
 import { columnLength, isLoop, padOutline } from './concrete-design.js';
+import { sizeText } from './rebar-sizes.js';
 
 // Job-built forms past this pressure get a note to check the details (tool default).
 const HIGH_PRESSURE = 75;
@@ -667,15 +668,26 @@ export function boardStack( depth ) {
 // or none where it's cast against the earth. Too deep for boards (over 0.6 m): ply, flagged.
 // `outline`, a closed ring going anticlockwise, boards round it as round a pad (a slab on grade's
 // edge forms, falsework-design.js).
-export function footingForms( params, shape, levels = null, { ground = 0, outline = null } = {} ) {
+export function footingForms( params, shape, levels = null, { ground: beside = 0, outline = null } = {} ) {
 
+	let ground = beside;
 	const pad = params.shape === 'pad' || !! outline;
 	const flags = [];
 	const add = ( id, level, text, source ) => flags.push( { id, level, text, source } );
 	if ( params.forms === 'earth' ) {
 
-		add( 'earth', 'note', 'Cast against the earth: no forms, 75 mm cover to the bars, the bottom firm, level and clean, the concrete ordered with 10 % over the neat volume.', 'CSA A23.1-19 Table 17; tool default' );
+		add( 'earth', 'note', `Cast against the earth: no forms, ${ sizeText( 0.075, params.code ) } cover to the bars, the bottom firm, level and clean, the concrete ordered with 10 % over the neat volume.`, 'CSA A23.1-19 Table 17; tool default' );
 		return { system: 'earth', label: 'cast against the earth', pressure: null, spacing: {}, members: [], quantities: { contact: 0 }, contact: 0, summary: 'None: cast neat against the excavation', flags };
+
+	}
+
+	// Buried with no pit or trench dug for it (the ground beside it over its bottom): forms can't be set
+	// there, so they're drawn within its depth as if it were dug to its bottom (no stakes or kickers up
+	// through the ground), and it says to dig for it.
+	if ( ground > BURIED + 1e-9 ) {
+
+		add( 'no-pit', 'warn', `The ground beside it is ${ ground.toFixed( 2 ) } m over its bottom, with no pit or trench dug for it: its forms are drawn as if it were dug to its bottom. Dig for it (an excavation or a trench), or cast it against the earth.`, 'tool default' );
+		ground = 0;
 
 	}
 
@@ -816,6 +828,10 @@ export function lumberSummary( stack, q ) {
 
 }
 
+// The ground beside a footing this far over its bottom (m) or more is ground it's buried in, with no
+// pit dug for it (tool default).
+const BURIED = 0.05;
+
 // --- columns ---------------------------------------------------------------------------------------
 
 // The pressure on a column's form `height` tall, `y` up from its foot: the design pressure, no more
@@ -907,7 +923,7 @@ export function columnForms( params, shape, levels = null, { ground = 0 } = {} )
 		label = 'job-built ply with column clamps';
 		if ( fails.length ) add( 'no-spacing', 'stop', `No clamp spacing works at ${ p.toFixed( 1 ) } kPa: heavier stiffeners, or a slower pour. Laid out at the closest step for now.`, SOURCES.clamps );
 		if ( most > CLAMP.side + 1e-9 ) add( 'clamp-load', 'stop', `The clamps carry up to ${ most.toFixed( 1 ) } kN a side bar, over their ${ CLAMP.side } kN: closer clamps, heavier ones, or a slower pour.`, SOURCES.clamps );
-		if ( Math.max( width, length ) > CLAMP.most + 1e-9 ) add( 'clamp-size', 'warn', `${ Math.round( Math.max( width, length ) * 1000 ) } mm across is wider than column clamps go (${ Math.round( CLAMP.most * 1000 ) } mm, 36 in): heavier clamps, or form it as a wall with walers and ties through.`, SOURCES.clamps );
+		if ( Math.max( width, length ) > CLAMP.most + 1e-9 ) add( 'clamp-size', 'warn', `${ sizeText( Math.max( width, length ), params.code ) } across is wider than column clamps go (${ params.code === 'aci' ? '36 in' : `${ Math.round( CLAMP.most * 1000 ) } mm, 36 in` }): heavier clamps, or form it as a wall with walers and ties through.`, SOURCES.clamps );
 		const inches = m => `${ Math.round( m / INCH ) } in`;
 		const perFace = counts[ 0 ] === counts[ 1 ] ? `${ counts[ 0 ] } stiffeners a face` : `${ counts[ 0 ] } and ${ counts[ 1 ] } stiffeners a face`;
 		summary = `Plyform with ${ perFace } (2x4 on edge), ${ rows.length } column clamps from ${ inches( rows[ 0 ].spacing ) } apart at the foot (${ most.toFixed( 1 ) } kN a side at most, of ${ CLAMP.side }), ${ sheets } sheet${ sheets === 1 ? '' : 's' }`;
@@ -959,9 +975,9 @@ export function columnForms( params, shape, levels = null, { ground = 0 } = {} )
 			label = 'fibre tube (Sonotube-type)';
 			quantities = { contact: shape.contact, tube: { size: tube, count: 1, length: height } };
 			summary = tube ? `A ${ tube } in (${ Math.round( tube * INCH * 1000 ) } mm) fibre tube, ${ height.toFixed( 2 ) } m, single use` : 'No fibre tube is that big';
-			if ( ! tube ) add( 'tube-size', 'stop', `${ Math.round( width * 1000 ) } mm is wider than fibre tubes come (${ TUBES[ TUBES.length - 1 ] } in): a round steel form.`, SOURCES.tubes );
-			else if ( diameter - width > TUBE_OVER + 1e-9 ) add( 'tube-size', 'note', `The nearest tube is ${ tube } in (${ Math.round( diameter * 1000 ) } mm), ${ Math.round( ( diameter - width ) * 1000 ) } mm over the ${ Math.round( width * 1000 ) } mm drawn: the column comes out that size, or order a metric tube.`, SOURCES.tubes );
-			if ( height > TUBE_CHECK.height + 1e-9 || width > TUBE_CHECK.across + 1e-9 ) add( 'tube-check', 'warn', `${ height.toFixed( 1 ) } m tall and ${ Math.round( width * 1000 ) } mm across: check the tube maker's pour rate for it, and brace it well.`, SOURCES.tubes );
+			if ( ! tube ) add( 'tube-size', 'stop', `${ sizeText( width, params.code ) } is wider than fibre tubes come (${ TUBES[ TUBES.length - 1 ] } in): a round steel form.`, SOURCES.tubes );
+			else if ( diameter - width > TUBE_OVER + 1e-9 ) add( 'tube-size', 'note', `The nearest tube is ${ tube } in${ params.code === 'aci' ? '' : ` (${ Math.round( diameter * 1000 ) } mm)` }, ${ sizeText( diameter - width, params.code ) } over the ${ sizeText( width, params.code ) } drawn: the column comes out that size, or order a metric tube.`, SOURCES.tubes );
+			if ( height > TUBE_CHECK.height + 1e-9 || width > TUBE_CHECK.across + 1e-9 ) add( 'tube-check', 'warn', `${ height.toFixed( 1 ) } m tall and ${ sizeText( width, params.code ) } across: check the tube maker's pour rate for it, and brace it well.`, SOURCES.tubes );
 
 		}
 

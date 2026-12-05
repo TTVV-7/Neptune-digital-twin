@@ -180,6 +180,8 @@
 .site-section-svg .xs-dowel.xs-embedded { stroke: #ffb36b; }
 .site-section-svg .xs-dowel.xs-epoxied { stroke: #ff6b5a; stroke-dasharray: 4 2; }
 .site-section-svg .xs-rod { stroke: #c9ced3; }
+/* A pour's bars along the line, thinner than dowels; those it cuts are dots (xs-bar). */
+.site-section-svg .xs-rebar { stroke: #ff9f43; stroke-width: 1.1; fill: none; }
 .site-section-svg .xs-nut { stroke: #eef2f5; stroke-width: 2.6; fill: none; }
 .site-section-svg path.xs-bar { fill: #ff9f43; stroke: none; }
 .site-section-svg path.xs-plate { fill: #52687c; stroke: #eef2f5; stroke-width: 1; }

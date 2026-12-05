@@ -112,6 +112,10 @@
 //
 //     pasted( params ) { return params; },  // the params a copy is pasted with (clipboard.js), e.g.
 //                              // without what pins a markup to the item it was copied beside
+//     follows( params ) { return id; },  // the id (params.on) of the item it follows (follow.js):
+//                              // moved, turned, deleted and copied with it, e.g. anchor rods
+//                              // set in a pour
+//     followsKinds: [ kind ],  // the kinds it follows, where not any (a column: footings)
 //     snapShapes( entry ) { return { polylines, circles }; },  // what object snaps find on it
 //                              // (snaps.js candidatesFor's shapes, on the site), instead of its box
 //     paper( entry, { lines, texts, mm } ) {},  // drawn on a print sheet as lines and words

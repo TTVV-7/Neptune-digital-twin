@@ -129,8 +129,16 @@
 	// without paying), and for finding street addresses GOOGLE_GEOCODING_KEY (a server-only Google
 	// API key restricted to the Geocoding API, never sent to a page and not the Maps key: npx
 	// wrangler secret put GOOGLE_GEOCODING_KEY -c wrangler.drive.jsonc, or the dashboard's Variables
-	// and Secrets; unset, search is OpenStreetMap's alone). Locally they come from .dev.vars.drive
-	// (.dev.vars.drive.example).
+	// and Secrets; unset, search is OpenStreetMap's alone), and for DWG import APS_CLIENT_ID and
+	// APS_CLIENT_SECRET (an Autodesk Platform Services app's, with the Design Automation and Data
+	// Management APIs: docs/build.md, "DWG drawings"; unset, DWG import is off and the editor says how
+	// to convert one instead), with APS_DA_ENGINE and APS_DA_NICKNAME if wanted. Locally they come
+	// from .dev.vars.drive (.dev.vars.drive.example).
+	//
+	// The converted DXFs are kept 30 days by their DWG's SHA-256 in D1 (those that gzip under about
+	// 1.9 MB). For any size, make an R2 bucket (npx wrangler r2 bucket create world-drive-dwg, with a
+	// lifecycle rule deleting objects after 30 days) and bind it here as DWG_CACHE:
+	// "r2_buckets": [ { "binding": "DWG_CACHE", "bucket_name": "world-drive-dwg" } ],
 	//
 	// The day's visit counts and the search queue: one Durable Object for everyone, on SQLite storage
 	// (on every plan, the free one too), with what driving with others has spent of today's budget.
@@ -180,7 +188,11 @@
 		// reads about 30 rows for most players and about 410 at most for a big account
 		// (docs/world-drive.md, "What it costs"), and a page asks as its Achievements grid opens, so 6
 		// a minute (and ACHIEVEMENT_LOOKS_PER_VISITOR_DAILY, 200, a day by DriveLimits).
-		{ "name": "ACHIEVEMENT_LOOKS", "namespace_id": "4808", "simple": { "limit": 6, "period": 60 } }
+		{ "name": "ACHIEVEMENT_LOOKS", "namespace_id": "4808", "simple": { "limit": 6, "period": 60 } },
+		// DWGs converted to DXF by Autodesk (worker/drive/dwg.js), by account: each one not converted
+		// before costs Flex tokens and holds a request open while AutoCAD runs, so at most 4 a minute
+		// (and DWG_PER_ACCOUNT_DAILY, 20, and DWG_DAILY, 200, a day, counted in D1).
+		{ "name": "DWG_CONVERTS", "namespace_id": "4809", "simple": { "limit": 4, "period": 60 } }
 	],
 	"migrations": [
 		{ "tag": "v1", "new_sqlite_classes": [ "DriveLimits" ] },

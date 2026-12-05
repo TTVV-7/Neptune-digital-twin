@@ -1,4 +1,5 @@
 import { SITE } from './config.js';
+import { leaderOf, withFollowers } from './follow.js';
 import { getKind } from './kinds.js';
 
 // The editor's clipboard (sidebar.js): what Copy or Cut took, kept in this browser's localStorage
@@ -17,10 +18,11 @@ const FORMAT = 'world-drive-build-items';
 // More than this isn't kept (a whole site's worth is better moved with Export layout).
 const MAX_ITEMS = 1000;
 
-// What to put on the clipboard for these entries.
+// What to put on the clipboard for these entries, with what follows them (follow.js: anchor rods set
+// in a pour, the columns and walls on a footing), so a copy brings them too.
 export function clipboardOf( entries, models ) {
 
-	const configs = entries.map( entry => {
+	const configs = withFollowers( entries, models.entries.filter( entry => ! entry.placing ) ).map( ( { item } ) => item ).map( entry => {
 
 		const config = models.toConfig( entry );
 		// Shown wherever it's pasted, and new there: a copy of a locked item isn't locked.
@@ -117,13 +119,38 @@ export function readStoredClipboard() {
 // snapped to the ground there (a height kept from another place would be wrong), keeping how it was
 // parked (tilted on a pile, say), which is relative to the ground.
 // A new item has no id of its own yet, and isn't locked (models.js: what a markup is pinned to), and a kind can
-// leave out what only made sense where it was copied (kinds.js pasted).
-export function pastedConfig( { config }, at ) {
+// leave out what only made sense where it was copied (kinds.js pasted). link: { id, on } for one
+// pasted with what follows it or what it follows (pastedConfigs): its new id, and the new id of the
+// copy it follows.
+export function pastedConfig( { config }, at, link = {} ) {
 
 	const { inConfig, sharedId, hidden, locked, id, ...rest } = config;
 	const kind = rest.kind && rest.params ? getKind( rest.kind ) : null;
-	if ( kind?.pasted ) rest.params = kind.pasted( { ...rest.params } );
+	if ( link.on ) rest.params = { ...rest.params, on: link.on };
+	else if ( kind?.pasted ) rest.params = kind.pasted( { ...rest.params } );
+	if ( link.id ) rest.id = link.id;
 	return { ...rest, east: round( at.east ), north: round( at.north ), up: null };
+
+}
+
+// The configs the clipboard's items are loaded with round `middle` (pastedConfig each). One that
+// followed another copied with it (follow.js) follows that one's copy: the copy has a new id, its
+// params.on.
+export function pastedConfigs( items, middle ) {
+
+	const byId = new Map( items.filter( item => item.config.id ).map( item => [ item.config.id, item.config ] ) );
+	const fresh = new Map(); // a leader's old id -> its copy's
+	const leaders = new Map(); // config -> the leader copied with it
+	for ( const { config } of items ) {
+
+		const leader = leaderOf( config, id => byId.get( id ) );
+		if ( ! leader ) continue;
+		leaders.set( config, leader );
+		if ( ! fresh.has( leader.id ) ) fresh.set( leader.id, `i${ Math.random().toString( 36 ).slice( 2, 10 ).padEnd( 8, '0' ) }` );
+
+	}
+
+	return items.map( item => pastedConfig( item, { east: middle.east + item.east, north: middle.north + item.north }, { id: fresh.get( item.config.id ), on: fresh.get( leaders.get( item.config )?.id ) } ) );
 
 }
 
