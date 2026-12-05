@@ -445,10 +445,11 @@ function freightTrucks( parts, zc ) {
 
 // --- general service tank car ----------------------------------------------------------------------
 
-// A non-insulated 30,000 gal tank car, 59 ft over the couplers: a black tank 119 in across and
-// about 51 ft long with rounded heads, on stub sills over the trucks (46 ft 3 in centres), a
-// manway with its valves, a walkway platform and handrails on top with ladders up each side, a
-// bottom outlet valve, end platforms, the brake wheel, made-up reporting marks and a placard.
+// A non-insulated 30,000 gal tank car, 59 ft over the couplers and about 15 ft high over the top
+// platform's rails: a black tank 119 in across and about 51 ft long with rounded heads, on stub
+// sills over the trucks (46 ft 3 in centres), a manway with its valves, a walkway platform and
+// handrails on top with ladders up each side, a bottom outlet valve, end platforms, the brake
+// wheel, made-up reporting marks and a placard.
 function tankCar() {
 
 	const parts = new Parts();
@@ -461,7 +462,7 @@ function tankCar() {
 
 	const r = 119 * IN / 2;
 	const shell = 15.0;
-	const cy = 1.25 + r;
+	const cy = 1.15 + r;
 	// The shell and its heads (flattened spheres), and a slight belly band at the middle.
 	parts.rod( black, [ 0, cy, - shell / 2 ], [ 0, cy, shell / 2 ], r, 32, true );
 	for ( const s of [ - 1, 1 ] ) parts.sphere( black, r, [ 0, cy, s * shell / 2 ], [ 32, 16 ], [ 1, 1, 0.42 ] );
@@ -512,7 +513,7 @@ function tankCar() {
 	parts.cylinder( dark, 0.28, 0.12, [ 0, top + 0.31, 0 ], 16 );
 	for ( const [ x, z ] of [ [ 0.25, 0.25 ], [ - 0.25, 0.25 ], [ 0.25, - 0.25 ] ] ) parts.cylinder( mat( 0x8a8f94, { roughness: 0.5, metalness: 0.6 } ), 0.05, 0.18, [ x, top + 0.31, z ], 10 );
 	parts.box( grate, [ 1.8, 0.04, 1.6 ], [ 0, top + 0.02, 0 ] );
-	const rail = top + 1.0;
+	const rail = top + 0.45;
 	for ( const [ sx, sz ] of [ [ - 1, - 1 ], [ 1, - 1 ], [ - 1, 1 ], [ 1, 1 ] ] ) parts.rod( dark, [ sx * 0.88, top + 0.04, sz * 0.78 ], [ sx * 0.88, rail, sz * 0.78 ], 0.02, 6 );
 	for ( const sz of [ - 1, 1 ] ) parts.rod( dark, [ - 0.88, rail, sz * 0.78 ], [ 0.88, rail, sz * 0.78 ], 0.02, 6 );
 	for ( const sx of [ - 1, 1 ] ) {
