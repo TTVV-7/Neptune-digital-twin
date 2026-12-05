@@ -8612,7 +8612,9 @@ music is off unless a test sets `window.worldDriveMusicTest`, so the other tests
 ## Ads
 
 World Drive can show Google AdSense display ads in two places, the globe and the drop-in's wait
-(below), never while you drive: off until the owner sets
+(below), never while you drive. The wait's is switched off for now (`WAIT_AD` in `main.js`, since
+2026-12-05, while AdSense reviews the site after a "low value content" notice); set it true again
+once the site's approved. Ads are off until the owner sets
 a publisher id, and never for anyone with the [Supporter Pass](#supporter-pass-buying-it). A plain
 load opens on [the orrery](#picking-a-world-the-orrery), and ads.js holds every ad while
 `body[data-orrery='open']`, so the first ad waits until it's closed (as it does under `?worlds=1`).

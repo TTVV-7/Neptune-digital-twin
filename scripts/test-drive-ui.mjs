@@ -7534,7 +7534,8 @@ describe( 'World Drive\'s ad on the globe (AdSense)', () => {
 
 	} );
 
-	test( 'the drop-in\'s wait: a banner on the card while the ground loads, gone with the card as the drive starts; one script for both', async () => {
+	// The wait's banner (place: 'wait' in ads.js) is off while AdSense reviews the site (WAIT_AD in main.js).
+	test( 'the drop-in\'s wait: no banner on the card for now (off while AdSense reviews the site); one script, the globe\'s', async () => {
 
 		const page = await adsPage();
 		await testPad( page );
@@ -7543,16 +7544,9 @@ describe( 'World Drive\'s ad on the globe (AdSense)', () => {
 		await page.locator( '.pin-card' ).waitFor();
 		await flown( page );
 		await page.locator( '.pin-card .go' ).click();
-		const wait = page.locator( '#loading .card .wait-ad' );
-		await wait.locator( 'ins[data-ad-status="filled"]' ).waitFor( { timeout: 20000 } );
-		assert.ok( await wait.isVisible(), 'no ad on the drop-in\'s card' );
-		assert.equal( await wait.locator( '.ad-label' ).textContent(), 'Ad' );
-		assert.equal( await wait.getAttribute( 'aria-label' ), 'Advertisement' );
-		const box = await wait.locator( 'ins' ).boundingBox();
-		assert.deepEqual( [ Math.round( box.width ), Math.round( box.height ) ], [ 320, 100 ] );
-		await page.screenshot( { path: join( AD_SHOTS, 'drive-ad-wait.png' ) } );
-		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 60000 } );
-		assert.equal( await wait.isVisible(), false, 'the wait\'s ad shows while driving' );
+		await page.locator( '#loading .card' ).waitFor();
+		await page.waitForTimeout( 3000 );
+		assert.equal( await page.locator( '#loading .ad-slot' ).count(), 0, 'an ad on the drop-in\'s card' );
 		assert.deepEqual( page.adAsked, [ ADS_SCRIPT ] );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();

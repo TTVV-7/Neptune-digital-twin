@@ -27,7 +27,7 @@ const shown = new Map();
 let script = null;
 // What About World Drive says of the ads, for whoever they're shown to (a supporter, who has none,
 // never loads this). The page's other words on what's kept are drive/index.html's.
-const ABOUT = 'Ads: on the globe, and while a drop-in loads (never while you drive), World Drive shows an ad from Google AdSense, which helps pay for the 3D map; there\'s none with the Supporter Pass. Google and its partners use cookies and similar to show the ad, count it, keep it from showing too often and, where you allow it, choose it by what you like. In the EEA, the UK and Switzerland, Google asks you first. How Google uses this: ';
+const ABOUT = 'Ads: on the globe (never while you drive), World Drive shows an ad from Google AdSense, which helps pay for the 3D map; there\'s none with the Supporter Pass. Google and its partners use cookies and similar to show the ad, count it, keep it from showing too often and, where you allow it, choose it by what you like. In the EEA, the UK and Switzerland, Google asks you first. How Google uses this: ';
 const GOOGLE_POLICY = 'https://policies.google.com/technologies/partner-sites';
 
 // Puts the banner in `root` (the globe's section, or the drop-in's card for place 'wait'): client,
