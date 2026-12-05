@@ -50,6 +50,7 @@ import { GRID_ENERGY_ITEMS } from './grid-energy.js';
 import { CIVIL_RAIL_STOCK_ITEMS } from './civil-rail-stock.js';
 import { RAIL_SITE_GEAR_ITEMS } from './rail-site-gear.js';
 import { WELFARE_CIVIL_RAIL_ITEMS } from './welfare-civil-rail.js';
+import { SERVICES_STREET_RAIL_ITEMS } from './services-street-rail.js';
 
 // Common site pieces generated in code at real North American dimensions, in metres. Each builder
 // returns a Group standing on y = 0 with its front (door, open side or sloped end) facing -Z, so
@@ -190,6 +191,8 @@ export const PROCEDURAL_ITEMS = [
 	...RAIL_SITE_GEAR_ITEMS,
 	// An accessible portable toilet, a forward-tipping site dumper, a precast septic tank, a manhole guard rail and a core drill; a ballast hopper car and a signal instrument house (welfare-civil-rail.js).
 	...WELFARE_CIVIL_RAIL_ITEMS,
+	// A smoking shelter, a boot wash and an AED post; a lift station and a precast L-wall unit; a tank car and a track trolley; a food truck, a cluster mailbox and a street litter bin (services-street-rail.js).
+	...SERVICES_STREET_RAIL_ITEMS,
 ].map( item => ( { ...item, front: '-z', procedural: true } ) );
 
 export function buildProcedural( id ) {
