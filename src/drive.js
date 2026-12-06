@@ -2078,11 +2078,16 @@ export class Driver {
 	move( dt ) {
 
 		const rad = this.course * Math.PI / 180;
-		let ve = Math.sin( rad ) * this.speed;
-		let vn = Math.cos( rad ) * this.speed;
+		const ownE = Math.sin( rad ) * this.speed;
+		const ownN = Math.cos( rad ) * this.speed;
+		let ve = ownE;
+		let vn = ownN;
 		// Live weather's wind (World Drive, weather.js: null but on the Earth with its effects on, never in
 		// a challenge's run) pushes it along while it's off the ground: a jump by AIR_DRIFT of it, the
-		// plane by PLANE_DRIFT. Only this step's way: its speed, course and turns are its own.
+		// plane by PLANE_DRIFT. Only this step's way: its speed, course and turns are its own. Against a
+		// wall the wind only holds it there: the hit is its own speed's. (Counted in, a bounce sent it
+		// off at its own speed, the wind pushed it back next frame, and every hit after the first in a
+		// jump throws it up a little more: it climbed the wall and hung in the sky.)
 		if ( this.wind && ! this.grounded ) {
 
 			const share = this.flying ? PLANE_DRIFT : AIR_DRIFT;
@@ -2098,7 +2103,7 @@ export class Driver {
 		const travel = wall ? wall.travel : v * dt;
 		this.east += ve / v * travel;
 		this.north += vn / v * travel;
-		if ( wall ) this.crash( ve, vn, wall );
+		if ( wall ) this.crash( ownE, ownN, wall );
 
 	}
 

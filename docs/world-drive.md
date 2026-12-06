@@ -2603,6 +2603,9 @@ clear day, and the pause menu's "Live weather" switch shows a ⭐ that opens the
   - So the plane drifts, and goes slower over the ground into a headwind.
   - Above 10 m/s it gusts.
   - It's horizontal only, so air time and trick turns, and the scores, stay fair.
+  - Against a wall it only holds the car there: a bounce is the car's own speed's, never the wind's
+    (counted in, the wind pushed it back into the wall every frame, each bounce threw it up, and it
+    climbed into the sky).
   - Nothing on the ground, and never in a challenge's run.
 - **Where it comes from:** `GET /api/weather?lat=&lon=` (`worker/drive/weather.js`).
   - **Source:** OpenWeather's free Current Weather API, which is never billed.

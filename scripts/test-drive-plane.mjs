@@ -816,6 +816,32 @@ describe( 'Wind (live weather)', () => {
 
 	} );
 
+	test( 'a jump blown against a wall is held there, not bounced up it (stuck in the sky)', () => {
+
+		// In the air, stopped, the wind blowing it east into a wall facing west: before, every frame
+		// bounced it off and threw it up a little more, and it climbed the wall into the sky.
+		const d = Object.create( Driver.prototype );
+		let bounces = 0;
+		Object.assign( d, {
+			east: 0, north: 0, y: 30, vy: 0, speed: 0, course: 0, heading: 0, grounded: false, flying: false,
+			launch: true, walls: 'bounce', air: { q: null, flight: false }, wind: { east: 15, north: 0 },
+			surfaceOf: () => null,
+			wallAhead: () => ( { travel: 0, east: - 1, north: 0 } ),
+			bounce() { bounces ++; },
+		} );
+		for ( let i = 0; i < 120; i ++ ) d.move( DT );
+		assert.equal( bounces, 0 );
+		assert.equal( d.vy, 0 );
+		assert.equal( d.east, 0 );
+
+		// Its own speed into the wall still bounces it, once.
+		d.speed = 10;
+		d.course = 90;
+		d.move( DT );
+		assert.equal( bounces, 1 );
+
+	} );
+
 	test( 'no wind, as before', () => {
 
 		const r = flying( rig( { y: 300, speed: 20, heading: 0 } ) );
