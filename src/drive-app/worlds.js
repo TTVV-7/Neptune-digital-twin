@@ -53,6 +53,10 @@ const MARS_GROUND = {
 	lip: 0.03,
 	floor: { across: 300, depth: - 0.65 },
 	rolls: [ [ 1500, 16 ], [ 420, 4 ], [ 95, 0.8 ], [ 22, 0.16 ] ],
+	// Bumps felt driving over them (body-height.js): [ wavelength, height ] (m; no shorter than about 6,
+	// what the mesh by the car holds: its points are 1.3 m apart), rough here and calm
+	// there by a roughness `patch` m across. (Added 2026-12-06: the ground drove like a road.)
+	bumps: { waves: [ [ 12, 0.3 ], [ 6, 0.12 ] ], patch: 1500 },
 	seed: 1,
 };
 
@@ -68,6 +72,9 @@ const VESTA_GROUND = {
 	lip: 0.036,
 	floor: { across: 800, depth: - 0.7 },
 	rolls: [ [ 600, 6 ], [ 180, 1.6 ], [ 50, 0.35 ], [ 14, 0.06 ] ],
+	// Lower than Mars's: in a fortieth of the Earth's gravity a 25 cm bump at speed throws the car
+	// metres into the sky.
+	bumps: { waves: [ [ 12, 0.1 ], [ 6, 0.04 ] ], patch: 900 },
 	seed: 2,
 };
 
@@ -82,6 +89,7 @@ const CERES_GROUND = {
 	lip: 0.028,
 	floor: { across: 500, depth: - 0.65 },
 	rolls: [ [ 800, 7 ], [ 220, 1.8 ], [ 60, 0.4 ], [ 16, 0.07 ] ],
+	bumps: { waves: [ [ 12, 0.1 ], [ 6, 0.04 ] ], patch: 1100 },
 	seed: 3,
 };
 

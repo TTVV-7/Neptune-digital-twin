@@ -103,6 +103,11 @@ export const DROP = { terminal: 700, least: 450, dive: 1.6, pull: 60, boost: 10,
 // BRAKE (S, ↓) slows it at `brake` m/s² and then backs it at up to `reverse` m/s. (It was steering
 // alone at 30°/s, GAS only diving and BRAKE nothing: only the booster moved it, 2026-12-06.)
 export const DROP_DRIVE = { accel: 12, brake: 16, reverse: 8, chute: 0.5 };
+// Up and down as it falls: UP (Space) spreads out and floats, falling at `float` of its usual speed
+// (its sink under the parachute halved); DOWN (Shift or B) dives head-down, as fast as the booster's
+// dive (and under the parachute spills air, sinking twice as fast). (Before 2026-12-06 W dived and S
+// spilled: W and S drive it now.)
+export const DROP_UPDOWN = { float: 0.3, chuteFloat: 0.5 };
 // Course mode (World Drive's hoop runs: docs/world-drive.md, "Hoop runs"), on only while a hoop run
 // is set up and flown (challenges.js turns it on and off: setCourse). Every ride flies the same in it
 // (its own top speed counts for nothing), and its speeds are challenge-rules.js's COURSE (copied
@@ -366,7 +371,7 @@ export class PlaneMode {
 		this.vy = Math.min( this.vy, 0 );
 		this.driver.chute = { open: false, t: 0 };
 		this.driver.hud.setPlane?.( true, true );
-		this.driver.hud.flash( 'Freefall! W/S drive · A/D steer' );
+		this.driver.hud.flash( 'Freefall! W/S drive · A/D steer · Space up · Shift down' );
 
 	}
 
@@ -998,26 +1003,29 @@ export class PlaneMode {
 
 			chute.open = true;
 			d.showChute( true );
-			d.hud.flash( 'Parachute! W go · A/D steer · S to drop faster' );
+			d.hud.flash( 'Parachute! W go · A/D steer · Space float · Shift drop faster' );
 
 		}
 
 		const top = d.spec.topSpeed / KMH;
 		const gas = keys.has( 'KeyW' ) || keys.has( 'ArrowUp' );
 		const brake = keys.has( 'KeyS' ) || keys.has( 'ArrowDown' );
+		const down = downHeld( keys );
+		const up = keys.has( 'Space' ) && ! down;
 		if ( chute.open ) {
 
-			// Lowered slowly; S (or ↓) spills air from the canopy, to come down faster.
+			// Lowered slowly; DOWN spills air from the canopy, to come down faster; UP floats.
 			chute.t += dt;
-			const spilling = keys.has( 'KeyS' ) || keys.has( 'ArrowDown' );
-			this.vy += ( - chuteSink( d.gravity, spilling ) - this.vy ) * Math.min( 1, dt * PARACHUTE.settle );
+			const sink = chuteSink( d.gravity, down ) * ( up ? DROP_UPDOWN.chuteFloat : 1 );
+			this.vy += ( - sink - this.vy ) * Math.min( 1, dt * PARACHUTE.settle );
 			if ( ! gas && ! boosting ) d.speed *= Math.exp( - PARACHUTE.drag * dt );
 
 		} else {
 
-			// Falling faster up to a skydiver's speed (more head-down, W or ↑), and no faster: one
-			// falling faster than that (out of a plane diving, or let go of W) eases back to it.
-			const terminal = dropTerminal( d.gravity, !! boosting || keys.has( 'KeyW' ) || keys.has( 'ArrowUp' ) );
+			// Falling faster up to a skydiver's speed (more head-down, DOWN or the booster; spread out
+			// and slower, UP), and no faster: one falling faster than that (out of a plane diving, or let
+			// go of DOWN or taken to UP) eases back to it.
+			const terminal = dropTerminal( d.gravity, !! boosting || down ) * ( up ? DROP_UPDOWN.float : 1 );
 			if ( this.vy > - terminal ) this.vy = Math.max( - terminal, this.vy - dropPull( d.gravity ) * dt );
 			else this.vy += ( - terminal - this.vy ) * Math.min( 1, dt * 2 );
 

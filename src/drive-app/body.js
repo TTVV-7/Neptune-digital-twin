@@ -15,7 +15,7 @@ import {
 	Matrix4,
 	Mesh,
 	OneMinusSrcAlphaFactor,
-	RedFormat,
+	RGBAFormat,
 	RepeatWrapping,
 	ShaderMaterial,
 	SphereGeometry,
@@ -23,12 +23,14 @@ import {
 	SRGBColorSpace,
 	TextureLoader,
 	UnsignedByteType,
+	Vector2,
 	Vector3,
 	Vector4,
 } from 'three';
 import { Ellipsoid } from '3d-tiles-renderer';
 import { useFastRaycast } from '../raycast.js';
 import { createGround, noise } from './body-height.js';
+import { groundTile, GROUND_TEXELS, marsTile } from './moon-ground.js';
 import { moonGround } from './moon-height.js';
 import { MOON, WORLDS } from './worlds.js';
 
@@ -76,6 +78,10 @@ import { MOON, WORLDS } from './worlds.js';
 // - dust: the colour of the dust a landing throws up (drive-fx.js).
 // - inSky: what hangs in its sky: 'earth' (the Moon's, over the near side) or 'phobos' (Mars's
 //   nearer moon), or null.
+// - variety: up close, ground of four kinds by where it is (moon-ground.js; the shader's groundKind):
+//   `tile`, which tile ('moon', the airless worlds', or 'mars'); `dark`, the picture's brightness
+//   (linear, its ground here and some 40 km round) from which it's the dark kind (G) to which it's
+//   the bright (B); `rays`, whether ground much brighter than round it is a ray's fine powder.
 export const LOOKS = {
 	moon: {
 		horizon: 150,
@@ -87,6 +93,7 @@ export const LOOKS = {
 		air: null,
 		dust: 0xcfc8bc,
 		inSky: 'earth',
+		variety: { tile: 'moon', dark: [ 0.14, 0.24 ], rays: true },
 	},
 	mars: {
 		horizon: 400,
@@ -98,6 +105,9 @@ export const LOOKS = {
 		air: { colour: [ 0.86, 0.6, 0.42 ], reach: 0.012 },
 		dust: 0xb87a55,
 		inSky: 'phobos',
+		// Its own tile (marsTile): rocky plain where the ground is dark, rippled dust where it's
+		// bright, layered rock on slopes; no rays (its fresh craters are darker, not brighter).
+		variety: { tile: 'mars', dark: [ 0.1, 0.16 ], rays: false },
 	},
 	// The asteroids: no air, so the stars day and night, and a sun smaller and dimmer than ours (2.4
 	// and 2.8 times as far off), kept near the Moon's here so the ground can be seen. Their
@@ -114,6 +124,7 @@ export const LOOKS = {
 		air: null,
 		dust: 0xb4ab9c,
 		inSky: null,
+		variety: { tile: 'moon', dark: [ 0.15, 0.25 ], rays: true },
 	},
 	ceres: {
 		horizon: 2000,
@@ -125,6 +136,7 @@ export const LOOKS = {
 		air: null,
 		dust: 0x5f5d59,
 		inSky: null,
+		variety: { tile: 'moon', dark: [ 0.2, 0.27 ], rays: true },
 	},
 };
 
@@ -186,7 +198,7 @@ const _sun = new Vector3();
 // The stars and the grit: made the first time a world needs them (the stars are a picture of 4096 ×
 // 2048, 32 MB, which nobody staying on the Earth should pay for), then shared by every world.
 let stars = null;
-let grit = null;
+const grits = {};
 
 // `id`: a world made in the page, one of worlds.js's but the Earth.
 export function createBody( id ) {
@@ -214,7 +226,7 @@ export function createBody( id ) {
 	const terrain = new Group();
 	terrain.name = `${ id }-terrain`;
 	group.add( terrain );
-	const material = makeMaterial( look );
+	const material = makeMaterial( look, world );
 	const roots = Array.from( { length: 6 }, ( _, face ) => new Node( space, face, 0, - 1, - 1, 2 ) );
 	const drawn = new Set();
 	let loading = null;
@@ -243,7 +255,8 @@ export function createBody( id ) {
 			picture.colorSpace = SRGBColorSpace;
 			picture.anisotropy = 4;
 			material.uniforms.picture.value = picture;
-			material.uniforms.grit.value = grit ??= gritTexture();
+			const tile = look.variety?.tile ?? 'moon';
+			material.uniforms.grit.value = grits[ tile ] ??= gritTexture( tile );
 			stars ??= starTexture();
 			for ( const root of roots ) build( root );
 			ready = true;
@@ -830,7 +843,7 @@ function makeIndex() {
 // round where the sun doesn't reach (the earthshine on the Moon, the dusty sky's on Mars), close by
 // fine grit and gravel (triplanar, by the world's own axes) so the ground is seen to move under you,
 // and on a world with air, its haze far off.
-function makeMaterial( look ) {
+function makeMaterial( look, world ) {
 
 	const { shade, haze } = look;
 	return new ShaderMaterial( {
@@ -843,6 +856,13 @@ function makeMaterial( look ) {
 			ambient: { value: new Vector3( ...shade.ambient ) },
 			lommel: { value: shade.lommel },
 			tint: { value: new Vector3( ...shade.tint ?? [ 1, 1, 1 ] ) },
+			// 1 where the ground up close is of four kinds (the Moon's), 0 for the grit alone.
+			variety: { value: look.variety ? 1 : 0 },
+			kindDark: { value: new Vector2( ...look.variety?.dark ?? [ 0.14, 0.24 ] ) },
+			kindRays: { value: look.variety?.rays ? 1 : 0 },
+			// Its level spheroid's [ equatorial, polar ] radii over its sphere's (1, 1 for a round
+			// world): slopes are steep against that, not against straight out from its middle.
+			levelAxes: { value: new Vector2( ...world.level ? [ world.level[ 0 ] / world.radius, world.level[ 1 ] / world.radius ] : [ 1, 1 ] ) },
 			gritScale: { value: new Vector3( 1 / GRIT, 1 / GRAVEL, GRIT_FAR ) },
 			gritWarp: { value: new Vector3( WARP, BUMP, GRIT_TEXELS ) },
 			// The haze's colour, and how much of it there is (set as the camera climbs: placeSky); and
@@ -892,6 +912,10 @@ function makeMaterial( look ) {
 			uniform vec3 ambient;
 			uniform float lommel;
 			uniform vec3 tint;
+			uniform float variety;
+			uniform vec2 kindDark;
+			uniform float kindRays;
+			uniform vec2 levelAxes;
 			uniform vec3 gritScale;
 			uniform vec3 gritWarp;
 			uniform vec4 haze;
@@ -911,8 +935,23 @@ function makeMaterial( look ) {
 			#include <common>
 			#include <logdepthbuf_pars_fragment>
 
-			float triplanar( vec3 p, vec3 w ) {
-				return texture2D( grit, p.yz ).r * w.x + texture2D( grit, p.zx ).r * w.y + texture2D( grit, p.xy ).r * w.z;
+			vec4 triplanar4( vec3 p, vec3 w ) {
+				return texture2D( grit, p.yz ) * w.x + texture2D( grit, p.zx ) * w.y + texture2D( grit, p.xy ) * w.z;
+			}
+
+			// What the ground is here, for ground of four kinds (variety): x the dark kind (the Moon's
+			// mare: the picture's ground dark here and for some 40 km round, by kindDark), y steep (a
+			// crater's wall, a mountain's side: from about 15° to 28° off level, the level spheroid's),
+			// z a bright ray or fresh crater's ejecta (much brighter than the ground round it; kindRays).
+			// The rest is the bright kind (the Moon's highland).
+			vec3 groundKind( vec2 uv, vec3 d, vec3 up ) {
+				float region = dot( textureLod( picture, uv, 4.0 ).rgb, vec3( 0.333 ) );
+				float here = dot( textureLod( picture, uv, 1.0 ).rgb, vec3( 0.333 ) );
+				float mare = 1.0 - smoothstep( kindDark.x, kindDark.y, max( region, here ) );
+				vec3 level = normalize( d / vec3( levelAxes.x * levelAxes.x, levelAxes.x * levelAxes.x, levelAxes.y * levelAxes.y ) );
+				float steep = smoothstep( 0.03, 0.12, 1.0 - dot( up, level ) );
+				float ray = kindRays * smoothstep( 1.25, 1.7, here / max( region, 0.02 ) ) * ( 1.0 - steep );
+				return vec3( mare, steep, ray );
 			}
 
 
@@ -954,17 +993,37 @@ function makeMaterial( look ) {
 				w /= w.x + w.y + w.z;
 				float near = 1.0 - smoothstep( gritScale.z * 0.25, gritScale.z, distance );
 				if ( near > 0.0 ) {
-					float coarse = triplanar( vGrit * gritScale.y, w );
+					vec4 c = triplanar4( vGrit * gritScale.y, w );
+					float coarse = c.r;
 					vec3 fineAt = vGrit * gritScale.x + coarse * gritWarp.x;
-					float fine = triplanar( fineAt, w );
-					albedo *= mix( 1.0, ( 0.72 + 0.56 * fine ) * ( 0.82 + 0.36 * coarse ), near );
+					vec4 g = triplanar4( fineAt, w );
+					float fine = g.r;
+					// The Moon's: both the fine grit and the coarse are the ground of its kind here
+					// (moon-ground.js), each kind as strong as it is rough: smooth mare dust faint, highland
+					// stones stronger, blocks on a slope strongest; a ray a little brighter and finer.
+					float fineDepth = 0.56;
+					float coarseDepth = 0.36;
+					float coarseShade = coarse;
+					if ( variety > 0.0 ) {
+						vec3 kind = groundKind( uv, d, normalize( vMoonNormal ) );
+						float ground = mix( mix( g.b, g.g, kind.x ), g.a, kind.y );
+						float broad = mix( mix( c.b, c.g, kind.x ), c.a, kind.y );
+						ground = mix( ground, 0.5 + ( g.r - 0.5 ) * 0.6, kind.z );
+						broad = mix( broad, 0.5 + ( c.r - 0.5 ) * 0.4, kind.z );
+						fine = mix( fine, ground, variety );
+						coarseShade = mix( coarse, broad, variety );
+						fineDepth = mix( 0.56, mix( mix( 0.65, 0.6, kind.x ), 0.85, kind.y ), variety );
+						coarseDepth = mix( 0.36, mix( mix( 0.75, 0.6, kind.x ), 1.0, kind.y ), variety );
+						albedo *= mix( 1.0, 1.0 + 0.1 * kind.z, near * variety );
+					}
+					albedo *= mix( 1.0, ( 1.0 - fineDepth * 0.5 + fineDepth * fine ) * ( 1.0 - coarseDepth * 0.5 + coarseDepth * coarseShade ), near );
 					// Small bumps where the grit's texels are each under about a pixel (three.js's
 					// perturbNormalArb): the ground's normal tipped by how its height changes across the screen.
 					float fineKeep = smoothstep( 0.35, 0.9, 1.0 / ( length( fwidth( fineAt ) ) * gritWarp.z + 1e-4 ) ) ;
 					float coarseKeep = smoothstep( 0.35, 0.9, 1.0 / ( length( fwidth( vGrit * gritScale.y ) ) * gritWarp.z + 1e-4 ) );
 					fineKeep = 1.0 - fineKeep;
 					coarseKeep = 1.0 - coarseKeep;
-					float h = ( 0.4 * fine * fineKeep + coarse * coarseKeep ) * gritWarp.y * near;
+					float h = ( 0.4 * g.r * fineKeep + coarse * coarseKeep ) * gritWarp.y * near;
 					vec3 dpx = dFdx( vWorld );
 					vec3 dpy = dFdy( vWorld );
 					vec3 r1 = cross( dpy, n );
@@ -999,64 +1058,14 @@ function blank() {
 
 }
 
-// The grit: a tile of grey speckle (small stones and their shadows on fine dust), seamless, made
-// once.
-function gritTexture() {
+// The grit: a seamless tile made once for each `tile` (moon-ground.js): in R grey speckle, small
+// stones and their shadows on fine dust (every world's), and in G, B and A the ground's three kinds
+// (the Moon's mare, highland and blocks; Mars's rocky plain, rippled dust and layered rock).
+function gritTexture( tile ) {
 
-	const size = 256;
-	const data = new Uint8Array( size * size );
-	let seed = 12345;
-	const random = () => ( ( seed = Math.imul( seed ^ ( seed >>> 15 ), 0x2c1b3c6d ) + 0x6d2b79f5 | 0 ) >>> 0 ) / 0x100000000;
-	const field = new Float32Array( size * size );
-	// Soft blotches, then pebbles: bright tops and dark undersides.
-	for ( let octave = 0; octave < 4; octave ++ ) {
-
-		const cells = 4 << octave;
-		const values = Array.from( { length: cells * cells }, random );
-		for ( let y = 0; y < size; y ++ ) {
-
-			for ( let x = 0; x < size; x ++ ) {
-
-				const fx = x / size * cells;
-				const fy = y / size * cells;
-				const ix = Math.floor( fx );
-				const iy = Math.floor( fy );
-				const tx = fx - ix;
-				const ty = fy - iy;
-				const v = ( i, j ) => values[ ( ( iy + j ) % cells ) * cells + ( ix + i ) % cells ];
-				const sx = tx * tx * ( 3 - 2 * tx );
-				const sy = ty * ty * ( 3 - 2 * ty );
-				const value = ( v( 0, 0 ) * ( 1 - sx ) + v( 1, 0 ) * sx ) * ( 1 - sy ) + ( v( 0, 1 ) * ( 1 - sx ) + v( 1, 1 ) * sx ) * sy;
-				field[ y * size + x ] += value / ( 2 ** octave ) * 0.53;
-
-			}
-
-		}
-
-	}
-
-	for ( let i = 0; i < 900; i ++ ) {
-
-		const cx = random() * size;
-		const cy = random() * size;
-		const r = 0.8 + random() ** 3 * 3.5;
-		for ( let y = Math.floor( cy - r - 2 ); y <= cy + r + 2; y ++ ) {
-
-			for ( let x = Math.floor( cx - r - 2 ); x <= cx + r + 2; x ++ ) {
-
-				const d = Math.hypot( x - cx, y - cy ) / r;
-				const k = ( ( y + size ) % size ) * size + ( x + size ) % size;
-				if ( d < 1 ) field[ k ] += 0.35 * ( 1 - d * d ) * ( 1 - 0.6 * ( y - cy ) / r );
-				else if ( d < 1.6 && y > cy ) field[ k ] -= 0.18 * ( 1.6 - d );
-
-			}
-
-		}
-
-	}
-
-	for ( let i = 0; i < data.length; i ++ ) data[ i ] = MathUtils.clamp( Math.round( field[ i ] * 170 ), 0, 255 );
-	const texture = new DataTexture( data, size, size, RedFormat, UnsignedByteType );
+	const size = GROUND_TEXELS;
+	const data = tile === 'mars' ? marsTile( size ) : groundTile( size );
+	const texture = new DataTexture( data, size, size, RGBAFormat, UnsignedByteType );
 	texture.wrapS = texture.wrapT = RepeatWrapping;
 	texture.minFilter = LinearMipmapLinearFilter;
 	// (A DataTexture's own is nearest, which close up draws its pebbles as squares.)

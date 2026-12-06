@@ -177,9 +177,12 @@ Hit something (a wall, a building, a parked car, a barrier) and you don't stop: 
 under each, a fin rises at the back, and on a model car the wheels fold out flat as fans. It lifts
 a few metres off the ground and hovers. **W** speeds up and **S** slows down (to a hover; let go
 of both and it cruises at that speed), **A**/**D** turn and bank, **Space** (or **F**) climbs and
-**Shift** comes down. **T** again **bails out** ("Freefall! W/S drive · A/D steer"): the wings fold away
+**Shift** comes down. **T** again **bails out** ("Freefall! W/S drive · A/D steer · Space up · Shift down"): the wings fold away
 and the car drops like a stone, 700 m/s at most spread out on the Earth and 1,120 m/s head-down with
-**W** (`DROP` and `dropTerminal` in `src/plane.js`). All the way down it drives as a car does
+**Shift** (or B, DOWN on a phone) (`DROP` and `dropTerminal` in `src/plane.js`). **Space** (UP on a
+phone) spreads it out flat to float: its falling speed is capped at 0.3 of the plain fall's, and under the
+parachute its sink at half (`DROP_UPDOWN`; since 2026-12-06, when the owner found you could steer side
+to side in the fall but not up and down: until then W dived and nothing slowed it). All the way down it drives as a car does
 (`DROP_DRIVE`): **W** (GAS) pushes it on the way it faces up to the car's top speed (half that under
 the parachute), **S** (BRAKE) slows it and backs it, **A**/**D** turn it 90°/s, and on a phone the
 buttons are the car's again (BOOST boosts) while the badge keeps its height. (Until 2026-12-06 only
@@ -199,11 +202,11 @@ along the way it's going (a ray 1 s ahead finds a slope on Mars or Vesta before 
 fall out, which from a low drop at the faster fall left too little to slow in). It slows
 the fall hard (`PARACHUTE.settle`, 6 a second), so it still lands at its sink, about 5 s after opening on the Earth, and the car comes down at 10 m/s on the Earth, about 6 on
 Mars, 4 on the Moon and 3 on Vesta and Ceres (`chuteSink`: the square root of the gravity, never under
-3 m/s), and **S** (or ↓) spills air from the canopy to come down twice as fast. **A**/**D** steer it a
+3 m/s), and **Shift** (DOWN) spills air from the canopy to come down twice as fast, **Space** (UP) floats it down at half its sink ("Parachute! W go · A/D steer · Space float · Shift drop faster"). **A**/**D** steer it a
 little, and it rights the car to land on its wheels, driving on at the speed it landed with (never
 more than the booster's). **Boost** (B or Shift, BOOST on a touch screen) works all the way down,
 as it does in a jump (since 2026-12-03; until then every car key was dead from the bail-out to the
-ground): it packs the parachute away and won't let it open while it fires, falls head-down (as W
+ground): it packs the parachute away and won't let it open while it fires, falls head-down (as Shift
 does) and drives the car on the way it faces, up to the booster's top speed, its gauge draining
 as it fires and refilling as it doesn't (drive.js's `boostDrop`, plane.js's `fall`). Let go or run
 it dry and the parachute opens again in good time, as above. Press **T** while falling to be a plane again. Where it lands is found from over where it was
@@ -2359,7 +2362,14 @@ or the Moon's globe.)
   light: its edge as bright as its middle at full Moon), a little earthshine where the sun doesn't
   reach, and within 220 m fine grit and gravel (a tile of speckle 4 m and 32 m across, triplanar by
   the Moon's own axes, each square's measured from a corner of a 512 m grid so neighbours' meet) so
-  the ground is seen to move under you. Its frame is the Moon's own, as 3d-tiles-renderer's
+  the ground is seen to move under you. On the Moon that ground is of four kinds by where it is
+  (`src/drive-app/moon-ground.js` makes them, in one seamless RGBA tile with the grit; the shader's
+  `groundKind` picks): fine even dust with small soft craters on the dark mare (the picture dark
+  here and for some 40 km round), coarser stony regolith on the bright highlands, broken angular
+  blocks on slopes from about 15° to 28° (a crater's wall, a mountain's side), and pale fine powder
+  on bright rays and fresh ejecta (much brighter than the ground round it). Both the 4 m and 32 m
+  layers take the kind, each as strong as it is rough; the small bumps stay the grit's (the kinds'
+  rougher bumps flickered). Mars, Vesta and Ceres keep the grit alone (`LOOKS`'s `variety`). Its frame is the Moon's own, as 3d-tiles-renderer's
   `Ellipsoid` has a body (Z through the north pole, X through 0° N 0° E), recentred on the place
   driven as the Earth's tiles are (`placeEarth`), and the globe (`GlobeView.setBody`) uses its size,
   its heights and its worked-out ground.
@@ -2516,6 +2526,21 @@ Mars (`world:mars`) and Mars not loading (`problem:mars_failed`) too.
   between the highest and lowest, half the ground sloping under 1.9° and one point in a hundred over
   5.8°; on Chryse Planitia 19 m and 1.0°; in Coprates Chasma 38 m and 2.2°. A point costs about
   1.4 µs, measured in Node.
+- **Bumps you feel** (since 2026-12-06: it drove like a road): two more layers, 0.3 m over 12 m and
+  0.12 m over 6 m (worlds.js's `bumps`), rough here and calm there by a roughness field 1.5 km
+  across (a fifth as strong at its calmest, 1.3 times at its roughest). They're in the ground's
+  shape, so the mesh the car drives on and the Worker's checks of challenges' routes have them
+  alike; none shorter than 6 m, what the mesh by the car holds (its points are 1.3 m apart), and
+  they're left out of coarser squares as the rolls are. Vesta and Ceres have them a third as high
+  (0.1 m and 0.04 m): in their weak gravity a 30 cm bump at speed throws the car metres up. The
+  Moon has none.
+- **Ground up close** is of three kinds as on the Moon (`LOOKS`'s `variety`, see "The Moon"), from
+  Mars's own tile (`marsTile` in moon-ground.js): a rocky plain of stones and slabs where the
+  picture's ground is dark, smooth dust with wind ripples where it's bright, layered rock (beds lit
+  on top, shadowed at the foot) on slopes; no rays (Mars's fresh craters are darker). Vesta and
+  Ceres use the Moon's tile with their own thresholds (Ceres's bright salt faculae read as rays,
+  fine pale powder), and slopes there are steep against their level spheroid, not against straight
+  out from the middle (Vesta is 285 by 229 km).
 - **The ground** is the Moon's quadtree, on Mars's sphere: 17 splits down (squares 40.6 m across, a
   point every 1.27 m), and a square counts as over the horizon only past ground 400 m lower than
   under the camera all the way (the Moon's 150 m), for its canyons. **Its look** is the same shader

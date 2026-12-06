@@ -17,7 +17,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Driver } from '../src/drive.js';
-import { COURSE_KMH, COURSE_MODE, DROP, DROP_DRIVE, PARACHUTE, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
+import { COURSE_KMH, COURSE_MODE, DROP, DROP_DRIVE, DROP_UPDOWN, PARACHUTE, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
 import { COURSE_FLOOR, FLIGHT, HOOP_HEADROOM } from '../src/plane-flight.js';
 import { COURSE, COURSES, COURSE_FASTEST, HOOP_WORLDS, fastestFor } from '../src/drive-app/challenge-rules.js';
 import { HEIGHTS, LOOP, PLANE_POINTS, PLANE_TRICKS, TURN_TOL, loopGate, loopOffset, noseAngle, planeTricksOf } from '../src/plane-tricks.js';
@@ -167,7 +167,7 @@ describe( 'the drop (bailing out)', () => {
 
 		assert.ok( Math.abs( freefall( dropping( rig( { y: 12000 } ) ) ) - 700 ) < 1, 'spread out' );
 		const diving = dropping( rig( { y: 20000 } ) );
-		diving.d.keys.add( 'KeyW' );
+		diving.d.keys.add( 'ShiftLeft' );
 		assert.ok( Math.abs( freefall( diving ) - 1120 ) < 1, 'diving' );
 		// Falling at 10 times the Earth's gravity: like a stone, not a drift.
 		const r = dropping( rig( { y: 12000 } ) );
@@ -225,6 +225,36 @@ describe( 'driving about in the drop (GAS, BRAKE, steering)', () => {
 		run( r, 4 );
 		assert.equal( r.d.speed, - DROP_DRIVE.reverse );
 		assert.ok( r.d.north < 20 );
+
+	} );
+
+	test( 'UP floats it (falling at 0.3 of its speed, half the sink under the parachute), DOWN dives; W only drives now', () => {
+
+		const fastest = keys => {
+
+			const r = dropping( rig( { y: 20000 } ) );
+			for ( const key of keys ) r.d.keys.add( key );
+			let most = 0;
+			run( r, 60, { each: () => most = Math.max( most, - r.d.vy ), until: () => r.d.chute.open } );
+			return most;
+
+		};
+		const plain = fastest( [] );
+		assert.ok( Math.abs( fastest( [ 'Space' ] ) - plain * DROP_UPDOWN.float ) < 1, 'floating' );
+		assert.ok( Math.abs( fastest( [ 'ShiftLeft' ] ) - dropTerminal( 1, true ) ) < 1, 'diving' );
+		assert.ok( Math.abs( fastest( [ 'KeyW' ] ) - plain ) < 1, 'W no longer dives' );
+		const chute = keys => {
+
+			const r = underChute( dropping( rig( { y: 3000 } ) ) );
+			// (Room to settle at its sink before it lands.)
+			r.d.y += 500;
+			for ( const key of keys ) r.d.keys.add( key );
+			run( r, 2 );
+			return - r.d.vy;
+
+		};
+		{ const v = chute( [ 'Space' ] ); assert.ok( Math.abs( v - chuteSink( 1 ) * DROP_UPDOWN.chuteFloat ) < 0.3, `floating ${ v }` ); }
+		{ const v = chute( [ 'ShiftLeft' ] ); assert.ok( Math.abs( v - chuteSink( 1, true ) ) < 0.3, `spilling ${ v } ${ chuteSink( 1, true ) }` ); }
 
 	} );
 
@@ -339,7 +369,7 @@ describe( 'the parachute', () => {
 	function sink( gravity, spilling = false ) {
 
 		const r = dropping( rig( { gravity, y: 400 } ) );
-		if ( spilling ) r.d.keys.add( 'KeyS' );
+		if ( spilling ) r.d.keys.add( 'ShiftLeft' );
 		let last = 0;
 		run( r, 2000, { each: () => r.plane.on && ( last = - r.d.vy ) } );
 		assert.ok( ! r.plane.on, 'it never landed' );
@@ -400,7 +430,7 @@ describe( 'the parachute', () => {
 		r.plane.height = 500;
 		r.plane.toggle();
 		run( r, 600 );
-		assert.deepEqual( r.flashes.slice( 0, 2 ), [ 'Freefall! W/S drive · A/D steer', 'Parachute! W go · A/D steer · S to drop faster' ] );
+		assert.deepEqual( r.flashes.slice( 0, 2 ), [ 'Freefall! W/S drive · A/D steer · Space up · Shift down', 'Parachute! W go · A/D steer · Space float · Shift drop faster' ] );
 		assert.equal( DROP.low, 12 );
 
 	} );
