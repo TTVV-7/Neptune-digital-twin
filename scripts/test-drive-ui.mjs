@@ -383,6 +383,11 @@ describe( 'World Drive, desktop', () => {
 		// The card's picture: one of the Earth's paintings, never the Moon's or the others' here.
 		const art = await page.locator( '#loading .scene img.art' ).getAttribute( 'src' );
 		assert.match( art, /^\/wait\/(coast|city|alps|desert|neon)\.webp$/ );
+		// And Follow us on Instagram, opening in a tab of its own.
+		const insta = page.locator( '#loading .follow a[href="https://www.instagram.com/printyours.ca/"]' );
+		assert.ok( await insta.isVisible(), 'no Instagram on the drop-in\'s card' );
+		assert.equal( await insta.getAttribute( 'target' ), '_blank' );
+		if ( process.env.TEST_SCREENSHOTS ) await page.screenshot( { path: join( process.env.TEST_SCREENSHOTS, 'drive-loading-ig.png' ) } );
 		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 60000 } );
 		assert.equal( await page.locator( '#loading' ).isVisible(), false );
 		assert.ok( await page.locator( '#drive-ui .topbar' ).isVisible() );

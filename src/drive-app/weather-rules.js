@@ -20,47 +20,181 @@ export const FOG_LEAST = 250;
 export const WIND_SAID = 8;
 export const GUSTS_FROM = 10;
 
-// Each look, as the owner picked them in the mock-up (2026-11-30): sky [ top, horizon ]; clouds' colours
-// [ light, dark ] and least cover; fog [ colour, near, far ] (m); light, the share of the sun's and the
-// sky's light; rain streaks, snowflakes and drops on the screen (counts at full detail); splash rings.
+// Each look: sky [ top, horizon ]; clouds' colours [ light, dark ], least cover and (clouds) the most
+// the dome is ever covered, so blue shows through; fog [ colour, near, far ] (m); light, the share of
+// the sun's and the sky's light on the cars (Google's map is drawn as photographed, unlit); ground,
+// how Google's map itself is shaded (see groundOf); rain streaks, snowflakes and drops on the screen
+// (counts at full detail); splash rings. Retuned 2026-12-06 (the owner picked it from renders): the
+// old looks hung a grey fog a few hundred metres out over a still-sunny map; now the map itself
+// darkens, cools and takes drifting cloud shadows, and the fog stays far and soft blue.
+// ground: tint [ r, g, b ], sat (1 as photographed), shadow (how much a cloud's shadow darkens it,
+// 0..1), white (how much the brighter surfaces whiten, under snow).
 const LOOKS = {
-	clear: { sky: [ 0x5b95d6, 0xb9d6ef ], clouds: [ '#ffffff', '#d5dde6' ], cover: 0, fog: [ 0xc7d8e8, 2500, 9000 ], light: 1 },
-	clouds: { sky: [ 0x7f8fa0, 0xb3bcc6 ], clouds: [ '#e2e6ea', '#949ca6' ], cover: 0.3, fog: [ 0xb0b8c0, 600, 4000 ], light: 0.75 },
-	fog: { sky: [ 0xb2b8bd, 0xc4c8cb ], clouds: [ '#d6d9dc', '#aab0b5' ], cover: 0.9, fog: [ 0xbfc3c6, 30, 260 ], light: 0.6 },
+	clear: { sky: [ 0x5b95d6, 0xb9d6ef ], clouds: [ '#ffffff', '#d5dde6' ], cover: 0, fog: [ 0xd2e2f0, 3000, 20000 ], light: 1, ground: { tint: [ 1, 1, 1 ], sat: 1, shadow: 0.6, white: 0 } },
+	// Clouds go from scattered (cloud 0.4 and under) to overcast (0.9 and over): see lookOf.
+	clouds: {
+		sky: [ 0x4f8fd8, 0xb7d5f0 ], clouds: [ '#ffffff', '#b9c4d2' ], cover: 0.3, most: 0.85, fog: [ 0xbcd3ea, 2500, 16000 ], light: 0.95, ground: { tint: [ 1.02, 1, 0.97 ], sat: 1.08, shadow: 0.6, white: 0 },
+		overcast: { sky: [ 0x6f93bd, 0xc2d2e2 ], clouds: [ '#f4f6f9', '#9aa6b4' ], fog: [ 0xb4c6d8, 1800, 12000 ], light: 0.85, ground: { tint: [ 0.92, 0.95, 1 ], sat: 1.12, shadow: 0.45, white: 0 } },
+	},
+	fog: { sky: [ 0xb2bcc6, 0xc8ced4 ], clouds: [ '#dde1e5', '#adb5bd' ], cover: 0.9, fog: [ 0xc4ccd4, 30, 260 ], light: 0.7, ground: { tint: [ 0.95, 0.97, 1 ], sat: 1, shadow: 0, white: 0 } },
 	rain: {
-		light: { sky: [ 0x7f8b98, 0xa9b2bb ], clouds: [ '#c6ccd3', '#7d8792' ], cover: 0.85, fog: [ 0x98a2ac, 250, 1600 ], light: 0.55, rain: 700, drops: 0, splash: true },
-		moderate: { sky: [ 0x67727e, 0x8e98a2 ], clouds: [ '#a9b1ba', '#5e6874' ], cover: 0.95, fog: [ 0x7f8a95, 150, 1000 ], light: 0.45, rain: 2500, drops: 16, splash: true },
-		heavy: { sky: [ 0x4d5661, 0x6f7883 ], clouds: [ '#89919a', '#454e58' ], cover: 1, fog: [ 0x67717b, 70, 600 ], light: 0.35, rain: 6000, drops: 34, splash: true },
+		light: { sky: [ 0x5d6f84, 0x99a9ba ], clouds: [ '#c9d1da', '#6c7888' ], cover: 0.92, fog: [ 0x8fa2b6, 700, 4500 ], light: 0.7, ground: { tint: [ 0.8, 0.85, 0.92 ], sat: 1.08, shadow: 0.18, white: 0 }, rain: 700, drops: 0, splash: true },
+		moderate: { sky: [ 0x52627a, 0x8d9cad ], clouds: [ '#b9c2cc', '#5c6878' ], cover: 0.95, fog: [ 0x8496aa, 450, 3000 ], light: 0.6, ground: { tint: [ 0.74, 0.79, 0.87 ], sat: 1.05, shadow: 0.12, white: 0 }, rain: 2500, drops: 16, splash: true },
+		heavy: { sky: [ 0x45536a, 0x7b8a9c ], clouds: [ '#a2acb8', '#4c5766' ], cover: 1, fog: [ 0x76889b, 250, 1800 ], light: 0.5, ground: { tint: [ 0.66, 0.71, 0.8 ], sat: 1, shadow: 0.1, white: 0 }, rain: 6000, drops: 34, splash: true },
 	},
 	snow: {
-		light: { sky: [ 0xa6b0bb, 0xd2d7dc ], clouds: [ '#e7eaee', '#a8b0b9' ], cover: 0.85, fog: [ 0xd0d5da, 300, 1800 ], light: 0.75, snow: 500 },
-		moderate: { sky: [ 0xb3bac2, 0xd6dadf ], clouds: [ '#e3e6ea', '#a3abb4' ], cover: 0.95, fog: [ 0xd4d8dc, 120, 800 ], light: 0.7, snow: 1800 },
-		heavy: { sky: [ 0xc2c8ce, 0xdde0e4 ], clouds: [ '#eceef0', '#b4bac1' ], cover: 1, fog: [ 0xdadde1, 40, 300 ], light: 0.7, snow: 4500 },
+		light: { sky: [ 0x9fb4cc, 0xdde6ef ], clouds: [ '#f7f9fb', '#b3bfcc' ], cover: 0.92, fog: [ 0xdbe4ee, 500, 3500 ], light: 0.9, ground: { tint: [ 0.97, 0.99, 1.04 ], sat: 0.95, shadow: 0.15, white: 0.14 }, snow: 500 },
+		moderate: { sky: [ 0xaabcd0, 0xe0e7ee ], clouds: [ '#f5f7fa', '#b0bbc7' ], cover: 0.95, fog: [ 0xdde5ee, 250, 1800 ], light: 0.85, ground: { tint: [ 0.98, 1, 1.04 ], sat: 0.9, shadow: 0.1, white: 0.25 }, snow: 1800 },
+		heavy: { sky: [ 0xb8c5d3, 0xe4e9ef ], clouds: [ '#f2f4f7', '#b6bec8' ], cover: 1, fog: [ 0xe2e8ef, 90, 700 ], light: 0.8, ground: { tint: [ 0.98, 1, 1.03 ], sat: 0.85, shadow: 0.05, white: 0.35 }, snow: 4500 },
 	},
-	storm: { sky: [ 0x2c323a, 0x4a525c ], clouds: [ '#6b737d', '#22282f' ], cover: 1, fog: [ 0x434b54, 90, 700 ], light: 0.28, rain: 5000, drops: 28, splash: true, flash: true },
+	storm: { sky: [ 0x2f3846, 0x56626f ], clouds: [ '#77818c', '#262d36' ], cover: 1, fog: [ 0x4c5866, 250, 1500 ], light: 0.38, ground: { tint: [ 0.55, 0.6, 0.68 ], sat: 0.95, shadow: 0.08, white: 0 }, rain: 5000, drops: 28, splash: true, flash: true },
+};
+
+const lerp = ( a, b, t ) => a + ( b - a ) * t;
+const _x = new Color();
+const _y = new Color();
+const hexLerp = ( a, b, t ) => _x.set( a ).lerp( _y.set( b ), t ).getHex();
+const smooth = ( a, b, v ) => {
+
+	const t = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) );
+	return t * t * ( 3 - 2 * t );
+
 };
 
 // The look for `answer` (null for none): { sky: [ top, horizon ], clouds: { cover, light, dark },
-// fog: { colour, near, far }, light, rain, snow, drops, splash, flash }.
+// fog: { colour, near, far }, light, ground: { tint, sat, shadow, cover, white }, rain, snow, drops,
+// splash, flash }. ground.cover is how much of the map lies under a cloud's shadow (the cloud %, and
+// at least 0.85 in rain, snow and storms).
 export function lookOf( answer ) {
 
 	if ( ! answer ) return null;
 	const entry = LOOKS[ answer.kind ] ?? LOOKS.clear;
-	const base = entry.sky ? entry : entry[ answer.strength ] ?? entry.moderate;
-	const cloud = Number.isFinite( answer.cloud ) ? answer.cloud : 0;
+	const cloud = Number.isFinite( answer.cloud ) ? Math.min( 1, Math.max( 0, answer.cloud ) ) : 0;
+	let base = entry.sky ? entry : entry[ answer.strength ] ?? entry.moderate;
+	if ( entry.overcast ) {
+
+		// Scattered to overcast by the cloud %.
+		const t = smooth( 0.4, 0.9, cloud );
+		const o = entry.overcast;
+		base = {
+			...entry,
+			sky: [ hexLerp( entry.sky[ 0 ], o.sky[ 0 ], t ), hexLerp( entry.sky[ 1 ], o.sky[ 1 ], t ) ],
+			clouds: [ '#' + hexLerp( entry.clouds[ 0 ], o.clouds[ 0 ], t ).toString( 16 ).padStart( 6, '0' ), '#' + hexLerp( entry.clouds[ 1 ], o.clouds[ 1 ], t ).toString( 16 ).padStart( 6, '0' ) ],
+			fog: [ hexLerp( entry.fog[ 0 ], o.fog[ 0 ], t ), lerp( entry.fog[ 1 ], o.fog[ 1 ], t ), lerp( entry.fog[ 2 ], o.fog[ 2 ], t ) ],
+			light: lerp( entry.light, o.light, t ),
+			ground: {
+				tint: entry.ground.tint.map( ( v, i ) => lerp( v, o.ground.tint[ i ], t ) ),
+				sat: lerp( entry.ground.sat, o.ground.sat, t ),
+				shadow: lerp( entry.ground.shadow, o.ground.shadow, t ),
+				white: 0,
+			},
+		};
+
+	}
+
 	const visibility = Number.isFinite( answer.visibility ) ? answer.visibility : 10000;
 	const far = Math.max( FOG_LEAST, Math.min( base.fog[ 2 ], visibility ) );
+	const wet = !! ( base.rain || base.snow || base.flash );
 	return {
 		sky: [ ...base.sky ],
-		clouds: { cover: Math.max( base.cover, Math.min( 1, cloud ) ), light: base.clouds[ 0 ], dark: base.clouds[ 1 ] },
+		clouds: { cover: Math.max( base.cover, Math.min( base.most ?? 1, cloud ) ), light: base.clouds[ 0 ], dark: base.clouds[ 1 ] },
 		fog: { colour: base.fog[ 0 ], near: Math.min( base.fog[ 1 ], far * 0.5 ), far },
 		light: base.light,
+		ground: { ...base.ground, tint: [ ...base.ground.tint ], cover: wet ? Math.max( 0.85, cloud ) : cloud },
 		rain: base.rain ?? 0,
 		snow: base.snow ?? 0,
 		drops: base.drops ?? 0,
 		splash: !! base.splash,
 		flash: !! base.flash,
 	};
+
+}
+
+// The cloud shadows' pattern: a tiling square of SHADE_SIZE x SHADE_SIZE values (0..255), value noise
+// over five octaves, made once and shared by the map's shader (weather.js) and the car's light here.
+export const SHADE_SIZE = 128;
+// The pattern laid twice over the ground (m across): once big, once smaller and turned, so it doesn't
+// visibly repeat.
+export const SHADE_SPANS = [ 4000, 1700 ];
+let shadeData = null;
+export function shadeField() {
+
+	if ( shadeData ) return shadeData;
+	const N = SHADE_SIZE;
+	const hash = ( x, y, p ) => {
+
+		x = ( ( x % p ) + p ) % p;
+		y = ( ( y % p ) + p ) % p;
+		let h = Math.imul( x, 374761393 ) + Math.imul( y, 668265263 ) + p * 977;
+		h = Math.imul( h ^ ( h >>> 13 ), 1274126177 );
+		return ( ( h ^ ( h >>> 16 ) ) >>> 0 ) / 4294967295;
+
+	};
+	const noise = ( x, y, p ) => {
+
+		const ix = Math.floor( x ), iy = Math.floor( y );
+		const fx = x - ix, fy = y - iy;
+		const ux = fx * fx * ( 3 - 2 * fx ), uy = fy * fy * ( 3 - 2 * fy );
+		const a = hash( ix, iy, p ), b = hash( ix + 1, iy, p ), c = hash( ix, iy + 1, p ), d = hash( ix + 1, iy + 1, p );
+		return lerp( lerp( a, b, ux ), lerp( c, d, ux ), uy );
+
+	};
+	const values = new Float32Array( N * N );
+	let lo = Infinity, hi = - Infinity;
+	for ( let y = 0; y < N; y ++ ) for ( let x = 0; x < N; x ++ ) {
+
+		let v = 0, amp = 0.5, period = 4;
+		for ( let o = 0; o < 5; o ++ ) {
+
+			v += amp * noise( x / N * period, y / N * period, period );
+			amp *= 0.5;
+			period *= 2;
+
+		}
+
+		values[ y * N + x ] = v;
+		lo = Math.min( lo, v );
+		hi = Math.max( hi, v );
+
+	}
+
+	shadeData = new Uint8Array( N * N );
+	for ( let i = 0; i < N * N; i ++ ) shadeData[ i ] = Math.round( ( values[ i ] - lo ) / ( hi - lo ) * 255 );
+	return shadeData;
+
+}
+
+// The pattern at ( u, v ) in tiles (wrapping), 0..1, smoothly between its values as the GPU reads it.
+function sample( u, v ) {
+
+	const N = SHADE_SIZE, data = shadeField();
+	const x = u * N - 0.5, y = v * N - 0.5;
+	const ix = Math.floor( x ), iy = Math.floor( y );
+	const fx = x - ix, fy = y - iy;
+	const at = ( i, j ) => data[ ( ( ( j % N ) + N ) % N ) * N + ( ( ( i % N ) + N ) % N ) ] / 255;
+	return lerp( lerp( at( ix, iy ), at( ix + 1, iy ), fx ), lerp( at( ix, iy + 1 ), at( ix + 1, iy + 1 ), fx ), fy );
+
+}
+
+// How much the point ( x, z ) of the scene (m, plus the clouds' drift `offset` [ x, z ]) lies in a
+// cloud's shadow, 0..1, for `cover` (0..1, the share of the ground shaded): as the map's shader says.
+export function shadowAt( x, z, cover, offset = [ 0, 0 ] ) {
+
+	const px = x + offset[ 0 ], pz = z + offset[ 1 ];
+	const a = sample( px / SHADE_SPANS[ 0 ], pz / SHADE_SPANS[ 0 ] );
+	const b = sample( ( 0.8 * px + 0.6 * pz ) / SHADE_SPANS[ 1 ], ( - 0.6 * px + 0.8 * pz ) / SHADE_SPANS[ 1 ] );
+	const n = Math.min( 1, Math.max( 0, ( 0.65 * a + 0.35 * b - 0.5 ) * 2.2 + 0.5 ) );
+	// (The edge moves from past the brightest, none shaded, to under the darkest, all of it.)
+	const edge = lerp( 1.12, - 0.12, cover );
+	return smooth( edge - 0.12, edge + 0.12, n );
+
+}
+
+// How bright the sunlight is where `shade` (shadowAt) is, for a look's ground.shadow `strength`:
+// a touch brighter in the sun, darker in the shade, as the map's shader has it.
+export function sunAt( shade, strength ) {
+
+	return lerp( 1 + strength * 0.25, 1 - strength, shade );
 
 }
 

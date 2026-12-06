@@ -315,6 +315,49 @@ describe( 'The page\'s weather rules', () => {
 
 	} );
 
+	test( 'Google\'s map under the weather (2026-12-06): grey days darken and cool it, never a near grey fog; the dome keeps blue gaps; snow whitens', () => {
+
+		const brightness = look => look.ground.tint.reduce( ( a, b ) => a + b ) / 3;
+		const scattered = rules.lookOf( answer( { kind: 'clouds', cloud: 0.3 } ) );
+		const overcast = rules.lookOf( answer( { kind: 'clouds', cloud: 1 } ) );
+		const rain = rules.lookOf( answer( { strength: 'light' } ) );
+		const heavy = rules.lookOf( answer( { strength: 'heavy' } ) );
+		assert.ok( brightness( overcast ) < brightness( scattered ) );
+		assert.ok( brightness( heavy ) < brightness( rain ) && brightness( rain ) < brightness( overcast ) );
+		// Overcast's fog stays far out (it was 600 m to 4 km), and its dome never wholly covered.
+		assert.ok( overcast.fog.near >= 1500, JSON.stringify( overcast.fog ) );
+		assert.ok( overcast.clouds.cover <= 0.85 );
+		// The shadows cover what the clouds do, and at least most of it when it's raining.
+		assert.equal( scattered.ground.cover, 0.3 );
+		assert.ok( rain.ground.cover >= 0.85 );
+		assert.ok( scattered.ground.shadow > overcast.ground.shadow && overcast.ground.shadow > rain.ground.shadow );
+		assert.equal( overcast.ground.white, 0 );
+		assert.ok( rules.lookOf( answer( { kind: 'snow', strength: 'heavy' } ) ).ground.white > rules.lookOf( answer( { kind: 'snow', strength: 'light' } ) ).ground.white );
+
+	} );
+
+	test( 'the clouds\' shadows: none with no cloud, all of it under a full cover, about as much as the cover between; the car\'s sun follows them', () => {
+
+		const share = cover => {
+
+			let shaded = 0;
+			for ( let i = 0; i < 4000; i ++ ) shaded += rules.shadowAt( ( i * 37 ) % 8000 - 4000, ( i * 91 ) % 8000 - 4000, cover ) > 0.5;
+			return shaded / 4000;
+
+		};
+		assert.equal( share( 0 ), 0 );
+		assert.equal( share( 1 ), 1 );
+		const half = share( 0.5 );
+		assert.ok( half > 0.2 && half < 0.8, half );
+		assert.ok( share( 0.3 ) < half && half < share( 0.8 ) );
+		// It drifts: the same spot, the clouds moved on.
+		const spots = Array.from( { length: 50 }, ( _, i ) => [ i * 61, i * 23 ] );
+		assert.ok( spots.some( ( [ x, z ] ) => Math.abs( rules.shadowAt( x, z, 0.5 ) - rules.shadowAt( x, z, 0.5, [ 900, 0 ] ) ) > 0.5 ) );
+		assert.ok( rules.sunAt( 0, 0.6 ) > 1 && rules.sunAt( 1, 0.6 ) < 0.5 );
+		assert.equal( rules.sunAt( 0.3, 0 ), 1 );
+
+	} );
+
 	test( 'the chip', () => {
 
 		assert.equal( rules.chipOf( answer() ), '11°C · Moderate rain · 45 km/h wind' );

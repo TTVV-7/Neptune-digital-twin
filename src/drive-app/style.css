@@ -2638,6 +2638,11 @@ body.touch #drive-ui .weather-chip {
 	margin: 14px 0 0;
 }
 
+/* The drop-in's card has it too, above Back to the globe. */
+#loading .follow {
+	margin: 12px 0 4px;
+}
+
 /* About's long part, folded under a line to open. */
 dialog#about .about-more {
 	margin: 14px 0 10px;

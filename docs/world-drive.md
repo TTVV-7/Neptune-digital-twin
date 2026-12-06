@@ -2576,8 +2576,17 @@ clear day, and the pause menu's "Live weather" switch shows a ⭐ that opens the
 
 - **What it looks like** (`src/drive-app/weather-rules.js` says, `src/drive-app/weather.js` draws):
   - **Sky:** a dome of clouds over the sky, as covered as OpenWeather says.
-  - **Fog:** never nearer than 250 m.
-  - **Light:** the sun's and the sky's light dimmed under cloud.
+  - **Fog:** never nearer than 250 m (90 m in heavy snow). It's tinted per look: pale blue on a
+    clear or cloudy day (far: 20 km clear, 12 km overcast), blue-grey in rain, near white in snow.
+  - **The map itself:** Google's 3D tiles are unlit photos, so lights can't change them. Their
+    materials are patched as they load (`patchGround` in `weather.js`, chained after the tiles'
+    fade): a tint and saturation per look, snow whitening the brighter ground in moderate and heavy
+    snow, and **cloud shadows**: a tileable noise pattern pinned to the world (4 km and 1.7 km
+    spans), as covered as the cloud, sunlit patches a little warmer and shaded ones darker,
+    drifting with the wind (at least 3 m/s). With no weather it's untouched.
+  - **Light:** the car's sun and sky light dimmed by the look, and darker while the car is under a
+    cloud's shadow (`shadowAt`, the same pattern on the CPU).
+  - **Clouds** cover at most 85% of the dome unless it's raining or snowing, so some blue shows.
   - **Rain** in light, moderate or heavy: thin streaks slanted by the wind, small splash rings on
     the road near the car, and in moderate and heavy rain small drops running down the screen.
   - **Snow** in three strengths: six-armed flakes in three sizes, drifting.
@@ -5914,7 +5923,7 @@ doesn't load leaves the drawn scene. The splash's scene has its painting too (th
 `drive/index.html`, right after the splash, so it's there at the first paint, before the game's code;
 `?scene=<id>` (`sunset`, `city`, `alps`, `desert`, `moon`, `mars`, `neon`) picks one. With reduced
 motion asked for, nothing moves. Under the tip, a small pill, **Follow us on Instagram @printyours.ca**, opens
-the studio's Instagram in a tab of its own (the same pill sits near the top of About, whose long
+the studio's Instagram in a tab of its own (the same pill sits on the drop-in's loading card, above Back to the globe, and near the top of About, whose long
 part, how it works, what's kept about you and the credits, is folded under a line to open).
 
 ## Play stats
