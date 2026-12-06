@@ -2359,7 +2359,14 @@ or the Moon's globe.)
   light: its edge as bright as its middle at full Moon), a little earthshine where the sun doesn't
   reach, and within 220 m fine grit and gravel (a tile of speckle 4 m and 32 m across, triplanar by
   the Moon's own axes, each square's measured from a corner of a 512 m grid so neighbours' meet) so
-  the ground is seen to move under you. Its frame is the Moon's own, as 3d-tiles-renderer's
+  the ground is seen to move under you. On the Moon that ground is of four kinds by where it is
+  (`src/drive-app/moon-ground.js` makes them, in one seamless RGBA tile with the grit; the shader's
+  `groundKind` picks): fine even dust with small soft craters on the dark mare (the picture dark
+  here and for some 40 km round), coarser stony regolith on the bright highlands, broken angular
+  blocks on slopes from about 15° to 28° (a crater's wall, a mountain's side), and pale fine powder
+  on bright rays and fresh ejecta (much brighter than the ground round it). Both the 4 m and 32 m
+  layers take the kind, each as strong as it is rough; the small bumps stay the grit's (the kinds'
+  rougher bumps flickered). Mars, Vesta and Ceres keep the grit alone (`LOOKS`'s `variety`). Its frame is the Moon's own, as 3d-tiles-renderer's
   `Ellipsoid` has a body (Z through the north pole, X through 0° N 0° E), recentred on the place
   driven as the Earth's tiles are (`placeEarth`), and the globe (`GlobeView.setBody`) uses its size,
   its heights and its worked-out ground.

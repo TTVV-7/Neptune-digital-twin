@@ -13,6 +13,8 @@ import { Group, Matrix4, Vector3 } from 'three';
 import { Driver, SCORING } from '../src/drive.js';
 import { WORLDS } from '../src/drive-app/worlds.js';
 import { createTyreTracks } from '../src/drive-tracks.js';
+import { LOOKS } from '../src/drive-app/body.js';
+import { GROUND_TEXELS, SPREAD, groundTile } from '../src/drive-app/moon-ground.js';
 import { GRIP_FLOOR, HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from '../src/drive-surface.js';
 
 const DT = 1 / 60;
@@ -744,6 +746,73 @@ describe( 'Dust grains', () => {
 		grains.clear();
 		assert.equal( grains.count, 0 );
 		assert.ok( root.children.every( child => ! child.visible ) );
+
+	} );
+
+} );
+
+describe( 'The Moon\'s ground up close (moon-ground.js)', () => {
+
+	const tile = groundTile();
+	const N = GROUND_TEXELS;
+	const at = ( c, x, y ) => tile[ ( ( y % N ) * N + ( x % N ) ) * 4 + c ] / 255;
+
+	test( 'R is the grit as it always was (Mars, Vesta and Ceres keep it), and only the Moon mixes in the other kinds', () => {
+
+		let hash = 0;
+		for ( let i = 0; i < tile.length; i += 4 ) hash = ( Math.imul( hash, 31 ) + tile[ i ] ) | 0;
+		assert.equal( hash, - 1823743067 );
+		assert.equal( LOOKS.moon.variety, true );
+		for ( const id of [ 'mars', 'vesta', 'ceres' ] ) assert.ok( ! LOOKS[ id ].variety, id );
+
+	} );
+
+	test( 'mare, highland and blocks: each evened out to a middle of 0.5, mare the smoothest and blocks the roughest', () => {
+
+		const spread = {};
+		for ( const [ c, name ] of [ [ 1, 'mare' ], [ 2, 'highland' ], [ 3, 'blocks' ] ] ) {
+
+			let sum = 0, square = 0;
+			for ( let i = 0; i < N * N; i ++ ) {
+
+				const v = tile[ i * 4 + c ] / 255;
+				sum += v;
+				square += v * v;
+
+			}
+
+			const mean = sum / ( N * N );
+			spread[ name ] = Math.sqrt( square / ( N * N ) - mean * mean );
+			assert.ok( Math.abs( mean - 0.5 ) < 0.02, `${ name } ${ mean }` );
+			assert.ok( Math.abs( spread[ name ] - SPREAD[ name ] ) < 0.05, `${ name } ${ spread[ name ] }` );
+
+		}
+
+		assert.ok( spread.mare < spread.highland && spread.highland < spread.blocks, JSON.stringify( spread ) );
+
+	} );
+
+	test( 'seamless: across the tile\'s edges it changes no more than between neighbours inside it', () => {
+
+		for ( const c of [ 1, 2, 3 ] ) {
+
+			let edge = 0, inside = 0;
+			for ( let y = 0; y < N; y ++ ) {
+
+				edge += Math.abs( at( c, N - 1, y ) - at( c, 0, y ) ) + Math.abs( at( c, y, N - 1 ) - at( c, y, 0 ) );
+				inside += Math.abs( at( c, N / 2 - 1, y ) - at( c, N / 2, y ) ) + Math.abs( at( c, y, N / 2 - 1 ) - at( c, y, N / 2 ) );
+
+			}
+
+			assert.ok( edge < inside * 1.5, `channel ${ c }: ${ edge.toFixed( 1 ) } at the edges, ${ inside.toFixed( 1 ) } inside` );
+
+		}
+
+	} );
+
+	test( 'made the same every time', () => {
+
+		assert.deepEqual( groundTile(), tile );
 
 	} );
 
