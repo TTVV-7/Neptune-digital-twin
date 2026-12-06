@@ -1,10 +1,10 @@
 // npm run test:dwg-ui: a DWG imported in the editor (src/cad-underlays.js) in a real browser, converted
 // to DXF by World Drive's Worker (worker/drive/dwg.js, under wrangler dev) through a stand-in for
-// Autodesk Platform Services (scripts/fake-aps.mjs). The editor runs on the Vite dev server; its
-// POST api/dwg-to-dxf is passed on to the Worker's /build/app/api/dwg-to-dxf, signed in, as the
-// built page on worlddrive.app asks it. A small made-up .dwg (AC1032...) dropped on the library's
-// Import shows "Converting... with Autodesk", then the card opens on the DXF it became (its units and
-// layers), and Import draws it as any DXF; Replace drawing takes a .dwg too. And the errors read
+// CloudConvert (scripts/fake-cloudconvert.mjs), its key set. The editor runs on the Vite dev
+// server; its POST api/dwg-to-dxf is passed on to the Worker's /build/app/api/dwg-to-dxf, signed
+// in, as the built page on worlddrive.app asks it. A small made-up .dwg (AC1032...) dropped on the
+// library's Import shows "Converting site-plan.dwg... this can take up to a minute", then the card
+// opens on the DXF it became (its units and layers), and Import draws it as any DXF; Replace drawing takes a .dwg too. And the errors read
 // plainly: not set up (the convert-it message, and that DWG import is coming), too big, not a DWG,
 // and a conversion that failed. Every other request off this machine is blocked.
 //
@@ -16,7 +16,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { CLIENT_ID, dropProjectModels, makeKey, makeToken, serveKeys, startVite, startWorker } from './worker-harness.mjs';
-import { FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, startFakeAps } from './fake-aps.mjs';
+import { FAKE_CC_KEY, startFakeCloudConvert } from './fake-cloudconvert.mjs';
 
 const require = createRequire( import.meta.url );
 const VITE_PORT = Number( process.env.TEST_VITE_PORT ) || 7405;
@@ -24,7 +24,7 @@ const WORKER_PORT = Number( process.env.TEST_DWG_UI_PORT ) || 7406;
 const DXF = readFileSync( join( import.meta.dirname, 'fixtures', 'r2000-site-mm.dxf' ) );
 const DWG = Buffer.concat( [ Buffer.from( 'AC1032' ), Buffer.alloc( 16 ), Buffer.from( 'a small made-up drawing' ) ] );
 
-let aps;
+let cc;
 let keys;
 let server;
 let vite;
@@ -48,11 +48,11 @@ before( async () => {
 
 	}
 
-	aps = await startFakeAps( { dxf: DXF } );
+	cc = await startFakeCloudConvert( { dxf: DXF } );
 	const googleKey = await makeKey( 'dwg-ui-key' );
 	keys = await serveKeys( [ googleKey.jwk ] );
 	server = await startWorker( { port: WORKER_PORT, config: 'wrangler.drive.jsonc', without: [ 'DWG_CONVERTS' ], vars: {
-		GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_JWKS_URL: keys.url, APS_CLIENT_ID: FAKE_CLIENT_ID, APS_CLIENT_SECRET: FAKE_CLIENT_SECRET, APS_BASE: aps.base, APS_DA_POLL_MS: '200',
+		GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_JWKS_URL: keys.url, CLOUDCONVERT_API_KEY: FAKE_CC_KEY, CLOUDCONVERT_BASE: cc.base, CLOUDCONVERT_POLL_MS: '200',
 	} } );
 	const signed = await fetch( `${ server.base }/build/api/session`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: server.base }, body: JSON.stringify( { credential: await makeToken( googleKey, { sub: 'dwg-ui', email: 'ula@example.com' } ) } ) } );
 	cookie = `__Host-wd_session=${ /^__Host-wd_session=([\w-]{43});/.exec( signed.headers.get( 'Set-Cookie' ) ?? '' )[ 1 ] }`;
@@ -100,7 +100,7 @@ after( async () => {
 	vite?.stop();
 	server?.stop();
 	keys?.close();
-	await aps?.close();
+	await cc?.close();
 
 } );
 
@@ -111,10 +111,10 @@ const banner = () => page.evaluate( () => {
 
 } );
 
-test( 'a .dwg dropped on Import is converted by Autodesk, opens in the card as its DXF, and imports', async () => {
+test( 'a .dwg dropped on Import is converted (by CloudConvert), opens in the card as its DXF, and imports', async () => {
 
 	await page.setInputFiles( '#library input[type=file]', { name: 'site-plan.dwg', mimeType: 'application/octet-stream', buffer: DWG } );
-	await page.waitForFunction( () => /Converting site-plan\.dwg with Autodesk… \(this can take up to a minute\)/.test( document.getElementById( 'banner' ).textContent ) );
+	await page.waitForFunction( () => /Converting site-plan\.dwg… this can take up to a minute/.test( document.getElementById( 'banner' ).textContent ) );
 	await page.waitForSelector( '.cad-import-card:not([hidden])', { timeout: 30000 } );
 	const card = await page.evaluate( () => ( {
 		file: document.querySelector( '.cad-import-card .file' ).textContent,
@@ -125,7 +125,7 @@ test( 'a .dwg dropped on Import is converted by Autodesk, opens in the card as i
 	assert.equal( card.units, 'mm' );
 	assert.deepEqual( card.layers, [ 'C-PIT', 'C-TRENCH', 'A-ANNO', 'A-DIMS', 'A-HATCH', 'S-COLS' ] );
 	assert.deepEqual( passed.map( p => p.status ), [ 200 ] );
-	assert.equal( aps.state.workitems, 1 );
+	assert.equal( cc.state.jobs, 1 );
 	await page.check( '.cad-import-card input[name="cad-where"][value="origin"]' );
 	await page.click( '.cad-import-card .go' );
 	await page.waitForTimeout( 500 );
@@ -147,7 +147,7 @@ test( 'a .dwg dropped on Import is converted by Autodesk, opens in the card as i
 
 } );
 
-test( 'Replace drawing takes a .dwg too (the same file again: from the cache, no new WorkItem)', async () => {
+test( 'Replace drawing takes a .dwg too (the same file again: from the cache, no new job)', async () => {
 
 	await page.evaluate( () => window.twin.cadUnderlays.openFile( new File( [ new Uint8Array( [ 65, 67, 49, 48, 51, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...new TextEncoder().encode( 'a small made-up drawing' ) ] ) ], 'site-plan-b.dwg' ), { replace: window.twin.cadUnderlays.underlays()[ 0 ] } ) );
 	await page.waitForSelector( '.cad-import-card:not([hidden])' );
@@ -155,18 +155,18 @@ test( 'Replace drawing takes a .dwg too (the same file again: from the cache, no
 	await page.click( '.cad-import-card .go' );
 	await page.waitForTimeout( 400 );
 	assert.equal( await page.evaluate( () => window.twin.cadUnderlays.underlays()[ 0 ].params.file ), 'site-plan-b.dwg' );
-	assert.equal( aps.state.workitems, 1 );
+	assert.equal( cc.state.jobs, 1 );
 	assert.deepEqual( errors, [] );
 
 } );
 
 test( 'errors read plainly: a conversion that failed, not a DWG, too big, not set up', async () => {
 
-	aps.state.mode = 'fail';
+	cc.state.mode = 'fail';
 	await page.setInputFiles( '#library input[type=file]', { name: 'broken.dwg', mimeType: 'application/octet-stream', buffer: Buffer.concat( [ DWG, Buffer.from( 'broken' ) ] ) } );
-	await page.waitForFunction( () => /broken\.dwg wasn't converted: Autodesk couldn't convert it/.test( document.getElementById( 'banner' ).textContent ), null, { timeout: 30000 } );
+	await page.waitForFunction( () => /broken\.dwg wasn't converted: CloudConvert couldn't convert it/.test( document.getElementById( 'banner' ).textContent ), null, { timeout: 30000 } );
 	assert.match( await banner(), /Save it as DXF in AutoCAD/ );
-	aps.state.mode = 'ok';
+	cc.state.mode = 'ok';
 
 	// Not a DWG, though it's called one: refused here, before it's sent.
 	const sent = passed.length;
@@ -186,7 +186,7 @@ test( 'errors read plainly: a conversion that failed, not a DWG, too big, not se
 	await page.waitForFunction( () => /huge\.dwg is 50 MB, more than the 50 MB a DWG can be here/.test( document.getElementById( 'banner' ).textContent ) );
 	assert.equal( passed.length, sent );
 
-	// Not set up (the Worker without Autodesk's keys answers 503): today's convert-it message, and that it's coming.
+	// Not set up (the Worker without a converter's keys answers 503): today's convert-it message, and that it's coming.
 	await page.route( /\/api\/dwg-to-dxf(\?|$)/, route => route.fulfill( { status: 503, contentType: 'application/json', body: JSON.stringify( { error: 'DWG import isn\'t set up yet', reason: 'off' } ) } ) );
 	await page.setInputFiles( '#library input[type=file]', { name: 'site.dwg', mimeType: 'application/octet-stream', buffer: DWG } );
 	await page.waitForFunction( () => /DWG import is coming/.test( document.getElementById( 'banner' ).textContent ) );

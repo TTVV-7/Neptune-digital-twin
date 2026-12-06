@@ -1054,7 +1054,7 @@ An AutoCAD drawing laid over the site as an underlay, to plan over and trace (al
 
 - **Getting one:** the editor reads **DXF**: in AutoCAD **Save As > AutoCAD 2018 DXF** (ASCII; any
   version from R12 on), or convert with the free **ODA File Converter**. Bind xrefs and freeze what
-  you don't need first. A **DWG** is converted to DXF by Autodesk on the way in ("DWG drawings",
+  you don't need first. A **DWG** is converted to DXF by CloudConvert (or Autodesk) on the way in ("DWG drawings",
   below), once that's set up; until then it's refused with what to do, and that DWG import is coming.
 - **Importing:** **Import** in the library takes a `.dxf` (or `.dwg`) as well as a layout, or drop it on the
   page. Its card: the file and its size, a **preview** in its layers' colours, its **units** (from
@@ -1087,34 +1087,85 @@ An AutoCAD drawing laid over the site as an underlay, to plan over and trace (al
 ## DWG drawings
 
 A `.dwg` (picked, dropped, Import, **Replace drawing...**, or Claude's `import_underlay`) is
-converted to DXF by **AutoCAD itself, in Autodesk's cloud**: Autodesk Platform Services' **Design
-Automation for AutoCAD** (`worker/drive/dwg.js`). The editor sends the file to
-`POST /build/app/api/dwg-to-dxf` and says **Converting site.dwg with Autodesk… (this can take up to
-a minute)**; the DXF that comes back opens in the import card like any DXF (units, layers,
-placement), and what's saved is the underlay made from it, never the DWG. (Model Derivative, APS's
-other converter, has no DXF output for a DWG, so it isn't used.)
+converted to DXF on the server (`worker/drive/dwg.js`) by one of two providers:
 
-- **How it works:** a 2-legged token (client credentials); a transient OSS bucket named from the
+- **CloudConvert** ([cloudconvert.com](https://cloudconvert.com), Lunaweb GmbH, Germany), whenever
+  the secret `CLOUDCONVERT_API_KEY` is set, whatever else is;
+- else **AutoCAD itself, in Autodesk's cloud** (Autodesk Platform Services' **Design Automation for
+  AutoCAD**), when `APS_CLIENT_ID` and `APS_CLIENT_SECRET` are set (kept as the fallback);
+- neither set, DWG import is off: the route answers 503 "DWG import isn't set up yet" and the editor
+  says how to save the drawing as DXF instead.
+
+The editor sends the file to `POST /build/app/api/dwg-to-dxf` and says **Converting site.dwg… this
+can take up to a minute**; the DXF that comes back opens in the import card like any DXF (units,
+layers, placement), and what's saved is the underlay made from it, never the DWG.
+
+- **How CloudConvert's works (API v2):** `POST /jobs` with the key as a Bearer token and three
+  tasks: `import/upload`, `convert` (`input_format` dwg, `output_format` dxf, its input the upload
+  task) and `export/url`; the DWG posted to the upload task's `result.form` (its parameters, then
+  the file, last); `GET /jobs/{id}` polled with backoff (1 s, growing to 8 s; at most 2 minutes and
+  30 polls, within a Free Worker's 50 subrequests); the DXF fetched from the export task's
+  `result.files[0].url`; then the job deleted (CloudConvert deletes its files after 24 hours
+  anyway). The file is sent under a name made from its fingerprint, not the person's. More options
+  for the convert task (such as a DXF version, if CloudConvert's DWG engine offers one) can be given
+  as JSON in `CLOUDCONVERT_CONVERT_OPTIONS`; unset, CloudConvert's default DXF comes back.
+- **How APS's works:** a 2-legged token (client credentials); a transient OSS bucket named from the
   client id (`wd-dwg-<id>`, Autodesk empties it after 24 hours); the DWG uploaded through OSS's
   signed S3 upload; an Activity (`WorldDriveDwgToDxf`, alias `live`) made once on the AutoCAD engine
   (`APS_DA_ENGINE`, AutoCAD 2025's `Autodesk.AutoCAD+25_0` by default), whose script runs
   `_.DXFOUT result.dxf _V 2018 16` then `_.QUIT` (no appbundle); a WorkItem polled with backoff for
   up to 3 minutes; the DXF fetched and both files deleted from OSS. A changed engine or script makes
-  a new version of the Activity and moves the alias to it.
+  a new version of the Activity and moves the alias to it. (Model Derivative, APS's other
+  converter, has no DXF output for a DWG, so it isn't used.)
 - **Each file once:** the DXF is kept 30 days by the DWG's SHA-256, in D1 (`dwg_cache`, those that
   gzip under about 1.9 MB) or, with an R2 bucket bound as `DWG_CACHE`, any size (comments in
-  `wrangler.drive.jsonc`). The same file again comes back at once and costs nothing.
+  `wrangler.drive.jsonc`). The same file again comes back at once, costs nothing and isn't counted.
 - **Limits:** signed in only; 50 MB a DWG (and 60 MB for the DXF it becomes); a DWG's first bytes
   must be `AC10`; 4 a minute an account (`DWG_CONVERTS` rate limiter); `DWG_PER_ACCOUNT_DAILY` (20)
   new conversions an account a UTC day and `DWG_DAILY` (200) for everyone, counted in D1 (only
   today's rows are kept).
-- **Errors:** too big, not a DWG, conversion failed (AutoCAD couldn't open it: its report's last 2,000
-  characters go to the Worker's logs, never to the page), took too long, today's used up, and not set
-  up: each says so, and how to save it as DXF instead.
-- **Privacy:** the drawing is sent to Autodesk to be converted, and deleted from Autodesk's storage
-  as soon as it's done (the Privacy Policy names Autodesk; `drive/site/legal.js`).
+- **Errors:** too big, not a DWG, conversion failed (the failed task's message, trimmed, or the end
+  of AutoCAD's report goes to the Worker's logs, never to the page), took too long, today's used up
+  (ours, or CloudConvert's credits: a 402 or a credits error code), the provider busy (429), the key
+  turned away (401/403), and not set up: each says so, and how to save it as DXF instead.
+- **Privacy:** the drawing is sent to CloudConvert (or Autodesk) to be converted, without the
+  person's name or account, and deleted there once it's done; the Privacy Policy names both as the
+  processors a DWG may be sent to (`drive/site/legal.js`).
 
-### Setting up DWG import (the owner)
+### Setting up DWG import with CloudConvert (the owner)
+
+1. Make an account at **[cloudconvert.com](https://cloudconvert.com)** (Sign up; a free account
+   will do to start).
+2. **Dashboard → API → API Keys**
+   ([cloudconvert.com/dashboard/api/v2/keys](https://cloudconvert.com/dashboard/api/v2/keys)) →
+   **Create New API Key**. Name it "World Drive Build DWG import" and tick the scopes
+   **task.read** and **task.write** (nothing else is needed). Create, and copy the key (it's long;
+   it's shown in full only once).
+3. Put it in Cloudflare: **Workers & Pages →** `world-drive` **→ Settings → Variables and Secrets →
+   Add →** type **Secret**, name **`CLOUDCONVERT_API_KEY`**, paste the key as its value → **Deploy**.
+   Or from this repo: `npx wrangler secret put CLOUDCONVERT_API_KEY -c wrangler.drive.jsonc`. That's
+   all; from the next request on, DWGs go to CloudConvert, even if the APS secrets are set too.
+   Delete the secret to fall back to APS (if set up) or switch DWG import off.
+4. **Cost:** CloudConvert charges in conversion credits. A free account gets a small daily
+   allowance of conversions; past it, conversions fail until the next day, and the editor says
+   today's conversions are used up. For more, buy a credit package or a subscription on
+   **[cloudconvert.com/pricing](https://cloudconvert.com/pricing)** (check there for the current
+   free allowance and prices; a DWG to DXF conversion is usually one credit, more for a large or
+   slow file). Our own caps (`DWG_PER_ACCOUNT_DAILY`, `DWG_DAILY`) and the cache bound how many are
+   used.
+5. **Check it:** in `/build/app/`, drop a small DWG on the library: it should say *Converting
+   site.dwg… this can take up to a minute*, then open the import card. If not, the Worker's logs
+   (`npx wrangler tail -c wrangler.drive.jsonc`) say what CloudConvert answered: a 401 means a wrong
+   or deleted key, 403 a missing scope, 402 or `CREDITS_EXCEEDED` no credits left, and a failed
+   job logs its task's code and message.
+
+Locally: put `CLOUDCONVERT_API_KEY` in `.dev.vars.drive` (conversions use the account's credits
+there too), or run `node scripts/fake-cloudconvert.mjs` (a stand-in, on port 7410) and set
+`CLOUDCONVERT_BASE=http://127.0.0.1:7410/v2` with its made-up key.
+
+### Setting up DWG import with Autodesk instead (the fallback)
+
+Only used when there's no `CLOUDCONVERT_API_KEY`.
 
 1. Sign in at **[aps.autodesk.com](https://aps.autodesk.com)** (any Autodesk account) → **My Apps**
    (Developer hub) → **Create application**. Name it "World Drive Build DWG import", type
@@ -1132,7 +1183,7 @@ other converter, has no DXF output for a DWG, so it isn't used.)
    (paste each when asked), or in the **Cloudflare dashboard → Workers & Pages →** `world-drive`
    **→ Settings → Variables and Secrets → Add →** type **Secret**, each name and value → **Deploy**.
    That's all: the next DWG imported makes the bucket and the Activity itself. Remove either secret
-   to switch DWG import off again.
+   to switch it off again.
 4. Optional settings (vars or secrets): `APS_DA_ENGINE` to use another AutoCAD engine (the ids are
    listed by `GET https://developer.api.autodesk.com/da/us-east/v3/engines` with a token);
    `APS_DA_NICKNAME` for a Design Automation nickname for the app (only settable before anything is
@@ -1144,10 +1195,9 @@ other converter, has no DXF output for a DWG, so it isn't used.)
    turning it on; with none left, conversions fail and the editor says so. Data Management's OSS
    storage used here is transient and tiny. The caps above bound the worst case:
    `DWG_DAILY` conversions a day of at most 3 minutes each.
-6. **Check it:** in `/build/app/`, drop a small DWG on the library: it should say *Converting...*,
-   then open the import card. If it says it isn't working, the Worker's logs (`npx wrangler tail -c
-   wrangler.drive.jsonc`) say which call APS refused: a 401 or 403 on the token means a wrong ID or
-   secret, or an API not ticked; a failed WorkItem logs the end of AutoCAD's report.
+6. **Check it:** as above. If it says it isn't working, the Worker's logs say which call APS
+   refused: a 401 or 403 on the token means a wrong ID or secret, or an API not ticked; a failed
+   WorkItem logs the end of AutoCAD's report.
 
 Locally: put `APS_CLIENT_ID` and `APS_CLIENT_SECRET` in `.dev.vars.drive` (every conversion costs
 Flex tokens there too), or run `node scripts/fake-aps.mjs` (a stand-in for APS, on port 7409) and

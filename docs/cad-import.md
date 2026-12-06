@@ -13,8 +13,8 @@ import card and its P panel, and `src/cad-layers.js` / `src/layers.js` its layer
 ## Getting a DXF out of AutoCAD
 
 The editor reads **DXF** (Drawing Exchange Format), AutoCAD's open format. A **DWG**, AutoCAD's own
-closed format, is sent to the server and converted to DXF by AutoCAD in Autodesk's cloud (Autodesk
-Platform Services' Design Automation; [build.md, "DWG drawings"](build.md#dwg-drawings)), then
+closed format, is sent to the server and converted to DXF by CloudConvert (or, without its key, by
+AutoCAD in Autodesk's cloud; [build.md, "DWG drawings"](build.md#dwg-drawings)), then
 opened as that DXF; until the owner has set that up, a .dwg is refused with what to do (below).
 
 - **In AutoCAD:** `SAVEAS` (or File > Save As), *Files of type*: **AutoCAD 2018 DXF** (any DXF from
