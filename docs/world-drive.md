@@ -177,9 +177,12 @@ Hit something (a wall, a building, a parked car, a barrier) and you don't stop: 
 under each, a fin rises at the back, and on a model car the wheels fold out flat as fans. It lifts
 a few metres off the ground and hovers. **W** speeds up and **S** slows down (to a hover; let go
 of both and it cruises at that speed), **A**/**D** turn and bank, **Space** (or **F**) climbs and
-**Shift** comes down. **T** again **bails out** ("Freefall! W/S drive · A/D steer"): the wings fold away
+**Shift** comes down. **T** again **bails out** ("Freefall! W/S drive · A/D steer · Space up · Shift down"): the wings fold away
 and the car drops like a stone, 700 m/s at most spread out on the Earth and 1,120 m/s head-down with
-**W** (`DROP` and `dropTerminal` in `src/plane.js`). All the way down it drives as a car does
+**Shift** (or B, DOWN on a phone) (`DROP` and `dropTerminal` in `src/plane.js`). **Space** (UP on a
+phone) spreads it out flat to float: its falling speed is capped at 0.3 of the plain fall's, and under the
+parachute its sink at half (`DROP_UPDOWN`; since 2026-12-06, when the owner found you could steer side
+to side in the fall but not up and down: until then W dived and nothing slowed it). All the way down it drives as a car does
 (`DROP_DRIVE`): **W** (GAS) pushes it on the way it faces up to the car's top speed (half that under
 the parachute), **S** (BRAKE) slows it and backs it, **A**/**D** turn it 90°/s, and on a phone the
 buttons are the car's again (BOOST boosts) while the badge keeps its height. (Until 2026-12-06 only
@@ -199,11 +202,11 @@ along the way it's going (a ray 1 s ahead finds a slope on Mars or Vesta before 
 fall out, which from a low drop at the faster fall left too little to slow in). It slows
 the fall hard (`PARACHUTE.settle`, 6 a second), so it still lands at its sink, about 5 s after opening on the Earth, and the car comes down at 10 m/s on the Earth, about 6 on
 Mars, 4 on the Moon and 3 on Vesta and Ceres (`chuteSink`: the square root of the gravity, never under
-3 m/s), and **S** (or ↓) spills air from the canopy to come down twice as fast. **A**/**D** steer it a
+3 m/s), and **Shift** (DOWN) spills air from the canopy to come down twice as fast, **Space** (UP) floats it down at half its sink ("Parachute! W go · A/D steer · Space float · Shift drop faster"). **A**/**D** steer it a
 little, and it rights the car to land on its wheels, driving on at the speed it landed with (never
 more than the booster's). **Boost** (B or Shift, BOOST on a touch screen) works all the way down,
 as it does in a jump (since 2026-12-03; until then every car key was dead from the bail-out to the
-ground): it packs the parachute away and won't let it open while it fires, falls head-down (as W
+ground): it packs the parachute away and won't let it open while it fires, falls head-down (as Shift
 does) and drives the car on the way it faces, up to the booster's top speed, its gauge draining
 as it fires and refilling as it doesn't (drive.js's `boostDrop`, plane.js's `fall`). Let go or run
 it dry and the parachute opens again in good time, as above. Press **T** while falling to be a plane again. Where it lands is found from over where it was

@@ -38,8 +38,8 @@ const TOUCH_WORDS = [
 	[ 'Space up · Shift down · Q/E roll · Z loop', 'Stick to fly · TRICK roll · TRICK + stick up loop' ],
 	[ 'F/T to bail out', '✈ to bail out' ],
 	[ 'T to bail out', '✈ to bail out' ],
-	[ 'W/S drive · A/D steer', 'GAS/BRAKE drive · ◀ ▶ steer' ],
-	[ 'W go · A/D steer · S to drop faster', 'GAS go · ◀ ▶ steer · BRAKE to drop faster' ],
+	[ 'W/S drive · A/D steer · Space up · Shift down', 'GAS/BRAKE drive · ◀ ▶ steer · UP/DOWN' ],
+	[ 'W go · A/D steer · Space float · Shift drop faster', 'GAS go · ◀ ▶ steer · UP float · DOWN drop faster' ],
 ];
 
 const CSS = `
@@ -1414,7 +1414,8 @@ export function createDriveHud( parent = document.body ) {
 		// Plane mode (drive.js's T), or not: the badge says PLANE, and on a touch screen FLY climbs and
 		// BOOST comes down.
 		// `drop`: bailed out and falling (the drop and the parachute, plane.js), the plane's badge and
-		// height still shown but the buttons the car's (BOOST boosts, as it does there).
+		// height still shown, GAS, BRAKE and steering the car's, and UP (the drift button) and DOWN (the
+		// booster's, shown for every ride: it dives, and boosts too where there's a booster).
 		setPlane( on, drop = false ) {
 
 			plane = !! on;
@@ -1423,8 +1424,9 @@ export function createDriveHud( parent = document.body ) {
 			flyBadge.hidden = ! ( flying || plane ) || !! panel;
 			shown.delete( 'altitude' );
 			$( '.fly' ).textContent = wings ? 'UP' : 'FLY';
-			$( '.booster' ).textContent = wings ? 'DOWN' : 'BOOST';
-			$( '.drift' ).firstChild.textContent = wings ? 'UP' : driver?.drift ? 'DRIFT' : 'HOP';
+			$( '.booster' ).textContent = plane ? 'DOWN' : 'BOOST';
+			$( '.booster' ).hidden = ! ( drop || driver?.booster );
+			$( '.drift' ).firstChild.textContent = plane ? 'UP' : driver?.drift ? 'DRIFT' : 'HOP';
 			// ↺ (R) does nothing in a plane, so it's TRICK there, with stunts on: tapped, a roll; held
 			// with UP or DOWN, a loop (plane.js).
 			const reset = $( '.reset' );
