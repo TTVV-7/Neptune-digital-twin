@@ -327,19 +327,24 @@ dialog.finds-book .close {
 
 .finds-pointer-dot {
 	position: absolute;
-	left: -6px;
-	top: -6px;
-	width: 12px;
-	height: 12px;
+	left: -14px;
+	top: -14px;
+	width: 28px;
+	height: 28px;
+	box-sizing: border-box;
+	display: grid;
+	place-items: center;
+	border: 2px solid #ffc94d;
 	border-radius: 50%;
-	background: #ffc94d;
+	background: rgba( 9, 15, 27, 0.8 );
 	box-shadow: 0 0 12px #ffc94d, 0 1px 4px rgba( 0, 0, 0, 0.7 );
+	font: 15px/1 system-ui, sans-serif;
 }
 
 .finds-pointer-label {
 	position: absolute;
 	left: 0;
-	top: 12px;
+	top: 19px;
 	transform: translateX( -50% );
 	font: 800 13px/1 var( --font );
 	white-space: nowrap;
@@ -388,21 +393,26 @@ body[data-orrery='open'] :is( .finds-pins, .finds-pointer ) {
 	position: absolute;
 	top: 0;
 	left: 0;
-	width: 14px;
-	height: 14px;
-	margin: -7px 0 0 -7px;
+	width: 26px;
+	height: 26px;
+	margin: -13px 0 0 -13px;
 	padding: 0;
-	border: 2px solid rgba( 9, 15, 27, 0.85 );
+	box-sizing: border-box;
+	display: grid;
+	place-items: center;
+	border: 2px solid #ffc94d;
 	border-radius: 50%;
-	background: #ffc94d;
+	background: rgba( 9, 15, 27, 0.8 );
 	box-shadow: 0 0 10px rgba( 255, 201, 77, 0.8 );
+	font: 14px/1 system-ui, sans-serif;
 	pointer-events: auto;
 	cursor: pointer;
 }
 
 .finds-pin.found {
-	background: #9ff2ff;
+	border-color: #9ff2ff;
 	box-shadow: 0 0 8px rgba( 159, 242, 255, 0.6 );
+	opacity: 0.75;
 }
 
 .finds-pin[hidden] {
@@ -413,9 +423,10 @@ body[data-orrery='open'] :is( .finds-pins, .finds-pointer ) {
 @media ( pointer: coarse ) {
 
 	.finds-pin {
-		width: 20px;
-		height: 20px;
-		margin: -10px 0 0 -10px;
+		width: 32px;
+		height: 32px;
+		margin: -16px 0 0 -16px;
+		font-size: 17px;
 	}
 
 }

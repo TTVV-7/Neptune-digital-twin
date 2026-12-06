@@ -20,6 +20,7 @@ import { createFinds } from './finds.js';
 import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
 import { FINDS_ON } from './finds-data.js';
+import { cardOf } from './finds-rules.js';
 import { createLens } from './lens.js';
 import { loadVehicle, loadVehicles, lookOf, specOf } from './vehicles.js';
 import { setUpPanel } from './panel.js';
@@ -1347,6 +1348,15 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// On another world it says so ("Tycho crater (Moon)", "Mars, 4.59° S, 137.44° E"), so it's never
 	// the board of the place on the Earth with the same name or at the same latitude and longitude:
 	// a long name is cut short to leave room for its world, never its world cut off.
+	// The top bar's place name, after a Discovery's icon (finds-data.js's KINDS) when it's one of them
+	// (since 2026-12-06): "🚩 Tranquility Base".
+	function withIcon( place, text ) {
+
+		const icon = place.id ? cardOf( place.id )?.icon : null;
+		return icon ? `${ icon } ${ text }` : text;
+
+	}
+
 	function placeLabel( place ) {
 
 		if ( ! place ) return null;
@@ -1932,7 +1942,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		setMode( 'dropping' );
 		// (Where people are driving is a pin, or a start spot's own place, with the spot it's near.)
 		const shown = place.near || place.name;
-		$( 'drive-ui' ).querySelector( '.place' ).textContent = shown;
+		$( 'drive-ui' ).querySelector( '.place' ).textContent = withIcon( place, shown );
 		screens.loading( `Dropping in: ${ shown }` );
 
 		// Centre the scene on the pin, at about the height of the ground there. (A pin's height on our
@@ -2017,7 +2027,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		sea.clear();
 		setMode( 'dropping' );
 		const shown = place.near || place.name;
-		$( 'drive-ui' ).querySelector( '.place' ).textContent = shown;
+		$( 'drive-ui' ).querySelector( '.place' ).textContent = withIcon( place, shown );
 		screens.loading( `Dropping in: ${ shown }` );
 		const height = here.heightAt( lat, lon ) ?? 0;
 		recentre( { lat, lon, height } );

@@ -17,7 +17,7 @@ import { WORLDS, listOf } from './worlds.js';
 // each world's collection book keeps them, and they count toward achievements and XP (progress.js
 // sends them, worker/drive/progress.js takes them).
 //
-// Seen at every range: on the globe each is a pin (gold not found, cyan found), so the globe is the
+// Seen at every range: on the globe each is a pin, its kind's icon (ringed gold not found, cyan found), so the globe is the
 // map of what's left; while driving an arrow at the screen's edge (or a mark over it, once it's in
 // view) always points at the nearest one not yet found, with its name and how far, however far that
 // is; and the beacons stand over those within BEACONS of the car, tall enough to see from far off. A
@@ -336,8 +336,12 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		pointer.root.style.transform = `translate( ${ x }px, ${ y }px )`;
 		pointer.root.classList.toggle( 'off', off );
 		pointer.arrow.style.transform = `rotate( ${ angle }deg )`;
-		const text = `${ cardOf( target.id )?.name ?? '' } · ${ formatDistance( target.metres ) }`;
+		const card = cardOf( target.id );
+		const text = `${ card?.name ?? '' } · ${ formatDistance( target.metres ) }`;
 		if ( pointer.label.textContent !== text ) pointer.label.textContent = text;
+		// Its kind's icon (finds-data.js's KINDS: 🚩, 🕳️, ⛰️...), as on its pin on the globe.
+		const icon = card?.icon ?? '';
+		if ( pointer.icon.textContent !== icon ) pointer.icon.textContent = icon;
 
 	}
 
@@ -662,11 +666,11 @@ function makePointer( parent ) {
 	root.setAttribute( 'aria-hidden', 'true' );
 	root.innerHTML = '<span class="finds-pointer-arrow"><svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 1 17 13H3z" fill="currentColor"/></svg></span><span class="finds-pointer-dot"></span><span class="finds-pointer-label"></span>';
 	parent.append( root );
-	return { root, arrow: root.querySelector( '.finds-pointer-arrow' ), label: root.querySelector( '.finds-pointer-label' ) };
+	return { root, arrow: root.querySelector( '.finds-pointer-arrow' ), icon: root.querySelector( '.finds-pointer-dot' ), label: root.querySelector( '.finds-pointer-label' ) };
 
 }
 
-// The globe's pins: one a find on the world shown, gold until it's found, then cyan; a click opens its
+// The globe's pins: one a find on the world shown, its kind's icon ringed gold until it's found, then cyan; a click opens its
 // tile in the book. Those on the far side of the world are hidden.
 function makePins( parent ) {
 
@@ -683,7 +687,10 @@ function makePins( parent ) {
 				const pin = element( 'button', 'finds-pin' );
 				pin.type = 'button';
 				pin.dataset.id = id;
-				pin.title = cardOf( id )?.name ?? '';
+				const card = cardOf( id );
+				pin.title = card?.name ?? '';
+				// Its kind's icon (since 2026-12-06; a plain dot before), ringed gold until found.
+				pin.textContent = card?.icon ?? '';
 				pin.setAttribute( 'aria-label', `Discovery: ${ pin.title }` );
 				pin.classList.toggle( 'found', has( id ) );
 				pin.addEventListener( 'click', () => open( id ) );

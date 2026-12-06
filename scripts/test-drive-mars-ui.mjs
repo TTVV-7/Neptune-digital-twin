@@ -212,7 +212,7 @@ describe( 'World Drive on Mars', () => {
 
 		await page.locator( '#globe-ui .spots button', { hasText: CURIOSITY.name } ).click();
 		await flown( page );
-		assert.equal( await page.locator( '.pin-card .name' ).textContent(), 'Bradbury Landing' );
+		assert.equal( await page.locator( '.pin-card .name' ).textContent(), '🚩 Bradbury Landing' );
 		await page.locator( '.pin-card .go' ).click();
 		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 180000 } );
 		// (A frame or two for the sky and what hangs in it to be placed.)
@@ -252,7 +252,7 @@ describe( 'World Drive on Mars', () => {
 		// NASA's credit, not Google's.
 		assert.equal( await page.locator( '#attribution' ).isVisible(), false );
 		assert.equal( await page.locator( '#mars-credit' ).isVisible(), true );
-		assert.equal( await page.locator( '#drive-ui .place' ).textContent(), 'Bradbury Landing' );
+		assert.equal( await page.locator( '#drive-ui .place' ).textContent(), '🚩 Bradbury Landing' );
 		// Where, for the owner's map of where people drop in: posted with the drop-in as its cell of
 		// Mars's grid, never where in it.
 		await page.evaluate( () => window.drive.stats.post() );
