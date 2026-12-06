@@ -7083,6 +7083,16 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await mine.waitFor();
 		assert.match( await mine.locator( '.pass-line' ).textContent(), /Supporter Pass: yours/ );
 		await shot( theirs, 'me-2-supporter' );
+		// Your progress: Achievements and Your map, each in place of the panel.
+		await mine.locator( '.achievements-go' ).click();
+		await theirs.locator( '#achievements' ).waitFor();
+		assert.equal( await mine.isVisible(), false, 'the grid took its place' );
+		await theirs.keyboard.press( 'Escape' );
+		await theirs.locator( '#achievements' ).waitFor( { state: 'hidden' } );
+		await gold.click();
+		await mine.locator( '.map-go' ).click();
+		await theirs.locator( '#my-map' ).waitFor();
+		assert.equal( await mine.isVisible(), false, 'the map took its place' );
 		assert.deepEqual( theirs.errors, [] );
 		await theirs.context().close();
 

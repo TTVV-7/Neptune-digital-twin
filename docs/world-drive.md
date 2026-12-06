@@ -4881,8 +4881,10 @@ play stats. About 125 visits a day were reaching that cap when this was added.
 **Buying from anywhere.** The links are in CAD and take cards and wallets from any country (Stripe
 shows the methods that suit the buyer's country; Managed Payments is on, so Stripe works out and
 collects each country's tax). A buyer outside Canada is charged in CAD, which their bank converts;
-Stripe's **Adaptive Pricing** (Dashboard → Settings → Payments) can show them the price in their own
-currency.
+Stripe's **Adaptive Pricing** (Dashboard → Settings → Payments) shows them the price in their own
+currency and charges in it (the owner asked for it on 2026-12-06: the Payment Links follow the
+Dashboard's switch; Build Pro's Checkout asks for it itself, `adaptive_pricing: { enabled: true }` in
+`worker/drive/billing.js`).
 A pass is an account's (Google's sign-in, or a [username and password](#username-and-password-accounts)),
 so it's yours in any browser you sign in on: signing in is only ever for the pass and your level
 and times on every device, and driving and the leaderboard never need it.
@@ -5574,7 +5576,8 @@ The admin page's **Feature requests** card lists the newest 200, open ones first
 
 ## Your map
 
-The profile card on the globe's panel has **🗺️ Your map** (`src/drive-app/my-map.js` and
+The profile card on the globe's panel has **🗺️ Your map** (and since 2026-12-06 so has the corner
+button's Account & settings panel, under Your progress beside 🏆 Achievements: `me-panel.js`) (`src/drive-app/my-map.js` and
 `my-map.css`, a chunk of their own loaded when it's opened): NASA's Blue Marble (`/earth/colour.webp`,
 the globe's own picture) with a dot for every Earth area the player has driven (levels' areas,
 about 11 km across, `live-protocol.js`'s cells, drawn at their size once zoomed in that far) and a

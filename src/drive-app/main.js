@@ -851,12 +851,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onAchievements: () => openAchievements(),
 		onDiscoveries: () => finds.openBook( offEarth() ? world : undefined ),
 		// Your map (my-map.js, its own chunk): the Earth's areas and start spots this player has driven.
-		onMap: () => {
-
-			pauseDrive();
-			import( './my-map.js' ).then( module => module.openMyMap( progress ) ).catch( err => console.error( err ) );
-
-		},
+		onMap: () => openMap(),
 		discoveries: () => {
 
 			const worlds = Object.keys( FINDS_ON ).map( id => finds.countOf( id ) );
@@ -940,6 +935,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	// The grid of achievements (achievements.js): its chunk the first time it's opened.
 	let achievementsLoading = null;
+	// Your map (my-map.js, its own chunk): the Earth's areas and start spots this player has driven.
+	function openMap() {
+
+		pauseDrive();
+		import( './my-map.js' ).then( module => module.openMyMap( progress ) ).catch( err => console.error( err ) );
+
+	}
+
 	async function openAchievements() {
 
 		achievementsLoading ??= import( './achievements.js' );
@@ -1164,6 +1167,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// pauses first).
 	setUpMePanel( {
 		buttons: [ ...document.querySelectorAll( '.me-open' ) ], pause: $( 'pause' ), accounts: supporter.on, openPass,
+		openAchievements: () => openAchievements(), openMap: () => openMap(),
 		beforeOpen: () => state.mode === 'driving' && pauseDrive(),
 	} );
 
