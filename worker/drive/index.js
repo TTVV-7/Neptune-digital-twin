@@ -129,9 +129,11 @@ export { DriveRoom } from './live.js';
 //                         unset), WEATHER_PER_ACCOUNT from one account (100 if unset)
 //   GOOGLE_TILES_KEY      a secret, optional: the server's own key for the Map Tiles API, for the
 //                         MCP server's view_site (site-view.js); unset, it uses the Maps key
+//   CLOUDCONVERT_API_KEY  a secret, optional: a CloudConvert API key, for World Drive Build's DWG
+//                         import (dwg.js: CloudConvert converts a DWG to DXF); it's used if set
 //   APS_CLIENT_ID, APS_CLIENT_SECRET   secrets, optional: an Autodesk Platform Services app's, for
-//                         World Drive Build's DWG import (dwg.js: AutoCAD in Autodesk's cloud converts a
-//                         DWG to DXF); unset, it's off. APS_DA_ENGINE, APS_DA_NICKNAME, DWG_DAILY,
+//                         DWG import without a CloudConvert key (dwg.js: AutoCAD in Autodesk's cloud
+//                         converts it); neither set, it's off. APS_DA_ENGINE, APS_DA_NICKNAME, DWG_DAILY,
 //                         DWG_PER_ACCOUNT_DAILY, and the DWG_CONVERTS rate limiter and DWG_CACHE R2
 //                         bucket bindings: see dwg.js
 //   TURNSTILE_VERIFY_URL, SEARCH_UPSTREAM, GEOCODING_UPSTREAM, TEST_CLOCK, GOOGLE_JWKS_URL   tests

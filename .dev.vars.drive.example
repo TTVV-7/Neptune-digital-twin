@@ -49,8 +49,13 @@ ADSENSE_SLOT=
 # build reads BUILD_SALES too (from the shell or a .env file): set it there as well.
 BUILD_SALES=
 
-# DWG import in World Drive Build (docs/build.md, "DWG drawings"; worker/drive/dwg.js): an Autodesk
-# Platform Services app's client id and secret. Blank, DWG import is off and the editor says how to
-# convert one to DXF. Every DWG converted costs Flex tokens, local ones too.
+# DWG import in World Drive Build (docs/build.md, "DWG drawings"; worker/drive/dwg.js): a
+# CloudConvert API key (scopes task.read and task.write), used whenever it's set. Every DWG
+# converted uses the CloudConvert account's credits, local ones too. Or try it against the stand-in:
+# node scripts/fake-cloudconvert.mjs, then CLOUDCONVERT_BASE=http://127.0.0.1:7410/v2 and its key.
+CLOUDCONVERT_API_KEY=
+# Or, without a CloudConvert key, an Autodesk Platform Services app's client id and secret. Neither
+# set, DWG import is off and the editor says how to convert one to DXF. Every DWG converted through
+# APS costs Flex tokens, local ones too.
 APS_CLIENT_ID=
 APS_CLIENT_SECRET=

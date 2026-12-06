@@ -1070,7 +1070,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 	let pending = null;
 
 	// A file chosen (Import, a drop, or Replace drawing): read, and its card opened. A DWG is converted
-	// to DXF by Autodesk first (convertDwg) and then opened as the DXF it became; a binary DXF is
+	// to DXF on the server first (convertDwg) and then opened as the DXF it became; a binary DXF is
 	// refused, saying how to get an ASCII one.
 	async function openFile( file, { replace = null } = {} ) {
 
@@ -1089,16 +1089,16 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 	}
 
-	// A DWG's bytes sent to the server (worker/drive/dwg.js: AutoCAD in Autodesk's cloud saves it as
+	// A DWG's bytes sent to the server (worker/drive/dwg.js: CloudConvert, or AutoCAD in Autodesk's cloud, saves it as
 	// DXF), and the DXF's bytes back. What's stored is the underlay made from the DXF, as for any DXF.
-	// Where DWG import isn't set up (no Autodesk keys, or a server without the route), it says how to
+	// Where DWG import isn't set up (no converter's keys, or a server without the route), it says how to
 	// convert it instead.
 	async function convertDwg( file, bytes ) {
 
 		const convertIt = `In AutoCAD use Save As and pick a DXF type (AutoCAD 2018 DXF is fine), or convert it with a free DWG to DXF converter (ODA File Converter), then import the .dxf.`;
 		if ( ! isDwg( bytes ) ) throw new DxfError( `${ file.name } isn't a DWG (a DWG starts with AC10): is it another kind of file renamed? ${ convertIt }` );
 		if ( bytes.length > DWG_BYTES ) throw new DxfError( `${ file.name } is ${ Math.round( bytes.length / 1048576 ) } MB, more than the ${ DWG_BYTES / 1048576 } MB a DWG can be here. Purge it and leave out what isn't needed (or bind fewer xrefs), or save it as DXF: ${ convertIt }` );
-		showBanner( `Converting ${ file.name } with Autodesk… (this can take up to a minute)`, 240000 );
+		showBanner( `Converting ${ file.name }… this can take up to a minute`, 240000 );
 		let res;
 		try {
 
@@ -1121,9 +1121,9 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		const reason = said.reason ?? ( res.status === 401 ? 'sign-in' : res.status === 404 || res.status === 405 ? 'off' : 'failed' );
 		const why = {
 			off: `${ file.name } is a DWG, AutoCAD's own format. DWG import is coming; until then: ${ convertIt }`,
-			'sign-in': `Sign in to import a DWG (it's converted to DXF by Autodesk), or: ${ convertIt }`,
+			'sign-in': `Sign in to import a DWG (it's converted to DXF on the server), or: ${ convertIt }`,
 			'too-big': `${ file.name } is too big to convert (${ said.error ?? `over ${ DWG_BYTES / 1048576 } MB` }). Purge it, or: ${ convertIt }`,
-			'not-dwg': `${ file.name } isn't a DWG Autodesk can read. ${ convertIt }`,
+			'not-dwg': `${ file.name } isn't a DWG that can be read. ${ convertIt }`,
 			busy: `${ file.name } wasn't converted: ${ said.error ?? 'too many at once' }.`,
 		}[ reason ] ?? `${ file.name } wasn't converted: ${ said.error ?? `the server answered ${ res.status }` }.${ /DXF/.test( said.error ?? '' ) ? '' : ` ${ convertIt }` }`;
 		throw new DxfError( why );
@@ -1482,7 +1482,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 	}
 
-	// The library's Import button takes .dxf, .dwg (converted by Autodesk) and .pdf.
+	// The library's Import button takes .dxf, .dwg (converted on the server) and .pdf.
 	sidebar.addImporter?.( file => /\.(dxf|dwg|pdf)$/i.test( file.name ), file => openFile( file ) );
 
 	const api = {
