@@ -245,7 +245,7 @@ function contactPage( contact ) {
 // should read the Terms, Privacy Policy and Refunds once before Build Pro is sold, and they change
 // here when what Build does changes.
 
-export const BUILD_UPDATED = '4 December 2026';
+export const BUILD_UPDATED = '6 December 2026';
 // As Checkout charges them (docs/build.md, "The owner's steps"): change them with the Stripe prices
 // and BUILD_PRICE_LABEL_MONTHLY and BUILD_PRICE_LABEL_ANNUAL, never one without the others.
 export const BUILD_PRICES = { monthly: 'US$5 a month', annual: 'US$50 a year' };
@@ -493,7 +493,7 @@ function buildPrivacy( contact ) {
 		<li><b>Google</b> provides the 3D map: your browser asks Google for it directly, so Google sees your IP address and the area you're looking at. Google also runs sign-in when you press its button. Google's use is under the <a href="${ GOOGLE_PRIVACY }">Google Privacy Policy</a>.</li>
 		<li><b>Stripe</b> takes payments and works out tax, under <a href="https://stripe.com/privacy">its privacy policy</a>.</li>
 		<li><b>OpenStreetMap</b> answers address searches through our server, so it never sees your IP address; so does Google's Geocoding service, for street addresses OpenStreetMap can't place exactly.</li>
-		<li><b>Autodesk</b> converts a DWG drawing you import to DXF (with AutoCAD, in Autodesk Platform Services): the file is sent to Autodesk through our server, and deleted from Autodesk's storage once it's converted. Autodesk's use is under <a href="https://www.autodesk.com/company/legal-notices-trademarks/privacy-statement">its privacy statement</a>.</li>
+		<li><b>CloudConvert</b> (Lunaweb GmbH, Germany) or <b>Autodesk</b>, whichever our server is set up with, converts a DWG drawing you import to DXF: the file is sent there through our server, without your name or account, and deleted from their storage once it's converted (CloudConvert deletes anything left after 24 hours in any case). CloudConvert's use is under <a href="https://cloudconvert.com/privacy">its privacy policy</a>, Autodesk's under <a href="https://www.autodesk.com/company/legal-notices-trademarks/privacy-statement">its privacy statement</a>.</li>
 		<li><b>Anthropic</b> (or another AI app's maker), only if you connect its app, under your own agreement with it.</li>
 	</ul>
 	<p>Nothing is sold, or shared for advertising. These services keep data in the United States and elsewhere outside Canada, where other laws apply; we use them under their data protection terms, including the safeguards they offer for information from the EU and the UK.</p>

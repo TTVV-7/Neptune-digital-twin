@@ -89,7 +89,7 @@ const ROUTES = [
 	[ 'GET', 'shared-items', () => json( { items: [] } ) ],
 	[ 'GET', 'placements', () => json( { placements: {} } ) ],
 ];
-// And POST dwg-to-dxf: a DWG converted to DXF by Autodesk (dwg.js), taken before these (buildApi).
+// And POST dwg-to-dxf: a DWG converted to DXF by CloudConvert or Autodesk (dwg.js), taken before these (buildApi).
 
 export function isBuildApi( url ) {
 

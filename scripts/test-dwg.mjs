@@ -1,15 +1,23 @@
-// npm run test:dwg: DWG import (worker/drive/dwg.js) against a stand-in for Autodesk Platform
-// Services on this machine (scripts/fake-aps.mjs), in World Drive's Worker under wrangler dev with
-// its migrations applied to a fresh local database. POST /build/app/api/dwg-to-dxf: a DWG converted
-// (the token, the transient bucket, the signed S3 upload, the Activity and its alias, the WorkItem
-// polled, the DXF fetched and both objects deleted), the same file again from the cache with no
-// WorkItem, too big, not a DWG, not signed in, not sent as bytes, a conversion that fails (its report
-// in the logs, a plain message), one that takes too long, and an account's day of conversions used
-// up; without the APS secrets, 503 "DWG import isn't set up yet". The APS client on its own: a new
-// engine makes a new version of the Activity and moves its alias; APS_DA_NICKNAME is set while it
-// can be. And the MCP server's import_underlay taking a DWG (base64) the same way.
+// npm run test:dwg: DWG import (worker/drive/dwg.js) against stand-ins for CloudConvert
+// (scripts/fake-cloudconvert.mjs) and Autodesk Platform Services (scripts/fake-aps.mjs) on this
+// machine, in World Drive's Worker under wrangler dev with its migrations applied to a fresh local
+// database. Which provider: CloudConvert when its key is set, even with the APS secrets there too;
+// APS with only its secrets; neither, 503 "DWG import isn't set up yet".
 //
-// TEST_DWG_PORT picks the Worker's port (TEST_DWG_OFF_PORT the second's, without the secrets).
+// Through CloudConvert, POST /build/app/api/dwg-to-dxf: a DWG converted (the job of three tasks, the
+// upload form with the file last, the job polled, the DXF fetched from the export URL, the job
+// deleted), the same file again from the cache with no job, too big, not a DWG, not signed in, not
+// sent as bytes, a conversion that fails (the task's message in the logs, trimmed; a plain message),
+// credits used up (402 on the job, or a task's CREDITS_EXCEEDED), CloudConvert's rate limit, one
+// that takes too long, a wrong key, and an account's day of conversions used up. Through APS (only
+// its secrets set): the token, the transient bucket, the signed S3 upload, the Activity and its
+// alias, the WorkItem polled, the DXF fetched and both objects deleted; the cache; a failure (its
+// report in the logs); a timeout. The APS client on its own: a new engine makes a new version of
+// the Activity and moves its alias; APS_DA_NICKNAME is set while it can be. And the MCP server's
+// import_underlay taking a DWG (base64) the same way.
+//
+// TEST_DWG_PORT picks the CloudConvert Worker's port, TEST_DWG_OFF_PORT the one with neither
+// provider's (PORT + 1), TEST_DWG_APS_PORT the APS one's (PORT + 2).
 
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
@@ -18,17 +26,22 @@ import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { CLIENT_ID, makeKey, makeToken, serveKeys, startWorker } from './worker-harness.mjs';
 import { FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, startFakeAps } from './fake-aps.mjs';
-import { ACTIVITY, ALIAS, DWG_BYTES, ENGINE, SCRIPT, apsClient, bucketOf } from '../worker/drive/dwg.js';
+import { FAKE_CC_KEY, startFakeCloudConvert } from './fake-cloudconvert.mjs';
+import { ACTIVITY, ALIAS, CC_TASKS, DWG_BYTES, ENGINE, SCRIPT, apsClient, bucketOf, cloudConvertJob, convertDwg, dwgOn, dwgProvider } from '../worker/drive/dwg.js';
 import { parseDxf } from '../src/dxf.js';
 
 const PORT = Number( process.env.TEST_DWG_PORT ) || 7401;
 const OFF_PORT = Number( process.env.TEST_DWG_OFF_PORT ) || PORT + 1;
+const APS_PORT = Number( process.env.TEST_DWG_APS_PORT ) || PORT + 2;
 const DXF = readFileSync( join( import.meta.dirname, 'fixtures', 'r2000-site-mm.dxf' ) );
 const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
-const PER_ACCOUNT = 3;
+// Conversions an account may start a day on the CloudConvert Worker: the suite's six, then refused.
+const PER_ACCOUNT = 6;
 
+let cc;
 let aps;
 let server;
+let apsServer;
 let off;
 let keys;
 let googleKey;
@@ -66,7 +79,7 @@ async function signIn( worker, claims ) {
 
 }
 
-// Until `check()` is true, or a couple of seconds have gone (the Worker deletes OSS's objects after it answers).
+// Until `check()` is true, or a couple of seconds have gone (the Worker cleans up after it answers).
 async function until( check ) {
 
 	for ( let i = 0; i < 40 && ! check(); i ++ ) await new Promise( resolve => setTimeout( resolve, 50 ) );
@@ -76,14 +89,18 @@ async function until( check ) {
 
 before( async () => {
 
+	cc = await startFakeCloudConvert( { dxf: DXF } );
 	aps = await startFakeAps( { dxf: DXF } );
 	googleKey = await makeKey( 'dwg-key-1' );
 	keys = await serveKeys( [ googleKey.jwk ] );
 	const vars = { GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_JWKS_URL: keys.url, ADMIN_EMAILS: 'boss@example.com', TEST_CLOCK: 'header', MCP_HOURLY: '200' };
+	const apsVars = { APS_CLIENT_ID: FAKE_CLIENT_ID, APS_CLIENT_SECRET: FAKE_CLIENT_SECRET, APS_BASE: aps.base, APS_DA_POLL_MS: '40', APS_DA_TIMEOUT_MS: '1500' };
+	// CloudConvert's key and APS's secrets both: CloudConvert should be the one used.
 	server = await startWorker( { port: PORT, config: 'wrangler.drive.jsonc', without: [ 'DWG_CONVERTS' ], vars: {
-		...vars, APS_CLIENT_ID: FAKE_CLIENT_ID, APS_CLIENT_SECRET: FAKE_CLIENT_SECRET, APS_BASE: aps.base, APS_DA_POLL_MS: '40', APS_DA_TIMEOUT_MS: '1500', DWG_PER_ACCOUNT_DAILY: String( PER_ACCOUNT ),
+		...vars, ...apsVars, CLOUDCONVERT_API_KEY: FAKE_CC_KEY, CLOUDCONVERT_BASE: cc.base, CLOUDCONVERT_POLL_MS: '40', CLOUDCONVERT_TIMEOUT_MS: '1500', DWG_PER_ACCOUNT_DAILY: String( PER_ACCOUNT ),
 	} } );
 	off = await startWorker( { port: OFF_PORT, config: 'wrangler.drive.jsonc', vars } );
+	apsServer = await startWorker( { port: APS_PORT, config: 'wrangler.drive.jsonc', without: [ 'DWG_CONVERTS' ], vars: { ...vars, ...apsVars } } );
 
 } );
 
@@ -91,15 +108,50 @@ after( async () => {
 
 	server?.stop();
 	off?.stop();
+	apsServer?.stop();
 	keys?.close();
+	await cc?.close();
 	await aps?.close();
 
 } );
 
-describe( 'POST dwg-to-dxf', () => {
+describe( 'which provider', () => {
+
+	test( 'CloudConvert when its key is set, whatever else is; else APS with both its secrets; else none', () => {
+
+		const apsKeys = { APS_CLIENT_ID: 'id', APS_CLIENT_SECRET: 'secret' };
+		assert.equal( dwgProvider( { CLOUDCONVERT_API_KEY: 'k' } ), 'cloudconvert' );
+		assert.equal( dwgProvider( { CLOUDCONVERT_API_KEY: 'k', ...apsKeys } ), 'cloudconvert' );
+		assert.equal( dwgProvider( apsKeys ), 'aps' );
+		assert.equal( dwgProvider( { ...apsKeys, CLOUDCONVERT_API_KEY: '  ' } ), 'aps' );
+		assert.equal( dwgProvider( { APS_CLIENT_ID: 'id' } ), null );
+		assert.equal( dwgProvider( {} ), null );
+		assert.equal( dwgOn( {} ), false );
+		assert.equal( dwgOn( { CLOUDCONVERT_API_KEY: 'k' } ), true );
+
+	} );
+
+	test( 'the job: upload, convert dwg to dxf from it, export a URL of that; more convert options merged in', () => {
+
+		const job = cloudConvertJob();
+		assert.deepEqual( job.tasks, {
+			[ CC_TASKS.upload ]: { operation: 'import/upload' },
+			[ CC_TASKS.convert ]: { operation: 'convert', input: CC_TASKS.upload, input_format: 'dwg', output_format: 'dxf' },
+			[ CC_TASKS.export ]: { operation: 'export/url', input: CC_TASKS.convert },
+		} );
+		const more = cloudConvertJob( { engine_version: '1', input_format: 'pdf' } ).tasks[ CC_TASKS.convert ];
+		assert.equal( more.engine_version, '1' );
+		assert.equal( more.input_format, 'dwg', 'the options can\'t change what\'s converted' );
+
+	} );
+
+} );
+
+describe( 'POST dwg-to-dxf through CloudConvert', () => {
 
 	let cookie;
 	const first = fakeDwg( 'first' );
+	const api = () => cc.requests.filter( r => r.path.startsWith( '/v2/' ) );
 
 	before( async () => {
 
@@ -107,7 +159,7 @@ describe( 'POST dwg-to-dxf', () => {
 
 	} );
 
-	test( 'without the APS secrets: 503, not set up yet', async () => {
+	test( 'with neither provider\'s keys: 503, not set up yet', async () => {
 
 		const offCookie = await signIn( off, { sub: 'dwg-off', email: 'olly@example.com' } );
 		const res = await convert( off, first, { cookie: offCookie } );
@@ -115,11 +167,12 @@ describe( 'POST dwg-to-dxf', () => {
 		assert.deepEqual( res.json, { error: 'DWG import isn\'t set up yet', reason: 'off' } );
 		// Signed out too: it's off whoever asks.
 		assert.equal( ( await convert( off, first ) ).json.reason, 'off' );
+		assert.equal( cc.requests.length, 0 );
 		assert.equal( aps.requests.length, 0 );
 
 	} );
 
-	test( 'refused before Autodesk is asked: signed out, not bytes, another site, not a DWG, too big', async () => {
+	test( 'refused before anyone is asked: signed out, not bytes, another site, not a DWG, too big', async () => {
 
 		assert.equal( ( await convert( server, first ) ).status, 401 );
 		assert.equal( ( await convert( server, first, { cookie, type: 'application/json' } ) ).status, 415 );
@@ -137,11 +190,12 @@ describe( 'POST dwg-to-dxf', () => {
 		assert.match( tooBig.json.error, /more than 50 MB/ );
 		const get = await fetch( `${ server.base }/build/app/api/dwg-to-dxf` );
 		assert.equal( get.status, 405 );
+		assert.equal( cc.requests.length, 0 );
 		assert.equal( aps.requests.length, 0 );
 
 	} );
 
-	test( 'a DWG converted through APS: token, bucket, upload, Activity, WorkItem, DXF, clean-up', async () => {
+	test( 'a DWG converted by CloudConvert (APS\'s secrets set too, and not used): job, upload, polls, DXF, job deleted', async () => {
 
 		const res = await convert( server, first, { cookie } );
 		assert.equal( res.status, 200, res.body.toString() );
@@ -149,6 +203,171 @@ describe( 'POST dwg-to-dxf', () => {
 		assert.equal( res.headers.get( 'x-dwg-cached' ), '0' );
 		assert.deepEqual( res.body, DXF );
 		assert.ok( parseDxf( new Uint8Array( res.body ) ).lines.length );
+		assert.equal( aps.requests.length, 0, 'APS isn\'t asked when CloudConvert\'s key is set' );
+
+		assert.ok( await until( () => cc.state.deleted === 1 ), 'the job is deleted' );
+		const asked = cc.requests.map( r => `${ r.method } ${ r.path.replace( /\/v2\/jobs\/[\w-]+/, '/v2/jobs/:id' ).replace( /\/upload\/[\w-]+/, '/upload/:task' ).replace( /\/files\/[\w-]+\//, '/files/:id/' ) }` );
+		assert.equal( asked[ 0 ], 'POST /v2/jobs' );
+		assert.equal( asked[ 1 ], 'POST /upload/:task' );
+		assert.ok( asked.slice( 2, -2 ).length >= 1 && asked.slice( 2, -2 ).every( a => a === 'GET /v2/jobs/:id' ), asked.join( '\n' ) );
+		assert.deepEqual( asked.slice( -2 ), [ 'GET /files/:id/drawing.dxf', 'DELETE /v2/jobs/:id' ] );
+
+		// The key goes with every API call, and never to the upload form or the file URL.
+		for ( const r of cc.requests ) assert.equal( r.auth, r.path.startsWith( '/v2/' ) ? `Bearer ${ FAKE_CC_KEY }` : null, r.path );
+		const job = cc.requests[ 0 ].body;
+		assert.equal( job.tasks[ CC_TASKS.upload ].operation, 'import/upload' );
+		assert.deepEqual( job.tasks[ CC_TASKS.convert ], { operation: 'convert', input: CC_TASKS.upload, input_format: 'dwg', output_format: 'dxf' } );
+		assert.deepEqual( job.tasks[ CC_TASKS.export ], { operation: 'export/url', input: CC_TASKS.convert } );
+		// The form's parameters, then the file last, named by its fingerprint, not the person's name for it.
+		const fields = cc.requests[ 1 ].fields;
+		assert.deepEqual( fields.slice( 0, -1 ).map( ( [ n ] ) => n ), [ 'expires', 'max_file_count', 'max_file_size', 'redirect', 'signature' ] );
+		const [ fileField, file ] = fields.at( -1 );
+		assert.equal( fileField, 'file' );
+		assert.equal( file.filename, `${ createHash( 'sha256' ).update( first ).digest( 'hex' ).slice( 0, 16 ) }.dwg` );
+		assert.equal( file.size, first.length );
+		assert.equal( cc.jobs.size, 0 );
+
+	} );
+
+	test( 'the same DWG again comes from the cache: no job, nothing sent to CloudConvert', async () => {
+
+		const before = cc.requests.length;
+		const res = await convert( server, first, { cookie } );
+		assert.equal( res.status, 200 );
+		assert.equal( res.headers.get( 'x-dwg-cached' ), '1' );
+		assert.deepEqual( res.body, DXF );
+		assert.equal( cc.requests.length, before );
+		assert.equal( cc.state.jobs, 1 );
+		assert.equal( server.d1( 'SELECT COUNT(*) AS n FROM dwg_cache' )[ 0 ].n, 1 );
+		// A cache hit isn't counted against the day's conversions.
+		assert.equal( server.d1( 'SELECT count FROM dwg_accounts' )[ 0 ].count, 1 );
+
+	} );
+
+	test( 'a conversion that fails: 502 with a plain message, the failed task\'s message (trimmed) in the logs, the job deleted', async () => {
+
+		cc.state.mode = 'fail';
+		const res = await convert( server, fakeDwg( 'broken' ), { cookie, name: 'broken.dwg' } );
+		cc.state.mode = 'ok';
+		assert.equal( res.status, 502 );
+		assert.equal( res.json.reason, 'failed' );
+		assert.match( res.json.error, /CloudConvert couldn't convert it.*Save it as DXF/ );
+		const logged = /DWG broken\.dwg: CloudConvert job [\w-]+ ended error: task convert-dwg \(convert\) CONVERSION_FAILED: (Conversion failed[^\n]*)/;
+		assert.ok( await until( () => logged.test( server.log() ) ), server.log().slice( - 2000 ) );
+		const message = logged.exec( server.log() )[ 1 ].trimEnd();
+		// (Its 1,400 or so characters cut to 500, and "...": the log line may carry a few more of the log's own.)
+		assert.ok( message.length < 520 && message.includes( '...' ), `trimmed: ${ message.length } ${ message }` );
+		assert.ok( await until( () => cc.state.deleted === 2 ) );
+		// Nothing cached for it.
+		assert.equal( server.d1( 'SELECT COUNT(*) AS n FROM dwg_cache' )[ 0 ].n, 1 );
+
+	} );
+
+	test( 'CloudConvert\'s credits used up (402 on the job, or a task\'s CREDITS_EXCEEDED): 429, said plainly', async () => {
+
+		cc.state.mode = 'credits';
+		const refused = await convert( server, fakeDwg( 'no credits' ), { cookie } );
+		cc.state.mode = 'task-credits';
+		const failed = await convert( server, fakeDwg( 'no credits in the task' ), { cookie } );
+		cc.state.mode = 'ok';
+		for ( const res of [ refused, failed ] ) {
+
+			assert.equal( res.status, 429 );
+			assert.equal( res.json.reason, 'busy' );
+			assert.match( res.json.error, /conversions are used up \(the conversion service's allowance\).*save it as DXF/ );
+
+		}
+
+		assert.ok( await until( () => /POST \/jobs answered 402: .*CREDITS_EXCEEDED/.test( server.log() ) ) );
+		assert.ok( await until( () => /ended error: task convert-dwg \(convert\) CREDITS_EXCEEDED/.test( server.log() ) ) );
+
+	} );
+
+	test( 'CloudConvert\'s rate limit (429): busy, try again in a minute', async () => {
+
+		cc.state.mode = 'rate';
+		const res = await convert( server, fakeDwg( 'too fast' ), { cookie } );
+		cc.state.mode = 'ok';
+		assert.equal( res.status, 429 );
+		assert.equal( res.json.reason, 'busy' );
+		assert.match( res.json.error, /busy just now: wait a minute/ );
+
+	} );
+
+	test( 'one that takes too long: 504, and its job deleted', async () => {
+
+		cc.state.mode = 'hang';
+		const deleted = cc.state.deleted;
+		const res = await convert( server, fakeDwg( 'slow' ), { cookie } );
+		cc.state.mode = 'ok';
+		assert.equal( res.status, 504 );
+		assert.equal( res.json.reason, 'timeout' );
+		assert.match( res.json.error, /took too long/ );
+		assert.ok( await until( () => cc.state.deleted === deleted + 1 ) );
+
+	} );
+
+	test( 'an account\'s day of conversions used up: 429; a file converted before still comes', async () => {
+
+		assert.equal( server.d1( 'SELECT count FROM dwg_accounts' )[ 0 ].count, PER_ACCOUNT );
+		const jobs = cc.state.jobs;
+		const res = await convert( server, fakeDwg( 'one more' ), { cookie } );
+		assert.equal( res.status, 429 );
+		assert.equal( res.json.reason, 'busy' );
+		assert.match( res.json.error, /today's DWGs/ );
+		assert.equal( cc.state.jobs, jobs );
+		assert.equal( ( await convert( server, first, { cookie } ) ).status, 200 );
+		// Someone else still can.
+		const other = await signIn( server, { sub: 'dwg-2', email: 'eve@example.com' } );
+		assert.equal( ( await convert( server, fakeDwg( 'eve' ), { cookie: other } ) ).status, 200 );
+		assert.equal( aps.requests.length, 0 );
+
+	} );
+
+	test( 'a wrong key: CloudConvert turns it away, and the person is told it isn\'t working', async () => {
+
+		const fresh = await startFakeCloudConvert( { dxf: DXF } );
+		const log = console.error;
+		console.error = () => {};
+		try {
+
+			const env = { CLOUDCONVERT_BASE: fresh.base, CLOUDCONVERT_API_KEY: 'wrong', APS_CLIENT_ID: FAKE_CLIENT_ID, APS_CLIENT_SECRET: FAKE_CLIENT_SECRET, APS_BASE: aps.base };
+			await assert.rejects( convertDwg( { env }, new Uint8Array( fakeDwg( 'x' ) ), { account: { id: 1 } } ), err => err.status === 503 && err.reason === 'off' && /CloudConvert turned the server's key away/.test( err.message ) );
+			assert.equal( fresh.state.jobs, 0 );
+
+		} finally {
+
+			console.error = log;
+			await fresh.close();
+
+		}
+
+	} );
+
+} );
+
+describe( 'POST dwg-to-dxf through APS (only its secrets set)', () => {
+
+	let cookie;
+	const first = fakeDwg( 'aps first' );
+
+	before( async () => {
+
+		cookie = await signIn( apsServer, { sub: 'dwg-aps', email: 'abe@example.com', name: 'Abe Autodesk' } );
+		aps.requests.length = 0;
+
+	} );
+
+	test( 'a DWG converted through APS: token, bucket, upload, Activity, WorkItem, DXF, clean-up', async () => {
+
+		const ccBefore = cc.requests.length;
+		const res = await convert( apsServer, first, { cookie } );
+		assert.equal( res.status, 200, res.body.toString() );
+		assert.equal( res.headers.get( 'content-type' ), 'application/dxf' );
+		assert.equal( res.headers.get( 'x-dwg-cached' ), '0' );
+		assert.deepEqual( res.body, DXF );
+		assert.ok( parseDxf( new Uint8Array( res.body ) ).lines.length );
+		assert.equal( cc.requests.length, ccBefore, 'CloudConvert isn\'t asked without its key' );
 
 		const asked = aps.requests.map( r => `${ r.method } ${ r.path.replace( /\/objects\/[^/]+/, '/objects/:key' ).replace( /\/(put|get)\/[\w-]+$/, '/$1/:id' ).replace( /workitems\/\w+/, 'workitems/:id' ) }` );
 		const bucket = bucketOf( FAKE_CLIENT_ID );
@@ -195,57 +414,40 @@ describe( 'POST dwg-to-dxf', () => {
 	test( 'the same DWG again comes from the cache: no WorkItem, nothing sent to APS', async () => {
 
 		const before = aps.requests.length;
-		const res = await convert( server, first, { cookie } );
+		const res = await convert( apsServer, first, { cookie } );
 		assert.equal( res.status, 200 );
 		assert.equal( res.headers.get( 'x-dwg-cached' ), '1' );
 		assert.deepEqual( res.body, DXF );
 		assert.equal( aps.requests.length, before );
 		assert.equal( aps.state.workitems, 1 );
-		assert.equal( server.d1( 'SELECT COUNT(*) AS n FROM dwg_cache' )[ 0 ].n, 1 );
+		assert.equal( apsServer.d1( 'SELECT COUNT(*) AS n FROM dwg_cache' )[ 0 ].n, 1 );
 
 	} );
 
 	test( 'a conversion that fails: 502 with a plain message, and the report in the logs', async () => {
 
 		aps.state.mode = 'fail';
-		const res = await convert( server, fakeDwg( 'broken' ), { cookie, name: 'broken.dwg' } );
+		const res = await convert( apsServer, fakeDwg( 'broken' ), { cookie, name: 'broken.dwg' } );
 		aps.state.mode = 'ok';
 		assert.equal( res.status, 502 );
 		assert.equal( res.json.reason, 'failed' );
 		assert.match( res.json.error, /Autodesk couldn't convert it.*Save it as DXF/ );
-		assert.ok( await until( () => /DWG broken\.dwg: WorkItem \w+ ended failedInstructions\. Report: .*Drawing file is not valid/s.test( server.log() ) ), server.log().slice( - 2000 ) );
+		assert.ok( await until( () => /DWG broken\.dwg: WorkItem \w+ ended failedInstructions\. Report: .*Drawing file is not valid/s.test( apsServer.log() ) ), apsServer.log().slice( - 2000 ) );
 		assert.ok( await until( () => aps.objectKeys().length === 0 ) );
 		// Nothing cached for it.
-		assert.equal( server.d1( 'SELECT COUNT(*) AS n FROM dwg_cache' )[ 0 ].n, 1 );
+		assert.equal( apsServer.d1( 'SELECT COUNT(*) AS n FROM dwg_cache' )[ 0 ].n, 1 );
 
 	} );
 
 	test( 'one that takes too long: 504, and its WorkItem cancelled', async () => {
 
 		aps.state.mode = 'hang';
-		const res = await convert( server, fakeDwg( 'slow' ), { cookie } );
+		const res = await convert( apsServer, fakeDwg( 'slow' ), { cookie } );
 		aps.state.mode = 'ok';
 		assert.equal( res.status, 504 );
 		assert.equal( res.json.reason, 'timeout' );
 		assert.match( res.json.error, /took too long/ );
 		assert.ok( aps.requests.some( r => r.method === 'DELETE' && /\/workitems\//.test( r.path ) ) );
-
-	} );
-
-	test( 'an account\'s day of conversions used up: 429; a file converted before still comes', async () => {
-
-		const used = server.d1( 'SELECT count FROM dwg_accounts' )[ 0 ].count;
-		assert.equal( used, PER_ACCOUNT );
-		const items = aps.state.workitems;
-		const res = await convert( server, fakeDwg( 'one more' ), { cookie } );
-		assert.equal( res.status, 429 );
-		assert.equal( res.json.reason, 'busy' );
-		assert.match( res.json.error, /today's DWGs/ );
-		assert.equal( aps.state.workitems, items );
-		assert.equal( ( await convert( server, first, { cookie } ) ).status, 200 );
-		// Someone else still can.
-		const other = await signIn( server, { sub: 'dwg-2', email: 'eve@example.com' } );
-		assert.equal( ( await convert( server, fakeDwg( 'eve' ), { cookie: other } ) ).status, 200 );
 
 	} );
 
@@ -299,7 +501,6 @@ describe( 'the APS client on its own', () => {
 
 	test( 'wrong secrets: Autodesk turns the token away, and the person is told it isn\'t working', async () => {
 
-		const { convertDwg } = await import( '../worker/drive/dwg.js' );
 		const fresh = await startFakeAps( { dxf: DXF } );
 		const log = console.error;
 		console.error = () => {};
@@ -392,19 +593,21 @@ describe( 'the MCP server\'s import_underlay', () => {
 
 	} );
 
-	test( 'a DWG (base64) is converted by Autodesk and imported as its DXF', async () => {
+	test( 'a DWG (base64) is converted (by CloudConvert, its key set) and imported as its DXF', async () => {
 
 		const listed = await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: ++ rpcId, method: 'tools/list', params: {} }, headers: { Authorization: `Bearer ${ tokens.access_token }` } } );
 		const tool_ = listed.json.result.tools.find( t => t.name === 'import_underlay' );
 		assert.ok( tool_.inputSchema.properties.dwg );
-		assert.match( tool_.description, /\.dwg.*converted to DXF by Autodesk/ );
+		assert.match( tool_.description, /\.dwg.*converted to DXF first.*CloudConvert/ );
 
 		const project = ( await tool( 'create_project', { name: 'DWG', blank: true } ) ).value.project_id;
-		const items = aps.state.workitems;
+		const jobs = cc.state.jobs;
+		const apsAsked = aps.requests.length;
 		const imported = await tool( 'import_underlay', { project_id: project, dwg: fakeDwg( 'mcp' ).toString( 'base64' ), name: 'plan.dwg', placement: 'site' } );
 		assert.equal( imported.error, false, imported.text );
-		assert.match( imported.text, /^Imported plan\.dwg \(index 0\) \(converted to DXF by Autodesk\) as a CAD underlay: units mm/ );
-		assert.equal( aps.state.workitems, items + 1 );
+		assert.match( imported.text, /^Imported plan\.dwg \(index 0\) \(converted from DWG to DXF\) as a CAD underlay: units mm/ );
+		assert.equal( cc.state.jobs, jobs + 1 );
+		assert.equal( aps.requests.length, apsAsked );
 		const got = ( await tool( 'get_project', { project_id: project } ) ).value;
 		assert.equal( got.items[ 0 ].name ?? got.items[ 0 ].underlay?.file, 'plan' );
 
