@@ -5577,7 +5577,7 @@ The admin page's **Feature requests** card lists the newest 200, open ones first
 ## Your map
 
 The profile card on the globe's panel has **🗺️ Your map** (and since 2026-12-06 so has the corner
-button's Account & settings panel, under Your progress beside 🏆 Achievements: `me-panel.js`) (`src/drive-app/my-map.js` and
+button's Account & settings panel, under Your progress with 🏅 Achievements and 🔭 Discoveries: `me-panel.js`) (`src/drive-app/my-map.js` and
 `my-map.css`, a chunk of their own loaded when it's opened): NASA's Blue Marble (`/earth/colour.webp`,
 the globe's own picture) with a dot for every Earth area the player has driven (levels' areas,
 about 11 km across, `live-protocol.js`'s cells, drawn at their size once zoomed in that far) and a

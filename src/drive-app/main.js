@@ -1170,6 +1170,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	setUpMePanel( {
 		buttons: [ ...document.querySelectorAll( '.me-open' ) ], pause: $( 'pause' ), accounts: supporter.on, openPass,
 		openAchievements: () => openAchievements(), openMap: () => openMap(),
+		openDiscoveries: () => {
+
+			if ( state.mode === 'driving' ) pauseDrive();
+			finds.openBook( offEarth() ? world : undefined );
+
+		},
 		beforeOpen: () => state.mode === 'driving' && pauseDrive(),
 	} );
 

@@ -119,8 +119,27 @@ dialog#me::backdrop {
 
 #me .progress-buttons {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 8px;
+	gap: 6px;
+}
+
+#me .progress-buttons button {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	padding: 10px 12px;
+	border: 1px solid rgba( 255, 255, 255, 0.1 );
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.05 );
+	color: inherit;
+	font: 700 15px/1.2 var( --font );
+	text-align: left;
+	cursor: pointer;
+}
+
+#me .progress-buttons button:hover,
+#me .progress-buttons button:focus-visible {
+	background: rgba( 255, 255, 255, 0.1 );
 }
 
 #me .progress-buttons button[hidden] {
