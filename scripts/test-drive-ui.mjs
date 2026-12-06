@@ -8463,6 +8463,27 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 
 	}
 
+	test( 'visits by country, by name, most first, unknown and Tor named', async () => {
+
+		const rows = [ [ 'visit', 'all', 100 ], [ 'country', 'US', 50 ], [ 'country', 'GB', 30 ], [ 'country', 'NZ', 12 ], [ 'country', 'XX', 5 ], [ 'country', 'T1', 3 ] ]
+			.map( ( [ metric, key, n ] ) => [ TODAY, metric, key, n ] );
+		const page = await adminPage( { rows } );
+		try {
+
+			await page.locator( '#countries' ).waitFor();
+			const names = await page.locator( '#countries td.name' ).allTextContents();
+			assert.deepEqual( names, [ 'United States', 'United Kingdom', 'New Zealand', 'Unknown', 'Tor' ] );
+			assert.deepEqual( await page.locator( '#countries td.num' ).allTextContents(), [ '50', '30', '12', '5', '3' ] );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
 	test( 'long notes in the cards wrap, never widening the page; rides by the game\'s names', async () => {
 
 		const rows = [ [ 'visit', 'all', 900 ], [ 'pass', 'open', 775 ], [ 'pass', 'pitch', 560 ], [ 'pass', 'buy', 20 ], [ 'pass', 'buy_day', 24 ], [ 'pass', 'buy_month', 16 ], [ 'pass', 'ask_signin', 117 ],

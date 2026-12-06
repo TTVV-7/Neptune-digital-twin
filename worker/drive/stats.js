@@ -163,13 +163,17 @@ const VISIT_KINDS = new Set( [ 'earth', 'earth_supporter', 'owner', ...OFF_EARTH
 // A visit handed out at `now`: counted for the day and its hour (UTC). again: an Earth drive asked
 // for by a page that was counted as a visit already (its globe's or a link's), so only where it went
 // is counted, not another visit. Never in the visit's way: a count that fails is only logged.
-export async function countVisit( env, now, kind = '', { again = false } = {} ) {
+// country: Cloudflare's two letters for where the request came from (request.cf.country), counted
+// once a visit as a tally for the day (metric 'country'): only the country, never the address or
+// anything else of who, so it needs no cookie or consent either.
+export async function countVisit( env, now, kind = '', { again = false, country = '' } = {} ) {
 
 	try {
 
 		if ( ! env.DB ) return;
 		const hour = String( new Date( now ).getUTCHours() ).padStart( 2, '0' );
 		const counts = again ? [] : [ [ 'visit', 'all', 1 ], [ 'visit_hour', hour, 1 ] ];
+		if ( ! again ) counts.push( [ 'country', countryOf( country ), 1 ] );
 		// Where the visit went (VISIT_KINDS): the Earth, or another world and why.
 		if ( VISIT_KINDS.has( kind ) ) counts.push( [ 'visit_kind', kind, 1 ] );
 		if ( ! counts.length ) return;
@@ -180,6 +184,14 @@ export async function countVisit( env, now, kind = '', { again = false } = {} ) 
 		console.error( 'Stats', err?.name, err?.message );
 
 	}
+
+}
+
+// Cloudflare's country code as counted: two capital letters (or a letter and a digit, as its T1 for
+// Tor), else 'XX', unknown.
+export function countryOf( code ) {
+
+	return typeof code === 'string' && /^[A-Z][A-Z0-9]$/.test( code ) ? code : 'XX';
 
 }
 
