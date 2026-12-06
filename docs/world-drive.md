@@ -177,9 +177,13 @@ Hit something (a wall, a building, a parked car, a barrier) and you don't stop: 
 under each, a fin rises at the back, and on a model car the wheels fold out flat as fans. It lifts
 a few metres off the ground and hovers. **W** speeds up and **S** slows down (to a hover; let go
 of both and it cruises at that speed), **A**/**D** turn and bank, **Space** (or **F**) climbs and
-**Shift** comes down. **T** again **bails out** ("Freefall! W dive · A/D steer"): the wings fold away
+**Shift** comes down. **T** again **bails out** ("Freefall! W/S drive · A/D steer"): the wings fold away
 and the car drops like a stone, 700 m/s at most spread out on the Earth and 1,120 m/s head-down with
-**W** (`DROP` and `dropTerminal` in `src/plane.js`), about 20 s down from the 12 km ceiling (13
+**W** (`DROP` and `dropTerminal` in `src/plane.js`). All the way down it drives as a car does
+(`DROP_DRIVE`): **W** (GAS) pushes it on the way it faces up to the car's top speed (half that under
+the parachute), **S** (BRAKE) slows it and backs it, **A**/**D** turn it 90°/s, and on a phone the
+buttons are the car's again (BOOST boosts) while the badge keeps its height. (Until 2026-12-06 only
+the booster moved it: GAS only dived, BRAKE did nothing, and it turned at 30°/s.) It falls about 20 s down from the 12 km ceiling (13
 diving). It speeds up at 10 times the world's own gravity (`DROP.boost`), never slower than 60 m/s²
 (`DROP.pull`): there's no air on the Moon, Vesta or Ceres
 to set a falling speed and a real fall there would crawl for minutes, so their cap is a game's,
@@ -2603,6 +2607,9 @@ clear day, and the pause menu's "Live weather" switch shows a ⭐ that opens the
   - So the plane drifts, and goes slower over the ground into a headwind.
   - Above 10 m/s it gusts.
   - It's horizontal only, so air time and trick turns, and the scores, stay fair.
+  - Against a wall it only holds the car there: a bounce is the car's own speed's, never the wind's
+    (counted in, the wind pushed it back into the wall every frame, each bounce threw it up, and it
+    climbed into the sky).
   - Nothing on the ground, and never in a challenge's run.
 - **Where it comes from:** `GET /api/weather?lat=&lon=` (`worker/drive/weather.js`).
   - **Source:** OpenWeather's free Current Weather API, which is never billed.

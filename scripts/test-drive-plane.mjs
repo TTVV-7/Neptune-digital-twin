@@ -17,7 +17,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Driver } from '../src/drive.js';
-import { COURSE_KMH, COURSE_MODE, DROP, PARACHUTE, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
+import { COURSE_KMH, COURSE_MODE, DROP, DROP_DRIVE, PARACHUTE, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
 import { COURSE_FLOOR, FLIGHT, HOOP_HEADROOM } from '../src/plane-flight.js';
 import { COURSE, COURSES, COURSE_FASTEST, HOOP_WORLDS, fastestFor } from '../src/drive-app/challenge-rules.js';
 import { HEIGHTS, LOOP, PLANE_POINTS, PLANE_TRICKS, TURN_TOL, loopGate, loopOffset, noseAngle, planeTricksOf } from '../src/plane-tricks.js';
@@ -201,6 +201,61 @@ describe( 'the drop (bailing out)', () => {
 
 } );
 
+describe( 'driving about in the drop (GAS, BRAKE, steering)', () => {
+
+	test( 'stopped in freefall, GAS drives it on to the car\'s top speed the way it faces; let go, it keeps it', () => {
+
+		const r = dropping( rig( { y: 6000, heading: 90 } ) );
+		r.d.keys.add( 'KeyW' );
+		run( r, 2 );
+		assert.ok( Math.abs( r.d.speed - 2 * DROP_DRIVE.accel ) < 0.5, `${ r.d.speed }` );
+		assert.ok( r.d.east > 15 && Math.abs( r.d.north ) < 1e-6, `${ r.d.east } ${ r.d.north }` );
+		run( r, 4 );
+		assert.ok( Math.abs( r.d.speed - CAR_TOP / KMH ) < 1e-6 );
+		r.d.keys.delete( 'KeyW' );
+		run( r, 1 );
+		assert.ok( Math.abs( r.d.speed - CAR_TOP / KMH ) < 1e-6 );
+
+	} );
+
+	test( 'BRAKE slows it and backs it up to the reverse speed', () => {
+
+		const r = dropping( rig( { y: 6000, speed: 20 } ) );
+		r.d.keys.add( 'KeyS' );
+		run( r, 4 );
+		assert.equal( r.d.speed, - DROP_DRIVE.reverse );
+		assert.ok( r.d.north < 20 );
+
+	} );
+
+	test( 'steering turns it 90°/s', () => {
+
+		const r = dropping( rig( { y: 6000 } ) );
+		r.d.keys.add( 'KeyD' );
+		run( r, 1 );
+		assert.ok( Math.abs( Math.abs( r.d.heading ) - 90 ) < 2, `${ r.d.heading }` );
+
+	} );
+
+	test( 'under the parachute GAS speeds it up, no faster than half the car\'s top speed, and let go it slows as it did', () => {
+
+		const r = underChute( dropping( rig( { y: 3000 } ) ) );
+		const was = r.d.speed;
+		r.d.keys.add( 'KeyW' );
+		run( r, 1 );
+		assert.ok( r.d.speed > was + 5, `${ was } → ${ r.d.speed }` );
+		r.d.speed = 40;
+		run( r, 0.1 );
+		assert.ok( r.d.speed <= 40 && r.d.speed > DROP_DRIVE.chute * CAR_TOP / KMH - 1, `${ r.d.speed }` );
+		r.d.speed = 10;
+		r.d.keys.delete( 'KeyW' );
+		run( r, 0.5 );
+		assert.ok( r.d.speed < 10, `${ r.d.speed }` );
+
+	} );
+
+} );
+
 // The booster on, with a full gauge, as World Drive's rides have it (the rig's Driver has none).
 function boosted( r ) {
 
@@ -339,13 +394,13 @@ describe( 'the parachute', () => {
 
 	} );
 
-	test( 'bailing out flashes how to dive; the parachute, how to steer and drop faster', () => {
+	test( 'bailing out flashes how to drive and steer; the parachute, how to go, steer and drop faster', () => {
 
 		const r = flying( rig( { y: 500 } ) );
 		r.plane.height = 500;
 		r.plane.toggle();
 		run( r, 600 );
-		assert.deepEqual( r.flashes.slice( 0, 2 ), [ 'Freefall! W dive · A/D steer', 'Parachute! A/D steer · S to drop faster' ] );
+		assert.deepEqual( r.flashes.slice( 0, 2 ), [ 'Freefall! W/S drive · A/D steer', 'Parachute! W go · A/D steer · S to drop faster' ] );
 		assert.equal( DROP.low, 12 );
 
 	} );
@@ -813,6 +868,32 @@ describe( 'Wind (live weather)', () => {
 		assert.ok( Math.abs( r.d.north - 13 ) < 1e-6, `${ r.d.north }` );
 		assert.equal( r.d.speed, 20 );
 		assert.equal( r.d.heading, 0 );
+
+	} );
+
+	test( 'a jump blown against a wall is held there, not bounced up it (stuck in the sky)', () => {
+
+		// In the air, stopped, the wind blowing it east into a wall facing west: before, every frame
+		// bounced it off and threw it up a little more, and it climbed the wall into the sky.
+		const d = Object.create( Driver.prototype );
+		let bounces = 0;
+		Object.assign( d, {
+			east: 0, north: 0, y: 30, vy: 0, speed: 0, course: 0, heading: 0, grounded: false, flying: false,
+			launch: true, walls: 'bounce', air: { q: null, flight: false }, wind: { east: 15, north: 0 },
+			surfaceOf: () => null,
+			wallAhead: () => ( { travel: 0, east: - 1, north: 0 } ),
+			bounce() { bounces ++; },
+		} );
+		for ( let i = 0; i < 120; i ++ ) d.move( DT );
+		assert.equal( bounces, 0 );
+		assert.equal( d.vy, 0 );
+		assert.equal( d.east, 0 );
+
+		// Its own speed into the wall still bounces it, once.
+		d.speed = 10;
+		d.course = 90;
+		d.move( DT );
+		assert.equal( bounces, 1 );
 
 	} );
 

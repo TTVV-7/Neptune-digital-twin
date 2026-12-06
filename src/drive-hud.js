@@ -38,8 +38,8 @@ const TOUCH_WORDS = [
 	[ 'Space up · Shift down · Q/E roll · Z loop', 'Stick to fly · TRICK roll · TRICK + stick up loop' ],
 	[ 'F/T to bail out', '✈ to bail out' ],
 	[ 'T to bail out', '✈ to bail out' ],
-	[ 'W dive · A/D steer', 'GAS dive · ◀ ▶ steer' ],
-	[ 'A/D steer · S to drop faster', '◀ ▶ steer · BRAKE to drop faster' ],
+	[ 'W/S drive · A/D steer', 'GAS/BRAKE drive · ◀ ▶ steer' ],
+	[ 'W go · A/D steer · S to drop faster', 'GAS go · ◀ ▶ steer · BRAKE to drop faster' ],
 ];
 
 const CSS = `
@@ -1413,24 +1413,27 @@ export function createDriveHud( parent = document.body ) {
 
 		// Plane mode (drive.js's T), or not: the badge says PLANE, and on a touch screen FLY climbs and
 		// BOOST comes down.
-		setPlane( on ) {
+		// `drop`: bailed out and falling (the drop and the parachute, plane.js), the plane's badge and
+		// height still shown but the buttons the car's (BOOST boosts, as it does there).
+		setPlane( on, drop = false ) {
 
 			plane = !! on;
-			root.classList.toggle( 'plane', plane );
+			const wings = plane && ! drop;
+			root.classList.toggle( 'plane', wings );
 			flyBadge.hidden = ! ( flying || plane ) || !! panel;
 			shown.delete( 'altitude' );
-			$( '.fly' ).textContent = plane ? 'UP' : 'FLY';
-			$( '.booster' ).textContent = plane ? 'DOWN' : 'BOOST';
-			$( '.drift' ).firstChild.textContent = plane ? 'UP' : driver?.drift ? 'DRIFT' : 'HOP';
+			$( '.fly' ).textContent = wings ? 'UP' : 'FLY';
+			$( '.booster' ).textContent = wings ? 'DOWN' : 'BOOST';
+			$( '.drift' ).firstChild.textContent = wings ? 'UP' : driver?.drift ? 'DRIFT' : 'HOP';
 			// ↺ (R) does nothing in a plane, so it's TRICK there, with stunts on: tapped, a roll; held
 			// with UP or DOWN, a loop (plane.js).
 			const reset = $( '.reset' );
-			const trick = plane && !! driver?.launch;
+			const trick = wings && !! driver?.launch;
 			reset.textContent = trick ? 'TRICK' : '↺';
 			reset.setAttribute( 'aria-label', trick ? 'Trick: tap to roll, hold with UP or DOWN to loop' : 'Back on the road' );
 			// (No drifting or boosting as a plane: their readouts go while it's one.)
 			driftHold.hidden = plane || ! driver?.drift || !! panel;
-			boostRow.hidden = plane || ! driver?.booster || !! panel;
+			boostRow.hidden = wings || ! driver?.booster || !! panel;
 
 		},
 

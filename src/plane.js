@@ -97,7 +97,12 @@ export const PARACHUTE = { open: 25, floor: 45, lead: 2, sink: 10, sinkLeast: 3,
 // 12, then 300 and 200 at 5 and 30. The parachute opens as high as it takes to slow to its sink
 // and then come down `lead` 2 s at it (chuteHeight: about 135 m up spread out on the Earth) and
 // bites hard, `settle` 6, so it lands at its sink a few seconds after opening.)
-export const DROP = { terminal: 700, least: 450, dive: 1.6, pull: 60, boost: 10, shed: 1.5, steer: 30, low: 12 };
+export const DROP = { terminal: 700, least: 450, dive: 1.6, pull: 60, boost: 10, shed: 1.5, steer: 90, low: 12 };
+// Driving the car about as it falls (the drop and the parachute, fall): GAS (W, ↑) pushes it on the
+// way it faces at `accel` m/s² up to the car's own top speed (`chute` of it under the parachute),
+// BRAKE (S, ↓) slows it at `brake` m/s² and then backs it at up to `reverse` m/s. (It was steering
+// alone at 30°/s, GAS only diving and BRAKE nothing: only the booster moved it, 2026-12-06.)
+export const DROP_DRIVE = { accel: 12, brake: 16, reverse: 8, chute: 0.5 };
 // Course mode (World Drive's hoop runs: docs/world-drive.md, "Hoop runs"), on only while a hoop run
 // is set up and flown (challenges.js turns it on and off: setCourse). Every ride flies the same in it
 // (its own top speed counts for nothing), and its speeds are challenge-rules.js's COURSE (copied
@@ -344,6 +349,7 @@ export class PlaneMode {
 			this.phase = 'unfolding';
 			this.time = 0;
 			this.from = this.driver.y;
+			this.driver.hud.setPlane?.( true );
 			this.driver.hud.flash( 'Plane!' );
 
 		}
@@ -359,7 +365,8 @@ export class PlaneMode {
 		this.time = 0;
 		this.vy = Math.min( this.vy, 0 );
 		this.driver.chute = { open: false, t: 0 };
-		this.driver.hud.flash( 'Freefall! W dive · A/D steer' );
+		this.driver.hud.setPlane?.( true, true );
+		this.driver.hud.flash( 'Freefall! W/S drive · A/D steer' );
 
 	}
 
@@ -991,18 +998,20 @@ export class PlaneMode {
 
 			chute.open = true;
 			d.showChute( true );
-			d.hud.flash( 'Parachute! A/D steer · S to drop faster' );
+			d.hud.flash( 'Parachute! W go · A/D steer · S to drop faster' );
 
 		}
 
 		const top = d.spec.topSpeed / KMH;
+		const gas = keys.has( 'KeyW' ) || keys.has( 'ArrowUp' );
+		const brake = keys.has( 'KeyS' ) || keys.has( 'ArrowDown' );
 		if ( chute.open ) {
 
 			// Lowered slowly; S (or ↓) spills air from the canopy, to come down faster.
 			chute.t += dt;
 			const spilling = keys.has( 'KeyS' ) || keys.has( 'ArrowDown' );
 			this.vy += ( - chuteSink( d.gravity, spilling ) - this.vy ) * Math.min( 1, dt * PARACHUTE.settle );
-			d.speed *= Math.exp( - PARACHUTE.drag * dt );
+			if ( ! gas && ! boosting ) d.speed *= Math.exp( - PARACHUTE.drag * dt );
 
 		} else {
 
@@ -1019,6 +1028,14 @@ export class PlaneMode {
 		const most = boosting ? boosting.top : top;
 		if ( d.speed > most ) d.speed = Math.max( most, d.speed * Math.exp( - DROP.shed * dt ) );
 		else if ( boosting ) d.speed = Math.min( most, d.speed + boosting.accel * dt );
+		else {
+
+			// Driven about as it comes down (DROP_DRIVE).
+			const reach = top * ( chute.open ? DROP_DRIVE.chute : 1 );
+			if ( gas && d.speed < reach ) d.speed = Math.min( reach, d.speed + DROP_DRIVE.accel * dt );
+			else if ( brake ) d.speed = Math.max( - DROP_DRIVE.reverse, d.speed - DROP_DRIVE.brake * dt );
+
+		}
 
 		d.heading += steerInput * DROP.steer * dt;
 		d.course = d.heading;
