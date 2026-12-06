@@ -762,6 +762,33 @@
 		}
 	},
 	{
+		"id": "gantry-crane-rail-12m",
+		"name": "Gantry crane on runway rails (12 m span, 11 m high, 25 m rail)",
+		"category": "Cranes & lifts",
+		"file": "gantry-crane-rail-12m.glb",
+		"thumb": "thumbs/gantry-crane-rail-12m.webp",
+		"front": "+x",
+		"scale": 1,
+		"dimensions": {
+			"length": 25.64,
+			"width": 15.13,
+			"height": 11.83
+		},
+		"triangles": 22427,
+		"sizeKB": 733,
+		"source": {
+			"site": "Sketchfab",
+			"id": "de8c4164d41742b395f78c20231d18b8",
+			"url": "https://sketchfab.com/3d-models/gantry-crane-de8c4164d41742b395f78c20231d18b8",
+			"title": "Gantry crane",
+			"author": "Randonavt",
+			"authorUrl": "https://sketchfab.com/Randonavt",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "gantry crane rail mounted gantry goliath crane portal crane runway rails precast yard beam yard overhead travelling crane hoist trolley hook"
+	},
+	{
 		"id": "tower-crane-luffing",
 		"name": "Luffing jib tower crane (46 m jib, raised)",
 		"category": "Cranes & lifts",
@@ -6130,6 +6157,33 @@
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
 			"changes": "Compressed and rescaled for this project; ground removed and levelled"
 		}
+	},
+	{
+		"id": "compactor-container-20yd",
+		"name": "Waste compactor container, self-contained (20 yd³, roll-off)",
+		"category": "Waste",
+		"file": "compactor-container-20yd.glb",
+		"thumb": "thumbs/compactor-container-20yd.webp",
+		"front": "+z",
+		"scale": 0.0088863,
+		"dimensions": {
+			"length": 6.5,
+			"width": 2.19,
+			"height": 2.32
+		},
+		"triangles": 10237,
+		"sizeKB": 404,
+		"source": {
+			"site": "Sketchfab",
+			"id": "2aabbd6d8c7f4815aa458dddefaae66d",
+			"url": "https://sketchfab.com/3d-models/waste-compactor-press-container-2aabbd6d8c7f4815aa458dddefaae66d",
+			"title": "Waste Compactor Press Container",
+			"author": "antoniofagundes",
+			"authorUrl": "https://sketchfab.com/antoniofagundes",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "waste compactor self contained compactor trash compactor roll-off compactor press container baler garbage refuse waste container hooklift"
 	},
 	{
 		"id": "waste-lumber-pile",

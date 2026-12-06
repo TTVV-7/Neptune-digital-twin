@@ -404,7 +404,7 @@ function lWall() {
 
 // Two three-piece freight trucks at ±zc, 36 in wheels on 70 in wheelbases, sitting on y = 0 at
 // the rails (RAIL_X either side), as the ballast hopper's.
-function freightTrucks( parts, zc ) {
+export function freightTrucks( parts, zc ) {
 
 	const dark = mat( 0x2a2c2e, { roughness: 0.75, metalness: 0.3 } );
 	const wheelMat = mat( 0x4a4440, { roughness: 0.6, metalness: 0.5 } );
