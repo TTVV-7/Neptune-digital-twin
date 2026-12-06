@@ -14,7 +14,7 @@ import { createBody, LOOKS } from './body.js';
 import { EARTH, FALLBACK, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
-import { createWeather } from './weather.js';
+import { createWeather, patchGround } from './weather.js';
 import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
 import { createWorldHardware } from './world-hardware.js';
@@ -576,6 +576,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		tiles.group.visible = earth.visible && world === EARTH;
 		scene.add( tiles.group );
 		usualTileError = tiles.errorTarget;
+		// Each tile's material takes the live weather's shading (weather.js): a no-op with no weather.
+		tiles.addEventListener( 'load-model', ( { scene: model } ) => model.traverse( part => [ part.material ].flat().forEach( patchGround ) ) );
 		tiles.addEventListener( 'tiles-load-end', () => tilesUp ||= !! tiles.root && tiles.visibleTiles.size > 0 );
 		testEarth.scale.multiplyScalar( 1 - PICTURE_SINK / ellipsoid.radius.x );
 		earthBody.surface = tiles.group;

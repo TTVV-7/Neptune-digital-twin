@@ -1,8 +1,8 @@
 import {
-	BackSide, CanvasTexture, Color, DoubleSide, Fog, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicMaterial,
-	PlaneGeometry, BufferGeometry, BufferAttribute, Points, RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, MathUtils,
+	BackSide, CanvasTexture, Color, DataTexture, LinearFilter, RedFormat, RepeatWrapping, DoubleSide, Fog, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicMaterial,
+	PlaneGeometry, BufferGeometry, BufferAttribute, Points, RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, MathUtils,
 } from 'three';
-import { cellOf, chipOf, lookOf, shouldAsk, skyRGB, windOf } from './weather-rules.js';
+import { cellOf, chipOf, lookOf, shadeField, shadowAt, SHADE_SIZE, SHADE_SPANS, shouldAsk, skyRGB, sunAt, windOf } from './weather-rules.js';
 
 // Live weather on the Earth (docs/world-drive.md, "Live weather"), for supporters and the owner: the
 // Worker's answer for where the car is (worker/drive/weather.js; GET /api/weather) drawn round the
@@ -17,6 +17,73 @@ import { cellOf, chipOf, lookOf, shouldAsk, skyRGB, windOf } from './weather-rul
 // half for those asking for less motion.
 
 const EASE = 5;
+
+// Google's map under the weather (2026-12-06): its tiles are drawn as photographed (unlit), so the
+// sun's light never reached them and a grey day was a sunny map under grey fog. Each tile's material
+// is given this instead (patchGround, from main.js as each tile loads): its colour tinted, its
+// saturation set, the brighter surfaces whitened under snow, and drifting cloud shadows (the pattern
+// in weather-rules.js's shadeField, laid over the scene's x and z, moved by the wind). With no weather
+// every one of these is 1 or 0, which leaves the picture exactly as it was.
+const ground = {
+	wShadeMap: { value: null },
+	// x the shadows' strength, y the share of the ground shaded, z the whitening, w the saturation.
+	wShade: { value: new Vector4( 0, 0, 0, 1 ) },
+	wTint: { value: new Vector3( 1, 1, 1 ) },
+	wOffset: { value: new Vector2() },
+};
+const GROUND_VERTEX = [ '#include <common>', '#include <common>\nvarying vec3 wWorld;', '#include <project_vertex>', '#include <project_vertex>\nwWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' ];
+const GROUND_FRAGMENT = `
+	#include <color_fragment>
+	{
+		vec2 p = wWorld.xz + wOffset;
+		float a = texture2D( wShadeMap, p / ${ SHADE_SPANS[ 0 ].toFixed( 1 ) } ).r;
+		float b = texture2D( wShadeMap, mat2( 0.8, - 0.6, 0.6, 0.8 ) * p / ${ SHADE_SPANS[ 1 ].toFixed( 1 ) } ).r;
+		float n = clamp( ( 0.65 * a + 0.35 * b - 0.5 ) * 2.2 + 0.5, 0.0, 1.0 );
+		float edge = mix( 1.12, - 0.12, wShade.y );
+		float shade = smoothstep( edge - 0.12, edge + 0.12, n );
+		float s = wShade.x;
+		vec3 c = diffuseColor.rgb;
+		float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+		c = mix( vec3( l ), c, wShade.w ) * wTint;
+		// In the sun a touch warmer and brighter; in a cloud's shadow darker and cooler.
+		c *= mix( vec3( 1.0 ) + s * vec3( 0.3, 0.25, 0.15 ), ( 1.0 - s ) * vec3( 1.0 - s * 0.13, 1.0 - s * 0.05, 1.0 + s * 0.13 ), shade );
+		c = mix( c, vec3( 0.93, 0.96, 1.0 ), wShade.z * smoothstep( 0.15, 0.6, l ) );
+		diffuseColor.rgb = c;
+	}`;
+
+// A tile's material, given the weather's shading (once; after whatever else changed its shader, such
+// as the tiles' fade).
+export function patchGround( material ) {
+
+	if ( ! material || material.userData.weatherGround ) return;
+	material.userData.weatherGround = true;
+	if ( ! ground.wShadeMap.value ) {
+
+		const map = new DataTexture( shadeField(), SHADE_SIZE, SHADE_SIZE, RedFormat );
+		map.wrapS = map.wrapT = RepeatWrapping;
+		map.magFilter = map.minFilter = LinearFilter;
+		map.needsUpdate = true;
+		ground.wShadeMap.value = map;
+
+	}
+
+	const before = material.onBeforeCompile;
+	material.onBeforeCompile = function ( shader, renderer ) {
+
+		before?.call( this, shader, renderer );
+		Object.assign( shader.uniforms, ground );
+		shader.vertexShader = shader.vertexShader.replace( GROUND_VERTEX[ 0 ], GROUND_VERTEX[ 1 ] ).replace( GROUND_VERTEX[ 2 ], GROUND_VERTEX[ 3 ] );
+		shader.fragmentShader = shader.fragmentShader
+			.replace( '#include <common>', '#include <common>\nvarying vec3 wWorld;\nuniform sampler2D wShadeMap;\nuniform vec4 wShade;\nuniform vec3 wTint;\nuniform vec2 wOffset;' )
+			.replace( '#include <color_fragment>', GROUND_FRAGMENT );
+
+	};
+	material.needsUpdate = true;
+
+}
+
+// The clouds' shadows move at least this fast (m/s), and this many times the wind at the ground.
+const DRIFT = [ 3, 1.5 ];
 // The box (m: across, high) rain and snow fall through round the camera.
 const BOX = [ 40, 16 ];
 // How fast (m/s) rain and snow fall.
@@ -202,8 +269,28 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		parts.fog.near = MathUtils.lerp( 3000, look.fog.near, shown );
 		parts.fog.far = MathUtils.lerp( 20000, look.fog.far, shown );
 		scene.fog = parts.fog;
-		// The light.
-		const share = MathUtils.lerp( 1, look.light, shown ) * lit;
+		// Google's map: its tint, saturation, whitening and the clouds' shadows, drifting with the wind.
+		const g = look.ground;
+		const blow = windOf( answer, time ) ?? { east: 0, north: 0 };
+		const speed = Math.hypot( blow.east, blow.north );
+		const drift = Math.max( DRIFT[ 0 ], speed * DRIFT[ 1 ] ) / Math.max( speed, 1e-6 );
+		// (The scene's east is −x and its north +z; the pattern moves with the wind, so it's read
+		// from upwind.)
+		if ( speed > 0 ) ground.wOffset.value.add( _drift.set( blow.east * drift * dt, - blow.north * drift * dt ) );
+		else ground.wOffset.value.x -= DRIFT[ 0 ] * dt;
+		ground.wShade.value.set( g.shadow * shown, g.cover, g.white * shown, MathUtils.lerp( 1, g.sat, shown ) );
+		ground.wTint.value.set( MathUtils.lerp( 1, g.tint[ 0 ], shown ), MathUtils.lerp( 1, g.tint[ 1 ], shown ), MathUtils.lerp( 1, g.tint[ 2 ], shown ) );
+		// The light on the cars: the look's, and brighter or darker as the car's in the sun or a
+		// cloud's shadow, as the map round it is.
+		let sun = 1;
+		if ( driver.entry?.pivot ) {
+
+			const at = driver.entry.pivot.getWorldPosition( _car );
+			sun = MathUtils.lerp( 1, sunAt( shadowAt( at.x, at.z, g.cover, [ ground.wOffset.value.x, ground.wOffset.value.y ] ), g.shadow ), shown );
+
+		}
+
+		const share = MathUtils.lerp( 1, look.light, shown ) * sun * lit;
 		lights.sun.intensity = base.sun * share;
 		lights.hemisphere.intensity = base.sky * share;
 		dimmed = true;
@@ -355,6 +442,8 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 
 		shown = 0;
 		look = null;
+		ground.wShade.value.set( 0, 0, 0, 1 );
+		ground.wTint.value.set( 1, 1, 1 );
 		if ( ! parts.dome ) return;
 		for ( const part of [ parts.dome, parts.rain, parts.snow, parts.splash ] ) part.visible = false;
 		parts.rain.geometry.instanceCount = 0;
@@ -387,6 +476,8 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 				dome: !! parts.dome?.visible,
 				// How often the sky's been painted.
 				paints,
+				// The map's shading: the shadows' strength, the share shaded, the whitening, the saturation.
+				ground: ground.wShade.value.toArray(),
 			};
 
 		},
@@ -405,6 +496,8 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 }
 
 const _centre = new Vector3();
+const _car = new Vector3();
+const _drift = new Vector2();
 const _sky = new Color();
 
 // `from` eased toward `to` by `a` (0..1): colours, distances, light and counts.
@@ -417,6 +510,13 @@ function blend( from, to, a ) {
 		clouds: { cover: mix( from.clouds.cover, to.clouds.cover ), light: to.clouds.light, dark: to.clouds.dark },
 		fog: { colour: colour( from.fog.colour, to.fog.colour ), near: mix( from.fog.near, to.fog.near ), far: mix( from.fog.far, to.fog.far ) },
 		light: mix( from.light, to.light ),
+		ground: {
+			tint: to.ground.tint.map( ( v, i ) => mix( from.ground.tint[ i ], v ) ),
+			sat: mix( from.ground.sat, to.ground.sat ),
+			shadow: mix( from.ground.shadow, to.ground.shadow ),
+			cover: mix( from.ground.cover, to.ground.cover ),
+			white: mix( from.ground.white, to.ground.white ),
+		},
 		rain: mix( from.rain, to.rain ),
 		snow: mix( from.snow, to.snow ),
 		drops: mix( from.drops, to.drops ),
