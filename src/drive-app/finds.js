@@ -339,9 +339,15 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		const card = cardOf( target.id );
 		const text = `${ card?.name ?? '' } · ${ formatDistance( target.metres ) }`;
 		if ( pointer.label.textContent !== text ) pointer.label.textContent = text;
-		// Its kind's icon (finds-data.js's KINDS: 🚩, 🕳️, ⛰️...), as on its pin on the globe.
-		const icon = card?.icon ?? '';
-		if ( pointer.icon.textContent !== icon ) pointer.icon.textContent = icon;
+		// Its kind's hi3D icon (icons.js; its emoji if the picture won't load), as on its pin.
+		const kind = card?.kindId ?? '';
+		if ( pointer.icon.dataset.kind !== kind ) {
+
+			pointer.icon.dataset.kind = kind;
+			if ( card ) putIcon( pointer.icon, 'finds', kind, card.icon );
+			else pointer.icon.replaceChildren();
+
+		}
 
 	}
 
@@ -689,8 +695,9 @@ function makePins( parent ) {
 				pin.dataset.id = id;
 				const card = cardOf( id );
 				pin.title = card?.name ?? '';
-				// Its kind's icon (since 2026-12-06; a plain dot before), ringed gold until found.
-				pin.textContent = card?.icon ?? '';
+				// Its kind's hi3D icon (icons.js; its emoji if the picture won't load. Since 2026-12-06:
+				// a plain dot before), ringed gold until found.
+				if ( card ) putIcon( pin, 'finds', card.kindId, card.icon );
 				pin.setAttribute( 'aria-label', `Discovery: ${ pin.title }` );
 				pin.classList.toggle( 'found', has( id ) );
 				pin.addEventListener( 'click', () => open( id ) );

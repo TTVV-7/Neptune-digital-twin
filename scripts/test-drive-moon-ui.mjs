@@ -212,7 +212,7 @@ describe( 'World Drive on the Moon', () => {
 
 		await page.locator( '#globe-ui .spots button', { hasText: TRANQUILITY.name } ).click();
 		await flown( page );
-		assert.equal( await page.locator( '.pin-card .name' ).textContent(), '🚩 Tranquility Base' );
+		assert.equal( await page.locator( '.pin-card .name' ).textContent(), 'Tranquility Base' );
 		await page.locator( '.pin-card .go' ).click();
 		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 180000 } );
 		const here = await page.evaluate( () => {
@@ -237,7 +237,9 @@ describe( 'World Drive on the Moon', () => {
 		// NASA's credit, not Google's.
 		assert.equal( await page.locator( '#attribution' ).isVisible(), false );
 		assert.equal( await page.locator( '#moon-credit' ).isVisible(), true );
-		assert.equal( await page.locator( '#drive-ui .place' ).textContent(), '🚩 Tranquility Base' );
+		assert.equal( await page.locator( '#drive-ui .place' ).textContent(), 'Tranquility Base' );
+		// A Discovery: its kind's hi3D icon before the name (a landing site's).
+		assert.match( await page.locator( '#drive-ui .place .place-icon img' ).getAttribute( 'src' ), /icons\/finds\/landing\.webp$/ );
 		// Where, for the owner's map of where people drop in: posted with the drop-in as its cell of the
 		// Moon's grid, never where in it.
 		await page.evaluate( () => window.drive.stats.post() );

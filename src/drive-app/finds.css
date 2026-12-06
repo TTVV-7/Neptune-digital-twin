@@ -339,6 +339,7 @@ dialog.finds-book .close {
 	background: rgba( 9, 15, 27, 0.8 );
 	box-shadow: 0 0 12px #ffc94d, 0 1px 4px rgba( 0, 0, 0, 0.7 );
 	font: 15px/1 system-ui, sans-serif;
+	overflow: hidden;
 }
 
 .finds-pointer-label {
@@ -405,6 +406,7 @@ body[data-orrery='open'] :is( .finds-pins, .finds-pointer ) {
 	background: rgba( 9, 15, 27, 0.8 );
 	box-shadow: 0 0 10px rgba( 255, 201, 77, 0.8 );
 	font: 14px/1 system-ui, sans-serif;
+	overflow: hidden;
 	pointer-events: auto;
 	cursor: pointer;
 }
@@ -445,6 +447,15 @@ body[data-orrery='open'] :is( .finds-pins, .finds-pointer ) {
 	width: 26px;
 	height: 26px;
 	border-radius: 50%;
+}
+
+.finds-pin .hi-icon,
+.finds-pointer-dot .hi-icon {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	object-fit: cover;
 }
 
 .finds-tile .icon .hi-icon {

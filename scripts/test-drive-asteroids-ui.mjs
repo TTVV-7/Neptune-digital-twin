@@ -235,7 +235,7 @@ describe( 'World Drive on Vesta and Ceres', () => {
 
 		await page.locator( '#globe-ui .spots button', { hasText: MARCIA.name } ).click();
 		await flown( page );
-		assert.equal( await page.locator( '.pin-card .name' ).textContent(), '🕳️ Marcia' );
+		assert.equal( await page.locator( '.pin-card .name' ).textContent(), 'Marcia' );
 		await page.locator( '.pin-card .go' ).click();
 		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 240000 } );
 		await page.waitForTimeout( 1500 );
@@ -265,7 +265,7 @@ describe( 'World Drive on Vesta and Ceres', () => {
 		} );
 		assert.equal( await page.locator( '#attribution' ).isVisible(), false );
 		assert.equal( await page.locator( '#vesta-credit' ).isVisible(), true );
-		assert.equal( await page.locator( '#drive-ui .place' ).textContent(), '🕳️ Marcia' );
+		assert.equal( await page.locator( '#drive-ui .place' ).textContent(), 'Marcia' );
 		await shot( page, 'vesta-2-driving' );
 		assert.deepEqual( page.errors, [] );
 
