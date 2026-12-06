@@ -6,6 +6,9 @@
 	"name": "world-drive",
 	"main": "worker/drive/index.js",
 	"compatibility_date": "2026-10-01",
+	// Workers Logs: console.error lines (a DWG conversion that failed, say) kept a few days, to read in
+	// the dashboard's Logs tab. Set here so a deploy doesn't turn it back off.
+	"observability": { "enabled": true, "head_sampling_rate": 1 },
 	// The built site (npm run build:drive). The Worker only runs for /api/*, /c, the path a
 	// "challenge a friend" link is shared at (/c?challenge=...: the page with its own preview card for
 	// chat apps), and /ads.txt (AdSense's, made from ADSENSE_CLIENT below; a 404 while that's empty);
