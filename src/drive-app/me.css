@@ -117,6 +117,16 @@ dialog#me::backdrop {
 	width: 100%;
 }
 
+#me .progress-buttons {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+
+#me .progress-buttons button[hidden] {
+	display: none;
+}
+
 #me .settings {
 	display: grid;
 	gap: 10px;

@@ -130,6 +130,9 @@ export async function postCheckout( context ) {
 		subscription_data: { metadata: { account_id: String( account.id ), pass: 'build' } },
 		line_items: [ { price, quantity: 1 } ],
 		automatic_tax: { enabled: true },
+		// Stripe's Adaptive Pricing: a buyer abroad sees and pays the price in their own currency, at
+		// Stripe's rate (the Supporter Pass's Payment Links take it from the Dashboard's setting).
+		adaptive_pricing: { enabled: true },
 		tax_id_collection: { enabled: true },
 		// Stripe Tax needs the address the buyer types kept on the customer; a tax id needs the name
 		// (a business's) kept too.

@@ -7083,6 +7083,16 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await mine.waitFor();
 		assert.match( await mine.locator( '.pass-line' ).textContent(), /Supporter Pass: yours/ );
 		await shot( theirs, 'me-2-supporter' );
+		// Your progress: Achievements and Your map, each in place of the panel.
+		await mine.locator( '.achievements-go' ).click();
+		await theirs.locator( '#achievements' ).waitFor();
+		assert.equal( await mine.isVisible(), false, 'the grid took its place' );
+		await theirs.keyboard.press( 'Escape' );
+		await theirs.locator( '#achievements' ).waitFor( { state: 'hidden' } );
+		await gold.click();
+		await mine.locator( '.map-go' ).click();
+		await theirs.locator( '#my-map' ).waitFor();
+		assert.equal( await mine.isVisible(), false, 'the map took its place' );
 		assert.deepEqual( theirs.errors, [] );
 		await theirs.context().close();
 
@@ -8462,6 +8472,27 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 		return page;
 
 	}
+
+	test( 'visits by country, by name, most first, unknown and Tor named', async () => {
+
+		const rows = [ [ 'visit', 'all', 100 ], [ 'country', 'US', 50 ], [ 'country', 'GB', 30 ], [ 'country', 'NZ', 12 ], [ 'country', 'XX', 5 ], [ 'country', 'T1', 3 ] ]
+			.map( ( [ metric, key, n ] ) => [ TODAY, metric, key, n ] );
+		const page = await adminPage( { rows } );
+		try {
+
+			await page.locator( '#countries' ).waitFor();
+			const names = await page.locator( '#countries td.name' ).allTextContents();
+			assert.deepEqual( names, [ 'United States', 'United Kingdom', 'New Zealand', 'Unknown', 'Tor' ] );
+			assert.deepEqual( await page.locator( '#countries td.num' ).allTextContents(), [ '50', '30', '12', '5', '3' ] );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
 
 	test( 'long notes in the cards wrap, never widening the page; rides by the game\'s names', async () => {
 

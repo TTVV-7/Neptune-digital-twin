@@ -12,8 +12,10 @@ import { accountState, fillAccountArea, onAccountChange } from './supporter.js';
 //
 // buttons: the corner buttons; pause: the pause menu (its .settings); accounts: whether there's
 // signing in here (supporter.on); openPass: the pass sheet; beforeOpen: called first (driving, the
-// game pauses).
-export function setUpMePanel( { buttons, pause, accounts, openPass, beforeOpen = () => {} } ) {
+// game pauses); openAchievements and openMap: the Achievements grid and Your map (since 2026-12-06,
+// their own section, Your progress, as well as the profile card's buttons), each opened with the panel
+// closed, since each is a dialog of its own.
+export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievements = null, openMap = null, beforeOpen = () => {} } ) {
 
 	let dialog = null;
 	let home = null;
@@ -32,6 +34,13 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, beforeOpen =
 					<div class="account"></div>
 					<p class="small off" hidden>Signing in isn't available here.</p>
 				</section>
+				<section class="part progress-part" hidden>
+					<h3>Your progress</h3>
+					<div class="progress-buttons">
+						<button type="button" class="achievements-go"><span aria-hidden="true">🏆</span> Achievements</button>
+						<button type="button" class="map-go"><span aria-hidden="true">🗺️</span> Your map</button>
+					</div>
+				</section>
 				<section class="part">
 					<h3>Supporter Pass</h3>
 					<p class="pass-line"></p>
@@ -40,6 +49,21 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, beforeOpen =
 					<h3>Settings</h3>
 				</section>
 			</div>`;
+		// Your progress: each button closes the panel and opens its own dialog.
+		for ( const [ selector, go ] of [ [ '.achievements-go', openAchievements ], [ '.map-go', openMap ] ] ) {
+
+			const button = dialog.querySelector( selector );
+			button.hidden = ! go;
+			button.addEventListener( 'click', () => {
+
+				dialog.close();
+				go();
+
+			} );
+
+		}
+
+		dialog.querySelector( '.progress-part' ).hidden = ! openAchievements && ! openMap;
 		if ( accounts ) fillAccountArea( dialog.querySelector( '.account' ) );
 		else dialog.querySelector( '.off' ).hidden = false;
 		dialog.querySelector( '.close' ).addEventListener( 'click', () => dialog.close() );

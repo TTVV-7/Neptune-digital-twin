@@ -395,7 +395,7 @@
 	const PROBLEMS = [ [ 'no_ground', 'No ground at a drop-in' ], [ 'ride_failed', 'A ride didn\'t load' ], ...OFF_EARTH.map( world => [ `${ world }_failed`, `${ capital( WORLDS[ world ].the ) } didn't load` ] ), [ 'map_failed', 'Google\'s map didn\'t load' ], [ 'map_session_ended', 'Map session ended' ], [ 'drop_abandoned', 'Drop-in left for the globe' ] ];
 	// What each metric is, for the chart of any metric by day.
 	const NAMES = {
-		visit: 'Visits', visit_kind: 'Visits by where they went (the globe, Earth, a link to another world, or over a cap)', visit_hour: 'Visits by UTC hour', load: 'Loads by referring site', load_time: 'Load time (buckets)', load_ms: 'Load time (ms, all together)',
+		visit: 'Visits', visit_kind: 'Visits by where they went (the globe, Earth, a link to another world, or over a cap)', visit_hour: 'Visits by UTC hour', country: 'Visits by country', load: 'Loads by referring site', load_time: 'Load time (buckets)', load_ms: 'Load time (ms, all together)',
 		dropin: 'Drop-ins by place', ride: 'Drop-ins by ride', play: 'Play time by ride (s)', play_with_others: 'Play with others (s)', play_world: 'Play time by world (s)',
 		garage_open: 'Garage opened', garage_edit: 'Garage changes', party: 'Parties', funnel: 'Funnel steps', device: 'Devices', world: 'Turns to the other worlds',
 		search: 'Searches', dropin_time: 'Drop-in time (buckets)', problem: 'Problems', board: 'Leaderboard', pass: 'Supporter Pass', level_up: 'Level-ups', ad: 'Ads on the globe and the drop-in wait (visits they showed in, and blocked in)',
@@ -690,6 +690,7 @@
 				<div class="card" id="maps-cost"><h2>Google Maps cost <span class="muted">(estimate)</span></h2>${ mapsCost() }</div>
 				<div class="card"><h2>When people load in <span class="muted">(your time)</span></h2>${ hourChart( byHour, offset ) }</div>
 				<div class="card"><h2>Where they come from</h2>${ bars( keys( 'load' ), num, 10 ) }</div>
+				<div class="card" id="countries"><h2>Countries</h2>${ bars( countries( keys( 'country' ) ), num, 15, true, shares( countries( keys( 'country' ) ) ) ) }<p class="note">Visits by the country Cloudflare says they came from (counted since 2026-12-06). Only a tally a day: no address, no cookie.</p></div>
 				<div class="card wide" id="rides"><h2>Rides compared</h2>${ ridesTable }</div>
 				<div class="card" id="ch-played"><h2>Challenges played</h2>${ challengeFacts }<p class="note">Each step's share of the one before: where it falls is where challenges lose people.</p></div>
 				<div class="card"><h2>Play time by ride</h2>${ bars( renamed( 'play' ), hours, 12 ) }</div>
@@ -1021,6 +1022,24 @@
 
 	// A table of bars, biggest first (unless sorted is false), the top `most` of them, with a note
 	// for each (notes: name => text) if there are notes.
+	// Visits by country code (the Worker's 'country' counts) as visits by country name.
+	function countries( byCode ) {
+
+		let names = null;
+		try { names = new Intl.DisplayNames( [ 'en' ], { type: 'region' } ); } catch { /* codes then */ }
+		const named = new Map();
+		for ( const [ code, n ] of byCode ) {
+
+			let name = code === 'XX' ? 'Unknown' : code === 'T1' ? 'Tor' : code;
+			if ( name === code ) try { name = names?.of( code ) ?? code; } catch { /* the code */ }
+			named.set( name, ( named.get( name ) ?? 0 ) + n );
+
+		}
+
+		return named;
+
+	}
+
 	function bars( map, format, most, sorted = true, notes = null ) {
 
 		let entries = [ ...map ];

@@ -238,6 +238,8 @@ describe( 'World Drive on the Moon', () => {
 		assert.equal( await page.locator( '#attribution' ).isVisible(), false );
 		assert.equal( await page.locator( '#moon-credit' ).isVisible(), true );
 		assert.equal( await page.locator( '#drive-ui .place' ).textContent(), 'Tranquility Base' );
+		// A Discovery: its kind's hi3D icon before the name (a landing site's).
+		assert.match( await page.locator( '#drive-ui .place .place-icon img' ).getAttribute( 'src' ), /icons\/finds\/landing\.webp$/ );
 		// Where, for the owner's map of where people drop in: posted with the drop-in as its cell of the
 		// Moon's grid, never where in it.
 		await page.evaluate( () => window.drive.stats.post() );

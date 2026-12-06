@@ -4881,8 +4881,10 @@ play stats. About 125 visits a day were reaching that cap when this was added.
 **Buying from anywhere.** The links are in CAD and take cards and wallets from any country (Stripe
 shows the methods that suit the buyer's country; Managed Payments is on, so Stripe works out and
 collects each country's tax). A buyer outside Canada is charged in CAD, which their bank converts;
-Stripe's **Adaptive Pricing** (Dashboard → Settings → Payments) can show them the price in their own
-currency.
+Stripe's **Adaptive Pricing** (Dashboard → Settings → Payments) shows them the price in their own
+currency and charges in it (the owner asked for it on 2026-12-06: the Payment Links follow the
+Dashboard's switch; Build Pro's Checkout asks for it itself, `adaptive_pricing: { enabled: true }` in
+`worker/drive/billing.js`).
 A pass is an account's (Google's sign-in, or a [username and password](#username-and-password-accounts)),
 so it's yours in any browser you sign in on: signing in is only ever for the pass and your level
 and times on every device, and driving and the leaderboard never need it.
@@ -5574,7 +5576,8 @@ The admin page's **Feature requests** card lists the newest 200, open ones first
 
 ## Your map
 
-The profile card on the globe's panel has **🗺️ Your map** (`src/drive-app/my-map.js` and
+The profile card on the globe's panel has **🗺️ Your map** (and since 2026-12-06 so has the corner
+button's Account & settings panel, under Your progress beside 🏆 Achievements: `me-panel.js`) (`src/drive-app/my-map.js` and
 `my-map.css`, a chunk of their own loaded when it's opened): NASA's Blue Marble (`/earth/colour.webp`,
 the globe's own picture) with a dot for every Earth area the player has driven (levels' areas,
 about 11 km across, `live-protocol.js`'s cells, drawn at their size once zoomed in that far) and a
@@ -6020,6 +6023,7 @@ share), a day, as `metric:key`:
 | Metric | Keys | What it's for |
 | --- | --- | --- |
 | `visit`, `visit_hour` | `all`; the UTC hour | Visits (one a page: its globe's visit or its link's, counted by the Worker as `/api/visit` answers; an Earth drive asked for later is a `visit_kind` alone), and when |
+| `country` | Cloudflare's two-letter country code (`request.cf.country`; `XX` unknown, `T1` Tor) | Visits by the country they came from, counted with `visit` (since 2026-12-06; the admin page's Countries card names them). Only a tally a day, never the address, so still no cookie or consent banner |
 | `load` | the referring site's host name, or `direct` | Where people come from (once a visit) |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |

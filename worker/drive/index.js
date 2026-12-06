@@ -403,6 +403,8 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 	if ( ! env.TURNSTILE_SECRET ) throw new HttpError( 503, 'Not set up yet' );
 
 	const ip = request.headers.get( 'CF-Connecting-IP' ) ?? '';
+	// Where it came from, for the admin page's visits by country (stats.js's countVisit).
+	const country = request.cf?.country ?? '';
 	const check = await verifyTurnstile( env, token, ip );
 	if ( check.unavailable ) throw new HttpError( 503, 'Couldn\'t check right now. Try again' );
 	if ( ! check.ok ) throw new HttpError( 403, 'The robot check didn\'t pass' );
@@ -411,7 +413,7 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 	if ( world !== EARTH ) {
 
 		const kind = body.start === 'orrery' ? 'orrery' : `${ world }_link`;
-		ctx?.waitUntil?.( countVisit( env, now, kind ) );
+		ctx?.waitUntil?.( countVisit( env, now, kind, { country } ) );
 		const { admin } = await whoIsVisiting( { request, env, url, now }, { supporter: false } );
 		return json( { moon: true, free: true, world, visit: await makeVisit( env, now, admin ? 'owner' : 'free' ) } );
 
@@ -421,7 +423,7 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 	// the globe's visit asks for it).
 	if ( body.globe === true ) {
 
-		ctx?.waitUntil?.( countVisit( env, now, 'globe' ) );
+		ctx?.waitUntil?.( countVisit( env, now, 'globe', { country } ) );
 		const { admin } = await whoIsVisiting( { request, env, url, now }, { supporter: false } );
 		return json( { free: true, globe: true, world: EARTH, visit: await makeVisit( env, now, admin ? 'owner' : 'free' ) } );
 
@@ -437,7 +439,7 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 	const { supporter, admin } = await whoIsVisiting( { request, env, url, now } );
 	if ( admin ) {
 
-		ctx?.waitUntil?.( countVisit( env, now, 'owner', again ) );
+		ctx?.waitUntil?.( countVisit( env, now, 'owner', { ...again, country } ) );
 		return json( { mapsKey: key, left: null, visit: await makeVisit( env, now, 'owner' ) } );
 
 	}
@@ -456,13 +458,13 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 		const { reason, retryAfter } = outcome;
 		// Counted all the same (the page opens on the Moon instead, or from its globe stays there), so
 		// the admin page shows every visit, not only the ones under the caps.
-		ctx?.waitUntil?.( countVisit( env, now, reason === 'daily' ? 'moon_daily_cap' : 'moon_visitor_cap', again ) );
+		ctx?.waitUntil?.( countVisit( env, now, reason === 'daily' ? 'moon_daily_cap' : 'moon_visitor_cap', { ...again, country } ) );
 		const message = reason === 'daily' ? 'Today\'s free drives are used up' : 'You\'ve had today\'s free drives';
 		throw new HttpError( 429, message, { reason, retryAfter, visit: await makeVisit( env, now, 'free' ) }, { 'Retry-After': String( retryAfter ) } );
 
 	}
 
-	ctx?.waitUntil?.( countVisit( env, now, supporter ? 'earth_supporter' : 'earth', again ) );
+	ctx?.waitUntil?.( countVisit( env, now, supporter ? 'earth_supporter' : 'earth', { ...again, country } ) );
 	return json( { mapsKey: key, left: outcome.left, visit: await makeVisit( env, now ) } );
 
 }

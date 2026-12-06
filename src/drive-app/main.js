@@ -20,6 +20,8 @@ import { createFinds } from './finds.js';
 import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
 import { FINDS_ON } from './finds-data.js';
+import { cardOf } from './finds-rules.js';
+import { putIcon } from './icons.js';
 import { createLens } from './lens.js';
 import { loadVehicle, loadVehicles, lookOf, specOf } from './vehicles.js';
 import { setUpPanel } from './panel.js';
@@ -851,12 +853,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onAchievements: () => openAchievements(),
 		onDiscoveries: () => finds.openBook( offEarth() ? world : undefined ),
 		// Your map (my-map.js, its own chunk): the Earth's areas and start spots this player has driven.
-		onMap: () => {
-
-			pauseDrive();
-			import( './my-map.js' ).then( module => module.openMyMap( progress ) ).catch( err => console.error( err ) );
-
-		},
+		onMap: () => openMap(),
 		discoveries: () => {
 
 			const worlds = Object.keys( FINDS_ON ).map( id => finds.countOf( id ) );
@@ -940,6 +937,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	// The grid of achievements (achievements.js): its chunk the first time it's opened.
 	let achievementsLoading = null;
+	// Your map (my-map.js, its own chunk): the Earth's areas and start spots this player has driven.
+	function openMap() {
+
+		pauseDrive();
+		import( './my-map.js' ).then( module => module.openMyMap( progress ) ).catch( err => console.error( err ) );
+
+	}
+
 	async function openAchievements() {
 
 		achievementsLoading ??= import( './achievements.js' );
@@ -1164,6 +1169,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// pauses first).
 	setUpMePanel( {
 		buttons: [ ...document.querySelectorAll( '.me-open' ) ], pause: $( 'pause' ), accounts: supporter.on, openPass,
+		openAchievements: () => openAchievements(), openMap: () => openMap(),
 		beforeOpen: () => state.mode === 'driving' && pauseDrive(),
 	} );
 
@@ -1343,6 +1349,25 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// On another world it says so ("Tycho crater (Moon)", "Mars, 4.59° S, 137.44° E"), so it's never
 	// the board of the place on the Earth with the same name or at the same latitude and longitude:
 	// a long name is cut short to leave room for its world, never its world cut off.
+	// The top bar's place name, after a Discovery's hi3D icon (icons.js; its emoji if the picture won't
+	// load) when it's one of them (since 2026-12-06).
+	function showPlaceName( place, text ) {
+
+		const holder = $( 'drive-ui' ).querySelector( '.place' );
+		const card = place.id ? cardOf( place.id ) : null;
+		if ( ! card ) {
+
+			holder.textContent = text;
+			return;
+
+		}
+
+		const icon = putIcon( document.createElement( 'span' ), 'finds', card.kindId, card.icon );
+		icon.className = 'place-icon';
+		holder.replaceChildren( icon, text );
+
+	}
+
 	function placeLabel( place ) {
 
 		if ( ! place ) return null;
@@ -1928,7 +1953,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		setMode( 'dropping' );
 		// (Where people are driving is a pin, or a start spot's own place, with the spot it's near.)
 		const shown = place.near || place.name;
-		$( 'drive-ui' ).querySelector( '.place' ).textContent = shown;
+		showPlaceName( place, shown );
 		screens.loading( `Dropping in: ${ shown }` );
 
 		// Centre the scene on the pin, at about the height of the ground there. (A pin's height on our
@@ -2013,7 +2038,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		sea.clear();
 		setMode( 'dropping' );
 		const shown = place.near || place.name;
-		$( 'drive-ui' ).querySelector( '.place' ).textContent = shown;
+		showPlaceName( place, shown );
 		screens.loading( `Dropping in: ${ shown }` );
 		const height = here.heightAt( lat, lon ) ?? 0;
 		recentre( { lat, lon, height } );

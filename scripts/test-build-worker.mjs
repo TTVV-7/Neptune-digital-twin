@@ -366,7 +366,7 @@ describe( 'World Drive Build', () => {
 			'metadata[account_id]': id, 'metadata[pass]': 'build',
 			'subscription_data[metadata][account_id]': id, 'subscription_data[metadata][pass]': 'build',
 			'line_items[0][price]': MONTHLY, 'line_items[0][quantity]': '1',
-			'automatic_tax[enabled]': 'true', 'tax_id_collection[enabled]': 'true',
+			'automatic_tax[enabled]': 'true', 'adaptive_pricing[enabled]': 'true', 'tax_id_collection[enabled]': 'true',
 			'customer_update[address]': 'auto', 'customer_update[name]': 'auto',
 			'consent_collection[terms_of_service]': 'required', 'custom_text[submit][message]': message,
 			success_url: `${ origin }/build/account/?checkout=done#billing`, cancel_url: `${ origin }/build/?checkout=cancelled`,
