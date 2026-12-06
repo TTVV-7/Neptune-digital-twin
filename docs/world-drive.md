@@ -2523,6 +2523,21 @@ Mars (`world:mars`) and Mars not loading (`problem:mars_failed`) too.
   between the highest and lowest, half the ground sloping under 1.9° and one point in a hundred over
   5.8°; on Chryse Planitia 19 m and 1.0°; in Coprates Chasma 38 m and 2.2°. A point costs about
   1.4 µs, measured in Node.
+- **Bumps you feel** (since 2026-12-06: it drove like a road): two more layers, 0.3 m over 12 m and
+  0.12 m over 6 m (worlds.js's `bumps`), rough here and calm there by a roughness field 1.5 km
+  across (a fifth as strong at its calmest, 1.3 times at its roughest). They're in the ground's
+  shape, so the mesh the car drives on and the Worker's checks of challenges' routes have them
+  alike; none shorter than 6 m, what the mesh by the car holds (its points are 1.3 m apart), and
+  they're left out of coarser squares as the rolls are. Vesta and Ceres have them a third as high
+  (0.1 m and 0.04 m): in their weak gravity a 30 cm bump at speed throws the car metres up. The
+  Moon has none.
+- **Ground up close** is of three kinds as on the Moon (`LOOKS`'s `variety`, see "The Moon"), from
+  Mars's own tile (`marsTile` in moon-ground.js): a rocky plain of stones and slabs where the
+  picture's ground is dark, smooth dust with wind ripples where it's bright, layered rock (beds lit
+  on top, shadowed at the foot) on slopes; no rays (Mars's fresh craters are darker). Vesta and
+  Ceres use the Moon's tile with their own thresholds (Ceres's bright salt faculae read as rays,
+  fine pale powder), and slopes there are steep against their level spheroid, not against straight
+  out from the middle (Vesta is 285 by 229 km).
 - **The ground** is the Moon's quadtree, on Mars's sphere: 17 splits down (squares 40.6 m across, a
   point every 1.27 m), and a square counts as over the horizon only past ground 400 m lower than
   under the camera all the way (the Moon's 150 m), for its canyons. **Its look** is the same shader

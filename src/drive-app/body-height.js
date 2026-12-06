@@ -32,7 +32,7 @@ export function createGround( world ) {
 	const RADIUS = world.radius;
 	const { columns: COLUMNS, rows: ROWS } = world.heights;
 	const PER_DEGREE = COLUMNS / 360;
-	const { cells: CELLS, presence: PRESENCE, fresh: [ FRESH_A, FRESH_B, FRESH_P ], bright: { above: BRIGHT_ABOVE, by: BRIGHT_BY }, depth: { small: SMALL_DEPTH, large: LARGE_DEPTH, across: LARGE_FROM }, lip: LIP, floor: { across: FLAT_FROM, depth: FLAT }, rolls: ROLLS, seed: SEED } = world.ground;
+	const { cells: CELLS, presence: PRESENCE, fresh: [ FRESH_A, FRESH_B, FRESH_P ], bright: { above: BRIGHT_ABOVE, by: BRIGHT_BY }, depth: { small: SMALL_DEPTH, large: LARGE_DEPTH, across: LARGE_FROM }, lip: LIP, floor: { across: FLAT_FROM, depth: FLAT }, rolls: ROLLS, bumps: BUMPS = null, seed: SEED } = world.ground;
 	if ( ROWS * 2 !== COLUMNS ) throw new Error( `${ world.name }'s heights should be twice as wide as they're tall` );
 	// The salts that make this world's made-up ground its own (the Moon's are 0).
 	const SALT = SEED * 1000;
@@ -142,6 +142,22 @@ export function createGround( world ) {
 			const keep = fade( wave / 2, finest );
 			if ( keep <= 0 ) break;
 			height += keep * amount * noise( px / wave, py / wave, pz / wave, 99 + SALT );
+
+		}
+
+		// The bumps felt driving (worlds.js's `bumps`, the Moon has none): rough ground here, calm
+		// there, by a roughness field BUMPS.patch m across (a quarter or so of it calm, at a fifth).
+		if ( BUMPS && fade( BUMPS.waves[ 0 ][ 0 ] / 2, finest ) > 0 ) {
+
+			const p = BUMPS.patch;
+			const rough = 0.2 + 1.1 * smooth( - 0.25, 0.45, noise( px / p, py / p, pz / p, 77 + SALT ) );
+			for ( const [ wave, amount ] of BUMPS.waves ) {
+
+				const keep = fade( wave / 2, finest );
+				if ( keep <= 0 ) break;
+				height += keep * rough * amount * noise( px / wave, py / wave, pz / wave, 55 + SALT );
+
+			}
 
 		}
 

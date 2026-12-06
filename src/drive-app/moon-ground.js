@@ -1,5 +1,6 @@
 // The close-up ground's tiles (body.js's grit): four kinds of ground in one seamless RGBA tile, made
-// once in the page (docs/world-drive.md, "The Moon", "Ground up close"). R is the grit every world
+// once in the page (docs/world-drive.md, "The Moon", "Ground up close"). groundTile is the Moon's
+// (Vesta and Ceres use it too: airless dust like the Moon's); marsTile, below, Mars's. R is the grit every world
 // has always had (small stones and their shadows on fine dust); the Moon also has G, B and A, mixed
 // in body.js's shader by what the ground is where it's drawn:
 // - G, mare: the dark lava plains' fine, even dust, a few tiny pebbles and small soft dimples.
@@ -226,6 +227,84 @@ export function groundTile( size = GROUND_TEXELS ) {
 		addNoise( field, size, random, { cells: 8, octaves: 3, amount: 0.25 } );
 		addBlocks( field, size, random, { count: 46 } );
 		addStones( field, size, random, { count: 900, least: 0.6, more: 2.2, bright: 0.3, dark: 0.2 } );
+		toBytes( field, SPREAD.blocks, data, 3 );
+
+	}
+
+	return data;
+
+}
+
+// Mars's tile, read the same way (body.js: G where its ground is dark, B where it's bright, A on
+// slopes), with the same R:
+// - G, dark ground: basalt sand and rock, a rocky plain strewn with stones and a few flat slabs.
+// - B, bright ground: the dust, smooth, with wind ripples across it.
+// - A, slopes: layered rock, bands of harder and softer beds, stones fallen from them.
+export function marsTile( size = GROUND_TEXELS ) {
+
+	const data = groundTile( size );
+	// G: rocky plain.
+	{
+
+		const random = randomFrom( 31 );
+		const field = new Float32Array( size * size );
+		addNoise( field, size, random, { cells: 4, octaves: 5, amount: 0.6 } );
+		addBlocks( field, size, random, { count: 18, fill: 0.3 } );
+		addStones( field, size, random, { count: 1400, least: 0.7, more: 4, bright: 0.38, dark: 0.26 } );
+		toBytes( field, SPREAD.highland, data, 1 );
+
+	}
+
+	// B: dust with ripples, crests wavy, 16 to the tile.
+	{
+
+		const random = randomFrom( 32 );
+		const warp = new Float32Array( size * size );
+		addNoise( warp, size, random, { cells: 2, octaves: 4, amount: 1 } );
+		const field = new Float32Array( size * size );
+		addNoise( field, size, random, { cells: 8, octaves: 3, amount: 0.3 } );
+		for ( let y = 0; y < size; y ++ ) {
+
+			for ( let x = 0; x < size; x ++ ) {
+
+				const k = y * size + x;
+				const phase = 2 * Math.PI * ( 16 * x / size + 2 * y / size ) + warp[ k ] * 14;
+				// Steep on the lee side, gentle on the windward: a sawtooth softened.
+				const s = Math.sin( phase );
+				field[ k ] += 0.35 * ( s + 0.35 * Math.sin( 2 * phase ) );
+
+			}
+
+		}
+
+		addStones( field, size, random, { count: 120, least: 0.6, more: 1.4, bright: 0.25, dark: 0.15 } );
+		toBytes( field, SPREAD.mare, data, 2 );
+
+	}
+
+	// A: layered rock, 12 beds to the tile, gently warped.
+	{
+
+		const random = randomFrom( 33 );
+		const warp = new Float32Array( size * size );
+		addNoise( warp, size, random, { cells: 2, octaves: 2, amount: 1 } );
+		const field = new Float32Array( size * size );
+		addNoise( field, size, random, { cells: 8, octaves: 4, amount: 0.35 } );
+		for ( let y = 0; y < size; y ++ ) {
+
+			for ( let x = 0; x < size; x ++ ) {
+
+				const k = y * size + x;
+				const bed = 12 * y / size + warp[ k ] * 3;
+				const f = bed - Math.floor( bed );
+				// Each bed's hard top lit, its foot in shadow.
+				field[ k ] += f < 0.15 ? 0.35 : f > 0.85 ? - 0.4 : ( f - 0.5 ) * - 0.3;
+
+			}
+
+		}
+
+		addStones( field, size, random, { count: 500, least: 0.7, more: 2.5, bright: 0.32, dark: 0.22 } );
 		toBytes( field, SPREAD.blocks, data, 3 );
 
 	}

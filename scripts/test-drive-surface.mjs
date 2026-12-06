@@ -14,7 +14,8 @@ import { Driver, SCORING } from '../src/drive.js';
 import { WORLDS } from '../src/drive-app/worlds.js';
 import { createTyreTracks } from '../src/drive-tracks.js';
 import { LOOKS } from '../src/drive-app/body.js';
-import { GROUND_TEXELS, SPREAD, groundTile } from '../src/drive-app/moon-ground.js';
+import { GROUND_TEXELS, SPREAD, groundTile, marsTile } from '../src/drive-app/moon-ground.js';
+import { createGround } from '../src/drive-app/body-height.js';
 import { GRIP_FLOOR, HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from '../src/drive-surface.js';
 
 const DT = 1 / 60;
@@ -757,13 +758,46 @@ describe( 'The Moon\'s ground up close (moon-ground.js)', () => {
 	const N = GROUND_TEXELS;
 	const at = ( c, x, y ) => tile[ ( ( y % N ) * N + ( x % N ) ) * 4 + c ] / 255;
 
-	test( 'R is the grit as it always was (Mars, Vesta and Ceres keep it), and only the Moon mixes in the other kinds', () => {
+	test( 'R is the grit as it always was, in both tiles; the airless worlds read the Moon\'s tile, Mars its own', () => {
 
-		let hash = 0;
-		for ( let i = 0; i < tile.length; i += 4 ) hash = ( Math.imul( hash, 31 ) + tile[ i ] ) | 0;
-		assert.equal( hash, - 1823743067 );
-		assert.equal( LOOKS.moon.variety, true );
-		for ( const id of [ 'mars', 'vesta', 'ceres' ] ) assert.ok( ! LOOKS[ id ].variety, id );
+		for ( const each of [ tile, marsTile() ] ) {
+
+			let hash = 0;
+			for ( let i = 0; i < each.length; i += 4 ) hash = ( Math.imul( hash, 31 ) + each[ i ] ) | 0;
+			assert.equal( hash, - 1823743067 );
+
+		}
+
+		assert.deepEqual( [ 'moon', 'mars', 'vesta', 'ceres' ].map( id => LOOKS[ id ].variety.tile ), [ 'moon', 'mars', 'moon', 'moon' ] );
+		assert.equal( LOOKS.mars.variety.rays, false );
+		for ( const id of FAR ) {
+
+			const [ lo, hi ] = LOOKS[ id ].variety.dark;
+			assert.ok( lo > 0 && lo < hi && hi < 0.5, id );
+
+		}
+
+	} );
+
+	test( 'Mars\'s tile: rocky plain roughest of its dark and bright kinds, the rippled dust smoothest; the same every time', () => {
+
+		const mars = marsTile();
+		const spread = c => {
+
+			let sum = 0, square = 0;
+			for ( let i = 0; i < N * N; i ++ ) {
+
+				const v = mars[ i * 4 + c ] / 255;
+				sum += v;
+				square += v * v;
+
+			}
+
+			return Math.sqrt( square / ( N * N ) - ( sum / ( N * N ) ) ** 2 );
+
+		};
+		assert.ok( spread( 2 ) < spread( 1 ) && spread( 1 ) <= spread( 3 ) + 0.02, [ 1, 2, 3 ].map( spread ).join( ' ' ) );
+		assert.deepEqual( marsTile(), mars );
 
 	} );
 
@@ -813,6 +847,59 @@ describe( 'The Moon\'s ground up close (moon-ground.js)', () => {
 	test( 'made the same every time', () => {
 
 		assert.deepEqual( groundTile(), tile );
+
+	} );
+
+} );
+
+describe( 'Bumps felt on Mars, Vesta and Ceres (body-height.js, worlds.js\'s bumps)', () => {
+
+	// The made-up ground's height at many points along a 400 m line on the equator, with and without
+	// the bumps (no NASA heights handed over: the big shapes are 0 here).
+	function heights( id, bumps = true ) {
+
+		const world = WORLDS[ id ];
+		const ground = createGround( bumps ? world : { ...world, ground: { ...world.ground, bumps: null } } );
+		return Array.from( { length: 800 }, ( _, i ) => {
+
+			const a = ( 1000 + i * 0.5 ) / world.radius;
+			return ground.groundAt( Math.cos( a ), Math.sin( a ), 0 ).height;
+
+		} );
+
+	}
+
+	test( 'the Moon has none: its ground (and so its challenges\' routes) as it always was', () => {
+
+		assert.equal( WORLDS.moon.ground.bumps ?? null, null );
+
+	} );
+
+	test( 'on Mars, metre-scale bumps a few tens of cm high, smaller on Vesta and Ceres in their weak gravity', () => {
+
+		const size = id => {
+
+			const a = heights( id ), b = heights( id, false );
+			return Math.max( ...a.map( ( h, i ) => Math.abs( h - b[ i ] ) ) );
+
+		};
+		const mars = size( 'mars' );
+		assert.ok( mars > 0.05 && mars < 0.6, `Mars ${ mars }` );
+		for ( const id of [ 'vesta', 'ceres' ] ) assert.ok( size( id ) < mars * 0.6, `${ id } ${ size( id ) }` );
+
+	} );
+
+	test( 'left out where the mesh is too coarse to hold them (finest 4 m and up), so they never shimmer', () => {
+
+		const world = WORLDS.mars;
+		const ground = createGround( world );
+		const plain = createGround( { ...world, ground: { ...world.ground, bumps: null } } );
+		for ( let i = 0; i < 50; i ++ ) {
+
+			const a = ( 2000 + i * 3.1 ) / world.radius;
+			assert.equal( ground.groundAt( Math.cos( a ), Math.sin( a ), 0, 4 ).height, plain.groundAt( Math.cos( a ), Math.sin( a ), 0, 4 ).height );
+
+		}
 
 	} );
 
