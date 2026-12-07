@@ -86,7 +86,7 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.errors = [];
 	page.worlds = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
-	page.on( 'request', request => /^\/(moon|mars)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
+	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
 		page.outside.push( route.request().url() );
@@ -160,7 +160,7 @@ describe( 'World Drive on Mars', () => {
 		assert.equal( await page.locator( '#globe-ui .osm' ).isVisible(), false );
 		await page.locator( '#mars-credit' ).waitFor();
 		assert.equal( await page.locator( '#moon-credit' ).isVisible(), false );
-		for ( const other of [ 'vesta', 'ceres' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
+		for ( const other of [ 'vesta', 'ceres', 'mercury' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
 		const globe = await page.evaluate( () => {
 
 			const { globe, bodies: { mars, moon }, scene } = window.drive;
@@ -459,19 +459,18 @@ describe( 'World Drive\'s Mars, by a link and from the keyboard', () => {
 			const tabs = () => page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.tabIndex ) );
 			// The Earth's checked and focused as it opens.
 			await page.waitForFunction( () => document.activeElement?.dataset.world === 'earth' );
-			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1 ] );
-			// Left from the Earth, round to the last of the five (Ceres); right from there, back to the
-			// Earth; and left twice from it, Vesta then Mars. None of it changes the game's world.
+			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1 ] );
+			// Left from the Earth, round to the last of the six (Mercury); right from there, back to the
+			// Earth; and left four times from it, Mercury, Ceres, Vesta then Mars. None of it changes the
+			// game's world.
 			await page.keyboard.press( 'ArrowLeft' );
-			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'ceres' );
-			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, 0 ] );
+			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'mercury' );
+			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, - 1, 0 ] );
 			await page.keyboard.press( 'ArrowRight' );
-			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1 ] );
-			await page.keyboard.press( 'ArrowLeft' );
-			await page.keyboard.press( 'ArrowLeft' );
-			await page.keyboard.press( 'ArrowLeft' );
+			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1 ] );
+			for ( let i = 0; i < 4; i ++ ) await page.keyboard.press( 'ArrowLeft' );
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'mars' );
-			assert.deepEqual( await tabs(), [ - 1, - 1, 0, - 1, - 1 ] );
+			assert.deepEqual( await tabs(), [ - 1, - 1, 0, - 1, - 1, - 1 ] );
 			assert.equal( await page.evaluate( () => window.drive.world ), 'earth' );
 			await page.keyboard.press( 'Enter' );
 			await page.waitForFunction( () => window.drive.world === 'mars', null, { timeout: 90000 } );
@@ -486,7 +485,7 @@ describe( 'World Drive\'s Mars, by a link and from the keyboard', () => {
 
 	} );
 
-	test( 'on a phone the five worlds fit in one row of the worlds the Worlds button opens', async () => {
+	test( 'on a phone the six worlds fit in one row of the worlds the Worlds button opens', async () => {
 
 		const page = await newPage( { viewport: { width: 360, height: 740 }, touch: true } );
 		try {
@@ -496,11 +495,13 @@ describe( 'World Drive\'s Mars, by a link and from the keyboard', () => {
 			const boxes = await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => {
 
 				const box = b.getBoundingClientRect();
-				return { left: box.left, right: box.right, top: box.top, height: box.height, fits: b.scrollWidth <= b.clientWidth };
+				const name = b.querySelector( '.orrery-name' );
+				return { left: box.left, right: box.right, top: box.top, width: box.width, height: box.height, fits: b.scrollWidth <= b.clientWidth && name.scrollWidth <= name.clientWidth };
 
 			} ) );
-			assert.equal( boxes.length, 5 );
-			assert.ok( boxes.every( box => box.left >= 0 && box.right <= 360 && box.fits && box.height >= 44 && Math.abs( box.top - boxes[ 0 ].top ) < 1 ), JSON.stringify( boxes ) );
+			// Each at least 44 px each way, its name whole.
+			assert.equal( boxes.length, 6 );
+			assert.ok( boxes.every( box => box.left >= 0 && box.right <= 360 && box.fits && box.width >= 44 && box.height >= 44 && Math.abs( box.top - boxes[ 0 ].top ) < 1 ), JSON.stringify( boxes ) );
 			await pickWorld( page, 'mars', { tap: true } );
 			await page.waitForFunction( () => window.drive.world === 'mars', null, { timeout: 90000 } );
 			await flown( page );

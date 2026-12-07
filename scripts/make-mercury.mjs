@@ -121,9 +121,16 @@ for ( let band = 0; band < 3; band ++ ) {
 // Back towards what an eye would see: brightness kept, a sixth of the stretched colour, over a warm grey.
 const GREY = [ 1.05, 1.0, 0.92 ];
 const KEEP = 0.1;
-// The mosaic is darker than the Moon's picture, though the two worlds are about as bright (Mercury
-// reflects about 14 % of the sunlight, the Moon about 12 %): brightened to the Moon picture's spread.
-const GAIN = 1.5;
+// Its brightness, fitted to the Moon picture's (the two worlds are about as bright: Mercury reflects
+// about 14 % of the sunlight, the Moon about 12 %): the mosaic's own middle brightness made MIDDLE,
+// and its brightest tenth's start BRIGHT, so its spread is the Moon's (a fixed gain of 1.5 made the
+// young rayed craters, Hokusai's, pure white); and over SHOULDER rolled off softly, never clipped.
+const DARK = 108;
+const MIDDLE = 152;
+const BRIGHT = 182;
+const SHOULDER = 200;
+// How much of the kept colour: the mosaic's, a little stronger, as the brightness is about 1.5 times.
+const CHROMA = 1.5;
 // Where the mosaic has no picture (black, by the poles), the nearest picture in the same column
 // towards the equator.
 for ( let c = 0; c < W; c ++ ) {
@@ -143,14 +150,29 @@ for ( let c = 0; c < W; c ++ ) {
 
 }
 
+const luma = p => 0.299 * means[ p * 3 ] + 0.587 * means[ p * 3 + 1 ] + 0.114 * means[ p * 3 + 2 ];
+const sample = Float32Array.from( { length: 200000 }, ( _, i ) => luma( Math.floor( i / 200000 * W * H ) ) ).sort();
+const [ low, mid, high ] = [ sample[ 20000 ], sample[ 100000 ], sample[ 180000 ] ];
+const darker = ( MIDDLE - DARK ) / ( mid - low );
+const scale = ( BRIGHT - MIDDLE ) / ( high - mid );
+const tone = y => {
+
+	const t = MIDDLE + ( y - mid ) * ( y < mid ? darker : scale );
+	return t <= SHOULDER ? t : SHOULDER + ( 255 - SHOULDER ) * ( 1 - Math.exp( - ( t - SHOULDER ) / ( 255 - SHOULDER ) ) );
+
+};
+console.log( `colour: darkest tenth ${ low.toFixed( 1 ) }, middle ${ mid.toFixed( 1 ) } and brightest tenth ${ high.toFixed( 1 ) } made ${ DARK }, ${ MIDDLE } and ${ BRIGHT }` );
 for ( let p = 0; p < W * H; p ++ ) {
 
 	const r = means[ p * 3 ], g = means[ p * 3 + 1 ], b = means[ p * 3 + 2 ];
-	const y = 0.299 * r + 0.587 * g + 0.114 * b;
+	const y = luma( p );
+	// The brightness toned, the tenth of the colour kept at the mosaic's own strength (scaled with
+	// the brightness, a dark plain's would be stretched to a vivid blue again).
+	const toned = tone( y );
 	for ( let k = 0; k < 3; k ++ ) {
 
 		const v = [ r, g, b ][ k ];
-		means[ p * 3 + k ] = Math.max( 0, Math.min( 255, Math.round( ( y * GREY[ k ] + ( v - y ) * KEEP ) * GAIN ) ) );
+		means[ p * 3 + k ] = Math.max( 0, Math.min( 255, Math.round( toned * GREY[ k ] + ( v - y ) * KEEP * CHROMA ) ) );
 
 	}
 

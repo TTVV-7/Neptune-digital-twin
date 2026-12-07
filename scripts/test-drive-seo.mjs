@@ -93,7 +93,7 @@ const WORLD_CHECKS = {
 		honest: /far too small for the map, and there's no spacecraft in it/,
 		credit: 'https://planetarymaps.usgs.gov/mosaic/',
 		phrases: [ 'MESSENGER', 'USGS', 'colour mosaic', 'made up', '38% of the gravity', 'two and a half times as long', 'A black sky and a huge Sun', 'No water', 'With others', 'Mercury\'s own rooms' ],
-		files: { '/mercury/height.bin': 8294400, '/mercury/colour.webp': 1737760 },
+		files: { '/mercury/height.bin': 8294400, '/mercury/colour.webp': 977778 },
 	},
 };
 // The worlds whose link cards are drawn (npm run drive:site-images): the Moon's and Mars's always;

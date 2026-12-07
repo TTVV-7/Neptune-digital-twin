@@ -640,6 +640,25 @@ body.touch .orrery-hint-touch {
 		font-size: 30px;
 	}
 
+	/* Six across a phone's width, every name whole ("Mercury" the longest): a little smaller and
+	   closer, and where the game is now a dot in the corner rather than one more letter's width. */
+	.orrery-worlds {
+		gap: 2px;
+	}
+
+	.orrery-worlds button {
+		padding-right: 1px;
+		padding-left: 1px;
+		font-size: 11px;
+	}
+
+	.orrery-worlds button.is-here .orrery-name::after {
+		position: absolute;
+		top: 7px;
+		left: 7px;
+		margin-left: 0;
+	}
+
 	.orrery-lede {
 		font-size: 14px;
 	}

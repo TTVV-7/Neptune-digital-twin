@@ -2989,7 +2989,7 @@ with the same detail as Mars.)
 
 - **Mercury**, picked in [the orrery](#picking-a-world-the-orrery), where it's first, closest to the
   Sun. The first time, its two files are fetched (never before), the heights
-  (`/mercury/height.bin`, 8.3 MB) and the picture (`/mercury/colour.webp`, 1.74 MB), **Worlds** saying
+  (`/mercury/height.bin`, 8.3 MB) and the picture (`/mercury/colour.webp`, 0.98 MB), **Worlds** saying
   "Loading Mercury…" meanwhile; if they don't come, a word says so, and the globe stays on the world
   it was on. Then the globe turns to Mercury, over the Caloris basin's north-western rim (30° N 160°
   E) the first time, else where it was looking when it left.
@@ -3065,11 +3065,13 @@ is counted as Mercury's (`dropin:mercury`), its driving as its play time (`play_
   1440, 8,294,400 bytes, from Rachmaninoff's floor, 5,362 m under the sphere, to 4,424 m over it.
 - **The picture** is MESSENGER's MDIS enhanced colour mosaic (665 m a pixel, 23,040 × 11,520), whose
   colours are stretched to show the rocks apart (a vivid blue and orange no eye would see). The
-  script keeps each pixel's brightness and a tenth of its colour over Mercury's own warm grey, a
-  little brighter (× 1.5), so the bright rays, dark plains and a hint of the blue and brown rocks
-  stay; the mosaic's black gaps at the poles are filled from the nearest row towards the equator.
-  Averaged 4 × 4 as it streams in, then made 4096 × 2048, WebP at quality 60:
-  `drive/public/mercury/colour.webp`, 1.74 MB. The orrery's picture is `orrery/mercury.webp`.
+  script keeps each pixel's brightness and a tenth of its colour over Mercury's own warm grey, and
+  fits the brightness to the Moon picture's spread (Mercury reflects about as much light, 14% to the
+  Moon's 12%): the mosaic's darkest tenth, middle and brightest tenth made 108, 152 and 182 of 255,
+  rolled off softly over 200 (a plain gain of 1.5, the first try, turned Hokusai's rays and Beagle
+  Rupes's ground pure white in the sun). The mosaic's black gaps at the poles are filled from the
+  nearest row towards the equator. Averaged 4 × 4 as it streams in, then made 4096 × 2048, WebP at
+  quality 60: `drive/public/mercury/colour.webp`, 0.98 MB. The orrery's picture is `orrery/mercury.webp`.
 - **The made-up detail** is the Moon's sum with Mercury's numbers (`MERCURY_GROUND`, seed 4): its
   craters about as many as the Moon's, a little deeper when small (0.18 of their width) and with flat
   floors from 400 m across, the fresh ones bright, and rolling ground of 11 m over 1,100 m down to 0.1
