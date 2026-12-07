@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { SPOTS } from '../../src/drive-app/places.js';
 import { SPOTS_ON } from '../../src/drive-app/world-places.js';
 import { OFF_EARTH, onWorld, OnWorld, TheWorld, WORLDS } from '../../src/drive-app/worlds.js';
+import { BUILD_PAGE_SOURCES, buildSeoPages } from './build-pages.js';
+import { GUIDES } from './build-guides.js';
 import { CERES_SITE } from './ceres.js';
 import { MARS_SITE } from './mars.js';
 import { MERCURY_SITE } from './mercury.js';
@@ -134,8 +136,10 @@ export function sitePages( { when = lastChanged, contact = contactDetails() } = 
 	const placesDate = when( SOURCES.places );
 	const sitemap = sitemapXml( [
 		{ path: '/', date: homeDate },
-		// World Drive Build's own page (drive/build/index.html), the one page of /build/ in search.
+		// World Drive Build's own page (drive/build/index.html), and its equipment library and guides
+		// (build-pages.js), the pages of /build/ in search.
 		{ path: '/build/', date: when( [ 'drive/build/index.html' ] ) },
+		...buildSearchEntries( when ),
 		...earthPages.map( page => ( { path: page.path, date: placesDate } ) ),
 		...topicPages.map( page => ( { path: page.path, date: when( SOURCES.topics ) } ) ),
 		...legal.map( page => ( { path: page.path, date: when( SOURCES.legal ) } ) ),
@@ -150,9 +154,18 @@ export function sitePages( { when = lastChanged, contact = contactDetails() } = 
 
 }
 
+// World Drive Build's equipment library and guides (build-pages.js) in the sitemap, each group of
+// pages with the date its files last changed.
+function buildSearchEntries( when ) {
+
+	const dates = Object.fromEntries( Object.entries( BUILD_PAGE_SOURCES ).map( ( [ group, files ] ) => [ group, when( files ) ] ) );
+	return buildSeoPages().map( page => ( { path: page.path, date: dates[ page.group ] } ) );
+
+}
+
 // World Drive Build's legal pages (legal.js's buildLegalPages): { path, file (in dist-drive/), html }
 // for /build/terms/ and the rest, with its model credits from public/library/CREDITS.md. They're out
-// of search, as Build's editor and account are (only /build/ itself is in search and the sitemap); and
+// of search, as Build's editor and account are (only /build/ itself, its equipment library and its guides, build-pages.js, are in search and the sitemap); and
 // they're written into dist-drive/build/ by vite.drive.config.js's buildApp, after the dashboard's
 // own build has emptied that folder.
 // sales: whether they offer Build Pro for sale (legal.js's buildSalesOn: the build's BUILD_SALES).
@@ -185,7 +198,8 @@ export function worldPlacesList( id ) {
 export const LEGAL_PATHS = [ 'privacy', 'terms', 'refunds', 'contact' ];
 // World Drive Build's own (legal.js's buildLegalPages): /build/terms/ and the rest.
 export const BUILD_LEGAL_PATHS = [ 'terms', 'privacy', 'refunds', 'acceptable-use', 'credits' ];
-const PAGES_AT = new RegExp( `^/(${ [ 'drive', 'space', 'multiplayer', ...LEGAL_PATHS, ...OFF_EARTH, ...BUILD_LEGAL_PATHS.map( slug => `build/${ slug }` ) ].join( '|' ) })(/|$)` );
+// And Build's equipment library and guides (build-pages.js): /build/library/... and /build/<guide>/.
+const PAGES_AT = new RegExp( `^/(${ [ 'drive', 'space', 'multiplayer', ...LEGAL_PATHS, ...OFF_EARTH, ...[ ...BUILD_LEGAL_PATHS, 'library', ...GUIDES.map( guide => guide.slug ) ].map( slug => `build/${ slug }` ) ].join( '|' ) })(/|$)` );
 
 // A Vite plugin (vite.drive.config.js): the places' pages, /drive/, each other world's pages and
 // /sitemap.xml in the build and from the dev server, and the home page's lists of places.
@@ -215,7 +229,7 @@ export function driveSite() {
 				// Made afresh each time, so an edit to places.js or a world's words shows on a reload.
 				const { pages: sitePagesNow, sitemap } = sitePages( { when: () => today() } );
 				if ( url.pathname === '/sitemap.xml' ) return send( res, 'application/xml; charset=utf-8', sitemap );
-				const pages = [ ...sitePagesNow, ...buildSitePages() ];
+				const pages = [ ...sitePagesNow, ...buildSitePages(), ...buildSeoPages() ];
 				const page = pages.find( p => p.path === url.pathname );
 				if ( page ) return send( res, 'text/html; charset=utf-8', page.html );
 				// As Cloudflare's assets do: the address without its slash is sent on to it.

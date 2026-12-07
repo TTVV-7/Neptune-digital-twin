@@ -5,6 +5,7 @@ import { build as viteBuild, defineConfig, loadEnv } from 'vite';
 import { GOOGLE_KEY_NAMES } from './vite.config.js';
 import { LIBRARY_VEHICLES, WORKS_RIDES } from './src/drive-app/catalog.js';
 import { buildSitePages, driveSite } from './drive/site/build.js';
+import { buildSeoPages } from './drive/site/build-pages.js';
 import { CONTACT_VARS, contactDetails } from './drive/site/legal.js';
 
 // World Drive (worlddrive.app, docs/world-drive.md): its own page, drive/index.html with
@@ -231,9 +232,10 @@ function buildApp() {
 				resolve: { alias: [ { find: /^\/src\//, replacement: `${ join( ROOT, 'src' ) }/` } ] },
 				build: { outDir: join( ROOT, 'dist-drive', 'build' ), emptyOutDir: true, assetsDir: 'home' },
 			} );
-			// Its legal pages (/build/terms/ and the rest, drive/site/legal.js), into the folder that
-			// build has just emptied.
-			for ( const page of buildSitePages() ) {
+			// Its legal pages (/build/terms/ and the rest, drive/site/legal.js), its equipment library
+			// (/build/library/...) and its guides (/build/site-logistics-plan/ and the rest,
+			// drive/site/build-pages.js), into the folder that build has just emptied.
+			for ( const page of [ ...buildSitePages(), ...buildSeoPages() ] ) {
 
 				mkdirSync( dirname( join( ROOT, 'dist-drive', page.file ) ), { recursive: true } );
 				writeFileSync( join( ROOT, 'dist-drive', page.file ), page.html );
@@ -267,7 +269,8 @@ function buildApp() {
 					transformIndexHtml: html => withBuildBeacon( html )
 						.replace( /<title>[^<]*<\/title>/, '<title>World Drive Build · construction site mock-ups</title>' )
 						// Out of search, as Build's account and legal pages are: only its own page, /build/
-						// (drive/build/index.html), is in search and the sitemap.
+						// (drive/build/index.html), its equipment library and its guides (build-pages.js) are
+						// in search and the sitemap.
 						.replace( '<head>', '<head>\n\t\t<meta name="robots" content="noindex, nofollow" />\n\t\t<meta name="description" content="Lay out a construction site on a 3D map of anywhere: real-scale equipment, trailers, barriers and earthworks, in your browser." />' ),
 				} ],
 			} );

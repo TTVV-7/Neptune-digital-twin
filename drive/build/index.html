@@ -56,6 +56,63 @@
 				]
 			}
 		</script>
+		<!-- The questions on the page (#build-faq), word for word. -->
+		<script type="application/ld+json">
+			{
+				"@context": "https://schema.org",
+				"@type": "FAQPage",
+				"mainEntity": [
+					{
+						"@type": "Question",
+						"name": "What is World Drive Build?",
+						"acceptedAnswer": {
+							"@type": "Answer",
+							"text": "A construction site planner on a 3D map of the real place. Type the site's address and lay out equipment, cranes, site trailers, fencing and earthworks at their real size, in your browser, to work out where everything goes before anyone gets there."
+						}
+					},
+					{
+						"@type": "Question",
+						"name": "Is World Drive Build free?",
+						"acceptedAnswer": {
+							"@type": "Answer",
+							"text": "It's free to start: sign in with Google for one saved project, 35 everyday items and 15 3D map views a month. Build Pro adds the whole library and sets, more map views and projects, share links, your company logo on the equipment and Build with Claude."
+						}
+					},
+					{
+						"@type": "Question",
+						"name": "Do I need to install anything?",
+						"acceptedAnswer": {
+							"@type": "Answer",
+							"text": "No. It runs in a web browser with WebGL, on a computer, a tablet or a phone. Projects are saved to your account."
+						}
+					},
+					{
+						"@type": "Question",
+						"name": "Can I open my DWG, DXF or PDF drawings?",
+						"acceptedAnswer": {
+							"@type": "Answer",
+							"text": "Yes. Import a DXF, a DWG (converted to DXF by a third-party conversion service, with a daily limit on new conversions) or a vector PDF plotted from CAD, and it's laid over the map with its layers, to plan and trace over."
+						}
+					},
+					{
+						"@type": "Question",
+						"name": "Can I print a plan to scale?",
+						"acceptedAnswer": {
+							"@type": "Answer",
+							"text": "Yes. Print makes a PDF at a true scale, 1:50 to 1:1000, on A3, A1, Arch D or Tabloid, with a title block, north arrow, scale bar and sections."
+						}
+					},
+					{
+						"@type": "Question",
+						"name": "How accurate is it?",
+						"acceptedAnswer": {
+							"@type": "Answer",
+							"text": "Equipment is placed at its real size, but the buildings and ground come from Google's 3D map, which can be off by a few tenths of a metre and shows the place as it was captured. It's a planning aid, not a survey or an engineering design."
+						}
+					}
+				]
+			}
+		</script>
 		<link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
 		<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
 		<link rel="icon" href="/icons/favicon-32.png?v=2" type="image/png" sizes="32x32" />
@@ -104,6 +161,8 @@
 					<p class="eyebrow">Site mock-ups on a 3D map</p>
 					<h1 id="find-title">Where's the site?</h1>
 					<p class="lead">Type an address. You'll land on a 3D map of it, ready to lay out equipment, trailers, fencing and earthworks at real scale.</p>
+					<!-- Shown when you come from an item's page in the equipment library (?item=, main.js's LINKED_ITEM). -->
+					<p class="linked-item" id="linked-item" hidden>Find your site (or open the example or a blank site) and the library opens on the item you picked, ready to place.</p>
 					<form class="find" id="find" role="search">
 						<label class="visually-hidden" for="find-query">Site address</label>
 						<input type="search" id="find-query" placeholder="Street address, town or landmark" autocomplete="off" required />
@@ -158,10 +217,43 @@
 				</ul>
 				<p>It runs in your browser with nothing to install. Free to start: sign in with Google to save a project.</p>
 			</section>
+
+			<!-- Guides, the equipment library and questions, for anyone new and for search engines
+			     (drive/site/build-pages.js makes the pages linked). The FAQPage data in the head has the
+			     same questions and answers, word for word. -->
+			<section class="about-build" id="guides" aria-labelledby="guides-title">
+				<h2 id="guides-title">Guides</h2>
+				<ul>
+					<li><a href="/build/site-logistics-plan/">Make a site logistics plan on a 3D map</a>: fencing, gates, site trailers, laydown, cranes and waste.</li>
+					<li><a href="/build/dwg-viewer-online/">Open DWG, DXF and PDF drawings on the real site</a>, online.</li>
+					<li><a href="/build/crane-placement/">Plan where the crane goes</a>: reach circle, tail swing and outrigger room.</li>
+					<li><a href="/build/site-fencing-traffic-plan/">Lay out site fencing and traffic control</a> along the real street.</li>
+					<li><a href="/build/earthworks-stockpile-layout/">Plan earthworks and stockpiles</a> with their volumes and truck loads.</li>
+				</ul>
+				<h2 id="library-title">Equipment library</h2>
+				<p>Every item in the editor's library has a page with its real size in metric and imperial: <a href="/build/library/">the whole equipment library</a>, or straight to <a href="/build/library/heavy-equipment/">heavy equipment</a>, <a href="/build/library/cranes-lifts/">cranes and lifts</a>, <a href="/build/library/vehicles/">vehicles</a>, <a href="/build/library/site-trailers-containers/">site trailers and containers</a>, <a href="/build/library/barriers-fencing/">barriers and fencing</a> and <a href="/build/library/traffic-control/">traffic control</a>.</p>
+			</section>
+
+			<section class="about-build build-faq" id="build-faq" aria-labelledby="faq-title">
+				<h2 id="faq-title">Questions</h2>
+				<h3>What is World Drive Build?</h3>
+				<p>A construction site planner on a 3D map of the real place. Type the site's address and lay out equipment, cranes, site trailers, fencing and earthworks at their real size, in your browser, to work out where everything goes before anyone gets there.</p>
+				<h3>Is World Drive Build free?</h3>
+				<p>It's free to start: sign in with Google for one saved project, 35 everyday items and 15 3D map views a month. Build Pro adds the whole library and sets, more map views and projects, share links, your company logo on the equipment and Build with Claude.</p>
+				<h3>Do I need to install anything?</h3>
+				<p>No. It runs in a web browser with WebGL, on a computer, a tablet or a phone. Projects are saved to your account.</p>
+				<h3>Can I open my DWG, DXF or PDF drawings?</h3>
+				<p>Yes. Import a DXF, a DWG (converted to DXF by a third-party conversion service, with a daily limit on new conversions) or a vector PDF plotted from CAD, and it's laid over the map with its layers, to plan and trace over.</p>
+				<h3>Can I print a plan to scale?</h3>
+				<p>Yes. Print makes a PDF at a true scale, 1:50 to 1:1000, on A3, A1, Arch D or Tabloid, with a title block, north arrow, scale bar and sections.</p>
+				<h3>How accurate is it?</h3>
+				<p>Equipment is placed at its real size, but the buildings and ground come from Google's 3D map, which can be off by a few tenths of a metre and shows the place as it was captured. It's a planning aid, not a survey or an engineering design.</p>
+			</section>
 		</main>
 
 		<footer class="foot">
 			<p>Buildings, roads and terrain in the editor are Google's 3D map, credited there. Equipment models are credited in the editor's library (H) and on the <a href="/build/credits/">credits</a> page.</p>
+			<nav class="legal-links" aria-label="Guides"><a href="/build/library/">Equipment library</a> · <a href="/build/site-logistics-plan/">Site logistics plan</a> · <a href="/build/dwg-viewer-online/">DWG, DXF and PDF on the map</a> · <a href="/build/crane-placement/">Crane placement</a> · <a href="/build/site-fencing-traffic-plan/">Fencing and traffic plan</a> · <a href="/build/earthworks-stockpile-layout/">Earthworks and stockpiles</a></nav>
 			<nav class="legal-links" aria-label="Legal"><a href="/build/terms/">Terms</a> · <a href="/build/privacy/">Privacy</a> · <a href="/build/privacy/#cookies">Cookies and storage</a> · <a href="/build/refunds/">Refunds and cancelling</a> · <a href="/build/acceptable-use/">Acceptable use</a> · <a href="/build/credits/">Credits</a> · <a href="/">World Drive</a></nav>
 		</footer>
 

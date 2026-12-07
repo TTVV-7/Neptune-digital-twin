@@ -1049,6 +1049,16 @@ h2 {
 	cursor: pointer;
 }
 
+/* Come from an item's page in the equipment library (?item=). */
+.linked-item {
+	margin: 0 0 14px;
+	padding: 8px 12px;
+	border-left: 3px solid var( --safety );
+	background: var( --panel );
+	color: var( --ink );
+	font-size: 14px;
+}
+
 /* --- what Build is (for anyone new, and for search engines) --------------------------- */
 
 .about-build {
@@ -1071,6 +1081,16 @@ h2 {
 
 .about-build li {
 	margin: 6px 0;
+}
+
+.build-faq h3 {
+	margin: 18px 0 4px;
+	color: var( --ink );
+	font-size: 16px;
+}
+
+.build-faq p {
+	margin: 0;
 }
 
 .about-build b {

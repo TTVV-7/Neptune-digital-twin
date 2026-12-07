@@ -104,6 +104,7 @@
     "test:drive-ui": "node --test scripts/test-drive-ui.mjs",
     "test:drive-pro-ui": "node --test scripts/test-drive-pro-ui.mjs",
     "test:drive-seo": "node --test scripts/test-drive-seo.mjs",
+    "test:build-seo": "node --test scripts/test-build-seo.mjs",
     "test:drive-live": "node --test scripts/test-drive-live.mjs",
     "test:drive-live-ui": "node --test scripts/test-drive-live-ui.mjs",
     "test:drive-levels": "node --test scripts/test-drive-levels.mjs",

@@ -13,6 +13,10 @@ const $ = id => document.getElementById( id );
 const API = '/build/api/';
 const EDITOR = '/build/app/';
 const GOOGLE_SCRIPT = 'https://accounts.google.com/gsi/client';
+// ?item=<id>: come from an item's page in the equipment library (/build/library/<id>/, "Place it on
+// your site"), so whichever site is opened, the editor's library opens on that item (sidebar.js's
+// showItem). Only an id's letters, digits and dashes are carried on.
+const LINKED_ITEM = ( id => /^[a-z0-9]+(-[a-z0-9]+)*$/.test( id ?? '' ) && id.length <= 100 ? id : null )( new URL( location.href ).searchParams.get( 'item' ) );
 
 let home = null;
 
@@ -55,7 +59,25 @@ function editorAt( { lat, lon, name, project, blank = null } ) {
 	else if ( Number.isFinite( lat ) && Number.isFinite( lon ) ) url.searchParams.set( 'at', `${ lat.toFixed( 6 ) },${ lon.toFixed( 6 ) }` );
 	if ( name && ! blank ) url.searchParams.set( 'place', name );
 	if ( project ) url.searchParams.set( 'project', project );
+	if ( LINKED_ITEM ) url.searchParams.set( 'item', LINKED_ITEM );
 	return url.href;
+
+}
+
+// Come from an item's page: the editor's own links (the example, a blank site) carry the item too,
+// and the search says what's waiting.
+if ( LINKED_ITEM ) {
+
+	for ( const id of [ 'example', 'blank-open' ] ) {
+
+		const link = $( id );
+		const url = new URL( link.href, location.href );
+		url.searchParams.set( 'item', LINKED_ITEM );
+		link.href = url.href;
+
+	}
+
+	$( 'linked-item' ).hidden = false;
 
 }
 

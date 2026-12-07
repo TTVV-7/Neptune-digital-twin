@@ -12,8 +12,31 @@ structured data (a business app, never a game), a "What you can do" section in p
 anyone new and for crawlers, and its own link card, `og/build.png` (drawn by
 `node scripts/drive-site-images.mjs build` over `exports/og-build-hero.png`, a hi3D picture). It's
 in World Drive's sitemap, and the game's page links to it once, in its questions ("Can I plan a
-construction site on the map?"). Everything else of Build stays out of search (noindex, not in the
-sitemap): the editor (`/build/app/`), the account page and the legal pages.
+construction site on the map?"). Since December 2026 it also has a few questions answered under
+"What you can do" (shown, and as `FAQPage` structured data, word for word) and links to the guides
+and the equipment library, in its body and its footer.
+
+Alongside it, in search and in the sitemap (`drive/site/build-pages.js`, written into
+`dist-drive/build/` by `buildApp` after the dashboard and served by the dev server too):
+- **The equipment library**: `/build/library/` (every category), `/build/library/<category>/`
+  (every item in it) and `/build/library/<id>/`, a page for every item in
+  `worker/drive/build-catalog.json` (and any model in `public/library/library.json` the catalogue
+  hasn't caught up with). Made at build time from the data alone, so the nightly asset hunt's new
+  items get pages without anything else: the name as its heading, its size in metres and in feet
+  and inches, footprint and row spacing, its category, its picture from the library where it has
+  one (the ones built in code have none) and its outlines to scale, eight similar items, the model's
+  credit as `CREDITS.md` has it (the build stops if a Creative Commons model has no line there), and
+  **Place it on your site**: `/build/?item=<id>`, which the dashboard carries into the editor
+  (`/build/app/?item=<id>` opens the library searched to that item, ready to place). `ItemPage`
+  and breadcrumbs, never `Product`; nothing said about an item that the catalogue doesn't say.
+- **Five guides** (`drive/site/build-guides.js`): `/build/site-logistics-plan/`,
+  `/build/dwg-viewer-online/`, `/build/crane-placement/`, `/build/site-fencing-traffic-plan/` and
+  `/build/earthworks-stockpile-layout/`, 600 to 1,200 words each, written to what Build does as
+  this document has it: steps, questions (`FAQPage`), links to each other, the library and Build.
+  They share `og/build.png`.
+
+`npm run test:build-seo` checks them all. Everything else of Build stays out of search (noindex,
+not in the sitemap): the editor (`/build/app/`), the account page and the legal pages.
 
 - **`/build/`, the dashboard** (`drive/build/index.html`, `src/build-home/`): *Where's the site?*
   Type an address (World Drive's place search) and pick a result to open the editor there; your
@@ -1519,7 +1542,7 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   `public/library/CREDITS.md`), made by `drive/site/legal.js`'s `buildLegalPages` with the game's
   contact settings (`DRIVE_CONTACT_NAME`, `DRIVE_CONTACT_EMAIL`, `DRIVE_CONTACT_ADDRESS`,
   `DRIVE_CONTACT_PHONE`) and written into `dist-drive/build/` by `buildApp`; out of search
-  (noindex), as the editor and the account page are (only `/build/` itself is in search). Their prices (`BUILD_PRICES`) change with the Stripe prices
+  (noindex), as the editor and the account page are (`/build/`, its guides and the equipment library are in search). Their prices (`BUILD_PRICES`) change with the Stripe prices
   and the price labels. The dashboard's footer and the editor (the foot of the library and of the
   help) link to them, and every Google sign-in button in Build has "By continuing you agree to the
   Terms and Privacy Policy" beside it: that line is the Terms' clickwrap, so keep it by any new
