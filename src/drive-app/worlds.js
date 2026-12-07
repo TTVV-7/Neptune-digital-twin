@@ -1,12 +1,12 @@
 // The worlds World Drive drives (docs/world-drive.md, "Worlds"): the Earth, on Google's tiles, and the
-// worlds made in the page from NASA's maps (body.js): the Moon, Mars, and the asteroids Vesta and
-// Ceres (Ceres a dwarf planet too). Plain data and small
+// worlds made in the page from NASA's maps (body.js): the Moon, Mars, the asteroids Vesta and
+// Ceres (Ceres a dwarf planet too), and Mercury. Plain data and small
 // functions, with no imports, so the page, its first script (boot.js), the Worker, the site's build
 // and the tests all share the one list: which worlds there are, what each is called, its size, its
 // gravity, its files, and how its ground is made up below what its heights show (body-height.js).
 //
-// A world's id is short (five letters at most: a drop-in's cell is "<world>:<row>:<column>") and
-// never changes; nor does its radius once anything's been counted on it (dropin-cells.js's grid and
+// A world's id is short (seven letters at most: a drop-in's cell is "<world>:<row>:<column>"), is
+// its pages' path (/mars/), and never changes; nor does its radius once anything's been counted on it (dropin-cells.js's grid and
 // the challenges' places are on a sphere of it). Every world but the Earth is free: its ground is
 // our own files, so it costs nothing to stream and a visit there is never limited (worker/drive/
 // index.js). A place on one carries `world`, its id; the Earth's carry none (worldOf).
@@ -16,6 +16,7 @@ export const MOON = 'moon';
 export const MARS = 'mars';
 export const VESTA = 'vesta';
 export const CERES = 'ceres';
+export const MERCURY = 'mercury';
 
 // The Moon's made-up ground (body-height.js): craters of thirteen sizes, from 12.8 km across down to
 // 3 m, as many of each as the Moon has, most old and worn, a few fresh and bright; and four layers of
@@ -91,6 +92,22 @@ const CERES_GROUND = {
 	rolls: [ [ 800, 7 ], [ 220, 1.8 ], [ 60, 0.4 ], [ 16, 0.07 ] ],
 	bumps: { waves: [ [ 12, 0.1 ], [ 6, 0.04 ] ], patch: 1100 },
 	seed: 3,
+};
+
+// Mercury's: cratered like the Moon, but with wide smooth plains between the craters (old lava), so
+// fewer small ones; its gravity is Mars's, so shallower bowls and flat floors from smaller sizes than
+// the Moon's; fresh craters bright, with rays, as the Moon's.
+const MERCURY_GROUND = {
+	cells: MOON_GROUND.cells,
+	presence: [ 0.3, 0.35, 0.45, 0.55, 0.6, 0.65, 0.65, 0.65, 0.65, 0.65, 0.6, 0.6, 0.6 ],
+	fresh: [ 0.18, 0.8, 2 ],
+	bright: { above: 0.5, by: 0.75 },
+	depth: { small: 0.18, large: 0.09, across: 2000 },
+	lip: 0.032,
+	floor: { across: 400, depth: - 0.7 },
+	rolls: [ [ 1100, 11 ], [ 300, 2.6 ], [ 80, 0.5 ], [ 20, 0.1 ] ],
+	bumps: { waves: [ [ 12, 0.25 ], [ 6, 0.1 ] ], patch: 1300 },
+	seed: 4,
 };
 
 // Each world: its id; its name (as a heading, "Mars"), in a sentence ("the Moon", "Mars"); its
@@ -209,6 +226,30 @@ export const WORLDS = {
 		surface: { grip: 0.25, oversteer: 1, trackLife: Infinity },
 		// Over Occator and its bright spots.
 		first: { lat: 20, lon: - 120 },
+	},
+	mercury: {
+		id: MERCURY,
+		name: 'Mercury',
+		the: 'Mercury',
+		// The sphere MESSENGER's map (the USGS's global DEM) gives its heights over.
+		radius: 2439400,
+		free: true,
+		prefix: 'mercury-',
+		gravity: 3.7 / 9.81,
+		heights: { url: '/mercury/height.bin', columns: 2880, rows: 1440 },
+		picture: '/mercury/colour.webp',
+		// The DEM's lowest is 5.4 km under the sphere (Rachmaninoff's floor), its highest 4.5 km over it.
+		lowest: - 7000,
+		highest: 6500,
+		credit: 'Mercury: NASA MESSENGER (USGS)',
+		ground: MERCURY_GROUND,
+		// Baked, loose dust like the Moon's, a little firmer in Mars's gravity; no air, tracks for good.
+		surface: { grip: 0.45, oversteer: 0.9, trackLife: Infinity },
+		// Its sights are a few thousand km apart (Caloris to the south pole is 4,000 km).
+		planeReach: 3,
+		recentre: 10000,
+		// Over Caloris, the great basin.
+		first: { lat: 30, lon: 160 },
 	},
 };
 

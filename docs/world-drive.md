@@ -1,7 +1,7 @@
 # World Drive (worlddrive.app)
 
 World Drive is the second app in this repository: pick a world from the Solar System it opens on,
-[the Moon](#the-moon), [Mars](#mars), the asteroids [Vesta and Ceres](#vesta-and-ceres) (each built
+[Mercury](#mercury), [the Moon](#the-moon), [Mars](#mars), the asteroids [Vesta and Ceres](#vesta-and-ceres) (each built
 from real spacecraft maps, with [Discoveries](#discoveries) to collect) or the Earth, where you pick
 anywhere from a globe (our own picture of the Earth), drop in and drive the real world in Google's
 photorealistic 3D tiles, arcade style ([worlds](#worlds); Google's tiles, a billed session, come
@@ -22,7 +22,7 @@ address, and the construction app is unchanged by it.
    opened on the Solar System, [the orrery](#picking-a-world-the-orrery), which `ORRERY_FIRST` in
    `orrery-first.js` would bring back). The globe spends nothing: one of the day's free Earth drives
    is used only at the first **Drive here** on the Earth. **Worlds** on the panel opens the orrery,
-   to pick the Moon, Mars, Vesta or Ceres; `?worlds=1` opens a page on it.
+   to pick the Moon, Mars, Vesta, Ceres or Mercury; `?worlds=1` opens a page on it.
    **The globe**: the Earth's opens on the whole Earth, slowly turning, facing your part of the world (going by
    your clock). Drag to spin it, scroll or pinch to zoom, right-drag or two fingers to tilt.
 2. **Pick a place**, any of these ways:
@@ -73,7 +73,7 @@ address, and the construction app is unchanged by it.
    runs**, flown in the plane through hoops over its real ground, with a boost tank, carve boosts and
    trick boosts, and so are Mars's, Vesta's and Ceres's, each its own way
    ([Hoop runs](#hoop-runs-the-moons-since-2026-11-26-marss-vestas-and-ceress-since-2026-11-27)).
-7. **Discoveries and the data lens** (on the Moon, Mars, Vesta and Ceres): glowing beacons at real
+7. **Discoveries and the data lens** (on the Moon, Mars, Vesta, Ceres and Mercury): glowing beacons at real
    named places, the landing sites and the great craters, volcanoes and peaks, to drive or fly to and
    collect, each with a card of true facts and its height in the very data the ground is built from,
    in a collection book a world ([Discoveries](#discoveries)); and **L** (or **Heights**) colours the
@@ -1681,9 +1681,9 @@ Monica Pier, the kart drove on down the slope.
 ## Worlds
 
 At the top of the globe's panel, **Worlds** (with the world you're on, and how many drive there
-now) opens the Solar System, where the five worlds you can drive on are picked: the Earth,
-the Moon, Mars, Vesta and Ceres ([picking a world](#picking-a-world-the-orrery)). The Earth is
-Google's tiles; [the Moon](#the-moon), [Mars](#mars) and the asteroids
+now) opens the Solar System, where the six worlds you can drive on are picked: the Earth,
+the Moon, Mars, Vesta, Ceres and Mercury ([picking a world](#picking-a-world-the-orrery)). The Earth is
+Google's tiles; [the Moon](#the-moon), [Mars](#mars), [Mercury](#mercury) and the asteroids
 [Vesta and Ceres](#vesta-and-ceres) are made in the page from NASA's maps (`src/drive-app/body.js`),
 and are made the same way, so most of what's said of the Moon below is true of the others too, and of
 any world added after them. Vesta and Ceres are small and far from round, which takes two things more
@@ -1917,7 +1917,7 @@ throws is no storage, never an error).
 
 ### Adding a world
 
-1. **The list**: an entry in `WORLDS` (worlds.js). Its id is five letters at most (a drop-in's cell is
+1. **The list**: an entry in `WORLDS` (worlds.js). Its id is seven letters at most and is its pages' path (`/mercury/`; a drop-in's cell is
    `<world>:<row>:<column>`) and never changes; nor does its radius once anything's been counted on
    it, as the drop-in grid and the challenges' places are on a sphere of it. A world far from round
    gets a `level` and a `recentre` too ([Vesta and Ceres](#vesta-and-ceres)), and a world whose
@@ -2973,6 +2973,122 @@ posted with the visit and taken by `checkPasses` and `ghostFault`, then **Retry*
 back to the start with the gate where it was, not passed. It takes about 7 minutes in Chromium's
 software renderer, Vesta's ground drawing at about a frame and a half a second, so the car is moved
 by setting its speed and way rather than with held keys.
+
+## Mercury
+
+**Mercury**, picked in the orrery (**Worlds**, on the globe's panel), turns the globe to Mercury, the
+planet closest to the Sun: a whole planet made in the page as the Moon and Mars are
+([worlds](#worlds): the same `body.js` and `body-height.js`, with Mercury's numbers in worlds.js and
+its look in `LOOKS.mercury`). Its shapes are the real Mercury's down to a few kilometres, from the
+USGS's elevation model made from the stereo pictures of NASA's MESSENGER (in orbit 2011 to 2015), its
+greys MESSENGER's colour mosaic of the whole planet, and everything smaller made up, the same on every
+visit. It needs no Google tiles and no Maps key. (Since 2026-12-07: the owner asked for more planets,
+with the same detail as Mars.)
+
+### Going there
+
+- **Mercury**, picked in [the orrery](#picking-a-world-the-orrery), where it's first, closest to the
+  Sun. The first time, its two files are fetched (never before), the heights
+  (`/mercury/height.bin`, 8.3 MB) and the picture (`/mercury/colour.webp`, 1.74 MB), **Worlds** saying
+  "Loading Mercury…" meanwhile; if they don't come, a word says so, and the globe stays on the world
+  it was on. Then the globe turns to Mercury, over the Caloris basin's north-western rim (30° N 160°
+  E) the first time, else where it was looking when it left.
+- **Start spots**: a dozen (`MERCURY_SPOTS` in `src/drive-app/mercury-places.js`): Caloris Montes
+  (the rim of the Caloris basin, 1,550 km across), Pantheon Fossae (the "spider" of troughs in
+  Caloris's middle), the great cliffs Enterprise Rupes (about 1,000 km long and 3 km high, the
+  biggest known), Discovery Rupes and Beagle Rupes (which cuts through Sveinsdóttir crater),
+  Hokusai (a young crater whose rays reach across a hemisphere), Rachmaninoff (whose floor is the
+  lowest place in the map, 5.4 km under the reference sphere), Chao Meng-Fu at the south pole and
+  Prokofiev near the north, whose never-lit floors likely hold water ice, Kertész (bright hollows),
+  MESSENGER's impact site (54.44° N 149.88° W, where it crashed on 2015-04-30) and Raditladi (a young
+  peak ring). Latitudes are planetocentric, north positive, and longitudes east positive from −180
+  to 180, from the USGS's Gazetteer of Planetary Nomenclature (MESSENGER's own control network since
+  2010; older Mariner 10 era longitudes were west positive), the impact site NASA's.
+- **Search** finds Mercury's own places, all in the page: the spots and 30 more (`MERCURY_PLACES`,
+  42 in all: more basins, craters, plains, cliffs and valleys, the highest place, 2.45° S 9.46° W,
+  and the lowest, in Rachmaninoff), by their names or others ("MESSENGER" is its impact site,
+  "lowest point" Rachmaninoff). Typed coordinates are Mercury's ("Mercury coordinates").
+- **Recent places**: six of its own (`world-drive.recent-mercury`).
+- **A link**: `/?spot=mercury-hokusai` (any Mercury spot's id), or `/?at=31.46,-174.15&world=mercury`,
+  turns the globe to Mercury and pins the place. Each spot has a page of its own,
+  `/mercury/<slug>/` (`drive/site/mercury.js`), built and checked as Mars's are.
+- On Mercury the panel says "Pick anywhere on Mercury", its search "A crater, a cliff, or lat, lon"
+  (and, finding nothing, to try Caloris, Hokusai or Enterprise Rupes), and the credit, "Mercury:
+  NASA MESSENGER (USGS)" (`#mercury-credit`), is in the corner where Google's would be.
+
+### Driving there
+
+- **Gravity** is Mercury's, 3.7 m/s², 38% of the Earth's, nearly Mars's (`gravity: 3.7 / 9.81`), so a
+  jump hangs about as long as there, and scores are fair to the Earth's the same way.
+- **No air**: a black sky full of stars by day, no haze and no glow from space, as on the Moon; the
+  dust stays where it lands. **The sun** is fixed in the scene, low (about 25° up) and bright (the
+  ground's light 2.4, the vehicles' 3.3: from Mercury the real Sun is over twice as wide as from the
+  Earth and up to eleven times as bright), from the south-west. Mercury has no moons, so nothing else
+  hangs in its sky.
+- **Its light.** The ground is the picture's greys times a faint warm tint (`[ 1, 0.98, 0.95 ]`), with
+  the Moon's share of Lommel-Seeliger's light (0.15) and almost nothing where the sun doesn't reach
+  (0.03). **Dust** is Mercury's grey-brown (`0xa59d92`).
+- **Its ground** grips like the Moon's loose dust (`surface`: grip 0.45, oversteer 0.9), and its tyre
+  tracks stay for good, as nothing blows them away.
+- **No water**, and **boost pads** by the Moon's rules, as on the Moon and Mars.
+- **Its plane goes further**, as on Mars (`planeReach` 3: the Earth's top speed up to 600 m, three
+  times it at the ceiling; Caloris to the south pole is about 4,000 km), and the scene follows the car
+  every 10 km ([the moving recentre](#the-moving-recentre)).
+- **Challenges**: hoop courses on Mercury as on the Moon (`HOOP_WORLDS`, `SHAPES.mercury` the Moon's,
+  hoops 16 m across, `COURSES.mercury`), in amber and orange (`HOOP_THEMES.mercury`).
+- **M** goes back to Mercury's globe.
+
+### Driving with others on Mercury
+
+As on Mars, in Mercury's own rooms ([on every world](#on-every-world)): its areas are
+`mercury:BAND.COL`, bands 0.25° of latitude tall (10.6 km on its 2,439.4 km sphere), the cars sent
+Mercury-centred in its own frame, its own **Driving now** and dots on its globe
+(`/api/online?world=mercury`), and a party's friend there is "on Mercury" with **Go to** and **Join**.
+Its day's budget is its own, `LIVE_MERCURY_DAILY_BUDGET` (**3,000**), in DriveLimits' `live_mercury`.
+A car's state is checked against Mercury's band (`STATE_RADII.mercury`, 2,429.4 to 2,475.9 km out,
+overlapping no other world's) and a place against its heights (`PLACE_HEIGHTS.mercury`, −7 to +6.5
+km). A page since Mercury speaks **v4** of the protocol (`PROTOCOL_MERCURY`, `worlddrive-live.v4`),
+offering [ v4, v3, v2, v1, token ]; v4 knows all six worlds, v3 the first five, so a page from
+before Mercury is never let into its areas (a 400) and sees a friend there as on the globe. The room
+reads the version it's handed (`X-Live-Version`) as 1 to 4: when it read only up to 3, every v4
+page was taken for v1 and its hello refused, which is what `test-drive-live.mjs` caught. A drop-in
+is counted as Mercury's (`dropin:mercury`), its driving as its play time (`play_world:mercury`).
+
+### How it's made
+
+- **The heights** are the USGS's global elevation model from MESSENGER's stereo pictures (Mercury
+  MESSENGER Global DEM 665m v2, Becker et al. 2016: 23,040 × 11,520 signed 16-bit half metres over a
+  sphere of 2,439.4 km). `scripts/make-mercury.mjs` (`npm run make-mercury`) averages each 8 × 8 to 8
+  to the degree (5.3 km apart at the equator), turns them to start at 180° W (its projection is
+  centred on 180°, so its columns start at 0°: read the other way round, Rachmaninoff's floor came
+  out half a planet away), and rounds them to the metre: `drive/public/mercury/height.bin`, 2880 ×
+  1440, 8,294,400 bytes, from Rachmaninoff's floor, 5,362 m under the sphere, to 4,424 m over it.
+- **The picture** is MESSENGER's MDIS enhanced colour mosaic (665 m a pixel, 23,040 × 11,520), whose
+  colours are stretched to show the rocks apart (a vivid blue and orange no eye would see). The
+  script keeps each pixel's brightness and a tenth of its colour over Mercury's own warm grey, a
+  little brighter (× 1.5), so the bright rays, dark plains and a hint of the blue and brown rocks
+  stay; the mosaic's black gaps at the poles are filled from the nearest row towards the equator.
+  Averaged 4 × 4 as it streams in, then made 4096 × 2048, WebP at quality 60:
+  `drive/public/mercury/colour.webp`, 1.74 MB. The orrery's picture is `orrery/mercury.webp`.
+- **The made-up detail** is the Moon's sum with Mercury's numbers (`MERCURY_GROUND`, seed 4): its
+  craters about as many as the Moon's, a little deeper when small (0.18 of their width) and with flat
+  floors from 400 m across, the fresh ones bright, and rolling ground of 11 m over 1,100 m down to 0.1
+  m over 20 m. **Bumps you feel** as Mars's (0.25 m over 12 m and 0.1 m over 6 m, by a roughness
+  field 1.3 km across). **Ground up close** is the Moon's tile with its rays (`LOOKS.mercury.variety`,
+  dark between 0.17 and 0.3).
+- **The ground** is the Moon's quadtree on Mercury's sphere, a square over the horizon only past
+  ground 300 m lower than under the camera.
+- **Its Discoveries** (15: [Discoveries](#discoveries)) include MESSENGER's impact site, the one find
+  of the new kind `impact` ("Impact site"); its achievements are the other worlds' (Closest to the
+  Sun, Mercury regular, Sun-scorched, Mercury notes, Mercury atlas). Its icons and its loading
+  picture (`wait/mercury.webp`) were made with hi3D as the others were.
+
+### How Mercury is tested
+
+`npm run test:drive-mercury-ui`: the globe turned to Mercury, its search, a drop-in and a hop, its
+links and its orrery button, as Mars's are ([how Mars is tested](#how-mars-is-tested)). Its pages are
+`test-drive-seo.mjs`'s (`WORLD_CHECKS.mercury`), its finds `test-drive-finds.mjs`'s, its
+achievements and icons `test-drive-levels.mjs`'s, and its rooms and v4 `test-drive-live.mjs`'s.
 
 ## Data lens
 

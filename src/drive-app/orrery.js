@@ -72,7 +72,7 @@ const REACH = 22;
 const NARROW = '(max-width: 760px)';
 const LANDSCAPE = '(orientation: landscape) and (max-height: 520px)';
 // While a world's picture is on its way.
-const STAND_IN = { earth: '#3b6ea8', moon: '#9b9b98', mars: '#b4643d', vesta: '#8e877b', ceres: '#6d6a67' };
+const STAND_IN = { earth: '#3b6ea8', moon: '#9b9b98', mars: '#b4643d', vesta: '#8e877b', ceres: '#6d6a67', mercury: '#9a8f86' };
 
 export function createOrrery( {
 	dialog,

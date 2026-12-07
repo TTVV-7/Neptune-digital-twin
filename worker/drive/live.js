@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { HttpError, isObject, json, randomToken, sha256Hex } from '../http.js';
 import {
 	BUDGET_SPENT, BURST, CLOSE, EARTH, FLUSH_MS, HELLO_MS, HONK_GAP, IDLE_MS, LIVE_WORLD_IDS, MAX_HELLO, MAX_MESSAGE, MOON_WORLD, NEARBY_MAX, ONLINE_AREAS, PARTY_MAX,
-	PING, PONG, PROTOCOL, PROTOCOL_ALL, PROTOCOL_WORLDS, RATE, SHARE_SPENT, VIEW_RANGE, WORLD_OFF,
+	PING, PONG, PROTOCOL, PROTOCOL_ALL, PROTOCOL_MERCURY, PROTOCOL_WORLDS, RATE, SHARE_SPENT, VIEW_RANGE, WORLD_OFF,
 	boundsOf, cellOf, checkLook, checkPlace, checkState, checkTrick, checkVehicle, dotsOf, isLiveWorld, knows, parseRoom, placeWorld, shardOf, toFrame,
 } from '../../src/drive-app/live-protocol.js';
 import { dayOf } from './limits.js';
@@ -123,7 +123,7 @@ import { DEFAULT_RIDE } from '../../src/drive-app/catalog.js';
 const VISIT = 'X-Live-Visit';
 const EXPIRES = 'X-Live-Expires';
 const ROOM = 'X-Live-Room';
-// The protocol's version the page speaks (1, 2 or 3, see live-protocol.js), and the world the
+// The protocol's version the page speaks (1 to 4, see live-protocol.js), and the world the
 // connection is on: an area's own, or for a party the one its page says it's on.
 const VERSION = 'X-Live-Version';
 const WORLD = 'X-Live-World';
@@ -189,9 +189,9 @@ const DAY_MS = 24 * 60 * 60000;
 // the Free plan all five come to 70,000 of its 100,000, the rest for visits and scores
 // (wrangler.drive.jsonc); a far world's is small, as only its own drivers spend it (see the costs
 // above).
-export const DEFAULT_BUDGETS = Object.freeze( { [ EARTH ]: 40000, [ MOON_WORLD ]: 20000, mars: 4000, vesta: 3000, ceres: 3000 } );
+export const DEFAULT_BUDGETS = Object.freeze( { [ EARTH ]: 40000, [ MOON_WORLD ]: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000 } );
 export const BUDGET_VARS = Object.freeze( {
-	[ EARTH ]: 'LIVE_DAILY_BUDGET', [ MOON_WORLD ]: 'LIVE_MOON_DAILY_BUDGET', mars: 'LIVE_MARS_DAILY_BUDGET', vesta: 'LIVE_VESTA_DAILY_BUDGET', ceres: 'LIVE_CERES_DAILY_BUDGET',
+	[ EARTH ]: 'LIVE_DAILY_BUDGET', [ MOON_WORLD ]: 'LIVE_MOON_DAILY_BUDGET', mars: 'LIVE_MARS_DAILY_BUDGET', vesta: 'LIVE_VESTA_DAILY_BUDGET', ceres: 'LIVE_CERES_DAILY_BUDGET', mercury: 'LIVE_MERCURY_DAILY_BUDGET',
 } );
 // The far worlds: those whose budgets are small, never charged for /api/config or /api/online.
 const FAR = LIVE_WORLD_IDS.filter( w => w !== EARTH && w !== MOON_WORLD );
@@ -253,7 +253,7 @@ export async function live( { request, env, url, limits, now } ) {
 	const room = parseRoom( url.searchParams.get( 'room' ) );
 	if ( ! room ) throw new HttpError( 400, 'Bad request' );
 	// The visit's token comes as the last subprotocol, after the protocol's versions, newest first
-	// (v1's alone; v2's and then v1's; or v3's, v2's and v1's, see live-protocol.js): a browser can't
+	// (v1's alone; v2's and then v1's; v3's, v2's and v1's; or v4's and all three, see live-protocol.js): a browser can't
 	// set headers on a WebSocket, and in the address it would end up in logs.
 	const offered = ( request.headers.get( 'Sec-WebSocket-Protocol' ) ?? '' ).split( ',' ).map( part => part.trim() );
 	const version = offeredVersion( offered );
@@ -316,13 +316,14 @@ export async function live( { request, env, url, limits, now } ) {
 }
 
 // The protocol's version a page's offered subprotocols ask for (live-protocol.js), as it offers them
-// with its token last: exactly [ v1, token ], [ v2, v1, token ] or [ v3, v2, v1, token ] (the token
-// at offered[ version ]); 0 for anything else.
+// with its token last: exactly [ v1, token ], [ v2, v1, token ], [ v3, v2, v1, token ] or [ v4, v3, v2,
+// v1, token ] (the token at offered[ version ]); 0 for anything else.
 function offeredVersion( offered ) {
 
 	if ( offered[ 0 ] === PROTOCOL ) return 1;
 	if ( offered[ 0 ] === PROTOCOL_WORLDS && offered[ 1 ] === PROTOCOL ) return 2;
 	if ( offered[ 0 ] === PROTOCOL_ALL && offered[ 1 ] === PROTOCOL_WORLDS && offered[ 2 ] === PROTOCOL ) return 3;
+	if ( offered[ 0 ] === PROTOCOL_MERCURY && offered[ 1 ] === PROTOCOL_ALL && offered[ 2 ] === PROTOCOL_WORLDS && offered[ 3 ] === PROTOCOL ) return 4;
 	return 0;
 
 }
@@ -739,7 +740,7 @@ export class DriveRoom extends DurableObject {
 		const seq = Number( request.headers.get( SEQ ) ) || 0;
 		const from = request.headers.get( FROM ) ?? '';
 		const spoken = request.headers.get( VERSION );
-		const version = spoken === '3' ? 3 : spoken === '2' ? 2 : 1;
+		const version = spoken === '4' ? 4 : spoken === '3' ? 3 : spoken === '2' ? 2 : 1;
 		const said = request.headers.get( WORLD );
 		const world = room?.kind === 'near' ? room.world : knows( version, said ) ? said : EARTH;
 		const closed = ( request.headers.get( CLOSED ) ?? '' ).split( ',' ).filter( isLiveWorld );
@@ -795,7 +796,7 @@ export class DriveRoom extends DurableObject {
 
 		}
 
-		return new Response( null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': version >= 3 ? PROTOCOL_ALL : version >= 2 ? PROTOCOL_WORLDS : PROTOCOL } } );
+		return new Response( null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': version >= 4 ? PROTOCOL_MERCURY : version >= 3 ? PROTOCOL_ALL : version >= 2 ? PROTOCOL_WORLDS : PROTOCOL } } );
 
 	}
 
@@ -1990,7 +1991,7 @@ function saidWorld( world, driver ) {
 }
 
 // Whether driver `to` hears where driver `from` is: only on a world `to`'s page's version knows (v1
-// the Earth, v2 the Earth and the Moon, v3 all five), as it would take a car or place on any other
+// the Earth, v2 the Earth and the Moon, v3 the first five, v4 all six), as it would take a car or place on any other
 // for one on a world it knows. To it, a driver on such a world is on the globe, with nothing more
 // (playerFor).
 function seenBy( to, from ) {
@@ -1999,8 +2000,8 @@ function seenBy( to, from ) {
 
 }
 
-// Whose globe driver `from`, on the globe, is looking at, for driver `to`: { globe } for a v3 page
-// when it said and the page knows that world, else nothing.
+// Whose globe driver `from`, on the globe, is looking at, for driver `to`: { globe } for a v3 or
+// later page when it said and the page knows that world, else nothing.
 function globeFor( from, to ) {
 
 	return from.away && from.globe && ( to.version ?? 1 ) >= 3 && knows( to.version, from.globe ) ? { globe: from.globe } : {};
@@ -2009,7 +2010,7 @@ function globeFor( from, to ) {
 
 // The PLAYER driver `to` is told of for `from`: with its world when it isn't the Earth (to a page that
 // knows that world: seenBy), and to a page that doesn't, as one on the globe; with whose globe it's
-// looking at (globeFor) to a v3 page.
+// looking at (globeFor) to a v3 or later page.
 function playerFor( from, to ) {
 
 	const player = playerOf( from );

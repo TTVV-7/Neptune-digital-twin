@@ -16,7 +16,7 @@ import { setting } from './settings.js';
 // (`achievements`, one row an achievement a player, with when), and the construction rides those
 // unlock, checked wherever a ride shows to others. Each is earned where its count changes:
 //
-// - the trusted counts (km, drives on the Moon, Mars, Vesta and Ceres, Garage changes, rides tried,
+// - the trusted counts (km, drives on the Moon, Mars, Vesta, Ceres and Mercury, Garage changes, rides tried,
 //   Discoveries collected) and the days in a row with the player's progress reports (progress.js),
 //   kept in players.tallies, a day's worth at most each;
 // - challenges finished as a player's first time on a challenge is written (finishedQuery, from
@@ -190,10 +190,10 @@ export async function checkRide( db, id, vehicle ) {
 
 // POST /api/achievements { id, secret }: the player's achievements and the counts toward them, with
 // their account's (the most any of its players has of each count; the Discoveries' from all of its
-// players' finds together): { achievements: [ { id, at } ], counts: { km, moon, mars, vesta, ceres,
+// players' finds together): { achievements: [ { id, at } ], counts: { km, moon, mars, vesta, ceres, mercury,
 // looks, rides, finds, finds-moon, ..., streak, parties, challenges }, own: { km, moon, mars, vesta,
-// ceres, looks, rides, finds, finds-moon, ... } (this player's own trusted counts, which their
-// reports add to), left: { km, moon, mars, vesta, ceres, looks, rides, finds } (what more of each
+// ceres, mercury, looks, rides, finds, finds-moon, ... } (this player's own trusted counts, which their
+// reports add to), left: { km, moon, mars, vesta, ceres, mercury, looks, rides, finds } (what more of each
 // trusted count today will take from this player), finds: [ every Discovery the account's players
 // have, together ], rides: [ the construction rides unlocked ] }. Any challenges-finished achievement
 // the times have reached, or Discoveries achievement the account's finds together have, that isn't
@@ -225,13 +225,13 @@ export async function postAchievements( { request, env, limits, now } ) {
 
 	// The account's best of each count; and its Discoveries, all its players' together (counted from
 	// that, not the best of them, so the book and the atlas achievements agree on two devices).
-	const counts = { km: 0, moon: 0, mars: 0, vesta: 0, ceres: 0, looks: 0, rides: 0, streak: 0, parties: 0, challenges: finished.results[ 0 ]?.n ?? 0 };
+	const counts = { km: 0, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, looks: 0, rides: 0, streak: 0, parties: 0, challenges: finished.results[ 0 ]?.n ?? 0 };
 	const finds = new Set();
 	for ( const row of players.results ) {
 
 		const kept = readTallies( row.tallies );
 		const mine = countsOf( kept, { parties: row.parties } );
-		for ( const count of [ 'km', 'moon', 'mars', 'vesta', 'ceres', 'looks', 'rides', 'streak', 'parties' ] ) counts[ count ] = Math.max( counts[ count ], mine[ count ] );
+		for ( const count of [ 'km', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'looks', 'rides', 'streak', 'parties' ] ) counts[ count ] = Math.max( counts[ count ], mine[ count ] );
 		for ( const id of kept.finds ) finds.add( id );
 
 	}
@@ -259,7 +259,7 @@ export async function postAchievements( { request, env, limits, now } ) {
 	achievements.sort( ( a, b ) => order.indexOf( a.id ) - order.indexOf( b.id ) );
 	const mine = new Set( achievements.map( a => a.id ) );
 	counts.km = Math.round( counts.km * 1000 ) / 1000;
-	const ownCounts = { km: Math.round( own.km * 1000 ) / 1000, moon: own.moon, mars: own.mars, vesta: own.vesta, ceres: own.ceres, looks: own.looks, rides: own.rides.length, ...findCounts( own.finds ) };
+	const ownCounts = { km: Math.round( own.km * 1000 ) / 1000, moon: own.moon, mars: own.mars, vesta: own.vesta, ceres: own.ceres, mercury: own.mercury, looks: own.looks, rides: own.rides.length, ...findCounts( own.finds ) };
 	return json( { achievements, counts, own: ownCounts, left, finds: [ ...finds ].sort(), rides: Object.keys( RIDE_FEATS ).filter( ride => mine.has( RIDE_FEATS[ ride ].feat ) ) } );
 
 }

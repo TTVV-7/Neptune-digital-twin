@@ -88,10 +88,10 @@ export function cleanPlace( value ) {
 }
 
 // The worlds with a leaderboard of their own (src/drive-app/worlds.js's ids).
-export const BOARD_WORLDS = [ 'earth', 'moon', 'mars', 'vesta', 'ceres' ];
-const OFF_EARTH_NAMES = { Moon: 'moon', Mars: 'mars', Vesta: 'vesta', Ceres: 'ceres' };
-const PIN = /^(Moon|Mars|Vesta|Ceres), \d+(?:\.\d+)?° [NS], \d+(?:\.\d+)?° [EW]$/;
-const ENDING = / \((Moon|Mars|Vesta|Ceres)\)$/;
+export const BOARD_WORLDS = [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' ];
+const OFF_EARTH_NAMES = { Moon: 'moon', Mars: 'mars', Vesta: 'vesta', Ceres: 'ceres', Mercury: 'mercury' };
+const PIN = /^(Moon|Mars|Vesta|Ceres|Mercury), \d+(?:\.\d+)?° [NS], \d+(?:\.\d+)?° [EW]$/;
+const ENDING = / \((Moon|Mars|Vesta|Ceres|Mercury)\)$/;
 
 // The world a place is on, from its name as the page writes it (placeLabel, src/drive-app/main.js):
 // "Tycho crater (Moon)", a dropped pin "Mars, 4.59° S, 137.44° E", or no world for the Earth. Only

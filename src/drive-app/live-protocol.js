@@ -5,8 +5,8 @@
 // imports it too.
 //
 // A room is one Durable Object: a party (party:CODE, the friends who opened its link) or the
-// drivers in one area of one world (near:BAND.COL on the Earth, moon:, mars:, vesta: or ceres:
-// BAND.COL on the others, each about 11 km across, with up to NEARBY_SHARDS of it when one is full).
+// drivers in one area of one world (near:BAND.COL on the Earth, moon:, mars:, vesta:, ceres: or
+// mercury: BAND.COL on the others, each about 11 km across, with up to NEARBY_SHARDS of it when one is full).
 // A page is in one room at a time. Everyone is a ghost: cars pass through each other.
 //
 // The page connects to /api/live?room=<room> with the subprotocols [ ...PAGE_PROTOCOLS, <visit
@@ -22,14 +22,15 @@
 // each turns them into its own scene with that world's group's (or the tiles') matrixWorld, read
 // afresh every frame. Which world a driver is on goes with where they dropped in (PLACE's world), and
 // each world's areas are rooms of their own, so a driver only ever shares an area's room with
-// drivers on its world; a party has all five.
+// drivers on its world; a party has all six.
 //
 // Versions (see versionOf): a page from before the Moon had drivers speaks PROTOCOL (v1) and offers
 // [ PROTOCOL, token ]; one from when the Moon had them PROTOCOL_WORLDS (v2), offering [
 // PROTOCOL_WORLDS, PROTOCOL, token ]; and one since Mars, Vesta and Ceres have them PROTOCOL_ALL
-// (v3), offering [ PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, token ]. Each version knows the worlds
-// in KNOWN_WORLDS (a literal, never worlds.js's list: a sixth world's drivers need a v4, as no page
-// already out there could tell where they are). A room still running older code (for a few minutes
+// (v3), offering [ PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, token ]; and one since Mercury has them
+// PROTOCOL_MERCURY (v4), offering [ PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, token ].
+// Each version knows the worlds in KNOWN_WORLDS (a literal, never worlds.js's list: a seventh world's
+// drivers need a v5, as no page already out there could tell where they are). A room still running older code (for a few minutes
 // after a deploy) answers with the newest it speaks, and the page then behaves as that version for
 // the connection: alone on any world that version doesn't know. A room tells a page nothing of a
 // world its version doesn't know: a driver there in its party is on the globe to it, with no place,
@@ -42,13 +43,14 @@ import { WORLDS } from './worlds.js';
 export const PROTOCOL = 'worlddrive-live.v1';
 export const PROTOCOL_WORLDS = 'worlddrive-live.v2';
 export const PROTOCOL_ALL = 'worlddrive-live.v3';
+export const PROTOCOL_MERCURY = 'worlddrive-live.v4';
 // What a page from now offers, newest first (then its visit's token).
-export const PAGE_PROTOCOLS = Object.freeze( [ PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ] );
+export const PAGE_PROTOCOLS = Object.freeze( [ PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ] );
 
-// The version (1, 2 or 3) a protocol's name is, or 0 for none of them.
+// The version (1 to 4) a protocol's name is, or 0 for none of them.
 export function versionOf( protocol ) {
 
-	return protocol === PROTOCOL_ALL ? 3 : protocol === PROTOCOL_WORLDS ? 2 : protocol === PROTOCOL ? 1 : 0;
+	return protocol === PROTOCOL_MERCURY ? 4 : protocol === PROTOCOL_ALL ? 3 : protocol === PROTOCOL_WORLDS ? 2 : protocol === PROTOCOL ? 1 : 0;
 
 }
 
@@ -58,13 +60,14 @@ export const MOON_WORLD = 'moon';
 // The Moon's radius (m), as moon-height.js's MOON_RADIUS: its frame's sphere.
 export const MOON_RADIUS = 1737400;
 // The worlds driving with others is on, in worlds.js's order: a literal, as KNOWN_WORLDS is.
-export const LIVE_WORLD_IDS = Object.freeze( [ EARTH, MOON_WORLD, 'mars', 'vesta', 'ceres' ] );
+export const LIVE_WORLD_IDS = Object.freeze( [ EARTH, MOON_WORLD, 'mars', 'vesta', 'ceres', 'mercury' ] );
 // The worlds each version of the protocol knows of: literals, so a world added to worlds.js later
 // isn't taken by a page already out there for one it knows (its drivers need a new version).
 export const KNOWN_WORLDS = Object.freeze( {
 	1: Object.freeze( [ EARTH ] ),
 	2: Object.freeze( [ EARTH, MOON_WORLD ] ),
-	3: LIVE_WORLD_IDS,
+	3: Object.freeze( [ EARTH, MOON_WORLD, 'mars', 'vesta', 'ceres' ] ),
+	4: LIVE_WORLD_IDS,
 } );
 
 export function isLiveWorld( id ) {
@@ -101,15 +104,16 @@ export const NEARBY_SHARDS = 4;
 // Nearby areas: bands CELL_DEGS[ world ] of latitude tall, cut into columns about as wide, so an area
 // is about 11 km across on each world: on the Earth CELL_DEG, 0.1° (11.1 km); on the Moon
 // MOON_CELL_DEG, 0.36° of 1,737.4 km (10.9 km); on Mars 0.18° of 3,389.5 km (10.6 km); on Vesta 2.4°
-// of its 262.7 km sphere (11.0 km); on Ceres 1.25° of 470 km (10.3 km). Each a whole number of bands
+// of its 262.7 km sphere (11.0 km); on Ceres 1.25° of 470 km (10.3 km); on Mercury 0.25° of
+// 2,439.4 km (10.6 km). Each a whole number of bands
 // in 180°. Near the poles a column is held to 20 times a band's width (columnDeg), wide on Vesta;
 // its rooms stay small all the same. Each world's areas are named by a prefix of their own: near:
 // BAND.COL on the Earth, and the world's id on the others (moon:126.330, vesta:30.12).
 export const CELL_DEG = 0.1;
 export const MOON_CELL_DEG = 0.36;
-export const CELL_DEGS = Object.freeze( { [ EARTH ]: CELL_DEG, [ MOON_WORLD ]: MOON_CELL_DEG, mars: 0.18, vesta: 2.4, ceres: 1.25 } );
+export const CELL_DEGS = Object.freeze( { [ EARTH ]: CELL_DEG, [ MOON_WORLD ]: MOON_CELL_DEG, mars: 0.18, vesta: 2.4, ceres: 1.25, mercury: 0.25 } );
 const GRIDS = Object.fromEntries( LIVE_WORLD_IDS.map( world => [ world, { prefix: world === EARTH ? 'near' : world, deg: CELL_DEGS[ world ], bands: Math.round( 180 / CELL_DEGS[ world ] ) } ] ) );
-const NEAR = /^(near|moon|mars|vesta|ceres):(\d{1,4})\.(\d{1,5})(?:#(\d))?$/;
+const NEAR = /^(near|moon|mars|vesta|ceres|mercury):(\d{1,4})\.(\d{1,5})(?:#(\d))?$/;
 const PARTY = /^party:([A-Z0-9]+)$/;
 // Which world each prefix is.
 const WORLD_OF = Object.fromEntries( LIVE_WORLD_IDS.map( world => [ GRIDS[ world ].prefix, world ] ) );
@@ -372,12 +376,12 @@ const FLAG_LIMIT = 1 << 13;
 // Dead Sea's shore under the polar radius to well over Everest at the equator, flying; on the Moon
 // from under the floor of Antoniadi crater (8.9 km down) to well over the Selenean summit (10.5 km
 // up), flying, with room to spare. On the others, its sphere's radius with its lowest ground less
-// 3 km to its highest plus FLY_MARGIN (worlds.js): Mars 30 km, Vesta and Ceres 40 km (in their weak
+// 3 km to its highest plus FLY_MARGIN (worlds.js): Mars and Mercury 30 km, Vesta and Ceres 40 km (in their weak
 // gravity a boosted car climbs higher; how high isn't measured). A plane flies at most 12 km over
 // the ground (src/plane.js CEILING), which fits under every world's top: on the Earth, Chimborazo's
 // summit (6,384 km out) plus 12 km is under 6,400 km. Literals, as a world's radius and
 // heights never change once anything's been counted on it. No two worlds' overlap (Vesta's up to
-// 0.33 Mm, Ceres's 0.44 to 0.53, the Moon's 1.73 to 1.77, Mars's 3.38 to 3.44, the Earth's 6.34
+// 0.33 Mm, Ceres's 0.44 to 0.53, the Moon's 1.73 to 1.77, Mercury's 2.43 to 2.48, Mars's 3.38 to 3.44, the Earth's 6.34
 // to 6.40), so a state can't be taken for another world's.
 export const STATE_RADII = Object.freeze( {
 	[ EARTH ]: Object.freeze( [ 6340000, 6400000 ] ),
@@ -385,6 +389,7 @@ export const STATE_RADII = Object.freeze( {
 	mars: Object.freeze( [ 3377000, 3442000 ] ),
 	vesta: Object.freeze( [ 207700, 334700 ] ),
 	ceres: Object.freeze( [ 438000, 528500 ] ),
+	mercury: Object.freeze( [ 2429400, 2475900 ] ),
 } );
 // The heights a PLACE can be at (m), over the Earth's ellipsoid or the other worlds' spheres: each
 // world's lowest to highest ground (worlds.js).
@@ -394,6 +399,7 @@ export const PLACE_HEIGHTS = Object.freeze( {
 	mars: Object.freeze( [ - 9500, 22500 ] ),
 	vesta: Object.freeze( [ - 52000, 32000 ] ),
 	ceres: Object.freeze( [ - 29000, 18500 ] ),
+	mercury: Object.freeze( [ - 7000, 6500 ] ),
 } );
 // Faster than any ride goes, booster and all, and a plane at its ceiling (12,000 km/h, 3,333 m/s:
 // src/plane.js) with a loop's hump on top (up to half its speed again, straight up, at the top
@@ -522,7 +528,7 @@ export function checkTrick( score ) {
 // areas: at most ONLINE_AREAS dots, busiest first. moon, on the Earth's answer only (and earth on the
 // Moon's only), as a page from before Mars had drivers reads it: how many are driving on that one
 // other world, as its rooms last said (on an answer that's off, too, unless that world is off as
-// well: then it's left out). worlds: { earth: { on, total }, moon, mars, vesta, ceres }, every
+// well: then it's left out). worlds: { earth: { on, total }, moon, mars, vesta, ceres, mercury }, every
 // world's at once from the same look (on whether it's open there today, total how many are driving
 // there), on an answer that's off too (as the first other world that's open says), so a page can
 // show them all from the one ask; left out when every world is off. A page from before the Moon had

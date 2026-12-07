@@ -98,6 +98,7 @@
 		"LIVE_MARS_DAILY_BUDGET": "4000",
 		"LIVE_VESTA_DAILY_BUDGET": "3000",
 		"LIVE_CERES_DAILY_BUDGET": "3000",
+		"LIVE_MERCURY_DAILY_BUDGET": "3000",
 		"LIVE_ADDRESS_FLOOR": "1000",
 		// Address search through Google's Geocoding API (worker/drive/search.js; docs/build.md, "Address
 		// search"): at most this many lookups a day from everyone together, then OpenStreetMap only

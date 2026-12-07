@@ -38,7 +38,7 @@ import { MOON, WORLDS } from './worlds.js';
 // world to see from space, pick a spot on and drive, made here rather than streamed. Its shapes are
 // NASA's (body-height.js: the real heights at a grid of points, and made-up craters and rolling
 // ground below that), its colours a mosaic of photographs of the whole world (drive/public/<world>/
-// colour.webp, scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs), and what's close by is shaded with fine grit so the ground
+// colour.webp, scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs, make-mercury.mjs), and what's close by is shaded with fine grit so the ground
 // is seen to move under you. What the world is (its size, files and made-up ground) is worlds.js's;
 // how it looks (its light, its sky, what hangs in it) is LOOKS's, below.
 //
@@ -137,6 +137,21 @@ export const LOOKS = {
 		dust: 0x5f5d59,
 		inSky: null,
 		variety: { tile: 'moon', dark: [ 0.2, 0.27 ], rays: true },
+	},
+	// Mercury: no air, so the stars by day, and a sun two and a half times as wide as ours and six
+	// times as bright, kept a little brighter than the Moon's here; its dark lava plains and bright
+	// rayed craters the Moon's kinds of ground.
+	mercury: {
+		horizon: 300,
+		shade: { sun: 2.4, ambient: [ 0.03, 0.03, 0.03 ], lommel: 0.15, tint: [ 1.0, 0.98, 0.95 ] },
+		haze: null,
+		sky: null,
+		sun: [ - 0.68, - 0.6, 0.42 ],
+		lights: { sun: 3.3, sky: 0.25, colours: null },
+		air: null,
+		dust: 0xa59d92,
+		inSky: null,
+		variety: { tile: 'moon', dark: [ 0.17, 0.3 ], rays: true },
 	},
 };
 

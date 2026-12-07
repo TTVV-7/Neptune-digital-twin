@@ -67,18 +67,18 @@ const ANSWERS = 8;
 // else how far it is and which way ("12 km NE of Lyon", "1 km S of Golden Gate Bridge"); else its
 // coordinates. The other worlds' places are few and far apart, so they name cells further off, more
 // or less in step with the world's size: 300 km on the Moon, 500 km on Mars (about twice the
-// Moon's size), 70 km on Vesta (263 km across its sphere, with about 120 named features) and 100 km
-// on Ceres (470 km, about 130).
+// Moon's size), 70 km on Vesta (263 km across its sphere, with about 120 named features), 100 km
+// on Ceres (470 km, about 130) and 400 km on Mercury (between the Moon's size and Mars's).
 const FEATURED_REACH = 250;
 const TOWN = 2000;
-const NEAR = { earth: 50000, moon: 300000, mars: 500000, vesta: 70000, ceres: 100000 };
+const NEAR = { earth: 50000, moon: 300000, mars: 500000, vesta: 70000, ceres: 100000, mercury: 400000 };
 const TOWNS = '/places/towns.tsv';
 const SITE = 'https://worlddrive.app';
 const COMPASS = [ 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW' ];
 const DAY = 24 * 60 * 60 * 1000;
 
 // The game's own places, with the link that opens it there: the start spots and each other world's
-// places (world-places.js: the Moon's, Mars's, Vesta's, Ceres's) by id, and the places' pages'
+// places (world-places.js: the Moon's, Mars's, Vesta's, Ceres's, Mercury's) by id, and the places' pages'
 // others by where their Drive here pins them (drive/site/build.js's playLink).
 const FEATURED_PLACES = {
 	earth: [

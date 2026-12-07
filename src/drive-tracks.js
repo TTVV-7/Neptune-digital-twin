@@ -14,6 +14,9 @@ import { BufferAttribute, BufferGeometry, CustomBlending, DstColorFactor, Matrix
 // lightens or darkens the ground's own colour and grit: the ground shows through every part of it.
 
 const STEP = 0.4;
+// The most a wheel moves between two frames on the ground (m): 50 m is 9,000 km/h at 50 frames a second,
+// faster than anything drives; further than that, it was put there.
+const JUMP = 50;
 const MOST = 1500;
 // How strong a track is: this much, plus `dark` (0..1, how hard it slides) times DARKER.
 const ALPHA = 0.7;
@@ -183,6 +186,16 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 		_dir.subVectors( at, wheel.last );
 		if ( _dir.length() < STEP ) return;
 		const step = _dir.length();
+		// Moved further than a car goes in a frame (put somewhere else without lifting: a drop-in
+		// placed, a jump to a start spot): no strip across the gap, the next track starts here.
+		if ( step > JUMP ) {
+
+			wheel.last.copy( at );
+			wheel.pending = true;
+			return;
+
+		}
+
 		_dir.normalize();
 		const w = width * ( 1 + dark ) * LIPS;
 		// The first segment's start edges are worked out now, its way known.

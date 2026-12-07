@@ -49,7 +49,7 @@ export const KIND_NAMES = { sprint: 'Checkpoint sprint', collect: 'Collect them 
 // 2026-11-27, flying being more fun, each its own way: HOOP_FEEL): flown in the plane's course mode
 // (src/plane.js) through hoops standing over the ground, rather than driven (docs/world-drive.md,
 // "Hoop runs"). The Earth's are driven.
-export const HOOP_WORLDS = [ 'moon', 'mars', 'vesta', 'ceres' ];
+export const HOOP_WORLDS = [ 'moon', 'mars', 'vesta', 'ceres', 'mercury' ];
 
 // The fastest anything in the game goes along the ground (m/s), which no leg of a route can be
 // driven faster than: the fastest ride's top speed, the hypercar's 215 km/h (src/drive-app/cars.js),
@@ -75,6 +75,7 @@ export const COURSES = {
 	mars: { cruise: 380, boost: 780, least: 200 },
 	vesta: { cruise: 650, boost: 1300, least: 300 },
 	ceres: { cruise: 450, boost: 900, least: 220 },
+	mercury: { cruise: 450, boost: 900, least: 220 },
 };
 export const COURSE = COURSES.moon;
 // (Times HOOP_HEADROOM: the plane's dives and dashes go past its boost's top, plane-flight.js.)
@@ -205,6 +206,8 @@ SHAPES.vesta = {
 	month: { ...SHAPES.moon.month, sprint: { ...SHAPES.moon.month.sprint, turn: 45 } },
 };
 SHAPES.ceres = structuredClone( SHAPES.vesta );
+// Mercury's are the Moon's: open, airless, cratered ground in Mars's gravity.
+SHAPES.mercury = structuredClone( SHAPES.moon );
 // Each world's hoop runs: the Moon's the all-rounder; Mars's close together (and slower: COURSES);
 // Vesta's far apart and bigger round, for its speed; Ceres's as the Moon's, its heights jumping
 // (HOOP_FEEL).
@@ -215,6 +218,7 @@ const HOOP_SHAPES = {
 	mars: { hoops: [ 12, 18, 26 ], spacing: [ [ 300, 420 ], [ 320, 460 ], [ 350, 500 ] ], radius: 16 },
 	vesta: { hoops: [ 8, 12, 16 ], spacing: [ [ 1100, 1600 ], [ 1200, 1800 ], [ 1300, 2000 ] ], radius: 24 },
 	ceres: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 18 },
+	mercury: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 16 },
 };
 for ( const [ world, { hoops, spacing, radius } ] of Object.entries( HOOP_SHAPES ) ) {
 
@@ -234,6 +238,8 @@ export const HOOP_FEEL = {
 	mars: { turn: 1.3, up: 0.6 },
 	vesta: { turn: 0.5, up: 1.2 },
 	ceres: { turn: 1, up: 1, upRange: [ 5, 150 ] },
+	// Mercury's skim low over its crater rims and cliffs, a little twistier than the Moon's.
+	mercury: { turn: 1.15, up: 0.75 },
 };
 
 // How near (m) a hoop run's ghost must have come to a hoop it missed on `world`: HOOP_NEAR, or more

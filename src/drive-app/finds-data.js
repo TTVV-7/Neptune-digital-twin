@@ -1,5 +1,5 @@
-// Discoveries (docs/world-drive.md, "Discoveries"): real, named places on the Moon, Mars, Vesta and
-// Ceres that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
+// Discoveries (docs/world-drive.md, "Discoveries"): real, named places on the Moon, Mars, Vesta,
+// Ceres and Mercury that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
 // and its height in the very data the ground is built from. Called "Discoveries" on screen only: in
 // the code they're `finds` everywhere, since "discoveries" already means a player's first drives in
 // the Earth's areas and spots (levels.js's XP.area and XP.spot, the Worker's `discoveries` table).
@@ -30,11 +30,12 @@
 // for the same height sits beside the one measured here, { h (m), by (whose figure), source }, so the
 // card can say why the two differ.
 
-import { CERES, MARS, MOON, VESTA } from './worlds.js';
+import { CERES, MARS, MERCURY, MOON, VESTA } from './worlds.js';
 
 // The kinds, as the card and the book say them, and each one's icon.
 export const KINDS = {
 	landing: { label: 'Landing site', icon: '🚩' },
+	impact: { label: 'Impact site', icon: '💥' },
 	crater: { label: 'Crater', icon: '🕳️' },
 	basin: { label: 'Impact basin', icon: '🌀' },
 	mountain: { label: 'Mountain', icon: '⛰️' },
@@ -530,12 +531,129 @@ export const FINDS = [
 			fact( 'Just south of Ceres\'s equator lies a crater about 50 km across.', 'region' ),
 		],
 	},
+	// --- Mercury: the USGS's MESSENGER global DEM (Becker et al. 2016), MESSENGER's MDIS colour ---
+
+	{
+		id: 'mercury-caloris-montes', world: MERCURY, kind: 'basin', relief: null,
+		facts: [
+			fact( 'The rim of Caloris, a basin about 1,550 km wide and one of the biggest in the solar system.', 'NASA' ),
+			fact( 'Caloris means "hot": this side of Mercury faces the Sun when the planet swings closest to it.', 'NASA' ),
+			fact( 'Mariner 10 saw only half of it in 1974. MESSENGER photographed the whole basin on its first flyby, in January 2008.', 'NASA' ),
+		],
+	},
+	{
+		id: 'mercury-pantheon-fossae', world: MERCURY, kind: 'trough', relief: 60,
+		facts: [
+			fact( 'Meet "the Spider": over 200 troughs radiating from the middle of the Caloris basin.', 'NASA' ),
+			fact( 'Named after Rome\'s Pantheon, whose dome has panels radiating from a round hole in the middle, just like this.', 'NASA' ),
+			fact( 'The crater near its middle, Apollodorus, may have nothing to do with the troughs. Nobody knows yet!', 'NASA' ),
+		],
+		seeing: 'The troughs are too narrow to show at {grid}.',
+	},
+	{
+		id: 'mercury-enterprise-rupes', world: MERCURY, kind: 'scarp', relief: 60,
+		facts: [
+			fact( 'The biggest cliff on Mercury: about 1,000 km long, with over 3 km of relief.', 'NASA' ),
+			fact( 'Mercury shrank as its insides cooled, and its crust buckled into cliffs like this one, over thrust faults.', 'NASA' ),
+			fact( 'Named after USS Enterprise, the steamship that explored the Amazon and sailed round the world surveying.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-discovery-rupes', world: MERCURY, kind: 'scarp', relief: 40,
+		facts: [
+			fact( 'A cliff about 410 km long, named after Discovery, Captain Cook\'s ship on his last Pacific voyage (1776–80).', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-beagle-rupes', world: MERCURY, kind: 'scarp', relief: 40,
+		facts: [
+			fact( 'This cliff shoved up the east side of Sveinsdóttir crater\'s floor by almost a kilometre!', 'NASA' ),
+			fact( 'Named after HMS Beagle, the ship Charles Darwin sailed on as naturalist, 1831–36.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-hokusai', world: MERCURY, kind: 'crater', relief: 30,
+		facts: [
+			fact( 'A 114 km crater whose bright rays run a thousand kilometres or more across the planet.', 'NASA' ),
+			fact( 'Bright rays mean a young crater: they haven\'t had time to fade in space.', 'NASA' ),
+			fact( 'Named after Katsushika Hokusai, the Japanese artist of The Great Wave.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-rachmaninoff', world: MERCURY, kind: 'basin', relief: 100,
+		facts: [
+			fact( 'A double-ring basin: an outer rim about 306 km across around an inner ring of peaks about 140 km wide.', 'NASA' ),
+			fact( 'Smooth volcanic plains cover its middle, cracked open as the lava cooled.', 'NASA' ),
+			fact( 'Its floor holds the lowest place on Mercury, 5.38 km below average.', 'JHU APL' ),
+		],
+	},
+	{
+		id: 'mercury-lowest', world: MERCURY, kind: 'lowest', relief: null,
+		facts: [
+			fact( 'Rock bottom! The lowest place on Mercury, on the floor of Rachmaninoff basin.', 'JHU APL' ),
+			fact( 'Rachmaninoff may hold some of the youngest volcanic plains on the whole planet.', 'JHU APL' ),
+		],
+		published: { h: - 5380, by: 'MESSENGER\'s global DEM (Becker et al. 2016)', source: 'JHU APL' },
+	},
+	{
+		id: 'mercury-highest', world: MERCURY, kind: 'highest', relief: null,
+		facts: [
+			fact( 'The top of Mercury! Its highest place, just south of the equator in some of the planet\'s oldest ground.', 'JHU APL' ),
+		],
+		published: { h: 4480, by: 'MESSENGER\'s global DEM (Becker et al. 2016)', source: 'JHU APL' },
+	},
+	{
+		id: 'mercury-prokofiev', world: MERCURY, kind: 'crater', relief: 40,
+		facts: [
+			fact( 'Ice on the planet closest to the Sun! In Prokofiev\'s never-lit shadows, water ice lies right on the surface.', 'NASA' ),
+			fact( 'The biggest crater near Mercury\'s north pole with radar-bright ice in it, 112 km across.', 'NASA' ),
+		],
+		seeing: 'The shadows here are the game\'s own sun; the ice is too thin to show.',
+	},
+	{
+		id: 'mercury-chao-meng-fu', world: MERCURY, kind: 'crater', relief: 50,
+		facts: [
+			fact( 'Mercury barely tilts, so parts of this south polar crater never see the Sun at all.', 'NASA' ),
+			fact( 'Radar from the Earth found bright stuff in its shadows that\'s likely water ice.', 'NASA' ),
+			fact( 'Named after Chao Meng-Fu, the Chinese painter and calligrapher (1254–1322).', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-kertesz', world: MERCURY, kind: 'bright', relief: 15,
+		facts: [
+			fact( 'Its bright floor isn\'t ice. It\'s covered in hollows: shallow, bright pits found only on Mercury.', 'NASA' ),
+			fact( 'Named after André Kertész, the Hungarian-born American photographer.', 'IAU WGPSN Gazetteer' ),
+		],
+		seeing: 'Its hollows are far too small to show at {grid}.',
+	},
+	{
+		id: 'mercury-messenger', world: MERCURY, kind: 'impact', mission: 'MESSENGER', year: 2015, relief: null,
+		facts: [
+			fact( 'Out of fuel after four years in orbit, MESSENGER crashed here on 30 April 2015 at 3.91 km/s.', 'NASA' ),
+			fact( 'The crash made a crater about 16 m across, on a gentle slope of about 8.5°.', 'NASA' ),
+		],
+		seeing: 'Its 16 m crater is far too small to show, and nothing of the spacecraft is left to see.',
+	},
+	{
+		id: 'mercury-raditladi', world: MERCURY, kind: 'basin', relief: 80,
+		facts: [
+			fact( 'A smooth floor and a crisp ring of peaks: Raditladi is young, perhaps under a billion years old.', 'NASA' ),
+			fact( 'Named after Leetile Disang Raditladi, a playwright and poet from Botswana.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-degas', world: MERCURY, kind: 'crater', relief: 20,
+		facts: [
+			fact( 'Its bright rays cover the older craters around it, while younger ones sit on top of the rays.', 'NASA' ),
+			fact( 'Named after Edgar Degas, the French painter.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
 ];
 
 export const FIND_IDS = new Set( FINDS.map( find => find.id ) );
 
 // The finds of each world they're on, by id, in the list's order (the book's order).
-export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
+export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
 
 // A find by its id, or null.
 export function findOf( id ) {
@@ -576,5 +694,11 @@ export const FIND_DATA = {
 		heights: 'NASA Dawn: DLR\'s HAMO terrain model',
 		picture: 'Dawn framing camera pictures',
 		datum: 'the game\'s {level} reference spheroid for Ceres',
+	},
+	mercury: {
+		short: 'Built from NASA MESSENGER\'s stereo heights (USGS)',
+		heights: 'NASA MESSENGER: the USGS\'s global stereo DEM',
+		picture: 'MESSENGER MDIS colour (toned down)',
+		datum: 'Mercury\'s {radius} km reference sphere',
 	},
 };

@@ -28,6 +28,7 @@ const WORDS = {
 	mars: { tagline: 'Pick anywhere on Mars. Drop in. Drive.', placeholder: 'A volcano, a crater, or lat, lon', label: 'Search Mars', none: 'Try a volcano, a canyon or a rover\'s landing site (Olympus Mons, Curiosity), or lat, lon.' },
 	vesta: { tagline: 'Pick anywhere on Vesta. Drop in. Drive.', placeholder: 'A crater, a trough, or lat, lon', label: 'Search Vesta', none: 'Try a crater, a trough or a basin (Rheasilvia, Marcia, Divalia Fossae), or lat, lon.' },
 	ceres: { tagline: 'Pick anywhere on Ceres. Drop in. Drive.', placeholder: 'A crater, a mountain, or lat, lon', label: 'Search Ceres', none: 'Try a crater or a mountain (Occator, Ahuna Mons, Kerwan), or lat, lon.' },
+	mercury: { tagline: 'Pick anywhere on Mercury. Drop in. Drive.', placeholder: 'A crater, a cliff, or lat, lon', label: 'Search Mercury', none: 'Try a crater, a basin or a cliff (Caloris, Hokusai, Enterprise Rupes), or lat, lon.' },
 };
 
 // root: #globe-ui. vehicles: from loadVehicles(). flyTo( place ): fly the globe there and pin it.

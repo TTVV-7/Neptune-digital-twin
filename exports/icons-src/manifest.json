@@ -87,6 +87,12 @@
   "upgrades/engine": "a chrome car engine block",
   "upgrades/turbo": "a turbocharger with a blue speed swirl",
   "upgrades/air": "a small car surrounded by glowing gyroscope rings",
-  "upgrades/springs": "a pair of big shiny coil springs"
+  "upgrades/springs": "a pair of big shiny coil springs",
+  "achievements/mercury-1": "a small orange rover on grey cratered ground with a huge blazing sun close behind it",
+  "achievements/mercury-10": "a grey cratered planet with rover tyre tracks looping around it, ringed by a fiery orange glow",
+  "achievements/mercury-50": "a grey cratered planet wrapped in a golden laurel wreath",
+  "achievements/mercury-half": "an orange leather journal with a small planet emblem, half its pages bookmarked",
+  "achievements/mercury-book": "a thick orange atlas book with a grey cratered planet and the sun on its cover and gold corners",
+  "finds/impact": "a small grey crater on a floating square of rock with a crashed spacecraft's dish and foil pieces in it"
  }
 }

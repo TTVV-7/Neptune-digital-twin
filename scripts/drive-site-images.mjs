@@ -138,6 +138,20 @@ const CERES_SHOTS = {
 	juling: { vehicle: 'go-kart', look: 135 },
 	kait: { vehicle: 'muscle-car', look: 315 },
 };
+const MERCURY_SHOTS = {
+	'caloris-montes': { vehicle: 'muscle-car', look: 315 },
+	'pantheon-fossae': { vehicle: 'go-kart', look: 135 },
+	'enterprise-rupes': { vehicle: 'muscle-car', look: 135 },
+	'discovery-rupes': { vehicle: 'go-kart', look: 315 },
+	'beagle-rupes': { vehicle: 'muscle-car', look: 135 },
+	hokusai: { vehicle: 'go-kart', look: 135 },
+	rachmaninoff: { vehicle: 'muscle-car', look: 315 },
+	'chao-meng-fu': { vehicle: 'go-kart', look: 135 },
+	prokofiev: { vehicle: 'muscle-car', look: 135 },
+	kertesz: { vehicle: 'go-kart', look: 315 },
+	messenger: { vehicle: 'muscle-car', look: 135 },
+	raditladi: { vehicle: 'go-kart', look: 135 },
+};
 // And what every one has, unless its own says otherwise: the field of view (°, driving's own); where
 // on the card the ride and the Earth are (rideAt, earthAt: across and up, -1 to 1, both on the
 // right, the words' side clear); how far the ride's turned from facing away from the camera (°);
@@ -155,6 +169,7 @@ const WORLD_CARDS = {
 	mars: { real: 'The real Mars, from NASA', gravity: '38% of the gravity', shots: MARS_SHOTS, globe: { lat: - 2, lon: - 88, nearer: 0.9 } },
 	vesta: { real: 'The real Vesta, from NASA\'s Dawn', gravity: '2.5% of the gravity', shots: VESTA_SHOTS, globe: { lat: - 40, lon: 80, nearer: 0.9 } },
 	ceres: { real: 'The real Ceres, from NASA\'s Dawn', gravity: '2.9% of the gravity', shots: CERES_SHOTS, globe: { lat: 15, lon: - 120, nearer: 0.9 } },
+	mercury: { real: 'The real Mercury, from NASA\'s MESSENGER', gravity: '38% of the gravity', shots: MERCURY_SHOTS, globe: { lat: 25, lon: 160, nearer: 0.9 } },
 };
 for ( const id of OFF_EARTH ) if ( ! WORLD_CARDS[ id ] ) throw new Error( `No cards for ${ id }: add it to WORLD_CARDS` );
 // The cards are photographs, which a PNG keeps large: under this many bytes each, fewer colours

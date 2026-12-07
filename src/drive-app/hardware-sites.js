@@ -373,7 +373,7 @@ export const SITES = [
 		lat: - 4.168, lon: - 12.330,
 		pieces: [ { model: 'impact', east: 0, north: 0, heading: 0 } ],
 		final: true,
-		fact: 'Left a crater about 31 m across, seen by LRO; the last Saturn stage to hit the Moon.',
+		fact: 'Left a crater about 31 m across, seen by LRO; the last Apollo rocket stage to hit the Moon.',
 		source: 'Crater position from a published crater study (Icarus); mission report gives 4.21 S, 12.37 W',
 		uncertain: 'LROC has imaged the crater but its own coordinates for it could not be retrieved; sources differ by ~0.05 deg (~1.5 km).',
 	},
