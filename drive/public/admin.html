@@ -667,7 +667,9 @@
 					// Each of the pass's Buy buttons is counted as its own key (main.js's onBuy): for good,
 					// the day pass and the monthly one, all followed to Stripe.
 					[ 'Buy followed to Stripe', num( buys ), `${ percent( buys, total( 'pass', 'open' ) ) } of opens · 24 h ${ num( total( 'pass', 'buy_day' ) ) } · monthly ${ num( total( 'pass', 'buy_month' ) ) } · for good ${ num( total( 'pass', 'buy' ) ) }` ],
-					[ 'Asked to sign in before buying', num( total( 'pass', 'ask_signin' ) ), 'Buy pressed signed out' ],
+					...( total( 'pass', 'ask_signin' ) ? [ [ 'Asked to sign in before buying', num( total( 'pass', 'ask_signin' ) ), 'Buy pressed signed out (before guest checkout)' ] ] : [] ),
+					// Since guest checkout (2026-12-07), Buy signed out goes on to Stripe as a guest.
+					[ 'Bought signed out (as a guest)', num( total( 'pass', 'guest' ) ), 'Buy pressed signed out, on to Stripe without an account' ],
 					[ 'Levels reached', num( total( 'level_up' ) ), '' ],
 					...( total( 'ad' ) ? [ [ 'Visits an ad showed in / blocked in', `${ num( total( 'ad', 'shown' ) ) } / ${ num( total( 'ad', 'blocked' ) ) }`, '' ] ] : [] ),
 					...( total( 'ad', 'wait_shown' ) + total( 'ad', 'wait_blocked' ) ? [ [ 'Visits the drop-in wait\'s ad showed in / blocked in', `${ num( total( 'ad', 'wait_shown' ) ) } / ${ num( total( 'ad', 'wait_blocked' ) ) }`, '' ] ] : [] ),

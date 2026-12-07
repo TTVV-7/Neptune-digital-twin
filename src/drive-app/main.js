@@ -1140,7 +1140,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Signed in, the account's player is this browser's too (one player on every device): taken in
 	// place of the one made here, which the Worker has folded into it.
 	const supporter = setUpSupporter( {
-		worker, googleClientId, passwords, turnstileSiteKey, player: () => board.player, onBuy: kind => stats.add( 'pass', { day: 'buy_day', month: 'buy_month', ask: 'ask_signin' }[ kind ] ?? 'buy' ),
+		worker, googleClientId, passwords, turnstileSiteKey, player: () => board.player, onBuy: kind => stats.add( 'pass', { day: 'buy_day', month: 'buy_month', ask: 'ask_signin', guest: 'guest' }[ kind ] ?? 'buy' ),
 		adopt: ( player, { merged = false, from = null } = {} ) => {
 
 			board.adopt( player );
@@ -3444,6 +3444,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		dropIn, toGlobe, resume, recentre, shiftTo, waterOver, watchSea, moveCar, besideOf, goBeside,
+		// This page's free Earth drive's drop-ins: whether they're counted (the Worker said how many
+		// drives were left, not null) and how many are used (earthDropAllowed).
+		get earthDrops() {
+
+			return { metered: earthMetered, used: earthDrops };
+
+		},
 		// The pass's sheet, opened from the used-up notice's pitch (boot.js), counted as that.
 		pitchPass: () => {
 

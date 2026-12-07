@@ -6057,6 +6057,122 @@ describe( 'World Drive with its Worker', () => {
 
 	} );
 
+	test( 'a free Earth drive: three drop-ins this page (a challenge\'s start not counted), then the Supporter Pass\'s sheet; the next page over the visitor\'s cap; Mercury for supporters; the pass, as many as you like', async () => {
+
+		const asked = [];
+		const page = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( asked ) } } );
+		const quiet = () => page.evaluate( () => {
+
+			document.querySelector( '#notice' ).hidden = true;
+
+		} );
+		// Every toast shown (the counting one can be followed by another: here, with no Google tiles,
+		// "no 3D map at this spot").
+		await page.addInitScript( () => {
+
+			window.toasts = [];
+			addEventListener( 'DOMContentLoaded', () => new MutationObserver( () => {
+
+				const text = document.querySelector( '#toast' )?.textContent;
+				if ( text && window.toasts.at( - 1 ) !== text ) window.toasts.push( text );
+
+			} ).observe( document.querySelector( '#toast' ), { childList: true, characterData: true, subtree: true } ) );
+
+		} );
+		const toasts = () => page.evaluate( () => window.toasts );
+		const used = () => page.evaluate( () => window.drive.earthDrops );
+		await page.goto( BASE );
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		await shot( page, 'limits-1-globe' );
+		// The first drop-in opens the day's Earth drive (the Worker: none left after it) and is the
+		// page's first of three.
+		await driveAt( page, 'Golden Gate Bridge' );
+		await page.waitForFunction( () => window.drive.tiles, null, { timeout: 30000 } );
+		await page.waitForFunction( () => /This is today's free Earth drive: 3 drop-ins while this page stays open/.test( document.querySelector( '#toast' ).textContent ) );
+		await quiet();
+		await shot( page, 'limits-2-first-drop-in' );
+		assert.deepEqual( await used(), { metered: true, used: 1 } );
+		// The second and third: counted, each said, the pass's sheet not shown. (Its toast's shot taken
+		// as it's shown.)
+		const drops = async ( n, said, name ) => {
+
+			await page.evaluate( () => window.drive.toGlobe() );
+			const going = page.evaluate( name => window.drive.dropIn( { name, lat: 46.5725, lon: 8.4153 } ), name );
+			await page.waitForFunction( said => document.querySelector( '#toast' ).textContent.includes( said ), said );
+			await quiet();
+			await shot( page, `limits-${ n + 1 }-drop-in-${ n }` );
+			await going;
+			assert.deepEqual( await used(), { metered: true, used: n } );
+			assert.equal( await page.locator( '#pass' ).evaluate( sheet => sheet.open ).catch( () => false ), false );
+
+		};
+		await drops( 2, '1 free drop-in on the Earth left today', 'Furka Pass' );
+		await drops( 3, 'Your last free drop-in on the Earth today', 'Furka Pass again' );
+		// A challenge's start isn't one of them.
+		await page.evaluate( () => window.drive.toGlobe() );
+		await page.evaluate( () => window.drive.dropIn( { name: 'A challenge', lat: 46.5725, lon: 8.4153, challenge: { id: 'test' } } ) );
+		assert.deepEqual( await used(), { metered: true, used: 3 } );
+		assert.equal( await page.locator( '#pass' ).evaluate( sheet => sheet.open ).catch( () => false ), false );
+		assert.deepEqual( ( await toasts() ).filter( text => /drop-in|free Earth drive/.test( text ) ), [
+			'This is today\'s free Earth drive: 3 drop-ins while this page stays open. After that it\'s the Moon, Mars, Vesta and Ceres until tomorrow, or the Supporter Pass.',
+			'1 free drop-in on the Earth left today.',
+			'Your last free drop-in on the Earth today.',
+		] );
+		// The fourth, from the panel as anyone would: the pass's sheet saying why, still on the globe.
+		await page.evaluate( () => window.drive.toGlobe() );
+		await driveAt( page, 'Furka Pass' );
+		await page.locator( '#pass[open] .why' ).waitFor( { timeout: 30000 } );
+		assert.match( await page.locator( '#pass .why' ).textContent(), /You've used today's 3 free drop-ins on the Earth\. The Moon, Mars, Vesta and Ceres are free/ );
+		assert.equal( await page.evaluate( () => window.drive.mode ), 'globe' );
+		assert.deepEqual( await used(), { metered: true, used: 3 } );
+		await shot( page, 'limits-5-fourth-drop-in-pass' );
+		// Still only the one Earth drive asked for.
+		assert.equal( asked.filter( body => body.fromGlobe ).length, 1 );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+		// The next page today (a reload, or a private window: the Worker counts by visitor): over the
+		// visitor's cap at its first Drive here.
+		const next = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( [], route => route.fulfill( { status: 429, contentType: 'application/json', body: JSON.stringify( { error: 'Over', reason: 'visitor', retryAfter: 9 * 3600, visit: 'v1.moon-visit' } ) } ) ) } } );
+		await next.goto( BASE );
+		await next.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		await driveAt( next, 'Golden Gate Bridge' );
+		await next.locator( '#notice[data-kind="used-up"]' ).waitFor( { timeout: 30000 } );
+		await shot( next, 'limits-6-next-page-used-up' );
+		// Its button: the Moon, free and never limited.
+		await next.locator( '#notice button', { hasText: 'Drive on the Moon' } ).click();
+		await next.waitForFunction( () => window.drive.world === 'moon', null, { timeout: 60000 } );
+		await next.waitForTimeout( 1500 );
+		await shot( next, 'limits-7-moon-free' );
+		// Mercury, Venus and Phobos are the pass's: picked without it, its sheet.
+		await next.evaluate( () => window.drive.setWorld( 'mercury' ) );
+		await next.locator( '#pass[open] .why' ).waitFor( { timeout: 30000 } );
+		assert.match( await next.locator( '#pass .why' ).textContent(), /Mercury is for supporters/ );
+		assert.equal( await next.evaluate( () => window.drive.world ), 'moon' );
+		await shot( next, 'limits-8-mercury-pass' );
+		assert.deepEqual( next.errors, [] );
+		await next.context().close();
+
+		// With the pass (the Worker's left: null), no count: a fourth drop-in and more.
+		const pro = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( [], route => route.fulfill( { contentType: 'application/json', body: JSON.stringify( { mapsKey: 'test-key-not-real', left: null, visit: 'v1.earth-visit' } ) } ) ) } } );
+		await pro.goto( BASE );
+		await pro.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		await driveAt( pro, 'Golden Gate Bridge' );
+		await pro.waitForFunction( () => window.drive.tiles, null, { timeout: 30000 } );
+		for ( let k = 0; k < 4; k ++ ) {
+
+			await pro.evaluate( () => window.drive.toGlobe() );
+			await pro.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
+			assert.deepEqual( await pro.evaluate( () => window.drive.earthDrops ), { metered: false, used: 0 }, `drop-in ${ k + 2 }` );
+			assert.equal( await pro.locator( '#pass' ).evaluate( sheet => sheet.open ).catch( () => false ), false );
+
+		}
+
+		assert.deepEqual( pro.errors, [] );
+		await pro.context().close();
+
+	} );
+
 	test( 'over a cap at Drive here: the used-up notice, still on the globe with the pin, its button to the Moon; asked again only once the caps start afresh', async () => {
 
 		for ( const reason of [ 'visitor', 'daily' ] ) {
@@ -6859,6 +6975,8 @@ const MONTH_LINK = 'https://buy.stripe.com/test_madeUpMonthLink000';
 const SIGNED_OUT = { signedIn: false, supporter: false, purchase: { enabled: true, link: PASS_LINK, price: 'CA$19.99', monthly: { link: MONTH_LINK, price: 'CA$1.79/month' }, day: { link: DAY_LINK, price: 'CA$0.89' } } };
 const ALICE = { signedIn: true, name: 'Alice Example', email: 'alice@example.com', supporter: false, purchase: { ...SIGNED_OUT.purchase, clientReferenceId: '42' } };
 const PLAYER = { id: 'P1ayer-id_000000', secret: 'S'.repeat( 32 ), name: 'Speed Demon' };
+// This browser's guest account (POST /api/guest), as the Worker answers it: signed out, its own reference.
+const GUEST = { signedIn: false, guest: true, supporter: false, purchase: { ...SIGNED_OUT.purchase, clientReferenceId: '77' } };
 
 // The test pad with sign-in set up, and the Worker's side of it answered here. me: what /api/me
 // says (page.state.me, which a test changes as the Worker would, a purchase arriving say); a good
@@ -6875,14 +6993,28 @@ async function supporterPage( { me = SIGNED_OUT, signedInAs = ALICE, clientId = 
 	await page.addInitScript( ( { player, seedOnce } ) => {
 
 		window.opened = [];
-		window.open = ( ...args ) => ( window.opened.push( args ), null );
+		window.closedTabs = 0;
+		// A blank tab opened as Buy is tapped (a guest's checkout) is a tab whose address is noted
+		// once it's sent somewhere, as [ href, '_blank', 'tab' ].
+		window.open = ( ...args ) => {
+
+			if ( args[ 0 ] !== '' ) return ( window.opened.push( args ), null );
+			const tab = { opener: window, close: () => window.closedTabs ++ };
+			tab.location = { set href( href ) {
+
+				window.opened.push( [ href, '_blank', tab.opener === null ? 'tab' : 'tab with opener' ] );
+
+			} };
+			return tab;
+
+		};
 		if ( ! player || ( seedOnce && sessionStorage.getItem( 'test.seeded' ) ) ) return;
 		localStorage.setItem( 'world-drive.player', JSON.stringify( player ) );
 		sessionStorage.setItem( 'test.seeded', '1' );
 
 	}, { player, seedOnce } );
 	const state = page.state = { me, signedInAs };
-	const asked = page.asked = { me: 0, sessions: [], signOuts: 0, links: [] };
+	const asked = page.asked = { me: 0, sessions: [], signOuts: 0, links: [], guests: 0 };
 	page.google = 0;
 	const json = ( route, body, status = 200 ) => route.fulfill( { status, contentType: 'application/json', body: JSON.stringify( body ) } );
 	await page.route( 'https://accounts.google.com/gsi/client', route => {
@@ -6917,6 +7049,15 @@ async function supporterPage( { me = SIGNED_OUT, signedInAs = ALICE, clientId = 
 		json( route, state.me );
 
 	} );
+	// A guest account for this browser (Buy signed out): GUEST, or with state.guest 'down' unreachable.
+	await page.route( `${ BASE }/api/guest`, route => {
+
+		asked.guests ++;
+		if ( state.guest === 'down' ) return route.abort();
+		if ( ! state.me.guest ) state.me = GUEST;
+		json( route, state.me );
+
+	} );
 	// The account's player for this browser: this browser's own (no secret), or `accountPlayer`'s,
 	// handed over with a secret of its own, this browser's folded into it.
 	await page.route( `${ BASE }/api/player/mine`, route => {
@@ -6947,7 +7088,77 @@ async function openPass( page ) {
 
 describe( 'World Drive Supporter Pass: buying and signing in', () => {
 
-	test( 'the sheet shows both passes\' prices; one picked signed out asks to sign in with Google first, then opens its link saying whose it is', async () => {
+	test( 'Buy signed out: no signing in first, the checkout opens as this browser\'s guest account, and the pass is here once it\'s paid', async () => {
+
+		const page = await supporterPage();
+		const { asked } = page;
+		await testPad( page );
+		await page.waitForFunction( () => window.drive.supporter.me );
+		await openPass( page );
+		const area = sheet( page );
+		await area.locator( '.buy-month' ).waitFor();
+		await shot( page, 'guest-1-sheet' );
+		await area.locator( '.buy-month' ).click();
+		// The tab opened as Buy was tapped, sent to Stripe's monthly link once the guest account came
+		// back, with no window back to the game and no email of anyone's.
+		await page.waitForFunction( () => window.opened.length === 1 );
+		const [ href, target, how ] = ( await page.evaluate( () => window.opened ) )[ 0 ];
+		const url = new URL( href );
+		assert.equal( `${ url.origin }${ url.pathname }`, MONTH_LINK );
+		assert.deepEqual( Object.fromEntries( url.searchParams ), { client_reference_id: '77' } );
+		assert.deepEqual( [ target, how ], [ '_blank', 'tab' ] );
+		assert.equal( asked.guests, 1 );
+		// Google's script, and the sign-in buttons, never needed.
+		assert.equal( page.google, 0 );
+		await area.locator( '.supporter-line', { hasText: 'Finish paying in the new tab' } ).waitFor();
+		assert.equal( await locked( page ), LOCKED );
+		// Another pass tapped now is the same guest account's: no new one asked for.
+		await area.locator( '.buy-life' ).click();
+		const life = await page.evaluate( () => window.opened[ 1 ] );
+		assert.equal( new URL( life[ 0 ] ).searchParams.get( 'client_reference_id' ), '77' );
+		assert.equal( asked.guests, 1 );
+		await shot( page, 'guest-2-paying' );
+
+		// Paid: the pass here at once, with how to have it everywhere.
+		page.state.me = { ...GUEST, supporter: true, subscribed: true };
+		await page.evaluate( () => window.dispatchEvent( new Event( 'focus' ) ) );
+		await page.locator( '#toast', { hasText: 'Thanks! Supporter Pass unlocked. Your pass is on this browser. Sign in with the email you paid with to use it anywhere.' } ).waitFor();
+		await area.locator( '.supporter-thanks' ).waitFor();
+		await area.locator( '.supporter-guest', { hasText: 'Your pass is on this browser. Sign in with the email you paid with to use it anywhere.' } ).waitFor();
+		await area.locator( '.stub-google' ).waitFor();
+		assert.equal( await locked( page ), 0 );
+		assert.doesNotMatch( await area.textContent(), /Have the pass already/ );
+		await shot( page, 'guest-3-unlocked' );
+
+		// Signed in here: the Worker has folded the guest account in, and it's the account's pass.
+		page.state.signedInAs = { ...ALICE, supporter: true, subscribed: true };
+		await page.evaluate( () => window.testCredential = 'good-token' );
+		await area.locator( '.stub-google' ).click();
+		await page.locator( '#toast', { hasText: 'Signed in: Supporter Pass unlocked' } ).waitFor();
+		await area.locator( '.supporter-line', { hasText: 'Signed in as' } ).waitFor();
+		assert.equal( await area.locator( '.supporter-guest' ).count(), 0 );
+		assert.equal( await locked( page ), 0 );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	test( 'Buy signed out with the Worker out of reach: the blank tab is closed again and it says so', async () => {
+
+		const page = await supporterPage();
+		page.state.guest = 'down';
+		await testPad( page );
+		await page.waitForFunction( () => window.drive.supporter.me );
+		await openPass( page );
+		const area = sheet( page );
+		await area.locator( '.buy-day' ).click();
+		await area.locator( '.supporter-status', { hasText: 'Couldn\'t reach World Drive' } ).waitFor();
+		assert.deepEqual( await page.evaluate( () => [ window.opened.length, window.closedTabs ] ), [ 0, 1 ] );
+		await page.context().close();
+
+	} );
+
+	test( 'the sheet shows both passes\' prices; signed in with Google from it, each opens its link saying whose it is', async () => {
 
 		const page = await supporterPage();
 		const { asked } = page;
@@ -6968,8 +7179,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		assert.match( await area.textContent(), /Have the pass already\? Sign in[\s\S]*Monthly is a subscription: cancel any time\./ );
 		assert.equal( await area.locator( '.stub-google' ).count(), 0 );
 		assert.equal( page.google, 0 );
-		await area.locator( '.buy-life' ).click();
-		await area.locator( '.supporter-status', { hasText: 'Sign in or make a free account first, so the pass is yours on any device.' } ).waitFor();
+		await area.locator( 'button', { hasText: /^Sign in$/ } ).click();
 		await area.locator( '.stub-google' ).waitFor();
 		assert.equal( page.google, 1 );
 		assert.deepEqual( await page.evaluate( () => window.opened ?? [] ), [] );
@@ -6981,9 +7191,9 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await area.locator( '.supporter-status', { hasText: 'Signing in didn\'t work. Try again.' } ).waitFor();
 		await page.evaluate( () => window.testCredential = 'good-token' );
 		await area.locator( '.stub-google' ).click();
-		await area.locator( '.supporter-status', { hasText: 'Signed in. Tap For good to pay.' } ).waitFor();
+		await area.locator( '.supporter-line', { hasText: 'Signed in as' } ).waitFor();
 		assert.deepEqual( asked.sessions, [ { credential: 'forged', type: 'application/json' }, { credential: 'good-token', type: 'application/json' } ] );
-		assert.ok( await area.locator( '.buy-life.picked' ).isVisible(), 'the pass picked doesn\'t stand out' );
+		assert.equal( asked.guests, 0 );
 		assert.match( await area.textContent(), /Signed in as alice@example\.com · Restore purchases · Sign out/ );
 		await shot( page, 'pass-2-signed-in' );
 
@@ -8961,7 +9171,7 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 
 		const at = time => Date.parse( `${ TODAY }T${ time }:00Z` );
 		const page = await adminPage( {
-			rows: [ [ TODAY, 'purchases', 'day', 1 ], [ TODAY, 'purchases', 'granted', 1 ], [ TODAY, 'revenue', 'cad', 99 ], [ TODAY, 'tax', 'cad', 12 ], [ TODAY, 'pass', 'open', 4 ], [ TODAY, 'pass', 'buy_day', 1 ], [ TODAY, 'pass', 'ask_signin', 2 ] ],
+			rows: [ [ TODAY, 'purchases', 'day', 1 ], [ TODAY, 'purchases', 'granted', 1 ], [ TODAY, 'revenue', 'cad', 99 ], [ TODAY, 'tax', 'cad', 12 ], [ TODAY, 'pass', 'open', 4 ], [ TODAY, 'pass', 'buy_day', 1 ], [ TODAY, 'pass', 'ask_signin', 2 ], [ TODAY, 'pass', 'guest', 3 ] ],
 			totals: { players: 1, accounts: 1, kinds: { google: 1, password: 0, both: 0 }, supporters: 1, unclaimed: 0 },
 			sales: [
 				{ at: at( '10:00' ), kind: 'day', amount: 99, currency: 'cad', tax: 12, status: 'paid', refunded: false, subscription: null, until: at( '10:00' ) + 86400000, running: true, account: 7, nickname: '<b>Racer</b>', ref: 'abcd1234' },
@@ -8983,6 +9193,8 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 			assert.equal( buy[ 1 ], '1' );
 			assert.match( buy[ 2 ], /25% of opens · 24 h 1 · monthly 0 · for good 0/ );
 			assert.equal( ( await cells( /^Asked to sign in before buying$/ ) )[ 1 ], '2' );
+			// And since guest checkout, those who bought signed out.
+			assert.equal( ( await cells( /^Bought signed out \(as a guest\)$/ ) )[ 1 ], '3' );
 			// A row for each kind, in the money's card.
 			assert.equal( ( await cells( /^24-hour passes$/ ) )[ 1 ], '1' );
 			assert.equal( ( await cells( /^Given by hand$/ ) )[ 1 ], '1' );

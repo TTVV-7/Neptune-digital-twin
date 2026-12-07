@@ -35,6 +35,8 @@
 	inset: 0;
 	touch-action: none;
 	cursor: grab;
+	user-select: none;
+	-webkit-user-select: none;
 }
 
 .orrery-stage.dragging {
@@ -51,6 +53,9 @@
 	inset: 0;
 	pointer-events: none;
 	overflow: hidden;
+	/* A drag across the scene never selects the names. */
+	user-select: none;
+	-webkit-user-select: none;
 }
 
 .orrery-tag {
@@ -436,6 +441,7 @@ body.touch .orrery-hint-touch {
 }
 
 .orrery-spots h4,
+.orrery-moons h4,
 .orrery-party h4 {
 	margin: 0 0 8px;
 	font-size: 11px;
@@ -446,6 +452,7 @@ body.touch .orrery-hint-touch {
 }
 
 .orrery-spots ul,
+.orrery-moons ul,
 .orrery-party ul {
 	display: flex;
 	flex-wrap: wrap;
@@ -456,6 +463,7 @@ body.touch .orrery-hint-touch {
 }
 
 .orrery-spots button,
+.orrery-moons button,
 .orrery-party button {
 	display: flex;
 	align-items: center;
@@ -470,6 +478,7 @@ body.touch .orrery-hint-touch {
 }
 
 .orrery-spots button:hover,
+.orrery-moons button:hover,
 .orrery-party button:hover {
 	background: var( --chip-hover );
 }

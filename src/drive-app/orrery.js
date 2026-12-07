@@ -4,7 +4,7 @@ import {
 	LineBasicMaterial, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PointLight, Points, PointsMaterial,
 	Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, Sprite, SpriteMaterial, TextureLoader, Vector2, Vector3,
 } from 'three';
-import { BELT, BODIES, DRIVE_BODIES, ICONS, OTHER_BODIES, SUN, bodyById, EARTH_GRAVITY } from './orrery-bodies.js';
+import { BELT, BODIES, DRIVE_BODIES, ICONS, OTHER_BODIES, SUN, bodyById, moonsOf, EARTH_GRAVITY } from './orrery-bodies.js';
 import { PLACES_ON } from './world-places.js';
 import { WORLDS, WORLD_IDS, onWorld } from './worlds.js';
 import { isPro } from './pro.js';
@@ -19,7 +19,8 @@ import { LAST_WORLD, readStored, writeStored } from './orrery-first.js';
 // own renderer into the page's own canvas (main.js calls render( dt ) each frame in place of its own
 // drawing while it's open): no second WebGL context. The dialog and its backdrop are see-through, so
 // the scene shows behind its buttons; a full-screen layer in it (.orrery-stage) takes the pointer, and
-// the bodies are picked by casting a ray from it. Everything drawn is also in the DOM: the five worlds
+// the bodies are picked by casting a ray from it. Everything drawn is also in the DOM (a moon in its
+// planet's sheet's list of moons, docs/world-drive.md's "Orbits and moons"): the eight worlds
 // you can drive on are a radiogroup (the arrow keys move along it, a world's sheet following the
 // focus; Enter, a click or a tap, or the sheet's Drive, turns the game's globe to it), the rest plain buttons, and each
 // world's count of drivers now goes in its radio's name ("Mars, 3 driving now"), never in a live
@@ -139,8 +140,8 @@ export function createOrrery( {
 			el( 'h2', { id: 'orrery-title', text: 'Pick a world' } ),
 			total,
 			el( 'p', { class: 'orrery-hint' },
-				el( 'span', { class: 'orrery-hint-mouse', text: 'Drag to turn, scroll to zoom' } ),
-				el( 'span', { class: 'orrery-hint-touch', text: 'Drag to turn, pinch to zoom' } ) ),
+				el( 'span', { class: 'orrery-hint-mouse', text: 'Drag to turn, right-drag to move, scroll to zoom' } ),
+				el( 'span', { class: 'orrery-hint-touch', text: 'Drag to turn, two fingers to move and zoom' } ) ),
 			close );
 		const worlds = el( 'div', { class: 'orrery-worlds', role: 'radiogroup', 'aria-label': 'Worlds you can drive on' } );
 		const radios = {};
@@ -172,6 +173,8 @@ export function createOrrery( {
 			lede: el( 'p', { class: 'orrery-lede' } ),
 			facts: el( 'dl', { class: 'orrery-facts' } ),
 			spots: el( 'div', { class: 'orrery-spots' } ),
+			// A planet's moons (or a moon's planet and sisters), each picked from here as from the scene.
+			moons: el( 'div', { class: 'orrery-moons' } ),
 			party: el( 'div', { class: 'orrery-party' } ),
 			note: el( 'p', { class: 'orrery-note' } ),
 			hint: el( 'p', { class: 'orrery-hint-used' } ),
@@ -180,7 +183,7 @@ export function createOrrery( {
 			source: el( 'p', { class: 'orrery-source' } ),
 			drive: el( 'button', { type: 'button', class: 'orrery-drive' } ),
 		};
-		const content = el( 'div', { class: 'orrery-sheet-body' }, sheet.kicker, sheet.name, sheet.count, sheet.lede, sheet.facts, sheet.extra, sheet.spots, sheet.party, sheet.note, sheet.hint, sheet.counted, sheet.source );
+		const content = el( 'div', { class: 'orrery-sheet-body' }, sheet.kicker, sheet.name, sheet.count, sheet.lede, sheet.facts, sheet.extra, sheet.spots, sheet.moons, sheet.party, sheet.note, sheet.hint, sheet.counted, sheet.source );
 		sheet.root = el( 'section', { class: 'orrery-sheet', 'aria-labelledby': 'orrery-sheet-name', hidden: true }, content, el( 'div', { class: 'orrery-go' }, sheet.drive ) );
 		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA (Blue Marble, LRO, MGS, Viking, Dawn, MESSENGER, Magellan).' } );
 
@@ -238,7 +241,9 @@ export function createOrrery( {
 
 			const spot = event.target.closest( '[data-spot]' );
 			const join = event.target.closest( '[data-join]' );
-			if ( spot ) {
+			const moon = event.target.closest( '[data-moon]' );
+			if ( moon ) choose( moon.dataset.moon );
+			else if ( spot ) {
 
 				const place = shownSpots.find( item => item.id === spot.dataset.spot )?.place;
 				if ( ! place ) return;
@@ -301,11 +306,13 @@ export function createOrrery( {
 
 			pointers.set( event.pointerId, { x: event.clientX, y: event.clientY } );
 			stage.setPointerCapture?.( event.pointerId );
-			if ( pointers.size === 1 ) press = { x: event.clientX, y: event.clientY, moved: 0, ...turnOf() };
+			// The right or middle button, or Shift, moves the view across instead of turning it.
+			const pans = event.button === 1 || event.button === 2 || event.shiftKey;
+			if ( pointers.size === 1 ) press = { x: event.clientX, y: event.clientY, moved: 0, pans, at: { x: event.clientX, y: event.clientY }, ...turnOf() };
 			else if ( pointers.size === 2 ) {
 
 				press = null;
-				pinch = { apart: apart( pointers ), zoom: zoomOf() };
+				pinch = { apart: apart( pointers ), zoom: zoomOf(), mid: middle( pointers ) };
 
 			}
 
@@ -323,6 +330,10 @@ export function createOrrery( {
 			if ( pinch && pointers.size === 2 ) {
 
 				setZoom( pinch.zoom * pinch.apart / Math.max( 1, apart( pointers ) ) );
+				// Two fingers moving together move the view across.
+				const mid = middle( pointers );
+				pan( mid.x - pinch.mid.x, mid.y - pinch.mid.y );
+				pinch.mid = mid;
 
 			} else if ( press && pointer ) {
 
@@ -332,7 +343,12 @@ export function createOrrery( {
 				if ( press.moved > TAP ) {
 
 					stage.classList.add( 'dragging' );
-					setTurn( press.yaw - dx * 0.005, press.pitch + dy * 0.004 );
+					if ( press.pans ) {
+
+						pan( event.clientX - press.at.x, event.clientY - press.at.y );
+						press.at = { x: event.clientX, y: event.clientY };
+
+					} else setTurn( press.yaw - dx * 0.005, press.pitch + dy * 0.004 );
 
 				}
 
@@ -350,6 +366,7 @@ export function createOrrery( {
 				const id = bodyAt( event.clientX, event.clientY );
 				if ( id ) tapped( id );
 				else if ( chosen ) overview();
+				else recentre();
 
 			}
 
@@ -358,6 +375,7 @@ export function createOrrery( {
 		};
 		stage.addEventListener( 'pointerup', lift );
 		stage.addEventListener( 'pointercancel', lift );
+		stage.addEventListener( 'contextmenu', event => event.preventDefault() );
 		stage.addEventListener( 'wheel', event => {
 
 			event.preventDefault();
@@ -379,6 +397,12 @@ export function createOrrery( {
 	}
 
 	const isM = event => event.code === 'KeyM' && ! event.ctrlKey && ! event.metaKey && ! event.altKey && ! event.repeat;
+	const middle = pointers => {
+
+		const [ a, b ] = [ ...pointers.values() ];
+		return { x: ( a.x + b.x ) / 2, y: ( a.y + b.y ) / 2 };
+
+	};
 	const apart = pointers => {
 
 		const [ a, b ] = [ ...pointers.values() ];
@@ -490,7 +514,7 @@ export function createOrrery( {
 			[ 'Gravity', share >= 10 ? `${ Math.round( share ) }%` : share >= 1 ? `${ share.toFixed( 1 ) }%` : `${ +share.toPrecision( 1 ) }%`, 'of Earth\'s' ],
 			[ 'Radius', body.radius.toLocaleString( 'en-GB' ), 'km' ],
 			[ 'A day', body.day, '' ],
-			[ 'From the Sun', String( body.au ), 'AU' ],
+			body.parent && ! drivable ? [ 'Goes round', bodyById[ body.parent ].name, '' ] : [ 'From the Sun', String( body.au ), 'AU' ],
 		];
 		sheet.facts.replaceChildren( ...facts.map( ( [ name, value, unit ] ) => el( 'div', {},
 			el( 'dt', { text: name } ),
@@ -502,6 +526,16 @@ export function createOrrery( {
 		sheet.spots.replaceChildren( ...( shownSpots.length ? [
 			el( 'h4', { text: many ? `${ many } named places, including` : 'A few of the places' } ),
 			el( 'ul', {}, ...shownSpots.map( spot => el( 'li', {}, el( 'button', { type: 'button', 'data-spot': spot.id, text: spot.name } ) ) ) ),
+		] : [] ) );
+
+		// Its moons (or, for a moon, its planet and its sisters).
+		const family = body.parent ? [ bodyById[ body.parent ], ...moonsOf( body.parent ).filter( other => other.id !== id ) ] : moonsOf( id );
+		sheet.moons.hidden = ! family.length;
+		sheet.moons.replaceChildren( ...( family.length ? [
+			el( 'h4', { text: body.parent ? `${ bodyById[ body.parent ].name } and its moons` : family.length === 1 ? 'Its moon' : 'Its moons' } ),
+			el( 'ul', {}, ...family.map( other => el( 'li', {}, el( 'button', { type: 'button', 'data-moon': other.id,
+				'aria-label': `${ other.name }, ${ other.world ? 'you can drive here' : other.ground === 'later' ? 'not in the game yet' : 'no ground to drive on' }`,
+				text: `${ other.world ? '★ ' : '' }${ other.name }` } ) ) ) ),
 		] : [] ) );
 
 		// The Earth with none this visit: used up for today (Drive says why: boot.js's notice), or a
@@ -661,11 +695,16 @@ export function createOrrery( {
 	const size = new Vector2( 1, 1 );
 	const seen = new Vector2( 0, 0 );
 	const _v = new Vector3();
+	const _v2 = new Vector3();
+	const _target2 = new Vector3();
 	const _target = new Vector3();
 	const _offset = new Vector3();
 	const clearColour = new Color();
 	// The overview's turn and zoom, and a picked body's (from where the Sun lights it).
-	const view = { yaw: - 0.5, pitch: 0.62, zoom: 1 };
+	// The whole family's view: turned, tilted, zoomed and moved across (`centre`, on the ecliptic).
+	const view = { yaw: - 0.5, pitch: 0.62, zoom: 1, centre: new Vector3() };
+	// How far it may be moved from the Sun (scene units: past Neptune's orbit).
+	const ROAM = 44;
 	const near = { turn: 0, tilt: 0, zoom: 1 };
 	const look = { target: new Vector3(), distance: 58, yaw: - 0.5, pitch: 0.62 };
 	// The room the scene has beside the sheet and above the dock: its middle's offset from the
@@ -683,12 +722,13 @@ export function createOrrery( {
 		if ( chosen ) {
 
 			near.turn = yaw;
-			near.tilt = Math.min( 1.1, Math.max( - 0.25, pitch ) );
+			near.tilt = Math.min( 1.25, Math.max( - 1.6, pitch ) );
 
 		} else {
 
+			// From above or below the ecliptic, as you like: all the way round but over the poles.
 			view.yaw = yaw;
-			view.pitch = Math.min( 1.45, Math.max( 0.08, pitch ) );
+			view.pitch = Math.min( 1.5, Math.max( - 1.5, pitch ) );
 
 		}
 
@@ -699,8 +739,34 @@ export function createOrrery( {
 	const zoomOf = () => chosen ? near.zoom : view.zoom;
 	function setZoom( zoom ) {
 
-		if ( chosen ) near.zoom = Math.min( 3, Math.max( 0.45, zoom ) );
-		else view.zoom = Math.min( 2.4, Math.max( 0.3, zoom ) );
+		if ( chosen ) near.zoom = Math.min( 9, Math.max( 0.4, zoom ) );
+		else view.zoom = Math.min( 2.6, Math.max( 0.06, zoom ) );
+		dirty = true;
+
+	}
+
+	// A drag of (dx, dy) px moving the whole family's view across the ecliptic, as if the plane were
+	// dragged under the pointer (a body picked, it's followed instead: the drag turns).
+	function pan( dx, dy ) {
+
+		if ( chosen ) return setTurn( turnOf().yaw - dx * 0.005, turnOf().pitch + dy * 0.004 );
+		const scale = look.distance * 2 * HALF / Math.max( 1, size.y );
+		const [ s, c ] = [ Math.sin( look.yaw ), Math.cos( look.yaw ) ];
+		// Across the screen, and into it (on the plane: further for a flatter view, to a point).
+		const into = scale / Math.max( 0.35, Math.abs( Math.sin( look.pitch ) ) );
+		const up = Math.sign( Math.sin( look.pitch ) || 1 );
+		view.centre.x += - s * dx * scale - c * dy * into * up;
+		view.centre.z += c * dx * scale - s * dy * into * up;
+		if ( view.centre.length() > ROAM ) view.centre.setLength( ROAM );
+		dirty = true;
+
+	}
+
+	// Back to the Sun in the middle (a tap on nothing, with nothing picked).
+	function recentre() {
+
+		if ( view.centre.lengthSq() === 0 ) return;
+		view.centre.set( 0, 0, 0 );
 		dirty = true;
 
 	}
@@ -756,6 +822,38 @@ export function createOrrery( {
 	}
 
 	// Saturn's rings, the Cassini Division in them.
+	// A moon with no picture of its own: its colours in soft blotches, a few craters' worth, seeded so
+	// it's the same each time.
+	function mottleTexture( colours, seed ) {
+
+		const canvas = document.createElement( 'canvas' );
+		canvas.width = 256;
+		canvas.height = 128;
+		const context = canvas.getContext( '2d' );
+		const random = seeded( seed );
+		context.fillStyle = colours[ 0 ];
+		context.fillRect( 0, 0, 256, 128 );
+		for ( let k = 0; k < 140; k ++ ) {
+
+			const [ x, y, r ] = [ random() * 256, 10 + random() * 108, 2 + Math.pow( random(), 2.5 ) * 14 ];
+			context.globalAlpha = 0.12 + random() * 0.25;
+			context.fillStyle = colours[ 1 + Math.floor( random() * ( colours.length - 1 ) ) ];
+			for ( const dx of [ - 256, 0, 256 ] ) {
+
+				context.beginPath();
+				context.ellipse( x + dx, y, r, r * ( 0.6 + random() * 0.4 ), 0, 0, Math.PI * 2 );
+				context.fill();
+
+			}
+
+		}
+
+		const texture = new CanvasTexture( canvas );
+		texture.colorSpace = SRGBColorSpace;
+		return texture;
+
+	}
+
 	function ringTexture() {
 
 		const canvas = document.createElement( 'canvas' );
@@ -785,13 +883,44 @@ export function createOrrery( {
 
 	}
 
-	function orbitLine( radius, colour, opacity ) {
+	// A body's orbit, as orrery-bodies.js gives it: its ellipse's axes in the scene (P towards its
+	// nearest the Sun, or its planet, Q a quarter round ahead), so a point on it is P·x + Q·y. The
+	// ecliptic's x, y and north are the scene's x, -z and y.
+	function frameOf( body ) {
+
+		const rad = Math.PI / 180;
+		const [ O, w, i ] = [ ( body.node ?? 0 ) * rad, ( body.peri ?? 0 ) * rad, ( body.i ?? 0 ) * rad ];
+		const toScene = ( x, y, z ) => new Vector3( x, z, - y );
+		const e = Math.min( 0.9, body.e ?? 0 );
+		return {
+			a: body.orbit, e, b: body.orbit * Math.sqrt( 1 - e * e ),
+			P: toScene( Math.cos( O ) * Math.cos( w ) - Math.sin( O ) * Math.sin( w ) * Math.cos( i ), Math.sin( O ) * Math.cos( w ) + Math.cos( O ) * Math.sin( w ) * Math.cos( i ), Math.sin( w ) * Math.sin( i ) ),
+			Q: toScene( - Math.cos( O ) * Math.sin( w ) - Math.sin( O ) * Math.cos( w ) * Math.cos( i ), - Math.sin( O ) * Math.sin( w ) + Math.cos( O ) * Math.cos( w ) * Math.cos( i ), Math.cos( w ) * Math.sin( i ) ),
+		};
+
+	}
+
+	// Where along its ellipse a body is at its mean anomaly M (radians): Kepler's equation solved for
+	// the eccentric anomaly by Newton's method (a few steps are plenty below e 0.25), so it runs
+	// faster near the Sun, as it should.
+	function along( frame, M, out ) {
+
+		let E = M;
+		for ( let k = 0; k < 4; k ++ ) E -= ( E - frame.e * Math.sin( E ) - M ) / ( 1 - frame.e * Math.cos( E ) );
+		const x = frame.a * ( Math.cos( E ) - frame.e );
+		const y = frame.b * Math.sin( E );
+		return out.copy( frame.P ).multiplyScalar( x ).addScaledVector( frame.Q, y );
+
+	}
+
+	function orbitLine( frame, colour, opacity ) {
 
 		const points = new Float32Array( 257 * 3 );
 		for ( let i = 0; i <= 256; i ++ ) {
 
-			const a = i / 256 * Math.PI * 2;
-			points.set( [ Math.cos( a ) * radius, 0, Math.sin( a ) * radius ], i * 3 );
+			const E = i / 256 * Math.PI * 2;
+			_v.copy( frame.P ).multiplyScalar( frame.a * ( Math.cos( E ) - frame.e ) ).addScaledVector( frame.Q, frame.b * Math.sin( E ) );
+			points.set( [ _v.x, _v.y, _v.z ], i * 3 );
 
 		}
 
@@ -887,6 +1016,7 @@ export function createOrrery( {
 			const geometry = new SphereGeometry( body.size, ...( body.shape ? [ 192, 96 ] : [ 64, 32 ] ) );
 			const material = new MeshStandardMaterial( { roughness: 1, metalness: 0 } );
 			if ( body.bands ) material.map = bandTexture( body.bands, body.orbit * 1000 | 0 );
+			else if ( body.mottle ) material.map = mottleTexture( body.mottle, body.radius );
 			else material.color.set( body.colour ?? STAND_IN[ body.id ] ?? '#888888' );
 			if ( body.picture ) {
 
@@ -929,13 +1059,17 @@ export function createOrrery( {
 
 			}
 
-			( body.parent ? bodies[ body.parent ].pivot : scene ).add( pivot );
-			if ( ! body.parent ) scene.add( orbitLine( body.orbit, body.world ? 0xffd23f : 0x5a6a86, body.world ? 0.35 : 0.22 ) );
+			// A moon's orbit goes round its planet with it (the planet's pivot, which doesn't spin).
+			const home = body.parent ? bodies[ body.parent ].pivot : scene;
+			home.add( pivot );
+			const frame = frameOf( body );
+			const line = orbitLine( frame, body.world ? 0xffd23f : 0x5a6a86, body.parent ? ( body.world ? 0.3 : 0.18 ) : body.world ? 0.35 : 0.22 );
+			home.add( line );
 			// Kepler's third law, squeezed: the further out, the slower round.
 			bodies[ body.id ] = {
-				body, pivot, mesh, halo: glowing,
+				body, pivot, mesh, halo: glowing, frame, line,
 				angle: ( body.start ?? 0 ) * Math.PI / 180,
-				pace: body.parent ? 0.6 : 0.9 * Math.pow( 9.6 / body.orbit, 1.5 ),
+				pace: body.pace ?? 0.9 * Math.pow( 9.6 / body.orbit, 1.5 ),
 				screen: new Vector3(), shown: false, tagAt: [ NaN, NaN ],
 			};
 
@@ -974,9 +1108,8 @@ export function createOrrery( {
 
 		for ( const entry of list ) {
 
-			entry.angle += entry.pace * speed * dt;
-			const r = entry.body.orbit;
-			entry.pivot.position.set( Math.cos( entry.angle ) * r, 0, - Math.sin( entry.angle ) * r );
+			entry.angle = ( entry.angle + entry.pace * speed * dt ) % ( Math.PI * 2 );
+			along( entry.frame, entry.angle, entry.pivot.position );
 			entry.mesh.rotation.y += entry.body.spin * dt * speed * 5;
 
 		}
@@ -1031,7 +1164,7 @@ export function createOrrery( {
 
 		} else {
 
-			_target.set( 0, 0, 0 );
+			_target.copy( view.centre );
 			goal.distance = ( room.aspect < 0.8 ? 92 : room.aspect < 1.2 ? 70 : 58 ) * view.zoom;
 			goal.yaw = view.yaw;
 			goal.pitch = view.pitch;
@@ -1114,7 +1247,9 @@ export function createOrrery( {
 			entry.shown = entry.screen.z < 1;
 			_v.y -= body.size * 1.15;
 			_v.project( camera );
-			const show = entry.shown && ( chosen ? body.id === chosen : ! narrow && ! body.parent );
+			// Over the whole family, the planets' (a moon's would sit on its planet's); once one's picked,
+			// its own, its moons' and its planet's (so a planet's moons are named round it).
+			const show = entry.shown && ! behindPlanet( entry ) && ( chosen ? body.id === chosen || body.parent === chosen || ( ! narrow && body.id === bodyById[ chosen ]?.parent ) : ! narrow && ! body.parent );
 			const tag = ui.tagOf[ body.id ];
 			if ( tag.hidden === show ) tag.hidden = ! show;
 			if ( ! show ) continue;
@@ -1126,6 +1261,22 @@ export function createOrrery( {
 			tag.style.transform = `translate(${ x }px, ${ y }px) translate(-50%, 0)`;
 
 		}
+
+	}
+
+	// Is a moon behind its planet from here (its tag would sit on the planet)?
+	function behindPlanet( entry ) {
+
+		const { parent } = entry.body;
+		if ( ! parent ) return false;
+		const planet = gl.bodies[ parent ];
+		planet.mesh.getWorldPosition( _target2 );
+		entry.mesh.getWorldPosition( _v2 );
+		const toPlanet = _target2.distanceTo( camera.position );
+		if ( _v2.distanceTo( camera.position ) < toPlanet ) return false;
+		// Within the planet's disc, as seen from the camera.
+		const apartBy = _v2.sub( camera.position ).normalize().angleTo( _target2.sub( camera.position ).normalize() );
+		return apartBy < Math.asin( Math.min( 1, planet.body.size / toPlanet ) );
 
 	}
 
@@ -1143,6 +1294,11 @@ export function createOrrery( {
 		for ( const entry of gl.list ) {
 
 			if ( ! entry.shown ) continue;
+			// A moon's only near enough once it, its planet or a sister's picked: over the whole family
+			// its planet's in the way.
+			const { parent } = entry.body;
+			if ( parent && ! chosen ) continue;
+			if ( parent && chosen !== entry.body.id && chosen !== parent && bodyById[ chosen ]?.parent !== parent ) continue;
 			const d = Math.hypot( ( entry.screen.x + 1 ) / 2 * size.x - x, ( 1 - entry.screen.y ) / 2 * size.y - y );
 			if ( d < nearest ) {
 
@@ -1181,6 +1337,7 @@ export function createOrrery( {
 		overview();
 		markRadios();
 		view.zoom = 1;
+		view.centre.set( 0, 0, 0 );
 		dialog.showModal();
 		window.addEventListener( 'keydown', guard, true );
 		relayout();

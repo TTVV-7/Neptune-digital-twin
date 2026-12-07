@@ -6,7 +6,7 @@ import { leaderboard, postScore } from './scores.js';
 import { postProgress, progressPlaces, setTitle } from './progress.js';
 import { addressOf, adsense, clock, googleClientId, setting } from './settings.js';
 import { makeVisit } from './visits.js';
-import { accountPlayer, currentAccount, getMe, linkPlayer, signIn, signOut } from './accounts.js';
+import { accountPlayer, currentAccount, getMe, guestCheckout, linkPlayer, signIn, signOut } from './accounts.js';
 import { adminRequestChange, adminRequests, sendRequest } from './requests.js';
 import { adminResetLink, linkGoogle, passwordSignIn, passwordsOn, removePassword, resetCheck, resetPassword, setContactEmail, setPassword, signOutEverywhere, signUp, unlinkGoogle } from './logins.js';
 import { isSupporter, stripeWebhook } from './supporter.js';
@@ -168,6 +168,7 @@ const ROUTES = [
 	{ method: 'POST', path: '/api/session', handler: signIn },
 	{ method: 'DELETE', path: '/api/session', handler: signOut },
 	{ method: 'GET', path: '/api/me', handler: getMe },
+	{ method: 'POST', path: '/api/guest', handler: guestCheckout },
 	{ method: 'POST', path: '/api/account/sign-up', handler: signUp },
 	{ method: 'POST', path: '/api/account/sign-in', handler: passwordSignIn },
 	{ method: 'POST', path: '/api/account/password', handler: setPassword },
@@ -476,7 +477,7 @@ async function weatherWho( context ) {
 
 	try {
 
-		const account = await currentAccount( context );
+		const account = await currentAccount( context, { guests: true } );
 		if ( ! account ) return null;
 		return isAdmin( context.env, account ) || await isSupporter( context.env, account, context.now ) ? account : null;
 
@@ -496,7 +497,7 @@ async function whoIsVisiting( context, { supporter = true } = {} ) {
 
 	try {
 
-		const account = await currentAccount( context );
+		const account = await currentAccount( context, { guests: true } );
 		if ( ! account ) return { supporter: null, admin: false };
 		if ( isAdmin( context.env, account ) ) return { supporter: null, admin: true };
 		return { supporter: supporter && await isSupporter( context.env, account, context.now ) ? account : null, admin: false };
