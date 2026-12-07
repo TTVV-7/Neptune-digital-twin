@@ -275,8 +275,8 @@ export const MOON_SITE = {
 	made: MOON_MADE,
 	driving: MOON_DRIVING,
 	// Its page, /moon/.
-	title: 'Drive on the Moon in 3D, Free in Your Browser',
-	description: 'Drive on the real Moon in 3D, made from NASA\'s maps: the Apollo landing sites, Tycho, the south pole and the far side, in a sixth of the gravity. Free.',
+	title: 'Moon Driving Game: Drive the Real Moon in 3D, Free',
+	description: 'A free Moon driving game: drive the real Moon in 3D from NASA\'s maps, from the Apollo landing sites to Tycho and the far side, in a sixth of the gravity.',
 	social: 'Drive on the Moon in 3D',
 	cardAlt: 'The Moon from space in World Drive: pick anywhere on it, drop in and drive, free in your browser',
 	lede: 'World Drive\'s globe turns to the Moon: pick anywhere on it, drop in and drive, in a sixth of the Earth\'s gravity with the Earth hanging in the black sky. Its mountains, craters and seas are where the real ones are, from NASA\'s maps.',

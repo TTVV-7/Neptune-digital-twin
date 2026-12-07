@@ -239,8 +239,8 @@ export const CERES_SITE = {
 	made: CERES_MADE,
 	driving: CERES_DRIVING,
 	// Its page, /ceres/.
-	title: 'Drive on the Dwarf Planet Ceres in 3D, Free in Your Browser',
-	description: 'Drive on the real Ceres in 3D, the dwarf planet in the asteroid belt, made from NASA\'s Dawn maps: Occator\'s bright spots and Ahuna Mons, in 2.9% of the gravity. Free.',
+	title: 'Dwarf Planet Driving Game: Drive Ceres in 3D, Free',
+	description: 'A free driving game on Ceres, the dwarf planet in the asteroid belt: drive it in 3D from NASA\'s Dawn maps, to Occator\'s bright spots and Ahuna Mons.',
 	social: 'Drive on the Dwarf Planet Ceres in 3D',
 	cardAlt: 'Ceres from space in World Drive: pick anywhere on it, drop in and drive, free in your browser',
 	lede: 'World Drive\'s globe turns to Ceres, a dwarf planet and the biggest body in the asteroid belt, about 940 km across: pick anywhere on it, drop in and drive, in 2.9% of the Earth\'s gravity under a black sky full of stars. Its craters, bright spots and mountains are where the real ones are, from NASA\'s Dawn mission.',

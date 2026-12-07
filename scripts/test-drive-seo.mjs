@@ -56,7 +56,7 @@ const MARS_PAGES = WORLD_SITES.mars.pages;
 // beside its pages under /<world>/, and their sizes (bytes).
 const WORLD_CHECKS = {
 	moon: {
-		title: 'Drive on the Moon in 3D, Free in Your Browser – World Drive',
+		title: 'Moon Driving Game: Drive the Real Moon in 3D, Free – World Drive',
 		coordinates: 'selenographic latitude and longitude',
 		honest: /set down where they really are, as simplified models built for the game/,
 		credit: 'https://svs.gsfc.nasa.gov/4720/',
@@ -64,7 +64,7 @@ const WORLD_CHECKS = {
 		files: { '/moon/height.bin': 2073600, '/moon/colour.webp': 674590 },
 	},
 	mars: {
-		title: 'Drive on Mars in 3D, Free in Your Browser – World Drive',
+		title: 'Mars Driving Game: Drive the Real Mars in 3D, Free – World Drive',
 		coordinates: 'areocentric latitude and longitude',
 		honest: /set down where they really are .*as simplified models built for the game/,
 		credit: 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m',
@@ -72,7 +72,7 @@ const WORLD_CHECKS = {
 		files: { '/mars/height.bin': 8294400, '/mars/colour.webp': 1050320 },
 	},
 	vesta: {
-		title: 'Drive on the Asteroid Vesta in 3D, Free in Your Browser – World Drive',
+		title: 'Asteroid Driving Game: Drive the Real Vesta in 3D, Free – World Drive',
 		coordinates: 'planetocentric latitude and longitude',
 		honest: /Dawn never landed, and there's no spacecraft in it/,
 		credit: 'https://planetarymaps.usgs.gov/mosaic/',
@@ -80,7 +80,7 @@ const WORLD_CHECKS = {
 		files: { '/vesta/height.bin': 8294400, '/vesta/colour.webp': 444068 },
 	},
 	ceres: {
-		title: 'Drive on the Dwarf Planet Ceres in 3D, Free in Your Browser – World Drive',
+		title: 'Dwarf Planet Driving Game: Drive Ceres in 3D, Free – World Drive',
 		coordinates: 'planetocentric latitude and longitude',
 		honest: /Dawn never landed, and there's no spacecraft in it/,
 		credit: 'https://planetarymaps.usgs.gov/mosaic/',

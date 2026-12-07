@@ -328,7 +328,7 @@ function placePage( place, places ) {
 // from, a few of its places and its own page.
 function spacePage() {
 
-	const title = 'Drive on the Moon, Mars and Asteroids in 3D';
+	const title = 'Space Driving Game: Drive the Moon, Mars and Asteroids';
 	const description = 'A free space driving game in your browser: drive the real Moon, Mars and the asteroids Vesta and Ceres in 3D from NASA\'s maps, in low gravity, with friends.';
 	const worlds = OFF_EARTH.map( id => ( { id, site: WORLD_SITES[ id ], places: worldPlaces( id ), gravity: Math.round( WORLDS[ id ].gravity * 1000 ) / 10 } ) );
 	const data = [

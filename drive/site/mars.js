@@ -274,8 +274,8 @@ export const MARS_SITE = {
 	made: MARS_MADE,
 	driving: MARS_DRIVING,
 	// Its page, /mars/.
-	title: 'Drive on Mars in 3D, Free in Your Browser',
-	description: 'Drive on the real Mars in 3D, made from NASA\'s maps: Olympus Mons, Valles Marineris and where the rovers landed, in 38% of the gravity. Free in your browser.',
+	title: 'Mars Driving Game: Drive the Real Mars in 3D, Free',
+	description: 'A free Mars driving game: drive the real Mars in 3D from NASA\'s maps, up Olympus Mons, down Valles Marineris and to where the rovers landed.',
 	social: 'Drive on Mars in 3D',
 	cardAlt: 'Mars from space in World Drive: pick anywhere on it, drop in and drive, free in your browser',
 	lede: 'World Drive\'s globe turns to Mars: pick anywhere on it, drop in and drive, in 38% of the Earth\'s gravity under a butterscotch sky. Its volcanoes, canyons and craters are where the real ones are, from NASA\'s maps.',
