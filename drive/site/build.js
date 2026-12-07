@@ -8,6 +8,7 @@ import { OFF_EARTH, onWorld, OnWorld, TheWorld, WORLDS } from '../../src/drive-a
 import { CERES_SITE } from './ceres.js';
 import { MARS_SITE } from './mars.js';
 import { MERCURY_SITE } from './mercury.js';
+import { VENUS_SITE } from './venus.js';
 import { MOON_SITE } from './moon.js';
 import { PLACES } from './places.js';
 import { VESTA_SITE } from './vesta.js';
@@ -17,7 +18,7 @@ import { BUILD_LEGAL_LINKS, buildLegalPages, buildSalesOn, contactDetails, legal
 // for each place in places.js at /drive/<slug>/, a page listing them at /drive/, and for each world
 // made in the page (worlds.js's OFF_EARTH: the Moon, Mars, Vesta, Ceres and Mercury) its own page at
 // /<world>/ with one for each of its start spots at /<world>/<slug>/ (its words in
-// drive/site/<world>.js: moon.js, mars.js, vesta.js, ceres.js, mercury.js); the lists on the home page
+// drive/site/<world>.js: moon.js, mars.js, vesta.js, ceres.js, mercury.js, venus.js); the lists on the home page
 // (drive/index.html's <!-- places --> and <!-- <world> places -->, <!-- moon places --> to
 // <!-- ceres places -->, become them) and /sitemap.xml. They're plain HTML, made when the site is
 // built (and by the dev server as they're asked for), with their styles (site.css) in the page and
@@ -43,7 +44,7 @@ const CARD_SIZE = [ 1200, 630 ];
 // Each world made in the page's words (drive/site/<world>.js): its places' pages (each with its
 // start spot, by `spot`), what they share about how it's made and driving there, its own page's
 // words, and its credit.
-export const WORLD_SITES = { moon: MOON_SITE, mars: MARS_SITE, vesta: VESTA_SITE, ceres: CERES_SITE, mercury: MERCURY_SITE };
+export const WORLD_SITES = { moon: MOON_SITE, mars: MARS_SITE, vesta: VESTA_SITE, ceres: CERES_SITE, mercury: MERCURY_SITE, venus: VENUS_SITE };
 for ( const id of OFF_EARTH ) if ( ! WORLD_SITES[ id ] ) throw new Error( `World Drive's site has no pages for ${ id }: drive/site/${ id }.js` );
 // The files each page is made from, for its date in the sitemap (see lastChanged): a world's pages
 // from its words, its places and the look; the Earth's places' pages from the other worlds' words

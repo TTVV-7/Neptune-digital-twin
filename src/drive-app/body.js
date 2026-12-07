@@ -38,7 +38,7 @@ import { MOON, WORLDS } from './worlds.js';
 // world to see from space, pick a spot on and drive, made here rather than streamed. Its shapes are
 // NASA's (body-height.js: the real heights at a grid of points, and made-up craters and rolling
 // ground below that), its colours a mosaic of photographs of the whole world (drive/public/<world>/
-// colour.webp, scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs, make-mercury.mjs), and what's close by is shaded with fine grit so the ground
+// colour.webp, scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs, make-mercury.mjs, make-venus.mjs), and what's close by is shaded with fine grit so the ground
 // is seen to move under you. What the world is (its size, files and made-up ground) is worlds.js's;
 // how it looks (its light, its sky, what hangs in it) is LOOKS's, below.
 //
@@ -152,6 +152,24 @@ export const LOOKS = {
 		dust: 0xa59d92,
 		inSky: null,
 		variety: { tile: 'moon', dark: [ 0.17, 0.3 ], rays: true },
+	},
+	// Venus: air ninety times as thick as ours and clouds 50 km deep, so no sun to be seen (the light comes
+	// from the whole sky, dim and orange: the clouds take out the blue, as Venera 13's photos show), a
+	// haze that hides the far hills, and an orange glow overhead; from space, the globe's glow is the
+	// pale yellow of its clouds. Its rock is bare lava, rough and dark.
+	venus: {
+		horizon: 400,
+		shade: { sun: 1.1, ambient: [ 0.2, 0.12, 0.05 ], lommel: 0.02, tint: [ 0.92, 0.72, 0.5 ] },
+		haze: { half: 14000, colour: 0xb88446 },
+		sky: { overhead: 0x7a4a1e, horizon: 0xc98f4a, sun: 0xdca868, below: [ 8000, 40000 ] },
+		sun: [ - 0.55, - 0.45, 0.7 ],
+		lights: { sun: 1.2, sky: 1.1, colours: [ 0xf0a85a, 0x4a2a12 ] },
+		air: { colour: [ 0.96, 0.86, 0.6 ], reach: 0.015 },
+		dust: 0x6e5238,
+		inSky: null,
+		// The airless worlds' tile (rock and grit, not Mars's rippled dust: Venus's plains are bare lava
+		// slabs, as the Venera photos show), with no rays.
+		variety: { tile: 'moon', dark: [ 0.12, 0.2 ], rays: false },
 	},
 };
 

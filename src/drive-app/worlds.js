@@ -1,6 +1,6 @@
 // The worlds World Drive drives (docs/world-drive.md, "Worlds"): the Earth, on Google's tiles, and the
 // worlds made in the page from NASA's maps (body.js): the Moon, Mars, the asteroids Vesta and
-// Ceres (Ceres a dwarf planet too), and Mercury. Plain data and small
+// Ceres (Ceres a dwarf planet too), Mercury and Venus. Plain data and small
 // functions, with no imports, so the page, its first script (boot.js), the Worker, the site's build
 // and the tests all share the one list: which worlds there are, what each is called, its size, its
 // gravity, its files, and how its ground is made up below what its heights show (body-height.js).
@@ -17,6 +17,7 @@ export const MARS = 'mars';
 export const VESTA = 'vesta';
 export const CERES = 'ceres';
 export const MERCURY = 'mercury';
+export const VENUS = 'venus';
 
 // The Moon's made-up ground (body-height.js): craters of thirteen sizes, from 12.8 km across down to
 // 3 m, as many of each as the Moon has, most old and worn, a few fresh and bright; and four layers of
@@ -108,6 +109,23 @@ const MERCURY_GROUND = {
 	rolls: [ [ 1100, 11 ], [ 300, 2.6 ], [ 80, 0.5 ], [ 20, 0.1 ] ],
 	bumps: { waves: [ [ 12, 0.25 ], [ 6, 0.1 ] ], patch: 1300 },
 	seed: 4,
+};
+
+// Venus's: hardly any craters (its thick air breaks up anything smaller than a kilometre or two before
+// it lands, and lava has covered all but about a thousand of the rest), so only a few, all big, fresh
+// and sharp (Venus's craters are young) and darker inside; Magellan's heights every 5 km, so from 4 km
+// cubes. Wide lava plains, rough at the small scale (the radar sees them rough), wrinkled.
+const VENUS_GROUND = {
+	cells: MOON_GROUND.cells,
+	presence: [ 0, 0, 0, 0.04, 0.03, 0.02, 0, 0, 0, 0, 0, 0, 0 ],
+	fresh: [ 0.6, 0.4, 1 ],
+	bright: { above: 0.5, by: - 0.3 },
+	depth: { small: 0.12, large: 0.05, across: 1000 },
+	lip: 0.03,
+	floor: { across: 200, depth: - 0.6 },
+	rolls: [ [ 1800, 20 ], [ 500, 5 ], [ 110, 1 ], [ 25, 0.2 ] ],
+	bumps: { waves: [ [ 12, 0.3 ], [ 6, 0.14 ] ], patch: 1200 },
+	seed: 5,
 };
 
 // Each world: its id; its name (as a heading, "Mars"), in a sentence ("the Moon", "Mars"); its
@@ -250,6 +268,31 @@ export const WORLDS = {
 		recentre: 10000,
 		// Over Caloris, the great basin.
 		first: { lat: 30, lon: 160 },
+	},
+	venus: {
+		id: VENUS,
+		name: 'Venus',
+		the: 'Venus',
+		// Its mean radius, the IAU's (Magellan's heights, over 6,051.0 km, are taken down to it).
+		radius: 6051800,
+		free: true,
+		prefix: 'venus-',
+		gravity: 8.87 / 9.81,
+		heights: { url: '/venus/height.bin', columns: 2880, rows: 1440 },
+		picture: '/venus/colour.webp',
+		// Its lowest ground in the map is 3.1 km under the mean radius, Maxwell Montes 10.6 km over it.
+		lowest: - 5000,
+		highest: 12500,
+		credit: 'Venus: NASA Magellan (USGS)',
+		ground: VENUS_GROUND,
+		// Bare, rough lava rock under air ninety times as thick as ours: the most grip of the far worlds;
+		// its winds at the ground are a slow walk, so tracks stay a long while.
+		surface: { grip: 0.75, oversteer: 0.5, trackLife: 600 },
+		// Its sights are thousands of km apart (Maxwell to Maat Mons is 7,000 km).
+		planeReach: 4.5,
+		recentre: 10000,
+		// Over Aphrodite Terra and Atla Regio's volcanoes, Maat Mons among them.
+		first: { lat: 0, lon: - 170 },
 	},
 };
 

@@ -1,5 +1,5 @@
 // Discoveries (docs/world-drive.md, "Discoveries"): real, named places on the Moon, Mars, Vesta,
-// Ceres and Mercury that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
+// Ceres, Mercury and Venus that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
 // and its height in the very data the ground is built from. Called "Discoveries" on screen only: in
 // the code they're `finds` everywhere, since "discoveries" already means a player's first drives in
 // the Earth's areas and spots (levels.js's XP.area and XP.spot, the Worker's `discoveries` table).
@@ -30,7 +30,7 @@
 // for the same height sits beside the one measured here, { h (m), by (whose figure), source }, so the
 // card can say why the two differ.
 
-import { CERES, MARS, MERCURY, MOON, VESTA } from './worlds.js';
+import { CERES, MARS, MERCURY, MOON, VENUS, VESTA } from './worlds.js';
 
 // The kinds, as the card and the book say them, and each one's icon.
 export const KINDS = {
@@ -47,6 +47,7 @@ export const KINDS = {
 	bright: { label: 'Bright spot', icon: '✨' },
 	highest: { label: 'Highest point', icon: '🔺' },
 	lowest: { label: 'Lowest point', icon: '🔻' },
+	corona: { label: 'Corona', icon: '⭕' },
 };
 
 // A fact and where it's from.
@@ -648,12 +649,120 @@ export const FINDS = [
 			fact( 'Named after Edgar Degas, the French painter.', 'IAU WGPSN Gazetteer' ),
 		],
 	},
+	// --- Venus: Magellan's radar altimetry (the GTDR) and its radar mosaic ---
+
+	{
+		id: 'venus-maxwell-montes', world: VENUS, kind: 'mountain', relief: 150,
+		facts: [
+			fact( 'The highest mountains on Venus, rising almost 11 km above the planet\'s average.', 'NASA' ),
+			fact( 'Named after James Clerk Maxwell, the physicist whose equations explain radio waves, the radar that mapped it.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Its peaks shine bright to radar, maybe from a metal "frost" that only forms high up.', 'NASA' ),
+		],
+	},
+	{
+		id: 'venus-maat-mons', world: VENUS, kind: 'volcano', relief: 200,
+		facts: [
+			fact( 'Venus\'s highest volcano, 8 km above the average ground and nearly 5 km above the plains round it.', 'NASA' ),
+			fact( 'A vent on its side grew from 2.2 to 4 km² in eight months of 1991: the first sign of a volcano erupting on Venus.', 'NASA' ),
+			fact( 'Named after Maat, the ancient Egyptian goddess of truth and justice.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'venus-sapas-mons', world: VENUS, kind: 'volcano', relief: 200,
+		facts: [
+			fact( 'A volcano about 400 km across, built of lava flows that mostly broke out on its sides, not at its top.', 'NASA' ),
+		],
+	},
+	{
+		id: 'venus-lakshmi-planum', world: VENUS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'A high plateau about 2,300 km across, ringed by the highest mountains on Venus.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'venus-cleopatra', world: VENUS, kind: 'crater', relief: 60,
+		facts: [
+			fact( 'A crater about 105 km across, on the eastern slope of Maxwell Montes.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Cleopatra, the last queen of ancient Egypt.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'venus-artemis-corona', world: VENUS, kind: 'corona', relief: null,
+		facts: [
+			fact( 'The biggest corona on Venus: a ring of ridges and troughs over 2,000 km across, where hot rock pushed up from below.', 'NASA' ),
+		],
+	},
+	{
+		id: 'venus-diana-chasma', world: VENUS, kind: 'canyon', relief: 150,
+		facts: [
+			fact( 'A deep rift often named as the lowest place on Venus, its floor about 2.9 km below average.', 'USGS' ),
+		],
+	},
+	{
+		id: 'venus-baltis-vallis', world: VENUS, kind: 'canyon', relief: null,
+		facts: [
+			fact( 'The longest channel known in the solar system, about 6,800 km long: longer than the Nile. Lava carved it.', 'NASA' ),
+			fact( 'Baltis was a Syrian name for the planet Venus.', 'IAU WGPSN Gazetteer' ),
+		],
+		seeing: 'The channel is only a km or two wide, narrower than the map\'s {grid}: it doesn\'t show.',
+	},
+	{
+		id: 'venus-mead', world: VENUS, kind: 'crater', relief: 150,
+		facts: [
+			fact( 'The biggest impact crater on Venus, about 270 km across.', 'NASA' ),
+			fact( 'Named after Margaret Mead, the American anthropologist.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'venus-seoritsu-farra', world: VENUS, kind: 'volcano', relief: 50,
+		facts: [
+			fact( 'Pancake domes: flat-topped lava domes, each tens of km across, made of lava too thick and sticky to flow far.', 'NASA' ),
+		],
+		seeing: 'The domes are under a km high and some 25 km across: the map shows them only softly.',
+	},
+	{
+		id: 'venus-venera-13', world: VENUS, kind: 'landing', mission: 'Venera 13', year: 1982, relief: null,
+		facts: [
+			fact( 'Venera 13 landed here on 1 March 1982 and sent back the first colour photos from the surface of Venus.', 'NASA NSSDCA' ),
+			fact( 'Built to last 32 minutes, it kept working for 127, at 457 °C and 89 times the Earth\'s air pressure.', 'NASA NSSDCA' ),
+			fact( 'Its photos look orange because the thick clouds filter out blue light. The rocks themselves are grey.', 'NASA' ),
+		],
+		seeing: 'The lander isn\'t drawn; the ground round it is the real ground, its rocks made up.',
+	},
+	{
+		id: 'venus-venera-14', world: VENUS, kind: 'landing', mission: 'Venera 14', year: 1982, relief: null,
+		facts: [
+			fact( 'Venera 14 landed here on 5 March 1982, about 950 km from its twin, Venera 13.', 'NASA NSSDCA' ),
+		],
+		seeing: 'The lander isn\'t drawn; the ground round it is the real ground, its rocks made up.',
+	},
+	{
+		id: 'venus-venera-9', world: VENUS, kind: 'landing', mission: 'Venera 9', year: 1975, relief: null,
+		facts: [
+			fact( 'On 22 October 1975 Venera 9 sent back the first picture ever taken on the surface of another planet.', 'NASA' ),
+		],
+		seeing: 'The lander isn\'t drawn; the ground round it is the real ground, its rocks made up.',
+	},
+	{
+		id: 'venus-lowest', world: VENUS, kind: 'lowest', relief: null,
+		facts: [
+			fact( 'Rock bottom! The lowest ground in Magellan\'s map, in the rifts of Atla Regio.', 'region' ),
+			fact( 'Diana Chasma is the place most often named as the lowest on Venus: Magellan\'s map has gaps here.', 'USGS' ),
+		],
+	},
+	{
+		id: 'venus-highest', world: VENUS, kind: 'highest', relief: null,
+		facts: [
+			fact( 'The top of Venus! Its highest place, in Maxwell Montes.', 'NASA' ),
+		],
+		published: { h: 11000, by: 'NASA ("almost 11 km above mean planetary radius")', source: 'NASA' },
+	},
 ];
 
 export const FIND_IDS = new Set( FINDS.map( find => find.id ) );
 
 // The finds of each world they're on, by id, in the list's order (the book's order).
-export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
+export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY, VENUS ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
 
 // A find by its id, or null.
 export function findOf( id ) {
