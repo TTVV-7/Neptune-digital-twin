@@ -55,6 +55,9 @@ export const PLAYLISTS = {
 	mars: [ 'canyon-echoes', 'red-planet-roadtrip', FLYING, ... ANYWHERE ],
 	vesta: [ 'crystalline-waves', FLYING, ... ANYWHERE ],
 	ceres: [ 'crystalline-pads', FLYING, ... ANYWHERE ],
+	mercury: [ 'weightless-pulse', 'canyon-echoes', FLYING, ... ANYWHERE ],
+	venus: [ 'golden-hour-drive', 'red-planet-roadtrip', FLYING, ... ANYWHERE ],
+	phobos: [ 'red-planet-roadtrip', 'low-gravity-love', FLYING, ... ANYWHERE ],
 	challenge: [ 'countdown-groove', 'full-throttle' ],
 };
 // The playlists that always start from their first track (the rest, the worlds' and a challenge's,

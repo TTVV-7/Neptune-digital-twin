@@ -233,7 +233,7 @@ export const VESTA_DRIVING = [
 	'<b>A black sky full of stars.</b> No air, so the stars are out day and night, with the sun low in the south-west wherever you drive. Vesta has no moons.',
 	'<b>A world far from round.</b> Vesta is 572 by 557 by 446 km, so its ground curves away fast and the horizon is close, about a kilometre off on level ground, and its slopes go on for tens of kilometres.',
 	'<b>No water and no roads.</b> Grey dust and rock to the horizon: basin floors, crater rims, troughs and scarps.',
-	'<b>With others.</b> See who\'s driving near you on Vesta, in Vesta\'s own rooms, or bring friends in a party, wherever each of you is: a friend on the Earth, the Moon, Mars or Ceres is a tap away. Vesta\'s globe shows where others are driving now: those who let drivers nearby see them. Vesta\'s daily allowance for driving with others is smaller than the Earth\'s, so on a busy day it\'s back after midnight UTC. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
+	'<b>With others.</b> See who\'s driving near you on Vesta, in Vesta\'s own rooms, or bring friends in a party, wherever each of you is: a friend on the Earth, the Moon, Mars, Mercury, Venus or Ceres is a tap away. Vesta\'s globe shows where others are driving now: those who let drivers nearby see them. Vesta\'s daily allowance for driving with others is smaller than the Earth\'s, so on a busy day it\'s back after midnight UTC. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
 ];
 
 // The rest of what Vesta's pages say (build.js): its page's title, description and words, the line
@@ -252,8 +252,8 @@ export const VESTA_SITE = {
 	first: 'which rises some 20 km over the floor of Vesta\'s biggest basin',
 	data: 'It\'s the whole of Vesta (the little round its north pole that Dawn couldn\'t map is filled in on its map), its heights from about 22 km under its level on Rheasilvia\'s floor to about 19.5 km over it on the basin\'s rim, made in your browser from about 8.7 MB of data, so it needs no map service: the globe\'s search knows every place on Vesta the IAU has named, its craters, troughs, scarps and hills.',
 	elsewhere: {
-		heading: 'And the Earth, the Moon, Mars and Ceres',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a> and <a href="/ceres/">Ceres</a> too, the dwarf planet Dawn visited after Vesta.',
+		heading: 'And the Earth, the Moon, Mars, Mercury, Venus and Ceres',
+		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/mercury/">Mercury</a> and <a href="/venus/">Venus</a> too, and to <a href="/ceres/">Ceres</a>, the dwarf planet Dawn visited after Vesta.',
 	},
 	// Where on it a place is, as its pages say.
 	coordinates: 'planetocentric latitude and longitude, north and east positive',

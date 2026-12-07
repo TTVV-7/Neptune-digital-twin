@@ -67,18 +67,20 @@ const ANSWERS = 8;
 // else how far it is and which way ("12 km NE of Lyon", "1 km S of Golden Gate Bridge"); else its
 // coordinates. The other worlds' places are few and far apart, so they name cells further off, more
 // or less in step with the world's size: 300 km on the Moon, 500 km on Mars (about twice the
-// Moon's size), 70 km on Vesta (263 km across its sphere, with about 120 named features) and 100 km
-// on Ceres (470 km, about 130).
+// Moon's size), 70 km on Vesta (263 km across its sphere, with about 120 named features), 100 km
+// on Ceres (470 km, about 130), 400 km on Mercury (between the Moon's size and Mars's), 900 km
+// on Venus (nearly the Earth's size, with about 60 places in the game's search) and 6 km on Phobos
+// (26 km long, its 27 places a few km apart: nowhere on it is more than 6 km from one).
 const FEATURED_REACH = 250;
 const TOWN = 2000;
-const NEAR = { earth: 50000, moon: 300000, mars: 500000, vesta: 70000, ceres: 100000 };
+const NEAR = { earth: 50000, moon: 300000, mars: 500000, vesta: 70000, ceres: 100000, mercury: 400000, venus: 900000, phobos: 6000 };
 const TOWNS = '/places/towns.tsv';
 const SITE = 'https://worlddrive.app';
 const COMPASS = [ 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW' ];
 const DAY = 24 * 60 * 60 * 1000;
 
 // The game's own places, with the link that opens it there: the start spots and each other world's
-// places (world-places.js: the Moon's, Mars's, Vesta's, Ceres's) by id, and the places' pages'
+// places (world-places.js: the Moon's, Mars's, Vesta's, Ceres's, Mercury's, Venus's, Phobos's) by id, and the places' pages'
 // others by where their Drive here pins them (drive/site/build.js's playLink).
 const FEATURED_PLACES = {
 	earth: [
@@ -251,7 +253,7 @@ function placesOf( world, cells, named, most, featuredOnly = false ) {
 // most first; top: its TOP places (placesOf: a featured place's cells together), named with the
 // game's link there. Rows older than KEEP_DAYS go as it's asked, as stats_daily's do. A query for
 // each world in one batch, its cells, which reads that world's rows for the period once (and no
-// more than DAILY a day of them), and one for the first day. The answer is kept in this Worker
+// more than DAILY a day of them), and one for its first day (the earliest of them the answer's). The answer is kept in this Worker
 // instance KEPT ms (KEPT_LONG past LONG days) for that period and day (X-Dropins-Cache says hit or
 // miss), after the account and ADMIN_LOOKS are checked: the same look again reads nothing.
 export async function adminDropins( context ) {
@@ -287,11 +289,15 @@ async function dropinsAnswer( context, days, to ) {
 	const from = dayOf( now - ( days - 1 ) * DAY );
 	context.ctx?.waitUntil?.( db.prepare( `DELETE FROM dropins_daily WHERE world IN ( ${ WORLDS.map( () => '?' ).join( ', ' ) } ) AND day < ?` )
 		.bind( ...WORLDS, dayOf( now - KEEP_DAYS * DAY ) ).run().catch( () => {} ) );
-	const [ first, ...cells ] = await db.batch( [
-		// Each world's first row is its key's first: one row read each.
-		db.prepare( `SELECT MIN( day ) AS day FROM ( ${ WORLDS.map( () => 'SELECT MIN( day ) AS day FROM dropins_daily WHERE world = ?' ).join( ' UNION ALL ' ) } )` ).bind( ...WORLDS ),
+	// Each world's first row is its key's first: one row read each. (A query of its own for each world,
+	// not one UNION ALL of them: D1 allows at most five terms in a compound SELECT, and there are more
+	// worlds than that.)
+	const results = await db.batch( [
+		...WORLDS.map( world => db.prepare( 'SELECT MIN( day ) AS day FROM dropins_daily WHERE world = ?' ).bind( world ) ),
 		...WORLDS.map( world => cellsQuery( db, world, from, to, HEAT ) ),
 	] );
+	const firsts = results.slice( 0, WORLDS.length ).map( result => result.results[ 0 ]?.day ).filter( day => typeof day === 'string' );
+	const cells = results.slice( WORLDS.length );
 	const named = await townsFor( env, url );
 	const worlds = {};
 	WORLDS.forEach( ( world, i ) => {
@@ -307,7 +313,7 @@ async function dropinsAnswer( context, days, to ) {
 
 	} );
 
-	return { from, to, first: first.results[ 0 ]?.day ?? null, cell: CELL, kept: KEEP_DAYS, worlds };
+	return { from, to, first: firsts.length ? firsts.reduce( ( a, b ) => a < b ? a : b ) : null, cell: CELL, kept: KEEP_DAYS, worlds };
 
 }
 

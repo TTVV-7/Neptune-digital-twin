@@ -115,12 +115,15 @@ const GOAL = new Color( 0x5dff8a );
 const STAR = new Color( 0xffc531 );
 const TRICK = new Color( 0xff4fa8 );
 // Each world's hoops (a hoop run's next one, and those after it): the Moon's gold, Mars's rust,
-// Vesta's violet and Ceres's ice, which turn slowly (SPINNING, at HOOP_SPIN rad/s) as hexagons.
+// Vesta's violet, Mercury's sunfire, Venus's amber, Phobos's Mars-red and Ceres's ice, which turn slowly (SPINNING, at HOOP_SPIN rad/s) as hexagons.
 const HOOP_THEMES = {
 	moon: { next: NEXT, later: LATER },
 	mars: { next: new Color( 0xff7a2f ), later: new Color( 0xb5522a ).multiplyScalar( 0.85 ) },
 	vesta: { next: new Color( 0xc08bff ), later: new Color( 0x6f4bb8 ).multiplyScalar( 0.85 ) },
 	ceres: { next: new Color( 0xeafcff ), later: new Color( 0x7fd8ff ).multiplyScalar( 0.75 ) },
+	mercury: { next: new Color( 0xfff08a ), later: new Color( 0xff8a1f ).multiplyScalar( 0.8 ) },
+	venus: { next: new Color( 0xffd36b ), later: new Color( 0xc77a2e ).multiplyScalar( 0.85 ) },
+	phobos: { next: new Color( 0xff5a3c ), later: new Color( 0x9a4a3a ).multiplyScalar( 0.85 ) },
 };
 const SPINNING = new Set( [ 'ceres' ] );
 const HOOP_SPIN = 0.6;
@@ -1867,7 +1870,7 @@ export function setUpChallenges( app ) {
 		root.setAttribute( 'aria-labelledby', 'ch-title' );
 		root.innerHTML = `
 			<header class="ch-head"><h2 id="ch-title">${ FLAG } Challenges</h2><button type="button" class="close" aria-label="Close">&times;</button></header>
-			<p class="ch-intro">A weekly and a monthly one on the Earth, and a monthly hoop run on the Moon, Mars, Vesta and Ceres, each with its own board. Your best time counts.</p>
+			<p class="ch-intro">A weekly and a monthly one on the Earth, and a monthly hoop run on the Moon, Mars, Mercury, Venus, Vesta, Ceres and Phobos, each with its own board. Your best time counts.</p>
 			<p class="ch-note" role="status" hidden></p>
 			<p class="ch-status" role="status" hidden></p>
 			<section class="ch-link" aria-label="A friend's challenge" hidden></section>

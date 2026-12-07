@@ -38,7 +38,7 @@ import { MOON, WORLDS } from './worlds.js';
 // world to see from space, pick a spot on and drive, made here rather than streamed. Its shapes are
 // NASA's (body-height.js: the real heights at a grid of points, and made-up craters and rolling
 // ground below that), its colours a mosaic of photographs of the whole world (drive/public/<world>/
-// colour.webp, scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs), and what's close by is shaded with fine grit so the ground
+// colour.webp, scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs, make-mercury.mjs, make-venus.mjs), and what's close by is shaded with fine grit so the ground
 // is seen to move under you. What the world is (its size, files and made-up ground) is worlds.js's;
 // how it looks (its light, its sky, what hangs in it) is LOOKS's, below.
 //
@@ -77,7 +77,7 @@ import { MOON, WORLDS } from './worlds.js';
 //   (a share of the radius); null for none.
 // - dust: the colour of the dust a landing throws up (drive-fx.js).
 // - inSky: what hangs in its sky: 'earth' (the Moon's, over the near side) or 'phobos' (Mars's
-//   nearer moon), or null.
+//   nearer moon) or 'mars' (Phobos's, over the side that always faces it), or null.
 // - variety: up close, ground of four kinds by where it is (moon-ground.js; the shader's groundKind):
 //   `tile`, which tile ('moon', the airless worlds', or 'mars'); `dark`, the picture's brightness
 //   (linear, its ground here and some 40 km round) from which it's the dark kind (G) to which it's
@@ -138,6 +138,54 @@ export const LOOKS = {
 		inSky: null,
 		variety: { tile: 'moon', dark: [ 0.2, 0.27 ], rays: true },
 	},
+	// Mercury: no air, so the stars by day, and a sun two and a half times as wide as ours and six
+	// times as bright, kept a little brighter than the Moon's here; its dark lava plains and bright
+	// rayed craters the Moon's kinds of ground.
+	mercury: {
+		horizon: 300,
+		shade: { sun: 2.4, ambient: [ 0.03, 0.03, 0.03 ], lommel: 0.15, tint: [ 1.0, 0.98, 0.95 ] },
+		haze: null,
+		sky: null,
+		sun: [ - 0.68, - 0.6, 0.42 ],
+		lights: { sun: 3.3, sky: 0.25, colours: null },
+		air: null,
+		dust: 0xa59d92,
+		inSky: null,
+		variety: { tile: 'moon', dark: [ 0.17, 0.3 ], rays: true },
+	},
+	// Venus: air ninety times as thick as ours and clouds 50 km deep, so no sun to be seen (the light comes
+	// from the whole sky, dim and orange: the clouds take out the blue, as Venera 13's photos show), a
+	// haze that hides the far hills, and an orange glow overhead; from space, the globe's glow is the
+	// pale yellow of its clouds. Its rock is bare lava, rough and dark.
+	venus: {
+		horizon: 400,
+		shade: { sun: 1.1, ambient: [ 0.2, 0.12, 0.05 ], lommel: 0.02, tint: [ 0.92, 0.72, 0.5 ] },
+		haze: { half: 14000, colour: 0xb88446 },
+		sky: { overhead: 0x7a4a1e, horizon: 0xc98f4a, sun: 0xdca868, below: [ 8000, 40000 ] },
+		sun: [ - 0.55, - 0.45, 0.7 ],
+		lights: { sun: 1.2, sky: 1.1, colours: [ 0xf0a85a, 0x4a2a12 ] },
+		air: { colour: [ 0.96, 0.86, 0.6 ], reach: 0.015 },
+		dust: 0x6e5238,
+		inSky: null,
+		// The airless worlds' tile (rock and grit, not Mars's rippled dust: Venus's plains are bare lava
+		// slabs, as the Venera photos show), with no rays.
+		variety: { tile: 'moon', dark: [ 0.12, 0.2 ], rays: false },
+	},
+	// Phobos: no air, a dark grey rubble pile (it reflects 7 % of the light), the sun Mars's (as far off),
+	// and Mars, 42° across, hanging over the side that always faces it. Its horizon is a few hundred
+	// metres off and its relief (2.9 km under its sphere to 2.9 over) is a quarter of its radius.
+	phobos: {
+		horizon: 600,
+		shade: { sun: 2.2, ambient: [ 0.035, 0.03, 0.028 ], lommel: 0.12, tint: [ 0.72, 0.68, 0.64 ] },
+		haze: null,
+		sky: null,
+		sun: [ - 0.6, - 0.6, 0.5 ],
+		lights: { sun: 2.6, sky: 0.25, colours: null },
+		air: null,
+		dust: 0x6a625a,
+		inSky: 'mars',
+		variety: { tile: 'moon', dark: [ 0.16, 0.26 ], rays: false },
+	},
 };
 
 export const MOON_ELLIPSOID = new Ellipsoid( WORLDS.moon.radius, WORLDS.moon.radius, WORLDS.moon.radius );
@@ -189,11 +237,19 @@ const EARTH_ACROSS = 2.5 * MathUtils.DEG2RAD;
 const PHOBOS_ACROSS = 0.32 * MathUtils.DEG2RAD;
 const PHOBOS_AT = [ 0.62, 0.55, 0.56 ];
 const PHOBOS_LATITUDE = 69;
+// Mars in Phobos's sky, over the point that always faces it (0° N 0° E, its frame's X, as the Earth is
+// over the Moon's): 3,390 km in radius and 9,380 km from Phobos's middle, so 42.4° across, eighty
+// times as wide as the full Moon from the Earth; its half seen from the far side is under the horizon.
+const MARS_ACROSS = 2 * Math.asin( 3389.5 / 9378 );
+// Its picture: the orrery's (scripts/make-orrery.mjs: WORLDS.mars.picture made 1024 × 512, 100 KB
+// rather than 1 MB), as sharp as Mars needs to be at 42° across on a screen.
+const MARS_PICTURE = '/orrery/mars.webp';
 
 const _cam = new Vector3();
 const _inverse = new Matrix4();
 const _a = new Vector3();
 const _sun = new Vector3();
+const _corner = new Vector3();
 
 // The stars and the grit: made the first time a world needs them (the stars are a picture of 4096 ×
 // 2048, 32 MB, which nobody staying on the Earth should pay for), then shared by every world.
@@ -236,7 +292,7 @@ export function createBody( id ) {
 	let rush = false;
 
 	// What hangs in its sky: the Earth over the Moon's near side, Phobos over Mars.
-	const inSky = look.inSky === 'earth' ? makeEarth() : look.inSky === 'phobos' ? makePhobos() : null;
+	const inSky = look.inSky === 'earth' ? makeEarth() : look.inSky === 'phobos' ? makePhobos() : look.inSky === 'mars' ? makeMars() : null;
 	if ( inSky ) inSky.visible = false;
 	// Its own sky, round the camera, over the stars (null for a world with no air).
 	const sky = look.sky ? makeSky( look.sky ) : null;
@@ -456,11 +512,13 @@ export function createBody( id ) {
 		placeInSky( camera, distance, lat = 0 ) {
 
 			if ( ! inSky ) return;
-			if ( look.inSky === 'earth' ) {
+			if ( look.inSky === 'earth' || look.inSky === 'mars' ) {
 
 				group.updateMatrixWorld();
 				_sun.set( 1, 0, 0 ).transformDirection( group.matrixWorld );
-				inSky.scale.setScalar( distance * Math.tan( EARTH_ACROSS / 2 ) );
+				inSky.scale.setScalar( distance * ( look.inSky === 'mars' ? Math.sin( MARS_ACROSS / 2 ) : Math.tan( EARTH_ACROSS / 2 ) ) );
+				// (Mars turns its own face to Phobos as it goes round, near enough: its frame's.)
+				if ( look.inSky === 'mars' ) inSky.quaternion.setFromRotationMatrix( group.matrixWorld );
 
 			} else {
 
@@ -544,11 +602,20 @@ class Node {
 		const { radius, face: across, ground } = space;
 		const middle = direction( face, a + size / 2, b + size / 2, new Vector3() );
 		this.centre = middle.clone().multiplyScalar( radius + ( ground.hasHeights() ? ground.heightAt( lat( middle ), lon( middle ), across / 2 ** level / SEGMENTS ) : 0 ) );
-		// Half the diagonal (on a lumpy world, how far its furthest point is from its middle once it's
-		// built), and how far from the world's middle its highest ground is: the whole world's highest
-		// until it's built (then exactly, its squares' no higher than it).
-		const corner = direction( face, a, b, new Vector3() ).multiplyScalar( radius );
-		this.radius = corner.distanceTo( middle.multiplyScalar( radius ) );
+		// How far its furthest corner is from its middle (on a lumpy world, how far its furthest point
+		// is once it's built), and how far from the world's middle its highest ground is: the whole
+		// world's highest until it's built (then exactly, its squares' no higher than it). Every corner:
+		// blown up onto the sphere a square isn't square, its corner nearest the face's middle much
+		// further from its middle than the others (a quarter of a face, round the face's middle, by a
+		// third of a radius more), and measured from one corner alone the square under a camera by
+		// the middle of a face (at a pole) could be taken for over the horizon, and never made finer.
+		middle.multiplyScalar( radius );
+		this.radius = 0;
+		for ( const [ i, j ] of [ [ 0, 0 ], [ 1, 0 ], [ 0, 1 ], [ 1, 1 ] ] ) {
+
+			this.radius = Math.max( this.radius, direction( face, a + i * size, b + j * size, _corner ).multiplyScalar( radius ).distanceTo( middle ) );
+
+		}
 		this.top = space.top;
 
 	}
@@ -1346,6 +1413,80 @@ function makePhobos() {
 	mesh.name = 'phobos-in-the-sky';
 	mesh.raycast = () => {};
 	mesh.frustumCulled = false;
+	return mesh;
+
+}
+
+// Mars as seen from Phobos: its picture (the orrery's, MARS_PICTURE), a thin rim of its dusty air, lit
+// by the same sun as the ground, so it shows a phase. Drawn far off behind everything; the ground
+// hides it where it's under the horizon. Every world's body is made as the page opens, so its picture
+// is fetched only the first time it's drawn (driving on Phobos): until then it's Mars's rust.
+function makeMars() {
+
+	const rust = new DataTexture( new Uint8Array( [ 176, 112, 76, 255 ] ), 1, 1 );
+	rust.colorSpace = SRGBColorSpace;
+	rust.needsUpdate = true;
+	const material = new ShaderMaterial( {
+		uniforms: { map: { value: rust }, sun: { value: new Vector3( 1, 0, 0 ) }, glow: { value: new Color( 0xe0a27a ) } },
+		vertexShader: /* glsl */ `
+			varying vec2 vUv;
+			varying vec3 vNormal;
+			varying vec3 vView;
+			#include <common>
+			#include <logdepthbuf_pars_vertex>
+			void main() {
+				vUv = uv;
+				vNormal = normalize( mat3( modelMatrix ) * normal );
+				vec4 world = modelMatrix * vec4( position, 1.0 );
+				vView = normalize( cameraPosition - world.xyz );
+				gl_Position = projectionMatrix * viewMatrix * world;
+				#include <logdepthbuf_vertex>
+			}
+		`,
+		fragmentShader: /* glsl */ `
+			uniform sampler2D map;
+			uniform vec3 sun;
+			uniform vec3 glow;
+			varying vec2 vUv;
+			varying vec3 vNormal;
+			varying vec3 vView;
+			#include <common>
+			#include <logdepthbuf_pars_fragment>
+			void main() {
+				#include <logdepthbuf_fragment>
+				vec3 n = normalize( vNormal );
+				float day = smoothstep( - 0.05, 0.25, dot( n, sun ) );
+				float rim = pow( 1.0 - max( dot( n, normalize( vView ) ), 0.0 ), 4.0 );
+				vec3 colour = texture2D( map, vUv ).rgb * ( 0.02 + 1.3 * day ) + glow * rim * day * 0.5;
+				gl_FragColor = vec4( colour, 1.0 );
+				#include <tonemapping_fragment>
+				#include <colorspace_fragment>
+			}
+		`,
+		depthWrite: false,
+	} );
+	// (A SphereGeometry's u runs from -X round by +Z: turned so its 0° E faces the frame's X, and its
+	// poles on Z, the frame's north.)
+	const geometry = new SphereGeometry( 1, 64, 32 );
+	geometry.rotateY( Math.PI / 2 );
+	geometry.rotateX( Math.PI / 2 );
+	const mesh = new Mesh( geometry, material );
+	mesh.renderOrder = - 1;
+	mesh.name = 'mars-in-the-sky';
+	mesh.raycast = () => {};
+	mesh.frustumCulled = false;
+	mesh.onBeforeRender = () => {
+
+		mesh.onBeforeRender = () => {};
+		new TextureLoader().load( MARS_PICTURE, texture => {
+
+			texture.colorSpace = SRGBColorSpace;
+			material.uniforms.map.value = texture;
+			rust.dispose();
+
+		} );
+
+	};
 	return mesh;
 
 }

@@ -1,5 +1,5 @@
-// Discoveries (docs/world-drive.md, "Discoveries"): real, named places on the Moon, Mars, Vesta and
-// Ceres that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
+// Discoveries (docs/world-drive.md, "Discoveries"): real, named places on the Moon, Mars, Vesta,
+// Ceres, Mercury, Venus and Phobos that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
 // and its height in the very data the ground is built from. Called "Discoveries" on screen only: in
 // the code they're `finds` everywhere, since "discoveries" already means a player's first drives in
 // the Earth's areas and spots (levels.js's XP.area and XP.spot, the Worker's `discoveries` table).
@@ -30,11 +30,12 @@
 // for the same height sits beside the one measured here, { h (m), by (whose figure), source }, so the
 // card can say why the two differ.
 
-import { CERES, MARS, MOON, VESTA } from './worlds.js';
+import { CERES, MARS, MERCURY, MOON, PHOBOS, VENUS, VESTA } from './worlds.js';
 
 // The kinds, as the card and the book say them, and each one's icon.
 export const KINDS = {
 	landing: { label: 'Landing site', icon: '🚩' },
+	impact: { label: 'Impact site', icon: '💥' },
 	crater: { label: 'Crater', icon: '🕳️' },
 	basin: { label: 'Impact basin', icon: '🌀' },
 	mountain: { label: 'Mountain', icon: '⛰️' },
@@ -46,6 +47,7 @@ export const KINDS = {
 	bright: { label: 'Bright spot', icon: '✨' },
 	highest: { label: 'Highest point', icon: '🔺' },
 	lowest: { label: 'Lowest point', icon: '🔻' },
+	corona: { label: 'Corona', icon: '⭕' },
 };
 
 // A fact and where it's from.
@@ -530,12 +532,331 @@ export const FINDS = [
 			fact( 'Just south of Ceres\'s equator lies a crater about 50 km across.', 'region' ),
 		],
 	},
+	// --- Mercury: the USGS's MESSENGER global DEM (Becker et al. 2016), MESSENGER's MDIS colour ---
+
+	{
+		id: 'mercury-caloris-montes', world: MERCURY, kind: 'basin', relief: null,
+		facts: [
+			fact( 'The rim of Caloris, a basin about 1,550 km wide and one of the biggest in the solar system.', 'NASA' ),
+			fact( 'Caloris means "hot": this side of Mercury faces the Sun when the planet swings closest to it.', 'NASA' ),
+			fact( 'Mariner 10 saw only half of it in 1974. MESSENGER photographed the whole basin on its first flyby, in January 2008.', 'NASA' ),
+		],
+	},
+	{
+		id: 'mercury-pantheon-fossae', world: MERCURY, kind: 'trough', relief: 60,
+		facts: [
+			fact( 'Meet "the Spider": over 200 troughs radiating from the middle of the Caloris basin.', 'NASA' ),
+			fact( 'Named after Rome\'s Pantheon, whose dome has panels radiating from a round hole in the middle, just like this.', 'NASA' ),
+			fact( 'The crater near its middle, Apollodorus, may have nothing to do with the troughs. Nobody knows yet!', 'NASA' ),
+		],
+		seeing: 'The troughs are too narrow to show at {grid}.',
+	},
+	{
+		id: 'mercury-enterprise-rupes', world: MERCURY, kind: 'scarp', relief: 60,
+		facts: [
+			fact( 'The biggest cliff on Mercury: about 1,000 km long, with over 3 km of relief.', 'NASA' ),
+			fact( 'Mercury shrank as its insides cooled, and its crust buckled into cliffs like this one, over thrust faults.', 'NASA' ),
+			fact( 'Named after USS Enterprise, the steamship that explored the Amazon and sailed round the world surveying.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-discovery-rupes', world: MERCURY, kind: 'scarp', relief: 40,
+		facts: [
+			fact( 'A cliff about 410 km long, named after Discovery, Captain Cook\'s ship on his last Pacific voyage (1776–80).', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-beagle-rupes', world: MERCURY, kind: 'scarp', relief: 40,
+		facts: [
+			fact( 'This cliff shoved up the east side of Sveinsdóttir crater\'s floor by almost a kilometre!', 'NASA' ),
+			fact( 'Named after HMS Beagle, the ship Charles Darwin sailed on as naturalist, 1831–36.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-hokusai', world: MERCURY, kind: 'crater', relief: 30,
+		facts: [
+			fact( 'A 114 km crater whose bright rays run a thousand kilometres or more across the planet.', 'NASA' ),
+			fact( 'Bright rays mean a young crater: they haven\'t had time to fade in space.', 'NASA' ),
+			fact( 'Named after Katsushika Hokusai, the Japanese artist of The Great Wave.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-rachmaninoff', world: MERCURY, kind: 'basin', relief: 100,
+		facts: [
+			fact( 'A double-ring basin: an outer rim about 306 km across around an inner ring of peaks about 140 km wide.', 'NASA' ),
+			fact( 'Smooth volcanic plains cover its middle, cracked open as the lava cooled.', 'NASA' ),
+			fact( 'Its floor holds the lowest place on Mercury, 5.38 km below average.', 'JHU APL' ),
+		],
+	},
+	{
+		id: 'mercury-lowest', world: MERCURY, kind: 'lowest', relief: null,
+		facts: [
+			fact( 'Rock bottom! The lowest place on Mercury, on the floor of Rachmaninoff basin.', 'JHU APL' ),
+			fact( 'Rachmaninoff may hold some of the youngest volcanic plains on the whole planet.', 'JHU APL' ),
+		],
+		published: { h: - 5380, by: 'MESSENGER\'s global DEM (Becker et al. 2016)', source: 'JHU APL' },
+	},
+	{
+		id: 'mercury-highest', world: MERCURY, kind: 'highest', relief: null,
+		facts: [
+			fact( 'The top of Mercury! Its highest place, just south of the equator in some of the planet\'s oldest ground.', 'JHU APL' ),
+		],
+		published: { h: 4480, by: 'MESSENGER\'s global DEM (Becker et al. 2016)', source: 'JHU APL' },
+	},
+	{
+		id: 'mercury-prokofiev', world: MERCURY, kind: 'crater', relief: 40,
+		facts: [
+			fact( 'Ice on the planet closest to the Sun! In Prokofiev\'s never-lit shadows, water ice lies right on the surface.', 'NASA' ),
+			fact( 'The biggest crater near Mercury\'s north pole with radar-bright ice in it, 112 km across.', 'NASA' ),
+		],
+		seeing: 'The shadows here are the game\'s own sun; the ice is too thin to show.',
+	},
+	{
+		id: 'mercury-chao-meng-fu', world: MERCURY, kind: 'crater', relief: 50,
+		facts: [
+			fact( 'Mercury barely tilts, so parts of this south polar crater never see the Sun at all.', 'NASA' ),
+			fact( 'Radar from the Earth found bright stuff in its shadows that\'s likely water ice.', 'NASA' ),
+			fact( 'Named after Chao Meng-Fu, the Chinese painter and calligrapher (1254–1322).', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-kertesz', world: MERCURY, kind: 'bright', relief: 15,
+		facts: [
+			fact( 'Its bright floor isn\'t ice. It\'s covered in hollows: shallow, bright pits found only on Mercury.', 'NASA' ),
+			fact( 'Named after André Kertész, the Hungarian-born American photographer.', 'IAU WGPSN Gazetteer' ),
+		],
+		seeing: 'Its hollows are far too small to show at {grid}.',
+	},
+	{
+		id: 'mercury-messenger', world: MERCURY, kind: 'impact', mission: 'MESSENGER', year: 2015, relief: null,
+		facts: [
+			fact( 'Out of fuel after four years in orbit, MESSENGER crashed here on 30 April 2015 at 3.91 km/s.', 'NASA' ),
+			fact( 'The crash made a crater about 16 m across, on a gentle slope of about 8.5°.', 'NASA' ),
+		],
+		seeing: 'Its 16 m crater is far too small to show, and nothing of the spacecraft is left to see.',
+	},
+	{
+		id: 'mercury-raditladi', world: MERCURY, kind: 'basin', relief: 80,
+		facts: [
+			fact( 'A smooth floor and a crisp ring of peaks: Raditladi is young, perhaps under a billion years old.', 'NASA' ),
+			fact( 'Named after Leetile Disang Raditladi, a playwright and poet from Botswana.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'mercury-degas', world: MERCURY, kind: 'crater', relief: 20,
+		facts: [
+			fact( 'Its bright rays cover the older craters around it, while younger ones sit on top of the rays.', 'NASA' ),
+			fact( 'Named after Edgar Degas, the French painter.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	// --- Venus: Magellan's radar altimetry (the GTDR) and its radar mosaic ---
+
+	{
+		id: 'venus-maxwell-montes', world: VENUS, kind: 'mountain', relief: 150,
+		facts: [
+			fact( 'The highest mountains on Venus, rising almost 11 km above the planet\'s average.', 'NASA' ),
+			fact( 'Named after James Clerk Maxwell, the physicist whose equations explain radio waves, the radar that mapped it.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Its peaks shine bright to radar, maybe from a metal "frost" that only forms high up.', 'NASA' ),
+		],
+	},
+	{
+		id: 'venus-maat-mons', world: VENUS, kind: 'volcano', relief: 200,
+		facts: [
+			fact( 'Venus\'s highest volcano, 8 km above the average ground and nearly 5 km above the plains round it.', 'NASA' ),
+			fact( 'A vent on its side grew from 2.2 to 4 km² in eight months of 1991: the first sign of a volcano erupting on Venus.', 'NASA' ),
+			fact( 'Named after Maat, the ancient Egyptian goddess of truth and justice.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'venus-sapas-mons', world: VENUS, kind: 'volcano', relief: 200,
+		facts: [
+			fact( 'A volcano about 400 km across, built of lava flows that mostly broke out on its sides, not at its top.', 'NASA' ),
+		],
+	},
+	{
+		id: 'venus-lakshmi-planum', world: VENUS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'A high plateau about 2,300 km across, ringed by the highest mountains on Venus.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'venus-cleopatra', world: VENUS, kind: 'crater', relief: 60,
+		facts: [
+			fact( 'A crater about 105 km across, on the eastern slope of Maxwell Montes.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Cleopatra, the last queen of ancient Egypt.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'venus-artemis-corona', world: VENUS, kind: 'corona', relief: null,
+		facts: [
+			fact( 'The biggest corona on Venus: a ring of ridges and troughs over 2,000 km across, where hot rock pushed up from below.', 'NASA' ),
+		],
+	},
+	{
+		id: 'venus-diana-chasma', world: VENUS, kind: 'canyon', relief: 150,
+		facts: [
+			fact( 'A deep rift often named as the lowest place on Venus, its floor about 2.9 km below average.', 'USGS' ),
+		],
+	},
+	{
+		id: 'venus-baltis-vallis', world: VENUS, kind: 'canyon', relief: null,
+		facts: [
+			fact( 'The longest channel known in the solar system, about 6,800 km long: longer than the Nile. Lava carved it.', 'NASA' ),
+			fact( 'Baltis was a Syrian name for the planet Venus.', 'IAU WGPSN Gazetteer' ),
+		],
+		seeing: 'The channel is only a km or two wide, narrower than the map\'s {grid}: it doesn\'t show.',
+	},
+	{
+		id: 'venus-mead', world: VENUS, kind: 'crater', relief: 150,
+		facts: [
+			fact( 'The biggest impact crater on Venus, about 270 km across.', 'NASA' ),
+			fact( 'Named after Margaret Mead, the American anthropologist.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'venus-seoritsu-farra', world: VENUS, kind: 'volcano', relief: 50,
+		facts: [
+			fact( 'Pancake domes: flat-topped lava domes, each tens of km across, made of lava too thick and sticky to flow far.', 'NASA' ),
+		],
+		seeing: 'The domes are under a km high and some 25 km across: the map shows them only softly.',
+	},
+	{
+		id: 'venus-venera-13', world: VENUS, kind: 'landing', mission: 'Venera 13', year: 1982, relief: null,
+		facts: [
+			fact( 'Venera 13 landed here on 1 March 1982 and sent back the first colour photos from the surface of Venus.', 'NASA NSSDCA' ),
+			fact( 'Built to last 32 minutes, it kept working for 127, at 457 °C and 89 times the Earth\'s air pressure.', 'NASA NSSDCA' ),
+			fact( 'Its photos look orange because the thick clouds filter out blue light. The rocks themselves are grey.', 'NASA' ),
+		],
+		seeing: 'The lander isn\'t drawn; the ground round it is the real ground, its rocks made up.',
+	},
+	{
+		id: 'venus-venera-14', world: VENUS, kind: 'landing', mission: 'Venera 14', year: 1982, relief: null,
+		facts: [
+			fact( 'Venera 14 landed here on 5 March 1982, about 950 km from its twin, Venera 13.', 'NASA NSSDCA' ),
+		],
+		seeing: 'The lander isn\'t drawn; the ground round it is the real ground, its rocks made up.',
+	},
+	{
+		id: 'venus-venera-9', world: VENUS, kind: 'landing', mission: 'Venera 9', year: 1975, relief: null,
+		facts: [
+			fact( 'On 22 October 1975 Venera 9 sent back the first picture ever taken on the surface of another planet.', 'NASA' ),
+		],
+		seeing: 'The lander isn\'t drawn; the ground round it is the real ground, its rocks made up.',
+	},
+	{
+		id: 'venus-lowest', world: VENUS, kind: 'lowest', relief: null,
+		facts: [
+			fact( 'Rock bottom! The lowest ground in Magellan\'s map, in the rifts of Atla Regio.', 'region' ),
+			fact( 'Diana Chasma is the place most often named as the lowest on Venus: Magellan\'s map has gaps here.', 'USGS' ),
+		],
+	},
+	{
+		id: 'venus-highest', world: VENUS, kind: 'highest', relief: null,
+		facts: [
+			fact( 'The top of Venus! Its highest place, in Maxwell Montes.', 'NASA' ),
+		],
+		published: { h: 11000, by: 'NASA ("almost 11 km above mean planetary radius")', source: 'NASA' },
+	},
+	// --- Phobos: the DLR's shape model (ESA Mars Express, NASA Viking), the Viking orbiters' pictures ---
+
+	{
+		id: 'phobos-stickney', world: PHOBOS, kind: 'crater', relief: 5,
+		facts: [
+			fact( 'About 9 km across: by far the biggest crater on Phobos, a moon only about 26 km long.', 'site:phobos.js' ),
+			fact( 'Named after Angeline Stickney, the wife of Asaph Hall, who discovered Phobos.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-limtoc', world: PHOBOS, kind: 'crater', relief: 2,
+		facts: [
+			fact( 'A 2 km crater inside Stickney: a crater in a crater.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Limtoc, a general in Lilliput in Gulliver\'s Travels.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-hall', world: PHOBOS, kind: 'crater', relief: 3,
+		facts: [
+			fact( 'A crater about 5.4 km across, near Phobos\'s south pole.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Asaph Hall, the American astronomer who discovered both of Mars\'s moons.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Just by it is the ground nearest Phobos\'s middle, about 8.2 km out.', 'region' ),
+		],
+	},
+	{
+		id: 'phobos-gulliver', world: PHOBOS, kind: 'crater', relief: 3,
+		facts: [
+			fact( 'A crater about 5.5 km across in Phobos\'s north.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Lemuel Gulliver, who visits Lilliput and the flying island of Laputa in Jonathan Swift\'s book.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-roche', world: PHOBOS, kind: 'crater', relief: 2,
+		facts: [
+			fact( 'A crater about 2.3 km across, on the side of Phobos away from Mars.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Édouard Roche, the French astronomer.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-shklovsky', world: PHOBOS, kind: 'crater', relief: 2,
+		facts: [
+			fact( 'A crater about 2 km across, by the little plain Lagado Planitia.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Iosif Shklovsky, the Soviet astronomer.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-kepler-dorsum', world: PHOBOS, kind: 'mountain', relief: 3,
+		facts: [
+			fact( 'A ridge about 15 km long, on the side of Phobos that faces Mars.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Johannes Kepler, the astronomer who worked out how the planets move.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-laputa-regio', world: PHOBOS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Named after Laputa, the flying island in Gulliver\'s Travels, whose astronomers had found two moons of Mars.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-lagado-planitia', world: PHOBOS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'The only plain named on Phobos, about 4 km across.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Lagado, the city under the flying island of Laputa in Gulliver\'s Travels.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-grooves', world: PHOBOS, kind: 'trough', relief: null,
+		facts: [
+			fact( 'Long, parallel grooves score Phobos. They may be stretch marks: Mars\'s pull is slowly tearing it apart.', 'NASA' ),
+			fact( 'Phobos is spiralling in toward Mars, and may break up into a ring round it in tens of millions of years.', 'UC Berkeley' ),
+		],
+		seeing: 'Most grooves are only a few hundred metres wide and tens of metres deep: the map shows the biggest only softly.',
+	},
+	{
+		id: 'phobos-sub-mars', world: PHOBOS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Mars fills the sky here, about 42° across: some 80 times as wide as the full Moon looks from the Earth.', 'region' ),
+			fact( 'Phobos always keeps this face toward Mars, and goes round it every 7 hours 39 minutes.', 'NASA' ),
+			fact( 'Japan\'s MMX, launched in October 2026, plans to land a rover on Phobos and bring samples of it to the Earth.', 'JAXA' ),
+		],
+	},
+	{
+		id: 'phobos-anti-mars', world: PHOBOS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'From here Mars is never seen: it\'s always under the horizon, on the other side of Phobos.', 'region' ),
+		],
+	},
+	{
+		id: 'phobos-highest', world: PHOBOS, kind: 'highest', relief: null,
+		facts: [
+			fact( 'The farthest Phobos\'s ground gets from its middle: about 14 km out, at the far end of its long axis.', 'region' ),
+			fact( 'Its real escape speed is only about 11 m/s, 41 km/h: drive that fast and you\'d leave it for good. Here it\'s the Moon\'s gravity.', 'NASA' ),
+		],
+	},
 ];
 
 export const FIND_IDS = new Set( FINDS.map( find => find.id ) );
 
 // The finds of each world they're on, by id, in the list's order (the book's order).
-export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
+export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY, VENUS, PHOBOS ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
 
 // A find by its id, or null.
 export function findOf( id ) {
@@ -576,5 +897,23 @@ export const FIND_DATA = {
 		heights: 'NASA Dawn: DLR\'s HAMO terrain model',
 		picture: 'Dawn framing camera pictures',
 		datum: 'the game\'s {level} reference spheroid for Ceres',
+	},
+	mercury: {
+		short: 'Built from NASA MESSENGER\'s stereo heights (USGS)',
+		heights: 'NASA MESSENGER: the USGS\'s global stereo DEM',
+		picture: 'MESSENGER MDIS colour (toned down)',
+		datum: 'Mercury\'s {radius} km reference sphere',
+	},
+	venus: {
+		short: 'Built from NASA Magellan\'s radar heights and pictures (USGS)',
+		heights: 'NASA Magellan: radar altimetry (the USGS\'s GTDR)',
+		picture: 'Magellan radar mosaic (tinted)',
+		datum: 'a {radius} km sphere, Venus\'s mean radius',
+	},
+	phobos: {
+		short: 'Built from the DLR\'s shape model (ESA Mars Express, NASA Viking)',
+		heights: 'ESA Mars Express and NASA Viking: the DLR\'s 100 m shape model (USGS)',
+		picture: 'Viking mosaic (P. Stooke)',
+		datum: 'the game\'s {level} reference spheroid for Phobos',
 	},
 };

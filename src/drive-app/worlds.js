@@ -1,12 +1,12 @@
 // The worlds World Drive drives (docs/world-drive.md, "Worlds"): the Earth, on Google's tiles, and the
-// worlds made in the page from NASA's maps (body.js): the Moon, Mars, and the asteroids Vesta and
-// Ceres (Ceres a dwarf planet too). Plain data and small
+// worlds made in the page from NASA's maps (body.js): the Moon, Mars, the asteroids Vesta and
+// Ceres (Ceres a dwarf planet too), Mercury and Venus. Plain data and small
 // functions, with no imports, so the page, its first script (boot.js), the Worker, the site's build
 // and the tests all share the one list: which worlds there are, what each is called, its size, its
 // gravity, its files, and how its ground is made up below what its heights show (body-height.js).
 //
-// A world's id is short (five letters at most: a drop-in's cell is "<world>:<row>:<column>") and
-// never changes; nor does its radius once anything's been counted on it (dropin-cells.js's grid and
+// A world's id is short (seven letters at most: a drop-in's cell is "<world>:<row>:<column>"), is
+// its pages' path (/mars/), and never changes; nor does its radius once anything's been counted on it (dropin-cells.js's grid and
 // the challenges' places are on a sphere of it). Every world but the Earth is free: its ground is
 // our own files, so it costs nothing to stream and a visit there is never limited (worker/drive/
 // index.js). A place on one carries `world`, its id; the Earth's carry none (worldOf).
@@ -16,6 +16,9 @@ export const MOON = 'moon';
 export const MARS = 'mars';
 export const VESTA = 'vesta';
 export const CERES = 'ceres';
+export const MERCURY = 'mercury';
+export const VENUS = 'venus';
+export const PHOBOS = 'phobos';
 
 // The Moon's made-up ground (body-height.js): craters of thirteen sizes, from 12.8 km across down to
 // 3 m, as many of each as the Moon has, most old and worn, a few fresh and bright; and four layers of
@@ -78,6 +81,22 @@ const VESTA_GROUND = {
 	seed: 2,
 };
 
+// Phobos's: a rubble pile 22 km across, its craters crowded and fresh-edged (in so little gravity
+// nothing slumps), its grooves a few hundred metres wide; the shape model's 100 m pixels show the
+// biggest craters, so from 250 m cubes down, and gentle rolls under them.
+const PHOBOS_GROUND = {
+	cells: MOON_GROUND.cells,
+	presence: [ 0, 0, 0, 0, 0, 0, 0, 0.55, 0.7, 0.8, 0.8, 0.8, 0.8 ],
+	fresh: [ 0.2, 0.8, 2 ],
+	bright: { above: 0.55, by: 0.4 },
+	depth: { small: 0.2, large: 0.16, across: 400 },
+	lip: 0.03,
+	floor: { across: 150, depth: - 0.7 },
+	rolls: [ [ 300, 4 ], [ 90, 1 ], [ 30, 0.25 ], [ 10, 0.05 ] ],
+	bumps: { waves: [ [ 12, 0.1 ], [ 6, 0.04 ] ], patch: 600 },
+	seed: 6,
+};
+
 // Ceres's: icier and softer, fewer small craters and gentler bowls (its ice creeps and fills them);
 // Dawn's map has those bigger than about two kilometres (every kilometre), so from 1 km cubes.
 const CERES_GROUND = {
@@ -91,6 +110,39 @@ const CERES_GROUND = {
 	rolls: [ [ 800, 7 ], [ 220, 1.8 ], [ 60, 0.4 ], [ 16, 0.07 ] ],
 	bumps: { waves: [ [ 12, 0.1 ], [ 6, 0.04 ] ], patch: 1100 },
 	seed: 3,
+};
+
+// Mercury's: cratered like the Moon, but with wide smooth plains between the craters (old lava), so
+// fewer small ones; its gravity is Mars's, so shallower bowls and flat floors from smaller sizes than
+// the Moon's; fresh craters bright, with rays, as the Moon's.
+const MERCURY_GROUND = {
+	cells: MOON_GROUND.cells,
+	presence: [ 0.3, 0.35, 0.45, 0.55, 0.6, 0.65, 0.65, 0.65, 0.65, 0.65, 0.6, 0.6, 0.6 ],
+	fresh: [ 0.18, 0.8, 2 ],
+	bright: { above: 0.5, by: 0.75 },
+	depth: { small: 0.18, large: 0.09, across: 2000 },
+	lip: 0.032,
+	floor: { across: 400, depth: - 0.7 },
+	rolls: [ [ 1100, 11 ], [ 300, 2.6 ], [ 80, 0.5 ], [ 20, 0.1 ] ],
+	bumps: { waves: [ [ 12, 0.25 ], [ 6, 0.1 ] ], patch: 1300 },
+	seed: 4,
+};
+
+// Venus's: hardly any craters (its thick air breaks up anything smaller than a kilometre or two before
+// it lands, and lava has covered all but about a thousand of the rest), so only a few, all big, fresh
+// and sharp (Venus's craters are young) and darker inside; Magellan's heights every 5 km, so from 4 km
+// cubes. Wide lava plains, rough at the small scale (the radar sees them rough), wrinkled.
+const VENUS_GROUND = {
+	cells: MOON_GROUND.cells,
+	presence: [ 0, 0, 0, 0.04, 0.03, 0.02, 0, 0, 0, 0, 0, 0, 0 ],
+	fresh: [ 0.6, 0.4, 1 ],
+	bright: { above: 0.5, by: - 0.3 },
+	depth: { small: 0.12, large: 0.05, across: 1000 },
+	lip: 0.03,
+	floor: { across: 200, depth: - 0.6 },
+	rolls: [ [ 1800, 20 ], [ 500, 5 ], [ 110, 1 ], [ 25, 0.2 ] ],
+	bumps: { waves: [ [ 12, 0.3 ], [ 6, 0.14 ] ], patch: 1200 },
+	seed: 5,
 };
 
 // Each world: its id; its name (as a heading, "Mars"), in a sentence ("the Moon", "Mars"); its
@@ -210,11 +262,110 @@ export const WORLDS = {
 		// Over Occator and its bright spots.
 		first: { lat: 20, lon: - 120 },
 	},
+	mercury: {
+		id: MERCURY,
+		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
+		pass: true,
+		blurb: 'Mercury, its Caloris basin and cliffs 3 km high',
+		name: 'Mercury',
+		the: 'Mercury',
+		// The sphere MESSENGER's map (the USGS's global DEM) gives its heights over.
+		radius: 2439400,
+		free: true,
+		prefix: 'mercury-',
+		gravity: 3.7 / 9.81,
+		heights: { url: '/mercury/height.bin', columns: 2880, rows: 1440 },
+		picture: '/mercury/colour.webp',
+		// The DEM's lowest is 5.4 km under the sphere (Rachmaninoff's floor), its highest 4.5 km over it.
+		lowest: - 7000,
+		highest: 6500,
+		credit: 'Mercury: NASA MESSENGER (USGS)',
+		ground: MERCURY_GROUND,
+		// Baked, loose dust like the Moon's, a little firmer in Mars's gravity; no air, tracks for good.
+		surface: { grip: 0.45, oversteer: 0.9, trackLife: Infinity },
+		// Its sights are a few thousand km apart (Caloris to the south pole is 4,000 km).
+		planeReach: 3,
+		recentre: 10000,
+		// Over Caloris, the great basin.
+		first: { lat: 30, lon: 160 },
+	},
+	venus: {
+		id: VENUS,
+		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
+		pass: true,
+		blurb: 'Venus, Maxwell Montes and its volcanoes under an orange sky',
+		name: 'Venus',
+		the: 'Venus',
+		// Its mean radius, the IAU's (Magellan's heights, over 6,051.0 km, are taken down to it).
+		radius: 6051800,
+		free: true,
+		prefix: 'venus-',
+		gravity: 8.87 / 9.81,
+		heights: { url: '/venus/height.bin', columns: 2880, rows: 1440 },
+		picture: '/venus/colour.webp',
+		// Its lowest ground in the map is 3.1 km under the mean radius, Maxwell Montes 10.6 km over it.
+		lowest: - 5000,
+		highest: 12500,
+		credit: 'Venus: NASA Magellan (USGS)',
+		ground: VENUS_GROUND,
+		// Bare, rough lava rock under air ninety times as thick as ours: the most grip of the far worlds;
+		// its winds at the ground are a slow walk, so tracks stay a long while.
+		surface: { grip: 0.75, oversteer: 0.5, trackLife: 600 },
+		// Its sights are thousands of km apart (Maxwell to Maat Mons is 7,000 km).
+		planeReach: 4.5,
+		recentre: 10000,
+		// Over Aphrodite Terra and Atla Regio's volcanoes, Maat Mons among them.
+		first: { lat: 0, lon: - 170 },
+	},
+	phobos: {
+		id: PHOBOS,
+		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
+		pass: true,
+		blurb: 'Phobos, the moon of Mars, with Mars filling its sky',
+		name: 'Phobos',
+		the: 'Phobos',
+		// The sphere DLR's shape model gives its heights over (its mean radius is 11.08 km).
+		radius: 11100,
+		free: true,
+		prefix: 'phobos-',
+		// Not its own: Phobos's real pull is 0.0057 m/s², a 1,700th of the Earth's, and anything going
+		// faster than about 41 km/h would leave it for good. It's driven with the Moon's (1.62 m/s²),
+		// and says so (realGravity, for the orrery's sheet and its pages).
+		gravity: 1.62 / 9.81,
+		realGravity: 0.0057,
+		heights: { url: '/phobos/height.bin', columns: 2880, rows: 1440 },
+		picture: '/phobos/colour.webp',
+		// From 8.2 to 14.0 km out: 2.9 km under the sphere (by Hall, near the south pole) to 2.9 over it.
+		lowest: - 3500,
+		highest: 3500,
+		// It's 26 × 22.8 × 18.2 km, its long axis toward Mars; this spheroid, its equator the mean of
+		// those two, is the level it's driven over (out by up to 0.8 km at its ends).
+		level: [ 12200, 9100 ],
+		recentre: 150,
+		// Its plane (src/plane.js), capped: the Earth's climbs to 12 km and 12,000 km/h, round Phobos in
+		// 20 s and twice as high as Phobos is wide. Here it goes up to 3 km over the ground at 400 km/h at
+		// most, under the 480 km/h that would put a car in orbit round it in the game's gravity
+		// (√(1.62 × 11,100) m/s), so a lap of it takes about ten minutes.
+		plane: { ceiling: 3000, top: 400 },
+		credit: 'Phobos: ESA Mars Express (DLR), NASA Viking (P. Stooke, USGS)',
+		ground: PHOBOS_GROUND,
+		// Loose dust over rubble.
+		surface: { grip: 0.35, oversteer: 0.9, trackLife: Infinity },
+		// On Stickney's east rim, on the side that always faces Mars.
+		first: { lat: 0, lon: - 30 },
+	},
 };
 
 export const WORLD_IDS = Object.keys( WORLDS );
 // The worlds made in the page, the free ones.
 export const OFF_EARTH = WORLD_IDS.filter( id => id !== EARTH );
+// The worlds only the Supporter Pass drives on (main.js's setWorld asks for it; the orrery shows a lock),
+// and those free for everyone, pass or not: what the free player's notices name.
+export const PASS_WORLDS = OFF_EARTH.filter( id => WORLDS[ id ].pass );
+export const FREE_OFF_EARTH = OFF_EARTH.filter( id => ! WORLDS[ id ].pass );
+// How many drop-ins on the Earth a page with a free Earth drive has (main.js): the Supporter Pass
+// drops in as often as it likes.
+export const FREE_EARTH_DROPS = 3;
 // Where a visit with no Earth drive left opens (boot.js).
 export const FALLBACK = MOON;
 

@@ -35,6 +35,8 @@ const LIFT = 3;
 // The lowest it flies over the ground (m), and the highest (m over the ground).
 const CLEARANCE = 0.8;
 const CEILING = 12000;
+// On a world too small for that (WORLDS' `plane`: Phobos's, 26 km long), its own ceiling (m over the
+// ground) and top speed (km/h) instead: the driver's planeCeiling and planeTop (main.js).
 // The fastest it may go (km/h) at each height over the ground (m), and in between, on a log
 // scale of the height: 60 km/h just off the ground, 325 km/h at 150 m, 1,700 km/h at 2 km, 5,000
 // at 6 km and 12,000 km/h (3,333 m/s) at its ceiling. (Since 2026-11-22, the owner wanting 10,000
@@ -133,6 +135,9 @@ export const COURSE_KMH = {
 	mars: { cruise: 380, boost: 780, least: 200 },
 	vesta: { cruise: 650, boost: 1300, least: 300 },
 	ceres: { cruise: 450, boost: 900, least: 220 },
+	mercury: { cruise: 450, boost: 900, least: 220 },
+	venus: { cruise: 380, boost: 780, least: 200 },
+	phobos: { cruise: 250, boost: 400, least: 140 },
 };
 export const COURSE_MODE = {
 	cruise: COURSE_KMH.moon.cruise / KMH_, boost: COURSE_KMH.moon.boost / KMH_, least: COURSE_KMH.moon.least / KMH_,
@@ -707,7 +712,8 @@ export class PlaneMode {
 
 		}
 
-		const top = Math.max( planeTopSpeed( this.height, d.planeReach ?? 1 ), d.spec.topSpeed / KMH * CAR_SHARE );
+		const top = Math.min( Math.max( planeTopSpeed( this.height, d.planeReach ?? 1 ), d.spec.topSpeed / KMH * CAR_SHARE ), ( d.planeTop ?? Infinity ) / KMH );
+		const ceiling = d.planeCeiling ?? CEILING;
 		const rate = planeClimbRate( this.height );
 
 		// Unfolding (lifting off as it goes) and folding back (settling onto the ground).
@@ -771,11 +777,11 @@ export class PlaneMode {
 			if ( this.stall.stalled ) want = - STALL_SINK;
 
 		} else this.stall = { timer: 0, stalled: false, warn: false };
-		if ( this.height >= ( course ? COURSE_MODE.ceiling : CEILING ) && want > 0 ) want = 0;
+		if ( this.height >= ( course ? Math.min( COURSE_MODE.ceiling, ceiling ) : ceiling ) && want > 0 ) want = 0;
 		// Over the ceiling, it comes back down to it: where the frame stays where it was dropped in (the
 		// Moon, Mars, the Earth) the world curves away under a level flight, so in the end flying level
 		// is climbing, up to where others would stop being sent it (live-protocol.js's STATE_RADII).
-		if ( this.height > CEILING ) want = Math.min( want, - Math.min( rate, this.height - CEILING ) );
+		if ( this.height > ceiling ) want = Math.min( want, - Math.min( rate, this.height - ceiling ) );
 		// (Free flight's climb answers quicker: CLIMB_EASE; a hoop run's and landing as they were.)
 		this.vy += ( want - this.vy ) * Math.min( 1, dt * ( flying && ! course && this.phase === 'flying' ? CLIMB_EASE : 2.5 ) );
 		if ( this.vy > 0 ) {
@@ -1106,6 +1112,18 @@ export class PlaneMode {
 			const h = d.heading * Math.PI / 180;
 			ve += Math.cos( h ) * side;
 			vn -= Math.sin( h ) * side;
+			// In a hoop run never faster over the ground than its world's boost's top (HOOP_HEADROOM of
+			// it: challenge-rules.js's fastestFor, the Worker's check), its speed and the burst together:
+			// a dash at that top would otherwise go past it (Phobos's, the slowest, soonest). (A hair under,
+			// so the sum's rounding never puts it over.)
+			const most = this.course ? this.course.boost * HOOP_HEADROOM * 0.999 : Infinity;
+			const across = Math.hypot( ve, vn );
+			if ( across > most ) {
+
+				ve *= most / across;
+				vn *= most / across;
+
+			}
 
 		}
 

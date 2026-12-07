@@ -7,6 +7,7 @@ import {
 import { BELT, BODIES, DRIVE_BODIES, ICONS, OTHER_BODIES, SUN, bodyById, EARTH_GRAVITY } from './orrery-bodies.js';
 import { PLACES_ON } from './world-places.js';
 import { WORLDS, WORLD_IDS, onWorld } from './worlds.js';
+import { isPro } from './pro.js';
 import { LAST_WORLD, readStored, writeStored } from './orrery-first.js';
 
 // The orrery: the Sun's family, the worlds you can drive on picked from it (docs/world-drive.md,
@@ -72,7 +73,7 @@ const REACH = 22;
 const NARROW = '(max-width: 760px)';
 const LANDSCAPE = '(orientation: landscape) and (max-height: 520px)';
 // While a world's picture is on its way.
-const STAND_IN = { earth: '#3b6ea8', moon: '#9b9b98', mars: '#b4643d', vesta: '#8e877b', ceres: '#6d6a67' };
+const STAND_IN = { earth: '#3b6ea8', moon: '#9b9b98', mars: '#b4643d', vesta: '#8e877b', ceres: '#6d6a67', mercury: '#9a8f86', venus: '#c98a4a', phobos: '#6e625a' };
 
 export function createOrrery( {
 	dialog,
@@ -181,7 +182,7 @@ export function createOrrery( {
 		};
 		const content = el( 'div', { class: 'orrery-sheet-body' }, sheet.kicker, sheet.name, sheet.count, sheet.lede, sheet.facts, sheet.extra, sheet.spots, sheet.party, sheet.note, sheet.hint, sheet.counted, sheet.source );
 		sheet.root = el( 'section', { class: 'orrery-sheet', 'aria-labelledby': 'orrery-sheet-name', hidden: true }, content, el( 'div', { class: 'orrery-go' }, sheet.drive ) );
-		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA (Blue Marble, LRO, MGS, Viking, Dawn).' } );
+		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA (Blue Marble, LRO, MGS, Viking, Dawn, MESSENGER, Magellan).' } );
 
 		dialog.replaceChildren( stage, tags, bar, pick, sheet.root, credit );
 		dialog.classList.add( 'orrery' );
@@ -486,7 +487,7 @@ export function createOrrery( {
 
 		const share = body.gravity / EARTH_GRAVITY * 100;
 		const facts = [
-			[ 'Gravity', share >= 10 ? `${ Math.round( share ) }%` : `${ share.toFixed( 1 ) }%`, 'of Earth\'s' ],
+			[ 'Gravity', share >= 10 ? `${ Math.round( share ) }%` : share >= 1 ? `${ share.toFixed( 1 ) }%` : `${ +share.toPrecision( 1 ) }%`, 'of Earth\'s' ],
 			[ 'Radius', body.radius.toLocaleString( 'en-GB' ), 'km' ],
 			[ 'A day', body.day, '' ],
 			[ 'From the Sun', String( body.au ), 'AU' ],
@@ -508,10 +509,15 @@ export function createOrrery( {
 		// spends one of the day's free Earth drives.
 		const shut = id === 'earth' ? earthState() : null;
 		const closed = shut === 'used-up';
+		// A world driven in gravity not its own (Phobos's, too weak: worlds.js's realGravity) says so.
+		const pull = body.gameGravity && Math.abs( body.gameGravity - body.gravity ) > 0.01
+			? `Its own gravity is only ${ body.gravity } m/s²: anything faster than about 41 km/h would fly off it for good. You drive it in the Moon's, ${ +body.gameGravity.toFixed( 2 ) } m/s².`
+			: `Gravity there is ${ +body.gravity.toFixed( 2 ) } m/s²${ body.gravity > 0.75 * EARTH_GRAVITY ? ', nearly the Earth\'s.' : ', so every bump is a long, slow hop.' }`;
 		sheet.note.textContent = ! drivable ? ( body.ground === 'later' ? 'Coming later, maybe.' : 'Nothing to land on.' )
 			: closed ? 'The Earth is used up for today: this visit\'s Earth drives are spent.'
 				: shut ? 'The Earth uses one of today\'s free Earth drives (Google\'s 3D tiles). Picking it reloads the page.'
-					: id !== 'earth' ? `Gravity there is ${ +body.gravity.toFixed( 2 ) } m/s², so every bump is a long, slow hop.` : '';
+					: WORLDS[ id ]?.pass && ! isPro() ? `For supporters: ${ WORLDS[ id ].the } comes with the Supporter Pass. ${ pull.replace( /, (nearly|so every)[^.]*\.$/, '.' ) }`
+						: id !== 'earth' ? pull : '';
 		sheet.note.classList.toggle( 'closed', closed );
 		sheet.hint.textContent = shut === 'later-hint' ? 'Today\'s free Earth drive may be used up.' : '';
 		fillExtra( id );
@@ -522,7 +528,7 @@ export function createOrrery( {
 		if ( drivable ) {
 
 			sheet.drive.replaceChildren(
-				el( 'span', { text: here ? `Back to ${ WORLDS[ id ].the }` : `Drive ${ onWorld( id ) }` } ),
+				el( 'span', { text: here ? `Back to ${ WORLDS[ id ].the }` : `${ WORLDS[ id ]?.pass && ! isPro() ? '⭐ ' : '' }Drive ${ onWorld( id ) }` } ),
 				el( 'span', { 'aria-hidden': 'true', text: '→' } ) );
 
 		}

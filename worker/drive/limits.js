@@ -26,7 +26,7 @@ const PLACES_LABEL = 'world-drive drop-in places v1';
 const ADDRESSES_MOST = 64;
 // Driving with others' spend on each world is in a table of its own (liveTable): the Earth's in live
 // and the Moon's in live_moon, as they always were, and the far worlds' in theirs.
-const LIVE_TABLES = Object.freeze( { [ EARTH ]: 'live', [ MOON_WORLD ]: 'live_moon', mars: 'live_mars', vesta: 'live_vesta', ceres: 'live_ceres' } );
+const LIVE_TABLES = Object.freeze( { [ EARTH ]: 'live', [ MOON_WORLD ]: 'live_moon', mars: 'live_mars', vesta: 'live_vesta', ceres: 'live_ceres', mercury: 'live_mercury', venus: 'live_venus', phobos: 'live_phobos' } );
 // The worlds a caller from before the far worlds had rooms knows (no `budgets`): only the Earth's and
 // the Moon's are answered for it, as they always were.
 const LEGACY_WORLDS = Object.freeze( [ EARTH, MOON_WORLD ] );
@@ -323,7 +323,7 @@ export class DriveLimits extends DurableObject {
 
 	// Driving with others, asked at `now` whether it's open today on each world: each while what it
 	// has spent today (billed requests, in its own table, liveTable) is under its budget, `budgets`
-	// ({ earth, moon, mars, vesta, ceres }). A caller from before the far worlds had rooms says only
+	// ({ earth, moon, mars, vesta, ceres, mercury, venus, phobos }). A caller from before the far worlds had rooms says only
 	// the Earth's `budget` and the Moon's `moonBudget` (the Earth's when it doesn't say, as one from
 	// before the Moon had rooms doesn't), and is answered only of those two, as it always was. The
 	// Worker asks on each connection to a room and for /api/config; each ask is a Durable Object

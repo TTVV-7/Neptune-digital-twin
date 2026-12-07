@@ -1,7 +1,7 @@
 # World Drive (worlddrive.app)
 
 World Drive is the second app in this repository: pick a world from the Solar System it opens on,
-[the Moon](#the-moon), [Mars](#mars), the asteroids [Vesta and Ceres](#vesta-and-ceres) (each built
+[Mercury](#mercury), [Venus](#venus), [the Moon](#the-moon), [Mars](#mars), the asteroids [Vesta and Ceres](#vesta-and-ceres) (each built
 from real spacecraft maps, with [Discoveries](#discoveries) to collect) or the Earth, where you pick
 anywhere from a globe (our own picture of the Earth), drop in and drive the real world in Google's
 photorealistic 3D tiles, arcade style ([worlds](#worlds); Google's tiles, a billed session, come
@@ -22,7 +22,7 @@ address, and the construction app is unchanged by it.
    opened on the Solar System, [the orrery](#picking-a-world-the-orrery), which `ORRERY_FIRST` in
    `orrery-first.js` would bring back). The globe spends nothing: one of the day's free Earth drives
    is used only at the first **Drive here** on the Earth. **Worlds** on the panel opens the orrery,
-   to pick the Moon, Mars, Vesta or Ceres; `?worlds=1` opens a page on it.
+   to pick the Moon, Mars, Vesta, Ceres, Mercury or Venus; `?worlds=1` opens a page on it.
    **The globe**: the Earth's opens on the whole Earth, slowly turning, facing your part of the world (going by
    your clock). Drag to spin it, scroll or pinch to zoom, right-drag or two fingers to tilt.
 2. **Pick a place**, any of these ways:
@@ -73,7 +73,7 @@ address, and the construction app is unchanged by it.
    runs**, flown in the plane through hoops over its real ground, with a boost tank, carve boosts and
    trick boosts, and so are Mars's, Vesta's and Ceres's, each its own way
    ([Hoop runs](#hoop-runs-the-moons-since-2026-11-26-marss-vestas-and-ceress-since-2026-11-27)).
-7. **Discoveries and the data lens** (on the Moon, Mars, Vesta and Ceres): glowing beacons at real
+7. **Discoveries and the data lens** (on the Moon, Mars, Vesta, Ceres, Mercury, Venus and Phobos): glowing beacons at real
    named places, the landing sites and the great craters, volcanoes and peaks, to drive or fly to and
    collect, each with a card of true facts and its height in the very data the ground is built from,
    in a collection book a world ([Discoveries](#discoveries)); and **L** (or **Heights**) colours the
@@ -1681,10 +1681,11 @@ Monica Pier, the kart drove on down the slope.
 ## Worlds
 
 At the top of the globe's panel, **Worlds** (with the world you're on, and how many drive there
-now) opens the Solar System, where the five worlds you can drive on are picked: the Earth,
-the Moon, Mars, Vesta and Ceres ([picking a world](#picking-a-world-the-orrery)). The Earth is
-Google's tiles; [the Moon](#the-moon), [Mars](#mars) and the asteroids
-[Vesta and Ceres](#vesta-and-ceres) are made in the page from NASA's maps (`src/drive-app/body.js`),
+now) opens the Solar System, where the eight worlds you can drive on are picked: the Earth,
+the Moon, Mars, Vesta, Ceres, Mercury, Venus and Phobos ([picking a world](#picking-a-world-the-orrery)). The Earth is
+Google's tiles; [the Moon](#the-moon), [Mars](#mars), [Mercury](#mercury), [Venus](#venus), Mars's moon
+[Phobos](#phobos) and the asteroids
+[Vesta and Ceres](#vesta-and-ceres) are made in the page from NASA's (and for Phobos ESA's) maps (`src/drive-app/body.js`),
 and are made the same way, so most of what's said of the Moon below is true of the others too, and of
 any world added after them. Vesta and Ceres are small and far from round, which takes two things more
 of them: an up of their own (a [level](#the-level-frame), not straight out from the middle) and a
@@ -1783,7 +1784,8 @@ with its icon ("Mars"), how many drive there now when there's anyone ("3 driving
 world's count from [who's driving now](#on-the-globe-whos-driving-now)), and "Worlds ›". Its label
 says it all to a screen reader ("Change world. On Mars now, 3 driving"); while a world's files are
 coming it reads "Loading Mars…" ("Loading the Moon…"), busy (`aria-busy`). It opens **the orrery**:
-the Solar System, the Sun with Mercury, Venus, the Earth and the Moon, Mars, the asteroid belt with
+the Solar System, the Sun with Mercury, Venus, the Earth and the Moon, Mars and Phobos (on Mars's
+pivot, as the Moon is on the Earth's: `parent` in orrery-bodies.js), the asteroid belt with
 Vesta and Ceres, and Jupiter, Saturn (with its rings), Uranus and Neptune, not to scale, the planets
 going round and turning (none of it with the system asking for less motion), drawn over the page's
 stars. It opens on the whole of it. **A world you can drive on, tapped or clicked** (its button, its
@@ -1795,8 +1797,11 @@ arrow keys along the worlds still pick, the sheet following, and Enter drives. A
 phone): what it is, its radius and gravity, how many are driving there now, up to four of its start
 spots (each flying the globe to it there), your party's friends there (**Join**, or "on its globe"
 for one looking at it from its globe), and **Drive on Mars** (or **Back to the Earth** for the
-world you're on, which also stops a switch to another still loading). Mercury and Venus are "not in
-the game yet", the giants have "no ground to drive on": their sheets say so, with no Drive. While
+world you're on, which also stops a switch to another still loading). The giants have "no ground to
+drive on": their sheets say so, with no Drive (none is "not in the game yet" since Venus). On a phone
+held upright the eight worlds' buttons are two rows of four, each 48 px tall; on its side,
+one row. Phobos's sheet gives its own gravity (0.0057 m/s², about 0.06% of the Earth's: `realGravity`)
+and says it's driven in the Moon's. While
 this visit's Earth drives are spent the Earth's sheet says so ("The Earth is used up for today"),
 and its Drive shows the [used-up notice](#what-a-visit-costs-and-how-its-capped) as the Earth
 always does. Each far world's sheet carries a line on the data its ground is built from and how many
@@ -1876,7 +1881,7 @@ Earth's says Discoveries are on the other four.
   credits), and the Earth's from NASA's Blue Marble (NASA Visible Earth, public domain) as the
   three-globe package (2.45.6, on npm) has it, fetched by the script, or a copy given with
   `--earth=`: in the game the Earth is Google's tiles, which can't be used as a picture like that.
-  Mercury, Venus and the giants are drawn in the page. The scene is built the first time it opens
+  The giants are drawn in the page. The scene is built the first time it opens
   and kept for the visit (freed as the page goes, `pagehide`).
 - **The world.** A Drive is main.js's `setWorld`, as the switch before it was: under reduced
   motion the globe's put at the world's orbit at once rather than flown in over 2.2 s.
@@ -1917,11 +1922,14 @@ throws is no storage, never an error).
 
 ### Adding a world
 
-1. **The list**: an entry in `WORLDS` (worlds.js). Its id is five letters at most (a drop-in's cell is
+1. **The list**: an entry in `WORLDS` (worlds.js). Its id is seven letters at most and is its pages' path (`/mercury/`; a drop-in's cell is
    `<world>:<row>:<column>`) and never changes; nor does its radius once anything's been counted on
    it, as the drop-in grid and the challenges' places are on a sphere of it. A world far from round
    gets a `level` and a `recentre` too ([Vesta and Ceres](#vesta-and-ceres)), and a world whose
-   heights reach further from its sphere than 32.7 km a `step`.
+   heights reach further from its sphere than 32.7 km a `step`. A world whose own gravity is too
+   weak to drive in is driven in another's (`gravity`) and keeps its own as `realGravity`, for the
+   orrery and its pages; one so small that the plane would lap it in seconds gets a `plane` (its
+   ceiling and top speed: [Phobos](#phobos)).
 2. **Its files**: a script like `scripts/make-mars.mjs` or `scripts/make-asteroids.mjs` (with an
    `npm run make-<id>`) making `drive/public/<id>/height.bin` (signed 16-bit little-endian metres, or
    steps, over the sphere, twice as many columns as rows, from 90° N and 180° W, each the middle of its
@@ -1956,9 +1964,12 @@ throws is no storage, never an error).
    worker/drive/achievements.js, and its icon in achievements.js's `ICONS`; progress.js and the page's
    grid follow the list) and its three badges.
 10. **Driving with others**: a new world's live play needs **a new version of the protocol**
-    (`worlddrive-live.v4`): the worlds each version knows (`KNOWN_WORLDS` in `live-protocol.js`)
-    are written out, never `WORLD_IDS`, so a page or room of today's never takes a sixth world's
-    places or cars for anything ([old pages](#on-every-world)). Then its grid (`CELL_DEGS`: an area
+    (Mercury's was `worlddrive-live.v4`, Venus's `v5`, Phobos's `v6`; a ninth world's is `v7`): the worlds each
+    version knows (`KNOWN_WORLDS` in `live-protocol.js`) are written out, never `WORLD_IDS`, so a
+    page or room of today's never takes a ninth world's places or cars for anything
+    ([old pages](#on-every-world)). The page offers the new version first (`PAGE_PROTOCOLS`), the
+    Worker's `offeredVersion` and the room's `X-Live-Version` parse (worker/drive/live.js) take it,
+    and src/drive-app/live.js's `version` starts at it. Then its grid (`CELL_DEGS`: an area
     about 11 km across, and its rooms' prefix, the world's id), its car's band (`STATE_RADII`: from
     3 km under its lowest to its highest and as high as a car can fly, apart from every other
     world's) and its places' heights (`PLACE_HEIGHTS`); its day's budget (`LIVE_<ID>_DAILY_BUDGET`
@@ -1967,7 +1978,8 @@ throws is no storage, never an error).
     `LIVE_WORLDS` is `WORLD_IDS`: a world left out of it is one you drive alone on (away to the
     rooms, its live parts hidden by `body[data-live='off']`).
 11. **Tests**: a UI test of its own (`test-drive-mars-ui.mjs` is the one to copy, or
-    `test-drive-asteroids-ui.mjs` for a world with a level), its values in the search pages' test
+    `test-drive-asteroids-ui.mjs` for a world with a level, or `test-drive-phobos-ui.mjs` for a pass
+    world with a level), the other worlds' UI tests' lists of the orrery's buttons, its values in the search pages' test
     (`WORLD_CHECKS`), and its heights for the Worker's tests.
 
 ## The Moon
@@ -2682,7 +2694,11 @@ were set on the old handling), so neither changes at all.
   spot or a searched place or where the car was put down, or within 93 m of a hardware site. Fewer on
   a phone (the effects' detail), meshes and boxes together.
 - **Tracks and dust.** `src/drive-tracks.js` lays a strip behind each rear wheel, a segment every
-  0.4 m, darker and wider while it slides. Where there's no air to blow them away (the Moon, Vesta,
+  0.4 m, deeper and wider while it slides. Each strip is drawn as a groove pressed into the ground,
+  not a flat colour: it multiplies over the ground ("2x multiply", so 0.5 leaves it as it is), so the
+  ground's own colour and grit show through, and its shader lights a sunk floor with tread, a wall
+  lit by the sun on one side and shaded on the other, and a raised lip at the edges, from the
+  scene's sun. Where there's no air to blow them away (the Moon, Vesta,
   Ceres: `trackLife` Infinity) they stay for good; Mars's thin wind fills them in over 90 s. Each
   wheel keeps its last 1,500 segments (600 m; half that on a phone), the oldest given up first, in
   the group that moves with the ground (carried on the asteroids' recentre), and they're kept when
@@ -2969,6 +2985,366 @@ posted with the visit and taken by `checkPasses` and `ghostFault`, then **Retry*
 back to the start with the gate where it was, not passed. It takes about 7 minutes in Chromium's
 software renderer, Vesta's ground drawing at about a frame and a half a second, so the car is moved
 by setting its speed and way rather than with held keys.
+
+## Mercury
+
+**Mercury**, picked in the orrery (**Worlds**, on the globe's panel), turns the globe to Mercury, the
+planet closest to the Sun: a whole planet made in the page as the Moon and Mars are
+([worlds](#worlds): the same `body.js` and `body-height.js`, with Mercury's numbers in worlds.js and
+its look in `LOOKS.mercury`). Its shapes are the real Mercury's down to a few kilometres, from the
+USGS's elevation model made from the stereo pictures of NASA's MESSENGER (in orbit 2011 to 2015), its
+greys MESSENGER's colour mosaic of the whole planet, and everything smaller made up, the same on every
+visit. It needs no Google tiles and no Maps key. (Since 2026-12-07: the owner asked for more planets,
+with the same detail as Mars.)
+
+### Going there
+
+- **Mercury**, picked in [the orrery](#picking-a-world-the-orrery), where it's first, closest to the
+  Sun. The first time, its two files are fetched (never before), the heights
+  (`/mercury/height.bin`, 8.3 MB) and the picture (`/mercury/colour.webp`, 0.98 MB), **Worlds** saying
+  "Loading Mercury…" meanwhile; if they don't come, a word says so, and the globe stays on the world
+  it was on. Then the globe turns to Mercury, over the Caloris basin's north-western rim (30° N 160°
+  E) the first time, else where it was looking when it left.
+- **Start spots**: a dozen (`MERCURY_SPOTS` in `src/drive-app/mercury-places.js`): Caloris Montes
+  (the rim of the Caloris basin, 1,550 km across), Pantheon Fossae (the "spider" of troughs in
+  Caloris's middle), the great cliffs Enterprise Rupes (about 1,000 km long and 3 km high, the
+  biggest known), Discovery Rupes and Beagle Rupes (which cuts through Sveinsdóttir crater),
+  Hokusai (a young crater whose rays reach across a hemisphere), Rachmaninoff (whose floor is the
+  lowest place in the map, 5.4 km under the reference sphere), Chao Meng-Fu at the south pole and
+  Prokofiev near the north, whose never-lit floors likely hold water ice, Kertész (bright hollows),
+  MESSENGER's impact site (54.44° N 149.88° W, where it crashed on 2015-04-30) and Raditladi (a young
+  peak ring). Latitudes are planetocentric, north positive, and longitudes east positive from −180
+  to 180, from the USGS's Gazetteer of Planetary Nomenclature (MESSENGER's own control network since
+  2010; older Mariner 10 era longitudes were west positive), the impact site NASA's.
+- **Search** finds Mercury's own places, all in the page: the spots and 30 more (`MERCURY_PLACES`,
+  42 in all: more basins, craters, plains, cliffs and valleys, the highest place, 2.45° S 9.46° W,
+  and the lowest, in Rachmaninoff), by their names or others ("MESSENGER" is its impact site,
+  "lowest point" Rachmaninoff). Typed coordinates are Mercury's ("Mercury coordinates").
+- **Recent places**: six of its own (`world-drive.recent-mercury`).
+- **A link**: `/?spot=mercury-hokusai` (any Mercury spot's id), or `/?at=31.46,-174.15&world=mercury`,
+  turns the globe to Mercury and pins the place. Each spot has a page of its own,
+  `/mercury/<slug>/` (`drive/site/mercury.js`), built and checked as Mars's are.
+- On Mercury the panel says "Pick anywhere on Mercury", its search "A crater, a cliff, or lat, lon"
+  (and, finding nothing, to try Caloris, Hokusai or Enterprise Rupes), and the credit, "Mercury:
+  NASA MESSENGER (USGS)" (`#mercury-credit`), is in the corner where Google's would be.
+
+### Driving there
+
+- **Gravity** is Mercury's, 3.7 m/s², 38% of the Earth's, nearly Mars's (`gravity: 3.7 / 9.81`), so a
+  jump hangs about as long as there, and scores are fair to the Earth's the same way.
+- **No air**: a black sky full of stars by day, no haze and no glow from space, as on the Moon; the
+  dust stays where it lands. **The sun** is fixed in the scene, low (about 25° up) and bright (the
+  ground's light 2.4, the vehicles' 3.3: from Mercury the real Sun is over twice as wide as from the
+  Earth and up to eleven times as bright), from the south-west. Mercury has no moons, so nothing else
+  hangs in its sky.
+- **Its light.** The ground is the picture's greys times a faint warm tint (`[ 1, 0.98, 0.95 ]`), with
+  the Moon's share of Lommel-Seeliger's light (0.15) and almost nothing where the sun doesn't reach
+  (0.03). **Dust** is Mercury's grey-brown (`0xa59d92`).
+- **Its ground** grips like the Moon's loose dust (`surface`: grip 0.45, oversteer 0.9), and its tyre
+  tracks stay for good, as nothing blows them away.
+- **No water**, and **boost pads** by the Moon's rules, as on the Moon and Mars.
+- **Its plane goes further**, as on Mars (`planeReach` 3: the Earth's top speed up to 600 m, three
+  times it at the ceiling; Caloris to the south pole is about 4,000 km), and the scene follows the car
+  every 10 km ([the moving recentre](#the-moving-recentre)).
+- **Challenges**: hoop courses on Mercury as on the Moon (`HOOP_WORLDS`, `SHAPES.mercury` the Moon's,
+  hoops 16 m across, `COURSES.mercury`), in amber and orange (`HOOP_THEMES.mercury`).
+- **M** goes back to Mercury's globe.
+
+### Driving with others on Mercury
+
+As on Mars, in Mercury's own rooms ([on every world](#on-every-world)): its areas are
+`mercury:BAND.COL`, bands 0.25° of latitude tall (10.6 km on its 2,439.4 km sphere), the cars sent
+Mercury-centred in its own frame, its own **Driving now** and dots on its globe
+(`/api/online?world=mercury`), and a party's friend there is "on Mercury" with **Go to** and **Join**.
+Its day's budget is its own, `LIVE_MERCURY_DAILY_BUDGET` (**3,000**), in DriveLimits' `live_mercury`.
+A car's state is checked against Mercury's band (`STATE_RADII.mercury`, 2,429.4 to 2,475.9 km out,
+overlapping no other world's) and a place against its heights (`PLACE_HEIGHTS.mercury`, −7 to +6.5
+km). A page since Mercury speaks **v4** of the protocol (`PROTOCOL_MERCURY`, `worlddrive-live.v4`),
+offering [ v4, v3, v2, v1, token ]; v4 knows all six worlds, v3 the first five, so a page from
+before Mercury is never let into its areas (a 400) and sees a friend there as on the globe. The room
+reads the version it's handed (`X-Live-Version`) as 1 to 4: when it read only up to 3, every v4
+page was taken for v1 and its hello refused, which is what `test-drive-live.mjs` caught. A drop-in
+is counted as Mercury's (`dropin:mercury`), its driving as its play time (`play_world:mercury`).
+
+### How it's made
+
+- **The heights** are the USGS's global elevation model from MESSENGER's stereo pictures (Mercury
+  MESSENGER Global DEM 665m v2, Becker et al. 2016: 23,040 × 11,520 signed 16-bit half metres over a
+  sphere of 2,439.4 km). `scripts/make-mercury.mjs` (`npm run make-mercury`) averages each 8 × 8 to 8
+  to the degree (5.3 km apart at the equator), turns them to start at 180° W (its projection is
+  centred on 180°, so its columns start at 0°: read the other way round, Rachmaninoff's floor came
+  out half a planet away), and rounds them to the metre: `drive/public/mercury/height.bin`, 2880 ×
+  1440, 8,294,400 bytes, from Rachmaninoff's floor, 5,362 m under the sphere, to 4,424 m over it.
+- **The picture** is MESSENGER's MDIS enhanced colour mosaic (665 m a pixel, 23,040 × 11,520), whose
+  colours are stretched to show the rocks apart (a vivid blue and orange no eye would see). The
+  script keeps each pixel's brightness and a tenth of its colour over Mercury's own warm grey, and
+  fits the brightness to the Moon picture's spread (Mercury reflects about as much light, 14% to the
+  Moon's 12%): the mosaic's darkest tenth, middle and brightest tenth made 108, 152 and 182 of 255,
+  rolled off softly over 200 (a plain gain of 1.5, the first try, turned Hokusai's rays and Beagle
+  Rupes's ground pure white in the sun). The mosaic's black gaps at the poles are filled from the
+  nearest row towards the equator. Averaged 4 × 4 as it streams in, then made 4096 × 2048, WebP at
+  quality 60: `drive/public/mercury/colour.webp`, 0.98 MB. The orrery's picture is `orrery/mercury.webp`.
+- **The made-up detail** is the Moon's sum with Mercury's numbers (`MERCURY_GROUND`, seed 4): its
+  craters about as many as the Moon's, a little deeper when small (0.18 of their width) and with flat
+  floors from 400 m across, the fresh ones bright, and rolling ground of 11 m over 1,100 m down to 0.1
+  m over 20 m. **Bumps you feel** as Mars's (0.25 m over 12 m and 0.1 m over 6 m, by a roughness
+  field 1.3 km across). **Ground up close** is the Moon's tile with its rays (`LOOKS.mercury.variety`,
+  dark between 0.17 and 0.3).
+- **The ground** is the Moon's quadtree on Mercury's sphere, a square over the horizon only past
+  ground 300 m lower than under the camera.
+- **Its Discoveries** (15: [Discoveries](#discoveries)) include MESSENGER's impact site, the one find
+  of the new kind `impact` ("Impact site"); its achievements are the other worlds' (Closest to the
+  Sun, Mercury regular, Sun-scorched, Mercury notes, Mercury atlas). Its icons and its loading
+  picture (`wait/mercury.webp`) were made with hi3D as the others were.
+
+### How Mercury is tested
+
+`npm run test:drive-mercury-ui`: the globe turned to Mercury, its search, a drop-in and a hop, its
+links and its orrery button, as Mars's are ([how Mars is tested](#how-mars-is-tested)). Its pages are
+`test-drive-seo.mjs`'s (`WORLD_CHECKS.mercury`), its finds `test-drive-finds.mjs`'s, its
+achievements and icons `test-drive-levels.mjs`'s, and its rooms and v4 `test-drive-live.mjs`'s.
+
+## Venus
+
+**Venus**, picked in the orrery (**Worlds**, on the globe's panel), turns the globe to Venus, the
+Earth's neighbour and near twin in size: a whole planet made in the page as Mercury and Mars are
+([worlds](#worlds): the same `body.js` and `body-height.js`, with Venus's numbers in worlds.js and
+its look in `LOOKS.venus`). Its shapes are the real Venus's down to about 13 km, from the radar
+altimeter of NASA's Magellan (in orbit 1990 to 1994, mapping through the clouds), its greys Magellan's
+radar mosaic, tinted, and everything smaller made up, the same on every visit. It needs no Google
+tiles and no Maps key. Like Mercury it's a Supporter Pass world (`pass: true` in worlds.js): without
+the pass, picking it opens the pass's sheet and the globe stays where it was. (Since 2026-12-07.)
+
+### Going there
+
+- **Venus**, picked in [the orrery](#picking-a-world-the-orrery), where it's second from the Sun and
+  the seventh of the eight worlds' buttons. The first time, its two files are fetched (never before), the
+  heights (`/venus/height.bin`, 8.3 MB) and the picture (`/venus/colour.webp`, 0.55 MB), **Worlds**
+  saying "Loading Venus…" meanwhile. Then the globe turns to Venus, over Atla Regio's volcanoes,
+  Maat Mons among them (0° 170° W), the first time, else where it was looking when it left.
+- **Start spots**: a dozen (`VENUS_SPOTS` in `src/drive-app/venus-places.js`): Maxwell Montes (the
+  highest mountains, about 11 km), the volcanoes Maat Mons and Sapas Mons, the plateau Lakshmi
+  Planum, Cleopatra crater on Maxwell's slope, Artemis Corona (the biggest corona, 2,600 km), the
+  rift Diana Chasma, the channel Baltis Vallis (about 6,800 km, the longest known), Mead (the
+  biggest crater, 270 km), the pancake domes of Seoritsu Farra, and the landing sites of Venera 13
+  (1982, the first colour photos) and Venera 9 (1975, the first photo from another planet). Latitudes
+  are planetocentric, north positive, longitudes east positive from −180 to 180, from the USGS's
+  Gazetteer of Planetary Nomenclature (which gives Venus's 0 to 360 east), the landers NASA's
+  (NSSDCA).
+- **Search** finds Venus's own places, all in the page (`VENUS_PLACES`: highlands, mountains,
+  volcanoes, calderas, coronae, rifts, plains, craters, the other Venera landers, and the
+  highest and lowest places in the map), by their names or others ("Venera 13" is its landing site,
+  "lowest point" Venus's lowest ground). Typed coordinates are Venus's ("Venus coordinates").
+- **Recent places**: six of its own (`world-drive.recent-venus`).
+- **A link**: `/?spot=venus-maat-mons` (any Venus spot's id), or `/?at=0.5,-165.4&world=venus`,
+  turns the globe to Venus and pins the place. Each spot has a page of its own, `/venus/<slug>/`
+  (`drive/site/venus.js`), built and checked as Mercury's are.
+- On Venus the panel says "Pick anywhere on Venus", its search "A volcano, a mountain, or lat, lon"
+  (and, finding nothing, to try Maat Mons, Maxwell Montes or Mead), and the credit, "Venus: NASA
+  Magellan (USGS)" (`#venus-credit`), is in the corner where Google's would be.
+
+### Driving there
+
+- **Gravity** is Venus's, 8.87 m/s², 90% of the Earth's (`gravity: 8.87 / 9.81`): a jump hangs about
+  1.05 times as long as on the Earth, so Venus is the one far world that isn't low-gravity, and the
+  orrery's sheet says its gravity is nearly the Earth's rather than promising long, slow hops.
+- **Thick air and no sun to be seen**: the light comes from the whole sky, dim and orange (the
+  clouds take out the blue, as Venera 13's photos show), with an orange sky of its own over the car
+  and a haze that hides the far hills (`LOOKS.venus`: `haze` half-way at 14 km, `sky`); from space,
+  the globe's glow is the pale yellow of its clouds. Venus has no moons, so nothing hangs in its sky.
+  **Dust** is a dark lava brown (`0x6e5238`).
+- **Its ground** is bare, rough lava, the best grip of the far worlds (`surface`: grip 0.75,
+  oversteer 0.5), and its tyre tracks stay a long while (`trackLife` 600 s): the wind at the ground is
+  a slow walk.
+- **No water**, and **boost pads** by the Moon's rules, as on the other far worlds.
+- **Its plane goes further** (`planeReach` 4.5, as Mars's: Maxwell Montes to Maat Mons is about 7,000
+  km), and the scene follows the car every 10 km ([the moving recentre](#the-moving-recentre)).
+- **Challenges**: hoop courses on Venus as on the Moon (`HOOP_WORLDS`, `SHAPES.venus` the Moon's,
+  hoops 16 m across, `COURSES.venus` and `COURSE_KMH.venus` 380 km/h cruising), in gold and
+  orange (`HOOP_THEMES.venus`); a course from a Venera site is themed as a landing.
+- **M** goes back to Venus's globe.
+
+### Driving with others on Venus
+
+As on Mercury, in Venus's own rooms ([on every world](#on-every-world)): its areas are
+`venus:BAND.COL`, bands 0.1° of latitude tall (10.6 km on its 6,051.8 km sphere), the cars sent
+Venus-centred in its own frame, its own **Driving now** and dots on its globe
+(`/api/online?world=venus`), and a party's friend there is "on Venus" with **Go to** and **Join**. Its
+day's budget is its own, `LIVE_VENUS_DAILY_BUDGET` (**3,000**), in DriveLimits' `live_venus`. A car's
+state is checked against Venus's band (`STATE_RADII.venus`, 6,043.8 to 6,094.3 km out: 3 km under its
+lowest ground to 30 km over its highest, under the Earth's 6,340 to 6,400 km and overlapping no
+other world's) and a place against its heights (`PLACE_HEIGHTS.venus`, −5 to +12.5 km). A page since
+Venus speaks **v5** of the protocol (`PROTOCOL_VENUS`, `worlddrive-live.v5`), offering [ v5, v4, v3,
+v2, v1, token ]; v5 knows the seven worlds before Phobos, v4 the first six, so a page from before Venus is never let
+into its areas (a 400) and sees a friend there as on the globe. The Worker's `offeredVersion` takes
+the five-version offer exactly, and the room reads `X-Live-Version` as 1 to 5. A drop-in is counted
+as Venus's (`dropin:venus`), its driving as its play time (`play_world:venus`). The admin page's map
+names a drop-in's cell by a Venus place within 900 km (`NEAR.venus`).
+
+### How it's made
+
+- **The heights** are Magellan's altimetry as the USGS has it (the GTDR, version 2: 8192 × 4096
+  signed 16-bit metres over a sphere of 6,051.0 km). `scripts/make-venus.mjs` (`npm run make-venus`)
+  takes 800 m off (heights over the IAU's mean radius, 6,051.8 km, the one its places are given on),
+  averages them to 8 to the degree (13.2 km apart at the equator), and fills the map's gaps (about 8%:
+  both poles past about 86° and the gaps between Magellan's swaths, after dropping the noisy pixels at
+  their edges and pits deeper than Diana Chasma) from the ground round them, coarser and coarser, so
+  they're smooth and meet their edges: `drive/public/venus/height.bin`, 2880 × 1440, 8,294,400 bytes,
+  from 3,050 m under the mean radius to 10,595 m over it on Maxwell Montes.
+- **The picture** is Magellan's radar mosaic (C3-MDIR, 2,025 m a pixel), which shows how strongly
+  the ground sent the radar back (rough lava and steep slopes bright, smooth plains dark), so
+  roughness, not colour: nobody can see Venus's ground from orbit. Its gaps and the near-black lines
+  across its swaths are filled as the heights' are, it's taken towards a middle grey (the highlands'
+  radar-bright "frost" rolled off) and tinted the warm grey-brown of the rock in the Venera landers'
+  photos; their orange is the light, which `LOOKS.venus` adds. Made 4096 × 2048, WebP:
+  `drive/public/venus/colour.webp`, 0.55 MB. The orrery's picture is `orrery/venus.webp`, made from it
+  as `scripts/make-orrery.mjs` makes the others.
+- **The made-up detail** is the Moon's sum with Venus's numbers (`VENUS_GROUND`, seed 5): far fewer
+  craters (Venus's thick air stops the small ones), shallow, with flat floors from 200 m across, and
+  rolling lava plains of 20 m over 1,800 m down to 0.2 m over 25 m. **Bumps you feel** a little
+  rougher than Mars's (0.3 m over 12 m and 0.14 m over 6 m, by a roughness field 1.2 km across).
+  **Ground up close** is the airless worlds' tile with no rays (`LOOKS.venus.variety`, dark between
+  0.12 and 0.2): Venus's plains are bare lava slabs, as the Venera photos show.
+- **The data lens** names Magellan's radar altimetry, resampled to an eighth of a degree, over the
+  6,051.8 km sphere (`LENS_WORDS.venus`).
+- **Its Discoveries** (15: [Discoveries](#discoveries)) include Artemis Corona, the one find of the new
+  kind `corona` ("Corona"); its achievements are the other worlds' (Under the clouds, Venus regular,
+  Pressure-proof, Venus notes, Venus atlas). Its icons and its loading picture (`wait/venus.webp`) are
+  the owner's.
+
+### How Venus is tested
+
+`npm run test:drive-venus-ui` (`scripts/test-drive-venus-ui.mjs`, port 5593): without the Supporter
+Pass, picking Venus opens the pass's sheet and stays on the Earth; with it (`?pro=1`, this computer
+only), the globe turned to Venus (its two files fetched only then, its credit alone, its glow from
+space and no sky over it from there), its search, a drop-in at Venera 13's landing site under its
+orange sky and haze, a hop, the frame following the car past `recentre`, M back and on to the Earth,
+its links and its orrery button (the seventh of the eight, its gravity said as nearly the Earth's), as
+Mars's and Mercury's are. Its pages are `test-drive-seo.mjs`'s (`WORLD_CHECKS.venus`), its finds
+`test-drive-finds.mjs`'s, its achievements and icons `test-drive-levels.mjs`'s, and its rooms, v5
+and budget `test-drive-live.mjs`'s.
+
+## Phobos
+
+**Phobos**, picked in the orrery (**Worlds**), turns the globe to Phobos, the bigger and nearer of
+Mars's two moons: a lumpy rock 26 × 22.8 × 18.2 km, made in the page as the other far worlds are
+(`body.js` and `body-height.js`, with Phobos's numbers in worlds.js and its look in `LOOKS.phobos`).
+Its shapes are the real Phobos's down to about 100 m, from the German Aerospace Center (DLR)'s shape
+model made from ESA's Mars Express stereo camera and NASA's Viking photographs, its greys the Viking
+orbiters' mosaic (Phil Stooke's, on the DLR's control, as the USGS has it), and everything smaller
+made up, the same on every visit. It needs no Google tiles and no Maps key. Like Mercury and Venus
+it's a Supporter Pass world (`pass: true`): without the pass, picking it opens the pass's sheet and the
+globe stays where it was. (Since 2026-12-07.)
+
+### Going there
+
+- **Phobos**, picked in [the orrery](#picking-a-world-the-orrery), where it goes round Mars (on Mars's
+  pivot, `parent: 'mars'` in orrery-bodies.js, drawn from its own shape, `orrery/phobos-height.bin`)
+  and is the last of the eight worlds' buttons. The first time, its two files are fetched (never
+  before), the heights (`/phobos/height.bin`, 8.3 MB) and the picture (`/phobos/colour.webp`, 0.7 MB).
+  Then the globe turns to Phobos, over Stickney's east rim on the side facing Mars (0° 30° W), the first
+  time, else where it was looking when it left.
+- **Start spots**: a dozen (`PHOBOS_SPOTS` in `src/drive-app/phobos-places.js`): Stickney (the great
+  crater, 9 km across) and Limtoc inside it, Under Mars (the point straight under Mars, 0° 0°), Hall
+  by the south pole, Kepler Dorsum, Laputa Regio, Lagado Planitia, Gulliver, Roche, Drunlo, Grildrig
+  by the north pole, and The far side (where Mars never rises, 0° 180°). Latitudes are
+  planetocentric, north positive, longitudes east positive from −180 to 180, from the USGS's Gazetteer
+  (which gives Phobos's 0 to 360 east). The IAU has named twenty places on Phobos, most after people
+  and places in Gulliver's Travels.
+- **Search** finds Phobos's own places (`PHOBOS_PLACES`: the named craters, the ridge, the region and
+  the plain, the grooves, the poles, and the highest and lowest ground in the shape model), by their
+  names or others ("Sub-Mars point" is Under Mars). Typed coordinates are Phobos's ("Phobos
+  coordinates").
+- **Recent places**: six of its own (`world-drive.recent-phobos`).
+- **A link**: `/?spot=phobos-stickney` (any Phobos spot's id), or `/?at=19,129&world=phobos`, turns
+  the globe to Phobos and pins the place. Each spot has a page of its own, `/phobos/<slug>/`
+  (`drive/site/phobos.js`), built and checked as Venus's are.
+- On Phobos the panel says "Pick anywhere on Phobos", its search "A crater, or lat, lon" (and, finding
+  nothing, to try Stickney, Hall, Gulliver or Under Mars), and the credit, "Phobos: ESA Mars Express
+  (DLR), NASA Viking (P. Stooke, USGS)" (`#phobos-credit`), is in the corner where Google's would be.
+
+### Driving there
+
+- **Not its own gravity.** Phobos's pull is about 0.0057 m/s², a 1,700th of the Earth's: anything
+  faster than about 41 km/h (11 m/s) would leave it for good. It's driven in the Moon's, 1.62 m/s²
+  (`gravity: 1.62 / 9.81`), and its own is kept as `realGravity` for the orrery's sheet (which says
+  both) and its pages. A hop is the Moon's.
+- **Mars in the sky** (`LOOKS.phobos.inSky: 'mars'`, `makeMars` in body.js): Phobos always turns the
+  same face to Mars, so Mars hangs still over the point at 0° 0° (the body frame's X, as the Earth is
+  over the Moon's), 42.4° across (3,389.5 km in radius, 9,378 km off: eighty times as wide as the full
+  Moon from the Earth), lit by the same sun as the ground, so it shows a phase, with a thin rim of its
+  dusty air. In Stickney it's about 49° from overhead; on the far side it's under the ground, which
+  hides it. Its picture is the orrery's (`orrery/mars.webp`, 1024 × 512, 0.1 MB), fetched only the
+  first time Mars is drawn, so nothing of it is asked for until someone drives on Phobos (every
+  world's body is made as the page opens). No air: no haze, no sky, the stars by day. **Dust** is a
+  dark grey (`0x6a625a`).
+- **A tiny world**: it's driven over a level spheroid 12.2 × 9.1 km (`level`), the scene follows the
+  car every 150 m (`recentre`, [the moving recentre](#the-moving-recentre)), and the ground is loose
+  dust over rubble (`surface`: grip 0.35, oversteer 0.9, tracks that stay).
+- **Its plane is held low and slow** (`plane: { ceiling: 3000, top: 400 }`, which main.js hands
+  src/plane.js as the driver's `planeCeiling` and `planeTop`): the Earth's climbs to 12 km at up to
+  12,000 km/h, which would lap Phobos in seconds and leave it twice as high as Phobos is wide. Here it
+  goes up to 3 km over the ground at 400 km/h at most, under the 480 km/h that would be orbital speed
+  in the game's gravity (√(1.62 × 11,100) m/s), so a lap takes about ten minutes. Course mode keeps
+  under the same ceiling.
+- **No water**, and **boost pads** by the Moon's rules.
+- **Challenges**: hoop courses on Phobos as on Vesta (`HOOP_WORLDS`, `SHAPES.phobos` Vesta's,
+  `HOOP_SHAPES.phobos` 10 to 20 hoops 220 to 400 m apart, 14 m across, `COURSES.phobos` and
+  `COURSE_KMH.phobos` 250 km/h cruising, 400 boosting), in red and rust (`HOOP_THEMES.phobos`).
+- **M** goes back to Phobos's globe.
+
+### Driving with others on Phobos
+
+In Phobos's own rooms ([on every world](#on-every-world)): its areas are `phobos:BAND.COL`, with
+60° cells (`CELL_DEGS.phobos`: 11.6 km on its 11.1 km sphere, about 11 km as every world's are), so fourteen rooms: three
+bands, six across the middle and four round each pole. Cars are sent in its own frame, with its own
+**Driving now** and dots on its globe (`/api/online?world=phobos`), and a party's friend there is "on
+Phobos". Its day's budget is its own, `LIVE_PHOBOS_DAILY_BUDGET` (**2,000**, less than the others'
+3,000: a pass world with fourteen rooms), in DriveLimits' `live_phobos`; the eight worlds' budgets add
+up to 78,000 of the 100,000 a day, leaving 22,000. A car's state is checked against Phobos's band
+(`STATE_RADII.phobos`, 4.6 to 44.6 km from its middle: 3 km under its lowest ground to 30 km over its
+highest, overlapping no other world's) and a place against its heights (`PLACE_HEIGHTS.phobos`, ±3.5
+km). A page since Phobos speaks **v6** of the protocol (`PROTOCOL_PHOBOS`, `worlddrive-live.v6`),
+offering [ v6, v5, v4, v3, v2, v1, token ]; v6 knows all eight worlds, v5 the first seven, so a page
+from before Phobos is never let into its areas and sees a friend there as on the globe. The Worker's
+`offeredVersion` takes the six-version offer exactly, and the room reads `X-Live-Version` as 1 to 6.
+A drop-in is counted as Phobos's (`dropin:phobos`); the admin page's map names a drop-in's cell by a
+Phobos place within 6 km (`NEAR.phobos`).
+
+### How it's made
+
+- **The heights** are the DLR's shape model (Willner et al. 2010, `Phobos_ME_HRSC_DEM_Global_2ppd`:
+  100 m a pixel over an 11,100 m sphere), sampled by its geotransform (it isn't quite 360° wide) and
+  bilinearly onto every far world's grid by `scripts/make-phobos.mjs` (`npm run make-phobos`):
+  `drive/public/phobos/height.bin`, 2880 × 1440, 8,294,400 bytes, from 2,940 m under the sphere (8.2
+  km from the middle, by Hall) to 2,917 m over it (14 km, its far end).
+- **The picture** is the Viking mosaic (`Phobos_Viking_Mosaic_40ppd_DLRcontrol`), averaged to
+  4096 × 2048 and evened out to the Moon's spread, as Vesta's and Ceres's are: how dark Phobos is (7%)
+  is its look's. `drive/public/phobos/colour.webp`, 0.7 MB. The orrery's picture and shape are
+  `orrery/phobos.webp` and `orrery/phobos-height.bin` (`node scripts/make-orrery.mjs --only=phobos`).
+- **The made-up detail** (`PHOBOS_GROUND`, seed 6): crowded, fresh-edged craters from 250 m down (in
+  so little gravity nothing slumps), and gentle rolls under them.
+- **The data lens** names the DLR's model over the game's 12.2 × 9.1 km spheroid (`LENS_WORDS.phobos`).
+- **Its Discoveries** (13: [Discoveries](#discoveries)): Stickney, Limtoc, Hall, Gulliver, Roche,
+  Shklovsky, Kepler Dorsum, Laputa Regio, Lagado Planitia, the grooves, Under Mars, the far side and
+  the highest ground (the lowest is told on Hall's card: the two are 1.2 km apart, and finds are kept
+  2 km apart); its achievements are the other worlds' (Moon of Mars, Phobos regular, Marsrise, Phobos
+  notes, Phobos atlas). Its icons, its loading picture (`wait/phobos.webp`) and its cards are the
+  owner's.
+
+### How Phobos is tested
+
+`npm run test:drive-phobos-ui` (`scripts/test-drive-phobos-ui.mjs`, port 5594): without the Supporter
+Pass, picking Phobos opens the pass's sheet and stays on the Earth with nothing of it (or of Mars's
+picture) fetched; with it (`?pro=1`), the globe turned to Phobos (its two files fetched only then,
+its credit alone, no sky and no Mars from space), its search, a drop-in under Mars (the Moon's
+gravity, Mars overhead and 42° across, its plane held to `plane`), a hop, the frame following the car
+past `recentre`, Mars about 49° from overhead in Stickney and under the ground on the far side,
+drop-ins by the poles (Grildrig, Hall, the south pole) that reach driving, M back and on to the
+Earth, its links and its orrery button (the last of the eight, its sheet giving both gravities).
+`TEST_SCREENSHOTS=<folder>` saves pictures of Mars in its sky. Its pages are `test-drive-seo.mjs`'s
+(`WORLD_CHECKS.phobos`), its finds `test-drive-finds.mjs`'s, its achievements and icons
+`test-drive-levels.mjs`'s, and its rooms, v6 and budget `test-drive-live.mjs`'s.
 
 ## Data lens
 

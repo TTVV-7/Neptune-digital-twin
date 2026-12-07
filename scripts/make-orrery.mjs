@@ -1,21 +1,23 @@
-// node scripts/make-orrery.mjs [--earth=<picture>]: makes drive/public/orrery/, the small pictures the
+// node scripts/make-orrery.mjs [--earth=<picture>] [--only=<id>,...]: makes drive/public/orrery/, the small pictures the
 // orrery (src/drive-app/orrery.js, the Solar System the worlds are picked from) puts on its worlds,
 // fetched only the first time it opens:
 //
-// - {moon,mars,vesta,ceres}.webp: 1024 × 512, from 180° W, made from the game's own pictures
+// - {moon,mars,vesta,ceres,mercury,venus,phobos}.webp: 1024 × 512, from 180° W, made from the game's own pictures
 //   (drive/public/<world>/colour.webp, 4096 × 2048: scripts/make-moon.mjs, make-mars.mjs,
-//   make-asteroids.mjs), so they're the same NASA maps with the same credits (worlds.js `credit`).
+//   make-asteroids.mjs, make-mercury.mjs, make-venus.mjs, make-phobos.mjs), so they're the same NASA maps with the same credits (worlds.js `credit`).
 // - earth.webp: 1024 × 512, from NASA's Blue Marble (NASA Visible Earth: public domain), as the
 //   three-globe package's example has it (example/img/earth-blue-marble.jpg, 4096 × 2048: the
 //   package's tarball on npm, EARTH below), or a copy given with --earth=. In the game the Earth is
 //   Google's photorealistic 3D tiles, which may not be used as a picture like this.
-// - {vesta,ceres}-height.bin: their shapes, 360 × 180 little-endian signed 16-bit heights, 1° each,
+// - {vesta,ceres,phobos}-height.bin: their shapes, 360 × 180 little-endian signed 16-bit heights, 1° each,
 //   rows from 90° N and columns from 180° W, each the mean of the game's heights
 //   (drive/public/<world>/height.bin, 2880 × 1440, 8 to the degree) under it, in the game's own steps
-//   (worlds.js `heights.step`: Vesta's are in 2 m, Ceres's in metres) over the world's sphere
-//   (worlds.js `radius`). 129,600 bytes each.
+//   (worlds.js `heights.step`: Vesta's are in 2 m, Ceres's and Phobos's in metres) over the world's
+//   sphere (worlds.js `radius`). 129,600 bytes each.
 //
-// The other worlds (Mercury, Venus and the giants) are drawn in the page (orrery.js), with no files.
+// --only= makes only those (say --only=phobos for a world just added), leaving the rest as they are.
+//
+// The other worlds (Venus and the giants) are drawn in the page (orrery.js), with no files.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -24,7 +26,7 @@ import { WORLDS } from '../src/drive-app/worlds.js';
 
 const SIZE = [ 1024, 512 ];
 const QUALITY = 82;
-const SHAPES = [ 'vesta', 'ceres' ];
+const SHAPES = [ 'vesta', 'ceres', 'phobos' ];
 // The grid the shapes are kept on.
 const COLUMNS = 360;
 const ROWS = 180;
@@ -38,6 +40,8 @@ const given = Object.fromEntries( process.argv.slice( 2 ).map( arg => arg.replac
 const root = new URL( '../drive/public/', import.meta.url );
 const out = new URL( 'orrery/', root );
 mkdirSync( out, { recursive: true } );
+const only = given.only ? new Set( given.only.split( ',' ) ) : null;
+const wanted = id => ! only || only.has( id );
 
 // --- the pictures ---
 
@@ -50,8 +54,8 @@ async function picture( source, name ) {
 
 }
 
-await picture( given.earth ? readFileSync( given.earth ) : await earth(), 'earth' );
-for ( const id of [ 'moon', 'mars', 'vesta', 'ceres' ] ) {
+if ( wanted( 'earth' ) ) await picture( given.earth ? readFileSync( given.earth ) : await earth(), 'earth' );
+for ( const id of [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ].filter( wanted ) ) {
 
 	await picture( readFileSync( new URL( `.${ WORLDS[ id ].picture }`, root ) ), id );
 
@@ -59,7 +63,7 @@ for ( const id of [ 'moon', 'mars', 'vesta', 'ceres' ] ) {
 
 // --- the shapes ---
 
-for ( const id of SHAPES ) {
+for ( const id of SHAPES.filter( wanted ) ) {
 
 	const { columns, rows, url } = WORLDS[ id ].heights;
 	const bytes = readFileSync( new URL( `.${ url }`, root ) );

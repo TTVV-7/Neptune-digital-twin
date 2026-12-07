@@ -138,6 +138,51 @@ const CERES_SHOTS = {
 	juling: { vehicle: 'go-kart', look: 135 },
 	kait: { vehicle: 'muscle-car', look: 315 },
 };
+const MERCURY_SHOTS = {
+	'caloris-montes': { vehicle: 'muscle-car', look: 315 },
+	'pantheon-fossae': { vehicle: 'go-kart', look: 135 },
+	'enterprise-rupes': { vehicle: 'muscle-car', look: 135 },
+	'discovery-rupes': { vehicle: 'go-kart', look: 315 },
+	'beagle-rupes': { vehicle: 'muscle-car', look: 135 },
+	hokusai: { vehicle: 'go-kart', look: 135 },
+	rachmaninoff: { vehicle: 'muscle-car', look: 315 },
+	'chao-meng-fu': { vehicle: 'go-kart', look: 135 },
+	prokofiev: { vehicle: 'muscle-car', look: 135 },
+	kertesz: { vehicle: 'go-kart', look: 315 },
+	messenger: { vehicle: 'muscle-car', look: 135 },
+	raditladi: { vehicle: 'go-kart', look: 135 },
+};
+// Venus's: first tries, in turn, as Mercury's were, to be looked at when its cards are drawn.
+const VENUS_SHOTS = {
+	'maxwell-montes': { vehicle: 'muscle-car', look: 135 },
+	'maat-mons': { vehicle: 'go-kart', look: 135 },
+	'sapas-mons': { vehicle: 'muscle-car', look: 315 },
+	'lakshmi-planum': { vehicle: 'go-kart', look: 315 },
+	cleopatra: { vehicle: 'muscle-car', look: 135 },
+	'artemis-corona': { vehicle: 'go-kart', look: 135 },
+	'diana-chasma': { vehicle: 'muscle-car', look: 315 },
+	'baltis-vallis': { vehicle: 'go-kart', look: 135 },
+	mead: { vehicle: 'muscle-car', look: 315 },
+	'seoritsu-farra': { vehicle: 'go-kart', look: 135 },
+	'venera-13': { vehicle: 'muscle-car', look: 135 },
+	'venera-9': { vehicle: 'go-kart', look: 315 },
+};
+// Phobos's: first tries, in turn, as Venus's were, to be looked at when its cards are drawn. On the
+// side facing Mars it's in the sky (looks.js, inSky), so most look its way.
+const PHOBOS_SHOTS = {
+	stickney: { vehicle: 'muscle-car', look: 135 },
+	'sub-mars': { vehicle: 'go-kart', look: 135 },
+	limtoc: { vehicle: 'muscle-car', look: 315 },
+	hall: { vehicle: 'go-kart', look: 315 },
+	'kepler-dorsum': { vehicle: 'muscle-car', look: 135 },
+	'laputa-regio': { vehicle: 'go-kart', look: 135 },
+	'lagado-planitia': { vehicle: 'muscle-car', look: 315 },
+	gulliver: { vehicle: 'go-kart', look: 135 },
+	roche: { vehicle: 'muscle-car', look: 315 },
+	drunlo: { vehicle: 'go-kart', look: 135 },
+	grildrig: { vehicle: 'muscle-car', look: 135 },
+	'anti-mars': { vehicle: 'go-kart', look: 315 },
+};
 // And what every one has, unless its own says otherwise: the field of view (°, driving's own); where
 // on the card the ride and the Earth are (rideAt, earthAt: across and up, -1 to 1, both on the
 // right, the words' side clear); how far the ride's turned from facing away from the camera (°);
@@ -149,12 +194,16 @@ const MOON_EARTH_HIGHEST = 56;
 // how its places' are framed, and where its globe looks on its own page's (lat, lon: the middle of
 // the view; nearer: a share of the globe's own distance): the Moon's near side; Mars's Tharsis
 // volcanoes and Valles Marineris; Vesta's Rheasilvia, its central peak on the limb; Ceres's Occator
-// and its bright spots.
+// and its bright spots; Mercury's Caloris; Venus's Atla Regio, Maat Mons among its volcanoes;
+// Phobos's Stickney, on the side that faces Mars.
 const WORLD_CARDS = {
 	moon: { real: 'The real Moon, from NASA', gravity: 'A sixth of the gravity', shots: MOON_SHOTS, globe: { lat: 10, lon: 8, nearer: 0.9 } },
 	mars: { real: 'The real Mars, from NASA', gravity: '38% of the gravity', shots: MARS_SHOTS, globe: { lat: - 2, lon: - 88, nearer: 0.9 } },
 	vesta: { real: 'The real Vesta, from NASA\'s Dawn', gravity: '2.5% of the gravity', shots: VESTA_SHOTS, globe: { lat: - 40, lon: 80, nearer: 0.9 } },
 	ceres: { real: 'The real Ceres, from NASA\'s Dawn', gravity: '2.9% of the gravity', shots: CERES_SHOTS, globe: { lat: 15, lon: - 120, nearer: 0.9 } },
+	mercury: { real: 'The real Mercury, from NASA\'s MESSENGER', gravity: '38% of the gravity', shots: MERCURY_SHOTS, globe: { lat: 25, lon: 160, nearer: 0.9 } },
+	venus: { real: 'The real Venus, from NASA\'s Magellan', gravity: '90% of the gravity', shots: VENUS_SHOTS, globe: { lat: 0, lon: - 170, nearer: 0.9 } },
+	phobos: { real: 'The real Phobos, from ESA\'s Mars Express', gravity: 'Driven in the Moon\'s gravity', shots: PHOBOS_SHOTS, globe: { lat: 0, lon: - 40, nearer: 0.9 } },
 };
 for ( const id of OFF_EARTH ) if ( ! WORLD_CARDS[ id ] ) throw new Error( `No cards for ${ id }: add it to WORLD_CARDS` );
 // The cards are photographs, which a PNG keeps large: under this many bytes each, fewer colours
@@ -461,7 +510,7 @@ async function drawWorld( world, which ) {
 // over it: a PNG's data URL.
 async function worldGround( page, base, world, place, shot ) {
 
-	await page.goto( `${ base }/?spot=${ place.spot }` );
+	await page.goto( `${ base }/?spot=${ place.spot }&pro=1` );
 	await page.waitForFunction( ( [ id, world ] ) => window.drive?.world === world && window.drive.panel.pinned?.id === id && ! window.drive.globe.flight, [ place.spot, world ], { timeout: 120000 } );
 	await page.evaluate( () => {
 
@@ -478,7 +527,7 @@ async function worldGround( page, base, world, place, shot ) {
 // The world from space, as the globe shows it once turned there, on the right of the card.
 async function worldGlobe( page, base, world ) {
 
-	await page.goto( base );
+	await page.goto( `${ base }/?pro=1` );
 	await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 120000 } );
 	await page.evaluate( id => window.drive.setWorld( id ), world );
 	await page.waitForFunction( id => window.drive.world === id && ! window.drive.globe.flight, world, { timeout: 120000 } );
@@ -512,6 +561,9 @@ async function snapshot( page, world ) {
 
 	}, world, { polling: 'raf', timeout: 300000 } );
 	await page.addStyleTag( { content: 'body > :not( #app ) { display: none !important; }' } );
+	// No Discovery's beacon: the card's spot is the find's own place, so the camera would be in its
+	// glow (the game drops in APPROACH m off, facing it).
+	await page.evaluate( () => window.drive.finds?.setMode( 'dropping' ) );
 	await page.evaluate( () => new Promise( resolve => requestAnimationFrame( () => requestAnimationFrame( resolve ) ) ) );
 	const png = await page.screenshot( { type: 'png', timeout: 120000 } );
 	return `data:image/png;base64,${ png.toString( 'base64' ) }`;
@@ -601,14 +653,16 @@ async function smallPng( shot ) {
 function worldCardHtml( { world, photo, place = null } ) {
 
 	const { real, gravity } = WORLD_CARDS[ world ];
+	// Pass worlds (worlds.js) come with the Supporter Pass, so their cards don't say free.
+	const how = WORLDS[ world ]?.pass ? 'With the Supporter Pass' : 'Free in your browser';
 	const words = place
 		? `<p class="small-logo">World <b>Drive</b></p>
 			<h1 class="place${ place.title.length > 40 ? ' long' : '' }">${ esc( place.title ) }</h1>
 			<p class="region">${ esc( place.region ) }</p>
-			<p class="chips"><span>${ esc( real ) }</span><span>Free in your browser</span></p>`
+			<p class="chips"><span>${ esc( real ) }</span><span>${ how }</span></p>`
 		: `<h1 class="logo">World <b>Drive</b></h1>
 			<p class="tagline">Drive ${ esc( onWorld( world ) ) }.</p>
-			<p class="chips"><span>${ esc( real ) }</span><span>${ esc( gravity ) }</span><span>Free in your browser</span></p>`;
+			<p class="chips"><span>${ esc( real ) }</span><span>${ esc( gravity ) }</span><span>${ how }</span></p>`;
 	return `<!doctype html><html><head><meta charset="utf-8"><style>
 		* { box-sizing: border-box; }
 		html, body { margin: 0; width: ${ CARD[ 0 ] }px; height: ${ CARD[ 1 ] }px; overflow: hidden; }

@@ -28,7 +28,7 @@ export const NEAR = 5000;
 
 // Each world's words. `short`: the dataset in a word, for the live readout. `datum`: what the heights
 // are over, in a sentence; `here`: the same, short, for the readout. `source`: what the game did to
-// which dataset (scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs say so in their headers).
+// which dataset (scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs, make-mercury.mjs, make-venus.mjs, make-phobos.mjs say so in their headers).
 export const LENS_WORDS = {
 	moon: {
 		short: 'LOLA',
@@ -53,6 +53,24 @@ export const LENS_WORDS = {
 		datum: 'the game\'s 482 × 446 km reference spheroid for Ceres',
 		here: 'the spheroid',
 		source: 'Heights: NASA Dawn, DLR HAMO terrain model (60 px/°), resampled to a 1/8° grid (~1 km), above a 482 × 446 km spheroid.',
+	},
+	mercury: {
+		short: 'MESSENGER',
+		datum: 'Mercury\'s 2,439.4 km reference sphere',
+		here: 'the reference sphere',
+		source: 'Heights: NASA MESSENGER, USGS global stereo DEM (665 m), resampled to a 1/8° grid (~5.3 km), above a 2,439.4 km sphere.',
+	},
+	venus: {
+		short: 'Magellan',
+		datum: 'a 6,051.8 km sphere, Venus\'s mean radius',
+		here: 'the mean radius',
+		source: 'Heights: NASA Magellan radar altimetry, USGS global topography (GTDR, 4,641 m), resampled to a 1/8° grid (~13 km), gaps filled, above a 6,051.8 km sphere.',
+	},
+	phobos: {
+		short: 'DLR',
+		datum: 'the game\'s 12.2 × 9.1 km reference spheroid for Phobos',
+		here: 'the spheroid',
+		source: 'Heights: ESA Mars Express HRSC and NASA Viking, DLR shape model (100 m, over an 11.1 km sphere), resampled to a 1/8° grid (~24 m), above a 12.2 × 9.1 km spheroid.',
 	},
 };
 

@@ -264,7 +264,7 @@ export const MARS_DRIVING = [
 	'<b>38% of the gravity.</b> A jump goes as high as on the Earth and lasts about 1.6 times as long, so there\'s time for more spins and flips (each is worth fewer points, to be fair to the Earth\'s).',
 	'<b>A butterscotch sky.</b> A dusty yellow-brown, hazy far off, with a paler glow round the sun, which is always from the south-west, about 34° up, wherever you are. Phobos, one of Mars\'s two moons, hangs in it to the north-east, lit by the same sun: where it is in the sky is made up, and past 69° north or south it\'s never in sight.',
 	'<b>No water and no roads.</b> Dust and rock to the horizon: plains, crater rims, canyon walls and the slopes of volcanoes.',
-	'<b>With others.</b> See who\'s driving near you on Mars, in Mars\'s own rooms, or bring friends in a party, wherever each of you is: a friend on the Earth, the Moon, Vesta or Ceres is a tap away. Mars\'s globe shows where others are driving now: those who let drivers nearby see them. Mars\'s daily allowance for driving with others is smaller than the Earth\'s, so on a busy day it\'s back after midnight UTC. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
+	'<b>With others.</b> See who\'s driving near you on Mars, in Mars\'s own rooms, or bring friends in a party, wherever each of you is: a friend on the Earth, the Moon, Mercury, Venus, Vesta or Ceres is a tap away. Mars\'s globe shows where others are driving now: those who let drivers nearby see them. Mars\'s daily allowance for driving with others is smaller than the Earth\'s, so on a busy day it\'s back after midnight UTC. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
 ];
 
 // The rest of what Mars's pages say (build.js): its page's title, description and words, the line
@@ -283,8 +283,8 @@ export const MARS_SITE = {
 	first: 'whose summit is the highest place on Mars',
 	data: 'It\'s a whole planet, from pole to pole, its heights from over 8 km below the areoid in Hellas to over 21 km above it on Olympus Mons, made in your browser from a little over 9 MB of data, so it needs no map service: the globe\'s search knows Mars\'s own places, its volcanoes, canyons, craters, plains and landing sites, by name.',
 	elsewhere: {
-		heading: 'And the Earth and the Moon',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a> too, in a sixth of the Earth\'s gravity, with the Earth in its black sky.',
+		heading: 'And the Earth, the Moon, Mercury, Venus, Vesta and Ceres',
+		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a> too, in a sixth of the Earth\'s gravity, with the Earth in its black sky, and to <a href="/mercury/">Mercury</a>, <a href="/venus/">Venus</a>, <a href="/vesta/">Vesta</a> and <a href="/ceres/">Ceres</a>.',
 	},
 	// Where on it a place is, as its pages say.
 	coordinates: 'areocentric latitude and longitude, north and east positive',
