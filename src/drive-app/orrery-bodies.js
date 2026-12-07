@@ -5,9 +5,10 @@
 //
 // Orbits and sizes are squeezed so the whole family fits one screen (scene units, not to scale);
 // distances from the Sun (AU), gravity, radius and the length of a day are the real ones. `ground`:
-// 'drive' (a world in the game), 'later' (solid ground, not in the game yet: none since Venus) or 'none' (a giant, no
+// 'drive' (a world in the game), 'later' (solid ground, not in the game yet: none since Venus and Phobos) or 'none' (a giant, no
 // ground). `start`: where along its orbit it is when the orrery opens (°). `spin`: how fast it turns,
-// for show. A world's picture is under /orrery/ (scripts/make-orrery.mjs), Vesta's and Ceres's
+// for show. `parent`: what it goes round, if not the Sun (the Moon's the Earth, Phobos's Mars). A
+// world's picture is under /orrery/ (scripts/make-orrery.mjs), Vesta's, Ceres's and Phobos's
 // shapes too (`shape`: 360 × 180 heights, in their worlds.js `heights.step`); the giants are banded
 // drawn in the page.
 
@@ -47,6 +48,12 @@ const DRIVABLE = {
 		orbit: 7, size: 0.58, au: 0.72, spin: 0.15, start: 125, day: '117 days',
 		lede: 'Under its thick clouds, mapped by NASA\'s Magellan radar: Maxwell Montes, the great volcano Maat Mons and the Venera landers\' sites, in orange light.',
 	},
+	// A moon of Mars, as the Moon is the Earth's: round it, far bigger than it is (it's 26 km long, Mars
+	// 6,780 km across), and far from round, as Vesta is (its shape: make-orrery.mjs).
+	phobos: {
+		parent: 'mars', orbit: 0.78, size: 0.09, au: 1.52, spin: 0.3, start: 250, day: '7 h 39 min', shape: true,
+		lede: 'The bigger of Mars\'s two moons, a lumpy rock 26 km long, its shape from ESA\'s Mars Express: the giant crater Stickney, long grooves, and Mars filling the sky.',
+	},
 };
 
 // The worlds you can drive on, in worlds.js's order (the radios' order).
@@ -61,7 +68,10 @@ const DRIVE = WORLD_IDS.map( id => {
 		ground: 'drive',
 		name: world.name,
 		heading: TheWorld( id ),
-		gravity: ( world.gravity ?? 1 ) * EARTH_GRAVITY,
+		// Its own gravity (m/s²), and the game's where it's driven in another's (Phobos's, too weak to
+		// drive in, is driven in the Moon's: worlds.js's realGravity).
+		gravity: world.realGravity ?? ( world.gravity ?? 1 ) * EARTH_GRAVITY,
+		gameGravity: ( world.gravity ?? 1 ) * EARTH_GRAVITY,
 		radius: Math.round( world.radius / 1000 ),
 		picture: `${ ORRERY_FILES }${ id }.webp`,
 		shape: extra.shape ? { url: `${ ORRERY_FILES }${ id }-height.bin`, step: world.heights?.step ?? 1, radius: world.radius } : null,
@@ -101,4 +111,5 @@ export const ICONS = {
 	ceres: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12.4" cy="7.6" r="1.6" fill="currentColor"/><circle cx="14.6" cy="9.8" r=".8" fill="currentColor"/><path d="M5.2 11.8a3.4 3.4 0 0 0 4.4 1.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
 	mercury: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="6.8" cy="12.6" r="1.2" fill="currentColor"/><circle cx="11.6" cy="14" r=".8" fill="currentColor"/></svg>',
 	venus: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 8.2c2.4-1 4.4.6 6.8-.2 1.8-.6 3.2-1.4 5.2-.8M3.6 12.2c2.6.8 4.8-.6 7.2.2 1.6.5 3 1.2 5.4.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+	phobos: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3.4 9.2C3.8 5.6 7.4 3.8 11.2 4.2c3.6.4 6 2.6 5.6 5.8-.4 3.4-3.4 5.8-7.2 5.6-3.8-.2-6.6-2.8-6.2-6.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.6" cy="9.4" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M11 7.4l4 1.2M11.4 10.6l3.6 .8" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>',
 };

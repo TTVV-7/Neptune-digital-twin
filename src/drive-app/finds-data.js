@@ -1,5 +1,5 @@
 // Discoveries (docs/world-drive.md, "Discoveries"): real, named places on the Moon, Mars, Vesta,
-// Ceres, Mercury and Venus that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
+// Ceres, Mercury, Venus and Phobos that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
 // and its height in the very data the ground is built from. Called "Discoveries" on screen only: in
 // the code they're `finds` everywhere, since "discoveries" already means a player's first drives in
 // the Earth's areas and spots (levels.js's XP.area and XP.spot, the Worker's `discoveries` table).
@@ -30,7 +30,7 @@
 // for the same height sits beside the one measured here, { h (m), by (whose figure), source }, so the
 // card can say why the two differ.
 
-import { CERES, MARS, MERCURY, MOON, VENUS, VESTA } from './worlds.js';
+import { CERES, MARS, MERCURY, MOON, PHOBOS, VENUS, VESTA } from './worlds.js';
 
 // The kinds, as the card and the book say them, and each one's icon.
 export const KINDS = {
@@ -757,12 +757,106 @@ export const FINDS = [
 		],
 		published: { h: 11000, by: 'NASA ("almost 11 km above mean planetary radius")', source: 'NASA' },
 	},
+	// --- Phobos: the DLR's shape model (ESA Mars Express, NASA Viking), the Viking orbiters' pictures ---
+
+	{
+		id: 'phobos-stickney', world: PHOBOS, kind: 'crater', relief: 5,
+		facts: [
+			fact( 'About 9 km across: by far the biggest crater on Phobos, a moon only about 26 km long.', 'site:phobos.js' ),
+			fact( 'Named after Angeline Stickney, the wife of Asaph Hall, who discovered Phobos.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-limtoc', world: PHOBOS, kind: 'crater', relief: 2,
+		facts: [
+			fact( 'A 2 km crater inside Stickney: a crater in a crater.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Limtoc, a general in Lilliput in Gulliver\'s Travels.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-hall', world: PHOBOS, kind: 'crater', relief: 3,
+		facts: [
+			fact( 'A crater about 5.4 km across, near Phobos\'s south pole.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Asaph Hall, the American astronomer who discovered both of Mars\'s moons.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Just by it is the ground nearest Phobos\'s middle, about 8.2 km out.', 'region' ),
+		],
+	},
+	{
+		id: 'phobos-gulliver', world: PHOBOS, kind: 'crater', relief: 3,
+		facts: [
+			fact( 'A crater about 5.5 km across in Phobos\'s north.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Lemuel Gulliver, who visits Lilliput and the flying island of Laputa in Jonathan Swift\'s book.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-roche', world: PHOBOS, kind: 'crater', relief: 2,
+		facts: [
+			fact( 'A crater about 2.3 km across, on the side of Phobos away from Mars.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Édouard Roche, the French astronomer.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-shklovsky', world: PHOBOS, kind: 'crater', relief: 2,
+		facts: [
+			fact( 'A crater about 2 km across, by the little plain Lagado Planitia.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Iosif Shklovsky, the Soviet astronomer.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-kepler-dorsum', world: PHOBOS, kind: 'mountain', relief: 3,
+		facts: [
+			fact( 'A ridge about 15 km long, on the side of Phobos that faces Mars.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Johannes Kepler, the astronomer who worked out how the planets move.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-laputa-regio', world: PHOBOS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Named after Laputa, the flying island in Gulliver\'s Travels, whose astronomers had found two moons of Mars.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-lagado-planitia', world: PHOBOS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'The only plain named on Phobos, about 4 km across.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Lagado, the city under the flying island of Laputa in Gulliver\'s Travels.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'phobos-grooves', world: PHOBOS, kind: 'trough', relief: null,
+		facts: [
+			fact( 'Long, parallel grooves score Phobos. They may be stretch marks: Mars\'s pull is slowly tearing it apart.', 'NASA' ),
+			fact( 'Phobos is spiralling in toward Mars, and may break up into a ring round it in tens of millions of years.', 'UC Berkeley' ),
+		],
+		seeing: 'Most grooves are only a few hundred metres wide and tens of metres deep: the map shows the biggest only softly.',
+	},
+	{
+		id: 'phobos-sub-mars', world: PHOBOS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Mars fills the sky here, about 42° across: some 80 times as wide as the full Moon looks from the Earth.', 'region' ),
+			fact( 'Phobos always keeps this face toward Mars, and goes round it every 7 hours 39 minutes.', 'NASA' ),
+			fact( 'Japan\'s MMX, launched in October 2026, plans to land a rover on Phobos and bring samples of it to the Earth.', 'JAXA' ),
+		],
+	},
+	{
+		id: 'phobos-anti-mars', world: PHOBOS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'From here Mars is never seen: it\'s always under the horizon, on the other side of Phobos.', 'region' ),
+		],
+	},
+	{
+		id: 'phobos-highest', world: PHOBOS, kind: 'highest', relief: null,
+		facts: [
+			fact( 'The farthest Phobos\'s ground gets from its middle: about 14 km out, at the far end of its long axis.', 'region' ),
+			fact( 'Its real escape speed is only about 11 m/s, 41 km/h: drive that fast and you\'d leave it for good. Here it\'s the Moon\'s gravity.', 'NASA' ),
+		],
+	},
 ];
 
 export const FIND_IDS = new Set( FINDS.map( find => find.id ) );
 
 // The finds of each world they're on, by id, in the list's order (the book's order).
-export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY, VENUS ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
+export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY, VENUS, PHOBOS ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
 
 // A find by its id, or null.
 export function findOf( id ) {
@@ -815,5 +909,11 @@ export const FIND_DATA = {
 		heights: 'NASA Magellan: radar altimetry (the USGS\'s GTDR)',
 		picture: 'Magellan radar mosaic (tinted)',
 		datum: 'a {radius} km sphere, Venus\'s mean radius',
+	},
+	phobos: {
+		short: 'Built from the DLR\'s shape model (ESA Mars Express, NASA Viking)',
+		heights: 'ESA Mars Express and NASA Viking: the DLR\'s 100 m shape model (USGS)',
+		picture: 'Viking mosaic (P. Stooke)',
+		datum: 'the game\'s {level} reference spheroid for Phobos',
 	},
 };

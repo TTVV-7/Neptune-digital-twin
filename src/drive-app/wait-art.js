@@ -1,5 +1,5 @@
 // The drop-in card's picture (docs/world-drive.md, "The loading screen"): a painting of where you're
-// going, from drive/public/wait/. On the Moon, Mars, Vesta, Ceres, Mercury and Venus it's that world's own; on the
+// going, from drive/public/wait/. On the Moon, Mars, Vesta, Ceres, Mercury, Venus and Phobos it's that world's own; on the
 // Earth one of five, never the same as the last one this browser saw. Only the one shown is fetched.
 
 export const WAIT_ART = {
@@ -10,6 +10,7 @@ export const WAIT_ART = {
 	ceres: [ 'ceres' ],
 	mercury: [ 'mercury' ],
 	venus: [ 'venus' ],
+	phobos: [ 'phobos' ],
 };
 
 // The picture's id for a drop-in on `world`, not `last` where there's another to choose.

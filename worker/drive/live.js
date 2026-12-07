@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { HttpError, isObject, json, randomToken, sha256Hex } from '../http.js';
 import {
 	BUDGET_SPENT, BURST, CLOSE, EARTH, FLUSH_MS, HELLO_MS, HONK_GAP, IDLE_MS, LIVE_WORLD_IDS, MAX_HELLO, MAX_MESSAGE, MOON_WORLD, NEARBY_MAX, ONLINE_AREAS, PARTY_MAX,
-	PING, PONG, PROTOCOL, PROTOCOL_ALL, PROTOCOL_MERCURY, PROTOCOL_VENUS, PROTOCOL_WORLDS, RATE, SHARE_SPENT, VIEW_RANGE, WORLD_OFF,
+	PING, PONG, PROTOCOL, PROTOCOL_ALL, PROTOCOL_MERCURY, PROTOCOL_PHOBOS, PROTOCOL_VENUS, PROTOCOL_WORLDS, RATE, SHARE_SPENT, VIEW_RANGE, WORLD_OFF,
 	boundsOf, cellOf, checkLook, checkPlace, checkState, checkTrick, checkVehicle, dotsOf, isLiveWorld, knows, parseRoom, placeWorld, shardOf, toFrame,
 } from '../../src/drive-app/live-protocol.js';
 import { dayOf } from './limits.js';
@@ -83,12 +83,13 @@ import { DEFAULT_RIDE } from '../../src/drive-app/catalog.js';
 //   the Durable Objects bill itself (on the Free plan, the line past which DriveLimits fails for
 //   everyone, every world's visits too), so each world's rooms keep a day's budget of their own
 //   (dailyBudget: LIVE_MOON_DAILY_BUDGET, LIVE_MARS_DAILY_BUDGET, LIVE_VESTA_DAILY_BUDGET,
-//   LIVE_CERES_DAILY_BUDGET, LIVE_MERCURY_DAILY_BUDGET and LIVE_VENUS_DAILY_BUDGET, DEFAULT_BUDGETS
+//   LIVE_CERES_DAILY_BUDGET, LIVE_MERCURY_DAILY_BUDGET, LIVE_VENUS_DAILY_BUDGET and
+//   LIVE_PHOBOS_DAILY_BUDGET, DEFAULT_BUDGETS
 //   if unset), counted the same way and apart in a
 //   DriveLimits table of its own: spending one world's switches off only that world's rooms (and in a
-//   party, only those driving on it). All seven together are still well under the Free plan's
-//   100,000 (76,000, leaving 24,000 for visits and scores). A far world's (Mars, Vesta, Ceres,
-//   Mercury, Venus) pays
+//   party, only those driving on it). All eight together are still well under the Free plan's
+//   100,000 (78,000, leaving 22,000 for visits and scores). A far world's (Mars, Vesta, Ceres,
+//   Mercury, Venus, Phobos) pays
 //   for its area rooms (an occupied room's alarm and report a minute: about 2,880 a day kept busy
 //   all day) and its connections' asks and messages, never for anyone watching its globe (online) nor
 //   for page loads (/api/config). A room's connections each count against the world they're on (in a
@@ -125,7 +126,7 @@ import { DEFAULT_RIDE } from '../../src/drive-app/catalog.js';
 const VISIT = 'X-Live-Visit';
 const EXPIRES = 'X-Live-Expires';
 const ROOM = 'X-Live-Room';
-// The protocol's version the page speaks (1 to 5, see live-protocol.js), and the world the
+// The protocol's version the page speaks (1 to 6, see live-protocol.js), and the world the
 // connection is on: an area's own, or for a party the one its page says it's on.
 const VERSION = 'X-Live-Version';
 const WORLD = 'X-Live-World';
@@ -188,12 +189,12 @@ const ONLINE_FAILED_MS = 10000;
 const ONLINE_TTL = 12 * 60000;
 const DAY_MS = 24 * 60 * 60000;
 // Each world's budget for the day (billed requests) when its setting (BUDGET_VARS) is unset. On
-// the Free plan all seven come to 76,000 of its 100,000, the rest for visits and scores
+// the Free plan all eight come to 78,000 of its 100,000, the rest for visits and scores
 // (wrangler.drive.jsonc); a far world's is small, as only its own drivers spend it (see the costs
-// above).
-export const DEFAULT_BUDGETS = Object.freeze( { [ EARTH ]: 40000, [ MOON_WORLD ]: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000 } );
+// above); Phobos's smaller still, a world only the Supporter Pass drives on, twelve areas in all.
+export const DEFAULT_BUDGETS = Object.freeze( { [ EARTH ]: 40000, [ MOON_WORLD ]: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 } );
 export const BUDGET_VARS = Object.freeze( {
-	[ EARTH ]: 'LIVE_DAILY_BUDGET', [ MOON_WORLD ]: 'LIVE_MOON_DAILY_BUDGET', mars: 'LIVE_MARS_DAILY_BUDGET', vesta: 'LIVE_VESTA_DAILY_BUDGET', ceres: 'LIVE_CERES_DAILY_BUDGET', mercury: 'LIVE_MERCURY_DAILY_BUDGET', venus: 'LIVE_VENUS_DAILY_BUDGET',
+	[ EARTH ]: 'LIVE_DAILY_BUDGET', [ MOON_WORLD ]: 'LIVE_MOON_DAILY_BUDGET', mars: 'LIVE_MARS_DAILY_BUDGET', vesta: 'LIVE_VESTA_DAILY_BUDGET', ceres: 'LIVE_CERES_DAILY_BUDGET', mercury: 'LIVE_MERCURY_DAILY_BUDGET', venus: 'LIVE_VENUS_DAILY_BUDGET', phobos: 'LIVE_PHOBOS_DAILY_BUDGET',
 } );
 // The far worlds: those whose budgets are small, never charged for /api/config or /api/online.
 const FAR = LIVE_WORLD_IDS.filter( w => w !== EARTH && w !== MOON_WORLD );
@@ -255,7 +256,7 @@ export async function live( { request, env, url, limits, now } ) {
 	const room = parseRoom( url.searchParams.get( 'room' ) );
 	if ( ! room ) throw new HttpError( 400, 'Bad request' );
 	// The visit's token comes as the last subprotocol, after the protocol's versions, newest first
-	// (v1's alone; v2's and then v1's; v3's, v2's and v1's; v4's and all three; or v5's and all four, see live-protocol.js): a browser can't
+	// (v1's alone; v2's and then v1's; v3's, v2's and v1's; v4's and all three; v5's and all four; or v6's and all five, see live-protocol.js): a browser can't
 	// set headers on a WebSocket, and in the address it would end up in logs.
 	const offered = ( request.headers.get( 'Sec-WebSocket-Protocol' ) ?? '' ).split( ',' ).map( part => part.trim() );
 	const version = offeredVersion( offered );
@@ -319,7 +320,8 @@ export async function live( { request, env, url, limits, now } ) {
 
 // The protocol's version a page's offered subprotocols ask for (live-protocol.js), as it offers them
 // with its token last: exactly [ v1, token ], [ v2, v1, token ], [ v3, v2, v1, token ], [ v4, v3, v2,
-// v1, token ] or [ v5, v4, v3, v2, v1, token ] (the token at offered[ version ]); 0 for anything else.
+// v1, token ], [ v5, v4, v3, v2, v1, token ] or [ v6, v5, v4, v3, v2, v1, token ] (the token at
+// offered[ version ]); 0 for anything else.
 function offeredVersion( offered ) {
 
 	if ( offered[ 0 ] === PROTOCOL ) return 1;
@@ -327,6 +329,7 @@ function offeredVersion( offered ) {
 	if ( offered[ 0 ] === PROTOCOL_ALL && offered[ 1 ] === PROTOCOL_WORLDS && offered[ 2 ] === PROTOCOL ) return 3;
 	if ( offered[ 0 ] === PROTOCOL_MERCURY && offered[ 1 ] === PROTOCOL_ALL && offered[ 2 ] === PROTOCOL_WORLDS && offered[ 3 ] === PROTOCOL ) return 4;
 	if ( offered[ 0 ] === PROTOCOL_VENUS && offered[ 1 ] === PROTOCOL_MERCURY && offered[ 2 ] === PROTOCOL_ALL && offered[ 3 ] === PROTOCOL_WORLDS && offered[ 4 ] === PROTOCOL ) return 5;
+	if ( offered[ 0 ] === PROTOCOL_PHOBOS && offered[ 1 ] === PROTOCOL_VENUS && offered[ 2 ] === PROTOCOL_MERCURY && offered[ 3 ] === PROTOCOL_ALL && offered[ 4 ] === PROTOCOL_WORLDS && offered[ 5 ] === PROTOCOL ) return 6;
 	return 0;
 
 }
@@ -743,7 +746,7 @@ export class DriveRoom extends DurableObject {
 		const seq = Number( request.headers.get( SEQ ) ) || 0;
 		const from = request.headers.get( FROM ) ?? '';
 		const spoken = request.headers.get( VERSION );
-		const version = spoken === '5' ? 5 : spoken === '4' ? 4 : spoken === '3' ? 3 : spoken === '2' ? 2 : 1;
+		const version = spoken === '6' ? 6 : spoken === '5' ? 5 : spoken === '4' ? 4 : spoken === '3' ? 3 : spoken === '2' ? 2 : 1;
 		const said = request.headers.get( WORLD );
 		const world = room?.kind === 'near' ? room.world : knows( version, said ) ? said : EARTH;
 		const closed = ( request.headers.get( CLOSED ) ?? '' ).split( ',' ).filter( isLiveWorld );
@@ -799,7 +802,7 @@ export class DriveRoom extends DurableObject {
 
 		}
 
-		return new Response( null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': version >= 5 ? PROTOCOL_VENUS : version >= 4 ? PROTOCOL_MERCURY : version >= 3 ? PROTOCOL_ALL : version >= 2 ? PROTOCOL_WORLDS : PROTOCOL } } );
+		return new Response( null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': version >= 6 ? PROTOCOL_PHOBOS : version >= 5 ? PROTOCOL_VENUS : version >= 4 ? PROTOCOL_MERCURY : version >= 3 ? PROTOCOL_ALL : version >= 2 ? PROTOCOL_WORLDS : PROTOCOL } } );
 
 	}
 
@@ -1994,7 +1997,7 @@ function saidWorld( world, driver ) {
 }
 
 // Whether driver `to` hears where driver `from` is: only on a world `to`'s page's version knows (v1
-// the Earth, v2 the Earth and the Moon, v3 the first five, v4 the first six, v5 all seven), as it would take a car or place on any other
+// the Earth, v2 the Earth and the Moon, v3 the first five, v4 the first six, v5 the first seven, v6 all eight), as it would take a car or place on any other
 // for one on a world it knows. To it, a driver on such a world is on the globe, with nothing more
 // (playerFor).
 function seenBy( to, from ) {

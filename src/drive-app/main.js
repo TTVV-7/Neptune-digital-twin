@@ -510,7 +510,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const seaWatch = { in: 0, asked: false, ready: false, spot: null };
 	// And the other worlds (body.js), each shown when it's picked: its ground, what hangs in its sky
 	// and its own sky (Mars's). Nothing of their files is fetched until then. Which world it is:
-	// worlds.js's id, 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' or 'venus'.
+	// worlds.js's id, 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' or 'phobos'.
 	const bodies = Object.fromEntries( OFF_EARTH.map( id => [ id, createBody( id ) ] ) );
 	for ( const body of Object.values( bodies ) ) {
 
@@ -2617,6 +2617,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		driver.gravity = WORLDS[ world ].gravity ?? 1;
 		// How much faster its plane may go up high, its sights being far apart (Mars's 4.5: plane.js).
 		driver.planeReach = WORLDS[ world ].planeReach ?? 1;
+		// And on a world too small for the plane's own (Phobos's `plane`), its lower ceiling and top speed.
+		driver.planeCeiling = WORLDS[ world ].plane?.ceiling ?? null;
+		driver.planeTop = WORLDS[ world ].plane?.top ?? null;
 		// Its effects told too, as the others' cars' share them: a world with no air (the Moon, Vesta,
 		// Ceres: no glow round them in body.js's LOOKS) has none for a boom's vapour, smoke or billowing
 		// dust (regolith thrown up instead), and the bursts' embers and the crash's sparks fall in its

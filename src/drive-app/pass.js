@@ -38,7 +38,7 @@ const WORKS_ONLY = PASS_WORKS.filter( work => work.pro );
 const LEVEL_WORKS = PASS_WORKS.filter( work => RIDES.some( reward => reward.id === work.id ) );
 // "The Moon, Mars, Vesta and Ceres": the worlds free for everyone, pass or not.
 const FREE = listOf( FREE_OFF_EARTH );
-// "Mercury and Venus": the worlds only the pass drives on.
+// "Mercury, Venus and Phobos": the worlds only the pass drives on.
 const PASS_ONLY = listOf( PASS_WORLDS );
 const FREE_WORLDS = FREE[ 0 ].toUpperCase() + FREE.slice( 1 );
 // How many of the Garage's boost styles the pass adds to the free ones (boosts.js).

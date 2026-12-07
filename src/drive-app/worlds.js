@@ -342,6 +342,11 @@ export const WORLDS = {
 		// those two, is the level it's driven over (out by up to 0.8 km at its ends).
 		level: [ 12200, 9100 ],
 		recentre: 150,
+		// Its plane (src/plane.js), capped: the Earth's climbs to 12 km and 12,000 km/h, round Phobos in
+		// 20 s and twice as high as Phobos is wide. Here it goes up to 3 km over the ground at 400 km/h at
+		// most, under the 480 km/h that would put a car in orbit round it in the game's gravity
+		// (√(1.62 × 11,100) m/s), so a lap of it takes about ten minutes.
+		plane: { ceiling: 3000, top: 400 },
 		credit: 'Phobos: ESA Mars Express (DLR), NASA Viking (P. Stooke, USGS)',
 		ground: PHOBOS_GROUND,
 		// Loose dust over rubble.
