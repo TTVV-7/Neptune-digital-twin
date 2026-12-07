@@ -2624,6 +2624,21 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 			} );
 
 		},
+		// The library opened on one item's card (?item=<id>, from World Drive Build's library pages,
+		// /build/library/<id>/): searched for by its name, scrolled to and focused, ready to click and
+		// place. Nothing is placed and nothing unlocked. False for an id the library hasn't.
+		showItem( id ) {
+
+			const found = cards.find( c => c.item.id === id );
+			if ( ! found ) return false;
+			setOpen( true );
+			search.value = found.item.name;
+			search.dispatchEvent( new Event( 'input' ) );
+			found.card.scrollIntoView( { block: 'nearest' } );
+			found.card.focus( { preventScroll: true } );
+			return true;
+
+		},
 		isOpen: () => open,
 		// The one selected; null with none, or with several (getSelection has those).
 		getSelected: () => selection.length > 1 ? null : selected,

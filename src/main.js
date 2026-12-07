@@ -395,6 +395,10 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		loadSharedItems( { models, getLibrary: () => libraryLoaded, onError: message => showBanner( message, 10000 ) } );
 		// Back in plan view if it was on in this session.
 		planView.restore();
+		// ?item=<id> (World Drive Build's library pages: Place it on your site): the library opens on
+		// that item's card, ready to place.
+		const linkedItem = new URL( location.href ).searchParams.get( 'item' );
+		if ( linkedItem ) sidebar.showItem( linkedItem );
 		return layout.restore();
 
 	} );

@@ -31,6 +31,7 @@ import { startVite } from './worker-harness.mjs';
 import { WORKS_RIDES } from '../src/drive-app/catalog.js';
 import { PLACES } from '../drive/site/places.js';
 import { sitePages, WORLD_SITES } from '../drive/site/build.js';
+import { buildSeoPages } from '../drive/site/build-pages.js';
 import { contactDetails } from '../drive/site/legal.js';
 import { linkedPlace, SPOTS } from '../src/drive-app/places.js';
 import { SPOTS_ON } from '../src/drive-app/world-places.js';
@@ -210,8 +211,10 @@ describe( 'what search engines read', () => {
 
 		assert.deepEqual( OFF_EARTH, [ 'moon', 'mars', 'vesta', 'ceres' ] );
 		const paths = pages.map( page => page.path ).sort();
-		// (And World Drive Build's own page, /build/: its editor, account and legal pages stay out of search.)
-		const expected = [ '/', '/build/', '/drive/', '/space/', '/multiplayer/', '/privacy/', '/terms/', '/refunds/', '/contact/', ...PLACES.map( place => `/drive/${ place.slug }/` ), ...OFF_EARTH.flatMap( id => [ `/${ id }/`, ...WORLD_SITES[ id ].pages.map( place => `/${ id }/${ place.slug }/` ) ] ) ].sort();
+		// (And World Drive Build's own page, /build/, its equipment library and its guides
+		// (build-pages.js, checked in full by test-build-seo.mjs): its editor, account and legal pages
+		// stay out of search.)
+		const expected = [ '/', '/build/', ...buildSeoPages().map( page => page.path ), '/drive/', '/space/', '/multiplayer/', '/privacy/', '/terms/', '/refunds/', '/contact/', ...PLACES.map( place => `/drive/${ place.slug }/` ), ...OFF_EARTH.flatMap( id => [ `/${ id }/`, ...WORLD_SITES[ id ].pages.map( place => `/${ id }/${ place.slug }/` ) ] ) ].sort();
 		assert.deepEqual( paths, expected );
 		assert.ok( paths.includes( '/mars/olympus-mons/' ) && paths.includes( '/moon/tycho/' ) && paths.includes( '/vesta/' ) && paths.includes( '/ceres/' ) );
 		for ( const place of [ ...PLACES, ...OFF_EARTH.flatMap( id => WORLD_SITES[ id ].pages ) ] ) assert.match( place.slug, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${ place.slug } isn't a clean address` );
@@ -443,7 +446,7 @@ describe( 'what search engines read', () => {
 		for ( const id of OFF_EARTH ) assert.ok( linksOf( hub ).includes( `/${ id }/` ), `/drive/ doesn't link to ${ TheWorld( id ) }` );
 		assert.match( hub, /<h2>And the Moon, Mars, Vesta and Ceres<\/h2>/ );
 		// And every page's footer links to each world's (but the game's own and Build's, which have their own).
-		for ( const { path, html } of pages.filter( page => page.path !== '/' && page.path !== '/build/' ) ) assert.match( html, /<footer>[\s\S]*<a href="\/moon\/">Drive on the Moon<\/a> · <a href="\/mars\/">Drive on Mars<\/a> · <a href="\/vesta\/">Drive on Vesta<\/a> · <a href="\/ceres\/">Drive on Ceres<\/a>/, path );
+		for ( const { path, html } of pages.filter( page => page.path !== '/' && ! page.path.startsWith( '/build/' ) ) ) assert.match( html, /<footer>[\s\S]*<a href="\/moon\/">Drive on the Moon<\/a> · <a href="\/mars\/">Drive on Mars<\/a> · <a href="\/vesta\/">Drive on Vesta<\/a> · <a href="\/ceres\/">Drive on Ceres<\/a>/, path );
 
 	} );
 
@@ -524,7 +527,7 @@ describe( 'what search engines read', () => {
 
 	test( 'the legal pages: every page links to them, and the contact details come from the environment, never made up', () => {
 
-		for ( const { path, html } of pages.filter( page => page.path !== '/' && page.path !== '/build/' ) ) assert.match( html, /<footer>[\s\S]*<a href="\/privacy\/">Privacy<\/a> · <a href="\/terms\/">Terms<\/a> · <a href="\/refunds\/">Refunds<\/a> · <a href="\/contact\/">Contact<\/a>/, path );
+		for ( const { path, html } of pages.filter( page => page.path !== '/' && ! page.path.startsWith( '/build/' ) ) ) assert.match( html, /<footer>[\s\S]*<a href="\/privacy\/">Privacy<\/a> · <a href="\/terms\/">Terms<\/a> · <a href="\/refunds\/">Refunds<\/a> · <a href="\/contact\/">Contact<\/a>/, path );
 		// Build's page links to Build's own (drive/site/legal.js's buildLegalPages), and back to the game.
 		const build = linksOf( pages.find( page => page.path === '/build/' ).html );
 		for ( const path of [ '/build/terms/', '/build/privacy/', '/build/refunds/', '/build/acceptable-use/', '/build/credits/', '/' ] ) assert.ok( build.includes( path ), `/build/ doesn't link to ${ path }` );
@@ -586,8 +589,9 @@ describe( 'what search engines read', () => {
 		assert.ok( checked.size > 30, `only ${ checked.size } links` );
 		// Off the site, only the credits: OpenStreetMap's copyright page, NASA's for the Moon, the
 		// USGS's colour mosaic for Mars and its planetary maps for Vesta and Ceres; and, from the privacy
-		// policy, Google's, Stripe's and Canada's privacy commissioner's pages.
-		const outside = new Set( pages.flatMap( ( { html } ) => linksOf( html ) ).filter( href => /^https?:/.test( href ) && ! href.startsWith( SITE ) ) );
+		// policy, Google's, Stripe's and Canada's privacy commissioner's pages. (Build's library pages
+		// credit their models' makers, test-build-seo.mjs checks those.)
+		const outside = new Set( pages.filter( page => ! page.path.startsWith( '/build/library/' ) ).flatMap( ( { html } ) => linksOf( html ) ).filter( href => /^https?:/.test( href ) && ! href.startsWith( SITE ) ) );
 		assert.deepEqual( [ ...outside ].sort(), [ 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m', 'https://planetarymaps.usgs.gov/mosaic/', 'https://policies.google.com/technologies/partner-sites', 'https://stripe.com/privacy', 'https://svs.gsfc.nasa.gov/4720/', 'https://www.instagram.com/printyours.ca/', 'https://www.openstreetmap.org/copyright', 'https://www.priv.gc.ca/' ] );
 
 		// Each world's pages are beside the files the game fetches from /moon/ and /mars/, which are
