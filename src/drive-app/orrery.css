@@ -205,7 +205,7 @@ body.touch .orrery-hint-touch {
 	-webkit-backdrop-filter: blur( 10px );
 }
 
-/* All seven across, each its share and never more (a long name can't push the row wider); on a phone
+/* All eight across, each its share and never more (a long name can't push the row wider); on a phone
    held upright, two rows (below). */
 .orrery-worlds {
 	display: grid;
@@ -641,8 +641,8 @@ body.touch .orrery-hint-touch {
 		font-size: 30px;
 	}
 
-	/* Seven don't fit across a phone held upright (at 360 px each would be under 44 px, and "Mercury"
-	   cut short): two rows, four and three, each a whole name and a full-size tap target. */
+	/* Eight don't fit across a phone held upright (at 360 px each would be under 44 px, and "Mercury"
+	   cut short): two rows of four, each a whole name and a full-size tap target. */
 	.orrery-worlds {
 		grid-auto-flow: row;
 		grid-template-columns: repeat( 4, minmax( 0, 1fr ) );
@@ -690,8 +690,9 @@ body.touch .orrery-hint-touch {
 		width: calc( 100% - var( --orrery-sheet ) - 32px );
 	}
 
-	/* Sideways there's the width for all seven in one row, but not the height for two: a little
-	   smaller and closer, every name whole ("Mercury" the longest), and where the game is now a dot
+	/* Sideways there's the width for all eight in one row, but not the height for two: a little
+	   smaller and closer, every name whole ("Mercury" the longest, at 740 px with the sheet open
+	   under 47 px a button), and where the game is now a dot
 	   in the corner rather than one more letter's width. */
 	.orrery-worlds {
 		grid-auto-flow: column;
@@ -703,7 +704,8 @@ body.touch .orrery-hint-touch {
 		min-height: 48px;
 		padding-right: 1px;
 		padding-left: 1px;
-		font-size: 11px;
+		font-size: 10.5px;
+		letter-spacing: -0.01em;
 	}
 
 	.orrery-worlds button.is-here .orrery-name::after {
