@@ -93,6 +93,25 @@ for ( let r = 0; r < ROWS; r ++ ) {
 
 }
 
+// The shape model's two edges don't meet: at 180° its west edge is up to 500 m off its east edge
+// (its seam, which the label's padding columns don't hide). Each row's step there is shared between
+// the two sides, eased out over SEAM cells (8°, about 1.5 km at the equator) each way, so the far
+// side's ground runs on with no cliff.
+const SEAM = 64;
+for ( let r = 0; r < ROWS; r ++ ) {
+
+	const row = r * COLUMNS;
+	const step = heights[ row ] - heights[ row + COLUMNS - 1 ];
+	for ( let k = 0; k < SEAM; k ++ ) {
+
+		const share = step / 2 * ( 1 - ( k + 0.5 ) / SEAM ) ** 2;
+		heights[ row + COLUMNS - 1 - k ] = Math.round( heights[ row + COLUMNS - 1 - k ] + share );
+		heights[ row + k ] = Math.round( heights[ row + k ] - share );
+
+	}
+
+}
+
 // The poles' rows as one value each (their cells all meet at the pole), so the ground closes there.
 for ( const r of [ 0, ROWS - 1 ] ) {
 
