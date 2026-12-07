@@ -1797,7 +1797,7 @@ with the world, and its own sun in it (`sky.js`):
   the Moon's), a corona of uneven streamers, a glare as wide as the sun is bright there
   (`look.star.glow`, against the Earth's 1: Mercury 6.7, Mars 0.43, Ceres 0.13), and the zodiacal
   light, a faint cone along the planets' plane. Dazzled by it, the stars fade out within about 30°
-  of it. Through Mars's air by day (and Phobos's view of Mars aside) there's no corona or zodiacal
+  of it. Through Mars's air by day there's no corona or zodiacal
   light and nothing behind is hidden: the sky's own glow is there instead. `setSun` points it,
   `placeSky` keeps it on the camera; other worlds' suns are hidden with their skies.
 - **Not yet:** the bright planets in their true places, and each world's own sights (the Earth
