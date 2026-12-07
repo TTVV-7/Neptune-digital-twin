@@ -527,6 +527,9 @@ async function snapshot( page, world ) {
 
 	}, world, { polling: 'raf', timeout: 300000 } );
 	await page.addStyleTag( { content: 'body > :not( #app ) { display: none !important; }' } );
+	// No Discovery's beacon: the card's spot is the find's own place, so the camera would be in its
+	// glow (the game drops in APPROACH m off, facing it).
+	await page.evaluate( () => window.drive.finds?.setMode( 'dropping' ) );
 	await page.evaluate( () => new Promise( resolve => requestAnimationFrame( () => requestAnimationFrame( resolve ) ) ) );
 	const png = await page.screenshot( { type: 'png', timeout: 120000 } );
 	return `data:image/png;base64,${ png.toString( 'base64' ) }`;
