@@ -106,7 +106,7 @@ export const FIND_HEIGHTS = {
 	'phobos-limtoc': { h: -1060, low: -1360, high: 250, km: 2 },
 	'phobos-hall': { h: -840, low: -960, high: 770, km: 3 },
 	'phobos-gulliver': { h: 70, low: -170, high: 910, km: 3 },
-	'phobos-roche': { h: -10, low: -160, high: 470, km: 2 },
+	'phobos-roche': { h: -40, low: -170, high: 470, km: 2 },
 	'phobos-shklovsky': { h: -340, low: -640, high: -60, km: 2 },
 	'phobos-kepler-dorsum': { h: 960, low: -570, high: 1440, km: 3 },
 	'phobos-laputa-regio': { h: -810 },
