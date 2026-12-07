@@ -531,6 +531,43 @@ test( 'the dashboard signed out: find a site, the two plans, and sign in to keep
 
 } );
 
+test( 'from an item\'s page in the equipment library (?item=): the dashboard carries it into the editor, whose library opens on that item, placing nothing', async () => {
+
+	await page.context().clearCookies();
+	await page.goto( `${ server.base }/build/?item=crane-all-terrain` );
+	await page.waitForSelector( 'body[data-loaded]', { timeout: 30000 } );
+	assert.equal( await page.isVisible( '#linked-item' ), true );
+	// The editor's own links carry it on (and a bad id is never carried).
+	for ( const id of [ 'example', 'blank-open' ] ) assert.equal( new URL( await page.getAttribute( `#${ id }`, 'href' ), server.base ).searchParams.get( 'item' ), 'crane-all-terrain', id );
+	await page.fill( '#find-query', 'CN Tower' );
+	await page.click( '#find-go' );
+	await page.waitForSelector( '#results a strong:has-text("CN Tower")' );
+	assert.equal( new URL( await page.getAttribute( '#results a', 'href' ), server.base ).searchParams.get( 'item' ), 'crane-all-terrain' );
+	await page.goto( `${ server.base }/build/?item=../../evil` );
+	await page.waitForSelector( 'body[data-loaded]', { timeout: 30000 } );
+	assert.equal( await page.isVisible( '#linked-item' ), false );
+	assert.equal( new URL( await page.getAttribute( '#example', 'href' ), server.base ).searchParams.get( 'item' ), null );
+
+	// The editor: the library open on that card alone, focused, and nothing placed (signed out it's a
+	// Pro item, locked as ever).
+	await open( '/build/app/?item=crane-all-terrain' );
+	await page.waitForFunction( () => window.twin.sidebar.isOpen() );
+	const state = await page.evaluate( () => ( {
+		search: document.querySelector( '#library input[type=search]' ).value,
+		shown: [ ...document.querySelectorAll( '#library .card[data-item]' ) ].filter( card => ! card.hidden ).map( card => card.dataset.item ),
+		focused: document.activeElement?.dataset?.item,
+		placing: document.getElementById( 'library' ).classList.contains( 'placing' ),
+	} ) );
+	assert.equal( state.search, 'All-terrain crane (6-axle)' );
+	assert.ok( state.shown.includes( 'crane-all-terrain' ), state.shown.join( ' ' ) );
+	assert.equal( state.focused, 'crane-all-terrain' );
+	assert.equal( state.placing, false, 'nothing being placed' );
+	// An id the library hasn't: the editor opens as ever, library closed.
+	await open( '/build/app/?item=no-such-item' );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.isOpen() ), false );
+
+} );
+
 test( 'the dashboard signed in: the plan with its views, and projects that open in the editor', async () => {
 
 	await page.goto( `${ server.base }/build/` );
