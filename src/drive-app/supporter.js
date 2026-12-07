@@ -16,6 +16,11 @@ import { toast } from './screens.js';
 // after Buy, /api/me is asked again, and once it says so the pass is unlocked here (setPro in
 // pro.js). On load a supporter's is unlocked quietly. Restoring a purchase is signing in.
 //
+// Buy signed out doesn't ask anyone to sign in first: the Worker makes this browser a guest account
+// (POST /api/guest, nothing of anyone's in it) and the checkout is that one's, so the pass is here
+// as soon as it's paid. Signing in here later takes it along; on another device, signing in with
+// Google with the email paid with has it too (GUEST_NOTE).
+//
 // None of it may get in the way of driving: every call to the Worker is allowed to fail, and
 // without a Worker or a sign-in client id (sign-in not set up yet) nothing here shows and the sheet
 // keeps its "Coming soon".
@@ -33,6 +38,8 @@ const RESET_PARAM = 'reset';
 // times, this far apart (ms).
 const RECHECK_DELAY = 3000;
 const RECHECKS = 10;
+// What a guest with the pass is told: it's this browser's until they sign in.
+const GUEST_NOTE = 'Your pass is on this browser. Sign in with the email you paid with to use it anywhere.';
 // How long after Buy (ms) the window getting focus back asks whether the pass has come.
 const WAIT_FOR = 60 * 60 * 1000;
 // The player last linked to the account, as "<player id> <email>", so it's linked once, not each visit.
@@ -68,6 +75,8 @@ let onPass = null;
 // Called as Buy opens a Payment Link, with which ('life' or 'day'), and as someone signed out picks
 // one and is asked to sign in first ('ask'), for the play stats.
 let onBuy = () => {};
+// A guest checkout on its way (guestCheckout), so a second tap waits for it.
+let buying = false;
 // The pass someone signed out picked ('life' or 'day'), so once they've signed in its button is the
 // one to press (a new tab opened after signing in, not from a click, would be blocked).
 let picked = null;
@@ -175,14 +184,21 @@ function addArea( root, kind ) {
 
 }
 
-// Opens the Payment Link in a new tab for the signed-in account: the lifetime pass's, or with kind
-// 'day' the 24-hour pass's. false if buying isn't open (or there's no day pass), or nobody's signed
-// in (the pass has to be someone's).
-export function openSupporterCheckout( kind = 'life' ) {
+// Opens the Payment Link in a new tab for the signed-in account (or this browser's guest account):
+// the lifetime pass's, or with kind 'day' the 24-hour pass's. false if buying isn't open (or there's
+// no day pass), or there's no account here (the pass has to be someone's). `tab`: a tab opened
+// already, as Buy was tapped (guestCheckout), to send there.
+export function openSupporterCheckout( kind = 'life', tab = null ) {
 
 	const purchase = me?.purchase;
 	const link = { day: purchase?.day?.link, month: purchase?.monthly?.link }[ kind ] ?? ( kind === 'life' ? purchase?.link : null );
-	if ( ! me?.signedIn || ! purchase?.enabled || ! link ) return false;
+	if ( ! ( me?.signedIn || me?.guest ) || ! purchase?.enabled || ! link ) {
+
+		tab?.close();
+		return false;
+
+	}
+
 	picked = null;
 	const url = new URL( link );
 	if ( purchase.clientReferenceId ) url.searchParams.set( 'client_reference_id', purchase.clientReferenceId );
@@ -190,10 +206,53 @@ export function openSupporterCheckout( kind = 'life' ) {
 	const email = me.email || me.contactEmail;
 	if ( email ) url.searchParams.set( 'prefilled_email', email );
 	waitingSince = Date.now();
-	window.open( url.href, '_blank', 'noopener' );
+	if ( tab ) {
+
+		tab.opener = null;
+		tab.location.href = url.href;
+
+	} else window.open( url.href, '_blank', 'noopener' );
 	onBuy( kind );
 	render();
 	return true;
+
+}
+
+// Buy tapped signed out: this browser made a guest account (POST /api/guest), and on to pay as it.
+// The tab is opened as Buy is tapped (a browser lets a tap open one, not a script once the Worker
+// has answered) and sent to Stripe once it has; with tabs blocked, this one goes there, and Stripe
+// brings it back to ?supporter=thanks.
+async function guestCheckout( kind ) {
+
+	if ( buying ) return;
+	buying = true;
+	const tab = window.open( '', '_blank' );
+	say( 'Opening the checkout...' );
+	const answer = await send( 'POST', '/api/guest', {} );
+	buying = false;
+	if ( ! answer.ok || typeof answer.body?.signedIn !== 'boolean' ) {
+
+		tab?.close();
+		const why = {
+			0: UNREACHABLE,
+			429: 'That\'s all the buying from here for today. Sign in to buy instead.',
+		}[ answer.status ] ?? 'The checkout didn\'t open. Try again, or sign in to buy.';
+		return say( why );
+
+	}
+
+	say( '' );
+	update( answer.body );
+	onBuy( 'guest' );
+	if ( tab ) return openSupporterCheckout( kind, tab );
+	// No tab: this page goes to pay instead (the game reloads on the way back).
+	const purchase = me.purchase;
+	const link = { day: purchase?.day?.link, month: purchase?.monthly?.link }[ kind ] ?? purchase?.link;
+	if ( ! link || ! purchase.clientReferenceId ) return say( 'The checkout didn\'t open. Try again, or sign in to buy.' );
+	const url = new URL( link );
+	url.searchParams.set( 'client_reference_id', purchase.clientReferenceId );
+	onBuy( kind );
+	window.location.assign( url.href );
 
 }
 
@@ -443,7 +502,7 @@ async function welcomeBack() {
 		}
 
 		if ( me?.supporter ) return unlocked();
-		if ( me && ! me.signedIn ) return toast( 'Thanks for supporting World Drive! Sign in with the Google account you paid with to unlock the pass.', 10000 );
+		if ( me && ! me.signedIn && ! me.guest ) return toast( 'Thanks for supporting World Drive! Sign in with the Google account you paid with to unlock the pass.', 10000 );
 
 	}
 
@@ -464,7 +523,7 @@ async function recheck() {
 
 function unlocked() {
 
-	toast( 'Thanks! Supporter Pass unlocked', 8000 );
+	toast( me?.guest ? `Thanks! Supporter Pass unlocked. ${ GUEST_NOTE }` : 'Thanks! Supporter Pass unlocked', me?.guest ? 12000 : 8000 );
 
 }
 
@@ -680,15 +739,11 @@ function renderBuy( root ) {
 	} else if ( ! lifetime ) {
 
 		// The lifetime pass, and (not while one's running) the day pass: chosen signed out, it's
-		// signing in first, and that one's button stands out once that's done.
+		// bought as this browser's guest account (guestCheckout), with no signing in first.
 		const choose = kind => () => {
 
-			if ( me.signedIn ) return openSupporterCheckout( kind );
-			picked = kind;
-			signingIn = true;
-			revealSignIn = true;
-			onBuy( 'ask' );
-			say( 'Sign in or make a free account first, so the pass is yours on any device.' );
+			if ( me.signedIn || me.guest ) return openSupporterCheckout( kind );
+			guestCheckout( kind );
 
 		};
 		// 24 hours, monthly (the main one: the subscription people buy) and for good, each with its
@@ -708,7 +763,7 @@ function renderBuy( root ) {
 		if ( me.signedIn && picked ) for ( const option of options ) option.classList.toggle( 'picked', option.classList.contains( `buy-${ picked }` ) );
 		parts.push( Object.assign( document.createElement( 'div' ), { className: 'buy-options' } ) );
 		parts.at( -1 ).append( ...options );
-		if ( ! me.signedIn ) parts.push( ...( signingIn ? signInParts() : [ line( 'Have the pass already? ', linkButton( 'Sign in', () => {
+		if ( ! me.signedIn && ! ( me.guest && me.supporter ) ) parts.push( ...( signingIn ? signInParts() : [ line( 'Have the pass already? ', linkButton( 'Sign in', () => {
 
 			signingIn = true;
 			revealSignIn = true;
@@ -719,6 +774,8 @@ function renderBuy( root ) {
 
 	}
 
+	// A guest's pass is this browser's until they sign in.
+	if ( me.guest && me.supporter ) parts.push( Object.assign( line( GUEST_NOTE ), { className: 'supporter-line supporter-guest' } ), ...signInParts() );
 	if ( me.signedIn ) {
 
 		const restore = me.supporter || ! purchase.enabled || waitingSince ? [] : [ linkButton( 'Restore purchases', () => restorePurchases() ), ' · ' ];
@@ -759,7 +816,7 @@ function renderAccount( root ) {
 	if ( root.hidden ) return;
 	const parts = me.signedIn
 		? [ line( 'Signed in as ', bold( who() ), me.supporter ? ' · ⭐ Supporter Pass' : '', ' · ', ...accountLink(), linkButton( 'Sign out', () => signOut() ) ) ]
-		: [ line( 'Have the Supporter Pass? Sign in to use it here.' ), ...signInParts() ];
+		: [ line( me.guest && me.supporter ? `⭐ Supporter Pass · ${ GUEST_NOTE }` : 'Have the Supporter Pass? Sign in to use it here.' ), ...signInParts() ];
 	if ( status ) parts.push( statusLine() );
 	root.replaceChildren( ...parts );
 

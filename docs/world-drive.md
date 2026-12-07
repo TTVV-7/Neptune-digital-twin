@@ -5513,6 +5513,37 @@ What was done in November 2026, for changing prices again the same way:
 To change a price, make a new price and Payment Link in Stripe, and put the link (and, for the day
 pass, its id) and the price as it should read in the vars above.
 
+### Buying without an account (since 2026-12-07)
+
+Buy no longer asks anyone to sign in first. Most people who were asked to sign in left. Now a
+signed-out player who taps Buy gets a blank **guest account** with a session cookie
+(`POST /api/guest`, `guestCheckout` in `worker/drive/accounts.js`). The account has no email, no
+name and no username. The checkout carries its id as `client_reference_id`.
+
+- **On that browser.** The pass is there as soon as Stripe's webhook arrives. `/api/me` says
+  `signedIn: false, guest: true` with the pass. The sheet and the toast say: "Your pass is on this
+  browser. Sign in with the email you paid with to use it anywhere."
+- **Signing in on that browser.** Any way of signing in (Google, username, sign-up, a password
+  reset) folds the guest account into the account signed in to (`signedIn`): its purchases and
+  subscriptions move over, and the guest account is deleted.
+- **On another device.** A Google account whose email is the one paid with has the purchase too.
+  `ownPurchase` counts a guest account's purchases by their email, as it counts nobody's. The guest
+  browser keeps the pass as well.
+- **Everywhere else, a guest is signed out.** `currentAccount` leaves guest accounts out unless it
+  is asked for them, which only `/api/me`, a visit and the weather do. Nothing that changes an
+  account takes a guest session, and a guest never gets an account's player.
+- **Cleanup.** A guest account nothing was bought with is deleted after a week (`GUEST_DAYS`, done as
+  the next guest account is made), and its session goes with it.
+- **Limits.** A visitor can make 20 guest accounts a day (`GUESTS_DAILY`, an IPv6 visitor counted
+  by its /48).
+- **Admin page.** Guests aren't counted in New accounts or Accounts. "Bought signed out (as a
+  guest)" counts the Buy taps that went this way (stat `pass:guest`).
+
+The tab for Stripe is opened blank as Buy is tapped, because a browser blocks a tab opened after
+the Worker answers, and it's sent to the link once the guest account has come back. If tabs are
+blocked, the game's own tab goes to Stripe, and Stripe brings it back to `?supporter=thanks`. The
+deploy applies `0027_guest_checkout.sql` (the `accounts.guest` column).
+
 ### Giving and taking away a pass by hand
 
 In the D1 console (Storage & Databases → D1 → **world-drive** → **Console**; times are milliseconds
