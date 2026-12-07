@@ -103,6 +103,7 @@
     "test:drive-levels-ui": "node --test scripts/test-drive-levels-ui.mjs",
     "test:drive-moon-ui": "node --test scripts/test-drive-moon-ui.mjs",
     "test:drive-mars-ui": "node --test scripts/test-drive-mars-ui.mjs",
+    "test:drive-mercury-ui": "node --test scripts/test-drive-mercury-ui.mjs",
     "test:drive-asteroids-ui": "node --test scripts/test-drive-asteroids-ui.mjs",
     "test:drive-orrery-ui": "node --test scripts/test-drive-orrery-ui.mjs",
     "test:drive-orrery-first": "node --test scripts/test-drive-orrery-first.mjs",
