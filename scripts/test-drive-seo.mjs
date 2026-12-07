@@ -88,7 +88,7 @@ const WORLD_CHECKS = {
 		files: { '/ceres/height.bin': 8294400, '/ceres/colour.webp': 781442 },
 	},
 	mercury: {
-		title: 'Mercury Driving Game: Drive the Planet Mercury in 3D, Free – World Drive',
+		title: 'Mercury Driving Game: Drive the Planet Mercury in 3D – World Drive',
 		coordinates: 'planetocentric latitude and longitude',
 		honest: /far too small for the map, and there's no spacecraft in it/,
 		credit: 'https://planetarymaps.usgs.gov/mosaic/',
@@ -96,7 +96,7 @@ const WORLD_CHECKS = {
 		files: { '/mercury/height.bin': 8294400, '/mercury/colour.webp': 977778 },
 	},
 	venus: {
-		title: 'Venus Driving Game: Drive the Planet Venus in 3D, Free – World Drive',
+		title: 'Venus Driving Game: Drive the Planet Venus in 3D – World Drive',
 		coordinates: 'planetocentric latitude and longitude',
 		honest: /shows how rough the ground is, not what colour it is/,
 		credit: 'https://planetarymaps.usgs.gov/mosaic/',
