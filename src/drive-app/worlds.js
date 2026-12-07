@@ -317,6 +317,38 @@ export const WORLDS = {
 		// Over Aphrodite Terra and Atla Regio's volcanoes, Maat Mons among them.
 		first: { lat: 0, lon: - 170 },
 	},
+	phobos: {
+		id: PHOBOS,
+		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
+		pass: true,
+		blurb: 'Phobos, the moon of Mars, with Mars filling its sky',
+		name: 'Phobos',
+		the: 'Phobos',
+		// The sphere DLR's shape model gives its heights over (its mean radius is 11.08 km).
+		radius: 11100,
+		free: true,
+		prefix: 'phobos-',
+		// Not its own: Phobos's real pull is 0.0057 m/s², a 1,700th of the Earth's, and anything going
+		// faster than about 41 km/h would leave it for good. It's driven with the Moon's (1.62 m/s²),
+		// and says so (realGravity, for the orrery's sheet and its pages).
+		gravity: 1.62 / 9.81,
+		realGravity: 0.0057,
+		heights: { url: '/phobos/height.bin', columns: 2880, rows: 1440 },
+		picture: '/phobos/colour.webp',
+		// From 8.2 to 14.0 km out: 2.9 km under the sphere (by Hall, near the south pole) to 2.9 over it.
+		lowest: - 3500,
+		highest: 3500,
+		// It's 26 × 22.8 × 18.2 km, its long axis toward Mars; this spheroid, its equator the mean of
+		// those two, is the level it's driven over (out by up to 0.8 km at its ends).
+		level: [ 12200, 9100 ],
+		recentre: 150,
+		credit: 'Phobos: ESA Mars Express (DLR), NASA Viking (P. Stooke, USGS)',
+		ground: PHOBOS_GROUND,
+		// Loose dust over rubble.
+		surface: { grip: 0.35, oversteer: 0.9, trackLife: Infinity },
+		// On Stickney's east rim, on the side that always faces Mars.
+		first: { lat: 0, lon: - 30 },
+	},
 };
 
 export const WORLD_IDS = Object.keys( WORLDS );
