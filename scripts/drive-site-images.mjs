@@ -510,7 +510,7 @@ async function drawWorld( world, which ) {
 // over it: a PNG's data URL.
 async function worldGround( page, base, world, place, shot ) {
 
-	await page.goto( `${ base }/?spot=${ place.spot }` );
+	await page.goto( `${ base }/?spot=${ place.spot }&pro=1` );
 	await page.waitForFunction( ( [ id, world ] ) => window.drive?.world === world && window.drive.panel.pinned?.id === id && ! window.drive.globe.flight, [ place.spot, world ], { timeout: 120000 } );
 	await page.evaluate( () => {
 
@@ -527,7 +527,7 @@ async function worldGround( page, base, world, place, shot ) {
 // The world from space, as the globe shows it once turned there, on the right of the card.
 async function worldGlobe( page, base, world ) {
 
-	await page.goto( base );
+	await page.goto( `${ base }/?pro=1` );
 	await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 120000 } );
 	await page.evaluate( id => window.drive.setWorld( id ), world );
 	await page.waitForFunction( id => window.drive.world === id && ! window.drive.globe.flight, world, { timeout: 120000 } );
