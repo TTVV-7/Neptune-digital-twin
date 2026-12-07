@@ -70,7 +70,7 @@
 		// request), and a driver alone in a room sends only a keepalive. On the Free plan every
 		// Durable Object fails for the rest of the day once all of them together pass 100,000,
 		// DriveLimits' visit counts included, and then nobody could start a drive: 40,000 (with the other
-		// worlds' below, 70,000) leaves the rest for those, with room for the minute the rooms' counts
+		// worlds' below, 76,000) leaves the rest for those, with room for the minute the rooms' counts
 		// can run behind. On Workers Paid,
 		// past the million a month included, requests are $0.15 a million: each 100,000 a day more is
 		// 3 million a month, $0.45 (docs/world-drive.md, "What it costs"). 0 is off.
@@ -84,12 +84,12 @@
 		// never less than LIVE_ADDRESS_FLOOR, below): it takes eight addresses to spend the Earth's or
 		// the Moon's. On Workers Paid each can be raised; 0 is off on the Moon.
 		"LIVE_MOON_DAILY_BUDGET": "20000",
-		// Mars's, Vesta's and Ceres's rooms' own budgets, the same way (0 is off on that world). Each pays
+		// Mars's, Vesta's, Ceres's, Mercury's and Venus's rooms' own budgets, the same way (0 is off on that world). Each pays
 		// only for its own area rooms (one with anyone in it is about 2,880 a day kept busy all day: an
 		// alarm and a report a minute) and its own drivers' connections and messages (about 900 an hour
 		// for each moving with others in sight), never for anyone watching its globe or page loads
 		// (those are the Earth's, or the Moon's once the Earth's is spent). The Earth's, the Moon's and
-		// these come to 70,000 a day, leaving 30,000 of the Free plan's 100,000 for visits, names and
+		// these come to 76,000 a day, leaving 24,000 of the Free plan's 100,000 for visits, names and
 		// scores (the owner chose the Free plan with these). One address's connections may spend a
 		// world's budget over LIVE_ADDRESS_SHARE (8, unset) in a day, but never less than
 		// LIVE_ADDRESS_FLOOR: an eighth of Vesta's would be 375, under half an hour with others in
@@ -99,6 +99,7 @@
 		"LIVE_VESTA_DAILY_BUDGET": "3000",
 		"LIVE_CERES_DAILY_BUDGET": "3000",
 		"LIVE_MERCURY_DAILY_BUDGET": "3000",
+		"LIVE_VENUS_DAILY_BUDGET": "3000",
 		"LIVE_ADDRESS_FLOOR": "1000",
 		// Address search through Google's Geocoding API (worker/drive/search.js; docs/build.md, "Address
 		// search"): at most this many lookups a day from everyone together, then OpenStreetMap only

@@ -152,6 +152,21 @@ const MERCURY_SHOTS = {
 	messenger: { vehicle: 'muscle-car', look: 135 },
 	raditladi: { vehicle: 'go-kart', look: 135 },
 };
+// Venus's: first tries, in turn, as Mercury's were, to be looked at when its cards are drawn.
+const VENUS_SHOTS = {
+	'maxwell-montes': { vehicle: 'muscle-car', look: 135 },
+	'maat-mons': { vehicle: 'go-kart', look: 135 },
+	'sapas-mons': { vehicle: 'muscle-car', look: 315 },
+	'lakshmi-planum': { vehicle: 'go-kart', look: 315 },
+	cleopatra: { vehicle: 'muscle-car', look: 135 },
+	'artemis-corona': { vehicle: 'go-kart', look: 135 },
+	'diana-chasma': { vehicle: 'muscle-car', look: 315 },
+	'baltis-vallis': { vehicle: 'go-kart', look: 135 },
+	mead: { vehicle: 'muscle-car', look: 315 },
+	'seoritsu-farra': { vehicle: 'go-kart', look: 135 },
+	'venera-13': { vehicle: 'muscle-car', look: 135 },
+	'venera-9': { vehicle: 'go-kart', look: 315 },
+};
 // And what every one has, unless its own says otherwise: the field of view (°, driving's own); where
 // on the card the ride and the Earth are (rideAt, earthAt: across and up, -1 to 1, both on the
 // right, the words' side clear); how far the ride's turned from facing away from the camera (°);
@@ -163,13 +178,14 @@ const MOON_EARTH_HIGHEST = 56;
 // how its places' are framed, and where its globe looks on its own page's (lat, lon: the middle of
 // the view; nearer: a share of the globe's own distance): the Moon's near side; Mars's Tharsis
 // volcanoes and Valles Marineris; Vesta's Rheasilvia, its central peak on the limb; Ceres's Occator
-// and its bright spots.
+// and its bright spots; Mercury's Caloris; Venus's Atla Regio, Maat Mons among its volcanoes.
 const WORLD_CARDS = {
 	moon: { real: 'The real Moon, from NASA', gravity: 'A sixth of the gravity', shots: MOON_SHOTS, globe: { lat: 10, lon: 8, nearer: 0.9 } },
 	mars: { real: 'The real Mars, from NASA', gravity: '38% of the gravity', shots: MARS_SHOTS, globe: { lat: - 2, lon: - 88, nearer: 0.9 } },
 	vesta: { real: 'The real Vesta, from NASA\'s Dawn', gravity: '2.5% of the gravity', shots: VESTA_SHOTS, globe: { lat: - 40, lon: 80, nearer: 0.9 } },
 	ceres: { real: 'The real Ceres, from NASA\'s Dawn', gravity: '2.9% of the gravity', shots: CERES_SHOTS, globe: { lat: 15, lon: - 120, nearer: 0.9 } },
 	mercury: { real: 'The real Mercury, from NASA\'s MESSENGER', gravity: '38% of the gravity', shots: MERCURY_SHOTS, globe: { lat: 25, lon: 160, nearer: 0.9 } },
+	venus: { real: 'The real Venus, from NASA\'s Magellan', gravity: '90% of the gravity', shots: VENUS_SHOTS, globe: { lat: 0, lon: - 170, nearer: 0.9 } },
 };
 for ( const id of OFF_EARTH ) if ( ! WORLD_CARDS[ id ] ) throw new Error( `No cards for ${ id }: add it to WORLD_CARDS` );
 // The cards are photographs, which a PNG keeps large: under this many bytes each, fewer colours

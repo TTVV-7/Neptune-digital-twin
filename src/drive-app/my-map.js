@@ -71,7 +71,7 @@ function build() {
 			<span class="my-map-key small"><i class="dot"></i> areas driven <i class="star">★</i> start spots</span>
 		</div>
 		<ul class="my-map-spots small"></ul>
-		<p class="small muted">The Earth only: an area is about 11 km across, counted the first time you drive a little way in it. The Moon, Mars, Mercury, Vesta and Ceres have their Discoveries.</p>`;
+		<p class="small muted">The Earth only: an area is about 11 km across, counted the first time you drive a little way in it. The Moon, Mars, Mercury, Venus, Vesta and Ceres have their Discoveries.</p>`;
 	document.body.append( box );
 	box.querySelector( '.close' ).addEventListener( 'click', () => box.close() );
 	box.addEventListener( 'click', event => {

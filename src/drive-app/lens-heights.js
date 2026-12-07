@@ -28,7 +28,7 @@ export const NEAR = 5000;
 
 // Each world's words. `short`: the dataset in a word, for the live readout. `datum`: what the heights
 // are over, in a sentence; `here`: the same, short, for the readout. `source`: what the game did to
-// which dataset (scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs, make-mercury.mjs say so in their headers).
+// which dataset (scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs, make-mercury.mjs, make-venus.mjs say so in their headers).
 export const LENS_WORDS = {
 	moon: {
 		short: 'LOLA',
@@ -59,6 +59,12 @@ export const LENS_WORDS = {
 		datum: 'Mercury\'s 2,439.4 km reference sphere',
 		here: 'the reference sphere',
 		source: 'Heights: NASA MESSENGER, USGS global stereo DEM (665 m), resampled to a 1/8° grid (~5.3 km), above a 2,439.4 km sphere.',
+	},
+	venus: {
+		short: 'Magellan',
+		datum: 'a 6,051.8 km sphere, Venus\'s mean radius',
+		here: 'the mean radius',
+		source: 'Heights: NASA Magellan radar altimetry, USGS global topography (GTDR, 4,641 m), resampled to a 1/8° grid (~13 km), gaps filled, above a 6,051.8 km sphere.',
 	},
 };
 

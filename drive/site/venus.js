@@ -7,7 +7,7 @@
 // a size, the gazetteer's is given.
 //
 // They're honest about the game too: World Drive's Venus has the real Venus's big shapes (Magellan's
-// radar altimetry, an eighth of a degree apart, about 5.3 km at the equator, with its gaps filled in
+// radar altimetry, an eighth of a degree apart, about 13 km at the equator, with its gaps filled in
 // from round them) and its radar brightness (Magellan's radar mosaic, toned and tinted: nobody has ever
 // seen most of Venus's ground, under its clouds), but everything smaller is made up. The heights and
 // distances the pages give for the game were measured in drive/public/venus/height.bin, not taken from
@@ -34,7 +34,7 @@ export const VENUS_PAGES = [
 			'Search for "highest point" to drive to the very top, about 120 km away.',
 			'Drive about 180 km to Cleopatra, a crater on the mountains\' eastern slope.',
 		],
-		game: 'In World Drive the mountains are a great massif, their top about 10.6 km over the mean radius, from Magellan\'s heights 5.3 km apart: broad slopes rather than sharp peaks.',
+		game: 'In World Drive the mountains are a great massif, their top about 10.6 km over the mean radius, from Magellan\'s heights 13 km apart: broad slopes rather than sharp peaks.',
 	},
 	{
 		slug: 'maat-mons',
@@ -53,7 +53,7 @@ export const VENUS_PAGES = [
 			'Drive down its long flanks to the plains.',
 			'Search for Ozza Mons, another great volcano, about 800 km away.',
 		],
-		game: 'In World Drive Maat Mons is a broad mountain of lava rising about 5 km over the plains round it, its slopes rounded off by heights 5.3 km apart.',
+		game: 'In World Drive Maat Mons is a broad mountain of lava rising about 5 km over the plains round it, its slopes rounded off by heights 13 km apart.',
 	},
 	{
 		slug: 'sapas-mons',
@@ -105,7 +105,7 @@ export const VENUS_PAGES = [
 			'Drop in on the crater, about 4.7 km over Venus\'s mean radius in World Drive: within 25 km the ground climbs to about 6 km.',
 			'Drive about 180 km west to Maxwell Montes.',
 		],
-		game: 'In World Drive Cleopatra is a hollow in the slope of the mountains, rounded off by heights 5.3 km apart.',
+		game: 'In World Drive Cleopatra is a hollow in the slope of the mountains, rounded off by heights 13 km apart.',
 	},
 	{
 		slug: 'artemis-corona',
@@ -140,7 +140,7 @@ export const VENUS_PAGES = [
 			'Follow the rift down: in World Drive its floor reaches 2.7 km under the mean radius about 200 km away.',
 			'Search for Dali Chasma, another rift, about 1,300 km away.',
 		],
-		game: 'In World Drive Diana Chasma is a long, deep trough between high walls, rounded off by heights 5.3 km apart. The very lowest ground in Magellan\'s map is in Atla Regio\'s rifts instead, where the map has gaps.',
+		game: 'In World Drive Diana Chasma is a long, deep trough between high walls, rounded off by heights 13 km apart. The very lowest ground in Magellan\'s map is in Atla Regio\'s rifts instead, where the map has gaps.',
 	},
 	{
 		slug: 'baltis-vallis',
@@ -157,7 +157,7 @@ export const VENUS_PAGES = [
 			'Drop in on the plains of the channel, about 900 m under Venus\'s mean radius in World Drive, and drive.',
 			'Search for Atalanta Planitia, low northern plains about 940 km away.',
 		],
-		game: 'The channel is only a kilometre or two wide, far narrower than World Drive\'s heights of Venus, 5.3 km apart, can show: you drive the plains it winds across.',
+		game: 'The channel is only a kilometre or two wide, far narrower than World Drive\'s heights of Venus, 13 km apart, can show: you drive the plains it winds across.',
 	},
 	{
 		slug: 'mead',
@@ -175,7 +175,7 @@ export const VENUS_PAGES = [
 			'Drop in on its floor, about 1 km under Venus\'s mean radius in World Drive, and drive for the rings.',
 			'Search for Pavlova Corona, about 1,800 km away.',
 		],
-		game: 'In World Drive Mead\'s floor is a wide, flat plain, its rings softened by heights 5.3 km apart.',
+		game: 'In World Drive Mead\'s floor is a wide, flat plain, its rings softened by heights 13 km apart.',
 	},
 	{
 		slug: 'seoritsu-farra',
@@ -193,7 +193,7 @@ export const VENUS_PAGES = [
 			'Search for Alpha Regio, crumpled highlands about 1,100 km away.',
 			'Search for Eve Corona, about 1,000 km away.',
 		],
-		game: 'The domes are under a kilometre high: World Drive\'s heights of Venus, 5.3 km apart, show them only softly, but their round shapes are there in Magellan\'s radar on the ground.',
+		game: 'The domes are under a kilometre high: World Drive\'s heights of Venus, 13 km apart, show them only softly, but their round shapes are there in Magellan\'s radar on the ground.',
 	},
 	{
 		slug: 'venera-13',
@@ -237,7 +237,7 @@ export const VENUS_PAGES = [
 
 // What every Venus page says about how World Drive's Venus is made, and what's made up.
 export const VENUS_MADE = [
-	'World Drive\'s Venus is the real Venus\'s shape: its heights are from the radar altimeter of NASA\'s Magellan, which mapped Venus through its clouds from 1990 to 1994, every eighth of a degree (about 5.3 km apart at the equator), so its mountains, volcanoes, rifts and plains are where they are. Magellan\'s map has gaps, about a twelfth of it (both poles among them), filled in here from the ground round them.',
+	'World Drive\'s Venus is the real Venus\'s shape: its heights are from the radar altimeter of NASA\'s Magellan, which mapped Venus through its clouds from 1990 to 1994, every eighth of a degree (about 13 km apart at the equator), so its mountains, volcanoes, rifts and plains are where they are. Magellan\'s map has gaps, about a twelfth of it (both poles among them), filled in here from the ground round them.',
 	'Nobody can see Venus\'s ground from space, under its clouds, so its colours are from Magellan\'s radar mosaic, which shows how rough the ground is, not what colour it is: toned down and tinted the grey-brown of the rock in the Venera landers\' photos, under the orange light they saw. Everything smaller than the map is made up: the few craters, the rolls and the bumps of the lava plains, the same on every visit.',
 ];
 

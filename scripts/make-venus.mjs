@@ -8,7 +8,7 @@
 // projection centred on 0, so no turning, unlike Mercury's), -32768 where there is none. Their mean is
 // about 880 m, the planet's mean radius being 6,051.8 km (the IAU's, and the one its places are given
 // on), so 800 m is taken off: they're heights over 6,051.8 km here. Each cell of 8 to the degree
-// (5.3 km at the equator) is the mean of the pixels whose middles are in it.
+// (13.2 km at the equator) is the mean of the pixels whose middles are in it.
 // About 8 % of it has no height: both poles past about 86 degrees, and gaps between Magellan's swaths.
 // Pixels within two of a gap, and those more than a kilometre off their neighbours' median, are dropped
 // first (the swaths' edges are noisy), and flat patches of the same value by a gap (filled in by the

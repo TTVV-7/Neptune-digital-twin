@@ -510,7 +510,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const seaWatch = { in: 0, asked: false, ready: false, spot: null };
 	// And the other worlds (body.js), each shown when it's picked: its ground, what hangs in its sky
 	// and its own sky (Mars's). Nothing of their files is fetched until then. Which world it is:
-	// worlds.js's id, 'earth', 'moon', 'mars', 'vesta', 'ceres' or 'mercury'.
+	// worlds.js's id, 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' or 'venus'.
 	const bodies = Object.fromEntries( OFF_EARTH.map( id => [ id, createBody( id ) ] ) );
 	for ( const body of Object.values( bodies ) ) {
 
