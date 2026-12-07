@@ -796,6 +796,16 @@ describe( 'World Drive\'s orrery: the worlds', () => {
 
 		}
 
+		// A giant's sheet lists its moons, each picked from there: not in the game yet, going round it.
+		await page.locator( '#orrery .orrery-others [data-body="jupiter"]' ).click();
+		assert.deepEqual( await page.locator( '#orrery .orrery-moons [data-moon]' ).evaluateAll( buttons => buttons.map( b => b.dataset.moon ) ), [ 'io', 'europa', 'ganymede', 'callisto' ] );
+		await page.locator( '#orrery .orrery-moons [data-moon="io"]' ).click();
+		assert.equal( await page.locator( '#orrery .orrery-sheet h3' ).textContent(), 'Io' );
+		assert.equal( await page.locator( '#orrery .orrery-kicker' ).textContent(), 'Not in the game yet' );
+		assert.match( await page.locator( '#orrery .orrery-facts' ).textContent(), /Goes round\s*Jupiter/ );
+		assert.equal( await page.locator( '#orrery .orrery-drive' ).isVisible(), false );
+		assert.deepEqual( await page.locator( '#orrery .orrery-moons [data-moon]' ).evaluateAll( buttons => buttons.map( b => b.dataset.moon ) ), [ 'jupiter', 'europa', 'ganymede', 'callisto' ] );
+		await page.locator( '#orrery .orrery-moons [data-moon="jupiter"]' ).click();
 		await shot( page, 'orrery-2-jupiter' );
 		assert.equal( await page.evaluate( () => window.drive.world ), 'earth' );
 		await page.keyboard.press( 'Escape' );

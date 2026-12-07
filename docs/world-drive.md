@@ -1804,7 +1804,23 @@ one row. Phobos's sheet gives its own gravity (0.0057 m/s², about 0.06% of the 
 and says it's driven in the Moon's. While
 this visit's Earth drives are spent the Earth's sheet says so ("The Earth is used up for today"),
 and its Drive shows the [used-up notice](#what-a-visit-costs-and-how-its-capped) as the Earth
-always does. Each far world's sheet carries a line on the data its ground is built from and how many
+always does. **Orbits and moons (since 2026-12-07).** Each orbit is an ellipse with the Sun at a focus, at its
+real eccentricity and tilt to the ecliptic (`e`, `i`, `node`, `peri` in orrery-bodies.js, J2000) on
+the squeezed size, and each body goes round it by Kepler's equation, faster near the Sun (Mercury's
+is the most lopsided, Ceres's the most tilted). The giants carry their biggest moons, and Mars
+Deimos as well as Phobos: Io, Europa, Ganymede and Callisto round Jupiter, Titan round Saturn (in its
+rings' plane), and Triton round Neptune (backwards), each on its own drawn orbit round its planet,
+mottled in its colours (they've no pictures), "not in the game yet". A planet's sheet lists its moons
+("Its moons"), and a moon's its planet and sisters, each a button that picks it as the scene does;
+a moon's facts give what it goes round in place of its distance from the Sun. Over the whole family a
+moon's tag is hidden (its planet's would cover it) and only a direct hit picks it; once its planet's
+picked they're named round it, a tag hidden while its moon's behind the planet. **The camera** turns
+all the way round and from below the ecliptic as well as above, zooms from near the Sun out past
+Neptune, and **moves across**: a right- or middle-drag (or Shift-drag) with a mouse, or two fingers
+moving together on a touch screen (which pinch to zoom as before), drags the ecliptic under the
+pointer, up to 44 units from the Sun; a tap on nothing puts the Sun back in the middle. With a body
+picked it follows that body, and a drag of any kind turns round it, zooming out far enough to see a
+giant's moons all round it. Each far world's sheet carries a line on the data its ground is built from and how many
 of its [Discoveries](#discoveries) are found, with its collection a tap away (`sheetExtra`); the
 Earth's says Discoveries are on the other four.
 
