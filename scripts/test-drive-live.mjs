@@ -1786,7 +1786,7 @@ describe( 'Driving with others\' daily budget', () => {
 		// (Off on the Earth: but how many are on the Moon, whose budget is its own: nobody yet; and on
 		// every world, the Earth's off, from the Moon's answer.)
 		const W = on => ( { on, total: 0 } );
-		assert.deepEqual( await online( tight, Date.now() ), { on: false, total: 0, areas: [], moon: 0, worlds: { earth: W( false ), moon: W( true ), mars: W( true ), vesta: W( true ), ceres: W( true ), mercury: W( true ) } } );
+		assert.deepEqual( await online( tight, Date.now() ), { on: false, total: 0, areas: [], moon: 0, worlds: { earth: W( false ), moon: W( true ), mars: W( true ), vesta: W( true ), ceres: W( true ), mercury: W( true ), venus: W( true ) } } );
 
 	} );
 
@@ -5713,7 +5713,7 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 		assert.deepEqual( [ limits.table( 'live' )[ 0 ].spent, limits.table( 'live_moon' )[ 0 ].spent, limits.table( 'live_mars' )[ 0 ].spent, limits.table( 'live_vesta' ).length ], [ 3, 1, 7, 0 ] );
 		// Mars's spent: closed there only, the others open.
 		const spent = await limits.liveSpent( 0, { now, budget: BUDGETS.earth, moonBudget: BUDGETS.moon, budgets: BUDGETS, amounts: { mars: 40 } } );
-		assert.deepEqual( Object.fromEntries( Object.entries( spent.worlds ).map( ( [ w, { open } ] ) => [ w, open ] ) ), { earth: true, moon: true, mars: false, vesta: true, ceres: true, mercury: true } );
+		assert.deepEqual( Object.fromEntries( Object.entries( spent.worlds ).map( ( [ w, { open } ] ) => [ w, open ] ) ), { earth: true, moon: true, mars: false, vesta: true, ceres: true, mercury: true, venus: true } );
 		// Mercury's amount to live_mercury alone; spent there, closed there only.
 		await limits.liveSpent( 0, { now, budget: BUDGETS.earth, moonBudget: BUDGETS.moon, budgets: BUDGETS, amounts: { mercury: 12 } } );
 		assert.deepEqual( [ limits.table( 'live_mercury' ), limits.table( 'live_mars' )[ 0 ].spent, limits.table( 'live_vesta' ).length ], [ [ { day, spent: 12 } ], 40 + 7, 0 ] );
@@ -5757,40 +5757,41 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 		const budgets = { earth: 4, moon: 2, mars: 5, vesta: 5, ceres: 5, mercury: 5, venus: 5 };
 		const askOn = world => limits.liveOnline( { now, budgets, budget: budgets.earth, moonBudget: budgets.moon, world, ttl: TTL, most: ONLINE_AREAS } );
 		const spends = () => [ 'live', 'live_moon', 'live_mars', 'live_vesta', 'live_ceres', 'live_mercury', 'live_venus' ].map( name => limits.table( name )[ 0 ]?.spent ?? 0 );
-		for ( const world of [ 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] ) assert.equal( askOn( world ).open, true, world );
-		assert.deepEqual( spends(), [ 4, 0, 0, 0, 0, 0 ] );
+		for ( const world of [ 'mars', 'vesta', 'ceres', 'mercury' ] ) assert.equal( askOn( world ).open, true, world );
+		assert.deepEqual( spends(), [ 4, 0, 0, 0, 0, 0, 0 ] );
 		// The Earth's spent: the Moon's.
 		assert.equal( askOn( 'mars' ).open, true );
 		assert.equal( askOn( 'vesta' ).open, true );
-		assert.deepEqual( spends(), [ 4, 2, 0, 0, 0, 0 ] );
+		assert.deepEqual( spends(), [ 4, 2, 0, 0, 0, 0, 0 ] );
 		// Both spent: the asked world's own; open till that's spent, then { open: false }.
 		for ( let i = 0; i < 4; i ++ ) assert.equal( askOn( 'mars' ).open, true );
 		assert.deepEqual( askOn( 'mars' ), { open: false } );
-		assert.deepEqual( spends(), [ 4, 2, 5, 0, 0, 0 ] );
-		// (Vesta's own then, and Mercury's its own, both still open; the Earth's ask: { open: false },
-		// adding to the Earth's.)
+		assert.deepEqual( spends(), [ 4, 2, 5, 0, 0, 0, 0 ] );
+		// (Vesta's own then, and Mercury's and Venus's their own, all still open; the Earth's ask:
+		// { open: false }, adding to the Earth's.)
 		assert.equal( askOn( 'vesta' ).open, true );
 		assert.equal( askOn( 'mercury' ).open, true );
+		assert.equal( askOn( 'venus' ).open, true );
 		assert.deepEqual( askOn( 'earth' ), { open: false } );
-		assert.deepEqual( spends(), [ 5, 2, 5, 1, 0, 1 ] );
+		assert.deepEqual( spends(), [ 5, 2, 5, 1, 0, 1, 1 ] );
 
 	} );
 
 	test( '/api/config\'s ask is counted against the Earth\'s (the Moon\'s once that\'s spent, the Earth\'s again once both are), every far world looked at and not counted; with budgets, every world\'s state in `worlds`', async () => {
 
 		const limits = fresh();
-		const budgets = { earth: 2, moon: 1, mars: 4, vesta: 0, ceres: 3, mercury: 3 };
+		const budgets = { earth: 2, moon: 1, mars: 4, vesta: 0, ceres: 3, mercury: 3, venus: 3 };
 		const config = () => limits.liveOpen( { now, budgets, budget: budgets.earth, moonBudget: budgets.moon } );
 		const spends = () => [ 'live', 'live_moon', 'live_mars', 'live_vesta', 'live_ceres', 'live_mercury', 'live_venus' ].map( name => limits.table( name )[ 0 ]?.spent ?? 0 );
 		const first = await config();
 		assert.deepEqual( first, { open: true, spent: 1, moon: { open: true, spent: 0 }, worlds: { earth: { open: true, spent: 1 }, moon: { open: true, spent: 0 }, mars: { open: true, spent: 0 }, vesta: { open: false, spent: 0 }, ceres: { open: true, spent: 0 }, mercury: { open: true, spent: 0 }, venus: { open: true, spent: 0 } } } );
 		await config();
-		assert.deepEqual( spends(), [ 2, 0, 0, 0, 0, 0 ] );
+		assert.deepEqual( spends(), [ 2, 0, 0, 0, 0, 0, 0 ] );
 		await config();
-		assert.deepEqual( spends(), [ 2, 1, 0, 0, 0, 0 ] );
+		assert.deepEqual( spends(), [ 2, 1, 0, 0, 0, 0, 0 ] );
 		const both = await config();
-		assert.deepEqual( spends(), [ 3, 1, 0, 0, 0, 0 ] );
-		assert.deepEqual( Object.fromEntries( Object.entries( both.worlds ).map( ( [ w, { open } ] ) => [ w, open ] ) ), { earth: false, moon: false, mars: true, vesta: false, ceres: true, mercury: true } );
+		assert.deepEqual( spends(), [ 3, 1, 0, 0, 0, 0, 0 ] );
+		assert.deepEqual( Object.fromEntries( Object.entries( both.worlds ).map( ( [ w, { open } ] ) => [ w, open ] ) ), { earth: false, moon: false, mars: true, vesta: false, ceres: true, mercury: true, venus: true } );
 		// A caller from before (no budgets): the Earth's and the Moon's only.
 		assert.deepEqual( Object.keys( await limits.liveOpen( { now, budget: 2, moonBudget: 1 } ) ).sort(), [ 'moon', 'open', 'spent' ] );
 
@@ -5799,7 +5800,7 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 	test( 'a connection\'s ask is counted against its own world; `closed` lists every other world spent or switched off, and a party\'s `over` every other world whose share its address is past', async () => {
 
 		const limits = fresh();
-		const budgets = { earth: 1000, moon: 1000, mars: 1000, vesta: 0, ceres: 2, mercury: 1000 };
+		const budgets = { earth: 1000, moon: 1000, mars: 1000, vesta: 0, ceres: 2, mercury: 1000, venus: 1000 };
 		await limits.liveSpent( 0, { now, budget: budgets.earth, moonBudget: budgets.moon, budgets, amounts: { ceres: 2 } } );
 		const connectOn = ( world, room, more = {} ) => limits.liveOpen( { now, budgets, budget: budgets.earth, moonBudget: budgets.moon, world, visit: `v-${ world }-${ room }`, room, ...more } );
 		const mars = await connectOn( 'mars', GALE_AREA );
@@ -6100,7 +6101,7 @@ describe( '/api/online, here with stand-ins for DriveLimits and Cloudflare\'s ca
 		const gale = { lat: - 5.4, lon: 137.8, height: - 4500, count: 3 };
 		const caloris = { lat: 31.65, lon: 161.98, height: - 2500, count: 2 };
 		const counts = { earth: { on: true, total: 1 }, moon: { on: true, total: 0 }, mars: { on: true, total: 3 }, vesta: { on: true, total: 0 }, ceres: { on: false, total: 0 }, mercury: { on: true, total: 2 }, venus: { on: true, total: 0 } };
-		const fiveCounts = Object.fromEntries( Object.entries( counts ).filter( ( [ w ] ) => w !== 'mercury' ) );
+		const fiveCounts = Object.fromEntries( Object.entries( counts ).filter( ( [ w ] ) => w !== 'mercury' && w !== 'venus' ) );
 		const limits = limitsAnswering( null );
 		const answers = {
 			earth: { open: true, total: 1, areas: [ FURKA_DOT ], elsewhere: 0, worlds: counts },
