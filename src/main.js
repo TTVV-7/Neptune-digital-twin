@@ -31,6 +31,7 @@ import { setUpTowerCranes } from './tower-crane.js';
 import { setUpRows } from './rows.js';
 import { setUpMarkups } from './markups.js';
 import { setUpCadUnderlays } from './cad-underlays.js';
+import { setUpImageUnderlays } from './image-underlays.js';
 import { accountMapsKey, loadConfig, setUpCloud } from './cloud.js';
 import { BUILD_APP, noMapReason, openBlankProject, setUpLegalLinks, setUpSitePicker } from './product.js';
 import { setUpLogo } from './logo.js';
@@ -47,7 +48,7 @@ import { setUpSectionLines } from './section-lines.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 
 // Features that plug into the app (see `features` in start()); each is a function taking the context.
-const FEATURES = [ setUpEarthworks, setUpExcavator, setUpLaydown, setUpTowerCranes, setUpRows, setUpMarkups, setUpCadUnderlays, setUpCloud ];
+const FEATURES = [ setUpEarthworks, setUpExcavator, setUpLaydown, setUpTowerCranes, setUpRows, setUpMarkups, setUpCadUnderlays, setUpImageUnderlays, setUpCloud ];
 
 const STORAGE_KEY = 'neptune-twin.google-api-key';
 const ENV_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
@@ -648,7 +649,8 @@ function setUpDragAndDrop( models, getSidebar, getPlacement ) {
 		if ( ! e.dataTransfer.types.includes( 'Files' ) ) return;
 		const files = [ ...e.dataTransfer.files ];
 		// A CAD drawing (.dxf or a vector .pdf, or a .dwg to be told to save as DXF): as the library's Import takes it.
-		const drawing = files.find( file => /\.(dxf|dwg|pdf)$/i.test( file.name ) );
+		// An image (.png, .jpg, .webp) alone, not a model's texture: laid on the site the same way.
+		const drawing = files.find( file => /\.(dxf|dwg|pdf)$/i.test( file.name ) ) ?? ( files.some( file => /\.(glb|gltf)$/i.test( file.name ) ) ? null : files.find( file => /\.(png|jpe?g|webp)$/i.test( file.name ) ) );
 		if ( drawing && getSidebar() ) {
 
 			getSidebar().importFile( drawing );

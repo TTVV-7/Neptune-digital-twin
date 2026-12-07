@@ -494,6 +494,8 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 			else if ( entry.kind === SECTION ) sectionOnPaper( entry, mm, lines, texts );
 			// A kind that draws itself on paper (a CAD underlay's lines and words).
 			else if ( kind?.paper ) kind.paper( entry, { lines, texts, mm } );
+			// A kind that's only in the plan's picture (an image underlay): nothing drawn over it.
+			else if ( kind?.printsAsPicture ) continue;
 			else {
 
 				const colour = paperColour( entry, OUTLINE );
