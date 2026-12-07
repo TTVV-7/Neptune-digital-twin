@@ -52,6 +52,7 @@ import { RAIL_SITE_GEAR_ITEMS } from './rail-site-gear.js';
 import { WELFARE_CIVIL_RAIL_ITEMS } from './welfare-civil-rail.js';
 import { SERVICES_STREET_RAIL_ITEMS } from './services-street-rail.js';
 import { UTILITY_YARD_RAIL_ITEMS } from './utility-yard-rail.js';
+import { SEWER_STREET_MONITOR_ITEMS } from './sewer-street-monitor.js';
 
 // Common site pieces generated in code at real North American dimensions, in metres. Each builder
 // returns a Group standing on y = 0 with its front (door, open side or sloped end) facing -Z, so
@@ -196,6 +197,8 @@ export const PROCEDURAL_ITEMS = [
 	...SERVICES_STREET_RAIL_ITEMS,
 	// A covered hopper car; a power line goalpost; a butt fusion machine, a gas regulator station and a telecom cabinet; corrugated steel pipe; a noise, dust and vibration monitor and a drinking water station (utility-yard-rail.js).
 	...UTILITY_YARD_RAIL_ITEMS,
+	// A sewer CCTV van, a CIPP inversion tower and a hot tapping machine; a monitoring total station and inclinometer and piezometer stick-ups; a curb ramp, a pedestrian signal pole and a parking pay station; an abrasive blast pot (sewer-street-monitor.js).
+	...SEWER_STREET_MONITOR_ITEMS,
 ].map( item => ( { ...item, front: '-z', procedural: true } ) );
 
 export function buildProcedural( id ) {

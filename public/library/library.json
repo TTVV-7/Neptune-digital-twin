@@ -2395,6 +2395,33 @@
 		}
 	},
 	{
+		"id": "parking-meter-double",
+		"name": "Parking meter, double head on post (5 ft)",
+		"category": "Landscaping & site context",
+		"file": "parking-meter-double.glb",
+		"thumb": "thumbs/parking-meter-double.webp",
+		"front": "-x",
+		"scale": 0.83156,
+		"dimensions": {
+			"length": 0.17,
+			"width": 0.37,
+			"height": 1.49
+		},
+		"triangles": 2654,
+		"sizeKB": 181,
+		"source": {
+			"site": "Sketchfab",
+			"id": "fe4057b211414cc5b84c16515608c1a9",
+			"url": "https://sketchfab.com/3d-models/parking-meter-scan-lowpoly-fe4057b211414cc5b84c16515608c1a9",
+			"title": "Parking Meter Scan LOWPOLY",
+			"author": "sixonetwo",
+			"authorUrl": "https://sketchfab.com/evan4129",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "parking meter double meter twin head coin meter curbside parking on-street parking meter post bag meters lane closure street furniture sidewalk"
+	},
+	{
 		"id": "partially-demolished-building",
 		"name": "Partially demolished building, 2-storey concrete shell, one side torn open (28 × 17 m)",
 		"category": "Landscaping & site context",
