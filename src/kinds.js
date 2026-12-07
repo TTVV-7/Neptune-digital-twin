@@ -123,6 +123,8 @@
 //     paper( entry, { lines, texts, mm } ) {},  // drawn on a print sheet as lines and words
 //                              // (print-view.js, print-sheet.js drawingOnSheet's), and left out of
 //                              // the plan's picture under them (a CAD underlay)
+//     printsAsPicture: true,   // on a print sheet only in the plan's picture, as it's drawn, with no
+//                              // outline or name over it (an image underlay)
 
 const kinds = new Map();
 

@@ -10,6 +10,10 @@ The code: `src/dxf.js` reads the file, `src/cad-underlay-design.js` stores and p
 data, no three.js: Node tests and the MCP server use them), `src/cad-underlays.js` draws it, its
 import card and its P panel, and `src/cad-layers.js` / `src/layers.js` its layers.
 
+A picture instead (a scanned or photographed drawing, a screenshot, an aerial photo: PNG, JPEG or
+WebP) is imported as an image underlay, scaled by its width or calibrated by two points: see
+[build.md, "Images"](build.md#images-png-jpeg-webp).
+
 ## Getting a DXF out of AutoCAD
 
 The editor reads **DXF** (Drawing Exchange Format), AutoCAD's open format. A **DWG**, AutoCAD's own

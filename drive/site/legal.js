@@ -382,7 +382,7 @@ function buildTerms( contact, sales = true ) {
 	${ sales ? buildFees() : buildNoFees() }
 	<h2>5. Your content</h2>
 	<ul>
-		<li>Your layouts, project names, site addresses and logos are yours ("your content"). You give us a licence to store, copy, back up, process and show your content only as needed to run Build for you and for whoever you share it with.</li>
+		<li>Your layouts, the drawings and images you import, project names, site addresses and logos are yours ("your content"). You give us a licence to store, copy, back up, process and show your content only as needed to run Build for you and for whoever you share it with.</li>
 		<li>You need the rights to what you upload, a logo above all, and you're responsible for your content.</li>
 		<li><b>Share links:</b> anyone with a project's share link can see that project (its layout, site and logo) while it's shared. You choose who gets the link and can stop sharing at any time; we're not responsible for where you send it.</li>
 		<li>If your plan ends, you keep the projects you've saved and can still open and edit them, but you can't start new ones past the free plan's limit. They're never deleted without telling you.</li>
@@ -471,7 +471,7 @@ function buildPrivacy( contact ) {
 	<ul>
 		<li><b>Your account:</b> signed in with Google, your Google account's name, email address and the ID Google gives it; with a username, the username and a salted hash of your password; and a contact email if you give one.</li>
 		<li><b>Signing in:</b> a random token in the sign-in cookie, of which only a hash is kept.</li>
-		<li><b>Your projects:</b> each one's name, the site's name or address and where it is (latitude and longitude), and the layout: what's placed where, and the areas you draw.</li>
+		<li><b>Your projects:</b> each one's name, the site's name or address and where it is (latitude and longitude), and the layout: what's placed where, the areas you draw, and the drawings and images you import into it (kept in the project itself).</li>
 		<li><b>Your logo</b>, if you upload one, and the tokens of the share links you make.</li>
 		<li><b>DWG drawings</b> you import: converted to DXF on our server, which keeps the converted drawing for 30 days, by a fingerprint of the file and not with your account, so the same file isn't converted twice; and how many you've converted today, for the daily limit.</li>
 		<li><b>Your plan and payments:</b> your plan, and Stripe's references for you as a customer and for your subscription, invoices and charges, with their amounts, dates, renewal and cancelling, refunds and disputes. Stripe collects your card, billing address and any tax ID; we never see your card number.</li>
