@@ -4727,6 +4727,14 @@ on falls back to the pickup, or to the free choices, without it (a level's car, 
 Nothing comes up by itself: the
 sheet only opens when something locked, or one of those buttons, is picked.
 
+**The pass's worlds** (Mercury, Venus and Phobos, `PASS_WORLDS`) have their names in gold, as a
+supporter's name is (supporter.css's `.gold-name`). The gold shows for everyone, pass or not, in the
+orrery's list of worlds, on its tags in the scene, and on the Worlds button while you're on one.
+
+**A free Earth drive's drop-ins** (`FREE_EARTH_DROPS`, 3 a page) are counted as each drop-in starts
+(`earthDropAllowed` in main.js). One that finds no 3D map at the spot is given back: the toast says
+"so that drop-in didn't count" (since 2026-12-07). A drop-in called off part-way stays counted.
+
 The leaderboard takes runs in the pass's rides and cars as in the free ones (`PASS_RIDES` and
 `DRIVE_CARS` in `src/drive-app/catalog.js`, which `VEHICLES` in `worker/drive/scores.js` reads).
 

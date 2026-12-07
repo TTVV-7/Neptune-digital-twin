@@ -277,6 +277,11 @@ body.touch .orrery-hint-touch {
 	vertical-align: 2px;
 }
 
+/* A pass world's name is gold (supporter.css's .gold-name): its dot gold too, not the clear text's colour. */
+.orrery-worlds button.is-here .orrery-name.gold-name::after {
+	background: #ffd23f;
+}
+
 /* How many drive there now. */
 .orrery-n {
 	position: absolute;

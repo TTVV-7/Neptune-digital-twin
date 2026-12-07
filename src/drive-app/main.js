@@ -1988,6 +1988,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
+		const counted = earthDrops;
 		if ( ! earthDropAllowed( place ) ) {
 
 			state.drop = null;
@@ -1997,6 +1998,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
+		// Counted against the free drop-ins: given back if there turns out to be no ground there.
+		drop.counted = earthDrops > counted;
 		let { lat, lon } = place;
 		state.place = place;
 		// (Not a place picked, as a landmark challenge's start isn't: recent: false.)
@@ -2044,7 +2047,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( gone() ) return;
 		if ( floor === null || ( ! open && floor < LOWEST ) ) {
 
-			noGround( 'There\'s no 3D map at this spot yet. Try somewhere else.' );
+			// Nothing to drive there: a free drop-in it took is given back.
+			if ( drop.counted ) earthDrops = Math.max( 0, earthDrops - 1 );
+			noGround( drop.counted ? 'There\'s no 3D map at this spot yet, so that drop-in didn\'t count. Try somewhere else.' : 'There\'s no 3D map at this spot yet. Try somewhere else.' );
 			return;
 
 		}

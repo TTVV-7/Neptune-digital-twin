@@ -71,6 +71,8 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 		// (They're <svg>s, which have no hidden property: the attribute itself.)
 		for ( const icon of opener.querySelectorAll( '[data-icon]' ) ) icon.toggleAttribute( 'hidden', icon.dataset.icon !== ( busy ?? world ) );
 		opener.querySelector( '.worlds-name' ).textContent = loading || name;
+		// A world only the Supporter Pass drives on: its name in gold, as a supporter's is.
+		opener.querySelector( '.worlds-name' ).classList.toggle( 'gold-name', ! loading && !! WORLDS[ world ].pass );
 		const driving = ! busy && count > 0 ? `${ count } driving` : '';
 		opener.querySelector( '.worlds-count' ).textContent = driving;
 		opener.dataset.world = world;

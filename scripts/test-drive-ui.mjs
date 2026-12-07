@@ -6085,29 +6085,42 @@ describe( 'World Drive with its Worker', () => {
 		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
 		await shot( page, 'limits-1-globe' );
 		// The first drop-in opens the day's Earth drive (the Worker: none left after it) and is the
-		// page's first of three.
+		// page's first of three. Here, with no Google tiles, there's no 3D map at the spot: the drop-in
+		// is given back.
 		await driveAt( page, 'Golden Gate Bridge' );
 		await page.waitForFunction( () => window.drive.tiles, null, { timeout: 30000 } );
 		await page.waitForFunction( () => /This is today's free Earth drive: 3 drop-ins while this page stays open/.test( document.querySelector( '#toast' ).textContent ) );
 		await quiet();
 		await shot( page, 'limits-2-first-drop-in' );
-		assert.deepEqual( await used(), { metered: true, used: 1 } );
-		// The second and third: counted, each said, the pass's sheet not shown. (Its toast's shot taken
-		// as it's shown.)
+		await page.waitForFunction( () => /so that drop-in didn't count/.test( document.querySelector( '#toast' ).textContent ), null, { timeout: 60000 } );
+		await page.waitForFunction( () => window.drive.mode === 'globe' );
+		assert.deepEqual( await used(), { metered: true, used: 0 } );
+		await shot( page, 'limits-2b-no-map-given-back' );
+		// Three more, each counted as it starts and called off (Back to the globe) before the ground's
+		// looked for, so it stays counted; each said, the pass's sheet not shown. (Its toast's shot
+		// taken as it's shown.)
 		const drops = async ( n, said, name ) => {
 
 			await page.evaluate( () => window.drive.toGlobe() );
 			const going = page.evaluate( name => window.drive.dropIn( { name, lat: 46.5725, lon: 8.4153 } ), name );
-			await page.waitForFunction( said => document.querySelector( '#toast' ).textContent.includes( said ), said );
-			await quiet();
-			await shot( page, `limits-${ n + 1 }-drop-in-${ n }` );
+			await page.waitForFunction( n => window.drive.earthDrops.used === n, n );
+			await page.evaluate( () => window.drive.toGlobe() );
+			if ( said ) {
+
+				await page.waitForFunction( said => document.querySelector( '#toast' ).textContent.includes( said ), said );
+				await quiet();
+				await shot( page, `limits-${ n + 1 }-drop-in-${ n }` );
+
+			}
+
 			await going;
 			assert.deepEqual( await used(), { metered: true, used: n } );
 			assert.equal( await page.locator( '#pass' ).evaluate( sheet => sheet.open ).catch( () => false ), false );
 
 		};
-		await drops( 2, '1 free drop-in on the Earth left today', 'Furka Pass' );
-		await drops( 3, 'Your last free drop-in on the Earth today', 'Furka Pass again' );
+		await drops( 1, null, 'Furka Pass' );
+		await drops( 2, '1 free drop-in on the Earth left today', 'Furka Pass again' );
+		await drops( 3, 'Your last free drop-in on the Earth today', 'Furka Pass a third time' );
 		// A challenge's start isn't one of them.
 		await page.evaluate( () => window.drive.toGlobe() );
 		await page.evaluate( () => window.drive.dropIn( { name: 'A challenge', lat: 46.5725, lon: 8.4153, challenge: { id: 'test' } } ) );
@@ -6115,6 +6128,7 @@ describe( 'World Drive with its Worker', () => {
 		assert.equal( await page.locator( '#pass' ).evaluate( sheet => sheet.open ).catch( () => false ), false );
 		assert.deepEqual( ( await toasts() ).filter( text => /drop-in|free Earth drive/.test( text ) ), [
 			'This is today\'s free Earth drive: 3 drop-ins while this page stays open. After that it\'s the Moon, Mars, Vesta and Ceres until tomorrow, or the Supporter Pass.',
+			'There\'s no 3D map at this spot yet, so that drop-in didn\'t count. Try somewhere else.',
 			'1 free drop-in on the Earth left today.',
 			'Your last free drop-in on the Earth today.',
 		] );

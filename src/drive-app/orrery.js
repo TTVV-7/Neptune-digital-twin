@@ -149,7 +149,8 @@ export function createOrrery( {
 
 			radios[ body.id ] = el( 'button', { type: 'button', role: 'radio', 'data-world': body.id, 'aria-checked': 'false', tabindex: '-1' },
 				el( 'span', { class: 'orrery-icon', html: ICONS[ body.id ] } ),
-				el( 'span', { class: 'orrery-name', text: body.name } ),
+				// A world only the Supporter Pass drives on: its name in gold, as a supporter's is.
+				el( 'span', { class: `orrery-name${ WORLDS[ body.id ]?.pass ? ' gold-name' : '' }`, text: body.name } ),
 				el( 'span', { class: 'orrery-n' } ) );
 			worlds.append( radios[ body.id ] );
 
@@ -387,7 +388,7 @@ export function createOrrery( {
 		for ( const body of BODIES ) {
 
 			tagOf[ body.id ] = el( 'button', { type: 'button', tabindex: '-1', class: `orrery-tag${ body.world ? ' drive' : '' }`, 'data-tag': body.id, hidden: true },
-				el( 'span', { text: body.name } ), el( 'span', { class: 'orrery-tag-n' } ) );
+				el( 'span', { text: body.name, ...( WORLDS[ body.id ]?.pass ? { class: 'gold-name' } : {} ) } ), el( 'span', { class: 'orrery-tag-n' } ) );
 			tags.append( tagOf[ body.id ] );
 
 		}
