@@ -767,6 +767,10 @@ describe( 'World Drive\'s orrery: the worlds', () => {
 		assert.equal( await page.locator( '#orrery .orrery-worlds' ).getAttribute( 'aria-label' ), 'Worlds you can drive on' );
 		assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( radios => radios.map( r => [ r.dataset.world, r.getAttribute( 'aria-label' ) ?? r.textContent.trim() ] ) ),
 			[ [ 'earth', 'Earth' ], [ 'moon', 'Moon' ], [ 'mars', 'Mars' ], [ 'vesta', 'Vesta' ], [ 'ceres', 'Ceres' ], [ 'mercury', 'Mercury' ], [ 'venus', 'Venus' ], [ 'phobos', 'Phobos' ] ] );
+		// The Supporter Pass's worlds by name in gold, as a supporter's name is; in the list and on the scene's tags.
+		assert.deepEqual( await page.locator( '#orrery .orrery-worlds .orrery-name.gold-name' ).evaluateAll( names => names.map( n => n.textContent ) ), [ 'Mercury', 'Venus', 'Phobos' ] );
+		assert.deepEqual( await page.locator( '#orrery .orrery-tag .gold-name' ).evaluateAll( names => names.map( n => n.textContent ).sort() ), [ 'Mercury', 'Phobos', 'Venus' ] );
+		assert.equal( await page.locator( '#orrery .orrery-worlds [data-world="mercury"] .orrery-name' ).evaluate( n => getComputedStyle( n ).color ), 'rgba(0, 0, 0, 0)' );
 		// (None of the rest is solid ground left for later: each is a giant.)
 		assert.deepEqual( await page.locator( '#orrery .orrery-others [data-body]' ).evaluateAll( buttons => buttons.map( b => [ b.dataset.body, b.getAttribute( 'aria-label' ) ] ) ), [
 			[ 'jupiter', 'Jupiter, no ground to drive on' ], [ 'saturn', 'Saturn, no ground to drive on' ],
