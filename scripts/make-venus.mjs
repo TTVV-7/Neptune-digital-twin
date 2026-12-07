@@ -20,7 +20,8 @@
 // The picture is Magellan's radar mosaic (C3-MDIR, 2,025 m, 18775 x 9388, one plane of 8 bits, from
 // 180 W): how strongly the ground sent the radar back, so rough lava and steep slopes are bright and
 // smooth plains dark: roughness, not colour. Nobody can see Venus's ground from orbit (the clouds), so
-// this is the nearest there is to a picture of all of it; it's taken towards a middle grey (the radar's
+// this is the nearest there is to a picture of all of it (its gaps, black, and lines of near-black across
+// its swaths, taken out and filled as the heights' are); it's taken towards a middle grey (the radar's
 // brightest, the highlands' metal "frost", rolled off), and tinted the warm brown of the rock in the
 // Venera landers' photos (their orange is the light, which body.js's LOOKS adds). Its gaps (8 %, most
 // of the far south) are filled as the heights' are. Made 4096 x 2048 and saved as WebP.
@@ -189,6 +190,22 @@ const sar = await load( process.argv[ 3 ], SAR );
 const SAR_START = sar.length - SAR_W * SAR_H;
 if ( SAR_START < 0 || SAR_START > 1 << 20 ) throw new Error( `The mosaic should be ${ SAR_W * SAR_H } bytes, not ${ sar.length } in all` );
 const [ W, H ] = PICTURE;
+// No radar: none (0), and the darkest (under LOW: lines of a few pixels across the swaths, never ground,
+// whose darkest tenth starts at 106), with GROW pixels round them (their edges are darker too).
+const LOW = 50;
+const GROW = 3;
+const gap = new Uint8Array( SAR_W * SAR_H );
+for ( let i = 0; i < gap.length; i ++ ) gap[ i ] = sar[ SAR_START + i ] < LOW ? 1 : 0;
+for ( let r = 0; r < SAR_H; r ++ ) {
+
+	// Along the row, then down the columns: each pass marks GROW either side of a gap with 2.
+	const at = r * SAR_W;
+	for ( let c = 0; c < SAR_W; c ++ ) if ( gap[ at + c ] === 1 ) for ( let d = - GROW; d <= GROW; d ++ ) { const k = at + Math.min( SAR_W - 1, Math.max( 0, c + d ) ); if ( ! gap[ k ] ) gap[ k ] = 2; }
+
+}
+
+for ( let c = 0; c < SAR_W; c ++ ) for ( let r = 0; r < SAR_H; r ++ ) if ( gap[ r * SAR_W + c ] === 1 || gap[ r * SAR_W + c ] === 2 ) for ( let d = - GROW; d <= GROW; d ++ ) { const k = Math.min( SAR_H - 1, Math.max( 0, r + d ) ) * SAR_W + c; if ( ! gap[ k ] ) gap[ k ] = 3; }
+
 const picSums = new Float64Array( W * H );
 const picCounts = new Uint32Array( W * H );
 for ( let r = 0; r < SAR_H; r ++ ) {
@@ -197,8 +214,8 @@ for ( let r = 0; r < SAR_H; r ++ ) {
 	const from = SAR_START + r * SAR_W;
 	for ( let c = 0; c < SAR_W; c ++ ) {
 
+		if ( gap[ r * SAR_W + c ] ) continue;
 		const v = sar[ from + c ];
-		if ( ! v ) continue;
 		const p = row * W + Math.min( W - 1, Math.floor( ( c + 0.5 ) * W / SAR_W ) );
 		picSums[ p ] += v;
 		picCounts[ p ] ++;
