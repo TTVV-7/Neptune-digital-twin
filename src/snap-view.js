@@ -4,6 +4,7 @@ import { getKind } from './kinds.js';
 import { enuToLocal, localToEnu } from './geo.js';
 import { gridSteps } from './plan-grid.js';
 import { ownToSite } from './polygon-edit.js';
+import { markupSnapShapes } from './markup-design.js';
 import { SNAP_KINDS, SNAP_NAMES, SNAP_PX, candidatesFor, nearestSnap } from './snaps.js';
 import { isTyping, passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel } from './view-ray.js';
@@ -139,7 +140,8 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 				const site = ( [ u, v ] ) => ownToSite( entry.state, [ u, v ] );
 				const { up } = entry.state;
-				polylines.push( { name, ref: entry, points: entry.params.points.map( p => {
+				// A drafted one's lines (markup-design.js), as they're seen from the side.
+				for ( const line of markupSnapShapes( entry.params ).lines ) polylines.push( { name, ref: entry, closed: !! line.closed, smooth: line.smooth ?? null, points: line.points.map( p => {
 
 					const [ e, n ] = site( p );
 					const [ a, b, d ] = toView( side.basis, [ e, n, up + p[ 2 ] ] );
@@ -217,9 +219,14 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 			} else if ( entry.kind === 'markup' ) {
 
-				// A markup's own points, at their heights (a note's spot is one end).
+				// A markup's own points, at their heights (a note's spot is one end); a drafted one's
+				// lines, round its curves, and its centre (markup-design.js).
 				const { up } = entry.state;
-				polylines.push( { name, ref: entry, points: entry.params.points.map( p => [ ...site( p ), up + p[ 2 ] ] ) } );
+				const at = p => [ ...site( p ), up + p[ 2 ] ];
+				const shapes = markupSnapShapes( entry.params );
+				for ( const line of shapes.lines ) polylines.push( { name, ref: entry, points: line.points.map( at ), closed: !! line.closed, smooth: line.smooth ?? null } );
+				for ( const p of shapes.centres ) spots.push( { name, ref: entry, kind: 'centre', at: site( p ), up: up + p[ 2 ] } );
+				for ( const p of shapes.mids ) spots.push( { name, ref: entry, kind: 'mid', at: site( p ), up: up + p[ 2 ] } );
 
 			} else if ( shape === 'points' && resize.points ) {
 

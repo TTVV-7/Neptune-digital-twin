@@ -13,7 +13,7 @@ import { SHEETING } from '../../src/shoring-sizes.js';
 import { SOILS, ratio, slopeOf } from '../../src/excavation-design.js';
 import { RAIL_POSTS, TYPES, isShoredPit, manholeLevels, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
 import { manholeShoring } from '../../src/manhole-shoring.js';
-import { COLOURS as MARKUP_COLOUR_VALUES, DEFAULT_COLOUR as DEFAULT_MARKUP_COLOUR, MAX_OFFSET as MAX_MARKUP_OFFSET, MAX_TEXT as MAX_MARKUP_TEXT, TYPES as MARKUP_TYPES, formatLength, measure as markupMeasure, pointCount } from '../../src/markup-design.js';
+import { COLOURS as MARKUP_COLOUR_VALUES, DEFAULT_COLOUR as DEFAULT_MARKUP_COLOUR, MAX_OFFSET as MAX_MARKUP_OFFSET, MAX_POINTS as MAX_MARKUP_POINTS, MAX_TEXT as MAX_MARKUP_TEXT, STYLES as MARKUP_STYLES, TYPES as MARKUP_TYPES, WEIGHTS as MARKUP_WEIGHTS, arcThrough, draftedLines, formatArea, formatLength, isDrafting, markupName, measure as markupMeasure, measureDrafting, normalizeMarkup, pointCount } from '../../src/markup-design.js';
 import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSection, sectionLine, sectionName, siteSection } from '../../src/site-section.js';
 import { layerById, normaliseLayers, rowCategories, showRowOf } from '../../src/cad-layers.js';
 import { KIND as UNDERLAY, normalizeUnderlay, underlayExtentsOnSite, underlayShapes, underlaySummary } from '../../src/cad-underlay-design.js';
@@ -422,8 +422,8 @@ const TOOLS = [
 		annotations: { readOnlyHint: true }, run: takeoffOf,
 	},
 	{
-		name: 'add_markup', title: 'Add a markup', description: 'Mark up the site as on a drawing: a dimension (a measured line between two points, labelled with its length on plan in metres: aligned along the two points, or linear, measuring only east-west or north-south as AutoCAD\'s DIMLINEAR, with measures; or with height: true the difference in height between them; ticks or closed arrows at its ends), an arrow (a leader: from the point called out, where the arrowhead is, to where its words sit) or a note (a callout pinned to a spot: red for a hazard, amber for caution, blue for information). Points are metres east and north of the site point, and up (m above the site point, as the editor\'s "up") if given for every point; without up the markup sits on the ground. Returns the markup as stored (get_project lists it; remove_items takes it away).',
-		inputSchema: { type: 'object', properties: { ...project, kind: { type: 'string', enum: MARKUP_KINDS }, points: { type: 'array', minItems: 1, maxItems: 2, items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' }, up: { type: 'number', description: 'm above the site point (optional; all or none)' } }, required: [ 'east', 'north' ] }, description: 'dimension: [ A, B ]; arrow: [ the point called out, where the words go ]; note: [ the spot ]' }, text: { type: 'string', maxLength: MARKUP_TEXT, description: 'the arrow\'s or note\'s words (a note needs some)' }, colour: { type: 'string', enum: MARKUP_COLOURS, description: 'red (hazard), amber (caution), blue (info), green, white. Default: white for a dimension, red for an arrow, blue for a note' }, height: { type: 'boolean', default: false, description: 'a dimension measuring the difference in height between its points (both need up)' }, offset: { type: 'number', minimum: - MARKUP_OFFSET, maximum: MARKUP_OFFSET, default: 0, description: 'm a dimension\'s line is drawn to the left of A -> B (negative: to the right), with extension lines back to the points; for a linear one, m north (east-west) or east (north-south) of the points\' middle' }, measures: { type: 'string', enum: MARKUP_MEASURES, default: 'aligned', description: 'a dimension: aligned (the distance between its points on plan), or linear: east-west or north-south only' }, ends: { type: 'string', enum: MARKUP_ENDS, default: 'ticks', description: 'a dimension\'s ends: architectural ticks or closed arrows' } }, required: [ 'project_id', 'kind', 'points' ] },
+		name: 'add_markup', title: 'Add a markup', description: 'Mark up the site as on a drawing: a dimension (a measured line between two points, labelled with its length on plan in metres: aligned along the two points, or linear, measuring only east-west or north-south as AutoCAD\'s DIMLINEAR, with measures; or with height: true the difference in height between them; ticks or closed arrows at its ends), an arrow (a leader: from the point called out, where the arrowhead is, to where its words sit), a note (a callout pinned to a spot: red for a hazard, amber for caution, blue for information), or drafting, as a CAD program\'s basic drawing commands: a line (two ends), a polyline (its points, 2 or more; closed: true joins the last to the first, a polygon, its area worked out), an arc (AutoCAD\'s three-point arc: its start, a point on it, its end), a circle (its centre and a point on it) or a rectangle (two opposite corners; its sides east-west and north-south), each thin, medium or thick (weight) and solid or dashed (style), with label: true writing its length (a closed one\'s area, a rectangle\'s sides, a circle\'s radius) on it. Points are metres east and north of the site point, and up (m above the site point, as the editor\'s "up") if given for every point; without up the markup sits on the ground. Returns the markup as stored (get_project lists it; remove_items takes it away).',
+		inputSchema: { type: 'object', properties: { ...project, kind: { type: 'string', enum: MARKUP_KINDS }, points: { type: 'array', minItems: 1, maxItems: MAX_MARKUP_POINTS, items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' }, up: { type: 'number', description: 'm above the site point (optional; all or none)' } }, required: [ 'east', 'north' ] }, description: 'dimension: [ A, B ]; arrow: [ the point called out, where the words go ]; note: [ the spot ]; line: [ one end, the other ]; polyline: its points in order (2 or more); arc: [ start, a point on it, end ]; circle: [ centre, a point on it ]; rectangle: [ a corner, the opposite corner ]' }, text: { type: 'string', maxLength: MARKUP_TEXT, description: 'the arrow\'s or note\'s words (a note needs some)' }, colour: { type: 'string', enum: MARKUP_COLOURS, description: 'red (hazard), amber (caution), blue (info), green, white. Default: white for a dimension and for drafting, red for an arrow, blue for a note' }, height: { type: 'boolean', default: false, description: 'a dimension measuring the difference in height between its points (both need up)' }, offset: { type: 'number', minimum: - MARKUP_OFFSET, maximum: MARKUP_OFFSET, default: 0, description: 'm a dimension\'s line is drawn to the left of A -> B (negative: to the right), with extension lines back to the points; for a linear one, m north (east-west) or east (north-south) of the points\' middle' }, measures: { type: 'string', enum: MARKUP_MEASURES, default: 'aligned', description: 'a dimension: aligned (the distance between its points on plan), or linear: east-west or north-south only' }, ends: { type: 'string', enum: MARKUP_ENDS, default: 'ticks', description: 'a dimension\'s ends: architectural ticks or closed arrows' }, closed: { type: 'boolean', default: false, description: 'a polyline (3 points or more): its last point joins its first, a polygon' }, weight: { type: 'string', enum: MARKUP_WEIGHTS, default: 'medium', description: 'a line, polyline, arc, circle or rectangle: how heavy its line is' }, style: { type: 'string', enum: MARKUP_STYLES, default: 'solid', description: 'a line, polyline, arc, circle or rectangle: solid or dashed' }, label: { type: 'boolean', default: false, description: 'a line, polyline, arc, circle or rectangle: write its length on it (a closed polyline\'s area, a rectangle\'s sides, a circle\'s radius)' } }, required: [ 'project_id', 'kind', 'points' ] },
 		run: addMarkup,
 	},
 	{
@@ -807,6 +807,17 @@ function describe( item, index, layers = null, items = [] ) {
 		if ( item.params.ends === 'arrows' ) out.ends = 'arrows';
 
 	}
+	// A drafted shape's figures on plan, as its P panel says them: its length (round a closed one),
+	// area, a rectangle's sides and a circle's or an arc's radius.
+	if ( item.kind === 'markup' && isDrafting( item.params?.type ) && Array.isArray( item.params.points ) ) {
+
+		const m = measureDrafting( normalizeMarkup( item.params ) );
+		out.length = formatLength( m.length );
+		if ( m.area !== null ) out.area = formatArea( m.area );
+		if ( m.width !== null ) out.sides = `${ formatLength( m.width ).replace( / m$/, '' ) } × ${ formatLength( m.height ) }`;
+		if ( m.radius !== null ) out.radius = formatLength( m.radius );
+
+	}
 	// A section line (A-A): where it runs and which way it looks, as the editor's P panel says it.
 	if ( item.kind === SECTION ) {
 
@@ -1007,6 +1018,17 @@ function shapeOf( item, index, layers = null ) {
 		const colour = COLOURS[ p.colour ] ?? COLOURS.white;
 		const points = p.points.map( q => [ at.east + ( Number( q[ 0 ] ) || 0 ), at.north + ( Number( q[ 1 ] ) || 0 ) ] );
 		const words = String( p.text ?? '' ).trim();
+		// A drafted shape: its lines (an arc's and a circle's round them), labelled in its middle.
+		if ( isDrafting( p.type ) ) {
+
+			const shapes = draftedLines( normalizeMarkup( p ) );
+			const lines = shapes.map( s => ( { points: [ ...s.points, ...s.closed ? [ s.points[ 0 ] ] : [] ].map( q => [ at.east + q[ 0 ], at.north + q[ 1 ] ] ), colour } ) );
+			const all = lines.flatMap( l => l.points );
+			const mid = k => ( Math.min( ...all.map( q => q[ k ] ) ) + Math.max( ...all.map( q => q[ k ] ) ) ) / 2;
+			return { type: 'drawing', lines, east: mid( 0 ), north: mid( 1 ), colour, label };
+
+		}
+
 		if ( p.type === 'note' || points.length < 2 ) return { type: 'spot', east: points[ 0 ][ 0 ], north: points[ 0 ][ 1 ], colour, label: words ? `${ index } ${ short( words ) }` : label };
 		if ( p.type === 'arrow' ) return { type: 'line', points, arrow: true, colour, label: words ? `${ index } ${ short( words ) }` : label };
 		return { type: 'line', points, colour, label: p.vertical ? label : `${ index } ${ describe( item, index ).measures ?? '' }`.trim() };
@@ -2957,6 +2979,22 @@ function existingOut( item, items = [] ) {
 
 const capitalised = words => String( words ).charAt( 0 ).toUpperCase() + String( words ).slice( 1 );
 
+// A drafted markup in words, with what it comes to on plan (m: markup-design.js measureDrafting):
+// "a closed polyline of 4 points, 30.0 m round, 50.0 m²", "a circle of radius 5.0 m", and how it's
+// drawn when it isn't medium and solid.
+function draftedWords( params, m ) {
+
+	const how = [ params.weight, params.style ].filter( Boolean );
+	const drawn = how.length ? ` (${ how.join( ', ' ) })` : '';
+	const area = m.area !== null ? `, ${ formatArea( m.area ) }` : '';
+	if ( params.type === 'line' ) return `a line ${ formatLength( m.length ) } long${ drawn }`;
+	if ( params.type === 'polyline' ) return `${ params.closed ? 'a closed polyline' : 'a polyline' } of ${ params.points.length } points, ${ formatLength( m.length ) }${ params.closed ? ' round' : ' long' }${ area }${ drawn }`;
+	if ( params.type === 'arc' ) return `an arc of radius ${ formatLength( m.radius ) }, ${ formatLength( m.length ) } long${ drawn }`;
+	if ( params.type === 'circle' ) return `a circle of radius ${ formatLength( m.radius ) }${ area }${ drawn }`;
+	return `a rectangle ${ formatLength( m.width ).replace( / m$/, '' ) } × ${ formatLength( m.height ) }${ area }${ drawn }`;
+
+}
+
 // A markup (src/markups.js): its origin in the middle of its points on plan, at the first one's
 // height (or null: on the ground), its points from there as [ east, north, up ].
 function markupOf( args ) {
@@ -2964,7 +3002,11 @@ function markupOf( args ) {
 	const kind = args.kind;
 	if ( ! MARKUP_KINDS.includes( kind ) ) throw new ToolError( `kind must be one of ${ MARKUP_KINDS.join( ', ' ) }` );
 	const count = pointCount( kind );
-	if ( ! Array.isArray( args.points ) || args.points.length !== count ) throw new ToolError( `points: a ${ kind } takes ${ count === 1 ? 'one point' : `${ count } points` } ({ east, north, up? })` );
+	if ( kind === 'polyline' ) {
+
+		if ( ! Array.isArray( args.points ) || args.points.length < 2 || args.points.length > MAX_MARKUP_POINTS ) throw new ToolError( `points: a polyline takes 2 to ${ MAX_MARKUP_POINTS } points ({ east, north, up? })` );
+
+	} else if ( ! Array.isArray( args.points ) || args.points.length !== count ) throw new ToolError( `points: ${ kind === 'arc' ? 'an' : 'a' } ${ kind } takes ${ count === 1 ? 'one point' : `${ count } points` } ({ east, north, up? })` );
 	const points = args.points.map( ( p, i ) => {
 
 		const value = Array.isArray( p ) ? { east: p[ 0 ], north: p[ 1 ], up: p[ 2 ] } : p ?? {};
@@ -3017,22 +3059,54 @@ function markupOf( args ) {
 
 	}
 
-	const name = kind === 'dimension' ? ( height ? 'Height' : 'Dimension' ) : kind === 'arrow' ? 'Arrow' : 'Note';
-	return { config: { name, kind: 'markup', params, east, north, up, heading: 0, scale: 1 }, measured };
+	// A drafted shape: its weight, style, whether a polyline is closed and whether its figure is
+	// written on it, kept only when they aren't the default (as the editor saves them).
+	for ( const [ key, values ] of [ [ 'weight', MARKUP_WEIGHTS ], [ 'style', MARKUP_STYLES ] ] ) {
+
+		if ( args[ key ] === undefined ) continue;
+		if ( ! values.includes( args[ key ] ) ) throw new ToolError( `${ key } must be one of ${ values.join( ', ' ) }` );
+		if ( ! isDrafting( kind ) ) throw new ToolError( `${ key }: only for a line, polyline, arc, circle or rectangle` );
+
+	}
+
+	for ( const key of [ 'closed', 'label' ] ) if ( args[ key ] !== undefined && typeof args[ key ] !== 'boolean' ) throw new ToolError( `${ key }: true or false` );
+	if ( args.closed !== undefined && kind !== 'polyline' ) throw new ToolError( 'closed: only for a polyline' );
+	if ( args.closed === true && points.length < 3 ) throw new ToolError( 'closed: a closed polyline takes 3 points or more' );
+	if ( args.label !== undefined && ! isDrafting( kind ) ) throw new ToolError( 'label: only for a line, polyline, arc, circle or rectangle' );
+	let drafted = null;
+	if ( isDrafting( kind ) ) {
+
+		const apart = ( a, b ) => Math.hypot( b.east - a.east, b.north - a.north ) >= 0.05;
+		if ( ( kind === 'line' || kind === 'polyline' ) && points.some( ( p, i ) => i > 0 && ! apart( points[ i - 1 ], p ) ) ) throw new ToolError( `points: a ${ kind }'s points next to each other must be apart` );
+		if ( kind === 'circle' && ! apart( ...points ) ) throw new ToolError( 'points: a circle\'s point on it must be away from its centre' );
+		if ( kind === 'rectangle' && ( Math.abs( points[ 1 ].east - points[ 0 ].east ) < 0.05 || Math.abs( points[ 1 ].north - points[ 0 ].north ) < 0.05 ) ) throw new ToolError( 'points: a rectangle\'s corners must be apart east-west and north-south' );
+		if ( kind === 'arc' && ! arcThrough( ...points.map( p => [ p.east, p.north ] ) ) ) throw new ToolError( 'points: an arc\'s three points mustn\'t be in a line' );
+		delete params.text;
+		if ( args.weight !== undefined && args.weight !== 'medium' ) params.weight = args.weight;
+		if ( args.style === 'dashed' ) params.style = 'dashed';
+		if ( args.closed === true ) params.closed = true;
+		if ( args.label === true ) params.label = true;
+		drafted = measureDrafting( params );
+
+	}
+
+	const name = markupName( { ...params, vertical: height } );
+	return { config: { name, kind: 'markup', params, east, north, up, heading: 0, scale: 1 }, measured, drafted };
 
 }
 
 async function addMarkup( context, args ) {
 
-	const { config, measured } = markupOf( args );
+	const { config, measured, drafted } = markupOf( args );
 	return await change( context, args.project_id, layout => {
 
 		layout.items.push( config );
 		const linear = Object.keys( MARKUP_AXES ).find( k => MARKUP_AXES[ k ] === config.params.axis );
-		const what = measured !== null ? `${ config.params.vertical ? 'a height dimension' : 'a dimension' } of ${ measured.toFixed( 1 ) } m${ linear ? ` ${ linear }` : '' }${ config.params.ends === 'arrows' ? ' with arrows' : '' }` : `${ config.params.type === 'arrow' ? 'an arrow' : 'a note' }${ config.params.text ? ` saying "${ config.params.text }"` : '' }`;
+		const what = drafted ? draftedWords( config.params, drafted ) : measured !== null ? `${ config.params.vertical ? 'a height dimension' : 'a dimension' } of ${ measured.toFixed( 1 ) } m${ linear ? ` ${ linear }` : '' }${ config.params.ends === 'arrows' ? ' with arrows' : '' }` : `${ config.params.type === 'arrow' ? 'an arrow' : 'a note' }${ config.params.text ? ` saying "${ config.params.text }"` : '' }`;
 		const el = normaliseDatum( layout.extras?.datum ).el;
 		const ups = config.params.points.filter( q => Number.isFinite( q[ 2 ] ) ).map( q => q[ 2 ] + ( Number( config.up ) || 0 ) );
-		const elSaid = el !== null && ups.length ? ` At ${ ups.map( u => levelWords( u, el ) ).join( ' and ' ) }.` : '';
+		// (Not every point of a long polyline.)
+		const elSaid = el !== null && ups.length && ups.length <= 3 ? ` At ${ ups.map( u => levelWords( u, el ) ).join( ' and ' ) }.` : '';
 		return `Added ${ what } (${ config.params.colour }), item ${ layout.items.length - 1 }:${ elSaid } ${ JSON.stringify( config ) }`;
 
 	} );

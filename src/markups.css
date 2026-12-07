@@ -18,8 +18,9 @@
 	box-shadow: 0 1px 4px rgba( 0, 0, 0, 0.45 );
 }
 
-/* A dimension's length: a small tag over the middle of its line. */
-.markup-label.dimension {
+/* A dimension's length (and a drafted shape's figure): a small tag over the middle of its line. */
+.markup-label.dimension,
+.markup-label.drafting {
 	padding: 1px 7px 2px;
 	border: 1.5px solid var( --colour );
 	border-radius: 10px;
@@ -31,6 +32,12 @@
 .markup-label.dimension.height::before {
 	content: '\2195\00a0';
 	color: var( --colour );
+}
+
+/* A drafted shape's figure: squarer than a dimension's, as it's of a shape, not along a line. */
+.markup-label.drafting {
+	border-radius: 3px;
+	border-width: 1px;
 }
 
 /* An arrow's words, at its tail. */

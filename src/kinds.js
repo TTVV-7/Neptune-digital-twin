@@ -95,8 +95,10 @@
 //                              // was taken out)
 //       heights( entry ),      // the ground under each point, in metres above its base (optional)
 //       fixed: true,           // always this many points: no pluses to add one, no double-click
-//                              // to take one out, and never a loop (a markup, markups.js)
-//       snaps: true,           // a point dragged lands on an object snap near the pointer
+//                              // to take one out, and never a loop (a markup, markups.js); or
+//                              // fixed( params ) for some only (all markups but a polyline)
+//       path( params ),        // false: no line drawn through the dots (an arc's three points)
+//       snaps: true,          // a point dragged lands on an object snap near the pointer
 //                              // (snap-view.js: a markup's)
 //       closed: true,          // the last point joins the first without repeating it (a flatten
 //                              // area's or a pit's outline): a click picks a point out, Delete

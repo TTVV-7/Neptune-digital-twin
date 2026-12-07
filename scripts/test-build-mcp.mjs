@@ -38,7 +38,7 @@ const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
 const WEBHOOK_SECRET = 'whsec_test_mcp';
 const BUILD_LINK_ID = 'plink_build0000000000000001';
 // Enough for every tool's calls in the tests before the one that runs into it.
-const HOURLY = 275;
+const HOURLY = 330;
 // Build Pro's map views a month here: view_site's pictures count against them.
 const PRO_MONTHLY = 6;
 const SCREENSHOTS = process.env.TEST_SCREENSHOTS;
@@ -670,7 +670,8 @@ test( 'the tools lay out a site', async () => {
 	const note = await tool( 'add_markup', { project_id: project, kind: 'note', points: [ { east: 20, north: 30 } ], text: 'Hazard: open trench', colour: 'red' } );
 	assert.match( note.text, /a note saying "Hazard: open trench" \(red\).*"kind":"markup"/ );
 	for ( const [ args, why ] of [
-		[ { kind: 'circle', points: [ { east: 0, north: 0 } ] }, /kind must be one of dimension, arrow, note/ ],
+		[ { kind: 'hexagon', points: [ { east: 0, north: 0 } ] }, /kind must be one of dimension, arrow, note, line, polyline, arc, circle, rectangle/ ],
+		[ { kind: 'circle', points: [ { east: 0, north: 0 } ] }, /a circle takes 2 points/ ],
 		[ { kind: 'dimension', points: [ { east: 0, north: 0 } ] }, /a dimension takes 2 points/ ],
 		[ { kind: 'note', points: [ { east: 0, north: 0 } ] }, /what the note says/ ],
 		[ { kind: 'note', points: [ { east: 'here', north: 0 } ], text: 'x' }, /east must be a number/ ],
@@ -720,6 +721,60 @@ test( 'the tools lay out a site', async () => {
 
 	const relisted = ( await tool( 'get_project', { project_id: project } ) ).value.items.filter( i => i.item === 'markup' );
 	assert.deepEqual( relisted.slice( 4 ).map( i => [ i.measures, i.linear, i.ends ?? null ] ), [ [ '8.0 m', 'east-west', 'arrows' ], [ '6.0 m', 'north-south', null ] ] );
+	// Drafting: a line, a polyline (open, and closed: a polygon with its area), a three-point arc, a
+	// circle and a rectangle, each said in words and stored as the editor keeps it (defaults left
+	// out); bad ones refused, saying why.
+	const drafted = async args => {
+
+		const made = await tool( 'add_markup', { project_id: project, ...args } );
+		assert.equal( made.error, false, made.text );
+		return { text: made.text, config: JSON.parse( made.text.slice( made.text.indexOf( '{' ), made.text.lastIndexOf( '}' ) + 1 ) ) };
+
+	};
+	const line = await drafted( { kind: 'line', points: [ { east: - 40, north: 40 }, { east: - 28, north: 45 } ] } );
+	assert.match( line.text, /a line 13\.0 m long \(white\)/ );
+	assert.deepEqual( line.config, { name: 'Line', kind: 'markup', params: { type: 'line', points: [ [ - 6, - 2.5, 0 ], [ 6, 2.5, 0 ] ], colour: 'white' }, east: - 34, north: 42.5, up: null, heading: 0, scale: 1 } );
+	const open = await drafted( { kind: 'polyline', points: [ [ - 40, 50 ], [ - 30, 50 ], [ - 30, 56 ] ], weight: 'thick', style: 'dashed', colour: 'amber' } );
+	assert.match( open.text, /a polyline of 3 points, 16\.0 m long \(thick, dashed\) \(amber\)/ );
+	assert.deepEqual( open.config.params, { type: 'polyline', points: [ [ - 5, - 3, 0 ], [ 5, - 3, 0 ], [ 5, 3, 0 ] ], colour: 'amber', weight: 'thick', style: 'dashed' } );
+	const polygon = await drafted( { kind: 'polyline', closed: true, label: true, points: [ { east: - 40, north: 60 }, { east: - 30, north: 60 }, { east: - 30, north: 66 }, { east: - 40, north: 66 } ] } );
+	assert.match( polygon.text, /a closed polyline of 4 points, 32\.0 m round, 60\.0 m²/ );
+	assert.deepEqual( [ polygon.config.name, polygon.config.params.closed, polygon.config.params.label ], [ 'Polyline', true, true ] );
+	assert.match( ( await drafted( { kind: 'arc', points: [ [ - 20, 40 ], [ - 15, 45 ], [ - 10, 40 ] ] } ) ).text, /an arc of radius 5\.0 m, 15\.7 m long/ );
+	assert.match( ( await drafted( { kind: 'circle', points: [ [ - 20, 60 ], [ - 17, 64 ] ], colour: 'red' } ) ).text, /a circle of radius 5\.0 m, 78\.5 m² \(red\)/ );
+	const rectangle = await drafted( { kind: 'rectangle', label: true, weight: 'thin', points: [ { east: - 8, north: 40, up: 1 }, { east: 4, north: 48, up: 1 } ] } );
+	assert.match( rectangle.text, /a rectangle 12\.0 × 8\.0 m, 96\.0 m² \(thin\)/ );
+	assert.equal( rectangle.config.up, 1 );
+	for ( const [ args, why ] of [
+		[ { kind: 'polyline', points: [ { east: 0, north: 0 } ] }, /a polyline takes 2 to 1000 points/ ],
+		[ { kind: 'arc', points: [ [ 0, 0 ], [ 5, 5 ] ] }, /an arc takes 3 points/ ],
+		[ { kind: 'arc', points: [ [ 0, 0 ], [ 5, 5 ], [ 10, 10 ] ] }, /an arc's three points mustn't be in a line/ ],
+		[ { kind: 'circle', points: [ [ 0, 0 ], [ 0, 0 ] ] }, /away from its centre/ ],
+		[ { kind: 'rectangle', points: [ [ 0, 0 ], [ 10, 0 ] ] }, /apart east-west and north-south/ ],
+		[ { kind: 'polyline', points: [ [ 0, 0 ], [ 0, 0 ], [ 5, 5 ] ] }, /next to each other must be apart/ ],
+		[ { kind: 'polyline', closed: true, points: [ [ 0, 0 ], [ 5, 5 ] ] }, /3 points or more/ ],
+		[ { kind: 'line', closed: true, points: [ [ 0, 0 ], [ 5, 5 ] ] }, /closed: only for a polyline/ ],
+		[ { kind: 'line', weight: 'heavy', points: [ [ 0, 0 ], [ 5, 5 ] ] }, /weight must be one of thin, medium, thick/ ],
+		[ { kind: 'note', style: 'dashed', text: 'x', points: [ [ 0, 0 ] ] }, /style: only for a line, polyline, arc, circle or rectangle/ ],
+		[ { kind: 'dimension', label: true, points: [ [ 0, 0 ], [ 5, 5 ] ] }, /label: only for a line/ ],
+	] ) {
+
+		const refused = await tool( 'add_markup', { project_id: project, ...args } );
+		assert.ok( refused.error, `${ JSON.stringify( args ) } was taken` );
+		assert.match( refused.text, why );
+
+	}
+
+	// get_project lists them with their figures.
+	const drafts = ( await tool( 'get_project', { project_id: project } ) ).value.items.filter( i => i.item === 'markup' ).slice( 6 );
+	assert.deepEqual( drafts.map( i => [ i.name, i.length, i.area ?? null, i.radius ?? null, i.sides ?? null ] ), [
+		[ 'Line', '13.0 m', null, null, null ],
+		[ 'Polyline', '16.0 m', null, null, null ],
+		[ 'Polyline', '32.0 m', '60.0 m²', null, null ],
+		[ 'Arc', '15.7 m', null, '5.0 m', null ],
+		[ 'Circle', '31.4 m', '78.5 m²', '5.0 m', null ],
+		[ 'Rectangle', '40.0 m', '96.0 m²', null, '12.0 × 8.0 m' ],
+	] );
 	const shared = await tool( 'share_project', { project_id: project } );
 	assert.match( shared.value.share, /\/build\/app\/\?at=49\.282700%2C-123\.120700&place=Vancouver\+City\+Hall&view=[\w-]{22}$/ );
 	assert.match( ( await tool( 'list_projects', {} ) ).text, /City hall staging/ );
@@ -1279,7 +1334,12 @@ test( 'the project opens in the editor with what was placed', async () => {
 	// east-west, 8.0 m, and north-south, 6.0 m).
 	await page.waitForFunction( () => [ ...document.querySelectorAll( '.markup-label' ) ].some( l => l.textContent === '24.6 m' ) );
 	const labels = await page.evaluate( () => [ ...document.querySelectorAll( '.markup-label' ) ].map( l => l.textContent ).sort() );
-	assert.deepEqual( labels, [ '1.2 m', '24.6 m', '6.0 m', '8.0 m', 'Gas main', 'Hazard: open trench' ] );
+	assert.deepEqual( labels, [ '1.2 m', '12.0 × 8.0 m', '24.6 m', '6.0 m', '60.0 m²', '8.0 m', 'Gas main', 'Hazard: open trench' ] );
+	// Its drafting as Claude stored it: the polygon closed, the open polyline thick and dashed.
+	const drafting = await page.evaluate( () => window.twin.models.entries.filter( e => e.kind === 'markup' && [ 'line', 'polyline', 'arc', 'circle', 'rectangle' ].includes( e.params.type ) ).map( e => window.twin.models.toConfig( e ).params ) );
+	assert.deepEqual( drafting.map( p => p.type ), [ 'line', 'polyline', 'polyline', 'arc', 'circle', 'rectangle' ] );
+	assert.deepEqual( drafting[ 1 ], { type: 'polyline', points: [ [ - 5, - 3, 0 ], [ 5, - 3, 0 ], [ 5, 3, 0 ] ], colour: 'amber', weight: 'thick', style: 'dashed' } );
+	assert.equal( drafting[ 2 ].closed, true );
 	assert.equal( loaded.trailer.east, 0 );
 	assert.equal( loaded.trailer.north, 20 );
 	// The raised and the exact-height areas as Claude made them.
