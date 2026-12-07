@@ -114,8 +114,8 @@ export const NEARBY_SHARDS = 4;
 // MOON_CELL_DEG, 0.36° of 1,737.4 km (10.9 km); on Mars 0.18° of 3,389.5 km (10.6 km); on Vesta 2.4°
 // of its 262.7 km sphere (11.0 km); on Ceres 1.25° of 470 km (10.3 km); on Mercury 0.25° of
 // 2,439.4 km (10.6 km); on Venus 0.1° of 6,051.8 km (10.6 km); on Phobos, whose whole ground is
-// about 1,550 km², 60° of its 11.1 km sphere (11.6 km), so it's twelve areas in all (three bands: six
-// round its middle, three over each pole). Each a whole number of bands
+// about 1,550 km², 60° of its 11.1 km sphere (11.6 km), so it's fourteen areas in all (three bands: six
+// round its middle, four over each pole). Each a whole number of bands
 // in 180°. Near the poles a column is held to 20 times a band's width (columnDeg), wide on Vesta;
 // its rooms stay small all the same. Each world's areas are named by a prefix of their own: near:
 // BAND.COL on the Earth, and the world's id on the others (moon:126.330, vesta:30.12).

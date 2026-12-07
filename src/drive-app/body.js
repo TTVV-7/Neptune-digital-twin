@@ -241,6 +241,9 @@ const PHOBOS_LATITUDE = 69;
 // over the Moon's): 3,390 km in radius and 9,380 km from Phobos's middle, so 42.4° across, eighty
 // times as wide as the full Moon from the Earth; its half seen from the far side is under the horizon.
 const MARS_ACROSS = 2 * Math.asin( 3389.5 / 9378 );
+// Its picture: the orrery's (scripts/make-orrery.mjs: WORLDS.mars.picture made 1024 × 512, 100 KB
+// rather than 1 MB), as sharp as Mars needs to be at 42° across on a screen.
+const MARS_PICTURE = '/orrery/mars.webp';
 
 const _cam = new Vector3();
 const _inverse = new Matrix4();
@@ -1414,15 +1417,17 @@ function makePhobos() {
 
 }
 
-// Mars as seen from Phobos: its own picture (WORLDS.mars.picture, Viking's), a thin rim of its dusty
-// air, lit by the same sun as the ground, so it shows a phase. Drawn far off behind everything; the
-// ground hides it where it's under the horizon.
+// Mars as seen from Phobos: its picture (the orrery's, MARS_PICTURE), a thin rim of its dusty air, lit
+// by the same sun as the ground, so it shows a phase. Drawn far off behind everything; the ground
+// hides it where it's under the horizon. Every world's body is made as the page opens, so its picture
+// is fetched only the first time it's drawn (driving on Phobos): until then it's Mars's rust.
 function makeMars() {
 
-	const texture = new TextureLoader().load( WORLDS.mars.picture );
-	texture.colorSpace = SRGBColorSpace;
+	const rust = new DataTexture( new Uint8Array( [ 176, 112, 76, 255 ] ), 1, 1 );
+	rust.colorSpace = SRGBColorSpace;
+	rust.needsUpdate = true;
 	const material = new ShaderMaterial( {
-		uniforms: { map: { value: texture }, sun: { value: new Vector3( 1, 0, 0 ) }, glow: { value: new Color( 0xe0a27a ) } },
+		uniforms: { map: { value: rust }, sun: { value: new Vector3( 1, 0, 0 ) }, glow: { value: new Color( 0xe0a27a ) } },
 		vertexShader: /* glsl */ `
 			varying vec2 vUv;
 			varying vec3 vNormal;
@@ -1470,6 +1475,18 @@ function makeMars() {
 	mesh.name = 'mars-in-the-sky';
 	mesh.raycast = () => {};
 	mesh.frustumCulled = false;
+	mesh.onBeforeRender = () => {
+
+		mesh.onBeforeRender = () => {};
+		new TextureLoader().load( MARS_PICTURE, texture => {
+
+			texture.colorSpace = SRGBColorSpace;
+			material.uniforms.map.value = texture;
+			rust.dispose();
+
+		} );
+
+	};
 	return mesh;
 
 }

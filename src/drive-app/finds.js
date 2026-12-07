@@ -276,8 +276,11 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		let n = 0;
 		const put = ( place, height, wide, colour ) => {
 
-			body.ellipsoid.getCartographicToPosition( place.lat * Math.PI / 180, place.lon * Math.PI / 180, body.heightAt( place.lat, place.lon ) ?? 0, _p );
-			body.ellipsoid.getCartographicToPosition( place.lat * Math.PI / 180, place.lon * Math.PI / 180, 1, _u ).sub( _p ).normalize();
+			// Up there: a metre over the ground less the ground (not the sphere's 1 m less the ground, which
+			// is down wherever the ground is over the sphere: most of Phobos, a mountain anywhere).
+			const ground = body.heightAt( place.lat, place.lon ) ?? 0;
+			body.ellipsoid.getCartographicToPosition( place.lat * Math.PI / 180, place.lon * Math.PI / 180, ground, _p );
+			body.ellipsoid.getCartographicToPosition( place.lat * Math.PI / 180, place.lon * Math.PI / 180, ground + 1, _u ).sub( _p ).normalize();
 			_q.setFromUnitVectors( Y, _u );
 			beacons.setMatrixAt( n, _m.compose( _p, _q, _s.set( wide, height, wide ) ) );
 			tint.setXYZW( n, ...colour );

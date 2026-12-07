@@ -7686,8 +7686,9 @@ describe( 'World Drive challenge ghosts: the rules', () => {
 		const { createRecorder } = await import( '../src/drive-app/challenge-ghost.js' );
 		const { inFrame, levelFrame, levelled, pointOn } = await import( '../src/drive-app/level.js' );
 		const { WORLDS } = await import( '../src/drive-app/worlds.js' );
-		assert.deepEqual( WORLD_IDS.filter( levelled ), [ 'vesta', 'ceres' ] );
-		assert.deepEqual( [ WORLDS.vesta.recentre, WORLDS.ceres.recentre ], [ 1000, 1500 ] );
+		// Phobos is levelled too (its own spheroid); its runs are hoop runs as Vesta's, not checked here.
+		assert.deepEqual( WORLD_IDS.filter( levelled ), [ 'vesta', 'ceres', 'phobos' ] );
+		assert.deepEqual( [ WORLDS.vesta.recentre, WORLDS.ceres.recentre, WORLDS.phobos.recentre ], [ 1000, 1500, 150 ] );
 		// The scene's matrix for the body at a place (main.js's placeBody): the inverse of the frame there,
 		// x west, y up, z north.
 		const basis = ( { origin, east, north, up } ) => new Matrix4().makeBasis( new Vector3( ...east ).negate(), new Vector3( ...up ), new Vector3( ...north ) ).setPosition( ...origin );

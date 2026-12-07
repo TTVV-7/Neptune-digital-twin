@@ -1112,6 +1112,18 @@ export class PlaneMode {
 			const h = d.heading * Math.PI / 180;
 			ve += Math.cos( h ) * side;
 			vn -= Math.sin( h ) * side;
+			// In a hoop run never faster over the ground than its world's boost's top (HOOP_HEADROOM of
+			// it: challenge-rules.js's fastestFor, the Worker's check), its speed and the burst together:
+			// a dash at that top would otherwise go past it (Phobos's, the slowest, soonest). (A hair under,
+			// so the sum's rounding never puts it over.)
+			const most = this.course ? this.course.boost * HOOP_HEADROOM * 0.999 : Infinity;
+			const across = Math.hypot( ve, vn );
+			if ( across > most ) {
+
+				ve *= most / across;
+				vn *= most / across;
+
+			}
 
 		}
 

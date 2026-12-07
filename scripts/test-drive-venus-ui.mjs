@@ -89,7 +89,7 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.errors = [];
 	page.worlds = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
-	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
+	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
 		page.outside.push( route.request().url() );
@@ -205,7 +205,7 @@ describe( 'World Drive on Venus', () => {
 		assert.equal( await page.locator( '#globe-ui .osm' ).isVisible(), false );
 		await page.locator( '#venus-credit' ).waitFor();
 		assert.equal( await page.locator( '#venus-credit' ).textContent(), WORLDS.venus.credit );
-		for ( const other of [ 'moon', 'mars', 'vesta', 'ceres', 'mercury' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
+		for ( const other of [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'phobos' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
 		const globe = await page.evaluate( () => {
 
 			const { globe, bodies: { venus, ...others }, scene } = window.drive;
@@ -490,7 +490,7 @@ describe( 'World Drive\'s Venus, by a link and from the keyboard', () => {
 
 	} );
 
-	test( 'the worlds: Venus the last of the seven radios, left from the Earth round to it, and Enter drives there', async () => {
+	test( 'the worlds: Venus the seventh of the eight radios, left from the Earth round past Phobos to it, and Enter drives there', async () => {
 
 		const page = await newPage();
 		try {
@@ -499,17 +499,19 @@ describe( 'World Drive\'s Venus, by a link and from the keyboard', () => {
 			await page.locator( OPENER ).focus();
 			await page.keyboard.press( 'Enter' );
 			await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 60000 } );
-			assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.dataset.world ) ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] );
+			assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.dataset.world ) ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ] );
 			assert.equal( await page.locator( '#orrery .orrery-worlds [role=radio][data-world="venus"] .orrery-name' ).textContent(), 'Venus' );
 			// It's a world to drive on now, not one of the rest of the Solar System's.
 			assert.equal( await page.locator( '#orrery .orrery-others [data-body="venus"]' ).count(), 0 );
 			const tabs = () => page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.tabIndex ) );
 			await page.waitForFunction( () => document.activeElement?.dataset.world === 'earth' );
-			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1 ] );
-			// Left from the Earth, round to the last (Venus): its sheet shown, the game still on the Earth.
+			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
+			// Left from the Earth, round to the last (Phobos), then Venus: its sheet shown, the game still on the Earth.
+			await page.keyboard.press( 'ArrowLeft' );
+			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'phobos' );
 			await page.keyboard.press( 'ArrowLeft' );
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'venus' );
-			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, - 1, - 1, 0 ] );
+			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, - 1, - 1, 0, - 1 ] );
 			await page.waitForFunction( () => ! document.querySelector( '#orrery .orrery-sheet' ).hidden );
 			assert.equal( await page.locator( '#orrery-sheet-name' ).textContent(), 'Venus' );
 			// Its gravity said as nearly the Earth's, not as a long, slow hop.

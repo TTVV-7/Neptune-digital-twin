@@ -191,7 +191,7 @@ const DAY_MS = 24 * 60 * 60000;
 // Each world's budget for the day (billed requests) when its setting (BUDGET_VARS) is unset. On
 // the Free plan all eight come to 78,000 of its 100,000, the rest for visits and scores
 // (wrangler.drive.jsonc); a far world's is small, as only its own drivers spend it (see the costs
-// above); Phobos's smaller still, a world only the Supporter Pass drives on, twelve areas in all.
+// above); Phobos's smaller still, a world only the Supporter Pass drives on, fourteen areas in all.
 export const DEFAULT_BUDGETS = Object.freeze( { [ EARTH ]: 40000, [ MOON_WORLD ]: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 } );
 export const BUDGET_VARS = Object.freeze( {
 	[ EARTH ]: 'LIVE_DAILY_BUDGET', [ MOON_WORLD ]: 'LIVE_MOON_DAILY_BUDGET', mars: 'LIVE_MARS_DAILY_BUDGET', vesta: 'LIVE_VESTA_DAILY_BUDGET', ceres: 'LIVE_CERES_DAILY_BUDGET', mercury: 'LIVE_MERCURY_DAILY_BUDGET', venus: 'LIVE_VENUS_DAILY_BUDGET', phobos: 'LIVE_PHOBOS_DAILY_BUDGET',
