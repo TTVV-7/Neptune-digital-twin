@@ -728,7 +728,7 @@ ones on a free account (`sidebar.isLocked`); the editor's lock is `entry.locked`
   reloaded, and an old config unlocked) and `npm run test:build-mcp` (`locked` in `get_project`,
   `move_item` and `remove_items` refused, then allowed once unlocked).
 
-## Markups: dimensions, arrows and notes
+## Markups: dimensions, arrows, notes and drafting
 
 Site markups as on a marked-up drawing (Bluebeam Revu, SketchUp), in `src/markups.js`. Each is a
 placed kind (`markup`, `src/kinds.js`), so it's saved with the layout (and to the account),
@@ -799,6 +799,64 @@ selected, box-selected, moved, turned, copied and pasted, hidden, deleted and un
   turned off there, `localStorage` `twin.snaps` = `off`, so clicks land where it means them to), and
   `npm run test:build-mcp` (`add_markup`, good and bad, linear and with arrows, and the markups in
   the editor).
+
+### Drafting: lines, polylines, arcs, circles and rectangles
+
+Basic CAD drawing, as AutoCAD's LINE, PLINE, ARC (3 points), CIRCLE and RECTANG. They're markups
+(params `type` `line`, `polyline`, `arc`, `circle`, `rectangle`), so everything above holds for
+them: saved, selected, moved, copied, pasted, hidden, deleted and undone like items, their points
+snapping and pinned to items, counted in the Show panel's **Markups** row and printed. What a
+drafted shape is (its lines, its length and area, the arc through three points) is
+`src/markup-design.js` (`draftedLines`, `measureDrafting`, `arcThrough`), shared with the MCP server
+and the print sheets.
+
+- **Tools** (after Note at the top of the library): **Line**: click one end, click the other.
+  **Polyline**: click its points; **Enter**, a **double-click** or a click back on its first point
+  (within 12 px: it shows closed before the click) finishes it, the last one closing it as a
+  polygon; **Backspace** takes the last point off (at the first it starts again); **Esc** cancels
+  it. **Arc**: click its start, a point on it, its end (three points in a line are refused, with a
+  word why). **Circle**: click its centre, then a point on it. **Rectangle**: click a corner, then
+  the opposite one; its sides run east-west and north-south (site north, as plan view's).
+  **Shift** squares the next line of a line or polyline to north or east, as a dimension's. While
+  drawing, the figure so far (a polyline's length, its area once closed, a rectangle's sides, a
+  circle's radius) is on the shape and in the Controls panel's title. A typed length isn't taken
+  (click, or snap to a point).
+- **Looks:** white by default (any markup colour, or By layer), drawn over everything as the other
+  markups at a fixed width in pixels: **thin**, **medium** (the default) or **thick**, **solid** or
+  **dashed** (the dashes the same on screen at any distance). A circle is 72 straight pieces, an
+  arc as many for its sweep.
+- **P panel:** colour, **line weight**, **line style**, **closed (a polygon)** (a polyline of three
+  points or more), **show its length** (*area* when closed, *sides* for a rectangle, *radius* for a
+  circle: the figure written on it, off by default), and the readouts: length (a polyline's,
+  round a closed one), area (closed polylines, rectangles, circles), sides and radius. Each change
+  is one undo step.
+- **Changing them:** dots on the points to drag (an arc's three, a circle's centre and its point on
+  it, a rectangle's two corners). A polyline's dots are as a path's: pluses between them put a point
+  in, a double-click on a dot takes it out (never below two), each one undo step; for an arc, circle,
+  rectangle or closed polyline there's no path drawn between the dots (`resize.path(params)` false;
+  `resize.fixed(params)` true for all but a polyline, `handles.js`).
+- **Snaps:** their lines are snapped to as an outline's (endpoints, midpoints, nearest, crossings;
+  a closed polyline's last side too), an arc or circle as a curve, with a circle's or arc's centre
+  and a rectangle's middle as spots (`markupSnapShapes`).
+- **Print sheets:** drawn in their colour (white black on paper) at 0.18, 0.35 or 0.7 mm, dashed
+  as on screen, with the figure when it's shown. Not in the takeoff (they're drawing, not work).
+- **Saved as** a markup with params `type`, `points` (a line 2, a polyline 2 to 1000, an arc 3, a
+  circle 2, a rectangle 2), `colour`, and only when set `weight` (`thin`, `thick`), `style:
+  'dashed'`, `closed: true` (a polyline of three or more) and `label: true`; no `text`. Layouts
+  without them load as before.
+- **Claude (MCP):** `add_markup` takes `kind` `line`, `polyline`, `arc`, `circle` or `rectangle`
+  with their `points` (the counts above), `closed`, `weight`, `style`, `label` and `colour`;
+  it refuses points in the same place, an arc through three points in a line, a rectangle with no
+  width or height, `closed` on anything but a polyline of three points or more, and the drafting
+  params on a dimension, arrow or note. The answer says what was drawn ("a closed polyline of
+  4 points, 32.0 m round, 60.0 m²"); `get_project` lists them with their `length`, `area`, `sides`
+  or `radius`; `view_site` draws them.
+- **Tests:** `npm run test:drafting-ui` (each tool drawn by clicking, Backspace, Enter, the
+  double-click and closing on the first point, the area, weight, style, label and closed in the
+  P panel each undone, a point put in and taken out of a polyline, a three points in a line arc
+  refused, plan view and 3D, Esc, the print sheet's drawing, copy and paste, delete and undo, save
+  and reload) and `npm run test:build-mcp` (each kind by `add_markup`, the refusals, the figures in
+  `get_project`, and the shapes as stored in the editor).
 
 ## Measuring and snapping
 
@@ -1233,7 +1291,7 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   0.25, outlines 0.35, dimensions 0.25, section lines 0.5, grid 0.13.
 - **Export PDF** downloads `<project> - <drawing number>.pdf`, every sheet a page. The frame, title
   block, grid (whole metres, 2 m apart at 1:100 and labelled every 10 m, E+10 and N-20 as the plan
-  view's), scale bar, north arrow, markups and dimensions (ticks or arrows, the figure along the line,
+  view's), scale bar, north arrow, markups and dimensions (ticks or arrows, the figure along the line, drafted lines in their weight and style,
   white ones black on paper), section lines (chain line, heavy ends, arrows and letters), and the
   outlines of what's placed (a pit's top of the cut and its floor dashed, a trench's or a row's line,
   everything else its footprint, a shaped pit's every loop; kinds named) are vectors in their
@@ -1395,7 +1453,7 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   (`add_concrete` element `extrude`, `cut_existing`; [concrete.md](concrete.md#extruded-pours-steps-and-chamfers-srcextrude-shapejs-srcextrude-designjs)),
   CAD underlays (`import_underlay`, `list_layers`, `outline_from` / `path_from`;
   [cad-import.md](cad-import.md#claude-mcp)) and markups
-  (`add_markup`: dimensions, aligned or linear, arrows and notes), move and remove things (not those locked in the
+  (`add_markup`: dimensions, aligned or linear, arrows, notes, and lines, polylines, arcs, circles and rectangles), move and remove things (not those locked in the
   editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour.
   **Versions:** a tool naming `get_project` indexes takes the `version` they're from. A stale one
   still passes while every save since only appended (nothing removed, moved, edited or reordered,
@@ -1415,7 +1473,7 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   library and its heading, as `get_project` has them) numbered with its `get_project` index:
   equipment yellow with a tick from its middle to its front, flatten areas cyan, laydown areas in
   their own colour with their label, stockpiles orange (a cone as wide as its volume makes it),
-  markups in their colour (a dimension with its length, an arrow with its words, a note as a spot),
+  markups in their colour (a dimension with its length, an arrow with its words, a note as a spot, drafted lines as drawn),
   a tower crane from its counter-jib to its jib's end. The words give the scale (m a pixel), the
   edges in metres east and north, the grid's step, what the colours are, the map views used, and
   Google's attribution. The server's instructions and the tool's description tell Claude to look

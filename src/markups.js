@@ -5,10 +5,10 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { registerKind } from './kinds.js';
 import { enuToLocal, localToEnu } from './geo.js';
-import { passesHitFilters } from './walk.js';
+import { isTyping, passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 import { edgeLabelPlacement } from './polygon-edit.js';
-import { BY_LAYER, COLOURS, DEFAULT_COLOUR, MARKUP, MAX_OFFSET, MAX_TEXT, PRECISION, dimensionLine, formatLength, markupName, measure, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo } from './markup-design.js';
+import { BY_LAYER, COLOURS, DEFAULT_COLOUR, MARKUP, MAX_OFFSET, MAX_POINTS, MAX_TEXT, PRECISION, arcThrough, dimensionLine, draftedLines, draftingLabel, formatArea, formatLength, isDrafting, markupName, measure, measureDrafting, normalizeMarkup, offsetFrom, pointCount, saveMarkup, squareTo } from './markup-design.js';
 import { NO_LAYER_COLOUR } from './cad-layers.js';
 
 // The pure half (params, saving, what a dimension measures) is markup-design.js; it's handed on
@@ -32,6 +32,18 @@ export { COLOURS, MARKUP, MAX_TEXT, formatLength, markupName, measure, normalize
 // - Note: click a spot and type: a callout pinned there, red (hazard), amber (caution), blue
 //   (info), green or white.
 //
+// And drafting, as a CAD program's basic drawing commands: plain lines in a colour, thin, medium or
+// thick, solid or dashed (the P panel), with their length (or area, sides or radius) written on
+// them if asked for.
+// - Line: click one end, then the other.
+// - Polyline: click its points; Enter, a double-click or a click back on the first point finishes
+//   it (the last closes it: a polygon, its area worked out). Backspace takes the last point back.
+// - Arc: click its start, a point on it, then its end (AutoCAD's three-point ARC).
+// - Circle: click its centre, then a point on it.
+// - Rectangle: click a corner, then the opposite one: its sides run east-west and north-south.
+// Shift squares a line's (or a polyline's next) point to the last one, as a dimension's B. While one
+// is drawn its figure follows the pointer: the length so far, or the area once it closes.
+//
 // Points land on whatever is under the pointer: the ground, or a placed item's surface; near a
 // corner, the middle of a side, a crossing or a centre they snap to it, as AutoCAD's object snaps
 // do (snap-view.js: F3 turns them off, Ctrl while clicking ignores them). A point put on an item
@@ -40,14 +52,15 @@ export { COLOURS, MARKUP, MAX_TEXT, formatLength, markupName, measure, normalize
 // markup) away from the item lets go of it.
 //
 // A markup's config: { kind: 'markup', name, east, north, up, heading, params } with params
-//   type: 'dimension' | 'arrow' | 'note'
+//   type: 'dimension' | 'arrow' | 'note' | 'line' | 'polyline' | 'arc' | 'circle' | 'rectangle'
 //   points: [ [ east, north, up ], ... ] metres from its origin (east, north, up above), in its
 //           own frame (as if it faced north, heading 0): a dimension's A and B, an arrow's tip and
-//           text, a note's spot
+//           text, a note's spot, a drafted shape's points (markup-design.js says which)
 //   text: the arrow's or note's words
 //   colour: 'red' | 'amber' | 'blue' | 'green' | 'white'
 //   offset: a dimension's line, metres to the left of A -> B (negative: right)
 //   vertical: true for a height dimension
+//   weight, style, closed, label: a drafted shape's (markup-design.js)
 //   attach: [ { item: id, at: [ x, y, z ] } or null, ... ] (only when some point is pinned): the
 //           item each point is pinned to and where on it, in the item's own frame
 // Its origin is the middle of its points on plan, its up the first point's height, or null to sit
@@ -64,8 +77,15 @@ const COLOUR_NAMES = { 'Red (hazard)': 'red', 'Amber (caution)': 'amber', 'Blue 
 const GREYED = 0.6;
 const MEASURES = { 'along the line': 'aligned', 'east-west': 'east', 'north-south': 'north' };
 const ENDS = { ticks: 'ticks', arrows: 'arrows' };
+const WEIGHT_NAMES = { thin: 'thin', medium: 'medium', thick: 'thick' };
+const STYLE_NAMES = { solid: 'solid', dashed: 'dashed' };
 // A dimension or arrow shorter than this (m) isn't one: a second click on the first point, say.
 const MIN_LENGTH = 0.05;
+// A polyline's point clicked this near the first (px) closes it, and two clicks this soon after
+// each other (ms) and this near (px) finish it.
+const CLOSE_PX = 12;
+const DOUBLE_CLICK = 400;
+const DOUBLE_PX = 6;
 
 // Pixels, at any distance.
 const LINE_WIDTH = 2.5;
@@ -75,6 +95,10 @@ const HEAD_PX = 18;
 const ARROW_PX = 13;
 const DOT_PX = 7;
 const PICK_PX = 14;
+// A drafted line's widths, and a dashed one's dashes and gaps.
+const WEIGHT_PX = { thin: 1.5, medium: 2.5, thick: 4.5 };
+const DASH_PX = 12;
+const GAP_PX = 7;
 // Labels hide beyond this (m), and notes sit this far (px) above their spot.
 const LABEL_RANGE = 3000;
 const NOTE_RISE = 10;
@@ -85,6 +109,11 @@ const ICONS = {
 	height: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><rect x="10" y="28" width="22" height="26" fill="#3b6fc0"/><path d="M10 54h46" stroke="#9fb0bd" stroke-width="2"/><path d="M44 54V16M32 28h16" stroke="#f4f7fa" stroke-width="2.5"/><path d="M40 58l8-8M40 32l8-8" stroke="#f4f7fa" stroke-width="3"/><path d="M44 16l-4 6h8z" fill="#f4f7fa"/></svg>',
 	arrow: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M42 20 14 48" stroke="#ff453a" stroke-width="3.5"/><path d="M10 52l4-14 10 10z" fill="#ff453a"/><rect x="30" y="8" width="28" height="14" rx="3" fill="#10161c" stroke="#ff453a" stroke-width="1.5"/><path d="M35 15h18" stroke="#eef2f5" stroke-width="2.5"/></svg>',
 	note: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><rect x="10" y="10" width="44" height="30" rx="4" fill="#3d9bff"/><path d="M27 40l5 8 5-8z" fill="#3d9bff"/><circle cx="32" cy="52" r="3" fill="#eef2f5"/><path d="M17 21h30M17 29h20" stroke="#fff" stroke-width="3"/></svg>',
+	line: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M12 50 52 14" stroke="#f4f7fa" stroke-width="3"/><rect x="8" y="46" width="8" height="8" fill="none" stroke="#3d9bff" stroke-width="2"/><rect x="48" y="10" width="8" height="8" fill="none" stroke="#3d9bff" stroke-width="2"/></svg>',
+	polyline: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M10 50 22 18 42 30 54 12" fill="none" stroke="#f4f7fa" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke="#3d9bff" stroke-width="2"><rect x="6" y="46" width="8" height="8"/><rect x="18" y="14" width="8" height="8"/><rect x="38" y="26" width="8" height="8"/><rect x="50" y="8" width="8" height="8"/></g></svg>',
+	arc: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M10 48A24 24 0 0 1 54 48" fill="none" stroke="#f4f7fa" stroke-width="3"/><g fill="none" stroke="#3d9bff" stroke-width="2"><rect x="6" y="44" width="8" height="8"/><rect x="28" y="20" width="8" height="8"/><rect x="50" y="44" width="8" height="8"/></g></svg>',
+	circle: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><circle cx="32" cy="32" r="20" fill="none" stroke="#f4f7fa" stroke-width="3"/><path d="M32 32h20" stroke="#9fb0bd" stroke-width="1.5" stroke-dasharray="3 2"/><path d="M29 32h6M32 29v6" stroke="#3d9bff" stroke-width="2"/></svg>',
+	rectangle: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><rect x="12" y="18" width="40" height="28" fill="none" stroke="#f4f7fa" stroke-width="3"/><g fill="none" stroke="#3d9bff" stroke-width="2"><rect x="8" y="42" width="8" height="8"/><rect x="48" y="14" width="8" height="8"/></g></svg>',
 };
 const TEXT_ICON = '<path d="M5 6.5V5h14v1.5"/><path d="M12 5v14"/><path d="M9 19h6"/>';
 
@@ -112,7 +141,7 @@ function buildMarkup( params ) {
 	group.name = 'markup';
 	// By layer, white until it's painted its layer's colour (setUpMarkups' paint).
 	const colour = COLOURS[ params.colour ] ?? NO_LAYER_COLOUR;
-	const parts = { picks: [], scaled: [], labels: [], lines: [] };
+	const parts = { picks: [], scaled: [], labels: [], lines: [], dashes: [] };
 	group.userData.markup = parts;
 	const material = new LineMaterial( { color: colour, linewidth: LINE_WIDTH, transparent: true, depthTest: false, depthWrite: false } );
 	const thin = new LineMaterial( { color: colour, linewidth: EXTENSION_WIDTH, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false } );
@@ -277,6 +306,78 @@ function buildMarkup( params ) {
 
 		}
 
+	} else if ( isDrafting( params.type ) ) {
+
+		// Its lines at their points' heights, in its weight, solid or dashed (the dashes sized to the
+		// screen each frame, as the ticks are), each stretch clickable.
+		const dashed = params.style === 'dashed';
+		const stroke = new LineMaterial( { color: colour, linewidth: WEIGHT_PX[ params.weight ] ?? WEIGHT_PX.medium, transparent: true, depthTest: false, depthWrite: false, dashed } );
+		parts.materials.push( stroke );
+		const shapes = draftedLines( params );
+		for ( const { points, closed } of shapes ) {
+
+			const list = ( closed ? [ ...points, points[ 0 ] ] : points ).map( p => toLocal( p ) );
+			const geometry = new LineGeometry().setPositions( list.flatMap( v => [ v.x, v.y, v.z ] ) );
+			const object = new Line2( geometry, stroke );
+			object.renderOrder = DRAWN_LAST;
+			if ( dashed ) object.computeLineDistances();
+			group.add( object );
+			parts.lines.push( object );
+			for ( let i = 1; i < list.length; i ++ ) if ( list[ i ].distanceToSquared( list[ i - 1 ] ) > 1e-8 ) pick( { type: 'segment', a: list[ i - 1 ], b: list[ i ] } );
+
+		}
+
+		if ( dashed ) {
+
+			const all = shapes.flatMap( s => s.points );
+			parts.dashes.push( { material: stroke, at: toLocal( all.reduce( ( m, p ) => m.map( ( v, k ) => v + p[ k ] / all.length ), [ 0, 0, 0 ] ) ) } );
+
+		}
+		if ( params.label && shapes.length ) {
+
+			const { points, closed } = shapes[ 0 ];
+			if ( params.type === 'circle' ) label( toLocal( params.points[ 0 ] ), draftingLabel( params, precision ), 'drafting' );
+			else if ( params.type === 'arc' ) {
+
+				// Inside its bulge, halfway from its middle to the middle of its chord, clear of the dot
+				// on its middle point.
+				const middle = points[ Math.floor( points.length / 2 ) ];
+				const [ a, c ] = [ points[ 0 ], points.at( - 1 ) ];
+				label( toLocal( middle.map( ( v, k ) => ( v + ( a[ k ] + c[ k ] ) / 2 ) / 2 ) ), draftingLabel( params, precision ), 'drafting' );
+
+			} else if ( closed ) {
+
+				// In the middle of a closed one (its corners' middle).
+				const middle = points.reduce( ( m, p ) => [ m[ 0 ] + p[ 0 ] / points.length, m[ 1 ] + p[ 1 ] / points.length, m[ 2 ] + p[ 2 ] / points.length ], [ 0, 0, 0 ] );
+				label( toLocal( middle ), draftingLabel( params, precision ), 'drafting' );
+
+			} else {
+
+				// Halfway along an open one, along the stretch it's on in plan view.
+				const half = measureDrafting( params ).length / 2;
+				let gone = 0;
+				for ( let i = 1; i < points.length; i ++ ) {
+
+					const [ a, b ] = [ points[ i - 1 ], points[ i ] ];
+					const run = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+					if ( gone + run < half - 1e-9 && i < points.length - 1 ) {
+
+						gone += run;
+						continue;
+
+					}
+
+					const t = run > 1e-9 ? Math.min( 1, ( half - gone ) / run ) : 0;
+					const [ a3, b3 ] = [ toLocal( a ), toLocal( b ) ];
+					label( a3.clone().lerp( b3, t ), draftingLabel( params, precision ), 'drafting', 'center', run > 1e-6 ? [ a3, b3 ] : null );
+					break;
+
+				}
+
+			}
+
+		}
+
 	} else if ( params.type === 'arrow' ) {
 
 		const [ tip, end ] = params.points.map( p => toLocal( p ) );
@@ -345,8 +446,14 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 		},
 		fields: [
-			{ key: 'text', label: 'text', type: 'text', when: p => p.type !== 'dimension' },
+			{ key: 'text', label: 'text', type: 'text', when: p => p.type !== 'dimension' && ! isDrafting( p.type ) },
 			{ key: 'colour', label: 'colour', options: COLOUR_NAMES },
+			// A drafted line's weight and style, whether a polyline is closed (a polygon) and whether
+			// its figure is written on it. One undo step each.
+			{ key: 'weight', label: 'line weight', options: WEIGHT_NAMES, get: p => p.weight ?? 'medium', patch: value => ( { weight: value === 'medium' ? undefined : value } ), undoable: true, when: p => isDrafting( p.type ) },
+			{ key: 'style', label: 'line style', options: STYLE_NAMES, get: p => p.style ?? 'solid', patch: value => ( { style: value === 'dashed' ? 'dashed' : undefined } ), undoable: true, when: p => isDrafting( p.type ) },
+			{ key: 'closed', label: 'closed (a polygon)', type: 'boolean', get: p => p.closed === true, patch: on => ( { closed: on ? true : undefined } ), undoable: true, when: p => p.type === 'polyline' && p.points.length > 2 },
+			{ key: 'label', label: p => `show its ${ p.type === 'rectangle' ? 'sides' : p.type === 'circle' ? 'radius' : p.closed ? 'area' : 'length' }`, type: 'boolean', get: p => p.label === true, patch: on => ( { label: on ? true : undefined } ), undoable: true, when: p => isDrafting( p.type ) },
 			{ key: 'offset', label: 'offset (m)', step: 0.1, min: - MAX_OFFSET, max: MAX_OFFSET, when: p => p.type === 'dimension' && ! p.vertical },
 			// What it measures, and how: aligned (along A -> B) or linear (only east-west or
 			// north-south, AutoCAD's DIMLINEAR); and its ends: architectural ticks or closed arrows. One
@@ -357,25 +464,60 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		readouts: [
 			// A dimension's figure is beside how it measures, among the fields; a height's is here.
 			{ label: 'measures', get: entry => entry.params.type === 'dimension' && entry.params.vertical ? formatLength( measure( entry.params ), precision ) : '' },
+			// A drafted one's length (round it, closed), area, sides and radius, on plan.
+			{ label: 'length', get: entry => isDrafting( entry.params.type ) ? formatLength( measureDrafting( entry.params ).length, precision ) : '' },
+			{ label: 'area', get: entry => {
+
+				const m = measureDrafting( entry.params );
+				return m?.area != null ? formatArea( m.area, precision ) : '';
+
+			} },
+			{ label: 'sides', get: entry => entry.params.type === 'rectangle' ? draftingLabel( entry.params, precision ) : '' },
+			{ label: 'radius', get: entry => {
+
+				const m = measureDrafting( entry.params );
+				return m?.radius != null ? formatLength( m.radius, precision ) : '';
+
+			} },
 			{ label: 'pinned to', get: entry => pinnedTo( entry ) },
 		],
 		resize: {
 			shape: 'points',
-			fixed: true,
+			// Always as many points, but a polyline's: a plus between two to add one, a double-click
+			// on one to take it out (handles.js).
+			fixed: params => params.type !== 'polyline',
 			// A dot dragged lands on an object snap near the pointer (snap-view.js).
 			snaps: true,
 			live: true,
+			// The handles' line through the dots only where it's the markup's own (not an arc's
+			// three points, a circle's radius or a rectangle's diagonal).
+			path: params => ! [ 'arc', 'circle', 'rectangle' ].includes( params.type ) && ! params.closed,
 			points: params => params.points.map( ( [ e, n ] ) => [ e, n ] ),
-			withPoints: ( params, list, { moved = - 1 } = {} ) => {
+			withPoints: ( params, list, { moved = - 1, inserted = - 1, removed = - 1 } = {} ) => {
 
-				const out = { ...params, points: list.map( ( [ e, n ], i ) => [ e, n, params.points[ i ]?.[ 2 ] ?? 0 ] ) };
+				// Each point's height and pin, with one added halfway between two (or taken out).
+				let ups = params.points.map( p => p[ 2 ] );
+				let pins = params.attach ? [ ...params.attach ] : null;
+				if ( inserted >= 0 ) {
+
+					ups.splice( inserted + 1, 0, ( ups[ inserted ] + ( ups[ inserted + 1 ] ?? ups[ inserted ] ) ) / 2 );
+					pins?.splice( inserted + 1, 0, null );
+
+				} else if ( removed >= 0 ) {
+
+					ups = ups.filter( ( _, i ) => i !== removed );
+					pins = pins?.filter( ( _, i ) => i !== removed ) ?? null;
+
+				}
+
+				const out = { ...params, points: list.map( ( [ e, n ], i ) => [ e, n, ups[ i ] ?? 0 ] ), attach: pins && pins.some( Boolean ) ? pins : undefined };
 				// A point dragged off the item it was pinned to lets go of it.
-				if ( params.attach && moved >= 0 ) out.attach = params.attach.map( ( a, i ) => i === moved ? null : a );
+				if ( out.attach && moved >= 0 ) out.attach = out.attach.map( ( a, i ) => i === moved ? null : a );
 				return out;
 
 			},
 			heights: entry => entry.params.points.map( p => p[ 2 ] ),
-			label: params => params.type === 'dimension' ? formatLength( measure( params ), precision ) : markupName( params ),
+			label: params => params.type === 'dimension' ? formatLength( measure( params ), precision ) : isDrafting( params.type ) ? draftingLabel( params, precision ) : markupName( params ),
 		},
 	} );
 
@@ -479,6 +621,11 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		[ 'height', 'Height', 'Measure how much higher', 'Click a low point and a high one (on an item, the ground, a pile): it shows the difference in height. Esc cancels' ],
 		[ 'arrow', 'Arrow', 'Point something out', 'Click what to point at (the arrowhead goes there), then where the words go, and type them. Esc cancels' ],
 		[ 'note', 'Note', 'Pin a note to a spot', 'Click a spot and type the note; pick red for a hazard, amber for caution or blue for information. Double-click a note (or Text on its toolbar) to change it' ],
+		[ 'line', 'Line', 'Draw a straight line', 'Click one end, then the other. Shift squares it to north or east. Its colour, weight, solid or dashed and its length are in the P panel. Points snap to corners and middles (F3). Esc cancels' ],
+		[ 'polyline', 'Polyline', 'Draw lines point to point', 'Click its points; Enter or a double-click finishes it, and a click on the first point closes it into a polygon (its area in the P panel). Backspace takes the last point back, Shift squares the next one to north or east. Esc cancels' ],
+		[ 'arc', 'Arc', 'Draw an arc through three points', 'Click its start, a point on it, then its end (AutoCAD\'s three-point arc). Esc cancels' ],
+		[ 'circle', 'Circle', 'Draw a circle', 'Click its centre, then a point on it. Its radius, round it and area are in the P panel. Esc cancels' ],
+		[ 'rectangle', 'Rectangle', 'Draw a rectangle', 'Click a corner, then the opposite one: its sides run east-west and north-south. Its sides and area are in the P panel. Esc cancels' ],
 	] ) {
 
 		tools[ key ] = sidebar.addTool( {
@@ -503,6 +650,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 		const step = draft?.points.length ?? 0;
 		const tap = [ `~${ click }` ];
+		if ( isDrafting( key ) ) return draftingLegend( key, step, tap, mouse );
 		const rows = key === 'note' ? [ [ tap, 'A spot: pin the note there, then type it' ] ]
 			: key === 'arrow' ? [ [ tap, step ? 'Where the words go, then type them' : 'What to point at: the arrowhead goes there' ] ]
 				: key === 'height' ? [ [ tap, step ? 'The second point, higher or lower' : 'The first point (on the ground or an item)' ] ]
@@ -510,6 +658,34 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 						: step === 1 ? [ [ tap, 'The second point' ], [ [ 'Shift' ], 'Square it to north or east' ], [ [ 'Alt', '+', `~${ click }` ], 'Measure the height instead' ] ]
 							: [ [ tap, 'Where the dimension line goes' ] ];
 		return { title: `New ${ key === 'height' ? 'height dimension' : key }`, rows: [
+			...rows,
+			[ [ 'Esc' ], 'Cancel' ],
+			...mouse ? [ [ [ '~Right-drag' ], 'Look around' ] ] : [],
+			[ [ 'W', 'A', 'S', 'D' ], 'Move' ],
+		], note: 'Points snap to corners and middles (F3), and follow an item that moves.' };
+
+	}
+
+	// The same for a drafted shape, with what it comes to so far (a polyline's length, or its area
+	// once it closes).
+	function draftingLegend( key, step, tap, mouse ) {
+
+		const first = 'The first point (on the ground or an item)';
+		const square = [ [ 'Shift' ], 'Square it to north or east' ];
+		const rows = key === 'line' ? ( step ? [ [ tap, 'The other end' ], square ] : [ [ tap, first ] ] )
+			: key === 'arc' ? [ [ tap, step === 0 ? 'Where the arc starts' : step === 1 ? 'A point on the arc' : 'Where it ends' ] ]
+				: key === 'circle' ? [ [ tap, step ? 'A point on the circle: its radius' : 'Its centre' ] ]
+					: key === 'rectangle' ? [ [ tap, step ? 'The opposite corner' : 'A corner' ] ]
+						: step === 0 ? [ [ tap, first ] ] : [
+							[ tap, 'The next point' ],
+							square,
+							...step > 1 ? [ [ [ 'Enter' ], 'Finish it' ], [ [ mouse ? '~Double-click' : '~Double-tap' ], 'Finish it there' ] ] : [],
+							...step > 2 ? [ [ tap, 'The first point: close it' ] ] : [],
+							[ [ 'Backspace' ], 'Take the last point back' ],
+						];
+		const params = draft?.entry?.params;
+		const so = params && step > 0 ? draftingLabel( params, precision ) : '';
+		return { title: `New ${ key }${ so ? `: ${ so }` : '' }`, rows: [
 			...rows,
 			[ [ 'Esc' ], 'Cancel' ],
 			...mouse ? [ [ [ '~Right-drag' ], 'Look around' ] ] : [],
@@ -545,7 +721,8 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		const name = markupName( { type: d.type, vertical: d.vertical } );
 		const count = pointCount( d.type );
 		// On a drawing layer of your own (the current one, layers.js), by layer; else its type's colour.
-		const params = { type: d.type, vertical: d.vertical, colour: models.currentLayer ? BY_LAYER : DEFAULT_COLOUR[ d.type ], text: '', points: Array( count ).fill( [ 0, 0, 0 ] ) };
+		// A drafted one's figure is written on it while it's drawn (what it comes to so far).
+		const params = { type: d.type, vertical: d.vertical, colour: models.currentLayer ? BY_LAYER : DEFAULT_COLOUR[ d.type ], text: '', points: Array( count ).fill( [ 0, 0, 0 ] ), label: isDrafting( d.type ) || undefined };
 		d.pending = models.load( { kind: MARKUP, name, params, east: point.east, north: point.north, up: point.up, heading: 0, placing: true } );
 		const entry = await d.pending;
 		if ( d.cancelled ) {
@@ -568,6 +745,16 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		const count = pointCount( d.type );
 		const cursor = d.cursor ?? d.points[ d.points.length - 1 ];
 		const points = [ ...d.points ];
+		if ( d.type === 'polyline' ) {
+
+			// The next point at the pointer, or, on the first point, closed.
+			const closing = d.closing = points.length > 2 && closesAt( d, e );
+			if ( ! closing ) points.push( nextPoint( d, cursor, e?.shiftKey ) );
+			placeAt( d.entry, points, { closed: closing || undefined } );
+			return;
+
+		}
+
 		// Its line where the pointer is: square off A -> B aligned, above or beside linear.
 		let line = { axis: null, offset: 0 };
 		if ( d.type === 'dimension' && points.length === 2 && ! d.vertical ) line = dimensionLine( points[ 0 ], points[ 1 ], cursor );
@@ -582,14 +769,32 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 	// markup (not a dimension's line).
 	function fromPoint( d ) {
 
+		if ( d.type === 'polyline' || d.type === 'arc' ) return d.points.at( - 1 ) ?? null;
 		return d.points.length === 1 ? d.points[ 0 ] : null;
 
 	}
 
-	// The second point of a dimension at the pointer: squared to the first with Shift.
+	// The second point of a dimension or a line at the pointer, or a polyline's next: squared to the
+	// last with Shift.
 	function nextPoint( d, cursor, shift ) {
 
-		return d.type === 'dimension' && shift && d.points.length === 1 ? squareTo( d.points[ 0 ], cursor ) : cursor;
+		const squares = d.type === 'polyline' ? d.points.length > 0 : ( d.type === 'dimension' || d.type === 'line' ) && d.points.length === 1;
+		return squares && shift ? squareTo( d.points.at( - 1 ), cursor ) : cursor;
+
+	}
+
+	// Whether the pointer (a pointer event's) is on a polyline's first point on screen, with two
+	// more clicked after it: a click there closes it.
+	function closesAt( d, e ) {
+
+		if ( ! e || d.points.length < 3 ) return false;
+		const rect = canvas.getBoundingClientRect();
+		const [ first ] = d.points;
+		_v.copy( enuToLocal( first.east, first.north, first.up ) ).project( camera );
+		if ( _v.z > 1 ) return false;
+		const x = rect.left + ( _v.x + 1 ) / 2 * rect.width;
+		const y = rect.top + ( 1 - _v.y ) / 2 * rect.height;
+		return Math.hypot( x - e.clientX, y - e.clientY ) <= CLOSE_PX;
 
 	}
 
@@ -615,9 +820,17 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		if ( ! point ) return;
 		if ( d.points.length === 0 ) {
 
+			d.click = { x: e.clientX, y: e.clientY, time: performance.now() };
 			if ( ! await begin( d, point ) ) return;
 			if ( d.type === 'note' ) typeWords( d );
 
+			return;
+
+		}
+
+		if ( isDrafting( d.type ) ) {
+
+			pressDrafting( d, point, e );
 			return;
 
 		}
@@ -671,6 +884,121 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 	}
 
+	// A drafted shape's second click on: a line's other end, a circle's radius or a rectangle's
+	// opposite corner finishes it; an arc's second is a point on it and its third its end; a
+	// polyline's are points until a double-click, or a click on its first point, which closes it.
+	function pressDrafting( d, point, e ) {
+
+		const now = performance.now();
+		const click = d.click;
+		d.click = { x: e.clientX, y: e.clientY, time: now };
+		if ( d.type === 'polyline' ) {
+
+			if ( closesAt( d, e ) ) {
+
+				d.closing = true;
+				finishPolyline( d );
+				return;
+
+			}
+
+			// The second click of a double-click finishes it where the first put its last point.
+			if ( click && now - click.time < DOUBLE_CLICK && Math.hypot( e.clientX - click.x, e.clientY - click.y ) < DOUBLE_PX ) {
+
+				d.click = null;
+				finishPolyline( d );
+				return;
+
+			}
+
+		}
+
+		const next = nextPoint( d, point, e.shiftKey );
+		// Squared, the point isn't on what was under the pointer any more.
+		if ( next !== point ) next.attach = null;
+		const last = d.points.at( - 1 );
+		if ( Math.hypot( next.east - last.east, next.north - last.north ) < MIN_LENGTH ) {
+
+			// A polyline's second click on its last point is a double-click done slowly: nothing.
+			if ( d.type !== 'polyline' ) toast( d.type === 'circle' ? 'Click a point on the circle, away from its centre' : 'Click a point away from the last one' );
+			return;
+
+		}
+
+		if ( d.type === 'arc' && d.points.length === 2 && ! arcThrough( ...[ ...d.points, next ].map( p => [ p.east, p.north ] ) ) ) {
+
+			toast( 'Click where the arc ends, off the line through its first two points' );
+			return;
+
+		}
+
+		if ( d.type === 'rectangle' && ( Math.abs( next.east - last.east ) < MIN_LENGTH || Math.abs( next.north - last.north ) < MIN_LENGTH ) ) {
+
+			toast( 'Click the opposite corner, across from the first' );
+			return;
+
+		}
+
+		if ( d.type === 'polyline' && d.points.length >= MAX_POINTS ) {
+
+			finishPolyline( d );
+			return;
+
+		}
+
+		d.points.push( next );
+		d.cursor = next;
+		follow( d, e );
+		if ( d.type !== 'polyline' && d.points.length === pointCount( d.type ) ) done( d );
+
+	}
+
+	// Finish a polyline being drawn (Enter, a double-click, or a click on its first point, which
+	// closes it): at least two points, else it says so.
+	function finishPolyline( d ) {
+
+		if ( d.points.length < 2 || ! d.entry ) {
+
+			toast( 'Click at least two points, then Enter' );
+			return;
+
+		}
+
+		done( d );
+
+	}
+
+	// While a polyline is drawn: Enter finishes it, Backspace (or Delete) takes its last point back
+	// (the first too, starting it again).
+	window.addEventListener( 'keydown', e => {
+
+		const d = draft;
+		if ( d?.type !== 'polyline' || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey ) return;
+		if ( e.code === 'Enter' || e.code === 'NumpadEnter' ) {
+
+			e.preventDefault();
+			finishPolyline( d );
+
+		} else if ( e.code === 'Backspace' || e.code === 'Delete' ) {
+
+			e.preventDefault();
+			if ( d.points.length > 1 ) {
+
+				d.points.pop();
+				d.click = null;
+				follow( d );
+
+			} else if ( d.entry ) {
+
+				models.remove( d.entry );
+				Object.assign( d, { points: [], entry: null, pending: null, click: null } );
+
+			}
+
+		}
+
+	} );
+
 	// An arrow or a note drawn: the tool ends, and its words are typed. It's put down when they are,
 	// pinned to what its points were picked on.
 	function typeWords( d ) {
@@ -706,9 +1034,13 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 			params.axis = line.axis ?? undefined;
 
 		}
+		// A drafted one's figure was written on it while it was drawn; it's the P panel's to show now.
+		// A polyline is as many points as were clicked, closed if the last click was on its first.
+		if ( isDrafting( d.type ) ) params.label = undefined;
+		if ( d.type === 'polyline' ) params.closed = d.closing && d.points.length > 2 ? true : undefined;
 		entry.placing = false;
 		entry.state.name = entry.pivot.name = markupName( params );
-		placeAt( entry, d.points.slice( 0, pointCount( d.type ) ), params );
+		placeAt( entry, d.type === 'polyline' ? d.points : d.points.slice( 0, pointCount( d.type ) ), params );
 		recordAdded( [ entry ] );
 		if ( select ) sidebar.select( entry );
 		return entry;
@@ -802,7 +1134,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 	// otherwise it puts the words back. Enter (or clicking away) keeps them, as an undo step.
 	function editText( entry, { creating = false } = {} ) {
 
-		if ( ! entry || entry.params.type === 'dimension' ) return;
+		if ( ! entry || entry.params.type === 'dimension' || isDrafting( entry.params.type ) ) return;
 		// Locked in the editor (sidebar.js): its words stay as they are.
 		if ( entry.locked && ! creating ) {
 
@@ -1078,6 +1410,15 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 
 			}
 
+			// Dashes and gaps the same on screen at any distance (as they are at its middle).
+			for ( const { material, at } of parts.dashes ) {
+
+				const wpp = worldPerPixel( content.localToWorld( _v.copy( at ) ) );
+				material.dashSize = DASH_PX * wpp;
+				material.gapSize = GAP_PX * wpp;
+
+			}
+
 			parts.labels.forEach( ( label, i ) => {
 
 				const item = elements[ i ];
@@ -1169,7 +1510,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		text: 'Text',
 		title: 'Change the words (or double-click them)',
 		icon: TEXT_ICON,
-		shown: entry => entry.kind === MARKUP && entry.params.type !== 'dimension',
+		shown: entry => entry.kind === MARKUP && entry.params.type !== 'dimension' && ! isDrafting( entry.params.type ),
 		run: entry => editText( entry ),
 	} );
 
@@ -1181,7 +1522,7 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		setFromView( raycaster, _ndc, camera );
 		const hit = raycaster.intersectObjects( [ ...getGround(), models.group ], true ).find( h => h.object.isMesh && visible( h.object ) && passesHitFilters( h ) );
 		const entry = hit && models.entryFor( hit.object );
-		if ( entry?.kind === MARKUP && entry.params.type !== 'dimension' ) editText( entry );
+		if ( entry?.kind === MARKUP && entry.params.type !== 'dimension' && ! isDrafting( entry.params.type ) ) editText( entry );
 
 	} );
 

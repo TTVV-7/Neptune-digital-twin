@@ -488,7 +488,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			lastClick = null;
 			picked = null;
 
-		} else if ( ! kind.resize.fixed && lastClick?.entry === entry && lastClick.index === handle.index && now - lastClick.time < DOUBLE_CLICK ) {
+		} else if ( ! fixedPoints( kind, start.params ) && lastClick?.entry === entry && lastClick.index === handle.index && now - lastClick.time < DOUBLE_CLICK ) {
 
 			lastClick = null;
 			picked = null;
@@ -1025,12 +1025,13 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			else handle.world.addVectors( a.world, b.world ).multiplyScalar( 0.5 );
 			toScreen( handle.world, camera, rect, handle.screen );
 			// A kind with a fixed number of points (a markup's) has no pluses.
-			handle.active = ! drag && ! kind.resize.fixed && Math.hypot( a.screen.x - b.screen.x, a.screen.y - b.screen.y ) >= INSERT_ROOM;
+			handle.active = ! drag && ! fixedPoints( kind, entry.params ) && Math.hypot( a.screen.x - b.screen.x, a.screen.y - b.screen.y ) >= INSERT_ROOM;
 
 		}
 
 		placeDimensions( kind, closed && kind.resize.dimensions ? line : [], rect );
-		if ( line.length < 2 ) return;
+		// No line through the dots where they aren't on the shape's own line (an arc's, say).
+		if ( line.length < 2 || kind.resize.path?.( entry.params ) === false ) return;
 		const positions = [ ...line.keys(), ...( closed ? [ 0 ] : [] ) ].flatMap( i => [ points[ i ].world.x, points[ i ].world.y + LIFT, points[ i ].world.z ] );
 		const key = positions.map( v => v.toFixed( 2 ) ).join();
 		if ( key !== pathKey ) {
@@ -1244,6 +1245,15 @@ function rectReach( { u0, u1, v0, v1 } ) {
 function footprintReach( { footprint: { min, max }, state } ) {
 
 	return Math.max( ...[ [ min.x, min.z ], [ max.x, min.z ], [ max.x, max.z ], [ min.x, max.z ] ].map( ( [ x, z ] ) => Math.hypot( x, z ) ) ) * state.scale;
+
+}
+
+// Whether a kind's points are always as many (resize.fixed, which may say so for some params only:
+// a markup's, all but a polyline's).
+function fixedPoints( kind, params ) {
+
+	const fixed = kind?.resize?.fixed;
+	return typeof fixed === 'function' ? !! fixed( params ) : !! fixed;
 
 }
 

@@ -374,8 +374,8 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 		const settings = ! shape && kind?.fields?.length > 0;
 		const buttons = [ turns && 'rotate', sized && 'size', drivable && 'drive', ...extras.map( text => text.toLowerCase() ), 'edit', 'lock', 'hide', 'delete' ].filter( Boolean );
 		const points = shape === 'points';
-		// A markup's points (markups.js): always as many, so no pluses and none taken out.
-		const fixed = points && kind.resize.fixed;
+		// A markup's points (markups.js): always as many (but a polyline's), so no pluses and none taken out.
+		const fixed = points && ( typeof kind.resize.fixed === 'function' ? kind.resize.fixed( entry.params ) : kind.resize.fixed );
 		// A flatten area shaped by its points (flatten.js): round its outline, each with a height.
 		const closed = points && kind.resize.closed;
 		return { title: `Selected: ${ entry.state.name ?? '' }`, rows: [

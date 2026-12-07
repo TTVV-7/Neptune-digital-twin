@@ -3,7 +3,7 @@ import { Raycaster, Vector2, Vector3 } from 'three';
 import { SITE } from './config.js';
 import { enuToLocal, localToEnu } from './geo.js';
 import { getKind } from './kinds.js';
-import { BY_LAYER, COLOURS, formatLength, measure } from './markup-design.js';
+import { BY_LAYER, COLOURS, draftedLines, draftingLabel, formatLength, isDrafting, measure } from './markup-design.js';
 import { SECTION, siteSection } from './site-section.js';
 import { sectionSvg } from './site-section-card.js';
 import { PAPERS, SCALES, TEXT, WEIGHTS, fitSection, normaliseSheet, pdfName, sectionSlots, sectionTitle, sheetLayout, sheetPage, sheetSvg, viewportCorners } from './print-sheet.js';
@@ -49,6 +49,8 @@ const PREVIEW_DELAY = 250;
 const KNOB = 26;
 // White on the screen is black on paper; amber darker, to read on white.
 const PAPER = { white: '#000000', amber: '#c77700' };
+// A drafted line's weights on paper (mm), as a drawing's pens.
+const PAPER_WEIGHTS = { thin: 0.18, medium: 0.35, thick: 0.7 };
 const OUTLINE = '#2b2b2b';
 const SECTION_RED = '#d92d20';
 const DEG = Math.PI / 180;
@@ -543,8 +545,8 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 	}
 
 	// A markup on paper: a dimension's line, extension lines, ticks or arrows and its length along it;
-	// an arrow's line and head and its words; a note's dot and words. Sizes in mm on paper (mm: metres a
-	// millimetre).
+	// an arrow's line and head and its words; a note's dot and words; a drafted shape's lines. Sizes in
+	// mm on paper (mm: metres a millimetre).
 	function markupOnPaper( entry, content, mm, precision, lines, texts ) {
 
 		const p = entry.params;
@@ -562,6 +564,27 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 			lines.push( { points: [ tip, [ back[ 0 ] + side[ 0 ], back[ 1 ] + side[ 1 ] ], [ back[ 0 ] - side[ 0 ], back[ 1 ] - side[ 1 ] ] ], closed: true, width, colour, fill: colour } );
 
 		};
+		if ( isDrafting( p.type ) ) {
+
+			// A drafted shape: its lines in its weight, dashed if it is, and its figure in its middle if
+			// it's written on it.
+			const shapes = draftedLines( p ).map( s => ( { ...s, points: s.points.map( q => onGround( content, q[ 0 ], q[ 2 ], - q[ 1 ] ) ) } ) );
+			for ( const { points, closed } of shapes ) lines.push( { points, closed, width: PAPER_WEIGHTS[ p.weight ] ?? PAPER_WEIGHTS.medium, colour, ...p.style === 'dashed' ? { dash: [ 3, 1.5 ] } : {} } );
+			if ( p.label && shapes.length ) {
+
+				// A closed one's in its middle, a circle's at its centre, an open one's over its middle
+				// point (a line's halfway along it).
+				const { points, closed } = shapes[ 0 ];
+				const all = p.type === 'circle' ? [ pts[ 0 ] ] : closed ? points : points.length === 2 ? points : [ points[ Math.floor( points.length / 2 ) ] ];
+				const at = all.reduce( ( m, q ) => [ m[ 0 ] + q[ 0 ] / all.length, m[ 1 ] + q[ 1 ] / all.length ], [ 0, closed ? 0 : 1.5 * mm ] );
+				texts.push( { at, text: draftingLabel( p, precision ), size: TEXT.normal, colour, align: 'center', halo: true } );
+
+			}
+
+			return;
+
+		}
+
 		if ( p.type === 'note' ) {
 
 			const [ at ] = pts;
@@ -897,6 +920,8 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 		fitView,
 		// The frame's corners on the screen, for tests.
 		frameCorners: () => sheet() ? viewportCorners( sheet() ).map( ( [ e, n ] ) => toScreen( e, n ) ) : [],
+		// The sheet's lines and words over the plan's picture (markups, outlines...), for tests.
+		drawing: () => sheet() ? planDrawing( sheet() ) : null,
 		card,
 	};
 	if ( window.twin ) window.twin.print = api;
