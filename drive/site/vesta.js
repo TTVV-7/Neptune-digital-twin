@@ -243,8 +243,8 @@ export const VESTA_SITE = {
 	made: VESTA_MADE,
 	driving: VESTA_DRIVING,
 	// Its page, /vesta/.
-	title: 'Drive on the Asteroid Vesta in 3D, Free in Your Browser',
-	description: 'Drive on the real asteroid Vesta in 3D, made from NASA\'s Dawn maps: the giant Rheasilvia basin and its peak, the Snowman craters and the troughs, in 2.5% of the gravity.',
+	title: 'Asteroid Driving Game: Drive the Real Vesta in 3D, Free',
+	description: 'A free asteroid driving game: drive the real Vesta in 3D from NASA\'s Dawn maps, the giant Rheasilvia basin, the Snowman craters, in 2.5% of the gravity.',
 	social: 'Drive on the Asteroid Vesta in 3D',
 	cardAlt: 'Vesta from space in World Drive: pick anywhere on it, drop in and drive, free in your browser',
 	lede: 'World Drive\'s globe turns to Vesta, an asteroid 525 km across and far from round: pick anywhere on it, drop in and drive, in 2.5% of the Earth\'s gravity under a black sky full of stars. Its basins, troughs and craters are where the real ones are, from NASA\'s Dawn mission.',
