@@ -4301,7 +4301,7 @@ describe( 'The page\'s side (src/drive-app/live.js), here on stand-ins for the b
 		const live = page( { world: () => world } );
 		live.setPlace( PAD );
 		const earthly = sockets.at( - 1 );
-		assert.deepEqual( [ earthly.protocols, earthly.room, earthly.world ], [ [ PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, TOKEN ], cellOf( PAD.lat, PAD.lon ), null ] );
+		assert.deepEqual( [ earthly.protocols, earthly.room, earthly.world ], [ [ ...PAGE_PROTOCOLS, TOKEN ], cellOf( PAD.lat, PAD.lon ), null ] );
 		earthly.open();
 		welcome( earthly );
 		assert.deepEqual( sentOf( earthly, 'hello' )[ 0 ].world, 'earth' );
@@ -4513,7 +4513,7 @@ describe( 'The page\'s side (src/drive-app/live.js), here on stand-ins for the b
 		assert.deepEqual( live.openWorlds(), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' ] );
 		live.setPlace( GALE );
 		const area = sockets.at( - 1 );
-		assert.deepEqual( [ area.room, area.world, area.protocols ], [ GALE_AREA, null, [ PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, TOKEN ] ] );
+		assert.deepEqual( [ area.room, area.world, area.protocols ], [ GALE_AREA, null, [ ...PAGE_PROTOCOLS, TOKEN ] ] );
 		area.open( PROTOCOL_ALL );
 		const [ hello ] = sentOf( area, 'hello' );
 		assert.deepEqual( [ hello.place, hello.away, hello.world, hello.globe ], [ GALE, false, 'mars', undefined ] );
@@ -5096,37 +5096,39 @@ describe( 'Who\'s driving now: where, as dots', () => {
 
 describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, frames and checks per world', () => {
 
-	test( 'v4 next to v1, v2 and v3: the page offers all four, newest first; versionOf reads a room\'s answer; KNOWN_WORLDS are literals (v3 knows five worlds, v4 all six; a seventh world is v5)', () => {
+	test( 'v5 next to v1 to v4: the page offers all five, newest first; versionOf reads a room\'s answer; KNOWN_WORLDS are literals (v3 knows five worlds, v4 six, v5 all seven; an eighth world is v6)', () => {
 
 		assert.equal( PROTOCOL_ALL, 'worlddrive-live.v3' );
 		assert.equal( PROTOCOL_MERCURY, 'worlddrive-live.v4' );
-		assert.deepEqual( PAGE_PROTOCOLS, [ PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ] );
+		assert.equal( PROTOCOL_VENUS, 'worlddrive-live.v5' );
+		assert.deepEqual( PAGE_PROTOCOLS, [ PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ] );
 		assert.ok( Object.isFrozen( PAGE_PROTOCOLS ) );
-		assert.deepEqual( [ PROTOCOL, PROTOCOL_WORLDS, PROTOCOL_ALL, PROTOCOL_MERCURY, 'worlddrive-live.v5', '', undefined ].map( versionOf ), [ 1, 2, 3, 4, 0, 0, 0 ] );
-		assert.deepEqual( KNOWN_WORLDS, { 1: [ 'earth' ], 2: [ 'earth', 'moon' ], 3: [ 'earth', 'moon', 'mars', 'vesta', 'ceres' ], 4: [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' ] } );
+		assert.deepEqual( [ PROTOCOL, PROTOCOL_WORLDS, PROTOCOL_ALL, PROTOCOL_MERCURY, PROTOCOL_VENUS, 'worlddrive-live.v6', '', undefined ].map( versionOf ), [ 1, 2, 3, 4, 5, 0, 0, 0 ] );
+		assert.deepEqual( KNOWN_WORLDS, { 1: [ 'earth' ], 2: [ 'earth', 'moon' ], 3: [ 'earth', 'moon', 'mars', 'vesta', 'ceres' ], 4: [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' ], 5: [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] } );
 		assert.ok( Object.isFrozen( KNOWN_WORLDS ) && Object.values( KNOWN_WORLDS ).every( Object.isFrozen ) );
-		assert.deepEqual( LIVE_WORLD_IDS, [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' ] );
-		// v4's are every live world: a world added to worlds.js is no live world (and no v4 page's)
-		// until it's added to these literals with a v5.
-		assert.equal( KNOWN_WORLDS[ 4 ], LIVE_WORLD_IDS );
+		assert.deepEqual( LIVE_WORLD_IDS, [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] );
+		// v5's are every live world: a world added to worlds.js is no live world (and no v5 page's)
+		// until it's added to these literals with a v6.
+		assert.equal( KNOWN_WORLDS[ 5 ], LIVE_WORLD_IDS );
 		// Which version knows which world.
-		const table = [ 1, 2, 3, 4 ].map( v => LIVE_WORLD_IDS.map( w => knows( v, w ) ) );
+		const table = [ 1, 2, 3, 4, 5 ].map( v => LIVE_WORLD_IDS.map( w => knows( v, w ) ) );
 		assert.deepEqual( table, [
-			[ true, false, false, false, false, false ],
-			[ true, true, false, false, false, false ],
-			[ true, true, true, true, true, false ],
-			[ true, true, true, true, true, true ],
+			[ true, false, false, false, false, false, false ],
+			[ true, true, false, false, false, false, false ],
+			[ true, true, true, true, true, false, false ],
+			[ true, true, true, true, true, true, false ],
+			[ true, true, true, true, true, true, true ],
 		] );
-		for ( const bad of [ 'pluto', 'constructor', '__proto__', null, undefined, 1 ] ) assert.equal( knows( 4, bad ), false, String( bad ) );
-		// A version that isn't one (none, or one past v4) is taken for v1's: the Earth alone.
-		assert.deepEqual( [ 0, 5 ].map( v => LIVE_WORLD_IDS.filter( w => knows( v, w ) ) ), [ [ 'earth' ], [ 'earth' ] ] );
+		for ( const bad of [ 'pluto', 'constructor', '__proto__', null, undefined, 1 ] ) assert.equal( knows( 5, bad ), false, String( bad ) );
+		// A version that isn't one (none, or one past v5) is taken for v1's: the Earth alone.
+		assert.deepEqual( [ 0, 6 ].map( v => LIVE_WORLD_IDS.filter( w => knows( v, w ) ) ), [ [ 'earth' ], [ 'earth' ] ] );
 
 	} );
 
-	test( 'each world\'s areas are about 11 km on a side, its own rooms (mars:, vesta:, ceres:, mercury:), round-tripping through parseRoom and boundsOf; nothing falls back to the Earth', () => {
+	test( 'each world\'s areas are about 11 km on a side, its own rooms (mars:, vesta:, ceres:, mercury:, venus:), round-tripping through parseRoom and boundsOf; nothing falls back to the Earth', () => {
 
-		assert.deepEqual( CELL_DEGS, { earth: 0.1, moon: 0.36, mars: 0.18, vesta: 2.4, ceres: 1.25, mercury: 0.25 } );
-		const SIDES = { earth: [ 11100, 6371009 ], moon: [ 10900, MOON_RADIUS ], mars: [ 10600, WORLDS.mars.radius ], vesta: [ 11000, WORLDS.vesta.radius ], ceres: [ 10300, WORLDS.ceres.radius ], mercury: [ 10600, WORLDS.mercury.radius ] };
+		assert.deepEqual( CELL_DEGS, { earth: 0.1, moon: 0.36, mars: 0.18, vesta: 2.4, ceres: 1.25, mercury: 0.25, venus: 0.1 } );
+		const SIDES = { earth: [ 11100, 6371009 ], moon: [ 10900, MOON_RADIUS ], mars: [ 10600, WORLDS.mars.radius ], vesta: [ 11000, WORLDS.vesta.radius ], ceres: [ 10300, WORLDS.ceres.radius ], mercury: [ 10600, WORLDS.mercury.radius ], venus: [ 10600, WORLDS.venus.radius ] };
 		// (Each a whole number of bands in 180°.)
 		for ( const world of LIVE_WORLD_IDS ) assert.ok( Math.abs( 180 / CELL_DEGS[ world ] - Math.round( 180 / CELL_DEGS[ world ] ) ) < 1e-9, world );
 		for ( const world of LIVE_WORLD_IDS ) {
@@ -5159,12 +5161,15 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 		assert.match( RHEASILVIA_AREA, /^vesta:\d+\.\d+$/ );
 		assert.match( OCCATOR_AREA, /^ceres:\d+\.\d+$/ );
 		assert.match( CALORIS_AREA, /^mercury:\d+\.\d+$/ );
+		assert.match( MAAT_AREA, /^venus:\d+\.\d+$/ );
+		// Venus's last band (1800 of 0.1°) is a room; past it, no room.
+		assert.equal( parseRoom( 'venus:1799.0' )?.world, 'venus' );
 		// Mercury's last band (720 of 0.25°) is a room; past it, no room.
 		assert.equal( parseRoom( 'mercury:719.0' )?.world, 'mercury' );
 		// Past a world's last band or column, a fifth shard, another prefix: no room.
-		for ( const bad of [ 'mars:1000.0', 'vesta:75.0', 'ceres:144.0', 'mercury:720.0', `${ GALE_AREA }#4`, `${ CALORIS_AREA }#4`, 'pluto:1.1', 'Mars:1.1', 'Mercury:1.1', 'constructor:1.1' ] ) assert.equal( parseRoom( bad ), null, bad );
+		for ( const bad of [ 'mars:1000.0', 'vesta:75.0', 'ceres:144.0', 'mercury:720.0', 'venus:1800.0', `${ GALE_AREA }#4`, `${ CALORIS_AREA }#4`, `${ MAAT_AREA }#4`, 'pluto:1.1', 'Mars:1.1', 'Mercury:1.1', 'Venus:1.1', 'constructor:1.1' ] ) assert.equal( parseRoom( bad ), null, bad );
 		// The same numbers on two worlds are two rooms.
-		assert.equal( new Set( LIVE_WORLD_IDS.map( w => cellOf( GALE.lat, GALE.lon, w ) ) ).size, 6 );
+		assert.equal( new Set( LIVE_WORLD_IDS.map( w => cellOf( GALE.lat, GALE.lon, w ) ) ).size, 7 );
 		// A world that isn't one throws (it is never taken for the Earth); worldOfRoom says null.
 		for ( const bad of [ 'pluto', null, 'Mars' ] ) assert.throws( () => cellOf( 1, 2, bad ), TypeError, String( bad ) );
 		assert.throws( () => boundsOf( 'pluto:1.1' ) );
@@ -5175,14 +5180,14 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 
 	test( 'a car\'s STATE is checked against its own world\'s band, and no two worlds\' bands overlap: a car on one is never one on another', () => {
 
-		assert.deepEqual( STATE_RADII, { earth: [ 6340000, 6400000 ], moon: [ MOON_RADIUS - 12000, MOON_RADIUS + 30000 ], mars: [ 3377000, 3442000 ], vesta: [ 207700, 334700 ], ceres: [ 438000, 528500 ], mercury: [ 2429400, 2475900 ] } );
+		assert.deepEqual( STATE_RADII, { earth: [ 6340000, 6400000 ], moon: [ MOON_RADIUS - 12000, MOON_RADIUS + 30000 ], mars: [ 3377000, 3442000 ], vesta: [ 207700, 334700 ], ceres: [ 438000, 528500 ], mercury: [ 2429400, 2475900 ], venus: [ 6043800, 6094300 ] } );
 		// Each far world's: its radius with its lowest ground less 3 km to its highest plus its flying margin.
-		const MARGIN = { mars: 30000, vesta: 40000, ceres: 40000, mercury: 30000 };
-		for ( const w of [ 'mars', 'vesta', 'ceres', 'mercury' ] ) assert.deepEqual( STATE_RADII[ w ], [ WORLDS[ w ].radius + WORLDS[ w ].lowest - 3000, WORLDS[ w ].radius + WORLDS[ w ].highest + MARGIN[ w ] ], w );
+		const MARGIN = { mars: 30000, vesta: 40000, ceres: 40000, mercury: 30000, venus: 30000 };
+		for ( const w of [ 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] ) assert.deepEqual( STATE_RADII[ w ], [ WORLDS[ w ].radius + WORLDS[ w ].lowest - 3000, WORLDS[ w ].radius + WORLDS[ w ].highest + MARGIN[ w ] ], w );
 		const sorted = Object.values( STATE_RADII ).toSorted( ( a, b ) => a[ 0 ] - b[ 0 ] );
 		for ( let i = 1; i < sorted.length; i ++ ) assert.ok( sorted[ i ][ 0 ] > sorted[ i - 1 ][ 1 ], JSON.stringify( sorted ) );
 		// A car at each world's spot checks only there.
-		const carsOn = { earth: carAt( 46.5725, 8.4153 ), moon: moonCarAt( TYCHO.lat, TYCHO.lon ), mars: worldCarAt( 'mars' ), vesta: worldCarAt( 'vesta' ), ceres: worldCarAt( 'ceres' ), mercury: worldCarAt( 'mercury' ) };
+		const carsOn = { earth: carAt( 46.5725, 8.4153 ), moon: moonCarAt( TYCHO.lat, TYCHO.lon ), mars: worldCarAt( 'mars' ), vesta: worldCarAt( 'vesta' ), ceres: worldCarAt( 'ceres' ), mercury: worldCarAt( 'mercury' ), venus: worldCarAt( 'venus' ) };
 		for ( const [ on, car ] of Object.entries( carsOn ) ) assert.deepEqual( LIVE_WORLD_IDS.map( w => !! checkState( car, w ) ), LIVE_WORLD_IDS.map( w => w === on ), on );
 		// Flying: Vesta's car 38 km over its highest ground still is one; 45 km over, it isn't.
 		assert.ok( checkState( worldCarAt( 'vesta', { height: WORLDS.vesta.highest + 38000 } ), 'vesta' ) );
@@ -5191,6 +5196,11 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 		assert.ok( checkState( worldCarAt( 'mercury', { height: WORLDS.mercury.highest + 28000 } ), 'mercury' ) );
 		assert.equal( checkState( worldCarAt( 'mercury', { height: WORLDS.mercury.highest + 32000 } ), 'mercury' ), null );
 		assert.equal( checkState( worldCarAt( 'mercury', { height: - 11000 } ), 'mercury' ), null );
+		// Venus's: 28 km over its highest ground still a car; 32 km over, or 9 km under its sphere, not
+		// (and none of it the Earth's, 250 km further out).
+		assert.ok( checkState( worldCarAt( 'venus', { height: WORLDS.venus.highest + 28000 } ), 'venus' ) );
+		assert.equal( checkState( worldCarAt( 'venus', { height: WORLDS.venus.highest + 32000 } ), 'venus' ), null );
+		assert.equal( checkState( worldCarAt( 'venus', { height: - 9000 } ), 'venus' ), null );
 		// A world that isn't one checks nothing (not the Earth's).
 		assert.equal( checkState( carsOn.earth, 'pluto' ), null );
 
@@ -5200,7 +5210,7 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 
 		let seed = 11;
 		const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
-		for ( const world of [ 'moon', 'mars', 'vesta', 'ceres', 'mercury' ] ) {
+		for ( const world of [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] ) {
 
 			for ( let i = 0; i < 300; i ++ ) {
 
@@ -5220,12 +5230,13 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 
 	} );
 
-	test( 'a PLACE keeps its world for the Moon, Mars, Vesta, Ceres and Mercury, checked against that world\'s heights; anything else is the Earth\'s with no world', () => {
+	test( 'a PLACE keeps its world for the Moon, Mars, Vesta, Ceres, Mercury and Venus, checked against that world\'s heights; anything else is the Earth\'s with no world', () => {
 
-		assert.deepEqual( PLACE_HEIGHTS, { earth: [ - 2000, 10000 ], moon: [ - 12000, 12000 ], mars: [ - 9500, 22500 ], vesta: [ - 52000, 32000 ], ceres: [ - 29000, 18500 ], mercury: [ - 7000, 6500 ] } );
-		// Mercury's: its lowest to highest ground (worlds.js).
+		assert.deepEqual( PLACE_HEIGHTS, { earth: [ - 2000, 10000 ], moon: [ - 12000, 12000 ], mars: [ - 9500, 22500 ], vesta: [ - 52000, 32000 ], ceres: [ - 29000, 18500 ], mercury: [ - 7000, 6500 ], venus: [ - 5000, 12500 ] } );
+		// Mercury's and Venus's: their lowest to highest ground (worlds.js).
 		assert.deepEqual( PLACE_HEIGHTS.mercury, [ WORLDS.mercury.lowest, WORLDS.mercury.highest ] );
-		for ( const spot of [ GALE, RHEASILVIA, OCCATOR, CALORIS ] ) {
+		assert.deepEqual( PLACE_HEIGHTS.venus, [ WORLDS.venus.lowest, WORLDS.venus.highest ] );
+		for ( const spot of [ GALE, RHEASILVIA, OCCATOR, CALORIS, MAAT ] ) {
 
 			assert.deepEqual( checkPlace( spot ), spot );
 			assert.equal( placeWorld( checkPlace( spot ) ), spot.world );
@@ -5256,7 +5267,7 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 
 	test( 'each far world\'s drivers as dots, on its own sphere, inside its own area', () => {
 
-		for ( const [ world, spot, area ] of [ [ 'mars', GALE, GALE_AREA ], [ 'vesta', RHEASILVIA, RHEASILVIA_AREA ], [ 'ceres', OCCATOR, OCCATOR_AREA ], [ 'mercury', CALORIS, CALORIS_AREA ] ] ) {
+		for ( const [ world, spot, area ] of [ [ 'mars', GALE, GALE_AREA ], [ 'vesta', RHEASILVIA, RHEASILVIA_AREA ], [ 'ceres', OCCATOR, OCCATOR_AREA ], [ 'mercury', CALORIS, CALORIS_AREA ], [ 'venus', MAAT, MAAT_AREA ] ] ) {
 
 			const at = toFrame( spot.lat, spot.lon, spot.height, world );
 			const near = toFrame( spot.lat + 0.001, spot.lon, spot.height, world );
