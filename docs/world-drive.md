@@ -1777,6 +1777,32 @@ always had.
 - The [data lens](#data-lens) (L): its ground coloured by its real measured height, the dataset named;
   and its [Discoveries](#discoveries), real named places to drive to and collect.
 
+### The sky on the other worlds (since 2026-12-07)
+
+Every world but the Earth (and Venus, under its clouds) has the same night sky behind it, turned
+with the world, and its own sun in it (`sky.js`):
+
+- **The stars are baked in the page**, on the GPU, the first time a world is picked (`bakeStars`,
+  about 50 ms): a cube of six 1024² faces (no squeezed poles to smear), 32 MB with its mipmaps,
+  shared by every world. A shader draws, for each direction, the Milky Way (a band tilted across
+  the sky, wavy, wider and yellower toward its core, clumped, with dark dust lanes and the Great
+  Rift splitting it by the core, and red and blue gas clouds along it), the two Magellanic Clouds,
+  Andromeda, a faint glow of unresolved stars, and three layers of stars: one at most per cell of a
+  grid over the sphere, more along the band, coloured by temperature (blue-white to orange), most
+  faint, the brightest few with four short spikes. It's made up, not a real star map, and the same
+  on every visit. With no WebGL to bake with, the old painted stars (`starTexture`) are used.
+- **The sun** is a sphere round the camera drawn over the stars and under what hangs in the sky
+  (`makeSunSky`, `renderOrder` −1.5): a limb-darkened disc the size it looks from that world
+  (`look.star.size`, its true angular radius × 1.5, so it reads at a phone's size: Mercury's is 2.6×
+  the Moon's), a corona of uneven streamers, a glare as wide as the sun is bright there
+  (`look.star.glow`, against the Earth's 1: Mercury 6.7, Mars 0.43, Ceres 0.13), and the zodiacal
+  light, a faint cone along the planets' plane. Dazzled by it, the stars fade out within about 30°
+  of it. Through Mars's air by day (and Phobos's view of Mars aside) there's no corona or zodiacal
+  light and nothing behind is hidden: the sky's own glow is there instead. `setSun` points it,
+  `placeSky` keeps it on the camera; other worlds' suns are hidden with their skies.
+- **Not yet:** the bright planets in their true places, and each world's own sights (the Earth
+  from the Moon is already there; Jupiter from Ceres, the asteroid belt's dust and so on aren't).
+
 ### Picking a world: the orrery
 
 **Worlds**, at the top of the globe's panel (`.worlds-open`), is one button: the world you're on

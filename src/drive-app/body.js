@@ -33,6 +33,7 @@ import { createGround, noise } from './body-height.js';
 import { groundTile, GROUND_TEXELS, marsTile } from './moon-ground.js';
 import { moonGround } from './moon-height.js';
 import { MOON, WORLDS } from './worlds.js';
+import { bakeStars, makeSunSky } from './sky.js';
 
 // A world made in the page (docs/world-drive.md, "The Moon", "Mars", "Vesta" and "Ceres"): a whole
 // world to see from space, pick a spot on and drive, made here rather than streamed. Its shapes are
@@ -76,12 +77,18 @@ import { MOON, WORLDS } from './worlds.js';
 // - air: the glow round the world seen from space (the globe's), its colour and how far it reaches
 //   (a share of the radius); null for none.
 // - dust: the colour of the dust a landing throws up (drive-fx.js).
+// - star: its sun in the sky (sky.js's makeSunSky): { size: its disc's radius as it looks from there
+//   (rad), glow: how bright it is next to the Earth's sun (1) }; null where no sun is seen (Venus).
+//   The disc is drawn 1.5 times its true size (SUN_SHOWN), so it reads on a phone's screen.
 // - inSky: what hangs in its sky: 'earth' (the Moon's, over the near side) or 'phobos' (Mars's
 //   nearer moon) or 'mars' (Phobos's, over the side that always faces it), or null.
 // - variety: up close, ground of four kinds by where it is (moon-ground.js; the shader's groundKind):
 //   `tile`, which tile ('moon', the airless worlds', or 'mars'); `dark`, the picture's brightness
 //   (linear, its ground here and some 40 km round) from which it's the dark kind (G) to which it's
 //   the bright (B); `rays`, whether ground much brighter than round it is a ray's fine powder.
+// The sun's disc is drawn this many times the size it truly looks (look.star).
+const SUN_SHOWN = 1.5;
+
 export const LOOKS = {
 	moon: {
 		horizon: 150,
@@ -93,6 +100,7 @@ export const LOOKS = {
 		air: null,
 		dust: 0xcfc8bc,
 		inSky: 'earth',
+		star: { size: 0.00465 * SUN_SHOWN, glow: 1 },
 		variety: { tile: 'moon', dark: [ 0.14, 0.24 ], rays: true },
 	},
 	mars: {
@@ -105,6 +113,7 @@ export const LOOKS = {
 		air: { colour: [ 0.86, 0.6, 0.42 ], reach: 0.012 },
 		dust: 0xb87a55,
 		inSky: 'phobos',
+		star: { size: 0.00306 * SUN_SHOWN, glow: 0.43 },
 		// Its own tile (marsTile): rocky plain where the ground is dark, rippled dust where it's
 		// bright, layered rock on slopes; no rays (its fresh craters are darker, not brighter).
 		variety: { tile: 'mars', dark: [ 0.1, 0.16 ], rays: false },
@@ -124,6 +133,7 @@ export const LOOKS = {
 		air: null,
 		dust: 0xb4ab9c,
 		inSky: null,
+		star: { size: 0.00197 * SUN_SHOWN, glow: 0.18 },
 		variety: { tile: 'moon', dark: [ 0.15, 0.25 ], rays: true },
 	},
 	ceres: {
@@ -136,6 +146,7 @@ export const LOOKS = {
 		air: null,
 		dust: 0x5f5d59,
 		inSky: null,
+		star: { size: 0.00168 * SUN_SHOWN, glow: 0.13 },
 		variety: { tile: 'moon', dark: [ 0.2, 0.27 ], rays: true },
 	},
 	// Mercury: no air, so the stars by day, and a sun two and a half times as wide as ours and six
@@ -151,6 +162,7 @@ export const LOOKS = {
 		air: null,
 		dust: 0xa59d92,
 		inSky: null,
+		star: { size: 0.0119 * SUN_SHOWN, glow: 6.7 },
 		variety: { tile: 'moon', dark: [ 0.17, 0.3 ], rays: true },
 	},
 	// Venus: air ninety times as thick as ours and clouds 50 km deep, so no sun to be seen (the light comes
@@ -167,6 +179,7 @@ export const LOOKS = {
 		air: { colour: [ 0.96, 0.86, 0.6 ], reach: 0.015 },
 		dust: 0x6e5238,
 		inSky: null,
+		star: null,
 		// The airless worlds' tile (rock and grit, not Mars's rippled dust: Venus's plains are bare lava
 		// slabs, as the Venera photos show), with no rays.
 		variety: { tile: 'moon', dark: [ 0.12, 0.2 ], rays: false },
@@ -184,6 +197,7 @@ export const LOOKS = {
 		air: null,
 		dust: 0x6a625a,
 		inSky: 'mars',
+		star: { size: 0.00306 * SUN_SHOWN, glow: 0.43 },
 		variety: { tile: 'moon', dark: [ 0.16, 0.26 ], rays: false },
 	},
 };
@@ -251,10 +265,18 @@ const _a = new Vector3();
 const _sun = new Vector3();
 const _corner = new Vector3();
 
-// The stars and the grit: made the first time a world needs them (the stars are a picture of 4096 ×
-// 2048, 32 MB, which nobody staying on the Earth should pay for), then shared by every world.
+// The stars and the grit: made the first time a world needs them (the stars are a cube of six
+// 1024² faces, 32 MB, which nobody staying on the Earth should pay for), then shared by every world.
 let stars = null;
 const grits = {};
+// The page's renderer, to bake the stars with (sky.js's bakeStars); without it, they're painted
+// (starTexture), as they were before.
+let skyRenderer = null;
+export function setSkyRenderer( renderer ) {
+
+	skyRenderer = renderer;
+
+}
 
 // `id`: a world made in the page, one of worlds.js's but the Earth.
 export function createBody( id ) {
@@ -297,6 +319,9 @@ export function createBody( id ) {
 	// Its own sky, round the camera, over the stars (null for a world with no air).
 	const sky = look.sky ? makeSky( look.sky ) : null;
 	if ( sky ) sky.visible = false;
+	// Its sun in the sky, over the stars (none where it can't be seen: Venus's clouds).
+	const sunSky = look.star ? makeSunSky( look.star ) : null;
+	if ( sunSky ) sunSky.visible = false;
 
 	// Fetch the heights and the picture (once). Resolves when the world can be shown.
 	function load() {
@@ -313,7 +338,7 @@ export function createBody( id ) {
 			material.uniforms.picture.value = picture;
 			const tile = look.variety?.tile ?? 'moon';
 			material.uniforms.grit.value = grits[ tile ] ??= gritTexture( tile );
-			stars ??= starTexture();
+			stars ??= ( skyRenderer && bakeStars( skyRenderer ) ) || starTexture();
 			for ( const root of roots ) build( root );
 			ready = true;
 
@@ -449,6 +474,8 @@ export function createBody( id ) {
 		// (The Moon's Earth by its old name.)
 		earth: look.inSky === 'earth' ? inSky : null,
 		sky,
+		// Its sun in the sky (sky.js), null where none is seen.
+		sunSky,
 		ellipsoid,
 		radius: RADIUS,
 		material,
@@ -503,6 +530,14 @@ export function createBody( id ) {
 			material.uniforms.sun.value.copy( direction ).normalize();
 			if ( inSky ) inSky.material.uniforms.sun.value.copy( direction ).normalize();
 			if ( sky ) sky.material.uniforms.sun.value.copy( direction ).normalize();
+			if ( sunSky ) {
+
+				const { sun, plane } = sunSky.material.uniforms;
+				sun.value.copy( direction ).normalize();
+				// The planets' plane through the sun, rising steeply across the sky from it.
+				plane.value.crossVectors( sun.value, _a.set( 0.35, 1, 0.25 ).normalize() ).normalize();
+
+			}
 
 		},
 		// What hangs in the sky, drawn `distance` m from the camera in its direction, its size as it
@@ -545,6 +580,17 @@ export function createBody( id ) {
 		placeSky( camera, up, day ) {
 
 			if ( look.haze ) material.uniforms.haze.value.w = day;
+			if ( sunSky ) {
+
+				sunSky.visible = true;
+				camera.getWorldPosition( sunSky.position );
+				sunSky.scale.setScalar( camera.far * 0.9 );
+				// Through Mars's air: no corona or zodiacal light, as much as there's air.
+				sunSky.material.uniforms.air.value = look.sky ? day : 0;
+				sunSky.updateMatrixWorld();
+
+			}
+
 			if ( ! sky ) return;
 			sky.visible = day > 0;
 			camera.getWorldPosition( sky.position );
