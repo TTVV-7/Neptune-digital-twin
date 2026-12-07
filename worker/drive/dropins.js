@@ -253,7 +253,7 @@ function placesOf( world, cells, named, most, featuredOnly = false ) {
 // most first; top: its TOP places (placesOf: a featured place's cells together), named with the
 // game's link there. Rows older than KEEP_DAYS go as it's asked, as stats_daily's do. A query for
 // each world in one batch, its cells, which reads that world's rows for the period once (and no
-// more than DAILY a day of them), and one for the first day. The answer is kept in this Worker
+// more than DAILY a day of them), and one for its first day (the earliest of them the answer's). The answer is kept in this Worker
 // instance KEPT ms (KEPT_LONG past LONG days) for that period and day (X-Dropins-Cache says hit or
 // miss), after the account and ADMIN_LOOKS are checked: the same look again reads nothing.
 export async function adminDropins( context ) {
@@ -289,11 +289,15 @@ async function dropinsAnswer( context, days, to ) {
 	const from = dayOf( now - ( days - 1 ) * DAY );
 	context.ctx?.waitUntil?.( db.prepare( `DELETE FROM dropins_daily WHERE world IN ( ${ WORLDS.map( () => '?' ).join( ', ' ) } ) AND day < ?` )
 		.bind( ...WORLDS, dayOf( now - KEEP_DAYS * DAY ) ).run().catch( () => {} ) );
-	const [ first, ...cells ] = await db.batch( [
-		// Each world's first row is its key's first: one row read each.
-		db.prepare( `SELECT MIN( day ) AS day FROM ( ${ WORLDS.map( () => 'SELECT MIN( day ) AS day FROM dropins_daily WHERE world = ?' ).join( ' UNION ALL ' ) } )` ).bind( ...WORLDS ),
+	// Each world's first row is its key's first: one row read each. (A query of its own for each world,
+	// not one UNION ALL of them: D1 allows at most five terms in a compound SELECT, and there are more
+	// worlds than that.)
+	const results = await db.batch( [
+		...WORLDS.map( world => db.prepare( 'SELECT MIN( day ) AS day FROM dropins_daily WHERE world = ?' ).bind( world ) ),
 		...WORLDS.map( world => cellsQuery( db, world, from, to, HEAT ) ),
 	] );
+	const firsts = results.slice( 0, WORLDS.length ).map( result => result.results[ 0 ]?.day ).filter( day => typeof day === 'string' );
+	const cells = results.slice( WORLDS.length );
 	const named = await townsFor( env, url );
 	const worlds = {};
 	WORLDS.forEach( ( world, i ) => {
@@ -309,7 +313,7 @@ async function dropinsAnswer( context, days, to ) {
 
 	} );
 
-	return { from, to, first: first.results[ 0 ]?.day ?? null, cell: CELL, kept: KEEP_DAYS, worlds };
+	return { from, to, first: firsts.length ? firsts.reduce( ( a, b ) => a < b ? a : b ) : null, cell: CELL, kept: KEEP_DAYS, worlds };
 
 }
 

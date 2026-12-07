@@ -92,7 +92,7 @@ import { VISITOR_PREFIX, nameCell, readTowns, topCells, topPlaces, townsFor } fr
 import { createStats } from '../src/drive-app/stats.js';
 import {
 	BOOSTED, COURSE, COURSES, COURSE_FASTEST, FASTEST, GRACE, HOOP_FEEL, HOOP_MISS, HOOP_NEAR, hoopNear, HOOP_STYLES, HOOP_WORLDS, KINDS, LEG_SLACK, TRICK_UP, describe as describeChallenge, fastestFor, hoopStyle, LINK_PATH, MAX_RUN, RANK_MOST, SHAPES, START_SLACK, TOP_SPEED,
-	bearingTo, checkPasses, destination, kindFor, leastTime, legMinimum, makeRoute, nextPeriod, parsePeriod, periodOf, periodsAt, PERIODS, PERIOD_KINDS, randomFrom, rankText, formatTime,
+	bearingTo, checkPasses, destination, kindFor, leastTime, legMinimum, makeRoute, nextPeriod, parsePeriod, periodKindsOn, periodOf, periodsAt, PERIODS, PERIOD_KINDS, randomFrom, rankText, formatTime,
 } from '../src/drive-app/challenge-rules.js';
 import { GROUNDS, REPOST, TIME_GAP, challengeBoard, challengeFor, challengeGhost, challengeLink, legFaults, legFaultsOn, listChallenges, lookKey, moonFaults, moonSteep, placeIn, postTime, rankIn, rotationPick, routeFaults, steepOn } from '../worker/drive/challenges.js';
 import { setHeights } from '../src/drive-app/moon-height.js';
@@ -101,6 +101,7 @@ import { MARS_PLACES } from '../src/drive-app/mars-places.js';
 import { VESTA_PLACES } from '../src/drive-app/vesta-places.js';
 import { CERES_PLACES } from '../src/drive-app/ceres-places.js';
 import { OFF_EARTH, WORLD_IDS } from '../src/drive-app/worlds.js';
+import { PLACES_ON } from '../src/drive-app/world-places.js';
 import {
 	GHOST_BYTES, GHOST_DENSITY, GHOST_EVERY, GHOST_SAMPLES, GHOST_TEXT, PASS_SLACK, SAMPLE_SLACK, TURN, countFor, everyFor, ghostFault, ghostText, localOf, packGhost, readGhost, sampleTime,
 } from '../src/drive-app/ghost-rules.js';
@@ -330,7 +331,7 @@ describe( 'World Drive Worker', () => {
 
 		const { status, json, text } = await call( server, '/api/config' );
 		assert.equal( status, 200 );
-		assert.deepEqual( json, { turnstileSiteKey: '1x00000000000000000000AA', mapsOn: true, googleClientId: '', passwords: true, live: true, liveMoon: true, liveWorlds: { earth: { open: true }, moon: { open: true }, mars: { open: true }, vesta: { open: true }, ceres: { open: true } } } );
+		assert.deepEqual( json, { turnstileSiteKey: '1x00000000000000000000AA', mapsOn: true, googleClientId: '', passwords: true, live: true, liveMoon: true, liveWorlds: { earth: { open: true }, moon: { open: true }, mars: { open: true }, vesta: { open: true }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true } } } );
 		assert.ok( ! text.includes( MAPS_KEY ) );
 
 	} );
@@ -586,7 +587,7 @@ describe( 'World Drive Worker, Turnstile failing and maps off', () => {
 	test( 'config says maps are off, with the site key from wrangler.drive.jsonc', async () => {
 
 		const { json } = await call( server, '/api/config' );
-		assert.deepEqual( json, { turnstileSiteKey: '0x4AAAAAAFs3k5sgUIQHSuGC', mapsOn: false, googleClientId: '', passwords: true, live: true, liveMoon: true, liveWorlds: { earth: { open: true }, moon: { open: true }, mars: { open: true }, vesta: { open: true }, ceres: { open: true } } } );
+		assert.deepEqual( json, { turnstileSiteKey: '0x4AAAAAAFs3k5sgUIQHSuGC', mapsOn: false, googleClientId: '', passwords: true, live: true, liveMoon: true, liveWorlds: { earth: { open: true }, moon: { open: true }, mars: { open: true }, vesta: { open: true }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true } } } );
 
 	} );
 
@@ -2193,7 +2194,16 @@ describe( 'World Drive Supporter Pass', () => {
 			'dropin:mars': 1, 'world:mars': 1, 'play_world:mars': 12, 'search:mars': 3, 'problem:mars_failed': 1,
 		} ) ).status, 204 );
 		const day = new Date( STATS_DAY ).toISOString().slice( 0, 10 );
-		assert.deepEqual( statsRows( day ), {
+		// The visit's country, once (stats.js's countVisit): Cloudflare's two letters for where it came
+		// from, request.cf.country, which wrangler dev makes up here (its placeholder's, or the one it
+		// fetched for this machine), or XX for none. Only the country's tally, nothing else of who.
+		const rows = statsRows( day );
+		const countries = Object.keys( rows ).filter( key => key.startsWith( 'country:' ) );
+		assert.equal( countries.length, 1, countries.join( ', ' ) );
+		assert.match( countries[ 0 ], /^country:[A-Z][A-Z0-9]$/ );
+		assert.equal( rows[ countries[ 0 ] ], 1 );
+		delete rows[ countries[ 0 ] ];
+		assert.deepEqual( rows, {
 			'visit:all': 1, 'visit_hour:12': 1, 'visit_kind:earth': 1,
 			'play:go-kart': 120 + 60 + 600, 'garage_edit:colour': 3, 'garage_edit:glow': 2, 'garage_edit:horn': 1, 'garage_open:all': 1, 'dropin:furka': 1, 'ride:go-kart': 1,
 			'load:google.com': 1, 'load:direct': 1, 'load_time:2-5 s': 1, 'load_ms:total': 3456,
@@ -4869,12 +4879,12 @@ describe( 'DriveLimits\' drop-in places by itself', () => {
 		const ask = cells => limits.places( '198.51.100.77', { now, visit: 'A'.repeat( 22 ), since: now - HOUR, cells, daily: 100, perVisitor: 100, perVisit: 10, gap: 10000, asks: 3 } );
 		const X = cellOf( 'earth', 33, 44 );
 		const Y = cellOf( 'earth', 34, 44 );
-		assert.deepEqual( await ask( [ X ] ), { cells: [ X ], full: { earth: false, moon: false, mars: false, vesta: false, ceres: false }, done: false } );
-		assert.deepEqual( await ask( [ X ] ), { cells: [], full: { earth: false, moon: false, mars: false, vesta: false, ceres: false }, done: false } );
+		assert.deepEqual( await ask( [ X ] ), { cells: [ X ], full: { earth: false, moon: false, mars: false, vesta: false, ceres: false, mercury: false, venus: false, phobos: false }, done: false } );
+		assert.deepEqual( await ask( [ X ] ), { cells: [], full: { earth: false, moon: false, mars: false, vesta: false, ceres: false, mercury: false, venus: false, phobos: false }, done: false } );
 		// Its third: done, though it has places to spare.
-		assert.deepEqual( await ask( [ X ] ), { cells: [], full: { earth: false, moon: false, mars: false, vesta: false, ceres: false }, done: true } );
+		assert.deepEqual( await ask( [ X ] ), { cells: [], full: { earth: false, moon: false, mars: false, vesta: false, ceres: false, mercury: false, venus: false, phobos: false }, done: true } );
 		// Asked again (by another Worker instance, which hasn't heard): a new place isn't counted.
-		assert.deepEqual( await ask( [ Y ] ), { cells: [], full: { earth: false, moon: false, mars: false, vesta: false, ceres: false }, done: true } );
+		assert.deepEqual( await ask( [ Y ] ), { cells: [], full: { earth: false, moon: false, mars: false, vesta: false, ceres: false, mercury: false, venus: false, phobos: false }, done: true } );
 		assert.deepEqual( db.prepare( 'SELECT count, asks FROM place_visits' ).all().map( row => ( { ...row } ) ), [ { count: 1, asks: 4 } ] );
 
 	} );
@@ -4895,9 +4905,9 @@ describe( 'DriveLimits\' drop-in places by itself', () => {
 		const ask = ( cells, visit ) => limits.places( '198.51.100.78', { now, visit, since: now - HOUR, cells, daily: 2, perVisitor: 100, perVisit: 10, gap: 10000, asks: 3 } );
 		const [ gale, jezero, olympus ] = [ [ - 4.59, 137.44 ], [ 18.44, 77.45 ], [ 18.65, - 133.8 ] ].map( ( [ lat, lon ] ) => cellOf( 'mars', lat, lon ) );
 		const paris = cellOf( 'earth', 48.87, 2.31 );
-		assert.deepEqual( await ask( [ gale ], 'B'.repeat( 22 ) ), { cells: [ gale ], full: { earth: false, moon: false, mars: false, vesta: false, ceres: false }, done: false } );
+		assert.deepEqual( await ask( [ gale ], 'B'.repeat( 22 ) ), { cells: [ gale ], full: { earth: false, moon: false, mars: false, vesta: false, ceres: false, mercury: false, venus: false, phobos: false }, done: false } );
 		// Mars's day's two: the second, then none; the Earth's day still open.
-		assert.deepEqual( await ask( [ jezero, olympus, paris ], 'C'.repeat( 22 ) ), { cells: [ jezero, paris ], full: { earth: false, moon: false, mars: true, vesta: false, ceres: false }, done: false } );
+		assert.deepEqual( await ask( [ jezero, olympus, paris ], 'C'.repeat( 22 ) ), { cells: [ jezero, paris ], full: { earth: false, moon: false, mars: true, vesta: false, ceres: false, mercury: false, venus: false, phobos: false }, done: false } );
 		assert.deepEqual( db.prepare( 'SELECT world, count FROM place_totals ORDER BY world' ).all().map( row => ( { ...row } ) ), [ { world: 'earth', count: 1 }, { world: 'mars', count: 2 } ] );
 		// A world that isn't one: never counted.
 		assert.deepEqual( ( await ask( [ 'pluto:1:1' ], 'D'.repeat( 22 ) ) ).cells, [] );
@@ -4965,7 +4975,7 @@ describe( 'World Drive Worker with the key set as Google_maps_api', () => {
 			};
 			const config = await worker.fetch( new Request( 'https://worlddrive.app/api/config' ), env, {} );
 			// (No database here, so no usernames and passwords.)
-			assert.deepEqual( await config.json(), { turnstileSiteKey: '1x00000000000000000000AA', mapsOn: true, googleClientId: '', passwords: false, live: true, liveMoon: true, liveWorlds: { earth: { open: true }, moon: { open: true }, mars: { open: true }, vesta: { open: true }, ceres: { open: true } } }, name );
+			assert.deepEqual( await config.json(), { turnstileSiteKey: '1x00000000000000000000AA', mapsOn: true, googleClientId: '', passwords: false, live: true, liveMoon: true, liveWorlds: { earth: { open: true }, moon: { open: true }, mars: { open: true }, vesta: { open: true }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true } } }, name );
 
 			const failed = await ask( { ...env, TURNSTILE_SECRET: FAIL_SECRET }, '198.51.100.30' );
 			assert.equal( failed.status, 403, name );
@@ -5123,7 +5133,7 @@ describe( 'World Drive Worker asking whether driving with others is open today',
 		};
 		const day = Date.UTC( 2030, 5, 1, 12 );
 		assert.deepEqual( await config( day ), { live: true, liveReason: undefined } );
-		assert.deepEqual( asked, [ { now: day, budgets: { earth: 1234, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000 }, budget: 1234, moonBudget: 20000 } ] );
+		assert.deepEqual( asked, [ { now: day, budgets: { earth: 1234, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 }, budget: 1234, moonBudget: 20000 } ] );
 		// An open answer holds for 30 s from when it was given (anyone can ask, and every page load
 		// does): not asked again till then.
 		for ( const later of [ 1, 10000, 29999 ] ) assert.deepEqual( await config( day + later ), { live: true, liveReason: undefined } );
@@ -5148,7 +5158,7 @@ describe( 'World Drive Worker asking whether driving with others is open today',
 			// of 0) said as it is, so the page closes it from the start.
 			const failing = await ( await worker.fetch( new Request( 'https://worlddrive.app/api/config', { headers: { 'X-Test-Time': String( day + MINUTE + 1 ) } } ), { ...env, LIVE_MARS_DAILY_BUDGET: '0' }, {} ) ).json();
 			const unknown = { open: false, reason: 'unknown' };
-			assert.deepEqual( failing.liveWorlds, { earth: unknown, moon: unknown, mars: { open: false }, vesta: unknown, ceres: unknown } );
+			assert.deepEqual( failing.liveWorlds, { earth: unknown, moon: unknown, mars: { open: false }, vesta: unknown, ceres: unknown, mercury: unknown, venus: unknown, phobos: unknown } );
 			assert.deepEqual( [ failing.live, failing.liveReason, failing.liveMoon, failing.liveMoonReason ], [ false, 'unknown', false, 'unknown' ] );
 
 		} finally {
@@ -5159,7 +5169,7 @@ describe( 'World Drive Worker asking whether driving with others is open today',
 
 		// Spent (every world's: the far worlds' too, or this Worker would still ask for them, every
 		// FAR_OPEN_MS): off, saying why, and this Worker doesn't ask again that day (an ask is a request too).
-		answer = { open: false, spent: 1234, worlds: { mars: { open: false, spent: 4000 }, vesta: { open: false, spent: 3000 }, ceres: { open: false, spent: 3000 } } };
+		answer = { open: false, spent: 1234, worlds: { mars: { open: false, spent: 4000 }, vesta: { open: false, spent: 3000 }, ceres: { open: false, spent: 3000 }, mercury: { open: false, spent: 3000 }, venus: { open: false, spent: 3000 }, phobos: { open: false, spent: 2000 } } };
 		assert.deepEqual( await config( day + 2 * MINUTE ), { live: false, liveReason: 'budget' } );
 		const asks = asked.length;
 		assert.deepEqual( await config( day + 11 * HOUR ), { live: false, liveReason: 'budget' } );
@@ -5169,7 +5179,7 @@ describe( 'World Drive Worker asking whether driving with others is open today',
 		assert.deepEqual( await config( day + DAY ), { live: true, liveReason: undefined } );
 		assert.equal( asked.length, asks + 1 );
 		// A budget of 0 on every world, or LIVE off: off, without asking.
-		const allOff = { LIVE_DAILY_BUDGET: '0', LIVE_MOON_DAILY_BUDGET: '0', LIVE_MARS_DAILY_BUDGET: '0', LIVE_VESTA_DAILY_BUDGET: '0', LIVE_CERES_DAILY_BUDGET: '0' };
+		const allOff = { LIVE_DAILY_BUDGET: '0', LIVE_MOON_DAILY_BUDGET: '0', LIVE_MARS_DAILY_BUDGET: '0', LIVE_VESTA_DAILY_BUDGET: '0', LIVE_CERES_DAILY_BUDGET: '0', LIVE_MERCURY_DAILY_BUDGET: '0', LIVE_VENUS_DAILY_BUDGET: '0', LIVE_PHOBOS_DAILY_BUDGET: '0' };
 		assert.deepEqual( await config( day + DAY, allOff ), { live: false, liveReason: undefined } );
 		assert.deepEqual( await config( day + DAY, { LIVE: 'off' } ), { live: false, liveReason: undefined } );
 		assert.equal( asked.length, asks + 1 );
@@ -5178,9 +5188,9 @@ describe( 'World Drive Worker asking whether driving with others is open today',
 		const nearOff = await worker.fetch( new Request( 'https://worlddrive.app/api/config', { headers: { 'X-Test-Time': String( day + DAY + 1 ) } } ), { ...env, LIVE_DAILY_BUDGET: '0', LIVE_MOON_DAILY_BUDGET: '0' }, {} );
 		const nearJson = await nearOff.json();
 		assert.deepEqual( [ nearJson.live, nearJson.liveReason, nearJson.liveMoon ], [ false, undefined, false ] );
-		assert.deepEqual( nearJson.liveWorlds, { earth: { open: false }, moon: { open: false }, mars: { open: true }, vesta: { open: true }, ceres: { open: true } } );
+		assert.deepEqual( nearJson.liveWorlds, { earth: { open: false }, moon: { open: false }, mars: { open: true }, vesta: { open: true }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true } } );
 		assert.equal( asked.length, asks + 2 );
-		assert.deepEqual( asked.at( - 1 ).budgets, { earth: 0, moon: 0, mars: 4000, vesta: 3000, ceres: 3000 } );
+		assert.deepEqual( asked.at( - 1 ).budgets, { earth: 0, moon: 0, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 } );
 
 	} );
 
@@ -5210,7 +5220,7 @@ describe( 'World Drive Worker asking whether driving with others is open today',
 		};
 		const day = Date.UTC( 2030, 7, 1, 12 );
 		assert.deepEqual( await config( day ), { live: true, liveReason: undefined, liveMoon: true } );
-		assert.deepEqual( asked, [ { now: day, budgets: { earth: 1235, moon: 321, mars: 4000, vesta: 3000, ceres: 3000 }, budget: 1235, moonBudget: 321 } ] );
+		assert.deepEqual( asked, [ { now: day, budgets: { earth: 1235, moon: 321, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 }, budget: 1235, moonBudget: 321 } ] );
 		// The Earth's spent: off there, saying why, and on on the Moon; asked again (for the Moon).
 		answer = { open: false, spent: 1235, moon: { open: true, spent: 3 } };
 		assert.deepEqual( await config( day + MINUTE ), { live: false, liveReason: 'budget', liveMoon: true } );
@@ -5219,26 +5229,26 @@ describe( 'World Drive Worker asking whether driving with others is open today',
 		assert.equal( asked.length, 3 );
 		// The Moon's spent too: with the far worlds' budgets 0, neither asked about again that day.
 		answer = { open: false, spent: 1235, moon: { open: false, spent: 321 } };
-		const farOff = { LIVE_MARS_DAILY_BUDGET: '0', LIVE_VESTA_DAILY_BUDGET: '0', LIVE_CERES_DAILY_BUDGET: '0' };
+		const farOff = { LIVE_MARS_DAILY_BUDGET: '0', LIVE_VESTA_DAILY_BUDGET: '0', LIVE_CERES_DAILY_BUDGET: '0', LIVE_MERCURY_DAILY_BUDGET: '0', LIVE_VENUS_DAILY_BUDGET: '0', LIVE_PHOBOS_DAILY_BUDGET: '0' };
 		assert.deepEqual( await config( day + 3 * MINUTE, farOff ), { live: false, liveReason: 'budget', liveMoon: false } );
 		assert.deepEqual( await config( day + HOUR, farOff ), { live: false, liveReason: 'budget', liveMoon: false } );
 		assert.equal( moonReason, 'budget' );
 		assert.equal( asked.length, 4 );
 		// With the far worlds' open (the defaults), asked again, but at most once every FAR_OPEN_MS
 		// (10 min) in this instance, the ask counted against the Earth's (spent) day.
-		answer = { open: false, spent: 1235, moon: { open: false, spent: 321 }, worlds: { mars: { open: true, spent: 5 }, vesta: { open: true, spent: 1 }, ceres: { open: false, spent: 3000 } } };
+		answer = { open: false, spent: 1235, moon: { open: false, spent: 321 }, worlds: { mars: { open: true, spent: 5 }, vesta: { open: true, spent: 1 }, ceres: { open: false, spent: 3000 }, mercury: { open: true, spent: 2 }, venus: { open: true, spent: 3 }, phobos: { open: true, spent: 4 } } };
 		assert.deepEqual( await config( day + 2 * HOUR ), { live: false, liveReason: 'budget', liveMoon: false } );
 		assert.equal( asked.length, 5 );
 		for ( const later of [ MINUTE, 5 * MINUTE, 10 * MINUTE - 1 ] ) await config( day + 2 * HOUR + later );
 		assert.equal( asked.length, 5 );
 		await config( day + 2 * HOUR + 10 * MINUTE );
 		assert.equal( asked.length, 6 );
-		// (Ceres's said spent: its reason; Mars and Vesta open.)
+		// (Ceres's said spent: its reason; Mars, Vesta, Mercury, Venus and Phobos open.)
 		const far = await ( await worker.fetch( new Request( 'https://worlddrive.app/api/config', { headers: { 'X-Test-Time': String( day + 2 * HOUR + 11 * MINUTE ) } } ), env, {} ) ).json();
-		assert.deepEqual( far.liveWorlds, { earth: { open: false, reason: 'budget' }, moon: { open: false, reason: 'budget' }, mars: { open: true }, vesta: { open: true }, ceres: { open: false, reason: 'budget' } } );
+		assert.deepEqual( far.liveWorlds, { earth: { open: false, reason: 'budget' }, moon: { open: false, reason: 'budget' }, mars: { open: true }, vesta: { open: true }, ceres: { open: false, reason: 'budget' }, mercury: { open: true }, venus: { open: true }, phobos: { open: true } } );
 		assert.equal( asked.length, 6 );
-		// All five known spent: not asked again that day.
-		answer = { open: false, spent: 1235, moon: { open: false, spent: 321 }, worlds: { mars: { open: false, spent: 4000 }, vesta: { open: false, spent: 3000 }, ceres: { open: false, spent: 3000 } } };
+		// All eight known spent: not asked again that day.
+		answer = { open: false, spent: 1235, moon: { open: false, spent: 321 }, worlds: { mars: { open: false, spent: 4000 }, vesta: { open: false, spent: 3000 }, ceres: { open: false, spent: 3000 }, mercury: { open: false, spent: 3000 }, venus: { open: false, spent: 3000 }, phobos: { open: false, spent: 2000 } } };
 		await config( day + 3 * HOUR );
 		assert.equal( asked.length, 7 );
 		await config( day + 5 * HOUR );
@@ -5412,8 +5422,8 @@ describe( 'Play stats\' counts', () => {
 		assert.deepEqual( checkCounts( { 'world:moon': 25, 'world:earth': 1, 'play_world:moon': 700, 'play_world:earth': 9, 'level_up:all': 11 } ), [ [ 'world', 'moon', 20 ], [ 'play_world', 'moon', 600 ], [ 'level_up', 'all', 10 ] ] );
 		// Mars's, as the Moon's: its drop-ins, the globe turned to it, its driving, its places searched
 		// and its files not loading; a world that isn't one, none of them.
-		assert.deepEqual( SEARCHES, [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'coordinates', 'nothing' ] );
-		assert.deepEqual( PROBLEMS, [ 'no_ground', 'ride_failed', 'moon_failed', 'mars_failed', 'vesta_failed', 'ceres_failed', 'map_failed', 'map_session_ended', 'drop_abandoned' ] );
+		assert.deepEqual( SEARCHES, [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'coordinates', 'nothing' ] );
+		assert.deepEqual( PROBLEMS, [ 'no_ground', 'ride_failed', 'moon_failed', 'mars_failed', 'vesta_failed', 'ceres_failed', 'mercury_failed', 'venus_failed', 'phobos_failed', 'map_failed', 'map_session_ended', 'drop_abandoned' ] );
 		assert.deepEqual( checkCounts( { 'dropin:mars': 2, 'world:mars': 1, 'play_world:mars': 30, 'search:mars': 4, 'problem:mars_failed': 1, 'dropin:pluto': 1, 'world:pluto': 1, 'play_world:pluto': 1, 'search:pluto': 1, 'problem:pluto_failed': 1 } ),
 			[ [ 'dropin', 'mars', 2 ], [ 'world', 'mars', 1 ], [ 'play_world', 'mars', 30 ], [ 'search', 'mars', 4 ], [ 'problem', 'mars_failed', 1 ] ] );
 		assert.deepEqual( checkCounts( { 'board:open': 1, 'board:named': 1, 'board:x': 1, 'pass:open': 1, 'pass:buy': 1, 'pass:refund': 1 } ), [ [ 'board', 'open', 1 ], [ 'board', 'named', 1 ], [ 'pass', 'open', 1 ], [ 'pass', 'buy', 1 ] ] );
@@ -5475,7 +5485,13 @@ describe( 'Where people drop in: the cells', () => {
 
 	test( 'a cell is about a kilometre each way at every latitude on every world, and holds what\'s in it', () => {
 
-		assert.deepEqual( WORLD_IDS, [ 'earth', 'moon', 'mars', 'vesta', 'ceres' ] );
+		assert.deepEqual( WORLD_IDS, [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ] );
+		// How far from a kilometre a row and a cell across may be (m), and how far a point from its cell's
+		// middle (a share of CELL). Phobos is the one world too small for the grid to come out even: its
+		// 11.1 km sphere is 35 rows of 996 m pole to pole, and a row there has only a few dozen cells (a
+		// handful near the poles), each rounded to a whole number round it, so a cell is up to about 14%
+		// wider or narrower than a kilometre, and a point up to about 0.8 km from its middle.
+		const slack = world => world === 'phobos' ? { rows: 4, across: 150, far: 0.82 } : { rows: 2, across: 2, far: 0.75 };
 		for ( const world of WORLD_IDS ) {
 
 			for ( let lat = - 89.95; lat < 90; lat += 7.3 ) {
@@ -5488,11 +5504,11 @@ describe( 'Where people drop in: the cells', () => {
 					// The next row's and column's middles are a kilometre off (but a pole's few cells, a
 					// little more), and anything in the cell is within its half-diagonal of its middle.
 					const north = cellMiddle( world, cell.row + 1, 0 );
-					assert.ok( Math.abs( metresOn( world, middle.lat, 0, north.lat, 0 ) - CELL ) < 2, `${ world } ${ lat } rows` );
+					assert.ok( Math.abs( metresOn( world, middle.lat, 0, north.lat, 0 ) - CELL ) < slack( world ).rows, `${ world } ${ lat } rows` );
 					const east = cellMiddle( world, cell.row, cell.column + 1 );
 					const across = metresOn( world, middle.lat, middle.lon, east.lat, east.lon );
-					assert.ok( Math.abs( across - CELL ) < ( Math.abs( lat ) > 89.9 ? 200 : 2 ), `${ world } ${ lat }: ${ across } m across` );
-					assert.ok( metresOn( world, lat, lon, middle.lat, middle.lon ) <= CELL * 0.75, `${ world } ${ lat } ${ lon } far from its middle` );
+					assert.ok( Math.abs( across - CELL ) < ( Math.abs( lat ) > 89.9 ? 200 : slack( world ).across ), `${ world } ${ lat }: ${ across } m across` );
+					assert.ok( metresOn( world, lat, lon, middle.lat, middle.lon ) <= CELL * slack( world ).far, `${ world } ${ lat } ${ lon } far from its middle` );
 					assert.equal( cellOf( world, middle.lat, middle.lon ), cell.key );
 
 				}
@@ -5809,7 +5825,8 @@ describe( 'The look that travels', () => {
 // 30 November's night, a week after the next week starts.
 const CHALLENGE_DAY = Date.UTC( 2026, 10, 16, 15, 0, 0 );
 // CHALLENGE_MISSES's limit a minute (wrangler.drive.jsonc): a list, its four re-asks while a new
-// period's routes are laid out, all fifteen boards and a time, with room to spare.
+// period's routes are laid out, all the boards live by default (nine: the Earth's week and month, and
+// each other world's month) and a time, with room to spare.
 const CHALLENGE_MISSES = 24;
 assert.equal( Number( /"name": "CHALLENGE_MISSES"[^}]*"limit": (\d+)/.exec( readFileSync( new URL( '../wrangler.drive.jsonc', import.meta.url ), 'utf8' ) )?.[ 1 ] ), CHALLENGE_MISSES );
 const MOON_HEIGHTS = new URL( '../drive/public/moon/height.bin', import.meta.url );
@@ -5820,7 +5837,7 @@ const HEIGHTS_OF = { vesta: new URL( '../drive/public/vesta/height.bin', import.
 // heights by its own path (/moon/height.bin, /mars/height.bin, /vesta/..., /ceres/...), nothing else.
 function heightsAssets() {
 
-	const files = { '/moon/height.bin': MOON_HEIGHTS, '/mars/height.bin': MARS_HEIGHTS, '/vesta/height.bin': HEIGHTS_OF.vesta, '/ceres/height.bin': HEIGHTS_OF.ceres };
+	const files = { '/moon/height.bin': MOON_HEIGHTS, '/mars/height.bin': MARS_HEIGHTS, ...Object.fromEntries( OFF_EARTH.filter( world => world !== 'moon' && world !== 'mars' ).map( world => [ `/${ world }/height.bin`, new URL( `../drive/public/${ world }/height.bin`, import.meta.url ) ] ) ) };
 	return { fetch: async request => {
 
 		const file = files[ new URL( request.url ).pathname ];
@@ -6027,9 +6044,10 @@ describe( 'World Drive challenges: hoop runs (the Moon\'s, since 2026-11-26)', (
 
 	};
 
-	test( 'the Moon\'s, Mars\'s, Vesta\'s and Ceres\'s challenges are all hoop runs, the Earth\'s driven; an owner\'s hoop run only on those', () => {
+	test( 'every world\'s but the Earth\'s challenges are hoop runs (the Moon\'s, Mars\'s, Vesta\'s, Ceres\'s, Mercury\'s, Venus\'s and Phobos\'s), the Earth\'s driven; an owner\'s hoop run only on those', () => {
 
-		assert.deepEqual( HOOP_WORLDS, [ 'moon', 'mars', 'vesta', 'ceres' ] );
+		assert.deepEqual( HOOP_WORLDS, [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ] );
+		assert.deepEqual( HOOP_WORLDS, WORLD_IDS.filter( world => world !== 'earth' ) );
 		assert.ok( KINDS.includes( 'hoops' ) );
 		for ( const period of PERIODS ) for ( const u of [ 0, 0.3, 0.6, 0.99 ] ) {
 
@@ -6779,7 +6797,9 @@ describe( 'World Drive challenges: the rules', () => {
 				put: async ( request, response ) => void kept.set( request.url, { body: await response.text(), control: response.headers.get( 'Cache-Control' ) } ),
 				delete: async request => kept.delete( request.url ),
 			} };
-			// A day no other test asks for the fifteen on (this process keeps the fifteen it has fixed a minute).
+			// A day no other test asks for the live ones on (this process keeps those it has fixed a minute):
+			// a day's, a week's and a month's on each world, twenty-four.
+			const live = 3 * WORLD_IDS.length;
 			const now = Date.UTC( 2027, 2, 10, 12 );
 			const env = { DB, TURNSTILE_SECRET: PASS_SECRET, CHALLENGE_PERIODS: 'day,week,month', HOOP_PERIODS: 'day,week,month' };
 			const ask = async ( handler, path ) => {
@@ -6790,12 +6810,13 @@ describe( 'World Drive challenges: the rules', () => {
 				return { body: await res.json(), read };
 
 			};
-			// (Asked again if the first ask left some for the next: no more than three checked on their
-			// ground an ask, should this process have the Moon's or Mars's heights already.)
-			let ids = ( await ask( listChallenges, '/api/challenges' ) ).body.challenges.map( c => c.id );
-			for ( let k = 0; k < 3 && ids.length < 15; k ++ ) ids = ( await ask( listChallenges, '/api/challenges' ) ).body.challenges.map( c => c.id );
-			assert.equal( ids.length, 15 );
-			// Each of the fifteen a board of 1,240: 1,200 quicker times, then 40 players at the bottom of all fifteen
+			// (Asked again while the last ask left some for the next, saying there's more: no more than three
+			// checked on their ground an ask, and every world but the Earth's checked.)
+			let listed = ( await ask( listChallenges, '/api/challenges' ) ).body;
+			for ( let k = 0; k < 3 * WORLD_IDS.length && listed.more; k ++ ) listed = ( await ask( listChallenges, '/api/challenges' ) ).body;
+			const ids = listed.challenges.map( c => c.id );
+			assert.equal( ids.length, live );
+			// Each of the twenty-four a board of 1,240: 1,200 quicker times, then 40 players at the bottom of all
 			// (a script's own, asked as in turn); and a finished board of yesterday's, the same.
 			const { meta: { last_row_id: past } } = await raw.prepare( 'INSERT INTO challenges ( period, world, kind, place, region, route, source, starts_at, ends_at, created_at, final_at ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? )' )
 				.bind( 'day:2027-03-09', 'earth', 'sprint', 'Old', '', '{"start":{"lat":0,"lon":0},"points":[[0,0.01]],"radius":30}', 'rotation', now - 36 * HOUR, now - 12 * HOUR, now - 36 * HOUR, now - 11 * HOUR ).run();
@@ -6817,14 +6838,14 @@ describe( 'World Drive challenges: the rules', () => {
 			// list's tops.
 			const first = await ask( listChallenges, `/api/challenges?id=${ player( 0 ) }` );
 			assert.ok( first.body.challenges.every( c => c.me.rank === RANK_MOST + 1 ) );
-			assert.ok( first.read <= 15 * ( RANK_MOST + 40 ), String( first.read ) );
+			assert.ok( first.read <= live * ( RANK_MOST + 40 ), String( first.read ) );
 			// Then a script's 40 players in turn, each missing the cache for its own rows: a few rows each,
-			// not fifteen counts of the 1,000 ahead.
+			// not twenty-four counts of the 1,000 ahead.
 			for ( let i = 1; i < bottom; i ++ ) {
 
 				const look = await ask( listChallenges, `/api/challenges?id=${ player( i ) }` );
 				assert.ok( look.body.challenges.every( c => c.me.rank === RANK_MOST + 1 ), JSON.stringify( look.body.challenges.map( c => c.me ) ) );
-				// (Two a board and a few: 24 with the nine of three worlds, 36 with the fifteen of five.)
+				// (Two a board and a few: 24 with the nine of three worlds, 54 with the twenty-four of eight.)
 				assert.ok( look.read <= 2 * ids.length + 6, `list ${ i }: ${ look.read } rows read` );
 
 			}
@@ -6895,8 +6916,8 @@ describe( 'World Drive challenges: the rules', () => {
 			const listing = await ask( listChallenges, '/api/challenges' );
 			const posted = listing.body.challenges.find( c => c.id === challenge.id );
 			t.diagnostic( `a board's miss with its ghosts kept read ${ ghosted.read } rows, the list's ${ listing.read }` );
-			// (Fifteen challenges' tops and races, and their players: 122 measured; 74 with the nine of
-			// three worlds. About eight a challenge.)
+			// (Twenty-four challenges' tops and races, and their players: 194 measured; 122 with the
+			// fifteen of five worlds, 74 with the nine of three. About eight a challenge.)
 			assert.ok( listing.read <= 8 * ids.length + 8, `the list's miss: ${ listing.read } rows read` );
 			assert.ok( posted.top.every( row => ! row.run ) );
 			assert.deepEqual( [ posted.race.name, posted.race.run, posted.race.ms ], [ 'Rows 10', 'rowsrun000000000010', 60100 ] );
@@ -6932,8 +6953,10 @@ describe( 'World Drive challenges: the rules', () => {
 			assert.equal( ( await raw.prepare( 'SELECT COUNT(*) AS n FROM achievements WHERE player_id = ? AND achievement = \'challenges-1\'' ).bind( 'writesPlayer0000' ).first() ).n, 1 );
 			// And what it reads, on a challenge keeping 1,240 slower ghosts: each ghost found by its key
 			// (none of the slower ones looked at), the rank in the board's order kept in the cache (the
-			// new best put into it, not the board's thousand read again).
-			assert.ok( firstTime.read <= 40 && better.read <= 60 && slower.read <= 30, JSON.stringify( [ firstTime.read, better.read, slower.read ] ) );
+			// new best put into it, not the board's thousand read again). A new best reads the live
+			// challenges' rows too, one each, to clear the list's tops and the player's rows on them
+			// (forgetTime): 55 with the fifteen of five worlds, 64 with the twenty-four of eight.
+			assert.ok( firstTime.read <= 40 && better.read <= 45 + ids.length && slower.read <= 30, JSON.stringify( [ firstTime.read, better.read, slower.read ] ) );
 			assert.equal( better.body.rank, 1 );
 			assert.equal( JSON.parse( kept.get( `https://worlddrive.app/api/challenges/order?challenge=${ challenge.id }` ).body ).order[ 0 ][ 2 ], 'writesPlayer0000' );
 			// One the gap turns away reads a few rows.
@@ -8249,14 +8272,11 @@ describe( 'World Drive challenges', () => {
 				// hoopKinds), as these tests were written with them on every world.
 				HOOP_PERIODS: 'day,week,month',
 			},
-			// The towns busy places are named by, and the Moon's, Mars's, Vesta's and Ceres's heights their
-			// routes are checked on, as the site has them.
+			// The towns busy places are named by, and every other world's heights their routes are checked
+			// on (the Moon's, Mars's, Vesta's, Ceres's, Mercury's, Venus's and Phobos's), as the site has them.
 			assets: {
 				'places/towns.tsv': readFileSync( new URL( '../drive/public/places/towns.tsv', import.meta.url ) ),
-				'moon/height.bin': readFileSync( MOON_HEIGHTS ),
-				'mars/height.bin': readFileSync( MARS_HEIGHTS ),
-				'vesta/height.bin': readFileSync( HEIGHTS_OF.vesta ),
-				'ceres/height.bin': readFileSync( HEIGHTS_OF.ceres ),
+				...Object.fromEntries( OFF_EARTH.map( world => [ `${ world }/height.bin`, readFileSync( new URL( `../drive/public/${ world }/height.bin`, import.meta.url ) ) ] ) ),
 				// The page itself, its link card's tags as the site has them (a link's page rewrites them).
 				'index.html': readFileSync( new URL( '../drive/index.html', import.meta.url ) ),
 			},
@@ -8279,13 +8299,13 @@ describe( 'World Drive challenges', () => {
 		ip,
 		time,
 	} );
-	// The list, asked again (at most three times more, from another address) while it has fewer than
-	// the fifteen: a period's first ask lays out only CHECKED_MOST checked routes (challenges.js), the
-	// next ones the rest, three worlds' worth more at most.
+	// The list, asked again (from another address, a world's worth more each time at most) while it has
+	// fewer than the twenty-four: a period's first ask lays out only CHECKED_MOST checked routes
+	// (challenges.js), the next ones the rest.
 	const list = async ( { time = CHALLENGE_DAY, id, ip = nextIp() } = {} ) => {
 
 		let res = await call( server, `/api/challenges${ id ? `?id=${ id }` : '' }`, { ip, time } );
-		for ( let k = 0; k < 3 && res.status === 200 && res.json.challenges.length < 3 * WORLD_IDS.length; k ++ ) res = await call( server, `/api/challenges${ id ? `?id=${ id }` : '' }`, { ip: nextIp(), time } );
+		for ( let k = 0; k < WORLD_IDS.length && res.status === 200 && res.json.challenges.length < 3 * WORLD_IDS.length; k ++ ) res = await call( server, `/api/challenges${ id ? `?id=${ id }` : '' }`, { ip: nextIp(), time } );
 		return res;
 
 	};
@@ -8364,23 +8384,25 @@ describe( 'World Drive challenges', () => {
 
 	} );
 
-	test( 'fifteen live: the day\'s, the week\'s and the month\'s on each of the five worlds, fixed in D1 as they\'re first asked for (no more than three checked on their ground an ask, the rest by the next ones, more said till then), the same on every ask and as another instance works them out', async () => {
+	test( 'twenty-four live: the day\'s, the week\'s and the month\'s on each of the eight worlds, fixed in D1 as they\'re first asked for (no more than three checked on their ground an ask, the rest by the next ones, more said till then), the same on every ask and as another instance works them out', async () => {
 
 		assert.equal( server.d1( 'SELECT COUNT(*) AS n FROM challenges' )[ 0 ].n, 0 );
 		// The first ask: a world at a time, each world's the longest first, three checked on their
 		// ground at most (the Moon's month, week and day; Mars's month the fourth, and so it and every
 		// checked one after it left), the Earth's all three (not checked: they cost next to nothing):
 		// those fixed so far, the Moon's three together, and nothing kept as live. Each ask after fixes
-		// the next world's three (Mars's, then Vesta's, then Ceres's), saying there's more till the last.
+		// the next world's three (Mars's, Vesta's, Ceres's, Mercury's, Venus's, then Phobos's), saying
+		// there's more till the last.
 		const keys = world => [ `${ world } day:2026-11-16`, `${ world } week:2026-11-16`, `${ world } month:2026-11` ];
 		const asks = [];
-		for ( const [ k, worlds ] of [ [ 'earth', 'moon' ], [ 'earth', 'moon', 'mars' ], [ 'earth', 'moon', 'mars', 'vesta' ], [ 'earth', 'moon', 'mars', 'vesta', 'ceres' ] ].entries() ) {
+		for ( let k = 0; k < WORLD_IDS.length - 1; k ++ ) {
 
+			const worlds = WORLD_IDS.slice( 0, k + 2 );
 			const res = await call( server, '/api/challenges', { ip: nextIp(), time: CHALLENGE_DAY + k * MINUTE } );
 			assert.equal( res.status, 200, res.text );
 			assert.deepEqual( res.json.challenges.map( c => `${ c.world } ${ c.key }` ), worlds.flatMap( keys ), `ask ${ k + 1 }` );
 			assert.equal( server.d1( 'SELECT COUNT(*) AS n FROM challenges' )[ 0 ].n, 3 * worlds.length );
-			if ( worlds.length < 5 ) assert.equal( res.json.more, true, `ask ${ k + 1 }` );
+			if ( worlds.length < WORLD_IDS.length ) assert.equal( res.json.more, true, `ask ${ k + 1 }` );
 			asks.push( res );
 
 		}
@@ -8388,13 +8410,13 @@ describe( 'World Drive challenges', () => {
 		const [ first, res ] = [ asks[ 0 ], asks.at( - 1 ) ];
 		assert.equal( res.headers.get( 'Cache-Control' ), 'no-store' );
 		live = res.json.challenges;
-		assert.equal( res.json.now, CHALLENGE_DAY + 3 * MINUTE );
+		assert.equal( res.json.now, CHALLENGE_DAY + ( WORLD_IDS.length - 2 ) * MINUTE );
 		assert.equal( 'more' in res.json, false );
-		assert.equal( live.length, 15 );
+		assert.equal( live.length, 3 * WORLD_IDS.length );
 		assert.deepEqual( first.json.challenges.map( c => c.id ), live.filter( c => first.json.challenges.some( f => f.id === c.id ) ).map( c => c.id ) );
 		const rows = server.d1( 'SELECT id, period, world, kind, place, route, source, starts_at, ends_at FROM challenges ORDER BY id' );
-		assert.equal( rows.length, 15 );
-		const featured = { earth: [ ...SPOTS.map( s => s.name ), 'Eiffel Tower', 'Colosseum', 'Piccadilly Circus', 'Hollywood Boulevard', 'Copacabana' ], moon: MOON_PLACES.map( p => p.name ), mars: MARS_PLACES.map( p => p.name ), vesta: VESTA_PLACES.map( p => p.name ), ceres: CERES_PLACES.map( p => p.name ) };
+		assert.equal( rows.length, 3 * WORLD_IDS.length );
+		const featured = { earth: [ ...SPOTS.map( s => s.name ), 'Eiffel Tower', 'Colosseum', 'Piccadilly Circus', 'Hollywood Boulevard', 'Copacabana' ], ...Object.fromEntries( OFF_EARTH.map( world => [ world, PLACES_ON[ world ].map( p => p.name ) ] ) ) };
 		for ( const c of live ) {
 
 			const row = rows.find( r => r.id === c.id );
@@ -8427,7 +8449,7 @@ describe( 'World Drive challenges', () => {
 		// Asked again, later in the period, from anywhere: the same, nothing more fixed.
 		const again = await list( { time: CHALLENGE_DAY + 8 * HOUR } );
 		assert.deepEqual( again.json.challenges.map( c => [ c.id, c.place, c.kind ] ), live.map( c => [ c.id, c.place, c.kind ] ) );
-		assert.equal( server.d1( 'SELECT COUNT(*) AS n FROM challenges' )[ 0 ].n, 15 );
+		assert.equal( server.d1( 'SELECT COUNT(*) AS n FROM challenges' )[ 0 ].n, 3 * WORLD_IDS.length );
 
 	} );
 
@@ -9056,7 +9078,7 @@ describe( 'World Drive challenges', () => {
 
 	} );
 
-	test( 'admin: ADMIN_EMAILS only, the fifteen live and the fifteen next, and the places to choose from', async () => {
+	test( 'admin: ADMIN_EMAILS only, the twenty-four live and the twenty-four next, and the places to choose from', async () => {
 
 		assert.equal( ( await call( server, '/api/admin/challenges', { time: CHALLENGE_DAY } ) ).status, 401 );
 		const someone = await signIn( 'someone@example.com' );
@@ -9068,17 +9090,12 @@ describe( 'World Drive challenges', () => {
 		assert.deepEqual( res.json.current.map( c => c.id ), live.map( c => c.id ) );
 		assert.ok( res.json.current.every( c => c.source === 'rotation' ) );
 		assert.equal( res.json.current.find( c => c.id === earthDay().id ).top[ 0 ].name, 'Bea Fast' );
-		assert.deepEqual( res.json.upcoming.map( u => `${ u.world } ${ u.key } ${ u.source }` ).sort(), [
-			'earth day:2026-11-17 rotation', 'earth month:2026-12 rotation', 'earth week:2026-11-23 rotation',
-			'mars day:2026-11-17 rotation', 'mars month:2026-12 rotation', 'mars week:2026-11-23 rotation',
-			'moon day:2026-11-17 rotation', 'moon month:2026-12 rotation', 'moon week:2026-11-23 rotation',
-			'vesta day:2026-11-17 rotation', 'vesta month:2026-12 rotation', 'vesta week:2026-11-23 rotation',
-		].concat( [ 'ceres day:2026-11-17 rotation', 'ceres month:2026-12 rotation', 'ceres week:2026-11-23 rotation' ] ).sort() );
+		assert.deepEqual( res.json.upcoming.map( u => `${ u.world } ${ u.key } ${ u.source }` ).sort(), WORLD_IDS.flatMap( world => [
+			`${ world } day:2026-11-17 rotation`, `${ world } month:2026-12 rotation`, `${ world } week:2026-11-23 rotation`,
+		] ).sort() );
 		assert.equal( res.json.featured.earth.length, 17 );
 		assert.equal( res.json.featured.moon.length, MOON_PLACES.length );
-		assert.deepEqual( res.json.featured.mars.map( p => p.id ), MARS_PLACES.map( p => p.id ) );
-		assert.deepEqual( res.json.featured.vesta.map( p => p.id ), VESTA_PLACES.map( p => p.id ) );
-		assert.deepEqual( res.json.featured.ceres.map( p => p.id ), CERES_PLACES.map( p => p.id ) );
+		for ( const world of OFF_EARTH.filter( world => world !== 'moon' ) ) assert.deepEqual( res.json.featured[ world ].map( p => p.id ), PLACES_ON[ world ].map( p => p.id ), world );
 		assert.deepEqual( res.json.approved, [] );
 		assert.deepEqual( Object.keys( res.json.busy ), WORLD_IDS );
 
@@ -9278,7 +9295,7 @@ describe( 'World Drive challenges', () => {
 
 	} );
 
-	test( 'CHALLENGE_MISSES: the lists and boards that miss the cache and read D1, 24 a minute from an address (all of a /48\'s /64s one: room for the list and its four re-asks while a period\'s routes are laid out, all fifteen boards and a time), so past boards and players asked for in turn are turned away past it; what the cache has is still answered, and other addresses too', async () => {
+	test( 'CHALLENGE_MISSES: the lists and boards that miss the cache and read D1, 24 a minute from an address (all of a /48\'s /64s one: room for the list and its four re-asks while a period\'s routes are laid out, every board live by default and a time), so past boards and players asked for in turn are turned away past it; what the cache has is still answered, and other addresses too', async () => {
 
 		// (The rate limiter's minutes are the wall clock's: started early in one, so the 24 are counted
 		// in it.)
@@ -9302,8 +9319,12 @@ describe( 'World Drive challenges', () => {
 		const statuses = answers.map( answer => answer.status );
 		const first = statuses.indexOf( 429 );
 		assert.equal( first, CHALLENGE_MISSES, statuses.join( ' ' ) );
-		// (Room for what a page asks of a new period: the list, its RELOADS re-asks, every board and a time.)
-		assert.ok( CHALLENGE_MISSES >= 1 + 4 + 3 * WORLD_IDS.length + 1 );
+		// (Room for what a page asks of a new period: the list, its RELOADS re-asks, every board live by
+		// default and a time: a week's and a month's on the Earth, a month's on each world of hoop runs.
+		// This suite has a day's, a week's and a month's on every world, more than that.)
+		const liveBoards = WORLD_IDS.reduce( ( n, world ) => n + periodKindsOn( world ).length, 0 );
+		assert.equal( liveBoards, 2 + HOOP_WORLDS.length );
+		assert.ok( CHALLENGE_MISSES >= 1 + 4 + liveBoards + 1 );
 		assert.ok( statuses.slice( 0, CHALLENGE_MISSES ).every( status => status === 404 || status === 200 ), statuses.join( ' ' ) );
 		assert.ok( statuses.slice( CHALLENGE_MISSES ).every( status => status === 429 ), statuses.join( ' ' ) );
 		assert.deepEqual( [ answers[ first ].json.retryAfter, answers[ first ].headers.get( 'Retry-After' ) ], [ 60, '60' ] );
