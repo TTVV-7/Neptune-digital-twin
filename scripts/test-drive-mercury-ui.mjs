@@ -437,7 +437,9 @@ describe( 'World Drive\'s Mercury, by a link and from the keyboard', () => {
 			await page.waitForFunction( () => window.drive.world === 'mercury' && window.drive.panel.pinned?.name === 'Spider', null, { timeout: 90000 } );
 			await flown( page );
 			assert.equal( await page.evaluate( () => window.drive.panel.pinned.world ), 'mercury' );
-			assert.equal( await page.locator( '.pin-card .coords' ).textContent(), 'Mercury coordinates · 30.1900° N, 162.8300° E' );
+			// The link's name on the card, and under it the world it's on.
+			assert.equal( await page.locator( '.pin-card .name' ).textContent(), 'Spider' );
+			assert.equal( await page.locator( '.pin-card .coords' ).textContent(), 'Mercury · 30.1900° N, 162.8300° E' );
 			assert.deepEqual( page.worlds.filter( path => ! path.startsWith( '/mercury/' ) ), [], 'no other world\'s files' );
 			assert.deepEqual( page.errors, [] );
 			assert.deepEqual( page.outside, [] );
