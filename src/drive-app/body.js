@@ -209,6 +209,7 @@ const _cam = new Vector3();
 const _inverse = new Matrix4();
 const _a = new Vector3();
 const _sun = new Vector3();
+const _corner = new Vector3();
 
 // The stars and the grit: made the first time a world needs them (the stars are a picture of 4096 ×
 // 2048, 32 MB, which nobody staying on the Earth should pay for), then shared by every world.
@@ -559,11 +560,20 @@ class Node {
 		const { radius, face: across, ground } = space;
 		const middle = direction( face, a + size / 2, b + size / 2, new Vector3() );
 		this.centre = middle.clone().multiplyScalar( radius + ( ground.hasHeights() ? ground.heightAt( lat( middle ), lon( middle ), across / 2 ** level / SEGMENTS ) : 0 ) );
-		// Half the diagonal (on a lumpy world, how far its furthest point is from its middle once it's
-		// built), and how far from the world's middle its highest ground is: the whole world's highest
-		// until it's built (then exactly, its squares' no higher than it).
-		const corner = direction( face, a, b, new Vector3() ).multiplyScalar( radius );
-		this.radius = corner.distanceTo( middle.multiplyScalar( radius ) );
+		// How far its furthest corner is from its middle (on a lumpy world, how far its furthest point
+		// is once it's built), and how far from the world's middle its highest ground is: the whole
+		// world's highest until it's built (then exactly, its squares' no higher than it). Every corner:
+		// blown up onto the sphere a square isn't square, its corner nearest the face's middle much
+		// further from its middle than the others (a quarter of a face, round the face's middle, by a
+		// third of a radius more), and measured from one corner alone the square under a camera by
+		// the middle of a face (at a pole) could be taken for over the horizon, and never made finer.
+		middle.multiplyScalar( radius );
+		this.radius = 0;
+		for ( const [ i, j ] of [ [ 0, 0 ], [ 1, 0 ], [ 0, 1 ], [ 1, 1 ] ] ) {
+
+			this.radius = Math.max( this.radius, direction( face, a + i * size, b + j * size, _corner ).multiplyScalar( radius ).distanceTo( middle ) );
+
+		}
 		this.top = space.top;
 
 	}
