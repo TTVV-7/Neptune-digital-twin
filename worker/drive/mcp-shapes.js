@@ -1,6 +1,6 @@
 // The MCP server's shapes (mcp.js): extruded pours (add_concrete element extrude: any outline, steps,
 // chamfers), existing structures' steps, chamfers, condition, VERIFY ON SITE and adjacency, partial
-// demo (cut_existing), CAD underlays imported by MCP (import_underlay, list_layers) with outlines
+// demo (cut_existing), CAD underlays and images imported by MCP (import_underlay, list_layers) with outlines
 // and paths taken off their layers (outline_from, path_from), and section drawings as pictures
 // (view_section). Kept apart from mcp.js so it stays small there: mcp.js hands over its helpers as a
 // kit (ToolError, number, change, ownProject, index...) and its tools are patched here (shapeTools).
@@ -21,6 +21,7 @@ import { blankOf } from '../../src/blank-site.js';
 import { DxfError, parseDxf } from '../../src/dxf.js';
 import { POINT_MM, PdfError, parsePdf, pdfInMillimetres, pdfReferences, pdfScale } from '../../src/pdf.js';
 import { KIND as UNDERLAY, UNITS, decodeLayer, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, simplifyLine, underlayRoom } from '../../src/cad-underlay-design.js';
+import { DEFAULT_OPACITY, DEFAULT_WIDTH, IMAGE_KIND, IMAGE_MAX_BYTES, heightOf, imageCorners, imageInfo, imageRoom, normalizeImage, saveImage } from '../../src/image-underlay-design.js';
 import { base64 } from './site-view.js';
 import { DWG_BYTES, DwgError, convertDwg, isDwg } from './dwg.js';
 import { sectionView } from './section-view.js';
@@ -64,8 +65,8 @@ export const SHAPE_TOOLS = [
 		annotations: { readOnlyHint: true }, run: viewSection,
 	},
 	{
-		name: 'import_underlay', title: 'Import a CAD underlay', description: 'A DXF drawing, or a page of a vector PDF plotted from CAD (a structural sheet), as an underlay to trace (the editor\'s CAD import): dxf (the file\'s text), pdf (the PDF, base64), dwg (a DWG, base64) or url (https, a .dxf, .dwg or .pdf). A DWG (or a URL\'s file that is one) is converted to DXF first by the server\'s conversion service (CloudConvert, or AutoCAD in Autodesk\'s cloud; up to a minute or two; a few new ones a day an account) and imported as that DXF. A PDF takes page (1 on) and scale: \'1:50\', an imperial one (\'1/4" = 1\'-0"\'), or { ref: [ { page: [ x, y ], site: [ east, north ] }, a second one ] }: two points of the sheet (PDF points, 1/72 in, from its bottom left as shown) where they are on the site, which fix its scale, turn and place; its layers are its own (optional content) or else its colours; a scanned page is refused. A DXF\'s units: what a drawing unit is (the DXF\'s own, else guessed). placement: site (its coordinates are metres, in its units, east and north of the site point; a PDF\'s, its sheet\'s corner on the site point), centre (its middle on the site point), or { base: [ x, y ] in drawing units (a PDF\'s in points), at: [ east, north ] }; rotation (degrees clockwise); level (m above the site point, or level_el; omitted, draped on the ground). Kept within the project\'s room (hatch, then text left out, then lines simplified; layers: [ names ] imports only those). Its layers then feed outline_from / path_from on add_concrete, add_existing and add_trench; list_layers lists them.',
-		inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, dxf: { type: 'string', description: 'the DXF file\'s text' }, pdf: { type: 'string', description: 'a vector PDF, base64' }, dwg: { type: 'string', description: 'a DWG, base64 (converted to DXF on the server)' }, url: { type: 'string', description: 'https URL of a .dxf, .dwg or .pdf' }, page: { type: 'integer', minimum: 1, default: 1, description: 'a PDF\'s page' }, scale: { description: 'a PDF\'s: \'1:50\', \'1/4" = 1\'-0"\', or { ref: [ { page: [ x, y ], site: [ east, north ] }, two ] }' }, name: { type: 'string', description: 'its file name (default from the URL, else drawing.dxf or drawing.pdf)' }, units: { type: 'string', enum: Object.keys( UNITS ) }, layers: { type: 'array', items: { type: 'string' }, description: 'only these of its layers (all by default): for a drawing too big for the project' }, placement: { description: 'site, centre, or { base: [ x, y ], at: [ east, north ] }' }, rotation: { type: 'number', default: 0 }, level: { type: 'number' }, level_el: { type: 'number' } }, required: [ 'project_id' ] },
+		name: 'import_underlay', title: 'Import a CAD underlay', description: 'A DXF drawing, or a page of a vector PDF plotted from CAD (a structural sheet), as an underlay to trace (the editor\'s CAD import): dxf (the file\'s text), pdf (the PDF, base64), dwg (a DWG, base64) or url (https, a .dxf, .dwg or .pdf). A DWG (or a URL\'s file that is one) is converted to DXF first by the server\'s conversion service (CloudConvert, or AutoCAD in Autodesk\'s cloud; up to a minute or two; a few new ones a day an account) and imported as that DXF. A PDF takes page (1 on) and scale: \'1:50\', an imperial one (\'1/4" = 1\'-0"\'), or { ref: [ { page: [ x, y ], site: [ east, north ] }, a second one ] }: two points of the sheet (PDF points, 1/72 in, from its bottom left as shown) where they are on the site, which fix its scale, turn and place; its layers are its own (optional content) or else its colours; a scanned page is refused. A DXF\'s units: what a drawing unit is (the DXF\'s own, else guessed). placement: site (its coordinates are metres, in its units, east and north of the site point; a PDF\'s, its sheet\'s corner on the site point), centre (its middle on the site point), or { base: [ x, y ] in drawing units (a PDF\'s in points), at: [ east, north ] }; rotation (degrees clockwise); level (m above the site point, or level_el; omitted, draped on the ground). Kept within the project\'s room (hatch, then text left out, then lines simplified; layers: [ names ] imports only those). Its layers then feed outline_from / path_from on add_concrete, add_existing and add_trench; list_layers lists them. Or a picture (a site plan screenshot, a scan, an aerial photo) as an image underlay, as the editor\'s image import lays one: image (a PNG, JPEG or WebP, base64) or url (https, a .png, .jpg or .webp), width (m on the ground, 100 by default), opacity (0.1 to 1), placement centre (its middle on the site point) or { at: [ east, north ] } (its middle there), rotation, level. It\'s kept in the project as it is (the server doesn\'t make it smaller): it must fit the project\'s room (600 kB at most; send it 2048 px across or less, as JPEG or WebP), or it\'s refused saying how much room there is; the editor\'s Import makes any picture small enough.',
+		inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, dxf: { type: 'string', description: 'the DXF file\'s text' }, pdf: { type: 'string', description: 'a vector PDF, base64' }, dwg: { type: 'string', description: 'a DWG, base64 (converted to DXF on the server)' }, url: { type: 'string', description: 'https URL of a .dxf, .dwg, .pdf, or a picture (.png, .jpg, .webp)' }, image: { type: 'string', description: 'a picture (PNG, JPEG or WebP), base64: an image underlay' }, width: { type: 'number', description: 'an image\'s width on the ground (m)' }, opacity: { type: 'number', minimum: 0.1, maximum: 1 }, page: { type: 'integer', minimum: 1, default: 1, description: 'a PDF\'s page' }, scale: { description: 'a PDF\'s: \'1:50\', \'1/4" = 1\'-0"\', or { ref: [ { page: [ x, y ], site: [ east, north ] }, two ] }' }, name: { type: 'string', description: 'its file name (default from the URL, else drawing.dxf or drawing.pdf)' }, units: { type: 'string', enum: Object.keys( UNITS ) }, layers: { type: 'array', items: { type: 'string' }, description: 'only these of its layers (all by default): for a drawing too big for the project' }, placement: { description: 'site, centre, or { base: [ x, y ], at: [ east, north ] }' }, rotation: { type: 'number', default: 0 }, level: { type: 'number' }, level_el: { type: 'number' } }, required: [ 'project_id' ] },
 		run: importUnderlay,
 	},
 	{
@@ -1079,9 +1080,28 @@ async function viewSection( kit, context, args ) {
 // import_underlay.
 async function importUnderlay( kit, context, args ) {
 
-	if ( [ args.dxf, args.pdf, args.dwg, args.url ].filter( given ).length !== 1 ) throw new kit.ToolError( 'dxf (the file\'s text), pdf (a PDF, base64), dwg (a DWG, base64) or url (https, a .dxf, .dwg or .pdf), one of them' );
+	if ( [ args.dxf, args.pdf, args.dwg, args.url, args.image ].filter( given ).length !== 1 ) throw new kit.ToolError( 'dxf (the file\'s text), pdf (a PDF, base64), dwg (a DWG, base64), image (a PNG, JPEG or WebP, base64) or url (https, a .dxf, .dwg, .pdf or a picture), one of them' );
 	let source = args.dxf;
 	let name = given( args.name ) ? String( args.name ).trim().slice( 0, 100 ) : null;
+	if ( given( args.image ) ) {
+
+		const text = String( args.image ).replace( /^data:[^,]*,/, '' ).replace( /\s+/g, '' );
+		if ( text.length > Math.ceil( IMAGE_MAX_BYTES * 2 / 3 ) * 4 ) throw new kit.ToolError( `image: more than ${ IMAGE_MAX_BYTES * 2 / 1e6 } MB; an image must fit the project's room (${ IMAGE_MAX_BYTES / 1000 } kB at most): send it smaller` );
+		let bytes;
+		try {
+
+			bytes = Uint8Array.from( atob( text ), c => c.charCodeAt( 0 ) );
+
+		} catch {
+
+			throw new kit.ToolError( 'image: the picture\'s bytes as base64' );
+
+		}
+
+		return importImage( kit, context, args, bytes, name ?? 'image' );
+
+	}
+
 	if ( given( args.pdf ) ) {
 
 		const text = String( args.pdf ).replace( /^data:[^,]*,/, '' ).replace( /\s+/g, '' );
@@ -1150,6 +1170,9 @@ async function importUnderlay( kit, context, args ) {
 		}
 
 	}
+
+	// A picture (by its first bytes): an image underlay.
+	if ( source instanceof Uint8Array && imageInfo( source ) ) return importImage( kit, context, args, source, name ?? 'image' );
 
 	// A DWG (by its first bytes, whatever it's called): converted to DXF (dwg.js: CloudConvert or APS), the same
 	// way as the editor's, under the same limits; then read as that DXF.
@@ -1241,6 +1264,38 @@ async function importUnderlay( kit, context, args ) {
 			: `${ name } (index ${ layout.items.length - 1 })${ converted ? ' (converted from DWG to DXF)' : '' } as a CAD underlay: units ${ params.units } (${ report.guessedUnits ? 'guessed: give units if that\'s wrong' : 'as the DXF says' }; a unit is ${ k } m)`;
 		const where = pdf?.ref ? `its point (${ pdf.ref.base.map( round ).join( ', ' ) }) on the sheet at (${ placed.east }, ${ placed.north })` : placement === 'site' ? `by its own coordinates (${ pdf ? 'its sheet\'s bottom left corner on the site point' : 'metres east and north of the site point, in its units' })` : placement === 'centre' ? 'with its middle on the site point' : `its point (${ placement.base.join( ', ' ) }) at (${ placed.east }, ${ placed.north })`;
 		return `Imported ${ what }, ${ Math.round( report.bytes / 1000 ) } kB of the project's ${ Math.round( room / 1000 ) } kB of room, placed ${ where }${ rotation ? `, turned ${ rotation }°` : '' }${ level === null ? ', draped on the ground' : `, flat at ${ level } m` }. On the site it spans ${ round( box.east0 ) } to ${ round( box.east1 ) } m east, ${ round( box.north0 ) } to ${ round( box.north1 ) } m north. ${ layers.length } layers: ${ layers.join( '; ' ) }.${ notes } list_layers gives each layer's extents; add_concrete, add_existing and add_trench take outline_from / path_from { layer, near }.`;
+
+	} );
+
+}
+
+// import_underlay's picture (bytes): an image underlay (image-underlay-design.js), kept as it is.
+async function importImage( kit, context, args, bytes, name ) {
+
+	const info = imageInfo( bytes );
+	if ( ! info || ! ( info.width > 0 && info.height > 0 ) ) throw new kit.ToolError( `${ name }: not a PNG, JPEG or WebP picture` );
+	for ( const key of [ 'units', 'layers', 'page', 'scale' ] ) if ( given( args[ key ] ) ) throw new kit.ToolError( `${ key }: for a DXF or PDF; an image's size on the ground is width (m)` );
+	const width = kit.number( args.width, 'width (m on the ground)', { min: 0.01, max: 100000, fallback: DEFAULT_WIDTH } );
+	const opacity = kit.number( args.opacity, 'opacity', { min: 0.1, max: 1, fallback: DEFAULT_OPACITY } );
+	const rotation = ( ( kit.number( args.rotation, 'rotation (degrees)', { min: - 3600, max: 3600, fallback: 0 } ) % 360 ) + 360 ) % 360;
+	const placement = args.placement ?? 'centre';
+	let at;
+	if ( placement === 'centre' ) at = [ 0, 0 ];
+	else if ( placement && typeof placement === 'object' && Array.isArray( placement.at ) ) at = [ round3( kit.number( placement.at[ 0 ], 'placement.at[0] (east)', { min: - 20000, max: 20000 } ) ), round3( kit.number( placement.at[ 1 ], 'placement.at[1] (north)', { min: - 20000, max: 20000 } ) ) ];
+	else throw new kit.ToolError( 'placement: for an image, centre (its middle on the site point) or { at: [ east, north ] } (its middle there)' );
+	const file = /\.(png|jpe?g|webp)$/i.test( name ) ? name : `${ name }.${ info.type === 'jpeg' ? 'jpg' : info.type }`;
+	const params = saveImage( normalizeImage( { file, image: `data:image/${ info.type };base64,${ base64( bytes ) }`, px: [ info.width, info.height ], original: [ info.width, info.height ], width, opacity } ) );
+	const size = JSON.stringify( params ).length;
+	return await kit.change( context, args.project_id, layout => {
+
+		const room = imageRoom( JSON.stringify( layout ).length );
+		if ( size > room ) throw new kit.ToolError( `${ file }: ${ Math.round( size / 1000 ) } kB, and the project has room for ${ Math.round( room / 1000 ) } kB more. Send it smaller (2048 px across or less, as JPEG or WebP), or import it in the editor, which makes it small enough` );
+		const level = levelOf( kit, args, 'level', elOf( layout ) );
+		const config = { kind: IMAGE_KIND, name: file.replace( /\.(png|jpe?g|webp)$/i, '' ), east: at[ 0 ], north: at[ 1 ], up: level, heading: rotation, scale: 1, params };
+		layout.items.push( config );
+		const corners = imageCorners( params, { east: at[ 0 ], north: at[ 1 ], heading: rotation } );
+		const es = corners.map( c => c[ 0 ] ), ns = corners.map( c => c[ 1 ] );
+		return `Imported ${ file } (index ${ layout.items.length - 1 }) as an image underlay: ${ info.width } × ${ info.height } px, ${ round( width ) } × ${ round( heightOf( params ) ) } m on the ground (${ round3( width / info.width * 1000 ) } mm a pixel), ${ Math.round( size / 1000 ) } kB of the project's ${ Math.round( room / 1000 ) } kB of room, its middle at (${ at[ 0 ] }, ${ at[ 1 ] })${ rotation ? `, turned ${ rotation }°` : '' }${ level === null ? ', draped on the ground' : `, flat at ${ level } m` }, opacity ${ opacity }. On the site it spans ${ round( Math.min( ...es ) ) } to ${ round( Math.max( ...es ) ) } m east, ${ round( Math.min( ...ns ) ) } to ${ round( Math.max( ...ns ) ) } m north. To scale it to the site, set width (move_item moves it); in the editor, its P panel's Calibrate takes two points and the distance between them.`;
 
 	} );
 

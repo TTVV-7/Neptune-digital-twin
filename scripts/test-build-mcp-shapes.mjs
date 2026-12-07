@@ -6,7 +6,8 @@
 // and adjacent; get_project's verify_on_site, cut_at_el and adjacency; add_section with points and
 // depth, and view_section's PNG; import_underlay (a DXF's text), list_layers, an extrude's outline and
 // a trench's path off its layers; import_underlay from a vector PDF (pdf-fixtures.mjs: the DXF plotted
-// at 1:100) at its scale and by two reference points, traced likewise, and a scanned page refused; and the project opened in the real editor (/build/app/) with the
+// at 1:100) at its scale and by two reference points, traced likewise, and a scanned page refused; a
+// picture as an image underlay (get_project's image, view_site's outline, too big refused); and the project opened in the real editor (/build/app/) with the
 // extrudes and the cut pedestal loaded and saved as stored.
 //
 // Needs Playwright with Chromium and the built site (npm run build:drive; built if missing).
@@ -403,6 +404,71 @@ test( 'import_underlay from a vector PDF: at a scale or by two points, its layer
 	assert.match( centred.text, /with its middle on the site point/ );
 	const look = await tool( 'view_site', { project_id: alone } );
 	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-site-pdf-alone.png' ), Buffer.from( look.content.find( c => c.type === 'image' ).data, 'base64' ) );
+} );
+
+// A PNG w x h of one colour (rgb), made here: its IHDR, one IDAT (zlib) and IEND.
+function png( w, h, rgb = [ 255, 0, 255 ] ) {
+
+	const crcTable = Array.from( { length: 256 }, ( _, n ) => {
+
+		let c = n;
+		for ( let k = 0; k < 8; k ++ ) c = c & 1 ? 0xedb88320 ^ ( c >>> 1 ) : c >>> 1;
+		return c >>> 0;
+
+	} );
+	const crc = bytes => {
+
+		let c = 0xffffffff;
+		for ( const b of bytes ) c = crcTable[ ( c ^ b ) & 0xff ] ^ ( c >>> 8 );
+		return ( c ^ 0xffffffff ) >>> 0;
+
+	};
+	const chunk = ( type, data ) => {
+
+		const head = Buffer.alloc( 4 );
+		head.writeUInt32BE( data.length );
+		const body = Buffer.concat( [ Buffer.from( type ), data ] );
+		const tail = Buffer.alloc( 4 );
+		tail.writeUInt32BE( crc( body ) );
+		return Buffer.concat( [ head, body, tail ] );
+
+	};
+	const ihdr = Buffer.alloc( 13 );
+	ihdr.writeUInt32BE( w, 0 );
+	ihdr.writeUInt32BE( h, 4 );
+	ihdr.set( [ 8, 2, 0, 0, 0 ], 8 );
+	const rows = Buffer.alloc( ( w * 3 + 1 ) * h );
+	for ( let y = 0; y < h; y ++ ) for ( let x = 0; x < w; x ++ ) rows.set( rgb, y * ( w * 3 + 1 ) + 1 + x * 3 );
+	return Buffer.concat( [ Buffer.from( [ 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a ] ), chunk( 'IHDR', ihdr ), chunk( 'IDAT', require( 'node:zlib' ).deflateSync( rows ) ), chunk( 'IEND', Buffer.alloc( 0 ) ) ] );
+
+}
+
+test( 'import_underlay takes a picture: an image underlay, described and drawn without its pixels; too big refused', async () => {
+
+	// On the PDF's own site (the account can have only so many projects): the image after it.
+	const site = ( await tool( 'list_projects', {} ) ).value.find( p => p.name === 'PDF alone' ).project_id;
+	const image = png( 400, 200 ).toString( 'base64' );
+	const imported = await tool( 'import_underlay', { project_id: site, image, name: 'site plan.png', width: 80, opacity: 0.6, placement: { at: [ 10, 5 ] }, rotation: 90 } );
+	assert.equal( imported.error, false, imported.text );
+	assert.match( imported.text, /^Imported site plan\.png \(index 1\) as an image underlay: 400 × 200 px, 80 × 40 m on the ground \(200 mm a pixel\)/ );
+	assert.match( imported.text, /its middle at \(10, 5\), turned 90°, draped on the ground, opacity 0\.6/ );
+	assert.match( imported.text, /spans -10 to 30 m east, -35 to 45 m north/ );
+	const listed = ( await tool( 'get_project', { project_id: site } ) ).value.items[ 1 ];
+	assert.equal( listed.item, 'image-underlay' );
+	assert.equal( listed.params, undefined, 'not its pixels' );
+	assert.deepEqual( listed.image, { file: 'site plan.png', width: 80, height: 40, pixels: '400 × 200', metres_per_pixel: 0.2, middle: { east: 10, north: 5 }, rotation: 90, opacity: 0.6, elevation: 'on the ground', extents: { east: [ - 10, 30 ], north: [ - 35, 45 ] }, kb: listed.image.kb } );
+	const view = await tool( 'view_site', { project_id: site } );
+	assert.equal( view.error, false, view.text );
+	assert.match( view.content.find( c => c.type === 'text' )?.text ?? '', /images \(image underlays\) as their outline/ );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'view-site-image.png' ), Buffer.from( view.content.find( c => c.type === 'image' ).data, 'base64' ) );
+	// Refused: not a picture, a DXF's units, a placement by the site's coordinates, too big for the room.
+	assert.match( ( await tool( 'import_underlay', { project_id: site, image: Buffer.from( 'hello' ).toString( 'base64' ) } ) ).text, /not a PNG, JPEG or WebP/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: site, image, units: 'mm' } ) ).text, /units: for a DXF or PDF/ );
+	assert.match( ( await tool( 'import_underlay', { project_id: site, image, placement: 'site' } ) ).text, /placement: for an image/ );
+	// (A PNG's header, then 700 kB.)
+	const huge = Buffer.concat( [ png( 2000, 1000 ).subarray( 0, 33 ), randomBytes( 700000 ) ] );
+	assert.match( ( await tool( 'import_underlay', { project_id: site, image: huge.toString( 'base64' ) } ) ).text, /\d+ kB, and the project has room for \d+ kB more\. Send it smaller/ );
+
 } );
 
 test( 'the project opens in the editor: the extrudes and the cut pedestal loaded, saved as stored', async () => {

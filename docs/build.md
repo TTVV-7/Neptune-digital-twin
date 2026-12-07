@@ -1284,6 +1284,59 @@ Locally: put `APS_CLIENT_ID` and `APS_CLIENT_SECRET` in `.dev.vars.drive` (every
 Flex tokens there too), or run `node scripts/fake-aps.mjs` (a stand-in for APS, on port 7409) and
 set `APS_BASE=http://127.0.0.1:7409` with its made-up id and secret.
 
+## Images (PNG, JPEG, WebP)
+
+A picture laid on the site as an underlay: a screenshot of a site plan, a scanned or photographed
+drawing, a marked-up sketch, an aerial photo (`src/image-underlay-design.js`, plain data for Node
+and the Worker; `src/image-underlays.js` draws it, its card, its P panel and calibrating).
+
+- **Importing:** **Import** in the library takes a `.png`, `.jpg` / `.jpeg` or `.webp` (not HEIC:
+  save it as JPEG first), or drop it on the page. Its card: the file and its pixels, a **preview**,
+  and its **scale**, one of: **Width on the ground** (metres or feet; 100 m to start), **a scanned
+  drawing** (its scale, `1:100` or `1/4" = 1'-0"`, and the dpi it was scanned at, read from the file
+  where it says, else 300), or **Calibrate once it's placed**. Then its **turn**, **draped on the
+  ground** or **flat at a level**, and its **opacity**. It goes in the middle of the view (plan view's
+  middle; in 3D the ground at the middle of the screen). One step to undo.
+- **Calibrating:** click two points on the image a known distance apart (a dimension, a grid, a
+  building's side), type that distance (metres or feet): it's scaled about the first point so that
+  stays where it is. Again any time from its P panel (**Calibrate: click two points, type the
+  distance**); Esc stops. One step to undo.
+- **On the site:** a flat picture over the ground and under what's placed (drawn over the terrain
+  as a CAD drawing is, so it's never hidden in a hollow), draped on the ground read under it (a
+  grid of up to 40 × 40 cells) or flat at its level. A click on it selects it; move and turn it as
+  anything else, lock it (Ctrl+L), hide it with the **CAD underlays** layer in the Show panel,
+  delete it; its corners snap. Its **P panel**: width on the ground and opacity (each undoable),
+  the file, its size on the ground, the picture kept and how much ground a pixel covers,
+  **Calibrate**, **Zoom to the image**, **Replace image...** (a newer one in its place, the same
+  middle, turn and width).
+- **Size:** kept inside the project (there's no separate file store: the project, its drawings and
+  images are one record of up to 1 MB). The browser makes it smaller first: its longest side 4096 px
+  at the most, re-encoded as WebP (PNG where the browser can't and it's transparent, else JPEG) at
+  quality 0.82 down to 0.55, then fewer pixels, until it fits the room left in the project (the
+  same room as a CAD drawing's, and 600 kB at the most). The card says what's kept: "Kept at 2,400 ×
+  1,600 px (from 6,000 × 4,000) as WEBP, about 480 kB in the project (room for 600 kB). Made
+  smaller to keep the project under 1 MB."
+  One that can't be kept even at 256 px is refused, saying so.
+- **Print sheets:** it's in the plan's picture as a picture (no outline or name over it).
+- **Shared links:** a shared view opens the same project, image and all.
+- **Saved:** as an item `{ kind: 'image-underlay', name, id, east, north, up (null: draped),
+  heading, params: { file, image (a data: URL), px: [ w, h ], original: [ w, h ], width, opacity } }`.
+- **Claude (MCP):** `import_underlay` takes `image` (a PNG, JPEG or WebP, base64) or an https `url`
+  that turns out to be one, with `width` (metres on the ground, 100 to start), `opacity`,
+  `placement` (`centre`, or `{ at: [ east, north ] }` for its middle), `rotation` and `level`. It's
+  stored as sent (the server doesn't resize), so it has to fit the room the project has: a bigger
+  one is refused saying how big it is and how much room there is. `get_project` lists it with
+  `image`: its file, pixels, metres a pixel, size on the ground, middle, turn, level, extents and
+  kB; `view_site` draws its
+  outline, labelled "(image)".
+- **Tests:** `npm run test:image-underlay` (Node: reading PNG, JPEG and WebP headers and their
+  dpi, fitting the size, placing and calibrating, what's stored and what `get_project` says) and
+  `npm run test:image-underlay-ui` (a browser: the card; imported in feet and seen on the screen,
+  selected by a click, undone and redone; width and opacity undone; calibrated by two clicks; a scan
+  at 1:100 and 200 dpi; saved and reloaded; deleted and undone; locked; a 3000 × 2000 photo made
+  smaller to fit and refused with no room; on a print sheet). `test:build-mcp-shapes` imports a PNG
+  by MCP.
+
 ## Print sheets
 
 The plan at a true scale in a title block, with sections beside it, as a PDF to print, email or put
@@ -1475,7 +1528,7 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   lines (`add_section`, and `view_section`'s picture), extruded pours and partial demo
   (`add_concrete` element `extrude`, `cut_existing`; [concrete.md](concrete.md#extruded-pours-steps-and-chamfers-srcextrude-shapejs-srcextrude-designjs)),
   CAD underlays (`import_underlay`, `list_layers`, `outline_from` / `path_from`;
-  [cad-import.md](cad-import.md#claude-mcp)) and markups
+  [cad-import.md](cad-import.md#claude-mcp)) and images (`import_underlay`'s `image`; [Images](#images-png-jpeg-webp)) and markups
   (`add_markup`: dimensions, aligned or linear, arrows, notes, and lines, polylines, arcs, circles and rectangles), move and remove things (not those locked in the
   editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour.
   **Versions:** a tool naming `get_project` indexes takes the `version` they're from. A stale one
