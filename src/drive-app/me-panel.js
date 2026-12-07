@@ -12,10 +12,11 @@ import { accountState, fillAccountArea, onAccountChange } from './supporter.js';
 //
 // buttons: the corner buttons; pause: the pause menu (its .settings); accounts: whether there's
 // signing in here (supporter.on); openPass: the pass sheet; beforeOpen: called first (driving, the
-// game pauses); openAchievements and openMap: the Achievements grid and Your map (since 2026-12-06,
+// game pauses); openAchievements, openDiscoveries and openMap: the Achievements grid, the Discoveries
+// book and Your map (since 2026-12-06,
 // their own section, Your progress, as well as the profile card's buttons), each opened with the panel
 // closed, since each is a dialog of its own.
-export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievements = null, openMap = null, beforeOpen = () => {} } ) {
+export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievements = null, openDiscoveries = null, openMap = null, beforeOpen = () => {} } ) {
 
 	let dialog = null;
 	let home = null;
@@ -37,7 +38,8 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievem
 				<section class="part progress-part" hidden>
 					<h3>Your progress</h3>
 					<div class="progress-buttons">
-						<button type="button" class="achievements-go"><span aria-hidden="true">🏆</span> Achievements</button>
+						<button type="button" class="achievements-go"><span aria-hidden="true">🏅</span> Achievements</button>
+						<button type="button" class="discoveries-go"><span aria-hidden="true">🔭</span> Discoveries</button>
 						<button type="button" class="map-go"><span aria-hidden="true">🗺️</span> Your map</button>
 					</div>
 				</section>
@@ -50,7 +52,7 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievem
 				</section>
 			</div>`;
 		// Your progress: each button closes the panel and opens its own dialog.
-		for ( const [ selector, go ] of [ [ '.achievements-go', openAchievements ], [ '.map-go', openMap ] ] ) {
+		for ( const [ selector, go ] of [ [ '.achievements-go', openAchievements ], [ '.discoveries-go', openDiscoveries ], [ '.map-go', openMap ] ] ) {
 
 			const button = dialog.querySelector( selector );
 			button.hidden = ! go;
@@ -63,7 +65,7 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievem
 
 		}
 
-		dialog.querySelector( '.progress-part' ).hidden = ! openAchievements && ! openMap;
+		dialog.querySelector( '.progress-part' ).hidden = ! openAchievements && ! openDiscoveries && ! openMap;
 		if ( accounts ) fillAccountArea( dialog.querySelector( '.account' ) );
 		else dialog.querySelector( '.off' ).hidden = false;
 		dialog.querySelector( '.close' ).addEventListener( 'click', () => dialog.close() );

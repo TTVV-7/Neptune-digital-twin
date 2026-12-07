@@ -7090,6 +7090,12 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await theirs.keyboard.press( 'Escape' );
 		await theirs.locator( '#achievements' ).waitFor( { state: 'hidden' } );
 		await gold.click();
+		await mine.locator( '.discoveries-go' ).click();
+		await theirs.locator( 'dialog.finds-book' ).waitFor();
+		assert.equal( await mine.isVisible(), false, 'the book took its place' );
+		await theirs.keyboard.press( 'Escape' );
+		await theirs.locator( 'dialog.finds-book' ).waitFor( { state: 'hidden' } );
+		await gold.click();
 		await mine.locator( '.map-go' ).click();
 		await theirs.locator( '#my-map' ).waitFor();
 		assert.equal( await mine.isVisible(), false, 'the map took its place' );
