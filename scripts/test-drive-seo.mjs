@@ -95,6 +95,14 @@ const WORLD_CHECKS = {
 		phrases: [ 'MESSENGER', 'USGS', 'colour mosaic', 'made up', '38% of the gravity', 'two and a half times as long', 'A black sky and a huge Sun', 'No water', 'With others', 'Mercury\'s own rooms' ],
 		files: { '/mercury/height.bin': 8294400, '/mercury/colour.webp': 977778 },
 	},
+	venus: {
+		title: 'Venus Driving Game: Drive the Planet Venus in 3D, Free – World Drive',
+		coordinates: 'planetocentric latitude and longitude',
+		honest: /shows how rough the ground is, not what colour it is/,
+		credit: 'https://planetarymaps.usgs.gov/mosaic/',
+		phrases: [ 'Magellan', 'USGS', 'radar mosaic', 'made up', 'Nearly the Earth\'s gravity', 'An orange sky and no Sun', 'Venera', 'No water', 'With others', 'Venus\'s own rooms' ],
+		files: { '/venus/height.bin': 8294400, '/venus/colour.webp': 551732 },
+	},
 };
 // The worlds whose link cards are drawn (npm run drive:site-images): the Moon's and Mars's always;
 // Vesta's and Ceres's once drawn, until then their pages have World Drive's own card.
@@ -216,7 +224,7 @@ describe( 'what search engines read', () => {
 
 	test( 'the pages: the home page, the list of places, one page for each place, the other worlds\', and driving in space and with friends, each at a clean address', () => {
 
-		assert.deepEqual( OFF_EARTH, [ 'moon', 'mars', 'vesta', 'ceres', 'mercury' ] );
+		assert.deepEqual( OFF_EARTH, [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] );
 		const paths = pages.map( page => page.path ).sort();
 		// (And World Drive Build's own page, /build/: its editor, account and legal pages stay out of search.)
 		const expected = [ '/', '/build/', '/drive/', '/space/', '/multiplayer/', '/privacy/', '/terms/', '/refunds/', '/contact/', ...PLACES.map( place => `/drive/${ place.slug }/` ), ...OFF_EARTH.flatMap( id => [ `/${ id }/`, ...WORLD_SITES[ id ].pages.map( place => `/${ id }/${ place.slug }/` ) ] ) ].sort();
@@ -406,7 +414,7 @@ describe( 'what search engines read', () => {
 			if ( worldPlace ) {
 
 				assert.equal( page.about.name, worldPlace.name );
-				assert.equal( page.about.containedInPlace.name, { moon: 'The Moon', mars: 'Mars', vesta: 'Vesta', ceres: 'Ceres', mercury: 'Mercury' }[ world ] );
+				assert.equal( page.about.containedInPlace.name, { moon: 'The Moon', mars: 'Mars', vesta: 'Vesta', ceres: 'Ceres', mercury: 'Mercury', venus: 'Venus' }[ world ] );
 				continue;
 
 			}
@@ -449,7 +457,7 @@ describe( 'what search engines read', () => {
 		// The list of them all says the other worlds are there too.
 		const hub = pages.find( page => page.path === '/drive/' ).html;
 		for ( const id of OFF_EARTH ) assert.ok( linksOf( hub ).includes( `/${ id }/` ), `/drive/ doesn't link to ${ TheWorld( id ) }` );
-		assert.match( hub, /<h2>And the Moon, Mars, Vesta, Ceres and Mercury<\/h2>/ );
+		assert.match( hub, /<h2>And the Moon, Mars, Vesta, Ceres, Mercury and Venus<\/h2>/ );
 		// And every page's footer links to each world's (but the game's own and Build's, which have their own).
 		for ( const { path, html } of pages.filter( page => page.path !== '/' && page.path !== '/build/' ) ) assert.match( html, /<footer>[\s\S]*<a href="\/moon\/">Drive on the Moon<\/a> · <a href="\/mars\/">Drive on Mars<\/a> · <a href="\/vesta\/">Drive on Vesta<\/a> · <a href="\/ceres\/">Drive on Ceres<\/a>/, path );
 
@@ -699,7 +707,7 @@ describe( 'what search engines read', () => {
 		assert.ok( links.includes( '/drive/' ) && OFF_EARTH.every( id => links.includes( `/${ id }/` ) ) );
 		// Mars's, Vesta's and Ceres's lists: each of their places linked, its data-play the spot's own
 		// link (as its page's Drive here).
-		for ( const id of [ 'mars', 'vesta', 'ceres', 'mercury' ] ) for ( const place of WORLD_SITES[ id ].pages ) assert.ok( html.includes( `<li><a href="/${ id }/${ place.slug }/" data-play="/?spot=${ place.spot }">${ place.name }</a></li>` ), `the home page's ${ TheWorld( id ) } list has no ${ place.slug }` );
+		for ( const id of [ 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] ) for ( const place of WORLD_SITES[ id ].pages ) assert.ok( html.includes( `<li><a href="/${ id }/${ place.slug }/" data-play="/?spot=${ place.spot }">${ place.name }</a></li>` ), `the home page's ${ TheWorld( id ) } list has no ${ place.slug }` );
 		assert.doesNotMatch( html, /<!-- (moon|mars|vesta|ceres) places -->/ );
 
 		// In the page: the words are on the panel, not tucked away, and the pitch is on the splash. (At
@@ -794,7 +802,7 @@ describe( 'what search engines read', () => {
 		assert.equal( await page.locator( '#globe-ui .site-info' ).count(), 1 );
 		assert.ok( ( await page.locator( '#globe-ui .site-info' ).textContent() ).includes( 'Drive anywhere on Earth' ) );
 		await page.waitForTimeout( 1500 );
-		assert.deepEqual( asked.filter( path => /^\/(moon|mars|vesta|ceres|mercury)\//.test( path ) ), [], 'a world\'s files fetched before a pick' );
+		assert.deepEqual( asked.filter( path => /^\/(moon|mars|vesta|ceres|mercury|venus)\//.test( path ) ), [], 'a world\'s files fetched before a pick' );
 		assert.deepEqual( errors, [] );
 		if ( SHOTS ) await page.screenshot( { path: join( SHOTS, 'seo-home-orrery.png' ) } );
 		await page.close();
@@ -1117,7 +1125,7 @@ describe( 'the dev server and the load', () => {
 		assert.ok( game.some( name => name.endsWith( '.js' ) && read( name ).includes( chunk ) ), 'the game never imports the chunk' );
 		assert.match( read( chunk ), /Worlds you can drive on/ );
 		// Its pictures: the five worlds', and Vesta's and Ceres's shapes (1°, 360 × 180 Int16).
-		for ( const id of [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' ] ) assert.ok( existsSync( join( DIST, 'orrery', `${ id }.webp` ) ), id );
+		for ( const id of [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] ) assert.ok( existsSync( join( DIST, 'orrery', `${ id }.webp` ) ), id );
 		for ( const id of [ 'vesta', 'ceres' ] ) assert.equal( statSync( join( DIST, 'orrery', `${ id }-height.bin` ) ).size, 360 * 180 * 2, id );
 
 	} );
