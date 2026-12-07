@@ -229,7 +229,7 @@ export const CERES_DRIVING = [
 	'<b>A black sky full of stars.</b> No air, so the stars are out day and night, with the sun low in the south-west wherever you drive. Ceres has no moons.',
 	'<b>A dark world.</b> Ceres is a very dark body: its ground is a dark grey, but for the bright spots in Occator and round Dantu.',
 	'<b>No water and no roads.</b> Dust and rock to the horizon, a little over a kilometre off on level ground: crater floors, rims and the slopes of mountains.',
-	'<b>With others.</b> See who\'s driving near you on Ceres, in Ceres\'s own rooms, or bring friends in a party, wherever each of you is: a friend on the Earth, the Moon, Mars or Vesta is a tap away. Ceres\'s globe shows where others are driving now: those who let drivers nearby see them. Ceres\'s daily allowance for driving with others is smaller than the Earth\'s, so on a busy day it\'s back after midnight UTC. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
+	'<b>With others.</b> See who\'s driving near you on Ceres, in Ceres\'s own rooms, or bring friends in a party, wherever each of you is: a friend on the Earth, the Moon, Mars, Mercury, Venus or Vesta is a tap away. Ceres\'s globe shows where others are driving now: those who let drivers nearby see them. Ceres\'s daily allowance for driving with others is smaller than the Earth\'s, so on a busy day it\'s back after midnight UTC. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
 ];
 
 // The rest of what Ceres's pages say (build.js): its page's title, description and words, the line
@@ -248,8 +248,8 @@ export const CERES_SITE = {
 	first: 'whose bright spots are salts left by brine',
 	data: 'It\'s the whole of Ceres, from pole to pole, its heights from about 7 km under its level to about 9.4 km over it on Yamor Mons, near its north pole, made in your browser from a little over 9 MB of data, so it needs no map service: the globe\'s search knows every place on Ceres the IAU has named, its craters, bright spots, mountains and hills.',
 	elsewhere: {
-		heading: 'And the Earth, the Moon, Mars and Vesta',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a> and <a href="/vesta/">Vesta</a> too, the asteroid Dawn visited before Ceres.',
+		heading: 'And the Earth, the Moon, Mars, Mercury, Venus and Vesta',
+		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/mercury/">Mercury</a> and <a href="/venus/">Venus</a> too, and to <a href="/vesta/">Vesta</a>, the asteroid Dawn visited before Ceres.',
 	},
 	// Where on it a place is, as its pages say.
 	coordinates: 'planetocentric latitude and longitude, north and east positive',

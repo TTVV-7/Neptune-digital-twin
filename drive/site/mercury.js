@@ -251,7 +251,7 @@ export const MERCURY_DRIVING = [
 	'<b>A black sky and a huge Sun.</b> No air, so the stars are out by day, with the Sun low in the sky wherever you drive. From Mercury the real Sun looks over twice as wide as from the Earth. Mercury has no moons.',
 	'<b>Grey ground, bright rays.</b> Mercury\'s ground is a dark grey-brown, with bright young craters and their rays, smooth volcanic plains and old, battered highlands.',
 	'<b>No water and no roads.</b> Dust and rock to the horizon: crater floors, rims, basins and the long cliffs.',
-	'<b>With others.</b> See who\'s driving near you on Mercury, in Mercury\'s own rooms, or bring friends in a party, wherever each of you is: a friend on the Earth, the Moon, Mars, Vesta or Ceres is a tap away. Mercury\'s globe shows where others are driving now: those who let drivers nearby see them. Mercury\'s daily allowance for driving with others is smaller than the Earth\'s, so on a busy day it\'s back after midnight UTC. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
+	'<b>With others.</b> See who\'s driving near you on Mercury, in Mercury\'s own rooms, or bring friends in a party, wherever each of you is: a friend on the Earth, the Moon, Mars, Venus, Vesta or Ceres is a tap away. Mercury\'s globe shows where others are driving now: those who let drivers nearby see them. Mercury\'s daily allowance for driving with others is smaller than the Earth\'s, so on a busy day it\'s back after midnight UTC. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
 ];
 
 // The rest of what Mercury's pages say (build.js).
@@ -269,8 +269,8 @@ export const MERCURY_SITE = {
 	first: 'on the rim of the great Caloris basin',
 	data: 'It\'s the whole of Mercury, from pole to pole, its heights from 5.4 km under its reference sphere in Rachmaninoff to about 4.4 km over it, made in your browser from about 10 MB of data, so it needs no map service: the globe\'s search knows Mercury\'s great basins, craters, plains and cliffs by name.',
 	elsewhere: {
-		heading: 'And the Earth, the Moon, Mars, Vesta and Ceres',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/vesta/">Vesta</a> and <a href="/ceres/">Ceres</a> too.',
+		heading: 'And the Earth, the Moon, Mars, Vesta, Ceres and Venus',
+		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/vesta/">Vesta</a>, <a href="/ceres/">Ceres</a> and <a href="/venus/">Venus</a> too.',
 	},
 	coordinates: 'planetocentric latitude and longitude, north and east positive',
 	search: 'search for a basin, a crater or a cliff by name',

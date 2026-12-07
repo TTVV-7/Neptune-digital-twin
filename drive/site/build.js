@@ -16,11 +16,11 @@ import { BUILD_LEGAL_LINKS, buildLegalPages, buildSalesOn, contactDetails, legal
 
 // World Drive's pages for search engines and links (docs/world-drive.md, "Search engines"): a page
 // for each place in places.js at /drive/<slug>/, a page listing them at /drive/, and for each world
-// made in the page (worlds.js's OFF_EARTH: the Moon, Mars, Vesta, Ceres and Mercury) its own page at
+// made in the page (worlds.js's OFF_EARTH: the Moon, Mars, Vesta, Ceres, Mercury and Venus) its own page at
 // /<world>/ with one for each of its start spots at /<world>/<slug>/ (its words in
 // drive/site/<world>.js: moon.js, mars.js, vesta.js, ceres.js, mercury.js, venus.js); the lists on the home page
 // (drive/index.html's <!-- places --> and <!-- <world> places -->, <!-- moon places --> to
-// <!-- ceres places -->, become them) and /sitemap.xml. They're plain HTML, made when the site is
+// <!-- venus places -->, become them) and /sitemap.xml. They're plain HTML, made when the site is
 // built (and by the dev server as they're asked for), with their styles (site.css) in the page and
 // no script, so they show at once and read the same to a crawler as to a person. Each "Drive here"
 // opens the game with the place pinned on the globe: /?spot=<id> for a start spot (another world's
@@ -331,7 +331,7 @@ function placePage( place, places ) {
 function spacePage() {
 
 	const title = 'Space Driving Game: Drive the Moon, Mars and Asteroids';
-	const description = 'A free space driving game in your browser: drive the real Moon, Mars and the asteroids Vesta and Ceres in 3D from NASA\'s maps, in low gravity, with friends.';
+	const description = 'A free space driving game in your browser: drive the real Moon, Mars, Mercury, Venus and the asteroids Vesta and Ceres in 3D from NASA\'s maps, with friends.';
 	const worlds = OFF_EARTH.map( id => ( { id, site: WORLD_SITES[ id ], places: worldPlaces( id ), gravity: Math.round( WORLDS[ id ].gravity * 1000 ) / 10 } ) );
 	const data = [
 		breadcrumbs( [ [ NAME, '/' ], [ 'Drive in space', '/space/' ] ] ),
@@ -356,13 +356,13 @@ function spacePage() {
 		description,
 		path: '/space/',
 		card: existsSync( join( PUBLIC, 'og', 'moon.png' ) ) ? '/og/moon.png' : CARD,
-		cardAlt: 'World Drive in space: drive the Moon, Mars, Vesta and Ceres in 3D, free in your browser',
+		cardAlt: 'World Drive in space: drive the Moon, Mars, Mercury, Venus, Vesta and Ceres in 3D, free in your browser',
 		data,
 		body: `
 	<nav class="crumbs" aria-label="Breadcrumb"><a href="/">World Drive</a> <span aria-hidden="true">›</span> <span aria-current="page">Drive in space</span></nav>
 	<section class="hero">
 		<h1>${ esc( title ) }</h1>
-		<p class="lede">World Drive's globe turns to ${ listed( OFF_EARTH.map( id => WORLDS[ id ].the ), 'and' ) }: real worlds, built from NASA's own maps of their ground, that you drive in your browser with nothing to download. Every crater, canyon and mountain is where it really is, and the low gravity turns every bump into a long, slow jump.</p>
+		<p class="lede">World Drive's globe turns to ${ listed( OFF_EARTH.map( id => WORLDS[ id ].the ), 'and' ) }: real worlds, built from NASA's own maps of their ground, that you drive in your browser with nothing to download. Every crater, canyon and mountain is where it really is, and on all but Venus the low gravity turns every bump into a long, slow jump.</p>
 		<p><a class="go" href="${ esc( worlds[ 0 ].places[ 0 ]?.play ?? '/' ) }">Drive on ${ esc( TheWorld( worlds[ 0 ].id ).replace( /^The /, 'the ' ) ) }</a></p>
 		<p class="note">Free, as much as you like: the other worlds have no daily limit. On a computer, a phone or a tablet.</p>
 	</section>
@@ -378,9 +378,9 @@ function spacePage() {
 	<section>
 		<h2>What's it like to drive there?</h2>
 		<ul>
-			<li><b>Low gravity.</b> A sixth of the Earth's on the Moon, 38% on Mars, under 3% on Vesta and Ceres: a ramp or a crater's rim throws you high, and a jump can last many seconds.</li>
-			<li><b>Real places to find.</b> Drive to the Apollo landing sites, Olympus Mons and Valles Marineris, the rovers' landing sites, Vesta's Rheasilvia peak and Ceres's bright salt spots, and collect each one's card of real facts.</li>
-			<li><b>The real heights.</b> Press <kbd>L</kbd> to colour the ground by its measured height, from the spacecraft's own laser and camera data.</li>
+			<li><b>Low gravity.</b> A sixth of the Earth's on the Moon, 38% on Mars and Mercury, under 3% on Vesta and Ceres: a ramp or a crater's rim throws you high, and a jump can last many seconds. (Venus's is 90% of the Earth's.)</li>
+			<li><b>Real places to find.</b> Drive to the Apollo landing sites, Olympus Mons and Valles Marineris, the rovers' landing sites, Mercury's Caloris basin, Venus's Maxwell Montes and Maat Mons, Vesta's Rheasilvia peak and Ceres's bright salt spots, and collect each one's card of real facts.</li>
+			<li><b>The real heights.</b> Press <kbd>L</kbd> to colour the ground by its measured height, from the spacecraft's own laser, radar and camera data.</li>
 			<li><b>With others.</b> Everyone driving the same area is there with you, as on the Earth, and a party link brings friends to any world. <a href="/multiplayer/">Driving with friends</a>.</li>
 			<li><b>Challenges.</b> A weekly and a monthly challenge on every world, with a leaderboard and ghosts to race.</li>
 		</ul>
@@ -459,7 +459,7 @@ function multiplayerPage() {
 		<h2>Where to drive</h2>
 		<ul class="places">
 			<li><a href="/drive/">Places on Earth<span>Famous roads, bridges and cities</span></a></li>
-			<li><a href="/space/">Drive in space<span>The Moon, Mars, Vesta and Ceres</span></a></li>
+			<li><a href="/space/">Drive in space<span>The Moon, Mars, Mercury, Venus, Vesta and Ceres</span></a></li>
 			${ OFF_EARTH.map( worldLink ).join( '\n\t\t\t' ) }
 		</ul>
 	</section>
@@ -797,7 +797,7 @@ function howToPlay() {
 	return `<section>
 		<h2>How to play</h2>
 		<p>World Drive is a free arcade driving game in your browser. Pick a ride (a pickup, a go-kart or a muscle car to start, and six more cars as you level up), drop in and drive: hit a wall and you bounce off it into the air, so spin, flip and roll and land on your wheels to score. Boost into overdrive, drift for a mini-turbo, fly over the rooftops, and drive with friends with a party link. Driving earns XP for 50 levels of cars, paint, boost trails and titles. And you can switch the globe to ${ listed( OFF_EARTH.map( id => WORLDS[ id ].the ), 'or' ) } and drive that, in low gravity.</p>
-		<p class="keys"><kbd>W</kbd> <kbd>S</kbd> gas and brake · <kbd>A</kbd> <kbd>D</kbd> steer · <kbd>Space</kbd> drift · <kbd>Shift</kbd> boost · <kbd>F</kbd> fly (<kbd>Q</kbd> <kbd>E</kbd> roll and <kbd>Z</kbd> <kbd>X</kbd> loop the plane) · <kbd>R</kbd> back on the road · <kbd>L</kbd> the real heights (Moon, Mars, Vesta, Ceres) · <kbd>M</kbd> back to the globe. On a phone or a tablet, buttons on the screen.</p>
+		<p class="keys"><kbd>W</kbd> <kbd>S</kbd> gas and brake · <kbd>A</kbd> <kbd>D</kbd> steer · <kbd>Space</kbd> drift · <kbd>Shift</kbd> boost · <kbd>F</kbd> fly (<kbd>Q</kbd> <kbd>E</kbd> roll and <kbd>Z</kbd> <kbd>X</kbd> loop the plane) · <kbd>R</kbd> back on the road · <kbd>L</kbd> the real heights (Moon, Mars, Mercury, Venus, Vesta, Ceres) · <kbd>M</kbd> back to the globe. On a phone or a tablet, buttons on the screen.</p>
 	</section>`;
 
 }

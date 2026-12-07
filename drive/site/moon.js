@@ -265,7 +265,7 @@ export const MOON_DRIVING = [
 	'<b>A sixth of the gravity.</b> A jump goes as high as on the Earth and lasts two and a half times as long, so there\'s time for more spins and flips (each is worth fewer points, to be fair to the Earth\'s).',
 	'<b>The Earth in the sky.</b> Over the near side it hangs in the black sky, lit by the same sun, so it shows a phase. From the far side it\'s never in sight.',
 	'<b>No water and no roads.</b> Grey dust and rock to the horizon, plains, crater rims and mountainsides.',
-	'<b>With others.</b> See who\'s driving near you on the Moon, or bring friends in a party, wherever each of you is: a friend on the Earth is a tap away. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
+	'<b>With others.</b> See who\'s driving near you on the Moon, or bring friends in a party, wherever each of you is: a friend on the Earth, Mars, Mercury, Venus, Vesta or Ceres is a tap away. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
 ];
 
 // The rest of what the Moon's pages say (build.js): its page's title, description and words, the
@@ -284,8 +284,8 @@ export const MOON_SITE = {
 	first: 'where Apollo 11 landed',
 	data: 'It\'s a whole Moon, the near side and the far side, the poles and all, made in your browser from under 3 MB of NASA\'s data, so it needs no map service: the globe\'s search knows the Moon\'s own places, its seas, craters, mountains and landing sites, by name.',
 	elsewhere: {
-		heading: 'And the Earth',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco.',
+		heading: 'And the Earth, Mars, Mercury, Venus, Vesta and Ceres',
+		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/mars/">Mars</a>, <a href="/mercury/">Mercury</a>, <a href="/venus/">Venus</a>, <a href="/vesta/">Vesta</a> and <a href="/ceres/">Ceres</a> too.',
 	},
 	// Where on it a place is, as its pages say.
 	coordinates: 'selenographic latitude and longitude, north and east positive',
