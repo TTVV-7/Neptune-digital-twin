@@ -88,7 +88,7 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.errors = [];
 	page.worlds = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
-	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
+	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
 		page.outside.push( route.request().url() );
@@ -99,9 +99,12 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 
 }
 
+// With the Supporter Pass on for testing (?pro=1: Mercury is a supporter's world).
 async function openGlobe( page, path = '/' ) {
 
-	await page.goto( BASE + path );
+	const url = new URL( path, BASE );
+	url.searchParams.set( 'pro', '1' );
+	await page.goto( url.href );
 	await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 30000 } );
 
 }
@@ -163,7 +166,7 @@ describe( 'World Drive on Mercury', () => {
 		assert.equal( await page.locator( '#globe-ui .osm' ).isVisible(), false );
 		await page.locator( '#mercury-credit' ).waitFor();
 		assert.equal( await page.locator( '#mercury-credit' ).textContent(), WORLDS.mercury.credit );
-		for ( const other of [ 'moon', 'mars', 'vesta', 'ceres' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
+		for ( const other of [ 'moon', 'mars', 'vesta', 'ceres', 'venus' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
 		const globe = await page.evaluate( () => {
 
 			const { globe, bodies: { mercury, ...others }, scene } = window.drive;
@@ -428,7 +431,7 @@ describe( 'World Drive\'s Mercury, by a link and from the keyboard', () => {
 			assert.equal( await page.locator( '.pin-card .name' ).textContent(), 'Mercury\'s highest point' );
 			assert.equal( await worldShown( page ), 'mercury' );
 			// Out of the address once used.
-			assert.equal( new URL( page.url() ).search, '' );
+			assert.equal( new URL( page.url() ).searchParams.get( 'spot' ), null );
 			// Its height worked out: some 4.5 km over the sphere.
 			const height = await page.evaluate( () => window.drive.panel.pinned.height );
 			assert.ok( height > 3500 && height < WORLDS.mercury.highest, String( height ) );
@@ -452,7 +455,7 @@ describe( 'World Drive\'s Mercury, by a link and from the keyboard', () => {
 
 	} );
 
-	test( 'the worlds: Mercury the last of the six radios, left from the Earth round to it, and Enter drives there', async () => {
+	test( 'the worlds: Mercury the sixth of the seven radios, left from the Earth round past Venus to it, and Enter drives there', async () => {
 
 		const page = await newPage();
 		try {
@@ -461,21 +464,24 @@ describe( 'World Drive\'s Mercury, by a link and from the keyboard', () => {
 			await page.locator( OPENER ).focus();
 			await page.keyboard.press( 'Enter' );
 			await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 60000 } );
-			assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.dataset.world ) ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' ] );
+			assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.dataset.world ) ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] );
 			assert.equal( await page.locator( '#orrery .orrery-worlds [role=radio][data-world="mercury"] .orrery-name' ).textContent(), 'Mercury' );
 			// It's a world to drive on now, not one of the rest of the Solar System's.
 			assert.equal( await page.locator( '#orrery .orrery-others [data-body="mercury"]' ).count(), 0 );
 			const tabs = () => page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.tabIndex ) );
 			await page.waitForFunction( () => document.activeElement?.dataset.world === 'earth' );
-			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1 ] );
-			// Left from the Earth, round to the last (Mercury): its sheet shown, the game still on the Earth.
+			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1 ] );
+			// Left from the Earth, round to the last (Venus), then on to Mercury: its sheet shown, the game
+			// still on the Earth.
+			await page.keyboard.press( 'ArrowLeft' );
+			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'venus' );
 			await page.keyboard.press( 'ArrowLeft' );
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'mercury' );
-			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, - 1, 0 ] );
+			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, - 1, 0, - 1 ] );
 			await page.waitForFunction( () => ! document.querySelector( '#orrery .orrery-sheet' ).hidden );
 			assert.equal( await page.locator( '#orrery-sheet-name' ).textContent(), 'Mercury' );
 			assert.equal( await page.evaluate( () => window.drive.world ), 'earth' );
-			assert.deepEqual( page.worlds, [], 'nothing of Mercury\'s ground fetched for its sheet' );
+			assert.deepEqual( page.worlds, [], 'nothing of Mercury\'s or Venus\'s ground fetched for their sheets' );
 			await page.keyboard.press( 'Enter' );
 			await page.waitForFunction( () => window.drive.world === 'mercury', null, { timeout: 90000 } );
 			assert.equal( await page.evaluate( () => document.querySelector( '#orrery' ).open ), false );

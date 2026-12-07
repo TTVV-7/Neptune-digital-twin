@@ -513,7 +513,7 @@ export function createOrrery( {
 			: closed ? 'The Earth is used up for today: this visit\'s Earth drives are spent.'
 				: shut ? 'The Earth uses one of today\'s free Earth drives (Google\'s 3D tiles). Picking it reloads the page.'
 					: WORLDS[ id ]?.pass && ! isPro() ? `For supporters: ${ WORLDS[ id ].the } comes with the Supporter Pass. Gravity there is ${ +body.gravity.toFixed( 2 ) } m/s².`
-						: id !== 'earth' ? `Gravity there is ${ +body.gravity.toFixed( 2 ) } m/s², so every bump is a long, slow hop.` : '';
+						: id !== 'earth' ? `Gravity there is ${ +body.gravity.toFixed( 2 ) } m/s², ${ body.gravity > 0.75 * EARTH_GRAVITY ? 'nearly the Earth\'s.' : 'so every bump is a long, slow hop.' }` : '';
 		sheet.note.classList.toggle( 'closed', closed );
 		sheet.hint.textContent = shut === 'later-hint' ? 'Today\'s free Earth drive may be used up.' : '';
 		fillExtra( id );

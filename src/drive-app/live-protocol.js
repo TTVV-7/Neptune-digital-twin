@@ -71,7 +71,8 @@ export const KNOWN_WORLDS = Object.freeze( {
 	2: Object.freeze( [ EARTH, MOON_WORLD ] ),
 	3: Object.freeze( [ EARTH, MOON_WORLD, 'mars', 'vesta', 'ceres' ] ),
 	4: Object.freeze( [ EARTH, MOON_WORLD, 'mars', 'vesta', 'ceres', 'mercury' ] ),
-	5: Object.freeze( [ EARTH, MOON_WORLD, 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] ),
+	// v5's are every live world (LIVE_WORLD_IDS, itself a literal).
+	5: LIVE_WORLD_IDS,
 } );
 
 export function isLiveWorld( id ) {

@@ -2,9 +2,9 @@
 // orrery (src/drive-app/orrery.js, the Solar System the worlds are picked from) puts on its worlds,
 // fetched only the first time it opens:
 //
-// - {moon,mars,vesta,ceres,mercury}.webp: 1024 × 512, from 180° W, made from the game's own pictures
+// - {moon,mars,vesta,ceres,mercury,venus}.webp: 1024 × 512, from 180° W, made from the game's own pictures
 //   (drive/public/<world>/colour.webp, 4096 × 2048: scripts/make-moon.mjs, make-mars.mjs,
-//   make-asteroids.mjs, make-mercury.mjs), so they're the same NASA maps with the same credits (worlds.js `credit`).
+//   make-asteroids.mjs, make-mercury.mjs, make-venus.mjs), so they're the same NASA maps with the same credits (worlds.js `credit`).
 // - earth.webp: 1024 × 512, from NASA's Blue Marble (NASA Visible Earth: public domain), as the
 //   three-globe package's example has it (example/img/earth-blue-marble.jpg, 4096 × 2048: the
 //   package's tarball on npm, EARTH below), or a copy given with --earth=. In the game the Earth is
@@ -51,7 +51,7 @@ async function picture( source, name ) {
 }
 
 await picture( given.earth ? readFileSync( given.earth ) : await earth(), 'earth' );
-for ( const id of [ 'moon', 'mars', 'vesta', 'ceres', 'mercury' ] ) {
+for ( const id of [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ] ) {
 
 	await picture( readFileSync( new URL( `.${ WORLDS[ id ].picture }`, root ) ), id );
 

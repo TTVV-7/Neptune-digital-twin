@@ -14,7 +14,8 @@
 // with the focus left on the scene), the focus back where it came from, and a drop-in closing it;
 // how many are driving on each world (a stand-in /api/online), in the radios' names, the total, the
 // sheet and the panel's button, and the "On other worlds" row opening it; a phone held upright
-// (360 × 640) and on its side (740 × 360): no sideways scroll, the six in one row, every tap
+// (360 × 640) and on its side (740 × 360): no sideways scroll, the seven in two rows upright (four,
+// then three) and in one row on its side, every tap
 // target 44 px or more, Drive in view; reduced motion (no drawing while nothing changes); nothing of
 // it or of the other worlds fetched before it opens, and one WebGL context; and Google's ad, never
 // asked for under it and never taken away by it. Every request that isn't to the local server is
@@ -33,6 +34,7 @@ import { VESTA_SPOTS } from '../src/drive-app/vesta-places.js';
 import { CERES_SPOTS } from '../src/drive-app/ceres-places.js';
 import { MOON_SPOTS } from '../src/drive-app/moon-places.js';
 import { MERCURY_SPOTS } from '../src/drive-app/mercury-places.js';
+import { VENUS_SPOTS } from '../src/drive-app/venus-places.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { startVite } from './worker-harness.mjs';
 import { OPENER, openWorlds, pickWorld, radio, showSheet, worldShown, worldsOpen } from './worlds-ui.mjs';
@@ -41,8 +43,8 @@ const require = createRequire( import.meta.url );
 const PORT = Number( process.env.TEST_VITE_PORT ) || 5601;
 const SHOTS = process.env.TEST_SCREENSHOTS;
 const BASE = `http://127.0.0.1:${ PORT }`;
-const WORLD_ORDER = [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' ];
-const OTHERS = [ 'venus', 'jupiter', 'saturn', 'uranus', 'neptune' ];
+const WORLD_ORDER = [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ];
+const OTHERS = [ 'jupiter', 'saturn', 'uranus', 'neptune' ];
 const TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
 const TURNSTILE_STUB = `window.turnstile = { render( el, options ) { setTimeout( () => options.callback( '${ TOKEN }' ), 50 ); return 'w1'; }, remove() {}, reset() {} };`;
 // Made up, in AdSense's formats, with a stand-in for Google's script (as test-drive-ui.mjs has them).
@@ -59,7 +61,7 @@ const ADS_STUB = `( () => {
 	if ( queued.length ) fill();
 } )();`;
 // How many are driving on each world, as the stand-in /api/online says (the Earth's areas none).
-const WORLD_COUNTS = { earth: { on: true, total: 0 }, moon: { on: true, total: 2 }, mars: { on: true, total: 3 }, vesta: { on: false, total: 0 }, ceres: { on: true, total: 0 }, mercury: { on: true, total: 0 } };
+const WORLD_COUNTS = { earth: { on: true, total: 0 }, moon: { on: true, total: 2 }, mars: { on: true, total: 3 }, vesta: { on: false, total: 0 }, ceres: { on: true, total: 0 }, mercury: { on: true, total: 0 }, venus: { on: true, total: 0 } };
 
 let chromium;
 let browser;
@@ -406,7 +408,7 @@ async function driveEarth( page ) {
 
 const orreryUp = page => page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 90000 } );
 // The worlds' own files (heights, colours) fetched: none while a plain load's orrery is up.
-const worldFiles = page => page.worlds.filter( path => /^\/(moon|mars|vesta|ceres)\//.test( path ) );
+const worldFiles = page => page.worlds.filter( path => /^\/(moon|mars|vesta|ceres|mercury|venus)\//.test( path ) );
 // A load past its splash onto the globe, with the orrery left shut a moment (it would be up by then).
 async function notFirst( page, path ) {
 
@@ -750,21 +752,22 @@ describe( 'World Drive\'s orrery: the worlds', () => {
 	before( async () => {
 
 		page = await newPage();
-		await openGlobe( page );
+		// With the Supporter Pass on for testing (?pro=1): Mercury and Venus are supporters' worlds.
+		await openGlobe( page, '/?pro=1' );
 
 	} );
 
 	after( () => page?.context().close() );
 
-	test( 'eleven bodies: the six you can drive on, a radiogroup in the game\'s order; the rest named for why not', async () => {
+	test( 'eleven bodies: the seven you can drive on, a radiogroup in the game\'s order; the rest named for why not', async () => {
 
 		await openWorlds( page );
 		assert.equal( await page.locator( '#orrery .orrery-worlds' ).getAttribute( 'role' ), 'radiogroup' );
 		assert.equal( await page.locator( '#orrery .orrery-worlds' ).getAttribute( 'aria-label' ), 'Worlds you can drive on' );
 		assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( radios => radios.map( r => [ r.dataset.world, r.getAttribute( 'aria-label' ) ?? r.textContent.trim() ] ) ),
-			[ [ 'earth', 'Earth' ], [ 'moon', 'Moon' ], [ 'mars', 'Mars' ], [ 'vesta', 'Vesta' ], [ 'ceres', 'Ceres' ], [ 'mercury', 'Mercury' ] ] );
+			[ [ 'earth', 'Earth' ], [ 'moon', 'Moon' ], [ 'mars', 'Mars' ], [ 'vesta', 'Vesta' ], [ 'ceres', 'Ceres' ], [ 'mercury', 'Mercury' ], [ 'venus', 'Venus' ] ] );
+		// (None of the rest is solid ground left for later: each is a giant.)
 		assert.deepEqual( await page.locator( '#orrery .orrery-others [data-body]' ).evaluateAll( buttons => buttons.map( b => [ b.dataset.body, b.getAttribute( 'aria-label' ) ] ) ), [
-			[ 'venus', 'Venus, not in the game yet' ],
 			[ 'jupiter', 'Jupiter, no ground to drive on' ], [ 'saturn', 'Saturn, no ground to drive on' ],
 			[ 'uranus', 'Uranus, no ground to drive on' ], [ 'neptune', 'Neptune, no ground to drive on' ],
 		] );
@@ -784,7 +787,7 @@ describe( 'World Drive\'s orrery: the worlds', () => {
 
 			await page.locator( `#orrery .orrery-others [data-body="${ id }"]` ).click();
 			assert.equal( await sheetShown( page ), true );
-			assert.equal( await page.locator( '#orrery .orrery-kicker' ).textContent(), id === 'venus' ? 'Not in the game yet' : 'No ground to drive on' );
+			assert.equal( await page.locator( '#orrery .orrery-kicker' ).textContent(), 'No ground to drive on' );
 			assert.equal( await page.locator( '#orrery .orrery-drive' ).isVisible(), false, `${ id } can be driven` );
 			// Enter on it only picks it.
 			await page.locator( `#orrery .orrery-others [data-body="${ id }"]` ).press( 'Enter' );
@@ -809,29 +812,27 @@ describe( 'World Drive\'s orrery: the worlds', () => {
 		await openWorlds( page );
 		const tabs = () => page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( radios => radios.map( r => r.tabIndex ) );
 		const checked = () => page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( radios => radios.filter( r => r.getAttribute( 'aria-checked' ) === 'true' ).map( r => r.dataset.world ) );
-		assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1 ] );
+		assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1 ] );
 		await page.keyboard.press( 'ArrowRight' );
-		assert.deepEqual( [ await focused( page ), await checked(), await tabs() ], [ 'moon', [ 'moon' ], [ - 1, 0, - 1, - 1, - 1, - 1 ] ] );
+		assert.deepEqual( [ await focused( page ), await checked(), await tabs() ], [ 'moon', [ 'moon' ], [ - 1, 0, - 1, - 1, - 1, - 1, - 1 ] ] );
 		assert.equal( await sheetShown( page ), true );
 		assert.equal( await page.locator( '#orrery-sheet-name' ).textContent(), 'The Moon' );
 		assert.equal( await driveText( page ), 'Drive on the Moon→' );
 		await page.keyboard.press( 'ArrowDown' );
 		assert.equal( await focused( page ), 'mars' );
 		await page.keyboard.press( 'End' );
-		assert.deepEqual( [ await focused( page ), await checked() ], [ 'mercury', [ 'mercury' ] ] );
+		assert.deepEqual( [ await focused( page ), await checked() ], [ 'venus', [ 'venus' ] ] );
 		await page.keyboard.press( 'ArrowRight' );
 		assert.equal( await focused( page ), 'earth' );
 		await page.keyboard.press( 'ArrowLeft' );
-		assert.equal( await focused( page ), 'mercury' );
+		assert.equal( await focused( page ), 'venus' );
 		await page.keyboard.press( 'Home' );
-		assert.deepEqual( [ await focused( page ), await tabs() ], [ 'earth', [ 0, - 1, - 1, - 1, - 1, - 1 ] ] );
+		assert.deepEqual( [ await focused( page ), await tabs() ], [ 'earth', [ 0, - 1, - 1, - 1, - 1, - 1, - 1 ] ] );
 		// The game's own world: Back to it.
 		assert.equal( await page.locator( '#orrery .orrery-kicker' ).textContent(), 'You\'re here' );
 		assert.equal( await driveText( page ), 'Back to the Earth→' );
-		// Up round from the Earth: Mercury, Ceres, then Vesta.
-		await page.keyboard.press( 'ArrowUp' );
-		await page.keyboard.press( 'ArrowUp' );
-		await page.keyboard.press( 'ArrowUp' );
+		// Up round from the Earth: Venus, Mercury, Ceres, then Vesta.
+		for ( let i = 0; i < 4; i ++ ) await page.keyboard.press( 'ArrowUp' );
 		assert.equal( await focused( page ), 'vesta' );
 		await page.keyboard.press( 'Space' );
 		assert.equal( await worldsOpen( page ), true, 'Space drove' );
@@ -852,7 +853,7 @@ describe( 'World Drive\'s orrery: the worlds', () => {
 
 	test( 'each world you can drive on, picked and driven to: the globe turns there, its spots; the sheet\'s spots fly to one', async () => {
 
-		for ( const [ id, spots ] of [ [ 'moon', MOON_SPOTS ], [ 'mars', MARS_SPOTS ], [ 'ceres', CERES_SPOTS ], [ 'mercury', MERCURY_SPOTS ], [ 'earth', SPOTS ] ] ) {
+		for ( const [ id, spots ] of [ [ 'moon', MOON_SPOTS ], [ 'mars', MARS_SPOTS ], [ 'ceres', CERES_SPOTS ], [ 'mercury', MERCURY_SPOTS ], [ 'venus', VENUS_SPOTS ], [ 'earth', SPOTS ] ] ) {
 
 			await pickWorld( page, id );
 			await page.waitForFunction( world => window.drive.world === world, id, { timeout: 90000 } );
@@ -969,7 +970,7 @@ describe( 'World Drive\'s orrery: how many are driving', () => {
 			await row.click();
 			await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 60000 } );
 			assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( radios => radios.map( r => r.getAttribute( 'aria-label' ) ) ),
-				[ 'Earth, 0 driving now', 'Moon, 2 driving now', 'Mars, 3 driving now', 'Vesta', 'Ceres, 0 driving now', 'Mercury, 0 driving now' ] );
+				[ 'Earth, 0 driving now', 'Moon, 2 driving now', 'Mars, 3 driving now', 'Vesta', 'Ceres, 0 driving now', 'Mercury, 0 driving now', 'Venus, 0 driving now' ] );
 			assert.equal( await page.locator( '#orrery .orrery-total' ).textContent(), '5 driving now' );
 			assert.equal( await page.locator( '#orrery [aria-live], #orrery [role=status]' ).count(), 0 );
 			await showSheet( page, 'mars' );
@@ -1009,8 +1010,9 @@ describe( 'World Drive\'s orrery: how many are driving', () => {
 
 describe( 'World Drive\'s orrery on a phone', () => {
 
-	// No sideways scroll, the six in one row inside the screen (each name whole, not cut short), every tap target 44 px or more, the
-	// sheet's Drive in view (scrolling its words doesn't move it).
+	// No sideways scroll, the seven inside the screen (each name whole, not cut short): upright in two
+	// rows, four then three, on its side in one; every tap target 44 px or more, the sheet's Drive in
+	// view (scrolling its words doesn't move it).
 	async function fits( page, viewport, why ) {
 
 		assert.equal( await page.evaluate( () => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth ), true, `${ why }: the page scrolls sideways` );
@@ -1022,7 +1024,11 @@ describe( 'World Drive\'s orrery on a phone', () => {
 			return { left: box.left, right: box.right, top: box.top, width: box.width, height: box.height, fits: r.scrollWidth <= r.clientWidth && name.scrollWidth <= name.clientWidth };
 
 		} ) );
-		assert.ok( radios.every( box => box.left >= 0 && box.right <= viewport.width && box.fits && box.width >= 44 && box.height >= 44 && Math.abs( box.top - radios[ 0 ].top ) < 1 ), `${ why }: ${ JSON.stringify( radios ) }` );
+		assert.equal( radios.length, 7 );
+		assert.ok( radios.every( box => box.left >= 0 && box.right <= viewport.width && box.fits && box.width >= 44 && box.height >= 44 ), `${ why }: ${ JSON.stringify( radios ) }` );
+		const rows = viewport.height > viewport.width ? [ radios.slice( 0, 4 ), radios.slice( 4 ) ] : [ radios ];
+		assert.ok( rows.every( row => row.every( box => Math.abs( box.top - row[ 0 ].top ) < 1 ) ), `${ why }: rows ${ JSON.stringify( radios ) }` );
+		if ( rows.length === 2 ) assert.ok( rows[ 1 ][ 0 ].top >= rows[ 0 ][ 0 ].top + 44, `${ why }: the second row under the first ${ JSON.stringify( radios ) }` );
 		const others = await page.locator( '#orrery .orrery-others [data-body]' ).evaluateAll( buttons => buttons.map( b => b.getBoundingClientRect().height ) );
 		assert.ok( others.every( height => height >= 44 ), `${ why }: ${ JSON.stringify( others ) }` );
 		assert.ok( big( await page.locator( '#orrery .orrery-close' ).boundingBox() ), `${ why }: the close button` );
@@ -1042,7 +1048,7 @@ describe( 'World Drive\'s orrery on a phone', () => {
 
 	for ( const viewport of [ { width: 360, height: 640 }, { width: 740, height: 360 } ] ) {
 
-		test( `${ viewport.width } × ${ viewport.height }: the Worlds button tapped; the six in one row; Mars's sheet with Drive in view; Mars tapped there`, async () => {
+		test( `${ viewport.width } × ${ viewport.height }: the Worlds button tapped; the seven in their rows; Mars's sheet with Drive in view; Mars tapped there`, async () => {
 
 			const page = await newPage( { viewport, touch: true } );
 			try {
