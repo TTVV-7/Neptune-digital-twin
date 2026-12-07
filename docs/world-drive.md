@@ -2682,7 +2682,11 @@ were set on the old handling), so neither changes at all.
   spot or a searched place or where the car was put down, or within 93 m of a hardware site. Fewer on
   a phone (the effects' detail), meshes and boxes together.
 - **Tracks and dust.** `src/drive-tracks.js` lays a strip behind each rear wheel, a segment every
-  0.4 m, darker and wider while it slides. Where there's no air to blow them away (the Moon, Vesta,
+  0.4 m, deeper and wider while it slides. Each strip is drawn as a groove pressed into the ground,
+  not a flat colour: it multiplies over the ground ("2x multiply", so 0.5 leaves it as it is), so the
+  ground's own colour and grit show through, and its shader lights a sunk floor with tread, a wall
+  lit by the sun on one side and shaded on the other, and a raised lip at the edges, from the
+  scene's sun. Where there's no air to blow them away (the Moon, Vesta,
   Ceres: `trackLife` Infinity) they stay for good; Mars's thin wind fills them in over 90 s. Each
   wheel keeps its last 1,500 segments (600 m; half that on a phone), the oldest given up first, in
   the group that moves with the ground (carried on the asteroids' recentre), and they're kept when

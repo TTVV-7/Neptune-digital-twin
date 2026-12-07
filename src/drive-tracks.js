@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CustomBlending, DstColorFactor, Matrix3, Mesh, ShaderMaterial, SrcColorFactor, Vector3 } from 'three';
 
 // Tyre tracks on the far worlds' dust (World Drive's Moon, Mars, Vesta, Ceres: drive.js lays them
 // where worlds.js gives a `surface`): a strip pressed into the ground behind each rear wheel, a
@@ -6,12 +6,20 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicMaterial, Vector
 // (longer where there's no air to blow them away). Each wheel's strip is a ring of at most
 // MOST × detail segments, the oldest given up for the newest, all in one mesh laid in `root`: the
 // group that moves with the ground, so a track stays where it was laid as the frame follows the car.
+//
+// Each strip is drawn as a groove, not a flat stripe (since 2026-12-07; one shade of the dust before):
+// across it, a pressed floor with a faint tread, a wall either side lit or shadowed by where the sun
+// is (the scene's DirectionalLight), and a low lip of pushed-up dust along each edge. It's drawn as a
+// "2× multiply" over the ground (the colour it writes, times two, times what's there), so it only
+// lightens or darkens the ground's own colour and grit: the ground shows through every part of it.
 
 const STEP = 0.4;
 const MOST = 1500;
 // How strong a track is: this much, plus `dark` (0..1, how hard it slides) times DARKER.
-const ALPHA = 0.35;
-const DARKER = 0.4;
+const ALPHA = 0.7;
+const DARKER = 0.3;
+// The strip drawn is this much wider than the tyre's, for the lips either side.
+const LIPS = 1.6;
 // Lifted off the ground (m), so it isn't lost in it.
 const LIFT = 0.02;
 // How often (s) the fading is repainted.
@@ -23,6 +31,71 @@ const _a = new Vector3();
 const _b = new Vector3();
 const _c = new Vector3();
 const _d = new Vector3();
+const _n = new Matrix3();
+
+// The groove's shading. Per point: across (-1 one edge, 1 the other), along (m down the track, for the
+// tread), the ground's up and the strip's side (in root's frame), and its strength (0 gone). Each
+// part's brightness is how lit its slope is next to flat ground's, so the sun lights one wall and
+// shades the other; written as half that (0.5 changes nothing under the 2× multiply). (With the
+// logarithmic depth buffer's chunks, as the page's renderer has one: without them the ground hid it.)
+const VERTEX = `
+#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute float across;
+attribute float along;
+attribute float strength;
+attribute vec3 up;
+attribute vec3 side;
+varying float vAcross;
+varying float vAlong;
+varying float vStrength;
+varying vec3 vUp;
+varying vec3 vSide;
+void main() {
+	vAcross = across;
+	vAlong = along;
+	vStrength = strength;
+	vUp = normalize( mat3( modelMatrix ) * up );
+	vSide = normalize( mat3( modelMatrix ) * side );
+	gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+	#include <logdepthbuf_vertex>
+}`;
+const FRAGMENT = `
+#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform vec3 sun;
+varying float vAcross;
+varying float vAlong;
+varying float vStrength;
+varying vec3 vUp;
+varying vec3 vSide;
+float lit( vec3 n ) {
+	return ( max( dot( normalize( n ), sun ), 0.0 ) + 0.25 ) / ( max( dot( vUp, sun ), 0.0 ) + 0.25 );
+}
+// The groove's height across it (0 the middle, 1 the edge): sunk at the middle, rising softly up its
+// walls to a low lip of pushed-up dust, and level with the ground at the edge.
+float sunk( float x ) {
+	return 1.0 - smoothstep( 0.22, 0.62, x );
+}
+float rise( float x ) {
+	float d = ( x - 0.7 ) / 0.15;
+	return - sunk( x ) + 0.35 * exp( - d * d );
+}
+void main() {
+	#include <logdepthbuf_fragment>
+	if ( vStrength <= 0.001 ) discard;
+	float x = abs( vAcross );
+	float s = sign( vAcross );
+	// Its slope, outward, lights it: a wall facing the sun brighter, the other in shade.
+	float e = 0.02;
+	float slope = ( rise( x + e ) - rise( max( x - e, 0.0 ) ) ) / ( x + e - max( x - e, 0.0 ) );
+	float shade = lit( vUp - s * vSide * slope * 0.18 );
+	// The floor pressed firmer, a little darker, with a faint tread of chevrons.
+	float tread = smoothstep( 0.35, 0.5, abs( fract( vAlong * 3.0 + x * 1.2 ) - 0.5 ) * 2.0 );
+	shade *= 1.0 - sunk( x ) * ( 0.12 + 0.06 * tread );
+	shade = clamp( mix( 1.0, shade, vStrength ), 0.2, 1.7 );
+	gl_FragColor = vec4( vec3( 0.5 * shade ), 1.0 );
+}`;
 
 // root: the group to lay them in; life: s a track lasts; colour: the dust's, the track a shade of it;
 // detail: the share of MOST segments kept (fewer on a phone).
@@ -31,26 +104,57 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 	const most = Math.max( 1, Math.round( MOST * detail ) );
 	// Two wheels, each `most` segments of two triangles (6 points), with a colour and alpha each.
 	const segments = most * 2;
-	const positions = new Float32Array( segments * 6 * 3 );
-	const colours = new Float32Array( segments * 6 * 4 );
+	const points = segments * 6;
+	const positions = new Float32Array( points * 3 );
+	const acrosses = new Float32Array( points );
+	const alongs = new Float32Array( points );
+	const strengths = new Float32Array( points );
+	const ups = new Float32Array( points * 3 );
+	const sides = new Float32Array( points * 3 );
 	const geometry = new BufferGeometry();
 	geometry.setAttribute( 'position', new BufferAttribute( positions, 3 ) );
-	geometry.setAttribute( 'color', new BufferAttribute( colours, 4 ) );
-	const material = new MeshBasicMaterial( {
-		vertexColors: true, transparent: true, depthWrite: false,
+	geometry.setAttribute( 'across', new BufferAttribute( acrosses, 1 ) );
+	geometry.setAttribute( 'along', new BufferAttribute( alongs, 1 ) );
+	geometry.setAttribute( 'strength', new BufferAttribute( strengths, 1 ) );
+	geometry.setAttribute( 'up', new BufferAttribute( ups, 3 ) );
+	geometry.setAttribute( 'side', new BufferAttribute( sides, 3 ) );
+	const material = new ShaderMaterial( {
+		uniforms: { sun: { value: new Vector3( 0.4, 0.8, 0.45 ).normalize() } },
+		vertexShader: VERTEX, fragmentShader: FRAGMENT,
+		transparent: true, depthWrite: false, toneMapped: false,
+		blending: CustomBlending, blendSrc: DstColorFactor, blendDst: SrcColorFactor,
 		polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2,
 	} );
 	const mesh = new Mesh( geometry, material );
 	mesh.name = 'tyre-tracks';
 	mesh.frustumCulled = false;
 	mesh.renderOrder = 1;
+	// The sun: the scene's first DirectionalLight, found once, its direction read each frame.
+	let light;
+	mesh.onBeforeRender = ( renderer, scene ) => {
+
+		if ( light === undefined ) {
+
+			light = null;
+			scene.traverse( o => {
+
+				if ( ! light && o.isDirectionalLight ) light = o;
+
+			} );
+
+		}
+
+		if ( light ) material.uniforms.sun.value.subVectors( light.position, light.target.position ).normalize();
+
+	};
 	root.add( mesh );
-	const shade = new Color( colour ).multiplyScalar( 0.55 );
+	// (colour, the dust's, was the stripe's shade: the groove takes the ground's own now.)
+	void colour;
 
 	// Per wheel: its last point and edges, where its ring writes next, and each segment's age and
 	// strength (age Infinity: none there).
 	const wheels = [ 0, 1 ].map( n => ( {
-		base: n * most, last: null, left: new Vector3(), right: new Vector3(), next: 0,
+		base: n * most, last: null, left: new Vector3(), right: new Vector3(), next: 0, along: 0,
 		age: new Float32Array( most ).fill( Infinity ), strength: new Float32Array( most ),
 	} ) );
 	let live = 0;
@@ -78,8 +182,9 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 
 		_dir.subVectors( at, wheel.last );
 		if ( _dir.length() < STEP ) return;
+		const step = _dir.length();
 		_dir.normalize();
-		const w = width * ( 1 + dark );
+		const w = width * ( 1 + dark ) * LIPS;
 		// The first segment's start edges are worked out now, its way known.
 		if ( wheel.pending ) {
 
@@ -92,43 +197,52 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 		const n = wheel.next;
 		const s = wheel.base + n;
 		const p = s * 18;
+		const from = wheel.along;
+		const to = from + step;
 		// (left, right, new left) and (right, new right, new left).
-		for ( const [ k, v ] of [ wheel.left, wheel.right, _c, wheel.right, _d, _c ].entries() ) {
+		const corners = [ [ wheel.left, - 1, from ], [ wheel.right, 1, from ], [ _c, - 1, to ], [ wheel.right, 1, from ], [ _d, 1, to ], [ _c, - 1, to ] ];
+		_side.crossVectors( _dir, up ).normalize();
+		for ( const [ k, [ v, across, along ] ] of corners.entries() ) {
 
 			positions[ p + k * 3 ] = v.x;
 			positions[ p + k * 3 + 1 ] = v.y;
 			positions[ p + k * 3 + 2 ] = v.z;
+			acrosses[ s * 6 + k ] = across;
+			// (Kept small, for the shader's precision: the tread repeats every third of a metre.)
+			alongs[ s * 6 + k ] = along % 300;
+			ups[ p + k * 3 ] = up.x;
+			ups[ p + k * 3 + 1 ] = up.y;
+			ups[ p + k * 3 + 2 ] = up.z;
+			sides[ p + k * 3 ] = _side.x;
+			sides[ p + k * 3 + 1 ] = _side.y;
+			sides[ p + k * 3 + 2 ] = _side.z;
 
 		}
+
+		// A segment straddling the wrap starts afresh rather than smearing the tread.
+		if ( to % 300 < from % 300 ) for ( let k = 0; k < 6; k ++ ) alongs[ s * 6 + k ] = corners[ k ][ 2 ] - from;
+		wheel.along = to % 300;
 
 		if ( wheel.age[ n ] === Infinity ) live ++;
 		wheel.age[ n ] = 0;
 		wheel.strength[ n ] = ALPHA + DARKER * dark;
 		wheel.next = ( n + 1 ) % most;
-		// Only this segment sent to the GPU (its points and its colour), not the whole ring.
+		// Only this segment sent to the GPU, not the whole ring.
 		colour( s, wheel.strength[ n ] );
-		geometry.attributes.position.addUpdateRange( p, 18 );
-		geometry.attributes.color.addUpdateRange( s * 24, 24 );
+		for ( const [ name, size ] of [ [ 'position', 18 ], [ 'up', 18 ], [ 'side', 18 ] ] ) geometry.attributes[ name ].addUpdateRange( p, size );
+		for ( const name of [ 'across', 'along' ] ) geometry.attributes[ name ].addUpdateRange( s * 6, 6 );
+		for ( const name of [ 'position', 'up', 'side', 'across', 'along', 'strength' ] ) geometry.attributes[ name ].needsUpdate = true;
 		wheel.left.copy( _c );
 		wheel.right.copy( _d );
 		wheel.last.copy( at );
-		geometry.attributes.position.needsUpdate = true;
-		geometry.attributes.color.needsUpdate = true;
 
 	}
 
-	// Segment s's six points' colour, at `alpha`.
+	// Segment s's six points' strength (0: gone).
 	function colour( s, alpha ) {
 
-		const c = s * 24;
-		for ( let k = 0; k < 6; k ++ ) {
-
-			colours[ c + k * 4 ] = shade.r;
-			colours[ c + k * 4 + 1 ] = shade.g;
-			colours[ c + k * 4 + 2 ] = shade.b;
-			colours[ c + k * 4 + 3 ] = alpha;
-
-		}
+		for ( let k = 0; k < 6; k ++ ) strengths[ s * 6 + k ] = alpha;
+		geometry.attributes.strength.addUpdateRange( s * 6, 6 );
 
 	}
 
@@ -146,8 +260,8 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 		}
 
 		// (All of it: whatever single segments were waiting go with it.)
-		geometry.attributes.color.clearUpdateRanges();
-		geometry.attributes.color.needsUpdate = true;
+		geometry.attributes.strength.clearUpdateRanges();
+		geometry.attributes.strength.needsUpdate = true;
 		since = 0;
 
 	}
@@ -168,8 +282,15 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 		transform( matrix ) {
 
 			geometry.attributes.position.applyMatrix4( matrix );
-			geometry.attributes.position.clearUpdateRanges();
-			geometry.attributes.position.needsUpdate = true;
+			_n.getNormalMatrix( matrix );
+			geometry.attributes.up.applyNormalMatrix( _n );
+			geometry.attributes.side.applyNormalMatrix( _n );
+			for ( const name of [ 'position', 'up', 'side' ] ) {
+
+				geometry.attributes[ name ].clearUpdateRanges();
+				geometry.attributes[ name ].needsUpdate = true;
+
+			}
 			for ( const wheel of wheels ) {
 
 				wheel.last?.applyMatrix4( matrix );
