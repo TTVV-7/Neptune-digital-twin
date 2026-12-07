@@ -2879,6 +2879,116 @@ describe( 'World Drive Supporter Pass', () => {
 
 	} );
 
+	// Buying signed out (POST /api/guest): a guest account for the browser, the pass on it as soon as
+	// it's paid, the purchase's email's too, and folded into whichever account signs in there.
+	describe( 'buying without signing in', () => {
+
+		// (Days of their own, long after the other tests'.)
+		const GUEST_DAY = PASS_DAY + 400 * DAY;
+		const cookieOf = res => {
+
+			const token = /^__Host-wd_session=([\w-]{43});/.exec( res.headers.get( 'Set-Cookie' ) ?? '' )?.[ 1 ];
+			return token ? `__Host-wd_session=${ token }` : null;
+
+		};
+		const guest = async ( { cookie, ip, time = GUEST_DAY } = {} ) => {
+
+			const res = await send( 'POST', '/api/guest', {}, { cookie, ip, time } );
+			return { ...res, cookie: cookieOf( res ) ?? cookie };
+
+		};
+
+		test( 'a guest account: signed out, nothing of anyone in it, its own clientReferenceId, and the pass here as soon as it\'s paid', async () => {
+
+			const gina = await guest();
+			assert.equal( gina.status, 200, gina.text );
+			assert.match( gina.headers.get( 'Set-Cookie' ), /HttpOnly; SameSite=Lax; Secure/ );
+			const reference = gina.json.purchase.clientReferenceId;
+			assert.match( reference, /^\d+$/ );
+			assert.deepEqual( gina.json, { signedIn: false, guest: true, supporter: false, purchase: { enabled: true, link: PASS_LINK, price: 'CA$19.99', monthly: { link: MONTH_LINK, price: 'CA$1.99/month' }, day: { link: DAY_LINK, price: 'CA$0.99' }, clientReferenceId: reference } } );
+			assert.deepEqual( server.d1( `SELECT email, name, guest, google_sub LIKE 'none:guest:%' AS none FROM accounts WHERE id = ${ reference }` ), [ { email: '', name: '', guest: 1, none: 1 } ] );
+			assert.deepEqual( ( await me( gina.cookie, GUEST_DAY ) ).json, gina.json );
+			// Asked again from that browser: the same account, nothing new made, no new cookie.
+			const again = await guest( { cookie: gina.cookie } );
+			assert.equal( again.json.purchase.clientReferenceId, reference );
+			assert.equal( again.headers.get( 'Set-Cookie' ), null );
+			// It's no one signed in: nothing that changes an account takes it.
+			assert.equal( ( await send( 'POST', '/api/account/email', { email: 'x@example.com' }, { cookie: gina.cookie, time: GUEST_DAY } ) ).status, 401 );
+			assert.equal( ( await send( 'POST', '/api/player/mine', {}, { cookie: gina.cookie, time: GUEST_DAY } ) ).status, 401 );
+			// Paid (a day pass): the pass in this browser straight away, still signed out.
+			assert.equal( ( await webhook( server, checkout( 'gina', { reference, email: 'gina@example.com', link: DAY_LINK_ID } ), { time: GUEST_DAY } ) ).status, 200 );
+			assert.deepEqual( server.d1( 'SELECT account_id, email, pass FROM purchases WHERE checkout_session = \'cs_test_gina\'' ), [ { account_id: Number( reference ), email: 'gina@example.com', pass: 'day' } ] );
+			const paid = ( await me( gina.cookie, GUEST_DAY + HOUR ) ).json;
+			assert.deepEqual( [ paid.signedIn, paid.guest, paid.supporter, paid.dayPassUntil ], [ false, true, true, GUEST_DAY + DAY ] );
+			// Its drives are a supporter's.
+			const drive = await call( server, '/api/visit', { method: 'POST', headers: { Origin: server.base, 'Content-Type': 'application/json', Cookie: gina.cookie }, body: JSON.stringify( { token: TOKEN } ), ip: nextIp(), time: GUEST_DAY + HOUR } );
+			assert.equal( drive.json.left, 29 );
+			// On another device, a Google account with the email paid with has it too, and the guest
+			// browser keeps it.
+			const elsewhere = await signIn( { sub: '1901', email: 'gina@example.com', name: 'Gina' }, { time: GUEST_DAY + HOUR } );
+			assert.equal( elsewhere.json.supporter, true );
+			assert.equal( ( await me( gina.cookie, GUEST_DAY + HOUR ) ).json.supporter, true );
+			// Another Google account isn't given it.
+			assert.equal( ( await signIn( { sub: '1902', email: 'not.gina@example.com', name: 'Not Gina' }, { time: GUEST_DAY + HOUR } ) ).json.supporter, false );
+
+		} );
+
+		test( 'signing in on the guest browser folds the guest account, and what it bought, into the account signed in to', async () => {
+
+			const hal = await guest( { time: GUEST_DAY } );
+			const reference = hal.json.purchase.clientReferenceId;
+			assert.equal( ( await webhook( server, checkout( 'hal_guest', { reference, email: 'hal.paid@example.com' } ), { time: GUEST_DAY } ) ).status, 200 );
+			// Signed in with a Google account whose email isn't the one paid with: the pass comes along.
+			const signed = await signIn( { sub: '1911', email: 'hal.guest@example.com', name: 'Hal' }, { cookie: hal.cookie, time: GUEST_DAY + HOUR } );
+			assert.equal( signed.status, 200, signed.text );
+			assert.deepEqual( [ signed.json.signedIn, signed.json.guest, signed.json.supporter ], [ true, undefined, true ] );
+			const [ { id } ] = server.d1( 'SELECT id FROM accounts WHERE google_sub = \'1911\'' );
+			assert.deepEqual( server.d1( 'SELECT account_id FROM purchases WHERE checkout_session = \'cs_test_hal_guest\'' ), [ { account_id: id } ] );
+			assert.deepEqual( server.d1( `SELECT COUNT(*) AS n FROM accounts WHERE id = ${ reference }` ), [ { n: 0 } ] );
+			// The guest's session went with it; the browser's new one is the account's, on any device.
+			assert.equal( ( await me( hal.cookie, GUEST_DAY + HOUR ) ).json.supporter, false );
+			assert.equal( ( await me( signed.cookie, GUEST_DAY + HOUR ) ).json.supporter, true );
+			assert.equal( ( await signIn( { sub: '1911', email: 'hal.guest@example.com', name: 'Hal' }, { time: GUEST_DAY + 2 * HOUR } ) ).json.supporter, true );
+			// A username's sign-up folds one in the same way.
+			const ivy = await guest( { time: GUEST_DAY } );
+			assert.equal( ( await webhook( server, checkout( 'ivy_guest', { reference: ivy.json.purchase.clientReferenceId, email: 'ivy.paid@example.com' } ), { time: GUEST_DAY } ) ).status, 200 );
+			const up = await send( 'POST', '/api/account/sign-up', { username: 'Ivy_Guest', password: 'a long enough password 7', token: TOKEN }, { cookie: ivy.cookie, time: GUEST_DAY + HOUR } );
+			assert.equal( up.status, 200, up.text );
+			assert.deepEqual( [ up.json.signedIn, up.json.username, up.json.supporter ], [ true, 'Ivy_Guest', true ] );
+
+		} );
+
+		test( 'a guest account nothing was bought with is gone after a week; one that bought stays', async () => {
+
+			const unpaid = await guest( { time: GUEST_DAY + 2 * DAY } );
+			const paid = await guest( { time: GUEST_DAY + 2 * DAY } );
+			const ids = [ unpaid, paid ].map( res => Number( res.json.purchase.clientReferenceId ) );
+			assert.equal( ( await webhook( server, checkout( 'kept_guest', { reference: String( ids[ 1 ] ), email: 'kept@example.com' } ), { time: GUEST_DAY + 2 * DAY } ) ).status, 200 );
+			// Six days on, both still there.
+			await guest( { time: GUEST_DAY + 8 * DAY } );
+			assert.deepEqual( server.d1( `SELECT id FROM accounts WHERE id IN ( ${ ids } ) ORDER BY id` ).map( row => row.id ), ids );
+			// Past the week, as the next guest account is made: the unpaid one, and its session, gone.
+			await guest( { time: GUEST_DAY + 9 * DAY + MINUTE } );
+			assert.deepEqual( server.d1( `SELECT id FROM accounts WHERE id IN ( ${ ids } )` ).map( row => row.id ), [ ids[ 1 ] ] );
+			assert.deepEqual( server.d1( `SELECT COUNT(*) AS n FROM sessions WHERE account_id = ${ ids[ 0 ] }` ), [ { n: 0 } ] );
+			assert.deepEqual( ( await me( unpaid.cookie, GUEST_DAY + 9 * DAY + MINUTE ) ).json, { signedIn: false, supporter: false, purchase: { enabled: true, link: PASS_LINK, price: 'CA$19.99', monthly: { link: MONTH_LINK, price: 'CA$1.99/month' }, day: { link: DAY_LINK, price: 'CA$0.99' } } } );
+			assert.equal( ( await me( paid.cookie, GUEST_DAY + 9 * DAY + MINUTE ) ).json.supporter, true );
+
+		} );
+
+		test( 'a visitor makes 20 guest accounts a day', async () => {
+
+			const ip = nextIp();
+			for ( let i = 1; i <= 20; i ++ ) assert.equal( ( await guest( { ip, time: GUEST_DAY + 20 * DAY } ) ).status, 200, `guest ${ i }` );
+			const over = await guest( { ip, time: GUEST_DAY + 20 * DAY } );
+			assert.equal( over.status, 429 );
+			assert.equal( over.headers.get( 'Set-Cookie' ), null );
+			assert.equal( ( await guest( { ip, time: GUEST_DAY + 21 * DAY } ) ).status, 200 );
+
+		} );
+
+	} );
+
 } );
 
 // The webhook keeps payments whether or not buying is on, and with SUPPORTER_PAYMENT_LINK_ID set
@@ -2913,6 +3023,11 @@ describe( 'World Drive Supporter Pass, with a link id and no sign-in', () => {
 		const res = await call( server, '/api/session', { method: 'POST', headers: { Origin: server.base, 'Content-Type': 'application/json' }, body: '{"credential":"x"}' } );
 		assert.equal( res.status, 503 );
 		assert.equal( res.headers.get( 'Set-Cookie' ), null );
+
+		// Nor a guest account to buy with.
+		const guest = await call( server, '/api/guest', { method: 'POST', headers: { Origin: server.base, 'Content-Type': 'application/json' }, body: '{}' } );
+		assert.equal( guest.status, 503 );
+		assert.equal( guest.headers.get( 'Set-Cookie' ), null );
 
 	} );
 

@@ -28,6 +28,12 @@ const cookies = sessionCookies( 'wd_session' );
 // nobody signing in for themselves comes near it (a whole school on one address included).
 export const SIGN_INS_DAILY = 50;
 const LINKS_DAILY = 20;
+// Guest accounts (POST /api/guest) a visitor may make in a day, an IPv6 one by its /48 as above: a
+// buyer needs one, so this only keeps a script from filling the database with them.
+export const GUESTS_DAILY = 20;
+// A guest account nothing was bought with is deleted once it's this many days old (as the next
+// guest account is made), its session with it.
+export const GUEST_DAYS = 7;
 
 // POST /api/session { credential }: what /api/me says (now signed in), with the session cookie.
 export async function signIn( { request, env, url, limits, now } ) {
@@ -52,13 +58,23 @@ export async function signIn( { request, env, url, limits, now } ) {
 // The answer to a sign-in to the account `id` (Google's here, a username's in logins.js): what
 // /api/me says, with a new session's cookie. A fresh session every time, replacing any this browser
 // had, and expired ones are tidied away.
+//
+// A guest account this browser had (POST /api/guest: a pass bought here signed out) is folded into
+// the account signed in to first: its purchases (and any subscription heard of for it) become that
+// account's, and the guest account is deleted, its session with it. Only this browser's guest
+// account, by its session, and never one signed in to itself.
 export async function signedIn( { request, env, url, now }, id ) {
 
 	const db = database( env );
 	const token = randomToken( 32 );
 	const old = cookies.read( request, url );
+	const oldHash = old ? await sha256Hex( old ) : '';
+	const guest = 'SELECT s.account_id FROM sessions s JOIN accounts g ON g.id = s.account_id WHERE s.token_hash = ?1 AND g.guest = 1 AND g.id <> ?2';
 	await db.batch( [
-		db.prepare( 'DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?' ).bind( now, old ? await sha256Hex( old ) : '' ),
+		db.prepare( `UPDATE purchases SET account_id = ?2 WHERE account_id IN ( ${ guest } )` ).bind( oldHash, id ),
+		db.prepare( `UPDATE subscriptions SET account_id = ?2 WHERE account_id IN ( ${ guest } )` ).bind( oldHash, id ),
+		db.prepare( `DELETE FROM accounts WHERE id IN ( ${ guest } )` ).bind( oldHash, id ),
+		db.prepare( 'DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?' ).bind( now, oldHash ),
 		db.prepare( 'INSERT INTO sessions ( token_hash, account_id, created_at, expires_at ) VALUES ( ?, ?, ?, ? )' )
 			.bind( await sha256Hex( token ), id, now, now + SESSION_SECONDS * 1000 ),
 	] );
@@ -106,18 +122,44 @@ export async function signOut( { request, env, url } ) {
 
 // What's read of an account wherever it's used: its id, its Google email and name ('' with no
 // Google account linked), whether Google is linked, and its username (null without one).
-const ACCOUNT = `SELECT accounts.id, accounts.email, accounts.name, accounts.google_sub NOT LIKE 'none:%' AS google, logins.username, accounts.contact_email
-	FROM accounts LEFT JOIN logins ON logins.account_id = accounts.id`;
+const ACCOUNT = `SELECT accounts.id, accounts.email, accounts.name, accounts.google_sub NOT LIKE 'none:%' AS google, logins.username, accounts.contact_email,
+	accounts.guest FROM accounts LEFT JOIN logins ON logins.account_id = accounts.id`;
 
-// The signed-in account ({ id, email, name, google, username }), or null: none without a session
-// cookie or a database. (Without Google's sign-in set up a username's can still have made one.)
-export async function currentAccount( { request, env, url, now } ) {
+// The signed-in account ({ id, email, name, google, username, guest }), or null: none without a
+// session cookie or a database. (Without Google's sign-in set up a username's can still have made
+// one.) A guest account (POST /api/guest) is no one signed in, so it's null too, unless `guests`:
+// for what only a pass is asked of (/api/me, a visit, the weather), never for changing an account.
+export async function currentAccount( { request, env, url, now }, { guests = false } = {} ) {
 
 	if ( ! env.DB ) return null;
 	const token = cookies.read( request, url );
 	if ( ! token ) return null;
 	return await env.DB.prepare( `${ ACCOUNT } JOIN sessions ON sessions.account_id = accounts.id
-		WHERE sessions.token_hash = ? AND sessions.expires_at > ?` ).bind( await sha256Hex( token ), now ).first();
+		WHERE sessions.token_hash = ? AND sessions.expires_at > ? ${ guests ? '' : 'AND accounts.guest = 0' }` ).bind( await sha256Hex( token ), now ).first();
+
+}
+
+// POST /api/guest: a guest account for this browser, to buy the pass with signed out (its id the
+// checkout's client_reference_id, so the pass is on this browser as soon as it's paid), with a
+// session cookie; answers /api/me's body (signedIn false, guest true). A browser with an account
+// (a guest one or not) is answered with it, and nothing's made. Only while buying is set up; a
+// visitor's GUESTS_DAILY are counted (429). Guest accounts nothing was bought with are deleted
+// after GUEST_DAYS, here.
+export async function guestCheckout( context ) {
+
+	const { request, env, limits, now } = context;
+	if ( ! env.DB || ! purchaseFor( env, null ).enabled ) throw new HttpError( 503, 'Buying isn\'t set up' );
+	const holder = await currentAccount( context, { guests: true } );
+	if ( holder ) return json( await meFor( env, holder, now ) );
+	await takeTurn( limits, request, 'guest', now, GUESTS_DAILY, 48 );
+	const db = database( env );
+	const [ , made ] = await db.batch( [
+		db.prepare( `DELETE FROM accounts WHERE guest = 1 AND created_at < ? AND NOT EXISTS ( SELECT 1 FROM purchases WHERE account_id = accounts.id )
+			AND NOT EXISTS ( SELECT 1 FROM subscriptions WHERE account_id = accounts.id )` ).bind( now - GUEST_DAYS * 24 * 60 * 60 * 1000 ),
+		db.prepare( 'INSERT INTO accounts ( google_sub, email, name, created_at, last_login_at, guest ) VALUES ( ?, \'\', \'\', ?, ?, 1 ) RETURNING id' )
+			.bind( `none:guest:${ randomToken( 16 ) }`, now, now ),
+	] );
+	return signedIn( context, made.results[ 0 ].id );
 
 }
 
@@ -136,9 +178,13 @@ export async function accountById( db, id ) {
 // subscription's (manage: Stripe's portal, to cancel it or change the card). google: whether a Google account is linked (name and email
 // are its, '' without one); username: the account's own username, or null (it's shown to its owner
 // only, never on the boards).
+//
+// A guest account (POST /api/guest) is signed out: { signedIn: false, guest: true, supporter,
+// subscribed?, dayPassUntil?, purchase } with its own clientReferenceId, so what's bought in this
+// browser is its until someone signs in here.
 export async function getMe( context ) {
 
-	return json( await meFor( context.env, await currentAccount( context ), context.now ) );
+	return json( await meFor( context.env, await currentAccount( context, { guests: true } ), context.now ) );
 
 }
 
@@ -146,6 +192,15 @@ export async function meFor( env, account, now = Date.now() ) {
 
 	if ( ! account ) return { signedIn: false, supporter: false, purchase: purchaseFor( env, null ) };
 	const pass = await supporterPass( env, account, now );
+	if ( account.guest ) {
+
+		return {
+			signedIn: false, guest: true, supporter: pass.supporter, ...( pass.subscribed ? { subscribed: true } : {} ),
+			...( pass.dayPassUntil ? { dayPassUntil: pass.dayPassUntil } : {} ), purchase: purchaseFor( env, account ),
+		};
+
+	}
+
 	return {
 		signedIn: true, name: account.name, email: account.email, google: !! account.google, username: account.username ?? null, contactEmail: account.contact_email ?? '',
 		supporter: pass.supporter, ...( pass.subscribed ? { subscribed: true } : {} ), ...( pass.dayPassUntil ? { dayPassUntil: pass.dayPassUntil } : {} ),

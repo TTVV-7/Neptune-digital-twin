@@ -276,10 +276,12 @@ export function hasPass( account, emails ) {
 
 }
 
-// SQL: the purchase `u` is the account `a`'s (bought signed in as it, or with its Google email).
+// SQL: the purchase `u` is the account `a`'s (bought signed in as it, or with its Google email: one
+// bought signed out, nobody's or a guest account's, is the guest browser's and the email's both).
 function ownPurchase( u, a ) {
 
-	return `( ${ u }.account_id = ${ a }.id OR ( ${ u }.account_id IS NULL AND ${ u }.email = ${ a }.email AND ${ a }.email <> '' ) )`;
+	return `( ${ u }.account_id = ${ a }.id OR ( ( ${ u }.account_id IS NULL OR EXISTS ( SELECT 1 FROM accounts g WHERE g.id = ${ u }.account_id AND g.guest = 1 ) )
+		AND ${ u }.email = ${ a }.email AND ${ a }.email <> '' ) )`;
 
 }
 

@@ -59,9 +59,10 @@ const FACTS = [
 	// Scores that made a new best on a board: the scores log has only those, and only for KEEP_SCORES.
 	[ 'scores', `SELECT date( created_at / 1000, 'unixepoch' ) AS day, 'new_best' AS key, COUNT(*) AS n FROM scores
 		WHERE created_at >= ?1 AND created_at < ?2 GROUP BY day` ],
-	// Accounts made: Google accounts signed in for the first time, and accounts made with a username.
+	// Accounts made: Google accounts signed in for the first time, and accounts made with a username
+	// (not the guest accounts made to buy the pass signed out, accounts.js's guestCheckout).
 	[ 'accounts', `SELECT date( created_at / 1000, 'unixepoch' ) AS day, 'new' AS key, COUNT(*) AS n FROM accounts
-		WHERE created_at >= ?1 AND created_at < ?2 GROUP BY day` ],
+		WHERE created_at >= ?1 AND created_at < ?2 AND guest = 0 GROUP BY day` ],
 	// Purchases recorded and not taken back, by what they were (KIND: 'day', 'monthly', 'lifetime',
 	// 'build', 'granted' or 'other'), and their money by currency, in its smallest unit (cents): a
 	// refund or a chargeback takes a purchase out of all of them. revenue is what the buyer paid, tax
@@ -105,7 +106,7 @@ const SALES = `SELECT x.*, ( SELECT name FROM players WHERE account_id = x.owner
 // bought and not refunded, or in SUPPORTER_EMAILS), and Supporter Passes not taken back that nobody
 // has signed in for yet (bought before signing in, or given by hand, to an email no account has; an
 // account with no Google account has no email, '', which claims nothing). Counts only.
-const TOTALS = `SELECT ( SELECT COUNT(*) FROM players ) AS players, ( SELECT COUNT(*) FROM accounts ) AS accounts,
+const TOTALS = `SELECT ( SELECT COUNT(*) FROM players ) AS players, ( SELECT COUNT(*) FROM accounts WHERE guest = 0 ) AS accounts,
 	( SELECT COUNT(*) FROM accounts a WHERE a.google_sub NOT LIKE 'none:%' AND NOT EXISTS ( SELECT 1 FROM logins WHERE account_id = a.id ) ) AS google_only,
 	( SELECT COUNT(*) FROM accounts a JOIN logins l ON l.account_id = a.id WHERE a.google_sub LIKE 'none:%' ) AS password_only,
 	( SELECT COUNT(*) FROM accounts a JOIN logins l ON l.account_id = a.id WHERE a.google_sub NOT LIKE 'none:%' ) AS both_ways,

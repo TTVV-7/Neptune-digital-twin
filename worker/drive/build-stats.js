@@ -41,7 +41,7 @@ const isBuild = id => `( EXISTS ( SELECT 1 FROM subscriptions bs WHERE bs.id = $
 const FACTS = [
 	// Accounts made (World Drive's accounts are one: the game's and Build's together).
 	[ 'accounts', `SELECT date( created_at / 1000, 'unixepoch' ) AS day, 'new' AS key, COUNT(*) AS n FROM accounts
-		WHERE created_at >= ?1 AND created_at < ?2 GROUP BY day` ],
+		WHERE created_at >= ?1 AND created_at < ?2 AND guest = 0 GROUP BY day` ],
 	// 3D map views by plan ('free' or 'pro'; the owner's aren't kept): each a billed Google session.
 	[ 'build_views', `SELECT date( at / 1000, 'unixepoch' ) AS day, tier AS key, COUNT(*) AS n FROM build_views
 		WHERE at >= ?1 AND at < ?2 GROUP BY day, tier` ],
