@@ -7,6 +7,7 @@ import {
 import { BELT, BODIES, DRIVE_BODIES, ICONS, OTHER_BODIES, SUN, bodyById, EARTH_GRAVITY } from './orrery-bodies.js';
 import { PLACES_ON } from './world-places.js';
 import { WORLDS, WORLD_IDS, onWorld } from './worlds.js';
+import { isPro } from './pro.js';
 import { LAST_WORLD, readStored, writeStored } from './orrery-first.js';
 
 // The orrery: the Sun's family, the worlds you can drive on picked from it (docs/world-drive.md,
@@ -511,7 +512,8 @@ export function createOrrery( {
 		sheet.note.textContent = ! drivable ? ( body.ground === 'later' ? 'Coming later, maybe.' : 'Nothing to land on.' )
 			: closed ? 'The Earth is used up for today: this visit\'s Earth drives are spent.'
 				: shut ? 'The Earth uses one of today\'s free Earth drives (Google\'s 3D tiles). Picking it reloads the page.'
-					: id !== 'earth' ? `Gravity there is ${ +body.gravity.toFixed( 2 ) } m/s², so every bump is a long, slow hop.` : '';
+					: WORLDS[ id ]?.pass && ! isPro() ? `For supporters: ${ WORLDS[ id ].the } comes with the Supporter Pass. Gravity there is ${ +body.gravity.toFixed( 2 ) } m/s².`
+						: id !== 'earth' ? `Gravity there is ${ +body.gravity.toFixed( 2 ) } m/s², so every bump is a long, slow hop.` : '';
 		sheet.note.classList.toggle( 'closed', closed );
 		sheet.hint.textContent = shut === 'later-hint' ? 'Today\'s free Earth drive may be used up.' : '';
 		fillExtra( id );
@@ -522,7 +524,7 @@ export function createOrrery( {
 		if ( drivable ) {
 
 			sheet.drive.replaceChildren(
-				el( 'span', { text: here ? `Back to ${ WORLDS[ id ].the }` : `Drive ${ onWorld( id ) }` } ),
+				el( 'span', { text: here ? `Back to ${ WORLDS[ id ].the }` : `${ WORLDS[ id ]?.pass && ! isPro() ? '⭐ ' : '' }Drive ${ onWorld( id ) }` } ),
 				el( 'span', { 'aria-hidden': 'true', text: '→' } ) );
 
 		}

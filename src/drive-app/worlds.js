@@ -18,6 +18,7 @@ export const VESTA = 'vesta';
 export const CERES = 'ceres';
 export const MERCURY = 'mercury';
 export const VENUS = 'venus';
+export const PHOBOS = 'phobos';
 
 // The Moon's made-up ground (body-height.js): craters of thirteen sizes, from 12.8 km across down to
 // 3 m, as many of each as the Moon has, most old and worn, a few fresh and bright; and four layers of
@@ -78,6 +79,22 @@ const VESTA_GROUND = {
 	// metres into the sky.
 	bumps: { waves: [ [ 12, 0.1 ], [ 6, 0.04 ] ], patch: 900 },
 	seed: 2,
+};
+
+// Phobos's: a rubble pile 22 km across, its craters crowded and fresh-edged (in so little gravity
+// nothing slumps), its grooves a few hundred metres wide; the shape model's 100 m pixels show the
+// biggest craters, so from 250 m cubes down, and gentle rolls under them.
+const PHOBOS_GROUND = {
+	cells: MOON_GROUND.cells,
+	presence: [ 0, 0, 0, 0, 0, 0, 0, 0.55, 0.7, 0.8, 0.8, 0.8, 0.8 ],
+	fresh: [ 0.2, 0.8, 2 ],
+	bright: { above: 0.55, by: 0.4 },
+	depth: { small: 0.2, large: 0.16, across: 400 },
+	lip: 0.03,
+	floor: { across: 150, depth: - 0.7 },
+	rolls: [ [ 300, 4 ], [ 90, 1 ], [ 30, 0.25 ], [ 10, 0.05 ] ],
+	bumps: { waves: [ [ 12, 0.1 ], [ 6, 0.04 ] ], patch: 600 },
+	seed: 6,
 };
 
 // Ceres's: icier and softer, fewer small craters and gentler bowls (its ice creeps and fills them);
@@ -247,6 +264,9 @@ export const WORLDS = {
 	},
 	mercury: {
 		id: MERCURY,
+		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
+		pass: true,
+		blurb: 'Mercury, its Caloris basin and cliffs 3 km high',
 		name: 'Mercury',
 		the: 'Mercury',
 		// The sphere MESSENGER's map (the USGS's global DEM) gives its heights over.
@@ -271,6 +291,9 @@ export const WORLDS = {
 	},
 	venus: {
 		id: VENUS,
+		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
+		pass: true,
+		blurb: 'Venus, Maxwell Montes and its volcanoes under an orange sky',
 		name: 'Venus',
 		the: 'Venus',
 		// Its mean radius, the IAU's (Magellan's heights, over 6,051.0 km, are taken down to it).
@@ -299,6 +322,13 @@ export const WORLDS = {
 export const WORLD_IDS = Object.keys( WORLDS );
 // The worlds made in the page, the free ones.
 export const OFF_EARTH = WORLD_IDS.filter( id => id !== EARTH );
+// The worlds only the Supporter Pass drives on (main.js's setWorld asks for it; the orrery shows a lock),
+// and those free for everyone, pass or not: what the free player's notices name.
+export const PASS_WORLDS = OFF_EARTH.filter( id => WORLDS[ id ].pass );
+export const FREE_OFF_EARTH = OFF_EARTH.filter( id => ! WORLDS[ id ].pass );
+// How many drop-ins on the Earth a page with a free Earth drive has (main.js): the Supporter Pass
+// drops in as often as it likes.
+export const FREE_EARTH_DROPS = 3;
 // Where a visit with no Earth drive left opens (boot.js).
 export const FALLBACK = MOON;
 

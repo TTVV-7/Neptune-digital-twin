@@ -11,7 +11,7 @@ import { Ground } from './spawn.js';
 import { createTestGlobe, placeBody, placeEarth } from './test-globe.js';
 import { levelFrame, levelled } from './level.js';
 import { createBody, LOOKS } from './body.js';
-import { EARTH, FALLBACK, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
+import { EARTH, FALLBACK, FREE_EARTH_DROPS, FREE_OFF_EARTH, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
@@ -1204,7 +1204,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( state.mode === 'globe' ) flyToPlace( place );
 
 	} );
-	// (The free worlds by name: "the Moon, Mars, Vesta and Ceres".)
+	// (The free worlds by name: "the Moon, Mars, Vesta and Ceres".) A free Earth drive's drop-ins are
+	// counted from here (earthDropAllowed).
+	let earthMetered = false;
+	let earthDrops = 0;
 	drivesLeft( left );
 
 	// The orrery (see openOrrery), once it's loaded: told of new counts and party changes from here on.
@@ -1734,6 +1737,19 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	async function setWorld( next, { at = null } = {} ) {
 
 		if ( state.mode !== 'globe' || ! WORLDS[ next ] ) return false;
+		// A world only the Supporter Pass drives on (worlds.js's PASS_WORLDS): its sheet, saying so.
+		// (Whether this is a supporter is known once their account's been asked: a link straight to one
+		// of these worlds waits for that, so a supporter's isn't turned away as it starts.)
+		if ( WORLDS[ next ].pass && ! isPro() ) await supporter?.known;
+		if ( WORLDS[ next ].pass && ! isPro() ) {
+
+			panel.setWorld( world );
+			stats.add( 'pass', 'pitch' );
+			openPass( `${ TheWorld( next ) } is for supporters: get the Supporter Pass to drive there.` );
+			return false;
+
+		}
+
 		// No Earth this visit (earthClosed): boot.js says why, or reloads the page there (a plain load's
 		// orrery, another world's link), taking `at` (a place, or a challenge) with it.
 		if ( earthClosed && next === EARTH ) {
@@ -1898,11 +1914,36 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// or the owner's, uncounted), said when there are only a couple.
 	function drivesLeft( left ) {
 
-		if ( left !== null && left <= 2 ) screens.toast( left === 0 ? `This is today's free Earth drive: drop in anywhere as often as you like while this page stays open. Reload and it's ${ listOf( OFF_EARTH ) } until tomorrow.` : `${ left } more Earth drive${ left === 1 ? '' : 's' } today after this one.`, left === 0 ? 8000 : 5000 );
+		if ( left !== null ) earthMetered = true;
+		if ( left !== null && left <= 2 ) screens.toast( left === 0 ? `This is today's free Earth drive: ${ FREE_EARTH_DROPS } drop-ins while this page stays open. After that it's ${ listOf( FREE_OFF_EARTH ) } until tomorrow, or the Supporter Pass.` : `${ left } more Earth drive${ left === 1 ? '' : 's' } today after this one.`, left === 0 ? 8000 : 5000 );
 
 	}
 
 	// --- dropping in ---
+
+	// A free Earth drive (one the Worker counted: its `left` wasn't null) has FREE_EARTH_DROPS drop-ins
+	// on the Earth this page; the Supporter Pass's and the owner's (null) as many as they like. Google
+	// bills each drop-in's tiles, so the page's one free drive isn't a whole day's tour of the Earth.
+	// Whether this drop-in on the Earth may go: counted if so, else the pass's sheet saying why. A
+	// challenge's start (and its retries) isn't counted: it's at a place of its own, not a tour.
+	function earthDropAllowed( place ) {
+
+		if ( ! earthMetered || isPro() || place.challenge ) return true;
+		if ( earthDrops < FREE_EARTH_DROPS ) {
+
+			earthDrops ++;
+			const left = FREE_EARTH_DROPS - earthDrops;
+			if ( left <= 1 ) screens.toast( left === 0 ? 'Your last free drop-in on the Earth today.' : '1 free drop-in on the Earth left today.', 5000 );
+			return true;
+
+		}
+
+		stats.add( 'pass', 'pitch' );
+		stats.add( 'problem', 'drops_used' );
+		openPass( `You've used today's ${ FREE_EARTH_DROPS } free drop-ins on the Earth. ${ listOf( FREE_OFF_EARTH ).replace( /^./, c => c.toUpperCase() ) } are free, or keep driving the Earth with the Supporter Pass.` );
+		return false;
+
+	}
 
 	async function dropIn( place ) {
 
@@ -1944,6 +1985,15 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				return;
 
 			}
+
+		}
+
+		if ( ! earthDropAllowed( place ) ) {
+
+			state.drop = null;
+			if ( opening ) screens.hideLoading();
+			setMode( 'globe' );
+			return;
 
 		}
 

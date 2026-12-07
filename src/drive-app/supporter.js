@@ -375,12 +375,13 @@ function refresh() {
 function update( next ) {
 
 	me = next;
-	if ( me.supporter && ! isPro() ) {
+	// (The owner's accounts too: everything the pass has, its worlds among it.)
+	if ( ( me.supporter || me.owner ) && ! isPro() ) {
 
 		unlockedHere = true;
 		setPro( true );
 
-	} else if ( ! me.supporter && unlockedHere ) {
+	} else if ( ! me.supporter && ! me.owner && unlockedHere ) {
 
 		// Signed out, or refunded.
 		unlockedHere = false;

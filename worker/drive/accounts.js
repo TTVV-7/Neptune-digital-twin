@@ -6,6 +6,7 @@ import { authenticate, credentials, database, takeTurn } from './players.js';
 import { NUMBERS, readTallies } from '../../src/drive-app/achievement-rules.js';
 import { purchaseFor, supporterPass } from './supporter.js';
 import { googleClientId } from './settings.js';
+import { isAdmin } from './admin.js';
 
 // World Drive's accounts (docs/world-drive.md): "Sign in with Google", or a username and a password
 // (logins.js), for the Supporter Pass, so a pass bought once is yours in any browser, and for the
@@ -149,6 +150,8 @@ export async function meFor( env, account, now = Date.now() ) {
 		signedIn: true, name: account.name, email: account.email, google: !! account.google, username: account.username ?? null, contactEmail: account.contact_email ?? '',
 		supporter: pass.supporter, ...( pass.subscribed ? { subscribed: true } : {} ), ...( pass.dayPassUntil ? { dayPassUntil: pass.dayPassUntil } : {} ),
 		purchase: purchaseFor( env, account ),
+		// The owner's accounts (ADMIN_EMAILS) have everything the pass has, the pass's worlds among it.
+		...( isAdmin( env, account ) ? { owner: true } : {} ),
 	};
 
 }

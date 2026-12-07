@@ -263,6 +263,25 @@ dialog#pass {
 	text-shadow: 0 2px 12px rgba( 0, 0, 0, 0.5 );
 }
 
+/* What asked for the pass (openPass's why): a world only it drives on, the page's drop-ins used. */
+#pass .why {
+	margin: 0 0 10px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: rgba( 255, 200, 60, 0.14 );
+	border: 1px solid var( --gold );
+	color: #fff;
+	font-weight: 700;
+}
+
+#pass .why[hidden] {
+	display: none;
+}
+
+#pass .worlds {
+	background: linear-gradient( 160deg, rgba( 214, 140, 47, 0.24 ), var( --chip ) 70% );
+}
+
 #pass .lead {
 	margin: 0 0 14px;
 	color: var( --muted );

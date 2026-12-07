@@ -2,12 +2,12 @@
 // full-screen notices (today's drives used up, the robot check, maps off, errors), the drop-in's
 // loading card, the pause menu, the keys card and short messages.
 
-import { listOf, MOON, OFF_EARTH, onWorld } from './worlds.js';
+import { FREE_OFF_EARTH, listOf, MOON, onWorld } from './worlds.js';
 import { artFor, artUrl } from './wait-art.js';
 
 const $ = id => document.getElementById( id );
 // "The Moon, Mars, Vesta and Ceres": every world but the Earth (all free), for the used-up notice.
-const FREE = listOf( OFF_EARTH );
+const FREE = listOf( FREE_OFF_EARTH );
 const FREE_WORLDS = FREE[ 0 ].toUpperCase() + FREE.slice( 1 );
 
 let toastTimer;

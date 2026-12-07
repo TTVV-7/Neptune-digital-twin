@@ -2,7 +2,7 @@ import './style.css';
 import { getConfig, postVisit, robotCheck, send } from './api.js';
 import * as screens from './screens.js';
 import { EARTH_USED_UP, earthUrl, orreryFirstFor, utcDay, writeStored } from './orrery-first.js';
-import { EARTH, FALLBACK, listOf, OFF_EARTH, onWorld, spotWorld } from './worlds.js';
+import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld } from './worlds.js';
 
 // (Which loads open on the orrery, and the Earth's address from one: orrery-first.js's, kept apart from
 // this script, which starts the page as it's imported, so the tests can load them in node.)
@@ -368,7 +368,7 @@ async function usedUp( config, outcome, main, link = null ) {
 		onceOffEarth( game, () => {
 
 			const here = game.world;
-			const others = OFF_EARTH.filter( id => id !== here );
+			const others = FREE_OFF_EARTH.filter( id => id !== here );
 			const free = `so you're ${ onWorld( here ) }: free and unlimited, as ${ listOf( others ) } ${ others.length > 1 ? 'are' : 'is' }. The Earth opens again tomorrow.`;
 			const more = accounts && game.pitchPass ? { label: 'Get more Earth drives', onClick: () => game.pitchPass() } : null;
 			screens.toast( reason === 'daily' ? `Today's free Earth drives are all taken, ${ free }` : `You've had today's free Earth drive, ${ free }`, more ? 15000 : 10000, more );

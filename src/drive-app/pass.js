@@ -6,7 +6,7 @@ import { PRO_RIDES } from './rides/index.js';
 import { rideThumb } from './catalog.js';
 import { RIDE_FEATS } from './achievement-rules.js';
 import { WORKS } from './works.js';
-import { listOf, OFF_EARTH } from './worlds.js';
+import { FREE_EARTH_DROPS, FREE_OFF_EARTH, listOf, PASS_WORLDS, WORLDS } from './worlds.js';
 import { FINISHES, SWATCHES } from './paint.js';
 import { chipOf, lookOf } from './weather-rules.js';
 
@@ -37,7 +37,9 @@ const PASS_WORKS = WORKS.filter( work => ! RIDE_FEATS[ work.id ] );
 const WORKS_ONLY = PASS_WORKS.filter( work => work.pro );
 const LEVEL_WORKS = PASS_WORKS.filter( work => RIDES.some( reward => reward.id === work.id ) );
 // "The Moon, Mars, Vesta and Ceres": the worlds free for everyone, pass or not.
-const FREE = listOf( OFF_EARTH );
+const FREE = listOf( FREE_OFF_EARTH );
+// "Mercury and Venus": the worlds only the pass drives on.
+const PASS_ONLY = listOf( PASS_WORLDS );
 const FREE_WORLDS = FREE[ 0 ].toUpperCase() + FREE.slice( 1 );
 // How many of the Garage's boost styles the pass adds to the free ones (boosts.js).
 const PASS_BOOSTS = BOOSTS.filter( style => ! style.free ).length;
@@ -51,9 +53,14 @@ let sheet = null;
 // Called each time the sheet opens (main.js counts it for the play stats).
 let onOpen = () => {};
 
-export function openPass() {
+// why: a line over the sheet saying what asked for the pass (a world only it drives on, the page's
+// free drop-ins used), or none.
+export function openPass( why = '' ) {
 
 	sheet ??= build();
+	const note = sheet.querySelector( '.why' );
+	note.textContent = typeof why === 'string' ? why : '';
+	note.hidden = ! note.textContent;
 	if ( ! sheet.open ) {
 
 		sheet.showModal();
@@ -119,9 +126,11 @@ function build() {
 					</div>
 					<span class="art-note">Illustration</span>
 				</header>
+				<p class="why" role="status" hidden></p>
 				<p class="lead">World Drive streams the real 3D world, and every drive costs us a little. The pass helps keep it running: <b>${ MONTHLY_PRICE }</b>, <b class="pass-price">${ PRICE }</b> once for good, or try it for a day. It comes with:</p>
 				<ul class="perks">
-					<li class="drives"><b>30 Earth drives a day</b><span>Instead of 1, even once the day's free drives are all taken. ${ FREE_WORLDS } are free for everyone.</span></li>
+					<li class="drives"><b>30 Earth drives a day, drop in anywhere</b><span>Instead of 1 drive and ${ FREE_EARTH_DROPS } drop-ins, even once the day's free drives are all taken. ${ FREE_WORLDS } are free for everyone.</span></li>${ PASS_WORLDS.length ? `
+					<li class="worlds"><span class="new">New</span><b>${ PASS_ONLY[ 0 ].toUpperCase() + PASS_ONLY.slice( 1 ) }</b><span>${ PASS_WORLDS.length === 1 ? 'A world' : 'Worlds' } only supporters drive on, from NASA's own maps: ${ PASS_WORLDS.map( id => WORLDS[ id ].blurb ?? WORLDS[ id ].name ).join( '; ' ) }.</span></li>` : '' }
 					<li class="weather">
 						<span class="new">New</span>
 						<b>Live weather on the real Earth</b>
