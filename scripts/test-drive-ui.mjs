@@ -6057,6 +6057,122 @@ describe( 'World Drive with its Worker', () => {
 
 	} );
 
+	test( 'a free Earth drive: three drop-ins this page (a challenge\'s start not counted), then the Supporter Pass\'s sheet; the next page over the visitor\'s cap; Mercury for supporters; the pass, as many as you like', async () => {
+
+		const asked = [];
+		const page = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( asked ) } } );
+		const quiet = () => page.evaluate( () => {
+
+			document.querySelector( '#notice' ).hidden = true;
+
+		} );
+		// Every toast shown (the counting one can be followed by another: here, with no Google tiles,
+		// "no 3D map at this spot").
+		await page.addInitScript( () => {
+
+			window.toasts = [];
+			addEventListener( 'DOMContentLoaded', () => new MutationObserver( () => {
+
+				const text = document.querySelector( '#toast' )?.textContent;
+				if ( text && window.toasts.at( - 1 ) !== text ) window.toasts.push( text );
+
+			} ).observe( document.querySelector( '#toast' ), { childList: true, characterData: true, subtree: true } ) );
+
+		} );
+		const toasts = () => page.evaluate( () => window.toasts );
+		const used = () => page.evaluate( () => window.drive.earthDrops );
+		await page.goto( BASE );
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		await shot( page, 'limits-1-globe' );
+		// The first drop-in opens the day's Earth drive (the Worker: none left after it) and is the
+		// page's first of three.
+		await driveAt( page, 'Golden Gate Bridge' );
+		await page.waitForFunction( () => window.drive.tiles, null, { timeout: 30000 } );
+		await page.waitForFunction( () => /This is today's free Earth drive: 3 drop-ins while this page stays open/.test( document.querySelector( '#toast' ).textContent ) );
+		await quiet();
+		await shot( page, 'limits-2-first-drop-in' );
+		assert.deepEqual( await used(), { metered: true, used: 1 } );
+		// The second and third: counted, each said, the pass's sheet not shown. (Its toast's shot taken
+		// as it's shown.)
+		const drops = async ( n, said, name ) => {
+
+			await page.evaluate( () => window.drive.toGlobe() );
+			const going = page.evaluate( name => window.drive.dropIn( { name, lat: 46.5725, lon: 8.4153 } ), name );
+			await page.waitForFunction( said => document.querySelector( '#toast' ).textContent.includes( said ), said );
+			await quiet();
+			await shot( page, `limits-${ n + 1 }-drop-in-${ n }` );
+			await going;
+			assert.deepEqual( await used(), { metered: true, used: n } );
+			assert.equal( await page.locator( '#pass' ).evaluate( sheet => sheet.open ).catch( () => false ), false );
+
+		};
+		await drops( 2, '1 free drop-in on the Earth left today', 'Furka Pass' );
+		await drops( 3, 'Your last free drop-in on the Earth today', 'Furka Pass again' );
+		// A challenge's start isn't one of them.
+		await page.evaluate( () => window.drive.toGlobe() );
+		await page.evaluate( () => window.drive.dropIn( { name: 'A challenge', lat: 46.5725, lon: 8.4153, challenge: { id: 'test' } } ) );
+		assert.deepEqual( await used(), { metered: true, used: 3 } );
+		assert.equal( await page.locator( '#pass' ).evaluate( sheet => sheet.open ).catch( () => false ), false );
+		assert.deepEqual( ( await toasts() ).filter( text => /drop-in|free Earth drive/.test( text ) ), [
+			'This is today\'s free Earth drive: 3 drop-ins while this page stays open. After that it\'s the Moon, Mars, Vesta and Ceres until tomorrow, or the Supporter Pass.',
+			'1 free drop-in on the Earth left today.',
+			'Your last free drop-in on the Earth today.',
+		] );
+		// The fourth, from the panel as anyone would: the pass's sheet saying why, still on the globe.
+		await page.evaluate( () => window.drive.toGlobe() );
+		await driveAt( page, 'Furka Pass' );
+		await page.locator( '#pass[open] .why' ).waitFor( { timeout: 30000 } );
+		assert.match( await page.locator( '#pass .why' ).textContent(), /You've used today's 3 free drop-ins on the Earth\. The Moon, Mars, Vesta and Ceres are free/ );
+		assert.equal( await page.evaluate( () => window.drive.mode ), 'globe' );
+		assert.deepEqual( await used(), { metered: true, used: 3 } );
+		await shot( page, 'limits-5-fourth-drop-in-pass' );
+		// Still only the one Earth drive asked for.
+		assert.equal( asked.filter( body => body.fromGlobe ).length, 1 );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+		// The next page today (a reload, or a private window: the Worker counts by visitor): over the
+		// visitor's cap at its first Drive here.
+		const next = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( [], route => route.fulfill( { status: 429, contentType: 'application/json', body: JSON.stringify( { error: 'Over', reason: 'visitor', retryAfter: 9 * 3600, visit: 'v1.moon-visit' } ) } ) ) } } );
+		await next.goto( BASE );
+		await next.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		await driveAt( next, 'Golden Gate Bridge' );
+		await next.locator( '#notice[data-kind="used-up"]' ).waitFor( { timeout: 30000 } );
+		await shot( next, 'limits-6-next-page-used-up' );
+		// Its button: the Moon, free and never limited.
+		await next.locator( '#notice button', { hasText: 'Drive on the Moon' } ).click();
+		await next.waitForFunction( () => window.drive.world === 'moon', null, { timeout: 60000 } );
+		await next.waitForTimeout( 1500 );
+		await shot( next, 'limits-7-moon-free' );
+		// Mercury, Venus and Phobos are the pass's: picked without it, its sheet.
+		await next.evaluate( () => window.drive.setWorld( 'mercury' ) );
+		await next.locator( '#pass[open] .why' ).waitFor( { timeout: 30000 } );
+		assert.match( await next.locator( '#pass .why' ).textContent(), /Mercury is for supporters/ );
+		assert.equal( await next.evaluate( () => window.drive.world ), 'moon' );
+		await shot( next, 'limits-8-mercury-pass' );
+		assert.deepEqual( next.errors, [] );
+		await next.context().close();
+
+		// With the pass (the Worker's left: null), no count: a fourth drop-in and more.
+		const pro = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( [], route => route.fulfill( { contentType: 'application/json', body: JSON.stringify( { mapsKey: 'test-key-not-real', left: null, visit: 'v1.earth-visit' } ) } ) ) } } );
+		await pro.goto( BASE );
+		await pro.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		await driveAt( pro, 'Golden Gate Bridge' );
+		await pro.waitForFunction( () => window.drive.tiles, null, { timeout: 30000 } );
+		for ( let k = 0; k < 4; k ++ ) {
+
+			await pro.evaluate( () => window.drive.toGlobe() );
+			await pro.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
+			assert.deepEqual( await pro.evaluate( () => window.drive.earthDrops ), { metered: false, used: 0 }, `drop-in ${ k + 2 }` );
+			assert.equal( await pro.locator( '#pass' ).evaluate( sheet => sheet.open ).catch( () => false ), false );
+
+		}
+
+		assert.deepEqual( pro.errors, [] );
+		await pro.context().close();
+
+	} );
+
 	test( 'over a cap at Drive here: the used-up notice, still on the globe with the pin, its button to the Moon; asked again only once the caps start afresh', async () => {
 
 		for ( const reason of [ 'visitor', 'daily' ] ) {

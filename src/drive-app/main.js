@@ -3444,6 +3444,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		dropIn, toGlobe, resume, recentre, shiftTo, waterOver, watchSea, moveCar, besideOf, goBeside,
+		// This page's free Earth drive's drop-ins: whether they're counted (the Worker said how many
+		// drives were left, not null) and how many are used (earthDropAllowed).
+		get earthDrops() {
+
+			return { metered: earthMetered, used: earthDrops };
+
+		},
 		// The pass's sheet, opened from the used-up notice's pitch (boot.js), counted as that.
 		pitchPass: () => {
 
