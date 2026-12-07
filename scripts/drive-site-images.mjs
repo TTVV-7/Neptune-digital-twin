@@ -653,14 +653,16 @@ async function smallPng( shot ) {
 function worldCardHtml( { world, photo, place = null } ) {
 
 	const { real, gravity } = WORLD_CARDS[ world ];
+	// Pass worlds (worlds.js) come with the Supporter Pass, so their cards don't say free.
+	const how = WORLDS[ world ]?.pass ? 'With the Supporter Pass' : 'Free in your browser';
 	const words = place
 		? `<p class="small-logo">World <b>Drive</b></p>
 			<h1 class="place${ place.title.length > 40 ? ' long' : '' }">${ esc( place.title ) }</h1>
 			<p class="region">${ esc( place.region ) }</p>
-			<p class="chips"><span>${ esc( real ) }</span><span>Free in your browser</span></p>`
+			<p class="chips"><span>${ esc( real ) }</span><span>${ how }</span></p>`
 		: `<h1 class="logo">World <b>Drive</b></h1>
 			<p class="tagline">Drive ${ esc( onWorld( world ) ) }.</p>
-			<p class="chips"><span>${ esc( real ) }</span><span>${ esc( gravity ) }</span><span>Free in your browser</span></p>`;
+			<p class="chips"><span>${ esc( real ) }</span><span>${ esc( gravity ) }</span><span>${ how }</span></p>`;
 	return `<!doctype html><html><head><meta charset="utf-8"><style>
 		* { box-sizing: border-box; }
 		html, body { margin: 0; width: ${ CARD[ 0 ] }px; height: ${ CARD[ 1 ] }px; overflow: hidden; }

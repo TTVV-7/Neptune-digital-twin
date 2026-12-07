@@ -23,7 +23,7 @@ export const VENUS_PAGES = [
 		name: 'Maxwell Montes',
 		region: 'The highest mountains on Venus · 11 km',
 		title: 'Drive Maxwell Montes, the Highest Mountains on Venus, in 3D',
-		description: 'Drive Maxwell Montes, the highest mountains on Venus, almost 11 km above its average, in 3D from NASA\'s Magellan radar maps, under an orange sky. Free in your browser.',
+		description: 'Drive Maxwell Montes, the highest mountains on Venus, almost 11 km above its average, in 3D from NASA\'s Magellan radar maps, under an orange sky. With the Supporter Pass.',
 		about: [
 			'Maxwell Montes are the highest mountains on Venus, rising almost 11 km above the planet\'s mean radius, on the eastern edge of the high plateau Lakshmi Planum in Ishtar Terra.',
 			'They\'re named after James Clerk Maxwell, the physicist whose equations describe radio waves: the kind of waves the radar that mapped Venus through its clouds used.',
@@ -42,7 +42,7 @@ export const VENUS_PAGES = [
 		name: 'Maat Mons',
 		region: 'The highest volcano on Venus',
 		title: 'Drive Maat Mons, the Highest Volcano on Venus, in 3D',
-		description: 'Drive Maat Mons, the highest volcano on Venus, 8 km above its average, where Magellan caught signs of an eruption in 1991, in 3D from NASA\'s radar maps. Free.',
+		description: 'Drive Maat Mons, the highest volcano on Venus, 8 km above its average, where Magellan caught signs of an eruption in 1991, in 3D from NASA\'s radar maps. With the Pass.',
 		about: [
 			'Maat Mons is the highest volcano on Venus: about 8 km above the planet\'s mean radius and nearly 5 km above the plains round it, near the equator in Atla Regio.',
 			'Looking again at Magellan\'s radar pictures, scientists found a vent on its side that grew from about 2.2 to 4 km² in eight months of 1991: the first sign of a volcano erupting on Venus.',
@@ -61,7 +61,7 @@ export const VENUS_PAGES = [
 		name: 'Sapas Mons',
 		region: 'A volcano 400 km across',
 		title: 'Drive Sapas Mons, a Great Volcano on Venus, in 3D',
-		description: 'Drive Sapas Mons, a volcano about 400 km across on Venus, built of lava flows that broke out on its sides, in 3D from NASA\'s Magellan radar maps. Free in your browser.',
+		description: 'Drive Sapas Mons, a volcano about 400 km across on Venus, built of lava flows that broke out on its sides, in 3D from NASA\'s Magellan radar maps. With the Supporter Pass.',
 		about: [
 			'Sapas Mons is a volcano about 400 km across in Atla Regio, built of lava flows that mostly broke out on its sides rather than at its top.',
 		],
@@ -78,7 +78,7 @@ export const VENUS_PAGES = [
 		name: 'Lakshmi Planum',
 		region: 'A high plateau ringed by mountains',
 		title: 'Drive Lakshmi Planum, the High Plateau of Venus, in 3D',
-		description: 'Drive Lakshmi Planum, a plateau on Venus about 2,300 km across and nearly 4 km high, ringed by its highest mountains, in 3D from NASA\'s Magellan radar maps. Free.',
+		description: 'Drive Lakshmi Planum, a plateau on Venus about 2,300 km across and nearly 4 km high, ringed by its highest mountains, in 3D. With the Pass.',
 		about: [
 			'Lakshmi Planum is a high plateau in Ishtar Terra, about 2,300 km across, ringed by the highest mountains on Venus: Maxwell Montes to the east, Freyja Montes to the north, Akna Montes to the west and Danu Montes to the south.',
 			'Two great volcanic calderas sit on it, Colette Patera and Sacajawea Patera.',
@@ -96,7 +96,7 @@ export const VENUS_PAGES = [
 		name: 'Cleopatra',
 		region: 'A 105 km crater on Maxwell\'s slope',
 		title: 'Drive Cleopatra, the Crater on Venus\'s Highest Mountains',
-		description: 'Drive Cleopatra, a crater about 105 km across on the slope of Maxwell Montes, the highest mountains on Venus, in 3D from NASA\'s Magellan radar maps. Free.',
+		description: 'Drive Cleopatra, a crater about 105 km across on the slope of Maxwell Montes, the highest mountains on Venus, in 3D from NASA\'s Magellan radar maps. With the Pass.',
 		about: [
 			'Cleopatra is a crater about 105 km across on the eastern slope of Maxwell Montes.',
 			'It\'s named after Cleopatra, the last queen of ancient Egypt.',
@@ -113,7 +113,7 @@ export const VENUS_PAGES = [
 		name: 'Artemis Corona',
 		region: 'The biggest corona · 2,600 km',
 		title: 'Drive Artemis Corona, the Biggest Corona on Venus, in 3D',
-		description: 'Drive Artemis Corona, a vast ring of ridges and troughs on Venus over 2,000 km across, where hot rock pushed up from below, in 3D from NASA\'s Magellan radar maps. Free.',
+		description: 'Drive Artemis Corona, a vast ring of ridges and troughs on Venus over 2,000 km across, where hot rock pushed up from below, in 3D. With the Pass.',
 		about: [
 			'Coronae are rings of ridges and troughs found on Venus, thought to form where hot rock rose from deep inside and pushed the crust up.',
 			'Artemis Corona is the biggest of them: about 2,100 km across by NASA, 2,600 km by the IAU\'s gazetteer, ringed by the deep trough Artemis Chasma.',
@@ -131,7 +131,7 @@ export const VENUS_PAGES = [
 		name: 'Diana Chasma',
 		region: 'A deep rift, often named Venus\'s lowest',
 		title: 'Drive Diana Chasma, the Deep Rift on Venus, in 3D',
-		description: 'Drive Diana Chasma, a deep rift in Venus\'s Aphrodite Terra, often named as the lowest place on the planet, in 3D from NASA\'s Magellan radar maps. Free in your browser.',
+		description: 'Drive Diana Chasma, a deep rift in Venus\'s Aphrodite Terra, often named as the lowest place on the planet, in 3D from NASA\'s Magellan radar maps. With the Supporter Pass.',
 		about: [
 			'Diana Chasma is a deep rift in Aphrodite Terra, the great highland along Venus\'s equator, and is often named as the lowest place on Venus, its floor about 2.9 km under the mean radius.',
 		],
@@ -148,7 +148,7 @@ export const VENUS_PAGES = [
 		name: 'Baltis Vallis',
 		region: 'The longest channel known · ~6,800 km',
 		title: 'Drive Baltis Vallis, the Longest Channel in the Solar System',
-		description: 'Drive along Baltis Vallis on Venus, the longest channel known in the solar system, about 6,800 km long and carved by lava, in 3D from NASA\'s Magellan radar maps. Free.',
+		description: 'Drive along Baltis Vallis on Venus, the longest channel known in the solar system, about 6,800 km long and carved by lava, in 3D. With the Pass.',
 		about: [
 			'Baltis Vallis is the longest channel known in the solar system, about 6,800 km long by NASA (6,000 km by the IAU\'s gazetteer): longer than the Nile. Lava carved it, winding across the plains.',
 			'Baltis was a Syrian name for the planet Venus.',
@@ -165,7 +165,7 @@ export const VENUS_PAGES = [
 		name: 'Mead',
 		region: 'The biggest crater on Venus · 270 km',
 		title: 'Drive Mead, the Biggest Crater on Venus, in 3D',
-		description: 'Drive Mead, the biggest impact crater on Venus, about 270 km across, named after the anthropologist Margaret Mead, in 3D from NASA\'s Magellan radar maps. Free.',
+		description: 'Drive Mead, the biggest impact crater on Venus, about 270 km across, named after the anthropologist Margaret Mead, in 3D from NASA\'s Magellan radar maps. With the Pass.',
 		about: [
 			'Mead is the biggest impact crater on Venus, about 270 km across by the IAU\'s gazetteer (275 km by NASA), with two rings.',
 			'Venus has only about a thousand impact craters, few for a planet its size: lava has covered the older ones, and its thick air breaks up small bodies before they land.',
@@ -183,7 +183,7 @@ export const VENUS_PAGES = [
 		name: 'Seoritsu Farra',
 		region: 'Pancake domes · flat lava domes',
 		title: 'Drive the Pancake Domes of Seoritsu Farra on Venus, in 3D',
-		description: 'Drive among the pancake domes of Seoritsu Farra on Venus: flat-topped domes of lava too thick to flow far, in 3D from NASA\'s Magellan radar maps. Free in your browser.',
+		description: 'Drive among the pancake domes of Seoritsu Farra on Venus: flat-topped domes of lava too thick to flow far, in 3D from NASA\'s Magellan radar maps. With the Supporter Pass.',
 		about: [
 			'Seoritsu Farra are pancake domes: flat-topped domes of lava, each tens of kilometres across, made of lava too thick and sticky to spread far.',
 			'"Farra" is the name the IAU gives Venus\'s pancake domes.',
@@ -202,7 +202,7 @@ export const VENUS_PAGES = [
 		called: 'Venera 13',
 		region: 'Venera 13, 1982 · the first colour photos',
 		title: 'Drive to the Venera 13 Landing Site on Venus, in 3D',
-		description: 'Drive to where the Soviet Venera 13 landed on Venus in 1982 and sent back the first colour photos of its surface, at 457 °C, in 3D from NASA\'s Magellan maps. Free.',
+		description: 'Drive to where the Soviet Venera 13 landed on Venus in 1982 and sent back the first colour photos of its surface, at 457 °C, in 3D. With the Pass.',
 		about: [
 			'The Soviet lander Venera 13 landed here on 1 March 1982 and sent back the first colour photos from the surface of Venus.',
 			'Built to last 32 minutes, it kept working for 127, at 457 °C and 89 times the Earth\'s air pressure.',
@@ -222,7 +222,7 @@ export const VENUS_PAGES = [
 		called: 'Venera 9',
 		region: 'Venera 9, 1975 · the first photo from another planet',
 		title: 'Drive to the Venera 9 Landing Site on Venus, in 3D',
-		description: 'Drive to where the Soviet Venera 9 landed on Venus and took the first picture ever from the surface of another planet, in 1975, in 3D from NASA\'s Magellan maps. Free.',
+		description: 'Drive to where the Soviet Venera 9 landed on Venus and took the first picture ever from the surface of another planet, in 1975, in 3D. With the Pass.',
 		about: [
 			'On 22 October 1975 the Soviet lander Venera 9 sent back the first picture ever taken on the surface of another planet, from here on the slopes of Beta Regio.',
 		],
@@ -256,10 +256,10 @@ export const VENUS_SITE = {
 	made: VENUS_MADE,
 	driving: VENUS_DRIVING,
 	// Its page, /venus/.
-	title: 'Venus Driving Game: Drive the Planet Venus in 3D, Free',
-	description: 'A free driving game on Venus, under its orange sky: drive it in 3D from NASA\'s Magellan radar maps, to Maxwell Montes, Maat Mons and its great rifts and plains.',
+	title: 'Venus Driving Game: Drive the Planet Venus in 3D',
+	description: 'A driving game on Venus, under its orange sky: drive it in 3D from NASA\'s Magellan radar maps, to Maxwell Montes, Maat Mons and its great rifts and plains.',
 	social: 'Drive on the Planet Venus in 3D',
-	cardAlt: 'Venus from space in World Drive: pick anywhere on it, drop in and drive, free in your browser',
+	cardAlt: 'Venus from space in World Drive: pick anywhere on it, drop in and drive, with the Supporter Pass',
 	lede: 'World Drive\'s globe turns to Venus, the Earth\'s neighbour and near twin in size, 12,104 km across: pick anywhere on it, drop in and drive, in 90% of the Earth\'s gravity under an orange sky. Its mountains, volcanoes and rifts are where the real ones are, from NASA\'s Magellan radar maps.',
 	// Said of the first of its places, which its Drive on Venus pins.
 	first: 'on Maxwell Montes, the highest mountains on Venus',

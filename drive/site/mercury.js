@@ -22,7 +22,7 @@ export const MERCURY_PAGES = [
 		name: 'Caloris Montes',
 		region: 'Caloris basin\'s rim · the great basin',
 		title: 'Drive the Rim of the Caloris Basin on Mercury, in 3D',
-		description: 'Drive the mountains on the rim of Caloris, Mercury\'s great impact basin, about 1,500 km across, in 3D from NASA\'s MESSENGER maps, in 38% of the Earth\'s gravity. Free.',
+		description: 'Drive the mountains on the rim of Caloris, Mercury\'s great impact basin, about 1,500 km across, in 3D, in 38% of the Earth\'s gravity. With the Supporter Pass.',
 		about: [
 			'Caloris Montes are the mountains ringing the Caloris basin, one of the biggest impact basins in the Solar System: about 1,500 km across by the IAU\'s gazetteer, 1,550 km by NASA\'s MESSENGER team.',
 			'Caloris means "hot": this side of Mercury faces the Sun when the planet is closest to it.',
@@ -41,7 +41,7 @@ export const MERCURY_PAGES = [
 		name: 'Pantheon Fossae',
 		region: 'Caloris basin\'s floor · "the Spider"',
 		title: 'Drive the Spider, Pantheon Fossae, in Mercury\'s Caloris Basin',
-		description: 'Drive Pantheon Fossae, "the Spider": over 200 troughs radiating from the middle of Mercury\'s Caloris basin, in 3D from NASA\'s MESSENGER maps. Free in your browser.',
+		description: 'Drive Pantheon Fossae, "the Spider": over 200 troughs radiating from the middle of Mercury\'s Caloris basin, in 3D from NASA\'s MESSENGER maps. With the Supporter Pass.',
 		about: [
 			'Pantheon Fossae, nicknamed "the Spider", are more than 200 troughs radiating from near the middle of the Caloris basin, found by MESSENGER on its first flyby in 2008.',
 			'They\'re named after Rome\'s Pantheon, whose dome has panels radiating from a round opening in its middle.',
@@ -60,7 +60,7 @@ export const MERCURY_PAGES = [
 		name: 'Enterprise Rupes',
 		region: 'Mercury\'s biggest cliff',
 		title: 'Drive Enterprise Rupes, the Biggest Cliff on Mercury, in 3D',
-		description: 'Drive Enterprise Rupes, Mercury\'s biggest cliff, about 1,000 km long with more than 3 km of relief, made as the planet shrank, in 3D from NASA\'s MESSENGER maps. Free.',
+		description: 'Drive Enterprise Rupes, Mercury\'s biggest cliff, about 1,000 km long with more than 3 km of relief, made as the planet shrank, in 3D. With the Pass.',
 		about: [
 			'Enterprise Rupes is the biggest cliff on Mercury: about 1,000 km long by NASA, with more than 3 km of relief (the IAU\'s gazetteer gives its length as 822 km).',
 			'As Mercury\'s insides cooled the planet shrank, and its crust buckled along thrust faults into long cliffs like this one, called lobate scarps.',
@@ -79,7 +79,7 @@ export const MERCURY_PAGES = [
 		name: 'Discovery Rupes',
 		region: 'A cliff 410 km long',
 		title: 'Drive Discovery Rupes, a 410 km Cliff on Mercury, in 3D',
-		description: 'Drive Discovery Rupes, a cliff about 410 km long in Mercury\'s southern hemisphere, named after Captain Cook\'s ship, in 3D from NASA\'s MESSENGER maps. Free.',
+		description: 'Drive Discovery Rupes, a cliff about 410 km long in Mercury\'s southern hemisphere, named after Captain Cook\'s ship, in 3D from NASA\'s MESSENGER maps. With the Pass.',
 		about: [
 			'Discovery Rupes is a cliff about 410 km long in Mercury\'s southern hemisphere, one of the lobate scarps raised as the planet shrank.',
 			'It\'s named after Discovery, the ship of Captain Cook\'s last Pacific voyage, 1776 to 1780.',
@@ -97,7 +97,7 @@ export const MERCURY_PAGES = [
 		name: 'Beagle Rupes',
 		region: 'A cliff through Sveinsdóttir crater',
 		title: 'Drive Beagle Rupes, the Cliff Through a Crater on Mercury',
-		description: 'Drive Beagle Rupes, a cliff on Mercury that pushed up half of Sveinsdóttir crater\'s floor, named after Darwin\'s HMS Beagle, in 3D from NASA\'s MESSENGER maps. Free.',
+		description: 'Drive Beagle Rupes, a cliff on Mercury that pushed up half of Sveinsdóttir crater\'s floor, named after Darwin\'s HMS Beagle, in 3D. With the Pass.',
 		about: [
 			'Beagle Rupes is a lobate scarp, a cliff raised along a thrust fault as Mercury shrank. It runs through Sveinsdóttir crater, 213 km across, and pushed up the east side of its floor by almost a kilometre.',
 			'It\'s named after HMS Beagle, the ship Charles Darwin sailed on as naturalist from 1831 to 1836.',
@@ -115,7 +115,7 @@ export const MERCURY_PAGES = [
 		name: 'Hokusai',
 		region: 'Bright rays · 114 km across',
 		title: 'Drive Hokusai, the Bright-Rayed Crater on Mercury, in 3D',
-		description: 'Drive Hokusai, a young crater 114 km across whose bright rays run a thousand kilometres or more across Mercury, in 3D from NASA\'s MESSENGER maps. Free in your browser.',
+		description: 'Drive Hokusai, a young crater 114 km across whose bright rays run a thousand kilometres or more across Mercury, in 3D from NASA\'s MESSENGER maps. With the Supporter Pass.',
 		about: [
 			'Hokusai is a crater 114 km across in Mercury\'s northern hemisphere, with bright rays of thrown-out rock running a thousand kilometres or more across the planet.',
 			'Bright rays are a sign of a young crater: in time they darken in space and fade.',
@@ -134,7 +134,7 @@ export const MERCURY_PAGES = [
 		name: 'Rachmaninoff',
 		region: 'A double-ring basin · 305 km across',
 		title: 'Drive Rachmaninoff, the Lowest Place on Mercury, in 3D',
-		description: 'Drive Rachmaninoff, a double-ring basin on Mercury whose floor holds the planet\'s lowest place, 5.38 km down, in 3D from NASA\'s MESSENGER maps. Free in your browser.',
+		description: 'Drive Rachmaninoff, a double-ring basin on Mercury whose floor holds the planet\'s lowest place, 5.38 km down, in 3D from NASA\'s MESSENGER maps. With the Supporter Pass.',
 		about: [
 			'Rachmaninoff is a double-ring basin: an outer rim about 306 km across round an inner ring of peaks about 140 km wide.',
 			'Smooth volcanic plains cover its middle, cracked as they cooled, and it may hold some of the youngest volcanic plains on Mercury.',
@@ -153,7 +153,7 @@ export const MERCURY_PAGES = [
 		name: 'Chao Meng-Fu',
 		region: 'The south pole · ice in the shadows',
 		title: 'Drive Chao Meng-Fu, the Icy Crater at Mercury\'s South Pole',
-		description: 'Drive Chao Meng-Fu, a crater at Mercury\'s south pole whose never-lit shadows likely hide ice, on the planet nearest the Sun, in 3D from NASA\'s MESSENGER maps. Free.',
+		description: 'Drive Chao Meng-Fu, a crater at Mercury\'s south pole whose never-lit shadows likely hide ice, on the planet nearest the Sun, in 3D. With the Pass.',
 		about: [
 			'Chao Meng-Fu is a crater at Mercury\'s south pole, 141 km across by the IAU\'s gazetteer.',
 			'Mercury barely tilts, so parts of polar craters like this one never see the Sun at all; radar from the Earth found bright deposits in its shadows that are likely water ice.',
@@ -172,7 +172,7 @@ export const MERCURY_PAGES = [
 		name: 'Prokofiev',
 		region: 'Near the north pole · ice in the shadows',
 		title: 'Drive Prokofiev, the Crater with Ice Near Mercury\'s North Pole',
-		description: 'Drive Prokofiev, the biggest crater near Mercury\'s north pole with ice in its shadows, 112 km across, in 3D from NASA\'s MESSENGER maps. Free in your browser.',
+		description: 'Drive Prokofiev, the biggest crater near Mercury\'s north pole with ice in its shadows, 112 km across, in 3D from NASA\'s MESSENGER maps. With the Supporter Pass.',
 		about: [
 			'Prokofiev is a crater 112 km across near Mercury\'s north pole, the biggest there with radar-bright deposits in it.',
 			'In its never-lit shadows, water ice lies right on the surface, on the planet closest to the Sun.',
@@ -190,7 +190,7 @@ export const MERCURY_PAGES = [
 		name: 'Kertész',
 		region: 'Bright hollows · a crater in Caloris',
 		title: 'Drive Kertész, the Crater of Bright Hollows on Mercury',
-		description: 'Drive Kertész, a crater in Mercury\'s Caloris basin whose floor is bright with hollows, shallow pits seen only on Mercury, in 3D from NASA\'s MESSENGER maps. Free.',
+		description: 'Drive Kertész, a crater in Mercury\'s Caloris basin whose floor is bright with hollows, shallow pits seen only on Mercury, in 3D from NASA\'s MESSENGER maps. With the Pass.',
 		about: [
 			'Kertész is a crater in the Caloris basin whose bright floor is covered in hollows: shallow, bright pits seen only on Mercury.',
 			'It\'s named after André Kertész, the Hungarian-born American photographer.',
@@ -207,7 +207,7 @@ export const MERCURY_PAGES = [
 		name: 'MESSENGER impact site',
 		region: 'MESSENGER, 2015 · near Janáček',
 		title: 'Drive to Where MESSENGER Crashed on Mercury, in 3D',
-		description: 'Drive to where NASA\'s MESSENGER spacecraft ended its mission, crashing into Mercury on 30 April 2015 after four years in orbit, in 3D from its own maps. Free.',
+		description: 'Drive to where NASA\'s MESSENGER spacecraft ended its mission, crashing into Mercury on 30 April 2015 after four years in orbit, in 3D from its own maps. With the Pass.',
 		about: [
 			'MESSENGER was the first spacecraft to orbit Mercury, from March 2011. Out of fuel, it crashed into the planet on 30 April 2015 at 3.91 km/s.',
 			'It came down on a gentle slope of about 8.5° and made a crater about 16 m across, about 130 km from the crater Janáček.',
@@ -226,7 +226,7 @@ export const MERCURY_PAGES = [
 		name: 'Raditladi',
 		region: 'A young peak-ring basin · 258 km',
 		title: 'Drive Raditladi, a Young Peak-Ring Basin on Mercury, in 3D',
-		description: 'Drive Raditladi, a basin on Mercury with a smooth floor and a crisp ring of peaks, perhaps under a billion years old, in 3D from NASA\'s MESSENGER maps. Free.',
+		description: 'Drive Raditladi, a basin on Mercury with a smooth floor and a crisp ring of peaks, perhaps under a billion years old, in 3D from NASA\'s MESSENGER maps. With the Pass.',
 		about: [
 			'Raditladi is a peak-ring basin 258 km across, with a smooth floor and a crisp inner ring of peaks: young for a basin, perhaps under a billion years old.',
 			'It\'s named after Leetile Disang Raditladi, a playwright and poet from Botswana.',
@@ -260,10 +260,10 @@ export const MERCURY_SITE = {
 	made: MERCURY_MADE,
 	driving: MERCURY_DRIVING,
 	// Its page, /mercury/.
-	title: 'Mercury Driving Game: Drive the Planet Mercury in 3D, Free',
-	description: 'A free driving game on Mercury, the planet closest to the Sun: drive it in 3D from NASA\'s MESSENGER maps, to the Caloris basin, its giant cliffs and its icy craters.',
+	title: 'Mercury Driving Game: Drive the Planet Mercury in 3D',
+	description: 'A driving game on Mercury, the planet closest to the Sun: drive it in 3D from NASA\'s MESSENGER maps, to the Caloris basin, its giant cliffs and its icy craters.',
 	social: 'Drive on the Planet Mercury in 3D',
-	cardAlt: 'Mercury from space in World Drive: pick anywhere on it, drop in and drive, free in your browser',
+	cardAlt: 'Mercury from space in World Drive: pick anywhere on it, drop in and drive, with the Supporter Pass',
 	lede: 'World Drive\'s globe turns to Mercury, the planet closest to the Sun, 4,879 km across: pick anywhere on it, drop in and drive, in 38% of the Earth\'s gravity under a black sky. Its basins, craters and cliffs are where the real ones are, from NASA\'s MESSENGER mission.',
 	// Said of the first of its places, which its Drive on Mercury pins.
 	first: 'on the rim of the great Caloris basin',
