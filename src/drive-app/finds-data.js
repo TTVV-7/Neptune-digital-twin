@@ -810,4 +810,10 @@ export const FIND_DATA = {
 		picture: 'MESSENGER MDIS colour (toned down)',
 		datum: 'Mercury\'s {radius} km reference sphere',
 	},
+	venus: {
+		short: 'Built from NASA Magellan\'s radar heights and pictures (USGS)',
+		heights: 'NASA Magellan: radar altimetry (the USGS\'s GTDR)',
+		picture: 'Magellan radar mosaic (tinted)',
+		datum: 'a {radius} km sphere, Venus\'s mean radius',
+	},
 };
