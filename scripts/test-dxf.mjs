@@ -283,3 +283,23 @@ test( 'TEXT aligned (72 = 3) and fit (72 = 5): at its first point, left, turned 
 	assert.deepEqual( [ centred.at, centred.align ], [ [ 12, 3 ], 'center' ] );
 
 } );
+
+test( 'survey coordinates with strays at 0, 0 and miles off: they\'re left out, the extents are the drawing\'s', () => {
+
+	const line = ( x, y, x2, y2 ) => `0\nLINE\n8\nA\n10\n${ x }\n20\n${ y }\n11\n${ x2 }\n21\n${ y2 }\n`;
+	const site = Array.from( { length: 40 }, ( _, i ) => line( 496300 + i * 3, 5461200, 496300 + i * 3, 5461300 ) );
+	const strays = [ line( 258, 3580, 358, 3580 ), line( 0, 0, 1, 1 ), line( 3886025, 5461300, 3886026, 5461300 ) ];
+	const text = '0\nTEXT\n8\nA\n10\n0\n20\n0\n40\n1\n1\nORIGIN\n';
+	const d = parseDxf( dxfOf( ...site, ...strays, text ) );
+	assert.equal( d.lines.length, 40 );
+	assert.equal( d.texts.length, 0 );
+	assert.deepEqual( d.extents, { min: [ 496300, 5461200 ], max: [ 496417, 5461300 ] } );
+	assert.ok( d.warnings.includes( 'Left out: 4 far from the rest of the drawing' ), d.warnings.join( '; ' ) );
+
+	// A drawing spread out evenly keeps all of it; so does one with too little in it to tell.
+	const spread = parseDxf( dxfOf( ...Array.from( { length: 30 }, ( _, i ) => line( i * 1000, 0, i * 1000 + 5, 5 ) ) ) );
+	assert.equal( spread.lines.length, 30 );
+	const few = parseDxf( dxfOf( line( 0, 0, 1, 1 ), line( 500000, 5000000, 500001, 5000001 ) ) );
+	assert.equal( few.lines.length, 2 );
+
+} );

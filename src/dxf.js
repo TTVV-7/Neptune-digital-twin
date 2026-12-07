@@ -905,6 +905,23 @@ export function parseDxf( input ) {
 	}
 
 	const warnings = [ ...skipped ].map( ( [ type, n ] ) => `Left out: ${ n } ${ type }` );
+
+	// Strays: a drawing on survey coordinates (UTM, state plane: x 496,000, y 5,461,000) often has a
+	// few things left at 0, 0 or miles off (a block's leftovers, a line drawn before it was moved).
+	// They'd stretch its extents to thousands of km, its middle nowhere near what's drawn. What lies
+	// far outside where most of it is (the middle 80% of things, by their middles) is left out.
+	const strays = leaveOutStrays( lines, circles, texts, points );
+	if ( strays ) {
+
+		warnings.push( `Left out: ${ strays } far from the rest of the drawing` );
+		min = [ Infinity, Infinity ];
+		max = [ - Infinity, - Infinity ];
+		for ( const l of lines ) l.points.forEach( grow );
+		for ( const t of texts ) grow( t.at );
+		for ( const p of points ) grow( p.at );
+
+	}
+
 	const extents = Number.isFinite( min[ 0 ] ) ? { min: tidy( min ), max: tidy( max ) } : null;
 	return { version, units: unitsOf( insunits ), layers, lines, circles, texts, points, extents, counts, warnings };
 
@@ -1028,6 +1045,59 @@ function hatchLoops( e ) {
 	}
 
 	return loops;
+
+}
+
+// How far from the middle 80% of a drawing (by its things' middles) something may be, in multiples
+// of that core's size (its longer side), before it's a stray. Lots: a key plan a sheet away stays.
+const STRAY_SPAN = 50;
+
+// Takes the strays out of lines, circles, texts and points (in place); how many there were.
+function leaveOutStrays( lines, circles, texts, points ) {
+
+	const middle = pts => {
+
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+		for ( const [ x, y ] of pts ) {
+
+			if ( x < x0 ) x0 = x;
+			if ( y < y0 ) y0 = y;
+			if ( x > x1 ) x1 = x;
+			if ( y > y1 ) y1 = y;
+
+		}
+
+		return [ ( x0 + x1 ) / 2, ( y0 + y1 ) / 2 ];
+
+	};
+	const items = [
+		...lines.map( l => middle( l.points ) ),
+		...circles.map( c => c.centre ),
+		...texts.map( t => t.at ),
+		...points.map( p => p.at ),
+	];
+	if ( items.length < 10 ) return 0;
+	const at = ( sorted, f ) => sorted[ Math.min( sorted.length - 1, Math.floor( f * sorted.length ) ) ];
+	const xs = items.map( p => p[ 0 ] ).sort( ( a, b ) => a - b );
+	const ys = items.map( p => p[ 1 ] ).sort( ( a, b ) => a - b );
+	const lo = [ at( xs, 0.1 ), at( ys, 0.1 ) ], hi = [ at( xs, 0.9 ), at( ys, 0.9 ) ];
+	const size = Math.max( hi[ 0 ] - lo[ 0 ], hi[ 1 ] - lo[ 1 ] );
+	if ( ! ( size > 0 ) ) return 0;
+	const reach = size * STRAY_SPAN;
+	const near = ( [ x, y ] ) => x >= lo[ 0 ] - reach && x <= hi[ 0 ] + reach && y >= lo[ 1 ] - reach && y <= hi[ 1 ] + reach;
+	let n = 0;
+	const keep = ( list, middleOf ) => {
+
+		const kept = list.filter( item => near( middleOf( item ) ) );
+		n += list.length - kept.length;
+		list.splice( 0, list.length, ...kept );
+
+	};
+	keep( lines, l => middle( l.points ) );
+	keep( circles, c => c.centre );
+	keep( texts, t => t.at );
+	keep( points, p => p.at );
+	return n;
 
 }
 
