@@ -49,7 +49,7 @@ export const KIND_NAMES = { sprint: 'Checkpoint sprint', collect: 'Collect them 
 // 2026-11-27, flying being more fun, each its own way: HOOP_FEEL): flown in the plane's course mode
 // (src/plane.js) through hoops standing over the ground, rather than driven (docs/world-drive.md,
 // "Hoop runs"). The Earth's are driven.
-export const HOOP_WORLDS = [ 'moon', 'mars', 'vesta', 'ceres', 'mercury' ];
+export const HOOP_WORLDS = [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ];
 
 // The fastest anything in the game goes along the ground (m/s), which no leg of a route can be
 // driven faster than: the fastest ride's top speed, the hypercar's 215 km/h (src/drive-app/cars.js),
@@ -67,7 +67,7 @@ export const FASTEST = TOP_SPEED * BOOSTED / 3.6;
 // A hoop run is flown in the plane's course mode (src/plane.js's COURSE_KMH, a copy of these): it
 // cruises at `cruise` km/h by itself, boosts to `boost` at most (nothing in course mode goes faster:
 // a dive, a carve's burst and a boost all stop there) and brakes to `least`. Each world's own pace
-// (COURSES): Mars slower and twisting, Vesta fastest with its hoops far apart, the Moon and Ceres
+// (COURSES): Mars and Venus slower and twisting, Vesta fastest with its hoops far apart, the Moon and Ceres
 // between. So a hoop run's legs and its ghost are checked against its world's boost (fastestFor)
 // instead of the ground's FASTEST. COURSE is the Moon's; COURSE_FASTEST the fastest of any world's.
 export const COURSES = {
@@ -76,6 +76,7 @@ export const COURSES = {
 	vesta: { cruise: 650, boost: 1300, least: 300 },
 	ceres: { cruise: 450, boost: 900, least: 220 },
 	mercury: { cruise: 450, boost: 900, least: 220 },
+	venus: { cruise: 380, boost: 780, least: 200 },
 };
 export const COURSE = COURSES.moon;
 // (Times HOOP_HEADROOM: the plane's dives and dashes go past its boost's top, plane-flight.js.)
@@ -191,7 +192,7 @@ export function hoopStyle( place ) {
 
 	const text = `${ place.id ?? '' } ${ place.name ?? '' } ${ place.region ?? '' }`.toLowerCase();
 	if ( /rille|vallis|valles|valley|chasma|fossae|catena|labyrinth|rupes|canyon|trough/.test( text ) ) return 'valley';
-	if ( /apollo|lunokhod|chang'?e|chandrayaan|shiv shakti|tranquility base|ranger|surveyor|luna \d|curiosity|perseverance|opportunity|spirit|viking|pathfinder|sojourner|insight|zhurong|phoenix|beagle|bradbury/.test( text ) ) return 'landing';
+	if ( /apollo|lunokhod|chang'?e|chandrayaan|shiv shakti|tranquility base|ranger|surveyor|luna \d|curiosity|perseverance|opportunity|spirit|viking|pathfinder|sojourner|insight|zhurong|phoenix|beagle|bradbury|venera/.test( text ) ) return 'landing';
 	if ( /\bmons\b|montes|summit|highland|mountain|peak|tholus|tholi|terra\b|volcano|plateau/.test( text ) ) return 'mountain';
 	if ( /pole|basin|aitken|orientale|lowest|deepest/.test( text ) ) return 'basin';
 	if ( /\bmare\b|oceanus|sea of|ocean of|planitia|planum|plains/.test( text ) ) return 'sea';
@@ -208,9 +209,11 @@ SHAPES.vesta = {
 SHAPES.ceres = structuredClone( SHAPES.vesta );
 // Mercury's are the Moon's: open, airless, cratered ground in Mars's gravity.
 SHAPES.mercury = structuredClone( SHAPES.moon );
+// Venus's too: open, roadless lava plains and highlands, in nearly the Earth's gravity.
+SHAPES.venus = structuredClone( SHAPES.moon );
 // Each world's hoop runs: the Moon's the all-rounder; Mars's close together (and slower: COURSES);
 // Vesta's far apart and bigger round, for its speed; Ceres's as the Moon's, its heights jumping
-// (HOOP_FEEL).
+// (HOOP_FEEL); Venus's as Mars's, at Mars's pace in its thick air.
 // (A day's, a week's and a month's: how many hoops, and how far apart. Vesta's fewer, as each leg is
 // long: about a minute and a half at its cruise either way.)
 const HOOP_SHAPES = {
@@ -219,6 +222,7 @@ const HOOP_SHAPES = {
 	vesta: { hoops: [ 8, 12, 16 ], spacing: [ [ 1100, 1600 ], [ 1200, 1800 ], [ 1300, 2000 ] ], radius: 24 },
 	ceres: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 18 },
 	mercury: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 16 },
+	venus: { hoops: [ 12, 18, 26 ], spacing: [ [ 300, 420 ], [ 320, 460 ], [ 350, 500 ] ], radius: 16 },
 };
 for ( const [ world, { hoops, spacing, radius } ] of Object.entries( HOOP_SHAPES ) ) {
 
@@ -240,6 +244,8 @@ export const HOOP_FEEL = {
 	ceres: { turn: 1, up: 1, upRange: [ 5, 150 ] },
 	// Mercury's skim low over its crater rims and cliffs, a little twistier than the Moon's.
 	mercury: { turn: 1.15, up: 0.75 },
+	// Venus's sweep wide and low under its haze, over its lava plains and up its volcanoes' flanks.
+	venus: { turn: 0.85, up: 0.7 },
 };
 
 // How near (m) a hoop run's ghost must have come to a hoop it missed on `world`: HOOP_NEAR, or more

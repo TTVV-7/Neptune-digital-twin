@@ -72,7 +72,7 @@ const REACH = 22;
 const NARROW = '(max-width: 760px)';
 const LANDSCAPE = '(orientation: landscape) and (max-height: 520px)';
 // While a world's picture is on its way.
-const STAND_IN = { earth: '#3b6ea8', moon: '#9b9b98', mars: '#b4643d', vesta: '#8e877b', ceres: '#6d6a67', mercury: '#9a8f86' };
+const STAND_IN = { earth: '#3b6ea8', moon: '#9b9b98', mars: '#b4643d', vesta: '#8e877b', ceres: '#6d6a67', mercury: '#9a8f86', venus: '#c98a4a' };
 
 export function createOrrery( {
 	dialog,
@@ -181,7 +181,7 @@ export function createOrrery( {
 		};
 		const content = el( 'div', { class: 'orrery-sheet-body' }, sheet.kicker, sheet.name, sheet.count, sheet.lede, sheet.facts, sheet.extra, sheet.spots, sheet.party, sheet.note, sheet.hint, sheet.counted, sheet.source );
 		sheet.root = el( 'section', { class: 'orrery-sheet', 'aria-labelledby': 'orrery-sheet-name', hidden: true }, content, el( 'div', { class: 'orrery-go' }, sheet.drive ) );
-		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA (Blue Marble, LRO, MGS, Viking, Dawn, MESSENGER).' } );
+		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA (Blue Marble, LRO, MGS, Viking, Dawn, MESSENGER, Magellan).' } );
 
 		dialog.replaceChildren( stage, tags, bar, pick, sheet.root, credit );
 		dialog.classList.add( 'orrery' );

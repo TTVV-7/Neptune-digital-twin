@@ -93,6 +93,12 @@
   "achievements/mercury-50": "a grey cratered planet wrapped in a golden laurel wreath",
   "achievements/mercury-half": "an orange leather journal with a small planet emblem, half its pages bookmarked",
   "achievements/mercury-book": "a thick orange atlas book with a grey cratered planet and the sun on its cover and gold corners",
-  "finds/impact": "a small grey crater on a floating square of rock with a crashed spacecraft's dish and foil pieces in it"
+  "finds/impact": "a small grey crater on a floating square of rock with a crashed spacecraft's dish and foil pieces in it",
+  "achievements/venus-1": "a small orange rover on dark brown lava rock under a glowing hazy orange sky",
+  "achievements/venus-10": "a pale yellow cloud-wrapped planet with rover tyre tracks looping around it, ringed by a warm orange glow",
+  "achievements/venus-50": "a pale yellow cloud-wrapped planet wrapped in a golden laurel wreath",
+  "achievements/venus-half": "an amber yellow leather journal with a small cloudy planet emblem, half its pages bookmarked",
+  "achievements/venus-book": "a thick amber yellow atlas book with a pale yellow cloudy planet and a volcano on its cover and gold corners",
+  "finds/corona": "a round ring of raised ridges and troughs around a domed centre on brown rocky ground"
  }
 }

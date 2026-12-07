@@ -16,8 +16,8 @@ import { getFeats, onFeatsChange, setFeats } from './feats.js';
 // How long (ms) an answer is shown again rather than asked for anew.
 const KEEP = 60 * 1000;
 const ICONS = {
-	km: '🛣️', moon: '🌙', mars: '🔴', vesta: '🪨', ceres: '🌑', mercury: '☀️', looks: '🎨', rides: '🚗', streak: '📅', parties: '🎉', challenges: '🏁', placing: '🏆',
-	finds: '🔭', 'finds-moon': '📔', 'finds-mars': '📕', 'finds-vesta': '📗', 'finds-ceres': '📘', 'finds-mercury': '📙',
+	km: '🛣️', moon: '🌙', mars: '🔴', vesta: '🪨', ceres: '🌑', mercury: '☀️', venus: '🌋', looks: '🎨', rides: '🚗', streak: '📅', parties: '🎉', challenges: '🏁', placing: '🏆',
+	finds: '🔭', 'finds-moon': '📔', 'finds-mars': '📕', 'finds-vesta': '📗', 'finds-ceres': '📘', 'finds-mercury': '📙', 'finds-venus': '📒',
 };
 
 let dialog = null;

@@ -134,6 +134,7 @@ export const COURSE_KMH = {
 	vesta: { cruise: 650, boost: 1300, least: 300 },
 	ceres: { cruise: 450, boost: 900, least: 220 },
 	mercury: { cruise: 450, boost: 900, least: 220 },
+	venus: { cruise: 380, boost: 780, least: 200 },
 };
 export const COURSE_MODE = {
 	cruise: COURSE_KMH.moon.cruise / KMH_, boost: COURSE_KMH.moon.boost / KMH_, least: COURSE_KMH.moon.least / KMH_,
