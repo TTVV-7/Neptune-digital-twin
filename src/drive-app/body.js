@@ -33,7 +33,7 @@ import { createGround, noise } from './body-height.js';
 import { groundTile, GROUND_TEXELS, marsTile } from './moon-ground.js';
 import { moonGround } from './moon-height.js';
 import { MOON, WORLDS } from './worlds.js';
-import { bakeStars, makeSunSky, makeTwinkles } from './sky.js';
+import { bakeStars, makeSunSky, makeTwinkles, skyTurn, STAR_MAP } from './sky.js';
 
 // A world made in the page (docs/world-drive.md, "The Moon", "Mars", "Vesta" and "Ceres"): a whole
 // world to see from space, pick a spot on and drive, made here rather than streamed. Its shapes are
@@ -268,7 +268,30 @@ const _corner = new Vector3();
 // The stars and the grit: made the first time a world needs them (the stars are a cube of six
 // 1024² faces, 32 MB, which nobody staying on the Earth should pay for), then shared by every world.
 let stars = null;
+// Whether they're NASA's real ones yet (sky.js's STAR_MAP, asked for once the made-up ones are up and
+// baked over them as it comes), in the sky's own frame rather than a world's.
+let realSky = false;
+let starMap = null;
 const grits = {};
+
+function loadStarMap() {
+
+	if ( starMap || ! skyRenderer ) return;
+	starMap = new TextureLoader().loadAsync( STAR_MAP ).then( map => {
+
+		map.colorSpace = SRGBColorSpace;
+		map.generateMipmaps = false;
+		map.minFilter = LinearFilter;
+		const real = bakeStars( skyRenderer, map );
+		map.dispose();
+		if ( ! real ) return;
+		stars?.userData.target?.dispose();
+		stars = real;
+		realSky = true;
+
+	} ).catch( err => console.error( 'Star map', err?.message ) );
+
+}
 // The page's renderer, to bake the stars with (sky.js's bakeStars); without it, they're painted
 // (starTexture), as they were before.
 let skyRenderer = null;
@@ -283,6 +306,8 @@ export function createBody( id ) {
 
 	const world = WORLDS[ id ];
 	const look = LOOKS[ id ];
+	// Its pole and meridian in the real sky (sky.js), for NASA's stars.
+	const turn = skyTurn( id );
 	const ground = id === MOON ? moonGround : createGround( world );
 	const { radius: RADIUS } = world;
 	// A face of the cube spans this far (m) along the surface; squares are split this deep at most,
@@ -342,6 +367,7 @@ export function createBody( id ) {
 			const tile = look.variety?.tile ?? 'moon';
 			material.uniforms.grit.value = grits[ tile ] ??= gritTexture( tile );
 			stars ??= ( skyRenderer && bakeStars( skyRenderer ) ) || starTexture();
+			loadStarMap();
 			for ( const root of roots ) build( root );
 			ready = true;
 
@@ -459,6 +485,9 @@ export function createBody( id ) {
 		node.mesh.matrixAutoUpdate = false;
 		node.mesh.updateMatrix();
 		node.mesh.name = `${ id }-${ node.face }-${ node.level }`;
+		// Where its skirt's points start: a face with one of them is the skirt, hanging from an edge to
+		// fill a gap, never solid (walk.js's blocks).
+		node.mesh.userData.skirt = POINTS;
 		useFastRaycast( node.mesh );
 
 	}
@@ -508,6 +537,13 @@ export function createBody( id ) {
 		get stars() {
 
 			return stars;
+
+		},
+		// The turn from the stars' frame into the world's (sky.js's skyTurn) once they're NASA's, which
+		// main.js puts after the world's own; null while they're the made-up ones, in its frame already.
+		get skyTurn() {
+
+			return realSky ? turn : null;
 
 		},
 		// While the loading screen is up, build squares faster.

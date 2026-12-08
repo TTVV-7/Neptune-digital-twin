@@ -400,6 +400,7 @@ function waterBy( lat, lon ) {
 const _p = new Vector3();
 const _inverse = new Matrix4();
 const _q = new Quaternion();
+const _skyTurn = new Quaternion();
 const _side = new Vector3();
 const _ahead = new Vector3();
 const _velocity = new Vector3();
@@ -2627,6 +2628,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// And on a world too small for the plane's own (Phobos's `plane`), its lower ceiling and top speed.
 		driver.planeCeiling = WORLDS[ world ].plane?.ceiling ?? null;
 		driver.planeTop = WORLDS[ world ].plane?.top ?? null;
+		// How steep it drives up before the ground's a wall (60°, or a world's `steepest`).
+		driver.wallNormal = Math.cos( ( WORLDS[ world ].steepest ?? 60 ) * MathUtils.DEG2RAD );
+		// Off Earth, ground growing finer up over the car is stood on (drive.js's skinUp).
+		driver.skinUp = other ? 6 : 0;
 		// Its effects told too, as the others' cars' share them: a world with no air (the Moon, Vesta,
 		// Ceres: no glow round them in body.js's LOOKS) has none for a boom's vapour, smoke or billowing
 		// dust (regolith thrown up instead), and the bursts' embers and the crash's sparks fall in its
@@ -3186,7 +3191,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( offEarth() ) {
 
 			scene.background = body().stars;
-			scene.backgroundRotation.setFromQuaternion( body().group.quaternion );
+			// Turned with the world, and NASA's real sky (in its own frame) by the world's pole first.
+			const turn = body().skyTurn;
+			scene.backgroundRotation.setFromQuaternion( turn ? _skyTurn.multiplyQuaternions( body().group.quaternion, turn ) : body().group.quaternion );
 			bodySky( altitude );
 
 		} else {

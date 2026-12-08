@@ -233,7 +233,7 @@ export function createOrrery( {
 		tags.addEventListener( 'click', event => {
 
 			const id = event.target.closest( '[data-tag]' )?.dataset.tag;
-			if ( id ) tapped( id );
+			if ( id ) tappedInScene( id );
 
 		} );
 		close.addEventListener( 'click', () => closeOrrery() );
@@ -365,7 +365,7 @@ export function createOrrery( {
 			if ( wasPress ) {
 
 				const id = bodyAt( event.clientX, event.clientY );
-				if ( id ) tapped( id );
+				if ( id ) tappedInScene( id );
 				else if ( chosen ) overview();
 				else recentre();
 
@@ -436,8 +436,10 @@ export function createOrrery( {
 		if ( ! body ) return;
 		if ( body.world ) picked = id;
 		const changed = chosen !== id;
+		// (Within a planet's family, framed whole, the view's left as it was turned.)
+		const moved = changed && ! ( systemOf( id ) && systemOf( id ) === systemOf( chosen ) );
 		chosen = id;
-		if ( changed ) {
+		if ( moved ) {
 
 			near.turn = near.tilt = 0;
 			near.zoom = 1;
@@ -461,6 +463,28 @@ export function createOrrery( {
 
 		if ( bodyById[ id ]?.world && ! ( id === 'earth' && earthState() === 'used-up' ) ) drive( id );
 		else choose( id );
+
+	}
+
+	// A planet with a moon you can drive on (the Earth and the Moon, Mars and Phobos): its own, which
+	// its moons' views frame whole; null for the rest.
+	function systemOf( id ) {
+
+		const body = bodyById[ id ];
+		const planet = body?.parent ?? id;
+		return bodyById[ planet ]?.world && moonsOf( planet ).some( moon => moon.world ) ? planet : null;
+
+	}
+
+	// A body tapped in the scene (or its tag there): over the whole family, the Earth or Mars (or its
+	// moon) first frames that planet with its moons, its sheet open, so either can be picked there
+	// (the Moon's too small to hit beside the Earth from that far); once in, a tap on one drives it,
+	// as anywhere else. The world list's buttons go straight on, the Moon having its own.
+	function tappedInScene( id ) {
+
+		const system = systemOf( id );
+		if ( system && systemOf( chosen ) !== system ) choose( system );
+		else tapped( id );
 
 	}
 
@@ -1154,7 +1178,26 @@ export function createOrrery( {
 	const goal = { distance: 58, yaw: 0, pitch: 0 };
 	function aim( bodies ) {
 
-		if ( chosen ) {
+		const system = chosen && systemOf( chosen );
+		if ( system ) {
+
+			// The planet and its moons together: framed on the planet out to its farthest moon's
+			// farthest (its pivot doesn't spin, so the frame holds still as they go round).
+			const planet = bodies[ system ];
+			planet.pivot.getWorldPosition( _target );
+			const reach = Math.max( ...moonsOf( system ).map( moon => {
+
+				const { frame } = bodies[ moon.id ];
+				return frame.a * ( 1 + frame.e ) + moon.size;
+
+			} ) );
+			const extent = Math.max( planet.body.size * 1.1, reach * 0.6 );
+			goal.distance = extent * size.y / ( FILL * room.across * HALF ) * near.zoom;
+			goal.yaw = Math.atan2( _target.z, _target.x ) - 0.55 + near.turn;
+			// From well above, so a moon close in (Phobos) is seen round its planet, not in front or behind.
+			goal.pitch = 0.95 + near.tilt;
+
+		} else if ( chosen ) {
 
 			const entry = bodies[ chosen ];
 			entry.mesh.getWorldPosition( _target );

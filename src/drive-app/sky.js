@@ -11,6 +11,8 @@ import {
 	OneMinusSrcAlphaFactor,
 	OrthographicCamera,
 	PlaneGeometry,
+	Matrix4,
+	Quaternion,
 	Points,
 	Scene,
 	ShaderMaterial,
@@ -28,7 +30,8 @@ import {
 // bright core, faint red and blue clouds of gas along it, the two Magellanic Clouds and the Andromeda
 // galaxy off it; and some 20,000 stars, most faint, a few bright with a soft glow and four short
 // spikes, coloured as stars are by how hot they are (blue-white, white, yellow, orange), thicker
-// along the band. Made-up, not a map of the real sky: the same every time (fixed seeds).
+// along the band. Made-up, not a map of the real sky: the same every time (fixed seeds). They're what's
+// up while NASA's real sky (STAR_MAP) comes, and stay where it can't (body.js's loadStarMap).
 //
 // The sun (makeSunSky) is drawn over them each frame, where the scene's sun is: its disc, the
 // size it looks from that world (bigger on Mercury, smaller out at the asteroids), its corona and
@@ -41,9 +44,54 @@ import {
 // are measured in. 6 × 1024² pixels, 32 MB with their mipmaps.
 const FACE = 1024;
 
+// The real sky, NASA's (bakeStars's `map`): the Deep Star Maps 2020 of NASA's Scientific Visualization
+// Studio (svs.gsfc.nasa.gov/4851), 1.7 billion stars from ESA's Gaia, Hipparcos and Tycho-2 and the
+// Milky Way's glow between, all round in the sky's own frame (J2000 right ascension and declination,
+// equirectangular, right ascension 0 in the middle and growing to the left, north up). Made from the
+// 8k map (starmap_2020_8k.exr) by halving it to 4096 × 2048, averaged in linear light so a star's
+// light is kept, then sRGB, 1.25 times as bright, as WebP (scripts/make-stars.mjs says how).
+export const STAR_MAP = '/sky/stars.webp';
+
+// Each world's north pole in that sky and its prime meridian's turn at J2000 (degrees: right ascension,
+// declination, W0), from the IAU's Working Group on Cartographic Coordinates (2015; Phobos's and the
+// Moon's at J2000, without their wobbles): the sky turned so a world's own pole points where it really
+// does (the Moon's near the ecliptic's, in Draco; Mars's and Phobos's in Cygnus, near Deneb).
+const POLES = {
+	earth: [ 0, 90, 190.147 ],
+	moon: [ 269.9949, 66.5392, 38.3213 ],
+	mercury: [ 281.0103, 61.4155, 329.5988 ],
+	venus: [ 272.76, 67.16, 160.2 ],
+	mars: [ 317.681, 52.887, 176.049 ],
+	phobos: [ 317.68, 52.9, 35.06 ],
+	vesta: [ 309.031, 42.235, 285.39 ],
+	ceres: [ 291.418, 66.764, 170.65 ],
+};
+
+// The turn from the sky's frame (x towards right ascension 0, z the celestial north pole) into world
+// `id`'s own (its body frame: z its north pole, x through 0° N 0° E), as main.js puts behind it with
+// its group's turn (scene.backgroundRotation, which turns the other way: its transpose's applied).
+// null for a world with no pole here.
+export function skyTurn( id, out = new Quaternion() ) {
+
+	const pole = POLES[ id ];
+	if ( ! pole ) return null;
+	const [ ra, dec, w ] = pole.map( degrees => degrees * Math.PI / 180 );
+	const z = new Vector3( Math.cos( dec ) * Math.cos( ra ), Math.cos( dec ) * Math.sin( ra ), Math.sin( dec ) );
+	// Where its equator crosses the Earth's going north, then its prime meridian W on from there.
+	const node = new Vector3( - Math.sin( ra ), Math.cos( ra ), 0 );
+	const x = node.clone().multiplyScalar( Math.cos( w ) ).addScaledVector( new Vector3().crossVectors( z, node ), Math.sin( w ) );
+	const y = new Vector3().crossVectors( z, x );
+	// Its axes in the sky's frame as columns: body to sky. The sky to the body is its transpose.
+	return out.setFromRotationMatrix( new Matrix4().makeBasis( x, y, z ).transpose() );
+
+}
+
 // The stars, baked with `renderer` into a cube texture to put behind a world (scene.background,
 // turned with it). null if they couldn't be (no WebGL in the page: the caller paints its own).
-export function bakeStars( renderer ) {
+// With `map` (STAR_MAP, loaded), the real sky from it, in the sky's own frame (skyTurn turns it to
+// a world's); without, the made-up one below, in the world's frame. Its render target, to free it
+// with, is texture.userData.target.
+export function bakeStars( renderer, map = null ) {
 
 	try {
 
@@ -56,7 +104,7 @@ export function bakeStars( renderer ) {
 			depthBuffer: false,
 		} );
 		const material = new ShaderMaterial( {
-			uniforms: { pixel: { value: Math.PI / 2 / size }, face: { value: 0 } },
+			uniforms: { pixel: { value: Math.PI / 2 / size }, face: { value: 0 }, map: { value: map } },
 			vertexShader: /* glsl */ `
 				varying vec2 vUv;
 				void main() {
@@ -64,7 +112,7 @@ export function bakeStars( renderer ) {
 					gl_Position = vec4( position.xy, 0.0, 1.0 );
 				}
 			`,
-			fragmentShader: STARS,
+			fragmentShader: map ? MAPPED : STARS,
 			depthTest: false,
 			depthWrite: false,
 			toneMapped: false,
@@ -94,7 +142,8 @@ export function bakeStars( renderer ) {
 		quad.geometry.dispose();
 		material.dispose();
 		const texture = target.texture;
-		texture.name = 'baked-stars';
+		texture.name = map ? 'nasa-stars' : 'baked-stars';
+		texture.userData.target = target;
 		return texture;
 
 	} catch ( err ) {
@@ -135,6 +184,51 @@ const NOISE = /* glsl */ `
 			amp *= 0.5;
 		}
 		return sum / 0.984;
+	}
+`;
+
+// The direction a pixel of a cube's face looks (WebGL's faces: +x, -x, +y, -y, +z, -z).
+const FACE_DIRECTION = /* glsl */ `
+	vec3 faceDirection( int face, vec2 uv ) {
+		vec2 st = uv * 2.0 - 1.0;
+		vec3 d = face == 0 ? vec3( 1.0, - st.y, - st.x )
+			: face == 1 ? vec3( - 1.0, - st.y, st.x )
+			: face == 2 ? vec3( st.x, 1.0, st.y )
+			: face == 3 ? vec3( st.x, - 1.0, - st.y )
+			: face == 4 ? vec3( st.x, - st.y, 1.0 )
+			: vec3( - st.x, - st.y, - 1.0 );
+		return normalize( d );
+	}
+`;
+
+// NASA's map, onto the cube: each pixel the mean of four looks across it (the map's as fine as a face
+// at the equator, finer across near the poles), at the map's own size (no mipmaps, so no seam where
+// right ascension comes round). The map's sRGB, decoded as it's read (its colorSpace), and written back out as sRGB.
+const MAPPED = /* glsl */ `
+	uniform float pixel;
+	uniform int face;
+	uniform sampler2D map;
+	varying vec2 vUv;
+	#include <common>
+	${ FACE_DIRECTION }
+
+	vec3 look( vec3 d ) {
+		float ra = atan( d.y, d.x );
+		float dec = asin( clamp( d.z, - 1.0, 1.0 ) );
+		vec2 uv = vec2( fract( 0.5 - ra / PI2 ), 0.5 + dec / PI );
+		return textureLod( map, uv, 0.0 ).rgb;
+	}
+
+	void main() {
+		// A quarter of a pixel each way (a face's pixel, pixel rad at its middle, is 1 / size of its uv).
+		vec2 step = vec2( 0.25 * pixel / ( PI * 0.5 ) );
+		vec3 colour = vec3( 0.0 );
+		for ( int i = 0; i < 4; i ++ ) {
+			vec2 off = vec2( i % 2 == 0 ? - 1.0 : 1.0, i < 2 ? - 1.0 : 1.0 ) * step;
+			colour += look( faceDirection( face, vUv + off ) );
+		}
+		gl_FragColor = vec4( colour * 0.25, 1.0 );
+		#include <colorspace_fragment>
 	}
 `;
 

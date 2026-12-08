@@ -341,6 +341,11 @@ export const WORLDS = {
 		// It's 26 × 22.8 × 18.2 km, its long axis toward Mars; this spheroid, its equator the mean of
 		// those two, is the level it's driven over (out by up to 0.8 km at its ends).
 		level: [ 12200, 9100 ],
+		// Driven up ground as steep as 75° before it's a wall (60° elsewhere): so lumpy a rock leans far
+		// from any spheroid, and by Hall and at its far end a quarter of the ground leans more than 45°
+		// from its level, a sixth more than 60°. Taken as walls, they stopped the car dead on a climb,
+		// propped on them and skated off them (2026-12-08).
+		steepest: 75,
 		recentre: 150,
 		// Its plane (src/plane.js), capped: the Earth's climbs to 12 km and 12,000 km/h, round Phobos in
 		// 20 s and twice as high as Phobos is wide. Here it goes up to 3 km over the ground at 400 km/h at

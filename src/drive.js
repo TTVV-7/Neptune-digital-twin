@@ -381,6 +381,13 @@ export class Driver {
 		this.walls = walls;
 		this.water = water;
 		this.gravity = gravity;
+		// Ground facing up by less than this (its normal's up: cos of its steepness) is a wall, not a
+		// slope to drive up: 0.5, steeper than 60°. A world may drive up steeper (main.js sets it from
+		// WORLDS' `steepest`: Phobos, whose crater walls lean 45–75° from its level).
+		this.wallNormal = 0.5;
+		// How far over it the ground under the car can come in as it grows finer and still be stood on
+		// (a far world's, with no overhangs: main.js); 0 for Earth's, with bridges and roofs over it.
+		this.skinUp = 0;
 		// The ground's surface where it's driven (drive-surface.js), asked each step: the far worlds'
 		// loose dust, or null (the Earth, and World Drive's challenge runs) for the handling as it was.
 		this.surfaceOf = surfaceOf;
@@ -1075,7 +1082,7 @@ export class Driver {
 		const fx = Math.sin( rad ), fz = Math.cos( rad );
 		const half = this.wheelbase / 2;
 		const track = this.width * 0.4;
-		const look = this.flying || this.air ? undefined : this.y + Math.max( STEP_UP, ...this.bumpers ) + Math.abs( this.speed ) * dt;
+		const look = this.flying || this.air ? undefined : this.y + Math.max( STEP_UP, ...this.bumpers ) + Math.abs( this.speed ) * dt * Math.max( 1, this.steepClimb );
 		const front = this.groundAt( this.east + fx * half, this.north + fz * half, look );
 		const rear = this.groundAt( this.east - fx * half, this.north - fz * half, look );
 		const left = this.groundAt( this.east - fz * track, this.north + fx * track, look );
@@ -1118,7 +1125,17 @@ export class Driver {
 		} else {
 
 			// It rests on whichever axle is higher, tilted by the difference.
-			const ground = Math.max( ...heights );
+			let ground = Math.max( ...heights );
+			// On a far world's ground (no overhangs: one height everywhere), finer ground that came in
+			// over the car while it drove the coarser square under it: stood on, as under the skin above.
+			// Without it the car drove on a second under the new ground (seen on Phobos, 1.6 m under) and
+			// its tracks were left hanging in the air once it came up (2026-12-08).
+			if ( this.skinUp ) {
+
+				const over = this.groundAt( this.east, this.north, this.y + SKIN_LOOK );
+				if ( over !== null && over > ground + 0.3 && over < this.y + this.skinUp ) ground = over;
+
+			}
 			const slope = front !== null && rear !== null ? ( front - rear ) / this.wheelbase : 0;
 
 			if ( this.grounded && ground < this.y - LEAVE_GROUND ) {
@@ -2195,8 +2212,7 @@ export class Driver {
 			enuToLocal( this.east + dn * right, this.north - de * right, this.y + up, _origin );
 			const hit = this.cast( _origin, _dir, distance + reach );
 			if ( ! hit?.face ) continue;
-			_normal.copy( hit.face.normal ).transformDirection( hit.object.matrixWorld );
-			if ( Math.abs( _normal.y ) >= 0.5 ) continue;
+			if ( ! this.isWall( hit ) ) continue;
 			const travel = Math.max( 0, hit.distance - reach );
 			if ( wall && travel >= wall.travel ) continue;
 			const length = Math.hypot( _normal.x, _normal.z );
@@ -2693,9 +2709,18 @@ export class Driver {
 		// gone under the hillside by the time it looked, the ray found nothing (the map's ground is a
 		// skin, seen only from above) and it fell through the world. Should it still find nothing,
 		// it looks again from over the top of its box, for a hillside it has gone into.
-		const climb = Math.abs( this.speed ) * dt * 1.5;
+		const climb = Math.abs( this.speed ) * dt * Math.max( 1.5, this.steepClimb );
 		let ground = this.groundAt( this.east, this.north, middle + 0.3 + climb );
 		if ( ground === null ) ground = this.groundAt( this.east, this.north, middle + this.extent( UP, air.q ) + 1 + climb );
+		// And should it still find nothing, it's under the ground's skin (a hill steeper than it looked
+		// for, met in one step: on Phobos it fell through the world for half a minute): looked for from
+		// well over it (SKIN_LOOK), as on the ground, and put on top of what's found there.
+		if ( ground === null ) {
+
+			const over = this.groundAt( this.east, this.north, middle + SKIN_LOOK );
+			if ( over !== null && over > middle - this.extent( UP, air.q ) ) ground = over;
+
+		}
 		// In a wipeout, sliding along on its roof or side close over the ground: dust and sparks off it.
 		if ( air.wipeout && this.fx && ground !== null && Math.abs( this.speed ) > 2 && middle - this.extent( UP, air.q ) - ground < 0.4 ) this.fx.wipe( enuToLocal( this.east, this.north, ground, _c ) );
 		if ( air.righting ) {
@@ -2916,8 +2941,7 @@ export class Driver {
 			enuToLocal( this.east, this.north, up, _origin );
 			const hit = this.cast( _origin, toward, reach + 0.3 );
 			if ( ! hit?.face ) continue;
-			_normal.copy( hit.face.normal ).transformDirection( hit.object.matrixWorld );
-			if ( Math.abs( _normal.y ) >= 0.5 ) continue;
+			if ( ! this.isWall( hit ) ) continue;
 			push = Math.max( push, reach + 0.02 - hit.distance );
 
 		}
@@ -3312,6 +3336,26 @@ export class Driver {
 	get fallReset() {
 
 		return Math.min( FALL_RESET / this.gravity, FALL_MOST );
+
+	}
+
+	// Whether `hit` (a cast's) is a wall: a face steeper than wallNormal allows to drive up. (A far
+	// world's ground's skirts never are: walk.js's blocks leaves them out of every cast.) Leaves its
+	// normal, in the scene's frame, in _normal.
+	isWall( hit ) {
+
+		_normal.copy( hit.face.normal ).transformDirection( hit.object.matrixWorld );
+		return Math.abs( _normal.y ) < ( this.wallNormal ?? 0.5 );
+
+	}
+
+	// How much a step's travel can climb on the steepest ground driven up here, as a share of it: 0
+	// with the usual walls (steeper than 60°: the look-ups' own allowances, 45° on the ground and 56°
+	// in the air, are kept), else that slope's tangent (Phobos's 75°: 3.7).
+	get steepClimb() {
+
+		const most = this.wallNormal ?? 0.5;
+		return most >= 0.5 ? 0 : Math.sqrt( 1 - most * most ) / most;
 
 	}
 
