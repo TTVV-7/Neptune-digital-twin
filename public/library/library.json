@@ -44,6 +44,34 @@
 		"own": "Weave-Trial: railbridge/Dumper_Access.glb"
 	},
 	{
+		"id": "extension-ladder-20ft",
+		"name": "Extension ladder, 2-section, leaning (20 ft extended)",
+		"category": "Access & scaffolding",
+		"file": "extension-ladder-20ft.glb",
+		"thumb": "thumbs/extension-ladder-20ft.webp",
+		"front": "+z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.18,
+			"width": 0.37,
+			"height": 5.76
+		},
+		"triangles": 3990,
+		"sizeKB": 121,
+		"source": {
+			"site": "Sketchfab",
+			"id": "c07d50441ac84846b8a8150704309b2c",
+			"url": "https://sketchfab.com/3d-models/extension-ladder-c07d50441ac84846b8a8150704309b2c",
+			"title": "Extension Ladder",
+			"author": "One80 Solar",
+			"authorUrl": "https://sketchfab.com/one80solar",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed for this project; metalness lowered so it reads without reflections"
+		},
+		"keywords": "extension ladder aluminium aluminum ladder leaning ladder access ladder roof access scaffold access 2 section extension 20 foot 24 foot climbing"
+	},
+	{
 		"id": "scaffold-tower-frame",
 		"name": "Frame scaffold tower (2 lifts, guardrails)",
 		"category": "Access & scaffolding",
@@ -5101,6 +5129,33 @@
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
+	},
+	{
+		"id": "telecom-monopole-16m",
+		"name": "Telecom monopole with equipment cabinets (5G small cell, 16 m)",
+		"category": "Utilities",
+		"file": "telecom-monopole-16m.glb",
+		"thumb": "thumbs/telecom-monopole-16m.webp",
+		"front": "+z",
+		"scale": 0.788981,
+		"dimensions": {
+			"length": 1,
+			"width": 2.92,
+			"height": 15.78
+		},
+		"triangles": 14520,
+		"sizeKB": 234,
+		"source": {
+			"site": "Sketchfab",
+			"id": "c9ea1b7b2e9043deb8c082e392deb4bc",
+			"url": "https://sketchfab.com/3d-models/5g-telecommunications-mast-c9ea1b7b2e9043deb8c082e392deb4bc",
+			"title": "5G Telecommunications Mast",
+			"author": "ThomasRedfern12",
+			"authorUrl": "https://sketchfab.com/ThomasRedfern12",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "telecom monopole cell tower cell site small cell 5g mast antenna pole wireless telecommunications equipment cabinet radio mast street context utility"
 	},
 	{
 		"id": "utility-pole-transformers",

@@ -53,6 +53,7 @@ import { WELFARE_CIVIL_RAIL_ITEMS } from './welfare-civil-rail.js';
 import { SERVICES_STREET_RAIL_ITEMS } from './services-street-rail.js';
 import { UTILITY_YARD_RAIL_ITEMS } from './utility-yard-rail.js';
 import { SEWER_STREET_MONITOR_ITEMS } from './sewer-street-monitor.js';
+import { WELFARE_POWER_ACCESS_ITEMS } from './welfare-power-access.js';
 
 // Common site pieces generated in code at real North American dimensions, in metres. Each builder
 // returns a Group standing on y = 0 with its front (door, open side or sloped end) facing -Z, so
@@ -199,6 +200,8 @@ export const PROCEDURAL_ITEMS = [
 	...UTILITY_YARD_RAIL_ITEMS,
 	// A sewer CCTV van, a CIPP inversion tower and a hot tapping machine; a monitoring total station and inclinometer and piezometer stick-ups; a curb ramp, a pedestrian signal pole and a parking pay station; an abrasive blast pot (sewer-street-monitor.js).
 	...SEWER_STREET_MONITOR_ITEMS,
+	// Stacked site cabins; a ground thaw heater, a desiccant dehumidifier and a battery power unit; a trench crossing walkway and scaffold planks; a GPR cart with locate marks and a concrete testing station (welfare-power-access.js).
+	...WELFARE_POWER_ACCESS_ITEMS,
 ].map( item => ( { ...item, front: '-z', procedural: true } ) );
 
 export function buildProcedural( id ) {
