@@ -115,7 +115,7 @@ const GOAL = new Color( 0x5dff8a );
 const STAR = new Color( 0xffc531 );
 const TRICK = new Color( 0xff4fa8 );
 // Each world's hoops (a hoop run's next one, and those after it): the Moon's gold, Mars's rust,
-// Vesta's violet, Mercury's sunfire, Venus's amber, Phobos's Mars-red, Pluto's heart-cream, Charon's ice-blue and Ceres's ice, which turn slowly (SPINNING, at HOOP_SPIN rad/s) as hexagons.
+// Vesta's violet, Mercury's sunfire, Venus's amber, Phobos's Mars-red, Pluto's heart-cream, Charon's ice-blue, Enceladus's tiger-stripe cyan and Ceres's ice, which turn slowly (SPINNING, at HOOP_SPIN rad/s) as hexagons.
 const HOOP_THEMES = {
 	moon: { next: NEXT, later: LATER },
 	mars: { next: new Color( 0xff7a2f ), later: new Color( 0xb5522a ).multiplyScalar( 0.85 ) },
@@ -126,6 +126,7 @@ const HOOP_THEMES = {
 	phobos: { next: new Color( 0xff5a3c ), later: new Color( 0x9a4a3a ).multiplyScalar( 0.85 ) },
 	pluto: { next: new Color( 0xffd9b0 ), later: new Color( 0x8a6a52 ).multiplyScalar( 0.85 ) },
 	charon: { next: new Color( 0x9ad8ff ), later: new Color( 0x4a6a8a ).multiplyScalar( 0.85 ) },
+	enceladus: { next: new Color( 0x4fe0ff ), later: new Color( 0x2f6f88 ).multiplyScalar( 0.85 ) },
 };
 const SPINNING = new Set( [ 'ceres' ] );
 const HOOP_SPIN = 0.6;
@@ -1872,7 +1873,7 @@ export function setUpChallenges( app ) {
 		root.setAttribute( 'aria-labelledby', 'ch-title' );
 		root.innerHTML = `
 			<header class="ch-head"><h2 id="ch-title">${ FLAG } Challenges</h2><button type="button" class="close" aria-label="Close">&times;</button></header>
-			<p class="ch-intro">A weekly and a monthly one on the Earth, and a monthly hoop run on the Moon, Mars, Mercury, Venus, Vesta, Ceres, Phobos, Pluto and Charon, each with its own board. Your best time counts.</p>
+			<p class="ch-intro">A weekly and a monthly one on the Earth, and a monthly hoop run on the Moon, Mars, Mercury, Venus, Vesta, Ceres, Phobos, Pluto, Charon and Enceladus, each with its own board. Your best time counts.</p>
 			<p class="ch-note" role="status" hidden></p>
 			<p class="ch-status" role="status" hidden></p>
 			<section class="ch-link" aria-label="A friend's challenge" hidden></section>

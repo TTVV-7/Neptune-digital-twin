@@ -60,6 +60,7 @@ export const PLAYLISTS = {
 	phobos: [ 'red-planet-roadtrip', 'low-gravity-love', FLYING, ... ANYWHERE ],
 	pluto: [ 'low-gravity-love', FLYING, ... ANYWHERE ],
 	charon: [ 'low-gravity-love', FLYING, ... ANYWHERE ],
+	enceladus: [ 'crystalline-waves', 'low-gravity-love', FLYING, ... ANYWHERE ],
 	challenge: [ 'countdown-groove', 'full-throttle' ],
 };
 // The playlists that always start from their first track (the rest, the worlds' and a challenge's,

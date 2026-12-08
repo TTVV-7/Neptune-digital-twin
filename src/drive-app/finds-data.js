@@ -1,5 +1,5 @@
 // Discoveries (docs/world-drive.md, "Discoveries"): real, named places on the Moon, Mars, Vesta,
-// Ceres, Mercury, Venus, Phobos, Pluto and Charon that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
+// Ceres, Mercury, Venus, Phobos, Pluto, Charon and Enceladus that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
 // and its height in the very data the ground is built from. Called "Discoveries" on screen only: in
 // the code they're `finds` everywhere, since "discoveries" already means a player's first drives in
 // the Earth's areas and spots (levels.js's XP.area and XP.spot, the Worker's `discoveries` table).
@@ -30,7 +30,7 @@
 // for the same height sits beside the one measured here, { h (m), by (whose figure), source }, so the
 // card can say why the two differ.
 
-import { CERES, CHARON, MARS, MERCURY, MOON, PHOBOS, PLUTO, VENUS, VESTA } from './worlds.js';
+import { CERES, CHARON, ENCELADUS, MARS, MERCURY, MOON, PHOBOS, PLUTO, VENUS, VESTA } from './worlds.js';
 
 // The kinds, as the card and the book say them, and each one's icon.
 export const KINDS = {
@@ -1031,12 +1031,96 @@ export const FINDS = [
 			fact( 'Named after Nasreddin, the wandering wise fool of folk tales from Turkey to China.', 'IAU WGPSN Gazetteer' ),
 		],
 	},
+	// --- Enceladus: NASA/ESA/ASI Cassini's shape model (Bland et al. 2019) and mosaic (USGS) ---
+
+	{
+		id: 'enceladus-sub-saturn', world: ENCELADUS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Saturn hangs overhead here, about 29° across: nearly sixty times as wide as the full Moon looks from the Earth.', 'region' ),
+			fact( 'Enceladus keeps the same face to Saturn, going round it once every 33 hours.', 'NASA' ),
+		],
+	},
+	{
+		id: 'enceladus-baghdad-sulcus', world: ENCELADUS, kind: 'trough', relief: 40,
+		facts: [
+			fact( 'One of the four "tiger stripes": long cracks at the south pole, warmer than the ice round them.', 'NASA' ),
+			fact( 'Jets of water vapour and ice grains spray from the stripes, from an ocean under the ice, and feed Saturn\'s E ring.', 'NASA' ),
+		],
+	},
+	{
+		id: 'enceladus-damascus-sulcus', world: ENCELADUS, kind: 'trough', relief: 40,
+		facts: [
+			fact( 'A tiger stripe about 125 km long, one of the cracks Cassini flew through the spray of in 2008 to 2015.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Damascus, a city of the Arabian Nights, as all of Enceladus\'s places are named from those tales.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-south-pole', world: ENCELADUS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Enceladus\'s south pole has almost no craters: its ice is among the youngest ground in the Solar System.', 'NASA' ),
+			fact( 'Cassini found the pole far warmer than expected in 2005, and the plumes spraying from it soon after.', 'NASA' ),
+		],
+	},
+	{
+		id: 'enceladus-samarkand-sulci', world: ENCELADUS, kind: 'trough', relief: 60,
+		facts: [
+			fact( 'A belt of parallel grooves about 383 km long, where the ice has been pulled apart and folded.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Samarkand, a city of the Arabian Nights.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-harran-sulci', world: ENCELADUS, kind: 'trough', relief: 60,
+		facts: [
+			fact( 'Grooves about 276 km long on the side that trails Enceladus round Saturn.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Harran, a city of the Arabian Nights.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-labtayt-sulci', world: ENCELADUS, kind: 'canyon', relief: 40,
+		facts: [
+			fact( 'A canyon about 160 km long, 4 km wide and about a kilometre deep.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-sarandib-planitia', world: ENCELADUS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'A smooth plain about 200 km across, with few craters: younger ground than the north\'s.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Sarandib, the Arabian Nights\' name for Sri Lanka.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-diyar-planitia', world: ENCELADUS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'A smooth plain about 311 km across near the equator.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-ali-baba', world: ENCELADUS, kind: 'crater', relief: 30,
+		facts: [
+			fact( 'A crater about 39 km across in the old cratered ground of the north.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Ali Baba, of Ali Baba and the Forty Thieves.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-aladdin', world: ENCELADUS, kind: 'crater', relief: 30,
+		facts: [
+			fact( 'A crater about 37 km across, beside Ali Baba.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Aladdin, of Aladdin and the Wonderful Lamp.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-dunyazad', world: ENCELADUS, kind: 'crater', relief: 30,
+		facts: [
+			fact( 'A crater about 31 km across, next to Shahrazad.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Dunyazad, the sister of Shahrazad, who tells the Arabian Nights\' tales.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
 ];
 
 export const FIND_IDS = new Set( FINDS.map( find => find.id ) );
 
 // The finds of each world they're on, by id, in the list's order (the book's order).
-export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY, VENUS, PHOBOS, PLUTO, CHARON ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
+export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY, VENUS, PHOBOS, PLUTO, CHARON, ENCELADUS ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
 
 // A find by its id, or null.
 export function findOf( id ) {
@@ -1107,5 +1191,11 @@ export const FIND_DATA = {
 		heights: 'NASA New Horizons: the USGS\'s global stereo DEM (gaps filled)',
 		picture: 'New Horizons LORRI and MVIC mosaic (coloured)',
 		datum: 'a {radius} km sphere, Charon\'s mean radius',
+	},
+	enceladus: {
+		short: 'Built from NASA Cassini\'s shape model and pictures (USGS)',
+		heights: 'NASA/ESA/ASI Cassini: Bland et al.\'s 2019 shape model (USGS)',
+		picture: 'Cassini ISS global mosaic (coloured)',
+		datum: 'the game\'s {level} reference spheroid for Enceladus',
 	},
 };

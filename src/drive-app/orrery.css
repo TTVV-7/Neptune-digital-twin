@@ -210,12 +210,12 @@ body.touch .orrery-hint-touch {
 	-webkit-backdrop-filter: blur( 10px );
 }
 
-/* The ten in two rows of five, each its share and never more (a long name can't push the row wider):
+/* The eleven in two rows of six, each its share and never more (a long name can't push the row wider):
    ten across would leave "Mercury" under 52 px a button, cut short. */
 .orrery-worlds {
 	display: grid;
 	grid-auto-flow: row;
-	grid-template-columns: repeat( 5, minmax( 0, 1fr ) );
+	grid-template-columns: repeat( 6, minmax( 0, 1fr ) );
 	gap: 4px;
 }
 
@@ -655,8 +655,12 @@ body.touch .orrery-hint-touch {
 		font-size: 30px;
 	}
 
-	/* On a phone held upright, the same two rows of five, each a whole name and a full-size tap
-	   target. */
+	/* On a phone held upright, three rows of four (six across would cut "Enceladus" short), each a
+	   whole name and a full-size tap target. */
+	.orrery-worlds {
+		grid-template-columns: repeat( 4, minmax( 0, 1fr ) );
+	}
+
 	.orrery-worlds button {
 		min-height: 48px;
 	}
@@ -699,9 +703,10 @@ body.touch .orrery-hint-touch {
 		width: calc( 100% - var( --orrery-sheet ) - 32px );
 	}
 
-	/* Sideways the two rows of five are a little smaller and closer, every name whole ("Mercury" the
+	/* Sideways the two rows of six are a little smaller and closer, every name whole ("Enceladus" the
 	   longest), and where the game is now a dot in the corner rather than one more letter's width. */
 	.orrery-worlds {
+		grid-template-columns: repeat( 6, minmax( 0, 1fr ) );
 		gap: 2px;
 	}
 

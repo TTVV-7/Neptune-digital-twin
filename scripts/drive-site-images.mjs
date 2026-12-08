@@ -213,6 +213,21 @@ const CHARON_SHOTS = {
 	pirx: { vehicle: 'muscle-car', look: 135 },
 	nasreddin: { vehicle: 'go-kart', look: 315 },
 };
+// Enceladus's: Saturn hangs over the side that faces it (0° E), so the spots there look west, its way.
+const ENCELADUS_SHOTS = {
+	'sub-saturn': { vehicle: 'muscle-car', look: 135 },
+	'baghdad-sulcus': { vehicle: 'go-kart', look: 315 },
+	'damascus-sulcus': { vehicle: 'muscle-car', look: 315 },
+	'south-pole': { vehicle: 'go-kart', look: 135 },
+	'samarkand-sulci': { vehicle: 'muscle-car', look: 250 },
+	'harran-sulci': { vehicle: 'go-kart', look: 135 },
+	'labtayt-sulci': { vehicle: 'muscle-car', look: 315 },
+	'sarandib-planitia': { vehicle: 'go-kart', look: 270 },
+	'diyar-planitia': { vehicle: 'muscle-car', look: 135 },
+	'ali-baba': { vehicle: 'go-kart', look: 135 },
+	aladdin: { vehicle: 'muscle-car', look: 315 },
+	dunyazad: { vehicle: 'go-kart', look: 135 },
+};
 // And what every one has, unless its own says otherwise: the field of view (°, driving's own); where
 // on the card the ride and the Earth are (rideAt, earthAt: across and up, -1 to 1, both on the
 // right, the words' side clear); how far the ride's turned from facing away from the camera (°);
@@ -226,7 +241,7 @@ const MOON_EARTH_HIGHEST = 56;
 // volcanoes and Valles Marineris; Vesta's Rheasilvia, its central peak on the limb; Ceres's Occator
 // and its bright spots; Mercury's Caloris; Venus's Atla Regio, Maat Mons among its volcanoes;
 // Phobos's Stickney, on the side that faces Mars; Pluto's heart; Charon's side facing Pluto, its
-// canyons and red north pole.
+// canyons and red north pole; Enceladus's tiger stripes, from over its southern half.
 const WORLD_CARDS = {
 	moon: { real: 'The real Moon, from NASA', gravity: 'A sixth of the gravity', shots: MOON_SHOTS, globe: { lat: 10, lon: 8, nearer: 0.9 } },
 	mars: { real: 'The real Mars, from NASA', gravity: '38% of the gravity', shots: MARS_SHOTS, globe: { lat: - 2, lon: - 88, nearer: 0.9 } },
@@ -237,6 +252,7 @@ const WORLD_CARDS = {
 	phobos: { real: 'The real Phobos, from ESA\'s Mars Express', gravity: 'Driven in the Moon\'s gravity', shots: PHOBOS_SHOTS, globe: { lat: 0, lon: - 40, nearer: 0.9 } },
 	pluto: { real: 'The real Pluto, from NASA\'s New Horizons', gravity: '6% of the gravity', shots: PLUTO_SHOTS, globe: { lat: 15, lon: 175, nearer: 0.9 } },
 	charon: { real: 'The real Charon, from NASA\'s New Horizons', gravity: '2.9% of the gravity', shots: CHARON_SHOTS, globe: { lat: 25, lon: 20, nearer: 0.9 } },
+	enceladus: { real: 'The real Enceladus, from NASA\'s Cassini', gravity: '1.2% of the gravity', shots: ENCELADUS_SHOTS, globe: { lat: - 40, lon: 60, nearer: 0.9 } },
 };
 for ( const id of OFF_EARTH ) if ( ! WORLD_CARDS[ id ] ) throw new Error( `No cards for ${ id }: add it to WORLD_CARDS` );
 // The cards are photographs, which a PNG keeps large: under this many bytes each, fewer colours

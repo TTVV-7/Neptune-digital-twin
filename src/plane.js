@@ -143,6 +143,7 @@ export const COURSE_KMH = {
 	phobos: { cruise: 250, boost: 400, least: 140 },
 	pluto: { cruise: 450, boost: 900, least: 220 },
 	charon: { cruise: 450, boost: 900, least: 220 },
+	enceladus: { cruise: 450, boost: 900, least: 220 },
 };
 export const COURSE_MODE = {
 	cruise: COURSE_KMH.moon.cruise / KMH_, boost: COURSE_KMH.moon.boost / KMH_, least: COURSE_KMH.moon.least / KMH_,

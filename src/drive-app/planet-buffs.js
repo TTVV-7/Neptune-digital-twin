@@ -26,6 +26,7 @@ export const BUFFS = [
 	{ world: 'phobos', id: 'orbit-dash', name: 'Orbit dash', does: '6% more top speed and acceleration', tuning: { engine: 1.06 } },
 	{ world: 'pluto', id: 'nitrogen-rocket', name: 'Nitrogen rocket', does: '6% more speed, boost lasts 5% longer', tuning: { engine: 1.06, turbo: 1.05 } },
 	{ world: 'charon', id: 'kubrick-cruiser', name: 'Kubrick cruiser', does: '5% more speed, boost lasts 8% longer', tuning: { engine: 1.05, turbo: 1.08 } },
+	{ world: 'enceladus', id: 'geyser-jet', name: 'Geyser jet', does: 'Boost lasts 10% longer, 4% more speed', tuning: { turbo: 1.1, engine: 1.04 } },
 ];
 
 // The most any part comes to, upgrades and buff together: a little past the level track's best

@@ -49,7 +49,7 @@ export const KIND_NAMES = { sprint: 'Checkpoint sprint', collect: 'Collect them 
 // 2026-11-27, flying being more fun, each its own way: HOOP_FEEL): flown in the plane's course mode
 // (src/plane.js) through hoops standing over the ground, rather than driven (docs/world-drive.md,
 // "Hoop runs"). The Earth's are driven.
-export const HOOP_WORLDS = [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon' ];
+export const HOOP_WORLDS = [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ];
 
 // The fastest anything in the game goes along the ground (m/s), which no leg of a route can be
 // driven faster than: the fastest ride's top speed, the hypercar's 215 km/h (src/drive-app/cars.js),
@@ -68,7 +68,7 @@ export const FASTEST = TOP_SPEED * BOOSTED / 3.6;
 // cruises at `cruise` km/h by itself, boosts to `boost` at most (nothing in course mode goes faster:
 // a dive, a carve's burst and a boost all stop there) and brakes to `least`. Each world's own pace
 // (COURSES): Mars and Venus slower and twisting, Vesta fastest with its hoops far apart, the Moon and Ceres
-// between (Pluto's and Charon's too), Phobos slowest, round a world 26 km long (and under its plane's 400 km/h: worlds.js's `plane`). So a hoop run's legs and its ghost are checked against its world's boost (fastestFor)
+// between (Pluto's, Charon's and Enceladus's too), Phobos slowest, round a world 26 km long (and under its plane's 400 km/h: worlds.js's `plane`). So a hoop run's legs and its ghost are checked against its world's boost (fastestFor)
 // instead of the ground's FASTEST. COURSE is the Moon's; COURSE_FASTEST the fastest of any world's.
 export const COURSES = {
 	moon: { cruise: 450, boost: 900, least: 220 },
@@ -80,6 +80,7 @@ export const COURSES = {
 	phobos: { cruise: 250, boost: 400, least: 140 },
 	pluto: { cruise: 450, boost: 900, least: 220 },
 	charon: { cruise: 450, boost: 900, least: 220 },
+	enceladus: { cruise: 450, boost: 900, least: 220 },
 };
 export const COURSE = COURSES.moon;
 // (Times HOOP_HEADROOM: the plane's dives and dashes go past its boost's top, plane-flight.js.)
@@ -219,11 +220,13 @@ SHAPES.phobos = structuredClone( SHAPES.vesta );
 // Pluto's are the Moon's: open icy plains and uplands; Charon's Ceres's, a small world's in weak gravity.
 SHAPES.pluto = structuredClone( SHAPES.moon );
 SHAPES.charon = structuredClone( SHAPES.vesta );
+// Enceladus's are Vesta's too: a small world in weaker gravity still.
+SHAPES.enceladus = structuredClone( SHAPES.vesta );
 // Each world's hoop runs: the Moon's the all-rounder; Mars's close together (and slower: COURSES);
 // Vesta's far apart and bigger round, for its speed; Ceres's as the Moon's, its heights jumping
 // (HOOP_FEEL); Venus's as Mars's, at Mars's pace in its thick air; Phobos's short and close, fewer
 // of them, slow, all the way round a moon you can fly round in ten minutes; Pluto's as the Moon's,
-// Charon's as Ceres's.
+// Charon's as Ceres's, Enceladus's as Ceres's.
 // (A day's, a week's and a month's: how many hoops, and how far apart. Vesta's fewer, as each leg is
 // long: about a minute and a half at its cruise either way.)
 const HOOP_SHAPES = {
@@ -236,6 +239,7 @@ const HOOP_SHAPES = {
 	phobos: { hoops: [ 10, 14, 20 ], spacing: [ [ 220, 320 ], [ 240, 360 ], [ 260, 400 ] ], radius: 14 },
 	pluto: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 16 },
 	charon: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 18 },
+	enceladus: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 18 },
 };
 for ( const [ world, { hoops, spacing, radius } ] of Object.entries( HOOP_SHAPES ) ) {
 
@@ -265,6 +269,8 @@ export const HOOP_FEEL = {
 	pluto: { turn: 0.9, up: 0.8 },
 	// Charon's dive into its canyons and climb out, as Ceres's do.
 	charon: { turn: 1, up: 1, upRange: [ 5, 150 ] },
+	// Enceladus's skim low across its grooved belts and swerve along the tiger stripes.
+	enceladus: { turn: 1.1, up: 0.7 },
 };
 
 // How near (m) a hoop run's ghost must have come to a hoop it missed on `world`: HOOP_NEAR, or more

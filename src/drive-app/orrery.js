@@ -74,7 +74,7 @@ const REACH = 22;
 const NARROW = '(max-width: 760px)';
 const LANDSCAPE = '(orientation: landscape) and (max-height: 520px)';
 // While a world's picture is on its way.
-const STAND_IN = { earth: '#3b6ea8', moon: '#9b9b98', mars: '#b4643d', vesta: '#8e877b', ceres: '#6d6a67', mercury: '#9a8f86', venus: '#c98a4a', phobos: '#6e625a', pluto: '#c9a888', charon: '#8f8b86' };
+const STAND_IN = { earth: '#3b6ea8', moon: '#9b9b98', mars: '#b4643d', vesta: '#8e877b', ceres: '#6d6a67', mercury: '#9a8f86', venus: '#c98a4a', phobos: '#6e625a', pluto: '#c9a888', charon: '#8f8b86', enceladus: '#dfe7ee' };
 
 export function createOrrery( {
 	dialog,
@@ -186,7 +186,7 @@ export function createOrrery( {
 		};
 		const content = el( 'div', { class: 'orrery-sheet-body' }, sheet.kicker, sheet.name, sheet.count, sheet.lede, sheet.facts, sheet.extra, sheet.spots, sheet.moons, sheet.party, sheet.note, sheet.hint, sheet.counted, sheet.source );
 		sheet.root = el( 'section', { class: 'orrery-sheet', 'aria-labelledby': 'orrery-sheet-name', hidden: true }, content, el( 'div', { class: 'orrery-go' }, sheet.drive ) );
-		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA (Blue Marble, LRO, MGS, Viking, Dawn, MESSENGER, Magellan, New Horizons).' } );
+		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA (Blue Marble, LRO, MGS, Viking, Dawn, MESSENGER, Magellan, New Horizons, Cassini).' } );
 
 		dialog.replaceChildren( stage, tags, bar, pick, sheet.root, credit );
 		dialog.classList.add( 'orrery' );
@@ -1035,7 +1035,9 @@ export function createOrrery( {
 		const anisotropy = Math.min( 4, renderer.capabilities.getMaxAnisotropy() );
 		const halo = glowTexture( 'rgba(255,210,63,0.0)', 'rgba(255,210,63,0.22)' );
 		const bodies = {};
-		for ( const body of BODIES ) {
+		// Each planet before its moons, so a moon's orbit has its planet's pivot to go round (Enceladus is
+		// listed with the worlds you can drive on, before Saturn).
+		for ( const body of BODIES.toSorted( ( a, b ) => Boolean( a.parent ) - Boolean( b.parent ) ) ) {
 
 			const pivot = new Group();
 			const geometry = new SphereGeometry( body.size, ...( body.shape ? [ 192, 96 ] : [ 64, 32 ] ) );

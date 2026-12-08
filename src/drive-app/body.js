@@ -82,7 +82,8 @@ import { bakeStars, makeSunSky, makeTwinkles, skyTurn, STAR_MAP } from './sky.js
 //   The disc is drawn 1.5 times its true size (SUN_SHOWN), so it reads on a phone's screen.
 // - inSky: what hangs in its sky: 'earth' (the Moon's, over the near side) or 'phobos' (Mars's
 //   nearer moon) or 'mars' (Phobos's, over the side that always faces it), 'charon' (Pluto's, over
-//   the side that always faces it) or 'pluto' (Charon's, the same), or null.
+//   the side that always faces it), 'pluto' (Charon's, the same) or 'saturn' (Enceladus's, the same),
+//   or null.
 // - variety: up close, ground of four kinds by where it is (moon-ground.js; the shader's groundKind):
 //   `tile`, which tile ('moon', the airless worlds', or 'mars'); `dark`, the picture's brightness
 //   (linear, its ground here and some 40 km round) from which it's the dark kind (G) to which it's
@@ -236,6 +237,23 @@ export const LOOKS = {
 		star: { size: 0.0003 * SUN_SHOWN, glow: 0.01 },
 		variety: { tile: 'moon', dark: [ 0.2, 0.32 ], rays: true },
 	},
+	// Enceladus: no air (its plumes too thin to make a sky), the whitest ice in the Solar System, under a
+	// sun 9.5 times as far as ours (its light a hundredth of ours, kept near the Moon's here, as Pluto's
+	// is, so the ground can be seen), and Saturn, 29° across, hanging over the side that always faces it.
+	// Its picture is coloured already (scripts/make-enceladus.mjs: blue-white ice).
+	enceladus: {
+		horizon: 600,
+		shade: { sun: 2.0, ambient: [ 0.04, 0.045, 0.055 ], lommel: 0.12, tint: [ 1.0, 1.0, 1.0 ] },
+		haze: null,
+		sky: null,
+		sun: [ - 0.64, - 0.58, 0.48 ],
+		lights: { sun: 2.4, sky: 0.25, colours: null },
+		air: null,
+		dust: 0xe8eef4,
+		inSky: 'saturn',
+		star: { size: 0.00049 * SUN_SHOWN, glow: 0.05 },
+		variety: { tile: 'moon', dark: [ 0.3, 0.45 ], rays: true },
+	},
 };
 
 export const MOON_ELLIPSOID = new Ellipsoid( WORLDS.moon.radius, WORLDS.moon.radius, WORLDS.moon.radius );
@@ -300,12 +318,18 @@ const MARS_PICTURE = '/orrery/mars.webp';
 // Charon's. Each shows the other the face round its own 0° E. Their pictures are the orrery's.
 const CHARON_ACROSS = 2 * Math.asin( 606 / 19596 );
 const PLUTO_ACROSS = 2 * Math.asin( 1188.3 / 19596 );
+// Saturn from Enceladus, which goes round it 238,042 km from its middle, as the Moon goes round the
+// Earth (its 0° E always facing it): 60,268 km in radius at its equator, so 29° across. Enceladus goes
+// round in the rings' plane, so they're edge-on from there, a line too thin to draw; its picture is the
+// orrery's (scripts/make-orrery.mjs: its bands), its poles on the frame's Z, as Enceladus's are.
+const SATURN_ACROSS = 2 * Math.asin( 60268 / 238042 );
 // What hangs over a world's 0° N 0° E (its frame's X): { across, picture, colour (till the picture's
 // in), glow (its rim, its air's colour: none for none), faces: whether it shows us its own 0° E }.
 const OVERHEAD = {
 	mars: { across: MARS_ACROSS, picture: MARS_PICTURE, colour: [ 176, 112, 76 ], glow: 0xe0a27a, faces: false },
 	charon: { across: CHARON_ACROSS, picture: '/orrery/charon.webp', colour: [ 150, 146, 140 ], glow: 0x000000, faces: true },
 	pluto: { across: PLUTO_ACROSS, picture: '/orrery/pluto.webp', colour: [ 200, 170, 140 ], glow: 0x7fa4ff, faces: true },
+	saturn: { across: SATURN_ACROSS, picture: '/orrery/saturn.webp', colour: [ 216, 196, 154 ], glow: 0xe8d8a8, faces: false },
 };
 
 const _cam = new Vector3();
@@ -1571,7 +1595,7 @@ function makePhobos() {
 
 }
 
-// Mars as seen from Phobos (and Charon from Pluto, Pluto from Charon: OVERHEAD): its picture (the
+// Mars as seen from Phobos (and Charon from Pluto, Pluto from Charon, Saturn from Enceladus: OVERHEAD): its picture (the
 // orrery's), a thin rim of its air (none for Charon), lit by the same sun as the ground, so it shows a
 // phase. Drawn far off behind everything; the ground hides it where it's under the horizon. Every
 // world's body is made as the page opens, so its picture is fetched only the first time it's drawn

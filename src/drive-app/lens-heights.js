@@ -84,6 +84,12 @@ export const LENS_WORDS = {
 		here: 'the mean radius',
 		source: 'Heights: NASA New Horizons LORRI and MVIC stereo, USGS global DEM (300 m), averaged to a 1/8° grid (~1.3 km), gaps filled where it saw nothing, above a 606 km sphere.',
 	},
+	enceladus: {
+		short: 'Cassini',
+		datum: 'the game\'s 254 × 248.3 km reference spheroid for Enceladus',
+		here: 'the spheroid',
+		source: 'Heights: NASA/ESA/ASI Cassini ISS limbs and stereo, Bland et al. 2019 shape model (0.5°, ~2.2 km), laid onto a 1/8° grid (~0.55 km), gaps filled, above a 254 × 248.3 km spheroid.',
+	},
 };
 
 // Whether `world` has a lens (a world made in the page: not the Earth, whose ground is Google's

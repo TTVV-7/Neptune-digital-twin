@@ -163,13 +163,13 @@ export function createLive( {
 	// sent (when, its flags, where, whether the car was moving), the car's latest state (null without
 	// a car), the budget left and the last honk.
 	let told = null;
-	// Which version of the protocol the room this page is in speaks (versionOf: 7 knows every world, 6
-	// all but Pluto and Charon, 5 all but those and Phobos, 4 all but those, Phobos and Venus, 3 all but those and Mercury, 2 the Earth and the Moon, 1 the Earth): a room still
+	// Which version of the protocol the room this page is in speaks (versionOf: 8 knows every world, 7
+	// all but Enceladus, 6 all but it, Pluto and Charon, 5 all but those and Phobos, 4 all but those, Phobos and Venus, 3 all but those and Mercury, 2 the Earth and the Moon, 1 the Earth): a room still
 	// running the code from before (for a few
 	// minutes after a deploy) may speak an older one, and then this page is on the globe as far as
 	// it's told while it's on a world that one doesn't know, as a page from before was; and the world
 	// its socket's budget is (the area's, or here's for a party's).
-	let version = 7;
+	let version = 8;
 	let socketWorld = null;
 	let sentAt = 0;
 	let stateAt = - Infinity;

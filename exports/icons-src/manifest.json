@@ -114,6 +114,11 @@
   "achievements/charon-10": "a grey icy moon with a dark red polar cap and rover tyre tracks looping around it",
   "achievements/charon-50": "a grey icy moon with a dark red polar cap and a canyon across it, wrapped in a golden laurel wreath",
   "achievements/charon-half": "a cool grey leather journal with a small grey moon with a red cap emblem, half its pages bookmarked",
-  "achievements/charon-book": "a thick cool grey atlas book with gold corners, its plain cover showing only a grey moon with a dark red polar cap beside a small pale cream planet, completely blank of any text"
+  "achievements/charon-book": "a thick cool grey atlas book with gold corners, its plain cover showing only a grey moon with a dark red polar cap beside a small pale cream planet, completely blank of any text",
+  "achievements/enceladus-1": "Enceladus in front of Saturn and its rings (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
+  "achievements/enceladus-10": "Enceladus with a loop of tyre tracks round it (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
+  "achievements/enceladus-50": "Enceladus in a golden laurel wreath (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
+  "achievements/enceladus-half": "Enceladus with half a gold ring (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
+  "achievements/enceladus-book": "Enceladus in a gold ring (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)"
  }
 }

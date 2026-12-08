@@ -1,6 +1,6 @@
 // The worlds World Drive drives (docs/world-drive.md, "Worlds"): the Earth, on Google's tiles, and the
 // worlds made in the page from NASA's maps (body.js): the Moon, Mars, the asteroids Vesta and
-// Ceres (Ceres a dwarf planet too), Mercury and Venus, Mars's moon Phobos, and Pluto and its moon Charon. Plain data and small
+// Ceres (Ceres a dwarf planet too), Mercury and Venus, Mars's moon Phobos, Pluto and its moon Charon, and Saturn's moon Enceladus. Plain data and small
 // functions, with no imports, so the page, its first script (boot.js), the Worker, the site's build
 // and the tests all share the one list: which worlds there are, what each is called, its size, its
 // gravity, its files, and how its ground is made up below what its heights show (body-height.js).
@@ -21,6 +21,7 @@ export const VENUS = 'venus';
 export const PHOBOS = 'phobos';
 export const PLUTO = 'pluto';
 export const CHARON = 'charon';
+export const ENCELADUS = 'enceladus';
 
 // The Moon's made-up ground (body-height.js): craters of thirteen sizes, from 12.8 km across down to
 // 3 m, as many of each as the Moon has, most old and worn, a few fresh and bright; and four layers of
@@ -179,6 +180,23 @@ const CHARON_GROUND = {
 	rolls: [ [ 900, 8 ], [ 260, 2 ], [ 70, 0.4 ], [ 18, 0.07 ] ],
 	bumps: { waves: [ [ 12, 0.12 ], [ 6, 0.05 ] ], patch: 1100 },
 	seed: 8,
+};
+
+// Enceladus's: Cassini's shape model is 2.2 km a cell, so from 2 km cubes. Its north is old and
+// cratered, its south young and fractured (the tiger stripes, with no craters at all), between them
+// grooved ice; one ground for it all, so fewer craters than Charon's, softened (its ice creeps), and
+// ridged rolling ground. Fresh craters bright (fresh snow from its plumes settles everywhere).
+const ENCELADUS_GROUND = {
+	cells: MOON_GROUND.cells,
+	presence: [ 0, 0, 0, 0, 0.2, 0.3, 0.35, 0.4, 0.4, 0.38, 0.35, 0.3, 0.25 ],
+	fresh: [ 0.15, 0.7, 2 ],
+	bright: { above: 0.5, by: 0.6 },
+	depth: { small: 0.17, large: 0.09, across: 2000 },
+	lip: 0.03,
+	floor: { across: 500, depth: - 0.65 },
+	rolls: [ [ 1000, 12 ], [ 300, 3 ], [ 80, 0.6 ], [ 20, 0.1 ] ],
+	bumps: { waves: [ [ 12, 0.12 ], [ 6, 0.05 ] ], patch: 1200 },
+	seed: 9,
 };
 
 // Each world: its id; its name (as a heading, "Mars"), in a sentence ("the Moon", "Mars"); its
@@ -447,6 +465,36 @@ export const WORLDS = {
 		surface: { grip: 0.27, oversteer: 1, trackLife: Infinity },
 		// By Kubrick Mons, on the side that always faces Pluto, with Pluto overhead.
 		first: { lat: 5, lon: 20 },
+	},
+	enceladus: {
+		id: ENCELADUS,
+		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
+		pass: true,
+		blurb: 'Enceladus, Saturn\'s icy moon, its tiger stripes spraying geysers, with Saturn in its sky',
+		name: 'Enceladus',
+		the: 'Enceladus',
+		// The sphere Cassini's shape model gives its heights over (its mean radius, 251.5 km).
+		radius: 251500,
+		free: true,
+		prefix: 'enceladus-',
+		gravity: 0.113 / 9.81,
+		heights: { url: '/enceladus/height.bin', columns: 2880, rows: 1440 },
+		picture: '/enceladus/colour.webp',
+		// From 247.7 to 256.8 km out: 3.8 km under the sphere (by the south pole) to 5.3 km over it (the
+		// ends of its long axis, toward Saturn and away).
+		lowest: - 5000,
+		highest: 6500,
+		// It's 513.2 × 502.8 × 496.6 km, its long axis toward Saturn; this spheroid, its equator the mean
+		// of those two, is the level it's driven over.
+		level: [ 254000, 248300 ],
+		recentre: 1000,
+		credit: 'Enceladus: NASA/ESA/ASI Cassini (Bland et al. 2019, USGS)',
+		ground: ENCELADUS_GROUND,
+		// Hard water ice under fresh snow from its plumes, in a ninetieth of the Earth's gravity: looser
+		// than Vesta.
+		surface: { grip: 0.22, oversteer: 1, trackLife: Infinity },
+		// On Samarkand Sulci's grooves, Saturn high in the sky to the west.
+		first: { lat: 30, lon: 33 },
 	},
 };
 

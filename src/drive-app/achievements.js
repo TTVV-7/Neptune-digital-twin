@@ -16,8 +16,8 @@ import { getFeats, onFeatsChange, setFeats } from './feats.js';
 // How long (ms) an answer is shown again rather than asked for anew.
 const KEEP = 60 * 1000;
 const ICONS = {
-	km: '🛣️', moon: '🌙', mars: '🔴', vesta: '🪨', ceres: '🌑', mercury: '☀️', venus: '🌋', phobos: '🥔', pluto: '🤍', charon: '⛴️', looks: '🎨', rides: '🚗', streak: '📅', parties: '🎉', challenges: '🏁', placing: '🏆',
-	finds: '🔭', 'finds-moon': '📔', 'finds-mars': '📕', 'finds-vesta': '📗', 'finds-ceres': '📘', 'finds-mercury': '📙', 'finds-venus': '📒', 'finds-phobos': '📓', 'finds-pluto': '📃', 'finds-charon': '📜',
+	km: '🛣️', moon: '🌙', mars: '🔴', vesta: '🪨', ceres: '🌑', mercury: '☀️', venus: '🌋', phobos: '🥔', pluto: '🤍', charon: '⛴️', enceladus: '❄️', looks: '🎨', rides: '🚗', streak: '📅', parties: '🎉', challenges: '🏁', placing: '🏆',
+	finds: '🔭', 'finds-moon': '📔', 'finds-mars': '📕', 'finds-vesta': '📗', 'finds-ceres': '📘', 'finds-mercury': '📙', 'finds-venus': '📒', 'finds-phobos': '📓', 'finds-pluto': '📃', 'finds-charon': '📜', 'finds-enceladus': '🗒️',
 };
 
 let dialog = null;

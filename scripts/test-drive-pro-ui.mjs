@@ -555,8 +555,8 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await garage.locator( '[data-part="colour"] .choice:not(.locked)' ).count(), 3 );
 		assert.equal( await garage.locator( '[data-part="colour"] .choice.locked.pass' ).count(), 17 );
 		assert.equal( await garage.locator( '[data-part="colour"] .choice.locked.level-only' ).count(), 4 );
-		// And one a world that only its Discoveries unlock (find-rewards.js), the pass's sheet not opened.
-		assert.equal( await garage.locator( '[data-part="colour"] .choice.locked.find-only' ).count(), 7 );
+		// And one a world that only its Discoveries unlock for each of the ten with them (find-rewards.js), the pass's sheet not opened.
+		assert.equal( await garage.locator( '[data-part="colour"] .choice.locked.find-only' ).count(), 10 );
 		assert.equal( await garage.locator( '[data-part="colour"] .choice[data-id="regolith"] .unlock' ).textContent(), '🔭 5' );
 		assert.deepEqual( await garage.locator( '[data-part="finish"] .choice:not(.locked)' ).allTextContents(), [ 'Gloss⭐' ] );
 		assert.equal( await garage.locator( '[data-part="finish"] .choice.locked' ).count(), 6 );
@@ -565,7 +565,7 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await garage.locator( '[data-part="rim"] .choice.locked' ).count(), 10 );
 		assert.deepEqual( await garage.locator( '[data-part="glow"] .choice:not(.locked)' ).evaluateAll( list => list.map( b => b.dataset.id ) ), [ 'none' ] );
 		assert.equal( await garage.locator( '[data-part="glow"] .choice.locked.pass' ).count(), 9 );
-		assert.equal( await garage.locator( '[data-part="glow"] .choice.locked.find-only' ).count(), 7 );
+		assert.equal( await garage.locator( '[data-part="glow"] .choice.locked.find-only' ).count(), 10 );
 		assert.equal( await garage.locator( '[data-part="flame"] .choice:not(.locked)' ).count(), 1 );
 		assert.deepEqual( await garage.locator( '[data-part="trail"] .choice:not(.locked)' ).allTextContents(), [ 'None⭐' ] );
 		assert.deepEqual( await garage.locator( '[data-part="horn"] .choice:not(.locked)' ).allTextContents(), [ 'Beep⭐' ] );
@@ -1213,7 +1213,7 @@ describe( 'Supporter Pass, with ?pro=1 on this computer', () => {
 		// give (a colour and an underglow a world), are still locked.
 		assert.equal( await garage.locator( '.choice.locked:not(.level-only):not(.find-only)' ).count(), 0 );
 		assert.equal( await garage.locator( '.choice.locked.level-only' ).count(), 4 );
-		assert.equal( await garage.locator( '.choice.locked.find-only' ).count(), 14 );
+		assert.equal( await garage.locator( '.choice.locked.find-only' ).count(), 20 );
 		const pick = ( part, id ) => garage.locator( `[data-part="${ part }"] .choice[data-id="${ id }"]` ).click();
 		await pick( 'colour', 'violet' );
 		await pick( 'finish', 'metallic' );

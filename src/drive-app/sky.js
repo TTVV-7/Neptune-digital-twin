@@ -67,6 +67,8 @@ const POLES = {
 	// New Horizons's maps have north (the IAU's is the other, 132.99° and -6.16°), and their meridians'.
 	pluto: [ 312.99, 6.16, 302.7 ],
 	charon: [ 312.99, 6.16, 122.7 ],
+	// Enceladus's: near Saturn's own, as it goes round in Saturn's equator.
+	enceladus: [ 40.66, 83.52, 6.32 ],
 	vesta: [ 309.031, 42.235, 285.39 ],
 	ceres: [ 291.418, 66.764, 170.65 ],
 };
