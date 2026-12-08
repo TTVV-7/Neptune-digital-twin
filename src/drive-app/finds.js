@@ -1,11 +1,11 @@
 import './finds.css';
 import { putIcon } from './icons.js';
 import {
-	AdditiveBlending, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3,
+	AdditiveBlending, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3,
 } from 'three';
 import { FINDS_ON, FIND_DATA, KINDS, findOf } from './finds-data.js';
 import {
-	STORAGE, approachFor, cardOf, collectable, countIn, dataLine, distance, formatDistance, missing, nearOnPlacing, nearestMissing, placeOf,
+	REACH, STORAGE, approachFor, cardOf, collectable, countIn, dataLine, distance, formatDistance, missing, nearOnPlacing, nearestMissing, placeOf,
 	readStored, stillNear, writeStored,
 } from './finds-rules.js';
 import { WORLDS, listOf } from './worlds.js';
@@ -38,7 +38,14 @@ const REDRAW = 0.5;
 const TALL = [ 0.06, 200, 4000 ];
 const WIDE = [ 0.002, 8, 120 ];
 const RING = 1000;
-// The most beacons at once (finds within BEACONS: never near this many), and a ring.
+// The ring round the nearest find's collecting distance (makeRing): RING_TALL m high, its foot
+// RING_SINK m under the ground at the find (so it stands out of uneven ground all round), as wide as
+// the collecting distance (finds-rules.js's REACH: a car's, or flying, the air's). Brighter and quicker
+// from RING_GLOW m in, at its brightest inside.
+const RING_TALL = 40;
+const RING_SINK = 3;
+const RING_GLOW = 600;
+// The most beacons at once (finds within BEACONS: never near this many).
 const MOST = 24;
 // Not found: a warm gold; found: a pale cyan, faint.
 const GOLD = [ 1, 0.79, 0.3, 0.9 ];
@@ -80,6 +87,9 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 	let clock = 0;
 	let target = null;
 	let beacons = null;
+	// The ring, and the find it's round (null: none near).
+	let ring = null;
+	let ringAt = null;
 	let card = null;
 	let cardTimer = 0;
 	let book = null;
@@ -109,7 +119,8 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		if ( body ) {
 
 			beacons = makeBeacons();
-			body.group.add( beacons );
+			ring = makeRing();
+			body.group.add( beacons, ring );
 
 		}
 
@@ -126,6 +137,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		// first to pause, so closes it too.
 		if ( mode !== 'driving' ) hideCard();
 		if ( beacons ) beacons.visible = mode === 'driving' || mode === 'paused';
+		if ( ring ) ring.visible = !! ringAt && beacons.visible;
 		pointer.root.hidden = true;
 		pins.root.hidden = mode !== 'globe' || ! hasFinds( world );
 		last = null;
@@ -152,6 +164,15 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		clock += dt;
 		if ( ! hasFinds( world ) ) return;
 		if ( beacons ) beacons.material.uniforms.time.value = clock;
+		if ( ring ) {
+
+			ring.material.uniforms.time.value = clock;
+			// How near the car is: 0 from RING_GLOW out, 1 at its edge and inside.
+			const edge = ringAt && car ? distance( ringAt.place, car, WORLDS[ world ].radius ) - ringAt.reach : Infinity;
+			ring.material.uniforms.near.value = clamp( 1 - edge / RING_GLOW, 0, 1 );
+
+		}
+
 		if ( mode !== 'driving' || ! car ) {
 
 			if ( mode === 'globe' ) pins.place( bodyOf( world ), camera );
@@ -257,6 +278,11 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 
 	function clearBeacons() {
 
+		ring?.removeFromParent();
+		ring?.geometry.dispose();
+		ring?.material.dispose();
+		ring = null;
+		ringAt = null;
 		if ( ! beacons ) return;
 		beacons.removeFromParent();
 		beacons.geometry.dispose();
@@ -288,22 +314,111 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 
 		};
 
+		let nearest = null;
 		for ( const id of FINDS_ON[ world ] ) {
 
-			if ( n >= MOST - 1 ) break;
+			if ( n >= MOST ) break;
 			const place = placeOf( id );
 			const metres = distance( place, car, radius );
 			if ( metres > BEACONS ) continue;
 			const colour = has( id ) ? CYAN : GOLD;
 			put( place, clamp( metres * TALL[ 0 ], TALL[ 1 ], TALL[ 2 ] ), clamp( metres * WIDE[ 0 ], WIDE[ 1 ], WIDE[ 2 ] ), colour );
-			// The collecting distance, as a low glowing band round it (a plaque's ring, at a landing site).
-			if ( metres < RING && ! has( id ) && n < MOST ) put( place, 3, car.flying ? 250 : 150, [ colour[ 0 ], colour[ 1 ], colour[ 2 ], 0.7 ] );
+			// The nearest not yet found within RING: the ring round its collecting distance.
+			if ( metres < RING && ! has( id ) && ( ! nearest || metres < nearest.metres ) ) nearest = { place, metres };
 
 		}
+
+		placeRing( nearest && { place: nearest.place, reach: car.flying ? REACH.AIR : REACH.CAR }, body );
 
 		beacons.count = n;
 		beacons.instanceMatrix.needsUpdate = true;
 		tint.needsUpdate = true;
+
+	}
+
+	// The ring round a find's collecting distance: a curtain of light standing on the ground, a
+	// bright dashed edge marching round its foot, streaks of light rising up it lane by lane and a
+	// band sweeping up, fading toward its top. Quicker and brighter as the car comes near (`near`).
+	function makeRing() {
+
+		const material = new ShaderMaterial( {
+			uniforms: { time: { value: 0 }, near: { value: 0 }, colour: { value: new Color( GOLD[ 0 ], GOLD[ 1 ], GOLD[ 2 ] ) } },
+			vertexShader: /* glsl */ `
+				varying vec2 vUv;
+				varying vec3 vWorld;
+				#include <common>
+				#include <logdepthbuf_pars_vertex>
+				void main() {
+					vUv = uv;
+					vWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz;
+					gl_Position = projectionMatrix * viewMatrix * vec4( vWorld, 1.0 );
+					#include <logdepthbuf_vertex>
+				}
+			`,
+			fragmentShader: /* glsl */ `
+				uniform float time;
+				uniform float near;
+				uniform vec3 colour;
+				varying vec2 vUv;
+				varying vec3 vWorld;
+				#include <common>
+				#include <logdepthbuf_pars_fragment>
+				void main() {
+					#include <logdepthbuf_fragment>
+					float u = vUv.x;
+					float h = vUv.y;
+					float pace = 1.0 + 1.5 * near;
+					// A soft glow, brightest low down.
+					float glow = pow( 1.0 - h, 2.4 ) * 0.28;
+					// The edge: a bright line just over the ground (its foot is sunk), dashes marching round.
+					float line = exp( - pow( h - 0.09, 2.0 ) / 0.0004 );
+					float dash = smoothstep( 0.35, 0.45, fract( u * 72.0 - time * 0.3 * pace ) ) * smoothstep( 0.95, 0.85, fract( u * 72.0 - time * 0.3 * pace ) );
+					float edge = line * ( 0.45 + 0.9 * dash );
+					// Streaks rising up it, each lane at its own time.
+					float lane = floor( u * 90.0 );
+					float phase = fract( sin( lane * 12.9898 ) * 43758.5453 );
+					float across = 1.0 - abs( fract( u * 90.0 ) - 0.5 ) * 2.0;
+					float rise = fract( h * 0.9 - time * 0.45 * pace + phase );
+					float streak = pow( rise, 14.0 ) * smoothstep( 0.4, 1.0, across ) * step( 0.45, phase ) * ( 1.0 - h );
+					// A band sweeping up now and then.
+					float band = exp( - pow( h - fract( time * 0.22 * pace ), 2.0 ) / 0.0015 ) * ( 1.0 - h ) * 0.5;
+					// Faded where the camera is close to it: driving through it, it doesn't fill the screen.
+					float close = smoothstep( 4.0, 70.0, distance( vWorld, cameraPosition ) );
+					float light = ( glow + edge + streak * 1.2 + band ) * ( 0.55 + 0.6 * near ) * close;
+					gl_FragColor = vec4( colour * light, 1.0 );
+				}
+			`,
+			transparent: true,
+			depthWrite: false,
+			depthTest: true,
+			blending: AdditiveBlending,
+			side: DoubleSide,
+		} );
+		const mesh = new Mesh( new CylinderGeometry( 1, 1, 1, 160, 1, true ).translate( 0, 0.5, 0 ), material );
+		mesh.name = 'finds-ring';
+		mesh.frustumCulled = false;
+		mesh.raycast = () => {};
+		mesh.renderOrder = 2;
+		mesh.visible = false;
+		return mesh;
+
+	}
+
+	// The ring round `at` ({ place, reach }: the find and its collecting distance), or none (null).
+	function placeRing( at, body ) {
+
+		ringAt = at;
+		if ( ! ring ) return;
+		ring.visible = !! at && beacons.visible;
+		if ( ! at ) return;
+		const { lat, lon } = at.place;
+		const ground = body.heightAt( lat, lon ) ?? 0;
+		body.ellipsoid.getCartographicToPosition( lat * Math.PI / 180, lon * Math.PI / 180, ground - RING_SINK, _p );
+		body.ellipsoid.getCartographicToPosition( lat * Math.PI / 180, lon * Math.PI / 180, ground - RING_SINK + 1, _u ).sub( _p ).normalize();
+		_q.setFromUnitVectors( Y, _u );
+		ring.matrix.compose( _p, _q, _s.set( at.reach, RING_TALL, at.reach ) );
+		ring.matrix.decompose( ring.position, ring.quaternion, ring.scale );
+		ring.updateMatrixWorld();
 
 	}
 

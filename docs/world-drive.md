@@ -87,7 +87,7 @@ address, and the construction app is unchanged by it.
 | A / D | Steer |
 | Space | Drift: hold it and steer round a bend, let go for a mini-turbo; tap it to jump (about 5 m, over a car or a barrier) |
 | Shift (or B) | Booster: hold for overdrive while the gauge lasts; let go to save the rest |
-| F or T | Plane: your ride turns into a little plane ([Plane mode](#plane-mode)); again bails out (a free fall, W to dive, Boost to drive on and fall faster, then a parachute; S under it drops faster), or lands it low down |
+| F or T | Plane: your ride turns into a little plane ([Plane mode](#plane-mode)); again bails out (straight back into a car in the air: W/S flip, A/D spin, Q/E roll, Boost to dive; no parachute), or lands it low down |
 | Q / E (or , / .), Z / X (or /) | As a plane: roll it left / right (a barrel roll), loop it nose up and over / nose down and under ([Plane tricks](#plane-tricks)) |
 | In the air | A / D spin, W / S flip (W forward, S back), Q / E roll (or Space with A / D) |
 | R | Stuck? Back on the road a few metres on (on water too). As a plane: a whole roll, a loop with Space, an outside loop with Shift ([Plane tricks](#plane-tricks)) |
@@ -177,7 +177,21 @@ Hit something (a wall, a building, a parked car, a barrier) and you don't stop: 
 under each, a fin rises at the back, and on a model car the wheels fold out flat as fans. It lifts
 a few metres off the ground and hovers. **W** speeds up and **S** slows down (to a hover; let go
 of both and it cruises at that speed), **A**/**D** turn and bank, **Space** (or **F**) climbs and
-**Shift** comes down. **T** again **bails out** ("Freefall! W/S drive · A/D steer · Space up · Shift down"): the wings fold away
+**Shift** comes down. **T** again **bails out**, and since 2026-12-08 that's **straight back into a
+car in the air** ("Bailed out! W/S flip · A/D spin · Boost to dive"; plane.js's `BAIL_AS_CAR`,
+drive.js's `bailOut`), at the owner's asking: in the free fall below you could turn but not flip,
+and it was slow to the ground. The kit goes at once and the car is in the air as out of a jump,
+with its stunts: **W**/**S** flip, **A**/**D** spin, **Q**/**E** roll (keys pressed after the
+bail-out; held ones count once pressed again), its tricks scored on landing, and **Boost** works
+as in any jump. It falls as the free fall did (`dropTerminal` and `dropPull`: 700 m/s at most on the
+Earth, 450 on the Moon and lighter), and with the booster lit it dives, 1.6 times that. There's no
+parachute: it lands as a jump does, on its wheels or in a wipeout. Its speed across the ground
+starts at no more than the booster's top speed; a trick boost paid in the plane is dropped (as
+landing it drops it); and falling off the world puts it back on the ground under where it bailed
+out. **T** while falling makes it a plane again. The free fall and the parachute described next are
+paused (`BAIL_AS_CAR` false brings them back):
+
+Until then, **T** again bailed out ("Freefall! W/S drive · A/D steer · Space up · Shift down"): the wings fold away
 and the car drops like a stone, 700 m/s at most spread out on the Earth and 1,120 m/s head-down with
 **Shift** (or B, DOWN on a phone) (`DROP` and `dropTerminal` in `src/plane.js`). **Space** (UP on a
 phone) spreads it out flat to float: its falling speed is capped at 0.3 of the plain fall's, and under the
@@ -1776,6 +1790,38 @@ always had.
   on its own heights.
 - The [data lens](#data-lens) (L): its ground coloured by its real measured height, the dataset named;
   and its [Discoveries](#discoveries), real named places to drive to and collect.
+
+### The sky on the other worlds (since 2026-12-07)
+
+Every world but the Earth (and Venus, under its clouds) has the same night sky behind it, turned
+with the world, and its own sun in it (`sky.js`):
+
+- **The stars are baked in the page**, on the GPU, the first time a world is picked (`bakeStars`,
+  about 50 ms): a cube of six 1024² faces (no squeezed poles to smear), 32 MB with its mipmaps,
+  shared by every world. A shader draws, for each direction, the Milky Way (a band tilted across
+  the sky, wavy, wider and yellower toward its core, clumped, with dark dust lanes and the Great
+  Rift splitting it by the core, and red and blue gas clouds along it), the two Magellanic Clouds,
+  Andromeda, a faint glow of unresolved stars, and three layers of stars: one at most per cell of a
+  grid over the sphere, more along the band, coloured by temperature (blue-white to orange), most
+  faint, the brightest few with four short spikes. It's made up, not a real star map, and the same
+  on every visit. With no WebGL to bake with, the old painted stars (`starTexture`) are used.
+- **The sun** is a sphere round the camera drawn over the stars and under what hangs in the sky
+  (`makeSunSky`, `renderOrder` −1.5): a limb-darkened disc the size it looks from that world
+  (`look.star.size`, its true angular radius × 1.5, so it reads at a phone's size: Mercury's is 2.6×
+  the Moon's), a corona of uneven streamers, a glare as wide as the sun is bright there
+  (`look.star.glow`, against the Earth's 1: Mercury 6.7, Mars 0.43, Ceres 0.13), and the zodiacal
+  light, a faint cone along the planets' plane. Dazzled by it, the stars fade out within about 30°
+  of it. Through Mars's air by day there's no corona or zodiacal
+  light and nothing behind is hidden: the sky's own glow is there instead. `setSun` points it,
+  `placeSky` keeps it on the camera; other worlds' suns are hidden with their skies.
+- **They twinkle** (since 2026-12-08, at the owner's asking; a sky with no air holds still, but
+  this is a game's): 900 brighter stars drawn as points over the baked ones (`makeTwinkles`), soft
+  dots 2 to 6 px across, each shimmering at its own pace (two slow waves and a quick flicker) and
+  in its own colour, made up from a seeded random so they're the same every visit. They sit on the
+  camera, turned with the world as the baked stars are, under the sun (whose glare and dazzle hide
+  them near it), and on Mars fade out as its day sky comes in.
+- **Not yet:** the bright planets in their true places, and each world's own sights (the Earth
+  from the Moon is already there; Jupiter from Ceres, the asteroid belt's dust and so on aren't).
 
 ### Picking a world: the orrery
 
@@ -3469,7 +3515,13 @@ you're looking at" line: the lander isn't in the map, this is the ground around 
 **Finding them.** On the globe each is a pin (gold not found, cyan found); clicking one opens its
 tile in the book. While driving, a pointer always names the nearest one not yet found and how far
 ("Tycho · 412 km"), at the screen's edge when it's out of view; beacons stand over those within
-150 km, taller the further off. A drop-in on one not yet found (the search, a spot, a pin, the book's
+150 km, taller the further off. Within a kilometre of the nearest not yet found, a **ring** stands
+round where it's collected (since 2026-12-08; until then a plain 3 m eight-sided band): a gold
+curtain of light 40 m high as wide as the collecting distance (150 m, or 250 m flying), its foot
+sunk 3 m so it stands out of uneven ground all round, with a bright dashed edge marching round its
+foot, streaks of light rising up it lane by lane and a band sweeping up now and then, fading toward
+its top; quicker and brighter from 600 m in, at its brightest inside, and faded where the camera is
+close to it, so driving through it doesn't fill the screen (`makeRing`, `placeRing`). A drop-in on one not yet found (the search, a spot, a pin, the book's
 "Drive to it") starts the car 2.5 km from it, facing it from the flattest of eight ways in. It's
 collected within 150 m in a car, or within 250 m and no more than 2,000 m up in the air (a plane, a
 jump, falling, a parachute), tested along each frame's step so a fast plane on a slow phone can't

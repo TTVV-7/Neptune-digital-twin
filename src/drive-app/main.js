@@ -10,7 +10,7 @@ import { GlobeView } from './globe.js';
 import { Ground } from './spawn.js';
 import { createTestGlobe, placeBody, placeEarth } from './test-globe.js';
 import { levelFrame, levelled } from './level.js';
-import { createBody, LOOKS } from './body.js';
+import { createBody, LOOKS, setSkyRenderer } from './body.js';
 import { EARTH, FALLBACK, FREE_EARTH_DROPS, FREE_OFF_EARTH, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
@@ -511,11 +511,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// And the other worlds (body.js), each shown when it's picked: its ground, what hangs in its sky
 	// and its own sky (Mars's). Nothing of their files is fetched until then. Which world it is:
 	// worlds.js's id, 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' or 'phobos'.
+	// (Their stars are baked with the page's renderer the first time a world needs them: sky.js.)
+	setSkyRenderer( renderer );
 	const bodies = Object.fromEntries( OFF_EARTH.map( id => [ id, createBody( id ) ] ) );
 	for ( const body of Object.values( bodies ) ) {
 
 		body.group.visible = false;
-		scene.add( body.group, ...[ body.inSky, body.sky ].filter( Boolean ) );
+		scene.add( body.group, ...[ body.inSky, body.sky, body.sunSky, body.twinkles ].filter( Boolean ) );
 
 	}
 
@@ -3317,6 +3319,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			if ( other.inSky ) other.inSky.visible = false;
 			if ( other.sky ) other.sky.visible = false;
+			if ( other.sunSky ) other.sunSky.visible = false;
+			if ( other.twinkles ) other.twinkles.visible = false;
 
 		}
 

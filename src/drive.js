@@ -4,7 +4,7 @@ import { enuToLocal, headingToYaw, localToEnu, yawToHeading } from './geo.js';
 import { blocks, isTyping } from './walk.js';
 import { PLAYER } from './config.js';
 import { createDriveFx } from './drive-fx.js';
-import { PARACHUTE, PlaneMode, chuteSink } from './plane.js';
+import { PARACHUTE, PlaneMode, chuteSink, dropPull, dropTerminal } from './plane.js';
 import { createTyreTracks } from './drive-tracks.js';
 import { HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from './drive-surface.js';
 
@@ -984,6 +984,7 @@ export class Driver {
 		}
 
 		this.clock += dt;
+		if ( this.grounded ) this.bailing = false;
 		if ( this.aircraft?.on ) {
 
 			this.updatePlane( dt );
@@ -1107,7 +1108,9 @@ export class Driver {
 			} else {
 
 				if ( this.y < this.lastSafe.y - this.fallReset ) Object.assign( this, this.lastSafe, { speed: 0, vy: 0 } );
-				this.vy -= this.fall * dt;
+				// (Out of a plane, falling as a drop does: fallStep.)
+				if ( this.bailing ) this.fallStep( dt, Infinity );
+				else this.vy -= this.fall * dt;
 				this.y += this.vy * dt;
 
 			}
@@ -1745,11 +1748,45 @@ export class Driver {
 			this.vy += ( - chuteSink( this.gravity ) - this.vy ) * Math.min( 1, dt * PARACHUTE.settle );
 			this.speed *= Math.exp( - PARACHUTE.drag * dt );
 
+		} else if ( this.bailing ) {
+
+			// Out of a plane (bailOut): falling as a drop does, up to a skydiver's speed, faster with
+			// the booster lit (a dive); slowed to it again from faster.
+			const terminal = dropTerminal( this.gravity, this.firing );
+			if ( this.vy > - terminal ) this.vy = Math.max( - terminal, this.vy - dropPull( this.gravity ) * dt );
+			else this.vy += ( - terminal - this.vy ) * Math.min( 1, dt * 2 );
+
 		} else {
 
 			this.vy -= this.fall * ( this.air?.wipeout ? WIPE_FALL : 1 ) * dt;
 
 		}
+
+	}
+
+	// Bailed out of a plane (plane.js's drop, its kit already gone): a car in the air, as out of a
+	// jump, free to flip and spin on its own keys, its booster lit to dive. `vy`: the plane's climb
+	// (only falling is kept); `ground`: the height last found under it (the scene's frame), where it's
+	// put back if it falls off the world. Its speed across the ground is what the booster reaches at
+	// most, so a bail-out at 3,500 km/h doesn't skim the car along.
+	bailOut( { vy = 0, ground = null } = {} ) {
+
+		this.bailing = true;
+		this.grounded = false;
+		this.flying = false;
+		this.chute = null;
+		// (A trick boost paid in the plane is dropped, as landing one drops it: plane.js's finish.)
+		this.boost = null;
+		this.vy = Math.min( vy, 0 );
+		const most = this.spec.topSpeed / KMH * BOOST_SPEED;
+		this.speed = MathUtils.clamp( this.speed, - most, most );
+		this.course = this.heading;
+		this.lastSafe = { east: this.east, north: this.north, y: ground ?? this.y };
+		this.airTime = 0;
+		this.hud.setPlane?.( false );
+		this.onPlane?.( false );
+		if ( this.launch ) this.enterAir();
+		this.hud.flash( this.launch ? 'Bailed out! W/S flip · A/D spin · Boost to dive' : 'Bailed out! Boost to dive' );
 
 	}
 
