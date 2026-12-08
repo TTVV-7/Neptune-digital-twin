@@ -3515,7 +3515,13 @@ you're looking at" line: the lander isn't in the map, this is the ground around 
 **Finding them.** On the globe each is a pin (gold not found, cyan found); clicking one opens its
 tile in the book. While driving, a pointer always names the nearest one not yet found and how far
 ("Tycho · 412 km"), at the screen's edge when it's out of view; beacons stand over those within
-150 km, taller the further off. A drop-in on one not yet found (the search, a spot, a pin, the book's
+150 km, taller the further off. Within a kilometre of the nearest not yet found, a **ring** stands
+round where it's collected (since 2026-12-08; until then a plain 3 m eight-sided band): a gold
+curtain of light 40 m high as wide as the collecting distance (150 m, or 250 m flying), its foot
+sunk 3 m so it stands out of uneven ground all round, with a bright dashed edge marching round its
+foot, streaks of light rising up it lane by lane and a band sweeping up now and then, fading toward
+its top; quicker and brighter from 600 m in, at its brightest inside, and faded where the camera is
+close to it, so driving through it doesn't fill the screen (`makeRing`, `placeRing`). A drop-in on one not yet found (the search, a spot, a pin, the book's
 "Drive to it") starts the car 2.5 km from it, facing it from the flattest of eight ways in. It's
 collected within 150 m in a car, or within 250 m and no more than 2,000 m up in the air (a plane, a
 jump, falling, a parachute), tested along each frame's step so a fast plane on a slow phone can't

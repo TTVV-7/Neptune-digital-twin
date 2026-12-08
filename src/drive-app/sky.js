@@ -399,7 +399,9 @@ export function makeTwinkles() {
 		blending: AdditiveBlending,
 		depthWrite: false,
 		depthTest: false,
-		transparent: true,
+		// Drawn with the opaque things, first (renderOrder), as the sun and a world's sky are: among the
+		// transparent ones, after the ground, they were drawn over it.
+		transparent: false,
 	} );
 	const points = new Points( geometry, material );
 	// Over the stars (the background) and a world's own sky (-2), under the sun (-1.5).
