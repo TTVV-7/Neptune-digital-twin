@@ -445,7 +445,7 @@ flattening, the terrain and the surface so they agree):
   (1,500 m up) while a follow area reads its smoothed ground: it never goes up, and settles when
   the readings are right again.
 
-## Moving and push/pull arrows (December 2026)
+## Moving, push/pull arrows, faces and snapping (December 2026)
 
 Shapr3D-style direct editing over one selected item (`src/handles.js`, `src/lift.js`; not over
 several, not on a locked item, not in an elevation):
@@ -463,7 +463,18 @@ several, not on a locked item, not in an elevation):
 - **Exact values:** while an arrow is held, type a number (`1.25`, `-0.3`, `1250 mm`) and press
   **Enter**: it moves exactly that far (push/pull: that height) and lets go; **Esc** puts it back. A
   click on an arrow opens a box by it to type the same. Each change is one undo step.
-- **Tests:** `npm run test:lift` (the params and typed lengths) and `npm run test:gizmo-ui`.
+- **Faces** (`src/faces.js`): a click on the item already selected picks the face under the
+  pointer, outlined in orange. A side (of an outline drawn by its points: extruded pours, slabs,
+  flatten areas; or of a rectangle: pad footings, columns, laydown areas, pits) gets an orange arrow
+  out of it: dragged, the side moves in or out along it, an outline's neighbouring sides kept on
+  their lines (their corners slide along them), a rectangle's opposite side kept. A pour's top is
+  the push/pull arrow; its bottom gets an arrow down that lowers or raises the bottom, its top kept.
+- **Snapping:** a drag along any of these arrows snaps (within 8 px) to what's within 60 m: one of
+  its corners (or the pushed face) lined up with another item's corner along the arrow, or, up and
+  down, its bottom or top level with another's top or bottom (a pour's levels, else its box). The
+  label says "to P2" (or "P2 top"); hold **Alt** not to snap.
+- **Tests:** `npm run test:lift`, `npm run test:faces` (faces, pushing them, snapping) and
+  `npm run test:gizmo-ui`.
 
 ## Flatten areas: any shape, by its points
 
@@ -1597,6 +1608,16 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
     pulled forward with polygon offset over the 2.5 cm lift (no z-fighting), no plate behind it; its
     see-through texels take the nearest visible pixel's colour (a saved PNG keeps none for them), so
     filtering and mip levels leave no dark or light ring. The same in the editor and on share links.
+- **Claude (MCP), editing in place (`edit_item`, December 2026):** an item's settings changed where it
+  is, keeping its index, id, phases, layer and what's set in it or stands on it (anchor rods, walls
+  and columns), rather than `remove_items` and adding it again: pours (footings, walls, slabs,
+  columns), extruded pours, existing structures, trenches, manholes, anchor rods and section lines
+  (`EDITABLE` in `worker/drive/mcp.js`: each kind's own normaliser and saver, as the editor keeps
+  them). With `index` alone it lists the item's settings by their saved (camelCase) names, defaults
+  included; with `set: { name: value }` it changes those, clamped as the editor clamps them, the
+  reply saying what each became and any it couldn't take as asked; `null` puts one back to its
+  default; an unknown name is refused. Not a locked item. Tested in
+  `scripts/test-build-mcp-concrete.mjs`.
 - **Claude (MCP):** `https://worlddrive.app/mcp` is an MCP server (`worker/drive/mcp.js`), Build Pro
   and the owner only. Claude finds it as a custom connector: it registers itself, the person signs
   in on worlddrive.app and allows it (`worker/drive/oauth.js`: OAuth 2.1 with PKCE, codes and tokens

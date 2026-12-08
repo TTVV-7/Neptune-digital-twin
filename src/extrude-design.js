@@ -498,9 +498,20 @@ function drawnBars( params, out ) {
 	const side = spec.cover ?? ( params.forms === 'earth' ? COVER.bottom : COVER.side );
 	const under = spec.cover ?? ( params.levelBy === 'footing' ? COVER.side : COVER.bottom );
 	const over = spec.cover ?? COVER.top;
+	// Each face's horizontals (h) and verticals (v): the cage's, then each entry of bars.faces in
+	// turn, which sets only the directions it has, so one for the verticals and another for the
+	// horizontals of the same faces both stand.
 	const byFace = new Map();
-	if ( spec.cage ) for ( const f of faces ) byFace.set( f.n, { size: spec.cage.faceSize ?? spec.cage.size, spacing: spec.cage.faceSpacing ?? spec.cage.spacing, vertical: true, horizontal: true } );
-	for ( const f of spec.faces ?? [] ) for ( const face of faces ) if ( f.face === 'all' || f.face === face.n ) byFace.set( face.n, f );
+	const cageFace = spec.cage ? { size: spec.cage.faceSize ?? spec.cage.size, spacing: spec.cage.faceSpacing ?? spec.cage.spacing } : null;
+	for ( const f of faces ) byFace.set( f.n, { h: cageFace, v: cageFace } );
+	for ( const f of spec.faces ?? [] ) for ( const face of faces ) {
+
+		if ( f.face !== 'all' && f.face !== face.n ) continue;
+		const was = byFace.get( face.n );
+		const bar = { size: f.size, spacing: f.spacing };
+		byFace.set( face.n, { h: f.horizontal ? bar : was.h, v: f.vertical ? bar : was.v } );
+
+	}
 	const u = spec.cage ? { size: spec.cage.size, spacing: spec.cage.spacing } : null;
 	const cageMat = spec.cage ? { size: spec.cage.size, spacing: spec.cage.spacing } : null;
 	const mats = { top: spec.top ?? cageMat, bottom: spec.bottom ?? cageMat };
@@ -575,26 +586,26 @@ function drawnBars( params, out ) {
 
 			}
 
-			if ( s?.horizontal ) {
+			if ( s?.h ) {
 
-				const dbh = db( s.size );
+				const dbh = db( s.h.size );
 				const e = edge( ringAt( d + dbh / 2 ), i );
-				for ( const y of spread( y0 + dbh / 2, y1 - dbh / 2, s.spacing ) ) put( s.size, `face ${ f.n } horizontals${ tag }`, [ [ e[ 0 ][ 0 ], y, - e[ 0 ][ 1 ] ], [ e[ 1 ][ 0 ], y, - e[ 1 ][ 1 ] ] ] );
+				for ( const y of spread( y0 + dbh / 2, y1 - dbh / 2, s.h.spacing ) ) put( s.h.size, `face ${ f.n } horizontals${ tag }`, [ [ e[ 0 ][ 0 ], y, - e[ 0 ][ 1 ] ], [ e[ 1 ][ 0 ], y, - e[ 1 ][ 1 ] ] ] );
 				d += dbh;
 
 			}
 
-			if ( s?.vertical ) {
+			if ( s?.v ) {
 
-				const dbv = db( s.size );
+				const dbv = db( s.v.size );
 				const e = edge( ringAt( d + dbv / 2 ), i );
-				const ts = spread( 0, lengthOf( e ), s.spacing );
+				const ts = spread( 0, lengthOf( e ), s.v.spacing );
 				// A corner's bar once: the next face's first.
-				if ( next?.vertical && ts.length > 1 ) ts.pop();
+				if ( next?.v && ts.length > 1 ) ts.pop();
 				for ( const t of ts ) {
 
 					const p = along( e, t );
-					put( s.size, `face ${ f.n } verticals${ tag }`, [ [ p[ 0 ], y0, - p[ 1 ] ], [ p[ 0 ], y1, - p[ 1 ] ] ] );
+					put( s.v.size, `face ${ f.n } verticals${ tag }`, [ [ p[ 0 ], y0, - p[ 1 ] ], [ p[ 0 ], y1, - p[ 1 ] ] ] );
 
 				}
 

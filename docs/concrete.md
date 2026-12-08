@@ -640,7 +640,8 @@ topmost tier's top edges), `chamferBottom` (the lowest's) and `chamferVertical` 
   straight and clipped to each tier's outline, 75 mm up and 50 mm in. Or **as drawn** (`bars`, which
   replaces the mats): `cage { size, spacing, faceSize?, faceSpacing? }` (each face both ways, top and
   bottom mats, U-bars over the top and bottom edges), `faces: [ { face: n | 'all', size, spacing,
-  vertical?, horizontal? } ]`, `top`, `bottom`, `mid: [ { at (m over its bottom), size, spacing } ]`,
+  vertical?, horizontal? } ]` (in order, each setting only the faces and directions it names: an
+  `'all'` entry for the verticals and another for the horizontals both stand), `top`, `bottom`, `mid: [ { at (m over its bottom), size, spacing } ]`,
   `cover` (default 75 mm against earth, 50 mm formed; 50 mm under it set on concrete, else 75).
   Every bar is laid tier by tier inside each tier's outline (a face bar once at a corner) and drawn in
   3D at the **bars only** and **formed** stages (`stage`, as pours); the weight by size is in its
