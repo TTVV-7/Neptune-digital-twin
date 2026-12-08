@@ -574,6 +574,19 @@ rectangle does the same.
   its batters. The Show panel's **Cut & fill sides** (listed while an area holds its ground) hides
   every face and batter: only the floors are drawn, up to their outlines, with Google's ground
   beyond; remembered in this browser with the other layers. Tests: `test:sides-ui`.
+- **How a cut looks** (pits, trenches, a flatten area's cuts and these faces; `createSurfaceMaterial`
+  in `src/terrain.js`): the earth in a cut is drawn as freshly dug ground, not one flat brown. Each
+  node carries how far below the ground as it was it lies (the `strata` attribute: whether it's the
+  face of a cut, the rim's nodes included, and its depth below `h0`; a face's by depth below its
+  top), and the shader draws soil layers by it: dark topsoil for the first 0.3 m, lighter, browner
+  subsoil under it, then bands of about 0.8 m in shades of their own, their boundaries wavering
+  with a smooth noise so they're never ruler-straight. The grain is sampled from above, the side or
+  the front by the way the surface faces (triplanar), so a wall is grained as the floor is instead of
+  streaked; steep walls carry faint grooves from a bucket's teeth running down them; the floor of a
+  pit or trench is a little darker, damp. All from the one detail texture made in code (grain in
+  red, the smooth noise in green, the tooth marks in blue), no images. Untouched ground, the blank
+  site's grid and placed materials (stockpiles, gravel, a surfaced pad) look as they did, as does
+  **Before**.
 - **Drawn over the pad.** The surface is drawn after the ground without writing depth
   (`SURFACE_ORDER`), so anything drawn before it went under it. What's placed was already drawn
   after it (`PLACED_ORDER`); now the walking character (`player.js`), a repair crew, a truck's load
@@ -1128,6 +1141,69 @@ locked and coloured together.
   locked; 0.01 m precision; saved, reloaded and opened by another viewer; an old layout byte for
   byte), and `npm run test:build-mcp`.
 
+## Phases
+
+Construction phases, in the Show panel beside the layers (`src/layers.js`, the state in
+`src/phases.js`), for showing a job as it's built: demolition, then the dig, then the pour, each
+with only what's on site then.
+
+- **The phases:** **+ Phase** (beside Before / After) adds "Phase 1", "Phase 2"..., up to 30, listed
+  under your layers as **Phases**: each with a dot to show only it (again for all), its number, its
+  **name** (double-click to rename; a name another phase has gets a number), how much is in it, **▲**
+  and **▼** to move it earlier or later, and a **delete**.
+- **Putting things in phases:** everything placed (items, excavations, trenches, stockpiles, flatten
+  and laydown areas, markups, sections, underlays: whatever has a P panel) is in every phase until
+  it's given **phases from** and **to** in its P panel (shown once the project has a phase), or for
+  several selected the **N items** folder's: each dropdown one step to undo. **from** alone (to
+  "last") is from that phase on, and stays so as phases are added after it; **to** alone (from
+  "first") is up to it. A from picked after its to brings the to along (and the other way round).
+  Copies keep their phases. Something new is in every phase, whichever is shown.
+- **B steps through them:** Before, Phase 1, Phase 2 ... All (After), and round again;
+  **Shift+B** steps back. The dropdown between Before and After picks one too. **Before** is as it
+  always was (nothing flattened, dug, piled or placed); with no phases B is Before and After, as
+  before. Showing a phase hides what isn't in it, as a layer off does (not drawn, clicked or bumped
+  into), and the folded panel's badge and the status line say which. Something placed
+  or given phases that isn't in the phase shown shows all of them again, so it doesn't vanish.
+- **Earthworks:** an excavation, trench or stockpile not in the phase shown is out of the ground as
+  well: not dug, nor piled (earthworks.js takes a hidden pit or pile out of the terrain, the same path
+  a layer switched off takes), so the ground in Phase 1 is as it was where the Phase 2 pit goes.
+  **Not yet:** a flatten area's flattening and grading. Its pad and outline are hidden in a phase
+  it isn't in, but Google's mesh stays pressed flat and the ground graded in every phase (as with
+  its layer off), since flatten.js and terrain.js shape the ground from every area there is; give
+  the ground work its own phase knowing that.
+- **Deleting a phase:** what was in it keeps the rest of its range: an end on it moves to the phase
+  next to it inside the range, and something only in that phase goes to the phase that takes its
+  place (the next, or the one before when it was last); with none left, everything is in every
+  phase. One step to undo, which brings the phase and every range back.
+- **Each viewer's:** which phase is shown is up to each viewer (remembered in this browser with the
+  eyes, `localStorage` `neptune-twin.layers`'s `phase`, already in `BUILD_STORAGE`); the phases and
+  each thing's are the project's.
+- **Saved** with the project: the layout extra `phases` `[ { id: 'p1', name: 'Phase 1' } ]` in order,
+  left out while there are none, and an item's `phases: { from: 'p1', to: 'p2' }` only when it has
+  some (either end left out when it's open; an id that isn't in the list is an open end; from after
+  to, after a reorder, is read the other way round). So a layout from before saves byte for byte.
+- **Print sheets:** **One sheet per phase** on the Print card (once there are phases; the sheet's
+  `byPhase: true`, saved only when ticked) prints that sheet once for each phase, each drawn with only
+  what's in it (its picture and its outlines), "Site plan - Excavation" in the title block's drawing
+  title, sheet n of m counting them all; the view goes back to what it was after.
+- **Claude (MCP):** `set_phases` adds (`add: [ names ]`), renames (`rename: [ { phase, name } ]`) and
+  removes (`remove: [ phases ]`) phases, by name or number (1 for the first), clamping as the editor
+  does. `place_items`, `place_set`, `place_row`, every `add_` tool and `import_underlay` take
+  `phases: { from, to }` (a name or number each, or one name or number for just that phase) for what
+  they add; `move_item` takes `phases` to change an item's (null: every phase). `get_project` lists
+  `phases` in order and each item's `phases: { from, to }` by name; `view_site` takes `phase` to draw
+  only what's in it ("Only what's in Demolition (phase 1 of 2) is drawn.").
+- **Tests:** `npm run test:phases` (Node: the list saved as it is and the same after loading; no
+  extra for none; Phase n names unique, at most 30; reordering; who's in which phase, open ends, an
+  unknown id, a reversed range; deleting clamps each range and frees all with the last; found by name
+  or number; a phase's sheet title) and `npm run test:phases-ui` (+ Phase twice, renamed; the pit
+  put in Excavation from its P panel, each dropdown undone; the container and a note in Phase 1 from
+  the N items folder, one step; B through Before, Phase 1 (the pit neither drawn nor dug), Excavation
+  (dug), All and Shift+B back; saved and the phase shown back after a reload; Phase 1 deleted and
+  undone; reordered; Print's one sheet per phase read back as two titled pages; an old layout byte for
+  byte), and `npm run test:build-mcp` (`set_phases`, things placed in phases, refusals, `get_project`,
+  `move_item`, `view_site` of one phase, renamed and removed).
+
 ## CAD drawings (DXF)
 
 An AutoCAD drawing laid over the site as an underlay, to plan over and trace (all of it in
@@ -1387,7 +1463,8 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   1:500 and smaller the secondary figures go: the spoil setback, adjacent-load line, and the
   tiebacks' no-dig, free and bond lengths, angle and cover (the section card has them). A point that
   isn't a number is never written into the PDF.
-  What's hidden (a layer off, Before) isn't on the sheet. `pdf-lib` (MIT) is fetched only when
+  What's hidden (a layer off, Before, a phase shown it isn't in) isn't on the sheet; **One sheet
+  per phase** prints a sheet once for each phase ([Phases](#phases)). `pdf-lib` (MIT) is fetched only when
   someone exports.
 - **Why not the browser's print:** its scale depends on the browser's margins and "fit to page", so
   1:100 wouldn't be 1:100; a PDF made by the app measures true on every machine: 10 m at 1:100 is
@@ -1529,7 +1606,8 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   (`add_concrete` element `extrude`, `cut_existing`; [concrete.md](concrete.md#extruded-pours-steps-and-chamfers-srcextrude-shapejs-srcextrude-designjs)),
   CAD underlays (`import_underlay`, `list_layers`, `outline_from` / `path_from`;
   [cad-import.md](cad-import.md#claude-mcp)) and images (`import_underlay`'s `image`; [Images](#images-png-jpeg-webp)) and markups
-  (`add_markup`: dimensions, aligned or linear, arrows, notes, and lines, polylines, arcs, circles and rectangles), move and remove things (not those locked in the
+  (`add_markup`: dimensions, aligned or linear, arrows, notes, and lines, polylines, arcs, circles and rectangles), construction
+  phases (`set_phases`, and `phases` on what's added; [Phases](#phases)), move and remove things (not those locked in the
   editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour.
   **Versions:** a tool naming `get_project` indexes takes the `version` they're from. A stale one
   still passes while every save since only appended (nothing removed, moved, edited or reordered,

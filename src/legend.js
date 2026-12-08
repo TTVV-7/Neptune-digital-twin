@@ -154,7 +154,10 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 	// Before / After (layers.js).
 	function beforeRow() {
 
-		return [ [ 'B' ], getLayers()?.before ? 'After: show your changes again' : SITE.blank ? 'Before: the blank ground' : 'Before: the site as Google captured it' ];
+		const layers = getLayers();
+		// With construction phases, B steps Before, each phase, All.
+		if ( layers?.phases?.phases.length ) return [ [ 'B' ], 'Step: before, each phase, all (Shift+B back)' ];
+		return [ [ 'B' ], layers?.before ? 'After: show your changes again' : SITE.blank ? 'Before: the blank ground' : 'Before: the site as Google captured it' ];
 
 	}
 

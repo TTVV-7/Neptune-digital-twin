@@ -108,6 +108,63 @@
 	margin: 0 5px 0 3px;
 }
 
+/* B's stepper with construction phases: the phase shown, between Before and After, and + Phase. */
+#layers .before-after .phase-view {
+	flex: 1;
+	min-width: 0;
+	padding: 4px 2px;
+	border: none;
+	border-radius: 4px;
+	background: none;
+	color: var( --muted );
+	font-size: 12px;
+}
+
+#layers .before-after .phase-view[hidden] {
+	display: none;
+}
+
+#layers .before-after .phase-view.on {
+	background: #7a5cd6;
+	color: #fff;
+	font-weight: 600;
+}
+
+#layers .before-after .add-phase {
+	flex: none;
+	padding: 3px 6px;
+	border-radius: 4px;
+	background: #26323c;
+	color: var( --text );
+	font-size: 11px;
+	white-space: nowrap;
+}
+
+#layers .before-after .add-phase:hover {
+	background: #33414d;
+}
+
+/* The phases: number, name, count, earlier, later, delete. */
+#layers .phase .number {
+	width: 14px;
+	color: var( --muted );
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+#layers .phase .up,
+#layers .phase .down {
+	padding: 0 3px;
+	color: var( --muted );
+	font-size: 9px;
+	line-height: 14px;
+}
+
+#layers .phase .up:disabled,
+#layers .phase .down:disabled {
+	opacity: 0.3;
+}
+
 #layers .note,
 #layers .empty {
 	margin: 8px 0 0;

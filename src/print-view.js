@@ -6,7 +6,7 @@ import { getKind } from './kinds.js';
 import { BY_LAYER, COLOURS, draftedLines, draftingLabel, formatLength, isDrafting, measure } from './markup-design.js';
 import { SECTION, siteSection } from './site-section.js';
 import { sectionSvg } from './site-section-card.js';
-import { PAPERS, SCALES, TEXT, WEIGHTS, fitSection, normaliseSheet, pdfName, sectionSlots, sectionTitle, sheetLayout, sheetPage, sheetSvg, viewportCorners } from './print-sheet.js';
+import { PAPERS, SCALES, TEXT, WEIGHTS, fitSection, normaliseSheet, pdfName, phaseSheet, sectionSlots, sectionTitle, sheetLayout, sheetPage, sheetSvg, viewportCorners } from './print-sheet.js';
 import { sheetPdf } from './pdf-sheet.js';
 import { blocks, isTyping } from './walk.js';
 
@@ -28,7 +28,9 @@ import { blocks, isTyping } from './walk.js';
 // (site-section-card.js sectionSvg) at the sheet's scale, or the next that fits beside the plan, their
 // lines and words as vectors over a picture of their fills. What's hidden (a layer
 // switched off, Before) isn't on it. The sheets are saved with the layout (the `sheets` extra, left
-// out until a sheet is set up).
+// out until a sheet is set up). With construction phases (layers.js), a sheet can be printed once for
+// each phase (One sheet per phase): the Show panel shows each phase in turn while its page is drawn,
+// its name after the drawing title, and goes back to what it showed.
 
 // The plan's picture: dots per inch on paper, and the preview's pixels a millimetre (tool default).
 const DPI = 200;
@@ -144,6 +146,7 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 			${ field( 'notes', 'Notes', true ) }
 		</div>
 		<div class="section-picks"></div>
+		<label class="by-phase" hidden><input type="checkbox"> One sheet per phase <span class="phase-count"></span></label>
 		<div class="preview" aria-label="The sheet as it will print"></div>
 		<p class="hint">Drag the frame on the plan to move it; its knob turns the sheet.</p>
 		<footer><button type="button" class="fit" title="The plan view zoomed to the sheet">Fit view</button><span class="status" aria-live="polite"></span><button type="button" class="export primary">Export PDF</button></footer>`;
@@ -208,6 +211,13 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 		index = Math.min( index, sheets.length - 1 );
 		layout.changed();
 		show();
+
+	} );
+	$( '.by-phase input' ).addEventListener( 'change', e => change( { byPhase: e.target.checked } ) );
+	// Phases added, renamed or taken away: the tick box and the sheets' count follow.
+	layers?.onPhasesChange?.( () => {
+
+		if ( open && ! exporting ) show();
 
 	} );
 	$( '.fit' ).addEventListener( 'click', () => fitView() );
@@ -340,8 +350,38 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 		$( '.section-picks' ).innerHTML = labels.length
 			? `<span>Sections beside the plan</span>${ labels.map( label => `<label><input type="checkbox" value="${ label }"${ s.sections.includes( label ) ? ' checked' : '' }> ${ label }-${ label }</label>` ).join( '' ) }`
 			: '<span>No section lines yet: draw one (Section tool) to put it on the sheet.</span>';
+		const phaseList = phaseNames();
+		$( '.by-phase' ).hidden = phaseList.length === 0;
+		$( '.by-phase input' ).checked = s.byPhase === true;
+		$( '.by-phase .phase-count' ).textContent = phaseList.length ? `(${ phaseList.length } sheets: ${ phaseList.join( ', ' ) })` : '';
 		clearTimeout( previewTimer );
 		previewTimer = setTimeout( drawPreview, PREVIEW_DELAY );
+
+	}
+
+	// The project's construction phases, by name in order (none without the Show panel).
+	function phaseNames() {
+
+		return ( layers?.phases?.phases ?? [] ).map( phase => phase.name );
+
+	}
+
+	// The pages the sheets make: each sheet once, or once for each phase where it's byPhase, as
+	// [ { sheet, phase (an id, or null) } ].
+	function pagePlan( list ) {
+
+		const phases = layers?.phases?.phases ?? [];
+		return list.flatMap( s => s.byPhase && phases.length ? phases.map( phase => ( { sheet: phaseSheet( s, phase.name ), phase: phase.id } ) ) : [ { sheet: s, phase: null } ] );
+
+	}
+
+	// The Show panel showing a phase (or what it showed, 'restore'), and the ground dug for it: a frame
+	// or two for the earthworks to be made again.
+	async function showPhase( view ) {
+
+		if ( ! layers?.setView || layers.view === view ) return;
+		layers.setView( view );
+		for ( let i = 0; i < 3; i ++ ) await new Promise( resolve => requestAnimationFrame( resolve ) );
 
 	}
 
@@ -868,8 +908,25 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 		try {
 
 			const list = sheets.length ? sheets : [ sheet() ];
+			const plan = pagePlan( list );
 			const pages = [];
-			for ( const [ i, s ] of list.entries() ) pages.push( await pageFor( s, i + 1, list.length ) );
+			const viewWas = layers?.view;
+			try {
+
+				for ( const [ i, { sheet: s, phase } ] of plan.entries() ) {
+
+					if ( phase ) await showPhase( phase );
+					else if ( viewWas !== undefined ) await showPhase( viewWas );
+					pages.push( await pageFor( s, i + 1, plan.length ) );
+
+				}
+
+			} finally {
+
+				if ( viewWas !== undefined ) await showPhase( viewWas );
+
+			}
+
 			const lib = await import( 'pdf-lib' );
 			const first = list[ 0 ];
 			const bytes = await sheetPdf( pages, lib, { title: `${ first.title.project } ${ first.title.drawing }`.trim(), subject: 'A planning layout from World Drive Build: a layout to talk about, not a design.' } );

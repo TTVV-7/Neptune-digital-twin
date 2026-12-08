@@ -38,7 +38,7 @@ const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
 const WEBHOOK_SECRET = 'whsec_test_mcp';
 const BUILD_LINK_ID = 'plink_build0000000000000001';
 // Enough for every tool's calls in the tests before the one that runs into it.
-const HOURLY = 330;
+const HOURLY = 360;
 // Build Pro's map views a month here: view_site's pictures count against them.
 const PRO_MONTHLY = 6;
 const SCREENSHOTS = process.env.TEST_SCREENSHOTS;
@@ -433,7 +433,7 @@ test( 'initialize, tools/list and a notification', async () => {
 	assert.match( init.instructions, /find_site/ );
 	assert.match( init.instructions, /view_site/ );
 	const { tools } = await rpc( 'tools/list', {} );
-	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'set_datum', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_existing', 'add_embed', 'add_concrete_batch', 'takeoff', 'add_markup', 'add_section', 'move_item', 'remove_items', 'share_project', 'cut_existing', 'view_section', 'import_underlay', 'list_layers' ] );
+	assert.deepEqual( tools.map( t => t.name ), [ 'find_site', 'create_project', 'set_datum', 'list_projects', 'get_project', 'view_site', 'search_library', 'list_sets', 'place_items', 'place_set', 'place_row', 'add_flatten_area', 'add_laydown_area', 'add_stockpile', 'add_trench', 'add_manhole', 'add_concrete', 'add_existing', 'add_embed', 'add_concrete_batch', 'takeoff', 'add_markup', 'add_section', 'move_item', 'remove_items', 'set_phases', 'share_project', 'cut_existing', 'view_section', 'import_underlay', 'list_layers' ] );
 	for ( const t of tools ) assert.equal( t.inputSchema.type, 'object', t.name );
 	const note = await call( '/mcp', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' }, headers: { Authorization: `Bearer ${ tokens.access_token }` } } );
 	assert.equal( note.status, 202 );
@@ -1468,6 +1468,68 @@ test( 'a blank site: made with no place, said to be blank, and view_site draws i
 
 	// Its share link opens it blank too.
 	assert.match( ( await tool( 'share_project', { project_id: id } ) ).value.share, /\/build\/app\/\?blank=2%2C180&view=[\w-]{22}$/ );
+
+} );
+
+test( 'construction phases: set_phases, things placed in them, get_project, move_item and view_site of one phase', async () => {
+
+	const proCookie = await signIn( { sub: 'mcp-pro', email: 'pro@example.com', name: 'Pat Pro' } );
+	const id = ( await tool( 'list_projects', {} ) ).value.find( p => p.name === 'Yard' ).project_id;
+	const stored = async () => ( await call( `/build/api/layouts/${ id }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	// No phases yet: asking for one says how to make them.
+	assert.match( ( await tool( 'place_items', { project_id: id, items: [ { item: 'traffic-cone', east: 0, north: 0 } ], phases: 'Demolition' } ) ).text, /no construction phases yet: set_phases adds them/ );
+	assert.equal( ( await stored() ).items.length, 3, 'nothing placed' );
+	const made = await tool( 'set_phases', { project_id: id, add: [ 'Demolition', 'Excavation' ] } );
+	assert.equal( made.error, false, made.text );
+	assert.match( made.text, /Added Demolition\. Added Excavation\. The phases now: 1 Demolition, 2 Excavation\./ );
+	assert.deepEqual( ( await stored() ).extras.phases, [ { id: 'p1', name: 'Demolition' }, { id: 'p2', name: 'Excavation' } ] );
+	// A trailer from Excavation on, a stockpile in phase 1 only (by number); an unknown phase refused.
+	const trailer = await tool( 'place_items', { project_id: id, items: [ { item: 'office-trailer-10x40', east: 15, north: - 20, heading: 90 } ], phases: { from: 'excavation' } } );
+	assert.match( trailer.text, /In phase Excavation and those after it\./ );
+	assert.match( ( await tool( 'add_stockpile', { project_id: id, east: 20, north: 20, volume: 30, phases: 1 } ) ).text, /In phase Demolition only\./ );
+	const wrong = await tool( 'add_stockpile', { project_id: id, east: 20, north: 20, volume: 30, phases: { from: 'Paving' } } );
+	assert.equal( wrong.error, true );
+	assert.match( wrong.text, /no phase "Paving"\. The project's phases: 1 Demolition, 2 Excavation/ );
+	assert.match( ( await tool( 'add_stockpile', { project_id: id, east: 20, north: 20, volume: 30, phases: { from: 2, to: 1 } } ) ).text, /Excavation comes after Demolition/ );
+	let data = await stored();
+	assert.deepEqual( data.items.map( i => i.phases ), [ undefined, undefined, undefined, { from: 'p2' }, { from: 'p1', to: 'p1' } ] );
+	// get_project lists them, and each thing's by name.
+	let got = ( await tool( 'get_project', { project_id: id } ) ).value;
+	assert.deepEqual( got.phases, [ 'Demolition', 'Excavation' ] );
+	assert.deepEqual( got.items.map( i => i.phases ), [ undefined, undefined, undefined, { from: 'Excavation' }, { from: 'Demolition', to: 'Demolition' } ] );
+	// move_item changes an item's phases (null: every phase again) without moving it.
+	const moved = await tool( 'move_item', { project_id: id, version: got.version, index: 0, phases: { to: 'Demolition' } } );
+	assert.match( moved.text, /In the phases up to Demolition\./ );
+	assert.deepEqual( ( await stored() ).items[ 0 ].phases, { to: 'p1' } );
+	assert.equal( ( await stored() ).items[ 0 ].east, - 10 );
+	got = ( await tool( 'get_project', { project_id: id } ) ).value;
+	assert.match( ( await tool( 'move_item', { project_id: id, version: got.version, index: 0, phases: null } ) ).text, /In every phase\./ );
+	assert.equal( 'phases' in ( await stored() ).items[ 0 ], false );
+
+	// view_site of one phase: only what's in it is drawn. The trailer (Excavation on) isn't in
+	// Demolition's picture and is in Excavation's.
+	const px = ( east, north ) => [ Math.floor( east / ( 60 / 768 ) + 384 ), Math.floor( 384 - north / ( 60 / 768 ) ) ];
+	const yellow = c => c[ 0 ] > 200 && c[ 1 ] > 170 && c[ 2 ] < 150;
+	const demolition = await look( { project_id: id, size: 60, phase: 'Demolition' } );
+	assert.equal( demolition.error, false, demolition.text );
+	assert.match( demolition.text, /Only what's in Demolition \(phase 1 of 2\) is drawn\./ );
+	assert.ok( ! yellow( demolition.image.at( ...px( 15 + 2.9, - 17 ) ) ), `no trailer: ${ demolition.image.at( ...px( 15 + 2.9, - 17 ) ) }` );
+	const excavation = await look( { project_id: id, size: 60, phase: 2 } );
+	assert.ok( yellow( excavation.image.at( ...px( 15 + 2.9, - 17 ) ) ), `the trailer: ${ excavation.image.at( ...px( 15 + 2.9, - 17 ) ) }` );
+	if ( SCREENSHOTS ) writeFileSync( join( SCREENSHOTS, 'view-site-phase.jpg' ), excavation.bytes );
+	assert.match( ( await look( { project_id: id, size: 60, phase: 'Paving' } ) ).text, /no phase "Paving"/ );
+
+	// Renamed, and removed: what was only in Excavation keeps the phase next to it; the last one gone,
+	// everything's in every phase and no phases are saved at all.
+	assert.match( ( await tool( 'set_phases', { project_id: id, rename: [ { phase: 1, name: 'Demo' } ] } ) ).text, /Renamed Demolition to Demo\. The phases now: 1 Demo, 2 Excavation\./ );
+	assert.match( ( await tool( 'set_phases', { project_id: id, remove: [ 'Excavation' ] } ) ).text, /Removed Excavation \(1 thing in it kept the phases next to it\)\. The phases now: 1 Demo\./ );
+	data = await stored();
+	assert.deepEqual( data.items.map( i => i.phases ), [ undefined, undefined, undefined, { from: 'p1' }, { from: 'p1', to: 'p1' } ] );
+	assert.match( ( await tool( 'set_phases', { project_id: id, remove: [ 1 ] } ) ).text, /The phases now: none/ );
+	data = await stored();
+	assert.equal( data.extras.phases, undefined );
+	assert.ok( data.items.every( i => ! ( 'phases' in i ) ) );
+	assert.equal( ( await tool( 'set_phases', { project_id: id } ) ).error, true );
 
 } );
 

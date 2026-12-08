@@ -703,6 +703,13 @@ handles (a shaped pit's points and pluses, the depth arrow dragged up the screen
 the labels and the P panel. A shaped pit's edge lengths read along its edges there as on a drawing,
 and are typed in the same way ([Dimensions](#dimensions)). A pit's section with its cut-away goes back to 3D for it.
 
+## How a pit looks
+
+A pit's or trench's walls show the soil as freshly dug: dark topsoil along the top edge, lighter,
+browner subsoil below it and faint, uneven bands further down; on steep walls, the grooves of the
+bucket's teeth; at the bottom, darker damp ground. Stockpiles and placed materials keep their own
+colours. (How it's drawn: [build.md](build.md), *How a cut looks*.)
+
 ## With Google's 3D map
 
 Pits and piles are drawn on top of Google's mesh: around them you still see Google's photo

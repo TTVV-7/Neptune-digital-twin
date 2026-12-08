@@ -312,6 +312,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// (Your own layers: not a CAD drawing's, which are its own.)
 		panel.drawingLayers = { options: () => ( { 'no layer': '', ...Object.fromEntries( layers.drawing.layers.filter( layer => ! layer.group ).map( layer => [ layer.name, layer.id ] ) ) } ), assign: ( entries, id ) => layers.assignLayer( entries, id ) };
 		layers.onLayersChange( () => panel.refreshLayers() );
+		// The P panel's phases dropdowns: the project's construction phases, and putting things in them.
+		panel.constructionPhases = { options: () => Object.fromEntries( layers.phases.phases.map( phase => [ phase.name, phase.id ] ) ), assign: ( entries, range ) => layers.assignPhases( entries, range ) };
+		layers.onPhasesChange( () => panel.refreshPhases() );
 		// Build Pro's company logo on the equipment (logo.js), from the editor's own API (api/ beside it).
 		if ( BUILD_APP ) setUpLogo( { models, layers, apiBase: 'api/' } );
 
@@ -535,6 +538,7 @@ function updateStatus( camera, controls, tiles, driver, driving, layers, undergr
 	];
 	if ( driving ) lines.push( driving.describe() );
 	if ( layers?.before ) lines.push( SITE.blank ? 'BEFORE: the blank ground, before your changes (B for after)' : 'BEFORE: the site as Google captured it (B for after)' );
+	else if ( layers && ! [ 'before', 'after' ].includes( layers.view ) ) lines.push( `PHASE: ${ layers.phases.phases.find( phase => phase.id === layers.view )?.name ?? '' }, only what's in it (B for the next)` );
 	if ( underground?.on ) lines.push( 'UNDERGROUND: Google\'s ground cut away over your models (U)' );
 	else if ( underground?.active ) lines.push( 'Under the ground in your model: Google\'s ground cut away over it' );
 	if ( underground?.mapHidden ) lines.push( 'Google 3D map hidden (Show panel)' );
