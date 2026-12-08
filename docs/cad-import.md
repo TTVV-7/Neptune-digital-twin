@@ -95,9 +95,17 @@ gzipped in the Worker.
 - **Drawn** over the map and under what's placed, as an underlay is: its lines one pixel wide in its
   layers' colours at any zoom, its text (TEXT, MTEXT, block attributes, dimension figures) flat on the
   ground at its true height and turn, in plan view and in 3D. Points are small crosses.
-- **Draped:** the ground under it is read on a grid (up to 48 × 48, a few milliseconds a frame, again
-  as sharper map tiles load) and its lines follow it 5 cm above, so on a slope or a hill they lie on
-  the ground. At a level, it's flat.
+- **Draped:** the ground under it is read on a grid (a point every 2 m, up to 112 × 112: 4.5 m apart
+  on a drawing 500 m across; a few milliseconds a frame, again as sharper map tiles load) and its
+  lines follow it 5 cm above, so on a slope or a hill they lie on the ground. What's read is the top
+  of the map, roofs and all, so what stands on it is taken away first (`src/bare-ground.js`, a
+  progressive morphological filter): a window growing a cell at a time, up to 60 m across, lowers
+  what's narrower than it, and a point it drops more than a slope's worth in one step (a building's,
+  a conveyor's, a stack's, a tank's walls) is off the ground, its height taken from the ground round
+  it. Hills, embankments, cuts and cliffs go down gradually or not at all and are kept as read, and
+  on smooth ground (a blank site, plain terrain) nothing changes. Structures wider than 60 m (a big
+  shed's roof) stay. Clicks and snaps use the same heights, so they land on the lines. At a level,
+  it's flat.
 - **Selecting it:** click one of its lines (within a few pixels). A click anywhere else on it goes
   through to what's under it, so the map and what's placed are as easy to pick as before. Drag it to
   move it, its round handle to turn it, as any item; arrow keys, Ctrl+L to lock it, Delete.
@@ -256,5 +264,8 @@ layers away.
   refused; LZW; scales and two reference points; stored as an underlay. `test:build-mcp-shapes`
   imports that PDF by MCP at 1:100 and by two points, traces it and refuses a scan;
   `test:cad-underlay-ui` imports it in the editor.
+- `npm run test:bare-ground` (Node, made-up grids): flat ground as read; a 30 × 20 m building 15 m
+  tall taken away; a conveyor, a stack and a tank on a 10 % slope taken away and the slope kept; a
+  10 % slope, a gentle hill, a cliff, a cut slope and an embankment kept; gaps filled; quick enough.
 - `npm run test:snaps` (curves: no ends along an arc, its middle and centre), `npm run
   test:build-mcp` (an underlay in `get_project` and `view_site`, removed with its layers).

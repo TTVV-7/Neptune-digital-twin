@@ -1221,8 +1221,12 @@ An AutoCAD drawing laid over the site as an underlay, to plan over and trace (al
   **flat at a level**, and its **layers** with what's on each (untick to leave out) and the size
   it'll take. One step to undo.
 - **On the site:** lines one pixel wide over the map and under what's placed, its text flat at its
-  true height, draped on the ground read under it or flat at its level; a click on a line selects
-  it (anywhere else goes through). Its **P panel**: units, scale, base point, **Pick base point on
+  true height, draped on the ground under it or flat at its level; a click on a line selects it
+  (anywhere else goes through). Draped, it follows the bare ground: the ground's read every 2 m (up
+  to 112 × 112 points) and what stands on the map, up to about 60 m across (buildings, conveyors,
+  stacks, tanks, trees), is taken away first (`src/bare-ground.js`), so its lines stay on the ground
+  beside them in place of climbing them; hills, embankments and cuts are kept as read, and a blank
+  site or plain terrain is as before. Its **P panel**: units, scale, base point, **Pick base point on
   the drawing**, **Base point to the site point**, **Zoom to the drawing**, **Replace drawing...**
   (a revision in its place, its layers' colours and states kept by name).
 - **Its layers:** each DXF layer a drawing layer in a group under the drawing's name in the Show
@@ -1238,8 +1242,9 @@ An AutoCAD drawing laid over the site as an underlay, to plan over and trace (al
 - **Claude (MCP):** `import_underlay` takes a DXF's text, a PDF or a DWG (base64), or an https URL
   of any of them (a DWG converted as below); `get_project` describes it (`underlay`: file, units,
   base point, rotation, elevation, extents, layers with counts) and `view_site` draws its linework.
-- **Tests:** `npm run test:dxf`, `npm run test:cad-underlay`, `npm run test:cad-underlay-ui`, and
-  `test:snaps`, `test:build-mcp`; DWG import `test:dwg` and `test:dwg-ui`.
+- **Tests:** `npm run test:dxf`, `npm run test:cad-underlay`, `npm run test:cad-underlay-ui`,
+  `npm run test:bare-ground` (the bare ground, on made-up grids), and `test:snaps`,
+  `test:build-mcp`; DWG import `test:dwg` and `test:dwg-ui`.
 
 ## DWG drawings
 
@@ -1378,8 +1383,9 @@ and the Worker; `src/image-underlays.js` draws it, its card, its P panel and cal
   stays where it is. Again any time from its P panel (**Calibrate: click two points, type the
   distance**); Esc stops. One step to undo.
 - **On the site:** a flat picture over the ground and under what's placed (drawn over the terrain
-  as a CAD drawing is, so it's never hidden in a hollow), draped on the ground read under it (a
-  grid of up to 40 × 40 cells) or flat at its level. A click on it selects it; move and turn it as
+  as a CAD drawing is, so it's never hidden in a hollow), draped on the bare ground under it (a
+  grid of 2 m cells, up to 96 × 96, with buildings and structures on the map taken away as under a
+  CAD drawing) or flat at its level. A click on it selects it; move and turn it as
   anything else, lock it (Ctrl+L), hide it with the **CAD underlays** layer in the Show panel,
   delete it; its corners snap. Its **P panel**: width on the ground and opacity (each undoable),
   the file, its size on the ground, the picture kept and how much ground a pixel covers,
