@@ -476,6 +476,10 @@
 		for ( let t = Date.parse( from ); t <= Date.parse( to ); t += DAY ) days.push( new Date( t ).toISOString().slice( 0, 10 ) );
 		const daily = metric => days.map( d => byDay.get( metric )?.get( d ) ?? 0 );
 		const today = metric => byDay.get( metric )?.get( to ) ?? 0;
+		// Today's whole day at the pace it's gone so far (its share gone, UTC), once an hour's in: none
+		// for a period that doesn't end today.
+		const gone = ( Date.now() - Date.parse( to ) ) / DAY;
+		const projected = gone >= 1 / 24 && gone < 1 ? { visits: Math.round( today( 'visit' ) / gone ), play: today( 'play' ) / gone } : null;
 		// Whether the period before is counted from its first day, so it's fair to compare with: the
 		// play counts (begun with the visits), and the newer ones (begun with the funnel: worlds,
 		// searches, problems). A period before them, or only partly after, would show false rises.
@@ -633,7 +637,7 @@
 		const firstDay = rows.find( ( [ , metric ] ) => metric === 'visit' )?.[ 0 ];
 		out.innerHTML = `
 			<div class="tiles" id="tiles">
-				${ groups.map( ( [ group, list ], g ) => `<h2 class="group">${ esc( group ) }</h2>${ g ? '' : `<div class="tile today"><div class="label" title="Visits and driving so far today (UTC).">Today so far (UTC)</div><div class="value">${ esc( num( today( 'visit' ) ) ) }</div><div class="change muted">visits · ${ esc( hours( today( 'play' ) ) ) } played</div></div>` }` + list.map( ( [ label, value, change, fewerIsBetter, series, tip, detail ] ) => `<div class="tile"><div class="label" title="${ esc( tip ?? '' ) }">${ esc( label ) }</div><div class="value">${ esc( value ) }</div>${ detail ? `<div class="change muted">${ esc( detail ) }</div>` : '' }${ compared( label ) ? changeOf( change, fewerIsBetter ) : '' }${ spark( series ) }</div>` ).join( '' ) ).join( '' ) }
+				${ groups.map( ( [ group, list ], g ) => `<h2 class="group">${ esc( group ) }</h2>${ g ? '' : `<div class="tile today"><div class="label" title="Visits and driving so far today (UTC).">Today so far (UTC)</div><div class="value">${ esc( num( today( 'visit' ) ) ) }</div><div class="change muted">visits · ${ esc( hours( today( 'play' ) ) ) } played</div>${ projected ? `<div class="change muted" title="Today so far at the pace it's gone, over the whole UTC day: so far ÷ the share of the day gone (${ esc( Math.round( gone * 100 ) ) }%). Rough early on, as the hours aren't all as busy.">Projected ${ esc( num( projected.visits ) ) } visits · ${ esc( hours( projected.play ) ) } played</div>` : '' }</div>` }` + list.map( ( [ label, value, change, fewerIsBetter, series, tip, detail ] ) => `<div class="tile"><div class="label" title="${ esc( tip ?? '' ) }">${ esc( label ) }</div><div class="value">${ esc( value ) }</div>${ detail ? `<div class="change muted">${ esc( detail ) }</div>` : '' }${ compared( label ) ? changeOf( change, fewerIsBetter ) : '' }${ spark( series ) }</div>` ).join( '' ) ).join( '' ) }
 			</div>
 			${ comparable ? comparableNew ? '' : '<p class="note" style="margin:-6px 0 12px">The newer counts (how far visits get, the other worlds, searches, problems) don\'t cover all of the period before this one, so they have no ▲ or ▼.</p>' : '<p class="note" style="margin:-6px 0 12px">The counts don\'t cover all of the period before this one (they start later), so the play figures have no ▲ or ▼.</p>' }
 			${ firstDay && firstDay > from ? `<p class="note" style="margin:-6px 0 12px">Counts start on ${ esc( firstDay ) }: nothing before it.</p>` : '' }
