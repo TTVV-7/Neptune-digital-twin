@@ -27,6 +27,7 @@ import { createHandles, toScreen } from './handles.js';
 import { createToolbar } from './toolbar.js';
 import { createHistory } from './history.js';
 import { createEditBar } from './edit-bar.js';
+import { joinOf, nextJoinLabel } from './join-design.js';
 import { clipboardOf, clipboardText, libraryIdsOf, middleOf, parseClipboard, pastedConfigs, readStoredClipboard, storeClipboard } from './clipboard.js';
 import { withFollowers } from './follow.js';
 import { resolveItem } from './layout.js';
@@ -239,6 +240,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		paste: () => paste( null ),
 		duplicate: () => duplicateSelection(),
 		lock: () => toggleLock(),
+		join: () => toggleJoin(),
 		undo: () => history.undo(),
 		redo: () => history.redo(),
 	} );
@@ -1302,6 +1304,42 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		const name = changing.length === 1 ? changing[ 0 ].state.name : itemCount( changing.length );
 		setLocked( changing, on );
 		toast( on ? `Locked ${ name }: not to be moved, changed or deleted until unlocked (${ LOCK_KEY })` : `Unlocked ${ name }` );
+
+	}
+
+	// Join (the edit bar): existing structures selected, drawn as one solid (join-solids.js), each
+	// kept as itself; or Separate, once all of them are in one join already. One step to undo.
+	const joinable = entry => entry.kind === 'existing-structure' && entry.params?.status !== 'demo';
+	function joinState() {
+
+		const pieces = selection.filter( joinable );
+		if ( pieces.length < 2 && ! pieces.some( e => joinOf( e.params.joined ) ) ) return null;
+		const names = new Set( pieces.map( e => joinOf( e.params.joined ) ) );
+		return names.size === 1 && ! names.has( null ) ? 'separate' : pieces.length >= 2 ? 'join' : null;
+
+	}
+
+	function toggleJoin() {
+
+		const how = joinState();
+		if ( ! how ) return;
+		const pieces = unlockedOf( selection.filter( joinable ), how === 'join' ? 'join' : 'separate', how === 'join' ? 'joined' : 'separated' );
+		if ( ! pieces.length ) return;
+		const before = pieces.map( stateOf );
+		let name = null;
+		if ( how === 'join' ) {
+
+			const taken = models.entries.map( e => joinOf( e.params?.joined ) ).filter( Boolean );
+			name = pieces.map( e => joinOf( e.params.joined ) ).find( Boolean ) ?? nextJoinLabel( taken );
+
+		}
+
+		for ( const entry of pieces ) models.setParams( entry, { joined: name ?? undefined } );
+		const label = how === 'join' ? `join ${ itemCount( pieces.length ) }` : `separate ${ itemCount( pieces.length ) }`;
+		recordTransform( label, pieces, before );
+		toast( how === 'join'
+			? `Joined ${ itemCount( pieces.length ) } into one solid (${ name }): each is still its own item to select and change. Separate puts them apart`
+			: `Separated ${ itemCount( pieces.length ) }: each drawn on its own again` );
 
 	}
 
@@ -2622,6 +2660,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 				boxing: boxMode,
 				selected: selection.length,
 				locked: selection.length > 0 && selection.every( e => e.locked ),
+				join: joinState(),
 				canPaste: !! clipboard || hasStoredClipboard(),
 				undo: history.undoLabel,
 				redo: history.redoLabel,

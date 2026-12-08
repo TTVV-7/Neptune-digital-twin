@@ -10,6 +10,7 @@ import { setUpPrintView } from './print-view.js';
 import { useSavedPlacements } from './placements.js';
 import { setUpUnderground } from './underground.js';
 import { setUpSeeBelow } from './see-below.js';
+import { setUpJoins } from './join-solids.js';
 import { setUpVerifyTags } from './verify-tags.js';
 import { loadSharedItems } from './shared-items.js';
 import { setUpViews } from './views.js';
@@ -282,6 +283,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	let layers = null;
 	let underground = null;
 	let seeBelow = null;
+	let joins = null;
 	let views = null;
 	let repairAreas = null;
 	let modelEdits = null;
@@ -381,6 +383,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		underground = setUpUnderground( features );
 		// See below ground (I): the ground see-through, what's under it outlined (map or blank site).
 		seeBelow = setUpSeeBelow( features );
+		// Existing structures joined into one solid (Join in the edit bar).
+		joins = setUpJoins( features );
 		// VERIFY ON SITE tags kept small and apart.
 		const verifyTags = setUpVerifyTags( features );
 		if ( window.twin ) window.twin.verifyTags = verifyTags;
@@ -499,6 +503,10 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	}, get seeBelow() {
 
 		return seeBelow;
+
+	}, get joins() {
+
+		return joins;
 
 	}, get views() {
 

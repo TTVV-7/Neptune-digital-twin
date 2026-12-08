@@ -104,7 +104,7 @@ export function shapeTools( tools, kit ) {
 
 			Object.assign( props, { outline_from: outlineFrom, steps: stepsSchema, chamfer: chamferSchema, ...existingExtras } );
 			props.version ??= { type: 'number', description: 'the project\'s version the indexes are from (with adjacent)' };
-			tool.description += ' steps: tiers (as add_concrete extrude\'s); chamfer { top, bottom, vertical } (m); condition (sound, delaminated, unknown); verify: true tags it VERIFY ON SITE; adjacent: indexes of the items it adjoins; outline_from: its outline off an underlay layer.';
+			tool.description += ' steps: tiers (as add_concrete extrude\'s); chamfer { top, bottom, vertical } (m); condition (sound, delaminated, unknown); verify: true tags it VERIFY ON SITE; adjacent: indexes of the items it adjoins; outline_from: its outline off an underlay layer. To draw several existing structures as one solid (an old footing with the beams and pedestal on it), give each the same joined name with edit_item (set { joined: \'J1\' }; null to separate): each stays its own item.';
 			tool.run = async ( context, args ) => {
 
 				const resolved = await fromLayers( kit(), context, args, 'outline' );

@@ -859,11 +859,27 @@ test( 'see below ground (I): a footing below grade on a blank site, hidden by th
 	const after = await page.screenshot( { clip } );
 	await shot( 'below-ground-on' );
 	assert.notDeepEqual( before, after, 'the footing shows where the ground was' );
-	// The outline's yellow is there.
-	const { data, info } = await require( 'sharp' )( after ).raw().toBuffer( { resolveWithObject: true } );
-	let yellow = 0;
-	for ( let i = 0; i < data.length; i += info.channels ) if ( data[ i ] > 200 && data[ i + 1 ] > 170 && data[ i + 2 ] < 120 ) yellow ++;
+	const yellowIn = async png => {
+
+		const { data, info } = await require( 'sharp' )( png ).raw().toBuffer( { resolveWithObject: true } );
+		let yellow = 0;
+		for ( let i = 0; i < data.length; i += info.channels ) if ( data[ i ] > 200 && data[ i + 1 ] > 170 && data[ i + 2 ] < 120 ) yellow ++;
+		return yellow;
+
+	};
+	// No yellow outline unless asked for: Shift+I draws it, and again takes it away.
+	const drawn = () => page.evaluate( () => window.twin.scene.getObjectByName( 'below-ground outlines' ).visible );
+	assert.equal( await drawn(), false );
+	const none = await yellowIn( after );
+	assert.ok( none <= 40, `yellow outline pixels with outlines off: ${ none }` );
+	await page.keyboard.press( 'Shift+KeyI' );
+	assert.equal( await drawn(), true );
+	assert.equal( await page.evaluate( () => window.twin.seeBelow.on ), true );
+	await page.waitForTimeout( 300 );
+	const yellow = await yellowIn( await page.screenshot( { clip } ) );
 	assert.ok( yellow > 40, `yellow outline pixels: ${ yellow }` );
+	await page.keyboard.press( 'Shift+KeyI' );
+	assert.equal( await drawn(), false );
 
 	// The Show panel's row puts the ground back, and is remembered with the panel.
 	await page.evaluate( () => window.twin.seeBelow.set( false ) );

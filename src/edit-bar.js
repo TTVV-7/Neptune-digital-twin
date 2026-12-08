@@ -3,6 +3,8 @@
 // trackpads, as Shift+drag does with a mouse), how many are selected, and Copy, Cut, Paste,
 // Duplicate, Lock, Undo and Redo, which the keys do too (Ctrl/Cmd+C, X, V, D, L, Z, Shift+Z). Lock
 // locks what's selected so it isn't changed by accident, or unlocks it once all of it is locked.
+// Join, while two or more existing structures are selected, draws them as one solid (join-solids.js);
+// Separate, once they're joined, draws them apart again.
 
 const icon = paths => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ paths }</svg>`;
 const ICONS = {
@@ -13,6 +15,8 @@ const ICONS = {
 	duplicate: icon( '<rect x="4" y="4" width="11" height="11" rx="2"/><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M14.5 12.5v5M12 15h5"/>' ),
 	lock: icon( '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/><path d="M12 15v2"/>' ),
 	unlock: icon( '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 7.7-1.5"/><path d="M12 15v2"/>' ),
+	join: icon( '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h5A2.5 2.5 0 0 1 14 6.5V10h3.5a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-2.5 2.5h-5a2.5 2.5 0 0 1-2.5-2.5V14H6.5A2.5 2.5 0 0 1 4 11.5z"/>' ),
+	separate: icon( '<rect x="3.5" y="3.5" width="9" height="9" rx="2"/><rect x="11.5" y="11.5" width="9" height="9" rx="2"/>' ),
 	undo: icon( '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>' ),
 	redo: icon( '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>' ),
 };
@@ -23,7 +27,7 @@ const PHONE = window.matchMedia( '( max-width: 700px )' );
 // The panels at the bottom right (layers.js, legend.js) the bar keeps clear of.
 const PANELS = '#layers > :not([hidden]), #legend > :not([hidden])';
 
-// actions: { toggleBox(), copy(), cut(), paste(), duplicate(), lock(), undo(), redo() }.
+// actions: { toggleBox(), copy(), cut(), paste(), duplicate(), lock(), join(), undo(), redo() }.
 export function createEditBar( actions ) {
 
 	const root = document.createElement( 'div' );
@@ -66,6 +70,7 @@ export function createEditBar( actions ) {
 		paste: button( 'paste', 'Paste', `Paste what you copied where the pointer is, or in the middle of the view (${ MOD }V)` ),
 		duplicate: button( 'duplicate', 'Duplicate', `Duplicate the selection beside itself (${ MOD }D)` ),
 		lock: button( 'lock', 'Lock', '' ),
+		join: button( 'join', 'Join', '' ),
 		undo: button( 'undo', 'Undo', `Undo (${ MOD }Z)` ),
 		redo: button( 'redo', 'Redo', `Redo (${ MOD }${ MAC ? '⇧Z' : 'Y' })` ),
 	} );
@@ -138,10 +143,10 @@ export function createEditBar( actions ) {
 	// shown, boxing (Select is on), selected (how many), locked (all of them are), canPaste, undo /
 	// redo: labels or null.
 	let last = '';
-	function update( { shown, boxing, selected, locked = false, canPaste, undo, redo } ) {
+	function update( { shown, boxing, selected, locked = false, join = null, canPaste, undo, redo } ) {
 
 		place();
-		const key = JSON.stringify( [ shown, boxing, selected, locked, canPaste, undo, redo ] );
+		const key = JSON.stringify( [ shown, boxing, selected, locked, join, canPaste, undo, redo ] );
 		if ( key === last ) return;
 		last = key;
 		root.hidden = ! shown;
@@ -159,6 +164,12 @@ export function createEditBar( actions ) {
 		buttons.lock.title = locked
 			? `Unlock the selection (${ MOD }L), so it can be moved, changed and deleted again`
 			: `Lock the selection (${ MOD }L), so it can't be moved, turned, resized, changed or deleted by accident`;
+		// Join (two or more existing structures), Separate (one join), or not there.
+		buttons.join.hidden = ! join;
+		buttons.join.innerHTML = `${ ICONS[ join === 'separate' ? 'separate' : 'join' ] }<span>${ join === 'separate' ? 'Separate' : 'Join' }</span>`;
+		buttons.join.title = join === 'separate'
+			? 'Separate: draw these existing structures apart again, each on its own'
+			: 'Join: draw these existing structures as one solid, with no seams where they meet (each stays its own item, its levels and faces as they are)';
 		buttons.paste.disabled = ! canPaste;
 		buttons.undo.disabled = ! undo;
 		buttons.redo.disabled = ! redo;

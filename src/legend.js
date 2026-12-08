@@ -175,7 +175,9 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 
 		const seeBelow = getSeeBelow?.();
 		if ( ! seeBelow || ! ( BUILD_APP || seeBelow.on || seeBelow.anyBelow ) ) return [];
-		return [ [ [ 'I' ], seeBelow.on ? 'Below ground is shown: I makes the ground solid' : 'Below ground: see through the ground' ] ];
+		const rows = [ [ [ 'I' ], seeBelow.on ? 'Below ground is shown: I makes the ground solid' : 'Below ground: see through the ground' ] ];
+		if ( seeBelow.on ) rows.push( [ [ 'Shift', '+', 'I' ], seeBelow.lines ? 'Below ground: no outlines' : 'Below ground: outline what\'s under it' ] );
+		return rows;
 
 	}
 

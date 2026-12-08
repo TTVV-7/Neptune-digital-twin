@@ -445,6 +445,27 @@ flattening, the terrain and the surface so they agree):
   (1,500 m up) while a follow area reads its smoothed ground: it never goes up, and settles when
   the readings are right again.
 
+## Joining existing structures into one solid (December 2026)
+
+Existing work that's one mass on site (an old footing, the grade beams on it, a pedestal through
+them) can be drawn as one solid, with no seams where the pieces meet, as Shapr3D's union does
+(`src/join-design.js`, `src/join-solids.js`).
+
+- **Join:** select two or more existing structures (Shift+click, or a box) and press **Join** in the
+  edit bar. Each gets the same `joined` name (J1, J2...), saved with it. Once they're all in one join
+  the button is **Separate**. Either is one step to undo.
+- **What's drawn:** the union, in the first piece's colour and hatch: cut into bands at every level
+  where a piece starts or stops, each band's outline the union of the pieces crossing it
+  (`polygon-clipping`; pieces apart in a band stay apart), bands the same as the one under them
+  merged, and only the real edges (where it steps in or out, its bottom and top, its upright
+  corners). The pieces are still there, drawn invisibly: they're what's clicked, selected, moved and
+  changed, and the union follows within a quarter of a second.
+- **Nothing else changes:** each piece keeps its levels, its faces to cast against and dowel into,
+  its demo and its takeoff, so what refers to it is as it was. A demo piece, and what's above a
+  piece's cut, isn't joined: it's drawn red as before. A join with only one piece shown (the others
+  hidden, or in another phase) is drawn as that piece alone.
+- **Claude:** `edit_item` sets `joined` on an existing structure (null takes it out).
+
 ## Moving, push/pull arrows, faces and snapping (December 2026)
 
 Shapr3D-style direct editing over one selected item (`src/handles.js`, `src/lift.js`; not over
@@ -1088,9 +1109,11 @@ below grade, dowels and anchor rods, trenches, manholes, what's in a pit (`src/s
   ones kept in the cache out of view, so a coarse tile coming back when you zoom out is see-through
   too), a blank site's ground or the stand-in, and the earthworks (looked over twice a second while
   it's on, for ground made since). Off, every material it changed is put back exactly as it was,
-  cached tiles included. Each item reaching more than 0.1 m below the ground under its middle is
-  outlined in yellow over everything, so it's seen through the ground and through what's in front
-  of it. Where the ground isn't there to read yet (a project opening before Google's tiles are in),
+  cached tiles included. Each item reaching more than 0.1 m below the ground under its middle can be
+  outlined in yellow over everything (**Shift+I**), so it's seen through the ground and through
+  what's in front of it. The outlines are off unless asked for (December 2026: on a dig full of
+  existing work they cluttered it more than they helped); they're still made, so Shift+I shows them
+  at once. Where the ground isn't there to read yet (a project opening before Google's tiles are in),
   it's looked for again until it is, rather than taken as nothing below.
 - **Getting down there:** flying, the camera passes through the ground to look up at the underside;
   the wheel zooms to what's under the cursor through the ground (to a buried footing, not the
