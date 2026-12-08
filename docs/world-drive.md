@@ -1805,6 +1805,21 @@ with the world, and its own sun in it (`sky.js`):
   grid over the sphere, more along the band, coloured by temperature (blue-white to orange), most
   faint, the brightest few with four short spikes. It's made up, not a real star map, and the same
   on every visit. With no WebGL to bake with, the old painted stars (`starTexture`) are used.
+- **Then the real sky, NASA's** (since 2026-12-08, at the owner's asking): once the made-up stars are
+  up, `body.js`'s `loadStarMap` asks for `/sky/stars.webp` (1.4 MB, once a visit, shared by every
+  world) and bakes it into a cube in their place (`bakeStars( renderer, map )`, its `MAPPED` shader:
+  four looks a pixel, no mipmaps read so no seam where right ascension comes round). It's NASA's
+  Scientific Visualization Studio's [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/), 1.7
+  billion stars from ESA's Gaia, Hipparcos and Tycho-2 and the Milky Way's glow, made by
+  `scripts/make-stars.mjs` from the 8k map (`starmap_2020_8k.exr`: halved to 4096 × 2048 in linear
+  light, sRGB, ×1.25, WebP 85). Its cube is in the sky's own frame (J2000: x to right ascension 0,
+  z the celestial north pole), so main.js turns it by the world's pole as well as the world
+  (`body.skyTurn`, from `sky.js`'s `skyTurn` and its `POLES`, the IAU's poles and prime meridians at
+  J2000): each world's north pole points where it really does, the Moon's near the ecliptic's in
+  Draco, Mars's and Phobos's in Cygnus. Checked by rendering its cube towards Orion with north up
+  (the Pleiades to the upper right, the Milky Way to the left: not mirrored). The sun and the
+  zodiacal light stay where the game puts them, not where they'd be against these stars that day.
+  Credited in About.
 - **The sun** is a sphere round the camera drawn over the stars and under what hangs in the sky
   (`makeSunSky`, `renderOrder` −1.5): a limb-darkened disc the size it looks from that world
   (`look.star.size`, its true angular radius × 1.5, so it reads at a phone's size: Mercury's is 2.6×
@@ -1820,7 +1835,7 @@ with the world, and its own sun in it (`sky.js`):
   in its own colour, made up from a seeded random so they're the same every visit. They sit on the
   camera, turned with the world as the baked stars are, under the sun (whose glare and dazzle hide
   them near it), and on Mars fade out as its day sky comes in.
-- **Not yet:** the bright planets in their true places, and each world's own sights (the Earth
+- **Not yet:** the bright planets in their true places (the stars are, now), and each world's own sights (the Earth
   from the Moon is already there; Jupiter from Ceres, the asteroid belt's dust and so on aren't).
 
 ### Picking a world: the orrery
@@ -1837,7 +1852,12 @@ going round and turning (none of it with the system asking for less motion), dra
 stars. It opens on the whole of it. **A world you can drive on, tapped or clicked** (its button, its
 tag or its body in the scene, which a drag turns and a scroll or pinch zooms), **is driven to at
 once**: the orrery closes on that world's globe, where you pick a place, with no sheet in between
-(the Earth too, unless this visit's Earth drives are spent: then its sheet opens, saying so). The
+(the Earth too, unless this visit's Earth drives are spent: then its sheet opens, saying so). But
+**the Earth or Mars tapped in the scene** (or its tag, or the Moon's or Phobos's) **first frames that
+planet with its moons** (since 2026-12-08, back at the owner's asking: `tappedInScene`, `systemOf`):
+seen from well above, out to its farthest moon, its sheet beside it listing them, so the Moon or
+Phobos, too small to hit beside its planet from out there, can be picked; once in, a tap on either
+drives it. The worlds' buttons still go straight to it (the Moon and Phobos have their own). The
 arrow keys along the worlds still pick, the sheet following, and Enter drives. Anything else picked
 (the Sun, a planet with no ground) is flown to, with a sheet beside it (under it on a
 phone): what it is, its radius and gravity, how many are driving there now, up to four of its start

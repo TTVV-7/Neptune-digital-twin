@@ -400,6 +400,7 @@ function waterBy( lat, lon ) {
 const _p = new Vector3();
 const _inverse = new Matrix4();
 const _q = new Quaternion();
+const _skyTurn = new Quaternion();
 const _side = new Vector3();
 const _ahead = new Vector3();
 const _velocity = new Vector3();
@@ -3190,7 +3191,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( offEarth() ) {
 
 			scene.background = body().stars;
-			scene.backgroundRotation.setFromQuaternion( body().group.quaternion );
+			// Turned with the world, and NASA's real sky (in its own frame) by the world's pole first.
+			const turn = body().skyTurn;
+			scene.backgroundRotation.setFromQuaternion( turn ? _skyTurn.multiplyQuaternions( body().group.quaternion, turn ) : body().group.quaternion );
 			bodySky( altitude );
 
 		} else {
