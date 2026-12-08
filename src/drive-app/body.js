@@ -459,6 +459,9 @@ export function createBody( id ) {
 		node.mesh.matrixAutoUpdate = false;
 		node.mesh.updateMatrix();
 		node.mesh.name = `${ id }-${ node.face }-${ node.level }`;
+		// Where its skirt's points start: a face with one of them is the skirt, hanging from an edge to
+		// fill a gap, never solid (walk.js's blocks).
+		node.mesh.userData.skirt = POINTS;
 		useFastRaycast( node.mesh );
 
 	}

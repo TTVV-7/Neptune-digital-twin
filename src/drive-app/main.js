@@ -2627,6 +2627,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// And on a world too small for the plane's own (Phobos's `plane`), its lower ceiling and top speed.
 		driver.planeCeiling = WORLDS[ world ].plane?.ceiling ?? null;
 		driver.planeTop = WORLDS[ world ].plane?.top ?? null;
+		// How steep it drives up before the ground's a wall (60°, or a world's `steepest`).
+		driver.wallNormal = Math.cos( ( WORLDS[ world ].steepest ?? 60 ) * MathUtils.DEG2RAD );
+		// Off Earth, ground growing finer up over the car is stood on (drive.js's skinUp).
+		driver.skinUp = other ? 6 : 0;
 		// Its effects told too, as the others' cars' share them: a world with no air (the Moon, Vesta,
 		// Ceres: no glow round them in body.js's LOOKS) has none for a boom's vapour, smoke or billowing
 		// dust (regolith thrown up instead), and the bursts' embers and the crash's sparks fall in its

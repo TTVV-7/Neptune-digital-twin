@@ -1126,10 +1126,17 @@ function wrapAngle( angle ) {
 
 }
 
-// Whether a raycast hit is something solid. Flatten-zone outlines and the like opt out.
+// Whether a raycast hit is something solid. Flatten-zone outlines and the like opt out, as does a far
+// world's ground's skirt (body.js: hung from a square's edges to fill the gap where a finer square
+// meets a coarser one, its points from userData.skirt on): a step as high as the two disagree, which
+// on Phobos stopped the car dead, skated it off, or held it up over the ground (2026-12-08).
 export function blocks( hit ) {
 
-	return hit.object.isMesh && ! hit.object.userData.noCollide && passesHitFilters( hit );
+	const { object, face } = hit;
+	if ( ! object.isMesh || object.userData.noCollide ) return false;
+	const skirt = object.userData.skirt;
+	if ( skirt !== undefined && face && Math.max( face.a, face.b, face.c ) >= skirt ) return false;
+	return passesHitFilters( hit );
 
 }
 

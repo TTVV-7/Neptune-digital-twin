@@ -3331,6 +3331,20 @@ globe stays where it was. (Since 2026-12-07.)
   faster than about 41 km/h (11 m/s) would leave it for good. It's driven in the Moon's, 1.62 m/s²
   (`gravity: 1.62 / 9.81`), and its own is kept as `realGravity` for the orrery's sheet (which says
   both) and its pages. A hop is the Moon's.
+- **Steep ground drives** (`steepest: 75` in worlds.js, `driver.wallNormal` in main.js): Phobos is lumpy
+  for its size, and its ground leans far off the level it's driven over (round Hall and on the far side,
+  60° and more). Elsewhere ground steeper than 60° is a wall, and on a far world's loose dust a wall
+  stops the car or skates it back (`spinOut`), which on Phobos happened again and again going up and
+  down slopes. There it drives up to 75°; each step's look for the ground ahead climbs as steeply
+  (`steepClimb`), in the air too, and a car in the air with nothing under it looks from 40 m over it
+  (`SKIN_LOOK`), as on the ground, so it never drops through a slope it climbs.
+- **No walls at the seams** (every far world): where a finer square of ground meets a coarser one,
+  body.js hangs a skirt from its edges to fill the gap (a step as high as the two disagree). Those
+  are never solid now (`userData.skirt`, from which point a face is skirt; walk.js's `blocks` leaves
+  them out of every cast): the car stopped dead against them, or skated off, or rode on them over the
+  ground, leaving its tracks hanging in the air. And finer ground that comes in over the car while it
+  drives (up to 6 m over it: `driver.skinUp`, off Earth only, with no overhangs there) is stood on at
+  once rather than driven under.
 - **Mars in the sky** (`LOOKS.phobos.inSky: 'mars'`, `makeMars` in body.js): Phobos always turns the
   same face to Mars, so Mars hangs still over the point at 0° 0° (the body frame's X, as the Earth is
   over the Moon's), 42.4° across (3,389.5 km in radius, 9,378 km off: eighty times as wide as the full
