@@ -35,13 +35,34 @@ export async function getConfig() {
 // the globe's). `start: 'orrery'` with a free world says this is a plain load opening on the orrery
 // (boot.js), not a link to that world: the Worker counts it as such for the admin page's stats, and
 // answers the same.
+// This browser's player as leaderboard.js keeps it ({ id, secret }), or null.
+function keptPlayer() {
+
+	try {
+
+		const saved = JSON.parse( localStorage.getItem( 'world-drive.player' ) );
+		return typeof saved?.id === 'string' && typeof saved.secret === 'string' ? { id: saved.id, secret: saved.secret } : null;
+
+	} catch {
+
+		return null;
+
+	}
+
+}
+
 export async function postVisit( token, { world = 'earth', start = null, globe = false, fromGlobe = false } = {} ) {
 
 	let res;
 	let body = {};
 	try {
 
+		const earth = world === 'earth' && ! globe;
 		const asked = world !== 'earth' ? { token, world, ...( start ? { start } : {} ) } : globe ? { token, globe: true } : fromGlobe ? { token, fromGlobe: true } : { token };
+		// An Earth drive says who's driving, if this browser has a player: one who has found every
+		// Discovery on a world has a bonus drive for it over the address's free one (find-bonus.js).
+		const player = earth ? keptPlayer() : null;
+		if ( player ) asked.player = player;
 		res = await fetch( '/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( asked ) } );
 		body = await res.json().catch( () => ( {} ) );
 
@@ -52,7 +73,7 @@ export async function postVisit( token, { world = 'earth', start = null, globe =
 	}
 
 	const visit = typeof body.visit === 'string' ? body.visit : null;
-	if ( res.ok && typeof body.mapsKey === 'string' && body.mapsKey ) return { key: body.mapsKey, left: body.left, visit };
+	if ( res.ok && typeof body.mapsKey === 'string' && body.mapsKey ) return { key: body.mapsKey, left: body.left, visit, ...typeof body.bonus === 'string' ? { bonus: body.bonus } : {} };
 	if ( res.ok && ( body.free === true || body.moon === true ) ) return { free: true, world: typeof body.world === 'string' ? body.world : world, visit };
 	if ( res.status === 429 ) return { usedUp: true, retryAfter: Number( body.retryAfter ) || 0, reason: body.reason, visit };
 	if ( res.status === 403 ) return { robot: true };

@@ -2,7 +2,7 @@ import './style.css';
 import { getConfig, postVisit, robotCheck, send } from './api.js';
 import * as screens from './screens.js';
 import { EARTH_USED_UP, earthUrl, orreryFirstFor, utcDay, writeStored } from './orrery-first.js';
-import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld } from './worlds.js';
+import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
 
 // (Which loads open on the orrery, and the Earth's address from one: orrery-first.js's, kept apart from
 // this script, which starts the page as it's imported, so the tests can load them in node.)
@@ -166,6 +166,7 @@ async function visit( config ) {
 	// (The link's answer as it comes, if it hadn't within LINK_WAIT.)
 	const settings = { googleClientId: config.googleClientId, passwords: config.passwords === true, turnstileSiteKey: config.turnstileSiteKey, live: !! config.live, liveReason: config.liveReason, liveMoon: config.liveMoon ?? null, liveMoonReason: config.liveMoonReason ?? '', liveWorlds: config.liveWorlds ?? null, adsense: config.adsense ?? null, challengeLink: challengeLink() };
 	// (A Worker from before the globe's visit takes it for an Earth visit: the key now, as it was.)
+	if ( outcome.bonus ) screens.toast( bonusWords( outcome.bonus ), 9000 );
 	if ( outcome.key ) return run( main, { key: outcome.key, left: outcome.left, visit: outcome.visit, ...settings } );
 	// The orrery (a plain load, over nothing shown yet: main.js), the globe of the Earth, or a link's
 	// other world: none of the day's Earth drives spent, and one asked for when the page drives on the
@@ -278,6 +279,7 @@ function earthVisit( config, game ) {
 		if ( outcome.key ) {
 
 			writeStored( EARTH_USED_UP, null );
+			if ( outcome.bonus ) screens.toast( bonusWords( outcome.bonus ), 9000 );
 			return outcome;
 
 		}
@@ -294,6 +296,14 @@ function earthVisit( config, game ) {
 		return null;
 
 	};
+
+}
+
+// The toast for a bonus Earth drive (find-bonus.js): every Discovery on `world` found.
+function bonusWords( world ) {
+
+	const name = WORLDS[ world ]?.name ?? 'a world';
+	return `Bonus Earth drive: you found every Discovery on ${ world === 'moon' ? 'the ' : '' }${ name }.`;
 
 }
 

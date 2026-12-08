@@ -529,7 +529,7 @@
 		// the 1st), and the month at that pace. An estimate: Google's bill is what counts.
 		const mapsCost = () => {
 
-			const kinds = [ [ 'free', 'earth' ], [ 'supporters', 'earth_supporter' ], [ 'you', 'owner' ] ];
+			const kinds = [ [ 'free', 'earth' ], [ 'bonus', 'earth_bonus' ], [ 'supporters', 'earth_supporter' ], [ 'you', 'owner' ] ];
 			const told = d => ( byDay.get( 'visit_kind' )?.get( d ) ?? 0 ) > 0;
 			const sessionsOn = d => told( d ) ? sum( kinds.map( ( [ , kind ] ) => keyDay.get( `visit_kind:${ kind }` )?.get( d ) ?? 0 ) ) : keyDay.get( 'visit:all' )?.get( d ) ?? 0;
 			const sessions = sum( days.map( sessionsOn ) );
@@ -567,7 +567,7 @@
 				[ 'Visits', num( visits ), [ visits, earlier( 'visit' ) ], false, daily( 'visit' ), 'Page loads that started a visit.' ],
 				// Where they went (counted from when every visit was, turned-away ones too): no change shown,
 				// as days before that have none.
-				[ 'Earth drives', num( total( 'visit_kind', 'earth' ) + total( 'visit_kind', 'earth_supporter' ) ), null, false, dailyKey( 'visit_kind', 'earth' ).map( ( n, i ) => n + dailyKey( 'visit_kind', 'earth_supporter' )[ i ] ), 'Visits that went to the real 3D Earth (supporters too).' ],
+				[ 'Earth drives', num( total( 'visit_kind', 'earth' ) + total( 'visit_kind', 'earth_bonus' ) + total( 'visit_kind', 'earth_supporter' ) ), null, false, dailyKey( 'visit_kind', 'earth' ).map( ( n, i ) => n + dailyKey( 'visit_kind', 'earth_bonus' )[ i ] + dailyKey( 'visit_kind', 'earth_supporter' )[ i ] ), 'Visits that went to the real 3D Earth (supporters and Discoveries bonus drives too).' ],
 				// Opened on the orrery (a plain load) or on the page's own globe of the Earth (a link to an
 				// Earth place, a challenge or a party), each a free visit: the Earth drives among them are
 				// counted above as they're asked for (Drive here on the Earth), and not as visits again.

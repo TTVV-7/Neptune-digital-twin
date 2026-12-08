@@ -6,6 +6,8 @@ import { leaderboard, postScore } from './scores.js';
 import { postProgress, progressPlaces, setTitle } from './progress.js';
 import { addressOf, adsense, clock, googleClientId, setting } from './settings.js';
 import { makeVisit } from './visits.js';
+import { BONUS_A_DAY, giveBack, playerOf, takeBonus } from './find-bonus.js';
+import { database } from './players.js';
 import { accountPlayer, currentAccount, getMe, guestCheckout, linkPlayer, signIn, signOut } from './accounts.js';
 import { adminRequestChange, adminRequests, sendRequest } from './requests.js';
 import { adminResetLink, linkGoogle, passwordSignIn, passwordsOn, removePassword, resetCheck, resetPassword, setContactEmail, setPassword, signOutEverywhere, signUp, unlinkGoogle } from './logins.js';
@@ -450,11 +452,35 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 	// never by the address they're at (a school's, shared by hundreds), and outside the day's cap for
 	// everyone, which neither turns them away nor counts their drives, so they never use up the free
 	// players' share.
-	const outcome = await limits.visit( supporter ? `account:${ supporter.id }` : addressOf( request ), {
+	const caps = {
 		now,
 		daily: supporter ? null : setting( env.DAILY_VISITS, 500 ),
 		perVisitor: supporter ? setting( env.PER_VISITOR_DAILY_SUPPORTER, 30 ) : setting( env.PER_VISITOR_DAILY, 1 ),
-	} );
+	};
+	let outcome = await limits.visit( supporter ? `account:${ supporter.id }` : addressOf( request ), caps );
+	// Over the address's own cap, a player who has found every Discovery on a world (find-bonus.js)
+	// has a bonus drive for it, once: one more for the address today, the day's cap for everyone still
+	// counted. Given back if the caps turn it away all the same.
+	let bonus = null;
+	const player = ! outcome.ok && outcome.reason === 'visitor' && ! supporter ? playerOf( body ) : null;
+	if ( player && env.DB ) {
+
+		const db = database( env );
+		bonus = await takeBonus( db, player, now );
+		if ( bonus ) {
+
+			outcome = await limits.visit( addressOf( request ), { ...caps, perVisitor: caps.perVisitor + BONUS_A_DAY } );
+			if ( ! outcome.ok ) {
+
+				await giveBack( db, player, bonus );
+				bonus = null;
+
+			}
+
+		}
+
+	}
+
 	if ( ! outcome.ok ) {
 
 		const { reason, retryAfter } = outcome;
@@ -466,8 +492,8 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 
 	}
 
-	ctx?.waitUntil?.( countVisit( env, now, supporter ? 'earth_supporter' : 'earth', { ...again, country } ) );
-	return json( { mapsKey: key, left: outcome.left, visit: await makeVisit( env, now ) } );
+	ctx?.waitUntil?.( countVisit( env, now, supporter ? 'earth_supporter' : bonus ? 'earth_bonus' : 'earth', { ...again, country } ) );
+	return json( { mapsKey: key, left: bonus ? 0 : outcome.left, visit: await makeVisit( env, now ), ...bonus ? { bonus } : {} } );
 
 }
 

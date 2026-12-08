@@ -159,7 +159,7 @@ export async function postStats( context ) {
 // with `again`, not as another visit), and turned away by the day's cap for everyone or the
 // visitor's own ('moon_daily_cap', 'moon_visitor_cap': from the globe it stays on the globe; a page
 // from before, which asked as it loaded, opened on the Moon instead).
-const VISIT_KINDS = new Set( [ 'earth', 'earth_supporter', 'owner', ...OFF_EARTH.map( world => `${ world }_link` ), 'orrery', 'globe', 'moon_daily_cap', 'moon_visitor_cap' ] );
+const VISIT_KINDS = new Set( [ 'earth', 'earth_supporter', 'earth_bonus', 'owner', ...OFF_EARTH.map( world => `${ world }_link` ), 'orrery', 'globe', 'moon_daily_cap', 'moon_visitor_cap' ] );
 
 // A visit handed out at `now`: counted for the day and its hour (UTC). again: an Earth drive asked
 // for by a page that was counted as a visit already (its globe's or a link's), so only where it went
