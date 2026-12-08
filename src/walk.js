@@ -817,7 +817,8 @@ export class WalkController {
 	// would slide along the ground into whatever is behind, or sink. So zooming out rises at least
 	// ZOOM.minClimb degrees, swinging up round the point, and the view tips down by as much, which
 	// keeps the point where it was on screen.
-	zoom( point, factor ) {
+	// minStep: the least it moves (ZOOM.minStep, or a share of it for a trackpad's small movements).
+	zoom( point, factor, minStep = ZOOM.minStep ) {
 
 		if ( ! this.enabled ) return;
 		if ( this.mode === 'walk' ) this.setMode( 'fly' );
@@ -844,7 +845,7 @@ export class WalkController {
 		}
 
 		let to = distance * factor;
-		if ( Math.abs( to - distance ) < ZOOM.minStep ) to = distance + Math.sign( factor - 1 ) * ZOOM.minStep;
+		if ( Math.abs( to - distance ) < minStep ) to = distance + Math.sign( factor - 1 ) * minStep;
 		to = MathUtils.clamp( to, Math.min( distance, ZOOM_NEAREST ), Math.max( distance, ZOOM.maxDistance ) );
 		const by = ( this.zooming?.by ?? new Vector3() ).copy( point ).addScaledVector( _zoomDir, to ).sub( pos );
 		this.zooming = { by, pitch, t: 0, done: 0 };

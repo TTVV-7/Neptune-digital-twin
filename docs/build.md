@@ -227,7 +227,10 @@ AutoCAD's PLAN view, in the editor: straight down, north up, drawn to scale.
   arrow is hidden meanwhile.
 - **Panning and zooming:** drag the ground to pan (the ground under the pointer stays under it), or
   right- or middle-drag anywhere, even over an item. The wheel or a trackpad pinch zooms about the
-  cursor: the ground under it stays put (**Shift** for bigger steps). **W A S D** or the arrows pan
+  cursor: the ground under it stays put (**Shift** for bigger steps). A wheel notch goes 15 % of the
+  way (Shift 40 %), in plan view and in 3D; a trackpad's two-finger scroll counts 200 px a notch and
+  its pinch 50 px, and close up each small movement moves only its share of the 1 m least step
+  (`src/zoom.js`, `ZOOM` in `src/config.js`), so a swipe near a small model doesn't fly through it. **W A S D** or the arrows pan
   (**Shift** faster), **Q** zooms out and **E** in. From about 4 m to 10 km top to bottom. There's
   no walking, flying or looking round in plan view, and a click on the ground doesn't capture the
   mouse: it lets go of what's selected.

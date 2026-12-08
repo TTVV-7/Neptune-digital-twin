@@ -46,8 +46,8 @@ export const PLAYER = {
 // The mouse wheel (or a trackpad's scroll and pinch) zooms like Google Earth: each notch flies a
 // share of the way to the point under the cursor, or back away from it.
 export const ZOOM = {
-	step: 0.25, // share of the distance to that point per notch
-	shiftStep: 0.5, // the same with Shift held
+	step: 0.15, // share of the distance to that point per notch
+	shiftStep: 0.4, // the same with Shift held
 	minStep: 1, // metres: close to the ground a notch still moves at least this much
 	time: 0.15, // seconds a notch takes to glide there
 	maxDistance: 20000, // metres from the point: zooming out stops here
