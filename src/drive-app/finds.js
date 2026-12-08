@@ -4,6 +4,7 @@ import {
 	AdditiveBlending, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3,
 } from 'three';
 import { FINDS_ON, FIND_DATA, KINDS, findOf } from './finds-data.js';
+import { RUSH, unlockLine, unlockedBy } from './find-rewards.js';
 import {
 	REACH, STORAGE, approachFor, cardOf, collectable, countIn, dataLine, distance, formatDistance, missing, nearOnPlacing, nearestMissing, placeOf,
 	readStored, stillNear, writeStored,
@@ -73,7 +74,7 @@ const Y = new Vector3( 0, 1, 0 );
 // in at approach ({ lat, lon, heading }), or at the find's place if that's null; toast( text );
 // pause(): pause the drive, before the book opens over it (as every other dialog opened mid-drive
 // does: drive.js listens for its keys before the book could stop them).
-export function createFinds( { root = document.body, camera, bodyOf = () => null, progress = null, onLens = () => {}, onShowPlace = () => {}, onDriveTo = () => {}, toast = () => {}, pause = () => {} } = {} ) {
+export function createFinds( { root = document.body, camera, bodyOf = () => null, progress = null, onLens = () => {}, onShowPlace = () => {}, onDriveTo = () => {}, toast = () => {}, pause = () => {}, onCollect = () => {} } = {} ) {
 
 	// The finds collected here: { id: ms }.
 	let at = load();
@@ -211,12 +212,18 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 
 	function collect( id, car ) {
 
+		const before = countIn( ids(), world ).have;
 		at[ id ] = Date.now();
 		save();
 		near.delete( id );
 		progress?.found?.( id );
 		since = REDRAW;
-		showCard( id, { compact: !! car?.compact } );
+		// What it earns (find-rewards.js): a look of the world's reached by this one, and outside a
+		// challenge's run the boost rush (main.js gives it).
+		const compact = !! car?.compact;
+		const unlocked = unlockedBy( world, before, before + 1 );
+		if ( ! compact ) onCollect( id );
+		showCard( id, { compact, unlocked, rush: ! compact } );
 		pins.refresh( has );
 		if ( book?.open ) renderBook();
 
@@ -471,7 +478,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 
 	// --- the card ---
 
-	function showCard( id, { compact = false } = {} ) {
+	function showCard( id, { compact = false, unlocked = [], rush = false } = {} ) {
 
 		const info = cardOf( id );
 		if ( ! info ) return;
@@ -483,7 +490,10 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		card.querySelector( '.finds-card-count' ).textContent = `${ have } / ${ of }`;
 		card.querySelector( '.finds-card-name' ).textContent = info.name;
 		const body = card.querySelector( '.finds-card-body' );
+		// What it earned goes first, apart from the facts (which are the place's, every one sourced).
+		const earned = [ unlockLine( unlocked ), rush ? `Boost rush: free boost for ${ RUSH } s` : '' ].filter( Boolean );
 		body.replaceChildren(
+			...earned.map( text => element( 'p', 'finds-reward', text ) ),
 			...info.facts.map( text => element( 'p', 'finds-fact', text ) ),
 			...info.seeing ? [ labelled( 'p', 'finds-seeing', 'What you\'re looking at: ', info.seeing ) ] : [],
 			labelled( 'p', 'finds-height', '', [ info.height, info.relief ].filter( Boolean ).join( ' ' ) ),

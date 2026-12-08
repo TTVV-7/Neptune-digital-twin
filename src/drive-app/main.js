@@ -17,6 +17,7 @@ import { earthUrl } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
 import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
+import { RUSH } from './find-rewards.js';
 import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
 import { FINDS_ON } from './finds-data.js';
@@ -793,6 +794,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		toast: text => screens.toast( text ),
 		pause: () => pauseDrive(),
+		// A find collected outside a challenge's run: the boost rush (find-rewards.js).
+		onCollect: () => driver.rush( RUSH ),
 	} );
 	finds.setWorld( world );
 	// The hardware people left on these worlds (world-hardware.js): landers, rovers and crash sites, set

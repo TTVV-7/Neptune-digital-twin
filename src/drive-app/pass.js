@@ -10,6 +10,9 @@ import { FREE_EARTH_DROPS, FREE_OFF_EARTH, listOf, PASS_WORLDS, WORLDS } from '.
 import { FINISHES, SWATCHES } from './paint.js';
 import { chipOf, lookOf } from './weather-rules.js';
 
+// The colours the pass gives (or comes with): not those only Discoveries unlock.
+const PASS_SWATCHES = SWATCHES.filter( swatch => ! swatch.find );
+
 // The Supporter Pass sheet: what the pass is and what comes with it (more Earth drives a day, first;
 // live weather on the Earth; the rides, every Garage look at once, +50% XP for levels, a name in gold), each
 // shown as the game shows it (since 2026-12-04): the weather's real chip and each condition's sky in the game's
@@ -139,7 +142,7 @@ function build() {
 						<div class="skies"></div>
 					</li>
 					<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
-					<li class="garage"><b>The whole Garage, now</b><span>Every look at once: ${ count( SWATCHES.length ).toLowerCase() } colours, finishes up to chrome, eight decals, rims, underglow, horns, ${ count( PASS_BOOSTS ).toLowerCase() } more boost styles (a galaxy, dragon fire...), flame colours and trails. Levels unlock some as you drive; the pass doesn't wait.</span><div class="swatches"></div><div class="finishes"></div></li>
+					<li class="garage"><b>The whole Garage, now</b><span>Every look at once: ${ count( PASS_SWATCHES.length ).toLowerCase() } colours, finishes up to chrome, eight decals, rims, underglow, horns, ${ count( PASS_BOOSTS ).toLowerCase() } more boost styles (a galaxy, dragon fire...), flame colours and trails. Levels unlock some as you drive; the pass doesn't wait.</span><div class="swatches"></div><div class="finishes"></div></li>
 					<li class="xp"><b>+50% XP</b><span>Every level sooner, with its titles and level-only colours.</span><p class="xp-sample"><s>+46 XP</s> <b>+69 XP</b> · 1.4 km</p></li>
 					<li class="board"><b>Your name in gold on the leaderboard</b><span>And over your car and among friends, a light sweeping across it, for everyone to see.</span><p class="board-row"><i>1</i><b class="gold-name">You</b><em>52,340</em></p></li>
 				</ul>
@@ -160,7 +163,7 @@ function build() {
 		return tile;
 
 	} ) );
-	dialog.querySelector( '.swatches' ).replaceChildren( ...SWATCHES.map( swatch => Object.assign( document.createElement( 'span' ), {
+	dialog.querySelector( '.swatches' ).replaceChildren( ...PASS_SWATCHES.map( swatch => Object.assign( document.createElement( 'span' ), {
 		className: 'swatch', title: swatch.name, style: `background: ${ hex( swatch.hex ) }`,
 	} ) ) );
 	dialog.querySelector( '.finishes' ).replaceChildren( ...FINISHES.map( finish => Object.assign( document.createElement( 'span' ), { className: 'finish', textContent: finish.name } ) ) );

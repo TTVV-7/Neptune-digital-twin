@@ -367,6 +367,8 @@ export class Driver {
 		// setTuning says otherwise.
 		this.tuning = NO_TUNING;
 		this.turbo = 1;
+		// A boost rush's seconds left (rush()): boosting doesn't drain the gauge while it lasts.
+		this.rushLeft = 0;
 		this.springs = 1;
 		this.getColliders = getColliders;
 		this.hud = hud;
@@ -709,6 +711,7 @@ export class Driver {
 		this.flying = false;
 		this.chute = null;
 		this.gauge = 1;
+		this.rushLeft = 0;
 		this.firing = false;
 		this.ranDry = false;
 		// How long it has boosted near its top speed, whether it's supersonic, and how far into the
@@ -1516,6 +1519,7 @@ export class Driver {
 	boostDrop( dt ) {
 
 		if ( ! this.booster ) return null;
+		this.rushLeft = Math.max( 0, this.rushLeft - dt );
 		if ( ! this.firing && ! this.ranDry && this.gauge >= BOOST_MIN && this.boostHeld() ) this.fireBooster();
 		if ( ! this.firing ) {
 
@@ -1524,7 +1528,7 @@ export class Driver {
 
 		}
 
-		this.gauge = Math.max( 0, this.gauge - dt / ( BOOST_TIME * this.turbo ) );
+		if ( this.rushLeft === 0 ) this.gauge = Math.max( 0, this.gauge - dt / ( BOOST_TIME * this.turbo ) );
 		if ( this.gauge === 0 ) {
 
 			this.firing = false;
@@ -1561,7 +1565,17 @@ export class Driver {
 
 	}
 
-	// Boosting at nearly the booster's top speed for a moment: supersonic, with a boom, until the
+	// A boost rush (World Drive's Discoveries): the gauge filled, and for `seconds` boosting doesn't
+	// drain it. Ends early if the car is put down again.
+	rush( seconds ) {
+
+		if ( ! this.booster || ! this.active ) return;
+		this.addBoost( 1 );
+		this.rushLeft = Math.max( this.rushLeft, seconds );
+
+	}
+
+		// Boosting at nearly the booster's top speed for a moment: supersonic, with a boom, until the
 	// speed drops (see SUPERSONIC).
 	checkSupersonic( dt ) {
 
@@ -1602,9 +1616,10 @@ export class Driver {
 		// dry, until it's pressed again (or a pad tops it up): no sputter of 15 % bursts.
 		if ( this.booster && ! this.firing && ! this.ranDry && this.gauge >= BOOST_MIN && this.boostHeld() ) this.fireBooster();
 		const base = this.spec.topSpeed / KMH;
+		this.rushLeft = Math.max( 0, this.rushLeft - dt );
 		if ( this.firing ) {
 
-			this.gauge = Math.max( 0, this.gauge - dt / ( BOOST_TIME * this.turbo ) );
+			if ( this.rushLeft === 0 ) this.gauge = Math.max( 0, this.gauge - dt / ( BOOST_TIME * this.turbo ) );
 			if ( this.gauge === 0 ) {
 
 				// Run dry: the flame coughs out, and the exhaust glows on and cools.

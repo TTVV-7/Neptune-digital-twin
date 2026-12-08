@@ -25,6 +25,7 @@ import { openPass, proBadge } from './pass.js';
 import { onProChange } from './pro.js';
 import { getLevel, onLevelChange } from './progress.js';
 import { onFeatsChange } from './feats.js';
+import { unlockChipText, unlockWords } from './find-rewards.js';
 import { access, rideLocked, rideUnlock, unlockChip } from './vehicles.js';
 
 // The Garage: each ride's paint, decals, rims, underglow, boost style, trail and horn (paint.js),
@@ -402,8 +403,19 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 
 			}
 
-			// Only a level gives it: which one (the pass's sheet would only disappoint).
+			// Only Discoveries give it: which world's, and how many (nothing to buy).
 			const unlock = unlockOf( vehicle, part, id );
+			if ( unlock?.find && ! rideLocked( vehicle ) ) {
+
+				const name = PARTS.find( p => p.part === part ).list.find( choice => choice.id === id )?.name ?? id;
+				const { world, count } = unlock.find;
+				levelNote.textContent = `${ name } ${ unlockWords( unlock.find ) }: you have ${ access().finds?.[ world ] ?? 0 } of ${ count }. Drive to them from the Discoveries book.`;
+				levelNote.hidden = false;
+				return;
+
+			}
+
+			// Only a level gives it: which one (the pass's sheet would only disappoint).
 			if ( unlock && ! unlock.pass && ! rideLocked( vehicle ) ) {
 
 				const name = PARTS.find( p => p.part === part ).list.find( choice => choice.id === id )?.name ?? id;
@@ -494,7 +506,8 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 				button.setAttribute( 'aria-pressed', String( on ) );
 				button.classList.toggle( 'locked', shut );
 				button.classList.toggle( 'pass', pass );
-				button.classList.toggle( 'level-only', shut && ! pass );
+				button.classList.toggle( 'level-only', shut && ! pass && ! unlock?.find );
+				button.classList.toggle( 'find-only', shut && !! unlock?.find && ! rideShut );
 				const chip = button.querySelector( '.unlock' );
 				const says = unlock && ! rideShut;
 				chip.textContent = says ? unlockText( unlock, button.classList.contains( 'swatch' ) ) : '';
@@ -664,7 +677,7 @@ function build() {
 				</div>
 				<div class="options">
 					<nav class="jump" aria-label="Go to"></nav>
-					<p class="pass-note" hidden>Starred choices come with the pass; levels unlock some of them as you drive. <button type="button" class="link">What's in it</button></p>
+					<p class="pass-note" hidden>Starred choices come with the pass; levels unlock some of them as you drive. 🔭 ones come with Discoveries on other worlds. <button type="button" class="link">What's in it</button></p>
 					<p class="level-note" hidden role="status"></p>
 					<p class="paint-note small" hidden>Its paint is part of the model, so it keeps it: pick its underglow, boost, trail and horn.</p>
 				</div>
@@ -697,16 +710,18 @@ function boostParts() {
 
 // What unlocks a choice, on its chip: "Lv 12 · or Pass", "Pass" or "Lv 25" (a swatch, being
 // small, only the level, or "Pass").
-function unlockText( { level, pass }, small ) {
+function unlockText( { level, pass, find }, small ) {
 
+	if ( find ) return small ? `🔭 ${ find.count }` : unlockChipText( find );
 	if ( level === null ) return 'Pass';
 	if ( small || ! pass ) return `Lv ${ level }`;
 	return `Lv ${ level } · or Pass`;
 
 }
 
-function unlockSentence( { level, pass } ) {
+function unlockSentence( { level, pass, find } ) {
 
+	if ( find ) return unlockWords( find );
 	if ( level === null ) return 'comes with the Supporter Pass';
 	if ( ! pass ) return `unlocks at level ${ level }`;
 	return `unlocks at level ${ level }, or with the Supporter Pass`;
