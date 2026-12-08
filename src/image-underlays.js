@@ -6,6 +6,7 @@ import { localToEnu } from './geo.js';
 import { fromElevation, toElevation } from './datum.js';
 import { pdfScale } from './pdf.js';
 import { passesHitFilters } from './walk.js';
+import { bareGround } from './bare-ground.js';
 import { setFromView } from './view-ray.js';
 
 // Image underlays: a picture (a site plan screenshot, a scanned or photographed drawing, a marked-up
@@ -18,17 +19,18 @@ import { setFromView } from './view-ray.js';
 // panel has its width and opacity, Calibrate (two points) again, Zoom to it and Replace image.
 //
 // It's drawn as a CAD underlay is (cad-underlays.js): over the map and under what's placed, draped on
-// the ground read under it (a grid of points, read a few milliseconds a frame) or flat at its level.
+// the bare ground under it (a grid of points, read a few milliseconds a frame, with what stands on the
+// map taken away: bare-ground.js) or flat at its level.
 // A click anywhere on it selects it (lock it, or its Show panel row, to click through it). It's in
 // the CAD underlays row of the Show panel. On a print sheet it's in the plan's picture (a raster),
 // with no outline or name drawn over it; share links show it as the editor does.
 
 // Drawn after the ground and a flatten area's surface (0.5), with CAD underlays, before placed items.
 const IMAGE_ORDER = 0.58;
-// Draped this far (m) over the ground read under it, on a grid at most this many cells across, a
-// cell no smaller than this (m).
+// Draped this far (m) over the bare ground under it, on a grid at most this many cells across (4.5 m
+// a cell on a picture 430 m across), a cell no smaller than this (m).
 const LIFT = 0.05;
-const DRAPE_CELLS = 40;
+const DRAPE_CELLS = 96;
 const DRAPE_CELL_M = 2;
 // How long (ms) a frame may spend reading the ground, and how often (s) it's read again while sharper
 // tiles load (for the first READ_AGAIN_FOR seconds after it's moved), and after.
@@ -276,7 +278,7 @@ export function setUpImageUnderlays( { scene, camera, canvas, models, layout, si
 
 			job.done = true;
 			job.finished = clock;
-			job.filled = fillGaps( job.heights, data.sx + 1, data.sy + 1 );
+			job.filled = bareGround( job.heights, data.sx + 1, data.sy + 1, data.w / data.sx, data.h / data.sy );
 			if ( job.filled ) lift( entry, job );
 			if ( performance.now() > end ) return;
 
@@ -284,33 +286,8 @@ export function setUpImageUnderlays( { scene, camera, canvas, models, layout, si
 
 	}
 
-	// Points with no ground read take the mean of their neighbours that have; null if none has.
-	function fillGaps( heights, nx, ny ) {
-
-		const h = Array.from( heights );
-		if ( ! h.some( Number.isFinite ) ) return null;
-		for ( let pass = 0; pass < nx + ny && h.some( v => ! Number.isFinite( v ) ); pass ++ ) {
-
-			const next = h.slice();
-			for ( let j = 0; j < ny; j ++ ) for ( let i = 0; i < nx; i ++ ) {
-
-				const k = j * nx + i;
-				if ( Number.isFinite( h[ k ] ) ) continue;
-				const near = [ [ i - 1, j ], [ i + 1, j ], [ i, j - 1 ], [ i, j + 1 ] ].filter( ( [ a, b ] ) => a >= 0 && b >= 0 && a < nx && b < ny ).map( ( [ a, b ] ) => h[ b * nx + a ] ).filter( Number.isFinite );
-				if ( near.length ) next[ k ] = near.reduce( ( s, v ) => s + v, 0 ) / near.length;
-
-			}
-
-			h.splice( 0, h.length, ...next );
-
-		}
-
-		return h;
-
-	}
-
-	// Its grid's points lifted onto the ground read (world heights, job.filled), and how high it is
-	// between them (for clicks and snaps).
+	// Its grid's points lifted onto the bare ground under them (world heights, job.filled), and how
+	// high it is between them (for clicks and snaps).
 	function lift( entry, job ) {
 
 		const data = dataOf( entry );

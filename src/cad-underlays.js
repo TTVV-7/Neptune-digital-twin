@@ -14,6 +14,7 @@ import { localToEnu } from './geo.js';
 import { fromElevation, toElevation } from './datum.js';
 import { ownToSite } from './polygon-edit.js';
 import { passesHitFilters } from './walk.js';
+import { bareGround } from './bare-ground.js';
 import { setFromView, worldPerPixel } from './view-ray.js';
 
 // CAD underlays: an AutoCAD drawing (a DXF: dxf.js reads it, cad-underlay-design.js keeps it) laid
@@ -32,19 +33,22 @@ import { setFromView, worldPerPixel } from './view-ray.js';
 // It's drawn over the map and under what's placed, as an underlay is in AutoCAD: its lines in their
 // layers' colours, one pixel wide at any zoom, and its text flat on the ground at its true height
 // (an atlas of the words drawn once). Draped on the ground (up null, "snap to ground" in the P
-// panel), it follows the ground under it, read on a grid a few milliseconds a frame; at a level
-// (snap to ground off), it lies flat at that height. A click on one of its lines (within a few
+// panel), it follows the ground under it, read on a grid a few milliseconds a frame, with what
+// stands on the map (buildings, conveyors, stacks: up to about 60 m across) taken away
+// (bare-ground.js), so its lines stay on the ground beside them; at a level (snap to ground off), it
+// lies flat at that height. A click on one of its lines (within a few
 // pixels) selects it; anywhere else passes through to what's under it. A layer that's locked
 // isn't clicked; one that's off isn't drawn, clicked or snapped to.
 
 // Drawn after the ground and a flatten area's surface (0.5), before placed items (1): over the map,
 // under what's placed.
 const UNDERLAY_ORDER = 0.6;
-// Lines are draped this far (m) over the ground read under them, which is read on a grid at most
-// this many points across, and long lines are cut every so far so they follow it (the drawing's
-// size over this many).
+// Lines are draped this far (m) over the bare ground under them (bare-ground.js: the map's
+// buildings and structures taken away), which is read on a grid every 2 m, at most this many points
+// across (4.5 m apart on a drawing 500 m across), and long lines are cut every so far so they follow
+// it (the drawing's size over this many).
 const LIFT = 0.05;
-const DRAPE_CELLS = 48;
+const DRAPE_CELLS = 112;
 const DRAPE_PIECES = 64;
 // How long (ms) a frame may spend reading the ground under underlays, and how often (s) it's read
 // again while sharper tiles load (for the first READ_AGAIN_FOR seconds after it's moved), and after.
@@ -761,7 +765,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 			job.done = true;
 			job.finished = clock;
-			job.grid = fillGaps( job );
+			job.grid = groundGrid( job );
 			if ( job.grid ) drape( entry, job );
 			if ( performance.now() > end ) return;
 
@@ -769,28 +773,12 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 	}
 
-	// Nodes with no ground read take the nearest that has; null if none has.
-	function fillGaps( job ) {
+	// The bare ground under it (bare-ground.js): what's read, with the buildings, conveyors, stacks
+	// and trees in the map taken away and gaps filled; null if nothing was read.
+	function groundGrid( job ) {
 
-		const h = Array.from( job.heights );
-		if ( ! h.some( Number.isFinite ) ) return null;
-		for ( let pass = 0; pass < job.nx + job.nz && h.some( v => ! Number.isFinite( v ) ); pass ++ ) {
-
-			const next = h.slice();
-			for ( let j = 0; j < job.nz; j ++ ) for ( let i = 0; i < job.nx; i ++ ) {
-
-				const k = j * job.nx + i;
-				if ( Number.isFinite( h[ k ] ) ) continue;
-				const near = [ [ i - 1, j ], [ i + 1, j ], [ i, j - 1 ], [ i, j + 1 ] ].filter( ( [ a, b ] ) => a >= 0 && b >= 0 && a < job.nx && b < job.nz ).map( ( [ a, b ] ) => h[ b * job.nx + a ] ).filter( Number.isFinite );
-				if ( near.length ) next[ k ] = near.reduce( ( s, v ) => s + v, 0 ) / near.length;
-
-			}
-
-			h.splice( 0, h.length, ...next );
-
-		}
-
-		return { x0: job.x0, z0: job.z0, nx: job.nx, nz: job.nz, dx: job.dx, dz: job.dz, h };
+		const h = bareGround( job.heights, job.nx, job.nz, job.dx, job.dz );
+		return h && { x0: job.x0, z0: job.z0, nx: job.nx, nz: job.nz, dx: job.dx, dz: job.dz, h };
 
 	}
 

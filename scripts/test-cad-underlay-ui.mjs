@@ -759,6 +759,79 @@ test( 'a vector PDF: its card asks its scale for units; imported in millimetres 
 
 } );
 
+test( 'draped over a building in the map, its lines stay on the ground beside it in place of climbing its roof', async () => {
+
+	await page.evaluate( () => {
+
+		const { sidebar, cadUnderlays, models } = window.twin;
+		sidebar.deselect();
+		cadUnderlays.close();
+		for ( const entry of cadUnderlays.underlays() ) models.remove( entry );
+
+	} );
+	await planView( 0, 0, 30 );
+	await importFixture( SITE_DXF, { where: 'origin' } );
+	await page.click( '.cad-import-card .go' );
+	await page.waitForFunction( () => window.twin.cadUnderlays.underlays().length === 1 );
+	await page.waitForFunction( () => window.twin.cadUnderlays.drapeOf( window.twin.cadUnderlays.underlays()[ 0 ] )?.grid );
+	// A roof 12 m square, 10 m up, in the map under the drawing's middle (as Google's tiles have).
+	await page.evaluate( () => {
+
+		const { scene, cadUnderlays } = window.twin;
+		const entry = cadUnderlays.underlays()[ 0 ];
+		const job = cadUnderlays.drapeOf( entry );
+		const ground = scene.getObjectByName( 'placeholder-ground' );
+		const land = ground.children.find( o => o.isMesh );
+		const roof = new land.constructor( new land.geometry.constructor( 12, 12 ), land.material );
+		roof.name = 'test-roof';
+		roof.rotation.x = - Math.PI / 2;
+		const middle = new entry.pivot.position.constructor( job.x0 + ( job.nx - 1 ) * job.dx / 2, 0, job.z0 + ( job.nz - 1 ) * job.dz / 2 );
+		entry.pivot.localToWorld( middle );
+		roof.position.set( middle.x, middle.y + 10, middle.z );
+		ground.add( roof );
+		roof.updateMatrixWorld( true );
+
+	} );
+	// Read again (as sharper tiles load) with the roof there: the roof read, the lines kept down.
+	await page.waitForFunction( () => {
+
+		const job = window.twin.cadUnderlays.drapeOf( window.twin.cadUnderlays.underlays()[ 0 ] );
+		return job?.done && Math.max( ...job.heights ) > 9;
+
+	}, null, { timeout: 30000 } );
+	const drawn = await page.evaluate( () => {
+
+		const entry = window.twin.cadUnderlays.underlays()[ 0 ];
+		const data = entry.pivot.children[ 0 ].userData.underlay;
+		const job = window.twin.cadUnderlays.drapeOf( entry );
+		let low = Infinity, high = - Infinity;
+		for ( const layer of data.layers ) {
+
+			const position = layer.lines?.geometry.getAttribute( 'position' );
+			for ( let i = 0; i < ( position?.count ?? 0 ); i ++ ) ( low = Math.min( low, position.getY( i ) ), high = Math.max( high, position.getY( i ) ) );
+
+		}
+
+		const middle = [ job.x0 + ( job.nx - 1 ) * job.dx / 2, - ( job.z0 + ( job.nz - 1 ) * job.dz / 2 ) ];
+		return { low, high, read: Math.max( ...job.heights ), atMiddle: data.heightAt( ...middle ), atCorner: data.heightAt( job.x0, - job.z0 ) };
+
+	} );
+	assert.ok( drawn.read > 9, `the roof was read: ${ drawn.read }` );
+	assert.ok( drawn.high - drawn.low < 0.3, `lines between ${ drawn.low } and ${ drawn.high } m` );
+	// Clicks and snaps follow the same heights: on the ground under the roof too.
+	assert.ok( Math.abs( drawn.atMiddle - drawn.atCorner ) < 0.3, `${ drawn.atMiddle } in the middle, ${ drawn.atCorner } at a corner` );
+	await shot( 'draped-beside-a-roof' );
+	await page.evaluate( () => {
+
+		const { scene, sidebar, cadUnderlays, models } = window.twin;
+		scene.getObjectByName( 'test-roof' ).removeFromParent();
+		sidebar.deselect();
+		for ( const entry of cadUnderlays.underlays() ) models.remove( entry );
+
+	} );
+
+} );
+
 test( 'a DWG, or a binary DXF, is refused saying what to do', async () => {
 
 	await page.setInputFiles( '#library input[type=file]', { name: 'site.dwg', mimeType: 'application/octet-stream', buffer: Buffer.from( 'AC1032\0\0\0\0' ) } );
