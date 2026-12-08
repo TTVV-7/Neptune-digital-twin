@@ -16,8 +16,9 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { Vector3 } from 'three';
 import { Driver } from '../src/drive.js';
-import { COURSE_KMH, COURSE_MODE, DROP, DROP_DRIVE, DROP_UPDOWN, PARACHUTE, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
+import { BAIL_AS_CAR, COURSE_KMH, COURSE_MODE, DROP, DROP_DRIVE, DROP_UPDOWN, PARACHUTE, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
 import { COURSE_FLOOR, FLIGHT, HOOP_HEADROOM } from '../src/plane-flight.js';
 import { COURSE, COURSES, COURSE_FASTEST, HOOP_WORLDS, fastestFor } from '../src/drive-app/challenge-rules.js';
 import { HEIGHTS, LOOP, PLANE_POINTS, PLANE_TRICKS, TURN_TOL, loopGate, loopOffset, noseAngle, planeTricksOf } from '../src/plane-tricks.js';
@@ -39,7 +40,7 @@ function rig( { gravity = 1, ground = () => 0, y = 0, speed = 0, heading = 0, tr
 	Object.assign( d, {
 		keys: new Set(), pressedAt: new Map(), clock: 0, active: true, machine: null, fly: false, launch: true,
 		east: 0, north: 0, y, heading, course: heading, speed, vy: 0, pitch: 0, roll: 0, steer: 0,
-		gravity, trickRate, height: 1.5, front: 2, spec: { topSpeed: CAR_TOP },
+		gravity, trickRate, height: 1.5, front: 2, spec: { topSpeed: CAR_TOP }, centre: new Vector3( 0, 0.6, 0 ), firing: false,
 		air: null, chute: null, boost: null, grounded: false, flying: false,
 		score: 0, mult: 1, best: 0, bestJump: null, gauge: 0, runStart: 0, runAir: 0, bestAir: 0, lastTrick: - Infinity,
 		hud: { flash: text => flashes.push( text ), setPending() {}, setPlane() {}, setScore() {}, tricks: shown => paid.push( shown ) },
@@ -424,13 +425,35 @@ describe( 'the parachute', () => {
 
 	} );
 
-	test( 'bailing out flashes how to drive and steer; the parachute, how to go, steer and drop faster', () => {
+	test( 'bailing out drops a car, not a skydiver: no plane, no parachute, a car in the air free to flip, the booster to dive', () => {
 
-		const r = flying( rig( { y: 500 } ) );
+		assert.equal( BAIL_AS_CAR, true );
+		const r = flying( rig( { y: 500, speed: 970 } ) );
 		r.plane.height = 500;
+		r.plane.vy = 30;
 		r.plane.toggle();
-		run( r, 600 );
-		assert.deepEqual( r.flashes.slice( 0, 2 ), [ 'Freefall! W/S drive · A/D steer · Space up · Shift down', 'Parachute! W go · A/D steer · Space float · Shift drop faster' ] );
+		const { d } = r;
+		assert.equal( r.plane.on, false );
+		assert.equal( r.plane.kit, null );
+		assert.deepEqual( r.flashes, [ 'Bailed out! W/S flip · A/D spin · Boost to dive' ] );
+		assert.ok( d.air && ! d.air.flight, 'in the air as out of a jump' );
+		assert.equal( d.bailing, true );
+		assert.equal( d.chute, null );
+		assert.equal( d.grounded, false );
+		// Not carried up by the plane's climb; across the ground, no faster than the booster goes.
+		assert.equal( d.vy, 0 );
+		assert.equal( d.speed, CAR_TOP / 3.6 * 2 );
+		// Put back on the ground under where it bailed out, should it fall off the world.
+		assert.equal( d.lastSafe.y, 0 );
+		// It falls as the drop did: 700 m/s at most on the Earth, 1,120 with the booster lit.
+		for ( let t = 0; t < 10; t += DT ) d.fallStep( DT, Infinity );
+		assert.ok( Math.abs( d.vy + 700 ) < 1e-6, d.vy );
+		d.firing = true;
+		for ( let t = 0; t < 10; t += DT ) d.fallStep( DT, Infinity );
+		assert.ok( Math.abs( d.vy + 1120 ) < 1e-6, d.vy );
+		// Never the parachute, however near the ground.
+		d.fallStep( DT, 5 );
+		assert.equal( d.chute, null );
 		assert.equal( DROP.low, 12 );
 
 	} );
@@ -660,20 +683,19 @@ describe( 'plane tricks: flown', () => {
 
 	} );
 
-	test( 'bailing out mid-roll pays its whole turns; landing keeps the run\'s score and drops the trick boost', () => {
+	test( 'bailing out mid-roll pays its whole turns, keeps the run\'s score and drops the trick boost', () => {
 
 		const r = level( 200, 60 );
 		r.d.keys.add( 'KeyE' );
 		run( r, 1.25 );
 		r.d.keys.clear();
 		r.plane.toggle();
-		assert.equal( r.plane.phase, 'dropping' );
-		assert.equal( r.d.air, null );
+		// A car in the air now, not the plane's trick.
+		assert.equal( r.plane.on, false );
+		assert.ok( r.d.air && ! r.d.air.plane );
 		assert.deepEqual( r.paid.map( p => p.lines ), [ [ 'Barrel roll!' ] ] );
-		assert.ok( r.d.boost, 'a trick boost was given' );
-		run( r, 600 );
-		assert.ok( ! r.plane.on );
 		assert.equal( r.d.score, 800 );
+		// The trick boost dropped, so the car doesn't shoot off as it lands.
 		assert.equal( r.d.boost, null );
 
 	} );
@@ -856,7 +878,8 @@ describe( 'course mode (a hoop run)', () => {
 		assert.ok( r.flashes.includes( 'No bailing out during a hoop run' ) );
 		r.plane.setCourse( null );
 		r.plane.toggle();
-		assert.equal( r.plane.phase, 'dropping' );
+		assert.equal( r.plane.on, false );
+		assert.equal( r.d.bailing, true );
 
 	} );
 

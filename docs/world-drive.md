@@ -87,7 +87,7 @@ address, and the construction app is unchanged by it.
 | A / D | Steer |
 | Space | Drift: hold it and steer round a bend, let go for a mini-turbo; tap it to jump (about 5 m, over a car or a barrier) |
 | Shift (or B) | Booster: hold for overdrive while the gauge lasts; let go to save the rest |
-| F or T | Plane: your ride turns into a little plane ([Plane mode](#plane-mode)); again bails out (a free fall, W to dive, Boost to drive on and fall faster, then a parachute; S under it drops faster), or lands it low down |
+| F or T | Plane: your ride turns into a little plane ([Plane mode](#plane-mode)); again bails out (straight back into a car in the air: W/S flip, A/D spin, Q/E roll, Boost to dive; no parachute), or lands it low down |
 | Q / E (or , / .), Z / X (or /) | As a plane: roll it left / right (a barrel roll), loop it nose up and over / nose down and under ([Plane tricks](#plane-tricks)) |
 | In the air | A / D spin, W / S flip (W forward, S back), Q / E roll (or Space with A / D) |
 | R | Stuck? Back on the road a few metres on (on water too). As a plane: a whole roll, a loop with Space, an outside loop with Shift ([Plane tricks](#plane-tricks)) |
@@ -177,7 +177,21 @@ Hit something (a wall, a building, a parked car, a barrier) and you don't stop: 
 under each, a fin rises at the back, and on a model car the wheels fold out flat as fans. It lifts
 a few metres off the ground and hovers. **W** speeds up and **S** slows down (to a hover; let go
 of both and it cruises at that speed), **A**/**D** turn and bank, **Space** (or **F**) climbs and
-**Shift** comes down. **T** again **bails out** ("Freefall! W/S drive · A/D steer · Space up · Shift down"): the wings fold away
+**Shift** comes down. **T** again **bails out**, and since 2026-12-08 that's **straight back into a
+car in the air** ("Bailed out! W/S flip · A/D spin · Boost to dive"; plane.js's `BAIL_AS_CAR`,
+drive.js's `bailOut`), at the owner's asking: in the free fall below you could turn but not flip,
+and it was slow to the ground. The kit goes at once and the car is in the air as out of a jump,
+with its stunts: **W**/**S** flip, **A**/**D** spin, **Q**/**E** roll (keys pressed after the
+bail-out; held ones count once pressed again), its tricks scored on landing, and **Boost** works
+as in any jump. It falls as the free fall did (`dropTerminal` and `dropPull`: 700 m/s at most on the
+Earth, 450 on the Moon and lighter), and with the booster lit it dives, 1.6 times that. There's no
+parachute: it lands as a jump does, on its wheels or in a wipeout. Its speed across the ground
+starts at no more than the booster's top speed; a trick boost paid in the plane is dropped (as
+landing it drops it); and falling off the world puts it back on the ground under where it bailed
+out. **T** while falling makes it a plane again. The free fall and the parachute described next are
+paused (`BAIL_AS_CAR` false brings them back):
+
+Until then, **T** again bailed out ("Freefall! W/S drive · A/D steer · Space up · Shift down"): the wings fold away
 and the car drops like a stone, 700 m/s at most spread out on the Earth and 1,120 m/s head-down with
 **Shift** (or B, DOWN on a phone) (`DROP` and `dropTerminal` in `src/plane.js`). **Space** (UP on a
 phone) spreads it out flat to float: its falling speed is capped at 0.3 of the plain fall's, and under the

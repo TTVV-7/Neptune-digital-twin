@@ -99,6 +99,9 @@ export const PARACHUTE = { open: 25, floor: 45, lead: 2, sink: 10, sinkLeast: 3,
 // 12, then 300 and 200 at 5 and 30. The parachute opens as high as it takes to slow to its sink
 // and then come down `lead` 2 s at it (chuteHeight: about 135 m up spread out on the Earth) and
 // bites hard, `settle` 6, so it lands at its sink a few seconds after opening.)
+// Bailing out drops a car, not a skydiver (drop): the free fall and the parachute below are paused,
+// at the owner's asking (2026-12-08: stuck falling flat, able to turn but not flip, slow to the ground).
+export const BAIL_AS_CAR = true;
 export const DROP = { terminal: 700, least: 450, dive: 1.6, pull: 60, boost: 10, shed: 1.5, steer: 90, low: 12 };
 // Driving the car about as it falls (the drop and the parachute, fall): GAS (W, ↑) pushes it on the
 // way it faces at `accel` m/s² up to the car's own top speed (`chute` of it under the parachute),
@@ -366,11 +369,23 @@ export class PlaneMode {
 
 	}
 
-	// Out of the plane, in the air: the kit folds away and it falls, the parachute to come. A trick
-	// being flown is paid for its whole turns.
+	// Out of the plane, in the air. Since 2026-12-08 (BAIL_AS_CAR) straight back into a car in the air:
+	// the kit gone, the car falling as out of a jump, flipping and spinning on the car's own keys, its
+	// booster to dive with (drive.js's bailOut), and no parachute. Before that (BAIL_AS_CAR false) the
+	// kit folded away and it fell (fall), the parachute to come. A trick being flown is paid for its
+	// whole turns either way.
 	drop() {
 
 		this.endPass();
+		if ( BAIL_AS_CAR && this.driver.bailOut ) {
+
+			const { vy, ground } = this;
+			this.reset();
+			this.driver.bailOut( { vy, ground } );
+			return;
+
+		}
+
 		this.phase = 'dropping';
 		this.time = 0;
 		this.vy = Math.min( this.vy, 0 );
