@@ -10,7 +10,9 @@
 //     centre: [ east, north ]  the ground in the middle of the viewport (m from the site point),
 //     turn: 0  degrees: which way the sheet's up points, clockwise from north (north stays up at 0),
 //     title: { project, drawing, number, drawnBy, checkedBy, date, revision, notes },
-//     sections: [ 'A', ... ]  the section lines (by letter) drawn beside the plan; none: the plan alone }
+//     sections: [ 'A', ... ]  the section lines (by letter) drawn beside the plan; none: the plan alone
+//     byPhase: true  a sheet for each construction phase (phases.js), each showing only what's in it
+//       with the phase's name after the drawing title; left out (one sheet of everything) unless so }
 //
 // Sources: ISO 216 (A sizes), ANSI/ASME Y14.1 (Arch D, Tabloid), ISO 5457 (a 20 mm filing margin on
 // the left of the big sheets, 10 mm elsewhere), ISO 7200 (the title block's fields, at most 180 mm
@@ -75,7 +77,16 @@ export function normaliseSheet( s = {} ) {
 			notes: text( title.notes, 300 ),
 		},
 		sections: [ ...new Set( ( Array.isArray( s.sections ) ? s.sections : [] ).filter( label => typeof label === 'string' && /^[A-Z]{1,3}$/.test( label ) ) ) ],
+		// Only when on, so sheets saved before phases save as they were.
+		...s.byPhase === true ? { byPhase: true } : {},
 	};
+
+}
+
+// A sheet as printed for one phase (byPhase): the phase's name after its drawing title.
+export function phaseSheet( sheet, phaseName ) {
+
+	return { ...sheet, title: { ...sheet.title, drawing: text( `${ sheet.title.drawing } - ${ phaseName }` ) } };
 
 }
 

@@ -4,6 +4,7 @@ import { getKind, listKinds } from './kinds.js';
 import { isTyping } from './walk.js';
 import { toast } from './placement.js';
 import { SITE } from './config.js';
+import { addPhase as addPhaseTo, emptyPhases, inPhase, MAX_PHASES, movePhase, normalisePhases, normaliseRange, phaseById, phaseCounts, phaseIndex, rangeText, removePhase, renamePhase, savePhases } from './phases.js';
 import { addLayer as addCadLayer, emptyLayers, itemLocked, itemShown, layerById, layerColour, normaliseLayers, OTHER_CATEGORY, PRECISIONS, removeLayer, rowCategories, saveLayers, setKindLocked, showRowOf, updateLayer, YOUR_MODELS as OWN_MODELS } from './cad-layers.js';
 
 // The Show panel, on the right on top of the Controls panel (legend.js places the two together):
@@ -37,6 +38,16 @@ import { addLayer as addCadLayer, emptyLayers, itemLocked, itemShown, layerById,
 // link as their author left them; the eyes by kind stay each viewer's own. A CAD drawing's layers
 // (cad-underlays.js) are listed under its name after yours, folding away, each with its eye,
 // colour and padlock, and an eye for them all.
+//
+// Construction phases (phases.js): + Phase (beside Before / After) adds "Phase 1", "Phase 2"..., listed
+// under the layers ("Phases") with which is shown, its name (double-click to rename), how much is in
+// it, up and down to reorder, and a delete (what was in it keeps the rest of its range: one step to
+// undo). Each placed thing is in every phase until it's given phases from one to another (the P panel,
+// or the N items folder: assignPhases). B then steps Before, Phase 1, Phase 2 ... All (After), and
+// Shift+B back; showing a phase hides what isn't in it, as a layer off does, so an excavation not in
+// it isn't dug either (earthworks.js takes a hidden pit out of the ground). The list and each thing's
+// phases are saved with the layout (the phases extra, and the items' own phases); which phase is shown
+// is each viewer's own, remembered with the eyes.
 
 const STORAGE_KEY = 'neptune-twin.layers';
 // Narrower than this (px) counts as a phone: the panel starts folded away, as the Controls do.
@@ -76,6 +87,16 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 	settingsElement.innerHTML = `<button type="button" class="add-layer" title="A drawing layer of your own: new markups, dimensions, sections and items go on it while it's current">+ Layer</button><select class="precision" title="What dimensions and measurements are written to" aria-label="What dimensions and measurements are written to">${ PRECISIONS.map( p => `<option value="${ p }">${ p } m</option>` ).join( '' ) }</select>`;
 	panel.querySelector( 'header .title' ).after( settingsElement );
 	rowsElement.after( cadElement );
+	// The project's phases, under your layers (nothing while there are none).
+	const phasesElement = Object.assign( document.createElement( 'div' ), { className: 'phases' } );
+	cadElement.after( phasesElement );
+	// B's stepper: a phase to show, between Before and After once there are phases, and + Phase.
+	const switchElement = panel.querySelector( '.before-after' );
+	const phaseSelect = Object.assign( document.createElement( 'select' ), { className: 'phase-view', hidden: true, title: 'Show one phase: only what\'s in it (B steps through them)' } );
+	phaseSelect.setAttribute( 'aria-label', 'Show one phase' );
+	switchElement.querySelector( '[data-view="after"]' ).before( phaseSelect );
+	const addPhaseButton = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'add-phase', textContent: '+ Phase', title: 'A construction phase: give things phases in the P panel, and B steps through them' } );
+	switchElement.append( addPhaseButton );
 	const hiddenElement = panel.querySelector( '.hidden-items' );
 	const hiddenHeading = hiddenElement.querySelector( '.heading' );
 	const hiddenList = hiddenElement.querySelector( 'ul' );
@@ -101,6 +122,8 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 	const saved = storage( () => JSON.parse( localStorage.getItem( STORAGE_KEY ) ) ) ?? {};
 	const hiddenLayers = new Set( Array.isArray( saved.hidden ) ? saved.hidden.filter( id => typeof id === 'string' ) : [] );
 	let before = saved.before === true;
+	// The phase shown (an id), or null for all of them; Before takes precedence while it's on.
+	let shownPhase = typeof saved.phase === 'string' && saved.phase ? saved.phase : null;
 	// What legend.js needs to stack this panel on the Controls: open is what the viewer chose, and
 	// insist says it was opened by hand, so it shows even where there's no room for it.
 	const dock = { root, panel, button, open: typeof saved.open === 'boolean' ? saved.open : window.innerWidth >= PHONE_WIDTH, insist: false };
@@ -130,7 +153,19 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 	// what's on each of its layers ({ nameOf( group ), countOf( layer ) }), and the groups folded.
 	let groups = { nameOf: () => null, countOf: () => 0 };
 	const folded = new Set();
-	models.concealed = entry => before || hiddenLayers.has( layerOf( entry ) ) || ! itemShown( entry, cad );
+	// The project's construction phases (phases.js), saved with the layout, and who follows them.
+	let phases = emptyPhases();
+	const phaseListeners = new Set();
+	// The phase whose name is being typed over, if any.
+	let renamingPhase = null;
+	// Where the phase shown is in the list, or null for all of them (or one that's gone).
+	const phaseAt = () => {
+
+		const i = phaseIndex( phases, shownPhase );
+		return i < 0 ? null : i;
+
+	};
+	models.concealed = entry => before || hiddenLayers.has( layerOf( entry ) ) || ! itemShown( entry, cad ) || ! inPhase( entry, phases, phaseAt() );
 	models.layerLocked = entry => itemLocked( entry, cad, layerOf );
 
 	function layerName( id ) {
@@ -144,7 +179,7 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	function save() {
 
-		storage( () => localStorage.setItem( STORAGE_KEY, JSON.stringify( { open: dock.open, hidden: [ ...hiddenLayers ], before } ) ) );
+		storage( () => localStorage.setItem( STORAGE_KEY, JSON.stringify( { open: dock.open, hidden: [ ...hiddenLayers ], before, ...shownPhase ? { phase: shownPhase } : {} } ) ) );
 
 	}
 
@@ -188,15 +223,71 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	}
 
-	// Something put down while it would be hidden (its layer off, or Before on) brings that back
-	// rather than vanishing as it's placed.
+	// What's shown, as B steps through it: 'before', a phase's id, or 'after' (every phase).
+	function currentView() {
+
+		return before ? 'before' : phaseAt() === null ? 'after' : shownPhase;
+
+	}
+
+	// Show the site before your changes ('before'), one phase (its id) or all of it ('after'). Not
+	// while driving, as with Before. say: tell the viewer what it is now.
+	function setView( view, say = false ) {
+
+		const phase = phaseById( phases, view );
+		const nextPhase = phase ? phase.id : null;
+		const nextBefore = view === 'before';
+		if ( nextBefore === before && nextPhase === ( phaseAt() === null ? null : shownPhase ) ) return;
+		if ( isDriving() ) {
+
+			toast( 'Get out first (V or Esc): then B shows the site before or after your changes' );
+			return;
+
+		}
+
+		const phaseChanged = nextPhase !== shownPhase;
+		shownPhase = nextPhase;
+		if ( nextBefore !== before ) setBefore( nextBefore );
+		else {
+
+			save();
+			apply();
+
+		}
+
+		if ( phaseChanged ) for ( const fn of phaseListeners ) fn( phases );
+		if ( ! say ) return;
+		if ( phase ) toast( `${ phase.name } (${ phaseIndex( phases, phase.id ) + 1 } of ${ phases.phases.length }): only what's in it. B for the next` );
+		else if ( nextBefore ) toast( `Before: ${ SITE.blank ? 'the blank ground' : 'the site as Google captured it' }. B shows ${ phases.phases.length ? phases.phases[ 0 ].name : 'your changes' }` );
+		else toast( phases.phases.length ? 'All phases: everything you placed. B for before' : 'After: with your changes' );
+
+	}
+
+	// B: on to the next of Before, each phase, All; Shift+B back. With no phases, Before and After.
+	function stepView( by = 1 ) {
+
+		const list = [ 'before', ...phases.phases.map( phase => phase.id ), 'after' ];
+		const at = list.indexOf( currentView() );
+		setView( list[ ( at + by + list.length ) % list.length ], true );
+
+	}
+
+	// Something put down while it would be hidden (its layer off, or Before on, or a phase shown it
+	// isn't in) brings that back rather than vanishing as it's placed.
 	function reveal( entry ) {
 
 		if ( entry.hidden ) return;
 		if ( before ) {
 
-			setBefore( false );
+			setView( 'after' );
 			toast( 'Showing your changes again' );
+
+		}
+
+		if ( ! inPhase( entry, phases, phaseAt() ) ) {
+
+			setView( 'after' );
+			toast( 'Showing all phases again' );
 
 		}
 
@@ -247,6 +338,8 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 	} );
 	// Hidden or shown by hand, or deleted: the panel says so straight away.
 	for ( const type of [ 'remove', 'hide', 'visibility', 'lock' ] ) models.addEventListener( type, () => render() );
+	// Put in phases: the phases' counts follow.
+	models.addEventListener( 'phases', () => render() );
 	// Put on a drawing layer: its colour and the layer's count follow.
 	models.addEventListener( 'layer', ( { entry } ) => {
 
@@ -358,11 +451,104 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	}
 
+	// --- construction phases -------------------------------------------------------------------
+
+	// The phases changed: drawn again, saved (save: false while a layout loads them). A phase shown
+	// that's gone shows all of them.
+	function setPhaseState( next, { save: saving = true } = {} ) {
+
+		phases = next;
+		const lost = shownPhase !== null && ! phaseById( phases, shownPhase ) && ! layout.loading;
+		if ( lost ) shownPhase = null;
+		if ( lost ) save();
+		models.refreshHidden();
+		for ( const fn of phaseListeners ) fn( phases );
+		if ( saving ) layout.changed();
+		render();
+
+	}
+
+	layout.registerExtra( 'phases', {
+		save: () => savePhases( phases ),
+		// Imported into a layout that has phases of its own: those are kept.
+		load: ( data, { merge = false } = {} ) => {
+
+			if ( merge && phases.phases.length ) return;
+			setPhaseState( normalisePhases( data ), { save: false } );
+
+		},
+		clear: () => setPhaseState( emptyPhases(), { save: false } ),
+	} );
+
+	function newPhase( name ) {
+
+		const { state, phase } = addPhaseTo( phases, { name } );
+		if ( ! phase ) {
+
+			toast( `A project has at most ${ MAX_PHASES } phases` );
+			return null;
+
+		}
+
+		setPhaseState( state );
+		toast( `${ phase.name } added: give things phases in the P panel, and B steps through them` );
+		return phase;
+
+	}
+
+	// A phase taken away: what was in it keeps the rest of its range (phases.js removePhase), as one
+	// step to undo.
+	function deletePhase( id ) {
+
+		const phase = phaseById( phases, id );
+		if ( ! phase ) return;
+		const entries = models.entries.filter( entry => ! entry.placing && entry.phases );
+		const { state: after, changed } = removePhase( phases, id, entries.map( ( entry, i ) => ( { id: i, phases: entry.phases } ) ) );
+		const refs = changed.map( c => entries[ c.id ] );
+		const was = refs.map( entry => entry.phases );
+		const now = changed.map( c => c.phases );
+		const previous = phases;
+		const put = ( state, values ) => {
+
+			setPhaseState( state );
+			resolveAll( refs ).forEach( ( entry, i ) => models.setPhases( entry, values[ i ] ) );
+
+		};
+		record( { label: `delete phase ${ phase.name }`, undo: () => put( previous, was ), redo: () => put( after, now ) } );
+		put( after, now );
+		toast( refs.length ? `${ phase.name } deleted: ${ refs.length === 1 ? 'what was in it is' : `the ${ refs.length } things in it are` } in the phases next to it` : `${ phase.name } deleted` );
+
+	}
+
+	// Put these in phases ({ from, to }: ids, either left out for an open end), or every phase (null),
+	// as one step to undo.
+	function assignPhases( entries, range ) {
+
+		const value = normaliseRange( range );
+		const targets = entries.filter( entry => models.entries.includes( entry ) && ! entry.placing && JSON.stringify( entry.phases ) !== JSON.stringify( value ) );
+		if ( targets.length === 0 ) return 0;
+		const refs = [ ...targets ];
+		const was = targets.map( entry => entry.phases );
+		const put = values => resolveAll( refs ).forEach( ( entry, i ) => models.setPhases( entry, values[ i ] ) );
+		record( { label: `put ${ targets.length === 1 ? targets[ 0 ].state.name : `${ targets.length } items` } in ${ rangeText( value, phases ) }`, undo: () => put( was ), redo: () => put( targets.map( () => value ) ) } );
+		put( targets.map( () => value ) );
+		// Out of the phase shown now: all of them shown, so it doesn't just vanish.
+		if ( targets.some( entry => ! inPhase( entry, phases, phaseAt() ) ) ) {
+
+			setView( 'after' );
+			toast( 'Showing all phases' );
+
+		}
+
+		return targets.length;
+
+	}
+
 	// --- the panel ---------------------------------------------------------------------------
 
 	button.addEventListener( 'click', () => setOpen( true ) );
 	panel.querySelector( '.hide' ).addEventListener( 'click', () => setOpen( false ) );
-	for ( const view of views ) view.addEventListener( 'click', () => setBefore( view.dataset.view === 'before', true ) );
+	for ( const view of views ) view.addEventListener( 'click', () => setView( view.dataset.view, true ) );
 	rowsElement.addEventListener( 'click', e => {
 
 		const lock = e.target.closest( '[data-lock]' );
@@ -425,6 +611,59 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	} );
 	settingsElement.querySelector( '.add-layer' ).addEventListener( 'click', () => newLayer() );
+	addPhaseButton.addEventListener( 'click', () => newPhase() );
+	phaseSelect.addEventListener( 'change', () => setView( phaseSelect.value || 'after', true ) );
+	// The phases: show one, reorder, delete, rename.
+	phasesElement.addEventListener( 'click', e => {
+
+		const row = e.target.closest( '[data-phase]' );
+		const phase = row && phaseById( phases, row.dataset.phase );
+		if ( ! phase ) return;
+		if ( e.target.closest( '.current' ) ) setView( currentView() === phase.id ? 'after' : phase.id, true );
+		else if ( e.target.closest( '.up' ) ) setPhaseState( movePhase( phases, phase.id, - 1 ) );
+		else if ( e.target.closest( '.down' ) ) setPhaseState( movePhase( phases, phase.id, 1 ) );
+		else if ( e.target.closest( '.delete' ) ) deletePhase( phase.id );
+
+	} );
+	phasesElement.addEventListener( 'dblclick', e => {
+
+		const row = e.target.closest( '[data-phase]' );
+		if ( row && e.target.closest( '.name' ) ) startPhaseRename( row.dataset.phase );
+
+	} );
+
+	// A phase's name typed over: Enter or leaving it keeps it, Esc doesn't.
+	function startPhaseRename( id ) {
+
+		renamingPhase = id;
+		shown = '';
+		render();
+		const input = phasesElement.querySelector( `[data-phase="${ id }"] .rename` );
+		if ( ! input ) return;
+		input.focus();
+		input.select();
+		let finished = false;
+		const finish = keep => {
+
+			if ( finished ) return;
+			finished = true;
+			renamingPhase = null;
+			shown = '';
+			if ( keep ) setPhaseState( renamePhase( phases, id, input.value ) );
+			else render();
+
+		};
+		input.addEventListener( 'keydown', e => {
+
+			e.stopPropagation();
+			if ( e.key === 'Enter' ) finish( true );
+			else if ( e.key === 'Escape' ) finish( false );
+
+		} );
+		input.addEventListener( 'blur', () => finish( true ) );
+
+	}
+
 	settingsElement.querySelector( '.precision' ).addEventListener( 'change', e => setCad( { ...cad, precision: Number( e.target.value ) } ) );
 
 	// The name typed over: Enter or leaving it keeps it, Esc doesn't.
@@ -535,11 +774,14 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 		const counts = Object.fromEntries( cad.layers.map( layer => [ layer.id, 0 ] ) );
 		for ( const entry of models.entries ) if ( ! entry.placing && entry.layer in counts ) counts[ entry.layer ] ++;
 		const groupNames = [ ...new Set( cad.layers.filter( layer => layer.group ).map( layer => layer.group ) ) ].map( group => [ group, groups.nameOf( group ) ] );
-		const key = JSON.stringify( [ dock.open, before, site, items, hidden, locked, cad, counts, renaming, groupNames, [ ...folded ] ] );
+		const inEach = phaseCounts( phases, models.entries.filter( entry => ! entry.placing ) );
+		const view = currentView();
+		const key = JSON.stringify( [ dock.open, before, site, items, hidden, locked, cad, counts, renaming, groupNames, [ ...folded ], phases, inEach, view, renamingPhase ] );
 		if ( key !== shown ) {
 
 			shown = key;
-			for ( const view of views ) view.setAttribute( 'aria-checked', String( ( view.dataset.view === 'before' ) === before ) );
+			for ( const button of views ) button.setAttribute( 'aria-checked', String( button.dataset.view === view ) );
+			drawPhases( inEach, view );
 			panel.classList.toggle( 'before', before );
 			beforeNote.hidden = ! before;
 			rowsElement.replaceChildren( ...group( 'On the site', site, items.length > 0 ), ...group( 'Placed items', items, site.length > 0 ) );
@@ -573,8 +815,10 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 			// Folded, the button says whether anything is hidden, and when it's showing Before.
 			const hiding = hiddenLayers.size > 0 || listed.length > 0;
 			buttonIcon.innerHTML = hiding ? EYE_OFF : EYE;
-			badge.hidden = ! before;
-			button.title = `Show panel: what's drawn, and before / after your changes${ before ? '. Showing before' : hiding ? '. Some things are hidden' : '' }`;
+			const phaseShown = phaseById( phases, view );
+			badge.hidden = ! before && ! phaseShown;
+			badge.textContent = phaseShown ? phaseShown.name : 'Before';
+			button.title = `Show panel: what's drawn, and before / after your changes${ before ? '. Showing before' : phaseShown ? `. Showing ${ phaseShown.name }` : hiding ? '. Some things are hidden' : '' }`;
 
 		}
 
@@ -682,6 +926,50 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	}
 
+	// B's phase dropdown (once there are phases), and the phases: a heading and a row each (nothing
+	// while there are none): shown or not, its name, what's in it, up, down and delete.
+	function drawPhases( inEach, view ) {
+
+		const list = phases.phases;
+		phaseSelect.hidden = list.length === 0;
+		phaseSelect.replaceChildren( Object.assign( document.createElement( 'option' ), { value: '', textContent: 'Phase…' } ), ...list.map( phase => Object.assign( document.createElement( 'option' ), { value: phase.id, textContent: phase.name } ) ) );
+		const on = !! phaseById( phases, view );
+		phaseSelect.value = on ? view : '';
+		phaseSelect.classList.toggle( 'on', on );
+		addPhaseButton.disabled = list.length >= MAX_PHASES;
+		if ( list.length === 0 ) {
+
+			phasesElement.replaceChildren();
+			return;
+
+		}
+
+		const heading = Object.assign( document.createElement( 'header' ), { className: 'cad-heading' } );
+		heading.innerHTML = '<h3>Phases</h3>';
+		const rows = list.map( ( phase, i ) => {
+
+			const row = Object.assign( document.createElement( 'div' ), { className: 'cad-layer phase' } );
+			row.dataset.phase = phase.id;
+			const current = view === phase.id;
+			row.innerHTML = `<button type="button" class="current" role="radio" aria-checked="${ current }" title="${ current ? 'Shown: only what\'s in it. Click for all phases' : 'Show only what\'s in this phase' }"></button>`
+				+ `<span class="number">${ i + 1 }</span>`
+				+ ( renamingPhase === phase.id ? '<input class="rename" type="text" maxlength="60" aria-label="Phase name">' : '<span class="name" title="Double-click to rename"></span>' )
+				+ `<span class="count" title="What's in it">${ inEach[ phase.id ] ?? 0 }</span>`
+				+ `<button type="button" class="up" title="Earlier" aria-label="Move earlier"${ i === 0 ? ' disabled' : '' }>▲</button>`
+				+ `<button type="button" class="down" title="Later" aria-label="Move later"${ i === list.length - 1 ? ' disabled' : '' }>▼</button>`;
+			const remove = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'delete', title: `Delete ${ phase.name }: what's in it keeps the phases next to it`, textContent: '×' } );
+			row.append( remove );
+			const name = row.querySelector( '.name' );
+			if ( name ) name.textContent = phase.name;
+			const input = row.querySelector( '.rename' );
+			if ( input ) input.value = phase.name;
+			return row;
+
+		} );
+		phasesElement.replaceChildren( heading, ...rows );
+
+	}
+
 	function lockButton( on, title ) {
 
 		const button = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'lock', title } );
@@ -718,11 +1006,12 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 	}
 
-	// B switches between before and after, wherever the panel is.
+	// B steps Before, each phase, All (After), wherever the panel is; Shift+B back. With no phases it
+	// switches between before and after, as it always has.
 	window.addEventListener( 'keydown', e => {
 
 		if ( e.code !== 'KeyB' || e.repeat || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey ) return;
-		setBefore( ! before, true );
+		stepView( e.shiftKey ? - 1 : 1 );
 
 	}, true );
 
@@ -751,6 +1040,34 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 		},
 
 		setBefore,
+		// What's shown: 'before', a phase's id or 'after' (every phase), and showing it; B's step.
+		get view() {
+
+			return currentView();
+
+		},
+		setView,
+		stepView,
+		// The construction phases (phases.js's state, a copy), and changing them.
+		get phases() {
+
+			return structuredClone( phases );
+
+		},
+		setPhases: state => setPhaseState( normalisePhases( savePhases( state ) ?? [] ) ),
+		addPhase: newPhase,
+		deletePhase,
+		// Put entries in phases ({ from, to }, or null for every phase), as one step to undo.
+		assignPhases,
+		// An entry's phases in words ("Phase 1 to Phase 3", "all phases").
+		phasesText: entry => rangeText( entry.phases, phases ),
+		// fn( state ) whenever the phases change, or the phase shown does.
+		onPhasesChange( fn ) {
+
+			phaseListeners.add( fn );
+			return () => phaseListeners.delete( fn );
+
+		},
 		// The drawing layers (cad-layers.js's state, a copy), and changing them.
 		get drawing() {
 

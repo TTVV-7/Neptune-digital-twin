@@ -47,6 +47,11 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 	// The drawing layers (layers.js): { options() -> { name: id ('' for none) }, assign( entries,
 	// id ) }, once the Show panel is there.
 	let drawingLayers = null;
+	// entry -> { view, from, to, options }: its phases dropdowns, while the project has phases.
+	const phaseViews = new Map();
+	// The construction phases (layers.js): { options() -> { name: id }, assign( entries, { from, to }
+	// or null ) }, once the Show panel is there.
+	let constructionPhases = null;
 
 	function addEntry( entry ) {
 
@@ -62,6 +67,9 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		// Its drawing layer (layers.js), while the project has layers of its own.
 		const layerView = { layer: entry.layer ?? '' };
 		layerViews.set( entry, { view: layerView, controller: folder.add( layerView, 'layer', { 'no layer': '' } ).hide(), options: '' } );
+		// Its construction phases, from one to another, while the project has phases.
+		const phaseView = { from: '', to: '' };
+		phaseViews.set( entry, { view: phaseView, from: folder.add( phaseView, 'from', { first: '' } ).hide(), to: folder.add( phaseView, 'to', { last: '' } ).hide(), options: '' } );
 
 		const kind = getKind( entry.kind );
 		// Kinds (areas, pits, piles) are sized by their own params rather than scaled, and their
@@ -410,6 +418,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 	models.addEventListener( 'change', ( { entry } ) => refresh( entry ) );
 	models.addEventListener( 'lock', ( { entry } ) => showLocked( entry ) );
 	models.addEventListener( 'layer', ( { entry } ) => showLayer( entry ) );
+	models.addEventListener( 'phases', ( { entry } ) => showPhases( entry ) );
 	models.addEventListener( 'remove', ( { entry } ) => {
 
 		folders.get( entry )?.destroy();
@@ -419,6 +428,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		fieldViews.delete( entry );
 		lockViews.delete( entry );
 		layerViews.delete( entry );
+		phaseViews.delete( entry );
 		sectionViews.delete( entry );
 		if ( folders.size === 0 ) empty.show();
 
@@ -446,6 +456,60 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		layer.view.layer = entry.layer && Object.values( options ).includes( entry.layer ) ? entry.layer : '';
 		layer.controller.updateDisplay();
 		layer.controller.show( any );
+
+	}
+
+	// What a phases dropdown's change puts an entry (or several) in: { from, to } with the other end
+	// kept, and turned about if it's now before the one picked.
+	function phaseRange( view, which, options ) {
+
+		const ids = Object.values( options ).filter( Boolean );
+		let { from, to } = view;
+		const at = id => id ? ids.indexOf( id ) : which === 'from' ? - 1 : ids.length;
+		if ( from && to && at( from ) > at( to ) ) {
+
+			if ( which === 'from' ) to = from;
+			else from = to;
+
+		}
+
+		view.from = from;
+		view.to = to;
+		return from || to ? { ...from ? { from } : {}, ...to ? { to } : {} } : null;
+
+	}
+
+	// An entry's phases dropdowns as the phases are now: from (the first, or a phase) and to (the last,
+	// or a phase), made again when the phases change, hidden while there are none.
+	function showPhases( entry ) {
+
+		const phase = phaseViews.get( entry );
+		if ( ! phase ) return;
+		const options = constructionPhases?.options() ?? {};
+		const key = JSON.stringify( options );
+		const any = Object.keys( options ).length > 0;
+		if ( key !== phase.options ) {
+
+			phase.options = key;
+			phase.from = phase.from.options( { first: '', ...options } ).name( 'phases from' );
+			phase.to = phase.to.options( { last: '', ...options } ).name( 'phases to' );
+			phase.from.onChange( () => constructionPhases?.assign( [ entry ], phaseRange( phase.view, 'from', options ) ) );
+			phase.to.onChange( () => constructionPhases?.assign( [ entry ], phaseRange( phase.view, 'to', options ) ) );
+			phase.from.domElement.title = 'The first construction phase it\'s in (the Show panel\'s Phases): B steps through them';
+			phase.to.domElement.title = 'The last construction phase it\'s in';
+			showLocked( entry );
+
+		}
+
+		const ids = Object.values( options );
+		phase.view.from = ids.includes( entry.phases?.from ) ? entry.phases.from : '';
+		phase.view.to = ids.includes( entry.phases?.to ) ? entry.phases.to : '';
+		for ( const controller of [ phase.from, phase.to ] ) {
+
+			controller.updateDisplay();
+			controller.show( any );
+
+		}
 
 	}
 
@@ -590,6 +654,22 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 
 		}
 
+		// Their construction phases, all at once (one step to undo), while the project has phases.
+		const phaseOptions = constructionPhases?.options() ?? {};
+		if ( Object.keys( phaseOptions ).length ) {
+
+			const same = key => {
+
+				const values = new Set( entries.map( e => e.phases?.[ key ] ?? '' ) );
+				return values.size === 1 ? [ ...values ][ 0 ] : '';
+
+			};
+			const view = { from: same( 'from' ), to: same( 'to' ) };
+			folder.add( view, 'from', { first: '', ...phaseOptions } ).name( 'phases from' ).onChange( () => constructionPhases.assign( entries, phaseRange( view, 'from', phaseOptions ) ) );
+			folder.add( view, 'to', { last: '', ...phaseOptions } ).name( 'phases to' ).onChange( () => constructionPhases.assign( entries, phaseRange( view, 'to', phaseOptions ) ) );
+
+		}
+
 		for ( const [ label, run ] of Object.entries( actions ) ) folder.add( { run }, 'run' ).name( label );
 		for ( const f of folders.values() ) f.close();
 		if ( open ) gui.show();
@@ -644,6 +724,19 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		refreshLayers() {
 
 			for ( const entry of layerViews.keys() ) showLayer( entry );
+
+		},
+		// The construction phases to choose from and put things in (layers.js): { options(), assign(
+		// entries, range ) }; refreshPhases() after they change.
+		set constructionPhases( spec ) {
+
+			constructionPhases = spec;
+			for ( const entry of phaseViews.keys() ) showPhases( entry );
+
+		},
+		refreshPhases() {
+
+			for ( const entry of phaseViews.keys() ) showPhases( entry );
 
 		},
 		// How the Locked tick box locks or unlocks: ( entry, on ) (sidebar.js).

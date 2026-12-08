@@ -77,6 +77,8 @@
     "test:image-underlay-ui": "node --test scripts/test-image-underlay-ui.mjs",
     "test:print-sheet": "node --test scripts/test-print-sheet.mjs",
     "test:cad-layers-ui": "node --test scripts/test-cad-layers-ui.mjs",
+    "test:phases": "node --test scripts/test-phases.mjs",
+    "test:phases-ui": "node --test scripts/test-phases-ui.mjs",
     "test:print-sheet-ui": "node --test scripts/test-print-sheet-ui.mjs",
     "test:measure-ui": "node --test scripts/test-measure-ui.mjs",
     "test:view-cube-ui": "node --test scripts/test-view-cube-ui.mjs",

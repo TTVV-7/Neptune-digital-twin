@@ -128,6 +128,25 @@ body.driving #print-toggle {
 	width: auto;
 }
 
+/* One sheet per phase (shown once the project has phases). */
+.print-card .by-phase {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.print-card .by-phase[hidden] {
+	display: none;
+}
+
+.print-card .by-phase input {
+	width: auto;
+}
+
+.print-card .by-phase .phase-count {
+	color: var( --muted );
+}
+
 /* The sheet as it'll print: white paper with a shadow. */
 .print-card .preview {
 	line-height: 0;

@@ -11,6 +11,7 @@ import { getKind, kindParams } from './kinds.js';
 import { MAX_GROUND_ERROR, fitPlane, fitPoints, fitSurface, sameFit, surfaceLayout, surfacePoints } from './grade.js';
 import { addHitFilter, passesHitFilters } from './walk.js';
 import { PLACED_ORDER, drawnAfterGround } from './draw-order.js';
+import { normaliseRange } from './phases.js';
 
 const DOWN = new Vector3( 0, - 1, 0 );
 const _box = new Box3();
@@ -39,8 +40,9 @@ const coarseHit = hit => ( hit.object.userData.tile?.geometricError ?? 0 ) > MAX
 // Each entry keeps an editable `state` that the placement panel changes.
 // Dispatches 'add', 'change' and 'remove' events with the entry, 'hide' with the entry when it's
 // hidden or shown by hand (setHidden), 'lock' with the entry when it's locked or unlocked
-// (setLocked), 'layer' with the entry when it's put on a drawing layer (setLayer), and 'visibility'
-// when what's hidden changes at all.
+// (setLocked), 'layer' with the entry when it's put on a drawing layer (setLayer), 'phases' with the
+// entry when its construction phases change (setPhases), and 'visibility' when what's hidden changes
+// at all.
 //
 // An entry is hidden (isHidden) when it's hidden by hand, which is part of the plan and saved
 // with it, or when `concealed( entry )` says so: the Show panel (layers.js) sets that, for
@@ -165,6 +167,9 @@ export class ModelManager extends EventDispatcher {
 			// The drawing layer it's on (layers.js, cad-layers.js): its id, saved with it, or null. A new
 			// thing being placed or drawn goes on the current layer.
 			layer: typeof config.layer === 'string' && config.layer ? config.layer : config.placing ? this.currentLayer : null,
+			// The construction phases it's in (layers.js, phases.js): { from, to } (phase ids, either
+			// left out for an open end), saved with it, or null for every phase.
+			phases: normaliseRange( config.phases ),
 			footprint: new Box3().setFromObject( content ),
 			state: {
 				name: config.name ?? kind?.label ?? 'Model',
@@ -671,6 +676,18 @@ export class ModelManager extends EventDispatcher {
 
 	}
 
+	// Put an entry in construction phases ({ from, to }, phase ids), or in every phase (null). It's
+	// saved like that.
+	setPhases( entry, phases ) {
+
+		const value = normaliseRange( phases );
+		if ( JSON.stringify( entry.phases ) === JSON.stringify( value ) ) return;
+		entry.phases = value;
+		this.dispatchEvent( { type: 'phases', entry } );
+		this.refreshHidden( [ entry ] );
+
+	}
+
 	// Whether an entry is on a locked drawing layer, or of a locked kind (see the constructor).
 	isLayerLocked( entry ) {
 
@@ -770,6 +787,7 @@ export class ModelManager extends EventDispatcher {
 		if ( entry.hidden ) config.hidden = true;
 		if ( entry.locked ) config.locked = true;
 		if ( entry.layer ) config.layer = entry.layer;
+		if ( entry.phases ) config.phases = { ...entry.phases };
 		if ( entry.pivotAhead ) config.pivot = { ahead: round( entry.pivotAhead * state.scale ) };
 		if ( entry.library && ! entry.kind ) config.library = entry.library;
 		if ( entry.id ) config.id = entry.id;

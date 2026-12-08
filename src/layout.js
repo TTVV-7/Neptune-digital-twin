@@ -132,6 +132,8 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 	models.addEventListener( 'lock', save );
 	// Put on a drawing layer (layers.js): so is that.
 	models.addEventListener( 'layer', save );
+	// Put in construction phases (layers.js): so is that.
+	models.addEventListener( 'phases', save );
 	// An item given an id (models.idOf) saves it.
 	models.addEventListener( 'id', save );
 	window.addEventListener( 'pagehide', flush );
