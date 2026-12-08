@@ -3674,10 +3674,11 @@ the car was: the stakes are a book, at most 6,800 XP once, and no board.
   the find's card says so. Kept in this browser (`worlddrive.buff`), and worn only while its world's
   finds still unlock it. Multiplied onto the upgrades and held under `CAPS` (engine 1.2, turbo 1.8,
   air 1.4, springs 1.5), and off in a challenge's run as the upgrades are (`main.js`'s `rideTuning`).
-  The Moon: Moon boots (springs 1.15); Mars: Dust devil (turbo 1.15); Vesta: Vesta tumble (air 1.1);
-  Ceres: Cryovolcano (springs and turbo 1.08); Mercury: Winged wheels (engine 1.06); Venus: Greenhouse
-  turbo (turbo 1.12, engine 1.03); Phobos: Orbit hopper (springs and air 1.08); Pluto: Heart glider
-  (air 1.08, engine 1.04); Charon: Kubrick climber (springs 1.1, engine 1.04). Each has an icon in
+  All speed, as Tom asked: the engine (top speed and acceleration) and the turbo (boost). The Moon:
+  Lunar sprint (engine 1.05); Mars: Dust devil (turbo 1.15); Vesta: Vesta slingshot (engine 1.04,
+  turbo 1.08); Ceres: Brine burner (turbo 1.12, engine 1.03); Mercury: Winged wheels (engine 1.08);
+  Venus: Greenhouse turbo (turbo 1.15, engine 1.03); Phobos: Orbit dash (engine 1.06); Pluto: Nitrogen
+  rocket (engine 1.06, turbo 1.05); Charon: Kubrick cruiser (engine 1.05, turbo 1.08). Each has an icon in
   `drive/public/icons/buffs/<world>.webp` (⚡ until it's there).
 
 - **A bonus Earth drive** for each world whose every Discovery is found (Tom's pick, 2026-12-08):

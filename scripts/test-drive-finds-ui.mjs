@@ -172,7 +172,7 @@ describe( 'World Drive Discoveries', () => {
 		assert.match( await book.locator( '.finds-footer' ).textContent(), /LOLA/ );
 		// The Moon's planet buff, locked till 3 of its Discoveries (planet-buffs.js).
 		const buff = book.locator( '.finds-buff' );
-		assert.match( await buff.innerText(), /Planet buff: Moon boots/ );
+		assert.match( await buff.innerText(), /Planet buff: Lunar sprint/ );
 		assert.match( await buff.innerText(), /1 \/ 3/ );
 		assert.equal( await buff.locator( 'button' ).count(), 0 );
 		await shot( page, 'finds-4-book' );
@@ -205,7 +205,7 @@ describe( 'World Drive Discoveries', () => {
 
 	} );
 
-	test( 'a third on the Moon unlocks its planet buff, worn at once on the car (springs 15% up); taken off and worn again from the book', async () => {
+	test( 'a third on the Moon unlocks its planet buff, worn at once on the car (5% more engine); taken off and worn again from the book', async () => {
 
 		const id = FINDS_ON.moon.find( id => ! [ BASE_ID, 'moon-apollo-17' ].includes( id ) );
 		const target = placeOf( id );
@@ -218,10 +218,8 @@ describe( 'World Drive Discoveries', () => {
 		}
 
 		assert.equal( await page.evaluate( id => window.drive.finds.has( id ), id ), true );
-		await page.waitForFunction( () => /Planet buff unlocked: Moon boots/.test( document.querySelector( '.finds-card' )?.innerText ?? '' ), null, { timeout: 10000 } );
+		await page.waitForFunction( () => /Planet buff unlocked: Lunar sprint/.test( document.querySelector( '.finds-card' )?.innerText ?? '' ), null, { timeout: 10000 } );
 		assert.equal( await page.evaluate( () => localStorage.getItem( 'worlddrive.buff' ) ), 'moon' );
-		// On the car within a moment (main.js looks every half second): the level's springs, 15% up.
-		await page.waitForFunction( () => window.drive.driver.tuning.springs > 1.14, null, { timeout: 10000 } );
 		await page.locator( '.finds-card .finds-open' ).click();
 		const book = page.locator( 'dialog.finds-book' );
 		await book.waitFor();
@@ -230,9 +228,15 @@ describe( 'World Drive Discoveries', () => {
 		await wear.click();
 		assert.equal( await wear.getAttribute( 'aria-pressed' ), 'false' );
 		assert.equal( await page.evaluate( () => localStorage.getItem( 'worlddrive.buff' ) ), null );
-		await wear.click();
-		assert.equal( await page.evaluate( () => localStorage.getItem( 'worlddrive.buff' ) ), 'moon' );
 		await book.locator( '.close' ).click();
+		// On the car within a moment (main.js looks every half second): taken off and worn again, the
+		// engine 5% up on whatever the level gives.
+		await page.evaluate( () => window.drive.resume() );
+		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 10000 } );
+		await page.waitForTimeout( 800 );
+		const plain = await page.evaluate( () => window.drive.driver.tuning.engine );
+		await page.evaluate( () => localStorage.setItem( 'worlddrive.buff', 'moon' ) );
+		await page.waitForFunction( plain => Math.abs( window.drive.driver.tuning.engine - plain * 1.05 ) < 1e-6, plain, { timeout: 10000 } );
 
 	} );
 

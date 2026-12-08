@@ -14,22 +14,24 @@ export const BUFF_AT = 3;
 export const BUFF_STORAGE = 'worlddrive.buff';
 
 // Each world's buff: its name, what it does in words, and its multipliers (parts not named stay 1).
+// All speed: the engine (top speed and acceleration) and the turbo (how long boost lasts), as Tom
+// asked (2026-12-08: "things to make the car faster").
 export const BUFFS = [
-	{ world: 'moon', id: 'moon-boots', name: 'Moon boots', does: 'Jumps launch 15% higher', tuning: { springs: 1.15 } },
+	{ world: 'moon', id: 'lunar-sprint', name: 'Lunar sprint', does: '5% more top speed and acceleration', tuning: { engine: 1.05 } },
 	{ world: 'mars', id: 'dust-devil', name: 'Dust devil', does: 'Boost lasts 15% longer and refills faster', tuning: { turbo: 1.15 } },
-	{ world: 'vesta', id: 'tumble', name: 'Vesta tumble', does: 'Spin and flip 10% faster in the air', tuning: { air: 1.1 } },
-	{ world: 'ceres', id: 'cryovolcano', name: 'Cryovolcano', does: 'Jumps 8% higher, boost lasts 8% longer', tuning: { springs: 1.08, turbo: 1.08 } },
-	{ world: 'mercury', id: 'winged-wheels', name: 'Winged wheels', does: '6% more top speed and acceleration', tuning: { engine: 1.06 } },
-	{ world: 'venus', id: 'greenhouse', name: 'Greenhouse turbo', does: 'Boost lasts 12% longer, 3% more speed', tuning: { turbo: 1.12, engine: 1.03 } },
-	{ world: 'phobos', id: 'orbit-hopper', name: 'Orbit hopper', does: 'Jumps 8% higher, spins 8% faster', tuning: { springs: 1.08, air: 1.08 } },
-	{ world: 'pluto', id: 'heart-glider', name: 'Heart glider', does: 'Spins 8% faster, 4% more speed', tuning: { air: 1.08, engine: 1.04 } },
-	{ world: 'charon', id: 'kubrick-climber', name: 'Kubrick climber', does: 'Jumps 10% higher, 4% more speed', tuning: { springs: 1.1, engine: 1.04 } },
+	{ world: 'vesta', id: 'slingshot', name: 'Vesta slingshot', does: '4% more speed, boost lasts 8% longer', tuning: { engine: 1.04, turbo: 1.08 } },
+	{ world: 'ceres', id: 'brine-burner', name: 'Brine burner', does: 'Boost lasts 12% longer, 3% more speed', tuning: { turbo: 1.12, engine: 1.03 } },
+	{ world: 'mercury', id: 'winged-wheels', name: 'Winged wheels', does: '8% more top speed and acceleration', tuning: { engine: 1.08 } },
+	{ world: 'venus', id: 'greenhouse', name: 'Greenhouse turbo', does: 'Boost lasts 15% longer, 3% more speed', tuning: { turbo: 1.15, engine: 1.03 } },
+	{ world: 'phobos', id: 'orbit-dash', name: 'Orbit dash', does: '6% more top speed and acceleration', tuning: { engine: 1.06 } },
+	{ world: 'pluto', id: 'nitrogen-rocket', name: 'Nitrogen rocket', does: '6% more speed, boost lasts 5% longer', tuning: { engine: 1.06, turbo: 1.05 } },
+	{ world: 'charon', id: 'kubrick-cruiser', name: 'Kubrick cruiser', does: '5% more speed, boost lasts 8% longer', tuning: { engine: 1.05, turbo: 1.08 } },
 ];
 
 // The most any part comes to, upgrades and buff together: a little past the level track's best
 // (engine 1.15, turbo 1.6, air 1.3, springs 1.36), and air's under the three times a second the
 // Worker's scores allow (worker/drive/scores.js's RATE).
-export const CAPS = Object.freeze( { engine: 1.2, turbo: 1.8, air: 1.4, springs: 1.5 } );
+export const CAPS = Object.freeze( { engine: 1.25, turbo: 1.85, air: 1.4, springs: 1.5 } );
 
 export function buffOf( world ) {
 
