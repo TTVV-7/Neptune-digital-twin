@@ -227,7 +227,10 @@ AutoCAD's PLAN view, in the editor: straight down, north up, drawn to scale.
   arrow is hidden meanwhile.
 - **Panning and zooming:** drag the ground to pan (the ground under the pointer stays under it), or
   right- or middle-drag anywhere, even over an item. The wheel or a trackpad pinch zooms about the
-  cursor: the ground under it stays put (**Shift** for bigger steps). **W A S D** or the arrows pan
+  cursor: the ground under it stays put (**Shift** for bigger steps). A wheel notch goes 15 % of the
+  way (Shift 40 %), in plan view and in 3D; a trackpad's two-finger scroll counts 200 px a notch and
+  its pinch 50 px, and close up each small movement moves only its share of the 1 m least step
+  (`src/zoom.js`, `ZOOM` in `src/config.js`), so a swipe near a small model doesn't fly through it. **W A S D** or the arrows pan
   (**Shift** faster), **Q** zooms out and **E** in. From about 4 m to 10 km top to bottom. There's
   no walking, flying or looking round in plan view, and a click on the ground doesn't capture the
   mouse: it lets go of what's selected.
@@ -441,6 +444,58 @@ flattening, the terrain and the surface so they agree):
   floor and one keeping what's overhead shifted 1 m whole. And ground read from the coarsest tiles
   (1,500 m up) while a follow area reads its smoothed ground: it never goes up, and settles when
   the readings are right again.
+
+## Joining existing structures into one solid (December 2026)
+
+Existing work that's one mass on site (an old footing, the grade beams on it, a pedestal through
+them) can be drawn as one solid, with no seams where the pieces meet, as Shapr3D's union does
+(`src/join-design.js`, `src/join-solids.js`).
+
+- **Join:** select two or more existing structures (Shift+click, or a box) and press **Join** in the
+  edit bar. Each gets the same `joined` name (J1, J2...), saved with it. Once they're all in one join
+  the button is **Separate**. Either is one step to undo.
+- **What's drawn:** the union, in the first piece's colour and hatch: cut into bands at every level
+  where a piece starts or stops, each band's outline the union of the pieces crossing it
+  (`polygon-clipping`; pieces apart in a band stay apart), bands the same as the one under them
+  merged, and only the real edges (where it steps in or out, its bottom and top, its upright
+  corners). The pieces are still there, drawn invisibly: they're what's clicked, selected, moved and
+  changed, and the union follows within a quarter of a second.
+- **Nothing else changes:** each piece keeps its levels, its faces to cast against and dowel into,
+  its demo and its takeoff, so what refers to it is as it was. A demo piece, and what's above a
+  piece's cut, isn't joined: it's drawn red as before. A join with only one piece shown (the others
+  hidden, or in another phase) is drawn as that piece alone.
+- **Claude:** `edit_item` sets `joined` on an existing structure (null takes it out).
+
+## Moving, push/pull arrows, faces and snapping (December 2026)
+
+Shapr3D-style direct editing over one selected item (`src/handles.js`, `src/lift.js`; not over
+several, not on a locked item, not in an elevation):
+- **Move arrows** from the middle of its base: red east, green north, and blue up (a library item,
+  or a kind with `lift`: footings, walls, columns, slabs and extruded pours). Each reaches out past
+  the item's side (or top) and is hidden while seen end on (the up arrow in plan view). Dragging one
+  moves the item along it only, following the pointer, in 0.05 m steps (0.005 m with Shift); the
+  label says how far ("east 1.250 m", the bottom's EL for up).
+- **Push/pull** (orange-ringed, on a pour's top): drag it up or down to set its height, its bottom
+  kept (`lift.top`: a footing's depth, a wall's, column's or extruded pour's height, a slab's
+  thickness, within the P panel's limits; not on an extruded pour of steps).
+- **Up and down** on a pour sets its bottom at a level (`lift.bottom`: levelBy `level` and
+  `bottom`, a slab's `soffit`; not a slab on grade); on a library item it leaves the ground (`snap`
+  off) at its own height.
+- **Exact values:** while an arrow is held, type a number (`1.25`, `-0.3`, `1250 mm`) and press
+  **Enter**: it moves exactly that far (push/pull: that height) and lets go; **Esc** puts it back. A
+  click on an arrow opens a box by it to type the same. Each change is one undo step.
+- **Faces** (`src/faces.js`): a click on the item already selected picks the face under the
+  pointer, outlined in orange. A side (of an outline drawn by its points: extruded pours, slabs,
+  flatten areas; or of a rectangle: pad footings, columns, laydown areas, pits) gets an orange arrow
+  out of it: dragged, the side moves in or out along it, an outline's neighbouring sides kept on
+  their lines (their corners slide along them), a rectangle's opposite side kept. A pour's top is
+  the push/pull arrow; its bottom gets an arrow down that lowers or raises the bottom, its top kept.
+- **Snapping:** a drag along any of these arrows snaps (within 8 px) to what's within 60 m: one of
+  its corners (or the pushed face) lined up with another item's corner along the arrow, or, up and
+  down, its bottom or top level with another's top or bottom (a pour's levels, else its box). The
+  label says "to P2" (or "P2 top"); hold **Alt** not to snap.
+- **Tests:** `npm run test:lift`, `npm run test:faces` (faces, pushing them, snapping) and
+  `npm run test:gizmo-ui`.
 
 ## Flatten areas: any shape, by its points
 
@@ -1054,9 +1109,11 @@ below grade, dowels and anchor rods, trenches, manholes, what's in a pit (`src/s
   ones kept in the cache out of view, so a coarse tile coming back when you zoom out is see-through
   too), a blank site's ground or the stand-in, and the earthworks (looked over twice a second while
   it's on, for ground made since). Off, every material it changed is put back exactly as it was,
-  cached tiles included. Each item reaching more than 0.1 m below the ground under its middle is
-  outlined in yellow over everything, so it's seen through the ground and through what's in front
-  of it. Where the ground isn't there to read yet (a project opening before Google's tiles are in),
+  cached tiles included. Each item reaching more than 0.1 m below the ground under its middle can be
+  outlined in yellow over everything (**Shift+I**), so it's seen through the ground and through
+  what's in front of it. The outlines are off unless asked for (December 2026: on a dig full of
+  existing work they cluttered it more than they helped); they're still made, so Shift+I shows them
+  at once. Where the ground isn't there to read yet (a project opening before Google's tiles are in),
   it's looked for again until it is, rather than taken as nothing below.
 - **Getting down there:** flying, the camera passes through the ground to look up at the underside;
   the wheel zooms to what's under the cursor through the ground (to a buried footing, not the
@@ -1574,6 +1631,16 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
     pulled forward with polygon offset over the 2.5 cm lift (no z-fighting), no plate behind it; its
     see-through texels take the nearest visible pixel's colour (a saved PNG keeps none for them), so
     filtering and mip levels leave no dark or light ring. The same in the editor and on share links.
+- **Claude (MCP), editing in place (`edit_item`, December 2026):** an item's settings changed where it
+  is, keeping its index, id, phases, layer and what's set in it or stands on it (anchor rods, walls
+  and columns), rather than `remove_items` and adding it again: pours (footings, walls, slabs,
+  columns), extruded pours, existing structures, trenches, manholes, anchor rods and section lines
+  (`EDITABLE` in `worker/drive/mcp.js`: each kind's own normaliser and saver, as the editor keeps
+  them). With `index` alone it lists the item's settings by their saved (camelCase) names, defaults
+  included; with `set: { name: value }` it changes those, clamped as the editor clamps them, the
+  reply saying what each became and any it couldn't take as asked; `null` puts one back to its
+  default; an unknown name is refused. Not a locked item. Tested in
+  `scripts/test-build-mcp-concrete.mjs`.
 - **Claude (MCP):** `https://worlddrive.app/mcp` is an MCP server (`worker/drive/mcp.js`), Build Pro
   and the owner only. Claude finds it as a custom connector: it registers itself, the person signs
   in on worlddrive.app and allows it (`worker/drive/oauth.js`: OAuth 2.1 with PKCE, codes and tokens

@@ -540,3 +540,52 @@ test( 'move_item and remove_items: a column standing on a footing moves and turn
 	assert.equal( ( await listed() ).items.length, before );
 
 } );
+
+test( 'edit_item: an extruded pour changed in place keeps its index, its id and the rods set in it', async () => {
+
+	const square = ( e, n, w ) => [ { east: e - w / 2, north: n - w / 2 }, { east: e + w / 2, north: n - w / 2 }, { east: e + w / 2, north: n + w / 2 }, { east: e - w / 2, north: n + w / 2 } ];
+	let { items, version } = await listed();
+	ok( await tool( 'add_concrete_batch', { project_id: project, version, elements: [
+		{ element: 'extrude', points: square( 70, 0, 2 ), bottom: 0, height: 1, label: 'PED9' },
+		{ element: 'embed', into: '$0', rows: 2, cols: 2, spacing: 0.3, label: 'AR9' },
+	] } ) );
+	( { items, version } = await listed() );
+	const at = items.findIndex( i => i.label === 'PED9' );
+	const count = items.length;
+
+	// Index alone: its settings, by name, nothing saved.
+	const shown = ok( await tool( 'edit_item', { project_id: project, version, index: at } ) );
+	assert.equal( shown.value.settings.height, 1 );
+	assert.equal( shown.value.settings.levelBy, 'level' );
+	assert.equal( ( await listed() ).version, version );
+
+	// Taller, and bars for its faces both ways: both entries stand.
+	const edited = ok( await tool( 'edit_item', { project_id: project, version, index: at, set: { height: 1.5, bars: { faces: [ { face: 'all', size: '20M', spacing: 0.2, horizontal: false }, { face: 'all', size: '15M', spacing: 0.3, vertical: false } ] } } } ) );
+	assert.match( edited.text, /Edited PED9 in place: height 1 -> 1\.5/ );
+	( { items, version } = await listed() );
+	assert.equal( items.length, count, 'nothing added or taken away' );
+	assert.equal( items[ at ].label, 'PED9' );
+	assert.ok( items.some( i => i.label === 'AR9' ), 'the anchor rods are still set in it' );
+	const settings = ( await tool( 'edit_item', { project_id: project, version, index: at } ) ).value.settings;
+	assert.equal( settings.height, 1.5 );
+	assert.equal( settings.bars.faces.length, 2 );
+
+	// Kept within limits, said so; an unknown name refused; null back to the default.
+	const clamped = ok( await tool( 'edit_item', { project_id: project, version, index: at, set: { height: 99 } } ) );
+	assert.match( clamped.text, /height 1\.5 -> 30 \(asked 99\)/ );
+	( { version } = await listed() );
+	const unknown = await tool( 'edit_item', { project_id: project, version, index: at, set: { colour: 'red' } } );
+	assert.ok( unknown.error );
+	assert.match( unknown.text, /colour: not a setting of PED9/ );
+	ok( await tool( 'edit_item', { project_id: project, version, index: at, set: { bars: null } } ) );
+	( { version } = await listed() );
+	assert.equal( ( await tool( 'edit_item', { project_id: project, version, index: at } ) ).value.settings.bars, null );
+
+	// Not something it doesn't edit.
+	ok( await tool( 'add_laydown_area', { project_id: project, east: 70, north: 10, width: 5, length: 5, label: 'LD9' } ) );
+	( { items, version } = await listed() );
+	const note = await tool( 'edit_item', { project_id: project, version, index: items.length - 1, set: { label: 'LD10' } } );
+	assert.ok( note.error );
+	assert.match( note.text, /isn't one edit_item changes/ );
+
+} );

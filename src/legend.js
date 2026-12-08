@@ -175,7 +175,9 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 
 		const seeBelow = getSeeBelow?.();
 		if ( ! seeBelow || ! ( BUILD_APP || seeBelow.on || seeBelow.anyBelow ) ) return [];
-		return [ [ [ 'I' ], seeBelow.on ? 'Below ground is shown: I makes the ground solid' : 'Below ground: see through the ground' ] ];
+		const rows = [ [ [ 'I' ], seeBelow.on ? 'Below ground is shown: I makes the ground solid' : 'Below ground: see through the ground' ] ];
+		if ( seeBelow.on ) rows.push( [ [ 'Shift', '+', 'I' ], seeBelow.lines ? 'Below ground: no outlines' : 'Below ground: outline what\'s under it' ] );
+		return rows;
 
 	}
 
@@ -383,6 +385,8 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 		const closed = points && kind.resize.closed;
 		return { title: `Selected: ${ entry.state.name ?? '' }`, rows: [
 			[ [ '~Drag' ], 'Move it' ],
+			[ [ '~Drag' ], 'An arrow: move it east, north or up, or push/pull a face (a number, Enter: exactly)' ],
+			[ [ '~Click' ], 'It again: pick a face to push or pull' ],
 			...turns ? [ [ [ '~Drag' ], 'The round handle: rotate' ] ] : [],
 			...fixed ? [ [ [ '~Drag' ], 'A dot: move that point' ] ] : closed ? [
 				[ [ '~Drag' ], 'A dot: move that corner' ],

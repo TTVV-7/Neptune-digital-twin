@@ -1,5 +1,6 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, Mesh, MeshBasicMaterial, ShapeUtils, Vector2 } from 'three';
+import { BufferGeometry, DoubleSide, Vector3, Float32BufferAttribute, Group, LineBasicMaterial, Mesh, MeshBasicMaterial, ShapeUtils, Vector2 } from 'three';
 import { registerKind } from './kinds.js';
+import { EXTRUDE_LIFT, pourLift } from './lift.js';
 import { useFastRaycast } from './raycast.js';
 import { drawnAfterGround } from './models.js';
 import { Parts } from './shoring-models.js';
@@ -9,6 +10,7 @@ import { insidePolygon, isSimple, nearestOnPolygon, perimeter, polygonArea } fro
 import { EXPOSURE_OPTIONS, FC, FT2, LB } from './concrete-sizes.js';
 import { BAR_OPTIONS, BARS } from './rebar-sizes.js';
 import { againstOf, facesText } from './against-design.js';
+import { BULKHEAD_PLY, BULKHEAD_STUD, KEYWAY, bulkheadsText, parseBulkheads } from './bulkhead-design.js';
 import { elevationText } from './datum.js';
 import { solidInto, solidOutlines, verifyTag } from './extrude-models.js';
 import { EXTRUDE, EXTRUDE_FORMS, EXTRUDE_LEVEL_BY, EXTRUDE_STATUSES, STAGES, demoOf, extrudeFaces, extrudeFlags, extrudeForms, extrudeLevels, extrudeOrder, extrudeRebar, extrudeShape, nextExtrudeLabel, normaliseExtrude, saveExtrude } from './extrude-design.js';
@@ -152,7 +154,28 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 			}
 
 			const tiers = tiersOf( entry.params );
-			const plans = formStage ? extrudeForms( entry.params, levels, { ground: entry.state.up } ).tiers : [];
+			const forms = formStage ? extrudeForms( entry.params, levels, { ground: entry.state.up } ) : null;
+			const plans = forms?.tiers ?? [];
+			// Its bulkheads (bulkhead-design.js): their ply, studs and keyway, with the forms.
+			if ( forms?.bulkheads?.list.length ) {
+
+				const parts = new Parts();
+				for ( const b of forms.bulkheads.list ) buildBulkhead( parts, b );
+				const group = parts.build();
+				group.name = 'forms';
+				for ( const mesh of group.children ) {
+
+					mesh.name = 'forms';
+					mesh.castShadow = mesh.receiveShadow = true;
+
+				}
+
+				useFastRaycast( group );
+				drawnAfterGround( group );
+				content.add( group );
+
+			}
+
 			for ( const { tier, plan } of plans ) {
 
 				const parts = new Parts();
@@ -276,6 +299,7 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 		buildOnly: true,
 		shownOutsideBuild: () => true,
 		contains: ( entry, point ) => insidePolygon( entry.params.points, point.x, - point.z ) || nearestOnPolygon( entry.params.points, point.x, - point.z )[ 2 ] <= CLICK_REACH,
+		lift: { ...pourLift( EXTRUDE_LIFT, 'bottom', { stepped: params => !! params.steps } ), levels: entry => levelsOf( entry ), el },
 		fields: [
 			{ key: 'label', label: 'label', type: 'text', section: 'Size' },
 			{ key: 'status', label: 'status', options: EXTRUDE_STATUSES, section: 'Size' },
@@ -303,6 +327,15 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 			{ key: 'exposure', label: 'exposure (CSA A23.1)', options: EXPOSURE_OPTIONS, section: 'Concrete', when: isNew },
 			{ key: 'forms', label: 'forms', options: EXTRUDE_FORMS, section: 'Forms', when: isNew },
 			{ key: 'against', label: 'cast against (faces: 1, 3 or all)', type: 'text', section: 'Forms', when: isNew, get: params => facesText( params.against ), patch: value => ( { against: againstOf( value ) } ) },
+			// Construction joints: faces formed by a bulkhead, a keyway and dowels through it.
+			{ key: 'bulkheads', label: 'bulkheads (2 keyway 15M@300 x600; 4)', type: 'text', section: 'Forms', when: isNew, get: params => bulkheadsText( params.bulkheads ),
+				patch: value => {
+
+					const { list, bad } = parseBulkheads( value );
+					if ( bad.length ) toast?.( `Bulkheads as "2", "2 no keyway" or "2 keyway 15M@300 x600" (a face, its keyway, dowels through it at a spacing sticking out so far, mm); ${ bad.join( '; ' ) } isn't one.` );
+					return { bulkheads: list };
+
+				} },
 			// A plain mat or two (no bars as drawn), or its bars as drawn: a cage (each face both
 			// ways, top and bottom mats, U-bars at the edges), face by face, top, bottom and mid mats.
 			...[ 'csa', 'aci' ].map( code => ( { key: 'barSize', label: 'bars', options: BAR_OPTIONS( code ), section: 'Rebar', when: params => isNew( params ) && ! params.bars && params.code === code } ) ),
@@ -508,6 +541,31 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 // Its tiers from y = 0 up (fit() raises it to its bottom): new concrete, existing hatched grey, demo
 // red; cut, existing below and demo above. Outlines round each tier, a see-through cap to click it
 // by, and VERIFY ON SITE over it when tagged.
+// A bulkhead on a face (bulkhead-design.js's list entry): its ply just outside the face, 2x4 studs
+// upright on it, and the keyway on its inside along the joint's long way. ( u, y, -v ) as the bars.
+const BULKHEAD_PAINT = FORM_PAINT.h20End;
+function buildBulkhead( parts, b ) {
+
+	const at = ( s, y, d ) => new Vector3( b.a[ 0 ] + b.dir[ 0 ] * s + b.out[ 0 ] * d, y, - ( b.a[ 1 ] + b.dir[ 1 ] * s + b.out[ 1 ] * d ) );
+	const out = new Vector3( b.out[ 0 ], 0, - b.out[ 1 ] );
+	const along = new Vector3( b.dir[ 0 ], 0, - b.dir[ 1 ] );
+	const mid = b.from + b.height / 2;
+	parts.beam( BULKHEAD_PAINT, at( 0, mid, BULKHEAD_PLY / 2 ), at( b.length, mid, BULKHEAD_PLY / 2 ), out, BULKHEAD_PLY, b.height );
+	const d = BULKHEAD_PLY + BULKHEAD_STUD.d / 2;
+	for ( let i = 0; i < b.studs; i ++ ) {
+
+		const s = Math.min( b.length - BULKHEAD_STUD.b / 2, Math.max( BULKHEAD_STUD.b / 2, b.length * i / ( b.studs - 1 ) ) );
+		parts.beam( FORM_PAINT.stud, at( s, b.from, d ), at( s, b.from + b.height, d ), along, BULKHEAD_STUD.b, BULKHEAD_STUD.d );
+
+	}
+
+	if ( ! b.keyway ) return;
+	const k = - KEYWAY.depth / 2;
+	if ( b.keyway.along === 'level' ) parts.beam( FORM_PAINT.waler, at( BULKHEAD_PLY, mid, k ), at( b.length - BULKHEAD_PLY, mid, k ), out, KEYWAY.depth, KEYWAY.width );
+	else parts.beam( FORM_PAINT.waler, at( b.length / 2, b.from, k ), at( b.length / 2, b.from + b.height, k ), out, KEYWAY.depth, KEYWAY.width );
+
+}
+
 function buildExtrude( params ) {
 
 	const group = new Group();

@@ -11,7 +11,9 @@ import { BUILD_APP } from './product.js';
 // (a pour's concrete, an existing structure, an extruded pour, a manhole, a trench's pipe; your own
 // models whole) is outlined thinly over everything, its silhouette and sharp edges only, so it's
 // found through what's in front. Forms, stakes and bars aren't outlined: they'd make a buried
-// footing a solid mass of lines.
+// footing a solid mass of lines. The outlines are off unless asked for (Shift+I, or the toast's
+// note): seen through the ground, the work itself is enough, and the lines only cluttered it
+// (December 2026). They're still made, so they're there the moment they're switched on.
 // Flying, the camera goes through the ground (walking, it's still there to stand on), the wheel
 // zooms through it to what's under the cursor (zoom.js), and a click on the ground passes through
 // it to what's under it.
@@ -67,6 +69,8 @@ const outlineMaterial = new LineBasicMaterial( { color: OUTLINE_COLOUR, transpar
 export function setUpSeeBelow( { tiles = null, getGround, models, controls, layers = null, scene, onUpdate, toast = () => {} } ) {
 
 	let on = false;
+	// The outlines drawn too (Shift+I): off unless asked for.
+	let lines = false;
 	let dirty = true;
 	// Whether anything placed reaches below the ground: the Show panel's row and the Controls' I are
 	// listed only then (or while it's on).
@@ -261,14 +265,14 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 		on = value;
 		models.seeBelow = on;
 		applyGround();
-		outlines.visible = on;
+		outlines.visible = on && lines;
 		dirty = true;
 		wait = 0;
 		if ( on ) remake();
 		document.body.classList.toggle( 'see-below', on );
 		button.setAttribute( 'aria-pressed', String( on ) );
 		if ( say ) toast( on
-			? `Below ground: the ground is see-through, and what's below it outlined${ api.outlined ? ` (${ api.outlined })` : '' }. Zoom or fly down through it. I (or Below ground) puts it back`
+			? `Below ground: the ground is see-through${ api.outlined ? ` over ${ api.outlined === 1 ? '1 item' : `${ api.outlined } items` }` : '' }. Zoom or fly down through it. Shift+I outlines them; I (or Below ground) puts the ground back`
 			: 'The ground is solid again' );
 
 	};
@@ -278,7 +282,7 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 	button.type = 'button';
 	button.id = 'below-toggle';
 	button.setAttribute( 'aria-pressed', 'false' );
-	button.title = 'Below ground: the ground see-through, and what\'s under it (footings, existing foundations, grade beams, pipes) outlined (I)';
+	button.title = 'Below ground: the ground see-through, so what\'s under it (footings, existing foundations, grade beams, pipes) shows (I; Shift+I outlines it too)';
 	button.innerHTML = 'Below ground <kbd>I</kbd>';
 	button.addEventListener( 'click', () => {
 
@@ -325,7 +329,19 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 			return anyBelow;
 
 		},
-		// How many items are outlined below the ground now.
+		// Whether the outlines are drawn (Shift+I), and switching them.
+		get lines() {
+
+			return lines;
+
+		},
+		setLines( value ) {
+
+			lines = !! value;
+			outlines.visible = on && lines;
+
+		},
+		// How many items are outlined below the ground now (drawn or not).
 		get outlined() {
 
 			return [ ...made.values() ].filter( group => group.children.length ).length;
@@ -354,6 +370,14 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 	window.addEventListener( 'keydown', e => {
 
 		if ( e.code !== 'KeyI' || e.repeat || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey ) return;
+		if ( e.shiftKey ) {
+
+			api.setLines( ! lines );
+			if ( ! on && lines ) api.set( true );
+			else toast( lines ? 'Below ground: what\'s under the ground outlined too' : 'Below ground: no outlines' );
+			return;
+
+		}
 		api.toggle();
 
 	} );

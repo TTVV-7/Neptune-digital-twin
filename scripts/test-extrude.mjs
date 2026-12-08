@@ -325,3 +325,18 @@ test( 'chamfer strip only on formed edges: none along faces cast against the ear
 	near( extrudeForms( sloped, extrudeLevels( sloped, 0 ) ).chamfer.sloped, 6 * 0.1 * Math.SQRT2 );
 
 } );
+
+test( 'two bars.faces entries for the same faces, one vertical and one horizontal, both stand', () => {
+
+	const p = normaliseExtrude( { points: SQUARE, height: 1, bars: { faces: [ { face: 'all', size: '20M', spacing: 0.2, horizontal: false }, { face: 'all', size: '15M', spacing: 0.3, vertical: false } ] } } );
+	const layers = new Set( extrudeRebar( p ).bars.map( b => `${ b.layer.replace( /face \d+ /, '' ) } ${ b.size }` ) );
+	assert.ok( layers.has( 'verticals 20M' ), [ ...layers ].join( ', ' ) );
+	assert.ok( layers.has( 'horizontals 15M' ), [ ...layers ].join( ', ' ) );
+	// A later entry for one face only changes what it names there.
+	const q = normaliseExtrude( { points: SQUARE, height: 1, bars: { faces: [ { face: 'all', size: '20M', spacing: 0.2 }, { face: 2, size: '25M', spacing: 0.2, horizontal: false } ] } } );
+	const sizes = extrudeRebar( q ).bars.map( b => `${ b.layer } ${ b.size }` );
+	assert.ok( sizes.some( s => s.startsWith( 'face 2 verticals 25M' ) ) );
+	assert.ok( sizes.some( s => s.startsWith( 'face 2 horizontals 20M' ) ) );
+	assert.ok( sizes.some( s => s.startsWith( 'face 1 verticals 20M' ) ) );
+
+} );

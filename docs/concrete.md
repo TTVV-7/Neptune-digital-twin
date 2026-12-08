@@ -316,6 +316,27 @@ outline, as a footing's side boards, no deck or shores.
 - **Braces**: two pipe braces at right angles on plan (four over 4.5 m), to 2/3 of the height at
   60°, down to the ground beside a pad it stands on.
 
+### Bulkheads (construction joints, December 2026)
+
+An extruded pour's face can be marked a construction joint, where this pour stops and the next one
+(or the next lift) carries on (`src/bulkhead-design.js`). Its usual forms come off that face and a
+bulkhead forms it instead: 19 mm ply on 2x4 studs at 400, drawn yellow so it stands out from the
+pour's other forms; a keyway (a 2x4, 38 x 89) on the ply's inside along the joint's long way, in the
+middle of the face; and, where given, dowels through the ply at a spacing from 75 mm in, sticking out
+for the next pour (as far into this one), counted in its bars as mark BH*n* by size.
+
+- **P panel:** Forms, **bulkheads**: a face each, split by `;`, as `2` (a keyway, no dowels),
+  `2 no keyway`, or `2 keyway 15M@300 x600` (dowels 15M at 300 mm, 600 mm out). Faces are numbered as
+  for **cast against**.
+- **Counted:** the form contact is the same (the bulkhead forms that face), its ply sheets, studs and
+  keyway metres are added, the forms' line says `bulkheads face 2: 1.80 m² of bulkhead, keyway 1.46 m,
+  20 15M dowels (37.7 kg)`, and a note gives the joint's preparation (CSA A23.1-19 6.3.9; ACI 347R-14).
+- **Cast against wins:** a face that's also cast against has no bulkhead, and a warning says so; a
+  face number the pour hasn't is warned too.
+- **Claude:** `add_concrete` extrude takes `bulkheads` (a list of `{ face, keyway, size, spacing,
+  projection }` or the P panel's words), `edit_item` sets them in place, and `get_project` reports
+  each face's area, keyway and dowels.
+
 ## The concrete
 
 - **Strength:** 20 to 50 MPa (2900 to 7250 psi), 25 by default.
@@ -640,7 +661,8 @@ topmost tier's top edges), `chamferBottom` (the lowest's) and `chamferVertical` 
   straight and clipped to each tier's outline, 75 mm up and 50 mm in. Or **as drawn** (`bars`, which
   replaces the mats): `cage { size, spacing, faceSize?, faceSpacing? }` (each face both ways, top and
   bottom mats, U-bars over the top and bottom edges), `faces: [ { face: n | 'all', size, spacing,
-  vertical?, horizontal? } ]`, `top`, `bottom`, `mid: [ { at (m over its bottom), size, spacing } ]`,
+  vertical?, horizontal? } ]` (in order, each setting only the faces and directions it names: an
+  `'all'` entry for the verticals and another for the horizontals both stand), `top`, `bottom`, `mid: [ { at (m over its bottom), size, spacing } ]`,
   `cover` (default 75 mm against earth, 50 mm formed; 50 mm under it set on concrete, else 75).
   Every bar is laid tier by tier inside each tier's outline (a face bar once at a corner) and drawn in
   3D at the **bars only** and **formed** stages (`stage`, as pours); the weight by size is in its

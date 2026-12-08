@@ -3,12 +3,17 @@ import { ZOOM } from './config.js';
 import { blocks } from './walk.js';
 import { setFromView } from './view-ray.js';
 
-// Wheel movement (pixels) that makes one notch of a mouse wheel. A trackpad sends many small
-// movements instead, which zoom smoothly. Wheels that count in lines (Firefox) count LINE pixels a line.
+// Wheel movement (pixels) that makes one notch of a mouse wheel. Wheels that count in lines
+// (Firefox) count LINE pixels a line.
 const NOTCH = 100;
 const LINE = 16;
+// A trackpad's two-finger scroll sends many small movements (and keeps going after the fingers lift),
+// adding up to far more than a wheel's notches for the same feel: it takes TRACKPAD pixels a notch.
+// A movement smaller than TRACKPAD_BELOW pixels, or not a whole number, counts as a trackpad's.
+const TRACKPAD = 200;
+const TRACKPAD_BELOW = 50;
 // A trackpad pinch arrives as the wheel with Ctrl, in smaller movements: they count this many times.
-const PINCH = 4;
+const PINCH = 2;
 // One event never zooms more than this many notches, however hard the wheel was flicked.
 const MAX_NOTCHES = 3;
 // Nothing under the cursor (the sky): zoom along its ray as if there were ground this many times
@@ -63,7 +68,8 @@ export function setUpZoom( { canvas, camera, controls, driver, getColliders } ) 
 		// Plan view zooms its own way: about the ground under the cursor, straight down (plan-view.js).
 		if ( controls.plan ) return controls.plan.zoomAt( x, y, notches, bigger );
 		const step = bigger ? ZOOM.shiftStep : ZOOM.step;
-		controls.zoom( pointAt( x, y ), ( 1 - step ) ** - notches );
+		// A trackpad's small movements each move a matching share of the least step, not all of it.
+		controls.zoom( pointAt( x, y ), ( 1 - step ) ** - notches, ZOOM.minStep * Math.min( 1, Math.abs( notches ) ) );
 
 	}
 
@@ -84,7 +90,9 @@ export function setUpZoom( { canvas, camera, controls, driver, getColliders } ) 
 		const delta = e.deltaY || ( e.shiftKey ? e.deltaX : 0 );
 		if ( delta === 0 ) return;
 		const pixels = delta * ( e.deltaMode === 1 ? LINE : e.deltaMode === 2 ? window.innerHeight : 1 );
-		const notches = MathUtils.clamp( pixels / NOTCH * ( e.ctrlKey ? PINCH : 1 ), - MAX_NOTCHES, MAX_NOTCHES );
+		const trackpad = e.deltaMode === 0 && ( Math.abs( delta ) < TRACKPAD_BELOW || ! Number.isInteger( delta ) );
+		const per = e.ctrlKey ? NOTCH / PINCH : trackpad ? TRACKPAD : NOTCH;
+		const notches = MathUtils.clamp( pixels / per, - MAX_NOTCHES, MAX_NOTCHES );
 		zoomAt( e.clientX, e.clientY, notches, e.shiftKey );
 
 	}, { passive: false } );

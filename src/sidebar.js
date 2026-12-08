@@ -27,6 +27,7 @@ import { createHandles, toScreen } from './handles.js';
 import { createToolbar } from './toolbar.js';
 import { createHistory } from './history.js';
 import { createEditBar } from './edit-bar.js';
+import { joinOf, nextJoinLabel } from './join-design.js';
 import { clipboardOf, clipboardText, libraryIdsOf, middleOf, parseClipboard, pastedConfigs, readStoredClipboard, storeClipboard } from './clipboard.js';
 import { withFollowers } from './follow.js';
 import { resolveItem } from './layout.js';
@@ -239,6 +240,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		paste: () => paste( null ),
 		duplicate: () => duplicateSelection(),
 		lock: () => toggleLock(),
+		join: () => toggleJoin(),
 		undo: () => history.undo(),
 		redo: () => history.redo(),
 	} );
@@ -1305,6 +1307,42 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	}
 
+	// Join (the edit bar): existing structures selected, drawn as one solid (join-solids.js), each
+	// kept as itself; or Separate, once all of them are in one join already. One step to undo.
+	const joinable = entry => entry.kind === 'existing-structure' && entry.params?.status !== 'demo';
+	function joinState() {
+
+		const pieces = selection.filter( joinable );
+		if ( pieces.length < 2 && ! pieces.some( e => joinOf( e.params.joined ) ) ) return null;
+		const names = new Set( pieces.map( e => joinOf( e.params.joined ) ) );
+		return names.size === 1 && ! names.has( null ) ? 'separate' : pieces.length >= 2 ? 'join' : null;
+
+	}
+
+	function toggleJoin() {
+
+		const how = joinState();
+		if ( ! how ) return;
+		const pieces = unlockedOf( selection.filter( joinable ), how === 'join' ? 'join' : 'separate', how === 'join' ? 'joined' : 'separated' );
+		if ( ! pieces.length ) return;
+		const before = pieces.map( stateOf );
+		let name = null;
+		if ( how === 'join' ) {
+
+			const taken = models.entries.map( e => joinOf( e.params?.joined ) ).filter( Boolean );
+			name = pieces.map( e => joinOf( e.params.joined ) ).find( Boolean ) ?? nextJoinLabel( taken );
+
+		}
+
+		for ( const entry of pieces ) models.setParams( entry, { joined: name ?? undefined } );
+		const label = how === 'join' ? `join ${ itemCount( pieces.length ) }` : `separate ${ itemCount( pieces.length ) }`;
+		recordTransform( label, pieces, before );
+		toast( how === 'join'
+			? `Joined ${ itemCount( pieces.length ) } into one solid (${ name }): each is still its own item to select and change. Separate puts them apart`
+			: `Separated ${ itemCount( pieces.length ) }: each drawn on its own again` );
+
+	}
+
 	// Those of `entries` that aren't locked, to be changed. Any that are locked stay as they are,
 	// and a toast says so: `verb` (move) when that's all of them, `done` (moved) when it's some.
 	function unlockedOf( entries, verb, done ) {
@@ -1648,6 +1686,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	// arrives as a pointermove, not a pointerup, so presses end whenever it is no longer down.
 	function endPress( e ) {
 
+		if ( dragging?.again && ! dragging.moved ) handles.pickFace( dragging.entry, dragging.again );
 		finishDrag();
 		if ( boxing ) finishBox( e );
 		if ( drawing?.start ) finishDrawing( e );
@@ -1787,6 +1826,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		if ( hit ) {
 
+			// A click on what's already selected (alone) picks the face under the pointer (handles.js).
+			const again = hit.entry === selected && selection.length <= 1 ? hit.point.clone() : null;
 			// One of several selected: they all move together.
 			const together = selection.length > 1 && selection.includes( hit.entry );
 			if ( ! together && hit.entry !== selected ) select( hit.entry, ! mouse );
@@ -1824,6 +1865,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 			const ground = groundPoint( e.clientX, e.clientY, members.map( m => m.pivot ) ) ?? hit.point;
 			dragging = {
+				again,
 				entry: hit.entry,
 				members,
 				kept: together ? selection.length - members.length : 0,
@@ -2618,6 +2660,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 				boxing: boxMode,
 				selected: selection.length,
 				locked: selection.length > 0 && selection.every( e => e.locked ),
+				join: joinState(),
 				canPaste: !! clipboard || hasStoredClipboard(),
 				undo: history.undoLabel,
 				redo: history.redoLabel,

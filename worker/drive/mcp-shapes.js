@@ -11,6 +11,7 @@ import { normaliseDatum } from '../../src/datum.js';
 import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { DEFLECTION, EXPOSURES, FC, FT2, LB } from '../../src/concrete-sizes.js';
 import { DEMO_DENSITY, againstOf, pourShape } from '../../src/concrete-design.js';
+import { bulkheadsOf, parseBulkheads } from '../../src/bulkhead-design.js';
 import { sizeText } from '../../src/rebar-sizes.js';
 import { extrudeWorks, fixedLevels, levelsOf, onTopOf, platesOn, ringsOnSite, tiersOnSite, topUnder } from '../../src/pour-works.js';
 import { EXISTING, existingDemo, existingLevels, existingNotes, existingShape, normaliseExisting, saveExisting } from '../../src/existing-design.js';
@@ -90,9 +91,10 @@ export function shapeTools( tools, kit ) {
 			props.element = { ...props.element, enum: [ ...props.element.enum, 'extrude' ] };
 			// Merged with what add_concrete's own say (its top, top_el, height), not over them.
 			for ( const [ key, value ] of Object.entries( { outline_from: outlineFrom, path_from: pathFrom, steps: stepsSchema, chamfer: chamferSchema, top: { type: 'number', description: 'an extrude\'s top (m above the site point), with bottom or alone with height' }, top_el: { type: 'number', description: 'top as a geodetic EL' }, height: { type: 'number', description: 'an extrude\'s, m' }, ...existingExtras } ) ) props[ key ] = described( props[ key ], value );
+			props.bulkheads = { anyOf: [ { type: 'string' }, { type: 'array', items: { type: 'object' } } ], description: 'an extrude\'s construction joints: faces formed by a bulkhead (ply on 2x4 studs) instead of its usual forms, each { face (number), keyway (default true: a 2x4 keyway along the joint), size, spacing (m), projection (m; default 0.6) for dowels through it }, or in words "2 keyway 15M@300 x600; 4 no keyway"' };
 			// dowels: one group, or a list (an extrude's; any other element's list of one).
 			props.dowels = { anyOf: [ { type: 'object' }, { type: 'array', items: { type: 'object' } } ], description: `${ props.dowels?.description ?? '' }; or a list of them (an extrude's: each { into, face: 'bottom' | a face number | 'against', size, count | spacing, embed, projection, adhesive })` };
-			tool.description += ' extrude: any outline (points, 3 to 50, or outline_from an underlay layer) between bottom and top (or height; _el with a datum), or on: the index ("$n" in a batch) of what it\'s set on (its bottom that one\'s top under it, cut where it\'s cut); steps for tiers (an L-shaped notched block), chamfer { top, bottom, vertical } (m, 45°); new: exact volume, job-built ply forms round each tier (forms job-built or ply, or earth; faces numbered round each tier\'s outline from its first point, tier by tier: against takes them, or an index); bars only if given: { size, spacing, top_spacing } (a mat each way like a pad), or as the drawings give them { cage: { size, spacing, face_size, face_spacing } (each face both ways, top and bottom mats, U-bars round the edges), faces: { size, spacing } or [ { face, size, spacing, vertical, horizontal } ], top, bottom: { size, spacing }, mid: [ { at | at_el (or \'mid\'), size, spacing } ], cover (m; else 75 mm against the earth, 50 formed) }, clipped to each tier, reported by size; dowels: [ { into, face: \'bottom\' (down into what it stands on, over the part it\'s over) | a face number (into what lies on that face, over the part they share) | \'against\' (every face on into), size, count | spacing, embed, projection, adhesive } ]: into existing work drilled and epoxied (holes, edge distance, spacing, cartridges), into new cast in; existing or demo: condition, verify, adjacent.';
+			tool.description += ' extrude: any outline (points, 3 to 50, or outline_from an underlay layer) between bottom and top (or height; _el with a datum), or on: the index ("$n" in a batch) of what it\'s set on (its bottom that one\'s top under it, cut where it\'s cut); steps for tiers (an L-shaped notched block), chamfer { top, bottom, vertical } (m, 45°); new: exact volume, job-built ply forms round each tier (forms job-built or ply, or earth; faces numbered round each tier\'s outline from its first point, tier by tier: against takes them, or an index); bars only if given: { size, spacing, top_spacing } (a mat each way like a pad), or as the drawings give them { cage: { size, spacing, face_size, face_spacing } (each face both ways, top and bottom mats, U-bars round the edges), faces: { size, spacing } or [ { face, size, spacing, vertical, horizontal } ] (in order: each sets only the faces and directions it names, so face: \'all\' verticals and face: \'all\' horizontals are both kept), top, bottom: { size, spacing }, mid: [ { at | at_el (or \'mid\'), size, spacing } ], cover (m; else 75 mm against the earth, 50 formed) }, clipped to each tier, reported by size; dowels: [ { into, face: \'bottom\' (down into what it stands on, over the part it\'s over) | a face number (into what lies on that face, over the part they share) | \'against\' (every face on into), size, count | spacing, embed, projection, adhesive } ]: into existing work drilled and epoxied (holes, edge distance, spacing, cartridges), into new cast in; existing or demo: condition, verify, adjacent.';
 			tool.run = async ( context, args ) => {
 
 				const resolved = await fromLayers( kit(), context, args );
@@ -104,7 +106,7 @@ export function shapeTools( tools, kit ) {
 
 			Object.assign( props, { outline_from: outlineFrom, steps: stepsSchema, chamfer: chamferSchema, ...existingExtras } );
 			props.version ??= { type: 'number', description: 'the project\'s version the indexes are from (with adjacent)' };
-			tool.description += ' steps: tiers (as add_concrete extrude\'s); chamfer { top, bottom, vertical } (m); condition (sound, delaminated, unknown); verify: true tags it VERIFY ON SITE; adjacent: indexes of the items it adjoins; outline_from: its outline off an underlay layer.';
+			tool.description += ' steps: tiers (as add_concrete extrude\'s); chamfer { top, bottom, vertical } (m); condition (sound, delaminated, unknown); verify: true tags it VERIFY ON SITE; adjacent: indexes of the items it adjoins; outline_from: its outline off an underlay layer. To draw several existing structures as one solid (an old footing with the beams and pedestal on it), give each the same joined name with edit_item (set { joined: \'J1\' }; null to separate): each stays its own item.';
 			tool.run = async ( context, args ) => {
 
 				const resolved = await fromLayers( kit(), context, args, 'outline' );
@@ -413,8 +415,8 @@ const adjacentIndexes = ( ids, items ) => ids.map( id => items.findIndex( other 
 
 // --- extruded pours ----------------------------------------------------------------------------------
 
-const EXTRUDE_TAKES = [ 'project_id', 'element', 'version', 'label', 'points', 'steps', 'bottom', 'bottom_el', 'top', 'top_el', 'height', 'on', 'chamfer', 'status', 'against', 'against_faces', 'against_item', 'bars', 'dowels', 'fc', 'exposure', 'code', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement', 'pour', 'grout', 'condition', 'verify', 'adjacent' ];
-const NEW_ONLY = [ 'against', 'against_faces', 'against_item', 'bars', 'dowels', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement', 'pour', 'grout' ];
+const EXTRUDE_TAKES = [ 'project_id', 'element', 'version', 'label', 'points', 'steps', 'bottom', 'bottom_el', 'top', 'top_el', 'height', 'on', 'chamfer', 'status', 'against', 'against_faces', 'against_item', 'bars', 'dowels', 'fc', 'exposure', 'code', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement', 'pour', 'grout', 'condition', 'verify', 'adjacent', 'bulkheads' ];
+const NEW_ONLY = [ 'against', 'against_faces', 'against_item', 'bars', 'dowels', 'bulkheads', 'forms', 'surface', 'rate', 'temp', 'cement', 'placement', 'pour', 'grout' ];
 const EXISTING_ONLY = [ 'condition', 'verify', 'adjacent' ];
 // An extrude's bars: the simple mat (size, spacing, top_spacing), or as the drawings give them.
 const BARS_SIMPLE = [ 'size', 'spacing', 'top_spacing' ];
@@ -626,6 +628,14 @@ function extrudeRaw( kit, args ) {
 	if ( faces !== null ) raw.against = againstOf( faces );
 	if ( given( args.pour ) && String( args.pour ).trim() ) raw.pour = String( args.pour ).trim().slice( 0, 24 );
 	if ( given( args.grout ) ) raw.grout = kit.groutArg( args.grout );
+	if ( given( args.bulkheads ) ) {
+
+		const { list, bad } = typeof args.bulkheads === 'string' ? parseBulkheads( args.bulkheads ) : { list: bulkheadsOf( args.bulkheads ), bad: [] };
+		if ( bad.length || ( Array.isArray( args.bulkheads ) && list.length < args.bulkheads.length ) ) throw new kit.ToolError( `bulkheads: [ { face, keyway, size, spacing, projection } ] or "2 keyway 15M@300 x600; 4" (${ bad.join( '; ' ) || 'a face number each' })` );
+		raw.bulkheads = list;
+
+	}
+
 	return { raw, againstItems: items, drawn, dowels };
 
 }
@@ -849,11 +859,13 @@ export function extrudeOut( item, items ) {
 
 		const works = extrudeWorks( item, items );
 		Object.assign( out, { forms: p.forms, contact: round( works.forms.contact ), rebar_kg: Math.round( works.rebar.total * 10 ) / 10 } );
-		if ( p.bars || works.rebar.dowels?.length ) out.rebar_by_size_kg = Object.fromEntries( Object.entries( works.rebar.mass ).map( ( [ s, kg ] ) => [ s, Math.round( kg * 10 ) / 10 ] ) );
+		if ( p.bars || works.rebar.dowels?.length || p.bulkheads?.length ) out.rebar_by_size_kg = Object.fromEntries( Object.entries( works.rebar.mass ).map( ( [ s, kg ] ) => [ s, Math.round( kg * 10 ) / 10 ] ) );
 		if ( works.rebar.dowels?.length ) out.dowels = works.rebar.dowels.map( g => ( { count: g.count, size: g.size, into: g.into, where: g.where, ...g.cast ? { cast_in: true } : { holes_mm: g.hole.mm, embed: g.embed, cartridges: g.adhesive.cartridges } } ) );
 		if ( p.pour ) out.pour = p.pour;
 		if ( p.grout ) out.grout = p.grout;
 		if ( p.against === 'all' || p.against.length ) out.against = p.against;
+		const stops = works.forms.bulkheads;
+		if ( stops?.list.length ) out.bulkheads = stops.list.map( b => ( { face: b.n, area: round( b.area ), ...b.keyway ? { keyway: round( b.keyway.length ) } : {}, ...b.dowels ? { dowels: `${ b.dowels.count } ${ b.dowels.size } x ${ Math.round( b.dowels.length * 1000 ) } mm`, dowels_kg: Math.round( b.dowels.kg * 10 ) / 10 } : {} } ) );
 
 	} else {
 

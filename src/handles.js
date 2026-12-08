@@ -1,11 +1,13 @@
 import './handles.css';
-import { MathUtils, Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { Box3, MathUtils, Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { getKind, kindParams, resizeShape } from './kinds.js';
 import { headingToYaw } from './geo.js';
 import { winding } from './polygon.js';
+import { alongArrow, parseTyped } from './lift.js';
+import { nearestFace, outlineFaces, pushEdge, pushRect, rectFaces, snapAlong } from './faces.js';
 import { edgeLabelPlacement, edgeLength, interiorAngle, movePoint, ownToSite, recentre, setEdgeLength, setInteriorAngle, siteToOwn } from './polygon-edit.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 
@@ -21,6 +23,17 @@ import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 // also has each edge's length written beside it, CAD-style, which a click turns into a box to type
 // the length in (the edge's end point moves along it); the point picked out has a box with the
 // angle inside the outline there and its exact east and north, each to type in (polygon-edit.js).
+//
+// Over a single item, Shapr3D-style: arrows to move it east-west and north-south only (and up and
+// down, for a library item or a kind with `lift`, kinds.js / lift.js), and on a pour a push/pull
+// arrow on its top that sets its height, its bottom kept. A drag snaps to MOVE_STEP (Shift:
+// MOVE_FREE); typing a number while dragging, then Enter, makes it exactly that; a click on an
+// arrow opens a box to type it in (a distance moved, or the height).
+// A click on the selected item picks the face under the pointer (faces.js): a side of an outline or
+// a rectangle, outlined in orange with an arrow out of it to push or pull it (its neighbours kept on
+// their lines, or the opposite side kept), its top (the push/pull arrow) or a pour's bottom (an
+// arrow down, its top kept). A drag along any of these arrows snaps (SNAP_PX) to what's near:
+// another item's corner lined up with one of its own, or its top or bottom level; Alt doesn't snap.
 // The handles
 // are elements over the canvas, so they are the same size on screen at any distance, stay on top
 // of the map and the models, and a press on one never reaches the scene (where it would move the
@@ -57,6 +70,26 @@ const ARC = 22;
 const CLICK_SLOP = 5;
 const TOUCH_SLOP = 12;
 const DOUBLE_CLICK = 400;
+// The move arrows' length on screen (pixels); the up arrow reaches at least ARROW_OVER pixels over
+// the item's top, past the push/pull arrow there. An arrow seen end on, a metre of it shorter than
+// END_ON pixels against a metre across the view, is hidden (the up arrow in plan view).
+const ARROW_PX = 74;
+const ARROW_OVER = 44;
+// Pixels an arrow keeps from the turning knob.
+const KNOB_CLEAR = 40;
+const END_ON = 0.2;
+// A drag along an arrow snaps to what's around within SNAP_PX pixels, looking SNAP_REACH metres round.
+const SNAP_PX = 8;
+const SNAP_REACH = 60;
+const FACE_COLOUR = 0xf5a524;
+// Moves and heights snap to MOVE_STEP metres, MOVE_FREE with Shift.
+const MOVE_STEP = 0.05;
+const MOVE_FREE = 0.005;
+const AXES = {
+	east: { colour: 0xe5484d, word: 'east', back: 'west', short: 'E' },
+	north: { colour: 0x30a46c, word: 'north', back: 'south', short: 'N' },
+	up: { colour: 0x3e63dd, word: 'up', back: 'down', short: 'up' },
+};
 // A plus to add a point shows on stretches at least this long on screen (pixels).
 const INSERT_ROOM = 56;
 // An edge's length is written beside it when it's at least this long on screen (pixels), this far
@@ -70,6 +103,8 @@ const DEG = MathUtils.DEG2RAD;
 const TURN_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg>';
 const RAISE_ICON = '<svg viewBox="0 0 24 24" width="16" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5M4 12h16" stroke-width="1.6"/></svg>';
 const DEPTH_ICON = '<svg viewBox="0 0 24 24" width="16" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>';
+const ARROW_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const PUSH_ICON = '<svg viewBox="0 0 24 24" width="16" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7 9l5-5 5 5"/><path d="M5 20h14" stroke-width="2.6"/></svg>';
 const INSERT_ICON = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2v8M2 6h8"/></svg>';
 
 const UP = new Vector3( 0, 1, 0 );
@@ -116,6 +151,9 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		{ type: 'radius', sx: 1, sy: 0, className: 'grip', title: 'Drag to make it bigger or smaller. Shift for any size' },
 		{ type: 'depth', className: 'depth', html: DEPTH_ICON, title: 'Drag down to dig deeper, up for shallower. Shift for any depth' },
 		{ type: 'raise', className: 'depth raise', html: RAISE_ICON, title: 'Drag up to raise it, down to lower it (0.05 m steps; Shift for finer). PageUp / PageDown too' },
+		...Object.entries( AXES ).map( ( [ axis, { word, back } ] ) => ( { type: 'axis', axis, className: `arrow ${ axis }`, html: ARROW_ICON, title: `Drag to move it ${ word } or ${ back } only (${ MOVE_STEP } m steps; Shift for finer; type a number and Enter for exactly that). Click to type how far` } ) ),
+		{ type: 'face', className: 'arrow face', html: ARROW_ICON, title: 'Drag to push or pull this face (type a number and Enter for exactly that; Alt: no snapping). Click to type how far' },
+		{ type: 'top', className: 'depth pushpull', html: PUSH_ICON, title: 'Push or pull its top: drag up or down to set its height, its bottom kept (type a number and Enter for exactly that). Click to type the height' },
 	];
 	for ( const handle of handles ) makeHandle( handle );
 
@@ -234,7 +272,26 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	// A row's line, through its points.
 	const path = overlayLine( scene, [ new Vector3(), new Vector3( 0, 0, 1 ) ], 2.5, ACCENT, 0.9, 1002 );
 	let pathKey = '';
-	const lines = [ ringHalo, ring, ringArc, outline, roundOutline, floor, plumb, path ];
+	// The move arrows' shafts, from the middle of its base out to each arrow.
+	const shafts = Object.fromEntries( Object.entries( AXES ).map( ( [ axis, { colour } ] ) => [ axis, overlayLine( scene, [ new Vector3(), new Vector3( 0, 0, 1 ) ], 3, colour, 0.95, 1003 ) ] ) );
+	// The picked face's outline.
+	const faceLine = overlayLine( scene, [ 0, 1, 2, 3, 0 ].map( () => new Vector3() ), 3.5, FACE_COLOUR, 1, 1003 );
+	const lines = [ ringHalo, ring, ringArc, outline, roundOutline, floor, plumb, path, faceLine, ...Object.values( shafts ) ];
+	// The face picked by a click on the selected item: { entry, kind: 'side', index } or
+	// { entry, kind: 'top' | 'bottom' }, or null.
+	let picked3d = null;
+	// The box a distance or height is typed into after a click on an arrow: { entry, handle } while open.
+	const valueBox = document.createElement( 'label' );
+	valueBox.className = 'value-box';
+	valueBox.hidden = true;
+	valueBox.innerHTML = '<span></span><input inputmode="decimal"><span>m</span>';
+	const valueWord = valueBox.querySelector( 'span' );
+	const valueInput = valueBox.querySelector( 'input' );
+	root.append( valueBox );
+	let valueTyping = null;
+	// The middle of the selected item's base, and its levels (lift.levels, or its box), as last shown.
+	const gizmo = new Vector3();
+	let shownLevels = null;
 
 	const raycaster = new Raycaster();
 	const plane = new Plane();
@@ -263,7 +320,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			entry: target,
 			kind: getKind( target.kind ),
 			pointerId: e.pointerId,
-			start: { east: state.east, north: state.north, heading: state.heading, params: params ? { ...params } : null },
+			start: { east: state.east, north: state.north, heading: state.heading, up: state.up, snap: state.snap, params: params ? { ...params } : null },
 			// Pointers are followed on a level plane through the item's base, which is steadier than
 			// the ground itself (with models and buildings standing on it) and what sizes are measured on.
 			base,
@@ -273,6 +330,17 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		};
 		if ( handle.type !== 'raise' ) onPress( target );
 		if ( handle.type === 'depth' || handle.type === 'raise' ) measureDepthDrag( drag );
+		if ( isArrow( handle ) ) {
+
+			closeValue();
+			drag.levels = levelsOf( target );
+			drag.typed = '';
+			drag.face = handle.type === 'face' ? { ...picked3d } : null;
+			drag.dir = arrowDir( handle, target );
+			drag.ruler = measureAlong( handle.type === 'axis' ? gizmo : handle.world, drag.dir );
+			drag.snaps = snapsFor( drag );
+
+		}
 		// A point is moved on a level plane through where it is, rather than the item's base. With Alt
 		// (a kind that keeps a height at each point), it's raised or lowered instead, as the raise arrow.
 		if ( handle.type === 'point' || handle.type === 'insert' ) drag.base = handle.world.y;
@@ -284,7 +352,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		}
 		root.classList.add( 'dragging' );
 		handle.element.classList.add( 'active' );
-		showLabel( e, handle.type === 'turn' ? `${ Math.round( state.heading ) }°` : handle.type === 'raise' ? drag.kind.resize.raiseLabel( params, target ) : drag.kind.resize.label( params, state.heading ) );
+		showLabel( e, handle.type === 'turn' ? `${ Math.round( state.heading ) }°` : isArrow( handle ) ? arrowLabel( drag, 0 ) : handle.type === 'raise' ? drag.kind.resize.raiseLabel( params, target ) : drag.kind.resize.label( params, state.heading ) );
 
 	}
 
@@ -314,6 +382,28 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			const value = snap( start.params[ key ] - down / perMetre, step );
 			drag.pointer = { clientX: e.clientX, clientY: e.clientY };
 			setDraft( e, { east: start.east, north: start.north, heading: start.heading, params: kindParams( kind, { ...start.params, [ key ]: value } ) } );
+			return;
+
+		}
+
+		if ( isArrow( handle ) ) {
+
+			drag.pointer = { clientX: e.clientX, clientY: e.clientY, altKey: e.altKey };
+			const slop = e.pointerType === 'touch' ? TOUCH_SLOP : CLICK_SLOP;
+			if ( ! drag.moved && Math.hypot( e.clientX - drag.press.x, e.clientY - drag.press.y ) < slop ) return;
+			drag.moved = true;
+			// While a number is being typed, it stands rather than the pointer.
+			if ( drag.typed ) return;
+			let metres = alongArrow( e.clientX - drag.press.x, e.clientY - drag.press.y, drag.ruler, e.shiftKey ? MOVE_FREE : MOVE_STEP );
+			drag.snapped = null;
+			if ( ! e.altKey && drag.snaps ) {
+
+				drag.snapped = snapAlong( metres, drag.snaps.refs, drag.snaps.candidates, SNAP_PX / drag.ruler.perMetre );
+				if ( drag.snapped ) metres = drag.snapped.metres;
+
+			}
+
+			arrowDraft( drag.pointer, metres );
 			return;
 
 		}
@@ -419,7 +509,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	function setDraft( e, draft ) {
 
 		// A shape the kind won't have (an outline whose edges cross): the last one stands.
-		if ( drag.kind.resize.valid && ! drag.kind.resize.valid( draft.params ) ) {
+		if ( drag.kind?.resize?.valid && ! drag.kind.resize.valid( draft.params ) ) {
 
 			showLabel( e, 'Edges can\'t cross: move it back' );
 			return;
@@ -428,9 +518,10 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 		drag.draft = draft;
 		// The heading too, for what's said by the compass (a graded area's downhill side).
-		showLabel( e, drag.handle.type === 'raise' ? drag.kind.resize.raiseLabel( draft.params, drag.entry ) : drag.kind.resize.label( draft.params, draft.heading ?? drag.entry.state.heading ) );
+		if ( isArrow( drag.handle ) ) showLabel( e, arrowLabel( drag, draft.metres ) );
+		else showLabel( e, drag.handle.type === 'raise' ? drag.kind.resize.raiseLabel( draft.params, drag.entry ) : drag.kind.resize.label( draft.params, draft.heading ?? drag.entry.state.heading ) );
 		// Quick kinds follow the handle; the rest show the outline until it's let go.
-		if ( drag.kind.resize.live && performance.now() - drag.applied >= LIVE_INTERVAL ) {
+		if ( ( isArrow( drag.handle ) || drag.kind?.resize?.live ) && performance.now() - drag.applied >= LIVE_INTERVAL ) {
 
 			drag.applied = performance.now();
 			place( drag.entry, draft );
@@ -447,6 +538,15 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		if ( ( handle.type === 'point' || handle.type === 'insert' ) && ! moved ) {
 
 			clickPoint( handle );
+			return;
+
+		}
+
+		if ( isArrow( handle ) && ! moved && ! drag.typed ) {
+
+			end();
+			onEnd( entry );
+			openValue( entry, handle );
 			return;
 
 		}
@@ -603,9 +703,10 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	}
 
 	// Move, turn and resize an entry to a placement { east, north, heading, params }.
-	function place( entry, { east, north, heading, params } ) {
+	function place( entry, { east, north, heading, params, up: draftUp, snap: draftSnap } ) {
 
 		Object.assign( entry.state, { east, north, heading } );
+		if ( draftUp !== undefined ) Object.assign( entry.state, { up: draftUp, snap: draftSnap } );
 		if ( JSON.stringify( params ) === JSON.stringify( entry.params ) ) applyTo( entry );
 		else models.setParams( entry, params );
 
@@ -630,6 +731,470 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		d.perMetre = Math.max( MIN_PER_METRE, shows ? length : square );
 
 	}
+
+	// --- the move and push/pull arrows ----------------------------------------------------------
+
+	// An item's levels: its kind's (a pour's bottom and top), or else its box's.
+	function levelsOf( entry ) {
+
+		const kind = getKind( entry.kind );
+		if ( kind?.lift ) return kind.lift.levels( entry );
+		return shownLevels ?? { bottom: entry.state.up, top: entry.state.up };
+
+	}
+
+	// What can be moved up and down: a library item (no kind), or a kind with lift.
+	function liftable( entry ) {
+
+		return entry.kind ? !! getKind( entry.kind )?.lift : true;
+
+	}
+
+	// The scene's direction for east, north or up (east is -x in the scene).
+	function axisVector( axis ) {
+
+		return axis === 'east' ? new Vector3( - 1, 0, 0 ) : axis === 'north' ? new Vector3( 0, 0, 1 ) : UP.clone();
+
+	}
+
+	// How pixels along an arrow map to metres: the way a metre along it runs on screen from `from`,
+	// so the item follows the pointer. { axis: unit screen vector, perMetre, endOn: seen end on }.
+	function measureAlong( from, dir ) {
+
+		const rect = canvas.getBoundingClientRect();
+		const a = toScreen( from, camera, rect, {} );
+		_point.copy( from ).add( dir );
+		const b = toScreen( _point, camera, rect, {} );
+		const dx = b.x - a.x;
+		const dy = b.y - a.y;
+		const length = Math.hypot( dx, dy );
+		const square = 1 / worldPerPixel( from );
+		const endOn = length < square * END_ON;
+		return { axis: endOn ? { x: 0, y: - 1 } : { x: dx / length, y: dy / length }, perMetre: Math.max( MIN_PER_METRE, endOn ? square : length ), endOn };
+
+	}
+
+	// The placement that moves the dragged item `metres` along its arrow (or, for push/pull, sets
+	// its top that far from where it was). Null where its kind won't have it.
+	function arrowPlacement( d, metres ) {
+
+		const { handle, entry, kind, start, levels } = d;
+		const at = { east: start.east, north: start.north, heading: start.heading, params: start.params, metres };
+		if ( handle.type === 'top' ) {
+
+			const patch = kind?.lift?.top( start.params, levels, levels.top + metres );
+			return patch ? { ...at, params: kindParams( kind, { ...start.params, ...patch } ) } : null;
+
+		}
+
+		if ( handle.type === 'face' ) return facePlacement( d, at, metres );
+		if ( handle.axis === 'east' ) return { ...at, east: round3( start.east + metres ) };
+		if ( handle.axis === 'north' ) return { ...at, north: round3( start.north + metres ) };
+		if ( kind?.lift ) {
+
+			const patch = kind.lift.bottom( start.params, levels, levels.bottom + metres );
+			return patch ? { ...at, params: kindParams( kind, { ...start.params, ...patch } ) } : null;
+
+		}
+
+		// A library item: off the ground, at a height of its own.
+		return entry.kind ? null : { ...at, up: round3( start.up + metres ), snap: false };
+
+	}
+
+	function arrowDraft( e, metres ) {
+
+		const draft = arrowPlacement( drag, metres );
+		if ( ! draft ) {
+
+			showLabel( e, drag.handle.type === 'top' ? 'Its top can\'t be pulled here: set its levels in P' : 'It can\'t be moved up or down here: set its levels in P' );
+			return;
+
+		}
+
+		setDraft( e, draft );
+
+	}
+
+	// What the label says while an arrow is dragged: how far it has moved, or its height and top.
+	function arrowLabel( d, metres ) {
+
+		const { handle, kind, levels } = d;
+		const el = kind?.lift?.el ?? ( level => `${ level.toFixed( 3 ) } m` );
+		const typed = ( d.snapped && ! d.typed ? ` · to ${ d.snapped.name }` : '' ) + ( d.typed ? ` · typed ${ d.typed } m, Enter` : '' );
+		if ( handle.type === 'face' && d.face?.kind === 'bottom' ) return `bottom ${ el( levels.bottom - metres ) } · height ${ ( levels.top - levels.bottom + metres ).toFixed( 3 ) } m${ typed }`;
+		if ( handle.type === 'face' ) return `${ metres < 0 ? 'in' : 'out' } ${ Math.abs( metres ).toFixed( 3 ) } m${ typed }`;
+		if ( handle.type === 'top' ) {
+
+			const height = levels.top - levels.bottom + metres;
+			return `height ${ height.toFixed( 3 ) } m · top ${ el( levels.top + metres ) }${ typed }`;
+
+		}
+
+		const { word, back } = AXES[ handle.axis ];
+		const way = metres < 0 ? back : word;
+		const level = handle.axis === 'up' && ( kind?.lift || ! d.entry.kind ) ? ` · bottom ${ el( levels.bottom + metres ) }` : '';
+		return `${ way } ${ Math.abs( metres ).toFixed( 3 ) } m${ level }${ typed }`;
+
+	}
+
+	function isArrow( handle ) {
+
+		return handle.type === 'axis' || handle.type === 'top' || handle.type === 'face';
+
+	}
+
+	// A typed value as metres along the arrow: the height for push/pull, else how far.
+	function typedMetres( d, value ) {
+
+		return d.handle.type === 'top' ? value - ( d.levels.top - d.levels.bottom ) : value;
+
+	}
+
+	// The scene's direction an arrow runs: east, north or up; a picked side's outward normal; down
+	// for a bottom.
+	function arrowDir( handle, entry ) {
+
+		if ( handle.type === 'top' ) return UP.clone();
+		if ( handle.type !== 'face' ) return axisVector( handle.axis );
+		if ( picked3d?.kind === 'bottom' ) return UP.clone().negate();
+		const face = facesOf( entry )?.[ picked3d.index ];
+		const [ e, n ] = ownVector( entry.state.heading, face.normal );
+		return new Vector3( - e, 0, n );
+
+	}
+
+	// --- faces ----------------------------------------------------------------------------------
+
+	// Its sides as faces (faces.js), in its own frame: an outline drawn by its points, or a rectangle.
+	function facesOf( entry, params = entry.params ) {
+
+		const kind = getKind( entry.kind );
+		if ( ! kind?.resize || ! params ) return null;
+		const shape = resizeShape( kind, params );
+		if ( shape === 'points' && kind.resize.closed ) return outlineFaces( kind.resize.points( params ) );
+		if ( shape === 'rect' ) return rectFaces( params.width, params.length );
+		return null;
+
+	}
+
+	// A vector in an item's frame as metres east and north.
+	function ownVector( heading, [ u, v ] ) {
+
+		const cos = Math.cos( heading * DEG ), sin = Math.sin( heading * DEG );
+		return [ u * cos + v * sin, - u * sin + v * cos ];
+
+	}
+
+	// A point in an item's frame (at { east, north, heading }) in the scene, at height y.
+	function ownToScene( { east, north, heading }, [ u, v ], y, target = new Vector3() ) {
+
+		const [ de, dn ] = ownVector( heading, [ u, v ] );
+		return target.set( - ( east + de ), y, north + dn );
+
+	}
+
+	// A click on the selected item at `point` (the scene): the face there, picked (or none).
+	function pickFace( entry, point ) {
+
+		if ( entry !== target || entry.group || drag ) return;
+		const levels = levelsOf( entry );
+		const kind = getKind( entry.kind );
+		const tall = levels.top - levels.bottom;
+		const near = Math.max( 0.02, Math.min( 0.1, tall * 0.1 ) );
+		if ( kind?.lift && point.y >= levels.top - near ) picked3d = { entry, kind: 'top' };
+		else if ( kind?.lift && point.y <= levels.bottom + near && kind.lift.bottom( entry.params, levels, levels.bottom ) ) picked3d = { entry, kind: 'bottom' };
+		else {
+
+			const faces = facesOf( entry );
+			if ( ! faces ) {
+
+				picked3d = null;
+				return;
+
+			}
+
+			const { east, north, heading } = entry.state;
+			const [ u, v ] = siteToOwn( { east, north, heading }, [ - point.x, point.z ] );
+			picked3d = { entry, kind: 'side', index: nearestFace( faces, [ u, v ] ) };
+
+		}
+
+	}
+
+	// The params (and where it stands) with the picked face pushed out `metres`.
+	function facePlacement( d, at, metres ) {
+
+		const { entry, kind, start, levels, face } = d;
+		if ( ! face ) return null;
+		if ( face.kind === 'bottom' ) {
+
+			const bottom = levels.bottom - metres;
+			const lowered = kind?.lift?.bottom( start.params, levels, bottom );
+			const kept = kind?.lift?.top( start.params, { bottom, top: levels.top }, levels.top );
+			return lowered && kept ? { ...at, params: kindParams( kind, { ...start.params, ...lowered, ...kept } ) } : null;
+
+		}
+
+		const shape = resizeShape( kind, start.params );
+		if ( shape === 'rect' ) {
+
+			const pushed = pushRect( start.params.width, start.params.length, face.index, metres );
+			const [ de, dn ] = ownVector( start.heading, pushed.shift );
+			return { ...at, east: round3( start.east + de ), north: round3( start.north + dn ), params: kindParams( kind, { ...start.params, width: pushed.width, length: pushed.length } ) };
+
+		}
+
+		const list = pushEdge( kind.resize.points( start.params ), face.index, metres );
+		return { ...withPoints( list, d ), metres };
+
+	}
+
+	// Where the picked face is: its arrow at the middle of it, pointing out, and its outline.
+	function placeFace( entry, kind, rect ) {
+
+		const face = picked3d?.entry === entry ? picked3d : null;
+		const handle = handles.find( h => h.type === 'face' );
+		if ( ! face ) return;
+		const { bottom, top } = levelsOf( entry );
+		const per = worldPerPixel( gizmo );
+		if ( face.kind === 'top' || face.kind === 'bottom' ) {
+
+			const outlinePoints = facesOf( entry )?.map( f => f.a );
+			const y = face.kind === 'top' ? top : bottom;
+			if ( outlinePoints ) setFaceLine( outlinePoints.map( p => ownToScene( entry.state, p, y ) ) );
+			if ( face.kind === 'top' ) return;
+			handle.active = true;
+			handle.world.set( gizmo.x, bottom - ARROW_PX * per * 0.6, gizmo.z );
+
+		} else {
+
+			const f = facesOf( entry )?.[ face.index ];
+			if ( ! f ) {
+
+				picked3d = null;
+				return;
+
+			}
+
+			setFaceLine( [ ownToScene( entry.state, f.a, bottom ), ownToScene( entry.state, f.b, bottom ), ownToScene( entry.state, f.b, top ), ownToScene( entry.state, f.a, top ) ] );
+			const [ e, n ] = ownVector( entry.state.heading, f.normal );
+			ownToScene( entry.state, f.mid, ( bottom + top ) / 2, handle.world ).add( _point.set( - e, 0, n ).multiplyScalar( ARROW_OVER * per ) );
+
+		}
+
+		handle.active = true;
+		const from = toScreen( handle.world, camera, rect, {} );
+		const dir = arrowDir( handle, entry );
+		const towards = toScreen( _point.copy( handle.world ).add( dir ), camera, rect, {} );
+		handle.turn = Math.atan2( towards.y - from.y, towards.x - from.x );
+
+	}
+
+	function setFaceLine( corners ) {
+
+		const ring = [ ...corners, corners[ 0 ] ];
+		faceLine.geometry.setPositions( ring.flatMap( p => [ p.x, p.y + LIFT / 4, p.z ] ) );
+		faceLine.computeLineDistances?.();
+		faceLine.visible = true;
+
+	}
+
+	// --- snapping a drag along an arrow ----------------------------------------------------------
+
+	// What the drag can snap to: refs, the values along the arrow (from the item's base middle) of
+	// what moves, and candidates, those of what's around: other items' corners, or their levels for
+	// an arrow up or down.
+	function snapsFor( d ) {
+
+		const { handle, entry, dir, levels } = d;
+		const origin = gizmo.clone();
+		const along = p => _point.copy( p ).sub( origin ).dot( dir );
+		const vertical = Math.abs( dir.y ) > 0.9;
+		let refs;
+		if ( vertical ) refs = handle.type === 'top' ? [ levels.top ] : d.face?.kind === 'bottom' ? [ levels.bottom ] : [ levels.bottom, levels.top ];
+		else if ( handle.type === 'face' ) {
+
+			const f = facesOf( entry )[ d.face.index ];
+			refs = [ along( ownToScene( entry.state, f.mid, 0 ) ) ];
+
+		} else refs = cornersOf( entry ).map( along );
+		if ( vertical ) refs = refs.map( y => ( y - origin.y ) * Math.sign( dir.y ) );
+
+		const candidates = [];
+		for ( const other of models.entries ) {
+
+			if ( other === entry || other.placing || models.isHidden?.( other ) || ! other.pivot?.visible ) continue;
+			if ( Math.hypot( other.state.east - entry.state.east, other.state.north - entry.state.north ) > SNAP_REACH ) continue;
+			const name = other.params?.label || other.state.name || 'another item';
+			if ( vertical ) {
+
+				const theirs = getKind( other.kind )?.lift ? getKind( other.kind ).lift.levels( other ) : boxLevels( other );
+				for ( const [ y, which ] of [ [ theirs.top, 'top' ], [ theirs.bottom, 'bottom' ] ] ) candidates.push( { value: ( y - origin.y ) * Math.sign( dir.y ), name: `${ name } ${ which }` } );
+
+			} else {
+
+				for ( const corner of cornersOf( other ) ) candidates.push( { value: along( corner ), name } );
+
+			}
+
+		}
+
+		return { refs, candidates };
+
+	}
+
+	// An item's corners on plan, in the scene (at y 0): its outline's, its rectangle's, or its box's.
+	function cornersOf( entry ) {
+
+		const kind = getKind( entry.kind );
+		const params = entry.params;
+		const shape = kind?.resize && params ? resizeShape( kind, params ) : null;
+		if ( shape === 'points' ) return kind.resize.points( params ).map( p => ownToScene( entry.state, p, 0 ) );
+		if ( shape === 'rect' ) return rectFaces( params.width, params.length ).map( f => ownToScene( entry.state, f.a, 0 ) );
+		const box = new Box3().setFromObject( entry.pivot );
+		if ( box.isEmpty() ) return [];
+		return [ [ box.min.x, box.min.z ], [ box.max.x, box.min.z ], [ box.max.x, box.max.z ], [ box.min.x, box.max.z ] ].map( ( [ x, z ] ) => new Vector3( x, 0, z ) );
+
+	}
+
+	function boxLevels( entry ) {
+
+		const box = new Box3().setFromObject( entry.pivot );
+		return box.isEmpty() ? { bottom: entry.state.up, top: entry.state.up } : { bottom: box.min.y, top: box.max.y };
+
+	}
+
+	// The number typed while an arrow is held: it shows in the label; Enter makes the move exactly
+	// that (a distance; for push/pull, the height) and lets go, Esc puts it back.
+	window.addEventListener( 'keydown', e => {
+
+		if ( ! drag || ! isArrow( drag.handle ) ) return;
+		const at = drag.pointer ?? { clientX: drag.press.x, clientY: drag.press.y };
+		if ( e.key === 'Escape' ) {
+
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			cancel();
+			return;
+
+		}
+
+		if ( e.key === 'Enter' ) {
+
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			const value = parseTyped( drag.typed );
+			if ( ! Number.isFinite( value ) ) return;
+			const metres = typedMetres( drag, value );
+			const draft = arrowPlacement( drag, metres );
+			if ( ! draft ) return;
+			const { entry } = drag;
+			end();
+			place( entry, draft );
+			onEnd( entry );
+			return;
+
+		}
+
+		let typed = drag.typed;
+		if ( e.key === 'Backspace' ) typed = typed.slice( 0, - 1 );
+		else if ( /^[0-9.,+-]$/.test( e.key ) || ( e.key === 'm' && typed ) ) typed += e.key;
+		else return;
+		e.preventDefault();
+		e.stopImmediatePropagation();
+		drag.typed = typed;
+		drag.moved = true;
+		const value = parseTyped( typed );
+		if ( Number.isFinite( value ) ) {
+
+			const metres = typedMetres( drag, value );
+			const draft = arrowPlacement( drag, metres );
+			if ( draft ) {
+
+				setDraft( at, draft );
+				return;
+
+			}
+
+		}
+
+		showLabel( at, arrowLabel( drag, drag.draft?.metres ?? 0 ) );
+
+	}, { capture: true } );
+
+	// After a click on an arrow: a box by it to type how far to move (or, for push/pull, the height).
+	function openValue( entry, handle ) {
+
+		valueTyping = { entry, handle };
+		const { short } = AXES[ handle.axis ] ?? {};
+		const levels = levelsOf( entry );
+		valueWord.textContent = handle.type === 'top' ? 'height' : handle.type === 'face' ? ( picked3d?.kind === 'bottom' ? 'lower by' : 'push out' ) : `move ${ short }`;
+		valueInput.value = handle.type === 'top' ? ( levels.top - levels.bottom ).toFixed( 3 ) : '';
+		valueInput.placeholder = handle.type === 'top' ? '' : '0.000';
+		valueInput.title = handle.type === 'top' ? 'Its height (m), its bottom kept. Enter to set it, Esc to leave it' : handle.type === 'face' ? 'How far to push this face out (m; minus to pull it in). Enter to set it, Esc to leave it' : `How far to move it ${ AXES[ handle.axis ].word } (m; minus for ${ AXES[ handle.axis ].back }). Enter to move it, Esc to leave it`;
+		valueInput.classList.remove( 'refused' );
+		valueBox.hidden = false;
+		placeValue();
+		valueInput.focus();
+		valueInput.select();
+
+	}
+
+	function closeValue() {
+
+		if ( ! valueTyping ) return;
+		valueTyping = null;
+		valueBox.hidden = true;
+		if ( document.activeElement === valueInput ) valueInput.blur();
+
+	}
+
+	function placeValue() {
+
+		if ( ! valueTyping ) return;
+		const { screen } = valueTyping.handle;
+		valueBox.style.transform = `translate( ${ ( screen.x + 18 ).toFixed( 1 ) }px, ${ screen.y.toFixed( 1 ) }px ) translate( 0, -50% )`;
+
+	}
+
+	valueInput.addEventListener( 'keydown', e => {
+
+		e.stopPropagation();
+		if ( e.key === 'Escape' ) {
+
+			e.preventDefault();
+			closeValue();
+			return;
+
+		}
+
+		if ( e.key !== 'Enter' || ! valueTyping ) return;
+		e.preventDefault();
+		const { entry, handle } = valueTyping;
+		const value = parseTyped( valueInput.value );
+		const kind = getKind( entry.kind );
+		const levels = levelsOf( entry );
+		const { state, params } = entry;
+		const d = { handle, entry, kind, levels, face: handle.type === 'face' ? { ...picked3d } : null, start: { east: state.east, north: state.north, heading: state.heading, up: state.up, snap: state.snap, params: params ? { ...params } : null } };
+		const draft = Number.isFinite( value ) ? arrowPlacement( d, typedMetres( d, value ) ) : null;
+		if ( ! draft ) {
+
+			valueInput.classList.add( 'refused' );
+			return;
+
+		}
+
+		onPress( entry );
+		place( entry, draft );
+		onEnd( entry );
+		closeValue();
+
+	} );
+	valueInput.addEventListener( 'blur', () => setTimeout( () => document.activeElement !== valueInput && closeValue(), 0 ) );
+	// Typing in it isn't a key for the scene (W walks, Delete deletes).
+	valueInput.addEventListener( 'keyup', e => e.stopPropagation() );
+	valueBox.addEventListener( 'pointerdown', e => e.stopPropagation() );
 
 	// The readout beside the handle while dragging, above the pointer so a finger doesn't hide it.
 	function showLabel( e, text ) {
@@ -838,7 +1403,9 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		if ( entry !== target ) {
 
 			picked = null;
+			picked3d = null;
 			closeLength();
+			closeValue();
 
 		}
 
@@ -920,6 +1487,8 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 		}
 
+		placeArrows( entry, kind, box, rect, ringRadius );
+		if ( ! entry.group ) placeFace( entry, kind, rect );
 		placePoints( entry, kind, shape === 'points' ? kind.resize.points( params ) : [], { east, north }, rect );
 		for ( const handle of handles ) if ( handle.active ) toScreen( handle.world, camera, rect, handle.screen );
 		if ( shape === 'rect' ) makeRoom( depthHandle, raiseHandle );
@@ -928,10 +1497,10 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 			const { element, screen } = handle;
 			// The one being dragged stays, even off screen: hiding it would lose the pointer.
-			const shown = drag?.handle === handle || ( handle.active && screen.visible && ! ( drag && handle.type === 'turn' ) );
+			const shown = drag?.handle === handle || ( handle.active && screen.visible && ! ( drag && handle.type === 'turn' ) && ! ( drag && isArrow( handle ) ) );
 			if ( element.hidden !== ! shown ) element.hidden = ! shown;
 			if ( ! shown ) continue;
-			element.style.transform = `translate( ${ screen.x.toFixed( 1 ) }px, ${ screen.y.toFixed( 1 ) }px ) translate( -50%, -50% )`;
+			element.style.transform = `translate( ${ screen.x.toFixed( 1 ) }px, ${ screen.y.toFixed( 1 ) }px ) translate( -50%, -50% )${ handle.type === 'axis' || handle.type === 'face' ? ` rotate( ${ handle.turn.toFixed( 3 ) }rad )` : '' }`;
 			if ( handle.type === 'corner' || handle.type === 'edge' || handle.type === 'radius' ) {
 
 				const cursor = resizeCursor( screen.x - middle.x, screen.y - middle.y );
@@ -942,7 +1511,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		}
 
 		// The size being dragged out.
-		const resizing = drag && drag.handle.type !== 'turn';
+		const resizing = drag && ! [ 'turn', 'axis', 'top', 'face' ].includes( drag.handle.type );
 		if ( resizing && shape === 'rect' ) {
 
 			// The rectangle, or the outer of the kind's outlines (a pit's top of the cut).
@@ -978,6 +1547,66 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			}
 
 		}
+
+	}
+
+	// The move arrows from the middle of its base (east, north, and up past its top), and the
+	// push/pull arrow on its top: for one item, not several, and each only while it isn't seen end on.
+	function placeArrows( entry, kind, box, rect, ringRadius ) {
+
+		if ( entry.group ) {
+
+			closeValue();
+			return;
+
+		}
+
+		box.getCenter( gizmo );
+		gizmo.y = box.min.y;
+		shownLevels = { bottom: box.min.y, top: box.max.y };
+		const levels = kind?.lift ? kind.lift.levels( entry ) : shownLevels;
+		const per = worldPerPixel( gizmo );
+		for ( const handle of handles ) {
+
+			if ( handle.type !== 'axis' ) continue;
+			if ( handle.axis === 'up' && ! liftable( entry ) ) continue;
+			const dir = axisVector( handle.axis );
+			// Out past its top, or past its side, clear of the handles on its outline.
+			const half = handle.axis === 'east' ? ( box.max.x - box.min.x ) / 2 : ( box.max.z - box.min.z ) / 2;
+			let reach = Math.max( ARROW_PX * per, ( handle.axis === 'up' ? box.max.y - box.min.y : half ) + ARROW_OVER * per );
+			// Never on the turning knob: past the ring, where it would be.
+			if ( knob.active && handle.axis !== 'up' ) {
+
+				const tip = toScreen( _point.copy( gizmo ).addScaledVector( dir, reach ), camera, rect, {} );
+				const k = toScreen( knob.world, camera, rect, {} );
+				if ( Math.hypot( tip.x - k.x, tip.y - k.y ) < KNOB_CLEAR ) reach = Math.max( reach, ringRadius + ARROW_OVER * per );
+
+			}
+			if ( drag?.handle !== handle && measureAlong( gizmo, dir ).endOn ) continue;
+			handle.active = true;
+			handle.world.copy( gizmo ).addScaledVector( dir, reach );
+			const shaft = shafts[ handle.axis ];
+			shaft.position.copy( gizmo );
+			// A line from (0, 0, 0) to (0, 0, 1), turned and stretched along the arrow.
+			shaft.lookAt( _point.copy( gizmo ).add( dir ) );
+			shaft.scale.set( 1, 1, reach );
+			shaft.visible = true;
+			// Its arrowhead points the way the arrow runs on screen.
+			const towards = toScreen( handle.world, camera, rect, {} );
+			const from = toScreen( gizmo, camera, rect, {} );
+			handle.turn = Math.atan2( towards.y - from.y, towards.x - from.x );
+
+		}
+
+		const top = handles.find( h => h.type === 'top' );
+		if ( kind?.lift && kind.lift.top( entry.params, levels, levels.top ) && ( drag?.handle === top || ! measureAlong( gizmo, UP ).endOn ) ) {
+
+			top.active = true;
+			top.world.set( gizmo.x, levels.top, gizmo.z );
+
+		}
+
+		placeValue();
 
 	}
 
@@ -1180,6 +1809,18 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		update,
 		cancel,
 		removePicked,
+		pickFace,
+		// The face picked on the selected item: { kind: 'side', index } or { kind: 'top' | 'bottom' }.
+		get face() {
+
+			return picked3d && picked3d.entry === target ? { kind: picked3d.kind, index: picked3d.index } : null;
+
+		},
+		clearFace() {
+
+			picked3d = null;
+
+		},
 		// Where a dragged point of a kind that snaps lands: fn( event, entry ) gives { east, north }
 		// or null (snap-view.js snap, set once it's up).
 		setSnapPoint( fn ) {
@@ -1209,7 +1850,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 		} ), ...( root.hidden ? [] : dimensions.filter( d => ! d.element.hidden ).map( d => ( { x: d.screen.x, y: d.screen.y, r: d.radius } ) ) ), ...( root.hidden || pointBox.hidden || ! pointBox.middle ? [] : [ pointBox.middle ] ) ],
 		// Each handle shown now, with where it is in the scene and on screen (for tests).
-		positions: () => shown().map( ( { type, sx, sy, index, world, screen } ) => ( { type, sx, sy, index, world: world.clone(), screen: { ...screen } } ) ),
+		positions: () => shown().map( ( { type, sx, sy, axis, index, world, screen } ) => ( { type, sx, sy, axis, index, world: world.clone(), screen: { ...screen } } ) ),
 		// The edges' lengths written on the drawing now: { type: 'dimension', index, screen, text,
 		// angle } (for tests).
 		dimensions: () => root.hidden ? [] : dimensions.filter( d => ! d.element.hidden ).map( ( { type, index, screen, text, angle } ) => ( { type, index, screen: { ...screen }, text, angle } ) ),
@@ -1283,5 +1924,11 @@ function snap( value, step ) {
 function round( value ) {
 
 	return Math.round( value * 100 ) / 100;
+
+}
+
+function round3( value ) {
+
+	return Math.round( value * 1000 ) / 1000;
 
 }

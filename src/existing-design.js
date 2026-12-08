@@ -8,7 +8,8 @@
 // It may be stepped (steps: two or more tiers, each an outline between two heights over its bottom,
 // extrude-shape.js) and chamfered (chamferTop, chamferBottom, chamferVertical), cut at a level for
 // partial demo (cutAt: existing below, demo above), marked with its condition (sound, delaminated,
-// unknown) and VERIFY ON SITE (verify), and linked to the items it adjoins (adjacent: their ids).
+// unknown) and VERIFY ON SITE (verify), linked to the items it adjoins (adjacent: their ids), and
+// joined with others into one solid (joined: the join's name, join-design.js).
 // Those keys are kept, and saved, only where they're set: a structure without them is as it always
 // was.
 //
@@ -19,6 +20,7 @@
 import { MAX_POINTS, MIN_POINTS, isSimple, perimeter, polygonArea } from './polygon.js';
 import { DEMO_DENSITY } from './concrete-design.js';
 import { chamferOf, cutTiers, solidShape, solidVolume, stepsOf } from './extrude-shape.js';
+import { joinOf } from './join-design.js';
 
 export const EXISTING = 'existing-structure';
 export const EXISTING_STATUSES = { 'existing: in place': 'existing', 'demo: to be demolished': 'demo' };
@@ -84,6 +86,9 @@ function extrasOf( p ) {
 	if ( p.verify === true ) out.verify = true;
 	const adjacent = Array.isArray( p.adjacent ) ? [ ...new Set( p.adjacent.filter( id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test( id ) ) ) ].slice( 0, 20 ) : [];
 	if ( adjacent.length ) out.adjacent = adjacent;
+	// Joined with others into one solid (join-design.js): drawn as one, each kept as itself.
+	const joined = joinOf( p.joined );
+	if ( joined ) out.joined = joined;
 	return out;
 
 }

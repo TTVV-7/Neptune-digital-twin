@@ -708,3 +708,25 @@ test( 'below ground in the editor: existing foundations, a grade beam and pedest
 	await page.close();
 
 } );
+
+test( 'a bulkhead on an extrude\'s face: in words or a list, reported, edited in place, a bad one refused', async () => {
+
+	// On the anchor block's site (the free plan's projects are all made), well away from it.
+	const site = ( await tool( 'list_projects', {} ) ).value.find( p => p.name === 'Anchor block' ).project_id;
+	const rect = ( a, b, c, d ) => [ P( a, b ), P( c, b ), P( c, d ), P( a, d ) ];
+	const add = await tool( 'add_concrete', { project_id: site, version: ( await tool( 'get_project', { project_id: site } ) ).value.version, element: 'extrude', label: 'LIFT1', points: rect( 40, 0, 43, 2 ), bottom: 0, height: 1.5, bulkheads: '2 keyway 15M@300 x600' } );
+	assert.equal( add.error, false, add.text );
+	const at = ( await tool( 'get_project', { project_id: site } ) ).value.items.length - 1;
+	let item = ( await tool( 'get_project', { project_id: site } ) ).value.items[ at ];
+	assert.equal( item.bulkheads.length, 1 );
+	assert.equal( item.bulkheads[ 0 ].face, 2 );
+	assert.ok( item.bulkheads[ 0 ].keyway > 0 && item.bulkheads[ 0 ].dowels_kg > 0, JSON.stringify( item ) );
+	assert.ok( item.rebar_by_size_kg[ '15M' ] > 0 );
+	const version = ( await tool( 'get_project', { project_id: site } ) ).value.version;
+	assert.match( ( await tool( 'add_concrete', { project_id: site, element: 'extrude', version, points: rect( 45, 0, 46, 1 ), height: 1, bulkheads: '2 keyway 99Q@1' } ) ).text, /bulkheads:/ );
+	const edit = await tool( 'edit_item', { project_id: site, version, index: at, set: { bulkheads: [ { face: 4, keyway: false } ] } } );
+	assert.equal( edit.error, false, edit.text );
+	item = ( await tool( 'get_project', { project_id: site } ) ).value.items[ at ];
+	assert.deepEqual( item.bulkheads, [ { face: 4, area: 3 } ] );
+
+} );

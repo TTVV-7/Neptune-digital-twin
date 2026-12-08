@@ -33,7 +33,7 @@ import { itemKey, logAppend, onlyAppended, onlyAppendedSince } from './mcp-appen
 import { EMBED, INSTALLS as EMBED_INSTALLS, PATTERNS as EMBED_PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbed, saveEmbed } from '../../src/embed-design.js';
 import { GROUP_BY, TRUCK_M3, embedConcrete, linesOf, rowOut, tabulate } from '../../src/takeoff-design.js';
 import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
-import { EXTRUDE } from '../../src/extrude-design.js';
+import { EXTRUDE, normaliseExtrude, saveExtrude } from '../../src/extrude-design.js';
 import { concreteSources, existingAfter, existingArgs, existingMore, existingTail, extrudeMaker, extrudeOut, extrudeShapeOn, fromLayers, shapeTools, tags as existingTags } from './mcp-shapes.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
@@ -447,6 +447,11 @@ const TOOLS = [
 		name: 'move_item', title: 'Move an item', description: 'Move or turn something already placed (its index from get_project), or change its construction phases (phases: { from, to } by name or number, null for every phase; set_phases). Anchor rods set in it, and the columns and walls standing on a footing, move and turn with it. Not one that\'s locked: the person unlocks it in the editor first.',
 		inputSchema: { type: 'object', properties: { ...project, ...version, index: { type: 'number' }, east: { type: 'number' }, north: { type: 'number' }, heading: { type: 'number' }, phases: PHASES_ARG }, required: [ 'project_id', 'version', 'index' ] },
 		run: moveItem,
+	},
+	{
+		name: 'edit_item', title: 'Edit an item in place', description: 'Change an item\'s settings where it is, keeping it (its index, its id, what\'s set in it or stands on it, its phases and layer) rather than removing and adding it again: a concrete pour (footing, wall, slab, column), an extruded pour, an existing structure, a trench, a manhole, anchor rods or a section line (its index from get_project). With index alone: its settings as they\'re kept, by name (camelCase, as saved: an extruded pour\'s height, bottom, levelBy, bars { cage, faces, top, bottom, mid, cover }, dowels; a footing\'s width, length, depth...), every one, defaults included. With set: { name: value, ... } those changed, checked and kept within limits as the editor keeps them (the reply says what each became, and any it couldn\'t take as asked); null puts one back to its default. A level set at a level (bottom, soffit) also needs levelBy: \'level\'. Not one that\'s locked: the person unlocks it in the editor first.',
+		inputSchema: { type: 'object', properties: { ...project, ...version, index: { type: 'number' }, set: { type: 'object', description: 'Settings to change, by the names edit_item lists (index alone lists them).' } }, required: [ 'project_id', 'version', 'index' ] },
+		run: editItem,
 	},
 	{
 		name: 'remove_items', title: 'Remove items', description: 'Remove things already placed, by their indexes from get_project. Anchor rods set in what goes, and the columns and walls standing on a footing that goes, go with it (the reply names them). Not those that are locked: the person unlocks them in the editor first.',
@@ -3366,6 +3371,78 @@ async function moveItem( context, args ) {
 		return moved || ! phaseSaid ? `Moved ${ item.name } to ${ item.east } m east, ${ item.north } m north, facing ${ item.heading }°.${ withIt }${ phaseSaid }` : `${ item.name }:${ phaseSaid }`;
 
 	}, { version: args.version ?? null } );
+
+}
+
+// The kinds edit_item changes in place: how their settings are filled in and checked, and kept.
+const EDITABLE = {
+	[ FOOTING ]: [ normaliseFooting, saveFooting ],
+	[ WALL ]: [ normaliseWall, saveWall ],
+	[ SLAB ]: [ normaliseSlab, saveSlab ],
+	[ COLUMN ]: [ normaliseColumn, saveColumn ],
+	[ EXTRUDE ]: [ normaliseExtrude, saveExtrude ],
+	[ EXISTING ]: [ normaliseExisting, saveExisting ],
+	trench: [ normaliseTrench, saveTrench ],
+	manhole: [ normaliseManhole, saveManhole ],
+	[ EMBED ]: [ normaliseEmbed, saveEmbed ],
+	[ SECTION ]: [ normalizeSection, saveSection ],
+};
+
+async function editItem( context, args ) {
+
+	const set = args.set;
+	if ( set !== undefined && ( ! set || typeof set !== 'object' || Array.isArray( set ) ) ) throw new ToolError( 'set: { name: value, ... }, the settings to change (edit_item with index alone lists them)' );
+	if ( set === undefined ) {
+
+		// Just its settings: read, nothing saved.
+		const row = await ownProject( context.env, context.account, args.project_id );
+		if ( args.version !== undefined && args.version !== null ) sameVersion( row, args.version );
+		const item = row.layout.items[ index( row.layout, args.index ) ];
+		const [ normalise ] = editable( item );
+		return text( { index: args.index, name: item.name, kind: item.kind, settings: normalise( item.params ?? {} ) } );
+
+	}
+
+	if ( ! Object.keys( set ).length ) throw new ToolError( 'set: at least one setting to change' );
+	return await change( context, args.project_id, layout => {
+
+		const i = index( layout, args.index );
+		refuseLocked( layout, [ i ] );
+		const item = layout.items[ i ];
+		const [ normalise, save ] = editable( item );
+		const before = normalise( item.params ?? {} );
+		const asked = { ...before };
+		for ( const [ key, value ] of Object.entries( set ) ) {
+
+			if ( value === null ) delete asked[ key ];
+			else asked[ key ] = value;
+
+		}
+
+		const after = normalise( asked );
+		const unknown = Object.keys( set ).filter( key => ! Object.hasOwn( after, key ) && ! Object.hasOwn( before, key ) );
+		if ( unknown.length ) throw new ToolError( `${ unknown.join( ', ' ) }: not ${ unknown.length === 1 ? 'a setting' : 'settings' } of ${ item.name } (edit_item with index alone lists them)` );
+		item.params = save( after );
+		const said = Object.keys( set ).map( key => {
+
+			const was = JSON.stringify( before[ key ] ?? null );
+			const now = JSON.stringify( after[ key ] ?? null );
+			const wanted = set[ key ] === null ? null : JSON.stringify( set[ key ] );
+			const note = wanted !== null && wanted !== now ? ` (asked ${ wanted })` : '';
+			return was === now ? `${ key } unchanged at ${ now }${ note }` : `${ key } ${ was } -> ${ now }${ note }`;
+
+		} );
+		return `Edited ${ item.params?.label || item.name } in place: ${ said.join( '; ' ) }.`;
+
+	}, { version: args.version ?? null } );
+
+}
+
+function editable( item ) {
+
+	const pair = EDITABLE[ item?.kind ];
+	if ( ! pair ) throw new ToolError( `${ item?.name ?? 'That' } isn't one edit_item changes (pours, extruded pours, existing structures, trenches, manholes, anchor rods, section lines): move_item moves it, or remove_items and add it again.` );
+	return pair;
 
 }
 
