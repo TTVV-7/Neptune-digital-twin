@@ -1648,6 +1648,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	// arrives as a pointermove, not a pointerup, so presses end whenever it is no longer down.
 	function endPress( e ) {
 
+		if ( dragging?.again && ! dragging.moved ) handles.pickFace( dragging.entry, dragging.again );
 		finishDrag();
 		if ( boxing ) finishBox( e );
 		if ( drawing?.start ) finishDrawing( e );
@@ -1787,6 +1788,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		if ( hit ) {
 
+			// A click on what's already selected (alone) picks the face under the pointer (handles.js).
+			const again = hit.entry === selected && selection.length <= 1 ? hit.point.clone() : null;
 			// One of several selected: they all move together.
 			const together = selection.length > 1 && selection.includes( hit.entry );
 			if ( ! together && hit.entry !== selected ) select( hit.entry, ! mouse );
@@ -1824,6 +1827,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 			const ground = groundPoint( e.clientX, e.clientY, members.map( m => m.pivot ) ) ?? hit.point;
 			dragging = {
+				again,
 				entry: hit.entry,
 				members,
 				kept: together ? selection.length - members.length : 0,

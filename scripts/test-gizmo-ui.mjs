@@ -2,7 +2,9 @@
 // (src/handles.js, src/lift.js) in a real browser, against the Vite dev server with no Google
 // tiles: an extruded pour moved east only by dragging its red arrow, its top pulled up by its
 // push/pull arrow (bottom kept), moved up by a typed distance after a click on its up arrow, moved an
-// exact distance typed while its arrow is held, each step undone with Ctrl+Z.
+// exact distance typed while its arrow is held, each step undone with Ctrl+Z; a second click on it
+// picking its east side, pushed out by its orange arrow (the west side kept); its bottom lowered by
+// a typed distance, its top kept; and a move east snapping its side onto a second pour's.
 //
 // Needs Playwright with Chromium. TEST_VITE_PORT picks the port, or TEST_BASE=<url> uses a dev server
 // that's already running; TEST_SCREENSHOTS=<folder> saves pictures.
@@ -229,6 +231,99 @@ test( 'typing a number while the north arrow is held moves it exactly that far',
 	assert.equal( now.east, was.east );
 	await undo();
 	assert.equal( ( await block() ).north, was.north, 'undone' );
+
+} );
+
+// Where a point (east, north, up) is on screen.
+function screenOf( east, north, up ) {
+
+	return page.evaluate( ( [ east, north, up ] ) => {
+
+		const { camera, renderer } = window.twin;
+		camera.updateMatrixWorld();
+		const v = camera.position.clone().set( - east, up, north ).project( camera );
+		const rect = renderer.domElement.getBoundingClientRect();
+		return { x: rect.left + ( v.x + 1 ) / 2 * rect.width, y: rect.top + ( 1 - v.y ) / 2 * rect.height };
+
+	}, [ east, north, up ] );
+
+}
+
+const span = ( points, k ) => [ Math.min( ...points.map( p => p[ k ] ) ), Math.max( ...points.map( p => p[ k ] ) ) ];
+
+test( 'a second click picks the side under the pointer: its arrow pushes it out, the far side kept', async () => {
+
+	const was = await block();
+	const at = await screenOf( was.east + 1, was.north - 0.3, was.levels.bottom + 0.5 );
+	await page.mouse.click( at.x, at.y );
+	await frames( 3 );
+	assert.deepEqual( await page.evaluate( () => window.twin.sidebar.handles.face ), { kind: 'side', index: 1 } );
+	const face = await handleOf( 'face' );
+	assert.ok( face, 'its arrow is there' );
+	await shot( 'gizmo-face-picked' );
+	await drag( face, 60, 0, { before: async () => {
+
+		await page.keyboard.type( '0.75' );
+		await page.keyboard.press( 'Enter' );
+
+	} } );
+	const now = await block();
+	// In the site: its west side where it was, its east side 0.75 m further.
+	const west = n => n.east + span( n.params.points, 0 )[ 0 ];
+	const east = n => n.east + span( n.params.points, 0 )[ 1 ];
+	assert.ok( Math.abs( west( now ) - west( was ) ) < 0.011, `west kept: ${ west( now ) } vs ${ west( was ) }` );
+	assert.ok( Math.abs( east( now ) - east( was ) - 0.75 ) < 0.011, `east out 0.75: ${ east( now ) - east( was ) }` );
+	await shot( 'gizmo-face-pushed' );
+	await undo();
+	assert.deepEqual( ( await block() ).params.points, was.params.points, 'undone' );
+
+} );
+
+test( 'its bottom, picked, goes down a typed distance, its top kept', async () => {
+
+	const was = await block();
+	await page.evaluate( ( [ e, n, y ] ) => window.twin.sidebar.handles.pickFace( window.block, window.twin.camera.position.clone().set( - e, y, n ) ), [ was.east, was.north, was.levels.bottom + 0.01 ] );
+	await frames( 3 );
+	assert.deepEqual( await page.evaluate( () => window.twin.sidebar.handles.face ), { kind: 'bottom', index: undefined } );
+	const face = await handleOf( 'face' );
+	await page.mouse.click( face.screen.x, face.screen.y );
+	await frames( 2 );
+	await page.keyboard.type( '0.4' );
+	await page.keyboard.press( 'Enter' );
+	await frames( 3 );
+	const now = await block();
+	assert.ok( Math.abs( now.levels.bottom - ( was.levels.bottom - 0.4 ) ) < 1e-3, `0.4 m lower: ${ was.levels.bottom - now.levels.bottom }` );
+	assert.ok( Math.abs( now.levels.top - was.levels.top ) < 1e-3, 'its top kept' );
+	await undo();
+	await page.evaluate( () => window.twin.sidebar.handles.clearFace() );
+
+} );
+
+test( 'moved east, its side snaps onto a second pour\'s side, saying so', async () => {
+
+	const was = await block();
+	await page.evaluate( async ( { at, params } ) => {
+
+		window.other = await window.twin.models.load( { kind: 'extrude', name: 'P2', params, east: at[ 0 ] + 4, north: at[ 1 ] + 3, heading: 0, up: null } );
+		window.twin.sidebar.select( window.block );
+
+	}, { at: [ was.east, was.north ], params: { ...BLOCK, label: 'P2' } } );
+	await frames( 4 );
+	// P2's west side is 3 m east of P1's middle; P1's east side is 1 m east of it: 2 m to go. Drag 1.94 m.
+	const east = await handleOf( 'axis', 'east' );
+	const a = await screenOf( was.east, was.north, was.levels.bottom );
+	const b = await screenOf( was.east + 1.94, was.north, was.levels.bottom );
+	const { x, y } = east.screen;
+	await page.mouse.move( x, y );
+	await page.mouse.down();
+	await page.mouse.move( x + ( b.x - a.x ) / 2, y + ( b.y - a.y ) / 2, { steps: 4 } );
+	await page.mouse.move( x + b.x - a.x, y + b.y - a.y, { steps: 4 } );
+	assert.match( await page.evaluate( () => window.twin.sidebar.handles.label() ), /to P2/ );
+	await page.mouse.up();
+	await frames( 3 );
+	const now = await block();
+	assert.ok( Math.abs( now.east - was.east - 2 ) < 1e-6, `snapped to 2 m: ${ now.east - was.east }` );
+	await undo();
 
 } );
 
