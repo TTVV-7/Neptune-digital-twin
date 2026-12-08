@@ -63,6 +63,8 @@ before( async () => {
 
 	} );
 	page = await context.newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
 	await page.goto( `${ base }/?prompt` );
 	await page.click( '#skip' );
@@ -426,6 +428,8 @@ test( 'saved with the project; back after a reload, and another viewer sees the 
 	const other = await browser.newContext( { viewport: { width: 1200, height: 800 } } );
 	await other.route( '**/*', route => route.request().url().startsWith( base ) ? route.continue() : route.abort() );
 	const viewer = await other.newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await viewer.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	await viewer.goto( `${ base }/?prompt` );
 	await viewer.click( '#skip' );
 	await ready( viewer );

@@ -665,3 +665,93 @@ body.edit-bar-shown #hint {
 	}
 
 }
+
+/* The tool bar (tools.js): Select, Move, Push/Pull and Measure down the left of the map, beside the
+   library, the one in use lit. */
+.tool-bar {
+	position: fixed;
+	left: 312px;
+	top: 50%;
+	transform: translateY( -50% );
+	z-index: 1002;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 3px;
+	border-radius: 10px;
+	background: var( --panel );
+	box-shadow: 0 2px 8px rgba( 0, 0, 0, 0.35 );
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.tool-bar[hidden] {
+	display: none;
+}
+
+.tool-bar button {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	border-radius: 8px;
+	background: transparent;
+}
+
+.tool-bar button:hover,
+.tool-bar button:focus-visible {
+	background: rgba( 255, 255, 255, 0.1 );
+}
+
+.tool-bar button[aria-pressed='true'] {
+	background: #3d9be9;
+	color: #fff;
+}
+
+.tool-bar svg {
+	width: 22px;
+	height: 22px;
+}
+
+/* Its key, small in the corner. */
+.tool-bar .key {
+	position: absolute;
+	right: 3px;
+	bottom: 1px;
+	font: 9px ui-monospace, monospace;
+	opacity: 0.6;
+}
+
+@media ( hover: none ) and ( pointer: coarse ) {
+
+	.tool-bar .key {
+		display: none;
+	}
+
+}
+
+/* On a phone the library is a sheet along the bottom: the bar goes at the left edge. */
+@media ( max-width: 700px ) {
+
+	.tool-bar {
+		left: 8px;
+		top: 40%;
+	}
+
+}
+
+body.driving .tool-bar {
+	display: none;
+}
+
+/* The selection toolbar slimmed down: icons only, what each does in its tooltip. */
+.selection-toolbar .row button {
+	min-width: 0;
+	padding: 6px;
+}
+
+.selection-toolbar .row button > span {
+	display: none;
+}

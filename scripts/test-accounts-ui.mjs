@@ -73,6 +73,8 @@ const blocked = [];
 test( 'signed out, the library offers Google sign-in', async () => {
 
 	page = await newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	page.on( 'dialog', d => {
 
 		asked.push( d.message() );
@@ -224,6 +226,8 @@ test( 'the link opens the layout read-only, without touching the viewer\'s own',
 	await api( page, 'PUT', `/api/layouts/${ layoutId }`, { data: { ...saved.data, items: [ ...saved.data.items, tracker ] } } );
 
 	const viewer = await newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await viewer.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	await openApp( viewer );
 	await placeItems( viewer, [ 'pallet' ] );
 	const own = await localLayout( viewer );
@@ -286,6 +290,8 @@ test( 'sign out keeps the layout in this browser', async () => {
 test( 'the admin saves an item for everyone with the passcode; everyone sees it; removed, it\'s gone', async () => {
 
 	const admin = await newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await admin.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	const answers = [ 'not it', PASSCODE ];
 	admin.on( 'dialog', d => d.accept( answers.shift() ) );
 	await openApp( admin );
@@ -313,6 +319,8 @@ test( 'the admin saves an item for everyone with the passcode; everyone sees it;
 
 	// Someone else sees it, as part of the site rather than their own layout.
 	const viewer = await newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await viewer.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	await openApp( viewer );
 	await viewer.waitForFunction( () => window.twin.models.entries.some( e => e.sharedId && e.library === 'jersey-barrier' ), null, { timeout: 30000 } );
 	assert.deepEqual( await viewer.evaluate( () => window.twin.layout.getData().items ), [] );
@@ -336,6 +344,8 @@ test( 'the admin saves an item for everyone with the passcode; everyone sees it;
 test( 'the admin moves and adds B2D2 repair areas and saves them for everyone; put back, they\'re as the drawing has them', async () => {
 
 	const admin = await newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await admin.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	const answers = [ PASSCODE ];
 	admin.on( 'dialog', d => d.type() === 'prompt' && d.accept( answers.shift() ) );
 	await openApp( admin, undefined, { keepProjectModels: true } );
@@ -400,6 +410,8 @@ test( 'the admin moves and adds B2D2 repair areas and saves them for everyone; p
 
 	// Someone else sees it where the admin put it.
 	const viewer = await newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await viewer.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	await openApp( viewer, undefined, { keepProjectModels: true } );
 	await viewer.waitForFunction( id => window.twin.repairAreas?.areas().find( a => a.id === id )?.changed, target.id, { timeout: 60000 } );
 	assert.deepEqual( ( await viewer.evaluate( id => window.twin.repairAreas.areas().find( a => a.id === id ), target.id ) ).pts, moved.pts );
@@ -511,6 +523,8 @@ test( 'the admin moves and adds B2D2 repair areas and saves them for everyone; p
 test( 'the timeline plays the B2D2 repairs back: no area before its day, each at the stage it had reached, and as now again when editing starts', async () => {
 
 	const page = await newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	await openApp( page, undefined, { keepProjectModels: true } );
 	await page.waitForFunction( () => window.twin.repairTimeline && window.twin.models.entries.some( e => e.url?.endsWith( 'b2d2-repair.glb' ) && ! e.placing ), null, { timeout: 60000 } );
 	await page.evaluate( () => window.twin.repairAreas.ready() );
@@ -660,6 +674,8 @@ test( 'the timeline plays the B2D2 repairs back: no area before its day, each at
 test( 'the admin adds a beam to the B2D2 model and paints a wall, for everyone; removed, they\'re gone', async () => {
 
 	const admin = await newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await admin.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	admin.on( 'dialog', d => d.accept( PASSCODE ) );
 	await openApp( admin, undefined, { keepProjectModels: true } );
 	await admin.waitForFunction( () => window.twin.modelEdits && window.twin.models.entries.some( e => e.url?.endsWith( 'b2d2-repair.glb' ) && ! e.placing ), null, { timeout: 60000 } );
@@ -727,6 +743,8 @@ test( 'the admin adds a beam to the B2D2 model and paints a wall, for everyone; 
 
 	// Someone else sees the beam, solid, and the wall in its colour; the areas' editor leaves both be.
 	const viewer = await newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await viewer.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	await openApp( viewer, undefined, { keepProjectModels: true } );
 	await viewer.waitForFunction( () => window.twin.modelEdits?.edits().length === 2, null, { timeout: 60000 } );
 	const seen = () => viewer.evaluate( () => {
@@ -776,6 +794,8 @@ test( 'without the Worker the app is as before: no account, one failed request',
 	vite.stop();
 	vite = await startVite( VITE_PORT );
 	const plain = await newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await plain.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	const problems = [];
 	plain.on( 'console', message => message.type() === 'error' && problems.push( message.text() ) );
 	plain.on( 'pageerror', err => problems.push( err.message ) );

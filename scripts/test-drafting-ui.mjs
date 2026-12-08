@@ -62,6 +62,8 @@ before( async () => {
 	// Object snaps off (snap-view.js), so every click lands where these tests mean it to.
 	await context.addInitScript( () => localStorage.setItem( 'twin.snaps', 'off' ) );
 	page = await context.newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
 	await page.goto( `${ base }/?prompt` );
 	await page.click( '#skip' );

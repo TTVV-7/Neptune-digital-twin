@@ -53,6 +53,8 @@ before( async () => {
 
 	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 	page = await browser.newPage( { viewport: { width: 1280, height: 800 } } );
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
 	// three.js reports a shader that won't compile on the console.
 	page.on( 'console', m => m.type() === 'error' && /WebGLProgram|shader/i.test( m.text() ) && errors.push( m.text() ) );

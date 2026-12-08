@@ -383,11 +383,20 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 		const fixed = points && ( typeof kind.resize.fixed === 'function' ? kind.resize.fixed( entry.params ) : kind.resize.fixed );
 		// A flatten area shaped by its points (flatten.js): round its outline, each with a height.
 		const closed = points && kind.resize.closed;
-		return { title: `Selected: ${ entry.state.name ?? '' }`, rows: [
+		// The tool bar's tool (tools.js): only what that tool's handles do. 'all': every handle.
+		const tool = getSidebar()?.handles.tool ?? 'all';
+		const moving = tool === 'move' || tool === 'all';
+		const pushing = tool === 'push' || tool === 'all';
+		const moveRows = [
 			[ [ '~Drag' ], 'Move it' ],
-			[ [ '~Drag' ], 'An arrow: move it east, north or up, or push/pull a face (a number, Enter: exactly)' ],
-			[ [ '~Click' ], 'It again: pick a face to push or pull' ],
+			[ [ '~Drag' ], tool === 'all' ? 'An arrow: move it east, north or up, or push/pull a face (a number, Enter: exactly)' : 'An arrow: move it east, north or up (a number, Enter: exactly)' ],
 			...turns ? [ [ [ '~Drag' ], 'The round handle: rotate' ] ] : [],
+		];
+		const pushRows = [
+			...tool === 'all' ? [ [ [ '~Click' ], 'It again: pick a face to push or pull' ] ] : [
+				[ [ `~${ click }` ], 'A face (side, top, bottom): its arrow' ],
+				[ [ '~Drag' ], 'The arrow: push or pull that face (a number, Enter: exactly)' ],
+			],
 			...fixed ? [ [ [ '~Drag' ], 'A dot: move that point' ] ] : closed ? [
 				[ [ '~Drag' ], 'A dot: move that corner' ],
 				[ [ '~Drag' ], 'A plus: add a corner there (or click it)' ],
@@ -399,11 +408,17 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 				[ [ mouse ? '~Double-click' : '~Double-tap' ], 'A dot: take that point out' ],
 			] : shape ? [ [ [ '~Drag' ], shape === 'rect' ? 'The square handles: resize' : 'The square handle: resize' ] ] : [],
 			...kind?.resize?.depth ? [ [ [ '~Drag' ], 'The arrow in the middle: depth' ] ] : [],
-			...kind?.resize?.raise ? [
-				[ [ '~Drag' ], 'The arrow in the middle: raise or lower' ],
-				[ [ 'PgUp', '/', 'PgDn' ], 'Raise / lower 0.25 m (Shift 0.05, Ctrl 1 m)' ],
-				[ [ 'Ctrl', '+', 'Z' ], 'Undo that (Shift for redo)' ],
-			] : [],
+		];
+		const raiseRows = kind?.resize?.raise ? [
+			[ [ '~Drag' ], 'The arrow in the middle: raise or lower' ],
+			[ [ 'PgUp', '/', 'PgDn' ], 'Raise / lower 0.25 m (Shift 0.05, Ctrl 1 m)' ],
+			[ [ 'Ctrl', '+', 'Z' ], 'Undo that (Shift for redo)' ],
+		] : [];
+		return { title: `Selected: ${ entry.state.name ?? '' }`, rows: [
+			...tool === 'select' || tool === 'measure' ? [ [ [ 'J', '/', 'K' ], 'Move it · Push/Pull its faces (the tools on the left)' ] ] : [],
+			...moving ? moveRows : [],
+			...pushing ? pushRows : [],
+			...moving ? raiseRows : [ ...raiseRows.slice( 1 ) ],
 			[ [ `~${ click }` ], `The buttons above it: ${ buttons.join( ', ' ) }` ],
 			[ [ 'P' ], fixed ? 'Its words, colour and position' : closed ? 'Surface, ground, heights at its corners' : points ? 'Spacing, item and position' : kind?.resize?.depth ? 'Sides, shoring, section; exact size' : shape ? 'Exact size and position' : settings ? 'Its settings and exact position' : 'Exact position' ],
 			...drivable ? [ [ [ 'V' ], 'Drive it' ] ] : [],

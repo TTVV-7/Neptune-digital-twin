@@ -60,6 +60,8 @@ before( async () => {
 
 	} );
 	page = await context.newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
 	page.on( 'crash', () => console.log( 'PAGE CRASHED' ) );
 	page.on( 'close', () => console.log( 'PAGE CLOSED' ) );

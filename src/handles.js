@@ -108,6 +108,16 @@ const PUSH_ICON = '<svg viewBox="0 0 24 24" width="16" height="22" aria-hidden="
 const INSERT_ICON = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2v8M2 6h8"/></svg>';
 
 const UP = new Vector3( 0, 1, 0 );
+
+// Which handles each tool of the tool bar (tools.js) shows: Select none (it only selects), Move the
+// arrows and the turning ring, Push/Pull the grips, faces, tops, points and lengths. 'all' shows
+// every one, as before there were tools.
+export const TOOL_HANDLES = {
+	select: [],
+	move: [ 'turn', 'axis', 'raise' ],
+	push: [ 'corner', 'edge', 'radius', 'depth', 'face', 'top', 'point', 'insert', 'dimension' ],
+	measure: [],
+};
 const _ndc = new Vector2();
 const _point = new Vector3();
 const _projected = new Vector3();
@@ -280,6 +290,9 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	// The face picked by a click on the selected item: { entry, kind: 'side', index } or
 	// { entry, kind: 'top' | 'bottom' }, or null.
 	let picked3d = null;
+	// The tool bar's tool (tools.js): which handles are shown (TOOL_HANDLES).
+	let tool = 'all';
+	const allowed = type => tool === 'all' || !! TOOL_HANDLES[ tool ]?.includes( type );
 	// The box a distance or height is typed into after a click on an arrow: { entry, handle } while open.
 	const valueBox = document.createElement( 'label' );
 	valueBox.className = 'value-box';
@@ -897,7 +910,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	// A click on the selected item at `point` (the scene): the face there, picked (or none).
 	function pickFace( entry, point ) {
 
-		if ( entry !== target || entry.group || drag ) return;
+		if ( entry.group || ( drag && entry === target ) ) return;
 		const levels = levelsOf( entry );
 		const kind = getKind( entry.kind );
 		const tall = levels.top - levels.bottom;
@@ -1403,7 +1416,8 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		if ( entry !== target ) {
 
 			picked = null;
-			picked3d = null;
+			// (A face picked as the item was selected, by Push/Pull's press, stays.)
+			if ( picked3d?.entry !== entry ) picked3d = null;
 			closeLength();
 			closeValue();
 
@@ -1490,6 +1504,14 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		placeArrows( entry, kind, box, rect, ringRadius );
 		if ( ! entry.group ) placeFace( entry, kind, rect );
 		placePoints( entry, kind, shape === 'points' ? kind.resize.points( params ) : [], { east, north }, rect );
+		// Only the tool's own handles, and the lines that go with them.
+		for ( const handle of [ ...handles, ...points, ...inserts ] ) if ( handle.active && drag?.handle !== handle && ! allowed( handle.type ) ) handle.active = false;
+		// Push/Pull with a face picked: that face's arrow alone (the top's, for its top).
+		const only = tool === 'push' && picked3d?.entry === entry ? ( picked3d.kind === 'top' ? 'top' : 'face' ) : null;
+		if ( only ) for ( const handle of [ ...handles, ...points, ...inserts ] ) if ( handle.active && drag?.handle !== handle && handle.type !== only ) handle.active = false;
+		if ( ! allowed( 'turn' ) ) for ( const line of [ ringHalo, ring, ringArc ] ) line.visible = false;
+		if ( ! allowed( 'axis' ) ) for ( const line of Object.values( shafts ) ) line.visible = false;
+		if ( ! allowed( 'face' ) ) faceLine.visible = false;
 		for ( const handle of handles ) if ( handle.active ) toScreen( handle.world, camera, rect, handle.screen );
 		if ( shape === 'rect' ) makeRoom( depthHandle, raiseHandle );
 
@@ -1731,7 +1753,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		for ( const dimension of dimensions ) {
 
 			const { element, screen } = dimension;
-			const shown = dimension.active && typing?.index !== dimension.index;
+			const shown = dimension.active && allowed( 'dimension' ) && ! ( tool === 'push' && picked3d?.entry === target ) && typing?.index !== dimension.index;
 			if ( element.hidden !== ! shown ) element.hidden = ! shown;
 			if ( ! shown ) continue;
 			if ( element.textContent !== dimension.text ) element.textContent = dimension.text;
@@ -1745,7 +1767,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		// The picked point's box beside it, on the side away from the middle of the outline, so it
 		// doesn't cover the other points.
 		const point = picked && n > 0 && kind.resize.dimensions && ! drag ? points[ picked.index ] : null;
-		const boxShown = !! point?.screen.visible;
+		const boxShown = !! point?.screen.visible && allowed( 'point' );
 		if ( pointBox.hidden !== ! boxShown ) pointBox.hidden = ! boxShown;
 		if ( ! boxShown ) return;
 		fillPointBox();
@@ -1809,6 +1831,22 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		update,
 		cancel,
 		removePicked,
+		// The tool bar's tool (tools.js), which says which handles show.
+		get tool() {
+
+			return tool;
+
+		},
+		setTool( name ) {
+
+			if ( name === tool ) return;
+			if ( drag ) cancel();
+			tool = name;
+			closeLength();
+			closeValue();
+			if ( ! allowed( 'face' ) ) picked3d = null;
+
+		},
 		pickFace,
 		// The face picked on the selected item: { kind: 'side', index } or { kind: 'top' | 'bottom' }.
 		get face() {

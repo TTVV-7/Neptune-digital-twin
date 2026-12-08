@@ -106,6 +106,14 @@ export function createEditBar( actions ) {
 			right = Math.min( right, r.left - MARGIN );
 
 		}
+		// Plan O and Below ground along the bottom left of the map: kept clear of, not covered.
+		for ( const element of document.querySelectorAll( '#plan-toggle, #below-toggle' ) ) {
+
+			const r = element.getBoundingClientRect();
+			if ( r.width === 0 || r.bottom < window.innerHeight - 80 || r.right > window.innerWidth / 2 ) continue;
+			left = Math.max( left, r.right + MARGIN );
+
+		}
 
 		const top = right - left < width;
 		if ( top ) {

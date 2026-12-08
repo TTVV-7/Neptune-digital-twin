@@ -269,6 +269,8 @@ async function livePage( { token, player = null, path = '/', touch = false, view
 
 	}, { visit: token, player, online, stats } );
 	const page = await context.newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	if ( stats ) await page.route( '**/api/stats', route => route.fulfill( { status: 204 } ) );
 	page.token = token;
 	page.errors = [];
