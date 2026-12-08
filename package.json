@@ -59,6 +59,8 @@
     "test:faces": "node --test scripts/test-faces.mjs",
     "test:join": "node --test scripts/test-join.mjs",
     "test:join-ui": "node --test scripts/test-join-ui.mjs",
+    "test:bulkheads": "node --test scripts/test-bulkheads.mjs",
+    "test:bulkheads-ui": "node --test scripts/test-bulkheads-ui.mjs",
     "test:gizmo-ui": "node --test scripts/test-gizmo-ui.mjs",
     "test:excavation-ui": "node --test scripts/test-excavation-ui.mjs",
     "test:plan-view-ui": "node --test scripts/test-plan-view-ui.mjs",

@@ -21,6 +21,7 @@ import { BARS, barOf, lapLength, sizeText, softConvert } from './rebar-sizes.js'
 import { clipLine } from './rebar-design.js';
 import { footingForms } from './formwork-design.js';
 import { againstOf, applyAgainst } from './against-design.js';
+import { bulkheadPlan, bulkheadSummary, bulkheadsOf } from './bulkhead-design.js';
 import { ADHESIVES, DEMO_DENSITY, STAGES } from './concrete-design.js';
 import { EXTRUDE, anticlockwise, chamferOf, cutTiers, insetBy, insetTerms, outlineOf, signedArea, solidShape, solidVolume, stepsOf, tiersOf, tiersOverlap } from './extrude-shape.js';
 
@@ -51,7 +52,7 @@ export function extrudeDefaults( p = {} ) {
 	return {
 		label: '', status: 'new', height: HEIGHT.default, levelBy: 'ground', bottom: null, on: '',
 		chamferTop: 0, chamferBottom: 0, chamferVertical: 0,
-		fc: 25, exposure: 'N', code: 'csa', waste: null, against: [], forms: 'ply', surface: 'A-B',
+		fc: 25, exposure: 'N', code: 'csa', waste: null, against: [], bulkheads: [], forms: 'ply', surface: 'A-B',
 		rate: 1.5, temp: 10, density: DENSITY, cement: 'gu', placement: 'top',
 		barSize: bar( '15M' ), barAt: 0, topBarAt: 0,
 		cutAt: null, condition: '', verify: false, adjacent: [],
@@ -96,6 +97,8 @@ export function normaliseExtrude( p = {} ) {
 		code,
 		waste: p.waste === null || p.waste === undefined || p.waste === '' ? null : round( clamp( p.waste, 0, 25, 5 ), 1 ),
 		against: againstOf( p.against ),
+		// Faces formed by a bulkhead, a construction joint (bulkhead-design.js).
+		bulkheads: bulkheadsOf( p.bulkheads ),
 		forms: formsOf( p.forms ) ?? 'ply',
 		surface: Object.hasOwn( DEFLECTION, p.surface ) ? p.surface : d.surface,
 		rate: round( clamp( p.rate, 0.1, 10, d.rate ), 2 ),
@@ -163,6 +166,10 @@ export function saveExtrude( params ) {
 		} else if ( ( key === 'against' || key === 'adjacent' ) && Array.isArray( value ) ) {
 
 			if ( value.length ) out[ key ] = [ ...value ];
+
+		} else if ( key === 'bulkheads' ) {
+
+			if ( value.length ) out.bulkheads = value.map( b => ( { ...b } ) );
 
 		} else if ( key === 'height' && p.steps ) continue;
 		else if ( d[ key ] !== value ) out[ key ] = value;
@@ -298,6 +305,9 @@ export function extrudeForms( params, levels = null, { ground = 0, covered = nul
 	}
 
 	const named = params.against === 'all' ? faces.map( f => f.n ) : params.against;
+	// Bulkhead faces: their usual forms off (as a face cast against), the bulkhead's ply counted back.
+	const bulkheads = bulkheadPlan( params, faces, named );
+	const stopped = bulkheads.list.map( b => b.n );
 	const plans = [];
 	let contact = 0, againstArea = 0;
 	const q = { plySheets: 0, studs: 0, walerMetres: 0, kickers: 0, stakes: 0, braces: 0 };
@@ -308,7 +318,7 @@ export function extrudeForms( params, levels = null, { ground = 0, covered = nul
 		const own = faces.filter( f => f.tier === k + 1 );
 		const first = own[ 0 ]?.n ?? 1;
 		// Its faces' numbers as the tier's own (1 on), and how far up each is covered from its bottom.
-		const local = own.filter( f => named.includes( f.n ) ).map( f => f.n - first + 1 );
+		const local = own.filter( f => named.includes( f.n ) || stopped.includes( f.n ) ).map( f => f.n - first + 1 );
 		const localCovered = covered ? Object.fromEntries( own.filter( f => covered[ f.n ] ).map( f => [ f.n - first + 1, covered[ f.n ].map( ( [ a, b ] ) => [ a - tier.from, b - tier.from ] ) ] ) ) : null;
 		const pour = tierPour( params, tier, local );
 		const ring = anticlockwise( tier.points );
@@ -319,10 +329,13 @@ export function extrudeForms( params, levels = null, { ground = 0, covered = nul
 		let plan = footingForms( footing, shape, { bottom, top: bottom + height, ground }, { ground: ( ground ?? 0 ) - bottom, outline: ring } );
 		plan = applyAgainst( plan, EXTRUDE, pour, { what, covered: localCovered && Object.keys( localCovered ).length ? localCovered : null } );
 		plans.push( { tier: k + 1, faces: [ first, first + own.length - 1 ], plan } );
-		contact += plan.contact;
-		if ( plan.against ) againstArea += plan.against.area;
+		const stopArea = bulkheads.list.filter( b => b.tier === k + 1 ).reduce( ( s, b ) => s + b.area, 0 );
+		contact += plan.contact + stopArea;
+		if ( plan.against ) againstArea += Math.max( 0, plan.against.area - stopArea );
 		const pq = plan.quantities ?? {};
 		q.plySheets += plan.contact > 0 ? Math.ceil( plan.contact / sheet - 1e-9 ) : 0;
+		// Only bulkheads on this tier: nothing's cast against, so no notes of that.
+		if ( stopped.length && ! own.some( f => named.includes( f.n ) ) ) plan = { ...plan, flags: plan.flags.filter( f => ! [ 'one-sided', 'ties-against' ].includes( f.id ) ) };
 		q.studs += pq.studs?.count ?? 0;
 		q.walerMetres += pq.walers?.metres ?? 0;
 		q.kickers += pq.kickers?.count ?? 0;
@@ -381,7 +394,11 @@ export function extrudeForms( params, levels = null, { ground = 0, covered = nul
 	if ( sloped > 0 ) flags.push( { id: 'chamfer-sloped', level: 'note', text: `A ${ sizeText( Math.max( chamfer.top, chamfer.bottom ), params.code ) } chamfer is a sloped face, not a strip: about ${ sloped.toFixed( 2 ) } m² of it formed (a hinged or fixed top form, held down against uplift), or finished by hand if the concrete's stiff enough.`, source: 'tool default' } );
 	const labels = plans.map( ( { tier, plan } ) => plans.length > 1 ? `tier ${ tier }: ${ plan.summary }` : plan.summary ).filter( Boolean );
 	const strips = strip > 0 ? `; ${ strip.toFixed( 1 ) } m of chamfer strip` : '';
-	const summary = contact > 0 ? `${ labels.join( '; ' ) }${ strips }` : 'none: cast against on every face';
+	const stops = bulkheadSummary( bulkheads );
+	const summary = contact > 0 ? `${ labels.join( '; ' ) }${ strips }${ stops ? `; bulkheads ${ stops }` : '' }` : 'none: cast against on every face';
+	q.plySheets += bulkheads.sheets;
+	if ( bulkheads.list.length ) Object.assign( q, { bulkheads: bulkheads.list.length, bulkheadArea: bulkheads.area, keyway: bulkheads.keyway, bulkheadStuds: bulkheads.studs } );
+	for ( const f of bulkheads.flags ) flags.push( f );
 	return {
 		system: contact > 0 ? 'job-built' : 'none',
 		label: 'job-built ply forms',
@@ -392,6 +409,7 @@ export function extrudeForms( params, levels = null, { ground = 0, covered = nul
 		summary,
 		flags,
 		against: againstArea > 0 || named.length ? { faces: named, area: againstArea } : null,
+		bulkheads,
 	};
 
 }
@@ -406,7 +424,28 @@ export function extrudeForms( params, levels = null, { ground = 0, covered = nul
 // a pour's (rebar-design.js), so the readout, the reply and the takeoff agree.
 export function extrudeRebar( params ) {
 
-	return inTenths( placedBars( params ) );
+	return inTenths( withBulkheadDowels( placedBars( params ), params ) );
+
+}
+
+// The dowels through its bulkheads (bulkhead-design.js), a bar mark a face.
+function withBulkheadDowels( rebar, params ) {
+
+	if ( params.status !== 'new' || ! params.bulkheads?.length ) return rebar;
+	const plan = bulkheadPlan( params, extrudeFaces( params ), params.against === 'all' ? extrudeFaces( params ).map( f => f.n ) : params.against ?? [] );
+	const bars = [ ...rebar.bars ];
+	const mass = { ...rebar.mass };
+	let count = rebar.count ?? 0;
+	for ( const b of plan.list ) {
+
+		if ( ! b.dowels ) continue;
+		bars.push( { mark: `BH${ b.n }`, size: b.dowels.size, count: b.dowels.count, length: Math.round( b.dowels.length * 1000 ) / 1000, layer: `dowels through the bulkhead, face ${ b.n }`, runs: b.dowels.runs, shape: 'straight' } );
+		mass[ b.dowels.size ] = ( mass[ b.dowels.size ] ?? 0 ) + b.dowels.kg;
+		count += b.dowels.count;
+
+	}
+
+	return { ...rebar, bars, mass, count };
 
 }
 
