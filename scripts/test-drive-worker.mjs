@@ -84,7 +84,7 @@ import { addressOf } from '../worker/drive/settings.js';
 import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
-import { DEVICES, FUNNEL, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf } from '../src/drive-app/stats-protocol.js';
+import { DEVICES, FUNNEL, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
@@ -5515,6 +5515,19 @@ describe( 'Play stats\' counts', () => {
 
 	} );
 
+	test( 'a link\'s tag is its ref, else its utm_source, as a short lower-case name', () => {
+
+		assert.equal( sourceOf( '?ref=Instagram' ), 'instagram' );
+		assert.equal( sourceOf( '?utm_source=tiktok&utm_medium=video' ), 'tiktok' );
+		assert.equal( sourceOf( '?ref=printyours.ca&utm_source=other' ), 'printyours.ca' );
+		assert.equal( sourceOf( '?party=abc' ), null );
+		assert.equal( sourceOf( '' ), null );
+		assert.equal( sourceOf( '?ref=<b>' ), null );
+		assert.equal( sourceOf( `?ref=${ 'a'.repeat( 33 ) }` ), null );
+		assert.deepEqual( checkCounts( { 'source:instagram': 3, 'source:not ok': 1 } ), [ [ 'source', 'instagram', 1 ] ] );
+
+	} );
+
 	test( 'load times in buckets, and counts held to what a post may add', () => {
 
 		assert.deepEqual( [ 0, 1999, 2000, 9999, 25000 ].map( loadBucket ), [ 'under 2 s', 'under 2 s', '2-5 s', '5-10 s', 'over 20 s' ] );
@@ -5570,7 +5583,7 @@ describe( 'Play stats\' counts', () => {
 		// Every key of every metric, as the page names them, and a referring site as long as one can be.
 		const rides = [ 'go-kart', ...LIBRARY_VEHICLES, ...WORKS_RIDES, ...DRIVE_CARS, ...PASS_RIDES ];
 		const keysOf = {
-			load: [ 'a'.repeat( 30 ) + '.' + 'b'.repeat( 33 ) ], load_time: [ 'under 2 s', '2-5 s', '5-10 s', '10-20 s', 'over 20 s' ], load_ms: [ 'total' ],
+			load: [ 'a'.repeat( 30 ) + '.' + 'b'.repeat( 33 ) ], source: [ 'a'.repeat( 32 ) ], load_time: [ 'under 2 s', '2-5 s', '5-10 s', '10-20 s', 'over 20 s' ], load_ms: [ 'total' ],
 			dropin: [ ...SPOTS.map( spot => spot.id ), 'other', ...OFF_EARTH ], ride: rides, play: rides, play_with_others: [ 'all' ], garage_open: [ 'all' ], garage_edit: LOOK_PARTS,
 			party: [ 'made', 'joined' ], funnel: FUNNEL, device: DEVICES, world: OFF_EARTH, play_world: WORLD_IDS, search: SEARCHES,
 			dropin_time: [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ], problem: PROBLEMS, board: [ 'open', 'named' ], pass: [ 'open', 'buy' ], level_up: [ 'all' ], ad: [ 'shown', 'blocked' ],
