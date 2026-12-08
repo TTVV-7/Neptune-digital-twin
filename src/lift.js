@@ -42,6 +42,8 @@ export const WALL_LIFT = { key: 'height', min: 0.3, max: 12 };
 export const COLUMN_LIFT = { key: 'height', min: 0.3, max: 15 };
 export const SLAB_LIFT = { key: 'thickness', min: 0.075, max: 1.5 };
 export const EXTRUDE_LIFT = { key: 'height', min: 0.05, max: 30 };
+// An existing structure's (existing.js): moved up or down, or its top pulled, as a pour's.
+export const EXISTING_LIFT = { key: 'height', min: 0.05, max: 100 };
 
 // Metres moved along an arrow, from pixels the pointer went along it on screen. `axis`: the unit
 // vector of a metre along the arrow on screen; perMetre: pixels a metre. Snapped to `step`.
