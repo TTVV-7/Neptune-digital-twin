@@ -463,3 +463,70 @@ describe( 'what finding them earns (find-rewards.js)', async () => {
 	} );
 
 } );
+
+describe( 'planet buffs (planet-buffs.js)', async () => {
+
+	const { BUFFS, BUFF_AT, CAPS, buffOf, buffUnlocked, buffUnlockedBy, withBuff, wornBuff } = await import( '../src/drive-app/planet-buffs.js' );
+	const { NO_TUNING, tuningAt, LEVEL_MAX } = await import( '../src/drive-app/levels.js' );
+
+	test( 'every world with Discoveries has one buff, and only those worlds; each a little more of the upgrades\' parts', () => {
+
+		assert.deepEqual( BUFFS.map( buff => buff.world ).sort(), Object.keys( FINDS_ON ).sort() );
+		assert.equal( new Set( BUFFS.map( buff => buff.id ) ).size, BUFFS.length );
+		for ( const buff of BUFFS ) {
+
+			assert.ok( buff.name && buff.does, buff.id );
+			for ( const [ part, times ] of Object.entries( buff.tuning ) ) {
+
+				assert.ok( part in NO_TUNING, `${ buff.id }: ${ part }` );
+				assert.ok( times > 1 && times <= 1.15, `${ buff.id }: ${ part } ${ times }` );
+
+			}
+
+		}
+
+		assert.equal( buffOf( 'earth' ), null );
+
+	} );
+
+	test( 'BUFF_AT Discoveries on its world unlock it; worn only while unlocked; a find that reaches BUFF_AT unlocks it once', () => {
+
+		assert.equal( buffUnlocked( 'moon', { moon: BUFF_AT - 1 } ), false );
+		assert.equal( buffUnlocked( 'moon', { moon: BUFF_AT } ), true );
+		assert.equal( buffUnlocked( 'earth', { earth: 99 } ), false );
+		assert.equal( wornBuff( 'mars', { mars: BUFF_AT } )?.id, 'dust-devil' );
+		assert.equal( wornBuff( 'mars', { mars: 1 } ), null );
+		assert.equal( wornBuff( null, { mars: BUFF_AT } ), null );
+		assert.equal( wornBuff( 'constructor', {} ), null );
+		assert.equal( buffUnlockedBy( 'vesta', BUFF_AT - 1, BUFF_AT )?.id, 'tumble' );
+		assert.equal( buffUnlockedBy( 'vesta', BUFF_AT, BUFF_AT + 1 ), null );
+		assert.equal( buffUnlockedBy( 'earth', 0, 1 ), null );
+
+	} );
+
+	test( 'a buff multiplies the upgrades, never past CAPS nor below them; none leaves the tuning as it was; air stays under the Worker\'s trick rate (1.4)', () => {
+
+		assert.equal( withBuff( NO_TUNING, null ), NO_TUNING );
+		assert.deepEqual( withBuff( NO_TUNING, buffOf( 'moon' ) ), { ...NO_TUNING, springs: 1.15 } );
+		for ( let level = 1; level <= LEVEL_MAX; level ++ ) {
+
+			const tuning = tuningAt( level );
+			for ( const buff of BUFFS ) {
+
+				const on = withBuff( tuning, buff );
+				for ( const part of Object.keys( NO_TUNING ) ) {
+
+					assert.ok( on[ part ] >= tuning[ part ], `${ level } ${ buff.id } ${ part }` );
+					assert.ok( on[ part ] <= Math.max( CAPS[ part ], tuning[ part ] ), `${ level } ${ buff.id } ${ part }` );
+
+				}
+
+			}
+
+		}
+
+		assert.ok( CAPS.air <= 1.4 );
+
+	} );
+
+} );

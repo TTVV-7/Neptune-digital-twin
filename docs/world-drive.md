@@ -3667,6 +3667,18 @@ the car was: the stakes are a book, at most 6,800 XP once, and no board.
 - **The boost rush**: as one is collected, the boost gauge fills and for 20 s (`RUSH`) boosting
   doesn't drain it (`Driver.rush`, `rushLeft` in `src/drive.js`; put down again, it ends). Never in a
   challenge's run, where a find changes nothing.
+- **A planet buff** (since 2026-12-08, `src/drive-app/planet-buffs.js`): 3 finds on a world (`BUFF_AT`)
+  unlock its buff, a little more of the level track's upgrades that works on every world, the Earth
+  too, so going out there pays off back home. One is worn at a time, from the world's tab in the
+  Discoveries book (Wear, or Worn ✓ to take it off); the one that unlocks first is put on at once, and
+  the find's card says so. Kept in this browser (`worlddrive.buff`), and worn only while its world's
+  finds still unlock it. Multiplied onto the upgrades and held under `CAPS` (engine 1.2, turbo 1.8,
+  air 1.4, springs 1.5), and off in a challenge's run as the upgrades are (`main.js`'s `rideTuning`).
+  The Moon: Moon boots (springs 1.15); Mars: Dust devil (turbo 1.15); Vesta: Vesta tumble (air 1.1);
+  Ceres: Cryovolcano (springs and turbo 1.08); Mercury: Winged wheels (engine 1.06); Venus: Greenhouse
+  turbo (turbo 1.12, engine 1.03); Phobos: Orbit hopper (springs and air 1.08); Pluto: Heart glider
+  (air 1.08, engine 1.04); Charon: Kubrick climber (springs 1.1, engine 1.04). Each has an icon in
+  `drive/public/icons/buffs/<world>.webp` (⚡ until it's there).
 
 - **A bonus Earth drive** for each world whose every Discovery is found (Tom's pick, 2026-12-08):
   once a world, taken when the address has had its free Earth drive for the day

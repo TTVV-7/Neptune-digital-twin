@@ -170,6 +170,11 @@ describe( 'World Drive Discoveries', () => {
 		assert.match( await book.locator( '.finds-tab[aria-pressed="true"]' ).textContent(), new RegExp( `Moon 1 / ${ FINDS_ON.moon.length }` ) );
 		assert.equal( await book.locator( '.finds-tile.found' ).count(), 1 );
 		assert.match( await book.locator( '.finds-footer' ).textContent(), /LOLA/ );
+		// The Moon's planet buff, locked till 3 of its Discoveries (planet-buffs.js).
+		const buff = book.locator( '.finds-buff' );
+		assert.match( await buff.innerText(), /Planet buff: Moon boots/ );
+		assert.match( await buff.innerText(), /1 \/ 3/ );
+		assert.equal( await buff.locator( 'button' ).count(), 0 );
 		await shot( page, 'finds-4-book' );
 		await book.locator( '.close' ).click();
 		await page.evaluate( () => window.drive.resume() );
@@ -200,14 +205,46 @@ describe( 'World Drive Discoveries', () => {
 
 	} );
 
+	test( 'a third on the Moon unlocks its planet buff, worn at once on the car (springs 15% up); taken off and worn again from the book', async () => {
+
+		const id = FINDS_ON.moon.find( id => ! [ BASE_ID, 'moon-apollo-17' ].includes( id ) );
+		const target = placeOf( id );
+		let at = destination( target, 0, 600, R );
+		for ( let i = 0; i < 50; i ++ ) {
+
+			at = destination( at, bearing( at, target ), Math.min( STEP, distance( at, target, R ) ), R );
+			if ( await page.evaluate( ( [ id, p ] ) => ( window.drive.finds.update( 0.05, { ...p, above: 0, flying: false } ), window.drive.finds.has( id ) ), [ id, at ] ) ) break;
+
+		}
+
+		assert.equal( await page.evaluate( id => window.drive.finds.has( id ), id ), true );
+		await page.waitForFunction( () => /Planet buff unlocked: Moon boots/.test( document.querySelector( '.finds-card' )?.innerText ?? '' ), null, { timeout: 10000 } );
+		assert.equal( await page.evaluate( () => localStorage.getItem( 'worlddrive.buff' ) ), 'moon' );
+		// On the car within a moment (main.js looks every half second): the level's springs, 15% up.
+		await page.waitForFunction( () => window.drive.driver.tuning.springs > 1.14, null, { timeout: 10000 } );
+		await page.locator( '.finds-card .finds-open' ).click();
+		const book = page.locator( 'dialog.finds-book' );
+		await book.waitFor();
+		const wear = book.locator( '.finds-buff-wear' );
+		assert.equal( await wear.getAttribute( 'aria-pressed' ), 'true' );
+		await wear.click();
+		assert.equal( await wear.getAttribute( 'aria-pressed' ), 'false' );
+		assert.equal( await page.evaluate( () => localStorage.getItem( 'worlddrive.buff' ) ), null );
+		await wear.click();
+		assert.equal( await page.evaluate( () => localStorage.getItem( 'worlddrive.buff' ) ), 'moon' );
+		await book.locator( '.close' ).click();
+
+	} );
+
 	test( 'a reload keeps them, and the orrery\'s sheet counts them', async () => {
 
 		await page.reload();
 		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 30000 } );
-		assert.deepEqual( await page.evaluate( () => window.drive.finds.ids.sort() ), [ BASE_ID, 'moon-apollo-17' ].sort() );
+		assert.equal( await page.evaluate( () => window.drive.finds.ids.length ), 3 );
+		assert.ok( await page.evaluate( () => [ 'moon-apollo-11', 'moon-apollo-17' ].every( id => window.drive.finds.ids.includes( id ) ) ) );
 		await openWorlds( page );
 		await showSheet( page, 'moon' );
-		await page.waitForFunction( () => /2 \/ \d+ discovered/.test( document.querySelector( '#orrery' )?.innerText ?? '' ), null, { timeout: 10000 } );
+		await page.waitForFunction( () => /3 \/ \d+ discovered/.test( document.querySelector( '#orrery' )?.innerText ?? '' ), null, { timeout: 10000 } );
 		assert.match( await page.locator( '#orrery' ).innerText(), /laser altimeter/ );
 		assert.deepEqual( page.errors, [] );
 		assert.deepEqual( page.outside, [] );
