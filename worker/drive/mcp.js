@@ -16,6 +16,7 @@ import { manholeShoring } from '../../src/manhole-shoring.js';
 import { COLOURS as MARKUP_COLOUR_VALUES, DEFAULT_COLOUR as DEFAULT_MARKUP_COLOUR, MAX_OFFSET as MAX_MARKUP_OFFSET, MAX_POINTS as MAX_MARKUP_POINTS, MAX_TEXT as MAX_MARKUP_TEXT, STYLES as MARKUP_STYLES, TYPES as MARKUP_TYPES, WEIGHTS as MARKUP_WEIGHTS, arcThrough, draftedLines, formatArea, formatLength, isDrafting, markupName, measure as markupMeasure, measureDrafting, normalizeMarkup, pointCount } from '../../src/markup-design.js';
 import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSection, sectionLine, sectionName, siteSection } from '../../src/site-section.js';
 import { layerById, normaliseLayers, rowCategories, showRowOf } from '../../src/cad-layers.js';
+import { MAX_PHASES, addPhase, findPhase, inPhase, normalisePhases, normaliseRange, phaseById, phaseIndex, removePhase, renamePhase, savePhases } from '../../src/phases.js';
 import { KIND as UNDERLAY, normalizeUnderlay, underlayExtentsOnSite, underlayShapes, underlaySummary } from '../../src/cad-underlay-design.js';
 import { IMAGE_KIND, heightOf as imageHeightOf, imageSummary, normalizeImage } from '../../src/image-underlay-design.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
@@ -225,7 +226,7 @@ async function handle( context, message ) {
 			instructions: INSTRUCTIONS,
 		} );
 		case 'ping': return reply( {} );
-		case 'tools/list': return reply( { tools: TOOLS.map( ( { run, ...tool } ) => tool ) } );
+		case 'tools/list': return reply( { tools: TOOLS.map( ( { run, phased, ...tool } ) => tool ) } );
 		case 'tools/call': return reply( await call( context, params ) );
 		default: return rpcError( id, - 32601, `No method ${ method }` );
 
@@ -241,6 +242,9 @@ const point = { east: { type: 'number', description: 'Metres east of the site po
 const heading = { heading: { type: 'number', description: 'Degrees clockwise from north that its front faces (0 north, 90 east)', default: 0 } };
 const project = { project_id: { type: 'string', description: 'The project\'s id (create_project, list_projects)' } };
 const version = { version: { type: 'number', description: 'The project\'s version the indexes are from: get_project\'s, or the one the last change gave' } };
+// What's placed in construction phases (set_phases, src/phases.js): { from, to }, a name or number
+// each, or one name or number for just that phase.
+const PHASES_ARG = { type: [ 'object', 'string', 'number', 'null' ], properties: { from: { type: [ 'string', 'number' ], description: 'The first phase it\'s in: its name or number. Left out: from the first' }, to: { type: [ 'string', 'number' ], description: 'The last phase it\'s in. Left out: to the last' } }, description: 'The construction phases it\'s in (set_phases makes them): { from, to } by name or number (1 for the first), or one name or number for just that phase. Left out: every phase' };
 
 const TOOLS = [
 	{
@@ -263,12 +267,12 @@ const TOOLS = [
 		inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, run: listProjects,
 	},
 	{
-		name: 'get_project', title: 'What\'s in a project', description: 'Everything placed in a project, each with its index (for move_item and remove_items), what it is, where and which way it faces, and its size, and locked: true on those the person locked in the editor (move_item and remove_items leave them be); layer: the drawing layer each is on, by name, with the project\'s layers listed (shown or off, locked or not: move_item and remove_items leave what\'s on a locked layer be too); and the project\'s version, which move_item and remove_items take so they don\'t act on indexes that have changed since. A CAD drawing the person imported in the editor (an AutoCAD DXF laid over the site: item cad-underlay) is listed with underlay: its file, units, base point (the drawing\'s x, y at east, north), rotation, whether it\'s draped on the ground or flat at a level, its extents on the site (metres east and north) and its layers (lines, texts, shown or off, locked) rather than its linework; view_site draws it. An image laid over the site (item image-underlay: a site plan, a scan, an aerial photo) is listed with image: its file, width and height on the ground, pixels, metres a pixel, middle, rotation, opacity, elevation and extents, not the picture; view_site draws its outline.',
+		name: 'get_project', title: 'What\'s in a project', description: 'Everything placed in a project, each with its index (for move_item and remove_items), what it is, where and which way it faces, and its size, and locked: true on those the person locked in the editor (move_item and remove_items leave them be); layer: the drawing layer each is on, by name, with the project\'s layers listed (shown or off, locked or not: move_item and remove_items leave what\'s on a locked layer be too); and the project\'s version, which move_item and remove_items take so they don\'t act on indexes that have changed since. With construction phases (set_phases), phases lists them in order and each item in some has phases: { from, to } by name (from alone: from that phase on; to alone: up to it; none: every phase). A CAD drawing the person imported in the editor (an AutoCAD DXF laid over the site: item cad-underlay) is listed with underlay: its file, units, base point (the drawing\'s x, y at east, north), rotation, whether it\'s draped on the ground or flat at a level, its extents on the site (metres east and north) and its layers (lines, texts, shown or off, locked) rather than its linework; view_site draws it. An image laid over the site (item image-underlay: a site plan, a scan, an aerial photo) is listed with image: its file, width and height on the ground, pixels, metres a pixel, middle, rotation, opacity, elevation and extents, not the picture; view_site draws its outline.',
 		inputSchema: { type: 'object', properties: { ...project }, required: [ 'project_id' ] }, annotations: { readOnlyHint: true }, run: getProject,
 	},
 	{
 		name: 'view_site', title: 'Look at the site', description: `A top-down satellite picture of the project's site (Google's imagery), north up, ${ VIEW_PIXELS } px square: a grid every few metres labelled in metres east (along the top, E+20) and north (down the left, N+20) of the site point (a red cross), and everything placed drawn on as its footprint, numbered with its get_project index (equipment yellow, with a tick to its front; flatten areas cyan; laydown areas their own colour; stockpiles orange; trenches an orange line along their path; manholes grey; concrete pours light grey, existing ones darker, demo red; existing structures their colour, demo red; markups their colour; section lines red and dashed, A-A; an imported CAD drawing as its linework in its layers' colours, those shown). Look before laying out, to see roads, buildings, trees, parking and open ground and to read positions for place_items off the grid, and again after, to check. The imagery can be a few years old. Each look is one of the plan's map views this month. A blank site (no map) is its plain ground with the grid instead, and isn't a map view.`,
-		inputSchema: { type: 'object', properties: { ...project, size: { type: 'number', minimum: 20, maximum: 2000, default: 150, description: 'Metres across (and up and down): 150 for a building lot, 400 or more for the streets round it' }, east: { type: 'number', description: 'The middle, metres east of the site point (default 0)' }, north: { type: 'number', description: 'The middle, metres north of the site point (default 0)' } }, required: [ 'project_id' ] },
+		inputSchema: { type: 'object', properties: { ...project, size: { type: 'number', minimum: 20, maximum: 2000, default: 150, description: 'Metres across (and up and down): 150 for a building lot, 400 or more for the streets round it' }, east: { type: 'number', description: 'The middle, metres east of the site point (default 0)' }, north: { type: 'number', description: 'The middle, metres north of the site point (default 0)' }, phase: { type: [ 'string', 'number' ], description: 'A construction phase (set_phases), by name or number: only what\'s in it is drawn. Default: everything' } }, required: [ 'project_id' ] },
 		annotations: { readOnlyHint: true }, run: viewSite,
 	},
 	{
@@ -440,14 +444,19 @@ const TOOLS = [
 		run: addSection,
 	},
 	{
-		name: 'move_item', title: 'Move an item', description: 'Move or turn something already placed (its index from get_project). Anchor rods set in it, and the columns and walls standing on a footing, move and turn with it. Not one that\'s locked: the person unlocks it in the editor first.',
-		inputSchema: { type: 'object', properties: { ...project, ...version, index: { type: 'number' }, east: { type: 'number' }, north: { type: 'number' }, heading: { type: 'number' } }, required: [ 'project_id', 'version', 'index' ] },
+		name: 'move_item', title: 'Move an item', description: 'Move or turn something already placed (its index from get_project), or change its construction phases (phases: { from, to } by name or number, null for every phase; set_phases). Anchor rods set in it, and the columns and walls standing on a footing, move and turn with it. Not one that\'s locked: the person unlocks it in the editor first.',
+		inputSchema: { type: 'object', properties: { ...project, ...version, index: { type: 'number' }, east: { type: 'number' }, north: { type: 'number' }, heading: { type: 'number' }, phases: PHASES_ARG }, required: [ 'project_id', 'version', 'index' ] },
 		run: moveItem,
 	},
 	{
 		name: 'remove_items', title: 'Remove items', description: 'Remove things already placed, by their indexes from get_project. Anchor rods set in what goes, and the columns and walls standing on a footing that goes, go with it (the reply names them). Not those that are locked: the person unlocks them in the editor first.',
 		inputSchema: { type: 'object', properties: { ...project, ...version, indexes: { type: 'array', items: { type: 'number' } } }, required: [ 'project_id', 'version', 'indexes' ] },
 		annotations: { destructiveHint: true }, run: removeItems,
+	},
+	{
+		name: 'set_phases', title: 'Construction phases', description: `The project's construction phases, in order (the editor's Show panel steps through them with B: before, each phase, all): add new ones (after the others), rename them, or remove them, by name or number (1 for the first). Then place_items, place_set, place_row, every add_ tool and import_underlay take phases: { from, to } (a name or number each; from alone is from that phase on, to alone up to it, a single name or number just that one) and move_item changes them; anything given none is in every phase. A phase removed: what was in it keeps the rest of its range (only in it: the next phase). At most ${ MAX_PHASES }.`,
+		inputSchema: { type: 'object', properties: { ...project, add: { type: 'array', items: { type: 'string' }, description: 'Names of new phases, in order, after the others ("Demolition", "Bulk excavation")' }, rename: { type: 'array', items: { type: 'object', properties: { phase: { type: [ 'string', 'number' ], description: 'Its name or number' }, name: { type: 'string', description: 'Its new name' } }, required: [ 'phase', 'name' ] } }, remove: { type: 'array', items: { type: [ 'string', 'number' ] }, description: 'Names or numbers of phases to take away' } }, required: [ 'project_id' ] },
+		run: setPhases,
 	},
 	{
 		name: 'share_project', title: 'Share a project', description: 'A link anyone can open to see the project (read only).',
@@ -476,7 +485,9 @@ async function call( context, params ) {
 	] );
 	try {
 
-		return await tool.run( context, await elevationsOf( context, tool.name, coerced( tool.inputSchema, params.arguments ?? {} ) ) );
+		const args = await elevationsOf( context, tool.name, coerced( tool.inputSchema, params.arguments ?? {} ) );
+		// What's added goes in these phases (change() puts it there).
+		return await tool.run( tool.phased && args.phases !== undefined && args.phases !== null ? { ...context, phasesArg: args.phases } : context, args );
 
 	} catch ( err ) {
 
@@ -659,8 +670,10 @@ async function change( context, id, fn, { version, renumbers = false } = {} ) {
 		const row = await ownProject( env, account, id );
 		if ( version !== undefined ) sameVersion( row, version );
 		const before = row.layout.items.map( itemKey );
-		const said = fn( row.layout );
+		let said = fn( row.layout );
 		const { items } = row.layout;
+		// What was added, in the phases asked for (place_items, add_...: phases).
+		if ( context.phasesArg !== undefined && items.length > before.length ) said += putInPhases( row.layout, items.slice( before.length ), context.phasesArg );
 		const appended = onlyAppended( before, items );
 		const next = Math.max( now, row.updated_at + 1 );
 		logAppend( row.layout, appended ? { v: next, from: row.updated_at, n: before.length } : null );
@@ -862,12 +875,27 @@ async function getProject( { env, account, url }, args ) {
 	const drawing = own.length ? { layers: own.map( layer => ( { name: layer.name, colour: layer.colour, ...layer.shown ? {} : { shown: false }, ...layer.locked ? { locked: true } : {}, ...layers.current === layer.id ? { current: true } : {} } ) ) } : {};
 	// The datum, and each level's EL beside it.
 	const { el } = normaliseDatum( row.layout.extras?.datum );
-	const listed = row.layout.items.map( ( item, index, items ) => withElevations( describe( item, index, layers, items ), el ) );
+	// The construction phases, in order, and each item's (by name).
+	const phases = normalisePhases( row.layout.extras?.phases );
+	const listed = row.layout.items.map( ( item, index, items ) => withElevations( withPhases( describe( item, index, layers, items ), item, phases ), el ) );
 	// The section lines, A-A and on, by index.
 	const sections = listed.filter( item => item.item === SECTION ).map( item => ( { index: item.index, name: item.name, section: item.section } ) );
 	// Existing work tagged VERIFY ON SITE.
 	const verify = listed.filter( item => item.verify === true ).map( item => ( { index: item.index, label: item.label ?? item.name } ) );
-	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...el === null ? {} : { datum: { site_point_el: el } }, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, ...sections.length ? { sections } : {}, ...verify.length ? { verify_on_site: verify } : {}, items: listed } );
+	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...el === null ? {} : { datum: { site_point_el: el } }, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, ...phases.phases.length ? { phases: phases.phases.map( phase => phase.name ) } : {}, ...sections.length ? { sections } : {}, ...verify.length ? { verify_on_site: verify } : {}, items: listed } );
+
+}
+
+// An item's construction phases as get_project gives them: { from, to } by name, each only when it
+// has one (from alone: from that phase on; neither: every phase, and no phases key at all).
+function withPhases( out, item, phases ) {
+
+	const range = normaliseRange( item.phases );
+	if ( ! range || ! phases.phases.length ) return out;
+	const from = phaseById( phases, range.from );
+	const to = phaseById( phases, range.to );
+	if ( from || to ) out.phases = { ...from ? { from: from.name } : {}, ...to ? { to: to.name } : {} };
+	return out;
 
 }
 
@@ -1102,9 +1130,10 @@ async function viewSite( context, args ) {
 	const { size, centre } = viewArea( args );
 	const { tier } = await planOf( env, account, now );
 	const allowed = await mayView( env, account, tier, now );
+	const inView = phaseFilter( row.layout, args.phase );
 	if ( ! allowed.ok ) throw new ToolError( `This month's map views are used up (${ allowed.limit } on the plan: each look with view_site is one, as each time the editor opens the 3D map is). They start again on the 1st. Carry on without the picture: get_project has what's placed.` );
 	const layers = normaliseLayers( row.layout.extras?.cadLayers );
-	const shapes = row.layout.items.map( ( item, index ) => shapeOf( item, index, layers ) );
+	const shapes = row.layout.items.map( ( item, index ) => inView.keep( item ) ? shapeOf( item, index, layers ) : null ).filter( Boolean );
 	const ordered = [ ...shapes.filter( s => s.area ), ...shapes.filter( s => ! s.area ) ];
 	const view = await siteView( { env, ctx, key, origin: url.origin }, { at: { lat: row.lat, lon: row.lon }, centre, size, shapes: ordered } );
 	await countView( env, account, tier, now );
@@ -1113,7 +1142,7 @@ async function viewSite( context, args ) {
 	const words = [
 		`${ row.site }, from above (Google's satellite imagery), north up: ${ m( size ) } m across in ${ view.width } × ${ view.height } px, ${ m( view.metresPerPixel ) } m a pixel. It runs from ${ m( view.east[ 0 ] ) } to ${ m( view.east[ 1 ] ) } m east and ${ m( view.north[ 0 ] ) } to ${ m( view.north[ 1 ] ) } m north of the site point (the red cross, 0, 0).`,
 		`Grid lines every ${ view.step } m, labelled along the top in metres east (E+${ view.step }) and down the left in metres north (N+${ view.step }) of the site point: read positions for place_items off them. Left (west) is negative east, down (south) is negative north.`,
-		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A), CAD drawings (imported DXF underlays) as their linework in their layers' colours, images (image underlays) as their outline.`,
+		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A), CAD drawings (imported DXF underlays) as their linework in their layers' colours, images (image underlays) as their outline.${ inView.said }`,
 		'The imagery can be a few years old, and trees, shadows and bridges hide the ground: what\'s on site now may differ.',
 		counted,
 		`Imagery: Google, ${ view.copyright }.`,
@@ -1127,14 +1156,15 @@ async function viewSite( context, args ) {
 async function viewBlankSite( row, args ) {
 
 	const { size, centre } = viewArea( args );
+	const inView = phaseFilter( row.layout, args.phase );
 	const layers = normaliseLayers( row.layout.extras?.cadLayers );
-	const shapes = row.layout.items.map( ( item, index ) => shapeOf( item, index, layers ) );
+	const shapes = row.layout.items.map( ( item, index ) => inView.keep( item ) ? shapeOf( item, index, layers ) : null ).filter( Boolean );
 	const view = await siteView( null, { centre, size, shapes: [ ...shapes.filter( s => s.area ), ...shapes.filter( s => ! s.area ) ], blank: true } );
 	const m = v => round( v );
 	const words = [
 		`${ row.name }, a blank site (no map: plain ground, ${ describeSlope( row.blank ).toLowerCase() }), from above, north up: ${ m( size ) } m across in ${ view.width } × ${ view.height } px, ${ m( view.metresPerPixel ) } m a pixel. It runs from ${ m( view.east[ 0 ] ) } to ${ m( view.east[ 1 ] ) } m east and ${ m( view.north[ 0 ] ) } to ${ m( view.north[ 1 ] ) } m north of the site point (the red cross, 0, 0).`,
 		`Grid lines every ${ view.step } m (fainter ones between), labelled along the top in metres east (E+${ view.step }) and down the left in metres north (N+${ view.step }) of the site point. Left (west) is negative east, down (south) is negative north. There's nothing on the ground but what's placed: lay it out wherever suits.`,
-		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A), CAD drawings (imported DXF underlays) as their linework in their layers' colours, images (image underlays) as their outline.`,
+		`Drawn on: ${ view.shown } of the project's ${ row.layout.items.length } things in view, each numbered with its get_project index: equipment yellow (a tick from its middle to its front), flatten areas cyan, laydown areas their own colour with their label, stockpiles orange, markups their colour, section lines red and dashed (A-A), CAD drawings (imported DXF underlays) as their linework in their layers' colours, images (image underlays) as their outline.${ inView.said }`,
 		'A blank site has no map, so this look isn\'t one of the plan\'s map views.',
 	].join( '\n' );
 	return { content: [ { type: 'text', text: words }, { type: 'image', data: base64( view.bytes ), mimeType: view.mimeType } ] };
@@ -3197,6 +3227,108 @@ function turnBy( east, north, degrees ) {
 
 }
 
+// --- construction phases (src/phases.js) ---------------------------------------------------------
+
+// A phase by name or number (1 for the first), or a ToolError naming the project's.
+function phaseArg( phases, value, what = 'phases' ) {
+
+	if ( ! phases.phases.length ) throw new ToolError( `${ what }: the project has no construction phases yet: set_phases adds them` );
+	const phase = findPhase( phases, value );
+	if ( ! phase ) throw new ToolError( `${ what }: no phase ${ JSON.stringify( value ) }. The project's phases: ${ phases.phases.map( ( p, i ) => `${ i + 1 } ${ p.name }` ).join( ', ' ) }` );
+	return phase;
+
+}
+
+// Items put in phases ({ from, to } by name or number, or one name or number for just that one):
+// saved on each as the editor does (phase ids, open ends left out). What to say about it.
+function putInPhases( layout, items, value ) {
+
+	const phases = normalisePhases( layout.extras?.phases );
+	const single = typeof value === 'string' || typeof value === 'number';
+	if ( ! single && ( ! value || typeof value !== 'object' || Array.isArray( value ) ) ) throw new ToolError( 'phases: { from, to } by name or number, or one name or number' );
+	const from = single ? phaseArg( phases, value ) : value.from === undefined || value.from === null ? null : phaseArg( phases, value.from, 'phases.from' );
+	const to = single ? from : value.to === undefined || value.to === null ? null : phaseArg( phases, value.to, 'phases.to' );
+	if ( from && to && phaseIndex( phases, from.id ) > phaseIndex( phases, to.id ) ) throw new ToolError( `phases: ${ from.name } comes after ${ to.name }` );
+	const range = normaliseRange( { from: from?.id, to: to?.id } );
+	for ( const item of items ) {
+
+		if ( range ) item.phases = range;
+		else delete item.phases;
+
+	}
+
+	if ( ! range ) return ' In every phase.';
+	if ( from && to ) return from === to ? ` In phase ${ from.name } only.` : ` In phases ${ from.name } to ${ to.name }.`;
+	return from ? ` In phase ${ from.name } and those after it.` : ` In the phases up to ${ to.name }.`;
+
+}
+
+// view_site's phase: which items it draws ({ keep( item ) }) and what it says about it.
+function phaseFilter( layout, value ) {
+
+	if ( value === undefined || value === null || value === '' ) return { keep: () => true, said: '' };
+	const phases = normalisePhases( layout.extras?.phases );
+	const phase = phaseArg( phases, value, 'phase' );
+	const at = phaseIndex( phases, phase.id );
+	return { keep: item => inPhase( item, phases, at ), said: ` Only what's in ${ phase.name } (phase ${ at + 1 } of ${ phases.phases.length }) is drawn.` };
+
+}
+
+// set_phases: phases added, renamed and removed (what was in one removed keeps the rest of its range).
+async function setPhases( context, args ) {
+
+	const list = value => value === undefined || value === null ? [] : Array.isArray( value ) ? value : [ value ];
+	const add = list( args.add );
+	const rename = list( args.rename );
+	const remove = list( args.remove );
+	if ( ! add.length && ! rename.length && ! remove.length ) throw new ToolError( 'add, rename or remove: what to change about the phases' );
+	return await change( context, args.project_id, layout => {
+
+		let phases = normalisePhases( layout.extras?.phases );
+		const said = [];
+		for ( const value of remove ) {
+
+			const phase = phaseArg( phases, value, 'remove' );
+			const { state, changed } = removePhase( phases, phase.id, layout.items.map( ( item, id ) => ( { id, phases: item.phases } ) ) );
+			for ( const { id, phases: range } of changed ) {
+
+				if ( range ) layout.items[ id ].phases = range;
+				else delete layout.items[ id ].phases;
+
+			}
+
+			phases = state;
+			said.push( `Removed ${ phase.name }${ changed.length ? ` (${ changed.length } thing${ changed.length === 1 ? '' : 's' } in it kept the phases next to it)` : '' }.` );
+
+		}
+
+		for ( const { phase: which, name } of rename ) {
+
+			const phase = phaseArg( phases, which, 'rename' );
+			phases = renamePhase( phases, phase.id, String( name ?? '' ) );
+			said.push( `Renamed ${ phase.name } to ${ phaseById( phases, phase.id ).name }.` );
+
+		}
+
+		for ( const name of add ) {
+
+			const made = addPhase( phases, { name: String( name ?? '' ) } );
+			if ( ! made.phase ) throw new ToolError( `A project has at most ${ MAX_PHASES } phases. Nothing was changed.` );
+			phases = made.state;
+			said.push( `Added ${ made.phase.name }.` );
+
+		}
+
+		layout.extras = { ...layout.extras ?? {} };
+		const saved = savePhases( phases );
+		if ( saved ) layout.extras.phases = saved;
+		else delete layout.extras.phases;
+		return `${ said.join( ' ' ) } The phases now: ${ phases.phases.length ? phases.phases.map( ( p, i ) => `${ i + 1 } ${ p.name }` ).join( ', ' ) : 'none (everything is in every phase)' }.`;
+
+	} );
+
+}
+
 async function moveItem( context, args ) {
 
 	return await change( context, args.project_id, layout => {
@@ -3208,6 +3340,14 @@ async function moveItem( context, args ) {
 		if ( args.east !== undefined ) item.east = where( { east: args.east, north: 0 } ).east;
 		if ( args.north !== undefined ) item.north = where( { east: 0, north: args.north } ).north;
 		if ( args.heading !== undefined ) item.heading = turned( args.heading );
+		// Its construction phases: null for every phase.
+		let phaseSaid = '';
+		if ( args.phases === null ) {
+
+			delete item.phases;
+			phaseSaid = ' In every phase.';
+
+		} else if ( args.phases !== undefined ) phaseSaid = putInPhases( layout, [ item ], args.phases );
 		// Anchor rods set in it, and columns and walls on a footing, move and turn with it, where they
 		// stood on it (as in the editor); one locked in the editor stays.
 		const followers = followersOf( layout, item ).filter( f => f.item.locked !== true );
@@ -3222,7 +3362,8 @@ async function moveItem( context, args ) {
 		}
 
 		const withIt = followers.length ? ` ${ followersSaid( item, followers ) } moved with it.` : '';
-		return `Moved ${ item.name } to ${ item.east } m east, ${ item.north } m north, facing ${ item.heading }°.${ withIt }`;
+		const moved = [ 'east', 'north', 'heading' ].some( key => args[ key ] !== undefined );
+		return moved || ! phaseSaid ? `Moved ${ item.name } to ${ item.east } m east, ${ item.north } m north, facing ${ item.heading }°.${ withIt }${ phaseSaid }` : `${ item.name }:${ phaseSaid }`;
 
 	}, { version: args.version ?? null } );
 
@@ -3295,3 +3436,12 @@ function kit() {
 }
 
 shapeTools( TOOLS, kit );
+
+// What adds to a project can put what it adds in construction phases (set_phases): change() does.
+for ( const tool of TOOLS ) {
+
+	if ( ! /^(place_|add_)/.test( tool.name ) && tool.name !== 'import_underlay' ) continue;
+	tool.phased = true;
+	tool.inputSchema.properties.phases = PHASES_ARG;
+
+}
