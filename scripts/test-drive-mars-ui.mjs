@@ -86,7 +86,7 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.errors = [];
 	page.worlds = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
-	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
+	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
 		page.outside.push( route.request().url() );
@@ -160,7 +160,7 @@ describe( 'World Drive on Mars', () => {
 		assert.equal( await page.locator( '#globe-ui .osm' ).isVisible(), false );
 		await page.locator( '#mars-credit' ).waitFor();
 		assert.equal( await page.locator( '#moon-credit' ).isVisible(), false );
-		for ( const other of [ 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
+		for ( const other of [ 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
 		const globe = await page.evaluate( () => {
 
 			const { globe, bodies: { mars, moon }, scene } = window.drive;
@@ -459,18 +459,18 @@ describe( 'World Drive\'s Mars, by a link and from the keyboard', () => {
 			const tabs = () => page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.tabIndex ) );
 			// The Earth's checked and focused as it opens.
 			await page.waitForFunction( () => document.activeElement?.dataset.world === 'earth' );
-			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
-			// Left from the Earth, round to the last of the eight (Phobos); right from there, back to the
-			// Earth; and left six times from it, Phobos, Venus, Mercury, Ceres, Vesta then Mars. None of it
-			// changes the game's world.
+			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
+			// Left from the Earth, round to the last of the ten (Charon); right from there, back to the
+			// Earth; and left eight times from it, Charon, Pluto, Phobos, Venus, Mercury, Ceres, Vesta then
+			// Mars. None of it changes the game's world.
 			await page.keyboard.press( 'ArrowLeft' );
-			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'phobos' );
-			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, - 1, - 1, - 1, 0 ] );
+			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'charon' );
+			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, 0 ] );
 			await page.keyboard.press( 'ArrowRight' );
-			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
-			for ( let i = 0; i < 6; i ++ ) await page.keyboard.press( 'ArrowLeft' );
+			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
+			for ( let i = 0; i < 8; i ++ ) await page.keyboard.press( 'ArrowLeft' );
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'mars' );
-			assert.deepEqual( await tabs(), [ - 1, - 1, 0, - 1, - 1, - 1, - 1, - 1 ] );
+			assert.deepEqual( await tabs(), [ - 1, - 1, 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
 			assert.equal( await page.evaluate( () => window.drive.world ), 'earth' );
 			await page.keyboard.press( 'Enter' );
 			await page.waitForFunction( () => window.drive.world === 'mars', null, { timeout: 90000 } );

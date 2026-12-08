@@ -183,6 +183,36 @@ const PHOBOS_SHOTS = {
 	grildrig: { vehicle: 'muscle-car', look: 135 },
 	'anti-mars': { vehicle: 'go-kart', look: 315 },
 };
+// Pluto's and Charon's: first tries, in turn, as Phobos's were. Each hangs in the other's sky on the
+// side that faces it (looks.js, inSky), so the spots there look its way.
+const PLUTO_SHOTS = {
+	'sputnik-planitia': { vehicle: 'muscle-car', look: 135 },
+	'tombaugh-regio': { vehicle: 'go-kart', look: 135 },
+	'wright-mons': { vehicle: 'muscle-car', look: 315 },
+	'tenzing-montes': { vehicle: 'go-kart', look: 315 },
+	'hillary-montes': { vehicle: 'muscle-car', look: 135 },
+	'al-idrisi-montes': { vehicle: 'go-kart', look: 135 },
+	'tartarus-dorsa': { vehicle: 'muscle-car', look: 315 },
+	'belton-regio': { vehicle: 'go-kart', look: 135 },
+	burney: { vehicle: 'muscle-car', look: 315 },
+	'virgil-fossae': { vehicle: 'go-kart', look: 135 },
+	'lowell-regio': { vehicle: 'muscle-car', look: 135 },
+	'sub-charon': { vehicle: 'go-kart', look: 135 },
+};
+const CHARON_SHOTS = {
+	'sub-pluto': { vehicle: 'muscle-car', look: 135 },
+	'kubrick-mons': { vehicle: 'go-kart', look: 135 },
+	'butler-mons': { vehicle: 'muscle-car', look: 315 },
+	'clarke-montes': { vehicle: 'go-kart', look: 135 },
+	'argo-chasma': { vehicle: 'muscle-car', look: 135 },
+	'mandjet-chasma': { vehicle: 'go-kart', look: 315 },
+	'caleuche-chasma': { vehicle: 'muscle-car', look: 315 },
+	dorothy: { vehicle: 'go-kart', look: 135 },
+	'neverland-regio': { vehicle: 'muscle-car', look: 135 },
+	'mccaffrey-dorsum': { vehicle: 'go-kart', look: 315 },
+	pirx: { vehicle: 'muscle-car', look: 135 },
+	nasreddin: { vehicle: 'go-kart', look: 315 },
+};
 // And what every one has, unless its own says otherwise: the field of view (°, driving's own); where
 // on the card the ride and the Earth are (rideAt, earthAt: across and up, -1 to 1, both on the
 // right, the words' side clear); how far the ride's turned from facing away from the camera (°);
@@ -195,7 +225,8 @@ const MOON_EARTH_HIGHEST = 56;
 // the view; nearer: a share of the globe's own distance): the Moon's near side; Mars's Tharsis
 // volcanoes and Valles Marineris; Vesta's Rheasilvia, its central peak on the limb; Ceres's Occator
 // and its bright spots; Mercury's Caloris; Venus's Atla Regio, Maat Mons among its volcanoes;
-// Phobos's Stickney, on the side that faces Mars.
+// Phobos's Stickney, on the side that faces Mars; Pluto's heart; Charon's side facing Pluto, its
+// canyons and red north pole.
 const WORLD_CARDS = {
 	moon: { real: 'The real Moon, from NASA', gravity: 'A sixth of the gravity', shots: MOON_SHOTS, globe: { lat: 10, lon: 8, nearer: 0.9 } },
 	mars: { real: 'The real Mars, from NASA', gravity: '38% of the gravity', shots: MARS_SHOTS, globe: { lat: - 2, lon: - 88, nearer: 0.9 } },
@@ -204,6 +235,8 @@ const WORLD_CARDS = {
 	mercury: { real: 'The real Mercury, from NASA\'s MESSENGER', gravity: '38% of the gravity', shots: MERCURY_SHOTS, globe: { lat: 25, lon: 160, nearer: 0.9 } },
 	venus: { real: 'The real Venus, from NASA\'s Magellan', gravity: '90% of the gravity', shots: VENUS_SHOTS, globe: { lat: 0, lon: - 170, nearer: 0.9 } },
 	phobos: { real: 'The real Phobos, from ESA\'s Mars Express', gravity: 'Driven in the Moon\'s gravity', shots: PHOBOS_SHOTS, globe: { lat: 0, lon: - 40, nearer: 0.9 } },
+	pluto: { real: 'The real Pluto, from NASA\'s New Horizons', gravity: '6% of the gravity', shots: PLUTO_SHOTS, globe: { lat: 15, lon: 175, nearer: 0.9 } },
+	charon: { real: 'The real Charon, from NASA\'s New Horizons', gravity: '2.9% of the gravity', shots: CHARON_SHOTS, globe: { lat: 25, lon: 20, nearer: 0.9 } },
 };
 for ( const id of OFF_EARTH ) if ( ! WORLD_CARDS[ id ] ) throw new Error( `No cards for ${ id }: add it to WORLD_CARDS` );
 // The cards are photographs, which a PNG keeps large: under this many bytes each, fewer colours

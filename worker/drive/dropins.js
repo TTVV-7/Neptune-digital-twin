@@ -69,18 +69,19 @@ const ANSWERS = 8;
 // or less in step with the world's size: 300 km on the Moon, 500 km on Mars (about twice the
 // Moon's size), 70 km on Vesta (263 km across its sphere, with about 120 named features), 100 km
 // on Ceres (470 km, about 130), 400 km on Mercury (between the Moon's size and Mars's), 900 km
-// on Venus (nearly the Earth's size, with about 60 places in the game's search) and 6 km on Phobos
-// (26 km long, its 27 places a few km apart: nowhere on it is more than 6 km from one).
+// on Venus (nearly the Earth's size, with about 60 places in the game's search) 6 km on Phobos
+// (26 km long, its 27 places a few km apart: nowhere on it is more than 6 km from one), and 600 km on
+// Pluto and 400 km on Charon (their places, about 40 and 20, crowd the side New Horizons saw).
 const FEATURED_REACH = 250;
 const TOWN = 2000;
-const NEAR = { earth: 50000, moon: 300000, mars: 500000, vesta: 70000, ceres: 100000, mercury: 400000, venus: 900000, phobos: 6000 };
+const NEAR = { earth: 50000, moon: 300000, mars: 500000, vesta: 70000, ceres: 100000, mercury: 400000, venus: 900000, phobos: 6000, pluto: 600000, charon: 400000 };
 const TOWNS = '/places/towns.tsv';
 const SITE = 'https://worlddrive.app';
 const COMPASS = [ 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW' ];
 const DAY = 24 * 60 * 60 * 1000;
 
 // The game's own places, with the link that opens it there: the start spots and each other world's
-// places (world-places.js: the Moon's, Mars's, Vesta's, Ceres's, Mercury's, Venus's, Phobos's) by id, and the places' pages'
+// places (world-places.js: the Moon's, Mars's, Vesta's, Ceres's, Mercury's, Venus's, Phobos's, Pluto's, Charon's) by id, and the places' pages'
 // others by where their Drive here pins them (drive/site/build.js's playLink).
 const FEATURED_PLACES = {
 	earth: [

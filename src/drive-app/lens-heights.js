@@ -28,7 +28,7 @@ export const NEAR = 5000;
 
 // Each world's words. `short`: the dataset in a word, for the live readout. `datum`: what the heights
 // are over, in a sentence; `here`: the same, short, for the readout. `source`: what the game did to
-// which dataset (scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs, make-mercury.mjs, make-venus.mjs, make-phobos.mjs say so in their headers).
+// which dataset (scripts/make-moon.mjs, make-mars.mjs, make-asteroids.mjs, make-mercury.mjs, make-venus.mjs, make-phobos.mjs, make-pluto.mjs say so in their headers).
 export const LENS_WORDS = {
 	moon: {
 		short: 'LOLA',
@@ -71,6 +71,18 @@ export const LENS_WORDS = {
 		datum: 'the game\'s 12.2 × 9.1 km reference spheroid for Phobos',
 		here: 'the spheroid',
 		source: 'Heights: ESA Mars Express HRSC and NASA Viking, DLR shape model (100 m, over an 11.1 km sphere), resampled to a 1/8° grid (~24 m), above a 12.2 × 9.1 km spheroid.',
+	},
+	pluto: {
+		short: 'New Horizons',
+		datum: 'a 1,188.3 km sphere, Pluto\'s mean radius',
+		here: 'the mean radius',
+		source: 'Heights: NASA New Horizons LORRI and MVIC stereo, USGS global DEM (300 m), averaged to a 1/8° grid (~2.6 km), gaps filled where it saw nothing, above a 1,188.3 km sphere.',
+	},
+	charon: {
+		short: 'New Horizons',
+		datum: 'a 606 km sphere, Charon\'s mean radius',
+		here: 'the mean radius',
+		source: 'Heights: NASA New Horizons LORRI and MVIC stereo, USGS global DEM (300 m), averaged to a 1/8° grid (~1.3 km), gaps filled where it saw nothing, above a 606 km sphere.',
 	},
 };
 

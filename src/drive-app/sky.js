@@ -63,6 +63,10 @@ const POLES = {
 	venus: [ 272.76, 67.16, 160.2 ],
 	mars: [ 317.681, 52.887, 176.049 ],
 	phobos: [ 317.68, 52.9, 35.06 ],
+	// Pluto's and Charon's (they turn together): the pole their spin turns round by the right hand, as
+	// New Horizons's maps have north (the IAU's is the other, 132.99° and -6.16°), and their meridians'.
+	pluto: [ 312.99, 6.16, 302.7 ],
+	charon: [ 312.99, 6.16, 122.7 ],
 	vesta: [ 309.031, 42.235, 285.39 ],
 	ceres: [ 291.418, 66.764, 170.65 ],
 };

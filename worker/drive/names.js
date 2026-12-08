@@ -88,10 +88,10 @@ export function cleanPlace( value ) {
 }
 
 // The worlds with a leaderboard of their own (src/drive-app/worlds.js's ids).
-export const BOARD_WORLDS = [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ];
-const OFF_EARTH_NAMES = { Moon: 'moon', Mars: 'mars', Vesta: 'vesta', Ceres: 'ceres', Mercury: 'mercury', Venus: 'venus', Phobos: 'phobos' };
-const PIN = /^(Moon|Mars|Vesta|Ceres|Mercury|Venus|Phobos), \d+(?:\.\d+)?° [NS], \d+(?:\.\d+)?° [EW]$/;
-const ENDING = / \((Moon|Mars|Vesta|Ceres|Mercury|Venus|Phobos)\)$/;
+export const BOARD_WORLDS = [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon' ];
+const OFF_EARTH_NAMES = { Moon: 'moon', Mars: 'mars', Vesta: 'vesta', Ceres: 'ceres', Mercury: 'mercury', Venus: 'venus', Phobos: 'phobos', Pluto: 'pluto', Charon: 'charon' };
+const PIN = /^(Moon|Mars|Vesta|Ceres|Mercury|Venus|Phobos|Pluto|Charon), \d+(?:\.\d+)?° [NS], \d+(?:\.\d+)?° [EW]$/;
+const ENDING = / \((Moon|Mars|Vesta|Ceres|Mercury|Venus|Phobos|Pluto|Charon)\)$/;
 
 // The world a place is on, from its name as the page writes it (placeLabel, src/drive-app/main.js):
 // "Tycho crater (Moon)", a dropped pin "Mars, 4.59° S, 137.44° E", or no world for the Earth. Only

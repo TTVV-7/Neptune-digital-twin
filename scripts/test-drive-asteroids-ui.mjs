@@ -89,7 +89,7 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.errors = [];
 	page.worlds = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
-	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
+	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
 		page.outside.push( route.request().url() );
@@ -172,7 +172,7 @@ describe( 'World Drive on Vesta and Ceres', () => {
 		await openGlobe( page );
 		assert.deepEqual( page.worlds, [], 'nothing of the other worlds\' is fetched on the Earth' );
 		await openWorlds( page );
-		assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.dataset.world ) ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ] );
+		assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.dataset.world ) ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon' ] );
 		assert.deepEqual( page.worlds, [], 'nothing of the other worlds\' is fetched by the orrery' );
 
 		await toWorld( page, 'vesta' );
@@ -184,7 +184,7 @@ describe( 'World Drive on Vesta and Ceres', () => {
 		assert.equal( await page.locator( '#globe-ui .search input' ).getAttribute( 'placeholder' ), 'A crater, a trough, or lat, lon' );
 		await page.locator( '#vesta-credit' ).waitFor();
 		assert.equal( await page.locator( '#vesta-credit' ).textContent(), WORLDS.vesta.credit );
-		for ( const other of [ 'moon', 'mars', 'ceres', 'mercury', 'venus', 'phobos' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
+		for ( const other of [ 'moon', 'mars', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
 		const globe = await page.evaluate( () => {
 
 			const { globe, bodies: { vesta, mars, moon, ceres }, scene } = window.drive;
@@ -473,7 +473,7 @@ describe( 'World Drive\'s eight worlds on a phone and from the keyboard', () => 
 
 	} );
 
-	test( 'the orrery\'s arrow keys: left from the Earth round to Phobos and on past Venus and Mercury to Ceres, Enter drives there; ?spot=ceres-ahuna-mons opens Ceres pinned there', async () => {
+	test( 'the orrery\'s arrow keys: left from the Earth round to Charon and on past Pluto, Phobos, Venus and Mercury to Ceres, Enter drives there; ?spot=ceres-ahuna-mons opens Ceres pinned there', async () => {
 
 		const page = await newPage();
 		try {
@@ -481,9 +481,13 @@ describe( 'World Drive\'s eight worlds on a phone and from the keyboard', () => 
 			await openGlobe( page );
 			await openWorlds( page );
 			const tabs = () => page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.tabIndex ) );
-			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
+			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'earth' );
-			// Left from the Earth: round to the last, Phobos, then Venus, Mercury and Ceres.
+			// Left from the Earth: round to the last, Charon, then Pluto, Phobos, Venus, Mercury and Ceres.
+			await page.keyboard.press( 'ArrowLeft' );
+			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'charon' );
+			await page.keyboard.press( 'ArrowLeft' );
+			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'pluto' );
 			await page.keyboard.press( 'ArrowLeft' );
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'phobos' );
 			await page.keyboard.press( 'ArrowLeft' );
@@ -492,7 +496,7 @@ describe( 'World Drive\'s eight worlds on a phone and from the keyboard', () => 
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'mercury' );
 			await page.keyboard.press( 'ArrowLeft' );
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'ceres' );
-			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, 0, - 1, - 1, - 1 ] );
+			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, 0, - 1, - 1, - 1, - 1, - 1 ] );
 			await page.keyboard.press( 'Enter' );
 			await page.waitForFunction( () => window.drive.world === 'ceres', null, { timeout: 90000 } );
 

@@ -81,7 +81,8 @@ import { bakeStars, makeSunSky, makeTwinkles, skyTurn, STAR_MAP } from './sky.js
 //   (rad), glow: how bright it is next to the Earth's sun (1) }; null where no sun is seen (Venus).
 //   The disc is drawn 1.5 times its true size (SUN_SHOWN), so it reads on a phone's screen.
 // - inSky: what hangs in its sky: 'earth' (the Moon's, over the near side) or 'phobos' (Mars's
-//   nearer moon) or 'mars' (Phobos's, over the side that always faces it), or null.
+//   nearer moon) or 'mars' (Phobos's, over the side that always faces it), 'charon' (Pluto's, over
+//   the side that always faces it) or 'pluto' (Charon's, the same), or null.
 // - variety: up close, ground of four kinds by where it is (moon-ground.js; the shader's groundKind):
 //   `tile`, which tile ('moon', the airless worlds', or 'mars'); `dark`, the picture's brightness
 //   (linear, its ground here and some 40 km round) from which it's the dark kind (G) to which it's
@@ -200,6 +201,41 @@ export const LOOKS = {
 		star: { size: 0.00306 * SUN_SHOWN, glow: 0.43 },
 		variety: { tile: 'moon', dark: [ 0.16, 0.26 ], rays: false },
 	},
+	// Pluto: a thin air of nitrogen (a hundred-thousandth of ours), too thin to light the sky, so the
+	// stars by day, but layered blue haze round it seen from space; the sun 34 times as far off as
+	// ours, a dazzling star rather than a disc (drawn a little bigger and brighter than it is, so it
+	// shows), its light a thousandth of ours, kept near the Moon's here so the ground can be seen, and
+	// a little blue; Charon over the side that always faces it, 3.5° across. Its picture is coloured
+	// already (scripts/make-pluto.mjs: cream ice, red-brown dark ground).
+	pluto: {
+		horizon: 500,
+		shade: { sun: 2.1, ambient: [ 0.03, 0.032, 0.04 ], lommel: 0.1, tint: [ 1.0, 1.0, 1.0 ] },
+		haze: null,
+		sky: null,
+		sun: [ - 0.66, - 0.55, 0.45 ],
+		lights: { sun: 2.5, sky: 0.22, colours: null },
+		air: { colour: [ 0.45, 0.62, 1.0 ], reach: 0.03 },
+		dust: 0xd9c6ad,
+		inSky: 'charon',
+		star: { size: 0.0003 * SUN_SHOWN, glow: 0.01 },
+		// The airless worlds' tile, with its fresh craters' bright rays (fresh ice).
+		variety: { tile: 'moon', dark: [ 0.2, 0.4 ], rays: true },
+	},
+	// Charon: no air, grey water ice, the same far sun, and Pluto, 7° across (fourteen times as wide as
+	// the full Moon from the Earth), hanging over the side that always faces it.
+	charon: {
+		horizon: 1200,
+		shade: { sun: 2.2, ambient: [ 0.03, 0.03, 0.033 ], lommel: 0.12, tint: [ 1.0, 1.0, 1.0 ] },
+		haze: null,
+		sky: null,
+		sun: [ - 0.62, - 0.6, 0.45 ],
+		lights: { sun: 2.6, sky: 0.22, colours: null },
+		air: null,
+		dust: 0xb9b6b1,
+		inSky: 'pluto',
+		star: { size: 0.0003 * SUN_SHOWN, glow: 0.01 },
+		variety: { tile: 'moon', dark: [ 0.2, 0.32 ], rays: true },
+	},
 };
 
 export const MOON_ELLIPSOID = new Ellipsoid( WORLDS.moon.radius, WORLDS.moon.radius, WORLDS.moon.radius );
@@ -258,6 +294,19 @@ const MARS_ACROSS = 2 * Math.asin( 3389.5 / 9378 );
 // Its picture: the orrery's (scripts/make-orrery.mjs: WORLDS.mars.picture made 1024 × 512, 100 KB
 // rather than 1 MB), as sharp as Mars needs to be at 42° across on a screen.
 const MARS_PICTURE = '/orrery/mars.webp';
+// Pluto and Charon face each other for good (each turns once in the 6.4 days they take to go round),
+// 19,596 km apart, middle to middle: from Pluto, Charon (606 km in radius) is 3.5° across, over the
+// point of Pluto that always faces it (0° N 0° E); from Charon, Pluto (1,188 km) is 7° across, over
+// Charon's. Each shows the other the face round its own 0° E. Their pictures are the orrery's.
+const CHARON_ACROSS = 2 * Math.asin( 606 / 19596 );
+const PLUTO_ACROSS = 2 * Math.asin( 1188.3 / 19596 );
+// What hangs over a world's 0° N 0° E (its frame's X): { across, picture, colour (till the picture's
+// in), glow (its rim, its air's colour: none for none), faces: whether it shows us its own 0° E }.
+const OVERHEAD = {
+	mars: { across: MARS_ACROSS, picture: MARS_PICTURE, colour: [ 176, 112, 76 ], glow: 0xe0a27a, faces: false },
+	charon: { across: CHARON_ACROSS, picture: '/orrery/charon.webp', colour: [ 150, 146, 140 ], glow: 0x000000, faces: true },
+	pluto: { across: PLUTO_ACROSS, picture: '/orrery/pluto.webp', colour: [ 200, 170, 140 ], glow: 0x7fa4ff, faces: true },
+};
 
 const _cam = new Vector3();
 const _inverse = new Matrix4();
@@ -339,7 +388,7 @@ export function createBody( id ) {
 	let rush = false;
 
 	// What hangs in its sky: the Earth over the Moon's near side, Phobos over Mars.
-	const inSky = look.inSky === 'earth' ? makeEarth() : look.inSky === 'phobos' ? makePhobos() : look.inSky === 'mars' ? makeMars() : null;
+	const inSky = look.inSky === 'earth' ? makeEarth() : look.inSky === 'phobos' ? makePhobos() : OVERHEAD[ look.inSky ] ? makeOverhead( look.inSky ) : null;
 	if ( inSky ) inSky.visible = false;
 	// Its own sky, round the camera, over the stars (null for a world with no air).
 	const sky = look.sky ? makeSky( look.sky ) : null;
@@ -588,13 +637,15 @@ export function createBody( id ) {
 		placeInSky( camera, distance, lat = 0 ) {
 
 			if ( ! inSky ) return;
-			if ( look.inSky === 'earth' || look.inSky === 'mars' ) {
+			const overhead = OVERHEAD[ look.inSky ];
+			if ( look.inSky === 'earth' || overhead ) {
 
 				group.updateMatrixWorld();
 				_sun.set( 1, 0, 0 ).transformDirection( group.matrixWorld );
-				inSky.scale.setScalar( distance * ( look.inSky === 'mars' ? Math.sin( MARS_ACROSS / 2 ) : Math.tan( EARTH_ACROSS / 2 ) ) );
-				// (Mars turns its own face to Phobos as it goes round, near enough: its frame's.)
-				if ( look.inSky === 'mars' ) inSky.quaternion.setFromRotationMatrix( group.matrixWorld );
+				inSky.scale.setScalar( distance * ( overhead ? Math.sin( overhead.across / 2 ) : Math.tan( EARTH_ACROSS / 2 ) ) );
+				// (Mars turns its own face to Phobos as it goes round, near enough: its frame's; Pluto and
+				// Charon keep theirs to each other.)
+				if ( overhead ) inSky.quaternion.setFromRotationMatrix( group.matrixWorld );
 
 			} else {
 
@@ -1520,17 +1571,20 @@ function makePhobos() {
 
 }
 
-// Mars as seen from Phobos: its picture (the orrery's, MARS_PICTURE), a thin rim of its dusty air, lit
-// by the same sun as the ground, so it shows a phase. Drawn far off behind everything; the ground
-// hides it where it's under the horizon. Every world's body is made as the page opens, so its picture
-// is fetched only the first time it's drawn (driving on Phobos): until then it's Mars's rust.
-function makeMars() {
+// Mars as seen from Phobos (and Charon from Pluto, Pluto from Charon: OVERHEAD): its picture (the
+// orrery's), a thin rim of its air (none for Charon), lit by the same sun as the ground, so it shows a
+// phase. Drawn far off behind everything; the ground hides it where it's under the horizon. Every
+// world's body is made as the page opens, so its picture is fetched only the first time it's drawn
+// (driving on the world it hangs over): until then it's its own plain colour.
+function makeOverhead( id ) {
 
-	const rust = new DataTexture( new Uint8Array( [ 176, 112, 76, 255 ] ), 1, 1 );
+	const { picture, colour, glow, faces } = OVERHEAD[ id ];
+
+	const rust = new DataTexture( new Uint8Array( [ ...colour, 255 ] ), 1, 1 );
 	rust.colorSpace = SRGBColorSpace;
 	rust.needsUpdate = true;
 	const material = new ShaderMaterial( {
-		uniforms: { map: { value: rust }, sun: { value: new Vector3( 1, 0, 0 ) }, glow: { value: new Color( 0xe0a27a ) } },
+		uniforms: { map: { value: rust }, sun: { value: new Vector3( 1, 0, 0 ) }, glow: { value: new Color( glow ) } },
 		vertexShader: /* glsl */ `
 			varying vec2 vUv;
 			varying vec3 vNormal;
@@ -1573,15 +1627,17 @@ function makeMars() {
 	const geometry = new SphereGeometry( 1, 64, 32 );
 	geometry.rotateY( Math.PI / 2 );
 	geometry.rotateX( Math.PI / 2 );
+	// (Seen from the world it hangs over, along the frame's -X: turned round, so that's its 0° E.)
+	if ( faces ) geometry.rotateZ( Math.PI );
 	const mesh = new Mesh( geometry, material );
 	mesh.renderOrder = - 1;
-	mesh.name = 'mars-in-the-sky';
+	mesh.name = `${ id }-in-the-sky`;
 	mesh.raycast = () => {};
 	mesh.frustumCulled = false;
 	mesh.onBeforeRender = () => {
 
 		mesh.onBeforeRender = () => {};
-		new TextureLoader().load( MARS_PICTURE, texture => {
+		new TextureLoader().load( picture, texture => {
 
 			texture.colorSpace = SRGBColorSpace;
 			material.uniforms.map.value = texture;

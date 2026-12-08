@@ -23,12 +23,12 @@ const PUBLIC = new URL( '../drive/public/', import.meta.url );
 
 describe( 'the list keeps the facts rule', () => {
 
-	test( 'every find is a place on its world, once, on the Moon, Mars, Vesta, Ceres, Mercury, Venus or Phobos', () => {
+	test( 'every find is a place on its world, once, on the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto or Charon', () => {
 
 		assert.equal( FIND_IDS.size, FINDS.length, 'an id twice' );
 		for ( const find of FINDS ) {
 
-			assert.ok( [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ].includes( find.world ), find.id );
+			assert.ok( [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon' ].includes( find.world ), find.id );
 			assert.ok( PLACES_ON[ find.world ].some( place => place.id === find.id ), `${ find.id } isn't a place on ${ find.world }` );
 			assert.ok( find.id.startsWith( WORLDS[ find.world ].prefix ), find.id );
 
@@ -352,10 +352,10 @@ describe( 'kept in this browser, and sent again', () => {
 
 describe( 'the achievements\' rules count them', () => {
 
-	test( 'seventeen achievements, every target from the list', () => {
+	test( 'twenty-one achievements, every target from the list', () => {
 
 		const ids = ACHIEVEMENTS.filter( a => a.count.startsWith( 'finds' ) );
-		assert.equal( ids.length, 17 );
+		assert.equal( ids.length, 21 );
 		assert.equal( ACHIEVEMENTS.find( a => a.id === 'finds-all' ).target, FIND_IDS.size );
 		for ( const world of Object.keys( FINDS_ON ) ) {
 
@@ -397,7 +397,7 @@ describe( 'the achievements\' rules count them', () => {
 		assert.equal( counts[ 'finds-mars' ], 1 );
 		assert.equal( counts[ 'finds-vesta' ], 0 );
 		assert.equal( countsOf( readTallies( '{}' ), { finds: FINDS_ON.moon } )[ 'finds-moon' ], FINDS_ON.moon.length );
-		assert.deepEqual( findCounts( [ 'ceres-kait', 'ceres-kait', 'x' ] ), { finds: 1, 'finds-moon': 0, 'finds-mars': 0, 'finds-vesta': 0, 'finds-ceres': 1, 'finds-mercury': 0, 'finds-venus': 0, 'finds-phobos': 0 } );
+		assert.deepEqual( findCounts( [ 'ceres-kait', 'ceres-kait', 'x' ] ), { finds: 1, 'finds-moon': 0, 'finds-mars': 0, 'finds-vesta': 0, 'finds-ceres': 1, 'finds-mercury': 0, 'finds-venus': 0, 'finds-phobos': 0, 'finds-pluto': 0, 'finds-charon': 0 } );
 		assert.deepEqual( mergeTallies( { finds: [ 'moon-tycho' ] }, { finds: [ 'mars-gale', 'moon-tycho' ] } ).finds, [ 'moon-tycho', 'mars-gale' ] );
 
 	} );

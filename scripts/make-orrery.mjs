@@ -2,9 +2,9 @@
 // orrery (src/drive-app/orrery.js, the Solar System the worlds are picked from) puts on its worlds,
 // fetched only the first time it opens:
 //
-// - {moon,mars,vesta,ceres,mercury,venus,phobos}.webp: 1024 × 512, from 180° W, made from the game's own pictures
+// - {moon,mars,vesta,ceres,mercury,venus,phobos,pluto,charon}.webp: 1024 × 512, from 180° W, made from the game's own pictures
 //   (drive/public/<world>/colour.webp, 4096 × 2048: scripts/make-moon.mjs, make-mars.mjs,
-//   make-asteroids.mjs, make-mercury.mjs, make-venus.mjs, make-phobos.mjs), so they're the same NASA maps with the same credits (worlds.js `credit`).
+//   make-asteroids.mjs, make-mercury.mjs, make-venus.mjs, make-phobos.mjs, make-pluto.mjs), so they're the same NASA maps with the same credits (worlds.js `credit`).
 // - earth.webp: 1024 × 512, from NASA's Blue Marble (NASA Visible Earth: public domain), as the
 //   three-globe package's example has it (example/img/earth-blue-marble.jpg, 4096 × 2048: the
 //   package's tarball on npm, EARTH below), or a copy given with --earth=. In the game the Earth is
@@ -15,7 +15,7 @@
 //   (worlds.js `heights.step`: Vesta's are in 2 m, Ceres's and Phobos's in metres) over the world's
 //   sphere (worlds.js `radius`). 129,600 bytes each.
 //
-// --only= makes only those (say --only=phobos for a world just added), leaving the rest as they are.
+// --only= makes only those (say --only=pluto,charon for worlds just added), leaving the rest as they are.
 //
 // The other worlds (Venus and the giants) are drawn in the page (orrery.js), with no files.
 
@@ -55,7 +55,7 @@ async function picture( source, name ) {
 }
 
 if ( wanted( 'earth' ) ) await picture( given.earth ? readFileSync( given.earth ) : await earth(), 'earth' );
-for ( const id of [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ].filter( wanted ) ) {
+for ( const id of [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon' ].filter( wanted ) ) {
 
 	await picture( readFileSync( new URL( `.${ WORLDS[ id ].picture }`, root ) ), id );
 

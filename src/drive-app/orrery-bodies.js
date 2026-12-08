@@ -5,7 +5,7 @@
 //
 // Orbits and sizes are squeezed so the whole family fits one screen (scene units, not to scale);
 // distances from the Sun (AU), gravity, radius and the length of a day are the real ones. `ground`:
-// 'drive' (a world in the game), 'later' (solid ground, not in the game yet: none since Venus and Phobos) or 'none' (a giant, no
+// 'drive' (a world in the game), 'later' (solid ground, not in the game yet: Deimos and the giants' moons) or 'none' (a giant, no
 // ground). `start`: where along its orbit it is when the orrery opens (°). `spin`: how fast it turns,
 // for show. `parent`: what it goes round, if not the Sun (the Moon's the Earth, Phobos's Mars). A
 // world's picture is under /orrery/ (scripts/make-orrery.mjs), Vesta's, Ceres's and Phobos's
@@ -57,6 +57,16 @@ const DRIVABLE = {
 	phobos: {
 		parent: 'mars', orbit: 0.78, size: 0.09, au: 1.52, spin: 0.3, start: 250, day: '7 h 39 min', shape: true, e: 0.0151, i: 26, node: 80, peri: 0, pace: 1.4,
 		lede: 'The bigger of Mars\'s two moons, a lumpy rock 26 km long, its shape from ESA\'s Mars Express: the giant crater Stickney, long grooves, and Mars filling the sky.',
+	},
+	// The dwarf planet past Neptune, its orbit tilted and stretched (it comes nearer the Sun than
+	// Neptune for 20 of its 248 years), and Charon, which goes round it as the Moon goes round the Earth.
+	pluto: {
+		orbit: 40.5, size: 0.16, au: 39.5, spin: 0.16, start: 15, day: '6 days 9 h', e: 0.2488, i: 17.16, node: 110.3, peri: 113.8,
+		lede: 'The dwarf planet past Neptune, seen up close once, by NASA\'s New Horizons in 2015: its bright heart of nitrogen ice, mountains of ice, and Charon in its sky.',
+	},
+	charon: {
+		parent: 'pluto', orbit: 0.62, size: 0.09, au: 39.5, spin: 0.16, start: 200, day: '6 days 9 h', e: 0, i: 112.9, node: 0, peri: 0, pace: 0.5,
+		lede: 'Pluto\'s biggest moon, half its width, from New Horizons: a belt of great canyons, mountains in moats, a red north pole, and Pluto hanging in its sky.',
 	},
 };
 
@@ -142,4 +152,6 @@ export const ICONS = {
 	mercury: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="6.8" cy="12.6" r="1.2" fill="currentColor"/><circle cx="11.6" cy="14" r=".8" fill="currentColor"/></svg>',
 	venus: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 8.2c2.4-1 4.4.6 6.8-.2 1.8-.6 3.2-1.4 5.2-.8M3.6 12.2c2.6.8 4.8-.6 7.2.2 1.6.5 3 1.2 5.4.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
 	phobos: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3.4 9.2C3.8 5.6 7.4 3.8 11.2 4.2c3.6.4 6 2.6 5.6 5.8-.4 3.4-3.4 5.8-7.2 5.6-3.8-.2-6.6-2.8-6.2-6.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.6" cy="9.4" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M11 7.4l4 1.2M11.4 10.6l3.6 .8" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>',
+	pluto: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 15c-2.6-1.8-4.4-3.4-4.4-5.4 0-1.4 1-2.4 2.2-2.4.9 0 1.7.5 2.2 1.3.5-.8 1.3-1.3 2.2-1.3 1.2 0 2.2 1 2.2 2.4 0 2-1.8 3.6-4.4 5.4z" fill="currentColor"/></svg>',
+	charon: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.2 5.6a7.6 7.6 0 0 1 9.6 0c-1.4 1-3 1.4-4.8 1.4s-3.4-.4-4.8-1.4z" fill="currentColor"/><path d="M4 11.4c2.2.6 4.2.2 6-.6 1.8-.8 3.8-1 6-.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
 };
