@@ -574,6 +574,19 @@ rectangle does the same.
   its batters. The Show panel's **Cut & fill sides** (listed while an area holds its ground) hides
   every face and batter: only the floors are drawn, up to their outlines, with Google's ground
   beyond; remembered in this browser with the other layers. Tests: `test:sides-ui`.
+- **How a cut looks** (pits, trenches, a flatten area's cuts and these faces; `createSurfaceMaterial`
+  in `src/terrain.js`): the earth in a cut is drawn as freshly dug ground, not one flat brown. Each
+  node carries how far below the ground as it was it lies (the `strata` attribute: whether it's the
+  face of a cut, the rim's nodes included, and its depth below `h0`; a face's by depth below its
+  top), and the shader draws soil layers by it: dark topsoil for the first 0.3 m, lighter, browner
+  subsoil under it, then bands of about 0.8 m in shades of their own, their boundaries wavering
+  with a smooth noise so they're never ruler-straight. The grain is sampled from above, the side or
+  the front by the way the surface faces (triplanar), so a wall is grained as the floor is instead of
+  streaked; steep walls carry faint grooves from a bucket's teeth running down them; the floor of a
+  pit or trench is a little darker, damp. All from the one detail texture made in code (grain in
+  red, the smooth noise in green, the tooth marks in blue), no images. Untouched ground, the blank
+  site's grid and placed materials (stockpiles, gravel, a surfaced pad) look as they did, as does
+  **Before**.
 - **Drawn over the pad.** The surface is drawn after the ground without writing depth
   (`SURFACE_ORDER`), so anything drawn before it went under it. What's placed was already drawn
   after it (`PLACED_ORDER`); now the walking character (`player.js`), a repair crew, a truck's load

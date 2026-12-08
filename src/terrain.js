@@ -2189,6 +2189,7 @@ export class Terrain extends EventDispatcher {
 		geometry.setAttribute( 'color', new BufferAttribute( new Float32Array( COUNT * 3 ), 3 ) );
 		geometry.setAttribute( 'disturbed', new BufferAttribute( new Float32Array( COUNT ), 1 ) );
 		geometry.setAttribute( 'clip', new BufferAttribute( new Float32Array( COUNT ).fill( CLIP_OPEN ), 1 ) );
+		geometry.setAttribute( 'strata', new BufferAttribute( new Float32Array( COUNT * 2 ), 2 ) );
 		geometry.setIndex( new BufferAttribute( new Uint16Array( CELLS * CELLS * 6 ), 1 ) );
 		geometry.setDrawRange( 0, 0 );
 
@@ -2212,7 +2213,7 @@ export class Terrain extends EventDispatcher {
 
 		const { mesh, surface, base, top } = chunk;
 		const { geometry, collider } = mesh;
-		const { position, normal, color, disturbed, clip } = geometry.attributes;
+		const { position, normal, color, disturbed, clip, strata } = geometry.attributes;
 		const height = ( li, lj ) => {
 
 			if ( li >= 0 && li <= CELLS && lj >= 0 && lj <= CELLS ) return surface[ lj * NODES + li ];
@@ -2260,6 +2261,30 @@ export class Terrain extends EventDispatcher {
 			_colour.copy( this.palette[ id ] );
 			if ( this.standIn ) _colour.lerpColors( this.palette[ GROUND ], _colour, disturbed.array[ k ] );
 			color.setXYZ( k, _colour.r, _colour.g, _colour.b );
+
+		}
+
+		// The face of a cut shows the soil's layers by how far below the ground as it was it is
+		// (createSurfaceMaterial), from the ground at its rim down (the rim's nodes too, so the cells
+		// over its edge are soil all the way up, not fading from the ground's colour); untouched
+		// ground and placed materials are drawn as they were.
+		const cutAt = ( li, lj ) => {
+
+			const other = li >= 0 && li <= CELLS && lj >= 0 && lj <= CELLS ? chunk : this.owner( chunk.i0 + li, chunk.j0 + lj );
+			if ( ! other?.ready ) return false;
+			const kk = ( chunk.j0 + lj - other.j0 ) * NODES + chunk.i0 + li - other.i0;
+			return other.top[ kk ] === CUT && ( Math.abs( other.surface[ kk ] - other.base[ kk ] ) > DISTURBED || other.graded[ kk ] !== 0 );
+
+		};
+		for ( let lj = 0; lj <= CELLS; lj ++ ) {
+
+			for ( let li = 0; li <= CELLS; li ++ ) {
+
+				const k = lj * NODES + li;
+				const soil = changed[ k ] ? top[ k ] === CUT : ! this.untouched && top[ k ] === GROUND && ( cutAt( li - 1, lj ) || cutAt( li + 1, lj ) || cutAt( li, lj - 1 ) || cutAt( li, lj + 1 ) );
+				strata.setXY( k, soil ? 1 : 0, Math.max( 0, chunk.h0[ k ] - surface[ k ] ) );
+
+			}
 
 		}
 
@@ -2325,7 +2350,7 @@ export class Terrain extends EventDispatcher {
 		}
 
 		geometry.setDrawRange( 0, n );
-		for ( const attribute of [ position, color, disturbed, clip, geometry.index ] ) attribute.needsUpdate = true;
+		for ( const attribute of [ position, color, disturbed, clip, strata, geometry.index ] ) attribute.needsUpdate = true;
 		geometry.computeBoundingSphere();
 		mesh.visible = n > 0;
 		if ( collider.boundsTree && ! flipped ) {
@@ -2584,7 +2609,7 @@ export class Terrain extends EventDispatcher {
 
 		if ( ! this.facesDirty ) return;
 		this.facesDirty = false;
-		const positions = [], colours = [];
+		const positions = [], colours = [], strata = [];
 		const zones = this.untouched || ! this.sidesShown ? [] : [ ...this.zones.values() ].filter( zone => zone.chunks && ! zone.graded );
 		for ( const zone of zones ) {
 
@@ -2611,8 +2636,12 @@ export class Terrain extends EventDispatcher {
 				if ( Number.isNaN( a.top ) || Number.isNaN( b.top ) ) continue;
 				const [ ax, az ] = inset( a ), [ bx, bz ] = inset( b );
 				positions.push( ax, a.floor, az, bx, b.floor, bz, bx, b.top, bz, ax, a.floor, az, bx, b.top, bz, ax, a.top, az );
-				const colour = this.palette[ a.top > a.floor ? CUT : FILL ];
+				const cut = a.top > a.floor;
+				const colour = this.palette[ cut ? CUT : FILL ];
 				for ( let n = 0; n < 6; n ++ ) colours.push( colour.r, colour.g, colour.b );
+				// A cut face's layers, by depth below its top (createSurfaceMaterial).
+				const s = cut ? 1 : 0, da = Math.max( 0, a.top - a.floor ), db = Math.max( 0, b.top - b.floor );
+				strata.push( s, da, s, db, s, 0, s, da, s, 0, s, 0 );
 
 			}
 
@@ -2626,6 +2655,7 @@ export class Terrain extends EventDispatcher {
 		geometry.setAttribute( 'color', new BufferAttribute( new Float32Array( colours ), 3 ) );
 		geometry.setAttribute( 'disturbed', new BufferAttribute( new Float32Array( count ).fill( 1 ), 1 ) );
 		geometry.setAttribute( 'clip', new BufferAttribute( new Float32Array( count ).fill( CLIP_OPEN ), 1 ) );
+		geometry.setAttribute( 'strata', new BufferAttribute( new Float32Array( strata ), 2 ) );
 		geometry.computeVertexNormals();
 		mesh.geometry = geometry;
 		mesh.visible = count > 0;
@@ -3553,26 +3583,68 @@ bool twinCovered( vec3 p ) {
 }
 `;
 
+// The soil seen in the face of a cut, by depth below the ground as it was (the 'strata' attribute):
+// dark topsoil for the first STRATA_TOPSOIL m, then lighter, browner subsoil in bands about
+// STRATA_BAND m thick, each a shade of its own, in place of CUT_COLOUR.
+const STRATA_TOPSOIL = 0.3;
+const STRATA_BAND = 0.8;
+const STRATA_COLOURS = {
+	topsoil: 0x463629,
+	subsoil: 0x86684a,
+	bands: [ 0x7b634c, 0x917558, 0x86705c, 0x8d6c4d ],
+};
+
 // grid: the stand-in's grid lines ({ spacing, colour, centre }), or { site: true } for a blank site's
 // metre grid (blank-ground.js), drawn as its ground draws it.
+//
+// Disturbed ground takes the detail texture's grain (red), sampled from above, the side or the front
+// by the way the surface faces, so a pit's walls are grained as its floor is rather than streaked.
+// The face of a cut (strata.x, strata.y its depth below the ground as it was) shows the soil's
+// layers, their boundaries wavering with the texture's smooth noise (green); its steep walls the
+// bucket's tooth marks running down them (blue); its floor darker, as damp ground at the bottom of a
+// pit or trench is.
 function createSurfaceMaterial( grid ) {
 
 	const material = new MeshStandardMaterial( { vertexColors: true, roughness: 1, metalness: 0 } );
 	const site = grid?.site === true;
+	const tint = hex => new Color( hex );
+	const bands = STRATA_COLOURS.bands.length;
 	const uniforms = {
 		detailMap: { value: createDetailTexture() },
 		gridOn: { value: grid && ! site ? 1 : 0 },
 		gridSpacing: { value: grid?.spacing ?? 50 },
 		gridColour: { value: grid?.colour ?? new Color() },
 		gridCentre: { value: grid?.centre ?? new Color() },
+		strataTopsoil: { value: tint( STRATA_COLOURS.topsoil ) },
+		strataSubsoil: { value: tint( STRATA_COLOURS.subsoil ) },
+		strataBands: { value: STRATA_COLOURS.bands.map( tint ) },
 		...site ? siteGridUniforms() : {},
 	};
 	material.onBeforeCompile = shader => {
 
 		Object.assign( shader.uniforms, uniforms );
 		shader.vertexShader = shader.vertexShader
-			.replace( '#include <common>', '#include <common>\nattribute float disturbed;\nattribute float clip;\nvarying float vDisturbed;\nvarying float vClip;\nvarying vec2 vGround;' )
-			.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvDisturbed = disturbed;\nvClip = clip;\nvGround = ( modelMatrix * vec4( position, 1.0 ) ).xz;' );
+			.replace( '#include <common>', [
+				'#include <common>',
+				'attribute float disturbed;',
+				'attribute float clip;',
+				'attribute vec2 strata;',
+				'varying float vDisturbed;',
+				'varying float vClip;',
+				'varying vec2 vGround;',
+				'varying vec2 vStrata;',
+				'varying vec3 vWorld;',
+				'varying vec3 vWorldNormal;',
+			].join( '\n' ) )
+			.replace( '#include <begin_vertex>', [
+				'#include <begin_vertex>',
+				'vDisturbed = disturbed;',
+				'vClip = clip;',
+				'vStrata = strata;',
+				'vWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz;',
+				'vGround = vWorld.xz;',
+				'vWorldNormal = mat3( modelMatrix ) * objectNormal;',
+			].join( '\n' ) );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', [
 				'#include <common>',
@@ -3581,9 +3653,21 @@ function createSurfaceMaterial( grid ) {
 				'uniform float gridSpacing;',
 				'uniform vec3 gridColour;',
 				'uniform vec3 gridCentre;',
+				'uniform vec3 strataTopsoil;',
+				'uniform vec3 strataSubsoil;',
+				`uniform vec3 strataBands[ ${ bands } ];`,
 				'varying float vDisturbed;',
 				'varying float vClip;',
 				'varying vec2 vGround;',
+				'varying vec2 vStrata;',
+				'varying vec3 vWorld;',
+				'varying vec3 vWorldNormal;',
+				'float grainAt( vec2 p ) { return texture2D( detailMap, p / 3.1 ).r * 0.6 + texture2D( detailMap, p / 0.73 ).r * 0.4; }',
+				'vec3 strataBand( float i ) {',
+				`	int n = int( mod( i, ${ bands }.0 ) );`,
+				`	for ( int b = 0; b < ${ bands }; b ++ ) if ( b == n ) return strataBands[ b ];`,
+				'	return strataSubsoil;',
+				'}',
 				site ? SITE_GRID_GLSL : '',
 			].join( '\n' ) )
 			// Cut away along a flatten area's outline (Terrain.sideClip): mixed across the triangle
@@ -3591,8 +3675,38 @@ function createSurfaceMaterial( grid ) {
 			.replace( '#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif ( vClip < 0.0 ) discard;' )
 			.replace( '#include <color_fragment>', [
 				'#include <color_fragment>',
-				'float grain = texture2D( detailMap, vGround / 3.1 ).r * 0.6 + texture2D( detailMap, vGround / 0.73 ).r * 0.4;',
+				'vec3 worldNormal = normalize( vWorldNormal );',
+				// Seen from above, the side or the front by the way it faces (triplanar).
+				'vec3 facing = pow( abs( worldNormal ), vec3( 4.0 ) );',
+				'facing /= facing.x + facing.y + facing.z;',
+				'float grain = facing.y * grainAt( vWorld.xz ) + facing.x * grainAt( vWorld.zy ) + facing.z * grainAt( vWorld.xy );',
 				'diffuseColor.rgb *= mix( 1.0, grain * 1.12, vDisturbed );',
+				'if ( vStrata.x > 0.001 ) {',
+				// Where the layers' boundaries are: wavering, as they're never level.
+				'	float wave = texture2D( detailMap, vWorld.xz / 23.0 ).g - 0.5 + ( texture2D( detailMap, vWorld.xz / 5.3 + 0.37 ).g - 0.5 ) * 0.35;',
+				'	float depth = vStrata.y + wave * 0.3;',
+				`	float layer = max( depth - ${ STRATA_TOPSOIL.toFixed( 3 ) }, 0.0 ) / ${ STRATA_BAND.toFixed( 3 ) };`,
+				'	float band = floor( layer );',
+				'	vec3 deep = mix( strataBand( band ), strataBand( band + 1.0 ), smoothstep( 0.82, 1.0, fract( layer ) ) );',
+				'	deep = mix( strataSubsoil, deep, smoothstep( 0.2, 0.9, layer ) );',
+				// Fine laminations within a layer.
+				'	deep *= 1.0 + 0.025 * sin( depth * 23.0 + wave * 31.0 );',
+				`	vec3 soil = mix( strataTopsoil, deep, smoothstep( ${ ( STRATA_TOPSOIL - 0.07 ).toFixed( 3 ) }, ${ ( STRATA_TOPSOIL + 0.09 ).toFixed( 3 ) }, depth ) );`,
+				// Down a steep wall, the bucket's teeth: grooves along the fall of the slope.
+				'	float steep = 1.0 - smoothstep( 0.3, 0.75, worldNormal.y );',
+				// Across a wall facing north or south, along x; east or west, z; between, both (as the grain).
+				'	float teethX = texture2D( detailMap, vec2( vWorld.x / 2.6 + vWorld.y * 0.025, vWorld.y / 7.0 ) ).b;',
+				'	float teethZ = texture2D( detailMap, vec2( vWorld.z / 2.6 - vWorld.y * 0.025, vWorld.y / 7.0 + 0.5 ) ).b;',
+				'	float teeth = ( facing.z * teethX + facing.x * teethZ ) / max( facing.x + facing.z, 1e-4 );',
+				'	soil *= 1.0 - steep * ( teeth - 0.35 ) * 0.32;',
+				// At the bottom, damp: darker and a little less warm.
+				'	float damp = smoothstep( 0.55, 0.9, worldNormal.y ) * smoothstep( 0.3, 0.8, vStrata.y );',
+				'	damp *= 0.75 + 0.5 * texture2D( detailMap, vWorld.xz / 4.1 ).g;',
+				'	soil = mix( soil, soil * vec3( 0.66, 0.68, 0.72 ), clamp( damp, 0.0, 1.0 ) );',
+				// Not out over the flat ground beyond the rim (whose nodes are soil, for the wall below them).
+				'	float shown = vStrata.x * mix( smoothstep( 0.0, 0.06, vStrata.y ), 1.0, 1.0 - smoothstep( 0.75, 0.95, worldNormal.y ) );',
+				'	diffuseColor.rgb = mix( diffuseColor.rgb, soil * grain * 1.12, shown );',
+				'}',
 				// A blank site's grid, on the untouched ground only, as the stand-in's own lines.
 				site ? 'diffuseColor.rgb = mix( siteGrid( diffuseColor.rgb, vGround ), diffuseColor.rgb, smoothstep( 0.0, 0.5, vDisturbed ) );' : '',
 			].join( '\n' ) )
@@ -3611,12 +3725,14 @@ function createSurfaceMaterial( grid ) {
 			].join( '\n' ) );
 
 	};
-	material.customProgramCacheKey = () => site ? 'earthworks-surface-site-grid' : 'earthworks-surface';
+	material.customProgramCacheKey = () => site ? 'earthworks-surface-strata-site-grid' : 'earthworks-surface-strata';
 	return material;
 
 }
 
-// Tileable grain: fine speckle over two sizes of soft blotches, around 0.9.
+// Tileable, in its channels: red, grain (fine speckle over two sizes of soft blotches, around 0.9);
+// green, smooth noise (0 to 1) for the soil layers' wavering boundaries and the damp floor's
+// patches; blue, a bucket's tooth marks, grooves running up the texture (high in a groove).
 function createDetailTexture() {
 
 	const size = 128;
@@ -3640,13 +3756,33 @@ function createDetailTexture() {
 	};
 	const coarse = lattice( 4 );
 	const medium = lattice( 16 );
+	const smooth = [ lattice( 2 ), lattice( 4 ), lattice( 8 ) ];
+	// Tooth marks: two passes of the bucket across the texture, each a row of teeth (a groove every
+	// TOOTH px) at an offset of its own, each groove fading in and out along its length.
+	const PASS = size / 2;
+	const TOOTH = 16;
+	const passes = [ 0, 1 ].map( () => ( { offset: Math.floor( Math.random() * TOOTH ), depth: 0.6 + Math.random() * 0.4 } ) );
+	const fades = Array.from( { length: size / TOOTH }, () => lattice( 4 ) );
+	const along = lattice( 8 );
+	const wobble = lattice( 4 );
 	for ( let y = 0; y < size; y ++ ) {
 
 		for ( let x = 0; x < size; x ++ ) {
 
 			const v = 0.78 + 0.22 * ( 0.45 * Math.random() + 0.3 * medium( x, y ) + 0.25 * coarse( x, y ) );
+			const n = 0.5 * smooth[ 0 ]( x, y ) + 0.3 * smooth[ 1 ]( x, y ) + 0.2 * smooth[ 2 ]( x, y );
+			const pass = passes[ Math.floor( x / PASS ) ];
+			// Not ruled straight: each tooth wanders a little as the bucket comes down.
+			const at = x - pass.offset + size + ( wobble( x, y ) - 0.5 ) * 3;
+			const t = at % TOOTH - TOOTH / 2;
+			// A groove, with a little ridge of pushed-up soil either side.
+			const groove = Math.exp( - ( t * t ) / 4 ) - 0.35 * Math.exp( - ( ( Math.abs( t ) - 3.5 ) ** 2 ) / 2 );
+			const fade = MathUtils.smoothstep( fades[ Math.floor( at / TOOTH ) % fades.length ]( x, y ), 0.2, 0.55 );
+			const teeth = MathUtils.clamp( 0.35 + 0.65 * groove * fade * pass.depth * ( 0.7 + 0.3 * along( x, y ) ), 0, 1 );
 			const i = ( y * size + x ) * 4;
-			data[ i ] = data[ i + 1 ] = data[ i + 2 ] = Math.round( v * 255 );
+			data[ i ] = Math.round( v * 255 );
+			data[ i + 1 ] = Math.round( n * 255 );
+			data[ i + 2 ] = Math.round( teeth * 255 );
 			data[ i + 3 ] = 255;
 
 		}
