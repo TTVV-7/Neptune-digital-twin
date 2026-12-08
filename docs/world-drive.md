@@ -1814,6 +1814,12 @@ with the world, and its own sun in it (`sky.js`):
   of it. Through Mars's air by day there's no corona or zodiacal
   light and nothing behind is hidden: the sky's own glow is there instead. `setSun` points it,
   `placeSky` keeps it on the camera; other worlds' suns are hidden with their skies.
+- **They twinkle** (since 2026-12-08, at the owner's asking; a sky with no air holds still, but
+  this is a game's): 900 brighter stars drawn as points over the baked ones (`makeTwinkles`), soft
+  dots 2 to 6 px across, each shimmering at its own pace (two slow waves and a quick flicker) and
+  in its own colour, made up from a seeded random so they're the same every visit. They sit on the
+  camera, turned with the world as the baked stars are, under the sun (whose glare and dazzle hide
+  them near it), and on Mars fade out as its day sky comes in.
 - **Not yet:** the bright planets in their true places, and each world's own sights (the Earth
   from the Moon is already there; Jupiter from Ceres, the asteroid belt's dust and so on aren't).
 

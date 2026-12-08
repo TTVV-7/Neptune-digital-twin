@@ -1,5 +1,8 @@
 import {
+	AdditiveBlending,
 	BackSide,
+	BufferAttribute,
+	BufferGeometry,
 	CustomBlending,
 	LinearFilter,
 	LinearMipmapLinearFilter,
@@ -8,6 +11,7 @@ import {
 	OneMinusSrcAlphaFactor,
 	OrthographicCamera,
 	PlaneGeometry,
+	Points,
 	Scene,
 	ShaderMaterial,
 	SphereGeometry,
@@ -334,5 +338,75 @@ export function makeSunSky( { size, glow } ) {
 	mesh.raycast = () => {};
 	mesh.frustumCulled = false;
 	return mesh;
+
+}
+
+// Twinkling stars: TWINKLES brighter ones drawn as points over the baked stars, each a soft dot a few
+// pixels across, its brightness shimmering at its own pace (a real sky with no air holds still,
+// but this is a game's: owner's asking, 2026-12-08). Made up, the same on every visit (a seeded
+// random). A sphere's worth round the camera (placeSky), turned with the world as the baked stars
+// are, under the sun (whose glare and dazzle hide them near it) and faded out by a day sky (`day`).
+const TWINKLES = 900;
+
+export function makeTwinkles() {
+
+	let seed = 20261208;
+	const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
+	const at = new Float32Array( TWINKLES * 3 );
+	const look = new Float32Array( TWINKLES * 4 );
+	for ( let i = 0; i < TWINKLES; i ++ ) {
+
+		// Evenly over the sphere.
+		const z = random() * 2 - 1, a = random() * Math.PI * 2, r = Math.sqrt( 1 - z * z );
+		at.set( [ r * Math.cos( a ), z, r * Math.sin( a ) ], i * 3 );
+		// Brightness (most faint), temperature (0 blue-white to 1 orange), pace and phase.
+		look.set( [ Math.pow( random(), 2.5 ), random(), 0.6 + random() * 2.2, random() * Math.PI * 2 ], i * 4 );
+
+	}
+
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( 'position', new BufferAttribute( at, 3 ) );
+	geometry.setAttribute( 'look', new BufferAttribute( look, 4 ) );
+	const material = new ShaderMaterial( {
+		uniforms: { time: { value: 0 }, night: { value: 1 }, scale: { value: 1 } },
+		vertexShader: /* glsl */ `
+			attribute vec4 look;
+			uniform float time;
+			uniform float night;
+			uniform float scale;
+			varying vec3 vColour;
+			void main() {
+				float bright = look.x;
+				// Two slow waves and a quick one: a shimmer, now and then a flicker.
+				float t = time * look.z + look.w;
+				float twinkle = 0.55 + 0.25 * sin( t ) + 0.12 * sin( t * 2.7 + 1.3 ) + 0.13 * sin( t * 7.1 + look.w * 3.0 );
+				vec3 hot = mix( vec3( 0.7, 0.8, 1.0 ), vec3( 1.0, 0.97, 0.92 ), smoothstep( 0.0, 0.5, look.y ) );
+				vColour = mix( hot, vec3( 1.0, 0.75, 0.5 ), smoothstep( 0.6, 1.0, look.y ) ) * ( 0.5 + 1.3 * bright ) * twinkle * night;
+				gl_PointSize = ( 2.4 + 3.6 * bright ) * ( 0.8 + 0.4 * twinkle ) * scale;
+				gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+			}
+		`,
+		fragmentShader: /* glsl */ `
+			varying vec3 vColour;
+			void main() {
+				vec2 p = gl_PointCoord * 2.0 - 1.0;
+				float r2 = dot( p, p );
+				if ( r2 > 1.0 ) discard;
+				gl_FragColor = vec4( vColour * ( exp( - r2 * 4.0 ) + 0.25 * exp( - r2 * 1.2 ) ), 1.0 );
+				#include <colorspace_fragment>
+			}
+		`,
+		blending: AdditiveBlending,
+		depthWrite: false,
+		depthTest: false,
+		transparent: true,
+	} );
+	const points = new Points( geometry, material );
+	// Over the stars (the background) and a world's own sky (-2), under the sun (-1.5).
+	points.renderOrder = - 1.8;
+	points.name = 'twinkling-stars';
+	points.raycast = () => {};
+	points.frustumCulled = false;
+	return points;
 
 }

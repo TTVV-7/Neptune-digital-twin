@@ -33,7 +33,7 @@ import { createGround, noise } from './body-height.js';
 import { groundTile, GROUND_TEXELS, marsTile } from './moon-ground.js';
 import { moonGround } from './moon-height.js';
 import { MOON, WORLDS } from './worlds.js';
-import { bakeStars, makeSunSky } from './sky.js';
+import { bakeStars, makeSunSky, makeTwinkles } from './sky.js';
 
 // A world made in the page (docs/world-drive.md, "The Moon", "Mars", "Vesta" and "Ceres"): a whole
 // world to see from space, pick a spot on and drive, made here rather than streamed. Its shapes are
@@ -322,6 +322,9 @@ export function createBody( id ) {
 	// Its sun in the sky, over the stars (none where it can't be seen: Venus's clouds).
 	const sunSky = look.star ? makeSunSky( look.star ) : null;
 	if ( sunSky ) sunSky.visible = false;
+	// Twinkling stars over the baked ones, wherever the sun's seen (sky.js).
+	const twinkles = sunSky ? makeTwinkles() : null;
+	if ( twinkles ) twinkles.visible = false;
 
 	// Fetch the heights and the picture (once). Resolves when the world can be shown.
 	function load() {
@@ -476,6 +479,8 @@ export function createBody( id ) {
 		sky,
 		// Its sun in the sky (sky.js), null where none is seen.
 		sunSky,
+		// Its twinkling stars (sky.js), null where none are seen.
+		twinkles,
 		ellipsoid,
 		radius: RADIUS,
 		material,
@@ -588,6 +593,22 @@ export function createBody( id ) {
 				// Through Mars's air: no corona or zodiacal light, as much as there's air.
 				sunSky.material.uniforms.air.value = look.sky ? day : 0;
 				sunSky.updateMatrixWorld();
+
+			}
+
+			if ( twinkles ) {
+
+				// On the camera, turned with the world (as the baked stars are), faded by a day sky.
+				const night = look.sky ? 1 - day : 1;
+				twinkles.visible = night > 0;
+				camera.getWorldPosition( twinkles.position );
+				twinkles.quaternion.copy( group.quaternion );
+				twinkles.scale.setScalar( camera.far * 0.8 );
+				const { uniforms } = twinkles.material;
+				uniforms.time.value = performance.now() / 1000;
+				uniforms.night.value = night;
+				uniforms.scale.value = Math.min( 2, globalThis.devicePixelRatio || 1 );
+				twinkles.updateMatrixWorld();
 
 			}
 

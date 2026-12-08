@@ -517,7 +517,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	for ( const body of Object.values( bodies ) ) {
 
 		body.group.visible = false;
-		scene.add( body.group, ...[ body.inSky, body.sky, body.sunSky ].filter( Boolean ) );
+		scene.add( body.group, ...[ body.inSky, body.sky, body.sunSky, body.twinkles ].filter( Boolean ) );
 
 	}
 
@@ -3320,6 +3320,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			if ( other.inSky ) other.inSky.visible = false;
 			if ( other.sky ) other.sky.visible = false;
 			if ( other.sunSky ) other.sunSky.visible = false;
+			if ( other.twinkles ) other.twinkles.visible = false;
 
 		}
 
