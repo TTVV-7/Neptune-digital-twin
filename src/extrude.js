@@ -1,5 +1,6 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, Mesh, MeshBasicMaterial, ShapeUtils, Vector2 } from 'three';
 import { registerKind } from './kinds.js';
+import { EXTRUDE_LIFT, pourLift } from './lift.js';
 import { useFastRaycast } from './raycast.js';
 import { drawnAfterGround } from './models.js';
 import { Parts } from './shoring-models.js';
@@ -276,6 +277,7 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 		buildOnly: true,
 		shownOutsideBuild: () => true,
 		contains: ( entry, point ) => insidePolygon( entry.params.points, point.x, - point.z ) || nearestOnPolygon( entry.params.points, point.x, - point.z )[ 2 ] <= CLICK_REACH,
+		lift: { ...pourLift( EXTRUDE_LIFT, 'bottom', { stepped: params => !! params.steps } ), levels: entry => levelsOf( entry ), el },
 		fields: [
 			{ key: 'label', label: 'label', type: 'text', section: 'Size' },
 			{ key: 'status', label: 'status', options: EXTRUDE_STATUSES, section: 'Size' },

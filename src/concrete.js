@@ -1,3 +1,4 @@
+import { COLUMN_LIFT, FOOTING_LIFT, SLAB_LIFT, WALL_LIFT, pourLift } from './lift.js';
 import {
 	BufferGeometry,
 	DoubleSide,
@@ -551,6 +552,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 		},
 		fields: gated( FOOTING_FIELDS() ),
+		lift: { ...pourLift( FOOTING_LIFT ), levels: entry => designOf( entry ).levels, el: level => elText( level ) },
 		resize: {
 			shape: params => params.shape === 'pad' ? 'rect' : 'points',
 			points: params => params.points ?? [],
@@ -574,6 +576,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		followsKinds: [ FOOTING ],
 		pasted: params => params.levelBy === 'footing' ? { ...params, levelBy: 'ground', on: '' } : params,
 		fields: gated( WALL_FIELDS() ),
+		lift: { ...pourLift( WALL_LIFT ), levels: entry => designOf( entry ).levels, el: level => elText( level ) },
 		resize: {
 			shape: 'points',
 			points: params => params.points,
@@ -596,6 +599,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		readouts: slabReadouts,
 		contains: ( entry, point ) => insidePolygon( entry.params.points, point.x, - point.z ) || nearestOnPolygon( entry.params.points, point.x, - point.z )[ 2 ] <= CLICK_REACH,
 		fields: gated( SLAB_FIELDS() ),
+		lift: { ...pourLift( SLAB_LIFT, 'soffit', { grounded: params => params.support === 'on-grade' } ), levels: entry => designOf( entry ).levels, el: level => elText( level ) },
 		actionsSection: 'Drops',
 		actions: [
 			{ label: 'Drops at the columns under it', undoable: true, when: params => params.support !== 'on-grade' && ! isExisting( params ), run: entry => {
@@ -640,6 +644,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		followsKinds: [ FOOTING ],
 		pasted: params => params.levelBy === 'footing' ? { ...params, levelBy: 'ground', on: '' } : params,
 		fields: gated( COLUMN_FIELDS() ),
+		lift: { ...pourLift( COLUMN_LIFT ), levels: entry => designOf( entry ).levels, el: level => elText( level ) },
 		resize: {
 			shape: params => params.section === 'round' ? 'circle' : 'rect',
 			radius: params => params.width / 2,

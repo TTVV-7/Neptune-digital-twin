@@ -1,0 +1,81 @@
+// Moving a pour up or down and pushing or pulling its top, as its params (the move and push/pull
+// arrows over a selected item, handles.js). A kind that has them says so with `lift` (kinds.js):
+//
+//     lift: {
+//       levels( entry ),            // { bottom, top }: its levels now, in metres above the site point
+//       top( params, levels, top ), // the params that put its top there, its bottom kept; or null
+//                                   // where its top can't be pulled (an extruded pour of steps)
+//       bottom( params, levels, bottom ), // the params that put its bottom there, its height kept
+//       el( level ),                // how a level is written (an EL with the project's datum)
+//     }
+//
+// Pure: no three.js, no DOM, for the tests (scripts/test-lift.mjs).
+
+// What a pour's top is from: { key: the size its top sets ('depth', 'height' or 'thickness'), min,
+// max } in metres; bottomKey: where a level bottom is kept ('bottom', or a slab's 'soffit').
+// stepped( params ): its top can't be pulled (an extruded pour of steps); grounded( params ): it
+// can't be moved up or down (a slab on grade).
+export function pourLift( { key, min, max }, bottomKey = 'bottom', { stepped = () => false, grounded = () => false } = {} ) {
+
+	return {
+		top( params, levels, top ) {
+
+			if ( stepped( params ) || ! Number.isFinite( top ) ) return null;
+			return { [ key ]: round3( clamp( top - levels.bottom, min, max ) ) };
+
+		},
+		// A move up or down sets its bottom at a level: it no longer sits on the ground (or the
+		// footing) under it.
+		bottom( params, levels, bottom ) {
+
+			if ( grounded( params ) || ! Number.isFinite( bottom ) ) return null;
+			return { levelBy: 'level', [ bottomKey ]: round3( bottom ) };
+
+		},
+	};
+
+}
+
+// The pours' own (concrete.js, extrude.js).
+export const FOOTING_LIFT = { key: 'depth', min: 0.1, max: 3 };
+export const WALL_LIFT = { key: 'height', min: 0.3, max: 12 };
+export const COLUMN_LIFT = { key: 'height', min: 0.3, max: 15 };
+export const SLAB_LIFT = { key: 'thickness', min: 0.075, max: 1.5 };
+export const EXTRUDE_LIFT = { key: 'height', min: 0.05, max: 30 };
+
+// Metres moved along an arrow, from pixels the pointer went along it on screen. `axis`: the unit
+// vector of a metre along the arrow on screen; perMetre: pixels a metre. Snapped to `step`.
+export function alongArrow( dx, dy, { axis, perMetre }, step ) {
+
+	return snapTo( ( dx * axis.x + dy * axis.y ) / perMetre, step );
+
+}
+
+// A typed length: "1.25", "-0.3", "1,25", "+2 m", "1250 mm"; NaN if it isn't one.
+export function parseTyped( text ) {
+
+	const t = String( text ).trim().toLowerCase().replace( ',', '.' );
+	const m = t.match( /^([+-]?(?:\d+\.?\d*|\.\d+))\s*(mm|m)?$/ );
+	if ( ! m ) return NaN;
+	const value = Number( m[ 1 ] );
+	return m[ 2 ] === 'mm' ? value / 1000 : value;
+
+}
+
+export function snapTo( value, step ) {
+
+	return round3( Math.round( value / step ) * step );
+
+}
+
+function clamp( value, min, max ) {
+
+	return Math.min( max, Math.max( min, value ) );
+
+}
+
+function round3( value ) {
+
+	return Math.round( value * 1000 ) / 1000 + 0;
+
+}

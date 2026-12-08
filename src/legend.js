@@ -383,6 +383,9 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 		const closed = points && kind.resize.closed;
 		return { title: `Selected: ${ entry.state.name ?? '' }`, rows: [
 			[ [ '~Drag' ], 'Move it' ],
+			[ [ '~Drag' ], 'A coloured arrow: move it east, north or up only (type a number, Enter: exactly that)' ],
+			...kind?.lift ? [ [ [ '~Drag' ], 'The arrow on its top: push or pull its top (its height)' ] ] : [],
+			[ [ '~Click' ], 'An arrow: type how far (or the height)' ],
 			...turns ? [ [ [ '~Drag' ], 'The round handle: rotate' ] ] : [],
 			...fixed ? [ [ [ '~Drag' ], 'A dot: move that point' ] ] : closed ? [
 				[ [ '~Drag' ], 'A dot: move that corner' ],

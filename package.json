@@ -55,6 +55,8 @@
     "test:existing-ui": "node --test scripts/test-existing-ui.mjs",
     "test:extrude": "node --test scripts/test-extrude.mjs",
     "test:extrude-ui": "node --test scripts/test-extrude-ui.mjs",
+    "test:lift": "node --test scripts/test-lift.mjs",
+    "test:gizmo-ui": "node --test scripts/test-gizmo-ui.mjs",
     "test:excavation-ui": "node --test scripts/test-excavation-ui.mjs",
     "test:plan-view-ui": "node --test scripts/test-plan-view-ui.mjs",
     "test:dimensions-ui": "node --test scripts/test-dimensions-ui.mjs",

@@ -445,6 +445,26 @@ flattening, the terrain and the surface so they agree):
   (1,500 m up) while a follow area reads its smoothed ground: it never goes up, and settles when
   the readings are right again.
 
+## Moving and push/pull arrows (December 2026)
+
+Shapr3D-style direct editing over one selected item (`src/handles.js`, `src/lift.js`; not over
+several, not on a locked item, not in an elevation):
+- **Move arrows** from the middle of its base: red east, green north, and blue up (a library item,
+  or a kind with `lift`: footings, walls, columns, slabs and extruded pours). Each reaches out past
+  the item's side (or top) and is hidden while seen end on (the up arrow in plan view). Dragging one
+  moves the item along it only, following the pointer, in 0.05 m steps (0.005 m with Shift); the
+  label says how far ("east 1.250 m", the bottom's EL for up).
+- **Push/pull** (orange-ringed, on a pour's top): drag it up or down to set its height, its bottom
+  kept (`lift.top`: a footing's depth, a wall's, column's or extruded pour's height, a slab's
+  thickness, within the P panel's limits; not on an extruded pour of steps).
+- **Up and down** on a pour sets its bottom at a level (`lift.bottom`: levelBy `level` and
+  `bottom`, a slab's `soffit`; not a slab on grade); on a library item it leaves the ground (`snap`
+  off) at its own height.
+- **Exact values:** while an arrow is held, type a number (`1.25`, `-0.3`, `1250 mm`) and press
+  **Enter**: it moves exactly that far (push/pull: that height) and lets go; **Esc** puts it back. A
+  click on an arrow opens a box by it to type the same. Each change is one undo step.
+- **Tests:** `npm run test:lift` (the params and typed lengths) and `npm run test:gizmo-ui`.
+
 ## Flatten areas: any shape, by its points
 
 An area is a rectangle (width by length) or, shaped by its points, any simple polygon: a

@@ -149,6 +149,90 @@
 	color: #fff;
 }
 
+/* The move arrows (east red, north green, up blue), turned the way each runs on screen, and the
+   push/pull arrow on a pour's top. */
+.handles .arrow,
+.handles .pushpull {
+	/* Over a pour's points and pluses, which can land under them. */
+	z-index: 1;
+}
+
+.handles .arrow {
+	width: 26px;
+	height: 26px;
+	border: 2px solid #fff;
+	border-radius: 50%;
+	color: #fff;
+	box-shadow: 0 1px 4px rgba( 0, 0, 0, 0.5 );
+	cursor: move;
+}
+
+.handles .arrow.east {
+	background: #e5484d;
+}
+
+.handles .arrow.north {
+	background: #30a46c;
+}
+
+.handles .arrow.up {
+	background: #3e63dd;
+}
+
+.handles .arrow:hover,
+.handles .arrow.active {
+	box-shadow: 0 0 0 3px rgba( 255, 255, 255, 0.55 ), 0 1px 4px rgba( 0, 0, 0, 0.5 );
+}
+
+.handles .pushpull {
+	border-color: #f5a524;
+	cursor: ns-resize;
+}
+
+.handles .pushpull:hover,
+.handles .pushpull.active {
+	background: #f5a524;
+	border-color: #fff;
+	color: #10161c;
+}
+
+/* The box a distance or height is typed into after a click on an arrow. */
+.handles .value-box {
+	position: absolute;
+	left: 0;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	padding: 4px 7px;
+	border-radius: 6px;
+	background: var( --panel );
+	box-shadow: 0 1px 6px rgba( 0, 0, 0, 0.45 );
+	color: var( --muted );
+	font-size: 11px;
+	white-space: nowrap;
+	pointer-events: auto;
+}
+
+.handles .value-box input {
+	box-sizing: border-box;
+	width: 76px;
+	padding: 3px 5px;
+	border: 1px solid var( --accent );
+	border-radius: 4px;
+	background: #0b1117;
+	color: var( --text );
+	font: inherit;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.handles .value-box input.refused {
+	border-color: #e5484d;
+	box-shadow: 0 0 0 2px rgba( 229, 72, 77, 0.6 );
+}
+
 /* What the size or heading becomes, beside the handle while it's dragged. */
 .handle-label {
 	position: absolute;
@@ -291,6 +375,11 @@
 	.handles .depth {
 		width: 26px;
 		height: 42px;
+	}
+
+	.handles .arrow {
+		width: 34px;
+		height: 34px;
 	}
 
 }
