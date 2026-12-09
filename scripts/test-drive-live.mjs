@@ -5973,7 +5973,7 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 
 	test( 'a car\'s STATE is checked against its own world\'s band, and no two worlds\' bands overlap but Vesta\'s and Enceladus\'s (a room checks a car against its own world alone): a car on one is never one on another', () => {
 
-		assert.deepEqual( STATE_RADII, { earth: [ 6340000, 6400000 ], moon: [ MOON_RADIUS - 12000, MOON_RADIUS + 30000 ], mars: [ 3377000, 3442000 ], vesta: [ 207700, 334700 ], ceres: [ 438000, 528500 ], mercury: [ 2429400, 2475900 ], venus: [ 6043800, 6094300 ], phobos: [ 4600, 44600 ], pluto: [ 1180800, 1223800 ], charon: [ 588500, 653000 ], enceladus: [ 243500, 298000 ], deimos: [ 1200, 38200 ], bennu: [ 0, 30300 ] } );
+		assert.deepEqual( STATE_RADII, { earth: [ 6340000, 6400000 ], moon: [ MOON_RADIUS - 12000, MOON_RADIUS + 30000 ], mars: [ 3377000, 3442000 ], vesta: [ 207700, 334700 ], ceres: [ 438000, 528500 ], mercury: [ 2429400, 2475900 ], venus: [ 6043800, 6094300 ], phobos: [ 4600, 44600 ], pluto: [ 1180800, 1223800 ], charon: [ 588500, 653000 ], enceladus: [ 243500, 298000 ], deimos: [ 664, 39164 ], bennu: [ 0, 30300 ] } );
 		// Each far world's: its radius with its lowest ground less 3 km to its highest plus its flying margin.
 		const MARGIN = { mars: 30000, vesta: 40000, ceres: 40000, mercury: 30000, venus: 30000, phobos: 30000, pluto: 30000, charon: 40000, enceladus: 40000, deimos: 30000, bennu: 30000 };
 		for ( const w of [ 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'enceladus', 'deimos' ] ) assert.deepEqual( STATE_RADII[ w ], [ WORLDS[ w ].radius + WORLDS[ w ].lowest - 3000, WORLDS[ w ].radius + WORLDS[ w ].highest + MARGIN[ w ] ], w );
@@ -6045,7 +6045,7 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 
 	test( 'a PLACE keeps its world for the Moon, Mars, Vesta, Ceres, Mercury, Venus and Phobos, checked against that world\'s heights; anything else is the Earth\'s with no world', () => {
 
-		assert.deepEqual( PLACE_HEIGHTS, { earth: [ - 2000, 10000 ], moon: [ - 12000, 12000 ], mars: [ - 9500, 22500 ], vesta: [ - 52000, 32000 ], ceres: [ - 29000, 18500 ], mercury: [ - 7000, 6500 ], venus: [ - 5000, 12500 ], phobos: [ - 3500, 3500 ], pluto: [ - 4500, 5500 ], charon: [ - 14500, 7000 ], enceladus: [ - 5000, 6500 ], deimos: [ -2000, 2000 ], bennu: [ - 35, 50 ] } );
+		assert.deepEqual( PLACE_HEIGHTS, { earth: [ - 2000, 10000 ], moon: [ - 12000, 12000 ], mars: [ - 9500, 22500 ], vesta: [ - 52000, 32000 ], ceres: [ - 29000, 18500 ], mercury: [ - 7000, 6500 ], venus: [ - 5000, 12500 ], phobos: [ - 3500, 3500 ], pluto: [ - 4500, 5500 ], charon: [ - 14500, 7000 ], enceladus: [ - 5000, 6500 ], deimos: [ - 2500, 3000 ], bennu: [ - 35, 50 ] } );
 		// Mercury's, Venus's and Phobos's: their lowest to highest ground (worlds.js).
 		assert.deepEqual( PLACE_HEIGHTS.mercury, [ WORLDS.mercury.lowest, WORLDS.mercury.highest ] );
 		assert.deepEqual( PLACE_HEIGHTS.venus, [ WORLDS.venus.lowest, WORLDS.venus.highest ] );

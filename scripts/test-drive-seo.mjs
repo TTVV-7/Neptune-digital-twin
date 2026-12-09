@@ -142,7 +142,7 @@ const WORLD_CHECKS = {
 		honest: /Everything smaller than the model is made up/,
 		credit: 'https://sbmt.jhuapl.edu/',
 		phrases: [ 'Mars Reconnaissance Orbiter', 'Viking', 'made up', 'Not its own gravity', 'Mars in the sky', '17°', 'Supporter Pass', 'With others', 'Deimos\'s own rooms' ],
-		files: { '/deimos/height.bin': 8294400, '/deimos/colour.webp': 0 },
+		files: { '/deimos/height.bin': 8294400, '/deimos/colour.webp': 303204 },
 	},
 	bennu: {
 		title: 'Asteroid Bennu Driving Game: Drive Where OSIRIS-REx Landed in 3D – World Drive',

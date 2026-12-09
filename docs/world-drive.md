@@ -3626,7 +3626,7 @@ made-up ground (`DEIMOS_GROUND`). A Supporter Pass world (`pass: true`). (Since 
   faces Mars; it never rises on the far side.
 - **Driving**: not its own gravity (0.003 m/s², which a car would leave at 20 km/h) but the Moon's, as
   Phobos is, and the page says so (`realGravity`). Deep dust (grip 0.33, tracks for good). It's
-  levelled over its own spheroid (`level`, 6.8 × 5.3 km), as so lumpy a rock leans far from any
+  levelled over its own spheroid (`level`, 6.8 × 5.2 km), as so lumpy a rock leans far from any
   sphere. Hoop runs as Phobos's; a buff (Dread drive); five achievements; Discoveries.
 - **With others**: rooms `deimos:BAND.COL` (90° cells: two bands of three, about 10 km each),
   budget `LIVE_DEIMOS_DAILY_BUDGET` (**1,000**, DriveLimits' `live_deimos`). A page since Deimos
@@ -3634,7 +3634,7 @@ made-up ground (`DEIMOS_GROUND`). A Supporter Pass world (`pass: true`). (Since 
   smallest bands are mostly flying room): a room only takes a state on its driver's own world.
 - **How it's made**: `npm run make-deimos` (`scripts/make-deimos.mjs`) reads the shape model's OBJ
   (or its zip), which has to be downloaded by hand from the Small Body Mapping Tool (it can't be
-  reached from a build machine), and the colour map; its heights span −2,000 to 2,000 m over its 6.2 km sphere. Its loading
+  reached from a build machine), and the colour map; its heights span −2,045 to 2,463 m over its 6,164 m sphere. Its loading
   picture and achievement icons: `node scripts/make-small-worlds-art.mjs deimos`; the orrery's:
   `node scripts/make-orrery.mjs --only=deimos`.
 

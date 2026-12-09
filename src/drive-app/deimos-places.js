@@ -22,7 +22,7 @@ export const DEIMOS_SPOTS = [
 	deimos( 'leading', 'The leading side', 'Facing the way Deimos goes round Mars', 0, - 90, { also: [ 'Leading hemisphere', 'Apex' ] } ),
 	deimos( 'trailing', 'The trailing side', 'Facing back along its orbit', 0, 90, { also: [ 'Trailing hemisphere' ] } ),
 	deimos( 'anti-mars', 'The far side', 'Where Mars never rises', 0, 180, { also: [ 'Anti-Mars point' ] } ),
-	deimos( 'south-hollow', 'The great hollow', 'A basin 11 km across by the south pole', [ -60, 0 ][ 0 ], [ -60, 0 ][ 1 ], { also: [ 'South polar depression', 'Basin' ] } ),
+	deimos( 'south-hollow', 'The great hollow', 'A basin 11 km across by the south pole', [ - 51, 108 ][ 0 ], [ - 51, 108 ][ 1 ], { also: [ 'South polar depression', 'Basin' ] } ),
 	deimos( 'north-pole', 'The north pole', 'Deimos\'s north pole', 89.9, 0 ),
 ];
 
@@ -30,6 +30,6 @@ export const DEIMOS_SPOTS = [
 export const DEIMOS_PLACES = [
 	...DEIMOS_SPOTS,
 	deimos( 'south-pole', 'The south pole', 'Deimos\'s south pole', - 89.9, 0 ),
-	deimos( 'highest', 'Deimos\'s highest ground', 'Its highest ground', [ 0, 0 ][ 0 ], [ 0, 0 ][ 1 ], { also: [ 'Highest point' ] } ),
-	deimos( 'lowest', 'Deimos\'s lowest ground', 'Its lowest ground', [ -60, 0 ][ 0 ], [ -60, 0 ][ 1 ], { also: [ 'Lowest point' ] } ),
+	deimos( 'highest', 'Deimos\'s highest ground', 'The farthest from its middle, 8.6 km out', [ - 18.31, 171.31 ][ 0 ], [ - 18.31, 171.31 ][ 1 ], { also: [ 'Highest point' ] } ),
+	deimos( 'lowest', 'Deimos\'s lowest ground', 'The nearest its middle, 4.1 km out, in the great hollow', [ - 65.81, 124.81 ][ 0 ], [ - 65.81, 124.81 ][ 1 ], { also: [ 'Lowest point' ] } ),
 ];

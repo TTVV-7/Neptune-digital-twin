@@ -1674,7 +1674,7 @@ test( 'every achievement, Discovery kind, title and upgrade has its icon, small'
 		...ACHIEVEMENTS.map( a => [ 'achievements', a.id ] ), ...Object.keys( KINDS ).map( k => [ 'finds', k ] ),
 		...TITLES.map( t => [ 'titles', t.id ] ), ...Object.keys( UPGRADES ).map( u => [ 'upgrades', u ] ),
 	];
-	assert.equal( wanted.length, 119 );
+	assert.equal( wanted.length, 130 );
 	for ( const [ group, id ] of wanted ) {
 
 		assert.equal( iconPath( group, id ), `icons/${ group }/${ id }.webp` );

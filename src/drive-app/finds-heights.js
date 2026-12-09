@@ -1,6 +1,6 @@
 // Made by scripts/make-finds.mjs (run it again, don't edit this): each Discovery's height (m) in the
-// game's own height data, at its place, rounded to 10 m: over the Moon's 1,737.4 km sphere, Mars's
-// areoid, and Vesta's and Ceres's level spheroids (worlds.js's `level`). With a relief, the lowest
+// game's own height data, at its place, rounded to 10 m (Bennu's to 1 m): over the Moon's 1,737.4 km sphere, Mars's
+// areoid, and the lumpy worlds' level spheroids (worlds.js's `level`). With a relief, the lowest
 // and highest ground within `km` of it, over the same.
 
 export const FIND_HEIGHTS = {
@@ -152,4 +152,24 @@ export const FIND_HEIGHTS = {
 	'enceladus-ali-baba': { h: 840, low: 330, high: 1030, km: 30 },
 	'enceladus-aladdin': { h: 760, low: 250, high: 990, km: 30 },
 	'enceladus-dunyazad': { h: 950, low: -100, high: 1620, km: 30 },
+	'deimos-sub-mars': { h: 780 },
+	'deimos-anti-mars': { h: 1220 },
+	'deimos-voltaire': { h: 690, low: 520, high: 880, km: 1 },
+	'deimos-swift': { h: 850, low: 740, high: 870, km: 0.6 },
+	'deimos-south-hollow': { h: -1400 },
+	'deimos-north-pole': { h: 220 },
+	'deimos-highest': { h: 2050 },
+	'deimos-lowest': { h: -1270 },
+	'bennu-hokioi': { h: -22, low: -27, high: -13, km: 0.03 },
+	'bennu-roc-saxum': { h: 13, low: -10, high: 20, km: 0.08 },
+	'bennu-benben-saxum': { h: 8, low: -24, high: 8, km: 0.05 },
+	'bennu-simurgh-saxum': { h: 8 },
+	'bennu-minokawa': { h: 2, low: -16, high: 24, km: 0.1 },
+	'bennu-tlanuwa-regio': { h: -9 },
+	'bennu-huhuk': { h: 11, low: 4, high: 23, km: 0.05 },
+	'bennu-bralgah': { h: -17, low: -19, high: -6, km: 0.05 },
+	'bennu-alicanto': { h: 20, low: 9, high: 33, km: 0.05 },
+	'bennu-thorondor-saxum': { h: -7, low: -16, high: 0, km: 0.05 },
+	'bennu-gullinkambi-saxum': { h: 10 },
+	'bennu-wuchowsen': { h: 6 },
 };

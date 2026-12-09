@@ -97,9 +97,9 @@ export const LENS_WORDS = {
 	},
 	deimos: {
 		short: 'MRO',
-		datum: 'the game\'s 6.8 × 5.3 km reference spheroid for Deimos',
+		datum: 'the game\'s 6.8 × 5.2 km reference spheroid for Deimos',
 		here: 'the spheroid',
-		source: 'Heights: NASA Mars Reconnaissance Orbiter and Viking stereophotoclinometry, Ernst et al. 2023 shape model (83 m, JHU APL SBMT), sampled onto a 1/8° grid (~14 m), above a 6.8 × 5.3 km spheroid.',
+		source: 'Heights: NASA Mars Reconnaissance Orbiter and Viking stereophotoclinometry, Ernst et al. 2023 shape model (83 m, JHU APL SBMT), sampled onto a 1/8° grid (~14 m), above a 6.8 × 5.2 km spheroid.',
 		scale: { steps: { world: 250, near: 50 }, near: 1000, unit: 10 },
 	},
 	bennu: {

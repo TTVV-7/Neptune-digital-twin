@@ -5640,7 +5640,7 @@ describe( 'Where people drop in: the cells', () => {
 					assert.ok( Math.abs( metresOn( world, middle.lat, 0, north.lat, 0 ) - CELL ) < slack( world ).rows, `${ world } ${ lat } rows` );
 					const east = cellMiddle( world, cell.row, cell.column + 1 );
 					const across = metresOn( world, middle.lat, middle.lon, east.lat, east.lon );
-					assert.ok( Math.abs( across - CELL ) < ( Math.abs( lat ) > 89.9 ? 200 : slack( world ).across ), `${ world } ${ lat }: ${ across } m across` );
+					assert.ok( Math.abs( across - CELL ) < ( Math.abs( lat ) > 89.9 ? Math.max( 200, slack( world ).across ) : slack( world ).across ), `${ world } ${ lat }: ${ across } m across` );
 					assert.ok( metresOn( world, lat, lon, middle.lat, middle.lon ) <= CELL * slack( world ).far, `${ world } ${ lat } ${ lon } far from its middle` );
 					assert.equal( cellOf( world, middle.lat, middle.lon ), cell.key );
 

@@ -538,7 +538,7 @@ export const WORLDS = {
 		name: 'Deimos',
 		the: 'Deimos',
 		// The sphere its heights are over: its mean radius from the shape model (scripts/make-deimos.mjs).
-		radius: 6200,
+		radius: 6164,
 		free: true,
 		prefix: 'deimos-',
 		// Not its own: Deimos's real pull is 0.003 m/s², a 3,300th of the Earth's, and anything going
@@ -548,9 +548,13 @@ export const WORLDS = {
 		realGravity: 0.003,
 		heights: { url: '/deimos/height.bin', columns: 2880, rows: 1440 },
 		picture: '/deimos/colour.webp',
-		lowest: - 2000,
-		highest: 2000,
-		level: [ 6800, 5300 ],
+		// From 4.1 to 8.6 km out: 2.0 km under the sphere (in the great hollow by the south pole) to 2.5
+		// over it (by the far end of its long axis).
+		lowest: - 2500,
+		highest: 3000,
+		// It's about 15 × 12 × 10 km, its long axis toward Mars; this spheroid (its mean radius at the
+		// equator, and near the poles) is the level it's driven over.
+		level: [ 6800, 5200 ],
 		// As Phobos's: so lumpy a rock leans far from any spheroid.
 		steepest: 75,
 		recentre: 100,

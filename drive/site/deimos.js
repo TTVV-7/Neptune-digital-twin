@@ -31,9 +31,9 @@ export const DEIMOS_PAGES = [
 		todo: [
 			'Drop in and look up: Mars hangs overhead, as big as it really looks from Deimos.',
 			'Drive about 1.4 km north to Swift, the smaller of its two named craters.',
-			'Drive about 2.4 km north to Voltaire, the bigger.',
+			'Drive about 2.6 km north to Voltaire, the bigger.',
 		],
-		game: 'In World Drive Mars hangs where it really is in Deimos\'s sky, as wide as it really looks. The ground here is the end of Deimos\'s long axis, which points at Mars: high.',
+		game: 'In World Drive Mars hangs where it really is in Deimos\'s sky, as wide as it really looks. The ground here is the end of Deimos\'s long axis, which points at Mars: about 7.6 km from Deimos\'s middle.',
 	},
 	{
 		slug: 'voltaire',
@@ -98,7 +98,7 @@ export const DEIMOS_PAGES = [
 		description: 'Drive the trailing side of Deimos, the small moon of Mars, the face it turns back along its orbit, with Mars low on the horizon, in 3D. With the Supporter Pass.',
 		about: [
 			'This is the middle of Deimos\'s trailing side, the face it turns back along its orbit as it goes round Mars, a quarter of the way round from the point under Mars.',
-			'From here Mars sits on the horizon, and stays there.',
+			'Mars never climbs or sets here: it sits half over the horizon for good, as Deimos keeps the same face to it.',
 		],
 		todo: [
 			'Drop in with Mars low on the horizon.',
@@ -123,7 +123,7 @@ export const DEIMOS_PAGES = [
 			'Drop in under a sky with no Mars in it.',
 			'Drive about 10 km east or west to the leading or the trailing side, where Mars sits on the horizon.',
 		],
-		game: 'In World Drive the far side is where it is in the shape model: high.',
+		game: 'In World Drive the far side is where it is in the shape model: about 8 km from Deimos\'s middle, the far end of its long axis.',
 	},
 	{
 		slug: 'south-hollow',
@@ -137,8 +137,8 @@ export const DEIMOS_PAGES = [
 			'It\'s most likely the scar of a giant impact, one that came close to breaking Deimos apart.',
 		],
 		todo: [
-			'Drop in in the hollow, low.',
-			'Drive a few km to the south pole.',
+			'Drop in in the hollow, about 4.3 km from Deimos\'s middle, against 7.6 to 8 km at the ends of its long axis.',
+			'Drive about 4 km to the south pole.',
 		],
 		game: 'In World Drive the hollow is the shape model\'s, from NASA\'s Mars Reconnaissance Orbiter and the Viking orbiters\' pictures; the small craters and rocks in it are made up.',
 	},
@@ -193,7 +193,7 @@ export const DEIMOS_SITE = {
 	lede: 'World Drive\'s globe turns to Deimos, the smaller and farther of Mars\'s two moons, a dusty rock about 15 km long: pick anywhere on it, drop in and drive, with Mars hanging big in the sky on the side that faces it. Its ground is where the real ground is, from the shape model made from NASA\'s Mars Reconnaissance Orbiter and Viking.',
 	// Said of the first of its places, which its Drive on Deimos pins.
 	first: 'the point under Mars',
-	data: 'It\'s the whole of Deimos, made in your browser.',
+	data: 'It\'s the whole of Deimos, from 4.1 km from its middle in its great hollow to 8.6 km by its far end, made in your browser from about 9 MB of data, so it needs no map service: the globe\'s search knows Deimos\'s craters by name.',
 	elsewhere: {
 		heading: 'And the Earth, the Moon, Mars and the rest',
 		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/phobos/">Phobos</a>, <a href="/mercury/">Mercury</a>, <a href="/venus/">Venus</a>, <a href="/vesta/">Vesta</a>, <a href="/ceres/">Ceres</a>, <a href="/bennu/">Bennu</a>, <a href="/pluto/">Pluto</a>, <a href="/charon/">Charon</a> and <a href="/enceladus/">Enceladus</a> too.',

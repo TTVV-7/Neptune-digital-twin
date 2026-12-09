@@ -1162,14 +1162,14 @@ export const FINDS = [
 	{
 		id: 'deimos-highest', world: DEIMOS, kind: 'highest', relief: null,
 		facts: [
-			fact( 'Highest.', 'region' ),
+			fact( 'The farthest Deimos\'s ground gets from its middle: about 8.6 km out, near the far end of its long axis.', 'region' ),
 			fact( 'Its real escape speed is only about 5.6 m/s, 20 km/h: drive that fast and you\'d leave it for good. Here it\'s the Moon\'s gravity.', 'NASA' ),
 		],
 	},
 	{
 		id: 'deimos-lowest', world: DEIMOS, kind: 'lowest', relief: null,
 		facts: [
-			fact( 'Lowest.', 'region' ),
+			fact( 'The nearest Deimos\'s ground gets to its middle: about 4.1 km out, in the great hollow by the south pole.', 'region' ),
 		],
 	},
 	// --- Bennu: NASA OSIRIS-REx's global maps (University of Arizona, USGS) ---

@@ -82,7 +82,7 @@ export const BENNU_PAGES = [
 		name: 'Simurgh Saxum',
 		region: 'The boulder Bennu\'s maps start from',
 		title: 'Drive Simurgh Saxum, Bennu\'s Prime Meridian, in 3D',
-		description: 'Drive Simurgh Saxum, the boulder on the asteroid Bennu that its longitudes are counted from, as Greenwich is on the Earth, from NASA OSIRIS-REx\'s maps, in 3D. With the Pass.',
+		description: 'Drive Simurgh Saxum, the boulder on the asteroid Bennu its longitudes are counted from, as Greenwich is on the Earth, from NASA OSIRIS-REx\'s maps. With the Pass.',
 		about: [
 			'Simurgh Saxum is a boulder in Bennu\'s southern hemisphere that its prime meridian runs through: Bennu\'s longitudes are counted from it, as the Earth\'s are from Greenwich.',
 			'It\'s named after the Simurgh, the great bird of Persian legend.',
@@ -100,7 +100,7 @@ export const BENNU_PAGES = [
 		name: 'Minokawa',
 		region: 'Bennu\'s biggest crater · 181 m',
 		title: 'Drive Minokawa, the Biggest Crater on Bennu, in 3D',
-		description: 'Drive Minokawa, the biggest crater on the asteroid Bennu, about 181 m across on a world half a kilometre wide, from NASA OSIRIS-REx\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Minokawa, the biggest crater on the asteroid Bennu, 181 m across on a world half a kilometre wide, from NASA OSIRIS-REx\'s maps. With the Supporter Pass.',
 		about: [
 			'Minokawa is the biggest crater on Bennu, about 181 m across by the gazetteer: over a third of the way across the asteroid. Its rim is low and worn, and it\'s full of boulders, as all of Bennu is.',
 			'It\'s named after the Minokawa, a giant bird of Philippine myth said to swallow the Moon.',

@@ -35,9 +35,9 @@ const KNOWN = [
 	[ 'Sub-Mars point', 0, 0 ],
 	[ 'Voltaire', 22, - 3.5 ],
 	[ 'Swift', 12.5, 1.8 ],
-	[ 'Leading point', 0, 90 ],
+	[ 'Leading point', 0, - 90 ],
 	[ 'Anti-Mars point', 0, 180 ],
-	[ 'Trailing point', 0, - 90 ],
+	[ 'Trailing point', 0, 90 ],
 	[ 'North pole', 90, 0 ],
 	[ 'South pole', - 90, 0 ],
 ];

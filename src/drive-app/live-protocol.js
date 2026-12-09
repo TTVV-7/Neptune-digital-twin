@@ -405,8 +405,8 @@ const FLAG_LIMIT = 1 << 13;
 // the ground (src/plane.js CEILING; 3 km on Phobos), which fits under every world's top: on the Earth, Chimborazo's
 // summit (6,384 km out) plus 12 km is under 6,400 km. Literals, as a world's radius and
 // heights never change once anything's been counted on it. No two worlds' overlap but Vesta's and
-// Enceladus's, much the same size (a room only takes a state on its driver's own world, so they're
-// never mixed up): Phobos's 4.6 to 44.6 km, Vesta's 0.21 to 0.33 Mm, Enceladus's 0.24 to 0.30, Ceres's 0.44 to 0.53, Charon's 0.59 to 0.65, Pluto's 1.18 to 1.22, the Moon's 1.73 to 1.77, Mercury's 2.43 to 2.48, Mars's 3.38 to 3.44, Venus's 6.04 to
+// Enceladus's, much the same size, and the three smallest (a room only takes a state on its driver's own world, so they're
+// never mixed up): Bennu's 0 to 30.3 km, Deimos's 0.7 to 39.2, Phobos's 4.6 to 44.6 (these three overlap), Vesta's 0.21 to 0.33 Mm, Enceladus's 0.24 to 0.30, Ceres's 0.44 to 0.53, Charon's 0.59 to 0.65, Pluto's 1.18 to 1.22, the Moon's 1.73 to 1.77, Mercury's 2.43 to 2.48, Mars's 3.38 to 3.44, Venus's 6.04 to
 // 6.09, the Earth's 6.34 to 6.40), so a state can't be taken for another world's.
 export const STATE_RADII = Object.freeze( {
 	[ EARTH ]: Object.freeze( [ 6340000, 6400000 ] ),
@@ -420,7 +420,7 @@ export const STATE_RADII = Object.freeze( {
 	pluto: Object.freeze( [ 1180800, 1223800 ] ),
 	charon: Object.freeze( [ 588500, 653000 ] ),
 	enceladus: Object.freeze( [ 243500, 298000 ] ),
-	deimos: Object.freeze( [ 1200, 38200 ] ),
+	deimos: Object.freeze( [ 664, 39164 ] ),
 	bennu: Object.freeze( [ 0, 30300 ] ),
 } );
 // The heights a PLACE can be at (m), over the Earth's ellipsoid or the other worlds' spheres: each
@@ -437,7 +437,7 @@ export const PLACE_HEIGHTS = Object.freeze( {
 	pluto: Object.freeze( [ - 4500, 5500 ] ),
 	charon: Object.freeze( [ - 14500, 7000 ] ),
 	enceladus: Object.freeze( [ - 5000, 6500 ] ),
-	deimos: Object.freeze( [ -2000, 2000 ] ),
+	deimos: Object.freeze( [ - 2500, 3000 ] ),
 	bennu: Object.freeze( [ - 35, 50 ] ),
 } );
 // Faster than any ride goes, booster and all, and a plane at its ceiling (12,000 km/h, 3,333 m/s:
