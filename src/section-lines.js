@@ -16,7 +16,7 @@ import { sectionTiers, solidShape } from './extrude-shape.js';
 import { SECTION, lineOfSection, looksText, nextLetter, normalizeSection, saveSection, sectionName } from './site-section.js';
 import { setUpSiteSectionCard } from './site-section-card.js';
 import { barSources, dowelSources, embedSource } from './section-sources.js';
-import { EMBED, plateGrouted } from './embed-design.js';
+import { EMBED, onTop, plateGrouted } from './embed-design.js';
 
 // Section lines anywhere on the site, as a drawing's A-A: the Section tool (with the markup tools)
 // is two clicks, A and B, both snapping as a markup's points do (snap-view.js), then a click on the
@@ -292,7 +292,7 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 				if ( rebar?.dowels?.length ) out.dowels.push( ...dowelSources( state, p.label || state.name, { levels, rebar } ) );
 				if ( rebar ) out.bars.push( ...barSources( state, p.label || state.name, { levels, rebar } ) );
 
-			} else if ( entry.kind === EMBED && embeds ) {
+			} else if ( entry.kind === EMBED && embeds && onTop( entry.params ) ) {
 
 				// Anchor rods, their plate and grout, out of the top of what they're set in.
 				const into = entry.params.on ? models.entries.find( other => other.id === entry.params.on ) : null;

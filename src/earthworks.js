@@ -1003,7 +1003,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 	// Anchor rods follow the pour they're set in, columns and walls the footing they stand on.
 	setUpFollowing( models );
 	// Anchor rods set in a pour's top (embed.js), their tool after the existing structure's.
-	const embeds = setUpEmbeds( { models, panel, sidebar, datum, concrete, existing, toast } );
+	const embeds = setUpEmbeds( { models, panel, sidebar, camera, datum, concrete, existing, toast } );
 	embeds.addTool();
 
 	// Extruded pours (any outline, steps, chamfers), after the existing structures.

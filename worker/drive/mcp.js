@@ -31,6 +31,8 @@ import { facesOnSite, fixedLevels, isWorkItem, levelsOf, pourWorks, ringsOnSite,
 import { ADHESIVES } from '../../src/concrete-design.js';
 import { itemKey, logAppend, onlyAppended, onlyAppendedSince } from './mcp-appends.js';
 import { EMBED, INSTALLS as EMBED_INSTALLS, PATTERNS as EMBED_PATTERNS, ROD_SIZES, embedTakeoff, nextEmbedLabel, normaliseEmbed, saveEmbed } from '../../src/embed-design.js';
+import { COMPASS, faceTowards, faceWords, sideFaces } from '../../src/embed-face.js';
+import { BARS } from '../../src/rebar-sizes.js';
 import { GROUP_BY, TRUCK_M3, embedConcrete, linesOf, rowOut, tabulate } from '../../src/takeoff-design.js';
 import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
 import { EXTRUDE, normaliseExtrude, saveExtrude } from '../../src/extrude-design.js';
@@ -391,7 +393,7 @@ const TOOLS = [
 		run: addExisting,
 	},
 	{
-		name: 'add_embed', title: 'Set anchor rods', description: 'Anchor rods (and their base plate, sleeves and template) set into a pour or existing concrete, drawn at real size: into (a get_project index; needs version) at its top, centred on it unless east and north are given, turned with it unless heading is; or at east, north and a top level. A bolt circle (diameter, count; the first rod on its front, clockwise) or a grid (rows × cols at spacing). install: cast-in (into new concrete, the default there: a heavy hex nut and plate washer on each embedded end, a template) or post-installed (drilled and bonded once it has hardened, the default into existing work, which also gets a GPR scan: rods threaded full length, holes (diameter, depth), adhesive a hole and in all in the adhesive\'s cartridges (HIT-RE500 V3 500 mL, HIT-HY200 330 mL, epoxy: generic 600 mL), its cure time, and into new concrete its least age, 21 days unless the maker approves earlier). The reply: the rod list (mark, size, length = embed + projection + a nut allowance, count), nuts and washers, sleeves, template, plate grout (bags), holes and adhesive, and the checks (embedment, edge distance, spacing: typical values to verify, ACI 318 Ch. 17 / CSA A23.3 Annex D; the anchors\' design is the engineer\'s). Labelled AR1, AR2... unless label is given.',
+		name: 'add_embed', title: 'Set anchor rods', description: 'Anchor rods (and their base plate, sleeves and template) set into a pour or existing concrete, drawn at real size: into (a get_project index; needs version) at its top, centred on it unless east and north are given, turned with it unless heading is; or at east, north and a top level. A bolt circle (diameter, count; the first rod on its front, clockwise) or a grid (rows × cols at spacing). install: cast-in (into new concrete, the default there: a heavy hex nut and plate washer on each embedded end, a template) or post-installed (drilled and bonded once it has hardened, the default into existing work, which also gets a GPR scan: rods threaded full length, holes (diameter, depth), adhesive a hole and in all in the adhesive\'s cartridges (HIT-RE500 V3 500 mL, HIT-HY200 330 mL, epoxy: generic 600 mL), its cure time, and into new concrete its least age, 21 days unless the maker approves earlier). The reply: the rod list (mark, size, length = embed + projection + a nut allowance, count), nuts and washers, sleeves, template, plate grout (bags), holes and adhesive, and the checks (embedment, edge distance, spacing: typical values to verify, ACI 318 Ch. 17 / CSA A23.3 Annex D; the anchors\' design is the engineer\'s). Labelled AR1, AR2... unless label is given. In a side face instead of the top (an embed plate on a wall\'s or block\'s side, its rods level, straight into it): face (with into): its number (round each tier\'s outline from its first point, the bottom tier first, as an extruded pour\'s faces are numbered) or north, east, south or west (the outermost facing that way at the plate\'s level); the plate\'s middle below m under the concrete\'s top (or at level / level_el), along m right of the face\'s middle seen from outside, the pattern turned turn degrees clockwise in the face (a grid\'s across runs along the face, its along up it). bars: { per_rod, size, length }: straight bars beside each rod within 50 mm of it (anchor reinforcement), counted with the rods and in the takeoff\'s rebar.',
 		inputSchema: { type: 'object', properties: {
 			...project, ...version,
 			into: { type: 'number', description: 'get_project index of the pour or existing structure they go into (needs version)' },
@@ -413,6 +415,13 @@ const TOOLS = [
 			label: { type: 'string', maxLength: 12 },
 			install: { type: 'string', enum: [ 'cast-in', 'post-installed' ], description: 'left out: cast into new concrete, post-installed into existing' },
 			adhesive: { type: 'string', description: `post-installed rods' adhesive: ${ Object.keys( ADHESIVES ).join( ', ' ) } (epoxy, a generic one, unless given; named alone into new concrete, they're post-installed)` },
+			face: { type: [ 'number', 'string' ], description: 'with into: the side face they go in, its number or north, east, south or west (left out: its top)' },
+			below: { type: 'number', minimum: 0, maximum: 100, description: 'm from the concrete\'s top down to the plate\'s middle, in a side face (default 0.3)' },
+			level: { type: 'number', description: 'm above the site point: the plate\'s middle, in a side face (instead of below)' },
+			level_el: { type: 'number', description: 'level as a geodetic EL (needs the project\'s datum)' },
+			along: { type: 'number', description: 'm right of the face\'s middle (seen from outside; negative: left), in a side face' },
+			turn: { type: 'number', minimum: - 180, maximum: 180, description: 'degrees the pattern is turned clockwise in the face, seen from outside' },
+			bars: { type: 'object', description: '{ per_rod (1-4), size (e.g. 20M), length (m, default 1) }: straight bars beside each rod, within 50 mm of it' },
 		}, required: [ 'project_id' ] },
 		run: addEmbed,
 	},
@@ -932,7 +941,7 @@ async function setDatum( context, args ) {
 
 // Level arguments as geodetic ELs (X_el for X) by tool, turned into levels above the site point with
 // the project's datum before the tool runs. A markup's points take up_el.
-const ELEVATION_ARGS = { add_flatten_area: [ 'finished_height' ], add_trench: [ 'invert_start', 'invert_end' ], add_manhole: [ 'rim' ], add_concrete: [ 'bottom', 'soffit', 'top' ], add_existing: [ 'bottom', 'top' ], add_markup: [ 'points.up' ], add_embed: [ 'top' ] };
+const ELEVATION_ARGS = { add_flatten_area: [ 'finished_height' ], add_trench: [ 'invert_start', 'invert_end' ], add_manhole: [ 'rim' ], add_concrete: [ 'bottom', 'soffit', 'top' ], add_existing: [ 'bottom', 'top' ], add_markup: [ 'points.up' ], add_embed: [ 'top', 'level' ] };
 // Each tool's schema takes X_el beside X.
 for ( const tool of TOOLS ) {
 
@@ -2821,6 +2830,37 @@ function embedRaw( args, hasInto ) {
 
 	}
 
+	if ( given( args.bars ) ) {
+
+		if ( typeof args.bars !== 'object' ) throw new ToolError( 'bars: { per_rod (1-4), size, length (m) }' );
+		raw.barsPerRod = Math.round( number( args.bars.per_rod ?? args.bars.count ?? 2, 'bars.per_rod', { min: 0, max: 4 } ) );
+		if ( given( args.bars.size ) ) {
+
+			const size = String( args.bars.size ).trim().toUpperCase().replace( /^(\d+)M$/, '$1M' );
+			if ( ! Object.hasOwn( BARS, size ) ) throw new ToolError( `bars.size: ${ Object.keys( BARS ).join( ', ' ) }` );
+			raw.barSize = size;
+
+		}
+
+		if ( given( args.bars.length ) ) raw.barLength = round3( number( args.bars.length, 'bars.length (m)', { min: 0.2, max: 6 } ) );
+
+	}
+
+	// In a side face: where on it (the face itself is looked up in placeEmbed, with what it's in).
+	const sideArgs = [ 'below', 'level', 'along', 'turn' ].filter( key => given( args[ key ] ) );
+	if ( given( args.face ) ) {
+
+		if ( ! hasInto ) throw new ToolError( 'face: with into (the pour or existing structure whose side they go in)' );
+		const word = String( args.face ).trim().toLowerCase();
+		if ( ! Object.hasOwn( COMPASS, word ) && ! ( Number.isInteger( Number( args.face ) ) && Number( args.face ) >= 1 ) ) throw new ToolError( 'face: its number (1, 2...) or north, east, south or west' );
+		if ( given( args.below ) && given( args.level ) ) throw new ToolError( 'below or level, not both' );
+		if ( given( args.below ) ) raw.below = round3( number( args.below, 'below (m)', { min: 0, max: 100 } ) );
+		if ( given( args.along ) ) raw.along = round3( number( args.along, 'along (m)', { min: - 100, max: 100 } ) );
+		if ( given( args.turn ) ) raw.turn = Math.round( number( args.turn, 'turn (degrees)', { min: - 180, max: 180 } ) * 10 ) / 10;
+		if ( given( args.grout ) ) throw new ToolError( 'grout: under a plate on a pour\'s top; not in a side face' );
+
+	} else if ( sideArgs.length ) throw new ToolError( `${ sideArgs.join( ', ' ) }: in a side face (give face)` );
+
 	if ( ! hasInto && ( ! given( args.east ) || ! given( args.north ) || ! given( args.top ) ) ) throw new ToolError( 'into (the index of the pour or existing structure), or east, north and top' );
 	if ( hasInto && given( args.top ) ) throw new ToolError( 'top: they stand out of the top of what they go into; leave top out with into' );
 	if ( given( args.top ) ) raw.top = round3( number( args.top, 'top (m above the site point)', { min: - 1000, max: 9000 } ) );
@@ -2843,6 +2883,19 @@ function placeEmbed( layout, args, raw, into ) {
 		raw.on = target.id;
 		at ??= { east: Number( target.east ) || 0, north: Number( target.north ) || 0 };
 		if ( ! given( args.heading ) ) facing = Number( target.heading ) || 0;
+		if ( given( args.face ) ) {
+
+			const levels = levelsOf( target, layout.items );
+			const faces = sideFaces( target, layout.items, levels );
+			const level = given( args.level ) ? number( args.level, 'level (m)', { min: - 1000, max: 9000 } ) : null;
+			const word = String( args.face ).trim().toLowerCase();
+			const face = Object.hasOwn( COMPASS, word ) ? faceTowards( faces, word, level ?? levels.top - ( raw.below ?? 0.3 ) ) : faces.find( f => f.n === Number( args.face ) );
+			if ( ! face ) throw new ToolError( `face: ${ target.name ?? 'it' } has ${ Object.hasOwn( COMPASS, word ) ? `no face towards the ${ word }` : `no face ${ args.face }` }; its faces: ${ faces.map( faceWords ).join( ', ' ) }` );
+			raw.face = face.n;
+			if ( level !== null ) raw.below = round3( levels.top - level );
+			if ( raw.below < 0 ) throw new ToolError( 'level: above the concrete\'s top' );
+
+		}
 
 	}
 
@@ -2874,8 +2927,9 @@ function embedSaid( config, items, at, el ) {
 	const how = concrete?.existing ? 'existing: drilled and epoxied' : post ? 'post-installed: drilled and bonded' : 'cast in';
 	const into = concrete ? ` into ${ concrete.label } (${ how })` : post ? ' (post-installed: drilled and bonded)' : '';
 	const fixed = concrete ? fixedLevels( concrete.item, items ) : null;
-	const top = concrete ? ( fixed ? `, its top at ${ levelWords( fixed.top, el ) }` : ', at its top' ) : params.top !== null ? `, the concrete's top at ${ levelWords( params.top, el ) }` : '';
-	const rods = take.rods.map( r => `${ r.mark }: ${ r.count } × ${ r.size } × ${ mm( r.length ) }` ).join( '; ' );
+	const onFace = concrete?.placement;
+	const top = onFace ? `, in its ${ faceWords( onFace.face ) }: the plate's middle ${ mm( params.below ) } below its top${ fixed ? ` (${ levelWords( onFace.origin[ 2 ], el ) })` : '' }${ params.along ? `, ${ mm( Math.abs( params.along ) ) } ${ params.along > 0 ? 'right' : 'left' } of the face's middle` : '' }${ params.turn ? `, turned ${ params.turn }°` : '' }, the rods level into it` : concrete ? ( fixed ? `, its top at ${ levelWords( fixed.top, el ) }` : ', at its top' ) : params.top !== null ? `, the concrete's top at ${ levelWords( params.top, el ) }` : '';
+	const rods = [ ...take.rods.map( r => `${ r.mark }: ${ r.count } × ${ r.size } × ${ mm( r.length ) }` ), ...take.bars ? [ `bars ${ take.bars.mark }: ${ take.bars.count } × ${ take.bars.size } × ${ mm( take.bars.length ) } (${ take.bars.kg } kg)` ] : [] ].join( '; ' );
 	const parts = [ `${ take.nuts } nuts`, `${ take.washers } washers` ];
 	if ( take.sleeves ) parts.push( `${ take.sleeves.count } sleeves ${ mm( take.sleeves.diameter ) } × ${ mm( take.sleeves.length ) }` );
 	if ( take.template ) parts.push( 'a setting template' );
@@ -2894,6 +2948,15 @@ function embedOut( item, items ) {
 	if ( params.pattern === 'circle' ) out.diameter = params.diameter;
 	if ( intoIndex >= 0 ) out.into = intoIndex;
 	if ( params.top !== null ) out.top = params.top;
+	if ( params.face > 0 ) {
+
+		const into = intoIndex >= 0 ? items[ intoIndex ] : null;
+		const face = into ? sideFaces( into, items ).find( f => f.n === params.face ) : null;
+		Object.assign( out, { face: params.face, face_words: face ? faceWords( face ) : `face ${ params.face } (not found)`, below: params.below, along: params.along, turn: params.turn } );
+
+	}
+
+	if ( params.barsPerRod > 0 ) out.bars = { per_rod: params.barsPerRod, size: params.barSize, length: params.barLength };
 	if ( params.install ) out.install = params.install;
 	if ( params.install === 'post-installed' || params.adhesive !== 'epoxy' ) out.adhesive = params.adhesive;
 	return out;
