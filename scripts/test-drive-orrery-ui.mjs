@@ -850,8 +850,8 @@ describe( 'World Drive\'s orrery: the worlds', () => {
 		// The game's own world: Back to it.
 		assert.equal( await page.locator( '#orrery .orrery-kicker' ).textContent(), 'You\'re here' );
 		assert.equal( await driveText( page ), 'Back to the Earth→' );
-		// Up round from the Earth: Enceladus, Charon, Pluto, Phobos, Venus, Mercury, Ceres, then Vesta.
-		for ( let i = 0; i < 8; i ++ ) await page.keyboard.press( 'ArrowUp' );
+		// Up round from the Earth: Bennu, Deimos, Enceladus, Charon, Pluto, Phobos, Venus, Mercury, Ceres, then Vesta.
+		for ( let i = 0; i < 10; i ++ ) await page.keyboard.press( 'ArrowUp' );
 		assert.equal( await focused( page ), 'vesta' );
 		await page.keyboard.press( 'Space' );
 		assert.equal( await worldsOpen( page ), true, 'Space drove' );
@@ -989,7 +989,7 @@ describe( 'World Drive\'s orrery: how many are driving', () => {
 			await row.click();
 			await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 60000 } );
 			assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( radios => radios.map( r => r.getAttribute( 'aria-label' ) ) ),
-				[ 'Earth, 0 driving now', 'Moon, 2 driving now', 'Mars, 3 driving now', 'Vesta', 'Ceres, 0 driving now', 'Mercury, 0 driving now', 'Venus, 0 driving now', 'Phobos, 0 driving now', 'Pluto, 0 driving now', 'Charon, 0 driving now', 'Enceladus, 0 driving now' ] );
+				[ 'Earth, 0 driving now', 'Moon, 2 driving now', 'Mars, 3 driving now', 'Vesta', 'Ceres, 0 driving now', 'Mercury, 0 driving now', 'Venus, 0 driving now', 'Phobos, 0 driving now', 'Pluto, 0 driving now', 'Charon, 0 driving now', 'Enceladus, 0 driving now', 'Deimos, 0 driving now', 'Bennu, 0 driving now' ] );
 			assert.equal( await page.locator( '#orrery .orrery-total' ).textContent(), '5 driving now' );
 			assert.equal( await page.locator( '#orrery [aria-live], #orrery [role=status]' ).count(), 0 );
 			await showSheet( page, 'mars' );
