@@ -7,7 +7,7 @@
 //
 // No scene, no DOM and no three.js.
 
-import { COLUMN, FOOTING, GROUTS, SLAB, WALL, columnLength, concreteOrder, existingFlags, existingPlan, isExisting, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, pourFlags, pourLevels, pourShape } from './concrete-design.js';
+import { COLUMN, FOOTING, GROUTS, SLAB, WALL, columnLength, concreteOrder, existingFlags, existingPlan, isExisting, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padUnder, pourFlags, pourLevels, pourShape, standsOn } from './concrete-design.js';
 import { columnForms, footingForms, wallForms } from './formwork-design.js';
 import { slabFalsework } from './falsework-design.js';
 import { pourRebar } from './rebar-design.js';
@@ -87,12 +87,47 @@ export function ringsOnSite( item ) {
 export const standing = ( levels, status ) => status === 'existing' && levels.cut !== null && levels.cut !== undefined ? { ...levels, top: levels.cut, whole: levels.top } : levels;
 
 // What a pour stands on (its on, levelBy 'footing'): { item, work (existing work, not a new footing) }
-// or null.
-export function supportOf( params, items, kind ) {
+// or null. Given the pour (`self`, placed), null too where it isn't over that any more, as the
+// editor has it (concrete.js isOn): it stands on the ground under it then, flagged off it.
+export function supportOf( params, items, kind, self = null, depth = 0 ) {
 
 	if ( kind === SLAB || params.levelBy !== 'footing' || ! params.on ) return null;
 	const item = items.find( other => other.id === params.on && ( other.kind === EXISTING || isExtrudeItem( other ) || isPourItem( other ) ) );
-	return item ? { item, work: isWorkItem( item ) } : null;
+	if ( ! item || ( self && ! isOver( self, kind, params, item, items, depth ) ) ) return null;
+	return { item, work: isWorkItem( item ) };
+
+}
+
+// Where a pour stands on what it's set on, as standsOn and padUnder take it (the editor's
+// supportOnSite): a new footing's strip or pad (or existing work's strip footing), else existing
+// work's top outline, as a pad's; null for what nothing stands on (a new wall, say).
+function supportSite( support, items, depth ) {
+
+	const site = toSite( support );
+	if ( support.kind === FOOTING && isPourItem( support ) && ( ! isWorkItem( support ) || pourParams( support ).shape !== 'pad' ) ) {
+
+		const p = pourParams( support );
+		return p.shape === 'pad' ? { shape: 'pad', outline: pourShape( FOOTING, p ).outline[ 0 ].map( site ) } : { shape: 'strip', path: p.points.map( site ), width: p.width };
+
+	}
+
+	if ( ! isWorkItem( support ) ) return null;
+	const tiers = tiersOnSite( support, items, levelsOf( support, items, depth + 1 ) );
+	return tiers.length ? { shape: 'pad', outline: topRings( tiers )[ 0 ] } : null;
+
+}
+
+// Whether a pour (`self`) is over what it's set on: a wall's path within it, a column's middle over a
+// pad or existing work, a footing's outline (a strip's path) on existing work.
+function isOver( self, kind, params, support, items, depth ) {
+
+	const site = supportSite( support, items, depth );
+	if ( ! site ) return false;
+	const mine = toSite( self );
+	if ( kind === WALL ) return standsOn( params.points.map( mine ), site );
+	if ( kind === COLUMN ) return site.shape === 'pad' && !! padUnder( [ Number( self.east ) || 0, Number( self.north ) || 0 ], [ site ] );
+	if ( kind === FOOTING && isWorkItem( support ) ) return standsOn( ( params.shape === 'pad' ? pourShape( FOOTING, params ).outline[ 0 ] : params.points ).map( mine ), site );
+	return false;
 
 }
 
@@ -115,7 +150,7 @@ export function levelsOf( item, items, depth = 0 ) {
 	}
 
 	const params = pourParams( item );
-	const support = depth < 4 ? supportOf( params, items, item.kind ) : null;
+	const support = depth < 4 ? supportOf( params, items, item.kind, item, depth ) : null;
 	return pourLevels( item.kind, params, 0, { footingTop: support ? levelsOf( support.item, items, depth + 1 ).top : null } );
 
 }
@@ -143,7 +178,7 @@ export function fixedLevels( item, items, depth = 0 ) {
 	const params = pourParams( item );
 	if ( item.kind === SLAB ) return params.levelBy === 'level' && params.soffit !== null && params.support !== 'on-grade' ? pourLevels( SLAB, params, 0 ) : null;
 	if ( params.levelBy === 'level' && params.bottom !== null ) return pourLevels( item.kind, params, 0 );
-	const support = depth < 4 ? supportOf( params, items, item.kind ) : null;
+	const support = depth < 4 ? supportOf( params, items, item.kind, item, depth ) : null;
 	const under = support ? fixedLevels( support.item, items, depth + 1 ) : null;
 	return under ? pourLevels( item.kind, params, 0, { footingTop: under.top } ) : null;
 
@@ -253,7 +288,9 @@ export function pourWorks( item, items ) {
 	const kind = item.kind;
 	const params = pourParams( item );
 	const shape = pourShape( kind, params );
-	const support = supportOf( params, items, kind );
+	const support = supportOf( params, items, kind, item );
+	// Set on something it isn't over any more (or that's gone): on the ground, flagged (pourFlags).
+	const off = kind !== SLAB && params.levelBy === 'footing' && ! support;
 	const levels = pourLevels( kind, params, 0, { footingTop: support ? levelsOf( support.item, items ).top : null } );
 	if ( isExisting( params ) ) return { kind, params, shape, levels, plan: existingPlan( params ), rebar: null, dowels: null, order: null, grout: null, flags: existingFlags( params, shape ), support, touching: [] };
 	const ground = levels.ground - levels.bottom;
@@ -287,7 +324,7 @@ export function pourWorks( item, items ) {
 	// The grout under a base plate on it wins: its own on its top isn't drawn or counted then.
 	const plates = platesOn( item, items );
 	const grout = groutOf( kind, params, shape, plates );
-	const flags = [ ...pourFlags( kind, params, shape, levels ), ...plan.flags, ...rebar.flags, ...grout ? [ grout.flag ] : [] ];
+	const flags = [ ...pourFlags( kind, params, shape, levels, { offFooting: off, footingStage: footing ? footing.params.stage : null } ), ...plan.flags, ...rebar.flags, ...grout ? [ grout.flag ] : [] ];
 	return { kind, params, shape, levels, plan, rebar, dowels, order, grout, flags, support, touching };
 
 }

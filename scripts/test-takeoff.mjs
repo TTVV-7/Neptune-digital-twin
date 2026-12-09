@@ -150,6 +150,31 @@ test( 'pour works: against two items, cast-in dowels into its footing, grout on 
 
 } );
 
+test( 'pour works: a column set on a pad it isn\'t over any more stands on the ground, flagged, as the editor has it', () => {
+
+	const items = layout();
+	const on = pourWorks( items[ 4 ], items );
+	assert.equal( on.support?.item.id, 'f1' );
+	assert.equal( on.levels.bottom, 0 );
+	// Moved off the pad alone (move_item, edit_item): its bars' dowels aren't cast into it, its bottom
+	// the ground's.
+	const bare = { ...items[ 4 ].params, against: [], dowelFace: '', dowelCount: 0, dowelInto: '' };
+	assert.ok( pourWorks( { ...items[ 4 ], params: bare }, items ).rebar.bars.some( b => b.where.startsWith( 'dowels into the pad' ) ) );
+	const moved = { ...items[ 4 ], east: 5, params: bare };
+	const off = pourWorks( moved, items.map( item => item.id === 'c1' ? moved : item ) );
+	assert.equal( off.support, null );
+	assert.ok( off.flags.some( f => f.id === 'column-off-footing' ), off.flags.map( f => f.id ).join() );
+	assert.ok( ! off.rebar.bars.some( b => b.where.startsWith( 'dowels into the pad' ) ), off.rebar.bars.map( b => b.where ).join( '; ' ) );
+	// A wall drawn within a strip footing is on it; moved off its end, it isn't.
+	const strip = { id: 's1', kind: 'footing', east: 0, north: 20, heading: 0, params: { label: 'F2', points: [ [ - 3, 0 ], [ 3, 0 ] ], width: 0.6, depth: 0.3, levelBy: 'level', bottom: - 0.3 } };
+	const wall = { id: 'w1', kind: 'concrete-wall', east: 0, north: 20, heading: 0, params: { label: 'W1', points: [ [ - 2, 0 ], [ 2, 0 ] ], levelBy: 'footing', on: 's1' } };
+	assert.equal( pourWorks( wall, [ strip, wall ] ).support?.item.id, 's1' );
+	const along = { ...wall, east: 4 };
+	assert.equal( pourWorks( along, [ strip, along ] ).support, null );
+	assert.ok( pourWorks( along, [ strip, along ] ).flags.some( f => f.id === 'wall-off-footing' ) );
+
+} );
+
 test( 'takeoff: grouped by status, label and pour; trucks per pour; CSV', () => {
 
 	const items = layout();
