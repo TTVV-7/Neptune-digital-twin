@@ -18,6 +18,8 @@ const ALL = key => key === 'all' ? key : null;
 const SPOT_IDS = new Set( SPOTS.map( spot => spot.id ) );
 const PARTS = new Set( LOOK_PARTS );
 const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
+// A link's tag (sourceOf): a short name of letters, digits, dots, - and _.
+const SOURCE = /^[a-z0-9][a-z0-9._-]{0,31}$/;
 // A key that's one of `keys`.
 const oneOf = keys => {
 
@@ -55,6 +57,10 @@ const TABLET = 600;
 export const METRICS = {
 	// The page was opened (once a visit): from which site ('direct' for none, or this one's own).
 	load: { key: key => key === 'direct' || ( typeof key === 'string' && key.length <= 64 && HOST.test( key ) ) ? key : null, most: 1 },
+	// The page was opened on a tagged link (once a visit): the link's ?ref= or ?utm_source= (sourceOf),
+	// so a link the owner posts (an Instagram bio or Reel, a video, another site) is counted by name
+	// even when the app it's opened in sends no referring site, as Instagram's often doesn't.
+	source: { key: key => typeof key === 'string' && SOURCE.test( key ) ? key : null, most: 1 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the
 	// milliseconds all together (for the mean).
 	load_time: { key: oneOf( names( LOAD_BUCKETS ) ), most: 1 },
@@ -159,6 +165,25 @@ export function referrerOf( referrer, host ) {
 		const from = new URL( referrer ).hostname.toLowerCase().replace( /^www\./, '' );
 		if ( from === host.replace( /^www\./, '' ) ) return 'direct';
 		return METRICS.load.key( from );
+
+	} catch {
+
+		return null;
+
+	}
+
+}
+
+// The tag a link was opened on (`search`: location.search): its ref, else its utm_source, in lower
+// case, or null when it has none or it isn't a short name (METRICS.source). Only the tag the link
+// carries, which the owner chose: nothing of who opened it.
+export function sourceOf( search ) {
+
+	try {
+
+		const params = new URLSearchParams( search );
+		const tag = ( params.get( 'ref' ) || params.get( 'utm_source' ) || '' ).trim().toLowerCase();
+		return METRICS.source.key( tag );
 
 	} catch {
 

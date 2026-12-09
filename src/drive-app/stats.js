@@ -1,4 +1,4 @@
-import { MAX_COUNTS, METRICS, deviceOf, droveSteps, loadBucket, referrerOf } from './stats-protocol.js';
+import { MAX_COUNTS, METRICS, deviceOf, droveSteps, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
 import { PLACES_PER_POST, cellOf } from './dropin-cells.js';
 
 // Play stats (docs/world-drive.md, "Play stats"): the page's counts for the owner's admin page,
@@ -9,6 +9,10 @@ import { PLACES_PER_POST, cellOf } from './dropin-cells.js';
 // kilometre each way (dropin-cells.js), never where in it: "Where people drop in".
 
 const POST_MS = 3 * 60000;
+
+// The address's query as the page opened, before anything takes its own parts out of it (a
+// challenge's, a place's: main.js), for the load's link tag (sourceOf).
+const OPENED_ON = typeof location === 'undefined' ? '' : location.search;
 
 // visit: the visit's token, or null. fetch: the browser's (the tests' stand-in).
 export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...args ) } ) {
@@ -137,11 +141,14 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		},
 
 		// The page opened `ms` after it was asked for (the globe showing: the funnel's first step),
-		// from `referrer`, on this device (deviceOf: the main pointer and the screen's size).
-		loaded( ms, referrer = document.referrer ) {
+		// from `referrer`, on a link tagged `search`'s ?ref= or ?utm_source= (sourceOf), on this device
+		// (deviceOf: the main pointer and the screen's size).
+		loaded( ms, referrer = document.referrer, search = OPENED_ON ) {
 
 			const from = referrerOf( referrer, location.hostname );
 			if ( from ) add( 'load', from );
+			const tag = sourceOf( search );
+			if ( tag ) add( 'source', tag );
 			add( 'load_time', loadBucket( ms ) );
 			add( 'load_ms', 'total', Math.min( Math.round( ms ), METRICS.load_ms.most ) );
 			once( 'funnel', 'globe' );
