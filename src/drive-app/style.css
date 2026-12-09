@@ -377,6 +377,59 @@ body.touch .rocket-launch :is( span, kbd ) {
 	}
 }
 
+/* The quick row (panel.js): Surprise me, big and yellow, then the famous few as chips. */
+#globe-ui .quick {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 10px;
+}
+
+#globe-ui .surprise {
+	flex: 1 0 100%;
+	padding: 12px 14px;
+	border: 0;
+	border-radius: 12px;
+	background: var( --accent );
+	color: var( --accent-ink );
+	font-size: 16px;
+	font-weight: 800;
+}
+
+#globe-ui .surprise:hover,
+#globe-ui .surprise:focus-visible {
+	filter: brightness( 1.08 );
+}
+
+#globe-ui .quick-spots {
+	display: grid;
+	grid-template-columns: repeat( 3, minmax( 0, 1fr ) );
+	gap: 6px;
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#globe-ui .quick-spots button {
+	width: 100%;
+	padding: 8px 6px;
+	border: 1px solid var( --line );
+	border-radius: 10px;
+	background: var( --chip );
+	color: var( --ink );
+	font-size: 13px;
+	font-weight: 700;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#globe-ui .quick-spots button:hover,
+#globe-ui .quick-spots button:focus-visible {
+	background: var( --chip-hover );
+}
+
 .search {
 	display: flex;
 	gap: 8px;

@@ -6,7 +6,6 @@ import { dracoLoader } from './world.js';
 import { enuToLocal, headingToYaw, localToEnu } from './geo.js';
 import { useFastRaycast } from './raycast.js';
 import { frontToYaw } from './library.js';
-import { buildProcedural } from './procedural.js';
 import { getKind, kindParams } from './kinds.js';
 import { MAX_GROUND_ERROR, fitPlane, fitPoints, fitSurface, sameFit, surfaceLayout, surfacePoints } from './grade.js';
 import { addHitFilter, passesHitFilters } from './walk.js';
@@ -106,7 +105,9 @@ export class ModelManager extends EventDispatcher {
 		// A row of library items has to have the item's model first.
 		if ( kind?.prepare ) await kind.prepare( params );
 		if ( kind ) content = kind.build( params );
-		else if ( config.procedural ) content = buildProcedural( config.procedural );
+		// (procedural.js, the whole library of built-in pieces, is fetched only when one is placed, so
+		// World Drive's first screen doesn't wait for it: its work rides come from there.)
+		else if ( config.procedural ) content = ( await import( './procedural.js' ) ).buildProcedural( config.procedural );
 		else content = ( await loader.loadAsync( url ?? new URL( config.url, document.baseURI ).href ) ).scene;
 		useFastRaycast( content );
 
