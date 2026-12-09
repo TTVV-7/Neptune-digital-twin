@@ -387,6 +387,8 @@ describe( 'World Drive, desktop', () => {
 		// The card's picture: one of the Earth's paintings, never the Moon's or the others' here.
 		const art = await page.locator( '#loading .scene img.art' ).getAttribute( 'src' );
 		assert.match( art, /^\/wait\/(coast|city|alps|desert|neon)\.webp$/ );
+		// That it's the real place (screens.js's realLine).
+		assert.match( await page.locator( '#loading .real' ).textContent(), /^Real data: .*Google's photorealistic 3D/ );
 		// And Follow us on Instagram, opening in a tab of its own.
 		const insta = page.locator( '#loading .follow a[href="https://www.instagram.com/printyours.ca/"]' );
 		assert.ok( await insta.isVisible(), 'no Instagram on the drop-in\'s card' );

@@ -1174,6 +1174,20 @@ body.touch #pause kbd {
 	font-size: 13px;
 }
 
+/* That the ground's real (screens.js's realLine), under the card's title. */
+#loading .real {
+	max-width: 400px;
+	margin: 6px auto 0;
+	color: var( --accent );
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+#loading .real:empty {
+	display: none;
+}
+
 #splash .tip b,
 #loading .tip b {
 	margin-right: 4px;

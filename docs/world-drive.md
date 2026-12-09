@@ -6621,7 +6621,11 @@ tips (the keys, the other worlds, challenges, a few real facts) change every few
 loading card shows the same scene, smaller, and the same tips, and over the scene, once it has loaded, a painting of where you're going (drifting slowly
 across): the Moon's, Mars's, Vesta's or Ceres's own there, and on the Earth one of five (a sunset
 coast, a night city, an alpine pass, a desert highway, a neon night), never the same as last time
-(`src/drive-app/wait-art.js`, the pictures in `drive/public/wait/`, made with hi3D). A picture that
+(`src/drive-app/wait-art.js`, the pictures in `drive/public/wait/`, made with hi3D). Under its title,
+a line says the ground is real (`screens.js`'s `realLine`, since 2026-12-09): on the Earth, "every
+road, building and tree is Google's photorealistic 3D of the actual place"; on another world, "built
+from NASA LRO maps of the Moon's actual surface", the source named from the world's credit in
+`worlds.js` without its bracketed partners. A picture that
 doesn't load leaves the drawn scene. The splash's scene has its painting too (the coast, the city, the alps, the desert, the Moon, Mars or the neon night), fetched after the game's own files. The scene is drawn by a small script in
 `drive/index.html`, right after the splash, so it's there at the first paint, before the game's code;
 `?scene=<id>` (`sunset`, `city`, `alps`, `desert`, `moon`, `mars`, `neon`) picks one. With reduced
