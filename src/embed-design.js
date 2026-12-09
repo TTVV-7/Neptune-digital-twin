@@ -10,12 +10,20 @@
 // Saved as a kind of its own (EMBED), into a pour (on: its id) at the pour's top, or at a level (top).
 // Frames: its own (plan [ u, v ], y up from the concrete's top).
 //
+// Or in a side face of what it's set in (face: its number, as embed-face.js numbers them, December
+// 2026): an embed plate on a wall's or a block's side, its rods level, straight into it. Its middle
+// `along` m to the right of the face's middle (seen from outside) and `below` m under the concrete's
+// top, its pattern turned `turn` degrees (clockwise, seen from outside) in the face; the frame then
+// [ u (across, to the right), v (up) ] on the face, y out of it. And bars at each rod: `barsPerRod`
+// straight `barSize` bars `barLength` long beside each rod, within 50 mm of it (anchor
+// reinforcement, as ST231 Detail 1 has two 20M at each anchor bolt).
+//
 // No scene, no DOM and no three.js: the editor (embed.js), the MCP server and the tests use it.
 
 import { adhesiveFor } from './dowel-design.js';
 import { ADHESIVES, GROUTS } from './concrete-design.js';
 import { insidePolygon } from './polygon.js';
-import { sizeText } from './rebar-sizes.js';
+import { BARS, barOf, sizeText } from './rebar-sizes.js';
 
 export const EMBED = 'embed';
 const INCH = 0.0254;
@@ -45,7 +53,7 @@ const SOURCE = 'ACI 318-19 Chapter 17 (17.9.2) / CSA A23.3-19 Annex D (verify); 
 
 export function embedDefaults() {
 
-	return { label: '', size: '3/4"', pattern: 'circle', diameter: 0.3, count: 4, rows: 2, cols: 2, spacingX: 0.3, spacingY: 0.3, projection: 0.15, embed: 0.3, sleeveDia: 0, sleeveLength: 0, template: true, plateWidth: 0, plateLength: 0, plateThickness: 0.025, grout: 0, on: '', top: null, install: '', adhesive: 'epoxy' };
+	return { label: '', size: '3/4"', pattern: 'circle', diameter: 0.3, count: 4, rows: 2, cols: 2, spacingX: 0.3, spacingY: 0.3, projection: 0.15, embed: 0.3, sleeveDia: 0, sleeveLength: 0, template: true, plateWidth: 0, plateLength: 0, plateThickness: 0.025, grout: 0, on: '', top: null, install: '', adhesive: 'epoxy', face: 0, along: 0, below: 0.3, turn: 0, barsPerRod: 0, barSize: '20M', barLength: 1 };
 
 }
 
@@ -85,6 +93,13 @@ export function normaliseEmbed( p = {} ) {
 		top: p.top === null || p.top === undefined || p.top === '' || ! Number.isFinite( Number( p.top ) ) ? null : r3( Math.min( 9000, Math.max( - 1000, Number( p.top ) ) ) ),
 		install: INSTALLS.includes( p.install ) ? p.install : '',
 		adhesive: Object.hasOwn( ADHESIVES, p.adhesive ) ? p.adhesive : d.adhesive,
+		face: Math.round( clamp( p.face, 0, 999, 0 ) ),
+		along: r3( clamp( p.along, - 100, 100, 0 ) ),
+		below: r3( clamp( p.below, 0, 100, d.below ) ),
+		turn: Math.round( clamp( p.turn, - 180, 180, 0 ) * 10 ) / 10,
+		barsPerRod: Math.round( clamp( p.barsPerRod, 0, 4, 0 ) ),
+		barSize: Object.hasOwn( BARS, p.barSize ) ? p.barSize : d.barSize,
+		barLength: r3( clamp( p.barLength, 0.2, 6, d.barLength ) ),
 	};
 
 }
@@ -149,7 +164,23 @@ export function plateOf( params ) {
 
 // Whether it has grout under a base plate: then that grout is the grout on the pour's top (the
 // pour's own isn't drawn or counted: pour-works.js groutOf).
-export const plateGrouted = params => !! plateOf( params ) && params.grout > 0;
+export const plateGrouted = params => onTop( params ) && !! plateOf( params ) && params.grout > 0;
+
+// Whether they stand out of the concrete's top (not a side face).
+export const onTop = params => ! ( Number( params?.face ) > 0 );
+
+// Bars beside each rod: their spots (in its frame, as rodSpots), `per` of them round each rod within
+// 50 mm of it (its side to the bar's): across it, then above and below it.
+export const BAR_GAP = 0.05;
+export function barSpots( params ) {
+
+	const per = params.barsPerRod;
+	if ( ! ( per > 0 ) ) return [];
+	const off = rodDiameter( params ) / 2 + BAR_GAP / 2 + barOf( params.barSize ).db / 2;
+	const round = [ [ - off, 0 ], [ off, 0 ], [ 0, off ], [ 0, - off ] ].slice( 0, per );
+	return rodSpots( params ).flatMap( ( [ u, v ] ) => round.map( ( [ du, dv ] ) => [ r3( u + du ), r3( v + dv ) ] ) );
+
+}
 
 // What it takes, and its checks: { rods: [ { mark, size, diameter, length, count } ], nuts, washers,
 // sleeves, template, grout (under its plate: { volume, bags }), plate, flags }. `concrete`: what it's
@@ -176,7 +207,8 @@ export function embedTakeoff( params, concrete = null ) {
 	// hex nut with a plate washer on a cast-in rod's embedded end.
 	const perRod = { nuts: 1 + ( plate && params.grout > 0 ? 1 : 0 ) + ( drilled ? 0 : 1 ), washers: 1 + ( plate && params.grout > 0 ? 1 : 0 ) + ( drilled ? 0 : 1 ) };
 	const grout = plate && params.grout > 0 ? groutUnder( plate, params.grout ) : null;
-	const out = { code, rods, nuts: perRod.nuts * count, washers: perRod.washers * count, sleeves: params.sleeveDia > 0 && params.sleeveLength > 0 ? { count, diameter: params.sleeveDia, length: params.sleeveLength } : null, template: params.template && ! drilled ? 1 : 0, plate, grout, existing, install: drilled ? 'post-installed' : 'cast-in', flags };
+	const bars = params.barsPerRod > 0 ? { mark: `${ label }-B`, size: params.barSize, length: params.barLength, count: params.barsPerRod * count, kg: Math.round( params.barsPerRod * count * params.barLength * barOf( params.barSize ).kg * 10 ) / 10 } : null;
+	const out = { code, rods, bars, nuts: perRod.nuts * count, washers: perRod.washers * count, sleeves: params.sleeveDia > 0 && params.sleeveLength > 0 ? { count, diameter: params.sleeveDia, length: params.sleeveLength } : null, template: params.template && ! drilled ? 1 : 0, plate, grout, existing, install: drilled ? 'post-installed' : 'cast-in', flags };
 	if ( drilled ) {
 
 		// Drilled and bonded: a hole about 4 mm over the rod, as deep as the embedment.
@@ -188,13 +220,15 @@ export function embedTakeoff( params, concrete = null ) {
 
 	const how = existing && drilled && params.install === '' ? ', drilled and epoxied, threaded full length' : drilled ? `, post-installed (drilled and bonded with ${ out.adhesive.name }), threaded full length` : ', cast in with a heavy hex nut and plate washer on each embedded end';
 	add( 'rods', 'note', `${ count } ${ params.size } anchor rod${ count > 1 ? 's' : '' } ${ mm( length ) } long (${ mm( params.embed ) } embedded, ${ mm( params.projection ) } out, ${ mm( nutAllowance( d ) ) } for the nut and washer)${ how }; ${ out.nuts } nuts, ${ out.washers } washers${ out.sleeves ? `, ${ count } sleeves ${ mm( params.sleeveDia ) } × ${ mm( params.sleeveLength ) }` : '' }${ out.template ? ', a template to set them by (checked against the steel drawings before the pour)' : '' }.`, 'tool default' );
+	if ( bars ) add( 'embed-bars', 'note', `${ bars.count } ${ bars.size } bar${ bars.count > 1 ? 's' : '' } ${ mm( bars.length ) } long, ${ params.barsPerRod } at each rod within ${ mm( BAR_GAP ) } of it (${ bars.mark }, ${ bars.kg } kg): tie them to the cage before the pour.`, 'tool default; the engineer\'s anchor reinforcement' );
 	if ( params.embed < LEAST.embed * d - 1e-6 ) add( 'embed-short', 'warn', `${ mm( params.embed ) } embedded is under the ${ mm( LEAST.embed * d ) } (12 rod diameters) anchor rods are typically given: deeper, or the engineer's design (concrete breakout, pullout).` );
 	const spacing = leastApart( spots );
 	if ( count > 1 && spacing < LEAST.spacing * d - 1e-6 ) add( 'embed-spacing', 'warn', `The rods are ${ mm( spacing ) } apart, under the ${ mm( LEAST.spacing * d ) } (4 rod diameters) least for ${ drilled ? 'anchors (the adhesive\'s ESR / CCMC data gives its own)' : 'cast-in anchors' }: spread them, or the engineer's to check.` );
+	if ( concrete?.missing ) add( 'embed-face', 'stop', `${ concrete.label } has no face ${ concrete.face }: pick one of its faces (or its top).`, 'tool default' );
 	if ( concrete?.rings?.length ) {
 
 		const edges = spots.map( p => inside( concrete.rings, p ) ? edgeDistance( concrete.rings, p ) : - 1 );
-		if ( edges.some( e => e < 0 ) ) add( 'embed-outside', 'stop', `Some rods are outside ${ concrete.label } on plan: move them, or the pattern, into it.`, 'tool default' );
+		if ( edges.some( e => e < 0 ) ) add( 'embed-outside', 'stop', concrete.face ? `Some rods are off ${ concrete.label }'s face ${ concrete.face }: move them (along, below), or the pattern, onto it.` : `Some rods are outside ${ concrete.label } on plan: move them, or the pattern, into it.`, 'tool default' );
 		else {
 
 			const edge = Math.min( ...edges );

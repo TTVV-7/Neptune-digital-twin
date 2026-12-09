@@ -637,6 +637,23 @@ unless the maker approves earlier (ACI 318-19 17.2.2, verify). The GPR note is f
 only. The takeoff counts their holes and cartridges. `install` and `adhesive` are saved only when
 set (older layouts are unchanged).
 
+**In a side face** (`face`, `along`, `below`, `turn`; `src/embed-face.js`): an embed plate on a
+pour's vertical face, the rods level into it, normal to the face. Click the pour's side with the
+Anchor rods tool (or its forms: the click slides along the view ray onto the face) and the plate's
+middle goes where you clicked; the P panel's **Face** section has the face (numbered as the
+extrude's `against` faces: round each tier's outline from its first point, the lowest tier first;
+0 = its top), across the face (m, + to the right as seen from outside), below the pour's top (m)
+and the pattern turned in the face (degrees, clockwise as seen from outside). In a face they don't
+cap the pour's bars, take no grout and are left out of sections (for now). The MCP's `add_embed`
+takes `face` (a number, or north / east / south / west: the outermost face that way at that
+level), `below` or `level` / `level_el` for the plate's middle, `along` and `turn`; `get_project`
+lists them with `face_words`.
+
+**Bars at each rod** (`barsPerRod` 0 to 4, `barSize`, `barLength`; the MCP's
+`bars: { per_rod, size, length }`): anchor reinforcement tied in beside each rod, within 50 mm of it
+(rod and bar clear 25 mm), along the rod. Counted as `{label}-B` in the rod list and in the pour's
+rebar in the takeoff; a note says to tie them to the cage before the pour.
+
 ### Extruded pours, steps and chamfers (`src/extrude-shape.js`, `src/extrude-design.js`)
 
 An **extruded pour** (kind `extrude`, the **Extruded pour** tool, labelled X1, X2...) is any outline

@@ -7,7 +7,7 @@
 // No scene, no DOM and no three.js.
 
 import { extrudeWorks, isExtrudeItem, isPourItem, levelsOf, pourWorks, toSite } from './pour-works.js';
-import { EMBED, normaliseEmbed, nutAllowance, plateOf, postInstalled, rodDiameter, rodSpots } from './embed-design.js';
+import { EMBED, normaliseEmbed, nutAllowance, onTop, plateOf, postInstalled, rodDiameter, rodSpots } from './embed-design.js';
 import { embedConcrete } from './takeoff-design.js';
 import { barOf } from './rebar-sizes.js';
 
@@ -136,7 +136,8 @@ export function savedSectionSources( items ) {
 
 			}
 
-		} else if ( item.kind === EMBED && item.params ) {
+		// (Rods in a side face aren't drawn in sections yet: only those standing out of a top.)
+		} else if ( item.kind === EMBED && item.params && onTop( item.params ) ) {
 
 			const concrete = embedConcrete( item, items );
 			const p = normaliseEmbed( item.params );

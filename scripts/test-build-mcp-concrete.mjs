@@ -159,6 +159,20 @@ test( 'datum_el, levels as EL; a pedestal against two existing blocks with cast-
 	assert.deepEqual( [ items[ 4 ].element, items[ 4 ].into, items[ 4 ].rods, items[ 4 ].params ], [ 'embed', 3, 4, { label: 'AR1', diameter: 0.4, plateWidth: 0.5, plateLength: 0.5, grout: 0.03, on: items[ 3 ].id } ] );
 	assert.match( ( await tool( 'add_embed', { project_id: project, east: 0, north: 0 } ) ).text, /into \(the index of the pour or existing structure\), or east, north and top/ );
 	assert.match( ( await tool( 'add_embed', { project_id: project, version, into: 3, top: 1 } ) ).text, /leave top out with into/ );
+	// An embed plate on its west face: the rods level into it, two 20M at each rod.
+	const side = ok( await tool( 'add_embed', { project_id: project, version, into: 3, face: 'west', level_el: 100.2, along: 0.05, turn: 15, pattern: 'grid', rows: 2, cols: 2, spacing: [ 0.2, 0.15 ], embed: 0.3, projection: 0.1, bars: { per_rod: 2, size: '20M', length: 0.8 }, label: 'AR-W' } ) );
+	assert.match( side.text, /face 4 \(west/, side.text );
+	assert.match( side.text, /AR-W-B/, side.text );
+	( { version, items } = await listed() );
+	const w = items.find( i => i.label === 'AR-W' );
+	// below 0.3 is the default, so it isn't saved; the listing gives it.
+	assert.deepEqual( [ w.params.face, w.params.below, w.params.along, w.params.turn, w.params.barsPerRod, w.params.barLength ], [ 4, undefined, 0.05, 15, 2, 0.8 ] );
+	assert.deepEqual( [ w.face, w.below, w.along, w.turn ], [ 4, 0.3, 0.05, 15 ] );
+	assert.match( w.face_words, /face 4 \(west/ );
+	assert.match( ( await tool( 'add_embed', { project_id: project, version, into: 3, face: 4, below: 0.3, grout: { thickness: 0.03 } } ) ).text, /grout/ );
+	assert.match( ( await tool( 'add_embed', { project_id: project, version, into: 3, turn: 10 } ) ).text, /face/ );
+	// Taken out again, so the takeoff below is as it was.
+	ok( await tool( 'remove_items', { project_id: project, version, indexes: [ items.indexOf( w ) ] } ) );
 
 } );
 
