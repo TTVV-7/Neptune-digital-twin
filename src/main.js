@@ -11,6 +11,7 @@ import { useSavedPlacements } from './placements.js';
 import { setUpUnderground } from './underground.js';
 import { setUpSeeBelow } from './see-below.js';
 import { setUpJoins } from './join-solids.js';
+import { setUpTools } from './tools.js';
 import { setUpVerifyTags } from './verify-tags.js';
 import { loadSharedItems } from './shared-items.js';
 import { setUpViews } from './views.js';
@@ -284,6 +285,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	let underground = null;
 	let seeBelow = null;
 	let joins = null;
+	let tools = null;
 	let views = null;
 	let repairAreas = null;
 	let modelEdits = null;
@@ -374,7 +376,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		} );
 		// The Measure tool (M), after the markups it keeps measurements as.
 		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
-		if ( markups ) setUpMeasureTool( { ...features, markups } );
+		const measure = markups ? setUpMeasureTool( { ...features, markups } ) : null;
+		// The tool bar: Select, Move, Push/Pull, Measure (1-4), each showing only its own handles.
+		tools = setUpTools( { handles: sidebar.handles, sidebar, measure, isDriving: () => driver.active, onUpdate: features.onUpdate } );
 		// Section lines anywhere (A-A) and their drawings, from what the earthworks dig and place.
 		const sections = setUpSectionLines( { ...features, earthworks: started[ FEATURES.indexOf( setUpEarthworks ) ] } );
 		// Print sheets (Print, Ctrl+P): the plan at a true scale in a title block, with sections, as a PDF.
@@ -507,6 +511,10 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	}, get joins() {
 
 		return joins;
+
+	}, get tools() {
+
+		return tools;
 
 	}, get views() {
 

@@ -173,6 +173,8 @@ async function newPage( { viewport = { width: 1280, height: 800 }, touch = false
 
 	} );
 	const page = await context.newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	page.searches = [];
 	page.outside = [];
 	page.errors = [];
@@ -255,6 +257,8 @@ describe( 'World Drive, desktop', () => {
 	before( async () => {
 
 		page = await newPage();
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 
 	} );
 
@@ -765,6 +769,8 @@ describe( 'World Drive play stats', () => {
 	async function countingPage( options ) {
 
 		const page = await newPage( options );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		page.posts = [];
 		await page.addInitScript( () => {
 
@@ -903,6 +909,8 @@ describe( 'World Drive\'s default ride', () => {
 	test( 'is the pickup until another is picked, and while the one picked is locked', async () => {
 
 		const page = await newPage( { ride: null } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		try {
 
 			await openGlobe( page );
@@ -936,6 +944,8 @@ describe( 'World Drive\'s default ride', () => {
 	test( 'a pickup that doesn\'t load is a drive in the go-kart, not none', async () => {
 
 		const page = await newPage( { ride: null } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		try {
 
 			await page.route( `${ BASE }/library/pickup-truck.glb`, route => route.fulfill( { status: 404, body: '' } ) );
@@ -963,6 +973,8 @@ describe( 'World Drive on a phone', () => {
 	before( async () => {
 
 		page = await newPage( { viewport: { width: 390, height: 844 }, touch: true } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 
 	} );
 
@@ -1108,6 +1120,8 @@ describe( 'World Drive boosts: supersonic and boost pads', () => {
 	before( async () => {
 
 		page = await newPage();
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 
 	} );
 
@@ -1725,6 +1739,8 @@ describe( 'World Drive boost and driving effects', () => {
 	before( async () => {
 
 		page = await newPage();
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 
 	} );
 
@@ -2688,6 +2704,8 @@ describe( 'World Drive boost and driving effects', () => {
 	test( 'asking for less motion: no jolts, shakes, speed lines or white edges whatever the switch says, fewer flashes, a steady gauge', async () => {
 
 		const calm = await newPage( { reducedMotion: 'reduce' } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await calm.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		try {
 
 			await calm.goto( `${ BASE }/?pro=1` );
@@ -2784,6 +2802,8 @@ describe( 'World Drive boost and driving effects', () => {
 	test( 'the sonic boom\'s rings keep up with the vehicle, so they never white out the view; asking for less motion it has no flare, nor has the Garage\'s ▶ Boost', async () => {
 
 		const calm = await newPage( { reducedMotion: 'reduce' } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await calm.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		try {
 
 			await calm.goto( `${ BASE }/?pro=1` );
@@ -2891,6 +2911,8 @@ describe( 'World Drive boost and driving effects', () => {
 	test( 'on a phone, the bursts are thinner and there are half as many speed lines', async () => {
 
 		const phone = await newPage( { viewport: { width: 390, height: 844 }, touch: true } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await phone.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		try {
 
 			await phone.goto( `${ BASE }/?pro=1` );
@@ -3025,6 +3047,8 @@ describe( 'World Drive water', () => {
 	before( async () => {
 
 		page = await newPage();
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		await openGlobe( page );
 		await page.locator( '.spots button', { hasText: 'Neptune Terminals' } ).click();
 		await flown( page );
@@ -3853,6 +3877,8 @@ describe( 'World Drive, the open sea', () => {
 	before( async () => {
 
 		page = await newPage();
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		await openGlobe( page );
 
 	} );
@@ -5914,6 +5940,8 @@ describe( 'World Drive, the open sea', () => {
 	test( 'without the map (it didn\'t load), the pad 200 m under the sea is ground as before, and only ground deeper than any land or lake bed is the sea\'s; driven out from a coast too', async () => {
 
 		const other = await newPage();
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await other.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		await other.route( `${ BASE }/sea/mask.bin`, route => route.fulfill( { status: 404, body: '' } ) );
 		await openGlobe( other );
 		const shelf = await dropInOver( other, '33.95, -118.6', 200 );
@@ -5984,6 +6012,8 @@ describe( 'World Drive with its Worker', () => {
 
 		const asked = [];
 		const page = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( asked ) } } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		const turnstiles = [];
 		page.on( 'request', request => request.url().startsWith( 'https://challenges.cloudflare.com/turnstile/' ) && turnstiles.push( request.url() ) );
 		await page.goto( BASE );
@@ -6022,6 +6052,8 @@ describe( 'World Drive with its Worker', () => {
 
 		const asked = [];
 		const page = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( asked ) } } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		await page.goto( BASE );
 		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
 		const checks = () => page.evaluate( () => window.turnstileOptions && document.querySelectorAll( '#loading .robot-check, #robot-check' ).length );
@@ -6061,6 +6093,8 @@ describe( 'World Drive with its Worker', () => {
 
 		const asked = [];
 		const page = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( asked ) } } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		const quiet = () => page.evaluate( () => {
 
 			document.querySelector( '#notice' ).hidden = true;
@@ -6148,6 +6182,8 @@ describe( 'World Drive with its Worker', () => {
 		// The next page today (a reload, or a private window: the Worker counts by visitor): over the
 		// visitor's cap at its first Drive here.
 		const next = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( [], route => route.fulfill( { status: 429, contentType: 'application/json', body: JSON.stringify( { error: 'Over', reason: 'visitor', retryAfter: 9 * 3600, visit: 'v1.moon-visit' } ) } ) ) } } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await next.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		await next.goto( BASE );
 		await next.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
 		await driveAt( next, 'Golden Gate Bridge' );
@@ -6169,6 +6205,8 @@ describe( 'World Drive with its Worker', () => {
 
 		// With the pass (the Worker's left: null), no count: a fourth drop-in and more.
 		const pro = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( [], route => route.fulfill( { contentType: 'application/json', body: JSON.stringify( { mapsKey: 'test-key-not-real', left: null, visit: 'v1.earth-visit' } ) } ) ) } } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await pro.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		await pro.goto( BASE );
 		await pro.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
 		await driveAt( pro, 'Golden Gate Bridge' );
@@ -6193,6 +6231,8 @@ describe( 'World Drive with its Worker', () => {
 
 			const asked = [];
 			const page = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( asked, route => route.fulfill( { status: 429, contentType: 'application/json', body: JSON.stringify( { error: 'Over', reason, retryAfter: 2 * 3600 + 120, visit: 'v1.moon-visit' } ) } ) ) } } );
+			// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+			await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 			await page.goto( BASE );
 			await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
 			await driveAt( page, 'Golden Gate Bridge' );
@@ -6476,6 +6516,8 @@ describe( 'World Drive with its Worker', () => {
 	test( 'maps off: the getting-ready screen, and the test pad still drives', async () => {
 
 		const page = await newPage( { api: { config: { turnstileSiteKey: '1x00000000000000000000AA', mapsOn: false }, turnstile: true, visit: route => route.abort() } } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		await page.goto( BASE );
 		await page.locator( '#notice[data-kind="resting"]' ).waitFor();
 		assert.equal( await page.locator( '#notice .title' ).textContent(), 'World Drive is getting ready' );
@@ -6504,6 +6546,8 @@ const RESTING = { turnstileSiteKey: '1x00000000000000000000AA', mapsOn: false };
 async function leaderboardPage( { score, rows = ROWS, ...options } = {} ) {
 
 	const page = await newPage( { ...options, api: { config: RESTING, turnstile: true, visit: route => route.abort() } } );
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	const asked = page.asked = { boards: [], players: [], renames: [], scores: [] };
 	const json = ( route, body, status = 200 ) => route.fulfill( { status, contentType: 'application/json', body: JSON.stringify( body ) } );
 	await page.route( `${ BASE }/api/leaderboard?*`, route => {
@@ -7000,6 +7044,8 @@ const GUEST = { signedIn: false, guest: true, supporter: false, purchase: { ...S
 async function supporterPage( { me = SIGNED_OUT, signedInAs = ALICE, clientId = CLIENT, player = null, seedOnce = false, accountPlayer = null, config = RESTING, visit = route => route.abort(), ...options } = {} ) {
 
 	const page = await newPage( { ...options, api: { config: { ...config, googleClientId: clientId }, turnstile: true, visit } } );
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	// Never a page of Stripe's: Buy's new tab is only noted.
 	await page.context().route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );
 	// (seedOnce: the player put in as the first page loads only, so the next visit has what the page
@@ -8666,6 +8712,8 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 
 		const context = await browser.newContext( { viewport, colorScheme, hasTouch: touch, isMobile: touch } );
 		const page = await context.newPage();
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		page.asked = [];
 		page.errors = [];
 		page.slow = {};
@@ -9286,6 +9334,8 @@ describe( 'World Drive challenges', () => {
 	async function challengePage( { viewport, touch = false, player = PLAYER, answerTime = null, changed = {}, path = '', link = null, ghosts = {}, storage = {} } = {} ) {
 
 		const page = await newPage( { viewport, touch, api: { config: { turnstileSiteKey: '1x00000000000000000000AA', mapsOn: false } } } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		page.posted = [];
 		page.asked = [];
 		page.ghostsAsked = [];
@@ -10640,6 +10690,8 @@ describe( 'World Drive challenges', () => {
 
 		const link = () => ( { status: 200, body: { challenge: { ...listed()[ 0 ], replacedAt: null, finalAt: null }, vs: { name: 'Ann Racer', ms: 23900, vehicle: 'go-kart', run: 'friendRun0000001', ghost: true, date: '2026-11-16', level: 4, title: 'rookie' } } } );
 		const page = await newPage( { api: { config: { turnstileSiteKey: '1x00000000000000000000AA', mapsOn: false } } } );
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		const json = ( route, body ) => route.fulfill( { contentType: 'application/json', body: JSON.stringify( body ) } );
 		await page.route( `${ BASE }/api/challenges?*`, route => json( route, { now: Date.now(), challenges: listed() } ) );
 		await page.route( `${ BASE }/api/challenges`, route => json( route, { now: Date.now(), challenges: listed() } ) );
@@ -11113,6 +11165,8 @@ describe( 'World Drive challenges', () => {
 
 		const context = await browser.newContext( { viewport: { width: 1280, height: 900 } } );
 		const page = await context.newPage();
+		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+		await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 		page.errors = [];
 		page.on( 'pageerror', err => page.errors.push( err.message ) );
 		await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );

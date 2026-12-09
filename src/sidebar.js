@@ -1824,10 +1824,24 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		}
 
+		// The tool bar's Select and Push/Pull (tools.js) never move what's pressed: Select only selects
+		// it, Push/Pull selects it and picks the face pressed, for its arrow.
+		const tool = handles.tool;
+		if ( hit && ( tool === 'select' || tool === 'push' ) ) {
+
+			const together = selection.length > 1 && selection.includes( hit.entry );
+			if ( ! together && hit.entry !== selected ) select( hit.entry, ! mouse );
+			if ( tool === 'push' && ! together && ! hit.entry.locked ) handles.pickFace( hit.entry, hit.point.clone() );
+			suppressClick = true;
+			return;
+
+		}
+
 		if ( hit ) {
 
-			// A click on what's already selected (alone) picks the face under the pointer (handles.js).
-			const again = hit.entry === selected && selection.length <= 1 ? hit.point.clone() : null;
+			// A click on what's already selected (alone) picks the face under the pointer (handles.js),
+			// but not with the Move tool, which has no face arrows.
+			const again = hit.entry === selected && selection.length <= 1 && tool !== 'move' ? hit.point.clone() : null;
 			// One of several selected: they all move together.
 			const together = selection.length > 1 && selection.includes( hit.entry );
 			if ( ! together && hit.entry !== selected ) select( hit.entry, ! mouse );

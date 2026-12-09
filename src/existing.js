@@ -12,6 +12,7 @@ import {
 	Vector2,
 } from 'three';
 import { registerKind } from './kinds.js';
+import { EXISTING_LIFT, pourLift } from './lift.js';
 import { localToEnu } from './geo.js';
 import { toScreen } from './handles.js';
 import { useFastRaycast } from './raycast.js';
@@ -66,6 +67,8 @@ export function setUpExisting( { scene, camera, canvas, models, sidebar, panel, 
 		label: 'Existing structure',
 		layer: 'Existing structures',
 		build: params => buildExisting( params ),
+		// The move arrows' up and down, and its top's push/pull (handles.js, lift.js); not a stepped one's top.
+		lift: { ...pourLift( EXISTING_LIFT, 'bottom', { stepped: params => !! params.steps?.length } ), levels: entry => levelsOf( entry ), el },
 		normalize: normaliseExisting,
 		save: saveExisting,
 		// Its bottom on the lowest ground under it, dug or not.

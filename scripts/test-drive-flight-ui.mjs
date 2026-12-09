@@ -47,6 +47,8 @@ async function phone( init ) {
 	} );
 	if ( init ) await context.addInitScript( init );
 	const page = await context.newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	page.errors = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );

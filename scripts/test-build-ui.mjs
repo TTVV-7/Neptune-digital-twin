@@ -154,6 +154,8 @@ before( async () => {
 	const { chromium } = require( 'playwright' );
 	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 	page = await browser.newPage( { viewport: { width: 1280, height: 800 } } );
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
 	page.on( 'request', r => GOOGLE_MAP.test( r.url() ) && googleAsked.push( r.url() ) );
 	await page.route( '**/*', route => {
@@ -1227,6 +1229,8 @@ test( 'buying hidden: a Worker with BUILD_SALES unset, Stripe set up all the sam
 	// The rest of the tests on it, in a fresh browser page of their own.
 	server = { ...server, base: hiddenServer.base };
 	page = await browser.newPage( { viewport: { width: 1280, height: 800 } } );
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
 	await page.route( '**/*', route => route.request().url().startsWith( hiddenServer.base ) ? route.continue() : route.abort() );
 

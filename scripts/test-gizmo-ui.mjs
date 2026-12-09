@@ -43,6 +43,8 @@ before( async () => {
 	if ( SHOTS ) mkdirSync( SHOTS, { recursive: true } );
 	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 	page = await browser.newPage( { viewport: { width: 1280, height: 800 } } );
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
 	await page.route( '**/*', route => {
 
@@ -323,6 +325,35 @@ test( 'moved east, its side snaps onto a second pour\'s side, saying so', async 
 	await frames( 3 );
 	const now = await block();
 	assert.ok( Math.abs( now.east - was.east - 2 ) < 1e-6, `snapped to 2 m: ${ now.east - was.east }` );
+	await undo();
+
+} );
+
+test( 'an existing structure has an up arrow too: 0.3 and Enter lifts it, its height kept', async () => {
+
+	await page.evaluate( async ( { at } ) => {
+
+		const { models, sidebar } = window.twin;
+		window.exist = await models.load( { kind: 'existing-structure', name: 'EX', params: { label: 'EX', points: [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ], height: 0.6 }, east: at[ 0 ] - 5, north: at[ 1 ], heading: 0, up: null } );
+		const { getKind } = await import( '/src/kinds.js' );
+		window.existLevels = () => getKind( 'existing-structure' ).lift.levels( window.exist );
+		sidebar.select( window.exist );
+
+	}, { at: AT } );
+	await frames( 4 );
+	const was = await page.evaluate( () => window.existLevels() );
+	const up = await handleOf( 'axis', 'up' );
+	assert.ok( up, 'an up arrow' );
+	assert.ok( await handleOf( 'top' ), 'a push/pull arrow on its top' );
+	await page.mouse.click( up.screen.x, up.screen.y );
+	await frames( 2 );
+	await page.keyboard.type( '0.3' );
+	await page.keyboard.press( 'Enter' );
+	await frames( 3 );
+	const now = await page.evaluate( () => ( { levels: window.existLevels(), params: window.exist.params } ) );
+	assert.ok( Math.abs( now.levels.bottom - was.bottom - 0.3 ) < 1e-3, `0.3 m up: ${ now.levels.bottom - was.bottom }` );
+	assert.equal( now.params.levelBy, 'level' );
+	assert.equal( now.params.height, 0.6 );
 	await undo();
 
 } );

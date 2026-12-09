@@ -51,6 +51,8 @@ before( async () => {
 
 	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 	page = await newPage( { viewport: { width: 1280, height: 800 } } );
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	await openApp( page, true );
 	await page.evaluate( () => {
 
@@ -545,6 +547,8 @@ test( 'saved and opened again, rows are as they were', async () => {
 	await page.waitForTimeout( 800 );
 	const saved = await page.evaluate( () => JSON.parse( localStorage.getItem( Object.keys( localStorage ).find( k => k.startsWith( 'neptune-twin.layout.' ) ) ) ).items );
 	const other = await newPage( null, page.context() );
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await other.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	await openApp( other );
 	await other.waitForFunction( () => window.twin.models.entries.filter( e => e.kind === 'row' ).length === 2, null, { timeout: 60000 } );
 	await frames( 6, other );
@@ -804,6 +808,8 @@ test( 'made from a placed item; Enter, Backspace and Esc; the spacing remembered
 test( 'on a phone: Row without hovering, the sheet out of the way, taps and Done, the row\'s dots clear of it', async () => {
 
 	const phone = await newPage( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await phone.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	try {
 
 		await openApp( phone );

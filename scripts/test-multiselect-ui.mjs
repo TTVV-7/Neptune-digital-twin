@@ -86,6 +86,8 @@ after( async () => {
 async function openApp() {
 
 	const p = await context.newPage();
+	// Every handle at once, as before the tool bar (tools.js), for what's tested here.
+	await p.addInitScript( () => { window.WD_TOOL = 'all'; } );
 	p.on( 'pageerror', e => errors.push( String( e ) ) );
 	await p.goto( `${ base }/?prompt` );
 	await p.click( '#skip' );

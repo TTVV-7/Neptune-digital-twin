@@ -466,6 +466,29 @@ them) can be drawn as one solid, with no seams where the pieces meet, as Shapr3D
   hidden, or in another phase) is drawn as that piece alone.
 - **Claude:** `edit_item` sets `joined` on an existing structure (null takes it out).
 
+## The tool bar: Select, Move, Push/Pull, Measure (December 2026)
+
+A small bar down the left of the map, beside the library, while building (`src/tools.js`), the
+Shapr3D way: one tool at a time, and only that tool's handles over what's selected
+(`TOOL_HANDLES` in `src/handles.js`), so nothing moves by accident.
+- **Select** (Esc): click to select, Shift+click for more, a box with Shift. No handles, and
+  dragging an item moves nothing. Every visit starts here.
+- **Move** (J): the east, north and up arrows and the turning ring (and a flatten area's raise
+  arrow); dragging the item itself slides it, as before.
+- **Push/Pull** (K): a click on an item picks the face under the pointer (selecting it first if it
+  isn't), and then that face's arrow is all that shows: a side's orange arrow, a bottom's, or the
+  top's push/pull arrow. With no face picked: the top's arrow, the corner and edge grips, a pit's
+  depth, a row's or outline's points and pluses, and the lengths of its edges. Dragging the item
+  moves nothing.
+- **Measure** (M): the Measure tool; when it ends (Esc, its card's close, another tool), the bar goes
+  back to the tool before it.
+- Esc from Move or Push/Pull goes back to Select (and lets go of what's selected). The number keys
+  stay the view cube's views. The Controls panel lists only what the tool in use does.
+- The selection toolbar over an item is icons only now, what each does in its tooltip; the edit bar
+  along the bottom keeps clear of Plan and Below ground.
+- `window.WD_TOOL = 'all'`, set before the page loads, starts on every handle at once, as before the
+  tool bar: the older UI tests use it (`page.addInitScript`). **Test:** `npm run test:tools-ui`.
+
 ## Moving, push/pull arrows, faces and snapping (December 2026)
 
 Shapr3D-style direct editing over one selected item (`src/handles.js`, `src/lift.js`; not over
