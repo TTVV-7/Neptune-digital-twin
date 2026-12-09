@@ -1,7 +1,7 @@
 /* Rocket mode (rocket.js): the "Launch to…" sheet, and the flight's HUD over the page's canvas. While a
    flight's on (body[data-rocket]), the globe's and the drive's own things are hidden. */
 
-body[data-rocket='on'] :is( #globe-ui, #drive-ui, #hud, #live-tags, #pin, #attribution, .world-credit, .rocket-launch ) {
+body[data-rocket='on'] :is( #globe-ui, #drive-ui, #hud, #live-tags, #pin, #attribution, .world-credit, .rocket-launch, .lens ) {
 	visibility: hidden;
 }
 

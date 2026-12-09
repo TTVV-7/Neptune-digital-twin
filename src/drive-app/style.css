@@ -315,23 +315,29 @@ body[data-orrery='open'] :is( #globe-ui, #live-tags, #pin, #attribution, .world-
 	display: none;
 }
 
-/* Rocket mode's way in, while flying a plane high enough (main.js; the rest is rocket.css, loaded
+/* Rocket mode's way in, while driving (main.js; the rest is rocket.css, loaded
    with the flight). */
 .rocket-launch {
 	position: fixed;
-	left: 50%;
+	right: max( 12px, env( safe-area-inset-right, 0px ) );
 	top: calc( 64px + env( safe-area-inset-top, 0px ) );
-	transform: translateX( -50% );
 	z-index: 5;
 	min-height: 44px;
-	padding: 0 18px;
-	border: 0;
+	padding: 0 14px;
+	border: 1px solid var( --line );
 	border-radius: 999px;
+	background: var( --panel );
+	color: var( --ink );
+	font: 700 15px/1 var( --font );
+	cursor: pointer;
+}
+
+/* Flying a plane high enough: it pulses, in the accent. */
+.rocket-launch.ready {
 	background: var( --accent );
 	color: var( --accent-ink );
-	font: 700 16px/1 var( --font );
+	border-color: transparent;
 	box-shadow: 0 6px 24px rgba( 255, 200, 40, 0.45 );
-	cursor: pointer;
 	animation: rocket-ready 1.2s ease-in-out infinite alternate;
 }
 
@@ -344,7 +350,20 @@ body[data-orrery='open'] :is( #globe-ui, #live-tags, #pin, #attribution, .world-
 	font-size: 13px;
 }
 
-body.touch .rocket-launch kbd {
+/* On a touch screen, a small button down the right edge with the HUD's reset, CAM and ✈ (under ✈:
+   drive-hud.js's column starts 62 px down and steps 52 px). */
+body.touch .rocket-launch {
+	top: calc( 62px + env( safe-area-inset-top, 0px ) + 156px );
+	right: 16px;
+	width: 52px;
+	min-height: 44px;
+	height: 44px;
+	padding: 0;
+	border-radius: 12px;
+	font-size: 22px;
+}
+
+body.touch .rocket-launch :is( span, kbd ) {
 	display: none;
 }
 
@@ -353,7 +372,7 @@ body.touch .rocket-launch kbd {
 }
 
 @media ( prefers-reduced-motion: reduce ) {
-	.rocket-launch {
+	.rocket-launch.ready {
 		animation: none;
 	}
 }

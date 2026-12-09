@@ -276,6 +276,42 @@ describe( 'Rocket mode in the page', () => {
 
 	} );
 
+	test( 'from driving: the 🚀 button, the car taking off from the ground, then the flight with no launch of its own', async () => {
+
+		const page = await testPad();
+		await page.evaluate( () => window.drive.launchRocket( 'moon' ) );
+		await flying( page );
+		await page.evaluate( () => window.drive.rocket.skip() );
+		await page.waitForFunction( () => window.drive.mode === 'driving' && window.drive.world === 'moon', null, { timeout: 90000 } );
+		const button = page.locator( '#drive-ui .rocket-launch' );
+		await button.waitFor( { state: 'visible', timeout: 10000 } );
+		const box = await button.boundingBox();
+		assert.ok( box.height >= 44, 'big enough to tap' );
+		await button.click();
+		await page.locator( 'dialog.rocket-pick[open] [data-world="mars"]' ).click();
+		// The car going up from where it was, with no flight yet.
+		const up = () => page.evaluate( () => {
+
+			const { camera } = window.drive;
+			const pivot = window.drive.driver.entry?.pivot ?? window.drive.models.entries.at( -1 )?.pivot;
+			return pivot ? pivot.getWorldPosition( camera.position.clone() ).length() : null;
+
+		} );
+		await page.waitForFunction( () => document.body.dataset.rocket === 'on' && ! window.drive.rocket );
+		const before = await up();
+		await page.waitForTimeout( 1500 );
+		const after = await up();
+		assert.ok( before !== null && after > before + 5, `it rose: ${ before } to ${ after }` );
+		await shot( page, 'rocket-liftoff' );
+		await page.waitForFunction( () => window.drive.rocket, null, { timeout: 30000 } );
+		assert.equal( await phase( page ), 'trip', 'no launch of its own' );
+		assert.equal( await page.locator( '.rocket-route' ).textContent(), 'Moon → Mars' );
+		assert.equal( await page.evaluate( () => window.drive.mode ), 'globe' );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
 	test( 'a phone held upright: the HUD in view, BOOST big enough, no sideways scroll', async () => {
 
 		const page = await testPad( { viewport: { width: 360, height: 640 }, touch: true } );

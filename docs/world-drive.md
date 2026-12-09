@@ -2009,20 +2009,27 @@ ship mode where you can go from Earth to another planet... you're gonna have to 
 make it playable"). Its own lazy chunk (`src/drive-app/rocket.js`, `rocket.css`; 6 KB gzipped), its
 numbers in `rocket-rules.js`; it fetches nothing new but the two worlds' small orrery pictures.
 
-- **The ways in.** Flying a plane at least 2 km up (half the ceiling on a world whose ceiling is
-  lower; never in a challenge's run), a **🚀 Launch to space** button pulses at the top of the screen
-  (**J**). The pause menu's **🚀 Rocket to another world**, any time. Both open the **Launch to…**
-  picker (every other world, nearest first, each with its distance and trip time; the Supporter Pass
-  worlds locked, 🔒). And every world's sheet in the orrery but the one you're on has **🚀 Fly
-  there** under its Drive.
+- **The ways in.** While driving (never in a challenge's run), a **🚀 Rocket** chip under the top
+  bar's right end (**J**), pulsing in the accent while flying a plane at least 2 km up (half the
+  ceiling on a world whose ceiling is lower). The pause menu's **🚀 Rocket to another world**. Both
+  open the **Launch to…** picker (every other world, nearest first, each with its distance and trip
+  time; the Supporter Pass worlds locked, 🔒). And every world's sheet in the orrery but the one
+  you're on has **🚀 Fly there** under its Drive.
+- **Taking off from the ground** (picked while driving or paused; main.js's `startLiftoff`, at the
+  owner's asking: "it boosts you into the air and you take off from the planet"): the drive stops
+  with no pause menu, a flame lights under the car (`makeThruster`), it rumbles for a moment and
+  then goes straight up, faster and faster (about 900 m in under 3 s), the camera keeping its place
+  behind it so the ground falls away under both; then the screen goes white and the flight begins
+  already in space (`launched`: no liftoff scene of its own). From the orrery, or with reduced
+  motion, the flight's own liftoff (below) instead.
 - **Gating.** The rocket is free. A Supporter Pass world without the pass opens the pass's sheet
   ("Venus is for supporters: get the Supporter Pass to fly there.", a `pass` `pitch`), as the
   orrery's Drive does. No Earth this visit is the orrery's word too (`earthClosed.onEarth`).
 - **The flight**, drawn by the page's renderer in the world's place (main.js calls
   `rocket.render( dt )` each frame, as for the orrery: no second WebGL context): the car goes (as
   **Back to the globe** takes it) and the world flown to starts loading behind the flight.
-  1. *Liftoff* (3 s): the rocket rises off the world left, which falls away; the camera swings
-     from the side to behind it.
+  1. *Liftoff* (3 s, not after taking off from the ground): the rocket rises off the world left,
+     which falls away; the camera swings from the side to behind it.
   2. *The trip*: the world ahead grows from a dot. Its length grows with the log of the real
      distance (`tripSeconds`: 18 s to the Moon or Phobos, about 33 to Mars, 46 to Pluto, never past
      60). **WASD** or the arrows steer (on a phone, drag anywhere), **Shift**, **Space** or **B**
@@ -2040,7 +2047,8 @@ numbers in `rocket-rules.js`; it fetches nothing new but the two worlds' small o
 - **Phones**: the steering span narrows with the screen's shape (`spanFor`), BOOST is 92 px, and
   the HUD's words stack on a screen under 560 px wide.
 - Tested by `npm run test:drive-rocket` (its numbers; Fly there to Mars, the booster, landing as a
-  drop-in; Esc; a pass world with and without the pass; the pause menu's picker; a phone).
+  drop-in; Esc; a pass world with and without the pass; the pause menu's picker; the 🚀 chip and
+  taking off from the ground; a phone).
 
 ### Adding a world
 

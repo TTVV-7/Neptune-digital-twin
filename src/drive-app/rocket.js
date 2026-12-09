@@ -175,7 +175,42 @@ function makeRocket() {
 
 }
 
-export function createFlight( { renderer, from, to, reducedMotion = () => false, touch = false, onArrive, onAbort } ) {
+// The flame under a car taking off from the ground (main.js's liftoff, before the flight): two
+// cones pointing down its own -y, to go on its pivot; set( power ) each frame, dispose() after.
+export function makeThruster( size = 1 ) {
+
+	const group = new Group();
+	const outer = new Mesh( new ConeGeometry( 0.7 * size, 3.4 * size, 14, 1, true ), new MeshBasicMaterial( { color: 0xffa040, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false } ) );
+	const inner = new Mesh( new ConeGeometry( 0.35 * size, 2 * size, 12, 1, true ), new MeshBasicMaterial( { color: 0xfff2c0, transparent: true, opacity: 0.95, blending: AdditiveBlending, depthWrite: false } ) );
+	for ( const [ cone, drop ] of [ [ outer, 1.7 ], [ inner, 1 ] ] ) {
+
+		cone.rotation.x = Math.PI;
+		cone.position.y = - drop * size;
+		group.add( cone );
+
+	}
+
+	return {
+		group,
+		set( power ) {
+
+			const flicker = 0.85 + Math.random() * 0.3;
+			group.scale.set( 1, Math.max( 0.01, power * flicker ), 1 );
+
+		},
+		dispose() {
+
+			group.removeFromParent();
+			for ( const cone of [ outer, inner ] ) cone.geometry.dispose(), cone.material.dispose();
+
+		},
+	};
+
+}
+
+// (launched: the car has already taken off from the ground, main.js's liftoff: no launch here, the
+// trip from the first frame, the screen fading in from white.)
+export function createFlight( { renderer, from, to, reducedMotion = () => false, touch = false, launched = false, onArrive, onAbort } ) {
 
 	const trip = tripSeconds( from, to );
 	const km = distanceKm( from, to );
@@ -286,7 +321,8 @@ export function createFlight( { renderer, from, to, reducedMotion = () => false,
 	const hint = el( 'p', { class: 'rocket-hint', role: 'status', text: 'Liftoff!' } );
 	const abortButton = el( 'button', { type: 'button', class: 'rocket-abort', 'aria-label': 'Abort the flight', title: 'Abort (Esc)', text: '✕' } );
 	const boostButton = el( 'button', { type: 'button', class: 'rocket-boost', text: 'BOOST', 'aria-label': 'Boost' } );
-	const fade = el( 'div', { class: 'rocket-fade' } );
+	const fade = el( 'div', { class: `rocket-fade${ launched ? ' on out' : '' }` } );
+	if ( launched ) requestAnimationFrame( () => requestAnimationFrame( () => fade.classList.remove( 'on' ) ) );
 	hud.append( stage,
 		el( 'div', { class: 'rocket-top' }, title, left, speed ),
 		el( 'div', { class: 'rocket-bar', 'aria-hidden': 'true' }, barFill ),
@@ -366,7 +402,7 @@ export function createFlight( { renderer, from, to, reducedMotion = () => false,
 
 	// --- the flight's state ---
 
-	let phase = 'launch';
+	let phase = launched ? 'trip' : 'launch';
 	let time = 0;
 	let progress = 0;
 	let burst = 0;
@@ -624,7 +660,7 @@ export function createFlight( { renderer, from, to, reducedMotion = () => false,
 
 		// The world left: under the rocket at liftoff, falling away and behind.
 		const climb = launch * launch;
-		leaving.visible = phase === 'launch' || time < 3;
+		leaving.visible = phase === 'launch' || ( phase === 'trip' && progress < 0.15 );
 		if ( phase === 'launch' ) leaving.position.set( 0, - PLANET - 2.5 - climb * 260, climb * 120 );
 		else leaving.position.z += worldSpeed * dt * 0.5;
 		leaving.rotation.y += dt * 0.03;
@@ -719,6 +755,14 @@ export function createFlight( { renderer, from, to, reducedMotion = () => false,
 		hud.querySelectorAll( ':scope > :not( .rocket-fade )' ).forEach( node => node.remove() );
 		requestAnimationFrame( () => fade.classList.remove( 'on' ) );
 		setTimeout( () => hud.remove(), 900 );
+
+	}
+
+	// Taken off from the ground already: the world left just under, the trip's word at once.
+	if ( launched ) {
+
+		leaving.position.set( 0, - PLANET - 22, - 8 );
+		say( touch ? 'Drag to steer through the rings · hold BOOST' : 'Steer through the rings (WASD) · Shift boosts', 4 );
 
 	}
 

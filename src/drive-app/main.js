@@ -1540,15 +1540,105 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// --- rocket mode (rocket.js, its own chunk, its CSS: nothing of it fetched until it's first asked
 	// for; docs/world-drive.md, "Rocket mode") ---
 
-	// The way in while driving: flying a plane at least this high (m over the ground; half its
-	// ceiling on a world whose ceiling is lower), never in a challenge's run.
+	// The way in while driving: its button (J), any time but a challenge's run; pulsing while flying a
+	// plane at least this high (m over the ground; half its ceiling on a world whose ceiling is lower).
 	const ROCKET_HEIGHT = 2000;
 	function rocketReady() {
 
+		return state.mode === 'driving' && driver.active && ! liftoff && ! ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) );
+
+	}
+
+	function rocketHigh() {
+
 		const plane = driver.aircraft;
-		if ( ! plane?.on || plane.phase !== 'flying' ) return false;
-		if ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) return false;
-		return plane.height >= Math.min( ROCKET_HEIGHT, ( driver.planeCeiling ?? 12000 ) * 0.5 );
+		return !! plane?.on && plane.phase === 'flying' && plane.height >= Math.min( ROCKET_HEIGHT, ( driver.planeCeiling ?? 12000 ) * 0.5 );
+
+	}
+
+	// Taking off from where the car is (picked from driving or the pause menu): the drive stops (no
+	// pause menu), a flame lights under the car and it goes straight up, the camera rising after it
+	// and looking up at it, the ground falling away; LIFTOFF s on, the screen goes white and the
+	// flight starts (launched: no launch of its own). Not with reduced motion: straight to the flight.
+	const LIFTOFF = 2.8;
+	const LIFT_RUMBLE = 0.45;
+	const LIFT_PULL = 320;
+	const _liftAt = new Vector3();
+	let liftoff = null;
+
+	function startLiftoff( module, to, spot ) {
+
+		const pivot = state.entry.pivot;
+		state.leaving = true;
+		if ( driver.active ) driver.stop();
+		state.leaving = false;
+		screens.pause( false );
+		screens.hideKeys();
+		document.body.dataset.rocket = 'on';
+		pivot.updateWorldMatrix( true, false );
+		const thruster = module.makeThruster( MathUtils.clamp( ( driver.width ?? 2 ) / 2.2, 0.6, 2.5 ) );
+		pivot.add( thruster.group );
+		const veil = document.createElement( 'div' );
+		veil.className = 'rocket-hud';
+		const fade = document.createElement( 'div' );
+		fade.className = 'rocket-fade';
+		veil.append( fade );
+		document.body.append( veil );
+		liftoff = {
+			module, from: world, to, spot, time: 0, pivot, thruster, veil, fade,
+			up: new Vector3( 0, 1, 0 ).transformDirection( pivot.parent.matrixWorld ),
+			start: pivot.getWorldPosition( new Vector3() ),
+			camera: camera.position.clone(),
+			cameraUp: camera.up.clone(),
+		};
+
+	}
+
+	function stepLiftoff( dt ) {
+
+		const lift = liftoff;
+		lift.time += dt;
+		const rising = Math.max( 0, lift.time - LIFT_RUMBLE );
+		const height = 0.5 * LIFT_PULL * rising * rising;
+		_liftAt.copy( lift.start ).addScaledVector( lift.up, height );
+		lift.pivot.position.copy( lift.pivot.parent.worldToLocal( _p.copy( _liftAt ) ) );
+		const shake = reducedMotion() ? 0 : ( lift.time < LIFT_RUMBLE ? 0.12 : 0.05 );
+		// (The camera keeps its place behind the car, dropping back a little as it speeds up: the car
+		// stays in view and the ground falls away under both.)
+		camera.position.copy( lift.camera ).sub( lift.start ).multiplyScalar( 1 + rising * 0.5 ).add( _liftAt );
+		if ( shake ) camera.position.add( _p.set( Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5 ).multiplyScalar( shake ) );
+		camera.up.copy( lift.up );
+		camera.lookAt( _p.copy( lift.up ).multiplyScalar( 1.5 ).add( _liftAt ) );
+		lift.thruster.set( lift.time < LIFT_RUMBLE ? 0.45 : 1.3 );
+		if ( lift.time > LIFTOFF - 0.6 ) lift.fade.classList.add( 'on' );
+		if ( lift.time < LIFTOFF ) return;
+		liftoff = null;
+		lift.thruster.dispose();
+		camera.up.copy( lift.cameraUp );
+		beginFlight( lift.module, lift.from, lift.to, lift.spot, { launched: true } );
+		// (The flight's own white is up by now: this one can go.)
+		setTimeout( () => lift.veil.remove(), 300 );
+
+	}
+
+	function beginFlight( module, from, to, spot, { launched = false } = {} ) {
+
+		if ( state.mode !== 'globe' ) toGlobe();
+		if ( orrery?.isOpen ) orrery.close();
+		globe.setEnabled( false );
+		pinAt( null );
+		// (The world flown to loads behind the flight, so the drop-in at the end has no wait.)
+		if ( bodies[ to ] && ! bodies[ to ].ready ) bodies[ to ].load().catch( () => {} );
+		rocket = module.createFlight( {
+			renderer,
+			from,
+			to,
+			launched,
+			reducedMotion,
+			touch: document.body.classList.contains( 'touch' ),
+			onArrive: () => rocketDone( spot ),
+			onAbort: () => rocketDone( null ),
+		} );
 
 	}
 
@@ -1604,7 +1694,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// start spots, as a drop-in there (whose world is loaded while the flight's on).
 	async function launchRocket( to ) {
 
-		if ( rocket || ! WORLDS[ to ] || ( to === world && ! ( to === EARTH && earthHidden ) ) ) return false;
+		if ( rocket || liftoff || ! WORLDS[ to ] || ( to === world && ! ( to === EARTH && earthHidden ) ) ) return false;
 		if ( WORLDS[ to ].pass && ! isPro() ) await supporter?.known;
 		if ( WORLDS[ to ].pass && ! isPro() ) {
 
@@ -1625,25 +1715,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		}
 
 		const module = await loadRocket();
-		if ( ! module || rocket ) return false;
-		const from = world;
-		if ( state.mode !== 'globe' ) toGlobe();
-		if ( orrery?.isOpen ) orrery.close();
-		globe.setEnabled( false );
-		pinAt( null );
-		// (The world flown to loads behind the flight, so the drop-in at the end has no wait.)
-		if ( bodies[ to ] && ! bodies[ to ].ready ) bodies[ to ].load().catch( () => {} );
+		if ( ! module || rocket || liftoff ) return false;
 		stats.add( 'rocket', 'launch' );
 		stats.add( 'rocket_to', to );
-		rocket = module.createFlight( {
-			renderer,
-			from,
-			to,
-			reducedMotion,
-			touch: document.body.classList.contains( 'touch' ),
-			onArrive: () => rocketDone( spot ),
-			onAbort: () => rocketDone( null ),
-		} );
+		// From the car (driving, or the pause menu over it): it takes off first.
+		if ( ( state.mode === 'driving' || state.mode === 'paused' ) && state.entry?.pivot?.parent && ! reducedMotion() ) startLiftoff( module, to, spot );
+		else beginFlight( module, world, to, spot );
 		return true;
 
 	}
@@ -3208,9 +3285,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		// The leaderboard (or the challenges, or the orrery, or that coming up) over everything: its
 		// own keys (Esc closes it; the orrery's M too).
-		if ( rocket || rocketPicker || board.isOpen || challenges?.isOpen || orreryOpening || orrery?.isOpen || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey || e.repeat ) return;
-		// J: the rocket's picker, flying a plane high enough (rocketReady).
-		if ( e.code === 'KeyJ' && state.mode === 'driving' && rocketReady() ) {
+		if ( rocket || rocketPicker || liftoff || board.isOpen || challenges?.isOpen || orreryOpening || orrery?.isOpen || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey || e.repeat ) return;
+		// J: the rocket's picker, while driving (rocketReady).
+		if ( e.code === 'KeyJ' && rocketReady() ) {
 
 			e.preventDefault();
 			openRocket();
@@ -3304,6 +3381,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		timer.update( time );
 		const dt = Math.min( timer.getDelta(), 0.1 );
+		// A car taking off for a rocket's flight (startLiftoff): its climb, and the camera after it.
+		if ( liftoff ) stepLiftoff( dt );
 		// On a small world, the scene's frame to the car first, if it's driven far enough from its
 		// middle (follow).
 		follow();
@@ -3422,8 +3501,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// orrery's open, it draws in the world's place (into this canvas, under its dialog), and only
 		// when something there has changed.
 		// A rocket's flight draws in the world's place too, every frame.
-		const launchable = ! rocket && state.mode === 'driving' && rocketReady();
+		const launchable = ! rocket && rocketReady();
 		if ( launchButton.hidden === launchable ) launchButton.hidden = ! launchable;
+		if ( launchable ) launchButton.classList.toggle( 'ready', rocketHigh() );
 		if ( rocket ) rocket.render( dt );
 		else if ( orrery?.isOpen ) orrery.render( dt );
 		else {
