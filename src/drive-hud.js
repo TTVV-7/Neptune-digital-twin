@@ -1115,6 +1115,8 @@ export function createDriveHud( parent = document.body ) {
 	const boostLabel = $( '.dhud-boost b' );
 	const driftBadge = $( '.dhud-drift' );
 	const driftHold = $( '.dhud-drift-hold' );
+	// What Space does: a handbrake with realistic driving (drive.js's REAL), else a drift or a hop.
+	const spaceWord = () => driver?.realistic ? 'HANDBRAKE' : driver?.drift ? 'DRIFT' : 'HOP';
 	const scoreRow = $( '.dhud-score' );
 	const points = $( '.dhud-points' );
 	const mult = $( '.dhud-mult' );
@@ -1207,7 +1209,7 @@ export function createDriveHud( parent = document.body ) {
 		$( '.booster' ).hidden = ! driver?.booster;
 		$( '.fly' ).hidden = ! driver?.fly;
 		$( '.plane' ).hidden = ! driver?.aircraft;
-		$( '.drift' ).firstChild.textContent = driver?.drift ? 'DRIFT' : 'HOP';
+		$( '.drift' ).firstChild.textContent = spaceWord();
 		driftHold.hidden = ! driver?.drift || !! panel;
 
 	}
@@ -1404,6 +1406,15 @@ export function createDriveHud( parent = document.body ) {
 
 		},
 
+		// Realistic driving switched on or off: Space's button says what it does now.
+		setRealistic( on ) {
+
+			if ( ! plane ) $( '.drift' ).firstChild.textContent = spaceWord();
+			driftHold.firstChild.textContent = on ? 'HANDBRAKE ' : 'DRIFT ';
+			driftHold.title = on ? 'Hold for the handbrake' : 'Hold and steer to drift';
+
+		},
+
 		setFlying( on ) {
 
 			flying = on;
@@ -1426,7 +1437,7 @@ export function createDriveHud( parent = document.body ) {
 			$( '.fly' ).textContent = wings ? 'UP' : 'FLY';
 			$( '.booster' ).textContent = plane ? 'DOWN' : 'BOOST';
 			$( '.booster' ).hidden = ! ( drop || driver?.booster );
-			$( '.drift' ).firstChild.textContent = plane ? 'UP' : driver?.drift ? 'DRIFT' : 'HOP';
+			$( '.drift' ).firstChild.textContent = plane ? 'UP' : spaceWord();
 			// ↺ (R) does nothing in a plane, so it's TRICK there, with stunts on: tapped, a roll; held
 			// with UP or DOWN, a loop (plane.js).
 			const reset = $( '.reset' );

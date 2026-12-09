@@ -676,6 +676,25 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
+	// Realistic driving (the pause menu's switch, kept in this browser, off unless turned on): steering
+	// by the turning circle, a limit to the tyres' grip, rolling on when let go of, and Space a
+	// handbrake (drive.js's REAL). Never in a challenge's run (see the frame).
+	let realistic = false;
+	{
+
+		const REALISTIC_KEY = 'world-drive.realistic';
+		const toggle = $( 'pause' ).querySelector( '.realistic-toggle' );
+		realistic = storage( () => localStorage.getItem( REALISTIC_KEY ) ) === 'on';
+		toggle.checked = realistic;
+		toggle.addEventListener( 'change', () => {
+
+			realistic = toggle.checked;
+			storage( () => localStorage.setItem( REALISTIC_KEY, realistic ? 'on' : 'off' ) );
+
+		} );
+
+	}
+
 	const state = { mode: 'globe', place: null, entry: null, vehicle: null, drop: null, leaving: false };
 	// Where the scene's frame is now ({ lat, lon, height }: degrees, and m over the world's ellipsoid
 	// or sphere), which on a small world moves with the car (follow), as `state.place` (where you
@@ -3420,6 +3439,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// run: its boards are a test of driving, the same car for everyone (levels.js's UPGRADES,
 		// planet-buffs.js).
 		driver.setTuning( running ? NO_TUNING : rideTuning( progress.level, dt ) );
+		// Realistic driving, but never in a challenge's run (the boards are the same car for everyone).
+		if ( driver.realistic !== ( realistic && ! running ) ) {
+
+			driver.realistic = realistic && ! running;
+			hud.setRealistic?.( driver.realistic );
+
+		}
 		// The underglow fades as the ground falls away (a jump, flying) and comes back on it.
 		if ( state.entry ) liftGlow( state.entry.pivot, flagsOf( driver, state.mode === 'paused' ), dt );
 		screenFx.update( dt, state.mode === 'driving' || state.mode === 'paused' );

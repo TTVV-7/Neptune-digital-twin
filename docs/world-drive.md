@@ -659,6 +659,29 @@ growing with the square of the share of the ride's top speed (about a fifth of a
 
 `npm run test:drive-sound` tests both in node (a fake AudioContext stands in for the browser's).
 
+### Realistic driving (beta, since 2026-12-09)
+
+A pause-menu switch, **Realistic driving (beta)**, off unless turned on (kept in this browser), for
+a car that drives like a car rather than a kart (drive.js's `REAL`, `realSteer` and `realPedals`):
+
+- It **steers by its turning circle**: the turn rate is speed over wheelbase times the tangent of the
+  wheels' angle, with less lock the faster it goes (half at 22 m/s, about 80 km/h), and the wheel
+  turns over about a third of a second rather than snapping. At walking pace it creeps round a
+  wide arc instead of pivoting at up to 150°/s.
+- Its **tyres hold at most 0.95 g** across (less on the far worlds' dust, by their grip), so a bend
+  taken too fast runs wide, the tyres squealing and laying skid marks on the Earth: brake first.
+  Speeding up and braking are held to the same grip.
+- **Let go, it rolls on**: rolling resistance, air drag and engine braking (about 0.8 m/s² at
+  100 km/h; kart handling's about 1.1).
+- **Space is a handbrake**: held, the rear steps out (it swings round almost twice as quickly and
+  travels the way it was going a moment longer) and it slows. No drifts, no drift boosts, no hop;
+  the touch button says HANDBRAKE.
+- The booster, flying, the plane, stunts in the air and walls (Trick mode) are as they were.
+- **Never in a challenge's run**: its boards are the same car for everyone, so a run is always
+  kart handling.
+
+`npm run test:drive-realistic` tests it in node.
+
 ### Water
 
 Google's 3D tiles don't say what's water: a bay, a harbour or a river is just more ground in them,
