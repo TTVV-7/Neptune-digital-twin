@@ -9324,8 +9324,10 @@ music is off unless a test sets `window.worldDriveMusicTest`, so the other tests
 
 ## Ads
 
-World Drive can show Google AdSense display ads in two places, the globe and the drop-in's wait
-(below), never while you drive. The wait's is switched off for now (`WAIT_AD` in `main.js`, since
+World Drive shows one Google AdSense display ad, on **the splash, the first loading screen** (since
+2026-12-09; before that it was on the globe, which the owner found in the way), never while you
+drive. `ads.js` can still put one on the globe and on the drop-in's wait (below), both switched off
+(`GLOBE_AD` and `WAIT_AD` in `main.js`). The wait's has been off (`WAIT_AD` in `main.js`, since
 2026-12-05, while AdSense reviews the site after a "low value content" notice); set it true again
 once the site's approved. Ads are off until the owner sets
 a publisher id, and never for anyone with the [Supporter Pass](#supporter-pass-buying-it). A plain
@@ -9334,7 +9336,17 @@ load opens on [the orrery](#picking-a-world-the-orrery), and ads.js holds every 
 
 ### What people see
 
-- **On the globe only.** A small banner with "Ad" over it: on a computer along the bottom beside the
+- **On the splash.** While World Drive starts (the "Warming up the engine..." screen, with its
+  scene and tips), a 320 × 100 banner (320 × 50 on a screen under 700 px high) with "Ad" over it,
+  under the tip and above the Instagram pill. `boot.js` asks for it as soon as `/api/config` says ads
+  are on, beside the robot check and the game's download, and it's part of the splash, so it goes
+  the moment the splash does (the orrery or the globe up, or a notice instead) and never makes the
+  start any longer; if the ad hasn't come by then it's counted as missed. The Worker's word on the
+  pass isn't in yet then, so it's left out for a browser that has had the Supporter Pass (`pro.js`'s
+  `seenPro`, a flag kept in `localStorage` while the pass is here), and a pass that turns up while
+  the splash is still up takes it away. A supporter on a new browser can see it once, for the
+  seconds the splash is up.
+- **On the globe (off since 2026-12-09, `GLOBE_AD`).** A small banner with "Ad" over it: on a computer along the bottom beside the
   panel (728 × 90 where the screen is at least 1116 px wide and 600 high, else 320 × 50); on a phone
   upright, 320 × 50 just above the sheet along the bottom; on a phone on its side, 320 × 50 at the
   bottom beside the panel. The pin's card, a party's banner and the map's credits move up out of its
@@ -9368,7 +9380,9 @@ load opens on [the orrery](#picking-a-world-the-orrery), and ads.js holds every 
   empty or 6 to 12 digits. Anything else (a typo, the id without its `ca-`, a slot that isn't one)
   is off, rather than half on. Off, the answer is exactly what it was before ads, and nothing about
   them is loaded or shown.
-- **Nothing in the first load.** The ad is `src/drive-app/ads.js` (and `ads.css`), a chunk of its
+- **Nothing in the first load.** (The splash's ad, since 2026-12-09, is asked for by `boot.js` right
+  after `/api/config`, so `ads.js` and Google's script come down beside the game's code instead of
+  after the globe; what follows is how the globe's worked.) The ad is `src/drive-app/ads.js` (and `ads.css`), a chunk of its
   own (under 2 kB compressed) that `main.js` imports only once the globe is showing, the Worker has
   said whether the pass is here, the visitor hasn't it, and the browser is idle
   (`requestIdleCallback`, at most 5 s; 3 s on a browser without it). Google's script,
@@ -9393,9 +9407,12 @@ load opens on [the orrery](#picking-a-world-the-orrery), and ads.js holds every 
   `pagead2.googlesyndication.com`, `*.googlesyndication.com`, `*.doubleclick.net`,
   `*.google.com`, `*.gstatic.com` and `*.adtrafficquality.google` for scripts, frames, images and
   connections (Google's list for AdSense with a CSP).
-- **Play stats**: `ad:shown` (an ad filled the slot) and `ad:blocked` (its script, or its ad, didn't
-  come), each once a visit, only counts like the rest; the admin page shows them beside the pass's
-  when there are any.
+- **Play stats**: `ad:shown` (an ad filled the slot), `ad:blocked` (its script, or its ad, didn't
+  come) and `ad:missed` (the splash went before it came, or Google had nothing to show), each once a
+  visit, only counts like the rest; they're the splash's since 2026-12-09 and were the globe's
+  before (`ad:globe_shown` and `ad:globe_blocked`, should it come back). `main.js` counts the
+  splash's, from `ads.js`'s `outcome( 'splash' )`, once the visit's stats start. The admin page
+  shows them beside the pass's when there are any.
 
 ### Consent and privacy
 

@@ -1,10 +1,13 @@
 import './ads.css';
 import { isPro, onProChange } from './pro.js';
 
-// Google AdSense's banners (docs/world-drive.md, "Ads"): one on the globe, and one on the drop-in's
-// card (the wait while the ground loads: `place: 'wait'`), up only as long as the card is, so it never
-// makes the wait longer; never while you drive. What follows is the globe's; the card's is the same but
-// sits in the card and keeps no room of its own anywhere else. This
+// Google AdSense's banners (docs/world-drive.md, "Ads"). The one World Drive shows is on the splash,
+// the first loading screen (`place: 'splash'`, asked for by boot.js as soon as /api/config says ads
+// are on): up only as long as the splash is, so it never makes the start any longer, and gone by the
+// time the globe or the orrery is. (Since 2026-12-09: it was on the globe, which the owner found in
+// the way.) The globe's (`place: 'globe'`) and the drop-in card's (`place: 'wait'`) are still here,
+// unused (main.js), should either come back. What follows was written of the globe's; the splash's
+// and the card's are the same but sit in their card and keep no room of their own anywhere else. This
 // module, its styles and Google's script are only loaded when /api/config has a publisher id
 // (ADSENSE_CLIENT) and this visitor has no Supporter Pass, once the globe is up and the browser
 // idle (main.js), so none of it is in the first load. The banner is in the globe's own section
@@ -21,13 +24,16 @@ const SLOT = /^(\d{6,12})?$/;
 // that (a blocker that stood in a script of its own for Google's, say), it's taken as blocked.
 const FILL_WAIT = 20000;
 
-// The banners up, by place ('globe', 'wait'): once a page each.
+// The banners up, by place ('globe', 'wait', 'splash'): once a page each.
 const shown = new Map();
+// How each place's banner ended, by place: a promise of 'shown', 'blocked' or 'missed' (the place
+// went, the splash hidden, before its ad had come), for the play stats (main.js counts the splash's).
+const outcomes = new Map();
 // Google's script, once a page for both: a promise of it, rejected if it doesn't come.
 let script = null;
 // What About World Drive says of the ads, for whoever they're shown to (a supporter, who has none,
 // never loads this). The page's other words on what's kept are drive/index.html's.
-const ABOUT = 'Ads: on the globe (never while you drive), World Drive shows an ad from Google AdSense, which helps pay for the 3D map; there\'s none with the Supporter Pass. Google and its partners use cookies and similar to show the ad, count it, keep it from showing too often and, where you allow it, choose it by what you like. In the EEA, the UK and Switzerland, Google asks you first. How Google uses this: ';
+const ABOUT = 'Ads: while it starts (never while you drive), World Drive shows an ad from Google AdSense, which helps pay for the 3D map; there\'s none with the Supporter Pass. Google and its partners use cookies and similar to show the ad, count it, keep it from showing too often and, where you allow it, choose it by what you like. In the EEA, the UK and Switzerland, Google asks you first. How Google uses this: ';
 const GOOGLE_POLICY = 'https://policies.google.com/technologies/partner-sites';
 
 // Puts the banner in `root` (the globe's section, or the drop-in's card for place 'wait'): client,
@@ -39,9 +45,12 @@ export function showAds( { client, slot = '', root, place = 'globe', onShown = (
 	if ( shown.has( place ) ) return shown.get( place );
 	if ( isPro() || ! CLIENT.test( client ?? '' ) || ! SLOT.test( slot ?? '' ) || ! root ) return null;
 	const globe = place === 'globe';
+	const splash = place === 'splash';
+	let settle;
+	outcomes.set( place, new Promise( resolve => settle = resolve ) );
 
 	const box = document.createElement( 'aside' );
-	box.className = globe ? 'ad-slot' : 'ad-slot wait-ad';
+	box.className = globe ? 'ad-slot' : splash ? 'ad-slot splash-ad' : 'ad-slot wait-ad';
 	box.setAttribute( 'aria-label', 'Advertisement' );
 	const frame = Object.assign( document.createElement( 'div' ), { className: 'ad-frame' } );
 	const label = Object.assign( document.createElement( 'span' ), { className: 'ad-label', textContent: 'Ad' } );
@@ -54,10 +63,11 @@ export function showAds( { client, slot = '', root, place = 'globe', onShown = (
 	ins.dataset.fullWidthResponsive = 'false';
 	frame.append( label, ins );
 	box.append( frame );
-	// (The card's under its tip, above Back to the globe.)
-	const cancel = globe ? null : root.querySelector( '.cancel' );
-	if ( cancel ) cancel.before( box );
-	else root.append( box );
+	// (The drop-in card's under its tip, above Back to the globe; the splash's under its tip, above
+	// the Instagram pill.)
+	const before = globe ? null : root.querySelector( splash ? '.card .follow' : '.cancel' );
+	if ( before ) before.before( box );
+	else ( root.querySelector( '.card' ) ?? root ).append( box );
 	if ( globe ) document.body.classList.add( 'ad-on' );
 	aboutAds();
 
@@ -69,6 +79,7 @@ export function showAds( { client, slot = '', root, place = 'globe', onShown = (
 		if ( status === 'filled' ) {
 
 			clearTimeout( timer );
+			settle( 'shown' );
 			onShown();
 
 		} else if ( status === 'unfilled' ) remove();
@@ -77,6 +88,9 @@ export function showAds( { client, slot = '', root, place = 'globe', onShown = (
 	watch.observe( ins, { attributes: true, attributeFilter: [ 'data-ad-status' ] } );
 	let waiting = null;
 	const stopListening = onProChange( on => on && remove() );
+	// The splash's goes with the splash (the globe or the orrery up, or a notice instead), filled or not.
+	const leaving = splash ? new MutationObserver( () => root.hidden && remove() ) : null;
+	leaving?.observe( root, { attributes: true, attributeFilter: [ 'hidden' ] } );
 
 	function remove() {
 
@@ -85,7 +99,10 @@ export function showAds( { client, slot = '', root, place = 'globe', onShown = (
 		clearTimeout( timer );
 		watch.disconnect();
 		waiting?.disconnect();
+		leaving?.disconnect();
 		stopListening();
+		// (Its outcome, if it had none yet: the place went first, or there was nothing to show.)
+		settle( 'missed' );
 		box.remove();
 		if ( globe ) document.body.classList.remove( 'ad-on' );
 
@@ -94,6 +111,7 @@ export function showAds( { client, slot = '', root, place = 'globe', onShown = (
 	function blocked() {
 
 		if ( gone ) return;
+		settle( 'blocked' );
 		onBlocked();
 		remove();
 
@@ -151,7 +169,14 @@ export function showAds( { client, slot = '', root, place = 'globe', onShown = (
 
 }
 
-// Google's script, added once for both banners.
+// How the banner at `place` ended (a promise of 'shown', 'blocked' or 'missed'), or null if none was put up.
+export function outcome( place ) {
+
+	return outcomes.get( place ) ?? null;
+
+}
+
+// Google's script, added once for every banner.
 function googleScript( client ) {
 
 	script ??= new Promise( ( resolve, reject ) => {

@@ -2,6 +2,7 @@ import './style.css';
 import { getConfig, postVisit, robotCheck, send } from './api.js';
 import * as screens from './screens.js';
 import { EARTH_USED_UP, earthUrl, orreryFirstFor, utcDay, writeStored } from './orrery-first.js';
+import { seenPro } from './pro.js';
 import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
 
 // (Which loads open on the orrery, and the Earth's address from one: orrery-first.js's, kept apart from
@@ -58,8 +59,27 @@ async function boot() {
 		? { key: null, worker: false, orreryFirst: true }
 		: { key: DEV_KEY || null, worker: false } );
 	// (Maps off: the test pad, a challenge link's card over it all the same.)
+	splashAd( config.adsense );
 	if ( ! config.mapsOn ) return screens.notice( 'resting', { onTestPad: () => start( { key: null, googleClientId: config.googleClientId, passwords: config.passwords === true, turnstileSiteKey: config.turnstileSiteKey, live: !! config.live, liveReason: config.liveReason, liveMoon: config.liveMoon ?? null, liveMoonReason: config.liveMoonReason ?? '', liveWorlds: config.liveWorlds ?? null, adsense: config.adsense ?? null, challengeLink: challengeLink() } ) } );
 	visit( config );
+
+}
+
+// Google's ad on the splash, the first loading screen (ads.js, docs/world-drive.md "Ads"), with an
+// AdSense publisher id in /api/config: asked for at once, beside the robot check and the game's code,
+// and gone with the splash, so it never holds the start back. Not for a browser that has had the
+// Supporter Pass (pro.js's seenPro: the Worker's word on the pass only comes once the game's here);
+// one that gets it meanwhile takes it away. Shown, blocked or missed is counted by main.js.
+function splashAd( adsense ) {
+
+	if ( ! adsense || seenPro() ) return;
+	// (So main.js knows to count it, and loads ads.js only then.)
+	document.body.dataset.splashAd = 'asked';
+	import( './ads.js' ).then( ads => {
+
+		if ( ! $( 'splash' ).hidden ) ads.showAds( { ...adsense, root: $( 'splash' ), place: 'splash' } );
+
+	}, err => console.warn( 'Ads didn\'t load', err?.message ) );
 
 }
 

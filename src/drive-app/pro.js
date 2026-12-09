@@ -9,6 +9,10 @@
 
 const TEST_HOSTS = [ 'localhost', '127.0.0.1', '[::1]' ];
 
+// Kept in this browser while the pass is here (setPro), so the next load knows before the Worker has
+// said: the splash's ad (boot.js) is asked for before /api/me's answer, and never for a supporter.
+const SEEN_KEY = 'worldDrive.supporterSeen';
+
 const listeners = new Set();
 let pro = typeof location !== 'undefined' && testPass( location );
 
@@ -31,6 +35,16 @@ export function setPro( on ) {
 	on = !! on;
 	if ( on === pro ) return;
 	pro = on;
+	try {
+
+		if ( on ) localStorage.setItem( SEEN_KEY, '1' );
+		else localStorage.removeItem( SEEN_KEY );
+
+	} catch {
+
+		// (No storage: the splash's ad goes as the pass arrives instead.)
+
+	}
 	for ( const fn of listeners ) {
 
 		// One listener going wrong mustn't keep the others (or the game) from hearing of it.
@@ -43,6 +57,22 @@ export function setPro( on ) {
 			console.error( err );
 
 		}
+
+	}
+
+}
+
+// Whether this browser had the pass the last time the Worker said (setPro), or has it now.
+export function seenPro() {
+
+	if ( pro ) return true;
+	try {
+
+		return localStorage.getItem( SEEN_KEY ) === '1';
+
+	} catch {
+
+		return false;
 
 	}
 
