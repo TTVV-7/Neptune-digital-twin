@@ -31,6 +31,9 @@ const WORDS = {
 	mercury: { tagline: 'Pick anywhere on Mercury. Drop in. Drive.', placeholder: 'A crater, a cliff, or lat, lon', label: 'Search Mercury', none: 'Try a crater, a basin or a cliff (Caloris, Hokusai, Enterprise Rupes), or lat, lon.' },
 	venus: { tagline: 'Pick anywhere on Venus. Drop in. Drive.', placeholder: 'A volcano, a mountain, or lat, lon', label: 'Search Venus', none: 'Try a volcano, a mountain or a crater (Maat Mons, Maxwell Montes, Mead), or lat, lon.' },
 	phobos: { tagline: 'Pick anywhere on Phobos. Drop in. Drive.', placeholder: 'A crater, or lat, lon', label: 'Search Phobos', none: 'Try a crater (Stickney, Hall, Gulliver), Under Mars, or lat, lon.' },
+	pluto: { tagline: 'Pick anywhere on Pluto. Drop in. Drive.', placeholder: 'A plain, mountain or crater, or lat, lon', label: 'Search Pluto', none: 'Try Sputnik Planitia, Wright Mons, Tartarus Dorsa, Under Charon, or lat, lon.' },
+	charon: { tagline: 'Pick anywhere on Charon. Drop in. Drive.', placeholder: 'A canyon, mountain or crater, or lat, lon', label: 'Search Charon', none: 'Try Argo Chasma, Kubrick Mons, Dorothy, Under Pluto, or lat, lon.' },
+	enceladus: { tagline: 'Pick anywhere on Enceladus. Drop in. Drive.', placeholder: 'A tiger stripe, groove or crater, or lat, lon', label: 'Search Enceladus', none: 'Try Baghdad Sulcus, Samarkand Sulci, Ali Baba, Under Saturn, or lat, lon.' },
 };
 
 // root: #globe-ui. vehicles: from loadVehicles(). flyTo( place ): fly the globe there and pin it.

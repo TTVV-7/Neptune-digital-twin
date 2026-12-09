@@ -23,12 +23,12 @@ const PUBLIC = new URL( '../drive/public/', import.meta.url );
 
 describe( 'the list keeps the facts rule', () => {
 
-	test( 'every find is a place on its world, once, on the Moon, Mars, Vesta, Ceres, Mercury, Venus or Phobos', () => {
+	test( 'every find is a place on its world, once, on the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon or Enceladus', () => {
 
 		assert.equal( FIND_IDS.size, FINDS.length, 'an id twice' );
 		for ( const find of FINDS ) {
 
-			assert.ok( [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ].includes( find.world ), find.id );
+			assert.ok( [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ].includes( find.world ), find.id );
 			assert.ok( PLACES_ON[ find.world ].some( place => place.id === find.id ), `${ find.id } isn't a place on ${ find.world }` );
 			assert.ok( find.id.startsWith( WORLDS[ find.world ].prefix ), find.id );
 
@@ -352,10 +352,10 @@ describe( 'kept in this browser, and sent again', () => {
 
 describe( 'the achievements\' rules count them', () => {
 
-	test( 'seventeen achievements, every target from the list', () => {
+	test( 'twenty-three achievements, every target from the list', () => {
 
 		const ids = ACHIEVEMENTS.filter( a => a.count.startsWith( 'finds' ) );
-		assert.equal( ids.length, 17 );
+		assert.equal( ids.length, 23 );
 		assert.equal( ACHIEVEMENTS.find( a => a.id === 'finds-all' ).target, FIND_IDS.size );
 		for ( const world of Object.keys( FINDS_ON ) ) {
 
@@ -397,7 +397,7 @@ describe( 'the achievements\' rules count them', () => {
 		assert.equal( counts[ 'finds-mars' ], 1 );
 		assert.equal( counts[ 'finds-vesta' ], 0 );
 		assert.equal( countsOf( readTallies( '{}' ), { finds: FINDS_ON.moon } )[ 'finds-moon' ], FINDS_ON.moon.length );
-		assert.deepEqual( findCounts( [ 'ceres-kait', 'ceres-kait', 'x' ] ), { finds: 1, 'finds-moon': 0, 'finds-mars': 0, 'finds-vesta': 0, 'finds-ceres': 1, 'finds-mercury': 0, 'finds-venus': 0, 'finds-phobos': 0 } );
+		assert.deepEqual( findCounts( [ 'ceres-kait', 'ceres-kait', 'x' ] ), { finds: 1, 'finds-moon': 0, 'finds-mars': 0, 'finds-vesta': 0, 'finds-ceres': 1, 'finds-mercury': 0, 'finds-venus': 0, 'finds-phobos': 0, 'finds-pluto': 0, 'finds-charon': 0, 'finds-enceladus': 0 } );
 		assert.deepEqual( mergeTallies( { finds: [ 'moon-tycho' ] }, { finds: [ 'mars-gale', 'moon-tycho' ] } ).finds, [ 'moon-tycho', 'mars-gale' ] );
 
 	} );
@@ -459,6 +459,73 @@ describe( 'what finding them earns (find-rewards.js)', async () => {
 		assert.equal( unlockLine( [] ), '' );
 		assert.equal( unlockWords( { world: 'moon', count: 5 } ), 'unlocks with 5 Discoveries on the Moon' );
 		assert.equal( unlockWords( { world: 'mars', count: FINDS_ON.mars.length } ), `unlocks with all ${ FINDS_ON.mars.length } Discoveries on Mars` );
+
+	} );
+
+} );
+
+describe( 'planet buffs (planet-buffs.js)', async () => {
+
+	const { BUFFS, BUFF_AT, CAPS, buffOf, buffUnlocked, buffUnlockedBy, withBuff, wornBuff } = await import( '../src/drive-app/planet-buffs.js' );
+	const { NO_TUNING, tuningAt, LEVEL_MAX } = await import( '../src/drive-app/levels.js' );
+
+	test( 'every world with Discoveries has one buff, and only those worlds; each a little more speed (the engine) or boost (the turbo)', () => {
+
+		assert.deepEqual( BUFFS.map( buff => buff.world ).sort(), Object.keys( FINDS_ON ).sort() );
+		assert.equal( new Set( BUFFS.map( buff => buff.id ) ).size, BUFFS.length );
+		for ( const buff of BUFFS ) {
+
+			assert.ok( buff.name && buff.does, buff.id );
+			for ( const [ part, times ] of Object.entries( buff.tuning ) ) {
+
+				assert.ok( [ 'engine', 'turbo' ].includes( part ), `${ buff.id }: ${ part }` );
+				assert.ok( times > 1 && times <= 1.15, `${ buff.id }: ${ part } ${ times }` );
+
+			}
+
+		}
+
+		assert.equal( buffOf( 'earth' ), null );
+
+	} );
+
+	test( 'BUFF_AT Discoveries on its world unlock it; worn only while unlocked; a find that reaches BUFF_AT unlocks it once', () => {
+
+		assert.equal( buffUnlocked( 'moon', { moon: BUFF_AT - 1 } ), false );
+		assert.equal( buffUnlocked( 'moon', { moon: BUFF_AT } ), true );
+		assert.equal( buffUnlocked( 'earth', { earth: 99 } ), false );
+		assert.equal( wornBuff( 'mars', { mars: BUFF_AT } )?.id, 'dust-devil' );
+		assert.equal( wornBuff( 'mars', { mars: 1 } ), null );
+		assert.equal( wornBuff( null, { mars: BUFF_AT } ), null );
+		assert.equal( wornBuff( 'constructor', {} ), null );
+		assert.equal( buffUnlockedBy( 'vesta', BUFF_AT - 1, BUFF_AT )?.id, 'slingshot' );
+		assert.equal( buffUnlockedBy( 'vesta', BUFF_AT, BUFF_AT + 1 ), null );
+		assert.equal( buffUnlockedBy( 'earth', 0, 1 ), null );
+
+	} );
+
+	test( 'a buff multiplies the upgrades, never past CAPS nor below them; none leaves the tuning as it was; air stays under the Worker\'s trick rate (1.4)', () => {
+
+		assert.equal( withBuff( NO_TUNING, null ), NO_TUNING );
+		assert.deepEqual( withBuff( NO_TUNING, buffOf( 'moon' ) ), { ...NO_TUNING, engine: 1.05 } );
+		for ( let level = 1; level <= LEVEL_MAX; level ++ ) {
+
+			const tuning = tuningAt( level );
+			for ( const buff of BUFFS ) {
+
+				const on = withBuff( tuning, buff );
+				for ( const part of Object.keys( NO_TUNING ) ) {
+
+					assert.ok( on[ part ] >= tuning[ part ], `${ level } ${ buff.id } ${ part }` );
+					assert.ok( on[ part ] <= Math.max( CAPS[ part ], tuning[ part ] ), `${ level } ${ buff.id } ${ part }` );
+
+				}
+
+			}
+
+		}
+
+		assert.ok( CAPS.air <= 1.4 );
 
 	} );
 

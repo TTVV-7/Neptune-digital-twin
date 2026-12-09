@@ -74,8 +74,9 @@ export { DriveRoom } from './live.js';
 //   LIVE_DAILY_BUDGET     the Durable Object requests a day driving with others may use on the Earth
 //                         (40000 if unset), then it's off there till midnight UTC (see live.js); 0 is off
 //   LIVE_MOON_DAILY_BUDGET, LIVE_MARS_DAILY_BUDGET, LIVE_VESTA_DAILY_BUDGET, LIVE_CERES_DAILY_BUDGET,
-//   LIVE_MERCURY_DAILY_BUDGET, LIVE_VENUS_DAILY_BUDGET, LIVE_PHOBOS_DAILY_BUDGET
-//                         each other world's, apart (20000, 4000, then 3000 each, Phobos's 2000, if unset): spending one
+//   LIVE_MERCURY_DAILY_BUDGET, LIVE_VENUS_DAILY_BUDGET, LIVE_PHOBOS_DAILY_BUDGET,
+//   LIVE_PLUTO_DAILY_BUDGET, LIVE_CHARON_DAILY_BUDGET, LIVE_ENCELADUS_DAILY_BUDGET
+//                         each other world's, apart (20000, 4000, then 3000 each, Phobos's 2000, Pluto's, Charon's and Enceladus's 1000, if unset): spending one
 //                         world's never shuts another's rooms; 0 is off on that world. A far world's
 //                         (Mars's, Vesta's, Ceres's) pays only for its own rooms and connections, never
 //                         for /api/config or anyone watching its globe (/api/online)
@@ -381,7 +382,7 @@ async function getConfig( { env, limits, now } ) {
 // - fromGlobe: true: an Earth visit (the caps, the key) for a page already counted as a visit (its
 //   globe's, the orrery's, or a link's to another world): counted by where it went (visit_kind) but not again as
 //   a visit, so the admin page's Visits stay one a page.
-// - world: one of those, 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' or 'phobos' (the page opened on a link to it): no
+// - world: one of those, 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon' or 'enceladus' (the page opened on a link to it): no
 //   key and nothing counted against the caps, { moon: true, free: true, world, visit } (moon: true
 //   as the answer always was for the Moon, which a page from before Mars, still in a browser's
 //   cache, goes by).

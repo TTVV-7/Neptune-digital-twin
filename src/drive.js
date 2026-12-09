@@ -1519,7 +1519,7 @@ export class Driver {
 	boostDrop( dt ) {
 
 		if ( ! this.booster ) return null;
-		this.rushLeft = Math.max( 0, this.rushLeft - dt );
+		this.rushLeft = Math.max( 0, ( this.rushLeft || 0 ) - dt );
 		if ( ! this.firing && ! this.ranDry && this.gauge >= BOOST_MIN && this.boostHeld() ) this.fireBooster();
 		if ( ! this.firing ) {
 
@@ -1571,11 +1571,11 @@ export class Driver {
 
 		if ( ! this.booster || ! this.active ) return;
 		this.addBoost( 1 );
-		this.rushLeft = Math.max( this.rushLeft, seconds );
+		this.rushLeft = Math.max( this.rushLeft || 0, seconds );
 
 	}
 
-		// Boosting at nearly the booster's top speed for a moment: supersonic, with a boom, until the
+	// Boosting at nearly the booster's top speed for a moment: supersonic, with a boom, until the
 	// speed drops (see SUPERSONIC).
 	checkSupersonic( dt ) {
 
@@ -1616,7 +1616,7 @@ export class Driver {
 		// dry, until it's pressed again (or a pad tops it up): no sputter of 15 % bursts.
 		if ( this.booster && ! this.firing && ! this.ranDry && this.gauge >= BOOST_MIN && this.boostHeld() ) this.fireBooster();
 		const base = this.spec.topSpeed / KMH;
-		this.rushLeft = Math.max( 0, this.rushLeft - dt );
+		this.rushLeft = Math.max( 0, ( this.rushLeft || 0 ) - dt );
 		if ( this.firing ) {
 
 			if ( this.rushLeft === 0 ) this.gauge = Math.max( 0, this.gauge - dt / ( BOOST_TIME * this.turbo ) );

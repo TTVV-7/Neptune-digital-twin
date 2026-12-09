@@ -73,7 +73,7 @@ address, and the construction app is unchanged by it.
    runs**, flown in the plane through hoops over its real ground, with a boost tank, carve boosts and
    trick boosts, and so are Mars's, Vesta's and Ceres's, each its own way
    ([Hoop runs](#hoop-runs-the-moons-since-2026-11-26-marss-vestas-and-ceress-since-2026-11-27)).
-7. **Discoveries and the data lens** (on the Moon, Mars, Vesta, Ceres, Mercury, Venus and Phobos): glowing beacons at real
+7. **Discoveries and the data lens** (on the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon and Enceladus): glowing beacons at real
    named places, the landing sites and the great craters, volcanoes and peaks, to drive or fly to and
    collect, each with a card of true facts and its height in the very data the ground is built from,
    in a collection book a world ([Discoveries](#discoveries)); and **L** (or **Heights**) colours the
@@ -1695,10 +1695,10 @@ Monica Pier, the kart drove on down the slope.
 ## Worlds
 
 At the top of the globe's panel, **Worlds** (with the world you're on, and how many drive there
-now) opens the Solar System, where the eight worlds you can drive on are picked: the Earth,
-the Moon, Mars, Vesta, Ceres, Mercury, Venus and Phobos ([picking a world](#picking-a-world-the-orrery)). The Earth is
+now) opens the Solar System, where the eleven worlds you can drive on are picked: the Earth,
+the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon and Enceladus ([picking a world](#picking-a-world-the-orrery)). The Earth is
 Google's tiles; [the Moon](#the-moon), [Mars](#mars), [Mercury](#mercury), [Venus](#venus), Mars's moon
-[Phobos](#phobos) and the asteroids
+[Phobos](#phobos), [Pluto and Charon](#pluto-and-charon), Saturn's moon [Enceladus](#enceladus) and the asteroids
 [Vesta and Ceres](#vesta-and-ceres) are made in the page from NASA's (and for Phobos ESA's) maps (`src/drive-app/body.js`),
 and are made the same way, so most of what's said of the Moon below is true of the others too, and of
 any world added after them. Vesta and Ceres are small and far from round, which takes two things more
@@ -3442,6 +3442,112 @@ Earth, its links and its orrery button (the last of the eight, its sheet giving 
 (`WORLD_CHECKS.phobos`), its finds `test-drive-finds.mjs`'s, its achievements and icons
 `test-drive-levels.mjs`'s, and its rooms, v6 and budget `test-drive-live.mjs`'s.
 
+## Pluto and Charon
+
+**Pluto** and **Charon**, picked in the orrery (**Worlds**), turn the globe to the dwarf planet past
+Neptune and its biggest moon, made in the page as the other far worlds are (`body.js` and
+`body-height.js`, with their numbers in worlds.js and their looks in `LOOKS.pluto` and
+`LOOKS.charon`). Their heights are the stereo models made from NASA's New Horizons, which flew past in
+July 2015, and their colours its mosaics, toned after its colour pictures (cream nitrogen ice and
+red-brown tholins on Pluto, grey water ice and the red north pole on Charon). New Horizons saw one
+side of each well (Pluto's heart's, Charon's side facing Pluto), the rest from farther off, and south
+of about 35° S nothing at all (it was winter's night there): that ground is filled in smoothly, and
+the pages say so. Like Mercury, Venus and Phobos they're Supporter Pass worlds (`pass: true`).
+(Since 2026-12-08.)
+
+### Going there
+
+- **Pluto and Charon**, picked in [the orrery](#picking-a-world-the-orrery): Pluto on its own tilted,
+  stretched orbit (`orbit: 40.5`, past Neptune's), Charon round it (`parent: 'pluto'`); the last two of
+  the ten worlds' buttons, which sit in two rows of five. The first time, each one's two files are
+  fetched (never before): `/pluto/height.bin` and `/charon/height.bin` (8.3 MB each), and
+  `/pluto/colour.webp` (0.5 MB) and `/charon/colour.webp` (0.3 MB). Pluto opens over Sputnik
+  Planitia (18° N 172° E), Charon by Kubrick Mons (5° N 20° E) with Pluto overhead.
+- **Start spots**: a dozen each (`PLUTO_SPOTS` in `src/drive-app/pluto-places.js`, `CHARON_SPOTS` in
+  `charon-places.js`), and the search finds more (`PLUTO_PLACES`, `CHARON_PLACES`): the IAU's named
+  places from the USGS's Gazetteer (which gives both 0 to 360 east), the points under and opposite
+  the other, and the poles. Each spot has a page of its own, `/pluto/<slug>/` and `/charon/<slug>/`
+  (`drive/site/pluto.js`, `drive/site/charon.js`), built and checked as Phobos's are.
+- The credits, "Pluto: NASA New Horizons (JHUAPL, SwRI, USGS)" (`#pluto-credit`) and Charon's
+  (`#charon-credit`), are in the corner where Google's would be.
+
+### Driving there
+
+- **Their own gravity**: Pluto's 0.62 m/s² (a sixteenth of the Earth's), Charon's 0.288 m/s² (a
+  thirty-fourth). Their planes cruise at 450 km/h, 900 boosting (`COURSE_KMH`).
+- **Each in the other's sky** (`inSky`, `OVERHEAD` and `makeOverhead` in body.js): they're locked
+  face to face, so Charon hangs still over Pluto's 0° 0° (3.5° across) and Pluto over Charon's (7°
+  across), each from the orrery's picture (`orrery/charon.webp`, `orrery/pluto.webp`), turned to
+  show the face it really turns to the other (`faces`), and fetched only when first drawn. On the far
+  sides they never rise. Pluto has a thin blue haze (`air`, reach 0.03); Charon none. The Sun is a
+  dazzling star.
+- **Ice**: Pluto's nitrogen and methane ice the slipperiest ground in the game (grip 0.28, its frost
+  covering tracks in 15 minutes); Charon's water ice nearly as loose (0.27, tracks for good). Charon
+  follows the car every 2 km (`recentre: 2000`), as Ceres does.
+- **Challenges**: hoop courses on both (`HOOP_WORLDS`; Pluto's shaped as the Moon's, Charon's as
+  Vesta's), in cream and ice blue.
+
+### Driving with others on Pluto and Charon
+
+Their own rooms, `pluto:BAND.COL` (0.5° cells, 10.4 km) and `charon:BAND.COL` (1° cells, 10.6 km),
+their own **Driving now**, and their own day's budgets, `LIVE_PLUTO_DAILY_BUDGET` and
+`LIVE_CHARON_DAILY_BUDGET` (**1,000** each, in DriveLimits' `live_pluto` and `live_charon`): the ten
+worlds' budgets add up to 80,000 of the 100,000 a day, leaving 20,000. States are checked against
+`STATE_RADII` (Pluto 1,180.8 to 1,223.8 km from its middle, Charon 588.5 to 653 km, overlapping no
+other world's) and places against `PLACE_HEIGHTS`. A page since Pluto speaks **v7** of the protocol
+(`PROTOCOL_PLUTO`), which knows all ten worlds; a page from before is never let into their areas.
+Deploying needs the two budget vars (in wrangler.drive.jsonc).
+
+### How they're made
+
+- `scripts/make-pluto.mjs` (`npm run make-pluto -- pluto|charon [dem.tif mosaic.tif]`) reads the
+  USGS's global New Horizons DEMs and mosaics (300 m a pixel; Pluto's centred on 180°, Charon's on
+  0°), fills the unseen ground (nodata, about half of each) with a pyramid fill, clips spikes at the
+  0.05% and 99.95% marks, averages to every far world's 2880 × 1440 grid and writes `height.bin` and
+  `colour.webp`. Pluto spans −2,950 to 4,251 m, Charon −12,800 (Caleuche Chasma) to 5,535 m. The
+  files come from the USGS's mirror at `asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/`
+  (planetarymaps.usgs.gov refuses scripts).
+- The orrery's pictures: `node scripts/make-orrery.mjs --only=pluto,charon`.
+- Discoveries: thirteen on Pluto and twelve on Charon (`finds-data.js`), with achievements for each
+  world (drives, half and all its Discoveries), their icons made with hi3D like the others'.
+
+## Enceladus
+
+**Enceladus**, Saturn's brightest moon, picked in the orrery (**Worlds**), is made in the page as the
+other far worlds are (`body.js` and `body-height.js`, its numbers in worlds.js and its look in
+`LOOKS.enceladus`). Its heights are Bland et al.'s 2019 shape model from NASA/ESA/ASI's Cassini (its
+radius grid, half a degree apart, laid onto every far world's 2880 × 1440 grid), and its colours
+Cassini's global mosaic, given a pale blue-white. Everything smaller than the model's 2.2 km is the
+made-up ground (`ENCELADUS_GROUND`). A Supporter Pass world (`pass: true`), like Pluto and Charon.
+(Since 2026-12-08.)
+
+- **Going there**: round Saturn in the orrery (`parent: 'saturn'`, inside Titan's orbit), the
+  eleventh world's button (the buttons sit in two rows of six). The first time, `/enceladus/height.bin`
+  (8.3 MB) and `/enceladus/colour.webp` (2.2 MB) are fetched. It opens on Samarkand Sulci (30° N
+  33° E), Saturn high in the west.
+- **Start spots**: a dozen (`ENCELADUS_SPOTS` in `src/drive-app/enceladus-places.js`) and more in the
+  search (`ENCELADUS_PLACES`): the tiger stripes (Baghdad and Damascus Sulci), the south pole, the
+  grooved belts and plains, the north's craters, the points under and opposite Saturn. The
+  Gazetteer gives Enceladus's longitudes 0 to 360 west, so they're turned east here. Each spot has a
+  page, `/enceladus/<slug>/` (`drive/site/enceladus.js`).
+- **Saturn in the sky** (`OVERHEAD.saturn` in body.js): 29° across over Enceladus's 0° 0°, which
+  always faces it, its bands the orrery's `saturn.webp` (`make-orrery.mjs` draws them from
+  orrery-bodies.js's colours). Enceladus goes round in the rings' plane, so they're edge-on, too thin
+  to draw. No air; the Sun a small disc, 9.5 times as far as ours.
+- **Driving**: its own gravity, 0.113 m/s² (under a ninetieth of the Earth's, half Vesta's), on
+  loose snow over ice (grip 0.22, tracks for good). Hoop runs as Vesta's shapes at the Moon's pace,
+  in tiger-stripe cyan; a buff (Geyser jet); five achievements; twelve Discoveries.
+- **With others**: rooms `enceladus:BAND.COL` (2.5° cells, 11 km), budget
+  `LIVE_ENCELADUS_DAILY_BUDGET` (**1,000**, DriveLimits' `live_enceladus`): the eleven worlds' budgets
+  come to 81,000 of the 100,000 a day. A page since Enceladus speaks **v8** (`PROTOCOL_ENCELADUS`).
+  Its `STATE_RADII` (243.5 to 298 km) overlap Vesta's, the one pair that does: a room only takes a
+  state on its driver's own world, so they're never mixed up. Deploying needs the budget var.
+- **How it's made**: `npm run make-enceladus` (`scripts/make-enceladus.mjs`) reads the shape model and
+  the 100 m mosaic from the USGS's mirror; its heights span −3,846 to 5,317 m over the 251.5 km
+  sphere. The orrery's pictures: `node scripts/make-orrery.mjs --only=enceladus,saturn`. Its loading
+  picture is drawn from the same data (`scripts/make-enceladus-wait.mjs`), not painted; its
+  achievement and buff icons fall back to emoji until they're made.
+
 ## Data lens
 
 The far worlds are built from spacecraft measurements, but a photograph laid over hills doesn't say
@@ -3598,6 +3704,20 @@ the car was: the stakes are a book, at most 6,800 XP once, and no board.
 - **The boost rush**: as one is collected, the boost gauge fills and for 20 s (`RUSH`) boosting
   doesn't drain it (`Driver.rush`, `rushLeft` in `src/drive.js`; put down again, it ends). Never in a
   challenge's run, where a find changes nothing.
+- **A planet buff** (since 2026-12-08, `src/drive-app/planet-buffs.js`): 3 finds on a world (`BUFF_AT`)
+  unlock its buff, a little more of the level track's upgrades that works on every world, the Earth
+  too, so going out there pays off back home. One is worn at a time, from the world's tab in the
+  Discoveries book (Wear, or Worn ✓ to take it off); the one that unlocks first is put on at once, and
+  the find's card says so. Kept in this browser (`worlddrive.buff`), and worn only while its world's
+  finds still unlock it. Multiplied onto the upgrades and held under `CAPS` (engine 1.2, turbo 1.8,
+  air 1.4, springs 1.5), and off in a challenge's run as the upgrades are (`main.js`'s `rideTuning`).
+  All speed, as Tom asked: the engine (top speed and acceleration) and the turbo (boost). The Moon:
+  Lunar sprint (engine 1.05); Mars: Dust devil (turbo 1.15); Vesta: Vesta slingshot (engine 1.04,
+  turbo 1.08); Ceres: Brine burner (turbo 1.12, engine 1.03); Mercury: Winged wheels (engine 1.08);
+  Venus: Greenhouse turbo (turbo 1.15, engine 1.03); Phobos: Orbit dash (engine 1.06); Pluto: Nitrogen
+  rocket (engine 1.06, turbo 1.05); Charon: Kubrick cruiser (engine 1.05, turbo 1.08); Enceladus: Geyser jet
+  (turbo 1.1, engine 1.04). Each has an icon in
+  `drive/public/icons/buffs/<world>.webp` (⚡ until it's there).
 
 - **A bonus Earth drive** for each world whose every Discovery is found (Tom's pick, 2026-12-08):
   once a world, taken when the address has had its free Earth drive for the day
@@ -4844,7 +4964,7 @@ on falls back to the pickup, or to the free choices, without it (a level's car, 
 Nothing comes up by itself: the
 sheet only opens when something locked, or one of those buttons, is picked.
 
-**The pass's worlds** (Mercury, Venus and Phobos, `PASS_WORLDS`) have their names in gold, as a
+**The pass's worlds** (Mercury, Venus, Phobos, Pluto, Charon and Enceladus, `PASS_WORLDS`) have their names in gold, as a
 supporter's name is (supporter.css's `.gold-name`). The gold shows for everyone, pass or not, in the
 orrery's list of worlds, on its tags in the scene, and on the Worlds button while you're on one.
 

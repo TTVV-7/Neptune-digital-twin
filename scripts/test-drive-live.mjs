@@ -65,7 +65,7 @@ import {
 	BUDGET_SPENT, BURST, CLOSE, WORLD_OFF, DOT_SPREAD, FLAGS, FLUSH_MS, HELLO_MS, HONK_GAP, IDLE_MS, KEEPALIVE_MS, MAX_HELLO, MAX_MESSAGE, MOON_CELL_DEG, MOON_RADIUS,
 	NEARBY_SHARDS, ONLINE_AREAS, PARTY_MAX, PING, PONG, PROTOCOL, PROTOCOL_WORLDS, ROOM_DOTS, SEND_HZ, STILL_HZ, VIEW_RANGE,
 	boundsOf, cellOf, checkDot, checkPlace, checkState, dotsOf, fromMoonFrame, makePartyCode, packState, parseRoom, shardOf, toEcef, toGeodetic, toMoonFrame,
-	CELL_DEGS, KNOWN_WORLDS, LIVE_WORLD_IDS, PAGE_PROTOCOLS, PLACE_HEIGHTS, PROTOCOL_ALL, PROTOCOL_MERCURY, PROTOCOL_PHOBOS, PROTOCOL_VENUS, SHARE_SPENT, STATE_RADII,
+	CELL_DEGS, KNOWN_WORLDS, LIVE_WORLD_IDS, PAGE_PROTOCOLS, PLACE_HEIGHTS, PROTOCOL_ALL, PROTOCOL_ENCELADUS, PROTOCOL_MERCURY, PROTOCOL_PHOBOS, PROTOCOL_PLUTO, PROTOCOL_VENUS, SHARE_SPENT, STATE_RADII,
 	fromFrame, knows, placeWorld, toBodyFrame, toFrame, versionOf, worldOfRoom,
 } from '../src/drive-app/live-protocol.js';
 import { pointOn } from '../src/drive-app/level.js';
@@ -136,7 +136,7 @@ function moonCarAt( lat, lon, { north = 0, flags = 128, speed = 0, height = TYCH
 
 }
 
-// Mars, Vesta, Ceres, Mercury, Venus and Phobos: a spot on each, and a car's STATE there in that world's own frame
+// Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto and Charon: a spot on each, and a car's STATE there in that world's own frame
 // (its body frame), as a page driving there sends it.
 const GALE = { name: 'Gale crater (Mars)', lat: - 5.4, lon: 137.8, height: - 4500, world: 'mars' };
 const GALE_AREA = cellOf( GALE.lat, GALE.lon, 'mars' );
@@ -150,7 +150,13 @@ const MAAT = { name: 'Maat Mons (Venus)', lat: 0.5, lon: - 165.4, height: 8000, 
 const MAAT_AREA = cellOf( MAAT.lat, MAAT.lon, 'venus' );
 const STICKNEY = { name: 'Stickney (Phobos)', lat: 1, lon: - 49, height: 100, world: 'phobos' };
 const STICKNEY_AREA = cellOf( STICKNEY.lat, STICKNEY.lon, 'phobos' );
-const SPOT_ON = { mars: GALE, vesta: RHEASILVIA, ceres: OCCATOR, mercury: CALORIS, venus: MAAT, phobos: STICKNEY };
+const SPUTNIK = { name: 'Sputnik Planitia (Pluto)', lat: 19.51, lon: 178.69, height: - 2500, world: 'pluto' };
+const SPUTNIK_AREA = cellOf( SPUTNIK.lat, SPUTNIK.lon, 'pluto' );
+const KUBRICK = { name: 'Kubrick Mons (Charon)', lat: 3.6, lon: 30.8, height: 2000, world: 'charon' };
+const KUBRICK_AREA = cellOf( KUBRICK.lat, KUBRICK.lon, 'charon' );
+const SAMARKAND = { name: 'Samarkand Sulci (Enceladus)', lat: 30.5, lon: 33.2, height: 500, world: 'enceladus' };
+const SAMARKAND_AREA = cellOf( SAMARKAND.lat, SAMARKAND.lon, 'enceladus' );
+const SPOT_ON = { mars: GALE, vesta: RHEASILVIA, ceres: OCCATOR, mercury: CALORIS, venus: MAAT, phobos: STICKNEY, pluto: SPUTNIK, charon: KUBRICK, enceladus: SAMARKAND };
 function worldCarAt( world, { north = 0, flags = 128, speed = 0, height = SPOT_ON[ world ].height } = {} ) {
 
 	const { lat, lon } = SPOT_ON[ world ];
@@ -253,14 +259,16 @@ class Page {
 // far: as a page from when Mars, Vesta and Ceres had drivers connects (v3), offering v3, v2 and v1.
 // mercury: as a page from when Mercury had them connects (v4), offering v4, v3, v2 and v1.
 // venus: as a page from when Venus had them connects (v5), offering v5, v4, v3, v2 and v1.
-// all: as a page since Phobos has them connects (v6), offering every version (PAGE_PROTOCOLS).
-async function connect( server, room, { token, protocols, origin = server.base, headers = {}, worlds = false, far = false, mercury = false, venus = false, all = false, world = null } = {} ) {
+// phobos: as a page from when Phobos had them connects (v6), offering v6 down to v1.
+// pluto: as a page from when Pluto and Charon had them connects (v7), offering v7 down to v1.
+// all: as a page since Enceladus has them connects (v8), offering every version (PAGE_PROTOCOLS).
+async function connect( server, room, { token, protocols, origin = server.base, headers = {}, worlds = false, far = false, mercury = false, venus = false, phobos = false, pluto = false, all = false, world = null } = {} ) {
 
 	token ??= await visitToken();
 	const query = room === null ? '' : `?room=${ encodeURIComponent( room ) }${ world ? `&world=${ world }` : '' }`;
 	return new Promise( ( resolve, reject ) => {
 
-		const offer = all ? [ ...PAGE_PROTOCOLS, token ] : venus ? [ PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, token ] : mercury ? [ PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, token ] : far ? [ PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, token ] : worlds ? [ PROTOCOL_WORLDS, PROTOCOL, token ] : [ PROTOCOL, token ];
+		const offer = all ? [ ...PAGE_PROTOCOLS, token ] : pluto ? [ PROTOCOL_PLUTO, PROTOCOL_PHOBOS, PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, token ] : phobos ? [ PROTOCOL_PHOBOS, PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, token ] : venus ? [ PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, token ] : mercury ? [ PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, token ] : far ? [ PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL, token ] : worlds ? [ PROTOCOL_WORLDS, PROTOCOL, token ] : [ PROTOCOL, token ];
 		const ws = new WebSocket( `${ server.base.replace( 'http', 'ws' ) }/api/live${ query }`, protocols ?? offer, { origin, headers } );
 		const page = new Page( ws );
 		ws.on( 'open', () => resolve( page ) );
@@ -844,7 +852,7 @@ describe( 'Driving with others', () => {
 		}
 
 		assert.equal( ( await connect( server, GALE_AREA, { protocols: [ PROTOCOL_ALL, PROTOCOL, await visitToken() ] } ) ).status, 400 );
-		assert.equal( ( await connect( server, partyRoom(), { far: true, world: 'pluto' } ) ).status, 400 );
+		assert.equal( ( await connect( server, partyRoom(), { far: true, world: 'eris' } ) ).status, 400 );
 		const ann = await join( server, GALE_AREA, { place: GALE }, { far: true } );
 		assert.equal( ann.ws.protocol, PROTOCOL_ALL );
 		assert.equal( ann.welcome.room, GALE_AREA );
@@ -915,7 +923,7 @@ describe( 'Driving with others', () => {
 		assert.equal( ann.ws.protocol, PROTOCOL_MERCURY );
 		assert.equal( ann.welcome.room, CALORIS_AREA );
 		const ben = await join( server, CALORIS_AREA, { place: CALORIS }, { all: true } );
-		assert.equal( ben.ws.protocol, PROTOCOL_PHOBOS );
+		assert.equal( ben.ws.protocol, PROTOCOL_ENCELADUS );
 		const joined = await ann.take( 'join' );
 		assert.deepEqual( [ joined.player.world, joined.player.place ], [ 'mercury', CALORIS ] );
 		const car = worldCarAt( 'mercury', { speed: 4 } );
@@ -967,7 +975,7 @@ describe( 'Driving with others', () => {
 		assert.equal( ann.ws.protocol, PROTOCOL_VENUS );
 		assert.equal( ann.welcome.room, MAAT_AREA );
 		const ben = await join( server, MAAT_AREA, { place: MAAT }, { all: true } );
-		assert.equal( ben.ws.protocol, PROTOCOL_PHOBOS );
+		assert.equal( ben.ws.protocol, PROTOCOL_ENCELADUS );
 		const joined = await ann.take( 'join' );
 		assert.deepEqual( [ joined.player.world, joined.player.place ], [ 'venus', MAAT ] );
 		const car = worldCarAt( 'venus', { speed: 4 } );
@@ -999,7 +1007,7 @@ describe( 'Driving with others', () => {
 
 	} );
 
-	test( 'Phobos\'s areas are rooms of their own, for v6 pages (every page from now): two there see each other\'s cars in Phobos\'s frame; v1 to v5 pages are turned away from them and can\'t say they\'re on Phobos; a v5 page in a party sees a Phobos driver as on the globe', async () => {
+	test( 'Phobos\'s areas are rooms of their own, for v6 (to v8) pages: two there see each other\'s cars in Phobos\'s frame; v1 to v5 pages are turned away from them and can\'t say they\'re on Phobos; a v5 page in a party sees a Phobos driver as on the globe', async () => {
 
 		// v1 to v5 pages (v5 knows exactly the seven worlds before Phobos): not into its areas, nor in a
 		// party on it; a v6 page offering its versions out of order (or without v5): no page.
@@ -1016,10 +1024,11 @@ describe( 'Driving with others', () => {
 
 		}
 
-		const ann = await join( server, STICKNEY_AREA, { place: STICKNEY }, { all: true } );
+		const ann = await join( server, STICKNEY_AREA, { place: STICKNEY }, { phobos: true } );
 		assert.equal( ann.ws.protocol, PROTOCOL_PHOBOS );
 		assert.equal( ann.welcome.room, STICKNEY_AREA );
 		const ben = await join( server, STICKNEY_AREA, { place: STICKNEY }, { all: true } );
+		assert.equal( ben.ws.protocol, PROTOCOL_ENCELADUS );
 		const joined = await ann.take( 'join' );
 		assert.deepEqual( [ joined.player.world, joined.player.place ], [ 'phobos', STICKNEY ] );
 		const car = worldCarAt( 'phobos', { speed: 4 } );
@@ -1034,8 +1043,8 @@ describe( 'Driving with others', () => {
 		// A party: Pia on Phobos (v6), Vic on the Earth (v6), Val on the Earth (v5): Vic hears where Pia
 		// is, and her car; Val that she's on the globe, and nothing of her car.
 		const room = partyRoom();
-		const pia = await join( server, room, { place: STICKNEY }, { all: true, world: 'phobos' } );
-		const vic = await join( server, room, { place: MONACO }, { all: true } );
+		const pia = await join( server, room, { place: STICKNEY }, { phobos: true, world: 'phobos' } );
+		const vic = await join( server, room, { place: MONACO }, { phobos: true } );
 		const val = await join( server, room, { place: MONACO }, { venus: true } );
 		assert.equal( val.ws.protocol, PROTOCOL_VENUS );
 		const ofPia = page => page.welcome.players.find( p => p.pid === pia.pid );
@@ -1046,6 +1055,112 @@ describe( 'Driving with others', () => {
 		const phobosCar = worldCarAt( 'phobos' );
 		pia.send( { t: 's', s: phobosCar } );
 		assert.deepEqual( ( await vic.take( 'S' ) ).s[ 0 ].slice( 1, 12 ), phobosCar );
+		assert.equal( await val.take( 'S', 600 ), null );
+		await Promise.all( [ ann, ben, pia, vic, val ].map( page => page.close() ) );
+
+	} );
+
+	test( 'Pluto\'s areas are rooms of their own, for v7 (and v8) pages: two there see each other\'s cars in Pluto\'s frame; v1 to v6 pages are turned away from them and can\'t say they\'re on Pluto; a v6 page in a party sees a Phobos driver as on the globe', async () => {
+
+		// v1 to v6 pages (v6 knows exactly the eight worlds before Pluto and Charon): not into its areas, nor in a
+		// party on it; a v7 page offering its versions out of order (or without v6): no page.
+		for ( const options of [ {}, { worlds: true }, { far: true }, { mercury: true }, { venus: true }, { phobos: true } ] ) {
+
+			assert.equal( ( await connect( server, SPUTNIK_AREA, options ) ).status, 400, JSON.stringify( options ) );
+			assert.equal( ( await connect( server, partyRoom(), { ...options, world: 'pluto' } ) ).status, 400, JSON.stringify( options ) );
+
+		}
+
+		for ( const offer of [ [ PROTOCOL_PLUTO, PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ], [ PROTOCOL_PHOBOS, PROTOCOL_PLUTO, PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ] ] ) {
+
+			assert.equal( ( await connect( server, SPUTNIK_AREA, { protocols: [ ...offer, await visitToken() ] } ) ).status, 400, offer.join() );
+
+		}
+
+		const ann = await join( server, SPUTNIK_AREA, { place: SPUTNIK }, { pluto: true } );
+		assert.equal( ann.ws.protocol, PROTOCOL_PLUTO );
+		assert.equal( ann.welcome.room, SPUTNIK_AREA );
+		const ben = await join( server, SPUTNIK_AREA, { place: SPUTNIK }, { all: true } );
+		assert.equal( ben.ws.protocol, PROTOCOL_ENCELADUS );
+		const joined = await ann.take( 'join' );
+		assert.deepEqual( [ joined.player.world, joined.player.place ], [ 'pluto', SPUTNIK ] );
+		const car = worldCarAt( 'pluto', { speed: 4 } );
+		ann.send( { t: 's', s: car } );
+		assert.deepEqual( ( await ben.take( 'S' ) ).s[ 0 ].slice( 1, 12 ), car );
+		// A Phobos, Charon or Earth state is no car of hers there.
+		ann.send( { t: 's', s: worldCarAt( 'phobos' ) } );
+		ann.send( { t: 's', s: worldCarAt( 'charon' ) } );
+		ann.send( { t: 's', s: carAt( 46.5725, 8.4153 ) } );
+		assert.equal( await ben.take( 'S', 600 ), null );
+
+		// A party: Pia on Pluto (v7), Vic on the Earth (v7), Val on the Earth (v6): Vic hears where Pia
+		// is, and her car; Val that she's on the globe, and nothing of her car.
+		const room = partyRoom();
+		const pia = await join( server, room, { place: SPUTNIK }, { pluto: true, world: 'pluto' } );
+		const vic = await join( server, room, { place: MONACO }, { pluto: true } );
+		const val = await join( server, room, { place: MONACO }, { phobos: true } );
+		assert.equal( val.ws.protocol, PROTOCOL_PHOBOS );
+		const ofPia = page => page.welcome.players.find( p => p.pid === pia.pid );
+		assert.deepEqual( ( ( { world, place, away } ) => ( { world, place, away } ) )( ofPia( vic ) ), { world: 'pluto', place: SPUTNIK, away: false } );
+		assert.deepEqual( ( ( { world, place, away } ) => ( { world, place, away } ) )( ofPia( val ) ), { world: undefined, place: null, away: true } );
+		await pia.take( 'join' );
+		await pia.take( 'join' );
+		const plutoCar = worldCarAt( 'pluto' );
+		pia.send( { t: 's', s: plutoCar } );
+		assert.deepEqual( ( await vic.take( 'S' ) ).s[ 0 ].slice( 1, 12 ), plutoCar );
+		assert.equal( await val.take( 'S', 600 ), null );
+		await Promise.all( [ ann, ben, pia, vic, val ].map( page => page.close() ) );
+
+	} );
+
+	test( 'Enceladus\'s areas are rooms of their own, for v8 pages (every page from now): two there see each other\'s cars in Pluto\'s frame; v1 to v7 pages are turned away from them and can\'t say they\'re on Enceladus; a v7 page in a party sees an Enceladus driver as on the globe', async () => {
+
+		// v1 to v7 pages (v7 knows exactly the ten worlds before Enceladus): not into its areas, nor in a
+		// party on it; a v8 page offering its versions out of order (or without v7): no page.
+		for ( const options of [ {}, { worlds: true }, { far: true }, { mercury: true }, { venus: true }, { phobos: true }, { pluto: true } ] ) {
+
+			assert.equal( ( await connect( server, SAMARKAND_AREA, options ) ).status, 400, JSON.stringify( options ) );
+			assert.equal( ( await connect( server, partyRoom(), { ...options, world: 'enceladus' } ) ).status, 400, JSON.stringify( options ) );
+
+		}
+
+		for ( const offer of [ [ PROTOCOL_ENCELADUS, PROTOCOL_PHOBOS, PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ], [ PROTOCOL_PLUTO, PROTOCOL_ENCELADUS, PROTOCOL_PHOBOS, PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ] ] ) {
+
+			assert.equal( ( await connect( server, SAMARKAND_AREA, { protocols: [ ...offer, await visitToken() ] } ) ).status, 400, offer.join() );
+
+		}
+
+		const ann = await join( server, SAMARKAND_AREA, { place: SAMARKAND }, { all: true } );
+		assert.equal( ann.ws.protocol, PROTOCOL_ENCELADUS );
+		assert.equal( ann.welcome.room, SAMARKAND_AREA );
+		const ben = await join( server, SAMARKAND_AREA, { place: SAMARKAND }, { all: true } );
+		assert.equal( ben.ws.protocol, PROTOCOL_ENCELADUS );
+		const joined = await ann.take( 'join' );
+		assert.deepEqual( [ joined.player.world, joined.player.place ], [ 'enceladus', SAMARKAND ] );
+		const car = worldCarAt( 'enceladus', { speed: 4 } );
+		ann.send( { t: 's', s: car } );
+		assert.deepEqual( ( await ben.take( 'S' ) ).s[ 0 ].slice( 1, 12 ), car );
+		// A Charon, Pluto or Earth state is no car of hers there.
+		ann.send( { t: 's', s: worldCarAt( 'charon' ) } );
+		ann.send( { t: 's', s: worldCarAt( 'enceladus' ) } );
+		ann.send( { t: 's', s: carAt( 46.5725, 8.4153 ) } );
+		assert.equal( await ben.take( 'S', 600 ), null );
+
+		// A party: Pia on Enceladus (v8), Vic on the Earth (v8), Val on the Earth (v7): Vic hears where Pia
+		// is, and her car; Val that she's on the globe, and nothing of her car.
+		const room = partyRoom();
+		const pia = await join( server, room, { place: SAMARKAND }, { all: true, world: 'enceladus' } );
+		const vic = await join( server, room, { place: MONACO }, { all: true } );
+		const val = await join( server, room, { place: MONACO }, { pluto: true } );
+		assert.equal( val.ws.protocol, PROTOCOL_PLUTO );
+		const ofPia = page => page.welcome.players.find( p => p.pid === pia.pid );
+		assert.deepEqual( ( ( { world, place, away } ) => ( { world, place, away } ) )( ofPia( vic ) ), { world: 'enceladus', place: SAMARKAND, away: false } );
+		assert.deepEqual( ( ( { world, place, away } ) => ( { world, place, away } ) )( ofPia( val ) ), { world: undefined, place: null, away: true } );
+		await pia.take( 'join' );
+		await pia.take( 'join' );
+		const enceladusCar = worldCarAt( 'enceladus' );
+		pia.send( { t: 's', s: enceladusCar } );
+		assert.deepEqual( ( await vic.take( 'S' ) ).s[ 0 ].slice( 1, 12 ), enceladusCar );
 		assert.equal( await val.take( 'S', 600 ), null );
 		await Promise.all( [ ann, ben, pia, vic, val ].map( page => page.close() ) );
 
@@ -1842,7 +1957,7 @@ describe( 'Driving with others\' daily budget', () => {
 		// (Off on the Earth: but how many are on the Moon, whose budget is its own: nobody yet; and on
 		// every world, the Earth's off, from the Moon's answer.)
 		const W = on => ( { on, total: 0 } );
-		assert.deepEqual( await online( tight, Date.now() ), { on: false, total: 0, areas: [], moon: 0, worlds: { earth: W( false ), moon: W( true ), mars: W( true ), vesta: W( true ), ceres: W( true ), mercury: W( true ), venus: W( true ), phobos: W( true ) } } );
+		assert.deepEqual( await online( tight, Date.now() ), { on: false, total: 0, areas: [], moon: 0, worlds: { earth: W( false ), moon: W( true ), mars: W( true ), vesta: W( true ), ceres: W( true ), mercury: W( true ), venus: W( true ), phobos: W( true ), pluto: W( true ), charon: W( true ), enceladus: W( true ) } } );
 
 	} );
 
@@ -2135,7 +2250,7 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 
 			const res = await room.fetch( { headers } );
 			assert.equal( res.status, 101 );
-			assert.equal( res.headers[ 'Sec-WebSocket-Protocol' ], version === 6 ? PROTOCOL_PHOBOS : version === 5 ? PROTOCOL_VENUS : version === 4 ? PROTOCOL_MERCURY : version === 3 ? PROTOCOL_ALL : version === 2 ? PROTOCOL_WORLDS : PROTOCOL );
+			assert.equal( res.headers[ 'Sec-WebSocket-Protocol' ], version === 8 ? PROTOCOL_ENCELADUS : version === 7 ? PROTOCOL_PLUTO : version === 6 ? PROTOCOL_PHOBOS : version === 5 ? PROTOCOL_VENUS : version === 4 ? PROTOCOL_MERCURY : version === 3 ? PROTOCOL_ALL : version === 2 ? PROTOCOL_WORLDS : PROTOCOL );
 
 		} finally {
 
@@ -3773,7 +3888,7 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		// Its spend: Mercury's alone, with every budget said.
 		await drive( area, ctx, ann, REPORT_MS + 5 * SECOND, [ ben ], step => worldCarAt( 'mercury', { north: step, speed: 5 } ) );
 		const [ report ] = limits.full;
-		assert.deepEqual( report.budgets, { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 } );
+		assert.deepEqual( report.budgets, { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000, pluto: 1000, charon: 1000, enceladus: 1000 } );
 		assert.deepEqual( [ 'earth', 'moon', 'mars', 'vesta', 'ceres' ].map( w => report.amounts[ w ] ?? 0 ), [ 0, 0, 0, 0, 0 ] );
 		assert.ok( report.amounts.mercury > 2 * COST.connect + COST.alarm + COST.report, JSON.stringify( report.amounts ) );
 		assert.equal( report.online.room, CALORIS_AREA );
@@ -3832,7 +3947,7 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		// Its spend: Venus's alone, with every budget said.
 		await drive( area, ctx, ann, REPORT_MS + 5 * SECOND, [ ben ], step => worldCarAt( 'venus', { north: step, speed: 5 } ) );
 		const [ report ] = limits.full;
-		assert.deepEqual( report.budgets, { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 } );
+		assert.deepEqual( report.budgets, { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000, pluto: 1000, charon: 1000, enceladus: 1000 } );
 		assert.deepEqual( [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' ].map( w => report.amounts[ w ] ?? 0 ), [ 0, 0, 0, 0, 0, 0 ] );
 		assert.ok( report.amounts.venus > 2 * COST.connect + COST.alarm + COST.report, JSON.stringify( report.amounts ) );
 		assert.equal( report.online.room, MAAT_AREA );
@@ -3888,7 +4003,7 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		// Its spend: Phobos's alone, with every budget said.
 		await drive( area, ctx, pia, REPORT_MS + 5 * SECOND, [ ben ], step => worldCarAt( 'phobos', { north: step, speed: 5 } ) );
 		const [ report ] = limits.full;
-		assert.deepEqual( report.budgets, { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 } );
+		assert.deepEqual( report.budgets, { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000, pluto: 1000, charon: 1000, enceladus: 1000 } );
 		assert.deepEqual( [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ].map( w => report.amounts[ w ] ?? 0 ), [ 0, 0, 0, 0, 0, 0, 0 ] );
 		assert.ok( report.amounts.phobos > 2 * COST.connect + COST.alarm + COST.report, JSON.stringify( report.amounts ) );
 		assert.equal( report.online.room, STICKNEY_AREA );
@@ -3918,6 +4033,174 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 
 	} );
 
+	test( 'v7: a Pluto area\'s room answers v7, takes Pluto places and cars in Pluto\'s frame, and spends Pluto\'s budget alone; in a party a v7 page hears a Pluto driver\'s world, place and car, a v6 (or older) page only that they\'re on the globe; a v6 page saying it\'s on Pluto is on the Earth', async () => {
+
+		const limits = limitsStub();
+		const ctx = runtime();
+		const area = new DriveRoom( ctx, { LIMITS: limits.binding } );
+		const pia = await hello( area, ctx, { name: SPUTNIK_AREA, version: 7, from: 'from-pia' }, helloOn( 'pluto' ) );
+		const ben = await hello( area, ctx, { name: SPUTNIK_AREA, version: 7, from: 'from-ben' }, helloOn( 'pluto' ) );
+		assert.deepEqual( pia.said().map( m => [ m.t, m.player.world, m.player.place ] ), [ [ 'join', 'pluto', SPUTNIK ] ] );
+		const car = worldCarAt( 'pluto', { speed: 5 } );
+		await say( area, pia, { t: 's', s: car } );
+		assert.deepEqual( ben.said().filter( m => m.t === 'S' ).map( m => m.s[ 0 ].slice( 1, 12 ) ), [ car ] );
+		await wait( area, ctx, FLUSH_MS );
+		// The Earth's, Phobos's or Charon's states, or one flown out of Pluto's band: no car there.
+		for ( const wrong of [ carAt( 46.5725, 8.4153 ), worldCarAt( 'phobos' ), worldCarAt( 'charon' ), worldCarAt( 'pluto', { height: 40000 } ) ] ) {
+
+			await say( area, pia, { t: 's', s: wrong } );
+			await wait( area, ctx, FLUSH_MS );
+			await ping( area, ben );
+			assert.deepEqual( ben.said().filter( m => m.t === 'S' ), [] );
+			assert.equal( pia.closedWith, null );
+
+		}
+
+		// Its spend: Pluto's alone, with every budget said.
+		await drive( area, ctx, pia, REPORT_MS + 5 * SECOND, [ ben ], step => worldCarAt( 'pluto', { north: step, speed: 5 } ) );
+		const [ report ] = limits.full;
+		assert.deepEqual( report.budgets, { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000, pluto: 1000, charon: 1000, enceladus: 1000 } );
+		assert.deepEqual( [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'charon' ].map( w => report.amounts[ w ] ?? 0 ), [ 0, 0, 0, 0, 0, 0, 0, 0, 0 ] );
+		assert.ok( report.amounts.pluto > 2 * COST.connect + COST.alarm + COST.report, JSON.stringify( report.amounts ) );
+		assert.equal( report.online.room, SPUTNIK_AREA );
+
+		// A party: Pia on Pluto (v7); v7 and v6 pages on the Earth.
+		const partyCtx = runtime();
+		const room = new DriveRoom( partyCtx, { LIMITS: limitsStub().binding } );
+		const v6 = await hello( room, partyCtx, { version: 6 } );
+		const v7 = await hello( room, partyCtx, { version: 7 } );
+		const pip = await hello( room, partyCtx, { version: 7, world: 'pluto' }, helloOn( 'pluto' ) );
+		const joinOf = ws => ws.said().find( m => m.t === 'join' && m.player.pid === pip.pid ).player;
+		const seen = ( { world, place, away } ) => ( { world, place, away } );
+		assert.deepEqual( seen( joinOf( v7 ) ), { world: 'pluto', place: SPUTNIK, away: false } );
+		assert.deepEqual( seen( joinOf( v6 ) ), { world: undefined, place: null, away: true } );
+		// Her car: to the v7 page alone.
+		await say( room, pip, { t: 's', s: worldCarAt( 'pluto' ) } );
+		await wait( room, partyCtx, FLUSH_MS );
+		assert.deepEqual( v7.said().map( m => m.t ), [ 'S' ] );
+		assert.deepEqual( v6.said(), [] );
+		// The v7 Earth page to the Earth's globe looking at Pluto's: v7 pages hear the globe; v6 a plain away.
+		await say( room, v7, { t: 'away', world: 'earth', globe: 'pluto' } );
+		assert.deepEqual( pip.said(), [ { t: 'away', pid: v7.pid, globe: 'pluto' } ] );
+		assert.deepEqual( v6.said(), [ { t: 'away', pid: v7.pid } ] );
+		// A v6 page saying it's on Pluto is not on Pluto (a world it doesn't know): an Earth place.
+		await say( room, v6, { t: 'place', place: { ...SPUTNIK, height: 100 } } );
+		assert.deepEqual( pip.said().filter( m => m.t === 'place' ).map( m => [ m.pid, m.place.world ] ), [ [ v6.pid, undefined ] ] );
+
+	} );
+
+	test( 'v7: a Charon area\'s room answers v7, takes Charon places and cars in Charon\'s frame, and spends Charon\'s budget alone; in a party a v7 page hears a Charon driver\'s world, place and car, a v6 (or older) page only that they\'re on the globe; a v6 page saying it\'s on Charon is on the Earth', async () => {
+
+		const limits = limitsStub();
+		const ctx = runtime();
+		const area = new DriveRoom( ctx, { LIMITS: limits.binding } );
+		const pia = await hello( area, ctx, { name: KUBRICK_AREA, version: 7, from: 'from-pia' }, helloOn( 'charon' ) );
+		const ben = await hello( area, ctx, { name: KUBRICK_AREA, version: 7, from: 'from-ben' }, helloOn( 'charon' ) );
+		assert.deepEqual( pia.said().map( m => [ m.t, m.player.world, m.player.place ] ), [ [ 'join', 'charon', KUBRICK ] ] );
+		const car = worldCarAt( 'charon', { speed: 5 } );
+		await say( area, pia, { t: 's', s: car } );
+		assert.deepEqual( ben.said().filter( m => m.t === 'S' ).map( m => m.s[ 0 ].slice( 1, 12 ) ), [ car ] );
+		await wait( area, ctx, FLUSH_MS );
+		// The Earth's, Phobos's or Pluto's states, or one flown out of Charon's band: no car there.
+		for ( const wrong of [ carAt( 46.5725, 8.4153 ), worldCarAt( 'phobos' ), worldCarAt( 'pluto' ), worldCarAt( 'charon', { height: 60000 } ) ] ) {
+
+			await say( area, pia, { t: 's', s: wrong } );
+			await wait( area, ctx, FLUSH_MS );
+			await ping( area, ben );
+			assert.deepEqual( ben.said().filter( m => m.t === 'S' ), [] );
+			assert.equal( pia.closedWith, null );
+
+		}
+
+		// Its spend: Charon's alone, with every budget said.
+		await drive( area, ctx, pia, REPORT_MS + 5 * SECOND, [ ben ], step => worldCarAt( 'charon', { north: step, speed: 5 } ) );
+		const [ report ] = limits.full;
+		assert.deepEqual( report.budgets, { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000, pluto: 1000, charon: 1000, enceladus: 1000 } );
+		assert.deepEqual( [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto' ].map( w => report.amounts[ w ] ?? 0 ), [ 0, 0, 0, 0, 0, 0, 0, 0, 0 ] );
+		assert.ok( report.amounts.charon > 2 * COST.connect + COST.alarm + COST.report, JSON.stringify( report.amounts ) );
+		assert.equal( report.online.room, KUBRICK_AREA );
+
+		// A party: Pia on Charon (v7); v7 and v6 pages on the Earth.
+		const partyCtx = runtime();
+		const room = new DriveRoom( partyCtx, { LIMITS: limitsStub().binding } );
+		const v6 = await hello( room, partyCtx, { version: 6 } );
+		const v7 = await hello( room, partyCtx, { version: 7 } );
+		const pip = await hello( room, partyCtx, { version: 7, world: 'charon' }, helloOn( 'charon' ) );
+		const joinOf = ws => ws.said().find( m => m.t === 'join' && m.player.pid === pip.pid ).player;
+		const seen = ( { world, place, away } ) => ( { world, place, away } );
+		assert.deepEqual( seen( joinOf( v7 ) ), { world: 'charon', place: KUBRICK, away: false } );
+		assert.deepEqual( seen( joinOf( v6 ) ), { world: undefined, place: null, away: true } );
+		// Her car: to the v7 page alone.
+		await say( room, pip, { t: 's', s: worldCarAt( 'charon' ) } );
+		await wait( room, partyCtx, FLUSH_MS );
+		assert.deepEqual( v7.said().map( m => m.t ), [ 'S' ] );
+		assert.deepEqual( v6.said(), [] );
+		// The v7 Earth page to the Earth's globe looking at Charon's: v7 pages hear the globe; v6 a plain away.
+		await say( room, v7, { t: 'away', world: 'earth', globe: 'charon' } );
+		assert.deepEqual( pip.said(), [ { t: 'away', pid: v7.pid, globe: 'charon' } ] );
+		assert.deepEqual( v6.said(), [ { t: 'away', pid: v7.pid } ] );
+		// A v6 page saying it's on Charon is not on Charon (a world it doesn't know): an Earth place.
+		await say( room, v6, { t: 'place', place: { ...KUBRICK, height: 100 } } );
+		assert.deepEqual( pip.said().filter( m => m.t === 'place' ).map( m => [ m.pid, m.place.world ] ), [ [ v6.pid, undefined ] ] );
+
+	} );
+
+	test( 'v8: an Enceladus area\'s room answers v8, takes Enceladus places and cars in Enceladus\'s frame, and spends Enceladus\'s budget alone; in a party a v8 page hears an Enceladus driver\'s world, place and car, a v7 (or older) page only that they\'re on the globe; a v7 page saying it\'s on Enceladus is on the Earth', async () => {
+
+		const limits = limitsStub();
+		const ctx = runtime();
+		const area = new DriveRoom( ctx, { LIMITS: limits.binding } );
+		const pia = await hello( area, ctx, { name: SAMARKAND_AREA, version: 8, from: 'from-pia' }, helloOn( 'enceladus' ) );
+		const ben = await hello( area, ctx, { name: SAMARKAND_AREA, version: 8, from: 'from-ben' }, helloOn( 'enceladus' ) );
+		assert.deepEqual( pia.said().map( m => [ m.t, m.player.world, m.player.place ] ), [ [ 'join', 'enceladus', SAMARKAND ] ] );
+		const car = worldCarAt( 'enceladus', { speed: 5 } );
+		await say( area, pia, { t: 's', s: car } );
+		assert.deepEqual( ben.said().filter( m => m.t === 'S' ).map( m => m.s[ 0 ].slice( 1, 12 ) ), [ car ] );
+		await wait( area, ctx, FLUSH_MS );
+		// The Earth's, Charon's or Pluto's states, or one flown out of Enceladus's band: no car there.
+		for ( const wrong of [ carAt( 46.5725, 8.4153 ), worldCarAt( 'charon' ), worldCarAt( 'pluto' ), worldCarAt( 'enceladus', { height: 60000 } ) ] ) {
+
+			await say( area, pia, { t: 's', s: wrong } );
+			await wait( area, ctx, FLUSH_MS );
+			await ping( area, ben );
+			assert.deepEqual( ben.said().filter( m => m.t === 'S' ), [] );
+			assert.equal( pia.closedWith, null );
+
+		}
+
+		// Its spend: Enceladus's alone, with every budget said.
+		await drive( area, ctx, pia, REPORT_MS + 5 * SECOND, [ ben ], step => worldCarAt( 'enceladus', { north: step, speed: 5 } ) );
+		const [ report ] = limits.full;
+		assert.deepEqual( report.budgets, { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000, pluto: 1000, charon: 1000, enceladus: 1000 } );
+		assert.deepEqual( [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon' ].map( w => report.amounts[ w ] ?? 0 ), [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ] );
+		assert.ok( report.amounts.enceladus > 2 * COST.connect + COST.alarm + COST.report, JSON.stringify( report.amounts ) );
+		assert.equal( report.online.room, SAMARKAND_AREA );
+
+		// A party: Pia on Enceladus (v8); v8 and v7 pages on the Earth.
+		const partyCtx = runtime();
+		const room = new DriveRoom( partyCtx, { LIMITS: limitsStub().binding } );
+		const v7 = await hello( room, partyCtx, { version: 7 } );
+		const v8 = await hello( room, partyCtx, { version: 8 } );
+		const pip = await hello( room, partyCtx, { version: 8, world: 'enceladus' }, helloOn( 'enceladus' ) );
+		const joinOf = ws => ws.said().find( m => m.t === 'join' && m.player.pid === pip.pid ).player;
+		const seen = ( { world, place, away } ) => ( { world, place, away } );
+		assert.deepEqual( seen( joinOf( v8 ) ), { world: 'enceladus', place: SAMARKAND, away: false } );
+		assert.deepEqual( seen( joinOf( v7 ) ), { world: undefined, place: null, away: true } );
+		// Her car: to the v8 page alone.
+		await say( room, pip, { t: 's', s: worldCarAt( 'enceladus' ) } );
+		await wait( room, partyCtx, FLUSH_MS );
+		assert.deepEqual( v8.said().map( m => m.t ), [ 'S' ] );
+		assert.deepEqual( v7.said(), [] );
+		// The v8 Earth page to the Earth's globe looking at Enceladus's: v8 pages hear the globe; v7 a plain away.
+		await say( room, v8, { t: 'away', world: 'earth', globe: 'enceladus' } );
+		assert.deepEqual( pip.said(), [ { t: 'away', pid: v8.pid, globe: 'enceladus' } ] );
+		assert.deepEqual( v7.said(), [ { t: 'away', pid: v8.pid } ] );
+		// A v7 page saying it's on Enceladus is not on Enceladus (a world it doesn't know): an Earth place.
+		await say( room, v7, { t: 'place', place: { ...SAMARKAND, height: 100 } } );
+		assert.deepEqual( pip.said().filter( m => m.t === 'place' ).map( m => [ m.pid, m.place.world ] ), [ [ v7.pid, undefined ] ] );
+
+	} );
+
 	test( 'a far area\'s room spends only its own world\'s budget (amounts by world, every budget said, with the floor); its world spent closes everyone in it (BUDGET_SPENT); switched off there alone: WORLD_OFF, not \'off\'', async () => {
 
 		const limits = limitsStub();
@@ -3928,7 +4211,7 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		await drive( room, ctx, ann, REPORT_MS + 5 * SECOND, [ ben ], step => worldCarAt( 'vesta', { north: step, speed: 5 } ) );
 		assert.equal( limits.full.length, 1 );
 		const [ report ] = limits.full;
-		assert.deepEqual( report.budgets, { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 } );
+		assert.deepEqual( report.budgets, { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000, pluto: 1000, charon: 1000, enceladus: 1000 } );
 		assert.equal( report.floor, 1000 );
 		assert.deepEqual( [ report.amounts.earth, report.amounts.moon, report.amounts.mars ?? 0, report.amounts.ceres ?? 0, report.amounts.mercury ?? 0 ], [ 0, 0, 0, 0, 0 ] );
 		assert.ok( report.amounts.vesta > 2 * COST.connect + COST.alarm + COST.report, JSON.stringify( report.amounts ) );
@@ -3938,10 +4221,10 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		// (And the legacy amount, the Earth's, nothing.)
 		assert.deepEqual( [ limits.reports[ 0 ].amount, limits.reports[ 0 ].moon ], [ 0, 0 ] );
 		// Mars spent: nothing here; Vesta spent: both closed for the budget.
-		limits.worlds = { mars: { open: false }, vesta: { open: true }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true } };
+		limits.worlds = { mars: { open: false }, vesta: { open: true }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true }, pluto: { open: true }, charon: { open: true }, enceladus: { open: true } };
 		await drive( room, ctx, ann, REPORT_MS, [ ben ], step => worldCarAt( 'vesta', { north: step, speed: 5 } ) );
 		assert.deepEqual( [ ann.closedWith, ben.closedWith ], [ null, null ] );
-		limits.worlds = { mars: { open: false }, vesta: { open: false }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true } };
+		limits.worlds = { mars: { open: false }, vesta: { open: false }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true }, pluto: { open: true }, charon: { open: true }, enceladus: { open: true } };
 		await drive( room, ctx, ann, REPORT_MS, [ ben ], step => worldCarAt( 'vesta', { north: step, speed: 5 } ) );
 		assert.deepEqual( [ ann.closedWith, ben.closedWith ], [ { code: CLOSE.off, reason: BUDGET_SPENT }, { code: CLOSE.off, reason: BUDGET_SPENT } ] );
 
@@ -3953,7 +4236,7 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		await ping( ceresOff, cal );
 		assert.deepEqual( cal.closedWith, { code: CLOSE.off, reason: WORLD_OFF } );
 		const allCtx = runtime();
-		const allOff = new DriveRoom( allCtx, { LIMITS: limits.binding, LIVE_DAILY_BUDGET: '0', LIVE_MOON_DAILY_BUDGET: '0', LIVE_MARS_DAILY_BUDGET: '0', LIVE_VESTA_DAILY_BUDGET: '0', LIVE_CERES_DAILY_BUDGET: '0', LIVE_MERCURY_DAILY_BUDGET: '0', LIVE_VENUS_DAILY_BUDGET: '0', LIVE_PHOBOS_DAILY_BUDGET: '0' } );
+		const allOff = new DriveRoom( allCtx, { LIMITS: limits.binding, LIVE_DAILY_BUDGET: '0', LIVE_MOON_DAILY_BUDGET: '0', LIVE_MARS_DAILY_BUDGET: '0', LIVE_VESTA_DAILY_BUDGET: '0', LIVE_CERES_DAILY_BUDGET: '0', LIVE_MERCURY_DAILY_BUDGET: '0', LIVE_VENUS_DAILY_BUDGET: '0', LIVE_PHOBOS_DAILY_BUDGET: '0', LIVE_PLUTO_DAILY_BUDGET: '0', LIVE_CHARON_DAILY_BUDGET: '0', LIVE_ENCELADUS_DAILY_BUDGET: '0' } );
 		const dee = await arrive( allOff, allCtx, { name: OCCATOR_AREA, version: 3 } );
 		await ping( allOff, dee );
 		assert.deepEqual( dee.closedWith, { code: CLOSE.off, reason: 'off' } );
@@ -3968,7 +4251,7 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		const max = await hello( room, ctx, { version: 3, world: 'mars', from: 'from-x' }, helloOn( 'mars' ) );
 		const old = await hello( room, ctx, { version: 2, from: 'from-y' } );
 		const friend = await hello( room, ctx, { version: 3, from: 'from-z' } );
-		limits.over = { earth: [ 'from-y' ], moon: [], mars: [ 'from-x' ], vesta: [], ceres: [], mercury: [], venus: [], phobos: [] };
+		limits.over = { earth: [ 'from-y' ], moon: [], mars: [ 'from-x' ], vesta: [], ceres: [], mercury: [], venus: [], phobos: [], pluto: [], charon: [], enceladus: [] };
 		await drive( room, ctx, friend, REPORT_MS + 5 * SECOND, [ max, old ] );
 		assert.deepEqual( max.closedWith, { code: CLOSE.off, reason: SHARE_SPENT } );
 		assert.deepEqual( old.closedWith, { code: CLOSE.rate, reason: 'too much from here today' } );
@@ -4014,7 +4297,7 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 
 	} );
 
-	test( '/api/live with v3 to v6: exactly [ v3, v2, v1, token ], [ v4, v3, v2, v1, token ], [ v5, v4, v3, v2, v1, token ] or [ v6, v5, v4, v3, v2, v1, token ]; Phobos\'s areas only for a v6 page; Venus\'s only for a v5 or v6 page; Mars\'s, Vesta\'s and Ceres\'s areas only for a v3 or v4 page (v1 and v2 a 400), Mercury\'s only for a v4 page (v3 too a 400); ?world= any world the version knows; the room told the version and world; a far world switched off, 503', async () => {
+	test( '/api/live with v3 to v8: exactly [ v3, v2, v1, token ], [ v4, v3, v2, v1, token ], [ v5, v4, v3, v2, v1, token ], [ v6, ..., token ], [ v7, v6, ..., token ] or [ v8, v7, ..., token ]; Enceladus\'s areas only for a v8 page; Pluto\'s and Charon\'s only for a v7 or v8 page; Phobos\'s only for a v6 to v8 page; Venus\'s only for a v5 or v6 page; Mars\'s, Vesta\'s and Ceres\'s areas only for a v3 or v4 page (v1 and v2 a 400), Mercury\'s only for a v4 page (v3 too a 400); ?world= any world the version knows; the room told the version and world; a far world switched off, 503', async () => {
 
 		const asked = [];
 		const limits = { liveOpen: async options => ( asked.push( options ), { open: true, spent: 0, seq: 1, was: null, closed: [], over: [] } ) };
@@ -4046,7 +4329,9 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		const v4 = [ PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ];
 		const v5 = [ PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ];
 		const v6 = [ PROTOCOL_PHOBOS, ...v5 ];
-		assert.deepEqual( v6, PAGE_PROTOCOLS );
+		const v7 = [ PROTOCOL_PLUTO, ...v6 ];
+		const v8 = [ PROTOCOL_ENCELADUS, ...v7 ];
+		assert.deepEqual( v8, PAGE_PROTOCOLS );
 		for ( const area of [ GALE_AREA, RHEASILVIA_AREA, OCCATOR_AREA ] ) {
 
 			assert.deepEqual( [ await open( area, v1 ), await open( area, v2 ) ], [ 400, 400 ], area );
@@ -4073,6 +4358,28 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		assert.deepEqual( await Promise.all( [ v1, v2, v3, v4, v5 ].map( offer => open( STICKNEY_AREA, offer ) ) ), [ 400, 400, 400, 400, 400 ] );
 		assert.equal( await open( STICKNEY_AREA, v6 ), 101 );
 		assert.deepEqual( [ handed.at( - 1 ).name, handed.at( - 1 ).headers[ 'x-live-version' ], handed.at( - 1 ).headers[ 'x-live-world' ] ], [ STICKNEY_AREA, '6', 'phobos' ] );
+		assert.equal( await open( STICKNEY_AREA, v7 ), 101 );
+		assert.deepEqual( [ handed.at( - 1 ).name, handed.at( - 1 ).headers[ 'x-live-version' ] ], [ STICKNEY_AREA, '7' ] );
+		// Pluto's and Charon's areas: v7 alone.
+		for ( const [ area, world ] of [ [ SPUTNIK_AREA, 'pluto' ], [ KUBRICK_AREA, 'charon' ] ] ) {
+
+			assert.deepEqual( await Promise.all( [ v1, v2, v3, v4, v5, v6 ].map( offer => open( area, offer ) ) ), [ 400, 400, 400, 400, 400, 400 ], area );
+			assert.equal( await open( area, v7 ), 101 );
+			assert.deepEqual( [ handed.at( - 1 ).name, handed.at( - 1 ).headers[ 'x-live-version' ], handed.at( - 1 ).headers[ 'x-live-world' ] ], [ area, '7', world ] );
+			// v7 without v6, v7 after v6, v7 alone.
+			for ( const offer of [ [ PROTOCOL_PLUTO, ...v5 ], [ PROTOCOL_PHOBOS, PROTOCOL_PLUTO, ...v5 ], [ PROTOCOL_PLUTO ] ] ) assert.equal( await open( area, offer ), 400, offer.join() );
+			assert.equal( await open( area, v8 ), 101 );
+			assert.deepEqual( [ handed.at( - 1 ).name, handed.at( - 1 ).headers[ 'x-live-version' ] ], [ area, '8' ] );
+
+		}
+
+		// Enceladus's areas: v8 alone.
+		assert.deepEqual( await Promise.all( [ v1, v2, v3, v4, v5, v6, v7 ].map( offer => open( SAMARKAND_AREA, offer ) ) ), [ 400, 400, 400, 400, 400, 400, 400 ] );
+		assert.equal( await open( SAMARKAND_AREA, v8 ), 101 );
+		assert.deepEqual( [ handed.at( - 1 ).name, handed.at( - 1 ).headers[ 'x-live-version' ], handed.at( - 1 ).headers[ 'x-live-world' ] ], [ SAMARKAND_AREA, '8', 'enceladus' ] );
+		// v8 without v7, v8 after v7, v8 alone.
+		for ( const offer of [ [ PROTOCOL_ENCELADUS, ...v6 ], [ PROTOCOL_PLUTO, PROTOCOL_ENCELADUS, ...v6 ], [ PROTOCOL_ENCELADUS ] ] ) assert.equal( await open( SAMARKAND_AREA, offer ), 400, offer.join() );
+
 		// Malformed offers: v3 without v2, v3 last, v2 first with v3 after; v4 without v3, v4 after v3,
 		// v4 alone.
 		for ( const offer of [ [ PROTOCOL_ALL, PROTOCOL ], [ PROTOCOL_WORLDS, PROTOCOL_ALL, PROTOCOL ], [ PROTOCOL_ALL ] ] ) assert.equal( await open( GALE_AREA, offer ), 400, offer.join() );
@@ -4091,7 +4398,18 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		assert.deepEqual( [ handed.at( - 1 ).headers[ 'x-live-version' ], handed.at( - 1 ).headers[ 'x-live-world' ] ], [ '5', 'venus' ] );
 		assert.equal( await open( 'party:ABCDEFG', v6, { world: 'phobos' } ), 101 );
 		assert.deepEqual( [ handed.at( - 1 ).headers[ 'x-live-version' ], handed.at( - 1 ).headers[ 'x-live-world' ] ], [ '6', 'phobos' ] );
-		assert.deepEqual( [ await open( 'party:ABCDEFG', v2, { world: 'vesta' } ), await open( 'party:ABCDEFG', v3, { world: 'pluto' } ), await open( 'party:ABCDEFG', v1, { world: 'moon' } ), await open( 'party:ABCDEFG', v3, { world: 'mercury' } ), await open( 'party:ABCDEFG', v4, { world: 'venus' } ), await open( 'party:ABCDEFG', v5, { world: 'phobos' } ) ], [ 400, 400, 400, 400, 400, 400 ] );
+		for ( const world of [ 'pluto', 'charon' ] ) {
+
+			assert.equal( await open( 'party:ABCDEFG', v6, { world } ), 400, world );
+			assert.equal( await open( 'party:ABCDEFG', v7, { world } ), 101, world );
+			assert.deepEqual( [ handed.at( - 1 ).headers[ 'x-live-version' ], handed.at( - 1 ).headers[ 'x-live-world' ] ], [ '7', world ] );
+
+		}
+
+		assert.equal( await open( 'party:ABCDEFG', v7, { world: 'enceladus' } ), 400 );
+		assert.equal( await open( 'party:ABCDEFG', v8, { world: 'enceladus' } ), 101 );
+		assert.deepEqual( [ handed.at( - 1 ).headers[ 'x-live-version' ], handed.at( - 1 ).headers[ 'x-live-world' ] ], [ '8', 'enceladus' ] );
+		assert.deepEqual( [ await open( 'party:ABCDEFG', v2, { world: 'vesta' } ), await open( 'party:ABCDEFG', v3, { world: 'eris' } ), await open( 'party:ABCDEFG', v1, { world: 'moon' } ), await open( 'party:ABCDEFG', v3, { world: 'mercury' } ), await open( 'party:ABCDEFG', v4, { world: 'venus' } ), await open( 'party:ABCDEFG', v5, { world: 'phobos' } ) ], [ 400, 400, 400, 400, 400, 400 ] );
 		// v1 and v2 as before: the Moon's area for v2, the Earth's for both.
 		assert.equal( await open( TYCHO_AREA, v2 ), 101 );
 		assert.equal( handed.at( - 1 ).headers[ 'x-live-version' ], '2' );
@@ -4099,7 +4417,7 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		assert.equal( handed.at( - 1 ).headers[ 'x-live-version' ], '1' );
 		// The connection's ask is the world's own, with every budget and the floor.
 		const vestaAsk = asked.find( a => a.world === 'vesta' );
-		assert.deepEqual( [ vestaAsk.budgets, vestaAsk.floor, vestaAsk.share ], [ { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 }, 1000, 8 ] );
+		assert.deepEqual( [ vestaAsk.budgets, vestaAsk.floor, vestaAsk.share ], [ { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000, pluto: 1000, charon: 1000, enceladus: 1000 }, 1000, 8 ] );
 		// Mars switched off: 503 there, Vesta still let in.
 		const asks = asked.length;
 		assert.equal( await open( GALE_AREA, v3, { more: { LIVE_MARS_DAILY_BUDGET: '0' } } ), 503 );
@@ -4112,8 +4430,8 @@ describe( 'A room, here on a stand-in for the runtime', () => {
 		assert.equal( await open( MAAT_AREA, v5, { more: { LIVE_VENUS_DAILY_BUDGET: '0' } } ), 503 );
 		assert.equal( await open( CALORIS_AREA, v5, { more: { LIVE_VENUS_DAILY_BUDGET: '0' } } ), 101 );
 		// And Phobos's (LIVE_PHOBOS_DAILY_BUDGET): 503 there, Venus still let in.
-		assert.equal( await open( STICKNEY_AREA, v6, { more: { LIVE_PHOBOS_DAILY_BUDGET: '0' } } ), 503 );
-		assert.equal( await open( MAAT_AREA, v6, { more: { LIVE_PHOBOS_DAILY_BUDGET: '0' } } ), 101 );
+		assert.equal( await open( STICKNEY_AREA, v6, { more: { LIVE_PHOBOS_DAILY_BUDGET: '0', LIVE_PLUTO_DAILY_BUDGET: '0', LIVE_CHARON_DAILY_BUDGET: '0', LIVE_ENCELADUS_DAILY_BUDGET: '0' } } ), 503 );
+		assert.equal( await open( MAAT_AREA, v6, { more: { LIVE_PHOBOS_DAILY_BUDGET: '0', LIVE_PLUTO_DAILY_BUDGET: '0', LIVE_CHARON_DAILY_BUDGET: '0', LIVE_ENCELADUS_DAILY_BUDGET: '0' } } ), 101 );
 
 	} );
 } );
@@ -4654,12 +4972,12 @@ describe( 'The page\'s side (src/drive-app/live.js), here on stand-ins for the b
 	// that world's spot), on world(); config: what /api/config said.
 	function pageOnWorlds( { world = () => 'earth', closed = [], config = null, answers = null } = {} ) {
 
-		configs = answers ?? [ config ?? { live: true, liveMoon: true, liveWorlds: { earth: { open: true }, moon: { open: true }, mars: { open: true }, vesta: { open: true }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true } } } ];
+		configs = answers ?? [ config ?? { live: true, liveMoon: true, liveWorlds: { earth: { open: true }, moon: { open: true }, mars: { open: true }, vesta: { open: true }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true }, pluto: { open: true }, charon: { open: true }, enceladus: { open: true } } } ];
 		asked = 0;
 		sockets.length = 0;
 		const group = () => ( { matrixWorld: new Matrix4(), updateWorldMatrix() {} } );
 		const spot = where => ( { getPositionToCartographic: ( p, out ) => Object.assign( out, { lat: where.lat * Math.PI / 180, lon: where.lon * Math.PI / 180, height: where.height } ) } );
-		const bodies = { moon: { group: group(), ellipsoid: spot( TYCHO ) }, mars: { group: group(), ellipsoid: spot( GALE ) }, vesta: { group: group(), ellipsoid: spot( RHEASILVIA ) }, ceres: { group: group(), ellipsoid: spot( OCCATOR ) }, mercury: { group: group(), ellipsoid: spot( CALORIS ) }, venus: { group: group(), ellipsoid: spot( MAAT ) }, phobos: { group: group(), ellipsoid: spot( STICKNEY ) } };
+		const bodies = { moon: { group: group(), ellipsoid: spot( TYCHO ) }, mars: { group: group(), ellipsoid: spot( GALE ) }, vesta: { group: group(), ellipsoid: spot( RHEASILVIA ) }, ceres: { group: group(), ellipsoid: spot( OCCATOR ) }, mercury: { group: group(), ellipsoid: spot( CALORIS ) }, venus: { group: group(), ellipsoid: spot( MAAT ) }, phobos: { group: group(), ellipsoid: spot( STICKNEY ) }, pluto: { group: group(), ellipsoid: spot( SPUTNIK ) }, charon: { group: group(), ellipsoid: spot( KUBRICK ) }, enceladus: { group: group(), ellipsoid: spot( SAMARKAND ) } };
 		const live = createLive( { earth: group(), ellipsoid: spot( PAD ), bodies, world, closed, visit: TOKEN, player: () => null, ride: { vehicle: 'go-kart', look: {} } } );
 		const pivot = new Object3D();
 		const velocity = new Vector3();
@@ -4681,24 +4999,24 @@ describe( 'The page\'s side (src/drive-app/live.js), here on stand-ins for the b
 	test( 'v3 on Mars: its area\'s room is Mars\'s, the page offers v5 (and v4 and v3 before it) and, its room answering v3, says Mars as its world; a party from Mars says &world=mars; friends\' worlds and globes are read as v3 knows them; its car goes in Mars\'s frame, theirs checked in theirs', async () => {
 
 		const { worldsOf } = await import( '../src/drive-app/live.js' );
-		const all = { liveWorlds: { earth: { open: true }, moon: { open: true }, mars: { open: true }, vesta: { open: true }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true } } };
-		assert.deepEqual( worldsOf( all ), { earth: 'open', moon: 'open', mars: 'open', vesta: 'open', ceres: 'open', mercury: 'open', venus: 'open', phobos: 'open' } );
-		assert.deepEqual( worldsOf( { liveWorlds: { ...all.liveWorlds, vesta: { open: false, reason: BUDGET_SPENT }, ceres: { open: false } } } ), { earth: 'open', moon: 'open', mars: 'open', vesta: 'spent', ceres: 'off', mercury: 'open', venus: 'open', phobos: 'open' } );
+		const all = { liveWorlds: { earth: { open: true }, moon: { open: true }, mars: { open: true }, vesta: { open: true }, ceres: { open: true }, mercury: { open: true }, venus: { open: true }, phobos: { open: true }, pluto: { open: true }, charon: { open: true }, enceladus: { open: true } } };
+		assert.deepEqual( worldsOf( all ), { earth: 'open', moon: 'open', mars: 'open', vesta: 'open', ceres: 'open', mercury: 'open', venus: 'open', phobos: 'open', pluto: 'open', charon: 'open', enceladus: 'open' } );
+		assert.deepEqual( worldsOf( { liveWorlds: { ...all.liveWorlds, vesta: { open: false, reason: BUDGET_SPENT }, ceres: { open: false } } } ), { earth: 'open', moon: 'open', mars: 'open', vesta: 'spent', ceres: 'off', mercury: 'open', venus: 'open', phobos: 'open', pluto: 'open', charon: 'open', enceladus: 'open' } );
 		// A Worker from before Mercury had drivers (no mercury or venus in liveWorlds): both off.
-		const five = Object.fromEntries( Object.entries( all.liveWorlds ).filter( ( [ w ] ) => w !== 'mercury' && w !== 'venus' && w !== 'phobos' ) );
-		assert.deepEqual( worldsOf( { liveWorlds: five } ), { earth: 'open', moon: 'open', mars: 'open', vesta: 'open', ceres: 'open', mercury: 'off', venus: 'off', phobos: 'off' } );
+		const five = Object.fromEntries( Object.entries( all.liveWorlds ).filter( ( [ w ] ) => w !== 'mercury' && w !== 'venus' && w !== 'phobos' && w !== 'pluto' && w !== 'charon' && w !== 'enceladus' ) );
+		assert.deepEqual( worldsOf( { liveWorlds: five } ), { earth: 'open', moon: 'open', mars: 'open', vesta: 'open', ceres: 'open', mercury: 'off', venus: 'off', phobos: 'off', pluto: 'off', charon: 'off', enceladus: 'off' } );
 		// One from before Venus had them (no venus): Venus off.
-		const six = Object.fromEntries( Object.entries( all.liveWorlds ).filter( ( [ w ] ) => w !== 'venus' && w !== 'phobos' ) );
-		assert.deepEqual( worldsOf( { liveWorlds: six } ), { earth: 'open', moon: 'open', mars: 'open', vesta: 'open', ceres: 'open', mercury: 'open', venus: 'off', phobos: 'off' } );
+		const six = Object.fromEntries( Object.entries( all.liveWorlds ).filter( ( [ w ] ) => w !== 'venus' && w !== 'phobos' && w !== 'pluto' && w !== 'charon' && w !== 'enceladus' ) );
+		assert.deepEqual( worldsOf( { liveWorlds: six } ), { earth: 'open', moon: 'open', mars: 'open', vesta: 'open', ceres: 'open', mercury: 'open', venus: 'off', phobos: 'off', pluto: 'off', charon: 'off', enceladus: 'off' } );
 		// One from before Phobos had them (no phobos): Phobos off.
-		const seven = Object.fromEntries( Object.entries( all.liveWorlds ).filter( ( [ w ] ) => w !== 'phobos' ) );
-		assert.deepEqual( worldsOf( { liveWorlds: seven } ), { earth: 'open', moon: 'open', mars: 'open', vesta: 'open', ceres: 'open', mercury: 'open', venus: 'open', phobos: 'off' } );
+		const seven = Object.fromEntries( Object.entries( all.liveWorlds ).filter( ( [ w ] ) => w !== 'phobos' && w !== 'pluto' && w !== 'charon' && w !== 'enceladus' ) );
+		assert.deepEqual( worldsOf( { liveWorlds: seven } ), { earth: 'open', moon: 'open', mars: 'open', vesta: 'open', ceres: 'open', mercury: 'open', venus: 'open', phobos: 'off', pluto: 'off', charon: 'off', enceladus: 'off' } );
 		// An older Worker (no liveWorlds): the Earth and the Moon from the legacy keys, the far worlds off.
-		assert.deepEqual( worldsOf( { live: true, liveMoon: false, liveMoonReason: BUDGET_SPENT } ), { earth: 'open', moon: 'spent', mars: 'off', vesta: 'off', ceres: 'off', mercury: 'off', venus: 'off', phobos: 'off' } );
+		assert.deepEqual( worldsOf( { live: true, liveMoon: false, liveMoonReason: BUDGET_SPENT } ), { earth: 'open', moon: 'spent', mars: 'off', vesta: 'off', ceres: 'off', mercury: 'off', venus: 'off', phobos: 'off', pluto: 'off', charon: 'off', enceladus: 'off' } );
 		let world = 'mars';
 		const live = pageOnWorlds( { world: () => world } );
 		assert.equal( live.world, 'mars' );
-		assert.deepEqual( live.openWorlds(), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ] );
+		assert.deepEqual( live.openWorlds(), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] );
 		live.setPlace( GALE );
 		const area = sockets.at( - 1 );
 		assert.deepEqual( [ area.room, area.world, area.protocols ], [ GALE_AREA, null, [ ...PAGE_PROTOCOLS, TOKEN ] ] );
@@ -4712,7 +5030,7 @@ describe( 'The page\'s side (src/drive-app/live.js), here on stand-ins for the b
 			friend( 'f1', { away: true, world: 'earth', globe: 'vesta' } ),
 			friend( 'f2', { away: false, place: OCCATOR, world: 'ceres' } ),
 			friend( 'f3', { away: false, place: GALE, world: 'mars', s: marsCar } ),
-			friend( 'f4', { away: false, place: { ...FURKA, world: 'pluto' }, world: 'pluto' } ),
+			friend( 'f4', { away: false, place: { ...FURKA, world: 'eris' }, world: 'eris' } ),
 			friend( 'f5', { away: false, place: CALORIS, world: 'mercury', s: worldCarAt( 'mercury' ) } ),
 		] );
 		const p = pid => ( ( { world, globe, away } ) => ( { world, globe, away } ) )( live.players.get( pid ) );
@@ -5016,7 +5334,7 @@ describe( 'The page\'s side (src/drive-app/live.js), here on stand-ins for the b
 		// Past its share on Mars: Mars closed, with share (the page toasts SHARE_TOAST), not quiet.
 		const share = await run( SHARE_SPENT, 'mars' );
 		assert.deepEqual( share.closed, [ { world: 'mars', quiet: false, share: true } ] );
-		assert.deepEqual( [ share.ended, share.live.world, share.live.openWorlds() ], [ [], 'earth', [ 'earth', 'moon', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ] ] );
+		assert.deepEqual( [ share.ended, share.live.world, share.live.openWorlds() ], [ [], 'earth', [ 'earth', 'moon', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] ] );
 		share.live.leaveParty();
 		share.live.setNearby( false );
 		// Ceres's budget spent: closed, not quiet, no share.
@@ -5092,6 +5410,19 @@ describe( 'The page\'s side (src/drive-app/live.js), here on stand-ins for the b
 		welcome( phobosy );
 		phobosy.readyState = 3;
 		phobosy.emit( 'close', { code: CLOSE.off, reason: BUDGET_SPENT } );
+		// Then Pluto's, Charon's and Enceladus's in turn, each closed as its budget is spent.
+		for ( const [ world, protocol ] of [ [ 'pluto', PROTOCOL_PLUTO ], [ 'charon', PROTOCOL_PLUTO ], [ 'enceladus', PROTOCOL_ENCELADUS ] ] ) {
+
+			assert.equal( live.world, world );
+			const socket = sockets.at( - 1 );
+			assert.deepEqual( [ socket.room, socket.world ], [ 'party:HJKLMNP', world ] );
+			socket.open( protocol );
+			welcome( socket );
+			socket.readyState = 3;
+			socket.emit( 'close', { code: CLOSE.off, reason: BUDGET_SPENT } );
+
+		}
+
 		assert.deepEqual( [ live.world, live.ended ], [ null, 'budget' ] );
 
 	} );
@@ -5214,7 +5545,7 @@ describe( 'The globe\'s "Driving now" (src/drive-app/online.js), here on stand-i
 		const set = [];
 		const counted = [];
 		const others = [];
-		const W = ( e, m, ma, v, c, me = 0 ) => ( { earth: { on: true, total: e }, moon: { on: true, total: m }, mars: { on: true, total: ma }, vesta: { on: v !== null, total: v ?? 0 }, ceres: { on: true, total: c }, mercury: { on: true, total: me }, venus: { on: true, total: 0 }, phobos: { on: true, total: 0 } } );
+		const W = ( e, m, ma, v, c, me = 0 ) => ( { earth: { on: true, total: e }, moon: { on: true, total: m }, mars: { on: true, total: ma }, vesta: { on: v !== null, total: v ?? 0 }, ceres: { on: true, total: c }, mercury: { on: true, total: me }, venus: { on: true, total: 0 }, phobos: { on: true, total: 0 }, pluto: { on: true, total: 0 }, charon: { on: true, total: 0 }, enceladus: { on: true, total: 0 } } );
 		const answers = {
 			'/api/online?world=mars': { on: true, total: 3, areas: [ { lat: - 5.4, lon: 137.8, height: - 4500, count: 3 } ], worlds: W( 0, 0, 3, 0, 0 ) },
 			'/api/online': { on: true, total: 0, areas: [], moon: 2, worlds: W( 0, 2, 1, 4, 0, 3 ) },
@@ -5248,7 +5579,7 @@ describe( 'The globe\'s "Driving now" (src/drive-app/online.js), here on stand-i
 		await online.refresh();
 		const last = set.at( - 1 );
 		assert.deepEqual( [ last.summary, last.areas.map( a => `${ a.title } · ${ a.subtitle }` ) ], [ 'Nobody driving on the Earth right now: 9 drivers on other worlds.', [ 'On other worlds · 9 drivers' ] ] );
-		assert.deepEqual( online.worlds, { earth: { on: true, total: 0 }, moon: { on: true, total: 2 }, mars: { on: true, total: 0 }, vesta: { on: true, total: 4 }, ceres: { on: true, total: 0 }, mercury: { on: true, total: 3 }, venus: { on: true, total: 0 }, phobos: { on: true, total: 0 } } );
+		assert.deepEqual( online.worlds, { earth: { on: true, total: 0 }, moon: { on: true, total: 2 }, mars: { on: true, total: 0 }, vesta: { on: true, total: 4 }, ceres: { on: true, total: 0 }, mercury: { on: true, total: 3 }, venus: { on: true, total: 0 }, phobos: { on: true, total: 0 }, pluto: { on: true, total: 0 }, charon: { on: true, total: 0 }, enceladus: { on: true, total: 0 } } );
 		last.areas[ 0 ].onClick( { currentTarget: 'ROW' } );
 		assert.deepEqual( others, [ 'ROW' ] );
 		assert.equal( counted.length, 2 );
@@ -5383,7 +5714,7 @@ describe( 'Who\'s driving now: where, as dots', () => {
 		assert.ok( Math.abs( tall - 10916 ) < 50 && wide > 10000 && wide < 12500, `${ tall } × ${ wide }` );
 		assert.equal( MOON_CELL_DEG, 0.36 );
 		assert.deepEqual( parseRoom( shardOf( TYCHO_AREA, 3 ) ), { kind: 'near', world: 'moon', cell: TYCHO_AREA, shard: 3, max: 20 } );
-		for ( const bad of [ 'moon:500.0', 'moon:499.99999', `${ TYCHO_AREA }#4`, 'mars:1000.0', 'pluto:1.1' ] ) assert.equal( parseRoom( bad ), null, bad );
+		for ( const bad of [ 'moon:500.0', 'moon:499.99999', `${ TYCHO_AREA }#4`, 'mars:1000.0', 'eris:1.1' ] ) assert.equal( parseRoom( bad ), null, bad );
 		// The same numbers on the Earth are another area altogether.
 		assert.notEqual( cellOf( TYCHO.lat, TYCHO.lon ), TYCHO_AREA );
 		// Moon-centred metres and back, to a millimetre; a dot where its drivers are, inside its area.
@@ -5398,7 +5729,7 @@ describe( 'Who\'s driving now: where, as dots', () => {
 		assert.deepEqual( checkPlace( { ...TYCHO, height: - 9000 } ), { ...TYCHO, height: - 9000 } );
 		assert.equal( checkPlace( { ...TYCHO, height: - 9000, world: 'earth' } ), null );
 		// (A world that isn't one is the Earth's; Mars's is kept, with its own heights.)
-		assert.deepEqual( Object.keys( checkPlace( { ...FURKA, world: 'pluto' } ) ), [ 'name', 'lat', 'lon', 'height' ] );
+		assert.deepEqual( Object.keys( checkPlace( { ...FURKA, world: 'eris' } ) ), [ 'name', 'lat', 'lon', 'height' ] );
 		assert.deepEqual( checkPlace( { ...FURKA, world: 'mars' } ), { ...FURKA, world: 'mars' } );
 
 	} );
@@ -5407,42 +5738,46 @@ describe( 'Who\'s driving now: where, as dots', () => {
 
 describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, frames and checks per world', () => {
 
-	test( 'v6 next to v1 to v5: the page offers all six, newest first; versionOf reads a room\'s answer; KNOWN_WORLDS are literals (v3 knows five worlds, v4 six, v5 seven, v6 all eight; a ninth world is v7)', () => {
+	test( 'v8 next to v1 to v7: the page offers all eight, newest first; versionOf reads a room\'s answer; KNOWN_WORLDS are literals (v3 knows five worlds, v4 six, v5 seven, v6 eight, v7 ten, v8 all eleven; a twelfth world is v9)', () => {
 
 		assert.equal( PROTOCOL_ALL, 'worlddrive-live.v3' );
 		assert.equal( PROTOCOL_MERCURY, 'worlddrive-live.v4' );
 		assert.equal( PROTOCOL_VENUS, 'worlddrive-live.v5' );
 		assert.equal( PROTOCOL_PHOBOS, 'worlddrive-live.v6' );
-		assert.deepEqual( PAGE_PROTOCOLS, [ PROTOCOL_PHOBOS, PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ] );
+		assert.equal( PROTOCOL_PLUTO, 'worlddrive-live.v7' );
+		assert.equal( PROTOCOL_ENCELADUS, 'worlddrive-live.v8' );
+		assert.deepEqual( PAGE_PROTOCOLS, [ PROTOCOL_ENCELADUS, PROTOCOL_PLUTO, PROTOCOL_PHOBOS, PROTOCOL_VENUS, PROTOCOL_MERCURY, PROTOCOL_ALL, PROTOCOL_WORLDS, PROTOCOL ] );
 		assert.ok( Object.isFrozen( PAGE_PROTOCOLS ) );
-		assert.deepEqual( [ PROTOCOL, PROTOCOL_WORLDS, PROTOCOL_ALL, PROTOCOL_MERCURY, PROTOCOL_VENUS, PROTOCOL_PHOBOS, 'worlddrive-live.v7', '', undefined ].map( versionOf ), [ 1, 2, 3, 4, 5, 6, 0, 0, 0 ] );
-		assert.deepEqual( KNOWN_WORLDS, { 1: [ 'earth' ], 2: [ 'earth', 'moon' ], 3: [ 'earth', 'moon', 'mars', 'vesta', 'ceres' ], 4: [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' ], 5: [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ], 6: [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ] } );
+		assert.deepEqual( [ PROTOCOL, PROTOCOL_WORLDS, PROTOCOL_ALL, PROTOCOL_MERCURY, PROTOCOL_VENUS, PROTOCOL_PHOBOS, PROTOCOL_PLUTO, PROTOCOL_ENCELADUS, 'worlddrive-live.v9', '', undefined ].map( versionOf ), [ 1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0 ] );
+		assert.deepEqual( KNOWN_WORLDS, { 1: [ 'earth' ], 2: [ 'earth', 'moon' ], 3: [ 'earth', 'moon', 'mars', 'vesta', 'ceres' ], 4: [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury' ], 5: [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' ], 6: [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ], 7: [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon' ], 8: [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] } );
 		assert.ok( Object.isFrozen( KNOWN_WORLDS ) && Object.values( KNOWN_WORLDS ).every( Object.isFrozen ) );
-		assert.deepEqual( LIVE_WORLD_IDS, [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ] );
-		// v6's are every live world: a world added to worlds.js is no live world (and no v6 page's)
-		// until it's added to these literals with a v7. v5's are its own literal, not LIVE_WORLD_IDS.
-		assert.equal( KNOWN_WORLDS[ 6 ], LIVE_WORLD_IDS );
-		assert.notEqual( KNOWN_WORLDS[ 5 ], LIVE_WORLD_IDS );
+		assert.deepEqual( LIVE_WORLD_IDS, [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] );
+		// v8's are every live world: a world added to worlds.js is no live world (and no v8 page's)
+		// until it's added to these literals with a v9. v7's are its own literal, not LIVE_WORLD_IDS.
+		assert.equal( KNOWN_WORLDS[ 8 ], LIVE_WORLD_IDS );
+		assert.notEqual( KNOWN_WORLDS[ 7 ], LIVE_WORLD_IDS );
 		// Which version knows which world.
-		const table = [ 1, 2, 3, 4, 5, 6 ].map( v => LIVE_WORLD_IDS.map( w => knows( v, w ) ) );
+		const table = [ 1, 2, 3, 4, 5, 6, 7, 8 ].map( v => LIVE_WORLD_IDS.map( w => knows( v, w ) ) );
 		assert.deepEqual( table, [
-			[ true, false, false, false, false, false, false, false ],
-			[ true, true, false, false, false, false, false, false ],
-			[ true, true, true, true, true, false, false, false ],
-			[ true, true, true, true, true, true, false, false ],
-			[ true, true, true, true, true, true, true, false ],
-			[ true, true, true, true, true, true, true, true ],
+			[ true, false, false, false, false, false, false, false, false, false, false ],
+			[ true, true, false, false, false, false, false, false, false, false, false ],
+			[ true, true, true, true, true, false, false, false, false, false, false ],
+			[ true, true, true, true, true, true, false, false, false, false, false ],
+			[ true, true, true, true, true, true, true, false, false, false, false ],
+			[ true, true, true, true, true, true, true, true, false, false, false ],
+			[ true, true, true, true, true, true, true, true, true, true, false ],
+			[ true, true, true, true, true, true, true, true, true, true, true ],
 		] );
-		for ( const bad of [ 'pluto', 'constructor', '__proto__', null, undefined, 1 ] ) assert.equal( knows( 6, bad ), false, String( bad ) );
-		// A version that isn't one (none, or one past v6) is taken for v1's: the Earth alone.
-		assert.deepEqual( [ 0, 7 ].map( v => LIVE_WORLD_IDS.filter( w => knows( v, w ) ) ), [ [ 'earth' ], [ 'earth' ] ] );
+		for ( const bad of [ 'eris', 'constructor', '__proto__', null, undefined, 1 ] ) assert.equal( knows( 8, bad ), false, String( bad ) );
+		// A version that isn't one (none, or one past v8) is taken for v1's: the Earth alone.
+		assert.deepEqual( [ 0, 9 ].map( v => LIVE_WORLD_IDS.filter( w => knows( v, w ) ) ), [ [ 'earth' ], [ 'earth' ] ] );
 
 	} );
 
-	test( 'each world\'s areas are about 11 km on a side, its own rooms (mars:, vesta:, ceres:, mercury:, venus:, phobos:), round-tripping through parseRoom and boundsOf; nothing falls back to the Earth', () => {
+	test( 'each world\'s areas are about 11 km on a side, its own rooms (mars:, vesta:, ceres:, mercury:, venus:, phobos:, pluto:, charon:, enceladus:), round-tripping through parseRoom and boundsOf; nothing falls back to the Earth', () => {
 
-		assert.deepEqual( CELL_DEGS, { earth: 0.1, moon: 0.36, mars: 0.18, vesta: 2.4, ceres: 1.25, mercury: 0.25, venus: 0.1, phobos: 60 } );
-		const SIDES = { earth: [ 11100, 6371009 ], moon: [ 10900, MOON_RADIUS ], mars: [ 10600, WORLDS.mars.radius ], vesta: [ 11000, WORLDS.vesta.radius ], ceres: [ 10300, WORLDS.ceres.radius ], mercury: [ 10600, WORLDS.mercury.radius ], venus: [ 10600, WORLDS.venus.radius ], phobos: [ 11600, WORLDS.phobos.radius ] };
+		assert.deepEqual( CELL_DEGS, { earth: 0.1, moon: 0.36, mars: 0.18, vesta: 2.4, ceres: 1.25, mercury: 0.25, venus: 0.1, phobos: 60, pluto: 0.5, charon: 1, enceladus: 2.5 } );
+		const SIDES = { earth: [ 11100, 6371009 ], moon: [ 10900, MOON_RADIUS ], mars: [ 10600, WORLDS.mars.radius ], vesta: [ 11000, WORLDS.vesta.radius ], ceres: [ 10300, WORLDS.ceres.radius ], mercury: [ 10600, WORLDS.mercury.radius ], venus: [ 10600, WORLDS.venus.radius ], phobos: [ 11600, WORLDS.phobos.radius ], pluto: [ 10370, WORLDS.pluto.radius ], charon: [ 10580, WORLDS.charon.radius ], enceladus: [ 10970, WORLDS.enceladus.radius ] };
 		// (Each a whole number of bands in 180°.)
 		for ( const world of LIVE_WORLD_IDS ) assert.ok( Math.abs( 180 / CELL_DEGS[ world ] - Math.round( 180 / CELL_DEGS[ world ] ) ) < 1e-9, world );
 		for ( const world of LIVE_WORLD_IDS ) {
@@ -5485,28 +5820,37 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 		// Mercury's last band (720 of 0.25°) is a room; past it, no room.
 		assert.equal( parseRoom( 'mercury:719.0' )?.world, 'mercury' );
 		// Past a world's last band or column, a fifth shard, another prefix: no room.
-		for ( const bad of [ 'mars:1000.0', 'vesta:75.0', 'ceres:144.0', 'mercury:720.0', 'venus:1800.0', 'phobos:3.0', 'phobos:1.6', 'phobos:0.4', `${ GALE_AREA }#4`, `${ CALORIS_AREA }#4`, `${ MAAT_AREA }#4`, `${ STICKNEY_AREA }#4`, 'pluto:1.1', 'Mars:1.1', 'Mercury:1.1', 'Venus:1.1', 'Phobos:1.1', 'constructor:1.1' ] ) assert.equal( parseRoom( bad ), null, bad );
+		for ( const bad of [ 'mars:1000.0', 'vesta:75.0', 'ceres:144.0', 'mercury:720.0', 'venus:1800.0', 'phobos:3.0', 'phobos:1.6', 'phobos:0.4', `${ GALE_AREA }#4`, `${ CALORIS_AREA }#4`, `${ MAAT_AREA }#4`, `${ STICKNEY_AREA }#4`, 'pluto:360.0', 'charon:180.0', 'enceladus:72.0', 'eris:1.1', 'Pluto:1.1', 'Mars:1.1', 'Mercury:1.1', 'Venus:1.1', 'Phobos:1.1', 'constructor:1.1' ] ) assert.equal( parseRoom( bad ), null, bad );
 		// The same numbers on two worlds are two rooms.
-		assert.equal( new Set( LIVE_WORLD_IDS.map( w => cellOf( GALE.lat, GALE.lon, w ) ) ).size, 8 );
+		assert.equal( new Set( LIVE_WORLD_IDS.map( w => cellOf( GALE.lat, GALE.lon, w ) ) ).size, 11 );
 		// A world that isn't one throws (it is never taken for the Earth); worldOfRoom says null.
-		for ( const bad of [ 'pluto', null, 'Mars' ] ) assert.throws( () => cellOf( 1, 2, bad ), TypeError, String( bad ) );
-		assert.throws( () => boundsOf( 'pluto:1.1' ) );
-		assert.throws( () => toFrame( 1, 2, 0, 'pluto' ) );
+		for ( const bad of [ 'eris', null, 'Mars' ] ) assert.throws( () => cellOf( 1, 2, bad ), TypeError, String( bad ) );
+		assert.throws( () => boundsOf( 'eris:1.1' ) );
+		assert.throws( () => toFrame( 1, 2, 0, 'eris' ) );
 		assert.deepEqual( [ 'party:ABCDEFG', 'constructor:1.1', '', null ].map( worldOfRoom ), [ null, null, null, null ] );
 
 	} );
 
-	test( 'a car\'s STATE is checked against its own world\'s band, and no two worlds\' bands overlap: a car on one is never one on another', () => {
+	test( 'a car\'s STATE is checked against its own world\'s band, and no two worlds\' bands overlap but Vesta\'s and Enceladus\'s (a room checks a car against its own world alone): a car on one is never one on another', () => {
 
-		assert.deepEqual( STATE_RADII, { earth: [ 6340000, 6400000 ], moon: [ MOON_RADIUS - 12000, MOON_RADIUS + 30000 ], mars: [ 3377000, 3442000 ], vesta: [ 207700, 334700 ], ceres: [ 438000, 528500 ], mercury: [ 2429400, 2475900 ], venus: [ 6043800, 6094300 ], phobos: [ 4600, 44600 ] } );
+		assert.deepEqual( STATE_RADII, { earth: [ 6340000, 6400000 ], moon: [ MOON_RADIUS - 12000, MOON_RADIUS + 30000 ], mars: [ 3377000, 3442000 ], vesta: [ 207700, 334700 ], ceres: [ 438000, 528500 ], mercury: [ 2429400, 2475900 ], venus: [ 6043800, 6094300 ], phobos: [ 4600, 44600 ], pluto: [ 1180800, 1223800 ], charon: [ 588500, 653000 ], enceladus: [ 243500, 298000 ] } );
 		// Each far world's: its radius with its lowest ground less 3 km to its highest plus its flying margin.
-		const MARGIN = { mars: 30000, vesta: 40000, ceres: 40000, mercury: 30000, venus: 30000, phobos: 30000 };
-		for ( const w of [ 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ] ) assert.deepEqual( STATE_RADII[ w ], [ WORLDS[ w ].radius + WORLDS[ w ].lowest - 3000, WORLDS[ w ].radius + WORLDS[ w ].highest + MARGIN[ w ] ], w );
-		const sorted = Object.values( STATE_RADII ).toSorted( ( a, b ) => a[ 0 ] - b[ 0 ] );
-		for ( let i = 1; i < sorted.length; i ++ ) assert.ok( sorted[ i ][ 0 ] > sorted[ i - 1 ][ 1 ], JSON.stringify( sorted ) );
+		const MARGIN = { mars: 30000, vesta: 40000, ceres: 40000, mercury: 30000, venus: 30000, phobos: 30000, pluto: 30000, charon: 40000, enceladus: 40000 };
+		for ( const w of [ 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'enceladus' ] ) assert.deepEqual( STATE_RADII[ w ], [ WORLDS[ w ].radius + WORLDS[ w ].lowest - 3000, WORLDS[ w ].radius + WORLDS[ w ].highest + MARGIN[ w ] ], w );
+		// Enceladus's band lies inside Vesta's (the two are much the same size); every other two apart.
+		const bands = Object.entries( STATE_RADII );
+		for ( const [ a, [ low, high ] ] of bands ) for ( const [ b, [ bLow, bHigh ] ] of bands ) {
+
+			if ( a === b || ( [ a, b ].includes( 'vesta' ) && [ a, b ].includes( 'enceladus' ) ) ) continue;
+			assert.ok( high < bLow || bHigh < low, `${ a } and ${ b }` );
+
+		}
+
 		// A car at each world's spot checks only there.
-		const carsOn = { earth: carAt( 46.5725, 8.4153 ), moon: moonCarAt( TYCHO.lat, TYCHO.lon ), mars: worldCarAt( 'mars' ), vesta: worldCarAt( 'vesta' ), ceres: worldCarAt( 'ceres' ), mercury: worldCarAt( 'mercury' ), venus: worldCarAt( 'venus' ), phobos: worldCarAt( 'phobos' ) };
-		for ( const [ on, car ] of Object.entries( carsOn ) ) assert.deepEqual( LIVE_WORLD_IDS.map( w => !! checkState( car, w ) ), LIVE_WORLD_IDS.map( w => w === on ), on );
+		const carsOn = { earth: carAt( 46.5725, 8.4153 ), moon: moonCarAt( TYCHO.lat, TYCHO.lon ), mars: worldCarAt( 'mars' ), vesta: worldCarAt( 'vesta' ), ceres: worldCarAt( 'ceres' ), mercury: worldCarAt( 'mercury' ), venus: worldCarAt( 'venus' ), phobos: worldCarAt( 'phobos' ), enceladus: worldCarAt( 'enceladus' ) };
+		// (A car on Enceladus is in Vesta's band too, and so would pass in a Vesta room: no harm, a room
+		// checking a car against its own world's band alone, and only Enceladus's drivers in Enceladus's rooms.)
+		for ( const [ on, car ] of Object.entries( carsOn ) ) assert.deepEqual( LIVE_WORLD_IDS.map( w => !! checkState( car, w ) ), LIVE_WORLD_IDS.map( w => w === on || ( on === 'enceladus' && w === 'vesta' ) ), on );
 		// Flying: Vesta's car 38 km over its highest ground still is one; 45 km over, it isn't.
 		assert.ok( checkState( worldCarAt( 'vesta', { height: WORLDS.vesta.highest + 38000 } ), 'vesta' ) );
 		assert.equal( checkState( worldCarAt( 'vesta', { height: WORLDS.vesta.highest + 45000 } ), 'vesta' ), null );
@@ -5525,7 +5869,7 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 		assert.equal( checkState( worldCarAt( 'phobos', { height: WORLDS.phobos.highest + 32000 } ), 'phobos' ), null );
 		assert.equal( checkState( worldCarAt( 'phobos', { height: - 9000 } ), 'phobos' ), null );
 		// A world that isn't one checks nothing (not the Earth's).
-		assert.equal( checkState( carsOn.earth, 'pluto' ), null );
+		assert.equal( checkState( carsOn.earth, 'eris' ), null );
 
 	} );
 
@@ -5555,7 +5899,7 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 
 	test( 'a PLACE keeps its world for the Moon, Mars, Vesta, Ceres, Mercury, Venus and Phobos, checked against that world\'s heights; anything else is the Earth\'s with no world', () => {
 
-		assert.deepEqual( PLACE_HEIGHTS, { earth: [ - 2000, 10000 ], moon: [ - 12000, 12000 ], mars: [ - 9500, 22500 ], vesta: [ - 52000, 32000 ], ceres: [ - 29000, 18500 ], mercury: [ - 7000, 6500 ], venus: [ - 5000, 12500 ], phobos: [ - 3500, 3500 ] } );
+		assert.deepEqual( PLACE_HEIGHTS, { earth: [ - 2000, 10000 ], moon: [ - 12000, 12000 ], mars: [ - 9500, 22500 ], vesta: [ - 52000, 32000 ], ceres: [ - 29000, 18500 ], mercury: [ - 7000, 6500 ], venus: [ - 5000, 12500 ], phobos: [ - 3500, 3500 ], pluto: [ - 4500, 5500 ], charon: [ - 14500, 7000 ], enceladus: [ - 5000, 6500 ] } );
 		// Mercury's, Venus's and Phobos's: their lowest to highest ground (worlds.js).
 		assert.deepEqual( PLACE_HEIGHTS.mercury, [ WORLDS.mercury.lowest, WORLDS.mercury.highest ] );
 		assert.deepEqual( PLACE_HEIGHTS.venus, [ WORLDS.venus.lowest, WORLDS.venus.highest ] );
@@ -5575,7 +5919,7 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 		assert.equal( checkPlace( { ...GALE, height: 21000, world: undefined } ), null );
 		assert.equal( checkPlace( { ...RHEASILVIA, world: 'earth' } ), null );
 		// No world, the Earth's, or one that isn't: the Earth's, no world kept.
-		for ( const world of [ undefined, 'earth', 'pluto', 'MARS', 7 ] ) {
+		for ( const world of [ undefined, 'earth', 'eris', 'MARS', 7 ] ) {
 
 			const place = checkPlace( { ...FURKA, world } );
 			assert.deepEqual( place, FURKA, String( world ) );
@@ -5583,7 +5927,7 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 
 		}
 
-		assert.deepEqual( [ placeWorld( null ), placeWorld( { world: 'pluto' } ) ], [ 'earth', 'earth' ] );
+		assert.deepEqual( [ placeWorld( null ), placeWorld( { world: 'eris' } ) ], [ 'earth', 'earth' ] );
 		assert.equal( SHARE_SPENT, 'share' );
 		assert.equal( WORLD_OFF, 'world off' );
 
@@ -5898,7 +6242,7 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 
 	// (DriveLimits' day, limits.js's dayOf.)
 	const dayOf = time => new Date( time ).toISOString().slice( 0, 10 );
-	const BUDGETS = { earth: 1000, moon: 500, mars: 40, vesta: 30, ceres: 30, mercury: 30, venus: 30, phobos: 20 };
+	const BUDGETS = { earth: 1000, moon: 500, mars: 40, vesta: 30, ceres: 30, mercury: 30, venus: 30, phobos: 20, pluto: 10, charon: 10, enceladus: 10 };
 	const GALE_DOT = { lat: - 5.4, lon: 137.8, height: - 4500, count: 2 };
 	const VESTA_DOT = { lat: - 75, lon: - 59, height: - 20000, count: 1 };
 	const MERCURY_DOT = { lat: 31.65, lon: 161.98, height: - 2500, count: 3 };
@@ -5907,7 +6251,7 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 
 		const limits = fresh();
 		const answer = await limits.liveSpent( 0, { now, budget: BUDGETS.earth, moonBudget: BUDGETS.moon, budgets: BUDGETS, amounts: { earth: 0, moon: 0, mars: 7 } } );
-		assert.deepEqual( answer, { open: true, spent: 0, moon: { open: true, spent: 0 }, worlds: { earth: { open: true, spent: 0 }, moon: { open: true, spent: 0 }, mars: { open: true, spent: 7 }, vesta: { open: true, spent: 0 }, ceres: { open: true, spent: 0 }, mercury: { open: true, spent: 0 }, venus: { open: true, spent: 0 }, phobos: { open: true, spent: 0 } } } );
+		assert.deepEqual( answer, { open: true, spent: 0, moon: { open: true, spent: 0 }, worlds: { earth: { open: true, spent: 0 }, moon: { open: true, spent: 0 }, mars: { open: true, spent: 7 }, vesta: { open: true, spent: 0 }, ceres: { open: true, spent: 0 }, mercury: { open: true, spent: 0 }, venus: { open: true, spent: 0 }, phobos: { open: true, spent: 0 }, pluto: { open: true, spent: 0 }, charon: { open: true, spent: 0 }, enceladus: { open: true, spent: 0 } } } );
 		const day = dayOf( now );
 		assert.deepEqual( [ limits.table( 'live' ), limits.table( 'live_moon' ), limits.table( 'live_mars' ) ], [ [ { day, spent: 0 } ], [ { day, spent: 0 } ], [ { day, spent: 7 } ] ] );
 		assert.deepEqual( [ limits.table( 'live_vesta' ), limits.table( 'live_ceres' ), limits.table( 'live_mercury' ) ], [ [], [], [] ] );
@@ -5916,12 +6260,12 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 		assert.deepEqual( [ limits.table( 'live' )[ 0 ].spent, limits.table( 'live_moon' )[ 0 ].spent, limits.table( 'live_mars' )[ 0 ].spent, limits.table( 'live_vesta' ).length ], [ 3, 1, 7, 0 ] );
 		// Mars's spent: closed there only, the others open.
 		const spent = await limits.liveSpent( 0, { now, budget: BUDGETS.earth, moonBudget: BUDGETS.moon, budgets: BUDGETS, amounts: { mars: 40 } } );
-		assert.deepEqual( Object.fromEntries( Object.entries( spent.worlds ).map( ( [ w, { open } ] ) => [ w, open ] ) ), { earth: true, moon: true, mars: false, vesta: true, ceres: true, mercury: true, venus: true, phobos: true } );
+		assert.deepEqual( Object.fromEntries( Object.entries( spent.worlds ).map( ( [ w, { open } ] ) => [ w, open ] ) ), { earth: true, moon: true, mars: false, vesta: true, ceres: true, mercury: true, venus: true, phobos: true, pluto: true, charon: true, enceladus: true } );
 		// Mercury's amount to live_mercury alone; spent there, closed there only.
 		await limits.liveSpent( 0, { now, budget: BUDGETS.earth, moonBudget: BUDGETS.moon, budgets: BUDGETS, amounts: { mercury: 12 } } );
 		assert.deepEqual( [ limits.table( 'live_mercury' ), limits.table( 'live_mars' )[ 0 ].spent, limits.table( 'live_vesta' ).length ], [ [ { day, spent: 12 } ], 40 + 7, 0 ] );
 		const hot = await limits.liveSpent( 0, { now, budget: BUDGETS.earth, moonBudget: BUDGETS.moon, budgets: BUDGETS, amounts: { mercury: 18 } } );
-		assert.deepEqual( Object.fromEntries( Object.entries( hot.worlds ).map( ( [ w, { open } ] ) => [ w, open ] ) ), { earth: true, moon: true, mars: false, vesta: true, ceres: true, mercury: false, venus: true, phobos: true } );
+		assert.deepEqual( Object.fromEntries( Object.entries( hot.worlds ).map( ( [ w, { open } ] ) => [ w, open ] ) ), { earth: true, moon: true, mars: false, vesta: true, ceres: true, mercury: false, venus: true, phobos: true, pluto: true, charon: true, enceladus: true } );
 		// A room from before the far worlds (no budgets): answered as it always was, no worlds.
 		assert.deepEqual( await limits.liveSpent( 1, { now, budget: BUDGETS.earth, moon: 1, moonBudget: BUDGETS.moon } ), { open: true, spent: 4, moon: { open: true, spent: 2 } } );
 
@@ -5936,7 +6280,7 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 		await reportOn( RHEASILVIA_AREA, [ VESTA_DOT ], { vesta: 1 } );
 		await reportOn( CALORIS_AREA, [ MERCURY_DOT ], { mercury: 1 } );
 		const askOn = world => limits.liveOnline( { now, budgets: BUDGETS, budget: BUDGETS.earth, moonBudget: BUDGETS.moon, world, ttl: TTL, most: ONLINE_AREAS } );
-		const counts = { earth: { on: true, total: 1 }, moon: { on: true, total: 0 }, mars: { on: true, total: 2 }, vesta: { on: true, total: 1 }, ceres: { on: true, total: 0 }, mercury: { on: true, total: 3 }, venus: { on: true, total: 0 }, phobos: { on: true, total: 0 } };
+		const counts = { earth: { on: true, total: 1 }, moon: { on: true, total: 0 }, mars: { on: true, total: 2 }, vesta: { on: true, total: 1 }, ceres: { on: true, total: 0 }, mercury: { on: true, total: 3 }, venus: { on: true, total: 0 }, phobos: { on: true, total: 0 }, pluto: { on: true, total: 0 }, charon: { on: true, total: 0 }, enceladus: { on: true, total: 0 } };
 		assert.deepEqual( askOn( 'earth' ), { open: true, total: 1, areas: [ FURKA_DOT ], elsewhere: 0, worlds: counts } );
 		assert.deepEqual( askOn( 'mars' ), { open: true, total: 2, areas: [ GALE_DOT ], elsewhere: 0, worlds: counts } );
 		assert.deepEqual( askOn( 'vesta' ), { open: true, total: 1, areas: [ VESTA_DOT ], elsewhere: 0, worlds: counts } );
@@ -5950,14 +6294,14 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 		assert.deepEqual( askOn( 'earth' ).worlds.vesta, { on: false, total: 0 } );
 		assert.deepEqual( askOn( 'vesta' ), { open: false } );
 		// And a far ask throws for a world that isn't one (never the Earth's).
-		assert.throws( () => limits.liveOnline( { now, budgets: BUDGETS, world: 'pluto', ttl: TTL, most: ONLINE_AREAS } ) );
+		assert.throws( () => limits.liveOnline( { now, budgets: BUDGETS, world: 'eris', ttl: TTL, most: ONLINE_AREAS } ) );
 
 	} );
 
 	test( 'a far world\'s globe asked for (/api/online?world=mars) is counted against the Earth\'s while that\'s open, else the Moon\'s, else the world\'s own; never a far world\'s while either is open', () => {
 
 		const limits = fresh();
-		const budgets = { earth: 4, moon: 2, mars: 5, vesta: 5, ceres: 5, mercury: 5, venus: 5, phobos: 5 };
+		const budgets = { earth: 4, moon: 2, mars: 5, vesta: 5, ceres: 5, mercury: 5, venus: 5, phobos: 5, pluto: 5, charon: 5, enceladus: 5 };
 		const askOn = world => limits.liveOnline( { now, budgets, budget: budgets.earth, moonBudget: budgets.moon, world, ttl: TTL, most: ONLINE_AREAS } );
 		const spends = () => [ 'live', 'live_moon', 'live_mars', 'live_vesta', 'live_ceres', 'live_mercury', 'live_venus' ].map( name => limits.table( name )[ 0 ]?.spent ?? 0 );
 		for ( const world of [ 'mars', 'vesta', 'ceres', 'mercury' ] ) assert.equal( askOn( world ).open, true, world );
@@ -5983,18 +6327,18 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 	test( '/api/config\'s ask is counted against the Earth\'s (the Moon\'s once that\'s spent, the Earth\'s again once both are), every far world looked at and not counted; with budgets, every world\'s state in `worlds`', async () => {
 
 		const limits = fresh();
-		const budgets = { earth: 2, moon: 1, mars: 4, vesta: 0, ceres: 3, mercury: 3, venus: 3, phobos: 3 };
+		const budgets = { earth: 2, moon: 1, mars: 4, vesta: 0, ceres: 3, mercury: 3, venus: 3, phobos: 3, pluto: 3, charon: 3, enceladus: 3 };
 		const config = () => limits.liveOpen( { now, budgets, budget: budgets.earth, moonBudget: budgets.moon } );
 		const spends = () => [ 'live', 'live_moon', 'live_mars', 'live_vesta', 'live_ceres', 'live_mercury', 'live_venus' ].map( name => limits.table( name )[ 0 ]?.spent ?? 0 );
 		const first = await config();
-		assert.deepEqual( first, { open: true, spent: 1, moon: { open: true, spent: 0 }, worlds: { earth: { open: true, spent: 1 }, moon: { open: true, spent: 0 }, mars: { open: true, spent: 0 }, vesta: { open: false, spent: 0 }, ceres: { open: true, spent: 0 }, mercury: { open: true, spent: 0 }, venus: { open: true, spent: 0 }, phobos: { open: true, spent: 0 } } } );
+		assert.deepEqual( first, { open: true, spent: 1, moon: { open: true, spent: 0 }, worlds: { earth: { open: true, spent: 1 }, moon: { open: true, spent: 0 }, mars: { open: true, spent: 0 }, vesta: { open: false, spent: 0 }, ceres: { open: true, spent: 0 }, mercury: { open: true, spent: 0 }, venus: { open: true, spent: 0 }, phobos: { open: true, spent: 0 }, pluto: { open: true, spent: 0 }, charon: { open: true, spent: 0 }, enceladus: { open: true, spent: 0 } } } );
 		await config();
 		assert.deepEqual( spends(), [ 2, 0, 0, 0, 0, 0, 0 ] );
 		await config();
 		assert.deepEqual( spends(), [ 2, 1, 0, 0, 0, 0, 0 ] );
 		const both = await config();
 		assert.deepEqual( spends(), [ 3, 1, 0, 0, 0, 0, 0 ] );
-		assert.deepEqual( Object.fromEntries( Object.entries( both.worlds ).map( ( [ w, { open } ] ) => [ w, open ] ) ), { earth: false, moon: false, mars: true, vesta: false, ceres: true, mercury: true, venus: true, phobos: true } );
+		assert.deepEqual( Object.fromEntries( Object.entries( both.worlds ).map( ( [ w, { open } ] ) => [ w, open ] ) ), { earth: false, moon: false, mars: true, vesta: false, ceres: true, mercury: true, venus: true, phobos: true, pluto: true, charon: true, enceladus: true } );
 		// A caller from before (no budgets): the Earth's and the Moon's only.
 		assert.deepEqual( Object.keys( await limits.liveOpen( { now, budget: 2, moonBudget: 1 } ) ).sort(), [ 'moon', 'open', 'spent' ] );
 
@@ -6003,7 +6347,7 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 	test( 'a connection\'s ask is counted against its own world; `closed` lists every other world spent or switched off, and a party\'s `over` every other world whose share its address is past', async () => {
 
 		const limits = fresh();
-		const budgets = { earth: 1000, moon: 1000, mars: 1000, vesta: 0, ceres: 2, mercury: 1000, venus: 1000, phobos: 1000 };
+		const budgets = { earth: 1000, moon: 1000, mars: 1000, vesta: 0, ceres: 2, mercury: 1000, venus: 1000, phobos: 1000, pluto: 1000, charon: 1000, enceladus: 1000 };
 		await limits.liveSpent( 0, { now, budget: budgets.earth, moonBudget: budgets.moon, budgets, amounts: { ceres: 2 } } );
 		const connectOn = ( world, room, more = {} ) => limits.liveOpen( { now, budgets, budget: budgets.earth, moonBudget: budgets.moon, world, visit: `v-${ world }-${ room }`, room, ...more } );
 		const mars = await connectOn( 'mars', GALE_AREA );
@@ -6015,7 +6359,7 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 		// party on the Earth, Mars is over; on Mars, turned away for its share.
 		const address = 'from-a';
 		const over = await limits.liveSpent( 0, { now, budget: budgets.earth, moonBudget: budgets.moon, budgets, amounts: { mars: 130 }, addresses: [ { from: address, mars: 130 } ], share: 8, floor: 50 } );
-		assert.deepEqual( over.over, { earth: [], moon: [], mars: [ address ], vesta: [], ceres: [], mercury: [], venus: [], phobos: [] } );
+		assert.deepEqual( over.over, { earth: [], moon: [], mars: [ address ], vesta: [], ceres: [], mercury: [], venus: [], phobos: [], pluto: [], charon: [], enceladus: [] } );
 		const party = await connectOn( 'earth', 'party:ABCDEFG', { address, share: 8, floor: 50 } );
 		assert.deepEqual( [ party.open, party.over, party.closed ], [ true, [ 'mars' ], [ 'vesta', 'ceres' ] ] );
 		assert.deepEqual( ( ( { open, refused, reason } ) => ( { open, refused, reason } ) )( await connectOn( 'mars', GALE_AREA, { address, share: 8, floor: 50 } ) ), { open: true, refused: true, reason: 'share' } );
@@ -6025,7 +6369,7 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 	test( 'each address\'s share of a world\'s day is the budget over LIVE_ADDRESS_SHARE, but never less than the floor (1000 a world by default in the Worker): on Vesta\'s 3000, 1000, not 375', async () => {
 
 		const limits = fresh();
-		const budgets = { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 };
+		const budgets = { earth: 40000, moon: 20000, mars: 4000, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000, pluto: 1000, charon: 1000, enceladus: 1000 };
 		const spend = ( from, vesta, floor ) => limits.liveSpent( 0, { now, budget: budgets.earth, moonBudget: budgets.moon, budgets, amounts: { vesta }, addresses: [ { from, vesta } ], share: 8, floor } );
 		// Without a floor: 375 is past it.
 		assert.deepEqual( ( await spend( 'a', 375, 0 ) ).over.vesta, [ 'a' ] );
@@ -6269,7 +6613,7 @@ describe( '/api/online, here with stand-ins for DriveLimits and Cloudflare\'s ca
 		const moon = await get( env, { path: '/api/online?world=moon', headers: at } );
 		assert.deepEqual( [ moon.keep, moon.body ], [ 'public, max-age=30', { on: true, total: 2, areas: [ tycho ], earth: 1 } ] );
 		assert.deepEqual( ( ( { world, budget, moonBudget } ) => ( { world, budget, moonBudget } ) )( limits.asked[ 0 ] ), { world: 'moon', budget: 4323, moonBudget: 777 } );
-		const earth = await get( env, { path: '/api/online?world=pluto', headers: at } );
+		const earth = await get( env, { path: '/api/online?world=eris', headers: at } );
 		assert.deepEqual( earth.body, { on: true, total: 1, areas: [ FURKA_DOT ], moon: 2 } );
 		assert.equal( limits.asked[ 1 ].world, 'earth' );
 		// Each kept apart: asked again, neither reaches DriveLimits.
@@ -6303,7 +6647,7 @@ describe( '/api/online, here with stand-ins for DriveLimits and Cloudflare\'s ca
 		cacheClock = 0;
 		const gale = { lat: - 5.4, lon: 137.8, height: - 4500, count: 3 };
 		const caloris = { lat: 31.65, lon: 161.98, height: - 2500, count: 2 };
-		const counts = { earth: { on: true, total: 1 }, moon: { on: true, total: 0 }, mars: { on: true, total: 3 }, vesta: { on: true, total: 0 }, ceres: { on: false, total: 0 }, mercury: { on: true, total: 2 }, venus: { on: true, total: 0 }, phobos: { on: true, total: 0 } };
+		const counts = { earth: { on: true, total: 1 }, moon: { on: true, total: 0 }, mars: { on: true, total: 3 }, vesta: { on: true, total: 0 }, ceres: { on: false, total: 0 }, mercury: { on: true, total: 2 }, venus: { on: true, total: 0 }, phobos: { on: true, total: 0 }, pluto: { on: true, total: 0 }, charon: { on: true, total: 0 }, enceladus: { on: true, total: 0 } };
 		const fiveCounts = Object.fromEntries( Object.entries( counts ).filter( ( [ w ] ) => w !== 'mercury' && w !== 'venus' ) );
 		const limits = limitsAnswering( null );
 		const answers = {
@@ -6325,7 +6669,7 @@ describe( '/api/online, here with stand-ins for DriveLimits and Cloudflare\'s ca
 		const at = { 'X-Test-Time': String( Date.UTC( 2032, 2, 2, 12 ) ) };
 		const mars = await get( env, { path: '/api/online?world=mars', headers: at } );
 		assert.deepEqual( [ mars.keep, mars.body ], [ 'public, max-age=30', { on: true, total: 3, areas: [ gale ], worlds: counts } ] );
-		assert.deepEqual( ( ( { world, budgets } ) => ( { world, budgets } ) )( limits.asked[ 0 ] ), { world: 'mars', budgets: { earth: 4324, moon: 20000, mars: 444, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000 } } );
+		assert.deepEqual( ( ( { world, budgets } ) => ( { world, budgets } ) )( limits.asked[ 0 ] ), { world: 'mars', budgets: { earth: 4324, moon: 20000, mars: 444, vesta: 3000, ceres: 3000, mercury: 3000, venus: 3000, phobos: 2000, pluto: 1000, charon: 1000, enceladus: 1000 } } );
 		const vesta = await get( env, { path: '/api/online?world=vesta', headers: at } );
 		assert.deepEqual( vesta.body, { on: true, total: 0, areas: [], worlds: { ...counts, moon: { on: true, total: 0 }, ceres: { on: false, total: 0 }, mercury: { on: false, total: 0 }, venus: { on: false, total: 0 } } } );
 		const mercury = await get( env, { path: '/api/online?world=mercury', headers: at } );
@@ -6353,7 +6697,7 @@ describe( '/api/online, here with stand-ins for DriveLimits and Cloudflare\'s ca
 		assert.deepEqual( ( await get( env, { path: '/api/online?world=mars', headers: { 'X-Test-Time': String( Date.UTC( 2032, 2, 2, 15 ) ) } } ) ).body.on, false );
 		assert.deepEqual( limits.asked.slice( asks ).map( options => options.world ), [ 'earth' ] );
 		// Every world off: nothing at all.
-		const allOff = { ...env, LIVE_DAILY_BUDGET: '0', LIVE_MOON_DAILY_BUDGET: '0', LIVE_MARS_DAILY_BUDGET: '0', LIVE_VESTA_DAILY_BUDGET: '0', LIVE_CERES_DAILY_BUDGET: '0', LIVE_MERCURY_DAILY_BUDGET: '0', LIVE_VENUS_DAILY_BUDGET: '0', LIVE_PHOBOS_DAILY_BUDGET: '0' };
+		const allOff = { ...env, LIVE_DAILY_BUDGET: '0', LIVE_MOON_DAILY_BUDGET: '0', LIVE_MARS_DAILY_BUDGET: '0', LIVE_VESTA_DAILY_BUDGET: '0', LIVE_CERES_DAILY_BUDGET: '0', LIVE_MERCURY_DAILY_BUDGET: '0', LIVE_VENUS_DAILY_BUDGET: '0', LIVE_PHOBOS_DAILY_BUDGET: '0', LIVE_PLUTO_DAILY_BUDGET: '0', LIVE_CHARON_DAILY_BUDGET: '0', LIVE_ENCELADUS_DAILY_BUDGET: '0' };
 		assert.deepEqual( ( await get( allOff, { path: '/api/online?world=ceres', headers: evening } ) ).body, { on: false, total: 0, areas: [] } );
 		assert.deepEqual( ( await get( allOff, { path: '/api/online?world=mercury', headers: evening } ) ).body, { on: false, total: 0, areas: [] } );
 
@@ -6367,7 +6711,7 @@ describe( 'Who\'s driving now, the Worker\'s whole way round', () => {
 	const fresh = ( later = 0 ) => online( presence.server, Date.now() + later + ++ asked );
 	// Every world's count, as every answer has them: the Earth's `earth`, Mars's `mars` (Max, at
 	// Gale, in Mars's area's room), the others none.
-	const everywhere = ( earth, mars = 1 ) => ( { earth: { on: true, total: earth }, moon: { on: true, total: 0 }, mars: { on: true, total: mars }, vesta: { on: true, total: 0 }, ceres: { on: true, total: 0 }, mercury: { on: true, total: 0 }, venus: { on: true, total: 0 }, phobos: { on: true, total: 0 } } );
+	const everywhere = ( earth, mars = 1 ) => ( { earth: { on: true, total: earth }, moon: { on: true, total: 0 }, mars: { on: true, total: mars }, vesta: { on: true, total: 0 }, ceres: { on: true, total: 0 }, mercury: { on: true, total: 0 }, venus: { on: true, total: 0 }, phobos: { on: true, total: 0 }, pluto: { on: true, total: 0 }, charon: { on: true, total: 0 }, enceladus: { on: true, total: 0 } } );
 
 	test( 'an area\'s room\'s driver is in /api/online within about a minute of connecting, where she dropped in; one in a party, or on the globe, never', async () => {
 

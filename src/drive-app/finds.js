@@ -4,7 +4,8 @@ import {
 	AdditiveBlending, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3,
 } from 'three';
 import { FINDS_ON, FIND_DATA, KINDS, findOf } from './finds-data.js';
-import { RUSH, unlockLine, unlockedBy } from './find-rewards.js';
+import { RUSH, countsOf, unlockLine, unlockedBy } from './find-rewards.js';
+import { BUFF_AT, buffOf, buffUnlocked, buffUnlockedBy, keepWorn, readWorn } from './planet-buffs.js';
 import {
 	REACH, STORAGE, approachFor, cardOf, collectable, countIn, dataLine, distance, formatDistance, missing, nearOnPlacing, nearestMissing, placeOf,
 	readStored, stillNear, writeStored,
@@ -222,8 +223,12 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		// challenge's run the boost rush (main.js gives it).
 		const compact = !! car?.compact;
 		const unlocked = unlockedBy( world, before, before + 1 );
+		// Its planet buff (planet-buffs.js), when this find unlocks it: worn at once if none is.
+		const buff = buffUnlockedBy( world, before, before + 1 );
+		const wearing = !! buff && ! readWorn();
+		if ( wearing ) keepWorn( buff.world );
 		if ( ! compact ) onCollect( id );
-		showCard( id, { compact, unlocked, rush: ! compact } );
+		showCard( id, { compact, unlocked, rush: ! compact, buff, wearing } );
 		pins.refresh( has );
 		if ( book?.open ) renderBook();
 
@@ -478,7 +483,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 
 	// --- the card ---
 
-	function showCard( id, { compact = false, unlocked = [], rush = false } = {} ) {
+	function showCard( id, { compact = false, unlocked = [], rush = false, buff = null, wearing = false } = {} ) {
 
 		const info = cardOf( id );
 		if ( ! info ) return;
@@ -491,7 +496,10 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		card.querySelector( '.finds-card-name' ).textContent = info.name;
 		const body = card.querySelector( '.finds-card-body' );
 		// What it earned goes first, apart from the facts (which are the place's, every one sourced).
-		const earned = [ unlockLine( unlocked ), rush ? `Boost rush: free boost for ${ RUSH } s` : '' ].filter( Boolean );
+		const earned = [
+			buff ? `Planet buff unlocked: ${ buff.name } (${ buff.does.toLowerCase() }), ${ wearing ? 'on now, on every world' : 'yours to wear from the Discoveries book' }` : '',
+			unlockLine( unlocked ), rush ? `Boost rush: free boost for ${ RUSH } s` : '',
+		].filter( Boolean );
 		body.replaceChildren(
 			...earned.map( text => element( 'p', 'finds-reward', text ) ),
 			...info.facts.map( text => element( 'p', 'finds-fact', text ) ),
@@ -573,6 +581,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 			</header>
 			<div class="finds-tabs" role="group" aria-label="Worlds"></div>
 			<div class="finds-progress"><i></i></div>
+			<div class="finds-buff"></div>
 			<p class="small finds-empty" hidden></p>
 			<ol class="finds-tiles"></ol>
 			<p class="small finds-footer"></p>`;
@@ -617,6 +626,49 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		empty.textContent = `Discoveries are on ${ listOf( Object.keys( FINDS_ON ) ) }: drive to a glowing beacon to collect one.`;
 		book.querySelector( '.finds-footer' ).textContent = `${ WORLDS[ bookWorld ].name }: ${ dataLine( bookWorld ) }.`;
 		book.querySelector( '.finds-tiles' ).replaceChildren( ...FINDS_ON[ bookWorld ].map( tile ) );
+		renderBuff( all );
+
+	}
+
+	// The world's planet buff (planet-buffs.js): what it does, and Wear (or Take off) once its
+	// Discoveries have unlocked it; else how many more it takes.
+	function renderBuff( all ) {
+
+		const holder = book.querySelector( '.finds-buff' );
+		const buff = buffOf( bookWorld );
+		holder.hidden = ! buff;
+		if ( ! buff ) return;
+		const unlocked = buffUnlocked( bookWorld, countsOf( all ) );
+		const worn = readWorn() === bookWorld;
+		const icon = element( 'span', 'finds-buff-icon' );
+		putIcon( icon, 'buffs', buff.world, '⚡' );
+		const words = element( 'div', 'finds-buff-words' );
+		words.append(
+			element( 'strong', '', `Planet buff: ${ buff.name }` ),
+			element( 'span', 'small', `${ buff.does }, on every world (not in challenges).` ),
+		);
+		holder.classList.toggle( 'locked', ! unlocked );
+		holder.classList.toggle( 'worn', worn );
+		if ( ! unlocked ) {
+
+			const { have } = countIn( all, bookWorld );
+			const need = Math.min( BUFF_AT, FINDS_ON[ bookWorld ].length );
+			holder.replaceChildren( icon, words, element( 'span', 'finds-buff-lock small', `🔒 ${ have } / ${ need } Discoveries` ) );
+			return;
+
+		}
+
+		const button = element( 'button', worn ? 'finds-buff-wear on' : 'finds-buff-wear', worn ? 'Worn ✓' : 'Wear' );
+		button.type = 'button';
+		button.setAttribute( 'aria-pressed', String( worn ) );
+		button.title = worn ? 'Take it off' : `Wear ${ buff.name } (one buff at a time)`;
+		button.addEventListener( 'click', () => {
+
+			keepWorn( worn ? null : bookWorld );
+			renderBuff( ids() );
+
+		} );
+		holder.replaceChildren( icon, words, button );
 
 	}
 

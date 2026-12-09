@@ -17,7 +17,8 @@ import { earthUrl } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
 import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
-import { RUSH } from './find-rewards.js';
+import { RUSH, storedCounts } from './find-rewards.js';
+import { readWorn, withBuff, wornBuff } from './planet-buffs.js';
 import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
 import { FINDS_ON } from './finds-data.js';
@@ -365,6 +366,26 @@ const MUSIC = import.meta.env.DEV ? !! window.worldDriveMusicTest : true;
 // The upgrades at a level (levels.js's tuningAt), worked out once a level: asked every frame.
 const tunings = new Map();
 const tuningFor = level => tunings.get( level ) ?? tunings.set( level, tuningAt( level ) ).get( level );
+// The planet buff worn (planet-buffs.js), looked at again every BUFF_LOOK s (it's kept in
+// localStorage, changed in the Discoveries book or unlocked by a find), and the upgrades with it on.
+const BUFF_LOOK = 0.5;
+let buffWorn = null;
+let buffLooked = Infinity;
+const buffed = new Map();
+function rideTuning( level, dt ) {
+
+	buffLooked += dt;
+	if ( buffLooked >= BUFF_LOOK ) {
+
+		buffLooked = 0;
+		buffWorn = wornBuff( readWorn(), storedCounts() );
+
+	}
+
+	const key = `${ level }:${ buffWorn?.id ?? '' }`;
+	return buffed.get( key ) ?? buffed.set( key, withBuff( tuningFor( level ), buffWorn ) ).get( key );
+
+}
 // The orrery opens on its own on a plain load (boot.js says so: start's orreryFirst, orrery-first.js),
 // and with ?worlds=1 in the address; on the dev server, a test's browser gets the plain Earth load
 // instead unless it asks, { first: true } (boot.js reads that), and { onLoad: true } opens it over
@@ -512,7 +533,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const seaWatch = { in: 0, asked: false, ready: false, spot: null };
 	// And the other worlds (body.js), each shown when it's picked: its ground, what hangs in its sky
 	// and its own sky (Mars's). Nothing of their files is fetched until then. Which world it is:
-	// worlds.js's id, 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus' or 'phobos'.
+	// worlds.js's id, 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon' or 'enceladus'.
 	// (Their stars are baked with the page's renderer the first time a world needs them: sky.js.)
 	setSkyRenderer( renderer );
 	const bodies = Object.fromEntries( OFF_EARTH.map( id => [ id, createBody( id ) ] ) );
@@ -3150,9 +3171,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const run = challenges?.run;
 		const running = !! run && ( run.phase === 'countdown' || run.phase === 'racing' );
 		music.setActivity( running ? 'challenge' : null );
-		// The level track's upgrades on every ride, but none in a challenge's run: its boards are a
-		// test of driving, the same car for everyone (levels.js's UPGRADES).
-		driver.setTuning( running ? NO_TUNING : tuningFor( progress.level ) );
+		// The level track's upgrades and the planet buff worn on every ride, but none in a challenge's
+		// run: its boards are a test of driving, the same car for everyone (levels.js's UPGRADES,
+		// planet-buffs.js).
+		driver.setTuning( running ? NO_TUNING : rideTuning( progress.level, dt ) );
 		// The underglow fades as the ground falls away (a jump, flying) and comes back on it.
 		if ( state.entry ) liftGlow( state.entry.pivot, flagsOf( driver, state.mode === 'paused' ), dt );
 		screenFx.update( dt, state.mode === 'driving' || state.mode === 'paused' );

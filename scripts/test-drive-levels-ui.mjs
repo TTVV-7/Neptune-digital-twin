@@ -642,7 +642,8 @@ describe( 'World Drive levels with the Supporter Pass', () => {
 			await page.locator( '#globe-ui .garage-open' ).click();
 			const garage = page.locator( '#garage' );
 			await garage.waitFor();
-			const locked = await garage.locator( '.choice.locked' ).evaluateAll( buttons => buttons.map( b => `${ b.closest( 'section' ).dataset.part } ${ b.dataset.id } ${ b.querySelector( '.unlock' ).textContent }` ) );
+			// (Leaving out the looks only Discoveries unlock, which no pass does: find-rewards.js.)
+			const locked = await garage.locator( '.choice.locked:not(.find-only)' ).evaluateAll( buttons => buttons.map( b => `${ b.closest( 'section' ).dataset.part } ${ b.dataset.id } ${ b.querySelector( '.unlock' ).textContent }` ) );
 			assert.deepEqual( locked, [ 'colour copper Lv 25', 'colour mint Lv 35', 'colour plum Lv 45', 'colour champion Lv 50' ] );
 			await page.locator( '#garage .done' ).click();
 			// What's next is new to a supporter: not the Sunburst paint their pass has (Engine I, an

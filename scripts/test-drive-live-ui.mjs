@@ -1629,7 +1629,7 @@ describe( 'World Drive, who\'s driving now on the globe', () => {
 		// many on the Moon, and on each world: worlds, only { on, total } each).
 		assert.deepEqual( Object.keys( now ).sort(), [ 'areas', 'moon', 'on', 'total', 'worlds' ] );
 		assert.equal( now.moon, 0 );
-		assert.deepEqual( Object.keys( now.worlds ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres' ] );
+		assert.deepEqual( Object.keys( now.worlds ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] );
 		assert.ok( Object.values( now.worlds ).every( w => Object.keys( w ).sort().join() === 'on,total' ), JSON.stringify( now.worlds ) );
 		assert.equal( now.worlds.earth.total, now.total );
 		assert.ok( now.areas.every( area => Object.keys( area ).sort().join() === 'count,height,lat,lon' ), JSON.stringify( now ) );
@@ -2505,7 +2505,7 @@ describe( 'World Drive, driving with others on Mars and Vesta, in a party across
 		await c?.context().close().catch( () => {} );
 		c = await livePage( { token: await visitToken(), config: spent, viewport: { width: 640, height: 400 } } );
 		opened.push( c );
-		assert.deepEqual( await c.evaluate( () => [ [ ...window.drive.live.closedWorlds ], window.drive.live.openWorlds() ] ), [ [ 'mars' ], [ 'earth', 'moon', 'vesta', 'ceres' ] ] );
+		assert.deepEqual( await c.evaluate( () => [ [ ...window.drive.live.closedWorlds ], window.drive.live.openWorlds() ] ), [ [ 'mars' ], [ 'earth', 'moon', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] ] );
 		await dropInOn( c, CURIOSITY );
 		await c.waitForTimeout( 3000 );
 		assert.deepEqual( c.rooms, [] );
@@ -2587,7 +2587,7 @@ describe( 'World Drive, the day\'s budget for driving with others spent', () => 
 		// only every 30 s, so they spend little). The Moon's is its own, and isn't spent. (Every
 		// connection here is from one address, so its share is the whole budget: one address's share
 		// of a small one would turn it away first, as too many from here.)
-		const toast = 'Lots of drivers on the Earth today: driving with others there is back after midnight UTC. You can still drive with others on the Moon, Mars, Vesta and Ceres.';
+		const toast = 'Lots of drivers on the Earth today: driving with others there is back after midnight UTC. You can still drive with others on the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon and Enceladus.';
 		await restartWorker( { LIVE_DAILY_BUDGET: '40', LIVE_ADDRESS_SHARE: '1' } );
 		const page = await livePage( { token: await visitToken() } );
 		assert.ok( await page.locator( '#globe-ui .friends' ).isVisible() );

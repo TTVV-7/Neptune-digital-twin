@@ -1,5 +1,5 @@
 // Discoveries (docs/world-drive.md, "Discoveries"): real, named places on the Moon, Mars, Vesta,
-// Ceres, Mercury, Venus and Phobos that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
+// Ceres, Mercury, Venus, Phobos, Pluto, Charon and Enceladus that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
 // and its height in the very data the ground is built from. Called "Discoveries" on screen only: in
 // the code they're `finds` everywhere, since "discoveries" already means a player's first drives in
 // the Earth's areas and spots (levels.js's XP.area and XP.spot, the Worker's `discoveries` table).
@@ -30,7 +30,7 @@
 // for the same height sits beside the one measured here, { h (m), by (whose figure), source }, so the
 // card can say why the two differ.
 
-import { CERES, MARS, MERCURY, MOON, PHOBOS, VENUS, VESTA } from './worlds.js';
+import { CERES, CHARON, ENCELADUS, MARS, MERCURY, MOON, PHOBOS, PLUTO, VENUS, VESTA } from './worlds.js';
 
 // The kinds, as the card and the book say them, and each one's icon.
 export const KINDS = {
@@ -851,12 +851,276 @@ export const FINDS = [
 			fact( 'Its real escape speed is only about 11 m/s, 41 km/h: drive that fast and you\'d leave it for good. Here it\'s the Moon\'s gravity.', 'NASA' ),
 		],
 	},
+	// --- Pluto: NASA New Horizons's stereo heights and mosaic (USGS) ---
+
+	{
+		id: 'pluto-sputnik-planitia', world: PLUTO, kind: 'plain', relief: null,
+		facts: [
+			fact( 'A plain of nitrogen ice about 1,000 km across: the left half of Pluto\'s heart.', 'NASA' ),
+			fact( 'No craters have been found on it. Its ice slowly churns in cells tens of km across, so its face is young.', 'NASA' ),
+		],
+	},
+	{
+		id: 'pluto-tombaugh-regio', world: PLUTO, kind: 'bright', relief: null,
+		facts: [
+			fact( 'Pluto\'s bright "heart", about 2,300 km across, first seen as New Horizons came in in July 2015.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Clyde Tombaugh, the American astronomer who discovered Pluto in 1930.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'pluto-wright-mons', world: PLUTO, kind: 'volcano', relief: 100,
+		facts: [
+			fact( 'A mountain about 150 km across with a deep pit in its top: it may be a volcano of ice.', 'NASA' ),
+			fact( 'Named after Orville and Wilbur Wright, the brothers who first flew a powered aeroplane.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'pluto-piccard-mons', world: PLUTO, kind: 'volcano', relief: 120,
+		facts: [
+			fact( 'Another mountain with a pit in its top, about 250 km across, bigger than Wright Mons beside it.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Auguste Piccard, the Swiss balloonist who first flew to the stratosphere.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'pluto-tenzing-montes', world: PLUTO, kind: 'mountain', relief: 60,
+		facts: [
+			fact( 'Some of Pluto\'s highest mountains, made of water ice, which is as hard as rock in Pluto\'s cold.', 'NASA' ),
+			fact( 'Named after Tenzing Norgay, who with Edmund Hillary first climbed Everest.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'pluto-hillary-montes', world: PLUTO, kind: 'mountain', relief: 60,
+		facts: [
+			fact( 'Mountains of water ice on the edge of Sputnik Planitia.', 'NASA' ),
+			fact( 'Named after Edmund Hillary, the New Zealand mountaineer who first climbed Everest with Tenzing Norgay.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'pluto-al-idrisi-montes', world: PLUTO, kind: 'mountain', relief: 60,
+		facts: [
+			fact( 'Huge blocks of water ice, jumbled together on the north-west edge of Sputnik Planitia.', 'NASA' ),
+			fact( 'Named after al-Idrisi, the Arab mapmaker and geographer of the 1100s.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'pluto-tartarus-dorsa', world: PLUTO, kind: 'mountain', relief: 40,
+		facts: [
+			fact( 'Ridges of methane ice standing like blades, up to about 500 m high and kilometres apart.', 'NASA' ),
+			fact( 'Named after Tartarus, the deepest, darkest pit of the underworld in Greek myth.', 'IAU WGPSN Gazetteer' ),
+		],
+		seeing: 'The blades are a few km apart, too close together to show at {grid}: the map has the ridges they stand on.',
+	},
+	{
+		id: 'pluto-belton-regio', world: PLUTO, kind: 'plain', relief: null,
+		facts: [
+			fact( 'A dark band some 3,000 km long along Pluto\'s equator, first called Cthulhu, or "the whale".', 'IAU WGPSN Gazetteer' ),
+			fact( 'Its dark red comes from tholins: stuff made when sunlight works on methane, which settles out of Pluto\'s air.', 'NASA' ),
+		],
+	},
+	{
+		id: 'pluto-burney', world: PLUTO, kind: 'crater', relief: 200,
+		facts: [
+			fact( 'A crater about 300 km across, worn and old, in Pluto\'s north.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Venetia Burney, the English schoolgirl who suggested the name Pluto in 1930.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'pluto-virgil-fossae', world: PLUTO, kind: 'trough', relief: 60,
+		facts: [
+			fact( 'Troughs and faults running some 700 km across Pluto\'s ground west of the heart.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Virgil, Dante\'s guide through hell in the Divine Comedy.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'pluto-lowell-regio', world: PLUTO, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Pluto\'s north polar region, about 1,200 km across.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Percival Lowell, who searched for a planet beyond Neptune from 1906 to 1916.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'pluto-sub-charon', world: PLUTO, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Charon hangs overhead here, about 3.5° across: seven times as wide as the full Moon looks from the Earth.', 'region' ),
+			fact( 'Pluto and Charon always keep the same faces to each other, turning together once every 6.4 days.', 'NASA' ),
+		],
+	},
+	// --- Charon: NASA New Horizons's stereo heights and mosaic (USGS) ---
+
+	{
+		id: 'charon-sub-pluto', world: CHARON, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Pluto hangs overhead here, about 7° across: fourteen times as wide as the full Moon looks from the Earth.', 'region' ),
+			fact( 'Charon is about half as wide as Pluto: the biggest moon for the size of what it goes round in the Solar System.', 'NASA' ),
+		],
+	},
+	{
+		id: 'charon-kubrick-mons', world: CHARON, kind: 'mountain', relief: 40,
+		facts: [
+			fact( 'A mountain standing in a moat: a dip runs all round its foot, as if its weight pressed the ground down.', 'NASA' ),
+			fact( 'Named after Stanley Kubrick, the film director who made 2001: A Space Odyssey.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'charon-butler-mons', world: CHARON, kind: 'mountain', relief: 40,
+		facts: [
+			fact( 'A mountain about 90 km across in Charon\'s smooth southern plains.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Octavia E. Butler, the American science fiction writer.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'charon-clarke-montes', world: CHARON, kind: 'mountain', relief: 40,
+		facts: [
+			fact( 'Mountains in Charon\'s smooth southern plains.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Arthur C. Clarke, the British writer of 2001: A Space Odyssey.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'charon-argo-chasma', world: CHARON, kind: 'canyon', relief: 60,
+		facts: [
+			fact( 'A canyon about 355 km long, part of a belt of canyons right round Charon.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after the Argo, the ship Jason and the Argonauts sailed for the Golden Fleece.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'charon-mandjet-chasma', world: CHARON, kind: 'canyon', relief: 60,
+		facts: [
+			fact( 'A canyon about 385 km long.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Mandjet, the boat that carries the Egyptian sun god Ra across the sky by day.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'charon-caleuche-chasma', world: CHARON, kind: 'canyon', relief: 60,
+		facts: [
+			fact( 'A canyon about 400 km long near Charon\'s north pole.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after the Caleuche, a ghost ship of the legends of Chiloé, in southern Chile.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'charon-dorothy', world: CHARON, kind: 'crater', relief: 150,
+		facts: [
+			fact( 'Charon\'s biggest named crater, about 260 km across, near its north pole.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Dorothy Gale, who travels to Oz in The Wonderful Wizard of Oz.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'charon-neverland-regio', world: CHARON, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Charon\'s dark red north pole. Gas escaping Pluto may be caught here in the cold and turned red by sunlight.', 'NASA' ),
+			fact( 'Named after Neverland, Peter Pan\'s island.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'charon-pirx', world: CHARON, kind: 'crater', relief: 60,
+		facts: [
+			fact( 'A crater about 90 km across.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Pirx, the spaceship pilot in Stanisław Lem\'s stories.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'charon-mccaffrey-dorsum', world: CHARON, kind: 'mountain', relief: 40,
+		facts: [
+			fact( 'A ridge about 420 km long in Charon\'s rough north.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Anne McCaffrey, who wrote the Dragonriders of Pern books.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'charon-nasreddin', world: CHARON, kind: 'crater', relief: 30,
+		facts: [
+			fact( 'A crater about 30 km across.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Nasreddin, the wandering wise fool of folk tales from Turkey to China.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	// --- Enceladus: NASA/ESA/ASI Cassini's shape model (Bland et al. 2019) and mosaic (USGS) ---
+
+	{
+		id: 'enceladus-sub-saturn', world: ENCELADUS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Saturn hangs overhead here, about 29° across: nearly sixty times as wide as the full Moon looks from the Earth.', 'region' ),
+			fact( 'Enceladus keeps the same face to Saturn, going round it once every 33 hours.', 'NASA' ),
+		],
+	},
+	{
+		id: 'enceladus-baghdad-sulcus', world: ENCELADUS, kind: 'trough', relief: 40,
+		facts: [
+			fact( 'One of the four "tiger stripes": long cracks at the south pole, warmer than the ice round them.', 'NASA' ),
+			fact( 'Jets of water vapour and ice grains spray from the stripes, from an ocean under the ice, and feed Saturn\'s E ring.', 'NASA' ),
+		],
+	},
+	{
+		id: 'enceladus-damascus-sulcus', world: ENCELADUS, kind: 'trough', relief: 40,
+		facts: [
+			fact( 'A tiger stripe about 125 km long, one of the cracks Cassini flew through the spray of in 2008 to 2015.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Damascus, a city of the Arabian Nights, as all of Enceladus\'s places are named from those tales.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-south-pole', world: ENCELADUS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Enceladus\'s south pole has almost no craters: its ice is among the youngest ground in the Solar System.', 'NASA' ),
+			fact( 'Cassini found the pole far warmer than expected in 2005, and the plumes spraying from it soon after.', 'NASA' ),
+		],
+	},
+	{
+		id: 'enceladus-samarkand-sulci', world: ENCELADUS, kind: 'trough', relief: 60,
+		facts: [
+			fact( 'A belt of parallel grooves about 383 km long, where the ice has been pulled apart and folded.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Samarkand, a city of the Arabian Nights.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-harran-sulci', world: ENCELADUS, kind: 'trough', relief: 60,
+		facts: [
+			fact( 'Grooves about 276 km long on the side that trails Enceladus round Saturn.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Harran, a city of the Arabian Nights.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-labtayt-sulci', world: ENCELADUS, kind: 'canyon', relief: 40,
+		facts: [
+			fact( 'A canyon about 160 km long, 4 km wide and about a kilometre deep.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-sarandib-planitia', world: ENCELADUS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'A smooth plain about 200 km across, with few craters: younger ground than the north\'s.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Sarandib, the Arabian Nights\' name for Sri Lanka.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-diyar-planitia', world: ENCELADUS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'A smooth plain about 311 km across near the equator.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-ali-baba', world: ENCELADUS, kind: 'crater', relief: 30,
+		facts: [
+			fact( 'A crater about 39 km across in the old cratered ground of the north.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Ali Baba, of Ali Baba and the Forty Thieves.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-aladdin', world: ENCELADUS, kind: 'crater', relief: 30,
+		facts: [
+			fact( 'A crater about 37 km across, beside Ali Baba.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Aladdin, of Aladdin and the Wonderful Lamp.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'enceladus-dunyazad', world: ENCELADUS, kind: 'crater', relief: 30,
+		facts: [
+			fact( 'A crater about 31 km across, next to Shahrazad.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Dunyazad, the sister of Shahrazad, who tells the Arabian Nights\' tales.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
 ];
 
 export const FIND_IDS = new Set( FINDS.map( find => find.id ) );
 
 // The finds of each world they're on, by id, in the list's order (the book's order).
-export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY, VENUS, PHOBOS ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
+export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY, VENUS, PHOBOS, PLUTO, CHARON, ENCELADUS ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
 
 // A find by its id, or null.
 export function findOf( id ) {
@@ -915,5 +1179,23 @@ export const FIND_DATA = {
 		heights: 'ESA Mars Express and NASA Viking: the DLR\'s 100 m shape model (USGS)',
 		picture: 'Viking mosaic (P. Stooke)',
 		datum: 'the game\'s {level} reference spheroid for Phobos',
+	},
+	pluto: {
+		short: 'Built from NASA New Horizons\'s stereo heights and pictures (USGS)',
+		heights: 'NASA New Horizons: the USGS\'s global stereo DEM (gaps filled)',
+		picture: 'New Horizons LORRI and MVIC mosaic (coloured)',
+		datum: 'a {radius} km sphere, Pluto\'s mean radius',
+	},
+	charon: {
+		short: 'Built from NASA New Horizons\'s stereo heights and pictures (USGS)',
+		heights: 'NASA New Horizons: the USGS\'s global stereo DEM (gaps filled)',
+		picture: 'New Horizons LORRI and MVIC mosaic (coloured)',
+		datum: 'a {radius} km sphere, Charon\'s mean radius',
+	},
+	enceladus: {
+		short: 'Built from NASA Cassini\'s shape model and pictures (USGS)',
+		heights: 'NASA/ESA/ASI Cassini: Bland et al.\'s 2019 shape model (USGS)',
+		picture: 'Cassini ISS global mosaic (coloured)',
+		datum: 'the game\'s {level} reference spheroid for Enceladus',
 	},
 };
