@@ -76,7 +76,8 @@ engineer's, and the bar list isn't a placing drawing. Every P panel says so unde
 10. A column or wall standing on a footing goes with it, as anchor rods go with their pour
    (`src/follow.js`, by the kinds' `follows`): the footing moved or turned (dragged, R, the MCP's
    `move_item`), they keep where they stood on it, their rods with them, and an undone move takes them
-   back too. Deleting the footing deletes them too, one step Ctrl+Z takes back, the toast naming them
+   back too. Resized (a side pushed out, which moves its middle), it leaves them where they stand.
+   Deleting the footing deletes them too, one step Ctrl+Z takes back, the toast naming them
    ("Deleted F1, with C1 (standing on it), AR1 (set in C1)"); the MCP's `remove_items` says so in its
    reply. Copied, duplicated or pasted, a pour brings what follows it, linked to the copy (a footing
    its columns and walls and their rods, a pedestal its rods); one undo takes the lot away. A column,
@@ -95,9 +96,10 @@ trench sits on its floor, and follows the ground when it's dug or filled.
 
 Each pour shows one stage, picked in **View → show**: **bars only** (the bars on their chairs, no
 forms and no concrete; a suspended slab's mats on its deck, its falsework shown with them, as
-they're tied there), **formed, bars in** (the forms and the bars in them: the default), **poured,
-forms on** (forms and concrete) and **stripped** (the concrete only, with the ties' patched holes in
-its faces, and a slab's reshores under it). The Show panel's **Formwork** row hides every pour's
+they're tied there), **formed, bars in** (the forms and the bars in them), **poured, forms on**
+(forms and concrete: a new pour's, from its tool or add_concrete; one saved before without a stage
+shows formed, as it did) and **stripped** (the concrete only, with the ties' patched holes in its
+faces, and a slab's reshores under it). The Show panel's **Formwork** row hides every pour's
 forms at once, and its **Rebar** row every pour's bars. Forms, bars and concrete show outside build
 mode too; the pour's outline and see-through cap only in build mode.
 

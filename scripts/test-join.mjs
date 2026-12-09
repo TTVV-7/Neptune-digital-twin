@@ -45,3 +45,18 @@ test( 'labels and names', () => {
 	assert.deepEqual( joinSolids( [] ).bands, [] );
 
 } );
+
+test( 'two turned pieces flush to the cm, where polygon-clipping\'s xor overflows its stack: joined anyway', () => {
+
+	// A 1.25 x 2.96 m piece and a 0.72 x 3.05 m one in it, both turned 6.03° and flush on two sides to
+	// within a few mm (placed by hand around east 1500, north 1088): xor of their union and the first
+	// throws "Maximum call stack size exceeded" (polygon-clipping 0.15). The union is still drawn.
+	const A = [ [ 1502.72384453556, 1089.3470146779987 ], [ 1502.5925330613575, 1088.103930892913 ], [ 1505.5361554644403, 1087.7929853220012 ], [ 1505.6674669386427, 1089.0360691070869 ] ];
+	const B = [ [ 1502.681255486766, 1089.3482081286318 ], [ 1502.6056200776252, 1088.6321918684223 ], [ 1505.638744513234, 1088.311791871368 ], [ 1505.714379922375, 1089.0278081315776 ] ];
+	const { bands, edges, volume } = joinSolids( [ { points: A, bottom: 0, top: 2 }, { points: B, bottom: 0, top: 1 } ] );
+	assert.equal( bands.length, 2 );
+	assert.ok( edges.length > 0 );
+	// The first's 3.70 m² over 2 m, and the sliver of the second outside it.
+	assert.ok( volume > 7.39 && volume < 7.5, String( volume ) );
+
+} );

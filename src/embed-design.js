@@ -205,8 +205,10 @@ export function embedTakeoff( params, concrete = null ) {
 	const mm = m => sizeText( m, code );
 	// Hardware: a nut and washer on top, a levelling nut and washer under a plate on grout, and a heavy
 	// hex nut with a plate washer on a cast-in rod's embedded end.
-	const perRod = { nuts: 1 + ( plate && params.grout > 0 ? 1 : 0 ) + ( drilled ? 0 : 1 ), washers: 1 + ( plate && params.grout > 0 ? 1 : 0 ) + ( drilled ? 0 : 1 ) };
-	const grout = plate && params.grout > 0 ? groutUnder( plate, params.grout ) : null;
+	// Grout only under a plate on the concrete's top (plateGrouted): one on a side face takes none.
+	const grouted = plateGrouted( params );
+	const perRod = { nuts: 1 + ( grouted ? 1 : 0 ) + ( drilled ? 0 : 1 ), washers: 1 + ( grouted ? 1 : 0 ) + ( drilled ? 0 : 1 ) };
+	const grout = grouted ? groutUnder( plate, params.grout ) : null;
 	const bars = params.barsPerRod > 0 ? { mark: `${ label }-B`, size: params.barSize, length: params.barLength, count: params.barsPerRod * count, kg: Math.round( params.barsPerRod * count * params.barLength * barOf( params.barSize ).kg * 10 ) / 10 } : null;
 	const out = { code, rods, bars, nuts: perRod.nuts * count, washers: perRod.washers * count, sleeves: params.sleeveDia > 0 && params.sleeveLength > 0 ? { count, diameter: params.sleeveDia, length: params.sleeveLength } : null, template: params.template && ! drilled ? 1 : 0, plate, grout, existing, install: drilled ? 'post-installed' : 'cast-in', flags };
 	if ( drilled ) {

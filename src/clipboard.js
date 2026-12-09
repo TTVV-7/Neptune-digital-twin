@@ -126,7 +126,8 @@ export function pastedConfig( { config }, at, link = {} ) {
 
 	const { inConfig, sharedId, hidden, locked, id, ...rest } = config;
 	const kind = rest.kind && rest.params ? getKind( rest.kind ) : null;
-	if ( link.on ) rest.params = { ...rest.params, on: link.on };
+	// Dowels given into what it stood on (dowelInto, as Claude sets them) go into its copy too.
+	if ( link.on ) rest.params = { ...rest.params, on: link.on, ...rest.params.dowelInto && rest.params.dowelInto === rest.params.on ? { dowelInto: link.on } : {} };
 	else if ( kind?.pasted ) rest.params = kind.pasted( { ...rest.params } );
 	if ( link.id ) rest.id = link.id;
 	return { ...rest, east: round( at.east ), north: round( at.north ), up: null };

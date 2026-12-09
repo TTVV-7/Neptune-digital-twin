@@ -57,6 +57,21 @@ export function setUpEmbeds( { models, panel, sidebar, camera = null, datum = nu
 
 	}
 
+	// Of pours under a click on plan, the one whose top was clicked: nearest the click's height (to
+	// 5 mm), else the highest; a new pour before existing work. Null for none.
+	function topClicked( list, height ) {
+
+		const away = e => {
+
+			const top = pourTop( e ) ?? - Infinity;
+			return Number.isFinite( height ) ? Math.round( Math.abs( top - height ) / 0.005 ) : - top;
+
+		};
+		const existingWork = e => e.kind === EXISTING || e.params?.status === 'existing' ? 1 : 0;
+		return [ ...list ].sort( ( a, b ) => away( a ) - away( b ) || existingWork( a ) - existingWork( b ) )[ 0 ] ?? null;
+
+	}
+
 	// A pour's side faces (embed-face.js), at the editor's levels: { faces, top, shift (the editor's
 	// levels less the saved ones') } or null.
 	function facesOf( into ) {
@@ -89,6 +104,8 @@ export function setUpEmbeds( { models, panel, sidebar, camera = null, datum = nu
 		const content = entry.pivot?.children[ 0 ];
 		if ( ! content ) return;
 		const at = placementOf( entry );
+		// Set in a face its pour hasn't got: not drawn (as if on its top); its P panel and checks say so.
+		content.visible = !! at || onTop( entry.params ) || ! intoOf( entry );
 		if ( ! at ) {
 
 			content.position.set( 0, topOf( entry ) - entry.state.up, 0 );
@@ -132,7 +149,7 @@ export function setUpEmbeds( { models, panel, sidebar, camera = null, datum = nu
 		// The pour (or existing work) they're set in, by id: moved, turned, deleted and copied with it
 		// (follow.js). A copy pasted without it is set in nothing.
 		follows: params => params.on || null,
-		pasted: params => ( { ...params, on: '' } ),
+		pasted: params => ( { ...params, on: '', face: 0 } ),
 		// On the ground under it until fit() raises it to the concrete's top.
 		snap: 'median',
 		solid: false,
@@ -165,7 +182,8 @@ export function setUpEmbeds( { models, panel, sidebar, camera = null, datum = nu
 			{ key: 'plateWidth', label: 'base plate across (m, 0 = none)', min: 0, max: 3, step: 0.01, section: 'Plate' },
 			{ key: 'plateLength', label: 'base plate along (m)', min: 0, max: 3, step: 0.01, when: p => p.plateWidth > 0, section: 'Plate' },
 			{ key: 'plateThickness', label: 'base plate thick (m)', min: 0.005, max: 0.15, step: 0.001, when: p => p.plateWidth > 0, section: 'Plate' },
-			{ key: 'grout', label: 'non-shrink grout under it (m)', min: 0, max: 0.2, step: 0.005, when: p => p.plateWidth > 0, section: 'Plate' },
+			// Grout under a plate on the concrete's top only: a plate on a side face takes none.
+			{ key: 'grout', label: 'non-shrink grout under it (m)', min: 0, max: 0.2, step: 0.005, when: p => p.plateWidth > 0 && onTop( p ), section: 'Plate' },
 		],
 		readoutsSection: 'Takeoff',
 		readouts: [
@@ -194,7 +212,7 @@ export function setUpEmbeds( { models, panel, sidebar, camera = null, datum = nu
 
 	// A pour gaining or losing rods redraws its bars: a pedestal with rods in it laps none above
 	// (rebar-design.js lapsAbove).
-	const setIn = new WeakMap(); // rods -> { on: the id of what they were set in, plated }, last seen
+	const setIn = new WeakMap(); // rods -> { on: the id of what they were set in, plated, top }, last seen
 	const redrawInto = id => {
 
 		const into = id ? models.entries.find( e => e.id === id && ! e.placing ) : null;
@@ -206,12 +224,27 @@ export function setUpEmbeds( { models, panel, sidebar, camera = null, datum = nu
 		}
 
 	};
+	// Whether a pour is the one with this id, or stands on it (on what stands on it...: levelBy
+	// 'footing', on), four deep.
+	const leansOn = ( host, id ) => {
+
+		for ( let at = host, n = 0; at && n < 5; n ++ ) {
+
+			if ( at.id === id ) return true;
+			at = at.params?.levelBy === 'footing' && at.params.on ? models.entries.find( e => e.id === at.params.on && ! e.placing ) ?? null : null;
+
+		}
+
+		return false;
+
+	};
 	const rodsMoved = entry => {
 
 		// Grout under their plate, too: it's the pour's grout there (pour-works.js groutOf).
-		const was = setIn.get( entry ) ?? { on: '', plated: false };
-		const now = models.entries.includes( entry ) ? { on: entry.params.on ?? '', plated: plateGrouted( entry.params ) } : { on: '', plated: false };
-		if ( was.on === now.on && was.plated === now.plated ) return;
+		// On its top or in a side face: a pedestal's bars stop under rods on its top only.
+		const was = setIn.get( entry ) ?? { on: '', plated: false, top: true };
+		const now = models.entries.includes( entry ) ? { on: entry.params.on ?? '', plated: plateGrouted( entry.params ), top: onTop( entry.params ) } : { on: '', plated: false, top: true };
+		if ( was.on === now.on && was.plated === now.plated && was.top === now.top ) return;
 		setIn.set( entry, now );
 		redrawInto( was.on );
 		if ( now.on !== was.on ) redrawInto( now.on );
@@ -237,8 +270,9 @@ export function setUpEmbeds( { models, panel, sidebar, camera = null, datum = nu
 
 		}
 
-		// The pour they're in moved, or its levels changed: they follow its top.
-		else if ( entry.id ) for ( const e of embeds() ) if ( e.params.on === entry.id ) fit( e );
+		// The pour they're in moved, or its levels changed, or those of what it stands on (a pedestal on
+		// a footing made deeper): they follow its top.
+		else if ( entry.id ) for ( const e of embeds() ) if ( leansOn( intoOf( e ), entry.id ) ) fit( e );
 
 	} );
 	datum?.onChange( () => {
@@ -295,7 +329,11 @@ export function setUpEmbeds( { models, panel, sidebar, camera = null, datum = nu
 
 			}
 
-			const into = side?.into ?? pours.find( e => ( ringsOnSite( models.toConfig( e ) ) ?? [] ).some( ring => insidePolygon( ring, east, north ) ) );
+			// Else on a top: of the pours under the point on plan, the one whose top is nearest where it
+			// was clicked (a column's, not the footing's or existing work's under it), else the highest;
+			// a new pour before existing work at the same top.
+			const under = pours.filter( e => ( ringsOnSite( models.toConfig( e ) ) ?? [] ).some( ring => insidePolygon( ring, east, north ) ) );
+			const into = side?.into ?? topClicked( under, height );
 			const label = nextEmbedLabel( embeds().map( e => e.params.label ) );
 			const params = { label, ...into ? { on: models.idOf( into ) } : {}, ...side?.params };
 			const entry = await models.load( { kind: EMBED, name: label, params, east, north, heading: into?.state.heading ?? 0, up: null } );
@@ -319,7 +357,7 @@ export function buildEmbed( params ) {
 	const parts = new Parts();
 	const d = rodDiameter( params );
 	const spots = rodSpots( params );
-	const grout = params.plateWidth > 0 ? params.grout : 0;
+	const grout = plateGrouted( params ) ? params.grout : 0;
 	const top = params.projection + nutAllowance( d );
 	for ( const [ u, v ] of spots ) {
 

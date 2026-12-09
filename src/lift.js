@@ -24,15 +24,24 @@ export function pourLift( { key, min, max }, bottomKey = 'bottom', { stepped = (
 			return { [ key ]: round3( clamp( top - levels.bottom, min, max ) ) };
 
 		},
-		// A move up or down sets its bottom at a level: it no longer sits on the ground (or the
-		// footing) under it.
+		// A move up or down sets its bottom at a level: it no longer sits on the ground under it.
+		// One standing on something (standsOn) isn't lifted off it here, which would leave its
+		// dowels into it out without a word: its levels are set in P.
 		bottom( params, levels, bottom ) {
 
-			if ( grounded( params ) || ! Number.isFinite( bottom ) ) return null;
+			if ( grounded( params ) || standsOn( params ) || ! Number.isFinite( bottom ) ) return null;
 			return { levelBy: 'level', [ bottomKey ]: round3( bottom ) };
 
 		},
 	};
+
+}
+
+// It stands on something: a footing, existing work or another pour (levelBy 'footing', on), its
+// bottom that one's top.
+export function standsOn( params ) {
+
+	return params?.levelBy === 'footing' && !! params.on;
 
 }
 
@@ -53,10 +62,13 @@ export function alongArrow( dx, dy, { axis, perMetre }, step ) {
 
 }
 
-// A typed length: "1.25", "-0.3", "1,25", "+2 m", "1250 mm"; NaN if it isn't one.
+// A typed length: "1.25", "-0.3", "1,25", "+2 m", "1250 mm", "1,250 mm"; NaN if it isn't one. A
+// comma is the decimal point, but in whole millimetres written in thousands ("1,250 mm"), as on
+// drawings, it isn't.
 export function parseTyped( text ) {
 
-	const t = String( text ).trim().toLowerCase().replace( ',', '.' );
+	let t = String( text ).trim().toLowerCase();
+	t = /^[+-]?\d{1,3}(,\d{3})+\s*mm$/.test( t ) ? t.replaceAll( ',', '' ) : t.replace( ',', '.' );
 	const m = t.match( /^([+-]?(?:\d+\.?\d*|\.\d+))\s*(mm|m)?$/ );
 	if ( ! m ) return NaN;
 	const value = Number( m[ 1 ] );

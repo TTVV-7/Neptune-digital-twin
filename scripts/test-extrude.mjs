@@ -340,3 +340,19 @@ test( 'two bars.faces entries for the same faces, one vertical and one horizonta
 	assert.ok( sizes.some( s => s.startsWith( 'face 1 verticals 20M' ) ) );
 
 } );
+
+test( 'a mat\'s lines reach both edges: none lost on the far edge of the ring', () => {
+
+	// A 1 m square, 15M at 0.3 m (its simple mat): 0.9 m across inside the cover, four lines each way.
+	const simple = extrudeRebar( normaliseExtrude( { points: [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ], height: 1, barSize: '15M', barAt: 0.3 } ) );
+	assert.deepEqual( simple.bars.map( b => b.count ), [ 4, 4 ] );
+	// Drawn mats 20M at 0.3 m on a 1.6 m block, wound either way and anywhere: six lines each way.
+	for ( const [ dx, ring ] of [ [ 0, [ [ 0, 0 ], [ 1.6, 0 ], [ 1.6, 1.6 ], [ 0, 1.6 ] ] ], [ 0, [ [ 0, 0 ], [ 0, 1.6 ], [ 1.6, 1.6 ], [ 1.6, 0 ] ] ], [ - 2.71, null ], [ 1.23, null ] ] ) {
+
+		const points = ring ?? [ [ dx, dx ], [ dx + 1.6, dx ], [ dx + 1.6, dx + 1.6 ], [ dx, dx + 1.6 ] ];
+		const drawn = extrudeRebar( normaliseExtrude( { points, height: 1, bars: { bottom: { size: '20M', spacing: 0.3 }, top: { size: '20M', spacing: 0.3 } } } ) );
+		assert.deepEqual( drawn.bars.map( b => b.count ), [ 6, 6, 6, 6 ], JSON.stringify( points ) );
+
+	}
+
+} );

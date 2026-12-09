@@ -972,8 +972,9 @@ test( 'add_concrete: footings, walls, slabs and columns with their forms and bar
 	assert.match( strip.text, /Rebar: [\d.]+ kg \([\d,]+ lb\): 15M [\d.]+ kg; the bar list .* is in the editor/ );
 	assert.match( strip.text, /A planning aid, not a design/ );
 	let item = await saved();
-	assert.deepEqual( item.params, D.saveFooting( footing ) );
-	assert.deepEqual( [ item.element, item.label, item.east, item.north, item.forms, item.stage ], [ 'strip-footing', 'F1', 0, 20, 'lumber', 'formed' ] );
+	// A new pour is shown poured (its forms and its concrete), as the editor's tools place one.
+	assert.deepEqual( item.params, D.saveFooting( { ...footing, stage: 'poured' } ) );
+	assert.deepEqual( [ item.element, item.label, item.east, item.north, item.forms, item.stage ], [ 'strip-footing', 'F1', 0, 20, 'lumber', 'poured' ] );
 	assert.deepEqual( item.size, { width: 0.6, depth: 0.3, length: 20 } );
 	assert.equal( item.volume, 3.6 );
 	assert.equal( item.rebar_kg, B.pourRebar( D.FOOTING, footing, D.pourShape( D.FOOTING, footing ) ).total );
@@ -991,7 +992,7 @@ test( 'add_concrete: footings, walls, slabs and columns with their forms and bar
 	item = list.at( - 1 );
 	assert.equal( item.on, f1 );
 	assert.match( list[ f1 ].id, /^i[a-z0-9]{8}$/ );
-	assert.deepEqual( item.params, D.saveWall( D.normaliseWall( { label: 'W1', points: [ [ - 9, 0 ], [ 9, 0 ] ], levelBy: 'footing', on: list[ f1 ].id, vertAt: 0.3 } ) ) );
+	assert.deepEqual( item.params, D.saveWall( D.normaliseWall( { label: 'W1', points: [ [ - 9, 0 ], [ 9, 0 ] ], levelBy: 'footing', on: list[ f1 ].id, vertAt: 0.3, stage: 'poured' } ) ) );
 	// Refused: a stale version, a wall off its footing, things that don't go with the element, a size
 	// in the other code's system.
 	for ( const [ args, why ] of [
@@ -1027,26 +1028,26 @@ test( 'add_concrete: footings, walls, slabs and columns with their forms and bar
 	( { version, items: list } = await items() );
 	const pad = list.at( - 1 );
 	assert.deepEqual( [ pad.element, pad.label, pad.size ], [ 'pad-footing', 'F2', { width: 1.8, length: 1.8, depth: 0.6 } ] );
-	assert.deepEqual( pad.params, { label: 'F2', shape: 'pad', width: 1.8, length: 1.8, depth: 0.6, matSize: '20M', matAt: 0.25 } );
+	assert.deepEqual( pad.params, { label: 'F2', shape: 'pad', width: 1.8, length: 1.8, depth: 0.6, matSize: '20M', matAt: 0.25, stage: 'poured' } );
 	const column = await tool( 'add_concrete', { project_id: pours, version, element: 'column', east: 30, north: 20, on: pad.index, code: 'aci', bars: { size: '#9', count: 8, ties: { size: '#3' } } } );
 	assert.equal( column.error, false, column.text );
 	assert.match( column.text, /^Placed C1, a 15-3\/4 in × 15-3\/4 in column, 3\.00 m tall, standing on F2 \(dowelled into it\)/ );
 	assert.match( column.text, /Rebar: [\d.]+ kg .*#9 [\d.]+ kg, #3 [\d.]+ kg/ );
 	item = await saved();
-	assert.deepEqual( item.params, { label: 'C1', code: 'aci', levelBy: 'footing', on: list[ pad.index ].id ?? ( await items() ).items[ pad.index ].id, barSize: '#9' } );
+	assert.deepEqual( item.params, { label: 'C1', code: 'aci', levelBy: 'footing', on: list[ pad.index ].id ?? ( await items() ).items[ pad.index ].id, barSize: '#9', stage: 'poured' } );
 	assert.deepEqual( [ item.element, item.size, item.on, item.code ], [ 'column', { section: 'square', width: 0.4, height: 3 }, pad.index, 'aci' ] );
 	// A round one: its diameter, in a tube.
 	const round = await tool( 'add_concrete', { project_id: pours, element: 'column', east: 40, north: 20, diameter: 0.6, bars: { ties: { type: 'spiral' } } } );
 	assert.match( round.text, /^Placed C2, a 600 mm round column/ );
 	assert.match( round.text, /Fibre tube/ );
-	assert.deepEqual( ( await saved() ).params, { label: 'C2', section: 'round', width: 0.6, tieType: 'spiral' } );
+	assert.deepEqual( ( await saved() ).params, { label: 'C2', section: 'round', width: 0.6, tieType: 'spiral', stage: 'poured' } );
 	// A slab on post shores: its shores counted, from flat ground at its level.
 	const slab = await tool( 'add_concrete', { project_id: pours, element: 'slab', points: [ { east: - 5, north: 55 }, { east: 5, north: 55 }, { east: 5, north: 65 }, { east: - 5, north: 65 } ] } );
 	assert.equal( slab.error, false, slab.text );
 	assert.match( slab.text, /^Placed S1, a 100\.0 m² slab, 200 mm thick, its soffit 3 m over the ground: 20\.00 m³ neat/ );
 	assert.match( slab.text, /Steel post shores \(its shores from flat ground at its level; the editor takes them from the ground under each\): .*54 steel post shores/ );
 	item = await saved();
-	assert.deepEqual( item.params, { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ] } );
+	assert.deepEqual( item.params, { label: 'S1', points: [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ], stage: 'poured' } );
 	assert.deepEqual( [ item.element, item.forms, item.size ], [ 'slab', 'post-shores', { thickness: 0.2, area: 100, soffit_height: 3 } ] );
 	// view_site draws them: the slab's outline light grey.
 	const seen = await look( { project_id: pours, east: 0, north: 40, size: 80 } );

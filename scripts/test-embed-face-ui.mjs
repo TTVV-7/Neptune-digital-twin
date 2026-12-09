@@ -211,3 +211,81 @@ test( 'the sheave plate\'s pattern, turned 15° in the face, with two 20M at eac
 	assert.deepEqual( errors, [] );
 
 } );
+
+test( 'the Anchor rods tool clicked on a column\'s top sets them in the column, not the footing or existing work under it', async () => {
+
+	const at = [ O[ 0 ], O[ 1 ] - 12 ];
+	await page.evaluate( async a => {
+
+		const { models, controls, camera } = window.twin;
+		// Existing work first (as Tom's foundation is), then a new pad on it and a column on that: all
+		// three under the column's middle on plan.
+		const ex = await models.load( { kind: 'existing-structure', name: 'EX1', params: { label: 'EX1', points: [ [ - 2, - 2 ], [ 2, - 2 ], [ 2, 2 ], [ - 2, 2 ] ], levelBy: 'level', bottom: - 1.2, height: 0.6 }, east: a[ 0 ], north: a[ 1 ], heading: 0, up: null } );
+		window.pad = await models.load( { kind: 'footing', name: 'F1', params: { label: 'F1', shape: 'pad', width: 2.4, length: 2.4, depth: 0.6, levelBy: 'footing', on: models.idOf( ex ) }, east: a[ 0 ], north: a[ 1 ], heading: 0, up: null } );
+		window.column = await models.load( { kind: 'column', name: 'C1', params: { label: 'C1', width: 0.6, height: 1.2, levelBy: 'footing', on: models.idOf( window.pad ) }, east: a[ 0 ], north: a[ 1 ], heading: 0, up: null } );
+		controls.setPose( camera.position.clone().set( - ( a[ 0 ] - 3 ), 3.5, a[ 1 ] - 3 ), 45, - 35 );
+
+	}, at );
+	await frames( 8 );
+	const top = await page.evaluate( () => window.twin.concrete.designOf( window.column ).levels.top );
+	const spot = await screenOf( at[ 0 ], at[ 1 ], top );
+	await page.evaluate( () => [ ...document.querySelectorAll( '#library .card.tool' ) ].find( c => c.querySelector( '.name' ).textContent === 'Anchor rods' ).click() );
+	const before = await page.evaluate( () => window.twin.models.entries.filter( e => e.kind === 'embed' ).length );
+	await page.mouse.click( spot.x, spot.y );
+	await page.waitForFunction( n => window.twin.models.entries.filter( e => e.kind === 'embed' && ! e.placing ).length > n, before );
+	await frames( 4 );
+	const set = await page.evaluate( () => {
+
+		const rods = window.twin.models.entries.filter( e => e.kind === 'embed' ).at( - 1 );
+		return { on: rods.params.on, column: window.column.id, face: rods.params.face ?? 0, drawnAt: window.twin.embeds.topOf( rods ) };
+
+	} );
+	assert.equal( set.on, set.column, JSON.stringify( set ) );
+	assert.equal( set.face, 0 );
+	assert.ok( Math.abs( set.drawnAt - top ) < 1e-6, `drawn at its top ${ set.drawnAt } vs ${ top }` );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'rods follow their pour\'s top when what it stands on changes; its bars redraw as they go to a side face; none drawn in a face it hasn\'t got', async () => {
+
+	const o = [ O[ 0 ] - 20, O[ 1 ] + 20 ];
+	await page.evaluate( async o => {
+
+		const { models } = window.twin;
+		window.F9 = await models.load( { kind: 'footing', name: 'F9', params: { label: 'F9', shape: 'pad', width: 2, length: 2, depth: 0.5 }, east: o[ 0 ], north: o[ 1 ], heading: 0, up: null } );
+		window.C9 = await models.load( { kind: 'column', name: 'C9', params: { label: 'C9', width: 0.5, height: 1, levelBy: 'footing', on: models.idOf( window.F9 ) }, east: o[ 0 ], north: o[ 1 ], heading: 0, up: null } );
+		window.AR9 = await models.load( { kind: 'embed', name: 'AR9', params: { label: 'AR9', on: models.idOf( window.C9 ), pattern: 'grid', rows: 2, cols: 2, spacingX: 0.2, spacingY: 0.2 }, east: o[ 0 ], north: o[ 1 ], heading: 0, up: null } );
+
+	}, o );
+	await frames( 6 );
+	const drawn = () => page.evaluate( () => {
+
+		const { concrete } = window.twin;
+		const content = window.AR9.pivot.children[ 0 ];
+		window.AR9.pivot.updateMatrixWorld( true );
+		const key = JSON.parse( window.C9.pivot.children[ 0 ].userData.pourKey );
+		return { top: concrete.designOf( window.C9 ).levels.top, at: content.matrixWorld.elements[ 13 ], visible: content.visible, bars: key[ 5 ], designed: concrete.designOf( window.C9 ).rebar.total };
+
+	} );
+	let d = await drawn();
+	assert.ok( Math.abs( d.at - d.top ) < 1e-6 );
+	// The footing made deeper: the column stands higher, and its rods with it.
+	await page.evaluate( () => window.twin.models.setParams( window.F9, { depth: 0.9 } ) );
+	await frames( 6 );
+	d = await drawn();
+	assert.ok( Math.abs( d.at - d.top ) < 1e-6, `drawn at ${ d.at }, its top ${ d.top }` );
+	// To a side face: the column's bars lap above again (they stop under rods on its top only).
+	const capped = d.bars;
+	await page.evaluate( () => window.twin.models.setParams( window.AR9, { face: 1, below: 0.3 } ) );
+	await frames( 6 );
+	d = await drawn();
+	assert.ok( d.bars > capped && Math.abs( d.bars - d.designed ) < 1e-6, `drawn ${ d.bars }, designed ${ d.designed }, capped ${ capped }` );
+	assert.ok( d.visible );
+	// A face the column hasn't got: not drawn as if on its top.
+	await page.evaluate( () => window.twin.models.setParams( window.AR9, { face: 9 } ) );
+	await frames( 4 );
+	assert.equal( ( await drawn() ).visible, false );
+	assert.deepEqual( errors, [] );
+
+} );

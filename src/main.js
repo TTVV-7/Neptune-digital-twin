@@ -378,7 +378,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
 		const measure = markups ? setUpMeasureTool( { ...features, markups } ) : null;
 		// The tool bar: Select, Move, Push/Pull, Measure (1-4), each showing only its own handles.
-		tools = setUpTools( { handles: sidebar.handles, sidebar, measure, isDriving: () => driver.active, onUpdate: features.onUpdate } );
+		tools = setUpTools( { handles: sidebar.handles, sidebar, measure, isDriving: () => driver.active, isWalking: () => controls.mode === 'walk' && controls.enabled, onUpdate: features.onUpdate } );
 		// Section lines anywhere (A-A) and their drawings, from what the earthworks dig and place.
 		const sections = setUpSectionLines( { ...features, earthworks: started[ FEATURES.indexOf( setUpEarthworks ) ] } );
 		// Print sheets (Print, Ctrl+P): the plan at a true scale in a title block, with sections, as a PDF.
