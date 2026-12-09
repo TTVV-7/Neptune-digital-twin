@@ -104,6 +104,10 @@ const BOOST_TIME = 2.5;
 const BOOST_RECHARGE = 8;
 const BOOST_ACCEL = 28;
 const BOOST_SPEED = 2;
+// A boost rush (rush(): World Drive's Discoveries, never in a challenge's run) lets the booster push
+// on up to RUSH_SPEED times the top speed while it lasts, so its free boost is more speed, not only
+// more of the same.
+const RUSH_SPEED = 3;
 const BOOST_MIN = 0.15;
 const BOOST_CLIMB = 20;
 // Supersonic: boosting at `near` or more of the booster's top speed for `after` s goes supersonic,
@@ -1538,7 +1542,7 @@ export class Driver {
 
 		}
 
-		return { top: this.spec.topSpeed / KMH * BOOST_SPEED, accel: BOOST_ACCEL };
+		return { top: this.boostTop(), accel: BOOST_ACCEL };
 
 	}
 
@@ -1565,8 +1569,17 @@ export class Driver {
 
 	}
 
+	// The fastest the booster pushes it (m/s): BOOST_SPEED times the top speed, or RUSH_SPEED in a
+	// boost rush.
+	boostTop() {
+
+		return this.spec.topSpeed / KMH * ( this.rushLeft > 0 ? RUSH_SPEED : BOOST_SPEED );
+
+	}
+
 	// A boost rush (World Drive's Discoveries): the gauge filled, and for `seconds` boosting doesn't
-	// drain it. Ends early if the car is put down again.
+	// drain it and pushes on up to RUSH_SPEED times the top speed. Ends early if the car is put down
+	// again.
 	rush( seconds ) {
 
 		if ( ! this.booster || ! this.active ) return;
@@ -1628,8 +1641,9 @@ export class Driver {
 				this.fx?.cool( true );
 
 			}
-			if ( ! this.grounded ) this.pushAlongNose( BOOST_ACCEL * dt, base * BOOST_SPEED );
-			else if ( this.speed < base * BOOST_SPEED ) this.speed = Math.min( this.speed + BOOST_ACCEL * dt, base * BOOST_SPEED );
+			const most = this.boostTop();
+			if ( ! this.grounded ) this.pushAlongNose( BOOST_ACCEL * dt, most );
+			else if ( this.speed < most ) this.speed = Math.min( this.speed + BOOST_ACCEL * dt, most );
 
 		} else {
 

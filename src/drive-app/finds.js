@@ -498,7 +498,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		// What it earned goes first, apart from the facts (which are the place's, every one sourced).
 		const earned = [
 			buff ? `Planet buff unlocked: ${ buff.name } (${ buff.does.toLowerCase() }), ${ wearing ? 'on now, on every world' : 'yours to wear from the Discoveries book' }` : '',
-			unlockLine( unlocked ), rush ? `Boost rush: free boost for ${ RUSH } s` : '',
+			unlockLine( unlocked ), rush ? `Boost rush: free, faster boost for ${ RUSH } s` : '',
 		].filter( Boolean );
 		body.replaceChildren(
 			...earned.map( text => element( 'p', 'finds-reward', text ) ),
