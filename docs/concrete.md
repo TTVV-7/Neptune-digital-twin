@@ -76,7 +76,8 @@ engineer's, and the bar list isn't a placing drawing. Every P panel says so unde
 10. A column or wall standing on a footing goes with it, as anchor rods go with their pour
    (`src/follow.js`, by the kinds' `follows`): the footing moved or turned (dragged, R, the MCP's
    `move_item`), they keep where they stood on it, their rods with them, and an undone move takes them
-   back too. Deleting the footing deletes them too, one step Ctrl+Z takes back, the toast naming them
+   back too. Resized (a side pushed out, which moves its middle), it leaves them where they stand.
+   Deleting the footing deletes them too, one step Ctrl+Z takes back, the toast naming them
    ("Deleted F1, with C1 (standing on it), AR1 (set in C1)"); the MCP's `remove_items` says so in its
    reply. Copied, duplicated or pasted, a pour brings what follows it, linked to the copy (a footing
    its columns and walls and their rods, a pedestal its rods); one undo takes the lot away. A column,

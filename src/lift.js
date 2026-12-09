@@ -62,10 +62,13 @@ export function alongArrow( dx, dy, { axis, perMetre }, step ) {
 
 }
 
-// A typed length: "1.25", "-0.3", "1,25", "+2 m", "1250 mm"; NaN if it isn't one.
+// A typed length: "1.25", "-0.3", "1,25", "+2 m", "1250 mm", "1,250 mm"; NaN if it isn't one. A
+// comma is the decimal point, but in whole millimetres written in thousands ("1,250 mm"), as on
+// drawings, it isn't.
 export function parseTyped( text ) {
 
-	const t = String( text ).trim().toLowerCase().replace( ',', '.' );
+	let t = String( text ).trim().toLowerCase();
+	t = /^[+-]?\d{1,3}(,\d{3})+\s*mm$/.test( t ) ? t.replaceAll( ',', '' ) : t.replace( ',', '.' );
 	const m = t.match( /^([+-]?(?:\d+\.?\d*|\.\d+))\s*(mm|m)?$/ );
 	if ( ! m ) return NaN;
 	const value = Number( m[ 1 ] );

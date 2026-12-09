@@ -55,6 +55,12 @@ test( 'typed lengths', () => {
 	assert.equal( parseTyped( '1,5' ), 1.5 );
 	assert.equal( parseTyped( '+2 m' ), 2 );
 	assert.equal( parseTyped( '1250 mm' ), 1.25 );
+	// Whole millimetres in thousands, as on drawings; a comma in metres is the decimal point.
+	assert.equal( parseTyped( '1,250 mm' ), 1.25 );
+	assert.equal( parseTyped( '12,500mm' ), 12.5 );
+	assert.equal( parseTyped( '1,25 mm' ), 0.00125 );
+	assert.equal( parseTyped( '1,250' ), 1.25 );
+	assert.ok( Number.isNaN( parseTyped( '1e3' ) ) );
 	assert.ok( Number.isNaN( parseTyped( 'abc' ) ) );
 	assert.ok( Number.isNaN( parseTyped( '' ) ) );
 

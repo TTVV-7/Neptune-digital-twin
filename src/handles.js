@@ -5,10 +5,11 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { getKind, kindParams, resizeShape } from './kinds.js';
 import { headingToYaw } from './geo.js';
-import { winding } from './polygon.js';
+import { MAX_POINTS, winding } from './polygon.js';
+import { withFollowers } from './follow.js';
 import { alongArrow, parseTyped, standsOn } from './lift.js';
 import { nearestFace, outlineFaces, pushEdge, pushRect, rectFaces, snapAlong } from './faces.js';
-import { edgeLabelPlacement, edgeLength, interiorAngle, movePoint, ownToSite, recentre, setEdgeLength, setInteriorAngle, siteToOwn } from './polygon-edit.js';
+import { ERRORS, edgeLabelPlacement, edgeLength, interiorAngle, movePoint, ownToSite, recentre, setEdgeLength, setInteriorAngle, siteToOwn } from './polygon-edit.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 
 // On-map handles for the selected item (sidebar.js): a ring round its footprint with a knob in
@@ -522,9 +523,9 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	function setDraft( e, draft ) {
 
 		// A shape the kind won't have (an outline whose edges cross): the last one stands.
-		if ( drag.kind?.resize?.valid && ! drag.kind.resize.valid( draft.params ) ) {
+		if ( draft.refused || ( drag.kind?.resize?.valid && ! drag.kind.resize.valid( draft.params ) ) ) {
 
-			showLabel( e, 'Edges can\'t cross: move it back' );
+			showLabel( e, REFUSED_POINTS[ draft.refused ] ?? REFUSED_POINTS.cross );
 			return;
 
 		}
@@ -590,7 +591,8 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		const change = ( points, what ) => {
 
 			const next = withPoints( points, { entry, kind, start }, - 1, false, what );
-			if ( ! kind.resize.valid || kind.resize.valid( next.params ) ) place( entry, next );
+			if ( ! next.refused ) place( entry, next );
+			else notice( handle.screen, REFUSED_POINTS[ next.refused ] );
 
 		};
 		if ( handle.type === 'insert' ) {
@@ -628,17 +630,6 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		const list = kind.resize.points( entry.params );
 		const { index } = picked;
 		const handle = points[ index ];
-		const notice = text => {
-
-			showLabel( { clientX: handle?.screen.x ?? 0, clientY: handle?.screen.y ?? 0 }, text );
-			clearTimeout( noticeTimer );
-			noticeTimer = setTimeout( () => {
-
-				if ( ! drag ) label.hidden = true;
-
-			}, NOTICE_TIME );
-
-		};
 		if ( index >= list.length ) {
 
 			picked = null;
@@ -648,16 +639,16 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 		if ( list.length <= 3 ) {
 
-			notice( 'An area keeps at least 3 points' );
+			notice( handle?.screen, 'An area keeps at least 3 points' );
 			return true;
 
 		}
 
 		const start = { east: entry.state.east, north: entry.state.north, heading: entry.state.heading, params: { ...entry.params } };
 		const next = withPoints( withoutPoint( list, index, kind ), { kind, start }, - 1, false, { removed: index } );
-		if ( kind.resize.valid && ! kind.resize.valid( next.params ) ) {
+		if ( next.refused ) {
 
-			notice( 'Without it the edges would cross' );
+			notice( handle?.screen, next.refused === 'cross' ? 'Without it the edges would cross' : REFUSED_POINTS[ next.refused ] );
 			return true;
 
 		}
@@ -685,11 +676,15 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	// `moved`: the index of the point dragged, for kinds that keep more about each point (a markup's
 	// height and what it's pinned to, markups.js), -1 for none; `change`: { inserted: i } for a point
 	// added after point i, { removed: i } for point i taken out, for kinds that keep something for
-	// each edge (a pit's way of cutting each, earthworks.js).
+	// each edge (a pit's way of cutting each, earthworks.js). `refused` says why where the kind won't
+	// have the points (refusedPoints), and nothing is to be placed.
 	function withPoints( list, { kind, start } = drag, moved = - 1, height = false, change = {} ) {
 
 		const { points: centred, east, north } = recentre( list, start );
-		return { east, north, heading: start.heading, params: kindParams( kind, kind.resize.withPoints( start.params, centred, { moved, height, ...change } ) ) };
+		const raw = kind.resize.withPoints( start.params, centred, { moved, height, ...change } );
+		const params = kindParams( kind, raw );
+		const refused = refusedPoints( kind, start.params, raw, params, centred );
+		return { east, north, heading: start.heading, params, ...refused ? { refused } : {} };
 
 	}
 
@@ -756,10 +751,13 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 	}
 
-	// What can be moved up and down: a library item (no kind), or a kind with lift.
-	function liftable( entry ) {
+	// Whether it has an up arrow: a library item, or a kind with `lift` that can be moved up or down
+	// (not a slab on grade). One standing on something keeps it, to say why it won't go.
+	function liftable( entry, levels ) {
 
-		return entry.kind ? !! getKind( entry.kind )?.lift : true;
+		if ( ! entry.kind ) return true;
+		const lift = getKind( entry.kind )?.lift;
+		return !! lift && ( standsOn( entry.params ) || !! lift.bottom( entry.params, levels, levels.bottom ) );
 
 	}
 
@@ -922,16 +920,20 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 	}
 
-	// A click on the selected item at `point` (the scene): the face there, picked (or none).
+	// A click on the selected item at `point` (the scene): the face there, picked (or none). Looking
+	// straight down (plan view), where a top's or bottom's arrow can't be seen, the side nearest. The
+	// face already picked, clicked again, is let go, and its points and edge lengths show again.
 	function pickFace( entry, point ) {
 
 		if ( entry.group || ( drag && entry === target ) ) return;
+		const was = picked3d?.entry === entry ? picked3d : null;
 		const levels = levelsOf( entry );
 		const kind = getKind( entry.kind );
 		const tall = levels.top - levels.bottom;
 		const near = Math.max( 0.02, Math.min( 0.1, tall * 0.1 ) );
-		if ( kind?.lift && point.y >= levels.top - near ) picked3d = { entry, kind: 'top' };
-		else if ( kind?.lift && point.y <= levels.bottom + near && kind.lift.bottom( entry.params, levels, levels.bottom ) ) picked3d = { entry, kind: 'bottom' };
+		const endOn = measureAlong( point, UP ).endOn;
+		if ( kind?.lift && ! endOn && point.y >= levels.top - near ) picked3d = { entry, kind: 'top' };
+		else if ( kind?.lift && ! endOn && point.y <= levels.bottom + near && kind.lift.bottom( entry.params, levels, levels.bottom ) ) picked3d = { entry, kind: 'bottom' };
 		else {
 
 			const faces = facesOf( entry );
@@ -948,6 +950,8 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 		}
 
+		if ( was && was.kind === picked3d.kind && was.index === picked3d.index ) picked3d = null;
+
 	}
 
 	// The params (and where it stands) with the picked face pushed out `metres`.
@@ -957,19 +961,32 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		if ( ! face ) return null;
 		if ( face.kind === 'bottom' ) {
 
-			const bottom = levels.bottom - metres;
-			const lowered = kind?.lift?.bottom( start.params, levels, bottom );
+			// Its top kept: the bottom stops where its height would pass the kind's limits (a footing's
+			// 3 m deep), rather than taking the top with it.
+			let bottom = levels.bottom - metres;
 			const kept = kind?.lift?.top( start.params, { bottom, top: levels.top }, levels.top );
-			return lowered && kept ? { ...at, params: kindParams( kind, { ...start.params, ...lowered, ...kept } ) } : null;
+			const height = kept ? Object.values( kept )[ 0 ] : NaN;
+			if ( Number.isFinite( height ) ) bottom = round3( levels.top - height );
+			const lowered = kind?.lift?.bottom( start.params, levels, bottom );
+			return lowered && kept ? { ...at, metres: round3( levels.bottom - bottom ), params: kindParams( kind, { ...start.params, ...lowered, ...kept } ) } : null;
 
 		}
 
 		const shape = resizeShape( kind, start.params );
 		if ( shape === 'rect' ) {
 
-			const pushed = pushRect( start.params.width, start.params.length, face.index, metres );
-			const [ de, dn ] = ownVector( start.heading, pushed.shift );
-			return { ...at, east: round3( start.east + de ), north: round3( start.north + dn ), params: kindParams( kind, { ...start.params, width: pushed.width, length: pushed.length } ) };
+			// As far as the kind lets it grow (a pad's 10 m), the opposite face kept: its middle moves
+			// half what it grew. A kind whose sides are one size (a square or round column) takes a push
+			// on its front or back as one on its side, growing both ways across.
+			const { width, length } = start.params;
+			const across = face.index === 1 || face.index === 3;
+			const pushed = pushRect( width, length, face.index, metres );
+			let params = kindParams( kind, { ...start.params, width: pushed.width, length: pushed.length } );
+			if ( ! across && params.length !== pushed.length && params.length === params.width ) params = kindParams( kind, { ...start.params, width: pushed.length, length: pushed.length } );
+			const sign = face.index === 1 || face.index === 2 ? 1 : - 1;
+			const shift = across ? [ sign * ( params.width - width ) / 2, 0 ] : [ 0, sign * ( params.length - length ) / 2 ];
+			const [ de, dn ] = ownVector( start.heading, shift );
+			return { ...at, east: round3( start.east + de ), north: round3( start.north + dn ), params };
 
 		}
 
@@ -1049,10 +1066,13 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		} else refs = cornersOf( entry ).map( along );
 		if ( vertical ) refs = refs.map( y => ( y - origin.y ) * Math.sign( dir.y ) );
 
+		// What follows it (a column on a footing, rods in a pour) goes with it when it's moved, and
+		// stands on its top: nothing to line up with, but for a side pushed, which they stay by.
+		const going = handle.type === 'face' && ! vertical ? new Set() : new Set( withFollowers( [ entry ], models.entries ).map( ( { item } ) => item ) );
 		const candidates = [];
 		for ( const other of models.entries ) {
 
-			if ( other === entry || other.placing || models.isHidden?.( other ) || ! other.pivot?.visible ) continue;
+			if ( going.has( other ) || other === entry || other.placing || models.isHidden?.( other ) || ! other.pivot?.visible ) continue;
 			if ( Math.hypot( other.state.east - entry.state.east, other.state.north - entry.state.north ) > SNAP_REACH ) continue;
 			const name = other.params?.label || other.state.name || 'another item';
 			if ( vertical ) {
@@ -1117,6 +1137,13 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			const metres = typedMetres( drag, value );
 			const draft = arrowPlacement( drag, metres );
 			if ( ! draft ) return;
+			if ( draft.refused ) {
+
+				showLabel( at, REFUSED_POINTS[ draft.refused ] );
+				return;
+
+			}
+
 			const { entry } = drag;
 			end();
 			place( entry, draft );
@@ -1173,6 +1200,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 		if ( ! valueTyping ) return;
 		valueTyping = null;
+		if ( refused === valueInput ) unrefuse();
 		valueBox.hidden = true;
 		if ( document.activeElement === valueInput ) valueInput.blur();
 
@@ -1206,9 +1234,10 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		const { state, params } = entry;
 		const d = { handle, entry, kind, levels, face: handle.type === 'face' ? { ...picked3d } : null, start: { east: state.east, north: state.north, heading: state.heading, up: state.up, snap: state.snap, params: params ? { ...params } : null } };
 		const draft = Number.isFinite( value ) ? arrowPlacement( d, typedMetres( d, value ) ) : null;
-		if ( ! draft ) {
+		if ( ! draft || draft.refused ) {
 
-			valueInput.classList.add( 'refused' );
+			if ( draft?.refused ) refuse( valueInput, REFUSED_POINTS[ draft.refused ] );
+			else valueInput.classList.add( 'refused' );
 			return;
 
 		}
@@ -1220,6 +1249,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 	} );
 	valueInput.addEventListener( 'blur', () => setTimeout( () => document.activeElement !== valueInput && closeValue(), 0 ) );
+	valueInput.addEventListener( 'input', () => refused === valueInput && unrefuse() );
 	// Typing in it isn't a key for the scene (W walks, Delete deletes).
 	valueInput.addEventListener( 'keyup', e => e.stopPropagation() );
 	valueBox.addEventListener( 'pointerdown', e => e.stopPropagation() );
@@ -1230,6 +1260,19 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		label.hidden = false;
 		if ( label.textContent !== text ) label.textContent = text;
 		label.style.transform = `translate( ${ e.clientX.toFixed( 1 ) }px, ${ ( e.clientY - 26 ).toFixed( 1 ) }px ) translate( -50%, -100% )`;
+
+	}
+
+	// A word on why a click wasn't taken, by `screen` ({ x, y }: the handle clicked), for a moment.
+	function notice( screen, text ) {
+
+		showLabel( { clientX: screen?.x ?? 0, clientY: screen?.y ?? 0 }, text );
+		clearTimeout( noticeTimer );
+		noticeTimer = setTimeout( () => {
+
+			if ( ! drag ) label.hidden = true;
+
+		}, NOTICE_TIME );
 
 	}
 
@@ -1282,7 +1325,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			e.preventDefault();
 			const { entry, index } = typing;
 			const list = getKind( entry.kind ).resize.points( entry.params );
-			if ( typed( entry, setEdgeLength( list, index, parseLength( lengthInput.value ) ), lengthInput ) ) closeLength();
+			if ( typed( entry, setEdgeLength( list, index, parseTyped( lengthInput.value ) ), lengthInput ) ) closeLength();
 
 		}
 
@@ -1307,7 +1350,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 				const entry = target;
 				const list = getKind( entry.kind ).resize.points( entry.params );
 				const i = picked.index;
-				const value = parseLength( input.value );
+				const value = input.name === 'angle' ? parseAngle( input.value ) : parseTyped( input.value );
 				let result;
 				if ( input.name === 'angle' ) result = setInteriorAngle( list, i, value );
 				else {
@@ -1350,13 +1393,12 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 			const start = { east: entry.state.east, north: entry.state.north, heading: entry.state.heading, params: { ...entry.params } };
 			next = withPoints( result.points, { kind, start } );
-			if ( kind.resize.valid && ! kind.resize.valid( next.params ) ) next = null;
 
 		}
 
-		if ( ! next ) {
+		if ( ! next || next.refused ) {
 
-			refuse( input, result.error ?? 'The edges would cross' );
+			refuse( input, result.error ?? ( ! next || next.refused === 'cross' ? ERRORS.cross : REFUSED_POINTS[ next.refused ] ) );
 			return false;
 
 		}
@@ -1390,11 +1432,12 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 	}
 
-	// "7,25" as well as "7.25", and a unit typed after it.
-	function parseLength( text ) {
+	// An angle typed in degrees: "90", "112,5", "135°"; NaN if it isn't one. (Lengths and places are
+	// parseTyped's: "600 mm" is 0.6 m.)
+	function parseAngle( text ) {
 
-		const value = parseFloat( String( text ).trim().replace( ',', '.' ) );
-		return Number.isFinite( value ) ? value : NaN;
+		const m = String( text ).trim().replace( ',', '.' ).match( /^([+-]?(?:\d+\.?\d*|\.\d+))\s*(?:°|deg)?$/i );
+		return m ? Number( m[ 1 ] ) : NaN;
 
 	}
 
@@ -1606,7 +1649,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		for ( const handle of handles ) {
 
 			if ( handle.type !== 'axis' ) continue;
-			if ( handle.axis === 'up' && ! liftable( entry ) ) continue;
+			if ( handle.axis === 'up' && ! liftable( entry, levels ) ) continue;
 			const dir = axisVector( handle.axis );
 			// Out past its top, or past its side, clear of the handles on its outline.
 			const half = handle.axis === 'east' ? ( box.max.x - box.min.x ) / 2 : ( box.max.z - box.min.z ) / 2;
@@ -1939,6 +1982,64 @@ function rectReach( { u0, u1, v0, v1 } ) {
 function footprintReach( { footprint: { min, max }, state } ) {
 
 	return Math.max( ...[ [ min.x, min.z ], [ max.x, min.z ], [ max.x, max.z ], [ min.x, max.z ] ].map( ( [ x, z ] ) => Math.hypot( x, z ) ) ) * state.scale;
+
+}
+
+// Why a kind won't have points dragged or typed (`centred`: the outline as asked, recentred) as its
+// resize.withPoints (`raw`) and its normaliser (`params`) keep them, or '' where it will:
+// - 'invalid': a path (not closed) its resize.valid won't have (a trench longer than it may be).
+// - 'cross': its edges would cross. That's asked of the outline as dragged too (to the centimetre,
+//   without repeats, as the kinds keep it), since a kind's normaliser swaps a crossing outline for
+//   its default square, which resize.valid would then pass.
+// - 'steps', 'many', 'kept': an outline (a kind with resize.valid and closed) that the kind keeps as
+//   it was: a stepped pour's is its steps', and there are at most MAX_POINTS. Placed, the item would
+//   only have moved, its middle recentred on points it didn't take.
+function refusedPoints( kind, before, raw, params, centred ) {
+
+	const { valid, closed } = kind.resize;
+	if ( ! valid ) return '';
+	if ( ! closed ) return valid( params ) ? '' : 'invalid';
+	if ( ! valid( params ) ) return 'cross';
+	const asked = keptOutline( centred );
+	if ( ! valid( { ...raw, points: asked } ) ) return 'cross';
+	if ( sameOutline( kind.resize.points( params ) ?? [], asked ) ) return '';
+	if ( Array.isArray( before?.steps ) && before.steps.length ) return 'steps';
+	return asked.length > MAX_POINTS ? 'many' : 'kept';
+
+}
+
+// What's said where points aren't taken (refusedPoints).
+const REFUSED_POINTS = {
+	invalid: 'It can\'t take that: move it back',
+	cross: 'Edges can\'t cross: move it back',
+	steps: 'Its steps set its outline: it can\'t be pushed here',
+	many: ERRORS.many,
+	kept: 'Its outline can\'t take that',
+};
+
+// An outline's points as the kinds keep them: to the centimetre, without a point repeated straight
+// after itself, or the first repeated at the end.
+function keptOutline( points ) {
+
+	const out = [];
+	for ( const [ u, v, ...rest ] of points ) {
+
+		const point = [ Math.round( u * 100 ) / 100, Math.round( v * 100 ) / 100, ...rest ];
+		const last = out[ out.length - 1 ];
+		if ( ! last || last[ 0 ] !== point[ 0 ] || last[ 1 ] !== point[ 1 ] ) out.push( point );
+
+	}
+
+	const [ first, last ] = [ out[ 0 ], out[ out.length - 1 ] ];
+	if ( out.length > 3 && first[ 0 ] === last[ 0 ] && first[ 1 ] === last[ 1 ] ) out.pop();
+	return out;
+
+}
+
+// Two outlines with the same points, in order, to the half centimetre.
+function sameOutline( a, b ) {
+
+	return a.length === b.length && a.every( ( p, i ) => Math.abs( p[ 0 ] - b[ i ][ 0 ] ) < 0.005 && Math.abs( p[ 1 ] - b[ i ][ 1 ] ) < 0.005 );
 
 }
 

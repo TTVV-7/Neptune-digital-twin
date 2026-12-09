@@ -23,7 +23,8 @@ export const TOOLS = [
 
 // handles: sidebar.handles (setTool). sidebar: for whether building is open, and the Measure tool
 // (getTool, cancelDrawing). measure: measure-tool.js's api, or null. isDriving(): in a vehicle.
-export function setUpTools( { handles, sidebar, measure = null, isDriving = () => false, onUpdate } ) {
+// isWalking(): walking (player.js), where K picks the next character instead.
+export function setUpTools( { handles, sidebar, measure = null, isDriving = () => false, isWalking = () => false, onUpdate } ) {
 
 	const start = typeof window.WD_TOOL === 'string' && ( window.WD_TOOL === 'all' || TOOL_HANDLES[ window.WD_TOOL ] ) ? window.WD_TOOL : 'select';
 	let tool = start;
@@ -101,10 +102,11 @@ export function setUpTools( { handles, sidebar, measure = null, isDriving = () =
 	window.addEventListener( 'keydown', e => {
 
 		if ( e.ctrlKey || e.metaKey || e.altKey || e.repeat || isDriving() || ! sidebar.isOpen() || typing( e ) ) return;
-		// (M is the Measure tool's own key: the bar follows it.)
+		// (M is the Measure tool's own key: the bar follows it. Walking, K is the next character's.)
+		if ( e.code === 'KeyK' && isWalking() ) return;
 		if ( e.code === 'KeyJ' ) set( 'move' );
 		else if ( e.code === 'KeyK' ) set( 'push' );
-		else if ( e.code === 'Escape' && ( tool === 'move' || tool === 'push' ) && ! handles.busy ) set( 'select' );
+		else if ( e.code === 'Escape' && ( tool === 'move' || tool === 'push' ) && ! handles.busy && ! e.defaultPrevented ) set( 'select' );
 
 	} );
 

@@ -356,7 +356,9 @@ test( 'the Footing tool: a strip along its path, formed, its quantities', async 
 		};
 
 	} );
-	assert.deepEqual( Object.keys( made.saved ), [ 'label', 'points' ] );
+	// (New pours show poured, forms on: their stage is saved, as it isn't the default.)
+	assert.deepEqual( Object.keys( made.saved ), [ 'label', 'stage', 'points' ] );
+	assert.equal( made.saved.stage, 'poured' );
 	assert.equal( made.saved.label, 'F1' );
 	assert.equal( made.name, 'F1' );
 	assert.equal( made.saved.points.length, 3 );
@@ -623,7 +625,7 @@ test( 'the Slab tool: an outline, shored to the ground', async () => {
 		return { saved: kinds.getKind( 'slab' ).save( entry.params ), shores: plan.quantities.shores.count, area: shape.area, selected: window.twin.sidebar.getSelected() === entry };
 
 	} );
-	assert.deepEqual( Object.keys( made.saved ), [ 'label', 'points' ] );
+	assert.deepEqual( Object.keys( made.saved ), [ 'label', 'stage', 'points' ] );
 	assert.equal( made.saved.label, 'S1' );
 	assert.equal( made.saved.points.length, 4, 'closed without repeating its first corner' );
 	assert.ok( made.selected );
