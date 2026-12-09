@@ -3702,8 +3702,10 @@ the car was: the stakes are a book, at most 6,800 XP once, and no board.
   from the finds this browser keeps (the account's merged in), so nothing new is stored and nothing
   goes to the Worker; the pass's sheet leaves them out of its colours.
 - **The boost rush**: as one is collected, the boost gauge fills and for 20 s (`RUSH`) boosting
-  doesn't drain it (`Driver.rush`, `rushLeft` in `src/drive.js`; put down again, it ends). Never in a
-  challenge's run, where a find changes nothing.
+  doesn't drain it and the booster pushes on up to three times the ride's top speed instead of
+  twice (`RUSH_SPEED`, `Driver.rush`, `boostTop`, `rushLeft` in `src/drive.js`; put down again, it
+  ends), so the free boost is more speed, not only more of the same. Never in a challenge's run,
+  where a find changes nothing (so challenge times still never pass `FASTEST`).
 - **A planet buff** (since 2026-12-08, `src/drive-app/planet-buffs.js`): 3 finds on a world (`BUFF_AT`)
   unlock its buff, a little more of the level track's upgrades that works on every world, the Earth
   too, so going out there pays off back home. One is worn at a time, from the world's tab in the
@@ -3733,7 +3735,7 @@ the car was: the stakes are a book, at most 6,800 XP once, and no board.
   every Discovery on one of them for a bonus Earth drive."
 
 The card says what it earned first, apart from the facts: "Unlocked in the Garage: Regolith grey
-paint" when a look's count is reached, and "Boost rush: free boost for 20 s".
+paint" when a look's count is reached, and "Boost rush: free, faster boost for 20 s".
 
 **The collection book.** **Discoveries** (🔭, beside Achievements under your nickname, `profile.js`,
 with "n / 68" on it), a card's **Collection**, or a world's line in the orrery opens it: a dialog

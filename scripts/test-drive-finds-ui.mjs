@@ -157,6 +157,12 @@ describe( 'World Drive Discoveries', () => {
 		// Its kind's hi3D icon (icons.js): a landing site's.
 		assert.match( await card.locator( '.finds-card-icon img' ).getAttribute( 'src' ), /\/icons\/finds\/landing\.webp$/ );
 		await shot( page, 'finds-3-card' );
+		// What it earned (find-rewards.js): the boost rush, free boost that pushes past the booster's
+		// usual twice the top speed, up to three times it.
+		assert.match( text, /Boost rush: free, faster boost for 20 s/ );
+		const rush = await page.evaluate( () => ( { left: window.drive.driver.rushLeft, ratio: window.drive.driver.boostTop() / ( window.drive.driver.spec.topSpeed / 3.6 ) } ) );
+		assert.ok( rush.left > 0, `${ rush.left }` );
+		assert.ok( Math.abs( rush.ratio - 3 ) < 1e-6, `${ rush.ratio }` );
 
 	} );
 
