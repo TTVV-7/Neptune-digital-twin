@@ -23,3 +23,23 @@ test( 'on the Earth, never the same picture twice running', () => {
 	assert.ok( WAIT_ART.earth.includes( artFor( 'somewhere-new' ) ) );
 
 } );
+
+// The card's line saying the ground is real (screens.js's realLine): Google's 3D on the Earth, each
+// other world's mission maps named from its credit, brackets left out.
+test( 'the card says the ground is real data, naming each world\'s source', async () => {
+
+	const { realLine } = await import( '../src/drive-app/screens.js' );
+	const { WORLDS } = await import( '../src/drive-app/worlds.js' );
+	assert.match( realLine( 'earth' ), /^Real data: .*Google's photorealistic 3D of the actual place\.$/ );
+	assert.equal( realLine( 'moon' ), 'Real data: built from NASA LRO maps of the Moon\'s actual surface.' );
+	assert.equal( realLine( 'mars' ), 'Real data: built from NASA MGS MOLA and Viking maps of Mars\'s actual surface.' );
+	for ( const world of Object.keys( WORLDS ) ) {
+
+		const line = realLine( world );
+		assert.match( line, /^Real data: /, world );
+		assert.doesNotMatch( line, /[()]|undefined/, world );
+		if ( world !== 'earth' ) assert.match( line, /NASA|ESA/, world );
+
+	}
+
+} );

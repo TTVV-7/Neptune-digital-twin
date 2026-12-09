@@ -678,7 +678,10 @@
 					// Since guest checkout (2026-12-07), Buy signed out goes on to Stripe as a guest.
 					[ 'Bought signed out (as a guest)', num( total( 'pass', 'guest' ) ), 'Buy pressed signed out, on to Stripe without an account' ],
 					[ 'Levels reached', num( total( 'level_up' ) ), '' ],
-					...( total( 'ad' ) ? [ [ 'Visits an ad showed in / blocked in', `${ num( total( 'ad', 'shown' ) ) } / ${ num( total( 'ad', 'blocked' ) ) }`, '' ] ] : [] ),
+					// shown / blocked / missed: the splash's ad since 2026-12-09 (missed: the splash went before it
+					// came), the globe's before.
+					...( total( 'ad', 'shown' ) + total( 'ad', 'blocked' ) + total( 'ad', 'missed' ) ? [ [ 'Visits the ad showed in / blocked in / missed in', `${ num( total( 'ad', 'shown' ) ) } / ${ num( total( 'ad', 'blocked' ) ) } / ${ num( total( 'ad', 'missed' ) ) }`, 'On the first loading screen since Dec 9 (on the globe before); missed: gone before the ad came' ] ] : [] ),
+					...( total( 'ad', 'globe_shown' ) + total( 'ad', 'globe_blocked' ) ? [ [ 'Visits the globe\'s ad showed in / blocked in', `${ num( total( 'ad', 'globe_shown' ) ) } / ${ num( total( 'ad', 'globe_blocked' ) ) }`, '' ] ] : [] ),
 					...( total( 'ad', 'wait_shown' ) + total( 'ad', 'wait_blocked' ) ? [ [ 'Visits the drop-in wait\'s ad showed in / blocked in', `${ num( total( 'ad', 'wait_shown' ) ) } / ${ num( total( 'ad', 'wait_blocked' ) ) }`, '' ] ] : [] ),
 					[ 'Parties made / joined', `${ num( total( 'party', 'made' ) ) } / ${ num( total( 'party', 'joined' ) ) }`, '' ],
 				] ) }</div>

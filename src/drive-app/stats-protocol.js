@@ -87,9 +87,11 @@ export const METRICS = {
 	board: { key: oneOf( [ 'open', 'named' ] ), most: 20 },
 	pass: { key: oneOf( [ 'open', 'buy', 'buy_day', 'buy_month', 'ask_signin', 'guest', 'pitch' ] ), most: 20 },
 	level_up: { key: ALL, most: 10 },
-	// Google's ad on the globe (ads.js), once a visit each: shown (an ad filled it), or blocked (its
-	// script, or its ad, didn't come: an ad blocker, mostly).
-	ad: { key: oneOf( [ 'shown', 'blocked', 'wait_shown', 'wait_blocked' ] ), most: 4 },
+	// Google's ad (ads.js), once a visit each: shown (an ad filled it), or blocked (its script, or its
+	// ad, didn't come: an ad blocker, mostly). shown, blocked and missed (it didn't come before its
+	// screen went) are the splash's since 2026-12-09, the globe's before; globe_ and wait_ are the
+	// globe's and the drop-in card's, should they come back.
+	ad: { key: oneOf( [ 'shown', 'blocked', 'missed', 'wait_shown', 'wait_blocked', 'globe_shown', 'globe_blocked' ] ), most: 7 },
 	// Challenges (challenges.js): the list opened, a run started (at GO), finished, and its time
 	// posted to a board; and the word to a visit driving a while (main.js) said, and its button
 	// pressed; a "challenge a friend" link shared (or copied), a page opened on one, and a run

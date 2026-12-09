@@ -2,7 +2,7 @@
 // full-screen notices (today's drives used up, the robot check, maps off, errors), the drop-in's
 // loading card, the pause menu, the keys card and short messages.
 
-import { FREE_OFF_EARTH, listOf, MOON, onWorld } from './worlds.js';
+import { EARTH, FREE_OFF_EARTH, listOf, MOON, onWorld, WORLDS } from './worlds.js';
 import { artFor, artUrl } from './wait-art.js';
 
 const $ = id => document.getElementById( id );
@@ -132,6 +132,21 @@ function showArt( root ) {
 
 }
 
+// The drop-in's card's line saying the ground is real (the owner's ask, 2026-12-09): on the Earth,
+// Google's photorealistic 3D of the place itself; on another world, the mission's maps it's built
+// from, named from its credit without the world or the bracketed partners (worlds.js: "Mars: NASA MGS
+// MOLA, Viking (USGS)" says "NASA MGS MOLA, Viking"). Its heights and colours are those maps; only the
+// smallest craters and rocks are made up.
+export function realLine( world ) {
+
+	if ( world === EARTH || ! WORLDS[ world ] ) return 'Real data: every road, building and tree is Google\'s photorealistic 3D of the actual place.';
+	const { credit = '', the } = WORLDS[ world ];
+	const source = credit.replace( /^[^:]*:\s*/, '' ).replace( /\s*\([^)]*\)/g, '' ).trim();
+	const named = source.replace( /, (?=[^,]*$)/, ' and ' );
+	return source ? `Real data: built from ${ named } maps of ${ the }'s actual surface.` : `Real data: ${ the } as it actually is.`;
+
+}
+
 // The drop-in's card: what's happening, and how far the tiles have loaded (0 to 1, or null).
 export function loading( title, progress = null ) {
 
@@ -140,6 +155,8 @@ export function loading( title, progress = null ) {
 
 		startTips( root );
 		showArt( root );
+		const real = root.querySelector( '.real' );
+		if ( real ) real.textContent = realLine( artWorld );
 
 	}
 	root.hidden = false;

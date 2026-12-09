@@ -387,6 +387,8 @@ describe( 'World Drive, desktop', () => {
 		// The card's picture: one of the Earth's paintings, never the Moon's or the others' here.
 		const art = await page.locator( '#loading .scene img.art' ).getAttribute( 'src' );
 		assert.match( art, /^\/wait\/(coast|city|alps|desert|neon)\.webp$/ );
+		// That it's the real place (screens.js's realLine).
+		assert.match( await page.locator( '#loading .real' ).textContent(), /^Real data: .*Google's photorealistic 3D/ );
 		// And Follow us on Instagram, opening in a tab of its own.
 		const insta = page.locator( '#loading .follow a[href="https://www.instagram.com/printyours.ca/"]' );
 		assert.ok( await insta.isVisible(), 'no Instagram on the drop-in\'s card' );
@@ -7678,7 +7680,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 
 } );
 
-// --- Google's ad on the globe --------------------------------------------------------------------
+// --- Google's ad on the first loading screen --------------------------------------------------------------------
 
 // Made up, in AdSense's formats.
 const ADSENSE = { client: 'ca-pub-1234567890123456', slot: '1234567890' };
@@ -7699,16 +7701,21 @@ const ADS_STUB = `( () => {
 // The ad's pictures, saved even without TEST_SCREENSHOTS (as the admin page's are).
 const AD_SHOTS = SHOTS || tmpdir();
 
-// The test pad with ads on (/api/config's adsense, none with adsense: null) and sign-in set up, the
-// Worker's side answered as supporterPage does (me: /api/me's). Google's script: stood in for
-// (script 'stub'), or blocked as an ad blocker would ('blocked'); the stand-in's ad filled, or
-// stubAd 'unfilled'. page.adAsked has every request to Google's ad servers, page.adModule every one
-// for ads.js's code and styles (the dev server serves each module apart).
-async function adsPage( { adsense = ADSENSE, script = 'stub', stubAd = 'filled', me = SIGNED_OUT, ...options } = {} ) {
+// The page with ads on (/api/config's adsense, none with adsense: null) and sign-in set up, the
+// Worker's side answered as supporterPage does (me: /api/me's). maps: the Worker's settings with the
+// maps on, so the splash stays up until the visit's answered (visit: route => ..., never answered
+// unless it's given); off, the test pad (the maps-off notice, which takes the splash down at once).
+// Google's script: stood in for (script 'stub'), held until page.releaseAds() ('held'), or blocked as
+// an ad blocker would ('blocked'); the stand-in's ad filled, or stubAd 'unfilled'. page.adAsked has
+// every request to Google's ad servers, page.adModule every one for ads.js's code and styles (the dev
+// server serves each module apart). Stats count (a test visit) and page.posts has what was posted.
+async function adsPage( { adsense = ADSENSE, script = 'stub', stubAd = 'filled', me = SIGNED_OUT, maps = false, ...options } = {} ) {
 
-	const page = await supporterPage( { me, config: { ...RESTING, ...( adsense ? { adsense } : {} ) }, ...options } );
+	const config = { ...RESTING, ...( maps ? { mapsOn: true } : {} ), ...( adsense ? { adsense } : {} ) };
+	const page = await supporterPage( { me, config, ...options } );
 	page.adAsked = [];
 	page.adModule = [];
+	page.posts = [];
 	page.on( 'request', request => {
 
 		const url = request.url();
@@ -7716,47 +7723,62 @@ async function adsPage( { adsense = ADSENSE, script = 'stub', stubAd = 'filled',
 		if ( /\/src\/drive-app\/ads\.(js|css)/.test( url ) ) page.adModule.push( url );
 
 	} );
-	await page.addInitScript( stubAd => window.stubAd = stubAd, stubAd );
-	await page.route( 'https://pagead2.googlesyndication.com/**', route => {
+	await page.addInitScript( stubAd => {
 
-		if ( script === 'stub' && route.request().url() === ADS_SCRIPT ) return route.fulfill( { contentType: 'text/javascript', body: ADS_STUB } );
-		route.abort( 'blockedbyclient' );
+		window.stubAd = stubAd;
+		window.worldDriveStatsTest = { visit: 'v1.stats-test' };
+
+	}, stubAd );
+	await page.route( `${ BASE }/api/stats`, route => {
+
+		page.posts.push( JSON.parse( route.request().postData() ) );
+		route.fulfill( { status: 204 } );
+
+	} );
+	let release;
+	const held = new Promise( resolve => release = resolve );
+	page.releaseAds = release;
+	await page.route( 'https://pagead2.googlesyndication.com/**', async route => {
+
+		if ( route.request().url() !== ADS_SCRIPT || script === 'blocked' ) return route.abort( 'blockedbyclient' );
+		if ( script === 'held' ) await held;
+		route.fulfill( { contentType: 'text/javascript', body: ADS_STUB } ).catch( () => {} );
 
 	} );
 	return page;
 
 }
 
-// The ad on screen, filled: its frame's box.
-async function adShown( page ) {
+// The ad counts the page has posted, posting now: { 'ad:<key>': n }.
+async function adCounts( page ) {
 
-	await page.locator( '#globe-ui .ad-slot ins[data-ad-status="filled"]' ).waitFor( { timeout: 20000 } );
-	return page.locator( '#globe-ui .ad-frame' ).boundingBox();
+	// (Twice, a moment apart: a post already going when it's asked for is waited for.)
+	await page.evaluate( () => window.drive.stats.post() );
+	await page.waitForTimeout( 500 );
+	await page.evaluate( () => window.drive.stats.post() );
+	const all = {};
+	for ( const { counts } of page.posts ) {
 
-}
-
-// Whether two boxes ({ x, y, width, height }) overlap.
-const overlap = ( a, b ) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-
-// The ad clear of everything on the globe that shows: the panel (the sheet on a phone), its title,
-// the trophy, the pin's card, the party banner, the map's credits, and in the screen.
-async function adClear( page, why ) {
-
-	const ad = await page.locator( '#globe-ui .ad-frame' ).boundingBox();
-	const viewport = page.viewportSize();
-	assert.ok( ad.x >= 0 && ad.y >= 0 && ad.x + ad.width <= viewport.width && ad.y + ad.height <= viewport.height, `${ why }: off the screen ${ JSON.stringify( ad ) }` );
-	for ( const selector of [ '#globe-ui .panel', '#globe-ui .intro', '#globe-ui .board-open', '#globe-ui .pin-card', '#globe-ui .party-banner', '#attribution', '#moon-credit' ] ) {
-
-		const other = page.locator( selector );
-		if ( ! await other.isVisible() ) continue;
-		const box = await other.boundingBox();
-		assert.ok( ! overlap( ad, box ), `${ why }: the ad ${ JSON.stringify( ad ) } is over ${ selector } ${ JSON.stringify( box ) }` );
+		for ( const [ name, n ] of Object.entries( counts ) ) if ( name.startsWith( 'ad:' ) ) all[ name ] = ( all[ name ] ?? 0 ) + n;
 
 	}
 
+	return all;
+
 }
 
-describe( 'World Drive\'s ad on the globe (AdSense)', () => {
+// The globe's visit, as the Worker answers it (free, no Earth drive spent).
+const GLOBE_VISIT = route => route.fulfill( { contentType: 'application/json', body: JSON.stringify( { free: true, globe: true, world: 'earth', visit: 'v1.globe-visit' } ) } );
+
+// The page loaded with the splash's ad on screen, filled, and the visit held: a function that answers it.
+async function splashAdShown( page ) {
+
+	await page.locator( '#splash .splash-ad ins[data-ad-status="filled"]' ).waitFor( { timeout: 30000 } );
+	return page.locator( '#splash .ad-frame' ).boundingBox();
+
+}
+
+describe( 'World Drive\'s ad on the first loading screen (AdSense)', () => {
 
 	test( 'with ads off (no adsense in /api/config) nothing of them is asked for, shown or said', async () => {
 
@@ -7776,155 +7798,95 @@ describe( 'World Drive\'s ad on the globe (AdSense)', () => {
 
 	} );
 
-	test( 'on: once the globe is up and the browser idle, a banner beside the panel on a computer, gone while dropping in, driving and paused, back on M; Google\'s script asked for as AdSense says', async () => {
+	test( 'on: a banner on the splash under its tip while World Drive starts, gone with the splash; none on the globe, nor while dropping in; counted as shown', async () => {
 
-		const page = await adsPage();
-		await testPad( page );
-		const ad = await adShown( page );
-		assert.equal( await page.locator( '#globe-ui .ad-label' ).textContent(), 'Ad' );
-		assert.equal( await page.locator( '#globe-ui .ad-slot' ).getAttribute( 'aria-label' ), 'Advertisement' );
-		// 728 × 90 beside the panel on a computer this wide.
-		assert.deepEqual( [ Math.round( ad.width ), Math.round( await page.locator( '#globe-ui .ad-slot ins' ).evaluate( ins => ins.getBoundingClientRect().height ) ) ], [ 728, 90 ] );
-		const ins = await page.locator( '#globe-ui .ad-slot ins' ).evaluate( ins => ( { client: ins.dataset.adClient, slot: ins.dataset.adSlot, format: ins.dataset.adFormat ?? null } ) );
+		let answer;
+		const visitHeld = new Promise( resolve => answer = resolve );
+		const page = await adsPage( { maps: true, visit: async route => ( await visitHeld, GLOBE_VISIT( route ) ) } );
+		await page.goto( BASE );
+		const ad = await splashAdShown( page );
+		assert.equal( await page.locator( '#splash .ad-label' ).textContent(), 'Ad' );
+		assert.equal( await page.locator( '#splash .ad-slot' ).getAttribute( 'aria-label' ), 'Advertisement' );
+		assert.deepEqual( [ Math.round( ad.width ), Math.round( await page.locator( '#splash .ad-slot ins' ).evaluate( ins => ins.getBoundingClientRect().height ) ) ], [ 320, 100 ] );
+		const ins = await page.locator( '#splash .ad-slot ins' ).evaluate( ins => ( { client: ins.dataset.adClient, slot: ins.dataset.adSlot, format: ins.dataset.adFormat ?? null } ) );
 		assert.deepEqual( ins, { client: ADSENSE.client, slot: ADSENSE.slot, format: null } );
 		const script = await page.locator( 'script[src*="adsbygoogle"]' ).evaluate( s => ( { src: s.src, async: s.async, crossOrigin: s.crossOrigin } ) );
 		assert.deepEqual( script, { src: ADS_SCRIPT, async: true, crossOrigin: 'anonymous' } );
 		assert.deepEqual( page.adAsked, [ ADS_SCRIPT ] );
-		// About World Drive says so.
-		assert.match( await page.locator( '#about .ads-note' ).textContent(), /Google AdSense.*cookies.*EEA, the UK and Switzerland/s );
-		await adClear( page, 'computer' );
+		// Under the tip, above the Instagram pill, all in the card and on the screen.
+		const tip = await page.locator( '#splash .tip' ).boundingBox();
+		const follow = await page.locator( '#splash .follow' ).boundingBox();
+		const card = await page.locator( '#splash .card' ).boundingBox();
+		assert.ok( tip.y + tip.height <= ad.y && ad.y + ad.height <= follow.y, `ad ${ JSON.stringify( ad ) } not between the tip and the pill` );
+		assert.ok( card.y >= 0 && card.y + card.height <= 800, `the splash's card ${ JSON.stringify( card ) } off the screen` );
+		await page.screenshot( { path: join( AD_SHOTS, 'drive-ad-splash-desktop.png' ) } );
 
-		// A pin's card goes up out of its way.
-		await page.locator( '.spots button', { hasText: 'Golden Gate Bridge' } ).click();
-		await page.locator( '.pin-card' ).waitFor();
-		await flown( page );
-		await adClear( page, 'computer, pinned' );
-		await page.screenshot( { path: join( AD_SHOTS, 'drive-ad-desktop.png' ) } );
-
-		// Dropping in, and driving: no ad, and no room kept for it.
-		await page.locator( '.pin-card .go' ).click();
-		assert.equal( await page.locator( '#globe-ui .ad-slot' ).isVisible(), false, 'the ad shows while dropping in' );
-		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 60000 } );
-		assert.equal( await page.locator( '#globe-ui .ad-slot' ).isVisible(), false, 'the ad shows while driving' );
-		assert.equal( await page.locator( '#globe-ui .ad-slot' ).boundingBox(), null );
-		await page.keyboard.press( 'Escape' );
-		await page.waitForFunction( () => window.drive.mode === 'paused' );
-		assert.equal( await page.locator( '#globe-ui .ad-slot' ).isVisible(), false, 'the ad shows in the pause menu' );
-		await page.locator( '#pause .resume' ).click();
-		await page.waitForFunction( () => window.drive.mode === 'driving' );
-
-		// M: back on the globe, the same ad (one script, one ad asked for).
-		await page.keyboard.press( 'KeyM' );
-		await page.waitForFunction( () => window.drive.mode === 'globe' );
-		assert.ok( await page.locator( '#globe-ui .ad-slot' ).isVisible(), 'no ad back on the globe' );
-		assert.equal( await page.locator( '#globe-ui .ad-slot ins[data-ad-status="filled"]' ).count(), 1 );
-		assert.deepEqual( page.adAsked, [ ADS_SCRIPT ] );
-		await adClear( page, 'computer, back' );
-		assert.deepEqual( page.errors, [] );
-		await page.context().close();
-
-	} );
-
-	// The wait's banner (place: 'wait' in ads.js) is off while AdSense reviews the site (WAIT_AD in main.js).
-	test( 'the drop-in\'s wait: no banner on the card for now (off while AdSense reviews the site); one script, the globe\'s', async () => {
-
-		const page = await adsPage();
-		await testPad( page );
-		await adShown( page );
-		await page.locator( '.spots button', { hasText: 'Golden Gate Bridge' } ).click();
-		await page.locator( '.pin-card' ).waitFor();
-		await flown( page );
-		await page.locator( '.pin-card .go' ).click();
-		await page.locator( '#loading .card' ).waitFor();
-		await page.waitForTimeout( 3000 );
-		assert.equal( await page.locator( '#loading .ad-slot' ).count(), 0, 'an ad on the drop-in\'s card' );
-		assert.deepEqual( page.adAsked, [ ADS_SCRIPT ] );
-		assert.deepEqual( page.errors, [] );
-		await page.context().close();
-
-	} );
-
-	test( 'dropped in before it loads: Google\'s script waits for the globe', async () => {
-
-		const page = await adsPage();
-		// The Worker's word on the pass held back until the drive's started (the ad waits for it).
-		let answer;
-		const held = new Promise( resolve => answer = resolve );
-		await page.route( `${ BASE }/api/me`, async route => {
-
-			await held;
-			route.fulfill( { contentType: 'application/json', body: JSON.stringify( SIGNED_OUT ) } );
-
-		} );
-		await testPad( page );
-		await page.locator( '.spots button', { hasText: 'Times Square' } ).click();
-		await flown( page );
-		await driveHere( page );
-		assert.deepEqual( page.adModule, [] );
+		// The visit answered: the splash goes, and the ad with it; the globe has none.
 		answer();
-		await page.waitForFunction( () => document.querySelector( '.ad-slot' ), null, { timeout: 20000 } );
-		await page.waitForTimeout( 1000 );
-		assert.deepEqual( page.adAsked, [], 'Google\'s script was asked for while driving' );
-		await page.keyboard.press( 'KeyM' );
-		await page.waitForFunction( () => window.drive.mode === 'globe' );
-		await adShown( page );
-		assert.deepEqual( page.adAsked, [ ADS_SCRIPT ] );
-		assert.deepEqual( page.errors, [] );
-		await page.context().close();
-
-	} );
-
-	test( 'never for a supporter: neither ads.js nor Google\'s script is asked for; and the pass arriving mid-visit takes the ad away', async () => {
-
-		const supporter = { ...ALICE, supporter: true };
-		const page = await adsPage( { me: supporter } );
-		await testPad( page );
-		await page.waitForFunction( () => window.drive.supporter.me?.supporter );
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		assert.equal( await page.locator( '.ad-slot' ).count(), 0 );
+		assert.equal( await page.evaluate( () => document.body.classList.contains( 'ad-on' ) ), false );
+		// Past the idle wait's longest (5 s): still none on the globe, and no second script or ad.
 		await page.waitForTimeout( 6500 );
 		assert.equal( await page.locator( '.ad-slot' ).count(), 0 );
-		assert.deepEqual( page.adAsked, [] );
-		assert.deepEqual( page.adModule, [] );
-		assert.equal( await page.locator( '#about .ads-note' ).count(), 0 );
+		assert.deepEqual( page.adAsked, [ ADS_SCRIPT ] );
+		assert.match( await page.locator( '#about .ads-note' ).textContent(), /while it starts.*Google AdSense.*cookies/s );
+		assert.deepEqual( await adCounts( page ), { 'ad:shown': 1 } );
+		assert.deepEqual( page.errors, [] );
 		await page.context().close();
-
-		// Signed out, the ad; then the pass comes (bought, or signed in), and it's gone with its room.
-		const later = await adsPage();
-		await testPad( later );
-		await adShown( later );
-		later.state.me = supporter;
-		await later.evaluate( () => window.drive.supporter.refresh() );
-		await later.waitForFunction( () => ! document.querySelector( '.ad-slot' ) && ! document.body.classList.contains( 'ad-on' ) );
-		assert.equal( await later.locator( '.ad-slot' ).count(), 0 );
-		assert.deepEqual( later.errors, [] );
-		await later.context().close();
 
 	} );
 
-	test( 'blocked (an ad blocker) or with no ad to show, it goes quietly: no room kept, no errors', async () => {
+	test( 'on a phone: the splash\'s banner fits, 320 wide, under the tip', async () => {
 
-		for ( const [ why, options ] of [ [ 'blocked', { script: 'blocked' } ], [ 'unfilled', { stubAd: 'unfilled' } ] ] ) {
+		for ( const [ name, viewport, height ] of [ [ 'phone', { width: 390, height: 844 }, 100 ], [ 'phone-landscape', { width: 844, height: 390 }, 50 ] ] ) {
 
-			const page = await adsPage( options );
+			const page = await adsPage( { maps: true, viewport, touch: true, visit: () => {} } );
+			await page.goto( BASE );
+			const ad = await splashAdShown( page );
+			assert.equal( Math.round( ad.width ), 320, name );
+			assert.equal( Math.round( await page.locator( '#splash .ad-slot ins' ).evaluate( ins => ins.getBoundingClientRect().height ) ), height, name );
+			assert.ok( ad.x >= 0 && ad.x + ad.width <= viewport.width, `${ name }: ${ JSON.stringify( ad ) }` );
+			await page.screenshot( { path: join( AD_SHOTS, `drive-ad-splash-${ name }.png` ) } );
+			assert.deepEqual( page.errors, [], name );
+			await page.context().close();
+
+		}
+
+	} );
+
+	test( 'the splash gone before the ad came: it goes too, counted as missed, and none comes on the globe', async () => {
+
+		const page = await adsPage( { maps: true, script: 'held', visit: GLOBE_VISIT } );
+		await page.goto( BASE );
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		assert.equal( await page.locator( '.ad-slot' ).count(), 0 );
+		page.releaseAds();
+		await page.waitForTimeout( 6500 );
+		assert.equal( await page.locator( '.ad-slot, ins.adsbygoogle' ).count(), 0 );
+		assert.deepEqual( await adCounts( page ), { 'ad:missed': 1 } );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	test( 'blocked (an ad blocker) it goes quietly, counted as blocked; unfilled, as missed', async () => {
+
+		for ( const [ why, options, counted ] of [ [ 'blocked', { script: 'blocked' }, { 'ad:blocked': 1 } ], [ 'unfilled', { stubAd: 'unfilled' }, { 'ad:missed': 1 } ] ] ) {
+
+			let answer;
+			const visitHeld = new Promise( resolve => answer = resolve );
+			const page = await adsPage( { maps: true, visit: async route => ( await visitHeld, GLOBE_VISIT( route ) ), ...options } );
 			const logged = [];
 			page.on( 'console', message => message.type() === 'error' && ! /net::ERR_BLOCKED_BY_CLIENT|Failed to load resource/.test( message.text() ) && logged.push( message.text() ) );
-			await testPad( page );
-			// Put up (ads.js's code asked for, then Google's script), then gone.
-			await page.waitForFunction( () => document.querySelector( 'script[src*="adsbygoogle"]' ), null, { timeout: 20000 } );
-			await page.waitForFunction( () => ! document.querySelector( '#globe-ui .ad-slot' ) && ! document.body.classList.contains( 'ad-on' ), null, { timeout: 20000 } );
+			await page.goto( BASE );
+			await page.waitForFunction( () => document.querySelector( 'script[src*="adsbygoogle"]' ), null, { timeout: 30000 } );
+			await page.waitForFunction( () => ! document.querySelector( '#splash .ad-slot' ), null, { timeout: 30000 } );
+			assert.equal( await page.locator( '#splash' ).isVisible(), true, why );
+			answer();
+			await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
 			assert.deepEqual( page.adAsked, [ ADS_SCRIPT ], why );
-			assert.ok( page.adModule.length > 0, why );
-			// The pin's card where it always is.
-			await page.locator( '.spots button', { hasText: 'Golden Gate Bridge' } ).click();
-			await page.locator( '.pin-card' ).waitFor();
-			// (Once it's risen into place.)
-			await page.waitForTimeout( 500 );
-			const card = await page.locator( '.pin-card' ).boundingBox();
-			assert.ok( Math.abs( 800 - card.y - card.height - 28 ) < 2, `${ why }: ${ JSON.stringify( card ) }` );
-			// And the drop-in's card has none either: its banner goes as the card comes.
-			await flown( page );
-			await page.locator( '.pin-card .go' ).click();
-			await page.waitForFunction( () => ! document.querySelector( '#loading .ad-slot' ), null, { timeout: 20000 } );
-			assert.deepEqual( page.adAsked, [ ADS_SCRIPT ], why );
+			assert.deepEqual( await adCounts( page ), counted, why );
 			assert.deepEqual( page.errors, [], why );
 			assert.deepEqual( logged, [], why );
 			await page.context().close();
@@ -7933,38 +7895,45 @@ describe( 'World Drive\'s ad on the globe (AdSense)', () => {
 
 	} );
 
-	test( 'on a phone, upright and on its side: clear of the sheet, the title, the trophy and the pin\'s card', async () => {
+	test( 'never for a browser that has had the Supporter Pass: neither ads.js nor Google\'s script is asked for; the pass is remembered for the next load', async () => {
 
-		for ( const [ name, viewport ] of [ [ 'phone', { width: 390, height: 844 } ], [ 'phone-landscape', { width: 844, height: 390 } ] ] ) {
+		// A supporter's visit: the pass is noted in this browser...
+		const supporter = { ...ALICE, supporter: true };
+		const first = await adsPage( { me: supporter, maps: true, visit: GLOBE_VISIT } );
+		await first.goto( BASE );
+		await first.waitForFunction( () => window.drive?.supporter?.me?.supporter, null, { timeout: 90000 } );
+		assert.equal( await first.evaluate( () => localStorage.getItem( 'worldDrive.supporterSeen' ) ), '1' );
+		// ...so the next load asks for no ad at all.
+		const asked = first.adModule.length;
+		let answer;
+		const visitHeld = new Promise( resolve => answer = resolve );
+		await first.unroute( `${ BASE }/api/visit` );
+		await first.route( `${ BASE }/api/visit`, async route => ( await visitHeld, GLOBE_VISIT( route ) ) );
+		first.adAsked.length = 0;
+		await first.reload();
+		await first.locator( '#splash' ).waitFor();
+		await first.waitForTimeout( 4000 );
+		assert.equal( await first.locator( '.ad-slot' ).count(), 0 );
+		assert.deepEqual( first.adAsked, [] );
+		answer();
+		await first.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		await first.waitForTimeout( 6500 );
+		assert.equal( await first.locator( '.ad-slot' ).count(), 0 );
+		assert.deepEqual( first.adAsked, [] );
+		assert.equal( first.adModule.length, asked );
+		assert.deepEqual( first.errors, [] );
+		await first.context().close();
 
-			const page = await adsPage( { viewport, touch: true } );
-			await testPad( page );
-			const ad = await adShown( page );
-			assert.equal( Math.round( ad.width ), 320, name );
-			await adClear( page, name );
-			await page.locator( '.spots button', { hasText: 'Times Square' } ).tap();
-			await page.locator( '.pin-card' ).waitFor();
-			await flown( page );
-			await adClear( page, `${ name }, pinned` );
-			if ( name === 'phone' ) {
+	} );
 
-				// The pin still shows between the title and its card.
-				const marker = await page.locator( '#pin span' ).boundingBox();
-				const card = await page.locator( '.pin-card' ).boundingBox();
-				const title = await page.locator( '#globe-ui .intro' ).boundingBox();
-				assert.ok( marker && marker.y + marker.height <= card.y && marker.y >= title.y + title.height, `pin at ${ JSON.stringify( marker ) }` );
+	test( 'maps off (the test pad\'s notice takes the splash down at once): nothing shown, no errors', async () => {
 
-			}
-
-			await page.waitForTimeout( 500 );
-			await page.screenshot( { path: join( AD_SHOTS, `drive-ad-${ name }.png` ) } );
-			await page.locator( '.pin-card .go' ).tap();
-			await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 60000 } );
-			assert.equal( await page.locator( '#globe-ui .ad-slot' ).isVisible(), false, name );
-			assert.deepEqual( page.errors, [], name );
-			await page.context().close();
-
-		}
+		const page = await adsPage();
+		await testPad( page );
+		await page.waitForTimeout( 6500 );
+		assert.equal( await page.locator( '.ad-slot' ).count(), 0 );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
 
 	} );
 

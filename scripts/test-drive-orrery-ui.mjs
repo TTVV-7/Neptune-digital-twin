@@ -1162,35 +1162,25 @@ describe( 'World Drive\'s orrery with reduced motion', () => {
 
 describe( 'World Drive\'s orrery and Google\'s ad', () => {
 
-	test( '?worlds=1: no ad asked for under it; closed, one ad asked for and shown, none counted blocked; open again, the ad hidden but kept, back as it closes', async () => {
+	// The ad is the splash's alone since 2026-12-09 (ads.js, boot.js): none under the orrery, and none
+	// on the globe once it's closed.
+	test( '?worlds=1: no ad under the orrery, nor on the globe as it closes', async () => {
 
 		const page = await workerPage( { adsense: ADSENSE, stats: true } );
 		try {
 
 			await testPad( page, '/?worlds=1' );
 			await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 60000 } );
-			// Past the idle wait's longest (5 s): nothing of Google's asked for under the orrery.
+			// Past the idle wait's longest (5 s).
 			await page.waitForTimeout( 6500 );
-			assert.deepEqual( page.adAsked, [] );
+			assert.equal( await page.locator( '.ad-slot' ).count(), 0 );
 			await page.keyboard.press( 'Escape' );
 			await closed( page );
-			await page.locator( '#globe-ui .ad-slot ins[data-ad-status="filled"]' ).waitFor( { timeout: 20000 } );
-			assert.deepEqual( page.adAsked, [ ADS_SCRIPT ] );
+			await page.waitForTimeout( 6500 );
+			assert.equal( await page.locator( '#globe-ui .ad-slot' ).count(), 0 );
+			assert.equal( await page.evaluate( () => document.body.classList.contains( 'ad-on' ) ), false );
 			const counts = await page.evaluate( () => window.drive.stats.counts );
-			assert.equal( counts[ 'ad:shown' ], 1, JSON.stringify( counts ) );
-			assert.equal( counts[ 'ad:blocked' ], undefined, JSON.stringify( counts ) );
-
-			// Open again: hidden, not taken away; closed, the same ad.
-			await openWorlds( page );
-			assert.equal( await page.locator( '#globe-ui .ad-slot' ).isVisible(), false );
-			assert.equal( await page.locator( '#globe-ui .ad-slot ins[data-ad-status="filled"]' ).count(), 1 );
-			await page.locator( '#orrery .orrery-close' ).click();
-			await closed( page );
-			assert.equal( await page.locator( '#globe-ui .ad-slot' ).isVisible(), true );
-			assert.equal( await page.locator( '#globe-ui .ad-slot ins[data-ad-status="filled"]' ).count(), 1 );
-			await page.waitForTimeout( 1000 );
-			assert.deepEqual( page.adAsked, [ ADS_SCRIPT ] );
-			assert.equal( ( await page.evaluate( () => window.drive.stats.counts ) )[ 'ad:blocked' ], undefined );
+			assert.equal( counts[ 'ad:shown' ], undefined, JSON.stringify( counts ) );
 			assert.deepEqual( page.errors, [] );
 
 		} finally {

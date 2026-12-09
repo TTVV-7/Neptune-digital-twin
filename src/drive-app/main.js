@@ -1455,19 +1455,21 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// How long from asking for the page to the globe, from where, and on what (the funnel's first step).
 	stats.loaded( performance.now() );
 
-	// Google's ad on the globe (ads.js, docs/world-drive.md "Ads"), only with an AdSense publisher id
-	// in /api/config, and never for a supporter: its code, and Google's script, are only asked for
-	// once the Worker has said whether the pass is here, and then when the browser is next idle, so
-	// nothing of them is in the way of the globe coming up. Shown and blocked are counted once a visit.
+	// Google's ad (ads.js, docs/world-drive.md "Ads") is on the splash now, put up by boot.js; it's
+	// counted here, once a visit, as stats are only kept once the visit is: shown, blocked, or missed
+	// (the splash went first). None on the globe since 2026-12-09 (the owner found it in the way), and
+	// none on the drop-in's card (WAIT_AD, off while AdSense reviews the site). To bring either back,
+	// set its flag true; never for a supporter: they're only asked for once the Worker has said
+	// whether the pass is here, and then when the browser is next idle.
 	if ( adsense ) {
 
+		const GLOBE_AD = false;
 		const WAIT_AD = false;
+		if ( document.body.dataset.splashAd ) import( './ads.js' ).then( ads => ( ads.outcome( 'splash' ) ?? Promise.resolve( 'missed' ) ).then( how => stats.once( 'ad', how ) ), () => {} );
 		const later = fn => window.requestIdleCallback ? requestIdleCallback( fn, { timeout: 5000 } ) : setTimeout( fn, 3000 );
-		// And one on the drop-in's card, up only while the ground loads (the card goes when it has):
-		// off (WAIT_AD) while AdSense reviews the site; set it true again once it's approved.
-		supporter.known.then( () => later( () => isPro() || import( './ads.js' ).then( ads => {
+		if ( GLOBE_AD || WAIT_AD ) supporter.known.then( () => later( () => isPro() || import( './ads.js' ).then( ads => {
 
-			ads.showAds( { ...adsense, root: $( 'globe-ui' ), onShown: () => stats.once( 'ad', 'shown' ), onBlocked: () => stats.once( 'ad', 'blocked' ) } );
+			if ( GLOBE_AD ) ads.showAds( { ...adsense, root: $( 'globe-ui' ), onShown: () => stats.once( 'ad', 'globe_shown' ), onBlocked: () => stats.once( 'ad', 'globe_blocked' ) } );
 			if ( WAIT_AD ) ads.showAds( { ...adsense, root: $( 'loading' ), place: 'wait', onShown: () => stats.once( 'ad', 'wait_shown' ), onBlocked: () => stats.once( 'ad', 'wait_blocked' ) } );
 
 		}, err => console.warn( 'Ads didn\'t load', err?.message ) ) ) );
