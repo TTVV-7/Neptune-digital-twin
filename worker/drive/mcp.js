@@ -20,10 +20,9 @@ import { MAX_PHASES, addPhase, findPhase, inPhase, normalisePhases, normaliseRan
 import { KIND as UNDERLAY, normalizeUnderlay, underlayExtentsOnSite, underlayShapes, underlaySummary } from '../../src/cad-underlay-design.js';
 import { IMAGE_KIND, heightOf as imageHeightOf, imageSummary, normalizeImage } from '../../src/image-underlay-design.js';
 import { COLOURS as POLY_COLOURS, ROLLS, WEIGHTS, pileSheet, rollLabel, savePoly } from '../../src/poly-sheet.js';
-import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, STATUSES, WALL, WALL_FORMS, columnLength, existingFlags, isExisting, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline } from '../../src/concrete-design.js';
+import { COLUMN, COLUMN_FORMS, COLUMN_SECTIONS, FOOTING, FOOTING_FORMS, SLAB, SLAB_SUPPORTS, STATUSES, WALL, WALL_FORMS, columnLength, existingFlags, isExisting, isLoop, nextLabel as nextPourLabel, normaliseColumn, normaliseFooting, normaliseSlab, normaliseWall, padOutline, padUnder, pourFlags, pourLevels, pourShape, saveColumn, saveFooting, saveSlab, saveWall, standsOn, stripOutline, NEW_STAGE, unstripped } from '../../src/concrete-design.js';
 import { DEFLECTION, EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concrete-sizes.js';
 import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
-import { pourRebar } from '../../src/rebar-design.js';
 import { BAR_OPTIONS, sizeText } from '../../src/rebar-sizes.js';
 import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/datum.js';
 import { againstOf, facesCompass, facesTouching, pourFaces } from '../../src/against-design.js';
@@ -1891,10 +1890,10 @@ function pourOut( item, items ) {
 		[ COLUMN ]: params.section === 'round' ? { section: 'round', diameter: params.width, height: params.height } : { section: params.section, width: params.width, ...( params.section === 'rect' ? { length: params.length } : {} ), height: params.height },
 	}[ kind ];
 	const footingIndex = params.on && kind !== SLAB && params.levelBy === 'footing' ? items.findIndex( other => other.id === params.on && ( other.kind === FOOTING || other.kind === EXISTING || isPourItem( other ) ) ) : - 1;
-	const footing = footingIndex >= 0 && items[ footingIndex ].kind === FOOTING && ! isWorkItem( items[ footingIndex ] ) ? { params: normaliseFooting( items[ footingIndex ].params ) } : null;
+	// Its bars as the takeoff has them (pour-works.js): with its dowels, and capped under rods on its top.
 	const out = isExisting( params )
 		? { element: elementOf( item ), label: params.label, status: params.status, size, volume: at( shape.volume ) }
-		: { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourRebar( kind, params, shape, null, { on: footing, capped: !! item.id && items.some( other => other.kind === EMBED && other.params?.on === item.id ) } ).total };
+		: { element: elementOf( item ), label: params.label, size, volume: at( shape.volume ), forms: kind === SLAB ? params.support : params.forms, stage: params.stage, rebar_kg: pourWorks( item, items ).rebar.total };
 	if ( params.code === 'aci' ) out.code = 'aci';
 	if ( params.against === 'all' || params.against?.length ) out.against = params.against;
 	// Its levels where they're set (on the ground they're the ground's, which the editor knows).
@@ -2051,7 +2050,8 @@ function concreteMaker( args ) {
 	if ( status !== 'new' ) for ( const key of POUR_NOT_EXISTING ) if ( given( args[ key ] ) ) throw new ToolError( `${ key }: ${ status } concrete has no forms, bars or pour; leave it out` );
 	const code = args.code ?? 'csa';
 	if ( ! [ 'csa', 'aci' ].includes( code ) ) throw new ToolError( 'code must be csa (metric bars, CSA A23.1 / A23.3) or aci (# bars, ACI 318)' );
-	const raw = { code, ...( status !== 'new' ? { status } : {} ) };
+	// A new pour is shown poured, its forms on, as the editor's tools place one.
+	const raw = { code, ...( status !== 'new' ? { status } : { stage: NEW_STAGE } ) };
 	if ( given( args.fc ) ) {
 
 		if ( ! Object.values( FC ).includes( Number( args.fc ) ) ) throw new ToolError( `fc must be one of ${ Object.values( FC ).join( ', ' ) } (MPa)` );
@@ -2253,7 +2253,7 @@ function concreteMaker( args ) {
 			Object.assign( params, { levelBy: 'footing', on: footing.id } );
 			// A footing is poured and stripped before the wall or column on it is formed: shown so, as
 			// the editor does.
-			if ( ! work && ( kind === WALL || kind === COLUMN ) && footing.params && [ 'bars', 'formed' ].includes( normaliseFooting( footing.params ).stage ) ) footing.params.stage = 'stripped';
+			if ( ! work && ( kind === WALL || kind === COLUMN ) && footing.params && unstripped( normaliseFooting( footing.params ).stage ) ) footing.params.stage = 'stripped';
 
 		}
 

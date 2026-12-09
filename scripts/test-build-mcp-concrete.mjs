@@ -187,6 +187,10 @@ test( 'drilled and epoxied into existing work: adhesive cartridges, GPR; refusal
 	assert.match( column.text, /GPR scan the existing concrete for bars before drilling/ );
 	( { version, items } = await listed() );
 	assert.deepEqual( [ items.at( - 1 ).params.adhesive, items.at( - 1 ).params.dowelCount, items.at( - 1 ).params.dowelEmbed ], [ 'HIT-RE500', 4, 0.2 ] );
+	// get_project's rebar is the takeoff's: the dowels drilled and epoxied into E3 in it.
+	const row = ok( await tool( 'takeoff', { project_id: project, group_by: 'label' } ) ).value.rows.find( r => r.group === items.at( - 1 ).label );
+	assert.ok( row.rebar_by_size_kg[ '15M' ] > 0 );
+	assert.equal( items.at( - 1 ).rebar_kg, row.rebar_kg );
 	for ( const [ args, why ] of [
 		[ { element: 'pad-footing', east: 30, north: 0, against_item: e3, version }, /against_item: none of its faces lies on item \d+ \(E3\) within 25 mm: give the faces by number \(against_faces: A pad's or column's: 1 front/ ],
 		[ { element: 'pad-footing', east: 30, north: 0, against_item: e3 }, /version: the one get_project gave/ ],
