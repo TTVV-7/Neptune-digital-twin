@@ -435,6 +435,121 @@ describe( 'Tyre tracks', () => {
 
 } );
 
+describe( 'Skid marks on the Earth', () => {
+
+	// A kart on the Earth (no surface) asked for skid marks in frame `frame`, put down on a Group.
+	function earthKart( frame = 'here' ) {
+
+		const { d } = kart( { surface: null } );
+		const root = new Group();
+		const pivot = new Group();
+		root.add( pivot );
+		Object.assign( d, {
+			models: { group: pivot }, entry: { pivot }, width: 2, length: 4, rear: 2, scale: 1, height: 1.5,
+			wheelspin: 0, spin: 0, sliding: 0, effects: { detail: 1 },
+		} );
+		d.skidsOf = () => frame;
+		d.setUpTracks();
+		return { d, root, pivot, setFrame: f => { frame = f; } };
+
+	}
+
+	// updateFx for `seconds`, the car driven forward along its own z at its speed.
+	function drive( d, pivot, seconds ) {
+
+		for ( let t = 0; t < seconds - 1e-9; t += DT ) {
+
+			pivot.position.z += d.speed * DT;
+			pivot.updateMatrixWorld();
+			d.updateFx( DT );
+
+		}
+
+	}
+
+	test( 'the Earth gets skid marks that stay; a far world keeps its grooves', () => {
+
+		const { d } = earthKart();
+		assert.ok( d.tracks );
+		assert.equal( d.tracks.skid, true );
+		assert.equal( d.tracks.life, Infinity );
+		assert.equal( d.tracks.mesh.name, 'skid-marks' );
+		const moon = kart( { surface: MOON } ).d;
+		moon.models = { group: new Group() };
+		moon.skidsOf = () => 'here';
+		moon.setUpTracks();
+		assert.equal( moon.tracks.skid, false );
+		// None asked for (the construction app's Driver): none, as before.
+		const plain = kart( { surface: null } ).d;
+		plain.models = { group: new Group() };
+		plain.setUpTracks();
+		assert.equal( plain.tracks, null );
+
+	} );
+
+	test( 'rolling leaves nothing; a drift, a spin or wheelspin leaves rubber', () => {
+
+		const { d, pivot } = earthKart();
+		drive( d, pivot, 1 );
+		assert.equal( d.tracks.count, 0 );
+		d.drifting = 1;
+		drive( d, pivot, 1 );
+		const drifted = d.tracks.count;
+		assert.ok( drifted > 20, `${ drifted }` );
+		d.drifting = 0;
+		drive( d, pivot, 1 );
+		assert.equal( d.tracks.count, drifted );
+		d.spin = 2;
+		drive( d, pivot, 0.5 );
+		assert.ok( d.tracks.count > drifted );
+		d.spin = 0;
+		const spun = d.tracks.count;
+		d.wheelspin = 0.8;
+		drive( d, pivot, 0.5 );
+		assert.ok( d.tracks.count > spun );
+
+	} );
+
+	test( 'no dust thrown up off the Earth\'s roads', () => {
+
+		const { d, pivot } = earthKart();
+		let dusty = 'unset';
+		d.fx = { update: o => { dusty = o.dusty; } };
+		d.entry.pivot = pivot;
+		d.scraping = 0;
+		d.drifting = 1;
+		try {
+
+			d.updateFx( DT );
+
+		} catch {
+
+			// (The rest of the effects' inputs aren't made here: only what reaches dusty matters.)
+
+		}
+
+		assert.equal( dusty, null );
+
+	} );
+
+	test( 'kept while the frame is the same place, cleared for a new one', () => {
+
+		const { d, pivot, setFrame } = earthKart( 'a' );
+		d.drifting = 1;
+		drive( d, pivot, 1 );
+		const tracks = d.tracks;
+		d.setUpTracks();
+		assert.equal( d.tracks, tracks );
+		assert.ok( d.tracks.count > 0 );
+		setFrame( 'b' );
+		d.setUpTracks();
+		assert.notEqual( d.tracks, tracks );
+		assert.equal( d.tracks.count, 0 );
+
+	} );
+
+} );
+
 describe( 'Review fixes', () => {
 
 	test( 'a tap and let go leaves no slide building (the smoothed steering never quite reaches 0)', () => {

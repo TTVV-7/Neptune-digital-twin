@@ -2788,6 +2788,15 @@ were set on the old handling), so neither changes at all.
   own tracks. Only a new segment is sent to the GPU, and tracks that never fade cost nothing per
   frame. The tyres throw up the world's dust whenever they roll (`drive-fx.js`'s `dusty`), thicker
   sliding, half as much for those asking for less motion.
+- **Skid marks on the Earth.** The Earth has no `surface` (its handling is as it always was), but
+  `main.js` hands the Driver `skidsOf` there, so `drive-tracks.js` lays skid marks (`skid`) instead
+  of grooves: only while the tyres scrub (a Space drift, a hit's spin, launch wheelspin; at least
+  0.15 of it and over 1 m/s), as dark as they scrub. Each is a soft-edged band of rubber streaks
+  drawn by the same 2x multiply, so it darkens whatever the map's ground is there: near black on
+  asphalt, grey on pale concrete, a darker scuff on grass or dirt. They stay (`trackLife` Infinity,
+  so no per-frame cost), the same 1,500 segments a wheel (fewer on a phone), kept across a pause, a
+  new ride or R, and cleared when the scene's frame moves to a new place. No dust is thrown up off
+  the Earth's roads. Tested in `npm run test:drive-surface` ("Skid marks on the Earth").
 - **Into the plane mid-slide.** A slide or spin is held while it's a plane and picks up again when
   it folds back into a car: kept on purpose, it's fun to land into a slide.
 - **Ground.** The fine grit's 4 m tile is read pushed about by the coarse grit (`body.js`'s WARP),

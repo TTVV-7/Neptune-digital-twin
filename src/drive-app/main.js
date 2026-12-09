@@ -646,6 +646,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// The far worlds' loose ground (worlds.js's `surface`, drive-surface.js): not the Earth's, and not
 		// during a challenge's run, whose times were set on the handling as it was.
 		surfaceOf: () => offEarth() && ! ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) ? WORLDS[ world ].surface ?? null : null,
+		// Skid marks on the Earth's roads (drive-tracks.js's `skid`): kept while the scene's frame is
+		// the same place's (a pause, a new ride, R), cleared when it's moved to a new one.
+		skidsOf: () => offEarth() ? null : origin ?? EARTH,
 	} );
 	// Speed lines, overdrive's flashing edges and the camera's jolts and shakes, with their switch in
 	// the pause menu (screen-fx.js).
