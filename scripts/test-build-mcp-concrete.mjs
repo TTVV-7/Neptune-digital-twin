@@ -21,7 +21,7 @@ import { logAppend, onlyAppended, onlyAppendedSince } from '../worker/drive/mcp-
 const PORT = Number( process.env.TEST_BUILD_MCP_CONCRETE_PORT ) || 7611;
 const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
 
-let server, keys, googleKey, upstream, tokens, project;
+let server, keys, googleKey, upstream, tokens, project, ownerCookie;
 const b64url = buffer => buffer.toString( 'base64' ).replace( /\+/g, '-' ).replace( /\//g, '_' ).replace( /=+$/, '' );
 
 async function call( path, { method = 'GET', body, headers = {}, form } = {} ) {
@@ -99,6 +99,7 @@ before( async () => {
 	// The owner connects as Claude does.
 	const session = await call( '/build/api/session', { method: 'POST', body: { credential: await makeToken( googleKey, { sub: 'boss', email: 'boss@example.com', name: 'Boss' } ) }, headers: { Origin: server.base } } );
 	const cookie = `__Host-wd_session=${ /^__Host-wd_session=([\w-]{43});/.exec( session.headers.get( 'Set-Cookie' ) ?? '' )[ 1 ] }`;
+	ownerCookie = cookie;
 	const client = ( await call( '/oauth/register', { method: 'POST', body: { redirect_uris: [ REDIRECT ], client_name: 'test' } } ) ).json;
 	const verifier = b64url( randomBytes( 32 ) );
 	const params = { response_type: 'code', client_id: client.client_id, redirect_uri: REDIRECT, code_challenge: b64url( createHash( 'sha256' ).update( verifier ).digest() ), code_challenge_method: 'S256', state: 's', scope: 'build', resource: `${ server.base }/mcp` };
@@ -605,5 +606,148 @@ test( 'edit_item: an extruded pour changed in place keeps its index, its id and 
 	const note = await tool( 'edit_item', { project_id: project, version, index: items.length - 1, set: { label: 'LD10' } } );
 	assert.ok( note.error );
 	assert.match( note.text, /isn't one edit_item changes/ );
+
+} );
+
+test( 'edit_item takes points as get_project gives them, links by index, bars merged, bulkheads in words; refuses what it can\'t keep, and says new checks', async () => {
+
+	const box = ( e, n, w, l = w ) => [ { east: e - w / 2, north: n - l / 2 }, { east: e + w / 2, north: n - l / 2 }, { east: e + w / 2, north: n + l / 2 }, { east: e - w / 2, north: n + l / 2 } ];
+	let { items, version } = await listed();
+	ok( await tool( 'add_concrete_batch', { project_id: project, version, elements: [
+		{ element: 'extrude', points: box( 150, 0, 2, 1 ), bottom: 0, height: 1, label: 'XB1', bars: { top: { size: '15M', spacing: 0.3 }, bottom: { size: '15M', spacing: 0.3 } } },
+		{ element: 'extrude', points: box( 160, 0, 2 ), bottom: 0, height: 1, label: 'XB2' },
+		{ element: 'embed', into: '$1', face: 'east', rows: 1, cols: 2, spacing: 0.3, label: 'XR2' },
+	] } ) );
+	ok( await tool( 'add_existing', { project_id: project, east: 170, north: 0, width: 2, length: 2, bottom: 0, top: 1, label: 'XE3' } ) );
+	ok( await tool( 'add_trench', { project_id: project, points: [ { east: 180, north: 0 }, { east: 186, north: 0 } ] } ) );
+	( { items, version } = await listed() );
+	const at = label => items.findIndex( i => i.label === label );
+	const [ b1, b2, e3 ] = [ at( 'XB1' ), at( 'XB2' ), at( 'XE3' ) ];
+	const trench = items.length - 1;
+	const edit = async ( index, set ) => {
+
+		const result = await tool( 'edit_item', { project_id: project, version, index, set } );
+		if ( ! result.error ) ( { items, version } = await listed() );
+		return result;
+
+	};
+
+	// Its outline as get_project gives points, on the site: kept as given (4 x 1 m now).
+	const wider = ok( await edit( b1, { points: box( 150, 0, 4, 1 ) } ) );
+	assert.match( wider.text, /Edited XB1 in place: points/ );
+	assert.equal( items[ b1 ].area, 4 );
+	assert.deepEqual( items[ b1 ].points, box( 150, 0, 4, 1 ) );
+	// One whose edges cross, refused, nothing changed.
+	const was = version;
+	const crossed = await edit( b1, { points: [ { east: 148, north: - 0.5 }, { east: 152, north: 0.5 }, { east: 152, north: - 0.5 }, { east: 148, north: 0.5 } ] } );
+	assert.ok( crossed.error );
+	assert.match( crossed.text, /points: couldn't take them as given/ );
+	assert.equal( ( await listed() ).version, was );
+	// A trench's path of one point: refused in words, not "Something went wrong".
+	const short = await edit( trench, { points: [ { east: 180, north: 0 } ] } );
+	assert.ok( short.error );
+	assert.match( short.text, /points: 2 to \d+ points along its path/ );
+
+	// Bars merged: its faces' bars added, its top and bottom mats kept; a cage as add_concrete takes it.
+	ok( await edit( b1, { bars: { faces: { face: 'all', size: '15M', spacing: 0.3 } } } ) );
+	let settings = ( await tool( 'edit_item', { project_id: project, version, index: b1 } ) ).value.settings;
+	assert.deepEqual( Object.keys( settings.bars ).sort(), [ 'bottom', 'faces', 'top' ] );
+	ok( await edit( b1, { bars: { cage: { size: '20M', spacing: 0.2, face_size: '15M', face_spacing: 0.3 }, top: null } } ) );
+	settings = ( await tool( 'edit_item', { project_id: project, version, index: b1 } ) ).value.settings;
+	assert.deepEqual( settings.bars.cage, { size: '20M', spacing: 0.2, faceSize: '15M', faceSpacing: 0.3 } );
+	assert.equal( settings.bars.top, undefined, 'a part given null goes' );
+	assert.ok( settings.bars.bottom && settings.bars.faces );
+	const junk = await edit( b1, { bars: { faces: 'all' } } );
+	assert.ok( junk.error );
+	assert.match( junk.text, /bars\.faces: couldn't take "all"/ );
+
+	// Bulkheads in the P panel's words.
+	ok( await edit( b1, { bulkheads: '2 keyway 15M@300 x600; 4' } ) );
+	settings = ( await tool( 'edit_item', { project_id: project, version, index: b1 } ) ).value.settings;
+	assert.deepEqual( settings.bulkheads.map( b => b.face ), [ 2, 4 ] );
+	assert.equal( settings.bulkheads[ 0 ].size, '15M' );
+	assert.ok( ( await edit( b1, { bulkheads: '2 keyway 12M@300' } ) ).error );
+
+	// A label another has, refused.
+	const taken = await edit( b1, { label: 'XB2' } );
+	assert.ok( taken.error );
+	assert.match( taken.text, /label: there's a XB2 already/ );
+
+	// Dowels into another by its index (as its id), and set on it by index; a level kept but unused said so.
+	ok( await edit( b2, { dowels: [ { into: e3, face: 4, size: '20M', count: 4 } ] } ) );
+	settings = ( await tool( 'edit_item', { project_id: project, version, index: b2 } ) ).value.settings;
+	assert.equal( settings.dowels[ 0 ].into, items[ e3 ].id );
+	// XB2's west face isn't on XE3 (10 m away): get_project says its dowels place none.
+	assert.ok( items[ b2 ].checks?.some( c => /^warn: Dowels 1 .*none placed/.test( c ) ), JSON.stringify( items[ b2 ].checks ) );
+	const onIt = ok( await edit( b2, { on: e3, levelBy: 'footing' } ) );
+	assert.match( onIt.text, /on "" -> "i\w+"/ );
+	assert.equal( items[ b2 ].on, e3 );
+	const unused = ok( await edit( b2, { bottom: 0.5 } ) );
+	assert.match( unused.text, /bottom .* \(kept, but not used while levelBy is 'footing'/ );
+	const nowhere = await edit( b2, { on: 'NOPE' } );
+	assert.ok( nowhere.error );
+	assert.match( nowhere.text, /on: no item "NOPE"/ );
+
+	// Rods: face in words; a face it hasn't got, or set in a trench, refused.
+	const rods = at( 'XR2' );
+	ok( await edit( rods, { face: 'north' } ) );
+	assert.equal( ( await tool( 'edit_item', { project_id: project, version, index: rods } ) ).value.settings.face, 3, 'its north face: its third, from its first point (south-west)' );
+	const noFace = await edit( rods, { face: 9 } );
+	assert.ok( noFace.error );
+	assert.match( noFace.text, /face: XB2 has no face 9; its faces: / );
+	const inTrench = await edit( rods, { on: trench } );
+	assert.ok( inTrench.error );
+	assert.match( inTrench.text, /on: item \d+ is .*not a concrete pour/ );
+
+	// New points: what names its faces by number is said, to check.
+	const reshaped = ok( await edit( b2, { points: [ { east: 159, north: - 1 }, { east: 160, north: - 1.5 }, { east: 161, north: - 1 }, { east: 161, north: 1 }, { east: 159, north: 1 } ] } ) );
+	assert.match( reshaped.text, /may be other faces now: check dowels 1 \(face 4\), XR2 \(face 3\)/ );
+
+	// An existing structure's join: a name it can't keep, refused (not "not a setting").
+	const joined = await edit( e3, { joined: 'J 1' } );
+	assert.ok( joined.error );
+	assert.match( joined.text, /joined: a join's name/ );
+	ok( await edit( e3, { joined: 'J1' } ) );
+
+} );
+
+test( 'move_item leaves what a locked follower carries, and won\'t move rods in a side face; remove_items names what stood on or was dowelled into what went', async () => {
+
+	const box = ( e, n, w ) => [ { east: e - w / 2, north: n - w / 2 }, { east: e + w / 2, north: n - w / 2 }, { east: e + w / 2, north: n + w / 2 }, { east: e - w / 2, north: n + w / 2 } ];
+	let { items, version } = await listed();
+	const first = items.length;
+	ok( await tool( 'add_concrete_batch', { project_id: project, version, elements: [
+		{ element: 'pad-footing', east: 200, north: 0, width: 2, length: 2, label: 'LF' },
+		{ element: 'column', east: 200, north: 0, on: '$0', label: 'LC' },
+		{ element: 'embed', into: '$1', count: 4, diameter: 0.25, label: 'LR' },
+		{ element: 'extrude', points: box( 210, 0, 2 ), bottom: 0, height: 1, label: 'LX' },
+		{ element: 'embed', into: '$3', face: 'east', rows: 1, cols: 2, spacing: 0.3, label: 'LXR' },
+	] } ) );
+	// The column locked in the editor.
+	const data = ( await call( `/build/api/layouts/${ project }`, { headers: { Cookie: ownerCookie } } ) ).json.data;
+	data.items[ first + 1 ].locked = true;
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data }, headers: { Cookie: ownerCookie, Origin: server.base } } ) ).status, 200 );
+	( { items, version } = await listed() );
+	const moved = ok( await tool( 'move_item', { project_id: project, version, index: first, east: 205 } ) );
+	assert.match( moved.text, /LC \(standing on it\) is locked in the editor, so stayed where it was, with what's on or in it\./ );
+	( { items, version } = await listed() );
+	assert.deepEqual( [ items[ first ].east, items[ first + 1 ].east, items[ first + 2 ].east ], [ 205, 200, 200 ], 'the column stayed, and its rods with it' );
+
+	// Rods in a side face: east and north don't place them.
+	const faceRods = first + 4;
+	assert.ok( items[ faceRods ].plate_middle, JSON.stringify( items[ faceRods ] ) );
+	assert.equal( items[ faceRods ].plate_middle.east, 211 );
+	const refused = await tool( 'move_item', { project_id: project, version, index: faceRods, east: 300 } );
+	assert.ok( refused.error );
+	assert.match( refused.text, /LXR are set in a side face \(face 2\).*edit_item moves them on it/ );
+
+	// Existing work with an extruded pour set on it, dowelled into it: removed, the pour stays and says so.
+	ok( await tool( 'add_existing', { project_id: project, east: 220, north: 0, width: 3, length: 3, bottom: - 1, top: 0, label: 'LE' } ) );
+	( { items, version } = await listed() );
+	const work = items.length - 1;
+	ok( await tool( 'add_concrete', { project_id: project, version, element: 'extrude', points: box( 220, 0, 1 ), on: work, height: 1, label: 'LS', dowels: [ { into: work, face: 'bottom', count: 4, size: '15M' } ] } ) );
+	( { items, version } = await listed() );
+	const gone = ok( await tool( 'remove_items', { project_id: project, version, indexes: [ work ] } ) );
+	assert.match( gone.text, /^Removed 1: .*LS stood on LE: on the ground under it now; its dowels into LE go\./ );
 
 } );

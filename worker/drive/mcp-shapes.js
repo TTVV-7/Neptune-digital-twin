@@ -12,7 +12,7 @@ import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { DEFLECTION, EXPOSURES, FC, FT2, LB } from '../../src/concrete-sizes.js';
 import { DEMO_DENSITY, againstOf, pourShape } from '../../src/concrete-design.js';
 import { bulkheadsOf, parseBulkheads } from '../../src/bulkhead-design.js';
-import { sizeText } from '../../src/rebar-sizes.js';
+import { BARS, sizeText } from '../../src/rebar-sizes.js';
 import { extrudeWorks, fixedLevels, levelsOf, onTopOf, platesOn, ringsOnSite, tiersOnSite, topUnder } from '../../src/pour-works.js';
 import { EXISTING, existingDemo, existingLevels, existingNotes, existingShape, normaliseExisting, saveExisting } from '../../src/existing-design.js';
 import { CONDITIONS, EXTRUDE, demoOf, extrudeFaces, extrudeFlags, extrudeLevels, extrudeShape, formsOf, nextExtrudeLabel, normaliseExtrude, overlappingTiers, saveExtrude } from '../../src/extrude-design.js';
@@ -866,6 +866,10 @@ export function extrudeOut( item, items ) {
 		if ( p.against === 'all' || p.against.length ) out.against = p.against;
 		const stops = works.forms.bulkheads;
 		if ( stops?.list.length ) out.bulkheads = stops.list.map( b => ( { face: b.n, area: round( b.area ), ...b.keyway ? { keyway: round( b.keyway.length ) } : {}, ...b.dowels ? { dowels: `${ b.dowels.count } ${ b.dowels.size } x ${ Math.round( b.dowels.length * 1000 ) } mm`, dowels_kg: Math.round( b.dowels.kg * 10 ) / 10 } : {} } ) );
+		// Its checks, as its add_concrete reply and the editor's notes give them: a set of dowels that
+		// places none among them.
+		const checks = checksOut( [ ...extrudeFlags( works.params, works.shape, works.levels ), ...works.forms.flags, ...works.rebar.flags ] );
+		if ( checks.length ) out.checks = checks;
 
 	} else {
 
@@ -880,6 +884,114 @@ export function extrudeOut( item, items ) {
 
 	if ( item.id ) out.id = item.id;
 	return out;
+
+}
+
+// Its checks as get_project lists them: [ 'stop: ...', 'warn: ...' ], each once ([] for none).
+export function checksOut( flags ) {
+
+	return [ ...new Set( ( flags ?? [] ).filter( f => f.level === 'stop' || f.level === 'warn' ).map( f => `${ f.level }: ${ f.text }` ) ) ];
+
+}
+
+// An extruded pour's checks, as its add_concrete reply and the editor's notes give them ([] for
+// existing or demo work).
+export function extrudeChecks( item, items ) {
+
+	const works = extrudeWorks( item, items );
+	if ( works.params.status !== 'new' ) return [];
+	return [ ...extrudeFlags( works.params, works.shape, works.levels ), ...works.forms.flags, ...works.rebar.flags ];
+
+}
+
+// --- edit_item: an extruded pour's or existing structure's settings --------------------------------
+
+const BAR_PARTS = [ 'cage', 'faces', 'top', 'bottom', 'mid', 'cover' ];
+const BAR_PART_HELP = {
+	cage: '{ size, spacing (m), faceSize, faceSpacing }',
+	faces: '[ { face (its number, or \'all\'), size, spacing (m), vertical, horizontal } ]',
+	top: '{ size, spacing (m) }',
+	bottom: '{ size, spacing (m) }',
+	mid: '[ { at (m over its bottom), size, spacing (m) } ]',
+	cover: 'm, 0.02 to 0.15',
+};
+
+// A setting edit_item is given for an extruded pour, in the form it's kept: bulkheads in words as the
+// P panel takes them, or [ { face, keyway, size, spacing, projection } ]; bars merged one level deep
+// with those it has (a part given null taken away, a face's or mid mat's one entry as a list of
+// one, a cage's face_size and face_spacing as faceSize and faceSpacing). Anything else as given.
+export function extrudeEditValue( kit, key, value, before ) {
+
+	if ( key === 'bulkheads' ) {
+
+		const { list, bad } = typeof value === 'string' ? parseBulkheads( value ) : { list: bulkheadsOf( value ), bad: Array.isArray( value ) ? [] : [ JSON.stringify( value ) ] };
+		if ( bad.length || ( Array.isArray( value ) && list.length < value.length ) ) throw new kit.ToolError( `bulkheads: [ { face, keyway, size, spacing, projection } ] or "2 keyway 15M@300 x600; 4" (${ bad.join( '; ' ) || 'a face number each, a known bar size and a spacing with it' }); nothing was changed` );
+		return list;
+
+	}
+
+	if ( key === 'bars' && value && typeof value === 'object' && ! Array.isArray( value ) ) {
+
+		const merged = before && typeof before === 'object' ? { ...before } : {};
+		for ( const [ part, v ] of Object.entries( value ) ) {
+
+			if ( ! BAR_PARTS.includes( part ) ) throw new kit.ToolError( `bars.${ part }: bars take ${ BAR_PARTS.join( ', ' ) }; nothing was changed` );
+			if ( v === null ) delete merged[ part ];
+			else if ( part === 'cage' && v && typeof v === 'object' && ! Array.isArray( v ) ) {
+
+				const { face_size: faceSize, face_spacing: faceSpacing, ...rest } = v;
+				merged.cage = { ...rest, ...given( faceSize ) ? { faceSize } : {}, ...given( faceSpacing ) ? { faceSpacing } : {} };
+
+			} else merged[ part ] = ( part === 'faces' || part === 'mid' ) && v && typeof v === 'object' && ! Array.isArray( v ) ? [ v ] : v;
+
+		}
+
+		return merged;
+
+	}
+
+	// Dowels' adhesive in words, as add_concrete takes it (RE500, HY200, epoxy).
+	if ( key === 'dowels' && Array.isArray( value ) ) return value.map( d => d && typeof d === 'object' && typeof d.adhesive === 'string' ? { ...d, adhesive: ADHESIVE_WORDS[ d.adhesive.toUpperCase().replace( /[\s-]/g, '' ) ] ?? d.adhesive } : d );
+	return value;
+
+}
+
+// edit_item's checks on an extruded pour or existing structure as it would be kept (after): the
+// parts of its bars and its dowels taken as given, tiers that don't overlap, chamfers that fit.
+// Throws a ToolError for the first that fails; nothing is changed then.
+export function solidEditChecks( kit, kind, set, after ) {
+
+	const has = key => given( set[ key ] );
+	if ( kind === EXTRUDE && has( 'bars' ) ) {
+
+		if ( ! after.bars ) throw new kit.ToolError( `bars: ${ Object.entries( BAR_PART_HELP ).map( ( [ part, help ] ) => `${ part } ${ help }` ).join( '; ' ) } (edit_item with index alone lists them as they're kept); nothing was changed` );
+		if ( typeof set.bars === 'object' && ! Array.isArray( set.bars ) ) for ( const [ part, v ] of Object.entries( set.bars ) ) {
+
+			if ( ! given( v ) ) continue;
+			const got = after.bars[ part ];
+			const many = Array.isArray( v ) ? v.length : ( part === 'faces' || part === 'mid' ) ? 1 : 0;
+			if ( got === undefined || got === null || ( many && ( ! Array.isArray( got ) || got.length < many ) ) ) throw new kit.ToolError( `bars.${ part }: couldn't take ${ JSON.stringify( v ) }: ${ BAR_PART_HELP[ part ] }, each a known bar size, 50 mm to 1 m apart; nothing was changed` );
+
+		}
+
+	}
+
+	if ( kind === EXTRUDE && has( 'dowels' ) ) {
+
+		const list = Array.isArray( set.dowels ) ? set.dowels : [ set.dowels ];
+		const bad = list.findIndex( d => ! d || typeof d !== 'object' || Array.isArray( d ) || ( given( d.size ) && ! BARS[ d.size ] ) || ( given( d.face ) && ! ( d.face === 'bottom' || d.face === 'against' || ( Number.isInteger( Number( d.face ) ) && Number( d.face ) >= 1 ) ) ) || ( given( d.adhesive ) && ! Object.values( ADHESIVE_WORDS ).includes( d.adhesive ) ) );
+		if ( bad >= 0 || after.dowels.length < list.length ) throw new kit.ToolError( `dowels${ bad >= 0 ? `[${ bad }]` : '' }: up to 12 { into, face ('bottom', 'against' or a face number), size (a bar size), count or spacing (m), embed, projection, adhesive (HIT-RE500, HIT-HY200 or epoxy) }; nothing was changed` );
+
+	}
+
+	if ( has( 'steps' ) || has( 'points' ) ) {
+
+		const overlaps = overlappingTiers( after );
+		if ( overlaps.length ) throw new kit.ToolError( `steps ${ overlaps.map( ( [ a, b ] ) => `${ a } and ${ b }` ).join( ', ' ) } overlap at the same height (the same concrete counted twice): stack them, or give each its own part of the plan; nothing was changed` );
+
+	}
+
+	if ( [ 'steps', 'points', 'chamferTop', 'chamferBottom', 'chamferVertical' ].some( has ) ) checkChamfers( kit, after );
 
 }
 
