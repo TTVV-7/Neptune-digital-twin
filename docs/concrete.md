@@ -95,9 +95,10 @@ trench sits on its floor, and follows the ground when it's dug or filled.
 
 Each pour shows one stage, picked in **View → show**: **bars only** (the bars on their chairs, no
 forms and no concrete; a suspended slab's mats on its deck, its falsework shown with them, as
-they're tied there), **formed, bars in** (the forms and the bars in them: the default), **poured,
-forms on** (forms and concrete) and **stripped** (the concrete only, with the ties' patched holes in
-its faces, and a slab's reshores under it). The Show panel's **Formwork** row hides every pour's
+they're tied there), **formed, bars in** (the forms and the bars in them), **poured, forms on**
+(forms and concrete: a new pour's, from its tool or add_concrete; one saved before without a stage
+shows formed, as it did) and **stripped** (the concrete only, with the ties' patched holes in its
+faces, and a slab's reshores under it). The Show panel's **Formwork** row hides every pour's
 forms at once, and its **Rebar** row every pour's bars. Forms, bars and concrete show outside build
 mode too; the pour's outline and see-through cap only in build mode.
 

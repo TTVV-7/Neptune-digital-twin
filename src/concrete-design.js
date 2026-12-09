@@ -122,36 +122,44 @@ export function defaultsFor( kind, params = {} ) {
 
 }
 
-// The params the tools give a new pour.
+// The params the tools give a new pour: shown poured, its forms on (the concrete in them, as an
+// extruded pour's), a stage of its own; one saved without a stage shows formed, as it did.
 export function newFootingParams( points, label = '' ) {
 
-	return { label, points };
+	return { label, points, stage: NEW_STAGE };
 
 }
 
 export function newPadParams( label = '' ) {
 
-	return { label, shape: 'pad' };
+	return { label, shape: 'pad', stage: NEW_STAGE };
 
 }
 
 export function newWallParams( points, label = '' ) {
 
-	return { label, points };
+	return { label, points, stage: NEW_STAGE };
 
 }
 
 export function newSlabParams( points, label = '' ) {
 
-	return { label, points };
+	return { label, points, stage: NEW_STAGE };
 
 }
 
 export function newColumnParams( label = '' ) {
 
-	return { label };
+	return { label, stage: NEW_STAGE };
 
 }
+
+// What a new pour is shown as (add_concrete's too).
+export const NEW_STAGE = 'poured';
+
+// Shown formed or before (bars only, formed, or poured with its forms on): a footing is poured and
+// stripped before a wall or column is formed on it, and shown so when one's put on it.
+export const unstripped = stage => stage === 'bars' || stage === 'formed' || stage === 'poured';
 
 // Whether a path ends where it starts: a loop.
 export function isLoop( points ) {

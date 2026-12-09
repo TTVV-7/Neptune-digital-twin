@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COLUMN_LIFT, EXTRUDE_LIFT, SLAB_LIFT, alongArrow, parseTyped, pourLift } from '../src/lift.js';
+import { COLUMN_LIFT, EXTRUDE_LIFT, SLAB_LIFT, alongArrow, parseTyped, pourLift, standsOn } from '../src/lift.js';
 
 test( 'the top sets the size its top is from, its bottom kept, within the kind\'s limits', () => {
 
@@ -21,6 +21,20 @@ test( 'a move up or down sets its bottom at a level', () => {
 	assert.deepEqual( pourLift( EXTRUDE_LIFT ).bottom( { levelBy: 'ground' }, { bottom: 0.1234, top: 1 }, 0.5 ), { levelBy: 'level', bottom: 0.5 } );
 	assert.deepEqual( pourLift( SLAB_LIFT, 'soffit' ).bottom( {}, { bottom: 3, top: 3.2 }, 3.3 ), { levelBy: 'level', soffit: 3.3 } );
 	assert.equal( pourLift( SLAB_LIFT, 'soffit', { grounded: p => p.support === 'on-grade' } ).bottom( { support: 'on-grade' }, { bottom: 0, top: 0.2 }, 1 ), null );
+
+} );
+
+test( 'one standing on something isn\'t lifted off it (its dowels into it would go): its levels are set in P', () => {
+
+	const standing = { levelBy: 'footing', on: 'i5v1facq2', dowelInto: 'i5v1facq2', dowelFace: 'top' };
+	assert.ok( standsOn( standing ) );
+	assert.equal( pourLift( COLUMN_LIFT ).bottom( standing, { bottom: - 0.445, top: 0.392 }, - 0.2 ), null );
+	assert.equal( pourLift( EXTRUDE_LIFT ).bottom( standing, { bottom: 0, top: 1 }, 0.5 ), null );
+	// Its top is still pushed or pulled, standing where it is.
+	assert.deepEqual( pourLift( COLUMN_LIFT ).top( standing, { bottom: - 0.445, top: 0.392 }, 0.5 ), { height: 0.945 } );
+	// Set to stand on something that isn't given (no `on`): on the ground, moved as one on the ground.
+	assert.ok( ! standsOn( { levelBy: 'footing', on: '' } ) );
+	assert.deepEqual( pourLift( COLUMN_LIFT ).bottom( { levelBy: 'footing', on: '' }, { bottom: 0, top: 1 }, 0.5 ), { levelBy: 'level', bottom: 0.5 } );
 
 } );
 

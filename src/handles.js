@@ -6,7 +6,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { getKind, kindParams, resizeShape } from './kinds.js';
 import { headingToYaw } from './geo.js';
 import { winding } from './polygon.js';
-import { alongArrow, parseTyped } from './lift.js';
+import { alongArrow, parseTyped, standsOn } from './lift.js';
 import { nearestFace, outlineFaces, pushEdge, pushRect, rectFaces, snapAlong } from './faces.js';
 import { edgeLabelPlacement, edgeLength, interiorAngle, movePoint, ownToSite, recentre, setEdgeLength, setInteriorAngle, siteToOwn } from './polygon-edit.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
@@ -820,12 +820,27 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		const draft = arrowPlacement( drag, metres );
 		if ( ! draft ) {
 
-			showLabel( e, drag.handle.type === 'top' ? 'Its top can\'t be pulled here: set its levels in P' : 'It can\'t be moved up or down here: set its levels in P' );
+			showLabel( e, refusal( drag ) );
 			return;
 
 		}
 
 		setDraft( e, draft );
+
+	}
+
+	// Why an arrow won't move it: a top that can't be pulled, or what it stands on.
+	function refusal( d ) {
+
+		if ( d.handle.type === 'top' ) return 'Its top can\'t be pulled here: set its levels in P';
+		if ( standsOn( d.start.params ) ) {
+
+			const under = models.entries.find( other => other.id === d.start.params.on );
+			return `It stands on ${ under?.params?.label || under?.state?.name || 'what\'s under it' }: move that, or set its bottom at a level in P`;
+
+		}
+
+		return 'It can\'t be moved up or down here: set its levels in P';
 
 	}
 

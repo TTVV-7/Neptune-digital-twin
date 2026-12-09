@@ -371,7 +371,7 @@ test( 'the Footing tool: a strip along its path, formed, its quantities', async 
 	assert.match( rows.formwork.value, /^Lumber side boards on stakes: 2x12 under 2x4 side boards on edge/ );
 	assert.equal( rows.pressure.shown, false, 'no pressure readout for boards' );
 	const d = await drawn( 0 );
-	assert.ok( d.forms && ! d.concrete, 'formed: forms, no concrete yet' );
+	assert.ok( d.forms && d.concrete, 'a new pour is shown poured, its forms on' );
 	// The boards stand on the ground beside it, the stakes driven 0.45 m into it, and nothing higher
 	// than the boards (a 2x12 and a 2x4, 0.375 m) and the spreaders on them.
 	const boards = await boxOf( 0, 'forms' );
@@ -437,7 +437,7 @@ test( 'the Wall tool over a footing stands on it, and follows it', async () => {
 	const footingId = await page.evaluate( f => window.placed[ f ].id, f );
 	assert.equal( p.levelBy, 'footing' );
 	assert.equal( p.on, footingId );
-	// The footing was shown formed: it's poured and stripped before the wall's formed on it.
+	// The footing was shown with its forms on: it's poured and stripped before the wall's formed on it.
 	assert.equal( ( await params( f ) ).stage, 'stripped' );
 	assert.match( footingId, /^i[a-z0-9]{8}$/ );
 	let [ footing, wall ] = [ await drawn( f ), await drawn( w ) ];

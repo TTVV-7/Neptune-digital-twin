@@ -89,6 +89,7 @@ import {
 	saveSlab,
 	saveWall,
 	standsOn,
+	unstripped,
 } from './concrete-design.js';
 
 // Concrete pours: footings (a strip along a path, or a pad), walls (along a path, on the ground, at a
@@ -535,6 +536,9 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 
 	// What a wall or column stands on, by id (a footing's; follow.js keeps to those).
 	const standingOn = params => params.levelBy === 'footing' && params.on || null;
+	// A copy pasted without what it stood on stands on the ground, and its dowels given into that
+	// (dowelInto) are left out with it.
+	const offWhatItStoodOn = params => params.levelBy === 'footing' ? { ...params, levelBy: 'ground', on: '', ...params.dowelInto && params.dowelInto === params.on ? { dowelInto: '' } : {} } : params;
 
 	registerKind( FOOTING, {
 		...common,
@@ -574,7 +578,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		// pasted without it stands on the ground.
 		follows: standingOn,
 		followsKinds: [ FOOTING ],
-		pasted: params => params.levelBy === 'footing' ? { ...params, levelBy: 'ground', on: '' } : params,
+		pasted: offWhatItStoodOn,
 		fields: gated( WALL_FIELDS() ),
 		lift: { ...pourLift( WALL_LIFT ), levels: entry => designOf( entry ).levels, el: level => elText( level ) },
 		resize: {
@@ -642,7 +646,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		// As a wall: it follows the footing it stands on.
 		follows: standingOn,
 		followsKinds: [ FOOTING ],
-		pasted: params => params.levelBy === 'footing' ? { ...params, levelBy: 'ground', on: '' } : params,
+		pasted: offWhatItStoodOn,
 		fields: gated( COLUMN_FIELDS() ),
 		lift: { ...pourLift( COLUMN_LIFT ), levels: entry => designOf( entry ).levels, el: level => elText( level ) },
 		resize: {
@@ -1322,10 +1326,10 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			const under = [ ...footings().filter( f => ! isExisting( f.params ) ), ...existingWork() ].find( footing => ! models.isHidden( footing ) && standsOn( site, supportOnSite( footing ) ) );
 			if ( under ) Object.assign( params, { levelBy: 'footing', on: models.idOf( under ) } );
 			// A footing is poured and stripped before the wall on it is formed: shown so.
-			const unpoured = under && ! isWork( under ) && ( under.params.stage === 'bars' || under.params.stage === 'formed' );
+			const unpoured = under && ! isWork( under ) && unstripped( under.params.stage );
 			if ( unpoured ) models.setParams( under, { stage: 'stripped' } );
 			const entry = await models.load( { kind: WALL, name: label, params, east, north, heading: 0, up: null } );
-			if ( under ) toast?.( `${ label } stands on ${ under.params.label || under.state.name }${ unpoured ? `, shown poured and stripped (its stage, in its P panel)` : isWork( under ) ? ', dowelled into it (drilled and epoxied)' : '' }.` );
+			if ( under ) toast?.( `${ label } stands on ${ under.params.label || under.state.name }${ unpoured ? ', shown poured and stripped (its stage, in its P panel)' : isWork( under ) ? ', dowelled into it (drilled and epoxied)' : '' }.` );
 			return entry;
 
 		},
@@ -1366,7 +1370,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			// Dropped on a pad: it stands on it, the pad shown poured and stripped.
 			const pad = [ ...footings().filter( f => ! isExisting( f.params ) && f.params.shape === 'pad' ), ...existingWork() ].find( footing => ! models.isHidden( footing ) && padUnder( [ east, north ], [ supportOnSite( footing ) ] ) );
 			if ( pad ) Object.assign( params, { levelBy: 'footing', on: models.idOf( pad ) } );
-			const unpoured = pad && ! isWork( pad ) && ( pad.params.stage === 'bars' || pad.params.stage === 'formed' );
+			const unpoured = pad && ! isWork( pad ) && unstripped( pad.params.stage );
 			if ( unpoured ) models.setParams( pad, { stage: 'stripped' } );
 			const entry = await models.load( { kind: COLUMN, name: label, params, east, north, heading: 0, up: null } );
 			if ( pad ) toast?.( `${ label } stands on ${ pad.params.label || pad.state.name }${ unpoured ? ', shown poured and stripped (its stage, in its P panel)' : isWork( pad ) ? ', dowelled into it (drilled and epoxied)' : '' }.` );
