@@ -295,3 +295,14 @@ test( 'one sheet, one bag: a small pedestal\'s forms and grout say them singly',
 	assert.match( works.grout.flag.text, /: [\d.]+ m³, 1 × 25 kg bag \(about/ );
 
 } );
+
+test( 'embeds: a plate in a side face takes no grout, nor a levelling nut and washer under it', () => {
+
+	const plate = { pattern: 'grid', rows: 2, cols: 2, plateWidth: 0.4, plateLength: 0.4, grout: 0.03 };
+	const top = embedTakeoff( normaliseEmbed( plate ) );
+	const face = embedTakeoff( normaliseEmbed( { ...plate, face: 2, below: 0.5 } ) );
+	assert.ok( top.grout && top.grout.volume > 0 );
+	assert.equal( face.grout, null );
+	assert.deepEqual( [ face.nuts, face.washers ], [ top.nuts - 4, top.washers - 4 ] );
+
+} );
