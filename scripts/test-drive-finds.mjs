@@ -403,3 +403,63 @@ describe( 'the achievements\' rules count them', () => {
 	} );
 
 } );
+
+describe( 'what finding them earns (find-rewards.js)', async () => {
+
+	const { FIND_LOOKS, PAINT_AT, RUSH, countsOf: worldCounts, findUnlock, unlockLine, unlockedBy, unlockWords } = await import( '../src/drive-app/find-rewards.js' );
+	const { GLOWS, SWATCHES, isLocked, unlockOf } = await import( '../src/drive-app/paint.js' );
+	const KART = { id: 'kart' };
+
+	test( 'every world with finds has a paint at five and an underglow for all of them, in the Garage\'s lists', () => {
+
+		for ( const world of Object.keys( FINDS_ON ) ) {
+
+			const paint = FIND_LOOKS.find( look => look.world === world && look.part === 'colour' );
+			const glow = FIND_LOOKS.find( look => look.world === world && look.part === 'glow' );
+			assert.equal( paint.count, PAINT_AT, world );
+			assert.equal( glow.count, FINDS_ON[ world ].length, world );
+			assert.ok( SWATCHES.some( choice => choice.id === paint.id && choice.find ), paint.id );
+			assert.ok( GLOWS.some( choice => choice.id === glow.id && choice.find ), glow.id );
+
+		}
+
+		// No id is another choice's.
+		for ( const [ list, part ] of [ [ SWATCHES, 'colour' ], [ GLOWS, 'glow' ] ] ) assert.equal( new Set( list.map( c => c.id ) ).size, list.length, part );
+		assert.ok( RUSH > 0 );
+
+	} );
+
+	test( 'only finds unlock them: not the pass, not a level', () => {
+
+		assert.deepEqual( unlockOf( KART, 'colour', 'regolith' ), { level: null, pass: false, find: { world: 'moon', count: 5 } } );
+		assert.equal( isLocked( KART, 'colour', 'regolith', { pro: true, level: 50 } ), true );
+		assert.equal( isLocked( KART, 'colour', 'regolith', { finds: { moon: 4 } } ), true );
+		assert.equal( isLocked( KART, 'colour', 'regolith', { finds: { moon: 5 } } ), false );
+		assert.equal( isLocked( KART, 'colour', 'regolith', { finds: { mars: 20 } } ), true, 'another world\'s don\'t count' );
+		assert.equal( isLocked( KART, 'glow', 'earthshine', { finds: { moon: FINDS_ON.moon.length - 1 } } ), true );
+		assert.equal( isLocked( KART, 'glow', 'earthshine', { finds: { moon: FINDS_ON.moon.length } } ), false );
+		// The others are as they were.
+		assert.deepEqual( unlockOf( KART, 'boost', 'plasma' ), { level: 7, pass: true } );
+		assert.equal( findUnlock( 'colour', 'copper' ), null );
+
+	} );
+
+	test( 'counted from the finds kept, and told once as the count is reached', () => {
+
+		const ids = [ ...FINDS_ON.moon.slice( 0, 5 ), FINDS_ON.mars[ 0 ] ];
+		const counts = worldCounts( ids );
+		assert.equal( counts.moon, 5 );
+		assert.equal( counts.mars, 1 );
+		assert.equal( counts.vesta, 0 );
+		assert.deepEqual( unlockedBy( 'moon', 4, 5 ).map( look => look.id ), [ 'regolith' ] );
+		assert.deepEqual( unlockedBy( 'moon', 5, 6 ), [] );
+		const last = FINDS_ON.moon.length;
+		assert.deepEqual( unlockedBy( 'moon', last - 1, last ).map( look => look.id ), [ 'earthshine' ] );
+		assert.equal( unlockLine( unlockedBy( 'moon', 4, 5 ) ), 'Unlocked in the Garage: Regolith grey paint' );
+		assert.equal( unlockLine( [] ), '' );
+		assert.equal( unlockWords( { world: 'moon', count: 5 } ), 'unlocks with 5 Discoveries on the Moon' );
+		assert.equal( unlockWords( { world: 'mars', count: FINDS_ON.mars.length } ), `unlocks with all ${ FINDS_ON.mars.length } Discoveries on Mars` );
+
+	} );
+
+} );

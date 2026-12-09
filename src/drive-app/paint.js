@@ -15,6 +15,7 @@ import {
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { BOOSTS } from './boosts.js';
 import { HORNS } from './horns.js';
+import { choicesFor, findUnlock } from './find-rewards.js';
 import { levelOnly, unlockLevel } from './levels.js';
 import { storage } from './places.js';
 import { setUnderglow } from './underglow.js';
@@ -62,6 +63,8 @@ export const SWATCHES = [
 	{ id: 'mint', name: 'Mint', hex: 0x7fe8c4, levelOnly: true },
 	{ id: 'plum', name: 'Plum', hex: 0x7a1f5c, levelOnly: true },
 	{ id: 'champion', name: 'Champion gold', hex: 0xe8b923, levelOnly: true },
+	// Only Discoveries give these (find-rewards.js), neither the pass nor a level: one a world.
+	...choicesFor( 'colour' ),
 ];
 // How the paint takes the light (FINISH_SETTINGS, below): colour-shift's reflections turn through
 // the hues as the ride turns.
@@ -114,6 +117,8 @@ export const GLOWS = [
 	{ id: 'amber', name: 'Amber', hex: 0xff9416 },
 	{ id: 'white', name: 'White', hex: 0xe6f0ff },
 	{ id: 'rainbow', name: 'Rainbow', css: 'conic-gradient( #ff3d3d, #ffd23d, #3dff6e, #3dc8ff, #8f3dff, #ff3d98, #ff3d3d )' },
+	// Only Discoveries give these (find-rewards.js): one a world, for every find there.
+	...choicesFor( 'glow' ),
 ];
 // The classic boost flame's colours, by drive-fx.js's names for them.
 export const FLAMES = [
@@ -198,29 +203,35 @@ function stored() {
 }
 
 // What unlocks a choice: null when it's free (or the colour the vehicle comes in), else { level,
-// pass }: the level that unlocks it (null if none does) and whether the Supporter Pass does.
+// pass, find }: the level that unlocks it (null if none does), whether the Supporter Pass does, and
+// for a Discoveries look the finds that do ({ world, count }; then no level, nor the pass).
 export function unlockOf( vehicle, part, id ) {
 
 	if ( part === 'number' ) return null;
 	if ( part === 'colour' && id === defaultLook( vehicle ).colour ) return null;
 	if ( LISTS[ part ].find( choice => choice.id === id )?.free ) return null;
+	const find = findUnlock( part, id );
+	if ( find ) return { level: null, pass: false, find };
 	return { level: unlockLevel( part, id ), pass: ! levelOnly( part, id ) };
 
 }
 
-// Whether a choice is locked for someone with the pass or not and at a level: `access` is { pro,
-// level } (level 1 when it isn't given; true or false alone, as before levels, is the pass).
+// Whether a choice is locked for someone with the pass or not, at a level and with so many
+// Discoveries: `access` is { pro, level, finds } (level 1 when it isn't given; finds { moon: 3, ... },
+// none when it isn't; true or false alone, as before levels, is the pass).
 export function isLocked( vehicle, part, id, access = {} ) {
 
-	const { pro = false, level = 1 } = access && typeof access === 'object' ? access : { pro: access === true };
+	const { pro = false, level = 1, finds = {} } = access && typeof access === 'object' ? access : { pro: access === true };
 	const unlock = unlockOf( vehicle, part, id );
 	if ( ! unlock ) return false;
+	if ( unlock.find ) return ( finds?.[ unlock.find.world ] ?? 0 ) < unlock.find.count;
 	return ! ( ( unlock.pass && pro ) || ( unlock.level !== null && level >= unlock.level ) );
 
 }
 
 // The look to drive with: what's saved, with anything locked put back to its default (the pass may
-// have run out, a level not be there yet, or it was chosen on a test page). access: { pro, level }.
+// have run out, a level not be there yet, or it was chosen on a test page). access: { pro, level,
+// finds }.
 export function lookFor( vehicle, access = {} ) {
 
 	const look = savedLook( vehicle );

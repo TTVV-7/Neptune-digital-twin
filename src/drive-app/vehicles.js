@@ -7,6 +7,7 @@ import { LIBRARY_VEHICLES, WORKS_RIDES } from './catalog.js';
 import { hasFeat } from './feats.js';
 import { rideLocked as lockedFor, rideUnlock as levelUnlock } from './levels.js';
 import { applyLook, fxOf, lookFor } from './paint.js';
+import { storedCounts } from './find-rewards.js';
 import { isPro } from './pro.js';
 import { getLevel } from './progress.js';
 import { PRO_RIDES } from './rides/index.js';
@@ -113,11 +114,11 @@ export function lookOf( vehicle ) {
 
 }
 
-// What this visitor has unlocked looks and rides with: the pass (pro.js) and their level
-// (progress.js).
+// What this visitor has unlocked looks and rides with: the pass (pro.js), their level (progress.js)
+// and their Discoveries on each world (find-rewards.js, for the looks only finds unlock).
 export function access() {
 
-	return { pro: isPro(), level: getLevel() };
+	return { pro: isPro(), level: getLevel(), finds: storedCounts() };
 
 }
 

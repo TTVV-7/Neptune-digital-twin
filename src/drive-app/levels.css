@@ -731,6 +731,11 @@ dialog#track .state {
 	color: var( --sky );
 }
 
+/* Only Discoveries unlock these (find-rewards.js): the Discoveries' gold. */
+#garage .choice.find-only .unlock {
+	color: #ffc94d;
+}
+
 /* Only what the pass unlocks wears its star. */
 #garage .choice.locked:not( .pass ) .star {
 	display: none;

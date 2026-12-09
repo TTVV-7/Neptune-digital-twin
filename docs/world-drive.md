@@ -3584,6 +3584,37 @@ book filled on two devices is whole on both) but which isn't sent again as this 
 find could be paid on two players of an account. The Worker doesn't check where
 the car was: the stakes are a book, at most 6,800 XP once, and no board.
 
+**What finding them earns** (since 2026-12-08, `src/drive-app/find-rewards.js`). Beside the 100 XP:
+- **Each world's own looks**, which only its finds unlock (neither the pass nor a level, so a
+  supporter has them to earn too): a body colour at 5 finds there and an underglow for every one of
+  them. The Moon: Regolith grey and Earthshine; Mars: Martian rust and Martian dusk; Vesta: Vesta
+  basalt and Dawn ion; Ceres: Ceres charcoal and Occator bright; Mercury: Caloris bronze and Sunward
+  gold; Venus: Cloud-top cream and Sulfur; Phobos: Stickney grey and Marsrise. Mercury's, Venus's and
+  Phobos's are on the pass's worlds, so a reason to have it, and they're kept once earned. In the
+  Garage each wears "🔭 5 Moon" (a swatch "🔭 5"), its tooltip "unlocks with 5 Discoveries on the
+  Moon"; picked locked, it says how many you have and doesn't open the pass's sheet. They're counted
+  from the finds this browser keeps (the account's merged in), so nothing new is stored and nothing
+  goes to the Worker; the pass's sheet leaves them out of its colours.
+- **The boost rush**: as one is collected, the boost gauge fills and for 20 s (`RUSH`) boosting
+  doesn't drain it (`Driver.rush`, `rushLeft` in `src/drive.js`; put down again, it ends). Never in a
+  challenge's run, where a find changes nothing.
+
+- **A bonus Earth drive** for each world whose every Discovery is found (Tom's pick, 2026-12-08):
+  once a world, taken when the address has had its free Earth drive for the day
+  (`worker/drive/find-bonus.js`). An Earth drive's `/api/visit` carries the browser's player
+  (`{ id, secret }`, `api.js`); over the address's own cap (never the day's cap for everyone, which
+  still turns it away), the Worker looks up that player's finds (`players.tallies`, the page's word
+  within its caps), takes the first complete world not yet in table `find_bonus` (migration 0028),
+  and lets the address have one more drive today (`BONUS_A_DAY`, so at most one bonus a day an
+  address, however the finds were come by); if the caps turn it away all the same it's given back.
+  The answer says `bonus: 'moon'` and the page toasts "Bonus Earth drive: you found every Discovery
+  on the Moon."; it's counted as `earth_bonus` (the admin page's Earth drives and Maps cost include
+  it). A supporter's drives are their account's and never need it. The used-up notice says "Find
+  every Discovery on one of them for a bonus Earth drive."
+
+The card says what it earned first, apart from the facts: "Unlocked in the Garage: Regolith grey
+paint" when a look's count is reached, and "Boost rush: free boost for 20 s".
+
 **The collection book.** **Discoveries** (🔭, beside Achievements under your nickname, `profile.js`,
 with "n / 68" on it), a card's **Collection**, or a world's line in the orrery opens it: a dialog
 with a button a world ("Moon 3 / 21", the one shown pressed), a bar of how many are found, and a

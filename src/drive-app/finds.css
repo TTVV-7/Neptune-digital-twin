@@ -79,6 +79,12 @@
 	color: #ffe6a6;
 }
 
+/* What it earned (find-rewards.js): a look unlocked, the boost rush. */
+.finds-card .finds-reward {
+	color: #8ff0ff;
+	font-weight: 800;
+}
+
 .finds-card .finds-note,
 .finds-card .finds-data {
 	color: var( --muted, #9fb0c8 );

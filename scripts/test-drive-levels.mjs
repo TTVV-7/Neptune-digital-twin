@@ -238,8 +238,8 @@ describe( 'Levels: the curve and the unlock track', () => {
 
 		// Every look on the track is a choice the Garage has.
 		for ( const reward of REWARDS.filter( r => r.kind === 'look' ) ) assert.ok( LISTS[ reward.part ]?.some( choice => choice.id === reward.id ), `${ reward.part } ${ reward.id }` );
-		// The pass's looks: everything that isn't free or level-only.
-		const passLooks = Object.entries( LISTS ).flatMap( ( [ part, list ] ) => list.filter( choice => ! choice.free && ! choice.levelOnly ).map( choice => `${ part }:${ choice.id }` ) );
+		// The pass's looks: everything that isn't free, level-only or a Discoveries look.
+		const passLooks = Object.entries( LISTS ).flatMap( ( [ part, list ] ) => list.filter( choice => ! choice.free && ! choice.levelOnly && ! choice.find ).map( choice => `${ part }:${ choice.id }` ) );
 		const onTrack = REWARDS.filter( r => r.kind === 'look' && r.pass );
 		const share = onTrack.length / passLooks.length;
 		console.log( `    ${ onTrack.length } of the pass's ${ passLooks.length } looks on the track (${ Math.round( share * 100 ) } %)` );
