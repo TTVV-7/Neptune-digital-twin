@@ -28,6 +28,8 @@
     "make-phobos": "node scripts/make-phobos.mjs",
     "make-pluto": "node scripts/make-pluto.mjs",
     "make-enceladus": "node scripts/make-enceladus.mjs",
+    "make-deimos": "node scripts/make-deimos.mjs",
+    "make-bennu": "node scripts/make-bennu.mjs",
     "make-asteroids": "node scripts/make-asteroids.mjs",
     "dev:api": "node scripts/dev-api.mjs",
     "dev:drive-api": "node scripts/dev-drive-api.mjs",

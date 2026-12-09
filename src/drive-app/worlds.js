@@ -1,6 +1,6 @@
 // The worlds World Drive drives (docs/world-drive.md, "Worlds"): the Earth, on Google's tiles, and the
 // worlds made in the page from NASA's maps (body.js): the Moon, Mars, the asteroids Vesta and
-// Ceres (Ceres a dwarf planet too), Mercury and Venus, Mars's moon Phobos, Pluto and its moon Charon, and Saturn's moon Enceladus. Plain data and small
+// Ceres (Ceres a dwarf planet too), Mercury and Venus, Mars's moons Phobos and Deimos, Pluto and its moon Charon, Saturn's moon Enceladus, and the little asteroid Bennu. Plain data and small
 // functions, with no imports, so the page, its first script (boot.js), the Worker, the site's build
 // and the tests all share the one list: which worlds there are, what each is called, its size, its
 // gravity, its files, and how its ground is made up below what its heights show (body-height.js).
@@ -22,6 +22,8 @@ export const PHOBOS = 'phobos';
 export const PLUTO = 'pluto';
 export const CHARON = 'charon';
 export const ENCELADUS = 'enceladus';
+export const DEIMOS = 'deimos';
+export const BENNU = 'bennu';
 
 // The Moon's made-up ground (body-height.js): craters of thirteen sizes, from 12.8 km across down to
 // 3 m, as many of each as the Moon has, most old and worn, a few fresh and bright; and four layers of
@@ -197,6 +199,38 @@ const ENCELADUS_GROUND = {
 	rolls: [ [ 1000, 12 ], [ 300, 3 ], [ 80, 0.6 ], [ 20, 0.1 ] ],
 	bumps: { waves: [ [ 12, 0.12 ], [ 6, 0.05 ] ], patch: 1200 },
 	seed: 9,
+};
+
+// Deimos's: smoother than Phobos (a deep blanket of dust fills its craters and softens its rims); the
+// shape model's 83 m facets are 13.5 m apart in our grid, so it shows craters from 200 m or so, and
+// the made-up ones start at 125 m cubes, few, shallow and soft, under gentle rolls of dust.
+const DEIMOS_GROUND = {
+	cells: MOON_GROUND.cells,
+	presence: [ 0, 0, 0, 0, 0, 0, 0, 0, 0.4, 0.5, 0.5, 0.45, 0.4 ],
+	fresh: [ 0.1, 0.5, 2.5 ],
+	bright: { above: 0.6, by: 0.3 },
+	depth: { small: 0.12, large: 0.08, across: 200 },
+	lip: 0.02,
+	floor: { across: 100, depth: - 0.6 },
+	rolls: [ [ 200, 2 ], [ 60, 0.4 ], [ 20, 0.1 ], [ 8, 0.03 ] ],
+	bumps: { waves: [ [ 12, 0.06 ], [ 6, 0.03 ] ], patch: 400 },
+	seed: 10,
+};
+
+// Bennu's: OSIRIS-REx's map has it every half metre, every big boulder and crater in it, so no made-up
+// craters at all; only the rubble under the wheels, as bumps (no shorter than the mesh by the car
+// holds) and the faintest rolls.
+const BENNU_GROUND = {
+	cells: MOON_GROUND.cells,
+	presence: [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ],
+	fresh: [ 0.2, 0.8, 2 ],
+	bright: { above: 0.5, by: 0 },
+	depth: { small: 0.2, large: 0.15, across: 100 },
+	lip: 0.03,
+	floor: { across: 50, depth: - 0.7 },
+	rolls: [ [ 30, 0.15 ], [ 12, 0.05 ] ],
+	bumps: { waves: [ [ 8, 0.12 ], [ 6, 0.05 ] ], patch: 60 },
+	seed: 11,
 };
 
 // Each world: its id; its name (as a heading, "Mars"), in a sentence ("the Moon", "Mars"); its
@@ -495,6 +529,81 @@ export const WORLDS = {
 		surface: { grip: 0.22, oversteer: 1, trackLife: Infinity },
 		// On Samarkand Sulci's grooves, Saturn high in the sky to the west.
 		first: { lat: 30, lon: 33 },
+	},
+	deimos: {
+		id: DEIMOS,
+		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
+		pass: true,
+		blurb: 'Deimos, the smaller, farther moon of Mars, with Mars hanging in its sky',
+		name: 'Deimos',
+		the: 'Deimos',
+		// The sphere its heights are over: its mean radius from the shape model (scripts/make-deimos.mjs).
+		radius: 6164,
+		free: true,
+		prefix: 'deimos-',
+		// Not its own: Deimos's real pull is 0.003 m/s², a 3,300th of the Earth's, and anything going
+		// faster than about 20 km/h would leave it for good. It's driven with the Moon's (1.62 m/s²), as
+		// Phobos is, and says so (realGravity).
+		gravity: 1.62 / 9.81,
+		realGravity: 0.003,
+		heights: { url: '/deimos/height.bin', columns: 2880, rows: 1440 },
+		picture: '/deimos/colour.webp',
+		// From 4.1 to 8.6 km out: 2.0 km under the sphere (in the great hollow by the south pole) to 2.5
+		// over it (by the far end of its long axis).
+		lowest: - 2500,
+		highest: 3000,
+		// It's about 15 × 12 × 10 km, its long axis toward Mars; this spheroid (its mean radius at the
+		// equator, and near the poles) is the level it's driven over.
+		level: [ 6800, 5200 ],
+		// As Phobos's: so lumpy a rock leans far from any spheroid.
+		steepest: 75,
+		recentre: 100,
+		// Its plane, capped as Phobos's is, under the 360 km/h that would put a car in orbit round it in
+		// the game's gravity (√(1.62 × 6,200) m/s): up to 2 km over the ground at 300 km/h.
+		plane: { ceiling: 2000, top: 300 },
+		credit: 'Deimos: NASA MRO, Viking (Ernst et al. 2023, JHU APL; P. Stooke, USGS)',
+		ground: DEIMOS_GROUND,
+		// Fine dust, metres deep: as loose as Phobos's.
+		surface: { grip: 0.33, oversteer: 0.9, trackLife: Infinity },
+		// Under Mars, with Voltaire and Swift, its only named craters, just to the north.
+		first: { lat: 5, lon: 0 },
+	},
+	bennu: {
+		id: BENNU,
+		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
+		pass: true,
+		blurb: 'Bennu, the boulder-strewn asteroid NASA\'s OSIRIS-REx touched and brought home a piece of',
+		name: 'Bennu',
+		the: 'Bennu',
+		// The sphere its heights are over: its mean radius, from OSIRIS-REx's map (scripts/make-bennu.mjs).
+		radius: 244.17,
+		free: true,
+		prefix: 'bennu-',
+		// Not its own: Bennu's pull is 0.00006 m/s², a 160,000th of the Earth's, and a car rolling at
+		// walking pace would leave it for good. It's driven with the Moon's, as Phobos and Deimos are.
+		gravity: 1.62 / 9.81,
+		realGravity: 0.00006,
+		// Its heights in centimetres: its whole relief is ±40 m, and it's mapped every half metre.
+		heights: { url: '/bennu/height.bin', columns: 2880, rows: 1440, step: 0.01 },
+		picture: '/bennu/colour.webp',
+		// From 214 to 290 m out: 29.8 m under the sphere (in a hollow at 46° N, 55° E) to 46.1 m over it
+		// (its equatorial ridge, at 10° E).
+		lowest: - 35,
+		highest: 50,
+		// It's shaped like a spinning top: a ridge round its equator 270 m out, its flanks 230 m out at
+		// 45°, its poles 245 m. This spheroid, the nearest to that, is the level it's driven over (its
+		// up leans with the flanks, as a top's does).
+		level: [ 254, 236 ],
+		steepest: 75,
+		recentre: 10,
+		// Its plane: round a world 1.5 km round, low and slow.
+		plane: { ceiling: 150, top: 80 },
+		credit: 'Bennu: NASA OSIRIS-REx (University of Arizona, USGS)',
+		ground: BENNU_GROUND,
+		// Loose rubble, packed like a ball pit (the sampler sank right in).
+		surface: { grip: 0.3, oversteer: 1, trackLife: Infinity },
+		// By Hokioi crater, where OSIRIS-REx took its sample (Nightingale).
+		first: { lat: 50, lon: 40 },
 	},
 };
 

@@ -69,6 +69,10 @@ const POLES = {
 	charon: [ 312.99, 6.16, 122.7 ],
 	// Enceladus's: near Saturn's own, as it goes round in Saturn's equator.
 	enceladus: [ 40.66, 83.52, 6.32 ],
+	// Deimos's: the IAU's (near Mars's own, as it goes round in Mars's equator).
+	deimos: [ 316.65, 53.52, 79.41 ],
+	// Bennu's: OSIRIS-REx's (it spins backwards, its north pole tipped 178° from its orbit's).
+	bennu: [ 85.46, - 60.36, 89.65 ],
 	vesta: [ 309.031, 42.235, 285.39 ],
 	ceres: [ 291.418, 66.764, 170.65 ],
 };

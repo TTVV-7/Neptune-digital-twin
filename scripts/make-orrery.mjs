@@ -2,9 +2,9 @@
 // orrery (src/drive-app/orrery.js, the Solar System the worlds are picked from) puts on its worlds,
 // fetched only the first time it opens:
 //
-// - {moon,mars,vesta,ceres,mercury,venus,phobos,pluto,charon,enceladus}.webp: 1024 × 512, from 180° W, made from the game's own pictures
+// - {moon,mars,vesta,ceres,mercury,venus,phobos,pluto,charon,enceladus,deimos,bennu}.webp: 1024 × 512, from 180° W, made from the game's own pictures
 //   (drive/public/<world>/colour.webp, 4096 × 2048: scripts/make-moon.mjs, make-mars.mjs,
-//   make-asteroids.mjs, make-mercury.mjs, make-venus.mjs, make-phobos.mjs, make-pluto.mjs, make-enceladus.mjs), so they're the same NASA maps with the same credits (worlds.js `credit`).
+//   make-asteroids.mjs, make-mercury.mjs, make-venus.mjs, make-phobos.mjs, make-pluto.mjs, make-enceladus.mjs, make-deimos.mjs, make-bennu.mjs), so they're the same NASA maps with the same credits (worlds.js `credit`).
 // - earth.webp: 1024 × 512, from NASA's Blue Marble (NASA Visible Earth: public domain), as the
 //   three-globe package's example has it (example/img/earth-blue-marble.jpg, 4096 × 2048: the
 //   package's tarball on npm, EARTH below), or a copy given with --earth=. In the game the Earth is
@@ -12,10 +12,10 @@
 // - saturn.webp: 1024 × 512, its bands (orrery-bodies.js's colours, softened, a little of each blown
 //   into the next, halfway to their mean), for Saturn hanging in Enceladus's sky (body.js's OVERHEAD); the orrery draws its
 //   own Saturn in the page.
-// - {vesta,ceres,phobos}-height.bin: their shapes, 360 × 180 little-endian signed 16-bit heights, 1° each,
+// - {vesta,ceres,phobos,deimos,bennu}-height.bin: their shapes, 360 × 180 little-endian signed 16-bit heights, 1° each,
 //   rows from 90° N and columns from 180° W, each the mean of the game's heights
 //   (drive/public/<world>/height.bin, 2880 × 1440, 8 to the degree) under it, in the game's own steps
-//   (worlds.js `heights.step`: Vesta's are in 2 m, Ceres's and Phobos's in metres) over the world's
+//   (worlds.js `heights.step`: Vesta's are in 2 m, Ceres's, Phobos's and Deimos's in metres, Bennu's in centimetres) over the world's
 //   sphere (worlds.js `radius`). 129,600 bytes each.
 //
 // --only= makes only those (say --only=pluto,charon for worlds just added), leaving the rest as they are.
@@ -30,7 +30,7 @@ import { BODIES } from '../src/drive-app/orrery-bodies.js';
 
 const SIZE = [ 1024, 512 ];
 const QUALITY = 82;
-const SHAPES = [ 'vesta', 'ceres', 'phobos' ];
+const SHAPES = [ 'vesta', 'ceres', 'phobos', 'deimos', 'bennu' ];
 // The grid the shapes are kept on.
 const COLUMNS = 360;
 const ROWS = 180;
@@ -59,7 +59,7 @@ async function picture( source, name ) {
 }
 
 if ( wanted( 'earth' ) ) await picture( given.earth ? readFileSync( given.earth ) : await earth(), 'earth' );
-for ( const id of [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ].filter( wanted ) ) {
+for ( const id of [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ].filter( wanted ) ) {
 
 	await picture( readFileSync( new URL( `.${ WORLDS[ id ].picture }`, root ) ), id );
 

@@ -48,7 +48,7 @@ const PACE = 150;
 const SPAWN_Z = - 560;
 // Where the camera watches the launch from.
 const SIDE = new Vector3( 13, 1.5, 12 );
-const STAND_IN = { earth: '#3b6ea8', moon: '#9b9b98', mars: '#b4643d', vesta: '#8e877b', ceres: '#6d6a67', mercury: '#9a8f86', venus: '#c98a4a', phobos: '#6e625a', pluto: '#c9a888', charon: '#8f8b86', enceladus: '#dfe7ee' };
+const STAND_IN = { earth: '#3b6ea8', moon: '#9b9b98', mars: '#b4643d', vesta: '#8e877b', ceres: '#6d6a67', mercury: '#9a8f86', venus: '#c98a4a', phobos: '#6e625a', pluto: '#c9a888', charon: '#8f8b86', enceladus: '#dfe7ee', deimos: '#8a7f74', bennu: '#4a4846' };
 
 function el( tag, props = {}, ...children ) {
 

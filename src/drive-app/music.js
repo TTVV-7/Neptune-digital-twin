@@ -61,6 +61,8 @@ export const PLAYLISTS = {
 	pluto: [ 'low-gravity-love', FLYING, ... ANYWHERE ],
 	charon: [ 'low-gravity-love', FLYING, ... ANYWHERE ],
 	enceladus: [ 'crystalline-waves', 'low-gravity-love', FLYING, ... ANYWHERE ],
+	deimos: [ 'red-planet-roadtrip', 'low-gravity-love', FLYING, ... ANYWHERE ],
+	bennu: [ 'low-gravity-love', FLYING, ... ANYWHERE ],
 	challenge: [ 'countdown-groove', 'full-throttle' ],
 };
 // The playlists that always start from their first track (the rest, the worlds' and a challenge's,
