@@ -6,6 +6,7 @@ import { PLAYER } from './config.js';
 import { createDriveFx } from './drive-fx.js';
 import { PARACHUTE, PlaneMode, chuteSink, dropPull, dropTerminal } from './plane.js';
 import { createTyreTracks } from './drive-tracks.js';
+import { createDriveShadow } from './drive-shadow.js';
 import { HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from './drive-surface.js';
 
 // Race mode: drive a placed vehicle at highway speeds. Arcade physics rather than a simulation:
@@ -72,6 +73,9 @@ const LAND_SOFT = 2.5;
 const LAND_HARD = 5;
 // The cameras keep this far (m) in front of anything between them and the vehicle.
 const CAMERA_CLEARANCE = 0.4;
+// The road's buzz through the chase view at the ride's top speed (m the look point moves, 8 m out:
+// about a fifth of a degree), less below it (by the square of the share), none off the ground.
+const ROAD_BUZZ = 0.035;
 // ...and the chase camera this far outside the vehicle's own box, boom and all. With less room
 // than ROOM behind the vehicle (backed up to a wall) it looks on from above instead.
 const OWN_CLEARANCE = 0.3;
@@ -792,6 +796,8 @@ export class Driver {
 		this.lastBase = null;
 		// Its effects, with water's (drive-fx.js's pools of droplets, spray and foam) only for a ride
 		// that floats, the only one that throws any up: every other drives on water as on the ground.
+		// A soft shadow on the ground under it (World Drive's feel: with the effects).
+		this.shadow = this.booster || this.drift || this.launch ? createDriveShadow( this.models.group.parent ?? this.models.group, this ) : null;
 		this.fx = this.booster || this.drift || this.launch ? createDriveFx( this.models.group.parent ?? this.models.group, spec.fx, { water: !! this.water && this.floats, gravity: this.gravity, ...this.effects ? { effects: this.effects } : {}, ...this.dust ? { dust: this.dust } : {} } ) : null;
 
 		this.keys.clear();
@@ -831,6 +837,10 @@ export class Driver {
 		this.showCab( false );
 		this.fx?.dispose();
 		this.fx = null;
+		this.shadow?.dispose();
+		this.shadow = null;
+		this.scrub = 0;
+		this.pedal = 0;
 		this.supersonic = false;
 		this.warp = 0;
 		this.wheelspin = 0;
@@ -1017,6 +1027,8 @@ export class Driver {
 		const tricking = this.flying && !! this.air && this.airKey( 'Space' );
 		const throttle = ! tricking && ( keys.has( 'KeyW' ) || keys.has( 'ArrowUp' ) );
 		const brake = ! tricking && ( keys.has( 'KeyS' ) || keys.has( 'ArrowDown' ) );
+		// (For the engine's sound: 1 on the gas, -1 on the brake, 0 coasting.)
+		this.pedal = throttle ? 1 : brake ? - 1 : 0;
 		const steerInput = tricking ? 0 : this.steerInput();
 		const shift = keys.has( 'ShiftLeft' ) || keys.has( 'ShiftRight' );
 		// With the booster on, Shift fires it (see press); otherwise it boosts a little. F flies,
@@ -1101,6 +1113,8 @@ export class Driver {
 		const left = this.groundAt( this.east - fz * track, this.north + fx * track, look );
 		const right = this.groundAt( this.east + fz * track, this.north - fx * track, look );
 		const heights = [ front, rear ].filter( h => h !== null );
+		// The ground under it, for its shadow (drive-shadow.js): no rays of its own.
+		this.underfoot = heights.length ? Math.max( ...heights ) : null;
 
 		if ( this.flying ) {
 
@@ -2126,6 +2140,9 @@ export class Driver {
 		const dusty = this.tracks && ! skids ? Math.max( this.sliding, this.drifting ? 1 : 0 ) : null;
 		// On the Earth's roads, how hard its tyres are scrubbing (0..1): a drift, a hit's spin, wheelspin.
 		const scrub = skids ? Math.max( this.drifting ? 1 : 0, Math.min( 1, Math.abs( this.spin ) / 2 ), this.wheelspin ?? 0 ) : 0;
+		// (Heard too: the tyres' squeal, World Drive's engine-sound.js.)
+		this.scrub = this.grounded && ! this.flying && ! this.air && ! this.floats ? scrub : 0;
+		this.shadow?.update( this );
 		if ( this.tracks ) {
 
 			// Pressed into the dust behind its rear wheels while they're on it (not a hovercraft's skirt);
@@ -3259,6 +3276,15 @@ export class Driver {
 			_look.x += Math.sin( this.clock * 47 ) * this.shake;
 			_look.y += Math.sin( this.clock * 61 + 1 ) * this.shake * 0.7;
 			_look.z += Math.sin( this.clock * 53 + 2 ) * this.shake;
+
+		}
+
+		// On the road, a faint buzz through the view that grows with speed (felt, not seen as a shake).
+		if ( this.motion && this.grounded && ! this.flying && ! this.air && ! this.aircraft?.on ) {
+
+			const share = Math.min( 1.3, Math.abs( this.speed ) / ( this.spec.topSpeed / KMH ) );
+			const buzz = ROAD_BUZZ * share * share;
+			if ( buzz > 1e-4 ) _look.y += ( Math.sin( this.clock * 31 ) + 0.6 * Math.sin( this.clock * 19 + 2 ) ) * buzz;
 
 		}
 

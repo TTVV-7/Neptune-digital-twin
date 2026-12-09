@@ -53,6 +53,7 @@ import { createOnline } from './online.js';
 import { cleanPartyCode, FLAGS } from './live-protocol.js';
 import { send } from './api.js';
 import { createMusic } from './music.js';
+import { createEngineSound, engineSoundOn, setEngineSoundOn } from './engine-sound.js';
 import { NO_TUNING, tuningAt } from './levels.js';
 import { setUpScoring } from './scoring.js';
 import * as screens from './screens.js';
@@ -106,6 +107,9 @@ const EARTH_PICTURE = '/earth/colour.webp';
 const PICTURE_SINK = 3000;
 const DRIVE_FOV = 70;
 const SUPERSONIC_FOV = 9;
+// How much wider (degrees) the driving view is at speed: none under the first speed (km/h), all of it by the second.
+const SPEED_FOV = 7;
+const SPEED_FOV_KMH = [ 40, 220 ];
 // The sky fades from blue to space between these heights (m); above, the page's stars show.
 const SKY_BELOW = [ 15000, 120000 ];
 // How long (s) the drop-in waits for the ground at most: while flying down to look round, then
@@ -700,6 +704,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		level.addEventListener( 'input', () => music.setVolume( Number( level.value ) / 100 ) );
 		music.onChange( show );
 		if ( import.meta.env.DEV ) window.worldDriveMusic = music;
+
+	}
+
+	// The ride's engine, tyres, road and wind (engine-sound.js), and its switch in the pause menu.
+	const engineSound = createEngineSound( { enabled: MUSIC } );
+	{
+
+		const toggle = $( 'pause' ).querySelector( '.engine-toggle' );
+		toggle.checked = engineSoundOn();
+		toggle.addEventListener( 'change', () => setEngineSoundOn( toggle.checked ) );
+		if ( import.meta.env.DEV ) window.worldDriveEngine = engineSound;
 
 	}
 
@@ -3392,6 +3407,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// middle (follow).
 		follow();
 		if ( driver.active ) driver.update( dt );
+		engineSound.setVehicle( state.vehicle );
+		engineSound.update( dt, driver, { heard: state.mode === 'driving' && ! liftoff, air: driver.effects.air === false ? 0 : 1 } );
 		// A challenge's run: its clock (the same steps the car was driven by), its gates and its HUD; and
 		// the challenges' word to a visit driving a while.
 		challenges?.frame( dt );
@@ -3465,7 +3482,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		testEarth.visible = ! offEarth() && ! tilesUp && ( state.mode === 'globe' || altitude > 20000 );
 		if ( testEarth.visible && earth.visible ) showPicture();
 		const driving = state.mode === 'driving' || state.mode === 'paused';
-		const fov = driving ? DRIVE_FOV + SUPERSONIC_FOV * driver.warp : GLOBE_FOV;
+		// Driving, the view a little wider the faster it goes (with Camera effects), as speed feels.
+		const fast = driving && driver.active && driver.motion ? MathUtils.smoothstep( Math.abs( driver.speed ) * 3.6, ...SPEED_FOV_KMH ) : 0;
+		const fov = driving ? DRIVE_FOV + SPEED_FOV * fast + SUPERSONIC_FOV * driver.warp : GLOBE_FOV;
 		if ( Math.abs( view.fov - fov ) > 0.01 ) view.fov += ( fov - view.fov ) * Math.min( 1, dt * 3 );
 		// A jolt's punch on top, at once rather than eased in.
 		const punched = view.fov + ( driving ? driver.punch : 0 );
