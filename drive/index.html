@@ -271,6 +271,7 @@
 				<div><dt><kbd>Space</kbd></dt><dd><b>Drift</b>: hold and steer, let go to boost; tap to hop. Let go and press again to flick into the next drift. Hold it as you land sideways to <b>powerslide</b></dd></div>
 				<div><dt><kbd>Shift</kbd></dt><dd><b>Boost</b> (or B): flat out for a moment, you hit overdrive; boost pads (switched on in the pause menu) fill it up</dd></div>
 				<div><dt><kbd>F</kbd> <kbd>T</kbd></dt><dd><b>Plane</b>: <kbd>W</kbd> <kbd>S</kbd> thrust, <kbd>Space</kbd> up, <kbd>Shift</kbd> down; at least twice a car's speed, faster the higher you fly. <kbd>F</kbd> or <kbd>T</kbd> again to bail out: a fast free fall you can still drive (<kbd>Space</kbd> floats, <kbd>Shift</kbd> dives), then a slow parachute (<kbd>Shift</kbd> drops faster); low down, it lands</dd></div>
+				<div><dt><kbd>J</kbd></dt><dd><b>Rocket</b>: flying a plane 2 km up, launch to another world (or from the pause menu)</dd></div>
 				<div><dt><kbd>Q</kbd> <kbd>E</kbd> <kbd>Z</kbd> <kbd>X</kbd></dt><dd><b>Plane tricks</b>: <kbd>Q</kbd> <kbd>E</kbd> roll, <kbd>Z</kbd> loop, <kbd>X</kbd> outside loop (<kbd>R</kbd> a quick roll); they score like the car's, best low down</dd></div>
 				<div><dt>In the air</dt><dd><kbd>A</kbd> <kbd>D</kbd> spin · <kbd>W</kbd> <kbd>S</kbd> flip · <kbd>Q</kbd> <kbd>E</kbd> roll</dd></div>
 				<div><dt>Stunts</dt><dd>Jump off ramps and crests, spin and flip, land on your wheels to score; walls slide you along them (Trick mode, in the pause menu: hit things to launch). <button type="button" class="link scoring-open">How scoring works</button></dd></div>
@@ -284,6 +285,8 @@
 			</dl>
 			<section class="players" hidden aria-label="Driving with you"></section>
 			<button type="button" class="horn" hidden aria-label="Horn" title="Horn (H)">📣</button>
+			<!-- Rocket mode (rocket.js): shown while flying a plane high enough (main.js). -->
+			<button type="button" class="rocket-launch" hidden>🚀 Launch to space <kbd>J</kbd></button>
 		</section>
 
 		<div id="hud"></div>
@@ -311,6 +314,7 @@
 				<div class="more">
 					<button type="button" class="board-open" hidden><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M6 2.5h8v4.5a4 4 0 0 1-8 0z" fill="currentColor"/><path d="M6 4.5H3.2v1.2A3.3 3.3 0 0 0 6.3 9M14 4.5h2.8v1.2A3.3 3.3 0 0 1 13.7 9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 11v4M6.5 17.5h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Leaderboard</button>
 					<button type="button" class="challenges-open" hidden><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 2.5v15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M5 3h11.5v8.5H5z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 3h2.9v2.8H5zM10.8 3h2.9v2.8h-2.9zM7.9 5.8h2.9v2.9H7.9zM13.7 5.8h2.8v2.9h-2.8zM5 8.7h2.9v2.8H5zM10.8 8.7h2.9v2.8h-2.9z" fill="currentColor"/></svg> Challenges</button>
+					<button type="button" class="rocket-open">🚀 Rocket to another world</button>
 					<button type="button" class="scoring-open">How scoring works</button>
 					<button type="button" class="to-globe">Back to the globe <kbd>M</kbd></button>
 				</div>

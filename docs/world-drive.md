@@ -2002,6 +2002,46 @@ throws is no storage, never an error).
 
 (Before, the panel had a button a world, a pill of five radio buttons, `.worlds`.)
 
+### Rocket mode (since 2026-12-09)
+
+Fly from one world to another instead of picking it in the orrery, at the owner's asking ("a rocket
+ship mode where you can go from Earth to another planet... you're gonna have to go pretty fast to
+make it playable"). Its own lazy chunk (`src/drive-app/rocket.js`, `rocket.css`; 6 KB gzipped), its
+numbers in `rocket-rules.js`; it fetches nothing new but the two worlds' small orrery pictures.
+
+- **The ways in.** Flying a plane at least 2 km up (half the ceiling on a world whose ceiling is
+  lower; never in a challenge's run), a **🚀 Launch to space** button pulses at the top of the screen
+  (**J**). The pause menu's **🚀 Rocket to another world**, any time. Both open the **Launch to…**
+  picker (every other world, nearest first, each with its distance and trip time; the Supporter Pass
+  worlds locked, 🔒). And every world's sheet in the orrery but the one you're on has **🚀 Fly
+  there** under its Drive.
+- **Gating.** The rocket is free. A Supporter Pass world without the pass opens the pass's sheet
+  ("Venus is for supporters: get the Supporter Pass to fly there.", a `pass` `pitch`), as the
+  orrery's Drive does. No Earth this visit is the orrery's word too (`earthClosed.onEarth`).
+- **The flight**, drawn by the page's renderer in the world's place (main.js calls
+  `rocket.render( dt )` each frame, as for the orrery: no second WebGL context): the car goes (as
+  **Back to the globe** takes it) and the world flown to starts loading behind the flight.
+  1. *Liftoff* (3 s): the rocket rises off the world left, which falls away; the camera swings
+     from the side to behind it.
+  2. *The trip*: the world ahead grows from a dot. Its length grows with the log of the real
+     distance (`tripSeconds`: 18 s to the Moon or Phobos, about 33 to Mars, 46 to Pluto, never past
+     60). **WASD** or the arrows steer (on a phone, drag anywhere), **Shift**, **Space** or **B**
+     (BOOST on a phone) fires the booster: 1.2 times as fast while its gauge lasts. Gold **boost
+     rings** come in a line to follow; through one, 1.6 times as fast for a moment and a third of
+     the gauge back ("Rings 3", "3 in a row!"). A trip out past Mars crosses the **asteroid
+     belt** (2.1 to 3.3 AU): rocks to dodge, each hit slowing it for a moment. Nothing ends a flight
+     but getting there or giving up. The HUD: the route, the distance left and the speed (in km/s,
+     or times the speed of light), a progress bar and the gauge.
+  3. *Coming in* (1.6 s): the world fills the screen, which goes white, and fades into a **drop-in**
+     at one of that world's first four start spots (with its Discoveries' approach, as any drop-in).
+  **✕** or **Esc** gives up: back on the globe of the world left.
+- **Counts** (stats-protocol.js): `rocket` `open`, `launch`, `arrive`, `abort`, and `rocket_to`
+  the world launched to.
+- **Phones**: the steering span narrows with the screen's shape (`spanFor`), BOOST is 92 px, and
+  the HUD's words stack on a screen under 560 px wide.
+- Tested by `npm run test:drive-rocket` (its numbers; Fly there to Mars, the booster, landing as a
+  drop-in; Esc; a pass world with and without the pass; the pause menu's picker; a phone).
+
 ### Adding a world
 
 1. **The list**: an entry in `WORLDS` (worlds.js). Its id is seven letters at most and is its pages' path (`/mercury/`; a drop-in's cell is

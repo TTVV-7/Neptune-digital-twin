@@ -95,6 +95,11 @@ export const METRICS = {
 	// pressed; a "challenge a friend" link shared (or copied), a page opened on one, and a run
 	// started from it.
 	challenge: { key: oneOf( [ 'open', 'start', 'finish', 'posted', 'nudge', 'nudge_open', 'share', 'link', 'link_start' ] ), most: 40 },
+	// Rocket mode (rocket.js, main.js): its picker opened, a flight launched, flown all the way, or
+	// given up; and which world each launch was to (a Supporter Pass world without the pass is a
+	// 'pass' 'pitch' instead).
+	rocket: { key: oneOf( [ 'open', 'launch', 'arrive', 'abort' ] ), most: 20 },
+	rocket_to: { key: oneOf( WORLD_IDS ), most: 20 },
 };
 
 // The page posts at most this many counts at once (and keeps no more between posts). What a visit

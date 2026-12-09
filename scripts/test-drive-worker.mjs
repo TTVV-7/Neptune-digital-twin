@@ -5575,6 +5575,7 @@ describe( 'Play stats\' counts', () => {
 			party: [ 'made', 'joined' ], funnel: FUNNEL, device: DEVICES, world: OFF_EARTH, play_world: WORLD_IDS, search: SEARCHES,
 			dropin_time: [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ], problem: PROBLEMS, board: [ 'open', 'named' ], pass: [ 'open', 'buy' ], level_up: [ 'all' ], ad: [ 'shown', 'blocked' ],
 			challenge: [ 'open', 'start', 'finish', 'posted', 'nudge', 'nudge_open', 'share', 'link', 'link_start' ],
+			rocket: [ 'open', 'launch', 'arrive', 'abort' ], rocket_to: WORLD_IDS,
 		};
 		assert.deepEqual( Object.keys( keysOf ).sort(), Object.keys( METRICS ).sort(), 'every metric' );
 		const names = Object.entries( keysOf ).flatMap( ( [ metric, keys ] ) => keys.map( key => {

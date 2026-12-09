@@ -315,6 +315,49 @@ body[data-orrery='open'] :is( #globe-ui, #live-tags, #pin, #attribution, .world-
 	display: none;
 }
 
+/* Rocket mode's way in, while flying a plane high enough (main.js; the rest is rocket.css, loaded
+   with the flight). */
+.rocket-launch {
+	position: fixed;
+	left: 50%;
+	top: calc( 64px + env( safe-area-inset-top, 0px ) );
+	transform: translateX( -50% );
+	z-index: 5;
+	min-height: 44px;
+	padding: 0 18px;
+	border: 0;
+	border-radius: 999px;
+	background: var( --accent );
+	color: var( --accent-ink );
+	font: 700 16px/1 var( --font );
+	box-shadow: 0 6px 24px rgba( 255, 200, 40, 0.45 );
+	cursor: pointer;
+	animation: rocket-ready 1.2s ease-in-out infinite alternate;
+}
+
+.rocket-launch kbd {
+	margin-left: 6px;
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: rgba( 0, 0, 0, 0.15 );
+	font: inherit;
+	font-size: 13px;
+}
+
+body.touch .rocket-launch kbd {
+	display: none;
+}
+
+@keyframes rocket-ready {
+	to { box-shadow: 0 6px 34px rgba( 255, 200, 40, 0.85 ); }
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.rocket-launch {
+		animation: none;
+	}
+}
+
 .search {
 	display: flex;
 	gap: 8px;

@@ -1246,6 +1246,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// whether something was picked in it.
 	let firstOrrery = false;
 	let orreryPicked = false;
+	// Rocket mode (rocket.js, its own chunk): the flight while one's on (drawn in the world's place,
+	// the frame below), and its "Launch to…" picker while that's open.
+	let rocket = null;
+	let rocketLoading = null;
+	let rocketPicker = null;
+	const launchButton = $( 'drive-ui' ).querySelector( '.rocket-launch' );
 
 	// Driving with others (live.js, ghosts.js, friends.js): only when the Worker has it on (on any
 	// world) and this visit has a token to show the room. Without it, nothing of it is made. When the
@@ -1531,6 +1537,133 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
+	// --- rocket mode (rocket.js, its own chunk, its CSS: nothing of it fetched until it's first asked
+	// for; docs/world-drive.md, "Rocket mode") ---
+
+	// The way in while driving: flying a plane at least this high (m over the ground; half its
+	// ceiling on a world whose ceiling is lower), never in a challenge's run.
+	const ROCKET_HEIGHT = 2000;
+	function rocketReady() {
+
+		const plane = driver.aircraft;
+		if ( ! plane?.on || plane.phase !== 'flying' ) return false;
+		if ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) return false;
+		return plane.height >= Math.min( ROCKET_HEIGHT, ( driver.planeCeiling ?? 12000 ) * 0.5 );
+
+	}
+
+	async function loadRocket() {
+
+		rocketLoading ??= import( './rocket.js' );
+		try {
+
+			return await rocketLoading;
+
+		} catch ( err ) {
+
+			rocketLoading = null;
+			screens.toast( `The rocket didn't load (${ err.message }). Try again in a moment.`, 6000 );
+			return null;
+
+		}
+
+	}
+
+	// Its picker, from driving (the launch button, J: the drive paused under it, and driving on if
+	// it's closed with nothing picked) or the pause menu (staying paused).
+	async function openRocket() {
+
+		if ( rocket || rocketPicker || ( state.mode !== 'driving' && state.mode !== 'paused' ) ) return;
+		const paused = state.mode === 'paused';
+		if ( ! paused ) pauseDrive();
+		stats.add( 'rocket', 'open' );
+		const module = await loadRocket();
+		if ( ! module || rocket || rocketPicker || state.mode !== 'paused' ) return;
+		rocketPicker = module.openPicker( {
+			from: world,
+			pro: isPro(),
+			onPick: id => {
+
+				rocketPicker = null;
+				launchRocket( id );
+
+			},
+			onClose: () => {
+
+				rocketPicker = null;
+				if ( ! paused ) resume();
+
+			},
+		} );
+
+	}
+
+	// Fly to `to`: from driving (the car goes, as Back to the globe takes it), the pause menu or the
+	// orrery. A Supporter Pass world without the pass is the pass's sheet instead, as the orrery's
+	// Drive is; no Earth this visit is its word (boot.js). It lands at one of that world's first
+	// start spots, as a drop-in there (whose world is loaded while the flight's on).
+	async function launchRocket( to ) {
+
+		if ( rocket || ! WORLDS[ to ] || ( to === world && ! ( to === EARTH && earthHidden ) ) ) return false;
+		if ( WORLDS[ to ].pass && ! isPro() ) await supporter?.known;
+		if ( WORLDS[ to ].pass && ! isPro() ) {
+
+			stats.add( 'pass', 'pitch' );
+			openPass( `${ TheWorld( to ) } is for supporters: get the Supporter Pass to fly there.` );
+			return false;
+
+		}
+
+		const spots = ( to === EARTH ? SPOTS : SPOTS_ON[ to ] ?? [] ).slice( 0, 4 );
+		const spot = spots[ Math.floor( Math.random() * spots.length ) ];
+		if ( ! spot ) return false;
+		if ( earthClosed && to === EARTH ) {
+
+			earthClosed.onEarth( spot );
+			return false;
+
+		}
+
+		const module = await loadRocket();
+		if ( ! module || rocket ) return false;
+		const from = world;
+		if ( state.mode !== 'globe' ) toGlobe();
+		if ( orrery?.isOpen ) orrery.close();
+		globe.setEnabled( false );
+		pinAt( null );
+		// (The world flown to loads behind the flight, so the drop-in at the end has no wait.)
+		if ( bodies[ to ] && ! bodies[ to ].ready ) bodies[ to ].load().catch( () => {} );
+		stats.add( 'rocket', 'launch' );
+		stats.add( 'rocket_to', to );
+		rocket = module.createFlight( {
+			renderer,
+			from,
+			to,
+			reducedMotion,
+			touch: document.body.classList.contains( 'touch' ),
+			onArrive: () => rocketDone( spot ),
+			onAbort: () => rocketDone( null ),
+		} );
+		return true;
+
+	}
+
+	// The flight over: flown (the drop-in on the world come to) or given up (the globe of the world
+	// left, as it was).
+	function rocketDone( spot ) {
+
+		if ( ! rocket ) return;
+		rocket.dispose();
+		rocket = null;
+		stats.add( 'rocket', spot ? 'arrive' : 'abort' );
+		globe.setEnabled( state.mode === 'globe' );
+		if ( spot ) dropIn( spot );
+
+	}
+
+	launchButton.addEventListener( 'click', () => openRocket() );
+	$( 'pause' ).querySelector( '.rocket-open' ).addEventListener( 'click', () => openRocket() );
+
 	// --- the orrery (orrery.js, its own chunk, its CSS and pictures under /orrery/: nothing of it is
 	// fetched until it's first opened) ---
 
@@ -1554,9 +1687,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// with its book a tap away; the Earth's says where they are.
 			sheetExtra: id => {
 
-				if ( id === EARTH ) return { text: `Discoveries are on ${ listOf( Object.keys( FINDS_ON ) ) }.` };
+				// (Any world but the one the game's on can be flown to by rocket instead: rocket.js.)
+				const flyTo = id !== world || earthHidden ? { label: '🚀 Fly there', run: () => launchRocket( id ) } : null;
+				if ( id === EARTH ) return { text: `Discoveries are on ${ listOf( Object.keys( FINDS_ON ) ) }.`, rocket: flyTo };
 				const { have, of } = finds.countOf( id );
-				return of ? { data: finds.dataOf( id ), text: `${ have } / ${ of } discovered`, action: { label: 'Collection', run: () => finds.openBook( id ) } } : null;
+				return of ? { data: finds.dataOf( id ), text: `${ have } / ${ of } discovered`, action: { label: 'Collection', run: () => finds.openBook( id ) }, rocket: flyTo } : flyTo && { rocket: flyTo };
 
 			},
 			reducedMotion,
@@ -3073,7 +3208,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		// The leaderboard (or the challenges, or the orrery, or that coming up) over everything: its
 		// own keys (Esc closes it; the orrery's M too).
-		if ( board.isOpen || challenges?.isOpen || orreryOpening || orrery?.isOpen || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey || e.repeat ) return;
+		if ( rocket || rocketPicker || board.isOpen || challenges?.isOpen || orreryOpening || orrery?.isOpen || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey || e.repeat ) return;
+		// J: the rocket's picker, flying a plane high enough (rocketReady).
+		if ( e.code === 'KeyJ' && state.mode === 'driving' && rocketReady() ) {
+
+			e.preventDefault();
+			openRocket();
+			return;
+
+		}
+
 		// M: out a level, from driving to the globe, and from the globe to the orrery.
 		if ( e.code === 'KeyM' && state.mode !== 'globe' ) toGlobe();
 		else if ( e.code === 'KeyM' && ! garage.isOpen ) openOrrery();
@@ -3277,7 +3421,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// screen, so drawing the world behind it as well would only halve the frame rate. While the
 		// orrery's open, it draws in the world's place (into this canvas, under its dialog), and only
 		// when something there has changed.
-		if ( orrery?.isOpen ) orrery.render( dt );
+		// A rocket's flight draws in the world's place too, every frame.
+		const launchable = ! rocket && state.mode === 'driving' && rocketReady();
+		if ( launchButton.hidden === launchable ) launchButton.hidden = ! launchable;
+		if ( rocket ) rocket.render( dt );
+		else if ( orrery?.isOpen ) orrery.render( dt );
 		else {
 
 			if ( ! garage.isOpen ) renderer.render( scene, camera );
@@ -3398,6 +3546,19 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// For poking around from the browser console, and for the tests.
 	window.drive = {
 		scene, camera, renderer, globe,
+		// Rocket mode's flight while one's on (rocket.js), its picker, and the way to launch one.
+		get rocket() {
+
+			return rocket;
+
+		},
+		get rocketPicker() {
+
+			return rocketPicker;
+
+		},
+		launchRocket: to => launchRocket( to ),
+		openRocket: () => openRocket(),
 		// Google's tiles, once the page has its Earth drive (null till then), and how many times it has
 		// asked boot.js for that drive (never more than once with an answer: openEarth).
 		get tiles() {

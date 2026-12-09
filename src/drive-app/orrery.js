@@ -41,9 +41,9 @@ import { LAST_WORLD, readStored, writeStored } from './orrery-first.js';
 //                                          a plain load, or a page on another world's link; hint: the
 //                                          last Earth visit here was turned away today), or used up
 //                                          (its sheet says which; a bare true, from before, is used up)
-//   sheetExtra: id => null | { data, text, action: { label, run } },   asked each time a world's sheet
+//   sheetExtra: id => null | { data, text, action: { label, run }, rocket: { label, run } },   asked each time a world's sheet
 //                                          opens: a line on the data its ground is made from, a line
-//                                          more (Discoveries found there) and a button (run once closed)
+//                                          more (Discoveries found there) and a button (run once closed), and rocket mode's Fly there (the same)
 //   reducedMotion: () => bool,             nothing orbits or spins, the camera moves at once
 //   onDrive: id => …, onPlace: place => …, onJoin: pid => …,   each after it's closed
 //   onClose: () => …,                      called by close() before it returns
@@ -260,7 +260,8 @@ export function createOrrery( {
 
 			} else if ( event.target.closest( '.orrery-extra-go' ) ) {
 
-				const run = extraShown?.action?.run;
+				// (The rocket's, rocket mode's way to the world: main.js's sheetExtra.)
+				const run = event.target.closest( '.orrery-rocket' ) ? extraShown?.rocket?.run : extraShown?.action?.run;
 				closeOrrery();
 				run?.();
 
@@ -628,12 +629,14 @@ export function createOrrery( {
 
 		extraShown = extra;
 		const action = extra?.action?.label && typeof extra.action.run === 'function' ? extra.action : null;
-		sheet.extra.hidden = ! extra || ! ( extra.data || extra.text || action );
+		const rocket = extra?.rocket?.label && typeof extra.rocket.run === 'function' ? extra.rocket : null;
+		sheet.extra.hidden = ! extra || ! ( extra.data || extra.text || action || rocket );
 		sheet.extra.replaceChildren( ...( sheet.extra.hidden ? [] : [
 			extra.data ? el( 'p', { class: 'orrery-data', text: extra.data } ) : '',
 			extra.text || action ? el( 'p', { class: 'orrery-extra-line' },
 				el( 'span', { text: extra.text ?? '' } ),
 				action ? el( 'button', { type: 'button', class: 'orrery-extra-go', text: action.label } ) : '' ) : '',
+			rocket ? el( 'p', { class: 'orrery-extra-line' }, el( 'span', { text: 'Or get there the fun way.' } ), el( 'button', { type: 'button', class: 'orrery-extra-go orrery-rocket', text: rocket.label } ) ) : '',
 		] ) );
 
 	}
