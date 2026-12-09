@@ -295,7 +295,8 @@ button.link {
 	margin: 8px 0 0;
 }
 
-.premium-dialog .buy {
+.premium-dialog .buy,
+.premium-dialog .pass-link {
 	display: inline-block;
 	padding: 8px 16px;
 	border-radius: 6px;

@@ -639,7 +639,7 @@ function showBilling() {
 	} else if ( plan.tier === 'supporter' ) {
 
 		body.append( paragraph( `${ PLANS.supporter.blurb } It's billed in World Drive, with the pass.` ) );
-		body.append( sentence( 'hint', 'Manage or cancel the pass from ', [ 'World Drive', PASS_LINK ], '. Projects past the free plan's one are kept if the pass ends.' ) );
+		body.append( sentence( 'hint', 'Manage or cancel the pass from ', [ 'World Drive', PASS_LINK ], '. Projects past the free plan\'s one are kept if the pass ends.' ) );
 		if ( ! hidden ) body.append( paragraph( `Build Pro: ${ PLANS.pro.blurb }` ), buy( billing ) );
 
 	}
@@ -669,11 +669,11 @@ function showBilling() {
 	if ( plan.tier === 'free' ) {
 
 		if ( plan.status && ENDED[ plan.status ] ) body.append( paragraph( `Your Build Pro subscription was ${ ENDED[ plan.status ] }. You're on the free plan.`, 'notice' ) );
-		body.append( paragraph( `Free: ${ PLANS.free.blurb } Supporter Pass: ${ PLANS.supporter.blurb }` ) );
+		body.append( paragraph( `Free: ${ PLANS.free.blurb } ${ PLANS.supporter.blurb }` ) );
 		body.append( wrap( 'div', Object.assign( el( 'a', 'button', 'Get the Supporter Pass' ), { href: PASS_LINK } ) ) );
 		if ( ! hidden ) body.append( paragraph( `Build Pro: ${ PLANS.pro.blurb }` ) );
 		if ( ! hidden ) body.append( buy( billing ) );
-		body.append( paragraph( 'Back on the free plan, projects past the first are kept and never deleted, and you can still open and edit them; a new one past the free plan\'s limit needs the Supporter Pass or Build Pro.', 'hint' ) );
+		body.append( paragraph( `Back on the free plan, projects past the first are kept and never deleted, and you can still open and edit them; a new one past the free plan's limit needs the Supporter Pass${ hidden ? '' : ' or Build Pro' }.`, 'hint' ) );
 
 	}
 

@@ -384,10 +384,9 @@ function showPlan() {
 	body.append( logoCard( plan.tier ) );
 	if ( hidden ) {
 
-		// Pro's what it includes, beside the free plan's, with no way to buy it; Manage billing only
-		// for an account that has billing to manage (one that once paid).
-		if ( plan.tier === 'free' ) body.append( proIncludes() );
-		else if ( premium.billing?.portal ) body.append( manage( premium ) );
+		// Build Pro can't be bought: the free plan is offered the Supporter Pass alone (passOffer,
+		// above); Manage billing only for an account that has billing to manage (one that once paid).
+		if ( plan.tier !== 'free' && premium.billing?.portal ) body.append( manage( premium ) );
 
 	} else if ( plan.tier === 'free' ) body.append( upgrade( premium ) );
 	else if ( plan.subscribed || premium.billing?.portal ) body.append( manage( premium ) );
@@ -398,25 +397,12 @@ function showPlan() {
 function passOffer() {
 
 	const box = document.createElement( 'div' );
-	box.className = 'upgrade pass-offer';
+	box.className = 'pass-offer';
 	const lead = document.createElement( 'p' );
 	lead.innerHTML = '<strong>Supporter Pass:</strong> ';
 	lead.append( `World Drive's pass brings ${ SUPPORTER_PHRASE } to Build, with everything it gives in the game. From a day to for good.` );
 	const go = Object.assign( document.createElement( 'a' ), { className: 'button', href: PASS_LINK, textContent: 'Get the Supporter Pass' } );
 	box.append( lead, go );
-	return box;
-
-}
-
-// Free, with buying hidden: what Build Pro includes, without a price or a way to buy it.
-function proIncludes() {
-
-	const box = document.createElement( 'div' );
-	box.className = 'upgrade pro-includes';
-	const lead = document.createElement( 'p' );
-	lead.innerHTML = '<strong>Build Pro:</strong> ';
-	lead.append( `${ PRO_PHRASE }.` );
-	box.append( lead );
 	return box;
 
 }
@@ -839,7 +825,9 @@ function compare( premium ) {
 	const billing = premium.billing;
 	// Buying hidden: Build Pro's card has no price, nor "opens soon".
 	const pro = salesHidden( billing ) ? '' : billing?.enabled ? billing.monthly : 'Opens soon';
-	for ( const [ tier, price ] of [ [ 'free', 'Free' ], [ 'supporter', '' ], [ 'pro', pro ] ] ) {
+	// Buying Build Pro hidden: Free and the Supporter Pass, the plans that can be had.
+	const plans = [ [ 'free', 'Free' ], [ 'supporter', '' ], ...salesHidden( billing ) ? [] : [ [ 'pro', pro ] ] ];
+	for ( const [ tier, price ] of plans ) {
 
 		const card = document.createElement( 'div' );
 		card.className = `compare-card compare-${ tier }`;

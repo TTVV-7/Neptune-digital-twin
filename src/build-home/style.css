@@ -595,22 +595,22 @@ h2 {
 	color: var( --muted );
 }
 
-.upgrade {
+.upgrade, .pass-offer {
 	display: grid;
 	gap: 6px;
 }
 
-.upgrade .button {
+.upgrade .button, .pass-offer .button {
 	text-align: center;
 }
 
-.upgrade p {
+.upgrade p, .pass-offer p {
 	margin: 0;
 	font-size: 14px;
 	color: var( --muted );
 }
 
-.upgrade p strong {
+.upgrade p strong, .pass-offer p strong {
 	color: var( --ink );
 }
 

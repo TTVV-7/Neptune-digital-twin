@@ -14,7 +14,7 @@ const WORDS = BUILD_APP ? {
 	leadPlain: `Build Pro: ${ PRO_PHRASE }. Or World Drive's Supporter Pass: ${ SUPPORTER_PHRASE }:`,
 	// Buying Build Pro hidden (the server's BUILD_SALES isn't 'on'): the Supporter Pass brings it.
 	hiddenTitle: 'Supporter Pass',
-	leadHidden: name => `${ name } comes with World Drive's Supporter Pass. The pass brings all of these, plus ${ SUPPORTER_PHRASE }, and everything it gives in the game:`,
+	leadHidden: name => `${ name } comes with World Drive's Supporter Pass, which brings ${ SUPPORTER_PHRASE } to Build, and everything it gives in the game. In the library and sets it unlocks:`,
 	leadHiddenPlain: `World Drive's Supporter Pass brings ${ SUPPORTER_PHRASE } to Build, and everything it gives in the game:`,
 	unlocked: 'Build Pro unlocked',
 	thanks: 'Thanks for subscribing to Build Pro! Sign in with the Google account you paid with to use it.',
@@ -127,10 +127,11 @@ export function createPremium( { library, sidebar, toast, showBanner, premium, u
 	// open here, and unlocks when they're back: the focus check below); with buying Build Pro hidden,
 	// Not now beside it, which closes the dialog.
 	const ok = button( 'Not now', () => dialog.close(), 'ok' );
-	const passLink = Object.assign( el( 'a', 'buy pass-link', 'Get the Supporter Pass' ), { href: PASS_LINK, target: '_blank', rel: 'noopener' } );
+	const passLink = Object.assign( el( 'a', 'pass-link', 'Get the Supporter Pass' ), { href: PASS_LINK, target: '_blank', rel: 'noopener' } );
 	passLink.addEventListener( 'click', () => say( 'Get the pass in World Drive\'s tab, signed in with this account, then come back here: it unlocks by itself.' ) );
 	const okRow = el( 'div', 'ok-row' );
-	okRow.append( passLink, ok );
+	if ( BUILD_APP ) okRow.append( passLink );
+	okRow.append( ok );
 	okRow.hidden = true;
 	dialog.append( header, lead, list, price, buying, signIn, message, okRow );
 	document.body.append( dialog );
