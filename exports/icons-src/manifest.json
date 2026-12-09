@@ -119,6 +119,16 @@
   "achievements/enceladus-10": "Enceladus with a loop of tyre tracks round it (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
   "achievements/enceladus-50": "Enceladus in a golden laurel wreath (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
   "achievements/enceladus-half": "Enceladus with half a gold ring (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
-  "achievements/enceladus-book": "Enceladus in a gold ring (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)"
+  "achievements/enceladus-book": "Enceladus in a gold ring (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
+  "achievements/deimos-1": "Deimos in front of Mars (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the Viking map)",
+  "achievements/deimos-10": "Deimos with a loop of tyre tracks round it (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the Viking map)",
+  "achievements/deimos-50": "Deimos in a golden laurel wreath (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the Viking map)",
+  "achievements/deimos-half": "Deimos with half a gold ring (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the Viking map)",
+  "achievements/deimos-book": "Deimos in a gold ring (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the Viking map)",
+  "achievements/bennu-1": "Bennu with a gold sampler arm touching down on it (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the OSIRIS-REx mosaic)",
+  "achievements/bennu-10": "Bennu with a loop of tyre tracks round it (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the OSIRIS-REx mosaic)",
+  "achievements/bennu-50": "Bennu in a golden laurel wreath (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the OSIRIS-REx mosaic)",
+  "achievements/bennu-half": "Bennu with half a gold ring (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the OSIRIS-REx mosaic)",
+  "achievements/bennu-book": "Bennu in a gold ring (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the OSIRIS-REx mosaic)"
  }
 }

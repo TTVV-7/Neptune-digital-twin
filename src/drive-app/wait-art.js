@@ -1,6 +1,7 @@
 // The drop-in card's picture (docs/world-drive.md, "The loading screen"): a painting of where you're
-// going, from drive/public/wait/. On the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon and Enceladus it's that world's own
-// (Enceladus's drawn from its data, not painted: scripts/make-enceladus-wait.mjs); on the
+// going, from drive/public/wait/. On the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon, Enceladus, Deimos and Bennu it's that world's own
+// (Enceladus's, Deimos's and Bennu's drawn from their data, not painted: scripts/make-enceladus-wait.mjs,
+// make-small-worlds-art.mjs); on the
 // Earth one of five, never the same as the last one this browser saw. Only the one shown is fetched.
 
 export const WAIT_ART = {
@@ -15,6 +16,8 @@ export const WAIT_ART = {
 	pluto: [ 'pluto' ],
 	charon: [ 'charon' ],
 	enceladus: [ 'enceladus' ],
+	deimos: [ 'deimos' ],
+	bennu: [ 'bennu' ],
 };
 
 // The picture's id for a drop-in on `world`, not `last` where there's another to choose.

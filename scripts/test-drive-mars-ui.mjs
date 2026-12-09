@@ -86,7 +86,7 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.errors = [];
 	page.worlds = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
-	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
+	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus|deimos|bennu)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
 		page.outside.push( route.request().url() );
@@ -160,7 +160,7 @@ describe( 'World Drive on Mars', () => {
 		assert.equal( await page.locator( '#globe-ui .osm' ).isVisible(), false );
 		await page.locator( '#mars-credit' ).waitFor();
 		assert.equal( await page.locator( '#moon-credit' ).isVisible(), false );
-		for ( const other of [ 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
+		for ( const other of [ 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ] ) assert.equal( await page.locator( `#${ other }-credit` ).isVisible(), false, other );
 		const globe = await page.evaluate( () => {
 
 			const { globe, bodies: { mars, moon }, scene } = window.drive;
@@ -459,18 +459,18 @@ describe( 'World Drive\'s Mars, by a link and from the keyboard', () => {
 			const tabs = () => page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.tabIndex ) );
 			// The Earth's checked and focused as it opens.
 			await page.waitForFunction( () => document.activeElement?.dataset.world === 'earth' );
-			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
-			// Left from the Earth, round to the last of the eleven (Enceladus); right from there, back to
-			// the Earth; and left nine times from it, Enceladus, Charon, Pluto, Phobos, Venus, Mercury, Ceres,
-			// Vesta then Mars. None of it changes the game's world.
+			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
+			// Left from the Earth, round to the last of the thirteen (Bennu); right from there, back to
+			// the Earth; and left eleven times from it, Bennu, Deimos, Enceladus, Charon, Pluto, Phobos,
+			// Venus, Mercury, Ceres, Vesta then Mars. None of it changes the game's world.
 			await page.keyboard.press( 'ArrowLeft' );
-			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'enceladus' );
-			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, 0 ] );
+			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'bennu' );
+			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, 0 ] );
 			await page.keyboard.press( 'ArrowRight' );
-			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
-			for ( let i = 0; i < 9; i ++ ) await page.keyboard.press( 'ArrowLeft' );
+			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
+			for ( let i = 0; i < 11; i ++ ) await page.keyboard.press( 'ArrowLeft' );
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'mars' );
-			assert.deepEqual( await tabs(), [ - 1, - 1, 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
+			assert.deepEqual( await tabs(), [ - 1, - 1, 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
 			assert.equal( await page.evaluate( () => window.drive.world ), 'earth' );
 			await page.keyboard.press( 'Enter' );
 			await page.waitForFunction( () => window.drive.world === 'mars', null, { timeout: 90000 } );
@@ -485,7 +485,7 @@ describe( 'World Drive\'s Mars, by a link and from the keyboard', () => {
 
 	} );
 
-	test( 'on a phone the eleven worlds fit in three rows (four, four and three) of the worlds the Worlds button opens', async () => {
+	test( 'on a phone the thirteen worlds fit in four rows (four, four, four and one) of the worlds the Worlds button opens', async () => {
 
 		const page = await newPage( { viewport: { width: 360, height: 740 }, touch: true } );
 		try {
@@ -499,10 +499,10 @@ describe( 'World Drive\'s Mars, by a link and from the keyboard', () => {
 				return { left: box.left, right: box.right, top: box.top, width: box.width, height: box.height, fits: b.scrollWidth <= b.clientWidth && name.scrollWidth <= name.clientWidth };
 
 			} ) );
-			// Each at least 44 px each way, its name whole; four in a row, four under them, then three.
-			assert.equal( boxes.length, 11 );
+			// Each at least 44 px each way, its name whole; four in a row, four under them, four more, then one.
+			assert.equal( boxes.length, 13 );
 			assert.ok( boxes.every( box => box.left >= 0 && box.right <= 360 && box.fits && box.width >= 44 && box.height >= 44 ), JSON.stringify( boxes ) );
-			assert.ok( boxes.slice( 0, 4 ).every( box => Math.abs( box.top - boxes[ 0 ].top ) < 1 ) && boxes.slice( 4, 8 ).every( box => Math.abs( box.top - boxes[ 4 ].top ) < 1 ) && boxes.slice( 8 ).every( box => Math.abs( box.top - boxes[ 8 ].top ) < 1 ) && boxes[ 4 ].top >= boxes[ 0 ].top + 44 && boxes[ 8 ].top >= boxes[ 4 ].top + 44, JSON.stringify( boxes ) );
+			assert.ok( boxes.slice( 0, 4 ).every( box => Math.abs( box.top - boxes[ 0 ].top ) < 1 ) && boxes.slice( 4, 8 ).every( box => Math.abs( box.top - boxes[ 4 ].top ) < 1 ) && boxes.slice( 8, 12 ).every( box => Math.abs( box.top - boxes[ 8 ].top ) < 1 ) && boxes[ 4 ].top >= boxes[ 0 ].top + 44 && boxes[ 8 ].top >= boxes[ 4 ].top + 44 && boxes[ 12 ].top >= boxes[ 8 ].top + 44, JSON.stringify( boxes ) );
 			await pickWorld( page, 'mars', { tap: true } );
 			await page.waitForFunction( () => window.drive.world === 'mars', null, { timeout: 90000 } );
 			await flown( page );

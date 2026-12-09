@@ -136,6 +136,22 @@ const WORLD_CHECKS = {
 		phrases: [ 'Cassini', 'USGS', 'made up', 'tiger stripes', '0.11 m/s²', 'Saturn in the sky', '29°', 'Supporter Pass', 'With others', 'its own rooms' ],
 		files: { '/enceladus/height.bin': 8294400, '/enceladus/colour.webp': 2178196 },
 	},
+	deimos: {
+		title: 'Deimos Driving Game: Drive Mars\'s Smaller Moon in 3D – World Drive',
+		coordinates: 'planetocentric latitude and longitude',
+		honest: /Everything smaller than the model is made up/,
+		credit: 'https://sbmt.jhuapl.edu/',
+		phrases: [ 'Mars Reconnaissance Orbiter', 'Viking', 'made up', 'Not its own gravity', 'Mars in the sky', '17°', 'Supporter Pass', 'With others', 'Deimos\'s own rooms' ],
+		files: { '/deimos/height.bin': 8294400, '/deimos/colour.webp': 0 },
+	},
+	bennu: {
+		title: 'Asteroid Bennu Driving Game: Drive Where OSIRIS-REx Landed in 3D – World Drive',
+		coordinates: 'planetocentric latitude and longitude',
+		honest: /Everything smaller than about half a metre is made up/,
+		credit: 'https://planetarymaps.usgs.gov/mosaic/',
+		phrases: [ 'OSIRIS-REx', 'USGS', 'made up', 'Not its own gravity', 'spinning top', 'Hokioi', 'Supporter Pass', 'With others', 'Bennu\'s own rooms' ],
+		files: { '/bennu/height.bin': 8294400, '/bennu/colour.webp': 2417504 },
+	},
 };
 // The worlds whose link cards are drawn (npm run drive:site-images): the Moon's and Mars's always;
 // Vesta's and Ceres's once drawn, until then their pages have World Drive's own card.
@@ -257,7 +273,7 @@ describe( 'what search engines read', () => {
 
 	test( 'the pages: the home page, the list of places, one page for each place, the other worlds\', and driving in space and with friends, each at a clean address', () => {
 
-		assert.deepEqual( OFF_EARTH, [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] );
+		assert.deepEqual( OFF_EARTH, [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ] );
 		const paths = pages.map( page => page.path ).sort();
 		// (And World Drive Build's own page, /build/, its equipment library and its guides
 		// (build-pages.js, checked in full by test-build-seo.mjs): its editor, account and legal pages
@@ -449,7 +465,7 @@ describe( 'what search engines read', () => {
 			if ( worldPlace ) {
 
 				assert.equal( page.about.name, worldPlace.name );
-				assert.equal( page.about.containedInPlace.name, { moon: 'The Moon', mars: 'Mars', vesta: 'Vesta', ceres: 'Ceres', mercury: 'Mercury', venus: 'Venus', phobos: 'Phobos', pluto: 'Pluto', charon: 'Charon', enceladus: 'Enceladus' }[ world ] );
+				assert.equal( page.about.containedInPlace.name, { moon: 'The Moon', mars: 'Mars', vesta: 'Vesta', ceres: 'Ceres', mercury: 'Mercury', venus: 'Venus', phobos: 'Phobos', pluto: 'Pluto', charon: 'Charon', enceladus: 'Enceladus', deimos: 'Deimos', bennu: 'Bennu' }[ world ] );
 				continue;
 
 			}
@@ -492,7 +508,7 @@ describe( 'what search engines read', () => {
 		// The list of them all says the other worlds are there too.
 		const hub = pages.find( page => page.path === '/drive/' ).html;
 		for ( const id of OFF_EARTH ) assert.ok( linksOf( hub ).includes( `/${ id }/` ), `/drive/ doesn't link to ${ TheWorld( id ) }` );
-		assert.match( hub, /<h2>And the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon and Enceladus<\/h2>/ );
+		assert.match( hub, /<h2>And the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon, Enceladus, Deimos and Bennu<\/h2>/ );
 		// And every page's footer links to each world's (but the game's own and Build's, which have their own).
 		for ( const { path, html } of pages.filter( page => page.path !== '/' && ! page.path.startsWith( '/build/' ) ) ) assert.match( html, /<footer>[\s\S]*<a href="\/moon\/">Drive on the Moon<\/a> · <a href="\/mars\/">Drive on Mars<\/a> · <a href="\/vesta\/">Drive on Vesta<\/a> · <a href="\/ceres\/">Drive on Ceres<\/a>/, path );
 
@@ -640,7 +656,7 @@ describe( 'what search engines read', () => {
 		// policy, Google's, Stripe's and Canada's privacy commissioner's pages. (Build's library pages
 		// credit their models' makers, test-build-seo.mjs checks those.)
 		const outside = new Set( pages.filter( page => ! page.path.startsWith( '/build/library/' ) ).flatMap( ( { html } ) => linksOf( html ) ).filter( href => /^https?:/.test( href ) && ! href.startsWith( SITE ) ) );
-		assert.deepEqual( [ ...outside ].sort(), [ 'https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_dem_300m', 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m', 'https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m', 'https://planetarymaps.usgs.gov/mosaic/', 'https://policies.google.com/technologies/partner-sites', 'https://stripe.com/privacy', 'https://svs.gsfc.nasa.gov/4720/', 'https://svs.gsfc.nasa.gov/4851/', 'https://www.instagram.com/printyours.ca/', 'https://www.openstreetmap.org/copyright', 'https://www.priv.gc.ca/' ] );
+		assert.deepEqual( [ ...outside ].sort(), [ 'https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_dem_300m', 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m', 'https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m', 'https://planetarymaps.usgs.gov/mosaic/', 'https://policies.google.com/technologies/partner-sites', 'https://sbmt.jhuapl.edu/', 'https://stripe.com/privacy', 'https://svs.gsfc.nasa.gov/4720/', 'https://svs.gsfc.nasa.gov/4851/', 'https://www.instagram.com/printyours.ca/', 'https://www.openstreetmap.org/copyright', 'https://www.priv.gc.ca/' ] );
 
 		// Each world's pages are beside the files the game fetches from /moon/ and /mars/, which are
 		// still there, whole.
@@ -743,7 +759,7 @@ describe( 'what search engines read', () => {
 		assert.ok( links.includes( '/drive/' ) && OFF_EARTH.every( id => links.includes( `/${ id }/` ) ) );
 		// Mars's, Vesta's and Ceres's lists: each of their places linked, its data-play the spot's own
 		// link (as its page's Drive here).
-		for ( const id of [ 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] ) for ( const place of WORLD_SITES[ id ].pages ) assert.ok( html.includes( `<li><a href="/${ id }/${ place.slug }/" data-play="/?spot=${ place.spot }">${ place.name }</a></li>` ), `the home page's ${ TheWorld( id ) } list has no ${ place.slug }` );
+		for ( const id of [ 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ] ) for ( const place of WORLD_SITES[ id ].pages ) assert.ok( html.includes( `<li><a href="/${ id }/${ place.slug }/" data-play="/?spot=${ place.spot }">${ place.name }</a></li>` ), `the home page's ${ TheWorld( id ) } list has no ${ place.slug }` );
 		assert.doesNotMatch( html, /<!-- (moon|mars|vesta|ceres) places -->/ );
 
 		// In the page: the words are on the panel, not tucked away, and the pitch is on the splash. (At
@@ -838,7 +854,7 @@ describe( 'what search engines read', () => {
 		assert.equal( await page.locator( '#globe-ui .site-info' ).count(), 1 );
 		assert.ok( ( await page.locator( '#globe-ui .site-info' ).textContent() ).includes( 'Drive anywhere on Earth' ) );
 		await page.waitForTimeout( 1500 );
-		assert.deepEqual( asked.filter( path => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus)\//.test( path ) ), [], 'a world\'s files fetched before a pick' );
+		assert.deepEqual( asked.filter( path => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus|deimos|bennu)\//.test( path ) ), [], 'a world\'s files fetched before a pick' );
 		assert.deepEqual( errors, [] );
 		if ( SHOTS ) await page.screenshot( { path: join( SHOTS, 'seo-home-orrery.png' ) } );
 		await page.close();
@@ -1161,7 +1177,7 @@ describe( 'the dev server and the load', () => {
 		assert.ok( game.some( name => name.endsWith( '.js' ) && read( name ).includes( chunk ) ), 'the game never imports the chunk' );
 		assert.match( read( chunk ), /Worlds you can drive on/ );
 		// Its pictures: the five worlds', and Vesta's and Ceres's shapes (1°, 360 × 180 Int16).
-		for ( const id of [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] ) assert.ok( existsSync( join( DIST, 'orrery', `${ id }.webp` ) ), id );
+		for ( const id of [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ] ) assert.ok( existsSync( join( DIST, 'orrery', `${ id }.webp` ) ), id );
 		for ( const id of [ 'vesta', 'ceres' ] ) assert.equal( statSync( join( DIST, 'orrery', `${ id }-height.bin` ) ).size, 360 * 180 * 2, id );
 
 	} );

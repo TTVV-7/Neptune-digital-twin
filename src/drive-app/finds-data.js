@@ -1,5 +1,5 @@
 // Discoveries (docs/world-drive.md, "Discoveries"): real, named places on the Moon, Mars, Vesta,
-// Ceres, Mercury, Venus, Phobos, Pluto, Charon and Enceladus that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
+// Ceres, Mercury, Venus, Phobos, Deimos, Pluto, Charon, Enceladus and Bennu that a glowing beacon marks, to drive (or fly) to and collect, each with a card of true facts
 // and its height in the very data the ground is built from. Called "Discoveries" on screen only: in
 // the code they're `finds` everywhere, since "discoveries" already means a player's first drives in
 // the Earth's areas and spots (levels.js's XP.area and XP.spot, the Worker's `discoveries` table).
@@ -30,7 +30,7 @@
 // for the same height sits beside the one measured here, { h (m), by (whose figure), source }, so the
 // card can say why the two differ.
 
-import { CERES, CHARON, ENCELADUS, MARS, MERCURY, MOON, PHOBOS, PLUTO, VENUS, VESTA } from './worlds.js';
+import { BENNU, CERES, CHARON, DEIMOS, ENCELADUS, MARS, MERCURY, MOON, PHOBOS, PLUTO, VENUS, VESTA } from './worlds.js';
 
 // The kinds, as the card and the book say them, and each one's icon.
 export const KINDS = {
@@ -48,6 +48,7 @@ export const KINDS = {
 	highest: { label: 'Highest point', icon: '🔺' },
 	lowest: { label: 'Lowest point', icon: '🔻' },
 	corona: { label: 'Corona', icon: '⭕' },
+	boulder: { label: 'Boulder', icon: '🪨' },
 };
 
 // A fact and where it's from.
@@ -1115,12 +1116,157 @@ export const FINDS = [
 			fact( 'Named after Dunyazad, the sister of Shahrazad, who tells the Arabian Nights\' tales.', 'IAU WGPSN Gazetteer' ),
 		],
 	},
+	// --- Deimos: Ernst et al.'s 2023 shape model (NASA Viking, MRO; JHU APL) and P. Stooke's map ---
+
+	{
+		id: 'deimos-sub-mars', world: DEIMOS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'Mars fills the sky here, about 17° across: over 30 times as wide as the full Moon looks from the Earth.', 'region' ),
+			fact( 'Deimos always keeps this face toward Mars, going round it every 30 hours and 18 minutes.', 'NASA' ),
+			fact( 'Asaph Hall found Deimos in August 1877, six days before he found Phobos.', 'NASA' ),
+		],
+	},
+	{
+		id: 'deimos-anti-mars', world: DEIMOS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'From here Mars is never seen: it\'s always under the horizon, on the other side of Deimos.', 'region' ),
+		],
+	},
+	{
+		id: 'deimos-voltaire', world: DEIMOS, kind: 'crater', relief: 1,
+		facts: [
+			fact( 'A crater about 1.9 km across, the bigger of the only two places on Deimos with names.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Voltaire, whose 1752 tale Micromégas gave Mars two moons, 125 years before they were found.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'deimos-swift', world: DEIMOS, kind: 'crater', relief: 0.6,
+		facts: [
+			fact( 'A crater about 1 km across, Deimos\'s other named place.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Jonathan Swift, whose Gulliver\'s Travels (1726) gave Mars two moons, 151 years before they were found.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'deimos-south-hollow', world: DEIMOS, kind: 'basin', relief: null,
+		facts: [
+			fact( 'A great hollow about 11 km across by the south pole: nearly as wide as Deimos itself.', 'Thomas et al. 1996' ),
+		],
+		seeing: 'The hollow\'s whole bowl, in a shape model good to about 80 m.',
+	},
+	{
+		id: 'deimos-north-pole', world: DEIMOS, kind: 'plain', relief: null,
+		facts: [
+			fact( 'A blanket of dust, metres deep in places, smooths Deimos\'s craters: it looks far softer than Phobos.', 'NASA' ),
+		],
+	},
+	{
+		id: 'deimos-highest', world: DEIMOS, kind: 'highest', relief: null,
+		facts: [
+			fact( 'Highest.', 'region' ),
+			fact( 'Its real escape speed is only about 5.6 m/s, 20 km/h: drive that fast and you\'d leave it for good. Here it\'s the Moon\'s gravity.', 'NASA' ),
+		],
+	},
+	{
+		id: 'deimos-lowest', world: DEIMOS, kind: 'lowest', relief: null,
+		facts: [
+			fact( 'Lowest.', 'region' ),
+		],
+	},
+	// --- Bennu: NASA OSIRIS-REx's global maps (University of Arizona, USGS) ---
+
+	{
+		id: 'bennu-hokioi', world: BENNU, kind: 'landing', mission: 'OSIRIS-REx', year: 2020, relief: 0.03,
+		facts: [
+			fact( 'On 20 October 2020 OSIRIS-REx touched down here, at a site called Nightingale, for a few seconds, and grabbed a sample.', 'NASA' ),
+			fact( 'Its capsule landed in Utah on 24 September 2023 with 121.6 g of Bennu: the most any mission has brought back from an asteroid.', 'NASA' ),
+			fact( 'The sampler sank in as if into a ball pit: Bennu\'s rubble is so loosely packed that it barely holds anything up.', 'NASA' ),
+		],
+		seeing: 'Hokioi crater as OSIRIS-REx mapped it before the touch, every half metre; the spacecraft left nothing behind.',
+	},
+	{
+		id: 'bennu-roc-saxum', world: BENNU, kind: 'boulder', relief: 0.08,
+		facts: [
+			fact( 'Bennu\'s biggest boulder, about 96 m across: a fifth as wide as the whole asteroid.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after the Roc, an enormous bird of prey in Arabic myth.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'bennu-benben-saxum', world: BENNU, kind: 'boulder', relief: 0.05,
+		facts: [
+			fact( 'The tallest boulder on Bennu, about 52 m across.', 'NASA' ),
+			fact( 'Named after the Benben, the mound that rose from the first waters in Egyptian myth, where the Bennu bird\'s god settled.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'bennu-simurgh-saxum', world: BENNU, kind: 'boulder', relief: null,
+		facts: [
+			fact( 'Bennu\'s prime meridian, its 0° of longitude, runs through this boulder.', 'NASA' ),
+			fact( 'Named after the Simurgh, a kind bird of Iranian myth who knows all things.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'bennu-minokawa', world: BENNU, kind: 'crater', relief: 0.1,
+		facts: [
+			fact( 'Bennu\'s biggest named crater, about 181 m across: more than a third of the asteroid\'s width.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after the Minokawa, a giant bird of Philippine myth that causes eclipses of the Moon.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'bennu-tlanuwa-regio', world: BENNU, kind: 'plain', relief: null,
+		facts: [
+			fact( 'A region of big boulders in Bennu\'s south, about 300 m across.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after the Tlanuwa, giant birds of Cherokee myth whose scattered pieces of serpent became pillars of rock.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'bennu-huhuk', world: BENNU, kind: 'crater', relief: 0.05,
+		facts: [
+			fact( 'A crater about 75 m across, almost on Bennu\'s equator.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Huhuk, the Pawnee Thunderbird whose wingbeats make the thunder.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'bennu-bralgah', world: BENNU, kind: 'crater', relief: 0.05,
+		facts: [
+			fact( 'A crater about 69 m across in Bennu\'s south.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Bralgah, a crane of Aboriginal Australian myth who tossed an emu\'s egg into the sky, where it became the sun.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'bennu-alicanto', world: BENNU, kind: 'crater', relief: 0.05,
+		facts: [
+			fact( 'A crater about 61 m across on Bennu\'s equator, where it bulges out in a ridge like a spinning top\'s.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after the Alicanto, a bird of Chilean myth that eats metal ore and whose wings shine at night.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'bennu-thorondor-saxum', world: BENNU, kind: 'boulder', relief: 0.05,
+		facts: [
+			fact( 'A boulder about 61 m across.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Thorondor, Tolkien\'s King of the Eagles, whose 55 m wingspan is about this boulder\'s size.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
+	{
+		id: 'bennu-gullinkambi-saxum', world: BENNU, kind: 'boulder', relief: null,
+		facts: [
+			fact( 'A boulder about 31 m across.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Gullinkambi, the gold-combed rooster of Norse myth who wakes the gods and heroes in Valhalla.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Bennu spins once every 4 hours 18 minutes, so its day here is shorter than a working day on the Earth.', 'NASA' ),
+		],
+	},
+	{
+		id: 'bennu-wuchowsen', world: BENNU, kind: 'crater', relief: null,
+		facts: [
+			fact( 'A crater about 20 m across.', 'IAU WGPSN Gazetteer' ),
+			fact( 'Named after Wuchowsen, the Windblower of Abenaki myth, a giant bird who makes the winds with his wings.', 'IAU WGPSN Gazetteer' ),
+		],
+	},
 ];
 
 export const FIND_IDS = new Set( FINDS.map( find => find.id ) );
 
 // The finds of each world they're on, by id, in the list's order (the book's order).
-export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY, VENUS, PHOBOS, PLUTO, CHARON, ENCELADUS ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
+export const FINDS_ON = Object.fromEntries( [ MOON, MARS, VESTA, CERES, MERCURY, VENUS, PHOBOS, PLUTO, CHARON, ENCELADUS, DEIMOS, BENNU ].map( world => [ world, FINDS.filter( find => find.world === world ).map( find => find.id ) ] ) );
 
 // A find by its id, or null.
 export function findOf( id ) {
@@ -1197,5 +1343,17 @@ export const FIND_DATA = {
 		heights: 'NASA/ESA/ASI Cassini: Bland et al.\'s 2019 shape model (USGS)',
 		picture: 'Cassini ISS global mosaic (coloured)',
 		datum: 'the game\'s {level} reference spheroid for Enceladus',
+	},
+	deimos: {
+		short: 'Built from JHU APL\'s shape model (NASA Viking, MRO) and P. Stooke\'s map',
+		heights: 'NASA Viking and MRO: Ernst et al.\'s 2023 shape model (JHU APL)',
+		picture: 'Viking map (P. Stooke, USGS)',
+		datum: 'the game\'s {level} reference spheroid for Deimos',
+	},
+	bennu: {
+		short: 'Built from NASA OSIRIS-REx\'s maps (University of Arizona, USGS)',
+		heights: 'NASA OSIRIS-REx: shape model v28, from the 5 cm global mosaic (USGS)',
+		picture: 'OSIRIS-REx PolyCam global mosaic',
+		datum: 'the game\'s {level} reference spheroid for Bennu',
 	},
 };

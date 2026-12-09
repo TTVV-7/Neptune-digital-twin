@@ -16,9 +16,10 @@ import { HOOP_HEADROOM } from '../plane-flight.js';
 // in D1, so nothing here changing later changes a live challenge: its points are latitudes and
 // longitudes, and only their heights are found by the page, on the ground it actually has.
 
-// The worlds with challenges: every one (worlds.js). Each needs its SHAPES below, its places (the
-// Worker's FEATURED) and its radius (dropin-cells.js's RADIUS), or no route can be laid out on it.
-export const WORLDS = WORLD_IDS;
+// The worlds with challenges: every one (worlds.js) but Bennu, too small for any (see HOOP_WORLDS).
+// Each needs its SHAPES below, its places (the Worker's FEATURED) and its radius (dropin-cells.js's
+// RADIUS), or no route can be laid out on it.
+export const WORLDS = WORLD_IDS.filter( world => world !== 'bennu' );
 // Every kind of period, shortest first (the order lists are sorted in), and those there are
 // challenges for: the Worker's CHALLENGE_PERIODS setting, by default PERIOD_KINDS. There were daily
 // ones too until 2026-11-22 (too many at once, the owner found): 'day' is still a period everything
@@ -48,8 +49,9 @@ export const KIND_NAMES = { sprint: 'Checkpoint sprint', collect: 'Collect them 
 // challenges, and its open, airless ground suits the plane; Mars's, Vesta's and Ceres's since
 // 2026-11-27, flying being more fun, each its own way: HOOP_FEEL): flown in the plane's course mode
 // (src/plane.js) through hoops standing over the ground, rather than driven (docs/world-drive.md,
-// "Hoop runs"). The Earth's are driven.
-export const HOOP_WORLDS = [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ];
+// "Hoop runs"). The Earth's are driven. Bennu has none: the whole asteroid is 1.5 km round, too small
+// for a course whose missed hoops are checked from 1.5 km off (HOOP_NEAR).
+export const HOOP_WORLDS = [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos' ];
 
 // The fastest anything in the game goes along the ground (m/s), which no leg of a route can be
 // driven faster than: the fastest ride's top speed, the hypercar's 215 km/h (src/drive-app/cars.js),
@@ -68,7 +70,7 @@ export const FASTEST = TOP_SPEED * BOOSTED / 3.6;
 // cruises at `cruise` km/h by itself, boosts to `boost` at most (nothing in course mode goes faster:
 // a dive, a carve's burst and a boost all stop there) and brakes to `least`. Each world's own pace
 // (COURSES): Mars and Venus slower and twisting, Vesta fastest with its hoops far apart, the Moon and Ceres
-// between (Pluto's, Charon's and Enceladus's too), Phobos slowest, round a world 26 km long (and under its plane's 400 km/h: worlds.js's `plane`). So a hoop run's legs and its ghost are checked against its world's boost (fastestFor)
+// between (Pluto's, Charon's and Enceladus's too), Phobos and Deimos slowest, round worlds 26 and 15 km long (and under their planes' 400 and 300 km/h: worlds.js's `plane`). So a hoop run's legs and its ghost are checked against its world's boost (fastestFor)
 // instead of the ground's FASTEST. COURSE is the Moon's; COURSE_FASTEST the fastest of any world's.
 export const COURSES = {
 	moon: { cruise: 450, boost: 900, least: 220 },
@@ -81,6 +83,7 @@ export const COURSES = {
 	pluto: { cruise: 450, boost: 900, least: 220 },
 	charon: { cruise: 450, boost: 900, least: 220 },
 	enceladus: { cruise: 450, boost: 900, least: 220 },
+	deimos: { cruise: 200, boost: 300, least: 120 },
 };
 export const COURSE = COURSES.moon;
 // (Times HOOP_HEADROOM: the plane's dives and dashes go past its boost's top, plane-flight.js.)
@@ -222,11 +225,13 @@ SHAPES.pluto = structuredClone( SHAPES.moon );
 SHAPES.charon = structuredClone( SHAPES.vesta );
 // Enceladus's are Vesta's too: a small world in weaker gravity still.
 SHAPES.enceladus = structuredClone( SHAPES.vesta );
+// Deimos's are Phobos's: a small moon far from round.
+SHAPES.deimos = structuredClone( SHAPES.phobos );
 // Each world's hoop runs: the Moon's the all-rounder; Mars's close together (and slower: COURSES);
 // Vesta's far apart and bigger round, for its speed; Ceres's as the Moon's, its heights jumping
 // (HOOP_FEEL); Venus's as Mars's, at Mars's pace in its thick air; Phobos's short and close, fewer
 // of them, slow, all the way round a moon you can fly round in ten minutes; Pluto's as the Moon's,
-// Charon's as Ceres's, Enceladus's as Ceres's.
+// Charon's as Ceres's, Enceladus's as Ceres's, Deimos's as Phobos's, shorter still.
 // (A day's, a week's and a month's: how many hoops, and how far apart. Vesta's fewer, as each leg is
 // long: about a minute and a half at its cruise either way.)
 const HOOP_SHAPES = {
@@ -240,6 +245,7 @@ const HOOP_SHAPES = {
 	pluto: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 16 },
 	charon: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 18 },
 	enceladus: { hoops: [ 12, 18, 26 ], spacing: [ [ 450, 700 ], [ 500, 800 ], [ 600, 900 ] ], radius: 18 },
+	deimos: { hoops: [ 10, 14, 18 ], spacing: [ [ 180, 260 ], [ 200, 300 ], [ 220, 340 ] ], radius: 12 },
 };
 for ( const [ world, { hoops, spacing, radius } ] of Object.entries( HOOP_SHAPES ) ) {
 
@@ -271,6 +277,8 @@ export const HOOP_FEEL = {
 	charon: { turn: 1, up: 1, upRange: [ 5, 150 ] },
 	// Enceladus's skim low across its grooved belts and swerve along the tiger stripes.
 	enceladus: { turn: 1.1, up: 0.7 },
+	// Deimos's skim low over its smooth dust, round its two craters and its great southern hollow.
+	deimos: { turn: 1.2, up: 0.6 },
 };
 
 // How near (m) a hoop run's ghost must have come to a hoop it missed on `world`: HOOP_NEAR, or more
