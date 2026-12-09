@@ -3,7 +3,7 @@ import { dayOf } from '../../src/drive-app/levels.js';
 import { accountById } from './accounts.js';
 import { adminAccount, askedDays } from './admin.js';
 import { namedAccount } from './billing.js';
-import { limitsOf, planOf } from './build.js';
+import { monthlyViews, planOf } from './build.js';
 import { ACTIVE_STATUSES } from './supporter.js';
 
 // The owner's numbers for World Drive Build (docs/build.md), the admin page's Build tab
@@ -42,7 +42,7 @@ const FACTS = [
 	// Accounts made (World Drive's accounts are one: the game's and Build's together).
 	[ 'accounts', `SELECT date( created_at / 1000, 'unixepoch' ) AS day, 'new' AS key, COUNT(*) AS n FROM accounts
 		WHERE created_at >= ?1 AND created_at < ?2 AND guest = 0 GROUP BY day` ],
-	// 3D map views by plan ('free' or 'pro'; the owner's aren't kept): each a billed Google session.
+	// 3D map views by plan ('free', 'supporter' or 'pro'; the owner's aren't kept): each a billed Google session.
 	[ 'build_views', `SELECT date( at / 1000, 'unixepoch' ) AS day, tier AS key, COUNT(*) AS n FROM build_views
 		WHERE at >= ?1 AND at < ?2 GROUP BY day, tier` ],
 	// Claude's (or any MCP client's) tool calls (mcp.js).
@@ -249,7 +249,6 @@ export async function adminBuildCustomer( context ) {
 	const row = details.results[ 0 ];
 	const given = comp.results[ 0 ];
 	const counted = projects.results[ 0 ];
-	const limits = limitsOf( env );
 	return json( {
 		account: {
 			id: account.id, email: account.email || '', username: account.username ?? null, name: account.name || '',
@@ -257,7 +256,7 @@ export async function adminBuildCustomer( context ) {
 		},
 		plan: { tier: plan.tier, status: plan.status, interval: plan.interval, renewsAt: plan.renewsAt, cancelAtPeriodEnd: plan.cancelAtPeriodEnd, pastDue: plan.pastDue, comped: plan.comped },
 		comp: given ? { reason: given.reason, until: given.until, createdAt: given.created_at, active: given.until === null || given.until > now } : null,
-		views: { used: used.results[ 0 ].n, limit: plan.tier === 'owner' ? null : plan.tier === 'pro' ? limits.proMonthly : limits.freeMonthly },
+		views: { used: used.results[ 0 ].n, limit: monthlyViews( env, plan.tier ) },
 		projects: { count: counted.n, shared: counted.shared, lastSaved: counted.last },
 		lastActive: last.results[ 0 ]?.at ?? null,
 		mcpCalls: mcp.results[ 0 ].n,

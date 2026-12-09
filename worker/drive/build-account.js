@@ -4,7 +4,7 @@ import { isAdmin } from './admin.js';
 import { ACTIVE_STATUSES } from './supporter.js';
 import { accountProof } from './logins.js';
 import { stripeApi, stripeSecret } from './stripe-api.js';
-import { limitsOf, planOf } from './build.js';
+import { planOf, projectLimit } from './build.js';
 
 // World Drive Build's account page (/build/account/, src/build-account/, docs/build.md): what it
 // asks of the Worker beyond /build/api/me and the sign-in changes World Drive already has
@@ -86,7 +86,7 @@ export async function getAccount( context ) {
 		payments: payments.results.map( p => ( {
 			id: p.id, date: p.created_at, amount: p.amount_paid, currency: p.currency, status: p.status, refunded: !! p.refunded, reason: p.billing_reason,
 		} ) ),
-		usage: { projects: projects?.n ?? 0, projectLimit: plan.tier === 'free' ? 1 : limitsOf( env ).layouts, mcpCalls: calls?.n ?? 0 },
+		usage: { projects: projects?.n ?? 0, projectLimit: projectLimit( env, plan.tier ), mcpCalls: calls?.n ?? 0 },
 	} );
 
 }

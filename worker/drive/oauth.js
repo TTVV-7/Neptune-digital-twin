@@ -168,15 +168,11 @@ async function authorizePage( context ) {
 	const name = escape( account.name || account.email || account.username || 'you' );
 	if ( plan.tier === 'free' ) {
 
-		// Buying hidden (BUILD_SALES not 'on', billing.js): what it's part of, and nowhere to buy it.
-		if ( ! salesOn( env ) ) return page( 'Build Pro needed', `
-			<p>Connecting Claude to World Drive Build is part of <strong>Build Pro</strong>. You're signed in as ${ name } on the free plan.</p>
-			<p class="small">Build Pro isn't available to buy right now.</p>
-			<p><a class="button" href="/build/">Back to World Drive Build</a></p>` );
-		return page( 'Build Pro needed', `
-			<p>Connecting Claude to World Drive Build comes with <strong>Build Pro</strong>. You're signed in as ${ name } on the free plan.</p>
-			<p><a class="button" href="/build/">Go Build Pro</a></p>
-			<p class="small">Once you're on Build Pro, connect again from Claude.</p>` );
+		// The Supporter Pass brings it (build.js's 'supporter' plan); Build Pro too, while it's on sale.
+		return page( 'Supporter Pass needed', `
+			<p>Connecting Claude to World Drive Build comes with World Drive's <strong>Supporter Pass</strong>${ salesOn( env ) ? ' or <strong>Build Pro</strong>' : '' }. You're signed in as ${ name } on the free plan.</p>
+			<p><a class="button" href="/?pass=build">Get the Supporter Pass</a></p>
+			<p class="small">Once you have it, connect again from Claude.</p>` );
 
 	}
 
@@ -217,7 +213,7 @@ async function authorizeDecision( context ) {
 
 	const account = await currentAccount( context );
 	if ( ! account ) return Response.redirect( `${ url.origin }/oauth/authorize?${ new URLSearchParams( params ) }`, 302 );
-	if ( ( await planOf( env, account ) ).tier === 'free' ) throw new HttpError( 403, 'Build Pro needed' );
+	if ( ( await planOf( env, account ) ).tier === 'free' ) throw new HttpError( 403, 'The Supporter Pass or Build Pro needed' );
 	const code = randomToken( 32 );
 	await env.DB.prepare( 'INSERT INTO oauth_codes ( code_hash, client_id, account_id, redirect_uri, challenge, expires_at ) VALUES ( ?, ?, ?, ?, ?, ? )' )
 		.bind( await sha256Hex( code ), client.id, account.id, params.redirect_uri, params.code_challenge, now + CODE_MS ).run();

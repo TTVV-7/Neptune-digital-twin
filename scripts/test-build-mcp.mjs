@@ -397,10 +397,11 @@ test( 'the authorize page: sign in first; the free plan can\'t; names are shown 
 	assert.match( wrongRedirect.text, /didn&#39;t register/ );
 	const free = await signIn( { sub: 'mcp-free', email: 'free@example.com', name: 'Fran Free' } );
 	const { page } = await connect( free );
-	// BUILD_SALES is unset here (the default): buying is hidden, so nothing offers it.
-	assert.match( page.text, /is part of <strong>Build Pro<\/strong>/ );
-	assert.match( page.text, /isn&#39;t available to buy right now|isn't available to buy right now/ );
-	assert.doesNotMatch( page.text, /Go Build Pro|Upgrade|Subscribe|US\$|\/month|\/year/ );
+	// BUILD_SALES is unset here (the default): buying Build Pro is hidden, so only the Supporter Pass
+	// (World Drive's, sold there) is offered.
+	assert.match( page.text, /comes with World Drive&#39;s <strong>Supporter Pass<\/strong>\.|comes with World Drive's <strong>Supporter Pass<\/strong>\./ );
+	assert.match( page.text, /<a class="button" href="\/\?pass=build">Get the Supporter Pass<\/a>/ );
+	assert.doesNotMatch( page.text, /Build Pro|Upgrade|Subscribe|US\$|\/month|\/year/ );
 
 } );
 
@@ -451,7 +452,7 @@ test( 'the tools lay out a site', async () => {
 
 	// Projects Claude makes keep to the account's limit as the editor's do (BUILD_LAYOUT_LIMIT here 2).
 	assert.equal( ( await tool( 'create_project', { name: 'Second', place: 'Vancouver City Hall', lat: 49.2827, lon: - 123.1207 } ) ).error, false );
-	assert.match( ( await tool( 'create_project', { name: 'Third', place: 'Vancouver City Hall', lat: 49.2827, lon: - 123.1207 } ) ).text, /as many projects as it can/ );
+	assert.match( ( await tool( 'create_project', { name: 'Third', place: 'Vancouver City Hall', lat: 49.2827, lon: - 123.1207 } ) ).text, /That's 2 projects, the most Build Pro saves/ );
 
 	const lib = await tool( 'search_library', { query: 'office trailer' } );
 	assert.ok( lib.value.some( i => i.id === 'office-trailer-10x40' && i.size.length > 3 ), lib.text );
@@ -1383,7 +1384,7 @@ test( 'a blank site: made with no place, said to be blank, and view_site draws i
 	assert.equal( made.value.site, 'Blank site' );
 	assert.deepEqual( made.value.blank, { slope: 2, toward: 180, ground: 'Falls 2 % to the south' } );
 	assert.match( made.value.editor, /\/build\/app\/\?blank=2%2C180&project=[\w-]{16}$/ );
-	assert.match( ( await tool( 'create_project', { name: 'Third', blank: true } ) ).text, /as many projects as it can/, 'it counts as a project' );
+	assert.match( ( await tool( 'create_project', { name: 'Third', blank: true } ) ).text, /That's 2 projects, the most Build Pro saves/, 'it counts as a project' );
 	assert.match( ( await tool( 'create_project', { name: 'Nowhere' } ) ).text, /name and place, please \(or blank: true/ );
 
 	// list_projects and get_project say it's blank, with its ground and no lat or lon.
@@ -1561,10 +1562,10 @@ test( 'a plan that lapses stops the tools; the hourly limit holds', async () => 
 	await webhook( { id: 'evt_pro_end', object: 'event', type: 'customer.subscription.deleted', livemode: false, created: Math.floor( Date.now() / 1000 ) + 10, data: { object: { id: 'sub_pro', object: 'subscription', status: 'canceled' } } } );
 	const lapsed = await tool( 'list_projects', {} );
 	assert.equal( lapsed.error, true );
-	// BUILD_SALES unset (the default): part of Build Pro, with nothing about buying it.
-	assert.match( lapsed.text, /is part of Build Pro/ );
-	assert.match( lapsed.text, /isn't available to buy right now/ );
-	assert.doesNotMatch( lapsed.text, /Upgrade|Subscribe|https:\/\/worlddrive\.app\/build\// );
+	// BUILD_SALES unset (the default): the Supporter Pass, with nothing about buying Build Pro.
+	assert.match( lapsed.text, /comes with World Drive's Supporter Pass/ );
+	assert.match( lapsed.text, /https:\/\/worlddrive\.app\/\?pass=build/ );
+	assert.doesNotMatch( lapsed.text, /Build Pro|Upgrade|Subscribe|https:\/\/worlddrive\.app\/build\// );
 	// Back on Pro (a new subscription), then past the hour's calls.
 	await webhook( { id: 'evt_pro2', object: 'event', type: 'checkout.session.completed', livemode: false, data: { object: {
 		id: 'cs_test_pro2', object: 'checkout.session', mode: 'subscription', payment_status: 'paid', amount_total: 500, currency: 'usd',
@@ -1590,8 +1591,8 @@ test( 'with BUILD_SALES on: the authorize page and the tools offer Build Pro to 
 	client = registered.json;
 	const free = await signIn( { sub: 'mcp-sales-free', email: 'sfree@example.com', name: 'Sal Free' } );
 	const { page } = await connect( free );
-	assert.match( page.text, /comes with <strong>Build Pro<\/strong>/ );
-	assert.match( page.text, /<a class="button" href="\/build\/">Go Build Pro<\/a>/ );
+	assert.match( page.text, /<strong>Supporter Pass<\/strong> or <strong>Build Pro<\/strong>/ );
+	assert.match( page.text, /<a class="button" href="\/\?pass=build">Get the Supporter Pass<\/a>/ );
 	assert.doesNotMatch( page.text, /isn&#39;t available to buy|isn't available to buy/ );
 	// Pro connects, then lapses: the tools say where to upgrade.
 	const cookie = await signIn( { sub: 'mcp-sales-pro', email: 'spro@example.com', name: 'Sam Pro' } );
@@ -1610,6 +1611,6 @@ test( 'with BUILD_SALES on: the authorize page and the tools offer Build Pro to 
 	await webhook( { id: 'evt_sales_pro_end', object: 'event', type: 'customer.subscription.deleted', livemode: false, created: Math.floor( Date.now() / 1000 ) + 10, data: { object: { id: 'sub_sales_pro', object: 'subscription', status: 'canceled' } } } );
 	const lapsed = await tool( 'list_projects', {}, connected.tokens.access_token );
 	assert.equal( lapsed.error, true );
-	assert.equal( lapsed.text, 'World Drive Build\'s Claude connector comes with Build Pro. Upgrade at https://worlddrive.app/build/ and try again.' );
+	assert.equal( lapsed.text, 'World Drive Build\'s Claude connector comes with World Drive\'s Supporter Pass (https://worlddrive.app/?pass=build) or Build Pro (https://worlddrive.app/build/). Get one and try again.' );
 
 } );

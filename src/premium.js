@@ -1,19 +1,21 @@
 import { button, el } from './cloud-dialog.js';
 import { agreeNote, BUILD_APP } from './product.js';
-import { NOT_FOR_SALE, PRO_PHRASE, SOON, intervalChoice, salesHidden } from './build-plans.js';
+import { PASS_LINK, PRO_PHRASE, SOON, SUPPORTER_PHRASE, intervalChoice, salesHidden } from './build-plans.js';
 
 // What the dialog says: of the Pro equipment pack (bought once), or in World Drive Build (product.js)
-// of Build Pro (a subscription, monthly or yearly, build-plans.js).
+// of World Drive's Supporter Pass (bought on World Drive's pass sheet, PASS_LINK) or Build Pro (a
+// subscription, monthly or yearly, build-plans.js).
 const WORDS = BUILD_APP ? {
 	title: 'Build Pro',
 	paying: 'Opening Stripe\'s checkout...',
 	terms: '',
 	signIn: 'Sign in first, so Build Pro goes to your account.',
-	lead: name => `${ name } is part of Build Pro. Subscribe to place any of these, plus ${ PRO_PHRASE }:`,
-	leadPlain: `Build Pro: ${ PRO_PHRASE }:`,
-	// Buying hidden (the server's BUILD_SALES isn't 'on'): what it's part of, and nothing to buy.
-	leadHidden: name => `${ name } is part of Build Pro, which isn't available to buy right now. Build Pro has these, plus ${ PRO_PHRASE }:`,
-	leadHiddenPlain: `Build Pro: ${ PRO_PHRASE }. ${ NOT_FOR_SALE }`,
+	lead: name => `${ name } comes with World Drive's Supporter Pass (${ SUPPORTER_PHRASE }) or Build Pro. Subscribe to Build Pro to place any of these, plus ${ PRO_PHRASE }:`,
+	leadPlain: `Build Pro: ${ PRO_PHRASE }. Or World Drive's Supporter Pass: ${ SUPPORTER_PHRASE }:`,
+	// Buying Build Pro hidden (the server's BUILD_SALES isn't 'on'): the Supporter Pass brings it.
+	hiddenTitle: 'Supporter Pass',
+	leadHidden: name => `${ name } comes with World Drive's Supporter Pass. The pass brings all of these, plus ${ SUPPORTER_PHRASE }, and everything it gives in the game:`,
+	leadHiddenPlain: `World Drive's Supporter Pass brings ${ SUPPORTER_PHRASE } to Build, and everything it gives in the game:`,
 	unlocked: 'Build Pro unlocked',
 	thanks: 'Thanks for subscribing to Build Pro! Sign in with the Google account you paid with to use it.',
 	pending: 'Stripe hasn\'t confirmed your subscription yet. Build Pro unlocks by itself once it has: reload the page in a few minutes.',
@@ -121,10 +123,14 @@ export function createPremium( { library, sidebar, toast, showBanner, premium, u
 
 	const message = el( 'p', 'message' );
 	message.setAttribute( 'role', 'status' );
-	// World Drive Build with buying hidden: just OK, which closes the dialog.
-	const ok = button( 'OK', () => dialog.close(), 'ok' );
+	// World Drive Build: the Supporter Pass's sheet on World Drive, in a new tab (the project stays
+	// open here, and unlocks when they're back: the focus check below); with buying Build Pro hidden,
+	// Not now beside it, which closes the dialog.
+	const ok = button( 'Not now', () => dialog.close(), 'ok' );
+	const passLink = Object.assign( el( 'a', 'buy pass-link', 'Get the Supporter Pass' ), { href: PASS_LINK, target: '_blank', rel: 'noopener' } );
+	passLink.addEventListener( 'click', () => say( 'Get the pass in World Drive\'s tab, signed in with this account, then come back here: it unlocks by itself.' ) );
 	const okRow = el( 'div', 'ok-row' );
-	okRow.append( ok );
+	okRow.append( passLink, ok );
 	okRow.hidden = true;
 	dialog.append( header, lead, list, price, buying, signIn, message, okRow );
 	document.body.append( dialog );
@@ -154,7 +160,7 @@ export function createPremium( { library, sidebar, toast, showBanner, premium, u
 		say( '' );
 		render();
 		dialog.showModal();
-		( hidden() ? ok : user ? buy : close ).focus();
+		( hidden() ? passLink : user ? buy : close ).focus();
 
 	}
 
@@ -167,10 +173,12 @@ export function createPremium( { library, sidebar, toast, showBanner, premium, u
 
 	function render() {
 
-		okRow.hidden = ! hidden();
+		okRow.hidden = ! BUILD_APP;
+		ok.hidden = ! hidden();
+		title.textContent = hidden() ? WORDS.hiddenTitle : WORDS.title;
 		if ( hidden() ) {
 
-			// Part of Build Pro, which can't be bought: no prices, no buying, no signing in for it.
+			// Build Pro can't be bought: the Supporter Pass, with no prices or buying here.
 			lead.textContent = picked ? WORDS.leadHidden( picked.name ) : WORDS.leadHiddenPlain;
 			price.textContent = '';
 			price.hidden = true;

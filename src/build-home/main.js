@@ -1,5 +1,5 @@
 import './style.css';
-import { BILLING_PAGE, PLANS, PRO_PHRASE, SOON, dateOf, intervalChoice, salesHidden } from '../build-plans.js';
+import { BILLING_PAGE, PASS_LINK, PLANS, PRO_PHRASE, SOON, SUPPORTER_PHRASE, dateOf, intervalChoice, salesHidden } from '../build-plans.js';
 import { TOLERANCE, TOLERANCE_MAX, hex, removeBackground } from '../logo-background.js';
 import { STREET_ONLY, rankedPlaces, searchCredit, streetOnly } from '../search-results.js';
 import { BLANK_AT, BLANK_NAME, describeSlope, slopeParam } from '../blank-site.js';
@@ -378,6 +378,8 @@ function showPlan() {
 	}
 
 	body.append( meter );
+	// Free: the Supporter Pass first, the way most people get more out of Build.
+	if ( plan.tier === 'free' ) body.append( passOffer() );
 	body.append( claudeCard( plan.tier ) );
 	body.append( logoCard( plan.tier ) );
 	if ( hidden ) {
@@ -389,6 +391,20 @@ function showPlan() {
 
 	} else if ( plan.tier === 'free' ) body.append( upgrade( premium ) );
 	else if ( plan.subscribed || premium.billing?.portal ) body.append( manage( premium ) );
+
+}
+
+// Free: what World Drive's Supporter Pass brings to Build, and the way to its sheet on World Drive.
+function passOffer() {
+
+	const box = document.createElement( 'div' );
+	box.className = 'upgrade pass-offer';
+	const lead = document.createElement( 'p' );
+	lead.innerHTML = '<strong>Supporter Pass:</strong> ';
+	lead.append( `World Drive's pass brings ${ SUPPORTER_PHRASE } to Build, with everything it gives in the game. From a day to for good.` );
+	const go = Object.assign( document.createElement( 'a' ), { className: 'button', href: PASS_LINK, textContent: 'Get the Supporter Pass' } );
+	box.append( lead, go );
+	return box;
 
 }
 
@@ -474,7 +490,7 @@ function logoCard( tier ) {
 	box.id = 'logo-card';
 	box.innerHTML = '<h3>Company logo</h3><p class="small"></p>';
 	const note = box.querySelector( 'p' );
-	if ( tier === 'free' ) {
+	if ( tier !== 'pro' && tier !== 'owner' ) {
 
 		note.textContent = 'With Build Pro, your logo goes on the trucks, machines and trailers in your projects.';
 		return box;
@@ -718,7 +734,7 @@ function claudeCard( tier ) {
 	box.innerHTML = '<h3>Build with Claude</h3><p class="small"></p><div class="mcp-url"><code></code><button type="button" class="link copy">Copy</button></div><p class="small claude-state"></p>';
 	box.querySelector( 'code' ).textContent = address;
 	box.querySelector( 'p' ).textContent = tier === 'free'
-		? 'With Build Pro, Claude can lay out your sites for you: add this as a custom connector in Claude.'
+		? 'With the Supporter Pass (or Build Pro), Claude can lay out your sites for you: add this as a custom connector in Claude.'
 		: 'Add this as a custom connector in Claude (Settings, Connectors), then ask it to lay out a site.';
 	box.querySelector( '.copy' ).addEventListener( 'click', async () => {
 
@@ -815,7 +831,7 @@ function upgrade( premium ) {
 
 }
 
-// Signed out: the two plans side by side.
+// Signed out: the plans side by side (the Supporter Pass's priced on World Drive's pass sheet).
 function compare( premium ) {
 
 	const wrap = document.createElement( 'div' );
@@ -823,7 +839,7 @@ function compare( premium ) {
 	const billing = premium.billing;
 	// Buying hidden: Build Pro's card has no price, nor "opens soon".
 	const pro = salesHidden( billing ) ? '' : billing?.enabled ? billing.monthly : 'Opens soon';
-	for ( const [ tier, price ] of [ [ 'free', 'Free' ], [ 'pro', pro ] ] ) {
+	for ( const [ tier, price ] of [ [ 'free', 'Free' ], [ 'supporter', '' ], [ 'pro', pro ] ] ) {
 
 		const card = document.createElement( 'div' );
 		card.className = `compare-card compare-${ tier }`;
@@ -832,6 +848,7 @@ function compare( premium ) {
 		card.querySelector( '.price' ).textContent = price;
 		card.querySelector( '.price' ).hidden = ! price;
 		card.querySelector( 'p' ).textContent = PLANS[ tier ].blurb;
+		if ( tier === 'supporter' ) card.append( Object.assign( document.createElement( 'a' ), { className: 'plain-link', href: PASS_LINK, textContent: 'Get the Supporter Pass' } ) );
 		wrap.append( card );
 
 	}
@@ -1054,7 +1071,7 @@ async function welcomeBack() {
 	for ( let i = 0; i < RECHECKS; i ++ ) {
 
 		const me = await call( 'GET', 'me' ).catch( () => null );
-		if ( me?.plan && me.plan.tier !== 'free' ) {
+		if ( me?.plan && ( me.plan.tier === 'pro' || me.plan.tier === 'owner' ) ) {
 
 			await load();
 			notice( 'checkout', 'Build Pro is on. Thanks for subscribing!', { tone: 'good' } );

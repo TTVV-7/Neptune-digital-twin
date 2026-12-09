@@ -144,6 +144,11 @@
 	justify-self: start;
 }
 
+.card a.button {
+	display: inline-block;
+	text-decoration: none;
+}
+
 .card .button.quiet {
 	background: none;
 	border: 1px solid var( --line );

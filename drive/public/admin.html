@@ -1348,6 +1348,7 @@
 				<div class="card"><h2>3D map views and Google cost <span class="muted">(estimate)</span></h2>${ facts( [
 					[ 'Free plan views', num( views( 'free' ) ), percent( views( 'free' ), total( 'build_views' ) ) ],
 					[ 'Build Pro views', num( views( 'pro' ) ), percent( views( 'pro' ), total( 'build_views' ) ) ],
+					[ 'Supporter Pass views', num( views( 'supporter' ) ), percent( views( 'supporter' ), total( 'build_views' ) ) ],
 					[ 'Google\'s cost, these days', usd( cost.usd ?? 0 ), `${ num( cost.views ?? 0 ) } at US$${ cost.perView ?? 0 } each` ],
 					[ 'Turned away: month\'s used up', num( total( 'build_map_refused', 'used-up' ) ), '' ],
 					[ 'Turned away: free pool busy', num( total( 'build_map_refused', 'busy' ) ), 'today\'s free views for everyone' ],
