@@ -309,6 +309,8 @@ const _trackL = new Vector3();
 const _trackR = new Vector3();
 const _trackU = new Vector3();
 const _trackM = new Matrix4();
+// How hard (0..1) the tyres must scrub on the Earth's roads before they leave skid marks.
+const SKID_FROM = 0.15;
 
 // Tuning per vehicle; others use the default. Speeds in km/h, acceleration in m/s².
 const SPECS = {
@@ -358,7 +360,7 @@ export class Driver {
 	// over y: { level }, the water's surface height there (null where it isn't water). gravity: the
 	// world's, as a share of the Earth's (World Drive's Moon: 0.165), which an app may change between
 	// drives (see leap).
-	constructor( { camera, models, controls, getColliders, hud, onStop, onScore = null, fly = false, booster = false, drift = false, crash = 'stop', walls = 'bounce', water = null, effects = null, gravity = 1, plane = false, canPlane = null, onPlane = null, surfaceOf = null } ) {
+	constructor( { camera, models, controls, getColliders, hud, onStop, onScore = null, fly = false, booster = false, drift = false, crash = 'stop', walls = 'bounce', water = null, effects = null, gravity = 1, plane = false, canPlane = null, onPlane = null, surfaceOf = null, skidsOf = null } ) {
 
 		this.camera = camera;
 		this.models = models;
@@ -393,6 +395,10 @@ export class Driver {
 		// The ground's surface where it's driven (drive-surface.js), asked each step: the far worlds'
 		// loose dust, or null (the Earth, and World Drive's challenge runs) for the handling as it was.
 		this.surfaceOf = surfaceOf;
+		// Where it leaves skid marks on the ground when it has no surface (World Drive's Earth: roads,
+		// not dust), asked as it's put down: a key for the scene's frame (marks laid in one frame are
+		// kept while it's the same, cleared for a new one), or null for none.
+		this.skidsOf = skidsOf;
 		this.resetSurface();
 		// The wind, { east, north } (m/s), or null (see move).
 		this.wind = null;
@@ -1428,9 +1434,15 @@ export class Driver {
 	// long as it says, laid in what the effects are (which moves with the ground); none elsewhere.
 	// Put down again on the same world (a pause, a new ride, R), the ones already laid stay, the next
 	// starting afresh where it's put.
+	// Where there's no surface but skids (the Earth), skid marks instead: drive-tracks.js's `skid`,
+	// laid only while it slides (a drift, a spin, wheelspin), staying for good.
 	setUpTracks() {
 
-		const surface = this.surfaceOf?.() ?? null;
+		const dust = this.surfaceOf?.() ?? null;
+		const frame = dust ? null : this.skidsOf?.() ?? null;
+		if ( frame !== null && this.skidFrame !== frame ) this.skidSurface = { trackLife: Infinity, skid: true };
+		this.skidFrame = frame;
+		const surface = dust ?? ( frame !== null ? this.skidSurface : null );
 		const root = this.models.group.parent ?? this.models.group;
 		if ( surface && this.tracks && this.tracksSurface === surface && this.tracksRoot === root ) {
 
@@ -1444,7 +1456,7 @@ export class Driver {
 		this.tracksSurface = surface;
 		if ( ! surface ) return;
 		this.tracksRoot = root;
-		this.tracks = createTyreTracks( this.tracksRoot, { life: surface.trackLife, colour: this.dust ?? 0x9a948a, detail: this.effects?.detail ?? 1 } );
+		this.tracks = createTyreTracks( this.tracksRoot, { life: surface.trackLife, colour: this.dust ?? 0x9a948a, detail: this.effects?.detail ?? 1, skid: !! surface.skid } );
 
 	}
 
@@ -2096,11 +2108,15 @@ export class Driver {
 		const track = this.width * 0.4 / scale;
 		// How hard it's sliding on a far world's dust (on its own, or a Space drift), for its tracks and
 		// the dust its tyres throw up; null where there's no dust to throw.
-		const dusty = this.tracks ? Math.max( this.sliding, this.drifting ? 1 : 0 ) : null;
+		const skids = !! this.tracksSurface?.skid;
+		const dusty = this.tracks && ! skids ? Math.max( this.sliding, this.drifting ? 1 : 0 ) : null;
+		// On the Earth's roads, how hard its tyres are scrubbing (0..1): a drift, a hit's spin, wheelspin.
+		const scrub = skids ? Math.max( this.drifting ? 1 : 0, Math.min( 1, Math.abs( this.spin ) / 2 ), this.wheelspin ?? 0 ) : 0;
 		if ( this.tracks ) {
 
-			// Pressed into the dust behind its rear wheels while they're on it (not a hovercraft's skirt).
-			if ( this.grounded && ! this.flying && ! this.air && ! this.floats && this.entry?.pivot ) {
+			// Pressed into the dust behind its rear wheels while they're on it (not a hovercraft's skirt);
+			// on the Earth, rubber left only while they scrub.
+			if ( this.grounded && ! this.flying && ! this.air && ! this.floats && this.entry?.pivot && ( ! skids || ( scrub > SKID_FROM && Math.abs( this.speed ) > 1 ) ) ) {
 
 				const { pivot } = this.entry;
 				const root = this.tracksRoot;
@@ -2108,7 +2124,7 @@ export class Driver {
 				const left = root.worldToLocal( pivot.localToWorld( _trackL.set( - track, 0, wheel ) ) );
 				const right = root.worldToLocal( pivot.localToWorld( _trackR.set( track, 0, wheel ) ) );
 				const up = root.worldToLocal( pivot.localToWorld( _trackU.set( - track, 1, wheel ) ) ).sub( left ).normalize();
-				this.tracks.add( left, right, up, Math.max( 0.15, this.width * 0.11 ), dusty );
+				this.tracks.add( left, right, up, Math.max( 0.15, this.width * 0.11 ), skids ? scrub : dusty );
 
 			} else this.tracks.lift();
 			this.tracks.update( dt );

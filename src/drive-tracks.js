@@ -12,6 +12,11 @@ import { BufferAttribute, BufferGeometry, CustomBlending, DstColorFactor, Matrix
 // is (the scene's DirectionalLight), and a low lip of pushed-up dust along each edge. It's drawn as a
 // "2× multiply" over the ground (the colour it writes, times two, times what's there), so it only
 // lightens or darkens the ground's own colour and grit: the ground shows through every part of it.
+//
+// On the Earth (`skid`, since 2026-12-09) they're skid marks instead: no groove, just a soft-edged
+// band of rubber streaks that darkens whatever is under it by the same multiply, so it comes out near
+// black on asphalt, grey on pale concrete and a darker, scuffed shade on grass or dirt, whatever
+// colour the map's ground is there. Laid only while the tyres scrub (drive.js), and they stay.
 
 const STEP = 0.4;
 const MOST = 1500;
@@ -22,6 +27,12 @@ const DARKER = 0.3;
 const LIPS = 1.6;
 // Lifted off the ground (m), so it isn't lost in it.
 const LIFT = 0.02;
+// Skid marks: the band as wide as the tyre (no lips), lifted a little more over the map's bumpier
+// ground, and darkening it by up to this much where it's laid hardest.
+const SKID_LIFT = 0.05;
+const SKID_DARK = 0.65;
+// (A touch wider than the tyre: the rubber smears as it scrubs sideways.)
+const SKID_WIDE = 1.3;
 // How often (s) the fading is repainted.
 const REPAINT = 0.1;
 
@@ -85,6 +96,16 @@ void main() {
 	#include <logdepthbuf_fragment>
 	if ( vStrength <= 0.001 ) discard;
 	float x = abs( vAcross );
+	#ifdef SKID
+	// Rubber: a band, soft at its edges, of fine streaks along it (where the tread's ribs scrubbed),
+	// patchy down its length as the tyre's weight came and went.
+	float band = 1.0 - smoothstep( 0.6, 1.0, x );
+	float streaks = 0.75 + 0.25 * sin( vAcross * 23.0 + sin( vAcross * 7.0 ) * 2.0 );
+	float patchy = 0.8 + 0.2 * sin( vAlong * 1.7 + sin( vAlong * 0.43 ) * 3.0 );
+	float dark = clamp( vStrength * SKID_DARK_F * band * streaks * patchy, 0.0, 0.85 );
+	gl_FragColor = vec4( vec3( 0.5 * ( 1.0 - dark ) ), 1.0 );
+	return;
+	#endif
 	float s = sign( vAcross );
 	// Its slope, outward, lights it: a wall facing the sun brighter, the other in shade.
 	float e = 0.02;
@@ -98,8 +119,9 @@ void main() {
 }`;
 
 // root: the group to lay them in; life: s a track lasts; colour: the dust's, the track a shade of it;
-// detail: the share of MOST segments kept (fewer on a phone).
-export function createTyreTracks( root, { life, colour, detail = 1 } ) {
+// detail: the share of MOST segments kept (fewer on a phone); skid: the Earth's skid marks (above),
+// not a groove in dust.
+export function createTyreTracks( root, { life, colour, detail = 1, skid = false } ) {
 
 	const most = Math.max( 1, Math.round( MOST * detail ) );
 	// Two wheels, each `most` segments of two triangles (6 points), with a colour and alpha each.
@@ -121,12 +143,13 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 	const material = new ShaderMaterial( {
 		uniforms: { sun: { value: new Vector3( 0.4, 0.8, 0.45 ).normalize() } },
 		vertexShader: VERTEX, fragmentShader: FRAGMENT,
+		defines: skid ? { SKID: '', SKID_DARK_F: SKID_DARK.toFixed( 3 ) } : {},
 		transparent: true, depthWrite: false, toneMapped: false,
 		blending: CustomBlending, blendSrc: DstColorFactor, blendDst: SrcColorFactor,
 		polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2,
 	} );
 	const mesh = new Mesh( geometry, material );
-	mesh.name = 'tyre-tracks';
+	mesh.name = skid ? 'skid-marks' : 'tyre-tracks';
 	mesh.frustumCulled = false;
 	mesh.renderOrder = 1;
 	// The sun: the scene's first DirectionalLight, found once, its direction read each frame.
@@ -165,8 +188,9 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 	function edges( at, dir, up, width, left, right ) {
 
 		_side.crossVectors( dir, up ).normalize().multiplyScalar( width / 2 );
-		left.copy( at ).addScaledVector( up, LIFT ).sub( _side );
-		right.copy( at ).addScaledVector( up, LIFT ).add( _side );
+		const lift = skid ? SKID_LIFT : LIFT;
+		left.copy( at ).addScaledVector( up, lift ).sub( _side );
+		right.copy( at ).addScaledVector( up, lift ).add( _side );
 
 	}
 
@@ -184,7 +208,7 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 		if ( _dir.length() < STEP ) return;
 		const step = _dir.length();
 		_dir.normalize();
-		const w = width * ( 1 + dark ) * LIPS;
+		const w = skid ? width * SKID_WIDE : width * ( 1 + dark ) * LIPS;
 		// The first segment's start edges are worked out now, its way known.
 		if ( wheel.pending ) {
 
@@ -225,7 +249,8 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 
 		if ( wheel.age[ n ] === Infinity ) live ++;
 		wheel.age[ n ] = 0;
-		wheel.strength[ n ] = ALPHA + DARKER * dark;
+		// (A skid mark as dark as it scrubbed hard: a light scuff of wheelspin, a drift's full black.)
+		wheel.strength[ n ] = skid ? 0.4 + 0.6 * dark : ALPHA + DARKER * dark;
 		wheel.next = ( n + 1 ) % most;
 		// Only this segment sent to the GPU, not the whole ring.
 		colour( s, wheel.strength[ n ] );
@@ -268,6 +293,7 @@ export function createTyreTracks( root, { life, colour, detail = 1 } ) {
 
 	return {
 		life,
+		skid,
 		mesh,
 		// Each frame on the ground: the rear wheels' contact points and the ground's up (in `root`'s
 		// frame), the tyres' width (m), and how hard it's sliding (0..1).
