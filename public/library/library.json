@@ -389,7 +389,7 @@
 		"file": "concrete-trailer-pump-small.glb",
 		"thumb": "thumbs/concrete-trailer-pump-small.webp",
 		"front": "+x",
-		"scale": 0.0000689804,
+		"scale": 6.89804e-05,
 		"dimensions": {
 			"length": 4.8,
 			"width": 3.01,
@@ -4500,6 +4500,33 @@
 		}
 	},
 	{
+		"id": "fire-hose-reel-stand",
+		"name": "Fire hose reel cabinet on stand, outdoor (30 m hose, 1.5 m high)",
+		"category": "Site services",
+		"file": "fire-hose-reel-stand.glb",
+		"thumb": "thumbs/fire-hose-reel-stand.webp",
+		"front": "+z",
+		"scale": 0.716806,
+		"dimensions": {
+			"length": 0.63,
+			"width": 1.32,
+			"height": 1.51
+		},
+		"triangles": 1516,
+		"sizeKB": 206,
+		"source": {
+			"site": "Sketchfab",
+			"id": "228f6a684bf34ce4b669d4679063c788",
+			"url": "https://sketchfab.com/3d-models/low-poly-fire-hose-reel-228f6a684bf34ce4b669d4679063c788",
+			"title": "low-poly Fire Hose Reel",
+			"author": "qanx",
+			"authorUrl": "https://sketchfab.com/qanx",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "fire hose reel hose reel cabinet fire reel firefighting fire protection hose station fire point standpipe site fire safety red cabinet"
+	},
+	{
 		"id": "guard-booth",
 		"name": "Guard booth / gatehouse (8 × 8 ft, hip roof)",
 		"category": "Site services",
@@ -5641,6 +5668,33 @@
 		"triangles": 55162,
 		"sizeKB": 456,
 		"own": "Weave-Trial: construction_site/Hydrovac_Truck.glb"
+	},
+	{
+		"id": "motorcycle-standard",
+		"name": "Motorcycle, standard / naked (2.1 m)",
+		"category": "Vehicles",
+		"file": "motorcycle-standard.glb",
+		"thumb": "thumbs/motorcycle-standard.webp",
+		"front": "+z",
+		"scale": 0.779416,
+		"dimensions": {
+			"length": 2.1,
+			"width": 0.91,
+			"height": 1.22
+		},
+		"triangles": 52719,
+		"sizeKB": 988,
+		"source": {
+			"site": "Sketchfab",
+			"id": "135b505f55bb4da0b82b8987a34443b2",
+			"url": "https://sketchfab.com/3d-models/motorcycle-135b505f55bb4da0b82b8987a34443b2",
+			"title": "Motorcycle",
+			"author": "eriklys",
+			"authorUrl": "https://sketchfab.com/eriklys",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "motorcycle motorbike bike parked motorcycle street bike naked bike standard commuter street context parking two wheeler"
 	},
 	{
 		"id": "pickup-truck",
