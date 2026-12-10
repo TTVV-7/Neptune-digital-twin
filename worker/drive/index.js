@@ -7,6 +7,7 @@ import { postProgress, progressPlaces, setTitle } from './progress.js';
 import { addressOf, adsense, clock, googleClientId, setting } from './settings.js';
 import { makeVisit } from './visits.js';
 import { BONUS_A_DAY, giveBack, playerOf, takeBonus } from './find-bonus.js';
+import { buyWithCoins, giveBackCoinDrive, postCoins, takeCoinDrive } from './coins.js';
 import { database } from './players.js';
 import { accountPlayer, currentAccount, getMe, guestCheckout, linkPlayer, signIn, signOut } from './accounts.js';
 import { adminRequestChange, adminRequests, sendRequest } from './requests.js';
@@ -192,6 +193,8 @@ const ROUTES = [
 	{ method: 'POST', path: '/api/account/reset', handler: resetPassword },
 	{ method: 'POST', path: '/api/requests', handler: sendRequest },
 	{ method: 'POST', path: '/api/progress/places', handler: progressPlaces },
+	{ method: 'POST', path: '/api/coins', handler: postCoins },
+	{ method: 'POST', path: '/api/coins/buy', handler: buyWithCoins },
 	{ method: 'GET', path: '/api/live', handler: live },
 	{ method: 'GET', path: '/api/online', handler: online },
 	{ method: 'GET', path: '/api/weather', handler: context => getWeather( context, weatherWho ) },
@@ -471,21 +474,26 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 	};
 	let outcome = await limits.visit( supporter ? `account:${ supporter.id }` : addressOf( request ), caps );
 	// Over the address's own cap, a player who has found every Discovery on a world (find-bonus.js)
-	// has a bonus drive for it, once: one more for the address today, the day's cap for everyone still
-	// counted. Given back if the caps turn it away all the same.
+	// has a bonus drive for it, once; failing that, one bought with coins (coins.js) is taken: one
+	// more for the address today either way (BONUS_A_DAY), the day's cap for everyone still counted.
+	// Given back if the caps turn it away all the same.
 	let bonus = null;
+	let coinDrive = null;
 	const player = ! outcome.ok && outcome.reason === 'visitor' && ! supporter ? playerOf( body ) : null;
 	if ( player && env.DB ) {
 
 		const db = database( env );
 		bonus = await takeBonus( db, player, now );
-		if ( bonus ) {
+		if ( ! bonus ) coinDrive = await takeCoinDrive( db, player, now );
+		if ( bonus || coinDrive ) {
 
 			outcome = await limits.visit( addressOf( request ), { ...caps, perVisitor: caps.perVisitor + BONUS_A_DAY } );
 			if ( ! outcome.ok ) {
 
-				await giveBack( db, player, bonus );
+				if ( bonus ) await giveBack( db, player, bonus );
+				if ( coinDrive ) await giveBackCoinDrive( db, coinDrive );
 				bonus = null;
+				coinDrive = null;
 
 			}
 
@@ -504,8 +512,8 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 
 	}
 
-	ctx?.waitUntil?.( countVisit( env, now, supporter ? 'earth_supporter' : bonus ? 'earth_bonus' : 'earth', { ...again, country } ) );
-	return json( { mapsKey: key, left: bonus ? 0 : outcome.left, visit: await makeVisit( env, now ), ...bonus ? { bonus } : {} } );
+	ctx?.waitUntil?.( countVisit( env, now, supporter ? 'earth_supporter' : bonus ? 'earth_bonus' : coinDrive ? 'earth_coins' : 'earth', { ...again, country } ) );
+	return json( { mapsKey: key, left: bonus || coinDrive ? 0 : outcome.left, visit: await makeVisit( env, now ), ...bonus ? { bonus } : {}, ...coinDrive ? { coinDrive: true } : {} } );
 
 }
 

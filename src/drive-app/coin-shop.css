@@ -1,0 +1,151 @@
+/* The coin shop (coin-shop.js): a dialog like Your map's, its items in rows. */
+
+dialog#coin-shop {
+	width: min( 560px, calc( 100% - 24px ) );
+	max-height: calc( 100% - 24px );
+	padding: 18px;
+	border: 1px solid var( --line );
+	border-radius: 20px;
+	background: var( --panel-solid );
+	color: var( --ink );
+	overflow-y: auto;
+}
+
+dialog#coin-shop::backdrop {
+	background: rgba( 4, 8, 16, 0.6 );
+}
+
+dialog#coin-shop header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+dialog#coin-shop h2 {
+	margin: 0;
+	font: 900 italic 24px/1 var( --font );
+	text-transform: uppercase;
+}
+
+dialog#coin-shop h3 {
+	margin: 18px 0 4px;
+	font-size: 15px;
+}
+
+dialog#coin-shop .close {
+	width: 36px;
+	height: 36px;
+	border: 1px solid var( --line );
+	border-radius: 10px;
+	background: var( --chip );
+	color: var( --ink );
+	font-size: 20px;
+	cursor: pointer;
+}
+
+dialog#coin-shop .balance {
+	margin: 12px 0 2px;
+}
+
+dialog#coin-shop .coin-count {
+	color: #ffd23f;
+	font-size: 28px;
+	font-variant-numeric: tabular-nums;
+}
+
+dialog#coin-shop .how,
+dialog#coin-shop section > p {
+	margin: 2px 0 8px;
+}
+
+dialog#coin-shop .note {
+	padding: 8px 10px;
+	border-radius: 10px;
+	background: rgba( 255, 210, 63, 0.14 );
+}
+
+dialog#coin-shop .items {
+	display: grid;
+	gap: 6px;
+}
+
+dialog#coin-shop .item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 10px;
+	border: 1px solid var( --line );
+	border-radius: 12px;
+	background: var( --chip );
+}
+
+dialog#coin-shop .item .icon {
+	font-size: 22px;
+	width: 28px;
+	text-align: center;
+}
+
+dialog#coin-shop .item .words {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+dialog#coin-shop .price {
+	min-width: 84px;
+	padding: 7px 10px;
+	border: 0;
+	border-radius: 10px;
+	background: #ffd23f;
+	color: #1d1500;
+	font-weight: 800;
+	cursor: pointer;
+	font-variant-numeric: tabular-nums;
+}
+
+dialog#coin-shop .price.poor {
+	background: transparent;
+	border: 1px solid rgba( 255, 210, 63, 0.5 );
+	color: #ffd23f;
+}
+
+dialog#coin-shop .price:disabled {
+	cursor: default;
+	opacity: 0.75;
+}
+
+dialog#coin-shop .item.owned .price {
+	background: transparent;
+	color: #3de08a;
+	opacity: 1;
+}
+
+dialog#coin-shop .go-home,
+dialog#coin-shop .open-garage {
+	width: 100%;
+	padding: 10px;
+}
+
+dialog#coin-shop .pet-edit {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+dialog#coin-shop .pet-edit input,
+dialog#coin-shop .pet-edit select {
+	padding: 4px 8px;
+	border: 1px solid var( --line );
+	border-radius: 8px;
+	background: var( --panel-solid );
+	color: var( --ink );
+	font: inherit;
+}
+
+dialog#coin-shop .pet-edit input {
+	width: 9em;
+}

@@ -73,7 +73,7 @@ export async function postVisit( token, { world = 'earth', start = null, globe =
 	}
 
 	const visit = typeof body.visit === 'string' ? body.visit : null;
-	if ( res.ok && typeof body.mapsKey === 'string' && body.mapsKey ) return { key: body.mapsKey, left: body.left, visit, ...typeof body.bonus === 'string' ? { bonus: body.bonus } : {} };
+	if ( res.ok && typeof body.mapsKey === 'string' && body.mapsKey ) return { key: body.mapsKey, left: body.left, visit, ...typeof body.bonus === 'string' ? { bonus: body.bonus } : {}, ...body.coinDrive === true ? { coinDrive: true } : {} };
 	if ( res.ok && ( body.free === true || body.moon === true ) ) return { free: true, world: typeof body.world === 'string' ? body.world : world, visit };
 	if ( res.status === 429 ) return { usedUp: true, retryAfter: Number( body.retryAfter ) || 0, reason: body.reason, visit };
 	if ( res.status === 403 ) return { robot: true };

@@ -122,6 +122,7 @@
     "test:build-account": "node --test scripts/test-build-account.mjs",
     "test:drive-worker": "node --test scripts/test-drive-worker.mjs",
     "test:drive-find-bonus": "node --test scripts/test-drive-find-bonus.mjs",
+    "test:drive-coins": "node --test scripts/test-drive-coins.mjs",
     "test:drive-ui": "node --test scripts/test-drive-ui.mjs",
     "test:drive-pro-ui": "node --test scripts/test-drive-pro-ui.mjs",
     "test:drive-seo": "node --test scripts/test-drive-seo.mjs",

@@ -47,7 +47,7 @@ const ICONS = {
 // whether a nickname can be picked now (a Worker and a visit). onGarage( reward ): open the
 // Garage (on a ride reward's ride); onNickname(): show where a nickname is picked; onTitle(): a new
 // title was picked. mode(): main.js's mode ('driving', 'globe'...).
-export function setUpProfile( { progress, player, canName = () => false, onGarage = () => {}, onNickname = () => {}, onTitle = () => {}, onAchievements = () => {}, onDiscoveries = () => {}, onMap = () => {}, discoveries = () => null, mode = () => 'globe' } ) {
+export function setUpProfile( { progress, player, canName = () => false, onGarage = () => {}, onNickname = () => {}, onTitle = () => {}, onAchievements = () => {}, onDiscoveries = () => {}, onMap = () => {}, onCoins = () => {}, coins = () => null, discoveries = () => null, mode = () => 'globe' } ) {
 
 	// --- driving: the bar and the pop-ups ---
 
@@ -55,8 +55,12 @@ export function setUpProfile( { progress, player, canName = () => false, onGarag
 	const hud = element( 'div', 'xp-hud' );
 	hud.setAttribute( 'role', 'img' );
 	hud.innerHTML = '<span class="xp-level"></span><span class="xp-bar"><i></i></span><span class="xp-count"></span>';
+	// The coins to spend (coins.js): beside the bar while driving, on the card on the globe.
+	const coinHud = element( 'span', 'coin-hud' );
+	coinHud.setAttribute( 'aria-live', 'off' );
 	const pops = element( 'div', 'xp-pops' );
 	pops.setAttribute( 'aria-live', 'polite' );
+	hud.append( coinHud );
 	driveUi.append( hud, pops );
 
 	function pop( { text, kind } ) {
@@ -207,7 +211,8 @@ export function setUpProfile( { progress, player, canName = () => false, onGarag
 		<p class="save-note small" hidden>Your progress is kept in this browser. <button type="button" class="link">Pick a nickname</button> to save it.</p>
 		<button type="button" class="achievements-open"><span aria-hidden="true">🏅</span> Achievements <span class="feat-count small"></span></button>
 		<button type="button" class="discoveries-open"><span aria-hidden="true">🔭</span> Discoveries <span class="finds-total small"></span></button>
-		<button type="button" class="map-open"><span aria-hidden="true">🗺️</span> Your map <span class="map-total small">Where you've driven</span></button>`;
+		<button type="button" class="map-open"><span aria-hidden="true">🗺️</span> Your map <span class="map-total small">Where you've driven</span></button>
+		<button type="button" class="coins-open"><span aria-hidden="true">🪙</span> Coins &amp; your garage <span class="coin-total small"></span></button>`;
 	panel.querySelector( '.osm' ).after( profile );
 	profile.querySelector( '.track-open' ).addEventListener( 'click', () => openTrack() );
 	profile.querySelector( '.achievements-open' ).addEventListener( 'click', () => onAchievements() );
@@ -215,6 +220,8 @@ export function setUpProfile( { progress, player, canName = () => false, onGarag
 	profile.querySelector( '.discoveries-open' ).addEventListener( 'click', () => onDiscoveries() );
 	// Your map (my-map.js): the Earth's areas and start spots driven.
 	profile.querySelector( '.map-open' ).addEventListener( 'click', () => onMap() );
+	// The coin shop (coin-shop.js): what coins buy, and the way to your garage on the Moon.
+	profile.querySelector( '.coins-open' ).addEventListener( 'click', () => onCoins() );
 	profile.querySelector( '.save-note button' ).addEventListener( 'click', () => onNickname() );
 	const select = profile.querySelector( 'select' );
 	const titleStatus = profile.querySelector( '.title-status' );
@@ -302,6 +309,7 @@ export function setUpProfile( { progress, player, canName = () => false, onGarag
 	// --- keeping it all up to date ---
 
 	let last = '';
+	let lastCoins = null;
 	function render() {
 
 		const { level, xp, next, into, span, fraction } = progress.progress;
@@ -309,9 +317,24 @@ export function setUpProfile( { progress, player, canName = () => false, onGarag
 		const me = player();
 		const pro = isPro();
 		const feats = getFeats().size;
-		const key = [ level, xp, title?.id, me?.name, progress.chosenTitle, progress.local, canName(), pro, feats ].join( '|' );
+		const coinCount = coins();
+		const key = [ level, xp, title?.id, me?.name, progress.chosenTitle, progress.local, canName(), pro, feats, coinCount ].join( '|' );
 		if ( key === last ) return;
 		last = key;
+		const coinWords = coinCount === null ? '' : coinCount.toLocaleString( 'en-CA' );
+		if ( coinCount !== null && lastCoins !== null && coinCount > lastCoins ) {
+
+			coinHud.classList.remove( 'up' );
+			void coinHud.offsetWidth;
+			coinHud.classList.add( 'up' );
+
+		}
+
+		lastCoins = coinCount;
+		coinHud.hidden = coinCount === null;
+		coinHud.textContent = `🪙 ${ coinWords }`;
+		coinHud.setAttribute( 'aria-label', `${ coinWords } coins` );
+		profile.querySelector( '.coin-total' ).textContent = coinCount === null ? '' : `${ coinWords } coins`;
 		const count = next === null ? `${ xp.toLocaleString( 'en-CA' ) } XP` : `${ into.toLocaleString( 'en-CA' ) } / ${ span.toLocaleString( 'en-CA' ) } XP`;
 
 		hud.querySelector( '.xp-level' ).textContent = `Lv ${ level }`;

@@ -132,6 +132,24 @@
 	text-shadow: 0 1px 4px rgba( 0, 0, 0, 0.8 );
 }
 
+/* The coins (coins.js), after the XP: gold, and a little bump as they go up (profile.js). */
+#drive-ui .coin-hud {
+	padding: 1px 6px;
+	border-radius: 6px;
+	background: rgba( 20, 16, 4, 0.55 );
+	color: #ffd23f;
+	font-variant-numeric: tabular-nums;
+	text-shadow: 0 1px 3px rgba( 0, 0, 0, 0.8 );
+}
+
+#drive-ui .coin-hud.up {
+	animation: coin-up 0.5s ease-out;
+}
+
+@keyframes coin-up {
+	30% { transform: scale( 1.25 ); }
+}
+
 #drive-ui .xp-pops {
 	position: fixed;
 	top: calc( 62px + env( safe-area-inset-top, 0px ) );

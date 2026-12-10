@@ -7,6 +7,7 @@ import { ACHIEVEMENTS, CLAIM_TALLY, TALLY_KM, findCounts, mergeTallies, reached 
 import { FIND_IDS } from './finds-data.js';
 import { setFeats } from './feats.js';
 import { storage } from './places.js';
+import { coinsOf } from './coins-rules.js';
 import { isPro } from './pro.js';
 import { OFF_EARTH } from './worlds.js';
 
@@ -311,7 +312,7 @@ export function createProgress( { worker, visit = () => null, player = () => nul
 
 			unsent.daily = true;
 			const streak = streakToday();
-			pop( `Daily bonus +${ Math.round( dailyXp( streak ) * multiplier() ) } XP${ streak > 1 ? ` · ${ streak } days in a row` : '' }`, 'bonus' );
+			pop( `Daily bonus +${ Math.round( dailyXp( streak ) * multiplier() ) } XP · 🪙 +${ coinsOf( dailyXp( streak ) * multiplier() ) }${ streak > 1 ? ` · ${ streak } days in a row` : '' }`, 'bonus' );
 
 		}
 
@@ -359,7 +360,7 @@ export function createProgress( { worker, visit = () => null, player = () => nul
 		if ( areaKm >= DISCOVER_KM && ! knows( here ) && ! unsent.areas.includes( here ) && ! onItsWay( 'areas', here ) ) {
 
 			unsent.areas.push( here );
-			pop( `New area +${ Math.round( XP.area * multiplier() ) } XP`, 'bonus' );
+			pop( `New area +${ Math.round( XP.area * multiplier() ) } XP · 🪙 +${ coinsOf( XP.area * multiplier() ) }`, 'bonus' );
 			changed();
 
 		}
@@ -368,7 +369,7 @@ export function createProgress( { worker, visit = () => null, player = () => nul
 		if ( spot && ! knows( `spot:${ spot.id }` ) && ! unsent.spots.includes( spot.id ) && ! onItsWay( 'spots', spot.id ) ) {
 
 			unsent.spots.push( spot.id );
-			pop( `${ spot.name } +${ Math.round( XP.spot * multiplier() ) } XP`, 'bonus' );
+			pop( `${ spot.name } +${ Math.round( XP.spot * multiplier() ) } XP · 🪙 +${ coinsOf( XP.spot * multiplier() ) }`, 'bonus' );
 			changed();
 
 		}
