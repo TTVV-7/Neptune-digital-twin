@@ -171,7 +171,38 @@ describe( 'World Drive: live planes and waves', () => {
 
 		for ( const { hit, wave, flat } of heights ) assert.ok( hit !== null && Math.abs( hit - ( flat + wave ) ) < 0.35, JSON.stringify( heights ) );
 		assert.ok( Math.max( ...heights.map( h => h.hit ) ) - Math.min( ...heights.map( h => h.hit ) ) > 0.02, JSON.stringify( heights ) );
+		// Riding them, the vehicle leans with their slope (main.js's tiltOnWaves): some lean, never past
+		// WAVE_TILT_MOST; off them, none.
+		const tilts = [];
+		for ( let i = 0; i < 6; i ++ ) {
+
+			tilts.push( await page.evaluate( () => ( { ...window.drive.driver.waveTilt, y: window.drive.driver.y } ) ) );
+			await page.waitForTimeout( 700 );
+
+		}
+		console.log( 'tilts', JSON.stringify( tilts ) );
+		assert.ok( tilts.every( t => Math.abs( t.pitch ) <= 0.14 && Math.abs( t.roll ) <= 0.14 ), JSON.stringify( tilts ) );
+		assert.ok( tilts.some( t => Math.abs( t.pitch ) + Math.abs( t.roll ) > 0.002 ), JSON.stringify( tilts ) );
 		await shot( page, 'waves-pad' );
+		// Extreme waves, from the pause menu: the chip says so (and the real sea), the surface is far
+		// higher; off again, the real sea back.
+		const highest = () => page.evaluate( () => Math.max( ...window.drive.liveWaves.waves.map( w => w.amp ) ) );
+		const real = await highest();
+		await page.keyboard.press( 'Escape' );
+		await page.locator( '#pause .extreme-waves-toggle' ).click();
+		await page.keyboard.press( 'Escape' );
+		await page.waitForFunction( () => window.drive.mode === 'driving' );
+		assert.equal( await page.evaluate( () => window.drive.liveWaves.extreme ), true );
+		await page.waitForFunction( () => document.querySelector( '#drive-ui .sea-chip' ).textContent.startsWith( '🌊 Extreme waves' ) );
+		assert.equal( ( await chips( page ) )[ 0 ], '🌊 Extreme waves · real 2.1 m waves from the WNW, every 17 s' );
+		await page.waitForTimeout( 7000 );
+		assert.ok( await highest() > 3 * real, JSON.stringify( [ real, await highest() ] ) );
+		assert.equal( await page.evaluate( () => localStorage.getItem( 'world-drive.extreme-waves' ) ), 'on' );
+		await shot( page, 'waves-extreme' );
+		await page.keyboard.press( 'Escape' );
+		await page.locator( '#pause .extreme-waves-toggle' ).click();
+		await page.keyboard.press( 'Escape' );
+		await page.waitForFunction( () => ! window.drive.liveWaves.extreme && document.querySelector( '#drive-ui .sea-chip' ).textContent.startsWith( '🌊 2.1' ) );
 		// Off the Earth it all goes.
 		await page.keyboard.press( 'KeyM' );
 		await page.waitForFunction( () => window.drive.mode === 'globe' );

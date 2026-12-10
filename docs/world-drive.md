@@ -2879,6 +2879,12 @@ On the Earth the sea moves with the real swell where you are, and real planes fl
   drawn, the sea is laid 0.3 m above it (`watchSurf` in `main.js`) so the waves show there too. At
   night the sea darkens and glints with the moon; by day it reflects the sky and the sun. A chip
   says it: "🌊 2.1 m waves from the WNW, every 17 s". With no data (a lake, an outage) the water stays still, as before.
+  Riding them, the vehicle leans with their slope six times over (`tiltOnWaves` in `main.js`, at
+  most 8°: a real swell's slope is under a degree), through the Driver's `waveTilt`.
+- **Extreme waves (everyone, off by default):** the pause menu's switch (kept on the device) makes
+  the sea four times as high (5 to 12 m) with 0.55 of the period, so far steeper (`extremeOf`), even
+  where there's no data; the chip says "🌊 Extreme waves · real …". No extra lean then: they're steep
+  enough to tilt it themselves.
 - **Planes (Supporter Pass holders and the owner):** every plane within 40 nautical miles, from
   adsb.lol, drawn by kind (light, small, jet, heavy, four-engined, helicopter) at its real height,
   heading, speed, climb and turn, moved between updates by dead reckoning. Red, green and white nav

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { FAILED, PLANES_FRESH, cellOf, getPlanes, getWaves, planesOf, wavesOf as wavesTable, wavesUrl } from '../worker/drive/live-feeds.js';
-import { CALM, MOST_HEIGHT, WAVE_COUNT, compass, foamOf, lightsAt, planeKind, planeNow, seaAt, seaWords, sheltered, shelterOf, surfaceAt, tailColour, wavesOf } from '../src/drive-app/feeds-rules.js';
+import { CALM, EXTREME, MOST_HEIGHT, WAVE_COUNT, compass, extremeOf, foamOf, lightsAt, planeKind, planeNow, seaAt, seaWords, sheltered, shelterOf, surfaceAt, tailColour, wavesOf } from '../src/drive-app/feeds-rules.js';
 
 const NOW = Date.UTC( 2026, 11, 10, 14, 20 );
 const MIN = 60e3;
@@ -234,6 +234,24 @@ describe( 'Page rules', () => {
 		assert.ok( high - low > 1.5 && high - low < 6, `${ low } ${ high }` );
 		assert.ok( Math.abs( 4 * Math.sqrt( sum2 / n ) - 2.15 ) < 0.9 );
 		assert.ok( foamOf( { height: 3, period: 5 } ) > foamOf( { height: 0.3, period: 3 } ) );
+
+	} );
+
+	test( 'extreme waves: four times as high and far steeper, from the real sea or a swell of their own', () => {
+
+		const real = { height: 2, period: 16, from: 290, swell: { height: 2, period: 16, from: 290 }, wind: null };
+		const big = extremeOf( real );
+		assert.equal( big.height, 8 );
+		assert.ok( Math.abs( big.swell.period - 16 * EXTREME.period ) < 1e-9 && big.swell.from === 290 );
+		const steep = waves => Math.max( ...waves.map( w => w.amp * 2 * Math.PI / w.length ) );
+		assert.ok( steep( wavesOf( big ) ) > 10 * steep( wavesOf( real ) ) );
+		// Never past EXTREME.most, never under EXTREME.least, and something with no sea at all.
+		assert.equal( extremeOf( { ...real, height: 5 } ).height, EXTREME.most );
+		assert.equal( extremeOf( { ...real, height: 0.3 } ).height, EXTREME.least );
+		const none = extremeOf( null );
+		assert.ok( none.height >= EXTREME.least && wavesOf( none ).length === WAVE_COUNT );
+		// Gerstner's loops still never close.
+		for ( const sea of [ big, none ] ) assert.ok( wavesOf( sea ).reduce( ( sum, w ) => sum + w.q * w.amp * 2 * Math.PI / w.length, 0 ) < 1 );
 
 	} );
 

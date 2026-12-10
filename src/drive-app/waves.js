@@ -1,5 +1,5 @@
 import { Color, MathUtils, Vector2, Vector3, Vector4 } from 'three';
-import { CALM, WAVE_COUNT, foamOf, seaAt, seaWords, sheltered, shelterOf, surfaceAt, wavesOf } from './feeds-rules.js';
+import { CALM, WAVE_COUNT, extremeOf, foamOf, seaAt, seaWords, sheltered, shelterOf, surfaceAt, wavesOf } from './feeds-rules.js';
 import { waterAtNow } from './sea.js';
 
 // Live waves on the open sea (docs/world-drive.md, "Live planes and waves"): sea.js's surface, out
@@ -22,6 +22,30 @@ const FADE = [ 140, 360 ];
 const REACH = 1600;
 // No waves: CALM's, each with no height.
 const STILL = wavesOf( CALM ).map( w => ( { ...w, amp: 0 } ) );
+const EXTREME_STORAGE = 'world-drive.extreme-waves';
+// (Storage can be off: private windows, a full disk.)
+function stored( key ) {
+
+	try {
+
+		return localStorage.getItem( key );
+
+	} catch {
+
+		return null;
+
+	}
+
+}
+function store( key, value ) {
+
+	try {
+
+		localStorage.setItem( key, value );
+
+	} catch {}
+
+}
 // Asked again this often (ms), and when the car is in another of the Worker's 1° cells.
 const AGAIN = 10 * 60e3;
 // A new sea eases in over this long (s).
@@ -165,8 +189,8 @@ const _sun = new Vector3();
 
 // sea: sea.js's; lights ({ sun }): the scene's; daylight: daylight.js's (how much day, the sky); api:
 // fetches the Worker's answer for ( lat, lon ), null for none (api.js); chip: its element (the sea's
-// words while out on it), or null.
-export function createWaves( { sea, lights, daylight, api, chip = null } ) {
+// words while out on it), or null; extremeBox: the pause menu's "Extreme waves" switch, or null.
+export function createWaves( { sea, lights, daylight, api, chip = null, extremeBox = null } ) {
 
 	patchSea( sea.mesh.material );
 	// The waves now, the ones being eased to, and how far that's gone.
@@ -176,6 +200,20 @@ export function createWaves( { sea, lights, daylight, api, chip = null } ) {
 	let eased = 1;
 	let state = { sea: null, cell: null, at: 0, asking: false, words: '' };
 	let time = 0;
+	// Extreme waves: kept on this device, off till it's switched on.
+	let extreme = stored( EXTREME_STORAGE ) === 'on';
+	if ( extremeBox ) {
+
+		extremeBox.checked = extreme;
+		extremeBox.addEventListener( 'change', () => {
+
+			extreme = extremeBox.checked;
+			store( EXTREME_STORAGE, extreme ? 'on' : 'off' );
+			use( state.sea );
+
+		} );
+
+	}
 
 	// The rays at the surface meet the waves (the same sum as the shader's, at the time it draws).
 	const flat = sea.mesh.raycast.bind( sea.mesh );
@@ -220,7 +258,7 @@ export function createWaves( { sea, lights, daylight, api, chip = null } ) {
 		if ( state.asking || ( cell === state.cell && performance.now() - state.at < AGAIN ) ) return;
 		state.cell = cell;
 		state.at = performance.now();
-		// (A big lake's surface: no wave model there, a light chop.)
+		// (A big lake's surface: no wave model there, still water.)
 		if ( lake ) {
 
 			use( null );
@@ -249,12 +287,14 @@ export function createWaves( { sea, lights, daylight, api, chip = null } ) {
 
 		// (A sea calmer than CALM, deep in a bay: CALM's chop, which a breeze there raises anyway. With
 		// no answer at all, a lake or a feed that's down, the water stays still, as it was before.)
-		const next = found && found.height >= CALM.height ? found : CALM;
+		// Extreme waves: whatever the sea, extremeOf's.
+		const next = extreme ? extremeOf( found ) : found && found.height >= CALM.height ? found : CALM;
+		const moving = extreme || !! found;
 		state.sea = found;
-		state.words = found ? seaWords( found ) : '';
-		uniforms.wvLook.value.y = found ? foamOf( next ) : 0;
-		uniforms.wvLook.value.z = found ? next.height : 0;
-		setWaves( found ? wavesOf( next ) : STILL );
+		state.words = extreme ? `🌊 Extreme waves${ found ? ` · real ${ seaWords( found ).slice( 3 ) }` : '' }` : found ? seaWords( found ) : '';
+		uniforms.wvLook.value.y = moving ? foamOf( next ) : 0;
+		uniforms.wvLook.value.z = moving ? next.height : 0;
+		setWaves( moving ? wavesOf( next ) : STILL );
 
 	}
 
@@ -310,6 +350,12 @@ export function createWaves( { sea, lights, daylight, api, chip = null } ) {
 
 		},
 
+		// Whether Extreme waves is on.
+		get extreme() {
+
+			return extreme;
+
+		},
 		// The sea now (seaAt's; null for a calm sea with no answer) and the waves (wavesOf's).
 		get sea() {
 

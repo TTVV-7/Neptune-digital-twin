@@ -1,4 +1,4 @@
-import { Color, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { Color, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { addLights, createGoogleTiles, createPlaceholderGround, recentreTiles } from '../world.js';
 import { ModelManager } from '../models.js';
 import { Driver } from '../drive.js';
@@ -191,6 +191,15 @@ const SURF_EVERY = 1;
 const SURF_AHEAD = [ 0, 30 ];
 const SURF_OPEN = 40;
 const SURF_ABOVE = 0.3;
+// Riding the live waves (tiltOnWaves): the vehicle leans with their slope under it WAVE_TILT times
+// over (a real swell's is under a degree, too little to see), at most WAVE_TILT_MOST rad more, eased
+// in at WAVE_TILT_EASE a second. Whether it's on the sea's own surface is looked at every
+// WAVE_TILT_EVERY s (a ray at the sea alone); WAVE_TILT_SPAN m either way is where the slope's taken.
+const WAVE_TILT = 6;
+const WAVE_TILT_MOST = 0.14;
+const WAVE_TILT_EASE = 4;
+const WAVE_TILT_EVERY = 0.25;
+const WAVE_TILT_SPAN = 3;
 const SEA_AHEAD = [ [ 1, 15 ], [ 3, 60 ] ];
 const SEA_MARGIN = 1.5;
 // Open to the water. Ground more than SEA_MARGIN under the sea in a coast's square isn't always its
@@ -569,6 +578,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const seaWatch = { in: 0, asked: false, ready: false, spot: null };
 	// watchSurf's next look (s).
 	const surfWatch = { in: 0 };
+	const tiltWatch = { in: 0, on: false, ray: new Raycaster( new Vector3(), new Vector3( 0, - 1, 0 ), 0, 4 ) };
 	// And the other worlds (body.js), each shown when it's picked: its ground, what hangs in its sky
 	// and its own sky (Mars's). Nothing of their files is fetched until then. Which world it is:
 	// worlds.js's id, 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos' or 'bennu'.
@@ -1271,7 +1281,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		chip: $( 'drive-ui' ).querySelector( '.planes-chip' ),
 	} );
 	const liveWaves = createWaves( {
-		sea, lights, daylight, chip: $( 'drive-ui' ).querySelector( '.sea-chip' ),
+		sea, lights, daylight, chip: $( 'drive-ui' ).querySelector( '.sea-chip' ), extremeBox: $( 'pause' ).querySelector( '.extreme-waves-toggle' ),
 		api: ( lat, lon ) => fetch( `/api/waves?lat=${ lat.toFixed( 3 ) }&lon=${ lon.toFixed( 3 ) }`, { credentials: 'same-origin' } ).then( res => res.status === 200 ? res.json() : null ),
 	} );
 	if ( supporter.on ) {
@@ -2864,6 +2874,40 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
+	// The vehicle on the live waves leans with them (WAVE_TILT): their slope under it, front to back
+	// and side to side, from waves.js's own sum, while it's on the sea's surface.
+	function tiltOnWaves( dt ) {
+
+		const d = driver;
+		const tilt = d.waveTilt ??= { pitch: 0, roll: 0 };
+		const riding = d.active && d.grounded && ! d.flying && ! d.air && sea.shown && ( !! liveWaves.sea || liveWaves.extreme );
+		if ( riding && ( tiltWatch.in -= dt ) <= 0 ) {
+
+			tiltWatch.in = WAVE_TILT_EVERY;
+			tiltWatch.ray.ray.origin.copy( enuToLocal( d.east, d.north, d.y + 2 ) );
+			tiltWatch.on = tiltWatch.ray.intersectObject( sea.mesh, false ).some( hit => Math.abs( hit.point.y - d.y ) < 0.3 );
+
+		}
+		let pitch = 0, roll = 0;
+		// (Extreme waves are steep enough to lean it by themselves: no more lean then.)
+		if ( riding && tiltWatch.on && ! liveWaves.extreme ) {
+
+			const rad = d.heading * MathUtils.DEG2RAD;
+			const fx = Math.sin( rad ), fz = Math.cos( rad );
+			const at = ( east, north ) => liveWaves.heightAt( - east, north );
+			const s = WAVE_TILT_SPAN;
+			const ahead = ( at( d.east + fx * s, d.north + fz * s ) - at( d.east - fx * s, d.north - fz * s ) ) / ( 2 * s );
+			const side = ( at( d.east + fz * s, d.north - fx * s ) - at( d.east - fz * s, d.north + fx * s ) ) / ( 2 * s );
+			pitch = MathUtils.clamp( Math.atan( ahead ) * ( WAVE_TILT - 1 ), - WAVE_TILT_MOST, WAVE_TILT_MOST );
+			roll = MathUtils.clamp( Math.atan( side ) * ( WAVE_TILT - 1 ), - WAVE_TILT_MOST, WAVE_TILT_MOST );
+
+		}
+		const ease = Math.min( 1, dt * WAVE_TILT_EASE );
+		tilt.pitch += ( pitch - tilt.pitch ) * ease;
+		tilt.roll += ( roll - tilt.roll ) * ease;
+
+	}
+
 	// watchSea's look round its spot (seaWatch's), for this frame: the water's surface laid there once
 	// it's known to be open to the water, with the vehicle still no lower than SEA_MARGIN under it (it
 	// may have gone on down a bed in the frames since).
@@ -3668,6 +3712,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// camera's lat and lon, its scene x and z).
 		livePlanes.update( dt, { car: onEarth } );
 		liveWaves.update( dt, { car: onEarth && driver.active ? { ...onEarth, x: - driver.east, z: driver.north } : null, sky: daySky } );
+		tiltOnWaves( dt );
 
 		// Our own Earth: on the globe, and from high up; never once Google's tiles are up.
 		testEarth.visible = ! offEarth() && ! tilesUp && ( state.mode === 'globe' || altitude > 20000 );

@@ -207,6 +207,21 @@ export function compass( degrees ) {
 
 }
 
+// Extreme waves (the pause menu's switch, for fun): the sea EXTREME.height times as high, its waves
+// EXTREME.period times the period (so far shorter and steeper), between EXTREME.least and
+// EXTREME.most m high; with no answer (a lake, a feed that's down), EXTREME_BASE's swell made so.
+export const EXTREME = { height: 4, period: 0.55, least: 5, most: 12 };
+export const EXTREME_BASE = { height: 1.5, period: 12, from: 285, swell: { height: 1.5, period: 12, from: 285 }, wind: null };
+
+export function extremeOf( sea ) {
+
+	const real = sea ?? EXTREME_BASE;
+	const grow = system => system && { ...system, height: system.height * EXTREME.height, period: system.period * EXTREME.period };
+	const height = Math.min( EXTREME.most, Math.max( EXTREME.least, real.height * EXTREME.height ) );
+	return { ...real, height, period: real.period * EXTREME.period, swell: grow( real.swell ), wind: grow( real.wind ) };
+
+}
+
 export function seaWords( sea ) {
 
 	const main = sea.swell && ( ! sea.wind || sea.swell.height >= sea.wind.height ) ? sea.swell : sea;
