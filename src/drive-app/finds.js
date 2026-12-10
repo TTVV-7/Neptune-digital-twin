@@ -1,7 +1,7 @@
 import './finds.css';
 import { putIcon } from './icons.js';
 import {
-	AdditiveBlending, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3,
+	AdditiveBlending, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector2, Vector3,
 } from 'three';
 import { FINDS_ON, FIND_DATA, KINDS, findOf } from './finds-data.js';
 import { RUSH, countsOf, unlockLine, unlockedBy } from './find-rewards.js';
@@ -54,6 +54,10 @@ const SMALL = {
 	bennu: { tall: [ 0.1, 12, 60 ], wide: [ 0.004, 0.8, 3 ], ring: 60, ringTall: 5, glow: 40 },
 };
 const scaleOf = world => SMALL[ world ] ?? { tall: TALL, wide: WIDE, ring: RING, ringTall: RING_TALL, glow: RING_GLOW };
+// A beacon's light fades out between these many times its narrowest half-width (the world's
+// `wide[ 1 ]`) from the camera, nothing nearer: a car inside one (16 m across close up, on most
+// worlds) would otherwise see the whole view through it.
+const NEAR_FADE = [ 1.5, 7.5 ];
 // The most beacons at once (finds within BEACONS: never near this many).
 const MOST = 24;
 // Not found: a warm gold; found: a pale cyan, faint.
@@ -249,24 +253,28 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		const geometry = new CylinderGeometry( 1, 1, 1, 8, 1, true ).translate( 0, 0.5, 0 );
 		geometry.setAttribute( 'tint', new InstancedBufferAttribute( new Float32Array( MOST * 4 ), 4 ) );
 		const material = new ShaderMaterial( {
-			uniforms: { time: { value: 0 } },
+			uniforms: { time: { value: 0 }, near: { value: new Vector2( ...NEAR_FADE ).multiplyScalar( scaleOf( world ).wide[ 1 ] ) } },
 			vertexShader: /* glsl */ `
 				attribute vec4 tint;
 				varying vec4 vTint;
 				varying float vUp;
+				varying vec3 vWorld;
 				#include <common>
 				#include <logdepthbuf_pars_vertex>
 				void main() {
 					vTint = tint;
 					vUp = position.y;
+					vWorld = ( modelMatrix * instanceMatrix * vec4( position, 1.0 ) ).xyz;
 					gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( position, 1.0 );
 					#include <logdepthbuf_vertex>
 				}
 			`,
 			fragmentShader: /* glsl */ `
 				uniform float time;
+				uniform vec2 near;
 				varying vec4 vTint;
 				varying float vUp;
+				varying vec3 vWorld;
 				#include <common>
 				#include <logdepthbuf_pars_fragment>
 				void main() {
@@ -274,7 +282,10 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 					// Brightest at the foot, fading to nothing at the top, with a slow pulse.
 					float fade = pow( 1.0 - clamp( vUp, 0.0, 1.0 ), 1.6 );
 					float pulse = 0.8 + 0.2 * sin( time * 2.4 - vUp * 6.0 );
-					gl_FragColor = vec4( vTint.rgb * fade * pulse * vTint.a, 1.0 );
+					// Gone close to the camera (NEAR_FADE), so a car at a find (put down on one, or driven up to
+					// a found one's landmark) isn't inside a wall of added light that washes out the view.
+					float close = smoothstep( near.x, near.y, distance( vWorld, cameraPosition ) );
+					gl_FragColor = vec4( vTint.rgb * fade * pulse * close * vTint.a, 1.0 );
 				}
 			`,
 			transparent: true,

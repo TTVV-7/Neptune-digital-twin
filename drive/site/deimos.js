@@ -187,7 +187,7 @@ export const DEIMOS_SITE = {
 	from: 'NASA\'s and JHU APL\'s maps',
 	// Its page, /deimos/.
 	title: 'Deimos Driving Game: Drive Mars\'s Smaller Moon in 3D',
-	description: 'A driving game on Deimos, the smaller moon of Mars, with Mars hanging in its sky: drive its dusty plains, its craters and its great southern hollow in 3D from NASA\'s maps.',
+	description: 'A driving game on Deimos, the smaller moon of Mars, with Mars hanging in its sky: drive its dusty plains, craters and great southern hollow in 3D from NASA\'s maps.',
 	social: 'Drive on Deimos, the Smaller Moon of Mars, in 3D',
 	cardAlt: 'Deimos in World Drive, with Mars in its sky: pick anywhere on it, drop in and drive',
 	lede: 'World Drive\'s globe turns to Deimos, the smaller and farther of Mars\'s two moons, a dusty rock about 15 km long: pick anywhere on it, drop in and drive, with Mars hanging big in the sky on the side that faces it. Its ground is where the real ground is, from the shape model made from NASA\'s Mars Reconnaissance Orbiter and Viking.',
