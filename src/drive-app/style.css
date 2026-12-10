@@ -2698,6 +2698,49 @@ body.touch #drive-ui .weather-chip {
 	padding: 3px 10px;
 }
 
+/* Live waves and planes (waves.js, planes.js): their chips, under the weather's (in its place when
+   there's no weather). */
+#drive-ui .feed-chips {
+	position: absolute;
+	top: 122px;
+	left: 50%;
+	transform: translateX( -50% );
+	display: flex;
+	gap: 6px;
+	pointer-events: none;
+}
+
+#drive-ui .weather-chip[hidden] + .feed-chips {
+	top: 88px;
+}
+
+#drive-ui .feed-chips > span {
+	padding: 4px 12px;
+	border-radius: 999px;
+	background: rgba( 20, 22, 28, 0.66 );
+	color: #fff;
+	font-weight: 600;
+	font-size: 13px;
+	white-space: nowrap;
+}
+
+#drive-ui .feed-chips > span[hidden] {
+	display: none;
+}
+
+body.touch #drive-ui .feed-chips {
+	top: 106px;
+}
+
+body.touch #drive-ui .weather-chip[hidden] + .feed-chips {
+	top: 76px;
+}
+
+body.touch #drive-ui .feed-chips > span {
+	font-size: 11px;
+	padding: 3px 9px;
+}
+
 .weather-lens {
 	position: fixed;
 	inset: 0;

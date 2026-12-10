@@ -1,4 +1,4 @@
-import { Color, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { Color, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { addLights, createGoogleTiles, createPlaceholderGround, recentreTiles } from '../world.js';
 import { ModelManager } from '../models.js';
 import { Driver } from '../drive.js';
@@ -16,6 +16,8 @@ import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
 import { createDaylight, patchNight } from './daylight.js';
+import { createPlanes } from './planes.js';
+import { createWaves } from './waves.js';
 import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
 import { RUSH, storedCounts } from './find-rewards.js';
@@ -181,6 +183,23 @@ const BEARINGS = 16;
 // for (once a drop-in) only once the ground looked at is lower than any water can be there
 // (HIGHEST_SEA, or a big lake whose box it's in) less SEA_MARGIN.
 const SEA_EVERY = 0.25;
+// Driving on Google's own water by the sea (watchSurf), so the live waves show there too: looked for
+// every SURF_EVERY s, under the vehicle and SURF_AHEAD m ahead, only with the live waves' answer of
+// a sea there, and only where it's open water SURF_OPEN m round (not a canal or a dock); the sea's
+// surface laid SURF_ABOVE m over Google's there.
+const SURF_EVERY = 1;
+const SURF_AHEAD = [ 0, 30 ];
+const SURF_OPEN = 40;
+const SURF_ABOVE = 0.3;
+// Riding the live waves (tiltOnWaves): the vehicle leans with their slope under it WAVE_TILT times
+// over (a real swell's is under a degree, too little to see), at most WAVE_TILT_MOST rad more, eased
+// in at WAVE_TILT_EASE a second. Whether it's on the sea's own surface is looked at every
+// WAVE_TILT_EVERY s (a ray at the sea alone); WAVE_TILT_SPAN m either way is where the slope's taken.
+const WAVE_TILT = 6;
+const WAVE_TILT_MOST = 0.14;
+const WAVE_TILT_EASE = 4;
+const WAVE_TILT_EVERY = 0.25;
+const WAVE_TILT_SPAN = 3;
 const SEA_AHEAD = [ [ 1, 15 ], [ 3, 60 ] ];
 const SEA_MARGIN = 1.5;
 // Open to the water. Ground more than SEA_MARGIN under the sea in a coast's square isn't always its
@@ -557,6 +576,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// the map have been asked for since the drop-in, and have come (or failed to); and the spot it's
 	// looking round to see that it's open to the water (see OPEN_RAYS), or null.
 	const seaWatch = { in: 0, asked: false, ready: false, spot: null };
+	// watchSurf's next look (s).
+	const surfWatch = { in: 0 };
+	const tiltWatch = { in: 0, on: false, ray: new Raycaster( new Vector3(), new Vector3( 0, - 1, 0 ), 0, 4 ) };
 	// And the other worlds (body.js), each shown when it's picked: its ground, what hangs in its sky
 	// and its own sky (Mars's). Nothing of their files is fetched until then. Which world it is:
 	// worlds.js's id, 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos' or 'bennu'.
@@ -1250,6 +1272,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		scene, camera, renderer, driver, lights, base: lightBase, supporter,
 		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
 		pause: $( 'pause' ), chip: $( 'drive-ui' ).querySelector( '.weather-chip' ), openPass,
+	} );
+	// Live planes on the Earth, for supporters (planes.js: the aircraft really flying near the car,
+	// their lights at night), and the open sea's live waves, for everyone (waves.js: the real sea's
+	// height, period and way there this hour, which the vehicle rides).
+	const livePlanes = createPlanes( {
+		scene, earth, ellipsoid, camera, daylight, supporter, pause: $( 'pause' ), openPass,
+		chip: $( 'drive-ui' ).querySelector( '.planes-chip' ),
+	} );
+	const liveWaves = createWaves( {
+		sea, lights, daylight, chip: $( 'drive-ui' ).querySelector( '.sea-chip' ), extremeBox: $( 'pause' ).querySelector( '.extreme-waves-toggle' ),
+		api: ( lat, lon ) => fetch( `/api/waves?lat=${ lat.toFixed( 3 ) }&lon=${ lon.toFixed( 3 ) }`, { credentials: 'same-origin' } ).then( res => res.status === 200 ? res.json() : null ),
 	} );
 	if ( supporter.on ) {
 
@@ -2790,6 +2823,91 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
+	// Each frame while driving on the Earth with none of sea.js's water round the vehicle: every
+	// SURF_EVERY s, whether it's on Google's own water by the sea, or about to be (SURF_AHEAD), and if
+	// so the sea's surface laid SURF_ABOVE m over that water, so that the live waves (waves.js) are
+	// there to ride and see as they are out on the open sea. Google draws the water by a coast flat
+	// as a table, at its own height, which can be metres from the sea's height as sea.js has it
+	// (see sea.js), so it's laid over Google's water there rather than at that height: everywhere
+	// else round about, the land is over it and hides it. Only on the sea's squares and its coasts'
+	// on sea.js's map (not a lake's, nor a river's far inland): a harbour or a bay out of the swell's
+	// way is sheltered from it (feeds-rules.js's shelterOf).
+	function watchSurf( dt ) {
+
+		if ( offEarth() || ! driver.active || sea.shown || ! state.place || bare || ! liveWaves.sea ) return;
+		if ( ( surfWatch.in -= dt ) > 0 ) return;
+		surfWatch.in = SURF_EVERY;
+		const d = driver;
+		const rad = d.course * MathUtils.DEG2RAD;
+		for ( const ahead of SURF_AHEAD ) {
+
+			const east = d.east + Math.sin( rad ) * ahead;
+			const north = d.north + Math.cos( rad ) * ahead;
+			const level = water.at( east, north, d.y + 2 );
+			if ( level === null || level === undefined ) continue;
+			const open = [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ].every( ( [ e, n ] ) => {
+
+				const there = water.at( east + e * SURF_OPEN, north + n * SURF_OPEN, d.y + 2 );
+				return there !== null && there !== undefined && Math.abs( there - level ) < 0.5;
+
+			} );
+			if ( ! open ) continue;
+			const { lat, lon } = localToLatLon( enuToLocal( east, north, 0 ), state.place );
+			const here = waterAtNow( lat, lon );
+			// (The map's fetched the first time it's wanted: looked at again next time.)
+			if ( ! here ) waterAt( lat, lon );
+			if ( here?.kind !== 'sea' && here?.kind !== 'coast' ) continue;
+			// (The sea's height there: its table's fetched the first time too.)
+			const place = state.place;
+			surfWatch.in = Infinity;
+			seaLevel( lat, lon ).then( geoid => {
+
+				surfWatch.in = SURF_EVERY;
+				if ( state.place !== place || sea.shown || ! driver.active || offEarth() ) return;
+				const over = level + SURF_ABOVE + curve( east, north ) + place.height - geoid;
+				sea.start( { lat: place.lat, lon: place.lon, height: place.height, over, east, north } );
+
+			} );
+			return;
+
+		}
+
+	}
+
+	// The vehicle on the live waves leans with them (WAVE_TILT): their slope under it, front to back
+	// and side to side, from waves.js's own sum, while it's on the sea's surface.
+	function tiltOnWaves( dt ) {
+
+		const d = driver;
+		const tilt = d.waveTilt ??= { pitch: 0, roll: 0 };
+		const riding = d.active && d.grounded && ! d.flying && ! d.air && sea.shown && ( !! liveWaves.sea || liveWaves.extreme );
+		if ( riding && ( tiltWatch.in -= dt ) <= 0 ) {
+
+			tiltWatch.in = WAVE_TILT_EVERY;
+			tiltWatch.ray.ray.origin.copy( enuToLocal( d.east, d.north, d.y + 2 ) );
+			tiltWatch.on = tiltWatch.ray.intersectObject( sea.mesh, false ).some( hit => Math.abs( hit.point.y - d.y ) < 0.3 );
+
+		}
+		let pitch = 0, roll = 0;
+		// (Extreme waves are steep enough to lean it by themselves: no more lean then.)
+		if ( riding && tiltWatch.on && ! liveWaves.extreme ) {
+
+			const rad = d.heading * MathUtils.DEG2RAD;
+			const fx = Math.sin( rad ), fz = Math.cos( rad );
+			const at = ( east, north ) => liveWaves.heightAt( - east, north );
+			const s = WAVE_TILT_SPAN;
+			const ahead = ( at( d.east + fx * s, d.north + fz * s ) - at( d.east - fx * s, d.north - fz * s ) ) / ( 2 * s );
+			const side = ( at( d.east + fz * s, d.north - fx * s ) - at( d.east - fz * s, d.north + fx * s ) ) / ( 2 * s );
+			pitch = MathUtils.clamp( Math.atan( ahead ) * ( WAVE_TILT - 1 ), - WAVE_TILT_MOST, WAVE_TILT_MOST );
+			roll = MathUtils.clamp( Math.atan( side ) * ( WAVE_TILT - 1 ), - WAVE_TILT_MOST, WAVE_TILT_MOST );
+
+		}
+		const ease = Math.min( 1, dt * WAVE_TILT_EASE );
+		tilt.pitch += ( pitch - tilt.pitch ) * ease;
+		tilt.roll += ( roll - tilt.roll ) * ease;
+
+	}
+
 	// watchSea's look round its spot (seaWatch's), for this frame: the water's surface laid there once
 	// it's known to be open to the water, with the vehicle still no lower than SEA_MARGIN under it (it
 	// may have gone on down a bed in the frames since).
@@ -3528,6 +3646,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// bed of the sea, it's laid there.
 		if ( driver.active ) sea.follow( driver.east, driver.north, driver.y );
 		watchSea( dt );
+		watchSurf( dt );
 		if ( state.mode === 'driving' && driver.active ) {
 
 			progress.drive( dt, driven() );
@@ -3559,6 +3678,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		globe.ellipsoid.getPositionToCartographic( _p, carto );
 		const under = recentring() ? body().heightAt( carto.lat * MathUtils.RAD2DEG, carto.lon * MathUtils.RAD2DEG ) : null;
 		const altitude = carto.height - ( under ?? state.place?.height ?? 0 );
+		let daySky = null;
 		if ( offEarth() ) {
 
 			scene.background = body().stars;
@@ -3576,7 +3696,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const space = MathUtils.smoothstep( altitude, ...SKY_BELOW );
 			const pivot = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active ? state.entry?.pivot : null;
 			const car = pivot ? { position: pivot.getWorldPosition( _carAt ), ahead: enuToLocal( Math.sin( driver.heading * MathUtils.DEG2RAD ), Math.cos( driver.heading * MathUtils.DEG2RAD ), 0, _carAhead ) } : null;
-			const daySky = daylight.update( { camera, altitude, car } );
+			daySky = daylight.update( { camera, altitude, car } );
 			scene.background = daySky && space < 1 ? sky.lerpColors( daySky, SPACE, space ) : null;
 			globe.air.material.uniforms.sun.value.copy( daylight.way );
 			globe.air.material.uniforms.lit.value = daylight.on ? 1 : 0;
@@ -3586,7 +3706,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		flightStick.update();
 		// Live weather, where the camera is while driving on the Earth, paused too, its switches being
 		// in the pause menu (weather.js): none elsewhere.
-		weather.update( dt, { car: ( state.mode === 'driving' && driver.active || state.mode === 'paused' ) && ! offEarth() ? { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG } : null, altitude } );
+		const onEarth = ( state.mode === 'driving' && driver.active || state.mode === 'paused' ) && ! offEarth() ? { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG } : null;
+		weather.update( dt, { car: onEarth, altitude } );
+		// Live planes round the camera, and the open sea's waves round the vehicle (its place: the
+		// camera's lat and lon, its scene x and z).
+		livePlanes.update( dt, { car: onEarth } );
+		liveWaves.update( dt, { car: onEarth && driver.active ? { ...onEarth, x: - driver.east, z: driver.north } : null, sky: daySky } );
+		tiltOnWaves( dt );
 
 		// Our own Earth: on the globe, and from high up; never once Google's tiles are up.
 		testEarth.visible = ! offEarth() && ! tilesUp && ( state.mode === 'globe' || altitude > 20000 );
@@ -3762,6 +3888,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		scene, camera, renderer, globe,
 		// Day and night on the Earth (daylight.js).
 		daylight,
+		// Live planes and the open sea's live waves (planes.js, waves.js).
+		livePlanes, liveWaves,
 		// Rocket mode's flight while one's on (rocket.js), its picker, and the way to launch one.
 		get rocket() {
 

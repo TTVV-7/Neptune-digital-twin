@@ -148,6 +148,8 @@
     "test:drive-realistic": "node --test scripts/test-drive-realistic.mjs",
     "test:drive-wait-art": "node --test scripts/test-drive-wait-art.mjs",
     "test:drive-weather": "node --test scripts/test-drive-weather.mjs",
+    "test:drive-feeds": "node --test scripts/test-drive-feeds.mjs",
+    "test:drive-feeds-ui": "node --test scripts/test-drive-feeds-ui.mjs",
     "test:drive-daylight": "node --test scripts/test-drive-daylight.mjs",
     "test:drive-weather-ui": "node --test scripts/test-drive-weather-ui.mjs",
     "test:drive-boulders": "node --test scripts/test-drive-boulders.mjs",

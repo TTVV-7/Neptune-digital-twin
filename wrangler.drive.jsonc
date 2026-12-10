@@ -121,6 +121,15 @@
 		// And at most this many of them for each visitor (an address, an IPv6 one by its /48, or a
 		// Build account through the MCP server), so one script can't use up everyone's day.
 		"GEOCODE_PER_VISITOR": "30",
+		// Live planes and waves on the Earth (worker/drive/live-feeds.js; docs/world-drive.md, "Live
+		// planes and waves"). Planes come from adsb.lol's open data API: 500 lookups a day without a
+		// key (1,000 with its free key, set as the ADSB_LOL_API_KEY secret), and one lookup serves
+		// everyone in a 0.5° cell for 30 s. PLANES_FOR: "supporters" (the Supporter Pass and the owner,
+		// as Live weather) or "everyone". Waves come from NOAA's WaveWatch III model (free), one lookup
+		// a 1° cell an hour. Past a cap, no planes (or a calm sea) until midnight UTC.
+		"PLANES_FOR": "supporters",
+		"PLANES_DAILY_CAP": "450",
+		"WAVES_DAILY_CAP": "2000",
 		// Google AdSense (docs/world-drive.md, "Ads"): one banner on the globe, never while driving and
 		// never for a supporter. ADSENSE_CLIENT is the publisher id, "ca-pub-" and 16 digits (public);
 		// empty, no ads at all: nothing about them is loaded or shown, and /ads.txt is a 404.
@@ -208,7 +217,11 @@
 		// DWGs converted to DXF (worker/drive/dwg.js: CloudConvert, or Autodesk), by account: each one
 		// not converted before costs credits and holds a request open while it runs, so at most 4 a minute
 		// (and DWG_PER_ACCOUNT_DAILY, 20, and DWG_DAILY, 200, a day, counted in D1).
-		{ "name": "DWG_CONVERTS", "namespace_id": "4809", "simple": { "limit": 4, "period": 60 } }
+		{ "name": "DWG_CONVERTS", "namespace_id": "4809", "simple": { "limit": 4, "period": 60 } },
+		// A visit's asks for live planes and waves (worker/drive/live-feeds.js), by the challenges'
+		// keyed hash of the address: a page asks for planes every 30 s and waves every few minutes, so
+		// 12 a minute leaves room for a drop-in somewhere else, and turns a script away before D1.
+		{ "name": "LIVE_FEEDS", "namespace_id": "4810", "simple": { "limit": 12, "period": 60 } }
 	],
 	"migrations": [
 		{ "tag": "v1", "new_sqlite_classes": [ "DriveLimits" ] },

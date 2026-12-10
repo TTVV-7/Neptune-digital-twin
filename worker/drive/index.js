@@ -16,6 +16,7 @@ import { live, liveToday, online } from './live.js';
 import { adminStats, countVisit, postStats } from './stats.js';
 import { isAdmin } from './admin.js';
 import { getWeather } from './weather.js';
+import { getPlanes, getWaves } from './live-feeds.js';
 import { buildApi, isBuildApi } from './build.js';
 import { adminComp, adminComps } from './billing.js';
 import { adminBuildCustomer, adminBuildStats } from './build-stats.js';
@@ -132,6 +133,12 @@ export { DriveRoom } from './live.js';
 //                         billed); never sent to a page. Unset, there's no weather. WEATHER_DAILY_CAP
 //                         the most uncached lookups a UTC day from everyone together (1000 if
 //                         unset), WEATHER_PER_ACCOUNT from one account (100 if unset)
+//   ADSB_LOL_API_KEY      a secret, optional: an adsb.lol API key for live planes (live-feeds.js),
+//                         sent as its x-api-key; unset, its keyless 500 lookups a day. PLANES_FOR
+//                         "everyone" answers anyone, else (unset) supporters and the owner only.
+//                         PLANES_DAILY_CAP the most uncached plane lookups a UTC day (450 if unset),
+//                         WAVES_DAILY_CAP the waves' (NOAA's WaveWatch III; 2000 if unset), and the
+//                         LIVE_FEEDS rate limiter binding: one address's asks for either a minute
 //   GOOGLE_TILES_KEY      a secret, optional: the server's own key for the Map Tiles API, for the
 //                         MCP server's view_site (site-view.js); unset, it uses the Maps key
 //   CLOUDCONVERT_API_KEY  a secret, optional: a CloudConvert API key, for World Drive Build's DWG
@@ -188,6 +195,9 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/live', handler: live },
 	{ method: 'GET', path: '/api/online', handler: online },
 	{ method: 'GET', path: '/api/weather', handler: context => getWeather( context, weatherWho ) },
+	// Live planes (for supporters, unless PLANES_FOR is "everyone") and live waves (live-feeds.js).
+	{ method: 'GET', path: '/api/planes', handler: context => getPlanes( context, weatherWho ) },
+	{ method: 'GET', path: '/api/waves', handler: getWaves },
 	{ method: 'POST', path: '/api/stats', handler: postStats },
 	{ method: 'GET', path: '/api/admin/stats', handler: adminStats },
 	{ method: 'POST', path: '/api/admin/reset-link', handler: adminResetLink },

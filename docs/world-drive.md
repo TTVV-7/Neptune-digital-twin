@@ -2867,6 +2867,49 @@ Tested by `npm run test:drive-weather` (the Worker over an in-memory D1 with Ope
 the page's rules), `npm run test:drive-surface` and `npm run test:drive-plane` (the wind's push), and
 `npm run test:drive-weather-ui` (the page, /api/weather answered by the test).
 
+## Live waves and planes
+
+On the Earth the sea moves with the real swell where you are, and real planes fly overhead.
+
+- **Waves (everyone):** near the car, the sea (`src/drive-app/sea.js`) is moved by six Gerstner
+  waves (`src/drive-app/waves.js`) built from NOAA's WaveWatch III model for the nearest half-degree
+  point: the swell's and the wind waves' height, period and direction (`wavesOf` in
+  `src/drive-app/feeds-rules.js`). The car rides them (the sea's raycast adds the wave height).
+  Bays and harbours are sheltered by the land upwind on the sea mask (`shelterOf`), so San
+  Francisco Bay is far calmer than the open Pacific. Near a coast, where Google's own flat water is
+  drawn, the sea is laid 0.3 m above it (`watchSurf` in `main.js`) so the waves show there too. At
+  night the sea darkens and glints with the moon; by day it reflects the sky and the sun. A chip
+  says it: "🌊 2.1 m waves from the WNW, every 17 s". With no data (a lake, an outage) the water stays still, as before.
+  Riding them, the vehicle leans with their slope six times over (`tiltOnWaves` in `main.js`, at
+  most 8°: a real swell's slope is under a degree), through the Driver's `waveTilt`.
+- **Extreme waves (everyone, off by default):** the pause menu's switch (kept on the device) makes
+  the sea four times as high (5 to 12 m) with 0.55 of the period, so far steeper (`extremeOf`), even
+  where there's no data; the chip says "🌊 Extreme waves · real …". No extra lean then: they're steep
+  enough to tilt it themselves.
+- **Planes (Supporter Pass holders and the owner):** every plane within 40 nautical miles, from
+  adsb.lol, drawn by kind (light, small, jet, heavy, four-engined, helicopter) at its real height,
+  heading, speed, climb and turn, moved between updates by dead reckoning. Red, green and white nav
+  lights, the red beacon, white strobes, landing lights below 3 km, and contrails above 7.8 km by
+  day. The pause menu's "Live planes overhead" switch turns them off; others see a ⭐ there that
+  opens the pass's sheet. A chip counts those within 30 km.
+- **Where they come from:** `GET /api/waves` and `GET /api/planes` (`worker/drive/live-feeds.js`).
+  - **Sources:** NOAA CoastWatch ERDDAP's `NWW3_Global_Best` (free to use and redistribute) and
+    adsb.lol's `/v2/point` (ODbL 1.0, credited on the About page). Neither has CORS, hence the Worker.
+  - **Caching:** one lookup a 1° cell an hour for waves, one a half-degree cell every 30 s for
+    planes, shared by everyone in it (D1's `feed_cells`, migration `0030_live_feeds.sql`). A failed
+    lookup is remembered for 5 minutes.
+  - **Caps:** `WAVES_DAILY_CAP` (2,000) and `PLANES_DAILY_CAP` (450) uncached lookups a UTC day
+    (`feed_days`), and the `LIVE_FEEDS` rate limit (12 a minute a visitor). Past them it's 204: calm
+    sea, no planes, never an error.
+  - **Who:** `PLANES_FOR` is `supporters`; set it to `everyone` to show planes to all.
+- **Setup (optional):** adsb.lol allows about 500 lookups a day per address without a key, and
+  Workers may share addresses. Its free key raises that:
+  `npx wrangler secret put ADSB_LOL_API_KEY --config wrangler.drive.jsonc`.
+
+Tested by `npm run test:drive-feeds` (the Worker over an in-memory D1 with the sources stubbed, and
+the page's rules) and `npm run test:drive-feeds-ui` (the page with real data captured off San
+Francisco in `scripts/fixtures/live-feeds-sf.json`).
+
 ## Driving on the far worlds
 
 The Moon, Mars, Vesta and Ceres drive on loose dust, not the Earth's roads (design:

@@ -778,6 +778,9 @@ export class Driver {
 		// to look next.
 		this.floats = !! spec.floats;
 		this.onWater = false;
+		// More lean on the live waves (World Drive's waves.js, set by its main.js; rad, added to the
+		// pitch and roll the ground gives it): none elsewhere.
+		this.waveTilt = { pitch: 0, roll: 0 };
 		this.wetIn = 0;
 		// A new ride, or a new place, is a new run.
 		if ( this.launch && this.scored !== entry ) {
@@ -1355,7 +1358,7 @@ export class Driver {
 		const roll = this.body ? this.body.roll.value : 0;
 		const lift = this.body ? this.wheelbase / 2 * Math.abs( Math.sin( pitch ) ) + this.width * 0.4 * Math.abs( Math.sin( roll ) ) : 0;
 		enuToLocal( this.east, this.north, this.y + lift, pivot.position );
-		pivot.rotation.set( this.pitch + pitch, headingToYaw( this.heading ), this.roll + roll, 'YXZ' );
+		pivot.rotation.set( this.pitch + pitch + ( this.waveTilt?.pitch ?? 0 ), headingToYaw( this.heading ), this.roll + roll + ( this.waveTilt?.roll ?? 0 ), 'YXZ' );
 		if ( ! this.air ) return;
 		_c.copy( this.centre ).applyQuaternion( pivot.quaternion ).add( pivot.position );
 		pivot.quaternion.multiply( this.air.q );
