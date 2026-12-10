@@ -53,13 +53,16 @@ function defaultName( kind ) {
 
 }
 
-// The pets of `owned` (ids bought) at `level`, standing in the garage's frame (W, D, H its size),
-// and a function to move them each frame: tick( dt, car ), car the car's place in that frame or null.
-export function makePets( owned, level, { W, D, H } ) {
+// The pets of `owned` (ids bought) at `level`, standing in the garage's frame (W, D, H its size;
+// roof: where on it the cat sits, [ x, y, z ], if not the shed's flat roof), and a function to move
+// them each frame: tick( dt, car ), car the car's place in that frame or null.
+export function makePets( owned, level, { W, D, H, roof = null } ) {
 
 	const group = new Group();
 	group.name = 'pets';
 	const age = petAge( level );
+	// The yard is out in front of the door, wherever that is (YARD is for the 14 m shed).
+	const dz = - ( D / 2 - 7 );
 	const settings = petSettings();
 	const movers = [];
 	let seed = 1;
@@ -90,14 +93,14 @@ export function makePets( owned, level, { W, D, H } ) {
 		if ( pet.kind === 'cat' ) {
 
 			// On the roof, by the front edge, looking out.
-			holder.position.set( W / 4, H + 0.4, - D / 2 + 1.2 );
+			holder.position.set( ...( roof ?? [ W / 4, H + 0.4, - D / 2 + 1.2 ] ) );
 			holder.rotation.y = Math.PI;
 			movers.push( { kind: 'cat', holder, body, t: 0 } );
 
 		} else {
 
-			holder.position.set( pet.kind === 'pup' ? - 3 : 3, 0, - 11 );
-			movers.push( { kind: pet.kind, holder, body, t: seed * 1.7, goal: pick( seed ++ ), wait: 0, speed: pet.kind === 'pup' ? 2.2 : 1.4 } );
+			holder.position.set( pet.kind === 'pup' ? - 3 : 3, 0, - 11 + dz );
+			movers.push( { kind: pet.kind, holder, body, t: seed * 1.7, goal: pick( seed ++, dz ), wait: 0, speed: pet.kind === 'pup' ? 2.2 : 1.4 } );
 
 		}
 
@@ -150,7 +153,7 @@ export function makePets( owned, level, { W, D, H } ) {
 					mover.wait -= dt;
 					if ( mover.wait <= 0 ) {
 
-						mover.goal = pick( seed ++ );
+						mover.goal = pick( seed ++, dz );
 						mover.wait = 1 + ( seed * 0.37 % 1 ) * 3;
 
 					}
@@ -171,13 +174,13 @@ export function makePets( owned, level, { W, D, H } ) {
 
 }
 
-// A spot in the yard, from a seed.
-function pick( seed ) {
+// A spot in the yard, from a seed (dz: how much further out the front of a bigger garage is).
+function pick( seed, dz = 0 ) {
 
 	const r = n => ( Math.sin( seed * 12.9898 + n * 78.233 ) * 43758.5453 ) % 1;
 	const a = Math.abs( r( 1 ) );
 	const b = Math.abs( r( 2 ) );
-	return new Vector3( YARD.x[ 0 ] + a * ( YARD.x[ 1 ] - YARD.x[ 0 ] ), 0, YARD.z[ 0 ] + b * ( YARD.z[ 1 ] - YARD.z[ 0 ] ) );
+	return new Vector3( YARD.x[ 0 ] + a * ( YARD.x[ 1 ] - YARD.x[ 0 ] ), 0, dz + YARD.z[ 0 ] + b * ( YARD.z[ 1 ] - YARD.z[ 0 ] ) );
 
 }
 

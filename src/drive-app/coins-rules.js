@@ -55,6 +55,21 @@ export const DECOR = [
 	{ id: 'decor-gold', name: 'Gold door', does: 'A gold garage door', price: 400, icon: '🏆' },
 ];
 
+// Garage upgrades (home-garage.js; Tom, 2026-12-10): the garage starts as a plain shed, and coins
+// buy a bigger building for it, made with hi3D (drive/public/garages/). The best one bought is the
+// one that stands; the decorations go on whichever it is. Bought once each, in any order.
+export const HOMES = [
+	{ id: 'home-garage', name: 'Lunar garage', does: 'A proper garage in white and orange, with a solar panel and an antenna', price: 600, icon: '🏠' },
+	{ id: 'home-hangar', name: 'Dome hangar', does: 'A big hangar with a glowing door, joined to a dome by an airlock', price: 1500, icon: '🛖' },
+];
+
+// The building that stands for `owned` (ids bought): the dearest upgrade bought, or null (the shed).
+export function homeOf( owned ) {
+
+	return [ ...HOMES ].reverse().find( item => owned?.has( item.id ) ) ?? null;
+
+}
+
 // Pets (pets.js; Tom, 2026-12-10): they live by your garage on the Moon and grow up as your level
 // does. The pup is free to adopt; the others cost coins; each is adopted once. Their wear (WEAR) is
 // bought once and put on any of them (which pet wears what, and their names, are kept in this
@@ -130,6 +145,7 @@ export const LOOKS = REWARDS.filter( reward => reward.kind === 'look' ).map( rew
 const BY_ID = new Map( [
 	[ EARTH_DRIVE, { id: EARTH_DRIVE, name: 'Bonus Earth drive', price: DRIVE_PRICE, kind: 'drive' } ],
 	...DECOR.map( item => [ item.id, { ...item, kind: 'decor' } ] ),
+	...HOMES.map( item => [ item.id, { ...item, kind: 'home' } ] ),
 	...PETS.map( item => [ item.id, { ...item, pet: item.kind, kind: 'pet' } ] ),
 	...WEAR.map( item => [ item.id, { ...item, kind: 'wear' } ] ),
 	...LOOKS.map( item => [ item.id, { ...item, kind: 'look' } ] ),
@@ -137,8 +153,8 @@ const BY_ID = new Map( [
 	...BASE.map( item => [ item.id, { ...item, kind: 'base' } ] ),
 ] );
 
-// The item with this id ({ id, name, price, kind: 'drive', 'decor', 'pet', 'wear', 'look' or
-// 'base' }), or null.
+// The item with this id ({ id, name, price, kind: 'drive', 'decor', 'home', 'pet', 'wear', 'look'
+// or 'base' }), or null.
 export function itemOf( id ) {
 
 	return typeof id === 'string' ? BY_ID.get( id ) ?? null : null;

@@ -119,7 +119,7 @@ export const METRICS = {
 	// the globe, or by driving into the garage), "Go to my garage" pressed, the garage driven into,
 	// and buys by kind (a bonus Earth drive, a decoration, a Garage look, a pet, a pet's clothes) or
 	// tried without the coins.
-	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_base', 'poor' ] ), most: 40 },
+	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_base', 'buy_home', 'poor' ] ), most: 40 },
 	// Your Moon base (base.js, moon-base.js): a harvest (greenhouse or helium-3), a tank of ice picked
 	// up at a drill and sold at the garage, and collecting turned away by the day's cap.
 	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap' ] ), most: 40 },
