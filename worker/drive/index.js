@@ -459,7 +459,7 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 	const key = mapsKey( env );
 	if ( ! key ) throw new HttpError( 503, 'Maps are off today' );
 
-	const { supporter, admin } = await whoIsVisiting( { request, env, url, now } );
+	const { supporter, admin, account } = await whoIsVisiting( { request, env, url, now } );
 	if ( admin ) {
 
 		ctx?.waitUntil?.( countVisit( env, now, 'owner', { ...again, country } ) );
@@ -476,7 +476,11 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 		daily: supporter ? null : setting( env.DAILY_VISITS, 500 ),
 		perVisitor: supporter ? setting( env.PER_VISITOR_DAILY_SUPPORTER, 30 ) : setting( env.PER_VISITOR_DAILY, 1 ),
 	};
-	let outcome = await limits.visit( supporter ? `account:${ supporter.id }` : addressOf( request ), caps );
+	// A free player signed in (not a guest account) is counted by their account, and their address
+	// may have PER_ADDRESS_DAILY such drives a day in all: on an address many share (a household's, a
+	// school's, a phone carrier's), one player's free drive doesn't use up everyone else's.
+	const free = ! supporter && account ? { account: `account:${ account.id }`, perAddress: Math.max( caps.perVisitor, setting( env.PER_ADDRESS_DAILY, 3 ) ) } : {};
+	let outcome = await limits.visit( supporter ? `account:${ supporter.id }` : addressOf( request ), { ...caps, ...free } );
 	// Over the address's own cap, a player who has found every Discovery on a world (find-bonus.js)
 	// has a bonus drive for it, once; failing that, one bought with coins (coins.js) is taken: one
 	// more for the address today either way (BONUS_A_DAY), the day's cap for everyone still counted.
@@ -491,7 +495,7 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 		if ( ! bonus ) coinDrive = await takeCoinDrive( db, player, now );
 		if ( bonus || coinDrive ) {
 
-			outcome = await limits.visit( addressOf( request ), { ...caps, perVisitor: caps.perVisitor + BONUS_A_DAY } );
+			outcome = await limits.visit( addressOf( request ), { ...caps, ...free, perVisitor: caps.perVisitor + BONUS_A_DAY, ...free.account ? { perAddress: free.perAddress + BONUS_A_DAY } : {} } );
 			if ( ! outcome.ok ) {
 
 				if ( bonus ) await giveBack( db, player, bonus );
@@ -548,14 +552,16 @@ async function whoIsVisiting( context, { supporter = true } = {} ) {
 	try {
 
 		const account = await currentAccount( context, { guests: true } );
-		if ( ! account ) return { supporter: null, admin: false };
-		if ( isAdmin( context.env, account ) ) return { supporter: null, admin: true };
-		return { supporter: supporter && await isSupporter( context.env, account, context.now ) ? account : null, admin: false };
+		if ( ! account ) return { supporter: null, admin: false, account: null };
+		if ( isAdmin( context.env, account ) ) return { supporter: null, admin: true, account: null };
+		const paid = supporter && await isSupporter( context.env, account, context.now ) ? account : null;
+		// The account, for a free player's own count (a guest account is no one signed in).
+		return { supporter: paid, admin: false, account: account.guest ? null : account };
 
 	} catch ( err ) {
 
 		console.error( 'Supporter check', err?.name, err?.message );
-		return { supporter: null, admin: false };
+		return { supporter: null, admin: false, account: null };
 
 	}
 

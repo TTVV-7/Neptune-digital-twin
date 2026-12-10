@@ -5064,6 +5064,38 @@ describe( 'DriveLimits\' Earth visits by themselves', () => {
 
 	} );
 
+	test( 'a free player signed in is counted by their account: someone else on a shared address doesn\'t use up their drive, and the address has at most perAddress in all', async () => {
+
+		await loadWorker();
+		const { DriveLimits } = await import( '../worker/drive/limits.js' );
+		const db = new DatabaseSync( ':memory:' );
+		const sql = { exec: ( query, ...values ) => {
+
+			const rows = db.prepare( query ).all( ...values ).map( row => ( { ...row } ) );
+			return { toArray: () => rows, one: () => rows[ 0 ] };
+
+		} };
+		const limits = new DriveLimits( { storage: { sql, transactionSync: run => run() } }, { TURNSTILE_SECRET: PASS_SECRET } );
+		const now = Date.UTC( 2026, 11, 10, 12 );
+		const home = '203.0.113.20';
+		const guest = () => limits.visit( home, { now, daily: 100, perVisitor: 1 } );
+		const player = id => limits.visit( home, { now, daily: 100, perVisitor: 1, account: `account:${ id }`, perAddress: 3 } );
+		// Someone signed out takes the address's drive first.
+		assert.deepEqual( await guest(), { ok: true, left: 0 } );
+		assert.equal( ( await guest() ).reason, 'visitor' );
+		// A signed-in player there still has their own, once.
+		assert.deepEqual( await player( 1 ), { ok: true, left: 0 } );
+		assert.equal( ( await player( 1 ) ).reason, 'visitor' );
+		// One more account fills the address's three; a fourth is turned away.
+		assert.equal( ( await player( 2 ) ).ok, true );
+		assert.equal( ( await player( 3 ) ).reason, 'visitor' );
+		// Every one of them counted towards the day's cap for everyone.
+		assert.equal( db.prepare( 'SELECT visits FROM days' ).get().visits, 3 );
+		// The next day (UTC) it all starts again.
+		assert.equal( ( await limits.visit( home, { now: now + 24 * 60 * 60 * 1000, daily: 100, perVisitor: 1 } ) ).ok, true );
+
+	} );
+
 } );
 
 describe( 'World Drive Worker with the key set as Google_maps_api', () => {
