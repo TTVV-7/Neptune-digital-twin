@@ -4274,6 +4274,52 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function captureHook( loop ) {
 
 		let at = 0;
+		// follow(): the ride flown in formation with a live plane (planes.js), `offset` m from it in
+		// its frame ([ ahead, left, up ]), easing to `to` over `seconds`. Each frame the ride is put
+		// where the plane was last drawn plus the offset, at its speed and on its track, so the
+		// Driver's own step carries it on to where the plane is now.
+		let following = null;
+		const was = new Vector3();
+		const fly = dt => {
+
+			const it = livePlanes.shown.find( p => p.hex === following.hex );
+			if ( ! it ) return;
+			const p = it.position;
+			if ( following.last ) {
+
+				const v = was.copy( p ).sub( following.last ).divideScalar( Math.max( 1e-3, following.dt ) );
+				const flat = Math.hypot( v.x, v.z );
+				if ( flat > 5 ) {
+
+					following.heading = ( Math.atan2( - v.x, v.z ) * MathUtils.RAD2DEG + 360 ) % 360;
+					following.speed = flat;
+					following.climb = v.y;
+
+				}
+
+			}
+
+			following.last = p.clone();
+			following.dt = dt;
+			if ( following.heading === undefined ) return;
+			following.t += dt;
+			const k = MathUtils.smoothstep( following.t, 0, following.seconds );
+			const o = following.offset.map( ( v, i ) => v + ( following.to[ i ] - v ) * k );
+			const h = following.heading * MathUtils.DEG2RAD;
+			// (The scene's x is west: ahead is ( - sin h, cos h ) in x, z; left is ( cos h, sin h ).)
+			const x = p.x - Math.sin( h ) * o[ 0 ] + Math.cos( h ) * o[ 1 ];
+			const z = p.z + Math.cos( h ) * o[ 0 ] + Math.sin( h ) * o[ 1 ];
+			driver.east = - x;
+			driver.north = z;
+			// (above: so many m over the ground or water under the ride instead, as the plane finds it.)
+			const under = following.above !== undefined ? driver.aircraft?.groundUnder?.( - x, z, p.y ) ?? null : null;
+			driver.y = under !== null ? under + following.above : p.y + o[ 2 ];
+			driver.heading = driver.course = following.heading;
+			driver.speed = following.speed;
+			driver.vy = 0;
+			driver.steer = 0;
+
+		};
 		window.worldDriveCapture = {
 			start() {
 
@@ -4284,6 +4330,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			step( ms = 1000 / 30, quality = 0.9 ) {
 
 				at += ms;
+				if ( following ) fly( ms / 1000 );
 				loop( at );
 				return renderer.domElement.toDataURL( 'image/jpeg', quality );
 
@@ -4304,7 +4351,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			},
 			// Where the ride is and how fast it's going, for a recording to throw out a take that hits
 			// something (a sudden loss of speed).
-			ride: () => ( { speed: driver.speed, heading: driver.heading, air: !! driver.air } ),
+			ride: () => ( { speed: driver.speed, heading: driver.heading, air: !! driver.air, flying: !! driver.flying, y: driver.y, east: driver.east, north: driver.north } ),
+			follow( hex, { offset = [ 0, 40, 0 ], to = offset, seconds = 1, above } = {} ) {
+
+				following = hex ? { hex, offset, to, seconds, above, t: 0, last: null } : null;
+
+			},
 		};
 
 	}
@@ -4369,6 +4421,22 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				if ( ! fixed ) fixed = start.clone().addScaledVector( ahead( heading ), forward ).addScaledVector( across( heading ), side ).setY( start.y + height );
 				eye.copy( fixed );
 				look.copy( base ).setY( base.y + lift * lookUp );
+
+			} else if ( spec.kind === 'rig' ) {
+
+				// A camera held in the ride's own frame (its heading's: ahead, left, up, in m), easing from
+				// `from` to `to` over `seconds`, looking at `look` (from `lookFrom`, if given) in that frame:
+				// a camera mount beside a wing, say, sliding back to show what's flying alongside.
+				const { from = [ - 20, 0, 4 ], to = from, look: at = [ 20, 0, 0 ], lookFrom = at, seconds = 5 } = spec;
+				const k = ease( t / seconds );
+				const mix = ( a, b ) => a.map( ( v, i ) => v + ( b[ i ] - v ) * k );
+				const [ e, l ] = [ mix( from, to ), mix( lookFrom, at ) ];
+				const f = ahead( d.heading );
+				const s = across( d.heading );
+				eye.copy( base ).addScaledVector( f, e[ 0 ] ).addScaledVector( s, e[ 1 ] );
+				eye.y = base.y + e[ 2 ];
+				look.copy( base ).addScaledVector( f, l[ 0 ] ).addScaledVector( s, l[ 1 ] );
+				look.y = base.y + l[ 2 ];
 
 			} else {
 
