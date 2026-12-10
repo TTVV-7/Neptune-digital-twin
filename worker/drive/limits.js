@@ -102,23 +102,35 @@ export class DriveLimits extends DurableObject {
 	// has left today, or { ok: false, reason: 'daily' or 'visitor', retryAfter } with the seconds
 	// until the counts start again. `daily` null: a visit outside the day's cap for everyone (a
 	// supporter's, who has paid for theirs), neither held by it nor counted towards it.
-	async visit( ip, { now, daily, perVisitor } ) {
+	// `account` (a free player signed in: `account:<id>`): the visit is counted by the account, to its
+	// own `perVisitor`, and by the address too, which may have `perAddress` of them a day in all (its
+	// signed-out visits among them). So one person on a shared address (a household's, a school's, a
+	// phone carrier's) can't use up everyone else's free drive there, while making accounts on one
+	// address still gets no more than `perAddress`.
+	async visit( ip, { now, daily, perVisitor, account = null, perAddress = perVisitor } ) {
 
 		const day = dayOf( now );
 		const salt = this.saltFor( day );
-		const visitor = await sha256Hex( `${ salt }:${ ip }` );
+		const address = await sha256Hex( `${ salt }:${ ip }` );
+		const visitor = account ? await sha256Hex( `${ salt }:${ account }` ) : address;
 		return this.ctx.storage.transactionSync( () => {
 
 			const retryAfter = untilMidnight( now );
 			const total = this.sql.exec( 'SELECT visits FROM days WHERE day = ?', day ).toArray()[ 0 ]?.visits ?? 0;
 			if ( daily !== null && total >= daily ) return { ok: false, reason: 'daily', retryAfter };
-			const mine = this.sql.exec( 'SELECT visits FROM visitors WHERE day = ? AND visitor = ?', day, visitor ).toArray()[ 0 ]?.visits ?? 0;
+			const countOf = who => this.sql.exec( 'SELECT visits FROM visitors WHERE day = ? AND visitor = ?', day, who ).toArray()[ 0 ]?.visits ?? 0;
+			const mine = countOf( visitor );
 			if ( mine >= perVisitor ) return { ok: false, reason: 'visitor', retryAfter };
+			const shared = account ? countOf( address ) : 0;
+			if ( account && shared >= perAddress ) return { ok: false, reason: 'visitor', retryAfter };
 
 			// (An upsert, in case a call from just after midnight started the next day while this one hashed.)
 			if ( daily !== null ) this.sql.exec( 'INSERT INTO days ( day, salt, visits ) VALUES ( ?, ?, 1 ) ON CONFLICT ( day ) DO UPDATE SET visits = visits + 1', day, salt );
-			this.sql.exec( 'INSERT INTO visitors ( day, visitor, visits ) VALUES ( ?, ?, 1 ) ON CONFLICT ( day, visitor ) DO UPDATE SET visits = visits + 1', day, visitor );
-			return { ok: true, left: perVisitor - mine - 1 };
+			const count = who => this.sql.exec( 'INSERT INTO visitors ( day, visitor, visits ) VALUES ( ?, ?, 1 ) ON CONFLICT ( day, visitor ) DO UPDATE SET visits = visits + 1', day, who );
+			count( visitor );
+			if ( account ) count( address );
+			// (Signed in, whichever of the account's and the address's runs out first.)
+			return { ok: true, left: account ? Math.min( perVisitor - mine, perAddress - shared ) - 1 : perVisitor - mine - 1 };
 
 		} );
 

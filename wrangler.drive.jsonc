@@ -41,6 +41,11 @@
 		// quota on 3D Tiles root tileset requests must stay above this and the supporters' together.
 		"DAILY_VISITS": "750",
 		"PER_VISITOR_DAILY": "1",
+		// A free player signed in is counted by their account (PER_VISITOR_DAILY each), and an address
+		// may have this many such Earth drives a day in all (its signed-out one among them), so one
+		// player on a shared address (a household's, a school's, a phone carrier's) doesn't use up the
+		// others' free drive. Still within DAILY_VISITS.
+		"PER_ADDRESS_DAILY": "3",
 		// The Turnstile widget for worlddrive.app (public; its secret is the TURNSTILE_SECRET secret).
 		"TURNSTILE_SITE_KEY": "0x4AAAAAAFs3k5sgUIQHSuGC",
 		// The Supporter Pass (docs/world-drive.md, worker/drive/supporter.js), all public: a supporter's
