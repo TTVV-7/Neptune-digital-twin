@@ -3852,7 +3852,11 @@ tile in the book. While driving, a pointer always names the nearest one not yet 
 150 km, taller the further off. Within a kilometre of the nearest not yet found, a **ring** stands
 round where it's collected (since 2026-12-08; until then a plain 3 m eight-sided band): a gold
 curtain of light 40 m high as wide as the collecting distance (150 m, or 250 m flying), its foot
-sunk 3 m so it stands out of uneven ground all round, with a bright dashed edge marching round its
+following the ground all the way round (160 columns, each on the ground under it and standing
+straight up from it, so it hugs a crater wall or a small world's curve rather than floating or
+burying itself; since 2026-12-10, before which it was one flat band at the find's own height) and
+sunk 3 m (Deimos 1.2 m, Bennu 0.2 m, so its edge stays over the ground) where the drawn ground cuts
+between those heights, with a bright dashed edge marching round its
 foot, streaks of light rising up it lane by lane and a band sweeping up now and then, fading toward
 its top; quicker and brighter from 600 m in, at its brightest inside, and faded where the camera is
 close to it, so driving through it doesn't fill the screen (`makeRing`, `placeRing`). A drop-in on one not yet found (the search, a spot, a pin, the book's

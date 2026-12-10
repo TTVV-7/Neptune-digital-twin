@@ -1,13 +1,13 @@
 import './finds.css';
 import { putIcon } from './icons.js';
 import {
-	AdditiveBlending, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3,
+	AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3,
 } from 'three';
 import { FINDS_ON, FIND_DATA, KINDS, findOf } from './finds-data.js';
 import { RUSH, countsOf, unlockLine, unlockedBy } from './find-rewards.js';
 import { BUFF_AT, buffOf, buffUnlocked, buffUnlockedBy, keepWorn, readWorn } from './planet-buffs.js';
 import {
-	STORAGE, approachFor, cardOf, collectable, countIn, dataLine, distance, formatDistance, missing, nearOnPlacing, nearestMissing, placeOf, reachOf,
+	STORAGE, approachFor, cardOf, collectable, countIn, dataLine, destination, distance, formatDistance, missing, nearOnPlacing, nearestMissing, placeOf, reachOf,
 	readStored, stillNear, writeStored,
 } from './finds-rules.js';
 import { WORLDS, listOf } from './worlds.js';
@@ -40,20 +40,23 @@ const REDRAW = 0.5;
 const TALL = [ 0.06, 200, 4000 ];
 const WIDE = [ 0.002, 8, 120 ];
 const RING = 1000;
-// The ring round the nearest find's collecting distance (makeRing): RING_TALL m high, its foot
-// RING_SINK m under the ground at the find (so it stands out of uneven ground all round), as wide as
-// the collecting distance (finds-rules.js's REACH: a car's, or flying, the air's). Brighter and quicker
-// from RING_GLOW m in, at its brightest inside.
+// The ring round the nearest find's collecting distance (makeRing): RING_TALL m high, as wide as the
+// collecting distance (finds-rules.js's REACH: a car's, or flying, the air's), its foot following the
+// ground all the way round (RING_SIDES columns, each on the ground under it), RING_SINK m under it so
+// no gap shows where the drawn ground cuts between the heights sampled. Brighter and quicker from
+// RING_GLOW m in, at its brightest inside.
 const RING_TALL = 40;
 const RING_SINK = 3;
 const RING_GLOW = 600;
+const RING_SIDES = 160;
 // On the smallest worlds, the beacons and the ring to their size (Bennu is half a kilometre across:
-// a 200 m beacon 8 m wide would be a tower over it).
+// a 200 m beacon 8 m wide would be a tower over it). The ring's sink too: its bright edge is 9% of the
+// way up it, so it must stay over the ground.
 const SMALL = {
-	deimos: { tall: [ 0.06, 80, 1500 ], wide: [ 0.002, 4, 40 ], ring: 500, ringTall: 25, glow: 300 },
-	bennu: { tall: [ 0.1, 12, 60 ], wide: [ 0.004, 0.8, 3 ], ring: 60, ringTall: 5, glow: 40 },
+	deimos: { tall: [ 0.06, 80, 1500 ], wide: [ 0.002, 4, 40 ], ring: 500, ringTall: 25, ringSink: 1.2, glow: 300 },
+	bennu: { tall: [ 0.1, 12, 60 ], wide: [ 0.004, 0.8, 3 ], ring: 60, ringTall: 5, ringSink: 0.2, glow: 40 },
 };
-const scaleOf = world => SMALL[ world ] ?? { tall: TALL, wide: WIDE, ring: RING, ringTall: RING_TALL, glow: RING_GLOW };
+const scaleOf = world => SMALL[ world ] ?? { tall: TALL, wide: WIDE, ring: RING, ringTall: RING_TALL, ringSink: RING_SINK, glow: RING_GLOW };
 // The most beacons at once (finds within BEACONS: never near this many).
 const MOST = 24;
 // Not found: a warm gold; found: a pale cyan, faint.
@@ -73,6 +76,7 @@ const _u = new Vector3();
 const _s = new Vector3();
 const _c = new Vector3();
 const _d = new Vector3();
+const _qi = new Quaternion();
 const Y = new Vector3( 0, 1, 0 );
 
 // root: the element the card, book, pointer and pins go in; scene, camera: the view (the pointer and
@@ -414,7 +418,23 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 			blending: AdditiveBlending,
 			side: DoubleSide,
 		} );
-		const mesh = new Mesh( new CylinderGeometry( 1, 1, 1, 160, 1, true ).translate( 0, 0.5, 0 ), material );
+		// An open band, RING_SIDES columns round (the first again at the end, for its seam), each a foot
+		// (v 0) and a top (v 1): placeRing lays each column on the ground under it.
+		const columns = RING_SIDES + 1;
+		const geometry = new BufferGeometry();
+		const uv = new Float32Array( columns * 4 );
+		const index = [];
+		for ( let i = 0; i < columns; i ++ ) {
+
+			uv.set( [ i / RING_SIDES, 0, i / RING_SIDES, 1 ], i * 4 );
+			if ( i < RING_SIDES ) index.push( i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3 );
+
+		}
+
+		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( columns * 6 ), 3 ) );
+		geometry.setAttribute( 'uv', new BufferAttribute( uv, 2 ) );
+		geometry.setIndex( index );
+		const mesh = new Mesh( geometry, material );
 		mesh.name = 'finds-ring';
 		mesh.frustumCulled = false;
 		mesh.raycast = () => {};
@@ -431,13 +451,48 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		if ( ! ring ) return;
 		ring.visible = !! at && beacons.visible;
 		if ( ! at ) return;
+		// Laid again only for another find, reach or world, or while the heights are still loading.
 		const { lat, lon } = at.place;
-		const ground = body.heightAt( lat, lon ) ?? 0;
-		body.ellipsoid.getCartographicToPosition( lat * Math.PI / 180, lon * Math.PI / 180, ground - RING_SINK, _p );
-		body.ellipsoid.getCartographicToPosition( lat * Math.PI / 180, lon * Math.PI / 180, ground - RING_SINK + 1, _u ).sub( _p ).normalize();
+		const key = `${ world } ${ lat } ${ lon } ${ at.reach }`;
+		if ( ring.userData.laid === key ) return;
+		const rad = Math.PI / 180;
+		const { ringTall, ringSink } = scaleOf( world );
+		const radius = WORLDS[ world ].radius;
+		let measured = true;
+		const groundAt = ( a, b ) => {
+
+			const h = body.heightAt( a, b );
+			if ( h === null || h === undefined ) measured = false;
+			return h ?? 0;
+
+		};
+
+		// Placed at the find's foot, facing up there; each column's place is made from that frame.
+		body.ellipsoid.getCartographicToPosition( lat * rad, lon * rad, groundAt( lat, lon ) - ringSink, _p );
+		body.ellipsoid.getCartographicToPosition( lat * rad, lon * rad, groundAt( lat, lon ) - ringSink + 1, _u ).sub( _p ).normalize();
 		_q.setFromUnitVectors( Y, _u );
-		ring.matrix.compose( _p, _q, _s.set( at.reach, scaleOf( world ).ringTall, at.reach ) );
+		ring.matrix.compose( _p, _q, _s.set( 1, 1, 1 ) );
 		ring.matrix.decompose( ring.position, ring.quaternion, ring.scale );
+		_qi.copy( _q ).invert();
+		const position = ring.geometry.attributes.position;
+		for ( let i = 0; i <= RING_SIDES; i ++ ) {
+
+			// Round the edge the reach out along the ground (on a small world, round its curve too),
+			// the foot sunk under the ground there and the top standing straight up from it.
+			const edge = destination( at.place, ( i % RING_SIDES ) / RING_SIDES * 360, at.reach, radius );
+			const ground = groundAt( edge.lat, edge.lon ) - ringSink;
+			body.ellipsoid.getCartographicToPosition( edge.lat * rad, edge.lon * rad, ground, _c );
+			body.ellipsoid.getCartographicToPosition( edge.lat * rad, edge.lon * rad, ground + ringTall, _d );
+			_c.sub( _p ).applyQuaternion( _qi );
+			_d.sub( _p ).applyQuaternion( _qi );
+			position.setXYZ( i * 2, _c.x, _c.y, _c.z );
+			position.setXYZ( i * 2 + 1, _d.x, _d.y, _d.z );
+
+		}
+
+		position.needsUpdate = true;
+		ring.geometry.computeBoundingSphere();
+		ring.userData.laid = measured ? key : null;
 		ring.updateMatrixWorld();
 
 	}
