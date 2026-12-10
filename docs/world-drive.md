@@ -2777,7 +2777,8 @@ lights (NASA's Black Marble, drive/public/earth/lights.webp, made by `npm run ma
 three-globe package's copy), a soft twilight band, and the atmosphere's glow faint over the night side.
 Driving, the sky's colour, the sun's light on the cars and the map itself go by how high the sun is where
 the car is: blue day, a golden low sun, dusk, then night (dark ground, a warm glow over towns, the stars,
-and the car's headlights on the road ahead). Google's tiles are drawn unlit, so the light is laid on in
+and the car's headlights on the road ahead). In a town (going by the lights' picture) there are
+also street lights' warm pools on the ground near the car and lit windows up the walls of buildings. Google's tiles are drawn unlit, so the light is laid on in
 their shader (patchNight, beside the weather's patchGround). The pause menu's "Real time of day" switch
 (kept in localStorage as `world-drive.daylight`) turns it off: always day. The other worlds are as they
 were. Tests: `npm run test:drive-daylight` (the sun's position); the dev server takes
