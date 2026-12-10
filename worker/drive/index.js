@@ -8,6 +8,7 @@ import { addressOf, adsense, clock, googleClientId, setting } from './settings.j
 import { makeVisit } from './visits.js';
 import { BONUS_A_DAY, giveBack, playerOf, takeBonus } from './find-bonus.js';
 import { buyWithCoins, giveBackCoinDrive, postCoins, takeCoinDrive } from './coins.js';
+import { collectBase, postBase, sellBase } from './base.js';
 import { database } from './players.js';
 import { accountPlayer, currentAccount, getMe, guestCheckout, linkPlayer, signIn, signOut } from './accounts.js';
 import { adminRequestChange, adminRequests, sendRequest } from './requests.js';
@@ -195,6 +196,9 @@ const ROUTES = [
 	{ method: 'POST', path: '/api/progress/places', handler: progressPlaces },
 	{ method: 'POST', path: '/api/coins', handler: postCoins },
 	{ method: 'POST', path: '/api/coins/buy', handler: buyWithCoins },
+	{ method: 'POST', path: '/api/base', handler: postBase },
+	{ method: 'POST', path: '/api/base/collect', handler: collectBase },
+	{ method: 'POST', path: '/api/base/sell', handler: sellBase },
 	{ method: 'GET', path: '/api/live', handler: live },
 	{ method: 'GET', path: '/api/online', handler: online },
 	{ method: 'GET', path: '/api/weather', handler: context => getWeather( context, weatherWho ) },

@@ -137,7 +137,7 @@ describe( 'coins', () => {
 		const me = player( base, 1500 );
 		let answer = await ask( postCoins, base, me );
 		assert.equal( answer.status, 200 );
-		assert.deepEqual( answer.body, { coins: 300, earned: 300, spent: 0, owned: [], drives: 0 } );
+		assert.deepEqual( answer.body, { coins: 300, earned: 300, spent: 0, base: 0, owned: [], drives: 0 } );
 		answer = await ask( buyWithCoins, base, { ...me, item: 'decor-flag' } );
 		assert.equal( answer.status, 200 );
 		assert.equal( answer.body.coins, 200 );

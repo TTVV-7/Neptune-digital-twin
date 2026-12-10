@@ -6561,6 +6561,41 @@ too. Coins earned are never stored: they're the player's XP (`xpOf`, their accou
   on the roof with its tail going; each has a name tag with its age. Play stats: `buy_pet`,
   `buy_wear`.
 
+## Your Moon base (since 2026-12-10)
+
+Tom's idea (2026-12-10): a light tycoon round your Moon garage, a reason to come back every day.
+Buildings are coin-shop items (kind `base`, `src/drive-app/base-rules.js`), bought in the shop's
+**Your Moon base** part, and stand on the flat ground south of the garage (`moon-base.js`):
+
+- **Greenhouse dome** 250 (potatoes, 3 coins an hour), **Big dome** 600 (6 an hour, algae tanks;
+  needs the greenhouse), **Helium-3 harvester** 1,500 (8 an hour; needs solar panels).
+- **Ice drills** (Tom's favourite): **East crater** 300 (a shallow bowl 1.8 km east-south-east, 30
+  coins a tank) and **Deep crater** 700 (6.4 km south-south-west, 30 m deep, 60 a tank): a tank every
+  3 hours, 2 held. Drive up to the drill to load a tank onto the car's roof, drive it into the
+  garage's yard (26 m) to sell it. The trip earns driving coins too. Each drill has a beam of light
+  over it, seen from 9 km.
+- **Solar panels** 400 (everything 25% faster), **Solar farm** 1,000 (50%). Each pet adopted makes
+  the greenhouse 10% faster (`PET_HELP`).
+- Storage holds 12 hours (`HOLD_HOURS`); drive up to a building, slowly, to collect it (toasts say
+  what it paid). A meter over each says what's ready and when it's full.
+
+**How it stays hard to fake** (saves are on the device): the Worker (`worker/drive/base.js`) works out
+every coin from its own clock: a producer's clock is its buy time (`coin_buys.at`), then each
+collection's (`base_takes`, migration 0031), and what it's made is rate × time since, up to its
+store. The page only asks to collect. The base pays at most **300 coins a day an account**
+(`BASE_DAY_CAP`, UTC days; Tom chose 300): a collection moves the clock on only by what it took, so
+what's over waits for tomorrow. A tank sells only after the time a drive home would take at the
+fastest car's boosted speed (`haulMs`), so skipping the drive gets no more ice than the drill makes.
+No Supporter Pass multiplier. Coins earned = XP / 5 + what the base paid (`coins.js`'s EARNED).
+
+- **API**: `POST /api/base { id, secret }` → `{ now, day, cap, today, producers }`;
+  `POST /api/base/collect { id, secret, building }` (a harvest, or a tank picked up) and
+  `POST /api/base/sell { id, secret, building }`, each the state with `got`, or 409 `{ reason:
+  'empty' | 'cap' | 'carrying' | 'missing' | 'none' | 'early' | 'busy' }`. Share `PROGRESS_POSTS`.
+- **Play stats**: metric `base`: `harvest`, `pickup`, `sell`, `cap`; `coins: buy_base`.
+- **Testing**: `?coins=N` on localhost runs the base in the browser alone (clocks start half full).
+  `npm run test:drive-base` checks the rules and the Worker over SQLite.
+
 ## Forgotten passwords
 
 A username's account whose owner forgets the password gets back in by email, by hand: World Drive

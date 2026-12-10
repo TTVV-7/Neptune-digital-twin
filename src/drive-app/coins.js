@@ -51,8 +51,11 @@ export function onCoinsChange( fn ) {
 // The balance for `xp` (the XP shown, progress.js's), for player `id` ('' before a nickname).
 export function balance( xp, id = '' ) {
 
-	const spent = kept.id === id || testCoins ? kept.spent : 0;
-	return Math.max( 0, coinsOf( xp ) + testCoins - spent );
+	const mine = kept.id === id || testCoins;
+	const spent = mine ? kept.spent : 0;
+	// What the Moon base has paid (base.js), as the Worker last said.
+	const base = mine ? kept.base : 0;
+	return Math.max( 0, coinsOf( xp ) + testCoins + base - spent );
 
 }
 
@@ -91,6 +94,21 @@ export async function buy( player, id, coins ) {
 
 }
 
+// Whether coins are the browser's alone (?coins=N on localhost).
+export function testing() {
+
+	return testCoins > 0;
+
+}
+
+// Coins the Moon base paid in the browser-only test (base.js).
+export function addBaseCoins( coins ) {
+
+	kept = { ...kept, base: kept.base + coins };
+	changed();
+
+}
+
 // A bonus Earth drive the Worker just took (the visit's answer said coinDrive: boot.js's event).
 export function droveOne() {
 
@@ -104,7 +122,7 @@ if ( typeof window !== 'undefined' ) window.addEventListener( 'world-drive:coin-
 function take( id, body ) {
 
 	const owned = Array.isArray( body.owned ) ? body.owned.filter( item => typeof item === 'string' && itemOf( item ) ) : [];
-	kept = { id, spent: Number( body.spent ) || 0, owned, drives: Number( body.drives ) || 0 };
+	kept = { id, spent: Number( body.spent ) || 0, owned, drives: Number( body.drives ) || 0, base: Number( body.base ) || 0 };
 	changed();
 
 }
@@ -130,7 +148,7 @@ function changed() {
 
 function load() {
 
-	const empty = { id: '', spent: 0, owned: [], drives: 0 };
+	const empty = { id: '', spent: 0, owned: [], drives: 0, base: 0 };
 	const saved = storage( () => JSON.parse( localStorage.getItem( KEY ) ) );
 	if ( ! saved || typeof saved !== 'object' ) return empty;
 	return {
@@ -138,6 +156,7 @@ function load() {
 		spent: Number( saved.spent ) || 0,
 		owned: Array.isArray( saved.owned ) ? saved.owned.filter( item => typeof item === 'string' ) : [],
 		drives: Number( saved.drives ) || 0,
+		base: Number( saved.base ) || 0,
 	};
 
 }

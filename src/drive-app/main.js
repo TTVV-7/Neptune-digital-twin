@@ -62,6 +62,10 @@ import { balance, buy as buyWithCoins, onCoinsChange, ownedItems, refreshCoins }
 import { HOME, HOME_PLACE } from './coins-rules.js';
 import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
+import { createMoonBase } from './moon-base.js';
+import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
+import { CRATERS, baseItem } from './base-rules.js';
+import { coinWhy } from './coin-words.js';
 import { setUpScoring } from './scoring.js';
 import * as screens from './screens.js';
 
@@ -625,7 +629,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (On the Earth before its tiles, with no test pad either, nothing: nothing's driven there then.)
 	// (On the worlds made in the page, the landers and rovers people left there are hit too: hardware's
 	// boxes, world-hardware.js.)
-	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
+	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
 	const globe = new GlobeView( { camera, canvas, earth, surface: earth, ellipsoid, pin: $( 'pin' ) } );
 	scene.add( globe.air );
 	// The globe as each world has it (GlobeView.setBody): the Earth's, and each other world's, its
@@ -876,6 +880,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let hardware = null;
 	let boulders = null;
 	let homeGarage = null;
+	let moonBase = null;
 	const progress = createProgress( {
 		worker,
 		visit: () => visit,
@@ -945,6 +950,71 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 	} );
 	homeGarage.setWorld( offEarth() ? world : null );
+	// Your Moon base round the garage (moon-base.js, base.js; docs/world-drive.md "Your Moon base"):
+	// what's built of it, the drills out in their craters, and driving up to collect: the Worker says
+	// what each pays.
+	moonBase = createMoonBase( {
+		bodyOf: id => bodies[ id ] ?? null,
+		owned: () => ownedItems(),
+		base: () => baseNow(),
+		carObject: () => state.entry && ( state.mode === 'driving' || state.mode === 'paused' ) ? state.entry.pivot : null,
+		onReach: id => reachBase( id ),
+	} );
+	moonBase.setWorld( offEarth() ? world : null );
+	onBaseChange( () => moonBase?.setCarrying( ( baseNow()?.producers ?? [] ).filter( one => one.carrying ).map( one => one.id ) ) );
+	let baseAsked = 0;
+	async function reachBase( id ) {
+
+		const player = board.player;
+		if ( id === 'sell' ) {
+
+			for ( const one of ( baseNow()?.producers ?? [] ).filter( producer => producer.carrying ) ) {
+
+				const result = await sellBase( player, one.id );
+				if ( result.ok ) {
+
+					stats.add( 'base', 'sell' );
+					screens.toast( `🧊 Ice sold: 🪙 +${ result.got.coins }`, 4000 );
+
+				} else {
+
+					if ( result.reason === 'cap' ) stats.add( 'base', 'cap' );
+					screens.toast( coinWhy( result.reason ), 5000 );
+
+				}
+
+			}
+
+			return;
+
+		}
+
+		const item = baseItem( id );
+		const result = await collectBase( player, id );
+		if ( result.ok && item.makes === 'ice' ) {
+
+			stats.add( 'base', 'pickup' );
+			screens.toast( `🧊 Tank of ice loaded! Drive it home to your garage to sell it (🪙 ${ item.pays }).`, 6000 );
+
+		} else if ( result.ok ) {
+
+			stats.add( 'base', 'harvest' );
+			screens.toast( `${ item.icon } ${ item.makes === 'potatoes' ? 'Harvested' : 'Helium-3 collected' }: 🪙 +${ result.got.coins }`, 4000 );
+
+		} else if ( result.reason !== 'empty' ) {
+
+			if ( result.reason === 'cap' ) stats.add( 'base', 'cap' );
+			screens.toast( coinWhy( result.reason ), 5000 );
+
+		} else {
+
+			const one = baseNow()?.producers.find( producer => producer.id === id );
+			screens.toast( one?.drill ? `${ item.icon } No tank full yet.` : `${ item.icon } Nothing to collect yet.`, 3000 );
+
+		}
+
+	}
+
 	// Boulders on the far worlds (boulders.js), round the car, solid: thickest on steep ground (crater
 	// walls and rims), none on a start spot, a searched place, hardware, or where it was put down.
 	{
@@ -958,7 +1028,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		};
 		const clear = BOULDERS.clear + BOULDERS.size[ 1 ];
 		const blocked = ( lat, lon ) => [ ...SPOTS_ON[ world ] ?? [], ...PLACES_ON[ world ] ?? [] ].some( spot => near( spot, lat, lon, clear ) )
-			|| ( world === HOME.world && near( HOME, lat, lon, clear + 60 ) )
+			|| ( world === HOME.world && near( HOME, lat, lon, clear + 110 ) )
+			|| ( world === HOME.world && Object.values( CRATERS ).some( crater => near( crater, lat, lon, clear + 30 ) ) )
 			|| hardware.sitesOn( world ).some( site => near( site, lat, lon, clear + 60 ) )
 			|| ( state.place && near( state.place, lat, lon, clear ) );
 		// How steep the ground is there (0 flat to 1 at a slope of about 1 in 2.5).
@@ -1064,6 +1135,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	onCoinsChange( () => {
 
 		homeGarage?.refresh();
+		baseAsked = 0;
 		profile?.render();
 		if ( ! state.entry ) return;
 		applyLook( state.entry.pivot, lookOf( state.vehicle ), state.vehicle );
@@ -2265,6 +2337,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		hardware?.setWorld( offEarth() ? world : null );
 		boulders?.setWorld( offEarth() ? world : null );
 		homeGarage?.setWorld( offEarth() ? world : null );
+		moonBase?.setWorld( offEarth() ? world : null );
 		lens.setWorld( world, body() );
 		if ( offEarth() ) stats.add( 'world', world );
 		for ( const [ id, other ] of Object.entries( bodies ) ) other.group.visible = id === world;
@@ -3759,6 +3832,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		finds.update( dt, onWorld && { ...onWorld, flying: !! driver.flying || ! driver.grounded, compact: document.body.classList.contains( 'ch-running' ) } );
 		hardware?.update( dt, onWorld );
 		homeGarage?.update( dt, onWorld, driver.speed ?? 0 );
+		moonBase?.update( dt, onWorld, driver.speed ?? 0 );
+		// The base's state from the Worker: on the Moon, once a minute.
+		if ( onWorld && world === HOME.world && performance.now() - baseAsked > 60000 ) {
+
+			baseAsked = performance.now();
+			refreshBase( board.player );
+
+		}
 		boulders?.update( dt, onWorld );
 
 		live?.update( car() );
@@ -4017,7 +4098,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders, weather,
 		// Coins and your garage on the Moon (coin-shop.js, home-garage.js): the shop, the garage, the
 		// balance shown, and the drop-in at it.
-		coinShop, homeGarage, goHome: () => goHome(),
+		coinShop, homeGarage, moonBase, baseNow: () => baseNow(), goHome: () => goHome(),
 		get coins() {
 
 			return coinsNow();
