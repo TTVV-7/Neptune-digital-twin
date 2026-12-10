@@ -55,6 +55,7 @@ import { UTILITY_YARD_RAIL_ITEMS } from './utility-yard-rail.js';
 import { SEWER_STREET_MONITOR_ITEMS } from './sewer-street-monitor.js';
 import { WELFARE_POWER_ACCESS_ITEMS } from './welfare-power-access.js';
 import { PUMP_RETENTION_RAIL_ITEMS } from './pump-retention-rail.js';
+import { CONVEYOR_LOADTEST_STREET_ITEMS } from './conveyor-loadtest-street.js';
 
 // Common site pieces generated in code at real North American dimensions, in metres. Each builder
 // returns a Group standing on y = 0 with its front (door, open side or sloped end) facing -Z, so
@@ -205,6 +206,8 @@ export const PROCEDURAL_ITEMS = [
 	...WELFARE_POWER_ACCESS_ITEMS,
 	// A concrete boom pump with its boom unfolded and a self-loading mixer; facade retention towers on kentledge; a fire department connection and an emergency shower and eyewash; a railway platform section and a level crossing; props in a stillage and H20 beam bundles; a confined space blower at a manhole (pump-retention-rail.js).
 	...PUMP_RETENTION_RAIL_ITEMS,
+	// A telescopic belt conveyor truck and a skip loader truck; a static pile load test under kentledge; plywood and 2×6 lumber units; a precast anti-ram planter; a survey drone on its landing pad; shared e-scooters in a parking bay and a temporary bus stop platform (conveyor-loadtest-street.js).
+	...CONVEYOR_LOADTEST_STREET_ITEMS,
 ].map( item => ( { ...item, front: '-z', procedural: true } ) );
 
 export function buildProcedural( id ) {
