@@ -55,6 +55,10 @@ import { send } from './api.js';
 import { createMusic } from './music.js';
 import { createEngineSound, engineSoundOn, setEngineSoundOn } from './engine-sound.js';
 import { NO_TUNING, tuningAt } from './levels.js';
+import { balance, buy as buyWithCoins, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
+import { HOME, HOME_PLACE } from './coins-rules.js';
+import { createCoinShop } from './coin-shop.js';
+import { createHomeGarage } from './home-garage.js';
 import { setUpScoring } from './scoring.js';
 import * as screens from './screens.js';
 
@@ -587,7 +591,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (On the Earth before its tiles, with no test pad either, nothing: nothing's driven there then.)
 	// (On the worlds made in the page, the landers and rovers people left there are hit too: hardware's
 	// boxes, world-hardware.js.)
-	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
+	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
 	const globe = new GlobeView( { camera, canvas, earth, surface: earth, ellipsoid, pin: $( 'pin' ) } );
 	scene.add( globe.air );
 	// The globe as each world has it (GlobeView.setBody): the Earth's, and each other world's, its
@@ -784,6 +788,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		// Its ▶ Boost as driving's: no flare for a visitor asking for less motion, fewer sparks on a phone.
 		effects: driver.effects,
+		// A level's look bought early with coins (coins.js).
+		coins: {
+			balance: () => coinsNow(),
+			buy: async id => {
+
+				const result = await buyWithCoins( board.player, id, coinsNow() );
+				stats.add( 'coins', result.ok ? 'buy_look' : 'poor' );
+				return result;
+
+			},
+		},
 	} );
 
 	// The leaderboard, from the trophy on the globe and in the pause menu. "Only here" is the place
@@ -799,6 +814,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// once linked, onLinked below has sent the claim already).
 		onPlayer: async () => {
 
+			refreshCoins( board.player );
 			stats.add( 'board', 'named' );
 			await linkPlayer();
 			progress.report();
@@ -819,6 +835,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let finds = null;
 	let hardware = null;
 	let boulders = null;
+	let homeGarage = null;
 	const progress = createProgress( {
 		worker,
 		visit: () => visit,
@@ -871,6 +888,21 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// down where they are, near the car.
 	hardware = createWorldHardware( { bodyOf: id => bodies[ id ] ?? null, toast: ( text, ms ) => screens.toast( text, ms ) } );
 	hardware.setWorld( offEarth() ? world : null );
+	// Your garage on the Moon (home-garage.js, coins-rules.js's HOME): built near the car there with
+	// what's bought for it; driving in opens the coin shop.
+	homeGarage = createHomeGarage( {
+		bodyOf: id => bodies[ id ] ?? null,
+		owned: () => ownedItems(),
+		name: () => board.player?.name ?? '',
+		onArrive: () => {
+
+			stats.add( 'coins', 'arrive' );
+			screens.toast( 'Welcome home! Spend your coins on your garage here.', 5000 );
+			coinShop.open();
+
+		},
+	} );
+	homeGarage.setWorld( offEarth() ? world : null );
 	// Boulders on the far worlds (boulders.js), round the car, solid: thickest on steep ground (crater
 	// walls and rims), none on a start spot, a searched place, hardware, or where it was put down.
 	{
@@ -884,6 +916,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		};
 		const clear = BOULDERS.clear + BOULDERS.size[ 1 ];
 		const blocked = ( lat, lon ) => [ ...SPOTS_ON[ world ] ?? [], ...PLACES_ON[ world ] ?? [] ].some( spot => near( spot, lat, lon, clear ) )
+			|| ( world === HOME.world && near( HOME, lat, lon, clear + 60 ) )
 			|| hardware.sitesOn( world ).some( site => near( site, lat, lon, clear + 60 ) )
 			|| ( state.place && near( state.place, lat, lon, clear ) );
 		// How steep the ground is there (0 flat to 1 at a slope of about 1 in 2.5).
@@ -929,6 +962,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onDiscoveries: () => finds.openBook( offEarth() ? world : undefined ),
 		// Your map (my-map.js, its own chunk): the Earth's areas and start spots this player has driven.
 		onMap: () => openMap(),
+		// Coins (coins.js): the balance by the XP bar, and the shop from the card.
+		coins: () => coinsNow(),
+		onCoins: () => coinShop.open(),
 		discoveries: () => {
 
 			const worlds = Object.keys( FINDS_ON ).map( id => finds.countOf( id ) );
@@ -936,6 +972,61 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 	} );
+	// Coins (coins-rules.js, coins.js; docs/world-drive.md "Coins and your garage"): the coins of the XP
+	// shown less what's spent, and the shop: a bonus Earth drive, your garage's decorations, a level's
+	// looks early. "Go to my garage" drops in at it on the Moon, from wherever the page is.
+	function coinsNow() {
+
+		return balance( progress.progress.xp, board.player?.id ?? '' );
+
+	}
+
+	const coinShop = createCoinShop( {
+		coins: () => coinsNow(),
+		player: () => board.player,
+		supporter: () => isPro(),
+		count: key => stats.add( 'coins', key ),
+		beforeOpen: () => {
+
+			if ( state.mode === 'driving' ) pauseDrive();
+
+		},
+		atHome: () => world === HOME.world && state.place?.name === HOME_PLACE.name && ( state.mode === 'driving' || state.mode === 'paused' ),
+		onHome: () => goHome(),
+		onGarage: () => {
+
+			if ( state.mode === 'driving' ) pauseDrive();
+			garage.open( state.vehicle || panel.vehicle );
+
+		},
+		onNickname: () => {
+
+			if ( state.mode === 'driving' ) pauseDrive();
+			board.open();
+
+		},
+	} );
+
+	function goHome() {
+
+		if ( state.mode !== 'globe' ) toGlobe();
+		dropIn( HOME_PLACE );
+
+	}
+
+	$( 'pause' ).querySelector( '.coins-open' )?.addEventListener( 'click', () => coinShop.open() );
+	// What's bought shows: on the car (a look), on the garage, and in the balance.
+	onCoinsChange( () => {
+
+		homeGarage?.refresh();
+		profile?.render();
+		if ( ! state.entry ) return;
+		applyLook( state.entry.pivot, lookOf( state.vehicle ), state.vehicle );
+		live?.setRide( state.vehicle.id, lookOf( state.vehicle ) );
+
+	} );
+	refreshCoins( board.player );
+
 	// The look on the ride being driven, with what's unlocked now (a level can lock nothing, but a
 	// look chosen on a test page waits for its level).
 	onLevelChange( () => {
@@ -2117,6 +2208,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		finds.setWorld( world );
 		hardware?.setWorld( offEarth() ? world : null );
 		boulders?.setWorld( offEarth() ? world : null );
+		homeGarage?.setWorld( offEarth() ? world : null );
 		lens.setWorld( world, body() );
 		if ( offEarth() ) stats.add( 'world', world );
 		for ( const [ id, other ] of Object.entries( bodies ) ) other.group.visible = id === world;
@@ -3524,6 +3616,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const onWorld = state.mode === 'driving' && driver.active ? carOnWorld() : null;
 		finds.update( dt, onWorld && { ...onWorld, flying: !! driver.flying || ! driver.grounded, compact: document.body.classList.contains( 'ch-running' ) } );
 		hardware?.update( dt, onWorld );
+		homeGarage?.update( dt, onWorld, driver.speed ?? 0 );
 		boulders?.update( dt, onWorld );
 
 		live?.update( car() );
@@ -3760,6 +3853,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		models, driver, ground, panel, leaderboard: board,
 		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders, weather,
+		// Coins and your garage on the Moon (coin-shop.js, home-garage.js): the shop, the garage, the
+		// balance shown, and the drop-in at it.
+		coinShop, homeGarage, goHome: () => goHome(),
+		get coins() {
+
+			return coinsNow();
+
+		},
 		get mode() {
 
 			return state.mode;

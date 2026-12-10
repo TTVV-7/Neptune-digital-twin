@@ -177,7 +177,7 @@ export function createWorldHardware( { bodyOf, toast = () => {} } ) {
 // Puts `object` (standing on y = 0, its front −Z) on `body`'s ground at lat, lon (degrees), upright
 // to the ground's up there, facing `heading` degrees clockwise from north, `lift` m over the ground
 // (a few centimetres sunk for what stands on feet, so none floats over a dip the grid smooths).
-function placeOn( body, object, lat, lon, heading, lift ) {
+export function placeOn( body, object, lat, lon, heading, lift ) {
 
 	const ground = ( body.heightAt( lat, lon ) ?? 0 ) + lift;
 	body.ellipsoid.getCartographicToPosition( lat * RAD, lon * RAD, ground, _p );

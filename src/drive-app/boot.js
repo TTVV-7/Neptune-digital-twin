@@ -187,6 +187,7 @@ async function visit( config ) {
 	const settings = { googleClientId: config.googleClientId, passwords: config.passwords === true, turnstileSiteKey: config.turnstileSiteKey, live: !! config.live, liveReason: config.liveReason, liveMoon: config.liveMoon ?? null, liveMoonReason: config.liveMoonReason ?? '', liveWorlds: config.liveWorlds ?? null, adsense: config.adsense ?? null, challengeLink: challengeLink() };
 	// (A Worker from before the globe's visit takes it for an Earth visit: the key now, as it was.)
 	if ( outcome.bonus ) screens.toast( bonusWords( outcome.bonus ), 9000 );
+	if ( outcome.coinDrive ) coinDriveTaken();
 	if ( outcome.key ) return run( main, { key: outcome.key, left: outcome.left, visit: outcome.visit, ...settings } );
 	// The orrery (a plain load, over nothing shown yet: main.js), the globe of the Earth, or a link's
 	// other world: none of the day's Earth drives spent, and one asked for when the page drives on the
@@ -300,6 +301,7 @@ function earthVisit( config, game ) {
 
 			writeStored( EARTH_USED_UP, null );
 			if ( outcome.bonus ) screens.toast( bonusWords( outcome.bonus ), 9000 );
+			if ( outcome.coinDrive ) coinDriveTaken();
 			return outcome;
 
 		}
@@ -316,6 +318,15 @@ function earthVisit( config, game ) {
 		return null;
 
 	};
+
+}
+
+// A bonus Earth drive bought with coins was just used for this one: coins.js hears it (an event, so
+// this first chunk doesn't load the coins' rules).
+function coinDriveTaken() {
+
+	window.dispatchEvent( new Event( 'world-drive:coin-drive' ) );
+	screens.toast( 'Bonus Earth drive: one of the drives you bought with coins.', 9000 );
 
 }
 

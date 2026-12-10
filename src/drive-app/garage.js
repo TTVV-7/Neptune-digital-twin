@@ -26,6 +26,8 @@ import { onProChange } from './pro.js';
 import { getLevel, onLevelChange } from './progress.js';
 import { onFeatsChange } from './feats.js';
 import { unlockChipText, unlockWords } from './find-rewards.js';
+import { coinText, itemOf, lookItem } from './coins-rules.js';
+import { coinWhy } from './coin-words.js';
 import { access, rideLocked, rideUnlock, unlockChip } from './vehicles.js';
 
 // The Garage: each ride's paint, decals, rims, underglow, boost style, trail and horn (paint.js),
@@ -78,7 +80,9 @@ const GROUPS = [
 // wasn't what the look had already (for the achievements' Garage changes).
 // effects: the driving's effects ({ detail, calm }, which screen-fx.js keeps up to date), so the
 // turntable's bursts are as calm and as many as driving's.
-export function setUpGarage( { vehicles, panel, models, current, onLook = () => {}, onOpen = () => {}, onEdit = () => {}, effects } ) {
+// coins: the coin shop's { balance(), buy( id ) } (main.js, coins.js), for a level's look bought early;
+// null for none.
+export function setUpGarage( { vehicles, panel, models, current, onLook = () => {}, onOpen = () => {}, onEdit = () => {}, effects, coins = null } ) {
 
 	const dialog = build();
 	const canvas = dialog.querySelector( 'canvas' );
@@ -380,6 +384,63 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 
 	}
 
+	// "Plasma boost comes at level 12 (you're 7), or now with coins: [Buy for 🪙 200] · [Or get it with
+	// the pass]".
+	function offerCoins( part, id, unlock ) {
+
+		const name = PARTS.find( p => p.part === part ).list.find( choice => choice.id === id )?.name ?? id;
+		const item = itemOf( lookItem( part === 'smoke' ? 'colour' : part, id ) );
+		if ( ! item ) return;
+		const have = coins.balance();
+		levelNote.replaceChildren();
+		levelNote.append( `${ name } comes at level ${ unlock.level } (you're ${ getLevel() })` );
+		levelNote.append( have >= item.price ? ', or now with coins: ' : `, or now for 🪙 ${ coinText( item.price ) } (you have 🪙 ${ coinText( have ) }). ` );
+		const buyButton = document.createElement( 'button' );
+		buyButton.type = 'button';
+		buyButton.className = 'link coin-buy';
+		buyButton.textContent = have >= item.price ? `Buy for 🪙 ${ coinText( item.price ) }` : 'How to earn coins';
+		buyButton.addEventListener( 'click', async () => {
+
+			if ( have < item.price ) {
+
+				levelNote.textContent = 'Coins come with XP: drive, find new areas, start spots and Discoveries. 1 coin for every 5 XP.';
+				return;
+
+			}
+
+			buyButton.disabled = true;
+			const result = await coins.buy( item.id );
+			if ( result.ok ) {
+
+				mark();
+				choose( part, id );
+				levelNote.textContent = `${ name } is yours.`;
+				levelNote.hidden = false;
+
+			} else {
+
+				levelNote.textContent = coinWhy( result.reason );
+				levelNote.hidden = false;
+
+			}
+
+		} );
+		levelNote.append( buyButton );
+		if ( unlock.pass ) {
+
+			const passButton = document.createElement( 'button' );
+			passButton.type = 'button';
+			passButton.className = 'link';
+			passButton.textContent = 'Or get it with the pass';
+			passButton.addEventListener( 'click', () => openPass() );
+			levelNote.append( ' · ', passButton );
+
+		}
+
+		levelNote.hidden = false;
+
+	}
+
 	function choose( part, id ) {
 
 		levelNote.hidden = true;
@@ -411,6 +472,15 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 				const { world, count } = unlock.find;
 				levelNote.textContent = `${ name } ${ unlockWords( unlock.find ) }: you have ${ access().finds?.[ world ] ?? 0 } of ${ count }. Drive to them from the Discoveries book.`;
 				levelNote.hidden = false;
+				return;
+
+			}
+
+			// A level gives it: it can be bought now with coins (coins-rules.js), or, if the pass
+			// gives it too, had with that.
+			if ( unlock && unlock.level !== null && ! rideLocked( vehicle ) && coins ) {
+
+				offerCoins( part, id, unlock );
 				return;
 
 			}

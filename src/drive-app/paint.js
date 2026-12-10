@@ -16,6 +16,7 @@ import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { BOOSTS } from './boosts.js';
 import { HORNS } from './horns.js';
 import { choicesFor, findUnlock } from './find-rewards.js';
+import { lookBought } from './coins-rules.js';
 import { levelOnly, unlockLevel } from './levels.js';
 import { storage } from './places.js';
 import { setUnderglow } from './underglow.js';
@@ -217,14 +218,16 @@ export function unlockOf( vehicle, part, id ) {
 }
 
 // Whether a choice is locked for someone with the pass or not, at a level and with so many
-// Discoveries: `access` is { pro, level, finds } (level 1 when it isn't given; finds { moon: 3, ... },
-// none when it isn't; true or false alone, as before levels, is the pass).
+// Discoveries: `access` is { pro, level, finds, owned } (level 1 when it isn't given; finds { moon: 3, ... },
+// none when it isn't; owned the coin shop's ids bought, coins.js; true or false alone, as before levels, is the pass).
 export function isLocked( vehicle, part, id, access = {} ) {
 
-	const { pro = false, level = 1, finds = {} } = access && typeof access === 'object' ? access : { pro: access === true };
+	const { pro = false, level = 1, finds = {}, owned = null } = access && typeof access === 'object' ? access : { pro: access === true };
 	const unlock = unlockOf( vehicle, part, id );
 	if ( ! unlock ) return false;
 	if ( unlock.find ) return ( finds?.[ unlock.find.world ] ?? 0 ) < unlock.find.count;
+	// A level's look bought early with coins (coins-rules.js) is had whatever the level.
+	if ( unlock.level !== null && lookBought( owned, part, id ) ) return false;
 	return ! ( ( unlock.pass && pro ) || ( unlock.level !== null && level >= unlock.level ) );
 
 }

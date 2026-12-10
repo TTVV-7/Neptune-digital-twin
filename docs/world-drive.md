@@ -6441,6 +6441,55 @@ what's been driven since) and then the player's whole list from every device (`f
 `discoveries` rows), which it keeps in this browser too. The Earth only: the other worlds have their
 Discoveries.
 
+## Coins and your garage (since 2026-12-10)
+
+Tom's idea (2026-12-10): a progress you can spend and see, and a reason to come back. **Coins**
+(`src/drive-app/coins-rules.js`, shared with the Worker's `worker/drive/coins.js`) come from XP:
+**1 coin for every 5 XP** (`COIN_XP`), so everything that earns XP earns coins (about 10 a minute of
+driving, +20 a new area, +20 a Discovery, +50 a start spot, the daily bonus, tricks), the pass's
+1.5× included, and they're as hard to make up as levels: the Worker's caps on reports are theirs
+too. Coins earned are never stored: they're the player's XP (`xpOf`, their account's best player's)
+/ 5, so players who drove before coins came have the coins of what they drove. What's spent is table
+`coin_buys` (migration 0029), the account's players together; a balance is the one less the other.
+
+- **Shown**: gold `🪙 1,150` beside the XP bar while driving (a little bump as it goes up), the XP
+  pop-ups say the coins of a new area, a start spot and the daily bonus (`New area +100 XP · 🪙 +20`),
+  and the profile card has **🪙 Coins & your garage** with the balance. The page's balance is the
+  coins of the XP shown (what's driven since the Worker's last word included) less what's spent
+  (`coins.js`, kept in this browser too).
+- **The shop** (`coin-shop.js`, `coin-shop.css`), from the profile card, the pause menu's **🪙 Coins &
+  my garage**, or by driving into your garage: a **bonus Earth drive** (300 coins: one more Earth
+  drive once the day's free one is used; at most 3 held, `DRIVES_HELD`; not shown to supporters),
+  **garage decorations** (`DECOR`: name sign 50, flag 100, red or blue paint 100, neon strip 150,
+  satellite dish 200, landing lights 250, gold door 400), and the level track's **Garage looks before
+  their level** (100 to 400 in 50s, by level: `lookPrice`), bought in the Garage itself: picking a
+  look a level unlocks offers "Buy for 🪙 N" (and the pass, where it gives it too). The pass's own
+  looks aren't for coins. Before a nickname nothing can be bought ("Pick a nickname to spend your
+  coins"); the coins are counted all the same and come with the claim, as XP does.
+- **Bonus Earth drives** bought are taken as a find's bonus is (`find-bonus.js`): an Earth visit over
+  its address's own cap, carrying the browser's player, takes one (`takeCoinDrive`, a find's bonus
+  first), the address has one more drive today (`BONUS_A_DAY`, one bonus a day an address whichever
+  kind), the day's cap for everyone still counts, and it's given back if the caps turn the visit
+  away. The answer says `coinDrive: true` and the page toasts it; counted as visit kind `earth_coins`
+  (the admin page's Earth drives and Maps cost include it).
+- **Your garage** (`home-garage.js`) is on the **Moon**, which is free to drive any time (a garage on
+  the Earth would be out of reach once a free player's Earth drive is used): on the mare 2.4 km east
+  of Tranquility Base (`HOME`), its door facing south. **Go to my garage** in the shop drops in on its
+  pad (`HOME_PLACE`), from the Earth, another world or the globe. It's a building of boxes with what's
+  bought on it; its back and side walls are boxes the car hits (nothing on the roof is, so it's never
+  taken for the ground), boulders keep clear of it, and driving in (within 5 m of the middle, slower
+  than 4 m/s) opens the shop, once each time in. Everyone's is at the same place and each sees their
+  own.
+- **API**: `POST /api/coins { id, secret }` → `{ coins, earned, spent, owned, drives }`;
+  `POST /api/coins/buy { id, secret, item }` → the same, or 409 `{ reason: 'poor' | 'owned' | 'full' }`.
+  One SQL statement checks the balance and writes the row, so two buys at once can't spend the same
+  coins. Both share `PROGRESS_POSTS` (by player, a key of their own).
+- **Play stats**: metric `coins`: `shop_open`, `home` (Go to my garage), `arrive` (driven in),
+  `buy_drive`, `buy_decor`, `buy_look`, `poor` (tried without enough).
+- **Testing**: `?coins=N` on localhost adds N to what's shown and lets buys happen in the browser
+  alone (`coins.js`). `npm run test:drive-coins` checks the rules and the Worker's side over SQLite.
+- **Next**: pets that live by the garage and grow up as the player levels (Tom, 2026-12-10).
+
 ## Forgotten passwords
 
 A username's account whose owner forgets the password gets back in by email, by hand: World Drive

@@ -1,4 +1,5 @@
 import { itemConfig } from '../library.js';
+import { ownedItems } from './coins.js';
 import { specFor } from '../drive.js';
 import { makeKart } from '../kart.js';
 import { loadCars } from './cars.js';
@@ -118,7 +119,7 @@ export function lookOf( vehicle ) {
 // and their Discoveries on each world (find-rewards.js, for the looks only finds unlock).
 export function access() {
 
-	return { pro: isPro(), level: getLevel(), finds: storedCounts() };
+	return { pro: isPro(), level: getLevel(), finds: storedCounts(), owned: ownedItems() };
 
 }
 

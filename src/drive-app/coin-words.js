@@ -1,0 +1,17 @@
+import { DRIVES_HELD } from './coins-rules.js';
+
+// What a buy that didn't happen says (coins.js's buy's reasons).
+export function coinWhy( reason ) {
+
+	switch ( reason ) {
+
+		case 'nickname': return 'Pick a nickname first, so what you buy is kept (the leaderboard\'s, or Account & settings).';
+		case 'poor': return 'Not enough coins yet. Drive on: new areas, start spots and Discoveries pay the most.';
+		case 'owned': return 'You have that already.';
+		case 'full': return `You have ${ DRIVES_HELD } bonus Earth drives waiting already. Use one first.`;
+		case 'offline': return 'Couldn\'t reach the game\'s server. Try again in a moment.';
+		default: return typeof reason === 'string' && reason.length < 120 && reason !== 'error' && reason !== 'unknown' ? reason : 'That didn\'t work. Try again in a moment.';
+
+	}
+
+}
