@@ -119,7 +119,21 @@ export const LAST_WORLD = 'world-drive.last-world';
 // Worker decides (a supporter, or a cap that's changed, gets in).
 export const EARTH_USED_UP = 'world-drive.earth-used-up';
 
-export const utcDay = ( now = Date.now() ) => new Date( now ).toISOString().slice( 0, 10 );
+// This browser was last signed in to an account with the Supporter Pass (supporter.js writes it,
+// with the account's name, while one is signed in; another account signed in without it clears it).
+// Signed out, the pass doesn't count here, so a page turned away from the Earth (boot.js) asks them
+// to sign in again rather than pitching a pass they already have.
+export const PASS_HERE = 'world-drive.pass-here';
+
+// The name of the account with the pass this browser was last signed in to ('' if it had none), or null.
+export function passHere( storage = globalThis.localStorage ) {
+
+	const value = readStored( PASS_HERE, storage );
+	return value === null ? null : value.slice( 0, 80 );
+
+}
+
+export const utcDay =( now = Date.now() ) => new Date( now ).toISOString().slice( 0, 10 );
 
 export function readStored( key, storage = globalThis.localStorage ) {
 

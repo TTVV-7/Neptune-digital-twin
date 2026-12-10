@@ -3,6 +3,7 @@ import { accountPlayer, endSession, getMe, send, startSession } from './api.js';
 import { DAY_PRICE, MONTHLY_PRICE, PRICE, setPrice } from './pass.js';
 import { isPro, setPro } from './pro.js';
 import { storage } from './places.js';
+import { PASS_HERE, passHere, writeStored } from './orrery-first.js';
 import { toast } from './screens.js';
 
 // Buying the Supporter Pass, and signing in to have it (docs/world-drive.md): the pass is a Google
@@ -318,12 +319,13 @@ export async function signOut( { everywhere = false } = {} ) {
 	}
 
 	say( '' );
+	const hadPass = !! me?.supporter && ! me?.guest;
 	// The email in it stays off a shared computer; signing in again links the player again, once.
 	storage( () => localStorage.removeItem( LINKED_KEY ) );
 	if ( handed && getPlayer()?.id === handed.id ) adoptPlayer?.( null );
 	window.google?.accounts?.id?.disableAutoSelect?.();
 	if ( ! await refresh() ) update( { signedIn: false, supporter: false, purchase: { enabled: false } } );
-	toast( everywhere ? 'Signed out everywhere' : 'Signed out' );
+	toast( hadPass ? `${ everywhere ? 'Signed out everywhere' : 'Signed out' }. Your Supporter Pass stays with your account: sign in again to use it.` : everywhere ? 'Signed out everywhere' : 'Signed out', hadPass ? 9000 : undefined );
 	return answer;
 
 }
@@ -434,6 +436,9 @@ function refresh() {
 function update( next ) {
 
 	me = next;
+	// Signed in with the pass: kept, so a page here signed out later (and turned away from the Earth)
+	// asks them to sign in again rather than to buy it again. Signed in without it: forgotten.
+	if ( me.signedIn ) writeStored( PASS_HERE, me.supporter ? who() : null );
 	// (The owner's accounts too: everything the pass has, its worlds among it.)
 	if ( ( me.supporter || me.owner ) && ! isPro() ) {
 
@@ -816,9 +821,18 @@ function renderAccount( root ) {
 	if ( root.hidden ) return;
 	const parts = me.signedIn
 		? [ line( 'Signed in as ', bold( who() ), me.supporter ? ' · ⭐ Supporter Pass' : '', ' · ', ...accountLink(), linkButton( 'Sign out', () => signOut() ) ) ]
-		: [ line( me.guest && me.supporter ? `⭐ Supporter Pass · ${ GUEST_NOTE }` : 'Have the Supporter Pass? Sign in to use it here.' ), ...signInParts() ];
+		: [ line( me.guest && me.supporter ? `⭐ Supporter Pass · ${ GUEST_NOTE }` : signedOutWords() ), ...signInParts() ];
 	if ( status ) parts.push( statusLine() );
 	root.replaceChildren( ...parts );
+
+}
+
+// Signed out, the account line's words: a browser last signed in with the pass is told it's waiting.
+function signedOutWords() {
+
+	const name = passHere();
+	if ( name === null ) return 'Have the Supporter Pass? Sign in to use it here.';
+	return bold( `⭐ Your Supporter Pass${ name ? ` (${ name })` : '' } only works signed in. Sign in again to use it here.` );
 
 }
 

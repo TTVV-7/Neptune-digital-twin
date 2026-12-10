@@ -33,12 +33,16 @@ export function hideSplash() {
 // another world instead, `world` (the Moon unless it's said: the one the game is on), never limited,
 // as none but the Earth is), onPass (used-up: "Get more Earth drives", the pass's sheet, where a day
 // pass or the pass for good gives more today, whichever cap it was).
-export function notice( kind, { retryAfter = 0, reason = '', message = '', onRetry, onTestPad, onMoon, onPass, world = MOON } = {} ) {
+// passName (used-up): this browser was last signed in to an account with the Supporter Pass ('' when
+// its name isn't known, null when it wasn't): the notice asks them to sign in again to use it.
+export function notice( kind, { retryAfter = 0, reason = '', message = '', onRetry, onTestPad, onMoon, onPass, world = MOON, passName = null } = {} ) {
 
 	hideSplash();
 	const root = $( 'notice' );
 	const texts = {
-		'used-up': onMoon
+		'used-up': onMoon && passName !== null
+			? [ 'Sign in to use your Supporter Pass', `You're signed out, so this drive was counted as a free player's. Your Supporter Pass${ passName ? ` (${ passName })` : '' } stays with your account: sign in again below and press Drive here again for your Earth drives.` ]
+			: onMoon
 			? ( reason === 'visitor'
 				? [ 'You\'ve had today\'s free Earth drive', `World Drive streams the real 3D Earth, and each drive costs us a little, so everyone gets one free Earth drive a day. ${ FREE_WORLDS } are free and unlimited: drive there as much as you like, and come back tomorrow for another Earth drive. Find every Discovery on one of them for a bonus Earth drive.${ onPass ? ' Or keep driving the Earth today with the Supporter Pass: 30 Earth drives a day, for 24 hours, monthly or for good.' : '' }` ]
 				: [ 'Today\'s free Earth drives are used up', `World Drive streams the real 3D Earth, and each drive costs us a little, so there's a daily limit for everyone together. ${ FREE_WORLDS } are free and unlimited: drive there as much as you like, and come back tomorrow for a fresh set of Earth drives.${ onPass ? ' Or keep driving the Earth today with the Supporter Pass: 30 Earth drives a day, for 24 hours, monthly or for good.' : '' }` ] )
