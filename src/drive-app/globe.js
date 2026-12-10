@@ -574,15 +574,19 @@ export class GlobeView {
 function makeAtmosphere() {
 
 	const material = new ShaderMaterial( {
-		uniforms: { strength: { value: 1 }, colour: { value: new Vector3( ...AIR.colour ) } },
+		// sun: the way to the sun in the scene, and lit: how much the glow goes by it (main.js's day and
+		// night on the Earth, daylight.js: the night side's glow faint), none for the other worlds.
+		uniforms: { strength: { value: 1 }, colour: { value: new Vector3( ...AIR.colour ) }, sun: { value: new Vector3( 0, 1, 0 ) }, lit: { value: 0 } },
 		vertexShader: /* glsl */`
 			#include <common>
 			#include <logdepthbuf_pars_vertex>
 			varying vec3 vNormal;
 			varying vec3 vView;
+			varying vec3 vWorldNormal;
 			void main() {
 				vec4 mv = modelViewMatrix * vec4( position, 1.0 );
 				vNormal = normalize( normalMatrix * normal );
+				vWorldNormal = normalize( mat3( modelMatrix ) * normal );
 				vView = normalize( - mv.xyz );
 				gl_Position = projectionMatrix * mv;
 				#include <logdepthbuf_vertex>
@@ -591,12 +595,17 @@ function makeAtmosphere() {
 			#include <logdepthbuf_pars_fragment>
 			uniform float strength;
 			uniform vec3 colour;
+			uniform vec3 sun;
+			uniform float lit;
 			varying vec3 vNormal;
 			varying vec3 vView;
+			varying vec3 vWorldNormal;
 			void main() {
 				#include <logdepthbuf_fragment>
 				// Seen from inside its far side, the shell is brightest just off the Earth's edge.
 				float glow = pow( clamp( abs( dot( vNormal, vView ) ) / 0.24, 0.0, 1.0 ), 1.6 );
+				// Over the night side, faint.
+				glow *= mix( 1.0, 0.12 + 0.88 * smoothstep( - 0.3, 0.25, dot( normalize( vWorldNormal ), sun ) ), lit );
 				gl_FragColor = vec4( colour * glow * strength, 1.0 );
 			}`,
 		side: BackSide,

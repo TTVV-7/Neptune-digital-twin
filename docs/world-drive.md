@@ -2769,6 +2769,20 @@ token, world: 'mars' }`), on Mars at once, "On Mars" first and the Earth's sayin
 drive**, its gate on Mars's own heights within a metre, driven through and posted with the visit. It
 takes 3 to 4 minutes in Chromium's software renderer.
 
+## Day and night on the Earth
+
+Since 2026-12-10 the Earth has the real time of day (src/drive-app/daylight.js, the sun's place from
+sun-rules.js). On the globe the side facing the sun is lit and the far side is night, with its cities'
+lights (NASA's Black Marble, drive/public/earth/lights.webp, made by `npm run make-earth-night` from the
+three-globe package's copy), a soft twilight band, and the atmosphere's glow faint over the night side.
+Driving, the sky's colour, the sun's light on the cars and the map itself go by how high the sun is where
+the car is: blue day, a golden low sun, dusk, then night (dark ground, a warm glow over towns, the stars,
+and the car's headlights on the road ahead). Google's tiles are drawn unlit, so the light is laid on in
+their shader (patchNight, beside the weather's patchGround). The pause menu's "Real time of day" switch
+(kept in localStorage as `world-drive.daylight`) turns it off: always day. The other worlds are as they
+were. Tests: `npm run test:drive-daylight` (the sun's position); the dev server takes
+`window.worldDriveDaylightTest = { at }` to set the clock.
+
 ## Walls: slide, or Trick mode
 
 Walls slide you along them by default (`drive.js`'s `walls: 'slide'`): met at an angle, the car
