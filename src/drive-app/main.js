@@ -3760,6 +3760,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// For poking around from the browser console, and for the tests.
 	window.drive = {
 		scene, camera, renderer, globe,
+		// Day and night on the Earth (daylight.js).
+		daylight,
 		// Rocket mode's flight while one's on (rocket.js), its picker, and the way to launch one.
 		get rocket() {
 
@@ -3786,7 +3788,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		models, driver, ground, panel, leaderboard: board,
-		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders, weather, daylight,
+		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders, weather,
 		get mode() {
 
 			return state.mode;
