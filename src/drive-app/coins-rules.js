@@ -17,6 +17,7 @@
 // 400 (the pass's own stay the pass's).
 
 import { REWARDS } from './levels.js';
+import { BASE, HOME, baseReady } from './base-rules.js';
 
 export const COIN_XP = 5;
 
@@ -89,7 +90,7 @@ export function petAge( level ) {
 // couple of km east of Tranquility Base (Apollo 11's lander, world-hardware.js, stays clear), its
 // door facing HOME_FRONT (degrees from north: south). "Go to my garage" drops in at HOME_PLACE, the
 // pad out in front of the door, facing it.
-export const HOME = { world: 'moon', lat: 0.70, lon: 23.55 };
+export { HOME };
 export const HOME_FRONT = 180;
 const MOON_RADIUS = 1737400;
 export const HOME_PLACE = {
@@ -132,9 +133,12 @@ const BY_ID = new Map( [
 	...PETS.map( item => [ item.id, { ...item, pet: item.kind, kind: 'pet' } ] ),
 	...WEAR.map( item => [ item.id, { ...item, kind: 'wear' } ] ),
 	...LOOKS.map( item => [ item.id, { ...item, kind: 'look' } ] ),
+	// Your Moon base's buildings (base-rules.js).
+	...BASE.map( item => [ item.id, { ...item, kind: 'base' } ] ),
 ] );
 
-// The item with this id ({ id, name, price, kind: 'drive', 'decor', 'pet', 'wear' or 'look' }), or null.
+// The item with this id ({ id, name, price, kind: 'drive', 'decor', 'pet', 'wear', 'look' or
+// 'base' }), or null.
 export function itemOf( id ) {
 
 	return typeof id === 'string' ? BY_ID.get( id ) ?? null : null;
@@ -157,13 +161,15 @@ export function lookBought( owned, part, id ) {
 }
 
 // What `state` ({ coins, owned: Set, drives }) can do about `id`: 'buy', 'owned', 'poor' (not
-// enough coins), 'full' (DRIVES_HELD drives held), or 'unknown'.
+// enough coins), 'full' (DRIVES_HELD drives held), 'needs' (a base building whose `needs` isn't
+// bought yet), or 'unknown'.
 export function canBuy( state, id ) {
 
 	const item = itemOf( id );
 	if ( ! item ) return 'unknown';
 	if ( once( id ) && state.owned.has( id ) ) return 'owned';
 	if ( id === EARTH_DRIVE && state.drives >= DRIVES_HELD ) return 'full';
+	if ( item.kind === 'base' && ! baseReady( state.owned, id ) ) return 'needs';
 	return state.coins >= item.price ? 'buy' : 'poor';
 
 }

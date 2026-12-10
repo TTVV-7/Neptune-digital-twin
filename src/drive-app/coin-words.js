@@ -9,6 +9,10 @@ export function coinWhy( reason ) {
 		case 'poor': return 'Not enough coins yet. Drive on: new areas, start spots and Discoveries pay the most.';
 		case 'owned': return 'You have that already.';
 		case 'full': return `You have ${ DRIVES_HELD } bonus Earth drives waiting already. Use one first.`;
+		case 'needs': return 'Build what it needs first.';
+		case 'cap': return 'The Moon market has bought all it will today. What\'s left waits in storage till tomorrow (UTC).';
+		case 'early': return 'That tank can\'t have got home that fast. Drive it back to your garage.';
+		case 'empty': return 'Nothing to collect yet.';
 		case 'offline': return 'Couldn\'t reach the game\'s server. Try again in a moment.';
 		default: return typeof reason === 'string' && reason.length < 120 && reason !== 'error' && reason !== 'unknown' ? reason : 'That didn\'t work. Try again in a moment.';
 

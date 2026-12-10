@@ -1,0 +1,562 @@
+import { AdditiveBlending, Box3, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
+import { box, cylinder, strut } from './hardware.js';
+import { placeOn } from './world-hardware.js';
+import { CRATERS, HOME, baseItem, isDrill, timeText } from './base-rules.js';
+import { distance } from './finds-rules.js';
+import { WORLDS } from './worlds.js';
+
+// Your Moon base, drawn (docs/world-drive.md, "Your Moon base"; base-rules.js, base.js): what's
+// bought of it stands on the plain round your garage (home-garage.js), and the ice drills out in
+// their craters with a beam of light over each to find them by. Each producer has a meter over it
+// (what it's made, and how long till it's full). Driving up to one, slowly, collects it (onReach):
+// a harvest, or a tank of ice, which rides on the car's roof (setCarrying) until it's driven into
+// the garage's yard and sold (onReach( 'sell' )).
+//
+// Like the garage, everyone's base is at the same place and each sees their own. What the car hits:
+// the domes' and the harvester's low walls (colliders, which main.js adds to what the Driver
+// raycasts, as the garage's walls are); nothing on top of anything is, so it's never the ground.
+
+const RAD = Math.PI / 180;
+const MOON_RADIUS = WORLDS.moon.radius;
+// Built within NEAR m of the car, let go past FAR; a drill's beam is seen from BEAM_NEAR.
+const NEAR = 3000;
+const FAR = 4000;
+const BEAM_NEAR = 9000;
+// Reaching a building: within its `reach` m, slower than SLOW m/s, not in the air; again once the
+// car has been REARM m further off.
+const SLOW = 8;
+const REARM = 20;
+// Selling ice: within SELL m of the garage's middle (its yard and pad).
+const SELL = 26;
+
+// Where each thing stands (m east and north of the garage's middle) and how near counts as reached.
+const SPOTS = {
+	// All on the flat ground in front of (south of) the garage, either side of where "Go to my garage"
+	// drops in (the garage's back is on a crater's rim).
+	'base-greenhouse': { east: - 36, north: - 62, reach: 18 },
+	'base-helium': { east: 46, north: - 40, reach: 14 },
+	'base-solar': { east: 0, north: - 100 },
+	'base-drill-near': { crater: 'near', reach: 16 },
+	'base-drill-far': { crater: 'far', reach: 16 },
+};
+
+const at = ( east, north ) => ( { lat: HOME.lat + north / MOON_RADIUS / RAD, lon: HOME.lon + east / MOON_RADIUS / RAD / Math.cos( HOME.lat * RAD ) } );
+
+export function spotOf( id ) {
+
+	const spot = SPOTS[ id ];
+	if ( ! spot ) return null;
+	return spot.crater ? { ...CRATERS[ spot.crater ], reach: spot.reach } : { ...at( spot.east, spot.north ), reach: spot.reach };
+
+}
+
+// bodyOf( id ): a world's body; owned(): the ids bought (coins.js); base(): base.js's baseNow();
+// carObject(): the car's pivot (to carry a tank on) or null; onReach( id ): a producer reached, or
+// 'sell' with a tank on the car at the garage.
+export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => null, carObject = () => null, onReach = () => {} } ) {
+
+	let world = null;
+	const built = new Map();
+	const beams = new Map();
+	const armed = new Map();
+	const colliders = new Group();
+	colliders.name = 'moon-base-colliders';
+	let since = 1;
+	let carrying = [];
+	let tank = null;
+
+	function setWorld( id ) {
+
+		if ( id === world ) return;
+		for ( const key of [ ...built.keys() ] ) drop( key );
+		for ( const key of [ ...beams.keys() ] ) dropBeam( key );
+		world = id;
+		armed.clear();
+
+	}
+
+	// Every frame: `car` { lat, lon, above } while driving on the world, else null; speed (m/s).
+	function update( dt, car, speed = 0 ) {
+
+		const t = performance.now() / 1000;
+		if ( world !== HOME.world || ! car ) return;
+		const body = bodyOf( world );
+		if ( body?.heightAt( HOME.lat, HOME.lon ) == null ) return;
+		const has = owned();
+		since += dt;
+		const look = since >= 0.5;
+		if ( look ) since = 0;
+		const state = look ? base() : null;
+		const parts = partsOf( has );
+		for ( const [ key, part ] of parts ) {
+
+			const spot = spotOf( part.spot );
+			const d = distance( car, spot, MOON_RADIUS );
+			if ( d < NEAR && ( ! built.has( key ) || built.get( key ).look !== part.look ) ) build( body, key, part, spot );
+			else if ( d > FAR && built.has( key ) ) drop( key );
+			if ( isDrill( key ) ) {
+
+				if ( d < BEAM_NEAR && ! beams.has( key ) ) beam( body, key, spot );
+				else if ( d > BEAM_NEAR * 1.2 && beams.has( key ) ) dropBeam( key );
+
+			}
+
+			const here = built.get( key );
+			if ( here?.spin ) here.spin.rotation[ here.axis ] += dt * 3;
+			if ( here?.blink ) here.blink.visible = Math.sin( t * 4 ) > 0;
+			if ( state && here?.meter ) here.meter.show( state.producers.find( one => one.id === key ) );
+			// Reached: collected (base.js asks the Worker), once each time near.
+			if ( spot.reach && baseItem( key )?.makes ) {
+
+				if ( d > spot.reach + REARM ) armed.set( key, true );
+				else if ( armed.get( key ) !== false && d < spot.reach && Math.abs( speed ) < SLOW && ( car.above ?? 0 ) < 3 ) {
+
+					armed.set( key, false );
+					onReach( key );
+
+				}
+
+			}
+
+		}
+
+		for ( const key of [ ...built.keys() ] ) if ( ! parts.has( key ) ) drop( key );
+		for ( const key of [ ...beams.keys() ] ) if ( ! parts.has( key ) ) dropBeam( key );
+		// A tank on the roof, driven into the garage's yard: sold.
+		const home = distance( car, HOME, MOON_RADIUS );
+		if ( home > SELL + REARM ) armed.set( 'sell', true );
+		else if ( carrying.length && armed.get( 'sell' ) !== false && home < SELL && Math.abs( speed ) < SLOW ) {
+
+			armed.set( 'sell', false );
+			onReach( 'sell' );
+
+		}
+
+		keepTank();
+
+	}
+
+	// What's drawn for `has`: key → { spot, look (what it looks like, to rebuild on a change) }.
+	function partsOf( has ) {
+
+		const parts = new Map();
+		if ( has.has( 'base-greenhouse' ) ) parts.set( 'base-greenhouse', { spot: 'base-greenhouse', look: has.has( 'base-dome' ) ? 'big' : 'small' } );
+		if ( has.has( 'base-helium' ) ) parts.set( 'base-helium', { spot: 'base-helium', look: 'one' } );
+		if ( has.has( 'base-solar' ) ) parts.set( 'base-solar', { spot: 'base-solar', look: has.has( 'base-solar-farm' ) ? 'farm' : 'panels' } );
+		for ( const id of [ 'base-drill-near', 'base-drill-far' ] ) if ( has.has( id ) ) parts.set( id, { spot: id, look: 'one' } );
+		return parts;
+
+	}
+
+	function build( body, key, part, spot ) {
+
+		drop( key );
+		const made = key === 'base-greenhouse' ? makeGreenhouse( part.look === 'big' )
+			: key === 'base-helium' ? makeHarvester()
+				: key === 'base-solar' ? makeSolar( part.look === 'farm' )
+					: makeDrill();
+		const { model, walls } = made;
+		placeOn( body, model, spot.lat, spot.lon, 180, - 0.05 );
+		body.group.add( model );
+		if ( walls ) {
+
+			placeOn( body, walls, spot.lat, spot.lon, 180, - 0.05 );
+			colliders.add( walls );
+			body.group.add( colliders );
+
+		}
+
+		let meter = null;
+		if ( made.meterAt ) {
+
+			meter = makeMeter( key );
+			meter.sprite.position.set( 0, made.meterAt, 0 );
+			model.add( meter.sprite );
+			meter.show( base()?.producers.find( one => one.id === key ) );
+
+		}
+
+		built.set( key, { model, walls, look: part.look, meter, spin: made.spin, axis: made.axis, blink: made.blink } );
+
+	}
+
+	function beam( body, key, spot ) {
+
+		const model = new Group();
+		const light = new Mesh( new CylinderGeometry( 2, 2, 400, 16, 1, true ), new MeshBasicMaterial( { color: 0x7fd8ff, transparent: true, opacity: 0.22, blending: AdditiveBlending, depthWrite: false, side: DoubleSide } ) );
+		light.position.y = 200;
+		model.add( light );
+		placeOn( body, model, spot.lat, spot.lon, 0, 0 );
+		model.name = `moon-base-beam-${ key }`;
+		body.group.add( model );
+		beams.set( key, model );
+
+	}
+
+	function dropBeam( key ) {
+
+		const model = beams.get( key );
+		if ( ! model ) return;
+		dispose( model );
+		beams.delete( key );
+
+	}
+
+	function drop( key ) {
+
+		const here = built.get( key );
+		if ( ! here ) return;
+		dispose( here.model );
+		if ( here.walls ) dispose( here.walls );
+		built.delete( key );
+		if ( ! colliders.children.length ) colliders.removeFromParent();
+
+	}
+
+	// The tanks on the car's roof: one for each drill whose tank is being carried.
+	function setCarrying( ids ) {
+
+		carrying = ids;
+		keepTank();
+
+	}
+
+	function keepTank() {
+
+		const car = world === HOME.world && carrying.length ? carObject() : null;
+		if ( tank && ( ! car || tank.parent !== car || tank.userData.n !== carrying.length ) ) {
+
+			dispose( tank );
+			tank = null;
+
+		}
+
+		if ( ! car || tank ) return;
+		// On the roof: over the top of the car as it is (without the tank).
+		const bounds = new Box3().setFromObject( car );
+		const top = car.worldToLocal( new Vector3( 0, bounds.max.y, 0 ).add( bounds.getCenter( new Vector3() ).setY( 0 ) ) ).y;
+		tank = makeCarTanks( carrying.length );
+		tank.userData.n = carrying.length;
+		tank.position.set( 0, Math.min( Math.max( top, 0.8 ), 4 ) + 0.05, 0 );
+		car.add( tank );
+
+	}
+
+	return {
+		setWorld,
+		update,
+		setCarrying,
+		colliders,
+		// What's built now (the tests).
+		get built() {
+
+			return [ ...built.keys() ];
+
+		},
+	};
+
+}
+
+function dispose( object ) {
+
+	object.removeFromParent();
+	object.traverse( child => {
+
+		child.geometry?.dispose();
+		if ( child.material?.map ) child.material.map.dispose();
+
+	} );
+
+}
+
+const metal = () => new MeshStandardMaterial( { color: 0xb9bec6, roughness: 0.45, metalness: 0.6 } );
+const dark = () => new MeshStandardMaterial( { color: 0x30343c, roughness: 0.6, metalness: 0.3 } );
+const glass = () => new MeshStandardMaterial( { color: 0xc8ecff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, side: DoubleSide, depthWrite: false } );
+
+// A ring of low walls (invisible) round a round thing of radius r, for the car to hit.
+function ringWalls( r, h, sides = 10 ) {
+
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	const w = 2 * r * Math.tan( Math.PI / sides ) + 0.2;
+	for ( let i = 0; i < sides; i ++ ) {
+
+		const a = ( i + 0.5 ) / sides * Math.PI * 2;
+		const wall = box( w, h, 0.4, hidden, Math.cos( a ) * r, h / 2, Math.sin( a ) * r );
+		wall.rotation.y = Math.PI / 2 - a;
+		walls.add( wall );
+
+	}
+
+	return walls;
+
+}
+
+// The greenhouse: a glass dome over rows of potatoes (and, big, three algae tanks beside it).
+export function makeGreenhouse( big = false ) {
+
+	const r = big ? 11 : 7;
+	const model = new Group();
+	model.name = 'moon-base-greenhouse';
+	const frame = metal();
+	model.add( cylinder( r + 0.3, r + 0.5, 0.8, dark(), 40 ).translateY( 0.4 ) );
+	const dome = new Mesh( new SphereGeometry( r, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2 ), glass() );
+	dome.position.y = 0.8;
+	model.add( dome );
+	// The dome's ribs.
+	for ( let i = 0; i < 8; i ++ ) {
+
+		const rib = new Mesh( new TorusGeometry( r, 0.08, 6, 40, Math.PI ), frame );
+		rib.position.y = 0.8;
+		rib.rotation.y = i / 8 * Math.PI;
+		model.add( rib );
+
+	}
+
+	const ring = new Mesh( new TorusGeometry( r * 0.7, 0.07, 6, 40 ), frame );
+	ring.rotation.x = Math.PI / 2;
+	ring.position.y = 0.8 + r * 0.71;
+	model.add( ring );
+	// Soil and rows of green.
+	const soil = new MeshStandardMaterial( { color: 0x5a3d26, roughness: 1 } );
+	const leaf = new MeshStandardMaterial( { color: 0x3fae4a, roughness: 0.8 } );
+	const leafLight = new MeshStandardMaterial( { color: 0x7fd65a, roughness: 0.8 } );
+	const rows = big ? 7 : 5;
+	for ( let row = 0; row < rows; row ++ ) {
+
+		const z = ( row - ( rows - 1 ) / 2 ) * 2;
+		const half = Math.sqrt( Math.max( 0, ( r - 1.2 ) ** 2 - z * z ) );
+		if ( half < 1 ) continue;
+		model.add( box( half * 2, 0.35, 1.1, soil, 0, 0.95, z ) );
+		for ( let x = - half + 0.6; x <= half - 0.6; x += 0.9 ) {
+
+			const plant = new Mesh( new SphereGeometry( 0.38, 8, 6 ), ( Math.round( x * 3 ) + row ) % 2 ? leaf : leafLight );
+			plant.position.set( x, 1.35, z );
+			plant.scale.y = 0.75;
+			model.add( plant );
+
+		}
+
+	}
+
+	// Grow lights under the top, and the airlock out the front.
+	const lamp = new MeshBasicMaterial( { color: 0xffb3f0 } );
+	model.add( box( r * 0.9, 0.1, 0.3, lamp, 0, r * 0.65, 0 ) );
+	model.add( box( 0.3, 0.1, r * 0.9, lamp, 0, r * 0.65, 0 ) );
+	const lock = new Mesh( new CylinderGeometry( 1.5, 1.5, 3.4, 20, 1, false, 0, Math.PI ), metal() );
+	lock.rotation.z = Math.PI / 2;
+	lock.rotation.y = Math.PI / 2;
+	lock.position.set( 0, 0.8, - r - 1.2 );
+	model.add( lock );
+	model.add( box( 2.2, 2.2, 0.15, dark(), 0, 1.4, - r - 2.9 ) );
+	if ( big ) {
+
+		const algae = new MeshStandardMaterial( { color: 0x2fd27a, emissive: 0x0f6a35, roughness: 0.2, transparent: true, opacity: 0.85 } );
+		for ( let i = 0; i < 3; i ++ ) {
+
+			const x = r + 3.5;
+			const z = ( i - 1 ) * 3.4;
+			const tube = cylinder( 1.2, 1.2, 5, algae, 20 );
+			tube.position.set( x, 2.9, z );
+			model.add( tube );
+			model.add( cylinder( 1.35, 1.35, 0.4, frame, 20 ).translateX( x ).translateY( 0.2 ).translateZ( z ) );
+			model.add( cylinder( 1.35, 1.35, 0.3, frame, 20 ).translateX( x ).translateY( 5.5 ).translateZ( z ) );
+
+		}
+
+	}
+
+	return { model, walls: ringWalls( r, 1.6 ), meterAt: 0.8 + r + 2.5 };
+
+}
+
+// The helium-3 harvester: a tracked digger with a scoop, a hopper and a glowing tank.
+export function makeHarvester() {
+
+	const model = new Group();
+	model.name = 'moon-base-helium';
+	const body = new MeshStandardMaterial( { color: 0xe6e8ec, roughness: 0.5, metalness: 0.3 } );
+	const orange = new MeshStandardMaterial( { color: 0xf07a1a, roughness: 0.55, metalness: 0.2 } );
+	const tread = dark();
+	model.add( box( 2, 2, 12, tread, - 4, 1, 0 ) );
+	model.add( box( 2, 2, 12, tread, 4, 1, 0 ) );
+	model.add( box( 7.6, 3, 10, body, 0, 3.5, 0 ) );
+	model.add( box( 7.8, 0.5, 10.2, orange, 0, 5.2, 0 ) );
+	// The scoop wheel at the front, turning.
+	const spin = new Group();
+	spin.position.set( 0, 2.6, - 7.4 );
+	const wheel = new Mesh( new TorusGeometry( 2.2, 0.35, 8, 24 ), orange );
+	wheel.rotation.y = Math.PI / 2;
+	spin.add( wheel );
+	for ( let i = 0; i < 8; i ++ ) {
+
+		const bucket = box( 6, 0.6, 0.9, metal(), 0, Math.sin( i / 8 * Math.PI * 2 ) * 2.2, Math.cos( i / 8 * Math.PI * 2 ) * 2.2 );
+		spin.add( bucket );
+
+	}
+
+	model.add( spin );
+	model.add( strut( [ - 3, 4, - 4 ], [ - 3, 2.6, - 7.4 ], 0.25, orange ) );
+	model.add( strut( [ 3, 4, - 4 ], [ 3, 2.6, - 7.4 ], 0.25, orange ) );
+	// The tank of helium-3, glowing, and its pipes.
+	const tank = cylinder( 2, 2, 6, new MeshStandardMaterial( { color: 0x6fe7ff, emissive: 0x1aa8d6, emissiveIntensity: 0.8, roughness: 0.2, metalness: 0.4 } ), 24 );
+	tank.position.set( 0, 8.4, 2 );
+	model.add( tank );
+	for ( const y of [ 5.8, 11.2 ] ) model.add( cylinder( 2.15, 2.15, 0.35, metal(), 24 ).translateY( y ).translateZ( 2 ) );
+	const glow = new Mesh( new TorusGeometry( 2.3, 0.12, 6, 32 ), new MeshBasicMaterial( { color: 0x9ff3ff } ) );
+	glow.rotation.x = Math.PI / 2;
+	glow.position.set( 0, 8.4, 2 );
+	model.add( glow );
+	model.add( strut( [ 2, 6, 4.5 ], [ 3.4, 11, 4.5 ], 0.2, metal() ) );
+	const lamp = new Mesh( new SphereGeometry( 0.35, 10, 8 ), new MeshBasicMaterial( { color: 0xff3a3a } ) );
+	lamp.position.set( 3.4, 11.4, 4.5 );
+	model.add( lamp );
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	walls.add( box( 10, 3, 12, hidden, 0, 1.5, 0 ) );
+	return { model, walls, meterAt: 14, spin, axis: 'x', blink: lamp };
+
+}
+
+// Solar panels: two rows of four; the farm, six rows of eight.
+export function makeSolar( farm = false ) {
+
+	const model = new Group();
+	model.name = 'moon-base-solar';
+	const cell = new MeshStandardMaterial( { color: 0x1b2f6e, roughness: 0.25, metalness: 0.7, emissive: 0x050a1c } );
+	const frame = metal();
+	const rows = farm ? 6 : 2;
+	const per = farm ? 8 : 4;
+	for ( let row = 0; row < rows; row ++ ) for ( let i = 0; i < per; i ++ ) {
+
+		const x = ( i - ( per - 1 ) / 2 ) * 4.4;
+		const z = ( row - ( rows - 1 ) / 2 ) * 5.5;
+		const panel = new Group();
+		panel.add( box( 4, 0.1, 2.6, cell ) );
+		panel.add( box( 4.1, 0.12, 0.08, frame, 0, 0, 1.3 ) );
+		panel.add( box( 4.1, 0.12, 0.08, frame, 0, 0, - 1.3 ) );
+		panel.position.set( x, 1.8, z );
+		// Tilted to the low Sun of the Moon's equator, east and west by day: flat-ish, and a little south.
+		panel.rotation.x = - 0.35;
+		model.add( panel );
+		model.add( cylinder( 0.08, 0.08, 1.8, frame, 6 ).translateX( x ).translateY( 0.9 ).translateZ( z ) );
+
+	}
+
+	// A battery box and cable to the garage.
+	model.add( box( 2.4, 1.6, 1.6, new MeshStandardMaterial( { color: 0xf2c230, roughness: 0.5 } ), - ( per / 2 ) * 4.4 - 2, 0.8, 0 ) );
+	return { model };
+
+}
+
+// An ice drill: an orange derrick over a crater floor, its drill pipe turning, a tank of ice beside
+// it and a blinking lamp on top.
+export function makeDrill() {
+
+	const model = new Group();
+	model.name = 'moon-base-drill';
+	const orange = new MeshStandardMaterial( { color: 0xf07a1a, roughness: 0.55, metalness: 0.25 } );
+	const frame = metal();
+	model.add( box( 8, 0.6, 8, dark(), 0, 0.3, 0 ) );
+	const H = 14;
+	for ( const [ x, z ] of [ [ - 3, - 3 ], [ 3, - 3 ], [ 3, 3 ], [ - 3, 3 ] ] ) model.add( strut( [ x, 0.6, z ], [ 0, H, 0 ], 0.22, orange ) );
+	for ( const y of [ 4, 8 ] ) {
+
+		const s = 3 * ( 1 - ( y - 0.6 ) / ( H - 0.6 ) );
+		for ( const [ a, b ] of [ [ [ - s, s ], [ s, s ] ], [ [ s, s ], [ s, - s ] ], [ [ s, - s ], [ - s, - s ] ], [ [ - s, - s ], [ - s, s ] ] ] ) model.add( strut( [ a[ 0 ], y, a[ 1 ] ], [ b[ 0 ], y, b[ 1 ] ], 0.12, orange ) );
+
+	}
+
+	const spin = new Group();
+	spin.add( cylinder( 0.25, 0.25, H - 1, frame, 10 ).translateY( ( H - 1 ) / 2 ) );
+	spin.add( new Mesh( new CylinderGeometry( 0.7, 0.7, 1.4, 6 ), dark() ).translateY( 2.2 ) );
+	model.add( spin );
+	model.add( box( 2.2, 1.4, 2.2, orange, 0, H + 0.4, 0 ) );
+	const lamp = new Mesh( new SphereGeometry( 0.4, 10, 8 ), new MeshBasicMaterial( { color: 0x6fd8ff } ) );
+	lamp.position.y = H + 1.5;
+	model.add( lamp );
+	// The ice tank, pale blue and frosty, on its cradle.
+	const ice = new MeshStandardMaterial( { color: 0xbfeaff, emissive: 0x2a7fa8, emissiveIntensity: 0.35, roughness: 0.15, metalness: 0.1 } );
+	const tank = cylinder( 1.3, 1.3, 4.5, ice, 20 );
+	tank.rotation.z = Math.PI / 2;
+	tank.position.set( 6.5, 1.9, 0 );
+	model.add( tank );
+	for ( const x of [ 5, 8 ] ) model.add( box( 0.3, 1.2, 2.6, frame, x, 0.6, 0 ) );
+	model.add( strut( [ 1, 1.2, 0 ], [ 4.3, 1.9, 0 ], 0.15, frame ) );
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	walls.add( box( 0.6, 4, 0.6, hidden, - 3, 2, - 3 ), box( 0.6, 4, 0.6, hidden, 3, 2, - 3 ), box( 0.6, 4, 0.6, hidden, 3, 2, 3 ), box( 0.6, 4, 0.6, hidden, - 3, 2, 3 ) );
+	return { model, walls, meterAt: H + 4, spin, axis: 'y', blink: lamp };
+
+}
+
+// Tanks of ice for the car's roof (1 or 2), strapped on.
+export function makeCarTanks( n ) {
+
+	const group = new Group();
+	group.name = 'moon-base-car-tank';
+	const ice = new MeshStandardMaterial( { color: 0xbfeaff, emissive: 0x2a7fa8, emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.1 } );
+	const strap = new MeshStandardMaterial( { color: 0xf07a1a, roughness: 0.6 } );
+	for ( let i = 0; i < n; i ++ ) {
+
+		const x = ( i - ( n - 1 ) / 2 ) * 0.95;
+		const tank = cylinder( 0.42, 0.42, 1.7, ice, 16 );
+		tank.rotation.x = Math.PI / 2;
+		tank.position.set( x, 0.42, 0 );
+		group.add( tank );
+		for ( const z of [ - 0.5, 0.5 ] ) group.add( box( 0.9, 0.9, 0.08, strap, x, 0.42, z ) );
+
+	}
+
+	return group;
+
+}
+
+// A meter over a producer: what it's made, out of what it holds, and how long till it's full.
+function makeMeter( id ) {
+
+	const canvas = document.createElement( 'canvas' );
+	canvas.width = 512;
+	canvas.height = 160;
+	const texture = new CanvasTexture( canvas );
+	texture.colorSpace = SRGBColorSpace;
+	const sprite = new Sprite( new SpriteMaterial( { map: texture, depthWrite: false, transparent: true } ) );
+	sprite.scale.set( 9, 2.8, 1 );
+	const item = baseItem( id );
+	let last = '';
+	function show( one ) {
+
+		const drill = isDrill( id );
+		const have = one ? drill ? Math.floor( one.stock ) : Math.floor( one.stock ) : 0;
+		const share = one ? Math.min( 1, one.stock / one.hold ) : 0;
+		const line = ! one ? '…'
+			: one.carrying ? 'On your car: drive it home'
+				: drill ? `${ have } of ${ one.hold } tanks · ${ have >= one.hold ? 'full' : `next in ${ timeText( ( 1 - ( one.stock % 1 ) ) / one.rate * 3600000 ) }` }`
+					: `🪙 ${ have } of ${ one.hold } · ${ have >= one.hold ? 'full' : `full in ${ timeText( ( one.hold - one.stock ) / one.rate * 3600000 ) }` }`;
+		const key = `${ line }|${ Math.round( share * 50 ) }`;
+		if ( key === last ) return;
+		last = key;
+		const ctx = canvas.getContext( '2d' );
+		ctx.clearRect( 0, 0, 512, 160 );
+		ctx.fillStyle = 'rgba( 10, 14, 26, 0.82 )';
+		ctx.beginPath();
+		ctx.roundRect( 4, 4, 504, 152, 26 );
+		ctx.fill();
+		ctx.fillStyle = '#fff';
+		ctx.font = '800 40px system-ui, sans-serif';
+		ctx.textBaseline = 'middle';
+		ctx.fillText( `${ item.icon } ${ item.name.replace( /, .*/, '' ) }`, 24, 42, 464 );
+		ctx.fillStyle = '#c9d4ea';
+		ctx.font = '600 30px system-ui, sans-serif';
+		ctx.fillText( line, 24, 88, 464 );
+		ctx.fillStyle = 'rgba( 255, 255, 255, 0.15 )';
+		ctx.fillRect( 24, 118, 464, 18 );
+		ctx.fillStyle = share >= 1 ? '#7dff9a' : '#ffd23f';
+		ctx.fillRect( 24, 118, 464 * share, 18 );
+		texture.needsUpdate = true;
+
+	}
+
+	return { sprite, show };
+
+}

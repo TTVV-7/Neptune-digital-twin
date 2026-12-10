@@ -3,6 +3,8 @@ import { DECOR, DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, LOOKS, PETS, WEAR, canBuy
 import { petSettings, setPet } from './pets.js';
 import { buy, drivesWaiting, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
 import { coinWhy } from './coin-words.js';
+import { BASE, BASE_DAY_CAP, baseItem, timeText } from './base-rules.js';
+import { baseNow, onBaseChange, refreshBase } from './base.js';
 
 // The coin shop (docs/world-drive.md, "Coins and your garage"): the coins you have, how they're
 // earned, and what they buy: a bonus Earth drive, your garage's decorations (home-garage.js draws
@@ -41,6 +43,12 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 				<h3>Bonus Earth drive</h3>
 				<p class="small muted">One more drive on the real 3D Earth after today's free one is used. One bonus drive a day, and you can keep up to ${ DRIVES_HELD } waiting.</p>
 				<div class="items drives"></div>
+			</section>
+			<section class="base-part">
+				<h3>Your Moon base</h3>
+				<p class="small muted">Buildings by your garage that make coins while you're away. Drive up to one to collect it, and drive ice from the drills home to your garage to sell it. Storage fills in about 12 hours, and the base pays up to 🪙 ${ BASE_DAY_CAP } a day.</p>
+				<p class="small base-today" hidden></p>
+				<div class="items base"></div>
 			</section>
 			<section>
 				<h3>Garage decorations</h3>
@@ -91,6 +99,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 		const prices = LOOKS.map( look => look.price );
 		dialog.querySelector( '.look-range' ).textContent = `🪙 ${ coinText( Math.min( ...prices ) ) } to ${ coinText( Math.max( ...prices ) ) }`;
 		onCoinsChange( () => dialog?.open && render() );
+		onBaseChange( () => dialog?.open && render() );
 
 	}
 
@@ -118,7 +127,8 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 
 			button.textContent = `🪙 ${ coinText( item.price ) }`;
 			button.classList.toggle( 'poor', can === 'poor' );
-			button.disabled = can === 'full';
+			button.disabled = can === 'full' || can === 'needs';
+			if ( can === 'needs' ) button.textContent = `Needs ${ baseItem( item.needs )?.name ?? 'more' }`;
 			button.addEventListener( 'click', () => purchase( item ) );
 
 		}
@@ -145,8 +155,10 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 		if ( result.ok ) {
 
 			const kind = itemOf( item.id )?.kind;
-			count( kind === 'drive' ? 'buy_drive' : kind === 'pet' ? 'buy_pet' : kind === 'wear' ? 'buy_wear' : 'buy_decor' );
-			say( kind === 'drive' ? 'Bonus Earth drive bought. It\'s used once today\'s free drive is gone.'
+			count( kind === 'drive' ? 'buy_drive' : kind === 'pet' ? 'buy_pet' : kind === 'wear' ? 'buy_wear' : kind === 'base' ? 'buy_base' : 'buy_decor' );
+			if ( kind === 'base' ) refreshBase( player() );
+			say( kind === 'base' ? `${ item.name } built by your garage on the Moon.${ item.makes ? ' It starts making now.' : '' }`
+				: kind === 'drive' ? 'Bonus Earth drive bought. It\'s used once today\'s free drive is gone.'
 				: kind === 'pet' ? `${ item.name } adopted! It lives by your garage on the Moon. Give it a name below.`
 					: kind === 'wear' ? `${ item.name } bought. Pick which pet wears it below.`
 						: `${ item.name } is on your garage now.` );
@@ -211,6 +223,33 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 
 	}
 
+	// The base: what's for sale, and for what's built, how it's doing.
+	function renderBase( state ) {
+
+		const base = baseNow();
+		const today = dialog.querySelector( '.base-today' );
+		today.hidden = ! base?.producers.length;
+		if ( base ) today.textContent = `Today the base has paid 🪙 ${ coinText( base.today ) } of ${ coinText( base.cap ) }.`;
+		dialog.querySelector( '.base' ).replaceChildren( ...BASE.map( item => {
+
+			const mine = state.owned.has( item.id );
+			const one = base?.producers.find( producer => producer.id === item.id );
+			let extra = item.does;
+			if ( mine && one ) {
+
+				const have = Math.floor( one.stock );
+				extra = one.carrying ? 'A tank is on your car: drive it home to sell it'
+					: one.drill ? `${ have } of ${ one.hold } tanks ready${ have < one.hold ? `, next in ${ timeText( ( 1 - one.stock % 1 ) / one.rate * 3600000 ) }` : '' } · 🪙 ${ one.pays } a tank`
+						: `🪙 ${ have } of ${ one.hold } ready${ have < one.hold ? `, full in ${ timeText( one.full ) }` : ': full!' }`;
+
+			}
+
+			return card( item, state, { owned: mine, extra } );
+
+		} ) );
+
+	}
+
 	function say( text ) {
 
 		note.textContent = text;
@@ -234,6 +273,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 		dialog.querySelector( '.drives' ).replaceChildren( card( { ...drive, icon: '🌍', does: waiting ? `${ waiting } waiting for you` : `About 30 minutes of driving (🪙 ${ coinText( DRIVE_PRICE ) })` }, state ) );
 		dialog.querySelector( '.decor' ).replaceChildren( ...DECOR.map( item => card( item, state, { owned: owned.has( item.id ) } ) ) );
 		renderPets( state );
+		renderBase( state );
 
 	}
 
@@ -246,6 +286,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 		count( 'shop_open' );
 		if ( ! dialog.open ) dialog.showModal();
 		refreshCoins( player() ).then( () => dialog?.open && render() );
+		refreshBase( player() );
 
 	}
 
