@@ -11,11 +11,17 @@ import { waterAtNow } from './sea.js';
 // shades all of it to the horizon from the waves' slopes: the sky in it (more of it the flatter you
 // look), the sun's glitter (the moon's at night), and foam on the crests in a fresh breeze. The
 // vehicle rides them: rays at the surface (the Driver's, and anything else's) meet the water where the
-// waves have it (surfaceAt, the same sum), not where the still sea would be. With no answer (a lake, a
-// bay the model's grid hasn't, a feed that's down) the sea's a light chop (feeds-rules.js's CALM).
+// waves have it (surfaceAt, the same sum), not where the still sea would be. A sea calmer than a
+// light chop (deep in a bay) has feeds-rules.js's CALM; with no answer (a lake, a feed that's down)
+// the water's still.
 
-// The waves lift the water fully out to FADE[ 0 ] m from the car, none past FADE[ 1 ].
+// Short waves lift the water fully out to FADE[ 0 ] m from the car, none past FADE[ 1 ] (a long
+// swell reaches farther: wvWaves). The car's raycast goes by FADE alone; it's always well inside it.
 const FADE = [ 140, 360 ];
+// A long swell's lift reaches out to this (m), where sea.js's rings are still 64 m apart.
+const REACH = 1600;
+// No waves: CALM's, each with no height.
+const STILL = wavesOf( CALM ).map( w => ( { ...w, amp: 0 } ) );
 // Asked again this often (ms), and when the car is in another of the Worker's 1° cells.
 const AGAIN = 10 * 60e3;
 // A new sea eases in over this long (s).
@@ -48,7 +54,10 @@ const SUM = `
 	// The waves at xz: (the water's sideways shift x, z; its height) and its slope (d/dx, d/dz). Seen
 	// from \`far\` m, a wave shorter than a 20th to a 60th of that is left out of the slope (it would only
 	// shimmer: a pixel there is wider than it).
-	void wvWaves( vec2 xz, float far, out vec3 shift, out vec2 slope ) {
+	// \`lifted\` is how far xz is from the car (m), or a negative number for no fading: a wave lifts
+	// the water out to two and a half of its lengths (FADE[ 0 ] to REACH m), so a long swell rolls
+	// to the horizon while a short chop is only drawn where the rings are fine enough for it.
+	void wvWaves( vec2 xz, float far, float lifted, out vec3 shift, out vec2 slope ) {
 		shift = vec3( 0.0 );
 		slope = vec2( 0.0 );
 		for ( int i = 0; i < ${ WAVE_COUNT }; i ++ ) {
@@ -57,8 +66,10 @@ const SUM = `
 			float s = sin( phase );
 			float c = cos( phase );
 			float seen = 1.0 - smoothstep( 20.0, 60.0, far * w.z / 6.2832 );
-			shift.xy += wvAmp[ i ].y * wvAmp[ i ].x * w.xy * c;
-			shift.z += wvAmp[ i ].x * s;
+			float out1 = clamp( 2.5 * 6.2832 / w.z, ${ FADE[ 1 ].toFixed( 1 ) }, ${ REACH.toFixed( 1 ) } );
+			float near = lifted < 0.0 ? 1.0 : 1.0 - smoothstep( max( ${ FADE[ 0 ].toFixed( 1 ) }, out1 * 0.4 ), out1, lifted );
+			shift.xy += wvAmp[ i ].y * wvAmp[ i ].x * w.xy * c * near;
+			shift.z += wvAmp[ i ].x * s * near;
 			slope += wvAmp[ i ].x * w.z * c * w.xy * seen;
 		}
 	}`;
@@ -73,11 +84,10 @@ const VERTEX = `
 	{
 		vec3 shift;
 		vec2 slope;
-		wvWaves( transformed.xz, 0.0, shift, slope );
-		float near = 1.0 - smoothstep( ${ FADE[ 0 ].toFixed( 1 ) }, ${ FADE[ 1 ].toFixed( 1 ) }, distance( transformed.xz, wvCar.xy ) );
+		wvWaves( transformed.xz, 0.0, distance( transformed.xz, wvCar.xy ), shift, slope );
 		wvWorld = transformed;
 		wvLift = shift.z;
-		transformed += vec3( shift.x, shift.z, shift.y ) * near;
+		transformed += vec3( shift.x, shift.z, shift.y );
 	}`;
 const FRAGMENT_DECLARE = `
 	#include <common>
@@ -100,7 +110,7 @@ const FRAGMENT = `
 		vec3 shift;
 		vec2 slope;
 		float far = distance( wvWorld.xz, cameraPosition.xz );
-		wvWaves( wvWorld.xz, far, shift, slope );
+		wvWaves( wvWorld.xz, far, -1.0, shift, slope );
 		// Small ripples on top, along the wind's way, fading with distance (they'd shimmer far off).
 		float fine = 1.0 - smoothstep( 25.0, 140.0, far );
 		vec2 r = wvWorld.xz;
@@ -160,7 +170,7 @@ export function createWaves( { sea, lights, daylight, api, chip = null } ) {
 
 	patchSea( sea.mesh.material );
 	// The waves now, the ones being eased to, and how far that's gone.
-	let shown = wavesOf( CALM ).map( w => ( { ...w } ) );
+	let shown = STILL.map( w => ( { ...w } ) );
 	let from = shown.map( w => ( { ...w } ) );
 	let to = shown;
 	let eased = 1;
@@ -237,13 +247,14 @@ export function createWaves( { sea, lights, daylight, api, chip = null } ) {
 
 	function use( found ) {
 
-		// (A sea calmer than CALM, deep in a bay: CALM's chop, which a breeze there raises anyway.)
+		// (A sea calmer than CALM, deep in a bay: CALM's chop, which a breeze there raises anyway. With
+		// no answer at all, a lake or a feed that's down, the water stays still, as it was before.)
 		const next = found && found.height >= CALM.height ? found : CALM;
 		state.sea = found;
 		state.words = found ? seaWords( found ) : '';
-		uniforms.wvLook.value.y = foamOf( next );
-		uniforms.wvLook.value.z = next.height;
-		setWaves( wavesOf( next ) );
+		uniforms.wvLook.value.y = found ? foamOf( next ) : 0;
+		uniforms.wvLook.value.z = found ? next.height : 0;
+		setWaves( found ? wavesOf( next ) : STILL );
 
 	}
 

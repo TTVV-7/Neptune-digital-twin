@@ -183,10 +183,13 @@ const BEARINGS = 16;
 // for (once a drop-in) only once the ground looked at is lower than any water can be there
 // (HIGHEST_SEA, or a big lake whose box it's in) less SEA_MARGIN.
 const SEA_EVERY = 0.25;
-// Driving on Google's own water by the sea (watchSurf): looked for every SURF_EVERY s, under the
-// vehicle and SURF_AHEAD m ahead; the sea's surface laid SURF_ABOVE m over it there.
+// Driving on Google's own water by the sea (watchSurf), so the live waves show there too: looked for
+// every SURF_EVERY s, under the vehicle and SURF_AHEAD m ahead, only with the live waves' answer of
+// a sea there, and only where it's open water SURF_OPEN m round (not a canal or a dock); the sea's
+// surface laid SURF_ABOVE m over Google's there.
 const SURF_EVERY = 1;
 const SURF_AHEAD = [ 0, 30 ];
+const SURF_OPEN = 40;
 const SURF_ABOVE = 0.3;
 const SEA_AHEAD = [ [ 1, 15 ], [ 3, 60 ] ];
 const SEA_MARGIN = 1.5;
@@ -2821,7 +2824,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// way is sheltered from it (feeds-rules.js's shelterOf).
 	function watchSurf( dt ) {
 
-		if ( offEarth() || ! driver.active || sea.shown || ! state.place || bare ) return;
+		if ( offEarth() || ! driver.active || sea.shown || ! state.place || bare || ! liveWaves.sea ) return;
 		if ( ( surfWatch.in -= dt ) > 0 ) return;
 		surfWatch.in = SURF_EVERY;
 		const d = driver;
@@ -2832,6 +2835,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const north = d.north + Math.cos( rad ) * ahead;
 			const level = water.at( east, north, d.y + 2 );
 			if ( level === null || level === undefined ) continue;
+			const open = [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ].every( ( [ e, n ] ) => {
+
+				const there = water.at( east + e * SURF_OPEN, north + n * SURF_OPEN, d.y + 2 );
+				return there !== null && there !== undefined && Math.abs( there - level ) < 0.5;
+
+			} );
+			if ( ! open ) continue;
 			const { lat, lon } = localToLatLon( enuToLocal( east, north, 0 ), state.place );
 			const here = waterAtNow( lat, lon );
 			// (The map's fetched the first time it's wanted: looked at again next time.)

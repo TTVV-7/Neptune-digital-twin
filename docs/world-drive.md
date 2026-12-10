@@ -2878,7 +2878,7 @@ On the Earth the sea moves with the real swell where you are, and real planes fl
   Francisco Bay is far calmer than the open Pacific. Near a coast, where Google's own flat water is
   drawn, the sea is laid 0.3 m above it (`watchSurf` in `main.js`) so the waves show there too. At
   night the sea darkens and glints with the moon; by day it reflects the sky and the sun. A chip
-  says it: "🌊 2.1 m waves from the WNW, every 17 s". With no data (a lake, an outage) it's a calm sea.
+  says it: "🌊 2.1 m waves from the WNW, every 17 s". With no data (a lake, an outage) the water stays still, as before.
 - **Planes (Supporter Pass holders and the owner):** every plane within 40 nautical miles, from
   adsb.lol, drawn by kind (light, small, jet, heavy, four-engined, helicopter) at its real height,
   heading, speed, climb and turn, moved between updates by dead reckoning. Red, green and white nav
