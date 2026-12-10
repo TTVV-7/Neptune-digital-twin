@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
-import { COIN_XP, DECOR, PETS, WEAR, petAge, DRIVE_PRICE, DRIVES_HELD, EARTH_DRIVE, HOME, HOME_PLACE, LOOKS, canBuy, coinsOf, itemOf, lookBought, lookItem, lookPrice } from '../src/drive-app/coins-rules.js';
+import { COIN_XP, DECOR, HOMES, homeOf, PETS, WEAR, petAge, DRIVE_PRICE, DRIVES_HELD, EARTH_DRIVE, HOME, HOME_PLACE, LOOKS, canBuy, coinsOf, itemOf, lookBought, lookItem, lookPrice } from '../src/drive-app/coins-rules.js';
 import { buyWithCoins, giveBackCoinDrive, postCoins, stateOf, takeCoinDrive } from '../worker/drive/coins.js';
 import { isLocked } from '../src/drive-app/paint.js';
 
@@ -87,6 +87,19 @@ describe( 'coins', () => {
 		assert.equal( petAge( 50 ).word, 'legend' );
 		assert.equal( petAge( 50 ).next, null );
 		assert.ok( petAge( 1 ).size < petAge( 25 ).size );
+
+	} );
+
+	test( 'garage upgrades: Tom\'s prices, and the dearest bought stands', () => {
+
+		assert.deepEqual( HOMES.map( item => [ item.id, item.price ] ), [ [ 'home-garage', 600 ], [ 'home-hangar', 1500 ] ] );
+		for ( const item of HOMES ) assert.equal( itemOf( item.id ).kind, 'home' );
+		assert.equal( homeOf( new Set() ), null );
+		assert.equal( homeOf( new Set( [ 'home-garage' ] ) ).id, 'home-garage' );
+		assert.equal( homeOf( new Set( [ 'home-hangar', 'home-garage' ] ) ).id, 'home-hangar' );
+		assert.equal( canBuy( { coins: 599, owned: new Set(), drives: 0 }, 'home-garage' ), 'poor' );
+		assert.equal( canBuy( { coins: 1500, owned: new Set(), drives: 0 }, 'home-hangar' ), 'buy' );
+		assert.equal( canBuy( { coins: 9000, owned: new Set( [ 'home-hangar' ] ), drives: 0 }, 'home-hangar' ), 'owned' );
 
 	} );
 

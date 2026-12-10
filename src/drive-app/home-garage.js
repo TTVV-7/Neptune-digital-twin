@@ -1,7 +1,9 @@
-import { CanvasTexture, CircleGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { Box3, CanvasTexture, CircleGeometry, Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { box, cylinder } from './hardware.js';
 import { placeOn } from './world-hardware.js';
-import { HOME, HOME_FRONT, PLAIN_PAINT, DECOR } from './coins-rules.js';
+import { HOME, HOME_FRONT, PLAIN_PAINT, DECOR, homeOf } from './coins-rules.js';
 import { distance } from './finds-rules.js';
 import { WORLDS } from './worlds.js';
 import { makePets, petSettings } from './pets.js';
@@ -31,6 +33,46 @@ const INSIDE = 5;
 const SLOW = 4;
 const REARM = 25;
 const _car = new Vector3();
+const SHED = { W, D, H };
+
+// The upgrades (coins-rules.js's HOMES): models made with hi3D (Tom, 2026-12-10), baked by
+// scripts/add-garage-model.mjs to their size in m, door facing −Z, standing on y = 0 round x = z = 0.
+// eave: the height of the roof's edge (the sign goes on it); roof: where the cat sits; door: how far
+// along x the middle of its door is (the sign goes over it, a gold door's sill under it), and its width. Each is loaded the first time it's wanted; till then the shed stands.
+export const SHELLS = {
+	'home-garage': { file: 'garages/lunar-garage.glb', eave: 8.9, roof: [ 3.5, 8.55, - 3.5 ], door: - 1.4, doorWidth: 6 },
+	'home-hangar': { file: 'garages/dome-hangar.glb', eave: 16, roof: [ - 2.9, 16.2, - 8.6 ], door: - 9.3, doorWidth: 12.9 },
+};
+const shells = new Map();
+let loader = null;
+
+// The model for upgrade `id` if it's loaded (else null, and it's on its way): onLoad is called once
+// it is.
+function shellOf( id, onLoad ) {
+
+	const meta = SHELLS[ id ];
+	if ( ! meta ) return null;
+	const had = shells.get( id );
+	if ( had ) return had.scene ?? null;
+	const entry = {};
+	shells.set( id, entry );
+	loader ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder );
+	loader.loadAsync( new URL( `/${ meta.file }`, document.baseURI ).href ).then( gltf => {
+
+		// Shared by every garage built from it: drop() leaves its geometry and pictures be.
+		gltf.scene.traverse( child => { child.userData.shared = true; } );
+		entry.scene = gltf.scene;
+		onLoad();
+
+	} ).catch( error => {
+
+		// The shed stands in for it; tried again next time the page loads.
+		console.warn( `The ${ id } model didn't load:`, error );
+
+	} );
+	return null;
+
+}
 
 // bodyOf( id ): a world's body ({ group, ellipsoid, heightAt }); owned(): the ids bought (coins.js);
 // name(): the player's nickname or ''; level(): the player's level (the pets' age, pets.js);
@@ -44,6 +86,8 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 	let armed = true;
 	let since = 0;
 	let want = '';
+	// How many upgrade models have loaded: a new one changes the key, so it's built.
+	let loaded = 0;
 	const colliders = new Group();
 	colliders.name = 'home-garage-colliders';
 
@@ -78,7 +122,8 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 		// The pets (pets.js), with the car's place in the garage's frame.
 		if ( built?.pets ) built.pets.tick( Math.min( dt, 0.1 ), carAt( _car ) ? built.model.worldToLocal( _car ) : null );
 		if ( d > REARM ) armed = true;
-		else if ( armed && d < INSIDE && Math.abs( speed ) < SLOW && ( car.above ?? 0 ) < 2 ) {
+		// The shed's open: drive in. An upgrade's door is shut: pull up at it.
+		else if ( armed && d < ( built?.size.shell ? built.size.D / 2 + 6 : INSIDE ) && Math.abs( speed ) < SLOW && ( car.above ?? 0 ) < 2 ) {
 
 			armed = false;
 			onArrive();
@@ -89,7 +134,7 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 
 	function lookKey() {
 
-		return [ ...owned() ].filter( id => /^(decor|pet|wear)-/.test( id ) ).sort().join( ',' ) + `|${ name() }|${ petAge( level() ).word }|${ JSON.stringify( petSettings() ) }`;
+		return [ ...owned() ].filter( id => /^(decor|home|pet|wear)-/.test( id ) ).sort().join( ',' ) + `|${ name() }|${ petAge( level() ).word }|${ JSON.stringify( petSettings() ) }|${ loaded }`;
 
 	}
 
@@ -98,16 +143,18 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 		drop();
 		key = want;
 		const has = new Set( want.split( '|' )[ 0 ].split( ',' ) );
-		const { model, walls } = makeGarage( has, name() );
+		const home = homeOf( has );
+		const shell = home ? shellOf( home.id, () => { loaded ++; want = ''; } ) : null;
+		const { model, walls, size } = makeGarage( has, name(), shell && { scene: shell.clone(), ...SHELLS[ home.id ] } );
 		placeOn( body, model, HOME.lat, HOME.lon, HOME_FRONT, - 0.05 );
 		placeOn( body, walls, HOME.lat, HOME.lon, HOME_FRONT, - 0.05 );
 		model.name = 'home-garage';
-		const pets = makePets( has, level(), { W, D, H } );
+		const pets = makePets( has, level(), size );
 		model.add( pets.group );
 		body.group.add( model );
 		colliders.add( walls );
 		body.group.add( colliders );
-		built = { model, walls, pets };
+		built = { model, walls, pets, size };
 
 	}
 
@@ -119,6 +166,7 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 			object.removeFromParent();
 			object.traverse( child => {
 
+				if ( child.userData.shared ) return;
 				child.geometry?.dispose();
 				if ( child.material?.map ) child.material.map.dispose();
 
@@ -153,9 +201,15 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 
 }
 
-// The garage, standing on y = 0 with its door facing −Z, and its walls' boxes (invisible). `has`:
-// the decorations bought.
-export function makeGarage( has, nickname = '' ) {
+// The garage, standing on y = 0 with its door facing −Z, its walls' boxes (invisible) and its size
+// ({ W, D, H, roof, shell }, for the pets). `has`: what's bought. `shell`: an upgrade's model
+// ({ scene, eave, roof }) to stand instead of the shed, or null for the shed.
+export function makeGarage( has, nickname = '', shell = null ) {
+
+	const size = shell ? { ...sizeOf( shell.scene ), roof: shell.roof, shell: true } : { ...SHED, roof: null, shell: false };
+	const { W, D } = size;
+	// The roof's edge: what goes on the roof goes on that.
+	const H = shell?.eave ?? size.H;
 
 	const paint = DECOR.filter( item => item.paint && has.has( item.id ) ).pop()?.paint ?? PLAIN_PAINT;
 	const wall = new MeshStandardMaterial( { color: paint, roughness: 0.75, metalness: 0.05 } );
@@ -166,14 +220,39 @@ export function makeGarage( has, nickname = '' ) {
 		: new MeshStandardMaterial( { color: 0x9aa0a8, roughness: 0.5, metalness: 0.4 } );
 	const model = new Group();
 	const z0 = - D / 2;
-	// Floor, back wall, side walls and roof; the front is open but for a lintel and the rolled-up door.
-	model.add( box( W, 0.12, D, floor, 0, 0.06, 0 ) );
-	model.add( box( W, H, T, wall, 0, H / 2, D / 2 - T / 2 ) );
-	model.add( box( T, H, D, wall, - W / 2 + T / 2, H / 2, 0 ) );
-	model.add( box( T, H, D, wall, W / 2 - T / 2, H / 2, 0 ) );
-	model.add( box( W + 0.6, 0.4, D + 0.6, trim, 0, H + 0.2, 0 ) );
-	model.add( box( W, 1.1, T, wall, 0, H - 0.55, z0 + T / 2 ) );
-	model.add( box( W - 2 * T, 0.5, 0.35, door, 0, H - 1.35, z0 + T + 0.2 ) );
+	if ( shell ) {
+
+		// An upgrade: its own model, painted (its white panels take the colour) and with a gold door
+		// a gold sill across its front.
+		if ( paint !== PLAIN_PAINT ) {
+
+			const tint = new Color( paint ).lerp( new Color( 0xffffff ), 0.25 );
+			shell.scene.traverse( child => {
+
+				if ( ! child.isMesh ) return;
+				child.material = child.material.clone();
+				child.material.color.multiply( tint );
+
+			} );
+
+		}
+
+		model.add( shell.scene );
+		if ( has.has( 'decor-gold' ) ) model.add( box( shell.doorWidth, 0.35, 0.6, door, shell.door, 0.18, z0 - 0.3 ) );
+
+	} else {
+
+		// Floor, back wall, side walls and roof; the front is open but for a lintel and the rolled-up door.
+		model.add( box( W, 0.12, D, floor, 0, 0.06, 0 ) );
+		model.add( box( W, H, T, wall, 0, H / 2, D / 2 - T / 2 ) );
+		model.add( box( T, H, D, wall, - W / 2 + T / 2, H / 2, 0 ) );
+		model.add( box( T, H, D, wall, W / 2 - T / 2, H / 2, 0 ) );
+		model.add( box( W + 0.6, 0.4, D + 0.6, trim, 0, H + 0.2, 0 ) );
+		model.add( box( W, 1.1, T, wall, 0, H - 0.55, z0 + T / 2 ) );
+		model.add( box( W - 2 * T, 0.5, 0.35, door, 0, H - 1.35, z0 + T + 0.2 ) );
+
+	}
+
 	// The pad out front.
 	const pad = new Mesh( new CircleGeometry( 9, 40 ), new MeshStandardMaterial( { color: 0x6c6f74, roughness: 0.9 } ) );
 	pad.rotation.x = - Math.PI / 2;
@@ -181,12 +260,12 @@ export function makeGarage( has, nickname = '' ) {
 	model.add( pad );
 	// A light inside, so the inside isn't black on the Moon's night side.
 	const lamp = new MeshBasicMaterial( { color: 0xfff4d6 } );
-	model.add( box( W * 0.6, 0.1, 0.6, lamp, 0, H - 0.08, 0 ) );
+	if ( ! shell ) model.add( box( W * 0.6, 0.1, 0.6, lamp, 0, H - 0.08, 0 ) );
 
 	if ( has.has( 'decor-sign' ) ) {
 
 		const sign = new Mesh( new PlaneGeometry( 7, 1.2 ), new MeshBasicMaterial( { map: signTexture( nickname ? `${ nickname }'s garage` : 'My garage' ), transparent: true } ) );
-		sign.position.set( 0, H + 1.1, z0 - 0.05 );
+		sign.position.set( shell?.door ?? 0, H + 1.1, z0 - 0.05 );
 		sign.rotation.y = Math.PI;
 		model.add( sign );
 
@@ -211,23 +290,35 @@ export function makeGarage( has, nickname = '' ) {
 	if ( has.has( 'decor-neon' ) ) {
 
 		const neon = new MeshBasicMaterial( { color: 0x3ef0ff } );
-		model.add( box( W + 0.7, 0.12, 0.12, neon, 0, H + 0.45, z0 - 0.32 ) );
-		model.add( box( 0.12, 0.12, D + 0.7, neon, - W / 2 - 0.32, H + 0.45, 0 ) );
-		model.add( box( 0.12, 0.12, D + 0.7, neon, W / 2 + 0.32, H + 0.45, 0 ) );
+		// Round the shed's flat roof; round an upgrade's foot (its roof isn't flat).
+		const y = shell ? 0.1 : H + 0.45;
+		model.add( box( W + 0.7, 0.12, 0.12, neon, 0, y, z0 - 0.32 ) );
+		model.add( box( 0.12, 0.12, D + 0.7, neon, - W / 2 - 0.32, y, 0 ) );
+		model.add( box( 0.12, 0.12, D + 0.7, neon, W / 2 + 0.32, y, 0 ) );
 
 	}
 
 	if ( has.has( 'decor-dish' ) ) {
 
+		// On the shed's roof, or on a mast of its own beside an upgrade (whose roof has its own).
+		const [ x, y, z ] = shell ? [ W / 2 + 3, 4, D / 4 ] : [ - W / 4, H, D / 4 ];
+		if ( shell ) {
+
+			const pole = cylinder( 0.12, 0.16, 4, trim, 8 );
+			pole.position.set( x, 2, z );
+			model.add( pole );
+
+		}
+
 		const dish = new Mesh( new SphereGeometry( 1.4, 20, 10, 0, Math.PI * 2, 0, Math.PI / 3 ), new MeshStandardMaterial( { color: 0xeeeeee, side: 2, roughness: 0.4 } ) );
 		dish.rotation.x = Math.PI * 0.75;
-		dish.position.set( - W / 4, H + 1.8, D / 4 );
+		dish.position.set( x, y + 1.8, z );
 		model.add( dish );
 		const mast = cylinder( 0.08, 0.1, 1.6, trim, 8 );
-		mast.position.set( - W / 4, H + 1.2, D / 4 );
+		mast.position.set( x, y + 1.2, z );
 		model.add( mast );
 		const horn = new Mesh( new ConeGeometry( 0.12, 0.5, 8 ), trim );
-		horn.position.set( - W / 4, H + 2.1, D / 4 - 0.4 );
+		horn.position.set( x, y + 2.1, z - 0.4 );
 		model.add( horn );
 
 	}
@@ -251,10 +342,24 @@ export function makeGarage( has, nickname = '' ) {
 	const hidden = new MeshBasicMaterial( { visible: false } );
 	const walls = new Group();
 	walls.name = 'home-garage-walls';
-	walls.add( box( W, H, T, hidden, 0, H / 2, D / 2 - T / 2 ) );
-	walls.add( box( T, H, D, hidden, - W / 2 + T / 2, H / 2, 0 ) );
-	walls.add( box( T, H, D, hidden, W / 2 - T / 2, H / 2, 0 ) );
-	return { model, walls };
+	if ( shell ) walls.add( box( W, H, D, hidden, 0, H / 2, 0 ) );
+	else {
+
+		walls.add( box( W, H, T, hidden, 0, H / 2, D / 2 - T / 2 ) );
+		walls.add( box( T, H, D, hidden, - W / 2 + T / 2, H / 2, 0 ) );
+		walls.add( box( T, H, D, hidden, W / 2 - T / 2, H / 2, 0 ) );
+
+	}
+
+	return { model, walls, size };
+
+}
+
+// A model's size (m): across (x), deep (z) and tall.
+function sizeOf( scene ) {
+
+	const bounds = new Box3().setFromObject( scene );
+	return { W: bounds.max.x - bounds.min.x, D: bounds.max.z - bounds.min.z, H: bounds.max.y };
 
 }
 

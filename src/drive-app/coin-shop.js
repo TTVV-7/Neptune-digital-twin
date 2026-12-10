@@ -1,5 +1,5 @@
 import './coin-shop.css';
-import { DECOR, DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, LOOKS, PETS, WEAR, canBuy, coinText, itemOf, petAge } from './coins-rules.js';
+import { DECOR, DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, HOMES, LOOKS, PETS, WEAR, canBuy, coinText, homeOf, itemOf, petAge } from './coins-rules.js';
 import { petSettings, setPet } from './pets.js';
 import { buy, drivesWaiting, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
 import { coinWhy } from './coin-words.js';
@@ -49,6 +49,11 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 				<p class="small muted">Buildings by your garage that make coins while you're away. Drive up to one to collect it, and drive ice from the drills home to your garage to sell it. Storage fills in about 12 hours, and the base pays up to 🪙 ${ BASE_DAY_CAP } a day.</p>
 				<p class="small base-today" hidden></p>
 				<div class="items base"></div>
+			</section>
+			<section>
+				<h3>Garage upgrades</h3>
+				<p class="small muted">Swap your shed for a bigger building. Your decorations move with it.</p>
+				<div class="items homes"></div>
 			</section>
 			<section>
 				<h3>Garage decorations</h3>
@@ -155,12 +160,13 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 		if ( result.ok ) {
 
 			const kind = itemOf( item.id )?.kind;
-			count( kind === 'drive' ? 'buy_drive' : kind === 'pet' ? 'buy_pet' : kind === 'wear' ? 'buy_wear' : kind === 'base' ? 'buy_base' : 'buy_decor' );
+			count( kind === 'drive' ? 'buy_drive' : kind === 'pet' ? 'buy_pet' : kind === 'wear' ? 'buy_wear' : kind === 'base' ? 'buy_base' : kind === 'home' ? 'buy_home' : 'buy_decor' );
 			if ( kind === 'base' ) refreshBase( player() );
 			say( kind === 'base' ? `${ item.name } built by your garage on the Moon.${ item.makes ? ' It starts making now.' : '' }`
 				: kind === 'drive' ? 'Bonus Earth drive bought. It\'s used once today\'s free drive is gone.'
 				: kind === 'pet' ? `${ item.name } adopted! It lives by your garage on the Moon. Give it a name below.`
 					: kind === 'wear' ? `${ item.name } bought. Pick which pet wears it below.`
+						: kind === 'home' ? `Your ${ item.name } is built on the Moon. Go and see it!`
 						: `${ item.name } is on your garage now.` );
 			if ( kind === 'pet' || kind === 'wear' ) onPets();
 
@@ -271,6 +277,8 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 		const waiting = drivesWaiting();
 		const drive = itemOf( EARTH_DRIVE );
 		dialog.querySelector( '.drives' ).replaceChildren( card( { ...drive, icon: '🌍', does: waiting ? `${ waiting } waiting for you` : `About 30 minutes of driving (🪙 ${ coinText( DRIVE_PRICE ) })` }, state ) );
+		const standing = homeOf( owned );
+		dialog.querySelector( '.homes' ).replaceChildren( ...HOMES.map( item => card( item, state, { owned: owned.has( item.id ), extra: owned.has( item.id ) && standing?.id !== item.id ? `${ item.does } (your ${ standing.name } stands instead)` : '' } ) ) );
 		dialog.querySelector( '.decor' ).replaceChildren( ...DECOR.map( item => card( item, state, { owned: owned.has( item.id ) } ) ) );
 		renderPets( state );
 		renderBase( state );

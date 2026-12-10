@@ -6560,6 +6560,17 @@ too. Coins earned are never stored: they're the player's XP (`xpOf`, their accou
   and runs out to meet the car (within 40 m of the door), the robo-pup trundles about, the cat sits
   on the roof with its tail going; each has a name tag with its age. Play stats: `buy_pet`,
   `buy_wear`.
+- **Garage upgrades** (`HOMES`; Tom, 2026-12-10): the garage starts as the plain shed, and coins buy
+  a bigger building to stand instead: the **Lunar garage** (600) and the **Dome hangar** (1,500),
+  `home-*` items in `coin_buys`. The dearest bought stands (`homeOf`). They're models made with hi3D
+  on Tom's credits (pictures by Seedream, then hi3D's image to 3D, 45 credits each), readied by
+  `scripts/add-garage-model.mjs` (turned so the door faces −Z, sized, meshopt and WebP) into
+  `drive/public/garages/`, and loaded the first time one's wanted (the shed stands till then).
+  `home-garage.js`'s `SHELLS` has each one's roof height, where the cat sits and where its door is.
+  The decorations go on whichever stands: paint tints its white panels, the sign goes over its door,
+  the gold door is a gold sill, the neon runs round its foot and the dish gets a mast beside it. An
+  upgrade's door is shut, so the shop opens when the car pulls up in front of it (within 6 m of the
+  front) instead of inside. Play stats: `buy_home`.
 
 ## Your Moon base (since 2026-12-10)
 
