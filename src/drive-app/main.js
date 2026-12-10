@@ -3228,6 +3228,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		return ( d, dt ) => {
 
 			t += dt;
+			// No Discovery beacons in a recording: their glow washes out the whole frame up close.
+			const glow = scene.getObjectByName( 'finds-beacons' );
+			if ( glow ) glow.visible = false;
 			enuToLocal( d.east, d.north, d.y, base );
 			if ( ! start ) {
 
