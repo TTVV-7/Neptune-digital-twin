@@ -89,6 +89,11 @@ const PLANE_TILE_ERROR = 2.5;
 // again is driven alone (nothing sent to the rooms: away, as on the globe), and its live UI hidden
 // (body[data-live='off'], liveHere).
 const LIVE_WORLDS = WORLD_IDS;
+// A small world's car speed limit (drive.js's `most`): this share of the speed that would put a car
+// in orbit round it, so a bump or a boost never flies it off; only on worlds whose orbit is under
+// CAR_ORBIT_UNDER (m/s), past any car's top with a rush (215 km/h × 3).
+const CAR_ORBIT = 0.75;
+const CAR_ORBIT_UNDER = 200;
 
 const SKY = new Color( 0x9fcbee );
 const SPACE = new Color( 0x070c16 );
@@ -2869,6 +2874,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// And on a world too small for the plane's own (Phobos's `plane`), its lower ceiling and top speed.
 		driver.planeCeiling = WORLDS[ world ].plane?.ceiling ?? null;
 		driver.planeTop = WORLDS[ world ].plane?.top ?? null;
+		// On a small world, no faster than CAR_ORBIT of the speed that would put a car in orbit round it
+		// in the game's gravity (√(g r)): Bennu's 54 km/h, Deimos's 270, Phobos's 360. The big ones'
+		// orbits are far past any car's.
+		const orbit = Math.sqrt( 9.81 * driver.gravity * WORLDS[ world ].radius );
+		driver.most = other && orbit < CAR_ORBIT_UNDER ? orbit * CAR_ORBIT : null;
 		// How steep it drives up before the ground's a wall (60°, or a world's `steepest`).
 		driver.wallNormal = Math.cos( ( WORLDS[ world ].steepest ?? 60 ) * MathUtils.DEG2RAD );
 		// Off Earth, ground growing finer up over the car is stood on (drive.js's skinUp).

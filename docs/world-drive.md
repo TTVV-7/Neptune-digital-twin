@@ -3653,7 +3653,9 @@ ground (`BENNU_GROUND`). A Supporter Pass world (`pass: true`). (Since 2026-12-0
 - **Start spots**: a dozen (`BENNU_SPOTS` in `src/drive-app/bennu-places.js`), its named boulders
   (saxa) and craters, from the IAU's names; each has a page, `/bennu/<slug>/` (`drive/site/bennu.js`).
 - **Driving**: the Moon's gravity, not its own (0.00006 m/s²). Loose rubble (grip 0.3). It's 490 m
-  across: driven over a 254 × 236 m spheroid (`level`), its plane capped at 150 m and 80 km/h. The
+  across: driven over a 254 × 236 m spheroid (`level`), its plane capped at 150 m and 80 km/h, and cars at 54 km/h,
+  boosts and all (drive.js's `most`: three quarters of the 72 km/h that would put a car in orbit
+  round it in the game's gravity; Deimos's cap is 270 km/h and Phobos's 360). The
   things sized for bigger worlds are scaled down on it: the data lens's steps and units
   (`LENS_WORDS.bennu.scale`, heights in whole metres), Discoveries' reach (`finds-rules.js`'s
   `SMALL`) and their beacons (`finds.js`'s `SMALL`), and the globe's near plane (`globe.js`, as the
