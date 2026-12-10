@@ -410,6 +410,8 @@ export class Driver {
 		// slope to drive up: 0.5, steeper than 60°. A world may drive up steeper (main.js sets it from
 		// WORLDS' `steepest`: Phobos, whose crater walls lean 45–75° from its level).
 		this.wallNormal = 0.5;
+		// The most a car may go on a small world, in m/s (main.js; null for no limit): see move.
+		this.most = null;
 		// How far over it the ground under the car can come in as it grows finer and still be stood on
 		// (a far world's, with no overhangs: main.js); 0 for Earth's, with bridges and roofs over it.
 		this.skinUp = 0;
@@ -2294,6 +2296,11 @@ export class Driver {
 	// there (or, with crash: 'launch', bounce off it).
 	move( dt ) {
 
+		// On a world so small that a car would go round it in orbit (Bennu's at 72 km/h in the game's
+		// gravity), no faster on the ground or in a jump than its `most` (m/s: main.js), boosts and all,
+		// or the ground falls away under it faster than it falls and it flies off. Not the plane, which
+		// has its own top (planeTop).
+		if ( this.most && ! this.flying && Math.abs( this.speed ) > this.most ) this.speed = Math.sign( this.speed ) * this.most;
 		const rad = this.course * Math.PI / 180;
 		const ownE = Math.sin( rad ) * this.speed;
 		const ownN = Math.cos( rad ) * this.speed;

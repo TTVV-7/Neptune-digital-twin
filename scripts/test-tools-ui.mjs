@@ -218,6 +218,48 @@ test( 'Push/Pull (K): no move arrows; a click on its east side picks it, with it
 	await shot( 'tools-push' );
 	const now = await block();
 	assert.deepEqual( [ now.east, now.north ], [ was.east, was.north ], 'the click moved nothing' );
+	// The same side clicked again lets it go: its corners and edge lengths are back.
+	await page.mouse.click( side.x, side.y );
+	await frames( 3 );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.handles.face ), null, 'let go' );
+	assert.ok( ( await handlesNow() ).some( h => h.type === 'point' ), 'its corners' );
+	assert.ok( ( await page.evaluate( () => window.twin.sidebar.handles.dimensions() ) ).length > 0, 'its lengths' );
+
+} );
+
+test( 'Esc while a corner is dragged puts it back, and Push/Pull stays', async () => {
+
+	const was = await block();
+	const corner = ( await handlesNow() ).find( h => h.type === 'point' );
+	assert.ok( corner, 'a corner to drag' );
+	await page.mouse.move( corner.screen.x, corner.screen.y );
+	await page.mouse.down();
+	await page.mouse.move( corner.screen.x + 30, corner.screen.y + 10, { steps: 4 } );
+	await frames( 2 );
+	await page.keyboard.press( 'Escape' );
+	await frames( 2 );
+	await page.mouse.up();
+	await frames( 3 );
+	assert.deepEqual( ( await block() ).params.points, was.params.points, 'put back' );
+	assert.equal( ( await toolNow() ).tool, 'push', 'still Push/Pull' );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.getSelected() === window.block ), true, 'still selected' );
+
+} );
+
+test( 'in plan view, a click on a pour in Push/Pull picks the side nearest, whose arrow shows', async () => {
+
+	const was = await block();
+	await page.evaluate( ( [ east, north ] ) => window.twin.planView.enter( { east, north, halfHeight: 6 } ), [ was.east, was.north ] );
+	await frames( 4 );
+	await page.evaluate( () => window.twin.sidebar.handles.clearFace() );
+	const near = await screenOf( was.east + 0.8, was.north + 0.1, was.levels.top );
+	await page.mouse.click( near.x, near.y );
+	await frames( 3 );
+	assert.deepEqual( await page.evaluate( () => window.twin.sidebar.handles.face ), { kind: 'side', index: 1 }, 'its east side' );
+	assert.ok( ( await handlesNow() ).some( h => h.type === 'face' ), 'with its arrow' );
+	await shot( 'tools-plan-push' );
+	await page.evaluate( () => window.twin.planView.exit() );
+	await frames( 3 );
 
 } );
 

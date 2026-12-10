@@ -54,8 +54,52 @@ const closed = ring => {
 	return a[ 0 ] === b[ 0 ] && a[ 1 ] === b[ 1 ] ? ring : [ ...ring, a ];
 
 };
-const union = list => list.length ? polygonClipping.union( ...list.map( points => [ [ closed( points ) ] ] ) ) : [];
-const same = ( a, b ) => area( polygonClipping.xor( a, b ) ) < TINY;
+// polygon-clipping can throw on nearly collinear edges (a stack overflow, seen with xor on turned
+// rectangles flush to the centimetre): each use has a fallback that still draws something sound.
+// The union, else the outlines as they are (overlapping, drawn over each other).
+const union = list => {
+
+	if ( ! list.length ) return [];
+	const polygons = list.map( points => [ [ closed( points ) ] ] );
+	try {
+
+		return polygonClipping.union( ...polygons );
+
+	} catch {
+
+		return polygons;
+
+	}
+
+};
+// Whether two bands' outlines are the same (else, where it can't tell, they're kept as two).
+const same = ( a, b ) => {
+
+	try {
+
+		return area( polygonClipping.xor( a, b ) ) < TINY;
+
+	} catch {
+
+		return false;
+
+	}
+
+};
+// Where two bands meet: the outline of what differs, else both outlines.
+const differ = ( under, over ) => {
+
+	try {
+
+		return polygonClipping.xor( under, over );
+
+	} catch {
+
+		return [ ...under, ...over ];
+
+	}
+
+};
 
 // pieces: [ { points: [ [ x, y ], ... ], bottom, top } ] (a stepped piece is one per step). Returns
 // { bands: [ { bottom, top, polygons } ], edges: [ [ [ x, y, z ], [ x, y, z ] ], ... ], volume }:
@@ -90,7 +134,7 @@ export function joinSolids( pieces ) {
 
 		const under = bands.find( b => Math.abs( b.top - z ) <= SAME )?.polygons ?? [];
 		const over = bands.find( b => Math.abs( b.bottom - z ) <= SAME )?.polygons ?? [];
-		ringEdges( polygonClipping.xor( under, over ), z );
+		ringEdges( differ( under, over ), z );
 
 	}
 

@@ -160,9 +160,11 @@ test( 'new pours save only what\'s set', () => {
 
 	const points = [ [ 0, - 5 ], [ 0, 5 ] ];
 	const kinds = [ [ D.FOOTING, D.normaliseFooting, D.saveFooting ], [ D.WALL, D.normaliseWall, D.saveWall ] ];
-	assert.deepEqual( D.saveFooting( D.normaliseFooting( D.newFootingParams( points, 'F1' ) ) ), { label: 'F1', points } );
-	assert.deepEqual( D.saveFooting( D.normaliseFooting( D.newPadParams( 'F1' ) ) ), { label: 'F1', shape: 'pad' } );
-	assert.deepEqual( D.saveWall( D.normaliseWall( D.newWallParams( points, 'W1' ) ) ), { label: 'W1', points } );
+	// A new pour is shown poured, its forms on (the default stage, formed, is what one saved without one shows).
+	assert.deepEqual( D.saveFooting( D.normaliseFooting( D.newFootingParams( points, 'F1' ) ) ), { label: 'F1', points, stage: 'poured' } );
+	assert.deepEqual( D.saveFooting( D.normaliseFooting( D.newPadParams( 'F1' ) ) ), { label: 'F1', shape: 'pad', stage: 'poured' } );
+	assert.deepEqual( D.saveWall( D.normaliseWall( D.newWallParams( points, 'W1' ) ) ), { label: 'W1', points, stage: 'poured' } );
+	assert.equal( D.normaliseWall( { points } ).stage, 'formed' );
 	// Round trips, and with every key changed.
 	const changed = {
 		[ D.FOOTING ]: { label: 'F9', fc: 32, exposure: 'S-2', code: 'aci', cover: 60, aggregate: 28, waste: 8, status: 'existing', against: [ 1, 3 ], dowelSize: '#4', dowelAt: 0.3, dowelCount: 6, dowelEmbed: 0.3, dowelProjection: 0.5, adhesive: 'HIT-RE500', dowelFace: 'top', dowelInto: 'iabc12345', pour: 'Pour 2', grout: 0.03, on: 'iabc12345', stage: 'poured', shape: 'pad', points, width: 2, length: 3, depth: 0.5, levelBy: 'level', bottom: 12.5, forms: 'ply', surface: 'A-B', rate: 2.5, temp: 20, density: 2300, cement: 'blend', placement: 'full-head', longSize: '#6', longCount: 3, crossSize: '#4', crossAt: 0.3, topCount: 2, matSize: '#6', matAt: 0.25, topMatAt: 0.3, dowelGrid: true },
@@ -258,8 +260,8 @@ test( 'slabs and columns: volumes and form areas a super would check', () => {
 test( 'slabs and columns save only what\'s set', () => {
 
 	const square = [ [ - 5, - 5 ], [ 5, - 5 ], [ 5, 5 ], [ - 5, 5 ] ];
-	assert.deepEqual( D.saveSlab( D.normaliseSlab( D.newSlabParams( square, 'S1' ) ) ), { label: 'S1', points: square } );
-	assert.deepEqual( D.saveColumn( D.normaliseColumn( D.newColumnParams( 'C1' ) ) ), { label: 'C1' } );
+	assert.deepEqual( D.saveSlab( D.normaliseSlab( D.newSlabParams( square, 'S1' ) ) ), { label: 'S1', points: square, stage: 'poured' } );
+	assert.deepEqual( D.saveColumn( D.normaliseColumn( D.newColumnParams( 'C1' ) ) ), { label: 'C1', stage: 'poured' } );
 	// Round: its tube is round's default, not saved.
 	const round = D.normaliseColumn( { label: 'C2', section: 'round' } );
 	assert.equal( round.forms, 'tube' );

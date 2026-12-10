@@ -1,6 +1,6 @@
 import './lens.css';
 import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RedFormat, RepeatWrapping, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
-import { hasLens, hereLine, LENS_WORDS, lensHeightAt, lensRange, lensTexels, lensTicks, RAMP, STEPS, tickLabel, whatLine } from './lens-heights.js';
+import { hasLens, hereLine, LENS_WORDS, lensHeightAt, lensRange, lensTexels, lensTicks, RAMP, stepsOf, tickLabel, unitOf, whatLine } from './lens-heights.js';
 
 // The data lens (docs/world-drive.md, "Data lens"): a switch that colours a world's ground by its real
 // measured height, with a scale bar, the dataset named, and while driving the height under the car.
@@ -236,16 +236,16 @@ export function createLens( { root, body: bodyNow = () => null, car = () => null
 		}
 
 		const kind = rangeKind();
-		const [ low, high ] = lensRange( kind, built, here ?? 0 );
+		const [ low, high ] = lensRange( kind, built, here ?? 0, world );
 		const uniforms = body.material.uniforms;
 		uniforms.lensLow.value = low;
 		uniforms.lensHigh.value = high;
-		uniforms.lensStep.value = STEPS[ kind ];
+		uniforms.lensStep.value = stepsOf( world )[ kind ];
 		const span = high - low;
 		ticks.replaceChildren( ...lensTicks( low, high ).map( value => {
 
 			const tick = document.createElement( 'span' );
-			tick.textContent = tickLabel( value );
+			tick.textContent = tickLabel( value, unitOf( world ) );
 			const at = ( value - low ) / span;
 			tick.style.left = `${ at * 100 }%`;
 			tick.classList.toggle( 'start', at < 0.05 );
@@ -253,7 +253,7 @@ export function createLens( { root, body: bodyNow = () => null, car = () => null
 			return tick;
 
 		} ) );
-		bar.setAttribute( 'aria-label', `Colour scale: dark violet at ${ tickLabel( low ) } to yellow at ${ tickLabel( high ) }` );
+		bar.setAttribute( 'aria-label', `Colour scale: dark violet at ${ tickLabel( low, unitOf( world ) ) } to yellow at ${ tickLabel( high, unitOf( world ) ) }` );
 		const driving = mode === 'drive';
 		rangeGroup.hidden = ! driving;
 		for ( const pick of rangeGroup.querySelectorAll( '[data-range]' ) ) pick.setAttribute( 'aria-pressed', String( ( pick.dataset.range === 'near' ) === ( kind === 'near' ) ) );
@@ -302,7 +302,7 @@ export function createLens( { root, body: bodyNow = () => null, car = () => null
 		if ( before === null || Math.round( before / 1000 ) !== Math.round( h / 1000 ) ) show();
 		else {
 
-			const [ low, high ] = lensRange( rangeKind(), built, h );
+			const [ low, high ] = lensRange( rangeKind(), built, h, world );
 			hereText.textContent = hereLine( world, h );
 			marker.style.left = `${ Math.min( 1, Math.max( 0, ( h - low ) / ( high - low ) ) ) * 100 }%`;
 

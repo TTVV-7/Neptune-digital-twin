@@ -484,7 +484,8 @@ function placedBars( params ) {
 			const runs = [];
 			for ( let i = 0; i < n; i ++ ) {
 
-				const c = lo + ( hi - lo ) * i / ( n - 1 );
+				// Just inside the ring at each end (as a slab's): a line on its far edge crosses nothing.
+				const c = lo + 1e-7 + ( hi - lo - 2e-7 ) * i / ( n - 1 );
 				for ( const [ a, b ] of clipLine( ring, axis, c ) ) runs.push( { length: b - a, run: axis === 0 ? [ [ a, yy, - c ], [ b, yy, - c ] ] : [ [ c, yy, - a ], [ c, yy, - b ] ] } );
 
 			}
@@ -668,7 +669,8 @@ function drawnBars( params, out ) {
 				const c = axis === 0 ? 1 : 0;
 				const lo = Math.min( ...ring.map( p => p[ c ] ) ), hi = Math.max( ...ring.map( p => p[ c ] ) );
 				if ( hi - lo < 1e-3 ) continue;
-				for ( const at of spread( lo, hi, m.spacing ) ) for ( const [ a, b ] of clipLine( ring, axis, at ) ) put( m.size, `${ what }${ tag }, ${ axis === 0 ? 'along u' : 'along v' }`, axis === 0 ? [ [ a, yy, - at ], [ b, yy, - at ] ] : [ [ at, yy, - a ], [ at, yy, - b ] ] );
+				// Just inside the ring at each end (as a slab's): a line on its far edge crosses nothing.
+				for ( const at of spread( lo + 1e-7, hi - 1e-7, m.spacing ) ) for ( const [ a, b ] of clipLine( ring, axis, at ) ) put( m.size, `${ what }${ tag }, ${ axis === 0 ? 'along u' : 'along v' }`, axis === 0 ? [ [ a, yy, - at ], [ b, yy, - at ] ] : [ [ at, yy, - a ], [ at, yy, - b ] ] );
 
 			}
 

@@ -82,8 +82,8 @@ import { bakeStars, makeSunSky, makeTwinkles, skyTurn, STAR_MAP } from './sky.js
 //   The disc is drawn 1.5 times its true size (SUN_SHOWN), so it reads on a phone's screen.
 // - inSky: what hangs in its sky: 'earth' (the Moon's, over the near side) or 'phobos' (Mars's
 //   nearer moon) or 'mars' (Phobos's, over the side that always faces it), 'charon' (Pluto's, over
-//   the side that always faces it), 'pluto' (Charon's, the same) or 'saturn' (Enceladus's, the same),
-//   or null.
+//   the side that always faces it), 'pluto' (Charon's, the same), 'saturn' (Enceladus's, the same) or
+//   'mars-far' (Deimos's, Mars smaller and farther off than Phobos's), or null.
 // - variety: up close, ground of four kinds by where it is (moon-ground.js; the shader's groundKind):
 //   `tile`, which tile ('moon', the airless worlds', or 'mars'); `dark`, the picture's brightness
 //   (linear, its ground here and some 40 km round) from which it's the dark kind (G) to which it's
@@ -254,6 +254,38 @@ export const LOOKS = {
 		star: { size: 0.00049 * SUN_SHOWN, glow: 0.05 },
 		variety: { tile: 'moon', dark: [ 0.3, 0.45 ], rays: true },
 	},
+	// Deimos: no air, a dark grey-red rubble pile under deep dust (it reflects 7 % of the light, as
+	// Phobos does), the sun Mars's, and Mars, 17° across, over the side that always faces it. Its
+	// horizon is a few hundred metres off.
+	deimos: {
+		horizon: 500,
+		shade: { sun: 2.2, ambient: [ 0.035, 0.03, 0.028 ], lommel: 0.12, tint: [ 0.78, 0.72, 0.66 ] },
+		haze: null,
+		sky: null,
+		sun: [ - 0.6, - 0.6, 0.5 ],
+		lights: { sun: 2.6, sky: 0.25, colours: null },
+		air: null,
+		dust: 0x7a6e62,
+		inSky: 'mars-far',
+		star: { size: 0.00306 * SUN_SHOWN, glow: 0.43 },
+		variety: { tile: 'moon', dark: [ 0.16, 0.26 ], rays: false },
+	},
+	// Bennu: no air, one of the darkest things in the Solar System (it reflects 4 % of the light, as
+	// asphalt does), a little nearer the sun than the Earth on average, and nothing in its sky but the
+	// stars. Its horizon is a few tens of metres off: the whole asteroid is 490 m across.
+	bennu: {
+		horizon: 40,
+		shade: { sun: 2.4, ambient: [ 0.03, 0.03, 0.03 ], lommel: 0.15, tint: [ 0.62, 0.6, 0.58 ] },
+		haze: null,
+		sky: null,
+		sun: [ - 0.62, - 0.55, 0.52 ],
+		lights: { sun: 3, sky: 0.25, colours: null },
+		air: null,
+		dust: 0x4a4744,
+		inSky: null,
+		star: { size: 0.0041 * SUN_SHOWN, glow: 0.8 },
+		variety: { tile: 'moon', dark: [ 0.16, 0.26 ], rays: false },
+	},
 };
 
 export const MOON_ELLIPSOID = new Ellipsoid( WORLDS.moon.radius, WORLDS.moon.radius, WORLDS.moon.radius );
@@ -323,12 +355,16 @@ const PLUTO_ACROSS = 2 * Math.asin( 1188.3 / 19596 );
 // round in the rings' plane, so they're edge-on from there, a line too thin to draw; its picture is the
 // orrery's (scripts/make-orrery.mjs: its bands), its poles on the frame's Z, as Enceladus's are.
 const SATURN_ACROSS = 2 * Math.asin( 60268 / 238042 );
+// Mars from Deimos, 23,460 km from its middle and always facing it: 16.6° across, a third as wide as
+// from Phobos.
+const MARS_FROM_DEIMOS = 2 * Math.asin( 3389.5 / 23460 );
 // What hangs over a world's 0° N 0° E (its frame's X): { across, picture, colour (till the picture's
 // in), glow (its rim, its air's colour: none for none), faces: whether it shows us its own 0° E }.
 const OVERHEAD = {
 	mars: { across: MARS_ACROSS, picture: MARS_PICTURE, colour: [ 176, 112, 76 ], glow: 0xe0a27a, faces: false },
 	charon: { across: CHARON_ACROSS, picture: '/orrery/charon.webp', colour: [ 150, 146, 140 ], glow: 0x000000, faces: true },
 	pluto: { across: PLUTO_ACROSS, picture: '/orrery/pluto.webp', colour: [ 200, 170, 140 ], glow: 0x7fa4ff, faces: true },
+	'mars-far': { across: MARS_FROM_DEIMOS, picture: MARS_PICTURE, colour: [ 176, 112, 76 ], glow: 0xe0a27a, faces: false },
 	saturn: { across: SATURN_ACROSS, picture: '/orrery/saturn.webp', colour: [ 216, 196, 154 ], glow: 0xe8d8a8, faces: false },
 };
 

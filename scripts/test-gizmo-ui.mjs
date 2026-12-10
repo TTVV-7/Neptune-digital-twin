@@ -358,6 +358,245 @@ test( 'an existing structure has an up arrow too: 0.3 and Enter lifts it, its he
 
 } );
 
+// Looking at a point from the south-west, a few metres off, with nothing picked.
+async function lookAt( entry ) {
+
+	await page.evaluate( name => {
+
+		const { controls, camera, sidebar, models } = window.twin;
+		const entry = models.entries.find( e => e.params?.label === name );
+		controls.setPose( camera.position.clone().set( - ( entry.state.east + 5 ), entry.state.up + 6, entry.state.north - 7 ), 330, - 32 );
+		sidebar.select( entry );
+		sidebar.handles.clearFace();
+
+	}, entry );
+	await frames( 4 );
+
+}
+
+// An item by its label: where it is, its params and its levels.
+const item = name => page.evaluate( async name => {
+
+	const { models } = window.twin;
+	const { getKind } = await import( '/src/kinds.js' );
+	const entry = models.entries.find( e => e.params?.label === name );
+	const lift = getKind( entry.kind ).lift;
+	return { east: entry.state.east, north: entry.state.north, heading: entry.state.heading, params: JSON.parse( JSON.stringify( entry.params ) ), levels: lift ? lift.levels( entry ) : null };
+
+}, name );
+
+// Pick a face of the selected item: the side nearest (u, v) in its frame, at mid height, or its bottom.
+async function pickSide( name, [ u, v ], bottom = false ) {
+
+	await page.evaluate( ( { name, u, v, bottom } ) => {
+
+		const { models, camera, sidebar } = window.twin;
+		const { getKind } = window.kindsModule;
+		const entry = models.entries.find( e => e.params?.label === name );
+		const levels = getKind( entry.kind ).lift.levels( entry );
+		const a = entry.state.heading * Math.PI / 180;
+		const east = entry.state.east + u * Math.cos( a ) + v * Math.sin( a );
+		const north = entry.state.north - u * Math.sin( a ) + v * Math.cos( a );
+		const y = bottom ? levels.bottom + 0.005 : ( levels.bottom + levels.top ) / 2;
+		sidebar.handles.pickFace( entry, camera.position.clone().set( - east, y, north ) );
+
+	}, { name, u, v, bottom } );
+	await frames( 3 );
+
+}
+
+// The picked face's arrow clicked, a value typed in its box and Enter.
+async function typeInFace( value ) {
+
+	const face = await handleOf( 'face' );
+	assert.ok( face, 'the face\'s arrow is there' );
+	await page.mouse.click( face.screen.x, face.screen.y );
+	await frames( 2 );
+	await page.keyboard.type( value );
+	await page.keyboard.press( 'Enter' );
+	await frames( 3 );
+
+}
+
+test( 'a pad\'s side pushed out leaves the column on it, and its rods, where they stand; a move takes them along', async () => {
+
+	await page.evaluate( async at => {
+
+		const { models } = window.twin;
+		window.kindsModule = await import( '/src/kinds.js' );
+		const F1 = await models.load( { kind: 'footing', name: 'F1', params: { label: 'F1', shape: 'pad', width: 2.4, length: 2.4, depth: 0.6 }, east: at[ 0 ], north: at[ 1 ], heading: 0, up: null } );
+		const C1 = await models.load( { kind: 'column', name: 'C1', params: { label: 'C1', width: 0.4, height: 1.2, levelBy: 'footing', on: models.idOf( F1 ) }, east: at[ 0 ], north: at[ 1 ], heading: 0, up: null } );
+		await models.load( { kind: 'embed', name: 'AR1', params: { label: 'AR1', on: models.idOf( C1 ) }, east: at[ 0 ], north: at[ 1 ], heading: 0, up: null } );
+
+	}, [ AT[ 0 ], AT[ 1 ] - 12 ] );
+	await frames( 6 );
+	await lookAt( 'F1' );
+	const [ f, c, r ] = [ await item( 'F1' ), await item( 'C1' ), await item( 'AR1' ) ];
+	await pickSide( 'F1', [ 1.19, 0 ] );
+	assert.deepEqual( await page.evaluate( () => window.twin.sidebar.handles.face ), { kind: 'side', index: 1 } );
+	await typeInFace( '0.6' );
+	let [ f2, c2, r2 ] = [ await item( 'F1' ), await item( 'C1' ), await item( 'AR1' ) ];
+	assert.equal( f2.params.width, 3, 'the pad is 3 m wide' );
+	assert.ok( Math.abs( ( f2.east - 1.5 ) - ( f.east - 1.2 ) ) < 1e-6, `its west side kept: ${ f2.east - 1.5 } vs ${ f.east - 1.2 }` );
+	assert.deepEqual( [ c2.east, c2.north, r2.east, r2.north ], [ c.east, c.north, r.east, r.north ], 'the column and its rods stay where they stand' );
+	await shot( 'gizmo-pad-pushed' );
+	await undo();
+	[ f2, c2, r2 ] = [ await item( 'F1' ), await item( 'C1' ), await item( 'AR1' ) ];
+	assert.deepEqual( [ f2.east, f2.params.width ], [ f.east, f.params.width ], 'undone' );
+	assert.deepEqual( [ c2.east, c2.north, r2.east, r2.north ], [ c.east, c.north, r.east, r.north ], 'the column and rods still where they stood' );
+
+	// Moved north 1 m (its north arrow, a typed distance): what's on it goes too. (The east arrow is
+	// under the Controls panel from here.)
+	await lookAt( 'F1' );
+	const north = await handleOf( 'axis', 'north' );
+	await page.mouse.click( north.screen.x, north.screen.y );
+	await frames( 2 );
+	await page.keyboard.type( '1' );
+	await page.keyboard.press( 'Enter' );
+	await frames( 4 );
+	[ f2, c2, r2 ] = [ await item( 'F1' ), await item( 'C1' ), await item( 'AR1' ) ];
+	assert.equal( f2.north, f.north + 1 );
+	assert.deepEqual( [ c2.north, r2.north ], [ c.north + 1, r.north + 1 ], 'the column and its rods moved with it' );
+	await undo();
+	await frames( 2 );
+	[ c2, r2 ] = [ await item( 'C1' ), await item( 'AR1' ) ];
+	assert.deepEqual( [ c2.north, r2.north ], [ c.north, r.north ], 'and back' );
+
+} );
+
+test( 'a square column\'s front pushed out makes it bigger, its back kept; a pad\'s bottom stops at its deepest, its top kept', async () => {
+
+	await lookAt( 'C1' );
+	const c = await item( 'C1' );
+	await pickSide( 'C1', [ 0, 0.19 ] );
+	assert.deepEqual( await page.evaluate( () => window.twin.sidebar.handles.face ), { kind: 'side', index: 2 } );
+	await typeInFace( '0.2' );
+	const now = await item( 'C1' );
+	assert.deepEqual( [ now.params.width, now.params.length ], [ 0.6, 0.6 ], 'a 0.6 m square' );
+	assert.ok( Math.abs( ( now.north - 0.3 ) - ( c.north - 0.2 ) ) < 1e-6, `its back kept: ${ now.north - 0.3 } vs ${ c.north - 0.2 }` );
+	assert.equal( now.east, c.east, 'grown both ways across' );
+	await undo();
+	assert.equal( ( await item( 'C1' ) ).params.width, 0.4, 'undone' );
+
+	await lookAt( 'F1' );
+	const f = await item( 'F1' );
+	await pickSide( 'F1', [ 0.5, 0.5 ], true );
+	assert.deepEqual( await page.evaluate( () => window.twin.sidebar.handles.face ), { kind: 'bottom', index: undefined } );
+	await typeInFace( '3' );
+	const deep = await item( 'F1' );
+	assert.equal( deep.params.depth, 3, 'as deep as a pad goes' );
+	assert.ok( Math.abs( deep.levels.top - f.levels.top ) < 1e-3, `its top kept: ${ deep.levels.top } vs ${ f.levels.top }` );
+	assert.ok( Math.abs( deep.levels.bottom - ( f.levels.top - 3 ) ) < 1e-3, `its bottom 3 m under its top: ${ deep.levels.bottom }` );
+	await undo();
+	assert.equal( ( await item( 'F1' ) ).params.depth, 0.6, 'undone' );
+
+} );
+
+test( 'an outline whose edges would cross isn\'t taken, typed in the box or while its arrow is held, and says why', async () => {
+
+	const U = [ [ - 3, - 2 ], [ 3, - 2 ], [ 3, 2 ], [ 1, 2 ], [ 1, 0 ], [ - 1, 0 ], [ - 1, 2 ], [ - 3, 2 ] ];
+	await page.evaluate( async ( { at, points } ) => {
+
+		await window.twin.models.load( { kind: 'extrude', name: 'U1', params: { label: 'U1', points, height: 1 }, east: at[ 0 ], north: at[ 1 ], heading: 0, up: null } );
+
+	}, { at: [ AT[ 0 ] - 12, AT[ 1 ] - 12 ], points: U } );
+	await frames( 4 );
+	await lookAt( 'U1' );
+	const was = await item( 'U1' );
+	// The right prong's inner side (x = 1, facing west into the notch) pushed 2.5 m: past the left prong.
+	await pickSide( 'U1', [ 0.98, 1 ] );
+	assert.deepEqual( await page.evaluate( () => window.twin.sidebar.handles.face ), { kind: 'side', index: 3 } );
+	await typeInFace( '2.5' );
+	const box = page.locator( '.value-box input' );
+	assert.ok( await box.evaluate( el => el.classList.contains( 'refused' ) ), 'the box says no' );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.handles.label() ), 'Edges can\'t cross: move it back' );
+	assert.deepEqual( await item( 'U1' ), was, 'nothing changed' );
+	await shot( 'gizmo-crossing-refused' );
+	await page.keyboard.press( 'Escape' );
+	await frames( 2 );
+
+	const face = await handleOf( 'face' );
+	await drag( face, 0, 0, { before: async () => {
+
+		await page.keyboard.type( '3' );
+		await frames( 2 );
+		assert.equal( await page.evaluate( () => window.twin.sidebar.handles.label() ), 'Edges can\'t cross: move it back' );
+		await page.keyboard.press( 'Enter' );
+		await frames( 2 );
+		assert.equal( await page.evaluate( () => window.twin.sidebar.handles.label() ), 'Edges can\'t cross: move it back', 'Enter isn\'t taken' );
+
+	} } );
+	assert.deepEqual( ( await item( 'U1' ) ).params.points, was.params.points, 'still a U' );
+	// 1.5 m is fine.
+	await typeInFace( '1.5' );
+	assert.deepEqual( ( await item( 'U1' ) ).params.points[ 3 ], [ - 0.5, 2 ] );
+	await undo();
+	assert.deepEqual( ( await item( 'U1' ) ).params.points, was.params.points, 'undone' );
+
+} );
+
+test( 'a stepped pour\'s side isn\'t pushed (its steps set its outline), and it doesn\'t move', async () => {
+
+	const L1 = [ [ - 1.5, - 1 ], [ 1.5, - 1 ], [ 1.5, 0 ], [ - 0.5, 0 ], [ - 0.5, 1 ], [ - 1.5, 1 ] ];
+	const L2 = [ [ - 1.5, - 1 ], [ 1, - 1 ], [ 1, 0 ], [ - 0.5, 0 ], [ - 0.5, 1 ], [ - 1.5, 1 ] ];
+	await page.evaluate( async ( { at, params } ) => {
+
+		await window.twin.models.load( { kind: 'extrude', name: 'X1', params, east: at[ 0 ], north: at[ 1 ], heading: 0, up: null } );
+
+	}, { at: [ AT[ 0 ] + 12, AT[ 1 ] - 12 ], params: { label: 'X1', points: L1, steps: [ { points: L1, from: 0, to: 0.6 }, { points: L2, from: 0.6, to: 1.2 } ] } } );
+	await frames( 4 );
+	await lookAt( 'X1' );
+	const was = await item( 'X1' );
+	await pickSide( 'X1', [ - 1.49, 0 ] );
+	assert.deepEqual( await page.evaluate( () => window.twin.sidebar.handles.face ), { kind: 'side', index: 5 } );
+	await typeInFace( '0.5' );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.handles.label() ), 'Its steps set its outline: it can\'t be pushed here' );
+	assert.deepEqual( await item( 'X1' ), was, 'not moved, nor changed' );
+	await page.keyboard.press( 'Escape' );
+	await frames( 2 );
+
+} );
+
+test( 'an edge\'s length typed as "600 mm" is 0.6 m', async () => {
+
+	await lookAt( 'P1' );
+	const was = await item( 'P1' );
+	const e1 = ( await page.evaluate( () => window.twin.sidebar.handles.dimensions() ) ).find( d => d.index === 0 );
+	assert.ok( e1, 'edge 1\'s length is written' );
+	await page.mouse.click( e1.screen.x, e1.screen.y );
+	const input = page.locator( '.dimension-input' );
+	await input.waitFor( { state: 'visible' } );
+	await page.keyboard.type( '600 mm' );
+	await page.keyboard.press( 'Enter' );
+	await frames( 3 );
+	const now = await item( 'P1' );
+	const [ a, b ] = now.params.points;
+	assert.ok( Math.abs( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) - 0.6 ) < 0.006, `0.6 m: ${ JSON.stringify( now.params.points ) }` );
+	assert.ok( Math.abs( now.east - was.east ) < 1, 'not sent off far away' );
+	await undo();
+	assert.deepEqual( ( await item( 'P1' ) ).params.points, was.params.points, 'undone' );
+
+} );
+
+test( 'a slab on grade has no up arrow; a column on a footing keeps its, to say why it won\'t go', async () => {
+
+	await page.evaluate( async at => {
+
+		await window.twin.models.load( { kind: 'slab', name: 'SG', params: { label: 'SG', support: 'on-grade', points: [ [ - 2, - 2 ], [ 2, - 2 ], [ 2, 2 ], [ - 2, 2 ] ] }, east: at[ 0 ], north: at[ 1 ], heading: 0, up: null } );
+
+	}, [ AT[ 0 ], AT[ 1 ] + 12 ] );
+	await frames( 4 );
+	await lookAt( 'SG' );
+	assert.ok( await handleOf( 'axis', 'east' ), 'an east arrow' );
+	assert.equal( await handleOf( 'axis', 'up' ), undefined, 'no up arrow' );
+	await lookAt( 'C1' );
+	const up = await handleOf( 'axis', 'up' );
+	assert.ok( up, 'the column has one' );
+	await drag( up, 0, - 40 );
+	assert.equal( ( await item( 'C1' ) ).params.levelBy, 'footing', 'still on its footing' );
+
+} );
+
 test( 'no errors on the page', () => {
 
 	assert.deepEqual( errors, [] );

@@ -655,8 +655,8 @@ body.touch .orrery-hint-touch {
 		font-size: 30px;
 	}
 
-	/* On a phone held upright, three rows of four (six across would cut "Enceladus" short), each a
-	   whole name and a full-size tap target. */
+	/* On a phone held upright, rows of four (six across would cut "Enceladus" short; thirteen worlds
+	   are four rows), each a whole name and a full-size tap target. */
 	.orrery-worlds {
 		grid-template-columns: repeat( 4, minmax( 0, 1fr ) );
 	}

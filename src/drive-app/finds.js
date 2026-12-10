@@ -7,7 +7,7 @@ import { FINDS_ON, FIND_DATA, KINDS, findOf } from './finds-data.js';
 import { RUSH, countsOf, unlockLine, unlockedBy } from './find-rewards.js';
 import { BUFF_AT, buffOf, buffUnlocked, buffUnlockedBy, keepWorn, readWorn } from './planet-buffs.js';
 import {
-	REACH, STORAGE, approachFor, cardOf, collectable, countIn, dataLine, distance, formatDistance, missing, nearOnPlacing, nearestMissing, placeOf,
+	STORAGE, approachFor, cardOf, collectable, countIn, dataLine, distance, formatDistance, missing, nearOnPlacing, nearestMissing, placeOf, reachOf,
 	readStored, stillNear, writeStored,
 } from './finds-rules.js';
 import { WORLDS, listOf } from './worlds.js';
@@ -47,6 +47,13 @@ const RING = 1000;
 const RING_TALL = 40;
 const RING_SINK = 3;
 const RING_GLOW = 600;
+// On the smallest worlds, the beacons and the ring to their size (Bennu is half a kilometre across:
+// a 200 m beacon 8 m wide would be a tower over it).
+const SMALL = {
+	deimos: { tall: [ 0.06, 80, 1500 ], wide: [ 0.002, 4, 40 ], ring: 500, ringTall: 25, glow: 300 },
+	bennu: { tall: [ 0.1, 12, 60 ], wide: [ 0.004, 0.8, 3 ], ring: 60, ringTall: 5, glow: 40 },
+};
+const scaleOf = world => SMALL[ world ] ?? { tall: TALL, wide: WIDE, ring: RING, ringTall: RING_TALL, glow: RING_GLOW };
 // The most beacons at once (finds within BEACONS: never near this many).
 const MOST = 24;
 // Not found: a warm gold; found: a pale cyan, faint.
@@ -171,7 +178,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 			ring.material.uniforms.time.value = clock;
 			// How near the car is: 0 from RING_GLOW out, 1 at its edge and inside.
 			const edge = ringAt && car ? distance( ringAt.place, car, WORLDS[ world ].radius ) - ringAt.reach : Infinity;
-			ring.material.uniforms.near.value = clamp( 1 - edge / RING_GLOW, 0, 1 );
+			ring.material.uniforms.near.value = clamp( 1 - edge / scaleOf( world ).glow, 0, 1 );
 
 		}
 
@@ -191,7 +198,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 			const place = placeOf( id );
 			// (Only those within a few km are worth the closer look.)
 			if ( distance( place, car, radius ) > 5000 + ( last ? distance( last, car, radius ) : 0 ) ) continue;
-			if ( collectable( place, { radius, armed: ! near.has( id ) }, last, car ) ) collect( id, car );
+			if ( collectable( place, { radius, armed: ! near.has( id ), reach: reachOf( world ) }, last, car ) ) collect( id, car );
 
 		}
 
@@ -334,13 +341,14 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 			const metres = distance( place, car, radius );
 			if ( metres > BEACONS ) continue;
 			const colour = has( id ) ? CYAN : GOLD;
-			put( place, clamp( metres * TALL[ 0 ], TALL[ 1 ], TALL[ 2 ] ), clamp( metres * WIDE[ 0 ], WIDE[ 1 ], WIDE[ 2 ] ), colour );
+			const { tall, wide } = scaleOf( world );
+			put( place, clamp( metres * tall[ 0 ], tall[ 1 ], tall[ 2 ] ), clamp( metres * wide[ 0 ], wide[ 1 ], wide[ 2 ] ), colour );
 			// The nearest not yet found within RING: the ring round its collecting distance.
-			if ( metres < RING && ! has( id ) && ( ! nearest || metres < nearest.metres ) ) nearest = { place, metres };
+			if ( metres < scaleOf( world ).ring && ! has( id ) && ( ! nearest || metres < nearest.metres ) ) nearest = { place, metres };
 
 		}
 
-		placeRing( nearest && { place: nearest.place, reach: car.flying ? REACH.AIR : REACH.CAR }, body );
+		placeRing( nearest && { place: nearest.place, reach: car.flying ? reachOf( world ).AIR : reachOf( world ).CAR }, body );
 
 		beacons.count = n;
 		beacons.instanceMatrix.needsUpdate = true;
@@ -428,7 +436,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		body.ellipsoid.getCartographicToPosition( lat * Math.PI / 180, lon * Math.PI / 180, ground - RING_SINK, _p );
 		body.ellipsoid.getCartographicToPosition( lat * Math.PI / 180, lon * Math.PI / 180, ground - RING_SINK + 1, _u ).sub( _p ).normalize();
 		_q.setFromUnitVectors( Y, _u );
-		ring.matrix.compose( _p, _q, _s.set( at.reach, RING_TALL, at.reach ) );
+		ring.matrix.compose( _p, _q, _s.set( at.reach, scaleOf( world ).ringTall, at.reach ) );
 		ring.matrix.decompose( ring.position, ring.quaternion, ring.scale );
 		ring.updateMatrixWorld();
 

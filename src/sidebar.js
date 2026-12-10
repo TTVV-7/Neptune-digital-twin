@@ -2078,8 +2078,13 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		if ( e.code === 'KeyL' && ! e.repeat ) setOpen( ! open );
 		else if ( e.code === 'Escape' ) {
 
-			if ( handles.busy ) handles.cancel();
-			else if ( boxing ) cancelBox();
+			// A drag put back is all Esc does: Move or Push/Pull stays (tools.js).
+			if ( handles.busy ) {
+
+				handles.cancel();
+				e.preventDefault();
+
+			} else if ( boxing ) cancelBox();
 			else if ( drawing ) cancelDrawing();
 			else if ( placing ) cancelPlacing();
 			else if ( selection.length === 0 && boxMode ) setBoxMode( false );

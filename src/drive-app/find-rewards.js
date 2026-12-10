@@ -38,6 +38,10 @@ export const FIND_LOOKS = [
 	{ world: 'charon', part: 'glow', id: 'neverland', name: 'Neverland red', hex: 0xd2443a },
 	{ world: 'enceladus', part: 'colour', id: 'enceladus-snow', name: 'Enceladus snow', hex: 0xe9f1f7 },
 	{ world: 'enceladus', part: 'glow', id: 'tiger-stripe', name: 'Tiger stripe blue', hex: 0x4fc8ff },
+	{ world: 'deimos', part: 'colour', id: 'deimos-dust', name: 'Deimos dust', hex: 0x9c8a78 },
+	{ world: 'deimos', part: 'glow', id: 'dread-red', name: 'Dread red', hex: 0xff4a2a },
+	{ world: 'bennu', part: 'colour', id: 'bennu-rubble', name: 'Bennu rubble', hex: 0x3c3a38 },
+	{ world: 'bennu', part: 'glow', id: 'tagsam-gold', name: 'TAGSAM gold', hex: 0xffc23a },
 ].map( look => ( { ...look, count: look.part === 'colour' ? PAINT_AT : FINDS_ON[ look.world ].length } ) );
 
 // The choices for paint.js's lists: { id, name, hex, find: { world, count } }.

@@ -73,7 +73,7 @@ address, and the construction app is unchanged by it.
    runs**, flown in the plane through hoops over its real ground, with a boost tank, carve boosts and
    trick boosts, and so are Mars's, Vesta's and Ceres's, each its own way
    ([Hoop runs](#hoop-runs-the-moons-since-2026-11-26-marss-vestas-and-ceress-since-2026-11-27)).
-7. **Discoveries and the data lens** (on the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon and Enceladus): glowing beacons at real
+7. **Discoveries and the data lens** (on the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon, Enceladus, Deimos and Bennu): glowing beacons at real
    named places, the landing sites and the great craters, volcanoes and peaks, to drive or fly to and
    collect, each with a card of true facts and its height in the very data the ground is built from,
    in a collection book a world ([Discoveries](#discoveries)); and **L** (or **Heights**) colours the
@@ -1754,11 +1754,11 @@ Monica Pier, the kart drove on down the slope.
 ## Worlds
 
 At the top of the globe's panel, **Worlds** (with the world you're on, and how many drive there
-now) opens the Solar System, where the eleven worlds you can drive on are picked: the Earth,
-the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon and Enceladus ([picking a world](#picking-a-world-the-orrery)). The Earth is
+now) opens the Solar System, where the thirteen worlds you can drive on are picked: the Earth,
+the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon, Enceladus, Deimos and Bennu ([picking a world](#picking-a-world-the-orrery)). The Earth is
 Google's tiles; [the Moon](#the-moon), [Mars](#mars), [Mercury](#mercury), [Venus](#venus), Mars's moon
-[Phobos](#phobos), [Pluto and Charon](#pluto-and-charon), Saturn's moon [Enceladus](#enceladus) and the asteroids
-[Vesta and Ceres](#vesta-and-ceres) are made in the page from NASA's (and for Phobos ESA's) maps (`src/drive-app/body.js`),
+[Phobos](#phobos) and [Deimos](#deimos), [Pluto and Charon](#pluto-and-charon), Saturn's moon [Enceladus](#enceladus), the asteroids
+[Vesta and Ceres](#vesta-and-ceres) and the little asteroid [Bennu](#bennu) are made in the page from NASA's (and for Phobos ESA's) maps (`src/drive-app/body.js`),
 and are made the same way, so most of what's said of the Moon below is true of the others too, and of
 any world added after them. Vesta and Ceres are small and far from round, which takes two things more
 of them: an up of their own (a [level](#the-level-frame), not straight out from the middle) and a
@@ -3664,6 +3664,70 @@ made-up ground (`ENCELADUS_GROUND`). A Supporter Pass world (`pass: true`), like
   picture is drawn from the same data (`scripts/make-enceladus-wait.mjs`), not painted; its
   achievement and buff icons fall back to emoji until they're made.
 
+## Deimos
+
+**Deimos**, the smaller and farther of Mars's two moons, picked in the orrery (**Worlds**), is made
+in the page as Phobos is (`body.js` and `body-height.js`, its numbers in worlds.js and its look in
+`LOOKS.deimos`). Its heights are Ernst et al.'s 2023 shape model from NASA's Mars Reconnaissance
+Orbiter and the Viking orbiters (83 m facets, as JHU APL's Small Body Mapping Tool serves it), each
+cell the farthest of the model's facets straight out from its middle, over its mean radius; its
+colours are P. Stooke's Viking map as the USGS mirrors it. Everything smaller than the model is the
+made-up ground (`DEIMOS_GROUND`). A Supporter Pass world (`pass: true`). (Since 2026-12-09.)
+
+- **Going there**: round Mars in the orrery (`parent: 'mars'`, outside Phobos's orbit). The first time,
+  `/deimos/height.bin` (8.3 MB) and `/deimos/colour.webp` are fetched. It opens under Mars, by
+  Voltaire and Swift, its only named craters.
+- **Start spots**: eight (`DEIMOS_SPOTS` in `src/drive-app/deimos-places.js`): Voltaire and Swift, the
+  points under and opposite Mars, the leading and trailing sides, the north pole and the great hollow
+  by the south pole; the search knows the highest and lowest ground too. Each spot has a page,
+  `/deimos/<slug>/` (`drive/site/deimos.js`).
+- **Mars in the sky** (`inSky: 'mars-far'`): about 17° across over the point under it, which always
+  faces Mars; it never rises on the far side.
+- **Driving**: not its own gravity (0.003 m/s², which a car would leave at 20 km/h) but the Moon's, as
+  Phobos is, and the page says so (`realGravity`). Deep dust (grip 0.33, tracks for good). It's
+  levelled over its own spheroid (`level`, 6.8 × 5.2 km), as so lumpy a rock leans far from any
+  sphere. Hoop runs as Phobos's; a buff (Dread drive); five achievements; Discoveries.
+- **With others**: rooms `deimos:BAND.COL` (90° cells: two bands of three, about 10 km each),
+  budget `LIVE_DEIMOS_DAILY_BUDGET` (**1,000**, DriveLimits' `live_deimos`). A page since Deimos
+  and Bennu speaks **v9** (`PROTOCOL_DEIMOS`). Its `STATE_RADII` overlap Phobos's and Bennu's (the three
+  smallest bands are mostly flying room): a room only takes a state on its driver's own world.
+- **How it's made**: `npm run make-deimos` (`scripts/make-deimos.mjs`) reads the shape model's OBJ
+  (or its zip), which has to be downloaded by hand from the Small Body Mapping Tool (it can't be
+  reached from a build machine), and the colour map; its heights span −2,045 to 2,463 m over its 6,164 m sphere. Its loading
+  picture and achievement icons: `node scripts/make-small-worlds-art.mjs deimos`; the orrery's:
+  `node scripts/make-orrery.mjs --only=deimos`.
+
+## Bennu
+
+**Bennu**, the near-Earth asteroid NASA's OSIRIS-REx visited from 2018 to 2021 and brought a sample
+home from, picked in the orrery (**Worlds**), is made in the page as the other small worlds are
+(`LOOKS.bennu`). Its heights are OSIRIS-REx's global shape model as the USGS has it, about half a
+metre apart, stored in centimetres (`heights.step: 0.01`, its whole relief being ±40 m); its colours
+OSIRIS-REx's global mosaic, a faint warm grey. Everything smaller than half a metre is the made-up
+ground (`BENNU_GROUND`). A Supporter Pass world (`pass: true`). (Since 2026-12-09.)
+
+- **Going there**: round the Sun in the orrery, on its own orbit (1.13 au, e 0.2). The first time,
+  `/bennu/height.bin` (8.3 MB) and `/bennu/colour.webp` (2.4 MB) are fetched. It opens by Hokioi
+  crater, where the sample was taken.
+- **Start spots**: a dozen (`BENNU_SPOTS` in `src/drive-app/bennu-places.js`), its named boulders
+  (saxa) and craters, from the IAU's names; each has a page, `/bennu/<slug>/` (`drive/site/bennu.js`).
+- **Driving**: the Moon's gravity, not its own (0.00006 m/s²). Loose rubble (grip 0.3). It's 490 m
+  across: driven over a 254 × 236 m spheroid (`level`), its plane capped at 150 m and 80 km/h, and cars at 54 km/h,
+  boosts and all (drive.js's `most`: three quarters of the 72 km/h that would put a car in orbit
+  round it in the game's gravity; Deimos's cap is 270 km/h and Phobos's 360). The
+  things sized for bigger worlds are scaled down on it: the data lens's steps and units
+  (`LENS_WORDS.bennu.scale`, heights in whole metres), Discoveries' reach (`finds-rules.js`'s
+  `SMALL`) and their beacons (`finds.js`'s `SMALL`), and the globe's near plane (`globe.js`, as the
+  3D tiles library's 1 km minimum clipped it). No hoop runs; a buff (Touch and go); achievements;
+  Discoveries.
+- **With others**: rooms `bennu:BAND.COL` (180° cells: two), budget `LIVE_BENNU_DAILY_BUDGET`
+  (**1,000**, DriveLimits' `live_bennu`): the thirteen worlds' budgets come to 83,000 of the 100,000 a
+  day. v9, as Deimos. Its `STATE_RADII` run from its middle to 30 km out. Deploying needs both budget
+  vars.
+- **How it's made**: `npm run make-bennu` (`scripts/make-bennu.mjs`) from the USGS's mirror; its
+  heights span −29.8 to +46.1 m over the 244.17 m sphere. The loading picture and achievement icons:
+  `node scripts/make-small-worlds-art.mjs bennu`; the orrery's: `make-orrery.mjs --only=bennu`.
+
 ## Data lens
 
 The far worlds are built from spacecraft measurements, but a photograph laid over hills doesn't say
@@ -3834,7 +3898,8 @@ the car was: the stakes are a book, at most 6,800 XP once, and no board.
   turbo 1.08); Ceres: Brine burner (turbo 1.12, engine 1.03); Mercury: Winged wheels (engine 1.08);
   Venus: Greenhouse turbo (turbo 1.15, engine 1.03); Phobos: Orbit dash (engine 1.06); Pluto: Nitrogen
   rocket (engine 1.06, turbo 1.05); Charon: Kubrick cruiser (engine 1.05, turbo 1.08); Enceladus: Geyser jet
-  (turbo 1.1, engine 1.04). Each has an icon in
+  (turbo 1.1, engine 1.04); Deimos: Dread drive (engine 1.05, turbo 1.06); Bennu: Touch and go
+  (engine 1.07). Each has an icon in
   `drive/public/icons/buffs/<world>.webp` (⚡ until it's there).
 
 - **A bonus Earth drive** for each world whose every Discovery is found (Tom's pick, 2026-12-08):
@@ -5082,7 +5147,7 @@ on falls back to the pickup, or to the free choices, without it (a level's car, 
 Nothing comes up by itself: the
 sheet only opens when something locked, or one of those buttons, is picked.
 
-**The pass's worlds** (Mercury, Venus, Phobos, Pluto, Charon and Enceladus, `PASS_WORLDS`) have their names in gold, as a
+**The pass's worlds** (Mercury, Venus, Phobos, Pluto, Charon, Enceladus, Deimos and Bennu, `PASS_WORLDS`) have their names in gold, as a
 supporter's name is (supporter.css's `.gold-name`). The gold shows for everyone, pass or not, in the
 orrery's list of worlds, on its tags in the scene, and on the Worlds button while you're on one.
 

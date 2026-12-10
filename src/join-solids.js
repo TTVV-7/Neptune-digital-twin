@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { EXISTING, existingColour, existingLevels, existingTiers } from './existing-design.js';
 import { existingPaint } from './concrete-models.js';
 import { joinOf, joinSolids } from './join-design.js';
+import { drawnAfterGround } from './draw-order.js';
 
 // Joined solids in the scene (join-design.js): existing structures with the same `joined` are drawn
 // as one solid, their union, in the first one's colour and hatch, with only its real edges. Each
@@ -35,38 +36,48 @@ export function setUpJoins( { scene, models, onUpdate } ) {
 	};
 	const members = () => models.entries.filter( entry => entry.kind === EXISTING && joinOf( entry.params?.joined ) && entry.params.status !== 'demo' );
 
-	// A piece's own drawing hidden (joined) or put back.
-	const hide = ( entry, joined ) => entry.pivot.traverse( object => {
+	// A piece's own drawing hidden (joined) or put back. Its outlines and top cap stay hidden while
+	// it's joined, whatever build mode or a move sets them to (models.js showOrHide), and when it's
+	// taken out of its join are as build mode and hiding say again.
+	const hide = ( entry, joined ) => {
 
-		if ( object.isMesh && object.name === 'existing' && object.material !== UNSEEN && object.material?.name === 'concrete existing' && joined ) {
+		let restored = false;
+		entry.pivot.traverse( object => {
 
-			object.userData.joinedFrom = { material: object.material, castShadow: object.castShadow };
-			object.material = UNSEEN;
-			object.castShadow = false;
+			if ( object.isMesh && object.name === 'existing' && object.material !== UNSEEN && object.material?.name === 'concrete existing' && joined ) {
 
-		} else if ( object.userData.joinedFrom && ! joined ) {
+				object.userData.joinedFrom = { material: object.material, castShadow: object.castShadow };
+				object.material = UNSEEN;
+				object.castShadow = false;
 
-			object.material = object.userData.joinedFrom.material;
-			object.castShadow = object.userData.joinedFrom.castShadow;
-			delete object.userData.joinedFrom;
+			} else if ( object.userData.joinedFrom && ! joined ) {
 
-		} else if ( ( object.isLine || object.name === 'Existing cap' ) && object.parent?.name !== 'joined solids' ) {
+				object.material = object.userData.joinedFrom.material;
+				object.castShadow = object.userData.joinedFrom.castShadow;
+				delete object.userData.joinedFrom;
 
-			if ( joined && object.userData.joinedVisible === undefined ) {
+			} else if ( ( object.isLine || object.name === 'Existing cap' ) && object.parent?.name !== 'joined solids' ) {
 
-				object.userData.joinedVisible = object.visible;
-				object.visible = false;
+				if ( joined ) {
 
-			} else if ( ! joined && object.userData.joinedVisible !== undefined ) {
+					if ( object.userData.joinedVisible === undefined ) object.userData.joinedVisible = object.visible;
+					object.visible = false;
 
-				object.visible = object.userData.joinedVisible;
-				delete object.userData.joinedVisible;
+				} else if ( object.userData.joinedVisible !== undefined ) {
+
+					object.visible = object.userData.joinedVisible;
+					delete object.userData.joinedVisible;
+					restored = true;
+
+				}
 
 			}
 
-		}
+		} );
+		// Its build-mode-only parts as build mode has them now, not as they were when it was joined.
+		if ( restored ) models.showOrHide?.( entry );
 
-	} );
+	};
 
 	// A piece's prisms on plan, the scene's x and -z, its levels the scene's y; up to its cut.
 	const _p = new Vector3();
@@ -109,7 +120,7 @@ export function setUpJoins( { scene, models, onUpdate } ) {
 
 		const group = new Group();
 		if ( ! geometries.length ) return group;
-		const merged = mergeGeometries( geometries.map( g => g.toNonIndexed?.() ?? g ), false );
+		const merged = mergeGeometries( geometries.map( g => g.index ? g.toNonIndexed() : g ), false );
 		for ( const g of geometries ) g.dispose();
 		const mesh = new Mesh( merged, existingPaint( parseInt( colour.slice( 1 ), 16 ) ) );
 		mesh.name = 'joined';
@@ -122,13 +133,15 @@ export function setUpJoins( { scene, models, onUpdate } ) {
 		lines.raycast = () => {};
 		lines.userData.noCollide = true;
 		group.add( mesh, lines );
+		// Drawn after the ground and over a flatten area's surface, as the pieces are (draw-order.js).
+		drawnAfterGround( group );
 		return group;
 
 	};
 
-	const clear = () => {
+	const clear = ( groups = [ ...root.children ] ) => {
 
-		for ( const group of [ ...root.children ] ) {
+		for ( const group of groups ) {
 
 			group.traverse( o => o.geometry?.dispose() );
 			root.remove( group );
@@ -137,10 +150,12 @@ export function setUpJoins( { scene, models, onUpdate } ) {
 
 	};
 
+	// Made again: the new unions made first, then the old ones taken away. A join whose union can't be
+	// made is drawn as its pieces, rather than not at all.
 	const remake = () => {
 
-		clear();
-		count = 0;
+		const old = [ ...root.children ];
+		const made = [];
 		const all = members();
 		const byJoin = new Map();
 		for ( const entry of all ) if ( shown( entry ) ) {
@@ -155,15 +170,25 @@ export function setUpJoins( { scene, models, onUpdate } ) {
 		for ( const [ name, entries ] of byJoin ) {
 
 			if ( entries.length < 2 ) continue;
-			const group = solidOf( entries.flatMap( piecesOf ), existingColour( entries[ 0 ].params ) );
-			group.name = `joined ${ name }`;
-			group.userData.join = name;
-			root.add( group );
-			for ( const entry of entries ) joined.add( entry );
-			count ++;
+			try {
+
+				const group = solidOf( entries.flatMap( piecesOf ), existingColour( entries[ 0 ].params ) );
+				group.name = `joined ${ name }`;
+				group.userData.join = name;
+				made.push( group );
+				for ( const entry of entries ) joined.add( entry );
+
+			} catch ( error ) {
+
+				console.warn( `Join ${ name } couldn't be drawn as one solid: its pieces are drawn as they are.`, error );
+
+			}
 
 		}
 
+		clear( old );
+		for ( const group of made ) root.add( group );
+		count = made.length;
 		for ( const entry of models.entries ) if ( entry.kind === EXISTING ) hide( entry, joined.has( entry ) );
 
 	};
@@ -193,7 +218,8 @@ export function setUpJoins( { scene, models, onUpdate } ) {
 
 	};
 
-	for ( const type of [ 'add', 'remove', 'change', 'hide', 'visibility' ] ) models.addEventListener?.( type, () => {
+	// Build mode turned on or off shows the pieces' outlines again (models.js showOrHide): hidden again.
+	for ( const type of [ 'add', 'remove', 'change', 'hide', 'visibility', 'buildmode' ] ) models.addEventListener?.( type, () => {
 
 		signature = '';
 		wait = 0;

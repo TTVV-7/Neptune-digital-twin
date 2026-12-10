@@ -864,8 +864,8 @@ test( 'resizing a pit drawn by its floor outlines the top of the cut and the flo
 
 		const { scene, sidebar } = window.twin;
 		// The outlines: lines over everything, scaled to a rectangle (the ring is scaled alike all
-		// ways, the plumb line only down).
-		const lines = scene.children.filter( o => o.isLine2 && o.visible && o.scale.y === 1 && o.scale.x !== o.scale.z ).map( o => ( { width: o.scale.x, length: o.scale.z, y: o.position.y } ) );
+		// ways, the plumb line only down, and a move arrow's shaft is one segment, stretched).
+		const lines = scene.children.filter( o => o.isLine2 && o.visible && o.scale.y === 1 && o.scale.x !== o.scale.z && o.geometry.attributes.instanceStart.count > 1 ).map( o => ( { width: o.scale.x, length: o.scale.z, y: o.position.y } ) );
 		return { label: sidebar.handles.label(), lines };
 
 	} );

@@ -5,7 +5,7 @@
 //
 // Orbits and sizes are squeezed so the whole family fits one screen (scene units, not to scale);
 // distances from the Sun (AU), gravity, radius and the length of a day are the real ones. `ground`:
-// 'drive' (a world in the game), 'later' (solid ground, not in the game yet: Deimos and the giants' other moons) or 'none' (a giant, no
+// 'drive' (a world in the game), 'later' (solid ground, not in the game yet: the giants' other moons) or 'none' (a giant, no
 // ground). `start`: where along its orbit it is when the orrery opens (°). `spin`: how fast it turns,
 // for show. `parent`: what it goes round, if not the Sun (the Moon's the Earth, Phobos's Mars). A
 // world's picture is under /orrery/ (scripts/make-orrery.mjs), Vesta's, Ceres's and Phobos's
@@ -73,6 +73,17 @@ const DRIVABLE = {
 		parent: 'saturn', orbit: 2.3, size: 0.08, au: 9.54, spin: 0.5, start: 120, day: '1 day 9 h', e: 0.0047, i: 27, node: 0, peri: 0, pace: 1.5,
 		lede: 'Saturn\'s brightest moon, 500 km across, from NASA\'s Cassini: fresh white ice, the tiger stripes at its south pole that spray an ocean into space, and Saturn filling its sky.',
 	},
+	// Mars's other moon, farther out and smaller than Phobos, and as lumpy (its shape: make-orrery.mjs).
+	deimos: {
+		parent: 'mars', orbit: 1.15, size: 0.06, au: 1.52, spin: 0.2, start: 40, day: '30 h 18 min', shape: true, e: 0.0003, i: 27, node: 80, peri: 0, pace: 0.55,
+		lede: 'The smaller, farther moon of Mars, about 15 km long, its craters half-buried in dust, from NASA\'s Mars Reconnaissance Orbiter and Viking. Mars hangs big in its sky.',
+	},
+	// A near-Earth asteroid, half a kilometre across: its orbit crosses the Earth's, between the Sun and
+	// Mars, tilted 6°. Drawn far bigger than it is (its shape: make-orrery.mjs).
+	bennu: {
+		orbit: 10.6, size: 0.05, au: 1.13, spin: 6, start: 330, day: '4 h 18 min', shape: true, e: 0.2037, i: 6.03, node: 2.06, peri: 66.2,
+		lede: 'A pile of rubble half a kilometre across, shaped like a spinning top, mapped by NASA\'s OSIRIS-REx before it touched down in 2020 and brought a sample home.',
+	},
 };
 
 // The worlds you can drive on, in worlds.js's order (the radios' order).
@@ -111,14 +122,12 @@ const OTHERS = [
 ].map( body => ( { heading: body.name, spin: 0.6, ...body } ) );
 
 
-// The giants' biggest moons, and Mars's other one: solid ground, not in the game (yet). Each goes
+// The giants' biggest moons: solid ground, not in the game (yet). Each goes
 // round its planet (`parent`) as the Moon goes round the Earth: its orbit squeezed and its size
 // swollen as theirs are, its orbit's tilt to the ecliptic (`i`, `node`, °) about the real one (Titan's
 // in Saturn's rings' plane, Triton's backwards), and `pace` how fast round, for show (the nearer, the
 // faster). They're tidally locked, so a day is a trip round.
 const MOONS = [
-	{ id: 'deimos', parent: 'mars', name: 'Deimos', orbit: 1.15, size: 0.06, au: 1.52, start: 40, e: 0.0003, i: 27, node: 80, peri: 0, pace: 0.55, gravity: 0.003, radius: 6, day: '30 h 18 min', colour: '#7c7064',
-		lede: 'The smaller, farther moon of Mars, about 15 km long, its craters half-buried in dust. From Phobos it\'s just a bright star.' },
 	{ id: 'io', parent: 'jupiter', name: 'Io', orbit: 2.3, size: 0.14, au: 5.2, start: 20, e: 0.004, i: 2.2, node: 100, peri: 0, pace: 1.6, gravity: 1.796, radius: 1822, day: '1 day 18 h', colour: '#d8c25e', mottle: [ '#f0e27a', '#b8733a', '#efe9c8', '#7a4a22' ],
 		lede: 'The most volcanic world known: hundreds of volcanoes, lakes of lava and plumes of sulphur, kneaded hot by Jupiter\'s pull.' },
 	{ id: 'europa', parent: 'jupiter', name: 'Europa', orbit: 2.9, size: 0.12, au: 5.2, start: 140, e: 0.009, i: 2.2, node: 100, peri: 0, pace: 1.0, gravity: 1.315, radius: 1561, day: '3 days 13 h', colour: '#d6cbb6', mottle: [ '#efe6d6', '#b08a62', '#e0d4bd' ],
@@ -160,4 +169,8 @@ export const ICONS = {
 	pluto: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 15c-2.6-1.8-4.4-3.4-4.4-5.4 0-1.4 1-2.4 2.2-2.4.9 0 1.7.5 2.2 1.3.5-.8 1.3-1.3 2.2-1.3 1.2 0 2.2 1 2.2 2.4 0 2-1.8 3.6-4.4 5.4z" fill="currentColor"/></svg>',
 	charon: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.2 5.6a7.6 7.6 0 0 1 9.6 0c-1.4 1-3 1.4-4.8 1.4s-3.4-.4-4.8-1.4z" fill="currentColor"/><path d="M4 11.4c2.2.6 4.2.2 6-.6 1.8-.8 3.8-1 6-.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
 	enceladus: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.6 12.4l8.4-1.6M6.4 14.6l7.8-1.6M8 16.4l5.6-1.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+	// Deimos: a lumpy, smoothed rock with its two named craters.
+	deimos: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3.6 10.6C3.2 6.8 6 4 9.8 3.8c3.8-.2 6.8 2.2 6.6 5.6-.2 3.8-2.8 6.8-6.8 6.8-3.4 0-5.8-2.2-6-5.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8.6" cy="8" r="1.5" fill="currentColor"/><circle cx="12.2" cy="11.4" r="1" fill="currentColor"/></svg>',
+	// Bennu: a spinning top, its ridge round the middle and a boulder or two.
+	bennu: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3.2l6.6 6.8L10 16.8 3.4 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3.8 10h12.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="7.4" r="1.1" fill="currentColor"/><circle cx="11.8" cy="12.8" r="0.9" fill="currentColor"/></svg>',
 };
