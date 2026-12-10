@@ -87,6 +87,7 @@ export async function search( { request, env, url, ctx, limits, now, account } )
 
 	let results = [];
 	let provider = 'osm';
+	let osmDown = false;
 	if ( key && /\d/.test( q ) ) {
 
 		results = await askGoogle();
@@ -96,8 +97,24 @@ export async function search( { request, env, url, ctx, limits, now, account } )
 
 	if ( provider === 'osm' ) {
 
-		results = await fromNominatim( { env, q, limits } );
-		if ( ! results.length && key && ! /\d/.test( q ) ) {
+		try {
+
+			results = await fromNominatim( { env, q, limits } );
+
+		} catch ( err ) {
+
+			// Nominatim not answering (a 502), with Google there and not asked yet: Google's answer
+			// instead, kept only briefly (OpenStreetMap's may be back soon); else the 502 stands.
+			if ( err?.status !== 502 || ! key || /\d/.test( q ) ) throw err;
+			const found = await askGoogle();
+			if ( ! found.length ) throw err;
+			osmDown = true;
+			results = found;
+			provider = 'google';
+
+		}
+
+		if ( provider === 'osm' && ! results.length && key && ! /\d/.test( q ) ) {
 
 			const found = await askGoogle();
 			if ( found.length ) {
@@ -113,7 +130,7 @@ export async function search( { request, env, url, ctx, limits, now, account } )
 
 	results = ranked( results ).slice( 0, RESULTS );
 	const streetOnly = hasHouseNumber( q ) && results.length > 0 && ! results[ 0 ].house;
-	const seconds = brief && provider === 'osm' ? BRIEF_SECONDS : CACHE_SECONDS;
+	const seconds = ( brief && provider === 'osm' ) || osmDown ? BRIEF_SECONDS : CACHE_SECONDS;
 	const response = json( { results, provider, streetOnly }, 200, { 'Cache-Control': `public, max-age=${ seconds }` } );
 	ctx.waitUntil( cache.put( cacheKey, response.clone() ) );
 	const out = marked( response, 'miss' );
