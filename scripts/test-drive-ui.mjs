@@ -7635,6 +7635,57 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 
 	} );
 
+	test( 'signed out of an account with the pass, over a cap at Drive here: the notice asks to sign in again, not to buy it again', async () => {
+
+		const visits = [];
+		const page = await supporterPage( { signedInAs: { ...ALICE, supporter: true }, config: { turnstileSiteKey: '1x00000000000000000000AA', mapsOn: true }, visit: route => {
+
+			const body = route.request().postDataJSON();
+			visits.push( body );
+			if ( body.globe ) return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { free: true, globe: true, world: 'earth', visit: 'v1.globe-visit' } ) } );
+			if ( visits.length === 2 ) return route.fulfill( { status: 429, contentType: 'application/json', body: JSON.stringify( { error: 'You\'ve had today\'s free drives', reason: 'visitor', retryAfter: 3600 } ) } );
+			route.fulfill( { contentType: 'application/json', body: JSON.stringify( { mapsKey: 'test-key-not-real', left: null, visit: 'v1.earth-visit' } ) } );
+
+		} } );
+		// (This browser was signed in with the pass before, as supporter.js keeps it.)
+		await page.addInitScript( () => localStorage.setItem( 'world-drive.pass-here', 'Alice Example' ) );
+		await page.goto( BASE );
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		await page.locator( '.spots button', { hasText: 'Golden Gate Bridge' } ).click();
+		await page.locator( '.pin-card .go' ).click();
+		const notice = page.locator( '#notice[data-kind="used-up"]' );
+		await notice.waitFor( { timeout: 30000 } );
+		assert.equal( await notice.locator( '.title' ).textContent(), 'Sign in to use your Supporter Pass' );
+		assert.match( await notice.locator( '.message' ).textContent(), /Your Supporter Pass \(Alice Example\) stays with your account/ );
+		assert.equal( await notice.locator( 'button', { hasText: 'Get more Earth drives' } ).count(), 0 );
+		await notice.locator( '.account .stub-google' ).waitFor();
+		assert.match( await notice.locator( '.account' ).textContent(), /Your Supporter Pass \(Alice Example\) only works signed in\. Sign in again to use it here\./ );
+		await shot( page, 'pass-10-signed-out-pass-holder' );
+		await page.evaluate( () => window.testCredential = 'good-token' );
+		await notice.locator( '.stub-google' ).click();
+		await page.locator( '#notice' ).waitFor( { state: 'hidden', timeout: 30000 } );
+		await page.locator( '.pin-card .go' ).click();
+		await page.waitForFunction( () => window.drive.tiles, null, { timeout: 30000 } );
+		assert.equal( visits.length, 3 );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	test( 'signing in with the pass is remembered in this browser, and signing out says the pass stays with the account', async () => {
+
+		const page = await supporterPage( { me: { ...ALICE, supporter: true } } );
+		await testPad( page );
+		await page.waitForFunction( () => localStorage.getItem( 'world-drive.pass-here' ) === 'Alice Example', null, { timeout: 10000 } );
+		await openPass( page );
+		await sheet( page ).locator( 'button', { hasText: 'Sign out' } ).click();
+		await page.locator( '#toast', { hasText: 'Your Supporter Pass stays with your account: sign in again to use it.' } ).waitFor();
+		assert.equal( await page.evaluate( () => localStorage.getItem( 'world-drive.pass-here' ) ), 'Alice Example' );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
 	test( 'buying not open yet: "Coming soon", with signing in for those who have the pass', async () => {
 
 		const page = await supporterPage( { me: { ...SIGNED_OUT, purchase: { enabled: false } } } );

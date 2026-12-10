@@ -1,7 +1,7 @@
 import './style.css';
 import { getConfig, postVisit, robotCheck, send } from './api.js';
 import * as screens from './screens.js';
-import { EARTH_USED_UP, earthUrl, orreryFirstFor, utcDay, writeStored } from './orrery-first.js';
+import { EARTH_USED_UP, earthUrl, orreryFirstFor, passHere, utcDay, writeStored } from './orrery-first.js';
 import { seenPro } from './pro.js';
 import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
 
@@ -345,7 +345,11 @@ function bonusWords( world ) {
 // pitchPass: the pass's sheet).
 function usedUpNotice( { retryAfter, reason }, { world, onMoon, onPass } ) {
 
-	screens.notice( 'used-up', { retryAfter, reason, world, onMoon, onPass } );
+	// This browser was last signed in with the pass (supporter.js): signed out, it's counted as anyone
+	// else's, so the notice asks them to sign in again (its account area has the sign-in) and doesn't
+	// pitch a pass they've paid for already.
+	const passName = onPass ? passHere() : null;
+	screens.notice( 'used-up', { retryAfter, reason, world, onMoon, onPass: passName === null ? onPass : undefined, passName } );
 
 }
 
