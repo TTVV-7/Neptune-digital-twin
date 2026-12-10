@@ -3409,6 +3409,33 @@
 		}
 	},
 	{
+		"id": "roof-tiles-reclaimed-pallet",
+		"name": "Reclaimed clay pantiles on a pallet (salvaged roof tiles, 1.5 × 1.2 m, scan)",
+		"category": "Materials",
+		"file": "roof-tiles-reclaimed-pallet.glb",
+		"thumb": "thumbs/roof-tiles-reclaimed-pallet.webp",
+		"front": "+z",
+		"scale": 0.789495,
+		"dimensions": {
+			"length": 1.2,
+			"width": 1.55,
+			"height": 0.62
+		},
+		"triangles": 96754,
+		"sizeKB": 704,
+		"source": {
+			"site": "Sketchfab",
+			"id": "e9c7a3b45f294dc9bb71f0a711fd40d7",
+			"url": "https://sketchfab.com/3d-models/roof-tile-pallet-scaniverse-e9c7a3b45f294dc9bb71f0a711fd40d7",
+			"title": "Roof Tile Pallet (Scaniverse)",
+			"author": "JFN",
+			"authorUrl": "https://sketchfab.com/db4",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		},
+		"keywords": "roof tiles clay tiles pantiles reclaimed tiles salvaged roofing tiles pallet terracotta roof tile stack strip out renovation reuse materials laydown"
+	},
+	{
 		"id": "sand-pile-small",
 		"name": "Sand pile, small (3 m across)",
 		"category": "Materials",
