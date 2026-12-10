@@ -41,10 +41,15 @@ const MASK_COLUMNS = 360 * PER_DEGREE;
 const KINDS = [ 'land', 'coast', 'sea', 'lake' ];
 const EARTH_RADIUS = 6371000;
 // The disc of water round the vehicle: rings this far out (m), each in SEGMENTS, fine by the
-// vehicle and coarse at the horizon (from the flying ceiling's 150 m up, 44 km off). It's laid
-// again round the vehicle once it's MOVE m from where it was laid.
-const RINGS = [ 0, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536 ];
-const SEGMENTS = 64;
+// vehicle and coarse at the horizon (from the flying ceiling's 150 m up, 44 km off). Every 3 m out to
+// 96 m and every 8 m to 384 m, where the live waves (waves.js) lift the water, short enough for a
+// wind's waves 20 m long to be drawn. It's laid again round the vehicle once it's MOVE m from where
+// it was laid.
+const RINGS = [
+	0, 1.5, ...Array.from( { length: 32 }, ( _, i ) => 3 + i * 3 ), ...Array.from( { length: 36 }, ( _, i ) => 104 + i * 8 ),
+	512, 768, 1024, 1536, 2048, 4096, 8192, 16384, 32768, 65536,
+];
+const SEGMENTS = 128;
 const MOVE = 50;
 // It's water only by its own water: the map's squares of the sea and its coasts, or of the lake. Out
 // over land, with REACH whole squares or more between the vehicle's square and the nearest of them
