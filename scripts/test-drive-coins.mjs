@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
-import { COIN_XP, DECOR, DRIVE_PRICE, DRIVES_HELD, EARTH_DRIVE, HOME, HOME_PLACE, LOOKS, canBuy, coinsOf, itemOf, lookBought, lookItem, lookPrice } from '../src/drive-app/coins-rules.js';
+import { COIN_XP, DECOR, PETS, WEAR, petAge, DRIVE_PRICE, DRIVES_HELD, EARTH_DRIVE, HOME, HOME_PLACE, LOOKS, canBuy, coinsOf, itemOf, lookBought, lookItem, lookPrice } from '../src/drive-app/coins-rules.js';
 import { buyWithCoins, giveBackCoinDrive, postCoins, stateOf, takeCoinDrive } from '../worker/drive/coins.js';
 import { isLocked } from '../src/drive-app/paint.js';
 
@@ -75,6 +75,21 @@ describe( 'coins', () => {
 
 	} );
 
+	test( 'pets: the pup is free, the rest cost coins, and they grow up with your level', () => {
+
+		assert.equal( itemOf( 'pet-pup' ).price, 0 );
+		assert.equal( itemOf( 'pet-pup' ).kind, 'pet' );
+		for ( const item of [ ...PETS, ...WEAR ] ) assert.ok( itemOf( item.id ) && item.price <= 400, item.id );
+		assert.equal( petAge( 1 ).word, 'baby' );
+		assert.deepEqual( petAge( 9 ).next, { level: 10, word: 'young' } );
+		assert.equal( petAge( 10 ).word, 'young' );
+		assert.equal( petAge( 30 ).word, 'grown' );
+		assert.equal( petAge( 50 ).word, 'legend' );
+		assert.equal( petAge( 50 ).next, null );
+		assert.ok( petAge( 1 ).size < petAge( 25 ).size );
+
+	} );
+
 	test( 'the home is on the Moon, the drop-in just south of the door', () => {
 
 		assert.equal( HOME.world, 'moon' );
@@ -103,6 +118,16 @@ describe( 'coins', () => {
 		assert.equal( lookBought( new Set( [ look.id ] ), look.part, look.look ), true );
 		assert.equal( isLocked( vehicle, look.part, look.look, access( new Set( [ look.id ] ) ) ), false );
 		assert.equal( lookItem( 'rim', 'x' ), 'look:rim:x' );
+
+	} );
+
+	test( 'adopting the free pup needs no coins, once', async () => {
+
+		const base = d1();
+		const me = player( base, 0 );
+		assert.equal( ( await ask( buyWithCoins, base, { ...me, item: 'pet-pup' } ) ).status, 200 );
+		assert.equal( ( await ask( buyWithCoins, base, { ...me, item: 'pet-pup' } ) ).body.reason, 'owned' );
+		assert.equal( ( await ask( buyWithCoins, base, { ...me, item: 'pet-cat' } ) ).body.reason, 'poor' );
 
 	} );
 

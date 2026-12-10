@@ -894,6 +894,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		bodyOf: id => bodies[ id ] ?? null,
 		owned: () => ownedItems(),
 		name: () => board.player?.name ?? '',
+		level: () => progress.level,
+		carAt: target => state.entry && ( state.mode === 'driving' || state.mode === 'paused' ) ? state.entry.pivot.getWorldPosition( target ) : null,
 		onArrive: () => {
 
 			stats.add( 'coins', 'arrive' );
@@ -985,6 +987,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		coins: () => coinsNow(),
 		player: () => board.player,
 		supporter: () => isPro(),
+		level: () => progress.level,
+		// A pet adopted, renamed or dressed: the garage has it at once (home-garage.js).
+		onPets: () => homeGarage?.refresh(),
 		count: key => stats.add( 'coins', key ),
 		beforeOpen: () => {
 

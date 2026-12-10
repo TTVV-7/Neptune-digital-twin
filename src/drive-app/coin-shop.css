@@ -127,3 +127,25 @@ dialog#coin-shop .open-garage {
 	width: 100%;
 	padding: 10px;
 }
+
+dialog#coin-shop .pet-edit {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+dialog#coin-shop .pet-edit input,
+dialog#coin-shop .pet-edit select {
+	padding: 4px 8px;
+	border: 1px solid var( --line );
+	border-radius: 8px;
+	background: var( --panel-solid );
+	color: var( --ink );
+	font: inherit;
+}
+
+dialog#coin-shop .pet-edit input {
+	width: 9em;
+}

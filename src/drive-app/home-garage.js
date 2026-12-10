@@ -1,9 +1,11 @@
-import { CanvasTexture, CircleGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace } from 'three';
+import { CanvasTexture, CircleGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
 import { box, cylinder } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { HOME, HOME_FRONT, PLAIN_PAINT, DECOR } from './coins-rules.js';
 import { distance } from './finds-rules.js';
 import { WORLDS } from './worlds.js';
+import { makePets, petSettings } from './pets.js';
+import { petAge } from './coins-rules.js';
 
 // Your garage on the Moon (docs/world-drive.md, "Coins and your garage"): a building near
 // Tranquility Base (coins-rules.js's HOME) on the Moon, which is free to drive any time (Tom,
@@ -28,15 +30,20 @@ const T = 0.5;
 const INSIDE = 5;
 const SLOW = 4;
 const REARM = 25;
+const _car = new Vector3();
 
 // bodyOf( id ): a world's body ({ group, ellipsoid, heightAt }); owned(): the ids bought (coins.js);
-// name(): the player's nickname or ''; onArrive(): the car's in.
-export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () => '', onArrive = () => {} } ) {
+// name(): the player's nickname or ''; level(): the player's level (the pets' age, pets.js);
+// carAt( target ): the car's place in the scene into target (a Vector3), or null; onArrive(): the
+// car's in.
+export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () => '', level = () => 1, carAt = () => null, onArrive = () => {} } ) {
 
 	let world = null;
 	let built = null;
 	let key = '';
 	let armed = true;
+	let since = 0;
+	let want = '';
 	const colliders = new Group();
 	colliders.name = 'home-garage-colliders';
 
@@ -57,9 +64,19 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 		if ( body?.heightAt( HOME.lat, HOME.lon ) == null ) return;
 		const radius = WORLDS[ world ].radius;
 		const d = distance( car, HOME, radius );
-		const want = lookKey();
+		// What's bought, its name and its pets' age and names, looked at twice a second.
+		since += dt;
+		if ( since >= 0.5 || ! want ) {
+
+			since = 0;
+			want = lookKey();
+
+		}
+
 		if ( d < NEAR && ( ! built || key !== want ) ) build( body, want );
 		else if ( d > FAR && built ) drop();
+		// The pets (pets.js), with the car's place in the garage's frame.
+		if ( built?.pets ) built.pets.tick( Math.min( dt, 0.1 ), carAt( _car ) ? built.model.worldToLocal( _car ) : null );
 		if ( d > REARM ) armed = true;
 		else if ( armed && d < INSIDE && Math.abs( speed ) < SLOW && ( car.above ?? 0 ) < 2 ) {
 
@@ -72,7 +89,7 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 
 	function lookKey() {
 
-		return [ ...owned() ].filter( id => id.startsWith( 'decor-' ) ).sort().join( ',' ) + `|${ name() }`;
+		return [ ...owned() ].filter( id => /^(decor|pet|wear)-/.test( id ) ).sort().join( ',' ) + `|${ name() }|${ petAge( level() ).word }|${ JSON.stringify( petSettings() ) }`;
 
 	}
 
@@ -85,10 +102,12 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 		placeOn( body, model, HOME.lat, HOME.lon, HOME_FRONT, - 0.05 );
 		placeOn( body, walls, HOME.lat, HOME.lon, HOME_FRONT, - 0.05 );
 		model.name = 'home-garage';
+		const pets = makePets( has, level(), { W, D, H } );
+		model.add( pets.group );
 		body.group.add( model );
 		colliders.add( walls );
 		body.group.add( colliders );
-		built = { model, walls };
+		built = { model, walls, pets };
 
 	}
 
@@ -127,6 +146,7 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 		refresh() {
 
 			key = '';
+			want = '';
 
 		},
 	};

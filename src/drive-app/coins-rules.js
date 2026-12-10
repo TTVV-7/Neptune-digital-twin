@@ -54,6 +54,37 @@ export const DECOR = [
 	{ id: 'decor-gold', name: 'Gold door', does: 'A gold garage door', price: 400, icon: '🏆' },
 ];
 
+// Pets (pets.js; Tom, 2026-12-10): they live by your garage on the Moon and grow up as your level
+// does. The pup is free to adopt; the others cost coins; each is adopted once. Their wear (WEAR) is
+// bought once and put on any of them (which pet wears what, and their names, are kept in this
+// browser: pets.js).
+export const PETS = [
+	{ id: 'pet-pup', kind: 'pup', name: 'Moon pup', does: 'A loyal pup that runs out to meet you', price: 0, icon: '🐶' },
+	{ id: 'pet-cat', kind: 'cat', name: 'Space cat', does: 'Naps on the garage roof, mostly', price: 200, icon: '🐱' },
+	{ id: 'pet-bot', kind: 'bot', name: 'Robo-pup', does: 'A little rover with a wagging antenna', price: 400, icon: '🤖' },
+];
+export const WEAR = [
+	{ id: 'wear-bow', name: 'Bow tie', does: 'A red bow tie', price: 50, icon: '🎀' },
+	{ id: 'wear-party', name: 'Party hat', does: 'A striped party hat', price: 100, icon: '🥳' },
+	{ id: 'wear-helmet', name: 'Space helmet', does: 'A bubble helmet, as the Moon has no air', price: 150, icon: '🧑‍🚀' },
+	{ id: 'wear-crown', name: 'Crown', does: 'A gold crown', price: 300, icon: '👑' },
+];
+// A pet's age by your level: [ from level, the word for it, its size ].
+export const PET_AGES = [
+	[ 1, 'baby', 0.9 ],
+	[ 10, 'young', 1.2 ],
+	[ 25, 'grown', 1.5 ],
+	[ 40, 'legend', 1.7 ],
+];
+
+export function petAge( level ) {
+
+	const [ from, word, size ] = PET_AGES.filter( ( [ at ] ) => at <= Math.max( 1, level ) ).pop();
+	const next = PET_AGES.find( ( [ at ] ) => at > level );
+	return { from, word, size, next: next ? { level: next[ 0 ], word: next[ 1 ] } : null };
+
+}
+
 // Your garage (home-garage.js): on the Moon, which is free to drive any time, on the flat mare a
 // couple of km east of Tranquility Base (Apollo 11's lander, world-hardware.js, stays clear), its
 // door facing HOME_FRONT (degrees from north: south). "Go to my garage" drops in at HOME_PLACE, the
@@ -98,10 +129,12 @@ export const LOOKS = REWARDS.filter( reward => reward.kind === 'look' ).map( rew
 const BY_ID = new Map( [
 	[ EARTH_DRIVE, { id: EARTH_DRIVE, name: 'Bonus Earth drive', price: DRIVE_PRICE, kind: 'drive' } ],
 	...DECOR.map( item => [ item.id, { ...item, kind: 'decor' } ] ),
+	...PETS.map( item => [ item.id, { ...item, pet: item.kind, kind: 'pet' } ] ),
+	...WEAR.map( item => [ item.id, { ...item, kind: 'wear' } ] ),
 	...LOOKS.map( item => [ item.id, { ...item, kind: 'look' } ] ),
 ] );
 
-// The item with this id ({ id, name, price, kind: 'drive', 'decor' or 'look' }), or null.
+// The item with this id ({ id, name, price, kind: 'drive', 'decor', 'pet', 'wear' or 'look' }), or null.
 export function itemOf( id ) {
 
 	return typeof id === 'string' ? BY_ID.get( id ) ?? null : null;

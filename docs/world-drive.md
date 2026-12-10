@@ -6485,10 +6485,19 @@ too. Coins earned are never stored: they're the player's XP (`xpOf`, their accou
   One SQL statement checks the balance and writes the row, so two buys at once can't spend the same
   coins. Both share `PROGRESS_POSTS` (by player, a key of their own).
 - **Play stats**: metric `coins`: `shop_open`, `home` (Go to my garage), `arrive` (driven in),
-  `buy_drive`, `buy_decor`, `buy_look`, `poor` (tried without enough).
+  `buy_drive`, `buy_decor`, `buy_look`, `buy_pet`, `buy_wear`, `poor` (tried without enough).
 - **Testing**: `?coins=N` on localhost adds N to what's shown and lets buys happen in the browser
   alone (`coins.js`). `npm run test:drive-coins` checks the rules and the Worker's side over SQLite.
-- **Next**: pets that live by the garage and grow up as the player levels (Tom, 2026-12-10).
+- **Pets** (`pets.js`; Tom, 2026-12-10): they live by your garage and grow up as your level does
+  (`PET_AGES`: a baby to level 10, young to 25, grown to 40, then a legend with a gold ring under
+  it; babies have bigger heads). The **Moon pup** is free to adopt, the **Space cat** 200 coins and
+  the **Robo-pup** 400; their clothes (`WEAR`: bow tie 50, party hat 100, space helmet 150, crown
+  300) are bought once and put on any of them. Adopted and bought in the shop's Pets part, as items
+  (`pet-*`, `wear-*` in `coin_buys`); their names and who wears what are kept in this browser
+  (`world-drive.pets`), seen by nobody else. Little models made in code: the pup trots round the pad
+  and runs out to meet the car (within 40 m of the door), the robo-pup trundles about, the cat sits
+  on the roof with its tail going; each has a name tag with its age. Play stats: `buy_pet`,
+  `buy_wear`.
 
 ## Forgotten passwords
 

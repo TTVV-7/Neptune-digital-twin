@@ -1,5 +1,6 @@
 import './coin-shop.css';
-import { DECOR, DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, LOOKS, canBuy, coinText, itemOf } from './coins-rules.js';
+import { DECOR, DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, LOOKS, PETS, WEAR, canBuy, coinText, itemOf, petAge } from './coins-rules.js';
+import { petSettings, setPet } from './pets.js';
 import { buy, drivesWaiting, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
 import { coinWhy } from './coin-words.js';
 
@@ -12,7 +13,7 @@ import { coinWhy } from './coin-words.js';
 // coins(): the balance shown; player(): the leaderboard player or null; supporter(): has the pass;
 // onHome(): go to the garage; atHome(): in it now; onGarage(): open the Garage (looks);
 // onNickname(): where a nickname is picked; count( key ): a play stat (stats-protocol.js's coins).
-export function createCoinShop( { coins, player, supporter = () => false, onHome = () => {}, atHome = () => false, onGarage = () => {}, onNickname = () => {}, count = () => {}, beforeOpen = () => {} } ) {
+export function createCoinShop( { coins, player, level = () => 1, onPets = () => {}, supporter = () => false, onHome = () => {}, atHome = () => false, onGarage = () => {}, onNickname = () => {}, count = () => {}, beforeOpen = () => {} } ) {
 
 	let dialog = null;
 	let note = null;
@@ -44,6 +45,13 @@ export function createCoinShop( { coins, player, supporter = () => false, onHome
 			<section>
 				<h3>Garage decorations</h3>
 				<div class="items decor"></div>
+			</section>
+			<section>
+				<h3>Pets</h3>
+				<p class="small muted pet-age"></p>
+				<div class="items pets"></div>
+				<h3 class="wear-title">Pet clothes</h3>
+				<div class="items wear"></div>
 			</section>
 			<section>
 				<h3>Paint, rims and boosts early</h3>
@@ -136,8 +144,13 @@ export function createCoinShop( { coins, player, supporter = () => false, onHome
 		const result = await buy( player(), item.id, have );
 		if ( result.ok ) {
 
-			count( item.id === EARTH_DRIVE ? 'buy_drive' : 'buy_decor' );
-			say( item.id === EARTH_DRIVE ? 'Bonus Earth drive bought. It\'s used once today\'s free drive is gone.' : `${ item.name } is on your garage now.` );
+			const kind = itemOf( item.id )?.kind;
+			count( kind === 'drive' ? 'buy_drive' : kind === 'pet' ? 'buy_pet' : kind === 'wear' ? 'buy_wear' : 'buy_decor' );
+			say( kind === 'drive' ? 'Bonus Earth drive bought. It\'s used once today\'s free drive is gone.'
+				: kind === 'pet' ? `${ item.name } adopted! It lives by your garage on the Moon. Give it a name below.`
+					: kind === 'wear' ? `${ item.name } bought. Pick which pet wears it below.`
+						: `${ item.name } is on your garage now.` );
+			if ( kind === 'pet' || kind === 'wear' ) onPets();
 
 		} else {
 
@@ -147,6 +160,54 @@ export function createCoinShop( { coins, player, supporter = () => false, onHome
 		}
 
 		render();
+
+	}
+
+	// Pets: adopt one (the pup's free), name it, and pick what it wears.
+	function renderPets( state ) {
+
+		const age = petAge( level() );
+		const any = PETS.some( pet => state.owned.has( pet.id ) );
+		dialog.querySelector( '.pet-age' ).textContent = `They live by your garage and grow up as you level up. ${ any ? `Yours are ${ age.word === 'baby' ? 'babies' : age.word }` : `They'd start as ${ age.word === 'baby' ? 'babies' : age.word }` }${ age.next ? `, and grow to ${ age.next.word } at level ${ age.next.level }.` : '.' }`;
+		const settings = petSettings();
+		const wearOwned = WEAR.filter( item => state.owned.has( item.id ) );
+		dialog.querySelector( '.pets' ).replaceChildren( ...PETS.map( pet => {
+
+			const mine = state.owned.has( pet.id );
+			const node = card( { ...pet, price: pet.price }, state, { owned: mine } );
+			if ( ! mine && pet.price === 0 ) node.querySelector( '.price' ).textContent = 'Adopt free';
+			if ( mine ) {
+
+				const edit = document.createElement( 'div' );
+				edit.className = 'pet-edit small';
+				const input = Object.assign( document.createElement( 'input' ), { type: 'text', maxLength: 16, value: settings[ pet.kind ].name, className: 'pet-name' } );
+				input.setAttribute( 'aria-label', `${ pet.name }'s name` );
+				input.addEventListener( 'change', () => {
+
+					setPet( pet.kind, { name: input.value.trim() } );
+					onPets();
+
+				} );
+				const select = document.createElement( 'select' );
+				select.setAttribute( 'aria-label', `What ${ pet.name } wears` );
+				select.append( new Option( 'Nothing on', '' ), ...wearOwned.map( item => new Option( item.name, item.id ) ) );
+				select.value = settings[ pet.kind ].wear;
+				select.hidden = ! wearOwned.length;
+				select.addEventListener( 'change', () => {
+
+					setPet( pet.kind, { wear: select.value } );
+					onPets();
+
+				} );
+				edit.append( 'Name ', input, select );
+				node.querySelector( '.words' ).append( edit );
+
+			}
+
+			return node;
+
+		} ) );
+		dialog.querySelector( '.wear' ).replaceChildren( ...WEAR.map( item => card( item, state, { owned: state.owned.has( item.id ) } ) ) );
 
 	}
 
@@ -172,6 +233,7 @@ export function createCoinShop( { coins, player, supporter = () => false, onHome
 		const drive = itemOf( EARTH_DRIVE );
 		dialog.querySelector( '.drives' ).replaceChildren( card( { ...drive, icon: '🌍', does: waiting ? `${ waiting } waiting for you` : `About 30 minutes of driving (🪙 ${ coinText( DRIVE_PRICE ) })` }, state ) );
 		dialog.querySelector( '.decor' ).replaceChildren( ...DECOR.map( item => card( item, state, { owned: owned.has( item.id ) } ) ) );
+		renderPets( state );
 
 	}
 

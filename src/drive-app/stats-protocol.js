@@ -117,8 +117,9 @@ export const METRICS = {
 	rocket_to: { key: oneOf( WORLD_IDS ), most: 20 },
 	// Coins and your garage (coins.js, home-garage.js): the coin shop opened (from the pause menu or
 	// the globe, or by driving into the garage), "Go to my garage" pressed, the garage driven into,
-	// and buys by kind (a bonus Earth drive, a decoration, a Garage look) or tried without the coins.
-	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'poor' ] ), most: 40 },
+	// and buys by kind (a bonus Earth drive, a decoration, a Garage look, a pet, a pet's clothes) or
+	// tried without the coins.
+	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'poor' ] ), most: 40 },
 };
 
 // The page posts at most this many counts at once (and keeps no more between posts). What a visit
