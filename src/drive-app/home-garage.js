@@ -41,7 +41,7 @@ const SHED = { W, D, H };
 // along x the middle of its door is (the sign goes over it, a gold door's sill under it), and its width. Each is loaded the first time it's wanted; till then the shed stands.
 export const SHELLS = {
 	'home-garage': { file: 'garages/lunar-garage.glb', eave: 8.9, roof: [ 3.5, 8.55, - 3.5 ], door: - 1.4, doorWidth: 6 },
-	'home-hangar': { file: 'garages/dome-hangar.glb', eave: 12.5, roof: [ - 2, 11.9, - 6 ], door: - 6.5, doorWidth: 9 },
+	'home-hangar': { file: 'garages/dome-hangar.glb', eave: 16, roof: [ - 2.9, 16.2, - 8.6 ], door: - 9.3, doorWidth: 12.9 },
 };
 const shells = new Map();
 let loader = null;
