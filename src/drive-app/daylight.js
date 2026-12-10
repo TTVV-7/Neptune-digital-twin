@@ -28,18 +28,30 @@ const DUSK = 0.55;
 // The ground at night: how bright (a share of the day's picture, in linear light: about a quarter as
 // bright to the eye) under the moon near the ground and from space, its colour, and how much a
 // town's glow adds at the most (its colour, sodium and LED street lights, is the shader's).
-const MOON = [ 0.035, 0.03 ];
+const MOON = [ 0.07, 0.03 ];
 const MOON_COLOUR = new Vector3( 0.72, 0.82, 1.0 );
-const GLOW = 0.16;
+const GLOW = 0.35;
+// A town's lights at night, near the ground (since 2026-12-10, Tom: "when you drop in the dark part of
+// the world can there still be lights"): how much of a town (the lights' picture, blurred) there must
+// be for them to start and to be all there; street lights, a warm pool every STREET m along the scene's
+// ground, so bright at their middle, so wide (m); and lit windows on walls, a window every WINDOW m
+// across and up, this share of them lit in a town's middle, and how bright.
+const TOWN = [ 0.03, 0.3 ];
+const STREET = 26;
+const STREET_BRIGHT = 1.6;
+const STREET_REACH = [ 1.5, 8 ];
+const WINDOW = [ 3.2, 3.1 ];
+const WINDOWS_LIT = 0.45;
+const WINDOW_BRIGHT = 0.9;
 // The cities' lights from space: how bright, and from how high (m) they show, all of them from the
 // second height up; under the first, a town's glow on the ground instead.
 const CITY = 1.6;
 const CITY_FROM = [ 3000, 40000 ];
 // The headlights: how far (m) they reach, how wide (their spread a share of the distance ahead) and
 // how bright, on at night (off by day, faded in through dusk).
-const BEAM = [ 3, 55 ];
+const BEAM = [ 3, 70 ];
 const BEAM_WIDE = 0.32;
-const BEAM_BRIGHT = 1.3;
+const BEAM_BRIGHT = 1.8;
 // The light on the cars: the sun's at its brightest (main.js's addLights: 2) and the sky's (1.5), times
 // these at night, where a dim bluish moon from the old fixed sun's way lights them.
 const NIGHT_SUN = 0.22;
@@ -74,7 +86,10 @@ const DECLARE = `
 	uniform sampler2D dnLights;
 	uniform vec4 dnLook;
 	uniform vec4 dnBeam;
-	uniform vec3 dnAhead;`;
+	uniform vec3 dnAhead;
+	float dnHash( vec2 p ) {
+		return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+	}`;
 const SIN = x => Math.sin( x * MathUtils.DEG2RAD ).toFixed( 4 );
 const FRAGMENT = `
 	if ( dnLook.x > 0.5 ) {
@@ -107,6 +122,37 @@ const FRAGMENT = `
 			night += lit * vec3( 1.0, 0.95, 0.85 ) * beam * dnBeam.w;
 		}
 		night += city * dnLook.y * vec3( 1.0, 0.78, 0.48 );
+		// A town's own lights, near the ground (none from space: dnLook.w): street lights' pools on the
+		// ground and lit windows up the walls, by how much town there is here. The surface's way from
+		// its triangle (Google's mesh has no normals of use).
+		float town = smoothstep( ${ TOWN[ 0 ].toFixed( 3 ) }, ${ TOWN[ 1 ].toFixed( 3 ) }, glow ) * step( 0.001, dnLook.w );
+		if ( town > 0.0 ) {
+			vec3 n = normalize( cross( dFdx( dnWorld ), dFdy( dnWorld ) ) );
+			float facing = dot( n, up );
+			float level = abs( facing );
+			float far = length( dnWorld - cameraPosition );
+			// Street lights: a warm pool round each, on level ground.
+			vec2 g = dnWorld.xz / ${ STREET.toFixed( 1 ) };
+			vec2 cellG = floor( g );
+			vec2 at = ( g - cellG - 0.5 - 0.3 * ( vec2( dnHash( cellG ), dnHash( cellG + 17.0 ) ) - 0.5 ) ) * ${ STREET.toFixed( 1 ) };
+			float pool = 1.0 - smoothstep( ${ STREET_REACH[ 0 ].toFixed( 1 ) }, ${ STREET_REACH[ 1 ].toFixed( 1 ) }, length( at ) );
+			// (Facing up, and not far off, where they'd be a pattern of dots over the hills.)
+			pool *= smoothstep( 0.8, 0.95, facing ) * ( 1.0 - smoothstep( 150.0, 450.0, far ) );
+			night += lit * vec3( 1.0, 0.74, 0.42 ) * pool * town * ${ STREET_BRIGHT.toFixed( 2 ) };
+			// Windows: a grid across each wall and up it, some lit, warm or cool.
+			// (Upright: a hillside isn't a wall.)
+			float wall = ( 1.0 - smoothstep( 0.1, 0.22, level ) ) * ( 1.0 - smoothstep( 1200.0, 2500.0, far ) );
+			if ( wall > 0.0 ) {
+				vec3 across = normalize( cross( up, n ) );
+				vec2 w = vec2( dot( dnWorld, across ) / ${ WINDOW[ 0 ].toFixed( 2 ) }, dot( dnWorld, up ) / ${ WINDOW[ 1 ].toFixed( 2 ) } );
+				vec2 cellW = floor( w );
+				vec2 f = w - cellW;
+				float pane = step( 0.2, f.x ) * step( f.x, 0.8 ) * step( 0.3, f.y ) * step( f.y, 0.8 );
+				float on = step( dnHash( cellW + floor( dot( n.xz, vec2( 7.0, 13.0 ) ) ) ), ${ WINDOWS_LIT.toFixed( 2 ) } * town );
+				vec3 tint = mix( vec3( 1.0, 0.78, 0.45 ), vec3( 0.75, 0.85, 1.0 ), step( 0.7, dnHash( cellW + 31.0 ) ) );
+				night += ( lit + 0.06 ) * tint * pane * on * wall * ${ WINDOW_BRIGHT.toFixed( 2 ) };
+			}
+		}
 		outgoingLight = mix( night, dayLight, day );
 	}
 	#include <opaque_fragment>`.replace( 'MOON_COLOUR', `vec3( ${ MOON_COLOUR.toArray().map( v => v.toFixed( 2 ) ).join( ', ' ) } )` );
