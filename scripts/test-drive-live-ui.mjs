@@ -1629,7 +1629,7 @@ describe( 'World Drive, who\'s driving now on the globe', () => {
 		// many on the Moon, and on each world: worlds, only { on, total } each).
 		assert.deepEqual( Object.keys( now ).sort(), [ 'areas', 'moon', 'on', 'total', 'worlds' ] );
 		assert.equal( now.moon, 0 );
-		assert.deepEqual( Object.keys( now.worlds ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] );
+		assert.deepEqual( Object.keys( now.worlds ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ] );
 		assert.ok( Object.values( now.worlds ).every( w => Object.keys( w ).sort().join() === 'on,total' ), JSON.stringify( now.worlds ) );
 		assert.equal( now.worlds.earth.total, now.total );
 		assert.ok( now.areas.every( area => Object.keys( area ).sort().join() === 'count,height,lat,lon' ), JSON.stringify( now ) );
@@ -2505,7 +2505,7 @@ describe( 'World Drive, driving with others on Mars and Vesta, in a party across
 		await c?.context().close().catch( () => {} );
 		c = await livePage( { token: await visitToken(), config: spent, viewport: { width: 640, height: 400 } } );
 		opened.push( c );
-		assert.deepEqual( await c.evaluate( () => [ [ ...window.drive.live.closedWorlds ], window.drive.live.openWorlds() ] ), [ [ 'mars' ], [ 'earth', 'moon', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] ] );
+		assert.deepEqual( await c.evaluate( () => [ [ ...window.drive.live.closedWorlds ], window.drive.live.openWorlds() ] ), [ [ 'mars' ], [ 'earth', 'moon', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ] ] );
 		await dropInOn( c, CURIOSITY );
 		await c.waitForTimeout( 3000 );
 		assert.deepEqual( c.rooms, [] );

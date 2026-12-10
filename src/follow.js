@@ -47,14 +47,17 @@ export function withFollowers( items, all ) {
 // In the editor: after a batch of changes, a follower whose leader moved or turned while it didn't is
 // put back where it stood in its leader's frame; one moved itself (or with its leader, a selection of
 // both) keeps where it now is, and one locked in the editor stays. An undone move of the leader takes
-// its followers back too. Leaders are dealt with before their followers, so a column's anchor rods
-// follow it as it follows its footing.
+// its followers back too. A leader resized (its params changed as it moved: a side pushed out, which
+// moves its middle, or that undone) leaves its followers where they stand. Leaders are dealt with
+// before their followers, so a column's anchor rods follow it as it follows its footing.
 export function setUpFollowing( models ) {
 
-	const seen = new WeakMap(); // entry -> { east, north, heading }, as last seen
+	const seen = new WeakMap(); // entry -> { east, north, heading, params }, as last seen
 	const inFrame = new WeakMap(); // follower -> { leader, u, v, turn }
-	const at = entry => ( { east: entry.state.east, north: entry.state.north, heading: entry.state.heading } );
+	const at = entry => ( { east: entry.state.east, north: entry.state.north, heading: entry.state.heading, params: entry.params } );
 	const moved = ( was, entry ) => !! was && ( was.east !== entry.state.east || was.north !== entry.state.north || was.heading !== entry.state.heading );
+	// (A change of params gives the entry new ones, models.setParams; the same again isn't one.)
+	const resized = ( was, entry ) => !! was && was.params !== entry.params && JSON.stringify( was.params ) !== JSON.stringify( entry.params );
 	const turn = ( e, n, degrees ) => {
 
 		const a = degrees * Math.PI / 180;
@@ -81,7 +84,7 @@ export function setUpFollowing( models ) {
 		for ( const { entry, leader } of pairs ) {
 
 			const frame = inFrame.get( entry );
-			if ( frame?.leader === leader && moved( seen.get( leader ), leader ) && ! moved( seen.get( entry ), entry ) && ! entry.locked ) {
+			if ( frame?.leader === leader && moved( seen.get( leader ), leader ) && ! resized( seen.get( leader ), leader ) && ! moved( seen.get( entry ), entry ) && ! entry.locked ) {
 
 				const [ e, n ] = turn( frame.u, frame.v, leader.state.heading );
 				entry.state.east = round3( leader.state.east + e );

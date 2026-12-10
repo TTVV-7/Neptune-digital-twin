@@ -462,7 +462,8 @@ test( 'a pedestal on a footing moves and turns with it, its anchor rods with it;
 
 test( 'a duplicated or pasted pour brings its anchor rods, and a footing what stands on it, linked to the copy; one undo takes all back', async () => {
 
-	await load( [ PAD, PEDESTAL, RODS ] );
+	// Its dowels given into the footing (dowelInto, as Claude sets them) go into the footing's copy.
+	await load( [ PAD, { ...PEDESTAL, params: { ...PEDESTAL.params, dowelInto: 'padf1', dowelFace: 'top' } }, RODS ] );
 	await select( 'C1' );
 	await frames( 2 );
 	await ctrl( 'KeyD' );
@@ -473,14 +474,15 @@ test( 'a duplicated or pasted pour brings its anchor rods, and a footing what st
 		const { entries } = window.twin.models;
 		const columns = entries.filter( e => e.kind === 'column' );
 		const copy = columns.find( e => e.id !== 'pedc1' );
-		return { columns: columns.length, copy: copy && { id: copy.id, levelBy: copy.params.levelBy }, rodsOn: entries.filter( e => e.kind === 'embed' ).map( e => e.params.on ).sort() };
+		return { columns: columns.length, copy: copy && { id: copy.id, levelBy: copy.params.levelBy, dowelInto: copy.params.dowelInto }, rodsOn: entries.filter( e => e.kind === 'embed' ).map( e => e.params.on ).sort() };
 
 	} );
 	assert.equal( copies.columns, 2 );
 	assert.ok( copies.copy.id, 'the copy has an id of its own' );
 	assert.deepEqual( copies.rodsOn, [ copies.copy.id, 'pedc1' ].sort(), 'the copied rods are set in the copy' );
-	// The pedestal copied without its footing stands on the ground.
+	// The pedestal copied without its footing stands on the ground, with no dowels into the footing.
 	assert.equal( copies.copy.levelBy, 'ground' );
+	assert.equal( copies.copy.dowelInto, '' );
 	// One undo takes the copy and its rods away.
 	await undo();
 	await frames( 3 );
@@ -498,10 +500,10 @@ test( 'a duplicated or pasted pour brings its anchor rods, and a footing what st
 		const footing = entries.find( e => e.kind === 'footing' && e.id !== 'padf1' );
 		const column = entries.find( e => e.kind === 'column' && e.id !== 'pedc1' );
 		const rods = entries.find( e => e.kind === 'embed' && e.params.on !== 'pedc1' );
-		return { footing: footing.id, column: { id: column.id, on: column.params.on, levelBy: column.params.levelBy, east: column.state.east - footing.state.east }, rodsOn: rods.params.on };
+		return { footing: footing.id, column: { id: column.id, on: column.params.on, dowelInto: column.params.dowelInto, levelBy: column.params.levelBy, east: column.state.east - footing.state.east }, rodsOn: rods.params.on };
 
 	} );
-	assert.deepEqual( [ pasted.column.on, pasted.column.levelBy, Math.round( pasted.column.east * 1000 ) ], [ pasted.footing, 'footing', 0 ] );
+	assert.deepEqual( [ pasted.column.on, pasted.column.dowelInto, pasted.column.levelBy, Math.round( pasted.column.east * 1000 ) ], [ pasted.footing, pasted.footing, 'footing', 0 ] );
 	assert.equal( pasted.rodsOn, pasted.column.id );
 	await undo();
 	await frames( 3 );

@@ -1209,8 +1209,8 @@ describe( 'Levels: the Worker', () => {
 		// page's driving since adds to, so a count doesn't run ahead of the account's and fall back).
 		const grid = ( await mine( eve ) ).json;
 		assert.deepEqual( [ grid.counts.km, grid.counts.moon ], [ 11, 1 ] );
-		assert.deepEqual( grid.own, { km: 0.1, moon: 1, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: 0, finds: 0, 'finds-moon': 0, 'finds-mars': 0, 'finds-vesta': 0, 'finds-ceres': 0, 'finds-mercury': 0, 'finds-venus': 0, 'finds-phobos': 0, 'finds-pluto': 0, 'finds-charon': 0, 'finds-enceladus': 0 } );
-		assert.deepEqual( ( await mine( dee ) ).json.own, { km: 11, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: 0, finds: 0, 'finds-moon': 0, 'finds-mars': 0, 'finds-vesta': 0, 'finds-ceres': 0, 'finds-mercury': 0, 'finds-venus': 0, 'finds-phobos': 0, 'finds-pluto': 0, 'finds-charon': 0, 'finds-enceladus': 0 } );
+		assert.deepEqual( grid.own, { km: 0.1, moon: 1, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: 0, finds: 0, 'finds-moon': 0, 'finds-mars': 0, 'finds-vesta': 0, 'finds-ceres': 0, 'finds-mercury': 0, 'finds-venus': 0, 'finds-phobos': 0, 'finds-pluto': 0, 'finds-charon': 0, 'finds-enceladus': 0, 'finds-deimos': 0, 'finds-bennu': 0 } );
+		assert.deepEqual( ( await mine( dee ) ).json.own, { km: 11, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: 0, finds: 0, 'finds-moon': 0, 'finds-mars': 0, 'finds-vesta': 0, 'finds-ceres': 0, 'finds-mercury': 0, 'finds-venus': 0, 'finds-phobos': 0, 'finds-pluto': 0, 'finds-charon': 0, 'finds-enceladus': 0, 'finds-deimos': 0, 'finds-bennu': 0 } );
 		// The rows stay each player's own (the owner's counts are players').
 		assert.deepEqual( feats( eve ), [ 'moon-1' ] );
 
@@ -1225,9 +1225,9 @@ describe( 'Levels: the Worker', () => {
 		assert.equal( ok.headers.get( 'Cache-Control' ), 'no-store' );
 		assert.deepEqual( ok.json.achievements.map( a => a.id ), [ 'first-drive' ] );
 		assert.equal( ok.json.achievements[ 0 ].at, fay.at + 3 * MINUTE );
-		assert.deepEqual( ok.json.counts, { km: 0.5, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: 0, streak: 0, parties: 0, challenges: 0, finds: 0, 'finds-moon': 0, 'finds-mars': 0, 'finds-vesta': 0, 'finds-ceres': 0, 'finds-mercury': 0, 'finds-venus': 0, 'finds-phobos': 0, 'finds-pluto': 0, 'finds-charon': 0, 'finds-enceladus': 0 } );
+		assert.deepEqual( ok.json.counts, { km: 0.5, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: 0, streak: 0, parties: 0, challenges: 0, finds: 0, 'finds-moon': 0, 'finds-mars': 0, 'finds-vesta': 0, 'finds-ceres': 0, 'finds-mercury': 0, 'finds-venus': 0, 'finds-phobos': 0, 'finds-pluto': 0, 'finds-charon': 0, 'finds-enceladus': 0, 'finds-deimos': 0, 'finds-bennu': 0 } );
 		// What more of the trusted counts today takes from this player (the grid adds no more).
-		assert.deepEqual( ok.json.left, { km: TALLY_DAY.km - 0.5, moon: TALLY_DAY.moon, mars: TALLY_DAY.mars, vesta: TALLY_DAY.vesta, ceres: TALLY_DAY.ceres, mercury: TALLY_DAY.mercury, venus: TALLY_DAY.venus, phobos: TALLY_DAY.phobos, pluto: TALLY_DAY.pluto, charon: TALLY_DAY.charon, enceladus: TALLY_DAY.enceladus, looks: TALLY_DAY.looks, rides: TALLY_DAY.rides, finds: TALLY_DAY.finds } );
+		assert.deepEqual( ok.json.left, { km: TALLY_DAY.km - 0.5, moon: TALLY_DAY.moon, mars: TALLY_DAY.mars, vesta: TALLY_DAY.vesta, ceres: TALLY_DAY.ceres, mercury: TALLY_DAY.mercury, venus: TALLY_DAY.venus, phobos: TALLY_DAY.phobos, pluto: TALLY_DAY.pluto, charon: TALLY_DAY.charon, enceladus: TALLY_DAY.enceladus, deimos: TALLY_DAY.deimos, bennu: TALLY_DAY.bennu, looks: TALLY_DAY.looks, rides: TALLY_DAY.rides, finds: TALLY_DAY.finds } );
 		assert.deepEqual( [ ok.json.rides, ok.json.finds ], [ [], [] ] );
 		assert.equal( ( await mine( fay, { secret: 'W'.repeat( 32 ) } ) ).status, 403 );
 		for ( const body of [ '[]', '{}', '{"id":"short","secret":"x"}', 'not json' ] ) assert.equal( ( await call( '/api/achievements', { method: 'POST', body } ) ).status, 400, body );
@@ -1490,7 +1490,7 @@ describe( 'Levels: the Worker', () => {
 		assert.deepEqual( { ...kept, tallies: JSON.parse( kept.tallies ) }, {
 			xp: 500, streak_day: '2026-10-31', streak: 2, parties: 4,
 			// readTallies' shape: every world's count (Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto and Charon at 0 here), today's too.
-			tallies: { km: 40, moon: 5, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 1, rides: [ 'go-kart', 'pickup-truck' ], finds: [], streak: 9, run: 2, runDay: '2026-10-31', day: '2026-10-20', today: { km: 1, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: 0, finds: 0 } },
+			tallies: { km: 40, moon: 5, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 1, rides: [ 'go-kart', 'pickup-truck' ], finds: [], streak: 9, run: 2, runDay: '2026-10-31', day: '2026-10-20', today: { km: 1, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: 0, finds: 0 } },
 		} );
 		assert.equal( server.d1( `SELECT COUNT(*) AS n FROM players WHERE account_id = ( SELECT account_id FROM players WHERE id = '${ older.id }' )` )[ 0 ].n, 1 );
 
@@ -1546,7 +1546,7 @@ describe( 'Achievements: the rules', () => {
 		assert.ok( ACHIEVEMENTS.length >= 20 );
 		assert.equal( new Set( ACHIEVEMENTS.map( a => a.id ) ).size, ACHIEVEMENTS.length );
 		for ( const a of ACHIEVEMENTS ) assert.ok( a.count in COUNTS && a.target > 0 && a.name && a.goal, a.id );
-		for ( const kind of [ 'km', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'challenges', 'placing', 'parties', 'looks', 'rides', 'streak' ] ) assert.ok( ACHIEVEMENTS.some( a => a.count === kind ), kind );
+		for ( const kind of [ 'km', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu', 'challenges', 'placing', 'parties', 'looks', 'rides', 'streak' ] ) assert.ok( ACHIEVEMENTS.some( a => a.count === kind ), kind );
 		// Mars's three, as the Moon's, after them.
 		const ids = ACHIEVEMENTS.map( a => a.id );
 		assert.deepEqual( ids.slice( ids.indexOf( 'moon-1' ), ids.indexOf( 'moon-1' ) + 6 ), [ 'moon-1', 'moon-10', 'moon-50', 'mars-1', 'mars-10', 'mars-50' ] );
@@ -1559,7 +1559,7 @@ describe( 'Achievements: the rules', () => {
 		assert.deepEqual( ACHIEVEMENTS.filter( a => a.count === 'mercury' ).map( a => [ a.goal, a.target ] ), [ [ 'Drive on Mercury', 1 ], [ 'Drive on Mercury 10 times', 10 ], [ 'Drive on Mercury 50 times', 50 ] ] );
 		assert.deepEqual( ACHIEVEMENTS.filter( a => a.count === 'venus' ).map( a => [ a.goal, a.target ] ), [ [ 'Drive on Venus', 1 ], [ 'Drive on Venus 10 times', 10 ], [ 'Drive on Venus 50 times', 50 ] ] );
 		assert.deepEqual( ACHIEVEMENTS.filter( a => a.count === 'phobos' ).map( a => [ a.goal, a.target ] ), [ [ 'Drive on Phobos', 1 ], [ 'Drive on Phobos 10 times', 10 ], [ 'Drive on Phobos 50 times', 50 ] ] );
-		for ( const world of [ 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] ) assert.deepEqual( [ COUNTS[ world ], TALLY_DAY[ world ], CLAIM_TALLY[ world ] ], [ 'trusted', TALLY_DAY.moon, CLAIM_TALLY.moon ], world );
+		for ( const world of [ 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ] ) assert.deepEqual( [ COUNTS[ world ], TALLY_DAY[ world ], CLAIM_TALLY[ world ] ], [ 'trusted', TALLY_DAY.moon, CLAIM_TALLY.moon ], world );
 		assert.deepEqual( ACHIEVEMENTS.filter( a => a.count === 'streak' ).map( a => a.target ), [ 3, 7, 30 ] );
 		assert.deepEqual( PLACINGS.map( a => [ a.target, a.period ?? 'any' ] ), [ [ 10, 'any' ], [ 3, 'any' ], [ 1, 'any' ], [ 1, 'week' ], [ 1, 'day' ], [ 3, 'week' ], [ 10, 'month' ] ] );
 		// The first eight construction rides are achievements'; the rest come with levels or the pass.
@@ -1578,16 +1578,16 @@ describe( 'Achievements: the rules', () => {
 
 	test( 'tallies: what a report may carry, a day\'s worth taken, and what\'s reached', () => {
 
-		assert.deepEqual( checkTallies( {} ), { moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: [], finds: [] } );
+		assert.deepEqual( checkTallies( {} ), { moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: [], finds: [] } );
 		assert.deepEqual( checkTallies( { rides: [ 'go-kart', 'go-kart' ] } ).rides, [ 'go-kart' ] );
 		for ( const bad of [ null, [], { moon: 1.5 }, { looks: - 1 }, { rides: [ 'tank' ] }, { rides: 'go-kart' }, { moon: 1e9 }, { mars: 1.5 }, { mars: 1e9 }, { vesta: 1.5 }, { ceres: - 1 }, { vesta: '3' }, { ceres: 1e9 } ] ) assert.equal( checkTallies( bad ), null, JSON.stringify( bad ) );
-		assert.deepEqual( checkReport( { feats: { moon: 2 } } ).feats, { moon: 2, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: [], finds: [] } );
-		assert.deepEqual( checkReport( { feats: { mars: 3 } } ).feats, { moon: 0, mars: 3, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: [], finds: [] } );
-		assert.deepEqual( checkReport( { feats: { vesta: 2, ceres: 5 } } ).feats, { moon: 0, mars: 0, vesta: 2, ceres: 5, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: [], finds: [] } );
+		assert.deepEqual( checkReport( { feats: { moon: 2 } } ).feats, { moon: 2, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: [], finds: [] } );
+		assert.deepEqual( checkReport( { feats: { mars: 3 } } ).feats, { moon: 0, mars: 3, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: [], finds: [] } );
+		assert.deepEqual( checkReport( { feats: { vesta: 2, ceres: 5 } } ).feats, { moon: 0, mars: 0, vesta: 2, ceres: 5, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: [], finds: [] } );
 		assert.equal( 'feats' in checkReport( { feats: {} } ), false );
 		assert.equal( checkReport( { feats: { moon: - 2 } } ), null );
 		const none = readTallies( 'not json' );
-		assert.deepEqual( none, { km: 0, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: [], finds: [], streak: 0, run: 0, runDay: '', day: '', today: { km: 0, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: 0, finds: 0 } } );
+		assert.deepEqual( none, { km: 0, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: [], finds: [], streak: 0, run: 0, runDay: '', day: '', today: { km: 0, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: 0, finds: 0 } } );
 		const { tallies, taken } = addTallies( none, { km: 900, feats: { moon: 12, looks: 2, rides: [ 'go-kart', 'golf-cart', 'tuk-tuk', 'hypercar', 'city-bus' ] }, daily: true }, '2026-11-01' );
 		assert.deepEqual( [ taken.km, taken.moon, taken.looks, taken.rides.length ], [ TALLY_DAY.km, TALLY_DAY.moon, 2, TALLY_DAY.rides ] );
 		assert.deepEqual( [ tallies.km, tallies.streak, tallies.run, tallies.runDay, tallies.day ], [ TALLY_DAY.km, 1, 1, '2026-11-01', '2026-11-01' ] );
@@ -1600,7 +1600,7 @@ describe( 'Achievements: the rules', () => {
 		assert.deepEqual( addTallies( none, { daily: true }, '2026-03-01' ).tallies.runDay, '2026-03-01' );
 		assert.equal( addTallies( { ...none, run: 4, runDay: '2026-02-28' }, { daily: true }, '2026-03-01' ).tallies.run, 5 );
 		// A claim's: CLAIM_TALLY at most of each.
-		assert.deepEqual( claimTallies( { km: 400, feats: { moon: 9, looks: 9, rides: [ 'go-kart', 'golf-cart', 'tuk-tuk', 'hypercar' ] } } ), { km: CLAIM_TALLY.km, feats: { moon: CLAIM_TALLY.moon, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: CLAIM_TALLY.looks, rides: [ 'go-kart', 'golf-cart', 'tuk-tuk' ], finds: [] } } );
+		assert.deepEqual( claimTallies( { km: 400, feats: { moon: 9, looks: 9, rides: [ 'go-kart', 'golf-cart', 'tuk-tuk', 'hypercar' ] } } ), { km: CLAIM_TALLY.km, feats: { moon: CLAIM_TALLY.moon, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: CLAIM_TALLY.looks, rides: [ 'go-kart', 'golf-cart', 'tuk-tuk' ], finds: [] } } );
 		assert.deepEqual( claimTallies( { km: 0, feats: { moon: 0, mars: 9, looks: 0, rides: [] } } ).feats.mars, CLAIM_TALLY.mars );
 		assert.ok( CLAIM_TALLY.km < ACHIEVEMENTS.find( a => a.id === 'km-100' ).target );
 		// The same day: nothing more; the next: a day's worth again.
@@ -1618,7 +1618,7 @@ describe( 'Achievements: the rules', () => {
 		assert.deepEqual( crossed( countsOf( tallies ), countsOf( mars.tallies ) ), [ 'mars-1', 'mars-10' ] );
 		assert.equal( progressLine( ACHIEVEMENTS.find( a => a.id === 'mars-50' ), { mars: 12 } ), '12 / 50 drives' );
 		assert.ok( hasTallies( { mars: 1 } ) && ! hasTallies( { mars: 0, moon: 0, looks: 0, rides: [] } ) );
-		assert.deepEqual( mergeTallies( { moon: 1, looks: 0, rides: [] }, { mars: 2, moon: 0, looks: 0, rides: [ 'go-kart' ] } ), { moon: 1, mars: 2, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: [ 'go-kart' ], finds: [] } );
+		assert.deepEqual( mergeTallies( { moon: 1, looks: 0, rides: [] }, { mars: 2, moon: 0, looks: 0, rides: [ 'go-kart' ] } ), { moon: 1, mars: 2, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: [ 'go-kart' ], finds: [] } );
 		assert.deepEqual( mergeTallies( { mars: 0, moon: 0, looks: 0, rides: [] }, undefined ), undefined );
 		// Vesta's, Ceres's, Mercury's, Venus's and Phobos's drives, as Mars's: each its own day's worth and claim, reached and said.
 		for ( const world of [ 'vesta', 'ceres', 'mercury', 'venus', 'phobos' ] ) {
@@ -1674,7 +1674,7 @@ test( 'every achievement, Discovery kind, title and upgrade has its icon, small'
 		...ACHIEVEMENTS.map( a => [ 'achievements', a.id ] ), ...Object.keys( KINDS ).map( k => [ 'finds', k ] ),
 		...TITLES.map( t => [ 'titles', t.id ] ), ...Object.keys( UPGRADES ).map( u => [ 'upgrades', u ] ),
 	];
-	assert.equal( wanted.length, 119 );
+	assert.equal( wanted.length, 130 );
 	for ( const [ group, id ] of wanted ) {
 
 		assert.equal( iconPath( group, id ), `icons/${ group }/${ id }.webp` );

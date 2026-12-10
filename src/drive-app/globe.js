@@ -66,6 +66,7 @@ const LEVEL_NEAR = [ 40, 320 ];
 const _m = new Matrix4();
 const _inverse = new Matrix4();
 const _pos = new Vector3();
+const _near = new Vector3();
 const _forward = new Vector3();
 const _up = new Vector3();
 const _east = new Vector3();
@@ -112,6 +113,21 @@ export class GlobeView {
 		this.controls = new GlobeControls( surface, camera, canvas );
 		this.controls.setEllipsoid( ellipsoid, earth );
 		this.controls.enableDamping = true;
+		// GlobeControls never puts the near plane under 1 km once the camera is a quarter of the world's
+		// radius off it: Bennu, 0.5 km across, is all nearer than that and would be clipped away. Held
+		// to half the way to the highest ground, which changes nothing on a world bigger than ~10 km.
+		const adjust = this.controls.adjustCamera.bind( this.controls );
+		this.controls.adjustCamera = camera => {
+
+			adjust( camera );
+			if ( ! camera.isPerspectiveCamera ) return;
+			const off = _near.setFromMatrixPosition( this.controls.ellipsoidFrame ).distanceTo( camera.position ) - this.body.radius - Math.max( 0, this.body.highest ?? 0 );
+			const most = Math.max( 0.1, off / 2 );
+			if ( camera.near <= most ) return;
+			camera.near = most;
+			camera.updateProjectionMatrix();
+
+		};
 		this.body = EARTH;
 		this.controls.addEventListener( 'start', () => this.touched() );
 

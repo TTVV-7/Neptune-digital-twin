@@ -217,3 +217,66 @@ test( 'three existing pieces joined into one solid, kept as themselves, undone a
 	assert.deepEqual( errors, [] );
 
 } );
+
+test( 'a join drawn over the ground, its pieces\' outlines kept hidden through a move and build mode, back once separated; a copy in no join', async () => {
+
+	const outlines = () => page.evaluate( () => window.pieces.map( e => {
+
+		let n = 0;
+		e.pivot.traverse( o => ( o.isLine || o.name === 'Existing cap' ) && o.visible && n ++ );
+		return n;
+
+	} ) );
+	await page.evaluate( () => window.twin.sidebar.setSelection( window.pieces ) );
+	await frames( 3 );
+	await page.click( '.edit-bar .join' );
+	await page.evaluate( () => window.twin.joins.refresh() );
+	await frames( 2 );
+	assert.equal( ( await state() ).count, 1 );
+	// Drawn after the ground, as the pieces are: not under a flatten area's surface (order 0.5).
+	const orders = await page.evaluate( () => {
+
+		const out = [];
+		window.twin.scene.getObjectByName( 'joined solids' ).traverse( o => ( o.isMesh || o.isLine ) && out.push( o.renderOrder ) );
+		return out;
+
+	} );
+	assert.ok( orders.length >= 2 && orders.every( r => r >= 1 ), JSON.stringify( orders ) );
+	assert.deepEqual( await outlines(), [ 0, 0, 0 ] );
+
+	// Moved, and build mode off and on: still hidden.
+	await page.evaluate( () => {
+
+		const { models } = window.twin;
+		const e = window.pieces[ 1 ];
+		e.state.east += 0.5;
+		models.apply( e );
+
+	} );
+	await frames( 3 );
+	await page.evaluate( () => window.twin.joins.refresh() );
+	assert.deepEqual( await outlines(), [ 0, 0, 0 ], 'after a move' );
+	await page.evaluate( () => {
+
+		const { models } = window.twin;
+		models.setBuildMode( false );
+		models.setBuildMode( true );
+
+	} );
+	await frames( 3 );
+	await page.evaluate( () => window.twin.joins.refresh() );
+	assert.deepEqual( await outlines(), [ 0, 0, 0 ], 'after build mode off and on' );
+
+	// Separated: each piece's outlines back, as build mode has them.
+	await page.evaluate( () => window.twin.sidebar.setSelection( window.pieces ) );
+	await frames( 3 );
+	await page.click( '.edit-bar .join' );
+	await page.evaluate( () => window.twin.joins.refresh() );
+	assert.ok( ( await outlines() ).every( n => n > 0 ), JSON.stringify( await outlines() ) );
+
+	// A copy is pasted in no join.
+	const pasted = await page.evaluate( async () => ( await import( '/src/kinds.js' ) ).getKind( 'existing-structure' ).pasted( { label: 'EX-PED', joined: 'J1', height: 1.9 } ) );
+	assert.deepEqual( pasted, { label: 'EX-PED', height: 1.9 } );
+	assert.deepEqual( errors, [] );
+
+} );

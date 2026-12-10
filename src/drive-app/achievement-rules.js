@@ -33,6 +33,8 @@ export const COUNTS = {
 	pluto: 'trusted', // drives on Pluto (a drop-in there and 250 m driven)
 	charon: 'trusted', // drives on Charon (a drop-in there and 250 m driven)
 	enceladus: 'trusted', // drives on Enceladus (a drop-in there and 250 m driven)
+	deimos: 'trusted', // drives on Deimos (a drop-in there and 250 m driven)
+	bennu: 'trusted', // drives on Bennu (a drop-in there and 250 m driven)
 	looks: 'trusted', // Garage choices changed
 	rides: 'trusted', // different rides driven (250 m in each)
 	// Discoveries collected (finds-data.js: a list of ids, as rides are), all of them and on each world
@@ -48,6 +50,8 @@ export const COUNTS = {
 	'finds-pluto': 'trusted',
 	'finds-charon': 'trusted',
 	'finds-enceladus': 'trusted',
+	'finds-deimos': 'trusted',
+	'finds-bennu': 'trusted',
 	streak: 'checked', // the most UTC days in a row the Worker saw the daily bonus taken
 	parties: 'checked', // parties driven in with another player, or a guest from another address
 	challenges: 'checked', // challenges finished (a time on the board)
@@ -60,14 +64,14 @@ export const COUNTS = {
 // check where the car was, so this and the report's own rate, worker/drive/progress.js, are what keep
 // a script from filling the book at once; the stakes are a book and a little XP, no board). So 1,000
 // km takes at least two days of a script, and 25 looks three.
-export const TALLY_DAY = { km: 500, moon: 10, mars: 10, vesta: 10, ceres: 10, mercury: 10, venus: 10, phobos: 10, pluto: 10, charon: 10, enceladus: 10, looks: 10, rides: 4, finds: 40 };
+export const TALLY_DAY = { km: 500, moon: 10, mars: 10, vesta: 10, ceres: 10, mercury: 10, venus: 10, phobos: 10, pluto: 10, charon: 10, enceladus: 10, deimos: 10, bennu: 10, looks: 10, rides: 4, finds: 40 };
 
 // The most of each trusted count a new nickname's first report (the claim of what was driven before
 // it) adds, whatever it says: enough for what a first hour's drive earns (the 10 km's skid steer
 // among it), not the 100 km's wheel loader, which takes driving after the nickname (and at least
 // three reports' worth of time between them). Ten Discoveries: the rest of a browser's book isn't
 // lost, as the page sends again whatever the Worker's list lacks (finds.js's applyServer).
-export const CLAIM_TALLY = { km: 25, moon: 2, mars: 2, vesta: 2, ceres: 2, mercury: 2, venus: 2, phobos: 2, pluto: 2, charon: 2, enceladus: 2, looks: 5, rides: 3, finds: 10 };
+export const CLAIM_TALLY = { km: 25, moon: 2, mars: 2, vesta: 2, ceres: 2, mercury: 2, venus: 2, phobos: 2, pluto: 2, charon: 2, enceladus: 2, deimos: 2, bennu: 2, looks: 5, rides: 3, finds: 10 };
 
 // The drive that counts for a drive on a world but the Earth, or a ride tried: this far (km) since the drop-in,
 // as the day's bonus needs (levels.js's DAILY_KM).
@@ -115,6 +119,12 @@ export const ACHIEVEMENTS = [
 	{ id: 'enceladus-1', name: 'Snow on Saturn\'s moon', goal: 'Drive on Enceladus', count: 'enceladus', target: 1 },
 	{ id: 'enceladus-10', name: 'Enceladus regular', goal: 'Drive on Enceladus 10 times', count: 'enceladus', target: 10 },
 	{ id: 'enceladus-50', name: 'Geyser chaser', goal: 'Drive on Enceladus 50 times', count: 'enceladus', target: 50 },
+	{ id: 'deimos-1', name: 'Dread and dust', goal: 'Drive on Deimos', count: 'deimos', target: 1 },
+	{ id: 'deimos-10', name: 'Deimos regular', goal: 'Drive on Deimos 10 times', count: 'deimos', target: 10 },
+	{ id: 'deimos-50', name: 'Both moons of Mars', goal: 'Drive on Deimos 50 times', count: 'deimos', target: 50 },
+	{ id: 'bennu-1', name: 'Touch and go', goal: 'Drive on Bennu', count: 'bennu', target: 1 },
+	{ id: 'bennu-10', name: 'Bennu regular', goal: 'Drive on Bennu 10 times', count: 'bennu', target: 10 },
+	{ id: 'bennu-50', name: 'Sample return', goal: 'Drive on Bennu 50 times', count: 'bennu', target: 50 },
 	// The Discoveries: every target from the list itself, so they stay right as finds are added.
 	{ id: 'finds-1', name: 'Ground truth', goal: 'Collect your first discovery', count: 'finds', target: 1 },
 	{ id: 'finds-10', name: 'Field notes', goal: 'Collect 10 discoveries', count: 'finds', target: 10 },
@@ -128,6 +138,8 @@ export const ACHIEVEMENTS = [
 	{ id: 'pluto-half', name: 'Pluto notes', goal: 'Collect half of Pluto\'s discoveries', count: 'finds-pluto', target: half( 'pluto' ) },
 	{ id: 'charon-half', name: 'Charon notes', goal: 'Collect half of Charon\'s discoveries', count: 'finds-charon', target: half( 'charon' ) },
 	{ id: 'enceladus-half', name: 'Enceladus notes', goal: 'Collect half of Enceladus\'s discoveries', count: 'finds-enceladus', target: half( 'enceladus' ) },
+	{ id: 'deimos-half', name: 'Deimos notes', goal: 'Collect half of Deimos\'s discoveries', count: 'finds-deimos', target: half( 'deimos' ) },
+	{ id: 'bennu-half', name: 'Bennu notes', goal: 'Collect half of Bennu\'s discoveries', count: 'finds-bennu', target: half( 'bennu' ) },
 	{ id: 'moon-book', name: 'Lunar atlas', goal: 'Collect every discovery on the Moon', count: 'finds-moon', target: FINDS_ON.moon.length },
 	{ id: 'mars-book', name: 'Red atlas', goal: 'Collect every discovery on Mars', count: 'finds-mars', target: FINDS_ON.mars.length },
 	{ id: 'vesta-book', name: 'Vesta atlas', goal: 'Collect every discovery on Vesta', count: 'finds-vesta', target: FINDS_ON.vesta.length },
@@ -138,6 +150,8 @@ export const ACHIEVEMENTS = [
 	{ id: 'pluto-book', name: 'Pluto atlas', goal: 'Collect every discovery on Pluto', count: 'finds-pluto', target: FINDS_ON.pluto.length },
 	{ id: 'charon-book', name: 'Charon atlas', goal: 'Collect every discovery on Charon', count: 'finds-charon', target: FINDS_ON.charon.length },
 	{ id: 'enceladus-book', name: 'Enceladus atlas', goal: 'Collect every discovery on Enceladus', count: 'finds-enceladus', target: FINDS_ON.enceladus.length },
+	{ id: 'deimos-book', name: 'Deimos atlas', goal: 'Collect every discovery on Deimos', count: 'finds-deimos', target: FINDS_ON.deimos.length },
+	{ id: 'bennu-book', name: 'Bennu atlas', goal: 'Collect every discovery on Bennu', count: 'finds-bennu', target: FINDS_ON.bennu.length },
 	{ id: 'finds-all', name: 'Grand tour', goal: 'Collect every discovery on every world', count: 'finds', target: FIND_IDS.size },
 	{ id: 'challenges-1', name: 'First challenge', goal: 'Finish a challenge', count: 'challenges', target: 1 },
 	{ id: 'challenges-10', name: '10 challenges', goal: 'Finish 10 challenges', count: 'challenges', target: 10 },
@@ -232,7 +246,7 @@ export function achievementOf( id ) {
 // --- what a report carries ---
 
 // The trusted counts a progress report (levels.js's REPORT) carries, as its `feats`: { moon, mars,
-// vesta, ceres, mercury, venus, phobos, pluto, charon, enceladus, looks, rides, finds }, each since the last report: drives on
+// vesta, ceres, mercury, venus, phobos, pluto, charon, enceladus, deimos, bennu, looks, rides, finds }, each since the last report: drives on
 // the Moon, Mars, Vesta, Ceres, Mercury, Venus and Phobos, Garage changes (whole numbers, at most TALLY_MOST each; one a page from before a world
 // doesn't send is none), the rides tried (ids, at most RIDE_IDS' size) and the Discoveries collected
 // (ids, finds-data.js's FIND_IDS, at most all of them; a page from before them sends none). Its km are
@@ -240,12 +254,12 @@ export function achievementOf( id ) {
 const TALLY_MOST = 10000;
 // The trusted counts that are whole numbers added up (rides are ids); the Worker's account merge
 // (worker/drive/accounts.js) keeps the more of each, so a world added here is kept there too.
-export const NUMBERS = [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'looks' ];
+export const NUMBERS = [ 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu', 'looks' ];
 
 export function checkTallies( raw ) {
 
 	if ( ! raw || typeof raw !== 'object' || Array.isArray( raw ) ) return null;
-	const tallies = { moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: [], finds: [] };
+	const tallies = { moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: [], finds: [] };
 	for ( const field of NUMBERS ) {
 
 		const value = raw[ field ] ?? 0;
@@ -289,6 +303,8 @@ export function mergeTallies( a, b ) {
 		pluto: ( a?.pluto ?? 0 ) + ( b?.pluto ?? 0 ),
 		charon: ( a?.charon ?? 0 ) + ( b?.charon ?? 0 ),
 		enceladus: ( a?.enceladus ?? 0 ) + ( b?.enceladus ?? 0 ),
+		deimos: ( a?.deimos ?? 0 ) + ( b?.deimos ?? 0 ),
+		bennu: ( a?.bennu ?? 0 ) + ( b?.bennu ?? 0 ),
 		looks: ( a?.looks ?? 0 ) + ( b?.looks ?? 0 ),
 		rides: [ ...new Set( [ ...a?.rides ?? [], ...b?.rides ?? [] ] ) ],
 		finds: [ ...new Set( [ ...a?.finds ?? [], ...b?.finds ?? [] ] ) ],
@@ -298,10 +314,10 @@ export function mergeTallies( a, b ) {
 
 // --- the player's counts, as the Worker keeps them ---
 
-// A player's kept counts (players.tallies, JSON): { km, moon, mars, vesta, ceres, mercury, venus, phobos, pluto, charon, enceladus, looks, rides:
+// A player's kept counts (players.tallies, JSON): { km, moon, mars, vesta, ceres, mercury, venus, phobos, pluto, charon, enceladus, deimos, bennu, looks, rides:
 // [ ids ], finds: [ ids ], streak (the most days in a row the Worker has seen), run and runDay (the
 // days in a row it's seeing now, and the last of them), day (the UTC day `today` is for), today: { km,
-// moon, mars, vesta, ceres, mercury, venus, phobos, pluto, charon, enceladus, looks, rides, finds } (what of each trusted count that day has taken) },
+// moon, mars, vesta, ceres, mercury, venus, phobos, pluto, charon, enceladus, deimos, bennu, looks, rides, finds } (what of each trusted count that day has taken) },
 // with anything missing or damaged as none (so counts kept before Mars, Vesta, Ceres, Mercury, Venus, Phobos or the
 // Discoveries read with none of them). Only these fields are kept: one added to the counts has to be
 // added here too, or the next report's write drops it.
@@ -322,14 +338,14 @@ export function readTallies( text ) {
 	const kept = raw && typeof raw === 'object' ? raw : {};
 	const today = kept.today && typeof kept.today === 'object' ? kept.today : {};
 	return {
-		km: number( kept.km ), moon: number( kept.moon ), mars: number( kept.mars ), vesta: number( kept.vesta ), ceres: number( kept.ceres ), mercury: number( kept.mercury ), venus: number( kept.venus ), phobos: number( kept.phobos ), pluto: number( kept.pluto ), charon: number( kept.charon ), enceladus: number( kept.enceladus ), looks: number( kept.looks ),
+		km: number( kept.km ), moon: number( kept.moon ), mars: number( kept.mars ), vesta: number( kept.vesta ), ceres: number( kept.ceres ), mercury: number( kept.mercury ), venus: number( kept.venus ), phobos: number( kept.phobos ), pluto: number( kept.pluto ), charon: number( kept.charon ), enceladus: number( kept.enceladus ), deimos: number( kept.deimos ), bennu: number( kept.bennu ), looks: number( kept.looks ),
 		rides: Array.isArray( kept.rides ) ? kept.rides.filter( id => RIDE_IDS.has( id ) ) : [],
 		finds: Array.isArray( kept.finds ) ? [ ...new Set( kept.finds.filter( id => FIND_IDS.has( id ) ) ) ] : [],
 		streak: number( kept.streak ),
 		run: number( kept.run ),
 		runDay: typeof kept.runDay === 'string' ? kept.runDay : '',
 		day: typeof kept.day === 'string' ? kept.day : '',
-		today: { km: number( today.km ), moon: number( today.moon ), mars: number( today.mars ), vesta: number( today.vesta ), ceres: number( today.ceres ), mercury: number( today.mercury ), venus: number( today.venus ), phobos: number( today.phobos ), pluto: number( today.pluto ), charon: number( today.charon ), enceladus: number( today.enceladus ), looks: number( today.looks ), rides: number( today.rides ), finds: number( today.finds ) },
+		today: { km: number( today.km ), moon: number( today.moon ), mars: number( today.mars ), vesta: number( today.vesta ), ceres: number( today.ceres ), mercury: number( today.mercury ), venus: number( today.venus ), phobos: number( today.phobos ), pluto: number( today.pluto ), charon: number( today.charon ), enceladus: number( today.enceladus ), deimos: number( today.deimos ), bennu: number( today.bennu ), looks: number( today.looks ), rides: number( today.rides ), finds: number( today.finds ) },
 	};
 
 }
@@ -343,7 +359,7 @@ export function readTallies( text ) {
 // `taken` (its rides and finds: the ids newly added, those already kept never counted twice).
 export function addTallies( tallies, { km = 0, feats = null, daily = false, findsMost = Infinity }, day ) {
 
-	const today = tallies.day === day ? { mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, finds: 0, ...tallies.today } : { km: 0, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, looks: 0, rides: 0, finds: 0 };
+	const today = tallies.day === day ? { mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, finds: 0, ...tallies.today } : { km: 0, moon: 0, mars: 0, vesta: 0, ceres: 0, mercury: 0, venus: 0, phobos: 0, pluto: 0, charon: 0, enceladus: 0, deimos: 0, bennu: 0, looks: 0, rides: 0, finds: 0 };
 	const room = field => Math.max( 0, TALLY_DAY[ field ] - today[ field ] );
 	const taken = {
 		km: Math.min( Math.max( 0, km ), room( 'km' ) ),
@@ -357,6 +373,8 @@ export function addTallies( tallies, { km = 0, feats = null, daily = false, find
 		pluto: Math.min( feats?.pluto ?? 0, room( 'pluto' ) ),
 		charon: Math.min( feats?.charon ?? 0, room( 'charon' ) ),
 		enceladus: Math.min( feats?.enceladus ?? 0, room( 'enceladus' ) ),
+		deimos: Math.min( feats?.deimos ?? 0, room( 'deimos' ) ),
+		bennu: Math.min( feats?.bennu ?? 0, room( 'bennu' ) ),
 		looks: Math.min( feats?.looks ?? 0, room( 'looks' ) ),
 	};
 	const fresh = ( feats?.rides ?? [] ).filter( id => ! tallies.rides.includes( id ) ).slice( 0, room( 'rides' ) );
@@ -381,6 +399,8 @@ export function addTallies( tallies, { km = 0, feats = null, daily = false, find
 			pluto: ( tallies.pluto ?? 0 ) + taken.pluto,
 			charon: ( tallies.charon ?? 0 ) + taken.charon,
 			enceladus: ( tallies.enceladus ?? 0 ) + taken.enceladus,
+			deimos: ( tallies.deimos ?? 0 ) + taken.deimos,
+			bennu: ( tallies.bennu ?? 0 ) + taken.bennu,
 			looks: tallies.looks + taken.looks,
 			rides: [ ...tallies.rides, ...fresh ],
 			finds: [ ...kept, ...found ],
@@ -408,6 +428,8 @@ export function claimTallies( { km = 0, feats = null } ) {
 			pluto: Math.min( feats.pluto ?? 0, CLAIM_TALLY.pluto ),
 			charon: Math.min( feats.charon ?? 0, CLAIM_TALLY.charon ),
 			enceladus: Math.min( feats.enceladus ?? 0, CLAIM_TALLY.enceladus ),
+			deimos: Math.min( feats.deimos ?? 0, CLAIM_TALLY.deimos ),
+			bennu: Math.min( feats.bennu ?? 0, CLAIM_TALLY.bennu ),
 			looks: Math.min( feats.looks, CLAIM_TALLY.looks ), rides: feats.rides.slice( 0, CLAIM_TALLY.rides ),
 			finds: ( feats.finds ?? [] ).slice( 0, CLAIM_TALLY.finds ),
 		},
@@ -416,14 +438,14 @@ export function claimTallies( { km = 0, feats = null } ) {
 }
 
 // The counts an achievement is earned by, from a player's tallies and the rest: { km, moon, mars,
-// vesta, ceres, mercury, venus, phobos, pluto, charon, enceladus, looks, rides, finds, finds-moon, ..., streak, parties, challenges }. The streak is the
+// vesta, ceres, mercury, venus, phobos, pluto, charon, enceladus, deimos, bennu, looks, rides, finds, finds-moon, ..., streak, parties, challenges }. The streak is the
 // Worker's own (tallies'), never the one the daily bonus's XP goes by, which a claim can bring. The
 // Discoveries' counts are from `finds` where it's given (an account's: the union of its players'
 // lists, so a book filled on two devices counts whole), else the tallies' own list.
 export function countsOf( tallies, { parties = 0, challenges = 0, finds = null } = {} ) {
 
 	return {
-		km: tallies.km, moon: tallies.moon, mars: tallies.mars ?? 0, vesta: tallies.vesta ?? 0, ceres: tallies.ceres ?? 0, mercury: tallies.mercury ?? 0, venus: tallies.venus ?? 0, phobos: tallies.phobos ?? 0, pluto: tallies.pluto ?? 0, charon: tallies.charon ?? 0, enceladus: tallies.enceladus ?? 0, looks: tallies.looks, rides: tallies.rides.length,
+		km: tallies.km, moon: tallies.moon, mars: tallies.mars ?? 0, vesta: tallies.vesta ?? 0, ceres: tallies.ceres ?? 0, mercury: tallies.mercury ?? 0, venus: tallies.venus ?? 0, phobos: tallies.phobos ?? 0, pluto: tallies.pluto ?? 0, charon: tallies.charon ?? 0, enceladus: tallies.enceladus ?? 0, deimos: tallies.deimos ?? 0, bennu: tallies.bennu ?? 0, looks: tallies.looks, rides: tallies.rides.length,
 		...findCounts( finds ?? tallies.finds ?? [] ),
 		streak: tallies.streak, parties, challenges,
 	};
@@ -457,7 +479,7 @@ export function progressLine( achievement, counts ) {
 
 	}
 
-	const unit = { moon: 'drives', mars: 'drives', vesta: 'drives', ceres: 'drives', mercury: 'drives', venus: 'drives', phobos: 'drives', pluto: 'drives', charon: 'drives', enceladus: 'drives', looks: 'changes', rides: 'rides', streak: 'days', parties: 'parties', challenges: 'finished' }[ count ] ?? ( count.startsWith( 'finds' ) ? 'discoveries' : '' );
+	const unit = { moon: 'drives', mars: 'drives', vesta: 'drives', ceres: 'drives', mercury: 'drives', venus: 'drives', phobos: 'drives', pluto: 'drives', charon: 'drives', enceladus: 'drives', deimos: 'drives', bennu: 'drives', looks: 'changes', rides: 'rides', streak: 'days', parties: 'parties', challenges: 'finished' }[ count ] ?? ( count.startsWith( 'finds' ) ? 'discoveries' : '' );
 	return `${ formatNumber( Math.floor( have ) ) } / ${ formatNumber( target ) } ${ unit }`;
 
 }

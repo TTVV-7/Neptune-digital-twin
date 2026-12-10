@@ -11,6 +11,7 @@ import { DEMO_DENSITY, FOOTING, GROUTS, isExisting, pourShape } from './concrete
 import { orderOf } from './concrete-sizes.js';
 import { EXISTING, existingDemo, existingLevels, normaliseExisting } from './existing-design.js';
 import { EMBED, embedTakeoff, normaliseEmbed } from './embed-design.js';
+import { facePlacement, sideFaces } from './embed-face.js';
 import { EXTRUDE, normaliseExtrude } from './extrude-design.js';
 import { extrudeWorks, isExtrudeItem, isPourItem, isWorkItem, levelsOf, pourParams, pourWorks, tiersOnSite, toFrame, topRings } from './pour-works.js';
 
@@ -56,6 +57,14 @@ export function embedLine( take ) {
 
 	}
 
+	// Bars at each rod (anchor reinforcement).
+	if ( take.bars ) {
+
+		line.rebar[ take.bars.size ] = ( line.rebar[ take.bars.size ] ?? 0 ) + take.bars.kg;
+		line.rebarKg += take.bars.kg;
+
+	}
+
 	if ( take.grout ) line.grout += take.grout.volume;
 	if ( take.adhesive ) {
 
@@ -85,7 +94,17 @@ export function embedConcrete( item, items ) {
 	const poured = existing ? 0 : Number( pour.params?.grout ) || 0;
 	// The code it's detailed by, for the rods' sizes in words (inches by ACI).
 	const code = pour.params?.code === 'aci' ? 'aci' : 'csa';
-	return { item: pour, label: pour.params?.label || pour.name || 'it', rings: topRings( tiers ).map( ring => ring.map( frame ) ), depth: levels.top - levels.bottom, existing, grout: poured, code };
+	const label = pour.params?.label || pour.name || 'it';
+	// In a side face (embed-face.js): the face about the plate's middle, in the rods' frame.
+	if ( params.face > 0 ) {
+
+		const at = facePlacement( params, sideFaces( pour, items, levels ), levels.top );
+		if ( ! at ) return { item: pour, label, rings: [], depth: NaN, existing, grout: 0, code, face: params.face, missing: true };
+		return { item: pour, label, rings: at.rings, depth: at.depth, existing, grout: 0, code, face: params.face, placement: at };
+
+	}
+
+	return { item: pour, label, rings: topRings( tiers ).map( ring => ring.map( frame ) ), depth: levels.top - levels.bottom, existing, grout: poured, code };
 
 }
 

@@ -25,6 +25,11 @@ export const STEPS = { world: 1000, near: 250 };
 // "Around me": this far (m) above and below the car's height, so the ground close by uses the whole
 // scale (on Mars, most of the planet otherwise sits in the violet third between Tharsis and Hellas).
 export const NEAR = 5000;
+// A small world's own (LENS_WORDS' `scale`): its line spacings, how far "Around me" reaches and what
+// its heights are rounded to (m), as a kilometre's lines would never cross a world 76 m high.
+export const stepsOf = world => LENS_WORDS[ world ]?.scale?.steps ?? STEPS;
+export const nearOf = world => LENS_WORDS[ world ]?.scale?.near ?? NEAR;
+export const unitOf = world => LENS_WORDS[ world ]?.scale?.unit ?? 10;
 
 // Each world's words. `short`: the dataset in a word, for the live readout. `datum`: what the heights
 // are over, in a sentence; `here`: the same, short, for the readout. `source`: what the game did to
@@ -89,6 +94,20 @@ export const LENS_WORDS = {
 		datum: 'the game\'s 254 × 248.3 km reference spheroid for Enceladus',
 		here: 'the spheroid',
 		source: 'Heights: NASA/ESA/ASI Cassini ISS limbs and stereo, Bland et al. 2019 shape model (0.5°, ~2.2 km), laid onto a 1/8° grid (~0.55 km), gaps filled, above a 254 × 248.3 km spheroid.',
+	},
+	deimos: {
+		short: 'MRO',
+		datum: 'the game\'s 6.8 × 5.2 km reference spheroid for Deimos',
+		here: 'the spheroid',
+		source: 'Heights: NASA Mars Reconnaissance Orbiter and Viking stereophotoclinometry, Ernst et al. 2023 shape model (83 m, JHU APL SBMT), sampled onto a 1/8° grid (~14 m), above a 6.8 × 5.2 km spheroid.',
+		scale: { steps: { world: 250, near: 50 }, near: 1000, unit: 10 },
+	},
+	bennu: {
+		short: 'OSIRIS-REx',
+		datum: 'the game\'s 254 × 236 m reference spheroid for Bennu',
+		here: 'the spheroid',
+		source: 'Heights: NASA OSIRIS-REx OLA and OCAMS, the USGS\'s global shape model (~0.8 m), averaged to a 1/8° grid (~0.5 m), above a 254 × 236 m spheroid.',
+		scale: { steps: { world: 10, near: 2 }, near: 20, unit: 1 },
 	},
 };
 
@@ -180,13 +199,14 @@ export function lensHeightAt( world, table, lat, lon ) {
 }
 
 // The heights at the scale's two ends (m): the world's measured lowest and highest for "Whole world";
-// NEAR either side of the car's height for "Around me", the middle moved only in whole kilometres so
-// the colours don't creep as the car climbs.
-export function lensRange( kind, whole, here = 0 ) {
+// NEAR (nearOf a small world) either side of the car's height for "Around me", the middle moved only
+// in whole kilometres (a fifth of that reach) so the colours don't creep as the car climbs.
+export function lensRange( kind, whole, here = 0, world = null ) {
 
 	if ( kind !== 'near' ) return [ whole.low, whole.high ];
-	const middle = Math.round( here / 1000 ) * 1000;
-	return [ middle - NEAR, middle + NEAR ];
+	const reach = nearOf( world );
+	const middle = Math.round( here / ( reach / 5 ) ) * ( reach / 5 );
+	return [ middle - reach, middle + reach ];
 
 }
 
@@ -205,28 +225,28 @@ export function lensTicks( low, high ) {
 
 }
 
-// A height on the scale: "−8,140 m", "0 m", "21,160 m" (to 10 m, the true minus sign).
-export function tickLabel( h ) {
+// A height on the scale: "−8,140 m", "0 m", "21,160 m" (to 10 m, or `unit`; the true minus sign).
+export function tickLabel( h, unit = 10 ) {
 
-	const m = to10( h );
+	const m = toUnit( h, unit );
 	return `${ m < 0 ? '−' : '' }${ Math.abs( m ).toLocaleString( 'en-US' ) } m`;
 
 }
 
 // A height in words, to 10 m: "1,930 m above the datum", "1,930 m below the datum" (never
 // "−1,930 m below"), "at the datum".
-export function heightWords( h, datum ) {
+export function heightWords( h, datum, unit = 10 ) {
 
-	const m = to10( h );
+	const m = toUnit( h, unit );
 	if ( m === 0 ) return `at ${ datum }`;
 	return `${ Math.abs( m ).toLocaleString( 'en-US' ) } m ${ m < 0 ? 'below' : 'above' } ${ datum }`;
 
 }
 
-// To the nearest 10 m, halves away from 0 (so −8,135 is −8,140, as 8,135 is 8,140).
-function to10( h ) {
+// To the nearest 10 m (or `unit`), halves away from 0 (so −8,135 is −8,140, as 8,135 is 8,140).
+function toUnit( h, unit = 10 ) {
 
-	return Math.sign( h ) * Math.round( Math.abs( h ) / 10 ) * 10 || 0;
+	return Math.sign( h ) * Math.round( Math.abs( h ) / unit ) * unit || 0;
 
 }
 
@@ -234,13 +254,13 @@ function to10( h ) {
 export function hereLine( world, h ) {
 
 	const words = LENS_WORDS[ world ];
-	return `Here: ${ heightWords( h, words.here ) } · ${ words.short }`;
+	return `Here: ${ heightWords( h, words.here, unitOf( world ) ) } · ${ words.short }`;
 
 }
 
 // What the colours are, under the bar: "Height above Mars's datum (the areoid) · lines every 1,000 m".
 export function whatLine( world, kind ) {
 
-	return `Height above ${ LENS_WORDS[ world ].datum } · lines every ${ STEPS[ kind === 'near' ? 'near' : 'world' ].toLocaleString( 'en-US' ) } m`;
+	return `Height above ${ LENS_WORDS[ world ].datum } · lines every ${ stepsOf( world )[ kind === 'near' ? 'near' : 'world' ].toLocaleString( 'en-US' ) } m`;
 
 }

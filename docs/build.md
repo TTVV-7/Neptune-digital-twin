@@ -458,13 +458,18 @@ them) can be drawn as one solid, with no seams where the pieces meet, as Shapr3D
   where a piece starts or stops, each band's outline the union of the pieces crossing it
   (`polygon-clipping`; pieces apart in a band stay apart), bands the same as the one under them
   merged, and only the real edges (where it steps in or out, its bottom and top, its upright
-  corners). The pieces are still there, drawn invisibly: they're what's clicked, selected, moved and
-  changed, and the union follows within a quarter of a second.
+  corners). The pieces are still there, drawn invisibly (their outlines and caps too, after a move
+  and with build mode off and on): they're what's clicked, selected, moved and changed, and the
+  union follows within a quarter of a second. It's drawn after the ground, over gravel and CAD
+  underlays as the pieces are. Where `polygon-clipping` can't make a band's union (it can throw on
+  outlines a few degrees apart), the pieces in it are drawn side by side instead, and the joins
+  already drawn stay until the new ones are made, so a structure never goes missing.
 - **Nothing else changes:** each piece keeps its levels, its faces to cast against and dowel into,
   its demo and its takeoff, so what refers to it is as it was. A demo piece, and what's above a
   piece's cut, isn't joined: it's drawn red as before. A join with only one piece shown (the others
   hidden, or in another phase) is drawn as that piece alone.
-- **Claude:** `edit_item` sets `joined` on an existing structure (null takes it out).
+- **Claude:** `edit_item` sets `joined` on an existing structure (null takes it out). Copied and
+  pasted, a piece isn't joined (`pasted` drops `joined`).
 
 ## The tool bar: Select, Move, Push/Pull, Measure (December 2026)
 
@@ -482,8 +487,9 @@ Shapr3D way: one tool at a time, and only that tool's handles over what's select
   moves nothing.
 - **Measure** (M): the Measure tool; when it ends (Esc, its card's close, another tool), the bar goes
   back to the tool before it.
-- Esc from Move or Push/Pull goes back to Select (and lets go of what's selected). The number keys
-  stay the view cube's views. The Controls panel lists only what the tool in use does.
+- Esc from Move or Push/Pull goes back to Select (and lets go of what's selected), unless it's
+  putting back a drag, which is all it does then. K while walking is the next character, not
+  Push/Pull. The number keys stay the view cube's views. The Controls panel lists only what the tool in use does.
 - The selection toolbar over an item is icons only now, what each does in its tooltip; the edit bar
   along the bottom keeps clear of Plan and Below ground.
 - `window.WD_TOOL = 'all'`, set before the page loads, starts on every handle at once, as before the
@@ -494,7 +500,8 @@ Shapr3D way: one tool at a time, and only that tool's handles over what's select
 Shapr3D-style direct editing over one selected item (`src/handles.js`, `src/lift.js`; not over
 several, not on a locked item, not in an elevation):
 - **Move arrows** from the middle of its base: red east, green north, and blue up (a library item,
-  or a kind with `lift`: footings, walls, columns, slabs and extruded pours). Each reaches out past
+  or a kind with `lift`: footings, walls, columns, slabs and extruded pours; not a slab on grade,
+  which can't go up or down). Each reaches out past
   the item's side (or top) and is hidden while seen end on (the up arrow in plan view). Dragging one
   moves the item along it only, following the pointer, in 0.05 m steps (0.005 m with Shift); the
   label says how far ("east 1.250 m", the bottom's EL for up).
@@ -503,20 +510,33 @@ several, not on a locked item, not in an elevation):
   thickness, within the P panel's limits; not on an extruded pour of steps).
 - **Up and down** on a pour sets its bottom at a level (`lift.bottom`: levelBy `level` and
   `bottom`, a slab's `soffit`; not a slab on grade); on a library item it leaves the ground (`snap`
-  off) at its own height.
-- **Exact values:** while an arrow is held, type a number (`1.25`, `-0.3`, `1250 mm`) and press
-  **Enter**: it moves exactly that far (push/pull: that height) and lets go; **Esc** puts it back. A
-  click on an arrow opens a box by it to type the same. Each change is one undo step.
+  off) at its own height. A pour standing on something (levelBy `footing`: a column on its pad, a
+  wall on its footing, a pour on existing work) isn't lifted off it, which would leave its dowels
+  into it behind without a word: its arrow stays, and dragging it says what it stands on ("It
+  stands on F1: move that, or set its bottom at a level in P").
+- **Exact values:** while an arrow is held, type a number (`1.25`, `-0.3`, `1250 mm`, `1,250 mm`)
+  and press **Enter**: it moves exactly that far (push/pull: that height) and lets go; **Esc** puts
+  it back, and the tool stays. A click on an arrow opens a box by it to type the same; one it won't
+  take is outlined red, with the reason under it. Each change is one undo step.
 - **Faces** (`src/faces.js`): a click on the item already selected picks the face under the
   pointer, outlined in orange. A side (of an outline drawn by its points: extruded pours, slabs,
   flatten areas; or of a rectangle: pad footings, columns, laydown areas, pits) gets an orange arrow
   out of it: dragged, the side moves in or out along it, an outline's neighbouring sides kept on
-  their lines (their corners slide along them), a rectangle's opposite side kept. A pour's top is
-  the push/pull arrow; its bottom gets an arrow down that lowers or raises the bottom, its top kept.
+  their lines (their corners slide along them), a rectangle's opposite side kept: as far as the kind
+  lets it grow (a pad's 10 m), and a square or round column, whose sides are one size, grows both
+  ways across from a push on its front or back. An outline whose edges would cross isn't taken,
+  dragged or typed: the label (or the box) says "Edges can't cross", as do the slab's and the
+  existing structure's (whose normalisers would otherwise swap it for their default square). A
+  pour of steps (an extruded pour or existing structure with `steps`) keeps its outline, which its
+  steps set: its sides say so and stay. A pour's top is the push/pull arrow; its bottom gets an
+  arrow down that lowers or raises the bottom, its top kept, stopping where the pour would be deeper
+  than it can be (a footing's 3 m). What stands on a pour or is set in it (`src/follow.js`) stays
+  where it is when a side is pushed, though the pour's middle moves; moved or turned, they go with it.
 - **Snapping:** a drag along any of these arrows snaps (within 8 px) to what's within 60 m: one of
   its corners (or the pushed face) lined up with another item's corner along the arrow, or, up and
-  down, its bottom or top level with another's top or bottom (a pour's levels, else its box). The
-  label says "to P2" (or "P2 top"); hold **Alt** not to snap.
+  down, its bottom or top level with another's top or bottom (a pour's levels, else its box). What
+  follows it (a column on a footing, anchor rods in a pour) moves with it, so isn't snapped to but
+  by a side pushed. The label says "to P2" (or "P2 top"); hold **Alt** not to snap.
 - **Tests:** `npm run test:lift`, `npm run test:faces` (faces, pushing them, snapping) and
   `npm run test:gizmo-ui`.
 
@@ -542,8 +562,8 @@ rectangle does the same.
   change is one undo step (`sidebar.js` `onPress` / `onEnd`; a click on a plus is one too, as it
   now is for rows).
 - **Dimensions** (`src/polygon-edit.js`, `resize.dimensions`): while it's selected, each edge's
-  length is written beside it (`E1 16.00 m`), and a click on one types a length in (its end point
-  moves along the edge, the rest stay). A picked point has a box with the angle inside the outline
+  length is written beside it (`E1 16.00 m`), and a click on one types a length in (`7.25`, or
+  `600 mm`; its end point moves along the edge, the rest stay). A picked point has a box with the angle inside the outline
   there and its exact east and north (from the site point) to type in, and the P panel has a
   **points** table with every value, a **+** to add a point mid-edge and a **×** to take one out.
   A point's height goes with it. Each change is one undo step; one that would cross the edges is
@@ -1662,8 +1682,25 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   them). With `index` alone it lists the item's settings by their saved (camelCase) names, defaults
   included; with `set: { name: value }` it changes those, clamped as the editor clamps them, the
   reply saying what each became and any it couldn't take as asked; `null` puts one back to its
-  default; an unknown name is refused. Not a locked item. Tested in
+  default; an unknown name is refused. Not a locked item. It takes what `get_project` gives:
+  `points` (and `steps`) as `[u, v]` in the item's frame or `{ east, north }` on the site; links
+  (`on`, `dowelInto`, a dowel set's `into`, `adjacent`) as an index, an id or a label; `bars` merged
+  into what's there a level deep (`null` takes a part out; `face_size` / `face_spacing` too);
+  `bulkheads` and rod `face` (`north`...) in words. What it can't keep is refused and nothing is
+  changed, rather than swapped for a default: an outline that crosses itself, a trench of under two
+  points, a label already used, a link to nothing, a face the host hasn't got, bars or dowels the
+  normaliser would drop, tiers that overlap, chamfers that don't fit. Settings kept but not used
+  (a `bottom` while `levelBy` isn't `level`) are said so; new stops and warnings (the add tools'
+  checks, for it and what's linked to it) end the reply ("Checks now: ..."); new points or steps say
+  that its faces, numbered round from its first point, may be other faces now. Tested in
   `scripts/test-build-mcp-concrete.mjs`.
+- **Claude (MCP): checks, moves and removes (December 2026):** `get_project` gives each new pour,
+  extruded pour and anchor rods' stops and warnings as `checks` (a dowel set that places nothing, a
+  pour off its footing, steel under the minimum), its `rebar_kg` the takeoff's (epoxied dowels and
+  bars on top counted), and anchor rods in a side face their `plate_middle`. `move_item` leaves what
+  a locked follower carries where it is, saying so, and won't move rods set in a side face (moved
+  on it with `edit_item` `along` / `below`). `remove_items` names what stood on or was dowelled into
+  what went ("C1 stood on F1: on the ground under it now").
 - **Claude (MCP):** `https://worlddrive.app/mcp` is an MCP server (`worker/drive/mcp.js`), Build Pro
   and the owner only. Claude finds it as a custom connector: it registers itself, the person signs
   in on worlddrive.app and allows it (`worker/drive/oauth.js`: OAuth 2.1 with PKCE, codes and tokens

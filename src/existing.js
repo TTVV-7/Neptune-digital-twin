@@ -76,6 +76,9 @@ export function setUpExisting( { scene, camera, canvas, models, sidebar, panel, 
 		solid: false,
 		buildOnly: true,
 		shownOutsideBuild: () => true,
+		// A copy is in no join: pasted into a join's place (or another project's J1), it would be drawn
+		// inside that join's solid, in its colour.
+		pasted: ( { joined, ...params } ) => params,
 		contains: ( entry, point ) => insidePolygon( entry.params.points, point.x, - point.z ) || nearestOnPolygon( entry.params.points, point.x, - point.z )[ 2 ] <= CLICK_REACH,
 		fields: [
 			{ key: 'label', label: 'label', type: 'text', section: 'Size' },

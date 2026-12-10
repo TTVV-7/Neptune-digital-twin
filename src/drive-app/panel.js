@@ -37,6 +37,8 @@ const WORDS = {
 	pluto: { tagline: 'Pick anywhere on Pluto. Drop in. Drive.', placeholder: 'A plain, mountain or crater, or lat, lon', label: 'Search Pluto', none: 'Try Sputnik Planitia, Wright Mons, Tartarus Dorsa, Under Charon, or lat, lon.' },
 	charon: { tagline: 'Pick anywhere on Charon. Drop in. Drive.', placeholder: 'A canyon, mountain or crater, or lat, lon', label: 'Search Charon', none: 'Try Argo Chasma, Kubrick Mons, Dorothy, Under Pluto, or lat, lon.' },
 	enceladus: { tagline: 'Pick anywhere on Enceladus. Drop in. Drive.', placeholder: 'A tiger stripe, groove or crater, or lat, lon', label: 'Search Enceladus', none: 'Try Baghdad Sulcus, Samarkand Sulci, Ali Baba, Under Saturn, or lat, lon.' },
+	deimos: { tagline: 'Pick anywhere on Deimos. Drop in. Drive.', placeholder: 'A crater, or lat, lon', label: 'Search Deimos', none: 'Try Voltaire, Swift, Under Mars, the great hollow, or lat, lon.' },
+	bennu: { tagline: 'Pick anywhere on Bennu. Drop in. Drive.', placeholder: 'A boulder or crater, or lat, lon', label: 'Search Bennu', none: 'Try Hokioi (the sample site), Roc Saxum, Benben Saxum, Minokawa, or lat, lon.' },
 };
 
 // root: #globe-ui. vehicles: from loadVehicles(). flyTo( place ): fly the globe there and pin it.

@@ -75,14 +75,14 @@ const ANSWERS = 8;
 // 150 km on Enceladus (500 km across, its 17 places spread over it).
 const FEATURED_REACH = 250;
 const TOWN = 2000;
-const NEAR = { earth: 50000, moon: 300000, mars: 500000, vesta: 70000, ceres: 100000, mercury: 400000, venus: 900000, phobos: 6000, pluto: 600000, charon: 400000, enceladus: 150000 };
+const NEAR = { earth: 50000, moon: 300000, mars: 500000, vesta: 70000, ceres: 100000, mercury: 400000, venus: 900000, phobos: 6000, pluto: 600000, charon: 400000, enceladus: 150000, deimos: 5000, bennu: 300 };
 const TOWNS = '/places/towns.tsv';
 const SITE = 'https://worlddrive.app';
 const COMPASS = [ 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW' ];
 const DAY = 24 * 60 * 60 * 1000;
 
 // The game's own places, with the link that opens it there: the start spots and each other world's
-// places (world-places.js: the Moon's, Mars's, Vesta's, Ceres's, Mercury's, Venus's, Phobos's, Pluto's, Charon's, Enceladus's) by id, and the places' pages'
+// places (world-places.js: the Moon's, Mars's, Vesta's, Ceres's, Mercury's, Venus's, Phobos's, Pluto's, Charon's, Enceladus's, Deimos's, Bennu's) by id, and the places' pages'
 // others by where their Drive here pins them (drive/site/build.js's playLink).
 const FEATURED_PLACES = {
 	earth: [

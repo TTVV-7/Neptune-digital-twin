@@ -21,6 +21,18 @@ export const REACH = { CAR: 150, AIR: 250, CEILING: 2000 };
 // The approach spawn puts the car APPROACH m off, which meets that by itself.
 export const ARM = 1000;
 export const APPROACH = 2500;
+// On the smallest worlds, all of them smaller: Bennu is under 800 m round its middle, so a find
+// there is reached within 12 m and armed 30 m off, and Deimos's two craters are 1.2 km apart.
+const SMALL = {
+	deimos: { CAR: 100, AIR: 170, CEILING: 1000, ARM: 500, APPROACH: 1000 },
+	bennu: { CAR: 12, AIR: 20, CEILING: 60, ARM: 30, APPROACH: 50 },
+};
+// `world`'s reach, arming and approach distances (m): { CAR, AIR, CEILING, ARM, APPROACH }.
+export function reachOf( world ) {
+
+	return SMALL[ world ] ?? { ...REACH, ARM, APPROACH };
+
+}
 // localStorage's key for the finds collected in this browser: { v: 1, at: { id: ms } }.
 export const STORAGE = 'world-drive.finds';
 
@@ -62,7 +74,7 @@ export function destination( from, heading, metres, radius ) {
 // at 970 m/s on a slow phone (65 m or more a frame) can't skip over one. `armed`: it has been ARM m
 // from it since it was last put down (else nothing counts). Measured on the flat plane touching the
 // sphere at the find, which over a few hundred metres is the sphere to well under a metre.
-export function collectable( point, { radius, armed = true }, from, to ) {
+export function collectable( point, { radius, armed = true, reach = REACH }, from, to ) {
 
 	if ( ! armed || ! to ) return false;
 	const a = local( point, from ?? to, radius );
@@ -73,9 +85,9 @@ export function collectable( point, { radius, armed = true }, from, to ) {
 	const t = length > 0 ? Math.min( 1, Math.max( 0, - ( a[ 0 ] * dx + a[ 1 ] * dy ) / length ) ) : 1;
 	const closest = Math.hypot( a[ 0 ] + dx * t, a[ 1 ] + dy * t );
 	const flying = to.flying || from?.flying;
-	if ( ! flying ) return closest <= REACH.CAR;
+	if ( ! flying ) return closest <= reach.CAR;
 	const above = ( from?.above ?? to.above ?? 0 ) * ( 1 - t ) + ( to.above ?? 0 ) * t;
-	return closest <= REACH.AIR && above <= REACH.CEILING;
+	return closest <= reach.AIR && above <= reach.CEILING;
 
 }
 
@@ -92,7 +104,7 @@ function local( origin, at, radius ) {
 export function nearOnPlacing( world, at ) {
 
 	const radius = WORLDS[ world ]?.radius;
-	return new Set( ( FINDS_ON[ world ] ?? [] ).filter( id => distance( placeOf( id ), at, radius ) < ARM ) );
+	return new Set( ( FINDS_ON[ world ] ?? [] ).filter( id => distance( placeOf( id ), at, radius ) < reachOf( world ).ARM ) );
 
 }
 
@@ -100,7 +112,7 @@ export function nearOnPlacing( world, at ) {
 export function stillNear( near, world, at ) {
 
 	const radius = WORLDS[ world ]?.radius;
-	return new Set( [ ...near ].filter( id => distance( placeOf( id ), at, radius ) < ARM ) );
+	return new Set( [ ...near ].filter( id => distance( placeOf( id ), at, radius ) < reachOf( world ).ARM ) );
 
 }
 
@@ -114,7 +126,7 @@ export function placeOf( id ) {
 
 // --- the approach spawn ---
 
-// Where a drop-in on find `id` puts the car: APPROACH m from it, facing it, from the flattest of
+// Where a drop-in on find `id` puts the car: APPROACH m from it (reachOf its world), facing it, from the flattest of
 // eight ways round (by `heightAt( lat, lon )`, metres, the world's ground: the least climb and drop
 // along the way in), so the first minute is driving up to a glowing beacon. { lat, lon, heading }
 // (heading in degrees from north, toward the find), or null for no such find. Without heights
@@ -125,11 +137,12 @@ export function approachFor( id, heightAt = () => null ) {
 	const place = placeOf( id );
 	if ( ! find || ! place ) return null;
 	const radius = WORLDS[ find.world ].radius;
+	const { APPROACH: away } = reachOf( find.world );
 	let best = null;
 	for ( let i = 0; i < 8; i ++ ) {
 
 		const from = i * 45;
-		const start = destination( place, from, APPROACH, radius );
+		const start = destination( place, from, away, radius );
 		let rough = 0;
 		let last = heightAt( start.lat, start.lon );
 		if ( last === null || last === undefined ) {
@@ -141,7 +154,7 @@ export function approachFor( id, heightAt = () => null ) {
 			// Five steps in: the climbs and drops along them, added up.
 			for ( let k = 1; k <= 5; k ++ ) {
 
-				const p = destination( place, from, APPROACH * ( 1 - k / 5 ), radius );
+				const p = destination( place, from, away * ( 1 - k / 5 ), radius );
 				const h = heightAt( p.lat, p.lon ) ?? last;
 				rough += Math.abs( h - last );
 				last = h;
@@ -166,6 +179,8 @@ export function gridSize( world ) {
 	const { radius, heights } = WORLDS[ world ];
 	const metres = 2 * Math.PI * radius / heights.columns;
 	if ( metres >= 1000 ) return `${ String( Math.round( metres / 100 ) / 10 ).replace( /\.0$/, '' ) } km`;
+	// (Bennu's half a metre: "0.5 m", not "0 m".)
+	if ( metres < 10 ) return `${ Math.round( metres * 10 ) / 10 } m`;
 	return `${ Math.round( metres / 10 ) * 10 } m`;
 
 }
@@ -192,7 +207,9 @@ export function datumOf( world ) {
 
 	const { radius, level } = WORLDS[ world ];
 	const km = n => formatNumber( Math.round( n / 100 ) / 10 );
-	return FIND_DATA[ world ].datum.replace( '{radius}', km( radius ) ).replace( '{level}', level ? `${ km( level[ 0 ] ) } × ${ km( level[ 1 ] ) } km` : '' );
+	// A world under a kilometre across (Bennu) in metres: "254 × 236 m".
+	const size = ( ...n ) => n[ 0 ] < 1000 ? `${ n.map( v => formatNumber( Math.round( v ) ) ).join( ' × ' ) } m` : `${ n.map( km ).join( ' × ' ) } km`;
+	return FIND_DATA[ world ].datum.replace( '{radius}', km( radius ) ).replace( '{level}', level ? size( ...level ) : '' );
 
 }
 
@@ -220,7 +237,7 @@ export function heightLine( id ) {
 	// is 2 km lower than the summit 10 km off; a volcano's is its caldera): the height is the
 	// beacon's, and the highest ground round it is said too, so the line isn't read as the peak's.
 	const peak = ( find.kind === 'mountain' || find.kind === 'volcano' ) && measured.km && measured.high - measured.h >= PEAK_GAP;
-	line += peak ? ` at the beacon; the highest ground within ${ measured.km } km is ${ overUnder( measured.high ) }.` : '.';
+	line += peak ? ` at the beacon; the highest ground within ${ reach( measured.km ) } is ${ overUnder( measured.high ) }.` : '.';
 	if ( find.published ) line += ` ${ find.published.by } has it at ${ overUnder( find.published.h ) }; this map's ${ gridSize( find.world ) } cells average it to ${ overUnder( measured.h ) }.`;
 	return line;
 
@@ -231,7 +248,14 @@ export function reliefLine( id ) {
 
 	const measured = FIND_HEIGHTS[ id ];
 	if ( ! measured?.km ) return '';
-	return `Rises ${ formatNumber( measured.high - measured.low ) } m from its lowest to its highest point within ${ measured.km } km.`;
+	return `Rises ${ formatNumber( measured.high - measured.low ) } m from its lowest to its highest point within ${ reach( measured.km ) }.`;
+
+}
+
+// "60 km", or under a kilometre "30 m" (Bennu's finds).
+function reach( km ) {
+
+	return km < 1 ? `${ formatNumber( Math.round( km * 1000 ) ) } m` : `${ km } km`;
 
 }
 

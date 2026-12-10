@@ -11,7 +11,8 @@
 // driving close up. Over the Moon's sphere (LOLA's 1,737.4 km) and Mars's areoid (MOLA's, as the data
 // comes), as stored; on Vesta and Ceres over the world's `level` spheroid (worlds.js), as level.js's
 // levelRadius gives it, so the card and the data lens's scale bar give the same number there. Rounded
-// to 10 m: the grid is kilometres apart, so a metre would claim more than it knows.
+// to 10 m: the grid is kilometres apart, so a metre would claim more than it knows; on a world whose
+// heights are kept finer than a metre (Bennu's, half a metre apart), to the metre.
 //
 // For a find with a `relief` (km), also the lowest and highest ground within that distance of it, on
 // rings of 12 distances and 24 bearings, over the same level: the card's "Rises 5,800 m from its
@@ -30,8 +31,8 @@ const PUBLIC = new URL( '../drive/public/', import.meta.url );
 const heights = measure();
 const lines = Object.entries( heights ).map( ( [ id, value ] ) => `\t'${ id }': ${ JSON.stringify( value ).replace( /"(\w+)":/g, '$1: ' ).replace( /,/g, ', ' ).replace( /^{/, '{ ' ).replace( /}$/, ' }' ) },` );
 writeFileSync( OUT, `// Made by scripts/make-finds.mjs (run it again, don't edit this): each Discovery's height (m) in the
-// game's own height data, at its place, rounded to 10 m: over the Moon's 1,737.4 km sphere, Mars's
-// areoid, and Vesta's and Ceres's level spheroids (worlds.js's \`level\`). With a relief, the lowest
+// game's own height data, at its place, rounded to 10 m (Bennu's to 1 m): over the Moon's 1,737.4 km sphere, Mars's
+// areoid, and the lumpy worlds' level spheroids (worlds.js's \`level\`). With a relief, the lowest
 // and highest ground within \`km\` of it, over the same.
 
 export const FIND_HEIGHTS = {
@@ -51,6 +52,7 @@ function measure() {
 		if ( ! place ) throw new Error( `${ find.id } isn't a place on ${ find.world }` );
 		grounds[ find.world ] ??= groundOf( find.world );
 		const at = grounds[ find.world ];
+		const round = rounding( find.world );
 		const value = { h: round( at( place.lat, place.lon ) ) };
 		if ( find.relief ) {
 
@@ -115,8 +117,9 @@ function destination( lat, lon, bearing, distance, radius ) {
 
 }
 
-function round( h ) {
+function rounding( world ) {
 
-	return Math.round( h / 10 ) * 10;
+	const unit = ( WORLDS[ world ].heights.step ?? 1 ) < 1 ? 1 : 10;
+	return h => Math.round( h / unit ) * unit;
 
 }

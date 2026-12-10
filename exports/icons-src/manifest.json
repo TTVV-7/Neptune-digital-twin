@@ -105,6 +105,7 @@
   "achievements/phobos-half": "a slate grey leather journal with a small lumpy potato-shaped moon emblem, half its pages bookmarked",
   "achievements/phobos-book": "a thick slate grey atlas book with a lumpy grey moon and a rust red planet on its cover and gold corners",
   "finds/corona": "a round ring of raised ridges and troughs around a domed centre on brown rocky ground",
+  "finds/boulder": "a single big rounded rock boulder on a small square of rubble",
   "achievements/pluto-1": "a small white rover on pale cream nitrogen ice with red-brown icy mountains behind, a small grey moon hanging in a black sky",
   "achievements/pluto-10": "a small cream and red-brown planet with a bright pale heart shape on it and rover tyre tracks looping around it",
   "achievements/pluto-50": "a small cream and red-brown planet with a bright pale heart shape on it, wrapped in a golden laurel wreath",
@@ -119,6 +120,16 @@
   "achievements/enceladus-10": "Enceladus with a loop of tyre tracks round it (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
   "achievements/enceladus-50": "Enceladus in a golden laurel wreath (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
   "achievements/enceladus-half": "Enceladus with half a gold ring (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
-  "achievements/enceladus-book": "Enceladus in a gold ring (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)"
+  "achievements/enceladus-book": "Enceladus in a gold ring (drawn, not made with hi3D: scripts/make-enceladus-icons.mjs, from the Cassini map)",
+  "achievements/deimos-1": "Deimos in front of Mars (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the Viking map)",
+  "achievements/deimos-10": "Deimos with a loop of tyre tracks round it (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the Viking map)",
+  "achievements/deimos-50": "Deimos in a golden laurel wreath (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the Viking map)",
+  "achievements/deimos-half": "Deimos with half a gold ring (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the Viking map)",
+  "achievements/deimos-book": "Deimos in a gold ring (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the Viking map)",
+  "achievements/bennu-1": "Bennu with a gold sampler arm touching down on it (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the OSIRIS-REx mosaic)",
+  "achievements/bennu-10": "Bennu with a loop of tyre tracks round it (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the OSIRIS-REx mosaic)",
+  "achievements/bennu-50": "Bennu in a golden laurel wreath (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the OSIRIS-REx mosaic)",
+  "achievements/bennu-half": "Bennu with half a gold ring (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the OSIRIS-REx mosaic)",
+  "achievements/bennu-book": "Bennu in a gold ring (drawn, not made with hi3D: scripts/make-small-worlds-art.mjs, from the OSIRIS-REx mosaic)"
  }
 }

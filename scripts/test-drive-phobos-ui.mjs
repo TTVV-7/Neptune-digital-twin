@@ -91,7 +91,7 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.errors = [];
 	page.worlds = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
-	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
+	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus|deimos|bennu)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
 		page.outside.push( route.request().url() );
@@ -601,12 +601,15 @@ describe( 'World Drive\'s Phobos, by a link and from the keyboard', () => {
 			await page.locator( OPENER ).focus();
 			await page.keyboard.press( 'Enter' );
 			await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 60000 } );
-			assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.dataset.world ) ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus' ] );
+			assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.dataset.world ) ), [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ] );
 			assert.equal( await page.locator( '#orrery .orrery-worlds [role=radio][data-world="phobos"] .orrery-name' ).textContent(), 'Phobos' );
 			assert.equal( await page.locator( '#orrery .orrery-others [data-body="phobos"]' ).count(), 0 );
 			const tabs = () => page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( buttons => buttons.map( b => b.tabIndex ) );
 			await page.waitForFunction( () => document.activeElement?.dataset.world === 'earth' );
-			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
+			assert.deepEqual( await tabs(), [ 0, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1, - 1 ] );
+			await page.keyboard.press( 'ArrowLeft' );
+			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'bennu' );
+			await page.keyboard.press( 'ArrowLeft' );
 			await page.keyboard.press( 'ArrowLeft' );
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'enceladus' );
 			await page.keyboard.press( 'ArrowLeft' );
@@ -615,7 +618,7 @@ describe( 'World Drive\'s Phobos, by a link and from the keyboard', () => {
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'pluto' );
 			await page.keyboard.press( 'ArrowLeft' );
 			assert.equal( await page.evaluate( () => document.activeElement.dataset.world ), 'phobos' );
-			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, - 1, - 1, - 1, 0, - 1, - 1, - 1 ] );
+			assert.deepEqual( await tabs(), [ - 1, - 1, - 1, - 1, - 1, - 1, - 1, 0, - 1, - 1, - 1, - 1, - 1 ] );
 			await page.waitForFunction( () => ! document.querySelector( '#orrery .orrery-sheet' ).hidden );
 			assert.equal( await page.locator( '#orrery-sheet-name' ).textContent(), 'Phobos' );
 			// Its own gravity, far too weak to drive in, and the Moon's that it's driven in.

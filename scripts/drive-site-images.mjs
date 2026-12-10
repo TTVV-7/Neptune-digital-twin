@@ -228,6 +228,30 @@ const ENCELADUS_SHOTS = {
 	aladdin: { vehicle: 'muscle-car', look: 315 },
 	dunyazad: { vehicle: 'go-kart', look: 135 },
 };
+const DEIMOS_SHOTS = {
+	'sub-mars': { vehicle: 'muscle-car', look: 135 },
+	voltaire: { vehicle: 'go-kart', look: 315 },
+	swift: { vehicle: 'muscle-car', look: 135 },
+	leading: { vehicle: 'go-kart', look: 270 },
+	trailing: { vehicle: 'muscle-car', look: 90 },
+	'anti-mars': { vehicle: 'go-kart', look: 135 },
+	'south-hollow': { vehicle: 'muscle-car', look: 315 },
+	'north-pole': { vehicle: 'go-kart', look: 135 },
+};
+const BENNU_SHOTS = {
+	hokioi: { vehicle: 'go-kart', look: 135 },
+	'roc-saxum': { vehicle: 'muscle-car', look: 315 },
+	'benben-saxum': { vehicle: 'go-kart', look: 135 },
+	'simurgh-saxum': { vehicle: 'muscle-car', look: 90 },
+	minokawa: { vehicle: 'go-kart', look: 270 },
+	'tlanuwa-regio': { vehicle: 'muscle-car', look: 135 },
+	huhuk: { vehicle: 'go-kart', look: 315 },
+	bralgah: { vehicle: 'muscle-car', look: 135 },
+	alicanto: { vehicle: 'go-kart', look: 270 },
+	'thorondor-saxum': { vehicle: 'muscle-car', look: 315 },
+	'gullinkambi-saxum': { vehicle: 'go-kart', look: 135 },
+	wuchowsen: { vehicle: 'muscle-car', look: 135 },
+};
 // And what every one has, unless its own says otherwise: the field of view (°, driving's own); where
 // on the card the ride and the Earth are (rideAt, earthAt: across and up, -1 to 1, both on the
 // right, the words' side clear); how far the ride's turned from facing away from the camera (°);
@@ -241,7 +265,8 @@ const MOON_EARTH_HIGHEST = 56;
 // volcanoes and Valles Marineris; Vesta's Rheasilvia, its central peak on the limb; Ceres's Occator
 // and its bright spots; Mercury's Caloris; Venus's Atla Regio, Maat Mons among its volcanoes;
 // Phobos's Stickney, on the side that faces Mars; Pluto's heart; Charon's side facing Pluto, its
-// canyons and red north pole; Enceladus's tiger stripes, from over its southern half.
+// canyons and red north pole; Enceladus's tiger stripes, from over its southern half; Deimos's side
+// facing Mars; Bennu's Hokioi and Roc Saxum.
 const WORLD_CARDS = {
 	moon: { real: 'The real Moon, from NASA', gravity: 'A sixth of the gravity', shots: MOON_SHOTS, globe: { lat: 10, lon: 8, nearer: 0.9 } },
 	mars: { real: 'The real Mars, from NASA', gravity: '38% of the gravity', shots: MARS_SHOTS, globe: { lat: - 2, lon: - 88, nearer: 0.9 } },
@@ -253,6 +278,8 @@ const WORLD_CARDS = {
 	pluto: { real: 'The real Pluto, from NASA\'s New Horizons', gravity: '6% of the gravity', shots: PLUTO_SHOTS, globe: { lat: 15, lon: 175, nearer: 0.9 } },
 	charon: { real: 'The real Charon, from NASA\'s New Horizons', gravity: '2.9% of the gravity', shots: CHARON_SHOTS, globe: { lat: 25, lon: 20, nearer: 0.9 } },
 	enceladus: { real: 'The real Enceladus, from NASA\'s Cassini', gravity: '1.2% of the gravity', shots: ENCELADUS_SHOTS, globe: { lat: - 40, lon: 60, nearer: 0.9 } },
+	deimos: { real: 'The real Deimos, from NASA\'s MRO and Viking', gravity: 'Driven in the Moon\'s gravity', shots: DEIMOS_SHOTS, globe: { lat: 10, lon: 0, nearer: 0.9 } },
+	bennu: { real: 'The real Bennu, from NASA\'s OSIRIS-REx', gravity: 'Driven in the Moon\'s gravity', shots: BENNU_SHOTS, globe: { lat: 20, lon: 30, nearer: 0.9 } },
 };
 for ( const id of OFF_EARTH ) if ( ! WORLD_CARDS[ id ] ) throw new Error( `No cards for ${ id }: add it to WORLD_CARDS` );
 // The cards are photographs, which a PNG keeps large: under this many bytes each, fewer colours
