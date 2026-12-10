@@ -6,6 +6,7 @@ import { PLAYER } from './config.js';
 import { createDriveFx } from './drive-fx.js';
 import { PARACHUTE, PlaneMode, chuteSink, dropPull, dropTerminal } from './plane.js';
 import { createTyreTracks } from './drive-tracks.js';
+import { createDriveShadow } from './drive-shadow.js';
 import { HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from './drive-surface.js';
 
 // Race mode: drive a placed vehicle at highway speeds. Arcade physics rather than a simulation:
@@ -72,6 +73,9 @@ const LAND_SOFT = 2.5;
 const LAND_HARD = 5;
 // The cameras keep this far (m) in front of anything between them and the vehicle.
 const CAMERA_CLEARANCE = 0.4;
+// The road's buzz through the chase view at the ride's top speed (m the look point moves, 8 m out:
+// about a fifth of a degree), less below it (by the square of the share), none off the ground.
+const ROAD_BUZZ = 0.035;
 // ...and the chase camera this far outside the vehicle's own box, boom and all. With less room
 // than ROOM behind the vehicle (backed up to a wall) it looks on from above instead.
 const OWN_CLEARANCE = 0.3;
@@ -143,6 +147,16 @@ const LAND_NOD = - 0.15;
 const HIT_HITCH = 0.06;
 // Kart handling: the most it turns (°/s) at full lock, from walking pace to top speed.
 const KART_YAW = [ 150, 55 ];
+// Realistic driving (World Drive's pause-menu switch, `realistic`; never in a challenge's run): it
+// steers as a car does, by its turning circle (bicycle model: the turn rate is speed over wheelbase
+// times the tangent of the wheels' angle), with less lock the faster it goes (half of it at `fade`
+// m/s), the wheel turned at `steer` 1/s rather than snapped; its tyres hold at most `grip` g across
+// (times the ground's: the far worlds' dust), so a bend taken too fast runs wide, the tyres
+// squealing; and the way it travels follows its nose at `follow` 1/s. Space is a handbrake: the rear
+// steps out (its turn `handbrake` times as quick, travel following at `slide`) and it slows at
+// `drag` of its grip. Speeding up and braking are held to the tyres' grip too, and it rolls on when
+// let go of (`roll` m/s² and `air` per (m/s)²), slowed by the engine (`engine` m/s²).
+const REAL = { fade: 22, steer: 3.5, grip: 0.95, follow: 9, handbrake: 1.9, slide: 1.4, drag: 0.6, roll: 0.15, air: 0.0004, engine: 0.35 };
 // Drifts start above DRIFT_MIN m/s, with a hop of DRIFT_HOP m/s. They turn at DRIFT_YAW °/s
 // steering out of the turn to into it, and the way the kart travels follows its nose at
 // DRIFT_SLIP (1/s) while sliding, GRIP when not: sliding about 35° wide of its nose round a
@@ -387,6 +401,9 @@ export class Driver {
 		// With stunts: 'bounce' off walls (and from the ground into the air), or 'slide' along them (the
 		// tricks off ramps and jumps all the same). Changed at any time (main.js's trick mode).
 		this.walls = walls;
+		// Realistic driving (REAL), off unless an app turns it on.
+		this.realistic = false;
+		this.overGrip = 0;
 		this.water = water;
 		this.gravity = gravity;
 		// Ground facing up by less than this (its normal's up: cos of its steepness) is a wall, not a
@@ -524,6 +541,8 @@ export class Driver {
 
 		// With kart handling, Space without steering is a drift waiting for the steering, or a hop
 		// if it's let go at once (see release).
+		// Realistic driving: Space is the handbrake, held (see realSteer); no drift, no hop.
+		if ( code === 'Space' && this.realistic ) return;
 		if ( code === 'Space' && this.grounded && this.drift && this.steerInput() === 0 ) this.spaceTap = this.clock;
 		else if ( code === 'Space' && this.drift && this.chainable() ) this.startDrift( this.steerInput() );
 		else if ( code === 'Space' && this.grounded ) this.hop();
@@ -794,6 +813,8 @@ export class Driver {
 		this.lastBase = null;
 		// Its effects, with water's (drive-fx.js's pools of droplets, spray and foam) only for a ride
 		// that floats, the only one that throws any up: every other drives on water as on the ground.
+		// A soft shadow on the ground under it (World Drive's feel: with the effects).
+		this.shadow = this.booster || this.drift || this.launch ? createDriveShadow( this.models.group.parent ?? this.models.group, this ) : null;
 		this.fx = this.booster || this.drift || this.launch ? createDriveFx( this.models.group.parent ?? this.models.group, spec.fx, { water: !! this.water && this.floats, gravity: this.gravity, ...this.effects ? { effects: this.effects } : {}, ...this.dust ? { dust: this.dust } : {} } ) : null;
 
 		this.keys.clear();
@@ -833,6 +854,10 @@ export class Driver {
 		this.showCab( false );
 		this.fx?.dispose();
 		this.fx = null;
+		this.shadow?.dispose();
+		this.shadow = null;
+		this.scrub = 0;
+		this.pedal = 0;
 		this.supersonic = false;
 		this.warp = 0;
 		this.wheelspin = 0;
@@ -1019,6 +1044,8 @@ export class Driver {
 		const tricking = this.flying && !! this.air && this.airKey( 'Space' );
 		const throttle = ! tricking && ( keys.has( 'KeyW' ) || keys.has( 'ArrowUp' ) );
 		const brake = ! tricking && ( keys.has( 'KeyS' ) || keys.has( 'ArrowDown' ) );
+		// (For the engine's sound: 1 on the gas, -1 on the brake, 0 coasting.)
+		this.pedal = throttle ? 1 : brake ? - 1 : 0;
 		const steerInput = tricking ? 0 : this.steerInput();
 		const shift = keys.has( 'ShiftLeft' ) || keys.has( 'ShiftRight' );
 		// With the booster on, Shift fires it (see press); otherwise it boosts a little. F flies,
@@ -1033,7 +1060,11 @@ export class Driver {
 
 		// Speed. Boost raises the top speed by a third.
 		const top = spec.topSpeed * ( boost ? 4 / 3 : 1 ) / KMH;
-		if ( this.grounded || this.flying ) {
+		if ( this.realistic && this.grounded && ! this.flying ) {
+
+			this.realPedals( dt, { throttle, brake, boost, top } );
+
+		} else if ( this.grounded || this.flying ) {
 
 			if ( throttle && this.speed >= - 0.5 ) {
 
@@ -1103,6 +1134,8 @@ export class Driver {
 		const left = this.groundAt( this.east - fz * track, this.north + fx * track, look );
 		const right = this.groundAt( this.east + fz * track, this.north - fx * track, look );
 		const heights = [ front, rear ].filter( h => h !== null );
+		// The ground under it, for its shadow (drive-shadow.js): no rays of its own.
+		this.underfoot = heights.length ? Math.max( ...heights ) : null;
 
 		if ( this.flying ) {
 
@@ -1373,6 +1406,13 @@ export class Driver {
 	// the drift's length.
 	kartSteer( dt, steerInput ) {
 
+		if ( this.realistic ) {
+
+			this.realSteer( dt, steerInput );
+			return;
+
+		}
+
 		this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * 10 );
 		const space = this.keys.has( 'Space' );
 		if ( ! this.drifting && space && steerInput !== 0 && ( this.grounded || this.driftHop ) && this.speed > DRIFT_MIN ) this.startDrift( steerInput );
@@ -1433,6 +1473,81 @@ export class Driver {
 		// far wide of its nose it's travelling (35°, a drift's, is all of it).
 		const wide = Math.abs( ( ( this.heading - this.course ) % 360 + 540 ) % 360 - 180 );
 		this.sliding = surface && ! this.drifting ? Math.min( 1, Math.max( Math.abs( this.slip.extra ) / OVERSTEER.most, wide / 35 ) ) : 0;
+
+	}
+
+	// Realistic driving's gas and brake: no harder than the tyres' grip either way, and rolling on
+	// when let go of.
+	realPedals( dt, { throttle, brake, boost, top } ) {
+
+		const { spec } = this;
+		const grip = REAL.grip * ( this.surfaceOf?.()?.grip ?? 1 ) * GRAVITY * ( this.gravity ?? 1 );
+		if ( throttle && this.speed >= - 0.5 ) {
+
+			this.speed += Math.min( grip, spec.accel * ( boost ? 1.6 : 1 ) ) * Math.max( 0, 1 - ( this.speed / top ) ** 2 ) * dt;
+
+		} else if ( brake ) {
+
+			if ( this.speed > 0.5 ) this.speed -= Math.min( grip, spec.brake ) * dt;
+			else this.speed = Math.max( this.speed - Math.min( grip, spec.accel ) * 0.6 * dt, - spec.reverse / KMH );
+
+		} else if ( throttle ) {
+
+			this.speed += Math.min( grip, spec.brake ) * dt;
+
+		} else {
+
+			const drag = ( REAL.roll + REAL.engine + REAL.air * this.speed * this.speed ) * this.handling.drag * dt;
+			this.speed = Math.abs( this.speed ) <= drag ? 0 : this.speed - Math.sign( this.speed ) * drag;
+
+		}
+
+	}
+
+	// Realistic driving's steering (REAL): no drifts, no hop; a turning circle, a limit to grip and a
+	// handbrake.
+	realSteer( dt, steerInput ) {
+
+		const { handling } = this;
+		if ( this.drifting ) this.endDrift( false );
+		this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * REAL.steer );
+		const speed = Math.abs( this.speed );
+		const surface = this.surfaceOf?.() ?? null;
+		const g = GRAVITY * ( this.gravity ?? 1 );
+		const grip = REAL.grip * ( surface?.grip ?? 1 ) * g;
+		const handbrake = this.grounded && this.keys.has( 'Space' ) && speed > 1;
+		const angle = handling.lock * MathUtils.DEG2RAD * this.steer / ( 1 + ( speed / REAL.fade ) ** 2 );
+		let yaw = this.speed / this.wheelbase * Math.tan( angle );
+		// The most the tyres hold across (a = v × yaw): past it, it runs wide.
+		const most = speed > 0.5 ? grip / speed : Infinity;
+		this.overGrip = Math.abs( yaw ) > most ? Math.min( 1, ( Math.abs( yaw ) / most - 1 ) * 2 ) : 0;
+		yaw = MathUtils.clamp( yaw, - most, most );
+		if ( handbrake ) {
+
+			yaw *= REAL.handbrake;
+			this.speed -= Math.sign( this.speed ) * Math.min( speed, grip * REAL.drag * dt );
+			this.overGrip = Math.max( this.overGrip, Math.min( 1, speed / 8 ) );
+
+		}
+
+		let rate = yaw * MathUtils.RAD2DEG;
+		// Tracks: turning on the spot, as with kart handling.
+		if ( handling.pivot ) rate += ( this.speed < 0 ? - 1 : 1 ) * this.steer * handling.pivot * MathUtils.clamp( 1 - speed / PIVOT_FADE, 0, 1 );
+		if ( this.grounded ) this.heading += rate * dt;
+		if ( this.spin ) {
+
+			this.heading += this.spin * MathUtils.RAD2DEG * dt;
+			const left = Math.abs( this.spin ) - HIT_SPIN.decay * dt;
+			this.spin = left < 0.05 ? 0 : Math.sign( this.spin ) * left;
+
+		}
+
+		this.slip = { held: 0, extra: 0 };
+		const follow = ( handbrake ? REAL.slide : REAL.follow * ( surface?.grip ?? 1 ) ) * Math.max( 0.15, 1 - Math.abs( this.spin ) / 2 );
+		const slip = ( ( this.heading - this.course ) % 360 + 540 ) % 360 - 180;
+		this.course += slip * Math.min( 1, dt * follow );
+		const wide = Math.abs( ( ( this.heading - this.course ) % 360 + 540 ) % 360 - 180 );
+		this.sliding = surface ? Math.min( 1, Math.max( this.overGrip, wide / 35 ) ) : 0;
 
 	}
 
@@ -2127,7 +2242,10 @@ export class Driver {
 		const skids = !! this.tracksSurface?.skid;
 		const dusty = this.tracks && ! skids ? Math.max( this.sliding, this.drifting ? 1 : 0 ) : null;
 		// On the Earth's roads, how hard its tyres are scrubbing (0..1): a drift, a hit's spin, wheelspin.
-		const scrub = skids ? Math.max( this.drifting ? 1 : 0, Math.min( 1, Math.abs( this.spin ) / 2 ), this.wheelspin ?? 0 ) : 0;
+		const scrub = skids ? Math.max( this.drifting ? 1 : 0, Math.min( 1, Math.abs( this.spin ) / 2 ), this.wheelspin ?? 0, this.realistic ? this.overGrip ?? 0 : 0 ) : 0;
+		// (Heard too: the tyres' squeal, World Drive's engine-sound.js.)
+		this.scrub = this.grounded && ! this.flying && ! this.air && ! this.floats ? scrub : 0;
+		this.shadow?.update( this );
 		if ( this.tracks ) {
 
 			// Pressed into the dust behind its rear wheels while they're on it (not a hovercraft's skirt);
@@ -3266,6 +3384,15 @@ export class Driver {
 			_look.x += Math.sin( this.clock * 47 ) * this.shake;
 			_look.y += Math.sin( this.clock * 61 + 1 ) * this.shake * 0.7;
 			_look.z += Math.sin( this.clock * 53 + 2 ) * this.shake;
+
+		}
+
+		// On the road, a faint buzz through the view that grows with speed (felt, not seen as a shake).
+		if ( this.motion && this.grounded && ! this.flying && ! this.air && ! this.aircraft?.on ) {
+
+			const share = Math.min( 1.3, Math.abs( this.speed ) / ( this.spec.topSpeed / KMH ) );
+			const buzz = ROAD_BUZZ * share * share;
+			if ( buzz > 1e-4 ) _look.y += ( Math.sin( this.clock * 31 ) + 0.6 * Math.sin( this.clock * 19 + 2 ) ) * buzz;
 
 		}
 

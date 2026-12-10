@@ -623,6 +623,65 @@ fewer lines.
 `test-drive-live-ui.mjs` checks another's car lights and runs dry with their booster, and has a
 burst at each of their drift's charge levels and for its mini-turbo.
 
+### Engine and road sounds (since 2026-12-09)
+
+Driving has sound of its own besides the horns and the music (src/drive-app/engine-sound.js), all
+made with WebAudio as it plays, nothing to load:
+
+- **The engine**, revving through its gears with the speed (a short dip at each shift), louder and
+  brighter on the gas, burbling off it, screaming in a wheelspin or with its wheels off the ground.
+  Each ride has its kind: the go-kart a single buzzing cylinder, the muscle cars and the monster
+  truck a V8, the racers and the hypercar a high-revving howl, the trucks, the bus and every
+  construction ride a diesel with its clatter, the golf cart, the rover and the saucer an electric
+  whine, the hovercraft a fan's drone; anything else a straight six (the pickup).
+- **The tyres' squeal** while they scrub on the Earth's roads: a drift, a hit's spin, wheelspin
+  (the same `scrub` that lays the skid marks).
+- **The road's roar** under the tyres and **the wind** past the car, both growing with speed;
+  **the booster's roar** while it fires.
+- With no air (the Moon, Vesta, Ceres...) no wind and no squeal, and the engine heard only muffled.
+
+Silent on the globe, paused, during a rocket's liftoff and with the tab out of sight; its nodes are
+taken down after a moment of silence, so nothing runs while it's quiet. **Engine sounds** in the
+pause menu (kept in this browser, on unless switched off) turns it all off. On the dev server it's
+off unless a test asks for it (`window.worldDriveMusicTest`, as the music).
+
+### The car's shadow and the feel of speed (since 2026-12-09)
+
+Google's tiles are drawn as photographed and nothing casts a shadow on them, so the car looked
+pasted on. Now a soft, dark, rounded patch the size of its box lies on the ground under it
+(src/drive-shadow.js): tilted with it on the ground, level once it leaves it, fainter and wider the
+higher it goes, gone by 14 m up; none for the hovercraft on water. One quad, no rays of its own
+(it uses the ground the wheels already found, the Driver's `underfoot`).
+
+With **Camera effects** on: the view widens with speed, by up to 7° (from 40 km/h, all of it by
+220 km/h; overdrive's widening on top), and a faint buzz runs through the chase view on the road,
+growing with the square of the share of the ride's top speed (about a fifth of a degree at its top).
+
+`npm run test:drive-sound` tests both in node (a fake AudioContext stands in for the browser's).
+
+### Realistic driving (beta, since 2026-12-09)
+
+A pause-menu switch, **Realistic driving (beta)**, off unless turned on (kept in this browser), for
+a car that drives like a car rather than a kart (drive.js's `REAL`, `realSteer` and `realPedals`):
+
+- It **steers by its turning circle**: the turn rate is speed over wheelbase times the tangent of the
+  wheels' angle, with less lock the faster it goes (half at 22 m/s, about 80 km/h), and the wheel
+  turns over about a third of a second rather than snapping. At walking pace it creeps round a
+  wide arc instead of pivoting at up to 150°/s.
+- Its **tyres hold at most 0.95 g** across (less on the far worlds' dust, by their grip), so a bend
+  taken too fast runs wide, the tyres squealing and laying skid marks on the Earth: brake first.
+  Speeding up and braking are held to the same grip.
+- **Let go, it rolls on**: rolling resistance, air drag and engine braking (about 0.8 m/s² at
+  100 km/h; kart handling's about 1.1).
+- **Space is a handbrake**: held, the rear steps out (it swings round almost twice as quickly and
+  travels the way it was going a moment longer) and it slows. No drifts, no drift boosts, no hop;
+  the touch button says HANDBRAKE.
+- The booster, flying, the plane, stunts in the air and walls (Trick mode) are as they were.
+- **Never in a challenge's run**: its boards are the same car for everyone, so a run is always
+  kart handling.
+
+`npm run test:drive-realistic` tests it in node.
+
 ### Water
 
 Google's 3D tiles don't say what's water: a bay, a harbour or a river is just more ground in them,

@@ -143,6 +143,8 @@
     "test:drive-flight-ui": "node --test scripts/test-drive-flight-ui.mjs",
     "test:drive-hoops": "node --test scripts/test-drive-hoops.mjs",
     "test:drive-surface": "node --test scripts/test-drive-surface.mjs",
+    "test:drive-sound": "node --test scripts/test-drive-sound.mjs",
+    "test:drive-realistic": "node --test scripts/test-drive-realistic.mjs",
     "test:drive-wait-art": "node --test scripts/test-drive-wait-art.mjs",
     "test:drive-weather": "node --test scripts/test-drive-weather.mjs",
     "test:drive-weather-ui": "node --test scripts/test-drive-weather-ui.mjs",
