@@ -261,8 +261,10 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		parts.dome.scale.setScalar( camera.far * 0.9 );
 		parts.dome.rotation.y += ( answer?.wind ?? 0 ) * dt * 4e-4;
 		parts.dome.material.opacity = shown;
-		parts.dome.material.color.setScalar( lit );
-		_sky.set( look.sky[ 1 ] );
+		// (Darker as the day goes: base.shade, the time of day's, daylight.js.)
+		const shade = base.shade ?? 1;
+		parts.dome.material.color.setScalar( lit * shade );
+		_sky.set( look.sky[ 1 ] ).multiplyScalar( shade );
 		scene.background = scene.background?.isColor ? scene.background.lerp( _sky, shown ) : _sky.clone();
 		// Fog.
 		parts.fog.color.set( look.fog.colour );

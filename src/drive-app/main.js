@@ -15,6 +15,7 @@ import { EARTH, FALLBACK, FREE_EARTH_DROPS, FREE_OFF_EARTH, MOON, OFF_EARTH, isW
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
+import { createDaylight, patchNight } from './daylight.js';
 import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
 import { RUSH, storedCounts } from './find-rewards.js';
@@ -96,7 +97,7 @@ const LIVE_WORLDS = WORLD_IDS;
 const CAR_ORBIT = 0.75;
 const CAR_ORBIT_UNDER = 200;
 
-const SKY = new Color( 0x9fcbee );
+// (The sky near the ground on the Earth is the time of day's: daylight.js.)
 const SPACE = new Color( 0x070c16 );
 // Field of view on the globe, and driving; supersonic (drive.js), the view widens by this much more,
 // and a jolt (the booster lighting, the sonic boom) punches it wider still for a moment.
@@ -445,6 +446,8 @@ const _skimFrom = new Vector3();
 const _focus = new Vector3();
 const _sun = new Vector3();
 const _before = new Matrix4();
+const _carAt = new Vector3();
+const _carAhead = new Vector3();
 
 // key: the Maps key (none: our own globe of the Earth, and with no earthVisit either, the test pad);
 // left: free drives left today; visit: the visit's token, for posting scores; earthVisit: boot.js's
@@ -497,6 +500,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const camera = new PerspectiveCamera( GLOBE_FOV, window.innerWidth / window.innerHeight, 1, 1e8 );
 	const lights = addLights( scene );
 	const earthLight = { sun: lights.sun.position.clone(), intensity: lights.sun.intensity, sky: lights.hemisphere.intensity, colours: [ lights.hemisphere.color.clone(), lights.hemisphere.groundColor.clone() ] };
+	// The Earth's light as the time of day has it (daylight.js sets it every frame there), which the
+	// weather dims (weather.js): the sun's, the sky's, and how bright the day is.
+	const lightBase = { sun: earthLight.intensity, sky: earthLight.sky, shade: 1 };
 	// Space shows the page's starry background through the canvas; near the ground, the sky.
 	scene.background = null;
 
@@ -517,6 +523,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let earthAt = home;
 	useFastRaycast( earth );
 	scene.add( earth );
+	// Day and night on the Earth by the real sun (daylight.js): its night side, and its cities' lights,
+	// on our own Earth and (useTiles) on each of Google's tiles; the sky and the light while driving.
+	patchNight( testEarth.material );
+	const daylight = createDaylight( { earth, lights, base: lightBase, earthLight, toggle: $( 'pause' ).querySelector( '.daylight-toggle' ) } );
 	// Once Google's tiles are up (their first loads all in), our own Earth goes (see the frame loop).
 	let tilesUp = false;
 	// (The tiles' usual error target, which a plane flying fast raises: see the frame loop.)
@@ -525,6 +535,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	if ( ! key && ! earthVisit ) {
 
 		pad = createPlaceholderGround();
+		// (Its night too: daylight.js.)
+		pad.traverse( part => part.material && [ part.material ].flat().forEach( patchNight ) );
 		pad.visible = false;
 		scene.add( pad );
 		// On worlddrive.app there's always a Worker, so none answering means its settings didn't
@@ -618,7 +630,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		scene.add( tiles.group );
 		usualTileError = tiles.errorTarget;
 		// Each tile's material takes the live weather's shading (weather.js): a no-op with no weather.
-		tiles.addEventListener( 'load-model', ( { scene: model } ) => model.traverse( part => [ part.material ].flat().forEach( patchGround ) ) );
+		// And the day and night (daylight.js).
+		tiles.addEventListener( 'load-model', ( { scene: model } ) => model.traverse( part => [ part.material ].flat().forEach( material => {
+
+			patchGround( material );
+			patchNight( material );
+
+		} ) ) );
 		tiles.addEventListener( 'tiles-load-end', () => tilesUp ||= !! tiles.root && tiles.visibleTiles.size > 0 );
 		testEarth.scale.multiplyScalar( 1 - PICTURE_SINK / ellipsoid.radius.x );
 		earthBody.surface = tiles.group;
@@ -1229,7 +1247,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Live weather on the Earth, for supporters (weather.js): its look round the camera, its chip, the
 	// pause menu's two switches, and its wind for the Driver (never in a challenge's run).
 	const weather = createWeather( {
-		scene, camera, renderer, driver, lights, base: { sun: earthLight.intensity, sky: earthLight.sky }, supporter,
+		scene, camera, renderer, driver, lights, base: lightBase, supporter,
 		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
 		pause: $( 'pause' ), chip: $( 'drive-ui' ).querySelector( '.weather-chip' ), openPass,
 	} );
@@ -3548,11 +3566,20 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const turn = body().skyTurn;
 			scene.backgroundRotation.setFromQuaternion( turn ? _skyTurn.multiplyQuaternions( body().group.quaternion, turn ) : body().group.quaternion );
 			bodySky( altitude );
+			daylight.off();
+			globe.air.material.uniforms.lit.value = 0;
 
 		} else {
 
+			// The sky's colour by the time of day where the camera is (daylight.js: none at night, the
+			// stars showing), fading to space on the way up; the headlights on the road ahead of the car.
 			const space = MathUtils.smoothstep( altitude, ...SKY_BELOW );
-			scene.background = space < 1 ? sky.lerpColors( SKY, SPACE, space ) : null;
+			const pivot = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active ? state.entry?.pivot : null;
+			const car = pivot ? { position: pivot.getWorldPosition( _carAt ), ahead: enuToLocal( Math.sin( driver.heading * MathUtils.DEG2RAD ), Math.cos( driver.heading * MathUtils.DEG2RAD ), 0, _carAhead ) } : null;
+			const daySky = daylight.update( { camera, altitude, car } );
+			scene.background = daySky && space < 1 ? sky.lerpColors( daySky, SPACE, space ) : null;
+			globe.air.material.uniforms.sun.value.copy( daylight.way );
+			globe.air.material.uniforms.lit.value = daylight.on ? 1 : 0;
 
 		}
 
@@ -3759,7 +3786,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		models, driver, ground, panel, leaderboard: board,
-		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders, weather,
+		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders, weather, daylight,
 		get mode() {
 
 			return state.mode;
