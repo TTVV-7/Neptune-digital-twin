@@ -519,6 +519,9 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await sheet.locator( '.weather .weather-chip' ).textContent(), '12°C · Light rain · 30 km/h wind' );
 		assert.deepEqual( await sheet.locator( '.weather .sky b' ).allTextContents(), [ 'Clear', 'Clouds', 'Fog', 'Rain', 'Snow', 'Storms' ] );
 		assert.equal( await sheet.locator( '.weather .sky' ).first().evaluate( tile => getComputedStyle( tile ).backgroundImage.includes( 'gradient' ) ), true );
+		// World Drive Build, new: the pass's plan there (build-plans.js's LIMITS.supporter), with a link.
+		assert.match( ( await sheet.locator( '.perks > li.build' ).textContent() ).trim(), /^New[\s\S]*World Drive Build, unlocked[\s\S]*The whole library and sets, 5 saved projects, 50 3D map views a month, share links and Build with Claude\./ );
+		assert.equal( await sheet.locator( '.build .build-link' ).getAttribute( 'href' ), '/build/' );
 		// The Garage's real colours, a leaderboard row with the name in gold, and XP and drives as numbers.
 		assert.ok( await sheet.locator( '.garage .swatch' ).count() >= 20 );
 		assert.equal( await sheet.locator( '.board-row .gold-name' ).textContent(), 'You' );
@@ -830,6 +833,18 @@ describe( 'Supporter Pass, without it', () => {
 		assert.deepEqual( blocked.errors, [] );
 		await blocked.context().close();
 		await page.evaluate( () => localStorage.removeItem( 'world-drive.garage' ) );
+
+	} );
+
+	test( '?pass=build (World Drive Build\'s links) opens the pass, saying it unlocks Build, and leaves the address', async () => {
+
+		const linked = await newPage();
+		await openGlobe( linked, '?pass=build' );
+		const sheet = linked.locator( '#pass' );
+		await sheet.waitFor();
+		assert.equal( await sheet.locator( '.why' ).textContent(), 'The Supporter Pass unlocks World Drive Build too: one pass for the game and the site planner.' );
+		assert.equal( new URL( linked.url() ).searchParams.has( 'pass' ), false );
+		await linked.context().close();
 
 	} );
 

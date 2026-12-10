@@ -295,7 +295,8 @@ button.link {
 	margin: 8px 0 0;
 }
 
-.premium-dialog .buy {
+.premium-dialog .buy,
+.premium-dialog .pass-link {
 	display: inline-block;
 	padding: 8px 16px;
 	border-radius: 6px;
@@ -305,11 +306,17 @@ button.link {
 	text-decoration: none;
 }
 
-/* World Drive Build with buying hidden: just OK (premium.js). */
+/* World Drive Build: Get the Supporter Pass, and Not now with buying Build Pro hidden (premium.js). */
 .premium-dialog .ok-row {
 	display: flex;
 	justify-content: flex-end;
+	align-items: center;
+	gap: 8px;
 	margin-top: 12px;
+}
+
+.premium-dialog .ok-row button[hidden] {
+	display: none;
 }
 
 .premium-dialog .ok-row[hidden] {
@@ -318,10 +325,10 @@ button.link {
 
 .premium-dialog .ok-row button {
 	padding: 8px 20px;
-	border: 0;
+	border: 1px solid currentColor;
 	border-radius: 6px;
-	background: var( --accent );
-	color: #fff;
+	background: none;
+	color: inherit;
 	font: inherit;
 	font-weight: 600;
 	cursor: pointer;

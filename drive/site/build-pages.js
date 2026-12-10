@@ -271,7 +271,7 @@ function itemPage( item, category, taken ) {
 	];
 	if ( item.rowLength ) lines.push( `Placed as a row along a line (<b>Row</b> on its card), copies go ${ metres( item.rowLength ) } (${ feet( item.rowLength ) }) apart, joint to joint, as they stand on site.` );
 	if ( item.kind === 'tower-crane' ) lines.push( 'Its height under the hook (10 to 90 m) and jib working radius (20 to 80 m) are set in its panel once placed, so the size above is as it\'s first put down; a reach circle and a tail swing ring show on the ground. See <a href="/build/crane-placement/">crane placement</a>.' );
-	lines.push( item.free ? `It's one of the ${ LIMITS.free.items } everyday items on the free plan.` : 'It\'s in Build Pro\'s full library.' );
+	lines.push( item.free ? `It's one of the ${ LIMITS.free.items } everyday items on the free plan.` : 'It\'s in the full library, which comes with World Drive\'s Supporter Pass or Build Pro.' );
 	const madeFrom = item.credit
 		? `<p class="credit"><b>Model credit:</b> ${ item.credit.replace( /^<b>[^<]*<\/b>\s*\(<code>[^<]*<\/code>\):\s*/, '' ) }</p>`
 		: item.own ? '<p class="credit">The 3D model is World Drive Build\'s own.</p>' : '<p class="credit">The 3D model is built in code for World Drive Build at the size above.</p>';
@@ -495,7 +495,7 @@ function libraryHub( items, categories ) {
 		<h1>Construction equipment library</h1>
 		<p class="lede">${ commas( n ) } construction equipment and site models in ${ categories.length } categories, each at its real length, width and height. Place them on a 3D map of your site in World Drive Build to see what fits: trucks at the gate, a crane's reach, trailers in the compound, a fence round it all.</p>
 		<p><a class="go" href="/build/">Open World Drive Build</a></p>
-		<p class="note">${ LIMITS.free.items } everyday items are on the free plan (sign in with Google); Build Pro has the whole library.</p>
+		<p class="note">${ LIMITS.free.items } everyday items are on the free plan (sign in with Google); World Drive\'s Supporter Pass and Build Pro have the whole library.</p>
 	</section>
 	<section>
 		<h2>Categories</h2>

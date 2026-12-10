@@ -51,6 +51,12 @@ const PASS_BOOSTS = BOOSTS.filter( style => ! style.free ).length;
 const CHIP = { temp: 12, text: 'light rain', wind: 8.4 };
 const SKIES = [ [ 'clear', 'Clear' ], [ 'clouds', 'Clouds' ], [ 'fog', 'Fog' ], [ 'rain', 'Rain' ], [ 'snow', 'Snow' ], [ 'storm', 'Storms' ] ];
 const hex = n => `#${ n.toString( 16 ).padStart( 6, '0' ) }`;
+// What the pass brings to World Drive Build (worlddrive.app/build): its 'supporter' plan, as
+// src/build-plans.js's LIMITS.supporter and worker/drive/build.js's limitsOf have it (not imported,
+// to keep Build's code out of the game's): change them together.
+export const BUILD_PERK = 'The whole library and sets, 5 saved projects, 50 3D map views a month, share links and Build with Claude';
+// The line over the sheet when Build sent them here (/?pass=build).
+export const BUILD_WHY = 'The Supporter Pass unlocks World Drive Build too: one pass for the game and the site planner.';
 
 let sheet = null;
 // Called each time the sheet opens (main.js counts it for the play stats).
@@ -141,6 +147,7 @@ function build() {
 						<p class="weather-chip"></p>
 						<div class="skies"></div>
 					</li>
+					<li class="build"><span class="new">New</span><b>World Drive Build, unlocked</b><span>Plan real construction sites on the 3D map at worlddrive.app/build. ${ BUILD_PERK }.</span><a class="build-link" href="/build/" target="_blank" rel="noopener">Open World Drive Build</a></li>
 					<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
 					<li class="garage"><b>The whole Garage, now</b><span>Every look at once: ${ count( PASS_SWATCHES.length ).toLowerCase() } colours, finishes up to chrome, eight decals, rims, underglow, horns, ${ count( PASS_BOOSTS ).toLowerCase() } more boost styles (a galaxy, dragon fire...), flame colours and trails. Levels unlock some as you drive; the pass doesn't wait.</span><div class="swatches"></div><div class="finishes"></div></li>
 					<li class="xp"><b>+50% XP</b><span>Every level sooner, with its titles and level-only colours.</span><p class="xp-sample"><s>+46 XP</s> <b>+69 XP</b> · 1.4 km</p></li>

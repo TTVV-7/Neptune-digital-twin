@@ -349,7 +349,9 @@ test( 'a locked item or set opens Build Pro\'s dialog; signed out it asks to sig
 
 	} );
 	assert.equal( dialog.title, 'Build Pro' );
-	assert.match( dialog.lead, /is part of Build Pro/ );
+	assert.match( dialog.lead, /comes with World Drive's Supporter Pass \(the whole library and sets, 50 3D map views a month, 5 projects/ );
+	assert.match( dialog.lead, /or Build Pro\. Subscribe to Build Pro/ );
+	assert.equal( await page.evaluate( () => document.querySelector( '.premium-dialog .pass-link' ).getAttribute( 'href' ) ), '/?pass=build' );
 	assert.equal( dialog.price, 'US$5/month' );
 	assert.equal( dialog.signIn, true );
 	assert.doesNotMatch( dialog.lead, /unlimited|per seat/ );
@@ -499,8 +501,8 @@ test( 'the dashboard signed out: find a site, the two plans, and sign in to keep
 	} ) );
 	assert.equal( state.title, 'Where\'s the site?' );
 	assert.match( state.empty, /Sign in/ );
-	assert.deepEqual( state.plans, [ 'Free', 'Build Pro' ] );
-	assert.deepEqual( state.prices, [ 'Free', 'US$5/month' ] );
+	assert.deepEqual( state.plans, [ 'Free', 'Supporter Pass', 'Build Pro' ] );
+	assert.deepEqual( state.prices, [ 'Free', '', 'US$5/month' ] );
 	assert.match( state.example, /^\/build\/app\/\?at=49\.3054/ );
 	await shot( 'dashboard-signed-out' );
 
@@ -1194,7 +1196,7 @@ test( 'the dashboard while Build Pro isn\'t on sale: it opens soon', async () =>
 	await page.context().clearCookies();
 	await notOnSale( true );
 	await dashboard();
-	assert.deepEqual( await page.evaluate( () => [ ...document.querySelectorAll( '.compare-card .price' ) ].map( t => t.textContent ) ), [ 'Free', 'Opens soon' ] );
+	assert.deepEqual( await page.evaluate( () => [ ...document.querySelectorAll( '.compare-card .price' ) ].map( t => t.textContent ) ), [ 'Free', '', 'Opens soon' ] );
 	assert.equal( await page.isVisible( '.upgrade' ), false );
 	await signInAs( { sub: 'ui-soon', email: 'soon@example.com', name: 'Sue Soon' } );
 	await dashboard();
@@ -1250,20 +1252,22 @@ async function checkHiddenDialog( card ) {
 	await page.click( card );
 	await page.waitForSelector( '.premium-dialog[open]' );
 	const dialog = await hiddenDialog();
-	assert.match( dialog.text, /Build Pro/ );
-	assert.match( dialog.text, /isn't available to buy right now/ );
-	assert.match( dialog.text, /300 3D map views a month, 200 projects/ );
+	// Buying Build Pro hidden: the Supporter Pass (sold on World Drive), and nothing of Build Pro's.
+	assert.match( dialog.text, /^Supporter Pass/ );
+	assert.match( dialog.text, /World Drive's Supporter Pass, which brings the whole library and sets, 50 3D map views a month, 5 projects/ );
+	assert.doesNotMatch( dialog.text, /Build Pro|isn't available to buy/ );
 	assert.doesNotMatch( dialog.text, BUYING_WORDS );
 	assert.deepEqual( [ dialog.buying, dialog.signIn, dialog.price, dialog.ok, dialog.intervals ], [ false, false, false, true, false ] );
-	assert.equal( await page.evaluate( () => document.activeElement?.textContent ), 'OK' );
+	assert.equal( await page.evaluate( () => document.activeElement?.textContent ), 'Get the Supporter Pass', 'the pass, first' );
+	assert.equal( await page.evaluate( () => document.activeElement?.getAttribute( 'href' ) ), '/?pass=build' );
 	await page.click( '.premium-dialog .ok-row button' );
 	await page.waitForSelector( '.premium-dialog[open]', { state: 'detached' } ).catch( () => {} );
-	assert.equal( await page.evaluate( () => document.querySelector( '.premium-dialog' ).open ), false, 'OK closes it' );
+	assert.equal( await page.evaluate( () => document.querySelector( '.premium-dialog' ).open ), false, 'Not now closes it' );
 	return dialog;
 
 }
 
-test( 'buying hidden, the editor: a Pro item or set says it\'s part of Build Pro, with just OK', async () => {
+test( 'buying hidden, the editor: a Pro item or set says it comes with the Supporter Pass, with Not now', async () => {
 
 	await open();
 	assert.equal( await page.evaluate( () => window.twin.sidebar && true ), true );
@@ -1273,7 +1277,7 @@ test( 'buying hidden, the editor: a Pro item or set says it\'s part of Build Pro
 	assert.ok( cards.open.includes( 'traffic-cone' ) );
 	// Signed out: no sign-in to buy, no prices.
 	const signedOut = await checkHiddenDialog( '#library .card[data-item="crane-all-terrain"]' );
-	assert.match( signedOut.lead, /is part of Build Pro, which isn't available to buy right now/ );
+	assert.match( signedOut.lead, /comes with World Drive's Supporter Pass/ );
 	await checkHiddenDialog( '#library .card[data-set="set-concrete-pour"]' );
 	await shot( 'hidden-pro-dialog' );
 	// Signed in on the free plan: the same.
@@ -1296,9 +1300,9 @@ test( 'buying hidden, the dashboard: the plans and their limits, the views gauge
 		text: document.body.innerText,
 		buy: !! document.querySelector( '.go-pro, .upgrade .intervals' ),
 	} ) );
-	assert.deepEqual( out.plans, [ 'Free', 'Build Pro' ] );
+	assert.deepEqual( out.plans, [ 'Free', 'Supporter Pass' ], 'Build Pro, which can\'t be bought, isn\'t shown' );
 	assert.match( out.blurbs[ 0 ], /35 everyday site pieces, 15 3D map views a month, 1 saved project/ );
-	assert.match( out.blurbs[ 1 ], /300 3D map views a month, 200 projects/ );
+	assert.match( out.blurbs[ 1 ], /With World Drive's Supporter Pass: the whole library and sets, 50 3D map views a month, 5 projects/ );
 	assert.doesNotMatch( out.text, BUYING_WORDS );
 	assert.equal( out.buy, false );
 	await shot( 'hidden-dashboard-signed-out' );
@@ -1309,14 +1313,16 @@ test( 'buying hidden, the dashboard: the plans and their limits, the views gauge
 		tier: document.querySelector( '.plan-head .tier' ).textContent,
 		blurb: document.querySelector( '.plan-blurb' ).textContent,
 		views: document.querySelector( '.meter-value' ).textContent,
-		pro: document.querySelector( '.pro-includes' )?.textContent ?? '',
+		pass: document.querySelector( '.pass-offer' )?.textContent ?? '',
+		passLink: document.querySelector( '.pass-offer a' )?.getAttribute( 'href' ),
 		text: document.body.innerText,
 		buy: !! document.querySelector( '.go-pro, .upgrade .intervals, .manage' ),
 	} ) );
 	assert.equal( free.tier, 'Free' );
 	assert.match( free.blurb, /35 everyday site pieces, 15 3D map views a month, 1 saved project/ );
 	assert.match( free.views, /^\d+ \/ 15$/ );
-	assert.match( free.pro, /^Build Pro: the whole library and sets, 300 3D map views a month/ );
+	assert.match( free.pass, /^Supporter Pass: World Drive's pass brings the whole library and sets, 50 3D map views a month, 5 projects/ );
+	assert.equal( free.passLink, '/?pass=build' );
 	assert.doesNotMatch( free.text, BUYING_WORDS );
 	assert.equal( free.buy, false );
 	await shot( 'hidden-dashboard-free' );

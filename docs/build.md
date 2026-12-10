@@ -96,13 +96,25 @@ not in the sitemap): the editor (`/build/app/`), the account page and the legal 
 
 ## What people get
 
-| | Free | Build Pro | Owner |
-|---|---|---|---|
-| Who | anyone signed in with Google | a subscription bought through Stripe Checkout (US$5/month or US$50/year; only while `BUILD_SALES` is `on`), given by the owner (comps), or listed in `BUILD_EMAILS` | `ADMIN_EMAILS` (World Drive's owner) |
-| Library | 35 everyday items (`FREE_ITEMS` in `src/product.js`) | everything, sets included | everything |
-| 3D map views a month | 15 (`BUILD_FREE_MONTHLY`) | 300 (`BUILD_PRO_MONTHLY`) | unlimited, not counted |
-| Saved projects | 1 | 200 (`BUILD_LAYOUT_LIMIT`) | 200 |
-| Share links | no | yes (their viewers get the map on the owner's views) | yes |
+**The Supporter Pass in Build** (since 2026-12-09): World Drive's Supporter Pass brings Build's
+`supporter` plan, a taste of Pro that leaves room for Pro above it. It is the only way to more than
+the free plan that's on sale while `BUILD_SALES` is off, so with buying hidden the pages offer it
+alone (the dashboard's plan cards, its plan box, the account page, the editor's locked-item dialog,
+the MCP server and its authorize page), each linking to `/?pass=build`, which opens the game's pass
+sheet saying it unlocks Build (its **World Drive Build, unlocked** perk lists the same). Projects
+past 5 (or past 1, once a pass ends) are kept and open; only a new one is refused. Supporter views
+aren't held to `BUILD_FREE_DAILY`. Keep `src/build-plans.js`'s `LIMITS.supporter`,
+`src/drive-app/pass.js`'s `BUILD_PERK` and `limitsOf()` in step.
+
+| | Free | Supporter Pass | Build Pro | Owner |
+|---|---|---|---|---|
+| Who | anyone signed in with Google | an account with World Drive's Supporter Pass (for good, monthly, or a day pass's 24 hours; `supporter.js`'s `isSupporter`), bought on the game's pass sheet (`/?pass=build` opens it) | a subscription bought through Stripe Checkout (US$5/month or US$50/year; only while `BUILD_SALES` is `on`), given by the owner (comps), or listed in `BUILD_EMAILS` | `ADMIN_EMAILS` (World Drive's owner) |
+| Library | 35 everyday items (`FREE_ITEMS` in `src/product.js`) | everything, sets included | everything, sets included | everything |
+| 3D map views a month | 15 (`BUILD_FREE_MONTHLY`) | 50 (`BUILD_SUPPORTER_MONTHLY`) | 300 (`BUILD_PRO_MONTHLY`) | unlimited, not counted |
+| Saved projects | 1 | 5 (`BUILD_SUPPORTER_LAYOUTS`) | 200 (`BUILD_LAYOUT_LIMIT`) | 200 |
+| Share links | no | yes | yes (their viewers get the map on the owner's views) | yes |
+| Build with Claude | no | yes | yes | yes |
+| Company logo | no | no | yes | yes |
 
 - **A 3D map view** is a page load that's handed the Maps key: one billed Google 3D tiles session
   (about US$0.006). Signed out, or past the month's views, the page opens on flat ground and says

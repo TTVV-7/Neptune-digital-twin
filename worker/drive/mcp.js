@@ -1,6 +1,6 @@
 import { HttpError, json, randomToken } from '../http.js';
 import { bearerAccount } from './oauth.js';
-import { ACCOUNT_BYTES, LOG_KEEP_MS, blankColumn, countView, limitsOf, mayView, planOf } from './build.js';
+import { ACCOUNT_BYTES, LOG_KEEP_MS, blankColumn, countView, mayView, planOf, projectLimit, projectLimitMessage } from './build.js';
 import { salesOn } from './billing.js';
 import { search } from './search.js';
 import { VIEW_PIXELS, base64, siteView, tilesKey } from './site-view.js';
@@ -486,8 +486,8 @@ async function call( context, params ) {
 	const { env, account, now } = context;
 	// With buying hidden (BUILD_SALES not 'on', billing.js) it says so plainly, with nowhere to buy.
 	if ( ( await planOf( env, account ) ).tier === 'free' ) return text( salesOn( env )
-		? 'World Drive Build\'s Claude connector comes with Build Pro. Upgrade at https://worlddrive.app/build/ and try again.'
-		: 'World Drive Build\'s Claude connector is part of Build Pro, which this account isn\'t on. Build Pro isn\'t available to buy right now.', true );
+		? 'World Drive Build\'s Claude connector comes with World Drive\'s Supporter Pass (https://worlddrive.app/?pass=build) or Build Pro (https://worlddrive.app/build/). Get one and try again.'
+		: 'World Drive Build\'s Claude connector comes with World Drive\'s Supporter Pass, which this account doesn\'t have. Get it at https://worlddrive.app/?pass=build and try again.', true );
 	const hourly = Number.isFinite( Number( env.MCP_HOURLY ) ) && env.MCP_HOURLY !== undefined && env.MCP_HOURLY !== '' ? Number( env.MCP_HOURLY ) : 300;
 	const used = ( await env.DB.prepare( 'SELECT COUNT(*) AS n FROM mcp_calls WHERE account_id = ? AND at > ?' ).bind( account.id, now - 3600 * 1000 ).first() )?.n ?? 0;
 	if ( used >= hourly ) return text( `That's ${ hourly } changes this hour, the most an account makes. Try again later.`, true );
@@ -743,14 +743,14 @@ async function createProject( context, args ) {
 	const plan = await planOf( env, account );
 	// The same limits as a project made in the editor (build.js's createLayout): a blank site is a
 	// project like any other.
-	const most = plan.tier === 'free' ? 1 : limitsOf( env ).layouts;
+	const most = projectLimit( env, plan.tier );
 	const given = value => value !== undefined && value !== null;
 	if ( given( args.datum ) && given( args.datum_el ) && Number( args.datum ) !== Number( args.datum_el ) ) throw new ToolError( 'datum and datum_el are the same thing: give one' );
 	const datumArg = given( args.datum ) ? args.datum : args.datum_el;
 	const datum = ! given( datumArg ) ? null : saveDatum( { el: number( datumArg, 'datum (the site point\'s EL, m)', { min: - DATUM_RANGE, max: DATUM_RANGE } ) } );
 	const layout = { version: 2, site: place, lat, lon, ...blank ? { blank } : {}, items: [], extras: datum ? { datum } : {} };
 	const { count, bytes } = await env.DB.prepare( 'SELECT COUNT(*) AS count, COALESCE( SUM( LENGTH( data ) ), 0 ) AS bytes FROM build_layouts WHERE account_id = ?' ).bind( account.id ).first();
-	if ( count >= most ) throw new ToolError( 'The account has as many projects as it can. Delete some in the editor first.' );
+	if ( count >= most ) throw new ToolError( projectLimitMessage( env, plan.tier ) );
 	if ( bytes + JSON.stringify( layout ).length > ACCOUNT_BYTES ) throw new ToolError( 'The account is full. Delete some projects in the editor first.' );
 	const id = randomToken( 12 );
 	await env.DB.prepare( 'INSERT INTO build_layouts ( id, account_id, site, name, data, created_at, updated_at, lat, lon ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ? )' )

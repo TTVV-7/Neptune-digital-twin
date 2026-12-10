@@ -1,7 +1,7 @@
 import '../build-home/style.css';
 import './style.css';
 import { robotCheck, send } from '../drive-app/api.js';
-import { NOT_FOR_SALE, PLANS, salesHidden } from '../build-plans.js';
+import { PASS_LINK, PLANS, salesHidden } from '../build-plans.js';
 import { PASSWORD_MAX_BYTES, PASSWORD_MIN, cleanUsername, passwordProblem } from '../drive-app/password-rules.js';
 
 // World Drive Build's account page (worlddrive.app/build/account/, drive/build/account/index.html,
@@ -636,6 +636,12 @@ function showBilling() {
 
 		body.append( paragraph( 'Build Pro.' ) );
 
+	} else if ( plan.tier === 'supporter' ) {
+
+		body.append( paragraph( `${ PLANS.supporter.blurb } It's billed in World Drive, with the pass.` ) );
+		body.append( sentence( 'hint', 'Manage or cancel the pass from ', [ 'World Drive', PASS_LINK ], '. Projects past the free plan\'s one are kept if the pass ends.' ) );
+		if ( ! hidden ) body.append( paragraph( `Build Pro: ${ PLANS.pro.blurb }` ), buy( billing ) );
+
 	}
 
 	if ( billing.portal ) {
@@ -663,10 +669,11 @@ function showBilling() {
 	if ( plan.tier === 'free' ) {
 
 		if ( plan.status && ENDED[ plan.status ] ) body.append( paragraph( `Your Build Pro subscription was ${ ENDED[ plan.status ] }. You're on the free plan.`, 'notice' ) );
-		body.append( paragraph( `Free: ${ PLANS.free.blurb } Build Pro: ${ PLANS.pro.blurb }` ) );
-		if ( hidden ) body.append( paragraph( NOT_FOR_SALE, 'hint' ) );
-		else body.append( buy( billing ) );
-		body.append( paragraph( 'Back on the free plan, projects past the first are kept and never deleted, and you can still open and edit them; a new one past the free plan\'s limit needs Build Pro.', 'hint' ) );
+		body.append( paragraph( `Free: ${ PLANS.free.blurb } ${ PLANS.supporter.blurb }` ) );
+		body.append( wrap( 'div', Object.assign( el( 'a', 'button', 'Get the Supporter Pass' ), { href: PASS_LINK } ) ) );
+		if ( ! hidden ) body.append( paragraph( `Build Pro: ${ PLANS.pro.blurb }` ) );
+		if ( ! hidden ) body.append( buy( billing ) );
+		body.append( paragraph( `Back on the free plan, projects past the first are kept and never deleted, and you can still open and edit them; a new one past the free plan's limit needs the Supporter Pass${ hidden ? '' : ' or Build Pro' }.`, 'hint' ) );
 
 	}
 
@@ -769,7 +776,7 @@ async function welcomeBack() {
 
 	for ( let i = 0; i < 10; i ++ ) {
 
-		if ( me?.plan && me.plan.tier !== 'free' ) {
+		if ( me?.plan && ( me.plan.tier === 'pro' || me.plan.tier === 'owner' ) ) {
 
 			if ( i > 0 ) await load();
 			toast( 'Build Pro is on. Thanks for subscribing!' );
@@ -829,7 +836,7 @@ function showBranding() {
 
 	const body = $( 'branding-body' );
 	body.replaceChildren( el( 'h3', '', 'Company logo' ) );
-	if ( me.plan.tier === 'free' ) {
+	if ( me.plan.tier !== 'pro' && me.plan.tier !== 'owner' ) {
 
 		body.append( paragraph( 'With Build Pro, your logo goes on the trucks, machines and trailers in your projects, and on your share links.' ) );
 		return;
@@ -914,7 +921,7 @@ function showApps() {
 
 	}, 'link' ) );
 	body.replaceChildren( paragraph( me.plan.tier === 'free'
-		? 'With Build Pro, Claude can lay out your sites for you: add this address as a custom connector in Claude (Settings, Connectors).'
+		? 'With the Supporter Pass (or Build Pro), Claude can lay out your sites for you: add this address as a custom connector in Claude (Settings, Connectors).'
 		: 'Add this address as a custom connector in Claude (Settings, Connectors), then ask it to lay out a site. Each app you allow is listed here.' ), code );
 
 	const { connections, lastCall } = account;
@@ -972,7 +979,7 @@ function showLinks() {
 	body.replaceChildren( paragraph( 'Anyone with a project\'s link can open it, read-only, on the 3D map (counted on your views). Revoke a link and it stops working at once; sharing again makes a new one.' ) );
 	if ( ! shares.length ) {
 
-		body.append( paragraph( me.plan.tier === 'free' ? 'Share links come with Build Pro.' : 'None of your projects is shared. Share one from the editor\'s Projects.', 'hint' ) );
+		body.append( paragraph( me.plan.tier === 'free' ? 'Share links come with the Supporter Pass or Build Pro.' : 'None of your projects is shared. Share one from the editor\'s Projects.', 'hint' ) );
 		return;
 
 	}

@@ -33,7 +33,7 @@ import { createScreenFx } from './screen-fx.js';
 import { createWater } from './water.js';
 import { createSea, lakeShore, lakesNear, seaLevel, seaLevelNow, waterAt, waterAtNow } from './sea.js';
 import { setUpLeaderboard } from './leaderboard.js';
-import { buyArea, onPassOpen, openPass } from './pass.js';
+import { BUILD_WHY, buyArea, onPassOpen, openPass } from './pass.js';
 import { fillAccountArea, fillBuyArea, linkPlayer, onLinked, setUpSupporter } from './supporter.js';
 import { setUpMePanel } from './me-panel.js';
 import { isPro, onProChange } from './pro.js';
@@ -1533,6 +1533,18 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const url = new URL( location.href );
 		url.searchParams.delete( 'worlds' );
 		history.replaceState( history.state, '', url );
+
+	}
+
+	// ?pass (World Drive Build's links to the pass: ?pass=build): the Supporter Pass's sheet, open
+	// from the start, saying it unlocks Build when Build sent them; then it's out of the address.
+	const passLink = new URLSearchParams( location.search ).get( 'pass' );
+	if ( passLink !== null ) {
+
+		const url = new URL( location.href );
+		url.searchParams.delete( 'pass' );
+		history.replaceState( history.state, '', url );
+		openPass( passLink === 'build' ? BUILD_WHY : '' );
 
 	}
 

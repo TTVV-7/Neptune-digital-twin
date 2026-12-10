@@ -335,6 +335,19 @@ dialog#pass {
 	color: var( --muted );
 }
 
+/* World Drive Build: new, with a link to it. */
+#pass .build {
+	background: linear-gradient( 160deg, rgba( 255, 179, 0, 0.18 ), var( --chip ) 70% );
+}
+
+#pass .build-link {
+	align-self: flex-start;
+	margin-top: 4px;
+	font-size: 13px;
+	font-weight: 700;
+	color: var( --gold );
+}
+
 /* Live weather: new, the game's own chip, and a tile for each condition in its sky's colours. */
 #pass .weather {
 	background: linear-gradient( 160deg, rgba( 47, 111, 214, 0.22 ), var( --chip ) 70% );

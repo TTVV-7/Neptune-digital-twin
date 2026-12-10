@@ -210,6 +210,8 @@ function workerVars( extra = {} ) {
 		BUILD_FREE_MONTHLY: String( FREE_MONTHLY ),
 		BUILD_FREE_DAILY: String( FREE_DAILY ),
 		BUILD_PRO_MONTHLY: '50',
+		BUILD_SUPPORTER_MONTHLY: '20',
+		BUILD_SUPPORTER_LAYOUTS: '3',
 		BUILD_EMAILS: 'tester@example.com',
 		ADMIN_EMAILS: 'boss@example.com',
 		...extra,
@@ -490,12 +492,34 @@ describe( 'World Drive Build', () => {
 
 	} );
 
-	test( 'a Supporter Pass isn\'t Build Pro', async () => {
+	test( 'a Supporter Pass brings the supporter plan: the library, a few projects, share links, its own views, no logo', async () => {
 
 		const fan = await signIn( { sub: 'fan-1', email: 'fan@example.com', name: 'Fay Fan' } );
+		assert.equal( ( await call( '/build/api/me', { cookie: fan.cookie } ) ).json.plan.tier, 'free', 'free before the pass' );
 		await webhook( checkout( 's1', { link: 'plink_pass000000000000000001', reference: String( accountId( 'fan@example.com' ) ), subscription: null } ) );
 		assert.equal( ( await call( '/api/me', { cookie: fan.cookie } ) ).json.supporter, true );
-		assert.equal( ( await call( '/build/api/me', { cookie: fan.cookie } ) ).json.plan.tier, 'free' );
+		const me = await call( '/build/api/me', { cookie: fan.cookie } );
+		assert.equal( me.json.plan.tier, 'supporter' );
+		assert.equal( me.json.premium.unlocked, true, 'the whole library' );
+		assert.equal( me.json.plan.layouts, 3, 'BUILD_SUPPORTER_LAYOUTS' );
+		assert.equal( me.json.plan.views.limit, 20, 'BUILD_SUPPORTER_MONTHLY' );
+		const made = [];
+		for ( const name of [ 'One', 'Two', 'Three' ] ) {
+
+			const res = await call( '/build/api/layouts', { method: 'POST', body: { site: 'Test site', name, data: LAYOUT }, cookie: fan.cookie } );
+			assert.equal( res.status, 201, res.text );
+			made.push( res.json );
+
+		}
+
+		const fourth = await call( '/build/api/layouts', { method: 'POST', body: { site: 'Test site', name: 'Four', data: LAYOUT }, cookie: fan.cookie } );
+		assert.equal( fourth.status, 403 );
+		assert.match( fourth.json.error, /Supporter Pass saves 3 projects/ );
+		const share = await call( `/build/api/layouts/${ made[ 0 ].id }/share`, { method: 'POST', cookie: fan.cookie } );
+		assert.equal( share.status, 200, share.text );
+		const logo = await call( '/build/api/logo', { method: 'PUT', cookie: fan.cookie, body: { image: 'data:image/png;base64,iVBORw0KGgo=' } } );
+		assert.equal( logo.status, 403, 'the company logo stays Build Pro\'s' );
+		for ( const { id } of made ) assert.equal( ( await call( `/build/api/layouts/${ id }`, { method: 'DELETE', cookie: fan.cookie } ) ).status, 204 );
 
 	} );
 

@@ -38,7 +38,7 @@ export const GUIDES = [
 			<li><b>Check deliveries.</b> Place the trucks you expect, from a pickup to a tri-tri or a lowboy with an excavator on it, at the gate and in the street to see if they fit. You can also get into a vehicle (<kbd>V</kbd>) and drive it round as a rough check; it isn't a swept-path analysis.</li>
 			<li><b>Plan waste and the environment.</b> <a href="/build/library/waste/">Roll-off bins and skips</a>, concrete washouts, silt fence and a stabilized construction entrance from <a href="/build/library/environmental-erosion-control/">environmental and erosion control</a>.</li>
 			<li><b>Mark it up.</b> Dimensions, arrows and notes (red for hazards, amber for caution, blue for information). Put phases on drawing layers in the Show panel and switch them on and off, and lock what's settled.</li>
-			<li><b>Print it and share it.</b> <b>Print</b> makes a PDF at a true scale (1:50 to 1:1000 on A3, A1, Arch D or Tabloid) with a title block, north arrow and scale bar. With Build Pro you can send a view-only link that opens without an account.</li>
+			<li><b>Print it and share it.</b> <b>Print</b> makes a PDF at a true scale (1:50 to 1:1000 on A3, A1, Arch D or Tabloid) with a title block, north arrow and scale bar. With the Supporter Pass or Build Pro you can send a view-only link that opens without an account.</li>
 		</ol>
 	</section>
 	<section>
@@ -55,11 +55,11 @@ export const GUIDES = [
 		<p>Build is a planning aid: a fast way to work out and show where things go. It doesn't check a plan against your local rules, permits or a site's engineering, and its sizes are for planning, so check the real equipment's dimensions before you rely on a tight fit.</p>
 	</section>`,
 		faq: [
-			[ 'Is World Drive Build free?', 'You can start free: sign in with Google for one saved project, 35 everyday items (fence panels, barriers, cones, site trailers, a container, toilets, bins, a pickup, a dump truck and a few earthmoving machines) and 15 3D map views a month. Build Pro adds the whole library and sets, more map views, more projects and share links.' ],
+			[ 'Is World Drive Build free?', 'You can start free: sign in with Google for one saved project, 35 everyday items (fence panels, barriers, cones, site trailers, a container, toilets, bins, a pickup, a dump truck and a few earthmoving machines) and 15 3D map views a month. World Drive\'s Supporter Pass adds the whole library and sets, 5 projects, 50 map views a month and share links; Build Pro adds more.' ],
 			[ 'Can I print a site logistics plan to scale?', 'Yes. Print makes a PDF at a true scale, from 1:50 to 1:1000, on A3, A1, Arch D or Tabloid paper, with a title block, a north arrow, a scale bar and any sections you pick. 10 m at 1:100 measures 100 mm on the page.' ],
 			[ 'Can I use my own site plan drawing?', 'Yes. Import a DXF, a DWG (converted to DXF for you) or a vector PDF and it is laid over the map as an underlay, with its layers, so you can plan and trace over it.' ],
 			[ 'What if the site has no address yet?', 'Start on a blank site: plain ground with a metre grid and north up, flat or on a gentle slope. Everything else works the same, and you can move the project to a real address later.' ],
-			[ 'Who can see my plan?', 'Projects are saved to your account. With Build Pro you can share a view-only link; whoever opens it needs no account and can\'t change anything.' ],
+			[ 'Who can see my plan?', 'Projects are saved to your account. With the Supporter Pass or Build Pro you can share a view-only link; whoever opens it needs no account and can\'t change anything.' ],
 		],
 		items: [ 'office-trailer-10x40', 'container-20', 'porta-potty', 'fence-panel', 'rolloff-20', 'tower-crane', 'dump-truck-tandem', 'light-tower' ],
 		categories: [ 'Site trailers & containers', 'Barriers & fencing', 'Site services', 'Waste', 'Vehicles' ],
@@ -197,7 +197,7 @@ export const GUIDES = [
 			<li><b>Lay out the work zone.</b> From <a href="/build/library/traffic-control/">traffic control</a>: cones, drums, Type III barricades, signs on portable stands, an arrow board or message board trailer, a portable traffic signal or AFAD, flaggers, and a truck-mounted attenuator.</li>
 			<li><b>Check lane widths.</b> A dimension (aligned, or linear east-west or north-south) measures a lane or a footway; the Measure tool reads lengths along a path, such as a taper.</li>
 			<li><b>Mark it up.</b> Arrows for the way traffic and people go, notes in red for hazards and amber for caution, and each stage of the work on its own drawing layer.</li>
-			<li><b>Print or share.</b> A print sheet at 1:100 or 1:200 with a title block, or a view-only link with Build Pro.</li>
+			<li><b>Print or share.</b> A print sheet at 1:100 or 1:200 with a title block, or a view-only link with the Supporter Pass or Build Pro.</li>
 		</ol>
 	</section>
 	<section>

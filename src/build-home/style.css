@@ -156,7 +156,7 @@ button, input {
 	color: var( --muted );
 }
 
-.plan-pill.tier-pro, .plan-pill.tier-owner {
+.plan-pill.tier-pro, .plan-pill.tier-owner, .plan-pill.tier-supporter {
 	color: var( --safety );
 	border-color: var( --safety );
 }
@@ -544,7 +544,7 @@ h2 {
 	font-size: 22px;
 }
 
-.tier-pro, .tier-owner {
+.tier-pro, .tier-owner, .tier-supporter {
 	color: var( --safety );
 }
 
@@ -595,22 +595,22 @@ h2 {
 	color: var( --muted );
 }
 
-.upgrade {
+.upgrade, .pass-offer {
 	display: grid;
 	gap: 6px;
 }
 
-.upgrade .button {
+.upgrade .button, .pass-offer .button {
 	text-align: center;
 }
 
-.upgrade p {
+.upgrade p, .pass-offer p {
 	margin: 0;
 	font-size: 14px;
 	color: var( --muted );
 }
 
-.upgrade p strong {
+.upgrade p strong, .pass-offer p strong {
 	color: var( --ink );
 }
 
@@ -641,8 +641,12 @@ h2 {
 	border: 1px solid var( --line );
 }
 
-.compare-pro {
+.compare-pro, .compare-supporter {
 	border-color: rgba( 255, 214, 10, 0.5 );
+}
+
+.compare-card .plain-link {
+	grid-column: 1 / -1;
 }
 
 .compare-card .price {

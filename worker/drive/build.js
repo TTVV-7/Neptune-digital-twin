@@ -1,7 +1,7 @@
 import { HttpError, checkSameOrigin, cleanText, isObject, json, jsonText, noContent, randomToken, readJson } from '../http.js';
 import { accountById, currentAccount, signIn, signOut } from './accounts.js';
 import { isAdmin } from './admin.js';
-import { buildPlan } from './supporter.js';
+import { buildPlan, isSupporter } from './supporter.js';
 import { billingFor, postCheckout, postPortal, priceLabels, salesOn } from './billing.js';
 import { googleClientId } from './settings.js';
 import { deleteAccount, disconnectClient, exportAccount, getAccount } from './build-account.js';
@@ -23,6 +23,12 @@ import { dwgToDxf } from './dwg.js';
 //          or yearly; supporter.js's webhook keeps it), given by the owner on the admin page
 //          (build_comps), or BUILD_EMAILS (comma-separated, testers): the whole library,
 //          BUILD_LAYOUT_LIMIT projects (200), share links, and BUILD_PRO_MONTHLY views (300)
+//   supporter  an account with World Drive's Supporter Pass (supporter.js's isSupporter: for good,
+//          monthly, or for the 24 hours of a day pass) that isn't on Pro: the whole library and
+//          sets, BUILD_SUPPORTER_LAYOUTS projects (5), share links, Build with Claude, and
+//          BUILD_SUPPORTER_MONTHLY views (50); not the company logo, which stays Pro's. Its views
+//          aren't held to BUILD_FREE_DAILY. Projects saved beyond 5 while on Pro (or kept from
+//          the pass once it's ended) stay and open; only making a new one is refused.
 //   owner  an account in ADMIN_EMAILS (World Drive's owner, admin.js): everything, never counted
 //
 // A 3D map view is a page that's handed the Maps key (GET config): one billed Google 3D tiles
@@ -186,11 +192,47 @@ export function limitsOf( env ) {
 		proMonthly: number( env.BUILD_PRO_MONTHLY, 300 ),
 		freeDaily: number( env.BUILD_FREE_DAILY, 200 ),
 		layouts: number( env.BUILD_LAYOUT_LIMIT, LAYOUT_LIMIT ),
+		supporterMonthly: number( env.BUILD_SUPPORTER_MONTHLY, 50 ),
+		supporterLayouts: number( env.BUILD_SUPPORTER_LAYOUTS, 5 ),
 	};
 
 }
 
-// A signed-in account's plan at `now` (ms): { tier: 'owner', 'pro' or 'free', subscribed, status,
+// The most projects a plan saves: 1 free, BUILD_SUPPORTER_LAYOUTS with the Supporter Pass,
+// BUILD_LAYOUT_LIMIT on Pro and for the owner.
+export function projectLimit( env, tier ) {
+
+	const limits = limitsOf( env );
+	return tier === 'free' ? 1 : tier === 'supporter' ? limits.supporterLayouts : limits.layouts;
+
+}
+
+// A plan's 3D map views a month (null for the owner's: never counted).
+export function monthlyViews( env, tier ) {
+
+	const limits = limitsOf( env );
+	return tier === 'owner' ? null : tier === 'pro' ? limits.proMonthly : tier === 'supporter' ? limits.supporterMonthly : limits.freeMonthly;
+
+}
+
+// Whether a plan has the company logo: Build Pro's and the owner's only.
+export function hasLogoFeature( tier ) {
+
+	return tier === 'pro' || tier === 'owner';
+
+}
+
+// The refusal for a free account's second project, saying what saves more.
+export function projectLimitMessage( env, tier ) {
+
+	const limits = limitsOf( env );
+	if ( tier === 'free' ) return `The free plan saves one project. The Supporter Pass saves ${ limits.supporterLayouts }, Build Pro up to ${ limits.layouts }.`;
+	if ( tier === 'supporter' ) return `The Supporter Pass saves ${ limits.supporterLayouts } projects. Delete one first, or Build Pro saves up to ${ limits.layouts }.`;
+	return `That's ${ limits.layouts } projects, the most Build Pro saves. Delete some first.`;
+
+}
+
+// A signed-in account's plan at `now` (ms): { tier: 'owner', 'pro', 'supporter' or 'free', subscribed, status,
 // interval, renewsAt, cancelAtPeriodEnd, pastDue, priceLabel, comped, customer } (buildPlan's, with
 // the price as shown for its interval; none while buying is hidden). The owner's has no subscription.
 export async function planOf( env, account, now = Date.now() ) {
@@ -199,7 +241,7 @@ export async function planOf( env, account, now = Date.now() ) {
 	const plan = await buildPlan( env, account, now );
 	const labels = priceLabels( env );
 	return {
-		tier: plan.pro ? 'pro' : 'free',
+		tier: plan.pro ? 'pro' : await isSupporter( env, account, now ) ? 'supporter' : 'free',
 		subscribed: plan.subscribed,
 		status: plan.status,
 		interval: plan.interval,
@@ -234,8 +276,7 @@ async function viewsUsed( env, accountId, now ) {
 async function viewsOf( env, account, tier, now ) {
 
 	if ( tier === 'owner' ) return { limit: null, used: 0 };
-	const limits = limitsOf( env );
-	return { limit: tier === 'pro' ? limits.proMonthly : limits.freeMonthly, used: await viewsUsed( env, account.id, now ) };
+	return { limit: monthlyViews( env, tier ), used: await viewsUsed( env, account.id, now ) };
 
 }
 
@@ -313,7 +354,7 @@ function userOf( account ) {
 async function planFor( env, account, plan, now ) {
 
 	return {
-		tier: plan.tier, views: await viewsOf( env, account, plan.tier, now ), layouts: plan.tier === 'free' ? 1 : limitsOf( env ).layouts,
+		tier: plan.tier, views: await viewsOf( env, account, plan.tier, now ), layouts: projectLimit( env, plan.tier ),
 		subscribed: plan.subscribed, status: plan.status, interval: plan.interval, renewsAt: plan.renewsAt, cancelAtPeriodEnd: plan.cancelAtPeriodEnd,
 		pastDue: plan.pastDue, priceLabel: plan.priceLabel, comped: plan.comped,
 	};
@@ -478,8 +519,7 @@ async function createLayout( context ) {
 	const plan = await planOf( env, account, now );
 	const fields = readFields( await readJson( request, LAYOUT_BYTES + 4096 ), { create: true } );
 	const { count, bytes } = await env.DB.prepare( 'SELECT COUNT(*) AS count, COALESCE( SUM( LENGTH( data ) ), 0 ) AS bytes FROM build_layouts WHERE account_id = ?' ).bind( account.id ).first();
-	const most = plan.tier === 'free' ? 1 : limitsOf( env ).layouts;
-	if ( count >= most ) throw new HttpError( 403, plan.tier === 'free' ? `The free plan saves one project. Build Pro saves up to ${ limitsOf( env ).layouts }.` : `That's ${ most } projects, the most Build Pro saves. Delete some first.` );
+	if ( count >= projectLimit( env, plan.tier ) ) throw new HttpError( 403, projectLimitMessage( env, plan.tier ) );
 	if ( bytes + fields.data.length > ACCOUNT_BYTES ) throw accountFull();
 	const row = await env.DB.prepare( `INSERT INTO build_layouts ( id, account_id, site, name, data, created_at, updated_at, lat, lon ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ? )
 		RETURNING ${ SUMMARY }` ).bind( randomToken( 12 ), account.id, fields.site, fields.name, fields.data, now, now, fields.lat ?? null, fields.lon ?? null ).first();
@@ -535,12 +575,12 @@ async function deleteLayout( context ) {
 
 }
 
-// Share links are Pro's (and the owner's).
+// Share links are Pro's, the Supporter Pass's and the owner's.
 async function shareLayout( context ) {
 
 	const { env, params } = context;
 	const account = await signedInAccount( context );
-	if ( ( await planOf( env, account, context.now ) ).tier === 'free' ) throw new HttpError( 403, 'Share links come with Build Pro.' );
+	if ( ( await planOf( env, account, context.now ) ).tier === 'free' ) throw new HttpError( 403, 'Share links come with the Supporter Pass or Build Pro.' );
 	const row = await ownLayout( env, account, params.id, 'share_token' );
 	const shareToken = row.share_token ?? randomToken( 16 );
 	if ( ! row.share_token ) {
@@ -593,7 +633,7 @@ function logoResponse( row ) {
 async function getLogo( context ) {
 
 	const account = await signedInAccount( context );
-	if ( ( await planOf( context.env, account, context.now ) ).tier === 'free' ) throw notFound();
+	if ( ! hasLogoFeature( ( await planOf( context.env, account, context.now ) ).tier ) ) throw notFound();
 	return logoResponse( await context.env.DB.prepare( 'SELECT type, data FROM build_logos WHERE account_id = ?' ).bind( account.id ).first() );
 
 }
@@ -603,7 +643,7 @@ async function putLogo( context ) {
 
 	const { env, request, now } = context;
 	const account = await signedInAccount( context );
-	if ( ( await planOf( env, account, now ) ).tier === 'free' ) throw new HttpError( 403, 'A company logo comes with Build Pro' );
+	if ( ! hasLogoFeature( ( await planOf( env, account, now ) ).tier ) ) throw new HttpError( 403, 'A company logo comes with Build Pro' );
 	const body = await readJson( request, Math.ceil( LOGO_BYTES * 4 / 3 ) + 1024 );
 	const match = /^data:(image\/(?:png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec( typeof body?.image === 'string' ? body.image : '' );
 	if ( ! match ) throw new HttpError( 400, 'Send a PNG or WebP image' );
@@ -641,7 +681,7 @@ async function getSharedLogo( context ) {
 	const row = await sharedLayout( env, params.token, 'a.id AS owner_id' );
 	if ( ! row ) throw notFound();
 	const owner = await env.DB.prepare( 'SELECT * FROM accounts WHERE id = ?' ).bind( row.owner_id ).first();
-	if ( ! owner || ( await planOf( env, owner, context.now ) ).tier === 'free' ) throw notFound();
+	if ( ! owner || ! hasLogoFeature( ( await planOf( env, owner, context.now ) ).tier ) ) throw notFound();
 	return logoResponse( await env.DB.prepare( 'SELECT type, data FROM build_logos WHERE account_id = ?' ).bind( row.owner_id ).first() );
 
 }
