@@ -3188,6 +3188,95 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			},
 			credit: () => [ $( 'attribution' ), $( 'moon-credit' ) ].filter( el => el && ! el.hidden ).map( el => el.innerText.trim() ).filter( Boolean ).join( ' · ' ),
+			// A planned camera shot for a recording, in place of the game's chase camera, or null for the
+			// game's own again (captureShot). hideRide: the ride hidden (a drone's shot of the place alone).
+			shot( spec, { hideRide = false } = {} ) {
+
+				driver.cameraShot = spec ? captureShot( spec ) : null;
+				if ( state.entry ) state.entry.pivot.visible = ! hideRide;
+
+			},
+			// Where the ride is and how fast it's going, for a recording to throw out a take that hits
+			// something (a sudden loss of speed).
+			ride: () => ( { speed: driver.speed, heading: driver.heading, air: !! driver.air } ),
+		};
+
+	}
+
+	// A recording's camera shot (worldDriveCapture.shot), each frame in place of the chase camera's,
+	// in the scene's own frame round the ride (up is +y; ahead is the way drive.js's placeCamera takes
+	// it). Every move is eased, so the video is smooth whatever the ride does:
+	// - orbit { radius, height, degPerSec, startDeg, lookUp }: a drone circling where the shot began.
+	// - crane { fromBack, fromHeight, toBack, toHeight, seconds, side, lookUp }: a drone easing in from
+	//   far back and high to just behind the ride, along the way it faced as the shot began, looking at
+	//   the ride.
+	// - chase { back, height, turn, lookAhead }: behind and above, turning after the ride slowly (turn
+	//   a second), with no shake, so a twitch of the wheel doesn't swing the picture.
+	// - flyby { side, height, lookUp }: a camera fixed beside the way ahead, panning as the ride passes.
+	function captureShot( spec ) {
+
+		const ahead = deg => new Vector3( - Math.sin( deg * MathUtils.DEG2RAD ), 0, Math.cos( deg * MathUtils.DEG2RAD ) );
+		const across = deg => new Vector3( Math.cos( deg * MathUtils.DEG2RAD ), 0, Math.sin( deg * MathUtils.DEG2RAD ) );
+		const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * ( 3 - 2 * x );
+		let t = 0;
+		let start = null;
+		let heading = null;
+		let fixed = null;
+		const eye = new Vector3();
+		const look = new Vector3();
+		const base = new Vector3();
+		return ( d, dt ) => {
+
+			t += dt;
+			enuToLocal( d.east, d.north, d.y, base );
+			if ( ! start ) {
+
+				start = base.clone();
+				heading = d.heading;
+
+			}
+
+			const lift = d.height ?? 1.5;
+			if ( spec.kind === 'orbit' ) {
+
+				const { radius = 120, height = 60, degPerSec = 8, startDeg = 0, lookUp = 15 } = spec;
+				const a = ( heading + 180 + startDeg + degPerSec * t ) * MathUtils.DEG2RAD;
+				eye.copy( start ).addScaledVector( ahead( 0 ), Math.cos( a ) * radius ).addScaledVector( across( 0 ), Math.sin( a ) * radius );
+				eye.y = start.y + height;
+				look.copy( start ).setY( start.y + lookUp );
+
+			} else if ( spec.kind === 'crane' ) {
+
+				const { fromBack = 160, fromHeight = 90, toBack = 12, toHeight = 4, seconds = 5, side = 0, lookUp = 1 } = spec;
+				const k = ease( t / seconds );
+				const back = fromBack + ( toBack - fromBack ) * k;
+				eye.copy( base ).addScaledVector( ahead( heading ), - back ).addScaledVector( across( heading ), side * ( 1 - k ) );
+				eye.y = base.y + fromHeight + ( toHeight - fromHeight ) * k;
+				look.copy( base ).setY( base.y + lift * lookUp );
+
+			} else if ( spec.kind === 'flyby' ) {
+
+				const { side = 12, height = 2, forward = 40, lookUp = 0.6 } = spec;
+				if ( ! fixed ) fixed = start.clone().addScaledVector( ahead( heading ), forward ).addScaledVector( across( heading ), side ).setY( start.y + height );
+				eye.copy( fixed );
+				look.copy( base ).setY( base.y + lift * lookUp );
+
+			} else {
+
+				const { back = 10, height = 3.5, turn = 1.2, lookAhead = 14 } = spec;
+				const turnBy = ( ( d.heading - heading ) % 360 + 540 ) % 360 - 180;
+				heading += turnBy * Math.min( 1, dt / turn );
+				const want = base.clone().addScaledVector( ahead( heading ), - back - d.length * 0.5 );
+				want.y = base.y + lift + height;
+				// Fixed to the ride (its turning is what's eased), so it never falls behind at speed.
+				eye.copy( want );
+				look.copy( base ).addScaledVector( ahead( heading ), lookAhead ).setY( base.y + lift * 0.6 );
+
+			}
+
+			d.camera.position.copy( eye );
+			d.camera.lookAt( look );
+
 		};
 
 	}

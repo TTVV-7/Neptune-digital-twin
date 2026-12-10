@@ -3080,6 +3080,15 @@ export class Driver {
 
 	placeCamera( dt ) {
 
+		// A recording's own camera (the dev server's capture hook in main.js: a planned shot, such as a
+		// drone's orbit or a smooth chase), in place of the game's while it's set. Never set in the game.
+		if ( this.cameraShot ) {
+
+			this.cameraShot( this, dt );
+			return;
+
+		}
+
 		// With stunts on, the way it looks is eased round after the vehicle (see turnView).
 		const rad = ( this.launch ? this.view : this.heading ) * Math.PI / 180;
 		const forward = _dir.set( - Math.sin( rad ), 0, Math.cos( rad ) );
