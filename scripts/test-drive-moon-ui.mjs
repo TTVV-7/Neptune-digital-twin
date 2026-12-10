@@ -232,7 +232,7 @@ describe( 'World Drive on the Moon', () => {
 		assert.ok( Math.abs( here.above ) < 0.3, JSON.stringify( here ) );
 		assert.deepEqual( { ...here, gravity: 0, above: 0 }, {
 			world: 'moon', place: 'moon', name: 'Go-kart', gravity: 0, water: null, none: true, dry: { level: null, dry: true }, sea: false,
-			above: 0, stars: true, sky: true, rules: 0.9, grounds: [ 'moon-terrain', 'hardware-colliders', 'boulder-colliders' ], body: true, levels: 16,
+			above: 0, stars: true, sky: true, rules: 0.9, grounds: [ 'moon-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders' ], body: true, levels: 16,
 		} );
 		// NASA's credit, not Google's.
 		assert.equal( await page.locator( '#attribution' ).isVisible(), false );
