@@ -958,6 +958,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		owned: () => ownedItems(),
 		base: () => baseNow(),
 		carObject: () => state.entry && ( state.mode === 'driving' || state.mode === 'paused' ) ? state.entry.pivot : null,
+		// The gold statue's ride: the one being driven.
+		car: () => state.entry && state.vehicle ? { id: state.vehicle.id, model: state.entry.pivot } : null,
 		onReach: id => reachBase( id ),
 	} );
 	moonBase.setWorld( offEarth() ? world : null );
@@ -994,7 +996,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( result.ok && item.makes === 'ice' ) {
 
 			stats.add( 'base', 'pickup' );
-			screens.toast( `🧊 Tank of ice loaded! Drive it home to your garage to sell it (🪙 ${ item.pays }).`, 6000 );
+			const pays = baseNow()?.producers.find( producer => producer.id === id )?.pays ?? item.pays;
+			screens.toast( item.crater === 'pole'
+				? `🧭 Shackleton ice loaded! Take it home (🚀 rocket, or Go to my garage) and drive into your garage's yard to sell it (🪙 ${ pays }).`
+				: `🧊 Tank of ice loaded! Drive it home to your garage to sell it (🪙 ${ pays }).`, 7000 );
 
 		} else if ( result.ok ) {
 

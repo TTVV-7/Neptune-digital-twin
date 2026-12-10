@@ -6590,6 +6590,15 @@ Buildings are coin-shop items (kind `base`, `src/drive-app/base-rules.js`), boug
 - Storage holds 12 hours (`HOLD_HOURS`); drive up to a building, slowly, to collect it (toasts say
   what it paid). A meter over each says what's ready and when it's full.
 
+**The late game** (Tom, 2026-12-10: an established account found the rest cheap; none of it raises the
+day's cap): **Big tanks** for each crater's drill 1,500 (holds 4), **Farm ring** 2,000 (two more
+domes: the greenhouse holds 24 hours), **Ice refinery** 3,000 (East and Deep crater tanks sell for
+50% more), **Observatory** 3,500 (a telescope pointed at the Earth, for looks), **Twin harvester**
+4,000 (helium-3 holds 24 hours), **Shackleton expedition** 5,000 (a drill on Shackleton crater's rim
+at the south pole, `CRATERS.pole`: one tank a day worth 250, taken home by rocket or "Go to my
+garage" and sold in the yard; its haul is a flight's 90 s, not a drive's), and a **Gold statue**
+12,000 of the ride you drive, by the pad.
+
 **How it stays hard to fake** (saves are on the device): the Worker (`worker/drive/base.js`) works out
 every coin from its own clock: a producer's clock is its buy time (`coin_buys.at`), then each
 collection's (`base_takes`, migration 0031), and what it's made is rate × time since, up to its
