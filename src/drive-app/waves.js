@@ -220,17 +220,50 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 	sea.mesh.raycast = ( raycaster, intersects ) => {
 
 		const first = intersects.length;
-		flat( raycaster, intersects );
+		// A ray going down starts as far back as the waves can rise over the still sea, so that one
+		// from a trough under it (a vehicle down between big waves) still meets it; what it meets is
+		// kept only from where the ray really starts, out to as far as it goes.
+		const { ray } = raycaster;
+		const rise = shown.reduce( ( sum, w ) => sum + w.amp, 0 ) + 0.5;
+		const back = ray.direction.y < - 0.3 ? rise / - ray.direction.y : 0;
+		const start = ray.origin.clone();
+		const far = raycaster.far;
+		if ( back > 0 ) {
+
+			ray.origin.addScaledVector( ray.direction, - back );
+			raycaster.far = far + back;
+
+		}
+		try {
+
+			flat( raycaster, intersects );
+
+		} finally {
+
+			ray.origin.copy( start );
+			raycaster.far = far;
+
+		}
 		const car = uniforms.wvCar.value;
 		for ( let i = first; i < intersects.length; i ++ ) {
 
 			const hit = intersects[ i ];
 			const near = 1 - MathUtils.smoothstep( Math.hypot( hit.point.x - car.x, hit.point.z - car.y ), ...FADE );
-			if ( near <= 0 ) continue;
-			const { y, sx, sz } = surfaceAt( shown, hit.point.x, hit.point.z, time );
-			hit.point.y += y * near;
-			hit.distance = hit.point.distanceTo( raycaster.ray.origin );
-			if ( hit.face ) hit.face = { ...hit.face, normal: new Vector3( - sx * near, 1, - sz * near ).normalize() };
+			if ( near > 0 ) {
+
+				const { y, sx, sz } = surfaceAt( shown, hit.point.x, hit.point.z, time );
+				hit.point.y += y * near;
+				if ( hit.face ) hit.face = { ...hit.face, normal: new Vector3( - sx * near, 1, - sz * near ).normalize() };
+
+			}
+			hit.distance = hit.point.distanceTo( start );
+			// (Over where the ray starts, or past its end: not met.)
+			if ( ( back > 0 && hit.point.y > start.y ) || hit.distance > far ) {
+
+				intersects.splice( i, 1 );
+				i --;
+
+			}
 
 		}
 
