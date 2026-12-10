@@ -85,9 +85,16 @@ export const METRICS = {
 	play_world: { key: oneOf( WORLD_IDS ), most: 600 },
 	// Searches made, by kind (SEARCHES), never what was typed.
 	search: { key: oneOf( SEARCHES ), most: 40 },
+	// The globe panel's quick row used (panel.js): Surprise me, or one of its famous spots.
+	quick: { key: oneOf( [ 'surprise', 'featured' ] ), most: 40 },
 	// How long each drop-in took, from Drive here to driving, in buckets; and what went wrong.
 	dropin_time: { key: oneOf( names( DROPIN_BUCKETS ) ), most: 20 },
 	problem: { key: oneOf( PROBLEMS ), most: 20 },
+	// An Earth drop-in that took over 20 s: which of its waits took longest: the 3D Earth opening (the
+	// robot check and Google's first tiles), the look round from above, the street, or the ride's model.
+	// Why an Earth drop-in found no ground: none came within the wait, or only the sea floor's.
+	no_ground_why: { key: oneOf( [ 'nothing', 'deep' ] ), most: 20 },
+	dropin_slow: { key: oneOf( [ 'earth', 'look', 'street', 'ride' ] ), most: 20 },
 	// The leaderboard opened, and a nickname picked (a new player); the Supporter Pass's sheet opened,
 	// and its Buy followed to Stripe; a level reached.
 	board: { key: oneOf( [ 'open', 'named' ] ), most: 20 },

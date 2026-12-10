@@ -21,6 +21,9 @@ import { drivers } from './online.js';
 
 const VEHICLE_KEY = 'world-drive.vehicle';
 
+// The Earth's famous few on the quick row (start spots' ids, places.js), with a short label each.
+const QUICK = [ [ 'manhattan', '🗽 Times Square' ], [ 'golden-gate', '🌉 Golden Gate' ], [ 'grand-canyon', '🏜️ Grand Canyon' ] ];
+
 // What the panel says on each world: its tagline and the search's hint.
 const WORDS = {
 	earth: { tagline: 'Pick anywhere on Earth. Drop in. Drive.', placeholder: 'A place, an address, or lat, lon', label: 'Search for a place', none: 'Try a city, a landmark or an address.' },
@@ -44,8 +47,9 @@ const WORDS = {
 // onSearch( kind ): a search made, for the play stats: 'earth' (the map asked), a world's id (its
 // places: 'moon', 'mars' and so on), 'coordinates' (typed), and 'nothing' as well for one that
 // found nothing; never what was typed.
+// onQuick( kind ): the quick row used, for the play stats: 'surprise' or 'featured' (one of its spots).
 // onAchievements(): open the Achievements grid (a locked construction ride's note links to it).
-export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorlds = () => {}, onSearch = () => {}, onAchievements = () => {} } ) {
+export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorlds = () => {}, onSearch = () => {}, onQuick = () => {}, onAchievements = () => {} } ) {
 
 	const $ = selector => root.querySelector( selector );
 	const form = $( '.search' );
@@ -229,9 +233,38 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 
 	function showSpots() {
 
-		$( '.spots' ).replaceChildren( ...( SPOTS_ON[ world ] ?? SPOTS ).map( spot => item( spot.name, spot.region, () => flyTo( spot ) ) ) );
+		const spots = SPOTS_ON[ world ] ?? SPOTS;
+		$( '.spots' ).replaceChildren( ...spots.map( spot => item( spot.name, spot.region, () => flyTo( spot ) ) ) );
+		// The quick row's famous few: the Earth's chosen ones (QUICK), another world's first three.
+		const quick = world === EARTH ? QUICK.map( ( [ id, label ] ) => [ spots.find( spot => spot.id === id ), label ] ).filter( ( [ spot ] ) => spot ) : spots.slice( 0, 3 ).map( spot => [ spot, spot.name ] );
+		$( '.quick-spots' ).replaceChildren( ...quick.map( ( [ spot, label ] ) => {
+
+			const li = document.createElement( 'li' );
+			const button = Object.assign( document.createElement( 'button' ), { type: 'button', textContent: label, title: `${ spot.name }, ${ spot.region }` } );
+			button.addEventListener( 'click', () => {
+
+				onQuick( 'featured' );
+				flyTo( spot );
+
+			} );
+			li.append( button );
+			return li;
+
+		} ) );
 
 	}
+
+	// Surprise me: one of this world's start spots at random, never the one it gave last.
+	let surprised = null;
+	$( '.surprise' ).addEventListener( 'click', () => {
+
+		const spots = ( SPOTS_ON[ world ] ?? SPOTS ).filter( spot => spot !== surprised );
+		surprised = spots[ Math.floor( Math.random() * spots.length ) ];
+		if ( ! surprised ) return;
+		onQuick( 'surprise' );
+		flyTo( surprised );
+
+	} );
 
 	function refreshRecent() {
 

@@ -1,4 +1,3 @@
-import { PROCEDURAL_ITEMS } from './procedural.js';
 import { BUILD_APP, FREE_ITEMS } from './product.js';
 
 // The asset library: vehicles, site trailers, dumpsters and other pieces at real scale, not tied
@@ -57,6 +56,9 @@ export async function loadLibrary() {
 
 	// World Drive Build (product.js): all but the free plan's items are Build Pro's.
 	// (Its race pieces, the go-kart and jump ramps, are World Drive's, not a construction site's.)
+	// (Built-in pieces fetched here, so a page that only needs itemConfig or frontToYaw (World Drive)
+	// doesn't download them all.)
+	const { PROCEDURAL_ITEMS } = await import( './procedural.js' );
 	const items = [ ...downloaded, ...PROCEDURAL_ITEMS ]
 		.filter( item => ! BUILD_APP || item.category !== 'Race' )
 		.map( item => BUILD_APP ? { ...item, premium: ! FREE_ITEMS.has( item.id ) } : item );

@@ -118,6 +118,11 @@ const SKY_BELOW = [ 15000, 120000 ];
 const GROUND_WAIT = [ 25, 15 ];
 // The tiles must have stopped loading this long (s) for the ground to count as there.
 const SETTLE = 0.6;
+// Or, for the last wait of an Earth drop-in (low behind the car), the ground under it found this long
+// (s), however much of the view is still loading: it sharpens as you drive (since 2026-12-09).
+const STREET_READY = 3;
+// A drop-in slower than this (ms) counts which of its waits took longest (dropin_slow).
+const SLOW_DROPIN = 20000;
 // Where the ground is looked for (m above the ellipsoid): below the deepest sea floor (the
 // Challenger Deep, 10.9 km down) to above Everest. Ground under the pin lower than LOWEST is deeper
 // than any land or lake bed (Baikal's is 1.2 km under the ellipsoid), so it's only ever the sea's.
@@ -720,6 +725,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onWorlds: opener => openOrrery( opener ),
 		// (Its kind only, for the play stats: never what was typed.)
 		onSearch: kind => stats.add( 'search', kind ),
+		onQuick: kind => stats.add( 'quick', kind ),
 		onAchievements: () => openAchievements(),
 	} );
 	panel.vehiclePicker( $( 'pause' ).querySelector( '.vehicles' ), vehicle => swapVehicle( vehicle ) );
@@ -2223,7 +2229,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// (A drop-in anywhere but a challenge's start ends a run that's going, if there's one.)
 		challenges?.dropping( place );
 		if ( offEarth() ) return dropInBody( place, began );
-		const drop = state.drop = { cancelled: false, began };
+		const drop = state.drop = { cancelled: false, began, at: began, phases: {} };
 		const gone = () => drop.cancelled || state.drop !== drop;
 		// No Google tiles yet this page: the Earth's drive first (the loading card up meanwhile, its
 		// Back to the globe there to give up on it). Turned away (over a cap: boot.js shows the used-up
@@ -2237,6 +2243,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			screens.loading( 'Opening the 3D Earth...' );
 			const opened = await openEarth();
 			if ( gone() ) return;
+			phase( drop, 'earth' );
 			if ( ! opened ) {
 
 				state.drop = null;
@@ -2298,6 +2305,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// whatever the estimate was.
 		const { y, settled } = await settle( drop, GROUND_RANGE[ 1 ] - estimate, GROUND_RANGE[ 1 ] - GROUND_RANGE[ 0 ], GROUND_WAIT[ 0 ] );
 		if ( gone() ) return;
+		phase( drop, 'look' );
 		// The bed of the sea or a lake (with the tiles done loading, not a coarse tile cutting under
 		// the curve of the Earth): the open water, started on its surface; and beside another driver
 		// out on that surface over a shallower bed, or in the air over it (see ALONGSIDE, CLOSE and
@@ -2308,8 +2316,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( gone() ) return;
 		if ( floor === null || ( ! open && floor < LOWEST ) ) {
 
-			// Nothing to drive there: a free drop-in it took is given back.
+			// Nothing to drive there: a free drop-in it took is given back. Why, for the owner's stats:
+			// no ground came at all in the wait, or only ground too deep to be land (the sea floor).
 			if ( drop.counted ) earthDrops = Math.max( 0, earthDrops - 1 );
+			stats.add( 'no_ground_why', floor === null ? 'nothing' : 'deep' );
 			noGround( drop.counted ? 'There\'s no 3D map at this spot yet, so that drop-in didn\'t count. Try somewhere else.' : 'There\'s no 3D map at this spot yet. Try somewhere else.' );
 			return;
 
@@ -2335,8 +2345,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		await globe.flyTo( { lat, lon, height, distance: 16, heading, pitch: - 15 }, { duration: 1.8, ground: ! open } );
 		if ( gone() ) return;
 		screens.loading( 'Loading the ground...', 0 );
-		await settle( drop, 300, 600, GROUND_WAIT[ 1 ] );
+		await settle( drop, 300, 600, GROUND_WAIT[ 1 ], { ready: STREET_READY } );
 		if ( gone() ) return;
+		phase( drop, 'street' );
 		await arrive( drop, vehicle, vehicleLoading, heading );
 
 	}
@@ -2415,6 +2426,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		try {
 
 			entry = await vehicleLoading;
+			phase( drop, 'ride' );
 
 		} catch ( err ) {
 
@@ -2458,6 +2470,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		stats.dropped( world, state.place.lat, state.place.lon );
 		stats.add( 'ride', vehicle.id );
 		stats.add( 'dropin_time', dropinBucket( performance.now() - drop.began ) );
+		// A slow Earth drop-in (over SLOW_DROPIN): which of its waits took longest, so the owner's
+		// stats say where the time goes (dropin_slow).
+		if ( drop.phases && performance.now() - drop.began > SLOW_DROPIN ) {
+
+			const [ slowest ] = Object.entries( drop.phases ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] );
+			if ( slowest ) stats.add( 'dropin_slow', slowest[ 0 ] );
+
+		}
 		stats.once( 'funnel', 'driving' );
 		live?.setRide( vehicle.id, lookOf( vehicle ) );
 		// Where you dropped in, on its world: each has its own rooms, and a place off the Earth says
@@ -2834,10 +2854,24 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Wait for ground under the pin with the tiles done loading for a moment: { y } its height (m, in
 	// the scene), or null if there's still none after `timeout` seconds, and whether the tiles had
 	// settled (not still loading when the time ran out).
-	async function settle( drop, top, depth, timeout ) {
+	// ready (s): with it, the ground found under the car this long counts too, even with tiles still
+	// loading round it: the last wait of an Earth drop-in, low over the street, where the rest of the
+	// view sharpens as it's driven (most drop-ins waited 10-40 s for every tile in sight before).
+	// How long (ms) a drop-in's wait `name` took since the last one ended (dropin_slow).
+	function phase( drop, name ) {
+
+		if ( ! drop.phases ) return;
+		const now = performance.now();
+		drop.phases[ name ] = now - drop.at;
+		drop.at = now;
+
+	}
+
+	async function settle( drop, top, depth, timeout, { ready = Infinity } = {} ) {
 
 		const begun = performance.now();
 		let quiet = 0;
+		let found = 0;
 		let last = begun;
 		for ( ;; ) {
 
@@ -2848,9 +2882,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// (On another world, its squares still to build.)
 			const loading = offEarth() ? body().pending > 0 : !! tiles?.isLoading;
 			quiet = y !== null && ! loading ? quiet + ( now - last ) / 1000 : 0;
+			found = y !== null ? found + ( now - last ) / 1000 : 0;
 			last = now;
 			screens.setProgress( offEarth() ? body().progress : tiles ? tiles.loadProgress : 1 );
-			if ( quiet >= SETTLE || now - begun > timeout * 1000 ) return { y, settled: quiet >= SETTLE };
+			if ( quiet >= SETTLE || found >= ready || now - begun > timeout * 1000 ) return { y, settled: quiet >= SETTLE };
 
 		}
 
