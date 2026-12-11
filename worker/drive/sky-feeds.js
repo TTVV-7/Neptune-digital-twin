@@ -123,6 +123,8 @@ export async function satellitesFor( { env, now, fetch = globalThis.fetch } ) {
 		db: env.DB, feed: 'satellites', cell: 'all', now,
 		daily: cap( env.SATELLITES_DAILY_CAP, SATELLITES_CAP ),
 		fresh: () => now + SATELLITES_FRESH,
+		// (Orbits stay good enough to see by for days: the last ones stand in if CelesTrak refuses.)
+		stale: 3 * 86400e3,
 		ask: async () => {
 
 			const texts = await Promise.all( SATELLITE_GROUPS.map( async group => {
