@@ -6646,7 +6646,7 @@ too. Coins earned are never stored: they're the player's XP (`xpOf`, their accou
   coins of the XP shown (what's driven since the Worker's last word included) less what's spent
   (`coins.js`, kept in this browser too).
 - **The shop** (`coin-shop.js`, `coin-shop.css`), from the profile card, the pause menu's **🪙 Coins &
-  my garage**, or by driving into your garage: a **bonus Earth drive** (300 coins: one more Earth
+  my garage**, or by driving into your garage: a **bonus Earth drive** (2,000 coins, 300 until Tom raised it on 2026-12-11: one more Earth
   drive once the day's free one is used; at most 3 held, `DRIVES_HELD`; not shown to supporters),
   **garage decorations** (`DECOR`: name sign 50, flag 100, red or blue paint 100, neon strip 150,
   satellite dish 200, landing lights 250, gold door 400), and the level track's **Garage looks before
