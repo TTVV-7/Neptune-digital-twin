@@ -2915,6 +2915,61 @@ Tested by `npm run test:drive-feeds` (the Worker over an in-memory D1 with the s
 the page's rules) and `npm run test:drive-feeds-ui` (the page with real data captured off San
 Francisco in `scripts/fixtures/live-feeds-sf.json`).
 
+## The night sky: satellites and the aurora
+
+Since 2026-12-11, on the Earth, everyone sees the real night sky's moving lights: the satellites going
+over and the aurora where NOAA forecasts it. Only with "Real time of day" on (a day that never ends has
+no night sky), and the pause menu's "Live night sky (satellites and aurora)" switch (kept in
+localStorage as `world-drive.sky`) turns both off.
+
+- **Satellites** (`src/drive-app/satellites.js`, rules in `sky-rules.js`): the ~160 satellites bright
+  enough to see with the eye (CelesTrak's "visual" group: old rocket bodies, Hubble, Ajisai...) and the
+  space stations (the ISS and Tiangong), each a point of light where it really is now, flown from its
+  orbit with satellite.js's SGP4 (`src/drive-app/sgp4.js` takes just that part of the package; its
+  index brings WebAssembly builds Vite can't bundle). Worked out every 2 s, moved in a line between.
+  - **When they show:** as real ones do, only in a dark sky (`darkness`: none by day, all at night, all
+    in space whatever the sun) while the sun still lights them up there (`sunlit`: outside the Earth's
+    cylinder of shadow), so after dusk and before dawn they cross the sky and wink out as they go into
+    the shadow. Under the horizon from the ground they're hidden; from space the Earth's own depth hides
+    those behind it.
+  - **How bright:** by size (the ISS 1, Tiangong 0.7, the rest 0.35) and distance (`satelliteBright`),
+    dimmed near the horizon. The ISS is slightly warm white.
+  - **Where:** they're 400 km and more up, far past the view's far plane near the ground, so each is
+    drawn along its way from the camera just inside it (`camera.far * 0.85`); flying high enough, where
+    it really is. The globe shows them too, round the Earth.
+  - **Chip:** "🛰️ ISS passing over now" (or Tiangong) when a station is over 10° up and lit, else
+    "🛰️ 3 satellites in view".
+- **Aurora** (`src/drive-app/aurora.js`): NOAA's OVATION forecast of the chance of the aurora overhead,
+  on a 1° grid, drawn as light in the aurora's real layer, 95 to 300 km up. It's a dome round the
+  camera whose shader ray-marches each pixel's way through that layer (18 steps), looking the forecast
+  up at each step: green low down, red and purple higher, with a sharp bottom edge, curtains along
+  the oval that fold and drift, only on the night side, and dimmed by the horizon's thick air near the
+  ground. So it's where it really is: overhead in Yellowknife on a good night, low to the north from
+  farther south, and from space a ring round the pole. Near the ground it's only drawn when there's
+  some within 1,100 km (`auroraSeen`, looked for every 2 s), saving the shader's work.
+  - **Chip:** "🌌 Aurora overhead" (within 150 km) or "🌌 Aurora to the N" (the way to the brightest).
+- **Blending:** both add light without touching the canvas's alpha (a custom blend), so the page's
+  night sky behind the transparent canvas still shows round them.
+- **Where they come from:** `GET /api/satellites` and `GET /api/aurora` (`worker/drive/sky-feeds.js`),
+  one answer for the whole world each, kept in D1's `feed_cells` (cell `all`) like the planes and waves.
+  - **Satellites:** CelesTrak's `gp.php?GROUP=visual` and `GROUP=stations` as two-line elements, each
+    checked (length, checksums), each satellite once, a station's modules (flown on the station's own
+    elements) left out, at most 250. Looked up at most every 6 hours (CelesTrak asks for no more than
+    once per update), `SATELLITES_DAILY_CAP` (24) a day.
+  - **Aurora:** `services.swpc.noaa.gov/json/ovation_aurora_latest.json` (about 720 kB, public domain),
+    packed into a 181 × 360 string, one character (0-63) a point. Looked up at most every 10 minutes,
+    `AURORA_DAILY_CAP` (400) a day.
+  - Both are sent with `Cache-Control: public, max-age` till they go stale, the `LIVE_FEEDS` rate limit
+    applies, and a cap, an outage or anything else is 204: no satellites, no aurora, never an error.
+- Credited on the About page (CelesTrak, satellite.js, NOAA SWPC).
+
+Tested by `npm run test:drive-sky` (the Worker over an in-memory D1 with CelesTrak and NOAA stubbed,
+the rules, and the real orbits captured 2026-12-11 in `scripts/fixtures/satellites-2026-12-11.txt`
+flown: the ISS 400-440 km up, about a third of its orbit in shadow) and `npm run test:drive-sky-ui`
+(the page with the clock set: under the ISS over India on 2026-12-11 at 00:10 UTC, by day, and an
+aurora oval over northern Canada, overhead and to the north). The page's seam
+`window.worldDriveSkyTest = { satellites, aurora }` (dev only) hands in answers.
+
 ## Driving on the far worlds
 
 The Moon, Mars, Vesta and Ceres drive on loose dust, not the Earth's roads (design:

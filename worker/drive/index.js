@@ -19,6 +19,7 @@ import { adminStats, countVisit, postStats } from './stats.js';
 import { isAdmin } from './admin.js';
 import { getWeather } from './weather.js';
 import { getPlanes, getWaves } from './live-feeds.js';
+import { getAurora, getSatellites } from './sky-feeds.js';
 import { buildApi, isBuildApi } from './build.js';
 import { adminComp, adminComps } from './billing.js';
 import { adminBuildCustomer, adminBuildStats } from './build-stats.js';
@@ -141,6 +142,9 @@ export { DriveRoom } from './live.js';
 //                         PLANES_DAILY_CAP the most uncached plane lookups a UTC day (450 if unset),
 //                         WAVES_DAILY_CAP the waves' (NOAA's WaveWatch III; 2000 if unset), and the
 //                         LIVE_FEEDS rate limiter binding: one address's asks for either a minute
+//                         (and for the night sky's: sky-feeds.js). SATELLITES_DAILY_CAP the most
+//                         CelesTrak lookups a UTC day (24 if unset), AURORA_DAILY_CAP NOAA's aurora
+//                         forecast's (400 if unset)
 //   GOOGLE_TILES_KEY      a secret, optional: the server's own key for the Map Tiles API, for the
 //                         MCP server's view_site (site-view.js); unset, it uses the Maps key
 //   CLOUDCONVERT_API_KEY  a secret, optional: a CloudConvert API key, for World Drive Build's DWG
@@ -205,6 +209,9 @@ const ROUTES = [
 	// Live planes (for supporters, unless PLANES_FOR is "everyone") and live waves (live-feeds.js).
 	{ method: 'GET', path: '/api/planes', handler: context => getPlanes( context, weatherWho ) },
 	{ method: 'GET', path: '/api/waves', handler: getWaves },
+	// The night sky's satellites and aurora, for everyone (sky-feeds.js).
+	{ method: 'GET', path: '/api/satellites', handler: getSatellites },
+	{ method: 'GET', path: '/api/aurora', handler: getAurora },
 	{ method: 'POST', path: '/api/stats', handler: postStats },
 	{ method: 'GET', path: '/api/admin/stats', handler: adminStats },
 	{ method: 'POST', path: '/api/admin/reset-link', handler: adminResetLink },

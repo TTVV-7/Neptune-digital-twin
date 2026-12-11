@@ -135,6 +135,11 @@
 		"PLANES_FOR": "supporters",
 		"PLANES_DAILY_CAP": "450",
 		"WAVES_DAILY_CAP": "2000",
+		// The night sky on the Earth (worker/drive/sky-feeds.js): the satellites' orbits from CelesTrak
+		// (free; one lookup every 6 hours serves everyone) and NOAA's aurora forecast (public domain;
+		// one every 10 minutes). Past a cap, no satellites (or no aurora) until midnight UTC.
+		"SATELLITES_DAILY_CAP": "24",
+		"AURORA_DAILY_CAP": "400",
 		// Google AdSense (docs/world-drive.md, "Ads"): one banner on the globe, never while driving and
 		// never for a supporter. ADSENSE_CLIENT is the publisher id, "ca-pub-" and 16 digits (public);
 		// empty, no ads at all: nothing about them is loaded or shown, and /ads.txt is a 404.
