@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from 'three';
 import { now } from './daylight.js';
 import {
-	RUMBLE_SHAKE, SHAKE_FRESH, STORM_CHASE, STORM_CHASE_SECONDS, ago, markedQuakes, quakeNear, quakePlace, quakeSize, quakeWords, rumbleOf, shakeOf, stormHere, stormName, stormNear,
+	QUAKES_NAMED, QUAKE_GAP, QUAKE_PULSE, RUMBLE_SHAKE, SHAKE_FRESH, STORM_CHASE, STORM_CHASE_SECONDS, ago, markedQuakes, quakeNear, quakePlace, quakeSize, quakeWords, rumbleOf, shakeOf, stormHere, stormName, stormNear,
 	stormPlace, stormWords, tremorAt, wobbleAt,
 } from './events-rules.js';
 import { along } from './sky-rules.js';
@@ -10,7 +10,7 @@ import { launchLabel, launchNear, launchPlace, launchWords, markedLaunches } fro
 // What's happening on the Earth now (docs/world-drive.md, "Earthquakes, storms and wildfires"), for
 // everyone: the past day's earthquakes and the tropical storms now, from the Worker's GET /api/events
 // (earth-events.js: the USGS's and the National Hurricane Center's).
-// - On the globe, each quake of magnitude 4 and up is a ring pulsing where it struck (bigger for a
+// - On the globe, each quake of magnitude 4.5 and up (5 on a phone) is a ring where it struck (bigger for a
 //   bigger one, brighter for a fresher one), and each storm a turning 🌀 with its name; a tap flies
 //   there and pins it, named ("M5.2 earthquake, 8 km NNW of Minto, Alaska"), to drive to.
 // - Driving, a chip tells of the quake worth telling about round the car (how big, how far and which
@@ -164,8 +164,12 @@ export function createEvents( { camera, earth, ellipsoid, layer, covers = [], on
 		const width = window.innerWidth;
 		const height = window.innerHeight;
 		const wanted = new Set();
+		// (A phone's globe is small: only magnitude 5 and up, one named.)
+		const narrow = width < 760;
+		const placed = [];
+		let named = 0;
 		const items = [
-			...markedQuakes( quakes, ms ).map( quake => ( { key: `q:${ quake[ 0 ] }`, lat: quake[ 1 ], lon: quake[ 2 ], quake } ) ),
+			...markedQuakes( quakes, ms, narrow ? 5 : 4.5 ).map( quake => ( { key: `q:${ quake[ 0 ] }`, lat: quake[ 1 ], lon: quake[ 2 ], quake } ) ),
 			...storms.map( storm => ( { key: `s:${ storm[ 0 ] }`, lat: storm[ 3 ], lon: storm[ 4 ], storm } ) ),
 			...markedLaunches( launches, ms ).map( launch => ( { key: `l:${ launch[ 0 ] }`, lat: launch[ 6 ], lon: launch[ 7 ], launch } ) ),
 		];
@@ -183,6 +187,14 @@ export function createEvents( { camera, earth, ellipsoid, layer, covers = [], on
 			const x = ( _pos.x + 1 ) / 2 * width;
 			const y = ( 1 - _pos.y ) / 2 * height;
 			if ( covered.some( rect => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom ) ) continue;
+			// Where quakes crowd (an island arc's day), only the biggest of them is marked.
+			if ( item.quake ) {
+
+				if ( placed.some( ( [ px, py ] ) => Math.hypot( px - x, py - y ) < QUAKE_GAP ) ) continue;
+				placed.push( [ x, y ] );
+
+			}
+
 			if ( item.launch ) {
 
 				const pad = `${ item.lat },${ item.lon }`;
@@ -235,6 +247,10 @@ export function createEvents( { camera, earth, ellipsoid, layer, covers = [], on
 				const label = `M${ item.quake[ 4 ].toFixed( 1 ) } · ${ ago( item.quake[ 5 ], ms ) }`;
 				const name = element.querySelector( '.name' );
 				if ( name && name.textContent !== label ) name.textContent = label;
+				// Named beside it: the biggest few in view; the rest on a hover or a focus.
+				element.classList.toggle( 'named', named < ( narrow ? QUAKES_NAMED.narrow : QUAKES_NAMED.wide ) );
+				named ++;
+				element.classList.toggle( 'pulse', ms - item.quake[ 5 ] < QUAKE_PULSE );
 
 			}
 

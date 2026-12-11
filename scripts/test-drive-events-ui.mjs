@@ -101,8 +101,17 @@ describe( 'World Drive: earthquakes, storms and wildfires', () => {
 		await page.waitForFunction( () => window.drive.earthEvents.marks.length > 0, null, { timeout: 30000 } );
 		await page.waitForTimeout( 1000 );
 		const marks = await page.evaluate( () => window.drive.earthEvents.marks );
-		// (Only magnitude 4 and up: not Hawaii's 2.7.)
+		// (Only magnitude 4.5 and up: not Hawaii's 2.7.)
 		assert.ok( ! marks.includes( 'q:hv75083397' ), JSON.stringify( marks ) );
+		// Tidy: at most three quakes named beside their marks, and none crowding another.
+		const shown = await page.evaluate( () => [ ...document.querySelectorAll( '.quake-mark:not([hidden])' ) ].map( e => {
+
+			const r = e.getBoundingClientRect();
+			return { x: r.x + r.width / 2, y: r.y + r.height / 2, named: getComputedStyle( e.querySelector( '.name' ) ).display !== 'none' };
+
+		} ) );
+		assert.ok( shown.length > 0 && shown.filter( m => m.named ).length <= 3, JSON.stringify( shown ) );
+		for ( const [ i, a ] of shown.entries() ) for ( const b of shown.slice( i + 1 ) ) assert.ok( Math.hypot( a.x - b.x, a.y - b.y ) >= 25, JSON.stringify( [ a, b ] ) );
 		await shot( page, 'events-globe' );
 		const mark = page.locator( '.event-mark:not([hidden])' ).first();
 		const label = await mark.getAttribute( 'aria-label' );

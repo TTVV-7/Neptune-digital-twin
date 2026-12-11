@@ -161,19 +161,27 @@ export function smokeOf( frp ) {
 
 }
 
-// Which quakes the globe marks: magnitude 4 and up, within a day.
-export function markedQuakes( quakes, now ) {
+// Which quakes the globe marks: magnitude 4.5 and up (5 on a phone, `least`), within a day, the
+// biggest first (so where they crowd, it's the bigger that's kept).
+export function markedQuakes( quakes, now, least = 4.5 ) {
 
-	return ( quakes ?? [] ).filter( q => q[ 4 ] >= 4 && now - q[ 5 ] <= 24 * 3600e3 );
+	return ( quakes ?? [] ).filter( q => q[ 4 ] >= least && now - q[ 5 ] <= 24 * 3600e3 ).sort( ( a, b ) => b[ 4 ] - a[ 4 ] || b[ 5 ] - a[ 5 ] );
 
 }
 
 // A quake's mark on the globe (px across), by its magnitude.
 export function quakeSize( mag ) {
 
-	return Math.round( Math.min( 46, 12 + ( mag - 4 ) * 9 ) );
+	return Math.round( Math.max( 8, Math.min( 34, 8 + ( mag - 4.5 ) * 7 ) ) );
 
 }
+
+// How many of the globe's quakes are named beside their mark (the biggest; the rest on a hover or a
+// focus), and how close (px) two marks may be before the smaller is left out.
+export const QUAKES_NAMED = { wide: 3, narrow: 1 };
+export const QUAKE_GAP = 26;
+// A quake pulses only this long (ms) after it struck.
+export const QUAKE_PULSE = 6 * 3600e3;
 
 // The place a mark flies to, named: { lat, lon, name }.
 export function quakePlace( quake ) {

@@ -2970,15 +2970,16 @@ flown: the ISS 400-440 km up, about a third of its orbit in shadow) and `npm run
 aurora oval over northern Canada, overhead and to the north). The page's seam
 `window.worldDriveSkyTest = { satellites, aurora }` (dev only) hands in answers.
 
-- **On the globe**, every satellite is shown going round where it really is, the sunlit ones bright and those in the Earth's shadow a dim blue, with the space stations (ISS, Tiangong) named beside their dots. Those round the back of the Earth aren't drawn. A "Live now" legend in the corner names the globe's live marks (hidden on narrow screens), and each earthquake ring is labelled with its magnitude and how long ago it struck ("M4.6 · 40 min ago").
+- **On the globe**, every satellite is shown going round where it really is, the sunlit ones bright and those in the Earth's shadow a dim blue, with the space stations (ISS, Tiangong) named beside their dots. Those round the back of the Earth aren't drawn. A "Live now" legend in the corner names the globe's live marks (hidden on narrow screens), and the biggest earthquakes in view (three, one on a phone) are labelled with their magnitude and how long ago they struck ("M4.6 · 40 min ago"); the rest show theirs on a hover or a focus.
 
 ## Earthquakes, storms and wildfires
 
 Since 2026-12-11, on the Earth, everyone sees what's happening on it now.
 
 - **On the globe** (`src/drive-app/events.js`, rules in `events-rules.js`): each earthquake of magnitude
-  4 and up from the past day is a ring pulsing where it struck (bigger for a bigger one, fading over the
-  day), and each tropical storm a turning 🌀 with its name ("Hurricane Erin (Cat 3)"). They're buttons
+  4.5 and up (5 on a phone) from the past day is a small ring where it struck (bigger for a bigger one,
+  fading over the day, pulsing for its first 6 hours); where they crowd, as along an island arc, only
+  the biggest within 26 px is marked, and each tropical storm a turning 🌀 with its name ("Hurricane Erin (Cat 3)"). They're buttons
   in `#globe-ui .event-marks`, placed over the globe each frame like the online dots (not round the
   back, not under the panel or the pin's card). A tap flies there and pins it, named ("M5.2
   earthquake, 8 km NNW of Minto, Alaska"), so you can drive to it.
