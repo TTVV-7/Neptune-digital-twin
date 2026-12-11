@@ -23,6 +23,7 @@ import { darkness } from './sky-rules.js';
 import { createEvents } from './events.js';
 import { createFires } from './fires.js';
 import { createLaunches } from './launches.js';
+import { createOrbiters } from './orbiters.js';
 import { createWaves } from './waves.js';
 import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
@@ -1523,6 +1524,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	}
 
 	const satellites = createSatellites( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.sky-chip' ), labels: $( 'globe-ui' ).querySelector( '.event-marks' ) } );
+	// The spacecraft round Mars and the Moon, on their globes (orbiters.js).
+	const orbiters = createOrbiters( { scene, camera, labels: $( 'globe-ui' ).querySelector( '.event-marks' ), material: satellites.points.material } );
 	const aurora = createAurora( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.aurora-chip' ) } );
 	// What's happening on the Earth now, for everyone (events.js: the past day's earthquakes and the
 	// tropical storms and the coming rocket launches, marked on the globe and told of while driving;
@@ -4018,6 +4021,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const dark = earthHere ? darkness( daylight.sun.day, space ) : 0;
 			const counting = !! onEarth && state.mode === 'driving';
 			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe' } );
+			orbiters.update( dt, { world, body: body(), globe: state.mode === 'globe' && offEarth() && skyWanted } );
 			aurora.update( dt, { on: earthHere, dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG, height: carto.height }, counting } );
 
 		}
@@ -4204,7 +4208,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// The live night sky (satellites.js, aurora.js).
 		satellites, aurora,
 		// Earthquakes, storms, wildfires and rocket launches (events.js, fires.js, launches.js).
-		earthEvents, wildfires, rocketLaunches,
+		earthEvents, wildfires, rocketLaunches, orbiters,
 		// Rocket mode's flight while one's on (rocket.js), its picker, and the way to launch one.
 		get rocket() {
 
