@@ -20,7 +20,7 @@ import { Vector3 } from 'three';
 import { Driver } from '../src/drive.js';
 import { BAIL_AS_CAR, COURSE_KMH, COURSE_MODE, DROP, DROP_DRIVE, DROP_UPDOWN, PARACHUTE, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
 import { COURSE_FLOOR, FLIGHT, HOOP_HEADROOM } from '../src/plane-flight.js';
-import { COURSE, COURSES, COURSE_FASTEST, HOOP_WORLDS, fastestFor } from '../src/drive-app/challenge-rules.js';
+import { COURSE, COURSES, COURSE_FASTEST, COURSE_WORLDS, HOOP_WORLDS, fastestFor } from '../src/drive-app/challenge-rules.js';
 import { HEIGHTS, LOOP, PLANE_POINTS, PLANE_TRICKS, TURN_TOL, loopGate, loopOffset, noseAngle, planeTricksOf } from '../src/plane-tricks.js';
 import { TRICK } from '../worker/drive/scores.js';
 
@@ -743,10 +743,11 @@ describe( 'course mode (a hoop run)', () => {
 	test( 'its speeds are challenge-rules.js\'s COURSE, whose boost (times HOOP_HEADROOM, for dives and dashes) a hoop run\'s time is checked against', () => {
 
 		assert.deepEqual( COURSE_KMH, COURSES );
-		assert.deepEqual( Object.keys( COURSE_KMH ).sort(), [ ...HOOP_WORLDS ].sort() );
+		// (Every world of hoop runs, and those with flying courses: the Earth's.)
+		assert.deepEqual( Object.keys( COURSE_KMH ).sort(), [ ...new Set( [ ...HOOP_WORLDS, ...COURSE_WORLDS ] ) ].sort() );
 		assert.ok( Math.abs( COURSE_MODE.boost - COURSE.boost / KMH ) < 1e-9 );
 		assert.ok( Math.abs( Math.max( ...Object.values( COURSE_KMH ).map( pace => pace.boost ) ) / KMH * HOOP_HEADROOM - COURSE_FASTEST ) < 1e-9 );
-		for ( const world of HOOP_WORLDS ) assert.ok( Math.abs( fastestFor( 'hoops', world ) - COURSE_KMH[ world ].boost / KMH * HOOP_HEADROOM ) < 1e-9 );
+		for ( const world of [ ...HOOP_WORLDS, ...COURSE_WORLDS ] ) assert.ok( Math.abs( fastestFor( 'hoops', world ) - COURSE_KMH[ world ].boost / KMH * HOOP_HEADROOM ) < 1e-9 );
 
 	} );
 
