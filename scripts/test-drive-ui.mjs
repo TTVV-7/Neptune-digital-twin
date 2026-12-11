@@ -6178,6 +6178,28 @@ describe( 'World Drive with its Worker', () => {
 		await shot( page, 'limits-5-fourth-drop-in-pass' );
 		// Still only the one Earth drive asked for.
 		assert.equal( asked.filter( body => body.fromGlobe ).length, 1 );
+		// Surprise me, with the Earth out for the day: it says so, and its dice land on a free world,
+		// never the Earth or one of the pass's, with a word why.
+		await page.evaluate( () => document.querySelector( '#pass' ).close() );
+		const surprise = page.locator( '#globe-ui .surprise' );
+		assert.equal( await surprise.textContent(), '🎲 Surprise me: another world' );
+		await surprise.click();
+		await page.waitForFunction( () => window.drive.world !== 'earth', null, { timeout: 60000 } );
+		const landed = await page.evaluate( () => window.drive.world );
+		assert.ok( [ 'moon', 'mars', 'vesta', 'ceres' ].includes( landed ), landed );
+		assert.match( await page.locator( '#toast' ).textContent(), /The Earth's free drives are used up for today, so here's .+ instead: free to drive\./ );
+		await shot( page, 'limits-5b-surprise-another-world' );
+		await flown( page );
+		for ( let k = 0; k < 4; k ++ ) {
+
+			await surprise.click();
+			await page.waitForTimeout( 500 );
+			await flown( page );
+			const now = await page.evaluate( () => window.drive.world );
+			assert.ok( [ 'moon', 'mars', 'vesta', 'ceres' ].includes( now ), now );
+
+		}
+
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 
@@ -6196,6 +6218,8 @@ describe( 'World Drive with its Worker', () => {
 		await next.waitForFunction( () => window.drive.world === 'moon', null, { timeout: 60000 } );
 		await next.waitForTimeout( 1500 );
 		await shot( next, 'limits-7-moon-free' );
+		// A visit with no Earth: Surprise me says it goes to another world.
+		assert.equal( await next.locator( '#globe-ui .surprise' ).textContent(), '🎲 Surprise me: another world' );
 		// Mercury, Venus and Phobos are the pass's: picked without it, its sheet.
 		await next.evaluate( () => window.drive.setWorld( 'mercury' ) );
 		await next.locator( '#pass[open] .why' ).waitFor( { timeout: 30000 } );

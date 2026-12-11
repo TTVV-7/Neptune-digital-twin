@@ -827,6 +827,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onSearch: kind => stats.add( 'search', kind ),
 		onQuick: kind => stats.add( 'quick', kind ),
 		onAchievements: () => openAchievements(),
+		// The Earth out for the rest of the day: no Earth this visit, its Earth drive turned away (over a
+		// cap), or a free drive's drop-ins used up.
+		earthOut: () => !! earthClosed || !! earthVisit?.refused?.() || earthMetered && ! isPro() && earthDrops >= FREE_EARTH_DROPS,
+		// Surprise me's dice on another world: the play stats, and (from a used-up Earth) a word why.
+		onSurprise: ( spot, { from, earthOut: out } ) => {
+
+			stats.add( 'quick', out ? 'surprise_earth_out' : 'surprise_away' );
+			if ( out && from === EARTH ) screens.toast( `The Earth's free drives are used up for today, so here's ${ TheWorld( spot.world ) } instead: free to drive.`, 6000 );
+
+		},
 	} );
 	panel.vehiclePicker( $( 'pause' ).querySelector( '.vehicles' ), vehicle => swapVehicle( vehicle ) );
 	globe.onPick = place => {
@@ -1686,6 +1696,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// counted from here (earthDropAllowed).
 	let earthMetered = false;
 	let earthDrops = 0;
+	// (Surprise me's words, now whether the Earth's out can be asked.)
+	panel.earthChanged();
 	drivesLeft( left );
 
 	// The orrery (see openOrrery), once it's loaded: told of new counts and party changes from here on.
@@ -2621,6 +2633,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			}
 
+			panel.earthChanged();
 			if ( ! outcome?.key ) return false;
 			if ( ! tiles ) useTiles( outcome.key );
 			setVisit( outcome.visit );
@@ -2667,6 +2680,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( earthDrops < FREE_EARTH_DROPS ) {
 
 			earthDrops ++;
+			panel.earthChanged();
 			const left = FREE_EARTH_DROPS - earthDrops;
 			if ( left <= 1 ) screens.toast( left === 0 ? 'Your last free drop-in on the Earth today.' : '1 free drop-in on the Earth left today.', 5000 );
 			return true;
@@ -2786,7 +2800,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			// Nothing to drive there: a free drop-in it took is given back. Why, for the owner's stats:
 			// no ground came at all in the wait, or only ground too deep to be land (the sea floor).
-			if ( drop.counted ) earthDrops = Math.max( 0, earthDrops - 1 );
+			if ( drop.counted ) {
+
+				earthDrops = Math.max( 0, earthDrops - 1 );
+				panel.earthChanged();
+
+			}
+
 			stats.add( 'no_ground_why', floor === null ? 'nothing' : 'deep' );
 			noGround( drop.counted ? 'There\'s no 3D map at this spot yet, so that drop-in didn\'t count. Try somewhere else.' : 'There\'s no 3D map at this spot yet. Try somewhere else.' );
 			return;
