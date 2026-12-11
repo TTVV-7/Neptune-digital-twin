@@ -350,7 +350,8 @@ export function createDaylight( { earth, lights, base, earthLight, toggle } ) {
 
 }
 
-function now() {
+// The time now (ms), as the day and night goes by: a test's clock if it set one.
+export function now() {
 
 	return TEST?.at !== undefined ? new Date( TEST.at ).getTime() : Date.now();
 
