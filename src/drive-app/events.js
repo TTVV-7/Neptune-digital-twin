@@ -5,7 +5,7 @@ import {
 	stormPlace, stormWords, tremorAt, wobbleAt,
 } from './events-rules.js';
 import { along } from './sky-rules.js';
-import { launchLabel, launchNear, launchPlace, launchWords, markedLaunches } from './launch-rules.js';
+import { LIBRARY_FRESH, LL2_LAUNCHES, launchesOf, launchLabel, launchNear, launchPlace, launchWords, libraryKept, libraryWait, markedLaunches } from './launch-rules.js';
 
 // What's happening on the Earth now (docs/world-drive.md, "Earthquakes, storms and wildfires"), for
 // everyone: the past day's earthquakes and the tropical storms now, from the Worker's GET /api/events
@@ -35,6 +35,60 @@ const LAUNCH_ASK = 15 * 60;
 const SHAKE_TIME = 6;
 const COVERS_MS = 500;
 const TEST = import.meta.env?.DEV ? window.worldDriveEventsTest ?? null : null;
+// This browser's own last answer from Launch Library 2 (askLibrary).
+const LIBRARY_KEPT = 'world-drive.launches';
+
+// Launch Library 2 asked from this browser, when the Worker has no launches (Tom, 2026-12-11: it
+// throttles Cloudflare's shared addresses, so the Worker's lookups were always refused, while a
+// player's own address has its own 15 calls an hour): { launches } or null. At most once every
+// LIBRARY_FRESH a browser, or when it said to ask again; its last answer kept meanwhile.
+async function askLibrary() {
+
+	let kept = null;
+	try {
+
+		kept = JSON.parse( localStorage.getItem( LIBRARY_KEPT ) );
+
+	} catch {
+
+		kept = null;
+
+	}
+
+	const at = Date.now();
+	const { launches, ask } = libraryKept( kept, at );
+	if ( ! ask ) return launches ? { launches } : null;
+	const keep = value => {
+
+		try {
+
+			localStorage.setItem( LIBRARY_KEPT, JSON.stringify( value ) );
+
+		} catch {}
+
+	};
+	try {
+
+		const res = await fetch( LL2_LAUNCHES, { headers: { Accept: 'application/json' } } );
+		if ( ! res.ok ) {
+
+			const wait = libraryWait( await res.text().catch( () => '' ) );
+			keep( { ...kept, until: at + ( wait === null ? LIBRARY_FRESH : ( wait + 5 ) * 1000 ) } );
+			return launches ? { launches } : null;
+
+		}
+
+		const got = launchesOf( await res.json() );
+		if ( got ) keep( { launches: got, at, until: at + LIBRARY_FRESH } );
+		return got ? { launches: got } : launches ? { launches } : null;
+
+	} catch {
+
+		return launches ? { launches } : null;
+
+	}
+
+}
 
 // camera; earth: the Earth's group (its frame); ellipsoid: the globe's; layer: the globe's element for
 // the marks; covers: elements no mark shows under; onPick( place ): fly there and pin it; driver: the
@@ -101,6 +155,8 @@ export function createEvents( { camera, earth, ellipsoid, layer, covers = [], on
 		try {
 
 			answer = TEST?.launches ? { launches: TEST.launches } : await fetch( '/api/launches', { credentials: 'same-origin' } ).then( res => res.status === 200 ? res.json() : null );
+			// None from the Worker: from Launch Library 2 itself (askLibrary).
+			if ( ! TEST?.launches && ! Array.isArray( answer?.launches ) ) answer = await askLibrary();
 
 		} catch {
 
