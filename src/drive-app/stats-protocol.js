@@ -85,8 +85,9 @@ export const METRICS = {
 	play_world: { key: oneOf( WORLD_IDS ), most: 600 },
 	// Searches made, by kind (SEARCHES), never what was typed.
 	search: { key: oneOf( SEARCHES ), most: 40 },
-	// The globe panel's quick row used (panel.js): Surprise me, or one of its famous spots.
-	quick: { key: oneOf( [ 'surprise', 'featured' ] ), most: 40 },
+	// The globe panel's quick row used (panel.js): Surprise me, or one of its famous spots; and
+	// Surprise me's dice landing on another world, and doing so because the Earth was out for the day.
+	quick: { key: oneOf( [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ] ), most: 40 },
 	// How long each drop-in took, from Drive here to driving, in buckets; and what went wrong.
 	dropin_time: { key: oneOf( names( DROPIN_BUCKETS ) ), most: 20 },
 	problem: { key: oneOf( PROBLEMS ), most: 20 },
