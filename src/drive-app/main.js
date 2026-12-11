@@ -21,6 +21,7 @@ import { createSatellites } from './satellites.js';
 import { createAurora } from './aurora.js';
 import { darkness } from './sky-rules.js';
 import { createEvents } from './events.js';
+import { STORM_CHASE_COINS, chaseWords } from './events-rules.js';
 import { createFires } from './fires.js';
 import { createLaunches } from './launches.js';
 import { createOrbiters } from './orbiters.js';
@@ -65,7 +66,7 @@ import { send } from './api.js';
 import { createMusic } from './music.js';
 import { createEngineSound, engineSoundOn, engineVolume, setEngineSoundOn, setEngineVolume } from './engine-sound.js';
 import { NO_TUNING, tuningAt } from './levels.js';
-import { balance, buy as buyWithCoins, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
+import { balance, buy as buyWithCoins, chaseStorm as payChase, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
 import { HOME, HOME_PLACE } from './coins-rules.js';
 import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
@@ -1004,6 +1005,24 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
+	// Storm chaser (events.js: the car's driven into a real storm's eyewall): its coins, once a storm
+	// for an account (worker/drive/storm-chase.js), and its toast. Counted for the play stats (storm:
+	// chase, paid).
+	async function chaseStorm( storm ) {
+
+		stats.add( 'storm', 'chase' );
+		const result = await payChase( board.player, storm, carto.lat * MathUtils.RAD2DEG, carto.lon * MathUtils.RAD2DEG, STORM_CHASE_COINS );
+		if ( result.ok ) {
+
+			stats.add( 'storm', 'paid' );
+			coinPop( `+${ result.coins } 🪙` );
+			screens.toast( chaseWords( storm, result.coins ), 7000 );
+
+		} else if ( result.reason === 'nickname' ) screens.toast( `${ chaseWords( storm, 0 ) }. Pick a nickname to earn 🪙 ${ STORM_CHASE_COINS } for the next storm you chase.`, 8000 );
+		else if ( result.reason !== 'chased' ) screens.toast( `${ chaseWords( storm, 0 ) }. ${ coinWhy( result.reason ) }`, 6000 );
+
+	}
+
 	async function reachBase( id ) {
 
 		const player = board.player;
@@ -1555,6 +1574,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		layer: $( 'globe-ui' ).querySelector( '.event-marks' ),
 		covers: [ $( 'globe-ui' ).querySelector( '.panel' ), $( 'globe-ui' ).querySelector( '.pin-card' ) ],
 		chips: { quake: $( 'drive-ui' ).querySelector( '.quake-chip' ), storm: $( 'drive-ui' ).querySelector( '.storm-chip' ), launch: $( 'drive-ui' ).querySelector( '.launch-chip' ) },
+		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		onChase: storm => chaseStorm( storm ),
 	} );
 	const wildfires = createFires( { scene, earth, ellipsoid, daylight, chip: $( 'drive-ui' ).querySelector( '.fire-chip' ) } );
 	const rocketLaunches = createLaunches( { scene, earth, ellipsoid, camera, daylight } );
@@ -3283,7 +3304,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		const d = driver;
 		const tilt = d.waveTilt ??= { pitch: 0, roll: 0 };
-		const riding = d.active && d.grounded && ! d.flying && ! d.air && sea.shown && ( !! liveWaves.sea || liveWaves.extreme );
+		const riding = d.active && d.grounded && ! d.flying && ! d.air && sea.shown && ( !! liveWaves.sea || liveWaves.extreme || liveWaves.stormy );
 		if ( riding && ( tiltWatch.in -= dt ) <= 0 ) {
 
 			tiltWatch.in = WAVE_TILT_EVERY;
@@ -3306,8 +3327,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 		const ease = Math.min( 1, dt * WAVE_TILT_EASE );
-		tilt.pitch += ( pitch - tilt.pitch ) * ease;
-		tilt.roll += ( roll - tilt.roll ) * ease;
+		const base = tiltWatch.base ??= { pitch: 0, roll: 0 };
+		base.pitch += ( pitch - base.pitch ) * ease;
+		base.roll += ( roll - base.roll ) * ease;
+		// And rocked on its wheels by the ground rumbling after a quake (events.js), on the ground only.
+		const wobble = d.active && d.grounded && ! d.flying && ! d.air ? d.quakeWobble : null;
+		tilt.pitch = base.pitch + ( wobble?.pitch ?? 0 );
+		tilt.roll = base.roll + ( wobble?.roll ?? 0 );
 
 	}
 
@@ -4119,7 +4145,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Live weather, where the camera is while driving on the Earth, paused too, its switches being
 		// in the pause menu (weather.js): none elsewhere.
 		const onEarth = ( state.mode === 'driving' && driver.active || state.mode === 'paused' ) && ! offEarth() ? { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG } : null;
-		weather.update( dt, { car: onEarth, altitude } );
+		// (A real tropical storm round the car, events.js's, brings its own weather, sea and wind.)
+		const stormy = onEarth ? earthEvents.felt.storm : null;
+		weather.update( dt, { car: onEarth, altitude, storm: stormy } );
 		// Live planes round the camera, and the open sea's waves round the vehicle (its place: the
 		// camera's lat and lon, its scene x and z).
 		livePlanes.update( dt, { car: onEarth } );
@@ -4140,7 +4168,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
-		liveWaves.update( dt, { car: onEarth && driver.active ? { ...onEarth, x: - driver.east, z: driver.north } : null, sky: daySky } );
+		liveWaves.update( dt, { car: onEarth && driver.active ? { ...onEarth, x: - driver.east, z: driver.north } : null, sky: daySky, storm: stormy } );
 		tiltOnWaves( dt );
 
 		// Our own Earth: on the globe, and from high up; never once Google's tiles are up.

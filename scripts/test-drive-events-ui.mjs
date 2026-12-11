@@ -56,7 +56,7 @@ after( async () => {
 
 } );
 
-async function openPage( path, { fires = null, launches = LAUNCHES } = {} ) {
+async function openPage( path, { fires = null, launches = LAUNCHES, storms = null } = {} ) {
 
 	const context = await browser.newContext( { viewport: { width: 1000, height: 600 } } );
 	await context.addInitScript( ( { when, answer, fires, launches } ) => {
@@ -66,7 +66,7 @@ async function openPage( path, { fires = null, launches = LAUNCHES } = {} ) {
 		window.worldDriveDaylightTest = { at: when };
 		window.worldDriveEventsTest = { answer: () => answer, fires, launches };
 
-	}, { when: WHEN, answer: ANSWER, fires, launches } );
+	}, { when: WHEN, answer: storms ? { ...ANSWER, storms } : ANSWER, fires, launches } );
 	const page = await context.newPage();
 	page.errors = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
@@ -138,6 +138,45 @@ describe( 'World Drive: earthquakes, storms and wildfires', () => {
 		assert.ok( await page.evaluate( () => window.drive.wildfires.group.parent !== null ) );
 		await page.waitForTimeout( 11000 );
 		await shot( page, 'events-fire-night' );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	test( 'by Fairbanks after a fresh quake: the ground rumbles and the car rocks', async () => {
+
+		const page = await openPage( '/?at=64.84,-147.72&heading=0&name=Fairbanks' );
+		await drive( page );
+		await page.waitForFunction( () => window.drive.earthEvents.felt.rumble !== null, null, { timeout: 30000 } );
+		const felt = await page.evaluate( () => window.drive.earthEvents.felt );
+		assert.equal( felt.rumble.quake[ 0 ], 'fresh1' );
+		assert.ok( felt.level > 0 );
+		await page.waitForFunction( () => window.drive.driver.quakeWobble && Math.abs( window.drive.driver.waveTilt.roll ) > 0.001, null, { timeout: 10000 } );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	test( "inside Hurricane Erin by Miami: its rain, wind and gale, and Storm chaser's coins", async () => {
+
+		// Erin's centre 35 km south of the car: the car's in its eyewall. (?coins=1: coins paid in
+		// this browser alone, coins.js's test.)
+		const erin = [ 'al052026', 'Erin', 'HU', 25.45, - 80.19, 100, 300, 10, 960 ];
+		const page = await openPage( '/?at=25.77,-80.19&heading=0&name=Miami&coins=1', { storms: [ erin ] } );
+		await drive( page );
+		await page.waitForFunction( () => window.drive.earthEvents.felt.storm !== null, null, { timeout: 30000 } );
+		const storm = await page.evaluate( () => window.drive.earthEvents.felt.storm );
+		assert.equal( storm.storm[ 0 ], 'al052026' );
+		assert.ok( storm.km < 40 && storm.strength > 0.6, JSON.stringify( storm ) );
+		await page.waitForFunction( () => window.drive.weather.drawn.rain > 0, null, { timeout: 30000 } );
+		assert.ok( await page.evaluate( () => !! window.drive.driver.gale && !! window.drive.driver.wind ) );
+		// Driving on for STORM_CHASE_SECONDS: Storm chaser.
+		await page.keyboard.down( 'KeyW' );
+		await page.waitForFunction( () => window.drive.earthEvents.chasing.chased.includes( 'al052026' ), null, { timeout: 40000 } );
+		await page.keyboard.up( 'KeyW' );
+		await page.waitForFunction( () => document.querySelector( '#toast' )?.textContent.includes( 'Storm chaser' ), null, { timeout: 10000 } );
+		assert.equal( await page.locator( '#toast' ).textContent(), '🌀 Storm chaser! You drove into Hurricane Erin (Cat 3) · 🪙 +50' );
+		await shot( page, 'storm-eyewall' );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 

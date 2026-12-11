@@ -55,7 +55,9 @@ export function balance( xp, id = '' ) {
 	const spent = mine ? kept.spent : 0;
 	// What the Moon base has paid (base.js), as the Worker last said.
 	const base = mine ? kept.base : 0;
-	return Math.max( 0, coinsOf( xp ) + testCoins + base - spent );
+	// And what storm chasing has paid (worker/drive/storm-chase.js).
+	const storms = mine ? kept.storms : 0;
+	return Math.max( 0, coinsOf( xp ) + testCoins + base + storms - spent );
 
 }
 
@@ -94,6 +96,29 @@ export async function buy( player, id, coins ) {
 
 }
 
+// Storm chaser (events.js, worker/drive/storm-chase.js): `player` ({ id, secret }) drove into
+// `storm`'s eyewall at ( lat, lon ). { ok, coins (what it paid), reason: 'nickname' (no player yet),
+// 'chased', 'gone', 'far', 'offline' or the Worker's message }. In the browser-only test (?coins=N)
+// it pays here.
+export async function chaseStorm( player, storm, lat, lon, coins ) {
+
+	if ( testCoins ) {
+
+		kept = { ...kept, storms: kept.storms + coins };
+		changed();
+		return { ok: true, coins };
+
+	}
+
+	if ( ! player?.id || ! player.secret ) return { ok: false, reason: 'nickname' };
+	const answer = await send( 'POST', '/api/storm-chase', { id: player.id, secret: player.secret, storm: storm[ 0 ], lat, lon } );
+	if ( answer.body && typeof answer.body.spent === 'number' ) take( player.id, answer.body );
+	if ( answer.ok ) return { ok: true, coins: answer.body.got?.coins ?? 0 };
+	if ( ! answer.status ) return { ok: false, reason: 'offline' };
+	return { ok: false, reason: answer.body?.reason ?? answer.body?.error ?? 'error' };
+
+}
+
 // Whether coins are the browser's alone (?coins=N on localhost).
 export function testing() {
 
@@ -122,7 +147,7 @@ if ( typeof window !== 'undefined' ) window.addEventListener( 'world-drive:coin-
 function take( id, body ) {
 
 	const owned = Array.isArray( body.owned ) ? body.owned.filter( item => typeof item === 'string' && itemOf( item ) ) : [];
-	kept = { id, spent: Number( body.spent ) || 0, owned, drives: Number( body.drives ) || 0, base: Number( body.base ) || 0 };
+	kept = { id, spent: Number( body.spent ) || 0, owned, drives: Number( body.drives ) || 0, base: Number( body.base ) || 0, storms: Number( body.storms ) || 0 };
 	changed();
 
 }
@@ -148,7 +173,7 @@ function changed() {
 
 function load() {
 
-	const empty = { id: '', spent: 0, owned: [], drives: 0, base: 0 };
+	const empty = { id: '', spent: 0, owned: [], drives: 0, base: 0, storms: 0 };
 	const saved = storage( () => JSON.parse( localStorage.getItem( KEY ) ) );
 	if ( ! saved || typeof saved !== 'object' ) return empty;
 	return {
@@ -157,6 +182,7 @@ function load() {
 		owned: Array.isArray( saved.owned ) ? saved.owned.filter( item => typeof item === 'string' ) : [],
 		drives: Number( saved.drives ) || 0,
 		base: Number( saved.base ) || 0,
+		storms: Number( saved.storms ) || 0,
 	};
 
 }
