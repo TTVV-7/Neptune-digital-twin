@@ -42,10 +42,12 @@ const WHITE = new Color( 1, 1, 1 );
 const LANDING = new Color( 1, 0.95, 0.85 );
 const MOST = 80;
 // Labels ("United 97 · Boeing 777-300ER") on the nearest LABELS planes within LABEL_FAR m, this tall
-// (a share of the screen's height, at a 60° view).
-const LABELS = 6;
-const LABEL_FAR = 15000;
-const LABEL_SIZE = 0.2;
+// near (a share of the screen's height, at a 60° view: small, so as not to hide the planes), and
+// LABEL_FAR_SHARE of that at LABEL_FAR.
+const LABELS = 4;
+const LABEL_FAR = 12000;
+const LABEL_SIZE = 0.09;
+const LABEL_FAR_SHARE = 0.5;
 const PER_PLANE = 8;
 const STORAGE = 'world-drive.planes';
 const TEST = import.meta.env?.DEV ? window.worldDrivePlanesTest ?? null : null;
@@ -592,7 +594,8 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 				_p.setFromMatrixPosition( plane.mesh.matrix );
 				_u.setFromMatrixColumn( plane.mesh.matrix, 1 );
 				plane.label.position.copy( _p ).addScaledVector( _u, plane.shape.spec.length * 0.25 );
-				plane.label.scale.set( size * 4, size, 1 );
+				const tall = size * MathUtils.lerp( 1, LABEL_FAR_SHARE, MathUtils.smoothstep( plane.far, 300, LABEL_FAR ) );
+				plane.label.scale.set( tall * 4, tall, 1 );
 				// (Fading in as it comes near.)
 				plane.label.material.opacity = 1 - MathUtils.smoothstep( plane.far, LABEL_FAR * 0.7, LABEL_FAR );
 

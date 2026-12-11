@@ -6731,6 +6731,34 @@ at the south pole, `CRATERS.pole`: one tank a day worth 250, taken home by rocke
 garage" and sold in the yard; its haul is a flight's 90 s, not a drive's), and a **Gold statue**
 12,000 of the ride you drive, by the pad.
 
+**The base grows** (Tom, 2026-12-11: "bigger and bigger as you go on", and the base a bigger part of
+the game). The base has levels by what's been spent on it (`LEVELS`, `worthOf`, `levelOf`):
+**Outpost** 0, **Colony** 5,000, **Settlement** 15,000, **City** 35,000, **Spaceport** 75,000. A
+build with a `level` is shown locked in the shop until the base reaches it, and the Worker refuses it
+(409 `level`). Reaching a level pops "🏘️ Colony!" and coins at the garage (stats: `coins:
+base_level`). Built so far (Tom picked "Levels + Colony + Settlement" first; City and Spaceport next):
+
+- Colony: **Lit road to East crater** 3,000 (a paved strip with lamps, boulders kept off it,
+  `nearRoad`), **Habitat block** 4,000 (pets help the greenhouse twice as much), **Robo-hauler** 7,500
+  (a producer at its bay: a tank from each crater drill a day, in coins, at what a tank sells for).
+- Settlement: **Landing pad and lander** 8,000 (for looks), **Mass driver** 10,000 (fires a canister
+  up its rail every 14 s; the base's day cap becomes 400, `capOf`).
+
+**Moon base tycoon**, a card under Mini games in Account & settings (`base-panel.js`): the level and how far to the next, what's
+ready, today's coins of the cap, the next build, and Go to my base / Base shop (stats: `base:
+panel_go`, `panel_shop`). The base is also a Moon start spot, **Your Moon base** (`moon-places.js`,
+id `moon-base`), and the garage has a green beam and a "Your Moon base · level" sign seen from 9 km.
+Later (Tom's idea, not built): each world gets its own version, such as racing Martians on Mars.
+
+**Account & settings as the hub** (since 2026-12-11, Tom: the garage and every coin game on the
+account page): **Your garage** (`garage-panel.js`, `renderGaragePanel`) shows the coins to spend, the
+building standing (starter shed, Lunar garage or Dome hangar), decorations of all, pets adopted, looks
+bought early and the ride, with 🎨 Cars & looks (the Garage), 🪙 Coin shop and 🏠 Go to my garage.
+**Mini games** (`me-panel.js`'s `games`, built in `main.js`) is a card each with where it's played,
+its status and a way in: 🌕 Moon base tycoon (above) and 🔭 Discoveries hunt (found of all, 🪙 20
+each, opens the book: `renderFindsGame`). A new world's game is one more entry in `games` (stats:
+`coins: panel_garage`, `panel_shop`, `panel_home`, `panel_finds`).
+
 **How it stays hard to fake** (saves are on the device): the Worker (`worker/drive/base.js`) works out
 every coin from its own clock: a producer's clock is its buy time (`coin_buys.at`), then each
 collection's (`base_takes`, migration 0031), and what it's made is rate × time since, up to its

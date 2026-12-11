@@ -8,13 +8,18 @@
 
 import { MOON } from './worlds.js';
 import { searchIn } from './place-search.js';
+import { HOME } from './base-rules.js';
 
 export { MOON };
 
 const moon = ( id, name, region, lat, lon, extra = {} ) => ( { id: `moon-${ id }`, name, region, lat, lon, world: MOON, ...extra } );
 
-// The panel's dozen: the Apollo sites, the great craters, a pole and the far side.
+// The panel's dozen and one: your base, the Apollo sites, the great craters, a pole and the far side.
 export const MOON_SPOTS = [
+	// Your Moon base (Tom, 2026-12-11: it should be a place you find on the Moon, not hidden): your
+	// garage and what you've built round it (moon-base.js), dropped in just south of it, facing it as
+	// "Go to my garage" does (coins-rules.js's HOME_PLACE).
+	moon( 'base', 'Your Moon base', 'Your garage, farm and mines · Sea of Tranquillity', HOME.lat - 45 / 1737400 * 180 / Math.PI, HOME.lon, { heading: 0, also: [ 'Moon base', 'My garage', 'Home' ] } ),
 	moon( 'apollo-11', 'Tranquility Base', 'Apollo 11, 1969 · Sea of Tranquillity', 0.6741, 23.4730, { also: [ 'Apollo 11' ] } ),
 	moon( 'apollo-15', 'Hadley Rille', 'Apollo 15, 1971 · Apennine Mountains', 26.1322, 3.6339, { also: [ 'Apollo 15' ] } ),
 	moon( 'apollo-17', 'Taurus-Littrow valley', 'Apollo 17, 1972', 20.1908, 30.7717, { also: [ 'Apollo 17' ] } ),

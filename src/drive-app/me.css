@@ -151,3 +151,179 @@ dialog#me::backdrop {
 	gap: 10px;
 	margin: 0;
 }
+
+/* Your Moon base (base-panel.js). */
+#me-panel .base-level-row,
+dialog .base-summary .base-level-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.base-summary .base-badge {
+	padding: 4px 10px;
+	border-radius: 10px;
+	background: #0f1a12;
+	color: #5dff7a;
+	font-weight: 800;
+	white-space: nowrap;
+}
+
+.base-summary .base-bar {
+	height: 10px;
+	margin: 8px 0 4px;
+	border-radius: 6px;
+	background: rgba( 127, 140, 170, 0.25 );
+	overflow: hidden;
+}
+
+.base-summary .base-bar i {
+	display: block;
+	height: 100%;
+	background: #2fbf55;
+}
+
+.base-summary .base-ready {
+	margin: 8px 0;
+	padding: 0;
+	list-style: none;
+}
+
+.base-summary .base-ready li {
+	display: flex;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 6px 0;
+	border-top: 1px solid var( --line, rgba( 127, 140, 170, 0.25 ) );
+}
+
+.base-summary .base-ready li b {
+	white-space: nowrap;
+	font-weight: 600;
+}
+
+.base-summary .base-ready li.ready b {
+	color: #2fbf55;
+}
+
+.base-summary .base-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 10px;
+}
+
+.base-summary .base-buttons button {
+	flex: 1;
+	min-width: 140px;
+}
+
+/* Your garage and the Mini games (garage-panel.js, me-panel.js). */
+#me .garage-coins {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+#me .garage-coins b {
+	color: #ffd34d;
+	font-size: 26px;
+	font-weight: 800;
+}
+
+#me .garage-rows {
+	margin: 8px 0;
+	padding: 0;
+	list-style: none;
+}
+
+#me .garage-rows li {
+	display: flex;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 6px 0;
+	border-top: 1px solid var( --line, rgba( 127, 140, 170, 0.25 ) );
+}
+
+#me .garage-rows li b {
+	font-weight: 600;
+	text-align: right;
+}
+
+#me .panel-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 10px;
+}
+
+#me .panel-buttons button {
+	flex: 1;
+	min-width: 140px;
+}
+
+#me .games {
+	display: grid;
+	gap: 10px;
+}
+
+#me .game {
+	padding: 12px;
+	border: 1px solid rgba( 255, 255, 255, 0.1 );
+	border-radius: 12px;
+	background: rgba( 255, 255, 255, 0.04 );
+}
+
+#me .game header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 8px;
+	font-weight: 800;
+	font-size: 16px;
+}
+
+#me .game .game-where {
+	margin-left: auto;
+	padding: 2px 8px;
+	border-radius: 8px;
+	background: rgba( 127, 140, 170, 0.2 );
+	font-size: 12px;
+	font-weight: 600;
+}
+
+#me .game-body > p:first-child {
+	margin-top: 0;
+}
+
+#me .game-bar {
+	height: 10px;
+	margin: 8px 0 4px;
+	border-radius: 6px;
+	background: rgba( 127, 140, 170, 0.25 );
+	overflow: hidden;
+}
+
+#me .game-bar i {
+	display: block;
+	height: 100%;
+	background: #4cc9f0;
+}
+
+#me .panel-buttons button:not( .primary ),
+#me .base-summary .base-buttons button:not( .primary ) {
+	padding: 10px 12px;
+	border: 1px solid rgba( 255, 255, 255, 0.14 );
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.07 );
+	color: inherit;
+	font: 700 15px/1.2 var( --font );
+	cursor: pointer;
+}
+
+#me .panel-buttons button:not( .primary ):hover,
+#me .base-summary .base-buttons button:not( .primary ):hover {
+	background: rgba( 255, 255, 255, 0.12 );
+}

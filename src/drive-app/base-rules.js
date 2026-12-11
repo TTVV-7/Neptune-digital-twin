@@ -66,12 +66,56 @@ export const BASE = [
 	{ id: 'base-helium-2', name: 'Twin harvester', icon: '⚛️', price: 4000, needs: 'base-helium', bigger: 'base-helium', hours: 24, does: 'A second harvester: helium-3 holds 24 hours instead of 12' },
 	{ id: 'base-shackleton', name: 'Shackleton expedition', icon: '🧭', price: 5000, needs: 'base-drill-far', makes: 'ice', crater: 'pole', perHour: 1 / 24, holds: 1, pays: 250, refined: false, does: 'A drill at the south pole, 1,700 km away: one tank a day worth 250. Drop in at Shackleton, load it, take it home' },
 	{ id: 'base-statue', name: 'Gold statue', icon: '🏆', price: 12000, does: 'A giant gold statue of the car you drive, by your garage. Just for looks' },
+	// The base grows (Tom, 2026-12-11: "bigger and bigger as you go on"): builds that open at a base
+	// level (LEVELS: what's been spent on the base), each bigger than the last.
+	// Colony:
+	{ id: 'base-road', name: 'Lit road to East crater', icon: '🛣️', price: 3000, level: 2, needs: 'base-drill-near', does: 'A paved road from your garage to the East crater drill, lamps all the way and no boulders on it' },
+	{ id: 'base-habitat', name: 'Habitat block', icon: '🏢', price: 4000, level: 2, does: 'Stacked living modules with lit windows. Your pets move in: each helps the greenhouse twice as much' },
+	{ id: 'base-hauler', name: 'Robo-hauler', icon: '🚛', price: 7500, level: 2, needs: 'base-drill-near', makes: 'hauled ice', hauls: true, does: 'A robot truck that brings a tank from each crater drill home a day by itself. Drive into its bay to collect' },
+	// Settlement:
+	{ id: 'base-lander', name: 'Landing pad and lander', icon: '🛬', price: 8000, level: 3, does: 'A lit landing pad with a gold lunar lander parked on it' },
+	{ id: 'base-mass-driver', name: 'Mass driver', icon: '🚀', price: 10000, level: 3, needs: 'base-drill-near', cap: 400, does: 'A 170 m launch rail that fires ice canisters off the Moon: the base can pay up to 400 coins a day instead of 300' },
+];
+
+// The base's levels: reached by what's been spent on it (worthOf), each opening bigger builds
+// (an item's `level`). City and Spaceport come next (docs/world-drive.md, "The base grows").
+export const LEVELS = [
+	{ n: 1, name: 'Outpost', icon: '🏕️', from: 0 },
+	{ n: 2, name: 'Colony', icon: '🏘️', from: 5000 },
+	{ n: 3, name: 'Settlement', icon: '🛰️', from: 15000 },
+	{ n: 4, name: 'City', icon: '🏙️', from: 35000 },
+	{ n: 5, name: 'Spaceport', icon: '🚀', from: 75000 },
 ];
 
 // Each pet adopted (coins-rules.js's PETS) helps in the greenhouse: PET_HELP faster each.
 export const PET_HELP = 0.1;
 
 const BY_ID = new Map( BASE.map( item => [ item.id, item ] ) );
+
+// What's been spent on the base (the catalogue's prices of what's bought of it).
+export function worthOf( owned ) {
+
+	return BASE.reduce( ( sum, item ) => sum + ( owned.has( item.id ) ? item.price : 0 ), 0 );
+
+}
+
+// The base's level for `owned`: { ...LEVELS entry, worth, next (the next level or null) }.
+export function levelOf( owned ) {
+
+	const worth = worthOf( owned );
+	const at = LEVELS.filter( level => worth >= level.from ).pop();
+	return { ...at, worth, next: LEVELS.find( level => level.n === at.n + 1 ) ?? null };
+
+}
+
+export const levelNamed = n => LEVELS.find( level => level.n === n ) ?? null;
+
+// The most the base pays a day for `owned` (a mass driver raises it).
+export function capOf( owned ) {
+
+	return Math.max( BASE_DAY_CAP, ...BASE.filter( item => item.cap && owned.has( item.id ) ).map( item => item.cap ) );
+
+}
 
 export function baseItem( id ) {
 
@@ -97,6 +141,15 @@ export function producerOf( id, owned ) {
 
 	const item = baseItem( id );
 	if ( ! item?.makes || ! owned.has( id ) ) return null;
+	// The robo-hauler: a tank from each crater drill a day, at what a tank sells for, in coins.
+	if ( item.hauls ) {
+
+		const tanks = [ 'base-drill-near', 'base-drill-far' ].map( drill => producerOf( drill, owned ) ).filter( Boolean );
+		const rate = tanks.reduce( ( sum, tank ) => sum + tank.pays, 0 ) / 24 * boostOf( owned );
+		return { id, rate, hold: Math.floor( rate * 24 ), pays: 1, drill: false };
+
+	}
+
 	let rate = item.perHour;
 	let holds = item.holds;
 	let hours = HOLD_HOURS;
@@ -114,7 +167,7 @@ export function producerOf( id, owned ) {
 	}
 
 	rate *= boostOf( owned );
-	if ( id === 'base-greenhouse' ) rate *= 1 + PET_HELP * [ ...owned ].filter( own => own.startsWith( 'pet-' ) ).length;
+	if ( id === 'base-greenhouse' ) rate *= 1 + PET_HELP * ( owned.has( 'base-habitat' ) ? 2 : 1 ) * [ ...owned ].filter( own => own.startsWith( 'pet-' ) ).length;
 	const drill = item.makes === 'ice';
 	// The refinery's ice sells for more (not Shackleton's: that's refined at the pole already).
 	const refined = drill && item.refined !== false ? Math.max( 1, ...BASE.filter( up => up.refines && owned.has( up.id ) ).map( up => up.refines ) ) : 1;
@@ -172,11 +225,21 @@ export function dayOf( now ) {
 
 }
 
-// Whether `owned` can buy base item `id`: false if what it needs isn't bought.
+// Whether `owned` can buy base item `id`: false if what it needs isn't bought, or the base's level
+// is too low for it (baseBlock says which).
 export function baseReady( owned, id ) {
 
+	return ! baseBlock( owned, id );
+
+}
+
+// Why `owned` can't buy base item `id` yet: 'level', 'needs', or null (it can).
+export function baseBlock( owned, id ) {
+
 	const item = baseItem( id );
-	return ! item?.needs || owned.has( item.needs );
+	if ( item?.level && levelOf( owned ).n < item.level ) return 'level';
+	if ( item?.needs && ! owned.has( item.needs ) ) return 'needs';
+	return null;
 
 }
 
