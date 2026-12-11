@@ -1,17 +1,19 @@
 import {
 	AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide,
-	Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Points, ShaderMaterial, SphereGeometry, Vector3,
+	Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Points, SRGBColorSpace, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lightsAt, planeKind, planeNow, planeWords, tailColour } from './feeds-rules.js';
+import { flightName, lightsAt, liveryOf, planeKind, planeNow, planeWords } from './feeds-rules.js';
 import { seaLevelNow } from './sea.js';
 
 // Live planes on the Earth (docs/world-drive.md, "Live planes and waves"), for supporters and the
 // owner: the aircraft really flying near the car now, from ADS-B (adsb.lol's open data, through the
 // Worker's GET /api/planes, live-feeds.js), each drawn where it is, at its real height and on its real
 // track, flown on between the Worker's answers (every ASK s) as it was flying (feeds-rules.js's
-// planeNow) and eased onto each new report. Each is a simple model of its kind (a light plane, a
-// regional plane, an airliner, a wide-body, a helicopter: planeKind), its tail in its airline's colour,
+// planeNow) and eased onto each new report. Each is a simple model of its type (a light plane, a
+// turboprop, a regional or business jet, an airliner, a wide-body, a jumbo, a helicopter: planeKind,
+// sized as that type is), in its airline's colours (liveryOf), the nearest labelled with its flight
+// and aircraft ("United 97", "Boeing 777-300ER"),
 // banked into its turns, with its lights: red and green at the wingtips, white at the tail, the red
 // beacon flashing, the white strobes' double flash and, low and coming in, its landing lights. By
 // day they're specks high up with contrails behind the ones cruising; at night their lights show from
@@ -39,6 +41,11 @@ const GREEN = new Color( 0.15, 1, 0.3 );
 const WHITE = new Color( 1, 1, 1 );
 const LANDING = new Color( 1, 0.95, 0.85 );
 const MOST = 80;
+// Labels ("United 97 · Boeing 777-300ER") on the nearest LABELS planes within LABEL_FAR m, this tall
+// (a share of the screen's height, at a 60° view).
+const LABELS = 6;
+const LABEL_FAR = 15000;
+const LABEL_SIZE = 0.2;
 const PER_PLANE = 8;
 const STORAGE = 'world-drive.planes';
 const TEST = import.meta.env?.DEV ? window.worldDrivePlanesTest ?? null : null;
@@ -70,13 +77,28 @@ const write = value => {
 
 };
 
-// A kind's model: { body, tail } geometries, the nose along +z, up +y, the left wing +x; and its
-// lights' places (m) in that frame: the wingtips, the tail, the beacon, the landing lights.
-function model( { kind, length: L, span: S } ) {
+// A plane's model (planeKind's spec: its kind, size and deck) in its livery (feeds-rules.js's
+// liveryOf): one geometry, its colours in its vertices (so each plane is one draw), the nose along
+// +z, up +y, the left wing +x; and its lights' places (m) in that frame: the wingtips, the tail,
+// the beacon, the landing lights.
+const GREY = 0xc3c7cd;
+const DARK = 0x2a2d31;
+function model( { kind, length: L, span: S, deck }, livery ) {
 
 	const parts = [];
-	const tail = [];
-	const add = ( geometry, list = parts ) => list.push( geometry.index ? geometry.toNonIndexed() : geometry );
+	// (Each part painted one colour; the fuselage's lower side the belly's.)
+	const add = ( geometry, colour, split = null ) => {
+
+		const g = geometry.index ? geometry.toNonIndexed() : geometry;
+		const p = g.attributes.position;
+		const colours = new Float32Array( p.count * 3 );
+		const top = new Color( colour ), low = new Color( split?.colour ?? colour );
+		for ( let i = 0; i < p.count; i ++ ) ( split && p.getY( i ) < split.below ? low : top ).toArray( colours, i * 3 );
+		g.setAttribute( 'color', new BufferAttribute( colours, 3 ) );
+		g.deleteAttribute( 'uv' );
+		parts.push( g );
+
+	};
 	const sweep = ( geometry, back ) => {
 
 		const p = geometry.attributes.position;
@@ -84,58 +106,119 @@ function model( { kind, length: L, span: S } ) {
 		return geometry;
 
 	};
+	const { body: hull, tail: fin, belly, stripe, engines } = livery;
 	if ( kind === 'heli' ) {
 
 		const r = 1.3;
-		add( new SphereGeometry( r, 12, 8 ).scale( 1, 1, 1.6 ) );
-		add( new CylinderGeometry( 0.25, 0.4, L * 0.55, 6 ).rotateX( Math.PI / 2 ).translate( 0, 0.4, - L * 0.35 ) );
-		add( new BoxGeometry( S, 0.06, 0.3 ).translate( 0, r + 0.4, 0 ) );
-		add( new BoxGeometry( 0.3, 0.06, S ).translate( 0, r + 0.4, 0 ) );
-		add( new BoxGeometry( 0.1, 1.6, 0.6 ).translate( 0, 0.9, - L * 0.6 ), tail );
-		return { parts, tail, lights: { left: [ r, 0, 0 ], right: [ - r, 0, 0 ], back: [ 0, 0.5, - L * 0.62 ], top: [ 0, r + 0.2, 0 ], low: [ 0, - r, 0 ], nose: [ 0, - r * 0.6, r * 1.4 ] } };
+		add( new SphereGeometry( r, 12, 8 ).scale( 1, 1, 1.6 ), hull );
+		add( new CylinderGeometry( 0.25, 0.4, L * 0.55, 6 ).rotateX( Math.PI / 2 ).translate( 0, 0.4, - L * 0.35 ), hull );
+		add( new BoxGeometry( S, 0.06, 0.3 ).translate( 0, r + 0.4, 0 ), DARK );
+		add( new BoxGeometry( 0.3, 0.06, S ).translate( 0, r + 0.4, 0 ), DARK );
+		add( new BoxGeometry( 0.1, 1.6, 0.6 ).translate( 0, 0.9, - L * 0.6 ), fin );
+		return { geometry: mergeGeometries( parts ), lights: { left: [ r, 0, 0 ], right: [ - r, 0, 0 ], back: [ 0, 0.5, - L * 0.62 ], top: [ 0, r + 0.2, 0 ], low: [ 0, - r, 0 ], nose: [ 0, - r * 0.6, r * 1.4 ] } };
 
 	}
 
-	const r = Math.max( 0.6, L * ( kind === 'heavy' || kind === 'jumbo' ? 0.05 : 0.045 ) );
+	const wide = kind === 'heavy' || kind === 'jumbo';
+	const r = Math.max( 0.6, L * ( wide ? 0.05 : kind === 'regional' ? 0.04 : 0.045 ) );
+	const tall = deck === 'double' ? 1.3 : 1;
 	const body = L * 0.74;
-	add( new CylinderGeometry( r, r, body, 12 ).rotateX( Math.PI / 2 ) );
-	add( new SphereGeometry( r, 12, 8 ).scale( 1, 1, 2.2 ).translate( 0, 0, body / 2 ) );
-	add( new ConeGeometry( r, L * 0.2, 12 ).rotateX( - Math.PI / 2 ).translate( 0, r * 0.3, - body / 2 - L * 0.1 ) );
-	const high = kind === 'light' ? r * 0.9 : - r * 0.4;
-	const back = kind === 'light' ? 0 : kind === 'small' ? 0.12 : 0.55;
-	add( sweep( new BoxGeometry( S, Math.max( 0.12, L * 0.008 ), L * ( kind === 'light' ? 0.17 : 0.15 ) ).translate( 0, high, kind === 'light' ? L * 0.1 : 0 ), back ) );
-	add( sweep( new BoxGeometry( S * 0.36, 0.15, L * 0.08 ).translate( 0, r * 0.4, - body / 2 - L * 0.08 ), back * 0.8 ) );
-	// The fin, swept back as it rises: the airline's colour.
-	const fin = new BoxGeometry( Math.max( 0.12, L * 0.006 ), L * 0.17, L * 0.12 );
-	const p = fin.attributes.position;
-	for ( let i = 0; i < p.count; i ++ ) p.setZ( i, p.getZ( i ) - ( p.getY( i ) + L * 0.085 ) * 0.6 );
-	add( fin.translate( 0, r + L * 0.085, - body / 2 - L * 0.04 ), tail );
-	// Engines: two under the wings (four on a jumbo), or one on each wing of a regional's.
-	if ( kind !== 'light' ) {
+	const split = { below: - r * 0.3 * tall, colour: belly };
+	add( new CylinderGeometry( r, r, body, 16 ).rotateX( Math.PI / 2 ).scale( 1, tall, 1 ), hull, split );
+	add( new SphereGeometry( r, 16, 8 ).scale( 1, tall, 2.2 ).translate( 0, 0, body / 2 ), hull, split );
+	add( new ConeGeometry( r, L * 0.2, 16 ).rotateX( - Math.PI / 2 ).scale( 1, tall, 1 ).translate( 0, r * 0.3, - body / 2 - L * 0.1 ), hull, split );
+	// A 747's hump, over the front of the cabin.
+	if ( deck === 'hump' ) add( new SphereGeometry( r * 0.8, 12, 8 ).scale( 1, 0.75, 4.2 ).translate( 0, r * 0.62, body * 0.3 ), hull );
+	// The cheatline along each side, under the windows.
+	if ( stripe !== null ) for ( const side of [ 1, - 1 ] ) add( new BoxGeometry( 0.05, r * 0.2 * tall, body * 0.92 ).translate( side * r * 1.01, r * 0.05 * tall, 0 ), stripe );
+	const high = kind === 'light' || kind === 'small' ? r * 0.9 : - r * 0.4;
+	const back = kind === 'light' ? 0 : kind === 'small' ? 0.06 : kind === 'regional' ? 0.35 : 0.55;
+	const wingAt = kind === 'light' || kind === 'small' ? L * 0.08 : kind === 'regional' ? - L * 0.02 : 0;
+	add( sweep( new BoxGeometry( S, Math.max( 0.12, L * 0.008 ), L * ( kind === 'light' ? 0.17 : kind === 'small' ? 0.1 : 0.15 ) ).translate( 0, high, wingAt ), back ), GREY );
+	// The fin, swept back as it rises: the airline's colour. A T-tail's tailplane on top of it.
+	const tTail = kind === 'small' || kind === 'regional';
+	const finTall = L * ( tTail ? 0.2 : 0.17 );
+	const finShape = new BoxGeometry( Math.max( 0.12, L * 0.006 ), finTall, L * 0.12 );
+	const p = finShape.attributes.position;
+	for ( let i = 0; i < p.count; i ++ ) p.setZ( i, p.getZ( i ) - ( p.getY( i ) + finTall / 2 ) * 0.6 );
+	add( finShape.translate( 0, r * tall + finTall / 2, - body / 2 - L * 0.04 ), fin );
+	const plane = tTail ? [ r * tall + finTall, - body / 2 - L * 0.04 - finTall * 0.6 ] : [ r * 0.4, - body / 2 - L * 0.08 ];
+	add( sweep( new BoxGeometry( S * ( tTail ? 0.3 : 0.36 ), 0.15, L * 0.08 ).translate( 0, plane[ 0 ], plane[ 1 ] ), back * 0.8 ), tTail ? fin : GREY );
+	if ( kind === 'regional' ) {
 
-		const out = kind === 'jumbo' ? [ 0.2, 0.36 ] : [ 0.2 ];
-		for ( const x of out ) {
+		// Two engines on the tail, either side of the fuselage.
+		const er = r * 0.42;
+		for ( const side of [ 1, - 1 ] ) add( new CylinderGeometry( er, er * 0.85, L * 0.14, 12 ).rotateX( Math.PI / 2 ).translate( side * ( r + er * 1.1 ), r * 0.35, - body * 0.36 ), engines );
 
-			for ( const side of [ 1, - 1 ] ) {
+	} else if ( kind === 'small' || kind === 'light' ) {
 
-				const er = kind === 'small' ? r * 0.35 : r * 0.42;
-				add( new CylinderGeometry( er, er * 0.85, L * 0.11, 10 ).rotateX( Math.PI / 2 ).translate( side * S * x, high - er * ( kind === 'small' ? 0 : 1.1 ), L * 0.06 - S * x * back * 0.9 ) );
+		// Props: a nacelle on each wing and its spinning disc (the light plane's on its nose).
+		const discs = kind === 'light' ? [ [ 0, 0, body / 2 + r * 2.2 ] ] : [ 1, - 1 ].map( side => [ side * S * 0.2, high - r * 0.3, wingAt + L * 0.12 ] );
+		for ( const [ x, y, z ] of discs ) {
 
-			}
+			if ( kind === 'small' ) add( new CylinderGeometry( r * 0.32, r * 0.28, L * 0.17, 10 ).rotateX( Math.PI / 2 ).translate( x, y, z - L * 0.08 ), engines );
+			add( new CylinderGeometry( L * ( kind === 'light' ? 0.11 : 0.12 ), L * ( kind === 'light' ? 0.11 : 0.12 ), 0.04, 20 ).rotateX( Math.PI / 2 ).translate( x, y, z + 0.1 ), DARK );
 
 		}
 
+	} else {
+
+		// Engines under the wings: two (four on a jumbo).
+		const out = kind === 'jumbo' ? [ 0.2, 0.36 ] : [ 0.2 ];
+		const er = r * 0.42;
+		for ( const x of out ) for ( const side of [ 1, - 1 ] ) add( new CylinderGeometry( er, er * 0.85, L * 0.11, 12 ).rotateX( Math.PI / 2 ).translate( side * S * x, high - er * 1.1, L * 0.06 - S * x * back * 0.9 ), engines );
+
 	}
 
-	const tipZ = - S / 2 * back;
+	const tipZ = wingAt - S / 2 * back;
 	return {
-		parts, tail,
-		lights: { left: [ S / 2, high, tipZ ], right: [ - S / 2, high, tipZ ], back: [ 0, r * 0.3, - body / 2 - L * 0.2 ], top: [ 0, r, 0 ], low: [ 0, - r, 0 ], nose: [ 0, - r * 0.5, body / 2 ] },
+		geometry: mergeGeometries( parts ),
+		lights: { left: [ S / 2, high, tipZ ], right: [ - S / 2, high, tipZ ], back: [ 0, r * 0.3, - body / 2 - L * 0.2 ], top: [ 0, r * tall, 0 ], low: [ 0, - r * tall, 0 ], nose: [ 0, - r * 0.5, body / 2 ] },
 	};
 
 }
 
-const KINDS = { light: [ 'A1', '' ], small: [ 'A2', '' ], jet: [ 'A3', '' ], heavy: [ 'A5', '' ], jumbo: [ 'A5', 'B744' ], heli: [ 'A7', '' ] };
+// A plane's label: its flight ("United 97") over its aircraft ("Boeing 777-300ER"), a dot in its
+// tail's colour before them.
+function labelTexture( flight, aircraft, colour ) {
+
+	const canvas = Object.assign( document.createElement( 'canvas' ), { width: 512, height: 128 } );
+	const c = canvas.getContext( '2d' );
+	const font = '"Inter", system-ui, sans-serif';
+	c.font = `700 44px ${ font }`;
+	const top = c.measureText( flight ).width;
+	c.font = `500 30px ${ font }`;
+	const bottom = aircraft ? c.measureText( aircraft ).width : 0;
+	const w = Math.min( 512, Math.max( top, bottom ) + 100 );
+	const x0 = ( 512 - w ) / 2;
+	c.fillStyle = 'rgba(12, 16, 24, 0.72)';
+	c.beginPath();
+	c.roundRect( x0, aircraft ? 4 : 24, w, aircraft ? 120 : 80, 24 );
+	c.fill();
+	c.fillStyle = `#${ new Color( colour ).getHexString() }`;
+	c.beginPath();
+	c.arc( x0 + 38, aircraft ? 46 : 64, 14, 0, Math.PI * 2 );
+	c.fill();
+	c.strokeStyle = 'rgba(255,255,255,0.8)';
+	c.lineWidth = 3;
+	c.stroke();
+	c.fillStyle = '#fff';
+	c.textBaseline = 'middle';
+	c.font = `700 44px ${ font }`;
+	c.fillText( flight, x0 + 66, aircraft ? 46 : 64 );
+	if ( aircraft ) {
+
+		c.fillStyle = 'rgba(255,255,255,0.78)';
+		c.font = `500 30px ${ font }`;
+		c.fillText( aircraft, x0 + 66, 94 );
+
+	}
+
+	const texture = new CanvasTexture( canvas );
+	texture.colorSpace = SRGBColorSpace;
+	return texture;
+
+}
 
 // The contrail's fade along it: thick by the plane, gone at its far end.
 function trailFade() {
@@ -186,21 +269,19 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 
 	const group = new Group();
 	group.name = 'live-planes';
-	const bodyMaterial = new MeshStandardMaterial( { color: 0xf4f5f7, roughness: 0.45, metalness: 0.25 } );
-	const tails = new Map();
-	const tailMaterial = colour => {
+	// Every plane's paint is in its model's vertices: one material for all of them.
+	const planeMaterial = new MeshStandardMaterial( { vertexColors: true, roughness: 0.45, metalness: 0.25 } );
+	// Models by aircraft type and livery, made once each: { geometry, lights, spec, livery }.
+	const shapes = new Map();
+	const shapeOf = row => {
 
-		if ( ! tails.has( colour ) ) tails.set( colour, new MeshStandardMaterial( { color: colour, roughness: 0.5, metalness: 0.2 } ) );
-		return tails.get( colour );
+		const spec = planeKind( row[ 3 ], row[ 2 ] );
+		const livery = liveryOf( row[ 1 ] );
+		const key = `${ spec.kind }|${ spec.length }|${ spec.span }|${ spec.deck }|${ livery.code ?? livery.tail }`;
+		if ( ! shapes.has( key ) ) shapes.set( key, { ...model( spec, livery ), spec, livery } );
+		return shapes.get( key );
 
 	};
-	const shapes = Object.fromEntries( Object.entries( KINDS ).map( ( [ kind, [ category, type ] ] ) => {
-
-		const spec = planeKind( category, type );
-		const made = model( spec );
-		return [ kind, { body: mergeGeometries( made.parts ), tail: mergeGeometries( made.tail ), lights: made.lights, spec } ];
-
-	} ) );
 	const trailGeometry = new CylinderGeometry( 1, 1, 1, 8, 1, true ).translate( 0, 0.5, 0 );
 	const trailMaterial = new MeshBasicMaterial( { color: 0xffffff, transparent: true, opacity: 0.55, alphaMap: trailFade(), depthWrite: false, side: DoubleSide } );
 
@@ -293,10 +374,9 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 			let plane = planes.get( hex );
 			if ( ! plane ) {
 
-				const kind = planeKind( row[ 3 ], row[ 2 ] ).kind;
-				const shape = shapes[ kind ];
-				const mesh = new Group();
-				mesh.add( new Mesh( shape.body, bodyMaterial ), new Mesh( shape.tail, tailMaterial( tailColour( row[ 1 ] ) ) ) );
+				const shape = shapeOf( row );
+				const kind = shape.spec.kind;
+				const mesh = new Mesh( shape.geometry, planeMaterial );
 				mesh.matrixAutoUpdate = false;
 				const trail = new Mesh( trailGeometry, trailMaterial );
 				trail.matrixAutoUpdate = false;
@@ -304,7 +384,7 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 				group.add( mesh, trail );
 				let seed = 0;
 				for ( const c of hex ) seed = ( seed * 33 + c.charCodeAt( 0 ) ) % 997;
-				plane = { row, heard, before: null, seed: seed / 997, kind, mesh, trail };
+				plane = { row, heard, before: null, seed: seed / 997, kind, shape, mesh, trail, label: null, name: flightName( row[ 1 ] ), far: Infinity };
 				planes.set( hex, plane );
 
 			} else if ( row.join() !== plane.row.join() ) {
@@ -323,6 +403,14 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 
 			if ( seen.has( hex ) ) continue;
 			group.remove( plane.mesh, plane.trail );
+			if ( plane.label ) {
+
+				group.remove( plane.label );
+				plane.label.material.map.dispose();
+				plane.label.material.dispose();
+
+			}
+
 			planes.delete( hex );
 
 		}
@@ -409,6 +497,7 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 				const far = _p.distanceTo( _cam );
 				const shown = far < FAR;
 				plane.mesh.visible = shown;
+				plane.far = far;
 				if ( ! shown ) {
 
 					plane.trail.visible = false;
@@ -440,7 +529,7 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 				plane.trail.visible = trail;
 				if ( trail ) {
 
-					const { length } = shapes[ plane.kind ].spec;
+					const { length } = plane.shape.spec;
 					const long = Math.min( CONTRAIL_LONG, at.speed * 45 );
 					const wide = length * 0.12;
 					// Its y along the way behind the plane, from its tail.
@@ -458,7 +547,7 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 				// Its lights.
 				if ( n + PER_PLANE > MOST * PER_PLANE ) continue;
 				const flashes = lightsAt( clock, plane.seed, { height: at.height - seaLevelNow( at.lat, at.lon ), climb: at.climb } );
-				const spots = shapes[ plane.kind ].lights;
+				const spots = plane.shape.lights;
 				// By day the steady lights are faint; the flashes and landing lights always show.
 				const steady = MathUtils.lerp( 1.4, 0.35, light );
 				const put = ( [ x, y, z ], colour, strength, size = LIGHT_SIZE ) => {
@@ -481,6 +570,34 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 
 			}
 
+			// The nearest few planes' labels, over them.
+			const named = [ ...planes.values() ].filter( p => p.mesh.visible && p.name && p.far < LABEL_FAR ).sort( ( a, b ) => a.far - b.far ).slice( 0, LABELS );
+			const size = LABEL_SIZE * Math.tan( camera.fov * RAD / 2 ) / Math.tan( 30 * RAD );
+			for ( const plane of planes.values() ) {
+
+				const show = named.includes( plane );
+				if ( show && ! plane.label ) {
+
+					const map = labelTexture( plane.name, plane.shape.spec.name, plane.shape.livery.tail );
+					plane.label = new Sprite( new SpriteMaterial( { map, sizeAttenuation: false, depthWrite: false, fog: false, transparent: true } ) );
+					plane.label.center.set( 0.5, - 0.15 );
+					plane.label.renderOrder = 2;
+					group.add( plane.label );
+
+				}
+
+				if ( ! plane.label ) continue;
+				plane.label.visible = show;
+				if ( ! show ) continue;
+				_p.setFromMatrixPosition( plane.mesh.matrix );
+				_u.setFromMatrixColumn( plane.mesh.matrix, 1 );
+				plane.label.position.copy( _p ).addScaledVector( _u, plane.shape.spec.length * 0.25 );
+				plane.label.scale.set( size * 4, size, 1 );
+				// (Fading in as it comes near.)
+				plane.label.material.opacity = 1 - MathUtils.smoothstep( plane.far, LABEL_FAR * 0.7, LABEL_FAR );
+
+			}
+
 			lightSizes.fill( 0, n );
 			lightGeometry.attributes.position.needsUpdate = true;
 			lightGeometry.attributes.colour.needsUpdate = true;
@@ -499,10 +616,11 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 
 		clear,
 
-		// The planes drawn now (for tests): [ { hex, kind, position (scene) } ].
+		// The planes drawn now (for tests): [ { hex, kind, name ("United 97"), aircraft, airline,
+		// labelled, position (scene) } ].
 		get shown() {
 
-			return [ ...planes.entries() ].filter( ( [ , p ] ) => p.mesh.visible ).map( ( [ hex, p ] ) => ( { hex, kind: p.kind, position: new Vector3().setFromMatrixPosition( p.mesh.matrix ) } ) );
+			return [ ...planes.entries() ].filter( ( [ , p ] ) => p.mesh.visible ).map( ( [ hex, p ] ) => ( { hex, kind: p.kind, name: p.name, aircraft: p.shape.spec.name, airline: p.shape.livery.name ?? null, labelled: !! p.label?.visible, position: new Vector3().setFromMatrixPosition( p.mesh.matrix ) } ) );
 
 		},
 		get near() {

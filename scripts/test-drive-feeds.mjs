@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { FAILED, PLANES_FRESH, cellOf, getPlanes, getWaves, planesOf, wavesOf as wavesTable, wavesUrl } from '../worker/drive/live-feeds.js';
-import { CALM, EXTREME, MOST_HEIGHT, WAVE_COUNT, compass, extremeOf, foamOf, lightsAt, planeKind, planeNow, seaAt, seaWords, sheltered, shelterOf, surfaceAt, tailColour, wavesOf } from '../src/drive-app/feeds-rules.js';
+import { CALM, EXTREME, MOST_HEIGHT, WAVE_COUNT, compass, extremeOf, foamOf, airlineOf, flightName, lightsAt, liveryOf, planeKind, planeNow, seaAt, seaWords, sheltered, shelterOf, surfaceAt, tailColour, wavesOf } from '../src/drive-app/feeds-rules.js';
 
 const NOW = Date.UTC( 2026, 11, 10, 14, 20 );
 const MIN = 60e3;
@@ -286,6 +286,28 @@ describe( 'Page rules', () => {
 		assert.equal( lightsAt( 0, 0, { height: 10000 } ).landing, 0 );
 		assert.equal( tailColour( 'ACA1101' ), tailColour( 'ACA22' ) );
 		assert.equal( tailColour( 'N123AB' ), 0xf2f2f2 );
+		assert.equal( planeKind( 'A2', 'CRJ9' ).kind, 'regional' );
+		assert.equal( planeKind( 'A1', 'E55P' ).kind, 'regional' );
+		assert.equal( planeKind( 'A3', 'E75L' ).kind, 'jet' );
+		assert.equal( planeKind( 'A3', 'B38M' ).name, 'Boeing 737 MAX 8' );
+		assert.equal( planeKind( 'A5', 'B744' ).deck, 'hump' );
+		assert.equal( planeKind( 'A5', 'A388' ).deck, 'double' );
+		assert.ok( planeKind( 'A5', 'B77W' ).length > planeKind( 'A5', 'B788' ).length );
+
+	} );
+
+	test( 'airlines: names, flights and liveries', () => {
+
+		assert.equal( flightName( 'UAL97' ), 'United 97' );
+		assert.equal( flightName( 'SWA0042 ' ), 'Southwest 42' );
+		assert.equal( flightName( 'N123AB' ), 'N123AB' );
+		assert.equal( flightName( 'XYZ12' ), 'XYZ12' );
+		assert.equal( flightName( '' ), null );
+		assert.equal( airlineOf( 'ACA1101' ).name, 'Air Canada' );
+		assert.equal( airlineOf( 'N123AB' ), null );
+		assert.equal( tailColour( 'DAL1' ), airlineOf( 'DAL1' ).tail );
+		assert.equal( liveryOf( 'N123AB' ).stripe, null );
+		assert.equal( liveryOf( 'SWA1' ).body, airlineOf( 'SWA1' ).body );
 
 	} );
 
