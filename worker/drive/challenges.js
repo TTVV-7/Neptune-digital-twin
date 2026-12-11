@@ -2,7 +2,7 @@ import { HttpError, base64url, isObject, json, jsonText, readJson } from '../htt
 import { cellMiddle, cellOf, checkCell, metresOn } from '../../src/drive-app/dropin-cells.js';
 import {
 	GRACE, HOOP_PERIODS, HOOP_WORLDS, KINDS, periodKindsOn, KIND_NAMES, LINK_PATH, PERIODS, PERIOD_KINDS, RANK_MOST, WORLDS, bearingTo, checkPasses, destination, formatTime, kindFor, leastTime, makeRoute, nextPeriod, parsePeriod, periodIndex, periodOf,
-	periodsAt, randomFrom, rankText, COURSE_PERIOD, FLIGHT_COURSES, courseChallenge, courseKey, courseOf,
+	periodsAt, randomFrom, rankText, COURSE_PERIOD, COURSE_PRIZES, FLIGHT_COURSES, courseChallenge, courseKey, courseOf,
 } from '../../src/drive-app/challenge-rules.js';
 import { GHOST_TEXT, ghostFault } from '../../src/drive-app/ghost-rules.js';
 import { checkLook } from '../../src/drive-app/live-protocol.js';
@@ -277,9 +277,12 @@ export async function listChallenges( context ) {
 	}
 
 	const mine = id ? await myStanding( context, db, ids, id, miss ) : {};
+	// A flying course's week (its prize race): read afresh, its rows few.
+	const weeks = {};
+	for ( const row of rows.filter( r => periodKind( r.period ) === COURSE_PERIOD ) ) weeks[ row.id ] = await weekStanding( db, row.id, id, context.now, env ).catch( () => null );
 	return json( {
 		now: context.now,
-		challenges: rows.map( row => ( { ...challengeOf( row ), ...tops[ row.id ], me: mine[ row.id ] ?? null } ) ),
+		challenges: rows.map( row => ( { ...challengeOf( row ), ...tops[ row.id ], me: mine[ row.id ] ?? null, ...weeks[ row.id ] ? { week: weeks[ row.id ] } : {} } ) ),
 		// (Some held back for the next ask: checkedMost.)
 		...allThere( env, periodsAt( context.now, liveKinds( env ) ), rows ) ? {} : { more: true },
 	}, 200, { 'X-Board-Cache': cached ? 'hit' : 'miss' } );
@@ -792,7 +795,21 @@ export async function postTime( context ) {
 
 	}
 
-	const answer = await answerTime( context, db, challengeId, id, isNewBest, miss );
+	// A flying course's week (its prize race, COURSE_PRIZES): this run as the player's best of the
+	// week it was posted in, if it is (whether or not it's their all-time best), while the course is
+	// open. Nothing going wrong in it turns the time's answer into an error.
+	const course = periodKind( row.period ) === COURSE_PERIOD;
+	if ( course ) {
+
+		await db.prepare( `INSERT INTO course_week_times ( challenge_id, week, player_id, ms, owner, created_at )
+			SELECT ?1, ?2, ?3, ?4, ?5, ?6 FROM challenges c WHERE c.id = ?1 AND c.final_at IS NULL AND c.replaced_at IS NULL
+			ON CONFLICT ( challenge_id, week, player_id ) DO UPDATE SET ms = excluded.ms, created_at = excluded.created_at, owner = MAX( course_week_times.owner, excluded.owner )
+			WHERE excluded.ms < course_week_times.ms` ).bind( challengeId, periodOf( 'week', now ).key, id, ms, owner, now ).run()
+			.catch( err => console.error( 'Course week', err?.name, err?.message ) );
+
+	}
+
+	const answer = { ...await answerTime( context, db, challengeId, id, isNewBest, miss ), ...course ? { week: await weekStanding( db, challengeId, id, now, env ).catch( () => null ) } : {} };
 	// A new best's answer kept for the same run posted again (above).
 	if ( isNewBest ) await keepAnswer( answerKey( url, challengeId, id, run ), answer, REPOST );
 	return json( answer );
@@ -1152,6 +1169,7 @@ export async function liveChallenges( context ) {
 	}
 
 	await later( context.ctx, finishEnded( db, now ), 'Finishing challenges' );
+	await later( context.ctx, payCourses( db, rows, now ), 'Paying course prizes' );
 	rows.sort( ( a, b ) => WORLDS.indexOf( a.world ) - WORLDS.indexOf( b.world ) || periodOrder( a.period ) - periodOrder( b.period ) );
 	if ( allThere( env, periods, rows ) ) live = { keys, at: now, rows };
 	return rows;
@@ -1431,6 +1449,62 @@ async function finishEnded( db, now ) {
 
 	const ended = ( await db.prepare( 'SELECT id FROM challenges WHERE final_at IS NULL AND ends_at <= ? LIMIT 12' ).bind( now - GRACE ).all() ).results;
 	if ( ended.length ) await db.batch( ended.flatMap( row => finishQueries( db, row.id, now ) ) );
+
+}
+
+// --- a flying course's week ---
+
+// The flying courses' weeks over (the last WEEKS_PAID, so one no list was asked for in is still
+// paid), their prizes paid (COURSE_PRIZES): the top ten of each by its best times in it, the
+// owner's left out, a row each in course_prizes. Written once (their key; a week already paid is
+// left as it was): no time can be posted into a week that's over, so its order never changes after.
+// Not before GRACE after the week's end, so a post in flight then is in it.
+const WEEKS_PAID = 2;
+async function payCourses( db, rows, now ) {
+
+	const courses = rows.filter( row => periodKind( row.period ) === COURSE_PERIOD );
+	if ( ! courses.length ) return;
+	const weeks = [];
+	let week = periodOf( 'week', now );
+	for ( let i = 0; i < WEEKS_PAID; i ++ ) {
+
+		week = periodOf( 'week', week.starts - 1 );
+		if ( week.ends + GRACE <= now ) weeks.push( week );
+
+	}
+
+	const coins = `CASE place ${ COURSE_PRIZES.map( ( c, i ) => `WHEN ${ i + 1 } THEN ${ c }` ).join( ' ' ) } ELSE 0 END`;
+	const queries = courses.flatMap( row => weeks.filter( w => w.ends > row.starts_at ).map( w => db.prepare( `INSERT INTO course_prizes ( challenge_id, week, player_id, rank, coins, ms, created_at )
+		SELECT ?1, ?2, player_id, place, ${ coins }, ms, ?3 FROM (
+			SELECT player_id, ms, ROW_NUMBER() OVER ( ORDER BY ms, created_at, player_id ) AS place FROM course_week_times WHERE challenge_id = ?1 AND week = ?2 AND owner = 0
+		) WHERE place <= ?4 AND NOT EXISTS ( SELECT 1 FROM course_prizes WHERE challenge_id = ?1 AND week = ?2 )
+		ON CONFLICT DO NOTHING` ).bind( row.id, w.key, now, COURSE_PRIZES.length ) ) );
+	if ( queries.length ) await db.batch( queries );
+
+}
+
+// The week's race on course `id` at `now`: { key, endsAt, total, top (its first LIST_TOP, as a board's
+// rows), prizes } and, for `player`, me ({ ms, rank } or null) and their last prize on it (won:
+// { week, rank, coins } or null).
+async function weekStanding( db, id, player, now, env = null ) {
+
+	const week = periodOf( 'week', now );
+	const [ top, total, mine, won ] = await db.batch( [
+		db.prepare( `SELECT p.name, w.ms, w.created_at, ${ xpOf( 'p' ) } AS xp, p.title, ${ hasPass( 'p.account_id', '?3' ) } AS supporter FROM course_week_times w JOIN players p ON p.id = w.player_id
+			WHERE w.challenge_id = ?1 AND w.week = ?2 AND w.owner = 0 ORDER BY w.ms, w.created_at, w.player_id LIMIT ${ LIST_TOP }` ).bind( id, week.key, supporterEmails( env ) ),
+		db.prepare( 'SELECT COUNT(*) AS n FROM course_week_times WHERE challenge_id = ? AND week = ? AND owner = 0' ).bind( id, week.key ),
+		db.prepare( `SELECT w.ms, w.owner, ( SELECT COUNT(*) FROM course_week_times o WHERE o.challenge_id = w.challenge_id AND o.week = w.week AND o.owner = 0
+			AND ( o.ms < w.ms OR ( o.ms = w.ms AND ( o.created_at < w.created_at OR ( o.created_at = w.created_at AND o.player_id < w.player_id ) ) ) ) ) + 1 AS rank
+			FROM course_week_times w WHERE w.challenge_id = ? AND w.week = ? AND w.player_id = ?` ).bind( id, week.key, player ?? '' ),
+		db.prepare( 'SELECT week, rank, coins FROM course_prizes WHERE challenge_id = ? AND player_id = ? ORDER BY week DESC LIMIT 1' ).bind( id, player ?? '' ),
+	] );
+	const me = mine.results[ 0 ];
+	return {
+		key: week.key, endsAt: week.ends, total: total.results[ 0 ]?.n ?? 0, prizes: COURSE_PRIZES,
+		top: top.results.map( ( row, i ) => entryOf( { ...row, vehicle: null, run_id: null }, i ) ),
+		me: me ? { ms: me.ms, rank: me.rank, ...me.owner ? { owner: true } : {} } : null,
+		won: won.results[ 0 ] ?? null,
+	};
 
 }
 

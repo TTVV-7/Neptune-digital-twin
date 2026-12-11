@@ -93,7 +93,7 @@ import { createStats } from '../src/drive-app/stats.js';
 import {
 	BOOSTED, COURSE, COURSES, COURSE_FASTEST, FASTEST, GRACE, HOOP_FEEL, HOOP_MISS, HOOP_NEAR, hoopNear, HOOP_STYLES, HOOP_WORLDS, KINDS, LEG_SLACK, TRICK_UP, describe as describeChallenge, fastestFor, hoopStyle, LINK_PATH, MAX_RUN, RANK_MOST, SHAPES, START_SLACK, TOP_SPEED,
 	WORLDS as CHALLENGE_WORLDS, bearingTo, checkPasses, destination, kindFor, leastTime, legMinimum, makeRoute, nextPeriod, parsePeriod, periodKindsOn, periodOf, periodsAt, PERIODS, PERIOD_KINDS, randomFrom, rankText, formatTime,
-	COURSE_ENDS, FLIGHT_COURSES, courseKey, courseOf,
+	COURSE_ENDS, COURSE_PRIZES, FLIGHT_COURSES, courseKey, courseOf,
 } from '../src/drive-app/challenge-rules.js';
 import { GROUNDS, REPOST, TIME_GAP, challengeBoard, challengeFor, challengeGhost, challengeLink, legFaults, legFaultsOn, listChallenges, lookKey, moonFaults, moonSteep, placeIn, postTime, rankIn, rotationPick, routeFaults, steepOn } from '../worker/drive/challenges.js';
 import { setHeights } from '../src/drive-app/moon-height.js';
@@ -106,6 +106,7 @@ import { PLACES_ON } from '../src/drive-app/world-places.js';
 import {
 	GHOST_BYTES, GHOST_DENSITY, GHOST_EVERY, GHOST_SAMPLES, GHOST_TEXT, PASS_SLACK, SAMPLE_SLACK, TURN, countFor, everyFor, ghostFault, ghostText, localOf, packGhost, readGhost, sampleTime,
 } from '../src/drive-app/ghost-rules.js';
+import { stateOf as coinState } from '../worker/drive/coins.js';
 import { HANDLE, escapeHtml, handleOf, hoopKinds, kindsOn, linkWords, liveChallenges, liveKinds } from '../worker/drive/challenges.js';
 import { HOOP_HEADROOM } from '../src/plane-flight.js';
 
@@ -6358,6 +6359,32 @@ describe( 'World Drive challenges: hoop runs (the Moon\'s, since 2026-11-26)', (
 		const challenge = { period: 'course', kind: 'hoops', place: row.place, region: row.region, world: 'earth', route: JSON.parse( row.route ), endsAt: COURSE_ENDS, finalAt: null, replacedAt: null };
 		assert.deepEqual( linkWords( { challenge, vs: null }, later ), { title: 'World Drive: the Golden Gate flying course', description: 'A flying course of hoops at Golden Gate (San Francisco Bay) in World Drive, with an all-time board. Fly it in your browser, free.' } );
 		assert.equal( linkWords( { challenge, vs: { name: 'Ann', ms: 141230, ghost: true } }, later ).title, 'Beat Ann\'s 2:21.23 on the Golden Gate flying course' );
+		// The week before `later`'s, over: its top ten paid COURSE_PRIZES (the owner's run left out), once.
+		const paidWeek = periodOf( 'week', periodOf( 'week', later ).starts - 1 );
+		const insertPlayer = d1.db.prepare( 'INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at ) VALUES ( ?, ?, ?, ?, 1, 1 )' );
+		const insertTime = d1.db.prepare( 'INSERT INTO course_week_times ( challenge_id, week, player_id, ms, owner, created_at ) VALUES ( ?, ?, ?, ?, ?, ? )' );
+		for ( let i = 0; i < 13; i ++ ) {
+
+			insertPlayer.run( `coursePilot${ i }`, `Pilot ${ i }`, `pilot ${ i }`, 's' );
+			// (Pilot 0 the owner, quickest of all; the rest in order.)
+			insertTime.run( row.id, paidWeek.key, `coursePilot${ i }`, 100000 + i * 1000, i === 0 ? 1 : 0, paidWeek.starts + 1000 );
+
+		}
+
+		const paidAt = periodOf( 'week', later ).starts + GRACE + 2 * MINUTE;
+		for ( const at of [ paidAt, paidAt + 3 * MINUTE ] ) {
+
+			await liveChallenges( { env, now: at, ctx: { waitUntil: work => d1.pending.push( work ) } } );
+			await Promise.all( d1.pending );
+
+		}
+
+		const prizes = d1.db.prepare( 'SELECT player_id, rank, coins FROM course_prizes WHERE challenge_id = ? AND week = ? ORDER BY rank' ).all( row.id, paidWeek.key );
+		assert.deepEqual( prizes.map( p => [ p.player_id, p.rank, p.coins ] ), COURSE_PRIZES.map( ( coins, i ) => [ `coursePilot${ i + 1 }`, i + 1, coins ] ) );
+		// Counted in their coins.
+		assert.equal( ( await coinState( d1.DB, 'coursePilot1' ) ).coins, COURSE_PRIZES[ 0 ] );
+		assert.equal( ( await coinState( d1.DB, 'coursePilot1' ) ).prizes, COURSE_PRIZES[ 0 ] );
+		assert.equal( ( await coinState( d1.DB, 'coursePilot12' ) ).coins, 0 );
 		// FLIGHT_COURSES "off": no longer listed (its row kept).
 		const off = await liveChallenges( { env: { ...env, FLIGHT_COURSES: 'off' }, now: later + 2 * MINUTE, ctx: { waitUntil: work => d1.pending.push( work ) } } );
 		await Promise.all( d1.pending );
@@ -9820,6 +9847,33 @@ describe( 'World Drive challenges', () => {
 		assert.notEqual( today[ 0 ].place, alone.place.name, 'the day fixed as its week\'s place' );
 		assert.equal( today[ 0 ].place, nextDay.place );
 		assert.equal( new Set( today.map( c => c.place ) ).size, 3 );
+
+	} );
+
+	test( 'a flying course\'s time is its player\'s best of the week too (its prize race): written from the same checked run, replaced only by a quicker one that week, its standing in the answer', async () => {
+
+		const wednesday = Date.UTC( 2026, 11, 16, 12 );
+		const course = FLIGHT_COURSES[ 0 ];
+		// (The course written as the Worker writes it: these tests run with FLIGHT_COURSES off, so the list doesn't.)
+		server.d1( `INSERT INTO challenges ( period, world, kind, place, region, route, source, starts_at, ends_at, created_at, handling ) VALUES ( '${ courseKey( course ) }', 'earth', 'hoops', '${ course.place }', '${ course.region }', '${ JSON.stringify( course.route ) }', 'course', ${ course.since }, ${ COURSE_ENDS }, ${ course.since }, 2 )` );
+		const [ row ] = server.d1( `SELECT * FROM challenges WHERE period = '${ courseKey( course ) }'` );
+		const challenge = { id: row.id, world: 'earth', kind: 'hoops', route: course.route };
+		const ann = await player( 'Course Ann', { time: wednesday } );
+		const bo = await player( 'Course Bo', { time: wednesday } );
+		const slow = fairRun( challenge, 9000 );
+		const quick = fairRun( challenge, 5000 );
+		let res = await post( ann, challenge, { run: slow } );
+		assert.equal( res.status, 200, res.text );
+		assert.deepEqual( [ res.json.week.key, res.json.week.me.rank, res.json.week.total, res.json.week.prizes ], [ 'week:2026-12-14', 1, 1, COURSE_PRIZES ] );
+		res = await post( bo, challenge, { run: quick } );
+		assert.equal( res.status, 200, res.text );
+		assert.deepEqual( [ res.json.week.me.rank, res.json.week.total, res.json.week.top.map( r => r.name ) ], [ 1, 2, [ 'Course Bo', 'Course Ann' ] ] );
+		// Ann slower again later that week: her week's best stays.
+		res = await post( ann, challenge, { run: fairRun( challenge, 12000 ), after: 20 * MINUTE } );
+		assert.equal( res.status, 200, res.text );
+		assert.deepEqual( server.d1( `SELECT player_id, ms, week FROM course_week_times WHERE challenge_id = ${ row.id } ORDER BY ms` ).map( r => [ r.player_id, r.ms, r.week ] ),
+			[ [ bo.id, quick.ms, 'week:2026-12-14' ], [ ann.id, slow.ms, 'week:2026-12-14' ] ] );
+		assert.equal( res.json.week.me.rank, 2 );
 
 	} );
 

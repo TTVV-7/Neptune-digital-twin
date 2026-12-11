@@ -395,8 +395,26 @@ export function setUpChallenges( app ) {
 		board.type = 'button';
 		board.addEventListener( 'click', () => showBoard( challenge ) );
 		buttons.append( start, board );
-		article.append( top, place, what, list, you, buttons );
+		article.append( top, place, what, list, you );
+		if ( challenge.period === COURSE_PERIOD && challenge.week ) article.append( weekLine( challenge.week ) );
+		article.append( buttons );
 		return article;
+
+	}
+
+	// A flying course's weekly prize race (worker/drive/challenges.js weekStanding): what the top
+	// ten win, who leads this week, where you are, and what you last won.
+	function weekLine( week ) {
+
+		const line = el( 'p', 'ch-week' );
+		const left = timeLeft( week.endsAt - ( Date.now() + offset ) );
+		const parts = [ `Weekly prizes: the top ${ week.prizes.length } win coins (${ week.prizes[ 0 ].toLocaleString() } for 1st) · ${ left }` ];
+		if ( week.me && ! week.me.owner ) parts.push( `You're #${ rankText( week.me.rank ) } this week with ${ formatTime( week.me.ms ) }` );
+		else if ( week.top[ 0 ] ) parts.push( `This week's leader: ${ week.top[ 0 ].name } with ${ formatTime( week.top[ 0 ].ms ) }` );
+		else parts.push( 'No times this week yet' );
+		if ( week.won ) parts.push( `You won ${ week.won.coins.toLocaleString() } coins for #${ rankText( week.won.rank ) } in ${ week.won.week === week.key ? 'this' : 'an earlier' } week` );
+		line.textContent = parts.join( '. ' );
+		return line;
 
 	}
 
@@ -1779,13 +1797,15 @@ export function setUpChallenges( app ) {
 			if ( listed ) {
 
 				const listedOne = listed.challenges.find( c => c.id === challenge.id );
-				if ( listedOne ) Object.assign( listedOne, { me: { ms, rank, run: answer.body.run, ...( typeof handle === 'string' ? { handle } : {} ), ...( owner ? { owner } : {} ) }, total, top: top.slice( 0, 3 ) } );
+				if ( listedOne ) Object.assign( listedOne, { me: { ms, rank, run: answer.body.run, ...( typeof handle === 'string' ? { handle } : {} ), ...( owner ? { owner } : {} ) }, total, top: top.slice( 0, 3 ), ...( answer.body.week ? { week: answer.body.week } : {} ) } );
 
 			}
 
 			if ( ! shown ) return;
 			finish.querySelector( '.ch-f-badge' ).hidden = ! isNewBest;
-			finishSay( owner ? `Your best ${ formatTime( ms ) } would be #${ rankText( rank ) }: yours as the owner are kept off the board.` : `#${ rankText( rank ) } of ${ Math.max( total, rank ) } on the board${ isNewBest ? '' : `, with your best ${ formatTime( ms ) }` }` );
+			const week = answer.body.week;
+			const weekSay = week?.me && ! owner ? ` · #${ rankText( week.me.rank ) } this week: the top ${ week.prizes.length } win coins when it ends (${ timeLeft( week.endsAt - ( Date.now() + offset ) ) })` : '';
+			finishSay( owner ? `Your best ${ formatTime( ms ) } would be #${ rankText( rank ) }: yours as the owner are kept off the board.` : `#${ rankText( rank ) } of ${ Math.max( total, rank ) } on the board${ isNewBest ? '' : `, with your best ${ formatTime( ms ) }` }${ weekSay }` );
 			showRows( top, owner ? null : rank );
 			// A link to it, to send a friend.
 			if ( typeof handle === 'string' ) finish.querySelector( '.ch-f-share' ).replaceChildren( shareButton( challenge, ms, handle ) );

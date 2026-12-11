@@ -263,6 +263,17 @@ dialog.ch-dialog::backdrop {
 	font-weight: 700;
 }
 
+/* A flying course's weekly prize race (challenges.js weekLine). */
+.ch-week {
+	margin: 6px 0 0;
+	padding: 6px 10px;
+	border-radius: 10px;
+	background: rgba( 255, 210, 63, 0.1 );
+	border: 1px solid rgba( 255, 210, 63, 0.35 );
+	font-size: 12px;
+	font-weight: 700;
+}
+
 .ch-buttons {
 	display: flex;
 	flex-wrap: wrap;
@@ -379,6 +390,13 @@ dialog.ch-dialog::backdrop {
 		grid-area: you;
 		margin-top: 4px;
 		font-size: 12px;
+	}
+
+	.ch-card .ch-week {
+		grid-column: 1 / -1;
+		margin-top: 4px;
+		padding: 3px 8px;
+		font-size: 11px;
 	}
 
 	.ch-card .ch-buttons {
