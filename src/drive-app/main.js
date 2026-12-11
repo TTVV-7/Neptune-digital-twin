@@ -71,6 +71,7 @@ import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
 import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
+import { createBasePin } from './base-pin.js';
 import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, baseItem } from './base-rules.js';
 import { coinWhy } from './coin-words.js';
@@ -898,6 +899,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let boulders = null;
 	let homeGarage = null;
 	let moonBase = null;
+	let basePin = null;
 	const progress = createProgress( {
 		worker,
 		visit: () => visit,
@@ -980,6 +982,22 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onReach: id => reachBase( id ),
 	} );
 	moonBase.setWorld( offEarth() ? world : null );
+	// Its mark on the Moon's globe: a click flies there with the "Your Moon base" spot's card.
+	basePin = createBasePin( {
+		camera,
+		bodyOf: id => bodies[ id ] ?? null,
+		owned: () => ownedItems(),
+		covered: () => globe.pin?.id === 'moon-base',
+		onPick: () => {
+
+			stats.add( 'base', 'globe_pin' );
+			const spot = ( SPOTS_ON[ HOME.world ] ?? [] ).find( one => one.id === 'moon-base' );
+			if ( spot ) flyToPlace( spot );
+
+		},
+	} );
+	basePin.setWorld( world );
+	basePin.setMode( state.mode );
 	onBaseChange( () => moonBase?.setCarrying( ( baseNow()?.producers ?? [] ).filter( one => one.carrying ).map( one => one.id ) ) );
 	let baseAsked = 0;
 	// What a collection got, big in the middle of the screen for a moment (coin-shop.css's .coin-pop).
@@ -1866,6 +1884,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		document.body.dataset.mode = mode;
 		music.update( { mode, world } );
 		finds?.setMode( mode );
+		basePin?.setMode( mode );
 		lens?.setMode( mode );
 		// A level-up waiting shows as the drive starts, and one showing goes as it pauses or ends.
 		if ( mode === 'driving' ) profile.driving();
@@ -2493,6 +2512,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		boulders?.setWorld( offEarth() ? world : null );
 		homeGarage?.setWorld( offEarth() ? world : null );
 		moonBase?.setWorld( offEarth() ? world : null );
+		basePin?.setWorld( world );
 		lens.setWorld( world, body() );
 		if ( offEarth() ) stats.add( 'world', world );
 		for ( const [ id, other ] of Object.entries( bodies ) ) other.group.visible = id === world;
@@ -3988,6 +4008,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		hardware?.update( dt, onWorld );
 		homeGarage?.update( dt, onWorld, driver.speed ?? 0 );
 		moonBase?.update( dt, onWorld, driver.speed ?? 0 );
+		basePin?.update();
 		// The base's state from the Worker: on the Moon, once a minute.
 		if ( onWorld && world === HOME.world && performance.now() - baseAsked > 60000 ) {
 

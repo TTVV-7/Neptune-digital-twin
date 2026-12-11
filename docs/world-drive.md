@@ -6754,7 +6754,8 @@ base_level`). Builds by level (Tom picked "Levels + Colony + Settlement" first, 
 **Your Moon base** in Account & settings (`base-panel.js`): the level and how far to the next, what's
 ready, today's coins of the cap, the next build, and Go to my base / Base shop (stats: `base:
 panel_go`, `panel_shop`). The base is also a Moon start spot, **Your Moon base** (`moon-places.js`,
-id `moon-base`), and the garage has a green beam and a "Your Moon base · level" sign seen from 9 km.
+id `moon-base`), it has a green 🏠 marker on the Moon's globe with its level (`base-pin.js`; a click flies
+there; stats `base: globe_pin`), and the garage has a green beam and a "Your Moon base · level" sign seen from 9 km.
 Later (Tom's idea, not built): each world gets its own version, such as racing Martians on Mars.
 
 **How it stays hard to fake** (saves are on the device): the Worker (`worker/drive/base.js`) works out

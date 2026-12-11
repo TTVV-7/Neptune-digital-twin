@@ -1,0 +1,54 @@
+/* The Moon base's mark on the Moon's globe (base-pin.js): green, the base's colour (Discoveries'
+   pins are gold and cyan). Its point is the base; the label sits to its right. */
+.base-pin {
+	position: fixed;
+	top: 0;
+	left: 0;
+	z-index: 6;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: -17px 0 0 -17px;
+	padding: 0 10px 0 0;
+	border: 2px solid #57e389;
+	border-radius: 999px;
+	background: rgba( 9, 20, 14, 0.85 );
+	box-shadow: 0 0 14px rgba( 87, 227, 137, 0.75 );
+	color: #d9ffe6;
+	font: 600 13px/1 system-ui, sans-serif;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.base-pin[hidden] {
+	display: none;
+}
+
+.base-pin-dot {
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+	background: #1f7a45;
+	font-size: 16px;
+	animation: base-pin-glow 2.4s ease-in-out infinite;
+}
+
+.base-pin:hover,
+.base-pin:focus-visible {
+	background: rgba( 20, 60, 36, 0.95 );
+}
+
+@keyframes base-pin-glow {
+	50% { box-shadow: 0 0 0 5px rgba( 87, 227, 137, 0.35 ); }
+}
+
+/* Hidden under the orrery and rocket mode, as the Discoveries' pins are. */
+body:is( [data-orrery='open'], [data-rocket='on'] ) .base-pin {
+	display: none;
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.base-pin-dot { animation: none; }
+}

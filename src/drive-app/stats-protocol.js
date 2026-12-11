@@ -122,7 +122,7 @@ export const METRICS = {
 	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_base', 'buy_home', 'poor', 'base_level' ] ), most: 40 },
 	// Your Moon base (base.js, moon-base.js): a harvest (greenhouse or helium-3), a tank of ice picked
 	// up at a drill and sold at the garage, and collecting turned away by the day's cap.
-	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop' ] ), most: 40 },
+	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ] ), most: 40 },
 };
 
 // The page posts at most this many counts at once (and keeps no more between posts). What a visit
