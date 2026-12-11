@@ -269,6 +269,8 @@
 			</div>
 			<!-- Where people are driving now, over the globe (online.js). -->
 			<div class="online-dots" role="group" aria-label="Where people are driving now"></div>
+			<!-- The past day's earthquakes and the storms now (events.js): a tap flies there. -->
+			<div class="event-marks" role="group" aria-label="Earthquakes and storms now"></div>
 		</section>
 
 		<section id="drive-ui" hidden>
@@ -277,7 +279,7 @@
 				<div class="place"></div>
 				<div class="weather-chip" hidden></div>
 				<!-- Live waves and live planes (waves.js, planes.js): what's really there now. -->
-				<div class="feed-chips"><span class="sea-chip" hidden></span><span class="planes-chip" hidden></span><span class="sky-chip" hidden></span><span class="aurora-chip" hidden></span></div>
+				<div class="feed-chips"><span class="sea-chip" hidden></span><span class="planes-chip" hidden></span><span class="sky-chip" hidden></span><span class="aurora-chip" hidden></span><span class="quake-chip" hidden></span><span class="storm-chip" hidden></span><span class="fire-chip" hidden></span></div>
 				<button type="button" class="live-chip" hidden aria-expanded="false" title="Who's driving with you"></button>
 				<button type="button" class="keys-toggle" aria-label="Show the keys" title="Keys">?</button>
 				<button type="button" class="me-open" aria-label="Account and settings" title="Account and settings"><svg class="person" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="7" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 17.5c.8-3.6 3.4-5.4 6.5-5.4s5.7 1.8 6.5 5.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><b class="initial"></b></button>
@@ -630,6 +632,7 @@
 			<p>Map data &copy; Google and its data providers. Place search &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, or powered by Google where the search says so.</p>
 			<p>Live planes: aircraft positions from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>'s open ADS-B data (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>), drawn as simple models. Live waves: NOAA's WaveWatch III global wave model, as the <a href="https://www.pacioos.hawaii.edu/waves/model-global/" target="_blank" rel="noopener">Pacific Islands Ocean Observing System</a> serves it. Neither is for navigation.</p>
 			<p>The night sky on the Earth: satellites' orbits from <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a>, flown with <a href="https://github.com/shashwatak/satellite-js" target="_blank" rel="noopener">satellite.js</a> (MIT); the aurora from NOAA's Space Weather Prediction Center's <a href="https://www.swpc.noaa.gov/products/aurora-30-minute-forecast" target="_blank" rel="noopener">OVATION aurora forecast</a>.</p>
+			<p>Earthquakes: the <a href="https://earthquake.usgs.gov/earthquakes/feed/" target="_blank" rel="noopener">USGS</a>'s feed of the past day. Tropical storms: NOAA's <a href="https://www.nhc.noaa.gov" target="_blank" rel="noopener">National Hurricane Center</a> (the Atlantic and the eastern and central Pacific). Wildfires: <a href="https://firms.modaps.eosdis.nasa.gov" target="_blank" rel="noopener">NASA FIRMS</a>'s VIIRS hotspots (NASA's Fire Information for Resource Management System). None of it is for safety: follow your local authorities.</p>
 			<p>The Moon: its pictures and heights are NASA's, from the Lunar Reconnaissance Orbiter's cameras (LROC) and laser altimeter (LOLA), as NASA's Scientific Visualization Studio's <a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noopener">CGI Moon Kit</a> has them; the small craters and the rocks close by are made up. On the Moon it's the same as on the Earth: with Show me to drivers nearby on, or in a party, the others driving there see your nickname, level and title, your ride and where your car is on the Moon, and you're counted on the Moon's map of who's driving now; a party's friends on the Earth see that you're on the Moon, and where.</p>
 			<p>Mars: its heights are NASA's, from Mars Global Surveyor's laser altimeter (MOLA), as NASA's Planetary Data System has them, and its colours the Viking orbiters' photographs of all of Mars, as the <a href="https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m" target="_blank" rel="noopener">USGS's colour mosaic</a> has them; the small craters, the rocks close by and Phobos's place in the sky are made up.</p>
 			<p>Vesta and Ceres: their heights and pictures are from NASA's Dawn mission (NASA/JPL-Caltech/UCLA/MPS/DLR/IDA), its framing camera's photographs and the DLR's models of their shapes made from them, as the <a href="https://planetarymaps.usgs.gov/mosaic/" target="_blank" rel="noopener">USGS's planetary maps</a> have them; the small craters and the rocks close by are made up.</p>

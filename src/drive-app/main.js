@@ -20,6 +20,8 @@ import { createPlanes } from './planes.js';
 import { createSatellites } from './satellites.js';
 import { createAurora } from './aurora.js';
 import { darkness } from './sky-rules.js';
+import { createEvents } from './events.js';
+import { createFires } from './fires.js';
 import { createWaves } from './waves.js';
 import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
@@ -1521,6 +1523,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	const satellites = createSatellites( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.sky-chip' ) } );
 	const aurora = createAurora( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.aurora-chip' ) } );
+	// What's happening on the Earth now, for everyone (events.js: the past day's earthquakes and the
+	// tropical storms, marked on the globe and told of while driving; fires.js: wildfires' smoke near
+	// the car).
+	const earthEvents = createEvents( {
+		camera, earth, ellipsoid, driver, onPick: place => flyToPlace( place ),
+		layer: $( 'globe-ui' ).querySelector( '.event-marks' ),
+		covers: [ $( 'globe-ui' ).querySelector( '.panel' ), $( 'globe-ui' ).querySelector( '.pin-card' ) ],
+		chips: { quake: $( 'drive-ui' ).querySelector( '.quake-chip' ), storm: $( 'drive-ui' ).querySelector( '.storm-chip' ) },
+	} );
+	const wildfires = createFires( { scene, earth, ellipsoid, daylight, chip: $( 'drive-ui' ).querySelector( '.fire-chip' ) } );
 	const liveWaves = createWaves( {
 		sea, lights, daylight, chip: $( 'drive-ui' ).querySelector( '.sea-chip' ), extremeBox: $( 'pause' ).querySelector( '.extreme-waves-toggle' ),
 		api: ( lat, lon ) => fetch( `/api/waves?lat=${ lat.toFixed( 3 ) }&lon=${ lon.toFixed( 3 ) }`, { credentials: 'same-origin' } ).then( res => res.status === 200 ? res.json() : null ),
@@ -3992,6 +4004,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Live planes round the camera, and the open sea's waves round the vehicle (its place: the
 		// camera's lat and lon, its scene x and z).
 		livePlanes.update( dt, { car: onEarth } );
+		earthEvents.update( dt, { onEarth: ! offEarth(), globe: state.mode === 'globe', car: onEarth } );
+		wildfires.update( dt, { car: onEarth && { ...onEarth, height: carto.height } } );
 		// The night sky: on the Earth, on its globe too; how dark it is where the camera is, and in
 		// space, dark whatever the sun.
 		{
@@ -4186,6 +4200,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		livePlanes, liveWaves,
 		// The live night sky (satellites.js, aurora.js).
 		satellites, aurora,
+		// Earthquakes, storms and wildfires (events.js, fires.js).
+		earthEvents, wildfires,
 		// Rocket mode's flight while one's on (rocket.js), its picker, and the way to launch one.
 		get rocket() {
 

@@ -2970,6 +2970,52 @@ flown: the ISS 400-440 km up, about a third of its orbit in shadow) and `npm run
 aurora oval over northern Canada, overhead and to the north). The page's seam
 `window.worldDriveSkyTest = { satellites, aurora }` (dev only) hands in answers.
 
+## Earthquakes, storms and wildfires
+
+Since 2026-12-11, on the Earth, everyone sees what's happening on it now.
+
+- **On the globe** (`src/drive-app/events.js`, rules in `events-rules.js`): each earthquake of magnitude
+  4 and up from the past day is a ring pulsing where it struck (bigger for a bigger one, fading over the
+  day), and each tropical storm a turning 🌀 with its name ("Hurricane Erin (Cat 3)"). They're buttons
+  in `#globe-ui .event-marks`, placed over the globe each frame like the online dots (not round the
+  back, not under the panel or the pin's card). A tap flies there and pins it, named ("M5.2
+  earthquake, 8 km NNW of Minto, Alaska"), so you can drive to it.
+- **Driving:**
+  - **Quakes:** a chip tells of the quake worth telling about (`quakeNear`: within a day, within three
+    times as far as it's felt and at least 100 km, the biggest for how near): "〰️ M4.2 earthquake 30 km
+    to the SW · 12 min ago". One that struck in the last 10 minutes within where it's felt
+    (`feltReach`: ~25 km for a 4, 80 km for a 5, 250 km for a 6) shakes the camera once, for up to 6 s
+    (`shakeOf`, through the Driver's `shake`, so the Camera effects switch and reduced motion still
+    rule it).
+  - **Storms:** within 1,000 km, "🌀 Hurricane Erin (Cat 3) 240 km to the SE · 185 km/h winds" ("over
+    you" within 60 km). Its category is Saffir-Simpson's, from the NHC's wind. The sea's waves near
+    it are already the real ones (WaveWatch III), so they're big there.
+  - **Wildfires** (`src/drive-app/fires.js`): every hotspot NASA's VIIRS satellites saw burning in the
+    past day within 60 km of the car is a column of smoke where it was seen (four soft layers, as tall
+    and wide as its fire radiative power says: `smokeOf`), drifting and swelling, browner at night,
+    with a flickering orange glow at its foot after dusk. The fire's own ground isn't known, so it
+    stands at the car's height (the column's tall enough not to show it). A chip: "🔥 Wildfire 12 km to
+    the NE", or "🔥 8 wildfire hotspots within 60 km".
+- **Where they come from** (`worker/drive/earth-events.js`):
+  - `GET /api/events`: the USGS's magnitude 2.5+ quakes of the past day (public domain; quarry blasts
+    and the like left out, the biggest 300) and the National Hurricane Center's `CurrentStorms.json`
+    (public domain: the Atlantic and the eastern and central Pacific; NOAA has no feed of the western
+    Pacific's typhoons). One answer for everyone, looked up at most every 5 minutes and
+    `EVENTS_DAILY_CAP` (400) times a day; either source failing leaves the other's.
+  - `GET /api/fires?lat=&lon=`: NASA FIRMS's area API, NOAA-20's and Suomi NPP's VIIRS hotspots of the
+    past day in the 1° cell and half a degree round it (low-confidence ones left out, the strongest
+    400). Each cell at most once an hour, `FIRES_DAILY_CAP` (500) a day. It needs **`FIRMS_MAP_KEY`**, a
+    free key from NASA (firms.modaps.eosdis.nasa.gov/api/map_key), set with `npx wrangler secret put
+    FIRMS_MAP_KEY --config wrangler.drive.jsonc`; unset, there are no fires (204).
+  - Both use the `LIVE_FEEDS` rate limit and D1's `feed_cells`; a cap or a failure is 204, never an
+    error.
+- Credited on the About page, which also says none of it is for safety.
+
+Tested by `npm run test:drive-events` (the Worker over an in-memory D1 with the USGS, the NHC and FIRMS
+stubbed in their real shapes, and the rules) and `npm run test:drive-events-ui` (the globe's marks and a
+tap pinning one, a fresh quake's chip and shake by Fairbanks, and a wildfire's smoke at night). The
+page's seam `window.worldDriveEventsTest = { answer(), fires }` (dev only) hands in answers.
+
 ## Driving on the far worlds
 
 The Moon, Mars, Vesta and Ceres drive on loose dust, not the Earth's roads (design:
