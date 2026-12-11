@@ -69,7 +69,8 @@ import { balance, buy as buyWithCoins, onCoinsChange, ownedItems, refreshCoins }
 import { HOME, HOME_PLACE } from './coins-rules.js';
 import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
-import { createMoonBase } from './moon-base.js';
+import { createMoonBase, nearRoad } from './moon-base.js';
+import { renderBasePanel } from './base-panel.js';
 import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, baseItem } from './base-rules.js';
 import { coinWhy } from './coin-words.js';
@@ -1037,7 +1038,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			stats.add( 'base', 'harvest' );
 			moonBase?.pop( id, `+${ result.got.coins } 🪙` );
 			coinPop( `+${ result.got.coins } 🪙` );
-			screens.toast( `${ item.icon } ${ item.makes === 'potatoes' ? 'Harvested' : 'Helium-3 collected' }: 🪙 +${ result.got.coins }`, 4000 );
+			screens.toast( `${ item.icon } ${ item.makes === 'potatoes' ? 'Harvested' : item.hauls ? 'Ice the robo-hauler brought home' : 'Helium-3 collected' }: 🪙 +${ result.got.coins }`, 4000 );
 
 		} else if ( result.reason !== 'empty' ) {
 
@@ -1068,6 +1069,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const blocked = ( lat, lon ) => [ ...SPOTS_ON[ world ] ?? [], ...PLACES_ON[ world ] ?? [] ].some( spot => near( spot, lat, lon, clear ) )
 			|| ( world === HOME.world && near( HOME, lat, lon, clear + 110 ) )
 			|| ( world === HOME.world && Object.values( CRATERS ).some( crater => near( crater, lat, lon, clear + 30 ) ) )
+			|| ( world === HOME.world && ownedItems().has( 'base-road' ) && nearRoad( lat, lon, clear + 6 ) )
 			|| hardware.sitesOn( world ).some( site => near( site, lat, lon, clear + 60 ) )
 			|| ( state.place && near( state.place, lat, lon, clear ) );
 		// How steep the ground is there (0 flat to 1 at a slope of about 1 in 2.5).
@@ -1140,12 +1142,19 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// A pet adopted, renamed or dressed: the garage has it at once (home-garage.js).
 		onPets: () => homeGarage?.refresh(),
 		count: key => stats.add( 'coins', key ),
+		// The base reached a new level: said big, at the base and in the middle of the screen.
+		onLevelUp: level => {
+
+			coinPop( `${ level.icon } ${ level.name }!` );
+			moonBase?.pop( 'sell', `Base level ${ level.n }`, { coins: 30 } );
+
+		},
 		beforeOpen: () => {
 
 			if ( state.mode === 'driving' ) pauseDrive();
 
 		},
-		atHome: () => world === HOME.world && state.place?.name === HOME_PLACE.name && ( state.mode === 'driving' || state.mode === 'paused' ),
+		atHome: () => world === HOME.world && ( state.place?.name === HOME_PLACE.name || state.place?.id === 'moon-base' ) && ( state.mode === 'driving' || state.mode === 'paused' ),
 		onHome: () => goHome(),
 		onGarage: () => {
 
@@ -1559,6 +1568,32 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			if ( state.mode === 'driving' ) pauseDrive();
 			finds.openBook( offEarth() ? world : undefined );
 
+		},
+		// Your Moon base (base-panel.js): drawn now from what's known, again once the Worker answers.
+		moonBase: {
+			render( root, close ) {
+
+				const draw = () => renderBasePanel( root, {
+					owned: ownedItems(), base: baseNow(),
+					go: () => {
+
+						stats.add( 'base', 'panel_go' );
+						close();
+						goHome();
+
+					},
+					shop: () => {
+
+						stats.add( 'base', 'panel_shop' );
+						close();
+						coinShop.open();
+
+					},
+				} );
+				draw();
+				refreshBase( board.player ).then( () => root.isConnected && draw() ).catch( () => {} );
+
+			},
 		},
 		beforeOpen: () => state.mode === 'driving' && pauseDrive(),
 	} );

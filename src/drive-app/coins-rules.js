@@ -17,7 +17,7 @@
 // 400 (the pass's own stay the pass's).
 
 import { REWARDS } from './levels.js';
-import { BASE, HOME, baseReady } from './base-rules.js';
+import { BASE, HOME, baseBlock } from './base-rules.js';
 
 export const COIN_XP = 5;
 
@@ -177,7 +177,8 @@ export function lookBought( owned, part, id ) {
 }
 
 // What `state` ({ coins, owned: Set, drives }) can do about `id`: 'buy', 'owned', 'poor' (not
-// enough coins), 'full' (DRIVES_HELD drives held), 'needs' (a base building whose `needs` isn't
+// enough coins), 'full' (DRIVES_HELD drives held), 'level' (a base build of a higher base level),
+// 'needs' (a base building whose `needs` isn't
 // bought yet), or 'unknown'.
 export function canBuy( state, id ) {
 
@@ -185,7 +186,7 @@ export function canBuy( state, id ) {
 	if ( ! item ) return 'unknown';
 	if ( once( id ) && state.owned.has( id ) ) return 'owned';
 	if ( id === EARTH_DRIVE && state.drives >= DRIVES_HELD ) return 'full';
-	if ( item.kind === 'base' && ! baseReady( state.owned, id ) ) return 'needs';
+	if ( item.kind === 'base' && baseBlock( state.owned, id ) ) return baseBlock( state.owned, id );
 	return state.coins >= item.price ? 'buy' : 'poor';
 
 }

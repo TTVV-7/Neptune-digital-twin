@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
-import { BASE, BASE_DAY_CAP, CRATERS, HOLD_HOURS, HOUR, boostOf, clockAfter, harvest, haulMs, metresHome, producerOf, stockOf } from '../src/drive-app/base-rules.js';
+import { BASE, BASE_DAY_CAP, CRATERS, HOLD_HOURS, HOUR, LEVELS, boostOf, capOf, levelOf, worthOf, clockAfter, harvest, haulMs, metresHome, producerOf, stockOf } from '../src/drive-app/base-rules.js';
 import { canBuy, itemOf } from '../src/drive-app/coins-rules.js';
 import { buyWithCoins, stateOf } from '../worker/drive/coins.js';
 import { collectBase, postBase, sellBase } from '../worker/drive/base.js';
@@ -66,7 +66,7 @@ describe( 'Moon base', () => {
 	test( 'the rules: prices, rates, storage, boosts, the craters', () => {
 
 		assert.equal( BASE_DAY_CAP, 300 );
-		assert.deepEqual( BASE.map( item => item.price ), [ 250, 300, 400, 600, 700, 1000, 1500, 1500, 1500, 2000, 3000, 3500, 4000, 5000, 12000 ] );
+		assert.deepEqual( BASE.map( item => item.price ), [ 250, 300, 400, 600, 700, 1000, 1500, 1500, 1500, 2000, 3000, 3500, 4000, 5000, 12000, 3000, 4000, 7500, 8000, 10000 ] );
 		for ( const item of BASE ) assert.equal( itemOf( item.id ).kind, 'base', item.id );
 		const owned = new Set( [ 'base-greenhouse' ] );
 		const house = producerOf( 'base-greenhouse', owned );
@@ -113,6 +113,50 @@ describe( 'Moon base', () => {
 		assert.equal( canBuy( { coins: 99999, owned: new Set( [ 'base-drill-near' ] ), drives: 0 }, 'base-shackleton' ), 'needs' );
 		assert.equal( canBuy( { coins: 99999, owned: new Set( [ 'base-drill-far' ] ), drives: 0 }, 'base-shackleton' ), 'buy' );
 		assert.equal( canBuy( { coins: 99999, owned: new Set(), drives: 0 }, 'base-statue' ), 'buy' );
+
+	} );
+
+	test( 'the base grows: levels, the Colony\'s and the Settlement\'s builds', () => {
+
+		assert.deepEqual( LEVELS.map( level => level.from ), [ 0, 5000, 15000, 35000, 75000 ] );
+		assert.equal( levelOf( new Set() ).name, 'Outpost' );
+		const early = new Set( [ 'base-greenhouse', 'base-drill-near', 'base-solar', 'base-dome' ] );
+		assert.equal( worthOf( early ), 1550 );
+		assert.equal( levelOf( early ).next.name, 'Colony' );
+		assert.equal( canBuy( { coins: 99999, owned: early, drives: 0 }, 'base-habitat' ), 'level' );
+		const colony = new Set( [ ...early, 'base-statue' ] );
+		assert.equal( levelOf( colony ).name, 'Colony' );
+		assert.equal( canBuy( { coins: 99999, owned: colony, drives: 0 }, 'base-habitat' ), 'buy' );
+		assert.equal( canBuy( { coins: 99999, owned: colony, drives: 0 }, 'base-mass-driver' ), 'level' );
+		// The habitat doubles what pets do in the greenhouse; the mass driver lifts the cap.
+		assert.equal( producerOf( 'base-greenhouse', new Set( [ 'base-greenhouse', 'base-habitat', 'pet-pup' ] ) ).rate.toFixed( 2 ), '3.60' );
+		assert.equal( capOf( colony ), 300 );
+		assert.equal( capOf( new Set( [ 'base-mass-driver' ] ) ), 400 );
+		// The robo-hauler: a tank from each crater drill a day, in coins.
+		const hauler = producerOf( 'base-hauler', new Set( [ 'base-drill-near', 'base-drill-far', 'base-hauler' ] ) );
+		assert.equal( hauler.rate, 90 / 24 );
+		assert.equal( hauler.hold, 90 );
+		assert.equal( hauler.drill, false );
+
+	} );
+
+	test( 'the Worker holds builds to the base\'s level, and the mass driver\'s cap', async () => {
+
+		const base = d1();
+		const me = player( base, 5 * 60000 );
+		let answer = await buy( base, me, 'base-habitat' );
+		assert.equal( answer.status, 409 );
+		assert.equal( answer.body.reason, 'level' );
+		for ( const item of [ 'base-greenhouse', 'base-drill-near', 'base-observatory', 'base-drill-far', 'base-dome', 'base-habitat' ] ) assert.equal( ( await buy( base, me, item ) ).status, 200, item );
+		assert.equal( ( await buy( base, me, 'base-mass-driver' ) ).body.reason, 'level' );
+		for ( const item of [ 'base-statue', 'base-mass-driver', 'base-hauler' ] ) assert.equal( ( await buy( base, me, item ) ).status, 200, item );
+		const state = await postBase( { request: new Request( 'https://worlddrive.app/api/base', { method: 'POST', body: JSON.stringify( me ) } ), env: { DB: base.DB }, now: T0 + HOUR } );
+		const body = await state.json();
+		assert.equal( body.cap, 400 );
+		assert.ok( body.producers.some( one => one.id === 'base-hauler' ) );
+		answer = await collect( base, me, 'base-hauler', T0 + 12 * HOUR );
+		assert.equal( answer.status, 200 );
+		assert.equal( answer.body.got.coins, 45 );
 
 	} );
 
