@@ -159,6 +159,10 @@ const FRAGMENT = `
 
 // A material of the Earth's ground (a tile's, our own Earth's picture), given the day and night
 // (once; after whatever else changed its shader: the tiles' fade, the weather's shading).
+// The headlights' uniforms (dnBeam, dnAhead), for a material drawn its own way at night (waves.js's
+// sea), shared so they move with the car.
+export const beamUniforms = { dnBeam: uniforms.dnBeam, dnAhead: uniforms.dnAhead };
+
 export function patchNight( material ) {
 
 	if ( ! material || material.userData.daylight ) return;

@@ -1,4 +1,5 @@
 import { Color, MathUtils, Vector2, Vector3, Vector4 } from 'three';
+import { beamUniforms } from './daylight.js';
 import { CALM, WAVE_COUNT, extremeOf, foamOf, seaAt, seaWords, sheltered, shelterOf, surfaceAt, wavesOf } from './feeds-rules.js';
 import { waterAtNow } from './sea.js';
 
@@ -121,6 +122,8 @@ const FRAGMENT_DECLARE = `
 	uniform vec3 wvSunColour;
 	uniform vec3 wvSky;
 	uniform vec4 wvLook;
+	uniform vec4 dnBeam;
+	uniform vec3 dnAhead;
 	float wvHash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
 	float wvNoise( vec2 p ) {
 		vec2 i = floor( p );
@@ -129,6 +132,8 @@ const FRAGMENT_DECLARE = `
 		return mix( mix( wvHash( i ), wvHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( wvHash( i + vec2( 0.0, 1.0 ) ), wvHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
 	}
 	${ SUM }`;
+// The headlights' reach (m: from, to), as daylight.js's BEAM.
+const BEAM = [ 3, 70 ];
 const FRAGMENT = `
 	{
 		vec3 shift;
@@ -159,6 +164,31 @@ const FRAGMENT = `
 		// Foam on the crests in a fresh breeze, broken up by the picture's mottling.
 		float foam = wvLook.y * smoothstep( 0.55, 0.95, crest ) * smoothstep( 0.35, 0.8, wvNoise( wvWorld.xz * 0.35 + vec2( t * 0.3, 0.0 ) ) * 0.6 + crest * 0.4 );
 		colour = mix( colour, vec3( 0.85, 0.9, 0.92 ) * ( 0.08 + 0.92 * day ), foam * 0.8 );
+		// The headlights at night (daylight.js's beam, as on the road): the water ahead lit, its
+		// crests and foam brightest, and their glitter where the waves face back at the car.
+		if ( dnBeam.w > 0.0 ) {
+			vec3 d = wvWorld - dnBeam.xyz;
+			float along = dot( d, dnAhead );
+			float side = length( d - dnAhead * along );
+			// A rounded pool of light ahead, widening as it goes, softest at its edges.
+			float width = along * 0.3 + 1.5;
+			vec2 q = vec2( ( along - ${ ( BEAM[ 1 ] * 0.3 ).toFixed( 1 ) } ) / ${ ( BEAM[ 1 ] * 0.42 ).toFixed( 1 ) }, side / width );
+			float beam = 1.0 - smoothstep( 0.1, 1.0, length( q ) );
+			beam *= smoothstep( ${ BEAM[ 0 ].toFixed( 1 ) }, ${ ( BEAM[ 0 ] + 4 ).toFixed( 1 ) }, along );
+			beam *= 1.0 - smoothstep( 2.5, 6.0, abs( d.y ) );
+			// (The light thins with distance.)
+			beam *= 1.0 / ( 1.0 + along * along * 0.0012 );
+			vec3 toLamp = normalize( dnBeam.xyz + vec3( 0.0, 0.6, 0.0 ) - wvWorld );
+			// Water is dark and glassy: lamplight shows on it mostly as glitter off the ripples
+			// turned back at the car, with only a faint glow in the water and on the foam.
+			float facingLamp = max( dot( n, toLamp ), 0.0 );
+			float glow = 0.05 + 0.6 * smoothstep( 0.05, 0.4, facingLamp );
+			float shine = pow( max( dot( reflect( - toLamp, n ), v ), 0.0 ), 24.0 );
+			float sparkle = smoothstep( 0.55, 0.9, wvNoise( wvWorld.xz * 2.3 + vec2( t * 0.7, - t * 0.5 ) ) );
+			vec3 water = mix( ${ vec( DEEP ) }, ${ vec( SHALLOW ) }, 0.3 + crest * 0.5 );
+			vec3 warm = vec3( 1.0, 0.93, 0.8 );
+			colour += ( water * warm * glow * 0.35 + warm * ( shine * 1.6 + sparkle * shine * 3.0 + sparkle * 0.06 ) + warm * foam * 0.4 ) * beam * dnBeam.w;
+		}
 		outgoingLight = colour;
 	}
 	#include <opaque_fragment>`;
@@ -176,7 +206,7 @@ export function patchSea( material ) {
 	material.userData.waves = true;
 	material.onBeforeCompile = shader => {
 
-		Object.assign( shader.uniforms, uniforms );
+		Object.assign( shader.uniforms, uniforms, beamUniforms );
 		shader.vertexShader = shader.vertexShader.replace( '#include <common>', VERTEX_DECLARE ).replace( '#include <begin_vertex>', VERTEX );
 		shader.fragmentShader = shader.fragmentShader.replace( '#include <common>', FRAGMENT_DECLARE ).replace( '#include <opaque_fragment>', FRAGMENT );
 
