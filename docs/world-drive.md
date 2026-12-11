@@ -6736,13 +6736,20 @@ the game). The base has levels by what's been spent on it (`LEVELS`, `worthOf`, 
 **Outpost** 0, **Colony** 5,000, **Settlement** 15,000, **City** 35,000, **Spaceport** 75,000. A
 build with a `level` is shown locked in the shop until the base reaches it, and the Worker refuses it
 (409 `level`). Reaching a level pops "🏘️ Colony!" and coins at the garage (stats: `coins:
-base_level`). Built so far (Tom picked "Levels + Colony + Settlement" first; City and Spaceport next):
+base_level`). Builds by level (Tom picked "Levels + Colony + Settlement" first, then asked to keep expanding):
 
 - Colony: **Lit road to East crater** 3,000 (a paved strip with lamps, boulders kept off it,
   `nearRoad`), **Habitat block** 4,000 (pets help the greenhouse twice as much), **Robo-hauler** 7,500
   (a producer at its bay: a tank from each crater drill a day, in coins, at what a tank sells for).
 - Settlement: **Landing pad and lander** 8,000 (for looks), **Mass driver** 10,000 (fires a canister
   up its rail every 14 s; the base's day cap becomes 400, `capOf`).
+- City: **Dome city** 25,000 (a 60 m glass dome with lit towers you can drive between), **Trade
+  port** 30,000 (needs the mass driver; container stacks, two moving cranes and a cargo ship; cap 500).
+- Spaceport: **Launch tower and rocket** 50,000 (needs the trade port; an 80 m tower whose rocket
+  lifts off every 2.5 minutes, `LAUNCH_CYCLE`, climbs to 4 km and lands back; cap 600).
+- The base also dresses up as it levels (`makeDressing`, built as `base-dress`, no purchase): a lamp
+  ring from Colony, green flags from Settlement, a wider ring and sweeping searchlights from City,
+  gold lights and fireworks at Spaceport. Boulders are kept off every building (`onBase`).
 
 **Your Moon base** in Account & settings (`base-panel.js`): the level and how far to the next, what's
 ready, today's coins of the cap, the next build, and Go to my base / Base shop (stats: `base:

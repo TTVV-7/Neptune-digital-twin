@@ -69,7 +69,7 @@ import { balance, buy as buyWithCoins, onCoinsChange, ownedItems, refreshCoins }
 import { HOME, HOME_PLACE } from './coins-rules.js';
 import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
-import { createMoonBase, nearRoad } from './moon-base.js';
+import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
 import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, baseItem } from './base-rules.js';
@@ -1070,6 +1070,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			|| ( world === HOME.world && near( HOME, lat, lon, clear + 110 ) )
 			|| ( world === HOME.world && Object.values( CRATERS ).some( crater => near( crater, lat, lon, clear + 30 ) ) )
 			|| ( world === HOME.world && ownedItems().has( 'base-road' ) && nearRoad( lat, lon, clear + 6 ) )
+			|| ( world === HOME.world && onBase( lat, lon, ownedItems(), clear ) )
 			|| hardware.sitesOn( world ).some( site => near( site, lat, lon, clear + 60 ) )
 			|| ( state.place && near( state.place, lat, lon, clear ) );
 		// How steep the ground is there (0 flat to 1 at a slope of about 1 in 2.5).

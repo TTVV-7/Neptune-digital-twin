@@ -74,11 +74,17 @@ export const BASE = [
 	{ id: 'base-hauler', name: 'Robo-hauler', icon: '🚛', price: 7500, level: 2, needs: 'base-drill-near', makes: 'hauled ice', hauls: true, does: 'A robot truck that brings a tank from each crater drill home a day by itself. Drive into its bay to collect' },
 	// Settlement:
 	{ id: 'base-lander', name: 'Landing pad and lander', icon: '🛬', price: 8000, level: 3, does: 'A lit landing pad with a gold lunar lander parked on it' },
-	{ id: 'base-mass-driver', name: 'Mass driver', icon: '🚀', price: 10000, level: 3, needs: 'base-drill-near', cap: 400, does: 'A 170 m launch rail that fires ice canisters off the Moon: the base can pay up to 400 coins a day instead of 300' },
+	{ id: 'base-mass-driver', name: 'Mass driver', icon: '🎯', price: 10000, level: 3, needs: 'base-drill-near', cap: 400, does: 'A 170 m launch rail that fires ice canisters off the Moon: the base can pay up to 400 coins a day instead of 300' },
+	// City:
+	{ id: 'base-dome-city', name: 'Dome city', icon: '🏙️', price: 25000, level: 4, does: 'A 120 m glass dome over a park and towers that light up. Drive right in' },
+	{ id: 'base-trade-port', name: 'Trade port', icon: '🏗️', price: 30000, level: 4, needs: 'base-mass-driver', cap: 500, does: 'A cargo dock with cranes loading ships for Earth: the base can pay up to 500 coins a day' },
+	// Spaceport:
+	{ id: 'base-launch', name: 'Launch tower and Moon rocket', icon: '🚀', price: 50000, level: 5, needs: 'base-trade-port', cap: 600, does: 'An 80 m tower and a rocket that blasts off every few minutes and lands again: the base can pay up to 600 coins a day' },
 ];
 
 // The base's levels: reached by what's been spent on it (worthOf), each opening bigger builds
-// (an item's `level`). City and Spaceport come next (docs/world-drive.md, "The base grows").
+// (an item's `level`) (docs/world-drive.md, "The base grows"). The base itself grows with its level
+// too (moon-base.js's makeDressing): lamps round it, flags, searchlights.
 export const LEVELS = [
 	{ n: 1, name: 'Outpost', icon: '🏕️', from: 0 },
 	{ n: 2, name: 'Colony', icon: '🏘️', from: 5000 },
