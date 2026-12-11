@@ -204,11 +204,14 @@ describe( 'the page: quakes, storms, fires', () => {
 
 	} );
 
-	test( "the globe's marks: magnitude 4 and up, a day; sized and named", () => {
+	test( "the globe's marks: magnitude 4.5 and up (5 on a phone), a day, biggest first; sized and named", () => {
 
 		assert.deepEqual( markedQuakes( quakes, NOW ).map( q => q[ 0 ] ), [ 'aka2026yltogv', 'us7000u5im' ] );
-		assert.equal( quakeSize( 4 ), 12 );
-		assert.equal( quakeSize( 9 ), 46 );
+		assert.deepEqual( markedQuakes( quakes, NOW, 5 ).map( q => q[ 0 ] ), [ 'aka2026yltogv' ] );
+		assert.deepEqual( markedQuakes( [ [ 'a', 0, 0, 0, 4.6, NOW ], [ 'b', 0, 0, 0, 6.1, NOW ], [ 'c', 0, 0, 0, 4.4, NOW ] ], NOW ).map( q => q[ 0 ] ), [ 'b', 'a' ] );
+		assert.equal( quakeSize( 4.5 ), 8 );
+		assert.equal( quakeSize( 6 ), 19 );
+		assert.equal( quakeSize( 9 ), 34 );
 		assert.deepEqual( quakePlace( quakes[ 0 ] ), { lat: 65.224, lon: - 149.418, name: 'M5.2 earthquake, 8 km NNW of Minto, Alaska' } );
 
 	} );
