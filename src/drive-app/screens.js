@@ -35,7 +35,8 @@ export function hideSplash() {
 // pass or the pass for good gives more today, whichever cap it was).
 // passName (used-up): this browser was last signed in to an account with the Supporter Pass ('' when
 // its name isn't known, null when it wasn't): the notice asks them to sign in again to use it.
-export function notice( kind, { retryAfter = 0, reason = '', message = '', onRetry, onTestPad, onMoon, onPass, world = MOON, passName = null } = {} ) {
+// coins (used-up, the Earth's): coinPart's, the way to a bonus Earth drive bought with coins.
+export function notice( kind, { retryAfter = 0, reason = '', message = '', onRetry, onTestPad, onMoon, onPass, world = MOON, passName = null, coins = null } = {} ) {
 
 	hideSplash();
 	const root = $( 'notice' );
@@ -105,7 +106,93 @@ export function notice( kind, { retryAfter = 0, reason = '', message = '', onRet
 
 	}
 
+	root.querySelector( '.coins' )?.remove();
+	if ( kind === 'used-up' && onMoon && coins ) countdown.after( coinPart( coins, reason ) );
+
 	root.hidden = false;
+
+}
+
+// The used-up notice's coins (Tom's ask, 2026-12-11: out of Earth drives, earn coins for more): the
+// balance on its way to a bonus Earth drive (coins-rules.js's DRIVE_PRICE), a buy once it's there,
+// and where coins come from till then. coins: { have, price, held, buy: async () => ({ ok,
+// why }), onDrive (after a buy: ask for the Earth again) }. reason: the notice's ('visitor': this
+// player's free drive had; 'daily': everyone's, which a bonus drive can't get past today).
+// Drives already waiting mean today's one bonus drive is had (the Worker would have taken one), so
+// they wait for tomorrow.
+function coinPart( coins, reason ) {
+
+	const el = ( tag, className, text = '' ) => Object.assign( document.createElement( tag ), { className, textContent: text } );
+	const n = value => Math.max( 0, Math.floor( value ) ).toLocaleString( 'en-US' );
+	const part = el( 'div', 'coins' );
+	const { have, price, held } = coins;
+	part.append( el( 'p', 'coins-title', '🪙 Earn more Earth drives with coins' ) );
+	const bar = el( 'div', 'coins-bar' );
+	bar.setAttribute( 'role', 'progressbar' );
+	bar.setAttribute( 'aria-label', 'Coins toward a bonus Earth drive' );
+	bar.setAttribute( 'aria-valuemin', '0' );
+	bar.setAttribute( 'aria-valuemax', String( price ) );
+	bar.setAttribute( 'aria-valuenow', String( Math.min( have, price ) ) );
+	const fill = el( 'i', '' );
+	fill.style.width = `${ Math.min( 100, have / price * 100 ) }%`;
+	bar.append( fill );
+	part.append( bar, el( 'p', 'coins-count', `🪙 ${ n( Math.min( have, price ) ) } of ${ n( price ) } for a bonus Earth drive` ) );
+	const line = el( 'p', 'coins-line' );
+	const earn = 'Drive the Moon or Mars for free to earn them: about 10 coins a minute, 20 for a new area or a Discovery, 50 for a famous start spot, and your Moon base grows more while you\'re away.';
+	part.append( line );
+
+	const show = () => {
+
+		line.textContent = held > 0
+			? `You have ${ held } bonus Earth drive${ held > 1 ? 's' : '' } waiting. One opens each day after your free drive, so your next is ready tomorrow.`
+			: have >= price
+			? ( reason === 'daily'
+				? 'You have enough for a bonus Earth drive. Today\'s Earth drives for everyone are all taken, so one bought now is ready on a day you\'ve used your free drive.'
+				: 'You have enough for a bonus Earth drive: one more drive on the real 3D Earth today.' )
+			: `${ n( price - have ) } more to go. ${ earn }`;
+
+	};
+
+	show();
+	if ( held === 0 && have >= price ) {
+
+		const buy = el( 'button', 'primary coin-buy', `Buy one for 🪙 ${ n( price ) }` );
+		buy.type = 'button';
+		buy.addEventListener( 'click', async () => {
+
+			buy.disabled = true;
+			const result = await coins.buy();
+			if ( ! result?.ok ) {
+
+				buy.disabled = false;
+				line.textContent = result?.why || 'That didn\'t work. Try again in a moment.';
+				return;
+
+			}
+
+			buy.remove();
+			fill.style.width = '100%';
+			// The Earth's the way on now, not the Moon's button below.
+			part.closest( '#notice' )?.querySelectorAll( '.buttons button.primary' ).forEach( b => b.classList.remove( 'primary' ) );
+			if ( reason === 'daily' || ! coins.onDrive ) {
+
+				line.textContent = 'Bought! It waits for a day you\'ve had your free drive: Drive here on the Earth then and it\'s used.';
+				return;
+
+			}
+
+			line.textContent = 'Bought! One bonus Earth drive is yours. (If you\'ve had a bonus drive today already, it waits for tomorrow.)';
+			const go = el( 'button', 'primary coin-drive', 'Drive the Earth now' );
+			go.type = 'button';
+			go.addEventListener( 'click', () => coins.onDrive() );
+			part.append( go );
+
+		} );
+		part.append( buy );
+
+	}
+
+	return part;
 
 }
 

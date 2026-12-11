@@ -6698,6 +6698,13 @@ too. Coins earned are never stored: they're the player's XP (`xpOf`, their accou
   kind), the day's cap for everyone still counts, and it's given back if the caps turn the visit
   away. The answer says `coinDrive: true` and the page toasts it; counted as visit kind `earth_coins`
   (the admin page's Earth drives and Maps cost include it).
+- **The used-up notice earns more** (Tom's ask, 2026-12-11): out of Earth drives, the notice has a
+  coins box (`screens.js`'s `coinPart`, from `main.js`'s `noticeCoins`): the balance as a bar toward
+  `DRIVE_PRICE`, how many more and where coins come from, and once there's enough a **Buy one** that
+  buys the drive right there (stat `coins:notice_drive`), then **Drive the Earth now**, which opens
+  the page on the Earth again so the visit takes it. Drives already waiting mean today's bonus is had,
+  so it says the next is ready tomorrow. The pass's "Get more Earth drives" stays as it was.
+  `npm run test:drive-used-up-coins`.
 - **Your garage** (`home-garage.js`) is on the **Moon**, which is free to drive any time (a garage on
   the Earth would be out of reach once a free player's Earth drive is used): on the mare 2.4 km east
   of Tranquility Base (`HOME`), its door facing south. **Go to my garage** in the shop drops in on its

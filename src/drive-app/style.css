@@ -1348,6 +1348,13 @@ body.touch #pause kbd {
 /* Notices: a sunset over a road, as a drawing rather than the map. */
 #notice {
 	background: radial-gradient( ellipse at 50% 110%, #3b1d4f 0%, #10172b 55%, #070c16 100% );
+	/* A card taller than the screen (the used-up one with its coins, on a phone) scrolls, its top in reach. */
+	align-items: flex-start;
+	overflow-y: auto;
+}
+
+#notice .card {
+	margin: auto 0;
 }
 
 #notice .sunset {
@@ -1410,6 +1417,50 @@ body.touch #pause kbd {
 	margin: 0 0 14px;
 	font-weight: 800;
 	color: var( --accent );
+}
+
+#notice .coins {
+	margin: 0 0 16px;
+	padding: 12px 14px;
+	border: 1px solid var( --line );
+	border-radius: 14px;
+	background: var( --chip );
+}
+
+#notice .coins-title {
+	margin: 0 0 8px;
+	font-weight: 900;
+}
+
+#notice .coins-bar {
+	height: 10px;
+	border-radius: 999px;
+	background: rgba( 255, 255, 255, 0.1 );
+	overflow: hidden;
+}
+
+#notice .coins-bar i {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: linear-gradient( 90deg, #f5b301, var( --accent ) );
+}
+
+#notice .coins-count {
+	margin: 6px 0 4px;
+	font-size: 14px;
+	font-weight: 800;
+	color: var( --accent );
+}
+
+#notice .coins-line {
+	margin: 0;
+	font-size: 14px;
+	color: var( --muted );
+}
+
+#notice .coins button {
+	margin-top: 10px;
 }
 
 #notice .buttons {
