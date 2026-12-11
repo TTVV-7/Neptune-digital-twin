@@ -3,6 +3,7 @@ import {
 	PlaneGeometry, BufferGeometry, BufferAttribute, Points, RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, MathUtils,
 } from 'three';
 import { cellOf, chipOf, lookOf, shadeField, shadowAt, SHADE_SIZE, SHADE_SPANS, shouldAsk, skyRGB, sunAt, windOf } from './weather-rules.js';
+import { stormWeather } from './events-rules.js';
 
 // Live weather on the Earth (docs/world-drive.md, "Live weather"), for supporters and the owner: the
 // Worker's answer for where the car is (worker/drive/weather.js; GET /api/weather) drawn round the
@@ -15,6 +16,12 @@ import { cellOf, chipOf, lookOf, shadeField, shadowAt, SHADE_SIZE, SHADE_SPANS, 
 // is up or the car is in another cell; never off the Earth, never for anyone the Worker won't answer
 // (204), never with Live weather off. Particles are the look's counts times the effects' detail, and
 // half for those asking for less motion.
+//
+// Inside a real tropical storm (events.js's, from the NHC; docs/world-drive.md, "Quakes and storms you
+// can feel") its weather is drawn instead, for everyone, as events-rules.js's stormWeather says: the
+// eyewall a thunderstorm, the bands round it rain, its wind turning round the eye; with Weather effects
+// on (never in a challenge's run) that wind is the Driver's, and it pushes the car on the road too
+// (drive.js's gale). Live weather switched off, none of it.
 
 const EASE = 5;
 
@@ -166,6 +173,8 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 	} );
 
 	let answer = null;
+	// The answer drawn: the Worker's, or a storm's (stormWeather) over it.
+	let drawn = null;
 	let cell = null;
 	let askAgain = 0;
 	let asking = false;
@@ -206,12 +215,15 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 
 	// Each frame: car { lat, lon } driving on the Earth (null otherwise); altitude, the camera's over
 	// the ground (m).
-	function update( dt, { car, altitude = 0 } ) {
+	// storm: events.js's stormHere round the car, or null.
+	function update( dt, { car, altitude = 0, storm = null } ) {
 
 		time += dt;
 		const on = !! car && settings.weather && allowed();
 		if ( shouldAsk( { on, asking, cell, at: on ? cellOf( car.lat, car.lon ) : null, now: Date.now(), askAgain, lastAsk, altitude } ) ) ask( car );
-		target = on ? lookOf( answer ) : null;
+		const stormy = car && settings.weather ? stormWeather( storm ) : null;
+		drawn = stormy ?? ( on ? answer : null );
+		target = drawn ? lookOf( drawn ) : null;
 		const fade = 1 - MathUtils.smoothstep( altitude, ...FADE );
 		const goal = target ? fade : 0;
 		shown += Math.sign( goal - shown ) * Math.min( Math.abs( goal - shown ), dt / EASE );
@@ -220,7 +232,10 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		chip.hidden = ! chip.textContent;
 		star.hidden = hasPass();
 		// (A test's seam stands in for a challenge's run on the dev server, where none loads.)
-		driver.wind = on && answer && settings.effects && ! challengeRunning() && ! TEST?.challenge ? windOf( answer, time ) : null;
+		const blows = !! drawn && settings.effects && ! challengeRunning() && ! TEST?.challenge;
+		driver.wind = blows ? windOf( drawn, time ) : null;
+		// (A storm's pushes on the road too.)
+		driver.gale = blows && stormy ? driver.wind : null;
 		// Switched off, off the Earth, out of the drive, or none to be had: all of it at once.
 		if ( ! target || shown <= 0.001 || ! look ) {
 
@@ -259,7 +274,7 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		parts.dome.position.copy( centre );
 		// At the far end of the view, depth tested: behind everything there is, never over it.
 		parts.dome.scale.setScalar( camera.far * 0.9 );
-		parts.dome.rotation.y += ( answer?.wind ?? 0 ) * dt * 4e-4;
+		parts.dome.rotation.y += ( drawn?.wind ?? 0 ) * dt * 4e-4;
 		parts.dome.material.opacity = shown;
 		// (Darker as the day goes: base.shade, the time of day's, daylight.js, squared: the sky and the fog
 		// are seen, not lit, and at the night's 0.12 a day's pale fog still lit the far hills up white and
@@ -275,7 +290,7 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		scene.fog = parts.fog;
 		// Google's map: its tint, saturation, whitening and the clouds' shadows, drifting with the wind.
 		const g = look.ground;
-		const blow = windOf( answer, time ) ?? { east: 0, north: 0 };
+		const blow = windOf( drawn, time ) ?? { east: 0, north: 0 };
 		const speed = Math.hypot( blow.east, blow.north );
 		const drift = Math.max( DRIFT[ 0 ], speed * DRIFT[ 1 ] ) / Math.max( speed, 1e-6 );
 		// (The scene's east is −x and its north +z; the pattern moves with the wind, so it's read
@@ -299,7 +314,7 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		lights.hemisphere.intensity = base.sky * share;
 		dimmed = true;
 		// Rain and snow, falling round the camera, slanted by the wind.
-		const wind = windOf( answer, time ) ?? { east: 0, north: 0 };
+		const wind = windOf( drawn, time ) ?? { east: 0, north: 0 };
 		for ( const [ kind, batch ] of [ [ 'rain', parts.rain ], [ 'snow', parts.snow ] ] ) {
 
 			const count = Math.round( Math.min( MOST[ kind ], look[ kind ] ) * detail * shown );

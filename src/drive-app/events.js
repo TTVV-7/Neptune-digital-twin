@@ -1,6 +1,9 @@
 import { MathUtils, Vector3 } from 'three';
 import { now } from './daylight.js';
-import { SHAKE_FRESH, ago, markedQuakes, quakeNear, quakePlace, quakeSize, quakeWords, shakeOf, stormName, stormNear, stormPlace, stormWords } from './events-rules.js';
+import {
+	RUMBLE_SHAKE, SHAKE_FRESH, STORM_CHASE, STORM_CHASE_SECONDS, ago, markedQuakes, quakeNear, quakePlace, quakeSize, quakeWords, rumbleOf, shakeOf, stormHere, stormName, stormNear,
+	stormPlace, stormWords, tremorAt, wobbleAt,
+} from './events-rules.js';
 import { along } from './sky-rules.js';
 import { launchLabel, launchNear, launchPlace, launchWords, markedLaunches } from './launch-rules.js';
 
@@ -16,6 +19,11 @@ import { launchLabel, launchNear, launchPlace, launchWords, markedLaunches } fro
 // - Real rocket launches (GET /api/launches, launches.js: The Space Devs' Launch Library 2): on the
 //   globe a 🚀 at each pad with a launch in the next two days, counting down; driving within 150 km of
 //   one, a chip counting down to it (and launches.js flies it up the sky at its time).
+// - Felt (docs/world-drive.md, "Quakes and storms you can feel"), never in a challenge's run: for three
+//   hours after a quake the ground round it rumbles (the camera trembles and the car rocks on its
+//   wheels, an aftershock rolling through every so often), more the bigger, nearer and fresher; and
+//   inside a real tropical storm its wind, rain and sea (felt: weather.js, waves.js and drive.js take
+//   it from here). Driving into a storm's eyewall is the Storm chaser Discovery (onChase).
 
 // Asked again this often (s) on the Earth; after nothing came back, AGAIN_EMPTY.
 const ASK = 5 * 60;
@@ -30,8 +38,10 @@ const TEST = import.meta.env?.DEV ? window.worldDriveEventsTest ?? null : null;
 
 // camera; earth: the Earth's group (its frame); ellipsoid: the globe's; layer: the globe's element for
 // the marks; covers: elements no mark shows under; onPick( place ): fly there and pin it; driver: the
-// Driver (its shake); chips: { quake, storm, launch } elements, or null.
-export function createEvents( { camera, earth, ellipsoid, layer, covers = [], onPick, driver, chips = {} } ) {
+// Driver (its shake); chips: { quake, storm, launch } elements, or null; challengeRunning(): a
+// challenge's run is on (nothing's felt); onChase( storm ): the car has driven into a storm's eyewall,
+// once a storm a visit (worker/drive/storm-chase.js pays for it).
+export function createEvents( { camera, earth, ellipsoid, layer, covers = [], onPick, driver, chips = {}, challengeRunning = () => false, onChase = null } ) {
 
 	let quakes = [];
 	let storms = [];
@@ -47,6 +57,12 @@ export function createEvents( { camera, earth, ellipsoid, layer, covers = [], on
 	const shaken = new Set();
 	let shaking = 0;
 	let shakeStrength = 0;
+	// What's felt: the rumble and the storm round the car (looked for every LOOK s), the rumble's
+	// level now, and how long the car's been in a storm's eyewall (chased: the storms already told of).
+	let felt = { rumble: null, storm: null };
+	let level = 0;
+	let chasing = { id: null, seconds: 0 };
+	const chased = new Set();
 	const marks = new Map();
 	let covered = [];
 	let coveredAt = 0;
@@ -251,6 +267,21 @@ export function createEvents( { camera, earth, ellipsoid, layer, covers = [], on
 
 	}
 
+	// Nothing felt (off the Earth, or not driving).
+	function still() {
+
+		felt = { rumble: null, storm: null };
+		level = 0;
+		chasing = { id: null, seconds: 0 };
+		if ( driver ) {
+
+			driver.quakeWobble = null;
+			driver.rumble = 0;
+
+		}
+
+	}
+
 	function setChip( element, words ) {
 
 		if ( ! element ) return;
@@ -272,6 +303,7 @@ export function createEvents( { camera, earth, ellipsoid, layer, covers = [], on
 				setChip( chips.quake, '' );
 				setChip( chips.storm, '' );
 				setChip( chips.launch, '' );
+				still();
 				return;
 
 			}
@@ -287,14 +319,17 @@ export function createEvents( { camera, earth, ellipsoid, layer, covers = [], on
 				setChip( chips.quake, '' );
 				setChip( chips.storm, '' );
 				setChip( chips.launch, '' );
+				still();
 				return;
 
 			}
 
+			const calm = challengeRunning() || !! TEST?.challenge;
 			if ( clock - looked >= LOOK ) {
 
 				looked = clock;
 				near = { quake: quakeNear( quakes, car.lat, car.lon, ms ), storm: stormNear( storms, car.lat, car.lon ), launch: launchNear( launches, car.lat, car.lon, ms ) };
+				felt = calm ? { rumble: null, storm: null } : { rumble: rumbleOf( quakes, car.lat, car.lon, ms ), storm: stormHere( storms, car.lat, car.lon ) };
 				// A fresh quake felt here: shake, once for it.
 				for ( const quake of quakes ) {
 
@@ -319,9 +354,48 @@ export function createEvents( { camera, earth, ellipsoid, layer, covers = [], on
 			if ( shaking > 0 ) {
 
 				shaking = Math.max( 0, shaking - dt );
-				if ( driver?.motion !== false ) driver.shake = Math.max( driver.shake ?? 0, 0.25 * shakeStrength * Math.min( 1, shaking / 2 ) );
+				if ( driver?.motion !== false && ! calm ) driver.shake = Math.max( driver.shake ?? 0, 0.25 * shakeStrength * Math.min( 1, shaking / 2 ) );
 
 			}
+
+			// The ground rumbling: the camera trembling (with Camera effects) and the car rocking.
+			level = calm || ! felt.rumble ? 0 : felt.rumble.strength * tremorAt( clock );
+			if ( driver ) {
+
+				if ( level > 0 && driver.motion !== false ) driver.shake = Math.max( driver.shake ?? 0, RUMBLE_SHAKE * level );
+				driver.quakeWobble = level > 0 ? wobbleAt( level, clock ) : null;
+				// (Heard, too: engine-sound.js.)
+				driver.rumble = level;
+
+			}
+
+			// Storm chaser: STORM_CHASE_SECONDS of driving (not stood still) in a storm's eyewall.
+			const storm = felt.storm;
+			if ( ! calm && storm && storm.km <= STORM_CHASE && ! chased.has( storm.storm[ 0 ] ) && Math.abs( driver?.speed ?? 0 ) > 2 ) {
+
+				chasing = chasing.id === storm.storm[ 0 ] ? { id: chasing.id, seconds: chasing.seconds + dt } : { id: storm.storm[ 0 ], seconds: dt };
+				if ( chasing.seconds >= STORM_CHASE_SECONDS ) {
+
+					chased.add( chasing.id );
+					onChase?.( storm.storm );
+
+				}
+
+			} else if ( ! storm || storm.km > STORM_CHASE ) chasing = { id: null, seconds: 0 };
+
+		},
+
+		// What's felt round the car now: { rumble: { quake, strength, km } | null, storm: stormHere's |
+		// null, level (the rumble now, 0..1) }; nothing in a challenge's run or off the Earth.
+		get felt() {
+
+			return { ...felt, level };
+
+		},
+		// For tests: how long the car's been in a storm's eyewall, and the storms chased this visit.
+		get chasing() {
+
+			return { ...chasing, chased: [ ...chased ] };
 
 		},
 

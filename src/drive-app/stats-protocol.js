@@ -124,6 +124,8 @@ export const METRICS = {
 	// Your Moon base (base.js, moon-base.js): a harvest (greenhouse or helium-3), a tank of ice picked
 	// up at a drill and sold at the garage, and collecting turned away by the day's cap.
 	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ] ), most: 40 },
+	// Storm chaser (events.js): a real storm's eyewall driven into, and its coins paid.
+	storm: { key: oneOf( [ 'chase', 'paid' ] ), most: 10 },
 };
 
 // The page posts at most this many counts at once (and keeps no more between posts). What a visit

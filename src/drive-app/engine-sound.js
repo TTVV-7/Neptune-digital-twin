@@ -249,6 +249,9 @@ export function createEngineSound( { enabled = true } = {} ) {
 		const wind = layer( 'bandpass', 500, 0.6 );
 		const roar = layer( 'lowpass', 420, 1 );
 		const clatter = layer( 'bandpass', 2600, 1.5 );
+		// The ground's rumble after a quake, and a storm's gale howling (events.js, weather.js).
+		const rumble = layer( 'lowpass', 55, 1.2 );
+		const gale = layer( 'bandpass', 380, 1.4 );
 		// The squeal is two notes: a second, higher band through the same gain.
 		const squealHigh = c.createBiquadFilter();
 		squealHigh.type = 'bandpass';
@@ -258,7 +261,7 @@ export function createEngineSound( { enabled = true } = {} ) {
 
 		const t = c.currentTime;
 		for ( const o of [ main, sub, high, noise ] ) o.start( t );
-		nodes = { master, engine, filter, main, sub, high, mainGain, subGain, highGain, squeal, squealHigh, road, wind, roar, clatter, noise };
+		nodes = { master, engine, filter, main, sub, high, mainGain, subGain, highGain, squeal, squealHigh, road, wind, roar, clatter, rumble, gale, noise };
 		setProfile( profile );
 		return true;
 
@@ -414,6 +417,11 @@ export function createEngineSound( { enabled = true } = {} ) {
 			// The booster: a roar while it fires (and in overdrive).
 			const roar = d.firing ? 0.6 + 0.4 * ( d.warp ?? 0 ) : d.boost ? 0.35 : 0;
 			ease( n.roar.gain.gain, roar * 0.45 * ( air > 0 ? 1 : 0.4 ), roar ? 0.04 : 0.25 );
+			// The ground rumbling (events.js's level, 0..1) and a storm's gale (weather.js's, m/s).
+			ease( n.rumble.gain.gain, Math.min( 1, d.rumble ?? 0 ) * 1.1, 0.15 );
+			const gale = d.gale ? Math.min( 1, Math.hypot( d.gale.east, d.gale.north ) / 30 ) : 0;
+			ease( n.gale.gain.gain, gale * 0.3 * ( air > 0 ? 1 : 0.4 ), 0.4 );
+			ease( n.gale.filter.frequency, 300 + 260 * gale + 90 * Math.sin( clock * 0.9 ), 0.2 );
 			ease( n.master.gain, MASTER, 0.1 );
 
 			Object.assign( now, { engine: level * loud, rpm, gear: profile.gears ? gear + 1 : 0, squeal, road, wind, roar } );

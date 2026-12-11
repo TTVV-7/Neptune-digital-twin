@@ -3018,6 +3018,43 @@ stubbed in their real shapes, and the rules) and `npm run test:drive-events-ui` 
 tap pinning one, a fresh quake's chip and shake by Fairbanks, and a wildfire's smoke at night). The
 page's seam `window.worldDriveEventsTest = { answer(), fires }` (dev only) hands in answers.
 
+## Quakes and storms you can feel
+
+Since 2026-12-11, on the Earth, for everyone and never in a challenge's run, the live quakes and storms
+(above) are felt as well as told of (`src/drive-app/events.js`, rules in `events-rules.js`).
+
+- **The ground rumbling after a quake:** for 3 hours after a quake of magnitude 3 and up, within 1.5
+  times where it's felt (`rumbleOf`), the camera trembles (`RUMBLE_SHAKE`, through the Driver's
+  `shake`, so the Camera effects switch and reduced motion still rule it), the car rocks on its wheels
+  (`wobbleAt`, at most 0.06 rad, on the ground only: main.js's `tiltOnWaves` adds it to the waves'
+  lean) and a low rumble is heard (engine-sound.js). There's a low trembling all the while and an
+  aftershock rolling through every 17 s (`tremorAt`); more the bigger, nearer and fresher. The
+  handling is never touched, so a road can still be driven. The once-off shake of a quake striking
+  while you drive is as it was.
+- **Inside a real tropical storm** (`stormField`/`stormHere`, from the NHC's centre and strongest
+  wind): winds at their strongest 40 km out (the eyewall), calm in the eye, dying away to its reach
+  (`stormReach`: ~170 km for a tropical storm, ~250 km for a big hurricane), turning anticlockwise
+  north of the equator and in toward the centre.
+  - **Weather** (weather.js, for everyone, not only supporters, while Live weather is on): its eyewall
+    a thunderstorm (the `storm` look: dark, heavy rain, lightning), its bands heavy then steady rain
+    (`stormWeather`), over the live weather.
+  - **Wind** (with Weather effects on): handed to the Driver as Live weather's is (held to 30 m/s:
+    `GALE_MOST`), carrying jumps and planes, and on the road a sideways push (drive.js's `gale`: a
+    tenth of the wind across the car's way, at most 3 m/s, and only as it gets going, so a parked car
+    isn't blown away and it steers back). Its howl is heard (engine-sound.js).
+  - **Sea** (waves.js): the waves at least `stormSeaOf`'s, 2 m in its outer bands to 11 m at the
+    eyewall, from where its wind blows; the chip says "🌊 Storm waves: ...". Extreme waves, if on, wins.
+- **Storm chaser:** 10 s of driving within 60 km of a storm's centre (`STORM_CHASE`) pays 🪙 50
+  (`STORM_CHASE_COINS`; 75 with the Supporter Pass, as XP's coins are 1.5×), once a storm for an
+  account: "🌀 Storm chaser! You drove into Hurricane Erin (Cat 3) · 🪙 +50". `POST /api/storm-chase
+  { id, secret, storm, lat, lon }` (`worker/drive/storm-chase.js`) pays only for a storm in the events'
+  answer kept in D1 (nothing's looked up for it) with the place within 90 km of its centre there, into
+  table `storm_chases` (migration 0032), which `worker/drive/coins.js` counts in coins earned; 409
+  `{ reason: 'gone' | 'far' | 'chased' }` otherwise. Without a nickname the toast says to pick one.
+  Play stats: `storm: chase, paid`.
+
+Tested by `npm run test:drive-storms` (the rules, and the Worker's Storm chaser over an in-memory D1).
+
 ## Real rocket launches
 
 The world's coming rocket launches, real ones, for everyone, from The Space Devs' [Launch Library 2](https://thespacedevs.com/llapi) (its free API, credited on the About page).

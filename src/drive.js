@@ -322,6 +322,10 @@ const PIVOT_FADE = 3;
 const SPIN_PAY = 3;
 // The share of the wind (m/s) a vehicle in the air is carried along by: off a jump, and flying.
 const AIR_DRIFT = 0.3;
+// A storm's gale on the road (see move): the share of the wind across the car's way it's pushed
+// sideways by, and the most (m/s).
+const GALE_PUSH = 0.1;
+const GALE_PUSH_MOST = 3;
 const PLANE_DRIFT = 0.7;
 const _trackL = new Vector3();
 const _trackR = new Vector3();
@@ -425,6 +429,8 @@ export class Driver {
 		this.resetSurface();
 		// The wind, { east, north } (m/s), or null (see move).
 		this.wind = null;
+		// A real storm's wind on the road, { east, north } (m/s), or null (see move).
+		this.gale = null;
 		// The colour of the dust a landing throws up (drive-fx.js), or null for the usual grey-beige:
 		// another world's own (main.js sets it for each drive).
 		this.dust = null;
@@ -2320,6 +2326,19 @@ export class Driver {
 			const share = this.flying ? PLANE_DRIFT : AIR_DRIFT;
 			ve += this.wind.east * share;
 			vn += this.wind.north * share;
+
+		}
+
+		// A real tropical storm's gale (World Drive, weather.js: null but inside one, with Weather effects
+		// on, never in a challenge's run) pushes it sideways on the road too: GALE_PUSH of the wind across
+		// its way, at most GALE_PUSH_MOST m/s, and only as it gets going (a car stood still isn't blown
+		// down the road). Its speed and course are its own, so it steers back.
+		if ( this.gale && this.grounded && ! this.flying ) {
+
+			const across = this.gale.east * Math.cos( rad ) - this.gale.north * Math.sin( rad );
+			const push = Math.max( - GALE_PUSH_MOST, Math.min( GALE_PUSH_MOST, across * GALE_PUSH ) ) * Math.min( 1, Math.abs( this.speed ) / 8 );
+			ve += Math.cos( rad ) * push;
+			vn -= Math.sin( rad ) * push;
 
 		}
 
