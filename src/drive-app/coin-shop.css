@@ -149,3 +149,29 @@ dialog#coin-shop .pet-edit select {
 dialog#coin-shop .pet-edit input {
 	width: 9em;
 }
+
+/* A Moon base collection: what it got, big in the middle of the screen, rising and fading
+   (main.js's coinPop). */
+.coin-pop {
+	position: fixed;
+	top: 38%;
+	left: 50%;
+	z-index: 45;
+	color: #ffd23f;
+	font: 900 clamp( 40px, 8vw, 72px ) / 1 system-ui, sans-serif;
+	text-shadow: 0 3px 0 #6b4a00, 0 0 24px rgba( 255, 210, 63, 0.6 );
+	pointer-events: none;
+	animation: coin-pop 1.8s ease-out forwards;
+}
+
+@keyframes coin-pop {
+	0% { opacity: 0; transform: translate( -50%, 20px ) scale( 0.6 ); }
+	15% { opacity: 1; transform: translate( -50%, 0 ) scale( 1.15 ); }
+	30% { transform: translate( -50%, -10px ) scale( 1 ); }
+	100% { opacity: 0; transform: translate( -50%, -90px ) scale( 1 ); }
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.coin-pop { animation-name: coin-pop-still; }
+	@keyframes coin-pop-still { 0%, 70% { opacity: 1; transform: translate( -50%, 0 ); } 100% { opacity: 0; transform: translate( -50%, 0 ); } }
+}
