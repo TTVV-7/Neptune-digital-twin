@@ -58,7 +58,9 @@ export async function launchesFor( { env, now, fetch = globalThis.fetch } ) {
 			// (A supporter's key from The Space Devs raises the hourly limit, if one's ever set.)
 			if ( env.LL2_API_KEY ) headers.Authorization = `Token ${ env.LL2_API_KEY }`;
 			const res = await fetch( `${ URL_BASE }?limit=${ MOST_LAUNCHES }&mode=normal&format=json`, { headers } );
+			if ( ! res.ok ) console.warn( `launches: Launch Library 2 answered ${ res.status }: ${ ( await res.text() ).slice( 0, 160 ) }` );
 			const launches = res.ok ? launchesOf( await res.json() ) : null;
+			if ( res.ok && ! launches?.length ) console.warn( 'launches: none in Launch Library 2\'s answer' );
 			return launches && { launches, at: now };
 
 		},

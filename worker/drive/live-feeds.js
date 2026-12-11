@@ -169,8 +169,10 @@ export async function cached( { db, feed, cell, now, daily, ask, fresh } ) {
 
 		answer = await ask();
 
-	} catch {
+	} catch ( err ) {
 
+		// (Logged, so a source that's turned the Worker away shows in the Worker's logs.)
+		console.warn( `${ feed } ${ cell }: ${ err?.message ?? err }` );
 		answer = null;
 
 	}

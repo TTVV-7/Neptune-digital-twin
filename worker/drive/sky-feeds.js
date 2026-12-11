@@ -128,10 +128,12 @@ export async function satellitesFor( { env, now, fetch = globalThis.fetch } ) {
 			const texts = await Promise.all( SATELLITE_GROUPS.map( async group => {
 
 				const res = await fetch( `${ CELESTRAK }?GROUP=${ group }&FORMAT=tle`, { headers: { Accept: 'text/plain', 'User-Agent': 'worlddrive.app (night sky)' } } );
+				if ( ! res.ok ) console.warn( `satellites: CelesTrak's ${ group } answered ${ res.status }: ${ ( await res.text() ).slice( 0, 160 ) }` );
 				return res.ok ? res.text() : '';
 
 			} ) );
 			const answer = satellitesOf( ...texts );
+			if ( ! answer ) console.warn( `satellites: no orbits in CelesTrak's answers (${ texts.map( text => text.length ).join( ', ' ) } characters)` );
 			return answer && { ...answer, at: now };
 
 		},
