@@ -7,6 +7,67 @@ import { along, compass8, EARTH_KM } from './sky-rules.js';
 
 const DEG = Math.PI / 180;
 
+// Launch Library 2's upcoming launches, as the Worker asks for them (worker/drive/launches.js) and,
+// when it can't (Launch Library throttles Cloudflare's shared addresses), the page itself
+// (events.js, from the player's own address, which has its own 15 calls an hour).
+export const MOST_LAUNCHES = 40;
+export const LL2_LAUNCHES = `https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=${ MOST_LAUNCHES }&mode=normal&format=json`;
+
+const number = value => typeof value === 'number' && Number.isFinite( value ) ? value : typeof value === 'string' && value.trim() !== '' && Number.isFinite( Number( value ) ) ? Number( value ) : null;
+const text = ( value, most ) => String( value ?? '' ).slice( 0, most );
+
+// Launch Library 2's answer as the page takes it: [ [ id, name, net (ms), status (its abbreviation:
+// Go, TBC, TBD, Hold, In Flight, Success, Failure...), precision (of the time: SEC, MIN, HR, DAY...),
+// pad, lat, lon, place, rocket, provider, orbit (LEO, SSO, GTO, ISS...) ] ], soonest first. Null if it
+// isn't one.
+export function launchesOf( body ) {
+
+	if ( ! Array.isArray( body?.results ) ) return null;
+	const launches = [];
+	for ( const launch of body.results ) {
+
+		const net = Date.parse( launch?.net ?? '' );
+		const [ lat, lon ] = [ number( launch?.pad?.latitude ), number( launch?.pad?.longitude ) ];
+		if ( ! Number.isFinite( net ) || lat === null || lon === null ) continue;
+		launches.push( [
+			text( launch.id, 40 ), text( launch.name, 90 ), net, text( launch.status?.abbrev, 16 ), text( launch.net_precision?.abbrev, 8 ),
+			text( launch.pad?.name, 60 ), Math.round( lat * 1e5 ) / 1e5, Math.round( lon * 1e5 ) / 1e5, text( launch.pad?.location?.name, 80 ),
+			text( launch.rocket?.configuration?.full_name ?? launch.rocket?.configuration?.name, 40 ), text( launch.launch_service_provider?.name, 60 ),
+			text( launch.mission?.orbit?.abbrev, 12 ),
+		] );
+
+	}
+
+	launches.sort( ( a, b ) => a[ 2 ] - b[ 2 ] );
+	return launches.slice( 0, MOST_LAUNCHES );
+
+}
+
+// The page's own ask of Launch Library 2 (events.js, when the Worker has none): at most once every
+// LIBRARY_FRESH ms a browser (its last answer kept in localStorage), or later when Launch Library
+// says to wait ("Expected available in 81 seconds."); a kept answer stands in for up to
+// LIBRARY_STALE while it can't be asked.
+export const LIBRARY_FRESH = 15 * 60e3;
+export const LIBRARY_STALE = 12 * 3600e3;
+
+// The seconds Launch Library 2 asks to be left (its throttled answer's text), or null.
+export function libraryWait( said ) {
+
+	const wait = Number( String( said ?? '' ).match( /available in (\d+) seconds?/ )?.[ 1 ] );
+	return Number.isFinite( wait ) ? wait : null;
+
+}
+
+// What a browser does with what it kept ({ launches, at, until } or anything else) at `now`:
+// { launches (those to show, or null), ask (whether to ask Launch Library now) }.
+export function libraryKept( kept, now ) {
+
+	const launches = Array.isArray( kept?.launches ) && Number.isFinite( kept.at ) && now - kept.at < LIBRARY_STALE ? kept.launches : null;
+	return { launches, ask: ! ( Number.isFinite( kept?.until ) && now < kept.until ) };
+
+}
+
+
 // How long (s) a launch is flown in the sky after liftoff: past second-stage cut-off it's too far
 // and faint to see.
 export const FLIGHT = 540;

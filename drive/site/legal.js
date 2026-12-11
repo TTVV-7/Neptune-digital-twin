@@ -33,7 +33,7 @@
 
 import { esc } from './build.js';
 
-export const UPDATED = '24 November 2026';
+export const UPDATED = '11 December 2026';
 export const CONTACT_VARS = { name: 'DRIVE_CONTACT_NAME', address: 'DRIVE_CONTACT_ADDRESS', phone: 'DRIVE_CONTACT_PHONE', email: 'DRIVE_CONTACT_EMAIL' };
 // What's shown unless the environment says otherwise: no address or phone in the repository.
 export const CONTACT_DEFAULTS = { name: 'Tom', address: '', phone: '', email: 'support@worlddrive.app' };
@@ -143,6 +143,7 @@ function privacy( contact ) {
 		<li><b>Google</b> streams the 3D map of the Earth (your browser asks Google for it directly), runs Google sign-in if you use it, and shows the ad on the loading screen while World Drive starts with AdSense. Google and its partners use cookies to show, count and, where you allow it, personalise the ad; in the EEA, the UK and Switzerland Google asks first. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from sites that use its services</a>. There's no ad with the Supporter Pass.</li>
 		<li><b>Stripe</b> takes payments: the pass is sold to you through Link, Stripe's payment service, which collects what's needed to take the payment and work out the tax where you live (your card, email and billing country or address), sends your receipts, and keeps its own records under <a href="https://stripe.com/privacy">Stripe's privacy policy</a>.</li>
 		<li><b>OpenStreetMap</b> answers place searches, and <b>Google</b> street address searches, through our server, so neither sees your IP address.</li>
+		<li><b>The Space Devs' Launch Library</b> gives the times of real rocket launches. When our server can't get them, your browser asks it directly, so it sees your IP address (nothing else about you).</li>
 	</ul>
 	<p>Nothing is sold or shared for anyone else's marketing. These services may keep data outside Canada (in the United States and elsewhere), where other laws apply.</p>
 	<h2>How long</h2>

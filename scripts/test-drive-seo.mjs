@@ -285,11 +285,12 @@ describe( 'what search engines read', () => {
 		// One for each start spot, the Earth's, the Moon's and Mars's, and those exist (each page a spot
 		// of its own world's, none twice).
 		for ( const spot of SPOTS ) assert.ok( PLACES.some( place => place.spot === spot.id ), `no page for the start spot ${ spot.id }` );
-		for ( const spot of MOON_SPOTS ) assert.ok( MOON_PAGES.some( place => place.spot === spot.id ), `no page for the Moon's start spot ${ spot.id }` );
+		// (Your Moon base, a spot of each player's own, has no page: `page: false`.)
+		for ( const spot of MOON_SPOTS.filter( one => one.page !== false ) ) assert.ok( MOON_PAGES.some( place => place.spot === spot.id ), `no page for the Moon's start spot ${ spot.id }` );
 		for ( const id of OFF_EARTH ) {
 
 			const own = WORLD_SITES[ id ].pages;
-			for ( const spot of SPOTS_ON[ id ] ) assert.ok( own.some( place => place.spot === spot.id ), `no page for ${ id }'s start spot ${ spot.id }` );
+			for ( const spot of SPOTS_ON[ id ].filter( one => one.page !== false ) ) assert.ok( own.some( place => place.spot === spot.id ), `no page for ${ id }'s start spot ${ spot.id }` );
 			assert.equal( new Set( own.map( place => place.spot ) ).size, own.length, `${ id }: two pages for one spot` );
 			for ( const place of own ) assert.ok( SPOTS_ON[ id ].some( spot => spot.id === place.spot ), `${ id }/${ place.slug }: ${ place.spot } isn't one of its spots` );
 
@@ -656,7 +657,7 @@ describe( 'what search engines read', () => {
 		// policy, Google's, Stripe's and Canada's privacy commissioner's pages. (Build's library pages
 		// credit their models' makers, test-build-seo.mjs checks those.)
 		const outside = new Set( pages.filter( page => ! page.path.startsWith( '/build/library/' ) ).flatMap( ( { html } ) => linksOf( html ) ).filter( href => /^https?:/.test( href ) && ! href.startsWith( SITE ) ) );
-		assert.deepEqual( [ ...outside ].sort(), [ 'https://adsb.lol', 'https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_dem_300m', 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m', 'https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m', 'https://opendatacommons.org/licenses/odbl/1-0/', 'https://planetarymaps.usgs.gov/mosaic/', 'https://policies.google.com/technologies/partner-sites', 'https://sbmt.jhuapl.edu/', 'https://stripe.com/privacy', 'https://svs.gsfc.nasa.gov/4720/', 'https://svs.gsfc.nasa.gov/4851/', 'https://www.instagram.com/printyours.ca/', 'https://www.openstreetmap.org/copyright', 'https://www.pacioos.hawaii.edu/waves/model-global/', 'https://www.priv.gc.ca/' ] );
+		assert.deepEqual( [ ...outside ].sort(), [ 'https://adsb.lol', 'https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_dem_300m', 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m', 'https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m', 'https://celestrak.org', 'https://earthquake.usgs.gov/earthquakes/feed/', 'https://firms.modaps.eosdis.nasa.gov', 'https://github.com/shashwatak/satellite-js', 'https://opendatacommons.org/licenses/odbl/1-0/', 'https://planetarymaps.usgs.gov/mosaic/', 'https://policies.google.com/technologies/partner-sites', 'https://sbmt.jhuapl.edu/', 'https://ssd.jpl.nasa.gov/horizons/', 'https://stripe.com/privacy', 'https://svs.gsfc.nasa.gov/4720/', 'https://svs.gsfc.nasa.gov/4851/', 'https://thespacedevs.com/llapi', 'https://www.instagram.com/printyours.ca/', 'https://www.nhc.noaa.gov', 'https://www.openstreetmap.org/copyright', 'https://www.pacioos.hawaii.edu/waves/model-global/', 'https://www.priv.gc.ca/', 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast' ] );
 
 		// Each world's pages are beside the files the game fetches from /moon/ and /mars/, which are
 		// still there, whole.
@@ -923,7 +924,8 @@ describe( 'Drive here: a place\'s link opens the game with it pinned', () => {
 		page.on( 'pageerror', err => page.errors.push( err.message ) );
 		await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
-			page.outside.push( route.request().url() );
+			// (Launch Library 2, the page's own ask for real launches when the Worker has none: events.js.)
+			if ( ! route.request().url().startsWith( 'https://ll.thespacedevs.com/' ) ) page.outside.push( route.request().url() );
 			route.abort();
 
 		} );

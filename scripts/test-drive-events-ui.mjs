@@ -205,6 +205,43 @@ describe( 'World Drive: earthquakes, storms and wildfires', () => {
 
 	} );
 
+	test( 'the Worker without launches: the page asks Launch Library 2 itself, once, and keeps its answer', async () => {
+
+		const context = await browser.newContext( { viewport: { width: 1000, height: 600 } } );
+		await context.addInitScript( ( { when, answer } ) => {
+
+			localStorage.setItem( 'world-drive.vehicle', 'go-kart' );
+			window.worldDriveDaylightTest = { at: when };
+			window.worldDriveEventsTest = { answer: () => answer };
+
+		}, { when: WHEN, answer: ANSWER } );
+		const page = await context.newPage();
+		page.errors = [];
+		page.on( 'pageerror', err => page.errors.push( err.message ) );
+		let asked = 0;
+		await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
+
+			if ( ! route.request().url().startsWith( 'https://ll.thespacedevs.com/2.3.0/launches/upcoming/' ) ) return route.abort();
+			asked ++;
+			return route.fulfill( { status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify( LL2 ) } );
+
+		} );
+		await page.route( '**/api/launches', route => route.fulfill( { status: 204, body: '' } ) );
+		await page.goto( `${ BASE }/` );
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 60000 } );
+		await page.waitForFunction( () => window.drive.earthEvents.launches.length > 0, null, { timeout: 30000 } );
+		assert.equal( asked, 1 );
+		const kept = await page.evaluate( () => JSON.parse( localStorage.getItem( 'world-drive.launches' ) ) );
+		assert.equal( kept.launches.length, LAUNCHES.length );
+		// Loaded again within 15 minutes: the kept answer, Launch Library not asked again.
+		await page.reload();
+		await page.waitForFunction( () => window.drive?.mode === 'globe' && window.drive.earthEvents.launches.length > 0, null, { timeout: 60000 } );
+		assert.equal( asked, 1 );
+		assert.deepEqual( page.errors, [] );
+		await context.close();
+
+	} );
+
 	test( 'by Cape Canaveral at night: a Falcon 9 climbing, and its chip', async () => {
 
 		const page = await openPage( '/?at=28.32,-80.61&heading=0&name=Cocoa%20Beach', { launches: LIFTOFF } );
