@@ -132,7 +132,7 @@ export function wavesUrl( lat, lon, now ) {
 
 }
 
-function cap( setting, fallback ) {
+export function cap( setting, fallback ) {
 
 	const n = Number( setting );
 	return setting !== undefined && setting !== '' && Number.isFinite( n ) && n >= 0 ? n : fallback;
@@ -159,7 +159,7 @@ async function take( db, feed, day, daily ) {
 // `feed`'s answer for `cell` at `now`: the cached one while it's fresh, else looked up with `ask()`
 // (its answer, or null) if the day's cap allows, and kept till `fresh( answer )` ms (FAILED for none).
 // Returns { answer, until } (answer null: none) or null (capped).
-async function cached( { db, feed, cell, now, daily, ask, fresh } ) {
+export async function cached( { db, feed, cell, now, daily, ask, fresh } ) {
 
 	const kept = await db.prepare( 'SELECT body, until FROM feed_cells WHERE feed = ? AND cell = ?' ).bind( feed, cell ).first();
 	if ( kept && kept.until > now ) return { answer: kept.body ? JSON.parse( kept.body ) : null, until: kept.until };
@@ -224,7 +224,7 @@ export async function wavesFor( { env, now, lat, lon, fetch = globalThis.fetch }
 
 }
 
-function where( url ) {
+export function where( url ) {
 
 	const lat = Number( url.searchParams.get( 'lat' ) );
 	const lon = Number( url.searchParams.get( 'lon' ) );
@@ -234,7 +234,7 @@ function where( url ) {
 }
 
 // One address's asks, at most LIVE_FEEDS' (the rate limiter, if bound) a minute.
-async function allowed( { env, request, now } ) {
+export async function allowed( { env, request, now } ) {
 
 	if ( ! env.LIVE_FEEDS ) return true;
 	try {

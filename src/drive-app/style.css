@@ -2415,6 +2415,153 @@ body:not( .touch ) #drive-ui .horn {
 /* The dots over the globe, placed each frame: under the panel, the pin and its card, which hide
    the dots they'd cover. A pointer goes through them to the globe, which hands taps on one back to
    online.js, so a drag that starts on a dot spins the globe; they're buttons for the keyboard. */
+/* The past day's earthquakes and the storms now, on the globe (events.js): a quake a ring pulsing
+   where it struck (--size by its magnitude, --fresh fading over the day), a storm a turning 🌀 with
+   its name. Each is a button: a tap flies there. */
+#globe-ui .event-marks {
+	position: fixed;
+	inset: 0;
+	z-index: 3;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.event-mark {
+	position: absolute;
+	top: 0;
+	left: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	pointer-events: auto;
+	translate: -50% -50%;
+}
+
+.event-mark[hidden] {
+	display: none;
+}
+
+.quake-mark {
+	--size: 16px;
+	--fresh: 1;
+	width: var( --size );
+	height: var( --size );
+	border-radius: 50%;
+	border: 2px solid rgba( 255, 170, 60, calc( 0.35 + 0.6 * var( --fresh ) ) );
+	background: radial-gradient( circle, rgba( 255, 120, 40, calc( 0.85 * var( --fresh ) ) ) 0 22%, transparent 24% );
+}
+
+.quake-mark::after {
+	content: '';
+	position: absolute;
+	inset: -2px;
+	border-radius: 50%;
+	border: 2px solid rgba( 255, 150, 50, 0.8 );
+	animation: quake-pulse 2.4s ease-out infinite;
+	opacity: var( --fresh );
+}
+
+@keyframes quake-pulse {
+	from {
+		transform: scale( 1 );
+		opacity: 0.9;
+	}
+	to {
+		transform: scale( 2.6 );
+		opacity: 0;
+	}
+}
+
+.storm-mark {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	translate: -16px -50%;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 800;
+	text-shadow: 0 1px 3px rgba( 0, 0, 0, 0.9 );
+	white-space: nowrap;
+}
+
+.storm-mark .swirl {
+	display: inline-block;
+	font-size: 28px;
+	line-height: 1;
+	animation: storm-turn 4s linear infinite;
+	filter: drop-shadow( 0 0 6px rgba( 120, 200, 255, 0.8 ) );
+}
+
+@keyframes storm-turn {
+	to {
+		rotate: -360deg;
+	}
+}
+
+.station-name {
+	position: absolute;
+	top: 0;
+	left: 0;
+	padding-left: 9px;
+	color: #fff;
+	font-size: 11px;
+	font-weight: 800;
+	text-shadow: 0 1px 3px rgba( 0, 0, 0, 0.9 );
+	white-space: nowrap;
+	translate: 0 -50%;
+	pointer-events: none;
+}
+
+.station-name[hidden] {
+	display: none;
+}
+
+.launch-mark {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	translate: -12px -50%;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 800;
+	text-shadow: 0 1px 3px rgba( 0, 0, 0, 0.9 );
+	white-space: nowrap;
+}
+
+.launch-mark .icon {
+	font-size: 22px;
+	line-height: 1;
+	filter: drop-shadow( 0 0 5px rgba( 255, 190, 90, 0.7 ) );
+}
+
+.launch-mark .name {
+	opacity: 0.85;
+}
+
+.launch-mark.soon .name {
+	opacity: 1;
+	color: #ffd27a;
+}
+
+.launch-mark.soon .icon {
+	animation: launch-bob 1.6s ease-in-out infinite;
+}
+
+@keyframes launch-bob {
+	50% {
+		translate: 0 -3px;
+	}
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.quake-mark::after,
+	.storm-mark .swirl,
+	.launch-mark.soon .icon {
+		animation: none;
+	}
+}
+
 #globe-ui .online-dots {
 	position: fixed;
 	inset: 0;
