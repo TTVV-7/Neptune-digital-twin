@@ -11,7 +11,8 @@ import { bigness, lookAt, satelliteBright, satelliteWords, stationName, sunlit }
 // space; in the Earth's shadow they go out. The ISS is the brightest. Far beyond the view's far plane
 // (they're 400 km and more up), each is drawn along its way from the camera, just inside it; flying
 // high enough, where it really is. The pause menu's "Live night sky" switch (shared with the aurora)
-// turns them off.
+// turns them off. On the globe, every one of them is shown going round, the sunlit ones bright and
+// those in the Earth's shadow dim, and the space stations named.
 
 // The orbits are asked for again after this long (s), or after nothing came back, AGAIN_EMPTY.
 const ASK = 6 * 3600;
@@ -27,8 +28,8 @@ const COUNT_OVER = 10;
 const TEST = import.meta.env?.DEV ? window.worldDriveSkyTest ?? null : null;
 
 // scene; earth: the Earth's group (its frame, the ellipsoid's); camera; chip: the chip's element, or
-// null.
-export function createSatellites( { scene, earth, camera, chip = null } ) {
+// null; labels: the element the stations' names go in on the globe, or null.
+export function createSatellites( { scene, earth, camera, chip = null, labels = null } ) {
 
 	const MOST = 260;
 	const positions = new Float32Array( MOST * 3 );
@@ -141,20 +142,58 @@ export function createSatellites( { scene, earth, camera, chip = null } ) {
 	const _p = new Vector3();
 	const _d = new Vector3();
 	const KM = 1000;
+	// The stations' names on the globe: { [ station ]: element }.
+	const named = {};
+	function hideNames() {
+
+		for ( const element of Object.values( named ) ) if ( ! element.hidden ) element.hidden = true;
+
+	}
+
+	function nameAt( station, at ) {
+
+		if ( ! labels ) return;
+		let element = named[ station ];
+		if ( ! element ) {
+
+			element = named[ station ] = Object.assign( document.createElement( 'span' ), { className: 'station-name', textContent: station } );
+			labels.append( element );
+
+		}
+
+		_p.copy( at ).project( camera );
+		const shown = _p.z < 1 && Math.abs( _p.x ) < 1.05 && Math.abs( _p.y ) < 1.05;
+		element.hidden = ! shown;
+		if ( shown ) element.style.transform = `translate( ${ ( ( _p.x + 1 ) / 2 * window.innerWidth ).toFixed( 1 ) }px, ${ ( ( 1 - _p.y ) / 2 * window.innerHeight ).toFixed( 1 ) }px )`;
+
+	}
+
+	// Whether the Earth stands between `from` and `p` (km, Earth's frame).
+	function behindEarth( from, p ) {
+
+		const v = [ p[ 0 ] - from[ 0 ], p[ 1 ] - from[ 1 ], p[ 2 ] - from[ 2 ] ];
+		const t = Math.min( 1, Math.max( 0, - ( from[ 0 ] * v[ 0 ] + from[ 1 ] * v[ 1 ] + from[ 2 ] * v[ 2 ] ) / ( v[ 0 ] ** 2 + v[ 1 ] ** 2 + v[ 2 ] ** 2 ) ) );
+		return Math.hypot( from[ 0 ] + t * v[ 0 ], from[ 1 ] + t * v[ 1 ], from[ 2 ] + t * v[ 2 ] ) < 6360;
+
+	}
 
 	return {
 
 		points,
 
 		// Every frame. dt (s); on: whether to show them (on the Earth, the switch on); dark: how dark the
-		// sky is (sky-rules.js's darkness, 0..1); counting: whether the chip's in view (driving).
-		update( dt, { on, dark, counting } ) {
+		// sky is (sky-rules.js's darkness, 0..1); counting: whether the chip's in view (driving); globe:
+		// whether it's the globe (every one shown, the stations named).
+		update( dt, { on, dark, counting, globe = false } ) {
 
 			clock += dt;
+			if ( globe ) dark = 1;
+			if ( ! globe ) hideNames();
 			if ( ! on || dark <= 0.01 ) {
 
 				if ( points.parent ) points.removeFromParent();
 				if ( chip && ! chip.hidden ) chip.hidden = true;
+				hideNames();
 				shown = { stations: [], count: 0 };
 				return;
 
@@ -197,15 +236,25 @@ export function createSatellites( { scene, earth, camera, chip = null } ) {
 
 				if ( ! satellite.a || ! satellite.b ) continue;
 				const p = [ 0, 1, 2 ].map( i => satellite.a[ i ] + ( satellite.b[ i ] - satellite.a[ i ] ) * f );
-				if ( ! sunlit( p, sun ) ) continue;
+				const lit = sunlit( p, sun );
+				if ( globe ) {
+
+					if ( behindEarth( from, p ) ) {
+
+						if ( satellite.station ) named[ satellite.station ] && ( named[ satellite.station ].hidden = true );
+						continue;
+
+					}
+
+				} else if ( ! lit ) continue;
 				const look = lookAt( from, p );
 				// (Under the horizon from near the ground: behind the Earth. From space the Earth's own
 				// depth hides those behind it.)
 				const low = Math.hypot( ...from ) < 6371 + 200;
 				if ( low && look.height < - 1 ) continue;
-				const strength = satelliteBright( satellite.big, look.km ) * dark * ( low ? MathUtils.smoothstep( look.height, - 1, 12 ) : 1 );
+				const strength = globe ? ( lit ? 0.45 + 0.55 * satellite.big : 0.12 ) : satelliteBright( satellite.big, look.km ) * dark * ( low ? MathUtils.smoothstep( look.height, - 1, 12 ) : 1 );
 				if ( strength < LEAST ) continue;
-				if ( look.height > COUNT_OVER ) {
+				if ( ! globe && look.height > COUNT_OVER ) {
 
 					count ++;
 					if ( satellite.station && ! stations.includes( satellite.station ) ) stations.push( satellite.station );
@@ -219,7 +268,9 @@ export function createSatellites( { scene, earth, camera, chip = null } ) {
 				positions.set( [ _d.x, _d.y, _d.z ], n * 3 );
 				const warm = satellite.station ? 0.92 : 1;
 				const shine = Math.min( 1, 0.25 + strength ) * dark;
-				colours.set( [ shine, shine * 0.98, shine * warm ], n * 3 );
+				// (On the globe, those in the shadow a dim blue.)
+				colours.set( lit ? [ shine, shine * 0.98, shine * warm ] : [ shine * 0.55, shine * 0.7, shine ], n * 3 );
+				if ( globe && satellite.station ) nameAt( satellite.station, _d );
 				sizes[ n ] = MathUtils.lerp( SIZE[ 0 ], SIZE[ 1 ], strength );
 				n ++;
 
@@ -240,7 +291,12 @@ export function createSatellites( { scene, earth, camera, chip = null } ) {
 
 		},
 
-		// What's in view now (for tests): { stations, count }, and how many are known.
+		// What's in view now (for tests): { stations, count }, how many are drawn and how many known.
+		get drawn() {
+
+			return points.parent ? geometry.drawRange.count : 0;
+
+		},
 		get shown() {
 
 			return shown;

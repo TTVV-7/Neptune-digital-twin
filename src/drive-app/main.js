@@ -1522,7 +1522,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
-	const satellites = createSatellites( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.sky-chip' ) } );
+	const satellites = createSatellites( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.sky-chip' ), labels: $( 'globe-ui' ).querySelector( '.event-marks' ) } );
 	const aurora = createAurora( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.aurora-chip' ) } );
 	// What's happening on the Earth now, for everyone (events.js: the past day's earthquakes and the
 	// tropical storms and the coming rocket launches, marked on the globe and told of while driving;
@@ -4017,7 +4017,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const space = MathUtils.smoothstep( altitude, ...SKY_BELOW );
 			const dark = earthHere ? darkness( daylight.sun.day, space ) : 0;
 			const counting = !! onEarth && state.mode === 'driving';
-			satellites.update( dt, { on: earthHere, dark, counting } );
+			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe' } );
 			aurora.update( dt, { on: earthHere, dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG, height: carto.height }, counting } );
 
 		}

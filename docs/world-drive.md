@@ -2970,6 +2970,8 @@ flown: the ISS 400-440 km up, about a third of its orbit in shadow) and `npm run
 aurora oval over northern Canada, overhead and to the north). The page's seam
 `window.worldDriveSkyTest = { satellites, aurora }` (dev only) hands in answers.
 
+- **On the globe**, every satellite is shown going round where it really is, the sunlit ones bright and those in the Earth's shadow a dim blue, with the space stations (ISS, Tiangong) named beside their dots. Those round the back of the Earth aren't drawn.
+
 ## Earthquakes, storms and wildfires
 
 Since 2026-12-11, on the Earth, everyone sees what's happening on it now.

@@ -2499,6 +2499,24 @@ body:not( .touch ) #drive-ui .horn {
 	}
 }
 
+.station-name {
+	position: absolute;
+	top: 0;
+	left: 0;
+	padding-left: 9px;
+	color: #fff;
+	font-size: 11px;
+	font-weight: 800;
+	text-shadow: 0 1px 3px rgba( 0, 0, 0, 0.9 );
+	white-space: nowrap;
+	translate: 0 -50%;
+	pointer-events: none;
+}
+
+.station-name[hidden] {
+	display: none;
+}
+
 .launch-mark {
 	display: flex;
 	align-items: center;

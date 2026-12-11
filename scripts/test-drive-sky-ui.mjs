@@ -115,6 +115,32 @@ describe( 'World Drive: the live night sky', () => {
 
 	} );
 
+	test( 'on the globe: every satellite going round, the ISS named', async () => {
+
+		const context = await browser.newContext( { viewport: { width: 1000, height: 600 } } );
+		await context.addInitScript( ( { satellites } ) => {
+
+			window.worldDriveDaylightTest = { at: '2026-12-11T00:10:00Z' };
+			window.worldDriveSkyTest = { satellites };
+
+		}, { satellites: SATELLITES } );
+		const page = await context.newPage();
+		page.errors = [];
+		page.on( 'pageerror', err => page.errors.push( err.message ) );
+		await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );
+		await page.goto( `${ BASE }/` );
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 60000 } );
+		// (Those round the back of the Earth aren't drawn: most of the 14 are in front at any time.)
+		await page.waitForFunction( () => window.drive.satellites.drawn >= 3, null, { timeout: 30000 } );
+		await page.waitForFunction( () => document.querySelector( '#globe-ui .station-name' ) !== null, null, { timeout: 30000 } );
+		await page.waitForTimeout( 1500 );
+		await shot( page, 'sky-globe' );
+		// Gone when driving.
+		assert.deepEqual( page.errors, [] );
+		await context.close();
+
+	} );
+
 	test( 'by day, no satellites and no aurora', async () => {
 
 		const page = await drivingPage( '22.23,81.53', '2026-12-11T06:00:00Z' );
