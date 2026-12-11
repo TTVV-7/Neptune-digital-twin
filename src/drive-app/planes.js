@@ -23,6 +23,8 @@ const ASK = 30;
 const AGAIN_EMPTY = 5 * 60;
 // A new report is eased onto over this long (s).
 const BLEND = 3;
+// An answer heard longer ago than this (s) is taken as this old (a clock that's off).
+const MOST_AGE = 90;
 // Planes further than this (m) aren't drawn, nor counted on the chip past NEAR.
 const FAR = 90000;
 const NEAR = 30000;
@@ -257,10 +259,15 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 
 		asking = true;
 		let rows = null;
+		let age = 0;
 		try {
 
 			const res = TEST?.answer ? { status: 200, json: async () => TEST.answer( car ) } : await fetch( `/api/planes?lat=${ car.lat.toFixed( 3 ) }&lon=${ car.lon.toFixed( 3 ) }`, { credentials: 'same-origin' } );
-			rows = res.status === 200 ? ( await res.json() )?.planes ?? null : null;
+			const answer = res.status === 200 ? await res.json() : null;
+			rows = answer?.planes ?? null;
+			// (The Worker's answer can be one it heard up to half a minute ago and kept: how long
+			// ago, so that its planes are flown on from then, not put back to where they were.)
+			if ( Number.isFinite( answer?.at ) ) age = MathUtils.clamp( ( Date.now() - answer.at ) / 1000, 0, MOST_AGE );
 
 		} catch {
 
@@ -270,11 +277,12 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 
 		asking = false;
 		nextAsk = clock + ( rows ? ASK : AGAIN_EMPTY );
-		take( rows ?? [] );
+		take( rows ?? [], clock - age );
 
 	}
 
-	function take( rows ) {
+	// The planes heard at `heard` (this page's clock).
+	function take( rows, heard ) {
 
 		const seen = new Set();
 		for ( const row of rows.slice( 0, MOST ) ) {
@@ -296,14 +304,16 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 				group.add( mesh, trail );
 				let seed = 0;
 				for ( const c of hex ) seed = ( seed * 33 + c.charCodeAt( 0 ) ) % 997;
-				plane = { row, heard: clock, before: null, seed: seed / 997, kind, mesh, trail };
+				plane = { row, heard, before: null, seed: seed / 997, kind, mesh, trail };
 				planes.set( hex, plane );
 
-			} else {
+			} else if ( row.join() !== plane.row.join() ) {
 
+				// (The same report again, kept by the Worker, changes nothing.)
 				plane.before = { row: plane.row, heard: plane.heard };
 				plane.row = row;
-				plane.heard = clock;
+				plane.heard = heard;
+				plane.changed = clock;
 
 			}
 
@@ -336,14 +346,15 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 	const _light = new Vector3();
 	const RAD = MathUtils.DEG2RAD;
 
-	// Where `plane` is now: its place (planeNow's), eased from the report before's for BLEND s.
+	// Where `plane` is now: its place (planeNow's), eased from the report before's for BLEND s after
+// a new one.
 	function placeOf( plane ) {
 
 		const geoid = seaLevelNow( plane.row[ 4 ], plane.row[ 5 ] );
 		const now = planeNow( plane.row, clock - plane.heard, { geoid } );
-		if ( ! plane.before || clock - plane.heard >= BLEND ) return now;
+		if ( ! plane.before || clock - plane.changed >= BLEND ) return now;
 		const was = planeNow( plane.before.row, clock - plane.before.heard, { geoid } );
-		const e = MathUtils.smoothstep( clock - plane.heard, 0, BLEND );
+		const e = MathUtils.smoothstep( clock - plane.changed, 0, BLEND );
 		let turn = now.track - was.track;
 		turn -= Math.round( turn / 360 ) * 360;
 		return {
