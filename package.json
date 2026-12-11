@@ -123,6 +123,7 @@
     "test:drive-worker": "node --test scripts/test-drive-worker.mjs",
     "test:drive-find-bonus": "node --test scripts/test-drive-find-bonus.mjs",
     "test:drive-coins": "node --test scripts/test-drive-coins.mjs",
+    "test:drive-used-up-coins": "node --test scripts/test-drive-used-up-coins.mjs",
     "test:drive-base": "node --test scripts/test-drive-base.mjs",
     "test:drive-ui": "node --test scripts/test-drive-ui.mjs",
     "test:drive-pro-ui": "node --test scripts/test-drive-pro-ui.mjs",

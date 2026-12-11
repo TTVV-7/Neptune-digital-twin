@@ -66,8 +66,8 @@ import { send } from './api.js';
 import { createMusic } from './music.js';
 import { createEngineSound, engineSoundOn, engineVolume, setEngineSoundOn, setEngineVolume } from './engine-sound.js';
 import { NO_TUNING, tuningAt } from './levels.js';
-import { balance, buy as buyWithCoins, chaseStorm as payChase, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
-import { HOME, HOME_PLACE } from './coins-rules.js';
+import { balance, buy as buyWithCoins, chaseStorm as payChase, drivesWaiting, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
+import { DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, HOME, HOME_PLACE } from './coins-rules.js';
 import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
 import { createMoonBase, nearRoad, onBase } from './moon-base.js';
@@ -4495,6 +4495,18 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			openPass();
 
 		},
+		// The used-up notice's coins (screens.js's coinPart): what's had toward a bonus Earth drive,
+		// and its buy, counted as the shop's are.
+		noticeCoins: () => ( {
+			have: coinsNow(), price: DRIVE_PRICE, held: drivesWaiting(), most: DRIVES_HELD,
+			buy: async () => {
+
+				const result = await buyWithCoins( board.player, EARTH_DRIVE, coinsNow() );
+				stats.add( 'coins', result.ok ? 'notice_drive' : 'poor' );
+				return { ok: result.ok, why: result.ok ? '' : coinWhy( result.reason ) };
+
+			},
+		} ),
 		where: () => formatLatLon( carto.lat * MathUtils.RAD2DEG, carto.lon * MathUtils.RAD2DEG ),
 	};
 	// The same, for boot.js (which world the globe is on, once it's up).
