@@ -336,6 +336,13 @@ describe( 'World Drive, desktop', () => {
 		assert.equal( await page.locator( '.search-status' ).isVisible(), false );
 		await flown( page );
 
+		// Degrees, minutes and seconds pasted from Wikipedia too (the search turns away ′ and ″).
+		await input.fill( '37°14′0″N 115°48′30″W' );
+		await input.press( 'Enter' );
+		assert.equal( page.searches.length, asked, 'coordinates went to the search' );
+		await page.waitForFunction( () => window.drive.panel.pinned?.name === '37.2333° N, 115.8083° W' );
+		await flown( page );
+
 		// A bridge found by the search starts on its deck, like the bridges among the spots.
 		await input.fill( 'Golden Gate' );
 		await input.press( 'Enter' );
