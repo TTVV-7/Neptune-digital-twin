@@ -284,20 +284,61 @@ export function planeNow( row, since, { geoid = 0, floor = - Infinity } = {} ) {
 
 }
 
-// What a plane is, from its ADS-B emitter category and type: { kind: 'light' | 'small' | 'jet' |
-// 'heavy' (a wide-body's two engines) | 'jumbo' (four) | 'heli', length (m), span (m) }.
+// What a plane is, from its ADS-B emitter category and type: { kind, length (m), span (m), name
+// (its maker and model, "Boeing 777-300ER", or null), deck ('hump' a 747's, 'double' an A380's,
+// or null) }. Kinds: 'light' (a single prop, high wing), 'small' (a turboprop: high wing, two
+// props, T-tail), 'regional' (engines on the tail, T-tail: a CRJ, a business jet), 'jet' (an
+// airliner's two engines under the wings), 'heavy' (a wide-body's two), 'jumbo' (four), 'heli'.
+// A type it knows (AIRCRAFT) has its own size and name; otherwise its kind's.
 const FOUR = /^(B74|A38|A34[0-6]|A124|AN22|IL96|C5M?$)/;
 const HEAVY = /^(A3[3-9]|A34|A35|A38|B74|B76|B77|B78|IL96|MD11|DC10|A124|C5M?$|C17$|AN22)/;
 const HELI = /^(EC|AS3|AS5|AW|B06|B407|B412|B429|R22|R44|R66|S76|S92|H1|H60|EH10|MI8|BK17|A109|A139|A169)/;
+const REAR = /^(CRJ|CL[36]|GLF|GL[57X]|C25|C5[0-6]|C68|C700|C750|E5[05]P|LJ|F2TH|FA[5-8]|H25|PRM1|HDJT|MD8|MD9|B712|DC9)/;
+const PROPS = /^(DH8|AT[4-7]|SF3|B190|PC12|C208|BE20|B350|DHC6|SW4|JS[34]|D328|E120)/;
+const AIRCRAFT = {
+	A19N: [ 'Airbus A319neo', 33.8, 35.8 ], A20N: [ 'Airbus A320neo', 37.6, 35.8 ], A21N: [ 'Airbus A321neo', 44.5, 35.8 ],
+	A318: [ 'Airbus A318', 31.4, 34.1 ], A319: [ 'Airbus A319', 33.8, 35.8 ], A320: [ 'Airbus A320', 37.6, 35.8 ], A321: [ 'Airbus A321', 44.5, 35.8 ],
+	BCS1: [ 'Airbus A220-100', 35, 35.1 ], BCS3: [ 'Airbus A220-300', 38.7, 35.1 ],
+	B736: [ 'Boeing 737-600', 31.2, 34.3 ], B737: [ 'Boeing 737-700', 33.6, 35.8 ], B738: [ 'Boeing 737-800', 39.5, 35.8 ], B739: [ 'Boeing 737-900', 42.1, 35.8 ],
+	B37M: [ 'Boeing 737 MAX 7', 35.6, 35.9 ], B38M: [ 'Boeing 737 MAX 8', 39.5, 35.9 ], B39M: [ 'Boeing 737 MAX 9', 42.2, 35.9 ], B3XM: [ 'Boeing 737 MAX 10', 43.8, 35.9 ],
+	B752: [ 'Boeing 757-200', 47.3, 38 ], B753: [ 'Boeing 757-300', 54.4, 38 ],
+	B762: [ 'Boeing 767-200', 48.5, 47.6 ], B763: [ 'Boeing 767-300', 54.9, 47.6 ], B764: [ 'Boeing 767-400', 61.4, 51.9 ],
+	B772: [ 'Boeing 777-200', 63.7, 60.9 ], B77L: [ 'Boeing 777-200LR', 63.7, 64.8 ], B773: [ 'Boeing 777-300', 73.9, 60.9 ], B77W: [ 'Boeing 777-300ER', 73.9, 64.8 ],
+	B778: [ 'Boeing 777-8', 70.9, 71.8 ], B779: [ 'Boeing 777-9', 76.7, 71.8 ],
+	B788: [ 'Boeing 787-8', 56.7, 60.1 ], B789: [ 'Boeing 787-9', 62.8, 60.1 ], B78X: [ 'Boeing 787-10', 68.3, 60.1 ],
+	B744: [ 'Boeing 747-400', 70.7, 64.4 ], B748: [ 'Boeing 747-8', 76.3, 68.4 ], B74F: [ 'Boeing 747 Freighter', 70.7, 64.4 ],
+	A332: [ 'Airbus A330-200', 58.8, 60.3 ], A333: [ 'Airbus A330-300', 63.7, 60.3 ], A338: [ 'Airbus A330-800', 58.8, 64 ], A339: [ 'Airbus A330-900', 63.7, 64 ],
+	A343: [ 'Airbus A340-300', 63.7, 60.3 ], A346: [ 'Airbus A340-600', 75.4, 63.5 ],
+	A359: [ 'Airbus A350-900', 66.8, 64.8 ], A35K: [ 'Airbus A350-1000', 73.8, 64.8 ], A388: [ 'Airbus A380', 72.7, 79.8 ],
+	MD11: [ 'McDonnell Douglas MD-11', 61.6, 51.7 ],
+	E170: [ 'Embraer E170', 29.9, 26 ], E75L: [ 'Embraer E175', 31.7, 28.7 ], E75S: [ 'Embraer E175', 31.7, 26 ], E190: [ 'Embraer E190', 36.2, 28.7 ],
+	E195: [ 'Embraer E195', 38.7, 28.7 ], E290: [ 'Embraer E190-E2', 36.3, 33.7 ], E295: [ 'Embraer E195-E2', 41.5, 35.1 ],
+	CRJ2: [ 'Bombardier CRJ200', 26.8, 21.2 ], CRJ7: [ 'Bombardier CRJ700', 32.5, 23.2 ], CRJ9: [ 'Bombardier CRJ900', 36.2, 24.9 ], CRJX: [ 'Bombardier CRJ1000', 39.1, 26.2 ],
+	DH8A: [ 'Dash 8-100', 22.3, 25.9 ], DH8C: [ 'Dash 8-300', 25.7, 27.4 ], DH8D: [ 'Dash 8-400', 32.8, 28.4 ],
+	AT43: [ 'ATR 42', 22.7, 24.6 ], AT45: [ 'ATR 42', 22.7, 24.6 ], AT72: [ 'ATR 72', 27.2, 27.1 ], AT75: [ 'ATR 72', 27.2, 27.1 ], AT76: [ 'ATR 72', 27.2, 27.1 ],
+	DHC6: [ 'Twin Otter', 15.8, 19.8 ], C208: [ 'Cessna Caravan', 11.5, 15.9 ], PC12: [ 'Pilatus PC-12', 14.4, 16.3 ], B350: [ 'King Air 350', 14.2, 17.7 ], BE20: [ 'King Air 200', 13.3, 16.6 ],
+	C150: [ 'Cessna 150', 7.3, 10.2 ], C152: [ 'Cessna 152', 7.3, 10.2 ], C172: [ 'Cessna 172', 8.3, 11 ], C182: [ 'Cessna 182', 8.8, 11 ], PA28: [ 'Piper Cherokee', 7.3, 10.7 ],
+	SR20: [ 'Cirrus SR20', 7.9, 11.7 ], SR22: [ 'Cirrus SR22', 7.9, 11.7 ], DA40: [ 'Diamond DA40', 8.1, 11.9 ],
+	GLF5: [ 'Gulfstream G550', 29.4, 28.5 ], GLF6: [ 'Gulfstream G650', 30.4, 30.4 ], GLEX: [ 'Global Express', 30.3, 28.7 ], CL35: [ 'Challenger 350', 20.9, 21 ],
+	CL60: [ 'Challenger 600', 20.9, 19.6 ], C68A: [ 'Citation Latitude', 19.7, 22 ], E55P: [ 'Phenom 300', 15.6, 16.2 ], C56X: [ 'Citation Excel', 16, 17.2 ],
+	B06: [ 'Bell 206', 12, 10.2 ], B407: [ 'Bell 407', 12.7, 10.7 ], EC35: [ 'Airbus H135', 12.2, 10.2 ], EC45: [ 'Airbus H145', 13.6, 11 ],
+	AS50: [ 'Airbus H125', 12.9, 10.7 ], R44: [ 'Robinson R44', 11.7, 10.1 ], S76: [ 'Sikorsky S-76', 16, 13.4 ],
+};
+const SIZES = { heli: [ 13, 11 ], jumbo: [ 70, 65 ], heavy: [ 64, 62 ], light: [ 8.5, 11 ], small: [ 27, 26 ], regional: [ 30, 24 ], jet: [ 38, 35 ] };
 export function planeKind( category, type ) {
 
 	const t = String( type ?? '' ).toUpperCase();
-	if ( category === 'A7' || HELI.test( t ) ) return { kind: 'heli', length: 13, span: 11 };
-	if ( FOUR.test( t ) ) return { kind: 'jumbo', length: 70, span: 65 };
-	if ( category === 'A5' || HEAVY.test( t ) ) return { kind: 'heavy', length: 64, span: 62 };
-	if ( category === 'A1' || /^(C1[5-9]|C20|C21|PA|SR2|DA4|BE3|BE[56])/.test( t ) ) return { kind: 'light', length: 8.5, span: 11 };
-	if ( category === 'A2' || /^(DH8|AT[47]|CRJ|E1[3-9]|SF3|B190|PC12|C208|BE20)/.test( t ) ) return { kind: 'small', length: 27, span: 26 };
-	return { kind: 'jet', length: 38, span: 35 };
+	const kind = category === 'A7' || HELI.test( t ) ? 'heli'
+		: FOUR.test( t ) ? 'jumbo'
+			: category === 'A5' || HEAVY.test( t ) ? 'heavy'
+				: REAR.test( t ) ? 'regional'
+					: PROPS.test( t ) ? 'small'
+						: category === 'A1' || /^(C1[5-9]|C20|C21|PA|SR2|DA4|BE3|BE[56])/.test( t ) ? 'light'
+							: category === 'A2' && ! /^(E1|E7|E2|BCS)/.test( t ) ? 'small'
+								: 'jet';
+	const known = AIRCRAFT[ t ];
+	const [ length, span ] = known ? [ known[ 1 ], known[ 2 ] ] : SIZES[ kind ];
+	return { kind, length, span, name: known?.[ 0 ] ?? null, deck: /^B74/.test( t ) ? 'hump' : /^A38/.test( t ) ? 'double' : null };
 
 }
 
@@ -320,16 +361,96 @@ export function lightsAt( t, seed, { height = 10000, climb = 0 } = {} ) {
 
 }
 
-// A tail's colour from the callsign's airline (its first three letters): the same for every one of
-// that airline's planes, one of a few liveries' colours.
+// Airlines by the ICAO code a callsign starts with: [ name, body, tail, belly, stripe, engines ]
+// (colours; belly, stripe and engines null where they're the body's or plain grey): each one's
+// colours, roughly, so that its planes can be told apart from the ground.
+const AIRLINES = {
+	AAL: [ 'American', 0xc9ccd1, 0x0c2d6b, null, 0xc8102e, null ], UAL: [ 'United', 0xffffff, 0x0a2a5e, 0x0033a0, null, 0x0033a0 ],
+	DAL: [ 'Delta', 0xffffff, 0xc01933, 0x0a2240, null, 0x0a2240 ], SWA: [ 'Southwest', 0x304cb2, 0x304cb2, 0xe31837, 0xffbf27, 0x304cb2 ],
+	ASA: [ 'Alaska', 0xffffff, 0x01426a, null, 0x48a9c5, 0x01426a ], JBU: [ 'JetBlue', 0xffffff, 0x003876, 0x003876, null, 0x5f9fd6 ],
+	FFT: [ 'Frontier', 0xffffff, 0x248168, null, null, 0x248168 ], NKS: [ 'Spirit', 0xffe600, 0xffe600, null, null, 0x1a1a1a ],
+	HAL: [ 'Hawaiian', 0xffffff, 0x5d1f74, null, 0xd60f7b, null ], SCX: [ 'Sun Country', 0xffffff, 0xf26522, 0x1c2a4a, null, 0xf26522 ],
+	AAY: [ 'Allegiant', 0xffffff, 0x003b71, null, 0xf7a800, 0x003b71 ], MXY: [ 'Breeze', 0xffffff, 0x0b2340, null, 0x5ec2e7, 0x0b2340 ],
+	SKW: [ 'SkyWest', 0xffffff, 0x0e3a6b, null, null, null ], ENY: [ 'Envoy', 0xc9ccd1, 0x0c2d6b, null, 0xc8102e, null ],
+	RPA: [ 'Republic', 0xffffff, 0x0a2a5e, null, null, null ], JIA: [ 'PSA', 0xc9ccd1, 0x0c2d6b, null, 0xc8102e, null ],
+	EDV: [ 'Endeavor', 0xffffff, 0xc01933, 0x0a2240, null, null ], PDT: [ 'Piedmont', 0xc9ccd1, 0x0c2d6b, null, 0xc8102e, null ],
+	EJA: [ 'NetJets', 0xffffff, 0x1d2c4c, null, 0xb08d57, null ], LXJ: [ 'Flexjet', 0xffffff, 0x2e2e2e, null, 0xb7121b, null ],
+	FDX: [ 'FedEx', 0xffffff, 0x4d148c, 0x9a9fa6, null, 0x4d148c ], UPS: [ 'UPS', 0x351c15, 0x351c15, null, 0xffb500, 0x351c15 ],
+	GTI: [ 'Atlas Air', 0xffffff, 0x002f6c, null, null, null ], CKS: [ 'Kalitta', 0xffffff, 0xc8102e, null, null, null ],
+	DHK: [ 'DHL', 0xffcc00, 0xffcc00, null, 0xd40511, 0xffcc00 ], DHL: [ 'DHL', 0xffcc00, 0xffcc00, null, 0xd40511, 0xffcc00 ],
+	ACA: [ 'Air Canada', 0xffffff, 0x1a1a1a, 0x1a1a1a, null, 0x1a1a1a ], JZA: [ 'Jazz', 0xffffff, 0x1a1a1a, 0x1a1a1a, null, null ],
+	ROU: [ 'Air Canada Rouge', 0xffffff, 0xc8102e, 0x1a1a1a, null, 0xc8102e ], WJA: [ 'WestJet', 0xffffff, 0x00aaa5, 0x0d2b4e, null, 0x00aaa5 ],
+	WEN: [ 'WestJet Encore', 0xffffff, 0x00aaa5, 0x0d2b4e, null, null ], POE: [ 'Porter', 0xffffff, 0x002c5f, 0x002c5f, null, 0x002c5f ],
+	FLE: [ 'Flair', 0xffffff, 0x2b2b2b, null, 0x9bcf3c, 0x2b2b2b ], TSC: [ 'Air Transat', 0xffffff, 0x2d3a8c, null, 0x00a6d6, 0x2d3a8c ],
+	PCO: [ 'Pacific Coastal', 0xffffff, 0x00447c, null, null, null ], HRB: [ 'Harbour Air', 0xffffff, 0x1d5fa8, null, 0xf2b705, null ],
+	AMX: [ 'Aeroméxico', 0xffffff, 0x0b2343, 0x0b2343, null, 0x0b2343 ], VOI: [ 'Volaris', 0xffffff, 0xa12a8e, null, null, 0xa12a8e ],
+	VIV: [ 'Viva', 0xffffff, 0x00a84f, null, null, 0x00a84f ], CMP: [ 'Copa', 0xffffff, 0x0032a0, null, 0xc8a100, null ],
+	AVA: [ 'Avianca', 0xffffff, 0xda291c, null, null, 0xda291c ], LAN: [ 'LATAM', 0xffffff, 0x1b0088, 0x1b0088, 0xe8114b, null ],
+	TAM: [ 'LATAM', 0xffffff, 0x1b0088, 0x1b0088, 0xe8114b, null ], GLO: [ 'Gol', 0xffffff, 0xff7020, null, null, 0xff7020 ],
+	AZU: [ 'Azul', 0xffffff, 0x1b3d8f, 0x1b3d8f, null, null ], ARG: [ 'Aerolíneas Argentinas', 0xffffff, 0x1a4b8c, null, 0x6cace4, null ],
+	BAW: [ 'British Airways', 0xffffff, 0xeb2226, 0x1b2a4a, null, 0x9aa0a8 ], VIR: [ 'Virgin Atlantic', 0xffffff, 0xe10a0a, null, null, 0xe10a0a ],
+	EZY: [ 'easyJet', 0xffffff, 0xff6600, null, null, 0xff6600 ], RYR: [ 'Ryanair', 0xffffff, 0x073590, 0x073590, 0xf1c933, 0x073590 ],
+	WZZ: [ 'Wizz Air', 0xffffff, 0xc6007e, null, 0x2f2a85, 0xc6007e ], EIN: [ 'Aer Lingus', 0xe8f2ed, 0x006272, null, null, 0x006272 ],
+	AFR: [ 'Air France', 0xffffff, 0x002157, null, 0xe4002b, 0xc9ccd1 ], KLM: [ 'KLM', 0x00a1de, 0x00a1de, 0xffffff, null, 0xc9ccd1 ],
+	DLH: [ 'Lufthansa', 0xffffff, 0x05164d, 0x05164d, null, 0x05164d ], SWR: [ 'Swiss', 0xffffff, 0xe2001a, null, null, 0xc9ccd1 ],
+	AUA: [ 'Austrian', 0xffffff, 0xd81e05, 0xd81e05, null, null ], SAS: [ 'SAS', 0xffffff, 0x000f80, null, null, 0x000f80 ],
+	FIN: [ 'Finnair', 0xffffff, 0x0b1560, null, null, 0x0b1560 ], IBE: [ 'Iberia', 0xffffff, 0xd7192d, null, 0xffcc00, null ],
+	TAP: [ 'TAP Air Portugal', 0xffffff, 0x00995c, null, 0xed1c24, null ], ITY: [ 'ITA Airways', 0xffffff, 0x0d1e64, null, null, 0x0d1e64 ],
+	THY: [ 'Turkish', 0xffffff, 0xc70a0c, null, null, 0xc9ccd1 ], UAE: [ 'Emirates', 0xffffff, 0xd71921, null, 0xd71921, 0xc9ccd1 ],
+	QTR: [ 'Qatar', 0xffffff, 0x5c0632, null, null, 0x5c0632 ], ETD: [ 'Etihad', 0xd9cdb4, 0x8e7448, null, null, 0x8e7448 ],
+	ETH: [ 'Ethiopian', 0xffffff, 0x007a3d, null, 0xfcdd09, null ], SAA: [ 'South African', 0xffffff, 0x00763c, null, 0xffb612, null ],
+	SIA: [ 'Singapore', 0xffffff, 0x1d3a7a, null, 0xf2a900, 0x1d3a7a ], CPA: [ 'Cathay Pacific', 0xffffff, 0x005d63, null, 0x005d63, null ],
+	JAL: [ 'Japan Airlines', 0xffffff, 0xc8102e, null, null, 0xc9ccd1 ], ANA: [ 'ANA', 0xffffff, 0x13448f, 0x13448f, 0x00a0e9, 0x13448f ],
+	KAL: [ 'Korean Air', 0x9fd4ef, 0x9fd4ef, 0xc9ccd1, null, null ], AAR: [ 'Asiana', 0xd9d9d6, 0xc8102e, null, null, null ],
+	CCA: [ 'Air China', 0xffffff, 0xd7000f, null, null, null ], CES: [ 'China Eastern', 0xffffff, 0x00418d, 0x00418d, 0xd7000f, null ],
+	CSN: [ 'China Southern', 0xffffff, 0x0071bc, null, 0x0071bc, null ], EVA: [ 'EVA Air', 0xffffff, 0x00684f, 0x00684f, 0xf39800, null ],
+	CAL: [ 'China Airlines', 0xffffff, 0xd0a0b3, 0x0c2d6b, null, null ], PAL: [ 'Philippine Airlines', 0xffffff, 0x0038a8, null, 0xce1126, null ],
+	QFA: [ 'Qantas', 0xffffff, 0xe0001b, null, null, 0xc9ccd1 ], ANZ: [ 'Air New Zealand', 0xffffff, 0x111111, null, null, 0x111111 ],
+	VOZ: [ 'Virgin Australia', 0xffffff, 0xd10a11, null, null, 0xd10a11 ], JST: [ 'Jetstar', 0xffffff, 0xff5115, null, null, 0x1a1a1a ],
+	AIC: [ 'Air India', 0xffffff, 0xd7193f, null, 0x7a1b46, null ], IGO: [ 'IndiGo', 0xffffff, 0x0e2d6e, 0x0e2d6e, null, 0x0e2d6e ],
+};
+export function airlineOf( callsign ) {
+
+	const code = String( callsign ?? '' ).trim().toUpperCase().slice( 0, 3 );
+	const known = AIRLINES[ code ];
+	if ( ! known ) return null;
+	const [ name, body, tail, belly, stripe, engines ] = known;
+	return { code, name, body, tail, belly: belly ?? body, stripe, engines: engines ?? 0xc9ccd1 };
+
+}
+
+// What a plane is called on its label: "United 97" (its airline and flight number), else its
+// callsign as heard ("N123AB"), else null.
+export function flightName( callsign ) {
+
+	const sign = String( callsign ?? '' ).trim().toUpperCase();
+	if ( ! sign ) return null;
+	const airline = airlineOf( sign );
+	const number = sign.slice( 3 );
+	return airline && /^[0-9]/.test( number ) ? `${ airline.name } ${ number.replace( /^0+(?=.)/, '' ) }` : sign;
+
+}
+
+// A tail's colour from the callsign's airline: its own (AIRLINES) or, for one not in it (its first
+// three letters), one of a few liveries' colours, the same for every one of that airline's planes.
 const TAILS = [ 0xc8102e, 0x003a70, 0x0f4c81, 0xe35205, 0x00843d, 0x6d2077, 0xd4a017, 0x1d4f91, 0x9e1b32, 0x00a3e0 ];
 export function tailColour( callsign ) {
 
+	const known = airlineOf( callsign );
+	if ( known ) return known.tail;
 	const airline = String( callsign ?? '' ).slice( 0, 3 );
 	if ( ! /^[A-Z]{3}$/.test( airline ) ) return 0xf2f2f2;
 	let hash = 0;
 	for ( const c of airline ) hash = ( hash * 31 + c.charCodeAt( 0 ) ) >>> 0;
 	return TAILS[ hash % TAILS.length ];
+
+}
+
+// A plane's livery: { body, tail, belly, stripe (or null), engines } colours, its airline's
+// (airlineOf) or a white body with tailColour's tail.
+export function liveryOf( callsign ) {
+
+	return airlineOf( callsign ) ?? { code: null, body: 0xf4f5f7, tail: tailColour( callsign ), belly: 0xf4f5f7, stripe: null, engines: 0xc9ccd1 };
 
 }
 
