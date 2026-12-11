@@ -290,7 +290,7 @@ describe( 'what search engines read', () => {
 		for ( const id of OFF_EARTH ) {
 
 			const own = WORLD_SITES[ id ].pages;
-			for ( const spot of SPOTS_ON[ id ] ) assert.ok( own.some( place => place.spot === spot.id ), `no page for ${ id }'s start spot ${ spot.id }` );
+			for ( const spot of SPOTS_ON[ id ].filter( one => one.page !== false ) ) assert.ok( own.some( place => place.spot === spot.id ), `no page for ${ id }'s start spot ${ spot.id }` );
 			assert.equal( new Set( own.map( place => place.spot ) ).size, own.length, `${ id }: two pages for one spot` );
 			for ( const place of own ) assert.ok( SPOTS_ON[ id ].some( spot => spot.id === place.spot ), `${ id }/${ place.slug }: ${ place.spot } isn't one of its spots` );
 
@@ -924,7 +924,8 @@ describe( 'Drive here: a place\'s link opens the game with it pinned', () => {
 		page.on( 'pageerror', err => page.errors.push( err.message ) );
 		await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
-			page.outside.push( route.request().url() );
+			// (Launch Library 2, the page's own ask for real launches when the Worker has none: events.js.)
+			if ( ! route.request().url().startsWith( 'https://ll.thespacedevs.com/' ) ) page.outside.push( route.request().url() );
 			route.abort();
 
 		} );
