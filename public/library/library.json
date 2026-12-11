@@ -2689,6 +2689,34 @@
 		}
 	},
 	{
+		"id": "hot-dog-cart",
+		"name": "Street food cart, hot dog cart with twin umbrellas (7 ft)",
+		"category": "Landscaping & site context",
+		"file": "hot-dog-cart.glb",
+		"thumb": "thumbs/hot-dog-cart.webp",
+		"front": "-x",
+		"scale": 1.06333,
+		"dimensions": {
+			"length": 1.5,
+			"width": 2.15,
+			"height": 2.16
+		},
+		"triangles": 5978,
+		"sizeKB": 469,
+		"source": {
+			"site": "Sketchfab",
+			"id": "d363905ab6db442789acf06e031e2b21",
+			"url": "https://sketchfab.com/3d-models/new-york-hot-dog-cart-d363905ab6db442789acf06e031e2b21",
+			"title": "New York Hot Dog Cart",
+			"author": "Outlier Spa",
+			"authorUrl": "https://sketchfab.com/outlier_spa",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; the drink labels blurred to plain colours."
+		},
+		"keywords": "hot dog cart street food cart food vendor pushcart concession cart sidewalk vendor umbrellas street context food stand"
+	},
+	{
 		"id": "tree-street-autumn-14m",
 		"name": "Street tree in autumn colour, deciduous (14 m high, 8 m spread)",
 		"category": "Landscaping & site context",
