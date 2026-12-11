@@ -558,8 +558,8 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await garage.locator( '[data-part="colour"] .choice:not(.locked)' ).count(), 3 );
 		assert.equal( await garage.locator( '[data-part="colour"] .choice.locked.pass' ).count(), 17 );
 		assert.equal( await garage.locator( '[data-part="colour"] .choice.locked.level-only' ).count(), 4 );
-		// And one a world that only its Discoveries unlock for each of the ten with them (find-rewards.js), the pass's sheet not opened.
-		assert.equal( await garage.locator( '[data-part="colour"] .choice.locked.find-only' ).count(), 10 );
+		// And one a world that only its Discoveries unlock for each of the twelve with them (find-rewards.js), the pass's sheet not opened.
+		assert.equal( await garage.locator( '[data-part="colour"] .choice.locked.find-only' ).count(), 12 );
 		assert.equal( await garage.locator( '[data-part="colour"] .choice[data-id="regolith"] .unlock' ).textContent(), '🔭 5' );
 		assert.deepEqual( await garage.locator( '[data-part="finish"] .choice:not(.locked)' ).allTextContents(), [ 'Gloss⭐' ] );
 		assert.equal( await garage.locator( '[data-part="finish"] .choice.locked' ).count(), 6 );
@@ -568,7 +568,7 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await garage.locator( '[data-part="rim"] .choice.locked' ).count(), 10 );
 		assert.deepEqual( await garage.locator( '[data-part="glow"] .choice:not(.locked)' ).evaluateAll( list => list.map( b => b.dataset.id ) ), [ 'none' ] );
 		assert.equal( await garage.locator( '[data-part="glow"] .choice.locked.pass' ).count(), 9 );
-		assert.equal( await garage.locator( '[data-part="glow"] .choice.locked.find-only' ).count(), 10 );
+		assert.equal( await garage.locator( '[data-part="glow"] .choice.locked.find-only' ).count(), 12 );
 		assert.equal( await garage.locator( '[data-part="flame"] .choice:not(.locked)' ).count(), 1 );
 		assert.deepEqual( await garage.locator( '[data-part="trail"] .choice:not(.locked)' ).allTextContents(), [ 'None⭐' ] );
 		assert.deepEqual( await garage.locator( '[data-part="horn"] .choice:not(.locked)' ).allTextContents(), [ 'Beep⭐' ] );
@@ -603,22 +603,30 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await page.locator( '#pass' ).isVisible(), false );
 		assert.equal( await garage.locator( '[data-part="colour"] h3 .picked' ).textContent(), 'Blaze orange' );
 
-		// Locked: the pass, and nothing changes.
+		// Locked: the pass, and nothing changes. (One a level gives too offers coins first, since the
+		// coin shop, with a link to the pass: garage.js, offerCoins.)
+		const passLink = async () => {
+
+			const link = garage.locator( '.level-note button', { hasText: 'Or get it with the pass' } );
+			if ( await link.isVisible() ) await link.click();
+			await page.locator( '#pass' ).waitFor();
+
+		};
 		await garage.locator( '[data-part="colour"] .choice[data-id="violet"]' ).click();
-		await page.locator( '#pass' ).waitFor();
+		await passLink();
 		await page.keyboard.press( 'Escape' );
 		await page.locator( '#pass' ).waitFor( { state: 'hidden' } );
 		assert.ok( await garage.isVisible(), 'Esc on the pass closed the Garage too' );
 		await garage.locator( '[data-part="flame"] .choice[data-id="rainbow"]' ).click();
-		await page.locator( '#pass' ).waitFor();
+		await passLink();
 		await page.locator( '#pass .close' ).click();
 		await garage.locator( '[data-part="glow"] .choice[data-id="blue"]' ).click();
-		await page.locator( '#pass' ).waitFor();
+		await passLink();
 		await page.locator( '#pass .close' ).click();
 		// A locked horn is heard before it's bought (it isn't kept: see below).
 		const heard = await page.evaluate( () => window.drive.garage.hornsPlayed );
 		await garage.locator( '[data-part="horn"] .choice[data-id="laser"]' ).click();
-		await page.locator( '#pass' ).waitFor();
+		await passLink();
 		assert.deepEqual( await page.evaluate( () => [ window.drive.garage.hornsPlayed, window.drive.garage.lastHorn ] ), [ heard + 1, 'laser' ] );
 		await page.locator( '#pass .close' ).click();
 		// Free: on.

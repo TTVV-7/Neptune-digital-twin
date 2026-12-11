@@ -1518,6 +1518,36 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let rocket = null;
 	let rocketLoading = null;
 	let rocketPicker = null;
+	// The orrery's and the rocket's code, fetched once the page has settled (warmChunks), so a page
+	// left open over a deploy can still open them: a deploy takes the old build's files away, and
+	// fetching one then fails ("Failed to fetch dynamically imported module"). Their pictures are
+	// still fetched only when they're first opened.
+	let orreryModule = null;
+	const orreryCode = () => ( orreryModule ??= import( './orrery.js' ).catch( err => {
+
+		orreryModule = null;
+		throw err;
+
+	} ) );
+	const rocketCode = () => import( './rocket.js' );
+	const later = fn => window.requestIdleCallback ? requestIdleCallback( fn, { timeout: 5000 } ) : setTimeout( fn, 3000 );
+	setTimeout( () => later( () => {
+
+		orreryCode().catch( () => {} );
+		rocketLoading ??= rocketCode().catch( err => {
+
+			rocketLoading = null;
+			throw err;
+
+		} );
+		rocketLoading.catch( () => {} );
+
+	} ), 15000 );
+	// A chunk that didn't load because the site was updated since this page opened: say so, with a
+	// way to the new one, in place of "try again" (which would fail the same way).
+	const chunkMessage = ( what, err ) => /dynamically imported module|Importing a module script failed|error loading dynamically/i.test( err?.message ?? '' )
+		? `World Drive was just updated, so ${ what } needs a reload. Reload the page to get the new version.`
+		: `${ what[ 0 ].toUpperCase() + what.slice( 1 ) } didn't load (${ err?.message }). Try again in a moment.`;
 	const launchButton = $( 'drive-ui' ).querySelector( '.rocket-launch' );
 
 	// Driving with others (live.js, ghosts.js, friends.js): only when the Worker has it on (on any
@@ -1736,7 +1766,6 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const GLOBE_AD = false;
 		const WAIT_AD = false;
 		if ( document.body.dataset.splashAd ) import( './ads.js' ).then( ads => ( ads.outcome( 'splash' ) ?? Promise.resolve( 'missed' ) ).then( how => stats.once( 'ad', how ) ), () => {} );
-		const later = fn => window.requestIdleCallback ? requestIdleCallback( fn, { timeout: 5000 } ) : setTimeout( fn, 3000 );
 		if ( GLOBE_AD || WAIT_AD ) supporter.known.then( () => later( () => isPro() || import( './ads.js' ).then( ads => {
 
 			if ( GLOBE_AD ) ads.showAds( { ...adsense, root: $( 'globe-ui' ), onShown: () => stats.once( 'ad', 'globe_shown' ), onBlocked: () => stats.once( 'ad', 'globe_blocked' ) } );
@@ -1925,7 +1954,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	async function loadRocket() {
 
-		rocketLoading ??= import( './rocket.js' );
+		rocketLoading ??= rocketCode();
 		try {
 
 			return await rocketLoading;
@@ -1933,7 +1962,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		} catch ( err ) {
 
 			rocketLoading = null;
-			screens.toast( `The rocket didn't load (${ err.message }). Try again in a moment.`, 6000 );
+			screens.toast( chunkMessage( 'the rocket', err ), 8000 );
 			return null;
 
 		}
@@ -2031,7 +2060,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	async function loadOrrery() {
 
 		if ( orrery ) return true;
-		orreryLoading ??= import( './orrery.js' ).then( module => module.createOrrery( {
+		orreryLoading ??= orreryCode().then( module => module.createOrrery( {
 			dialog: $( 'orrery' ),
 			renderer,
 			// (None yet behind a plain load's orrery: the Earth's globe is hidden, nothing's loaded.)
@@ -2067,7 +2096,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		} catch ( err ) {
 
 			orreryLoading = null;
-			screens.toast( `The worlds didn't load (${ err.message }). Try again in a moment.`, 6000 );
+			screens.toast( chunkMessage( 'the worlds', err ), 8000 );
 			return false;
 
 		}

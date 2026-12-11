@@ -6719,7 +6719,7 @@ describe( 'World Drive leaderboard', () => {
 		const dialog = page.locator( '#leaderboard' );
 		await dialog.locator( '.rows li' ).first().waitFor();
 		assert.deepEqual( asked.boards, [ { period: 'today' } ] );
-		assert.deepEqual( await dialog.locator( '.worlds button' ).allTextContents(), [ 'All worlds', 'Earth', 'Moon', 'Mars', 'Vesta', 'Ceres' ] );
+		assert.deepEqual( await dialog.locator( '.worlds button' ).allTextContents(), [ 'All worlds', 'Earth', 'Moon', 'Mars', 'Vesta', 'Ceres', 'Mercury', 'Venus', 'Phobos', 'Pluto', 'Charon', 'Enceladus', 'Deimos', 'Bennu' ] );
 		assert.equal( await dialog.locator( '.worlds [aria-pressed="true"]' ).textContent(), 'All worlds' );
 		// Each row's world; the place without its world said again.
 		const [ vesta, earth ] = [ dialog.locator( '.rows li' ).nth( 0 ), dialog.locator( '.rows li' ).nth( 1 ) ];

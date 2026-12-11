@@ -223,7 +223,7 @@ describe( 'World Drive levels in the page', () => {
 		// what's driven every 10 s.
 		await page.waitForFunction( () => window.popTexts.some( text => text.startsWith( 'New area' ) ) && window.popTexts.some( text => /^\+\d+ XP · \d+\.\d km/.test( text ) ), null, { timeout: 90000 } );
 		const pops = await page.evaluate( () => window.popTexts );
-		for ( const words of [ `Furka Pass +${ XP.spot } XP`, `New area +${ XP.area } XP`, `Daily bonus +${ XP.daily } XP` ] ) assert.ok( pops.includes( words ), `${ words }: ${ pops }` );
+		for ( const words of [ `Furka Pass +${ XP.spot } XP`, `New area +${ XP.area } XP`, `Daily bonus +${ XP.daily } XP` ] ) assert.ok( pops.some( text => text === words || text.startsWith( `${ words } · 🪙` ) ), `${ words }: ${ pops }` );
 		await shot( page, 'levels-0-bar' );
 		// The bar: the level and on into it.
 		const { level } = await shown( page );
@@ -284,10 +284,13 @@ describe( 'World Drive levels in the page', () => {
 		await shot( page, 'levels-2-garage' );
 		// A level-only colour says which level; the pass's sheet doesn't open for it.
 		await garage.locator( '[data-part="colour"] .choice[data-id="copper"]' ).click();
-		assert.equal( await garage.locator( '.level-note' ).textContent(), `Copper comes at level 25: you're level ${ ( await shown( page ) ).level }. Drive on!` );
+		// (With its coin price since the coin shop: buy it now, or how to earn the coins.)
+		assert.match( await garage.locator( '.level-note' ).textContent(), new RegExp( `^Copper comes at level 25 \\(you're ${ ( await shown( page ) ).level }\\), or now (with coins: Buy for|for) 🪙 ` ) );
 		assert.equal( await page.locator( '#pass' ).isVisible(), false );
-		// One the pass unlocks opens it.
+		// One the pass unlocks too: its coin price, and a link that opens the pass's sheet.
 		await garage.locator( '[data-part="boost"] .choice[data-id="plasma"]' ).click();
+		assert.equal( await page.locator( '#pass' ).isVisible(), false );
+		await garage.locator( '.level-note button', { hasText: 'Or get it with the pass' } ).click();
 		await page.locator( '#pass' ).waitFor();
 		await page.locator( '#pass .close' ).click();
 		await page.locator( '#garage .done' ).click();
