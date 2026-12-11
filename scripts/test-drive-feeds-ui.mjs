@@ -226,7 +226,8 @@ describe( 'World Drive: live planes and waves', () => {
 		// Off the Earth it all goes.
 		await page.keyboard.press( 'KeyM' );
 		await page.waitForFunction( () => window.drive.mode === 'globe' );
-		assert.deepEqual( await chips( page ), [ null, null ] );
+		// (Every feed's chip: the sky's, the quakes' and the rest beside the sea's and the planes'.)
+		assert.ok( ( await chips( page ) ).every( chip => chip === null ), JSON.stringify( await chips( page ) ) );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 
