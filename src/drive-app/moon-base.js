@@ -60,6 +60,12 @@ const SPOTS = {
 	'base-mass-driver': { east: 135, north: - 40, heading: 90 },
 	// The road: from in front of the garage to the East crater drill.
 	'base-road': { east: 20, north: - 30 },
+	// City and Spaceport, south of the rest.
+	'base-dome-city': { east: - 70, north: - 260 },
+	'base-trade-port': { east: 45, north: - 200, heading: 90 },
+	'base-launch': { east: 135, north: - 240 },
+	// The base's dressing (lamps, flags, searchlights), round the middle of the base.
+	'base-dress': { east: 0, north: - 110 },
 };
 // The road stops this far short of the drill (its ring is there), and is this wide.
 const ROAD_SHORT = 30;
@@ -233,7 +239,10 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		for ( const id of [ 'base-drill-near', 'base-drill-far', 'base-shackleton' ] ) if ( has.has( id ) ) parts.set( id, { spot: id, look: has.has( `${ id }-2` ) ? 'big' : id === 'base-shackleton' ? 'pole' : 'one' } );
 		if ( has.has( 'base-observatory' ) ) parts.set( 'base-observatory', { spot: 'base-observatory', look: 'one' } );
 		if ( has.has( 'base-refinery' ) ) parts.set( 'base-refinery', { spot: 'base-refinery', look: 'one' } );
-		for ( const id of [ 'base-habitat', 'base-hauler', 'base-lander', 'base-mass-driver', 'base-road' ] ) if ( has.has( id ) ) parts.set( id, { spot: id, look: 'one' } );
+		for ( const id of [ 'base-habitat', 'base-hauler', 'base-lander', 'base-mass-driver', 'base-road', 'base-dome-city', 'base-trade-port', 'base-launch' ] ) if ( has.has( id ) ) parts.set( id, { spot: id, look: 'one' } );
+		// The base grows with its level: from Colony, lamps round it, then flags, then searchlights.
+		const level = levelOf( has ).n;
+		if ( level >= 2 ) parts.set( 'base-dress', { spot: 'base-dress', look: level } );
 		if ( has.has( 'base-statue' ) ) {
 
 			const ride = carNow();
@@ -249,20 +258,27 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 	function build( body, key, part, spot ) {
 
 		drop( key );
-		const made = key === 'base-greenhouse' ? makeGreenhouse( part.look !== 'small', part.look === 'ring' )
-			: key === 'base-helium' ? makeHarvester( part.look === 'twin' )
-				: key === 'base-solar' ? makeSolar( part.look === 'farm' )
-					: key === 'base-observatory' ? makeObservatory()
-						: key === 'base-refinery' ? makeRefinery()
-						: key === 'base-statue' ? makeStatue( statueOf.model )
-							: key === 'base-habitat' ? makeHabitat()
-								: key === 'base-hauler' ? makeHauler()
-									: key === 'base-lander' ? makeLanderPad()
-										: key === 'base-mass-driver' ? makeMassDriver()
-											: key === 'base-road' ? makeRoad( body, spot )
-												: makeDrill( part.look );
+		const makers = {
+			'base-greenhouse': () => makeGreenhouse( part.look !== 'small', part.look === 'ring' ),
+			'base-helium': () => makeHarvester( part.look === 'twin' ),
+			'base-solar': () => makeSolar( part.look === 'farm' ),
+			'base-observatory': makeObservatory,
+			'base-refinery': makeRefinery,
+			'base-statue': () => makeStatue( statueOf.model ),
+			'base-habitat': makeHabitat,
+			'base-hauler': makeHauler,
+			'base-lander': makeLanderPad,
+			'base-mass-driver': makeMassDriver,
+			'base-road': () => makeRoad( body, spot ),
+			'base-dome-city': makeDomeCity,
+			'base-trade-port': makeTradePort,
+			'base-launch': makeLaunchTower,
+			'base-dress': () => makeDressing( body, part.look ),
+		};
+		const made = ( makers[ key ] ?? ( () => makeDrill( part.look ) ) )();
 		const { model, walls } = made;
-		placeOn( body, model, spot.lat, spot.lon, spot.heading ?? ( key === 'base-road' ? 0 : 180 ), - 0.05 );
+		// (The base's dressing is placed piece by piece, each on the ground under it.)
+		if ( ! made.placed ) placeOn( body, model, spot.lat, spot.lon, spot.heading ?? ( key === 'base-road' ? 0 : 180 ), - 0.05 );
 		body.group.add( model );
 		if ( walls ) {
 
@@ -1260,6 +1276,345 @@ export function makeRoad( body, spot ) {
 	}
 
 	return { model };
+
+}
+
+// --- City and Spaceport (since 2026-12-11), and the base's dressing. ---
+
+// The dome city: a 120 m glass dome on a ring wall, over a park and towers with lit windows, a light
+// on a mast at the top. The towers are solid; the glass isn't, so you can drive in under it.
+export function makeDomeCity() {
+
+	const model = new Group();
+	model.name = 'moon-base-dome-city';
+	const R = 60;
+	model.add( cylinder( R + 1, R + 2, 2, dark(), 64 ).translateY( 1 ) );
+	const park = new Mesh( new CircleGeometry( R * 0.95, 64 ), new MeshStandardMaterial( { color: 0x2f8a3a, roughness: 0.9 } ) );
+	park.rotation.x = - Math.PI / 2;
+	park.position.y = 0.4;
+	model.add( park );
+	const dome = new Mesh( new SphereGeometry( R, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2 ), glass() );
+	dome.position.y = 2;
+	model.add( dome );
+	const ribs = new MeshStandardMaterial( { color: 0xdfe3e8, roughness: 0.35, metalness: 0.7 } );
+	for ( let i = 0; i < 12; i ++ ) {
+
+		const rib = new Mesh( new TorusGeometry( R, 0.4, 6, 48, Math.PI ), ribs );
+		rib.rotation.y = i / 12 * Math.PI;
+		rib.position.y = 2;
+		model.add( rib );
+
+	}
+
+	const on = lit(), off = unlit();
+	const shell = [ new MeshStandardMaterial( { color: 0xeef0f3, roughness: 0.5, emissive: 0x30343a } ), new MeshStandardMaterial( { color: 0xb9c4d4, roughness: 0.4, metalness: 0.4, emissive: 0x262c36 } ) ];
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	// The towers: a fixed layout (the same city every time), tallest in the middle, a ring road clear.
+	let seed = 7;
+	const next = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
+	for ( let i = 0; i < 26; i ++ ) {
+
+		const a = next() * Math.PI * 2, r = 8 + next() * R * 0.6;
+		const h = 8 + next() * Math.min( 38, ( R - r ) * 0.9 ), w = 5 + next() * 4;
+		const x = Math.cos( a ) * r, z = Math.sin( a ) * r;
+		model.add( box( w, h, w, shell[ i % 3 ? 0 : 1 ], x, 2 + h / 2, z ) );
+		const rows = Math.max( 2, Math.round( h / 3 ) );
+		for ( let side = 0; side < 4; side ++ ) {
+
+			const face = new Group();
+			face.position.set( x, 2 + h / 2, z );
+			face.rotation.y = side * Math.PI / 2;
+			for ( let row = 0; row < rows; row ++ ) for ( let col = 0; col < 3; col ++ ) face.add( box( w / 3 * 0.55, h / rows * 0.45, 0.2, litAt( i + row * 3 + col + side ) ? on : off, - w / 2 + ( col + 0.5 ) * w / 3, - h / 2 + ( row + 0.5 ) * h / rows, w / 2 + 0.1 ) );
+			model.add( face );
+
+		}
+
+		walls.add( box( w, 3, w, hidden, x, 1.5, z ) );
+
+	}
+
+	model.add( cylinder( 1.5, 2.5, 52, white(), 16 ).translateY( 28 ) );
+	const crown = new Mesh( new SphereGeometry( 4, 20, 12 ), new MeshBasicMaterial( { color: 0xffe9a8 } ) );
+	crown.position.y = 54;
+	model.add( crown );
+	walls.add( box( 5, 3, 5, hidden, 0, 1.5, 0 ) );
+	const animate = ( dt, t ) => {
+
+		crown.scale.setScalar( 1 + Math.sin( t * 1.5 ) * 0.08 );
+
+	};
+	return { model, walls, animate };
+
+}
+
+// The trade port: a dock with two gantry cranes over stacks of containers, loading a cargo ship for
+// Earth on its pad. The cranes' trolleys run to and fro.
+export function makeTradePort() {
+
+	const model = new Group();
+	model.name = 'moon-base-trade-port';
+	const concrete = new MeshStandardMaterial( { color: 0x6b6f76, roughness: 0.95 } );
+	model.add( box( 50, 1, 30, concrete, 0, 0.5, 0 ) );
+	const colours = [ 0xd8432e, 0x2e7dd8, 0xf2c230, 0x3fae4a, 0xeef0f3, 0xf07a1a ];
+	const paints = colours.map( color => new MeshStandardMaterial( { color, roughness: 0.6, metalness: 0.2 } ) );
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	let n = 0;
+	for ( const x of [ - 18, - 11, - 4 ] ) for ( const z of [ - 9, - 3, 3, 9 ] ) {
+
+		const high = 1 + ( ( n * 5 ) % 3 );
+		for ( let k = 0; k < high; k ++ ) model.add( box( 6, 2.5, 2.4, paints[ ( n + k * 2 ) % paints.length ], x, 2.25 + k * 2.6, z ) );
+		n ++;
+
+	}
+
+	walls.add( box( 21, 3, 22, hidden, - 11, 1.5, 0 ) );
+	// The cranes.
+	const orange = orangePaint(), steel = metal();
+	const trolleys = [];
+	for ( const z of [ - 12, 12 ] ) {
+
+		for ( const x of [ - 22, 8 ] ) model.add( box( 1.2, 18, 1.2, orange, x, 10, z ) );
+		model.add( box( 32, 1.6, 1.6, orange, - 7, 19, z ) );
+		const trolley = new Group();
+		trolley.add( box( 3, 1.4, 2.4, steel, 0, 0, 0 ), box( 0.15, 8, 0.15, dark(), 0, - 4.6, 0 ), box( 6, 2.4, 2.4, paints[ z > 0 ? 1 : 0 ], 0, - 9.6, 0 ) );
+		trolley.position.set( 0, 17.6, z );
+		model.add( trolley );
+		trolleys.push( trolley );
+
+	}
+
+	// The ship, on its pad at the dock's end.
+	const pad = cylinder( 9, 9.5, 0.6, concrete, 32 );
+	pad.position.set( 19, 1.3, 0 );
+	model.add( pad );
+	const ship = new Group();
+	ship.add( cylinder( 3.2, 4, 12, white(), 20 ).translateY( 8 ), new Mesh( new ConeGeometry( 3.2, 5, 20 ), white() ).translateY( 16.5 ), box( 2.6, 2.6, 0.3, paints[ 2 ], 0, 9, 3.9 ) );
+	for ( let i = 0; i < 3; i ++ ) ship.add( strut( [ Math.cos( i * 2.1 ) * 3.5, 4, Math.sin( i * 2.1 ) * 3.5 ], [ Math.cos( i * 2.1 ) * 6.5, 0, Math.sin( i * 2.1 ) * 6.5 ], 0.3, steel ) );
+	ship.position.set( 19, 1.6, 0 );
+	model.add( ship );
+	walls.add( box( 9, 3, 9, hidden, 19, 1.5, 0 ) );
+	const animate = ( dt, t ) => {
+
+		trolleys.forEach( ( trolley, i ) => trolley.position.x = - 7 + Math.sin( t * 0.35 + i * 2 ) * 12 );
+
+	};
+	return { model, walls, animate };
+
+}
+
+// The launch tower and its Moon rocket. Every LAUNCH_CYCLE s it blasts off: engines light, it climbs
+// away out of sight, and later comes back down on its flame and lands.
+const LAUNCH_CYCLE = 150;
+export function makeLaunchTower() {
+
+	const model = new Group();
+	model.name = 'moon-base-launch';
+	const concrete = new MeshStandardMaterial( { color: 0x55595f, roughness: 0.9 } );
+	model.add( box( 40, 3, 40, concrete, 0, 1.5, 0 ), box( 10, 3.2, 30, dark(), 0, 1.6, 10 ) );
+	const orange = orangePaint(), steel = metal();
+	const H = 80;
+	for ( const [ x, z ] of [ [ 10, - 5 ], [ 18, - 5 ], [ 10, 3 ], [ 18, 3 ] ] ) model.add( strut( [ x, 3, z ], [ x, H, z ], 0.5, orange ) );
+	for ( let y = 6; y < H; y += 6 ) for ( const [ a, b ] of [ [ [ 10, - 5 ], [ 18, 3 ] ], [ [ 18, - 5 ], [ 10, 3 ] ] ] ) model.add( strut( [ a[ 0 ], y, a[ 1 ] ], [ b[ 0 ], y + 6, b[ 1 ] ], 0.25, orange ) );
+	const arms = [ 30, 55, 72 ].map( y => {
+
+		const arm = box( 8, 1, 3, steel, 6, y, - 1 );
+		model.add( arm );
+		return arm;
+
+	} );
+	const lamp = new Mesh( new SphereGeometry( 0.6, 10, 8 ), new MeshBasicMaterial( { color: 0xff3a3a } ) );
+	lamp.position.set( 14, H + 1, - 1 );
+	model.add( lamp );
+	const rocket = new Group();
+	const shell = white(), band = dark();
+	rocket.add( cylinder( 3.5, 3.5, 58, shell, 24 ).translateY( 29 ), new Mesh( new ConeGeometry( 3.5, 12, 24 ), shell ).translateY( 64 ) );
+	for ( const y of [ 12, 38 ] ) rocket.add( cylinder( 3.55, 3.55, 1.2, band, 24 ).translateY( y ) );
+	for ( let i = 0; i < 4; i ++ ) {
+
+		const fin = new Group();
+		fin.rotation.y = i * Math.PI / 2;
+		fin.add( box( 0.4, 8, 5, band, 0, 5, 5 ) );
+		rocket.add( fin );
+
+	}
+
+	rocket.add( new Mesh( new ConeGeometry( 2.6, 3, 16, 1, true ), band ).translateY( - 1 ) );
+	const flame = new Mesh( new ConeGeometry( 2.4, 22, 16, 1, true ), new MeshBasicMaterial( { color: 0xffb347, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false } ) );
+	flame.rotation.x = Math.PI;
+	flame.position.y = - 13;
+	const glow = new Mesh( new SphereGeometry( 4, 16, 10 ), new MeshBasicMaterial( { color: 0xfff0c0, transparent: true, opacity: 0.7, blending: AdditiveBlending, depthWrite: false } ) );
+	glow.position.y = - 3;
+	rocket.add( flame, glow );
+	rocket.position.y = 4;
+	model.add( rocket );
+	// Smoke on the pad while the engines burn.
+	const smoke = new Mesh( new SphereGeometry( 1, 16, 10 ), new MeshStandardMaterial( { color: 0xd8d8d8, roughness: 1, transparent: true, opacity: 0.6, depthWrite: false } ) );
+	smoke.position.y = 4;
+	model.add( smoke );
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	walls.add( box( 40, 3, 40, hidden, 0, 1.5, 0 ) );
+	const animate = ( dt, t ) => {
+
+		const s = t % LAUNCH_CYCLE;
+		// 0-6 s engines light; 6-36 s it climbs (out of sight); 100-124 s it comes down; then it rests.
+		let up = 0, burn = 0;
+		if ( s < 6 ) burn = s / 6;
+		else if ( s < 36 ) {
+
+			burn = 1;
+			up = ( ( s - 6 ) / 30 ) ** 2.2 * 4000;
+
+		} else if ( s < 100 ) up = 4000;
+		else if ( s < 124 ) {
+
+			burn = 0.8;
+			up = ( 1 - ( s - 100 ) / 24 ) ** 2 * 4000;
+
+		}
+
+		rocket.position.y = 4 + up;
+		rocket.visible = up < 3900;
+		flame.visible = glow.visible = burn > 0;
+		flame.scale.set( 1, 0.6 + burn * 0.6 + Math.sin( t * 40 ) * 0.08, 1 );
+		const puff = burn > 0 && up < 200 ? 6 + burn * 14 : 0;
+		smoke.visible = puff > 0;
+		smoke.scale.set( puff * 1.6, puff * 0.5, puff * 1.6 );
+		for ( const arm of arms ) arm.position.x = s < 40 || s > 124 ? 6 : 2;
+		lamp.visible = Math.sin( t * 4 ) > 0;
+
+	};
+	return { model, walls, animate };
+
+}
+
+// The base's dressing, which grows with its level (Tom, 2026-12-11: the base gets bigger and cooler):
+// from Colony a ring of lamps round the base, from Settlement green flags on it, from City a wider
+// ring and searchlights sweeping the sky, at Spaceport gold searchlights too and fireworks. Each piece
+// is on the ground under it (placed: true).
+export function makeDressing( body, level ) {
+
+	const model = new Group();
+	model.name = 'moon-base-dressing';
+	const [ cx, cz, r ] = level >= 4 ? [ 20, - 170, 260 ] : [ 0, - 90, 140 ];
+	const put = ( piece, east, north, heading = 0 ) => {
+
+		placeOn( body, piece, HOME.lat + north / MOON_RADIUS / RAD, HOME.lon + east / MOON_RADIUS / RAD / Math.cos( HOME.lat * RAD ), heading, - 0.1 );
+		model.add( piece );
+
+	};
+	const pole = metal(), bulb = new MeshBasicMaterial( { color: 0xffe9a8 } );
+	const flagCloth = new MeshStandardMaterial( { color: GREEN, emissive: 0x1a6a2a, side: DoubleSide, roughness: 0.8 } );
+	const count = Math.round( Math.PI * 2 * r / 36 );
+	for ( let i = 0; i < count; i ++ ) {
+
+		const a = i / count * Math.PI * 2;
+		const piece = new Group();
+		const flag = level >= 3 && i % 4 === 2;
+		piece.add( cylinder( 0.15, 0.22, flag ? 10 : 6, pole, 6 ).translateY( flag ? 5 : 3 ) );
+		if ( flag ) piece.add( new Mesh( new PlaneGeometry( 3.2, 1.9 ), flagCloth ).translateX( 1.7 ).translateY( 9 ) );
+		else piece.add( new Mesh( new SphereGeometry( 0.55, 8, 6 ), bulb ).translateY( 6.3 ) );
+		put( piece, cx + Math.sin( a ) * r, cz + Math.cos( a ) * r, a / RAD );
+
+	}
+
+	const lights = [];
+	if ( level >= 4 ) {
+
+		const beams = level >= 5 ? [ 0x9fdcff, 0x9fdcff, 0x9fdcff, 0x9fdcff, 0xffd23f, 0xffd23f ] : [ 0x9fdcff, 0x9fdcff, 0x9fdcff, 0x9fdcff ];
+		beams.forEach( ( color, i ) => {
+
+			const a = i / beams.length * Math.PI * 2 + 0.4;
+			const piece = new Group();
+			piece.add( cylinder( 1.4, 1.8, 2, dark(), 12 ).translateY( 1 ) );
+			const swing = new Group();
+			swing.position.y = 2;
+			const cone = new Mesh( new ConeGeometry( 30, 900, 20, 1, true ), new MeshBasicMaterial( { color, transparent: true, opacity: 0.12, blending: AdditiveBlending, depthWrite: false, side: DoubleSide } ) );
+			cone.position.y = 450;
+			cone.rotation.x = Math.PI;
+			swing.add( cone );
+			piece.add( swing );
+			put( piece, cx + Math.sin( a ) * ( r - 20 ), cz + Math.cos( a ) * ( r - 20 ) );
+			lights.push( { swing, phase: i * 1.3 } );
+
+		} );
+
+	}
+
+	// Fireworks over the base (Spaceport): a burst every few seconds, somewhere new each time.
+	const bursts = [];
+	if ( level >= 5 ) for ( let k = 0; k < 2; k ++ ) {
+
+		const burst = new Group();
+		const spark = new SphereGeometry( 1.4, 6, 4 );
+		const colour = new MeshBasicMaterial( { color: k ? 0xffd23f : GREEN, transparent: true, blending: AdditiveBlending, depthWrite: false } );
+		for ( let i = 0; i < 24; i ++ ) {
+
+			const one = new Mesh( spark, colour );
+			const a = i / 24 * Math.PI * 2, b = ( i % 6 ) / 6 * Math.PI - Math.PI / 2;
+			one.userData.dir = new Vector3( Math.cos( a ) * Math.cos( b ), Math.sin( b ), Math.sin( a ) * Math.cos( b ) );
+			burst.add( one );
+
+		}
+
+		const holder = new Group();
+		holder.add( burst );
+		put( holder, cx, cz );
+		bursts.push( { burst, colour, phase: k * 3.5 } );
+
+	}
+
+	const animate = ( dt, t ) => {
+
+		for ( const { swing, phase } of lights ) {
+
+			swing.rotation.z = Math.sin( t * 0.4 + phase ) * 0.45;
+			swing.rotation.x = Math.cos( t * 0.3 + phase ) * 0.35;
+
+		}
+
+		for ( const { burst, colour, phase } of bursts ) {
+
+			const s = ( t + phase ) % 7;
+			const n = Math.floor( ( t + phase ) / 7 );
+			burst.visible = s < 2.2;
+			if ( ! burst.visible ) continue;
+			burst.position.set( Math.sin( n * 2.4 ) * r * 0.5, 160 + ( n % 3 ) * 40, Math.cos( n * 1.7 ) * r * 0.5 );
+			for ( const one of burst.children ) one.position.copy( one.userData.dir ).multiplyScalar( s * 28 );
+			colour.opacity = Math.max( 0, 1 - s / 2.2 );
+
+		}
+
+	};
+	return { model, animate, placed: true };
+
+}
+
+// Whether a place is under something built on the base (main.js keeps boulders off it): the base's
+// middle, and each big build that `has` (a Set of ids) owns.
+const FOOTPRINT = { 'base-dome-city': 70, 'base-trade-port': 40, 'base-launch': 35, 'base-habitat': 22, 'base-lander': 24, 'base-hauler': 14 };
+export function onBase( lat, lon, has, margin = 0 ) {
+
+	const [ x, y ] = offsetOf( { lat, lon } );
+	for ( const [ id, size ] of Object.entries( FOOTPRINT ) ) {
+
+		if ( ! has.has( id ) ) continue;
+		const { east, north } = SPOTS[ id ];
+		if ( Math.hypot( x - east, y - north ) < size + margin ) return true;
+
+	}
+
+	// The mass driver's rail runs 170 m east of its loader.
+	if ( has.has( 'base-mass-driver' ) ) {
+
+		const { east, north } = SPOTS[ 'base-mass-driver' ];
+		if ( x > east - 15 - margin && x < east + 180 + margin && Math.abs( y - north ) < 10 + margin ) return true;
+
+	}
+
+	return false;
 
 }
 

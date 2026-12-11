@@ -66,7 +66,7 @@ describe( 'Moon base', () => {
 	test( 'the rules: prices, rates, storage, boosts, the craters', () => {
 
 		assert.equal( BASE_DAY_CAP, 300 );
-		assert.deepEqual( BASE.map( item => item.price ), [ 250, 300, 400, 600, 700, 1000, 1500, 1500, 1500, 2000, 3000, 3500, 4000, 5000, 12000, 3000, 4000, 7500, 8000, 10000 ] );
+		assert.deepEqual( BASE.map( item => item.price ), [ 250, 300, 400, 600, 700, 1000, 1500, 1500, 1500, 2000, 3000, 3500, 4000, 5000, 12000, 3000, 4000, 7500, 8000, 10000, 25000, 30000, 50000 ] );
 		for ( const item of BASE ) assert.equal( itemOf( item.id ).kind, 'base', item.id );
 		const owned = new Set( [ 'base-greenhouse' ] );
 		const house = producerOf( 'base-greenhouse', owned );
@@ -132,6 +132,11 @@ describe( 'Moon base', () => {
 		assert.equal( producerOf( 'base-greenhouse', new Set( [ 'base-greenhouse', 'base-habitat', 'pet-pup' ] ) ).rate.toFixed( 2 ), '3.60' );
 		assert.equal( capOf( colony ), 300 );
 		assert.equal( capOf( new Set( [ 'base-mass-driver' ] ) ), 400 );
+		assert.equal( capOf( new Set( [ 'base-mass-driver', 'base-trade-port' ] ) ), 500 );
+		assert.equal( capOf( new Set( [ 'base-mass-driver', 'base-trade-port', 'base-launch' ] ) ), 600 );
+		// Owning everything reaches Spaceport.
+		assert.equal( levelOf( new Set( BASE.map( item => item.id ) ) ).name, 'Spaceport' );
+		assert.equal( canBuy( { coins: 999999, owned: new Set( BASE.filter( item => ! item.level || item.level < 5 ).map( item => item.id ) ), drives: 0 }, 'base-launch' ), 'buy' );
 		// The robo-hauler: a tank from each crater drill a day, in coins.
 		const hauler = producerOf( 'base-hauler', new Set( [ 'base-drill-near', 'base-drill-far', 'base-hauler' ] ) );
 		assert.equal( hauler.rate, 90 / 24 );
