@@ -1,0 +1,79 @@
+// Your Moon base in Account & settings (me-panel.js; Tom, 2026-12-11: the base should be a bigger part
+// of the game, with a home in the account section): the base's level and how near the next one is,
+// what's ready to collect, what it's paid today, the next build to aim for, and buttons to go there
+// or open the shop. Collecting still means driving there (base.js, moon-base.js).
+
+import { BASE, baseBlock, baseItem, levelNamed, levelOf, timeText } from './base-rules.js';
+import { coinText } from './coins-rules.js';
+
+// Into `root`: the summary for `owned` (a Set of ids) and `base` (base.js's baseNow(), or null).
+// go(): drop in at the garage; shop(): open the coin shop.
+export function renderBasePanel( root, { owned, base, go, shop } ) {
+
+	const level = levelOf( owned );
+	const share = level.next ? ( level.worth - level.from ) / ( level.next.from - level.from ) : 1;
+	const rows = ( base?.producers ?? [] ).map( one => {
+
+		const item = baseItem( one.id );
+		const have = Math.floor( one.stock );
+		const name = item.name.replace( /, .*/, '' );
+		const what = one.carrying ? 'A tank is on your car'
+			: one.drill ? have ? `${ have } tank${ have === 1 ? '' : 's' } ready` : `next tank in ${ timeText( ( 1 - one.stock % 1 ) / one.rate * 3600000 ) }`
+				: have ? `🪙 ${ coinText( have ) } ready` : 'growing';
+		return { icon: item.icon, name: item.crater === 'far' ? `${ name } (Deep crater)` : item.crater === 'near' ? `${ name } (East crater)` : name, what, ready: have >= 1 && ! one.carrying };
+
+	} );
+	// The next build: the cheapest one that can be bought now, else the first one a level up.
+	const left = BASE.filter( item => ! owned.has( item.id ) );
+	const next = left.filter( item => ! baseBlock( owned, item.id ) ).sort( ( a, b ) => a.price - b.price )[ 0 ]
+		?? left.filter( item => baseBlock( owned, item.id ) === 'level' ).sort( ( a, b ) => a.level - b.level || a.price - b.price )[ 0 ];
+
+	root.replaceChildren();
+	const head = element( 'div', 'base-level-row' );
+	head.append( element( 'span', 'base-badge', `${ level.icon } Lv ${ level.n } · ${ level.name }` ), element( 'span', 'small muted', `Built 🪙 ${ coinText( level.worth ) }` ) );
+	const bar = element( 'div', 'base-bar' );
+	const fill = element( 'i' );
+	fill.style.width = `${ Math.round( Math.min( 1, share ) * 100 ) }%`;
+	bar.append( fill );
+	root.append( head, bar, element( 'p', 'small muted base-to-next', level.next ? `🪙 ${ coinText( level.next.from - level.worth ) } more to build to reach ${ level.next.icon } ${ level.next.name }` : 'Your base is as big as it gets, for now.' ) );
+	if ( rows.length ) {
+
+		const list = element( 'ul', 'base-ready' );
+		for ( const row of rows ) {
+
+			const item = element( 'li', row.ready ? 'ready' : '' );
+			item.append( element( 'span', '', `${ row.icon } ${ row.name }` ), element( 'b', '', row.what ) );
+			list.append( item );
+
+		}
+
+		root.append( list, element( 'p', 'small', `Today the base has paid 🪙 ${ coinText( base.today ) } of 🪙 ${ coinText( base.cap ) }.` ) );
+
+	} else root.append( element( 'p', 'small', owned.size && base ? 'Nothing making coins yet.' : 'Build a greenhouse by your garage on the Moon and it grows coins while you\'re away.' ) );
+
+	if ( next ) {
+
+		const at = next.level && baseBlock( owned, next.id ) === 'level' ? levelNamed( next.level ) : null;
+		root.append( element( 'p', 'base-next small', `Next build: ${ next.icon } ${ next.name }, 🪙 ${ coinText( next.price ) }${ at ? ` (opens at ${ at.name })` : '' }` ) );
+
+	}
+
+	const buttons = element( 'div', 'base-buttons' );
+	const there = element( 'button', 'primary', '🌕 Go to my base' );
+	const open = element( 'button', '', '🪙 Base shop' );
+	there.type = open.type = 'button';
+	there.addEventListener( 'click', go );
+	open.addEventListener( 'click', shop );
+	buttons.append( there, open );
+	root.append( buttons );
+
+}
+
+function element( tag, className = '', text = '' ) {
+
+	const node = document.createElement( tag );
+	if ( className ) node.className = className;
+	if ( text ) node.textContent = text;
+	return node;
+
+}

@@ -111,7 +111,7 @@ describe( 'World Drive: live planes and waves', () => {
 		assert.equal( shown.length, 17 );
 		assert.equal( shown.find( p => p.hex === 'aad012' ).kind, 'heavy' );
 		assert.ok( shown.every( p => p.y > 0 || p.hex === 'aa931d' && p.y > - 60 ), JSON.stringify( shown ) );
-		// Each named by its airline and flight, and its aircraft; the nearest few (within 15 km) labelled.
+		// Each named by its airline and flight, and its aircraft; the nearest few (within 12 km) labelled.
 		const ual = shown.find( p => p.hex === 'aa931d' );
 		assert.equal( ual.name, 'United 97' );
 		assert.equal( ual.aircraft, 'Boeing 777-200' );
@@ -121,10 +121,10 @@ describe( 'World Drive: live planes and waves', () => {
 			const { livePlanes, camera } = window.drive;
 			const at = camera.getWorldPosition( livePlanes.shown[ 0 ].position.clone() );
 			const list = livePlanes.shown;
-			return [ list.filter( p => p.labelled ).length, list.filter( p => p.position.distanceTo( at ) < 15000 ).length ];
+			return [ list.filter( p => p.labelled ).length, list.filter( p => p.position.distanceTo( at ) < 12000 ).length ];
 
 		} );
-		assert.equal( labelled, Math.min( 6, near ), `${ labelled } labelled, ${ near } near` );
+		assert.equal( labelled, Math.min( 4, near ), `${ labelled } labelled, ${ near } near` );
 		const [ , planes ] = await chips( page );
 		assert.match( planes, /^✈ \d+ planes? nearby$/ );
 		await shot( page, 'planes-pad' );
@@ -226,8 +226,7 @@ describe( 'World Drive: live planes and waves', () => {
 		// Off the Earth it all goes.
 		await page.keyboard.press( 'KeyM' );
 		await page.waitForFunction( () => window.drive.mode === 'globe' );
-		// (Every feed's chip: the sky's, the quakes' and the rest beside the sea's and the planes'.)
-		assert.ok( ( await chips( page ) ).every( chip => chip === null ), JSON.stringify( await chips( page ) ) );
+		assert.ok( ( await chips( page ) ).every( c => c === null ), JSON.stringify( await chips( page ) ) );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 

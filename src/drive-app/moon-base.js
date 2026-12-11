@@ -1,7 +1,7 @@
-import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
+import { AdditiveBlending, Box3, CircleGeometry, ConeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
-import { CRATERS, HOME, baseItem, isDrill, timeText } from './base-rules.js';
+import { CRATERS, HOME, baseItem, isDrill, levelOf, timeText } from './base-rules.js';
 import { distance } from './finds-rules.js';
 import { WORLDS } from './worlds.js';
 import { hornAudio } from './horns.js';
@@ -53,7 +53,17 @@ const SPOTS = {
 	'base-refinery': { east: 58, north: - 80 },
 	'base-statue': { east: - 18, north: - 26 },
 	'base-shackleton': { crater: 'pole', reach: 16 },
+	// The base grows (since 2026-12-11): the Colony's and the Settlement's builds, further out.
+	'base-habitat': { east: - 85, north: - 30, heading: 90 },
+	'base-hauler': { east: 75, north: - 12, reach: 16 },
+	'base-lander': { east: - 100, north: - 120 },
+	'base-mass-driver': { east: 135, north: - 40, heading: 90 },
+	// The road: from in front of the garage to the East crater drill.
+	'base-road': { east: 20, north: - 30 },
 };
+// The road stops this far short of the drill (its ring is there), and is this wide.
+const ROAD_SHORT = 30;
+const ROAD_WIDE = 7;
 
 const at = ( east, north ) => ( { lat: HOME.lat + north / MOON_RADIUS / RAD, lon: HOME.lon + east / MOON_RADIUS / RAD / Math.cos( HOME.lat * RAD ) } );
 
@@ -61,7 +71,27 @@ export function spotOf( id ) {
 
 	const spot = SPOTS[ id ];
 	if ( ! spot ) return null;
-	return spot.crater ? { ...CRATERS[ spot.crater ], reach: spot.reach } : { ...at( spot.east, spot.north ), reach: spot.reach };
+	return spot.crater ? { ...CRATERS[ spot.crater ], reach: spot.reach } : { ...at( spot.east, spot.north ), reach: spot.reach, heading: spot.heading };
+
+}
+
+// Whether a place is within `within` m of the road to East crater (main.js keeps boulders off it).
+export function nearRoad( lat, lon, within = ROAD_WIDE ) {
+
+	const { east, north } = SPOTS[ 'base-road' ];
+	const [ e, n ] = offsetOf( CRATERS.near );
+	const [ x, y ] = offsetOf( { lat, lon } );
+	const dx = e - east, dy = n - north;
+	const length = Math.hypot( dx, dy );
+	const along = Math.max( 0, Math.min( length - ROAD_SHORT, ( ( x - east ) * dx + ( y - north ) * dy ) / length ) );
+	return Math.hypot( x - ( east + dx / length * along ), y - ( north + dy / length * along ) ) < within;
+
+}
+
+// A place's metres east and north of the garage.
+function offsetOf( { lat, lon } ) {
+
+	return [ ( lon - HOME.lon ) * RAD * MOON_RADIUS * Math.cos( HOME.lat * RAD ), ( lat - HOME.lat ) * RAD * MOON_RADIUS ];
 
 }
 
@@ -147,6 +177,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 
 			}
 
+			here?.animate?.( dt, t );
 			if ( here?.spin ) here.spin.rotation[ here.axis ] += dt * 3;
 			if ( here?.blink ) here.blink.visible = Math.sin( t * 4 ) > 0;
 			if ( state && here?.meter ) here.meter.show( state.producers.find( one => one.id === key ) );
@@ -166,9 +197,20 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		}
 
 		for ( const key of [ ...built.keys() ] ) if ( ! parts.has( key ) ) drop( key );
-		for ( const key of [ ...beams.keys() ] ) if ( ! parts.has( key ) ) dropBeam( key );
-		// A tank on the roof, driven into the garage's yard: sold.
+		for ( const key of [ ...beams.keys() ] ) if ( ! parts.has( key ) && key !== 'home' ) dropBeam( key );
+		// Over the garage: a green beam and your base's sign (with its level), to find it by from far off.
 		const home = distance( car, HOME, MOON_RADIUS );
+		const named = `${ levelOf( has ).n }`;
+		if ( home < BEAM_NEAR && ( ! beams.has( 'home' ) || beams.get( 'home' ).userData.named !== named ) ) {
+
+			dropBeam( 'home' );
+			beam( body, 'home', { ...HOME } );
+			beams.get( 'home' ).userData.named = named;
+
+		} else if ( home > BEAM_NEAR * 1.2 ) dropBeam( 'home' );
+		const homeSign = beams.get( 'home' )?.userData.sign;
+		if ( homeSign ) homeSign.visible = home > 120;
+		// A tank on the roof, driven into the garage's yard: sold.
 		if ( home > SELL + REARM ) armed.set( 'sell', true );
 		else if ( carrying.length && armed.get( 'sell' ) !== false && home < SELL && Math.abs( speed ) < SLOW ) {
 
@@ -191,6 +233,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		for ( const id of [ 'base-drill-near', 'base-drill-far', 'base-shackleton' ] ) if ( has.has( id ) ) parts.set( id, { spot: id, look: has.has( `${ id }-2` ) ? 'big' : id === 'base-shackleton' ? 'pole' : 'one' } );
 		if ( has.has( 'base-observatory' ) ) parts.set( 'base-observatory', { spot: 'base-observatory', look: 'one' } );
 		if ( has.has( 'base-refinery' ) ) parts.set( 'base-refinery', { spot: 'base-refinery', look: 'one' } );
+		for ( const id of [ 'base-habitat', 'base-hauler', 'base-lander', 'base-mass-driver', 'base-road' ] ) if ( has.has( id ) ) parts.set( id, { spot: id, look: 'one' } );
 		if ( has.has( 'base-statue' ) ) {
 
 			const ride = carNow();
@@ -212,13 +255,18 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 					: key === 'base-observatory' ? makeObservatory()
 						: key === 'base-refinery' ? makeRefinery()
 						: key === 'base-statue' ? makeStatue( statueOf.model )
-							: makeDrill( part.look );
+							: key === 'base-habitat' ? makeHabitat()
+								: key === 'base-hauler' ? makeHauler()
+									: key === 'base-lander' ? makeLanderPad()
+										: key === 'base-mass-driver' ? makeMassDriver()
+											: key === 'base-road' ? makeRoad( body, spot )
+												: makeDrill( part.look );
 		const { model, walls } = made;
-		placeOn( body, model, spot.lat, spot.lon, 180, - 0.05 );
+		placeOn( body, model, spot.lat, spot.lon, spot.heading ?? ( key === 'base-road' ? 0 : 180 ), - 0.05 );
 		body.group.add( model );
 		if ( walls ) {
 
-			placeOn( body, walls, spot.lat, spot.lon, 180, - 0.05 );
+			placeOn( body, walls, spot.lat, spot.lon, spot.heading ?? 180, - 0.05 );
 			colliders.add( walls );
 			body.group.add( colliders );
 
@@ -243,7 +291,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 
 		}
 
-		built.set( key, { model, walls, look: part.look, meter, zone, spin: made.spin, axis: made.axis, blink: made.blink } );
+		built.set( key, { model, walls, look: part.look, meter, zone, spin: made.spin, axis: made.axis, blink: made.blink, animate: made.animate } );
 
 	}
 
@@ -255,12 +303,13 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		model.add( light );
 		// "Your ice drill" over it, the same size on screen however far off.
 		const item = baseItem( key );
-		const sign = makeLabel( `${ item.icon } Your ${ key === 'base-shackleton' ? 'Shackleton drill' : 'ice drill' }`, { colour: GREEN_CSS } );
+		const level = levelOf( owned() );
+		const sign = makeLabel( key === 'home' ? `${ level.icon } Your Moon base · ${ level.name }` : `${ item.icon } Your ${ key === 'base-shackleton' ? 'Shackleton drill' : 'ice drill' }`, { colour: GREEN_CSS } );
 		sign.material.sizeAttenuation = false;
 		// Over the crater's rim and any hill between: it's a label.
 		sign.material.depthTest = false;
 		sign.renderOrder = 10;
-		sign.scale.set( 0.44, 0.11, 1 );
+		sign.scale.set( 0.34, 0.085, 1 );
 		sign.position.y = 45;
 		model.add( sign );
 		model.userData.sign = sign;
@@ -938,6 +987,279 @@ export function makeCarTanks( n ) {
 	}
 
 	return group;
+
+}
+
+// --- The base grows (since 2026-12-11): the Colony's and the Settlement's builds. ---
+
+const lit = () => new MeshBasicMaterial( { color: 0xffd98a } );
+const unlit = () => new MeshBasicMaterial( { color: 0x34404f } );
+const white = () => new MeshStandardMaterial( { color: 0xeef0f3, roughness: 0.5, metalness: 0.25 } );
+const orangePaint = () => new MeshStandardMaterial( { color: 0xf07a1a, roughness: 0.55, metalness: 0.25 } );
+// A steady pattern of lit windows (the same every time it's built).
+const litAt = i => ( i * 7 + 3 ) % 10 < 7;
+
+// The habitat block: three living modules stacked on their sides, windows lit, a mast and a dish.
+export function makeHabitat() {
+
+	const model = new Group();
+	model.name = 'moon-base-habitat';
+	const shell = white(), band = orangePaint(), steel = metal(), on = lit(), off = unlit();
+	[ [ 4, 26 ], [ 12, 20 ], [ 20, 14 ] ].forEach( ( [ y, long ], n ) => {
+
+		const hab = cylinder( 4, 4, long, shell, 28 );
+		hab.rotation.z = Math.PI / 2;
+		hab.position.y = y;
+		model.add( hab );
+		for ( const end of [ - 1, 1 ] ) {
+
+			const ring = cylinder( 4.3, 4.3, 0.6, band, 28 );
+			ring.rotation.z = Math.PI / 2;
+			ring.position.set( end * ( long / 2 - 0.3 ), y, 0 );
+			model.add( ring );
+
+		}
+
+		for ( let i = 0; i < long / 3 - 1; i ++ ) for ( const side of [ - 1, 1 ] ) model.add( box( 1.2, 0.9, 0.2, litAt( i + n * 5 + ( side > 0 ? 2 : 0 ) ) ? on : off, - long / 2 + 2.5 + i * 3, y + 0.6, side * 3.95 ) );
+
+	} );
+	for ( const x of [ - 9, 9 ] ) for ( const z of [ - 3, 3 ] ) model.add( strut( [ x, 0, z ], [ x * 0.6, 20, z * 0.5 ], 0.5, steel ) );
+	model.add( cylinder( 2.2, 2.2, 24, steel, 12 ).translateX( 15 ).translateY( 12 ) );
+	const dish = new Mesh( new SphereGeometry( 4, 20, 8, 0, Math.PI * 2, 0, 0.9 ), new MeshStandardMaterial( { color: 0xf2f3f5, roughness: 0.4, side: DoubleSide } ) );
+	dish.position.set( 15, 27, 0 );
+	dish.rotation.x = - 0.9;
+	model.add( dish );
+	const lamp = new Mesh( new SphereGeometry( 0.4, 10, 8 ), new MeshBasicMaterial( { color: 0xff3a3a } ) );
+	lamp.position.set( 15, 24.6, 0 );
+	model.add( lamp );
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	walls.add( box( 27, 3, 9, hidden, 0, 1.5, 0 ), box( 5, 3, 5, hidden, 15, 1.5, 0 ) );
+	return { model, walls, blink: lamp };
+
+}
+
+// The robo-hauler: a six-wheeled robot truck with two ice tanks, parked in its lit bay.
+export function makeHauler() {
+
+	const model = new Group();
+	model.name = 'moon-base-hauler';
+	model.add( cylinder( 9, 9.5, 0.4, new MeshStandardMaterial( { color: 0x55595f, roughness: 0.9 } ), 36 ).translateY( 0.2 ) );
+	const stripe = new Mesh( new RingGeometry( 7.6, 8.4, 40 ), new MeshBasicMaterial( { color: 0xffd23f } ) );
+	stripe.rotation.x = - Math.PI / 2;
+	stripe.position.y = 0.45;
+	model.add( stripe );
+	const truck = new Group();
+	const body = new MeshStandardMaterial( { color: 0xe6e8ec, roughness: 0.5, metalness: 0.3 } );
+	const tyre = new MeshStandardMaterial( { color: 0x23262c, roughness: 0.9 } );
+	truck.add( box( 3.4, 1, 8.4, dark(), 0, 1.4, 0 ) );
+	truck.add( box( 3.2, 2, 2.4, body, 0, 2.9, - 3 ) );
+	truck.add( box( 3, 0.9, 0.15, new MeshBasicMaterial( { color: 0x9ff3ff } ), 0, 3.2, - 4.23 ) );
+	for ( const z of [ - 3, 0, 3 ] ) for ( const x of [ - 1.8, 1.8 ] ) {
+
+		const wheel = cylinder( 0.9, 0.9, 0.7, tyre, 16 );
+		wheel.rotation.z = Math.PI / 2;
+		wheel.position.set( x, 0.95, z );
+		truck.add( wheel );
+
+	}
+
+	const ice = new MeshStandardMaterial( { color: 0xbfeaff, emissive: 0x2a7fa8, emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.1 } );
+	for ( const z of [ 0.3, 2.9 ] ) {
+
+		const tank = cylinder( 1.1, 1.1, 2.6, ice, 18 );
+		tank.rotation.z = Math.PI / 2;
+		tank.position.set( 0, 3, z );
+		truck.add( tank );
+
+	}
+
+	const lamp = new Mesh( new SphereGeometry( 0.3, 10, 8 ), new MeshBasicMaterial( { color: 0xffa21a } ) );
+	lamp.position.set( 0, 4.05, - 3 );
+	truck.add( lamp );
+	model.add( truck );
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	walls.add( box( 3.6, 3, 8.6, hidden, 0, 1.5, 0 ) );
+	// Parked, it sways gently on its springs.
+	const animate = ( dt, t ) => {
+
+		truck.position.y = Math.sin( t * 1.3 ) * 0.04;
+
+	};
+	return { model, walls, meterAt: 8, blink: lamp, animate };
+
+}
+
+// The landing pad: a round pad with a gold H and lights round its edge, and a lander parked on it.
+export function makeLanderPad() {
+
+	const model = new Group();
+	model.name = 'moon-base-lander';
+	model.add( cylinder( 20, 21, 0.6, new MeshStandardMaterial( { color: 0x55595f, roughness: 0.9 } ), 48 ).translateY( 0.3 ) );
+	const gold = new MeshBasicMaterial( { color: 0xffd23f } );
+	const ring = new Mesh( new RingGeometry( 14, 15.5, 48 ), gold );
+	ring.rotation.x = - Math.PI / 2;
+	ring.position.y = 0.66;
+	model.add( ring );
+	model.add( box( 2, 0.1, 10, gold, - 3.5, 0.66, 9 ), box( 2, 0.1, 10, gold, 3.5, 0.66, 9 ), box( 5, 0.1, 2, gold, 0, 0.66, 9 ) );
+	const lights = [];
+	for ( let i = 0; i < 16; i ++ ) {
+
+		const a = i / 16 * Math.PI * 2;
+		const light = new Mesh( new SphereGeometry( 0.35, 8, 6 ), new MeshBasicMaterial( { color: i % 2 ? 0x5dff7a : 0xff3a3a } ) );
+		light.position.set( Math.cos( a ) * 19.5, 0.9, Math.sin( a ) * 19.5 );
+		model.add( light );
+		lights.push( light );
+
+	}
+
+	const lander = new Group();
+	const foil = new MeshStandardMaterial( { color: 0xd8a838, metalness: 0.9, roughness: 0.3, emissive: 0x2a1800 } );
+	const steel = metal();
+	lander.add( cylinder( 3.2, 3.2, 3, foil, 8 ).translateY( 4.5 ) );
+	lander.add( box( 4.5, 3.5, 4, white(), 0, 7.7, 0 ) );
+	lander.add( box( 1.2, 0.8, 0.2, new MeshBasicMaterial( { color: 0x9ff3ff } ), 0, 8.2, 2.05 ) );
+	lander.add( new Mesh( new ConeGeometry( 1.4, 2, 14, 1, true ), dark() ).translateY( 2.2 ) );
+	for ( let i = 0; i < 4; i ++ ) {
+
+		const a = i / 4 * Math.PI * 2 + Math.PI / 4;
+		const foot = [ Math.cos( a ) * 6, 0.9, Math.sin( a ) * 6 ];
+		lander.add( strut( [ Math.cos( a ) * 2.6, 4.5, Math.sin( a ) * 2.6 ], foot, 0.2, steel ) );
+		lander.add( cylinder( 0.8, 0.8, 0.2, steel, 12 ).translateX( foot[ 0 ] ).translateY( 0.75 ).translateZ( foot[ 2 ] ) );
+
+	}
+
+	lander.position.z = - 5;
+	model.add( lander );
+	// The edge lights chase round.
+	const animate = ( dt, t ) => {
+
+		const at = Math.floor( t * 8 ) % lights.length;
+		lights.forEach( ( light, i ) => light.visible = ( i - at + lights.length ) % lights.length > 2 );
+
+	};
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	walls.add( box( 8, 3, 8, hidden, 0, 1.5, - 5 ) );
+	return { model, walls, animate };
+
+}
+
+// The mass driver: a 170 m launch rail rising on pylons, glowing coils along it, and a loader with
+// ice canisters at its foot. Every LAUNCH_EVERY s a canister races up the rail and off the Moon.
+const LAUNCH_EVERY = 14;
+export function makeMassDriver() {
+
+	const model = new Group();
+	model.name = 'moon-base-mass-driver';
+	const L = 170, rise = 0.24, steel = metal();
+	const coil = new MeshBasicMaterial( { color: 0x6fd8ff } );
+	const coils = [];
+	for ( let i = 0; i <= 17; i ++ ) {
+
+		const z = - i * 10, y = 3 + i * 10 * rise;
+		model.add( strut( [ - 3, 0, z ], [ - 1.5, y, z ], 0.5, steel ), strut( [ 3, 0, z ], [ 1.5, y, z ], 0.5, steel ) );
+		const ring = new Mesh( new TorusGeometry( 2.6, 0.35, 8, 20 ), i % 2 ? coil : steel );
+		ring.position.set( 0, y + 2, z );
+		ring.rotation.x = - Math.atan( rise );
+		model.add( ring );
+		if ( i % 2 ) coils.push( ring );
+
+	}
+
+	model.add( strut( [ 0, 3, 0 ], [ 0, 3 + L * rise, - L ], 0.6, dark() ) );
+	model.add( strut( [ - 1.4, 3.6, 0 ], [ - 1.4, 3.6 + L * rise, - L ], 0.25, steel ), strut( [ 1.4, 3.6, 0 ], [ 1.4, 3.6 + L * rise, - L ], 0.25, steel ) );
+	model.add( box( 14, 8, 12, white(), 0, 4, 8 ), box( 14.4, 1, 12.4, orangePaint(), 0, 8.4, 8 ) );
+	const ice = new MeshStandardMaterial( { color: 0xbfeaff, emissive: 0x2a7fa8, emissiveIntensity: 0.4, roughness: 0.15, metalness: 0.1 } );
+	for ( let i = 0; i < 4; i ++ ) {
+
+		const can = cylinder( 1, 1, 3, ice, 14 );
+		can.rotation.x = Math.PI / 2;
+		can.position.set( - 4.5 + i * 3, 1, 17 );
+		model.add( can );
+
+	}
+
+	// The canister in flight, and its glow.
+	const shot = new Group();
+	const can = cylinder( 1, 1, 3, new MeshBasicMaterial( { color: 0xdff6ff } ), 14 );
+	can.rotation.x = Math.PI / 2;
+	const trail = new Mesh( new ConeGeometry( 1, 24, 10, 1, true ), new MeshBasicMaterial( { color: 0x6fd8ff, transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false } ) );
+	trail.rotation.x = - Math.PI / 2;
+	trail.position.z = 13;
+	shot.add( can, trail );
+	shot.rotation.x = Math.atan( rise );
+	shot.visible = false;
+	model.add( shot );
+	const animate = ( dt, t ) => {
+
+		// Up the rail in 1.2 s, then on up and away for 4 s more.
+		const s = t % LAUNCH_EVERY;
+		shot.visible = s < 5.2;
+		const along = s < 1.2 ? ( s / 1.2 ) ** 2 * L : L + ( s - 1.2 ) * 300;
+		shot.position.set( 0, 5 + along * rise, - along );
+		for ( const ring of coils ) ring.material.color.setHex( s < 1.2 ? 0xd8f6ff : 0x6fd8ff );
+
+	};
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	walls.add( box( 14, 3, 12, hidden, 0, 1.5, 8 ) );
+	return { model, walls, animate };
+
+}
+
+// The road to East crater: a paved strip on the ground from in front of the garage to the drill, with
+// lamps along it. Built in the frame of its start (`spot`, heading 0: +x east, -z north), each point
+// on the ground under it and the Moon's curve allowed for.
+export function makeRoad( body, spot ) {
+
+	const model = new Group();
+	model.name = 'moon-base-road';
+	const h0 = body.heightAt( spot.lat, spot.lon ) ?? 0;
+	const [ e0, n0 ] = offsetOf( spot );
+	const [ e1, n1 ] = offsetOf( CRATERS.near );
+	const length = Math.hypot( e1 - e0, n1 - n0 ) - ROAD_SHORT;
+	const ux = ( e1 - e0 ) / ( length + ROAD_SHORT ), uy = ( n1 - n0 ) / ( length + ROAD_SHORT );
+	const ground = ( east, north ) => {
+
+		const lat = spot.lat + north / MOON_RADIUS / RAD, lon = spot.lon + east / MOON_RADIUS / RAD / Math.cos( spot.lat * RAD );
+		return ( body.heightAt( lat, lon ) ?? h0 ) - h0 - ( east * east + north * north ) / ( 2 * MOON_RADIUS );
+
+	};
+	const points = [], index = [];
+	const steps = Math.ceil( length / 6 );
+	for ( let i = 0; i <= steps; i ++ ) {
+
+		const along = i / steps * length;
+		for ( const side of [ - 1, 1 ] ) {
+
+			const east = ux * along + uy * side * ROAD_WIDE / 2, north = uy * along - ux * side * ROAD_WIDE / 2;
+			points.push( east, ground( east, north ) + 0.15, - north );
+
+		}
+
+		if ( i < steps ) index.push( i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2 );
+
+	}
+
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( points ), 3 ) );
+	geometry.setIndex( index );
+	geometry.computeVertexNormals();
+	model.add( new Mesh( geometry, new MeshStandardMaterial( { color: 0x4a4d53, roughness: 0.95, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2 } ) ) );
+	const pole = metal(), bulb = new MeshBasicMaterial( { color: 0xffe9a8 } );
+	for ( let along = 20, n = 0; along < length; along += 60, n ++ ) {
+
+		const side = n % 2 ? 1 : - 1;
+		const east = ux * along + uy * side * ( ROAD_WIDE / 2 + 1.2 ), north = uy * along - ux * side * ( ROAD_WIDE / 2 + 1.2 );
+		const y = ground( east, north );
+		model.add( cylinder( 0.15, 0.2, 6, pole, 6 ).translateX( east ).translateY( y + 3 ).translateZ( - north ) );
+		model.add( new Mesh( new SphereGeometry( 0.5, 8, 6 ), bulb ).translateX( east ).translateY( y + 6.2 ).translateZ( - north ) );
+
+	}
+
+	return { model };
 
 }
 

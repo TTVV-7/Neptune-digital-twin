@@ -10,6 +10,7 @@ export function coinWhy( reason ) {
 		case 'owned': return 'You have that already.';
 		case 'full': return `You have ${ DRIVES_HELD } bonus Earth drives waiting already. Use one first.`;
 		case 'needs': return 'Build what it needs first.';
+		case 'level': return 'Your base isn\'t big enough for that yet: build more to level it up.';
 		case 'cap': return 'The Moon market has bought all it will today. What\'s left waits in storage till tomorrow (UTC).';
 		case 'early': return 'That tank can\'t have got home that fast. Drive it back to your garage.';
 		case 'empty': return 'Nothing to collect yet.';

@@ -13,7 +13,7 @@
 // Each answers the base's state after it, with what it did (got: { coins, units }).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { BASE_DAY_CAP, PRODUCERS, baseItem, clockAfter, dayOf, harvest, haulMs, producerOf, stockOf } from '../../src/drive-app/base-rules.js';
+import { PRODUCERS, baseItem, capOf, clockAfter, dayOf, harvest, haulMs, producerOf, stockOf } from '../../src/drive-app/base-rules.js';
 import { authenticate, credentials, database } from './players.js';
 import { MINE, limitCoins } from './coins.js';
 
@@ -58,7 +58,7 @@ export async function collectBase( { request, env, now } ) {
 		SELECT p.id, ?2, ?3, ?4, ?5, ?6, ?7, ?8 FROM players p WHERE p.id = ?1
 		AND COALESCE( ( SELECT MAX( t.id ) FROM base_takes t WHERE t.building = ?2 AND t.player_id IN ${ MINE( 'p' ) } ), 0 ) = ?9
 		AND ( SELECT COALESCE( SUM( t.coins ), 0 ) FROM base_takes t WHERE t.day = ?7 AND t.player_id IN ${ MINE( 'p' ) } ) + ?6 <= ?10` )
-		.bind( id, building, Math.round( clock ), now, units, coins, day, producer.drill ? null : now, producer.last, BASE_DAY_CAP ).run();
+		.bind( id, building, Math.round( clock ), now, units, coins, day, producer.drill ? null : now, producer.last, base.cap ).run();
 	if ( result.meta?.changes !== 1 ) refuse( 'busy', 'That was collected just now', await baseOf( db, id, now ) );
 	return json( { ...await baseOf( db, id, now ), got: { building, units, coins } } );
 
@@ -79,7 +79,7 @@ export async function sellBase( { request, env, now } ) {
 	const day = dayOf( now );
 	const result = await db.prepare( `UPDATE base_takes SET sold_at = ?2, coins = ?3, day = ?4 WHERE id = ?1 AND sold_at IS NULL
 		AND ( SELECT COALESCE( SUM( t.coins ), 0 ) FROM base_takes t, players p WHERE p.id = ?5 AND t.day = ?4 AND t.player_id IN ${ MINE( 'p' ) } ) + ?3 <= ?6` )
-		.bind( producer.carrying.row, now, coins, day, id, BASE_DAY_CAP ).run();
+		.bind( producer.carrying.row, now, coins, day, id, base.cap ).run();
 	if ( result.meta?.changes !== 1 ) refuse( 'busy', 'That was sold just now', await baseOf( db, id, now ) );
 	return json( { ...await baseOf( db, id, now ), got: { building: item.id, units: 1, coins } } );
 
@@ -112,7 +112,7 @@ export async function baseOf( db, id, now ) {
 
 	}
 
-	return { now, day, cap: BASE_DAY_CAP, today: today.results[ 0 ]?.coins ?? 0, producers };
+	return { now, day, cap: capOf( owned ), today: today.results[ 0 ]?.coins ?? 0, producers };
 
 }
 

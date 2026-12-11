@@ -19,6 +19,7 @@
 
 import { HttpError, isObject, json, readJson, sha256Hex } from '../http.js';
 import { COIN_XP, DRIVES_HELD, EARTH_DRIVE, itemOf, once } from '../../src/drive-app/coins-rules.js';
+import { baseBlock } from '../../src/drive-app/base-rules.js';
 import { authenticate, credentials, database, secretOk } from './players.js';
 import { xpOf } from './progress.js';
 
@@ -58,6 +59,15 @@ export async function buyWithCoins( { request, env, now } ) {
 	// Bought only if the balance covers it and, for what's had once, none of the account's players
 	// has it (the index keeps each player to one row of it as well); a drive only while fewer than
 	// DRIVES_HELD are waiting.
+	// A build of a higher base level than the base has reached: refused (what's spent on the base only
+	// grows, so reading it first is safe).
+	if ( item.kind === 'base' && item.level ) {
+
+		const before = await stateOf( db, id );
+		if ( baseBlock( new Set( before.owned ), item.id ) === 'level' ) throw new HttpError( 409, 'Your base isn\'t big enough for that yet', { reason: 'level', ...before } );
+
+	}
+
 	const needs = item.kind === 'base' && item.needs ? ` AND EXISTS ( SELECT 1 FROM coin_buys b WHERE b.item = '${ item.needs }' AND b.player_id IN ${ MINE( 'p' ) } )` : '';
 	const which = once( item.id )
 		? `NOT EXISTS ( SELECT 1 FROM coin_buys b WHERE b.item = ?2 AND b.player_id IN ${ MINE( 'p' ) } )`
