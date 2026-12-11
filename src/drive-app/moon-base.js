@@ -1,14 +1,19 @@
-import { AdditiveBlending, Box3, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
+import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { CRATERS, HOME, baseItem, isDrill, timeText } from './base-rules.js';
 import { distance } from './finds-rules.js';
 import { WORLDS } from './worlds.js';
+import { hornAudio } from './horns.js';
+import { engineSoundOn } from './engine-sound.js';
 
 // Your Moon base, drawn (docs/world-drive.md, "Your Moon base"; base-rules.js, base.js): what's
 // bought of it stands on the plain round your garage (home-garage.js), and the ice drills out in
-// their craters with a beam of light over each to find them by. Each producer has a meter over it
-// (what it's made, and how long till it's full). Driving up to one, slowly, collects it (onReach):
+// their craters with a green beam and a "Your ice drill" sign over each to find them by (green, so
+// they're never taken for a Discovery's gold or cyan beacon, finds.js). Each producer has a meter over
+// it (what it's made, and how long till it's full) and a green ring on the ground round where it's
+// collected: bright and pulsing once there's something in it, faint while empty. Driving into the
+// ring, slowly, collects it (onReach), and pop() throws coins up out of it with a chime:
 // a harvest, or a tank of ice, which rides on the car's roof (setCarrying) until it's driven into
 // the garage's yard and sold (onReach( 'sell' )).
 //
@@ -28,16 +33,26 @@ const SLOW = 8;
 const REARM = 20;
 // Selling ice: within SELL m of the garage's middle (its yard and pad).
 const SELL = 26;
+// The base's own colour (its rings, beams and signs): a green no Discovery uses.
+const GREEN = 0x5dff7a;
+const GREEN_CSS = '#5dff7a';
+// A drill's sign is hidden within SIGN_NEAR m (its meter says it all there).
+const SIGN_NEAR = 70;
 
 // Where each thing stands (m east and north of the garage's middle) and how near counts as reached.
 const SPOTS = {
 	// All on the flat ground in front of (south of) the garage, either side of where "Go to my garage"
 	// drops in (the garage's back is on a crater's rim).
-	'base-greenhouse': { east: - 36, north: - 62, reach: 18 },
-	'base-helium': { east: 46, north: - 40, reach: 14 },
-	'base-solar': { east: 0, north: - 100 },
+	'base-greenhouse': { east: - 36, north: - 62, reach: 27 },
+	'base-helium': { east: 46, north: - 40, reach: 18 },
+	'base-solar': { east: 20, north: - 105 },
 	'base-drill-near': { crater: 'near', reach: 16 },
 	'base-drill-far': { crater: 'far', reach: 16 },
+	// The late game: an observatory out east, a gold statue beside the pad, and Shackleton's drill.
+	'base-observatory': { east: 90, north: - 70 },
+	'base-refinery': { east: 58, north: - 80 },
+	'base-statue': { east: - 18, north: - 26 },
+	'base-shackleton': { crater: 'pole', reach: 16 },
 };
 
 const at = ( east, north ) => ( { lat: HOME.lat + north / MOON_RADIUS / RAD, lon: HOME.lon + east / MOON_RADIUS / RAD / Math.cos( HOME.lat * RAD ) } );
@@ -51,14 +66,20 @@ export function spotOf( id ) {
 }
 
 // bodyOf( id ): a world's body; owned(): the ids bought (coins.js); base(): base.js's baseNow();
-// carObject(): the car's pivot (to carry a tank on) or null; onReach( id ): a producer reached, or
-// 'sell' with a tank on the car at the garage.
-export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => null, carObject = () => null, onReach = () => {} } ) {
+// carObject(): the car's pivot (to carry a tank on) or null; car(): { id, model } of the ride driven
+// (the gold statue's), or null; onReach( id ): a producer reached, or 'sell' with a tank on the car
+// at the garage.
+export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => null, carObject = () => null, car: carNow = () => null, onReach = () => {} } ) {
+
+	// The statue's ride: the last one driven here (kept, so it stays put while the car's away).
+	let statueOf = null;
 
 	let world = null;
 	const built = new Map();
 	const beams = new Map();
 	const armed = new Map();
+	// The pops (pop()): coins and "+N" flying up after a collection.
+	const pops = [];
 	const colliders = new Group();
 	colliders.name = 'moon-base-colliders';
 	let since = 1;
@@ -70,6 +91,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		if ( id === world ) return;
 		for ( const key of [ ...built.keys() ] ) drop( key );
 		for ( const key of [ ...beams.keys() ] ) dropBeam( key );
+		for ( const one of pops.splice( 0 ) ) dispose( one.model );
 		world = id;
 		armed.clear();
 
@@ -79,6 +101,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 	function update( dt, car, speed = 0 ) {
 
 		const t = performance.now() / 1000;
+		movePops( dt );
 		if ( world !== HOME.world || ! car ) return;
 		const body = bodyOf( world );
 		if ( body?.heightAt( HOME.lat, HOME.lon ) == null ) return;
@@ -98,10 +121,32 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 
 				if ( d < BEAM_NEAR && ! beams.has( key ) ) beam( body, key, spot );
 				else if ( d > BEAM_NEAR * 1.2 && beams.has( key ) ) dropBeam( key );
+				const sign = beams.get( key )?.userData.sign;
+				if ( sign ) sign.visible = d > SIGN_NEAR;
 
 			}
 
 			const here = built.get( key );
+			if ( state && here?.zone ) {
+
+				const one = state.producers.find( producer => producer.id === key );
+				here.zone.userData.ready = !! one && ! one.carrying && one.stock >= 1;
+				here.zone.visible = ! one?.carrying;
+
+			}
+
+			if ( here?.zone ) {
+
+				const ready = here.zone.userData.ready;
+				const [ edge, fill ] = here.zone.children;
+				const pulse = ready ? 0.5 + 0.5 * Math.sin( t * 5 ) : 0;
+				edge.material.color.setHex( ready ? GREEN : 0xbfc6d2 );
+				edge.material.opacity = ready ? 0.65 + 0.35 * pulse : 0.28;
+				fill.material.color.setHex( ready ? GREEN : 0xbfc6d2 );
+				fill.material.opacity = ready ? 0.12 + 0.14 * pulse : 0.05;
+
+			}
+
 			if ( here?.spin ) here.spin.rotation[ here.axis ] += dt * 3;
 			if ( here?.blink ) here.blink.visible = Math.sin( t * 4 ) > 0;
 			if ( state && here?.meter ) here.meter.show( state.producers.find( one => one.id === key ) );
@@ -140,10 +185,20 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 	function partsOf( has ) {
 
 		const parts = new Map();
-		if ( has.has( 'base-greenhouse' ) ) parts.set( 'base-greenhouse', { spot: 'base-greenhouse', look: has.has( 'base-dome' ) ? 'big' : 'small' } );
-		if ( has.has( 'base-helium' ) ) parts.set( 'base-helium', { spot: 'base-helium', look: 'one' } );
+		if ( has.has( 'base-greenhouse' ) ) parts.set( 'base-greenhouse', { spot: 'base-greenhouse', look: has.has( 'base-ring' ) ? 'ring' : has.has( 'base-dome' ) ? 'big' : 'small' } );
+		if ( has.has( 'base-helium' ) ) parts.set( 'base-helium', { spot: 'base-helium', look: has.has( 'base-helium-2' ) ? 'twin' : 'one' } );
 		if ( has.has( 'base-solar' ) ) parts.set( 'base-solar', { spot: 'base-solar', look: has.has( 'base-solar-farm' ) ? 'farm' : 'panels' } );
-		for ( const id of [ 'base-drill-near', 'base-drill-far' ] ) if ( has.has( id ) ) parts.set( id, { spot: id, look: 'one' } );
+		for ( const id of [ 'base-drill-near', 'base-drill-far', 'base-shackleton' ] ) if ( has.has( id ) ) parts.set( id, { spot: id, look: has.has( `${ id }-2` ) ? 'big' : id === 'base-shackleton' ? 'pole' : 'one' } );
+		if ( has.has( 'base-observatory' ) ) parts.set( 'base-observatory', { spot: 'base-observatory', look: 'one' } );
+		if ( has.has( 'base-refinery' ) ) parts.set( 'base-refinery', { spot: 'base-refinery', look: 'one' } );
+		if ( has.has( 'base-statue' ) ) {
+
+			const ride = carNow();
+			if ( ride?.model && ride.id !== statueOf?.id ) statueOf = { id: ride.id, model: ride.model };
+			if ( statueOf ) parts.set( 'base-statue', { spot: 'base-statue', look: statueOf.id } );
+
+		}
+
 		return parts;
 
 	}
@@ -151,10 +206,13 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 	function build( body, key, part, spot ) {
 
 		drop( key );
-		const made = key === 'base-greenhouse' ? makeGreenhouse( part.look === 'big' )
-			: key === 'base-helium' ? makeHarvester()
+		const made = key === 'base-greenhouse' ? makeGreenhouse( part.look !== 'small', part.look === 'ring' )
+			: key === 'base-helium' ? makeHarvester( part.look === 'twin' )
 				: key === 'base-solar' ? makeSolar( part.look === 'farm' )
-					: makeDrill();
+					: key === 'base-observatory' ? makeObservatory()
+						: key === 'base-refinery' ? makeRefinery()
+						: key === 'base-statue' ? makeStatue( statueOf.model )
+							: makeDrill( part.look );
 		const { model, walls } = made;
 		placeOn( body, model, spot.lat, spot.lon, 180, - 0.05 );
 		body.group.add( model );
@@ -176,16 +234,36 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 
 		}
 
-		built.set( key, { model, walls, look: part.look, meter, spin: made.spin, axis: made.axis, blink: made.blink } );
+		// The ring round where it's collected.
+		let zone = null;
+		if ( spot.reach && baseItem( key )?.makes ) {
+
+			zone = makeZone( body, spot, spot.reach );
+			body.group.add( zone );
+
+		}
+
+		built.set( key, { model, walls, look: part.look, meter, zone, spin: made.spin, axis: made.axis, blink: made.blink } );
 
 	}
 
 	function beam( body, key, spot ) {
 
 		const model = new Group();
-		const light = new Mesh( new CylinderGeometry( 2, 2, 400, 16, 1, true ), new MeshBasicMaterial( { color: 0x7fd8ff, transparent: true, opacity: 0.22, blending: AdditiveBlending, depthWrite: false, side: DoubleSide } ) );
+		const light = new Mesh( new CylinderGeometry( 2, 2, 400, 12, 1, true ), new MeshBasicMaterial( { color: GREEN, transparent: true, opacity: 0.45, blending: AdditiveBlending, depthWrite: false, side: DoubleSide } ) );
 		light.position.y = 200;
 		model.add( light );
+		// "Your ice drill" over it, the same size on screen however far off.
+		const item = baseItem( key );
+		const sign = makeLabel( `${ item.icon } Your ${ key === 'base-shackleton' ? 'Shackleton drill' : 'ice drill' }`, { colour: GREEN_CSS } );
+		sign.material.sizeAttenuation = false;
+		// Over the crater's rim and any hill between: it's a label.
+		sign.material.depthTest = false;
+		sign.renderOrder = 10;
+		sign.scale.set( 0.44, 0.11, 1 );
+		sign.position.y = 45;
+		model.add( sign );
+		model.userData.sign = sign;
 		placeOn( body, model, spot.lat, spot.lon, 0, 0 );
 		model.name = `moon-base-beam-${ key }`;
 		body.group.add( model );
@@ -208,8 +286,83 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		if ( ! here ) return;
 		dispose( here.model );
 		if ( here.walls ) dispose( here.walls );
+		if ( here.zone ) dispose( here.zone );
 		built.delete( key );
 		if ( ! colliders.children.length ) colliders.removeFromParent();
+
+	}
+
+	// A collection, shown: `text` (such as "+12 🪙") rising out of building `id` ('sell': the
+	// garage's yard) with a burst of coins, and a chime.
+	function pop( id, text, { coins = 12 } = {} ) {
+
+		chime();
+		const body = bodyOf( world );
+		const spot = id === 'sell' ? { ...HOME } : spotOf( id );
+		if ( world !== HOME.world || ! body || ! spot ) return;
+		const model = new Group();
+		model.name = 'moon-base-pop';
+		// Over the car, where the camera is looking (else over the building).
+		const car = carObject();
+		let from = ( built.get( id )?.meter?.sprite.position.y ?? 6 ) + 3;
+		if ( car ) {
+
+			body.group.updateWorldMatrix( true, false );
+			model.position.copy( body.group.worldToLocal( car.getWorldPosition( new Vector3() ) ) );
+			model.quaternion.copy( body.group.getWorldQuaternion( new Quaternion() ).invert().multiply( car.getWorldQuaternion( new Quaternion() ) ) );
+			from = 3.5;
+
+		} else placeOn( body, model, spot.lat, spot.lon, 0, 0 );
+		const words = makeLabel( text, { colour: '#ffd23f', size: 96, plain: true } );
+		words.scale.set( car ? 6 : 10, car ? 1.5 : 2.5, 1 );
+		words.position.y = from;
+		// (With the car there, main.js's pop on the screen says it.)
+		words.visible = ! car;
+		model.add( words );
+		const coin = coinTexture();
+		const flying = [];
+		for ( let n = 0; n < coins; n ++ ) {
+
+			const one = new Sprite( new SpriteMaterial( { map: coin, depthWrite: false, transparent: true } ) );
+			one.scale.setScalar( car ? 0.45 : 1.4 );
+			one.position.set( 0, from - 2, 0 );
+			const a = Math.random() * Math.PI * 2, out = car ? 0.5 + Math.random() * 1.5 : 3 + Math.random() * 5;
+			one.userData.v = new Vector3( Math.cos( a ) * out, ( car ? 5 : 9 ) + Math.random() * 5, Math.sin( a ) * out );
+			model.add( one );
+			flying.push( one );
+
+		}
+
+		body.group.add( model );
+		pops.push( { model, words, flying, coin, age: 0, from } );
+
+	}
+
+	function movePops( dt ) {
+
+		for ( const one of [ ...pops ] ) {
+
+			one.age += dt;
+			const left = 1 - one.age / 2.4;
+			one.words.position.y = one.from + one.age * 1.5;
+			one.words.material.opacity = Math.min( 1, left * 2.5 );
+			for ( const coin of one.flying ) {
+
+				coin.userData.v.y -= 9 * dt;
+				coin.position.addScaledVector( coin.userData.v, dt );
+				coin.material.opacity = Math.min( 1, left * 2.5 );
+
+			}
+
+			if ( left <= 0 ) {
+
+				dispose( one.model );
+				one.coin.dispose();
+				pops.splice( pops.indexOf( one ), 1 );
+
+			}
+
+		}
 
 	}
 
@@ -246,6 +399,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		setWorld,
 		update,
 		setCarrying,
+		pop,
 		colliders,
 		// What's built now (the tests).
 		get built() {
@@ -262,10 +416,136 @@ function dispose( object ) {
 	object.removeFromParent();
 	object.traverse( child => {
 
+		// The statue's geometry is the car's own (shared), so it's left alone.
+		if ( child.userData.shared ) return;
 		child.geometry?.dispose();
 		if ( child.material?.map ) child.material.map.dispose();
 
 	} );
+
+}
+
+// The ring on the ground round where a producer is collected: a bright edge `reach` m out and a faint
+// band inside it, each point on the ground under it (the craters' floors aren't flat).
+function makeZone( body, spot, reach ) {
+
+	const model = new Group();
+	model.name = 'moon-base-zone';
+	placeOn( body, model, spot.lat, spot.lon, 0, 0 );
+	const h0 = body.heightAt( spot.lat, spot.lon ) ?? 0;
+	const band = ( outer, inner ) => {
+
+		const N = 72, points = [], index = [];
+		for ( let i = 0; i <= N; i ++ ) {
+
+			const a = i / N * Math.PI * 2;
+			for ( const r of [ outer, inner ] ) {
+
+				const east = Math.sin( a ) * r, north = Math.cos( a ) * r;
+				const lat = spot.lat + north / MOON_RADIUS / RAD, lon = spot.lon + east / MOON_RADIUS / RAD / Math.cos( spot.lat * RAD );
+				points.push( east, ( body.heightAt( lat, lon ) ?? h0 ) - h0 + 0.3, - north );
+
+			}
+
+			if ( i < N ) index.push( i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2 );
+
+		}
+
+		const geometry = new BufferGeometry();
+		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( points ), 3 ) );
+		geometry.setIndex( index );
+		return new Mesh( geometry, new MeshBasicMaterial( { color: GREEN, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide } ) );
+
+	};
+	model.add( band( reach, reach - 1.6 ), band( reach - 1.6, reach - 6 ) );
+	model.userData.ready = false;
+	return model;
+
+}
+
+// A sprite of `text`: on a dark rounded card edged in `colour`, or `plain` (just the words, outlined).
+function makeLabel( text, { colour = '#fff', size = 64, plain = false } = {} ) {
+
+	const canvas = document.createElement( 'canvas' );
+	canvas.width = 1024;
+	canvas.height = 256;
+	const ctx = canvas.getContext( '2d' );
+	ctx.font = `900 ${ size }px system-ui, sans-serif`;
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	if ( ! plain ) {
+
+		ctx.fillStyle = 'rgba( 10, 14, 26, 0.85 )';
+		ctx.strokeStyle = colour;
+		ctx.lineWidth = 10;
+		ctx.beginPath();
+		ctx.roundRect( 12, 48, 1000, 160, 40 );
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#fff';
+		ctx.fillText( text, 512, 130, 940 );
+
+	} else {
+
+		ctx.lineWidth = 14;
+		ctx.strokeStyle = 'rgba( 30, 18, 0, 0.9 )';
+		ctx.strokeText( text, 512, 130, 980 );
+		ctx.fillStyle = colour;
+		ctx.fillText( text, 512, 130, 980 );
+
+	}
+
+	const texture = new CanvasTexture( canvas );
+	texture.colorSpace = SRGBColorSpace;
+	return new Sprite( new SpriteMaterial( { map: texture, depthWrite: false, transparent: true } ) );
+
+}
+
+// A gold coin (for the pops).
+function coinTexture() {
+
+	const canvas = document.createElement( 'canvas' );
+	canvas.width = canvas.height = 64;
+	const ctx = canvas.getContext( '2d' );
+	ctx.fillStyle = '#ffd23f';
+	ctx.strokeStyle = '#b07a00';
+	ctx.lineWidth = 6;
+	ctx.beginPath();
+	ctx.arc( 32, 32, 26, 0, Math.PI * 2 );
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = '#fff3b0';
+	ctx.beginPath();
+	ctx.arc( 25, 24, 7, 0, Math.PI * 2 );
+	ctx.fill();
+	const texture = new CanvasTexture( canvas );
+	texture.colorSpace = SRGBColorSpace;
+	return texture;
+
+}
+
+// A bright two-note chime (sound on: the engine sound's switch, the pause menu's).
+function chime() {
+
+	if ( ! engineSoundOn() ) return;
+	const audio = hornAudio();
+	if ( ! audio ) return;
+	if ( audio.state === 'suspended' ) audio.resume();
+	const at = audio.currentTime + 0.01;
+	for ( const [ n, f ] of [ [ 0, 988 ], [ 1, 1319 ], [ 2, 1976 ] ] ) {
+
+		const osc = audio.createOscillator(), gain = audio.createGain();
+		osc.type = 'triangle';
+		osc.frequency.value = f;
+		const start = at + n * 0.09;
+		gain.gain.setValueAtTime( 0, start );
+		gain.gain.linearRampToValueAtTime( 0.18, start + 0.01 );
+		gain.gain.exponentialRampToValueAtTime( 0.001, start + 0.5 );
+		osc.connect( gain ).connect( audio.destination );
+		osc.start( start );
+		osc.stop( start + 0.55 );
+
+	}
 
 }
 
@@ -293,7 +573,8 @@ function ringWalls( r, h, sides = 10 ) {
 }
 
 // The greenhouse: a glass dome over rows of potatoes (and, big, three algae tanks beside it).
-export function makeGreenhouse( big = false ) {
+// ring: the Farm ring's two more domes, joined by tunnels (to the south and south-east).
+export function makeGreenhouse( big = false, farm = false ) {
 
 	const r = big ? 11 : 7;
 	const model = new Group();
@@ -366,12 +647,26 @@ export function makeGreenhouse( big = false ) {
 
 	}
 
-	return { model, walls: ringWalls( r, 1.6 ), meterAt: 0.8 + r + 2.5 };
+	const walls = ringWalls( r, 1.6 );
+	if ( farm ) for ( const [ x, z ] of [ [ - 8, - 19 ], [ 10, - 20 ] ] ) {
+
+		const more = makeGreenhouse( false );
+		more.model.position.set( x, 0, z );
+		more.walls.position.set( x, 0, z );
+		model.add( more.model );
+		walls.add( more.walls );
+		const tunnel = strut( [ x * 0.45, 1.4, z * 0.45 ], [ x * 0.7, 1.4, z * 0.7 ], 1.2, frame );
+		model.add( tunnel );
+
+	}
+
+	return { model, walls, meterAt: 0.8 + r + 2.5 };
 
 }
 
 // The helium-3 harvester: a tracked digger with a scoop, a hopper and a glowing tank.
-export function makeHarvester() {
+// twin: the Twin harvester, a second machine beside the first.
+export function makeHarvester( twin = false ) {
 
 	const model = new Group();
 	model.name = 'moon-base-helium';
@@ -414,6 +709,16 @@ export function makeHarvester() {
 	const hidden = new MeshBasicMaterial( { visible: false } );
 	const walls = new Group();
 	walls.add( box( 10, 3, 12, hidden, 0, 1.5, 0 ) );
+	if ( twin ) {
+
+		const other = makeHarvester();
+		other.model.position.set( - 15, 0, 3 );
+		other.walls.position.set( - 15, 0, 3 );
+		model.add( other.model );
+		walls.add( other.walls );
+
+	}
+
 	return { model, walls, meterAt: 14, spin, axis: 'x', blink: lamp };
 
 }
@@ -451,7 +756,9 @@ export function makeSolar( farm = false ) {
 
 // An ice drill: an orange derrick over a crater floor, its drill pipe turning, a tank of ice beside
 // it and a blinking lamp on top.
-export function makeDrill() {
+// look: 'big' (Big tanks: a second tank), 'pole' (Shackleton's: a long pipe down into the dark
+// floor, frost on the tank) or 'one'.
+export function makeDrill( look = 'one' ) {
 
 	const model = new Group();
 	model.name = 'moon-base-drill';
@@ -486,7 +793,129 @@ export function makeDrill() {
 	const hidden = new MeshBasicMaterial( { visible: false } );
 	const walls = new Group();
 	walls.add( box( 0.6, 4, 0.6, hidden, - 3, 2, - 3 ), box( 0.6, 4, 0.6, hidden, 3, 2, - 3 ), box( 0.6, 4, 0.6, hidden, 3, 2, 3 ), box( 0.6, 4, 0.6, hidden, - 3, 2, 3 ) );
+	if ( look === 'big' ) {
+
+		const second = tank.clone();
+		second.position.x = - 6.5;
+		model.add( second );
+		for ( const x of [ - 5, - 8 ] ) model.add( box( 0.3, 1.2, 2.6, frame, x, 0.6, 0 ) );
+
+	}
+
+	if ( look === 'pole' ) {
+
+		// The pipe down over the rim into the crater's dark floor, and a flag for the expedition.
+		model.add( strut( [ 0, 0.6, 3 ], [ 0, - 6, 40 ], 0.35, new MeshStandardMaterial( { color: 0xe8eef4, roughness: 0.4, metalness: 0.5 } ) ) );
+		const pole = cylinder( 0.06, 0.06, 7, frame, 8 );
+		pole.position.set( - 5, 3.5, - 4 );
+		model.add( pole );
+		const flag = new Mesh( new PlaneGeometry( 2.6, 1.5 ), new MeshStandardMaterial( { color: 0xffd23f, side: DoubleSide, roughness: 0.8 } ) );
+		flag.position.set( - 3.65, 6.2, - 4 );
+		model.add( flag );
+
+	}
+
 	return { model, walls, meterAt: H + 4, spin, axis: 'y', blink: lamp };
+
+}
+
+// The observatory: a round white building with a turning dome, its slit open, and a telescope
+// pointed up at the Earth (from the garage, about 24° from straight up, to the west).
+export function makeObservatory() {
+
+	const model = new Group();
+	model.name = 'moon-base-observatory';
+	const white = new MeshStandardMaterial( { color: 0xf2f3f5, roughness: 0.6, metalness: 0.1 } );
+	model.add( cylinder( 6, 6.3, 5, white, 36 ).translateY( 2.5 ) );
+	model.add( cylinder( 6.4, 6.4, 0.4, dark(), 36 ).translateY( 5.1 ) );
+	const dome = new Mesh( new SphereGeometry( 6, 36, 14, 0.35, Math.PI * 2 - 0.7, 0, Math.PI / 2 ), new MeshStandardMaterial( { color: 0xdfe3e8, roughness: 0.35, metalness: 0.6, side: DoubleSide } ) );
+	dome.position.y = 5.3;
+	// The slit faces west (+x here), where the Earth hangs.
+	dome.rotation.y = - Math.PI / 2;
+	model.add( dome );
+	const scope = new Group();
+	scope.position.set( 0, 6.5, 0 );
+	scope.rotation.z = 24 * RAD;
+	scope.add( cylinder( 0.9, 0.7, 7, dark(), 20 ).translateY( 2.6 ) );
+	scope.add( cylinder( 0.95, 0.95, 0.4, new MeshStandardMaterial( { color: 0xffd23f, roughness: 0.4, metalness: 0.7 } ), 20 ).translateY( 6 ) );
+	model.add( scope );
+	model.add( box( 1.6, 2.4, 0.2, dark(), 0, 1.2, - 6.15 ) );
+	return { model, walls: ringWalls( 6.2, 3, 12 ) };
+
+}
+
+// The ice refinery: a melt tank, two towers (water and rocket fuel) and pipes, steaming lights.
+export function makeRefinery() {
+
+	const model = new Group();
+	model.name = 'moon-base-refinery';
+	const white = new MeshStandardMaterial( { color: 0xe9ebee, roughness: 0.5, metalness: 0.3 } );
+	const orange = new MeshStandardMaterial( { color: 0xf07a1a, roughness: 0.55, metalness: 0.25 } );
+	model.add( box( 14, 0.5, 10, dark(), 0, 0.25, 0 ) );
+	model.add( box( 6, 4, 6, white, - 3, 2.5, 0 ) );
+	model.add( box( 6.2, 0.4, 6.2, orange, - 3, 4.7, 0 ) );
+	const water = new MeshStandardMaterial( { color: 0x7fd8ff, emissive: 0x1a6a9a, emissiveIntensity: 0.5, roughness: 0.2, metalness: 0.3 } );
+	const fuel = new MeshStandardMaterial( { color: 0xffb347, emissive: 0x8a4a00, emissiveIntensity: 0.5, roughness: 0.2, metalness: 0.3 } );
+	for ( const [ x, z, h, m ] of [ [ 3.5, - 2.5, 9, water ], [ 3.5, 2.5, 11, fuel ] ] ) {
+
+		model.add( cylinder( 1.6, 1.6, h, m, 20 ).translateX( x ).translateY( h / 2 + 0.5 ).translateZ( z ) );
+		model.add( cylinder( 1.7, 1.7, 0.3, metal(), 20 ).translateX( x ).translateY( h + 0.6 ).translateZ( z ) );
+		model.add( strut( [ 0, 3.5, z * 0.4 ], [ x - 1.5, 3.5, z ], 0.25, metal() ) );
+		const lamp = new Mesh( new SphereGeometry( 0.3, 8, 6 ), new MeshBasicMaterial( { color: 0xff3a3a } ) );
+		lamp.position.set( x, h + 1, z );
+		model.add( lamp );
+
+	}
+
+	// The hopper the ice is tipped into.
+	model.add( new Mesh( new CylinderGeometry( 2.4, 0.8, 2.5, 4 ), orange ).translateX( - 3 ).translateY( 6.2 ) );
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	walls.add( box( 6, 3, 6, hidden, - 3, 1.5, 0 ) );
+	return { model, walls };
+
+}
+
+// The gold statue: the ride's own model, gold all over, three times its size on a plinth.
+export function makeStatue( ride ) {
+
+	const model = new Group();
+	model.name = 'moon-base-statue';
+	const stone = new MeshStandardMaterial( { color: 0x3a3e46, roughness: 0.7, metalness: 0.2 } );
+	model.add( box( 9, 2, 9, stone, 0, 1, 0 ) );
+	model.add( box( 9.6, 0.3, 9.6, new MeshStandardMaterial( { color: 0xffc83a, roughness: 0.3, metalness: 0.9 } ), 0, 2.15, 0 ) );
+	const gold = new MeshStandardMaterial( { color: 0xffc83a, roughness: 0.22, metalness: 1, emissive: 0x3a2400 } );
+	const statue = ride.clone( true );
+	statue.position.set( 0, 0, 0 );
+	statue.quaternion.identity();
+	statue.scale.setScalar( 1 );
+	statue.traverse( child => {
+
+		child.userData = { ...child.userData, shared: true };
+		if ( child.name === 'moon-base-car-tank' || child.isSprite || child.isLight || child.isPoints ) child.visible = false;
+		if ( child.isMesh ) {
+
+			child.material = gold;
+			child.castShadow = false;
+
+		}
+
+	} );
+	// Stood on the plinth, whatever height its middle is at.
+	const bounds = new Box3().setFromObject( statue );
+	const holder = new Group();
+	holder.add( statue );
+	statue.position.y = - bounds.min.y;
+	const size = bounds.getSize( new Vector3() );
+	holder.scale.setScalar( Math.min( 4, 8 / Math.max( size.x, size.z, 0.1 ) ) );
+	holder.position.y = 2.3;
+	// Angled to the pad, a three-quarter view.
+	holder.rotation.y = 0.6;
+	model.add( holder );
+	const hidden = new MeshBasicMaterial( { visible: false } );
+	const walls = new Group();
+	walls.add( box( 9, 2, 9, hidden, 0, 1, 0 ) );
+	return { model, walls };
 
 }
 
@@ -533,22 +962,27 @@ function makeMeter( id ) {
 			: one.carrying ? 'On your car: drive it home'
 				: drill ? `${ have } of ${ one.hold } tanks · ${ have >= one.hold ? 'full' : `next in ${ timeText( ( 1 - ( one.stock % 1 ) ) / one.rate * 3600000 ) }` }`
 					: `🪙 ${ have } of ${ one.hold } · ${ have >= one.hold ? 'full' : `full in ${ timeText( ( one.hold - one.stock ) / one.rate * 3600000 ) }` }`;
-		const key = `${ line }|${ Math.round( share * 50 ) }`;
+		// Something to collect: said so, and where to drive.
+		const ready = !! one && ! one.carrying && one.stock >= 1;
+		const key = `${ line }|${ Math.round( share * 50 ) }|${ ready }`;
 		if ( key === last ) return;
 		last = key;
 		const ctx = canvas.getContext( '2d' );
 		ctx.clearRect( 0, 0, 512, 160 );
 		ctx.fillStyle = 'rgba( 10, 14, 26, 0.82 )';
 		ctx.beginPath();
-		ctx.roundRect( 4, 4, 504, 152, 26 );
+		ctx.roundRect( 6, 6, 500, 148, 26 );
 		ctx.fill();
+		ctx.strokeStyle = ready ? GREEN_CSS : 'rgba( 255, 255, 255, 0.25 )';
+		ctx.lineWidth = ready ? 8 : 3;
+		ctx.stroke();
 		ctx.fillStyle = '#fff';
 		ctx.font = '800 40px system-ui, sans-serif';
 		ctx.textBaseline = 'middle';
-		ctx.fillText( `${ item.icon } ${ item.name.replace( /, .*/, '' ) }`, 24, 42, 464 );
-		ctx.fillStyle = '#c9d4ea';
-		ctx.font = '600 30px system-ui, sans-serif';
-		ctx.fillText( line, 24, 88, 464 );
+		ctx.fillText( `${ item.icon } Your ${ item.name.replace( /, .*/, '' ).replace( /^(?!Shackleton)./, c => c.toLowerCase() ) }`, 24, 42, 464 );
+		ctx.fillStyle = ready ? GREEN_CSS : '#c9d4ea';
+		ctx.font = `${ ready ? 800 : 600 } 30px system-ui, sans-serif`;
+		ctx.fillText( ready ? `${ drill ? `${ have } tank${ have === 1 ? '' : 's' }` : `🪙 ${ have }` } ready: drive into the green ring` : line, 24, 88, 464 );
 		ctx.fillStyle = 'rgba( 255, 255, 255, 0.15 )';
 		ctx.fillRect( 24, 118, 464, 18 );
 		ctx.fillStyle = share >= 1 ? '#7dff9a' : '#ffd23f';

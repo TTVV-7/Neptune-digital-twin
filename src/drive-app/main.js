@@ -958,11 +958,24 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		owned: () => ownedItems(),
 		base: () => baseNow(),
 		carObject: () => state.entry && ( state.mode === 'driving' || state.mode === 'paused' ) ? state.entry.pivot : null,
+		// The gold statue's ride: the one being driven.
+		car: () => state.entry && state.vehicle ? { id: state.vehicle.id, model: state.entry.pivot } : null,
 		onReach: id => reachBase( id ),
 	} );
 	moonBase.setWorld( offEarth() ? world : null );
 	onBaseChange( () => moonBase?.setCarrying( ( baseNow()?.producers ?? [] ).filter( one => one.carrying ).map( one => one.id ) ) );
 	let baseAsked = 0;
+	// What a collection got, big in the middle of the screen for a moment (coin-shop.css's .coin-pop).
+	function coinPop( text ) {
+
+		const pop = document.createElement( 'div' );
+		pop.className = 'coin-pop';
+		pop.textContent = text;
+		document.body.append( pop );
+		setTimeout( () => pop.remove(), 1800 );
+
+	}
+
 	async function reachBase( id ) {
 
 		const player = board.player;
@@ -974,6 +987,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				if ( result.ok ) {
 
 					stats.add( 'base', 'sell' );
+					moonBase?.pop( 'sell', `+${ result.got.coins } 🪙`, { coins: 16 } );
+					coinPop( `+${ result.got.coins } 🪙` );
 					screens.toast( `🧊 Ice sold: 🪙 +${ result.got.coins }`, 4000 );
 
 				} else {
@@ -994,11 +1009,18 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( result.ok && item.makes === 'ice' ) {
 
 			stats.add( 'base', 'pickup' );
-			screens.toast( `🧊 Tank of ice loaded! Drive it home to your garage to sell it (🪙 ${ item.pays }).`, 6000 );
+			moonBase?.pop( id, '+1 🧊 tank', { coins: 0 } );
+			coinPop( '+1 🧊 tank' );
+			const pays = baseNow()?.producers.find( producer => producer.id === id )?.pays ?? item.pays;
+			screens.toast( item.crater === 'pole'
+				? `🧭 Shackleton ice loaded! Take it home (🚀 rocket, or Go to my garage) and drive into your garage's yard to sell it (🪙 ${ pays }).`
+				: `🧊 Tank of ice loaded! Drive it home to your garage to sell it (🪙 ${ pays }).`, 7000 );
 
 		} else if ( result.ok ) {
 
 			stats.add( 'base', 'harvest' );
+			moonBase?.pop( id, `+${ result.got.coins } 🪙` );
+			coinPop( `+${ result.got.coins } 🪙` );
 			screens.toast( `${ item.icon } ${ item.makes === 'potatoes' ? 'Harvested' : 'Helium-3 collected' }: 🪙 +${ result.got.coins }`, 4000 );
 
 		} else if ( result.reason !== 'empty' ) {

@@ -32,6 +32,12 @@ export const HOLD_HOURS = 12;
 export const CRATERS = {
 	near: { lat: 0.68730, lon: 23.60722, name: 'East crater' },
 	far: { lat: 0.51219, lon: 23.45782, name: 'Deep crater' },
+	// Shackleton (Tom, 2026-12-10, the late game): real ice, in the floor of a crater at the Moon's
+	// south pole that the Sun never reaches. The drill stands on its rim, 1,700 km from the garage and
+	// 670 m from the Moon's "Shackleton crater rim" spot (moon-places.js), its pipe down into the
+	// dark. Too far to drive: a tank goes home by rocket or "Go to my garage", so its haul is a
+	// flight's (`haulMs`), not a drive's.
+	pole: { lat: - 89.30, lon: 129.78, name: 'Shackleton crater', haulMs: 90 * 1000 },
 };
 
 // The fastest a car goes on the Moon (m/s): the fastest car's top speed, boosted (challenge-rules.js's
@@ -49,6 +55,17 @@ export const BASE = [
 	{ id: 'base-drill-far', name: 'Ice drill, Deep crater', icon: '❄️', price: 700, makes: 'ice', crater: 'far', perHour: 1 / 3, holds: 2, pays: 60, does: 'A tank every 3 hours, 6.4 km away down a deep crater: 60 coins a tank' },
 	{ id: 'base-solar-farm', name: 'Solar farm', icon: '☀️', price: 1000, needs: 'base-solar', boost: 0.5, does: 'A field of panels: everything works 50% faster (instead of 25%)' },
 	{ id: 'base-helium', name: 'Helium-3 harvester', icon: '⚛️', price: 1500, needs: 'base-solar', makes: 'helium-3', perHour: 8, does: 'Rare fusion fuel from the dust: 8 coins an hour' },
+	// The late game (Tom, 2026-12-10: an established account finds the rest cheap). None raises the
+	// day's cap: bigger stores let a busy player reach it in one visit a day, and the rest is a new
+	// haul and things to look at.
+	{ id: 'base-drill-near-2', name: 'Big tanks, East crater', icon: '🛢️', price: 1500, needs: 'base-drill-near', bigger: 'base-drill-near', holds: 4, does: 'The East crater drill holds 4 tanks instead of 2' },
+	{ id: 'base-drill-far-2', name: 'Big tanks, Deep crater', icon: '🛢️', price: 1500, needs: 'base-drill-far', bigger: 'base-drill-far', holds: 4, does: 'The Deep crater drill holds 4 tanks instead of 2' },
+	{ id: 'base-ring', name: 'Farm ring', icon: '🌾', price: 2000, needs: 'base-dome', bigger: 'base-greenhouse', hours: 24, does: 'Two more domes joined to the greenhouse: it holds 24 hours instead of 12' },
+	{ id: 'base-refinery', name: 'Ice refinery', icon: '🏭', price: 3000, needs: 'base-drill-near', refines: 1.5, does: 'Turns ice into water and rocket fuel: East and Deep crater tanks sell for 50% more' },
+	{ id: 'base-observatory', name: 'Observatory', icon: '🔭', price: 3500, does: 'A dome with a telescope that follows the Earth. Just for looks' },
+	{ id: 'base-helium-2', name: 'Twin harvester', icon: '⚛️', price: 4000, needs: 'base-helium', bigger: 'base-helium', hours: 24, does: 'A second harvester: helium-3 holds 24 hours instead of 12' },
+	{ id: 'base-shackleton', name: 'Shackleton expedition', icon: '🧭', price: 5000, needs: 'base-drill-far', makes: 'ice', crater: 'pole', perHour: 1 / 24, holds: 1, pays: 250, refined: false, does: 'A drill at the south pole, 1,700 km away: one tank a day worth 250. Drop in at Shackleton, load it, take it home' },
+	{ id: 'base-statue', name: 'Gold statue', icon: '🏆', price: 12000, does: 'A giant gold statue of the car you drive, by your garage. Just for looks' },
 ];
 
 // Each pet adopted (coins-rules.js's PETS) helps in the greenhouse: PET_HELP faster each.
@@ -81,11 +98,27 @@ export function producerOf( id, owned ) {
 	const item = baseItem( id );
 	if ( ! item?.makes || ! owned.has( id ) ) return null;
 	let rate = item.perHour;
-	for ( const up of BASE ) if ( up.upgrades === id && owned.has( up.id ) ) rate = up.perHour;
+	let holds = item.holds;
+	let hours = HOLD_HOURS;
+	for ( const up of BASE ) {
+
+		if ( ! owned.has( up.id ) ) continue;
+		if ( up.upgrades === id ) rate = up.perHour;
+		if ( up.bigger === id ) {
+
+			holds = up.holds ?? holds;
+			hours = up.hours ?? hours;
+
+		}
+
+	}
+
 	rate *= boostOf( owned );
 	if ( id === 'base-greenhouse' ) rate *= 1 + PET_HELP * [ ...owned ].filter( own => own.startsWith( 'pet-' ) ).length;
 	const drill = item.makes === 'ice';
-	return { id, rate, hold: drill ? item.holds : Math.floor( rate * HOLD_HOURS ), pays: drill ? item.pays : 1, drill };
+	// The refinery's ice sells for more (not Shackleton's: that's refined at the pole already).
+	const refined = drill && item.refined !== false ? Math.max( 1, ...BASE.filter( up => up.refines && owned.has( up.id ) ).map( up => up.refines ) ) : 1;
+	return { id, rate, hold: drill ? holds : Math.floor( rate * hours ), pays: drill ? Math.round( item.pays * refined ) : 1, drill };
 
 }
 
@@ -119,7 +152,7 @@ export function harvest( producer, clock, now, left ) {
 export function haulMs( id ) {
 
 	const crater = CRATERS[ baseItem( id )?.crater ];
-	return crater ? metresHome( crater ) / FASTEST * 1000 : 0;
+	return crater ? crater.haulMs ?? metresHome( crater ) / FASTEST * 1000 : 0;
 
 }
 

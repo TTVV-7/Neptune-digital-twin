@@ -6583,12 +6583,27 @@ Buildings are coin-shop items (kind `base`, `src/drive-app/base-rules.js`), boug
 - **Ice drills** (Tom's favourite): **East crater** 300 (a shallow bowl 1.8 km east-south-east, 30
   coins a tank) and **Deep crater** 700 (6.4 km south-south-west, 30 m deep, 60 a tank): a tank every
   3 hours, 2 held. Drive up to the drill to load a tank onto the car's roof, drive it into the
-  garage's yard (26 m) to sell it. The trip earns driving coins too. Each drill has a beam of light
-  over it, seen from 9 km.
+  garage's yard (26 m) to sell it. The trip earns driving coins too. Each drill has a green beam
+  and a "Your ice drill" sign over it, seen from 9 km.
 - **Solar panels** 400 (everything 25% faster), **Solar farm** 1,000 (50%). Each pet adopted makes
   the greenhouse 10% faster (`PET_HELP`).
 - Storage holds 12 hours (`HOLD_HOURS`); drive up to a building, slowly, to collect it (toasts say
   what it paid). A meter over each says what's ready and when it's full.
+- **Telling it apart** (Tom, 2026-12-11: collecting was hard to tell from the base's other things):
+  the base's colour is green, which no Discovery uses (theirs are gold, cyan once found). Each
+  producer has a green ring on the ground round where it's collected (greenhouse 27 m, harvester
+  18 m, drills 16 m), bright and pulsing once there's something in it, faint grey while empty; its
+  meter turns green and says "N ready: drive into the green ring". Collecting throws coins up off
+  the car with a chime (sound on) and a big "+N 🪙" in the middle of the screen.
+
+**The late game** (Tom, 2026-12-10: an established account found the rest cheap; none of it raises the
+day's cap): **Big tanks** for each crater's drill 1,500 (holds 4), **Farm ring** 2,000 (two more
+domes: the greenhouse holds 24 hours), **Ice refinery** 3,000 (East and Deep crater tanks sell for
+50% more), **Observatory** 3,500 (a telescope pointed at the Earth, for looks), **Twin harvester**
+4,000 (helium-3 holds 24 hours), **Shackleton expedition** 5,000 (a drill on Shackleton crater's rim
+at the south pole, `CRATERS.pole`: one tank a day worth 250, taken home by rocket or "Go to my
+garage" and sold in the yard; its haul is a flight's 90 s, not a drive's), and a **Gold statue**
+12,000 of the ride you drive, by the pad.
 
 **How it stays hard to fake** (saves are on the device): the Worker (`worker/drive/base.js`) works out
 every coin from its own clock: a producer's clock is its buy time (`coin_buys.at`), then each

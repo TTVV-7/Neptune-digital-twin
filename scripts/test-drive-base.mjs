@@ -66,7 +66,7 @@ describe( 'Moon base', () => {
 	test( 'the rules: prices, rates, storage, boosts, the craters', () => {
 
 		assert.equal( BASE_DAY_CAP, 300 );
-		assert.deepEqual( BASE.map( item => item.price ), [ 250, 300, 400, 600, 700, 1000, 1500 ] );
+		assert.deepEqual( BASE.map( item => item.price ), [ 250, 300, 400, 600, 700, 1000, 1500, 1500, 1500, 2000, 3000, 3500, 4000, 5000, 12000 ] );
 		for ( const item of BASE ) assert.equal( itemOf( item.id ).kind, 'base', item.id );
 		const owned = new Set( [ 'base-greenhouse' ] );
 		const house = producerOf( 'base-greenhouse', owned );
@@ -90,6 +90,45 @@ describe( 'Moon base', () => {
 		// What needs something first can't be bought before it.
 		assert.equal( canBuy( { coins: 9999, owned: new Set(), drives: 0 }, 'base-dome' ), 'needs' );
 		assert.equal( canBuy( { coins: 9999, owned: new Set( [ 'base-greenhouse' ] ), drives: 0 }, 'base-dome' ), 'buy' );
+
+	} );
+
+	test( 'the late game: bigger stores, the refinery, Shackleton', () => {
+
+		const all = new Set( BASE.map( item => item.id ) );
+		// Bigger stores: 24 hours, 4 tanks; the refinery's 50% on the craters' ice, not Shackleton's.
+		const house = producerOf( 'base-greenhouse', new Set( [ 'base-greenhouse', 'base-dome', 'base-ring' ] ) );
+		assert.equal( house.hold, 6 * 24 );
+		assert.equal( producerOf( 'base-helium', new Set( [ 'base-helium', 'base-helium-2' ] ) ).hold, 8 * 24 );
+		assert.equal( producerOf( 'base-drill-near', new Set( [ 'base-drill-near', 'base-drill-near-2' ] ) ).hold, 4 );
+		assert.equal( producerOf( 'base-drill-far', new Set( [ 'base-drill-far' ] ) ).hold, 2 );
+		assert.equal( producerOf( 'base-drill-near', all ).pays, 45 );
+		assert.equal( producerOf( 'base-drill-far', all ).pays, 90 );
+		const pole = producerOf( 'base-shackleton', all );
+		assert.deepEqual( [ pole.hold, pole.pays ], [ 1, 250 ] );
+		assert.equal( stockOf( pole, 0, 16 * HOUR ).toFixed( 2 ), ( 16 * 1.5 / 24 ).toFixed( 2 ) );
+		assert.equal( haulMs( 'base-shackleton' ), 90000 );
+		assert.ok( metresHome( CRATERS.pole ) > 1500000 );
+		// What needs what.
+		assert.equal( canBuy( { coins: 99999, owned: new Set( [ 'base-drill-near' ] ), drives: 0 }, 'base-shackleton' ), 'needs' );
+		assert.equal( canBuy( { coins: 99999, owned: new Set( [ 'base-drill-far' ] ), drives: 0 }, 'base-shackleton' ), 'buy' );
+		assert.equal( canBuy( { coins: 99999, owned: new Set(), drives: 0 }, 'base-statue' ), 'buy' );
+
+	} );
+
+	test( 'Shackleton: a tank a day, sold after a flight home, within the cap', async () => {
+
+		const base = d1();
+		const me = player( base, 5 * 20000 );
+		for ( const item of [ 'base-drill-far', 'base-shackleton', 'base-refinery' ] ) assert.equal( ( await buy( base, me, item ) ).status, item === 'base-refinery' ? 409 : 200, item );
+		assert.equal( ( await collect( base, me, 'base-shackleton', T0 + 12 * HOUR ) ).body.reason, 'empty' );
+		assert.equal( ( await collect( base, me, 'base-shackleton', T0 + 24 * HOUR - 60000 ) ).body.reason, 'empty' );
+		const later = T0 + 23 * HOUR + 59 * 60000 + 60001;
+		assert.equal( ( await collect( base, me, 'base-shackleton', later ) ).status, 200 );
+		assert.equal( ( await sell( base, me, 'base-shackleton', later + 30000 ) ).body.reason, 'early' );
+		const answer = await sell( base, me, 'base-shackleton', later + 91000 );
+		assert.equal( answer.status, 200 );
+		assert.equal( answer.body.got.coins, 250 );
 
 	} );
 
