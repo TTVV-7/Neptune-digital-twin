@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
 import { now } from './daylight.js';
-import { SHAKE_FRESH, markedQuakes, quakeNear, quakePlace, quakeSize, quakeWords, shakeOf, stormName, stormNear, stormPlace, stormWords } from './events-rules.js';
+import { SHAKE_FRESH, ago, markedQuakes, quakeNear, quakePlace, quakeSize, quakeWords, shakeOf, stormName, stormNear, stormPlace, stormWords } from './events-rules.js';
 import { along } from './sky-rules.js';
 import { launchLabel, launchNear, launchPlace, launchWords, markedLaunches } from './launch-rules.js';
 
@@ -191,6 +191,8 @@ export function createEvents( { camera, earth, ellipsoid, layer, covers = [], on
 					const place = quakePlace( item.quake );
 					const made = button( 'event-mark quake-mark', place.name, place );
 					made.style.setProperty( '--size', `${ quakeSize( item.quake[ 4 ] ) }px` );
+					// Its magnitude and how long ago, beside it.
+					made.innerHTML = '<span class="name"></span>';
 					return made;
 
 				} )
@@ -209,6 +211,14 @@ export function createEvents( { camera, earth, ellipsoid, layer, covers = [], on
 				const name = element.querySelector( '.name' );
 				if ( name.textContent !== label ) name.textContent = label;
 				element.classList.toggle( 'soon', item.launch[ 2 ] - ms < 3600e3 );
+
+			}
+
+			if ( item.quake ) {
+
+				const label = `M${ item.quake[ 4 ].toFixed( 1 ) } · ${ ago( item.quake[ 5 ], ms ) }`;
+				const name = element.querySelector( '.name' );
+				if ( name && name.textContent !== label ) name.textContent = label;
 
 			}
 

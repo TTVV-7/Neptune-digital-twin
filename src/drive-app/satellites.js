@@ -1,4 +1,4 @@
-import { CustomBlending, OneFactor, ZeroFactor, BufferAttribute, BufferGeometry, MathUtils, Matrix4, Points, ShaderMaterial, Vector3 } from 'three';
+import { CustomBlending, OneFactor, ZeroFactor, BufferAttribute, BufferGeometry, LineBasicMaterial, LineSegments, MathUtils, Matrix4, Points, ShaderMaterial, Vector3 } from 'three';
 import { now } from './daylight.js';
 import { sunDirection } from './sun-rules.js';
 import { bigness, lookAt, satelliteBright, satelliteWords, stationName, sunlit } from './sky-rules.js';
@@ -12,7 +12,8 @@ import { bigness, lookAt, satelliteBright, satelliteWords, stationName, sunlit }
 // (they're 400 km and more up), each is drawn along its way from the camera, just inside it; flying
 // high enough, where it really is. The pause menu's "Live night sky" switch (shared with the aurora)
 // turns them off. On the globe, every one of them is shown going round, the sunlit ones bright and
-// those in the Earth's shadow dim, and the space stations named.
+// those in the Earth's shadow dim, and the space stations named; each draws a fading trail of where
+// it's been the last few minutes, so they read as going round.
 
 // The orbits are asked for again after this long (s), or after nothing came back, AGAIN_EMPTY.
 const ASK = 6 * 3600;
@@ -25,6 +26,9 @@ const SIZE = [ 2.2, 5 ];
 const LEAST = 0.06;
 // Counted on the chip over this height (degrees).
 const COUNT_OVER = 10;
+// On the globe: the trail's points, this far apart (s), so many.
+const TRAIL_EVERY = 30;
+const TRAIL_POINTS = 10;
 const TEST = import.meta.env?.DEV ? window.worldDriveSkyTest ?? null : null;
 
 // scene; earth: the Earth's group (its frame, the ellipsoid's); camera; chip: the chip's element, or
@@ -70,6 +74,19 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 		// canvas (the page's stars) still shows through round it.
 		blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
 	} );
+	// The trails on the globe: a line from each one's place back through where it was.
+	const trailPositions = new Float32Array( MOST * TRAIL_POINTS * 2 * 3 );
+	const trailColours = new Float32Array( MOST * TRAIL_POINTS * 2 * 3 );
+	const trailGeometry = new BufferGeometry();
+	trailGeometry.setAttribute( 'position', new BufferAttribute( trailPositions, 3 ) );
+	trailGeometry.setAttribute( 'color', new BufferAttribute( trailColours, 3 ) );
+	const trails = new LineSegments( trailGeometry, new LineBasicMaterial( {
+		vertexColors: true, transparent: true, depthWrite: false,
+		blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
+	} ) );
+	trails.frustumCulled = false;
+	trails.name = 'satellite trails';
+	trails.renderOrder = 1;
 	const points = new Points( geometry, material );
 	points.frustumCulled = false;
 	points.name = 'satellites';
@@ -168,6 +185,47 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 
 	}
 
+	// Where `satellite` was at `at` (ms, a multiple of TRAIL_EVERY s), kept: [ x, y, z ] km or null.
+	function wasAt( satellite, at ) {
+
+		satellite.trail ??= new Map();
+		if ( ! satellite.trail.has( at ) ) {
+
+			satellite.trail.set( at, placeAt( satellite, at ) );
+			for ( const key of satellite.trail.keys() ) if ( key < at - ( TRAIL_POINTS + 1 ) * TRAIL_EVERY * 1000 ) satellite.trail.delete( key );
+
+		}
+
+		return satellite.trail.get( at );
+
+	}
+
+	// Adds `satellite`'s trail on the globe from `head` (its place in the scene) back through where it
+	// was at `back` and every TRAIL_EVERY s before, fading from `shine`: segments written from
+	// `segments` on; returns how many there are now.
+	const _a = new Vector3();
+	const _b = new Vector3();
+	function trailOf( satellite, head, back, shine, segments ) {
+
+		_a.copy( head );
+		for ( let k = 0; k < TRAIL_POINTS; k ++ ) {
+
+			const p = wasAt( satellite, back - k * TRAIL_EVERY * 1000 );
+			if ( ! p ) break;
+			_b.set( p[ 0 ] * KM, p[ 1 ] * KM, p[ 2 ] * KM ).applyMatrix4( earth.matrixWorld );
+			const i = segments * 6;
+			trailPositions.set( [ _a.x, _a.y, _a.z, _b.x, _b.y, _b.z ], i );
+			const [ near, far ] = [ shine * ( 1 - k / TRAIL_POINTS ), shine * ( 1 - ( k + 1 ) / TRAIL_POINTS ) ];
+			trailColours.set( [ near * 0.75, near * 0.85, near, far * 0.75, far * 0.85, far ], i );
+			segments ++;
+			_a.copy( _b );
+
+		}
+
+		return segments;
+
+	}
+
 	// Whether the Earth stands between `from` and `p` (km, Earth's frame).
 	function behindEarth( from, p ) {
 
@@ -180,6 +238,7 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 	return {
 
 		points,
+		trails,
 
 		// Every frame. dt (s); on: whether to show them (on the Earth, the switch on); dark: how dark the
 		// sky is (sky-rules.js's darkness, 0..1); counting: whether the chip's in view (driving); globe:
@@ -192,6 +251,7 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			if ( ! on || dark <= 0.01 ) {
 
 				if ( points.parent ) points.removeFromParent();
+				if ( trails.parent ) trails.removeFromParent();
 				if ( chip && ! chip.hidden ) chip.hidden = true;
 				hideNames();
 				shown = { stations: [], count: 0 };
@@ -202,6 +262,8 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			if ( ! asking && clock >= nextAsk ) ask();
 			if ( ! satellites.length || ! library ) return;
 			if ( ! points.parent ) scene.add( points );
+			if ( globe && ! trails.parent ) scene.add( trails );
+			if ( ! globe && trails.parent ) trails.removeFromParent();
 
 			const ms = now();
 			// The step's two ends, worked out afresh as it passes (or the clock jumps).
@@ -230,6 +292,8 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			const reach = camera.far * 0.85;
 			material.uniforms.ratio.value = window.devicePixelRatio || 1;
 			let n = 0;
+			let segments = 0;
+			const back = Math.floor( ms / ( TRAIL_EVERY * 1000 ) ) * TRAIL_EVERY * 1000;
 			const stations = [];
 			let count = 0;
 			for ( const satellite of satellites ) {
@@ -266,6 +330,7 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 				const far = _d.length();
 				_d.multiplyScalar( Math.min( far, reach ) / far ).add( _cam );
 				positions.set( [ _d.x, _d.y, _d.z ], n * 3 );
+				if ( globe ) segments = trailOf( satellite, _d, back, lit ? 0.5 : 0.18, segments );
 				const warm = satellite.station ? 0.92 : 1;
 				const shine = Math.min( 1, 0.25 + strength ) * dark;
 				// (On the globe, those in the shadow a dim blue.)
@@ -280,6 +345,13 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			geometry.attributes.colour.needsUpdate = true;
 			geometry.attributes.size.needsUpdate = true;
 			geometry.setDrawRange( 0, n );
+			if ( globe ) {
+
+				trailGeometry.attributes.position.needsUpdate = true;
+				trailGeometry.attributes.color.needsUpdate = true;
+				trailGeometry.setDrawRange( 0, segments * 2 );
+
+			}
 			shown = { stations, count };
 			if ( chip ) {
 
