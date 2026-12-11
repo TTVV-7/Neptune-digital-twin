@@ -128,7 +128,7 @@ globalThis.AudioContext = FakeContext;
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get( k ) ?? null, setItem: ( k, v ) => store.set( k, String( v ) ), removeItem: k => store.delete( k ) };
 
-const { createEngineSound, engineSoundOn, profileOf, rpmAt, setEngineSoundOn } = await import( '../src/drive-app/engine-sound.js' );
+const { createEngineSound, engineSoundOn, engineVolume, profileOf, rpmAt, setEngineSoundOn, setEngineVolume } = await import( '../src/drive-app/engine-sound.js' );
 const { createDriveShadow } = await import( '../src/drive-shadow.js' );
 
 const DT = 1 / 60;
@@ -258,6 +258,25 @@ describe( 'engine', () => {
 		assert.equal( run( sound, driver( { speed: 20, pedal: 1 } ), 0.2 ).engine, 0 );
 		setEngineSoundOn( true );
 		assert.ok( run( sound, driver( { speed: 20, pedal: 1 } ), 0.2 ).engine > 0 );
+
+	} );
+
+	test( 'the Engine slider: the engine louder or quieter, the road and wind as they were; kept', () => {
+
+		assert.equal( engineVolume(), 0.35 );
+		const sound = createEngineSound();
+		setEngineVolume( 1 );
+		const loud = run( sound, driver( { speed: 30, pedal: 1 } ), 0.5 );
+		setEngineVolume( 0.2 );
+		const soft = run( sound, driver( { speed: 30, pedal: 1 } ), 0.5 );
+		// (A fifth, give or take the engine's little wander in pitch.)
+		assert.ok( Math.abs( soft.engine / loud.engine - 0.2 ) < 0.01, JSON.stringify( { soft, loud } ) );
+		assert.equal( soft.road, loud.road );
+		assert.equal( soft.wind, loud.wind );
+		assert.equal( store.get( 'world-drive.engine-volume' ), '0.2' );
+		setEngineVolume( 7 );
+		assert.equal( engineVolume(), 1 );
+		setEngineVolume( 0.35 );
 
 	} );
 
