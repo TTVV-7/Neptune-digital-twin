@@ -6744,11 +6744,20 @@ base_level`). Built so far (Tom picked "Levels + Colony + Settlement" first; Cit
 - Settlement: **Landing pad and lander** 8,000 (for looks), **Mass driver** 10,000 (fires a canister
   up its rail every 14 s; the base's day cap becomes 400, `capOf`).
 
-**Your Moon base** in Account & settings (`base-panel.js`): the level and how far to the next, what's
+**Moon base tycoon**, a card under Mini games in Account & settings (`base-panel.js`): the level and how far to the next, what's
 ready, today's coins of the cap, the next build, and Go to my base / Base shop (stats: `base:
 panel_go`, `panel_shop`). The base is also a Moon start spot, **Your Moon base** (`moon-places.js`,
 id `moon-base`), and the garage has a green beam and a "Your Moon base · level" sign seen from 9 km.
 Later (Tom's idea, not built): each world gets its own version, such as racing Martians on Mars.
+
+**Account & settings as the hub** (since 2026-12-11, Tom: the garage and every coin game on the
+account page): **Your garage** (`garage-panel.js`, `renderGaragePanel`) shows the coins to spend, the
+building standing (starter shed, Lunar garage or Dome hangar), decorations of all, pets adopted, looks
+bought early and the ride, with 🎨 Cars & looks (the Garage), 🪙 Coin shop and 🏠 Go to my garage.
+**Mini games** (`me-panel.js`'s `games`, built in `main.js`) is a card each with where it's played,
+its status and a way in: 🌕 Moon base tycoon (above) and 🔭 Discoveries hunt (found of all, 🪙 20
+each, opens the book: `renderFindsGame`). A new world's game is one more entry in `games` (stats:
+`coins: panel_garage`, `panel_shop`, `panel_home`, `panel_finds`).
 
 **How it stays hard to fake** (saves are on the device): the Worker (`worker/drive/base.js`) works out
 every coin from its own clock: a producer's clock is its buy time (`coin_buys.at`), then each

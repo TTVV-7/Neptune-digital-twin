@@ -71,6 +71,7 @@ import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
 import { createMoonBase, nearRoad } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
+import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
 import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, baseItem } from './base-rules.js';
 import { coinWhy } from './coin-words.js';
@@ -1569,32 +1570,90 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			finds.openBook( offEarth() ? world : undefined );
 
 		},
-		// Your Moon base (base-panel.js): drawn now from what's known, again once the Worker answers.
-		moonBase: {
+		// Your garage (garage-panel.js): the coins, the building, its pets and looks, and ways in.
+		garage: {
 			render( root, close ) {
 
-				const draw = () => renderBasePanel( root, {
-					owned: ownedItems(), base: baseNow(),
-					go: () => {
+				const draw = () => renderGaragePanel( root, {
+					coins: coinsNow(), owned: ownedItems(), ride: ( state.vehicle || panel.vehicle )?.name ?? '',
+					looks: () => {
 
-						stats.add( 'base', 'panel_go' );
+						stats.add( 'coins', 'panel_garage' );
 						close();
-						goHome();
+						garage.open( state.vehicle || panel.vehicle );
 
 					},
 					shop: () => {
 
-						stats.add( 'base', 'panel_shop' );
+						stats.add( 'coins', 'panel_shop' );
 						close();
 						coinShop.open();
 
 					},
+					go: () => {
+
+						stats.add( 'coins', 'panel_home' );
+						close();
+						goHome();
+
+					},
 				} );
 				draw();
-				refreshBase( board.player ).then( () => root.isConnected && draw() ).catch( () => {} );
+				refreshCoins( board.player ).then( () => root.isConnected && draw() ).catch( () => {} );
 
 			},
 		},
+		// The Mini games: a card each (Tom, 2026-12-11: one game per world in time; for now the Moon
+		// base tycoon and the planets' Discoveries, the two that pay coins of their own).
+		games: [
+			{
+				id: 'moon-base', icon: '🌕', name: 'Moon base tycoon', where: 'Moon',
+				// base-panel.js: drawn now from what's known, again once the Worker answers.
+				render( root, close ) {
+
+					root.classList.add( 'base-summary' );
+					const draw = () => renderBasePanel( root, {
+						owned: ownedItems(), base: baseNow(),
+						go: () => {
+
+							stats.add( 'base', 'panel_go' );
+							close();
+							goHome();
+
+						},
+						shop: () => {
+
+							stats.add( 'base', 'panel_shop' );
+							close();
+							coinShop.open();
+
+						},
+					} );
+					draw();
+					refreshBase( board.player ).then( () => root.isConnected && draw() ).catch( () => {} );
+
+				},
+			},
+			{
+				id: 'finds', icon: '🔭', name: 'Discoveries hunt', where: 'Every world',
+				render( root, close ) {
+
+					const worlds = Object.keys( FINDS_ON ).map( id => finds.countOf( id ) );
+					renderFindsGame( root, {
+						have: worlds.reduce( ( n, w ) => n + w.have, 0 ), of: worlds.reduce( ( n, w ) => n + w.of, 0 ),
+						open: () => {
+
+							stats.add( 'coins', 'panel_finds' );
+							close();
+							if ( state.mode === 'driving' ) pauseDrive();
+							finds.openBook( offEarth() ? world : undefined );
+
+						},
+					} );
+
+				},
+			},
+		],
 		beforeOpen: () => state.mode === 'driving' && pauseDrive(),
 	} );
 
