@@ -1,6 +1,6 @@
 import { DRIVES_HELD } from './coins-rules.js';
 
-// What a buy that didn't happen says (coins.js's buy's reasons).
+// What a buy that didn't happen says (coins.js's buy's reasons, and its chaseStorm's).
 export function coinWhy( reason ) {
 
 	switch ( reason ) {
@@ -13,6 +13,8 @@ export function coinWhy( reason ) {
 		case 'cap': return 'The Moon market has bought all it will today. What\'s left waits in storage till tomorrow (UTC).';
 		case 'early': return 'That tank can\'t have got home that fast. Drive it back to your garage.';
 		case 'empty': return 'Nothing to collect yet.';
+		case 'gone': return 'That storm has moved on in the latest report.';
+		case 'far': return 'Drive deeper in, nearer its eye.';
 		case 'offline': return 'Couldn\'t reach the game\'s server. Try again in a moment.';
 		default: return typeof reason === 'string' && reason.length < 120 && reason !== 'error' && reason !== 'unknown' ? reason : 'That didn\'t work. Try again in a moment.';
 

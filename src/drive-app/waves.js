@@ -1,6 +1,7 @@
 import { Color, MathUtils, Vector2, Vector3, Vector4 } from 'three';
 import { beamUniforms } from './daylight.js';
 import { CALM, WAVE_COUNT, extremeOf, foamOf, seaAt, seaWords, sheltered, shelterOf, surfaceAt, wavesOf } from './feeds-rules.js';
+import { stormSeaOf } from './events-rules.js';
 import { waterAtNow } from './sea.js';
 
 // Live waves on the open sea (docs/world-drive.md, "Live planes and waves"): sea.js's surface, out
@@ -228,7 +229,8 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 	let from = shown.map( w => ( { ...w } ) );
 	let to = shown;
 	let eased = 1;
-	let state = { sea: null, cell: null, at: 0, asking: false, words: '' };
+	// (storm: events.js's stormHere round the car, or null, and stormKey what it was last used as.)
+	let state = { sea: null, cell: null, at: 0, asking: false, words: '', storm: null, stormKey: '' };
 	let time = 0;
 	// Extreme waves: kept on this device, off till it's switched on.
 	let extreme = stored( EXTREME_STORAGE ) === 'on';
@@ -351,10 +353,12 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 		// (A sea calmer than CALM, deep in a bay: CALM's chop, which a breeze there raises anyway. With
 		// no answer at all, a lake or a feed that's down, the water stays still, as it was before.)
 		// Extreme waves: whatever the sea, extremeOf's.
-		const next = extreme ? extremeOf( found ) : found && found.height >= CALM.height ? found : CALM;
-		const moving = extreme || !! found;
+		// Inside a real tropical storm (events.js's): the sea it raises (stormSeaOf), over the model's.
+		const stormy = ! extreme && state.storm ? stormSeaOf( found, state.storm ) : null;
+		const next = extreme ? extremeOf( found ) : stormy ?? ( found && found.height >= CALM.height ? found : CALM );
+		const moving = extreme || !! found || !! stormy;
 		state.sea = found;
-		state.words = extreme ? `🌊 Extreme waves${ found ? ` · real ${ seaWords( found ).slice( 3 ) }` : '' }` : found ? seaWords( found ) : '';
+		state.words = extreme ? `🌊 Extreme waves${ found ? ` · real ${ seaWords( found ).slice( 3 ) }` : '' }` : stormy ? `🌊 Storm waves: ${ seaWords( stormy ).slice( 3 ) }` : found ? seaWords( found ) : '';
 		uniforms.wvLook.value.y = moving ? foamOf( next ) : 0;
 		uniforms.wvLook.value.z = moving ? next.height : 0;
 		setWaves( moving ? wavesOf( next ) : STILL );
@@ -364,10 +368,21 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 	return {
 
 		// Every frame on the Earth. dt (s); car: { lat, lon, x, z } (the vehicle, while driving; else
-		// null); sky: the sky's colour now (null at night).
-		update( dt, { car, sky } ) {
+		// null); sky: the sky's colour now (null at night); storm: events.js's stormHere round the car,
+		// or null (its sea taken again as its strength there changes by a tenth).
+		update( dt, { car, sky, storm = null } ) {
 
 			time += dt;
+			const here = car ? storm : null;
+			const key = here ? `${ here.storm[ 0 ] }:${ Math.round( here.strength * 10 ) }:${ Math.round( here.from / 15 ) }` : '';
+			if ( key !== state.stormKey ) {
+
+				state.stormKey = key;
+				state.storm = here;
+				use( state.sea );
+
+			}
+
 			uniforms.wvTime.value = time;
 			if ( car ) uniforms.wvCar.value.set( car.x, car.z, 0, 0 );
 			if ( eased < 1 ) {
@@ -413,6 +428,12 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 
 		},
 
+		// Whether a storm's sea is up (events.js's storm round the car).
+		get stormy() {
+
+			return !! state.storm && ! extreme;
+
+		},
 		// Whether Extreme waves is on.
 		get extreme() {
 

@@ -156,6 +156,7 @@
     "test:drive-sky-ui": "node --test scripts/test-drive-sky-ui.mjs",
     "test:drive-events": "node --test scripts/test-drive-events.mjs",
     "test:drive-events-ui": "node --test scripts/test-drive-events-ui.mjs",
+    "test:drive-storms": "node --test scripts/test-drive-storms.mjs",
     "test:drive-launches": "node --test scripts/test-drive-launches.mjs",
     "test:drive-orbiters": "node --test scripts/test-drive-orbiters.mjs",
     "test:drive-daylight": "node --test scripts/test-drive-daylight.mjs",

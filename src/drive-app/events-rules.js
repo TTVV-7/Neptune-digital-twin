@@ -188,3 +188,169 @@ export function stormPlace( storm ) {
 	return { lat: storm[ 3 ], lon: storm[ 4 ], name: stormName( storm ) };
 
 }
+
+// ---- Felt while driving (events.js, weather.js, waves.js; docs/world-drive.md, "Quakes and storms
+// you can feel") ----
+
+// The ground rumbling near a fresh quake: for RUMBLE_FRESH s after it struck (its aftershocks), within
+// RUMBLE_REACH times where it's felt, more the bigger, nearer and fresher. Felt only (the camera
+// trembles, the car rocks on its wheels): the handling is never touched, so a road can still be driven.
+export const RUMBLE_FRESH = 3 * 3600;
+export const RUMBLE_REACH = 1.5;
+
+// The rumble from ( lat, lon ) at `now`: { quake, strength (0..1), km } of the quake rumbling most, or
+// null for none.
+export function rumbleOf( quakes, lat, lon, now ) {
+
+	let best = null;
+	for ( const quake of quakes ?? [] ) {
+
+		const [ , qLat, qLon, , mag, time ] = quake;
+		const seconds = ( now - time ) / 1000;
+		if ( seconds < 0 || seconds > RUMBLE_FRESH || mag < 3 ) continue;
+		const reach = RUMBLE_REACH * feltReach( mag );
+		const { km } = along( lat, lon, qLat, qLon );
+		if ( km > reach ) continue;
+		const strength = ( 1 - km / reach ) * Math.min( 1, Math.max( 0.15, ( mag - 3 ) / 4 ) ) * ( 1 - seconds / RUMBLE_FRESH ) ** 2;
+		if ( strength > 0.01 && ( ! best || strength > best.strength ) ) best = { quake, strength, km };
+
+	}
+
+	return best;
+
+}
+
+// The rumble's swell over time `t` (s): a low trembling all the while, and an aftershock rolling
+// through every TREMOR.every s for TREMOR.lasts s. 0..1.
+export const TREMOR = { every: 17, lasts: 5, floor: 0.25 };
+export function tremorAt( t ) {
+
+	const into = ( ( t % TREMOR.every ) + TREMOR.every ) % TREMOR.every;
+	const pulse = into < TREMOR.lasts ? Math.sin( Math.PI * into / TREMOR.lasts ) : 0;
+	return TREMOR.floor + ( 1 - TREMOR.floor ) * pulse;
+
+}
+
+// How much the car rocks (rad, at most) and the camera trembles (its shake, at most) at a rumble of 1.
+export const WOBBLE_MOST = 0.06;
+export const RUMBLE_SHAKE = 0.14;
+
+// The car's rock at time `t` for a rumble `level` (strength × tremorAt): { pitch, roll } (rad), a mix of
+// quick, uneven sways, as a car on shaking ground does.
+export function wobbleAt( level, t ) {
+
+	const a = WOBBLE_MOST * Math.min( 1, Math.max( 0, level ) );
+	if ( a === 0 ) return { pitch: 0, roll: 0 };
+	return {
+		pitch: a * 0.6 * ( 0.6 * Math.sin( t * 13.1 ) + 0.4 * Math.sin( t * 21.7 + 1.3 ) ),
+		roll: a * ( 0.55 * Math.sin( t * 11.3 + 0.4 ) + 0.45 * Math.sin( t * 17.9 + 2.1 ) ),
+	};
+
+}
+
+// Inside a real tropical storm: its wind round the car and how stormy it is there. A storm's winds
+// (the NHC's wind, its strongest) are at their strongest at STORM_CORE km from its centre, calm in
+// its eye within STORM_EYE_CALM km, and die away out to its reach (stormReach: about 170 km for a
+// tropical storm, 250 km for a big hurricane). They turn round it anticlockwise north of the equator
+// (clockwise south of it), turned in toward the centre by STORM_INFLOW degrees.
+export const STORM_CORE = 40;
+export const STORM_EYE_CALM = 12;
+export const STORM_INFLOW = 20;
+const KNOT_MS = 0.5144;
+
+export function stormReach( wind ) {
+
+	return 100 + 1.5 * Math.max( 0, wind );
+
+}
+
+// The storm's field at ( lat, lon ): { km (from its centre), speed (m/s, the real wind there), east,
+// north (m/s: the way the air moves), from (degrees, the way it blows from), strength (0..1: how
+// stormy, the rain and the dark: a Cat 4's eyewall 1) }, or null outside it.
+export function stormField( storm, lat, lon ) {
+
+	const [ , , , sLat, sLon, wind ] = storm;
+	const reach = stormReach( wind );
+	const { km, way } = along( sLat, sLon, lat, lon );
+	if ( km >= reach ) return null;
+	const most = Math.max( 0, wind ) * KNOT_MS;
+	// (Rising across the eye to the eyewall, then falling off outward, to none at its reach.)
+	const shape = km < STORM_CORE
+		? Math.max( 0, ( km - STORM_EYE_CALM ) / ( STORM_CORE - STORM_EYE_CALM ) ) * 0.9 + 0.1 * ( km / STORM_CORE )
+		: ( STORM_CORE / km ) ** 0.6 * ( 1 - ( ( km - STORM_CORE ) / ( reach - STORM_CORE ) ) ** 2 );
+	const speed = most * Math.max( 0, shape );
+	const toward = ( lat >= 0 ? way - 90 - STORM_INFLOW : way + 90 + STORM_INFLOW ) * Math.PI / 180;
+	const east = Math.sin( toward ) * speed;
+	const north = Math.cos( toward ) * speed;
+	// How stormy: by the storm's strength (a 115 kt Cat 4 at the most), at least its rain bands' out to
+	// its reach, the eye itself a little lighter.
+	const power = Math.min( 1, Math.max( 0.35, wind / 115 ) );
+	const bands = 1 - ( km / reach ) ** 1.5;
+	const strength = Math.min( 1, power * Math.max( 0.25 * bands, shape ) * ( km < STORM_EYE_CALM ? 0.6 : 1 ) + 0.15 * bands );
+	return { km, speed, east, north, from: ( toward * 180 / Math.PI + 180 + 360 ) % 360, strength };
+
+}
+
+// The storm the car is in at ( lat, lon ): the stormiest one's field, with { storm }; or null.
+export function stormHere( storms, lat, lon ) {
+
+	let best = null;
+	for ( const storm of storms ?? [] ) {
+
+		const field = stormField( storm, lat, lon );
+		if ( field && ( ! best || field.strength > best.strength ) ) best = { storm, ...field };
+
+	}
+
+	return best;
+
+}
+
+// What the car feels of the storm's wind (m/s) at most: a jump or a plane is carried by a share of it
+// (drive.js's AIR_DRIFT, PLANE_DRIFT), and on the road it's pushed sideways by a little of it, at
+// speed only (drive.js's GALE_PUSH, GALE_PUSH_MOST).
+export const GALE_MOST = 30;
+
+// The weather a storm makes where the car is, as worker/drive/weather.js answers (weather-rules.js's
+// lookOf draws it): an eyewall's a thunderstorm, the bands round it heavy then steady rain; the wind
+// the storm's, held to GALE_MOST. Null for none.
+export function stormWeather( here ) {
+
+	if ( ! here || here.strength < 0.05 ) return null;
+	const s = here.strength;
+	const kind = s >= 0.55 ? 'storm' : 'rain';
+	return {
+		kind, strength: s >= 0.35 ? 'heavy' : 'moderate', text: stormName( here.storm ), temp: 26,
+		wind: Math.min( GALE_MOST, here.speed ), windFrom: here.from, cloud: 1,
+		visibility: Math.round( 10000 - 8800 * s ),
+	};
+
+}
+
+// The sea a storm raises where the car is: `sea` (the wave model's, or null) with its waves made at
+// least STORM_SEA's for the storm's strength there, from where the wind blows, never past STORM_SEA.most.
+export const STORM_SEA = { least: 2, most: 11, period: [ 8, 13 ] };
+export function stormSeaOf( sea, here ) {
+
+	if ( ! here || here.strength < 0.05 ) return sea;
+	const s = here.strength;
+	const height = Math.min( STORM_SEA.most, Math.max( sea?.height ?? 0, STORM_SEA.least + ( STORM_SEA.most - STORM_SEA.least ) * s ) );
+	const period = STORM_SEA.period[ 0 ] + ( STORM_SEA.period[ 1 ] - STORM_SEA.period[ 0 ] ) * s;
+	const from = Math.round( here.from );
+	return { ...( sea ?? {} ), height, period, from, swell: { height: height * 0.7, period: period * 1.15, from: ( from + 25 ) % 360 }, wind: { height: height * 0.75, period: period * 0.7, from } };
+
+}
+
+// Storm chaser (a Discovery for driving into a real storm): the car within STORM_CHASE km of a storm's
+// centre (its eyewall) for STORM_CHASE_SECONDS s of driving pays STORM_CHASE_COINS coins, once a storm
+// for an account (the Worker's to say: worker/drive/storm-chase.js).
+export const STORM_CHASE = 60;
+export const STORM_CHASE_SECONDS = 10;
+export const STORM_CHASE_COINS = 50;
+
+// The chip's words for a chase paid: "🌀 Storm chaser! You drove into Hurricane Erin (Cat 3) · 🪙 +50".
+export function chaseWords( storm, coins ) {
+
+	return `🌀 Storm chaser! You drove into ${ stormName( storm ) }${ coins > 0 ? ` · 🪙 +${ coins }` : '' }`;
+
+}

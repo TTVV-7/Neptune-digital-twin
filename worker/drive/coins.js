@@ -8,9 +8,9 @@
 // together, so a balance is the one less the other. A buy is one statement that checks the balance
 // and writes the row together, so two buys at once can't spend the same coins twice.
 //
-// POST /api/coins { id, secret }: { coins, earned, spent, base, owned: [ ids ], drives } (drives:
-// bonus Earth drives bought and not yet taken; base: what the Moon base has paid, base.js, which
-// earned includes).
+// POST /api/coins { id, secret }: { coins, earned, spent, base, storms, owned: [ ids ], drives }
+// (drives: bonus Earth drives bought and not yet taken; base: what the Moon base has paid, base.js,
+// and storms what storm chasing has, storm-chase.js, both of which earned includes).
 // POST /api/coins/buy { id, secret, item }: the same after buying it, or 409 { reason: 'poor' |
 // 'owned' | 'full' }.
 // A bonus Earth drive is taken by a visit over its address's cap (index.js's visit, as a find's
@@ -26,9 +26,11 @@ import { xpOf } from './progress.js';
 // all of the account's.
 const MINE = p => `( SELECT q.id FROM players q WHERE q.id = ${ p }.id OR ( ${ p }.account_id IS NOT NULL AND q.account_id = ${ p }.account_id ) )`;
 const SPENT = p => `( SELECT COALESCE( SUM( b.coins ), 0 ) FROM coin_buys b WHERE b.player_id IN ${ MINE( p ) } )`;
-// Coins earned: the XP's, and what the Moon base has paid (base.js, base_takes).
+// Coins earned: the XP's, what the Moon base has paid (base.js, base_takes), and storm chasing.
 const FROM_BASE = p => `( SELECT COALESCE( SUM( t.coins ), 0 ) FROM base_takes t WHERE t.player_id IN ${ MINE( p ) } )`;
-const EARNED = p => `( ( ${ xpOf( p ) } ) / ${ COIN_XP } + ${ FROM_BASE( p ) } )`;
+// And what storm chasing has paid (storm-chase.js, storm_chases).
+const FROM_STORMS = p => `( SELECT COALESCE( SUM( c.coins ), 0 ) FROM storm_chases c WHERE c.player_id IN ${ MINE( p ) } )`;
+const EARNED = p => `( ( ${ xpOf( p ) } ) / ${ COIN_XP } + ${ FROM_BASE( p ) } + ${ FROM_STORMS( p ) } )`;
 export { MINE };
 
 export async function postCoins( { request, env } ) {
@@ -79,10 +81,10 @@ export async function buyWithCoins( { request, env, now } ) {
 export async function stateOf( db, id ) {
 
 	const [ sums, rows ] = await db.batch( [
-		db.prepare( `SELECT ${ EARNED( 'p' ) } AS earned, ${ SPENT( 'p' ) } AS spent, ${ FROM_BASE( 'p' ) } AS base FROM players p WHERE p.id = ?1` ).bind( id ),
+		db.prepare( `SELECT ${ EARNED( 'p' ) } AS earned, ${ SPENT( 'p' ) } AS spent, ${ FROM_BASE( 'p' ) } AS base, ${ FROM_STORMS( 'p' ) } AS storms FROM players p WHERE p.id = ?1` ).bind( id ),
 		db.prepare( `SELECT b.item, COUNT(*) AS n, SUM( b.used_at IS NULL ) AS waiting FROM coin_buys b, players p WHERE p.id = ?1 AND b.player_id IN ${ MINE( 'p' ) } GROUP BY b.item` ).bind( id ),
 	] );
-	const { earned = 0, spent = 0, base = 0 } = sums.results[ 0 ] ?? {};
+	const { earned = 0, spent = 0, base = 0, storms = 0 } = sums.results[ 0 ] ?? {};
 	const owned = [];
 	let drives = 0;
 	for ( const row of rows.results ) {
@@ -92,7 +94,7 @@ export async function stateOf( db, id ) {
 
 	}
 
-	return { coins: Math.max( 0, earned - spent ), earned, spent, base, owned, drives };
+	return { coins: Math.max( 0, earned - spent ), earned, spent, base, storms, owned, drives };
 
 }
 
