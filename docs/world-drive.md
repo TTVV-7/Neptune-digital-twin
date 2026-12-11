@@ -7858,6 +7858,51 @@ through it: every hoop "missed" on the way to the finish, the ghost flying strai
 away. `scripts/test-drive-plane.mjs` fails if `COURSE_KMH` in `plane.js` and
 `COURSE` in `challenge-rules.js` part ways.
 
+### Flying courses (since 2026-12-11)
+
+Hoop runs over real places on the Earth, laid by hand rather than by a period's random numbers, each
+with an **all-time board** that never ends. The first is **Golden Gate** (San Francisco Bay): from
+Crissy Field out along the shore, under the Golden Gate Bridge, a loop over the strait with a trick
+hoop high over the water, back under the bridge's north half, across the bay round Alcatraz (its
+trick hoop off the island's south side) and in to the end of Pier 39. 17 hoops, 13.6 km, 3 boost
+orbs, hoops 18 m round in the bridge's International Orange (`HOOP_THEMES.earth`).
+
+- **Where they're kept.** `FLIGHT_COURSES` in `challenge-rules.js`: an id, the world, the place's
+  name and region, when its board starts (`since`) and the route (`start`, `points` as
+  `[ lat, lon, up ]`, `radius`, `orbs`, `tricks`), as a hoop run's. `up` is metres over the
+  start's own ground (the Earth's heights are the tiles', which the Worker doesn't have): the page
+  lifts every hoop and orb by the height the drop-in found at the start (`placeGates`, `takeOff`),
+  which over the bay is about the sea's. Legs stay under `HOOP_NEAR` (1.5 km) and trick hoops are
+  `TRICK_UP` (70 m) or more up.
+- **The Worker.** Each is a challenge row like any other, under the period key `course:<id>`
+  (`courseKey`), its `ends_at` 2100 (`COURSE_ENDS`). `liveChallenges` asks for the courses' rows
+  with the live periods' and writes any missing ones (`courseChallenge`) the first time the list is
+  asked for, so no migration is needed. They come after a world's weekly and monthly in the list
+  (`periodOrder`). Nothing ever finishes them (`finishEnded` looks only at rows that have ended), so
+  there's no final place or "winner" placing from one.
+- **The same checks.** Times are checked as every hoop run's (`checkPasses`, the ghost's
+  `ghostFault`), against the Earth's course pace: `COURSES.earth`, 320 km/h cruise, 650 boost, 170
+  least (and `COURSE_KMH.earth` in `plane.js`, which the plane test keeps equal). An Earth course
+  needs an Earth visit, as any Earth challenge does.
+- **What players see.** The card says **Flying course** and **All-time board** instead of a time
+  left; the board and finish card are titled "Flying course: Golden Gate". A share is "Beat my 2:21.23
+  on the Golden Gate flying course in World Drive", and a link's card has no end date.
+- **Turning them off.** The Worker's `FLIGHT_COURSES` setting `off` stops listing them (`coursesOn`);
+  their rows and boards stay in D1. The Worker's tests that count the periods' challenges run with
+  it off; the courses have their own test.
+- **Changing one.** Never move a live course's hoops: its board's times were flown on it. A new
+  layout is a new id (and its own board).
+- **Weekly prizes.** Beside the all-time board, each course runs a weekly race (Monday to Monday
+  UTC, `periodOf( 'week' )`). A posted time also goes in `course_week_times` (migration 0033) as the
+  player's best of that week, only while it's quicker. Once a week has ended and `GRACE` has passed,
+  the next list ask pays its top 10 (`payCourses`, the last `WEEKS_PAID` weeks looked at, once per
+  course and week) into `course_prizes`: `COURSE_PRIZES`, 250, 175 and 125 coins for the first three
+  and 50 each for 4th to 10th (850 a week a course). The owner's times are kept off it, as off the
+  board. Prize coins count in a player's coins (`FROM_PRIZES` in `coins.js`, `prizes` in its state)
+  and aren't held to the Moon base's daily cap. The course card shows the prizes, the week's time
+  left, your week rank or the week's leader, and the last prize you won (`weekLine`); the finish
+  card adds your week rank (`week` in the post's answer, `weekStanding`).
+
 ### What players see
 
 - **Challenges**, under **Earth | Moon | Mars | Vesta | Ceres** at the top of the globe's panel and in the pause
