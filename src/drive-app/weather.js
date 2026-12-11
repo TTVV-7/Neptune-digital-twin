@@ -261,13 +261,15 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		parts.dome.scale.setScalar( camera.far * 0.9 );
 		parts.dome.rotation.y += ( answer?.wind ?? 0 ) * dt * 4e-4;
 		parts.dome.material.opacity = shown;
-		// (Darker as the day goes: base.shade, the time of day's, daylight.js.)
-		const shade = base.shade ?? 1;
+		// (Darker as the day goes: base.shade, the time of day's, daylight.js, squared: the sky and the fog
+		// are seen, not lit, and at the night's 0.12 a day's pale fog still lit the far hills up white and
+		// lavender from a plane, 2026-12-11.)
+		const shade = ( base.shade ?? 1 ) ** 2;
 		parts.dome.material.color.setScalar( lit * shade );
 		_sky.set( look.sky[ 1 ] ).multiplyScalar( shade );
 		scene.background = scene.background?.isColor ? scene.background.lerp( _sky, shown ) : _sky.clone();
 		// Fog.
-		parts.fog.color.set( look.fog.colour );
+		parts.fog.color.set( look.fog.colour ).multiplyScalar( shade );
 		parts.fog.near = MathUtils.lerp( 3000, look.fog.near, shown );
 		parts.fog.far = MathUtils.lerp( 20000, look.fog.far, shown );
 		scene.fog = parts.fog;
