@@ -6646,7 +6646,7 @@ too. Coins earned are never stored: they're the player's XP (`xpOf`, their accou
   coins of the XP shown (what's driven since the Worker's last word included) less what's spent
   (`coins.js`, kept in this browser too).
 - **The shop** (`coin-shop.js`, `coin-shop.css`), from the profile card, the pause menu's **🪙 Coins &
-  my garage**, or by driving into your garage: a **bonus Earth drive** (300 coins: one more Earth
+  my garage**, or by driving into your garage: a **bonus Earth drive** (2,000 coins, 300 until Tom raised it on 2026-12-11: one more Earth
   drive once the day's free one is used; at most 3 held, `DRIVES_HELD`; not shown to supporters),
   **garage decorations** (`DECOR`: name sign 50, flag 100, red or blue paint 100, neon strip 150,
   satellite dish 200, landing lights 250, gold door 400), and the level track's **Garage looks before
@@ -6751,12 +6751,21 @@ base_level`). Builds by level (Tom picked "Levels + Colony + Settlement" first, 
   ring from Colony, green flags from Settlement, a wider ring and sweeping searchlights from City,
   gold lights and fireworks at Spaceport. Boulders are kept off every building (`onBase`).
 
-**Your Moon base** in Account & settings (`base-panel.js`): the level and how far to the next, what's
+**Moon base tycoon**, a card under Mini games in Account & settings (`base-panel.js`): the level and how far to the next, what's
 ready, today's coins of the cap, the next build, and Go to my base / Base shop (stats: `base:
 panel_go`, `panel_shop`). The base is also a Moon start spot, **Your Moon base** (`moon-places.js`,
 id `moon-base`), it has a green 🏠 marker on the Moon's globe with its level (`base-pin.js`; a click flies
 there; stats `base: globe_pin`), and the garage has a green beam and a "Your Moon base · level" sign seen from 9 km.
 Later (Tom's idea, not built): each world gets its own version, such as racing Martians on Mars.
+
+**Account & settings as the hub** (since 2026-12-11, Tom: the garage and every coin game on the
+account page): **Your garage** (`garage-panel.js`, `renderGaragePanel`) shows the coins to spend, the
+building standing (starter shed, Lunar garage or Dome hangar), decorations of all, pets adopted, looks
+bought early and the ride, with 🎨 Cars & looks (the Garage), 🪙 Coin shop and 🏠 Go to my garage.
+**Mini games** (`me-panel.js`'s `games`, built in `main.js`) is a card each with where it's played,
+its status and a way in: 🌕 Moon base tycoon (above) and 🔭 Discoveries hunt (found of all, 🪙 20
+each, opens the book: `renderFindsGame`). A new world's game is one more entry in `games` (stats:
+`coins: panel_garage`, `panel_shop`, `panel_home`, `panel_finds`).
 
 **How it stays hard to fake** (saves are on the device): the Worker (`worker/drive/base.js`) works out
 every coin from its own clock: a producer's clock is its buy time (`coin_buys.at`), then each
@@ -7222,7 +7231,7 @@ share), a day, as `metric:key`:
 | `dropin_time` | under 5 s, 5-10 s, 10-20 s, 20-40 s, over 40 s | How long each drop-in took, from Drive here to driving |
 | `dropin_slow` | `earth`, `look`, `street`, `ride` | An Earth drop-in over 20 s (since 2026-12-09): which of its waits took longest: the 3D Earth opening (the robot check, the visit and Google's first tiles), the look round from 320 m up, the drive down to the street (which since that day ends once the ground under the car has been there 3 s, not when every tile in view has loaded), or the ride's model |
 | `no_ground_why` | `nothing`, `deep` | An Earth drop-in with no ground (since 2026-12-09): none came within the 25 s wait, or only ground deeper than any land (the sea floor) |
-| `quick` | `surprise`, `featured` | The globe panel's quick row (since 2026-12-09): Surprise me (a start spot at random) or one of its famous spots (Times Square, Golden Gate, Grand Canyon on the Earth; a world's first three elsewhere), each flown to and pinned |
+| `quick` | `surprise`, `featured`, `surprise_away`, `surprise_earth_out` | The globe panel's quick row (since 2026-12-09): Surprise me (a start spot at random) or one of its famous spots (Times Square, Golden Gate, Grand Canyon on the Earth; a world's first three elsewhere), each flown to and pinned. Since 2026-12-11 Surprise me (surprise-rules.js) stays on the world it's on 70% of the time and otherwise picks another world the player may drive (free worlds; the pass's too with the pass), never the Earth once it's out for the day (drives or drop-ins used up), when its button reads "Surprise me: another world": `surprise_away` counts a press that went to another world, `surprise_earth_out` one that did because the Earth was out |
 | `play`, `play_world`, `play_with_others` | a ride; a world (`earth`, `moon`, `mars`, `vesta`, `ceres`); `all` | Seconds driven, not paused: by ride, by world, and with others driving on the same world (as levels count together: not those on the globe, nor a party friend on another world; on Mars, Vesta and Ceres too from the release that brought driving with others to them, November 2026, and never before it). From the release that brought driving with others to the Moon (November 2026), `play_with_others` means that: before, it counted any time with anyone else in the room (a party friend on the globe too) and never the Moon, so the admin page's **With others** row against the period before it compares two meanings, not a trend |
 | `world` | `moon`, `mars`, `vesta`, `ceres` | Each time the globe turns to another world |
 | `search` | `earth`, `moon`, `mars`, `vesta`, `ceres`, `coordinates`, `nothing` | Searches made: of the map, of another world's places (by its id), coordinates typed; and, as well, each map or world's search that found nothing. Never what was typed |
@@ -7819,6 +7828,51 @@ missed hoop it must have been within 1.5 km of it (`HOOP_NEAR`, more than any le
 through it: every hoop "missed" on the way to the finish, the ghost flying straight there, is turned
 away. `scripts/test-drive-plane.mjs` fails if `COURSE_KMH` in `plane.js` and
 `COURSE` in `challenge-rules.js` part ways.
+
+### Flying courses (since 2026-12-11)
+
+Hoop runs over real places on the Earth, laid by hand rather than by a period's random numbers, each
+with an **all-time board** that never ends. The first is **Golden Gate** (San Francisco Bay): from
+Crissy Field out along the shore, under the Golden Gate Bridge, a loop over the strait with a trick
+hoop high over the water, back under the bridge's north half, across the bay round Alcatraz (its
+trick hoop off the island's south side) and in to the end of Pier 39. 17 hoops, 13.6 km, 3 boost
+orbs, hoops 18 m round in the bridge's International Orange (`HOOP_THEMES.earth`).
+
+- **Where they're kept.** `FLIGHT_COURSES` in `challenge-rules.js`: an id, the world, the place's
+  name and region, when its board starts (`since`) and the route (`start`, `points` as
+  `[ lat, lon, up ]`, `radius`, `orbs`, `tricks`), as a hoop run's. `up` is metres over the
+  start's own ground (the Earth's heights are the tiles', which the Worker doesn't have): the page
+  lifts every hoop and orb by the height the drop-in found at the start (`placeGates`, `takeOff`),
+  which over the bay is about the sea's. Legs stay under `HOOP_NEAR` (1.5 km) and trick hoops are
+  `TRICK_UP` (70 m) or more up.
+- **The Worker.** Each is a challenge row like any other, under the period key `course:<id>`
+  (`courseKey`), its `ends_at` 2100 (`COURSE_ENDS`). `liveChallenges` asks for the courses' rows
+  with the live periods' and writes any missing ones (`courseChallenge`) the first time the list is
+  asked for, so no migration is needed. They come after a world's weekly and monthly in the list
+  (`periodOrder`). Nothing ever finishes them (`finishEnded` looks only at rows that have ended), so
+  there's no final place or "winner" placing from one.
+- **The same checks.** Times are checked as every hoop run's (`checkPasses`, the ghost's
+  `ghostFault`), against the Earth's course pace: `COURSES.earth`, 320 km/h cruise, 650 boost, 170
+  least (and `COURSE_KMH.earth` in `plane.js`, which the plane test keeps equal). An Earth course
+  needs an Earth visit, as any Earth challenge does.
+- **What players see.** The card says **Flying course** and **All-time board** instead of a time
+  left; the board and finish card are titled "Flying course: Golden Gate". A share is "Beat my 2:21.23
+  on the Golden Gate flying course in World Drive", and a link's card has no end date.
+- **Turning them off.** The Worker's `FLIGHT_COURSES` setting `off` stops listing them (`coursesOn`);
+  their rows and boards stay in D1. The Worker's tests that count the periods' challenges run with
+  it off; the courses have their own test.
+- **Changing one.** Never move a live course's hoops: its board's times were flown on it. A new
+  layout is a new id (and its own board).
+- **Weekly prizes.** Beside the all-time board, each course runs a weekly race (Monday to Monday
+  UTC, `periodOf( 'week' )`). A posted time also goes in `course_week_times` (migration 0033) as the
+  player's best of that week, only while it's quicker. Once a week has ended and `GRACE` has passed,
+  the next list ask pays its top 10 (`payCourses`, the last `WEEKS_PAID` weeks looked at, once per
+  course and week) into `course_prizes`: `COURSE_PRIZES`, 250, 175 and 125 coins for the first three
+  and 50 each for 4th to 10th (850 a week a course). The owner's times are kept off it, as off the
+  board. Prize coins count in a player's coins (`FROM_PRIZES` in `coins.js`, `prizes` in its state)
+  and aren't held to the Moon base's daily cap. The course card shows the prizes, the week's time
+  left, your week rank or the week's leader, and the last prize you won (`weekLine`); the finish
+  card adds your week rank (`week` in the post's answer, `weekStanding`).
 
 ### What players see
 

@@ -151,6 +151,7 @@
     "test:drive-wait-art": "node --test scripts/test-drive-wait-art.mjs",
     "test:drive-weather": "node --test scripts/test-drive-weather.mjs",
     "test:drive-feeds": "node --test scripts/test-drive-feeds.mjs",
+    "test:drive-surprise": "node --test scripts/test-drive-surprise.mjs",
     "test:drive-feeds-ui": "node --test scripts/test-drive-feeds-ui.mjs",
     "test:drive-sky": "node --test scripts/test-drive-sky.mjs",
     "test:drive-sky-ui": "node --test scripts/test-drive-sky-ui.mjs",

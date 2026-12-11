@@ -275,7 +275,7 @@ function earthVisit( config, game ) {
 
 	};
 
-	return async () => {
+	const ask = async () => {
 
 		if ( refused && Date.now() < refused.until ) {
 
@@ -318,6 +318,10 @@ function earthVisit( config, game ) {
 		return null;
 
 	};
+	// Whether the Worker has turned this page's Earth drive away for now (over a cap: main.js's
+	// Surprise me goes to another world then).
+	ask.refused = () => !! refused && Date.now() < refused.until;
+	return ask;
 
 }
 

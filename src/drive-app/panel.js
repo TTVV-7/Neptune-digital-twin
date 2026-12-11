@@ -3,9 +3,10 @@ import { STREET_ONLY_DRIVE, rankedPlaces, searchCredit, streetOnly } from '../se
 import { DEFAULT_RIDE } from './catalog.js';
 import { formatLatLon, parseLatLon, recentPlaces, SPOTS, storage } from './places.js';
 import { searchWorld, SPOTS_ON } from './world-places.js';
+import { pickSurprise } from './surprise-rules.js';
 import { EARTH, OnWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { openPass, proBadge } from './pass.js';
-import { onProChange } from './pro.js';
+import { isPro, onProChange } from './pro.js';
 import { getLevel, onLevelChange } from './progress.js';
 import { onFeatsChange } from './feats.js';
 import { rideLocked, rideUnlock, unlockChip } from './vehicles.js';
@@ -49,7 +50,10 @@ const WORDS = {
 // found nothing; never what was typed.
 // onQuick( kind ): the quick row used, for the play stats: 'surprise' or 'featured' (one of its spots).
 // onAchievements(): open the Achievements grid (a locked construction ride's note links to it).
-export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorlds = () => {}, onSearch = () => {}, onQuick = () => {}, onAchievements = () => {} } ) {
+// earthOut(): whether the Earth is out for the rest of the day (its free drives or drop-ins used up):
+// Surprise me sends to another world then. onSurprise( spot, { from, earthOut } ): its dice sent the
+// globe to a spot on another world than the one it was on (`from`).
+export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorlds = () => {}, onSearch = () => {}, onQuick = () => {}, onAchievements = () => {}, earthOut = () => false, onSurprise = () => {} } ) {
 
 	const $ = selector => root.querySelector( selector );
 	const form = $( '.search' );
@@ -254,17 +258,36 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 
 	}
 
-	// Surprise me: one of this world's start spots at random, never the one it gave last.
+	// Surprise me (surprise-rules.js): mostly one of this world's start spots, now and then one on
+	// another world this player may drive on; once the Earth's out for the day, always another world.
+	// Never the spot it gave last. While the Earth's out, the button says where it goes instead (once
+	// main.js can say: earthChanged).
 	let surprised = null;
-	$( '.surprise' ).addEventListener( 'click', () => {
+	const surprise = $( '.surprise' );
+	surprise.addEventListener( 'click', () => {
 
-		const spots = ( SPOTS_ON[ world ] ?? SPOTS ).filter( spot => spot !== surprised );
-		surprised = spots[ Math.floor( Math.random() * spots.length ) ];
-		if ( ! surprised ) return;
+		const out = !! earthOut();
+		const spot = pickSurprise( { here: world, spotsOf: id => SPOTS_ON[ id ] ?? ( id === EARTH ? SPOTS : [] ), pro: isPro(), earthOut: out, last: surprised } );
+		if ( ! spot ) return;
+		surprised = spot;
 		onQuick( 'surprise' );
-		flyTo( surprised );
+		const to = spot.world ?? EARTH;
+		if ( to !== world ) onSurprise( spot, { from: world, earthOut: out } );
+		flyTo( spot );
 
 	} );
+
+	function showSurprise() {
+
+		const out = !! earthOut();
+		surprise.textContent = out ? '🎲 Surprise me: another world' : '🎲 Surprise me';
+		surprise.title = out ? 'The Earth\'s free drives are used up for today: the dice pick a spot on the Moon, Mars or another free world.' : 'A random spot, sometimes on another world';
+
+	}
+
+	// (Not till main.js has first said: earthOut can't be asked before then.)
+	let surpriseReady = false;
+	onProChange( () => surpriseReady && showSurprise() );
 
 	function refreshRecent() {
 
@@ -489,6 +512,13 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 		vehiclePicker,
 		setWorld,
 		setWorldCount,
+		// The Earth's in or out for the day now (earthOut's answer changed): Surprise me's words.
+		earthChanged() {
+
+			surpriseReady = true;
+			showSurprise();
+
+		},
 		// The ride being driven (null: off driving), for the pickers to show.
 		setDriven( vehicle ) {
 

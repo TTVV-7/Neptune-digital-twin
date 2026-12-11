@@ -12,11 +12,14 @@ import { accountState, fillAccountArea, onAccountChange } from './supporter.js';
 //
 // buttons: the corner buttons; pause: the pause menu (its .settings); accounts: whether there's
 // signing in here (supporter.on); openPass: the pass sheet; beforeOpen: called first (driving, the
-// game pauses); moonBase: { render( element, close ) } for the Your Moon base part; openAchievements, openDiscoveries and openMap: the Achievements grid, the Discoveries
+// game pauses); garage: { render( element, close ) } for the Your garage part (garage-panel.js);
+// games: the Mini games part, a card each, [ { id, icon, name, where, render( element, close ) } ]
+// (the Moon base, base-panel.js; the planets' Discoveries; one per world as they come, Tom's plan,
+// 2026-12-11); openAchievements, openDiscoveries and openMap: the Achievements grid, the Discoveries
 // book and Your map (since 2026-12-06,
 // their own section, Your progress, as well as the profile card's buttons), each opened with the panel
 // closed, since each is a dialog of its own.
-export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievements = null, openDiscoveries = null, openMap = null, moonBase = null, beforeOpen = () => {} } ) {
+export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievements = null, openDiscoveries = null, openMap = null, garage = null, games = [], beforeOpen = () => {} } ) {
 
 	let dialog = null;
 	let home = null;
@@ -43,9 +46,14 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievem
 						<button type="button" class="map-go"><span aria-hidden="true">🗺️</span> Your map</button>
 					</div>
 				</section>
-				<section class="part base-part" hidden>
-					<h3>Your Moon base</h3>
-					<div class="base-summary"></div>
+				<section class="part garage-part" hidden>
+					<h3>Your garage</h3>
+					<div class="garage-summary"></div>
+				</section>
+				<section class="part games-part" hidden>
+					<h3>Mini games</h3>
+					<p class="small muted">Games on other worlds that earn coins. More are on the way.</p>
+					<div class="games"></div>
 				</section>
 				<section class="part">
 					<h3>Supporter Pass</h3>
@@ -114,10 +122,25 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievem
 		beforeOpen();
 		if ( ! dialog ) build();
 		passLine();
-		// Your Moon base (base-panel.js): its level, what's ready, today's coins, and a way there.
-		const basePart = dialog.querySelector( '.base-part' );
-		basePart.hidden = ! moonBase;
-		moonBase?.render( basePart.querySelector( '.base-summary' ), () => dialog.close() );
+		// Your garage (garage-panel.js) and the Mini games, a card each with its status and a way in.
+		const close = () => dialog.close();
+		const garagePart = dialog.querySelector( '.garage-part' );
+		garagePart.hidden = ! garage;
+		garage?.render( garagePart.querySelector( '.garage-summary' ), close );
+		const gamesPart = dialog.querySelector( '.games-part' );
+		gamesPart.hidden = ! games.length;
+		gamesPart.querySelector( '.games' ).replaceChildren( ...games.map( game => {
+
+			const card = document.createElement( 'article' );
+			card.className = `game game-${ game.id }`;
+			card.innerHTML = '<header><span class="game-icon" aria-hidden="true"></span><span class="game-name"></span><span class="game-where"></span></header><div class="game-body"></div>';
+			card.querySelector( '.game-icon' ).textContent = game.icon;
+			card.querySelector( '.game-name' ).textContent = game.name;
+			card.querySelector( '.game-where' ).textContent = game.where;
+			game.render( card.querySelector( '.game-body' ), close );
+			return card;
+
+		} ) );
 		const settings = pause.querySelector( '.settings' );
 		if ( settings ) {
 

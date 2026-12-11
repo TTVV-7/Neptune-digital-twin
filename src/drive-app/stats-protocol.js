@@ -85,8 +85,9 @@ export const METRICS = {
 	play_world: { key: oneOf( WORLD_IDS ), most: 600 },
 	// Searches made, by kind (SEARCHES), never what was typed.
 	search: { key: oneOf( SEARCHES ), most: 40 },
-	// The globe panel's quick row used (panel.js): Surprise me, or one of its famous spots.
-	quick: { key: oneOf( [ 'surprise', 'featured' ] ), most: 40 },
+	// The globe panel's quick row used (panel.js): Surprise me, or one of its famous spots; and
+	// Surprise me's dice landing on another world, and doing so because the Earth was out for the day.
+	quick: { key: oneOf( [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ] ), most: 40 },
 	// How long each drop-in took, from Drive here to driving, in buckets; and what went wrong.
 	dropin_time: { key: oneOf( names( DROPIN_BUCKETS ) ), most: 20 },
 	problem: { key: oneOf( PROBLEMS ), most: 20 },
@@ -118,8 +119,8 @@ export const METRICS = {
 	// Coins and your garage (coins.js, home-garage.js): the coin shop opened (from the pause menu or
 	// the globe, or by driving into the garage), "Go to my garage" pressed, the garage driven into,
 	// and buys by kind (a bonus Earth drive, a decoration, a Garage look, a pet, a pet's clothes) or
-	// tried without the coins.
-	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_base', 'buy_home', 'poor', 'base_level' ] ), most: 40 },
+	// tried without the coins; and Account & settings' Your garage and Mini games buttons (garage-panel.js).
+	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_base', 'buy_home', 'poor', 'base_level', 'panel_garage', 'panel_shop', 'panel_home', 'panel_finds' ] ), most: 40 },
 	// Your Moon base (base.js, moon-base.js): a harvest (greenhouse or helium-3), a tank of ice picked
 	// up at a drill and sold at the garage, and collecting turned away by the day's cap.
 	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ] ), most: 40 },

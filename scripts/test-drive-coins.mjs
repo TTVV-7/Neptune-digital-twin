@@ -64,14 +64,14 @@ describe( 'coins', () => {
 		assert.equal( coinsOf( 4 ), 0 );
 		assert.equal( coinsOf( 1249 ), 249 );
 		assert.equal( coinsOf( NaN ), 0 );
-		assert.equal( DRIVE_PRICE, 300 );
+		assert.equal( DRIVE_PRICE, 2000 );
 		for ( const item of DECOR ) assert.ok( item.price >= 50 && item.price <= 400, item.id );
 		for ( const look of LOOKS ) assert.ok( look.price >= 100 && look.price <= 400 && look.price % 50 === 0, look.id );
 		assert.equal( lookPrice( 1 ), 100 );
 		assert.equal( lookPrice( 49 ), 400 );
 		assert.ok( LOOKS.length > 10 );
 		assert.equal( itemOf( 'nonsense' ), null );
-		assert.equal( itemOf( EARTH_DRIVE ).price, 300 );
+		assert.equal( itemOf( EARTH_DRIVE ).price, 2000 );
 
 	} );
 
@@ -150,7 +150,7 @@ describe( 'coins', () => {
 		const me = player( base, 1500 );
 		let answer = await ask( postCoins, base, me );
 		assert.equal( answer.status, 200 );
-		assert.deepEqual( answer.body, { coins: 300, earned: 300, spent: 0, base: 0, owned: [], drives: 0 } );
+		assert.deepEqual( answer.body, { coins: 300, earned: 300, spent: 0, base: 0, prizes: 0, owned: [], drives: 0 } );
 		answer = await ask( buyWithCoins, base, { ...me, item: 'decor-flag' } );
 		assert.equal( answer.status, 200 );
 		assert.equal( answer.body.coins, 200 );
@@ -187,7 +187,7 @@ describe( 'coins', () => {
 	test( 'bonus Earth drives: held, taken, given back', async () => {
 
 		const base = d1();
-		const me = player( base, 6000 );
+		const me = player( base, 40000 );
 		for ( let i = 0; i < DRIVES_HELD; i ++ ) assert.equal( ( await ask( buyWithCoins, base, { ...me, item: EARTH_DRIVE } ) ).status, 200 );
 		const full = await ask( buyWithCoins, base, { ...me, item: EARTH_DRIVE } );
 		assert.equal( full.body.reason, 'full' );
@@ -200,7 +200,7 @@ describe( 'coins', () => {
 		assert.equal( await takeCoinDrive( base.DB, { ...me, secret: 'q'.repeat( 32 ) }, 6000 ), null );
 		// Spent stays spent: a drive taken is still paid for.
 		await takeCoinDrive( base.DB, me, 7000 );
-		assert.equal( ( await stateOf( base.DB, me.id ) ).coins, 1200 - DRIVES_HELD * DRIVE_PRICE );
+		assert.equal( ( await stateOf( base.DB, me.id ) ).coins, 8000 - DRIVES_HELD * DRIVE_PRICE );
 
 	} );
 
