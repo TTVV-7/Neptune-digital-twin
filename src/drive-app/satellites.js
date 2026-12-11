@@ -1,4 +1,4 @@
-import { CustomBlending, OneFactor, ZeroFactor, BufferAttribute, BufferGeometry, LineBasicMaterial, LineSegments, MathUtils, Matrix4, Points, ShaderMaterial, Vector3 } from 'three';
+import { CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcAlphaFactor, ZeroFactor, BufferAttribute, BufferGeometry, MathUtils, Matrix4, Points, ShaderMaterial, Vector3 } from 'three';
 import { now } from './daylight.js';
 import { sunDirection } from './sun-rules.js';
 import { bigness, lookAt, satelliteBright, satelliteWords, stationName, sunlit } from './sky-rules.js';
@@ -12,8 +12,8 @@ import { bigness, lookAt, satelliteBright, satelliteWords, stationName, sunlit }
 // (they're 400 km and more up), each is drawn along its way from the camera, just inside it; flying
 // high enough, where it really is. The pause menu's "Live night sky" switch (shared with the aurora)
 // turns them off. On the globe, every one of them is shown going round, the sunlit ones bright and
-// those in the Earth's shadow dim, and the space stations named; each draws a fading trail of where
-// it's been the last few minutes, so they read as going round.
+// those in the Earth's shadow dim, and the space stations named: there each is drawn as a little
+// satellite (a gold body between two blue solar panels), big enough to see what it is.
 
 // The orbits are asked for again after this long (s), or after nothing came back, AGAIN_EMPTY.
 const ASK = 6 * 3600;
@@ -24,11 +24,11 @@ const STEP = 2;
 // A satellite's least and most size (px), and a dim one's least strength to be drawn or counted.
 const SIZE = [ 2.2, 5 ];
 const LEAST = 0.06;
+// On the globe: the satellite's size (as SIZE: px over 3), the space stations bigger.
+const ICON = 9;
+const ICON_STATION = 13;
 // Counted on the chip over this height (degrees).
 const COUNT_OVER = 10;
-// On the globe: the trail's points, this far apart (s), so many.
-const TRAIL_EVERY = 30;
-const TRAIL_POINTS = 10;
 const TEST = import.meta.env?.DEV ? window.worldDriveSkyTest ?? null : null;
 
 // scene; earth: the Earth's group (its frame, the ellipsoid's); camera; chip: the chip's element, or
@@ -44,7 +44,7 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 	geometry.setAttribute( 'colour', new BufferAttribute( colours, 3 ) );
 	geometry.setAttribute( 'size', new BufferAttribute( sizes, 1 ) );
 	const material = new ShaderMaterial( {
-		uniforms: { ratio: { value: 1 } },
+		uniforms: { ratio: { value: 1 }, icon: { value: 0 } },
 		vertexShader: `
 			attribute vec3 colour;
 			attribute float size;
@@ -60,10 +60,34 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			}`,
 		fragmentShader: `
 			varying vec3 vColour;
+			uniform float icon;
 			#include <common>
 			#include <logdepthbuf_pars_fragment>
+			// A box at the point's middle, half w wide and h high, grown by g.
+			float box( vec2 u, float w, float h, float g ) {
+				return step( abs( u.x ), w + g ) * step( abs( u.y ), h + g );
+			}
+			float panels( vec2 u, float g ) {
+				return step( 0.15 - g, abs( u.x ) ) * box( u, 0.48, 0.085, g );
+			}
 			void main() {
 				#include <logdepthbuf_fragment>
+				if ( icon > 0.5 ) {
+					// A satellite: a gold body, struts, two blue panels in cells, outlined dark.
+					vec2 u = gl_PointCoord - 0.5;
+					float body = box( u, 0.09, 0.11, 0.0 );
+					float strut = box( u, 0.16, 0.018, 0.0 );
+					float panel = panels( u, 0.0 );
+					float edge = max( max( box( u, 0.09, 0.11, 0.035 ), box( u, 0.16, 0.018, 0.035 ) ), panels( u, 0.035 ) );
+					if ( edge < 0.5 ) discard;
+					float cells = 1.0 - 0.4 * step( 0.78, fract( ( abs( u.x ) - 0.15 ) * 12.0 ) );
+					vec3 c = vec3( 0.04, 0.05, 0.08 );
+					c = mix( c, vec3( 0.75, 0.75, 0.8 ), strut );
+					c = mix( c, vec3( 0.3, 0.58, 1.0 ) * cells, panel );
+					c = mix( c, vec3( 1.0, 0.82, 0.42 ), body );
+					gl_FragColor = vec4( c * vColour, 1.0 );
+					return;
+				}
 				float d = length( gl_PointCoord - 0.5 ) * 2.0;
 				float a = exp( - d * d * 9.0 ) + 0.35 * exp( - d * d * 2.5 );
 				if ( a < 0.01 ) discard;
@@ -74,19 +98,6 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 		// canvas (the page's stars) still shows through round it.
 		blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
 	} );
-	// The trails on the globe: a line from each one's place back through where it was.
-	const trailPositions = new Float32Array( MOST * TRAIL_POINTS * 2 * 3 );
-	const trailColours = new Float32Array( MOST * TRAIL_POINTS * 2 * 3 );
-	const trailGeometry = new BufferGeometry();
-	trailGeometry.setAttribute( 'position', new BufferAttribute( trailPositions, 3 ) );
-	trailGeometry.setAttribute( 'color', new BufferAttribute( trailColours, 3 ) );
-	const trails = new LineSegments( trailGeometry, new LineBasicMaterial( {
-		vertexColors: true, transparent: true, depthWrite: false,
-		blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
-	} ) );
-	trails.frustumCulled = false;
-	trails.name = 'satellite trails';
-	trails.renderOrder = 1;
 	const points = new Points( geometry, material );
 	points.frustumCulled = false;
 	points.name = 'satellites';
@@ -185,47 +196,6 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 
 	}
 
-	// Where `satellite` was at `at` (ms, a multiple of TRAIL_EVERY s), kept: [ x, y, z ] km or null.
-	function wasAt( satellite, at ) {
-
-		satellite.trail ??= new Map();
-		if ( ! satellite.trail.has( at ) ) {
-
-			satellite.trail.set( at, placeAt( satellite, at ) );
-			for ( const key of satellite.trail.keys() ) if ( key < at - ( TRAIL_POINTS + 1 ) * TRAIL_EVERY * 1000 ) satellite.trail.delete( key );
-
-		}
-
-		return satellite.trail.get( at );
-
-	}
-
-	// Adds `satellite`'s trail on the globe from `head` (its place in the scene) back through where it
-	// was at `back` and every TRAIL_EVERY s before, fading from `shine`: segments written from
-	// `segments` on; returns how many there are now.
-	const _a = new Vector3();
-	const _b = new Vector3();
-	function trailOf( satellite, head, back, shine, segments ) {
-
-		_a.copy( head );
-		for ( let k = 0; k < TRAIL_POINTS; k ++ ) {
-
-			const p = wasAt( satellite, back - k * TRAIL_EVERY * 1000 );
-			if ( ! p ) break;
-			_b.set( p[ 0 ] * KM, p[ 1 ] * KM, p[ 2 ] * KM ).applyMatrix4( earth.matrixWorld );
-			const i = segments * 6;
-			trailPositions.set( [ _a.x, _a.y, _a.z, _b.x, _b.y, _b.z ], i );
-			const [ near, far ] = [ shine * ( 1 - k / TRAIL_POINTS ), shine * ( 1 - ( k + 1 ) / TRAIL_POINTS ) ];
-			trailColours.set( [ near * 0.75, near * 0.85, near, far * 0.75, far * 0.85, far ], i );
-			segments ++;
-			_a.copy( _b );
-
-		}
-
-		return segments;
-
-	}
-
 	// Whether the Earth stands between `from` and `p` (km, Earth's frame).
 	function behindEarth( from, p ) {
 
@@ -238,7 +208,6 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 	return {
 
 		points,
-		trails,
 
 		// Every frame. dt (s); on: whether to show them (on the Earth, the switch on); dark: how dark the
 		// sky is (sky-rules.js's darkness, 0..1); counting: whether the chip's in view (driving); globe:
@@ -251,7 +220,6 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			if ( ! on || dark <= 0.01 ) {
 
 				if ( points.parent ) points.removeFromParent();
-				if ( trails.parent ) trails.removeFromParent();
 				if ( chip && ! chip.hidden ) chip.hidden = true;
 				hideNames();
 				shown = { stations: [], count: 0 };
@@ -262,8 +230,6 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			if ( ! asking && clock >= nextAsk ) ask();
 			if ( ! satellites.length || ! library ) return;
 			if ( ! points.parent ) scene.add( points );
-			if ( globe && ! trails.parent ) scene.add( trails );
-			if ( ! globe && trails.parent ) trails.removeFromParent();
 
 			const ms = now();
 			// The step's two ends, worked out afresh as it passes (or the clock jumps).
@@ -291,9 +257,18 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			const from = _p.copy( _cam ).applyMatrix4( _inverse ).divideScalar( KM ).toArray();
 			const reach = camera.far * 0.85;
 			material.uniforms.ratio.value = window.devicePixelRatio || 1;
+			// On the globe, little satellites drawn over what's behind them; in the sky, points of light added
+			// to it.
+			if ( material.uniforms.icon.value !== ( globe ? 1 : 0 ) ) {
+
+				material.uniforms.icon.value = globe ? 1 : 0;
+				material.blendSrc = globe ? SrcAlphaFactor : OneFactor;
+				material.blendDst = globe ? OneMinusSrcAlphaFactor : OneFactor;
+				material.needsUpdate = true;
+
+			}
+
 			let n = 0;
-			let segments = 0;
-			const back = Math.floor( ms / ( TRAIL_EVERY * 1000 ) ) * TRAIL_EVERY * 1000;
 			const stations = [];
 			let count = 0;
 			for ( const satellite of satellites ) {
@@ -330,13 +305,12 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 				const far = _d.length();
 				_d.multiplyScalar( Math.min( far, reach ) / far ).add( _cam );
 				positions.set( [ _d.x, _d.y, _d.z ], n * 3 );
-				if ( globe ) segments = trailOf( satellite, _d, back, lit ? 0.5 : 0.18, segments );
 				const warm = satellite.station ? 0.92 : 1;
 				const shine = Math.min( 1, 0.25 + strength ) * dark;
 				// (On the globe, those in the shadow a dim blue.)
-				colours.set( lit ? [ shine, shine * 0.98, shine * warm ] : [ shine * 0.55, shine * 0.7, shine ], n * 3 );
+				colours.set( globe ? ( lit ? [ 1, 1, 1 ] : [ 0.4, 0.45, 0.6 ] ) : lit ? [ shine, shine * 0.98, shine * warm ] : [ shine * 0.55, shine * 0.7, shine ], n * 3 );
 				if ( globe && satellite.station ) nameAt( satellite.station, _d );
-				sizes[ n ] = MathUtils.lerp( SIZE[ 0 ], SIZE[ 1 ], strength );
+				sizes[ n ] = globe ? ( satellite.station ? ICON_STATION : ICON ) : MathUtils.lerp( SIZE[ 0 ], SIZE[ 1 ], strength );
 				n ++;
 
 			}
@@ -345,13 +319,6 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			geometry.attributes.colour.needsUpdate = true;
 			geometry.attributes.size.needsUpdate = true;
 			geometry.setDrawRange( 0, n );
-			if ( globe ) {
-
-				trailGeometry.attributes.position.needsUpdate = true;
-				trailGeometry.attributes.color.needsUpdate = true;
-				trailGeometry.setDrawRange( 0, segments * 2 );
-
-			}
 			shown = { stations, count };
 			if ( chip ) {
 
