@@ -9,7 +9,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
-import { LAUNCHES_FRESH, getLaunches, launchesOf } from '../worker/drive/launches.js';
+import { LAUNCHES_FRESH, LAUNCHES_STALE, getLaunches, launchesOf } from '../worker/drive/launches.js';
 import { FLIGHT, ahead, ascentAt, countdown, flying, headingOf, launchLabel, launchNear, launchParts, launchWords, markedLaunches } from '../src/drive-app/launch-rules.js';
 import { along } from '../src/drive-app/sky-rules.js';
 
@@ -88,6 +88,30 @@ describe( 'Worker: rocket launches', () => {
 		assert.equal( s.calls.length, 1 );
 		await getLaunches( context( env, NOW + LAUNCHES_FRESH + 1 ), s.fetch );
 		assert.equal( s.calls.length, 2 );
+
+	} );
+
+	test( 'throttled after a good answer: the last one kept, asked again when told', async () => {
+
+		const env = { DB: sqliteD1() };
+		await getLaunches( context( env ), stub( LL2 ).fetch );
+		const throttled = stub( { detail: 'Request was throttled. Expected available in 81 seconds.' }, { status: 429 } );
+		const t = NOW + LAUNCHES_FRESH + 1;
+		const res = await getLaunches( context( env, t ), throttled.fetch );
+		assert.equal( res.status, 200 );
+		assert.equal( ( await res.json() ).launches.length, 4 );
+		assert.match( res.headers.get( 'Cache-Control' ), /^public, max-age=86$/ );
+		// Not asked again till then; then asked, and a good answer replaces it.
+		await getLaunches( context( env, t + 85e3 ), throttled.fetch );
+		assert.equal( throttled.calls.length, 1 );
+		const good = stub( LL2 );
+		await getLaunches( context( env, t + 87e3 ), good.fetch );
+		assert.equal( good.calls.length, 1 );
+		// Kept only so long past stale.
+		const late = NOW + LAUNCHES_FRESH + LAUNCHES_STALE + 10 * 60e3;
+		const env2 = { DB: sqliteD1() };
+		await getLaunches( context( env2 ), stub( LL2 ).fetch );
+		assert.equal( ( await getLaunches( context( env2, late ), throttled.fetch ) ).status, 204 );
 
 	} );
 

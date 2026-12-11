@@ -7,11 +7,14 @@ import { allowed, cached, cap } from './live-feeds.js';
 // Library 2 (its free API: 15 calls an hour from an address, none needing a key; credited on the
 // About page): each launch's name, time (NET: no earlier than), status, pad and where it is, the
 // rocket and who flies it, and the orbit it's for. One answer for everyone (D1's feed_cells, cell
-// "all"), looked up at most once every LAUNCHES_FRESH ms and LAUNCHES_DAILY_CAP times a UTC day (96
-// if unset). Anyone the rate limit turns away, a cap reached and every failure get 204 No Content.
+// "all"), looked up at most once every LAUNCHES_FRESH ms and LAUNCHES_DAILY_CAP times a UTC day (200
+// if unset). Its free API throttles by address and the Worker's is shared, so a refused lookup keeps
+// the last answer (up to LAUNCHES_STALE) and asks again when told to. Anyone the rate limit turns away, a cap reached and every failure get 204 No Content.
 
 export const LAUNCHES_FRESH = 15 * 60e3;
-const LAUNCHES_CAP = 96;
+const LAUNCHES_CAP = 200;
+// How long past stale the last answer still stands in while Launch Library 2 throttles the Worker.
+export const LAUNCHES_STALE = 12 * 3600e3;
 export const MOST_LAUNCHES = 40;
 const URL_BASE = 'https://ll.thespacedevs.com/2.3.0/launches/upcoming/';
 
@@ -52,13 +55,21 @@ export async function launchesFor( { env, now, fetch = globalThis.fetch } ) {
 		db: env.DB, feed: 'launches', cell: 'all', now,
 		daily: cap( env.LAUNCHES_DAILY_CAP, LAUNCHES_CAP ),
 		fresh: () => now + LAUNCHES_FRESH,
+		stale: LAUNCHES_STALE,
 		ask: async () => {
 
 			const headers = { Accept: 'application/json', 'User-Agent': 'worlddrive.app (rocket launches)' };
 			// (A supporter's key from The Space Devs raises the hourly limit, if one's ever set.)
 			if ( env.LL2_API_KEY ) headers.Authorization = `Token ${ env.LL2_API_KEY }`;
 			const res = await fetch( `${ URL_BASE }?limit=${ MOST_LAUNCHES }&mode=normal&format=json`, { headers } );
-			if ( ! res.ok ) console.warn( `launches: Launch Library 2 answered ${ res.status }: ${ ( await res.text() ).slice( 0, 160 ) }` );
+			if ( ! res.ok ) {
+
+				const said = ( await res.text() ).slice( 0, 160 );
+				// Throttled ("Expected available in 81 seconds."): asked again then, the last answer kept.
+				const wait = Number( said.match( /available in (\d+) seconds/ )?.[ 1 ] );
+				throw Object.assign( new Error( `launches: Launch Library 2 answered ${ res.status }: ${ said }` ), Number.isFinite( wait ) ? { retry: ( wait + 5 ) * 1000 } : {} );
+
+			}
 			const launches = res.ok ? launchesOf( await res.json() ) : null;
 			if ( res.ok && ! launches?.length ) console.warn( 'launches: none in Launch Library 2\'s answer' );
 			return launches && { launches, at: now };
