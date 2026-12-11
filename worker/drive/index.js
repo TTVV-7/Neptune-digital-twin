@@ -21,6 +21,7 @@ import { getWeather } from './weather.js';
 import { getPlanes, getWaves } from './live-feeds.js';
 import { getAurora, getSatellites } from './sky-feeds.js';
 import { getEvents, getFires } from './earth-events.js';
+import { getLaunches } from './launches.js';
 import { buildApi, isBuildApi } from './build.js';
 import { adminComp, adminComps } from './billing.js';
 import { adminBuildCustomer, adminBuildStats } from './build-stats.js';
@@ -150,6 +151,9 @@ export { DriveRoom } from './live.js';
 //                         (earth-events.js); unset, there are none. FIRES_DAILY_CAP the most FIRMS
 //                         lookups a UTC day (500 if unset), EVENTS_DAILY_CAP the quakes' and storms'
 //                         (USGS, NHC; 400 if unset)
+//   LL2_API_KEY           a secret, optional: a key for The Space Devs' Launch Library 2, for real
+//                         rocket launches (launches.js); unset, its free 15 calls an hour, plenty for
+//                         one every 15 minutes. LAUNCHES_DAILY_CAP its lookups a UTC day (96 if unset)
 //   GOOGLE_TILES_KEY      a secret, optional: the server's own key for the Map Tiles API, for the
 //                         MCP server's view_site (site-view.js); unset, it uses the Maps key
 //   CLOUDCONVERT_API_KEY  a secret, optional: a CloudConvert API key, for World Drive Build's DWG
@@ -220,6 +224,8 @@ const ROUTES = [
 	// The Earth's quakes and storms, and wildfires round a place, for everyone (earth-events.js).
 	{ method: 'GET', path: '/api/events', handler: getEvents },
 	{ method: 'GET', path: '/api/fires', handler: getFires },
+	// Real rocket launches, for everyone (launches.js).
+	{ method: 'GET', path: '/api/launches', handler: getLaunches },
 	{ method: 'POST', path: '/api/stats', handler: postStats },
 	{ method: 'GET', path: '/api/admin/stats', handler: adminStats },
 	{ method: 'POST', path: '/api/admin/reset-link', handler: adminResetLink },

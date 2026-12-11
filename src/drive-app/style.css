@@ -2499,9 +2499,47 @@ body:not( .touch ) #drive-ui .horn {
 	}
 }
 
+.launch-mark {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	translate: -12px -50%;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 800;
+	text-shadow: 0 1px 3px rgba( 0, 0, 0, 0.9 );
+	white-space: nowrap;
+}
+
+.launch-mark .icon {
+	font-size: 22px;
+	line-height: 1;
+	filter: drop-shadow( 0 0 5px rgba( 255, 190, 90, 0.7 ) );
+}
+
+.launch-mark .name {
+	opacity: 0.85;
+}
+
+.launch-mark.soon .name {
+	opacity: 1;
+	color: #ffd27a;
+}
+
+.launch-mark.soon .icon {
+	animation: launch-bob 1.6s ease-in-out infinite;
+}
+
+@keyframes launch-bob {
+	50% {
+		translate: 0 -3px;
+	}
+}
+
 @media ( prefers-reduced-motion: reduce ) {
 	.quake-mark::after,
-	.storm-mark .swirl {
+	.storm-mark .swirl,
+	.launch-mark.soon .icon {
 		animation: none;
 	}
 }

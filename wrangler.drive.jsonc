@@ -145,6 +145,9 @@
 		// lookup a 1° cell an hour (worker/drive/earth-events.js).
 		"EVENTS_DAILY_CAP": "400",
 		"FIRES_DAILY_CAP": "500",
+		// Real rocket launches (worker/drive/launches.js): The Space Devs' Launch Library 2, free, one
+		// lookup every 15 minutes for everyone.
+		"LAUNCHES_DAILY_CAP": "96",
 		// Google AdSense (docs/world-drive.md, "Ads"): one banner on the globe, never while driving and
 		// never for a supporter. ADSENSE_CLIENT is the publisher id, "ca-pub-" and 16 digits (public);
 		// empty, no ads at all: nothing about them is loaded or shown, and /ads.txt is a 404.

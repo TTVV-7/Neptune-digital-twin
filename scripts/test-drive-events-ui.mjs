@@ -4,7 +4,9 @@
 // (window.worldDriveEventsTest: the USGS's and the NHC's in their real shapes, trimmed by the Worker's
 // own quakesOf and stormsOf, and FIRMS's hotspots by its firesOf). Checks: on the globe the quakes
 // and storms are marked and a tap pins one, named; driving near Fairbanks the quake's chip, and a
-// fresh one near enough shakes the camera; at night by a wildfire, its smoke, glow and chip.
+// fresh one near enough shakes the camera; at night by a wildfire, its smoke, glow and chip; rocket
+// launches (Launch Library 2's, trimmed by the Worker's launchesOf) marked on the globe counting down,
+// and one flown up the night sky off Cape Canaveral with its chip.
 // TEST_SCREENSHOTS=<folder> saves pictures; TEST_VITE_PORT picks the port.
 
 import assert from 'node:assert/strict';
@@ -15,6 +17,8 @@ import { after, before, describe, test } from 'node:test';
 import { startVite } from './worker-harness.mjs';
 import { firesOf, quakesOf, stormsOf } from '../worker/drive/earth-events.js';
 import { FIRMS, NHC, USGS } from './test-drive-events.mjs';
+import { launchesOf } from '../worker/drive/launches.js';
+import { LL2 } from './test-drive-launches.mjs';
 
 const require = createRequire( import.meta.url );
 const PORT = Number( process.env.TEST_VITE_PORT ?? 5597 );
@@ -29,6 +33,9 @@ const AROUND = [ [ 0, 0 ], [ 0, 90 ], [ 0, - 90 ], [ 0, 180 ], [ 45, - 100 ], [ 
 const FRESH = [ 'fresh1', 64.8, - 147.6, 8, 5.4, NOW - 60e3, 'near Fairbanks, Alaska', 0 ];
 const ANSWER = { quakes: [ ...quakesOf( USGS ), ...AROUND, FRESH ], storms: stormsOf( NHC ) };
 const FIRES = firesOf( [ FIRMS.replaceAll( '34.2', '34.1' ) ], NOW ).fires;
+const LAUNCHES = launchesOf( LL2 );
+// The Falcon 9 lifted off 45 s ago.
+const LIFTOFF = LAUNCHES.map( launch => launch[ 0 ] === 'a1f0' ? [ launch[ 0 ], launch[ 1 ], NOW - 45e3, 'In Flight', ...launch.slice( 4 ) ] : launch );
 
 let browser;
 let vite;
@@ -49,17 +56,17 @@ after( async () => {
 
 } );
 
-async function openPage( path, { fires = null } = {} ) {
+async function openPage( path, { fires = null, launches = LAUNCHES } = {} ) {
 
 	const context = await browser.newContext( { viewport: { width: 1000, height: 600 } } );
-	await context.addInitScript( ( { when, answer, fires } ) => {
+	await context.addInitScript( ( { when, answer, fires, launches } ) => {
 
 		localStorage.setItem( 'world-drive.vehicle', 'go-kart' );
 		localStorage.setItem( 'world-drive.pads', 'off' );
 		window.worldDriveDaylightTest = { at: when };
-		window.worldDriveEventsTest = { answer: () => answer, fires };
+		window.worldDriveEventsTest = { answer: () => answer, fires, launches };
 
-	}, { when: WHEN, answer: ANSWER, fires } );
+	}, { when: WHEN, answer: ANSWER, fires, launches } );
 	const page = await context.newPage();
 	page.errors = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
@@ -131,6 +138,35 @@ describe( 'World Drive: earthquakes, storms and wildfires', () => {
 		assert.ok( await page.evaluate( () => window.drive.wildfires.group.parent !== null ) );
 		await page.waitForTimeout( 11000 );
 		await shot( page, 'events-fire-night' );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	test( 'the globe: launches marked at their pads, counting down', async () => {
+
+		const page = await openPage( '/' );
+		await page.waitForFunction( () => window.drive.earthEvents.launches.length > 0, null, { timeout: 30000 } );
+		// (Only those on the side of the globe facing the camera are drawn: the Soyuz's, from Baikonur.)
+		await page.waitForFunction( () => [ ...document.querySelectorAll( '.launch-mark:not([hidden]) .name' ) ].some( name => name.textContent === 'Soyuz 2.1a · T+3 min' ), null, { timeout: 30000 } );
+		await shot( page, 'events-launch-globe' );
+		// (The Long March's nine days off: not marked.)
+		assert.equal( ( await page.evaluate( () => window.drive.earthEvents.marks ) ).includes( 'l:d4e3' ), false );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	test( 'by Cape Canaveral at night: a Falcon 9 climbing, and its chip', async () => {
+
+		const page = await openPage( '/?at=28.32,-80.61&heading=0&name=Cocoa%20Beach', { launches: LIFTOFF } );
+		await drive( page );
+		await page.waitForFunction( () => window.drive.rocketLaunches.flying.length === 1, null, { timeout: 30000 } );
+		await page.waitForFunction( () => document.querySelector( '#drive-ui .launch-chip' ).textContent.startsWith( '🚀' ), null, { timeout: 30000 } );
+		assert.ok( ( await chips( page ) ).includes( '🚀 Liftoff! Falcon 9 Block 5 · Starlink Group 10-3 · T+45 s' ), JSON.stringify( await chips( page ) ) );
+		assert.ok( await page.evaluate( () => window.drive.rocketLaunches.group.parent !== null ) );
+		await page.waitForTimeout( 11000 );
+		await shot( page, 'events-launch-night' );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 
