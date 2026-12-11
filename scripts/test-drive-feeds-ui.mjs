@@ -104,13 +104,27 @@ describe( 'World Drive: live planes and waves', () => {
 
 		const page = await drivingPage();
 		await page.waitForFunction( () => window.drive.livePlanes.shown.length > 0, null, { timeout: 30000 } );
-		const shown = await page.evaluate( () => window.drive.livePlanes.shown.map( p => ( { hex: p.hex, kind: p.kind, y: p.position.y } ) ) );
+		const shown = await page.evaluate( () => window.drive.livePlanes.shown.map( p => ( { hex: p.hex, kind: p.kind, y: p.position.y, name: p.name, aircraft: p.aircraft, labelled: p.labelled } ) ) );
 		// The eighteen in the air within 90 km (all but the one furthest off); the wide-bodies as such;
 		// every one over the scene's level ground but UAL97, landing at SFO 20 km off (the Earth curves
 		// away 31 m in that).
 		assert.equal( shown.length, 17 );
 		assert.equal( shown.find( p => p.hex === 'aad012' ).kind, 'heavy' );
 		assert.ok( shown.every( p => p.y > 0 || p.hex === 'aa931d' && p.y > - 60 ), JSON.stringify( shown ) );
+		// Each named by its airline and flight, and its aircraft; the nearest few (within 15 km) labelled.
+		const ual = shown.find( p => p.hex === 'aa931d' );
+		assert.equal( ual.name, 'United 97' );
+		assert.equal( ual.aircraft, 'Boeing 777-200' );
+		assert.equal( shown.find( p => p.hex === 'a9fb67' ).kind, 'regional' );
+		const [ labelled, near ] = await page.evaluate( () => {
+
+			const { livePlanes, camera } = window.drive;
+			const at = camera.getWorldPosition( livePlanes.shown[ 0 ].position.clone() );
+			const list = livePlanes.shown;
+			return [ list.filter( p => p.labelled ).length, list.filter( p => p.position.distanceTo( at ) < 15000 ).length ];
+
+		} );
+		assert.equal( labelled, Math.min( 6, near ), `${ labelled } labelled, ${ near } near` );
 		const [ , planes ] = await chips( page );
 		assert.match( planes, /^✈ \d+ planes? nearby$/ );
 		await shot( page, 'planes-pad' );
@@ -150,6 +164,8 @@ describe( 'World Drive: live planes and waves', () => {
 		assert.ok( Math.abs( sea.height - 2.07 ) < 0.01 );
 		await page.waitForFunction( () => [ ...document.querySelectorAll( '#drive-ui .sea-chip' ) ].some( s => ! s.hidden ) );
 		assert.equal( ( await chips( page ) )[ 0 ], '🌊 2.1 m waves from the WNW, every 17 s' );
+		// (The waves ease in over a few seconds of the page's time: slow under a software renderer.)
+		await page.waitForFunction( () => window.drive.liveWaves.settled, null, { timeout: 60000 } );
 		// Rays straight down at the surface meet it where the waves have it, and it moves.
 		const heights = [];
 		for ( let i = 0; i < 4; i ++ ) {
@@ -174,9 +190,13 @@ describe( 'World Drive: live planes and waves', () => {
 		// Riding them, the vehicle leans with their slope (main.js's tiltOnWaves): some lean, never past
 		// WAVE_TILT_MOST; off them, none.
 		const tilts = [];
-		for ( let i = 0; i < 6; i ++ ) {
+		// (On the test pad the kart stays at the still sea's height, so it's on the water only while the
+		// surface under it passes that height: up to half a swell's period, slow under a software
+		// renderer. Watched until it leans, for at most 30 looks.)
+		for ( let i = 0; i < 30; i ++ ) {
 
 			tilts.push( await page.evaluate( () => ( { ...window.drive.driver.waveTilt, y: window.drive.driver.y } ) ) );
+			if ( i >= 5 && tilts.some( t => Math.abs( t.pitch ) + Math.abs( t.roll ) > 0.002 ) ) break;
 			await page.waitForTimeout( 700 );
 
 		}
@@ -195,7 +215,7 @@ describe( 'World Drive: live planes and waves', () => {
 		assert.equal( await page.evaluate( () => window.drive.liveWaves.extreme ), true );
 		await page.waitForFunction( () => document.querySelector( '#drive-ui .sea-chip' ).textContent.startsWith( '🌊 Extreme waves' ) );
 		assert.equal( ( await chips( page ) )[ 0 ], '🌊 Extreme waves · real 2.1 m waves from the WNW, every 17 s' );
-		await page.waitForTimeout( 7000 );
+		await page.waitForFunction( () => window.drive.liveWaves.settled, null, { timeout: 60000 } );
 		assert.ok( await highest() > 3 * real, JSON.stringify( [ real, await highest() ] ) );
 		assert.equal( await page.evaluate( () => localStorage.getItem( 'world-drive.extreme-waves' ) ), 'on' );
 		await shot( page, 'waves-extreme' );

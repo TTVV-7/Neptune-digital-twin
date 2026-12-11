@@ -430,6 +430,12 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 			return shown;
 
 		},
+		// Whether the waves have eased all the way onto the last answer's (for tests).
+		get settled() {
+
+			return eased >= 1;
+
+		},
 		// Where the water's surface is over ( x, z ) in the scene now (m over the still sea), for tests.
 		heightAt( x, z ) {
 

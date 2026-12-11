@@ -135,6 +135,20 @@
 		"PLANES_FOR": "supporters",
 		"PLANES_DAILY_CAP": "450",
 		"WAVES_DAILY_CAP": "2000",
+		// The night sky on the Earth (worker/drive/sky-feeds.js): the satellites' orbits from CelesTrak
+		// (free; one lookup every 6 hours serves everyone) and NOAA's aurora forecast (public domain;
+		// one every 10 minutes). Past a cap, no satellites (or no aurora) until midnight UTC.
+		"SATELLITES_DAILY_CAP": "24",
+		"AURORA_DAILY_CAP": "400",
+		// Earthquakes (USGS) and tropical storms (NOAA's National Hurricane Center) on the Earth, one
+		// lookup every 5 minutes for everyone; wildfires (NASA FIRMS, with the FIRMS_MAP_KEY secret) one
+		// lookup a 1° cell an hour (worker/drive/earth-events.js).
+		"EVENTS_DAILY_CAP": "400",
+		"FIRES_DAILY_CAP": "500",
+		// Real rocket launches (worker/drive/launches.js): The Space Devs' Launch Library 2, free, one
+		// lookup every 15 minutes for everyone.
+		"LAUNCHES_DAILY_CAP": "200",
+		"ORBITERS_DAILY_CAP": "60",
 		// Google AdSense (docs/world-drive.md, "Ads"): one banner on the globe, never while driving and
 		// never for a supporter. ADSENSE_CLIENT is the publisher id, "ca-pub-" and 16 digits (public);
 		// empty, no ads at all: nothing about them is loaded or shown, and /ads.txt is a 404.

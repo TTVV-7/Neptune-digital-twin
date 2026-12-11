@@ -132,7 +132,7 @@ export function wavesUrl( lat, lon, now ) {
 
 }
 
-function cap( setting, fallback ) {
+export function cap( setting, fallback ) {
 
 	const n = Number( setting );
 	return setting !== undefined && setting !== '' && Number.isFinite( n ) && n >= 0 ? n : fallback;
@@ -157,25 +157,46 @@ async function take( db, feed, day, daily ) {
 }
 
 // `feed`'s answer for `cell` at `now`: the cached one while it's fresh, else looked up with `ask()`
-// (its answer, or null) if the day's cap allows, and kept till `fresh( answer )` ms (FAILED for none).
-// Returns { answer, until } (answer null: none) or null (capped).
-async function cached( { db, feed, cell, now, daily, ask, fresh } ) {
+// (its answer, or null) if the day's cap allows, and kept till `fresh( answer )` ms (FAILED for none,
+// or the `retry` ms an error ask() throws carries: a source's "try again in"). With `stale` ms, a lookup
+// that fails (or is capped) keeps the last good answer for up to that long past when it went stale,
+// asking again after FAILED (or `retry`): for sources that change slowly and sometimes turn the Worker
+// away (Launch Library 2 throttles Cloudflare's shared addresses). Returns { answer, until } (answer
+// null: none) or null (capped, nothing kept).
+export async function cached( { db, feed, cell, now, daily, ask, fresh, stale = 0 } ) {
 
 	const kept = await db.prepare( 'SELECT body, until FROM feed_cells WHERE feed = ? AND cell = ?' ).bind( feed, cell ).first();
 	if ( kept && kept.until > now ) return { answer: kept.body ? JSON.parse( kept.body ) : null, until: kept.until };
-	if ( ! await take( db, feed, new Date( now ).toISOString().slice( 0, 10 ), daily ) ) return null;
+	// The last good answer, if it may still stand in. (A row keeps it while stood in: its old `until` in
+	// the body's `$stale`.)
+	const old = kept?.body && stale ? JSON.parse( kept.body ) : null;
+	const oldUntil = old ? old.$stale ?? kept.until : 0;
+	const standIn = old && oldUntil + stale > now ? old : null;
+	if ( ! await take( db, feed, new Date( now ).toISOString().slice( 0, 10 ), daily ) ) return standIn && { answer: standIn, until: now + FAILED };
 	let answer = null;
+	let retry = FAILED;
 	try {
 
 		answer = await ask();
 
-	} catch {
+	} catch ( err ) {
 
+		// (Logged, so a source that's turned the Worker away shows in the Worker's logs.)
+		console.warn( `${ feed } ${ cell }: ${ err?.message ?? err }` );
+		if ( Number.isFinite( err?.retry ) ) retry = Math.max( 60e3, Math.min( FAILED, err.retry ) );
 		answer = null;
 
 	}
 
-	const until = answer ? fresh( answer ) : now + FAILED;
+	if ( ! answer && standIn ) {
+
+		const until = now + retry;
+		await db.prepare( 'UPDATE feed_cells SET body = ?, until = ? WHERE feed = ? AND cell = ?' ).bind( JSON.stringify( { ...standIn, $stale: oldUntil } ), until, feed, cell ).run();
+		return { answer: standIn, until };
+
+	}
+
+	const until = answer ? fresh( answer ) : now + retry;
 	await db.prepare( 'INSERT INTO feed_cells ( feed, cell, body, until ) VALUES ( ?, ?, ?, ? ) ON CONFLICT ( feed, cell ) DO UPDATE SET body = excluded.body, until = excluded.until' )
 		.bind( feed, cell, answer ? JSON.stringify( answer ) : null, until ).run();
 	return { answer, until };
@@ -224,7 +245,7 @@ export async function wavesFor( { env, now, lat, lon, fetch = globalThis.fetch }
 
 }
 
-function where( url ) {
+export function where( url ) {
 
 	const lat = Number( url.searchParams.get( 'lat' ) );
 	const lon = Number( url.searchParams.get( 'lon' ) );
@@ -234,7 +255,7 @@ function where( url ) {
 }
 
 // One address's asks, at most LIVE_FEEDS' (the rate limiter, if bound) a minute.
-async function allowed( { env, request, now } ) {
+export async function allowed( { env, request, now } ) {
 
 	if ( ! env.LIVE_FEEDS ) return true;
 	try {

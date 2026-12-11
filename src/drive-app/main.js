@@ -17,6 +17,13 @@ import { earthUrl } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
 import { createDaylight, patchNight } from './daylight.js';
 import { createPlanes } from './planes.js';
+import { createSatellites } from './satellites.js';
+import { createAurora } from './aurora.js';
+import { darkness } from './sky-rules.js';
+import { createEvents } from './events.js';
+import { createFires } from './fires.js';
+import { createLaunches } from './launches.js';
+import { createOrbiters } from './orbiters.js';
 import { createWaves } from './waves.js';
 import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
@@ -1489,6 +1496,58 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		scene, earth, ellipsoid, camera, daylight, supporter, pause: $( 'pause' ), openPass,
 		chip: $( 'drive-ui' ).querySelector( '.planes-chip' ),
 	} );
+	// The live night sky on the Earth, for everyone (satellites.js: the satellites and space stations
+	// really going over, lit by the sun up there in a dark sky; aurora.js: NOAA's forecast of the aurora,
+	// drawn in its real layer), and the pause menu's switch for both (kept in this browser).
+	const skyBox = $( 'pause' ).querySelector( '.sky-toggle' );
+	let skyWanted = ( () => {
+
+		try {
+
+			return localStorage.getItem( 'world-drive.sky' ) !== 'off';
+
+		} catch {
+
+			return true;
+
+		}
+
+	} )();
+	if ( skyBox ) {
+
+		skyBox.checked = skyWanted;
+		skyBox.addEventListener( 'change', () => {
+
+			skyWanted = skyBox.checked;
+			try {
+
+				localStorage.setItem( 'world-drive.sky', skyWanted ? 'on' : 'off' );
+
+			} catch {
+
+				// (Kept for this visit only.)
+
+			}
+
+		} );
+
+	}
+
+	const satellites = createSatellites( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.sky-chip' ), labels: $( 'globe-ui' ).querySelector( '.event-marks' ) } );
+	// The spacecraft round Mars and the Moon, on their globes (orbiters.js).
+	const orbiters = createOrbiters( { scene, camera, labels: $( 'globe-ui' ).querySelector( '.event-marks' ), material: satellites.points.material } );
+	const aurora = createAurora( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.aurora-chip' ) } );
+	// What's happening on the Earth now, for everyone (events.js: the past day's earthquakes and the
+	// tropical storms and the coming rocket launches, marked on the globe and told of while driving;
+	// fires.js: wildfires' smoke near the car; launches.js: a launch flown up the sky at its time).
+	const earthEvents = createEvents( {
+		camera, earth, ellipsoid, driver, onPick: place => flyToPlace( place ),
+		layer: $( 'globe-ui' ).querySelector( '.event-marks' ),
+		covers: [ $( 'globe-ui' ).querySelector( '.panel' ), $( 'globe-ui' ).querySelector( '.pin-card' ) ],
+		chips: { quake: $( 'drive-ui' ).querySelector( '.quake-chip' ), storm: $( 'drive-ui' ).querySelector( '.storm-chip' ), launch: $( 'drive-ui' ).querySelector( '.launch-chip' ) },
+	} );
+	const wildfires = createFires( { scene, earth, ellipsoid, daylight, chip: $( 'drive-ui' ).querySelector( '.fire-chip' ) } );
+	const rocketLaunches = createLaunches( { scene, earth, ellipsoid, camera, daylight } );
 	const liveWaves = createWaves( {
 		sea, lights, daylight, chip: $( 'drive-ui' ).querySelector( '.sea-chip' ), extremeBox: $( 'pause' ).querySelector( '.extreme-waves-toggle' ),
 		api: ( lat, lon ) => fetch( `/api/waves?lat=${ lat.toFixed( 3 ) }&lon=${ lon.toFixed( 3 ) }`, { credentials: 'same-origin' } ).then( res => res.status === 200 ? res.json() : null ),
@@ -4044,6 +4103,23 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Live planes round the camera, and the open sea's waves round the vehicle (its place: the
 		// camera's lat and lon, its scene x and z).
 		livePlanes.update( dt, { car: onEarth } );
+		earthEvents.update( dt, { onEarth: ! offEarth(), globe: state.mode === 'globe', car: onEarth } );
+		wildfires.update( dt, { car: onEarth && { ...onEarth, height: carto.height } } );
+		rocketLaunches.update( dt, { launches: earthEvents.launches, car: onEarth && { ...onEarth, height: carto.height } } );
+		// The night sky: on the Earth, on its globe too; how dark it is where the camera is, and in
+		// space, dark whatever the sun.
+		{
+
+			const earthHere = ! offEarth() && skyWanted && daylight.on;
+			const space = MathUtils.smoothstep( altitude, ...SKY_BELOW );
+			const dark = earthHere ? darkness( daylight.sun.day, space ) : 0;
+			const counting = !! onEarth && state.mode === 'driving';
+			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe' } );
+			orbiters.update( dt, { world, body: body(), globe: state.mode === 'globe' && offEarth() && skyWanted } );
+			aurora.update( dt, { on: earthHere, dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG, height: carto.height }, counting } );
+
+		}
+
 		liveWaves.update( dt, { car: onEarth && driver.active ? { ...onEarth, x: - driver.east, z: driver.north } : null, sky: daySky } );
 		tiltOnWaves( dt );
 
@@ -4223,6 +4299,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		daylight,
 		// Live planes and the open sea's live waves (planes.js, waves.js).
 		livePlanes, liveWaves,
+		// The live night sky (satellites.js, aurora.js).
+		satellites, aurora,
+		// Earthquakes, storms, wildfires and rocket launches (events.js, fires.js, launches.js).
+		earthEvents, wildfires, rocketLaunches, orbiters,
 		// Rocket mode's flight while one's on (rocket.js), its picker, and the way to launch one.
 		get rocket() {
 
