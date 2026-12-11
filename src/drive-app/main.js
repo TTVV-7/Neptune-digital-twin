@@ -56,7 +56,7 @@ import { createOnline } from './online.js';
 import { cleanPartyCode, FLAGS } from './live-protocol.js';
 import { send } from './api.js';
 import { createMusic } from './music.js';
-import { createEngineSound, engineSoundOn, setEngineSoundOn } from './engine-sound.js';
+import { createEngineSound, engineSoundOn, engineVolume, setEngineSoundOn, setEngineVolume } from './engine-sound.js';
 import { NO_TUNING, tuningAt } from './levels.js';
 import { balance, buy as buyWithCoins, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
 import { HOME, HOME_PLACE } from './coins-rules.js';
@@ -789,8 +789,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	{
 
 		const toggle = $( 'pause' ).querySelector( '.engine-toggle' );
+		const level = $( 'pause' ).querySelector( '.engine-level' );
 		toggle.checked = engineSoundOn();
-		toggle.addEventListener( 'change', () => setEngineSoundOn( toggle.checked ) );
+		level.value = String( Math.round( engineVolume() * 100 ) );
+		level.disabled = ! toggle.checked;
+		toggle.addEventListener( 'change', () => {
+
+			setEngineSoundOn( toggle.checked );
+			level.disabled = ! toggle.checked;
+
+		} );
+		level.addEventListener( 'input', () => setEngineVolume( Number( level.value ) / 100 ) );
 		if ( import.meta.env.DEV ) window.worldDriveEngine = engineSound;
 
 	}

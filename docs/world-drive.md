@@ -640,6 +640,11 @@ made with WebAudio as it plays, nothing to load:
   **the booster's roar** while it fires.
 - With no air (the Moon, Vesta, Ceres...) no wind and no squeal, and the engine heard only muffled.
 
+Since 2026-12-11 the pause menu's **Engine** slider (0 to 100, kept in this browser) sets how loud
+the engine itself is, at 35 to start: Tom found it too loud and picked, from clips of a smoother, a
+throatier and a quieter engine, the same sound at about a third of the volume. The tyres, road,
+wind and booster stay as they are.
+
 Silent on the globe, paused, during a rocket's liftoff and with the tab out of sight; its nodes are
 taken down after a moment of silence, so nothing runs while it's quiet. **Engine sounds** in the
 pause menu (kept in this browser, on unless switched off) turns it all off. On the dev server it's

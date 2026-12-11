@@ -118,6 +118,32 @@ export function setEngineSoundOn( yes ) {
 
 }
 
+// How loud the engine itself is (0..1, the pause menu's Engine slider, kept in this browser): the
+// engine and a diesel's clatter only; the tyres, road, wind and booster stay as they are. A third at
+// first (since 2026-12-11: Tom found it too much at full), as he picked from clips of the choices.
+const VOLUME_KEY = 'world-drive.engine-volume';
+const VOLUME = 0.35;
+let volume = null;
+export function engineVolume() {
+
+	if ( volume === null ) {
+
+		const kept = Number( storage( () => localStorage.getItem( VOLUME_KEY ) ) ?? NaN );
+		volume = Number.isFinite( kept ) && kept >= 0 && kept <= 1 ? kept : VOLUME;
+
+	}
+
+	return volume;
+
+}
+
+export function setEngineVolume( value ) {
+
+	volume = Math.min( 1, Math.max( 0, Number( value ) || 0 ) );
+	storage( () => localStorage.setItem( VOLUME_KEY, String( volume ) ) );
+
+}
+
 // A soft clip, for the petrol engines' grit.
 function clipCurve() {
 
@@ -370,8 +396,9 @@ export function createEngineSound( { enabled = true } = {} ) {
 			ease( n.filter.frequency, Math.min( 12000, ( 250 + note * 2.5 + load * profile.bright * ( 0.5 + revs ) ) * ( air > 0 ? 1 : 0.3 ) ) );
 			const dip = shiftLeft > 0 ? SHIFT_DIP : 1;
 			const level = profile.loud * ( electric ? revs * 0.9 + 0.05 : 0.35 + 0.65 * load ) * ( 0.55 + 0.45 * revs ) * dip * muffle * 0.32;
-			ease( n.engine.gain, level, shiftLeft > 0 ? 0.015 : LEVEL_EASE );
-			ease( n.clatter.gain.gain, profile.kind === 'diesel' ? ( 0.04 + 0.08 * load ) * ( 0.5 + revs ) * muffle : 0 );
+			const loud = engineVolume();
+			ease( n.engine.gain, level * loud, shiftLeft > 0 ? 0.015 : LEVEL_EASE );
+			ease( n.clatter.gain.gain, profile.kind === 'diesel' ? ( 0.04 + 0.08 * load ) * ( 0.5 + revs ) * muffle * loud : 0 );
 
 			// The tyres' squeal: only where drive.js says they scrub (the Earth's roads), and moving.
 			const squeal = air > 0 ? Math.min( 1, d.scrub ?? 0 ) * Math.min( 1, speed / 8 ) : 0;
@@ -389,7 +416,7 @@ export function createEngineSound( { enabled = true } = {} ) {
 			ease( n.roar.gain.gain, roar * 0.45 * ( air > 0 ? 1 : 0.4 ), roar ? 0.04 : 0.25 );
 			ease( n.master.gain, MASTER, 0.1 );
 
-			Object.assign( now, { engine: level, rpm, gear: profile.gears ? gear + 1 : 0, squeal, road, wind, roar } );
+			Object.assign( now, { engine: level * loud, rpm, gear: profile.gears ? gear + 1 : 0, squeal, road, wind, roar } );
 
 		},
 
