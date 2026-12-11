@@ -2603,11 +2603,23 @@ body:not( .touch ) #drive-ui .horn {
 	gap: 5px;
 }
 
+#globe-ui .live-legend .sat-dot {
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 0 5px 2px rgba( 255, 255, 255, 0.6 );
+}
+
 #globe-ui .live-legend .quake-dot {
 	width: 9px;
 	height: 9px;
 	border-radius: 50%;
 	border: 2px solid rgba( 255, 170, 60, 0.9 );
+}
+
+body[data-world]:not( [data-world='earth'] ) #globe-ui .live-legend {
+	display: none;
 }
 
 @media ( max-width: 760px ) {

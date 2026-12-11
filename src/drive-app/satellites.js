@@ -1,4 +1,4 @@
-import { CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcAlphaFactor, ZeroFactor, BufferAttribute, BufferGeometry, MathUtils, Matrix4, Points, ShaderMaterial, Vector3 } from 'three';
+import { CustomBlending, OneFactor, ZeroFactor, BufferAttribute, BufferGeometry, MathUtils, Matrix4, Points, ShaderMaterial, Vector3 } from 'three';
 import { now } from './daylight.js';
 import { sunDirection } from './sun-rules.js';
 import { bigness, lookAt, satelliteBright, satelliteWords, stationName, sunlit } from './sky-rules.js';
@@ -12,8 +12,7 @@ import { bigness, lookAt, satelliteBright, satelliteWords, stationName, sunlit }
 // (they're 400 km and more up), each is drawn along its way from the camera, just inside it; flying
 // high enough, where it really is. The pause menu's "Live night sky" switch (shared with the aurora)
 // turns them off. On the globe, every one of them is shown going round, the sunlit ones bright and
-// those in the Earth's shadow dim, and the space stations named: there each is drawn as a little
-// satellite (a gold body between two blue solar panels), big enough to see what it is.
+// those in the Earth's shadow dim, and the space stations named.
 
 // The orbits are asked for again after this long (s), or after nothing came back, AGAIN_EMPTY.
 const ASK = 6 * 3600;
@@ -24,9 +23,6 @@ const STEP = 2;
 // A satellite's least and most size (px), and a dim one's least strength to be drawn or counted.
 const SIZE = [ 2.2, 5 ];
 const LEAST = 0.06;
-// On the globe: the satellite's size (as SIZE: px over 3), the space stations bigger.
-const ICON = 9;
-const ICON_STATION = 13;
 // Counted on the chip over this height (degrees).
 const COUNT_OVER = 10;
 const TEST = import.meta.env?.DEV ? window.worldDriveSkyTest ?? null : null;
@@ -44,7 +40,7 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 	geometry.setAttribute( 'colour', new BufferAttribute( colours, 3 ) );
 	geometry.setAttribute( 'size', new BufferAttribute( sizes, 1 ) );
 	const material = new ShaderMaterial( {
-		uniforms: { ratio: { value: 1 }, icon: { value: 0 } },
+		uniforms: { ratio: { value: 1 } },
 		vertexShader: `
 			attribute vec3 colour;
 			attribute float size;
@@ -60,34 +56,10 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			}`,
 		fragmentShader: `
 			varying vec3 vColour;
-			uniform float icon;
 			#include <common>
 			#include <logdepthbuf_pars_fragment>
-			// A box at the point's middle, half w wide and h high, grown by g.
-			float box( vec2 u, float w, float h, float g ) {
-				return step( abs( u.x ), w + g ) * step( abs( u.y ), h + g );
-			}
-			float panels( vec2 u, float g ) {
-				return step( 0.15 - g, abs( u.x ) ) * box( u, 0.48, 0.085, g );
-			}
 			void main() {
 				#include <logdepthbuf_fragment>
-				if ( icon > 0.5 ) {
-					// A satellite: a gold body, struts, two blue panels in cells, outlined dark.
-					vec2 u = gl_PointCoord - 0.5;
-					float body = box( u, 0.09, 0.11, 0.0 );
-					float strut = box( u, 0.16, 0.018, 0.0 );
-					float panel = panels( u, 0.0 );
-					float edge = max( max( box( u, 0.09, 0.11, 0.035 ), box( u, 0.16, 0.018, 0.035 ) ), panels( u, 0.035 ) );
-					if ( edge < 0.5 ) discard;
-					float cells = 1.0 - 0.4 * step( 0.78, fract( ( abs( u.x ) - 0.15 ) * 12.0 ) );
-					vec3 c = vec3( 0.04, 0.05, 0.08 );
-					c = mix( c, vec3( 0.75, 0.75, 0.8 ), strut );
-					c = mix( c, vec3( 0.3, 0.58, 1.0 ) * cells, panel );
-					c = mix( c, vec3( 1.0, 0.82, 0.42 ), body );
-					gl_FragColor = vec4( c * vColour, 1.0 );
-					return;
-				}
 				float d = length( gl_PointCoord - 0.5 ) * 2.0;
 				float a = exp( - d * d * 9.0 ) + 0.35 * exp( - d * d * 2.5 );
 				if ( a < 0.01 ) discard;
@@ -257,17 +229,6 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			const from = _p.copy( _cam ).applyMatrix4( _inverse ).divideScalar( KM ).toArray();
 			const reach = camera.far * 0.85;
 			material.uniforms.ratio.value = window.devicePixelRatio || 1;
-			// On the globe, little satellites drawn over what's behind them; in the sky, points of light added
-			// to it.
-			if ( material.uniforms.icon.value !== ( globe ? 1 : 0 ) ) {
-
-				material.uniforms.icon.value = globe ? 1 : 0;
-				material.blendSrc = globe ? SrcAlphaFactor : OneFactor;
-				material.blendDst = globe ? OneMinusSrcAlphaFactor : OneFactor;
-				material.needsUpdate = true;
-
-			}
-
 			let n = 0;
 			const stations = [];
 			let count = 0;
@@ -308,9 +269,9 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 				const warm = satellite.station ? 0.92 : 1;
 				const shine = Math.min( 1, 0.25 + strength ) * dark;
 				// (On the globe, those in the shadow a dim blue.)
-				colours.set( globe ? ( lit ? [ 1, 1, 1 ] : [ 0.4, 0.45, 0.6 ] ) : lit ? [ shine, shine * 0.98, shine * warm ] : [ shine * 0.55, shine * 0.7, shine ], n * 3 );
+				colours.set( lit ? [ shine, shine * 0.98, shine * warm ] : [ shine * 0.55, shine * 0.7, shine ], n * 3 );
 				if ( globe && satellite.station ) nameAt( satellite.station, _d );
-				sizes[ n ] = globe ? ( satellite.station ? ICON_STATION : ICON ) : MathUtils.lerp( SIZE[ 0 ], SIZE[ 1 ], strength );
+				sizes[ n ] = MathUtils.lerp( SIZE[ 0 ], SIZE[ 1 ], strength );
 				n ++;
 
 			}

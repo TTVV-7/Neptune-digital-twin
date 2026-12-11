@@ -2970,7 +2970,7 @@ flown: the ISS 400-440 km up, about a third of its orbit in shadow) and `npm run
 aurora oval over northern Canada, overhead and to the north). The page's seam
 `window.worldDriveSkyTest = { satellites, aurora }` (dev only) hands in answers.
 
-- **On the globe**, every satellite is shown going round where it really is, the sunlit ones bright and those in the Earth's shadow a dim blue, with the space stations (ISS, Tiangong) named beside their dots. Those round the back of the Earth aren't drawn. There each is drawn as a little satellite, a gold body between two blue solar panels (the stations bigger), so it reads as one. A "Live now" legend in the corner names the globe's live marks (hidden on narrow screens), and each earthquake ring is labelled with its magnitude and how long ago it struck ("M4.6 · 40 min ago").
+- **On the globe**, every satellite is shown going round where it really is, the sunlit ones bright and those in the Earth's shadow a dim blue, with the space stations (ISS, Tiangong) named beside their dots. Those round the back of the Earth aren't drawn. A "Live now" legend in the corner names the globe's live marks (hidden on narrow screens), and each earthquake ring is labelled with its magnitude and how long ago it struck ("M4.6 · 40 min ago").
 
 ## Earthquakes, storms and wildfires
 
