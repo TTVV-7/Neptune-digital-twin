@@ -6,7 +6,7 @@ import {
 } from 'three';
 import { send } from './api.js';
 import { createRaceGhost, createRecorder } from './challenge-ghost.js';
-import { GRACE, HOOP_MISS, KIND_NAMES, destination, LINK_PATH, PERIOD_NAMES, TALL, ZONE_UP, checkPasses, describe, formatTime, rankText, timeLeft } from './challenge-rules.js';
+import { COURSE_PERIOD, GRACE, HOOP_MISS, KIND_NAMES, destination, LINK_PATH, PERIOD_NAMES, TALL, ZONE_UP, checkPasses, describe, formatTime, rankText, timeLeft } from './challenge-rules.js';
 import { ghostFault } from './ghost-rules.js';
 import { LEVEL_MAX, levelLine } from './levels.js';
 import { EARTH, WORLDS, onWorld, OnWorld, WORLD_IDS } from './worlds.js';
@@ -129,6 +129,9 @@ const HOOP_THEMES = {
 	enceladus: { next: new Color( 0x4fe0ff ), later: new Color( 0x2f6f88 ).multiplyScalar( 0.85 ) },
 	deimos: { next: new Color( 0xe8b07a ), later: new Color( 0x8a6a4a ).multiplyScalar( 0.85 ) },
 	bennu: { next: new Color( 0xffc94f ), later: new Color( 0x8a6f2f ).multiplyScalar( 0.85 ) },
+	// The Earth's flying courses (challenge-rules.js's FLIGHT_COURSES): the Golden Gate Bridge's
+	// International Orange.
+	earth: { next: new Color( 0xff6a2b ), later: new Color( 0x3ec1ff ).multiplyScalar( 0.75 ) },
 };
 const SPINNING = new Set( [ 'ceres' ] );
 const HOOP_SPIN = 0.6;
@@ -412,7 +415,7 @@ export function setUpChallenges( app ) {
 			if ( ! challenge ) continue;
 			const over = challenge.endsAt <= now;
 			card.classList.toggle( 'over', over );
-			card.querySelector( '.ch-left' ).textContent = over ? 'Over: the next one is on its way' : timeLeft( challenge.endsAt - now );
+			card.querySelector( '.ch-left' ).textContent = over ? 'Over: the next one is on its way' : challenge.period === COURSE_PERIOD ? 'All-time board' : timeLeft( challenge.endsAt - now );
 			const start = card.querySelector( '.ch-start' );
 			if ( start.disabled !== over ) start.disabled = over;
 
@@ -531,6 +534,7 @@ export function setUpChallenges( app ) {
 	function shareText( challenge, ms ) {
 
 		const what = challenge.kind === 'landmark' ? `drive to ${ challenge.route.goal ?? challenge.place }` : `${ challenge.place } ${ SHARE_KINDS[ challenge.kind ] }`;
+		if ( challenge.period === COURSE_PERIOD ) return `Beat my ${ formatTime( ms ) } on the ${ challenge.place } flying course${ challenge.world === EARTH ? '' : ` ${ onWorld( challenge.world ) }` } in World Drive`;
 		return `Beat my ${ formatTime( ms ) } on ${ SHARE_PERIODS[ challenge.period ] } ${ what }${ challenge.world === EARTH ? '' : ` ${ onWorld( challenge.world ) }` } in World Drive`;
 
 	}
@@ -619,7 +623,7 @@ export function setUpChallenges( app ) {
 		card.hidden = false;
 		card.dataset.world = challenge.world;
 		card.replaceChildren();
-		const what = `the ${ LINK_PERIODS[ challenge.period ] } ${ KIND_NAMES[ challenge.kind ].toLowerCase() } at ${ challenge.place }${ challenge.world === EARTH ? '' : ` ${ onWorld( challenge.world ) }` }`;
+		const what = challenge.period === COURSE_PERIOD ? `the ${ challenge.place } flying course${ challenge.world === EARTH ? '' : ` ${ onWorld( challenge.world ) }` }` : `the ${ LINK_PERIODS[ challenge.period ] } ${ KIND_NAMES[ challenge.kind ].toLowerCase() } at ${ challenge.place }${ challenge.world === EARTH ? '' : ` ${ onWorld( challenge.world ) }` }`;
 		const over = challenge.finalAt != null || challenge.replacedAt != null || ended( challenge );
 		const head = el( 'p', 'ch-link-head' );
 		const buttons = el( 'div', 'ch-buttons' );
@@ -645,10 +649,11 @@ export function setUpChallenges( app ) {
 
 		}
 
-		const left = timeLeft( challenge.endsAt - ( Date.now() + offset ) ).replace( / left$/, '' );
-		if ( vs ) head.append( el( 'b', 'ch-link-name', vs.name ), `'s time to beat: `, el( 'b', 'ch-link-time', formatTime( vs.ms ) ), ` on ${ what }, ${ left } left.` );
-		else if ( named ) head.append( `That link's time wasn't found (the address may have been cut short), so there's no ghost to race. Here's the challenge: ${ what }, ${ left } left.` );
-		else head.append( `Here's the challenge: ${ what }, ${ left } left.` );
+		// (A flying course's board never ends: no time left to tell.)
+		const left = challenge.period === COURSE_PERIOD ? '' : `, ${ timeLeft( challenge.endsAt - ( Date.now() + offset ) ).replace( / left$/, '' ) } left`;
+		if ( vs ) head.append( el( 'b', 'ch-link-name', vs.name ), `'s time to beat: `, el( 'b', 'ch-link-time', formatTime( vs.ms ) ), ` on ${ what }${ left }.` );
+		else if ( named ) head.append( `That link's time wasn't found (the address may have been cut short), so there's no ghost to race. Here's the challenge: ${ what }${ left }.` );
+		else head.append( `Here's the challenge: ${ what }${ left }.` );
 		card.append( el( 'p', 'ch-link-kicker', vs ? 'A friend\'s challenge' : 'A challenge' ), head );
 		const { earthShut, reload } = earthFor( challenge );
 		const start = el( 'button', earthShut ? 'ch-start' : 'primary ch-start', earthShut ? 'Needs an Earth drive' : reload ? 'Opens the Earth (reloads)' : vs?.ghost ? 'Start: race their ghost' : 'Start' );
@@ -1024,7 +1029,7 @@ export function setUpChallenges( app ) {
 
 				const orb = run.orbs?.[ i ];
 				if ( ! orb ) return;
-				const local = sceneOf( app.globe, lat, lon, ( heights?.heightAt( lat, lon ) ?? 0 ) + up );
+				const local = sceneOf( app.globe, lat, lon, ( heights?.heightAt( lat, lon ) ?? run.orbBase ?? 0 ) + up );
 				Object.assign( orb, { x: local.x, y: local.y, z: local.z } );
 
 			} );
@@ -1232,9 +1237,12 @@ export function setUpChallenges( app ) {
 		const d = app.driver;
 		const { route, world } = shown.challenge;
 		const heights = app.bodies?.[ world ];
+		// (On the Earth, whose heights are the tiles', over the start's ground, as its hoops are:
+		// placeGates.)
+		shown.orbBase = heights ? 0 : app.place()?.height ?? 0;
 		shown.orbs = ( route.orbs ?? [] ).map( ( [ lat, lon, up ] ) => {
 
-			const local = sceneOf( app.globe, lat, lon, ( heights?.heightAt( lat, lon ) ?? 0 ) + up );
+			const local = sceneOf( app.globe, lat, lon, ( heights?.heightAt( lat, lon ) ?? shown.orbBase ) + up );
 			return { x: local.x, y: local.y, z: local.z, back: 0 };
 
 		} );
@@ -1875,7 +1883,7 @@ export function setUpChallenges( app ) {
 		root.setAttribute( 'aria-labelledby', 'ch-title' );
 		root.innerHTML = `
 			<header class="ch-head"><h2 id="ch-title">${ FLAG } Challenges</h2><button type="button" class="close" aria-label="Close">&times;</button></header>
-			<p class="ch-intro">A weekly and a monthly one on the Earth, and a monthly hoop run on the Moon, Mars, Mercury, Venus, Vesta, Ceres, Phobos, Deimos, Pluto, Charon, Enceladus and Bennu, each with its own board. Your best time counts.</p>
+			<p class="ch-intro">A weekly and a monthly one on the Earth, a flying course over the Golden Gate with an all-time board, and a monthly hoop run on the Moon, Mars, Mercury, Venus, Vesta, Ceres, Phobos, Deimos, Pluto, Charon, Enceladus and Bennu, each with its own board. Your best time counts.</p>
 			<p class="ch-note" role="status" hidden></p>
 			<p class="ch-status" role="status" hidden></p>
 			<section class="ch-link" aria-label="A friend's challenge" hidden></section>

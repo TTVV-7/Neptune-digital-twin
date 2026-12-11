@@ -43,7 +43,7 @@ export function periodKindsOn( world, kinds = PERIOD_KINDS, hoopKinds = HOOP_PER
 
 }
 export const KINDS = [ 'sprint', 'collect', 'landmark', 'hoops' ];
-export const PERIOD_NAMES = { day: 'Daily', week: 'Weekly', month: 'Monthly' };
+export const PERIOD_NAMES = { day: 'Daily', week: 'Weekly', month: 'Monthly', course: 'Flying course' };
 export const KIND_NAMES = { sprint: 'Checkpoint sprint', collect: 'Collect them all', landmark: 'Drive to a landmark', hoops: 'Hoop run' };
 // The worlds whose challenges are all hoop runs (the Moon's since 2026-11-26: few drove its
 // challenges, and its open, airless ground suits the plane; Mars's, Vesta's and Ceres's since
@@ -84,6 +84,9 @@ export const COURSES = {
 	charon: { cruise: 450, boost: 900, least: 220 },
 	enceladus: { cruise: 450, boost: 900, least: 220 },
 	deimos: { cruise: 200, boost: 300, least: 120 },
+	// The Earth's flying courses (FLIGHT_COURSES): slower, low over water and under bridges, its
+	// legs short enough to turn between.
+	earth: { cruise: 320, boost: 650, least: 170 },
 };
 export const COURSE = COURSES.moon;
 // (Times HOOP_HEADROOM: the plane's dives and dashes go past its boost's top, plane-flight.js.)
@@ -304,6 +307,77 @@ export const KIND_ODDS = {
 const CLEAR_START = 60;
 const TRIES = 8;
 const BEARING_STEP = 5;
+
+// --- flying courses ---
+
+// Flying courses (since 2026-12-11; docs/world-drive.md, "Flying courses"): hand-laid hoop runs over
+// real places on the Earth, flown in the plane's course mode as the other worlds' hoop runs are
+// (COURSES.earth's pace), each with an all-time board that never ends. They're challenges like any
+// other to the Worker (worker/drive/challenges.js fixes each one's row in D1 the first time the list
+// is asked for, under its period key, 'course:<id>') and to the page, so their times are checked as
+// every hoop run's are (checkPasses, ghost-rules.js's ghostFault) and their boards, ghosts, Retry and
+// links are the challenges'. A course is never changed once it's live (its board's times were flown
+// on it): a new layout is a new id.
+//
+// A point is [ lat, lon, up ], `up` metres over the start's own ground (the Earth's heights are the
+// tiles', which the Worker doesn't have: the page lifts every hoop by the height the drop-in found
+// at the start, which for a course over water is about the sea's). Legs stay under HOOP_NEAR, so a
+// missed hoop's ghost check is the same as anywhere. Trick hoops are TRICK_UP or more up.
+export const COURSE_PERIOD = 'course';
+// A course's board runs till then (its row's ends_at): no period ever ends it.
+export const COURSE_ENDS = Date.UTC( 2100, 0, 1 );
+export const FLIGHT_COURSES = [
+	{
+		// Golden Gate: from Crissy Field out along the shore, under the Golden Gate Bridge, a loop
+		// over the strait (its trick hoop high over the water), back under the bridge's north half,
+		// across the bay round Alcatraz (its trick hoop off the island's south side) and in to the
+		// end of Pier 39.
+		id: 'golden-gate',
+		world: 'earth',
+		place: 'Golden Gate',
+		region: 'San Francisco Bay',
+		since: Date.UTC( 2026, 11, 11 ),
+		route: {
+			start: { lat: 37.8046, lon: - 122.459, heading: 297 },
+			points: [
+				[ 37.8072, - 122.4655, 20 ], [ 37.8118, - 122.4715, 25 ], [ 37.8168, - 122.4745, 30 ],
+				[ 37.8193, - 122.4785, 32 ], [ 37.8205, - 122.488, 35 ], [ 37.8228, - 122.496, 80 ],
+				[ 37.8242, - 122.487, 35 ], [ 37.8231, - 122.4788, 32 ], [ 37.821, - 122.469, 30 ],
+				[ 37.8195, - 122.457, 30 ], [ 37.8222, - 122.444, 35 ], [ 37.8268, - 122.434, 35 ],
+				[ 37.8318, - 122.4268, 40 ], [ 37.8295, - 122.4175, 40 ], [ 37.8228, - 122.4195, 75 ],
+				[ 37.8155, - 122.4152, 30 ], [ 37.811, - 122.4125, 30 ],
+			],
+			radius: 18,
+			orbs: [ [ 37.814, - 122.4748, 28 ], [ 37.8214, - 122.4625, 30 ], [ 37.8127, - 122.4155, 30 ] ],
+			tricks: [ 5, 14 ],
+			style: 'course',
+		},
+	},
+];
+// The worlds with flying courses (COURSES has their pace).
+export const COURSE_WORLDS = [ ...new Set( FLIGHT_COURSES.map( course => course.world ) ) ];
+
+// A course's period key ('course:golden-gate'), and the course a key is for (or null).
+export function courseKey( course ) {
+
+	return `${ COURSE_PERIOD }:${ course.id }`;
+
+}
+export function courseOf( key ) {
+
+	return FLIGHT_COURSES.find( course => courseKey( course ) === key ) ?? null;
+
+}
+
+// A course's challenge row's values (worker/drive/challenges.js's insertQuery), fixed `now`.
+export function courseChallenge( course, now ) {
+
+	return {
+		period: courseKey( course ), world: course.world, kind: 'hoops', place: course.place, region: course.region,
+		route: JSON.stringify( course.route ), source: 'course', startsAt: course.since, endsAt: COURSE_ENDS, createdAt: now,
+	};
+
+}
 
 // --- periods ---
 

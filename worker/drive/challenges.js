@@ -2,7 +2,7 @@ import { HttpError, base64url, isObject, json, jsonText, readJson } from '../htt
 import { cellMiddle, cellOf, checkCell, metresOn } from '../../src/drive-app/dropin-cells.js';
 import {
 	GRACE, HOOP_PERIODS, HOOP_WORLDS, KINDS, periodKindsOn, KIND_NAMES, LINK_PATH, PERIODS, PERIOD_KINDS, RANK_MOST, WORLDS, bearingTo, checkPasses, destination, formatTime, kindFor, leastTime, makeRoute, nextPeriod, parsePeriod, periodIndex, periodOf,
-	periodsAt, randomFrom, rankText,
+	periodsAt, randomFrom, rankText, COURSE_PERIOD, FLIGHT_COURSES, courseChallenge, courseKey, courseOf,
 } from '../../src/drive-app/challenge-rules.js';
 import { GHOST_TEXT, ghostFault } from '../../src/drive-app/ghost-rules.js';
 import { checkLook } from '../../src/drive-app/live-protocol.js';
@@ -512,6 +512,17 @@ export function linkWords( { challenge, vs }, now ) {
 	const named = { day: 'daily', week: 'weekly', month: 'monthly' }[ period ];
 	const full = `${ KIND_NAMES[ kind ].toLowerCase() } at ${ place }${ region ? ` (${ region })` : '' }${ on }`;
 	const over = finalAt !== null || replacedAt !== null || endsAt <= now;
+	// A flying course (FLIGHT_COURSES): its board never ends.
+	if ( period === COURSE_PERIOD && ! over ) {
+
+		if ( ! vs ) return { title: `World Drive: the ${ place } flying course${ on }`, description: `A flying course of hoops at ${ place }${ region ? ` (${ region })` : '' }${ on } in World Drive, with an all-time board. Fly it in your browser, free.` };
+		return {
+			title: `Beat ${ vs.name }'s ${ formatTime( vs.ms ) } on the ${ where } flying course`,
+			description: `A flying course of hoops at ${ place }${ region ? ` (${ region })` : '' }${ on } in World Drive, with an all-time board. Fly it in your browser and ${ vs.ghost ? `race ${ vs.name }'s ghost` : 'beat it' }.`,
+		};
+
+	}
+
 	if ( over ) {
 
 		return {
@@ -1095,8 +1106,18 @@ export async function liveChallenges( context ) {
 	const periods = periodsAt( now, liveKinds( env ) );
 	const keys = periods.map( period => period.key ).join( ',' );
 	const db = database( env );
-	const select = () => db.prepare( `SELECT * FROM challenges WHERE period IN ( ${ marks( periods ) } ) AND replaced_at IS NULL` ).bind( ...periods.map( period => period.key ) ).all();
+	// (The flying courses' rows with the periods': FLIGHT_COURSES, each fixed once and live for good.)
+	const asked = [ ...periods.map( period => period.key ), ...coursesOn( env ).map( courseKey ) ];
+	const select = () => db.prepare( `SELECT * FROM challenges WHERE period IN ( ${ marks( asked ) } ) AND replaced_at IS NULL` ).bind( ...asked ).all();
 	let rows = ( await select() ).results.filter( row => liveRow( env, row ) );
+	const courses = coursesOn( env ).filter( course => ! rows.some( row => row.period === courseKey( course ) ) );
+	if ( courses.length ) {
+
+		await db.batch( courses.map( course => insertQuery( db, courseChallenge( course, now ) ) ) );
+		rows = ( await select() ).results.filter( row => liveRow( env, row ) );
+
+	}
+
 	const missing = periods.flatMap( period => onWorlds( env, period ).map( world => ( { period, world } ) ) ).filter( ( { period, world } ) => ! rows.some( row => row.period === period.key && row.world === world ) );
 	if ( missing.length ) {
 
@@ -1131,7 +1152,7 @@ export async function liveChallenges( context ) {
 	}
 
 	await later( context.ctx, finishEnded( db, now ), 'Finishing challenges' );
-	rows.sort( ( a, b ) => WORLDS.indexOf( a.world ) - WORLDS.indexOf( b.world ) || PERIODS.indexOf( periodKind( a.period ) ) - PERIODS.indexOf( periodKind( b.period ) ) );
+	rows.sort( ( a, b ) => WORLDS.indexOf( a.world ) - WORLDS.indexOf( b.world ) || periodOrder( a.period ) - periodOrder( b.period ) );
 	if ( allThere( env, periods, rows ) ) live = { keys, at: now, rows };
 	return rows;
 
@@ -1141,7 +1162,8 @@ export async function liveChallenges( context ) {
 // count, which a row of a world no longer in WORLDS would make up).
 function allThere( env, periods, rows ) {
 
-	return periods.every( period => onWorlds( env, period ).every( world => rows.some( row => row.period === period.key && row.world === world ) ) );
+	return periods.every( period => onWorlds( env, period ).every( world => rows.some( row => row.period === period.key && row.world === world ) ) )
+		&& coursesOn( env ).every( course => rows.some( row => row.period === courseKey( course ) ) );
 
 }
 
@@ -1156,7 +1178,26 @@ function onWorlds( env, period ) {
 
 function liveRow( env, row ) {
 
+	if ( periodKind( row.period ) === COURSE_PERIOD ) return coursesOn( env ).includes( courseOf( row.period ) );
 	return kindsOn( env, row.world ).includes( periodKind( row.period ) );
+
+}
+
+// The flying courses live (FLIGHT_COURSES): every one, or none with the FLIGHT_COURSES setting
+// "off" (their rows and boards kept in D1, only no longer listed; a time for one still taken while
+// its row is open, as for any challenge).
+export function coursesOn( env ) {
+
+	return String( env?.FLIGHT_COURSES ?? '' ).trim().toLowerCase() === 'off' ? [] : FLIGHT_COURSES;
+
+}
+
+// Where a period's challenges come in a world's list: the shortest period first, its flying courses
+// after them all.
+function periodOrder( key ) {
+
+	const kind = periodKind( key );
+	return kind === COURSE_PERIOD ? PERIODS.length : PERIODS.indexOf( kind );
 
 }
 

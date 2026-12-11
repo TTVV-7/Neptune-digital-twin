@@ -93,6 +93,7 @@ import { createStats } from '../src/drive-app/stats.js';
 import {
 	BOOSTED, COURSE, COURSES, COURSE_FASTEST, FASTEST, GRACE, HOOP_FEEL, HOOP_MISS, HOOP_NEAR, hoopNear, HOOP_STYLES, HOOP_WORLDS, KINDS, LEG_SLACK, TRICK_UP, describe as describeChallenge, fastestFor, hoopStyle, LINK_PATH, MAX_RUN, RANK_MOST, SHAPES, START_SLACK, TOP_SPEED,
 	WORLDS as CHALLENGE_WORLDS, bearingTo, checkPasses, destination, kindFor, leastTime, legMinimum, makeRoute, nextPeriod, parsePeriod, periodKindsOn, periodOf, periodsAt, PERIODS, PERIOD_KINDS, randomFrom, rankText, formatTime,
+	COURSE_ENDS, FLIGHT_COURSES, courseKey, courseOf,
 } from '../src/drive-app/challenge-rules.js';
 import { GROUNDS, REPOST, TIME_GAP, challengeBoard, challengeFor, challengeGhost, challengeLink, legFaults, legFaultsOn, listChallenges, lookKey, moonFaults, moonSteep, placeIn, postTime, rankIn, rotationPick, routeFaults, steepOn } from '../worker/drive/challenges.js';
 import { setHeights } from '../src/drive-app/moon-height.js';
@@ -6300,13 +6301,68 @@ describe( 'World Drive challenges: hoop runs (the Moon\'s, since 2026-11-26)', (
 		const week = periodOf( 'week', now );
 		d1.db.prepare( 'INSERT INTO challenges ( period, world, kind, place, region, route, source, starts_at, ends_at, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ? )' )
 			.run( week.key, 'moon', 'landmark', 'Grimaldi', '', JSON.stringify( { start: { lat: 0, lon: 0 }, points: [ [ 0.1, 0 ] ], radius: 60 } ), 'rotation', week.starts, week.ends, now - DAY );
-		const env = { DB: d1.DB, TURNSTILE_SECRET: PASS_SECRET, ASSETS: heightsAssets() };
+		const env = { DB: d1.DB, TURNSTILE_SECRET: PASS_SECRET, ASSETS: heightsAssets(), FLIGHT_COURSES: 'off' };
 		let rows = [];
 		for ( let ask = 0; ask < 4 && rows.length < 6; ask ++ ) rows = await liveChallenges( { env, now, ctx: { waitUntil: work => d1.pending.push( work ) } } );
 		await Promise.all( d1.pending );
 		assert.deepEqual( rows.map( row => `${ row.world } ${ row.period.split( ':' )[ 0 ] } ${ row.kind === 'hoops' ? 'hoops' : 'driven' }` ), [ 'earth week driven', 'earth month driven', 'moon month hoops', 'mars month hoops', 'vesta month hoops', 'ceres month hoops' ] );
 		// The Moon's week is still in D1 (its board kept), only no longer live.
 		assert.equal( d1.db.prepare( 'SELECT COUNT(*) AS n FROM challenges WHERE world = ? AND period = ?' ).get( 'moon', week.key ).n, 1 );
+
+	} );
+
+	test( 'flying courses (FLIGHT_COURSES): hand-laid Earth hoop runs, each written once under its course key and listed after the Earth\'s week and month, live for good with an all-time board; checked as every hoop run is', async () => {
+
+		for ( const course of FLIGHT_COURSES ) {
+
+			const { route } = course;
+			assert.equal( courseOf( courseKey( course ) ), course );
+			assert.ok( COURSES[ course.world ], course.id );
+			// Each leg (from the start, then hoop to hoop) under HOOP_NEAR, so a missed hoop's ghost check holds.
+			let from = [ route.start.lat, route.start.lon ];
+			for ( const point of route.points ) {
+
+				assert.ok( metresOn( course.world, from[ 0 ], from[ 1 ], point[ 0 ], point[ 1 ] ) < HOOP_NEAR, `${ course.id } ${ point }` );
+				from = point;
+
+			}
+
+			for ( const trick of route.tricks ) assert.ok( route.points[ trick ][ 2 ] >= TRICK_UP, `${ course.id } trick ${ trick }` );
+			// A fair run passes; one quicker than the course pace allows doesn't.
+			const challenge = { world: course.world, kind: 'hoops', route };
+			const least = leastTime( challenge, route.points.map( ( p, i ) => [ i, 0 ] ) );
+			const passes = ms => route.points.map( ( p, i ) => [ i, Math.round( ms * ( i + 1 ) / route.points.length ) ] );
+			assert.ok( checkPasses( challenge, least * 2, passes( least * 2 ) ) );
+			assert.ok( ! checkPasses( challenge, Math.round( least * 0.5 ), passes( Math.round( least * 0.5 ) ) ) );
+
+		}
+
+		const d1 = sqliteD1();
+		const now = Date.UTC( 2028, 1, 9, 12 );
+		const env = { DB: d1.DB, TURNSTILE_SECRET: PASS_SECRET, ASSETS: heightsAssets() };
+		let rows = [];
+		for ( let ask = 0; ask < 4 && rows.length < 6 + FLIGHT_COURSES.length; ask ++ ) rows = await liveChallenges( { env, now, ctx: { waitUntil: work => d1.pending.push( work ) } } );
+		await Promise.all( d1.pending );
+		assert.deepEqual( rows.filter( row => row.world === 'earth' ).map( row => row.period.split( ':' )[ 0 ] ), [ 'week', 'month', ...FLIGHT_COURSES.map( () => 'course' ) ] );
+		const row = rows.find( r => r.period === courseKey( FLIGHT_COURSES[ 0 ] ) );
+		assert.deepEqual( [ row.kind, row.place, row.ends_at, row.handling, JSON.parse( row.route ) ], [ 'hoops', FLIGHT_COURSES[ 0 ].place, COURSE_ENDS, 2, FLIGHT_COURSES[ 0 ].route ] );
+		// Months later, the same row (its board going on), written once.
+		const later = Date.UTC( 2028, 6, 20, 12 );
+		let again = [];
+		for ( let ask = 0; ask < 4 && again.length < 6 + FLIGHT_COURSES.length; ask ++ ) again = await liveChallenges( { env, now: later, ctx: { waitUntil: work => d1.pending.push( work ) } } );
+		await Promise.all( d1.pending );
+		assert.equal( again.find( r => r.period === row.period ).id, row.id );
+		assert.equal( d1.db.prepare( 'SELECT COUNT(*) AS n FROM challenges WHERE period = ?' ).get( row.period ).n, 1 );
+		assert.equal( d1.db.prepare( 'SELECT final_at FROM challenges WHERE id = ?' ).get( row.id ).final_at, null );
+		// A link's words: no end date.
+		const challenge = { period: 'course', kind: 'hoops', place: row.place, region: row.region, world: 'earth', route: JSON.parse( row.route ), endsAt: COURSE_ENDS, finalAt: null, replacedAt: null };
+		assert.deepEqual( linkWords( { challenge, vs: null }, later ), { title: 'World Drive: the Golden Gate flying course', description: 'A flying course of hoops at Golden Gate (San Francisco Bay) in World Drive, with an all-time board. Fly it in your browser, free.' } );
+		assert.equal( linkWords( { challenge, vs: { name: 'Ann', ms: 141230, ghost: true } }, later ).title, 'Beat Ann\'s 2:21.23 on the Golden Gate flying course' );
+		// FLIGHT_COURSES "off": no longer listed (its row kept).
+		const off = await liveChallenges( { env: { ...env, FLIGHT_COURSES: 'off' }, now: later + 2 * MINUTE, ctx: { waitUntil: work => d1.pending.push( work ) } } );
+		await Promise.all( d1.pending );
+		assert.ok( ! off.some( r => r.period.startsWith( 'course:' ) ) );
+		assert.equal( d1.db.prepare( 'SELECT COUNT(*) AS n FROM challenges WHERE period = ?' ).get( row.period ).n, 1 );
 
 	} );
 
@@ -6971,7 +7027,7 @@ describe( 'World Drive challenges: the rules', () => {
 			// a day's, a week's and a month's on each world, twenty-four.
 			const live = 3 * CHALLENGE_WORLDS.length;
 			const now = Date.UTC( 2027, 2, 10, 12 );
-			const env = { DB, TURNSTILE_SECRET: PASS_SECRET, CHALLENGE_PERIODS: 'day,week,month', HOOP_PERIODS: 'day,week,month' };
+			const env = { DB, TURNSTILE_SECRET: PASS_SECRET, CHALLENGE_PERIODS: 'day,week,month', HOOP_PERIODS: 'day,week,month', FLIGHT_COURSES: 'off' };
 			const ask = async ( handler, path ) => {
 
 				const request = new Request( `https://worlddrive.app${ path }`, { headers: { 'CF-Connecting-IP': '198.51.100.70' } } );
@@ -8441,6 +8497,8 @@ describe( 'World Drive challenges', () => {
 				// Every period on the worlds of hoop runs too (a month's alone by default since 2026-11-27:
 				// hoopKinds), as these tests were written with them on every world.
 				HOOP_PERIODS: 'day,week,month',
+				// (The flying courses off: these were written for the periods' challenges alone; their own test is above.)
+				FLIGHT_COURSES: 'off',
 			},
 			// The towns busy places are named by, and every other world's heights their routes are checked
 			// on (the Moon's, Mars's, Vesta's, Ceres's, Mercury's, Venus's and Phobos's), as the site has them.
