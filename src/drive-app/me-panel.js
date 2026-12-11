@@ -12,11 +12,11 @@ import { accountState, fillAccountArea, onAccountChange } from './supporter.js';
 //
 // buttons: the corner buttons; pause: the pause menu (its .settings); accounts: whether there's
 // signing in here (supporter.on); openPass: the pass sheet; beforeOpen: called first (driving, the
-// game pauses); openAchievements, openDiscoveries and openMap: the Achievements grid, the Discoveries
+// game pauses); moonBase: { render( element, close ) } for the Your Moon base part; openAchievements, openDiscoveries and openMap: the Achievements grid, the Discoveries
 // book and Your map (since 2026-12-06,
 // their own section, Your progress, as well as the profile card's buttons), each opened with the panel
 // closed, since each is a dialog of its own.
-export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievements = null, openDiscoveries = null, openMap = null, beforeOpen = () => {} } ) {
+export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievements = null, openDiscoveries = null, openMap = null, moonBase = null, beforeOpen = () => {} } ) {
 
 	let dialog = null;
 	let home = null;
@@ -42,6 +42,10 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievem
 						<button type="button" class="discoveries-go"><span aria-hidden="true">🔭</span> Discoveries</button>
 						<button type="button" class="map-go"><span aria-hidden="true">🗺️</span> Your map</button>
 					</div>
+				</section>
+				<section class="part base-part" hidden>
+					<h3>Your Moon base</h3>
+					<div class="base-summary"></div>
 				</section>
 				<section class="part">
 					<h3>Supporter Pass</h3>
@@ -110,6 +114,10 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievem
 		beforeOpen();
 		if ( ! dialog ) build();
 		passLine();
+		// Your Moon base (base-panel.js): its level, what's ready, today's coins, and a way there.
+		const basePart = dialog.querySelector( '.base-part' );
+		basePart.hidden = ! moonBase;
+		moonBase?.render( basePart.querySelector( '.base-summary' ), () => dialog.close() );
 		const settings = pause.querySelector( '.settings' );
 		if ( settings ) {
 

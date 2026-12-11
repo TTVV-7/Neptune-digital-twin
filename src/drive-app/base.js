@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { BASE_DAY_CAP, PRODUCERS, clockAfter, dayOf, harvest, haulMs, producerOf, stockOf } from './base-rules.js';
+import { BASE_DAY_CAP, PRODUCERS, capOf, clockAfter, dayOf, harvest, haulMs, producerOf, stockOf } from './base-rules.js';
 import { addBaseCoins, ownedItems, refreshCoins, testing } from './coins.js';
 
 // The page's side of your Moon base (base-rules.js, worker/drive/base.js; docs/world-drive.md "Your
@@ -165,7 +165,7 @@ function testState() {
 
 	if ( dirty ) localStorage.setItem( TEST_KEY, JSON.stringify( kept ) );
 	const day = dayOf( now );
-	return { now, at: now, day, cap: BASE_DAY_CAP, today: kept.day === day ? kept.today ?? 0 : 0, producers };
+	return { now, at: now, day, cap: capOf( owned ), today: kept.day === day ? kept.today ?? 0 : 0, producers };
 
 }
 

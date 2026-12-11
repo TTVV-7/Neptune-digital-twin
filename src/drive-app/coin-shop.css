@@ -175,3 +175,12 @@ dialog#coin-shop .pet-edit input {
 	.coin-pop { animation-name: coin-pop-still; }
 	@keyframes coin-pop-still { 0%, 70% { opacity: 1; transform: translate( -50%, 0 ); } 100% { opacity: 0; transform: translate( -50%, 0 ); } }
 }
+
+/* A base build for a higher base level: shown, dimmed, with its level on the button. */
+dialog#coin-shop .item.locked {
+	opacity: 0.62;
+}
+
+dialog#coin-shop .base-level {
+	margin: 4px 0 8px;
+}
