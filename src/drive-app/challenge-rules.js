@@ -358,7 +358,7 @@ export const FLIGHT_COURSES = [
 // its all-time board, each week (Monday to Monday, UTC, as the leaderboard's) is a race of the bests
 // posted in it, and once it's over its top ten are paid these coins, first to tenth (the Worker,
 // worker/drive/challenges.js's payCourses; counted in coins earned, coins.js).
-export const COURSE_PRIZES = [ 500, 350, 250, 100, 100, 100, 100, 100, 100, 100 ];
+export const COURSE_PRIZES = [ 250, 175, 125, 50, 50, 50, 50, 50, 50, 50 ];
 
 // The worlds with flying courses (COURSES has their pace).
 export const COURSE_WORLDS = [ ...new Set( FLIGHT_COURSES.map( course => course.world ) ) ];

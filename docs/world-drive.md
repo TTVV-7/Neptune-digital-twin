@@ -7831,8 +7831,8 @@ orbs, hoops 18 m round in the bridge's International Orange (`HOOP_THEMES.earth`
   UTC, `periodOf( 'week' )`). A posted time also goes in `course_week_times` (migration 0033) as the
   player's best of that week, only while it's quicker. Once a week has ended and `GRACE` has passed,
   the next list ask pays its top 10 (`payCourses`, the last `WEEKS_PAID` weeks looked at, once per
-  course and week) into `course_prizes`: `COURSE_PRIZES`, 500, 350 and 250 coins for the first three
-  and 100 each for 4th to 10th (1,700 a week a course). The owner's times are kept off it, as off the
+  course and week) into `course_prizes`: `COURSE_PRIZES`, 250, 175 and 125 coins for the first three
+  and 50 each for 4th to 10th (850 a week a course). The owner's times are kept off it, as off the
   board. Prize coins count in a player's coins (`FROM_PRIZES` in `coins.js`, `prizes` in its state)
   and aren't held to the Moon base's daily cap. The course card shows the prizes, the week's time
   left, your week rank or the week's leader, and the last prize you won (`weekLine`); the finish
