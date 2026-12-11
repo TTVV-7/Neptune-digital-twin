@@ -287,8 +287,10 @@ describe( 'World Drive levels in the page', () => {
 		// (With its coin price since the coin shop: buy it now, or how to earn the coins.)
 		assert.match( await garage.locator( '.level-note' ).textContent(), new RegExp( `^Copper comes at level 25 \\(you're ${ ( await shown( page ) ).level }\\), or now (with coins: Buy for|for) 🪙 ` ) );
 		assert.equal( await page.locator( '#pass' ).isVisible(), false );
-		// One the pass unlocks opens it.
+		// One the pass unlocks too: its coin price, and a link that opens the pass's sheet.
 		await garage.locator( '[data-part="boost"] .choice[data-id="plasma"]' ).click();
+		assert.equal( await page.locator( '#pass' ).isVisible(), false );
+		await garage.locator( '.level-note button', { hasText: 'Or get it with the pass' } ).click();
 		await page.locator( '#pass' ).waitFor();
 		await page.locator( '#pass .close' ).click();
 		await page.locator( '#garage .done' ).click();
