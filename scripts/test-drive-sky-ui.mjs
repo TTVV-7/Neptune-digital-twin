@@ -141,6 +141,52 @@ describe( 'World Drive: the live night sky', () => {
 
 	} );
 
+	test( "on Mars's globe: the spacecraft going round it, named", async () => {
+
+		// Made-up orbits in Horizons's shape as the Worker gives it: [ t, x, y, z ] km, Mars's frame.
+		const at = Date.parse( '2026-12-11T00:10:00Z' );
+		const orbit = ( height, tilt, phase, minutes ) => Array.from( { length: 120 }, ( _, i ) => {
+
+			const t = at - 60 * 60e3 + i * 120e3;
+			const a = phase + ( t - at ) / ( minutes * 60e3 ) * 2 * Math.PI;
+			const r = 3389.5 + height;
+			const [ x, y ] = [ r * Math.cos( a ), r * Math.sin( a ) ];
+			return [ t, x, y * Math.cos( tilt ), y * Math.sin( tilt ) ];
+
+		} );
+		const mars = [ { name: 'MRO', orbit: orbit( 300, 1.63, 0.3, 112 ) }, { name: 'MAVEN', orbit: orbit( 2500, 1.29, 2.4, 270 ) }, { name: 'Mars Odyssey', orbit: orbit( 400, 1.6, 4.4, 118 ) }, { name: 'Mars Express', orbit: orbit( 4000, 1.5, 1.1, 400 ) } ];
+		const context = await browser.newContext( { viewport: { width: 1000, height: 600 } } );
+		await context.addInitScript( ( { mars } ) => {
+
+			window.worldDriveDaylightTest = { at: '2026-12-11T00:10:00Z' };
+			window.worldDriveOrbitersTest = { mars };
+
+		}, { mars } );
+		const page = await context.newPage();
+		page.errors = [];
+		page.on( 'pageerror', err => page.errors.push( err.message ) );
+		await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );
+		await page.goto( `${ BASE }/` );
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 60000 } );
+		await page.evaluate( () => window.drive.setWorld( 'mars' ) );
+		await page.waitForFunction( () => window.drive.world === 'mars' && ! window.drive.globe.flight, null, { timeout: 120000 } );
+		await page.waitForFunction( () => window.drive.orbiters.drawn.length >= 2, null, { timeout: 30000 } );
+		const drawn = await page.evaluate( () => window.drive.orbiters.drawn );
+		const names = await page.evaluate( () => [ ...document.querySelectorAll( '#globe-ui .orbiter-name:not([hidden])' ) ].map( e => e.textContent ) );
+		// (Each one on the screen named: one may be off its edge.)
+		assert.ok( names.length >= 2 && names.every( name => drawn.includes( name ) ), JSON.stringify( { names, drawn } ) );
+		await page.waitForTimeout( 1500 );
+		await shot( page, 'sky-mars-orbiters' );
+		// None back on the Earth.
+		await page.evaluate( () => window.drive.setWorld( 'earth' ) );
+		await page.waitForFunction( () => window.drive.world === 'earth', null, { timeout: 120000 } );
+		await page.waitForTimeout( 500 );
+		assert.deepEqual( await page.evaluate( () => window.drive.orbiters.drawn ), [] );
+		assert.deepEqual( page.errors, [] );
+		await context.close();
+
+	} );
+
 	test( 'by day, no satellites and no aurora', async () => {
 
 		const page = await drivingPage( '22.23,81.53', '2026-12-11T06:00:00Z' );

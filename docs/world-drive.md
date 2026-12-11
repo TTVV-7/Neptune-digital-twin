@@ -3028,6 +3028,14 @@ The world's coming rocket launches, real ones, for everyone, from The Space Devs
 - **In the sky** (`launches.js`): a launch that has gone (status Go, In Flight, Success or TBC, its time known to the second or minute) is flown for 9 minutes from liftoff, seen from a car within 1,500 km: a flame at its head and a trail 2.5 minutes long behind it, white smoke low down by day, an orange glow by night and, up where sunlight still reaches after dark, the pale blue "jellyfish" plume. The path is a typical climb (`ascentAt`: about 50 km up at stage separation, 210 km up and 1,700 km downrange by second-stage cut-off), heading east, north-east for the space station, or south (north from the southern hemisphere) for polar and sun-synchronous orbits (`headingOf`). It isn't the real trajectory, and the About page says so.
 - **Tests**: `npm run test:drive-launches` (the Worker over an in-memory D1 with Launch Library 2 stubbed, and the rules) and `npm run test:drive-events-ui` (the globe's marks, and a Falcon 9 climbing over Cape Canaveral at night with its chip). The test seam is `window.worldDriveEventsTest.launches`.
 
+## Spacecraft round Mars and the Moon
+
+On Mars's and the Moon's globes, the spacecraft really going round them now are drawn as points of light (like the Earth's satellites), each named: at Mars MRO, Mars Odyssey, MAVEN, Mars Express, ExoMars TGO and Hope; at the Moon LRO, Chandrayaan-2 and Danuri.
+
+- **The Worker** (`worker/drive/orbiters.js`): `GET /api/orbiters?world=mars|moon` asks NASA JPL's [Horizons](https://ssd.jpl.nasa.gov/horizons/) (its free API) for an observer table seen from each spacecraft, of the world under it: the point below (`ObsSub-LON`, `ObsSub-LAT`) and the distance to its middle (`delta`, km), every 2 minutes for the next 6 hours. Longitudes are read as the table's header says (west-positive for Mars, east for the Moon) and turned into `[ t, x, y, z ]` km in the world's own frame (z north, x through 0° E). One spacecraft after another; one answer per world (D1's `feed_cells`, cell the world), looked up at most every 3 hours and `ORBITERS_DAILY_CAP` times a UTC day (60 if unset). The last orbits stand in while Horizons is away. A spacecraft Horizons has nothing for is left out.
+- **The page** (`src/drive-app/orbiters.js`): on those globes, each spacecraft is placed between its two nearest points, named beside it (`.orbiter-name`), and not drawn round the back of the world. It's off with the pause menu's "Live night sky" switch. The test seam is `window.worldDriveOrbitersTest = { mars: [ { name, orbit } ] }`.
+- **Tests**: `npm run test:drive-orbiters` (Horizons's table read, west and east longitudes, one lookup shared, a missing spacecraft left out) and `test:drive-sky-ui` ("on Mars's globe").
+
 ## Driving on the far worlds
 
 The Moon, Mars, Vesta and Ceres drive on loose dust, not the Earth's roads (design:

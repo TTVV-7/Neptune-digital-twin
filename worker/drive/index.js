@@ -22,6 +22,7 @@ import { getPlanes, getWaves } from './live-feeds.js';
 import { getAurora, getSatellites } from './sky-feeds.js';
 import { getEvents, getFires } from './earth-events.js';
 import { getLaunches } from './launches.js';
+import { getOrbiters } from './orbiters.js';
 import { buildApi, isBuildApi } from './build.js';
 import { adminComp, adminComps } from './billing.js';
 import { adminBuildCustomer, adminBuildStats } from './build-stats.js';
@@ -153,7 +154,9 @@ export { DriveRoom } from './live.js';
 //                         (USGS, NHC; 400 if unset)
 //   LL2_API_KEY           a secret, optional: a key for The Space Devs' Launch Library 2, for real
 //                         rocket launches (launches.js); unset, its free 15 calls an hour, plenty for
-//                         one every 15 minutes. LAUNCHES_DAILY_CAP its lookups a UTC day (96 if unset)
+//                         one every 15 minutes. LAUNCHES_DAILY_CAP its lookups a UTC day (200 if unset).
+//                         ORBITERS_DAILY_CAP: JPL Horizons lookups of the spacecraft round Mars and
+//                         the Moon a UTC day, each world's (orbiters.js; 60 if unset)
 //   GOOGLE_TILES_KEY      a secret, optional: the server's own key for the Map Tiles API, for the
 //                         MCP server's view_site (site-view.js); unset, it uses the Maps key
 //   CLOUDCONVERT_API_KEY  a secret, optional: a CloudConvert API key, for World Drive Build's DWG
@@ -226,6 +229,8 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/fires', handler: getFires },
 	// Real rocket launches, for everyone (launches.js).
 	{ method: 'GET', path: '/api/launches', handler: getLaunches },
+	// The spacecraft round Mars and the Moon, for everyone (orbiters.js).
+	{ method: 'GET', path: '/api/orbiters', handler: getOrbiters },
 	{ method: 'POST', path: '/api/stats', handler: postStats },
 	{ method: 'GET', path: '/api/admin/stats', handler: adminStats },
 	{ method: 'POST', path: '/api/admin/reset-link', handler: adminResetLink },
