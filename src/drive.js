@@ -106,6 +106,9 @@ const FLY_YAW = 75;
 // BOOST_CLIMB m/s, and nose down or back it dives or slows; along the ground never past BOOST_SPEED.
 const BOOST_TIME = 2.5;
 const BOOST_RECHARGE = 8;
+// As a plane's boost (boostPlane), a full gauge lasts this long (s): longer than on the road, the sky
+// being bigger.
+const PLANE_BOOST_TIME = 4;
 const BOOST_ACCEL = 28;
 const BOOST_SPEED = 2;
 // A boost rush (rush(): World Drive's Discoveries, never in a challenge's run) lets the booster push
@@ -540,6 +543,9 @@ export class Driver {
 
 		if ( this.aircraft?.on ) {
 
+			// Flying, B (the touch BOOST button) is the plane's boost (boostPlane): pressed again, it
+			// lights again after running dry.
+			if ( code === 'KeyB' && this.booster && this.aircraft.phase === 'flying' ) this.ranDry = false;
 			if ( this.launch ) this.aircraft.press( code );
 			return;
 
@@ -1327,7 +1333,8 @@ export class Driver {
 			kmh: Math.abs( this.speed ) * KMH, reverse: false, top: this.topSpeed * KMH, bestAir: this.bestAir, air: 0, boost: false,
 			altitude: plane.on ? plane.height : null,
 		} );
-		if ( this.booster ) this.hud.setBoost?.( this.gauge );
+		// (A hoop run's plane has its own boost tank, challenges.js's: the booster's gauge goes then.)
+		if ( this.booster ) this.hud.setBoost?.( plane.course ? null : this.gauge );
 		this.ringJolts( dt );
 		// A combo lasts while tricks keep coming, flying as driving: CHAIN_TIME s without a paid pass
 		// (and none being flown) and it's back to 1.
@@ -1681,6 +1688,38 @@ export class Driver {
 		}
 
 		return { top: this.boostTop(), accel: BOOST_ACCEL };
+
+	}
+
+	// The booster as the plane's boost (plane.js, flying, not in a hoop run, which has its own tank):
+	// B held (the touch BOOST button; Shift is DOWN as a plane) lights it, the same gauge as the
+	// car's draining while it fires and refilling while it doesn't, tricks and pads topping it up as
+	// ever. Returns whether it's firing this frame.
+	boostPlane( dt ) {
+
+		if ( ! this.booster ) return false;
+		this.rushLeft = Math.max( 0, ( this.rushLeft || 0 ) - dt );
+		const held = this.keys.has( 'KeyB' );
+		if ( this.firing && ! held ) this.cutBooster();
+		if ( ! this.firing && ! this.ranDry && this.gauge >= BOOST_MIN && held ) this.fireBooster();
+		if ( ! this.firing ) {
+
+			this.gauge = Math.min( 1, this.gauge + dt / BOOST_RECHARGE * this.turbo );
+			return false;
+
+		}
+
+		if ( this.rushLeft === 0 ) this.gauge = Math.max( 0, this.gauge - dt / ( PLANE_BOOST_TIME * this.turbo ) );
+		if ( this.gauge === 0 ) {
+
+			this.firing = false;
+			this.ranDry = true;
+			this.fx?.cool( true );
+			return false;
+
+		}
+
+		return true;
 
 	}
 

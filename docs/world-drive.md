@@ -334,9 +334,22 @@ With stunts on (World Drive's `crash: 'launch'`), the plane rolls and loops on t
 rights itself. On a touch screen, as a plane the ↺ button is **TRICK**: tapped, a whole roll toward the
 way you're steering (right if you aren't); held with UP, a loop; held with DOWN, an outside loop. On
 a keyboard **R** is that button (it has no road to put the plane back on while flying): tapped, a
-whole roll; held with **Space**, a loop; held with **Shift** (or **B**), an outside loop. The plane's
-flash names the first of them ("Plane! Space up · Shift down · Q/E roll · Z loop", then the bail-out key),
-and the keys card lists Q/E and Z/X while it's a plane.
+whole roll; held with **Space**, a loop; held with **Shift**, an outside loop. The plane's flash names
+the first of them ("Plane! Space up · Shift down · B boost · Q/E roll · Z flip", then the bail-out
+key). Since 2026-12-12 (the owner: "no boost, can't do flips") the touch button reads **ROLL**, a
+**FLIP** button (Z, a loop) sits where DRIFT is on the road, and on a keyboard World Drive keeps the
+plane's own keys shown at the bottom left while it flies (the keys card, `#hud .dhud.plane`).
+
+#### Plane boost
+
+**B** (the touch **BOOST** button, which stays while the flight stick shows) boosts the plane: the
+car's own booster and gauge (`Driver.boostPlane`), a full gauge lasting 4 s (`PLANE_BOOST_TIME`) and
+refilling in 8 s as on the road, tricks and pads topping it up as ever. It pushes past the top speed
+for the height to 1.8 times it or 200 km/h over it, whichever is more (`PLANE_BOOST` in `plane.js`),
+the jets burn longer and the view widens as when supersonic; let go and it eases back to the top
+speed. Flying, B is no longer a second DOWN key (Shift is), though falling out of the plane it still
+is. Not in a hoop run: a course keeps its own tank (W), so B does nothing there, the gauge and
+BOOST button go, and course times are as they were.
 
 They're the car's own flight-trick layer (`Driver.enterAir( true )` and `planeSpin` in `drive.js`), so
 they're drawn by `pose()` and others see them in the car's quaternion with nothing new in the live
@@ -2828,6 +2841,9 @@ clear day, and the pause menu's "Live weather" switch shows a ⭐ that opens the
   - **Sky:** a dome of clouds over the sky, as covered as OpenWeather says.
   - **Fog:** never nearer than 250 m (90 m in heavy snow). It's tinted per look: pale blue on a
     clear or cloudy day (far: 20 km clear, 12 km overcast), blue-grey in rain, near white in snow.
+    Flying, it reaches further the higher the camera (`fogAtHeight`, `FOG_LIFT`: from 60 m up, 5 m
+    nearer and 10 m further for each metre), so the ground below a plane stays clear and only the
+    horizon goes hazy: moderate rain's 450 m-3 km is about 3-8 km at 600 m and 7-17 km at 1.5 km.
   - **The map itself:** Google's 3D tiles are unlit photos, so lights can't change them. Their
     materials are patched as they load (`patchGround` in `weather.js`, chained after the tiles'
     fade): a tint and saturation per look, snow whitening the brighter ground in moderate and heavy

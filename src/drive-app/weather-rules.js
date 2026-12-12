@@ -17,6 +17,18 @@ export function cellOf( lat, lon ) {
 // Fog never closer than this (m), whatever the visibility: hard to see, never unplayable.
 export const FOG_LEAST = 250;
 // The wind the chip names (m/s, and over) and the wind that gusts (m/s, over).
+// Fog from up high (2026-12-12, the owner: flying in the weather, the fog hid everything below):
+// the look's fog is what's seen from the road; from FOG_LIFT.from m over the ground it reaches
+// further, near by `near` and far by `far` m for each metre higher, so the ground straight under a
+// plane stays clear and only the far horizon goes hazy (moderate rain's 450-3,000 m is 3,150-8,400 m
+// at 600 m up and 7,650-17,400 m at 1,500 m).
+export const FOG_LIFT = { from: 60, near: 5, far: 10 };
+export function fogAtHeight( near, far, altitude ) {
+
+	const h = Math.max( 0, ( Number.isFinite( altitude ) ? altitude : 0 ) - FOG_LIFT.from );
+	return { near: near + h * FOG_LIFT.near, far: far + h * FOG_LIFT.far };
+
+}
 export const WIND_SAID = 8;
 export const GUSTS_FROM = 10;
 

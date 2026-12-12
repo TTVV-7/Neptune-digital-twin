@@ -2,7 +2,7 @@ import {
 	BackSide, CanvasTexture, Color, DataTexture, LinearFilter, RedFormat, RepeatWrapping, DoubleSide, Fog, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicMaterial,
 	PlaneGeometry, BufferGeometry, BufferAttribute, Points, RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, MathUtils,
 } from 'three';
-import { cellOf, chipOf, lookOf, shadeField, shadowAt, SHADE_SIZE, SHADE_SPANS, shouldAsk, skyRGB, sunAt, windOf } from './weather-rules.js';
+import { cellOf, chipOf, fogAtHeight, lookOf, shadeField, shadowAt, SHADE_SIZE, SHADE_SPANS, shouldAsk, skyRGB, sunAt, windOf } from './weather-rules.js';
 import { stormWeather } from './events-rules.js';
 
 // Live weather on the Earth (docs/world-drive.md, "Live weather"), for supporters and the owner: the
@@ -244,11 +244,11 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 
 		}
 
-		draw( dt );
+		draw( dt, altitude );
 
 	}
 
-	function draw( dt ) {
+	function draw( dt, altitude = 0 ) {
 
 		make();
 		const detail = ( driver.effects?.detail ?? 1 ) * ( driver.effects?.calm ? 0.5 : 1 );
@@ -285,8 +285,10 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		scene.background = scene.background?.isColor ? scene.background.lerp( _sky, shown ) : _sky.clone();
 		// Fog.
 		parts.fog.color.set( look.fog.colour ).multiplyScalar( shade );
-		parts.fog.near = MathUtils.lerp( 3000, look.fog.near, shown );
-		parts.fog.far = MathUtils.lerp( 20000, look.fog.far, shown );
+		// (Further the higher the camera is: fogAtHeight.)
+		const fog = fogAtHeight( look.fog.near, look.fog.far, altitude );
+		parts.fog.near = MathUtils.lerp( 3000, fog.near, shown );
+		parts.fog.far = MathUtils.lerp( 20000, fog.far, shown );
 		scene.fog = parts.fog;
 		// Google's map: its tint, saturation, whitening and the clouds' shadows, drifting with the wind.
 		const g = look.ground;

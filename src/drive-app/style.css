@@ -929,6 +929,12 @@ body.touch #hud {
 	display: none;
 }
 
+/* Flying the plane on a keyboard, its keys stay shown (drive-hud.js lists only the plane's then):
+   its boost, rolls and flips were too easy to miss in a flash at take-off (2026-12-12). */
+#hud .dhud.plane:not( .touch ) .dhud-keys {
+	display: block;
+}
+
 body.touch #drive-ui .keys-toggle,
 body.touch #drive-ui kbd,
 body.touch #pause kbd {
@@ -2995,13 +3001,18 @@ body.touch #drive-ui .feed-chips > span {
 }
 
 /* While the stick shows, the HUD's steering and the plane's UP (the drift button's, and FLY's) and
-   DOWN give way to it: TRICK with the stick up or down loops (plane.js). */
+   DOWN give way to it: ROLL with the stick up or down loops (plane.js). */
 .dhud.flight-stick-on .dhud-touch .left,
 .dhud.flight-stick-on .dhud-touch .right,
 .dhud.flight-stick-on .dhud-touch .drift,
 .dhud.flight-stick-on .dhud-touch .fly,
 .dhud.flight-stick-on .dhud-touch .booster {
 	display: none !important;
+}
+
+/* Flying (not falling out of it), BOOST is the plane's boost (B), so it stays. */
+.dhud.flight-stick-on.plane:not( .no-gauge ) .dhud-touch .booster:not( [hidden] ) {
+	display: flex !important;
 }
 
 /* Follow us on Instagram (the splash and About): a small pill with its icon, opening in a tab of its own. */

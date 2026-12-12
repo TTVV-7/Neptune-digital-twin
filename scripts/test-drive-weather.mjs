@@ -283,6 +283,26 @@ describe( 'The page\'s weather rules', () => {
 
 	} );
 
+	test( 'fog reaches further the higher the plane: as on the road near the ground, the ground below clear from up high (2026-12-12)', () => {
+
+		const { near, far } = rules.lookOf( answer() ).fog;
+		assert.deepEqual( rules.fogAtHeight( near, far, 2 ), { near, far } );
+		assert.deepEqual( rules.fogAtHeight( near, far, rules.FOG_LIFT.from ), { near, far } );
+		let last = far;
+		for ( const altitude of [ 300, 600, 1500, 3000 ] ) {
+
+			const up = rules.fogAtHeight( near, far, altitude );
+			// The ground straight under it is inside the clear part (nearer than the fog starts).
+			assert.ok( up.near > altitude, `${ altitude }: ${ JSON.stringify( up ) }` );
+			assert.ok( up.far > last && up.near < up.far );
+			last = up.far;
+
+		}
+
+		assert.deepEqual( rules.fogAtHeight( near, far, NaN ), { near, far } );
+
+	} );
+
 	test( 'fog never under 250 m', () => {
 
 		for ( const kind of [ 'fog', 'rain', 'snow', 'storm', 'clouds', 'clear' ] ) for ( const strength of [ 'light', 'moderate', 'heavy' ] ) {
