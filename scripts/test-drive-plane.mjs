@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { Driver } from '../src/drive.js';
-import { BAIL_AS_CAR, COURSE_KMH, COURSE_MODE, DROP, DROP_DRIVE, DROP_UPDOWN, PARACHUTE, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
+import { BAIL_AS_CAR, COURSE_KMH, COURSE_MODE, DROP, DROP_DRIVE, DROP_UPDOWN, PARACHUTE, PLANE_BOOST, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
 import { COURSE_FLOOR, FLIGHT, HOOP_HEADROOM } from '../src/plane-flight.js';
 import { COURSE, COURSES, COURSE_FASTEST, COURSE_WORLDS, HOOP_WORLDS, fastestFor } from '../src/drive-app/challenge-rules.js';
 import { HEIGHTS, LOOP, PLANE_POINTS, PLANE_TRICKS, TURN_TOL, loopGate, loopOffset, noseAngle, planeTricksOf } from '../src/plane-tricks.js';
@@ -778,6 +778,22 @@ describe( 'course mode (a hoop run)', () => {
 
 	} );
 
+	test( 'B (the free-flight boost) does nothing on a hoop run: the run\'s time is as it was, its gauge untouched', () => {
+
+		const r = course();
+		Object.assign( r.d, { booster: true, gauge: 1, turbo: 1, rushLeft: 0, warp: 0, jolts: { fov: { value: 0, speed: 0 }, nod: { value: 0, speed: 0 } } } );
+		let top = 0;
+		hold( r, [ 'KeyB' ], 6, { each: () => {
+
+			top = Math.max( top, r.d.speed );
+
+		} } );
+		assert.ok( top <= COURSE_MODE.cruise + 1e-6, `${ top }` );
+		assert.equal( r.d.gauge, 1 );
+		assert.equal( r.d.firing, false );
+
+	} );
+
 	test( 'W boosts to the top and no faster, burning a bar a second till it\'s empty; S brakes to its least, never a hover', () => {
 
 		const r = course();
@@ -981,6 +997,62 @@ describe( 'Handling (momentum, energy, stall, climb, stick, dash)', () => {
 		return run( r, seconds, { each } );
 
 	};
+
+	// A rig with the car's booster, its gauge full.
+	const boostable = r => Object.assign( r.d, { booster: true, gauge: 1, turbo: 1, rushLeft: 0, ranDry: false, warp: 0, jolts: { fov: { value: 0, speed: 0 }, nod: { value: 0, speed: 0 } } } ) && r;
+
+	test( 'B boosts it past its top speed for the height, draining the booster\'s gauge; let go, it eases back', () => {
+
+		const r = boostable( up( { speed: 60, y: 150 } ) );
+		fly( r, 3, [ 'KeyW' ] );
+		const before = r.d.speed;
+		let most = 0;
+		fly( r, 2, [ 'KeyB' ], () => most = Math.max( most, r.d.speed ) );
+		const goal = Math.max( before * PLANE_BOOST.share, before + PLANE_BOOST.add );
+		assert.ok( most > before * 1.5 && most <= goal + 1e-6, `${ most } ${ before } ${ goal }` );
+		assert.equal( r.plane.boosting, true );
+		assert.ok( r.d.gauge < 1 && r.d.gauge > 0, `${ r.d.gauge }` );
+		assert.ok( r.d.warp > 0.3 );
+		assert.ok( r.plane.thrust > 1.5 );
+		fly( r, 6 );
+		assert.ok( Math.abs( r.d.speed - before ) < before * 0.1, `${ r.d.speed } ${ before }` );
+		assert.equal( r.d.firing, false );
+		assert.ok( r.d.warp < 0.05 );
+
+	} );
+
+	test( 'held on, the boost runs the gauge dry and goes out; it refills while it rests', () => {
+
+		const r = boostable( up( { speed: 80, y: 300 } ) );
+		fly( r, 4.5, [ 'KeyB' ] );
+		assert.ok( r.d.gauge < 0.1, `${ r.d.gauge }` );
+		assert.equal( r.d.firing, false );
+		assert.equal( r.d.ranDry, true );
+		fly( r, 2 );
+		assert.ok( r.d.gauge > 0.2, `${ r.d.gauge }` );
+
+	} );
+
+	test( 'B no longer comes down while it flies (Shift does): it\'s the boost', () => {
+
+		const r = boostable( up( { speed: 80, y: 300 } ) );
+		const from = r.d.y;
+		fly( r, 2, [ 'KeyB' ] );
+		assert.ok( r.d.y >= from - 1, `${ from } ${ r.d.y }` );
+		const s = boostable( up( { speed: 80, y: 300 } ) );
+		fly( s, 2, [ 'ShiftLeft' ] );
+		assert.ok( s.d.y < from - 20 );
+
+	} );
+
+	test( 'tricks top the boost up, as a car\'s do', () => {
+
+		const r = boostable( up( { speed: 80, y: 200 } ) );
+		r.d.gauge = 0;
+		r.d.payTricks( [ { name: 'Barrel roll', points: 100 } ] );
+		assert.ok( r.d.gauge > 0.15, `${ r.d.gauge }` );
+
+	} );
 
 	test( 'hands off: level and straight', () => {
 

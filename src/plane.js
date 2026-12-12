@@ -9,8 +9,9 @@ import { CLIMB_EASE, COURSE_FLOOR, DASH, FLIGHT, HOOP_HEADROOM, climbRate, cours
 // the ground. It does tricks of its own: Q/E (or , and .) roll it, Z (or /) loops it nose up and
 // over and X nose down and under (on a touch screen, the ↺ button is TRICK: tapped, a roll; held with
 // UP or DOWN, a loop), scored as the car's tricks are, but bounded (plane-tricks.js), since a plane
-// never has to land a trick. Nothing else of the car's scoring goes with it (no drifts or boost, no
-// challenge runs), and the app keeps it out of the levels' distance. Its run carries on when it's
+// never has to land a trick. B boosts it (PLANE_BOOST: the car's booster and gauge, which its tricks
+// top up as a car's do; not in a hoop run, which has its own tank). Nothing else of the car's scoring
+// goes with it (no drifts, no challenge runs), and the app keeps it out of the levels' distance. Its run carries on when it's
 // down: the points it scored flying are kept.
 //
 // How fast it may go depends on how high it is (SPEEDS): a crawl just off the ground, for looking
@@ -69,6 +70,13 @@ const PLANE_DRIFT = 0.7;
 // Speeding up (m/s²): at least this, or this share of the top speed there a second; slowing down
 // twice as fast.
 const ACCEL = { least: 6, share: 0.35 };
+// The boost (B, or the touch BOOST button: the car's own booster and its gauge, drive.js's
+// boostPlane), free flight only (a hoop run has its own tank, so a run's time is as it was): it
+// pushes past the top speed for the height, to `share` times it or `add` m/s over it, whichever is
+// more, at `accel` m/s² or `quick` of that speed a second, whichever is more; the view widens by
+// the supersonic look's `warp` (main.js's SUPERSONIC_FOV) while it fires. Let go, it eases back to
+// the top speed as a dive does. (2026-12-12: the owner found plane flying lame without one.)
+export const PLANE_BOOST = { share: 1.8, add: 200 / KMH_, accel: 40, quick: 0.6, warp: 0.6 };
 // Turning (°/s) slow and at TURN_FAST km/h and over.
 const TURN = [ 80, 28 ];
 const TURN_FAST = 1170;
@@ -292,6 +300,7 @@ export class PlaneMode {
 		this.ground = null;
 		this.height = 0;
 		this.thrust = 0;
+		this.boosting = false;
 		this.course = null;
 		this.kit?.dispose();
 		this.kit = null;
@@ -431,7 +440,7 @@ export class PlaneMode {
 		this.counts = {};
 		d.speed = Math.max( 0, d.speed );
 		// (Bailing out is the same key as this: T, or F too where F doesn't fly.)
-		d.hud.flash( `Plane! Space up · Shift down · Q/E roll · Z loop · ${ d.fly ? 'T' : 'F/T' } to bail out` );
+		d.hud.flash( `Plane! Space up · Shift down · B boost · Q/E roll · Z flip · ${ d.fly ? 'T' : 'F/T' } to bail out` );
 		d.onPlane?.( true );
 
 	}
@@ -761,21 +770,42 @@ export class PlaneMode {
 
 		const flying = this.phase === 'flying' || this.phase === 'landing';
 		const { course } = this;
+		// (The boost only fires flying free: anything else, it's out and its gauge refills.)
+		if ( this.phase !== 'flying' || course ) {
+
+			this.boosting = false;
+			d.cutBooster?.();
+			if ( d.warp ) d.warp += ( 0 - d.warp ) * Math.min( 1, dt * 3 );
+
+		}
+
 		if ( course && ( flying || this.phase === 'unfolding' ) ) this.courseThrust( dt, forward, back, steerInput );
 		else if ( flying || this.phase === 'unfolding' ) {
 
 			// Thrust: W speeds up, S slows down (to a hover), neither keeps the speed, as a plane
 			// cruises. Never over the top speed for its height: coming down, it eases off to that.
 			const accel = Math.max( ACCEL.least, top * ACCEL.share );
+			// The boost (PLANE_BOOST): past the top speed while it fires.
+			const boosting = this.phase === 'flying' && ( d.boostPlane?.( dt ) ?? false );
+			this.boosting = boosting;
+			if ( boosting ) {
+
+				const most = Math.max( top * PLANE_BOOST.share, top + PLANE_BOOST.add );
+				if ( d.speed < most ) d.speed = Math.min( most, d.speed + Math.max( PLANE_BOOST.accel, most * PLANE_BOOST.quick ) * dt );
+
+			}
+
 			if ( forward && d.speed < top ) d.speed = Math.min( top, d.speed + accel * dt );
 			if ( back ) d.speed = Math.max( 0, d.speed - accel * 2 * dt );
 			// Its cruise: the speed W and S set (or it had when it took off). A climb costs speed but
 			// never more than CRUISE_KEPT of it (so a climb from a cruise doesn't stall: only a slow
 			// one does), and level again it eases back to it.
-			if ( this.cruise === null || forward || back ) this.cruise = d.speed;
-			else if ( Math.abs( this.vy ) < 0.5 ) d.speed += ( this.cruise - d.speed ) * Math.min( 1, dt * CRUISE_BACK );
-			if ( d.speed > top ) d.speed = Math.max( top, d.speed - ( d.speed - top ) * Math.min( 1, dt * 1.5 ) - dt );
-			this.thrust += ( ( forward ? 1 : back ? 0.15 : 0.5 ) - this.thrust ) * Math.min( 1, dt * 3 );
+			// (Boosting, the cruise is what it was before: let go, it comes back to that.)
+			if ( this.cruise === null || ( forward || back ) && ! boosting ) this.cruise = Math.min( d.speed, top );
+			else if ( Math.abs( this.vy ) < 0.5 && ! boosting ) d.speed += ( this.cruise - d.speed ) * Math.min( 1, dt * CRUISE_BACK );
+			if ( d.speed > top && ! boosting ) d.speed = Math.max( top, d.speed - ( d.speed - top ) * Math.min( 1, dt * 1.5 ) - dt );
+			this.thrust += ( ( boosting ? 2.2 : forward ? 1 : back ? 0.15 : 0.5 ) - this.thrust ) * Math.min( 1, dt * ( boosting ? 8 : 3 ) );
+			d.warp = ( d.warp ?? 0 ) + ( ( boosting ? PLANE_BOOST.warp : 0 ) - ( d.warp ?? 0 ) ) * Math.min( 1, dt * 3 );
 
 		}
 
@@ -1036,7 +1066,7 @@ export class PlaneMode {
 		const top = d.spec.topSpeed / KMH;
 		const gas = keys.has( 'KeyW' ) || keys.has( 'ArrowUp' );
 		const brake = keys.has( 'KeyS' ) || keys.has( 'ArrowDown' );
-		const down = downHeld( keys );
+		const down = downHeld( keys, true );
 		const up = keys.has( 'Space' ) && ! down;
 		if ( chute.open ) {
 
@@ -1197,10 +1227,11 @@ export class PlaneMode {
 
 }
 
-// DOWN held (Shift, or B: the DOWN button on a touch screen).
-function downHeld( keys ) {
+// DOWN held: Shift (or, falling out of it, `withB`, B too: the DOWN button on a touch screen then).
+// Flying, B is the boost (PLANE_BOOST) instead.
+function downHeld( keys, withB = false ) {
 
-	return keys.has( 'ShiftLeft' ) || keys.has( 'ShiftRight' ) || keys.has( 'KeyB' );
+	return keys.has( 'ShiftLeft' ) || keys.has( 'ShiftRight' ) || withB && keys.has( 'KeyB' );
 
 }
 
