@@ -205,3 +205,32 @@ describe( 'coins', () => {
 	} );
 
 } );
+
+describe( 'the page\'s balance (src/drive-app/coins.js)', () => {
+
+	test( 'counts everything the Worker counts as earned: the Moon base, storms and course prizes', async () => {
+
+		const stored = new Map();
+		globalThis.localStorage = { getItem: key => stored.get( key ) ?? null, setItem: ( key, value ) => stored.set( key, String( value ) ), removeItem: key => stored.delete( key ) };
+		const answer = { coins: 0, earned: 0, spent: 100, base: 40, storms: 50, prizes: 250, owned: [], drives: 0 };
+		const realFetch = globalThis.fetch;
+		globalThis.fetch = async () => new Response( JSON.stringify( answer ), { status: 200, headers: { 'Content-Type': 'application/json' } } );
+		try {
+
+			const page = await import( '../src/drive-app/coins.js' );
+			assert.ok( await page.refreshCoins( { id: 'CoursePilot', secret: 's'.repeat( 32 ) } ) );
+			const xp = 500 * COIN_XP;
+			assert.equal( page.balance( xp, 'CoursePilot' ), coinsOf( xp ) + 40 + 50 + 250 - 100 );
+			// Kept in the browser for the next load too.
+			assert.equal( JSON.parse( stored.get( 'world-drive.coins' ) ).prizes, 250 );
+
+		} finally {
+
+			globalThis.fetch = realFetch;
+			delete globalThis.localStorage;
+
+		}
+
+	} );
+
+} );
