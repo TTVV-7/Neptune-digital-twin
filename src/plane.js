@@ -63,6 +63,11 @@ const CRUISE_KEPT = 0.75;
 const CRUISE_BACK = 0.5;
 // TRICK with the phone's stick pushed past this, up or down, loops (as with UP or DOWN).
 const STICK_LOOP = 0.5;
+// Flips with the flying controls alone (2026-12-12, the owner: "flip with just the controls"): the
+// stick held at its edge, up or down (past `edge`), for `hold` s loops it (inside up, outside down),
+// round and on by itself until `turn` of a whole loop, then again while it's still held; on a
+// keyboard, UP (Space) or DOWN (Shift) tapped twice within `tap` s does one.
+export const STICK_FLIP = { edge: 0.9, hold: 0.35, turn: 0.9, tap: 0.3 };
 // Arrow keys (and the stick's flicks) a dash is asked with, by direction.
 const DASH_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 // The share of live weather's wind (m/s) the plane is carried along by (move).
@@ -440,7 +445,7 @@ export class PlaneMode {
 		this.counts = {};
 		d.speed = Math.max( 0, d.speed );
 		// (Bailing out is the same key as this: T, or F too where F doesn't fly.)
-		d.hud.flash( `Plane! Space up · Shift down · B boost · Q/E roll · Z flip · ${ d.fly ? 'T' : 'F/T' } to bail out` );
+		d.hud.flash( `Plane! Space up · Shift down · B boost · Q/E roll · Space twice to flip · ${ d.fly ? 'T' : 'F/T' } to bail out` );
 		d.onPlane?.( true );
 
 	}
@@ -486,6 +491,24 @@ export class PlaneMode {
 	// isn't), unless UP or DOWN is held with it, which loops it instead (see trickInput).
 	press( code ) {
 
+		// UP or DOWN tapped twice: a loop (STICK_FLIP).
+		const dir = code === 'Space' ? 1 : code === 'ShiftLeft' || code === 'ShiftRight' ? - 1 : 0;
+		if ( dir && this.phase === 'flying' ) {
+
+			const now = this.driver.clock ?? 0;
+			const last = this.lastTap;
+			this.lastTap = { dir, at: now };
+			if ( last?.dir === dir && now - last.at <= STICK_FLIP.tap && ! this.flipLoop ) {
+
+				this.flipLoop = { dir, turned: 0 };
+				this.lastTap = null;
+
+			}
+
+			return;
+
+		}
+
 		if ( code !== 'KeyR' || this.phase !== 'flying' ) return;
 		const { keys } = this.driver;
 		if ( keys.has( 'Space' ) || downHeld( keys ) || Math.abs( this.driver.stick?.y ?? 0 ) > STICK_LOOP ) return;
@@ -506,7 +529,9 @@ export class PlaneMode {
 		const stick = this.driver.stick?.y ?? 0;
 		const loop = keys.has( 'KeyZ' ) || keys.has( 'Slash' ) || trick && ( keys.has( 'Space' ) || stick > STICK_LOOP );
 		const outside = keys.has( 'KeyX' ) || trick && ( downHeld( keys ) || stick < - STICK_LOOP );
-		return { yaw: 0, pitch: loop ? 1 : outside ? - 1 : 0, roll: left ? 1 : right ? - 1 : 0 };
+		// (A flip by the controls, STICK_FLIP, carries on round by itself.)
+		const flip = this.flipLoop?.dir ?? 0;
+		return { yaw: 0, pitch: loop ? 1 : outside ? - 1 : flip, roll: left ? 1 : right ? - 1 : 0 };
 
 	}
 
@@ -524,6 +549,34 @@ export class PlaneMode {
 		this.dashed = false;
 		this.cruise = null;
 		this.lastKeys = new Set();
+		this.flipLoop = null;
+		this.lastTap = null;
+		this.edgeDir = 0;
+		this.edgeTime = 0;
+
+	}
+
+	// The stick at its edge (STICK_FLIP), up or down, for long enough, flying with stunts on: a loop
+	// that way, and another once it's round if it's still held there.
+	stickFlip( dt, stick ) {
+
+		const y = stick?.y ?? 0;
+		const edge = this.phase === 'flying' && this.driver.launch && Math.abs( y ) >= STICK_FLIP.edge ? Math.sign( y ) : 0;
+		if ( ! edge || edge !== this.edgeDir ) {
+
+			this.edgeDir = edge;
+			this.edgeTime = 0;
+			return;
+
+		}
+
+		this.edgeTime += dt;
+		if ( this.edgeTime >= STICK_FLIP.hold && ! this.flipLoop ) {
+
+			this.flipLoop = { dir: edge, turned: 0 };
+			this.edgeTime = 0;
+
+		}
 
 	}
 
@@ -573,11 +626,12 @@ export class PlaneMode {
 
 			if ( ! asked ) return;
 			// (A pass from nothing: but a TRICK tap that asked for it stays asked.)
-			const { tapRoll } = this;
+			const { tapRoll, flipLoop } = this;
 			d.enterAir( true );
 			d.air.plane = true;
 			this.clearPass();
 			this.tapRoll = tapRoll;
+			this.flipLoop = flipLoop;
 			this.passTop = this.height;
 
 		}
@@ -605,11 +659,20 @@ export class PlaneMode {
 
 			input.pitch = 0;
 			righting = 2;
+			// (A flip by the controls too low to start is dropped, not held till it's higher.)
+			this.flipLoop = null;
 
 		}
 
 		d.planeSpin( dt, input, righting );
+		const was = this.loop;
 		this.loop = followLoop( this.loop, noseAngle( air.q ) );
+		if ( this.flipLoop ) {
+
+			this.flipLoop.turned += Math.abs( Math.atan2( Math.sin( this.loop - was ), Math.cos( this.loop - was ) ) );
+			if ( this.flipLoop.turned >= STICK_FLIP.turn * 2 * Math.PI ) this.flipLoop = null;
+
+		}
 		const lift = loopOffset( this.loop, radius );
 		this.loopStep = lift - this.loopLift;
 		this.loopLift = lift;
@@ -706,6 +769,7 @@ export class PlaneMode {
 		this.idle = 0;
 		this.passTop = 0;
 		this.tapRoll = null;
+		this.flipLoop = null;
 		this.pending = '';
 
 	}
@@ -725,7 +789,11 @@ export class PlaneMode {
 		// The keys (all or nothing) and the phone's stick (flight-stick.js: a share, −1..1) together.
 		const stick = d.stick ?? null;
 		const steerInput = MathUtils.clamp( d.steerInput() + ( stick?.x ?? 0 ), - 1, 1 );
-		const climbInput = MathUtils.clamp( ( up ? 1 : 0 ) - ( down ? 1 : 0 ) + ( trick ? 0 : stick?.y ?? 0 ), - 1, 1 );
+		// The stick held at its edge, up or down, flips it (STICK_FLIP); while it does, the stick and
+		// UP and DOWN don't climb.
+		this.stickFlip( dt, stick );
+		const flipping = !! this.flipLoop;
+		const climbInput = flipping ? 0 : MathUtils.clamp( ( up ? 1 : 0 ) - ( down ? 1 : 0 ) + ( trick ? 0 : stick?.y ?? 0 ), - 1, 1 );
 		this.dashInput( keys );
 
 		// The ground under it: looked for as far down as it may be, and remembered for when it can't

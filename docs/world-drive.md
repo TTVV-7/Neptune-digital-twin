@@ -335,10 +335,14 @@ rights itself. On a touch screen, as a plane the ↺ button is **TRICK**: tapped
 way you're steering (right if you aren't); held with UP, a loop; held with DOWN, an outside loop. On
 a keyboard **R** is that button (it has no road to put the plane back on while flying): tapped, a
 whole roll; held with **Space**, a loop; held with **Shift**, an outside loop. The plane's flash names
-the first of them ("Plane! Space up · Shift down · B boost · Q/E roll · Z flip", then the bail-out
-key). Since 2026-12-12 (the owner: "no boost, can't do flips") the touch button reads **ROLL**, a
-**FLIP** button (Z, a loop) sits where DRIFT is on the road, and on a keyboard World Drive keeps the
-plane's own keys shown at the bottom left while it flies (the keys card, `#hud .dhud.plane`).
+the first of them ("Plane! Space up · Shift down · B boost · Q/E roll · Space twice to flip", then the bail-out
+key). Since 2026-12-12 (the owner: "no boost, can't do flips") the touch button reads **ROLL**, and
+on a keyboard World Drive keeps the plane's own keys shown at the bottom left while it flies (the keys
+card, `#hud .dhud.plane`). Flips also come from the flying controls alone, no button (`STICK_FLIP`,
+the owner: "flip with just the controls"): the phone's stick (or tilt) held at its edge up or down for
+0.35 s loops it, inside up and outside down, round by itself and again while still held; on a
+keyboard **Space** tapped twice is a loop and **Shift** twice an outside loop. While one goes round,
+the stick and UP/DOWN don't climb; too low to loop, it's dropped and the stick just climbs.
 
 #### Plane boost
 
