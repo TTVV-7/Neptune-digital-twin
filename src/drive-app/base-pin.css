@@ -52,3 +52,30 @@ body:is( [data-orrery='open'], [data-rocket='on'] ) .base-pin {
 @media ( prefers-reduced-motion: reduce ) {
 	.base-pin-dot { animation: none; }
 }
+
+/* An ice drill's small icon over its crater. */
+.base-pin-drill {
+	position: fixed;
+	top: 0;
+	left: 0;
+	z-index: 7;
+	display: grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	margin: -9px 0 0 -9px;
+	border: 1.5px solid #57e389;
+	border-radius: 50%;
+	background: rgba( 9, 20, 14, 0.8 );
+	font-size: 10px;
+	line-height: 1;
+	pointer-events: none;
+}
+
+.base-pin-drill[hidden] {
+	display: none;
+}
+
+body:is( [data-orrery='open'], [data-rocket='on'] ) .base-pin-drill {
+	display: none;
+}

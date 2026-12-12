@@ -1,0 +1,85 @@
+/* The Moon base's Collect button and "ready" chip (base-collect.js), in the base's green. Bottom
+   middle, clear of the phone's drive buttons in the corners. */
+.base-collect {
+	position: fixed;
+	left: 50%;
+	bottom: calc( 110px + env( safe-area-inset-bottom, 0px ) );
+	z-index: 6;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 56px;
+	padding: 0 22px;
+	border: 2px solid #b6ffc6;
+	border-radius: 999px;
+	background: #23a14f;
+	color: #fff;
+	font: 800 20px/1 var( --font, system-ui, sans-serif );
+	white-space: nowrap;
+	box-shadow: 0 0 0 0 rgba( 93, 255, 122, 0.7 ), 0 8px 26px rgba( 0, 0, 0, 0.45 );
+	transform: translateX( -50% );
+	cursor: pointer;
+	animation: base-collect-pulse 1.4s ease-out infinite;
+}
+
+.base-collect kbd {
+	padding: 3px 6px;
+	border-radius: 6px;
+	background: rgba( 0, 0, 0, 0.25 );
+	font: 700 12px/1 var( --font, system-ui, sans-serif );
+}
+
+.base-collect:hover,
+.base-collect:focus-visible {
+	background: #2bbd5e;
+}
+
+.base-collect[hidden],
+.base-ready[hidden] {
+	display: none;
+}
+
+@keyframes base-collect-pulse {
+	70% { box-shadow: 0 0 0 16px rgba( 93, 255, 122, 0 ), 0 8px 26px rgba( 0, 0, 0, 0.45 ); }
+	100% { box-shadow: 0 0 0 0 rgba( 93, 255, 122, 0 ), 0 8px 26px rgba( 0, 0, 0, 0.45 ); }
+}
+
+.base-ready {
+	position: fixed;
+	left: 50%;
+	bottom: calc( 118px + env( safe-area-inset-bottom, 0px ) );
+	z-index: 5;
+	max-width: calc( 100% - 220px );
+	padding: 8px 14px;
+	border: 1px solid #5dff7a;
+	border-radius: 999px;
+	background: rgba( 9, 20, 14, 0.82 );
+	color: #d9ffe6;
+	font: 600 14px/1.2 var( --font, system-ui, sans-serif );
+	text-align: center;
+	transform: translateX( -50% );
+	pointer-events: none;
+}
+
+/* On a phone: no key to show; the button a little bigger to hit. */
+body.touch .base-collect kbd {
+	display: none;
+}
+
+/* Above the drive buttons, over the road ahead of the car. */
+body.touch .base-collect {
+	bottom: calc( 300px + env( safe-area-inset-bottom, 0px ) );
+	min-height: 54px;
+	padding: 0 18px;
+	font-size: 18px;
+}
+
+body.touch .base-ready {
+	bottom: calc( 300px + env( safe-area-inset-bottom, 0px ) );
+	max-width: calc( 100% - 32px );
+	font-size: 13px;
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.base-collect { animation: none; }
+}

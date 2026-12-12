@@ -29,8 +29,12 @@ const FAR = 4000;
 const BEAM_NEAR = 9000;
 // Reaching a building: within its `reach` m, slower than SLOW m/s, not in the air; again once the
 // car has been REARM m further off.
-const SLOW = 8;
+const SLOW = 14;
 const REARM = 20;
+// The Collect button (offer()): shown within a building's reach + OFFER m, and a "ready" hint for
+// the nearest ready one within HINT m (Tom, 2026-12-12: "no clear way to collect coins").
+const OFFER = 45;
+const HINT = 2500;
 // Selling ice: within SELL m of the garage's middle (its yard and pad).
 const SELL = 26;
 // The base's own colour (its rings, beams and signs): a green no Discovery uses.
@@ -121,6 +125,9 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 	let since = 1;
 	let carrying = [];
 	let tank = null;
+	// What the Collect button offers now (offer()), and the base's last state from the Worker.
+	let offered = null;
+	let latest = null;
 
 	function setWorld( id ) {
 
@@ -130,6 +137,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		for ( const one of pops.splice( 0 ) ) dispose( one.model );
 		world = id;
 		armed.clear();
+		offered = null;
 
 	}
 
@@ -138,7 +146,16 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 
 		const t = performance.now() / 1000;
 		movePops( dt );
-		if ( world !== HOME.world || ! car ) return;
+		// Not driving (the globe, paused): the beams and their signs go (on the globe they'd be big
+		// labels over the map, Tom 2026-12-12; base-pin.js marks the base and drills there instead).
+		for ( const model of beams.values() ) model.visible = !! car;
+		if ( world !== HOME.world || ! car ) {
+
+			offered = null;
+			return;
+
+		}
+
 		const body = bodyOf( world );
 		if ( body?.heightAt( HOME.lat, HOME.lon ) == null ) return;
 		const has = owned();
@@ -146,7 +163,9 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		const look = since >= 0.5;
 		if ( look ) since = 0;
 		const state = look ? base() : null;
+		if ( state ) latest = state;
 		const parts = partsOf( has );
+		let best = null;
 		for ( const [ key, part ] of parts ) {
 
 			const spot = spotOf( part.spot );
@@ -187,6 +206,17 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 			if ( here?.spin ) here.spin.rotation[ here.axis ] += dt * 3;
 			if ( here?.blink ) here.blink.visible = Math.sin( t * 4 ) > 0;
 			if ( state && here?.meter ) here.meter.show( state.producers.find( one => one.id === key ) );
+			// Ready, by the Worker's last word: the nearest one is offered (the Collect button within
+			// reach + OFFER m, a hint further off).
+			const item = spot.reach ? baseItem( key ) : null;
+			const one = item?.makes ? latest?.producers.find( producer => producer.id === key ) : null;
+			if ( one && ! one.carrying && one.stock >= 1 && d < HINT && ( ! best || d < best.d ) ) {
+
+				const have = Math.floor( one.stock );
+				best = { id: key, d, near: d < spot.reach + OFFER, icon: item.icon, name: item.name, tanks: isDrill( key ) ? have : 0, coins: isDrill( key ) ? 0 : have };
+
+			}
+
 			// Reached: collected (base.js asks the Worker), once each time near.
 			if ( spot.reach && baseItem( key )?.makes ) {
 
@@ -225,6 +255,9 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 
 		}
 
+		// A tank on the car: selling at the garage comes first.
+		if ( carrying.length ) best = { id: 'sell', d: home, near: home < SELL + OFFER, icon: '🧊', name: 'Sell your ice', tanks: carrying.length, coins: 0 };
+		offered = best;
 		keepTank();
 
 	}
@@ -432,6 +465,16 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 	}
 
 	// The tanks on the car's roof: one for each drill whose tank is being carried.
+	// The Collect button's press: what offer() named, collected now (no need to stop in the ring).
+	function collectNow() {
+
+		if ( ! offered?.near ) return false;
+		armed.set( offered.id, false );
+		onReach( offered.id );
+		return true;
+
+	}
+
 	function setCarrying( ids ) {
 
 		carrying = ids;
@@ -464,6 +507,10 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		setWorld,
 		update,
 		setCarrying,
+		// What's ready to collect nearest the car: { id, d (m), near (the button's), icon, name, coins,
+		// tanks }, or null; off the Moon or not driving, null.
+		offer: () => world === HOME.world ? offered : null,
+		collectNow,
 		pop,
 		colliders,
 		// What's built now (the tests).
@@ -1659,7 +1706,7 @@ function makeMeter( id ) {
 		ctx.fillText( `${ item.icon } Your ${ item.name.replace( /, .*/, '' ).replace( /^(?!Shackleton)./, c => c.toLowerCase() ) }`, 24, 42, 464 );
 		ctx.fillStyle = ready ? GREEN_CSS : '#c9d4ea';
 		ctx.font = `${ ready ? 800 : 600 } 30px system-ui, sans-serif`;
-		ctx.fillText( ready ? `${ drill ? `${ have } tank${ have === 1 ? '' : 's' }` : `🪙 ${ have }` } ready: drive into the green ring` : line, 24, 88, 464 );
+		ctx.fillText( ready ? `${ drill ? `${ have } tank${ have === 1 ? '' : 's' }` : `🪙 ${ have }` } ready: drive in or press Collect` : line, 24, 88, 464 );
 		ctx.fillStyle = 'rgba( 255, 255, 255, 0.15 )';
 		ctx.fillRect( 24, 118, 464, 18 );
 		ctx.fillStyle = share >= 1 ? '#7dff9a' : '#ffd23f';
@@ -1671,3 +1718,4 @@ function makeMeter( id ) {
 	return { sprite, show };
 
 }
+
