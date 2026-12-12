@@ -57,6 +57,7 @@ import { WELFARE_POWER_ACCESS_ITEMS } from './welfare-power-access.js';
 import { PUMP_RETENTION_RAIL_ITEMS } from './pump-retention-rail.js';
 import { CONVEYOR_LOADTEST_STREET_ITEMS } from './conveyor-loadtest-street.js';
 import { ROADRAIL_JUMBO_PARKLET_ITEMS } from './roadrail-jumbo-parklet.js';
+import { PIGGYBACK_SPMT_WICK_ITEMS } from './piggyback-spmt-wick.js';
 
 // Common site pieces generated in code at real North American dimensions, in metres. Each builder
 // returns a Group standing on y = 0 with its front (door, open side or sloped end) facing -Z, so
@@ -211,6 +212,8 @@ export const PROCEDURAL_ITEMS = [
 	...CONVEYOR_LOADTEST_STREET_ITEMS,
 	// A road-rail excavator and a run of cable troughing; a shotcrete sprayer and a two-boom drilling jumbo; a press-in piler on a sheet pile wall; a rotating telehandler and a grab truck; a parklet and waste segregation bays (roadrail-jumbo-parklet.js).
 	...ROADRAIL_JUMBO_PARKLET_ITEMS,
+	// A flatbed truck with a piggyback forklift and an SPMT; a ring pile breaker and a wick drain rig; acoustic blankets on temporary fence; a centerbeam flatcar of lumber; a trench drain run; a site alarm point; a planetary floor grinder (piggyback-spmt-wick.js).
+	...PIGGYBACK_SPMT_WICK_ITEMS,
 ].map( item => ( { ...item, front: '-z', procedural: true } ) );
 
 export function buildProcedural( id ) {

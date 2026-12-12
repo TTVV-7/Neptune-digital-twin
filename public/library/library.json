@@ -2556,6 +2556,34 @@
 		}
 	},
 	{
+		"id": "billboard-monopole-11m",
+		"name": "Roadside billboard, single-sided on a steel monopole (11 m wide, 12.2 m tall, catwalk and lamps)",
+		"category": "Landscaping & site context",
+		"file": "billboard-monopole-11m.glb",
+		"thumb": "thumbs/billboard-monopole-11m.webp",
+		"front": "+x",
+		"scale": 0.99387,
+		"dimensions": {
+			"length": 3.66,
+			"width": 11,
+			"height": 12.16
+		},
+		"triangles": 1665,
+		"sizeKB": 126,
+		"source": {
+			"site": "Sketchfab",
+			"id": "33c164cf9e4346d1b48eb0c49cb2643f",
+			"url": "https://sketchfab.com/3d-models/metal-billboard-advertising-single-sided-free-33c164cf9e4346d1b48eb0c49cb2643f",
+			"title": "Metal Billboard Advertising Single Sided [Free]",
+			"author": "JoTrain The Aussie 🇦🇺",
+			"authorUrl": "https://sketchfab.com/Jotrain",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; the operator's logo painted out of the base colour texture"
+		},
+		"keywords": "billboard advertising hoarding roadside sign bulletin board monopole sign outdoor advertising street context illuminated sign catwalk lamps"
+	},
+	{
 		"id": "hay-bale-round-pair",
 		"name": "Round hay bales, pair (5 ft diameter, 6 ft wide)",
 		"category": "Landscaping & site context",
@@ -2712,7 +2740,7 @@
 			"authorUrl": "https://sketchfab.com/outlier_spa",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-			"changes": "Compressed and rescaled for this project; the drink labels blurred to plain colours."
+			"changes": "Compressed and rescaled for this project; the drink labels blurred to plain colours"
 		},
 		"keywords": "hot dog cart street food cart food vendor pushcart concession cart sidewalk vendor umbrellas street context food stand"
 	},
