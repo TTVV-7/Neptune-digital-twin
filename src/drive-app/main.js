@@ -73,6 +73,7 @@ import { createHomeGarage } from './home-garage.js';
 import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
 import { createBasePin } from './base-pin.js';
+import { createBaseCollect } from './base-collect.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
 import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, baseItem } from './base-rules.js';
@@ -912,6 +913,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let homeGarage = null;
 	let moonBase = null;
 	let basePin = null;
+	let baseCollect = null;
 	const progress = createProgress( {
 		worker,
 		visit: () => visit,
@@ -994,6 +996,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onReach: id => reachBase( id ),
 	} );
 	moonBase.setWorld( offEarth() ? world : null );
+	// Its Collect button and "ready" chip while driving there.
+	baseCollect = createBaseCollect( { root: $( 'drive-ui' ), offer: () => moonBase.offer(), collectNow: () => moonBase.collectNow() } );
 	// Its mark on the Moon's globe: a click flies there with the "Your Moon base" spot's card.
 	basePin = createBasePin( {
 		camera,
@@ -3981,6 +3985,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( e.code === 'KeyM' && state.mode !== 'globe' ) toGlobe();
 		else if ( e.code === 'KeyM' && ! garage.isOpen ) openOrrery();
 		else if ( e.code === 'KeyH' && state.mode === 'driving' && friends ) friends.honk();
+		else if ( state.mode === 'driving' && baseCollect?.key( e ) ) e.preventDefault();
 		else if ( state.mode === 'paused' && ( e.code === 'Escape' || e.code === 'Enter' ) ) {
 
 			e.preventDefault();
@@ -4113,6 +4118,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		hardware?.update( dt, onWorld );
 		homeGarage?.update( dt, onWorld, driver.speed ?? 0 );
 		moonBase?.update( dt, onWorld, driver.speed ?? 0 );
+		baseCollect?.update();
 		basePin?.update();
 		// The base's state from the Worker: on the Moon, once a minute.
 		if ( onWorld && world === HOME.world && performance.now() - baseAsked > 60000 ) {

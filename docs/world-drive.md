@@ -6789,11 +6789,17 @@ base_level`). Builds by level (Tom picked "Levels + Colony + Settlement" first, 
   ring from Colony, green flags from Settlement, a wider ring and sweeping searchlights from City,
   gold lights and fireworks at Spaceport. Boulders are kept off every building (`onBase`).
 
+**Collecting** (Tom, 2026-12-12: no clear way to collect): driving into a ready building's green ring
+still collects it (now under 14 m/s), and near one (its reach + 45 m) a big green **Collect** button
+shows (tap, click or Enter; `base-collect.js`, `moonBase.offer()` / `collectNow()`); further off, a chip
+names the nearest ready one and how far.
+
 **Moon base tycoon**, a card under Mini games in Account & settings (`base-panel.js`): the level and how far to the next, what's
 ready, today's coins of the cap, the next build, and Go to my base / Base shop (stats: `base:
 panel_go`, `panel_shop`). The base is also a Moon start spot, **Your Moon base** (`moon-places.js`,
 id `moon-base`), it has a green 🏠 marker on the Moon's globe with its level (`base-pin.js`; a click flies
-there; stats `base: globe_pin`), and the garage has a green beam and a "Your Moon base · level" sign seen from 9 km.
+there; stats `base: globe_pin`; its ice drills are small icons there, and the in-world beams and signs
+only show while driving), and the garage has a green beam and a "Your Moon base · level" sign seen from 9 km.
 Later (Tom's idea, not built): each world gets its own version, such as racing Martians on Mars.
 
 **Account & settings as the hub** (since 2026-12-11, Tom: the garage and every coin game on the
