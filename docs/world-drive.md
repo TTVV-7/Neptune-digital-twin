@@ -4133,9 +4133,13 @@ you're looking at" line: the lander isn't in the map, this is the ground around 
 (`test-drive-finds.mjs`) measures every height again and fails if the file is out of date.
 
 **Finding them.** On the globe each is a pin (gold not found, cyan found); clicking one opens its
-tile in the book. While driving, a pointer always names the nearest one not yet found and how far
-("Tycho · 412 km"), at the screen's edge when it's out of view; beacons stand over those within
-150 km, taller the further off. Within a kilometre of the nearest not yet found, a **ring** stands
+tile in the book. While driving, a pointer names the nearest one not yet found and how far
+("Tycho · 6.2 km"), at the screen's edge when it's out of view, but only once it's within 10 km
+(4 km on Deimos, 300 m on Bennu); beacons stand over those within 25 km, taller the further off.
+(Until 2026-12-13 the pointer named the nearest however far, "Tycho · 412 km", and beacons showed
+from 150 km: Tom found it made a drive feel like a forced haul to a set place. A far one is a hop
+away with the book's "Drive to it".) The pause menu's "Point to Discoveries nearby" turns the
+pointer off altogether (kept in this browser, `world-drive.finds-pointer`). Within a kilometre of the nearest not yet found, a **ring** stands
 round where it's collected (since 2026-12-08; until then a plain 3 m eight-sided band): a gold
 curtain of light 40 m high as wide as the collecting distance (150 m, or 250 m flying), its foot
 following the ground all the way round (160 columns, each on the ground under it and standing

@@ -958,6 +958,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		toast: text => screens.toast( text ),
 		pause: () => pauseDrive(),
+		menu: $( 'pause' ),
 		// A find collected outside a challenge's run: the boost rush (find-rewards.js).
 		onCollect: () => driver.rush( RUSH ),
 	} );
