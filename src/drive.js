@@ -410,6 +410,10 @@ export class Driver {
 		this.walls = walls;
 		// Realistic driving (REAL), off unless an app turns it on.
 		this.realistic = false;
+		// Pedalled by a real rider (World Drive's ride mode, ride-mode.js), or null: an object whose
+		// step( dt, speed, grade, braking ) gives the speed on the ground from the rider's watts, in place
+		// of the gas. While it's set there's no booster, hop, drift, flying or plane: a bike, ridden.
+		this.pedals = null;
 		this.overGrip = 0;
 		this.water = water;
 		this.gravity = gravity;
@@ -517,6 +521,14 @@ export class Driver {
 		if ( this.machine ) {
 
 			this.machine.press( code );
+			return;
+
+		}
+
+		// Ridden by real legs (pedals): only steering, the brake and R do anything.
+		if ( this.pedals ) {
+
+			if ( code === 'KeyR' ) this.respawn();
 			return;
 
 		}
@@ -1065,8 +1077,8 @@ export class Driver {
 		const shift = keys.has( 'ShiftLeft' ) || keys.has( 'ShiftRight' );
 		// With the booster on, Shift fires it (see press); otherwise it boosts a little. F flies,
 		// with flying on. A wipeout rights itself first.
-		const boost = shift && ! this.booster;
-		const lift = this.fly && keys.has( 'KeyF' );
+		const boost = shift && ! this.booster && ! this.pedals;
+		const lift = this.fly && ! this.pedals && keys.has( 'KeyF' );
 		if ( lift && ! this.flying && ! this.air?.wipeout ) this.takeOff();
 		// A drift carried off the ground, let go of in the air: free to turn from here.
 		if ( this.launch && ! this.grounded && ! this.flying && ! this.air && ! this.driftHop && ! this.drifting ) this.enterAir();
@@ -1075,7 +1087,14 @@ export class Driver {
 
 		// Speed. Boost raises the top speed by a third.
 		const top = spec.topSpeed * ( boost ? 4 / 3 : 1 ) / KMH;
-		if ( this.realistic && this.grounded && ! this.flying ) {
+		if ( this.pedals && ! this.flying ) {
+
+			// The rider's watts against the slope it's on (its pitch, from the ground under both axles),
+			// the rolling and the air: ride-rules.js. In the air it keeps the speed it had.
+			if ( this.grounded ) this.speed = this.pedals.step( dt, this.speed, Math.tan( this.pitch ), brake );
+			this.pedal = this.speed > 0.5 ? 1 : 0;
+
+		} else if ( this.realistic && this.grounded && ! this.flying ) {
 
 			this.realPedals( dt, { throttle, brake, boost, top } );
 
@@ -1104,8 +1123,8 @@ export class Driver {
 
 		}
 
-		if ( this.booster || this.drift || this.launch ) this.thrust( dt, top );
-		if ( this.booster ) this.checkSupersonic( dt );
+		if ( ! this.pedals && ( this.booster || this.drift || this.launch ) ) this.thrust( dt, top );
+		if ( this.booster && ! this.pedals ) this.checkSupersonic( dt );
 
 		if ( this.flying ) {
 
@@ -1119,6 +1138,16 @@ export class Driver {
 		} else if ( this.air ) {
 
 			this.airSpin( dt );
+
+		} else if ( this.pedals ) {
+
+			// A bike, ridden: turned gently, by a rate that eases off with speed (a rider leans through
+			// a bend rather than flicking the bars), whatever its short wheelbase would make of it.
+			this.spin = 0;
+			this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * 3 );
+			const rate = MathUtils.lerp( 70, 28, MathUtils.clamp( Math.abs( this.speed ) / 15, 0, 1 ) ) * MathUtils.clamp( Math.abs( this.speed ) / 1.5, 0, 1 );
+			this.heading += this.steer * rate * Math.sign( this.speed || 1 ) * dt;
+			this.course = this.heading;
 
 		} else if ( this.drift ) {
 

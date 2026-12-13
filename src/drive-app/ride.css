@@ -1,0 +1,362 @@
+/* Ride mode (ride-mode.js): its sheet, the ride's bar along the top, and the summary. */
+
+dialog#ride-mode,
+dialog#ride-summary {
+	width: min( 540px, calc( 100% - 24px ) );
+	max-height: calc( 100% - 24px );
+	padding: 18px;
+	border: 1px solid var( --line );
+	border-radius: 20px;
+	background: var( --panel-solid );
+	color: var( --ink );
+	overflow-y: auto;
+}
+
+dialog#ride-mode::backdrop,
+dialog#ride-summary::backdrop {
+	background: rgba( 4, 8, 16, 0.6 );
+}
+
+#ride-mode header,
+#ride-summary header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+#ride-mode h2,
+#ride-summary h2 {
+	margin: 0;
+	font: 900 italic 24px/1 var( --font );
+	text-transform: uppercase;
+}
+
+#ride-summary h3 {
+	margin: 16px 0 6px;
+	font-size: 15px;
+}
+
+#ride-mode .close,
+#ride-summary .close {
+	width: 36px;
+	height: 36px;
+	border: 1px solid var( --line );
+	border-radius: 10px;
+	background: var( --chip );
+	color: var( --ink );
+	font-size: 20px;
+	cursor: pointer;
+}
+
+#ride-mode .lead {
+	margin: 10px 0;
+	color: var( --muted );
+}
+
+#ride-mode .no-bluetooth {
+	margin: 10px 0;
+	padding: 10px 12px;
+	border: 1px solid rgba( 255, 210, 63, 0.5 );
+	border-radius: 12px;
+	background: rgba( 255, 210, 63, 0.1 );
+}
+
+#ride-mode .no-bluetooth a,
+#ride-summary a {
+	color: var( --sky );
+}
+
+#ride-mode .sensors {
+	display: grid;
+	gap: 8px;
+	margin: 12px 0;
+}
+
+#ride-mode .sensor {
+	display: grid;
+	grid-template-columns: 32px 1fr auto;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 12px;
+	border: 1px solid var( --line );
+	border-radius: 14px;
+	background: var( --chip );
+}
+
+#ride-mode .sensor.paired {
+	border-color: rgba( 126, 211, 33, 0.6 );
+}
+
+#ride-mode .sensor .icon {
+	font-size: 22px;
+	text-align: center;
+}
+
+#ride-mode .sensor b,
+#ride-mode .sensor .status {
+	display: block;
+}
+
+#ride-mode .sensor .status {
+	color: var( --muted );
+	font-size: 13px;
+}
+
+#ride-mode .sensor.paired .status {
+	color: #b8f07a;
+}
+
+#ride-mode .pair,
+#ride-mode .sim,
+#ride-summary .export,
+#ride-hud button {
+	padding: 9px 14px;
+	border: 1px solid var( --line );
+	border-radius: 10px;
+	background: var( --chip );
+	color: var( --ink );
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#ride-mode .pair:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+#ride-mode .sim {
+	width: 100%;
+	font-weight: 600;
+}
+
+#ride-mode .settings {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 20px;
+	margin: 14px 0 6px;
+}
+
+#ride-mode .settings label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+#ride-mode .kg {
+	width: 64px;
+	padding: 6px 8px;
+	border: 1px solid var( --line );
+	border-radius: 8px;
+	background: var( --chip );
+	color: var( --ink );
+	font: inherit;
+}
+
+#ride-mode .need {
+	margin: 8px 0 0;
+	color: var( --accent );
+	font-size: 13px;
+}
+
+#ride-mode .small,
+#ride-summary .small {
+	color: var( --muted );
+	font-size: 13px;
+}
+
+#ride-mode .start,
+#ride-summary .done {
+	width: 100%;
+	margin-top: 8px;
+}
+
+#ride-mode .start:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+/* The ride's bar: big numbers along the top, readable from the saddle on an iPad on the bars. */
+#ride-hud {
+	position: fixed;
+	top: max( 8px, env( safe-area-inset-top, 0px ) );
+	left: 50%;
+	z-index: 30;
+	/* Between the game's own buttons along the top (Globe on the left; you, pause and rocket right). */
+	width: min( 860px, calc( 100% - 300px ) );
+	padding: 8px 10px;
+	border: 1px solid var( --line );
+	border-radius: 16px;
+	background: var( --panel );
+	color: var( --ink );
+	transform: translateX( -50% );
+	backdrop-filter: blur( 8px );
+	-webkit-backdrop-filter: blur( 8px );
+}
+
+#ride-hud[hidden] {
+	display: none;
+}
+
+#ride-hud .cells {
+	display: grid;
+	grid-template-columns: repeat( 8, 1fr );
+	gap: 4px;
+}
+
+#ride-hud .cell {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	min-width: 0;
+}
+
+#ride-hud .cell b {
+	font: 900 italic 26px/1.05 var( --font );
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+#ride-hud .cell.power b {
+	color: var( --accent );
+	font-size: 32px;
+}
+
+#ride-hud .cell span {
+	color: var( --muted );
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+}
+
+#ride-hud .cell[data-steep='up'] b {
+	color: #ffb02e;
+}
+
+#ride-hud .cell[data-steep='hard'] b {
+	color: #ff5a4e;
+}
+
+#ride-hud .cell[data-steep='down'] b {
+	color: #7fe8c4;
+}
+
+#ride-hud .sim-row {
+	margin-top: 6px;
+	text-align: center;
+	font-size: 13px;
+}
+
+#ride-hud .sim-row input {
+	width: min( 320px, 50vw );
+	vertical-align: middle;
+}
+
+#ride-hud .wind {
+	margin: 4px 0 0;
+	text-align: center;
+	font-size: 13px;
+	font-weight: 700;
+}
+
+#ride-hud .wind[hidden] {
+	display: none;
+}
+
+#ride-hud .warning {
+	margin: 6px 0 0;
+	color: var( --accent );
+	text-align: center;
+	font-size: 13px;
+}
+
+#ride-hud .buttons {
+	display: flex;
+	justify-content: center;
+	gap: 8px;
+	margin-top: 6px;
+}
+
+#ride-hud button {
+	padding: 5px 12px;
+	font-size: 13px;
+}
+
+/* Narrower: under the game's top buttons. On a phone, two rows of four. */
+@media ( max-width: 900px ) {
+
+	#ride-hud {
+		top: calc( max( 8px, env( safe-area-inset-top, 0px ) ) + 112px );
+		width: calc( 100% - 16px );
+	}
+
+}
+
+@media ( max-width: 640px ) {
+
+	#ride-hud .cells {
+		grid-template-columns: repeat( 4, 1fr );
+		row-gap: 6px;
+	}
+
+	#ride-hud .cell b {
+		font-size: 20px;
+	}
+
+	#ride-hud .cell.power b {
+		font-size: 24px;
+	}
+
+}
+
+#ride-summary .numbers {
+	display: grid;
+	grid-template-columns: repeat( auto-fill, minmax( 140px, 1fr ) );
+	gap: 8px;
+	margin: 12px 0;
+}
+
+#ride-summary .numbers div {
+	padding: 8px 10px;
+	border: 1px solid var( --line );
+	border-radius: 12px;
+	background: var( --chip );
+}
+
+#ride-summary dt {
+	color: var( --muted );
+	font-size: 12px;
+}
+
+#ride-summary dd {
+	margin: 2px 0 0;
+	font: 900 italic 20px/1.1 var( --font );
+	font-variant-numeric: tabular-nums;
+}
+
+#ride-summary .where {
+	margin: 8px 0 0;
+	color: var( --muted );
+}
+
+#ride-summary .exports {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+/* Riding: the game's own boost, drift, stunt score and gas/hop/boost/fly/plane buttons mean nothing on
+   a bike your legs pedal; steering, the brake, reset and the camera stay. */
+body.riding .dhud-boost,
+body.riding .dhud-score,
+body.riding .dhud-drift-hold,
+body.riding .dhud-badges,
+body.riding .dhud-touch .gas,
+body.riding .dhud-touch .drift,
+body.riding .dhud-touch .booster,
+body.riding .dhud-touch .flip,
+body.riding .dhud-touch .fly,
+body.riding .dhud-touch .plane {
+	display: none !important;
+}

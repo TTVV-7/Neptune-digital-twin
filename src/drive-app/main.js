@@ -64,6 +64,7 @@ import { createOnline } from './online.js';
 import { cleanPartyCode, FLAGS } from './live-protocol.js';
 import { send } from './api.js';
 import { createMusic } from './music.js';
+import { createRideMode } from './ride-mode.js';
 import { createEngineSound, engineSoundOn, engineVolume, setEngineSoundOn, setEngineVolume } from './engine-sound.js';
 import { NO_TUNING, tuningAt } from './levels.js';
 import { balance, buy as buyWithCoins, chaseStorm as payChase, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
@@ -1227,6 +1228,39 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	}
 
 	$( 'pause' ).querySelector( '.coins-open' )?.addEventListener( 'click', () => coinShop.open() );
+
+	// Ride mode (ride-mode.js): the rider's own bike on a smart trainer, power meter and heart rate
+	// strap, pedalling the road bike (rides/bike.js) round whatever world this is. Opened from the
+	// pause; the pass's.
+	const rideMode = createRideMode( {
+		driver, isPro, openPass,
+		stats,
+		// Where the bike is, for the ride's .FIT file: lat, lon and height over the ellipsoid.
+		spot: () => {
+
+			if ( ! state.entry ) return null;
+			const { group, shape } = frameOf( world );
+			group.updateWorldMatrix( true, false );
+			state.entry.pivot.getWorldPosition( _p ).applyMatrix4( _inverse.copy( group.matrixWorld ).invert() );
+			const at = shape.getPositionToCartographic( _p, {} );
+			return { lat: at.lat * MathUtils.RAD2DEG, lon: at.lon * MathUtils.RAD2DEG, alt: at.height };
+
+		},
+		// Onto the bike (from the pause, where the sheet was opened) and riding.
+		startBike: async () => {
+
+			const bike = vehicles.find( v => v.id === 'road-bike' );
+			if ( state.mode === 'paused' && state.vehicle?.id !== 'road-bike' && bike ) await swapVehicle( bike );
+			else if ( state.mode === 'paused' ) resume();
+
+		},
+		leaveBike: () => {},
+	} );
+	const rideStar = $( 'pause' ).querySelector( '.ride-star' );
+	const showRideStar = () => rideStar && ( rideStar.hidden = isPro() );
+	showRideStar();
+	onProChange( showRideStar );
+	$( 'pause' ).querySelector( '.ride-open' )?.addEventListener( 'click', () => rideMode.open() );
 	// What's bought shows: on the car (a look), on the garage, and in the balance.
 	onCoinsChange( () => {
 
@@ -3609,6 +3643,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		const old = state.entry;
 		if ( ! old || state.mode !== 'paused' ) return;
+		// Off the bike: the ride's over (its summary shows).
+		if ( vehicle.id !== 'road-bike' && rideMode.riding ) rideMode.finish();
 		// (Another ride: a challenge's run is left.)
 		challenges?.left();
 		const { east, north, heading } = old.state;
@@ -3649,6 +3685,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// What was driven goes to the Worker (or, before a nickname, is kept here).
 		progress.report();
 		challenges?.left();
+		// Back to the globe ends a ride (its summary shows over the globe).
+		if ( rideMode.riding ) rideMode.finish();
 		if ( state.drop ) state.drop.cancelled = true;
 		state.drop = null;
 		for ( const other of Object.values( bodies ) ) other.rush = false;
@@ -4365,6 +4403,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// For poking around from the browser console, and for the tests.
 	window.drive = {
 		scene, camera, renderer, globe,
+		// Ride mode (ride-mode.js).
+		rideMode,
 		// Day and night on the Earth (daylight.js).
 		daylight,
 		// Live planes and the open sea's live waves (planes.js, waves.js).

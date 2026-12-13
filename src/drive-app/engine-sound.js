@@ -49,6 +49,8 @@ const PROFILES = {
 	diesel: { kind: 'diesel', cyl: 6, idle: 650, red: 2600, gears: [ 0.15, 0.27, 0.4, 0.55, 0.7, 0.85, 1 ], loud: 0.95, bright: 1200, sub: 0.5 },
 	electric: { kind: 'electric', cyl: 2, idle: 0, red: 9000, gears: null, loud: 0.5, bright: 3000, sub: 0 },
 	fan: { kind: 'fan', cyl: 4, idle: 1800, red: 5200, gears: null, loud: 0.8, bright: 1400, sub: 0.3 },
+	// A bike has no engine: only its tyres on the road and the wind.
+	bike: { kind: 'electric', cyl: 1, idle: 0, red: 3000, gears: null, loud: 0, bright: 1000, sub: 0 },
 };
 
 // Which engine each ride has; anything not named is a straight six (the pickup, the sedan...), and
@@ -76,6 +78,7 @@ const RIDES = {
 	'lunar-rover': 'electric',
 	'flying-saucer': 'electric',
 	'hovercraft': 'fan',
+	'road-bike': 'bike',
 };
 
 export function profileOf( vehicle ) {
