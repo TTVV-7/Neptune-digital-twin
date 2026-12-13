@@ -58,6 +58,7 @@ import { PUMP_RETENTION_RAIL_ITEMS } from './pump-retention-rail.js';
 import { CONVEYOR_LOADTEST_STREET_ITEMS } from './conveyor-loadtest-street.js';
 import { ROADRAIL_JUMBO_PARKLET_ITEMS } from './roadrail-jumbo-parklet.js';
 import { PIGGYBACK_SPMT_WICK_ITEMS } from './piggyback-spmt-wick.js';
+import { THERMITE_WIRESAW_PUGMILL_ITEMS } from './thermite-wiresaw-pugmill.js';
 
 // Common site pieces generated in code at real North American dimensions, in metres. Each builder
 // returns a Group standing on y = 0 with its front (door, open side or sloped end) facing -Z, so
@@ -214,6 +215,8 @@ export const PROCEDURAL_ITEMS = [
 	...ROADRAIL_JUMBO_PARKLET_ITEMS,
 	// A flatbed truck with a piggyback forklift and an SPMT; a ring pile breaker and a wick drain rig; acoustic blankets on temporary fence; a centerbeam flatcar of lumber; a trench drain run; a site alarm point; a planetary floor grinder (piggyback-spmt-wick.js).
 	...PIGGYBACK_SPMT_WICK_ITEMS,
+	// An aluminothermic rail weld being made; a diamond wire saw cutting a pier and a wall saw cutting a door opening; a hydrodemolition robot and its pump container; a masonry saw; a spray-injection pothole patcher; a pugmill plant; a steam vent stack; post-tensioning at a slab edge (thermite-wiresaw-pugmill.js).
+	...THERMITE_WIRESAW_PUGMILL_ITEMS,
 ].map( item => ( { ...item, front: '-z', procedural: true } ) );
 
 export function buildProcedural( id ) {
