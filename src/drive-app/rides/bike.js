@@ -1,5 +1,5 @@
-import { CapsuleGeometry, Group, Mesh, SphereGeometry, TorusGeometry, Vector3 } from 'three';
-import { BLACK, DARK, block, mat, merge, paint, rod, tube } from './parts.js';
+import { CapsuleGeometry, CylinderGeometry, Group, LatheGeometry, Mesh, RingGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
+import { BLACK, bent, block, mat, merge, paint, rod, tube } from './parts.js';
 
 // A road bike and its rider, drawn for World Drive: the ride of ride mode (ride-mode.js), where real
 // legs on a smart trainer or a power meter make it go. 1.7 m long on 700c wheels, on y = 0, facing -Z.
@@ -18,9 +18,10 @@ const HIP = new Vector3( 0, 1.0, 0.22 );
 // Thigh and shin: the same length, so the knee's found from the hip and foot alone.
 const LEG = 0.45;
 const SHOULDER = new Vector3( 0, 1.38, - 0.22 );
-const HANDS = [ 0.2, 0.9, - 0.56 ];
+const HANDS = [ 0.205, 0.93, - 0.6 ];
 const FRAME_COLOUR = 0xe6262e;
-const KIT = 0x1d2b44;
+// The jersey's colour (its band is white; the shorts black).
+const JERSEY = 0x1767d6;
 
 // Keys pedal as a strong amateur would (about 250 W on the flat holds near 36 km/h); ride mode's own
 // speed comes from the watts (ride-rules.js).
@@ -37,19 +38,27 @@ export function makeBike() {
 	bike.userData.cadence = null;
 	const frame = new Group();
 	bike.add( frame );
-	const paintwork = mat( FRAME_COLOUR, { roughness: 0.3, metalness: 0.3 } );
+	const paintwork = mat( FRAME_COLOUR, { roughness: 0.28, metalness: 0.35 } );
 	const alloy = mat( 0x9aa1a8, { roughness: 0.3, metalness: 0.85 } );
+	const carbon = mat( 0x141518, { roughness: 0.35, metalness: 0.4 } );
 	const tape = mat( 0x15171a, { roughness: 0.8 } );
 
-	// The frame: top, down and seat tubes, the stays to the rear axle, and the head tube.
+	// The frame: aero tubes (narrower side to side than front to back), a sloping top tube, the stays
+	// to the rear axle, and the head tube.
 	const seatCluster = [ 0, 0.86, 0.17 ];
 	const headTop = [ 0, 0.9, - 0.38 ];
 	const headBottom = [ 0, 0.72, - 0.43 ];
 	const bb = BB.toArray();
-	paint( tube( frame, seatCluster, headTop, 0.022, paintwork, 8 ) );
-	paint( tube( frame, headBottom, bb, 0.028, paintwork, 8 ) );
-	paint( tube( frame, bb, [ 0, 0.9, 0.18 ], 0.024, paintwork, 8 ) );
-	paint( tube( frame, headTop, headBottom, 0.026, paintwork, 8 ) );
+	const aero = ( mesh, width = 0.65 ) => {
+
+		mesh.scale.x = width;
+		return paint( mesh );
+
+	};
+	aero( tube( frame, seatCluster, headTop, 0.021, paintwork, 10 ), 0.8 );
+	aero( tube( frame, headBottom, bb, 0.03, paintwork, 10 ) );
+	aero( tube( frame, bb, [ 0, 0.9, 0.18 ], 0.024, paintwork, 10 ) );
+	aero( tube( frame, headTop, headBottom, 0.027, paintwork, 10 ), 0.8 );
 	for ( const side of [ - 1, 1 ] ) {
 
 		paint( tube( frame, [ side * 0.03, BB.y, BB.z ], [ side * 0.06, WHEEL, REAR_AXLE ], 0.012, paintwork, 6 ) );
@@ -57,15 +66,47 @@ export function makeBike() {
 
 	}
 
-	// The seatpost and saddle, a chainring and the rear cogs.
-	tube( frame, [ 0, 0.9, 0.18 ], [ 0, 0.98, 0.2 ], 0.014, alloy, 6 );
-	block( frame, BLACK(), [ 0.13, 0.04, 0.27 ], [ 0, 1.0, 0.18 ] );
-	const ring = new Mesh( new TorusGeometry( 0.1, 0.008, 4, 24 ).rotateY( Math.PI / 2 ), alloy );
-	ring.position.set( 0.06, BB.y, BB.z );
+	// A white band round the seat tube and the down tube's logo stripe.
+	const white = mat( 0xf4f6f8, { roughness: 0.4 } );
+	tube( frame, [ 0, 0.74, 0.135 ], [ 0, 0.78, 0.147 ], 0.0245, white, 10 ).scale.x = 0.67;
+	tube( frame, [ 0, 0.6, - 0.31 ], [ 0, 0.47, - 0.2 ], 0.0305, white, 10 ).scale.x = 0.66;
+
+	// The seatpost and a racing saddle: a narrow nose, a wider back.
+	tube( frame, [ 0, 0.9, 0.18 ], [ 0, 0.985, 0.2 ], 0.014, carbon, 8 );
+	const saddleMat = mat( 0x101114, { roughness: 0.55 } );
+	const back = new Mesh( new SphereGeometry( 1, 14, 6 ), saddleMat );
+	back.scale.set( 0.07, 0.022, 0.065 );
+	back.position.set( 0, 1.0, 0.23 );
+	frame.add( back );
+	const nose = new Mesh( new CapsuleGeometry( 0.022, 0.15, 3, 8 ).rotateX( Math.PI / 2 ), saddleMat );
+	nose.scale.y = 0.8;
+	nose.position.set( 0, 1.0, 0.13 );
+	frame.add( nose );
+
+	// The drivetrain: a chainring and its spider, the cassette, the chain between them, the
+	// derailleurs; the brake calipers.
+	const ring = new Mesh( new TorusGeometry( 0.1, 0.007, 4, 32 ).rotateY( Math.PI / 2 ), alloy );
+	ring.position.set( 0.065, BB.y, BB.z );
 	frame.add( ring );
-	rod( frame, alloy, 0.045, 0.03, 'x', [ 0.07, WHEEL, REAR_AXLE ], 12 );
-	// A bottle on the down tube.
-	tube( frame, [ 0, 0.5, - 0.22 ], [ 0, 0.68, - 0.32 ], 0.035, mat( 0x2ec4b6, { roughness: 0.5 } ), 8 );
+	const inner = new Mesh( new TorusGeometry( 0.078, 0.005, 4, 28 ).rotateY( Math.PI / 2 ), alloy );
+	inner.position.set( 0.058, BB.y, BB.z );
+	frame.add( inner );
+	for ( let i = 0; i < 4; i ++ ) {
+
+		const a = i / 4 * Math.PI * 2 + 0.4;
+		tube( frame, [ 0.066, BB.y, BB.z ], [ 0.066, BB.y + Math.cos( a ) * 0.095, BB.z + Math.sin( a ) * 0.095 ], 0.008, carbon, 4 );
+
+	}
+
+	rod( frame, alloy, 0.045, 0.035, 'x', [ 0.075, WHEEL, REAR_AXLE ], 14 );
+	const chain = mat( 0x55595e, { roughness: 0.4, metalness: 0.7 } );
+	tube( frame, [ 0.065, BB.y + 0.1, BB.z ], [ 0.07, WHEEL + 0.045, REAR_AXLE ], 0.005, chain, 4 );
+	tube( frame, [ 0.065, BB.y - 0.1, BB.z ], [ 0.07, WHEEL - 0.08, REAR_AXLE + 0.02 ], 0.005, chain, 4 );
+	block( frame, carbon, [ 0.02, 0.1, 0.04 ], [ 0.08, WHEEL - 0.07, REAR_AXLE + 0.01 ], [ 0.3, 0, 0 ] );
+	block( frame, carbon, [ 0.02, 0.03, 0.06 ], [ 0.045, 0.43, 0.09 ] );
+	block( frame, carbon, [ 0.06, 0.03, 0.03 ], [ 0, 0.6, 0.34 ] );
+	// A bottle in its cage on the down tube.
+	tube( frame, [ 0, 0.5, - 0.22 ], [ 0, 0.68, - 0.32 ], 0.034, mat( 0x2ec4b6, { roughness: 0.5 } ), 10 );
 	merge( frame );
 
 	// The front end turns with the bars: the fork, the stem and the drop bars, the front wheel.
@@ -78,18 +119,23 @@ export function makeBike() {
 	fork.rotation.x = 0.3;
 	steering.add( fork );
 	const axleFromHead = new Vector3( 0, WHEEL - 0.81, FRONT_AXLE + 0.405 );
-	for ( const side of [ - 1, 1 ] ) paint( tube( fork, [ side * 0.03, - 0.08, - 0.02 ], [ side * 0.05, axleFromHead.y, axleFromHead.z ], 0.013, paintwork, 6 ) );
-	tube( fork, [ 0, 0.09, 0.02 ], [ 0, 0.1, - 0.12 ], 0.016, alloy, 6 );
-	// Drop bars: across the top, then down and back to the hoods and drops.
-	const bars = [ [ - 0.2, 0.1, - 0.13 ], [ 0.2, 0.1, - 0.13 ] ];
-	tube( fork, ...bars, 0.013, tape, 6 );
+	for ( const side of [ - 1, 1 ] ) aero( tube( fork, [ side * 0.03, - 0.08, - 0.02 ], [ side * 0.05, axleFromHead.y, axleFromHead.z ], 0.014, paintwork, 8 ), 0.75 );
+	block( fork, carbon, [ 0.07, 0.025, 0.04 ], [ 0, - 0.1, - 0.03 ] );
+	tube( fork, [ 0, 0.09, 0.02 ], [ 0, 0.1, - 0.12 ], 0.017, carbon, 8 );
+	// A bike computer on its mount, ahead of the stem.
+	block( fork, carbon, [ 0.05, 0.015, 0.075 ], [ 0, 0.125, - 0.16 ], [ - 0.2, 0, 0 ] );
+	block( fork, mat( 0x7fb7a5, { roughness: 0.15, metalness: 0.3 } ), [ 0.04, 0.003, 0.055 ], [ 0, 0.134, - 0.162 ], [ - 0.2, 0, 0 ] );
+	// Drop bars: across the top, forward to the hoods, then curving down and back to the drops.
+	tube( fork, [ - 0.2, 0.1, - 0.12 ], [ 0.2, 0.1, - 0.12 ], 0.013, tape, 8 );
 	for ( const side of [ - 1, 1 ] ) {
 
-		tube( fork, [ side * 0.2, 0.1, - 0.13 ], [ side * 0.2, 0.08, - 0.22 ], 0.013, tape, 6 );
-		tube( fork, [ side * 0.2, 0.08, - 0.22 ], [ side * 0.2, - 0.04, - 0.2 ], 0.013, tape, 6 );
-		tube( fork, [ side * 0.2, - 0.04, - 0.2 ], [ side * 0.2, - 0.06, - 0.12 ], 0.013, tape, 6 );
-		// Brake hoods.
-		block( fork, DARK(), [ 0.03, 0.05, 0.06 ], [ side * 0.2, 0.11, - 0.22 ] );
+		bent( fork, [ [ side * 0.2, 0.1, - 0.12 ], [ side * 0.205, 0.1, - 0.19 ], [ side * 0.21, 0.07, - 0.245 ], [ side * 0.21, 0.0, - 0.245 ], [ side * 0.21, - 0.045, - 0.2 ], [ side * 0.21, - 0.05, - 0.13 ] ], 0.012, tape, 14 );
+		// The brake hoods and their levers.
+		const hood = new Mesh( new CapsuleGeometry( 0.018, 0.05, 3, 8 ).rotateX( Math.PI / 2 ), carbon );
+		hood.position.set( side * 0.205, 0.115, - 0.21 );
+		hood.rotation.x = - 0.25;
+		fork.add( hood );
+		tube( fork, [ side * 0.205, 0.1, - 0.235 ], [ side * 0.205, - 0.02, - 0.25 ], 0.006, alloy, 4 );
 
 	}
 
@@ -109,45 +155,112 @@ export function makeBike() {
 	bike.add( cranks );
 	for ( const side of [ - 1, 1 ] ) {
 
-		const arm = block( cranks, alloy, [ 0.015, CRANK, 0.025 ], [ side * 0.085, side * - CRANK / 2, 0 ] );
+		const arm = block( cranks, carbon, [ 0.016, CRANK, 0.028 ], [ side * 0.085, side * - CRANK / 2, 0 ] );
 		arm.userData.side = side;
-		block( cranks, BLACK(), [ 0.08, 0.015, 0.05 ], [ side * 0.12, side * - CRANK, 0 ] );
+		block( cranks, BLACK(), [ 0.07, 0.014, 0.06 ], [ side * 0.12, side * - CRANK, 0 ] );
 
 	}
 
-	// The rider: a torso leaning to the bars, arms to the hoods, a helmeted head, legs that pedal.
+	// The rider, in kit: jersey, bib shorts, gloves, socks and shoes, a helmet and glasses, low over
+	// the bars, hands on the hoods, legs going round with the cranks.
 	const rider = new Group();
 	bike.add( rider );
-	const kit = mat( KIT, { roughness: 0.7 } );
+	const jersey = mat( JERSEY, { roughness: 0.65 } );
+	const trim = mat( 0xf4f6f8, { roughness: 0.6 } );
+	const shorts = mat( 0x111317, { roughness: 0.6 } );
 	const skin = mat( 0xe0ac86, { roughness: 0.7 } );
-	limb( rider, HIP.clone().setY( HIP.y + 0.05 ), SHOULDER, 0.15, kit );
+
+	// Hips in the bib shorts on the saddle, a torso narrowing to the waist and flat front to back, a
+	// white band across the chest.
+	const pelvis = new Mesh( new SphereGeometry( 1, 14, 10 ), shorts );
+	pelvis.scale.set( 0.13, 0.085, 0.115 );
+	pelvis.position.set( 0, 1.065, 0.19 );
+	rider.add( pelvis );
+	const waist = new Vector3( 0, 1.08, 0.16 );
+	const neck = new Vector3( 0, 1.39, - 0.25 );
+	const torsoShape = [ [ 0.001, 0 ], [ 0.11, 0.01 ], [ 0.12, 0.1 ], [ 0.135, 0.24 ], [ 0.145, 0.36 ], [ 0.13, 0.45 ], [ 0.07, 0.52 ], [ 0.001, 0.53 ] ].map( ( [ r, y ] ) => new Vector2( r, y ) );
+	const torso = new Mesh( new LatheGeometry( torsoShape, 14 ), jersey );
+	torso.scale.set( 1.3, waist.distanceTo( neck ) / 0.53, 0.72 );
+	torso.position.copy( waist );
+	torso.quaternion.setFromUnitVectors( _up, neck.clone().sub( waist ).normalize() );
+	rider.add( torso );
+	const band = new Mesh( new LatheGeometry( [ [ 0.139, 0.27 ], [ 0.143, 0.3 ], [ 0.146, 0.33 ] ].map( ( [ r, y ] ) => new Vector2( r + 0.004, y ) ), 14 ), trim );
+	band.scale.copy( torso.scale );
+	band.position.copy( torso.position );
+	band.quaternion.copy( torso.quaternion );
+	rider.add( band );
+
+	// The head, looking up the road from low over the bars: neck, helmet with its vents, glasses.
+	limb( rider, neck.clone().add( new Vector3( 0, - 0.03, 0.03 ) ), [ 0, 1.45, - 0.33 ], 0.045, skin );
 	const head = new Group();
-	head.position.set( 0, SHOULDER.y + 0.16, SHOULDER.z - 0.12 );
+	head.position.set( 0, 1.49, - 0.37 );
 	rider.add( head );
-	head.add( new Mesh( new SphereGeometry( 0.1, 12, 8 ), skin ) );
-	const helmet = new Mesh( new SphereGeometry( 0.125, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.5 ), mat( 0xf4f6f8, { roughness: 0.3 } ) );
-	helmet.scale.set( 1, 0.9, 1.25 );
-	helmet.position.y = 0.02;
+	const face = new Mesh( new SphereGeometry( 0.09, 14, 10 ), skin );
+	face.scale.set( 0.92, 1.05, 1 );
+	head.add( face );
+	const helmet = new Mesh( new SphereGeometry( 0.115, 18, 9, 0, Math.PI * 2, 0, Math.PI * 0.58 ), mat( 0xf4f6f8, { roughness: 0.3 } ) );
+	helmet.scale.set( 0.98, 0.85, 1.28 );
+	helmet.position.set( 0, 0.01, 0.015 );
+	helmet.rotation.x = - 0.12;
 	head.add( helmet );
-	head.add( Object.assign( new Mesh( new SphereGeometry( 0.103, 12, 4, Math.PI * 1.2, Math.PI * 0.6, Math.PI * 0.42, Math.PI * 0.12 ), mat( 0x10161f, { roughness: 0.05, metalness: 0.9 } ) ) ) );
-	limb( head, [ 0, - 0.17, 0.06 ], [ 0, - 0.06, 0.02 ], 0.045, skin );
+	// Its vents: dark slots along the shell.
+	const vent = mat( 0x1a1c20, { roughness: 0.6 } );
+	for ( const x of [ - 0.04, 0, 0.04 ] ) {
+
+		const slot = new Mesh( new SphereGeometry( 0.1165, 6, 6, Math.PI / 2 - 0.09 + x * 2.2, 0.18, 0.25, 0.55 ), vent );
+		slot.scale.copy( helmet.scale );
+		slot.position.copy( helmet.position );
+		slot.rotation.copy( helmet.rotation );
+		head.add( slot );
+
+	}
+	head.add( new Mesh( new SphereGeometry( 0.093, 14, 4, Math.PI * 1.15, Math.PI * 0.7, Math.PI * 0.4, Math.PI * 0.14 ), mat( 0x10161f, { roughness: 0.05, metalness: 0.9 } ) ) );
 	head.userData.hideInCab = true;
+
+	// Arms, bent at the elbow to the hoods: short sleeves, bare forearms, gloves.
 	for ( const side of [ - 1, 1 ] ) {
 
-		const shoulder = [ side * 0.18, SHOULDER.y - 0.02, SHOULDER.z + 0.02 ];
-		const hand = [ side * HANDS[ 0 ], HANDS[ 1 ], HANDS[ 2 ] ];
-		const elbow = [ side * 0.21, ( shoulder[ 1 ] + hand[ 1 ] ) / 2 - 0.02, ( shoulder[ 2 ] + hand[ 2 ] ) / 2 + 0.06 ];
-		limb( rider, shoulder, elbow, 0.045, kit );
-		limb( rider, elbow, hand, 0.04, skin );
+		const shoulder = new Vector3( side * 0.17, 1.37, - 0.2 );
+		const hand = new Vector3( side * HANDS[ 0 ], HANDS[ 1 ], HANDS[ 2 ] );
+		const elbow = new Vector3( side * 0.215, 1.14, - 0.37 );
+		const sleeveEnd = shoulder.clone().lerp( elbow, 0.55 );
+		const ball = new Mesh( new SphereGeometry( 0.053, 10, 8 ), jersey );
+		ball.position.copy( shoulder );
+		rider.add( ball );
+		limb( rider, shoulder, sleeveEnd, 0.052, jersey );
+		limb( rider, sleeveEnd, elbow, 0.042, skin );
+		limb( rider, elbow, hand, 0.036, skin );
+		const glove = new Mesh( new SphereGeometry( 0.038, 10, 8 ), BLACK() );
+		glove.scale.set( 0.9, 0.8, 1.25 );
+		glove.position.copy( hand );
+		rider.add( glove );
 
 	}
 
-	// The legs, posed each frame (pose below): thigh and shin, a shoe on each.
+	// The legs, posed each frame (pose below): thigh in the shorts to above the knee, a shin with a
+	// calf and a white sock, and a white shoe on each pedal.
+	const shoeMat = mat( 0xf2f3f5, { roughness: 0.4 } );
 	const legs = [ - 1, 1 ].map( side => {
 
-		const thigh = new Mesh( new CapsuleGeometry( 0.07, LEG - 0.1, 2, 7 ), kit );
-		const shin = new Mesh( new CapsuleGeometry( 0.05, LEG - 0.08, 2, 7 ), skin );
-		const shoe = new Mesh( new CapsuleGeometry( 0.035, 0.12, 2, 6 ).rotateX( Math.PI / 2 ), BLACK() );
+		const thigh = new Group();
+		const upper = new Mesh( new CylinderGeometry( 0.058, 0.078, LEG * 0.78, 12 ), shorts );
+		upper.position.y = - LEG / 2 + LEG * 0.39;
+		const above = new Mesh( new CylinderGeometry( 0.046, 0.057, LEG * 0.24, 12 ), skin );
+		above.position.y = LEG / 2 - LEG * 0.12;
+		const kneecap = new Mesh( new SphereGeometry( 0.047, 10, 8 ), skin );
+		kneecap.position.y = LEG / 2;
+		thigh.add( upper, above, kneecap );
+		const shin = new Group();
+		const calf = new Mesh( new LatheGeometry( [ [ 0.044, 0 ], [ 0.054, 0.08 ], [ 0.055, 0.15 ], [ 0.045, 0.25 ], [ 0.034, 0.34 ], [ 0.03, LEG ] ].map( ( [ r, y ] ) => new Vector2( r, y ) ), 12 ), skin );
+		calf.position.y = - LEG / 2;
+		const sock = new Mesh( new CylinderGeometry( 0.033, 0.036, 0.08, 12 ), trim );
+		sock.position.y = LEG / 2 - 0.05;
+		shin.add( calf, sock );
+		const shoe = new Group();
+		const sole = new Mesh( new CapsuleGeometry( 0.037, 0.16, 3, 10 ).rotateX( Math.PI / 2 ), shoeMat );
+		sole.scale.set( 0.95, 0.7, 1 );
+		sole.position.set( 0, 0, - 0.02 );
+		shoe.add( sole );
 		rider.add( thigh, shin, shoe );
 		return { side, thigh, shin, shoe };
 
@@ -166,11 +279,13 @@ export function makeBike() {
 			// Each foot on its pedal, half a turn from the other's.
 			const a = crank + ( side > 0 ? 0 : Math.PI );
 			foot.set( side * 0.12, BB.y - Math.cos( a ) * CRANK, BB.z - Math.sin( a ) * CRANK );
-			hip.set( side * 0.1, HIP.y, HIP.z );
+			hip.set( side * 0.095, HIP.y, HIP.z );
 			kneeOf( hip, foot, knee );
 			place( thigh, hip, knee );
 			place( shin, knee, foot );
-			shoe.position.copy( foot ).setY( foot.y + 0.03 ).setZ( foot.z - 0.03 );
+			// The shoe on the pedal, its heel dropping a little at the top of the stroke.
+			shoe.position.copy( foot ).setY( foot.y + 0.035 );
+			shoe.rotation.x = 0.1 + Math.sin( a ) * 0.12;
 
 		}
 
@@ -192,22 +307,38 @@ export function makeBike() {
 
 }
 
-// A 700c wheel: tyre, deep rim, spokes and hub, spinning about x.
+// A 700c wheel: a thin tyre, a deep carbon rim with its white logo band, 20 bladed spokes laced to
+// both sides of the hub; spinning about x.
 function wheel( parent, alloy ) {
 
 	const spinner = new Group();
 	parent.add( spinner );
-	spinner.add( new Mesh( new TorusGeometry( WHEEL - 0.014, 0.014, 6, 32 ).rotateY( Math.PI / 2 ), mat( 0x17181a, { roughness: 0.9 } ) ) );
-	spinner.add( paint( new Mesh( new TorusGeometry( WHEEL - 0.045, 0.02, 4, 32 ).rotateY( Math.PI / 2 ), mat( 0x1c1e22, { roughness: 0.35, metalness: 0.5 } ) ), 'rim' ) );
-	for ( let i = 0; i < 12; i ++ ) {
+	spinner.add( new Mesh( new TorusGeometry( WHEEL - 0.012, 0.012, 8, 40 ).rotateY( Math.PI / 2 ), mat( 0x17181a, { roughness: 0.9 } ) ) );
+	const rim = new Mesh( new CylinderGeometry( WHEEL - 0.022, WHEEL - 0.022, 0.022, 40, 1, true ).rotateZ( Math.PI / 2 ), mat( 0x1c1e22, { roughness: 0.35, metalness: 0.5 } ) );
+	spinner.add( rim );
+	const inside = new Mesh( new CylinderGeometry( WHEEL - 0.07, WHEEL - 0.07, 0.018, 40, 1, true ).rotateZ( Math.PI / 2 ), rim.material );
+	spinner.add( inside );
+	for ( const side of [ - 1, 1 ] ) {
 
-		const angle = i / 12 * Math.PI * 2;
-		const side = i % 2 ? 1 : - 1;
-		tube( spinner, [ side * 0.025, 0, 0 ], [ 0, Math.cos( angle ) * ( WHEEL - 0.06 ), Math.sin( angle ) * ( WHEEL - 0.06 ) ], 0.002, alloy, 3 );
+		const face = new Mesh( new RingGeometry( WHEEL - 0.07, WHEEL - 0.022, 40 ).rotateY( side * Math.PI / 2 ), rim.material );
+		face.position.x = side * 0.011;
+		spinner.add( face );
+		const logo = new Mesh( new RingGeometry( WHEEL - 0.05, WHEEL - 0.04, 40, 1, 0.3, 1.2 ).rotateY( side * Math.PI / 2 ), mat( 0xf4f6f8, { roughness: 0.4 } ) );
+		logo.position.x = side * 0.0115;
+		spinner.add( logo );
 
 	}
 
-	rod( spinner, alloy, 0.02, 0.07, 'x', [ 0, 0, 0 ], 8 );
+	for ( let i = 0; i < 20; i ++ ) {
+
+		const angle = i / 20 * Math.PI * 2;
+		const side = i % 2 ? 1 : - 1;
+		const spoke = tube( spinner, [ side * 0.024, Math.cos( angle ) * 0.02, Math.sin( angle ) * 0.02 ], [ side * 0.004, Math.cos( angle ) * ( WHEEL - 0.07 ), Math.sin( angle ) * ( WHEEL - 0.07 ) ], 0.0022, alloy, 3 );
+		spoke.scale.z = 0.5;
+
+	}
+
+	rod( spinner, alloy, 0.018, 0.075, 'x', [ 0, 0, 0 ], 10 );
 	return spinner;
 
 }

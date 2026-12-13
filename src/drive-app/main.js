@@ -1255,6 +1255,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		leaveBike: () => {},
+		// To a set route's start (ride-route.js), on the bike: by way of the globe, as a drop-in is.
+		// Whether it's driving there now.
+		goTo: async place => {
+
+			const bike = vehicles.find( v => v.id === 'road-bike' );
+			if ( state.mode !== 'globe' ) toGlobe();
+			await dropIn( { ...place, recent: false, ride: bike } );
+			return state.mode === 'driving';
+
+		},
 	} );
 	const rideStar = $( 'pause' ).querySelector( '.ride-star' );
 	const showRideStar = () => rideStar && ( rideStar.hidden = isPro() );
@@ -2846,7 +2856,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const estimate = ( opening && ! place.beside ? null : place.height ) ?? globe.surfaceHeight( lat, lon ) ?? 0;
 		recentre( { lat, lon, height: estimate } );
 		removeVehicle();
-		const vehicle = panel.vehicle;
+		// (Ride mode's route starts on the bike, whatever's picked: place.ride.)
+		const vehicle = place.ride ?? panel.vehicle;
 		const vehicleLoading = loadVehicle( models, vehicle ).then( entry => {
 
 			entry.pivot.visible = false;

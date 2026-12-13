@@ -1,12 +1,17 @@
 // npm run test:drive-ride: ride mode's sums (src/drive-app/ride-rules.js), its sensors' byte layouts
 // (ride-sensors.js, the Bluetooth SIG's Heart Rate, Cycling Power, CSC and FTMS) and its .FIT file
-// (ride-fit.js): header, messages and CRC.
+// (ride-fit.js): header, messages and CRC; and the set routes (ride-route.js, ride-routes.json):
+// where a rider is along one, the steering that keeps them on it, and what's coming up.
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { addTo, easeGrade, headwindOf, newTotals, shouldSend, speedStep, steadySpeed, summaryOf, trainerGrade, windWords } from '../src/drive-app/ride-rules.js';
 import { cadenceOf, isApple, parseCsc, parseHeartRate, parseIndoorBike, parsePower, simulationBytes } from '../src/drive-app/ride-sensors.js';
 import { crcOf, fitOf } from '../src/drive-app/ride-fit.js';
+import { bearingOf, climbsOf, comingUp, follow, locate, offsetOf, profileAhead, routeOf, steerOf, turnOf } from '../src/drive-app/ride-route.js';
+import { readFileSync } from 'node:fs';
+
+const ROUTES = JSON.parse( readFileSync( new URL( '../src/drive-app/ride-routes.json', import.meta.url ) ) );
 
 const view = bytes => new DataView( Uint8Array.from( bytes ).buffer );
 const kmh = ( watts, grade ) => steadySpeed( watts, grade ) * 3.6;
@@ -167,6 +172,159 @@ describe( 'the .FIT file', () => {
 		assert.equal( crcOf( bytes ), 0 );
 		// 60 records of 31 bytes (a header byte and 30 of fields), and more besides.
 		assert.ok( bytes.length > 60 * 31 );
+
+	} );
+
+} );
+
+describe( 'set routes', () => {
+
+	const routes = ROUTES.routes.map( routeOf );
+	// A step m east and north of a point.
+	const moved = ( [ lat, lon ], east, north ) => [ lat + north / 6371008.8 * 180 / Math.PI, lon + east / ( 6371008.8 * Math.cos( lat * Math.PI / 180 ) ) * 180 / Math.PI ];
+
+	test( 'the routes are whole roads, credited, every 10 m', () => {
+
+		assert.match( ROUTES.licence, /OpenStreetMap contributors/ );
+		assert.match( ROUTES.licence, /Open Database License/ );
+		assert.match( ROUTES.licence, /Copernicus/ );
+		assert.ok( routes.length >= 3 );
+		for ( const route of routes ) {
+
+			assert.ok( route.length > 2000, route.id );
+			// No jumps: each point 10 m on from the last, along the road.
+			for ( let i = 1; i < route.points.length; i ++ ) assert.ok( Math.hypot( ...offsetOf( route.points[ i - 1 ], route.points[ i ] ) ) < 10.5, `${ route.id } ${ i }` );
+			assert.ok( route.climbs.length >= 1, route.id );
+			assert.ok( route.climb > 100, route.id );
+
+		}
+
+	} );
+
+	test( 'a climb is found, its dips and flats aside', () => {
+
+		const step = 10;
+		// 500 m flat, 1 km at 6%, 300 m down, 500 m at 2% (too gentle), then 400 m at 8%.
+		const h = [];
+		let y = 100;
+		const add = ( metres, grade ) => {
+
+			for ( let i = 0; i < metres / step; i ++ ) h.push( y += grade * step );
+
+		};
+		h.push( y );
+		add( 500, 0 );
+		add( 1000, 0.06 );
+		add( 300, - 0.05 );
+		add( 500, 0.02 );
+		add( 400, 0.08 );
+		const climbs = climbsOf( h, step );
+		assert.equal( climbs.length, 2 );
+		assert.ok( Math.abs( climbs[ 0 ].from - 500 ) <= 10 && Math.abs( climbs[ 0 ].to - 1500 ) <= 10, JSON.stringify( climbs[ 0 ] ) );
+		assert.ok( Math.abs( climbs[ 0 ].grade - 0.06 ) < 0.003 );
+		assert.ok( climbs[ 1 ].gain >= 32 );
+
+	} );
+
+	test( 'where a rider is along the road, and how far off it', () => {
+
+		const route = routes[ 0 ];
+		const p = route.at( 500 );
+		const at = locate( route, p, 480 );
+		assert.ok( Math.abs( at.along - 500 ) < 1, at.along );
+		assert.ok( at.off < 0.5 );
+		// 8 m to one side of the road.
+		const b = bearingOf( route.at( 495 ), route.at( 505 ) ) * Math.PI / 180;
+		const side = moved( p, Math.cos( b ) * 8, - Math.sin( b ) * 8 );
+		const off = locate( route, side, 480 );
+		assert.ok( Math.abs( off.off - 8 ) < 1.5, off.off );
+		assert.ok( Math.abs( off.along - 500 ) < 3, off.along );
+
+	} );
+
+	test( 'the steering turns toward the road ahead, and is full lock when far off it', () => {
+
+		const route = routes[ 0 ];
+		const p = route.at( 300 );
+		const ahead = bearingOf( p, route.at( 310 ) );
+		assert.ok( Math.abs( steerOf( route, p, ahead, 5, 300 ).steer ) < 0.6 );
+		// Facing 60° right of the road: steer left.
+		assert.ok( steerOf( route, p, ahead + 60, 5, 300 ).steer < - 0.9 );
+		assert.ok( steerOf( route, p, ahead - 60, 5, 300 ).steer > 0.9 );
+		assert.equal( turnOf( 350, 10 ), 20 );
+		assert.equal( turnOf( 10, 350 ), - 20 );
+
+	} );
+
+	test( 'a rider steered by it rides the whole route to the finish', () => {
+
+		for ( const route of routes ) {
+
+			const rider = follow( route );
+			let spot = route.at( 0 ), heading = route.start.heading;
+			const speed = 6, dt = 0.1;
+			let worst = 0, puts = 0;
+			for ( let t = 0; t < route.length / speed * 1.5 && ! rider.done; t += dt ) {
+
+				const { steer, put } = rider.step( { lat: spot[ 0 ], lon: spot[ 1 ] }, heading, speed, true, dt );
+				if ( put ) puts ++;
+				// The bike's own turning (drive.js): a rate easing from 70 to 28 °/s by 15 m/s.
+				heading += steer * ( 70 - 42 * Math.min( 1, speed / 15 ) ) * dt;
+				const r = heading * Math.PI / 180;
+				spot = moved( spot, Math.sin( r ) * speed * dt, Math.cos( r ) * speed * dt );
+				worst = Math.max( worst, rider.off );
+
+			}
+
+			assert.ok( rider.done, `${ route.id } got to ${ rider.along }` );
+			assert.equal( puts, 0, route.id );
+			assert.ok( worst < 6, `${ route.id }: ${ worst.toFixed( 1 ) } m off at worst` );
+
+		}
+
+	} );
+
+	test( 'off the road or stuck, the rider is put back on it, a little on', () => {
+
+		const route = routes[ 0 ];
+		const rider = follow( route );
+		const start = route.at( 0 );
+		rider.step( { lat: start[ 0 ], lon: start[ 1 ] }, route.start.heading, 5, true, 0.1 );
+		let put = null;
+		// Stuck against something, pedalling.
+		for ( let t = 0; t < 3.2 && ! put; t += 0.1 ) put = rider.step( { lat: start[ 0 ], lon: start[ 1 ] }, route.start.heading, 0, true, 0.1 ).put;
+		assert.ok( put );
+		assert.ok( Math.hypot( put.de, put.dn ) > 3 && Math.hypot( put.de, put.dn ) < 12 );
+		// Coasting to a stop isn't stuck.
+		const coasting = follow( route );
+		let none = null;
+		for ( let t = 0; t < 5; t += 0.1 ) none ??= coasting.step( { lat: start[ 0 ], lon: start[ 1 ] }, route.start.heading, 0, false, 0.1 ).put;
+		assert.equal( none, null );
+		// 40 m off the road for 2 s.
+		const off = follow( route );
+		const far = moved( start, 40, 0 );
+		let back = null;
+		for ( let t = 0; t < 2.5 && ! back; t += 0.1 ) back = off.step( { lat: far[ 0 ], lon: far[ 1 ] }, 0, 6, true, 0.1 ).put;
+		assert.ok( back );
+		assert.ok( Math.abs( Math.hypot( back.de, back.dn ) - 40 ) < 12 );
+
+	} );
+
+	test( 'what\'s coming up: the climb ahead, its top and the finish', () => {
+
+		const route = routeOf( { id: 't', name: 'T', step: 10, points: Array.from( { length: 301 }, ( _, i ) => [ 37 + i * 10 / 111195, - 122, i < 100 ? 50 : i < 250 ? 50 + ( i - 100 ) * 0.7 : 155 ] ) } );
+		const before = comingUp( route, 400 );
+		assert.equal( before.toFinish, 2600 );
+		assert.equal( before.climb.on, false );
+		assert.equal( before.climb.start, 600 );
+		assert.ok( Math.abs( before.climb.grade - 0.07 ) < 0.002 );
+		const on = comingUp( route, 1500 );
+		assert.equal( on.climb.on, true );
+		assert.equal( on.climb.top, 1000 );
+		assert.ok( Math.abs( on.climb.left - 70 ) < 1 );
+		assert.equal( comingUp( route, 2700 ).climb, undefined );
+		const profile = profileAhead( route, 2800, 2000, 20 );
+		assert.equal( profile.at( - 1 ).along, 3000 );
 
 	} );
 

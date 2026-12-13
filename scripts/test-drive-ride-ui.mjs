@@ -300,6 +300,47 @@ describe( 'World Drive: ride mode', () => {
 
 	} );
 
+	test( 'a set route: dropped in at its start, the bike steers itself along it, the climb ahead shows', async () => {
+
+		const page = await openPage();
+		await pause( page );
+		await page.locator( '#pause .ride-open' ).click();
+		await page.waitForFunction( () => document.querySelectorAll( '#ride-mode .route' ).length >= 4 );
+		// Free ride first, then the routes, each with its distance and climb; the roads credited.
+		const names = await page.locator( '#ride-mode .route b' ).allTextContents();
+		assert.deepEqual( names.slice( 0, 4 ), [ 'Free ride, right here', 'Twin Peaks', 'Golden Gate to Hawk Hill', 'Flagstaff Mountain' ] );
+		assert.match( await page.locator( '#ride-mode .route[data-id="twin-peaks"] .facts' ).textContent(), /San Francisco · 3\.0 km · \d+ m up/ );
+		assert.match( await page.locator( '#ride-mode .credit' ).textContent(), /OpenStreetMap/ );
+		await page.locator( '#ride-mode .route[data-id="golden-gate-hawk-hill"]' ).click();
+		assert.equal( await page.locator( '#ride-mode .route[data-id="golden-gate-hawk-hill"]' ).getAttribute( 'aria-checked' ), 'true' );
+		await page.evaluate( () => window.fakeWatts = 300 );
+		await page.locator( '#ride-mode .pair[data-kind="power"]' ).click();
+		await page.waitForFunction( () => document.querySelector( '#ride-mode .sensor[data-kind="power"]' ).classList.contains( 'paired' ) );
+		await shot( page, 'ride-routes' );
+		await page.locator( '#ride-mode .start' ).click();
+		// The test page's ground is anywhere; the route's start is 1.3 km from where it was driving.
+		await page.waitForFunction( () => window.drive.mode === 'driving' && window.drive.rideMode.riding, null, { timeout: 180000 } );
+		const start = await page.evaluate( () => window.drive.rideMode.ride.route.start );
+		assert.ok( Math.abs( start.lat - 37.808 ) < 0.001, JSON.stringify( start ) );
+		assert.equal( await page.locator( '#ride-ahead' ).isVisible(), true );
+		await page.waitForFunction( () => /to the finish/.test( document.querySelector( '#ride-ahead .finish' ).textContent ), null, { timeout: 15000 } );
+		assert.match( await page.locator( '#ride-ahead .climb' ).textContent(), /Next climb in [\d.]+ k?m: [\d.]+ km at [\d.]+%/ );
+		assert.ok( await page.locator( '#ride-ahead svg polygon' ).count() > 10 );
+		// No keys pressed, it rides along the road, on it.
+		await page.waitForFunction( () => window.drive.rideMode.ride.follow.along > 60, null, { timeout: 60000 } );
+		const { along, off } = await page.evaluate( () => ( { along: window.drive.rideMode.ride.follow.along, off: window.drive.rideMode.ride.follow.off } ) );
+		assert.ok( off < 10, JSON.stringify( { along, off } ) );
+		await shot( page, 'ride-route' );
+		await page.locator( '#ride-hud .end' ).click();
+		await page.waitForFunction( () => document.querySelector( 'dialog#ride-summary' )?.open );
+		assert.match( await page.locator( '#ride-summary h2' ).textContent(), /Golden Gate to Hawk Hill/ );
+		assert.match( await page.locator( '#ride-summary .where' ).textContent(), /of its 5\.8 km/ );
+		assert.equal( await page.locator( '#ride-ahead' ).isVisible(), false );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
 	test( 'on an iPad (as Safari says it is): the Bluefy browser is suggested', async () => {
 
 		const context = await browser.newContext( { viewport: { width: 1180, height: 820 }, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', hasTouch: true } );

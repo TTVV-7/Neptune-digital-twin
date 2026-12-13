@@ -1143,8 +1143,11 @@ export class Driver {
 
 			// A bike, ridden: turned gently, by a rate that eases off with speed (a rider leans through
 			// a bend rather than flicking the bars), whatever its short wheelbase would make of it.
+			// On a set route (ride-route.js) it steers itself, the rider's own steering over it.
 			this.spin = 0;
-			this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * 3 );
+			const auto = this.pedals.steer?.( dt ) ?? null;
+			const input = steerInput !== 0 || auto === null ? steerInput : auto;
+			this.steer += ( input - this.steer ) * Math.min( 1, dt * 3 );
 			const rate = MathUtils.lerp( 70, 28, MathUtils.clamp( Math.abs( this.speed ) / 15, 0, 1 ) ) * MathUtils.clamp( Math.abs( this.speed ) / 1.5, 0, 1 );
 			this.heading += this.steer * rate * Math.sign( this.speed || 1 ) * dt;
 			this.course = this.heading;
@@ -2201,6 +2204,22 @@ export class Driver {
 		this.tracks?.lift();
 		this.recentGood = this.lastGood = { east: this.east, north: this.north, y: this.y };
 		this.hud.flash( 'Back on the road' );
+
+	}
+
+	// Ride mode's route: put back on its road, ( de, dn ) m from here, facing `heading`, still going
+	// (a rider pushed back onto the road doesn't stop pedalling). False if there's no ground there.
+	moveBy( de, dn, heading ) {
+
+		const east = this.east + de, north = this.north + dn;
+		const ground = this.groundAt( east, north ) ?? this.groundAt( east, north, this.y + SKIN_LOOK );
+		if ( ground === null ) return false;
+		Object.assign( this, { east, north, y: ground, heading, course: heading, view: heading, vy: 0, steer: 0, pitch: 0, roll: 0, grounded: true, airTime: 0, stuckTime: 0 } );
+		if ( this.air ) this.air = null;
+		this.resetSurface();
+		this.tracks?.lift();
+		this.recentGood = this.lastGood = { east, north, y: ground };
+		return true;
 
 	}
 

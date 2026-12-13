@@ -348,6 +348,8 @@ dialog#ride-summary::backdrop {
 
 /* Riding: the game's own boost, drift, stunt score and gas/hop/boost/fly/plane buttons mean nothing on
    a bike your legs pedal; steering, the brake, reset and the camera stay. */
+body.riding .dhud-cluster,
+body.riding .rocket-launch,
 body.riding .dhud-boost,
 body.riding .dhud-score,
 body.riding .dhud-drift-hold,
@@ -359,4 +361,173 @@ body.riding .dhud-touch .flip,
 body.riding .dhud-touch .fly,
 body.riding .dhud-touch .plane {
 	display: none !important;
+}
+
+/* Where to ride: free, or one of the set routes (ride-route.js). */
+#ride-mode .where h3 {
+	margin: 14px 0 6px;
+	font-size: 15px;
+}
+
+#ride-mode .routes {
+	display: grid;
+	gap: 6px;
+}
+
+#ride-mode .route {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	padding: 9px 12px;
+	border: 1px solid var( --line );
+	border-radius: 12px;
+	background: var( --chip );
+	color: var( --ink );
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+#ride-mode .route.picked {
+	border-color: var( --sun, #ffd23f );
+	box-shadow: inset 0 0 0 1px var( --sun, #ffd23f );
+}
+
+#ride-mode .route .text {
+	display: grid;
+	flex: 1;
+	gap: 2px;
+}
+
+#ride-mode .route .facts,
+#ride-mode .route .blurb {
+	color: var( --muted );
+	font-size: 13px;
+}
+
+#ride-mode .route .blurb {
+	display: none;
+}
+
+#ride-mode .route.picked .blurb {
+	display: block;
+}
+
+#ride-mode .route svg.mini {
+	flex: none;
+}
+
+#ride-mode .route svg.mini polygon {
+	fill: rgba( 255, 210, 63, 0.75 );
+}
+
+#ride-mode .credit a {
+	color: var( --sky );
+}
+
+/* What's coming up on a route: the road ahead, the next climb and the finish. Top right, under the
+   game's buttons, clear of the rider (on a narrower screen, bottom centre: below). */
+#ride-ahead {
+	position: fixed;
+	top: calc( max( 8px, env( safe-area-inset-top, 0px ) ) + 146px );
+	right: 12px;
+	z-index: 30;
+	width: min( 360px, calc( 100% - 24px ) );
+	padding: 10px 12px 8px;
+	border: 1px solid var( --line );
+	border-radius: 16px;
+	background: var( --panel );
+	color: var( --ink );
+	backdrop-filter: blur( 8px );
+	-webkit-backdrop-filter: blur( 8px );
+	pointer-events: none;
+}
+
+#ride-ahead[hidden] {
+	display: none;
+}
+
+#ride-ahead .top {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 14px;
+}
+
+#ride-ahead .name {
+	font: 900 italic 15px/1.2 var( --font );
+	text-transform: uppercase;
+}
+
+#ride-ahead .finish {
+	color: var( --muted );
+	white-space: nowrap;
+}
+
+#ride-ahead .climb {
+	margin: 4px 0 6px;
+	font-size: 13px;
+	font-weight: 700;
+}
+
+#ride-ahead svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+#ride-ahead .rider {
+	fill: #fff;
+	stroke: #08121a;
+	stroke-width: 2;
+}
+
+#ride-ahead .flag {
+	stroke: #fff;
+	stroke-width: 2;
+}
+
+#ride-ahead text {
+	fill: #fff;
+	font: 700 11px/1 var( --font );
+}
+
+#ride-ahead .scale {
+	fill: rgba( 255, 255, 255, 0.8 );
+}
+
+#ride-ahead .whole {
+	height: 5px;
+	margin-top: 6px;
+	border-radius: 3px;
+	background: rgba( 255, 255, 255, 0.18 );
+	overflow: hidden;
+}
+
+#ride-ahead .whole .done {
+	height: 100%;
+	background: var( --sun, #ffd23f );
+}
+
+@media ( max-width: 900px ) {
+
+	#ride-ahead {
+		top: auto;
+		right: auto;
+		bottom: max( 16px, env( safe-area-inset-bottom, 0px ) );
+		left: 50%;
+		width: min( 360px, calc( 100% - 420px ) );
+		transform: translateX( -50% );
+	}
+
+}
+
+@media ( max-width: 640px ) {
+
+	#ride-ahead {
+		bottom: calc( max( 16px, env( safe-area-inset-bottom, 0px ) ) + 92px );
+		width: calc( 100% - 16px );
+	}
+
 }

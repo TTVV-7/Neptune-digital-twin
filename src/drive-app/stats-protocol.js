@@ -71,7 +71,7 @@ export const METRICS = {
 	ride: { key: checkVehicle, most: 20 },
 	// Ride mode (ride-mode.js): opened, each kind of sensor paired (or the simulated rider), rides
 	// started and finished, .FIT files saved, and opened in a browser with no Web Bluetooth.
-	ride_mode: { key: oneOf( [ 'open', 'pass', 'no_bluetooth', 'power', 'trainer', 'hr', 'cadence', 'sim', 'start', 'finish', 'fit' ] ), most: 40 },
+	ride_mode: { key: oneOf( [ 'open', 'pass', 'no_bluetooth', 'power', 'trainer', 'hr', 'cadence', 'sim', 'start', 'route', 'finish', 'fit' ] ), most: 40 },
 	// Seconds driven (not paused), in each ride; and of those, with others in the room.
 	play: { key: checkVehicle, most: 600 },
 	play_with_others: { key: ALL, most: 600 },
