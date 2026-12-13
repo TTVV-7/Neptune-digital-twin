@@ -1218,6 +1218,7 @@ export function createDriveHud( parent = document.body ) {
 				driver?.launch && row( [ 'Q', 'E' ], 'roll' ),
 				driver?.launch && row( [ 'Z', 'X' ], 'flip (loop)' ),
 				row( [ 'T' ], 'bail out' ),
+				row( [ 'Drag' ], 'look around' ),
 			].filter( Boolean ).join( ' · ' );
 			return;
 
@@ -1235,6 +1236,7 @@ export function createDriveHud( parent = document.body ) {
 			driver?.aircraft && driver?.booster && row( [ 'B' ], 'boost (plane)' ),
 			row( [ 'R' ], 'reset' ),
 			row( [ 'C' ], 'camera' ),
+			row( [ 'Drag' ], 'look around' ),
 		].filter( Boolean ).join( ' · ' );
 		$( '.booster' ).hidden = ! driver?.booster;
 		$( '.fly' ).hidden = ! driver?.fly;

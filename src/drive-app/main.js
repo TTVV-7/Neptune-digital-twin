@@ -79,6 +79,7 @@ import { CRATERS, baseItem } from './base-rules.js';
 import { coinWhy } from './coin-words.js';
 import { setUpScoring } from './scoring.js';
 import * as screens from './screens.js';
+import { createLook } from './look.js';
 
 // World Drive (worlddrive.app, docs/world-drive.md): pick anywhere on Earth from a globe, drop in
 // and drive it on Google's photorealistic 3D tiles. The globe a place is picked on is our own
@@ -4005,6 +4006,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		driver.zoomChase( MathUtils.clamp( e.deltaY / 100, - 3, 3 ) );
 
 	}, { passive: false } );
+
+	// A drag over the view (a swipe on a phone) looks round without steering (look.js).
+	createLook( { canvas, driver, driving: () => state.mode === 'driving' && driver.active && ! liftoff } );
 
 	// Touch screens get the HUD's driving buttons (drive-hud.js), and no keys card.
 	const coarse = window.matchMedia( '(pointer: coarse)' );

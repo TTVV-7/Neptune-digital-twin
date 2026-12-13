@@ -49,6 +49,15 @@ body {
 	touch-action: none;
 }
 
+/* Driving, a drag over the view looks round (look.js). */
+body[data-mode='driving'] #app canvas {
+	cursor: grab;
+}
+
+body.looking #app canvas {
+	cursor: grabbing;
+}
+
 button {
 	font: inherit;
 	color: inherit;
