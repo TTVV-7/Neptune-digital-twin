@@ -3157,6 +3157,68 @@ were set on the old handling), so neither changes at all.
 Tested in node by `npm run test:drive-surface` and `npm run test:drive-boulders`; the Moon's UI test
 checks the tracks and boulders are there once it drives.
 
+## Mars's dust devils and dust storms
+
+(Since 2026-12-13: the owner found the worlds other than the Earth a little boring.) For everyone, on
+Mars only, off with the pause menu's **Mars dust devils and storms** (`world-drive.mars-weather`).
+`src/drive-app/mars-weather-rules.js` says where and when, from the time and the place alone (hashed),
+so everyone on Mars at the same moment sees the same storms and the same devils in the same places,
+with nothing asked of the Worker; `src/drive-app/mars-weather.js` draws them.
+
+- **The season is real.** Mars's solar longitude Ls is worked out from the date (Allison & McEwen's
+  Mars clock, the one NASA GISS's Mars24 uses). Dust storms are most likely round perihelion (Ls 251°,
+  the dusty season Ls 180° to 330°): about 15% of Mars under one out of season, about twice that in
+  it. Dust devils follow each hemisphere's spring and summer (the north's peak Ls 120°, the south's
+  300°). The chip names the season where the car is ("Mars autumn, Ls 35°").
+- **Dust storms** are patches about 1,000 km across (a value noise over 18° × 24° and 6 hours) that
+  build over hours, drift and clear. In one, the ground's haze closes in from 30 km to 140 m
+  (`body.js`'s `storm`), the sky goes one murky butterscotch all round, the sun on the ground and the
+  vehicles dims by 72%, Phobos is lost, and dust blows past the camera on the wind (3,200 points in a
+  70 m box round it, moved on the GPU). Storm winds are 20 to 30 m/s, but in air 1% as thick as the
+  Earth's: they carry the dust and don't push the car.
+- **Dust devils**: in each 700 m cell each 150 s there may be one (30% at its season's peak), 6 to 34 m
+  across at its foot and 250 m to 1.6 km high, carried downwind at 2 to 9 m/s, wandering, growing in
+  and dying away. None under a storm. Each is a see-through column of swirling dust (a shader on an
+  open cylinder: widening upward, wobbling, leaning with the wind, fading into the haze far off) with
+  a skirt of dust at its foot. The nearest 10 within 4 km are drawn (fewer on a phone).
+- **Driving into one** (its core, not from high over it, it strong enough to see) gives a **boost
+  rush** of 8 s, as a Discovery's (speed only), once a devil, never in a challenge's run, counted as
+  `mars` `devil`. The chip says the nearest devil's distance and way ("Dust devil 640 m NE · drive into
+  it for a boost").
+- For the tests and screenshots, `window.drive.marsWeather.force( { storm, devils } )`.
+
+Tested in node by `npm run test:drive-mars-weather` (the season against known dates, storms' share in
+and out of season, devils' sizes, movement and life, the chip). `scripts/shots-mars-weather.mjs` takes
+the PR's screenshots.
+
+## Meteorite strikes on the Moon
+
+(Since 2026-12-13, with Mars's weather.) For everyone, on the Moon only, off with the pause menu's
+**Meteorite strikes on the Moon** (`world-drive.moon-strikes`). `src/drive-app/moon-strikes-rules.js`
+says where and when (hashed from the time and place, the same for everyone);
+`src/drive-app/moon-strikes.js` draws them.
+
+- **What's real**: with no air, meteoroids hit the Moon's ground at tens of km/s; NASA's Lunar Impact
+  Monitoring has filmed hundreds of the flashes, and LRO has found hundreds of new craters. With no air
+  the dust is thrown out in clean arcs that land as fast as they went up (a sharp curtain, not a
+  cloud). And the Moon goes through the Earth's meteor showers' dust too: the flashes counted go up
+  several times in them. The showers (`SHOWERS`): the Quadrantids, Lyrids, Eta Aquariids, Perseids,
+  Orionids, Leonids and Geminids, each by its IMO peak date, how wide it is and how many times the
+  strikes it brings (up to 4×).
+- **What's made up**: how often, far more than real so a player sees some (each 1.5 km cell has a 6%
+  chance of one each 120 s: about one fresh strike within 3.5 km at a time on a quiet day).
+- **A strike**: a white flash seen from km off (0.6 s), 1,100 grains of ejecta thrown at 32° to 58°
+  under the Moon's gravity (1.62 m/s²; the fastest go hundreds of metres and stay up half a minute),
+  white-hot for the first second and a half; the new crater's floor glowing orange as it cools over
+  75 s, and a dark splash of fresh ejecta round it. The nearest 6 are drawn.
+- **Reaching one while it's fresh** (within 26 m × its size, from 1 s to 90 s after it hit) gives an
+  8 s **boost rush** (speed only), once a strike, never in a challenge's run, counted as `moon` `strike`.
+  The chip says the nearest fresh crater's distance, way and seconds left, and the shower if one's on.
+- For the tests and screenshots, `window.drive.moonStrikes.force( { strikes } )`.
+
+Tested in node by `npm run test:drive-moon-strikes`. `scripts/shots-moon-strikes.mjs` takes the PR's
+screenshots.
+
 ## Vesta and Ceres
 
 **Vesta** and **Ceres**, picked in the orrery (**Worlds**, on the globe's panel), turn the globe to the two biggest bodies of the

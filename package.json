@@ -163,6 +163,8 @@
     "test:drive-daylight": "node --test scripts/test-drive-daylight.mjs",
     "test:drive-weather-ui": "node --test scripts/test-drive-weather-ui.mjs",
     "test:drive-boulders": "node --test scripts/test-drive-boulders.mjs",
+    "test:drive-mars-weather": "node --test scripts/test-drive-mars-weather.mjs",
+    "test:drive-moon-strikes": "node --test scripts/test-drive-moon-strikes.mjs",
     "test:drive-finds": "node --test scripts/test-drive-finds.mjs",
     "test:drive-finds-ui": "node --test scripts/test-drive-finds-ui.mjs",
     "test:drive-lens": "node --test scripts/test-drive-lens.mjs",

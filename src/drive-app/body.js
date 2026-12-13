@@ -373,6 +373,8 @@ const _inverse = new Matrix4();
 const _a = new Vector3();
 const _sun = new Vector3();
 const _corner = new Vector3();
+const _stormColour = new Color();
+const _stormTo = new Color();
 
 // The stars and the grit: made the first time a world needs them (the stars are a cube of six
 // 1024² faces, 32 MB, which nobody staying on the Earth should pay for), then shared by every world.
@@ -659,6 +661,36 @@ export function createBody( id ) {
 		set rush( on ) {
 
 			rush = on;
+
+		},
+		// A dust storm (Mars's, mars-weather.js): `amount` 0 (its look's clear air) to 1 (`storm`'s
+		// { half (m), colour, sky, sunLost } all the way): the haze closer in and its colour, the sky one murky
+		// colour all round, and what hangs in it (Phobos) lost in it. Only on a world with haze.
+		storm( amount, { half, colour, sky: murk, sunLost } ) {
+
+			if ( ! look.haze ) return;
+			const a = Math.max( 0, Math.min( 1, amount ) );
+			const { uniforms } = material;
+			// (Eased by the distances' logs, so a storm closes in evenly from 30 km to hundreds of m.)
+			uniforms.hazeHalf.value = Math.exp( Math.log( look.haze.half ) + ( Math.log( half ) - Math.log( look.haze.half ) ) * a );
+			_stormColour.set( look.haze.colour ).lerp( _stormTo.set( colour ), a );
+			uniforms.haze.value.x = _stormColour.r;
+			uniforms.haze.value.y = _stormColour.g;
+			uniforms.haze.value.z = _stormColour.b;
+			// The sun's light on the ground dimmed (`sunLost` of it), the dusty sky's light up a little
+			// (the dust scatters what's lost all round).
+			uniforms.sunLight.value = look.shade.sun * ( 1 - ( sunLost ?? 0.7 ) * a );
+			uniforms.ambient.value.set( ...look.shade.ambient ).multiplyScalar( 1 + 0.6 * a );
+			if ( sky && look.sky ) {
+
+				const s = sky.material.uniforms;
+				s.overhead.value.set( look.sky.overhead ).lerp( _stormTo.set( murk ), a );
+				s.horizon.value.set( look.sky.horizon ).lerp( _stormTo.set( murk ), a );
+				s.glow.value.set( look.sky.sun ).lerp( _stormTo.set( murk ), a * 0.8 );
+
+			}
+
+			if ( inSky ) inSky.userData.stormHidden = a > 0.45;
 
 		},
 		// The measured heights as they loaded ({ data, columns, rows, step }: body-height.js's
