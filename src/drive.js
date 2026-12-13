@@ -76,6 +76,8 @@ const CAMERA_CLEARANCE = 0.4;
 // The road's buzz through the chase view at the ride's top speed (m the look point moves, 8 m out:
 // about a fifth of a degree), less below it (by the square of the share), none off the ground.
 const ROAD_BUZZ = 0.035;
+// At full boost, the air buffeting the view this much (m at the point it looks at, see placeCamera).
+const BUFFET = 0.03;
 // ...and the chase camera this far outside the vehicle's own box, boom and all. With less room
 // than ROOM behind the vehicle (backed up to a wall) it looks on from above instead.
 const OWN_CLEARANCE = 0.3;
@@ -780,6 +782,7 @@ export class Driver {
 		this.air = null;
 		this.squash = { value: 0, speed: 0, along: 'hit' };
 		this.shake = 0;
+		this.buffet = 0;
 		this.view = this.heading;
 		this.landedAt = - Infinity;
 		this.lastTrick = - Infinity;
@@ -3454,6 +3457,16 @@ export class Driver {
 			const share = Math.min( 1.3, Math.abs( this.speed ) / ( this.spec.topSpeed / KMH ) );
 			const buzz = ROAD_BUZZ * share * share;
 			if ( buzz > 1e-4 ) _look.y += ( Math.sin( this.clock * 31 ) + 0.6 * Math.sin( this.clock * 19 + 2 ) ) * buzz;
+
+		}
+
+		// Rushing along at full boost (`buffet`, 0 to 1, as screen-fx.js sets it), the air buffets the
+		// view: slow and slight, never a rattle.
+		if ( this.motion && this.buffet > 0.01 ) {
+
+			const b = BUFFET * this.buffet;
+			_look.x += ( Math.sin( this.clock * 13.1 ) + 0.5 * Math.sin( this.clock * 29.7 + 1 ) ) * b;
+			_look.y += ( Math.sin( this.clock * 11.3 + 2 ) + 0.5 * Math.sin( this.clock * 23.9 ) ) * b * 0.8;
 
 		}
 

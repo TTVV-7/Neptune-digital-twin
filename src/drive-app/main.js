@@ -723,9 +723,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// the same place's (a pause, a new ride, R), cleared when it's moved to a new one.
 		skidsOf: () => offEarth() ? null : origin ?? EARTH,
 	} );
-	// Speed lines, overdrive's flashing edges and the camera's jolts and shakes, with their switch in
-	// the pause menu (screen-fx.js).
-	const screenFx = createScreenFx( { scene, driver, toggle: $( 'pause' ).querySelector( '.camera-toggle' ), touch: () => document.body.classList.contains( 'touch' ) } );
+	// The rush at full boost, overdrive's flashing edges and the camera's jolts and shakes, with their
+	// switch in the pause menu (screen-fx.js), which draws the world through the rush.
+	const screenFx = createScreenFx( { renderer, driver, toggle: $( 'pause' ).querySelector( '.camera-toggle' ), touch: () => document.body.classList.contains( 'touch' ) } );
 	// Trick mode (the pause menu's switch, kept in this browser): walls bounce the car off and throw it
 	// up, for stunts. Off (the default), it slides along walls; jumps off ramps, spins and flips still
 	// score either way (drive.js's walls).
@@ -4247,7 +4247,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		else if ( orrery?.isOpen ) orrery.render( dt );
 		else {
 
-			if ( ! garage.isOpen ) renderer.render( scene, camera );
+			if ( ! garage.isOpen ) screenFx.render( scene, camera );
 			globe.capture();
 
 		}
