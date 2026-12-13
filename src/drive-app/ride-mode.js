@@ -853,7 +853,8 @@ function aheadSvg( points, { width, height, span, top } ) {
 	const low = Math.min( ...heights ), high = Math.max( low + 25, ...heights );
 	const start = points[ 0 ].along;
 	const x = p => ( p.along - start ) / span * width;
-	const y = h => height - 4 - ( h - low ) / ( high - low ) * ( height - 22 );
+	// (The road stands on a band of ground, so a flat stretch still shows as land, not a line.)
+	const y = h => height - 18 - ( h - low ) / ( high - low ) * ( height - 34 );
 	let shapes = '';
 	for ( let i = 1; i < points.length; i ++ ) {
 
