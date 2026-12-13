@@ -17,6 +17,7 @@ import { earthUrl } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
 import { createDaylight, patchNight } from './daylight.js';
 import { createPlanes } from './planes.js';
+import { createShips } from './ships.js';
 import { createSatellites } from './satellites.js';
 import { createSatelliteSwarm } from './satellite-swarm.js';
 import { createAurora } from './aurora.js';
@@ -1544,6 +1545,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const livePlanes = createPlanes( {
 		scene, earth, ellipsoid, camera, daylight, supporter, pause: $( 'pause' ), openPass,
 		chip: $( 'drive-ui' ).querySelector( '.planes-chip' ),
+	} );
+	// Real ships on the Earth, for everyone (ships.js: the ships AIS hears near the car now, where
+	// Finland's Digitraffic reaches: the Gulf of Finland, the Åland Sea and the Gulf of Bothnia).
+	const realShips = createShips( {
+		scene, earth, ellipsoid, camera, daylight, pause: $( 'pause' ),
+		chip: $( 'drive-ui' ).querySelector( '.ships-chip' ),
 	} );
 	// The live night sky on the Earth, for everyone (satellites.js: the satellites and space stations
 	// really going over, lit by the sun up there in a dark sky; aurora.js: NOAA's forecast of the aurora,
@@ -4176,6 +4183,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Live planes round the camera, and the open sea's waves round the vehicle (its place: the
 		// camera's lat and lon, its scene x and z).
 		livePlanes.update( dt, { car: onEarth } );
+		realShips.update( dt, { car: onEarth } );
 		earthEvents.update( dt, { onEarth: ! offEarth(), globe: state.mode === 'globe', car: onEarth } );
 		wildfires.update( dt, { car: onEarth && { ...onEarth, height: carto.height } } );
 		rocketLaunches.update( dt, { launches: earthEvents.launches, car: onEarth && { ...onEarth, height: carto.height } } );
@@ -4372,7 +4380,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Day and night on the Earth (daylight.js).
 		daylight,
 		// Live planes and the open sea's live waves (planes.js, waves.js).
-		livePlanes, liveWaves,
+		livePlanes, liveWaves, realShips,
 		// The live night sky (satellites.js, aurora.js).
 		satellites, satelliteSwarm, aurora,
 		// Earthquakes, storms, wildfires and rocket launches (events.js, fires.js, launches.js).

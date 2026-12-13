@@ -2931,6 +2931,16 @@ Tested by `npm run test:drive-feeds` (the Worker over an in-memory D1 with the s
 the page's rules) and `npm run test:drive-feeds-ui` (the page with real data captured off San
 Francisco in `scripts/fixtures/live-feeds-sf.json`).
 
+## Real ships
+
+Driving on the Earth round the Gulf of Finland, the Åland Sea or the Gulf of Bothnia, the ships really out on the water there now are on the sea, for everyone: from AIS, as Finland's Digitraffic hears it (Fintraffic's open data, CC BY 4.0, credited on the About page "Source: Fintraffic / digitraffic.fi"). The Worker's `GET /api/ships` (worker/drive/ships.js) asks Digitraffic for every ship its receivers heard in the last 20 minutes and who each is (name, AIS type, length and beam, destination), at most once a minute (and `SHIPS_DAILY_CAP` times a UTC day, 1,500 if unset) for everyone, kept in D1's `feed_cells` (feed `ships`, cell `all`); anything that goes wrong is a 204. The page (src/drive-app/ships.js, its rules in ships-rules.js) only asks while the car is inside the box Digitraffic covers (57-67° N, 15-32° E), once a minute.
+
+Each ship within 25 km is a simple model of its kind (a passenger ship with its decks and funnel, a ferry, a cargo ship stacked with containers, a tanker, a tug, a pilot or rescue boat, an icebreaker, a fishing boat, a sailing boat...) at its real length and beam, on the sea's surface (the geoid, sea.js's `seaLevelNow`), pointing its real way, rocking a little, carried on along its course at its speed between answers (for 10 minutes at most) and eased onto each new report. Under way it has a wake; its lights are red to port, green to starboard and white at the masthead and stern (one white anchor light if it's stopped), and at night a passenger ship's and a ferry's windows are lit. The nearest three within 6 km are labelled with their name, kind, length and speed ("Mystar · Passenger ship · 213 m · 4 kn"), a further one whose label would lie over a nearer one's going without, and the chip names the nearest ("🚢 Mystar 540 m N · 14 ships near"). The pause menu's "Real ships on the sea" switch turns them off (kept in this browser, `world-drive.ships`).
+
+Elsewhere there are none yet: there's no free live AIS for the rest of the world that a paid game may use. Norway's (BarentsWatch, NLOD) needs an API client registered by the game's owner; Vancouver and the Pacific Northwest would come from Open Waters AIS, either a paid plan or, free, as a contributor feeding it from a receiver of our own.
+
+`npm run test:drive-ships` tests the Worker's half and the rules against a real answer off Helsinki (scripts/fixtures/ships-helsinki-2026-12-13.json); `node scripts/shots-ships.mjs <folder> [night]` takes pictures on the test pad.
+
 ## The night sky: satellites and the aurora
 
 Since 2026-12-11, on the Earth, everyone sees the real night sky's moving lights: the satellites going
