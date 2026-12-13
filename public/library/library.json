@@ -4480,6 +4480,33 @@
 		"own": "Weave-Trial: construction_site/Vibratory_Pile_Hammer.glb"
 	},
 	{
+		"id": "chop-saw-14in",
+		"name": "Abrasive chop saw, metal cut-off (14 in wheel, on its base)",
+		"category": "Site services",
+		"keywords": "chop saw cut off saw cutoff saw abrasive saw metal saw steel cutting rebar cutting pipe cutting unistrut angle iron fabrication bench saw 14 inch power tool",
+		"file": "chop-saw-14in.glb",
+		"thumb": "thumbs/chop-saw-14in.webp",
+		"front": "+z",
+		"scale": 1.3212,
+		"dimensions": {
+			"length": 0.6,
+			"width": 0.28,
+			"height": 0.54
+		},
+		"triangles": 7572,
+		"sizeKB": 456,
+		"source": {
+			"site": "Sketchfab",
+			"id": "ef7f3564261148a887f537dd9b039520",
+			"url": "https://sketchfab.com/3d-models/metal-cut-off-saw-ef7f3564261148a887f537dd9b039520",
+			"title": "Metal Cut_Off Saw",
+			"author": "piyaphong.s65",
+			"authorUrl": "https://sketchfab.com/piyaphong.s65",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "bus-shelter",
 		"name": "Bus shelter with bench and bollards (13 ft)",
 		"category": "Site services",
