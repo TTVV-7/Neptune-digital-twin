@@ -23,7 +23,8 @@
 //   page: { number, count, width, height (as shown, /Rotate applied), images },
 // }
 // in points from the page's bottom left corner as it's shown (its crop box, turned by /Rotate).
-// A page with images and no linework (a scan) is refused with a PdfError, as is an encrypted file
+// A page with images and no linework (a scan) is refused with a PdfError (scanned: true; the editor
+// then draws it as a picture, pdf-render.js), as is an encrypted file
 // (even one that opens without a password), one that isn't a PDF and a page that isn't there.
 //
 // pdfScale( '1:50' | 50 | '1/4" = 1\'-0"' | '1" = 20\'' ) -> the ratio (50, 48, 240) or null.
@@ -1350,7 +1351,7 @@ export async function parsePdf( input, { page: number = 1 } = {} ) {
 	const stroked = paths.some( p => p.kind === 'stroke' );
 	if ( ! paths.length ) {
 
-		if ( images ) throw new PdfError( `page ${ number } has no vector linework: it's a scanned or raster drawing (${ images } image${ images === 1 ? '' : 's' }) — ${ NO_LINEWORK }` );
+		if ( images ) throw Object.assign( new PdfError( `page ${ number } has no vector linework: it's a scanned or raster drawing (${ images } image${ images === 1 ? '' : 's' }) — ${ NO_LINEWORK }` ), { scanned: true } );
 		throw new PdfError( `page ${ number } has no vector linework — ${ NO_LINEWORK }` );
 
 	}
