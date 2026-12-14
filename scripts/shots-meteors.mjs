@@ -12,7 +12,9 @@ const require = createRequire( import.meta.url );
 const [ out = 'meteor-shots', at = '49.30,-123.14', when = '2026-12-14T10:00:00Z', heading = '180' ] = process.argv.slice( 2 );
 const PORT = 5598;
 mkdirSync( out, { recursive: true } );
-const vite = await startVite( PORT, process.env.REAL ? { GOOGLE_API: process.env.google_api ?? process.env.GOOGLE_API ?? '' } : {}, 'vite.drive.config.js' );
+let vite = null;
+process.on( 'exit', () => vite?.stop() );
+vite = await startVite( PORT, process.env.REAL ? { GOOGLE_API: process.env.google_api ?? process.env.GOOGLE_API ?? '' } : {}, 'vite.drive.config.js' );
 const { chromium } = require( 'playwright' );
 const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 const page = await browser.newPage( { viewport: { width: 1280, height: 720 } } );
@@ -30,12 +32,12 @@ await page.goto( `http://127.0.0.1:${ PORT }/?at=${ at }&heading=${ heading }&na
 await page.waitForFunction( () => window.drive?.mode === 'globe' || window.drive?.mode === 'driving', null, { timeout: 90000 } );
 if ( await page.evaluate( () => window.drive.mode ) === 'globe' ) {
 
-	await page.waitForFunction( () => ! window.drive.globe.flight, null, { timeout: 90000 } );
+	await page.waitForFunction( () => window.drive && ! window.drive.globe.flight, null, { timeout: 90000 } );
 	await page.locator( '.pin-card .go' ).click();
 
 }
 
-await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 180000 } );
+await page.waitForFunction( () => window.drive?.mode === 'driving', null, { timeout: 180000 } );
 await page.evaluate( () => document.querySelector( '#drive-ui .keys' )?.setAttribute( 'hidden', '' ) );
 await page.waitForTimeout( Number( process.env.SETTLE ?? 8000 ) );
 console.log( await page.evaluate( () => ( { chip: document.querySelector( '#drive-ui .meteor-chip' ).textContent, far: window.drive.camera.far } ) ) );
