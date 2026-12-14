@@ -21,6 +21,8 @@ import { createShips } from './ships.js';
 import { createSatellites } from './satellites.js';
 import { createSatelliteSwarm } from './satellite-swarm.js';
 import { createAurora } from './aurora.js';
+import { createMeteors } from './meteors.js';
+import { FIREBALL } from './meteor-rules.js';
 import { darkness } from './sky-rules.js';
 import { createEvents } from './events.js';
 import { STORM_CHASE_COINS, chaseWords } from './events-rules.js';
@@ -1716,6 +1718,20 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// The spacecraft round Mars and the Moon, on their globes (orbiters.js).
 	const orbiters = createOrbiters( { scene, camera, labels: $( 'globe-ui' ).querySelector( '.event-marks' ), material: satellites.points.material } );
 	const aurora = createAurora( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.aurora-chip' ) } );
+	// Meteors, for everyone (meteors.js): the real showers' (the Geminids in mid December...) from their
+	// radiants where they are tonight, and the sporadic ones, in the dark; a shower's fireball seen while
+	// driving gives a boost rush (speed only), never in a challenge's run.
+	const meteors = createMeteors( {
+		scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.meteor-chip' ),
+		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		onFireball: name => {
+
+			driver.rush( FIREBALL.rush );
+			screens.toast( `☄️ A ${ name ? name.replace( /s$/, '' ) : 'meteor' } fireball! Boost rush: free, faster boost for ${ FIREBALL.rush } s`, 4000 );
+			stats.add( 'meteor', 'fireball' );
+
+		},
+	} );
 	// What's happening on the Earth now, for everyone (events.js: the past day's earthquakes and the
 	// tropical storms and the coming rocket launches, marked on the globe and told of while driving;
 	// fires.js: wildfires' smoke near the car; launches.js: a launch flown up the sky at its time).
@@ -4342,6 +4358,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			satelliteSwarm.update( dt, { on: earthHere && state.mode === 'globe' } );
 			orbiters.update( dt, { world, body: body(), globe: state.mode === 'globe' && offEarth() && skyWanted } );
 			aurora.update( dt, { on: earthHere, dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG, height: carto.height }, counting } );
+			meteors.update( dt, { on: earthHere && state.mode !== 'globe', dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG }, counting } );
 
 		}
 
@@ -4596,7 +4613,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Live planes and the open sea's live waves (planes.js, waves.js).
 		livePlanes, liveWaves, realShips,
 		// The live night sky (satellites.js, aurora.js).
-		satellites, satelliteSwarm, aurora,
+		satellites, satelliteSwarm, aurora, meteors,
 		// Earthquakes, storms, wildfires and rocket launches (events.js, fires.js, launches.js).
 		earthEvents, wildfires, rocketLaunches, orbiters,
 		// Rocket mode's flight while one's on (rocket.js), its picker, and the way to launch one.
