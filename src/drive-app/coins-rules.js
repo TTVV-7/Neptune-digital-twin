@@ -13,7 +13,9 @@
 //
 // Tom's numbers (2026-12-10): about 10 coins a minute of driving, +20 a new area, +20 a
 // Discovery, +50 a start spot; a bonus Earth drive 300 coins, raised to 2,000 on 2026-12-11 so it's a real goal and never
-// beats a day pass (still one bonus a day an address);
+// beats a day pass, and to 3,000 on 2026-12-14 (Tom: coins shouldn't be an easy way round the pass;
+// about 5 hours of driving, 3 and a bit with the pass's 1.5 times)
+// (still one bonus a day an address);
 // the garage's decorations 50 to 400; Garage looks the level track unlocks bought early for 100 to
 // 400 (the pass's own stay the pass's).
 
@@ -41,7 +43,7 @@ export function coinText( coins ) {
 // coins can't add to the Maps bill past what the caps allow. At most DRIVES_HELD bought and not yet
 // taken, so nobody spends all they have on drives they can't use for weeks.
 export const EARTH_DRIVE = 'earth-drive';
-export const DRIVE_PRICE = 2000;
+export const DRIVE_PRICE = 3000;
 export const DRIVES_HELD = 3;
 
 // The garage's decorations (home-garage.js draws each one it has): bought once each.
