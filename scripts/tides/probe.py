@@ -1,43 +1,32 @@
-# Saves what the dev container can't fetch: NOAA sea ice samples from CoastWatch's ERDDAP (and a
-# search of it), NOAA CO-OPS tide predictions to check the page's sums against, and NOAA's harmonic
-# constants for every US tide station (public domain), for the places EOT20's grid is too coarse.
-import json, os, sys, time, urllib.request
+# Checks which NOAA sea ice servers answer from outside (the dev container can't reach them),
+# and saves small samples to build the Worker's parser against.
+import os, sys, time, urllib.request
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-log = open(os.path.join(out, 'probe.log'), 'w')
-def get(url, timeout=120):
-	req = urllib.request.Request(url, headers={ 'User-Agent': 'worlddrive.app (tides build)' })
+log = open(os.path.join(out, 'probe-ice.log'), 'w')
+def get(url, timeout=60):
+	req = urllib.request.Request(url, headers={ 'User-Agent': 'worlddrive.app (sea ice build)' })
 	return urllib.request.urlopen(req, timeout=timeout).read()
-def save(name, url):
+def save(name, url, keep=200000):
+	t = time.time()
 	try:
-		body = get(url); open(os.path.join(out, name), 'wb').write(body); print(name, len(body), file=log)
+		body = get(url); open(os.path.join(out, name), 'wb').write(body[:keep])
+		print(name, 'ok', len(body), 'bytes', round(time.time() - t, 1), 's', url, file=log)
 	except Exception as e:
-		print(name, 'failed', url, e, file=log)
-E = 'https://coastwatch.pfeg.noaa.gov/erddap'
-save('erddap-search-oisst.csv', E + '/search/index.csv?page=1&itemsPerPage=200&searchFor=oisst')
-save('erddap-search-ice.csv', E + '/search/index.csv?page=1&itemsPerPage=200&searchFor=sea%20ice%20concentration')
-for ds in ('ncdcOisst21NrtAgg', 'ncdcOisst21NrtAgg_LonPM180', 'ncdcOisst21Agg', 'ncdcOisst21Agg_LonPM180'):
-	save(f'ice-info-{ds}.csv', f'{E}/info/{ds}/index.csv')
-	save(f'ice-global-{ds}.asc', f'{E}/griddap/{ds}.asc?ice%5B(last)%5D%5B(0.0)%5D%5B(-89.875):4:(89.875)%5D%5B(0.125):4:(359.875)%5D')
-	save(f'ice-baltic-{ds}.json', f'{E}/griddap/{ds}.json?ice%5B(last)%5D%5B(0.0)%5D%5B(63.0):(65.0)%5D%5B(21.0):(23.0)%5D')
-	save(f'ice-hudson-{ds}.json', f'{E}/griddap/{ds}.json?ice%5B(last)%5D%5B(0.0)%5D%5B(59.0):(61.0)%5D%5B(273.0):(275.0)%5D')
-# NOAA CO-OPS: every harmonic station's constants (MSL-relative amplitudes, Greenwich phases).
-try:
-	stations = json.loads(get('https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=harcon'))['stations']
-	print('harcon stations', len(stations), file=log)
-	harcons = {}
-	WANT = { 'M2', 'S2', 'N2', 'K2', 'K1', 'O1', 'P1', 'Q1', 'M4' }
-	for i, s in enumerate(stations):
-		try:
-			h = json.loads(get(f"https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/{s['id']}/harcon.json?units=metric", 30))
-			cons = { c['name']: [c['amplitude'], c['phase_GMT']] for c in h.get('HarmonicConstituents', []) if c['name'] in WANT }
-			if len(cons) == len(WANT): harcons[s['id']] = { 'name': s.get('name'), 'lat': s['lat'], 'lng': s['lng'], 'cons': cons }
-		except Exception as e:
-			print('harcon', s['id'], 'failed', e, file=log)
-		if i % 100 == 0: log.flush()
-	json.dump(harcons, open(os.path.join(out, 'noaa-harcons.json'), 'w'), separators=(',', ':'))
-	print('harcons kept', len(harcons), file=log)
-except Exception as e:
-	print('harcon list failed', e, file=log)
-for st in ('9447130', '9414290', '8443970', '9455920', '1612340', '9449424', '9449880', '9444900'):
-	save(f'noaa-{st}.json', f'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=worlddrive&begin_date=20261214&end_date=20261217&datum=MSL&station={st}&time_zone=gmt&units=metric&interval=h&format=json')
+		print(name, 'failed', round(time.time() - t, 1), 's', url, e, file=log)
+	log.flush()
+P = 'https://psl.noaa.gov/thredds/dodsC/Datasets/noaa.oisst.v2.highres/icec.day.mean.2026.nc'
+save('psl-icec.dds', P + '.dds')
+save('psl-icec.das', P + '.das')
+save('psl-icec-time.ascii', P + '.ascii?time')
+save('psl-icec-global.ascii', P + '.ascii?icec%5B340:1:340%5D%5B0:4:719%5D%5B0:4:1439%5D', 3000000)
+save('psl-icec-baltic.ascii', P + '.ascii?icec%5B340:1:340%5D%5B612:620%5D%5B84:92%5D')
+N = 'https://www.ncei.noaa.gov/thredds'
+save('ncei-catalog.xml', N + '/catalog/OisstBase/NetCDF/V2.1/AVHRR/202612/catalog.xml')
+save('ncei-day.dds', N + '/dodsC/OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261212_preliminary.nc.dds')
+save('ncei-day-baltic.ascii', N + '/dodsC/OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261212_preliminary.nc.ascii?ice%5B0%5D%5B0%5D%5B612:620%5D%5B84:92%5D')
+save('ncei-access-list.html', 'https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/202612/')
+for host in ('https://coastwatch.pfeg.noaa.gov', 'https://upwell.pfeg.noaa.gov', 'https://psl.noaa.gov', 'https://www.ncei.noaa.gov'):
+	save('erddap-' + host.split('//')[1] + '.json', host + '/erddap/griddap/ncdcOisst21NrtAgg.json?ice%5B(last)%5D%5B(0.0)%5D%5B(63.0):(64.0)%5D%5B(21.0):(22.0)%5D')
+save('nsidc-g02135.html', 'https://noaadata.apps.nsidc.org/NOAA/G02135/north/daily/geotiff/2026/12_Dec/')
+save('nsidc-g10016.html', 'https://noaadata.apps.nsidc.org/NOAA/G10016_V3/CDR/daily/2026/')
 log.close()
