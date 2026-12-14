@@ -28,6 +28,8 @@ jobs:
           find /tmp/eot20 | head -80
       - name: Probe sea ice and NOAA tides
         run: python scripts/tides/probe.py scripts/tides/out || true
+      - name: NOAA harmonic constants
+        run: python scripts/tides/harcons.py scripts/tides/out 2>&1 | tail -5 || true
       - name: Build tiles
         if: hashFiles('drive/public/tides/index.json') == ''
         run: python scripts/tides/make-tides.py /tmp/eot20 drive/public/tides scripts/tides/out 2>&1 | tee scripts/tides/out/build.log
