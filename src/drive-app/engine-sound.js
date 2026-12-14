@@ -411,9 +411,12 @@ export function createEngineSound( { enabled = true } = {} ) {
 			const road = wheelsDown && ! d.floats ? Math.min( 1, share ) : 0;
 			ease( n.road.gain.gain, road * 0.32 * muffle );
 			ease( n.road.filter.frequency, 140 + 260 * Math.min( 1, share ) );
+			// At full boost the wind swells and opens up (the rush, screen-fx.js), as it does past an
+			// open window: louder and brighter, without a hiss.
+			const rush = air * Math.min( 1, d.effects?.rush ?? 0 );
 			const wind = air * Math.min( 1, ( speed / 55 ) ** 2 ) * ( wheelsDown ? 0.7 : 1 );
-			ease( n.wind.gain.gain, wind * 0.4 );
-			ease( n.wind.filter.frequency, 350 + 1400 * Math.min( 1, speed / 70 ) );
+			ease( n.wind.gain.gain, wind * 0.4 * ( 1 + 0.6 * rush ) );
+			ease( n.wind.filter.frequency, 350 + 1400 * Math.min( 1, speed / 70 ) + 900 * rush );
 			// The booster: a roar while it fires (and in overdrive).
 			const roar = d.firing ? 0.6 + 0.4 * ( d.warp ?? 0 ) : d.boost ? 0.35 : 0;
 			ease( n.roar.gain.gain, roar * 0.45 * ( air > 0 ? 1 : 0.4 ), roar ? 0.04 : 0.25 );
