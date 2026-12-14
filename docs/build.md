@@ -35,6 +35,64 @@ Alongside it, in search and in the sitemap (`drive/site/build-pages.js`, written
   this document has it: steps, questions (`FAQPage`), links to each other, the library and Build.
   They share `og/build.png`.
 
+### Touching library models up in Blender (December 2026)
+
+Items the nightly asset hunt builds in code (a module registered in `src/procedural.js`) are baked
+to `.glb` and touched up in headless Blender before they ship, and the hunt's downloaded models get
+a lighter pass. One command does an item end to end:
+
+```sh
+npm run touchup -- <id> [<id> ...] --compare /tmp/compare
+```
+
+For an item built in code it:
+1. **bakes** it (`scripts/bake-procedural.mjs`): builds it in headless Chromium against the dev
+   server, as the app does, and writes it with three's `GLTFExporter`: real size in metres, front
+   facing -Z, standing on y = 0, its materials, colours and drawn signs as they are;
+2. **touches it up** in Blender (`scripts/blender-touchup.py`, the `bpy` module, no GUI): merge by
+   distance; a one-segment bevel on hard edges (over 40°) sized to each part (8 % of its thickness,
+   at most 2 cm or a fifth of its smallest side; parts thinner than that stay square), skipping
+   faces pressed flat against another part, so stripes and stacked parts don't get grooves; smooth
+   by angle (50°) with a Weighted Normal modifier using the bevel's face strengths, so flat faces
+   stay flat, edges catch the light and tanks, wheels and pipes shade smoothly; roughness pulled into
+   a range by what a plain material looks like (steel, paint, rubber, concrete, timber; textured,
+   glowing and see-through ones left alone); UV maps dropped where nothing uses them;
+3. **compresses** it as `add-asset` does (`scripts/library-files.mjs`: meshopt, WebP textures);
+   the build stops if its size changed;
+4. writes `public/library/<id>.glb`, a thumbnail drawn as the sidebar draws built-in items
+   (`thumbs/<id>.webp`), and its `library.json` entry with the same id, name, category, keywords
+   and size, `front: '-z'`, `scale: 1`, `own` and `baked: { from: 'src/<module>.js' }` (plus
+   `blender` if options were passed). `src/library.js` lists that file instead of building the
+   item; its builder stays, so running `touchup` again re-bakes it, and layouts saved with the built
+   item load the file (`layout.js` resolves by library id).
+
+A downloaded model (one with a `source`) gets `--light` instead: loose vertices and edges dropped,
+exactly coincident vertices merged, its authored normals kept (smoothed by angle where it had
+none), only untextured materials adjusted, its textures, tangents and credit kept, and "touched up
+in Blender (normals, materials, cleanup)" added to `source.changes`, so `CREDITS.md` says so.
+
+`--compare <dir>` writes `<dir>/<id>.png`: before and after from the front, the side, three-quarters
+and close up, beside the 1.75 m worker, lit as the site is. **Look at every one**: keep what looks
+better or the same; if it's worse (facing, colours, shading, a bevel blown out on a thin part), try
+`--blender "--bevel-max 0.01"` or `--blender "--no-bevel"`, or leave the item built in code (`git
+checkout` its files and entry). `--dry` writes only the comparisons (and the work files, in
+`--work`, by default `$TMPDIR/touchup`). Then `npm run make-build-catalog`.
+
+Not baked, and refused by `touchup` (`KEEP_IN_CODE` in `scripts/touchup.mjs`, and anything with a
+`rowLength`): runs and rows whose pieces share joints or are laid as routes (the acoustic barrier
+fence, cable troughing and trench drain runs), and items tried and found worse (the waste
+segregation bays: their painted signs washed out). A downloaded model that comes out more than 5%
+bigger is kept as downloaded unless `--force` (the standard motorcycle: Blender's tangents split
+its vertices). Things with a `kind` (tower cranes, rows themselves,
+flatten areas) aren't library models at all. **New hunt items go through it**: after an item's
+module is in, `npm run touchup -- <its ids> --compare <dir>`, look, keep.
+
+Setup, once: `python3.13 -m venv ~/.venvs/bpy && ~/.venvs/bpy/bin/pip install bpy` (bpy 5.3.x is
+built for Python 3.13, and is about 1 GB installed); `touchup` finds it there, or set
+`BLENDER_PYTHON` to its python. The Blender step alone: `python scripts/blender-touchup.py in.glb
+out.glb [--light] [--bevel-max 0.02] [--no-bevel] [--report r.json]`; the bake alone: `node
+scripts/bake-procedural.mjs <id> --out dir`.
+
 `npm run test:build-seo` checks them all. Everything else of Build stays out of search (noindex,
 not in the sitemap): the editor (`/build/app/`), the account page and the legal pages.
 

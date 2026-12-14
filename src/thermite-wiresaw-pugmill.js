@@ -4,6 +4,10 @@ import { conveyor, tracks } from './heavy-civil.js';
 import { truck } from './road-plant.js';
 import { RAIL_TOP, RAIL_X, trackParts } from './site-extras.js';
 
+// Baked: these items are served from public/library as .glb files baked from this code and touched
+// up in Blender (npm run touchup -- <id>; the library.json entry's `baked` field points back here).
+// After changing one of them here, run that again so the library copy matches.
+//
 // More pieces the library was missing, built in code at real sizes (no brands): an aluminothermic
 // rail weld being made on a length of track; a diamond wire saw cutting a concrete pier and a wall
 // saw on its track cutting a door opening; a hydrodemolition robot with its pump container; a
