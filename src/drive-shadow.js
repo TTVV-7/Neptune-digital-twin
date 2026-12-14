@@ -1,22 +1,24 @@
 import { DataTexture, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, RGBAFormat, Vector3 } from 'three';
 
-// A soft shadow on the ground under the vehicle while it's driven (World Drive's feel, with the
+// A soft dark patch on the ground under the vehicle while it's driven (World Drive's feel, with the
 // Driver's effects): Google's 3D tiles are drawn as photographed and nothing casts a shadow on them,
-// so without one a car looked pasted on, floating over the road. A dark, soft-edged rounded patch the
-// size of its box, laid on the ground under its middle: tilted with it while it's on the ground,
-// level (turned only) once it leaves it, fading and spreading as it goes up, gone by FADE_TOP m.
-// One quad and one small texture made in code: nothing to load, no rays of its own (drive.js keeps
-// `underfoot`, the ground its wheels looked for this step).
+// so without one a car looked pasted on, floating over the road. Since 2026-12-14 the sun casts the
+// vehicle's real shadow (drive-sun-shadow.js), and this is only what's left under it whatever the
+// sun does: the sky's light shut out under the body, close to the ground (on a grey day, at night or
+// in a building's shade, all the shadow there is). The size of its box, laid on the ground under its
+// middle: tilted with it while it's on the ground, level (turned only) once it leaves it, fading and
+// spreading as it goes up, gone by FADE_TOP m. One quad and one small texture made in code: nothing to
+// load, no rays of its own (drive.js keeps `underfoot`, the ground its wheels looked for this step).
 
 // How dark it is on the ground (0..1), how far up (m) it has faded out, and how much wider it is by then.
-const DARK = 0.6;
-const FADE_TOP = 14;
-const SPREAD = 0.6;
+const DARK = 0.5;
+const FADE_TOP = 4;
+const SPREAD = 0.8;
 // Lifted off the ground (m), as skid marks are, so the map's bumps don't swallow it.
 const LIFT = 0.06;
 // Bigger than the box by this much (its soft edge is outside the body), shorter across than along.
-const WIDE = 1.7;
-const LONG = 1.45;
+const WIDE = 1.35;
+const LONG = 1.2;
 const SIZE = 64;
 
 const UP = new Vector3( 0, 1, 0 );

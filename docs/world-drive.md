@@ -668,8 +668,26 @@ off unless a test asks for it (`window.worldDriveMusicTest`, as the music).
 Google's tiles are drawn as photographed and nothing casts a shadow on them, so the car looked
 pasted on. Now a soft, dark, rounded patch the size of its box lies on the ground under it
 (src/drive-shadow.js): tilted with it on the ground, level once it leaves it, fainter and wider the
-higher it goes, gone by 14 m up; none for the hovercraft on water. One quad, no rays of its own
-(it uses the ground the wheels already found, the Driver's `underfoot`).
+higher it goes, gone by 4 m up; none for the hovercraft on water. One quad, no rays of its own
+(it uses the ground the wheels already found, the Driver's `underfoot`). Since 2026-12-14 that's
+only the sky's light shut out under the body; the sun casts the real shadow:
+
+- **The sun's shadow** (src/drive-sun-shadow.js): each frame the vehicle alone is drawn from the
+  sun (an orthographic camera down the sun's way, just big enough round it) into a small depth
+  picture (1024², 512² on a phone). Google's tiles (`patchTileShadow`, as each loads) and the other
+  worlds' ground (body.js's shader) look themselves up in it: the vehicle's own shape, where the
+  sun puts it (long and off to one side at sunset, up a kerb, detached under a jump, a plane's far
+  below), sharp at the wheels and softer the further the ground is from what casts it (the sun is
+  half a degree across: the penumbra grows ~1 cm per metre). 12 + 16 looks a point (8 + 12 on a
+  phone), only on the ground in the picture's column; nothing else is drawn twice.
+- **How strong**: on another world, as strong as its sun (body.js takes it off the sun's light
+  only: black on the Moon); on the Earth the photographed ground darkens to about 40% and a little
+  bluer, times the time of day (none at night) and the live weather (`weather.direct`: none under
+  a cloud's shadow or overcast).
+- **The car in the shade** (main.js's `sunShadows`): Google's tiles are photographed with their
+  shadows in them, so a car driven into a building's shade kept the full sun. Every 0.12 s one ray
+  goes from the car toward the sun (220 m, Google's tiles only); blocked, the sun's light on the car
+  eases down to 22% (the sky's stays) and its own sun shadow goes.
 
 With **Camera effects** on: the view widens with speed, by up to 7° (from 40 km/h, all of it by
 220 km/h; overdrive's widening on top), and a faint buzz runs through the chase view on the road,

@@ -28,6 +28,7 @@ import {
 	Vector4,
 } from 'three';
 import { Ellipsoid } from '3d-tiles-renderer';
+import { sunShadowGlsl, sunShadowUniforms } from '../drive-sun-shadow.js';
 import { useFastRaycast } from '../raycast.js';
 import { createGround, noise } from './body-height.js';
 import { groundTile, GROUND_TEXELS, marsTile } from './moon-ground.js';
@@ -1160,6 +1161,8 @@ function makeMaterial( look, world ) {
 			lensLow: { value: 0 },
 			lensHigh: { value: 1 },
 			lensStep: { value: 1000 },
+			// The vehicle's shadow from the sun (drive-sun-shadow.js).
+			...sunShadowUniforms,
 		},
 		vertexShader: /* glsl */ `
 			attribute vec3 worldDir;
@@ -1215,6 +1218,7 @@ function makeMaterial( look, world ) {
 			varying float vShade;
 			#include <common>
 			#include <logdepthbuf_pars_fragment>
+			${ sunShadowGlsl() }
 
 			vec4 triplanar4( vec3 p, vec3 w ) {
 				return texture2D( grit, p.yz ) * w.x + texture2D( grit, p.zx ) * w.y + texture2D( grit, p.xy ) * w.z;
@@ -1317,7 +1321,8 @@ function makeMaterial( look, world ) {
 				float mu0 = max( dot( n, sun ), 0.0 );
 				float mu = max( dot( n, view ), 0.0 );
 				float dust = 2.0 * mu0 / ( mu0 + mu + 1e-3 );
-				vec3 light = mix( mu0, min( dust, 1.6 ), lommel ) * sunLight + ambient;
+				// (Where the vehicle hides the sun, only the light from all round.)
+				vec3 light = mix( mu0, min( dust, 1.6 ), lommel ) * sunLight * ( 1.0 - ssShadow( vWorld ) * ssInfo.x ) + ambient;
 				vec3 colour = albedo * light;
 				if ( hazeHalf > 0.0 ) colour = mix( colour, haze.rgb, ( 1.0 - exp2( - distance / hazeHalf ) ) * haze.w );
 				gl_FragColor = vec4( colour, 1.0 );
