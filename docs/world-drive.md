@@ -93,6 +93,7 @@ address, and the construction app is unchanged by it.
 | R | Stuck? Back on the road a few metres on (on water too). As a plane: a whole roll, a loop with Space, an outside loop with Shift ([Plane tricks](#plane-tricks)) |
 | C | Chase or driver's-seat camera |
 | Wheel | Chase camera nearer or farther |
+| Drag the mouse (swipe on a phone) | Look around: turns the view round your ride without steering it ([Looking around](#looking-around)) |
 | M | Back to the globe; on the globe, the [worlds](#picking-a-world-the-orrery) (and M again closes them) |
 | L | On another world, colour the ground by its real measured height ([Data lens](#data-lens)) |
 | H | Horn, for those [driving with you](#driving-with-others) (only while that's on) |
@@ -170,6 +171,18 @@ Hit something (a wall, a building, a parked car, a barrier) and you don't stop: 
   the **DRIFT** chip and button fill with the mini-turbo's charge in its colour (yellow, then teal,
   then pink after 0.7, 1.5 and 2.5 s). Let go for a short, strong boost. Space held before you
   steer waits for the steering rather than hopping; a quick tap hops.
+
+### Looking around
+
+Drag the mouse over the view (the left or the right button), or swipe across it on a phone, and the
+view turns round your ride: right for right, up for up, all the way round and from about 55° above
+to 25° below. It only looks: the car (or the plane) goes on as you were driving it. The chase camera
+swings round the car, keeping clear of walls as it always does; from the driver's seat (C) it's a
+turn of the head. Let go and it stays where you put it while you're stopped, so a stop can be
+looked round; once you're moving (a plane always is) it waits a second, then swings back behind in
+about a second more. C snaps it straight back. On a phone only a swipe on the view itself looks:
+the driving buttons and the plane's stick keep their own fingers, so a thumb can steer or fly while
+the other looks. (src/drive-app/look.js, drive.js's `lookBy`.)
 
 ### Plane mode
 
