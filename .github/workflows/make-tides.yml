@@ -11,7 +11,7 @@ permissions:
 jobs:
   tides:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with: { ref: claude/project-thread-l6vmdh }
@@ -19,6 +19,7 @@ jobs:
         with: { python-version: '3.11' }
       - run: pip install numpy netCDF4 scipy
       - name: Download EOT20
+        if: hashFiles('drive/public/tides/index.json') == ''
         run: |
           curl -sSL --retry 4 -o /tmp/eot20.zip https://www.seanoe.org/data/00683/79489/data/85762.zip
           ls -la /tmp/eot20.zip
@@ -28,6 +29,7 @@ jobs:
       - name: Probe sea ice and NOAA tides
         run: python scripts/tides/probe.py scripts/tides/out || true
       - name: Build tiles
+        if: hashFiles('drive/public/tides/index.json') == ''
         run: python scripts/tides/make-tides.py /tmp/eot20 drive/public/tides scripts/tides/out 2>&1 | tee scripts/tides/out/build.log
       - name: Commit
         if: always()
