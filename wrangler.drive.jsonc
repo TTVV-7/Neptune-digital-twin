@@ -149,6 +149,9 @@
 		// lookup every 15 minutes for everyone.
 		"LAUNCHES_DAILY_CAP": "200",
 		"ORBITERS_DAILY_CAP": "60",
+		// Real sea ice (worker/drive/sea-feeds.js): NOAA's daily OISST sea ice (public domain), one
+		// lookup every 6 hours for the globe and one a 1° cell every 6 hours where people drive.
+		"SEAICE_DAILY_CAP": "600",
 		// Google AdSense (docs/world-drive.md, "Ads"): one banner on the globe, never while driving and
 		// never for a supporter. ADSENSE_CLIENT is the publisher id, "ca-pub-" and 16 digits (public);
 		// empty, no ads at all: nothing about them is loaded or shown, and /ads.txt is a 404.

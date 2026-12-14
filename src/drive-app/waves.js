@@ -70,6 +70,8 @@ const uniforms = {
 	wvSky: { value: new Vector3( 0.6, 0.75, 0.9 ) },
 	// x how much day (0..1), y the foam, z the sea's height (m), w the glitter's strength.
 	wvLook: { value: new Vector4( 1, 0, 0, 1 ) },
+	// How much of the sea is ice (seaice.js's concentration, 0..1).
+	wvIce: { value: 0 },
 };
 
 const SUM = `
@@ -111,7 +113,7 @@ const VERTEX = `
 		vec3 shift;
 		vec2 slope;
 		wvWaves( transformed.xz, 0.0, distance( transformed.xz, wvCar.xy ), shift, slope );
-		wvWorld = transformed;
+		wvWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
 		wvLift = shift.z;
 		transformed += vec3( shift.x, shift.z, shift.y );
 	}`;
@@ -123,6 +125,7 @@ const FRAGMENT_DECLARE = `
 	uniform vec3 wvSunColour;
 	uniform vec3 wvSky;
 	uniform vec4 wvLook;
+	uniform float wvIce;
 	uniform vec4 dnBeam;
 	uniform vec3 dnAhead;
 	float wvHash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
@@ -165,6 +168,21 @@ const FRAGMENT = `
 		// Foam on the crests in a fresh breeze, broken up by the picture's mottling.
 		float foam = wvLook.y * smoothstep( 0.55, 0.95, crest ) * smoothstep( 0.35, 0.8, wvNoise( wvWorld.xz * 0.35 + vec2( t * 0.3, 0.0 ) ) * 0.6 + crest * 0.4 );
 		colour = mix( colour, vec3( 0.85, 0.9, 0.92 ) * ( 0.08 + 0.92 * day ), foam * 0.8 );
+		// Sea ice (seaice.js's): floes of it, as much of the sea as the ice's concentration there,
+		// snow on them, their edges dark, the open water between them black; all of it at full cover.
+		float iceHere = 0.0;
+		if ( wvIce > 0.001 ) {
+			vec2 p = wvWorld.xz * 0.035;
+			float floe = wvNoise( p ) * 0.6 + wvNoise( p * 2.7 + 13.1 ) * 0.3 + wvNoise( p * 9.0 ) * 0.1;
+			// (The noise is about 0.2 to 0.8: scaled so the share of floes is the concentration.)
+			float cut = mix( 0.18, 0.82, wvIce );
+			iceHere = max( 1.0 - smoothstep( cut - 0.012, cut + 0.012, floe ), smoothstep( 0.9, 0.98, wvIce ) );
+			float crack = smoothstep( 0.0, 0.03, abs( floe - cut ) ) * ( 1.0 - smoothstep( 0.9, 0.98, wvIce ) ) + smoothstep( 0.9, 0.98, wvIce ) * smoothstep( 0.0, 0.01, abs( wvNoise( p * 5.0 ) - 0.5 ) );
+			vec3 snow = mix( vec3( 0.72, 0.8, 0.88 ), vec3( 0.93, 0.96, 1.0 ), wvNoise( wvWorld.xz * 0.5 ) * 0.7 + wvNoise( wvWorld.xz * 2.1 ) * 0.3 );
+			snow *= mix( 0.6, 1.0, crack );
+			float lit = 0.06 + 0.94 * day;
+			colour = mix( colour * ( 1.0 - 0.5 * wvIce ), snow * lit, iceHere );
+		}
 		// The headlights at night (daylight.js's beam, as on the road): the water ahead lit, its
 		// crests and foam brightest, and their glitter where the waves face back at the car.
 		if ( dnBeam.w > 0.0 ) {
@@ -188,7 +206,8 @@ const FRAGMENT = `
 			float sparkle = smoothstep( 0.55, 0.9, wvNoise( wvWorld.xz * 2.3 + vec2( t * 0.7, - t * 0.5 ) ) );
 			vec3 water = mix( ${ vec( DEEP ) }, ${ vec( SHALLOW ) }, 0.3 + crest * 0.5 );
 			vec3 warm = vec3( 1.0, 0.93, 0.8 );
-			colour += ( water * warm * glow * 0.35 + warm * ( shine * 1.6 + sparkle * shine * 3.0 + sparkle * 0.06 ) + warm * foam * 0.4 ) * beam * dnBeam.w;
+			colour += ( water * warm * glow * 0.35 + warm * ( shine * 1.6 + sparkle * shine * 3.0 + sparkle * 0.06 ) + warm * foam * 0.4 ) * beam * dnBeam.w * ( 1.0 - iceHere );
+			colour += vec3( 1.0, 0.93, 0.8 ) * vec3( 0.75, 0.82, 0.9 ) * beam * dnBeam.w * iceHere * 0.6;
 		}
 		outgoingLight = colour;
 	}
@@ -228,6 +247,10 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 	let shown = STILL.map( w => ( { ...w } ) );
 	let from = shown.map( w => ( { ...w } ) );
 	let to = shown;
+	// The waves as they are under the sea ice there is (seaice.js's: it smothers them), as the
+	// surface is drawn and ridden.
+	let felt = shown;
+	let ice = 0;
 	let eased = 1;
 	// (storm: events.js's stormHere round the car, or null, and stormKey what it was last used as.)
 	let state = { sea: null, cell: null, at: 0, asking: false, words: '', storm: null, stormKey: '', stormSea: false };
@@ -256,7 +279,7 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 		// from a trough under it (a vehicle down between big waves) still meets it; what it meets is
 		// kept only from where the ray really starts, out to as far as it goes.
 		const { ray } = raycaster;
-		const rise = shown.reduce( ( sum, w ) => sum + w.amp, 0 ) + 0.5;
+		const rise = felt.reduce( ( sum, w ) => sum + w.amp, 0 ) + 0.5;
 		const back = ray.direction.y < - 0.3 ? rise / - ray.direction.y : 0;
 		const start = ray.origin.clone();
 		const far = raycaster.far;
@@ -283,7 +306,7 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 			const near = 1 - MathUtils.smoothstep( Math.hypot( hit.point.x - car.x, hit.point.z - car.y ), ...FADE );
 			if ( near > 0 ) {
 
-				const { y, sx, sz } = surfaceAt( shown, hit.point.x, hit.point.z, time );
+				const { y, sx, sz } = surfaceAt( felt, hit.point.x, hit.point.z, time );
 				hit.point.y += y * near;
 				if ( hit.face ) hit.face = { ...hit.face, normal: new Vector3( - sx * near, 1, - sz * near ).normalize() };
 
@@ -373,9 +396,11 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 		// Every frame on the Earth. dt (s); car: { lat, lon, x, z } (the vehicle, while driving; else
 		// null); sky: the sky's colour now (null at night); storm: events.js's stormHere round the car,
 		// or null (its sea taken again as its strength there changes by a tenth).
-		update( dt, { car, sky, storm = null } ) {
+		update( dt, { car, sky, storm = null, ice: cover = 0 } ) {
 
 			time += dt;
+			// (Eased: ice comes and goes over a few seconds as a floe's edge is crossed.)
+			ice += MathUtils.clamp( ( car ? cover : 0 ) - ice, - dt / 3, dt / 3 );
 			const here = car ? storm : null;
 			const key = here ? `${ here.storm[ 0 ] }:${ Math.round( here.strength * 10 ) }:${ Math.round( here.from / 15 ) }` : '';
 			if ( key !== state.stormKey ) {
@@ -404,7 +429,11 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 
 			}
 
-			shown.forEach( ( w, i ) => {
+			// (Pack ice all but stills the sea: a wave's height falls with the open water left.)
+			const damp = ( 1 - ice ) ** 2;
+			felt = damp < 1 ? shown.map( w => ( { ...w, amp: w.amp * damp } ) ) : shown;
+			uniforms.wvIce.value = ice;
+			felt.forEach( ( w, i ) => {
 
 				uniforms.wvWay.value[ i ].set( w.x, w.z, 2 * Math.PI / w.length, w.speed );
 				uniforms.wvAmp.value[ i ].set( w.amp, w.q );
@@ -451,7 +480,7 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 		},
 		get waves() {
 
-			return shown;
+			return felt;
 
 		},
 		// Whether the waves have eased all the way onto the last answer's (for tests).
@@ -463,7 +492,7 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 		// Where the water's surface is over ( x, z ) in the scene now (m over the still sea), for tests.
 		heightAt( x, z ) {
 
-			return surfaceAt( shown, x, z, time ).y;
+			return surfaceAt( felt, x, z, time ).y;
 
 		},
 

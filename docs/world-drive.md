@@ -2976,6 +2976,49 @@ Elsewhere there are none yet: there's no free live AIS for the rest of the world
 
 `npm run test:drive-ships` tests the Worker's half and the rules against a real answer off Helsinki (scripts/fixtures/ships-helsinki-2026-12-13.json); `node scripts/shots-ships.mjs <folder> [night]` takes pictures on the test pad.
 
+## Real tides and sea ice
+
+On the Earth the sea rises and falls with the real tide where you are, and freezes where it's really
+frozen today. Both are for everyone.
+
+- **Tides:** `src/drive-app/tides.js` works out the tide's height above mean sea level every second
+  from nine harmonic constituents (M2, S2, N2, K2, K1, O1, P1, Q1, M4: `tideAt` in
+  `src/drive-app/tide-rules.js`, with the Moon's and Sun's arguments and nodal factors for the
+  date), and the next highs and lows every 10 minutes (`turnsAfter`). The constituents come from
+  the EOT20 global ocean tide model (DGFI-TUM, CC BY 4.0, credited on the About page), at 1/8°:
+  `drive/public/tides/` holds a 5° tile (`<row>_<col>.bin`, "TID1", a sea mask, then each sea
+  point's nine A·cos G, A·sin G in mm) for every coast, and `coarse.bin` (1°) for the open ocean.
+  The page loads only the tile it's in. In the Salish Sea and other narrow waters the satellite
+  model's tide is too small, so near US tide gauges the tiles are fitted to NOAA's own harmonic
+  constants (public domain; `scripts/tides/calibrate.mjs`).
+  - The sea (`sea.js`'s `setTide`) is raised or lowered by it, eased at most 0.5 m a second. Where
+    Google's tiles have their own flat water near a coast, the sea is laid over it when the tide's
+    felt (a range over 0.15 m: `watchSurf` in `main.js`), so high tide floods over it; low tide can't
+    uncover Google's sea bed, so there the water just stays. The water never comes up under a
+    parked or driving vehicle on dry ground: it's held 0.3 m below the wheels (`tideSea`).
+  - A chip says it in the player's own clock: "Tide +1.8 m ↑ · high 3:12 PM".
+  - Lakes don't have a tide. Built by `scripts/tides/make-tides.py` from EOT20's NetCDF files.
+- **Sea ice:** `src/drive-app/seaice.js`. The globe has a white layer for the whole Earth's sea ice
+  every 1° (`GET /api/seaice`, asked every 3 hours). Driving near ice, the page asks for the 0.25°
+  points round its 1° cell (`GET /api/seaice?lat=&lon=`, every 30 minutes) and the sea under the
+  vehicle (`iceAt.points` in `ice-rules.js`, fading out 18 to 36 km from the last point with ice)
+  becomes loose floes, sea ice or pack ice in `waves.js`'s shader, and the waves die down under it.
+  A chip: "🧊 Pack ice · 97% frozen".
+  - **Source:** NOAA's daily OISST v2.1 sea ice concentration (from satellites' microwave sensing,
+    so the polar night doesn't hide it; NOAA data, public domain), from NOAA PSL's OPeNDAP server
+    (`worker/drive/sea-feeds.js`). The newest day is found from the year's file's description
+    (`latestIce`); in the new year's first days, the year before's.
+  - **Caching:** the whole Earth's once every 6 hours, and each 1° cell once every 6 hours, shared
+    by everyone (D1's `feed_cells`, feed `seaice`). If NOAA is down, last week's whole-Earth ice is
+    kept. `SEAICE_DAILY_CAP` (600) uncached lookups a UTC day, and the `LIVE_FEEDS` rate limit. Past
+    them, and on any failure, 204: no ice.
+- **Not used:** Canada's tide service (CHS) forbids commercial derivative use of its data, and NOAA
+  CoastWatch's ERDDAP copy of OISST (coastwatch.pfeg) didn't answer from outside in December 2026.
+
+Tested by `npm run test:tides` (the tide sums against NOAA's own tide tables, the tiles, the ice
+answers and the Worker over an in-memory D1) and `npm run test:tides-ui` (English Bay's tide and
+chip, dry ground staying dry, and the Gulf of Bothnia frozen, in the page).
+
 ## The night sky: satellites and the aurora
 
 Since 2026-12-11, on the Earth, everyone sees the real night sky's moving lights: the satellites going
