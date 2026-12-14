@@ -358,7 +358,7 @@ describe( 'World Drive on Phobos', () => {
 		assert.deepEqual( { ...here, gravity: 0, above: 0 }, {
 			world: 'phobos', place: 'phobos', name: 'Go-kart', gravity: 0, water: null, none: true, sea: false,
 			above: 0, stars: true, sky: false, rules: 0.9, dust: 0x6a625a, ceiling: WORLDS.phobos.plane.ceiling, top: WORLDS.phobos.plane.top,
-			grounds: [ 'phobos-terrain', 'hardware-colliders', 'boulder-colliders' ],
+			grounds: [ 'phobos-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders' ],
 		} );
 		const mars = await marsSeen( page );
 		assert.equal( mars.name, 'mars-in-the-sky' );
