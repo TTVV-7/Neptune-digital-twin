@@ -15,7 +15,7 @@ import { EARTH, FALLBACK, FREE_EARTH_DROPS, FREE_OFF_EARTH, MOON, OFF_EARTH, isW
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
-import { createDaylight, patchNight } from './daylight.js';
+import { createDaylight, now as dayNow, patchNight } from './daylight.js';
 import { createPlanes } from './planes.js';
 import { createSatellites } from './satellites.js';
 import { createAurora } from './aurora.js';
@@ -26,6 +26,8 @@ import { createFires } from './fires.js';
 import { createLaunches } from './launches.js';
 import { createOrbiters } from './orbiters.js';
 import { createWaves } from './waves.js';
+import { createTides } from './tides.js';
+import { createSeaIce } from './seaice.js';
 import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
 import { RUSH, storedCounts } from './find-rewards.js';
@@ -210,6 +212,11 @@ const SURF_EVERY = 1;
 const SURF_AHEAD = [ 0, 30 ];
 const SURF_OPEN = 40;
 const SURF_ABOVE = 0.3;
+// Where else watchSurf looks for the sea's water while there's a tide (tides.js): [ ahead, to the
+// right ] (m) of the vehicle.
+const SURF_SIDE = [ [ 0, 40 ], [ 0, - 40 ], [ 0, 90 ], [ 0, - 90 ] ];
+// The tide never brings the water nearer than this (m) under a vehicle on dry ground (tideSea).
+const TIDE_CLEAR = 0.3;
 // Riding the live waves (tiltOnWaves): the vehicle leans with their slope under it WAVE_TILT times
 // over (a real swell's is under a degree, too little to see), at most WAVE_TILT_MOST rad more, eased
 // in at WAVE_TILT_EASE a second. Whether it's on the sea's own surface is looked at every
@@ -1602,6 +1609,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		sea, lights, daylight, chip: $( 'drive-ui' ).querySelector( '.sea-chip' ), extremeBox: $( 'pause' ).querySelector( '.extreme-waves-toggle' ),
 		api: ( lat, lon ) => fetch( `/api/waves?lat=${ lat.toFixed( 3 ) }&lon=${ lon.toFixed( 3 ) }`, { credentials: 'same-origin' } ).then( res => res.status === 200 ? res.json() : null ),
 	} );
+	// Real tides (tides.js): the sea's water rises and falls with them (tideSea).
+	const tides = createTides( { chip: $( 'drive-ui' ).querySelector( '.tide-chip' ) } );
+	// Real sea ice (seaice.js): on the globe, and as floes on the sea round the vehicle.
+	const seaIce = createSeaIce( { earth, testEarth, patch: patchNight, chip: $( 'drive-ui' ).querySelector( '.ice-chip' ) } );
 	if ( supporter.on ) {
 
 		fillBuyArea( buyArea() );
@@ -3279,15 +3290,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// way is sheltered from it (feeds-rules.js's shelterOf).
 	function watchSurf( dt ) {
 
-		if ( offEarth() || ! driver.active || sea.shown || ! state.place || bare || ! liveWaves.sea ) return;
+		if ( offEarth() || ! driver.active || sea.shown || ! state.place || bare || ( ! liveWaves.sea && ! tides.felt ) ) return;
 		if ( ( surfWatch.in -= dt ) > 0 ) return;
 		surfWatch.in = SURF_EVERY;
 		const d = driver;
 		const rad = d.course * MathUtils.DEG2RAD;
-		for ( const ahead of SURF_AHEAD ) {
+		// (With a tide to see, the water beside the way too: a seawall, a beach driven along.)
+		for ( const [ ahead, side ] of tides.felt ? [ ...SURF_AHEAD.map( a => [ a, 0 ] ), ...SURF_SIDE ] : SURF_AHEAD.map( a => [ a, 0 ] ) ) {
 
-			const east = d.east + Math.sin( rad ) * ahead;
-			const north = d.north + Math.cos( rad ) * ahead;
+			const east = d.east + Math.sin( rad ) * ahead + Math.cos( rad ) * side;
+			const north = d.north + Math.cos( rad ) * ahead - Math.sin( rad ) * side;
 			const level = water.at( east, north, d.y + 2 );
 			if ( level === null || level === undefined ) continue;
 			const open = [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ].every( ( [ e, n ] ) => {
@@ -3316,6 +3328,38 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			return;
 
 		}
+
+	}
+
+	// Each frame: sea.js's water lifted or lowered by the real tide where the vehicle is (tides.js),
+	// eased so it creeps up a beach rather than jumps. Google's ground under the water's new height
+	// (a beach, a low street behind a dyke Google's tiles don't show) would come under it, so a
+	// vehicle on dry ground keeps TIDE_CLEAR m over it: there the water stops short (a vehicle on the
+	// water rides it up and down, and one driven up out of it is on dry ground again).
+	function tideSea( dt ) {
+
+		if ( ! sea.shown || offEarth() || bare ) {
+
+			if ( sea.tide !== 0 ) sea.setTide( 0 );
+			return;
+
+		}
+
+		let target = tides.height;
+		const d = driver;
+		const level = d.active ? sea.levelAt( d.east, d.north ) : null;
+		if ( level !== null && d.grounded && ! d.flying ) {
+
+			const still = level - sea.tide;
+			const onWater = Math.abs( d.y - level ) < 0.6 + ( liveWaves.sea?.height ?? 0 );
+			// (Holding back a high tide, never lowering the water under its mean for it: a vehicle down
+			// in a hollow under the sea's height is the polder sea.js keeps its water out of.)
+			if ( ! onWater ) target = Math.min( target, Math.max( d.y - still - TIDE_CLEAR, Math.min( 0, target ) ) );
+
+		}
+
+		const next = tides.ease( sea.tide, target, dt );
+		if ( next !== sea.tide ) sea.setTide( next );
 
 	}
 
@@ -4190,8 +4234,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
-		liveWaves.update( dt, { car: onEarth && driver.active ? { ...onEarth, x: - driver.east, z: driver.north } : null, sky: daySky, storm: stormy } );
+		seaIce.update( dt, { globe: ! offEarth() && testEarth.visible, car: onEarth && driver.active ? onEarth : null, onSea: sea.shown && ! sea.lake, show: state.mode === 'driving' && ! bare } );
+		liveWaves.update( dt, { car: onEarth && driver.active ? { ...onEarth, x: - driver.east, z: driver.north } : null, sky: daySky, storm: stormy, ice: sea.shown && ! sea.lake ? seaIce.cover : 0 } );
 		tiltOnWaves( dt );
+		tides.update( dt, { place: onEarth, now: dayNow(), show: state.mode === 'driving' && ! bare } );
+		tideSea( dt );
 
 		// Our own Earth: on the globe, and from high up; never once Google's tiles are up.
 		testEarth.visible = ! offEarth() && ! tilesUp && ( state.mode === 'globe' || altitude > 20000 );
@@ -4368,7 +4415,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Day and night on the Earth (daylight.js).
 		daylight,
 		// Live planes and the open sea's live waves (planes.js, waves.js).
-		livePlanes, liveWaves,
+		livePlanes, liveWaves, tides, seaIce,
 		// The live night sky (satellites.js, aurora.js).
 		satellites, aurora,
 		// Earthquakes, storms, wildfires and rocket launches (events.js, fires.js, launches.js).

@@ -20,6 +20,7 @@ import { adminStats, countVisit, postStats } from './stats.js';
 import { isAdmin } from './admin.js';
 import { getWeather } from './weather.js';
 import { getPlanes, getWaves } from './live-feeds.js';
+import { getSeaIce } from './sea-feeds.js';
 import { getAurora, getSatellites } from './sky-feeds.js';
 import { getEvents, getFires } from './earth-events.js';
 import { getLaunches } from './launches.js';
@@ -223,6 +224,7 @@ const ROUTES = [
 	// Live planes (for supporters, unless PLANES_FOR is "everyone") and live waves (live-feeds.js).
 	{ method: 'GET', path: '/api/planes', handler: context => getPlanes( context, weatherWho ) },
 	{ method: 'GET', path: '/api/waves', handler: getWaves },
+	{ method: 'GET', path: '/api/seaice', handler: getSeaIce },
 	// The night sky's satellites and aurora, for everyone (sky-feeds.js).
 	{ method: 'GET', path: '/api/satellites', handler: getSatellites },
 	{ method: 'GET', path: '/api/aurora', handler: getAurora },

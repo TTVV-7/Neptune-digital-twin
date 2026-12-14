@@ -1,7 +1,9 @@
 # Builds drive/public/tides from DGFI-TUM's EOT20 global ocean tide model (CC BY 4.0, Hart-Davis
 # et al. 2021, SEANOE doi:10.17882/79489): each constituent's in-phase and quadrature parts
-# (A cos G, A sin G, mm), as int16, for the 9 that make almost all of a tide. Run by
-# .github/workflows/make-tides.yml (the dev container can't reach SEANOE).
+# (A cos G, A sin G, mm), as int16, for the 9 that make almost all of a tide. Run once by a one-off
+# GitHub workflow in December 2026 (the dev container can't reach SEANOE):
+#   python scripts/tides/make-tides.py <EOT20 unzipped> drive/public/tides scripts/tides/out
+#   python scripts/tides/harcons.py scripts/tides/out && node scripts/tides/calibrate.mjs
 #
 #   fine tiles: <row>_<col>.bin, 5° squares (row = floor(lat/5), col = floor(lon/5), lon -180..180),
 #     'TID1', a 40x40 bit mask (row-major from the south-west, LSB first) of the 1/8° grid points
