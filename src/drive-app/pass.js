@@ -147,6 +147,7 @@ function build() {
 						<p class="weather-chip"></p>
 						<div class="skies"></div>
 					</li>
+					<li class="ride"><span class="new">New</span><b>Ride mode: your bike on the real Earth</b><span>Pair a smart trainer or power meter and a heart rate strap over Bluetooth, and ride the real roads: your watts set your speed, the real hills come back through the trainer, and every ride saves as a .FIT file for Strava or Garmin.</span></li>
 					<li class="build"><span class="new">New</span><b>World Drive Build, unlocked</b><span>Plan real construction sites on the 3D map at worlddrive.app/build. ${ BUILD_PERK }.</span><a class="build-link" href="/build/" target="_blank" rel="noopener">Open World Drive Build</a></li>
 					<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
 					<li class="garage"><b>The whole Garage, now</b><span>Every look at once: ${ count( PASS_SWATCHES.length ).toLowerCase() } colours, finishes up to chrome, eight decals, rims, underglow, horns, ${ count( PASS_BOOSTS ).toLowerCase() } more boost styles (a galaxy, dragon fire...), flame colours and trails. Levels unlock some as you drive; the pass doesn't wait.</span><div class="swatches"></div><div class="finishes"></div></li>

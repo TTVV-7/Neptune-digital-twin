@@ -55,7 +55,7 @@ const require = createRequire( import.meta.url );
 const PORT = Number( process.env.TEST_VITE_PORT ) || 5531;
 const SHOTS = process.env.TEST_SCREENSHOTS;
 const BASE = `http://127.0.0.1:${ PORT }`;
-const RIDES = [ 'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Lunar rover', 'Flying saucer', 'Rocket dragster' ];
+const RIDES = [ 'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Lunar rover', 'Flying saucer', 'Rocket dragster', 'Road bike' ];
 // World Drive's cars (src/drive-app/cars.js): the first is free, the next six come with levels (or
 // the pass), the rest with the pass alone. Without the pass, at level 1, all but the first are
 // locked.
@@ -502,9 +502,9 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
 		const sheet = page.locator( '#pass' );
 		// The Earth drives first (since 2026-12-04, the owner's call), then live weather, new.
-		assert.match( await sheet.textContent(), /30 Earth drives a day[\s\S]*Instead of 1[\s\S]*Live weather[\s\S]*38 more rides[\s\S]*whole Garage[\s\S]*in gold on the leaderboard/ );
+		assert.match( await sheet.textContent(), /30 Earth drives a day[\s\S]*Instead of 1[\s\S]*Live weather[\s\S]*39 more rides[\s\S]*whole Garage[\s\S]*in gold on the leaderboard/ );
 		assert.match( ( await sheet.locator( '.perks > li' ).first().textContent() ).trim(), /^30 Earth drives a day/ );
-		assert.match( await sheet.locator( '.rides' ).textContent(), /Thirteen cars, eighteen work vehicles and seven built rides; levels bring nineteen of them too\./ );
+		assert.match( await sheet.locator( '.rides' ).textContent(), /Thirteen cars, eighteen work vehicles and eight built rides; levels bring nineteen of them too\./ );
 		// Each ride named by its picture, for a screen reader too.
 		assert.equal( await sheet.locator( '.ride-icon' ).count(), SHEET.length );
 		assert.deepEqual( await sheet.locator( '.ride-icon' ).evaluateAll( icons => icons.map( icon => icon.title ) ), SHEET );
