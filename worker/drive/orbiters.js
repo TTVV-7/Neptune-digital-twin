@@ -17,8 +17,9 @@ const ORBITERS_CAP = 60;
 const URL_BASE = 'https://ssd.jpl.nasa.gov/api/horizons.api';
 
 // Each world's spacecraft: [ name, Horizons id ]; the world's own Horizons id.
+// (MAVEN left out: its mission ended, and Horizons has no ephemeris for it after March 2026.)
 export const ORBITERS = {
-	mars: { body: '499', craft: [ [ 'MRO', '-74' ], [ 'Mars Odyssey', '-53' ], [ 'MAVEN', '-202' ], [ 'Mars Express', '-41' ], [ 'ExoMars TGO', '-143' ], [ 'Hope', '-62' ] ] },
+	mars: { body: '499', craft: [ [ 'MRO', '-74' ], [ 'Mars Odyssey', '-53' ], [ 'Mars Express', '-41' ], [ 'ExoMars TGO', '-143' ], [ 'Hope', '-62' ] ] },
 	moon: { body: '301', craft: [ [ 'LRO', '-85' ], [ 'Chandrayaan-2', '-152' ], [ 'Danuri', '-155' ] ] },
 };
 

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { LAUNCHES_FRESH, LAUNCHES_STALE, getLaunches, launchesOf } from '../worker/drive/launches.js';
-import { FLIGHT, ahead, ascentAt, countdown, flying, headingOf, launchLabel, launchNear, launchParts, launchWords, markedLaunches } from '../src/drive-app/launch-rules.js';
+import { FLIGHT, LIBRARY_FRESH, LIBRARY_STALE, ahead, libraryKept, libraryWait, ascentAt, countdown, flying, headingOf, launchLabel, launchNear, launchParts, launchWords, markedLaunches } from '../src/drive-app/launch-rules.js';
 import { along } from '../src/drive-app/sky-rules.js';
 
 const NOW = Date.UTC( 2026, 11, 11, 6, 30 );
@@ -131,6 +131,28 @@ describe( 'Worker: rocket launches', () => {
 } );
 
 describe( 'Page: rocket launch rules', () => {
+
+	test( 'asked from the browser when the Worker has none: once every 15 minutes, later when told to wait, the last answer standing in', () => {
+
+		const now = 1_800_000_000_000;
+		const launch = [ 'x', 'Falcon 9 | Test', now + 3600e3, 'Go', 'MIN', 'SLC-40', 28.56, - 80.58, 'Cape Canaveral', 'Falcon 9', 'SpaceX', 'LEO' ];
+		// Nothing kept (or junk): ask.
+		assert.deepEqual( libraryKept( null, now ), { launches: null, ask: true } );
+		assert.deepEqual( libraryKept( 'junk', now ), { launches: null, ask: true } );
+		// Fresh: shown, not asked.
+		assert.deepEqual( libraryKept( { launches: [ launch ], at: now - 60e3, until: now - 60e3 + LIBRARY_FRESH }, now ), { launches: [ launch ], ask: false } );
+		// Stale: shown while asked again.
+		assert.deepEqual( libraryKept( { launches: [ launch ], at: now - LIBRARY_FRESH - 1, until: now - 1 }, now ), { launches: [ launch ], ask: true } );
+		// Told to wait: not asked till then.
+		assert.equal( libraryKept( { launches: [ launch ], at: now - 2 * LIBRARY_FRESH, until: now + 80e3 }, now ).ask, false );
+		// Too old to show.
+		assert.equal( libraryKept( { launches: [ launch ], at: now - LIBRARY_STALE, until: 0 }, now ).launches, null );
+		assert.equal( libraryWait( '{"detail":"Request was throttled. Expected available in 81 seconds."}' ), 81 );
+		assert.equal( libraryWait( 'Expected available in 1 second.' ), 1 );
+		assert.equal( libraryWait( 'error code: 502' ), null );
+
+	} );
+
 
 	const launches = launchesOf( LL2 );
 	const [ soyuz, falcon, electron, longMarch ] = launches;

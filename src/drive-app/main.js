@@ -93,6 +93,13 @@ import * as screens from './screens.js';
 // How many times Google's tiles' usual screen-space error a plane flying fast makes do with (see
 // the frame loop).
 const PLANE_TILE_ERROR = 2.5;
+// How many of Google's tiles may be unpacked (parsed: Draco meshes, pictures) at once while flying.
+// The tiles library's own 5 (shared by every tileset) is plenty on the ground, but a plane passes
+// over new ground faster than five at a time keep up with: the tiles were in, waiting to be
+// unpacked, while the ground under the plane stayed coarse (about half of what was in view, at
+// 300 m and 490 km/h). 25, as many as are downloaded at once, keeps up. The queue takes its most
+// needed tiles first (those in view, the coarsest first), so ones flown past wait.
+const PLANE_PARSE_JOBS = 25;
 
 // Modes: 'globe' (the globe and its panel), 'dropping' (flying down and waiting for the ground),
 // 'driving' and 'paused'. M goes back to the globe from any of the others.
@@ -569,6 +576,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let tilesUp = false;
 	// (The tiles' usual error target, which a plane flying fast raises: see the frame loop.)
 	let usualTileError = 0;
+	let usualParseJobs = 0;
 	let pad = null;
 	if ( ! key && ! earthVisit ) {
 
@@ -670,6 +678,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		tiles.group.visible = earth.visible && world === EARTH;
 		scene.add( tiles.group );
 		usualTileError = tiles.errorTarget;
+		usualParseJobs = tiles.parseQueue.maxJobs;
 		// Each tile's material takes the live weather's shading (weather.js): a no-op with no weather.
 		// And the day and night (daylight.js).
 		tiles.addEventListener( 'load-model', ( { scene: model } ) => model.traverse( part => [ part.material ].flat().forEach( material => {
@@ -4227,8 +4236,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			// As a plane going fast, coarser tiles are good enough (they're gone past in a moment):
 			// fewer to fetch and draw. Driving, Google's tiles as sharp as ever.
-			const fast = driving && driver.aircraft?.on ? MathUtils.smoothstep( Math.abs( driver.speed ), 30, 250 ) : 0;
+			const flying = driving && !! driver.aircraft?.on;
+			const fast = flying ? MathUtils.smoothstep( Math.abs( driver.speed ), 30, 250 ) : 0;
 			tiles.errorTarget = usualTileError * ( 1 + fast * ( PLANE_TILE_ERROR - 1 ) );
+			// And flying, more of them unpacked at once (PLANE_PARSE_JOBS).
+			tiles.parseQueue.maxJobs = flying ? PLANE_PARSE_JOBS : usualParseJobs;
 			tiles.update();
 
 		}

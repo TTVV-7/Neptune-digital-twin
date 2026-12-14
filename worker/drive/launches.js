@@ -1,5 +1,8 @@
 import { json, noContent } from '../http.js';
 import { allowed, cached, cap } from './live-feeds.js';
+import { LL2_LAUNCHES, MOST_LAUNCHES, launchesOf } from '../../src/drive-app/launch-rules.js';
+
+export { MOST_LAUNCHES, launchesOf };
 
 // The world's rocket launches, real ones (docs/world-drive.md, "Real rocket launches"), for everyone.
 //
@@ -15,39 +18,6 @@ export const LAUNCHES_FRESH = 15 * 60e3;
 const LAUNCHES_CAP = 200;
 // How long past stale the last answer still stands in while Launch Library 2 throttles the Worker.
 export const LAUNCHES_STALE = 12 * 3600e3;
-export const MOST_LAUNCHES = 40;
-const URL_BASE = 'https://ll.thespacedevs.com/2.3.0/launches/upcoming/';
-
-const number = value => typeof value === 'number' && Number.isFinite( value ) ? value : typeof value === 'string' && value.trim() !== '' && Number.isFinite( Number( value ) ) ? Number( value ) : null;
-const text = ( value, most ) => String( value ?? '' ).slice( 0, most );
-
-// Launch Library 2's answer as the page takes it: [ [ id, name, net (ms), status (its abbreviation:
-// Go, TBC, TBD, Hold, In Flight, Success, Failure...), precision (of the time: SEC, MIN, HR, DAY...),
-// pad, lat, lon, place, rocket, provider, orbit (LEO, SSO, GTO, ISS...) ] ], soonest first. Null if it
-// isn't one.
-export function launchesOf( body ) {
-
-	if ( ! Array.isArray( body?.results ) ) return null;
-	const launches = [];
-	for ( const launch of body.results ) {
-
-		const net = Date.parse( launch?.net ?? '' );
-		const [ lat, lon ] = [ number( launch?.pad?.latitude ), number( launch?.pad?.longitude ) ];
-		if ( ! Number.isFinite( net ) || lat === null || lon === null ) continue;
-		launches.push( [
-			text( launch.id, 40 ), text( launch.name, 90 ), net, text( launch.status?.abbrev, 16 ), text( launch.net_precision?.abbrev, 8 ),
-			text( launch.pad?.name, 60 ), Math.round( lat * 1e5 ) / 1e5, Math.round( lon * 1e5 ) / 1e5, text( launch.pad?.location?.name, 80 ),
-			text( launch.rocket?.configuration?.full_name ?? launch.rocket?.configuration?.name, 40 ), text( launch.launch_service_provider?.name, 60 ),
-			text( launch.mission?.orbit?.abbrev, 12 ),
-		] );
-
-	}
-
-	launches.sort( ( a, b ) => a[ 2 ] - b[ 2 ] );
-	return launches.slice( 0, MOST_LAUNCHES );
-
-}
-
 // The launches at `now`: { launches, at, until } or null.
 export async function launchesFor( { env, now, fetch = globalThis.fetch } ) {
 
@@ -61,7 +31,7 @@ export async function launchesFor( { env, now, fetch = globalThis.fetch } ) {
 			const headers = { Accept: 'application/json', 'User-Agent': 'worlddrive.app (rocket launches)' };
 			// (A supporter's key from The Space Devs raises the hourly limit, if one's ever set.)
 			if ( env.LL2_API_KEY ) headers.Authorization = `Token ${ env.LL2_API_KEY }`;
-			const res = await fetch( `${ URL_BASE }?limit=${ MOST_LAUNCHES }&mode=normal&format=json`, { headers } );
+			const res = await fetch( LL2_LAUNCHES, { headers } );
 			if ( ! res.ok ) {
 
 				const said = ( await res.text() ).slice( 0, 160 );
