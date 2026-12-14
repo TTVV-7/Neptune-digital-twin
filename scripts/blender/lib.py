@@ -355,7 +355,7 @@ def node(name, parts, pivot=None, angle=40):
     return o
 
 
-def bake_ao(nodes, samples=128, floor=0.4, distance=0.4, ground=True):
+def bake_ao(nodes, samples=128, floor=0.4, distance=0.4, ground=True, ground_size=40):
     """Ambient occlusion baked into each node's vertex colours (COLOR_0), which three.js multiplies
     into the material's colour: shade in the creases that the game's lights alone don't give.
     Kept to floor..1 so a crease is darker, not black. With `ground`, a floor under them too."""
@@ -367,7 +367,7 @@ def bake_ao(nodes, samples=128, floor=0.4, distance=0.4, ground=True):
     s.world.light_settings.distance = distance
     floor_obj = None
     if ground:
-        bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, -0.002))
+        bpy.ops.mesh.primitive_plane_add(size=ground_size, location=(0, 0, -0.002))
         floor_obj = bpy.context.active_object
     for o in nodes:
         attr = o.data.color_attributes.new("ao", "BYTE_COLOR", "POINT")
