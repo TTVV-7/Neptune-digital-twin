@@ -736,6 +736,35 @@ a car that drives like a car rather than a kart (drive.js's `REAL`, `realSteer` 
 
 `npm run test:drive-realistic` tests it in node.
 
+### Real physics (beta, since 2026-12-14)
+
+A pause-menu switch, **Real physics: suspension and crashes (beta)**, off unless turned on (kept in this
+browser as `world-drive.physics`), never in a challenge's run. With it on, the car is a rigid body in
+Rapier (`@dimforge/rapier3d-compat`, Apache-2.0) on four sprung wheels (its ray-cast vehicle controller),
+in `src/drive-physics.js`: it has weight, squats and dives and leans on its springs, its tyres give at
+about 1.25 g, Space is a handbrake that steps the back out, it flies off ramps and lands, a wall stops
+it dead, and it can tumble. Left on its roof or side and nearly still for 2.5 s, it's put back on its
+wheels where it is. Flying (F), planes and ride mode stay drive.js's own; the booster still fires.
+
+- **Lazy**: Rapier is 1.67 MB gzipped (its wasm inlined), fetched only the first time the switch is
+  on. If it can't load, the car is driven as before (`physicsState` 'failed', and the HUD says so).
+- **The world it drives in** is the ground near the car: the triangles of what drive.js collides with
+  (Google's tiles, the far worlds' ground, placed things) within `PATCH.radius` (45 m), gathered through
+  three-mesh-bvh into one fixed trimesh, again as the car leaves the middle of it (15 m) or every 3 s as
+  the tiles sharpen. Measured ~8–20 ms a gather (SwiftShader), ~1–2 ms a frame otherwise.
+- **Under the skin**: Google's tiles sharpen to a road up to metres over the coarse one the car was put
+  on; with nothing under it within 3 m and ground within 40 m over it, it's put on that ground (as the
+  arcade's SKIN_LOOK does), going as it was.
+- **drive.js**: `setPhysics( on )`, `physical` (whether it drives this frame), `physicsFrame` (inputs to
+  `PhysicsCar.step`, which writes east/north/y/heading/pitch/roll/speed/grounded back and poses the
+  pivot), and `finish()`, the rest of a frame shared with the arcade. Anything that moves the car
+  itself (R, a respawn, a frame's change) is followed: the body is put there at its speed.
+- The controller keeps its own roll small (as games' do, so it doesn't fall over in every hard turn);
+  the lean seen (`LEAN`) is added to the pose from how its speed changes across and along it.
+- Tests: `npm run test:drive-physics` (no browser: settles, speeds up, steers the right way, brakes,
+  handbrake slide, ramp jump, wall crash, righted off its roof), `npm run test:drive-physics-ui` (off by
+  default with no download; on, it loads and drives; off again).
+
 ### On foot (since 2026-12-14)
 
 A player asked to get out and walk. **G** (or the 🚶 **Get out** button: top right on a computer,

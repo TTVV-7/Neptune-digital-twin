@@ -818,6 +818,26 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
+	// Real physics (the pause menu's switch, kept in this browser, off unless turned on): the car in
+	// Rapier, on sprung wheels, with weight, skids and tumbling crashes (drive-physics.js). Rapier is a
+	// 1.7 MB download, fetched only once it's on. Never in a challenge's run (see the frame).
+	let physics = false;
+	let handbrakeShown = false;
+	{
+
+		const PHYSICS_KEY = 'world-drive.physics';
+		const toggle = $( 'pause' ).querySelector( '.physics-toggle' );
+		physics = storage( () => localStorage.getItem( PHYSICS_KEY ) ) === 'on';
+		toggle.checked = physics;
+		toggle.addEventListener( 'change', () => {
+
+			physics = toggle.checked;
+			storage( () => localStorage.setItem( PHYSICS_KEY, physics ? 'on' : 'off' ) );
+
+		} );
+
+	}
+
 	const state = { mode: 'globe', place: null, entry: null, vehicle: null, drop: null, leaving: false, gettingOut: false, walkPaused: false };
 	// In the scene with a ride: driving it, paused, or out of it on foot.
 	const inScene = () => state.mode === 'driving' || state.mode === 'paused' || state.mode === 'walking';
@@ -4418,7 +4438,25 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( driver.realistic !== ( realistic && ! running ) ) {
 
 			driver.realistic = realistic && ! running;
-			hud.setRealistic?.( driver.realistic );
+
+		}
+		// Real physics, likewise never in a challenge's run; said while it loads, and if it can't.
+		if ( driver.physicsWanted !== ( physics && ! running ) ) {
+
+			const was = driver.physicsState;
+			driver.setPhysics( physics && ! running ).then( on => {
+
+				if ( on && was !== 'ready' ) hud.flash?.( 'Real physics on' );
+				else if ( physics && driver.physicsState === 'failed' ) hud.flash?.( 'Real physics could not load' );
+
+			} );
+
+		}
+		// The HUD's Space button: a handbrake with either.
+		if ( handbrakeShown !== driver.handbrake ) {
+
+			handbrakeShown = driver.handbrake;
+			hud.setRealistic?.( handbrakeShown );
 
 		}
 		// The underglow fades as the ground falls away (a jump, flying) and comes back on it.

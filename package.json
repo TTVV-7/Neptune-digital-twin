@@ -176,6 +176,8 @@
     "test:drive-daylight": "node --test scripts/test-drive-daylight.mjs",
     "test:drive-real-sky-ui": "node --test scripts/test-drive-real-sky-ui.mjs",
     "test:drive-glow-ui": "node --test scripts/test-drive-glow-ui.mjs",
+    "test:drive-physics": "node --test scripts/test-drive-physics.mjs",
+    "test:drive-physics-ui": "node --test scripts/test-drive-physics-ui.mjs",
     "test:drive-weather-ui": "node --test scripts/test-drive-weather-ui.mjs",
     "test:drive-boulders": "node --test scripts/test-drive-boulders.mjs",
     "test:drive-mars-weather": "node --test scripts/test-drive-mars-weather.mjs",
@@ -189,6 +191,7 @@
     "deploy:drive": "wrangler d1 migrations apply DB --remote -c wrangler.drive.jsonc && vite build --config vite.drive.config.js && wrangler deploy -c wrangler.drive.jsonc"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "@neondatabase/serverless": "^1.2.0",
     "@takram/three-atmosphere": "^0.19.1",
     "3d-tiles-renderer": "^0.5.3",

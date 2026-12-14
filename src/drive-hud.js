@@ -1116,7 +1116,7 @@ export function createDriveHud( parent = document.body ) {
 	const driftBadge = $( '.dhud-drift' );
 	const driftHold = $( '.dhud-drift-hold' );
 	// What Space does: a handbrake with realistic driving (drive.js's REAL), else a drift or a hop.
-	const spaceWord = () => driver?.realistic ? 'HANDBRAKE' : driver?.drift ? 'DRIFT' : 'HOP';
+	const spaceWord = () => driver?.handbrake ? 'HANDBRAKE' : driver?.drift ? 'DRIFT' : 'HOP';
 	const scoreRow = $( '.dhud-score' );
 	const points = $( '.dhud-points' );
 	const mult = $( '.dhud-mult' );
