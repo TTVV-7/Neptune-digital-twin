@@ -29,7 +29,7 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 	{
-		id: 'monster-truck', name: 'Monster truck', blurb: 'Huge air, easy flips', pro: true, colour: 'lime', build: makeMonster, drive: MONSTER_DRIVE,
+		id: 'monster-truck', name: 'Monster truck', blurb: 'Huge air, easy flips', pro: true, colour: 'lime', build: withArt( 'monster-truck', makeMonster, dressShell ), drive: MONSTER_DRIVE,
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<path data-paint d="M6 22V15.5l3-2h13l5-6h11l3 6h17l1 2V22z" fill="#7ed321"/>
 			<path d="M28 9h5v4.5h-7.5zM35 9h2.5l2.5 4.5h-5z" fill="#1d2633"/>
