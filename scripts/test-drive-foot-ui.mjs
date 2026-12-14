@@ -252,6 +252,25 @@ describe( 'World Drive: on foot', () => {
 
 	} );
 
+	// Google's tiles sharpen as they load, and the sharper ground can be well above the coarse: the
+	// walker under it (here, put 1.5 m under the pad) is back on it rather than falling for ever.
+	test( 'under the ground (a tile sharpened higher): back up on it', async () => {
+
+		const page = await drive();
+		await page.keyboard.press( 'KeyG' );
+		await page.waitForFunction( () => window.drive.mode === 'walking' );
+		const y0 = ( await foot( page ) ).pos[ 1 ];
+		await page.evaluate( () => { window.drive.onFoot.position.y -= 1.5; } );
+		await page.keyboard.down( 'KeyW' );
+		await page.waitForTimeout( 1500 );
+		await page.keyboard.up( 'KeyW' );
+		const s = await foot( page );
+		assert.ok( s.grounded && Math.abs( s.pos[ 1 ] - y0 ) < 0.3, JSON.stringify( { y0, s } ) );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
 	test( 'with the Supporter Pass: a 15 s tank', async () => {
 
 		const page = await drive( { pro: true } );

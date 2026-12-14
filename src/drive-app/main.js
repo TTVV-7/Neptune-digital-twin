@@ -710,13 +710,20 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		usualParseJobs = tiles.parseQueue.maxJobs;
 		// Each tile's material takes the live weather's shading (weather.js): a no-op with no weather.
 		// And the day and night (daylight.js).
-		tiles.addEventListener( 'load-model', ( { scene: model } ) => model.traverse( part => [ part.material ].flat().forEach( material => {
+		tiles.addEventListener( 'load-model', ( { scene: model } ) => {
 
-			patchGround( material );
-			patchNight( material );
-			patchTileShadow( material );
+			model.traverse( part => [ part.material ].flat().forEach( material => {
 
-		} ) ) );
+				patchGround( material );
+				patchNight( material );
+				patchTileShadow( material );
+
+			} ) );
+			// Each tile gets three-mesh-bvh's bounds tree the first time a ray (or the walker's body,
+			// on-foot.js) comes near it, so only the triangles near it are tested (raycast.js).
+			useFastRaycast( model );
+
+		} );
 		tiles.addEventListener( 'tiles-load-end', () => tilesUp ||= !! tiles.root && tiles.visibleTiles.size > 0 );
 		testEarth.scale.multiplyScalar( 1 - PICTURE_SINK / ellipsoid.radius.x );
 		earthBody.surface = tiles.group;

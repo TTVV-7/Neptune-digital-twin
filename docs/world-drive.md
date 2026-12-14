@@ -748,8 +748,15 @@ world's gravity:
 
 - **Walking**: W/S forward and back, A/D turn (tank controls, as driving), Shift runs (1.5 and
   4.2 m/s), Space jumps (5 m/s up on every world, so higher and floatier where gravity is weaker).
-  Steps up to 0.6 m, slides along walls (rays at knee and chest), followed down slopes. R puts you
-  back beside the ride; a fall far below where you last stood does too.
+  Steps up to 0.6 m, slides along walls (rays at knee and chest), followed down slopes. The body is
+  also a capsule (knee to head, 0.35 m round) kept off every wall by three-mesh-bvh's `shapecast`
+  against the meshes near it, which catches corners, railings and the gaps between Google's tiles
+  that two rays miss (2026-12-14). Google's tiles sharpen as they load, often a metre or more above
+  the coarse ground (at Times Square, 1.6 m): fallen under the ground like that (nothing under you
+  for 60 m), you're put back on it, up to 6 m over (`RESCUE`; before, 6 of 8 walks there fell 200 m
+  and were put back by the ride). R puts you back beside the ride; a fall far below where you last
+  stood does too. Every Google tile gets a lazy bounds tree (`raycast.js`'s `useFastRaycast`) as it
+  loads, so rays against it test only the triangles near them.
 - **Jetpack**: Space held in the air fires it (Shift with it bursts forward, burning twice as fast).
   6 s of fuel free, **15 s with the Supporter Pass** (`JET.pass`, Tom's call 2026-12-14), refilled in
   4 s on the ground; climbs at most 12 m/s, eased off toward 150 m over where you last stood (more
