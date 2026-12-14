@@ -230,7 +230,7 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 	let to = shown;
 	let eased = 1;
 	// (storm: events.js's stormHere round the car, or null, and stormKey what it was last used as.)
-	let state = { sea: null, cell: null, at: 0, asking: false, words: '', storm: null, stormKey: '' };
+	let state = { sea: null, cell: null, at: 0, asking: false, words: '', storm: null, stormKey: '', stormSea: false };
 	let time = 0;
 	// Extreme waves: kept on this device, off till it's switched on.
 	let extreme = stored( EXTREME_STORAGE ) === 'on';
@@ -354,7 +354,10 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 		// no answer at all, a lake or a feed that's down, the water stays still, as it was before.)
 		// Extreme waves: whatever the sea, extremeOf's.
 		// Inside a real tropical storm (events.js's): the sea it raises (stormSeaOf), over the model's.
-		const stormy = ! extreme && state.storm ? stormSeaOf( found, state.storm ) : null;
+		// (stormSeaOf hands the sea back as it was on a storm's faint edge: no storm waves there.)
+		const raised = ! extreme && state.storm ? stormSeaOf( found, state.storm ) : null;
+		const stormy = raised && raised !== found ? raised : null;
+		state.stormSea = !! stormy;
 		const next = extreme ? extremeOf( found ) : stormy ?? ( found && found.height >= CALM.height ? found : CALM );
 		const moving = extreme || !! found || !! stormy;
 		state.sea = found;
@@ -431,7 +434,7 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 		// Whether a storm's sea is up (events.js's storm round the car).
 		get stormy() {
 
-			return !! state.storm && ! extreme;
+			return state.stormSea && ! extreme;
 
 		},
 		// Whether Extreme waves is on.
