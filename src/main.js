@@ -374,6 +374,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 			for ( const entry of models.entries ) panel.refresh?.( entry );
 
 		} );
+		// A scanned PDF dropped on the CAD import goes to the image import (as a picture of its page).
+		const cadUnderlays = started[ FEATURES.indexOf( setUpCadUnderlays ) ], imageUnderlays = started[ FEATURES.indexOf( setUpImageUnderlays ) ];
+		if ( cadUnderlays && imageUnderlays ) cadUnderlays.openImage = imageUnderlays.openFile;
 		// The Measure tool (M), after the markups it keeps measurements as.
 		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
 		const measure = markups ? setUpMeasureTool( { ...features, markups } ) : null;
