@@ -5555,7 +5555,7 @@ each (in their paint) and the badge until the pass is on.
 
 ### World Drive's cars
 
-Fourteen cars from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
+Fourteen cars and five two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
 tuned in `src/drive-app/cars.js`. The muscle car is free; six come with [levels](#the-unlock-track)
 (from the golf cart at 5 to the formula racer at 40) or the pass, whichever is first; the rest only
 with the pass, locked like the rides above. In the picker they come after the free rides: the
@@ -5653,6 +5653,11 @@ The muscle car, say, was `--id muscle-car --length 4.7 --front=+z --paint Materi
 | Formula racer | `--id formula-racer --length 4.6 --front=+z --leave Bolid_f1:Asphalt --tyres lambert2` |
 | Hypercar | `--id hypercar --length 4.6 --front=-z --leave car_shadow,clearcoat --blank "number plate=car_body:0.148,0.137,0.231,0.243"` (the clearcoat is a second skin over the body that the conversion of its old spec/gloss materials made opaque black; the patch is its New York plate, in the corner of its body's pictures) |
 | Cyber muscle | `--id cyber-muscle --length 4.7 --front=+z --paint Body_gameasset_Mat_1` |
+| Sport bike | `--id sport-bike --length 2.05 --bike` |
+| Chopper | `--id chopper --length 2.6 --bike --front=+z` |
+| Dirt bike | `--id dirt-bike --length 2.2 --bike --front=+z` |
+| Delivery moped | `--id delivery-moped --length 1.8 --bike --credit "Made by sreeranj"` (its description asks for that mention) |
+| Scooter | `--id e-scooter --length 1.85 --bike --front=+z` |
 
 Look at a new car in the Garage and from its driver's seat (C) to check which way it faces: by its
 seat, steering wheel, lamps and exhaust. The dune buggy was first imported back to front, so it
@@ -5730,6 +5735,34 @@ wheels couldn't be made to turn, and other people's concepts:
 | [Futuristic racing car "Molnia"](https://sketchfab.com/3d-models/futuristic-racing-car-molnia-738a78a4c9154614b90029bf8bb80d61), [Hover-Car](https://sketchfab.com/3d-models/hover-car-low-poly-sci-fi-game-ready-95fc47d2715247f89c8e359dc1838b14) | TuppsM, Mert Tetik | ✘ Hover pods with no wheels (the hovercraft already floats); one with its doors open and a plate |
 | [futuristic sports car](https://sketchfab.com/3d-models/futuristic-sports-car-c992e5e3924a4278b69e1c6b76113014) | k13473117 | ✘ Made by an AI generator (tagged Rodin): no telling what it was drawn from, and one lump |
 | [Sylized Hand Painted Cartoon Car](https://sketchfab.com/3d-models/sylized-hand-painted-cartoon-car-01f98e92152d4d8386131ffe322f3210) and Van | ferofluid | ✘ The car is modelled with its doors and bonnet open; the van is tagged with a maker's name |
+
+### World Drive's two-wheelers
+
+Five motorbikes and scooters, all with the pass (December 2026, at Tom's ask): imported with `--bike`,
+which looks for two wheels in the middle, one behind the other (`wheel-front` steering,
+`wheel-rear`). In `cars.js` each has a `bike`: how far it leans into a turn at full lock (`lean`, rad,
+the whole bike and its rider tipping about where its tyres touch the road, upright again in the air
+or as a plane), and its `rider`, drawn with `driver()` from `rides/parts.js` (hips on the seat, hands on
+the bars, knees round the tank and feet on the pegs or floor, bent forward by the rider's `lean`). Its
+front wheel turns only a little (`BIKE_LOCK`), as a bike's does at speed. The handling is the cars'
+(drive.js doesn't know it has two wheels); the test checks they lean into the turn, not out of it.
+Their pictures are framed on the middle of their box (`drive-car-thumbs.mjs`), so the rider's head is in.
+
+| Ride | Model (CC BY 4.0) | Size | Top speed | Handling |
+| --- | --- | --- | --- | --- |
+| Sport bike | "Superbike Low Poly (Downloadable)" by rhcreations | 2.05 m, 10,500 triangles | 215 km/h | 0 to 100 in 2.2 s, turning in nearly as sharply as the formula racer, leaning hardest (0.62 rad) |
+| Chopper | "Chopper Motorcycle" by Jawa (HELLBRAD) | 2.6 m, 57,000 | 173 km/h | Long fork, lazy: turning wide (100°/s at 50 km/h), feet-forward rider leaning back |
+| Dirt bike | "Enduro bike" by Zaborchik | 2.2 m, 43,000 | 157 km/h | Springy: thrown highest of all (4 m by the wall at 70 km/h), landing well off upright |
+| Delivery moped | "Delivery Scooter" by manojkmpr ("made by sreeranj") | 1.8 m, 3,900 | 97 km/h | Small and slow, darting, a red box on its back |
+| Scooter | "Piggo Electric - Motorbike" by RayznGames | 1.85 m, 29,600 | 105 km/h | Electric (whine, no gears), nimble |
+
+**Choosing them** (Sketchfab, 14 December 2026: downloadable, CC0 or CC BY). The best-liked
+motorbikes there are real ones (a Suzuki GSX-R, Harley-Davidson Seventy-Two, Yamaha YZ450F, a Puch
+moped, Vespas, Honda CB750, Yamaha R6), turned away as the cars' real makers were; so were "Moped" by
+Alyona Shek (another artist's concept), "Motorcycle Fallout" (a game's), "Classic Motorcycle" (based on
+a Honda) and "Low poly Bike Free" (fan art). For later: "RoadHogger Motorcycle" by Myjato, "Willy's
+Ramen Delivery Bike" by SunBro18, the six-colour "Mid poly dirt bike" by danilloribeiro, and
+LiberiArcano's cute scooter.
 
 ### The Garage
 
