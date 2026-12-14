@@ -3,6 +3,7 @@ import { addLights, createGoogleTiles, createPlaceholderGround, recentreTiles } 
 import { ModelManager } from '../models.js';
 import { Driver } from '../drive.js';
 import { isTyping } from '../walk.js';
+import { JET, createOnFoot, dressOf } from './on-foot.js';
 import { useFastRaycast } from '../raycast.js';
 import { enuToLocal, localToEnu, localToLatLon, yawToHeading } from '../geo.js';
 import { createDriveHud } from '../drive-hud.js';
@@ -729,9 +730,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const hud = createDriveHud( $( 'hud' ) );
 	// Google's mesh doesn't say what's water: water.js tells it from the ground by how it looks.
 	const water = createWater( ground );
-	// drive.js hands the view back to the construction app's walk controller when you get out.
-	// World Drive has no walking: this stands in for it.
-	const walker = { keys: new Set(), enabled: false, yaw: 0, pitch: 0, setPose() {}, setMode() {} };
+	// drive.js hands the view back to the construction app's walk controller when you get out:
+	// here it only keeps where it put you, for on-foot.js (getOut).
+	const walker = { keys: new Set(), enabled: false, yaw: 0, pitch: 0, pose: null, setPose( at, heading ) {
+
+		this.pose = { at: at.clone(), heading };
+
+	}, setMode() {} };
 	const driver = new Driver( {
 		camera, models, controls: walker, getColliders: grounds, hud, onStop: stopped,
 		// Each landed jump, for the leaderboard: where, and in what; and for levels.
@@ -802,7 +807,27 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
-	const state = { mode: 'globe', place: null, entry: null, vehicle: null, drop: null, leaving: false };
+	const state = { mode: 'globe', place: null, entry: null, vehicle: null, drop: null, leaving: false, gettingOut: false, walkPaused: false };
+	// In the scene with a ride: driving it, paused, or out of it on foot.
+	const inScene = () => state.mode === 'driving' || state.mode === 'paused' || state.mode === 'walking';
+	// On foot (on-foot.js): out of the ride (G), walking, running, the jetpack (its tank bigger with
+	// the Supporter Pass) and parkour, on what the ride drives on, in the world's gravity.
+	const footMoves = new Set();
+	const onFoot = createOnFoot( {
+		scene, camera, canvas, root: $( 'drive-ui' ), getColliders: grounds,
+		gravity: () => offEarth() ? WORLDS[ world ].gravity ?? 1 : 1,
+		fuel: () => isPro() ? JET.pass : JET.free,
+		onGetIn: () => state.mode === 'walking' && drive(),
+		onPause: () => pauseWalk(),
+		onMove: kind => {
+
+			if ( footMoves.has( kind ) ) return;
+			footMoves.add( kind );
+			stats.add( 'on_foot', kind );
+
+		},
+		toast: ( text, ms ) => screens.toast( text, ms ),
+	} );
 	// Where the scene's frame is now ({ lat, lon, height }: degrees, and m over the world's ellipsoid
 	// or sphere), which on a small world moves with the car (follow), as `state.place` (where you
 	// dropped in, the leaderboard's place and the challenges') doesn't; and how many times it has
@@ -970,7 +995,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	} );
 	// The data lens (lens.js, docs/world-drive.md "Data lens"): the "Heights" button and L, colouring a
 	// far world's ground by its measured heights. Its own button, bar and key; told the world and mode.
-	const lens = createLens( { root: document.body, body, car: () => state.mode === 'driving' || state.mode === 'paused' ? carOnWorld() : null } );
+	const lens = createLens( { root: document.body, body, car: () => inScene() ? carOnWorld() : null } );
 	// Discoveries (finds.js, docs/world-drive.md "Discoveries"): real, named places on the other worlds,
 	// each a glowing beacon to drive or fly to; collecting one shows a card of true facts with its
 	// height in the very data the ground is built from. Pins on the globe, a pointer to the nearest
@@ -1011,7 +1036,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		owned: () => ownedItems(),
 		name: () => board.player?.name ?? '',
 		level: () => progress.level,
-		carAt: target => state.entry && ( state.mode === 'driving' || state.mode === 'paused' ) ? state.entry.pivot.getWorldPosition( target ) : null,
+		carAt: target => state.entry && inScene() ? state.entry.pivot.getWorldPosition( target ) : null,
 		onArrive: () => {
 
 			stats.add( 'coins', 'arrive' );
@@ -1028,7 +1053,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		bodyOf: id => bodies[ id ] ?? null,
 		owned: () => ownedItems(),
 		base: () => baseNow(),
-		carObject: () => state.entry && ( state.mode === 'driving' || state.mode === 'paused' ) ? state.entry.pivot : null,
+		carObject: () => state.entry && inScene() ? state.entry.pivot : null,
 		// The gold statue's ride: the one being driven.
 		car: () => state.entry && state.vehicle ? { id: state.vehicle.id, model: state.entry.pivot } : null,
 		onReach: id => reachBase( id ),
@@ -1245,7 +1270,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			if ( state.mode === 'driving' ) pauseDrive();
 
 		},
-		atHome: () => world === HOME.world && ( state.place?.name === HOME_PLACE.name || state.place?.id === 'moon-base' ) && ( state.mode === 'driving' || state.mode === 'paused' ),
+		atHome: () => world === HOME.world && ( state.place?.name === HOME_PLACE.name || state.place?.id === 'moon-base' ) && inScene(),
 		onHome: () => goHome(),
 		onGarage: () => {
 
@@ -2140,6 +2165,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		// Anything that leaves the globe (a drop-in, Join, a challenge's start) closes the orrery first.
 		if ( mode !== 'globe' && orrery?.isOpen ) orrery.close();
+		// Out of walking (but for its pause), off your feet: back in the ride, or gone with it.
+		if ( mode !== 'paused' ) state.walkPaused = false;
+		if ( onFoot?.active && mode !== 'walking' && ! ( mode === 'paused' && state.walkPaused ) ) onFoot.stop();
 		state.mode = mode;
 		document.body.dataset.mode = mode;
 		music.update( { mode, world } );
@@ -2151,7 +2179,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		else profile.hideLevelUp();
 		globe.setEnabled( mode === 'globe' );
 		$( 'globe-ui' ).hidden = mode !== 'globe';
-		$( 'drive-ui' ).hidden = mode !== 'driving' && mode !== 'paused';
+		$( 'drive-ui' ).hidden = mode !== 'driving' && mode !== 'paused' && mode !== 'walking';
 		if ( pad ) pad.visible = mode !== 'globe' && ! offEarth();
 
 	}
@@ -2632,10 +2660,22 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function follow() {
 
 		const most = recentring();
-		if ( ! most || state.mode !== 'driving' || ! driver.active || Math.hypot( driver.east, driver.north ) <= most ) return;
-		// Where the car stands (its pivot), on the world's sphere; the frame's middle on the ground
-		// there, as for a drop-in.
-		state.entry.pivot.getWorldPosition( _p ).applyMatrix4( _inverse.copy( body().group.matrixWorld ).invert() );
+		// (On foot, the frame follows the walker as it does the car.)
+		const walking = state.mode === 'walking' && onFoot.active;
+		if ( walking && most && Math.hypot( onFoot.position.x, onFoot.position.z ) > most ) {
+
+			_p.copy( onFoot.position );
+
+		} else {
+
+			if ( ! most || state.mode !== 'driving' || ! driver.active || Math.hypot( driver.east, driver.north ) <= most ) return;
+			state.entry.pivot.getWorldPosition( _p );
+
+		}
+
+		// Where the car (or the walker) stands, on the world's sphere; the frame's middle on the
+		// ground there, as for a drop-in.
+		_p.applyMatrix4( _inverse.copy( body().group.matrixWorld ).invert() );
 		const at = body().ellipsoid.getPositionToCartographic( _p, {} );
 		const [ lat, lon ] = [ at.lat * MathUtils.RAD2DEG, at.lon * MathUtils.RAD2DEG ];
 		shiftTo( { lat, lon, height: body().heightAt( lat, lon ) ?? at.height } );
@@ -2657,6 +2697,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		driver.transform( move );
 		pads.transform( move );
 		if ( ! driver.active && state.entry ) carryParked( state.entry, move );
+		onFoot.transform( move );
 		challenges?.recentred?.( move );
 		// The others' cars' effects and what's worked out of them in the scene (their snaps, in the
 		// world's own frame, are read through the frame's new matrixWorld anyway).
@@ -3784,6 +3825,15 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// What was driven goes to the Worker as the drive pauses (or ends: toGlobe).
 		progress.report();
 		if ( state.leaving ) return;
+		// G: out of the ride and walking (getOut), not a pause.
+		if ( state.gettingOut ) {
+
+			state.gettingOut = false;
+			startWalking();
+			return;
+
+		}
+
 		// A pause ends a challenge's run (challenges.js: none of it counts, and nothing can be had by it).
 		challenges?.paused();
 		setMode( 'paused' );
@@ -3795,13 +3845,64 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	function pauseDrive() {
 
-		if ( driver.active ) driver.stop();
+		if ( state.mode === 'walking' ) pauseWalk();
+		else if ( driver.active ) driver.stop();
+
+	}
+
+	// --- on foot (on-foot.js) ---
+
+	// G or GET OUT while driving: out on foot, the ride parked. Not flying, in the air, going fast,
+	// in a challenge's run, or taking off for a rocket's flight.
+	function getOut() {
+
+		if ( state.mode !== 'driving' || ! driver.active || liftoff || ! state.entry ) return;
+		if ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) return screens.toast( 'No getting out during a challenge run', 2500 );
+		if ( driver.aircraft?.on || driver.flying || ! driver.grounded ) return screens.toast( 'Land first to get out', 2500 );
+		if ( rideMode.riding ) return screens.toast( 'Finish your ride first to get off and walk', 2500 );
+		if ( Math.abs( driver.speed ) > 4 ) return screens.toast( 'Slow down to get out', 2000 );
+		walker.pose = null;
+		state.gettingOut = true;
+		driver.stop();
+		state.gettingOut = false;
+
+	}
+
+	function startWalking() {
+
+		if ( ! state.entry || ! walker.pose ) return stopped();
+		setMode( 'walking' );
+		onFoot.start( { ride: state.entry, at: walker.pose.at, facing: walker.pose.heading, dressed: dressOf( state.entry ) } );
+		stats.add( 'on_foot', 'out' );
+		screens.hideKeys?.();
+
+	}
+
+	function pauseWalk() {
+
+		if ( state.mode !== 'walking' ) return;
+		progress.report();
+		state.walkPaused = true;
+		onFoot.pause( true );
+		setMode( 'paused' );
+		screens.pause( true );
+		$( 'pause' ).querySelector( '.resume' ).textContent = 'Keep walking';
 
 	}
 
 	function resume() {
 
 		if ( state.mode !== 'paused' || ! state.entry ) return;
+		$( 'pause' ).querySelector( '.resume' ).textContent = 'Keep driving';
+		if ( state.walkPaused ) {
+
+			screens.pause( false );
+			setMode( 'walking' );
+			onFoot.pause( false );
+			return;
+
+		}
+
 		// (Driving on: a challenge's run the pause stopped is over for good.)
 		challenges?.resumed();
 		screens.pause( false );
@@ -3827,6 +3928,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			state.vehicle = vehicle;
 			panel.setDriven( vehicle );
 			live?.setRide( vehicle.id, lookOf( vehicle ) );
+			// (Picked on foot: in it, driving.)
+			state.walkPaused = false;
 			resume();
 
 		} catch ( err ) {
@@ -3968,8 +4071,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// The car, for live.js to send: where it is, how fast it's going and what it's doing.
 	function car() {
 
-		if ( ( state.mode !== 'driving' && state.mode !== 'paused' ) || ! state.entry || ! liveHere() ) return null;
-		return { pivot: state.entry.pivot, velocity: velocityOf( driver, _velocity ), flags: flagsOf( driver, state.mode === 'paused' ) };
+		if ( ! inScene() || ! state.entry || ! liveHere() ) return null;
+		// (On foot, the ride's sent as parked.)
+		if ( state.mode !== 'driving' ) return { pivot: state.entry.pivot, velocity: _velocity.set( 0, 0, 0 ), flags: flagsOf( driver, true ) };
+		return { pivot: state.entry.pivot, velocity: velocityOf( driver, _velocity ), flags: flagsOf( driver, false ) };
 
 	}
 
@@ -4009,7 +4114,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
-		const here = () => ( state.mode === 'driving' || state.mode === 'paused' ) && !! state.entry;
+		const here = () => inScene() && !! state.entry;
 		// On another world, near enough: straight there, on its ground under them (no water there). On
 		// a small world whose frame follows the car (WORLDS' recentre), only within that of the scene's
 		// middle, where its ground is sharp already; farther, a drop-in, which settles the ground.
@@ -4158,6 +4263,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	$( 'drive-ui' ).querySelector( '.to-globe' ).addEventListener( 'click', () => toGlobe() );
 	$( 'drive-ui' ).querySelector( '.pause-open' ).addEventListener( 'click', pauseDrive );
+	$( 'drive-ui' ).querySelector( '.get-out' ).addEventListener( 'click', getOut );
 	$( 'drive-ui' ).querySelector( '.keys-toggle' ).addEventListener( 'click', () => screens.toggleKeys() );
 	// How scoring works: from the keys card (pausing first, so the car isn't left driving under it)
 	// and from the pause menu.
@@ -4189,6 +4295,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( e.code === 'KeyM' && state.mode !== 'globe' ) toGlobe();
 		else if ( e.code === 'KeyM' && ! garage.isOpen ) openOrrery();
 		else if ( e.code === 'KeyH' && state.mode === 'driving' && friends ) friends.honk();
+		else if ( e.code === 'KeyG' && state.mode === 'driving' ) getOut();
 		else if ( state.mode === 'driving' && baseCollect?.key( e ) ) e.preventDefault();
 		else if ( state.mode === 'paused' && ( e.code === 'Escape' || e.code === 'Enter' ) ) {
 
@@ -4281,6 +4388,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// middle (follow).
 		follow();
 		if ( driver.active ) driver.update( dt );
+		if ( onFoot.active ) onFoot.update( dt );
 		engineSound.setVehicle( state.vehicle );
 		engineSound.update( dt, driver, { heard: state.mode === 'driving' && ! liftoff, air: driver.effects.air === false ? 0 : 1 } );
 		// A challenge's run: its clock (the same steps the car was driven by), its gates and its HUD; and
@@ -4303,8 +4411,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 		// The underglow fades as the ground falls away (a jump, flying) and comes back on it.
-		if ( state.entry ) liftGlow( state.entry.pivot, flagsOf( driver, state.mode === 'paused' ), dt );
-		screenFx.update( dt, state.mode === 'driving' || state.mode === 'paused' );
+		if ( state.entry ) liftGlow( state.entry.pivot, flagsOf( driver, state.mode !== 'driving' ), dt );
+		screenFx.update( dt, inScene() );
 		// The open sea's surface stays round the vehicle; and driven out from a coast onto Google's
 		// bed of the sea, it's laid there.
 		if ( driver.active ) sea.follow( driver.east, driver.north, driver.y );
@@ -4390,7 +4498,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		flightStick.update();
 		// Live weather, where the camera is while driving on the Earth, paused too, its switches being
 		// in the pause menu (weather.js): none elsewhere.
-		const onEarth = ( state.mode === 'driving' && driver.active || state.mode === 'paused' ) && ! offEarth() ? { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG } : null;
+		const onEarth = ( state.mode === 'driving' && driver.active || state.mode === 'paused' || state.mode === 'walking' ) && ! offEarth() ? { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG } : null;
 		// (A real tropical storm round the car, events.js's, brings its own weather, sea and wind.)
 		const stormy = onEarth ? earthEvents.felt.storm : null;
 		weather.update( dt, { car: onEarth, altitude, storm: stormy } );
@@ -4426,7 +4534,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Our own Earth: on the globe, and from high up; never once Google's tiles are up.
 		testEarth.visible = ! offEarth() && ! tilesUp && ( state.mode === 'globe' || altitude > 20000 );
 		if ( testEarth.visible && earth.visible ) showPicture();
-		const driving = state.mode === 'driving' || state.mode === 'paused';
+		const driving = inScene();
 		// Driving, the view a little wider the faster it goes (with Camera effects), as speed feels.
 		const fast = driving && driver.active && driver.motion ? MathUtils.smoothstep( Math.abs( driver.speed ) * 3.6, ...SPEED_FOV_KMH ) : 0;
 		const fov = driving ? DRIVE_FOV + SPEED_FOV * fast + SUPERSONIC_FOV * driver.warp : GLOBE_FOV;
@@ -4443,14 +4551,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// (And while dropping in on another world, whose heights over its sphere go up to 10 km on the
 		// Moon and 21 on Mars: a flight clips by the height over that, which so high leaves the near
 		// plane metres out, cutting into the ground in front of the camera as it comes down to it.)
-		if ( state.mode === 'driving' || state.mode === 'paused' || ( state.mode === 'dropping' && offEarth() ) ) globe.clip( altitude );
+		if ( inScene() || ( state.mode === 'dropping' && offEarth() ) ) globe.clip( altitude );
 
 		camera.updateMatrixWorld();
 		// On another world, Google's tiles are left as they are (none load under the hidden Earth),
 		// and its ground is made sharp round the camera and the vehicle.
 		if ( offEarth() ) {
 
-			body().update( camera, state.entry ? state.entry.pivot.getWorldPosition( _focus ) : null );
+			body().update( camera, onFoot.active ? _focus.copy( onFoot.position ) : state.entry ? state.entry.pivot.getWorldPosition( _focus ) : null );
 			bodyLight( dt );
 
 		} else if ( tiles ) {
@@ -4467,7 +4575,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		}
 		models.update( dt );
 		sunShadows( dt );
-		ghosts?.update( dt, liveHere() && ( state.mode === 'driving' || state.mode === 'paused' ) );
+		ghosts?.update( dt, liveHere() && inScene() );
 		online?.update();
 		// Not while the Garage is open: its turntable draws instead, and on a phone it covers the
 		// screen, so drawing the world behind it as well would only halve the frame rate. While the
@@ -4656,6 +4764,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// For poking around from the browser console, and for the tests.
 	window.drive = {
 		scene, camera, renderer, globe,
+		// On foot (on-foot.js).
+		onFoot, grounds,
 		// Ride mode (ride-mode.js), and a set route's finish arch (ride-arch.js) once one's ridden.
 		rideMode,
 		get finishArch() {

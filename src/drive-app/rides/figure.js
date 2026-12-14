@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { empty, loadArt } from './art.js';
 
@@ -67,6 +67,8 @@ export function sit( body, art, { at, hands, feet, feetY, suit, helmet, visor, c
 	const figure = clone( art.getObjectByName( 'figure' ) );
 	for ( const name of [ 'kit', 'shoes' ] ) figure.getObjectByName( name )?.removeFromParent();
 	empty( body );
+	// How it's dressed, for walking out of the ride in the same (on-foot.js's dressOf).
+	body.userData.dress = { suit, helmet, visor, cap };
 	body.add( figure );
 	const bone = name => figure.getObjectByName( name );
 	// The headgear on the head's bone, as it was modelled on the head.
@@ -147,6 +149,7 @@ export function ride( body, art, { at, hands, jersey, lean = 1.3 } ) {
 	const figure = clone( art.getObjectByName( 'figure' ) );
 	for ( const name of [ 'suit', 'boots' ] ) figure.getObjectByName( name )?.removeFromParent();
 	empty( body );
+	body.userData.dress = { suit: jersey };
 	body.add( figure );
 	const bone = name => figure.getObjectByName( name );
 	body.updateWorldMatrix( true, true );
@@ -205,6 +208,146 @@ export function ride( body, art, { at, hands, jersey, lean = 1.3 } ) {
 		}
 
 	};
+
+}
+
+// The figure on its feet, for walking (on-foot.js): a group with its feet at its origin, facing -z
+// (as a ride does), in the suit and headgear of the ride it got out of ({ suit, helmet, visor, cap },
+// as driver() dressed its seat), left skinned so it can walk. Returns { group, pose( state ) }: pose
+// sets its legs and arms each frame from state = { phase (the stride's, radians), speed (m/s over
+// the ground), air (0 on the ground to 1 well up), jet (0 to 1, the jetpack firing), slide (0 to 1),
+// climb (0 to 1, pulling up onto a ledge), wall (-1 left, 0, 1 right: running along a wall) }.
+export function walker( art, { suit, helmet, visor, cap } = {} ) {
+
+	const group = new Group();
+	const body = new Group();
+	group.add( body );
+	const figure = clone( art.getObjectByName( 'figure' ) );
+	for ( const name of [ 'kit', 'shoes' ] ) figure.getObjectByName( name )?.removeFromParent();
+	body.add( figure );
+	const bone = name => figure.getObjectByName( name );
+	group.updateWorldMatrix( true, true );
+	for ( const name of cap ? [ 'cap' ] : [ 'helmet', 'visor' ] ) {
+
+		const part = art.getObjectByName( name )?.clone( true );
+		if ( ! part ) continue;
+		figure.add( part );
+		part.updateWorldMatrix( true, true );
+		bone( 'head' ).attach( part );
+
+	}
+
+	figure.traverse( o => {
+
+		if ( ! o.isMesh ) return;
+		o.castShadow = true;
+		o.receiveShadow = true;
+		// (Posed far from where it was bound: always drawn.)
+		o.frustumCulled = false;
+		const name = o.material.name.replace( /\.\d+$/, '' );
+		if ( name === 'suit' || name === 'cap' ) o.material = shade( suits, o.material, suit );
+		else if ( name === 'helmet' ) o.material = shade( helmets, o.material, helmet );
+		else if ( name === 'visor' ) o.material = shade( helmets, o.material, visor );
+
+	} );
+	// Every bone as it was bound, to start each pose from.
+	const bones = [];
+	figure.traverse( o => o.isBone && bones.push( [ o, o.quaternion.clone() ] ) );
+	// How high the hips stand: the legs straight but for a slight bend, over the ankles' height.
+	const at = name => bone( name ).getWorldPosition( new Vector3() );
+	const thigh = at( 'thigh_L' ).distanceTo( at( 'shin_L' ) );
+	const shin = at( 'shin_L' ).distanceTo( at( 'foot_L' ) );
+	const upper = at( 'upperarm_L' ).distanceTo( at( 'forearm_L' ) );
+	const fore = at( 'forearm_L' ).distanceTo( at( 'hand_L' ) );
+	const ANKLE = 0.085;
+	const hip = ( thigh + shin ) * 0.97 + ANKLE;
+	// Where the shoulders are, over the hips, in the body's frame.
+	body.position.y = hip;
+	group.updateWorldMatrix( true, true );
+	const shoulder = body.worldToLocal( at( 'upperarm_L' ) );
+	const arm = upper + fore;
+	const target = [ 0, 0, 0 ];
+
+	const pose = ( { phase = 0, speed = 0, air = 0, jet = 0, slide = 0, climb = 0, wall = 0 } = {} ) => {
+
+		for ( const [ b, q ] of bones ) b.quaternion.copy( q );
+		const run = Math.min( 1, speed / 4 );
+		// The stride's half-length and the foot's lift, longer and higher running.
+		const stride = Math.min( 0.55, 0.08 + speed * 0.13 );
+		const lift = speed > 0.1 ? 0.04 + 0.16 * run : 0;
+		const down = slide ? 0.45 * slide : 0;
+		// A bob at each step, and a lean into the run (back on a slide, forward on a climb).
+		const bob = speed > 0.1 && ! air ? Math.abs( Math.cos( phase ) ) * 0.03 * ( 0.5 + run ) : 0;
+		body.position.set( 0, hip - bob - down - climb * 0.15, 0 );
+		body.rotation.set( 0, 0, 0 );
+		body.rotation.z = - wall * 0.25;
+		group.updateWorldMatrix( true, true );
+		const lean = 0.06 + 0.28 * run * ( 1 - air ) - slide * 0.9 + climb * 0.5 + jet * 0.1;
+		turn( bone( 'spine' ), body, 1, 0, 0, - lean * 0.55 );
+		turn( bone( 'chest' ), body, 1, 0, 0, - lean * 0.45 );
+		turn( bone( 'neck' ), body, 1, 0, 0, lean * 0.6 );
+		for ( const [ s, n, offset ] of [ [ - 1, 'L', 0 ], [ 1, 'R', Math.PI ] ] ) {
+
+			const p = phase + offset;
+			// Legs: on the ground a stride, the foot forward and back, up as it swings through; in the
+			// air tucked, one ahead of the other; sliding, one out in front and the other folded.
+			let y = - hip + ANKLE, z = 0;
+			if ( slide ) {
+
+				y = s < 0 ? - hip + ANKLE + down * 0.9 : - hip + ANKLE + down * 0.3;
+				z = s < 0 ? - 0.55 * slide : 0.05;
+
+			} else if ( air ) {
+
+				y = - hip + ANKLE + air * ( s < 0 ? 0.4 : 0.22 );
+				z = air * ( s < 0 ? - 0.25 : 0.15 ) + ( 1 - air ) * - Math.sin( p ) * stride;
+
+			} else {
+
+				z = - Math.sin( p ) * stride;
+				y += Math.max( 0, Math.cos( p ) ) * lift + bob;
+
+			}
+
+			if ( climb ) y += climb * ( s < 0 ? 0.55 : 0.2 );
+			target[ 0 ] = s * 0.1;
+			target[ 1 ] = y + down;
+			target[ 2 ] = z;
+			reach( body, bone( `thigh_${ n }` ), bone( `shin_${ n }` ), bone( `foot_${ n }` ), target, [ s * 0.1, 0, - 1 ] );
+			aim( bone( `foot_${ n }` ), body, [ target[ 0 ], target[ 1 ] - 0.07, target[ 2 ] - 0.16 ] );
+			// Arms: swinging against the legs, bent more running; out for balance in the air and up
+			// to a ledge climbing; on a jetpack, hands forward on its straps.
+			const swing = Math.sin( p ) * ( 0.12 + 0.3 * run ) * ( 1 - air );
+			let hx = s * ( Math.abs( shoulder.x ) + 0.04 + air * 0.3 + wall * s * 0.1 );
+			let hy = shoulder.y - arm * ( 0.95 - 0.35 * run ) + air * 0.35;
+			let hz = - swing;
+			if ( jet ) {
+
+				hx = s * ( Math.abs( shoulder.x ) - 0.02 );
+				hy = shoulder.y - arm * 0.6;
+				hz = - 0.25;
+
+			}
+
+			if ( climb ) {
+
+				hy = shoulder.y + arm * 0.6 * ( 1 - climb ) - arm * 0.3 * climb;
+				hz = - 0.3;
+
+			}
+
+			target[ 0 ] = hx;
+			target[ 1 ] = hy;
+			target[ 2 ] = hz;
+			reach( body, bone( `upperarm_${ n }` ), bone( `forearm_${ n }` ), bone( `hand_${ n }` ), target, [ s * 0.3, - 0.2, 1 ] );
+			aim( bone( `hand_${ n }` ), body, [ hx, hy - 0.12, hz - 0.02 ] );
+
+		}
+
+	};
+
+	pose();
+	return { group, pose, height: hip + shoulder.y + 0.3 };
 
 }
 

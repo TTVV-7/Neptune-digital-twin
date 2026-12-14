@@ -149,6 +149,7 @@
     "test:drive-flight": "node --test scripts/test-drive-flight.mjs",
     "test:drive-flight-ui": "node --test scripts/test-drive-flight-ui.mjs",
     "test:drive-look-ui": "node --test scripts/test-drive-look-ui.mjs",
+    "test:drive-foot-ui": "node --test scripts/test-drive-foot-ui.mjs",
     "test:drive-hoops": "node --test scripts/test-drive-hoops.mjs",
     "test:drive-surface": "node --test scripts/test-drive-surface.mjs",
     "test:drive-sound": "node --test scripts/test-drive-sound.mjs",
