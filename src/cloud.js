@@ -851,6 +851,13 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 
 	}
 
+	// The project's name in the account (for a file saved from it: Export IFC), or null.
+	return { get projectName() {
+
+		return link?.name ?? null;
+
+	} };
+
 }
 
 async function api( method, path, body, { headers = {} } = {} ) {
