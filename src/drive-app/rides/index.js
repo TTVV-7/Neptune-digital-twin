@@ -95,7 +95,7 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 	{
-		id: 'rocket-dragster', name: 'Rocket dragster', blurb: 'Quickest off the line, turns like a train', pro: true, colour: 'red', build: makeDragster, drive: DRAGSTER_DRIVE,
+		id: 'rocket-dragster', name: 'Rocket dragster', blurb: 'Quickest off the line, turns like a train', pro: true, colour: 'red', build: withArt( 'rocket-dragster', makeDragster, dressShell ), drive: DRAGSTER_DRIVE,
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<path d="M58 21l6-2.5v6z" fill="#ff8a1a"/><path d="M58 21l4-1.2v2.4z" fill="#fff1c2"/>
 			<path d="M38 18h20v6H38z" fill="#e8edf2"/><path d="M44 18h1.5v6H44zM50 18h1.5v6H50z" fill="#d81e2c"/>
