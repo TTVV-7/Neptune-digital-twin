@@ -41,6 +41,7 @@ import { cardOf } from './finds-rules.js';
 import { putIcon } from './icons.js';
 import { createLens } from './lens.js';
 import { loadVehicle, loadVehicles, lookOf, specOf } from './vehicles.js';
+import { createSunShadow, patchTileShadow } from '../drive-sun-shadow.js';
 import { setUpPanel } from './panel.js';
 import { setUpGarage } from './garage.js';
 import { createBoostPads, EARTH_RULES, MOON_RULES } from './pads.js';
@@ -499,6 +500,14 @@ const _focus = new Vector3();
 const _sun = new Vector3();
 const _before = new Matrix4();
 const _carAt = new Vector3();
+// The car in the shade on the Earth (sunShadows): how much of the sun's light still reaches it there
+// (the sky's all round does), how often (s) it's looked for, and how far (m) toward the sun.
+const IN_SHADE = 0.22;
+const SHADE_LOOK = 0.12;
+const SHADE_REACH = 220;
+const _sunWay = new Vector3();
+const _shadeFrom = new Vector3();
+const _shadeUp = new Vector3();
 const _carAhead = new Vector3();
 
 // key: the Maps key (none: our own globe of the Earth, and with no earthVisit either, the test pad);
@@ -547,6 +556,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	renderer.setSize( window.innerWidth, window.innerHeight );
 	$( 'app' ).appendChild( renderer.domElement );
 	const canvas = renderer.domElement;
+	// The vehicle's shadow, cast by the sun on the ground round it (drive-sun-shadow.js).
+	const sunShadow = createSunShadow( { renderer, phone: !! window.matchMedia?.( '(pointer: coarse)' ).matches } );
 
 	const scene = new Scene();
 	const camera = new PerspectiveCamera( GLOBE_FOV, window.innerWidth / window.innerHeight, 1, 1e8 );
@@ -692,6 +703,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			patchGround( material );
 			patchNight( material );
+			patchTileShadow( material );
 
 		} ) ) );
 		tiles.addEventListener( 'tiles-load-end', () => tilesUp ||= !! tiles.root && tiles.visibleTiles.size > 0 );
@@ -4379,6 +4391,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 		models.update( dt );
+		sunShadows( dt );
 		ghosts?.update( dt, liveHere() && ( state.mode === 'driving' || state.mode === 'paused' ) );
 		online?.update();
 		// Not while the Garage is open: its turntable draws instead, and on a phone it covers the
@@ -4393,7 +4406,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		else if ( orrery?.isOpen ) orrery.render( dt );
 		else {
 
-			if ( ! garage.isOpen ) screenFx.render( scene, camera );
+			if ( ! garage.isOpen ) {
+
+				sunShadow.draw();
+				screenFx.render( scene, camera );
+
+			}
+
 			globe.capture();
 
 		}
@@ -4407,6 +4426,57 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		}
 
 	} );
+
+	// The vehicle's shadow from the sun (drive-sun-shadow.js), while it's driven: on another world as
+	// strong as its sun; on the Earth as the time of day and the clouds over the car let the sun
+	// through, and none while the car's in the shade itself. That's looked for on the Earth (a
+	// building's, a tree's, a hill's: one ray toward the sun now and then): Google's tiles are
+	// photographed with their shadows in them, so a car driven into a building's shade kept the full
+	// sun on it and its own shadow on the shaded road. In the shade the sun's light on it is turned
+	// down (the sky's is left) and its shadow goes, both eased.
+	const shade = { lit: 1, in: 0, blocked: false, ray: new Raycaster(), hits: [] };
+	shade.ray.firstHitOnly = true;
+	function sunShadows( dt ) {
+
+		const pivot = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active ? state.entry?.pivot ?? null : null;
+		_sunWay.copy( lights.sun.position ).normalize();
+		let on = 0;
+		if ( pivot && offEarth() ) on = 1;
+		else if ( pivot ) {
+
+			on = ( daylight.on ? daylight.sun.day : 1 ) * weather.direct;
+			shade.in -= dt;
+			if ( shade.in <= 0 ) {
+
+				shade.in = SHADE_LOOK;
+				shade.blocked = false;
+				const world = tiles?.group;
+				if ( world?.visible && on > 0.01 ) {
+
+					pivot.getWorldPosition( _shadeFrom );
+					_shadeUp.copy( _shadeFrom ).sub( _p.setFromMatrixPosition( earth.matrixWorld ) ).normalize();
+					_shadeFrom.addScaledVector( _shadeUp, 1.2 );
+					shade.ray.set( _shadeFrom, _sunWay );
+					shade.ray.near = 0.5;
+					shade.ray.far = SHADE_REACH;
+					shade.hits.length = 0;
+					shade.ray.intersectObject( world, true, shade.hits );
+					shade.blocked = shade.hits.length > 0;
+
+				}
+
+			}
+
+			shade.lit += ( ( shade.blocked ? 0 : 1 ) - shade.lit ) * Math.min( 1, dt * 5 );
+			on *= shade.lit;
+			lights.sun.intensity *= MathUtils.lerp( IN_SHADE, 1, shade.lit );
+
+		}
+
+		if ( ! pivot ) shade.lit = 1;
+		sunShadow.update( { vehicle: pivot, sun: _sunWay, on } );
+
+	}
 
 	// Another world's sun: over the viewer's shoulder on the globe, so the side in view is lit, and
 	// fixed in the scene while dropping in and driving (SUNS), easing from one to the other; on the
@@ -4518,6 +4588,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Mars's dust devils and dust storms (mars-weather.js), the Moon's meteorite strikes (moon-strikes.js).
 		marsWeather,
 		moonStrikes,
+		// The vehicle's shadow from the sun (drive-sun-shadow.js), and how much the car's in the shade.
+		sunShadow,
+		get inShade() {
+			return 1 - shade.lit;
+		},
 		// Live planes and the open sea's live waves (planes.js, waves.js).
 		livePlanes, liveWaves, realShips,
 		// The live night sky (satellites.js, aurora.js).
