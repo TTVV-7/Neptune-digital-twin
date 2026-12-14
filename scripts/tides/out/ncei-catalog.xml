@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalog xmlns="http://www.unidata.ucar.edu/namespaces/thredds/InvCatalog/v1.0" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.2">
+  <service name="AggrServices" serviceType="Compound" base="">
+    <service name="dapService" serviceType="OpenDAP" base="/thredds/dodsC/" />
+    <service name="wms" serviceType="WMS" base="/thredds/wms/" />
+    <service name="ncss" serviceType="NetcdfSubset" base="/thredds/ncss/grid/" />
+  </service>
+  <service name="AllServices" serviceType="Compound" base="">
+    <service name="dapService" serviceType="OpenDAP" base="/thredds/dodsC/" />
+    <service name="HTTP Access" serviceType="HTTPServer" base="/thredds/fileServer/" />
+    <service name="wms" serviceType="WMS" base="/thredds/wms/" />
+    <service name="ncss" serviceType="NetcdfSubset" base="/thredds/ncss/grid/" />
+  </service>
+  <dataset name="202612/">
+    <property name="DatasetScan" value="true" />
+    <metadata inherited="true">
+      <serviceName>AllServices</serviceName>
+    </metadata>
+    <dataset name="oisst-avhrr-v02r01.20261201_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261201_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261201_preliminary.nc">
+      <dataSize units="Mbytes">1.551</dataSize>
+      <date type="modified">2026-12-02T14:32:34.994Z</date>
+    </dataset>
+    <dataset name="oisst-avhrr-v02r01.20261202_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261202_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261202_preliminary.nc">
+      <dataSize units="Mbytes">1.545</dataSize>
+      <date type="modified">2026-12-03T14:31:16.796Z</date>
+    </dataset>
+    <dataset name="oisst-avhrr-v02r01.20261203_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261203_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261203_preliminary.nc">
+      <dataSize units="Mbytes">1.545</dataSize>
+      <date type="modified">2026-12-04T14:31:18.007Z</date>
+    </dataset>
+    <dataset name="oisst-avhrr-v02r01.20261204_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261204_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261204_preliminary.nc">
+      <dataSize units="Mbytes">1.547</dataSize>
+      <date type="modified">2026-12-05T14:31:17.328Z</date>
+    </dataset>
+    <dataset name="oisst-avhrr-v02r01.20261205_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261205_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261205_preliminary.nc">
+      <dataSize units="Mbytes">1.555</dataSize>
+      <date type="modified">2026-12-06T14:31:15.959Z</date>
+    </dataset>
+    <dataset name="oisst-avhrr-v02r01.20261206_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261206_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261206_preliminary.nc">
+      <dataSize units="Mbytes">1.555</dataSize>
+      <date type="modified">2026-12-07T14:31:23.797Z</date>
+    </dataset>
+    <dataset name="oisst-avhrr-v02r01.20261207_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261207_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261207_preliminary.nc">
+      <dataSize units="Mbytes">1.557</dataSize>
+      <date type="modified">2026-12-08T14:32:21.577Z</date>
+    </dataset>
+    <dataset name="oisst-avhrr-v02r01.20261208_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261208_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261208_preliminary.nc">
+      <dataSize units="Mbytes">1.557</dataSize>
+      <date type="modified">2026-12-09T14:32:14.149Z</date>
+    </dataset>
+    <dataset name="oisst-avhrr-v02r01.20261209_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261209_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261209_preliminary.nc">
+      <dataSize units="Mbytes">1.557</dataSize>
+      <date type="modified">2026-12-10T14:31:51.190Z</date>
+    </dataset>
+    <dataset name="oisst-avhrr-v02r01.20261210_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261210_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261210_preliminary.nc">
+      <dataSize units="Mbytes">1.568</dataSize>
+      <date type="modified">2026-12-11T14:31:42.331Z</date>
+    </dataset>
+    <dataset name="oisst-avhrr-v02r01.20261211_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261211_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261211_preliminary.nc">
+      <dataSize units="Mbytes">1.571</dataSize>
+      <date type="modified">2026-12-12T14:31:42.342Z</date>
+    </dataset>
+    <dataset name="oisst-avhrr-v02r01.20261212_preliminary.nc" ID="OISST-V2.1-AVHRR-Daily/202612/oisst-avhrr-v02r01.20261212_preliminary.nc" urlPath="OisstBase/NetCDF/V2.1/AVHRR/202612/oisst-avhrr-v02r01.20261212_preliminary.nc">
+      <dataSize units="Mbytes">1.586</dataSize>
+      <date type="modified">2026-12-13T14:31:58.663Z</date>
+    </dataset>
+  </dataset>
+</catalog>
