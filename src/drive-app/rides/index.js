@@ -80,7 +80,7 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 	{
-		id: 'flying-saucer', name: 'Flying saucer', blurb: 'Hovers, banks, beams down', pro: true, colour: 'gunmetal', build: makeSaucer, drive: SAUCER_DRIVE,
+		id: 'flying-saucer', name: 'Flying saucer', blurb: 'Hovers, banks, beams down', pro: true, colour: 'gunmetal', build: withArt( 'flying-saucer', makeSaucer, dressShell ), drive: SAUCER_DRIVE,
 		// No wheels: the Garage's rim colour goes on the ring of lights round its edge.
 		rims: 'Light ring',
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">

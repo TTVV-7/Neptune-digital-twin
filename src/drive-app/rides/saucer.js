@@ -62,6 +62,9 @@ export function makeSaucer() {
 	float.add( ring );
 	const band = paint( new Mesh( new TorusGeometry( RADIUS - 0.05, 0.09, 8, 48 ).rotateX( Math.PI / 2 ), mat( 0xd5dbe1, { roughness: 0.25, metalness: 0.75 } ) ), 'rim' );
 	ring.add( band );
+	// (The lights in a group of their own, so the Blender art's ring takes the band's place only.)
+	const lamps = new Group();
+	ring.add( lamps );
 	const lights = [];
 	for ( let i = 0; i < LIGHTS; i ++ ) {
 
@@ -69,7 +72,7 @@ export function makeSaucer() {
 		const hue = i % 2 ? 0x7fe8ff : 0xff5cf0;
 		const light = new Mesh( new SphereGeometry( 0.075, 10, 6 ), new MeshStandardMaterial( { color: hue, emissive: hue, emissiveIntensity: 0.5, roughness: 0.2 } ) );
 		light.position.set( Math.sin( angle ) * ( RADIUS + 0.04 ), 0, Math.cos( angle ) * ( RADIUS + 0.04 ) );
-		ring.add( light );
+		lamps.add( light );
 		lights.push( light.material );
 
 	}
@@ -90,6 +93,8 @@ export function makeSaucer() {
 
 	saucer.userData.decals = DECALS;
 	saucer.userData.decalParent = shell;
+	// For its Blender art (art.js dressShell): the disc and all that's fixed, and the rim's band.
+	saucer.userData.parts = { shell, swaps: [ { group: ring, name: 'ring' } ] };
 	let clock = 0;
 	let spin = 0;
 	let chase = 0;
