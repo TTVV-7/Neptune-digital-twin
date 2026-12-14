@@ -77,6 +77,9 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 
 		if ( ! localStorage.getItem( 'world-drive.vehicle' ) ) localStorage.setItem( 'world-drive.vehicle', 'go-kart' );
 		localStorage.setItem( 'world-drive.pads', 'off' );
+		// The Moon's meteorite strikes and Mars's weather off (they're the real date's: a boost rush could land mid-test).
+		localStorage.setItem( 'world-drive.moon-strikes', 'off' );
+		localStorage.setItem( 'world-drive.mars-weather', 'off' );
 		// Trick mode on (walls bounce the car off), as the stunt tests were written for; slide mode's own test turns it off.
 		if ( ! localStorage.getItem( 'world-drive.tricks' ) ) localStorage.setItem( 'world-drive.tricks', 'on' );
 

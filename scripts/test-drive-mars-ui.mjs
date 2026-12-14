@@ -77,6 +77,8 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 
 		if ( ! localStorage.getItem( 'world-drive.vehicle' ) ) localStorage.setItem( 'world-drive.vehicle', 'go-kart' );
 		localStorage.setItem( 'world-drive.pads', 'off' );
+		// Mars's weather off (it's the real season's, so a storm could hide Phobos), but for its own test.
+		if ( ! localStorage.getItem( 'world-drive.mars-weather' ) ) localStorage.setItem( 'world-drive.mars-weather', 'off' );
 		// Trick mode on (walls bounce the car off), as the stunt tests were written for; slide mode's own test turns it off.
 		if ( ! localStorage.getItem( 'world-drive.tricks' ) ) localStorage.setItem( 'world-drive.tricks', 'on' );
 
@@ -268,6 +270,45 @@ describe( 'World Drive on Mars', () => {
 		assert.ok( await page.evaluate( () => window.drive.driver.grounded ) );
 		await shot( page, 'mars-2-driving' );
 		assert.deepEqual( page.errors, [] );
+
+	} );
+
+	test( 'Mars\'s weather (switched on): a dust devil driven into gives a boost rush once; a storm closes the haze in, hides Phobos and names itself; switched off, none of it', async () => {
+
+		await page.evaluate( () => {
+
+			const box = document.querySelector( '#pause .mars-weather-toggle' );
+			box.checked = true;
+			box.dispatchEvent( new Event( 'change' ) );
+
+		} );
+		assert.equal( await page.evaluate( () => localStorage.getItem( 'world-drive.mars-weather' ) ), 'on' );
+		// A devil right on the car (its rush and its toast), once.
+		await page.evaluate( () => window.drive.marsWeather.force( { devils: car => [ { id: 'test-devil', lat: car.lat, lon: car.lon, radius: 20, height: 800, strength: 1, spin: 1, age: 0.5, away: 0 } ] } ) );
+		await page.waitForFunction( () => window.drive.marsWeather.caught === 1, null, { timeout: 30000 } );
+		const after = await page.evaluate( () => ( { rush: window.drive.driver.rushLeft, drawn: window.drive.scene.getObjectByName( 'dust-devil-0' ).visible } ) );
+		assert.ok( after.rush > 0, JSON.stringify( after ) );
+		assert.equal( after.drawn, true );
+		await page.waitForTimeout( 1500 );
+		assert.equal( await page.evaluate( () => window.drive.marsWeather.caught ), 1, 'once a devil' );
+		// A storm.
+		await page.evaluate( () => window.drive.marsWeather.force( { storm: 1 } ) );
+		await page.waitForFunction( () => window.drive.bodies.mars.material.uniforms.hazeHalf.value < 200, null, { timeout: 30000 } );
+		await page.waitForFunction( () => ! window.drive.bodies.mars.inSky.visible, null, { timeout: 30000 } );
+		assert.match( await page.locator( '#drive-ui .mars-chip' ).textContent(), /^🌪️ Dust storm · thick · Mars autumn, Ls \d+°$/ );
+		// Off: the clear sky back, no chip, no devils.
+		await page.evaluate( () => window.drive.marsWeather.force( null ) );
+		await page.evaluate( () => {
+
+			const box = document.querySelector( '#pause .mars-weather-toggle' );
+			box.checked = false;
+			box.dispatchEvent( new Event( 'change' ) );
+
+		} );
+		await page.waitForFunction( () => window.drive.bodies.mars.material.uniforms.hazeHalf.value > 29000, null, { timeout: 60000 } );
+		await page.waitForFunction( () => window.drive.bodies.mars.inSky.visible, null, { timeout: 30000 } );
+		assert.equal( await page.locator( '#drive-ui .mars-chip' ).isVisible(), false );
+		assert.equal( await page.evaluate( () => window.drive.scene.getObjectByName( 'dust-devil-0' ).visible ), false );
 
 	} );
 

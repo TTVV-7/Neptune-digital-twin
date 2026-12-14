@@ -32,6 +32,8 @@ import { RUSH, storedCounts } from './find-rewards.js';
 import { readWorn, withBuff, wornBuff } from './planet-buffs.js';
 import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
+import { createMarsWeather, DEVIL } from './mars-weather.js';
+import { createMoonStrikes, STRIKE } from './moon-strikes.js';
 import { FINDS_ON } from './finds-data.js';
 import { cardOf } from './finds-rules.js';
 import { putIcon } from './icons.js';
@@ -967,6 +969,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		toast: text => screens.toast( text ),
 		pause: () => pauseDrive(),
+		menu: $( 'pause' ),
 		// A find collected outside a challenge's run: the boost rush (find-rewards.js).
 		onCollect: () => driver.rush( RUSH ),
 	} );
@@ -1553,6 +1556,54 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Live planes on the Earth, for supporters (planes.js: the aircraft really flying near the car,
 	// their lights at night), and the open sea's live waves, for everyone (waves.js: the real sea's
 	// height, period and way there this hour, which the vehicle rides).
+	// Mars's dust devils and dust storms, for everyone (mars-weather.js): the same for everyone there,
+	// from the date and the place; a devil driven into gives a boost rush (speed only), never in a
+	// challenge's run.
+	const marsWeather = createMarsWeather( {
+		scene,
+		bodyOf: id => bodies[ id ] ?? null,
+		lights,
+		base: () => offEarth() ? LOOKS[ world ]?.lights : null,
+		dustColour: id => LOOKS[ id ]?.dust ?? 0xb87a55,
+		detail: () => driver.effects?.detail ?? 1,
+		still: reducedMotion,
+		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		onCatch: () => {
+
+			driver.rush( DEVIL.rush );
+			screens.toast( `🌪️ You drove into a dust devil! Boost rush: free, faster boost for ${ DEVIL.rush } s`, 4000 );
+			stats.add( 'mars', 'devil' );
+
+		},
+		chip: $( 'drive-ui' ).querySelector( '.mars-chip' ),
+		pause: $( 'pause' ),
+	} );
+	// Meteorite strikes on the Moon, for everyone (moon-strikes.js): the same for everyone there, more
+	// in the Earth's meteor showers; a fresh crater reached gives a boost rush, never in a challenge's run.
+	const moonStrikes = createMoonStrikes( {
+		bodyOf: id => bodies[ id ] ?? null,
+		// None on your Moon base or the landers.
+		blocked: ( lat, lon ) => {
+
+			const radius = WORLDS.moon.radius, RAD = Math.PI / 180;
+			const near = ( a, within ) => Math.hypot( ( a.lat - lat ) * RAD * radius, ( a.lon - lon ) * RAD * radius * Math.cos( lat * RAD ) ) < within;
+			return near( HOME, 600 ) || ( hardware?.sitesOn( 'moon' ) ?? [] ).some( site => near( site, 200 ) );
+
+		},
+		dustColour: id => LOOKS[ id ]?.dust ?? 0xcfc8bc,
+		detail: () => driver.effects?.detail ?? 1,
+		still: reducedMotion,
+		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		onReach: () => {
+
+			driver.rush( STRIKE.rush );
+			screens.toast( `☄️ You reached a fresh meteorite crater! Boost rush: free, faster boost for ${ STRIKE.rush } s`, 4000 );
+			stats.add( 'moon', 'strike' );
+
+		},
+		chip: $( 'drive-ui' ).querySelector( '.moon-chip' ),
+		pause: $( 'pause' ),
+	} );
 	const livePlanes = createPlanes( {
 		scene, earth, ellipsoid, camera, daylight, supporter, pause: $( 'pause' ), openPass,
 		chip: $( 'drive-ui' ).querySelector( '.planes-chip' ),
@@ -2615,6 +2666,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		finds.setWorld( world );
 		hardware?.setWorld( offEarth() ? world : null );
 		boulders?.setWorld( offEarth() ? world : null );
+		marsWeather.setWorld( offEarth() ? world : null );
+		moonStrikes.setWorld( offEarth() ? world : null );
 		homeGarage?.setWorld( offEarth() ? world : null );
 		moonBase?.setWorld( offEarth() ? world : null );
 		basePin?.setWorld( world );
@@ -4137,6 +4190,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 		boulders?.update( dt, onWorld );
+		// Mars's weather: round the car while driving or paused there.
+		{
+
+			const car = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active ? carOnWorld() : null;
+			const driving = state.mode === 'driving' && driver.active;
+			marsWeather.update( dt, { car, driving, camera } );
+			// Meteorite strikes on the Moon round the car.
+			moonStrikes.update( dt, { car, driving } );
+
+		}
 
 		live?.update( car() );
 		pads.update( dt );
@@ -4294,7 +4357,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		here.setSun( bodySun );
 		lights.sun.position.copy( bodySun ).multiplyScalar( 1000 );
 		if ( ! here.inSky ) return;
-		here.inSky.visible = state.mode !== 'globe';
+		here.inSky.visible = state.mode !== 'globe' && ! here.inSky.userData.stormHidden;
 		if ( here.inSky.visible ) here.placeInSky( camera, camera.far * 0.6, state.place?.lat ?? 0 );
 
 	}
@@ -4385,6 +4448,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		scene, camera, renderer, globe,
 		// Day and night on the Earth (daylight.js).
 		daylight,
+		// Mars's dust devils and dust storms (mars-weather.js), the Moon's meteorite strikes (moon-strikes.js).
+		marsWeather,
+		moonStrikes,
 		// Live planes and the open sea's live waves (planes.js, waves.js).
 		livePlanes, liveWaves,
 		// The live night sky (satellites.js, aurora.js).

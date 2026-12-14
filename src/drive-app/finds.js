@@ -21,8 +21,10 @@ import { WORLDS, listOf } from './worlds.js';
 //
 // Seen at every range: on the globe each is a pin, its kind's icon (ringed gold not found, cyan found), so the globe is the
 // map of what's left; while driving an arrow at the screen's edge (or a mark over it, once it's in
-// view) always points at the nearest one not yet found, with its name and how far, however far that
-// is; and the beacons stand over those within BEACONS of the car, tall enough to see from far off. A
+// view) points at the nearest one not yet found, with its name and how far, but only once it's within
+// the world's NEAR (a find hundreds of km off isn't pushed at the player: the book's "Drive to it" goes
+// there in one hop), and not at all with the pause menu's "Point to Discoveries nearby" off; and the
+// beacons stand over those within BEACONS of the car, tall enough to see from a few hills off. A
 // drop-in on one not yet found starts the car APPROACH from it, facing it (finds-rules.js's
 // approachFor), so the first minute is driving up to a glowing column.
 //
@@ -35,7 +37,12 @@ import { WORLDS, listOf } from './worlds.js';
 // tested every frame); each as tall as its distance × TALL (from LOW to HIGH m) and as wide as × WIDE
 // (THIN to THICK m), so one far off still reads; and a ring round the collecting distance once within
 // RING m of it.
-const BEACONS = 150000;
+const BEACONS = 25000;
+// The pointer shows the nearest find not yet found only within this many m of the car (a world's
+// `near`, scaleOf: less on the smallest worlds), so the drive isn't a long haul to a set place.
+const NEAR = 10000;
+// The pause menu's switch for the pointer, kept in this browser.
+const POINTER_KEY = 'world-drive.finds-pointer';
 const REDRAW = 0.5;
 const TALL = [ 0.06, 200, 4000 ];
 const WIDE = [ 0.002, 8, 120 ];
@@ -53,10 +60,10 @@ const RING_SIDES = 160;
 // a 200 m beacon 8 m wide would be a tower over it). The ring's sink too: its bright edge is 9% of the
 // way up it, so it must stay over the ground.
 const SMALL = {
-	deimos: { tall: [ 0.06, 80, 1500 ], wide: [ 0.002, 4, 40 ], ring: 500, ringTall: 25, ringSink: 1.2, glow: 300 },
-	bennu: { tall: [ 0.1, 12, 60 ], wide: [ 0.004, 0.8, 3 ], ring: 60, ringTall: 5, ringSink: 0.2, glow: 40 },
+	deimos: { tall: [ 0.06, 80, 1500 ], wide: [ 0.002, 4, 40 ], ring: 500, ringTall: 25, ringSink: 1.2, glow: 300, near: 4000 },
+	bennu: { tall: [ 0.1, 12, 60 ], wide: [ 0.004, 0.8, 3 ], ring: 60, ringTall: 5, ringSink: 0.2, glow: 40, near: 300 },
 };
-const scaleOf = world => SMALL[ world ] ?? { tall: TALL, wide: WIDE, ring: RING, ringTall: RING_TALL, ringSink: RING_SINK, glow: RING_GLOW };
+const scaleOf = world => SMALL[ world ] ?? { tall: TALL, wide: WIDE, ring: RING, ringTall: RING_TALL, ringSink: RING_SINK, glow: RING_GLOW, near: NEAR };
 // A beacon's light fades out between these many times its narrowest half-width (the world's
 // `wide[ 1 ]`) from the camera, nothing nearer: a car inside one (16 m across close up, on most
 // worlds) would otherwise see the whole view through it.
@@ -89,8 +96,9 @@ const Y = new Vector3( 0, 1, 0 );
 // turn the data lens on; onShowPlace( place ): fly the globe there; onDriveTo( find, approach ): drop
 // in at approach ({ lat, lon, heading }), or at the find's place if that's null; toast( text );
 // pause(): pause the drive, before the book opens over it (as every other dialog opened mid-drive
-// does: drive.js listens for its keys before the book could stop them).
-export function createFinds( { root = document.body, camera, bodyOf = () => null, progress = null, onLens = () => {}, onShowPlace = () => {}, onDriveTo = () => {}, toast = () => {}, pause = () => {}, onCollect = () => {} } = {} ) {
+// does: drive.js listens for its keys before the book could stop them); menu: the pause menu (its
+// .finds-pointer-toggle).
+export function createFinds( { root = document.body, camera, bodyOf = () => null, progress = null, onLens = () => {}, onShowPlace = () => {}, onDriveTo = () => {}, toast = () => {}, pause = () => {}, onCollect = () => {}, menu = null } = {} ) {
 
 	// The finds collected here: { id: ms }.
 	let at = load();
@@ -113,6 +121,27 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 	let bookWorld = null;
 	const pointer = makePointer( root );
 	const pins = makePins( root );
+	let pointing = storedPointing();
+	const pointerBox = menu?.querySelector( '.finds-pointer-toggle' );
+	if ( pointerBox ) {
+
+		pointerBox.checked = pointing;
+		pointerBox.addEventListener( 'change', () => {
+
+			pointing = pointerBox.checked;
+			try {
+
+				localStorage.setItem( POINTER_KEY, pointing ? 'on' : 'off' );
+
+			} catch {
+
+				// (Kept for this visit only.)
+
+			}
+
+		} );
+
+	}
 
 	const has = id => Object.hasOwn( at, id );
 	const ids = () => Object.keys( at );
@@ -516,7 +545,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 	function placePointer( car ) {
 
 		const body = bodyOf( world );
-		const hidden = ! target || ! body || document.querySelector( 'dialog[open]' );
+		const hidden = ! pointing || ! target || target.metres > scaleOf( world ).near || ! body || document.querySelector( 'dialog[open]' );
 		if ( hidden ) {
 
 			pointer.root.hidden = true;
@@ -914,6 +943,21 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 
 		},
 	};
+
+}
+
+// The pointer's switch, as last left in this browser (on at first).
+function storedPointing() {
+
+	try {
+
+		return localStorage.getItem( POINTER_KEY ) !== 'off';
+
+	} catch {
+
+		return true;
+
+	}
 
 }
 

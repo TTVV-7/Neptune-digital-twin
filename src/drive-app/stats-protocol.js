@@ -126,6 +126,10 @@ export const METRICS = {
 	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ] ), most: 40 },
 	// Storm chaser (events.js): a real storm's eyewall driven into, and its coins paid.
 	storm: { key: oneOf( [ 'chase', 'paid' ] ), most: 10 },
+	// Mars's weather (mars-weather.js): a dust devil driven into; the Moon's meteorite strikes
+	// (moon-strikes.js): a fresh crater reached.
+	mars: { key: oneOf( [ 'devil' ] ), most: 20 },
+	moon: { key: oneOf( [ 'strike' ] ), most: 20 },
 };
 
 // The page posts at most this many counts at once (and keeps no more between posts). What a visit
