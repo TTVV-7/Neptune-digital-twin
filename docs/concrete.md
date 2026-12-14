@@ -725,6 +725,33 @@ Once cut, the work **stands to its cut** for everything else: what's built on it
 faces cast against it count only below the cut, and dowels go into its cut face. A cut exactly at a
 step takes the saw cut round the tier just below.
 
+### Export IFC (`src/ifc-export.js`, December 2026)
+
+**Export IFC**, in the library's footer beside Export layout, saves what's placed and shown as an
+IFC4 file for the engineers' and BIM people's own software (Revit, Tekla, Navisworks, Solibri,
+BIMcollab Zoom, Bonsai). Real elements, not a mesh:
+
+- Each pour its IFC class: `IfcFooting` (strip or pad), `IfcWall`, `IfcSlab` (its drops too),
+  `IfcColumn`; an extruded pour an `IfcFooting` of type *extruded pour*, a solid a tier. Existing
+  structures `IfcBuildingElementProxy`. `Pset_*Common.Status` is NEW, EXISTING or DEMOLISH, and
+  existing work cut for partial demo is two elements: what stays, and what's over the cut (DEMOLISH).
+- Every bar as the editor places it (the bar list's runs, dowels included) is an `IfcReinforcingBar`
+  along its centreline at its nominal diameter (MAIN, LIGATURE for ties and crossties, ANCHORING for
+  dowels), each pour's an `IfcElementAssembly` (REINFORCEMENT_UNIT). Bends are sharp, as drawn.
+- Anchor rods are `IfcMechanicalFastener` (ANCHORBOLT), with their `IfcPlate`, the grout under it and
+  the bars beside each rod, as one `IfcElementAssembly`; in a side face they run level into it.
+- Strength and exposure (`Pset_ConcreteElementGeneral`), volume (`Qto_*BaseQuantities`), and the pour
+  group, stage, phases, levels in EL, rebar mass and checks (`WorldDrive_*` sets) on each.
+- Coordinates in metres: x east and y north of the site point, z its EL with the datum set (else the
+  level). `IfcSite.RefElevation` is the datum, and its lat and lon where it's on the map.
+- GlobalIds come from each item's id, so exporting again gives the same ids and the engineer's
+  software updates the model instead of doubling it.
+
+Not exported: equipment, earthworks, trenches, forms and shoring, sleeves, markups. A chamfer is
+left off its tier. Opened in IfcOpenShell, the C32 take-up model validates clean (schema and rules)
+and every shape builds (`npm run test:ifc-export`, with `IFC_PYTHON` set to a python that has
+ifcopenshell; `npm run test:ifc-export-ui` clicks the button).
+
 ## Claude (`add_concrete`)
 
 Element `extrude` (`worker/drive/mcp-shapes.js`): `points` or `outline_from` (an underlay layer's
