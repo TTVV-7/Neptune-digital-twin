@@ -2356,6 +2356,57 @@ describe( 'World Drive Supporter Pass', () => {
 
 	} );
 
+	test( 'play stats: the admin page is told what coins bought in the period, by item, with its buyers, and the bonus Earth drives taken', async () => {
+
+		// Well clear of the other tests' days.
+		const COIN_DAY = PASS_DAY + 520 * DAY;
+		const boss = await signIn( { sub: '1091', email: 'boss@example.com', name: 'Boss' }, { time: COIN_DAY } );
+		const ask = () => call( server, '/api/admin/stats?days=7', { headers: { Cookie: boss.cookie }, time: COIN_DAY } );
+		const was = ( await ask() ).json.coins;
+		assert.deepEqual( was.items, [] );
+		await signIn( { sub: '1301', email: 'ana.coins@example.com', name: 'Ana' }, { time: COIN_DAY - 30 * DAY } );
+		const anaAccount = server.d1( 'SELECT id FROM accounts WHERE google_sub = \'1301\'' )[ 0 ].id;
+		// Ana's two nicknames on one account (one buyer), and two with no account.
+		server.d1( `INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at, account_id ) VALUES
+			( 'coin-player-01', 'Coin Ana', 'coin-ana', 'x', ${ COIN_DAY - 30 * DAY }, ${ COIN_DAY }, ${ anaAccount } ),
+			( 'coin-player-02', 'Coin Ana 2', 'coin-ana-2', 'x', ${ COIN_DAY - 30 * DAY }, ${ COIN_DAY }, ${ anaAccount } ),
+			( 'coin-player-03', 'Coin Bo', 'coin-bo', 'x', ${ COIN_DAY - 30 * DAY }, ${ COIN_DAY }, NULL ),
+			( 'coin-player-04', 'Coin Cy', 'coin-cy', 'x', ${ COIN_DAY - 30 * DAY }, ${ COIN_DAY }, NULL )` );
+		// This week: Ana a drive on each nickname (one taken today), and the cat; Bo a drive and the
+		// flag; and something no longer sold. The week before: Cy a drive, taken this week.
+		server.d1( `INSERT INTO coin_buys ( player_id, item, coins, at, used_at ) VALUES
+			( 'coin-player-01', 'earth-drive', 2000, ${ COIN_DAY - DAY }, ${ COIN_DAY - HOUR } ),
+			( 'coin-player-02', 'earth-drive', 2000, ${ COIN_DAY - 2 * DAY }, NULL ),
+			( 'coin-player-01', 'pet-cat', 200, ${ COIN_DAY - 3 * DAY }, NULL ),
+			( 'coin-player-03', 'earth-drive', 2000, ${ COIN_DAY - HOUR }, NULL ),
+			( 'coin-player-03', 'decor-flag', 100, ${ COIN_DAY - 2 * HOUR }, NULL ),
+			( 'coin-player-03', 'gone-item', 75, ${ COIN_DAY - 2 * HOUR }, NULL ),
+			( 'coin-player-04', 'earth-drive', 2000, ${ COIN_DAY - 9 * DAY }, ${ COIN_DAY - 2 * DAY } )` );
+		const res = await ask();
+		assert.equal( res.status, 200, res.text );
+		const { coins } = res.json;
+		assert.deepEqual( coins.items, [
+			{ item: 'earth-drive', name: 'Bonus Earth drive', kind: 'drive', buys: 3, buyers: 2, coins: 6000, used: 1 },
+			{ item: 'pet-cat', name: 'Space cat', kind: 'pet', buys: 1, buyers: 1, coins: 200, used: 0 },
+			{ item: 'decor-flag', name: 'Flag', kind: 'decor', buys: 1, buyers: 1, coins: 100, used: 0 },
+			{ item: 'gone-item', name: 'gone-item', kind: 'other', buys: 1, buyers: 1, coins: 75, used: 0 },
+		] );
+		// Each kind's buyers counted once: Ana's two drives on two nicknames are one buyer's.
+		assert.deepEqual( coins.kinds, [
+			{ kind: 'drive', buys: 3, buyers: 2, coins: 6000 },
+			{ kind: 'pet', buys: 1, buyers: 1, coins: 200 },
+			{ kind: 'decor', buys: 1, buyers: 1, coins: 100 },
+			{ kind: 'other', buys: 1, buyers: 1, coins: 75 },
+		] );
+		assert.deepEqual( { ...coins, items: undefined, kinds: undefined }, {
+			items: undefined, kinds: undefined, buys: 6, buyers: 2, coins: 6375, taken: 2,
+			before: { buys: 1, buyers: 1, coins: 2000 },
+			ever: { buyers: was.ever.buyers + 3, coins: was.ever.coins + 8375, drives: was.ever.drives + 4, driveBuyers: was.ever.driveBuyers + 3 },
+		} );
+		assert.doesNotMatch( res.text, /coin-player|Coin Ana|ana\.coins/ );
+
+	} );
+
 	// Where people drop in (dropins.js): each drop-in's cell, posted with its play stats, counted a day.
 	const PLACES_DAY = PASS_DAY + 90 * DAY;
 	const placeRows = time => Object.fromEntries( server.d1( `SELECT world, cell_row, cell_column, n FROM dropins_daily WHERE day = '${ new Date( time ).toISOString().slice( 0, 10 ) }'` ).map( r => [ `${ r.world }:${ r.cell_row }:${ r.cell_column }`, r.n ] ) );
@@ -5626,6 +5677,8 @@ describe( 'Play stats\' counts', () => {
 			coins: [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_base', 'buy_home', 'poor', 'base_level' ],
 			base: [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ],
 			storm: [ 'chase', 'paid' ],
+			mars: [ 'devil' ], moon: [ 'strike' ],
+			meteor: [ 'fireball' ],
 			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 		};
 		assert.deepEqual( Object.keys( keysOf ).sort(), Object.keys( METRICS ).sort(), 'every metric' );

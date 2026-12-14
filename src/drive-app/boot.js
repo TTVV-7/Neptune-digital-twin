@@ -245,7 +245,7 @@ function earthVisit( config, game ) {
 
 		refused = { outcome, until: Date.now() + outcome.retryAfter * 1000 };
 		const pitch = game()?.pitchPass;
-		usedUpNotice( outcome, { world: FALLBACK, onMoon: () => game()?.setWorld( FALLBACK ), onPass: accounts && pitch ? () => pitch() : undefined } );
+		usedUpNotice( outcome, { world: FALLBACK, onMoon: () => game()?.setWorld( FALLBACK ), onPass: accounts && pitch ? () => pitch() : undefined, coins: coinsFor( game(), () => refused = null ) } );
 		if ( ! accounts ) return;
 		let supporter;
 		try {
@@ -347,13 +347,29 @@ function bonusWords( world ) {
 // (earthVisit). outcome: postVisit's { retryAfter, reason }; world: the free world its button names,
 // onMoon what it does; onPass, with signing in set up, its "Get more Earth drives" (main.js's
 // pitchPass: the pass's sheet).
-function usedUpNotice( { retryAfter, reason }, { world, onMoon, onPass } ) {
+function usedUpNotice( { retryAfter, reason }, { world, onMoon, onPass, coins = null } ) {
 
 	// This browser was last signed in with the pass (supporter.js): signed out, it's counted as anyone
 	// else's, so the notice asks them to sign in again (its account area has the sign-in) and doesn't
 	// pitch a pass they've paid for already.
 	const passName = onPass ? passHere() : null;
-	screens.notice( 'used-up', { retryAfter, reason, world, onMoon, onPass: passName === null ? onPass : undefined, passName } );
+	screens.notice( 'used-up', { retryAfter, reason, world, onMoon, onPass: passName === null ? onPass : undefined, passName, coins } );
+
+}
+
+// The used-up notice's coins (screens.js's coinPart) from `game` (main.js's noticeCoins), or null
+// before the game has started. A bonus drive bought there is asked for as the page opened on the
+// Earth (a fresh visit, which takes it); bought(): what was refused for now is forgotten first.
+function coinsFor( game, bought = () => {} ) {
+
+	const coins = game?.noticeCoins?.();
+	if ( ! coins ) return null;
+	return { ...coins, onDrive: () => {
+
+		bought();
+		location.assign( earthUrl( null, location.href ) );
+
+	} };
 
 }
 
@@ -397,7 +413,7 @@ async function usedUp( config, outcome, main, link = null ) {
 	let game = null;
 	const earthClosed = () => {
 
-		usedUpNotice( outcome, { world: game?.world ?? FALLBACK, onMoon: () => {}, onPass: accounts && game?.pitchPass ? () => game.pitchPass() : undefined } );
+		usedUpNotice( outcome, { world: game?.world ?? FALLBACK, onMoon: () => {}, onPass: accounts && game?.pitchPass ? () => game.pitchPass() : undefined, coins: coinsFor( game ) } );
 		if ( ! supporter ) return;
 		watchForPass();
 		supporter.fillAccountArea( $( 'notice' ).querySelector( '.account' ) );

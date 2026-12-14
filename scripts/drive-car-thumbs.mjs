@@ -48,6 +48,7 @@ try {
 			// three.js as the page has it: its classes from the objects window.drive holds.
 			const { renderer: shown, scene: world, camera: worldCamera, models } = window.drive;
 			let model;
+			let bike = false;
 			if ( item ) {
 
 				// A library model, turned to face -Z and sized as models.js has it in World Drive.
@@ -63,6 +64,7 @@ try {
 				const { loadCar, CARS: all } = await import( '/src/drive-app/cars.js' );
 				const entry = ( await ( await fetch( '/cars/cars.json' ) ).json() ).find( item => item.id === id );
 				model = await loadCar( models.loader, all.find( c => c.id === id ) ?? { id, name: id }, entry );
+				bike = !! entry.bike;
 
 			}
 			const renderer = new shown.constructor( { antialias: true, alpha: true, preserveDrawingBuffer: true } );
@@ -92,6 +94,16 @@ try {
 			} );
 			for ( const corner of corners ) centre.add( corner );
 			centre.divideScalar( corners.length );
+			// A two-wheeler's rider has far fewer corners than the bike: the middle of its box, so the
+			// rider's head is in the picture too.
+			if ( bike ) {
+
+				const low = corners[ 0 ].clone(), high = corners[ 0 ].clone();
+				for ( const corner of corners ) ( low.min( corner ), high.max( corner ) );
+				centre.copy( low ).add( high ).multiplyScalar( 0.5 );
+
+			}
+
 			// (A loop, not Math.max( ...corners ): a big model has more corners than a call can take.)
 			let radius = 0;
 			for ( const corner of corners ) radius = Math.max( radius, corner.distanceTo( centre ) );

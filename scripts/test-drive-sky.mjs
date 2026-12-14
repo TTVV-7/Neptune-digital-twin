@@ -11,7 +11,10 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { eciToEcf, gstime, propagate, twoline2satrec } from '../src/drive-app/sgp4.js';
-import { AURORA_FRESH, SATELLITES_FRESH, auroraOf, getAurora, getSatellites, satellitesOf, tleOk } from '../worker/drive/sky-feeds.js';
+import { AURORA_FRESH, SATELLITES_FRESH, SWARM_FRESH, auroraOf, getAurora, getSatellites, getSwarm, satellitesOf, swarmOf, tleOk } from '../worker/drive/sky-feeds.js';
+import { orbitAt, placeOnOrbit, swarmBase, swarmCount, swarmElements } from '../src/drive-app/swarm-rules.js';
+import { gmst } from '../src/drive-app/swarm-gmst.js';
+import { swarmCsv } from './swarm-fixture.mjs';
 import { FAILED } from '../worker/drive/live-feeds.js';
 import { auroraAt, auroraGrid, auroraSeen, auroraWords, bigness, compass8, darkness, lookAt, satelliteBright, satelliteWords, stationName, sunlit } from '../src/drive-app/sky-rules.js';
 import { sunDirection } from '../src/drive-app/sun-rules.js';
@@ -237,6 +240,97 @@ describe( 'the page: satellites', () => {
 		assert.ok( lit > 15 && lit < 28, `${ lit } of 31 lit` );
 		// And every one of them can be flown.
 		for ( const [ name, a, b ] of satellites ) assert.ok( propagate( twoline2satrec( a, b ), new Date( NOW ) ).position, name );
+
+	} );
+
+} );
+
+// The fixture's two-line elements as CelesTrak's CSV of the same mean elements (GROUP=...&FORMAT=csv).
+function csvOf( tle ) {
+
+	const rows = [ 'OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID' ];
+	for ( const [ name, a, b ] of satellitesOf( tle ).satellites ) {
+
+		const epoch = Date.UTC( 2000 + Number( a.slice( 18, 20 ) ), 0, 1 ) + ( Number( a.slice( 20, 32 ) ) - 1 ) * 86400e3;
+		rows.push( [ name, 'X', new Date( epoch ).toISOString().replace( 'Z', '000' ), b.slice( 52, 63 ).trim(), `.${ b.slice( 26, 33 ) }`, b.slice( 8, 16 ).trim(), b.slice( 17, 25 ).trim(), b.slice( 34, 42 ).trim(), b.slice( 43, 51 ).trim(), 0, 'U', a.slice( 2, 7 ) ].join( ',' ) );
+
+	}
+
+	return rows.join( '\r\n' ) + '\r\n';
+
+}
+
+describe( 'every working satellite (the globe\'s swarm)', () => {
+
+	test( "CelesTrak's CSV packed 15 bytes a satellite, and read back", () => {
+
+		const at = Date.UTC( 2026, 11, 13, 5, 0 );
+		const answer = swarmOf( swarmCsv( at ), at );
+		assert.ok( answer.count > 16800, `${ answer.count }` );
+		assert.equal( answer.data.length, Math.ceil( answer.count * 15 / 3 ) * 4 );
+		const el = swarmElements( answer );
+		assert.equal( el.count, answer.count );
+		// (Starlink's 53° shell at 15.3 rev/day, about 480 km up, where SpaceX has been lowering them.)
+		const o = orbitAt( el, 0, at );
+		assert.ok( Math.abs( el.i[ 0 ] * 180 / Math.PI - 53 ) < 0.01 && Math.abs( o.a - 6371 - 480 ) < 30, `${ o.a }` );
+		assert.equal( swarmOf( 'GP data has not updated since your last successful download', at ), null );
+		assert.equal( swarmElements( { at, count: 3, data: 'AAAA' } ), null );
+		assert.equal( swarmCount( 16962 ), '16,900' );
+
+	} );
+
+	test( 'flown on from the packed elements, within some 20 km of SGP4 over two days', () => {
+
+		const at = NOW;
+		const el = swarmElements( swarmOf( csvOf( TLE ), at ) );
+		const recs = satellitesOf( TLE ).satellites.map( ( [ , a, b ] ) => twoline2satrec( a, b ) );
+		assert.equal( el.count, recs.length );
+		for ( const hours of [ 0, 24, 48 ] ) {
+
+			const t = at + hours * 3600e3;
+			const off = [];
+			for ( let k = 0; k < el.count; k ++ ) {
+
+				const s = propagate( recs[ k ], new Date( t + 40e3 ) ).position;
+				const p = placeOnOrbit( orbitAt( el, k, t ), 40 / 60 );
+				off.push( Math.hypot( p[ 0 ] - s.x, p[ 1 ] - s.y, p[ 2 ] - s.z ) );
+
+			}
+
+			off.sort( ( a, b ) => a - b );
+			assert.ok( off[ off.length >> 1 ] < 20, `${ hours } h: median ${ off[ off.length >> 1 ] } km` );
+			assert.ok( off.at( - 1 ) < 80, `${ hours } h: worst ${ off.at( - 1 ) } km` );
+
+		}
+
+		// And the arrays the shader takes, filled.
+		const arrays = { p: new Float32Array( el.count * 3 ), q: new Float32Array( el.count * 3 ), orbit: new Float32Array( el.count * 4 ) };
+		swarmBase( el, at, arrays );
+		assert.ok( arrays.orbit.every( Number.isFinite ) && arrays.orbit[ 0 ] > 6500 );
+		// The Earth's turn as satellite.js has it.
+		assert.ok( Math.abs( gmst( at ) - gstime( new Date( at ) ) ) < 1e-4 );
+
+	} );
+
+	test( 'GET /api/satellites/all: one lookup of the active group, shared while fresh, the old one standing in when CelesTrak says no', async () => {
+
+		const env = { DB: sqliteD1() };
+		const csv = swarmCsv( NOW );
+		const s = stub( csv );
+		const first = await getSwarm( context( '/api/satellites/all', env ), s.fetch );
+		assert.equal( first.status, 200 );
+		assert.match( first.headers.get( 'Cache-Control' ), /^public, max-age=21600$/ );
+		const body = await first.json();
+		assert.ok( body.count > 16800 && typeof body.data === 'string' );
+		assert.match( s.calls[ 0 ], /GROUP=active&FORMAT=csv/ );
+		await getSwarm( context( '/api/satellites/all', env, NOW + 3600e3 ), s.fetch );
+		assert.equal( s.calls.length, 1 );
+		// CelesTrak's 403 ("not updated since your last download"): the last answer still.
+		const no = stub( 'GP data has not updated since your last successful download', { status: 403 } );
+		const later = await getSwarm( context( '/api/satellites/all', env, NOW + SWARM_FRESH + 1 ), no.fetch );
+		assert.equal( later.status, 200 );
+		assert.equal( ( await later.json() ).count, body.count );
+		assert.equal( ( await getSwarm( context( '/api/satellites/all', { DB: sqliteD1() } ), no.fetch ) ).status, 204 );
 
 	} );
 

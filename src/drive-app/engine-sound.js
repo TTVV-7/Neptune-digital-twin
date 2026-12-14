@@ -49,6 +49,8 @@ const PROFILES = {
 	diesel: { kind: 'diesel', cyl: 6, idle: 650, red: 2600, gears: [ 0.15, 0.27, 0.4, 0.55, 0.7, 0.85, 1 ], loud: 0.95, bright: 1200, sub: 0.5 },
 	electric: { kind: 'electric', cyl: 2, idle: 0, red: 9000, gears: null, loud: 0.5, bright: 3000, sub: 0 },
 	fan: { kind: 'fan', cyl: 4, idle: 1800, red: 5200, gears: null, loud: 0.8, bright: 1400, sub: 0.3 },
+	// A bike has no engine: only its tyres on the road and the wind.
+	bike: { kind: 'electric', cyl: 1, idle: 0, red: 3000, gears: null, loud: 0, bright: 1000, sub: 0 },
 };
 
 // Which engine each ride has; anything not named is a straight six (the pickup, the sedan...), and
@@ -76,6 +78,12 @@ const RIDES = {
 	'lunar-rover': 'electric',
 	'flying-saucer': 'electric',
 	'hovercraft': 'fan',
+	'road-bike': 'bike',
+	'sport-bike': 'race',
+	'chopper': 'small',
+	'dirt-bike': 'small',
+	'delivery-moped': 'small',
+	'e-scooter': 'electric',
 };
 
 export function profileOf( vehicle ) {
@@ -411,9 +419,12 @@ export function createEngineSound( { enabled = true } = {} ) {
 			const road = wheelsDown && ! d.floats ? Math.min( 1, share ) : 0;
 			ease( n.road.gain.gain, road * 0.32 * muffle );
 			ease( n.road.filter.frequency, 140 + 260 * Math.min( 1, share ) );
+			// At full boost the wind swells and opens up (the rush, screen-fx.js), as it does past an
+			// open window: louder and brighter, without a hiss.
+			const rush = air * Math.min( 1, d.effects?.rush ?? 0 );
 			const wind = air * Math.min( 1, ( speed / 55 ) ** 2 ) * ( wheelsDown ? 0.7 : 1 );
-			ease( n.wind.gain.gain, wind * 0.4 );
-			ease( n.wind.filter.frequency, 350 + 1400 * Math.min( 1, speed / 70 ) );
+			ease( n.wind.gain.gain, wind * 0.4 * ( 1 + 0.6 * rush ) );
+			ease( n.wind.filter.frequency, 350 + 1400 * Math.min( 1, speed / 70 ) + 900 * rush );
 			// The booster: a roar while it fires (and in overdrive).
 			const roar = d.firing ? 0.6 + 0.4 * ( d.warp ?? 0 ) : d.boost ? 0.35 : 0;
 			ease( n.roar.gain.gain, roar * 0.45 * ( air > 0 ? 1 : 0.4 ), roar ? 0.04 : 0.25 );

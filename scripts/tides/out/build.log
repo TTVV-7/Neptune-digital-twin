@@ -1,0 +1,113 @@
+nc files: 34
+  /tmp/eot20/load_tides/2N2_load_eot20.nc
+  /tmp/eot20/load_tides/J1_load_eot20.nc
+  /tmp/eot20/load_tides/K1_load_eot20.nc
+  /tmp/eot20/load_tides/K2_load_eot20.nc
+  /tmp/eot20/load_tides/M2_load_eot20.nc
+  /tmp/eot20/load_tides/M4_load_eot20.nc
+  /tmp/eot20/load_tides/MF_load_eot20.nc
+  /tmp/eot20/load_tides/MM_load_eot20.nc
+  /tmp/eot20/load_tides/N2_load_eot20.nc
+  /tmp/eot20/load_tides/O1_load_eot20.nc
+  /tmp/eot20/load_tides/P1_load_eot20.nc
+  /tmp/eot20/load_tides/Q1_load_eot20.nc
+  /tmp/eot20/load_tides/S1_load_eot20.nc
+  /tmp/eot20/load_tides/S2_load_eot20.nc
+  /tmp/eot20/load_tides/SA_load_eot20.nc
+  /tmp/eot20/load_tides/SSA_load_eot20.nc
+  /tmp/eot20/load_tides/T2_load_eot20.nc
+  /tmp/eot20/ocean_tides/2N2_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/J1_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/K1_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/K2_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/M2_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/M4_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/MF_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/MM_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/N2_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/O1_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/P1_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/Q1_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/S1_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/S2_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/SA_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/SSA_ocean_eot20.nc
+  /tmp/eot20/ocean_tides/T2_ocean_eot20.nc
+{
+ "lat": {
+  "shape": [
+   1441
+  ],
+  "attrs": {
+   "_FillValue": "nan",
+   "units": "degrees_north",
+   "long_name": "geodetic latitude, TOPEX ellipsoid"
+  }
+ },
+ "lon": {
+  "shape": [
+   2881
+  ],
+  "attrs": {
+   "_FillValue": "nan",
+   "units": "degrees_east",
+   "long_name": "geodetic longitude, TOPEX ellipsoid"
+  }
+ },
+ "amplitude": {
+  "shape": [
+   1441,
+   2881
+  ],
+  "attrs": {
+   "_FillValue": "0.0",
+   "units": "cm",
+   "long_name": "Ocean tide amplitude component at M2 frequency "
+  }
+ },
+ "phase": {
+  "shape": [
+   1441,
+   2881
+  ],
+  "attrs": {
+   "_FillValue": "0.0",
+   "units": "degrees",
+   "long_name": "Ocean tide phase component at M2 frequency "
+  }
+ },
+ "imag": {
+  "shape": [
+   1441,
+   2881
+  ],
+  "attrs": {
+   "_FillValue": "0.0",
+   "units": "cm",
+   "long_name": "Ocean tide imaginary component at M2 frequency "
+  }
+ },
+ "real": {
+  "shape": [
+   1441,
+   2881
+  ],
+  "attrs": {
+   "_FillValue": "0.0",
+   "units": "cm",
+   "long_name": "Ocean tide real component at M2 frequency "
+  }
+ }
+}
+M2 /tmp/eot20/ocean_tides/M2_ocean_eot20.nc units cm max mm 4965.64096760538 lat -90.0 90.0 1441 lon 0.0 360.0 2881
+S2 /tmp/eot20/ocean_tides/S2_ocean_eot20.nc units cm max mm 31012.535973912265 lat -90.0 90.0 1441 lon 0.0 360.0 2881
+N2 /tmp/eot20/ocean_tides/N2_ocean_eot20.nc units cm max mm 1094.2190037242592 lat -90.0 90.0 1441 lon 0.0 360.0 2881
+K2 /tmp/eot20/ocean_tides/K2_ocean_eot20.nc units cm max mm 1364.6533354466658 lat -90.0 90.0 1441 lon 0.0 360.0 2881
+K1 /tmp/eot20/ocean_tides/K1_ocean_eot20.nc units cm max mm 2933.113250528193 lat -90.0 90.0 1441 lon 0.0 360.0 2881
+O1 /tmp/eot20/ocean_tides/O1_ocean_eot20.nc units cm max mm 1639.4115574531552 lat -90.0 90.0 1441 lon 0.0 360.0 2881
+P1 /tmp/eot20/ocean_tides/P1_ocean_eot20.nc units cm max mm 11018.449090052207 lat -90.0 90.0 1441 lon 0.0 360.0 2881
+Q1 /tmp/eot20/ocean_tides/Q1_ocean_eot20.nc units cm max mm 315.78902398972303 lat -90.0 90.0 1441 lon 0.0 360.0 2881
+M4 /tmp/eot20/ocean_tides/M4_ocean_eot20.nc units cm max mm 1364.7406934806256 lat -90.0 90.0 1441 lon 0.0 360.0 2881
+step 0.125
+bytes by NEAR {24: 30866004, 16: 22189464, 12: 17426232, 8: 12478932, 6: 9822420, 4: 6771240}
+tiles 1128 bytes 22412088 NEAR 16

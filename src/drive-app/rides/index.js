@@ -1,3 +1,4 @@
+import { BIKE_DRIVE, makeBike } from './bike.js';
 import { BUS_DRIVE, makeBus } from './bus.js';
 import { COUPE_DRIVE, makeCoupe } from './coupe.js';
 import { HOVERCRAFT_DRIVE, makeHovercraft } from './hovercraft.js';
@@ -100,6 +101,18 @@ export const PRO_RIDES = [
 			<path d="M26 20q4-5 8 0z" fill="#1a2633" opacity="0.8"/>
 			<circle cx="6" cy="31" r="3" fill="#111317"/><circle cx="48" cy="29" r="8" fill="#111317"/>
 			<circle cx="6" cy="31" r="1.2" fill="#c9d0d8"/><circle cx="48" cy="29" r="3.5" fill="#c9d0d8"/>
+		</svg>`,
+	},
+	{
+		// Ride mode's bike (ride-mode.js): with a smart trainer, power meter or heart rate strap paired,
+		// it goes as fast as the rider's legs do. Picked here, W pedals for you.
+		id: 'road-bike', name: 'Road bike', blurb: 'Ride it with your trainer: ride mode', pro: true, colour: 'red', build: makeBike, drive: BIKE_DRIVE,
+		rims: 'Rims',
+		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
+			<circle cx="14" cy="27" r="10" fill="none" stroke="#111317" stroke-width="2.6"/><circle cx="50" cy="27" r="10" fill="none" stroke="#111317" stroke-width="2.6"/>
+			<path data-paint d="M14 27l10-14h19l-14 14zM29 27l-6-17M43 13l7 14M41 9l2 4" fill="none" stroke="#e6262e" stroke-width="2.6" stroke-linejoin="round"/>
+			<path d="M20 9h8M38 9h6q2 0 2 2v2" fill="none" stroke="#1d2633" stroke-width="2.2" stroke-linecap="round"/>
+			<circle cx="29" cy="27" r="2.4" fill="#9aa4b0"/>
 		</svg>`,
 	},
 ];

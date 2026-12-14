@@ -3,7 +3,7 @@
 //
 //   npm run add-drive-car -- <sketchfab url | uid> --id dune-buggy --length 4.2 [--front=+z] \
 //     [--up=+z] [--max-texture 1024] [--simplify 0.5] [--lit] [--paint Body,Trim] [--rims Rim] \
-//     [--part Car02] [--leave Shadow,Ground] [--tyres Tyre] [--trike] [--lamps TailLamp] \
+//     [--part Car02] [--leave Shadow,Ground] [--tyres Tyre] [--trike | --bike] [--lamps TailLamp] \
 //     [--blank "number plate=Body:0.15,0.14,0.23,0.24"] [--file local.glb] [--credit "Decal by ..."]
 //
 // Like add-asset.mjs, which fills the construction app's library: only downloadable Sketchfab
@@ -24,6 +24,8 @@
 //   everything else is one node, body.
 // - A three-wheeler (--trike) has one wheel in the middle at one end, the front one steering (a
 //   tuk-tuk's) or the back one not.
+// - A two-wheeler (--bike: a motorcycle, moped or scooter) has its two wheels in the middle, one
+//   behind the other, the front one steering.
 // - --part keeps only the node of that name and what's under it: one car from a pack of them.
 // - --leave names nodes (with what's under them) or materials left out of it: a shadow drawn on a
 //   plane under the car, the patch of ground or the stand it was shown on.
@@ -90,6 +92,7 @@ const { values: opts, positionals } = parseArgs( {
 		leave: { type: 'string' },
 		tyres: { type: 'string' },
 		trike: { type: 'boolean' },
+		bike: { type: 'boolean' },
 		lamps: { type: 'string' },
 		blank: { type: 'string', multiple: true },
 		file: { type: 'string' },
@@ -264,7 +267,7 @@ const tyres = pieces.filter( ( { box, tyre } ) => {
 	const tall = box.max[ 1 ] - box.min[ 1 ];
 	const long = box.max[ 2 ] - box.min[ 2 ];
 	return box.min[ 1 ] < all.min[ 1 ] + size[ 1 ] * GROUND && tall > size[ 1 ] * TYRE_HEIGHT[ 0 ] && tall < size[ 1 ] * TYRE_HEIGHT[ 1 ] &&
-		long / tall < ROUND && tall / long < ROUND && ( sideOf( box ) !== 0 || opts.trike ) && long < size[ 2 ] * 0.4 && tyre;
+		long / tall < ROUND && tall / long < ROUND && ( sideOf( box ) !== 0 || opts.trike || opts.bike ) && long < size[ 2 ] * 0.4 && tyre;
 
 } );
 // One wheel for each tyre (or tyres side by side: a dually's, or one drawn as two pieces).
@@ -284,7 +287,7 @@ for ( const tyre of tyres.sort( ( a, b ) => volume( b.box ) - volume( a.box ) ) 
 
 }
 
-if ( opts.trike ? wheels.length !== 3 : wheels.length < 4 || wheels.length % 2 ) fail( `Found ${ wheels.length } wheels (${ JSON.stringify( wheels.map( w => w.at.map( round ) ) ) }): ${ opts.trike ? 'a three-wheeler needs three' : 'a car needs pairs of them, at least four' }.` );
+if ( opts.bike ? wheels.length !== 2 : opts.trike ? wheels.length !== 3 : wheels.length < 4 || wheels.length % 2 ) fail( `Found ${ wheels.length } wheels (${ JSON.stringify( wheels.map( w => w.at.map( round ) ) ) }): ${ opts.bike ? 'a two-wheeler needs two' : opts.trike ? 'a three-wheeler needs three' : 'a car needs pairs of them, at least four' }.` );
 // Whatever lies wholly within a wheel's circle (and no further in or out than its tyre, give or
 // take half its width) turns with it.
 for ( const wheel of wheels ) {
@@ -312,7 +315,7 @@ for ( const wheel of [ ...wheels ].sort( ( a, b ) => a.at[ 2 ] - b.at[ 2 ] ) ) {
 
 const paired = axle => axle.length === 2 && sideOf( axle[ 0 ].box ) * sideOf( axle[ 1 ].box ) === - 1;
 const lone = axle => axle.length === 1 && sideOf( axle[ 0 ].box ) === 0;
-if ( axles.some( axle => ! paired( axle ) && ! ( opts.trike && lone( axle ) ) ) || ( opts.trike && ( axles.length !== 2 || ! axles.some( lone ) ) ) ) fail( `The wheels don't pair up into axles: ${ JSON.stringify( axles.map( axle => axle.map( w => w.at.map( round ) ) ) ) }.` );
+if ( axles.some( axle => ! paired( axle ) && ! ( ( opts.trike || opts.bike ) && lone( axle ) ) ) || ( opts.trike && ( axles.length !== 2 || ! axles.some( lone ) ) ) || ( opts.bike && ( axles.length !== 2 || ! axles.every( lone ) ) ) ) fail( `The wheels don't pair up into axles: ${ JSON.stringify( axles.map( axle => axle.map( w => w.at.map( round ) ) ) ) }.` );
 axles.forEach( ( axle, i ) => {
 
 	for ( const wheel of axle ) {
@@ -389,6 +392,8 @@ const entry = {
 	...( opts.part ? { part: opts.part } : {} ),
 	// Three wheels (--trike), one of them in the middle.
 	...( opts.trike ? { trike: true } : {} ),
+	// Two wheels (--bike), one behind the other.
+	...( opts.bike ? { bike: true } : {} ),
 	// Its lamps made plain (--lamps), and what was left out of it (--leave), which the credits say.
 	...( plain.length ? { plainLamps: true } : {} ),
 	...( leave.size ? { leftOut: [ ...leave ] } : {} ),

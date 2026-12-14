@@ -93,6 +93,7 @@ address, and the construction app is unchanged by it.
 | R | Stuck? Back on the road a few metres on (on water too). As a plane: a whole roll, a loop with Space, an outside loop with Shift ([Plane tricks](#plane-tricks)) |
 | C | Chase or driver's-seat camera |
 | Wheel | Chase camera nearer or farther |
+| Drag the mouse (swipe on a phone) | Look around: turns the view round your ride without steering it ([Looking around](#looking-around)) |
 | M | Back to the globe; on the globe, the [worlds](#picking-a-world-the-orrery) (and M again closes them) |
 | L | On another world, colour the ground by its real measured height ([Data lens](#data-lens)) |
 | H | Horn, for those [driving with you](#driving-with-others) (only while that's on) |
@@ -170,6 +171,18 @@ Hit something (a wall, a building, a parked car, a barrier) and you don't stop: 
   the **DRIFT** chip and button fill with the mini-turbo's charge in its colour (yellow, then teal,
   then pink after 0.7, 1.5 and 2.5 s). Let go for a short, strong boost. Space held before you
   steer waits for the steering rather than hopping; a quick tap hops.
+
+### Looking around
+
+Drag the mouse over the view (the left or the right button), or swipe across it on a phone, and the
+view turns round your ride: right for right, up for up, all the way round and from about 55° above
+to 25° below. It only looks: the car (or the plane) goes on as you were driving it. The chase camera
+swings round the car, keeping clear of walls as it always does; from the driver's seat (C) it's a
+turn of the head. Let go and it stays where you put it while you're stopped, so a stop can be
+looked round; once you're moving (a plane always is) it waits a second, then swings back behind in
+about a second more. C snaps it straight back. On a phone only a swipe on the view itself looks:
+the driving buttons and the plane's stick keep their own fingers, so a thumb can steer or fly while
+the other looks. (src/drive-app/look.js, drive.js's `lookBy`.)
 
 ### Plane mode
 
@@ -335,10 +348,14 @@ rights itself. On a touch screen, as a plane the ↺ button is **TRICK**: tapped
 way you're steering (right if you aren't); held with UP, a loop; held with DOWN, an outside loop. On
 a keyboard **R** is that button (it has no road to put the plane back on while flying): tapped, a
 whole roll; held with **Space**, a loop; held with **Shift**, an outside loop. The plane's flash names
-the first of them ("Plane! Space up · Shift down · B boost · Q/E roll · Z flip", then the bail-out
-key). Since 2026-12-12 (the owner: "no boost, can't do flips") the touch button reads **ROLL**, a
-**FLIP** button (Z, a loop) sits where DRIFT is on the road, and on a keyboard World Drive keeps the
-plane's own keys shown at the bottom left while it flies (the keys card, `#hud .dhud.plane`).
+the first of them ("Plane! Space up · Shift down · B boost · Q/E roll · Space twice to flip", then the bail-out
+key). Since 2026-12-12 (the owner: "no boost, can't do flips") the touch button reads **ROLL**, and
+on a keyboard World Drive keeps the plane's own keys shown at the bottom left while it flies (the keys
+card, `#hud .dhud.plane`). Flips also come from the flying controls alone, no button (`STICK_FLIP`,
+the owner: "flip with just the controls"): the phone's stick (or tilt) held at its edge up or down for
+0.35 s loops it, inside up and outside down, round by itself and again while still held; on a
+keyboard **Space** tapped twice is a loop and **Shift** twice an outside loop. While one goes round,
+the stick and UP/DOWN don't climb; too low to loop, it's dropped and the stick just climbs.
 
 #### Plane boost
 
@@ -668,8 +685,26 @@ off unless a test asks for it (`window.worldDriveMusicTest`, as the music).
 Google's tiles are drawn as photographed and nothing casts a shadow on them, so the car looked
 pasted on. Now a soft, dark, rounded patch the size of its box lies on the ground under it
 (src/drive-shadow.js): tilted with it on the ground, level once it leaves it, fainter and wider the
-higher it goes, gone by 14 m up; none for the hovercraft on water. One quad, no rays of its own
-(it uses the ground the wheels already found, the Driver's `underfoot`).
+higher it goes, gone by 4 m up; none for the hovercraft on water. One quad, no rays of its own
+(it uses the ground the wheels already found, the Driver's `underfoot`). Since 2026-12-14 that's
+only the sky's light shut out under the body; the sun casts the real shadow:
+
+- **The sun's shadow** (src/drive-sun-shadow.js): each frame the vehicle alone is drawn from the
+  sun (an orthographic camera down the sun's way, just big enough round it) into a small depth
+  picture (1024², 512² on a phone). Google's tiles (`patchTileShadow`, as each loads) and the other
+  worlds' ground (body.js's shader) look themselves up in it: the vehicle's own shape, where the
+  sun puts it (long and off to one side at sunset, up a kerb, detached under a jump, a plane's far
+  below), sharp at the wheels and softer the further the ground is from what casts it (the sun is
+  half a degree across: the penumbra grows ~1 cm per metre). 12 + 16 looks a point (8 + 12 on a
+  phone), only on the ground in the picture's column; nothing else is drawn twice.
+- **How strong**: on another world, as strong as its sun (body.js takes it off the sun's light
+  only: black on the Moon); on the Earth the photographed ground darkens to about 40% and a little
+  bluer, times the time of day (none at night) and the live weather (`weather.direct`: none under
+  a cloud's shadow or overcast).
+- **The car in the shade** (main.js's `sunShadows`): Google's tiles are photographed with their
+  shadows in them, so a car driven into a building's shade kept the full sun. Every 0.12 s one ray
+  goes from the car toward the sun (220 m, Google's tiles only); blocked, the sun's light on the car
+  eases down to 22% (the sky's stays) and its own sun shadow goes.
 
 With **Camera effects** on: the view widens with speed, by up to 7° (from 40 km/h, all of it by
 220 km/h; overdrive's widening on top), and a faint buzz runs through the chase view on the road,
@@ -2931,6 +2966,59 @@ Tested by `npm run test:drive-feeds` (the Worker over an in-memory D1 with the s
 the page's rules) and `npm run test:drive-feeds-ui` (the page with real data captured off San
 Francisco in `scripts/fixtures/live-feeds-sf.json`).
 
+## Real ships
+
+Driving on the Earth round the Gulf of Finland, the Åland Sea or the Gulf of Bothnia, the ships really out on the water there now are on the sea, for everyone: from AIS, as Finland's Digitraffic hears it (Fintraffic's open data, CC BY 4.0, credited on the About page "Source: Fintraffic / digitraffic.fi"). The Worker's `GET /api/ships` (worker/drive/ships.js) asks Digitraffic for every ship its receivers heard in the last 20 minutes and who each is (name, AIS type, length and beam, destination), at most once a minute (and `SHIPS_DAILY_CAP` times a UTC day, 1,500 if unset) for everyone, kept in D1's `feed_cells` (feed `ships`, cell `all`); anything that goes wrong is a 204. The page (src/drive-app/ships.js, its rules in ships-rules.js) only asks while the car is inside the box Digitraffic covers (57-67° N, 15-32° E), once a minute.
+
+Each ship within 25 km is a simple model of its kind (a passenger ship with its decks and funnel, a ferry, a cargo ship stacked with containers, a tanker, a tug, a pilot or rescue boat, an icebreaker, a fishing boat, a sailing boat...) at its real length and beam, on the sea's surface (the geoid, sea.js's `seaLevelNow`), pointing its real way, rocking a little, carried on along its course at its speed between answers (for 10 minutes at most) and eased onto each new report. Under way it has a wake; its lights are red to port, green to starboard and white at the masthead and stern (one white anchor light if it's stopped), and at night a passenger ship's and a ferry's windows are lit. The nearest three within 6 km are labelled with their name, kind, length and speed ("Mystar · Passenger ship · 213 m · 4 kn"), a further one whose label would lie over a nearer one's going without, and the chip names the nearest ("🚢 Mystar 540 m N · 14 ships near"). The pause menu's "Real ships on the sea" switch turns them off (kept in this browser, `world-drive.ships`).
+
+Elsewhere there are none yet: there's no free live AIS for the rest of the world that a paid game may use. Norway's (BarentsWatch, NLOD) needs an API client registered by the game's owner; Vancouver and the Pacific Northwest would come from Open Waters AIS, either a paid plan or, free, as a contributor feeding it from a receiver of our own.
+
+`npm run test:drive-ships` tests the Worker's half and the rules against a real answer off Helsinki (scripts/fixtures/ships-helsinki-2026-12-13.json); `node scripts/shots-ships.mjs <folder> [night]` takes pictures on the test pad.
+
+## Real tides and sea ice
+
+On the Earth the sea rises and falls with the real tide where you are, and freezes where it's really
+frozen today. Both are for everyone.
+
+- **Tides:** `src/drive-app/tides.js` works out the tide's height above mean sea level every second
+  from nine harmonic constituents (M2, S2, N2, K2, K1, O1, P1, Q1, M4: `tideAt` in
+  `src/drive-app/tide-rules.js`, with the Moon's and Sun's arguments and nodal factors for the
+  date), and the next highs and lows every 10 minutes (`turnsAfter`). The constituents come from
+  the EOT20 global ocean tide model (DGFI-TUM, CC BY 4.0, credited on the About page), at 1/8°:
+  `drive/public/tides/` holds a 5° tile (`<row>_<col>.bin`, "TID1", a sea mask, then each sea
+  point's nine A·cos G, A·sin G in mm) for every coast, and `coarse.bin` (1°) for the open ocean.
+  The page loads only the tile it's in. In the Salish Sea and other narrow waters the satellite
+  model's tide is too small, so near US tide gauges the tiles are fitted to NOAA's own harmonic
+  constants (public domain; `scripts/tides/calibrate.mjs`).
+  - The sea (`sea.js`'s `setTide`) is raised or lowered by it, eased at most 0.5 m a second. Where
+    Google's tiles have their own flat water near a coast, the sea is laid over it when the tide's
+    felt (a range over 0.15 m: `watchSurf` in `main.js`), so high tide floods over it; low tide can't
+    uncover Google's sea bed, so there the water just stays. The water never comes up under a
+    parked or driving vehicle on dry ground: it's held 0.3 m below the wheels (`tideSea`).
+  - A chip says it in the player's own clock: "Tide +1.8 m ↑ · high 3:12 PM".
+  - Lakes don't have a tide. Built by `scripts/tides/make-tides.py` from EOT20's NetCDF files.
+- **Sea ice:** `src/drive-app/seaice.js`. The globe has a white layer for the whole Earth's sea ice
+  every 1° (`GET /api/seaice`, asked every 3 hours). Driving near ice, the page asks for the 0.25°
+  points round its 1° cell (`GET /api/seaice?lat=&lon=`, every 30 minutes) and the sea under the
+  vehicle (`iceAt.points` in `ice-rules.js`, fading out 18 to 36 km from the last point with ice)
+  becomes loose floes, sea ice or pack ice in `waves.js`'s shader, and the waves die down under it.
+  A chip: "🧊 Pack ice · 97% frozen".
+  - **Source:** NOAA's daily OISST v2.1 sea ice concentration (from satellites' microwave sensing,
+    so the polar night doesn't hide it; NOAA data, public domain), from NOAA PSL's OPeNDAP server
+    (`worker/drive/sea-feeds.js`). The newest day is found from the year's file's description
+    (`latestIce`); in the new year's first days, the year before's.
+  - **Caching:** the whole Earth's once every 6 hours, and each 1° cell once every 6 hours, shared
+    by everyone (D1's `feed_cells`, feed `seaice`). If NOAA is down, last week's whole-Earth ice is
+    kept. `SEAICE_DAILY_CAP` (600) uncached lookups a UTC day, and the `LIVE_FEEDS` rate limit. Past
+    them, and on any failure, 204: no ice.
+- **Not used:** Canada's tide service (CHS) forbids commercial derivative use of its data, and NOAA
+  CoastWatch's ERDDAP copy of OISST (coastwatch.pfeg) didn't answer from outside in December 2026.
+
+Tested by `npm run test:tides` (the tide sums against NOAA's own tide tables, the tiles, the ice
+answers and the Worker over an in-memory D1) and `npm run test:tides-ui` (English Bay's tide and
+chip, dry ground staying dry, and the Gulf of Bothnia frozen, in the page).
+
 ## The night sky: satellites and the aurora
 
 Since 2026-12-11, on the Earth, everyone sees the real night sky's moving lights: the satellites going
@@ -2986,7 +3074,63 @@ flown: the ISS 400-440 km up, about a third of its orbit in shadow) and `npm run
 aurora oval over northern Canada, overhead and to the north). The page's seam
 `window.worldDriveSkyTest = { satellites, aurora }` (dev only) hands in answers.
 
-- **On the globe**, every satellite is shown going round where it really is, the sunlit ones bright and those in the Earth's shadow a dim blue, with the space stations (ISS, Tiangong) named beside their dots. Those round the back of the Earth aren't drawn. A "Live now" legend in the corner names the globe's live marks (hidden on narrow screens), and the biggest earthquakes in view (three, one on a phone) are labelled with their magnitude and how long ago they struck ("M4.6 · 40 min ago"); the rest show theirs on a hover or a focus.
+- **On the globe**, every satellite is shown going round where it really is, the sunlit ones bright and those in the Earth's shadow a dim blue, with the space stations (ISS, Tiangong) named beside their dots.
+- **Every working satellite on the globe** (since 2026-12-13, `src/drive-app/satellite-swarm.js`, rules
+  in `swarm-rules.js`): besides the bright ones, all of the ~17,000 CelesTrak follows (its "active"
+  group; 11,156 of them Starlink on 2026-12-13) are faint points of light round the globe, lit ones a
+  soft white and those in the Earth's shadow a dim blue, so Starlink's shells show as the haze round the
+  Earth they are. The globe's legend counts them ("16,900 satellites", rounded down to the hundred).
+  Not drawn near the ground (most are far too faint to see by eye). Flown on the GPU so a phone keeps
+  up: once a minute each orbit is set on the CPU (its mean elements carried on with the Earth's J2 pull:
+  node and perigee turning, `orbitAt`), and each frame the vertex shader moves it along that orbit
+  (Kepler's equation), turns it with the Earth (sidereal time), hides it behind the Earth and lights it
+  by the sun. Some 10 km from SGP4's place a day or two from the elements' epoch.
+  - `GET /api/satellites/all` (`sky-feeds.js`'s `swarmOf`): CelesTrak's `GROUP=active&FORMAT=csv` (TLEs
+    can't hold the six-digit catalogue numbers given since 2026), packed 15 bytes a satellite (epoch to
+    the minute from the answer's `at`, the mean anomaly carried to it; mean motion; eccentricity;
+    inclination; node, perigee, anomaly to 0.0055°), base64, about 340 kB: `{ at, count, data }`. Read
+    with one regular expression (2.5 MB of CSV in ~15 ms of CPU, about the aurora's). Looked up at most
+    every 6 hours, `SWARM_DAILY_CAP` (8) a day; CelesTrak answers 403 to a second download of a group
+    from one address within 2 hours (Cloudflare's are shared), so the last answer stands in for 3 days.
+  - Pictures: `node scripts/shots-satellite-swarm.mjs <folder> [before]` (made-up shells from
+    `scripts/swarm-fixture.mjs`, counted from CelesTrak's real ones). The seam's `swarm` hands one in. Those round the back of the Earth aren't drawn. A "Live now" legend in the corner names the globe's live marks (hidden on narrow screens), and the biggest earthquakes in view (three, one on a phone) are labelled with their magnitude and how long ago they struck ("M4.6 · 40 min ago"); the rest show theirs on a hover or a focus.
+
+## Meteor showers
+
+Since 2026-12-14, on the Earth, everyone sees meteors in the night sky: the real showers' on their
+real nights, and the sporadic ones every night. Same switches as the satellites and the aurora: "Real
+time of day" on, and the pause menu's "Live night sky (satellites, aurora and meteors)".
+
+- **The showers** (`src/drive-app/meteor-rules.js`): the IMO's major ones (Quadrantids, Lyrids, Eta
+  Aquariids, Southern Delta Aquariids, Perseids, Orionids, Leonids, Geminids, Ursids), each with its
+  peak as the sun's ecliptic longitude (so it falls on the right day and hour every year: the Geminids'
+  2026 peak lands near 05:00 UTC on 14 December), how fast it falls off either side, its ZHR, its
+  radiant (RA/Dec) and its speed. Nothing is fetched: it's all worked out from the clock.
+- **Where and how many:** the radiant is placed in the sky from the camera's place and the time
+  (sidereal time), and a shower's rate is its ZHR × sin(the radiant's height) × how dark it is, so the
+  Geminids start in mid evening, low in the east, and are best after midnight; with the radiant down
+  there are none. Sporadic meteors (8 an hour) come all night from any way.
+- **Drawn** (`src/drive-app/meteors.js`): each meteor is a streak running straight away from its
+  radiant, short near it and longest 90° off, faster for a fast shower (Leonids 70 km/s, Geminids 35),
+  brightest at its head, in its shower's colour. A great circle seen from the eye is a straight line,
+  so each streak is one quad, drawn just inside the far plane (`camera.far * 0.85`), up to 16 at once,
+  adding light like the aurora. **Made up:** a screen shows a slice of the sky, so meteors are put in
+  view (8° to 70° up) at `GAME` (1.8) times the real rate: about 4 a minute at the Geminids' peak, one
+  every 5 minutes or so on a quiet night.
+- **Fireballs:** 2.5% of a shower's meteors (at most one every 2 minutes) are a fireball: longer,
+  much brighter, bursting near the end and leaving a glowing green train for 2.6 s. One seen while
+  driving gives an 8 s boost rush ("☄️ A Geminid fireball! Boost rush..."), never in a challenge's run.
+  Counted as stats `meteor` / `fireball`. Speed only, no coins.
+- **Chip:** "☄️ Geminids at their peak: ~140 an hour, from the S" while a shower gives 4 or more an
+  hour where you are (the way is to its radiant); nothing on a quiet night.
+- **Not yet:** the Moon's meteorite strikes (PR 134, `moon-strikes-rules.js`) have their own short
+  shower table with fixed dates; once both are in, they can take `showersAt` from here.
+
+Tested by `npm run test:drive-meteors` (the rules: the Geminids' 2026 peak, the radiant over
+Vancouver through the night, rates, the chip, streaks) and `npm run test:drive-meteors-ui` (the page
+on the Geminids' peak night near Vancouver: the chip, streaks, a fireball's toast; none by day; the
+switch). The seam `window.worldDriveMeteorTest = { many }` (dev only) draws that many times as many,
+and `drive.meteors.spawn( 'fireball' )` makes one now.
 
 ## Earthquakes, storms and wildfires
 
@@ -2995,7 +3139,7 @@ Since 2026-12-11, on the Earth, everyone sees what's happening on it now.
 - **On the globe** (`src/drive-app/events.js`, rules in `events-rules.js`): each earthquake of magnitude
   4.5 and up (5 on a phone) from the past day is a small ring where it struck (bigger for a bigger one,
   fading over the day, pulsing for its first 6 hours); where they crowd, as along an island arc, only
-  the biggest within 26 px is marked, and each tropical storm a turning 🌀 with its name ("Hurricane Erin (Cat 3)"). They're buttons
+  the biggest within 26 px is marked, and each tropical storm a turning 🌀 with its name ("Hurricane Erin (Cat 3)", "Typhoon Fung-Wong (Cat 2)"). They're buttons
   in `#globe-ui .event-marks`, placed over the globe each frame like the online dots (not round the
   back, not under the panel or the pin's card). A tap flies there and pins it, named ("M5.2
   earthquake, 8 km NNW of Minto, Alaska"), so you can drive to it.
@@ -3018,9 +3162,16 @@ Since 2026-12-11, on the Earth, everyone sees what's happening on it now.
 - **Where they come from** (`worker/drive/earth-events.js`):
   - `GET /api/events`: the USGS's magnitude 2.5+ quakes of the past day (public domain; quarry blasts
     and the like left out, the biggest 300) and the National Hurricane Center's `CurrentStorms.json`
-    (public domain: the Atlantic and the eastern and central Pacific; NOAA has no feed of the western
-    Pacific's typhoons). One answer for everyone, looked up at most every 5 minutes and
-    `EVENTS_DAILY_CAP` (400) times a day; either source failing leaves the other's.
+    (public domain: the Atlantic and the eastern and central Pacific), and since 2026-12-13 the
+    Japan Meteorological Agency's typhoons, tropical storms and depressions of the western North
+    Pacific and the South China Sea (`jmaStormsOf`: `bosai/typhoon/data/targetTc.json`, then each one's
+    `specifications.json`; JMA's terms allow commercial use with credit, compatible with CC BY 4.0, and
+    the About page credits "Source: Japan Meteorological Agency"). JMA's kinds: TY (a typhoon, given a
+    Saffir-Simpson category by its wind like a hurricane), SVS (its severe tropical storm; STS is the
+    NHC's subtropical storm), TS, TD; its winds are 10-minute means. The north Indian Ocean's and the
+    southern hemisphere's storms have no source yet: the JTWC's products are "intended for use by U.S.
+    government agencies", and GDACS's terms are unclear. One answer for everyone, looked up at most
+    every 5 minutes and `EVENTS_DAILY_CAP` (400) times a day; any source failing leaves the others'.
   - `GET /api/fires?lat=&lon=`: NASA FIRMS's area API, NOAA-20's and Suomi NPP's VIIRS hotspots of the
     past day in the 1° cell and half a degree round it (low-confidence ones left out, the strongest
     400). Each cell at most once an hour, `FIRES_DAILY_CAP` (500) a day. It needs **`FIRMS_MAP_KEY`**, a
@@ -3084,7 +3235,7 @@ The world's coming rocket launches, real ones, for everyone, from The Space Devs
 
 ## Spacecraft round Mars and the Moon
 
-On Mars's and the Moon's globes, the spacecraft really going round them now are drawn as points of light (like the Earth's satellites), each named: at Mars MRO, Mars Odyssey, MAVEN, Mars Express, ExoMars TGO and Hope; at the Moon LRO, Chandrayaan-2 and Danuri.
+On Mars's and the Moon's globes, the spacecraft really going round them now are drawn as points of light (like the Earth's satellites), each named: at Mars MRO, Mars Odyssey, Mars Express, ExoMars TGO and Hope; at the Moon LRO, Chandrayaan-2 and Danuri.
 
 - **The Worker** (`worker/drive/orbiters.js`): `GET /api/orbiters?world=mars|moon` asks NASA JPL's [Horizons](https://ssd.jpl.nasa.gov/horizons/) (its free API) for an observer table seen from each spacecraft, of the world under it: the point below (`ObsSub-LON`, `ObsSub-LAT`) and the distance to its middle (`delta`, km), every 2 minutes for the next 6 hours. Longitudes are read as the table's header says (west-positive for Mars, east for the Moon) and turned into `[ t, x, y, z ]` km in the world's own frame (z north, x through 0° E). One spacecraft after another; one answer per world (D1's `feed_cells`, cell the world), looked up at most every 3 hours and `ORBITERS_DAILY_CAP` times a UTC day (60 if unset). The last orbits stand in while Horizons is away. A spacecraft Horizons has nothing for is left out.
 - **The page** (`src/drive-app/orbiters.js`): on those globes, each spacecraft is placed between its two nearest points, named beside it (`.orbiter-name`), and not drawn round the back of the world. It's off with the pause menu's "Live night sky" switch. The test seam is `window.worldDriveOrbitersTest = { mars: [ { name, orbit } ] }`.
@@ -3156,6 +3307,68 @@ were set on the old handling), so neither changes at all.
 
 Tested in node by `npm run test:drive-surface` and `npm run test:drive-boulders`; the Moon's UI test
 checks the tracks and boulders are there once it drives.
+
+## Mars's dust devils and dust storms
+
+(Since 2026-12-13: the owner found the worlds other than the Earth a little boring.) For everyone, on
+Mars only, off with the pause menu's **Mars dust devils and storms** (`world-drive.mars-weather`).
+`src/drive-app/mars-weather-rules.js` says where and when, from the time and the place alone (hashed),
+so everyone on Mars at the same moment sees the same storms and the same devils in the same places,
+with nothing asked of the Worker; `src/drive-app/mars-weather.js` draws them.
+
+- **The season is real.** Mars's solar longitude Ls is worked out from the date (Allison & McEwen's
+  Mars clock, the one NASA GISS's Mars24 uses). Dust storms are most likely round perihelion (Ls 251°,
+  the dusty season Ls 180° to 330°): about 15% of Mars under one out of season, about twice that in
+  it. Dust devils follow each hemisphere's spring and summer (the north's peak Ls 120°, the south's
+  300°). The chip names the season where the car is ("Mars autumn, Ls 35°").
+- **Dust storms** are patches about 1,000 km across (a value noise over 18° × 24° and 6 hours) that
+  build over hours, drift and clear. In one, the ground's haze closes in from 30 km to 140 m
+  (`body.js`'s `storm`), the sky goes one murky butterscotch all round, the sun on the ground and the
+  vehicles dims by 72%, Phobos is lost, and dust blows past the camera on the wind (3,200 points in a
+  70 m box round it, moved on the GPU). Storm winds are 20 to 30 m/s, but in air 1% as thick as the
+  Earth's: they carry the dust and don't push the car.
+- **Dust devils**: in each 700 m cell each 150 s there may be one (30% at its season's peak), 6 to 34 m
+  across at its foot and 250 m to 1.6 km high, carried downwind at 2 to 9 m/s, wandering, growing in
+  and dying away. None under a storm. Each is a see-through column of swirling dust (a shader on an
+  open cylinder: widening upward, wobbling, leaning with the wind, fading into the haze far off) with
+  a skirt of dust at its foot. The nearest 10 within 4 km are drawn (fewer on a phone).
+- **Driving into one** (its core, not from high over it, it strong enough to see) gives a **boost
+  rush** of 8 s, as a Discovery's (speed only), once a devil, never in a challenge's run, counted as
+  `mars` `devil`. The chip says the nearest devil's distance and way ("Dust devil 640 m NE · drive into
+  it for a boost").
+- For the tests and screenshots, `window.drive.marsWeather.force( { storm, devils } )`.
+
+Tested in node by `npm run test:drive-mars-weather` (the season against known dates, storms' share in
+and out of season, devils' sizes, movement and life, the chip). `scripts/shots-mars-weather.mjs` takes
+the PR's screenshots.
+
+## Meteorite strikes on the Moon
+
+(Since 2026-12-13, with Mars's weather.) For everyone, on the Moon only, off with the pause menu's
+**Meteorite strikes on the Moon** (`world-drive.moon-strikes`). `src/drive-app/moon-strikes-rules.js`
+says where and when (hashed from the time and place, the same for everyone);
+`src/drive-app/moon-strikes.js` draws them.
+
+- **What's real**: with no air, meteoroids hit the Moon's ground at tens of km/s; NASA's Lunar Impact
+  Monitoring has filmed hundreds of the flashes, and LRO has found hundreds of new craters. With no air
+  the dust is thrown out in clean arcs that land as fast as they went up (a sharp curtain, not a
+  cloud). And the Moon goes through the Earth's meteor showers' dust too: the flashes counted go up
+  several times in them. The showers (`SHOWERS`): the Quadrantids, Lyrids, Eta Aquariids, Perseids,
+  Orionids, Leonids and Geminids, each by its IMO peak date, how wide it is and how many times the
+  strikes it brings (up to 4×).
+- **What's made up**: how often, far more than real so a player sees some (each 1.5 km cell has a 6%
+  chance of one each 120 s: about one fresh strike within 3.5 km at a time on a quiet day).
+- **A strike**: a white flash seen from km off (0.6 s), 1,100 grains of ejecta thrown at 32° to 58°
+  under the Moon's gravity (1.62 m/s²; the fastest go hundreds of metres and stay up half a minute),
+  white-hot for the first second and a half; the new crater's floor glowing orange as it cools over
+  75 s, and a dark splash of fresh ejecta round it. The nearest 6 are drawn.
+- **Reaching one while it's fresh** (within 26 m × its size, from 1 s to 90 s after it hit) gives an
+  8 s **boost rush** (speed only), once a strike, never in a challenge's run, counted as `moon` `strike`.
+  The chip says the nearest fresh crater's distance, way and seconds left, and the shower if one's on.
+- For the tests and screenshots, `window.drive.moonStrikes.force( { strikes } )`.
+
+Tested in node by `npm run test:drive-moon-strikes`. `scripts/shots-moon-strikes.mjs` takes the PR's
+screenshots.
 
 ## Vesta and Ceres
 
@@ -4071,9 +4284,13 @@ you're looking at" line: the lander isn't in the map, this is the ground around 
 (`test-drive-finds.mjs`) measures every height again and fails if the file is out of date.
 
 **Finding them.** On the globe each is a pin (gold not found, cyan found); clicking one opens its
-tile in the book. While driving, a pointer always names the nearest one not yet found and how far
-("Tycho · 412 km"), at the screen's edge when it's out of view; beacons stand over those within
-150 km, taller the further off. Within a kilometre of the nearest not yet found, a **ring** stands
+tile in the book. While driving, a pointer names the nearest one not yet found and how far
+("Tycho · 6.2 km"), at the screen's edge when it's out of view, but only once it's within 10 km
+(4 km on Deimos, 300 m on Bennu); beacons stand over those within 25 km, taller the further off.
+(Until 2026-12-13 the pointer named the nearest however far, "Tycho · 412 km", and beacons showed
+from 150 km: Tom found it made a drive feel like a forced haul to a set place. A far one is a hop
+away with the book's "Drive to it".) The pause menu's "Point to Discoveries nearby" turns the
+pointer off altogether (kept in this browser, `world-drive.finds-pointer`). Within a kilometre of the nearest not yet found, a **ring** stands
 round where it's collected (since 2026-12-08; until then a plain 3 m eight-sided band): a gold
 curtain of light 40 m high as wide as the collecting distance (150 m, or 250 m flying), its foot
 following the ground all the way round (160 columns, each on the ground under it and standing
@@ -5436,7 +5653,7 @@ each (in their paint) and the badge until the pass is on.
 
 ### World Drive's cars
 
-Fourteen cars from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
+Fourteen cars and five two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
 tuned in `src/drive-app/cars.js`. The muscle car is free; six come with [levels](#the-unlock-track)
 (from the golf cart at 5 to the formula racer at 40) or the pass, whichever is first; the rest only
 with the pass, locked like the rides above. In the picker they come after the free rides: the
@@ -5534,6 +5751,11 @@ The muscle car, say, was `--id muscle-car --length 4.7 --front=+z --paint Materi
 | Formula racer | `--id formula-racer --length 4.6 --front=+z --leave Bolid_f1:Asphalt --tyres lambert2` |
 | Hypercar | `--id hypercar --length 4.6 --front=-z --leave car_shadow,clearcoat --blank "number plate=car_body:0.148,0.137,0.231,0.243"` (the clearcoat is a second skin over the body that the conversion of its old spec/gloss materials made opaque black; the patch is its New York plate, in the corner of its body's pictures) |
 | Cyber muscle | `--id cyber-muscle --length 4.7 --front=+z --paint Body_gameasset_Mat_1` |
+| Sport bike | `--id sport-bike --length 2.05 --bike` |
+| Chopper | `--id chopper --length 2.6 --bike --front=+z` |
+| Dirt bike | `--id dirt-bike --length 2.2 --bike --front=+z` |
+| Delivery moped | `--id delivery-moped --length 1.8 --bike --credit "Made by sreeranj"` (its description asks for that mention) |
+| Scooter | `--id e-scooter --length 1.85 --bike --front=+z` |
 
 Look at a new car in the Garage and from its driver's seat (C) to check which way it faces: by its
 seat, steering wheel, lamps and exhaust. The dune buggy was first imported back to front, so it
@@ -5611,6 +5833,34 @@ wheels couldn't be made to turn, and other people's concepts:
 | [Futuristic racing car "Molnia"](https://sketchfab.com/3d-models/futuristic-racing-car-molnia-738a78a4c9154614b90029bf8bb80d61), [Hover-Car](https://sketchfab.com/3d-models/hover-car-low-poly-sci-fi-game-ready-95fc47d2715247f89c8e359dc1838b14) | TuppsM, Mert Tetik | ✘ Hover pods with no wheels (the hovercraft already floats); one with its doors open and a plate |
 | [futuristic sports car](https://sketchfab.com/3d-models/futuristic-sports-car-c992e5e3924a4278b69e1c6b76113014) | k13473117 | ✘ Made by an AI generator (tagged Rodin): no telling what it was drawn from, and one lump |
 | [Sylized Hand Painted Cartoon Car](https://sketchfab.com/3d-models/sylized-hand-painted-cartoon-car-01f98e92152d4d8386131ffe322f3210) and Van | ferofluid | ✘ The car is modelled with its doors and bonnet open; the van is tagged with a maker's name |
+
+### World Drive's two-wheelers
+
+Five motorbikes and scooters, all with the pass (December 2026, at Tom's ask): imported with `--bike`,
+which looks for two wheels in the middle, one behind the other (`wheel-front` steering,
+`wheel-rear`). In `cars.js` each has a `bike`: how far it leans into a turn at full lock (`lean`, rad,
+the whole bike and its rider tipping about where its tyres touch the road, upright again in the air
+or as a plane), and its `rider`, drawn with `driver()` from `rides/parts.js` (hips on the seat, hands on
+the bars, knees round the tank and feet on the pegs or floor, bent forward by the rider's `lean`). Its
+front wheel turns only a little (`BIKE_LOCK`), as a bike's does at speed. The handling is the cars'
+(drive.js doesn't know it has two wheels); the test checks they lean into the turn, not out of it.
+Their pictures are framed on the middle of their box (`drive-car-thumbs.mjs`), so the rider's head is in.
+
+| Ride | Model (CC BY 4.0) | Size | Top speed | Handling |
+| --- | --- | --- | --- | --- |
+| Sport bike | "Superbike Low Poly (Downloadable)" by rhcreations | 2.05 m, 10,500 triangles | 215 km/h | 0 to 100 in 2.2 s, turning in nearly as sharply as the formula racer, leaning hardest (0.62 rad) |
+| Chopper | "Chopper Motorcycle" by Jawa (HELLBRAD) | 2.6 m, 57,000 | 173 km/h | Long fork, lazy: turning wide (100°/s at 50 km/h), feet-forward rider leaning back |
+| Dirt bike | "Enduro bike" by Zaborchik | 2.2 m, 43,000 | 157 km/h | Springy: thrown highest of all (4 m by the wall at 70 km/h), landing well off upright |
+| Delivery moped | "Delivery Scooter" by manojkmpr ("made by sreeranj") | 1.8 m, 3,900 | 97 km/h | Small and slow, darting, a red box on its back |
+| Scooter | "Piggo Electric - Motorbike" by RayznGames | 1.85 m, 29,600 | 105 km/h | Electric (whine, no gears), nimble |
+
+**Choosing them** (Sketchfab, 14 December 2026: downloadable, CC0 or CC BY). The best-liked
+motorbikes there are real ones (a Suzuki GSX-R, Harley-Davidson Seventy-Two, Yamaha YZ450F, a Puch
+moped, Vespas, Honda CB750, Yamaha R6), turned away as the cars' real makers were; so were "Moped" by
+Alyona Shek (another artist's concept), "Motorcycle Fallout" (a game's), "Classic Motorcycle" (based on
+a Honda) and "Low poly Bike Free" (fan art). For later: "RoadHogger Motorcycle" by Myjato, "Willy's
+Ramen Delivery Bike" by SunBro18, the six-colour "Mid poly dirt bike" by danilloribeiro, and
+LiberiArcano's cute scooter.
 
 ### The Garage
 
@@ -6714,6 +6964,13 @@ too. Coins earned are never stored: they're the player's XP (`xpOf`, their accou
   kind), the day's cap for everyone still counts, and it's given back if the caps turn the visit
   away. The answer says `coinDrive: true` and the page toasts it; counted as visit kind `earth_coins`
   (the admin page's Earth drives and Maps cost include it).
+- **The used-up notice earns more** (Tom's ask, 2026-12-11): out of Earth drives, the notice has a
+  coins box (`screens.js`'s `coinPart`, from `main.js`'s `noticeCoins`): the balance as a bar toward
+  `DRIVE_PRICE`, how many more and where coins come from, and once there's enough a **Buy one** that
+  buys the drive right there (stat `coins:notice_drive`), then **Drive the Earth now**, which opens
+  the page on the Earth again so the visit takes it. Drives already waiting mean today's bonus is had,
+  so it says the next is ready tomorrow. The pass's "Get more Earth drives" stays as it was.
+  `npm run test:drive-used-up-coins`.
 - **Your garage** (`home-garage.js`) is on the **Moon**, which is free to drive any time (a garage on
   the Earth would be out of reach once a free player's Earth drive is used): on the mare 2.4 km east
   of Tranquility Base (`HOME`), its door facing south. **Go to my garage** in the shop drops in on its
@@ -6805,11 +7062,17 @@ base_level`). Builds by level (Tom picked "Levels + Colony + Settlement" first, 
   ring from Colony, green flags from Settlement, a wider ring and sweeping searchlights from City,
   gold lights and fireworks at Spaceport. Boulders are kept off every building (`onBase`).
 
+**Collecting** (Tom, 2026-12-12: no clear way to collect): driving into a ready building's green ring
+still collects it (now under 14 m/s), and near one (its reach + 45 m) a big green **Collect** button
+shows (tap, click or Enter; `base-collect.js`, `moonBase.offer()` / `collectNow()`); further off, a chip
+names the nearest ready one and how far.
+
 **Moon base tycoon**, a card under Mini games in Account & settings (`base-panel.js`): the level and how far to the next, what's
 ready, today's coins of the cap, the next build, and Go to my base / Base shop (stats: `base:
 panel_go`, `panel_shop`). The base is also a Moon start spot, **Your Moon base** (`moon-places.js`,
 id `moon-base`), it has a green 🏠 marker on the Moon's globe with its level (`base-pin.js`; a click flies
-there; stats `base: globe_pin`), and the garage has a green beam and a "Your Moon base · level" sign seen from 9 km.
+there; stats `base: globe_pin`; its ice drills are small icons there, and the in-world beams and signs
+only show while driving), and the garage has a green beam and a "Your Moon base · level" sign seen from 9 km.
 Later (Tom's idea, not built): each world gets its own version, such as racing Martians on Mars.
 
 **Account & settings as the hub** (since 2026-12-11, Tom: the garage and every coin game on the

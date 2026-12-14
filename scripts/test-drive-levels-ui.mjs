@@ -819,7 +819,7 @@ describe( 'World Drive levels: the cars they bring', () => {
 			await page.locator( '#pass' ).waitFor();
 			const icon = page.locator( '#pass .ride-icon[aria-label="Fire engine"] img' );
 			assert.match( await icon.getAttribute( 'src' ), /\/works\/fire-engine-pumper\.webp$/ );
-			assert.match( await page.locator( '#pass .rides > span' ).textContent(), /eighteen work vehicles and seven built rides/ );
+			assert.match( await page.locator( '#pass .rides > span' ).textContent(), /eighteen work vehicles and eight built rides/ );
 			await page.locator( '#pass .close' ).click();
 			await page.context().close();
 

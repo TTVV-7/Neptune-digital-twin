@@ -456,7 +456,7 @@
 
 	}
 
-	function show( { from, to, rows, previous = { from: '', to: '', rows: [] }, totals = {}, sales = [], kept = {} } ) {
+	function show( { from, to, rows, previous = { from: '', to: '', rows: [] }, totals = {}, sales = [], coins = null, kept = {} } ) {
 
 		document.getElementById( 'range' ).textContent = `${ from } to ${ to } (today so far), UTC`;
 		// metric => key => total, and metric => day => total; and the period before's metric => key => total.
@@ -705,6 +705,7 @@
 				] ) }
 				<p class="note">Counted from the Worker's own tables as you ask. Purchases refunded or charged back are left out, and players the owner removed. A monthly subscription is counted once, as it starts: its renewals aren't new purchases. Revenue is what buyers paid, tax included; Stripe collects the tax (it's the merchant of record), and before tax takes it off only for the sales whose tax was recorded. New bests are runs that beat a player's best on a board, from the scores log, which keeps only the last ${ esc( scoresKept ) } days${ scoresPartial ? ': this period\'s count is partial' : scoresKept < 2 * days.length ? ': too few for the period before, so no comparison' : '' }.</p></div>
 				<div class="card wide" id="sales"><h2>Recent sales <span class="muted">(your time)</span></h2>${ salesTable( sales ) }</div>
+				<div class="card wide" id="coin-buys"><h2>What coins buy</h2>${ coinCard( coins, total, earlier ) }</div>
 				<div class="card" id="maps-cost"><h2>Google Maps cost <span class="muted">(estimate)</span></h2>${ mapsCost() }</div>
 				<div class="card"><h2>When people load in <span class="muted">(your time)</span></h2>${ hourChart( byHour, offset ) }</div>
 				<div class="card"><h2>Where they come from</h2>${ bars( keys( 'load' ), num, 10 ) }</div>
@@ -1008,6 +1009,36 @@
 	function facts( list ) {
 
 		return `<table class="facts">${ list.map( ( [ name, value, note ] ) => `<tr><td>${ esc( name ) }</td><td class="num">${ esc( value ) }</td><td class="change muted">${ esc( note ?? '' ) }</td></tr>` ).join( '' ) }</table>`;
+
+	}
+
+	// What the coins of each kind of thing buy (coins-rules.js's kinds): [ kind, its name ].
+	const COIN_KINDS = [ [ 'drive', 'Bonus Earth drives' ], [ 'look', 'Garage looks (bought early)' ], [ 'home', 'Garage upgrades' ], [ 'decor', 'Garage decorations' ], [ 'pet', 'Pets' ], [ 'wear', 'Pet wear' ], [ 'base', 'Moon base buildings' ], [ 'other', 'No longer sold' ] ];
+
+	// What players spent coins on (GET /api/admin/stats's coins, stats.js's coinsOf): who spent, on
+	// what kind of thing and which, and the Earth drives bought with coins next to those paid for.
+	function coinCard( coins, total, earlier ) {
+
+		if ( ! coins ) return '<p class="muted">The Worker hasn\'t sent coin buys yet (it\'s older than this page).</p>';
+		const drive = coins.items.find( i => i.kind === 'drive' ) ?? { buys: 0, buyers: 0, coins: 0, used: 0 };
+		const paid = key => total( 'purchases', key );
+		// Each kind as the Worker counted it (its buyers each once), named here; an older Worker's, none.
+		const byKind = ( coins.kinds ?? [] ).map( k => ( { ...k, name: ( COIN_KINDS.find( ( [ kind ] ) => kind === k.kind ) ?? [ , pretty( String( k.kind ) ) ] )[ 1 ] } ) );
+		const table = ( head, list ) => `<table class="rides"><tr><th>${ esc( head ) }</th><th>Bought</th><th>People</th><th>Coins</th></tr>${ list.map( r => `<tr><td>${ esc( r.name ) }</td><td>${ num( r.buys ) }</td><td>${ num( r.buyers ) }</td><td>${ num( r.coins ) }</td></tr>` ).join( '' ) }</table>`;
+		return `${ facts( [
+			[ 'People who spent coins', num( coins.buyers ), changeText( [ coins.buyers, coins.before.buyers ] ) ],
+			[ 'Coins spent', num( coins.coins ), changeText( [ coins.coins, coins.before.coins ] ) ],
+			[ 'Things bought', num( coins.buys ), changeText( [ coins.buys, coins.before.buys ] ) ],
+			[ 'Bonus Earth drives bought with coins', num( drive.buys ), `by ${ num( drive.buyers ) } ${ drive.buyers === 1 ? 'person' : 'people' } · ${ num( coins.taken ) } driven in the period` ],
+			[ 'Earth drives paid for (the pass)', num( paid( 'day' ) + paid( 'monthly' ) + paid( 'lifetime' ) ), `24 h ${ num( paid( 'day' ) ) } · monthly ${ num( paid( 'monthly' ) ) } · for good ${ num( paid( 'lifetime' ) ) }` ],
+		] ) }
+		<h3>By kind</h3>${ byKind.length ? table( 'Kind', byKind ) : '<p class="muted">Nothing bought with coins in the period.</p>' }
+		${ coins.items.length ? `<h3>Most bought</h3>${ table( 'Item', coins.items.slice( 0, 15 ) ) }` : '' }
+		<h3>Since coins came (Dec 10)</h3>${ facts( [
+			[ 'People who have spent coins', num( coins.ever.buyers ), `${ num( coins.ever.coins ) } coins in all` ],
+			[ 'Bonus Earth drives bought with coins', num( coins.ever.drives ), `by ${ num( coins.ever.driveBuyers ) } ${ coins.ever.driveBuyers === 1 ? 'person' : 'people' }` ],
+		] ) }
+		<p class="note">From the Worker's record of every coin buy, kept since coins came. A person is an account (its nicknames' buys together), or a nickname with no account, counted once in each row however much they bought. The free Moon pup counts as a buy of 0 coins. A bonus Earth drive costs 2,000 coins and waits until its address's free drive of the day is used; driven counts those a visit took in the period, whenever bought. The pass's rows are the same as From the leaderboard and the pass.</p>`;
 
 	}
 

@@ -9,6 +9,7 @@ import { KEEP as KEEP_SCORES } from './scores.js';
 import { DAY_PASS_MS, hasPass, supporterEmails } from './supporter.js';
 import { readVisit } from './visits.js';
 import { OFF_EARTH } from '../../src/drive-app/worlds.js';
+import { EARTH_DRIVE, itemOf } from '../../src/drive-app/coins-rules.js';
 
 // Play stats (docs/world-drive.md, "Play stats"): counts a day in D1's stats_daily, for the owner's
 // admin page (drive/public/admin.html). The page counts what's played (src/drive-app/stats.js) and
@@ -113,6 +114,31 @@ const TOTALS = `SELECT ( SELECT COUNT(*) FROM players ) AS players, ( SELECT COU
 	( SELECT COUNT(*) FROM accounts x WHERE ${ hasPass( 'x.id', '?1' ) } ) AS supporters,
 	( SELECT COUNT(*) FROM purchases p WHERE p.refunded_at IS NULL AND p.account_id IS NULL AND ( p.pass IS NULL OR p.pass = 'day' )
 		AND NOT EXISTS ( SELECT 1 FROM accounts WHERE email = p.email AND email <> '' ) ) AS unclaimed`;
+
+// What players have bought with coins (coins.js's coin_buys, migration 0029: a row a buy, kept
+// since coins came on 2026-12-10), for the admin page's "What coins buy". A buyer is an account (its
+// players' buys together, as coins.js spends them), or a player with no account. From ?1 to before
+// ?2 (ms), by item: buys, buyers, coins spent, and of the bonus Earth drives bought, how many a
+// visit has taken since. Counts only: nobody's id or name leaves these.
+const BUYER = 'COALESCE( \'a\' || p.account_id, \'p\' || p.id )';
+const COIN_ITEMS = `SELECT b.item, COUNT(*) AS buys, COUNT( DISTINCT ${ BUYER } ) AS buyers, SUM( b.coins ) AS coins, SUM( b.used_at IS NOT NULL ) AS used
+	FROM coin_buys b JOIN players p ON p.id = b.player_id WHERE b.at >= ?1 AND b.at < ?2 GROUP BY b.item`;
+// Who bought which item in the period (?1 to before ?2), so the Worker can count each kind's buyers
+// (a kind is coins-rules.js's, not the table's): read here and counted, never sent.
+const COIN_PAIRS = `SELECT DISTINCT ${ BUYER } AS who, b.item FROM coin_buys b JOIN players p ON p.id = b.player_id WHERE b.at >= ?1 AND b.at < ?2`;
+// The period's (?1 to before ?2) and the period before's (?3 to before ?1) buyers, buys and coins
+// (a buyer of two items is one buyer), the bonus Earth drives a visit took in the period (used_at,
+// bought when they were), and since coins came: buyers, coins, and the Earth drives and their buyers.
+const COIN_SUMS = `SELECT
+	( SELECT COUNT( DISTINCT ${ BUYER } ) FROM coin_buys b JOIN players p ON p.id = b.player_id WHERE b.at >= ?1 AND b.at < ?2 ) AS buyers,
+	( SELECT COUNT( DISTINCT ${ BUYER } ) FROM coin_buys b JOIN players p ON p.id = b.player_id WHERE b.at >= ?3 AND b.at < ?1 ) AS buyers_before,
+	( SELECT COUNT(*) FROM coin_buys WHERE at >= ?3 AND at < ?1 ) AS buys_before,
+	( SELECT COALESCE( SUM( coins ), 0 ) FROM coin_buys WHERE at >= ?3 AND at < ?1 ) AS coins_before,
+	( SELECT COUNT(*) FROM coin_buys WHERE item = '${ EARTH_DRIVE }' AND used_at >= ?1 AND used_at < ?2 ) AS taken,
+	( SELECT COUNT( DISTINCT ${ BUYER } ) FROM coin_buys b JOIN players p ON p.id = b.player_id ) AS ever_buyers,
+	( SELECT COALESCE( SUM( coins ), 0 ) FROM coin_buys ) AS ever_coins,
+	( SELECT COUNT(*) FROM coin_buys WHERE item = '${ EARTH_DRIVE }' ) AS ever_drives,
+	( SELECT COUNT( DISTINCT ${ BUYER } ) FROM coin_buys b JOIN players p ON p.id = b.player_id WHERE b.item = '${ EARTH_DRIVE }' ) AS ever_drive_buyers`;
 
 // Adds [ [ metric, key, n ] ] to `day`'s counts: one upsert a row, in one go.
 async function add( db, day, counts ) {
@@ -220,11 +246,15 @@ export async function countDaily( env, now, counts ) {
 //     previous: { from, to, rows: [ [ metric, key, n ] ] },
 //     totals: { players, accounts, kinds: { google, password, both }, supporters, unclaimed },
 //     sales: [ { at, kind, amount, currency, tax, status, refunded, subscription, until, running, account, nickname, ref } ],
+//     coins: { items: [ { item, name, kind, buys, buyers, coins, used } ], kinds: [ { kind, buys, buyers, coins } ], buys, buyers, coins, taken,
+//       before: { buys, buyers, coins }, ever: { buyers, coins, drives, driveBuyers } },
 //     kept: { stats, scores } }
 // rows: the page's and the visits' counts a day (stats_daily) and FACTS's, alike. previous: the same
 // for the as many days before those, added up over them (what the page compares with: summed here,
 // so a year's comparison is a few hundred rows, not tens of thousands). totals: TOTALS's, now.
-// sales: SALES', the period's newest first (sale). kept:
+// sales: SALES', the period's newest first (sale). coins: what was bought with coins (COIN_ITEMS,
+// COIN_SUMS): each item with its name and kind (coins-rules.js's itemOf: 'drive', 'decor', 'home',
+// 'pet', 'wear', 'look', 'base', or 'other' for one it no longer sells), the most bought first. kept:
 // how many days back the counts and the scores log go. 401 without a signed-in account, 403 for one
 // not in ADMIN_EMAILS, 429 past ADMIN_LOOKS a minute (admin.js). Rows older than KEEP_DAYS go as
 // it's asked. Every query is bounded by the days asked for (stats_daily by its key, the scores log
@@ -245,12 +275,16 @@ export async function adminStats( context ) {
 	const start = Date.parse( `${ before.from }T00:00:00Z` );
 	const end = Date.parse( `${ to }T00:00:00Z` ) + DAY;
 	context.ctx?.waitUntil?.( db.prepare( 'DELETE FROM stats_daily WHERE day < ?' ).bind( dayOf( now - KEEP_DAYS * DAY ) ).run().catch( () => {} ) );
-	const [ counts, earlier, firsts, totals, sold, ...facts ] = await db.batch( [
+	const periodStart = Date.parse( `${ from }T00:00:00Z` );
+	const [ counts, earlier, firsts, totals, sold, coinItems, coinPairs, coinSums, ...facts ] = await db.batch( [
 		db.prepare( `SELECT day, metric, key, n FROM stats_daily WHERE day >= ? AND day <= ? AND ${ GAME_METRICS } ORDER BY day` ).bind( from, to ),
 		db.prepare( `SELECT metric, key, SUM( n ) AS n FROM stats_daily WHERE day >= ? AND day <= ? AND ${ GAME_METRICS } GROUP BY metric, key` ).bind( before.from, before.to ),
 		db.prepare( `SELECT metric, MIN( day ) AS first FROM stats_daily WHERE day >= ? AND day <= ? AND metric IN ( 'visit', 'funnel' ) GROUP BY metric` ).bind( before.from, before.to ),
 		db.prepare( TOTALS ).bind( supporterEmails( env ) ),
-		db.prepare( SALES ).bind( Date.parse( `${ from }T00:00:00Z` ), end ),
+		db.prepare( SALES ).bind( periodStart, end ),
+		db.prepare( COIN_ITEMS ).bind( periodStart, end ),
+		db.prepare( COIN_PAIRS ).bind( periodStart, end ),
+		db.prepare( COIN_SUMS ).bind( periodStart, end, start ),
 		...FACTS.map( ( [ , sql ] ) => db.prepare( sql ).bind( start, end ) ),
 	] );
 	const rows = counts.results.map( r => [ r.day, r.metric, r.key, r.n ] );
@@ -285,8 +319,43 @@ export async function adminStats( context ) {
 		previous: { ...before, first, rows: [ ...previous.values() ] },
 		totals: { players, accounts, kinds: { google, password, both }, supporters, unclaimed },
 		sales: sold.results.map( row => sale( row, now ) ),
+		coins: coinsOf( coinItems.results, coinPairs.results, coinSums.results[ 0 ] ),
 		kept: { stats: KEEP_DAYS, scores: KEEP_SCORES / DAY },
 	} );
+
+}
+
+// COIN_ITEMS', COIN_PAIRS' and COIN_SUMS' rows as the admin page is told them (adminStats' coins):
+// kinds, each kind's buys, buyers (someone who bought two pets one) and coins, the most coins first.
+function coinsOf( rows, pairs, sums ) {
+
+	const items = rows.map( ( { item, buys, buyers, coins, used } ) => {
+
+		const known = itemOf( item );
+		return { item, name: known?.name ?? item, kind: known?.kind ?? 'other', buys, buyers, coins: coins ?? 0, used: used ?? 0 };
+
+	} ).sort( ( a, b ) => b.buys - a.buys || b.coins - a.coins || ( a.item < b.item ? - 1 : 1 ) );
+	const kindOf = item => itemOf( item )?.kind ?? 'other';
+	const kinds = new Map();
+	for ( const i of items ) {
+
+		const k = kinds.get( i.kind ) ?? { kind: i.kind, buys: 0, buyers: new Set(), coins: 0 };
+		k.buys += i.buys;
+		k.coins += i.coins;
+		kinds.set( i.kind, k );
+
+	}
+	for ( const { who, item } of pairs ) kinds.get( kindOf( item ) )?.buyers.add( who );
+	return {
+		items,
+		kinds: [ ...kinds.values() ].map( k => ( { ...k, buyers: k.buyers.size } ) ).sort( ( a, b ) => b.coins - a.coins || b.buys - a.buys ),
+		buys: items.reduce( ( n, i ) => n + i.buys, 0 ),
+		buyers: sums.buyers,
+		coins: items.reduce( ( n, i ) => n + i.coins, 0 ),
+		taken: sums.taken,
+		before: { buys: sums.buys_before, buyers: sums.buyers_before, coins: sums.coins_before },
+		ever: { buyers: sums.ever_buyers, coins: sums.ever_coins, drives: sums.ever_drives, driveBuyers: sums.ever_drive_buyers },
+	};
 
 }
 

@@ -57,7 +57,10 @@ export function balance( xp, id = '' ) {
 	const base = mine ? kept.base : 0;
 	// And what storm chasing has paid (worker/drive/storm-chase.js).
 	const storms = mine ? kept.storms : 0;
-	return Math.max( 0, coinsOf( xp ) + testCoins + base + storms - spent );
+	// And the flying courses' weekly prizes (worker/drive/challenges.js's payCourses), which the
+	// Worker counts in what's earned too.
+	const prizes = mine ? kept.prizes : 0;
+	return Math.max( 0, coinsOf( xp ) + testCoins + base + storms + prizes - spent );
 
 }
 
@@ -147,7 +150,7 @@ if ( typeof window !== 'undefined' ) window.addEventListener( 'world-drive:coin-
 function take( id, body ) {
 
 	const owned = Array.isArray( body.owned ) ? body.owned.filter( item => typeof item === 'string' && itemOf( item ) ) : [];
-	kept = { id, spent: Number( body.spent ) || 0, owned, drives: Number( body.drives ) || 0, base: Number( body.base ) || 0, storms: Number( body.storms ) || 0 };
+	kept = { id, spent: Number( body.spent ) || 0, owned, drives: Number( body.drives ) || 0, base: Number( body.base ) || 0, storms: Number( body.storms ) || 0, prizes: Number( body.prizes ) || 0 };
 	changed();
 
 }
@@ -173,7 +176,7 @@ function changed() {
 
 function load() {
 
-	const empty = { id: '', spent: 0, owned: [], drives: 0, base: 0, storms: 0 };
+	const empty = { id: '', spent: 0, owned: [], drives: 0, base: 0, storms: 0, prizes: 0 };
 	const saved = storage( () => JSON.parse( localStorage.getItem( KEY ) ) );
 	if ( ! saved || typeof saved !== 'object' ) return empty;
 	return {
@@ -183,6 +186,7 @@ function load() {
 		drives: Number( saved.drives ) || 0,
 		base: Number( saved.base ) || 0,
 		storms: Number( saved.storms ) || 0,
+		prizes: Number( saved.prizes ) || 0,
 	};
 
 }

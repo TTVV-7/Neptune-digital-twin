@@ -15,10 +15,14 @@ import { EARTH, FALLBACK, FREE_EARTH_DROPS, FREE_OFF_EARTH, MOON, OFF_EARTH, isW
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
-import { createDaylight, patchNight } from './daylight.js';
+import { createDaylight, now as dayNow, patchNight } from './daylight.js';
 import { createPlanes } from './planes.js';
+import { createShips } from './ships.js';
 import { createSatellites } from './satellites.js';
+import { createSatelliteSwarm } from './satellite-swarm.js';
 import { createAurora } from './aurora.js';
+import { createMeteors } from './meteors.js';
+import { FIREBALL } from './meteor-rules.js';
 import { darkness } from './sky-rules.js';
 import { createEvents } from './events.js';
 import { STORM_CHASE_COINS, chaseWords } from './events-rules.js';
@@ -26,17 +30,22 @@ import { createFires } from './fires.js';
 import { createLaunches } from './launches.js';
 import { createOrbiters } from './orbiters.js';
 import { createWaves } from './waves.js';
+import { createTides } from './tides.js';
+import { createSeaIce } from './seaice.js';
 import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
 import { RUSH, storedCounts } from './find-rewards.js';
 import { readWorn, withBuff, wornBuff } from './planet-buffs.js';
 import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
+import { createMarsWeather, DEVIL } from './mars-weather.js';
+import { createMoonStrikes, STRIKE } from './moon-strikes.js';
 import { FINDS_ON } from './finds-data.js';
 import { cardOf } from './finds-rules.js';
 import { putIcon } from './icons.js';
 import { createLens } from './lens.js';
 import { loadVehicle, loadVehicles, lookOf, specOf } from './vehicles.js';
+import { createSunShadow, patchTileShadow } from '../drive-sun-shadow.js';
 import { setUpPanel } from './panel.js';
 import { setUpGarage } from './garage.js';
 import { createBoostPads, EARTH_RULES, MOON_RULES } from './pads.js';
@@ -64,21 +73,24 @@ import { createOnline } from './online.js';
 import { cleanPartyCode, FLAGS } from './live-protocol.js';
 import { send } from './api.js';
 import { createMusic } from './music.js';
+import { createRideMode } from './ride-mode.js';
 import { createEngineSound, engineSoundOn, engineVolume, setEngineSoundOn, setEngineVolume } from './engine-sound.js';
 import { NO_TUNING, tuningAt } from './levels.js';
-import { balance, buy as buyWithCoins, chaseStorm as payChase, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
-import { HOME, HOME_PLACE } from './coins-rules.js';
+import { balance, buy as buyWithCoins, chaseStorm as payChase, drivesWaiting, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
+import { DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, HOME, HOME_PLACE } from './coins-rules.js';
 import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
 import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
 import { createBasePin } from './base-pin.js';
+import { createBaseCollect } from './base-collect.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
 import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, baseItem } from './base-rules.js';
 import { coinWhy } from './coin-words.js';
 import { setUpScoring } from './scoring.js';
 import * as screens from './screens.js';
+import { createLook } from './look.js';
 
 // World Drive (worlddrive.app, docs/world-drive.md): pick anywhere on Earth from a globe, drop in
 // and drive it on Google's photorealistic 3D tiles. The globe a place is picked on is our own
@@ -93,6 +105,13 @@ import * as screens from './screens.js';
 // How many times Google's tiles' usual screen-space error a plane flying fast makes do with (see
 // the frame loop).
 const PLANE_TILE_ERROR = 2.5;
+// How many of Google's tiles may be unpacked (parsed: Draco meshes, pictures) at once while flying.
+// The tiles library's own 5 (shared by every tileset) is plenty on the ground, but a plane passes
+// over new ground faster than five at a time keep up with: the tiles were in, waiting to be
+// unpacked, while the ground under the plane stayed coarse (about half of what was in view, at
+// 300 m and 490 km/h). 25, as many as are downloaded at once, keeps up. The queue takes its most
+// needed tiles first (those in view, the coarsest first), so ones flown past wait.
+const PLANE_PARSE_JOBS = 25;
 
 // Modes: 'globe' (the globe and its panel), 'dropping' (flying down and waiting for the ground),
 // 'driving' and 'paused'. M goes back to the globe from any of the others.
@@ -210,6 +229,11 @@ const SURF_EVERY = 1;
 const SURF_AHEAD = [ 0, 30 ];
 const SURF_OPEN = 40;
 const SURF_ABOVE = 0.3;
+// Where else watchSurf looks for the sea's water while there's a tide (tides.js): [ ahead, to the
+// right ] (m) of the vehicle.
+const SURF_SIDE = [ [ 0, 40 ], [ 0, - 40 ], [ 0, 90 ], [ 0, - 90 ] ];
+// The tide never brings the water nearer than this (m) under a vehicle on dry ground (tideSea).
+const TIDE_CLEAR = 0.3;
 // Riding the live waves (tiltOnWaves): the vehicle leans with their slope under it WAVE_TILT times
 // over (a real swell's is under a degree, too little to see), at most WAVE_TILT_MOST rad more, eased
 // in at WAVE_TILT_EASE a second. Whether it's on the sea's own surface is looked at every
@@ -485,6 +509,14 @@ const _focus = new Vector3();
 const _sun = new Vector3();
 const _before = new Matrix4();
 const _carAt = new Vector3();
+// The car in the shade on the Earth (sunShadows): how much of the sun's light still reaches it there
+// (the sky's all round does), how often (s) it's looked for, and how far (m) toward the sun.
+const IN_SHADE = 0.22;
+const SHADE_LOOK = 0.12;
+const SHADE_REACH = 220;
+const _sunWay = new Vector3();
+const _shadeFrom = new Vector3();
+const _shadeUp = new Vector3();
 const _carAhead = new Vector3();
 
 // key: the Maps key (none: our own globe of the Earth, and with no earthVisit either, the test pad);
@@ -533,6 +565,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	renderer.setSize( window.innerWidth, window.innerHeight );
 	$( 'app' ).appendChild( renderer.domElement );
 	const canvas = renderer.domElement;
+	// The vehicle's shadow, cast by the sun on the ground round it (drive-sun-shadow.js).
+	const sunShadow = createSunShadow( { renderer, phone: !! window.matchMedia?.( '(pointer: coarse)' ).matches } );
 
 	const scene = new Scene();
 	const camera = new PerspectiveCamera( GLOBE_FOV, window.innerWidth / window.innerHeight, 1, 1e8 );
@@ -569,6 +603,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let tilesUp = false;
 	// (The tiles' usual error target, which a plane flying fast raises: see the frame loop.)
 	let usualTileError = 0;
+	let usualParseJobs = 0;
 	let pad = null;
 	if ( ! key && ! earthVisit ) {
 
@@ -670,12 +705,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		tiles.group.visible = earth.visible && world === EARTH;
 		scene.add( tiles.group );
 		usualTileError = tiles.errorTarget;
+		usualParseJobs = tiles.parseQueue.maxJobs;
 		// Each tile's material takes the live weather's shading (weather.js): a no-op with no weather.
 		// And the day and night (daylight.js).
 		tiles.addEventListener( 'load-model', ( { scene: model } ) => model.traverse( part => [ part.material ].flat().forEach( material => {
 
 			patchGround( material );
 			patchNight( material );
+			patchTileShadow( material );
 
 		} ) ) );
 		tiles.addEventListener( 'tiles-load-end', () => tilesUp ||= !! tiles.root && tiles.visibleTiles.size > 0 );
@@ -723,9 +760,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// the same place's (a pause, a new ride, R), cleared when it's moved to a new one.
 		skidsOf: () => offEarth() ? null : origin ?? EARTH,
 	} );
-	// Speed lines, overdrive's flashing edges and the camera's jolts and shakes, with their switch in
-	// the pause menu (screen-fx.js).
-	const screenFx = createScreenFx( { scene, driver, toggle: $( 'pause' ).querySelector( '.camera-toggle' ), touch: () => document.body.classList.contains( 'touch' ) } );
+	// The rush at full boost, overdrive's flashing edges and the camera's jolts and shakes, with their
+	// switch in the pause menu (screen-fx.js), which draws the world through the rush.
+	const screenFx = createScreenFx( { renderer, driver, toggle: $( 'pause' ).querySelector( '.camera-toggle' ), touch: () => document.body.classList.contains( 'touch' ) } );
 	// Trick mode (the pause menu's switch, kept in this browser): walls bounce the car off and throw it
 	// up, for stunts. Off (the default), it slides along walls; jumps off ramps, spins and flips still
 	// score either way (drive.js's walls).
@@ -912,6 +949,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let homeGarage = null;
 	let moonBase = null;
 	let basePin = null;
+	let baseCollect = null;
 	const progress = createProgress( {
 		worker,
 		visit: () => visit,
@@ -956,6 +994,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		toast: text => screens.toast( text ),
 		pause: () => pauseDrive(),
+		menu: $( 'pause' ),
 		// A find collected outside a challenge's run: the boost rush (find-rewards.js).
 		onCollect: () => driver.rush( RUSH ),
 	} );
@@ -994,6 +1033,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onReach: id => reachBase( id ),
 	} );
 	moonBase.setWorld( offEarth() ? world : null );
+	// Its Collect button and "ready" chip while driving there.
+	baseCollect = createBaseCollect( { root: $( 'drive-ui' ), offer: () => moonBase.offer(), collectNow: () => moonBase.collectNow() } );
 	// Its mark on the Moon's globe: a click flies there with the "Your Moon base" spot's card.
 	basePin = createBasePin( {
 		camera,
@@ -1227,6 +1268,49 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	}
 
 	$( 'pause' ).querySelector( '.coins-open' )?.addEventListener( 'click', () => coinShop.open() );
+
+	// Ride mode (ride-mode.js): the rider's own bike on a smart trainer, power meter and heart rate
+	// strap, pedalling the road bike (rides/bike.js) round whatever world this is. Opened from the
+	// pause; the pass's.
+	const rideMode = createRideMode( {
+		driver, isPro, openPass,
+		stats,
+		// Where the bike is, for the ride's .FIT file: lat, lon and height over the ellipsoid.
+		spot: () => {
+
+			if ( ! state.entry ) return null;
+			const { group, shape } = frameOf( world );
+			group.updateWorldMatrix( true, false );
+			state.entry.pivot.getWorldPosition( _p ).applyMatrix4( _inverse.copy( group.matrixWorld ).invert() );
+			const at = shape.getPositionToCartographic( _p, {} );
+			return { lat: at.lat * MathUtils.RAD2DEG, lon: at.lon * MathUtils.RAD2DEG, alt: at.height };
+
+		},
+		// Onto the bike (from the pause, where the sheet was opened) and riding.
+		startBike: async () => {
+
+			const bike = vehicles.find( v => v.id === 'road-bike' );
+			if ( state.mode === 'paused' && state.vehicle?.id !== 'road-bike' && bike ) await swapVehicle( bike );
+			else if ( state.mode === 'paused' ) resume();
+
+		},
+		leaveBike: () => {},
+		// To a set route's start (ride-route.js), on the bike: by way of the globe, as a drop-in is.
+		// Whether it's driving there now.
+		goTo: async place => {
+
+			const bike = vehicles.find( v => v.id === 'road-bike' );
+			if ( state.mode !== 'globe' ) toGlobe();
+			await dropIn( { ...place, recent: false, ride: bike } );
+			return state.mode === 'driving';
+
+		},
+	} );
+	const rideStar = $( 'pause' ).querySelector( '.ride-star' );
+	const showRideStar = () => rideStar && ( rideStar.hidden = isPro() );
+	showRideStar();
+	onProChange( showRideStar );
+	$( 'pause' ).querySelector( '.ride-open' )?.addEventListener( 'click', () => rideMode.open() );
 	// What's bought shows: on the car (a look), on the garage, and in the balance.
 	onCoinsChange( () => {
 
@@ -1540,9 +1624,63 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Live planes on the Earth, for supporters (planes.js: the aircraft really flying near the car,
 	// their lights at night), and the open sea's live waves, for everyone (waves.js: the real sea's
 	// height, period and way there this hour, which the vehicle rides).
+	// Mars's dust devils and dust storms, for everyone (mars-weather.js): the same for everyone there,
+	// from the date and the place; a devil driven into gives a boost rush (speed only), never in a
+	// challenge's run.
+	const marsWeather = createMarsWeather( {
+		scene,
+		bodyOf: id => bodies[ id ] ?? null,
+		lights,
+		base: () => offEarth() ? LOOKS[ world ]?.lights : null,
+		dustColour: id => LOOKS[ id ]?.dust ?? 0xb87a55,
+		detail: () => driver.effects?.detail ?? 1,
+		still: reducedMotion,
+		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		onCatch: () => {
+
+			driver.rush( DEVIL.rush );
+			screens.toast( `🌪️ You drove into a dust devil! Boost rush: free, faster boost for ${ DEVIL.rush } s`, 4000 );
+			stats.add( 'mars', 'devil' );
+
+		},
+		chip: $( 'drive-ui' ).querySelector( '.mars-chip' ),
+		pause: $( 'pause' ),
+	} );
+	// Meteorite strikes on the Moon, for everyone (moon-strikes.js): the same for everyone there, more
+	// in the Earth's meteor showers; a fresh crater reached gives a boost rush, never in a challenge's run.
+	const moonStrikes = createMoonStrikes( {
+		bodyOf: id => bodies[ id ] ?? null,
+		// None on your Moon base or the landers.
+		blocked: ( lat, lon ) => {
+
+			const radius = WORLDS.moon.radius, RAD = Math.PI / 180;
+			const near = ( a, within ) => Math.hypot( ( a.lat - lat ) * RAD * radius, ( a.lon - lon ) * RAD * radius * Math.cos( lat * RAD ) ) < within;
+			return near( HOME, 600 ) || ( hardware?.sitesOn( 'moon' ) ?? [] ).some( site => near( site, 200 ) );
+
+		},
+		dustColour: id => LOOKS[ id ]?.dust ?? 0xcfc8bc,
+		detail: () => driver.effects?.detail ?? 1,
+		still: reducedMotion,
+		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		onReach: () => {
+
+			driver.rush( STRIKE.rush );
+			screens.toast( `☄️ You reached a fresh meteorite crater! Boost rush: free, faster boost for ${ STRIKE.rush } s`, 4000 );
+			stats.add( 'moon', 'strike' );
+
+		},
+		chip: $( 'drive-ui' ).querySelector( '.moon-chip' ),
+		pause: $( 'pause' ),
+	} );
 	const livePlanes = createPlanes( {
 		scene, earth, ellipsoid, camera, daylight, supporter, pause: $( 'pause' ), openPass,
 		chip: $( 'drive-ui' ).querySelector( '.planes-chip' ),
+	} );
+	// Real ships on the Earth, for everyone (ships.js: the ships AIS hears near the car now, where
+	// Finland's Digitraffic reaches: the Gulf of Finland, the Åland Sea and the Gulf of Bothnia).
+	const realShips = createShips( {
+		scene, earth, ellipsoid, camera, daylight, pause: $( 'pause' ),
+		chip: $( 'drive-ui' ).querySelector( '.ships-chip' ),
 	} );
 	// The live night sky on the Earth, for everyone (satellites.js: the satellites and space stations
 	// really going over, lit by the sun up there in a dark sky; aurora.js: NOAA's forecast of the aurora,
@@ -1582,9 +1720,25 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	}
 
 	const satellites = createSatellites( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.sky-chip' ), labels: $( 'globe-ui' ).querySelector( '.event-marks' ) } );
+	// Every other working satellite, on the globe only (satellite-swarm.js: ~17,000 faint lights).
+	const satelliteSwarm = createSatelliteSwarm( { scene, earth, camera, legend: $( 'globe-ui' ).querySelector( '.live-legend .sat-words' ) } );
 	// The spacecraft round Mars and the Moon, on their globes (orbiters.js).
 	const orbiters = createOrbiters( { scene, camera, labels: $( 'globe-ui' ).querySelector( '.event-marks' ), material: satellites.points.material } );
 	const aurora = createAurora( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.aurora-chip' ) } );
+	// Meteors, for everyone (meteors.js): the real showers' (the Geminids in mid December...) from their
+	// radiants where they are tonight, and the sporadic ones, in the dark; a shower's fireball seen while
+	// driving gives a boost rush (speed only), never in a challenge's run.
+	const meteors = createMeteors( {
+		scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.meteor-chip' ),
+		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		onFireball: name => {
+
+			driver.rush( FIREBALL.rush );
+			screens.toast( `☄️ A ${ name ? name.replace( /s$/, '' ) : 'meteor' } fireball! Boost rush: free, faster boost for ${ FIREBALL.rush } s`, 4000 );
+			stats.add( 'meteor', 'fireball' );
+
+		},
+	} );
 	// What's happening on the Earth now, for everyone (events.js: the past day's earthquakes and the
 	// tropical storms and the coming rocket launches, marked on the globe and told of while driving;
 	// fires.js: wildfires' smoke near the car; launches.js: a launch flown up the sky at its time).
@@ -1602,6 +1756,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		sea, lights, daylight, chip: $( 'drive-ui' ).querySelector( '.sea-chip' ), extremeBox: $( 'pause' ).querySelector( '.extreme-waves-toggle' ),
 		api: ( lat, lon ) => fetch( `/api/waves?lat=${ lat.toFixed( 3 ) }&lon=${ lon.toFixed( 3 ) }`, { credentials: 'same-origin' } ).then( res => res.status === 200 ? res.json() : null ),
 	} );
+	// Real tides (tides.js): the sea's water rises and falls with them (tideSea).
+	const tides = createTides( { chip: $( 'drive-ui' ).querySelector( '.tide-chip' ) } );
+	// Real sea ice (seaice.js): on the globe, and as floes on the sea round the vehicle.
+	const seaIce = createSeaIce( { earth, testEarth, patch: patchNight, chip: $( 'drive-ui' ).querySelector( '.ice-chip' ) } );
 	if ( supporter.on ) {
 
 		fillBuyArea( buyArea() );
@@ -2602,6 +2760,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		finds.setWorld( world );
 		hardware?.setWorld( offEarth() ? world : null );
 		boulders?.setWorld( offEarth() ? world : null );
+		marsWeather.setWorld( offEarth() ? world : null );
+		moonStrikes.setWorld( offEarth() ? world : null );
 		homeGarage?.setWorld( offEarth() ? world : null );
 		moonBase?.setWorld( offEarth() ? world : null );
 		basePin?.setWorld( world );
@@ -2812,7 +2972,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const estimate = ( opening && ! place.beside ? null : place.height ) ?? globe.surfaceHeight( lat, lon ) ?? 0;
 		recentre( { lat, lon, height: estimate } );
 		removeVehicle();
-		const vehicle = panel.vehicle;
+		// (Ride mode's route starts on the bike, whatever's picked: place.ride.)
+		const vehicle = place.ride ?? panel.vehicle;
 		const vehicleLoading = loadVehicle( models, vehicle ).then( entry => {
 
 			entry.pivot.visible = false;
@@ -3279,15 +3440,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// way is sheltered from it (feeds-rules.js's shelterOf).
 	function watchSurf( dt ) {
 
-		if ( offEarth() || ! driver.active || sea.shown || ! state.place || bare || ! liveWaves.sea ) return;
+		if ( offEarth() || ! driver.active || sea.shown || ! state.place || bare || ( ! liveWaves.sea && ! tides.felt ) ) return;
 		if ( ( surfWatch.in -= dt ) > 0 ) return;
 		surfWatch.in = SURF_EVERY;
 		const d = driver;
 		const rad = d.course * MathUtils.DEG2RAD;
-		for ( const ahead of SURF_AHEAD ) {
+		// (With a tide to see, the water beside the way too: a seawall, a beach driven along.)
+		for ( const [ ahead, side ] of tides.felt ? [ ...SURF_AHEAD.map( a => [ a, 0 ] ), ...SURF_SIDE ] : SURF_AHEAD.map( a => [ a, 0 ] ) ) {
 
-			const east = d.east + Math.sin( rad ) * ahead;
-			const north = d.north + Math.cos( rad ) * ahead;
+			const east = d.east + Math.sin( rad ) * ahead + Math.cos( rad ) * side;
+			const north = d.north + Math.cos( rad ) * ahead - Math.sin( rad ) * side;
 			const level = water.at( east, north, d.y + 2 );
 			if ( level === null || level === undefined ) continue;
 			const open = [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ].every( ( [ e, n ] ) => {
@@ -3316,6 +3478,38 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			return;
 
 		}
+
+	}
+
+	// Each frame: sea.js's water lifted or lowered by the real tide where the vehicle is (tides.js),
+	// eased so it creeps up a beach rather than jumps. Google's ground under the water's new height
+	// (a beach, a low street behind a dyke Google's tiles don't show) would come under it, so a
+	// vehicle on dry ground keeps TIDE_CLEAR m over it: there the water stops short (a vehicle on the
+	// water rides it up and down, and one driven up out of it is on dry ground again).
+	function tideSea( dt ) {
+
+		if ( ! sea.shown || offEarth() || bare ) {
+
+			if ( sea.tide !== 0 ) sea.setTide( 0 );
+			return;
+
+		}
+
+		let target = tides.height;
+		const d = driver;
+		const level = d.active ? sea.levelAt( d.east, d.north ) : null;
+		if ( level !== null && d.grounded && ! d.flying ) {
+
+			const still = level - sea.tide;
+			const onWater = Math.abs( d.y - level ) < 0.6 + ( liveWaves.sea?.height ?? 0 );
+			// (Holding back a high tide, never lowering the water under its mean for it: a vehicle down
+			// in a hollow under the sea's height is the polder sea.js keeps its water out of.)
+			if ( ! onWater ) target = Math.min( target, Math.max( d.y - still - TIDE_CLEAR, Math.min( 0, target ) ) );
+
+		}
+
+		const next = tides.ease( sea.tide, target, dt );
+		if ( next !== sea.tide ) sea.setTide( next );
 
 	}
 
@@ -3609,6 +3803,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		const old = state.entry;
 		if ( ! old || state.mode !== 'paused' ) return;
+		// Off the bike: the ride's over (its summary shows).
+		if ( vehicle.id !== 'road-bike' && rideMode.riding ) rideMode.finish();
 		// (Another ride: a challenge's run is left.)
 		challenges?.left();
 		const { east, north, heading } = old.state;
@@ -3649,6 +3845,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// What was driven goes to the Worker (or, before a nickname, is kept here).
 		progress.report();
 		challenges?.left();
+		// Back to the globe ends a ride (its summary shows over the globe).
+		if ( rideMode.riding ) rideMode.finish();
 		if ( state.drop ) state.drop.cancelled = true;
 		state.drop = null;
 		for ( const other of Object.values( bodies ) ) other.rush = false;
@@ -3981,6 +4179,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( e.code === 'KeyM' && state.mode !== 'globe' ) toGlobe();
 		else if ( e.code === 'KeyM' && ! garage.isOpen ) openOrrery();
 		else if ( e.code === 'KeyH' && state.mode === 'driving' && friends ) friends.honk();
+		else if ( state.mode === 'driving' && baseCollect?.key( e ) ) e.preventDefault();
 		else if ( state.mode === 'paused' && ( e.code === 'Escape' || e.code === 'Enter' ) ) {
 
 			e.preventDefault();
@@ -4005,6 +4204,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		driver.zoomChase( MathUtils.clamp( e.deltaY / 100, - 3, 3 ) );
 
 	}, { passive: false } );
+
+	// A drag over the view (a swipe on a phone) looks round without steering (look.js).
+	createLook( { canvas, driver, driving: () => state.mode === 'driving' && driver.active && ! liftoff } );
 
 	// Touch screens get the HUD's driving buttons (drive-hud.js), and no keys card.
 	const coarse = window.matchMedia( '(pointer: coarse)' );
@@ -4113,6 +4315,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		hardware?.update( dt, onWorld );
 		homeGarage?.update( dt, onWorld, driver.speed ?? 0 );
 		moonBase?.update( dt, onWorld, driver.speed ?? 0 );
+		baseCollect?.update();
 		basePin?.update();
 		// The base's state from the Worker: on the Moon, once a minute.
 		if ( onWorld && world === HOME.world && performance.now() - baseAsked > 60000 ) {
@@ -4122,6 +4325,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 		boulders?.update( dt, onWorld );
+		// Mars's weather: round the car while driving or paused there.
+		{
+
+			const car = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active ? carOnWorld() : null;
+			const driving = state.mode === 'driving' && driver.active;
+			marsWeather.update( dt, { car, driving, camera } );
+			// Meteorite strikes on the Moon round the car.
+			moonStrikes.update( dt, { car, driving } );
+
+		}
 
 		live?.update( car() );
 		pads.update( dt );
@@ -4173,6 +4386,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Live planes round the camera, and the open sea's waves round the vehicle (its place: the
 		// camera's lat and lon, its scene x and z).
 		livePlanes.update( dt, { car: onEarth } );
+		realShips.update( dt, { car: onEarth } );
 		earthEvents.update( dt, { onEarth: ! offEarth(), globe: state.mode === 'globe', car: onEarth } );
 		wildfires.update( dt, { car: onEarth && { ...onEarth, height: carto.height } } );
 		rocketLaunches.update( dt, { launches: earthEvents.launches, car: onEarth && { ...onEarth, height: carto.height } } );
@@ -4185,13 +4399,18 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const dark = earthHere ? darkness( daylight.sun.day, space ) : 0;
 			const counting = !! onEarth && state.mode === 'driving';
 			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe' } );
+			satelliteSwarm.update( dt, { on: earthHere && state.mode === 'globe' } );
 			orbiters.update( dt, { world, body: body(), globe: state.mode === 'globe' && offEarth() && skyWanted } );
 			aurora.update( dt, { on: earthHere, dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG, height: carto.height }, counting } );
+			meteors.update( dt, { on: earthHere && state.mode !== 'globe', dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG }, counting } );
 
 		}
 
-		liveWaves.update( dt, { car: onEarth && driver.active ? { ...onEarth, x: - driver.east, z: driver.north } : null, sky: daySky, storm: stormy } );
+		seaIce.update( dt, { globe: ! offEarth() && testEarth.visible, car: onEarth && driver.active ? onEarth : null, onSea: sea.shown && ! sea.lake, show: state.mode === 'driving' && ! bare } );
+		liveWaves.update( dt, { car: onEarth && driver.active ? { ...onEarth, x: - driver.east, z: driver.north } : null, sky: daySky, storm: stormy, ice: sea.shown && ! sea.lake ? seaIce.cover : 0 } );
 		tiltOnWaves( dt );
+		tides.update( dt, { place: onEarth, now: dayNow(), show: state.mode === 'driving' && ! bare } );
+		tideSea( dt );
 
 		// Our own Earth: on the globe, and from high up; never once Google's tiles are up.
 		testEarth.visible = ! offEarth() && ! tilesUp && ( state.mode === 'globe' || altitude > 20000 );
@@ -4227,12 +4446,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			// As a plane going fast, coarser tiles are good enough (they're gone past in a moment):
 			// fewer to fetch and draw. Driving, Google's tiles as sharp as ever.
-			const fast = driving && driver.aircraft?.on ? MathUtils.smoothstep( Math.abs( driver.speed ), 30, 250 ) : 0;
+			const flying = driving && !! driver.aircraft?.on;
+			const fast = flying ? MathUtils.smoothstep( Math.abs( driver.speed ), 30, 250 ) : 0;
 			tiles.errorTarget = usualTileError * ( 1 + fast * ( PLANE_TILE_ERROR - 1 ) );
+			// And flying, more of them unpacked at once (PLANE_PARSE_JOBS).
+			tiles.parseQueue.maxJobs = flying ? PLANE_PARSE_JOBS : usualParseJobs;
 			tiles.update();
 
 		}
 		models.update( dt );
+		sunShadows( dt );
 		ghosts?.update( dt, liveHere() && ( state.mode === 'driving' || state.mode === 'paused' ) );
 		online?.update();
 		// Not while the Garage is open: its turntable draws instead, and on a phone it covers the
@@ -4247,7 +4470,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		else if ( orrery?.isOpen ) orrery.render( dt );
 		else {
 
-			if ( ! garage.isOpen ) renderer.render( scene, camera );
+			if ( ! garage.isOpen ) {
+
+				sunShadow.draw();
+				screenFx.render( scene, camera );
+
+			}
+
 			globe.capture();
 
 		}
@@ -4261,6 +4490,57 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		}
 
 	} );
+
+	// The vehicle's shadow from the sun (drive-sun-shadow.js), while it's driven: on another world as
+	// strong as its sun; on the Earth as the time of day and the clouds over the car let the sun
+	// through, and none while the car's in the shade itself. That's looked for on the Earth (a
+	// building's, a tree's, a hill's: one ray toward the sun now and then): Google's tiles are
+	// photographed with their shadows in them, so a car driven into a building's shade kept the full
+	// sun on it and its own shadow on the shaded road. In the shade the sun's light on it is turned
+	// down (the sky's is left) and its shadow goes, both eased.
+	const shade = { lit: 1, in: 0, blocked: false, ray: new Raycaster(), hits: [] };
+	shade.ray.firstHitOnly = true;
+	function sunShadows( dt ) {
+
+		const pivot = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active ? state.entry?.pivot ?? null : null;
+		_sunWay.copy( lights.sun.position ).normalize();
+		let on = 0;
+		if ( pivot && offEarth() ) on = 1;
+		else if ( pivot ) {
+
+			on = ( daylight.on ? daylight.sun.day : 1 ) * weather.direct;
+			shade.in -= dt;
+			if ( shade.in <= 0 ) {
+
+				shade.in = SHADE_LOOK;
+				shade.blocked = false;
+				const world = tiles?.group;
+				if ( world?.visible && on > 0.01 ) {
+
+					pivot.getWorldPosition( _shadeFrom );
+					_shadeUp.copy( _shadeFrom ).sub( _p.setFromMatrixPosition( earth.matrixWorld ) ).normalize();
+					_shadeFrom.addScaledVector( _shadeUp, 1.2 );
+					shade.ray.set( _shadeFrom, _sunWay );
+					shade.ray.near = 0.5;
+					shade.ray.far = SHADE_REACH;
+					shade.hits.length = 0;
+					shade.ray.intersectObject( world, true, shade.hits );
+					shade.blocked = shade.hits.length > 0;
+
+				}
+
+			}
+
+			shade.lit += ( ( shade.blocked ? 0 : 1 ) - shade.lit ) * Math.min( 1, dt * 5 );
+			on *= shade.lit;
+			lights.sun.intensity *= MathUtils.lerp( IN_SHADE, 1, shade.lit );
+
+		}
+
+		if ( ! pivot ) shade.lit = 1;
+		sunShadow.update( { vehicle: pivot, sun: _sunWay, on } );
+
+	}
 
 	// Another world's sun: over the viewer's shoulder on the globe, so the side in view is lit, and
 	// fixed in the scene while dropping in and driving (SUNS), easing from one to the other; on the
@@ -4276,7 +4556,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		here.setSun( bodySun );
 		lights.sun.position.copy( bodySun ).multiplyScalar( 1000 );
 		if ( ! here.inSky ) return;
-		here.inSky.visible = state.mode !== 'globe';
+		here.inSky.visible = state.mode !== 'globe' && ! here.inSky.userData.stormHidden;
 		if ( here.inSky.visible ) here.placeInSky( camera, camera.far * 0.6, state.place?.lat ?? 0 );
 
 	}
@@ -4365,12 +4645,22 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// For poking around from the browser console, and for the tests.
 	window.drive = {
 		scene, camera, renderer, globe,
+		// Ride mode (ride-mode.js).
+		rideMode,
 		// Day and night on the Earth (daylight.js).
 		daylight,
+		// Mars's dust devils and dust storms (mars-weather.js), the Moon's meteorite strikes (moon-strikes.js).
+		marsWeather,
+		moonStrikes,
+		// The vehicle's shadow from the sun (drive-sun-shadow.js), and how much the car's in the shade.
+		sunShadow,
+		get inShade() {
+			return 1 - shade.lit;
+		},
 		// Live planes and the open sea's live waves (planes.js, waves.js).
-		livePlanes, liveWaves,
+		livePlanes, liveWaves, realShips, tides, seaIce,
 		// The live night sky (satellites.js, aurora.js).
-		satellites, aurora,
+		satellites, satelliteSwarm, aurora, meteors,
 		// Earthquakes, storms, wildfires and rocket launches (events.js, fires.js, launches.js).
 		earthEvents, wildfires, rocketLaunches, orbiters,
 		// Rocket mode's flight while one's on (rocket.js), its picker, and the way to launch one.
@@ -4495,6 +4785,18 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			openPass();
 
 		},
+		// The used-up notice's coins (screens.js's coinPart): what's had toward a bonus Earth drive,
+		// and its buy, counted as the shop's are.
+		noticeCoins: () => ( {
+			have: coinsNow(), price: DRIVE_PRICE, held: drivesWaiting(), most: DRIVES_HELD,
+			buy: async () => {
+
+				const result = await buyWithCoins( board.player, EARTH_DRIVE, coinsNow() );
+				stats.add( 'coins', result.ok ? 'notice_drive' : 'poor' );
+				return { ok: result.ok, why: result.ok ? '' : coinWhy( result.reason ) };
+
+			},
+		} ),
 		where: () => formatLatLon( carto.lat * MathUtils.RAD2DEG, carto.lon * MathUtils.RAD2DEG ),
 	};
 	// The same, for boot.js (which world the globe is on, once it's up).

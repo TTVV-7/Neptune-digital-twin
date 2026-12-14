@@ -236,8 +236,10 @@ export function wheel( parent, { radius, width, rim = 0.65, spokes = 5, grooves 
 
 // A seated driver, hips at `at` [ x, y, z ], hands at the wheel (`hands`, [ x, y, z ] for the right
 // hand, mirrored for the left about x = at[ 0 ]) and feet at `feet` ( z ). A helmet, or a cap for a
-// bus driver. Returns the head, which the driver's-seat camera is inside, for hiding then.
-export function driver( parent, { at, hands, feet, suit = 0x2453d6, helmet = 0xf3f5f7, visor = 0x10161f, cap = false, lean = 0.25, size = 1 } ) {
+// bus driver. A rider astride a motorcycle gives `knee` and `foot` too ([ x, y, z ] for the right
+// one, mirrored like the hands): knees out round the tank and feet on the pegs. Returns the head,
+// which the driver's-seat camera is inside, for hiding then.
+export function driver( parent, { at, hands, feet, knee = null, foot = null, suit = 0x2453d6, helmet = 0xf3f5f7, visor = 0x10161f, cap = false, lean = 0.25, size = 1 } ) {
 
 	const body = new Group();
 	body.position.set( ...at );
@@ -247,22 +249,28 @@ export function driver( parent, { at, hands, feet, suit = 0x2453d6, helmet = 0xf
 	const skin = mat( 0xe0ac86, { roughness: 0.7 } );
 	const glove = mat( 0x1d1f23, { roughness: 0.8 } );
 	// Positions from here on are from the hips, as a driver of 1.75 m sits.
+	// A rider (knee given) bends forward from the hips by `lean`, shoulders and head with the torso;
+	// a driver's shoulders and head stay put, as they always have.
+	const tip = knee ? lean : 0;
+	const bend = ( [ x, y, z ] ) => [ x, y * Math.cos( tip ) + z * Math.sin( tip ), z * Math.cos( tip ) - y * Math.sin( tip ) ];
 	const torso = new Mesh( new CapsuleGeometry( 0.16, 0.3, 3, 10 ), cloth );
-	torso.position.set( 0, 0.3, 0.05 );
+	torso.position.set( ...bend( [ 0, 0.3, 0.05 ] ) );
 	torso.rotation.x = - lean;
 	body.add( torso );
 	const local = ( [ x, y, z ] ) => [ ( x - at[ 0 ] ) / size, ( y - at[ 1 ] ) / size, ( z - at[ 2 ] ) / size ];
 	const [ hx, hy, hz ] = local( hands );
-	const footZ = ( feet - at[ 2 ] ) / size;
+	const footZ = ( ( feet ?? at[ 2 ] ) - at[ 2 ] ) / size;
+	const [ kx, ky, kz ] = knee ? local( knee ) : [ 0.11, 0.05, - 0.42 ];
+	const [ fx, fy, fz ] = foot ? local( foot ) : [ 0.1, - 0.32, footZ ];
 	for ( const s of [ - 1, 1 ] ) {
 
-		// Thighs forward, shins down to the pedals.
-		limb( body, [ s * 0.1, 0, 0 ], [ s * 0.11, 0.05, - 0.42 ], 0.07, cloth );
-		limb( body, [ s * 0.11, 0.05, - 0.42 ], [ s * 0.1, - 0.32, footZ ], 0.055, cloth );
+		// Thighs forward, shins down to the pedals (or the pegs).
+		limb( body, [ s * 0.1, 0, 0 ], [ s * Math.abs( kx ), ky, kz ], 0.07, cloth );
+		limb( body, [ s * Math.abs( kx ), ky, kz ], [ s * Math.abs( fx ), fy, fz ], 0.055, cloth );
 		// Arms from the shoulders to the wheel.
-		const shoulder = [ s * 0.2, 0.5, 0.12 ];
+		const shoulder = bend( [ s * 0.2, 0.5, 0.12 ] );
 		const hand = [ s * Math.abs( hx ), hy, hz ];
-		const elbow = [ s * ( 0.2 + Math.abs( hx ) ) / 2 + s * 0.05, ( 0.5 + hy ) / 2 - 0.1, ( 0.12 + hz ) / 2 ];
+		const elbow = [ s * ( 0.2 + Math.abs( hx ) ) / 2 + s * 0.05, ( shoulder[ 1 ] + hy ) / 2 - 0.1, ( shoulder[ 2 ] + hz ) / 2 ];
 		limb( body, shoulder, elbow, 0.05, cloth );
 		limb( body, elbow, hand, 0.045, cloth );
 		const fist = new Mesh( new SphereGeometry( 0.045, 6, 4 ), glove );
@@ -272,7 +280,7 @@ export function driver( parent, { at, hands, feet, suit = 0x2453d6, helmet = 0xf
 	}
 
 	const head = new Group();
-	head.position.set( 0, 0.78, 0.04 );
+	head.position.set( ...bend( [ 0, 0.78, 0.04 ] ) );
 	body.add( head );
 	limb( head, [ 0, - 0.2, 0.03 ], [ 0, - 0.06, 0 ], 0.055, skin );
 	if ( cap ) {

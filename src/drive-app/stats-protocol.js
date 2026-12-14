@@ -69,6 +69,9 @@ export const METRICS = {
 	// on another: 'moon', 'mars'), and in which ride.
 	dropin: { key: key => SPOT_IDS.has( key ) || key === 'other' || OFF_EARTH.includes( key ) ? key : null, most: 20 },
 	ride: { key: checkVehicle, most: 20 },
+	// Ride mode (ride-mode.js): opened, each kind of sensor paired (or the simulated rider), rides
+	// started and finished, .FIT files saved, and opened in a browser with no Web Bluetooth.
+	ride_mode: { key: oneOf( [ 'open', 'pass', 'no_bluetooth', 'power', 'trainer', 'hr', 'cadence', 'sim', 'start', 'route', 'finish', 'fit' ] ), most: 40 },
 	// Seconds driven (not paused), in each ride; and of those, with others in the room.
 	play: { key: checkVehicle, most: 600 },
 	play_with_others: { key: ALL, most: 600 },
@@ -116,16 +119,22 @@ export const METRICS = {
 	// 'pass' 'pitch' instead).
 	rocket: { key: oneOf( [ 'open', 'launch', 'arrive', 'abort' ] ), most: 20 },
 	rocket_to: { key: oneOf( WORLD_IDS ), most: 20 },
+	// Meteor showers on the Earth (meteors.js): a shower's fireball seen while driving (its boost rush).
+	meteor: { key: oneOf( [ 'fireball' ] ), most: 20 },
 	// Coins and your garage (coins.js, home-garage.js): the coin shop opened (from the pause menu or
 	// the globe, or by driving into the garage), "Go to my garage" pressed, the garage driven into,
 	// and buys by kind (a bonus Earth drive, a decoration, a Garage look, a pet, a pet's clothes) or
 	// tried without the coins; and Account & settings' Your garage and Mini games buttons (garage-panel.js).
-	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_base', 'buy_home', 'poor', 'base_level', 'panel_garage', 'panel_shop', 'panel_home', 'panel_finds' ] ), most: 40 },
+	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_base', 'buy_home', 'poor', 'base_level', 'panel_garage', 'panel_shop', 'panel_home', 'panel_finds', 'notice_drive' ] ), most: 40 },
 	// Your Moon base (base.js, moon-base.js): a harvest (greenhouse or helium-3), a tank of ice picked
 	// up at a drill and sold at the garage, and collecting turned away by the day's cap.
 	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ] ), most: 40 },
 	// Storm chaser (events.js): a real storm's eyewall driven into, and its coins paid.
 	storm: { key: oneOf( [ 'chase', 'paid' ] ), most: 10 },
+	// Mars's weather (mars-weather.js): a dust devil driven into; the Moon's meteorite strikes
+	// (moon-strikes.js): a fresh crater reached.
+	mars: { key: oneOf( [ 'devil' ] ), most: 20 },
+	moon: { key: oneOf( [ 'strike' ] ), most: 20 },
 };
 
 // The page posts at most this many counts at once (and keeps no more between posts). What a visit
