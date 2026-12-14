@@ -323,6 +323,10 @@ describe( 'World Drive: ride mode', () => {
 		const start = await page.evaluate( () => window.drive.rideMode.ride.route.start );
 		assert.ok( Math.abs( start.lat - 37.808 ) < 0.001, JSON.stringify( start ) );
 		assert.equal( await page.locator( '#ride-ahead' ).isVisible(), true );
+		// Its finish arch (ride-arch.js) stands at the route's end, facing the way ridden.
+		await page.waitForFunction( () => window.drive.finishArch?.object.visible, null, { timeout: 30000 } );
+		const arch = await page.evaluate( () => window.drive.finishArch.shown.spot );
+		assert.ok( Math.abs( arch.lat - 37.827 ) < 0.001 && Math.abs( arch.lon + 122.4993 ) < 0.001, JSON.stringify( arch ) );
 		await page.waitForFunction( () => /to the finish/.test( document.querySelector( '#ride-ahead .finish' ).textContent ), null, { timeout: 15000 } );
 		assert.match( await page.locator( '#ride-ahead .climb' ).textContent(), /Next climb in [\d.]+ k?m: [\d.]+ km at [\d.]+%/ );
 		assert.ok( await page.locator( '#ride-ahead svg polygon' ).count() > 10 );
@@ -333,6 +337,7 @@ describe( 'World Drive: ride mode', () => {
 		await shot( page, 'ride-route' );
 		await page.locator( '#ride-hud .end' ).click();
 		await page.waitForFunction( () => document.querySelector( 'dialog#ride-summary' )?.open );
+		assert.equal( await page.evaluate( () => window.drive.finishArch.object.visible ), false );
 		assert.match( await page.locator( '#ride-summary h2' ).textContent(), /Golden Gate to Hawk Hill/ );
 		assert.match( await page.locator( '#ride-summary .where' ).textContent(), /of its 5\.8 km/ );
 		assert.equal( await page.locator( '#ride-ahead' ).isVisible(), false );
