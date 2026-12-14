@@ -41,7 +41,7 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 	{
-		id: 'city-bus', name: 'City bus', blurb: 'Heavy, slow, unstoppable', pro: true, colour: 'royal', build: makeBus, drive: BUS_DRIVE,
+		id: 'city-bus', name: 'City bus', blurb: 'Heavy, slow, unstoppable', pro: true, colour: 'royal', build: withArt( 'city-bus', makeBus, dressShell ), drive: BUS_DRIVE,
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<path d="M2 9.5q0-2 2-2h56q2 0 2 2V13H2z" fill="#f2f4f6"/>
 			<path data-paint d="M2 13h60v16H2z" fill="#2440c9"/>

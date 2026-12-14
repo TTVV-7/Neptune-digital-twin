@@ -8,7 +8,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // stay as they are if the file can't be had (offline, a test page), so a ride is never missing.
 //
 // A material's name says what the Garage does with it (paint.js): 'paint' is the bodywork's paint,
-// 'rim' the rims'. Materials are shared by every copy, as parts.js's are.
+// 'rim' the rims', and one whose name starts 'decal' (a bus's white roof) takes the Garage's decals
+// but not its paint. Materials are shared by every copy, as parts.js's are.
 
 const loads = new Map();
 let loader = null;
@@ -33,6 +34,7 @@ export function loadArt( id ) {
 					const name = material.name.replace( /\.\d+$/, '' );
 					if ( name === 'paint' ) o.userData.paint = 'body';
 					else if ( name === 'rim' ) o.userData.paint = 'rim';
+					else if ( name.startsWith( 'decal' ) ) o.userData.decalable = true;
 
 				}
 
