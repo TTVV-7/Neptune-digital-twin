@@ -65,7 +65,7 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 	{
-		id: 'lunar-rover', name: 'Lunar rover', blurb: 'Six wheels, floaty, made for the Moon', pro: true, colour: 'white', build: makeRover, drive: ROVER_DRIVE,
+		id: 'lunar-rover', name: 'Lunar rover', blurb: 'Six wheels, floaty, made for the Moon', pro: true, colour: 'white', build: withArt( 'lunar-rover', makeRover, dressShell ), drive: ROVER_DRIVE,
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<path d="M40 4h1.5v14H40z" fill="#9aa4b0"/><path d="M34 3q7 6 14 0z" fill="#e8e2cf"/>
 			<path d="M14 8h1.2v12H14z" fill="#9aa4b0"/><path d="M11 6h7v3h-7z" fill="#eef1f4"/>

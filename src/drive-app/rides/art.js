@@ -1,5 +1,6 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { getEnvironment } from '../reflection.js';
 
 // The rides drawn in code, modelled again in Blender (scripts/blender/<id>.py, packed by
 // scripts/pack-ride-art.mjs into drive/public/rides/<id>.glb): smoother bodywork, a proper driver,
@@ -31,6 +32,8 @@ export function loadArt( id ) {
 				for ( const material of [ o.material ].flat() ) {
 
 					material.userData.shared = true;
+					// Metal (chrome, rims, foil) shines with the sky the paint does, not black.
+					if ( material.metalness >= 0.5 && ! material.envMap && globalThis.document ) material.envMap = getEnvironment();
 					const name = material.name.replace( /\.\d+$/, '' );
 					if ( name === 'paint' ) o.userData.paint = 'body';
 					else if ( name === 'rim' ) o.userData.paint = 'rim';
@@ -136,19 +139,20 @@ export function withArt( id, build, dress ) {
 // bodywork is in, and its wheels' `spinners`, each { spinner, front, side }): its art's body in place
 // of the shell's meshes (straight in it, where the Garage's decals go), and its wheels in the
 // spinners. What else is in the shell as a group (its driver, a steering wheel, anything that moves)
-// stays. Its `swaps` ({ group, name }) are other moving parts, each filled with the art's part by
-// that name (at the group's pivot).
+// stays. Its `swaps` ({ group, name, side }) are other moving parts: each group's meshes give way
+// to the art's part by that name (at the group's pivot; mirrored if side < 0), its groups stay.
 export function dressShell( ride, art ) {
 
 	const { shell, spinners, swaps } = ride.userData.parts ?? {};
 	const body = partOf( art, 'body' );
 	if ( ! shell || ! body ) return;
 	for ( const { spinner, front, side } of spinners ?? [] ) fillWheel( spinner, art, front ? 'wheel_front' : 'wheel_rear', side );
-	for ( const { group, name } of swaps ?? [] ) {
+	for ( const { group, name, side = 1 } of swaps ?? [] ) {
 
 		const part = partOf( art, name );
 		if ( ! part ) continue;
-		empty( group );
+		empty( group, group.children.filter( child => ! child.isMesh ) );
+		if ( side < 0 ) part.scale.x = - 1;
 		group.add( part );
 
 	}
