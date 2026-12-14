@@ -6,6 +6,7 @@ import { DRAGSTER_DRIVE, makeDragster } from './dragster.js';
 import { makeMonster, MONSTER_DRIVE } from './monster.js';
 import { makeRover, ROVER_DRIVE } from './rover.js';
 import { makeSaucer, SAUCER_DRIVE } from './saucer.js';
+import { withDrivers } from './figure.js';
 
 // The Supporter Pass's rides, built in code: picked like the others (vehicles.js), driven only with
 // the pass (pro.js). Each has its tuning ( drive, see drive.js specFor), the colour it comes in (an
@@ -116,3 +117,6 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 ];
+
+// Their drivers sat again as the Blender figure (figure.js), once that's loaded.
+for ( const ride of PRO_RIDES ) ride.build = withDrivers( ride.build );

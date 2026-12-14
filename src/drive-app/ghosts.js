@@ -784,7 +784,7 @@ export function ghostModels( loader ) {
 		let content;
 		try {
 
-			if ( vehicle.build ) content = vehicle.build();
+			if ( vehicle.build ) content = await vehicle.build();
 			else if ( vehicle.load ) content = await vehicle.load( { loadAsync: async url => ( { scene: await copyOf( url ) } ) } );
 			else content = await copyOf( new URL( `library/${ vehicle.item.file }`, document.baseURI ).href );
 

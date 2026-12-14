@@ -243,6 +243,8 @@ export function driver( parent, { at, hands, feet, suit = 0x2453d6, helmet = 0xf
 	body.position.set( ...at );
 	body.scale.setScalar( size );
 	parent.add( body );
+	// How it sits, for the Blender figure that takes its place (figure.js).
+	body.userData.figure = { at, hands, feet, suit, helmet, visor, cap, lean, size };
 	const cloth = mat( suit, { roughness: 0.75 } );
 	const skin = mat( 0xe0ac86, { roughness: 0.7 } );
 	const glove = mat( 0x1d1f23, { roughness: 0.8 } );

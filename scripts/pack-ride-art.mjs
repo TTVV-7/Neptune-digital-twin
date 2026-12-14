@@ -1,0 +1,52 @@
+// Packs a ride's Blender art (scripts/blender/<id>.py) for World Drive: welded, its unused UVs
+// dropped (its shade is in its vertex colours), meshopt-compressed as the cars are, and written to
+// drive/public/rides/<id>.glb (rides/art.js loads it).
+//
+//   node scripts/pack-ride-art.mjs out/go-kart.glb [more.glb ...]
+
+import { mkdir } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { dedup, meshopt, prune, weld } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+
+const files = process.argv.slice( 2 );
+if ( ! files.length ) throw new Error( 'Usage: node scripts/pack-ride-art.mjs ride.glb [...]' );
+await Promise.all( [ MeshoptEncoder.ready, MeshoptDecoder.ready ] );
+const io = new NodeIO()
+	.registerExtensions( ALL_EXTENSIONS )
+	.registerDependencies( { 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder } );
+const out = join( import.meta.dirname, '..', 'drive', 'public', 'rides' );
+await mkdir( out, { recursive: true } );
+for ( const file of files ) {
+
+	const doc = await io.read( file );
+	for ( const mesh of doc.getRoot().listMeshes() ) for ( const prim of mesh.listPrimitives() ) {
+
+		if ( ! prim.getMaterial()?.getBaseColorTexture() ) prim.setAttribute( 'TEXCOORD_0', null );
+
+	}
+
+	// Each top node stays apart, by its name: they're the ride's parts. Its mesh goes down a level, so
+	// what quantizing puts on a mesh's node (a scale and an offset) isn't on the part's own.
+	const scene = doc.getRoot().listScenes()[ 0 ];
+	for ( const part of scene.listChildren() ) {
+
+		const mesh = part.getMesh();
+		if ( ! mesh ) continue;
+		part.setMesh( null );
+		part.addChild( doc.createNode( `${ part.getName() }-mesh` ).setMesh( mesh ) );
+
+	}
+
+	// (Each top node stays apart, by its name: they're the ride's parts.)
+	// (Normals kept to 12 bits: 8 bands smooth moulding into stripes in the light.)
+	await doc.transform( dedup(), weld(), prune(), meshopt( { encoder: MeshoptEncoder, level: 'medium', quantizeNormal: 12, quantizePosition: 14 } ) );
+	const to = join( out, basename( file ) );
+	await io.write( to, doc );
+	let triangles = 0;
+	for ( const mesh of doc.getRoot().listMeshes() ) for ( const prim of mesh.listPrimitives() ) triangles += ( prim.getIndices()?.getCount() ?? prim.getAttribute( 'POSITION' ).getCount() ) / 3;
+	console.log( `${ to }: ${ doc.getRoot().listNodes().map( n => n.getName() ).filter( Boolean ).join( ', ' ) }; ${ Math.round( triangles ) } triangles` );
+
+}

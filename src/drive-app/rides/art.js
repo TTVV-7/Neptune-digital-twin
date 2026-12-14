@@ -1,0 +1,131 @@
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+// The rides drawn in code, modelled again in Blender (scripts/blender/<id>.py, packed by
+// scripts/pack-ride-art.mjs into drive/public/rides/<id>.glb): smoother bodywork, a proper driver,
+// shade baked into the vertices' colours. Each GLB's top nodes are the ride's parts by name (body,
+// head, wheel_front, ...); a ride's dress() puts them in place of the parts its code drew, which
+// stay as they are if the file can't be had (offline, a test page), so a ride is never missing.
+//
+// A material's name says what the Garage does with it (paint.js): 'paint' is the bodywork's paint,
+// 'rim' the rims'. Materials are shared by every copy, as parts.js's are.
+
+const loads = new Map();
+let loader = null;
+
+// The ride's art (its GLB's scene), loaded once: null if it can't be had.
+export function loadArt( id ) {
+
+	if ( ! loads.has( id ) ) {
+
+		loader ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder );
+		const url = new URL( `/rides/${ id }.glb`, globalThis.document?.baseURI ?? 'http://localhost/' ).href;
+		loads.set( id, loader.loadAsync( url ).then( gltf => {
+
+			gltf.scene.traverse( o => {
+
+				if ( ! o.isMesh ) return;
+				o.castShadow = true;
+				o.receiveShadow = true;
+				for ( const material of [ o.material ].flat() ) {
+
+					material.userData.shared = true;
+					const name = material.name.replace( /\.\d+$/, '' );
+					if ( name === 'paint' ) o.userData.paint = 'body';
+					else if ( name === 'rim' ) o.userData.paint = 'rim';
+
+				}
+
+			} );
+			return gltf.scene;
+
+		}, error => {
+
+			console.warn( `No Blender art for ${ id }`, error );
+			loads.delete( id );
+			return null;
+
+		} ) );
+
+	}
+
+	return loads.get( id );
+
+}
+
+// A copy of a part (a node of the art, by name), sharing its geometry and materials: null if there's
+// no such part.
+export function partOf( art, name ) {
+
+	const node = art?.getObjectByName( name );
+	if ( ! node ) return null;
+	const copy = node.clone( true );
+	copy.position.set( 0, 0, 0 );
+	copy.rotation.set( 0, 0, 0 );
+	copy.scale.set( 1, 1, 1 );
+	return copy;
+
+}
+
+// Where a part's node stood in the art (its pivot), as [ x, y, z ].
+export function pivotOf( art, name ) {
+
+	const node = art?.getObjectByName( name );
+	return node ? node.position.toArray() : [ 0, 0, 0 ];
+
+}
+
+// Take everything out of a group but its child groups listed in `keep`, freeing the geometry the code
+// made for it (its materials are shared).
+export function empty( group, keep = [] ) {
+
+	for ( const child of [ ...group.children ] ) {
+
+		if ( keep.includes( child ) ) continue;
+		group.remove( child );
+		child.traverse( o => o.geometry?.dispose() );
+
+	}
+
+}
+
+// Fill a wheel's spinner with the art's wheel: its outside toward +x as modelled, mirrored on the
+// left (side -1).
+export function fillWheel( spinner, art, name, side ) {
+
+	const wheel = partOf( art, name );
+	if ( ! wheel ) return false;
+	empty( spinner );
+	if ( side < 0 ) wheel.scale.x = - 1;
+	spinner.add( wheel );
+	return true;
+
+}
+
+// A ride's build, dressed in its art once that's loaded: build() as before, then dress( model, art )
+// (which may be async).
+export function withArt( id, build, dress ) {
+
+	return async () => {
+
+		const model = build();
+		const art = await loadArt( id );
+		if ( art ) {
+
+			try {
+
+				await dress( model, art );
+
+			} catch ( error ) {
+
+				console.warn( `Couldn't dress ${ id } in its Blender art`, error );
+
+			}
+
+		}
+
+		return model;
+
+	};
+
+}

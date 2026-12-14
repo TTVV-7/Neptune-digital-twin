@@ -277,12 +277,31 @@ export function applyLook( model, look, vehicle ) {
 		const part = o.isMesh && o.userData.paint;
 		if ( ! part ) return;
 		o.userData.built ??= o.material;
-		o.material = ( part === 'body' ? body : part === 'rim' ? rim : null ) ?? o.userData.built;
+		const material = ( part === 'body' ? body : part === 'rim' ? rim : null ) ?? o.userData.built;
+		// (Blender art's shade is in its vertices' colours: the paint keeps it.)
+		o.material = o.geometry?.attributes.color && ! material.vertexColors ? shaded( material ) : material;
 
 	} );
 	setDecals( model, look, swatch );
 	const glow = GLOWS.find( choice => choice.id === look.glow );
 	setUnderglow( model, ! glow || glow.id === 'none' ? null : glow.hex ?? glow.id );
+
+}
+
+// A paint that shades by its mesh's vertex colours (rides/art.js), one for each paint.
+const shadedPaints = new WeakMap();
+function shaded( material ) {
+
+	if ( ! shadedPaints.has( material ) ) {
+
+		const copy = material.clone();
+		copy.vertexColors = true;
+		copy.userData = { ...material.userData };
+		shadedPaints.set( material, copy );
+
+	}
+
+	return shadedPaints.get( material );
 
 }
 
