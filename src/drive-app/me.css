@@ -185,13 +185,13 @@ dialog .base-summary .base-level-row {
 	background: #2fbf55;
 }
 
-.base-summary .base-ready {
+.base-summary .base-ready-list {
 	margin: 8px 0;
 	padding: 0;
 	list-style: none;
 }
 
-.base-summary .base-ready li {
+.base-summary .base-ready-list li {
 	display: flex;
 	justify-content: space-between;
 	gap: 10px;
@@ -199,12 +199,12 @@ dialog .base-summary .base-level-row {
 	border-top: 1px solid var( --line, rgba( 127, 140, 170, 0.25 ) );
 }
 
-.base-summary .base-ready li b {
+.base-summary .base-ready-list li b {
 	white-space: nowrap;
 	font-weight: 600;
 }
 
-.base-summary .base-ready li.ready b {
+.base-summary .base-ready-list li.ready b {
 	color: #2fbf55;
 }
 
