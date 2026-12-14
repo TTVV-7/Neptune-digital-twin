@@ -32,11 +32,9 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, getBounds, meshopt, metalRough, prune, simplify, textureCompress, weld } from '@gltf-transform/functions';
-import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { getBounds } from '@gltf-transform/functions';
 import sharp from 'sharp';
+import { compress, countTriangles, credits, libraryIO, sortCatalog } from './library-files.mjs';
 
 const SKETCHFAB_API = 'https://api.sketchfab.com/v3';
 const POLYHAVEN_API = 'https://api.polyhaven.com';
@@ -83,12 +81,7 @@ if ( fixedScale !== null && ! ( fixedScale > 0 ) ) fail( '--scale must be a posi
 const simplifyRatio = opts.simplify === undefined ? null : Number( opts.simplify );
 if ( simplifyRatio !== null && ! ( simplifyRatio > 0 && simplifyRatio < 1 ) ) fail( '--simplify must be between 0 and 1 (the fraction of triangles to keep).' );
 
-await MeshoptEncoder.ready;
-await MeshoptDecoder.ready;
-await MeshoptSimplifier.ready;
-const io = new NodeIO()
-	.registerExtensions( ALL_EXTENSIONS )
-	.registerDependencies( { 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder } );
+const io = await libraryIO();
 
 // The entry from an earlier run for this id, if any, and whether it was for the same model.
 const catalog = JSON.parse( await readFile( CATALOG, 'utf8' ).catch( () => '[]' ) );
@@ -132,18 +125,8 @@ if ( realLength !== null && rigged ) {
 const { min, max } = getBounds( doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[ 0 ] );
 const size = [ max[ 0 ] - min[ 0 ], max[ 1 ] - min[ 1 ], max[ 2 ] - min[ 2 ] ];
 
-// 2. Compress. Older spec/gloss materials are converted, since three.js no longer reads them.
-const maxTexture = Number( opts[ 'max-texture' ] );
-const usesSpecGloss = doc.getRoot().listExtensionsUsed().some( e => e.extensionName === 'KHR_materials_pbrSpecularGlossiness' );
-await doc.transform(
-	...( usesSpecGloss ? [ metalRough() ] : [] ),
-	dedup(),
-	prune(),
-	weld(),
-	...( simplifyRatio ? [ simplify( { simplifier: MeshoptSimplifier, ratio: simplifyRatio, error: 0.002 } ) ] : [] ),
-	textureCompress( { encoder: sharp, targetFormat: 'webp', resize: [ maxTexture, maxTexture ] } ),
-	meshopt( { encoder: MeshoptEncoder, level: 'medium' } ),
-);
+// 2. Compress (library-files.mjs): meshopt geometry, WebP textures.
+await compress( doc, { maxTexture: Number( opts[ 'max-texture' ] ), simplifyRatio } );
 const output = await io.writeBinary( doc );
 await writeFile( new URL( `${ opts.id }.glb`, LIBRARY ), output );
 
@@ -177,12 +160,7 @@ if ( ! thumb && earlierThumb ) {
 const alongX = opts.front.endsWith( 'x' );
 const scale = fixedScale ?? realLength / ( alongX ? size[ 0 ] : size[ 2 ] );
 const round = v => Math.round( v * 100 ) / 100;
-const triangles = doc.getRoot().listMeshes().reduce( ( sum, mesh ) => sum + mesh.listPrimitives().reduce( ( s, p ) => {
-
-	const count = p.getIndices()?.getCount() ?? p.getAttribute( 'POSITION' )?.getCount() ?? 0;
-	return s + Math.round( count / 3 );
-
-}, 0 ), 0 );
+const triangles = countTriangles( doc );
 
 let dimensions = {
 	length: round( ( alongX ? size[ 0 ] : size[ 2 ] ) * scale ),
@@ -220,7 +198,7 @@ const entry = {
 // (a machine's drive tuning, say) stay in it.
 kept.push( ...Object.keys( previous ?? {} ).filter( key => ! ( key in entry ) ) );
 const updated = [ ...catalog.filter( item => item.id !== entry.id ), { ...previous, ...entry } ];
-updated.sort( ( a, b ) => a.category.localeCompare( b.category ) || a.name.localeCompare( b.name ) );
+sortCatalog( updated );
 await writeFile( CATALOG, JSON.stringify( updated, null, '\t' ) + '\n' );
 await writeFile( CREDITS, credits( updated, await readFile( CREDITS, 'utf8' ).catch( () => '' ) ) );
 
@@ -314,21 +292,6 @@ async function fromPolyHaven( id ) {
 		await rm( dir, { recursive: true, force: true } );
 
 	}
-
-}
-
-function credits( list, before = '' ) {
-
-	// Our own models (add-own-asset.mjs) have no source and need no credit. Each credit ends with
-	// what was changed in the model (source.changes), compressing and rescaling if nothing more.
-	const lines = list.filter( item => item.source ).map( item => `- **${ item.name }** (\`${ item.file }\`): "[${ item.source.title }](${ item.source.url })" by ` +
-		`${ item.source.authorUrl ? `[${ item.source.author }](${ item.source.authorUrl })` : item.source.author } on ${ item.source.site }, ` +
-		`licensed [${ item.source.license }](${ item.source.licenseUrl }).${ item.source.extraCredit ? ` ${ item.source.extraCredit }.` : '' } ${ item.source.changes ?? 'Compressed and rescaled for this project' }.` );
-	// The file's opening, up to its list, is kept as it is: notes written into it by hand stay.
-	const start = before.search( /^- \*\*/m );
-	const head = start > 0 ? before.slice( 0, start ) : '# Asset library credits\n\nThese models come from Sketchfab and Poly Haven under the licences listed. ' +
-		'Keep this file with them. Items generated in code (src/procedural.js) and our own models (marked `own` in library.json) are part of this project.\n\n';
-	return `${ head }${ lines.join( '\n' ) }\n`;
 
 }
 

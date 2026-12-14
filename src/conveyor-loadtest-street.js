@@ -1,6 +1,10 @@
 import { ExtrudeGeometry, Matrix4, PlaneGeometry, Shape, Vector2 } from 'three';
 import { BLACK, drawn, GALVANISED, GLASS, mat, Parts, RUBBER, STEEL } from './parts.js';
 
+// Baked: these items are served from public/library as .glb files baked from this code and touched
+// up in Blender (npm run touchup -- <id>; the library.json entry's `baked` field points back here).
+// After changing one of them here, run that again so the library copy matches.
+//
 // More pieces the library was missing, built in code at real North American sizes (no brands): a
 // telescopic belt conveyor truck with its conveyor run out over the cab and a skip loader truck
 // carrying a chain-lift skip; a static pile load test under a kentledge of concrete blocks;

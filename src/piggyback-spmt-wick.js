@@ -4,6 +4,11 @@ import { cab, tracks } from './heavy-civil.js';
 import { truck } from './road-plant.js';
 import { freightTrucks } from './services-street-rail.js';
 
+// Baked: these items are served from public/library as .glb files baked from this code and touched
+// up in Blender (npm run touchup -- <id>; the library.json entry's `baked` field points back here).
+// After changing one of them here, run that again so the library copy matches.
+// Still built from this code at load time: acoustic-barrier-fence-3, trench-drain-10m.
+//
 // More pieces the library was missing, built in code at real sizes (no brands): a flatbed truck
 // with a piggyback forklift hung on its tail; a hydraulic ring pile breaker cropping a group of
 // bored piles; acoustic blankets on a run of temporary fence; a centerbeam flatcar loaded with

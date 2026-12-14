@@ -2,6 +2,11 @@ import { Matrix4, PlaneGeometry } from 'three';
 import { BLACK, drawn, GLASS, mat, Parts, RUBBER, STEEL } from './parts.js';
 import { RAIL_X } from './site-extras.js';
 
+// Baked: these items are served from public/library as .glb files baked from this code and touched
+// up in Blender (npm run touchup -- <id>; the library.json entry's `baked` field points back here).
+// After changing one of them here, run that again so the library copy matches.
+// Still built from this code at load time: cable-troughing-20m, waste-segregation-bays-4.
+//
 // More pieces the library was missing, built in code at real sizes (no brands): a road-rail
 // excavator with its rail guide wheels down; a wet-mix shotcrete sprayer and a two-boom drilling
 // jumbo for a tunnel heading; a press-in piler working its way along a sheet pile wall; a rotating

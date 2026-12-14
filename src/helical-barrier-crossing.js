@@ -6,6 +6,10 @@ import { memberGeometry } from './plant-parts.js';
 import { centred, tractor } from './renewables.js';
 import { RAIL_TOP, RAIL_X, trackParts } from './site-extras.js';
 
+// Baked: these items are served from public/library as .glb files baked from this code and touched
+// up in Blender (npm run touchup -- <id>; the library.json entry's `baked` field points back here).
+// After changing one of them here, run that again so the library copy matches.
+//
 // More pieces the library was missing, built in code at real sizes (no brands): a helical pile
 // being screwed in by an 8 t excavator with a torque drive; a steel flying shore across the gap
 // between two buildings; a mobile barrier trailer for a work zone; an infrared asphalt heater

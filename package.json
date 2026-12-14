@@ -15,6 +15,7 @@
     "preview": "vite preview",
     "add-asset": "node scripts/add-asset.mjs",
     "add-own-asset": "node scripts/add-own-asset.mjs",
+    "touchup": "node scripts/touchup.mjs",
     "make-build-catalog": "node scripts/make-build-catalog.mjs",
     "add-player-model": "node scripts/add-player-model.mjs",
     "add-drive-car": "node scripts/add-drive-car.mjs",

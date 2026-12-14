@@ -58,8 +58,12 @@ export async function loadLibrary() {
 	// (Its race pieces, the go-kart and jump ramps, are World Drive's, not a construction site's.)
 	// (Built-in pieces fetched here, so a page that only needs itemConfig or frontToYaw (World Drive)
 	// doesn't download them all.)
+	// An item built in code that has been baked to a .glb and touched up in Blender (`npm run
+	// touchup`, marked `baked` in library.json) is listed as that file; its builder stays for baking
+	// it again, and for layouts saved with it, which load the file (layout.js resolve).
 	const { PROCEDURAL_ITEMS } = await import( './procedural.js' );
-	const items = [ ...downloaded, ...PROCEDURAL_ITEMS ]
+	const listed = new Set( downloaded.map( item => item.id ) );
+	const items = [ ...downloaded, ...PROCEDURAL_ITEMS.filter( item => ! listed.has( item.id ) ) ]
 		.filter( item => ! BUILD_APP || item.category !== 'Race' )
 		.map( item => BUILD_APP ? { ...item, premium: ! FREE_ITEMS.has( item.id ) } : item );
 	return items
