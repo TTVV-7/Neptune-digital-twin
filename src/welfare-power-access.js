@@ -1,6 +1,10 @@
 import { Matrix4, PlaneGeometry } from 'three';
 import { BLACK, drawn, FT, GALVANISED, GLASS, IN, mat, Parts, RUBBER, STEEL } from './parts.js';
 
+// Baked: these items are served from public/library as .glb files baked from this code and touched
+// up in Blender (npm run touchup -- <id>; the library.json entry's `baked` field points back here).
+// After changing one of them here, run that again so the library copy matches.
+//
 // More pieces the library was missing, built in code at real North American sizes (no brands): two
 // site cabins stacked with an outside stair for a tight compound; a hydronic ground thaw heater
 // with its hose laid out under blankets and a desiccant dehumidifier with its ducts for winter and

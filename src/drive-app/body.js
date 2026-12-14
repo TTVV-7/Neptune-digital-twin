@@ -28,6 +28,7 @@ import {
 	Vector4,
 } from 'three';
 import { Ellipsoid } from '3d-tiles-renderer';
+import { sunShadowGlsl, sunShadowUniforms } from '../drive-sun-shadow.js';
 import { useFastRaycast } from '../raycast.js';
 import { createGround, noise } from './body-height.js';
 import { groundTile, GROUND_TEXELS, marsTile } from './moon-ground.js';
@@ -373,6 +374,8 @@ const _inverse = new Matrix4();
 const _a = new Vector3();
 const _sun = new Vector3();
 const _corner = new Vector3();
+const _stormColour = new Color();
+const _stormTo = new Color();
 
 // The stars and the grit: made the first time a world needs them (the stars are a cube of six
 // 1024² faces, 32 MB, which nobody staying on the Earth should pay for), then shared by every world.
@@ -659,6 +662,36 @@ export function createBody( id ) {
 		set rush( on ) {
 
 			rush = on;
+
+		},
+		// A dust storm (Mars's, mars-weather.js): `amount` 0 (its look's clear air) to 1 (`storm`'s
+		// { half (m), colour, sky, sunLost } all the way): the haze closer in and its colour, the sky one murky
+		// colour all round, and what hangs in it (Phobos) lost in it. Only on a world with haze.
+		storm( amount, { half, colour, sky: murk, sunLost } ) {
+
+			if ( ! look.haze ) return;
+			const a = Math.max( 0, Math.min( 1, amount ) );
+			const { uniforms } = material;
+			// (Eased by the distances' logs, so a storm closes in evenly from 30 km to hundreds of m.)
+			uniforms.hazeHalf.value = Math.exp( Math.log( look.haze.half ) + ( Math.log( half ) - Math.log( look.haze.half ) ) * a );
+			_stormColour.set( look.haze.colour ).lerp( _stormTo.set( colour ), a );
+			uniforms.haze.value.x = _stormColour.r;
+			uniforms.haze.value.y = _stormColour.g;
+			uniforms.haze.value.z = _stormColour.b;
+			// The sun's light on the ground dimmed (`sunLost` of it), the dusty sky's light up a little
+			// (the dust scatters what's lost all round).
+			uniforms.sunLight.value = look.shade.sun * ( 1 - ( sunLost ?? 0.7 ) * a );
+			uniforms.ambient.value.set( ...look.shade.ambient ).multiplyScalar( 1 + 0.6 * a );
+			if ( sky && look.sky ) {
+
+				const s = sky.material.uniforms;
+				s.overhead.value.set( look.sky.overhead ).lerp( _stormTo.set( murk ), a );
+				s.horizon.value.set( look.sky.horizon ).lerp( _stormTo.set( murk ), a );
+				s.glow.value.set( look.sky.sun ).lerp( _stormTo.set( murk ), a * 0.8 );
+
+			}
+
+			if ( inSky ) inSky.userData.stormHidden = a > 0.45;
 
 		},
 		// The measured heights as they loaded ({ data, columns, rows, step }: body-height.js's
@@ -1160,6 +1193,8 @@ function makeMaterial( look, world ) {
 			lensLow: { value: 0 },
 			lensHigh: { value: 1 },
 			lensStep: { value: 1000 },
+			// The vehicle's shadow from the sun (drive-sun-shadow.js).
+			...sunShadowUniforms,
 		},
 		vertexShader: /* glsl */ `
 			attribute vec3 worldDir;
@@ -1215,6 +1250,7 @@ function makeMaterial( look, world ) {
 			varying float vShade;
 			#include <common>
 			#include <logdepthbuf_pars_fragment>
+			${ sunShadowGlsl() }
 
 			vec4 triplanar4( vec3 p, vec3 w ) {
 				return texture2D( grit, p.yz ) * w.x + texture2D( grit, p.zx ) * w.y + texture2D( grit, p.xy ) * w.z;
@@ -1317,7 +1353,8 @@ function makeMaterial( look, world ) {
 				float mu0 = max( dot( n, sun ), 0.0 );
 				float mu = max( dot( n, view ), 0.0 );
 				float dust = 2.0 * mu0 / ( mu0 + mu + 1e-3 );
-				vec3 light = mix( mu0, min( dust, 1.6 ), lommel ) * sunLight + ambient;
+				// (Where the vehicle hides the sun, only the light from all round.)
+				vec3 light = mix( mu0, min( dust, 1.6 ), lommel ) * sunLight * ( 1.0 - ssShadow( vWorld ) * ssInfo.x ) + ambient;
 				vec3 colour = albedo * light;
 				if ( hazeHalf > 0.0 ) colour = mix( colour, haze.rgb, ( 1.0 - exp2( - distance / hazeHalf ) ) * haze.w );
 				gl_FragColor = vec4( colour, 1.0 );

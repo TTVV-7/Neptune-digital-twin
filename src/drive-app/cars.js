@@ -1,4 +1,5 @@
 import { Group, MathUtils } from 'three';
+import { driver } from './rides/parts.js';
 
 // World Drive's cars: models from Sketchfab (CC BY, credited in drive/public/cars/CREDITS.md, the
 // About box and the ride picker), each made ready to drive by scripts/add-drive-car.mjs into
@@ -16,11 +17,15 @@ const BASE = 'cars/';
 const STEER_LOCK = 0.5;
 // The speed (m/s) from which a leaning body leans all it does in a turn.
 const LEAN_SPEED = 12;
+// How far a two-wheeler's front wheel turns at full lock (rad): a little, as at speed.
+const BIKE_LOCK = 0.25;
 
 // Tuning (see drive.js specFor and HANDLING), so each feels its own: cab is where the driver's eyes
 // are, in metres from the middle of the car at ground level (for the driver's-seat camera). lean is
 // how far (rad) the body leans out of a turn at full lock, the wheels staying on the road: a tall,
-// narrow ride's sway (loadCar).
+// narrow ride's sway (loadCar). bike is a two-wheeler's: lean is how far (rad) it leans into a turn
+// at full lock, wheels, rider and all, and rider where its rider sits (driver in rides/parts.js:
+// hips at, hands on the bars, knees and feet on the pegs, as for the right side).
 export const CARS = [
 	{
 		id: 'muscle-car', name: 'Muscle car', blurb: 'Loud, loose, slides wide', colour: 'blaze',
@@ -202,6 +207,75 @@ export const CARS = [
 			handling: { grip: 13, slip: 3.1, driftYaw: [ 52, 134 ], turn: [ 146, 60 ], lock: 34, drag: 0.8, launch: 0.9, squash: 1.1 },
 		},
 	},
+	// The pass's two-wheelers: they lean into their turns with a rider on, and their front wheel
+	// turns only a little, as at speed.
+	{
+		id: 'sport-bike', name: 'Sport bike', blurb: 'Fast, flicky, leans hard', pro: true,
+		drive: {
+			topSpeed: 205, accel: 13, brake: 20, reverse: 14,
+			cab: { ahead: 0.05, right: 0, up: 1.38 },
+			// Light and powerful: quick away, darting into turns and leaning right over in them, but
+			// a little loose when pushed, and thrown about by a hit.
+			handling: { grip: 15, slip: 2.4, driftYaw: [ 48, 128 ], turn: [ 175, 82 ], lock: 38, drag: 0.75, launch: 1.1, kick: 1.2 },
+			bike: {
+				lean: 0.62,
+				rider: { at: [ 0, 0.92, 0.22 ], hands: [ 0.3, 0.9, - 0.42 ], knee: [ 0.22, 0.78, - 0.12 ], foot: [ 0.17, 0.42, 0.18 ], lean: 0.75, suit: 0xe2361f, helmet: 0x15171b },
+			},
+		},
+	},
+	{
+		id: 'chopper', name: 'Chopper', blurb: 'Long, low, lazy', pro: true,
+		drive: {
+			topSpeed: 165, accel: 8, brake: 13, reverse: 12,
+			cab: { ahead: - 0.45, right: 0, up: 1.62 },
+			// A long fork out front: rumbling away, turning wide and slow, leaning a little.
+			handling: { grip: 12, slip: 2.3, driftYaw: [ 38, 104 ], turn: [ 130, 56 ], lock: 30, drag: 0.9, launch: 0.9 },
+			bike: {
+				lean: 0.4,
+				rider: { at: [ 0, 0.8, 0.5 ], hands: [ 0.38, 1.25, 0.12 ], knee: [ 0.24, 0.82, 0.08 ], foot: [ 0.24, 0.4, - 0.32 ], lean: - 0.12, suit: 0x2a2d33, helmet: 0x8a1d1d },
+			},
+		},
+	},
+	{
+		id: 'dirt-bike', name: 'Dirt bike', blurb: 'Springy, jumps big, off-road', pro: true,
+		drive: {
+			topSpeed: 150, accel: 11.5, brake: 15, reverse: 14,
+			cab: { ahead: - 0.1, right: 0, up: 1.66 },
+			// Long springs and knobbly tyres: loose on the road, thrown up high and landing well off
+			// upright with a bounce.
+			handling: { grip: 10, slip: 2.3, driftYaw: [ 54, 134 ], turn: [ 180, 90 ], lock: 42, gravity: 0.85, launch: 1.2, landTilt: 48, rebound: 0.22, kick: 1.15 },
+			bike: {
+				lean: 0.5,
+				rider: { at: [ 0, 1.03, 0.2 ], hands: [ 0.36, 1.2, - 0.3 ], knee: [ 0.2, 0.95, - 0.12 ], foot: [ 0.18, 0.47, 0.05 ], lean: 0.35, suit: 0x1d7be0, helmet: 0xf5c518 },
+			},
+		},
+	},
+	{
+		id: 'delivery-moped', name: 'Delivery moped', blurb: 'Slow, zippy, pizza box', pro: true,
+		drive: {
+			topSpeed: 92, accel: 6.5, brake: 12, reverse: 10,
+			cab: { ahead: - 0.1, right: 0, up: 1.6 },
+			// Small and light: slow, but turning on a coin and darting about, the box swaying.
+			handling: { grip: 10, slip: 1.9, driftYaw: [ 54, 136 ], turn: [ 195, 98 ], lock: 46, launch: 1.15, kick: 1.3, rebound: 0.15 },
+			bike: {
+				lean: 0.38,
+				rider: { at: [ 0, 0.88, 0.17 ], hands: [ 0.28, 1.15, - 0.33 ], knee: [ 0.17, 0.78, - 0.28 ], foot: [ 0.13, 0.3, - 0.22 ], lean: 0.05, suit: 0xc8202a, helmet: 0xffffff },
+			},
+		},
+	},
+	{
+		id: 'e-scooter', name: 'Scooter', blurb: 'Quiet, nimble, city zipper', pro: true,
+		drive: {
+			topSpeed: 100, accel: 8, brake: 13, reverse: 10,
+			cab: { ahead: 0.05, right: 0, up: 1.58 },
+			// An electric scooter: away briskly and silently, nimble, a little twitchy.
+			handling: { grip: 11, slip: 2, driftYaw: [ 50, 130 ], turn: [ 188, 92 ], lock: 44, launch: 1.1, kick: 1.2 },
+			bike: {
+				lean: 0.42,
+				rider: { at: [ 0, 0.84, 0.25 ], hands: [ 0.3, 1.02, - 0.2 ], knee: [ 0.17, 0.75, - 0.22 ], foot: [ 0.13, 0.36, - 0.15 ], lean: 0.05, suit: 0x3a8f5c, helmet: 0xe8e8e8 },
+			},
+		},
+	},
 ];
 
 // The cars this site has, from cars.json: CARS as vehicles for the ride picker (vehicles.js), each
@@ -310,6 +384,21 @@ export async function loadCar( loader, car, entry ) {
 	} );
 	const turns = hubs.map( () => 0 );
 	let lean = 0;
+	// A two-wheeler leans into its turns, wheels and all, about where its tyres touch the road, with
+	// its rider on it.
+	const bike = car.drive?.bike;
+	let tilts = null;
+	if ( bike ) {
+
+		tilts = new Group();
+		tilts.name = 'tilts';
+		tilts.userData.leans = true;
+		model.add( tilts );
+		tilts.add( gltf.scene );
+		if ( bike.rider ) driver( tilts, bike.rider );
+
+	}
+
 	// As a plane (drive.js's plane mode, `plane` from 0 to 1 as it unfolds), each wheel folds out flat
 	// and up a little, its tyre turned to the sky, to spin as a fan.
 	model.userData.onDrive = ( { steer, speed, dt, airborne = false, plane = 0 } ) => {
@@ -318,11 +407,22 @@ export async function loadCar( loader, car, entry ) {
 
 			turns[ i ] = ( turns[ i ] + speed * dt / hub.userData.wheel.radius ) % ( Math.PI * 2 );
 			hub.rotation.x = - turns[ i ];
-			if ( hub.userData.wheel.steers ) hub.rotation.y = - steer * STEER_LOCK;
+			if ( hub.userData.wheel.steers ) hub.rotation.y = - steer * ( bike ? BIKE_LOCK : STEER_LOCK );
 			hub.rotation.z = ( hub.position.x < 0 ? 1 : - 1 ) * plane * Math.PI / 2;
 			hub.position.y = hub.userData.rest + plane * hub.userData.wheel.radius * 0.6;
 
 		} );
+		if ( tilts && dt > 0 ) {
+
+			// Into the turn (steering right leans it right), more the faster it goes; upright in the air
+			// and as a plane.
+			const want = airborne || plane ? 0 : - steer * MathUtils.clamp( Math.abs( speed ) / LEAN_SPEED, 0, 1 ) * bike.lean;
+			lean += ( want - lean ) * Math.min( 1, dt * 6 );
+			tilts.rotation.z = lean;
+			return;
+
+		}
+
 		if ( ! car.drive?.lean || ! sprung || dt <= 0 ) return;
 
 		// Out of the turn (steering right leans it left), more the faster it goes, up to LEAN_SPEED;

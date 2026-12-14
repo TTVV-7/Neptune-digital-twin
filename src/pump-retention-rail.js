@@ -1,6 +1,10 @@
 import { ExtrudeGeometry, Matrix4, PlaneGeometry, Shape, Vector2 } from 'three';
 import { BLACK, drawn, FT, GALVANISED, GLASS, mat, Parts, RUBBER, STEEL } from './parts.js';
 
+// Baked: these items are served from public/library as .glb files baked from this code and touched
+// up in Blender (npm run touchup -- <id>; the library.json entry's `baked` field points back here).
+// After changing one of them here, run that again so the library copy matches.
+//
 // More pieces the library was missing, built in code at real North American sizes (no brands): a
 // concrete boom pump truck with its boom unfolded over the front and outriggers set, and a
 // self-loading concrete mixer; steel facade retention towers on kentledge holding a three-storey

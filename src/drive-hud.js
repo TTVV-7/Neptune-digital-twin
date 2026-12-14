@@ -35,7 +35,7 @@ const TOUCH_WORDS = [
 	[ 'Space up · Shift down · T to land', 'UP · DOWN · ✈ to land' ],
 	[ 'A/D spin · W/S flip · Q/E roll', '◀ ▶ spin · GAS/BRAKE flip · DRIFT + ◀ ▶ roll' ],
 	// The plane's (plane.js): TRICK is the ↺ button, as one.
-	[ 'Space up · Shift down · B boost · Q/E roll · Z flip', 'Stick to fly · BOOST · ROLL · FLIP' ],
+	[ 'Space up · Shift down · B boost · Q/E roll · Space twice to flip', 'Stick to fly · BOOST · ROLL · stick to the edge to flip' ],
 	[ 'F/T to bail out', '✈ to bail out' ],
 	[ 'T to bail out', '✈ to bail out' ],
 	[ 'W/S drive · A/D steer · Space up · Shift down', 'GAS/BRAKE drive · ◀ ▶ steer · UP/DOWN' ],
@@ -898,7 +898,6 @@ const CSS = `
 .dhud .dhud-touch .brake,
 .dhud .dhud-touch .drift,
 .dhud .dhud-touch .booster,
-.dhud .dhud-touch .flip,
 .dhud .dhud-touch .fly {
 	width: 76px;
 }
@@ -911,7 +910,6 @@ const CSS = `
 
 .dhud .dhud-touch .brake,
 .dhud .dhud-touch .booster,
-.dhud .dhud-touch .flip,
 .dhud .dhud-touch .fly {
 	right: calc( var( --drive-hud-side, 16px ) + 88px );
 }
@@ -940,7 +938,6 @@ const CSS = `
 	background: rgba( 255, 90, 31, 0.55 );
 }
 
-.dhud .dhud-touch .flip,
 .dhud .dhud-touch .fly {
 	bottom: calc( var( --drive-hud-bottom, 28px ) + 156px );
 	height: 56px;
@@ -964,11 +961,6 @@ const CSS = `
 
 .dhud .dhud-touch .camera {
 	top: calc( var( --drive-hud-top, 12px ) + 52px );
-}
-
-/* FLIP (the plane's loop, Z), where FLY is on the road (the flight stick hides FLY). */
-.dhud .dhud-touch .flip {
-	background: rgba( 255, 79, 168, 0.5 );
 }
 
 /* As a plane, reset is ROLL (plane.js): a word in the same small button. */
@@ -1004,7 +996,6 @@ const CSS = `
 @media ( orientation: portrait ) and ( max-width: 520px ) {
 
 	.dhud .dhud-touch .booster,
-	.dhud .dhud-touch .flip,
 	.dhud .dhud-touch .fly {
 		right: var( --drive-hud-side, 16px );
 	}
@@ -1013,7 +1004,6 @@ const CSS = `
 		bottom: calc( var( --drive-hud-bottom, 28px ) + 220px );
 	}
 
-	.dhud .dhud-touch .flip,
 	.dhud .dhud-touch .fly {
 		bottom: calc( var( --drive-hud-bottom, 28px ) + 288px );
 	}
@@ -1041,7 +1031,6 @@ const CSS = `
 		height: 48px;
 	}
 
-	.dhud .dhud-touch .flip,
 	.dhud .dhud-touch .fly {
 		bottom: calc( var( --drive-hud-bottom, 28px ) + 132px );
 		height: 48px;
@@ -1104,7 +1093,6 @@ export function createDriveHud( parent = document.body ) {
 			<button class="gas" data-key="KeyW">GAS</button>
 			<button class="drift" data-key="Space">HOP<i></i></button>
 			<button class="booster" data-key="KeyB" hidden>BOOST</button>
-			<button class="flip" data-key="KeyZ" hidden aria-label="Flip: a loop">FLIP</button>
 			<button class="fly" data-key="KeyF" hidden>FLY</button>
 			<button class="reset" data-key="KeyR" aria-label="Back on the road">↺</button>
 			<button class="camera" data-tap="camera" aria-label="Camera">CAM</button>
@@ -1216,8 +1204,9 @@ export function createDriveHud( parent = document.body ) {
 				row( [ 'Space', 'Shift' ], 'up, down' ),
 				driver?.booster && row( [ 'B' ], 'boost' ),
 				driver?.launch && row( [ 'Q', 'E' ], 'roll' ),
-				driver?.launch && row( [ 'Z', 'X' ], 'flip (loop)' ),
+				driver?.launch && row( [ 'Space', 'Space' ], 'flip (or Z, X)' ),
 				row( [ 'T' ], 'bail out' ),
+				row( [ 'Drag' ], 'look around' ),
 			].filter( Boolean ).join( ' · ' );
 			return;
 
@@ -1235,6 +1224,7 @@ export function createDriveHud( parent = document.body ) {
 			driver?.aircraft && driver?.booster && row( [ 'B' ], 'boost (plane)' ),
 			row( [ 'R' ], 'reset' ),
 			row( [ 'C' ], 'camera' ),
+			row( [ 'Drag' ], 'look around' ),
 		].filter( Boolean ).join( ' · ' );
 		$( '.booster' ).hidden = ! driver?.booster;
 		$( '.fly' ).hidden = ! driver?.fly;
@@ -1472,8 +1462,6 @@ export function createDriveHud( parent = document.body ) {
 			$( '.fly' ).textContent = wings ? 'UP' : 'FLY';
 			// (Flying, BOOST is the plane's boost; falling out of it, DOWN.)
 			$( '.booster' ).textContent = plane && drop ? 'DOWN' : 'BOOST';
-			// FLIP (Z): a loop, flying with stunts on.
-			$( '.flip' ).hidden = ! ( wings && driver?.launch );
 			$( '.booster' ).hidden = ! ( drop || driver?.booster );
 			$( '.drift' ).firstChild.textContent = plane ? 'UP' : spaceWord();
 			// ↺ (R) does nothing in a plane, so it's TRICK there, with stunts on: tapped, a roll; held

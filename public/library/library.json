@@ -106,6 +106,27 @@
 		"own": "Weave-Trial: construction_site/Industrial_Steel_Stair_12ft.glb"
 	},
 	{
+		"id": "trench-crossing-walkway",
+		"name": "Pedestrian trench crossing, steel walkway with handrails (4 × 10 ft)",
+		"category": "Access & scaffolding",
+		"keywords": "trench crossing pedestrian bridge walkway over trench trench bridge footbridge excavation crossing access walkway handrails toe boards steel plate ramps",
+		"file": "trench-crossing-walkway.glb",
+		"thumb": "thumbs/trench-crossing-walkway.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 3.75,
+			"width": 1.22,
+			"height": 1.2
+		},
+		"triangles": 972,
+		"sizeKB": 12,
+		"own": "Built in code (src/welfare-power-access.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/welfare-power-access.js"
+		}
+	},
+	{
 		"id": "rail-crossover-gantry",
 		"name": "Rail crossover gantry (7 m clear, stair one side)",
 		"category": "Access & scaffolding",
@@ -304,6 +325,27 @@
 		}
 	},
 	{
+		"id": "planter-precast-antiram",
+		"name": "Precast concrete planter, anti-ram (8 × 4 ft, 32 in high, ~2.5 t, shrubs)",
+		"category": "Barriers & fencing",
+		"keywords": "planter precast planter concrete planter anti ram hostile vehicle mitigation hvm security planter street planter traffic calming barrier streetscape shrubs",
+		"file": "planter-precast-antiram.glb",
+		"thumb": "thumbs/planter-precast-antiram.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.26,
+			"width": 2.48,
+			"height": 1.41
+		},
+		"triangles": 1588,
+		"sizeKB": 19,
+		"own": "Built in code (src/conveyor-loadtest-street.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/conveyor-loadtest-street.js"
+		}
+	},
+	{
 		"id": "fence-panel-chainlink",
 		"name": "Temporary fence panel, chain-link detailed (10 x 6 ft)",
 		"category": "Barriers & fencing",
@@ -389,7 +431,7 @@
 		"file": "concrete-trailer-pump-small.glb",
 		"thumb": "thumbs/concrete-trailer-pump-small.webp",
 		"front": "+x",
-		"scale": 6.89804e-05,
+		"scale": 0.0000689804,
 		"dimensions": {
 			"length": 4.8,
 			"width": 3.01,
@@ -424,6 +466,69 @@
 		"triangles": 47996,
 		"sizeKB": 455,
 		"own": "Weave-Trial: construction_site/Concrete_Boom_Pump_38m.glb"
+	},
+	{
+		"id": "concrete-boom-pump-deployed",
+		"name": "Concrete boom pump truck, boom unfolded (36 m class, 4-section, outriggers set)",
+		"category": "Concrete & batching",
+		"keywords": "concrete pump truck boom pump unfolded deployed placing boom z fold outriggers set pumping concrete pour end hose hopper 36 m 38 m 4 section reach",
+		"file": "concrete-boom-pump-deployed.glb",
+		"thumb": "thumbs/concrete-boom-pump-deployed.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 32.56,
+			"width": 8.2,
+			"height": 13.06
+		},
+		"triangles": 8568,
+		"sizeKB": 80,
+		"own": "Built in code (src/pump-retention-rail.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/pump-retention-rail.js"
+		}
+	},
+	{
+		"id": "concrete-testing-station",
+		"name": "Concrete field testing station (table, slump cone, cylinder moulds, curing box)",
+		"category": "Concrete & batching",
+		"keywords": "concrete testing field testing slump test slump cone cylinder moulds molds test cylinders curing box air meter quality control special inspection materials testing",
+		"file": "concrete-testing-station.glb",
+		"thumb": "thumbs/concrete-testing-station.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.69,
+			"width": 2.94,
+			"height": 1.02
+		},
+		"triangles": 2108,
+		"sizeKB": 35,
+		"own": "Built in code (src/welfare-power-access.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/welfare-power-access.js"
+		}
+	},
+	{
+		"id": "floor-grinder-planetary",
+		"name": "Concrete floor grinder, walk-behind planetary (32 in) with dust extractor",
+		"category": "Concrete & batching",
+		"keywords": "floor grinder concrete grinder planetary grinder diamond grinding polishing floor prep surface preparation dust extractor hepa vacuum polished concrete coating removal",
+		"file": "floor-grinder-planetary.glb",
+		"thumb": "thumbs/floor-grinder-planetary.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.9,
+			"width": 1.91,
+			"height": 1.74
+		},
+		"triangles": 4028,
+		"sizeKB": 43,
+		"own": "Built in code (src/piggyback-spmt-wick.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/piggyback-spmt-wick.js"
+		}
 	},
 	{
 		"id": "concrete-line-pump-trailer",
@@ -469,6 +574,27 @@
 		}
 	},
 	{
+		"id": "wire-saw-pier-cut",
+		"name": "Diamond wire saw cutting a concrete pier (1.2 m square, drive unit on its rail, guide pulleys, power pack)",
+		"category": "Concrete & batching",
+		"keywords": "wire saw diamond wire saw wire sawing concrete cutting demolition pier column cut bridge demolition sawing flywheel drive wheel guide pulley hydraulic power pack controlled demolition",
+		"file": "wire-saw-pier-cut.glb",
+		"thumb": "thumbs/wire-saw-pier-cut.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 5.82,
+			"width": 3.76,
+			"height": 2.4
+		},
+		"triangles": 3730,
+		"sizeKB": 43,
+		"own": "Built in code (src/thermite-wiresaw-pugmill.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/thermite-wiresaw-pugmill.js"
+		}
+	},
+	{
 		"id": "mortar-silo",
 		"name": "Dry mortar / cement silo (approx. 30 m³, 8 m)",
 		"category": "Concrete & batching",
@@ -492,6 +618,27 @@
 			"authorUrl": "https://sketchfab.com/YdeJonge",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "masonry-saw-14in",
+		"name": "Masonry saw, 14 in on its stand (water tray, rolling cart, cutting a block)",
+		"category": "Concrete & batching",
+		"keywords": "masonry saw brick saw block saw tile saw paver saw wet saw stone saw cutting blocks bricks pavers bricklayer mason diamond blade stand cart water tray",
+		"file": "masonry-saw-14in.glb",
+		"thumb": "thumbs/masonry-saw-14in.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 0.85,
+			"width": 1.04,
+			"height": 1.16
+		},
+		"triangles": 1995,
+		"sizeKB": 30,
+		"own": "Built in code (src/thermite-wiresaw-pugmill.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/thermite-wiresaw-pugmill.js"
 		}
 	},
 	{
@@ -569,6 +716,111 @@
 			"authorUrl": "https://sketchfab.com/victorhugohc",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "pt-stressing-slab-edge",
+		"name": "Post-tensioning at a slab edge (monostrand stressing jack and pump, 5 tendon tails, 6 m of 250 mm slab)",
+		"category": "Concrete & batching",
+		"keywords": "post tensioning post-tensioned pt slab stressing jack monostrand jack tendon strand stressing pump anchor pocket live end slab edge pt crew elongation",
+		"file": "pt-stressing-slab-edge.glb",
+		"thumb": "thumbs/pt-stressing-slab-edge.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 4.73,
+			"width": 6,
+			"height": 1.01
+		},
+		"triangles": 2318,
+		"sizeKB": 52,
+		"own": "Built in code (src/thermite-wiresaw-pugmill.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/thermite-wiresaw-pugmill.js"
+		}
+	},
+	{
+		"id": "pugmill-soil-cement",
+		"name": "Pugmill plant, continuous mixing for soil-cement and CTB (feed bin, cement silo and screw, twin-shaft mixer, loadout conveyor)",
+		"category": "Concrete & batching",
+		"keywords": "pugmill pug mill continuous mixer soil cement cement treated base ctb roller compacted concrete rcc stabilised base twin shaft mixer feed bin cement silo screw conveyor water tank mixing plant",
+		"file": "pugmill-soil-cement.glb",
+		"thumb": "thumbs/pugmill-soil-cement.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 15.31,
+			"width": 9.07,
+			"height": 9.88
+		},
+		"triangles": 9686,
+		"sizeKB": 89,
+		"own": "Built in code (src/thermite-wiresaw-pugmill.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/thermite-wiresaw-pugmill.js"
+		}
+	},
+	{
+		"id": "self-loading-mixer-35",
+		"name": "Self-loading concrete mixer, 4WD (3.5 m³ drum, loading shovel)",
+		"category": "Concrete & batching",
+		"keywords": "self loading concrete mixer self loader mobile mixer 4wd mixer loading shovel drum batching on site small pours remote sites dumper mixer",
+		"file": "self-loading-mixer-35.glb",
+		"thumb": "thumbs/self-loading-mixer-35.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 6.61,
+			"width": 2.43,
+			"height": 3.57
+		},
+		"triangles": 5408,
+		"sizeKB": 54,
+		"own": "Built in code (src/pump-retention-rail.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/pump-retention-rail.js"
+		}
+	},
+	{
+		"id": "telebelt-conveyor-truck",
+		"name": "Telescopic belt conveyor truck, conveyor run out (28 m, 3-axle, outriggers set)",
+		"category": "Concrete & batching",
+		"keywords": "telebelt telescopic conveyor truck belt conveyor placer stone slinger aggregate placing concrete placing conveyor truck mounted conveyor backfill drain rock pea gravel hopper outriggers",
+		"file": "telebelt-conveyor-truck.glb",
+		"thumb": "thumbs/telebelt-conveyor-truck.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 34.23,
+			"width": 7.4,
+			"height": 10.71
+		},
+		"triangles": 17740,
+		"sizeKB": 131,
+		"own": "Built in code (src/conveyor-loadtest-street.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/conveyor-loadtest-street.js"
+		}
+	},
+	{
+		"id": "wall-saw-opening",
+		"name": "Wall saw on its track cutting a door opening (1 m blade, 3.6 m × 3 m wall, 300 mm thick, power pack)",
+		"category": "Concrete & batching",
+		"keywords": "wall saw track saw concrete wall sawing door opening cut opening penetration diamond blade track mounted saw concrete cutting sawing contractor high frequency power pack",
+		"file": "wall-saw-opening.glb",
+		"thumb": "thumbs/wall-saw-opening.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.32,
+			"width": 4.8,
+			"height": 3.04
+		},
+		"triangles": 2576,
+		"sizeKB": 36,
+		"own": "Built in code (src/thermite-wiresaw-pugmill.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/thermite-wiresaw-pugmill.js"
 		}
 	},
 	{
@@ -1211,6 +1463,48 @@
 		}
 	},
 	{
+		"id": "hydrodemolition-robot",
+		"name": "Hydrodemolition robot on a deck (tracked, 2.4 m traverse beam) with its high-pressure pump container (20 ft)",
+		"category": "Heavy equipment",
+		"keywords": "hydrodemolition hydro demolition water jetting robot concrete removal bridge deck repair high pressure water uhp pump unit lance concrete repair rebar exposed scarifying",
+		"file": "hydrodemolition-robot.glb",
+		"thumb": "thumbs/hydrodemolition-robot.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 13.59,
+			"width": 3.53,
+			"height": 3.5
+		},
+		"triangles": 7780,
+		"sizeKB": 85,
+		"own": "Built in code (src/thermite-wiresaw-pugmill.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/thermite-wiresaw-pugmill.js"
+		}
+	},
+	{
+		"id": "infrared-asphalt-heater",
+		"name": "Infrared asphalt heater, trailer (8 × 10 ft heating hood lowered, 4 propane cylinders, tandem axle)",
+		"category": "Heavy equipment",
+		"keywords": "infrared asphalt heater infrared patcher asphalt repair pothole repair seamless patch heat reclaim asphalt recycler heater trailer propane heating hood road repair utility cut patch",
+		"file": "infrared-asphalt-heater.glb",
+		"thumb": "thumbs/infrared-asphalt-heater.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 9.35,
+			"width": 3.07,
+			"height": 2.3
+		},
+		"triangles": 6112,
+		"sizeKB": 59,
+		"own": "Built in code (src/helical-barrier-crossing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/helical-barrier-crossing.js"
+		}
+	},
+	{
 		"id": "mini-excavator-cad",
 		"name": "Mini excavator, CAD model (3.5 t)",
 		"category": "Heavy equipment",
@@ -1315,6 +1609,27 @@
 			"authorUrl": "https://sketchfab.com/alexdelker",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "road-widener",
+		"name": "Road widener / shoulder machine (front hopper, 8 ft side conveyor and strike-off out to the right, 4WD, 25 ft)",
+		"category": "Heavy equipment",
+		"keywords": "road widener shoulder machine shouldering machine widener side discharge conveyor strike off shoulder aggregate trench backfill asphalt widening road shoulder paving",
+		"file": "road-widener.glb",
+		"thumb": "thumbs/road-widener.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 10.19,
+			"width": 5.63,
+			"height": 3.5
+		},
+		"triangles": 3256,
+		"sizeKB": 37,
+		"own": "Built in code (src/helical-barrier-crossing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/helical-barrier-crossing.js"
 		}
 	},
 	{
@@ -1630,6 +1945,27 @@
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		},
 		"keywords": "bicycle bike cyclist commuter bike city bike pedal cycle street context cycle lane"
+	},
+	{
+		"id": "bike-share-dock",
+		"name": "Bike-share docking station (8 docks, 6 bikes, solar kiosk, 9 m)",
+		"category": "Landscaping & site context",
+		"keywords": "bike share bikeshare bike sharing docking station dock bicycles public bikes bike hire city bikes kiosk solar street context sidewalk curb lane station",
+		"file": "bike-share-dock.glb",
+		"thumb": "thumbs/bike-share-dock.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.23,
+			"width": 9,
+			"height": 2.46
+		},
+		"triangles": 19200,
+		"sizeKB": 139,
+		"own": "Built in code (src/helical-barrier-crossing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/helical-barrier-crossing.js"
+		}
 	},
 	{
 		"id": "tree-birch-clump",
@@ -2569,7 +2905,7 @@
 			"height": 12.16
 		},
 		"triangles": 1665,
-		"sizeKB": 126,
+		"sizeKB": 116,
 		"source": {
 			"site": "Sketchfab",
 			"id": "33c164cf9e4346d1b48eb0c49cb2643f",
@@ -2579,7 +2915,7 @@
 			"authorUrl": "https://sketchfab.com/Jotrain",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-			"changes": "Compressed and rescaled for this project; the operator's logo painted out of the base colour texture"
+			"changes": "Compressed and rescaled for this project; the operator's logo painted out of the base colour texture; touched up in Blender (normals, materials, cleanup)"
 		},
 		"keywords": "billboard advertising hoarding roadside sign bulletin board monopole sign outdoor advertising street context illuminated sign catwalk lamps"
 	},
@@ -2635,6 +2971,27 @@
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
 			"changes": "Simplified, compressed and rescaled for this project"
+		}
+	},
+	{
+		"id": "e-scooter-parking-bay",
+		"name": "Shared e-scooters in a painted parking bay (4 scooters, 3 × 1.5 m)",
+		"category": "Landscaping & site context",
+		"keywords": "e scooter electric scooter shared scooters scooter parking micromobility kick scooter dockless parking bay sidewalk street context",
+		"file": "e-scooter-parking-bay.glb",
+		"thumb": "thumbs/e-scooter-parking-bay.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.5,
+			"width": 3,
+			"height": 1.16
+		},
+		"triangles": 5634,
+		"sizeKB": 50,
+		"own": "Built in code (src/conveyor-loadtest-street.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/conveyor-loadtest-street.js"
 		}
 	},
 	{
@@ -2730,7 +3087,7 @@
 			"height": 2.16
 		},
 		"triangles": 5978,
-		"sizeKB": 469,
+		"sizeKB": 444,
 		"source": {
 			"site": "Sketchfab",
 			"id": "d363905ab6db442789acf06e031e2b21",
@@ -2740,9 +3097,30 @@
 			"authorUrl": "https://sketchfab.com/outlier_spa",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-			"changes": "Compressed and rescaled for this project; the drink labels blurred to plain colours"
+			"changes": "Compressed and rescaled for this project; the drink labels blurred to plain colours; touched up in Blender (normals, materials, cleanup)"
 		},
 		"keywords": "hot dog cart street food cart food vendor pushcart concession cart sidewalk vendor umbrellas street context food stand"
+	},
+	{
+		"id": "parklet-20x7",
+		"name": "Street parklet, decked platform in a parking lane (20 × 7 ft, planters, café seating)",
+		"category": "Landscaping & site context",
+		"keywords": "parklet street parklet curbside seating parking lane platform outdoor dining streatery deck planters cafe seating flexible delineators public realm street context",
+		"file": "parklet-20x7.glb",
+		"thumb": "thumbs/parklet-20x7.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.1,
+			"width": 7.65,
+			"height": 1.26
+		},
+		"triangles": 6956,
+		"sizeKB": 59,
+		"own": "Built in code (src/roadrail-jumbo-parklet.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/roadrail-jumbo-parklet.js"
+		}
 	},
 	{
 		"id": "tree-street-autumn-14m",
@@ -3092,6 +3470,48 @@
 		"own": "Weave-Trial: construction_site/Radial_Stacking_Conveyor.glb"
 	},
 	{
+		"id": "telehandler-rotating-6t",
+		"name": "Rotating telehandler, outriggers set (6 t, 25 m class, boom raised to 13 m)",
+		"category": "Material handling",
+		"keywords": "rotating telehandler roto telehandler 360 telehandler slewing telehandler telescopic handler on outriggers rotary telehandler mobile crane forks pallet lifting",
+		"file": "telehandler-rotating-6t.glb",
+		"thumb": "thumbs/telehandler-rotating-6t.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 11.33,
+			"width": 4.95,
+			"height": 13.71
+		},
+		"triangles": 3639,
+		"sizeKB": 45,
+		"own": "Built in code (src/roadrail-jumbo-parklet.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/roadrail-jumbo-parklet.js"
+		}
+	},
+	{
+		"id": "spmt-2x6-axle",
+		"name": "SPMT, self-propelled modular transporter (2 × 6 axle lines, 16.8 m, power pack, cribbing)",
+		"category": "Material handling",
+		"keywords": "spmt self propelled modular transporter heavy haul modular trailer axle lines bridge move heavy lift transport module transporter power pack unit ppu cribbing roll in",
+		"file": "spmt-2x6-axle.glb",
+		"thumb": "thumbs/spmt-2x6-axle.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 18.88,
+			"width": 2.63,
+			"height": 2.87
+		},
+		"triangles": 40596,
+		"sizeKB": 293,
+		"own": "Built in code (src/piggyback-spmt-wick.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/piggyback-spmt-wick.js"
+		}
+	},
+	{
 		"id": "telehandler-10k",
 		"name": "Telehandler (10,000 lb, 55 ft)",
 		"category": "Material handling",
@@ -3198,6 +3618,48 @@
 		"own": "Weave-Trial: construction_site/Telehandler_10000lb_56ft.glb"
 	},
 	{
+		"id": "lumber-units-2x6",
+		"name": "2×6 lumber, 2 wrapped units on dunnage (16 ft, 2 × 208 pieces)",
+		"category": "Materials",
+		"keywords": "lumber unit lumber package 2x6 dimensional lumber framing lumber studs timber bundle wrapped banded lumber pack laydown delivery wood",
+		"file": "lumber-units-2x6.glb",
+		"thumb": "thumbs/lumber-units-2x6.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 4.88,
+			"width": 2.64,
+			"height": 1.09
+		},
+		"triangles": 464,
+		"sizeKB": 18,
+		"own": "Built in code (src/conveyor-loadtest-street.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/conveyor-loadtest-street.js"
+		}
+	},
+	{
+		"id": "props-stillage-30",
+		"name": "Adjustable steel props in a stillage (30 props, 1.8–3.1 m)",
+		"category": "Materials",
+		"keywords": "acrow props steel props adjustable props shores post shores stillage props stillage formwork props back propping crate stacking frame laydown",
+		"file": "props-stillage-30.glb",
+		"thumb": "thumbs/props-stillage-30.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.95,
+			"width": 1.1,
+			"height": 1.16
+		},
+		"triangles": 5696,
+		"sizeKB": 48,
+		"own": "Built in code (src/pump-retention-rail.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/pump-retention-rail.js"
+		}
+	},
+	{
 		"id": "bulk-bag-concrete",
 		"name": "Bulk bag of concrete",
 		"category": "Materials",
@@ -3249,6 +3711,27 @@
 		"own": "Weave-Trial: construction_site/Concrete_Pipe_Stack_24in.glb"
 	},
 	{
+		"id": "di-fittings-valves-pallets",
+		"name": "Ductile iron fittings and gate valves staged on 4 pallets (12 in MJ: 2 tees, 2 × 90° and 2 × 45° bends, 2 resilient wedge valves, accessory kits)",
+		"category": "Materials",
+		"keywords": "ductile iron fittings di fittings mechanical joint mj tee bend elbow 90 45 gate valve resilient wedge valve water main fittings valves accessory kits glands bolts pallets waterworks",
+		"file": "di-fittings-valves-pallets.glb",
+		"thumb": "thumbs/di-fittings-valves-pallets.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.35,
+			"width": 2.76,
+			"height": 1.22
+		},
+		"triangles": 9956,
+		"sizeKB": 75,
+		"own": "Built in code (src/helical-barrier-crossing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/helical-barrier-crossing.js"
+		}
+	},
+	{
 		"id": "gravel-pile",
 		"name": "Gravel pile (6 × 4.3 m, 1.2 m high, ~20 m³)",
 		"category": "Materials",
@@ -3272,6 +3755,27 @@
 			"authorUrl": "https://sketchfab.com/xtremederpie",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "h20-beam-bundles",
+		"name": "H20 timber formwork beams, 2 banded bundles on dunnage (80 × 3.9 m)",
+		"category": "Materials",
+		"keywords": "h20 beams timber beams formwork beams i joists timber i beams slab formwork bundle banded dunnage laydown wall formwork walers",
+		"file": "h20-beam-bundles.glb",
+		"thumb": "thumbs/h20-beam-bundles.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 3.9,
+			"width": 1.9,
+			"height": 1.1
+		},
+		"triangles": 17552,
+		"sizeKB": 158,
+		"own": "Built in code (src/pump-retention-rail.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/pump-retention-rail.js"
 		}
 	},
 	{
@@ -3439,6 +3943,27 @@
 		}
 	},
 	{
+		"id": "plywood-units-4x8",
+		"name": "Plywood sheets, 2 banded units stacked on skids (4 × 8 ft, 2 × 45 sheets, ¾ in)",
+		"category": "Materials",
+		"keywords": "plywood sheets plywood bundle plywood unit osb sheathing panels formwork ply forming plywood banded stack 4x8 sheets laydown delivery",
+		"file": "plywood-units-4x8.glb",
+		"thumb": "thumbs/plywood-units-4x8.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.44,
+			"width": 1.23,
+			"height": 1.82
+		},
+		"triangles": 564,
+		"sizeKB": 12,
+		"own": "Built in code (src/conveyor-loadtest-street.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/conveyor-loadtest-street.js"
+		}
+	},
+	{
 		"id": "rebar-bundle-ground",
 		"name": "Rebar laid on ground (4.7 m bars, scan)",
 		"category": "Materials",
@@ -3477,8 +4002,8 @@
 			"width": 1.55,
 			"height": 0.62
 		},
-		"triangles": 96754,
-		"sizeKB": 704,
+		"triangles": 96749,
+		"sizeKB": 700,
 		"source": {
 			"site": "Sketchfab",
 			"id": "e9c7a3b45f294dc9bb71f0a711fd40d7",
@@ -3487,7 +4012,8 @@
 			"author": "JFN",
 			"authorUrl": "https://sketchfab.com/db4",
 			"license": "CC Attribution",
-			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; touched up in Blender (normals, materials, cleanup)"
 		},
 		"keywords": "roof tiles clay tiles pantiles reclaimed tiles salvaged roofing tiles pallet terracotta roof tile stack strip out renovation reuse materials laydown"
 	},
@@ -3541,6 +4067,27 @@
 			"authorUrl": "https://sketchfab.com/mark-peters",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "scaffold-plank-stack",
+		"name": "Scaffold planks on dunnage (2 bundles of 30, 2 × 10 in LVL × 13 ft)",
+		"category": "Materials",
+		"keywords": "scaffold planks scaffold boards lvl planks walk boards plank bundle scaffold decking laminated veneer lumber dunnage banded laydown",
+		"file": "scaffold-plank-stack.glb",
+		"thumb": "thumbs/scaffold-plank-stack.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 3.27,
+			"width": 3.96,
+			"height": 0.28
+		},
+		"triangles": 3888,
+		"sizeKB": 47,
+		"own": "Built in code (src/welfare-power-access.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/welfare-power-access.js"
 		}
 	},
 	{
@@ -4074,6 +4621,27 @@
 		"own": "Weave-Trial: construction_site/Towable_Air_Compressor.glb"
 	},
 	{
+		"id": "battery-power-trailer",
+		"name": "Battery power unit, towable (90 kWh / 60 kVA, hybrid site power)",
+		"category": "Power & air",
+		"keywords": "battery power unit battery energy storage bess mobile battery hybrid power generator hybrid quiet power silent power lithium battery trailer peak shaving temporary power",
+		"file": "battery-power-trailer.glb",
+		"thumb": "thumbs/battery-power-trailer.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 3.81,
+			"width": 2.63,
+			"height": 2.25
+		},
+		"triangles": 2584,
+		"sizeKB": 41,
+		"own": "Built in code (src/welfare-power-access.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/welfare-power-access.js"
+		}
+	},
+	{
 		"id": "cable-reel",
 		"name": "Cable reel, wooden",
 		"category": "Power & air",
@@ -4089,6 +4657,27 @@
 		"triangles": 32348,
 		"sizeKB": 231,
 		"own": "Weave-Trial: construction_site/Cable_Reel_Wooden.glb"
+	},
+	{
+		"id": "desiccant-dehumidifier-trailer",
+		"name": "Desiccant dehumidifier, towable (5,000 CFM) with 12 in lay-flat ducts",
+		"category": "Power & air",
+		"keywords": "desiccant dehumidifier dehumidification drying out dry in moisture control humidity lay flat duct layflat ducting temporary climate control trailer coatings flooring",
+		"file": "desiccant-dehumidifier-trailer.glb",
+		"thumb": "thumbs/desiccant-dehumidifier-trailer.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 11.14,
+			"width": 2.33,
+			"height": 2.75
+		},
+		"triangles": 5376,
+		"sizeKB": 53,
+		"own": "Built in code (src/welfare-power-access.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/welfare-power-access.js"
+		}
 	},
 	{
 		"id": "ev-charger-dc-fast",
@@ -4187,6 +4776,34 @@
 		}
 	},
 	{
+		"id": "tank-top-heater",
+		"name": "Tank-top radiant heater, propane (single burner on a 20 lb cylinder)",
+		"category": "Power & air",
+		"keywords": "tank top heater tank-top heater radiant heater propane heater infrared heater patio heater spot heater portable heater cylinder heater 20 lb tank winter heating warming station 15000 btu",
+		"file": "tank-top-heater.glb",
+		"thumb": "thumbs/tank-top-heater.webp",
+		"front": "+z",
+		"scale": 3.05107,
+		"dimensions": {
+			"length": 0.4,
+			"width": 0.32,
+			"height": 0.69
+		},
+		"triangles": 34426,
+		"sizeKB": 938,
+		"source": {
+			"site": "Sketchfab",
+			"id": "9e9aeda4a7a34a1e8aa87adbaa1e67c5",
+			"url": "https://sketchfab.com/3d-models/mrheater-9e9aeda4a7a34a1e8aa87adbaa1e67c5",
+			"title": "Mr.Heater",
+			"author": "SAIKIRAN PANDHINA",
+			"authorUrl": "https://sketchfab.com/SAIKIRAN.PANDHINA",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; maker's name embossed on the reflector removed; touched up in Blender (normals, materials, cleanup)"
+		}
+	},
+	{
 		"id": "work-light-tripod",
 		"name": "Work light, twin-head on tripod stand",
 		"category": "Power & air",
@@ -4210,6 +4827,27 @@
 			"authorUrl": "https://sketchfab.com/nikkip",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "centerbeam-flatcar-lumber",
+		"name": "Centerbeam flatcar loaded with lumber (73 ft, 40 wrapped units)",
+		"category": "Rail",
+		"keywords": "centerbeam flatcar center beam flat car centre beam lumber car bulkhead flatcar lumber delivery by rail wrapped lumber units wallboard rail car freight car rolling stock",
+		"file": "centerbeam-flatcar-lumber.glb",
+		"thumb": "thumbs/centerbeam-flatcar-lumber.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 24.37,
+			"width": 3.25,
+			"height": 5.51
+		},
+		"triangles": 20794,
+		"sizeKB": 172,
+		"own": "Built in code (src/piggyback-spmt-wick.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/piggyback-spmt-wick.js"
 		}
 	},
 	{
@@ -4256,6 +4894,48 @@
 		}
 	},
 	{
+		"id": "rail-level-crossing-panels",
+		"name": "Rail level crossing, rubber crossing panels with road approaches (24 ft road, 39 ft track)",
+		"category": "Rail",
+		"keywords": "level crossing grade crossing railroad crossing rubber crossing panels crossing surface road rail crossing at grade track panel stop bars approach asphalt",
+		"file": "rail-level-crossing-panels.glb",
+		"thumb": "thumbs/rail-level-crossing-panels.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 15.48,
+			"width": 11.89,
+			"height": 0.55
+		},
+		"triangles": 2120,
+		"sizeKB": 26,
+		"own": "Built in code (src/pump-retention-rail.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/pump-retention-rail.js"
+		}
+	},
+	{
+		"id": "rail-thermite-weld",
+		"name": "Rail weld in progress, aluminothermic (crucible over the moulds, preheat burner, gas cylinders on a cart, 20 ft of track)",
+		"category": "Rail",
+		"keywords": "thermite weld thermit welding aluminothermic weld rail welding field weld crucible mould mold preheat burner cwr continuous welded rail rail joint track maintenance oxy propane cylinders",
+		"file": "rail-thermite-weld.glb",
+		"thumb": "thumbs/rail-thermite-weld.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 6.1,
+			"width": 5.61,
+			"height": 1.46
+		},
+		"triangles": 6804,
+		"sizeKB": 79,
+		"own": "Built in code (src/thermite-wiresaw-pugmill.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/thermite-wiresaw-pugmill.js"
+		}
+	},
+	{
 		"id": "railcar-mover",
 		"name": "Railcar mover (road-rail)",
 		"category": "Rail",
@@ -4296,6 +4976,69 @@
 			"authorUrl": "https://sketchfab.com/Signalrenders",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "rail-platform-section-20m",
+		"name": "Railway platform section, precast edge (20 m × 3 m, 3 ft high, tactile strip, sloped end)",
+		"category": "Rail",
+		"keywords": "railway platform rail platform station platform passenger platform precast platform coping edge tactile strip yellow line ramp lamp posts bench transit station",
+		"file": "rail-platform-section-20m.glb",
+		"thumb": "thumbs/rail-platform-section-20m.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 3,
+			"width": 24,
+			"height": 5.12
+		},
+		"triangles": 2384,
+		"sizeKB": 33,
+		"own": "Built in code (src/pump-retention-rail.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/pump-retention-rail.js"
+		}
+	},
+	{
+		"id": "road-rail-excavator-16t",
+		"name": "Road-rail excavator, wheeled (16 t, rail guide wheels down, boom out)",
+		"category": "Rail",
+		"keywords": "road rail excavator rrv road-rail vehicle rail excavator hi-rail excavator hy-rail rail gear guide wheels track maintenance rail digger on track plant possession wheeled excavator",
+		"file": "road-rail-excavator-16t.glb",
+		"thumb": "thumbs/road-rail-excavator-16t.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 8.81,
+			"width": 2.54,
+			"height": 4.81
+		},
+		"triangles": 6175,
+		"sizeKB": 60,
+		"own": "Built in code (src/roadrail-jumbo-parklet.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/roadrail-jumbo-parklet.js"
+		}
+	},
+	{
+		"id": "rail-spike-driver",
+		"name": "Spike driver, rail-bound (self-propelled, 2 spike guns, spike bins, canopy) on 39 ft of track",
+		"category": "Rail",
+		"keywords": "spike driver spiker rail spiker gang spiker spiking machine track spikes cut spikes tie plates rail maintenance of way mow track gang rail bound tie renewal",
+		"file": "rail-spike-driver.glb",
+		"thumb": "thumbs/rail-spike-driver.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 11.89,
+			"width": 4.57,
+			"height": 3.39
+		},
+		"triangles": 6988,
+		"sizeKB": 68,
+		"own": "Built in code (src/helical-barrier-crossing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/helical-barrier-crossing.js"
 		}
 	},
 	{
@@ -4403,6 +5146,111 @@
 		}
 	},
 	{
+		"id": "facade-retention-towers",
+		"name": "Facade retention, steel towers on kentledge holding a 3-storey facade (12 m run, 11 m high)",
+		"category": "Shoring",
+		"keywords": "facade retention facade retention system retained facade kentledge towers walers through ties needles temporary works heritage facade demolition behind facade propping",
+		"file": "facade-retention-towers.glb",
+		"thumb": "thumbs/facade-retention-towers.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 5.14,
+			"width": 12.6,
+			"height": 11.52
+		},
+		"triangles": 12963,
+		"sizeKB": 88,
+		"own": "Built in code (src/pump-retention-rail.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/pump-retention-rail.js"
+		}
+	},
+	{
+		"id": "flying-shore-steel",
+		"name": "Flying shore between two buildings, steel (2 frames across a 6 m gap, 6 m up, wall plates, rakers and straining pieces)",
+		"category": "Shoring",
+		"keywords": "flying shore flying shores horizontal shore shoring between buildings party wall support temporary works demolition gap adjacent building wall plates raking struts needles straining piece infill site",
+		"file": "flying-shore-steel.glb",
+		"thumb": "thumbs/flying-shore-steel.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 4.05,
+			"width": 6.8,
+			"height": 9.1
+		},
+		"triangles": 1992,
+		"sizeKB": 23,
+		"own": "Built in code (src/helical-barrier-crossing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/helical-barrier-crossing.js"
+		}
+	},
+	{
+		"id": "helical-pile-install",
+		"name": "Helical pile install, 8 t excavator with torque drive screwing in a lead section (3½ in shaft, 10 + 12 in helices), extensions on dunnage",
+		"category": "Shoring",
+		"keywords": "helical pile helical piles screw pile screw piles helical pier helix anchor torque motor torque drive hydraulic drive head excavator attachment underpinning foundation pile installation lead section extension",
+		"file": "helical-pile-install.glb",
+		"thumb": "thumbs/helical-pile-install.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 6.54,
+			"width": 3.85,
+			"height": 4.93
+		},
+		"triangles": 6438,
+		"sizeKB": 63,
+		"own": "Built in code (src/helical-barrier-crossing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/helical-barrier-crossing.js"
+		}
+	},
+	{
+		"id": "pile-breaker-ring-600",
+		"name": "Pile breaker, hydraulic ring cropper on a 4-pile group (600 mm / 24 in bored piles, power pack)",
+		"category": "Shoring",
+		"keywords": "pile breaker pile cropper hydraulic pile cutter pile head breaking pile trimming cut off level bored piles cfa piles pile group pile cap starter bars cropping ring power pack",
+		"file": "pile-breaker-ring-600.glb",
+		"thumb": "thumbs/pile-breaker-ring-600.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.9,
+			"width": 6.3,
+			"height": 1.35
+		},
+		"triangles": 5520,
+		"sizeKB": 50,
+		"own": "Built in code (src/piggyback-spmt-wick.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/piggyback-spmt-wick.js"
+		}
+	},
+	{
+		"id": "press-in-piler-sheet",
+		"name": "Press-in piler on a sheet pile wall (silent, vibration-free; 24 in U piles, power unit)",
+		"category": "Shoring",
+		"keywords": "press-in piler silent piler hydraulic pile press jacked sheet piles vibration free piling noise free piling sheet pile press pile jacking machine reaction clamps power pack",
+		"file": "press-in-piler-sheet.glb",
+		"thumb": "thumbs/press-in-piler-sheet.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 4.1,
+			"width": 6.78,
+			"height": 4.4
+		},
+		"triangles": 2934,
+		"sizeKB": 32,
+		"own": "Built in code (src/roadrail-jumbo-parklet.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/roadrail-jumbo-parklet.js"
+		}
+	},
+	{
 		"id": "drill-rig-rotary",
 		"name": "Rotary drilling rig (Kelly bar, BG 28 class)",
 		"category": "Shoring",
@@ -4426,6 +5274,27 @@
 			"authorUrl": "https://sketchfab.com/doty_aecom",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "pile-load-test-kentledge",
+		"name": "Static pile load test, kentledge reaction (~280 t of blocks on beams, 8 × 6 m, jack and reference beams)",
+		"category": "Shoring",
+		"keywords": "pile load test static load test kentledge maintained load test reaction beam test pile hydraulic jack load cell dial gauges concrete blocks cribbing compression test foundations",
+		"file": "pile-load-test-kentledge.glb",
+		"thumb": "thumbs/pile-load-test-kentledge.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 6.91,
+			"width": 8,
+			"height": 5.03
+		},
+		"triangles": 13492,
+		"sizeKB": 115,
+		"own": "Built in code (src/conveyor-loadtest-street.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/conveyor-loadtest-street.js"
 		}
 	},
 	{
@@ -4480,6 +5349,27 @@
 		"own": "Weave-Trial: construction_site/Vibratory_Pile_Hammer.glb"
 	},
 	{
+		"id": "wick-drain-rig-25m",
+		"name": "Wick drain rig, prefabricated vertical drains (25 m mast on a 30 t crawler, wick reel)",
+		"category": "Shoring",
+		"keywords": "wick drain rig wick drains pvd prefabricated vertical drains band drains mandrel stitcher ground improvement soft clay consolidation preload surcharge vertical drain installation",
+		"file": "wick-drain-rig-25m.glb",
+		"thumb": "thumbs/wick-drain-rig-25m.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 6.95,
+			"width": 3.4,
+			"height": 26.2
+		},
+		"triangles": 21192,
+		"sizeKB": 148,
+		"own": "Built in code (src/piggyback-spmt-wick.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/piggyback-spmt-wick.js"
+		}
+	},
+	{
 		"id": "chop-saw-14in",
 		"name": "Abrasive chop saw, metal cut-off (14 in wheel, on its base)",
 		"category": "Site services",
@@ -4494,7 +5384,7 @@
 			"height": 0.54
 		},
 		"triangles": 7572,
-		"sizeKB": 456,
+		"sizeKB": 433,
 		"source": {
 			"site": "Sketchfab",
 			"id": "ef7f3564261148a887f537dd9b039520",
@@ -4503,7 +5393,8 @@
 			"author": "piyaphong.s65",
 			"authorUrl": "https://sketchfab.com/piyaphong.s65",
 			"license": "CC Attribution",
-			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; touched up in Blender (normals, materials, cleanup)"
 		}
 	},
 	{
@@ -4530,6 +5421,27 @@
 			"authorUrl": "https://sketchfab.com/pukkafilms",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "confined-space-blower",
+		"name": "Confined space ventilation blower with 8 in duct down an open manhole",
+		"category": "Site services",
+		"keywords": "confined space blower ventilation blower air mover manhole ventilation duct saddle vent fan forced air permit space sewer vault fresh air",
+		"file": "confined-space-blower.glb",
+		"thumb": "thumbs/confined-space-blower.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 3.36,
+			"width": 2.56,
+			"height": 0.8
+		},
+		"triangles": 6684,
+		"sizeKB": 64,
+		"own": "Built in code (src/pump-retention-rail.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/pump-retention-rail.js"
 		}
 	},
 	{
@@ -4584,6 +5496,48 @@
 		"own": "Weave-Trial: construction_site/Dust_Fog_Cannon.glb"
 	},
 	{
+		"id": "emergency-shower-eyewash",
+		"name": "Emergency shower and eyewash, freestanding combination (plumbed, 7.5 ft)",
+		"category": "Site services",
+		"keywords": "emergency shower eyewash eye wash safety shower combination drench shower decontamination first aid ansi z358 chemical splash pull rod",
+		"file": "emergency-shower-eyewash.glb",
+		"thumb": "thumbs/emergency-shower-eyewash.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.02,
+			"width": 1,
+			"height": 2.49
+		},
+		"triangles": 1276,
+		"sizeKB": 29,
+		"own": "Built in code (src/pump-retention-rail.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/pump-retention-rail.js"
+		}
+	},
+	{
+		"id": "fire-department-connection",
+		"name": "Fire department connection, freestanding (2-way 2½ in Siamese, 3 ft, bollards and sign)",
+		"category": "Site services",
+		"keywords": "fire department connection fdc siamese connection standpipe sprinkler inlet fire service inlet breeching inlet freestanding fire protection bollards hydrant",
+		"file": "fire-department-connection.glb",
+		"thumb": "thumbs/fire-department-connection.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.09,
+			"width": 1.37,
+			"height": 1.95
+		},
+		"triangles": 2354,
+		"sizeKB": 40,
+		"own": "Built in code (src/pump-retention-rail.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/pump-retention-rail.js"
+		}
+	},
+	{
 		"id": "fire-extinguisher-20lb",
 		"name": "Fire extinguisher, ABC (20 lb)",
 		"category": "Site services",
@@ -4623,7 +5577,7 @@
 			"height": 1.51
 		},
 		"triangles": 1516,
-		"sizeKB": 206,
+		"sizeKB": 190,
 		"source": {
 			"site": "Sketchfab",
 			"id": "228f6a684bf34ce4b669d4679063c788",
@@ -4632,9 +5586,52 @@
 			"author": "qanx",
 			"authorUrl": "https://sketchfab.com/qanx",
 			"license": "CC Attribution",
-			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; touched up in Blender (normals, materials, cleanup)"
 		},
 		"keywords": "fire hose reel hose reel cabinet fire reel firefighting fire protection hose station fire point standpipe site fire safety red cabinet"
+	},
+	{
+		"id": "gpr-locating-cart",
+		"name": "Ground penetrating radar cart with utility locate marks (8 ft of paint lines, flags)",
+		"category": "Site services",
+		"keywords": "ground penetrating radar gpr cart utility locating locate marks paint marks one call locate flags private locate scanning buried utilities apwa colours subsurface",
+		"file": "gpr-locating-cart.glb",
+		"thumb": "thumbs/gpr-locating-cart.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 3.1,
+			"width": 2.66,
+			"height": 1
+		},
+		"triangles": 2260,
+		"sizeKB": 27,
+		"own": "Built in code (src/welfare-power-access.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/welfare-power-access.js"
+		}
+	},
+	{
+		"id": "ground-thaw-heater",
+		"name": "Ground thaw heater, hydronic trailer with hose loops under blankets (24 × 20 ft area)",
+		"category": "Site services",
+		"keywords": "ground thaw heater hydronic heater ground heater frost thaw frozen ground thawing glycol hose insulated blankets curing blankets winter concrete heat frost removal",
+		"file": "ground-thaw-heater.glb",
+		"thumb": "thumbs/ground-thaw-heater.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 12.89,
+			"width": 7.87,
+			"height": 3.08
+		},
+		"triangles": 5016,
+		"sizeKB": 61,
+		"own": "Built in code (src/welfare-power-access.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/welfare-power-access.js"
+		}
 	},
 	{
 		"id": "guard-booth",
@@ -4784,6 +5781,48 @@
 		"own": "Weave-Trial: construction_site/Portable_Toilet.glb"
 	},
 	{
+		"id": "site-alarm-point",
+		"name": "Site alarm point, call point with siren and beacon on a post (3 m to the beacon, weighted base)",
+		"category": "Site services",
+		"keywords": "site alarm fire alarm call point break glass siren beacon wireless site alarm emergency alarm evacuation alarm fire point sounder temporary fire alarm",
+		"file": "site-alarm-point.glb",
+		"thumb": "thumbs/site-alarm-point.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 0.64,
+			"width": 0.64,
+			"height": 2.98
+		},
+		"triangles": 778,
+		"sizeKB": 23,
+		"own": "Built in code (src/piggyback-spmt-wick.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/piggyback-spmt-wick.js"
+		}
+	},
+	{
+		"id": "survey-drone-pad",
+		"name": "Survey drone on landing pad, with ground control target and case (quadcopter, 0.9 m)",
+		"category": "Site services",
+		"keywords": "drone uav quadcopter survey drone aerial survey photogrammetry mapping landing pad helipad ground control point gcp target progress photos inspection",
+		"file": "survey-drone-pad.glb",
+		"thumb": "thumbs/survey-drone-pad.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.5,
+			"width": 3.79,
+			"height": 0.34
+		},
+		"triangles": 1764,
+		"sizeKB": 33,
+		"own": "Built in code (src/conveyor-loadtest-street.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/conveyor-loadtest-street.js"
+		}
+	},
+	{
 		"id": "jobsite-trailer-10x50",
 		"name": "Jobsite trailer (10 x 50 ft)",
 		"category": "Site trailers & containers",
@@ -4842,6 +5881,27 @@
 		"triangles": 15688,
 		"sizeKB": 104,
 		"own": "Weave-Trial: construction_site/Shipping_Container_20ft.glb"
+	},
+	{
+		"id": "cabin-stack-2-storey",
+		"name": "Site cabins stacked 2-storey with outside stair (2 × 32 × 10 ft)",
+		"category": "Site trailers & containers",
+		"keywords": "stacked cabins two storey cabins double stack site cabins anti vandal cabin welfare cabin portable office stacked offices modular office stair landing jackleg cabin compound",
+		"file": "cabin-stack-2-storey.glb",
+		"thumb": "thumbs/cabin-stack-2-storey.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 4.5,
+			"width": 10.12,
+			"height": 5.46
+		},
+		"triangles": 12304,
+		"sizeKB": 107,
+		"own": "Built in code (src/welfare-power-access.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/welfare-power-access.js"
+		}
 	},
 	{
 		"id": "tool-crib-10",
@@ -4931,6 +5991,27 @@
 		"keywords": "convex mirror traffic mirror safety mirror blind spot mirror blind corner driveway mirror site exit mirror gate mirror wide angle post mounted"
 	},
 	{
+		"id": "rrfb-crosswalk",
+		"name": "Crosswalk with rapid flashing beacons (RRFB), 2 posts with pedestrian signs and push buttons, 24 ft continental crosswalk",
+		"category": "Traffic control",
+		"keywords": "rrfb rectangular rapid flashing beacon pedestrian crossing crosswalk beacon school crossing mid block crossing pedestrian sign w11-2 push button solar zebra continental crosswalk street context",
+		"file": "rrfb-crosswalk.glb",
+		"thumb": "thumbs/rrfb-crosswalk.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 3.05,
+			"width": 9.28,
+			"height": 4.08
+		},
+		"triangles": 916,
+		"sizeKB": 29,
+		"own": "Built in code (src/helical-barrier-crossing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/helical-barrier-crossing.js"
+		}
+	},
+	{
 		"id": "delineator-post",
 		"name": "Delineator post on base (42 in)",
 		"category": "Traffic control",
@@ -4954,6 +6035,69 @@
 			"authorUrl": "https://sketchfab.com/goslinjoe",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "mobile-barrier-trailer",
+		"name": "Mobile barrier trailer, work zone protection (42 ft steel barrier walls both sides, rear attenuator, with tractor, ~31 m)",
+		"category": "Traffic control",
+		"keywords": "mobile barrier trailer mbt mobile work zone barrier positive protection work zone protection steel barrier trailer moving barrier crash attenuator tma lane closure bridge deck repair highway work",
+		"file": "mobile-barrier-trailer.glb",
+		"thumb": "thumbs/mobile-barrier-trailer.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 30.79,
+			"width": 2.76,
+			"height": 5.03
+		},
+		"triangles": 7348,
+		"sizeKB": 92,
+		"own": "Built in code (src/helical-barrier-crossing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/helical-barrier-crossing.js"
+		}
+	},
+	{
+		"id": "temporary-bus-stop-platform",
+		"name": "Temporary bus stop, modular boarding platform with pole sign and bench (6 × 2 m, 7 in high)",
+		"category": "Traffic control",
+		"keywords": "temporary bus stop bus stop relocation boarding platform modular platform transit stop bus flag pole sign accessible ramp tactile edge road works traffic management",
+		"file": "temporary-bus-stop-platform.glb",
+		"thumb": "thumbs/temporary-bus-stop-platform.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.01,
+			"width": 8.4,
+			"height": 3.3
+		},
+		"triangles": 1269,
+		"sizeKB": 39,
+		"own": "Built in code (src/conveyor-loadtest-street.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/conveyor-loadtest-street.js"
+		}
+	},
+	{
+		"id": "thermoplastic-handliner",
+		"name": "Thermoplastic line striper, walk-behind (300 lb kettle, 6 in screed die, propane) laying a stripe",
+		"category": "Traffic control",
+		"keywords": "thermoplastic line striper handliner hand liner walk behind striper pavement marking thermo stripe crosswalk stop bar line painting road marking kettle screed die propane",
+		"file": "thermoplastic-handliner.glb",
+		"thumb": "thumbs/thermoplastic-handliner.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 3.48,
+			"width": 1.71,
+			"height": 1.12
+		},
+		"triangles": 2696,
+		"sizeKB": 36,
+		"own": "Built in code (src/helical-barrier-crossing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/helical-barrier-crossing.js"
 		}
 	},
 	{
@@ -5138,6 +6282,48 @@
 		}
 	},
 	{
+		"id": "drill-jumbo-2-boom",
+		"name": "Drilling jumbo, 2-boom face drill rig (tunnel heading, 15 ft feeds)",
+		"category": "Tunnelling",
+		"keywords": "drilling jumbo drill jumbo face drill twin boom jumbo two boom rock drill rig drill and blast tunnel heading development drilling rock bolting hydraulic drifter mining drill",
+		"file": "drill-jumbo-2-boom.glb",
+		"thumb": "thumbs/drill-jumbo-2-boom.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 17.27,
+			"width": 2.46,
+			"height": 3.73
+		},
+		"triangles": 4398,
+		"sizeKB": 55,
+		"own": "Built in code (src/roadrail-jumbo-parklet.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/roadrail-jumbo-parklet.js"
+		}
+	},
+	{
+		"id": "shotcrete-sprayer-carrier",
+		"name": "Shotcrete sprayer, wet-mix on articulated carrier (boom raised to 6.5 m, accelerator tank)",
+		"category": "Tunnelling",
+		"keywords": "shotcrete sprayer spraying machine sprayed concrete wet mix shotcrete manipulator spraymec nozzle boom tunnel lining ground support accelerator rock support shotcrete rig",
+		"file": "shotcrete-sprayer-carrier.glb",
+		"thumb": "thumbs/shotcrete-sprayer-carrier.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 14.12,
+			"width": 3.05,
+			"height": 6.65
+		},
+		"triangles": 4689,
+		"sizeKB": 52,
+		"own": "Built in code (src/roadrail-jumbo-parklet.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/roadrail-jumbo-parklet.js"
+		}
+	},
+	{
 		"id": "fire-hydrant",
 		"name": "Fire hydrant (dry barrel)",
 		"category": "Utilities",
@@ -5239,6 +6425,27 @@
 			"authorUrl": "https://sketchfab.com/Irog",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "steam-vent-stack",
+		"name": "Steam vent stack over a street manhole, orange and white striped (8 ft / 2.45 m, 20 in)",
+		"category": "Utilities",
+		"keywords": "steam stack steam vent chimney steam pipe manhole steam district steam orange white striped stack street steam utility vent new york city street context",
+		"file": "steam-vent-stack.glb",
+		"thumb": "thumbs/steam-vent-stack.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 0.92,
+			"width": 0.95,
+			"height": 2.45
+		},
+		"triangles": 1592,
+		"sizeKB": 18,
+		"own": "Built in code (src/thermite-wiresaw-pugmill.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/thermite-wiresaw-pugmill.js"
 		}
 	},
 	{
@@ -5660,6 +6867,27 @@
 		}
 	},
 	{
+		"id": "truck-piggyback-forklift",
+		"name": "Flatbed truck with piggyback forklift on the tail (24 ft bed, 2.5 t truck-mounted forklift, 3 pallets)",
+		"category": "Vehicles",
+		"keywords": "piggyback forklift truck mounted forklift truck-mounted forklift moffett type kooi type rear mounted forklift flatbed delivery truck builders merchant delivery self unloading pallets blocks",
+		"file": "truck-piggyback-forklift.glb",
+		"thumb": "thumbs/truck-piggyback-forklift.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 11.41,
+			"width": 2.7,
+			"height": 3.35
+		},
+		"triangles": 9575,
+		"sizeKB": 96,
+		"own": "Built in code (src/piggyback-spmt-wick.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/piggyback-spmt-wick.js"
+		}
+	},
+	{
 		"id": "flatbed-truck-1ton",
 		"name": "Flatbed truck, 1-ton with headache rack (12 ft steel deck)",
 		"category": "Vehicles",
@@ -5728,6 +6956,27 @@
 		"triangles": 57138,
 		"sizeKB": 475,
 		"own": "Weave-Trial: construction_site/Fuel_Lube_Service_Truck.glb"
+	},
+	{
+		"id": "grab-truck-8x4",
+		"name": "Grab truck, tipper with rear grab crane (8×4, 33 ft, ~18 yd³ body)",
+		"category": "Vehicles",
+		"keywords": "grab truck grab lorry grab wagon muck away muckaway tipper with grab crane clamshell bucket spoil removal aggregate delivery 8 wheeler 4 axle dump truck loader crane",
+		"file": "grab-truck-8x4.glb",
+		"thumb": "thumbs/grab-truck-8x4.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 9.93,
+			"width": 4.15,
+			"height": 4.36
+		},
+		"triangles": 6573,
+		"sizeKB": 66,
+		"own": "Built in code (src/roadrail-jumbo-parklet.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/roadrail-jumbo-parklet.js"
+		}
 	},
 	{
 		"id": "haul-truck-hd465",
@@ -5890,6 +7139,27 @@
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
 			"extraCredit": "Textures and model by k26_k29"
+		}
+	},
+	{
+		"id": "pothole-patcher-truck",
+		"name": "Pothole patcher truck, spray-injection (aggregate hopper, emulsion tank, rear boom, single axle, 27 ft)",
+		"category": "Vehicles",
+		"keywords": "pothole patcher spray injection patcher pothole repair truck road repair patching truck asphalt emulsion aggregate hopper patch truck municipal road maintenance velocity patcher",
+		"file": "pothole-patcher-truck.glb",
+		"thumb": "thumbs/pothole-patcher-truck.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 10.17,
+			"width": 3.4,
+			"height": 3.65
+		},
+		"triangles": 6705,
+		"sizeKB": 71,
+		"own": "Built in code (src/thermite-wiresaw-pugmill.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/thermite-wiresaw-pugmill.js"
 		}
 	},
 	{
@@ -6375,6 +7645,27 @@
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
 			"changes": "Compressed and rescaled for this project; ground removed and levelled, simplified"
+		}
+	},
+	{
+		"id": "skip-loader-truck",
+		"name": "Skip loader truck with telescopic arms, carrying an 8 yd³ skip (4×2, 22 ft)",
+		"category": "Waste",
+		"keywords": "skip loader skip lorry skip truck chain lift truck dumpster truck lugger truck builders skip carrier arms waste removal chains",
+		"file": "skip-loader-truck.glb",
+		"thumb": "thumbs/skip-loader-truck.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 6.9,
+			"width": 2.84,
+			"height": 4.14
+		},
+		"triangles": 4876,
+		"sizeKB": 55,
+		"own": "Built in code (src/conveyor-loadtest-street.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/conveyor-loadtest-street.js"
 		}
 	},
 	{

@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { Driver } from '../src/drive.js';
-import { BAIL_AS_CAR, COURSE_KMH, COURSE_MODE, DROP, DROP_DRIVE, DROP_UPDOWN, PARACHUTE, PLANE_BOOST, PlaneMode, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
+import { BAIL_AS_CAR, COURSE_KMH, COURSE_MODE, DROP, DROP_DRIVE, DROP_UPDOWN, PARACHUTE, PLANE_BOOST, PlaneMode, STICK_FLIP, chuteHeight, chuteSink, dropTerminal, planeClimbRate, planeTopSpeed } from '../src/plane.js';
 import { COURSE_FLOOR, FLIGHT, HOOP_HEADROOM } from '../src/plane-flight.js';
 import { COURSE, COURSES, COURSE_FASTEST, COURSE_WORLDS, HOOP_WORLDS, fastestFor } from '../src/drive-app/challenge-rules.js';
 import { HEIGHTS, LOOP, PLANE_POINTS, PLANE_TRICKS, TURN_TOL, loopGate, loopOffset, noseAngle, planeTricksOf } from '../src/plane-tricks.js';
@@ -589,6 +589,56 @@ describe( 'plane tricks: flown', () => {
 		fly( r, [ 'KeyX' ], 1.2 );
 		fly( r, [ 'Slash' ], 1.2 );
 		assert.deepEqual( r.paid.map( p => [ p.lines, p.points ] ), [ [ [ 'Loop!' ], 500 ], [ [ 'Outside loop!' ], 500 ], [ [ 'Loop!' ], 250 ] ] );
+
+	} );
+
+	test( 'flips by the controls: Space tapped twice loops it, Shift twice an outside loop, round by themselves', () => {
+
+		const r = level( 600, 60 );
+		const tap = code => {
+
+			r.d.press( code );
+			r.d.keys.add( code );
+			run( r, 0.05 );
+			r.d.release( code );
+			run( r, 0.05 );
+
+		};
+		tap( 'Space' );
+		tap( 'Space' );
+		run( r, 8, { until: () => ! r.d.air } );
+		tap( 'ShiftLeft' );
+		tap( 'ShiftLeft' );
+		run( r, 8, { until: () => ! r.d.air } );
+		assert.deepEqual( r.paid.map( p => p.lines ), [ [ 'Loop!' ], [ 'Outside loop!' ] ] );
+		// Taps too far apart only climb.
+		tap( 'Space' );
+		run( r, STICK_FLIP.tap + 0.1 );
+		tap( 'Space' );
+		run( r, 4 );
+		assert.equal( r.paid.length, 2 );
+
+	} );
+
+	test( 'flips by the stick: held at its edge it loops (up inside, down outside); a moment there, or less far, only climbs', () => {
+
+		const r = level( 600, 60 );
+		r.d.stick = { x: 0, y: 1 };
+		run( r, STICK_FLIP.hold + 0.1 );
+		r.d.stick = { x: 0, y: 0 };
+		run( r, 8, { until: () => ! r.d.air } );
+		r.d.stick = { x: 0, y: - 1 };
+		run( r, STICK_FLIP.hold + 0.1 );
+		r.d.stick = { x: 0, y: 0 };
+		run( r, 8, { until: () => ! r.d.air } );
+		assert.deepEqual( r.paid.map( p => p.lines ), [ [ 'Loop!' ], [ 'Outside loop!' ] ] );
+		r.d.stick = { x: 0, y: 1 };
+		run( r, STICK_FLIP.hold * 0.5 );
+		r.d.stick = { x: 0, y: 0.8 };
+		run( r, 2 );
+		r.d.stick = null;
+		run( r, 4 );
+		assert.equal( r.paid.length, 2 );
 
 	} );
 

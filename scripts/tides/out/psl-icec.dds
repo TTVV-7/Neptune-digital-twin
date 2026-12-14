@@ -1,0 +1,13 @@
+Dataset {
+    Float64 time[time = 346];
+    Float32 lat[lat = 720];
+    Float32 lon[lon = 1440];
+    Grid {
+     ARRAY:
+        Float32 icec[time = 346][lat = 720][lon = 1440];
+     MAPS:
+        Float64 time[time = 346];
+        Float32 lat[lat = 720];
+        Float32 lon[lon = 1440];
+    } icec;
+} Datasets/noaa.oisst.v2.highres/icec.day.mean.2026.nc;

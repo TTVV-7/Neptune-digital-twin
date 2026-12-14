@@ -396,7 +396,7 @@ export function createSea( { scene } ) {
 
 			if ( ! place || Math.hypot( east - laid.east, north - laid.north ) < MOVE ) return;
 			const { lat, lon } = localToLatLon( enuToLocal( east, north, 0 ), place );
-			const surface = seaLevelNow( lat, lon ) + over - level - ( east * east + north * north ) / ( 2 * EARTH_RADIUS );
+			const surface = seaLevelNow( lat, lon ) + over - level - ( east * east + north * north ) / ( 2 * EARTH_RADIUS ) + mesh.position.y;
 			const here = near( lat, lon );
 			if ( here && ( mesh.parent || y >= surface + ABOVE ) ) lay( east, north );
 			else {
@@ -409,12 +409,38 @@ export function createSea( { scene } ) {
 
 		},
 
+		// The tide (tides.js's, m over the sea's mean, as main.js eases and bounds it): the water's
+		// lifted or lowered by it, all of it at once (a tide's the same for kilometres round). A
+		// lake's has none.
+		setTide( metres ) {
+
+			mesh.position.y = ownLake ? 0 : metres;
+
+		},
+
+		get tide() {
+
+			return mesh.position.y;
+
+		},
+
+		// Where its still surface is over the vehicle's spot ( east, north ) in the scene, tide and
+		// all (null while there's none).
+		levelAt( east, north ) {
+
+			if ( ! place ) return null;
+			const { lat, lon } = localToLatLon( enuToLocal( east, north, 0 ), place );
+			return seaLevelNow( lat, lon ) + over - level - ( east * east + north * north ) / ( 2 * EARTH_RADIUS ) + mesh.position.y;
+
+		},
+
 		// Gone, as for a drop-in somewhere else or the globe.
 		clear() {
 
 			place = null;
 			ours = null;
 			ownLake = null;
+			mesh.position.y = 0;
 			mesh.removeFromParent();
 
 		},

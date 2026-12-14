@@ -1,103 +1,125 @@
-import { BufferAttribute, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, MathUtils, Mesh, ShaderMaterial } from 'three';
+import { Mesh, MathUtils, OrthographicCamera, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector2, WebGLRenderTarget } from 'three';
 import { storage } from './places.js';
 
 // What World Drive does to the whole view for effect, besides what the Driver does to its camera
-// (drive.js: a hit's shake, and the jolts as the booster lights, a mini-turbo goes and the sonic
+// (drive.js: a hit's shake, and the jolts as the booster lighting, a mini-turbo goes and the sonic
 // boom, which punch the field of view wider and nod the view; main.js adds `driver.punch` to the
-// field of view): speed lines streaming out past the edges of the view while boosting, thicker the
-// faster it goes and in overdrive taking on a pale wash of the ride's colour, and going into
-// overdrive a shock front sweeping out past the edges of the view, white-edged with the ride's
-// colour behind it (on the Moon, with no air, a glow of its colour alone).
+// field of view, and widens it with speed and more in overdrive). Boosting flat out, the rush: the
+// edges of the view smear outwards as a camera's do at speed (a zoom blur, sharp round the vehicle,
+// more the further out), the corners darken a touch, a faint buffet runs through the view
+// (`driver.buffet`, drive.js) and the wind swells (`driver.effects.rush`, engine-sound.js). In
+// overdrive the smear goes further, with the faintest fringe of colour at the very edges, and going
+// into it a shock front sweeps out past the edges of the view, white-edged with the ride's colour
+// behind it (on the Moon, with no air, a glow of its colour alone).
 //
 // All of it is the pause menu's "Camera effects" switch (kept in this browser, on unless it's been
 // turned off), and none of it is there for a visitor whose system asks for less motion
 // (prefers-reduced-motion): then the bursts of drive-fx.js flash less too (`calm`), and the HUD's
-// gauge glows rather than pulses. On a touch screen the bursts are thinner (`detail`) and there are
-// half as many lines.
+// gauge glows rather than pulses. On a touch screen the bursts are thinner (`detail`) and the smear
+// takes fewer samples.
 //
-// The speed lines cost little: one instanced batch of thin quads placed straight on the screen by
-// their shader, from numbers given them once; each frame only its time and how strong they are
-// change. They're drawn over everything, without depth, as the HUD is.
+// The rush costs nothing until it's there: the world is drawn straight to the screen as ever. While
+// it is, the world is drawn into a picture of the screen's size first, then onto the screen through
+// one full-screen pass that samples it a few times along the line out from the vehicle.
 
 const KEY = 'world-drive.camera-fx';
-const LINES = 48;
-// Boosting at `from` of the booster's top speed (twice the ride's, see drive.js) the lines start;
-// at `full` they're as thick as they get. Overdrive has them at full.
-const SPEED_LINES = { from: 0.3, full: 0.9, rise: 6, fall: 3 };
+// Boosting at `from` of the booster's top speed (twice the ride's, see drive.js) the rush starts;
+// at `full` it's as strong as boosting makes it. Overdrive has it at full and goes further (`warp`).
+const RUSH = { from: 0.35, full: 0.95, rise: 3, fall: 2.5 };
 // How much of a share of the ride's top speed the booster's top speed is (BOOST_SPEED in drive.js).
 const BOOSTED = 2;
-// On a touch screen, this share of a burst's particles (drive-fx.js) and of the lines.
+// The smear: at full rush each point of the view is drawn from along the line from it back towards
+// the vehicle by up to `reach` of the way (`warp` more in overdrive), none of it within `clear` of
+// the vehicle (shares of the view's height) and all of it by `edge`. Samples along that line: `taps`,
+// `touchTaps` on a touch screen. The corners darken by up to `vignette`, and in overdrive the
+// colours part by `fringe` at the very edges.
+const BLUR = { reach: 0.055, warp: 0.03, clear: 0.2, edge: 0.95, taps: 9, touchTaps: 6, vignette: 0.22, fringe: 0.0015 };
+// Where the chase camera has the vehicle: half way across, 65 % of the way down the view.
+const FOCUS = new Vector2( 0.5, 0.35 );
+// On a touch screen, this share of a burst's particles (drive-fx.js).
 const TOUCH_DETAIL = 0.6;
 // How long (ms) overdrive's edges flash; their CSS animation (style.css) is given a little less.
 const WHITEOUT_TIME = 600;
-// The speed lines' colour, and how far from it towards the ride's colour they go in overdrive.
-const LINE_WHITE = new Color( 0xf4faff );
-const LINE_TINT = 0.55;
 // The edges' colour for a ride with none of its own (a rainbow flame's).
 const SONIC_DEFAULT = '#bfe4ff';
 
 const VERTEX = /* glsl */`
-attribute vec4 aLine;
-uniform float uTime;
-uniform float uAmount;
-varying float vAlong;
-varying float vAcross;
-varying float vAlpha;
+varying vec2 vUv;
 
 void main() {
 
-	// Each line runs out from inside the view past its edge, again and again: aLine is its angle
-	// round the middle, where in its run it starts, how fast it runs and how big it is.
-	float t = fract( uTime * aLine.z + aLine.y );
-	float head = mix( 0.7, 1.55, t );
-	float length = ( 0.08 + 0.22 * uAmount ) * ( 0.6 + aLine.w );
-	float along = position.y * 0.5 + 0.5;
-	vec2 dir = vec2( cos( aLine.x ), sin( aLine.x ) );
-	vec2 at = dir * ( head - length * ( 1.0 - along ) );
-	at += vec2( - dir.y, dir.x ) * position.x * ( 0.002 + 0.0035 * aLine.w ) * ( 0.6 + 0.8 * uAmount );
-	gl_Position = vec4( at, 0.0, 1.0 );
-	vAlong = along;
-	vAcross = position.x;
-	// Fading in and out over its run, and only out by the edges, never over the vehicle.
-	vAlpha = uAmount * sin( 3.14159 * t ) * smoothstep( 0.7, 1.0, head );
+	vUv = uv;
+	gl_Position = vec4( position.xy, 0.0, 1.0 );
 
 }
 `;
 
 const FRAGMENT = /* glsl */`
-uniform vec3 uColour;
-varying float vAlong;
-varying float vAcross;
-varying float vAlpha;
+uniform sampler2D tView;
+uniform vec2 uFocus;
+uniform float uAspect;
+uniform float uReach;
+uniform float uFringe;
+uniform float uVignette;
+uniform vec3 uBlur;
+varying vec2 vUv;
 
 void main() {
 
-	// Bright at its outer end, nothing at its inner one, and soft across.
-	float alpha = vAlpha * vAlong * vAlong * ( 1.0 - abs( vAcross ) ) * 0.65;
-	if ( alpha < 0.004 ) discard;
-	gl_FragColor = vec4( uColour, alpha );
+	vec2 away = vUv - uFocus;
+	// How far from the vehicle, as a share of the view's height.
+	float r = length( away * vec2( uAspect, 1.0 ) );
+	float smear = uReach * smoothstep( uBlur.x, uBlur.y, r );
+	// Each pixel starts its samples a little differently, so their steps never show as bands.
+	float jitter = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+	vec4 sum = vec4( 0.0 );
+	float weight = 0.0;
+	for ( int i = 0; i < TAPS; i ++ ) {
+
+		float t = ( float( i ) + jitter ) / float( TAPS );
+		float w = 1.0 - 0.6 * t;
+		sum += texture2D( tView, uFocus + away * ( 1.0 - smear * t ) ) * w;
+		weight += w;
+
+	}
+
+	vec4 colour = sum / weight;
+	// Overdrive: red a hair further out than blue at the very edges, as a lens parts them.
+	if ( uFringe > 0.0 ) {
+
+		float part = uFringe * smoothstep( 0.5, 1.1, r );
+		colour.r = mix( colour.r, texture2D( tView, uFocus + away * ( 1.0 + part ) ).r, 0.6 );
+		colour.b = mix( colour.b, texture2D( tView, uFocus + away * ( 1.0 - part ) ).b, 0.6 );
+
+	}
+
+	colour.rgb *= 1.0 - uVignette * smoothstep( 0.45, 1.25, r );
+	gl_FragColor = colour;
 
 }
 `;
 
-// scene: where the lines are drawn. driver: the Driver, whose `motion` and `effects` this sets.
-// toggle: the pause menu's checkbox. touch(): whether this is a touch screen (now).
-export function createScreenFx( { scene, driver, toggle = null, touch = () => false } ) {
+// renderer: what draws the world (render() draws it through the rush). driver: the Driver, whose
+// `motion`, `effects` and `buffet` this sets. toggle: the pause menu's checkbox. touch(): whether
+// this is a touch screen (now).
+export function createScreenFx( { renderer, driver, toggle = null, touch = () => false } ) {
 
 	const reduced = window.matchMedia?.( '(prefers-reduced-motion: reduce)' ) ?? null;
 	let chosen = storage( () => localStorage.getItem( KEY ) ) !== 'off';
 	driver.effects ??= { detail: 1, calm: false };
+	driver.effects.rush = 0;
+	driver.buffet = 0;
 
-	const lines = makeLines();
-	scene.add( lines );
 	const whiteout = document.getElementById( 'whiteout' );
 	// One number for how long the edges flash, here and in the CSS.
 	whiteout?.style.setProperty( '--whiteout-time', `${ WHITEOUT_TIME - 50 }ms` );
-	const lineTint = new Color();
 	let whiteoutTimer;
 	let amount = 0;
-	let clock = 0;
 	let wasSonic = false;
+	let small = false;
+	// The pass, made the first time it's needed: its picture of the view, and a quad over the screen.
+	let pass = null;
+	const size = new Vector2();
 
 	if ( toggle ) toggle.addEventListener( 'change', () => setEnabled( toggle.checked ) );
 	reduced?.addEventListener?.( 'change', apply );
@@ -143,12 +165,34 @@ export function createScreenFx( { scene, driver, toggle = null, touch = () => fa
 
 	}
 
+	function makePass() {
+
+		// The picture is drawn as the screen is: every material, ours with shaders of their own too,
+		// writes the screen's sRGB into it (`isXRRenderTarget` being how three.js is told to), kept as
+		// it's written (plain RGBA8, not a format that would encode it again), smoothed as the screen
+		// is (multisampled). So the pass hands it on unchanged but for the smear.
+		const target = new WebGLRenderTarget( 1, 1, { samples: 4 } );
+		target.texture.colorSpace = SRGBColorSpace;
+		target.texture.internalFormat = 'RGBA8';
+		target.isXRRenderTarget = true;
+		const uniforms = {
+			tView: { value: target.texture }, uFocus: { value: FOCUS }, uAspect: { value: 1 }, uReach: { value: 0 },
+			uFringe: { value: 0 }, uVignette: { value: 0 }, uBlur: { value: [ BLUR.clear, BLUR.edge, 0 ] },
+		};
+		const material = taps => new ShaderMaterial( { uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TAPS: taps }, depthTest: false, depthWrite: false } );
+		const materials = { wide: material( BLUR.taps ), touch: material( BLUR.touchTaps ) };
+		const quad = new Mesh( new PlaneGeometry( 2, 2 ), materials.wide );
+		quad.frustumCulled = false;
+		return { target, uniforms, materials, quad, camera: new OrthographicCamera() };
+
+	}
+
 	return {
 
 		// Each frame: `driving`, whether the view is the driver's (driving or paused).
 		update( dt, driving ) {
 
-			const small = touch();
+			small = touch();
 			driver.effects.detail = small ? TOUCH_DETAIL : 1;
 			const on = driving && driver.active && driver.motion;
 			let want = 0;
@@ -158,33 +202,48 @@ export function createScreenFx( { scene, driver, toggle = null, touch = () => fa
 				const boosting = driver.firing || !! driver.boost || driver.supersonic;
 				const share = Math.abs( driver.speed ) / top;
 				// (Overdrive's view eases out, never quite to nothing.)
-				want = Math.max( boosting ? MathUtils.smoothstep( share, SPEED_LINES.from, SPEED_LINES.full ) : 0, driver.warp > 0.01 ? driver.warp : 0 );
+				want = Math.max( boosting ? MathUtils.smoothstep( share, RUSH.from, RUSH.full ) : 0, driver.warp > 0.01 ? driver.warp : 0 );
 
 			}
 
-			amount += ( want - amount ) * Math.min( 1, dt * ( want > amount ? SPEED_LINES.rise : SPEED_LINES.fall ) );
+			amount += ( want - amount ) * Math.min( 1, dt * ( want > amount ? RUSH.rise : RUSH.fall ) );
 			if ( amount < 0.01 && want < 0.01 ) amount = 0;
-			// Faster as they get thicker.
-			clock += dt * ( 0.6 + amount );
-			lines.visible = amount > 0;
-			lines.material.uniforms.uTime.value = clock;
-			lines.material.uniforms.uAmount.value = amount;
-			lines.geometry.instanceCount = small ? LINES / 2 : LINES;
-			// Near white; in overdrive, as its view widens, a pale wash of the ride's colour (a
-			// rainbow flame's running through the hues).
-			const colour = lines.material.uniforms.uColour.value.copy( LINE_WHITE );
-			const tint = driver.fx?.tint;
-			if ( driver.warp > 0 ) {
-
-				if ( tint ) colour.lerp( lineTint.copy( LINE_WHITE ).lerp( tint, LINE_TINT ), driver.warp );
-				else if ( driver.fx ) colour.lerp( lineTint.setHSL( clock / 1.6 % 1, 0.8, 0.8 ), driver.warp );
-
-			}
+			driver.effects.rush = amount;
+			driver.buffet = on ? amount : 0;
 
 			// Into overdrive: the shock front sweeps out past the edges of the view.
 			const sonic = on && driver.supersonic;
 			if ( sonic && ! wasSonic ) flash( true );
 			wasSonic = sonic;
+
+		},
+
+		// Draw the world: straight to the screen, or through the rush while there is one.
+		render( scene, camera ) {
+
+			if ( amount <= 0 ) {
+
+				renderer.render( scene, camera );
+				return;
+
+			}
+
+			pass ??= makePass();
+			renderer.getDrawingBufferSize( size );
+			if ( pass.target.width !== size.x || pass.target.height !== size.y ) pass.target.setSize( size.x, size.y );
+			const warp = Math.min( 1, Math.max( 0, driver.warp ?? 0 ) );
+			const u = pass.uniforms;
+			u.uAspect.value = size.x / Math.max( 1, size.y );
+			// Eased in, so a little rush is a very little smear.
+			u.uReach.value = amount * amount * BLUR.reach + warp * BLUR.warp;
+			u.uVignette.value = amount * BLUR.vignette;
+			u.uFringe.value = warp * BLUR.fringe;
+			pass.quad.material = small ? pass.materials.touch : pass.materials.wide;
+			const before = renderer.getRenderTarget();
+			renderer.setRenderTarget( pass.target );
+			renderer.render( scene, camera );
+			renderer.setRenderTarget( before );
+			renderer.render( pass.quad, pass.camera );
 
 		},
 
@@ -197,64 +256,37 @@ export function createScreenFx( { scene, driver, toggle = null, touch = () => fa
 
 		},
 
-		// How thick the speed lines are now, 0 to 1.
-		get lines() {
+		// How strong the rush is now, 0 to 1.
+		get rush() {
 
 			return amount;
 
 		},
 
+		// How many samples the smear takes now (none without a rush).
+		get taps() {
+
+			return amount > 0 ? ( small ? BLUR.touchTaps : BLUR.taps ) : 0;
+
+		},
+
 		dispose() {
 
-			scene.remove( lines );
-			lines.geometry.dispose();
-			lines.material.dispose();
+			if ( pass ) {
+
+				pass.target.dispose();
+				pass.quad.geometry.dispose();
+				pass.materials.wide.dispose();
+				pass.materials.touch.dispose();
+				pass = null;
+
+			}
+
 			reduced?.removeEventListener?.( 'change', apply );
 			flash( false );
 
 		},
 
 	};
-
-}
-
-// The lines: a quad each (across it -1 to 1, along it from its inner end -1 to its outer 1),
-// scattered round the middle of the view at random.
-function makeLines() {
-
-	const geometry = new InstancedBufferGeometry();
-	geometry.setIndex( [ 0, 1, 2, 0, 2, 3 ] );
-	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( [ - 1, - 1, 0, 1, - 1, 0, 1, 1, 0, - 1, 1, 0 ] ), 3 ) );
-	const line = new Float32Array( LINES * 4 );
-	for ( let i = 0; i < LINES; i ++ ) {
-
-		// Spread evenly round, give or take, so half of them (a touch screen's) are too.
-		line[ i * 4 ] = ( ( i * 0.618034 ) % 1 + ( Math.random() - 0.5 ) * 0.04 ) * Math.PI * 2;
-		line[ i * 4 + 1 ] = Math.random();
-		line[ i * 4 + 2 ] = 0.9 + Math.random() * 0.9;
-		line[ i * 4 + 3 ] = Math.random();
-
-	}
-
-	geometry.setAttribute( 'aLine', new InstancedBufferAttribute( line, 4 ) );
-	geometry.instanceCount = LINES;
-	const material = new ShaderMaterial( {
-		uniforms: { uTime: { value: 0 }, uAmount: { value: 0 }, uColour: { value: new Color( 0xf4faff ) } },
-		vertexShader: VERTEX,
-		fragmentShader: FRAGMENT,
-		transparent: true,
-		depthTest: false,
-		depthWrite: false,
-		// Turned on the screen, half of them face away.
-		side: DoubleSide,
-	} );
-	const mesh = new Mesh( geometry, material );
-	mesh.name = 'speed-lines';
-	// Placed on the screen by its shader: never culled, never in the way of a ray, drawn last.
-	mesh.frustumCulled = false;
-	mesh.raycast = () => {};
-	mesh.renderOrder = 1000;
-	mesh.visible = false;
-	return mesh;
 
 }

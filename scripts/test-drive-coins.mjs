@@ -64,14 +64,14 @@ describe( 'coins', () => {
 		assert.equal( coinsOf( 4 ), 0 );
 		assert.equal( coinsOf( 1249 ), 249 );
 		assert.equal( coinsOf( NaN ), 0 );
-		assert.equal( DRIVE_PRICE, 2000 );
+		assert.equal( DRIVE_PRICE, 3000 );
 		for ( const item of DECOR ) assert.ok( item.price >= 50 && item.price <= 400, item.id );
 		for ( const look of LOOKS ) assert.ok( look.price >= 100 && look.price <= 400 && look.price % 50 === 0, look.id );
 		assert.equal( lookPrice( 1 ), 100 );
 		assert.equal( lookPrice( 49 ), 400 );
 		assert.ok( LOOKS.length > 10 );
 		assert.equal( itemOf( 'nonsense' ), null );
-		assert.equal( itemOf( EARTH_DRIVE ).price, 2000 );
+		assert.equal( itemOf( EARTH_DRIVE ).price, 3000 );
 
 	} );
 
@@ -187,7 +187,7 @@ describe( 'coins', () => {
 	test( 'bonus Earth drives: held, taken, given back', async () => {
 
 		const base = d1();
-		const me = player( base, 40000 );
+		const me = player( base, 60000 );
 		for ( let i = 0; i < DRIVES_HELD; i ++ ) assert.equal( ( await ask( buyWithCoins, base, { ...me, item: EARTH_DRIVE } ) ).status, 200 );
 		const full = await ask( buyWithCoins, base, { ...me, item: EARTH_DRIVE } );
 		assert.equal( full.body.reason, 'full' );
@@ -200,7 +200,36 @@ describe( 'coins', () => {
 		assert.equal( await takeCoinDrive( base.DB, { ...me, secret: 'q'.repeat( 32 ) }, 6000 ), null );
 		// Spent stays spent: a drive taken is still paid for.
 		await takeCoinDrive( base.DB, me, 7000 );
-		assert.equal( ( await stateOf( base.DB, me.id ) ).coins, 8000 - DRIVES_HELD * DRIVE_PRICE );
+		assert.equal( ( await stateOf( base.DB, me.id ) ).coins, 12000 - DRIVES_HELD * DRIVE_PRICE );
+
+	} );
+
+} );
+
+describe( 'the page\'s balance (src/drive-app/coins.js)', () => {
+
+	test( 'counts everything the Worker counts as earned: the Moon base, storms and course prizes', async () => {
+
+		const stored = new Map();
+		globalThis.localStorage = { getItem: key => stored.get( key ) ?? null, setItem: ( key, value ) => stored.set( key, String( value ) ), removeItem: key => stored.delete( key ) };
+		const answer = { coins: 0, earned: 0, spent: 100, base: 40, storms: 50, prizes: 250, owned: [], drives: 0 };
+		const realFetch = globalThis.fetch;
+		globalThis.fetch = async () => new Response( JSON.stringify( answer ), { status: 200, headers: { 'Content-Type': 'application/json' } } );
+		try {
+
+			const page = await import( '../src/drive-app/coins.js' );
+			assert.ok( await page.refreshCoins( { id: 'CoursePilot', secret: 's'.repeat( 32 ) } ) );
+			const xp = 500 * COIN_XP;
+			assert.equal( page.balance( xp, 'CoursePilot' ), coinsOf( xp ) + 40 + 50 + 250 - 100 );
+			// Kept in the browser for the next load too.
+			assert.equal( JSON.parse( stored.get( 'world-drive.coins' ) ).prizes, 250 );
+
+		} finally {
+
+			globalThis.fetch = realFetch;
+			delete globalThis.localStorage;
+
+		}
 
 	} );
 

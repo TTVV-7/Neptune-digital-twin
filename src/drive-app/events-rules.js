@@ -71,18 +71,21 @@ export function shakeOf( mag, km, seconds ) {
 
 }
 
-// A storm's kind in words, by the NHC's classification and its wind (knots): "Hurricane (Cat 3)",
-// "Tropical Storm", ...
+// A storm's kind in words, by the NHC's classification (or JMA's: TY, SVS) and its wind (knots):
+// "Hurricane (Cat 3)", "Typhoon (Cat 4)", "Tropical Storm", ... (A typhoon's category is the
+// Saffir-Simpson scale's, by its wind, as for a hurricane; JMA's winds are 10-minute ones, a little
+// under the NHC's 1-minute, so it's if anything a step low.)
 export function stormKind( kind, wind ) {
 
-	if ( kind === 'HU' ) {
+	if ( kind === 'HU' || kind === 'TY' ) {
 
 		const cat = wind >= 137 ? 5 : wind >= 113 ? 4 : wind >= 96 ? 3 : wind >= 83 ? 2 : 1;
-		return { word: 'Hurricane', cat };
+		return { word: kind === 'TY' ? 'Typhoon' : 'Hurricane', cat };
 
 	}
 
-	const words = { TS: 'Tropical Storm', TD: 'Tropical Depression', STS: 'Subtropical Storm', SS: 'Subtropical Storm', SD: 'Subtropical Depression', PTC: 'Potential Tropical Cyclone', PC: 'Post-Tropical Cyclone' };
+	// (SVS: JMA's severe tropical storm, worker/drive/earth-events.js's jmaStormsOf.)
+	const words = { SVS: 'Severe Tropical Storm', TS: 'Tropical Storm', TD: 'Tropical Depression', STS: 'Subtropical Storm', SS: 'Subtropical Storm', SD: 'Subtropical Depression', PTC: 'Potential Tropical Cyclone', PC: 'Post-Tropical Cyclone' };
 	return { word: words[ kind ] ?? 'Storm', cat: null };
 
 }

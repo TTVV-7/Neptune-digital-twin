@@ -76,6 +76,9 @@ describe( 'World Drive Discoveries', () => {
 
 			if ( ! localStorage.getItem( 'world-drive.vehicle' ) ) localStorage.setItem( 'world-drive.vehicle', 'go-kart' );
 			localStorage.setItem( 'world-drive.pads', 'off' );
+			// The Moon's meteorite strikes and Mars's weather off (they're the real date's: a boost rush could land mid-test).
+			localStorage.setItem( 'world-drive.moon-strikes', 'off' );
+			localStorage.setItem( 'world-drive.mars-weather', 'off' );
 		// Trick mode on (walls bounce the car off), as the stunt tests were written for; slide mode's own test turns it off.
 		if ( ! localStorage.getItem( 'world-drive.tricks' ) ) localStorage.setItem( 'world-drive.tricks', 'on' );
 			// The approach to a Discovery not yet found, which the dev server leaves off for the
@@ -185,8 +188,38 @@ describe( 'World Drive Discoveries', () => {
 		await book.locator( '.close' ).click();
 		await page.evaluate( () => window.drive.resume() );
 		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 10000 } );
-		// The pointer now names another.
-		await page.waitForFunction( () => ! /Tranquility Base/.test( document.querySelector( '.finds-pointer-label' )?.textContent ?? 'Tranquility Base' ), null, { timeout: 10000 } );
+		// The pointer no longer names it: it names another only within 10 km, and none is that near
+		// Tranquility Base, so it's gone (finds.js's NEAR: a far one isn't pushed at the player).
+		const car = await page.evaluate( () => window.drive.carLatLon );
+		const next = Math.min( ...FINDS_ON.moon.filter( id => id !== BASE_ID ).map( id => distance( car, placeOf( id ), R ) ) );
+		assert.ok( next > 10000, `${ Math.round( next ) } m` );
+		await page.waitForFunction( () => document.querySelector( '.finds-pointer' )?.hidden, null, { timeout: 10000 } );
+		// Within 10 km of one not yet found, it names that one; with the pause menu's switch off, nothing.
+		const near = placeOf( 'moon-apollo-17' );
+		// (Read in the same call: the main loop's next update puts it back where the car really is.)
+		const shown = await page.evaluate( p => {
+
+			window.drive.finds.update( 0.6, { lat: p.lat + 0.1, lon: p.lon, above: 0, flying: false } );
+			const pointer = document.querySelector( '.finds-pointer' );
+			return pointer.hidden ? null : pointer.textContent;
+
+		}, near );
+		assert.match( shown ?? '', /Taurus|Apollo 17/ );
+		await page.evaluate( () => {
+
+			const box = document.querySelector( '#pause .finds-pointer-toggle' );
+			box.checked = false;
+			box.dispatchEvent( new Event( 'change' ) );
+
+		} );
+		assert.equal( await page.evaluate( p => ( window.drive.finds.update( 0.6, { lat: p.lat + 0.1, lon: p.lon, above: 0, flying: false } ), document.querySelector( '.finds-pointer' ).hidden ), near ), true );
+		await page.evaluate( () => {
+
+			const box = document.querySelector( '#pause .finds-pointer-toggle' );
+			box.checked = true;
+			box.dispatchEvent( new Event( 'change' ) );
+
+		} );
 
 	} );
 

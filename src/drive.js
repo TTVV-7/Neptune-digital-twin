@@ -76,6 +76,8 @@ const CAMERA_CLEARANCE = 0.4;
 // The road's buzz through the chase view at the ride's top speed (m the look point moves, 8 m out:
 // about a fifth of a degree), less below it (by the square of the share), none off the ground.
 const ROAD_BUZZ = 0.035;
+// At full boost, the air buffeting the view this much (m at the point it looks at, see placeCamera).
+const BUFFET = 0.03;
 // ...and the chase camera this far outside the vehicle's own box, boom and all. With less room
 // than ROOM behind the vehicle (backed up to a wall) it looks on from above instead.
 const OWN_CLEARANCE = 0.3;
@@ -293,6 +295,15 @@ const SHAKE_DECAY = 6;
 // so the vehicle is seen to fly up and come down. (With no limit, falling 40 m off a bridge left
 // it 10 m above, looking down at a speck.)
 const VIEW_TURN = 180;
+// Free look (lookBy: World Drive's look.js, a mouse dragged or a finger swiped over the view): the
+// view turned round the vehicle by any heading and tilted LOOK_PITCH° down to up, without steering.
+// Let go, it stays where it was put while the vehicle is still (slower than LOOK_STILL m/s, and not
+// a plane), so a stop can be looked round; moving, it waits LOOK_HOLD s and then swings back
+// behind at LOOK_BACK (1/s, most of the way in about a second).
+const LOOK_PITCH = [ - 55, 25 ];
+const LOOK_STILL = 1.5;
+const LOOK_HOLD = 1;
+const LOOK_BACK = 2.5;
 const AIR_CAMERA = 3;
 const AIR_LAG = 3;
 // What a hit says, by how hard it was (m/s into it), and how the HUD shows it (drive-hud.js).
@@ -347,6 +358,7 @@ const SPECS = {
 
 const _origin = new Vector3();
 const _dir = new Vector3();
+const _ahead = new Vector3();
 const _box = new Box3();
 const _size = new Vector3();
 const _target = new Vector3();
@@ -466,6 +478,9 @@ export class Driver {
 		this.hinted = false;
 		this.active = false;
 		this.cameraMode = 'chase';
+		// Free look (lookBy): degrees right of and up from the usual view, whether a drag is on, and
+		// how long since it let go while moving.
+		this.look = { yaw: 0, pitch: 0, held: false, idle: 0 };
 		// How far the chase camera is, as a share of its usual distance: kept between drives.
 		this.chaseZoom = 1;
 		// Machines that aren't driven like a car bring their own controls (see addMachine).
@@ -633,6 +648,55 @@ export class Driver {
 	toggleCamera() {
 
 		this.cameraMode = this.cameraMode === 'chase' ? 'hood' : 'chase';
+		this.resetLook();
+
+	}
+
+	// Free look: the view turned `yaw` degrees more to the right and `pitch` more up (World Drive's
+	// look.js, from a drag or a swipe). It only looks: the vehicle goes on as it was.
+	lookBy( yaw, pitch ) {
+
+		const { look } = this;
+		look.yaw = ( ( look.yaw + yaw ) % 360 + 540 ) % 360 - 180;
+		look.pitch = MathUtils.clamp( look.pitch + pitch, ...LOOK_PITCH );
+		look.idle = 0;
+
+	}
+
+	// A drag looking round begins (true) or lets go (false): while one's on, the view stays put.
+	holdLook( on ) {
+
+		this.look.held = on;
+		this.look.idle = 0;
+
+	}
+
+	// Straight back behind, at once.
+	resetLook() {
+
+		Object.assign( this.look, { yaw: 0, pitch: 0, idle: 0 } );
+
+	}
+
+	// Let go and moving, after LOOK_HOLD s the view swings back behind (see LOOK_PITCH).
+	easeLook( dt ) {
+
+		const { look } = this;
+		if ( ! look.yaw && ! look.pitch ) return;
+		const still = Math.abs( this.speed ) < LOOK_STILL && ! this.aircraft?.on;
+		if ( look.held || still ) {
+
+			look.idle = 0;
+			return;
+
+		}
+
+		look.idle += dt;
+		if ( look.idle < LOOK_HOLD ) return;
+		const keep = Math.exp( - dt * LOOK_BACK );
+		look.yaw *= keep;
+		look.pitch *= keep;
+		if ( Math.abs( look.yaw ) < 0.2 && Math.abs( look.pitch ) < 0.2 ) look.yaw = look.pitch = 0;
 
 	}
 
@@ -792,7 +856,9 @@ export class Driver {
 		this.air = null;
 		this.squash = { value: 0, speed: 0, along: 'hit' };
 		this.shake = 0;
+		this.buffet = 0;
 		this.view = this.heading;
+		this.resetLook();
 		this.landedAt = - Infinity;
 		this.lastTrick = - Infinity;
 		this.scraping = 0;
@@ -3425,9 +3491,16 @@ export class Driver {
 
 	placeCamera( dt ) {
 
-		// With stunts on, the way it looks is eased round after the vehicle (see turnView).
-		const rad = ( this.launch ? this.view : this.heading ) * Math.PI / 180;
+		// With stunts on, the way it looks is eased round after the vehicle (see turnView); and
+		// turned further by a free look (lookBy), round it for the chase camera, as a turn of the head
+		// from the seat or the bonnet (`ahead` the vehicle's own way, `forward` the way it looks).
+		this.easeLook( dt );
+		const { look } = this;
+		const way = this.launch ? this.view : this.heading;
+		const rad = ( way + look.yaw ) * MathUtils.DEG2RAD;
 		const forward = _dir.set( - Math.sin( rad ), 0, Math.cos( rad ) );
+		const ahead = _ahead.set( - Math.sin( way * MathUtils.DEG2RAD ), 0, Math.cos( way * MathUtils.DEG2RAD ) );
+		const tilt = Math.tan( look.pitch * MathUtils.DEG2RAD );
 		const base = enuToLocal( this.east, this.north, this.y, _origin );
 		const { cab } = this;
 		// The height the cameras frame: the vehicle's, or where its box is mostly boom or mast (a
@@ -3442,14 +3515,16 @@ export class Driver {
 			// At the driver's eyes, turned and tilted with the vehicle, looking down the road ahead.
 			const { pivot } = this.entry;
 			pivot.localToWorld( this.camera.position.copy( this.cabEye ) );
-			pivot.localToWorld( _look.set( 0, - 1.4, - 10 ).divideScalar( pivot.scale.x ).add( this.cabEye ) );
+			const turn = look.yaw * MathUtils.DEG2RAD;
+			pivot.localToWorld( _look.set( 10 * Math.sin( turn ), - 1.4 + 10 * tilt, - 10 * Math.cos( turn ) ).divideScalar( pivot.scale.x ).add( this.cabEye ) );
 
 		} else if ( this.cameraMode === 'hood' ) {
 
-			_target.copy( base ).addScaledVector( forward, this.length * 0.15 ).setY( base.y + height * 0.8 );
+			_target.copy( base ).addScaledVector( ahead, this.length * 0.15 ).setY( base.y + height * 0.8 );
 			this.camera.position.copy( _target );
 			this.pullInFront( _eye.copy( base ).setY( base.y + height * 0.8 ), this.camera.position );
-			_look.copy( base ).addScaledVector( forward, 8 ).setY( base.y + height * 0.6 );
+			_look.copy( this.camera.position ).addScaledVector( forward, 8 );
+			_look.y += height * - 0.2 + 8 * tilt;
 
 		} else {
 
@@ -3461,7 +3536,10 @@ export class Driver {
 			const reach = Math.min( 5, 1.5 + this.length );
 			const lift = Math.min( 2.5, 0.6 + this.length * 0.4 ) * this.chaseZoom * pull;
 			const back = this.rear + ( this.length * 0.3 + reach ) * this.chaseZoom * pull;
-			_target.copy( base ).addScaledVector( forward, - back ).setY( base.y + height + lift );
+			// A free look up or down swings it round below or above, as far out (no lower than
+			// just off the ground under the vehicle), and looks that much higher or lower past it.
+			const swing = - look.pitch * MathUtils.DEG2RAD;
+			_target.copy( base ).addScaledVector( forward, - back * Math.cos( swing ) ).setY( Math.max( base.y + 0.4, base.y + height + lift + back * Math.sin( swing ) ) );
 			_eye.copy( base ).setY( base.y + height * 0.8 );
 			this.clearView( _eye, _target, base, lift );
 			// It moves with the vehicle and eases round after it as it turns, so it doesn't fall
@@ -3482,7 +3560,7 @@ export class Driver {
 			this.camera.position.lerp( _target, 1 - Math.exp( - dt * 6 ) );
 			if ( thrown ) this.camera.position.y = MathUtils.clamp( was + ( _target.y - was ) * ( 1 - Math.exp( - dt * AIR_CAMERA ) ), _target.y - AIR_LAG, _target.y + AIR_LAG );
 			this.keepOut( _eye, this.camera.position );
-			_look.copy( base ).addScaledVector( forward, 8 ).setY( base.y + height * 0.6 );
+			_look.copy( base ).addScaledVector( forward, 8 ).setY( base.y + height * 0.6 + ( look.pitch > 0 ? 8 * tilt : 0 ) );
 
 		}
 
@@ -3502,6 +3580,16 @@ export class Driver {
 			const share = Math.min( 1.3, Math.abs( this.speed ) / ( this.spec.topSpeed / KMH ) );
 			const buzz = ROAD_BUZZ * share * share;
 			if ( buzz > 1e-4 ) _look.y += ( Math.sin( this.clock * 31 ) + 0.6 * Math.sin( this.clock * 19 + 2 ) ) * buzz;
+
+		}
+
+		// Rushing along at full boost (`buffet`, 0 to 1, as screen-fx.js sets it), the air buffets the
+		// view: slow and slight, never a rattle.
+		if ( this.motion && this.buffet > 0.01 ) {
+
+			const b = BUFFET * this.buffet;
+			_look.x += ( Math.sin( this.clock * 13.1 ) + 0.5 * Math.sin( this.clock * 29.7 + 1 ) ) * b;
+			_look.y += ( Math.sin( this.clock * 11.3 + 2 ) + 0.5 * Math.sin( this.clock * 23.9 ) ) * b * 0.8;
 
 		}
 

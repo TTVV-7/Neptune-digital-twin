@@ -189,6 +189,9 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 	const parts = {};
 	// Whether the weather has the light dimmed (clear puts it back).
 	let dimmed = false;
+	// How much of the sun gets through to where the car is (0..1): none under a cloud's shadow, for
+	// the car's own shadow (drive-sun-shadow.js).
+	let direct = 1;
 
 	async function ask( car ) {
 
@@ -307,7 +310,9 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		if ( driver.entry?.pivot ) {
 
 			const at = driver.entry.pivot.getWorldPosition( _car );
-			sun = MathUtils.lerp( 1, sunAt( shadowAt( at.x, at.z, g.cover, [ ground.wOffset.value.x, ground.wOffset.value.y ] ), g.shadow ), shown );
+			const shade = shadowAt( at.x, at.z, g.cover, [ ground.wOffset.value.x, ground.wOffset.value.y ] );
+			sun = MathUtils.lerp( 1, sunAt( shade, g.shadow ), shown );
+			direct = 1 - shown * shade;
 
 		}
 
@@ -463,6 +468,7 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 
 		shown = 0;
 		look = null;
+		direct = 1;
 		ground.wShade.value.set( 0, 0, 0, 1 );
 		ground.wTint.value.set( 1, 1, 1 );
 		if ( ! parts.dome ) return;
@@ -505,6 +511,11 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 		get answer() {
 
 			return answer;
+
+		},
+		get direct() {
+
+			return direct;
 
 		},
 		get look() {

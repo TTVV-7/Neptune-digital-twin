@@ -254,7 +254,7 @@ describe( 'World Drive on Mercury', () => {
 		assert.deepEqual( { ...here, gravity: 0, above: 0 }, {
 			world: 'mercury', place: 'mercury', name: 'Go-kart', gravity: 0, water: null, none: true, dry: { level: null, dry: true }, sea: false,
 			above: 0, stars: true, sky: null, inSky: null, air: false, rules: 0.9, haze: 0, hazeHalf: 0, dust: 0xa59d92,
-			grounds: [ 'mercury-terrain', 'hardware-colliders', 'boulder-colliders' ], body: true,
+			grounds: [ 'mercury-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders' ], body: true,
 		} );
 		// NASA's credit, not Google's.
 		assert.equal( await page.locator( '#attribution' ).isVisible(), false );

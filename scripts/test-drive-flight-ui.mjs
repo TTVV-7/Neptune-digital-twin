@@ -125,10 +125,10 @@ describe( 'World Drive: the plane\'s stick on a phone', () => {
 		await stick( page ).waitFor( { state: 'visible', timeout: 10000 } );
 		await page.waitForTimeout( 1500 );
 		for ( const button of [ '.left', '.right', '.drift', '.fly' ] ) assert.ok( await page.locator( `.dhud .dhud-touch ${ button }` ).isHidden(), `${ button } gives way to the stick` );
-		// BOOST (the plane's boost, B), FLIP (a loop, Z) and ROLL stay (2026-12-12).
+		// BOOST (the plane's boost, B) and ROLL stay; flips are the stick's own (STICK_FLIP), no button.
 		assert.equal( ( await page.locator( '.dhud .dhud-touch .booster' ).textContent() ).trim(), 'BOOST' );
 		assert.ok( await page.locator( '.dhud .dhud-touch .booster' ).isVisible() );
-		assert.ok( await page.locator( '.dhud .dhud-touch .flip' ).isVisible() );
+		assert.equal( await page.locator( '.dhud .dhud-touch .flip' ).count(), 0 );
 		assert.equal( ( await page.locator( '.dhud .dhud-touch .reset' ).textContent() ).trim(), 'ROLL' );
 		await page.screenshot( SHOTS ? { path: join( SHOTS, 'flight-stick.png' ) } : {} );
 		const heading = await page.evaluate( () => window.drive.driver.heading );

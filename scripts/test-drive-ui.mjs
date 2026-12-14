@@ -336,6 +336,13 @@ describe( 'World Drive, desktop', () => {
 		assert.equal( await page.locator( '.search-status' ).isVisible(), false );
 		await flown( page );
 
+		// Degrees, minutes and seconds pasted from Wikipedia too (the search turns away ′ and ″).
+		await input.fill( '37°14′0″N 115°48′30″W' );
+		await input.press( 'Enter' );
+		assert.equal( page.searches.length, asked, 'coordinates went to the search' );
+		await page.waitForFunction( () => window.drive.panel.pinned?.name === '37.2333° N, 115.8083° W' );
+		await flown( page );
+
 		// A bridge found by the search starts on its deck, like the bridges among the spots.
 		await input.fill( 'Golden Gate' );
 		await input.press( 'Enter' );
@@ -1515,7 +1522,7 @@ describe( 'World Drive boosts: supersonic and boost pads', () => {
 } );
 
 // The boost and driving effects: each moment's burst (drive-bursts.js and each style's own), the
-// body leaning (drive.js), the camera's jolts, speed lines and overdrive's white edges
+// body leaning (drive.js), the camera's jolts, the rush at full boost and overdrive's white edges
 // (screen-fx.js), the gauge pulsing and flashing (drive-hud.js), and the pause menu's "Camera
 // effects" switch, with a visitor's ask for less motion. Stepped by the test, a frame at a time.
 function effects( style ) {
@@ -2204,7 +2211,7 @@ describe( 'World Drive boost and driving effects', () => {
 
 	} );
 
-	test( 'boosting: speed lines thicken with the speed, overdrive flashes the edges of the view white, and the gauge pulses full, flashes run dry and fills up from a pad', async () => {
+	test( 'boosting: the rush (the edges of the view smearing outwards, a buffet, the wind swelling) grows with the speed, overdrive flashes the edges of the view white, and the gauge pulses full, flashes run dry and fills up from a pad', async () => {
 
 		await page.evaluate( () => window.untilFrame = ( done, most = 600 ) => new Promise( resolve => {
 
@@ -2215,17 +2222,20 @@ describe( 'World Drive boost and driving effects', () => {
 		} ) );
 		const run = await page.evaluate( async () => {
 
-			const { driver: d, screenFx, scene, pads } = window.drive;
-			const lines = scene.getObjectByName( 'speed-lines' );
+			const { driver: d, screenFx, pads } = window.drive;
 			const bar = document.querySelector( '#hud .dhud-boost' );
 			const whiteout = document.getElementById( 'whiteout' );
-			// The lines' colour, as a hex number, and their near white.
-			const { uColour } = lines.material.uniforms;
-			const lineWhite = new uColour.value.constructor( 0xf4faff ).getHex();
+			// How strong the rush is, and whether the world's drawn through it (with its buffet and the
+			// wind's swell, which follow it).
+			const lines = { get visible() {
+
+				return screenFx.taps > 0 && d.buffet > 0 && d.effects.rush === screenFx.rush;
+
+			} };
 			const top = d.spec.topSpeed / 3.6 * 2;
 			for ( const code of [ ...d.keys ] ) d.release( code );
 			const out = {};
-			// Driving at 80 km/h, no lines.
+			// Driving at 80 km/h, no rush.
 			// (Overdrive's view, from the tests before, eases out: it's put straight.)
 			Object.assign( d, { east: 0, north: 0, heading: 0, course: 0, view: 0, speed: 80 / 3.6, gauge: 1, firing: false, boost: null, supersonic: false, nearTop: 0, warp: 0 } );
 			const hold = speed => () => {
@@ -2235,8 +2245,8 @@ describe( 'World Drive boost and driving effects', () => {
 
 			};
 			await window.untilFrame( () => ( hold( 80 / 3.6 )(), false ), 20 );
-			await window.untilFrame( () => ( hold( 80 / 3.6 )(), screenFx.lines === 0 ), 120 );
-			out.cruising = { lines: screenFx.lines, shown: lines.visible, ready: bar.classList.contains( 'ready' ), pulse: getComputedStyle( bar.querySelector( '.dhud-bar' ) ).animationName };
+			await window.untilFrame( () => ( hold( 80 / 3.6 )(), screenFx.rush === 0 ), 120 );
+			out.cruising = { lines: screenFx.rush, shown: lines.visible, ready: bar.classList.contains( 'ready' ), pulse: getComputedStyle( bar.querySelector( '.dhud-bar' ) ).animationName };
 			// Boosting at 70 % of the booster's top, then at its top: thicker.
 			d.firing = true;
 			await window.untilFrame( () => {
@@ -2246,8 +2256,7 @@ describe( 'World Drive boost and driving effects', () => {
 				return false;
 
 			}, 30 );
-			out.boosting = { lines: Math.round( screenFx.lines * 100 ) / 100, shown: lines.visible };
-			out.boostingWhite = uColour.value.getHex() === lineWhite;
+			out.boosting = { lines: Math.round( screenFx.rush * 100 ) / 100, shown: lines.visible };
 			let white = false;
 			let shock = null;
 			await window.untilFrame( () => {
@@ -2260,11 +2269,8 @@ describe( 'World Drive boost and driving effects', () => {
 				return d.supersonic && white;
 
 			} );
-			out.overdrive = { lines: Math.round( screenFx.lines * 100 ) / 100, white, supersonic: d.supersonic };
+			out.overdrive = { lines: Math.round( screenFx.rush * 100 ) / 100, white, supersonic: d.supersonic };
 			out.shock = shock;
-			// A moment into overdrive the lines have a wash of the ride's colour.
-			await window.untilFrame( () => ( hold( top )(), d.gauge = 0.9, false ), 20 );
-			out.overdriveTinted = uColour.value.getHex() !== lineWhite;
 			// Run dry: the gauge flashes.
 			d.gauge = 0.004;
 			let empty = false;
@@ -2285,21 +2291,20 @@ describe( 'World Drive boost and driving effects', () => {
 
 			}, 200 );
 			out.refill = refill;
-			// Slowed right down: the lines go.
-			await window.untilFrame( () => ( d.speed = 5, screenFx.lines === 0 ), 300 );
-			out.slow = { lines: screenFx.lines, shown: lines.visible };
+			// Slowed right down: the rush goes, and the world is drawn straight to the screen again.
+			await window.untilFrame( () => ( d.speed = 5, screenFx.rush === 0 ), 300 );
+			out.slow = { lines: screenFx.rush, shown: lines.visible };
 			d.gauge = 1;
 			await window.untilFrame( () => bar.classList.contains( 'ready' ), 60 );
 			out.full = { ready: bar.classList.contains( 'ready' ), pulse: getComputedStyle( bar.querySelector( '.dhud-bar' ) ).animationName };
 			return out;
 
 		} );
-		console.log( 'speed lines and the gauge:', JSON.stringify( run ) );
+		console.log( 'the rush and the gauge:', JSON.stringify( run ) );
 		assert.deepEqual( run.cruising, { lines: 0, shown: false, ready: true, pulse: 'dhud-ready' } );
 		assert.ok( run.boosting.lines > 0.2 && run.boosting.shown, JSON.stringify( run.boosting ) );
 		assert.ok( run.overdrive.supersonic && run.overdrive.white && run.overdrive.lines > run.boosting.lines, JSON.stringify( run.overdrive ) );
-		// Near white boosting; tinted in overdrive, whose edges sweep a shock front in the ride's colour.
-		assert.ok( run.boostingWhite && run.overdriveTinted, JSON.stringify( run ) );
+		// Overdrive's edges sweep a shock front in the ride's colour.
 		assert.ok( run.shock?.animation === 'shockfront' && /^#[0-9a-f]{6}$/.test( run.shock.sonic ), JSON.stringify( run.shock ) );
 		assert.deepEqual( run.dry, { empty: true, firing: false } );
 		assert.match( run.refill ?? '', /width/ );
@@ -2639,7 +2644,7 @@ describe( 'World Drive boost and driving effects', () => {
 
 	} );
 
-	test( 'the pause menu\'s "Camera effects" switch turns off the jolts, shakes, speed lines and white edges, kept across a reload, and on again', async () => {
+	test( 'the pause menu\'s "Camera effects" switch turns off the jolts, shakes, the rush and white edges, kept across a reload, and on again', async () => {
 
 		await page.keyboard.press( 'Escape' );
 		await page.locator( '#pause' ).waitFor();
@@ -2666,7 +2671,7 @@ describe( 'World Drive boost and driving effects', () => {
 				if ( d.north > 800 ) d.north -= 1000;
 				out.punch = Math.max( out.punch, Math.abs( d.punch ) );
 				out.nod = Math.max( out.nod, Math.abs( d.jolts.nod.value ) );
-				out.lines = Math.max( out.lines, screenFx.lines );
+				out.lines = Math.max( out.lines, screenFx.rush );
 				out.white ||= document.getElementById( 'whiteout' ).classList.contains( 'on' );
 				return d.supersonic && false;
 
@@ -2703,7 +2708,7 @@ describe( 'World Drive boost and driving effects', () => {
 
 	} );
 
-	test( 'asking for less motion: no jolts, shakes, speed lines or white edges whatever the switch says, fewer flashes, a steady gauge', async () => {
+	test( 'asking for less motion: no jolts, shakes, rush or white edges whatever the switch says, fewer flashes, a steady gauge', async () => {
 
 		const calm = await newPage( { reducedMotion: 'reduce' } );
 		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
@@ -2774,7 +2779,7 @@ describe( 'World Drive boost and driving effects', () => {
 					d.speed = top;
 					if ( d.north > 800 ) d.north -= 1000;
 					out.punch = Math.max( out.punch, Math.abs( d.punch ) );
-					out.lines = Math.max( out.lines, screenFx.lines );
+					out.lines = Math.max( out.lines, screenFx.rush );
 					out.white ||= document.getElementById( 'whiteout' ).classList.contains( 'on' );
 					return false;
 
@@ -2910,7 +2915,7 @@ describe( 'World Drive boost and driving effects', () => {
 
 	} );
 
-	test( 'on a phone, the bursts are thinner and there are half as many speed lines', async () => {
+	test( 'on a phone, the bursts are thinner and the rush takes fewer samples', async () => {
 
 		const phone = await newPage( { viewport: { width: 390, height: 844 }, touch: true } );
 		// Every handle at once, as before the tool bar (tools.js), for what's tested here.
@@ -2923,15 +2928,15 @@ describe( 'World Drive boost and driving effects', () => {
 			await phone.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 60000 } );
 			const run = await phone.evaluate( async () => {
 
-				const { driver: d, scene } = window.drive;
+				const { driver: d, screenFx } = window.drive;
 				for ( const code of [ ...d.keys ] ) d.release( code );
 				Object.assign( d, { east: 0, north: 0, heading: 0, course: 0, view: 0, speed: d.spec.topSpeed / 3.6 * 1.6, gauge: 1, firing: false, boost: null } );
 				d.press( 'KeyB' );
 				await new Promise( resolve => setTimeout( resolve, 600 ) );
-				return { detail: d.effects.detail, lines: scene.getObjectByName( 'speed-lines' ).geometry.instanceCount, shown: scene.getObjectByName( 'speed-lines' ).visible };
+				return { detail: d.effects.detail, taps: screenFx.taps, shown: screenFx.rush > 0 };
 
 			} );
-			assert.deepEqual( run, { detail: 0.6, lines: 24, shown: true } );
+			assert.deepEqual( run, { detail: 0.6, taps: 6, shown: true } );
 			await shot( phone, 'effects-phone' );
 			assert.deepEqual( phone.errors, [] );
 
