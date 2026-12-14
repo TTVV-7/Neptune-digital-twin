@@ -136,13 +136,23 @@ export function withArt( id, build, dress ) {
 // bodywork is in, and its wheels' `spinners`, each { spinner, front, side }): its art's body in place
 // of the shell's meshes (straight in it, where the Garage's decals go), and its wheels in the
 // spinners. What else is in the shell as a group (its driver, a steering wheel, anything that moves)
-// stays.
+// stays. Its `swaps` ({ group, name }) are other moving parts, each filled with the art's part by
+// that name (at the group's pivot).
 export function dressShell( ride, art ) {
 
-	const { shell, spinners } = ride.userData.parts ?? {};
+	const { shell, spinners, swaps } = ride.userData.parts ?? {};
 	const body = partOf( art, 'body' );
 	if ( ! shell || ! body ) return;
 	for ( const { spinner, front, side } of spinners ?? [] ) fillWheel( spinner, art, front ? 'wheel_front' : 'wheel_rear', side );
+	for ( const { group, name } of swaps ?? [] ) {
+
+		const part = partOf( art, name );
+		if ( ! part ) continue;
+		empty( group );
+		group.add( part );
+
+	}
+
 	empty( shell, shell.children.filter( child => ! child.isMesh ) );
 	shell.add( body );
 	shell.updateMatrixWorld( true );
