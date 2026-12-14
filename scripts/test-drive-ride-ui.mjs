@@ -308,7 +308,7 @@ describe( 'World Drive: ride mode', () => {
 		await page.waitForFunction( () => document.querySelectorAll( '#ride-mode .route' ).length >= 4 );
 		// Free ride first, then the routes, each with its distance and climb; the roads credited.
 		const names = await page.locator( '#ride-mode .route b' ).allTextContents();
-		assert.deepEqual( names.slice( 0, 4 ), [ 'Free ride, right here', 'Twin Peaks', 'Golden Gate to Hawk Hill', 'Flagstaff Mountain' ] );
+		assert.deepEqual( names, [ 'Free ride, right here', 'Twin Peaks', 'Golden Gate to Hawk Hill', 'Lions Gate Bridge', 'Cypress Mountain', 'Flagstaff Mountain' ] );
 		assert.match( await page.locator( '#ride-mode .route[data-id="twin-peaks"] .facts' ).textContent(), /San Francisco · 3\.0 km · \d+ m up/ );
 		assert.match( await page.locator( '#ride-mode .credit' ).textContent(), /OpenStreetMap/ );
 		await page.locator( '#ride-mode .route[data-id="golden-gate-hawk-hill"]' ).click();

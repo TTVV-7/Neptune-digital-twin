@@ -35,6 +35,18 @@ export const ROUTES = [
 		via: [ [ 37.80800, -122.47665 ], [ 37.82854, -122.47972 ], [ 37.83324, -122.48349 ], [ 37.82952, -122.48692 ], [ 37.83337, -122.49431 ], [ 37.82699, -122.49927 ] ],
 	},
 	{
+		id: 'lions-gate', name: 'Lions Gate Bridge', place: 'Vancouver', osm: 'Vancouver', dem: 'N49_00_W124_00',
+		blurb: 'From the West End through Stanley Park, up the causeway and over the Lions Gate Bridge to the North Shore.',
+		via: [ [ 49.29633, - 123.13605 ], [ 49.30920, - 123.14393 ], [ 49.31200, - 123.14159 ], [ 49.32376, - 123.13081 ] ],
+	},
+	{
+		id: 'cypress', name: 'Cypress Mountain', place: 'West Vancouver', osm: 'Vancouver', dem: 'N49_00_W124_00',
+		// Its hairpins are cut into a steep, wooded slope, as Flagstaff's are.
+		ease: 250,
+		blurb: 'Vancouver\'s big climb: Cypress Bowl Road from the highway up to the ski hill, the city and the sea below.',
+		via: [ [ 49.34984, - 123.22397 ], [ 49.35168, - 123.20437 ], [ 49.35995, - 123.21109 ], [ 49.39276, - 123.20077 ] ],
+	},
+	{
 		id: 'flagstaff', name: 'Flagstaff Mountain', place: 'Boulder, Colorado', osm: 'Boulder', dem: 'N39_00_W106_00',
 		blurb: 'Boulder\'s famous climb: Flagstaff Road from Baseline, hairpins and all, up past Realization Point.',
 		// Its hairpins are cut into a steep slope, where the 30 m map mixes in the slope beside them.

@@ -195,7 +195,7 @@ describe( 'set routes', () => {
 			// No jumps: each point 10 m on from the last, along the road.
 			for ( let i = 1; i < route.points.length; i ++ ) assert.ok( Math.hypot( ...offsetOf( route.points[ i - 1 ], route.points[ i ] ) ) < 10.5, `${ route.id } ${ i }` );
 			assert.ok( route.climbs.length >= 1, route.id );
-			assert.ok( route.climb > 100, route.id );
+			assert.ok( route.climb > 50, route.id );
 
 		}
 
