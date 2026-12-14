@@ -1,5 +1,51 @@
 [
 	{
+		"id": "chopper",
+		"file": "chopper.glb",
+		"thumb": "thumbs/chopper.webp",
+		"dimensions": {
+			"length": 2.6,
+			"width": 0.7,
+			"height": 1.32
+		},
+		"wheels": [
+			{
+				"name": "wheel-front",
+				"at": [
+					0,
+					0.33,
+					-0.97
+				],
+				"radius": 0.33,
+				"steers": true
+			},
+			{
+				"name": "wheel-rear",
+				"at": [
+					0,
+					0.32,
+					0.98
+				],
+				"radius": 0.32,
+				"steers": false
+			}
+		],
+		"paintable": false,
+		"bike": true,
+		"triangles": 57178,
+		"sizeKB": 409,
+		"source": {
+			"site": "Sketchfab",
+			"id": "d410e165548c4b2eaf548ccb7bed3d27",
+			"url": "https://sketchfab.com/3d-models/chopper-motorcycle-d410e165548c4b2eaf548ccb7bed3d27",
+			"title": "Chopper Motorcycle",
+			"author": "Jawa",
+			"authorUrl": "https://sketchfab.com/HELLBRAD",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "cyber-muscle",
 		"file": "cyber-muscle.glb",
 		"thumb": "thumbs/cyber-muscle.webp",
@@ -65,6 +111,99 @@
 		}
 	},
 	{
+		"id": "delivery-moped",
+		"file": "delivery-moped.glb",
+		"thumb": "thumbs/delivery-moped.webp",
+		"dimensions": {
+			"length": 1.8,
+			"width": 0.77,
+			"height": 1.29
+		},
+		"wheels": [
+			{
+				"name": "wheel-rear",
+				"at": [
+					0,
+					0.22,
+					0.55
+				],
+				"radius": 0.22,
+				"steers": false
+			},
+			{
+				"name": "wheel-front",
+				"at": [
+					0,
+					0.22,
+					-0.68
+				],
+				"radius": 0.22,
+				"steers": true
+			}
+		],
+		"paintable": false,
+		"bike": true,
+		"triangles": 3874,
+		"sizeKB": 49,
+		"source": {
+			"site": "Sketchfab",
+			"id": "9ff4f6bed1484a6c9f274323930f5124",
+			"url": "https://sketchfab.com/3d-models/delivery-scooter-9ff4f6bed1484a6c9f274323930f5124",
+			"title": "Delivery Scooter",
+			"author": "manojkmpr",
+			"authorUrl": "https://sketchfab.com/manojkmpr",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"extraCredit": "Made by sreeranj"
+		}
+	},
+	{
+		"id": "dirt-bike",
+		"file": "dirt-bike.glb",
+		"thumb": "thumbs/dirt-bike.webp",
+		"dimensions": {
+			"length": 2.2,
+			"width": 1.13,
+			"height": 1.3
+		},
+		"wheels": [
+			{
+				"name": "wheel-rear",
+				"at": [
+					0,
+					0.36,
+					0.74
+				],
+				"radius": 0.36,
+				"steers": false
+			},
+			{
+				"name": "wheel-front",
+				"at": [
+					0,
+					0.36,
+					-0.74
+				],
+				"radius": 0.36,
+				"steers": true
+			}
+		],
+		"paintable": false,
+		"bike": true,
+		"triangles": 42681,
+		"sizeKB": 448,
+		"source": {
+			"site": "Sketchfab",
+			"id": "5bb654aed341477b8878f1e2ffd6fcd2",
+			"url": "https://sketchfab.com/3d-models/enduro-bike-5bb654aed341477b8878f1e2ffd6fcd2",
+			"title": "Enduro bike",
+			"author": "Zaborchik",
+			"authorUrl": "https://sketchfab.com/Zaborchik",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "dune-buggy",
 		"file": "dune-buggy.glb",
 		"thumb": "thumbs/dune-buggy.webp",
@@ -125,6 +264,52 @@
 			"title": "Dune Buggy 'jump'",
 			"author": "XP_Frost",
 			"authorUrl": "https://sketchfab.com/XP_Frost",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "e-scooter",
+		"file": "e-scooter.glb",
+		"thumb": "thumbs/e-scooter.webp",
+		"dimensions": {
+			"length": 1.85,
+			"width": 0.86,
+			"height": 1.33
+		},
+		"wheels": [
+			{
+				"name": "wheel-rear",
+				"at": [
+					0,
+					0.22,
+					0.67
+				],
+				"radius": 0.22,
+				"steers": false
+			},
+			{
+				"name": "wheel-front",
+				"at": [
+					0,
+					0.22,
+					-0.7
+				],
+				"radius": 0.22,
+				"steers": true
+			}
+		],
+		"paintable": false,
+		"bike": true,
+		"triangles": 29622,
+		"sizeKB": 741,
+		"source": {
+			"site": "Sketchfab",
+			"id": "10b9de37b8254611b1ccc3765759611f",
+			"url": "https://sketchfab.com/3d-models/piggo-electric-motorbike-10b9de37b8254611b1ccc3765759611f",
+			"title": "Piggo Electric - Motorbike",
+			"author": "RayznGames",
+			"authorUrl": "https://sketchfab.com/Rayzngames",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
@@ -852,6 +1037,52 @@
 			"title": "Stylized low-poly retro sports car",
 			"author": "Serg_Stark...",
 			"authorUrl": "https://sketchfab.com/Serg_str",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "sport-bike",
+		"file": "sport-bike.glb",
+		"thumb": "thumbs/sport-bike.webp",
+		"dimensions": {
+			"length": 2.05,
+			"width": 0.56,
+			"height": 1.06
+		},
+		"wheels": [
+			{
+				"name": "wheel-rear",
+				"at": [
+					0,
+					0.31,
+					0.72
+				],
+				"radius": 0.31,
+				"steers": false
+			},
+			{
+				"name": "wheel-front",
+				"at": [
+					0,
+					0.3,
+					-0.72
+				],
+				"radius": 0.3,
+				"steers": true
+			}
+		],
+		"paintable": false,
+		"bike": true,
+		"triangles": 10473,
+		"sizeKB": 632,
+		"source": {
+			"site": "Sketchfab",
+			"id": "48581e4c3ca14d25bca7cdff42db9ef3",
+			"url": "https://sketchfab.com/3d-models/superbike-low-poly-downloadable-48581e4c3ca14d25bca7cdff42db9ef3",
+			"title": "Superbike Low Poly (Downloadable)",
+			"author": "rhcreations",
+			"authorUrl": "https://sketchfab.com/rhcreations",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}

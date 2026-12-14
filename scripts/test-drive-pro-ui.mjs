@@ -62,6 +62,7 @@ const RIDES = [ 'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Luna
 const CARS = [
 	'Muscle car', 'Golf cart', 'Tuk-tuk', 'Ice-cream van', 'Lawn tractor', 'Retro wedge', 'Formula racer',
 	'Neon racer', 'Night cruiser', 'Dune buggy', 'Farm truck', 'Police cruiser', 'Hypercar', 'Cyber muscle',
+	'Sport bike', 'Chopper', 'Dirt bike', 'Delivery moped', 'Scooter',
 ];
 const LEVEL_CARS = CARS.slice( 1, 7 );
 const PASS_CARS = CARS.slice( 7 );
@@ -2482,6 +2483,8 @@ describe( 'The Garage on a phone', () => {
 
 // The small odd cars, shorter than a car (see the size check).
 const SMALL = [ 'golf-cart', 'tuk-tuk', 'lawn-tractor' ];
+// The two-wheelers (add-drive-car.mjs's --bike), a motorbike's size and narrow.
+const BIKES = [ 'sport-bike', 'chopper', 'dirt-bike', 'delivery-moped', 'e-scooter' ];
 // How to tell a car's front from its back (its front axle is the one at -z, see add-drive-car.mjs),
 // each by something that turns round with the car: narrower, the steering axle's track narrower
 // than the rear's; smaller, its tyres smaller; short-nose, the front overhang (nose to front axle)
@@ -2495,6 +2498,10 @@ const FACTS = {
 	'long-nose': car => overhangs( car ).front > overhangs( car ).rear * 1.15,
 	lone: car => car.wheels.filter( w => w.steers ).length === 1,
 	'tail-high': car => car.peak > 0.1 * car.dimensions.length,
+	// A two-wheeler's handlebars or screen, its highest point, ahead of the middle (nose-high), or a
+	// chopper's tall bars just behind it, the fork reaching far out ahead (peak-behind).
+	'nose-high': car => car.peak < - 0.05 * car.dimensions.length,
+	'peak-behind': car => car.peak > 0.02 * car.dimensions.length,
 };
 const FACING = {
 	'dune-buggy': [ 'narrower' ],
@@ -2506,6 +2513,12 @@ const FACING = {
 	'formula-racer': [ 'long-nose', 'tail-high' ],
 	hypercar: [ 'narrower', 'long-nose', 'tail-high' ],
 	'cyber-muscle': [ 'narrower', 'short-nose' ],
+	// The two-wheelers, by where they're highest (their wheels fill their length, so no overhangs).
+	'sport-bike': [ 'nose-high' ],
+	chopper: [ 'peak-behind' ],
+	'dirt-bike': [ 'nose-high' ],
+	'delivery-moped': [ 'nose-high' ],
+	'e-scooter': [ 'nose-high' ],
 };
 
 function overhangs( car ) {
@@ -2580,6 +2593,17 @@ describe( 'World Drive\'s cars', () => {
 			// A car's size; the small odd ones (the golf cart, the tuk-tuk, the lawn tractor) shorter,
 			// and the ice-cream van taller, its cone standing on its roof.
 			const { length, width, height } = car.dimensions;
+			if ( BIKES.includes( car.id ) ) {
+
+				// A two-wheeler: a motorbike's size, its front wheel (at -z) steering, both in the middle.
+				assert.ok( car.bike && length >= 1.6 && length <= 2.8 && width < 1.2 && height < 1.6, `${ car.id } ${ JSON.stringify( car.dimensions ) }` );
+				assert.deepEqual( car.wheels.map( wheel => [ wheel.steers, Math.sign( wheel.at[ 2 ] ), Math.abs( wheel.at[ 0 ] ) < 0.1 ] ).sort(), [ [ false, 1, true ], [ true, - 1, true ] ], car.id );
+				car.peak = await peakOf( new URL( car.file, folder ) );
+				for ( const fact of FACING[ car.id ] ) assert.ok( FACTS[ fact ]( car ), `${ car.id } faces the wrong way: not ${ fact } (${ JSON.stringify( { wheels: car.wheels, peak: car.peak } ) })` );
+				continue;
+
+			}
+
 			assert.ok( length >= ( SMALL.includes( car.id ) ? 1.9 : 3.4 ) && length <= 5.2 && width < 3.2 && height < ( car.id === 'ice-cream-van' ? 3.8 : 3 ), `${ car.id } ${ JSON.stringify( car.dimensions ) }` );
 			// Four wheels, or a three-wheeler's three (add-drive-car.mjs's --trike).
 			assert.equal( car.wheels.length, car.trike ? 3 : 4, car.id );
@@ -2696,9 +2720,12 @@ describe( 'World Drive\'s cars', () => {
 				return { size: [ d.length, d.width, d.height ], turned, lean };
 
 			} );
-			assert.equal( wheels.turned.length, listed.find( car => car.id === id ).trike ? 3 : 4, name );
+			const entry = listed.find( car => car.id === id );
+			assert.equal( wheels.turned.length, entry.bike ? 2 : entry.trike ? 3 : 4, name );
 			const spec = CAR_SPECS.find( car => car.id === id );
-			if ( spec.drive.lean ) assert.ok( wheels.lean > spec.drive.lean * 0.3, `${ name } doesn't lean out of the turn: ${ wheels.lean }` );
+			// A two-wheeler leans into the turn (to the right, turning right: -z), wheels, rider and all.
+			if ( spec.drive.bike ) assert.ok( wheels.lean < - spec.drive.bike.lean * 0.3, `${ name } doesn't lean into the turn: ${ wheels.lean }` );
+			else if ( spec.drive.lean ) assert.ok( wheels.lean > spec.drive.lean * 0.3, `${ name } doesn't lean out of the turn: ${ wheels.lean }` );
 			else assert.equal( wheels.lean, null, name );
 			for ( const wheel of wheels.turned ) {
 
@@ -2709,8 +2736,10 @@ describe( 'World Drive\'s cars', () => {
 			}
 
 			// As big as the importer made it.
-			const { length, width, height } = listed.find( car => car.id === id ).dimensions;
-			wheels.size.forEach( ( measured, i ) => assert.ok( Math.abs( measured - [ length, width, height ][ i ] ) < 0.05 * [ length, width, height ][ i ], `${ name } is ${ wheels.size } against ${ [ length, width, height ] }` ) );
+			const { length, width, height } = entry.dimensions;
+			// (A two-wheeler's rider sits up above it: it's as tall as they are.)
+			if ( entry.bike ) assert.ok( wheels.size[ 1 ] < width * 1.6 && wheels.size[ 2 ] > height && wheels.size[ 2 ] < 2.1, `${ name } is ${ wheels.size } against ${ [ length, width, height ] }` );
+			else wheels.size.forEach( ( measured, i ) => assert.ok( Math.abs( measured - [ length, width, height ][ i ] ) < 0.05 * [ length, width, height ][ i ], `${ name } is ${ wheels.size } against ${ [ length, width, height ] }` ) );
 
 			// A close look, and a picture of it under way and turning.
 			await page.evaluate( () => {

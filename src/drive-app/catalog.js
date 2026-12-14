@@ -36,6 +36,7 @@ export const PASS_RIDES = [ 'sports-coupe', 'monster-truck', 'city-bus', 'hoverc
 export const DRIVE_CARS = [
 	'muscle-car', 'golf-cart', 'tuk-tuk', 'ice-cream-van', 'lawn-tractor', 'retro-wedge', 'formula-racer',
 	'neon-racer', 'night-cruiser', 'dune-buggy', 'farm-truck', 'police-cruiser', 'hypercar', 'cyber-muscle',
+	'sport-bike', 'chopper', 'dirt-bike', 'delivery-moped', 'e-scooter',
 ];
 
 // A ride's picture: a construction ride's is drawn for World Drive into works/ (scripts/drive-car-thumbs.mjs

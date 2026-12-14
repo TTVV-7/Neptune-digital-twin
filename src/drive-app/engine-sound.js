@@ -76,6 +76,11 @@ const RIDES = {
 	'lunar-rover': 'electric',
 	'flying-saucer': 'electric',
 	'hovercraft': 'fan',
+	'sport-bike': 'race',
+	'chopper': 'small',
+	'dirt-bike': 'small',
+	'delivery-moped': 'small',
+	'e-scooter': 'electric',
 };
 
 export function profileOf( vehicle ) {
