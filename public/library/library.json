@@ -4187,6 +4187,34 @@
 		}
 	},
 	{
+		"id": "tank-top-heater",
+		"name": "Tank-top radiant heater, propane (single burner on a 20 lb cylinder)",
+		"category": "Power & air",
+		"keywords": "tank top heater tank-top heater radiant heater propane heater infrared heater patio heater spot heater portable heater cylinder heater 20 lb tank winter heating warming station 15000 btu",
+		"file": "tank-top-heater.glb",
+		"thumb": "thumbs/tank-top-heater.webp",
+		"front": "+z",
+		"scale": 3.05107,
+		"dimensions": {
+			"length": 0.4,
+			"width": 0.32,
+			"height": 0.69
+		},
+		"triangles": 34426,
+		"sizeKB": 1006,
+		"source": {
+			"site": "Sketchfab",
+			"id": "9e9aeda4a7a34a1e8aa87adbaa1e67c5",
+			"url": "https://sketchfab.com/3d-models/mrheater-9e9aeda4a7a34a1e8aa87adbaa1e67c5",
+			"title": "Mr.Heater",
+			"author": "SAIKIRAN PANDHINA",
+			"authorUrl": "https://sketchfab.com/SAIKIRAN.PANDHINA",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; maker's name embossed on the reflector removed"
+		}
+	},
+	{
 		"id": "work-light-tripod",
 		"name": "Work light, twin-head on tripod stand",
 		"category": "Power & air",

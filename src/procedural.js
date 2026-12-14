@@ -59,6 +59,7 @@ import { CONVEYOR_LOADTEST_STREET_ITEMS } from './conveyor-loadtest-street.js';
 import { ROADRAIL_JUMBO_PARKLET_ITEMS } from './roadrail-jumbo-parklet.js';
 import { PIGGYBACK_SPMT_WICK_ITEMS } from './piggyback-spmt-wick.js';
 import { THERMITE_WIRESAW_PUGMILL_ITEMS } from './thermite-wiresaw-pugmill.js';
+import { HELICAL_BARRIER_CROSSING_ITEMS } from './helical-barrier-crossing.js';
 
 // Common site pieces generated in code at real North American dimensions, in metres. Each builder
 // returns a Group standing on y = 0 with its front (door, open side or sloped end) facing -Z, so
@@ -217,6 +218,8 @@ export const PROCEDURAL_ITEMS = [
 	...PIGGYBACK_SPMT_WICK_ITEMS,
 	// An aluminothermic rail weld being made; a diamond wire saw cutting a pier and a wall saw cutting a door opening; a hydrodemolition robot and its pump container; a masonry saw; a spray-injection pothole patcher; a pugmill plant; a steam vent stack; post-tensioning at a slab edge (thermite-wiresaw-pugmill.js).
 	...THERMITE_WIRESAW_PUGMILL_ITEMS,
+	// A helical pile screwed in by an excavator; a steel flying shore between two buildings; a mobile barrier trailer; an infrared asphalt heater; a walk-behind thermoplastic striper; a crosswalk with rapid flashing beacons; a bike-share dock; a rail-bound spike driver; ductile iron fittings and valves on pallets; a road widener (helical-barrier-crossing.js).
+	...HELICAL_BARRIER_CROSSING_ITEMS,
 ].map( item => ( { ...item, front: '-z', procedural: true } ) );
 
 export function buildProcedural( id ) {
