@@ -8,6 +8,7 @@ import { makeRover, ROVER_DRIVE } from './rover.js';
 import { makeSaucer, SAUCER_DRIVE } from './saucer.js';
 import { withDrivers } from './figure.js';
 import { dressShell, withArt } from './art.js';
+import { dressBike } from './bike-art.js';
 
 // The Supporter Pass's rides, built in code: picked like the others (vehicles.js), driven only with
 // the pass (pro.js). Each has its tuning ( drive, see drive.js specFor), the colour it comes in (an
@@ -108,7 +109,7 @@ export const PRO_RIDES = [
 	{
 		// Ride mode's bike (ride-mode.js): with a smart trainer, power meter or heart rate strap paired,
 		// it goes as fast as the rider's legs do. Picked here, W pedals for you.
-		id: 'road-bike', name: 'Road bike', blurb: 'Ride it with your trainer: ride mode', pro: true, colour: 'red', build: makeBike, drive: BIKE_DRIVE,
+		id: 'road-bike', name: 'Road bike', blurb: 'Ride it with your trainer: ride mode', pro: true, colour: 'red', build: withArt( 'road-bike', makeBike, dressBike ), drive: BIKE_DRIVE,
 		rims: 'Rims',
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<circle cx="14" cy="27" r="10" fill="none" stroke="#111317" stroke-width="2.6"/><circle cx="50" cy="27" r="10" fill="none" stroke="#111317" stroke-width="2.6"/>

@@ -65,6 +65,7 @@ export async function dressDrivers( model ) {
 export function sit( body, art, { at, hands, feet, feetY, suit, helmet, visor, cap, lean = 0.25, size = 1 } ) {
 
 	const figure = clone( art.getObjectByName( 'figure' ) );
+	for ( const name of [ 'kit', 'shoes' ] ) figure.getObjectByName( name )?.removeFromParent();
 	empty( body );
 	body.add( figure );
 	const bone = name => figure.getObjectByName( name );
@@ -134,6 +135,76 @@ export function sit( body, art, { at, hands, feet, feetY, suit, helmet, visor, c
 		body.add( m );
 
 	}
+
+}
+
+// The road bike's rider (bike.js): the figure in cycling kit (its jersey in `jersey`) and a road
+// helmet, hips at `at` (in the body's parent's frame, as the body is), bent over to the bars with
+// hands at `hands` (the right's, mirrored for the left), and left skinned, so its legs can go round
+// with the pedals: returns pedal( left, right ), each foot's pedal [ x, y, z ] and its crank's angle.
+export function ride( body, art, { at, hands, jersey, lean = 1.3 } ) {
+
+	const figure = clone( art.getObjectByName( 'figure' ) );
+	for ( const name of [ 'suit', 'boots' ] ) figure.getObjectByName( name )?.removeFromParent();
+	empty( body );
+	body.add( figure );
+	const bone = name => figure.getObjectByName( name );
+	body.updateWorldMatrix( true, true );
+	const helmet = art.getObjectByName( 'road_helmet' ).clone( true );
+	figure.add( helmet );
+	helmet.updateWorldMatrix( true, true );
+	bone( 'head' ).attach( helmet );
+	turn( bone( 'spine' ), body, 1, 0, 0, - lean * 0.55 );
+	turn( bone( 'chest' ), body, 1, 0, 0, - lean * 0.45 );
+	turn( bone( 'neck' ), body, 1, 0, 0, lean * 0.75 );
+	// Shoulders rolled forward, reaching for the hoods.
+	for ( const n of [ 'L', 'R' ] ) turn( bone( `shoulder_${ n }` ), body, 1, 0, 0, - 0.35 );
+	const [ hx, hy, hz ] = [ hands[ 0 ] - at[ 0 ], hands[ 1 ] - at[ 1 ], hands[ 2 ] - at[ 2 ] ];
+	for ( const [ s, n ] of [ [ - 1, 'L' ], [ 1, 'R' ] ] ) {
+
+		reach( body, bone( `upperarm_${ n }` ), bone( `forearm_${ n }` ), bone( `hand_${ n }` ), [ s * Math.abs( hx ), hy, hz + 0.04 ], [ s * 0.6, - 0.3, 0.6 ] );
+		aim( bone( `hand_${ n }` ), body, [ s * Math.abs( hx ), hy + 0.01, hz - 0.1 ] );
+
+	}
+
+	figure.traverse( o => {
+
+		if ( ! o.isMesh ) return;
+		o.castShadow = true;
+		o.receiveShadow = true;
+		// (Bent over and pedalling, it's far from where it was bound: always drawn.)
+		o.frustumCulled = false;
+		const name = o.material.name.replace( /\.\d+$/, '' );
+		if ( name === 'jersey' ) o.material = shade( suits, o.material, jersey );
+		if ( [ 'skin', 'eye', 'road_helmet', 'vent', 'glasses' ].includes( name ) ) o.userData.hideInCab = true;
+
+	} );
+	// The legs' bones as they are now, to start from each time they're posed.
+	const legs = [ [ - 1, 'L' ], [ 1, 'R' ] ].map( ( [ s, n ] ) => {
+
+		const bones = [ 'thigh', 'shin', 'foot' ].map( b => bone( `${ b }_${ n }` ) );
+		return { s, bones, rest: bones.map( b => b.quaternion.clone() ) };
+
+	} );
+	const target = [ 0, 0, 0 ];
+	return ( ...feet ) => {
+
+		for ( const [ i, { s, bones, rest } ] of legs.entries() ) {
+
+			const [ [ x, y, z ], angle ] = feet[ i ];
+			bones.forEach( ( b, k ) => b.quaternion.copy( rest[ k ] ) );
+			bones[ 0 ].updateWorldMatrix( true, true );
+			// The ankle a little above and behind the pedal's spindle, the knee forward and a little out.
+			target[ 0 ] = x - at[ 0 ];
+			target[ 1 ] = y - at[ 1 ] + 0.075;
+			target[ 2 ] = z - at[ 2 ] + 0.045;
+			reach( body, bones[ 0 ], bones[ 1 ], bones[ 2 ], target, [ s * 0.12, 0.25, - 1 ] );
+			const heel = Math.sin( angle ) * 0.05;
+			aim( bones[ 2 ], body, [ target[ 0 ], target[ 1 ] - 0.05 + heel, target[ 2 ] - 0.16 ] );
+
+		}
+
+	};
 
 }
 

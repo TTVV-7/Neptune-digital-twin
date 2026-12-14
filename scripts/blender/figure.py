@@ -227,6 +227,99 @@ only(glove, ["hand_L", "hand_R"])
 only(boot, ["foot_L", "foot_R"])
 only(head, ["head"])
 
+# --- the cyclist's kit (the road bike's rider): the suit again, as a jersey with short sleeves and
+# a white band, bib shorts to above the knee, bare arms and legs, white socks; white shoes ---
+JERSEY = mat("jersey", 0x1767d6, 0.65)
+BAND = mat("band", 0xf4f6f8, 0.6)
+SHORTS = mat("shorts", 0x111317, 0.6)
+SOCK = mat("sock", 0xf2f3f5, 0.7)
+SHOE = mat("shoe", 0xf2f3f5, 0.4)
+from mathutils import Vector
+
+
+def along(p, a, b):
+    """How far along a to b (0..1) p is, and how far from that segment."""
+    a, b = Vector(J[a]), Vector(J[b])
+    d = b - a
+    t = max(0.0, min(1.0, (p - a).dot(d) / d.length_squared))
+    return t, (a + d * t - p).length
+
+
+def dup(o, name):
+    c = o.copy()
+    c.data = o.data.copy()
+    c.name = name
+    bpy.context.scene.collection.objects.link(c)
+    return c
+
+
+kit = dup(body, "kit")
+kit.data.materials.clear()
+for m_ in (JERSEY, BAND, SHORTS, SKIN, SOCK):
+    kit.data.materials.append(m_)
+RADIUS = {"upper": 0.05, "fore": 0.04, "thigh": 0.075, "shin": 0.055}
+
+
+def region(p):
+    """Which part of the body a point is on (torso, neck, upper, fore, thigh, shin), how far along
+    it, and its side."""
+    best = None
+    for n in ("L", "R"):
+        for part, a_, b_ in (("upper", f"upperarm_{n}", f"forearm_{n}"), ("fore", f"forearm_{n}", f"hand_{n}"),
+                             ("thigh", f"thigh_{n}", f"shin_{n}"), ("shin", f"shin_{n}", f"foot_{n}")):
+            t, d = along(p, a_, b_)
+            d -= RADIUS[part]
+            if best is None or d < best[2]:
+                best = (part, t, d, n, a_, b_)
+    t, d = along(p, "hips", "neck")
+    if d - 0.13 < best[2] or p.y > 0.55:
+        return ("neck" if p.y > 0.56 else "torso"), t, None, None, None
+    return best[0], best[1], best[3], best[4], best[5]
+
+
+def colour(p):
+    part, t = region(p)[:2]
+    if part == "torso":
+        return 2 if p.y < 0.13 else (1 if 0.29 < p.y < 0.335 else 0)
+    if part == "neck":
+        return 3
+    if part == "upper":
+        return 0 if t < 0.5 else 3
+    if part == "fore":
+        return 3
+    if part == "thigh":
+        return 2 if t < 0.72 else 3
+    return 4 if t > 0.78 else 3
+
+
+# Cut straight across the limbs and torso where the colours change, so each edge is clean.
+def centre(f):
+    c3 = f.calc_center_median()
+    return Vector((c3.x, c3.z, -c3.y))
+
+
+bmk = bmesh.new()
+bmk.from_mesh(kit.data)
+cuts = [("torso", None, Vector((0, y_, 0)), Vector((0, 1, 0))) for y_ in (0.13, 0.29, 0.335)]
+cuts.append(("neck", None, Vector((0, 0.56, 0)), Vector((0, 1, 0))))
+for n in ("L", "R"):
+    for part, a_, b_, t in (("upper", f"upperarm_{n}", f"forearm_{n}", 0.5), ("thigh", f"thigh_{n}", f"shin_{n}", 0.72),
+                            ("shin", f"shin_{n}", f"foot_{n}", 0.78)):
+        A, B = Vector(J[a_]), Vector(J[b_])
+        cuts.append((part, n, A + (B - A) * t, (B - A).normalized()))
+for part, n, co, no in cuts:
+    parts_ = ("torso", "neck") if part == "neck" else (part,)
+    faces = [f for f in bmk.faces if (lambda r: r[0] in parts_ and (n is None or r[2] == n))(region(centre(f)))]
+    geom = list({v for f in faces for v in f.verts}) + list({e for f in faces for e in f.edges}) + faces
+    bmesh.ops.bisect_plane(bmk, geom=geom, plane_co=g(*co), plane_no=Vector((no.x, -no.z, no.y)))
+for f in bmk.faces:
+    f.material_index = colour(centre(f))
+bmk.to_mesh(kit.data)
+bmk.free()
+shoes = dup(boot, "shoes")
+shoes.data.materials.clear()
+shoes.data.materials.append(SHOE)
+
 # --- helmet, visor and cap: fixed to the head bone by the game, each its own node at the head's joint ---
 from lib import recentre
 hp = (0, 0.75, 0.03)
@@ -265,22 +358,56 @@ bmesh.ops.delete(bmp, geom=[v for v in bmp.verts if v.co.y < g(0, 0.79, -0.06).y
 bmp.to_mesh(peak.data)
 cap = join([cap, peak], "cap")
 bpy.ops.object.shade_smooth()
-for o in (helmet, visor, cap):
+# A road helmet: a long shell over the top, dark vents along it, and wraparound glasses.
+RHELM = mat("road_helmet", 0xf4f6f8, 0.3)
+VENT = mat("vent", 0x1a1c20, 0.6)
+GLASSES = mat("glasses", 0x10161f, 0.05, 0.9)
+rh = sphere(0.118, (0, 0.77, 0.045), RHELM, scale=(0.98, 0.85, 1.28), segs=28, rings=16)
+bmr = bmesh.new()
+bmr.from_mesh(rh.data)
+rc = g(0, 0.77, 0.045)
+bmesh.ops.delete(bmr, geom=[f for f in bmr.faces if (f.calc_center_median() - rc).z < -0.005], context="FACES")
+bmr.to_mesh(rh.data)
+solid = rh.modifiers.new("solid", "SOLIDIFY")
+solid.thickness = 0.012
+from lib import apply_mods, bent
+apply_mods(rh)
+road = [rh]
+for x in (-0.04, 0, 0.04):
+    pts = []
+    for k in range(9):
+        a_ = math.radians(35 + k * 12)
+        pts.append((x * 1.05, 0.77 + 0.123 * 0.85 * math.sin(a_), 0.045 + 0.123 * 1.28 * math.cos(a_)))
+    road.append(bent(pts, 0.011, VENT))
+gl = sphere(0.094, (0, 0.765, 0.03), GLASSES, scale=(0.95, 1.05, 1.02), segs=24, rings=14)
+bmg = bmesh.new()
+bmg.from_mesh(gl.data)
+gc = g(0, 0.765, 0.03)
+bmesh.ops.delete(bmg, geom=[f for f in bmg.faces if not (lambda d: d.y > 0.02 and -0.012 < d.z < 0.028)(f.calc_center_median() - gc)], context="FACES")
+bmg.to_mesh(gl.data)
+road.append(gl)
+road_helmet = join(road, "road_helmet")
+bpy.ops.object.shade_smooth()
+for o in (helmet, visor, cap, road_helmet):
     recentre(o, J["head"])
 
-bake_ao([body, glove, boot, head], floor=0.55, ground=False)
-for o in (body, glove, boot, head):
+bake_ao([body, glove, boot, head, kit, shoes], floor=0.55, ground=False)
+for o in (body, glove, boot, head, kit, shoes):
     o.select_set(True)
 rig.select_set(True)
-export(os.path.join(OUT, "figure.glb"), [rig, body, glove, boot, head, helmet, visor, cap])
+export(os.path.join(OUT, "figure.glb"), [rig, body, glove, boot, head, kit, shoes, helmet, visor, cap, road_helmet])
 
 # Previews: sat 0.5 m up (on an unseen seat) so the shins clear the floor.
-for o in (rig, helmet, visor, cap):
+for o in (rig, helmet, visor, cap, road_helmet):
     o.location.z += 0.5
 cap.hide_render = True
+kit.hide_render = shoes.hide_render = road_helmet.hide_render = True
 cam = studio()
 shoot(cam, os.path.join(OUT, "figure-q.png"), (-1.7, 1.5, -2.1), (0, 0.72, -0.12), 45)
 shoot(cam, os.path.join(OUT, "figure-side.png"), (2.8, 0.9, -0.15), (0, 0.72, -0.15), 45)
 helmet.hide_render = visor.hide_render = True
 cap.hide_render = False
 shoot(cam, os.path.join(OUT, "figure-cap.png"), (-0.55, 1.35, -0.75), (0, 1.22, 0), 60)
+cap.hide_render = body.hide_render = boot.hide_render = True
+kit.hide_render = shoes.hide_render = road_helmet.hide_render = False
+shoot(cam, os.path.join(OUT, "figure-kit.png"), (-1.7, 1.5, -2.1), (0, 0.72, -0.12), 45)
