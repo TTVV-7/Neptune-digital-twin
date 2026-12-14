@@ -57,6 +57,8 @@ export function makeCoupe() {
 
 	}
 
+	// Its parts, for its Blender art (scripts/blender/sports-coupe.py) to go into: see rides/art.js.
+	car.userData.parts = { shell, spinners: spinners.map( ( spinner, i ) => ( { spinner, front: i % 2 === 0, side: i < 2 ? - 1 : 1 } ) ) };
 	car.userData.decals = DECALS;
 	car.userData.decalParent = shell;
 	let roll = 0;

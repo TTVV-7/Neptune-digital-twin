@@ -129,3 +129,24 @@ export function withArt( id, build, dress ) {
 	};
 
 }
+
+// Dress a ride drawn in code whose build lists its parts (userData.parts: its `shell`, the group its
+// bodywork is in, and its wheels' `spinners`, each { spinner, front, side }): its art's body in place
+// of the shell's meshes (straight in it, where the Garage's decals go), and its wheels in the
+// spinners. What else is in the shell as a group (its driver, a steering wheel, anything that moves)
+// stays.
+export function dressShell( ride, art ) {
+
+	const { shell, spinners } = ride.userData.parts ?? {};
+	const body = partOf( art, 'body' );
+	if ( ! shell || ! body ) return;
+	for ( const { spinner, front, side } of spinners ?? [] ) fillWheel( spinner, art, front ? 'wheel_front' : 'wheel_rear', side );
+	empty( shell, shell.children.filter( child => ! child.isMesh ) );
+	shell.add( body );
+	shell.updateMatrixWorld( true );
+	const meshes = [];
+	body.traverse( o => o.isMesh && meshes.push( o ) );
+	for ( const mesh of meshes ) shell.attach( mesh );
+	shell.remove( body );
+
+}

@@ -7,6 +7,7 @@ import { makeMonster, MONSTER_DRIVE } from './monster.js';
 import { makeRover, ROVER_DRIVE } from './rover.js';
 import { makeSaucer, SAUCER_DRIVE } from './saucer.js';
 import { withDrivers } from './figure.js';
+import { dressShell, withArt } from './art.js';
 
 // The Supporter Pass's rides, built in code: picked like the others (vehicles.js), driven only with
 // the pass (pro.js). Each has its tuning ( drive, see drive.js specFor), the colour it comes in (an
@@ -16,7 +17,7 @@ import { withDrivers } from './figure.js';
 
 export const PRO_RIDES = [
 	{
-		id: 'sports-coupe', name: 'Sports coupe', blurb: 'Fast, grippy, drifts long', pro: true, colour: 'electric', build: makeCoupe, drive: COUPE_DRIVE,
+		id: 'sports-coupe', name: 'Sports coupe', blurb: 'Fast, grippy, drifts long', pro: true, colour: 'electric', build: withArt( 'sports-coupe', makeCoupe, dressShell ), drive: COUPE_DRIVE,
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<path data-paint d="M3 27.5 4 22l12-3.5 9-6.5h12l9 5.5 13 1.5 1 8z" fill="#2d6bff"/>
 			<path d="M25.5 13.5h6v4.5H20zM33.5 13.5h3l7 4.5h-10z" fill="#1d2633"/>
