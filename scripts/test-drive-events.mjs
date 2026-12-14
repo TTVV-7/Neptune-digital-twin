@@ -10,7 +10,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
-import { EVENTS_FRESH, FIRES_FRESH, firesOf, firesUrl, getEvents, getFires, quakesOf, stormsOf } from '../worker/drive/earth-events.js';
+import { EVENTS_FRESH, FIRES_FRESH, compassWay, firesOf, firesUrl, getEvents, getFires, jmaStormsOf, quakesOf, stormsOf } from '../worker/drive/earth-events.js';
 import { ago, feltReach, fireWords, firesNear, markedQuakes, quakeNear, quakePlace, quakeSize, quakeWords, shakeOf, smokeOf, stormName, stormNear, stormWords } from '../src/drive-app/events-rules.js';
 
 const NOW = Date.UTC( 2026, 11, 11, 6, 30 );
@@ -51,6 +51,8 @@ export const NHC = {
 	],
 };
 
+import { JMA_SPECS, JMA_TARGETS } from './fixtures/jma-typhoon.mjs';
+
 export const FIRMS = [
 	'latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight',
 	'34.21234,-118.45678,345.2,0.39,0.36,2026-12-11,0418,N20,VIIRS,h,2.0NRT,290.1,52.3,N',
@@ -74,7 +76,8 @@ function stub( answers, { status = 200, throws = false } = {} ) {
 }
 
 const context = ( path, env, now = NOW ) => ( { url: new URL( `https://worlddrive.app${ path }` ), env, now, request: new Request( `https://worlddrive.app${ path }` ) } );
-const sources = url => url.includes( 'usgs' ) ? USGS : url.includes( 'nhc' ) ? NHC : FIRMS;
+const jma = url => url.endsWith( 'targetTc.json' ) ? JMA_TARGETS : JMA_SPECS[ url.match( /TC\d{4}/ )?.[ 0 ] ] ?? new Error( 'none' );
+const sources = url => url.includes( 'usgs' ) ? USGS : url.includes( 'nhc' ) ? NHC : url.includes( 'jma' ) ? jma( url ) : FIRMS;
 
 describe( 'Worker: earthquakes, storms, wildfires', () => {
 
@@ -93,6 +96,19 @@ describe( 'Worker: earthquakes, storms, wildfires', () => {
 		assert.deepEqual( storms[ 0 ], [ 'al062023', 'Gert', 'TD', 17.1, - 58.4, 25, 285, 9, 1008 ] );
 		assert.equal( storms[ 1 ][ 5 ], 100 );
 		assert.deepEqual( stormsOf( { activeStorms: [] } ), [] );
+
+	} );
+
+	test( "JMA's typhoons: from its kinds, winds (knots, or m/s) and way in Japanese", () => {
+
+		const storms = jmaStormsOf( JMA_TARGETS.map( t => [ t, JMA_SPECS[ t.tropicalCyclone ] ] ) );
+		assert.deepEqual( storms[ 0 ], [ 'TC2531', 'Fung-Wong', 'TY', 14.2, 128.5, 85, 292.5, 11, 950 ] );
+		assert.deepEqual( storms[ 1 ], [ 'TC2532', '', 'TD', 9.1, 112.4, 29, 0, 0, 1004 ] );
+		assert.equal( compassWay( '北北西' ), 337.5 );
+		assert.equal( compassWay( 'SE' ), 135 );
+		assert.equal( compassWay( '不定' ), null );
+		// (A storm without its file, or with a place that doesn't read, is left out.)
+		assert.deepEqual( jmaStormsOf( [ [ JMA_TARGETS[ 0 ], null ], [ JMA_TARGETS[ 1 ], [ { part: 'title' }, { advancedHours: 0, position: {} } ] ] ] ), [] );
 
 	} );
 
@@ -115,18 +131,20 @@ describe( 'Worker: earthquakes, storms, wildfires', () => {
 		assert.match( res.headers.get( 'Cache-Control' ), /^public, max-age=300$/ );
 		const body = await res.json();
 		assert.equal( body.quakes.length, 3 );
-		assert.equal( body.storms.length, 2 );
-		assert.equal( s.calls.length, 2 );
+		// (The NHC's two, then JMA's typhoon and depression.)
+		assert.deepEqual( body.storms.map( storm => storm[ 0 ] ), [ 'al062023', 'al052025', 'TC2531', 'TC2532' ] );
+		// (The USGS, the NHC, JMA's list and its two storms.)
+		assert.equal( s.calls.length, 5 );
 		await getEvents( context( '/api/events', env, NOW + EVENTS_FRESH - 1 ), s.fetch );
-		assert.equal( s.calls.length, 2 );
+		assert.equal( s.calls.length, 5 );
 		await getEvents( context( '/api/events', env, NOW + EVENTS_FRESH + 1 ), s.fetch );
-		assert.equal( s.calls.length, 4 );
+		assert.equal( s.calls.length, 10 );
 
 	} );
 
 	test( "events: the NHC down leaves the USGS's; both down is none", async () => {
 
-		const half = stub( url => url.includes( 'nhc' ) ? new Error( 'down' ) : USGS );
+		const half = stub( url => url.includes( 'nhc' ) || url.includes( 'jma' ) ? new Error( 'down' ) : USGS );
 		const body = await ( await getEvents( context( '/api/events', { DB: sqliteD1() } ), half.fetch ) ).json();
 		assert.equal( body.quakes.length, 3 );
 		assert.deepEqual( body.storms, [] );
@@ -189,6 +207,9 @@ describe( 'the page: quakes, storms, fires', () => {
 		assert.equal( stormWords( near ), '🌀 Hurricane Erin (Cat 3) 490 km to the E · 185 km/h winds' );
 		assert.equal( stormWords( stormNear( storms, 25.8, - 72.6 ) ), '🌀 Hurricane Erin (Cat 3) over you · 185 km/h winds' );
 		assert.equal( stormNear( storms, 49.28, - 123.12 ), null );
+		// JMA's typhoon and severe tropical storm.
+		assert.equal( stormName( [ 'TC2531', 'Fung-Wong', 'TY', 14.2, 128.5, 85 ] ), 'Typhoon Fung-Wong (Cat 2)' );
+		assert.equal( stormName( [ 'TC2533', 'Koto', 'SVS', 14.2, 128.5, 55 ] ), 'Severe Tropical Storm Koto' );
 
 	} );
 

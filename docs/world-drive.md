@@ -2935,6 +2935,16 @@ Tested by `npm run test:drive-feeds` (the Worker over an in-memory D1 with the s
 the page's rules) and `npm run test:drive-feeds-ui` (the page with real data captured off San
 Francisco in `scripts/fixtures/live-feeds-sf.json`).
 
+## Real ships
+
+Driving on the Earth round the Gulf of Finland, the Åland Sea or the Gulf of Bothnia, the ships really out on the water there now are on the sea, for everyone: from AIS, as Finland's Digitraffic hears it (Fintraffic's open data, CC BY 4.0, credited on the About page "Source: Fintraffic / digitraffic.fi"). The Worker's `GET /api/ships` (worker/drive/ships.js) asks Digitraffic for every ship its receivers heard in the last 20 minutes and who each is (name, AIS type, length and beam, destination), at most once a minute (and `SHIPS_DAILY_CAP` times a UTC day, 1,500 if unset) for everyone, kept in D1's `feed_cells` (feed `ships`, cell `all`); anything that goes wrong is a 204. The page (src/drive-app/ships.js, its rules in ships-rules.js) only asks while the car is inside the box Digitraffic covers (57-67° N, 15-32° E), once a minute.
+
+Each ship within 25 km is a simple model of its kind (a passenger ship with its decks and funnel, a ferry, a cargo ship stacked with containers, a tanker, a tug, a pilot or rescue boat, an icebreaker, a fishing boat, a sailing boat...) at its real length and beam, on the sea's surface (the geoid, sea.js's `seaLevelNow`), pointing its real way, rocking a little, carried on along its course at its speed between answers (for 10 minutes at most) and eased onto each new report. Under way it has a wake; its lights are red to port, green to starboard and white at the masthead and stern (one white anchor light if it's stopped), and at night a passenger ship's and a ferry's windows are lit. The nearest three within 6 km are labelled with their name, kind, length and speed ("Mystar · Passenger ship · 213 m · 4 kn"), a further one whose label would lie over a nearer one's going without, and the chip names the nearest ("🚢 Mystar 540 m N · 14 ships near"). The pause menu's "Real ships on the sea" switch turns them off (kept in this browser, `world-drive.ships`).
+
+Elsewhere there are none yet: there's no free live AIS for the rest of the world that a paid game may use. Norway's (BarentsWatch, NLOD) needs an API client registered by the game's owner; Vancouver and the Pacific Northwest would come from Open Waters AIS, either a paid plan or, free, as a contributor feeding it from a receiver of our own.
+
+`npm run test:drive-ships` tests the Worker's half and the rules against a real answer off Helsinki (scripts/fixtures/ships-helsinki-2026-12-13.json); `node scripts/shots-ships.mjs <folder> [night]` takes pictures on the test pad.
+
 ## The night sky: satellites and the aurora
 
 Since 2026-12-11, on the Earth, everyone sees the real night sky's moving lights: the satellites going
@@ -2990,7 +3000,26 @@ flown: the ISS 400-440 km up, about a third of its orbit in shadow) and `npm run
 aurora oval over northern Canada, overhead and to the north). The page's seam
 `window.worldDriveSkyTest = { satellites, aurora }` (dev only) hands in answers.
 
-- **On the globe**, every satellite is shown going round where it really is, the sunlit ones bright and those in the Earth's shadow a dim blue, with the space stations (ISS, Tiangong) named beside their dots. Those round the back of the Earth aren't drawn. A "Live now" legend in the corner names the globe's live marks (hidden on narrow screens), and the biggest earthquakes in view (three, one on a phone) are labelled with their magnitude and how long ago they struck ("M4.6 · 40 min ago"); the rest show theirs on a hover or a focus.
+- **On the globe**, every satellite is shown going round where it really is, the sunlit ones bright and those in the Earth's shadow a dim blue, with the space stations (ISS, Tiangong) named beside their dots.
+- **Every working satellite on the globe** (since 2026-12-13, `src/drive-app/satellite-swarm.js`, rules
+  in `swarm-rules.js`): besides the bright ones, all of the ~17,000 CelesTrak follows (its "active"
+  group; 11,156 of them Starlink on 2026-12-13) are faint points of light round the globe, lit ones a
+  soft white and those in the Earth's shadow a dim blue, so Starlink's shells show as the haze round the
+  Earth they are. The globe's legend counts them ("16,900 satellites", rounded down to the hundred).
+  Not drawn near the ground (most are far too faint to see by eye). Flown on the GPU so a phone keeps
+  up: once a minute each orbit is set on the CPU (its mean elements carried on with the Earth's J2 pull:
+  node and perigee turning, `orbitAt`), and each frame the vertex shader moves it along that orbit
+  (Kepler's equation), turns it with the Earth (sidereal time), hides it behind the Earth and lights it
+  by the sun. Some 10 km from SGP4's place a day or two from the elements' epoch.
+  - `GET /api/satellites/all` (`sky-feeds.js`'s `swarmOf`): CelesTrak's `GROUP=active&FORMAT=csv` (TLEs
+    can't hold the six-digit catalogue numbers given since 2026), packed 15 bytes a satellite (epoch to
+    the minute from the answer's `at`, the mean anomaly carried to it; mean motion; eccentricity;
+    inclination; node, perigee, anomaly to 0.0055°), base64, about 340 kB: `{ at, count, data }`. Read
+    with one regular expression (2.5 MB of CSV in ~15 ms of CPU, about the aurora's). Looked up at most
+    every 6 hours, `SWARM_DAILY_CAP` (8) a day; CelesTrak answers 403 to a second download of a group
+    from one address within 2 hours (Cloudflare's are shared), so the last answer stands in for 3 days.
+  - Pictures: `node scripts/shots-satellite-swarm.mjs <folder> [before]` (made-up shells from
+    `scripts/swarm-fixture.mjs`, counted from CelesTrak's real ones). The seam's `swarm` hands one in. Those round the back of the Earth aren't drawn. A "Live now" legend in the corner names the globe's live marks (hidden on narrow screens), and the biggest earthquakes in view (three, one on a phone) are labelled with their magnitude and how long ago they struck ("M4.6 · 40 min ago"); the rest show theirs on a hover or a focus.
 
 ## Earthquakes, storms and wildfires
 
@@ -2999,7 +3028,7 @@ Since 2026-12-11, on the Earth, everyone sees what's happening on it now.
 - **On the globe** (`src/drive-app/events.js`, rules in `events-rules.js`): each earthquake of magnitude
   4.5 and up (5 on a phone) from the past day is a small ring where it struck (bigger for a bigger one,
   fading over the day, pulsing for its first 6 hours); where they crowd, as along an island arc, only
-  the biggest within 26 px is marked, and each tropical storm a turning 🌀 with its name ("Hurricane Erin (Cat 3)"). They're buttons
+  the biggest within 26 px is marked, and each tropical storm a turning 🌀 with its name ("Hurricane Erin (Cat 3)", "Typhoon Fung-Wong (Cat 2)"). They're buttons
   in `#globe-ui .event-marks`, placed over the globe each frame like the online dots (not round the
   back, not under the panel or the pin's card). A tap flies there and pins it, named ("M5.2
   earthquake, 8 km NNW of Minto, Alaska"), so you can drive to it.
@@ -3022,9 +3051,16 @@ Since 2026-12-11, on the Earth, everyone sees what's happening on it now.
 - **Where they come from** (`worker/drive/earth-events.js`):
   - `GET /api/events`: the USGS's magnitude 2.5+ quakes of the past day (public domain; quarry blasts
     and the like left out, the biggest 300) and the National Hurricane Center's `CurrentStorms.json`
-    (public domain: the Atlantic and the eastern and central Pacific; NOAA has no feed of the western
-    Pacific's typhoons). One answer for everyone, looked up at most every 5 minutes and
-    `EVENTS_DAILY_CAP` (400) times a day; either source failing leaves the other's.
+    (public domain: the Atlantic and the eastern and central Pacific), and since 2026-12-13 the
+    Japan Meteorological Agency's typhoons, tropical storms and depressions of the western North
+    Pacific and the South China Sea (`jmaStormsOf`: `bosai/typhoon/data/targetTc.json`, then each one's
+    `specifications.json`; JMA's terms allow commercial use with credit, compatible with CC BY 4.0, and
+    the About page credits "Source: Japan Meteorological Agency"). JMA's kinds: TY (a typhoon, given a
+    Saffir-Simpson category by its wind like a hurricane), SVS (its severe tropical storm; STS is the
+    NHC's subtropical storm), TS, TD; its winds are 10-minute means. The north Indian Ocean's and the
+    southern hemisphere's storms have no source yet: the JTWC's products are "intended for use by U.S.
+    government agencies", and GDACS's terms are unclear. One answer for everyone, looked up at most
+    every 5 minutes and `EVENTS_DAILY_CAP` (400) times a day; any source failing leaves the others'.
   - `GET /api/fires?lat=&lon=`: NASA FIRMS's area API, NOAA-20's and Suomi NPP's VIIRS hotspots of the
     past day in the 1° cell and half a degree round it (low-confidence ones left out, the strongest
     400). Each cell at most once an hour, `FIRES_DAILY_CAP` (500) a day. It needs **`FIRMS_MAP_KEY`**, a

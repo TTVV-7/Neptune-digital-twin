@@ -20,7 +20,8 @@ import { adminStats, countVisit, postStats } from './stats.js';
 import { isAdmin } from './admin.js';
 import { getWeather } from './weather.js';
 import { getPlanes, getWaves } from './live-feeds.js';
-import { getAurora, getSatellites } from './sky-feeds.js';
+import { getAurora, getSatellites, getSwarm } from './sky-feeds.js';
+import { getShips } from './ships.js';
 import { getEvents, getFires } from './earth-events.js';
 import { getLaunches } from './launches.js';
 import { getOrbiters } from './orbiters.js';
@@ -147,8 +148,10 @@ export { DriveRoom } from './live.js';
 //                         WAVES_DAILY_CAP the waves' (NOAA's WaveWatch III; 2000 if unset), and the
 //                         LIVE_FEEDS rate limiter binding: one address's asks for either a minute
 //                         (and for the night sky's: sky-feeds.js). SATELLITES_DAILY_CAP the most
-//                         CelesTrak lookups a UTC day (24 if unset), AURORA_DAILY_CAP NOAA's aurora
-//                         forecast's (400 if unset)
+//                         CelesTrak lookups a UTC day (24 if unset; SWARM_DAILY_CAP its "active" group's
+//                         for /api/satellites/all, 8 if unset), AURORA_DAILY_CAP NOAA's aurora
+//                         forecast's (400 if unset); SHIPS_DAILY_CAP the most Digitraffic ship
+//                         lookups a UTC day (ships.js, 1,500 if unset)
 //   FIRMS_MAP_KEY         a secret, optional: NASA FIRMS's free map key, for wildfires on the Earth
 //                         (earth-events.js); unset, there are none. FIRES_DAILY_CAP the most FIRMS
 //                         lookups a UTC day (500 if unset), EVENTS_DAILY_CAP the quakes' and storms'
@@ -225,6 +228,8 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/waves', handler: getWaves },
 	// The night sky's satellites and aurora, for everyone (sky-feeds.js).
 	{ method: 'GET', path: '/api/satellites', handler: getSatellites },
+	{ method: 'GET', path: '/api/satellites/all', handler: getSwarm },
+	{ method: 'GET', path: '/api/ships', handler: getShips },
 	{ method: 'GET', path: '/api/aurora', handler: getAurora },
 	// The Earth's quakes and storms, and wildfires round a place, for everyone (earth-events.js).
 	{ method: 'GET', path: '/api/events', handler: getEvents },

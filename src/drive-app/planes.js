@@ -182,7 +182,7 @@ function model( { kind, length: L, span: S, deck }, livery ) {
 
 // A plane's label: its flight ("United 97") over its aircraft ("Boeing 777-300ER"), a dot in its
 // tail's colour before them.
-function labelTexture( flight, aircraft, colour ) {
+export function labelTexture( flight, aircraft, colour ) {
 
 	const canvas = Object.assign( document.createElement( 'canvas' ), { width: 512, height: 128 } );
 	const c = canvas.getContext( '2d' );

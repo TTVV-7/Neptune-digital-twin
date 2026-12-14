@@ -12,6 +12,16 @@ import { allowed, cached, cap } from './live-feeds.js';
 // most), so it's looked up at most once every SATELLITES_FRESH ms, and at most SATELLITES_DAILY_CAP
 // times a UTC day (24 if unset).
 //
+// GET /api/satellites/all answers every working satellite CelesTrak follows (its "active" group:
+// about 17,000 at the end of 2026, two thirds of them Starlink), for the globe to show them all as
+// faint lights (satellite-swarm.js). Too many for two-line text (and since 2026 some catalogue numbers
+// are six digits, which TLEs can't hold), so it's CelesTrak's CSV of the same mean elements, packed by
+// swarmOf: each satellite 15 bytes (its epoch, mean motion, eccentricity, inclination, node, perigee
+// and mean anomaly), all of them one base64 string, about 340 kB, which the page flies on its own
+// (Kepler and the Earth's J2 pull, on the GPU). Looked up as rarely as the bright ones (SWARM_FRESH,
+// SWARM_DAILY_CAP times a day, 8 if unset); CelesTrak answers 403 to a second download of a group
+// within 2 hours from one address (Cloudflare's are shared), so the last answer stands in for 3 days.
+//
 // GET /api/aurora answers NOAA's Space Weather Prediction Center's OVATION aurora forecast for the
 // next 30 to 90 minutes (public domain, as NOAA's data is): how likely the aurora is overhead (0-100 %)
 // on a 1° grid of the whole Earth, packed one character a point. It's updated every 5 minutes; looked
@@ -23,6 +33,11 @@ import { allowed, cached, cap } from './live-feeds.js';
 export const SATELLITES_FRESH = 6 * 3600e3;
 export const AURORA_FRESH = 10 * 60e3;
 const SATELLITES_CAP = 24;
+export const SWARM_FRESH = 6 * 3600e3;
+const SWARM_CAP = 8;
+// Bytes a satellite in the swarm's packing, and the oldest elements kept (days before the answer).
+export const SWARM_BYTES = 15;
+export const SWARM_OLDEST = 20;
 const AURORA_CAP = 400;
 // The most satellites an answer holds.
 export const MOST_SATELLITES = 250;
@@ -79,6 +94,59 @@ export function satellitesOf( ...texts ) {
 	}
 
 	return out.length ? { satellites: out } : null;
+
+}
+
+// CelesTrak's CSV of mean elements (OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,
+// INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,...) packed for the page: { at, count,
+// data }, data base64 of `count` records of SWARM_BYTES, little-endian: epoch (int16, minutes from
+// `at`), mean motion (uint24, rev/day × 1e6), eccentricity (uint16, × 65535), inclination (uint16,
+// 180° = 65535), node, argument of perigee and mean anomaly (uint16 each, 360° = 65536). Elements older
+// than SWARM_OLDEST days, unbound orbits and lines that don't read are left out. Null if none read.
+// (Read with one regular expression, no split per line: it's 2.5 MB and the Worker's CPU time is
+// short. CelesTrak's columns come in that order; any other and it's null.)
+const SWARM_HEAD = 'OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY';
+export function swarmOf( text, at ) {
+
+	text = String( text ?? '' );
+	if ( ! text.startsWith( SWARM_HEAD ) ) return null;
+	const line = /^[^,\r\n]*,[^,\r\n]*,(\d{4}-\d\d-\d\d)T(\d\d):(\d\d):(\d\d(?:\.\d+)?)[^,\r\n]*,([^,\r\n]*),([^,\r\n]*),([^,\r\n]*),([^,\r\n]*),([^,\r\n]*),([^,\r\n]*)/gm;
+	const bytes = new Uint8Array( Math.ceil( text.length / 80 ) * SWARM_BYTES );
+	const view = new DataView( bytes.buffer );
+	const days = new Map();
+	const turn = deg => Math.round( deg * ( 65536 / 360 ) ) & 0xffff;
+	let count = 0;
+	let m;
+	while ( ( m = line.exec( text ) ) && count * SWARM_BYTES < bytes.length ) {
+
+		let day = days.get( m[ 1 ] );
+		if ( day === undefined ) days.set( m[ 1 ], day = Date.parse( `${ m[ 1 ] }T00:00:00Z` ) );
+		const exact = ( day - at ) / 60e3 + m[ 2 ] * 60 + + m[ 3 ] + m[ 4 ] / 60;
+		const minutes = Math.round( exact );
+		const motion = + m[ 5 ], ecc = + m[ 6 ], inc = + m[ 7 ], node = + m[ 8 ], perigee = + m[ 9 ];
+		// (The epoch's rounded to the minute: the mean anomaly carried to that minute with it.)
+		const anomaly = + m[ 10 ] + motion * 360 / 1440 * ( minutes - exact );
+		if ( ! ( minutes >= - SWARM_OLDEST * 1440 && minutes <= 1440 ) || ! ( motion > 0.5 && motion < 16.77 ) || ! ( ecc >= 0 && ecc < 1 ) ) continue;
+		if ( ! ( inc >= 0 && inc <= 180 ) || ! Number.isFinite( node + perigee + anomaly ) ) continue;
+		const o = count * SWARM_BYTES;
+		const mm = Math.round( motion * 1e6 );
+		view.setInt16( o, minutes, true );
+		view.setUint16( o + 2, mm & 0xffff, true );
+		view.setUint8( o + 4, mm >>> 16 );
+		view.setUint16( o + 5, Math.round( ecc * 65535 ), true );
+		view.setUint16( o + 7, Math.round( inc / 180 * 65535 ), true );
+		view.setUint16( o + 9, turn( node ), true );
+		view.setUint16( o + 11, turn( perigee ), true );
+		view.setUint16( o + 13, turn( anomaly ), true );
+		count ++;
+
+	}
+
+	if ( ! count ) return null;
+	let binary = '';
+	const used = bytes.subarray( 0, count * SWARM_BYTES );
+	for ( let i = 0; i < used.length; i += 0x8000 ) binary += String.fromCharCode.apply( null, used.subarray( i, i + 0x8000 ) );
+	return { at, count, data: btoa( binary ) };
 
 }
 
@@ -144,6 +212,27 @@ export async function satellitesFor( { env, now, fetch = globalThis.fetch } ) {
 
 }
 
+// Every working satellite at `now`: { at, count, data, until } or null.
+export async function swarmFor( { env, now, fetch = globalThis.fetch } ) {
+
+	const got = await cached( {
+		db: env.DB, feed: 'swarm', cell: 'all', now,
+		daily: cap( env.SWARM_DAILY_CAP, SWARM_CAP ),
+		fresh: () => now + SWARM_FRESH,
+		stale: 3 * 86400e3,
+		ask: async () => {
+
+			const res = await fetch( `${ CELESTRAK }?GROUP=active&FORMAT=csv`, { headers: { Accept: 'text/csv', 'User-Agent': 'worlddrive.app (night sky)' } } );
+			const text = await res.text();
+			if ( ! res.ok ) console.warn( `swarm: CelesTrak's active answered ${ res.status }: ${ text.slice( 0, 160 ) }` );
+			return res.ok ? swarmOf( text, now ) : null;
+
+		},
+	} );
+	return got?.answer ? { ...got.answer, until: got.until } : null;
+
+}
+
 // The aurora's forecast at `now`: { at, grid, until } or null.
 export async function auroraFor( { env, now, fetch = globalThis.fetch } ) {
 
@@ -171,6 +260,16 @@ export async function getSatellites( context, fetch = globalThis.fetch ) {
 	const { env, now } = context;
 	if ( ! env.DB || ! await allowed( context ) ) return noContent();
 	const answer = await satellitesFor( { env, now, fetch } );
+	return answer ? json( answer, 200, keep( answer, now ) ) : noContent();
+
+}
+
+// GET /api/satellites/all.
+export async function getSwarm( context, fetch = globalThis.fetch ) {
+
+	const { env, now } = context;
+	if ( ! env.DB || ! await allowed( context ) ) return noContent();
+	const answer = await swarmFor( { env, now, fetch } );
 	return answer ? json( answer, 200, keep( answer, now ) ) : noContent();
 
 }
