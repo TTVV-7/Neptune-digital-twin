@@ -121,6 +121,9 @@ export const METRICS = {
 	rocket_to: { key: oneOf( WORLD_IDS ), most: 20 },
 	// Meteor showers on the Earth (meteors.js): a shower's fireball seen while driving (its boost rush).
 	meteor: { key: oneOf( [ 'fireball' ] ), most: 20 },
+	// On foot (on-foot.js): out of the ride (each time), and each move's first use in a visit: the
+	// jetpack, a vault, a ledge climbed, a wall run, a slide.
+	on_foot: { key: oneOf( [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide' ] ), most: 40 },
 	// Coins and your garage (coins.js, home-garage.js): the coin shop opened (from the pause menu or
 	// the globe, or by driving into the garage), "Go to my garage" pressed, the garage driven into,
 	// and buys by kind (a bonus Earth drive, a decoration, a Garage look, a pet, a pet's clothes) or

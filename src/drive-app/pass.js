@@ -9,6 +9,7 @@ import { WORKS } from './works.js';
 import { FREE_EARTH_DROPS, FREE_OFF_EARTH, listOf, PASS_WORLDS, WORLDS } from './worlds.js';
 import { FINISHES, SWATCHES } from './paint.js';
 import { chipOf, lookOf } from './weather-rules.js';
+import { JET } from './on-foot.js';
 
 // The colours the pass gives (or comes with): not those only Discoveries unlock.
 const PASS_SWATCHES = SWATCHES.filter( swatch => ! swatch.find );
@@ -151,6 +152,7 @@ function build() {
 					<li class="build"><span class="new">New</span><b>World Drive Build, unlocked</b><span>Plan real construction sites on the 3D map at worlddrive.app/build. ${ BUILD_PERK }.</span><a class="build-link" href="/build/" target="_blank" rel="noopener">Open World Drive Build</a></li>
 					<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
 					<li class="garage"><b>The whole Garage, now</b><span>Every look at once: ${ count( PASS_SWATCHES.length ).toLowerCase() } colours, finishes up to chrome, eight decals, rims, underglow, horns, ${ count( PASS_BOOSTS ).toLowerCase() } more boost styles (a galaxy, dragon fire...), flame colours and trails. Levels unlock some as you drive; the pass doesn't wait.</span><div class="swatches"></div><div class="finishes"></div></li>
+					<li class="jetpack"><span class="new">New</span><b>The big jetpack tank</b><span>Get out and walk anywhere (G), free for everyone: run, vault, climb, wall-run and fly a jetpack. With the pass the jetpack flies for ${ JET.pass } seconds instead of ${ JET.free }.</span></li>
 					<li class="xp"><b>+50% XP</b><span>Every level sooner, with its titles and level-only colours.</span><p class="xp-sample"><s>+46 XP</s> <b>+69 XP</b> · 1.4 km</p></li>
 					<li class="board"><b>Your name in gold on the leaderboard</b><span>And over your car and among friends, a light sweeping across it, for everyone to see.</span><p class="board-row"><i>1</i><b class="gold-name">You</b><em>52,340</em></p></li>
 				</ul>

@@ -90,6 +90,7 @@ address, and the construction app is unchanged by it.
 | F or T | Plane: your ride turns into a little plane ([Plane mode](#plane-mode)); again bails out (straight back into a car in the air: W/S flip, A/D spin, Q/E roll, Boost to dive; no parachute), or lands it low down |
 | Q / E (or , / .), Z / X (or /) | As a plane: roll it left / right (a barrel roll), loop it nose up and over / nose down and under ([Plane tricks](#plane-tricks)) |
 | In the air | A / D spin, W / S flip (W forward, S back), Q / E roll (or Space with A / D) |
+| G | Get out and walk ([On foot](#on-foot-since-2026-12-14)): G again by the ride to get back in |
 | R | Stuck? Back on the road a few metres on (on water too). As a plane: a whole roll, a loop with Space, an outside loop with Shift ([Plane tricks](#plane-tricks)) |
 | C | Chase or driver's-seat camera |
 | Wheel | Chase camera nearer or farther |
@@ -734,6 +735,43 @@ a car that drives like a car rather than a kart (drive.js's `REAL`, `realSteer` 
   kart handling.
 
 `npm run test:drive-realistic` tests it in node.
+
+### On foot (since 2026-12-14)
+
+A player asked to get out and walk. **G** (or the 🚶 **Get out** button: top right on a computer,
+top left on a phone) while driving steps out on the driver's side, as `drive.js`'s `stop()` always
+worked out for the construction app's walk controller; the ride stays parked where it was, its
+driver out of the seat. Not flying, in the air, faster than 4 m/s or during a challenge's run.
+Walked back to, **G** (or **Get in**) drives on. `src/drive-app/on-foot.js` does the rest, in the
+scene's own frame, on what the ride drives on (`grounds()`) and on the parked ride itself, in the
+world's gravity:
+
+- **Walking**: W/S forward and back, A/D turn (tank controls, as driving), Shift runs (1.5 and
+  4.2 m/s), Space jumps (5 m/s up on every world, so higher and floatier where gravity is weaker).
+  Steps up to 0.6 m, slides along walls (rays at knee and chest), followed down slopes. R puts you
+  back beside the ride; a fall far below where you last stood does too.
+- **Jetpack**: Space held in the air fires it (Shift with it bursts forward, burning twice as fast).
+  6 s of fuel free, **15 s with the Supporter Pass** (`JET.pass`, Tom's call 2026-12-14), refilled in
+  4 s on the ground; climbs at most 12 m/s, eased off toward 150 m over where you last stood (more
+  where gravity is weaker). Flames under it and a roar (WebAudio noise).
+- **Parkour**: running at something waist-high (0.6 to 1.3 m) vaults onto and over it; jumping at a
+  wall whose top is 0.6 to 2.4 m over your feet, with room on top, grabs it and climbs up; jumping
+  running beside a wall (within about 1.2 m, going along it) runs on it for up to 1.5 s, Space
+  kicking off it (a wall jump earns another run); Ctrl (or Q) running slides for about a second,
+  staying down under something low. Google's 3D buildings are lumpy, so wall runs and ledges work on
+  big flat sides and are hit and miss on messy ones.
+- **Camera**: over the right shoulder, eased round behind after a look (drag, or swipe), the wheel
+  in and out; C for the eyes.
+- **The figure**: the rides' Blender driver (`figure.js`'s `walker()`), left skinned and posed each
+  frame (legs and arms by `reach()`), in the suit and helmet of the ride it got out of (`dressOf`,
+  from `userData.dress` / `userData.figure`). A capsule stands in till it loads.
+- **Phone**: a stick bottom left (pushed to its edge runs) and CAM, RIDE, SLIDE and JUMP (held, the
+  jetpack) bottom right.
+- Mode `walking` (main.js's `inScene()` is driving, paused or walking); Esc pauses ("Keep walking").
+  Walking scores nothing (no levels, coins or Discoveries); others in the room see the ride parked.
+  Google bills 3D tiles per session, not per tile, so walking costs nothing more.
+- Stats: `on_foot` `out` each time, and `jet`, `vault`, `ledge`, `wall`, `slide` once a visit.
+- Tested by `npm run test:drive-foot-ui`.
 
 ### Water
 

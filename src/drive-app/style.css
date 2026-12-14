@@ -3133,3 +3133,200 @@ dialog#about .about-more > summary {
 	font-size: 14px;
 	color: var( --accent );
 }
+
+/* On foot (on-foot.js): GET OUT while driving, under the rocket's button; and walking's own: the
+   jetpack's fuel, GET IN by the ride, the keys along the bottom, and on a touch screen a stick and
+   buttons. */
+#drive-ui .get-out {
+	position: fixed;
+	right: max( 12px, env( safe-area-inset-right, 0px ) );
+	top: calc( 116px + env( safe-area-inset-top, 0px ) );
+	z-index: 5;
+	min-height: 44px;
+	padding: 0 14px;
+	border: 1px solid var( --line );
+	border-radius: 999px;
+	background: var( --panel );
+	color: var( --ink );
+	font: 700 15px/1 var( --font );
+	cursor: pointer;
+	display: none;
+}
+
+body[data-mode='driving'] #drive-ui .get-out {
+	display: block;
+}
+
+body.touch #drive-ui .get-out {
+	/* Top left, under Globe: the right is the HUD's buttons, top to bottom. */
+	top: calc( 64px + env( safe-area-inset-top, 0px ) );
+	left: max( 16px, env( safe-area-inset-left, 0px ) );
+	right: auto;
+	width: 52px;
+	height: 44px;
+	padding: 0;
+	border-radius: 12px;
+	font-size: 22px;
+}
+
+body.touch #drive-ui .get-out :is( span, kbd ) {
+	display: none;
+}
+
+#drive-ui .walk-ui[hidden] {
+	display: none;
+}
+
+#drive-ui .walk-fuel {
+	position: fixed;
+	left: 50%;
+	bottom: calc( 56px + env( safe-area-inset-bottom, 0px ) );
+	transform: translateX( -50% );
+	width: 180px;
+	height: 10px;
+	border-radius: 999px;
+	background: rgba( 0, 0, 0, 0.45 );
+	border: 1px solid rgba( 255, 255, 255, 0.4 );
+	overflow: visible;
+	transition: opacity 0.4s;
+}
+
+#drive-ui .walk-fuel.full {
+	opacity: 0.35;
+}
+
+#drive-ui .walk-fuel i {
+	display: block;
+	height: 100%;
+	width: 100%;
+	border-radius: 999px;
+	background: linear-gradient( 90deg, #ff8a2a, #ffd24a );
+}
+
+#drive-ui .walk-fuel.low i {
+	background: #ff4a3a;
+}
+
+#drive-ui .walk-fuel span {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: -18px;
+	text-align: center;
+	font: 700 11px/1 var( --font );
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: #fff;
+	text-shadow: 0 1px 3px rgba( 0, 0, 0, 0.7 );
+}
+
+#drive-ui .walk-get-in {
+	position: fixed;
+	left: 50%;
+	bottom: calc( 96px + env( safe-area-inset-bottom, 0px ) );
+	transform: translateX( -50% );
+	z-index: 5;
+	min-height: 48px;
+	padding: 0 20px;
+	border: 1px solid var( --line );
+	border-radius: 999px;
+	background: var( --panel );
+	color: var( --ink );
+	font: 700 17px/1 var( --font );
+	cursor: pointer;
+}
+
+#drive-ui .walk-keys {
+	position: fixed;
+	left: 50%;
+	bottom: calc( 12px + env( safe-area-inset-bottom, 0px ) );
+	transform: translateX( -50% );
+	margin: 0;
+	padding: 6px 12px;
+	border-radius: 10px;
+	background: rgba( 0, 0, 0, 0.45 );
+	color: #fff;
+	font: 500 12px/1.4 var( --font );
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+#drive-ui .walk-keys kbd {
+	margin: 0 1px;
+}
+
+#drive-ui .walk-stick,
+#drive-ui .walk-buttons {
+	display: none;
+}
+
+body.touch #drive-ui .walk-keys {
+	display: none;
+}
+
+body.touch #drive-ui .walk-stick {
+	display: block;
+	position: fixed;
+	left: calc( 28px + env( safe-area-inset-left, 0px ) );
+	bottom: calc( 28px + env( safe-area-inset-bottom, 0px ) );
+	width: 130px;
+	height: 130px;
+	border-radius: 50%;
+	background: rgba( 255, 255, 255, 0.12 );
+	border: 2px solid rgba( 255, 255, 255, 0.35 );
+	touch-action: none;
+	z-index: 5;
+}
+
+#drive-ui .walk-stick-knob {
+	position: absolute;
+	left: 25%;
+	top: 25%;
+	width: 50%;
+	height: 50%;
+	border-radius: 50%;
+	background: rgba( 255, 255, 255, 0.55 );
+	pointer-events: none;
+}
+
+body.touch #drive-ui .walk-buttons {
+	display: grid;
+	grid-template-columns: repeat( 2, 64px );
+	gap: 10px;
+	position: fixed;
+	right: calc( 20px + env( safe-area-inset-right, 0px ) );
+	bottom: calc( 24px + env( safe-area-inset-bottom, 0px ) );
+	z-index: 5;
+}
+
+#drive-ui .walk-buttons button {
+	height: 56px;
+	border-radius: 14px;
+	border: 2px solid rgba( 255, 255, 255, 0.4 );
+	background: rgba( 0, 0, 0, 0.4 );
+	color: #fff;
+	font: 800 12px/1 var( --font );
+	letter-spacing: 0.04em;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+#drive-ui .walk-buttons button.down {
+	background: rgba( 255, 255, 255, 0.35 );
+}
+
+#drive-ui .walk-buttons .walk-jump {
+	grid-column: 2;
+	grid-row: 2 / span 2;
+	height: 122px;
+	font-size: 15px;
+}
+
+body.touch #drive-ui .walk-fuel {
+	bottom: calc( 24px + env( safe-area-inset-bottom, 0px ) );
+}
+
+body.touch #drive-ui .walk-get-in {
+	bottom: calc( 60px + env( safe-area-inset-bottom, 0px ) );
+}

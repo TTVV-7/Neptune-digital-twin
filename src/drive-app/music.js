@@ -113,7 +113,7 @@ export function createMusic( { enabled = true } = {} ) {
 
 	function sceneOf( mode, world ) {
 
-		if ( mode === 'driving' || mode === 'paused' ) return PLAYLISTS[ world ] ? world : 'globe';
+		if ( mode === 'driving' || mode === 'paused' || mode === 'walking' ) return PLAYLISTS[ world ] ? world : 'globe';
 		// The globe, and a drop-in (on with the globe's, too short for its own).
 		return mode === 'dropping' && scene ? scene : 'globe';
 
@@ -343,7 +343,7 @@ export function createMusic( { enabled = true } = {} ) {
 
 			base = sceneOf( mode, world );
 			paused = mode === 'paused';
-			if ( mode !== 'driving' && mode !== 'paused' ) activity = null;
+			if ( mode !== 'driving' && mode !== 'paused' && mode !== 'walking' ) activity = null;
 			setLevel();
 			choose();
 

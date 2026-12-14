@@ -182,7 +182,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		// The card is the drive's: gone with it (paused, back to the globe). Esc, which drive.js takes
 		// first to pause, so closes it too.
 		if ( mode !== 'driving' ) hideCard();
-		if ( beacons ) beacons.visible = mode === 'driving' || mode === 'paused';
+		if ( beacons ) beacons.visible = mode === 'driving' || mode === 'paused' || mode === 'walking';
 		if ( ring ) ring.visible = !! ringAt && beacons.visible;
 		pointer.root.hidden = true;
 		pins.root.hidden = mode !== 'globe' || ! hasFinds( world );
@@ -334,7 +334,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		mesh.frustumCulled = false;
 		mesh.raycast = () => {};
 		mesh.renderOrder = 2;
-		mesh.visible = mode === 'driving' || mode === 'paused';
+		mesh.visible = mode === 'driving' || mode === 'paused' || mode === 'walking';
 		return mesh;
 
 	}
