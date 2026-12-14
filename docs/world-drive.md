@@ -2988,6 +2988,43 @@ aurora oval over northern Canada, overhead and to the north). The page's seam
 
 - **On the globe**, every satellite is shown going round where it really is, the sunlit ones bright and those in the Earth's shadow a dim blue, with the space stations (ISS, Tiangong) named beside their dots. Those round the back of the Earth aren't drawn. A "Live now" legend in the corner names the globe's live marks (hidden on narrow screens), and the biggest earthquakes in view (three, one on a phone) are labelled with their magnitude and how long ago they struck ("M4.6 · 40 min ago"); the rest show theirs on a hover or a focus.
 
+## Meteor showers
+
+Since 2026-12-14, on the Earth, everyone sees meteors in the night sky: the real showers' on their
+real nights, and the sporadic ones every night. Same switches as the satellites and the aurora: "Real
+time of day" on, and the pause menu's "Live night sky (satellites, aurora and meteors)".
+
+- **The showers** (`src/drive-app/meteor-rules.js`): the IMO's major ones (Quadrantids, Lyrids, Eta
+  Aquariids, Southern Delta Aquariids, Perseids, Orionids, Leonids, Geminids, Ursids), each with its
+  peak as the sun's ecliptic longitude (so it falls on the right day and hour every year: the Geminids'
+  2026 peak lands near 05:00 UTC on 14 December), how fast it falls off either side, its ZHR, its
+  radiant (RA/Dec) and its speed. Nothing is fetched: it's all worked out from the clock.
+- **Where and how many:** the radiant is placed in the sky from the camera's place and the time
+  (sidereal time), and a shower's rate is its ZHR × sin(the radiant's height) × how dark it is, so the
+  Geminids start in mid evening, low in the east, and are best after midnight; with the radiant down
+  there are none. Sporadic meteors (8 an hour) come all night from any way.
+- **Drawn** (`src/drive-app/meteors.js`): each meteor is a streak running straight away from its
+  radiant, short near it and longest 90° off, faster for a fast shower (Leonids 70 km/s, Geminids 35),
+  brightest at its head, in its shower's colour. A great circle seen from the eye is a straight line,
+  so each streak is one quad, drawn just inside the far plane (`camera.far * 0.85`), up to 16 at once,
+  adding light like the aurora. **Made up:** a screen shows a slice of the sky, so meteors are put in
+  view (8° to 70° up) at `GAME` (1.8) times the real rate: about 4 a minute at the Geminids' peak, one
+  every 5 minutes or so on a quiet night.
+- **Fireballs:** 2.5% of a shower's meteors (at most one every 2 minutes) are a fireball: longer,
+  much brighter, bursting near the end and leaving a glowing green train for 2.6 s. One seen while
+  driving gives an 8 s boost rush ("☄️ A Geminid fireball! Boost rush..."), never in a challenge's run.
+  Counted as stats `meteor` / `fireball`. Speed only, no coins.
+- **Chip:** "☄️ Geminids at their peak: ~140 an hour, from the S" while a shower gives 4 or more an
+  hour where you are (the way is to its radiant); nothing on a quiet night.
+- **Not yet:** the Moon's meteorite strikes (PR 134, `moon-strikes-rules.js`) have their own short
+  shower table with fixed dates; once both are in, they can take `showersAt` from here.
+
+Tested by `npm run test:drive-meteors` (the rules: the Geminids' 2026 peak, the radiant over
+Vancouver through the night, rates, the chip, streaks) and `npm run test:drive-meteors-ui` (the page
+on the Geminids' peak night near Vancouver: the chip, streaks, a fireball's toast; none by day; the
+switch). The seam `window.worldDriveMeteorTest = { many }` (dev only) draws that many times as many,
+and `drive.meteors.spawn( 'fireball' )` makes one now.
+
 ## Earthquakes, storms and wildfires
 
 Since 2026-12-11, on the Earth, everyone sees what's happening on it now.

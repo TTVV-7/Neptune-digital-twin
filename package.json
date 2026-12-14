@@ -154,6 +154,8 @@
     "test:drive-surprise": "node --test scripts/test-drive-surprise.mjs",
     "test:drive-feeds-ui": "node --test scripts/test-drive-feeds-ui.mjs",
     "test:drive-sky": "node --test scripts/test-drive-sky.mjs",
+    "test:drive-meteors": "node --test scripts/test-drive-meteors.mjs",
+    "test:drive-meteors-ui": "node --test scripts/test-drive-meteors-ui.mjs",
     "test:drive-sky-ui": "node --test scripts/test-drive-sky-ui.mjs",
     "test:drive-events": "node --test scripts/test-drive-events.mjs",
     "test:drive-events-ui": "node --test scripts/test-drive-events-ui.mjs",

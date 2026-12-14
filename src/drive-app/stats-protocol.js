@@ -116,6 +116,8 @@ export const METRICS = {
 	// 'pass' 'pitch' instead).
 	rocket: { key: oneOf( [ 'open', 'launch', 'arrive', 'abort' ] ), most: 20 },
 	rocket_to: { key: oneOf( WORLD_IDS ), most: 20 },
+	// Meteor showers on the Earth (meteors.js): a shower's fireball seen while driving (its boost rush).
+	meteor: { key: oneOf( [ 'fireball' ] ), most: 20 },
 	// Coins and your garage (coins.js, home-garage.js): the coin shop opened (from the pause menu or
 	// the globe, or by driving into the garage), "Go to my garage" pressed, the garage driven into,
 	// and buys by kind (a bonus Earth drive, a decoration, a Garage look, a pet, a pet's clothes) or
