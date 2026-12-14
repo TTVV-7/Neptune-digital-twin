@@ -110,6 +110,27 @@
 	margin-top: 12px;
 }
 
+/* The pause menu's other ways out (Rocket, Coins & my garage, How scoring works): chips like its
+   Back to the globe (style.css's #pause .to-globe), not the browser's plain grey buttons. */
+#pause .more .rocket-open,
+#pause .more .coins-open,
+#pause .more .scoring-open {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 10px 16px;
+	border: 1px solid var( --line );
+	border-radius: 12px;
+	background: var( --chip );
+	font-weight: 700;
+}
+
+#pause .more .rocket-open:hover,
+#pause .more .coins-open:hover,
+#pause .more .scoring-open:hover {
+	background: var( --chip-hover );
+}
+
 /* On a short screen the pause menu scrolls. */
 #pause .card {
 	max-height: 100%;
