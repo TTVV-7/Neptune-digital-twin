@@ -17,6 +17,7 @@ import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
 import { createDaylight, now as dayNow, patchNight } from './daylight.js';
+import { createAtmosphereSky } from './atmosphere-sky.js';
 import { createPlanes } from './planes.js';
 import { createShips } from './ships.js';
 import { createSatellites } from './satellites.js';
@@ -601,6 +602,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// on our own Earth and (useTiles) on each of Google's tiles; the sky and the light while driving.
 	patchNight( testEarth.material );
 	const daylight = createDaylight( { earth, lights, base: lightBase, earthLight, toggle: $( 'pause' ).querySelector( '.daylight-toggle' ) } );
+	// The real sky while on the Earth's ground (atmosphere-sky.js, Takram's three-geospatial).
+	const realSky = createAtmosphereSky( { renderer, earth } );
+	scene.add( realSky.mesh );
 	// Once Google's tiles are up (their first loads all in), our own Earth goes (see the frame loop).
 	let tilesUp = false;
 	// (The tiles' usual error target, which a plane flying fast raises: see the frame loop.)
@@ -4485,6 +4489,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const turn = body().skyTurn;
 			scene.backgroundRotation.setFromQuaternion( turn ? _skyTurn.multiplyQuaternions( body().group.quaternion, turn ) : body().group.quaternion );
 			bodySky( altitude );
+			realSky.update( { on: false } );
 			daylight.off();
 			globe.air.material.uniforms.lit.value = 0;
 
@@ -4496,7 +4501,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const pivot = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active ? state.entry?.pivot : null;
 			const car = pivot ? { position: pivot.getWorldPosition( _carAt ), ahead: enuToLocal( Math.sin( driver.heading * MathUtils.DEG2RAD ), Math.cos( driver.heading * MathUtils.DEG2RAD ), 0, _carAhead ) } : null;
 			daySky = daylight.update( { camera, altitude, car } );
-			scene.background = daySky && space < 1 ? sky.lerpColors( daySky, SPACE, space ) : null;
+			// The real sky, near the ground with the day and night on; else (and till its tables are
+			// worked out) the time of day's flat colour.
+			const near = ( state.mode === 'driving' || state.mode === 'walking' || state.mode === 'paused' ) && daylight.on && space < 1;
+			const real = realSky.update( { on: near, sun: daylight.way, fade: 1 - space } );
+			scene.background = ! real && daySky && space < 1 ? sky.lerpColors( daySky, SPACE, space ) : null;
 			globe.air.material.uniforms.sun.value.copy( daylight.way );
 			globe.air.material.uniforms.lit.value = daylight.on ? 1 : 0;
 
@@ -4775,6 +4784,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onFoot, grounds,
 		// Ride mode (ride-mode.js), and a set route's finish arch (ride-arch.js) once one's ridden.
 		rideMode,
+		// The real sky on the Earth (atmosphere-sky.js).
+		realSky,
 		get finishArch() {
 
 			return finishArch;

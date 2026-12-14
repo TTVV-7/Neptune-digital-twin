@@ -2882,6 +2882,30 @@ their shader (patchNight, beside the weather's patchGround). The pause menu's "R
 were. Tests: `npm run test:drive-daylight` (the sun's position); the dev server takes
 `window.worldDriveDaylightTest = { at }` to set the clock.
 
+### The sky (since 2026-12-14)
+
+Near the ground on the Earth (driving, walking or paused, with "Real time of day" on), the sky is the
+real one: Takram's three-geospatial (`@takram/three-atmosphere`, MIT), Eric Bruneton's precomputed
+atmospheric scattering, in `src/drive-app/atmosphere-sky.js`. Deep blue overhead paling to a hazy
+horizon, the sun's disc and glow, and sunsets and dusk that redden and darken it as they really do
+there, from the sun's real place (daylight.js's `way`). Before, the sky was one flat colour
+(daylight.js's DAY/DUSK/NIGHT_SKY, still used on the globe, until the real sky is ready, and on a
+software GPU).
+
+- A full-view quad, drawn first (with the opaque things, depth not tested), blended with its alpha
+  premultiplied: its alpha follows its brightness, so at night the page's stars show through, and it
+  fades out on the way up to space (SKY_BELOW). The live weather's cloud dome and fog draw over it.
+- Tone mapped (ACES, `EXPOSURE`) and turned to sRGB at the end of its own shader, as nothing else
+  in the scene is tone mapped.
+- The library (with `postprocessing`, which it needs) is a lazy chunk (~79 kB gzipped) fetched the first
+  time the sky is wanted, and its tables are worked out on the GPU then (`PrecomputedTexturesGenerator`):
+  nothing else is downloaded. The generator steps on `requestIdleCallback`, which it reads as it loads
+  and a busy page seldom gets, so while it loads that's our own (as many steps as fit in 12 ms a turn).
+- On a software GPU (SwiftShader, llvmpipe) working the tables out holds the page up for ~35 s, so it
+  keeps the flat sky. Dev-only seam: `window.worldDriveRealSkyTest = { force: true }`.
+- `vite.drive.config.js` pre-bundles it (optimizeDeps), else the dev server reloads the page mid-drive.
+- Tested by `npm run test:drive-real-sky-ui`.
+
 ## Walls: slide, or Trick mode
 
 Walls slide you along them by default (`drive.js`'s `walls: 'slide'`): met at an angle, the car
