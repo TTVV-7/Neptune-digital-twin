@@ -4532,6 +4532,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const earthHere = ! offEarth() && skyWanted && daylight.on;
 			const space = MathUtils.smoothstep( altitude, ...SKY_BELOW );
 			const dark = earthHere ? darkness( daylight.sun.day, space ) : 0;
+			// The glow's night (screen-fx.js): the Earth's, or night on a world with no air to light its sky.
+			screenFx.dark = offEarth() ? 0.6 : daylight.on ? 1 - daylight.sun.day : 0;
 			const counting = !! onEarth && state.mode === 'driving';
 			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe' } );
 			satelliteSwarm.update( dt, { on: earthHere && state.mode === 'globe' } );

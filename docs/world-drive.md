@@ -2906,6 +2906,22 @@ software GPU).
 - `vite.drive.config.js` pre-bundles it (optimizeDeps), else the dev server reloads the page mid-drive.
 - Tested by `npm run test:drive-real-sky-ui`.
 
+### The glow (since 2026-12-14)
+
+While driving with "Screen effects" on, the frame goes through pmndrs `postprocessing` (Zlib) in
+`src/drive-app/screen-fx.js`: a soft bloom (`BloomEffect`, mipmap blur) and a light colour grade
+(a touch more saturation and contrast). Lights, lit windows, the headlight pool and the sun's glow bleed
+a little at night; by day it only catches the brightest highlights (the threshold and strength follow
+`screenFx.dark`, which main.js sets from daylight.js).
+
+- Lazy: the library is a chunk of its own (~113 kB gzipped, the same one the sky needs), fetched the
+  first time the glow is wanted.
+- The scene is drawn into an sRGB "as written" target (the same trick as the rush pass), so colours match
+  the plain render; a pass-through effect (`asWritten`) stops postprocessing encoding sRGB twice.
+- The boost rush pass runs inside the composer when both are on.
+- Off on a software GPU, and when "Screen effects" is off. Dev-only seam:
+  `window.worldDriveGlowTest = { force: true }`. Test: `npm run test:drive-glow-ui`.
+
 ## Walls: slide, or Trick mode
 
 Walls slide you along them by default (`drive.js`'s `walls: 'slide'`): met at an angle, the car

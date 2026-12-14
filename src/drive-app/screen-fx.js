@@ -1,4 +1,4 @@
-import { Mesh, MathUtils, OrthographicCamera, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector2, WebGLRenderTarget } from 'three';
+import { Mesh, MathUtils, OrthographicCamera, PlaneGeometry, ShaderMaterial, SRGBColorSpace, UnsignedByteType, Vector2, WebGLRenderTarget } from 'three';
 import { storage } from './places.js';
 
 // What World Drive does to the whole view for effect, besides what the Driver does to its camera
@@ -17,6 +17,18 @@ import { storage } from './places.js';
 // (prefers-reduced-motion): then the bursts of drive-fx.js flash less too (`calm`), and the HUD's
 // gauge glows rather than pulses. On a touch screen the bursts are thinner (`detail`) and the smear
 // takes fewer samples.
+//
+// The glow (since 2026-12-14, pmndrs/postprocessing, zlib licence): in the scene (driving, walking or
+// paused) with the switch on, the world goes through postprocessing's EffectComposer: a bloom
+// (mipmap blur) round what's brightest (headlights and street lights at night, the sun, a boost's
+// flames, the glare off water) and a light grade (a touch more colour and contrast). The library
+// is fetched the first time it's wanted (a lazy chunk), and the old way draws till it's there. Its
+// buffers are kept as the rush's picture is (the screen's sRGB, as written), so every material,
+// ours with shaders of their own too, looks as it does drawn straight to the screen; the effects
+// pass takes them back to linear and out to sRGB again. The rush, while there is one, is a pass
+// of its own in front of it. Not on a software GPU (SwiftShader, llvmpipe: a computer with no
+// graphics driver, or a test browser), where every extra full-view pass costs a lot; the dev-only
+// seam window.worldDriveGlowTest = { force: true } has it there too.
 //
 // The rush costs nothing until it's there: the world is drawn straight to the screen as ever. While
 // it is, the world is drawn into a picture of the screen's size first, then onto the screen through
@@ -38,6 +50,13 @@ const BLUR = { reach: 0.055, warp: 0.03, clear: 0.2, edge: 0.95, taps: 9, touchT
 const FOCUS = new Vector2( 0.5, 0.35 );
 // On a touch screen, this share of a burst's particles (drive-fx.js).
 const TOUCH_DETAIL = 0.6;
+// The glow: the bloom's threshold (of the screen's sRGB brightness), its smoothing, strength and
+// spread; the grade's saturation and contrast (-1..1, 0 none); the composer's multisampling (as the
+// screen's antialiasing), less on a touch screen.
+// By night (`dark`, 0 day to 1 night) the threshold comes down and the bloom's stronger, so the
+// street lights, lit windows and headlights glow without a sunny sky blooming over everything.
+const GLOW = { threshold: [ 0.85, 0.5 ], smoothing: 0.25, intensity: [ 0.7, 2 ], radius: 0.7, saturation: 0.08, contrast: 0.06, samples: 4, touchSamples: 2 };
+const GLOW_TEST = import.meta.env?.DEV ? window.worldDriveGlowTest ?? null : null;
 // How long (ms) overdrive's edges flash; their CSS animation (style.css) is given a little less.
 const WHITEOUT_TIME = 600;
 // The edges' colour for a ride with none of its own (a rainbow flame's).
@@ -119,6 +138,13 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 	let small = false;
 	// The pass, made the first time it's needed: its picture of the view, and a quad over the screen.
 	let pass = null;
+	// The glow (see the top): wanted now (in the scene, the switch on), asked for, and its composer.
+	const glowUsable = !! GLOW_TEST?.force || ! softwareGpu( renderer );
+	let glowWanted = false;
+	let glowAsked = false;
+	let glow = null;
+	// How dark it is where the camera is (0 day, 1 night), from main.js each frame.
+	let dark = 0;
 	const size = new Vector2();
 
 	if ( toggle ) toggle.addEventListener( 'change', () => setEnabled( toggle.checked ) );
@@ -165,6 +191,78 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 
 	}
 
+	function rushUniforms( view ) {
+
+		return {
+			tView: { value: view }, uFocus: { value: FOCUS }, uAspect: { value: 1 }, uReach: { value: 0 },
+			uFringe: { value: 0 }, uVignette: { value: 0 }, uBlur: { value: [ BLUR.clear, BLUR.edge, 0 ] },
+		};
+
+	}
+
+	function rushMaterials( uniforms ) {
+
+		const material = taps => new ShaderMaterial( { uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TAPS: taps }, depthTest: false, depthWrite: false } );
+		return { wide: material( BLUR.taps ), touch: material( BLUR.touchTaps ) };
+
+	}
+
+	// The rush's uniforms, for now.
+	function setRush( u ) {
+
+		const warp = Math.min( 1, Math.max( 0, driver.warp ?? 0 ) );
+		u.uAspect.value = size.x / Math.max( 1, size.y );
+		// Eased in, so a little rush is a very little smear.
+		u.uReach.value = amount * amount * BLUR.reach + warp * BLUR.warp;
+		u.uVignette.value = amount * BLUR.vignette;
+		u.uFringe.value = warp * BLUR.fringe;
+
+	}
+
+	// The glow's composer, made once postprocessing's loaded (null till then, or if it can't be).
+	async function makeGlow() {
+
+		const pp = await import( 'postprocessing' );
+		const composer = new pp.EffectComposer( renderer, { frameBufferType: UnsignedByteType, multisampling: small ? GLOW.touchSamples : GLOW.samples } );
+		// Kept as the screen's sRGB, as written (see the rush's picture, makePass).
+		for ( const buffer of [ composer.inputBuffer, composer.outputBuffer ] ) {
+
+			buffer.isXRRenderTarget = true;
+			buffer.texture.colorSpace = SRGBColorSpace;
+			buffer.texture.internalFormat = 'RGBA8';
+
+		}
+
+		const render = new pp.RenderPass( null, null );
+		const uniforms = rushUniforms( null );
+		const materials = rushMaterials( uniforms );
+		const rush = new pp.ShaderPass( materials.wide, 'tView' );
+		const bloom = new pp.BloomEffect( { mipmapBlur: true, luminanceThreshold: GLOW.threshold[ 0 ], luminanceSmoothing: GLOW.smoothing, intensity: GLOW.intensity[ 0 ], radius: GLOW.radius } );
+		const grade = [ new pp.HueSaturationEffect( { saturation: GLOW.saturation } ), new pp.BrightnessContrastEffect( { contrast: GLOW.contrast } ) ];
+		// The effects take what they read to be linear, but it's the screen's sRGB: this first, doing
+		// nothing, says so (its output's sRGB), so each effect after it gets what it expects.
+		const asWritten = new pp.Effect( 'AsWritten', 'void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor ) { outputColor = inputColor; }', { blendFunction: pp.BlendFunction.SRC } );
+		asWritten.outputColorSpace = SRGBColorSpace;
+		const effects = new pp.EffectPass( null, asWritten, bloom, ...grade );
+		composer.addPass( render );
+		composer.addPass( rush );
+		composer.addPass( effects );
+		return { composer, render, rush, effects, bloom, uniforms, materials, width: 0, height: 0 };
+
+	}
+
+	function wantGlow() {
+
+		if ( glowAsked || ! glowUsable ) return;
+		glowAsked = true;
+		makeGlow().then( made => {
+
+			glow = made;
+
+		} ).catch( error => console.warn( 'World Drive: no glow here', error ) );
+
+	}
+
 	function makePass() {
 
 		// The picture is drawn as the screen is: every material, ours with shaders of their own too,
@@ -175,12 +273,8 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 		target.texture.colorSpace = SRGBColorSpace;
 		target.texture.internalFormat = 'RGBA8';
 		target.isXRRenderTarget = true;
-		const uniforms = {
-			tView: { value: target.texture }, uFocus: { value: FOCUS }, uAspect: { value: 1 }, uReach: { value: 0 },
-			uFringe: { value: 0 }, uVignette: { value: 0 }, uBlur: { value: [ BLUR.clear, BLUR.edge, 0 ] },
-		};
-		const material = taps => new ShaderMaterial( { uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TAPS: taps }, depthTest: false, depthWrite: false } );
-		const materials = { wide: material( BLUR.taps ), touch: material( BLUR.touchTaps ) };
+		const uniforms = rushUniforms( target.texture );
+		const materials = rushMaterials( uniforms );
 		const quad = new Mesh( new PlaneGeometry( 2, 2 ), materials.wide );
 		quad.frustumCulled = false;
 		return { target, uniforms, materials, quad, camera: new OrthographicCamera() };
@@ -194,6 +288,8 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 
 			small = touch();
 			driver.effects.detail = small ? TOUCH_DETAIL : 1;
+			glowWanted = driving && chosen;
+			if ( glowWanted ) wantGlow();
 			const on = driving && driver.active && driver.motion;
 			let want = 0;
 			if ( on ) {
@@ -221,6 +317,35 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 		// Draw the world: straight to the screen, or through the rush while there is one.
 		render( scene, camera ) {
 
+			if ( glowWanted && glow ) {
+
+				renderer.getDrawingBufferSize( size );
+				if ( glow.width !== size.x || glow.height !== size.y ) {
+
+					glow.composer.setSize();
+					glow.width = size.x;
+					glow.height = size.y;
+
+				}
+
+				glow.render.mainScene = scene;
+				glow.render.mainCamera = camera;
+				glow.effects.mainCamera = camera;
+				glow.bloom.luminanceMaterial.threshold = MathUtils.lerp( GLOW.threshold[ 0 ], GLOW.threshold[ 1 ], dark );
+				glow.bloom.intensity = MathUtils.lerp( GLOW.intensity[ 0 ], GLOW.intensity[ 1 ], dark );
+				glow.rush.enabled = amount > 0;
+				if ( amount > 0 ) {
+
+					setRush( glow.uniforms );
+					glow.rush.fullscreenMaterial = small ? glow.materials.touch : glow.materials.wide;
+
+				}
+
+				glow.composer.render();
+				return;
+
+			}
+
 			if ( amount <= 0 ) {
 
 				renderer.render( scene, camera );
@@ -231,13 +356,7 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 			pass ??= makePass();
 			renderer.getDrawingBufferSize( size );
 			if ( pass.target.width !== size.x || pass.target.height !== size.y ) pass.target.setSize( size.x, size.y );
-			const warp = Math.min( 1, Math.max( 0, driver.warp ?? 0 ) );
-			const u = pass.uniforms;
-			u.uAspect.value = size.x / Math.max( 1, size.y );
-			// Eased in, so a little rush is a very little smear.
-			u.uReach.value = amount * amount * BLUR.reach + warp * BLUR.warp;
-			u.uVignette.value = amount * BLUR.vignette;
-			u.uFringe.value = warp * BLUR.fringe;
+			setRush( pass.uniforms );
 			pass.quad.material = small ? pass.materials.touch : pass.materials.wide;
 			const before = renderer.getRenderTarget();
 			renderer.setRenderTarget( pass.target );
@@ -249,10 +368,36 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 
 		setEnabled,
 
+		// How dark it is (0..1) where the camera is, for the glow.
+		set dark( value ) {
+
+			dark = MathUtils.clamp( value, 0, 1 );
+
+		},
+		get dark() {
+
+			return dark;
+
+		},
+
 		// Whether the switch is on (the visitor's choice; the system may still ask for less motion).
 		get enabled() {
 
 			return chosen;
+
+		},
+
+		// Whether the glow's drawing now (its composer loaded, in the scene, the switch on).
+		get glowing() {
+
+			return glowWanted && !! glow;
+
+		},
+
+		// The glow's composer and effects, once loaded (the tests).
+		get glow() {
+
+			return glow;
 
 		},
 
@@ -282,11 +427,30 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 
 			}
 
+			glow?.composer.dispose();
+			glow = null;
 			reduced?.removeEventListener?.( 'change', apply );
 			flash( false );
 
 		},
 
 	};
+
+}
+
+// Whether the GPU is drawn in software (SwiftShader, llvmpipe).
+function softwareGpu( renderer ) {
+
+	try {
+
+		const gl = renderer.getContext();
+		const info = gl.getExtension( 'WEBGL_debug_renderer_info' );
+		return /swiftshader|llvmpipe|softpipe|software/i.test( String( gl.getParameter( info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER ) ) );
+
+	} catch {
+
+		return false;
+
+	}
 
 }
