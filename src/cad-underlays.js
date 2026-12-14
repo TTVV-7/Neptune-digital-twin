@@ -8,6 +8,7 @@ const DWG_BYTES = 50 * 1024 * 1024;
 // A DWG's first bytes: AC10 and its version's two digits (AC1032: 2018 on).
 const isDwg = bytes => bytes.length >= 6 && String.fromCharCode( ...bytes.subarray( 0, 4 ) ) === 'AC10';
 import { POINT_MM, PdfError, parsePdf, pdfInMillimetres, pdfScale } from './pdf.js';
+import { MAX_SIDE } from './image-underlay-design.js';
 import { KIND, MAX_BYTES, UNITS, underlayRoom, decodeLayer, drawingOf, makeUnderlay, normalizeUnderlay, placeUnderlay, saveUnderlay, siteOf, underlayExtentsOnSite, withLayerIds } from './cad-underlay-design.js';
 import { addGroupLayers, groupLayers, layerById, removeGroup } from './cad-layers.js';
 import { localToEnu } from './geo.js';
@@ -1066,14 +1067,51 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 			const bytes = new Uint8Array( await file.arrayBuffer() );
 			if ( /\.dwg$/i.test( file.name ) || isDwg( bytes ) ) openDrawing( parseDxf( await convertDwg( file, bytes ) ), file.name, { replace } );
-			else if ( /\.pdf$/i.test( file.name ) || /^%PDF-/.test( String.fromCharCode( ...bytes.subarray( 0, 5 ) ) ) ) openPdf( await parsePdf( bytes ), file.name, { replace } );
-			else openDrawing( parseDxf( bytes ), file.name, { replace } );
+			else if ( /\.pdf$/i.test( file.name ) || /^%PDF-/.test( String.fromCharCode( ...bytes.subarray( 0, 5 ) ) ) ) {
+
+				let raw;
+				try {
+
+					raw = await parsePdf( bytes );
+
+				} catch ( err ) {
+
+					// A scan: no linework to trace, so it's drawn as a picture and laid as an image underlay.
+					if ( err instanceof PdfError && err.scanned && ! replace && api.openImage ) return await openScan( file.name, bytes );
+					throw err;
+
+				}
+
+				openPdf( raw, file.name, { replace } );
+
+			} else openDrawing( parseDxf( bytes ), file.name, { replace } );
 
 		} catch ( err ) {
 
 			showBanner( err instanceof DxfError ? err.message : err instanceof PdfError ? `${ file.name }: ${ err.message }` : `Could not read ${ file.name }: ${ err.message }`, 12000 );
 
 		}
+
+	}
+
+	// A scanned PDF (its first page has no linework, only a picture): each page drawn by pdf.js
+	// (pdf-render.js, loaded now) at the most dots an inch a picture is kept at, and opened in the
+	// image import card (image-underlays.js) scaled as a scan at that dpi: its drawing's scale
+	// (1:100) sets its size on the ground, and its page can be changed there.
+	async function openScan( name, bytes ) {
+
+		showBanner( `${ name } is a scanned drawing: reading it as a picture…`, 60000 );
+		const { openScannedPdf } = await import( './pdf-render.js' );
+		const scan = await openScannedPdf( bytes );
+		const base = name.replace( /\.pdf$/i, '' );
+		const show = async ( page, ratio = '1:100' ) => {
+
+			const drawn = await scan.render( page, MAX_SIDE );
+			const file = new File( [ drawn.blob ], `${ base }${ scan.pages > 1 ? ` p${ page }` : '' }.png`, { type: 'image/png' } );
+			return api.openImage( file, { scan: { dpi: drawn.dpi, page, pages: scan.pages, ratio, turnTo: show } } );
+
+		};
+		if ( await show( 1 ) !== false ) showBanner( `${ name } is a scanned drawing: it comes in as an image underlay. Set its scale (1:100) to size it, or calibrate it by two points once it's placed.`, 8000 );
 
 	}
 
@@ -1492,6 +1530,8 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		startPick,
 		maxBytes: MAX_BYTES,
 		roomFor,
+		// The image import's openFile (image-underlays.js), set by main.js: a scanned PDF goes there.
+		openImage: null,
 	};
 	if ( window.twin ) window.twin.cadUnderlays = api;
 	return api;

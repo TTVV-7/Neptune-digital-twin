@@ -665,20 +665,23 @@ export function setUpImageUnderlays( { scene, camera, canvas, models, layout, si
 
 	// A file chosen (Import, a drop, or Replace image): read and fitted; its card opened, or for a
 	// replacement, put in place at once.
-	// (room: the room to fit it to, for tests; else the project's.)
-	async function openFile( file, { replace = null, room: given = null } = {} ) {
+	// (room: the room to fit it to, for tests; else the project's. scan: a scanned PDF's page drawn
+	// as a picture (cad-underlays.js, pdf-render.js): { dpi, page, pages, ratio, turnTo( page ) },
+	// its card opened scaled as a scan at that dpi, with a choice of page.)
+	async function openFile( file, { replace = null, room: given = null, scan = null } = {} ) {
 
 		const name = file.name || 'image.png';
 		try {
 
 			const bytes = new Uint8Array( await file.arrayBuffer() );
-			const info = imageInfo( bytes );
+			const read = imageInfo( bytes );
+			const info = read && scan ? { ...read, dpi: scan.dpi } : read;
 			if ( ! info ) throw new Error( `${ name } isn't a PNG, JPEG or WebP picture. Save it as one of those (a HEIC photo from an iPhone: export it as JPEG) and import it again` );
 			const decoded = await decode( new Blob( [ bytes ], { type: `image/${ info.type }` } ) );
 			const replaceEntry = replace ? history.resolve( replace ) : null;
 			const room = given ?? roomFor( replaceEntry );
 			if ( replaceEntry ) return await replaceImage( replaceEntry, name, decoded, room, info );
-			pending = { name, info, decoded, room, fitted: null, alpha: info.type !== 'jpeg' && hasAlpha( decoded.source, decoded.width, decoded.height ) };
+			pending = { name, info, decoded, room, scan, fitted: null, alpha: ! scan && info.type !== 'jpeg' && hasAlpha( decoded.source, decoded.width, decoded.height ) };
 			renderCard();
 			card.hidden = false;
 			const ticket = ++ fitting;
@@ -687,10 +690,12 @@ export function setUpImageUnderlays( { scene, camera, canvas, models, layout, si
 			pending.fitted = fitted;
 			pending.fitDone = true;
 			refreshSize();
+			return true;
 
 		} catch ( err ) {
 
 			showBanner( /^\S+ isn't/.test( err.message ) ? err.message : `Could not read ${ name }: ${ err.message }`, 12000 );
+			return false;
 
 		}
 
@@ -724,15 +729,15 @@ export function setUpImageUnderlays( { scene, camera, canvas, models, layout, si
 
 		const p = pending;
 		const [ w, h ] = [ p.decoded.width, p.decoded.height ];
-		const dpi = p.info.dpi && p.info.dpi > 72 ? p.info.dpi : 300;
+		const dpi = p.scan ? p.info.dpi : p.info.dpi && p.info.dpi > 72 ? p.info.dpi : 300;
 		card.setAttribute( 'aria-label', 'Import an image' );
 		card.innerHTML = `
 			<header><span class="title">Import image</span><button type="button" class="close" title="Cancel" aria-label="Cancel">×</button></header>
-			<p class="file"><b>${ html( p.name ) }</b> · ${ p.info.type.toUpperCase() } · ${ w.toLocaleString( 'en-CA' ) } × ${ h.toLocaleString( 'en-CA' ) } px${ p.info.dpi ? ` · ${ p.info.dpi } dpi` : '' }</p>
+			<p class="file"><b>${ html( p.name ) }</b> · ${ p.scan ? `scanned PDF${ p.scan.pages > 1 ? ` · page <input class="scan-page" type="number" min="1" max="${ p.scan.pages }" step="1" value="${ p.scan.page }" aria-label="Page"> of ${ p.scan.pages }` : '' } · ${ fmt( w / p.info.dpi * 25.4 ) } × ${ fmt( h / p.info.dpi * 25.4 ) } mm sheet` : p.info.type.toUpperCase() } · ${ w.toLocaleString( 'en-CA' ) } × ${ h.toLocaleString( 'en-CA' ) } px${ p.info.dpi ? ` · ${ p.info.dpi } dpi` : '' }</p>
 			<canvas class="preview" width="${ PREVIEW[ 0 ] * 2 }" height="${ PREVIEW[ 1 ] * 2 }" aria-label="Preview of the image"></canvas>
 			<fieldset class="scale-by"><legend>Its size on the ground</legend>
-				<label><input type="radio" name="image-scale" value="width" checked><span>Width on the ground <span class="xy"><input class="width" type="number" step="any" min="0" value="${ DEFAULT_WIDTH }"><select class="width-unit"><option value="m">m</option><option value="ft">ft</option></select></span></span></label>
-				<label><input type="radio" name="image-scale" value="scan"><span>A scanned drawing: drawn at <span class="xy"><input class="ratio pdf-scale" type="text" value="1:100" title="1:50, or 1/4&quot; = 1'-0&quot;"> scanned at <input class="dpi" type="number" step="any" min="1" value="${ dpi }"> dpi</span></span></label>
+				<label><input type="radio" name="image-scale" value="width" ${ p.scan ? '' : 'checked' }><span>Width on the ground <span class="xy"><input class="width" type="number" step="any" min="0" value="${ DEFAULT_WIDTH }"><select class="width-unit"><option value="m">m</option><option value="ft">ft</option></select></span></span></label>
+				<label><input type="radio" name="image-scale" value="scan" ${ p.scan ? 'checked' : '' }><span>A scanned drawing: drawn at <span class="xy"><input class="ratio pdf-scale" type="text" value="${ html( p.scan?.ratio ?? '1:100' ) }" title="1:50, or 1/4&quot; = 1'-0&quot;"> scanned at <input class="dpi" type="number" step="any" min="1" value="${ dpi }"> dpi</span></span></label>
 				<label><input type="radio" name="image-scale" value="calibrate"><span>Calibrate once it's placed: click two points on it a known distance apart and type that distance</span></label>
 			</fieldset>
 			<p class="hint scale-hint"></p>
@@ -750,6 +755,22 @@ export function setUpImageUnderlays( { scene, camera, canvas, models, layout, si
 		card.querySelector( '.lies' ).addEventListener( 'change', e => {
 
 			card.querySelector( '.level-field' ).hidden = e.target.value !== 'level';
+
+		} );
+		// A scanned PDF's other page: drawn, and the card opened again on it (the scale kept).
+		card.querySelector( '.scan-page' )?.addEventListener( 'change', e => {
+
+			const page = Math.round( Number( e.target.value ) );
+			if ( ! ( page >= 1 && page <= p.scan.pages ) || page === p.scan.page ) return;
+			const ratio = card.querySelector( '.ratio' ).value.trim();
+			e.target.disabled = true;
+			card.querySelector( '.size' ).textContent = `Drawing page ${ page }…`;
+			Promise.resolve( p.scan.turnTo( page, ratio ) ).catch( err => {
+
+				showBanner( `Could not draw page ${ page } of ${ p.name }: ${ err.message }`, 12000 );
+				e.target.disabled = false;
+
+			} );
 
 		} );
 		card.querySelector( '.scale-by' ).addEventListener( 'input', () => refreshScale() );

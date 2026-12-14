@@ -378,6 +378,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// Export IFC (the library's footer): the concrete work as an IFC file for BIM software.
 		const ifcExport = setUpIfcExport( { button: document.querySelector( '#library .export-ifc' ), models, concrete: started[ FEATURES.indexOf( setUpEarthworks ) ]?.concrete ?? null, layers, getDatum: () => getDatumEl(), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
 		if ( window.twin ) window.twin.ifcExport = ifcExport;
+		// A scanned PDF dropped on the CAD import goes to the image import (as a picture of its page).
+		const cadUnderlays = started[ FEATURES.indexOf( setUpCadUnderlays ) ], imageUnderlays = started[ FEATURES.indexOf( setUpImageUnderlays ) ];
+		if ( cadUnderlays && imageUnderlays ) cadUnderlays.openImage = imageUnderlays.openFile;
 		// The Measure tool (M), after the markups it keeps measurements as.
 		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
 		const measure = markups ? setUpMeasureTool( { ...features, markups } ) : null;

@@ -8,7 +8,7 @@
 // in the P panel; a base point picked on it; saved, reloaded and the same; deleted with its layers
 // and put back by Undo as it was; replaced by a revision, keeping its place and its layers' colours;
 // a drawing in feet at a level; a print sheet with its lines and words as vectors; a vector PDF (its
-// card's scale in place of units, imported in mm with its layers) and a scanned one refused; a DWG and a binary
+// card's scale in place of units, imported in mm with its layers) and a scanned one opened as an image underlay, scaled as a scan at the dpi pdf.js drew it at; a DWG and a binary
 // DXF refused with what to do.
 //
 // Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
@@ -755,9 +755,27 @@ test( 'a vector PDF: its card asks its scale for units; imported in millimetres 
 	await shot( 'pdf-imported' );
 	const scan = rasterPdf();
 	await page.setInputFiles( '#library input[type=file]', { name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from( scan ) } );
-	await page.waitForFunction( () => /no vector linework/.test( document.getElementById( 'banner' ).textContent ) );
-	assert.match( await page.textContent( '#banner' ), /scan\.pdf: page 1 has no vector linework: it's a scanned or raster drawing.*export it from CAD as DXF or vector PDF/ );
-	assert.equal( await page.evaluate( () => document.querySelector( '.cad-import-card' ).hidden ), true );
+	// A scan has no linework: its page is drawn as a picture (pdf.js) and opened in the image import's
+	// card, scaled as a scan at the dpi it was drawn at (a letter sheet, 11 in tall: 372 dpi to fit
+	// 4096 px), so 1:100 makes it the sheet's size a hundred times over.
+	await page.waitForFunction( () => window.twin.imageUnderlays.pending?.fitted, null, { timeout: 30000 } );
+	assert.equal( await page.evaluate( () => document.querySelector( '.cad-import-card:not(.image-import-card)' ).hidden ), true );
+	const scanned = await page.evaluate( () => window.twin.imageUnderlays.pending );
+	assert.equal( scanned.name, 'scan.png' );
+	assert.equal( scanned.dpi, 372 );
+	assert.deepEqual( [ scanned.width, scanned.height ], [ Math.round( 8.5 * 372 ), Math.round( 11 * 372 ) ] );
+	const card = await page.evaluate( () => {
+
+		const c = window.twin.imageUnderlays.card;
+		return { by: c.querySelector( 'input[name="image-scale"]:checked' ).value, dpi: c.querySelector( '.dpi' ).value, file: c.querySelector( '.file' ).textContent, hint: c.querySelector( '.scale-hint' ).textContent };
+
+	} );
+	assert.equal( card.by, 'scan' );
+	assert.equal( card.dpi, '372' );
+	assert.match( card.file, /scanned PDF · 215\.9 × 279\.4 mm sheet/ );
+	assert.match( card.hint, /^21\.59 × 27\.94 m on the ground/ );
+	await shot( 'pdf-scan-card' );
+	await page.evaluate( () => window.twin.imageUnderlays.close() );
 
 } );
 
