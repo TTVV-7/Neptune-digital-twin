@@ -2,6 +2,8 @@ import { itemConfig } from '../library.js';
 import { ownedItems } from './coins.js';
 import { specFor } from '../drive.js';
 import { makeKart } from '../kart.js';
+import { withArt } from './rides/art.js';
+import { dressKart } from './rides/go-kart-art.js';
 import { loadCars } from './cars.js';
 import { RIDE_FEATS } from './achievement-rules.js';
 import { LIBRARY_VEHICLES, WORKS_RIDES } from './catalog.js';
@@ -28,7 +30,8 @@ const KART = {
 	name: 'Go-kart',
 	blurb: 'Quick, light, drifts',
 	colour: 'blaze',
-	build: makeKart,
+	// Drawn in code, dressed in its Blender art once that's loaded (rides/art.js).
+	build: withArt( 'go-kart', makeKart, dressKart ),
 	// Its tuning, as a library item gives it (see specFor in drive.js).
 	drive: { topSpeed: 110, accel: 9, brake: 14, reverse: 25 },
 };
@@ -97,7 +100,7 @@ export async function loadVehicle( models, vehicle, { east = 0, north = 0, headi
 
 		// Built (a ride) or made ready to drive (a car) rather than loaded as it is: a loader that
 		// hands over a new one.
-		const loader = { loadAsync: async () => ( { scene: vehicle.build ? vehicle.build() : await vehicle.load( models.loader ) } ) };
+		const loader = { loadAsync: async () => ( { scene: vehicle.build ? await vehicle.build() : await vehicle.load( models.loader ) } ) };
 		entry = await models.load( { ...placement, url: vehicle.id, library: vehicle.id }, vehicle.id, loader );
 
 	} else entry = await models.load( itemConfig( vehicle.item, placement ) );

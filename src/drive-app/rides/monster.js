@@ -67,6 +67,8 @@ export function makeMonster() {
 
 	truck.userData.decals = DECALS;
 	truck.userData.decalParent = shell;
+	// For its Blender art (art.js dressShell): one wheel for all four, mirrored on the left.
+	truck.userData.parts = { shell, spinners: spinners.map( ( spinner, i ) => ( { spinner, front: true, side: i % 2 === 0 ? - 1 : 1 } ) ) };
 	let roll = 0;
 	// The springs: `travel` is how far the body has sunk onto them (m, up is negative), and its speed.
 	let travel = 0;

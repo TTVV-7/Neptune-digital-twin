@@ -9,6 +9,7 @@ import { addTo, easeGrade, headwindOf, newTotals, shouldSend, speedStep, steadyS
 import { cadenceOf, isApple, parseCsc, parseHeartRate, parseIndoorBike, parsePower, simulationBytes } from '../src/drive-app/ride-sensors.js';
 import { crcOf, fitOf } from '../src/drive-app/ride-fit.js';
 import { bearingOf, climbsOf, comingUp, follow, locate, offsetOf, profileAhead, routeOf, steerOf, turnOf } from '../src/drive-app/ride-route.js';
+import { ARCH_BACK, archSpot, groundOf } from '../src/drive-app/ride-arch.js';
 import { readFileSync } from 'node:fs';
 
 const ROUTES = JSON.parse( readFileSync( new URL( '../src/drive-app/ride-routes.json', import.meta.url ) ) );
@@ -325,6 +326,33 @@ describe( 'set routes', () => {
 		assert.equal( comingUp( route, 2700 ).climb, undefined );
 		const profile = profileAhead( route, 2800, 2000, 20 );
 		assert.equal( profile.at( - 1 ).along, 3000 );
+
+	} );
+
+} );
+
+describe( 'finish arch', () => {
+
+	test( 'stands across the road at each route\'s end, facing the way ridden', () => {
+
+		for ( const route of ROUTES.routes.map( routeOf ) ) {
+
+			const spot = archSpot( route );
+			const end = route.at( route.length );
+			const back = Math.hypot( ...offsetOf( [ spot.lat, spot.lon ], end ) );
+			assert.ok( Math.abs( back - ARCH_BACK ) < 1, `${ route.id }: ${ back } m short of the end` );
+			const last = bearingOf( route.at( route.length - 30 ), end );
+			assert.ok( Math.abs( turnOf( last, spot.bearing ) ) < 45, `${ route.id }: faces ${ spot.bearing }, the road ${ last }` );
+
+		}
+
+	} );
+
+	test( 'its ground is the middle of three probes, or the lower of two', () => {
+
+		assert.equal( groundOf( [ 10, 12, 11 ] ), 11 );
+		assert.equal( groundOf( [ 10, null, 14 ] ), 10 );
+		assert.equal( groundOf( [ null, null, null ] ), null );
 
 	} );
 

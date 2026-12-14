@@ -6,6 +6,9 @@ import { DRAGSTER_DRIVE, makeDragster } from './dragster.js';
 import { makeMonster, MONSTER_DRIVE } from './monster.js';
 import { makeRover, ROVER_DRIVE } from './rover.js';
 import { makeSaucer, SAUCER_DRIVE } from './saucer.js';
+import { withDrivers } from './figure.js';
+import { dressShell, withArt } from './art.js';
+import { dressBike } from './bike-art.js';
 
 // The Supporter Pass's rides, built in code: picked like the others (vehicles.js), driven only with
 // the pass (pro.js). Each has its tuning ( drive, see drive.js specFor), the colour it comes in (an
@@ -15,7 +18,7 @@ import { makeSaucer, SAUCER_DRIVE } from './saucer.js';
 
 export const PRO_RIDES = [
 	{
-		id: 'sports-coupe', name: 'Sports coupe', blurb: 'Fast, grippy, drifts long', pro: true, colour: 'electric', build: makeCoupe, drive: COUPE_DRIVE,
+		id: 'sports-coupe', name: 'Sports coupe', blurb: 'Fast, grippy, drifts long', pro: true, colour: 'electric', build: withArt( 'sports-coupe', makeCoupe, dressShell ), drive: COUPE_DRIVE,
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<path data-paint d="M3 27.5 4 22l12-3.5 9-6.5h12l9 5.5 13 1.5 1 8z" fill="#2d6bff"/>
 			<path d="M25.5 13.5h6v4.5H20zM33.5 13.5h3l7 4.5h-10z" fill="#1d2633"/>
@@ -26,7 +29,7 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 	{
-		id: 'monster-truck', name: 'Monster truck', blurb: 'Huge air, easy flips', pro: true, colour: 'lime', build: makeMonster, drive: MONSTER_DRIVE,
+		id: 'monster-truck', name: 'Monster truck', blurb: 'Huge air, easy flips', pro: true, colour: 'lime', build: withArt( 'monster-truck', makeMonster, dressShell ), drive: MONSTER_DRIVE,
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<path data-paint d="M6 22V15.5l3-2h13l5-6h11l3 6h17l1 2V22z" fill="#7ed321"/>
 			<path d="M28 9h5v4.5h-7.5zM35 9h2.5l2.5 4.5h-5z" fill="#1d2633"/>
@@ -38,7 +41,7 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 	{
-		id: 'city-bus', name: 'City bus', blurb: 'Heavy, slow, unstoppable', pro: true, colour: 'royal', build: makeBus, drive: BUS_DRIVE,
+		id: 'city-bus', name: 'City bus', blurb: 'Heavy, slow, unstoppable', pro: true, colour: 'royal', build: withArt( 'city-bus', makeBus, dressShell ), drive: BUS_DRIVE,
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<path d="M2 9.5q0-2 2-2h56q2 0 2 2V13H2z" fill="#f2f4f6"/>
 			<path data-paint d="M2 13h60v16H2z" fill="#2440c9"/>
@@ -49,7 +52,7 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 	{
-		id: 'hovercraft', name: 'Hovercraft', blurb: 'Floats, slides, sprays over water', pro: true, colour: 'sunburst', build: makeHovercraft, drive: HOVERCRAFT_DRIVE,
+		id: 'hovercraft', name: 'Hovercraft', blurb: 'Floats, slides, sprays over water', pro: true, colour: 'sunburst', build: withArt( 'hovercraft', makeHovercraft, dressShell ), drive: HOVERCRAFT_DRIVE,
 		// No wheels: the Garage's rim colour goes on its fan's duct and rudders.
 		rims: 'Trim',
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
@@ -62,7 +65,7 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 	{
-		id: 'lunar-rover', name: 'Lunar rover', blurb: 'Six wheels, floaty, made for the Moon', pro: true, colour: 'white', build: makeRover, drive: ROVER_DRIVE,
+		id: 'lunar-rover', name: 'Lunar rover', blurb: 'Six wheels, floaty, made for the Moon', pro: true, colour: 'white', build: withArt( 'lunar-rover', makeRover, dressShell ), drive: ROVER_DRIVE,
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<path d="M40 4h1.5v14H40z" fill="#9aa4b0"/><path d="M34 3q7 6 14 0z" fill="#e8e2cf"/>
 			<path d="M14 8h1.2v12H14z" fill="#9aa4b0"/><path d="M11 6h7v3h-7z" fill="#eef1f4"/>
@@ -77,7 +80,7 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 	{
-		id: 'flying-saucer', name: 'Flying saucer', blurb: 'Hovers, banks, beams down', pro: true, colour: 'gunmetal', build: makeSaucer, drive: SAUCER_DRIVE,
+		id: 'flying-saucer', name: 'Flying saucer', blurb: 'Hovers, banks, beams down', pro: true, colour: 'gunmetal', build: withArt( 'flying-saucer', makeSaucer, dressShell ), drive: SAUCER_DRIVE,
 		// No wheels: the Garage's rim colour goes on the ring of lights round its edge.
 		rims: 'Light ring',
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
@@ -92,7 +95,7 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 	{
-		id: 'rocket-dragster', name: 'Rocket dragster', blurb: 'Quickest off the line, turns like a train', pro: true, colour: 'red', build: makeDragster, drive: DRAGSTER_DRIVE,
+		id: 'rocket-dragster', name: 'Rocket dragster', blurb: 'Quickest off the line, turns like a train', pro: true, colour: 'red', build: withArt( 'rocket-dragster', makeDragster, dressShell ), drive: DRAGSTER_DRIVE,
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<path d="M58 21l6-2.5v6z" fill="#ff8a1a"/><path d="M58 21l4-1.2v2.4z" fill="#fff1c2"/>
 			<path d="M38 18h20v6H38z" fill="#e8edf2"/><path d="M44 18h1.5v6H44zM50 18h1.5v6H50z" fill="#d81e2c"/>
@@ -106,7 +109,7 @@ export const PRO_RIDES = [
 	{
 		// Ride mode's bike (ride-mode.js): with a smart trainer, power meter or heart rate strap paired,
 		// it goes as fast as the rider's legs do. Picked here, W pedals for you.
-		id: 'road-bike', name: 'Road bike', blurb: 'Ride it with your trainer: ride mode', pro: true, colour: 'red', build: makeBike, drive: BIKE_DRIVE,
+		id: 'road-bike', name: 'Road bike', blurb: 'Ride it with your trainer: ride mode', pro: true, colour: 'red', build: withArt( 'road-bike', makeBike, dressBike ), drive: BIKE_DRIVE,
 		rims: 'Rims',
 		icon: `<svg viewBox="0 0 64 40" aria-hidden="true">
 			<circle cx="14" cy="27" r="10" fill="none" stroke="#111317" stroke-width="2.6"/><circle cx="50" cy="27" r="10" fill="none" stroke="#111317" stroke-width="2.6"/>
@@ -116,3 +119,6 @@ export const PRO_RIDES = [
 		</svg>`,
 	},
 ];
+
+// Their drivers sat again as the Blender figure (figure.js), once that's loaded.
+for ( const ride of PRO_RIDES ) ride.build = withDrivers( ride.build );

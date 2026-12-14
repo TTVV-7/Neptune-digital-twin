@@ -74,6 +74,7 @@ import { cleanPartyCode, FLAGS } from './live-protocol.js';
 import { send } from './api.js';
 import { createMusic } from './music.js';
 import { createRideMode } from './ride-mode.js';
+import { createFinishArch } from './ride-arch.js';
 import { createEngineSound, engineSoundOn, engineVolume, setEngineSoundOn, setEngineVolume } from './engine-sound.js';
 import { NO_TUNING, tuningAt } from './levels.js';
 import { balance, buy as buyWithCoins, chaseStorm as payChase, drivesWaiting, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
@@ -1272,8 +1273,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Ride mode (ride-mode.js): the rider's own bike on a smart trainer, power meter and heart rate
 	// strap, pedalling the road bike (rides/bike.js) round whatever world this is. Opened from the
 	// pause; the pass's.
+	// A set route's finish arch (ride-arch.js), made the first time one's ridden.
+	let finishArch = null;
 	const rideMode = createRideMode( {
 		driver, isPro, openPass,
+		onRoute: ( route, lift ) => {
+
+			if ( ! route ) return finishArch?.hide();
+			finishArch ??= createFinishArch( { scene, globe, ground } );
+			finishArch.show( route, lift );
+
+		},
 		stats,
 		// Where the bike is, for the ride's .FIT file: lat, lon and height over the ellipsoid.
 		spot: () => {
@@ -4276,6 +4286,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// A challenge's run: its clock (the same steps the car was driven by), its gates and its HUD; and
 		// the challenges' word to a visit driving a while.
 		challenges?.frame( dt );
+		finishArch?.frame( dt, driver );
 		challengeNudge( dt );
 		const run = challenges?.run;
 		const running = !! run && ( run.phase === 'countdown' || run.phase === 'racing' );
@@ -4645,8 +4656,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// For poking around from the browser console, and for the tests.
 	window.drive = {
 		scene, camera, renderer, globe,
-		// Ride mode (ride-mode.js).
+		// Ride mode (ride-mode.js), and a set route's finish arch (ride-arch.js) once one's ridden.
 		rideMode,
+		get finishArch() {
+
+			return finishArch;
+
+		},
 		// Day and night on the Earth (daylight.js).
 		daylight,
 		// Mars's dust devils and dust storms (mars-weather.js), the Moon's meteorite strikes (moon-strikes.js).

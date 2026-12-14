@@ -72,6 +72,8 @@ export function makeHovercraft() {
 
 	craft.userData.decals = DECALS;
 	craft.userData.decalParent = shell;
+	// For its Blender art (art.js dressShell): the hull and all that's fixed, the fan and the rudders.
+	craft.userData.parts = { shell, swaps: [ { group: fan, name: 'fan' }, ...rudders.map( group => ( { group, name: 'rudder' } ) ) ] };
 	let clock = 0;
 	let spin = 0;
 	let fanRate = 8;

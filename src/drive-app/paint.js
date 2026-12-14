@@ -1,7 +1,6 @@
 import {
 	Box3,
 	CanvasTexture,
-	EquirectangularReflectionMapping,
 	Euler,
 	Float32BufferAttribute,
 	Group,
@@ -20,6 +19,7 @@ import { lookBought } from './coins-rules.js';
 import { levelOnly, unlockLevel } from './levels.js';
 import { storage } from './places.js';
 import { setUnderglow } from './underglow.js';
+import { getEnvironment } from './reflection.js';
 
 // The Garage's paint shop: what each ride can wear, what this browser has chosen for each, and
 // putting it on a model. A look is { colour, finish, decal, number, rim, glow, boost, flame, trail,
@@ -277,7 +277,9 @@ export function applyLook( model, look, vehicle ) {
 		const part = o.isMesh && o.userData.paint;
 		if ( ! part ) return;
 		o.userData.built ??= o.material;
-		o.material = ( part === 'body' ? body : part === 'rim' ? rim : null ) ?? o.userData.built;
+		const material = ( part === 'body' ? body : part === 'rim' ? rim : null ) ?? o.userData.built;
+		// (Blender art's shade is in its vertices' colours: the paint keeps it.)
+		o.material = o.geometry?.attributes.color && ! material.vertexColors ? shaded( material ) : material;
 
 	} );
 	setDecals( model, look, swatch );
@@ -286,28 +288,20 @@ export function applyLook( model, look, vehicle ) {
 
 }
 
-// A reflection of a plain sky over plain ground, for the paint to shine with (the world's own sky
-// isn't a picture it can reflect). Made once; the renderer turns it into what it lights with.
-let environment = null;
-function getEnvironment() {
+// A paint that shades by its mesh's vertex colours (rides/art.js), one for each paint.
+const shadedPaints = new WeakMap();
+function shaded( material ) {
 
-	if ( environment ) return environment;
-	const canvas = document.createElement( 'canvas' );
-	canvas.width = 128;
-	canvas.height = 64;
-	const ctx = canvas.getContext( '2d' );
-	const gradient = ctx.createLinearGradient( 0, 0, 0, 64 );
-	gradient.addColorStop( 0, '#5b8fd0' );
-	gradient.addColorStop( 0.45, '#d8e8f6' );
-	gradient.addColorStop( 0.5, '#f4f6f2' );
-	gradient.addColorStop( 0.53, '#7d7a72' );
-	gradient.addColorStop( 1, '#3c3b38' );
-	ctx.fillStyle = gradient;
-	ctx.fillRect( 0, 0, 128, 64 );
-	environment = new CanvasTexture( canvas );
-	environment.mapping = EquirectangularReflectionMapping;
-	environment.colorSpace = SRGBColorSpace;
-	return environment;
+	if ( ! shadedPaints.has( material ) ) {
+
+		const copy = material.clone();
+		copy.vertexColors = true;
+		copy.userData = { ...material.userData };
+		shadedPaints.set( material, copy );
+
+	}
+
+	return shadedPaints.get( material );
 
 }
 

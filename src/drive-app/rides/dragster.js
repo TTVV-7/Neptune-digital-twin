@@ -76,7 +76,8 @@ export function makeDragster() {
 	const hot = new MeshStandardMaterial( { color: 0x4a4f56, roughness: 0.4, metalness: 0.8, emissive: 0xff4a10, emissiveIntensity: 0.1 } );
 	const lip = new Mesh( new ConeGeometry( NOZZLE.radius * 1.15, 0.3, 18, 1, true ).rotateX( - Math.PI / 2 ), hot );
 	lip.position.set( 0, NOZZLE.y, NOZZLE.z + 0.02 );
-	shell.add( lip );
+	// (In a group of its own, so the Blender art, which has no lip, keeps it: art.js dressShell.)
+	shell.add( new Group().add( lip ) );
 
 	const spinners = [];
 	const knuckles = [];
@@ -96,6 +97,8 @@ export function makeDragster() {
 
 	car.userData.decals = DECALS;
 	car.userData.decalParent = shell;
+	// For its Blender art (art.js dressShell): a front wheel and a slick each side.
+	car.userData.parts = { shell, spinners: spinners.map( ( { spinner }, i ) => ( { spinner, front: i % 2 === 0, side: i < 2 ? - 1 : 1 } ) ) };
 	let clock = 0;
 	let burn = 0;
 	let lift = 0;

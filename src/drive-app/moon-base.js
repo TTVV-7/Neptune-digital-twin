@@ -6,6 +6,7 @@ import { distance } from './finds-rules.js';
 import { WORLDS } from './worlds.js';
 import { hornAudio } from './horns.js';
 import { engineSoundOn } from './engine-sound.js';
+import { loadArt, partOf } from './rides/art.js';
 
 // Your Moon base, drawn (docs/world-drive.md, "Your Moon base"; base-rules.js, base.js): what's
 // bought of it stands on the plain round your garage (home-garage.js), and the ice drills out in
@@ -665,6 +666,69 @@ const metal = () => new MeshStandardMaterial( { color: 0xb9bec6, roughness: 0.45
 const dark = () => new MeshStandardMaterial( { color: 0x30343c, roughness: 0.6, metalness: 0.3 } );
 const glass = () => new MeshStandardMaterial( { color: 0xc8ecff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, side: DoubleSide, depthWrite: false } );
 
+// The Blender art (scripts/blender/moon-base.py, packed to drive/public/rides/base-<id>.glb): once
+// it's loaded, what the code drew is taken out of the model and the art's `body` nodes put in its
+// place; each of `swaps`, a group the game moves ([ group, node ]: the harvester's scoop, a solar
+// stand, the rocket), is emptied and gets its node. What lights up or blinks on a timer (`keep`: the
+// lamps, the mass driver's coils, the rocket's flame), the meter, and a building inside this one (the
+// Farm ring's domes, the Twin harvester's second machine: dressed by their own call) stay the code's.
+// Nothing about where the car is stopped changes (the walls are their own group). Without the file
+// (offline, a test page) the code's drawing stays, so a building is never missing.
+function dress( model, id, { body = [], swaps = [], keep = [] } ) {
+
+	const kept = new Set( keep );
+	const swapped = new Set( swaps.map( ( [ group ] ) => group ) );
+	const clear = group => {
+
+		for ( const child of [ ...group.children ] ) {
+
+			if ( kept.has( child ) || swapped.has( child ) || child.isSprite || child.name.startsWith( 'moon-base-' ) ) continue;
+			if ( child.isMesh ) {
+
+				child.removeFromParent();
+				child.geometry.dispose();
+
+			} else if ( child.children.length ) {
+
+				clear( child );
+				if ( ! child.children.length ) child.removeFromParent();
+
+			}
+
+		}
+
+	};
+	const put = ( group, art, name ) => {
+
+		const part = partOf( art, name );
+		if ( ! part ) return;
+		part.traverse( child => {
+
+			// (Its geometry is the art's, shared by every copy: dispose() leaves it.)
+			child.userData.shared = true;
+			child.castShadow = false;
+
+		} );
+		group.add( part );
+
+	};
+	model.userData.ready = loadArt( `base-${ id }` ).then( art => {
+
+		if ( ! art ) return;
+		for ( const [ group, name ] of swaps ) {
+
+			clear( group );
+			put( group, art, name );
+
+		}
+
+		if ( body.length ) clear( model );
+		for ( const name of body ) put( model, art, name );
+
+	} );
+
+}
+
 // A ring of low walls (invisible) round a round thing of radius r, for the car to hit.
 function ringWalls( r, h, sides = 10 ) {
 
@@ -772,6 +836,7 @@ export function makeGreenhouse( big = false, farm = false ) {
 
 	}
 
+	dress( model, 'greenhouse', { body: [ big ? 'greenhouse_big' : 'greenhouse_small', ...farm ? [ 'greenhouse_tunnels' ] : [] ] } );
 	return { model, walls, meterAt: 0.8 + r + 2.5 };
 
 }
@@ -831,6 +896,7 @@ export function makeHarvester( twin = false ) {
 
 	}
 
+	dress( model, 'helium', { body: [ 'harvester' ], swaps: [ [ spin, 'harvester_scoop' ] ], keep: [ lamp ] } );
 	return { model, walls, meterAt: 14, spin, axis: 'x', blink: lamp };
 
 }
@@ -844,24 +910,32 @@ export function makeSolar( farm = false ) {
 	const frame = metal();
 	const rows = farm ? 6 : 2;
 	const per = farm ? 8 : 4;
+	const stands = [];
 	for ( let row = 0; row < rows; row ++ ) for ( let i = 0; i < per; i ++ ) {
 
 		const x = ( i - ( per - 1 ) / 2 ) * 4.4;
 		const z = ( row - ( rows - 1 ) / 2 ) * 5.5;
+		const stand = new Group();
+		stand.position.set( x, 0, z );
 		const panel = new Group();
 		panel.add( box( 4, 0.1, 2.6, cell ) );
 		panel.add( box( 4.1, 0.12, 0.08, frame, 0, 0, 1.3 ) );
 		panel.add( box( 4.1, 0.12, 0.08, frame, 0, 0, - 1.3 ) );
-		panel.position.set( x, 1.8, z );
+		panel.position.y = 1.8;
 		// Tilted to the low Sun of the Moon's equator, east and west by day: flat-ish, and a little south.
 		panel.rotation.x = - 0.35;
-		model.add( panel );
-		model.add( cylinder( 0.08, 0.08, 1.8, frame, 6 ).translateX( x ).translateY( 0.9 ).translateZ( z ) );
+		stand.add( panel, cylinder( 0.08, 0.08, 1.8, frame, 6 ).translateY( 0.9 ) );
+		model.add( stand );
+		stands.push( stand );
 
 	}
 
 	// A battery box and cable to the garage.
-	model.add( box( 2.4, 1.6, 1.6, new MeshStandardMaterial( { color: 0xf2c230, roughness: 0.5 } ), - ( per / 2 ) * 4.4 - 2, 0.8, 0 ) );
+	const battery = new Group();
+	battery.position.x = - ( per / 2 ) * 4.4 - 2;
+	battery.add( box( 2.4, 1.6, 1.6, new MeshStandardMaterial( { color: 0xf2c230, roughness: 0.5 } ), 0, 0.8, 0 ) );
+	model.add( battery );
+	dress( model, 'solar', { swaps: [ ...stands.map( stand => [ stand, 'solar_stand' ] ), [ battery, 'solar_battery' ] ] } );
 	return { model };
 
 }
@@ -927,6 +1001,7 @@ export function makeDrill( look = 'one' ) {
 
 	}
 
+	dress( model, 'drill', { body: [ 'drill', ...look === 'big' ? [ 'drill_tank2' ] : [], ...look === 'pole' ? [ 'drill_pole' ] : [] ], swaps: [ [ spin, 'drill_pipe' ] ], keep: [ lamp ] } );
 	return { model, walls, meterAt: H + 4, spin, axis: 'y', blink: lamp };
 
 }
@@ -952,6 +1027,7 @@ export function makeObservatory() {
 	scope.add( cylinder( 0.95, 0.95, 0.4, new MeshStandardMaterial( { color: 0xffd23f, roughness: 0.4, metalness: 0.7 } ), 20 ).translateY( 6 ) );
 	model.add( scope );
 	model.add( box( 1.6, 2.4, 0.2, dark(), 0, 1.2, - 6.15 ) );
+	dress( model, 'observatory', { body: [ 'observatory' ] } );
 	return { model, walls: ringWalls( 6.2, 3, 12 ) };
 
 }
@@ -984,6 +1060,7 @@ export function makeRefinery() {
 	const hidden = new MeshBasicMaterial( { visible: false } );
 	const walls = new Group();
 	walls.add( box( 6, 3, 6, hidden, - 3, 1.5, 0 ) );
+	dress( model, 'refinery', { body: [ 'refinery' ] } );
 	return { model, walls };
 
 }
@@ -1098,6 +1175,7 @@ export function makeHabitat() {
 	const hidden = new MeshBasicMaterial( { visible: false } );
 	const walls = new Group();
 	walls.add( box( 27, 3, 9, hidden, 0, 1.5, 0 ), box( 5, 3, 5, hidden, 15, 1.5, 0 ) );
+	dress( model, 'habitat', { body: [ 'habitat' ], keep: [ lamp ] } );
 	return { model, walls, blink: lamp };
 
 }
@@ -1150,6 +1228,7 @@ export function makeHauler() {
 		truck.position.y = Math.sin( t * 1.3 ) * 0.04;
 
 	};
+	dress( model, 'hauler', { body: [ 'hauler_bay' ], swaps: [ [ truck, 'hauler_truck' ] ], keep: [ lamp ] } );
 	return { model, walls, meterAt: 8, blink: lamp, animate };
 
 }
@@ -1205,6 +1284,7 @@ export function makeLanderPad() {
 	const hidden = new MeshBasicMaterial( { visible: false } );
 	const walls = new Group();
 	walls.add( box( 8, 3, 8, hidden, 0, 1.5, - 5 ) );
+	dress( model, 'lander', { body: [ 'lander_pad' ], swaps: [ [ lander, 'lander' ] ], keep: lights } );
 	return { model, walls, animate };
 
 }
@@ -1268,6 +1348,7 @@ export function makeMassDriver() {
 	const hidden = new MeshBasicMaterial( { visible: false } );
 	const walls = new Group();
 	walls.add( box( 14, 3, 12, hidden, 0, 1.5, 8 ) );
+	dress( model, 'mass-driver', { body: [ 'mass_driver' ], keep: [ ...coils, shot ] } );
 	return { model, walls, animate };
 
 }
@@ -1391,6 +1472,7 @@ export function makeDomeCity() {
 		crown.scale.setScalar( 1 + Math.sin( t * 1.5 ) * 0.08 );
 
 	};
+	dress( model, 'dome-city', { body: [ 'dome_city' ], keep: [ crown ] } );
 	return { model, walls, animate };
 
 }
@@ -1447,6 +1529,7 @@ export function makeTradePort() {
 		trolleys.forEach( ( trolley, i ) => trolley.position.x = - 7 + Math.sin( t * 0.35 + i * 2 ) * 12 );
 
 	};
+	dress( model, 'trade-port', { body: [ 'trade_port' ], swaps: [ [ trolleys[ 0 ], 'trolley_red' ], [ trolleys[ 1 ], 'trolley_blue' ] ] } );
 	return { model, walls, animate };
 
 }
@@ -1533,6 +1616,7 @@ export function makeLaunchTower() {
 		lamp.visible = Math.sin( t * 4 ) > 0;
 
 	};
+	dress( model, 'launch', { body: [ 'launch_pad' ], swaps: [ [ rocket, 'rocket' ] ], keep: [ ...arms, lamp, smoke, flame, glow ] } );
 	return { model, walls, animate };
 
 }

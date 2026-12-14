@@ -67,6 +67,8 @@ export function makeBus() {
 
 	bus.userData.decals = DECALS;
 	bus.userData.decalParent = shell;
+	// For its Blender art (art.js dressShell): a front wheel each side, then its rear twins.
+	bus.userData.parts = { shell, spinners: spinners.map( ( spinner, i ) => ( { spinner, front: i % 3 === 0, side: i < 3 ? - 1 : 1 } ) ) };
 	let roll = 0;
 	bus.userData.onDrive = ( { steer, speed, dt } ) => {
 
@@ -168,10 +170,11 @@ function front( parent ) {
 	parent.add( screen );
 	// The sign's frame and its lit words.
 	block( parent, BLACK(), [ 2.3, 0.3, 0.06 ], [ 0, EAVES - 0.12, - 5.98 ] );
+	// (In a group of its own, so the Blender art, which has no sign, keeps it: art.js dressShell.)
 	const sign = new Mesh( new PlaneGeometry( 2.0, 0.22 ), routeSign() );
 	sign.position.set( 0, EAVES - 0.12, - 6.02 );
 	sign.rotation.y = Math.PI;
-	parent.add( sign );
+	parent.add( new Group().add( sign ) );
 	// Corner posts each side of the windscreen.
 	for ( const side of [ - 1, 1 ] ) {
 

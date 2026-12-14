@@ -266,6 +266,8 @@ export function makeBike() {
 
 	} );
 
+	// Its parts, for its Blender art to go into (bike-art.js).
+	bike.userData.parts = { frame, rider, spinners: spinners.map( ( spinner, i ) => ( { spinner, front: i === 0, side: 1 } ) ), hips: HIP.toArray(), hands: HANDS, jersey: JERSEY, pedal: null, pose: () => pose() };
 	let crank = 0;
 	let roll = 0;
 	const hip = new Vector3();
@@ -274,6 +276,20 @@ export function makeBike() {
 	const pose = () => {
 
 		cranks.rotation.x = - crank;
+		// Dressed in its Blender art (bike-art.js), the rider's own legs go round.
+		const { pedal } = bike.userData.parts;
+		if ( pedal ) {
+
+			pedal( ...[ - 1, 1 ].map( side => {
+
+				const a = crank + ( side > 0 ? 0 : Math.PI );
+				return [ [ side * 0.12, BB.y - Math.cos( a ) * CRANK, BB.z - Math.sin( a ) * CRANK ], a ];
+
+			} ) );
+			return;
+
+		}
+
 		for ( const { side, thigh, shin, shoe } of legs ) {
 
 			// Each foot on its pedal, half a turn from the other's.

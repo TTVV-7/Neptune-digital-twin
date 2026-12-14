@@ -55,7 +55,7 @@ export function makeRover() {
 			// A fender over it and the strut up to the frame, both riding with the wheel.
 			block( knuckle, mat( BODY_COLOUR, { roughness: 0.4 } ), [ TYRE.width + 0.08, 0.025, 0.7 ], [ 0, TYRE.radius + 0.08, 0 ] );
 			tube( strut, [ 0, 0, 0 ], [ - side * 0.3, DECK - TYRE.radius - 0.02, 0 ], 0.035, CHROME() );
-			wheels.push( { strut, knuckle, spinner, z, phase: Math.random() * Math.PI * 2, rate: 1.7 + Math.random() * 0.8, offset: 0 } );
+			wheels.push( { strut, knuckle, spinner, z, side, phase: Math.random() * Math.PI * 2, rate: 1.7 + Math.random() * 0.8, offset: 0 } );
 
 		}
 
@@ -67,6 +67,7 @@ export function makeRover() {
 	dish.position.set( 0.55, 1.55, - 1.25 );
 	rover.add( dish );
 	antenna( dish );
+	const tilt = dish.getObjectByName( 'tilt' );
 	// The camera mast at the back, panning where it steers.
 	const camera = new Group();
 	camera.position.set( - 0.75, 1.62, 1.35 );
@@ -79,6 +80,16 @@ export function makeRover() {
 
 	rover.userData.decals = DECALS;
 	rover.userData.decalParent = shell;
+	// For its Blender art (art.js dressShell): one wheel for all six; each wheel's fender and strut,
+	// the antenna's mast and dish, and the camera.
+	rover.userData.parts = {
+		shell,
+		spinners: wheels.map( ( { spinner, side } ) => ( { spinner, front: true, side } ) ),
+		swaps: [
+			...wheels.flatMap( ( { strut, knuckle, side } ) => [ { group: strut, name: 'strut', side }, { group: knuckle, name: 'fender' } ] ),
+			{ group: dish, name: 'mast' }, { group: tilt, name: 'dish' }, { group: camera, name: 'camera' },
+		],
+	};
 	let clock = 0;
 	let roll = 0;
 	let travelled = 0;
@@ -108,7 +119,7 @@ export function makeRover() {
 		shell.position.y = - landing;
 
 		dish.rotation.y = Math.sin( clock * 0.35 ) * 1.1 + steer * 0.2;
-		dish.children[ 0 ].rotation.x = - 0.5 + Math.sin( clock * 0.8 ) * 0.08;
+		tilt.rotation.x = - 0.5 + Math.sin( clock * 0.8 ) * 0.08;
 		camera.rotation.y += ( - steer * 0.8 + Math.sin( clock * 0.5 ) * 0.15 - camera.rotation.y ) * Math.min( 1, dt * 3 );
 		// Two quick blinks every two seconds.
 		const beat = clock % 2;
@@ -192,11 +203,12 @@ function controller( parent ) {
 
 }
 
-// The high-gain antenna: a mast, and on a yoke at its top a dish (its first child tilts).
+// The high-gain antenna: a mast, and on a yoke at its top a dish (in its group 'tilt', which tilts).
 function antenna( group ) {
 
 	tube( group, [ 0, - 0.75, 0 ], [ 0, 0, 0 ], 0.025, CHROME() );
 	const tilt = new Group();
+	tilt.name = 'tilt';
 	group.add( tilt );
 	// A shallow mesh dish, turned on a lathe, its open side forward.
 	const points = [];

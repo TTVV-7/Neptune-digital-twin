@@ -122,6 +122,8 @@ export function makeKart() {
 
 	// The in-seat camera sits inside the helmet: hide the head then (see drive.js).
 	head.userData.hideInCab = true;
+	// Its moving parts, for World Drive's Blender art to go into (src/drive-app/rides/go-kart-art.js).
+	kart.userData.parts = { mounts: mounts.map( ( { mount } ) => mount ), spinners: spinners.map( ( spinner, i ) => ( { spinner, front: i % 2 === 0, side: i < 2 ? - 1 : 1 } ) ) };
 
 	// What World Drive's Garage repaints (src/drive-app/paint.js): the bodywork (and the stripe on
 	// the helmet, tagged where it's made) and the rims; and where its decals go, on the nose and the

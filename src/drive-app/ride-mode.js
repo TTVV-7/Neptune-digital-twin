@@ -37,7 +37,7 @@ const AT_START = 150;
 // The profile ahead shows this far (m).
 const AHEAD_SPAN = 2000;
 
-export function createRideMode( { driver, isPro, openPass, spot, startBike, leaveBike, goTo = null, stats = null } ) {
+export function createRideMode( { driver, isPro, openPass, spot, startBike, leaveBike, goTo = null, onRoute = null, stats = null } ) {
 
 	const sensors = { power: null, hr: null, cadence: null };
 	const latest = { watts: null, wattsAt: 0, hr: null, hrAt: 0, cadence: null, cadenceAt: 0, history: [] };
@@ -344,6 +344,14 @@ export function createRideMode( { driver, isPro, openPass, spot, startBike, leav
 				route, follow: route ? follow( route ) : null, completed: false,
 			};
 			stats?.add( 'ride_mode', route ? 'route' : 'start' );
+			// Its finish arch (ride-arch.js), at the route's heights put onto the ground's by how far
+			// they differ at its start, where the bike is now.
+			if ( route ) {
+
+				const at = spot();
+				onRoute?.( route, at && Number.isFinite( at.alt ) ? at.alt - route.heights[ 0 ] : 0 );
+
+			}
 
 		}
 
@@ -455,6 +463,7 @@ export function createRideMode( { driver, isPro, openPass, spot, startBike, leav
 		driver.walls = done.walls;
 		hud.show( false );
 		ahead.show( null );
+		if ( done.route ) onRoute?.( null );
 		keepAwake( false );
 		const bike = bikeModel();
 		if ( bike ) bike.userData.cadence = null;
