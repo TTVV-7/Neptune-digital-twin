@@ -70,8 +70,8 @@ test( 'out of Earth drives, short of a bonus drive: how many coins, how many mor
 	try {
 
 		const part = page.locator( '#notice .coins' );
-		assert.match( await part.locator( '.coins-count' ).textContent(), /760 of 2,000/ );
-		assert.match( await part.locator( '.coins-line' ).textContent(), /^1,240 more to go\. Drive the Moon or Mars/ );
+		assert.match( await part.locator( '.coins-count' ).textContent(), /760 of 3,000/ );
+		assert.match( await part.locator( '.coins-line' ).textContent(), /^2,240 more to go\. Drive the Moon or Mars/ );
 		assert.equal( await part.locator( '[role=progressbar]' ).getAttribute( 'aria-valuenow' ), '760' );
 		assert.equal( await part.locator( 'button' ).count(), 0 );
 		if ( SHOTS ) await page.screenshot( { path: `${ SHOTS }/used-up-coins-saving.png` } );
@@ -91,7 +91,7 @@ test( 'out of Earth drives with enough coins: bought there, held, and Drive the 
 
 		const part = page.locator( '#notice .coins' );
 		const buy = part.locator( '.coin-buy' );
-		assert.equal( await buy.textContent(), 'Buy one for 🪙 2,000' );
+		assert.equal( await buy.textContent(), 'Buy one for 🪙 3,000' );
 		await buy.click();
 		await part.locator( '.coin-drive' ).waitFor();
 		assert.match( await part.locator( '.coins-line' ).textContent(), /^Bought!/ );

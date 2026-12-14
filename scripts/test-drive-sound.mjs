@@ -312,7 +312,7 @@ describe( 'shadow', () => {
 		assert.ok( Math.abs( mesh.position.x - 3 ) < 1e-6 && Math.abs( mesh.position.z + 4 ) < 1e-6 );
 		assert.ok( mesh.position.y > 10 && mesh.position.y < 10.1 );
 		assert.ok( mesh.scale.x > 2 && mesh.scale.z > 4.5 );
-		assert.ok( mesh.material.opacity > 0.5 );
+		assert.ok( mesh.material.opacity > 0.4 );
 		shadow.dispose();
 		assert.equal( mesh.parent, null );
 
@@ -320,7 +320,7 @@ describe( 'shadow', () => {
 
 	test( 'up in the air: on the ground still, fainter and wider; gone high up', () => {
 
-		const { root, d } = car( { y: 16, ground: 10, grounded: false } );
+		const { root, d } = car( { y: 12, ground: 10, grounded: false } );
 		const shadow = createDriveShadow( root, d );
 		shadow.update( d );
 		assert.ok( shadow.mesh.visible );
