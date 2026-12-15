@@ -4460,6 +4460,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			driver.realistic = realistic && ! running;
 
 		}
+		// Hills slowing it going up and speeding it going down (drive.js's SLOPE), likewise never in a
+		// challenge's run: its boards were set on the level, before hills pulled.
+		driver.slopes = ! running;
 		// Real physics, likewise never in a challenge's run; said while it loads, and if it can't.
 		if ( driver.physicsWanted !== ( physics && ! running ) ) {
 
