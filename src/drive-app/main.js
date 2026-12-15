@@ -443,6 +443,9 @@ const NUDGE_AFTER = import.meta.env.DEV ? window.worldDriveNudgeTest?.after ?? n
 // The music (music.js). On the dev server only when a test asks for it (window.worldDriveMusicTest),
 // so the other tests' browsers fetch and play nothing.
 const MUSIC = import.meta.env.DEV ? !! window.worldDriveMusicTest : true;
+// The one-time "get out and walk" hint (walkHint). On the dev server only when a test asks for it
+// (window.worldDriveWalkHintTest), as the other tests look at what the toast says.
+const WALK_HINT = import.meta.env.DEV ? !! window.worldDriveWalkHintTest : true;
 // The upgrades at a level (levels.js's tuningAt), worked out once a level: asked every frame.
 const tunings = new Map();
 const tuningFor = level => tunings.get( level ) ?? tunings.set( level, tuningAt( level ) ).get( level );
@@ -3807,6 +3810,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function drive( { placed = false } = {} ) {
 
 		setMode( 'driving' );
+		walkHint();
 		// Another world's gravity, and no water there (which its grey or red dust would look like to
 		// water.js); its boost pads by the Moon's rules (open ground, no roofs or banks), and the dust a
 		// landing throws up its colour.
@@ -3885,6 +3889,20 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	// G or GET OUT while driving: out on foot, the ride parked. Not flying, in the air, going fast,
 	// in a challenge's run, or taking off for a rocket's flight.
+	// Once, on the first drive since walking came in: how to get out (players missed the button).
+	function walkHint() {
+
+		if ( ! WALK_HINT ) return;
+		try {
+
+			if ( localStorage.getItem( 'world-drive.walk-hint' ) ) return;
+			localStorage.setItem( 'world-drive.walk-hint', '1' );
+
+		} catch { return; }
+		setTimeout( () => state.mode === 'driving' && screens.toast( document.body.classList.contains( 'touch' ) ? 'New: tap 🚶 Get out (top left) to walk, with a jetpack and parkour' : 'New: press G (or 🚶 Get out, top left) to walk, with a jetpack and parkour', 6000 ), 2500 );
+
+	}
+
 	function getOut() {
 
 		if ( state.mode !== 'driving' || ! driver.active || liftoff || ! state.entry ) return;

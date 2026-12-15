@@ -1036,6 +1036,12 @@ const CSS = `
 		height: 48px;
 	}
 
+	/* Plane mode's T beside CAM, not under it, where DRIFT's top reached. */
+	.dhud .dhud-touch .plane {
+		top: calc( var( --drive-hud-top, 12px ) + 52px );
+		right: calc( var( --drive-hud-side, 16px ) + 60px );
+	}
+
 	/* Messages and tricks smaller, between the buttons rather than under them. */
 	.dhud.touch .dhud-flash,
 	.dhud.touch .dhud-tricks {
