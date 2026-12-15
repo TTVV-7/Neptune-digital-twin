@@ -26,6 +26,7 @@ import {
 	SpriteMaterial,
 	Vector3,
 } from 'three';
+import { dressFlame, dressPuff, fxArt } from './drive-fx-art.js';
 import { createBoostStyle, createSupersonic, styleEmber, styleFlame, styleTint } from './drive-boosts.js';
 import { createBursts } from './drive-bursts.js';
 import { createCrashes } from './drive-crash.js';
@@ -369,6 +370,9 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 	// they were made.
 	outer.geometry.boundingSphere = new Sphere( new Vector3(), 1 );
 	inner.geometry.boundingSphere = new Sphere( new Vector3(), 0.6 );
+	// (Named, as Blender's flame takes their places, drive-fx-art.js, and the tests look for them.)
+	outer.name = 'boost-flame';
+	inner.name = 'boost-core';
 	flame.add( outer, inner, halo );
 	for ( const part of flame.children ) part.raycast = () => {};
 	flame.visible = false;
@@ -486,6 +490,34 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 	const shootingStars = trailKind === 'stars' ? pool( STAR_POOL, () => new SpriteMaterial( { map: shooting, color: 0xffffff, transparent: true, depthWrite: false } ) ) : null;
 	const ribbon = trailKind === 'ribbon' ? makeRibbon( root, RAINBOW ) : trailKind === 'neon' ? makeRibbon( root, NEON ) : null;
 	const smokeColour = new Color( trail?.colour ?? 0xffffff );
+
+	// Blender's flame, smoke and fire (drive-fx-art.js), on in place of these as soon as they've
+	// loaded: what runs the flame's licks down it (outer, core), and whether the puffs are dressed.
+	const art = fxArt();
+	let licks = null;
+	const puffed = { smoke: false, fire: false };
+	function dress() {
+
+		if ( ! licks && art.flame ) {
+
+			licks = [
+				dressFlame( outer, art.flame.outer, art.flame.map, { licks: 1, speed: 2.2, turn: 0.15 } ),
+				dressFlame( inner, art.flame.core, art.flame.map, { licks: 0.4, speed: 3.1, turn: - 0.25, repeat: 1 } ),
+			];
+
+		}
+
+		for ( const [ kind, pools ] of [ [ 'smoke', [ smoke, trailSmoke ] ], [ 'fire', [ fire ] ] ] ) {
+
+			if ( puffed[ kind ] || ! art[ kind ] ) continue;
+			puffed[ kind ] = true;
+			for ( const from of pools ) from?.items.forEach( ( item, i ) => dressPuff( item.sprite, art[ kind ], i ) );
+
+		}
+
+	}
+
+	dress();
 
 	// Water, made only if there is any: droplets and spray (sprites, drawn as they are rather than
 	// added, so they're white in daylight rather than glowing), and the foam on the surface.
@@ -962,8 +994,10 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 
 			}
 
+			if ( ! licks || ! puffed.smoke || ! puffed.fire ) dress();
 			if ( flame.visible ) {
 
+				if ( licks ) for ( const run of licks ) run( dt );
 				// Behind the rear, a third of the way up, sized to the vehicle and pointing back.
 				const scale = Math.max( 0.35, Math.min( size.width, size.height ) * 0.45 );
 				pivot.localToWorld( flame.position.set( 0, size.height * 0.33 / size.scale, ( size.rear + 0.02 ) / size.scale ) );
@@ -1371,7 +1405,8 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 			root.traverse( o => {
 
 				// Sprites share one geometry across the whole app; the textures are shared too.
-				if ( ! o.isSprite ) o.geometry?.dispose();
+				// (So is Blender's flame, drive-fx-art.js's.)
+				if ( ! o.isSprite && ! o.geometry?.userData.shared ) o.geometry?.dispose();
 				o.material?.dispose();
 				// (An instanced mesh's own buffers, the bits', go with it.)
 				if ( o.isInstancedMesh ) o.dispose();
