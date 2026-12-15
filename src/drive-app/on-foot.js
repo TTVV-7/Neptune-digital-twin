@@ -913,6 +913,13 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 	const api = {
 		active: false,
+		// The figure (and its jetpack), for its shadow (drive-sun-shadow.js); hidden when the camera's
+		// its eyes.
+		get figure() {
+
+			return holder;
+
+		},
 		get position() {
 
 			return pos;

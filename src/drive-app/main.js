@@ -519,6 +519,8 @@ const SHADE_REACH = 220;
 const _sunWay = new Vector3();
 const _shadeFrom = new Vector3();
 const _shadeUp = new Vector3();
+const _shadeSide = new Vector3();
+const _shadeAt = new Vector3();
 const _carAhead = new Vector3();
 
 // key: the Maps key (none: our own globe of the Earth, and with no earthVisit either, the test pad);
@@ -4617,47 +4619,68 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// photographed with their shadows in them, so a car driven into a building's shade kept the full
 	// sun on it and its own shadow on the shaded road. In the shade the sun's light on it is turned
 	// down (the sky's is left) and its shadow goes, both eased.
-	const shade = { lit: 1, in: 0, blocked: false, ray: new Raycaster(), hits: [] };
+	// (2026-12-15: on foot, the figure and the ride parked by it cast it too, and the shade is looked
+	// for where the figure is. A single ray flickered the car dark and light under a tree, a lamp post
+	// or the Golden Gate's cables: three now, across the car, and the share of them blocked is how
+	// much it's in the shade, eased more slowly.)
+	const shade = { lit: 1, in: 0, blocked: 0, ray: new Raycaster(), hits: [] };
 	shade.ray.firstHitOnly = true;
+	const casters = [];
 	function sunShadows( dt ) {
 
-		const pivot = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active ? state.entry?.pivot ?? null : null;
+		const walking = state.mode === 'walking' || ( state.mode === 'paused' && state.walkPaused );
+		const riding = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active;
+		const pivot = riding || walking ? state.entry?.pivot ?? null : null;
+		const figure = walking && onFoot.active ? onFoot.figure : null;
+		// What's in the shade: the figure on foot, else the ride.
+		const subject = figure ?? pivot;
+		casters.length = 0;
+		if ( figure ) casters.push( figure );
+		if ( pivot ) casters.push( pivot );
 		_sunWay.copy( lights.sun.position ).normalize();
 		let on = 0;
-		if ( pivot && offEarth() ) on = 1;
-		else if ( pivot ) {
+		if ( subject && offEarth() ) on = 1;
+		else if ( subject ) {
 
 			on = ( daylight.on ? daylight.sun.day : 1 ) * weather.direct;
 			shade.in -= dt;
 			if ( shade.in <= 0 ) {
 
 				shade.in = SHADE_LOOK;
-				shade.blocked = false;
+				shade.blocked = 0;
 				const world = tiles?.group;
 				if ( world?.visible && on > 0.01 ) {
 
-					pivot.getWorldPosition( _shadeFrom );
+					subject.getWorldPosition( _shadeFrom );
 					_shadeUp.copy( _shadeFrom ).sub( _p.setFromMatrixPosition( earth.matrixWorld ) ).normalize();
-					_shadeFrom.addScaledVector( _shadeUp, 1.2 );
-					shade.ray.set( _shadeFrom, _sunWay );
-					shade.ray.near = 0.5;
-					shade.ray.far = SHADE_REACH;
-					shade.hits.length = 0;
-					shade.ray.intersectObject( world, true, shade.hits );
-					shade.blocked = shade.hits.length > 0;
+					_shadeFrom.addScaledVector( _shadeUp, figure ? 1.0 : 1.2 );
+					// Across it, square to the sun's way and level: its middle and a step to either side.
+					_shadeSide.crossVectors( _sunWay, _shadeUp );
+					if ( _shadeSide.lengthSq() < 1e-6 ) _shadeSide.set( 1, 0, 0 );
+					_shadeSide.normalize().multiplyScalar( figure ? 0.3 : 0.9 );
+					for ( const side of [ 0, 1, - 1 ] ) {
+
+						shade.ray.set( _shadeAt.copy( _shadeFrom ).addScaledVector( _shadeSide, side ), _sunWay );
+						shade.ray.near = 0.5;
+						shade.ray.far = SHADE_REACH;
+						shade.hits.length = 0;
+						shade.ray.intersectObject( world, true, shade.hits );
+						if ( shade.hits.length ) shade.blocked += 1 / 3;
+
+					}
 
 				}
 
 			}
 
-			shade.lit += ( ( shade.blocked ? 0 : 1 ) - shade.lit ) * Math.min( 1, dt * 5 );
+			shade.lit += ( 1 - shade.blocked - shade.lit ) * Math.min( 1, dt * 2.5 );
 			on *= shade.lit;
 			lights.sun.intensity *= MathUtils.lerp( IN_SHADE, 1, shade.lit );
 
 		}
 
-		if ( ! pivot ) shade.lit = 1;
-		sunShadow.update( { vehicle: pivot, sun: _sunWay, on } );
+		if ( ! subject ) shade.lit = 1;
+		sunShadow.update( { casters, sun: _sunWay, on } );
 
 	}
 
