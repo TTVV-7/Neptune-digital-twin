@@ -78,6 +78,20 @@ const FACTS = [
 		WHERE refunded_at IS NULL AND ${ SUPPORTER_KINDS } AND amount IS NOT NULL AND currency IS NOT NULL AND created_at >= ?1 AND created_at < ?2 GROUP BY day, currency` ],
 	[ 'tax', `SELECT date( created_at / 1000, 'unixepoch' ) AS day, currency AS key, SUM( tax ) AS n FROM purchases
 		WHERE refunded_at IS NULL AND ${ SUPPORTER_KINDS } AND amount IS NOT NULL AND tax IS NOT NULL AND currency IS NOT NULL AND created_at >= ?1 AND created_at < ?2 GROUP BY day, currency` ],
+	// From the challenges' boards (challenge_times: each player's best on each board, kept since the
+	// challenges began), for the admin page's "Leaderboard finishes" on the days before the Worker
+	// counted each run (stats_daily's board_run and board_player, challenges.js's postTime): a
+	// player's first finish on a board, by the board's kind (challenges.js's boardKind: a course's
+	// key, else its world), and the players who finished something that day as far as the boards
+	// show (a first finish or a new best: a run slower than their best leaves no mark). The owner's
+	// runs are left out. Read through (no index on first_at), a few hundred rows.
+	[ 'board_first', `SELECT date( t.first_at / 1000, 'unixepoch' ) AS day,
+		CASE WHEN substr( c.period, 1, 7 ) = 'course:' THEN c.period ELSE c.world END AS key, COUNT(*) AS n
+		FROM challenge_times t JOIN challenges c ON c.id = t.challenge_id WHERE t.owner = 0 AND t.first_at >= ?1 AND t.first_at < ?2 GROUP BY day, key` ],
+	[ 'board_finisher', `SELECT day, 'all' AS key, COUNT( DISTINCT player_id ) AS n FROM (
+		SELECT date( first_at / 1000, 'unixepoch' ) AS day, player_id FROM challenge_times WHERE owner = 0 AND first_at >= ?1 AND first_at < ?2
+		UNION SELECT date( created_at / 1000, 'unixepoch' ) AS day, player_id FROM challenge_times WHERE owner = 0 AND created_at >= ?1 AND created_at < ?2
+	) GROUP BY day` ],
 ];
 
 // How many sales the admin page is shown one by one: the period's newest.
@@ -139,6 +153,28 @@ const COIN_SUMS = `SELECT
 	( SELECT COALESCE( SUM( coins ), 0 ) FROM coin_buys ) AS ever_coins,
 	( SELECT COUNT(*) FROM coin_buys WHERE item = '${ EARTH_DRIVE }' ) AS ever_drives,
 	( SELECT COUNT( DISTINCT ${ BUYER } ) FROM coin_buys b JOIN players p ON p.id = b.player_id WHERE b.item = '${ EARTH_DRIVE }' ) AS ever_drive_buyers`;
+
+// The different players (the owner's runs left out) who finished a run on a challenge's board from
+// ?1 to before ?2 (ms), and from ?3 to before ?1 (the period before), as far as the boards show (a
+// first finish or a new best: challenge_times keeps each player's best and their first finish), and
+// ever: for the admin page's "Leaderboard finishes" (a day's unique players don't add up over days).
+// With the planet courses' runs too (arena_runs, every run taken) where that table is (arenas: the
+// migration that makes it applied), each player once however many boards.
+const BOARD_SEEN = ( s, arenas ) => `SELECT player_id FROM challenge_times WHERE owner = 0 AND ( ( first_at >= ${ s[ 0 ] } AND first_at < ${ s[ 1 ] } ) OR ( created_at >= ${ s[ 0 ] } AND created_at < ${ s[ 1 ] } ) )${
+	arenas ? ` UNION SELECT player_id FROM arena_runs WHERE created_at >= ${ s[ 0 ] } AND created_at < ${ s[ 1 ] }` : '' }`;
+const BOARD_PLAYERS = arenas => `SELECT ( SELECT COUNT( DISTINCT player_id ) FROM ( ${ BOARD_SEEN( [ '?1', '?2' ], arenas ) } ) ) AS players,
+	( SELECT COUNT( DISTINCT player_id ) FROM ( ${ BOARD_SEEN( [ '?3', '?1' ], arenas ) } ) ) AS before,
+	( SELECT COUNT( DISTINCT player_id ) FROM ( SELECT player_id FROM challenge_times WHERE owner = 0${ arenas ? ' UNION SELECT player_id FROM arena_runs' : '' } ) ) AS ever`;
+
+// The planet courses' runs a day (arena_runs logs every run taken: worker/drive/arenas.js), counted as
+// FACTS are, only where that table is: each course's runs (key 'arena:<course>') and the players who
+// ran one that day, for the admin page's "Leaderboard finishes".
+const ARENA_FACTS = [
+	[ 'arena_run', `SELECT date( created_at / 1000, 'unixepoch' ) AS day, 'arena:' || course AS key, COUNT(*) AS n FROM arena_runs
+		WHERE created_at >= ?1 AND created_at < ?2 GROUP BY day, key` ],
+	[ 'arena_player', `SELECT date( created_at / 1000, 'unixepoch' ) AS day, 'all' AS key, COUNT( DISTINCT player_id ) AS n FROM arena_runs
+		WHERE created_at >= ?1 AND created_at < ?2 GROUP BY day` ],
+];
 
 // Adds [ [ metric, key, n ] ] to `day`'s counts: one upsert a row, in one go.
 async function add( db, day, counts ) {
@@ -248,6 +284,7 @@ export async function countDaily( env, now, counts ) {
 //     sales: [ { at, kind, amount, currency, tax, status, refunded, subscription, until, running, account, nickname, ref } ],
 //     coins: { items: [ { item, name, kind, buys, buyers, coins, used } ], kinds: [ { kind, buys, buyers, coins } ], buys, buyers, coins, taken,
 //       before: { buys, buyers, coins }, ever: { buyers, coins, drives, driveBuyers } },
+//     boards: { players, before, ever },
 //     kept: { stats, scores } }
 // rows: the page's and the visits' counts a day (stats_daily) and FACTS's, alike. previous: the same
 // for the as many days before those, added up over them (what the page compares with: summed here,
@@ -276,7 +313,11 @@ export async function adminStats( context ) {
 	const end = Date.parse( `${ to }T00:00:00Z` ) + DAY;
 	context.ctx?.waitUntil?.( db.prepare( 'DELETE FROM stats_daily WHERE day < ?' ).bind( dayOf( now - KEEP_DAYS * DAY ) ).run().catch( () => {} ) );
 	const periodStart = Date.parse( `${ from }T00:00:00Z` );
-	const [ counts, earlier, firsts, totals, sold, coinItems, coinPairs, coinSums, ...facts ] = await db.batch( [
+	// Whether the planet courses' run log is there yet (its migration applied): asked first, as a
+	// batch that names a table that isn't there fails whole.
+	const arenas = !! await db.prepare( 'SELECT 1 FROM sqlite_master WHERE type = \'table\' AND name = \'arena_runs\'' ).first();
+	const factsAsked = arenas ? [ ...FACTS, ...ARENA_FACTS ] : FACTS;
+	const [ counts, earlier, firsts, totals, sold, coinItems, coinPairs, coinSums, boardPlayers, ...facts ] = await db.batch( [
 		db.prepare( `SELECT day, metric, key, n FROM stats_daily WHERE day >= ? AND day <= ? AND ${ GAME_METRICS } ORDER BY day` ).bind( from, to ),
 		db.prepare( `SELECT metric, key, SUM( n ) AS n FROM stats_daily WHERE day >= ? AND day <= ? AND ${ GAME_METRICS } GROUP BY metric, key` ).bind( before.from, before.to ),
 		db.prepare( `SELECT metric, MIN( day ) AS first FROM stats_daily WHERE day >= ? AND day <= ? AND metric IN ( 'visit', 'funnel' ) GROUP BY metric` ).bind( before.from, before.to ),
@@ -285,14 +326,15 @@ export async function adminStats( context ) {
 		db.prepare( COIN_ITEMS ).bind( periodStart, end ),
 		db.prepare( COIN_PAIRS ).bind( periodStart, end ),
 		db.prepare( COIN_SUMS ).bind( periodStart, end, start ),
-		...FACTS.map( ( [ , sql ] ) => db.prepare( sql ).bind( start, end ) ),
+		db.prepare( BOARD_PLAYERS( arenas ) ).bind( periodStart, end, start ),
+		...factsAsked.map( ( [ , sql ] ) => db.prepare( sql ).bind( start, end ) ),
 	] );
 	const rows = counts.results.map( r => [ r.day, r.metric, r.key, r.n ] );
 	// The previous period's facts added up by metric and key, as its counts are.
 	const previous = new Map( earlier.results.map( r => [ `${ r.metric }:${ r.key }`, [ r.metric, r.key, r.n ] ] ) );
 	facts.forEach( ( { results }, i ) => {
 
-		const metric = FACTS[ i ][ 0 ];
+		const metric = factsAsked[ i ][ 0 ];
 		for ( const { day, key, n } of results ) {
 
 			if ( day >= from ) rows.push( [ day, metric, key, n ] );
@@ -320,6 +362,7 @@ export async function adminStats( context ) {
 		totals: { players, accounts, kinds: { google, password, both }, supporters, unclaimed },
 		sales: sold.results.map( row => sale( row, now ) ),
 		coins: coinsOf( coinItems.results, coinPairs.results, coinSums.results[ 0 ] ),
+		boards: boardPlayers.results[ 0 ] ?? { players: 0, before: 0, ever: 0 },
 		kept: { stats: KEEP_DAYS, scores: KEEP_SCORES / DAY },
 	} );
 
