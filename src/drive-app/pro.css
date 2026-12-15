@@ -1025,3 +1025,25 @@ dialog#garage {
 	}
 
 }
+
+/* The Garage's "You" tab (character.js): the character on the turntable, its own choices only. */
+#garage .you-tab {
+	border-color: var( --accent );
+}
+
+#garage[data-mode='you'] .options > :not( .character-options ) {
+	display: none;
+}
+
+#garage .character-options[hidden] {
+	display: none;
+}
+
+#garage .character-options .choice.swatch {
+	font-size: 15px;
+	line-height: 1;
+}
+
+#garage .character-options .note {
+	margin: 0 0 8px;
+}

@@ -4,6 +4,7 @@ import { ModelManager } from '../models.js';
 import { Driver } from '../drive.js';
 import { isTyping } from '../walk.js';
 import { JET, createOnFoot, dressOf } from './on-foot.js';
+import { onCharacterChange } from './character.js';
 import { useFastRaycast } from '../raycast.js';
 import { enuToLocal, localToEnu, localToLatLon, yawToHeading } from '../geo.js';
 import { createDriveHud } from '../drive-hud.js';
@@ -864,6 +865,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		toast: ( text, ms ) => screens.toast( text, ms ),
 	} );
+	// Dressed again when the Garage's "You" tab changes what you wear.
+	onCharacterChange( () => onFoot.redress() );
 	// Where the scene's frame is now ({ lat, lon, height }: degrees, and m over the world's ellipsoid
 	// or sphere), which on a small world moves with the car (follow), as `state.place` (where you
 	// dropped in, the leaderboard's place and the challenges') doesn't; and how many times it has
@@ -961,13 +964,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		// Its ▶ Boost as driving's: no flare for a visitor asking for less motion, fewer sparks on a phone.
 		effects: driver.effects,
+		// The "You" tab's "Your ride's": as the ride being driven (or parked) has its driver dressed.
+		characterDress: () => dressOf( state.entry ),
+		// The pause menu's Garage, out walking: on the "You" tab.
+		walking: () => state.mode === 'walking' || state.walkPaused,
 		// A level's look bought early with coins (coins.js).
 		coins: {
 			balance: () => coinsNow(),
-			buy: async id => {
+			buy: async ( id, kind = 'look' ) => {
 
 				const result = await buyWithCoins( board.player, id, coinsNow() );
-				stats.add( 'coins', result.ok ? 'buy_look' : 'poor' );
+				stats.add( 'coins', result.ok ? `buy_${ kind }` : 'poor' );
 				return result;
 
 			},
