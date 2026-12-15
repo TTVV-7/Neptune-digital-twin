@@ -8,6 +8,7 @@ import { PARACHUTE, PlaneMode, chuteSink, dropPull, dropTerminal } from './plane
 import { createTyreTracks } from './drive-tracks.js';
 import { createDriveShadow } from './drive-shadow.js';
 import { HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from './drive-surface.js';
+import { PhysicsCar, loadPhysics } from './drive-physics.js';
 
 // Race mode: drive a placed vehicle at highway speeds. Arcade physics rather than a simulation:
 // the vehicle follows the ground under its wheels, keeps its upward speed off ramps and crests so
@@ -67,6 +68,8 @@ const STEP_UP = 1;
 const STEP_OUT = 1.2;
 // Hitting a wall faster than this (m/s) into it says "Crash!" (and squashes and shakes it).
 const CRASH_FLASH = 3;
+// A hit this hard (m/s lost in a step) in real physics is felt as a crash (see physicsHit).
+const PHYSICS_HIT = 5;
 // Coming down faster than this (m/s) throws up dust as it lands, a puff off each rear tyre; faster
 // than LAND_HARD, a ring of it.
 const LAND_SOFT = 2.5;
@@ -422,6 +425,11 @@ export class Driver {
 		this.walls = walls;
 		// Realistic driving (REAL), off unless an app turns it on.
 		this.realistic = false;
+		// Real physics (drive-physics.js), off unless an app turns it on (setPhysics): whether it's
+		// wanted, and the car in Rapier once Rapier has loaded (null till then, or if it can't).
+		this.physicsWanted = false;
+		this.physics = null;
+		this.physicsState = 'off';
 		// Pedalled by a real rider (World Drive's ride mode, ride-mode.js), or null: an object whose
 		// step( dt, speed, grade, braking ) gives the speed on the ground from the rider's watts, in place
 		// of the gas. While it's set there's no booster, hop, drift, flying or plane: a bike, ridden.
@@ -581,7 +589,7 @@ export class Driver {
 		// With kart handling, Space without steering is a drift waiting for the steering, or a hop
 		// if it's let go at once (see release).
 		// Realistic driving: Space is the handbrake, held (see realSteer); no drift, no hop.
-		if ( code === 'Space' && this.realistic ) return;
+		if ( code === 'Space' && ( this.realistic || this.physical ) ) return;
 		if ( code === 'Space' && this.grounded && this.drift && this.steerInput() === 0 ) this.spaceTap = this.clock;
 		else if ( code === 'Space' && this.drift && this.chainable() ) this.startDrift( this.steerInput() );
 		else if ( code === 'Space' && this.grounded ) this.hop();
@@ -930,6 +938,8 @@ export class Driver {
 
 		if ( ! this.active ) return;
 		this.active = false;
+		// (Put down afresh where the next drive starts.)
+		if ( this.physics ) this.physics.written = null;
 		this.showChute( false );
 		this.disposeChute();
 		this.machine?.stop();
@@ -1147,9 +1157,15 @@ export class Driver {
 		const lift = this.fly && ! this.pedals && keys.has( 'KeyF' );
 		if ( lift && ! this.flying && ! this.air?.wipeout ) this.takeOff();
 		// A drift carried off the ground, let go of in the air: free to turn from here.
-		if ( this.launch && ! this.grounded && ! this.flying && ! this.air && ! this.driftHop && ! this.drifting ) this.enterAir();
+		if ( this.launch && ! this.grounded && ! this.flying && ! this.air && ! this.driftHop && ! this.drifting && ! this.physical ) this.enterAir();
 		const east = this.east;
 		const north = this.north;
+		if ( this.physical ) {
+
+			this.physicsFrame( dt, { throttle, brake, boost, steerInput, east, north } );
+			return;
+
+		}
 
 		// Speed. Boost raises the top speed by a third.
 		const top = spec.topSpeed * ( boost ? 4 / 3 : 1 ) / KMH;
@@ -1362,14 +1378,122 @@ export class Driver {
 		if ( ! this.air || this.air.flight ) {
 
 			const sideSlope = left !== null && right !== null ? ( right - left ) / ( track * 2 ) : 0;
+			// The ground's own tilt across the wheels, without the drift's lean (World Drive's underglow
+			// lies on it: underglow.js, groundGlow).
+			this.groundRoll = Math.atan( sideSlope );
 			const lean = this.flying ? - this.steer * 0.3 : this.grounded ? Math.atan( sideSlope ) + this.drifting * 0.05 + Math.sign( this.slip.extra ) * this.sliding * 0.04 : this.roll;
 			this.roll += ( lean - this.roll ) * Math.min( 1, dt * 8 );
 
 		}
 
+		this.finish( dt, { throttle, brake, boost, east, north } );
+
+	}
+
+	// Real physics (drive-physics.js) on or off: Rapier is fetched the first time it's on. physicsState
+	// says how it's going: 'off', 'loading', 'on', or 'failed' (it couldn't load: driven as before).
+	setPhysics( on ) {
+
+		this.physicsWanted = !! on;
+		if ( ! on ) {
+
+			if ( this.physicsState === 'on' ) this.physicsState = 'ready';
+			return Promise.resolve( false );
+
+		}
+
+		if ( this.physics ) {
+
+			this.physicsState = 'on';
+			return Promise.resolve( true );
+
+		}
+
+		if ( this.physicsState === 'failed' ) return Promise.resolve( false );
+		this.physicsState = 'loading';
+		return loadPhysics().then( RAPIER => {
+
+			if ( ! RAPIER ) {
+
+				this.physicsState = 'failed';
+				return false;
+
+			}
+
+			this.physics ??= new PhysicsCar( RAPIER, this );
+			this.physicsState = this.physicsWanted ? 'on' : 'ready';
+			return this.physicsWanted;
+
+		} );
+
+	}
+
+	// Whether Space is a handbrake (realistic driving, or real physics) rather than a drift or a hop.
+	get handbrake() {
+
+		return this.realistic || this.physical;
+
+	}
+
+	// Whether real physics drives it this frame: on and loaded, and on the ground or thrown about
+	// (not flying, a plane, pedalled or a machine).
+	get physical() {
+
+		return this.physicsWanted && !! this.physics && this.active && ! this.flying && ! this.aircraft?.on && ! this.pedals && ! this.machine;
+
+	}
+
+	// A frame with real physics: the gas, brake, handbrake (Space) and steering to the car in Rapier,
+	// which moves and poses it; the booster still fires (its gauge as ever) as more of the engine.
+	physicsFrame( dt, { throttle, brake, boost, steerInput, east, north } ) {
+
+		const { spec } = this;
+		if ( this.air ) {
+
+			this.air = null;
+			this.hud.setPending?.( null );
+
+		}
+
+		if ( this.drifting ) this.endDrift( false );
+		const top = spec.topSpeed * ( boost ? 4 / 3 : 1 ) / KMH;
+		const speed = this.speed;
+		if ( this.booster || this.drift || this.launch ) this.thrust( dt, top );
+		this.speed = speed;
+		const boosting = this.firing || !! this.boost;
+		const hit = this.physics.step( dt, {
+			throttle, brake, handbrake: this.keys.has( 'Space' ), steer: steerInput, boosting,
+			top: boosting ? this.boostTop() : top, accel: spec.accel * ( boost ? 1.6 : 1 ), brakeRate: spec.brake, reverse: spec.reverse / KMH,
+		} );
+		this.underfoot = this.grounded ? this.y : this.groundAt( this.east, this.north );
+		this.overGrip = this.physics.sliding ?? 0;
+		if ( hit > PHYSICS_HIT ) this.physicsHit( hit );
+		this.finish( dt, { throttle, brake, boost, east, north, physical: true } );
+
+	}
+
+	// A hard knock in real physics: felt and said as the arcade's crashes are.
+	physicsHit( into ) {
+
+		this.squashBy( Math.min( into, 20 ) * SQUASH.hit * 0.6, 'hit' );
+		this.shake = Math.max( this.shake, Math.min( 0.3, into * SHAKE * 0.5 ) * this.handling.shake );
+		const power = MathUtils.clamp( into / 30, 0, 1 );
+		const [ [ fov, nod ], [ fovMore, nodMore ] ] = HIT_JOLT;
+		this.jolt( fov + fovMore * power, nod + nodMore * power );
+		const tier = WORDS.findIndex( ( [ least ] ) => into >= least );
+		this.hud.pop?.( WORDS[ tier ][ 1 ], power, WORDS[ tier ][ 2 ] );
+		if ( into > CRASH_FLASH * 2 ) this.hud.flash( 'Crash!', 'crash' );
+
+	}
+
+	// The rest of a frame, however it was moved (drive.js's own driving, or real physics with `physical`,
+	// which has posed it and has its own springs): its wheels, effects, readouts and camera.
+	finish( dt, { throttle, brake, boost, east, north, physical = false } ) {
+
+		const { keys } = this;
 		const { pivot } = this.entry;
-		if ( this.body ) this.lean( dt, throttle );
-		this.pose();
+		if ( this.body && ! physical ) this.lean( dt, throttle );
+		if ( ! physical ) this.pose();
 		// (Without stunts it's only squashed by a crash: see crash.)
 		if ( this.launch || this.squash.speed || this.squash.value ) this.springSquash( dt );
 		pivot.updateMatrixWorld( true );
@@ -2417,10 +2541,13 @@ export class Driver {
 				const { pivot } = this.entry;
 				const root = this.tracksRoot;
 				root.updateMatrixWorld();
-				const left = root.worldToLocal( pivot.localToWorld( _trackL.set( - track, 0, wheel ) ) );
-				const right = root.worldToLocal( pivot.localToWorld( _trackR.set( track, 0, wheel ) ) );
-				const up = root.worldToLocal( pivot.localToWorld( _trackU.set( - track, 1, wheel ) ) ).sub( left ).normalize();
-				this.tracks.add( left, right, up, Math.max( 0.15, this.width * 0.11 ), skids ? scrub : dusty );
+				// A two-wheeler (its spec's `bike`) has one rear wheel, in the middle: one track.
+				const bike = !! this.spec?.bike;
+				const side = bike ? 0 : track;
+				const left = root.worldToLocal( pivot.localToWorld( _trackL.set( - side, 0, wheel ) ) );
+				const right = bike ? null : root.worldToLocal( pivot.localToWorld( _trackR.set( side, 0, wheel ) ) );
+				const up = root.worldToLocal( pivot.localToWorld( _trackU.set( - side, 1, wheel ) ) ).sub( left ).normalize();
+				this.tracks.add( left, right, up, bike ? 0.15 : Math.max( 0.15, this.width * 0.11 ), skids ? scrub : dusty );
 
 			} else this.tracks.lift();
 			this.tracks.update( dt );

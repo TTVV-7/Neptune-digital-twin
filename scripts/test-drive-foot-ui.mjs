@@ -42,7 +42,7 @@ after( async () => {
 const shot = async ( page, name ) => SHOTS && page.screenshot( { path: join( SHOTS, `foot-${ name }.png` ) } );
 
 // Driving the go-kart at the Golden Gate on the test pad, on a desktop or a phone, with the pass or not.
-async function drive( { phone = false, pro = false } = {} ) {
+async function drive( { phone = false, pro = false, hint = false } = {} ) {
 
 	const context = await browser.newContext( phone ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } } );
 	await context.addInitScript( () => {
@@ -52,7 +52,7 @@ async function drive( { phone = false, pro = false } = {} ) {
 
 	} );
 	const page = await context.newPage();
-	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
+	await page.addInitScript( hint => { window.WD_TOOL = 'all'; if ( hint ) window.worldDriveWalkHintTest = true; }, hint );
 	page.errors = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );
@@ -83,9 +83,19 @@ describe( 'World Drive: on foot', () => {
 
 	test( 'desktop: G out beside the kart, walk, run, jump, the jetpack, R back and G back in', async () => {
 
-		const page = await drive();
+		const page = await drive( { hint: true } );
 		await shot( page, '0-driving' );
 		assert.ok( await page.locator( '#drive-ui .get-out' ).isVisible() );
+		// Not under the keys card, which is open on a first visit (it covered the button there once).
+		assert.ok( await page.evaluate( () => {
+
+			const r = document.querySelector( '#drive-ui .get-out' ).getBoundingClientRect();
+			return !! document.elementFromPoint( r.x + r.width / 2, r.y + r.height / 2 )?.closest( '.get-out' );
+
+		} ), 'Get out is uncovered' );
+		// The one-time hint, on the first drive.
+		await page.waitForFunction( () => /press G/.test( document.getElementById( 'toast' ).textContent ), null, { timeout: 8000 } );
+		assert.equal( await page.evaluate( () => localStorage.getItem( 'world-drive.walk-hint' ) ), '1' );
 		const kart = await page.evaluate( () => window.drive.driver.entry.pivot.position.toArray() );
 		await page.keyboard.press( 'KeyG' );
 		await page.waitForFunction( () => window.drive.mode === 'walking' );
@@ -252,6 +262,25 @@ describe( 'World Drive: on foot', () => {
 
 	} );
 
+	// Google's tiles sharpen as they load, and the sharper ground can be well above the coarse: the
+	// walker under it (here, put 1.5 m under the pad) is back on it rather than falling for ever.
+	test( 'under the ground (a tile sharpened higher): back up on it', async () => {
+
+		const page = await drive();
+		await page.keyboard.press( 'KeyG' );
+		await page.waitForFunction( () => window.drive.mode === 'walking' );
+		const y0 = ( await foot( page ) ).pos[ 1 ];
+		await page.evaluate( () => { window.drive.onFoot.position.y -= 1.5; } );
+		await page.keyboard.down( 'KeyW' );
+		await page.waitForTimeout( 1500 );
+		await page.keyboard.up( 'KeyW' );
+		const s = await foot( page );
+		assert.ok( s.grounded && Math.abs( s.pos[ 1 ] - y0 ) < 0.3, JSON.stringify( { y0, s } ) );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
 	test( 'with the Supporter Pass: a 15 s tank', async () => {
 
 		const page = await drive( { pro: true } );
@@ -267,6 +296,36 @@ describe( 'World Drive: on foot', () => {
 
 		const page = await drive( { phone: true } );
 		await shot( page, '6-phone-driving' );
+		assert.match( await page.locator( '#drive-ui .get-out' ).innerText(), /Get out/, 'labelled on a phone' );
+		// No button over another, the rocket's included (shown on a world it can fly from; DRIFT once
+		// covered it on a phone on its side), on its side and held upright.
+		for ( const size of [ { width: 844, height: 390 }, { width: 390, height: 844 } ] ) {
+
+			await page.setViewportSize( size );
+			await page.waitForTimeout( 300 );
+			const overlaps = await page.evaluate( () => {
+
+				const rocket = document.querySelector( '#drive-ui .rocket-launch' );
+				rocket.hidden = false;
+				const boxes = [ ...document.querySelectorAll( '#drive-ui button, .dhud-touch button' ) ]
+					.filter( b => b.checkVisibility() && ( getComputedStyle( b ).position === 'fixed' || b.closest( '.dhud-touch' ) ) )
+					.map( b => ( { name: b.className || b.textContent, r: b.getBoundingClientRect() } ) )
+					.filter( b => b.r.width && b.r.height );
+				const hit = [];
+				for ( let i = 0; i < boxes.length; i ++ ) for ( let j = i + 1; j < boxes.length; j ++ ) {
+
+					const a = boxes[ i ].r, b = boxes[ j ].r;
+					if ( a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ) hit.push( `${ boxes[ i ].name } / ${ boxes[ j ].name }` );
+
+				}
+				return { hit, names: boxes.map( b => b.name ) };
+
+			} );
+			assert.ok( overlaps.names.some( n => /rocket-launch/.test( n ) ) && overlaps.names.some( n => /drift/.test( n ) ), JSON.stringify( overlaps.names ) );
+			assert.deepEqual( overlaps.hit, [], `${ size.width }x${ size.height }` );
+
+		}
+		await page.setViewportSize( { width: 844, height: 390 } );
 		await page.locator( '#drive-ui .get-out' ).tap();
 		await page.waitForFunction( () => window.drive.mode === 'walking' );
 		assert.ok( await page.locator( '.walk-stick' ).isVisible() );

@@ -6,11 +6,15 @@ import {
 	Float32BufferAttribute,
 	LinearFilter,
 	LinearMipmapLinearFilter,
+	Euler,
 	MathUtils,
 	Matrix4,
 	Mesh,
 	MeshBasicMaterial,
+	Quaternion,
+	Vector3,
 } from 'three';
+import { enuToLocal, headingToYaw } from '../geo.js';
 import { FLAGS } from './live-protocol.js';
 
 // The underglow (the Garage's, a look's `glow`, paint.js's GLOWS): a neon glow on the ground under
@@ -25,6 +29,13 @@ import { FLAGS } from './live-protocol.js';
 // spreads the same distance past a kart as past a bus. Off the ground (a jump held a moment, or
 // flying) it fades out, as the ground it lights falls away (liftGlow), and a rainbow one goes round
 // the colours as it's drawn.
+//
+// Under the car you drive (groundGlow, since 2026-12-15) it's laid on the ground itself, not in the
+// body's frame: before, it leant with the body on its springs (cornering, braking, speeding up), so
+// one side sank into the road and the other floated, and on a jump it went up with the car, turning
+// with it through a flip. Now it stays flat on the ground under the car, tilted only as the ground
+// is, and as the car leaves the ground it dims and spreads with the height, as a light underneath
+// would, gone by REACH m up.
 
 // How far the glow spreads past the footprint (m): a share of the ride's width, within these.
 const SPREAD = 0.45;
@@ -42,11 +53,20 @@ const RAINBOW_SPEED = 0.25;
 const HOLD = 0.3;
 const FADE = 0.6;
 const RETURN = 8;
+// On the ground under the car you drive (groundGlow): full up to NEAR m off the ground, gone by
+// REACH m, and this much wider by then.
+const NEAR = 0.25;
+const REACH = 2.5;
+const WIDER = 0.6;
 
 const _box = new Box3();
 const _part = new Box3();
 const _inverse = new Matrix4();
 const _relative = new Matrix4();
+const _at = new Vector3();
+const _scale = new Vector3();
+const _turn = new Quaternion();
+const _euler = new Euler();
 
 // Put a glow of `colour` (a hex, or 'rainbow') under `model`, or none (null), in place of the one
 // it had. The model is what's driven, looked at or drawn for someone else (a pivot, the turntable's
@@ -75,8 +95,8 @@ export function setUnderglow( model, colour ) {
 	mesh.name = 'underglow';
 	mesh.renderOrder = 2;
 	mesh.raycast = () => {};
-	mesh.userData = { colour, lift: 1, off: 0 };
-	mesh.position.y = box.min.y + LIFT / scale;
+	mesh.userData = { colour, lift: 1, off: 0, y: box.min.y + LIFT / scale, grounded: false, place: new Matrix4() };
+	mesh.position.y = mesh.userData.y;
 	// Its colour as it's drawn: the rainbow's of the moment, and as much of it as shows.
 	mesh.onBeforeRender = ( renderer, scene, camera, geometry, material ) => {
 
@@ -84,6 +104,9 @@ export function setUnderglow( model, colour ) {
 		if ( hex === 'rainbow' ) material.color.setHSL( performance.now() / 1000 * RAINBOW_SPEED % 1, 1, 0.5 );
 		else material.color.setHex( hex );
 		material.color.multiplyScalar( STRENGTH * lift );
+		// Laid on the ground (groundGlow): where it's put there, whatever the body did after (a flip
+		// turning it on in the air, a landing's squash), as the pivot's frame is at last.
+		if ( mesh.userData.grounded && model.parent ) mesh.matrixWorld.multiplyMatrices( model.parent.matrixWorld, mesh.userData.place );
 
 	};
 	model.add( mesh );
@@ -104,6 +127,67 @@ export function liftGlow( model, flags, dt ) {
 	if ( down ) state.lift += ( 1 - state.lift ) * Math.min( 1, dt * RETURN );
 	else state.lift = Math.min( state.lift, 1 - MathUtils.smoothstep( state.off, HOLD, HOLD + FADE ) );
 	glow.visible = state.lift > 0.01;
+
+}
+
+// The glow of the car you drive (`model`, its pivot; `driver`, drive.js's), laid on the ground under
+// it rather than in the body's frame (see the top): at the ground its wheels found this step
+// (`underfoot`), turned the way it faces and tilted as the ground is (its `pitch` and `groundRoll`
+// on the ground, and the waves'), never as the body leans on its springs or turns in the air. Off the ground
+// it stays there, dimmer and wider the higher the car is. With no ground found under it, or sinking
+// in water, it's as liftGlow has it (`flags`, as for liftGlow), in the body's frame.
+export function groundGlow( model, driver, flags, dt ) {
+
+	const glow = model.userData.glow;
+	if ( ! glow ) return;
+	const state = glow.userData;
+	const ground = driver.underfoot;
+	if ( ground === null || ground === undefined || ! Number.isFinite( driver.y ) || ( flags & FLAGS.splash ) ) {
+
+		if ( state.grounded ) {
+
+			glow.position.set( 0, state.y, 0 );
+			glow.quaternion.identity();
+			glow.scale.setScalar( 1 );
+			glow.frustumCulled = true;
+			state.grounded = false;
+
+		}
+
+		liftGlow( model, flags, dt );
+		return;
+
+	}
+
+	const high = Math.max( 0, driver.y - ground );
+	const near = 1 - MathUtils.smoothstep( high, NEAR, REACH );
+	state.off = 0;
+	state.lift += ( near - state.lift ) * Math.min( 1, dt * RETURN );
+	glow.visible = state.lift > 0.01;
+	if ( ! glow.visible ) return;
+
+	// Where it goes in the pivot's parent's frame: on the ground under the car's own point, turned
+	// as it faces, tilted as the ground is on the ground (level off it), the model's size, and wider
+	// as it rises.
+	const tilt = driver.waveTilt;
+	const onGround = driver.grounded && ! driver.flying && ! driver.air;
+	_euler.set(
+		onGround ? ( driver.pitch ?? 0 ) + ( tilt?.pitch ?? 0 ) : 0,
+		headingToYaw( driver.heading ),
+		onGround ? ( driver.groundRoll ?? driver.roll ?? 0 ) + ( tilt?.roll ?? 0 ) : 0,
+		'YXZ',
+	);
+	_turn.setFromEuler( _euler );
+	enuToLocal( driver.east, driver.north, ground + LIFT, _at );
+	const wider = 1 + WIDER * ( 1 - near );
+	_scale.set( model.scale.x * wider, model.scale.y, model.scale.z * wider );
+	state.place.compose( _at, _turn, _scale );
+	// In the pivot's own frame, as it is now (drawn, it's put where `place` says: see setUnderglow).
+	model.updateMatrix();
+	_relative.copy( model.matrix ).invert().multiply( state.place );
+	_relative.decompose( glow.position, glow.quaternion, glow.scale );
+	glow.frustumCulled = false;
+	state.grounded = true;
 
 }
 

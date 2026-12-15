@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { labelTexture } from './planes.js';
+import { loadShipArt, shipArt } from './ship-art.js';
 import { inShipsBox, shipBearing, shipDetail, shipKind, shipName, shipNow, shipWords } from './ships-rules.js';
 import { seaLevelNow } from './sea.js';
 
@@ -68,7 +69,7 @@ const write = value => {
 };
 
 // Each kind's paint: its hull, the hull's top band, its superstructure, and its label's dot.
-const PAINT = {
+export const PAINT = {
 	passenger: { hull: 0x1c3460, band: 0xf4f4f2, top: 0xf6f6f3, dot: 0x3d7bd9 },
 	ferry: { hull: 0xf2f2ee, band: 0x2363a8, top: 0xf6f6f3, dot: 0x3d7bd9 },
 	cargo: { hull: 0x283a57, band: 0x7a2a22, top: 0xeeeeea, dot: 0x6aa84f },
@@ -89,7 +90,7 @@ const CONTAINERS = [ 0xb03a2e, 0x2e6fb0, 0x2f8f4e, 0xd9a43d, 0x6c3483, 0xd35400,
 
 // A ship's model: one geometry, its paint in its vertices, the bow along +z, up +y, port +x, the
 // waterline at y 0; and its lights' places (m) in that frame.
-function model( { kind, length: L, beam: B }, seed ) {
+export function shipModel( { kind, length: L, beam: B }, seed ) {
 
 	const paint = PAINT[ kind ];
 	const parts = [];
@@ -284,10 +285,33 @@ export function createShips( { scene, earth, ellipsoid, camera, daylight, pause,
 
 		const spec = shipKind( row );
 		const key = `${ spec.kind }|${ Math.round( spec.length ) }|${ Math.round( spec.beam ) }`;
-		if ( ! shapes.has( key ) ) shapes.set( key, { ...model( spec, seed ), spec } );
+		if ( ! shapes.has( key ) ) {
+
+			const art = shipArt( spec, PAINT[ spec.kind ] );
+			shapes.set( key, art ? { ...art, windows: art.windows.slice( 0, PER_SHIP - 5 ), dot: PAINT[ spec.kind ].dot, spec } : { ...shipModel( spec, seed ), spec } );
+
+		}
+
+		// The Blender art (ship-art.js), fetched with the first ship; once it's here, the ships
+		// already drawn in code take it on.
+		loadShipArt().then( ok => {
+
+			if ( ! ok || artIn ) return;
+			artIn = true;
+			for ( const shape of shapes.values() ) shape.geometry.dispose();
+			shapes.clear();
+			for ( const ship of ships.values() ) {
+
+				ship.shape = shapeOf( ship.row, ship.seed );
+				ship.mesh.geometry = ship.shape.geometry;
+
+			}
+
+		} );
 		return shapes.get( key );
 
 	};
+	let artIn = false;
 	const wakeShape = wakeGeometry();
 	const wakeMaterial = new MeshBasicMaterial( { color: 0xffffff, transparent: true, opacity: 0.7, alphaMap: wakeFade(), depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2 } );
 

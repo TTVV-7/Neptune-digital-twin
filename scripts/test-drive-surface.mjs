@@ -378,6 +378,16 @@ describe( 'Tyre tracks', () => {
 
 	} );
 
+	test( 'a two-wheeler lays one track, not two', () => {
+
+		const tracks = createTyreTracks( new Group(), { life: 40, colour: 0x999999, skid: true } );
+		const up = new Vector3( 0, 1, 0 );
+		for ( let z = 0; z <= 4 + 1e-9; z += 0.1 ) tracks.add( new Vector3( 0, 0, z ), null, up, 0.15, 1 );
+		// (count is per wheel, of two: one wheel's 10 segments read as 5.)
+		assert.ok( Math.abs( tracks.count - 5 ) <= 1, `${ tracks.count }` );
+
+	} );
+
 	test( 'they fade and go', () => {
 
 		const tracks = createTyreTracks( new Group(), { life: 2, colour: 0x999999 } );

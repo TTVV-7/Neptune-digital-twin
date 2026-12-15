@@ -17,6 +17,7 @@ import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { earthUrl } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
 import { createDaylight, now as dayNow, patchNight } from './daylight.js';
+import { createAtmosphereSky } from './atmosphere-sky.js';
 import { createPlanes } from './planes.js';
 import { createShips } from './ships.js';
 import { createSatellites } from './satellites.js';
@@ -59,7 +60,7 @@ import { fillAccountArea, fillBuyArea, linkPlayer, onLinked, setUpSupporter } fr
 import { setUpMePanel } from './me-panel.js';
 import { isPro, onProChange } from './pro.js';
 import { applyLook } from './paint.js';
-import { liftGlow } from './underglow.js';
+import { groundGlow, liftGlow } from './underglow.js';
 import { createProgress, onLevelChange } from './progress.js';
 import { ACHIEVEMENTS, ridesOf } from './achievement-rules.js';
 import { onFeatsChange } from './feats.js';
@@ -442,6 +443,9 @@ const NUDGE_AFTER = import.meta.env.DEV ? window.worldDriveNudgeTest?.after ?? n
 // The music (music.js). On the dev server only when a test asks for it (window.worldDriveMusicTest),
 // so the other tests' browsers fetch and play nothing.
 const MUSIC = import.meta.env.DEV ? !! window.worldDriveMusicTest : true;
+// The one-time "get out and walk" hint (walkHint). On the dev server only when a test asks for it
+// (window.worldDriveWalkHintTest), as the other tests look at what the toast says.
+const WALK_HINT = import.meta.env.DEV ? !! window.worldDriveWalkHintTest : true;
 // The upgrades at a level (levels.js's tuningAt), worked out once a level: asked every frame.
 const tunings = new Map();
 const tuningFor = level => tunings.get( level ) ?? tunings.set( level, tuningAt( level ) ).get( level );
@@ -519,6 +523,8 @@ const SHADE_REACH = 220;
 const _sunWay = new Vector3();
 const _shadeFrom = new Vector3();
 const _shadeUp = new Vector3();
+const _shadeSide = new Vector3();
+const _shadeAt = new Vector3();
 const _carAhead = new Vector3();
 
 // key: the Maps key (none: our own globe of the Earth, and with no earthVisit either, the test pad);
@@ -601,6 +607,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// on our own Earth and (useTiles) on each of Google's tiles; the sky and the light while driving.
 	patchNight( testEarth.material );
 	const daylight = createDaylight( { earth, lights, base: lightBase, earthLight, toggle: $( 'pause' ).querySelector( '.daylight-toggle' ) } );
+	// The real sky while on the Earth's ground (atmosphere-sky.js, Takram's three-geospatial).
+	const realSky = createAtmosphereSky( { renderer, earth } );
+	scene.add( realSky.mesh );
 	// Once Google's tiles are up (their first loads all in), our own Earth goes (see the frame loop).
 	let tilesUp = false;
 	// (The tiles' usual error target, which a plane flying fast raises: see the frame loop.)
@@ -710,13 +719,20 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		usualParseJobs = tiles.parseQueue.maxJobs;
 		// Each tile's material takes the live weather's shading (weather.js): a no-op with no weather.
 		// And the day and night (daylight.js).
-		tiles.addEventListener( 'load-model', ( { scene: model } ) => model.traverse( part => [ part.material ].flat().forEach( material => {
+		tiles.addEventListener( 'load-model', ( { scene: model } ) => {
 
-			patchGround( material );
-			patchNight( material );
-			patchTileShadow( material );
+			model.traverse( part => [ part.material ].flat().forEach( material => {
 
-		} ) ) );
+				patchGround( material );
+				patchNight( material );
+				patchTileShadow( material );
+
+			} ) );
+			// Each tile gets three-mesh-bvh's bounds tree the first time a ray (or the walker's body,
+			// on-foot.js) comes near it, so only the triangles near it are tested (raycast.js).
+			useFastRaycast( model );
+
+		} );
 		tiles.addEventListener( 'tiles-load-end', () => tilesUp ||= !! tiles.root && tiles.visibleTiles.size > 0 );
 		testEarth.scale.multiplyScalar( 1 - PICTURE_SINK / ellipsoid.radius.x );
 		earthBody.surface = tiles.group;
@@ -802,6 +818,26 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			realistic = toggle.checked;
 			storage( () => localStorage.setItem( REALISTIC_KEY, realistic ? 'on' : 'off' ) );
+
+		} );
+
+	}
+
+	// Real physics (the pause menu's switch, kept in this browser, off unless turned on): the car in
+	// Rapier, on sprung wheels, with weight, skids and tumbling crashes (drive-physics.js). Rapier is a
+	// 1.7 MB download, fetched only once it's on. Never in a challenge's run (see the frame).
+	let physics = false;
+	let handbrakeShown = false;
+	{
+
+		const PHYSICS_KEY = 'world-drive.physics';
+		const toggle = $( 'pause' ).querySelector( '.physics-toggle' );
+		physics = storage( () => localStorage.getItem( PHYSICS_KEY ) ) === 'on';
+		toggle.checked = physics;
+		toggle.addEventListener( 'change', () => {
+
+			physics = toggle.checked;
+			storage( () => localStorage.setItem( PHYSICS_KEY, physics ? 'on' : 'off' ) );
 
 		} );
 
@@ -3776,6 +3812,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function drive( { placed = false } = {} ) {
 
 		setMode( 'driving' );
+		walkHint();
 		// Another world's gravity, and no water there (which its grey or red dust would look like to
 		// water.js); its boost pads by the Moon's rules (open ground, no roofs or banks), and the dust a
 		// landing throws up its colour.
@@ -3854,6 +3891,20 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	// G or GET OUT while driving: out on foot, the ride parked. Not flying, in the air, going fast,
 	// in a challenge's run, or taking off for a rocket's flight.
+	// Once, on the first drive since walking came in: how to get out (players missed the button).
+	function walkHint() {
+
+		if ( ! WALK_HINT ) return;
+		try {
+
+			if ( localStorage.getItem( 'world-drive.walk-hint' ) ) return;
+			localStorage.setItem( 'world-drive.walk-hint', '1' );
+
+		} catch { return; }
+		setTimeout( () => state.mode === 'driving' && screens.toast( document.body.classList.contains( 'touch' ) ? 'New: tap 🚶 Get out (top left) to walk, with a jetpack and parkour' : 'New: press G (or 🚶 Get out, top left) to walk, with a jetpack and parkour', 6000 ), 2500 );
+
+	}
+
 	function getOut() {
 
 		if ( state.mode !== 'driving' || ! driver.active || liftoff || ! state.entry ) return;
@@ -4407,11 +4458,36 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( driver.realistic !== ( realistic && ! running ) ) {
 
 			driver.realistic = realistic && ! running;
-			hud.setRealistic?.( driver.realistic );
 
 		}
-		// The underglow fades as the ground falls away (a jump, flying) and comes back on it.
-		if ( state.entry ) liftGlow( state.entry.pivot, flagsOf( driver, state.mode !== 'driving' ), dt );
+		// Real physics, likewise never in a challenge's run; said while it loads, and if it can't.
+		if ( driver.physicsWanted !== ( physics && ! running ) ) {
+
+			const was = driver.physicsState;
+			driver.setPhysics( physics && ! running ).then( on => {
+
+				if ( on && was !== 'ready' ) hud.flash?.( 'Real physics on' );
+				else if ( physics && driver.physicsState === 'failed' ) hud.flash?.( 'Real physics could not load' );
+
+			} );
+
+		}
+		// The HUD's Space button: a handbrake with either.
+		if ( handbrakeShown !== driver.handbrake ) {
+
+			handbrakeShown = driver.handbrake;
+			hud.setRealistic?.( handbrakeShown );
+
+		}
+		// The underglow lies on the ground under the car (not leaning with its body), dimming as the
+		// ground falls away (a jump, flying) and coming back on it.
+		if ( state.entry ) {
+
+			const flags = flagsOf( driver, state.mode !== 'driving' );
+			if ( driver.entry === state.entry ) groundGlow( state.entry.pivot, driver, flags, dt );
+			else liftGlow( state.entry.pivot, flags, dt );
+
+		}
 		screenFx.update( dt, inScene() );
 		// The open sea's surface stays round the vehicle; and driven out from a coast onto Google's
 		// bed of the sea, it's laid there.
@@ -4478,6 +4554,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const turn = body().skyTurn;
 			scene.backgroundRotation.setFromQuaternion( turn ? _skyTurn.multiplyQuaternions( body().group.quaternion, turn ) : body().group.quaternion );
 			bodySky( altitude );
+			realSky.update( { on: false } );
 			daylight.off();
 			globe.air.material.uniforms.lit.value = 0;
 
@@ -4489,7 +4566,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const pivot = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active ? state.entry?.pivot : null;
 			const car = pivot ? { position: pivot.getWorldPosition( _carAt ), ahead: enuToLocal( Math.sin( driver.heading * MathUtils.DEG2RAD ), Math.cos( driver.heading * MathUtils.DEG2RAD ), 0, _carAhead ) } : null;
 			daySky = daylight.update( { camera, altitude, car } );
-			scene.background = daySky && space < 1 ? sky.lerpColors( daySky, SPACE, space ) : null;
+			// The real sky, near the ground with the day and night on; else (and till its tables are
+			// worked out) the time of day's flat colour.
+			const near = ( state.mode === 'driving' || state.mode === 'walking' || state.mode === 'paused' ) && daylight.on && space < 1;
+			const real = realSky.update( { on: near, sun: daylight.way, fade: 1 - space } );
+			scene.background = ! real && daySky && space < 1 ? sky.lerpColors( daySky, SPACE, space ) : null;
 			globe.air.material.uniforms.sun.value.copy( daylight.way );
 			globe.air.material.uniforms.lit.value = daylight.on ? 1 : 0;
 
@@ -4516,6 +4597,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const earthHere = ! offEarth() && skyWanted && daylight.on;
 			const space = MathUtils.smoothstep( altitude, ...SKY_BELOW );
 			const dark = earthHere ? darkness( daylight.sun.day, space ) : 0;
+			// The glow's night (screen-fx.js): the Earth's, or night on a world with no air to light its sky.
+			screenFx.dark = offEarth() ? 0.6 : daylight.on ? 1 - daylight.sun.day : 0;
 			const counting = !! onEarth && state.mode === 'driving';
 			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe' } );
 			satelliteSwarm.update( dt, { on: earthHere && state.mode === 'globe' } );
@@ -4617,47 +4700,68 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// photographed with their shadows in them, so a car driven into a building's shade kept the full
 	// sun on it and its own shadow on the shaded road. In the shade the sun's light on it is turned
 	// down (the sky's is left) and its shadow goes, both eased.
-	const shade = { lit: 1, in: 0, blocked: false, ray: new Raycaster(), hits: [] };
+	// (2026-12-15: on foot, the figure and the ride parked by it cast it too, and the shade is looked
+	// for where the figure is. A single ray flickered the car dark and light under a tree, a lamp post
+	// or the Golden Gate's cables: three now, across the car, and the share of them blocked is how
+	// much it's in the shade, eased more slowly.)
+	const shade = { lit: 1, in: 0, blocked: 0, ray: new Raycaster(), hits: [] };
 	shade.ray.firstHitOnly = true;
+	const casters = [];
 	function sunShadows( dt ) {
 
-		const pivot = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active ? state.entry?.pivot ?? null : null;
+		const walking = state.mode === 'walking' || ( state.mode === 'paused' && state.walkPaused );
+		const riding = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active;
+		const pivot = riding || walking ? state.entry?.pivot ?? null : null;
+		const figure = walking && onFoot.active ? onFoot.figure : null;
+		// What's in the shade: the figure on foot, else the ride.
+		const subject = figure ?? pivot;
+		casters.length = 0;
+		if ( figure ) casters.push( figure );
+		if ( pivot ) casters.push( pivot );
 		_sunWay.copy( lights.sun.position ).normalize();
 		let on = 0;
-		if ( pivot && offEarth() ) on = 1;
-		else if ( pivot ) {
+		if ( subject && offEarth() ) on = 1;
+		else if ( subject ) {
 
 			on = ( daylight.on ? daylight.sun.day : 1 ) * weather.direct;
 			shade.in -= dt;
 			if ( shade.in <= 0 ) {
 
 				shade.in = SHADE_LOOK;
-				shade.blocked = false;
+				shade.blocked = 0;
 				const world = tiles?.group;
 				if ( world?.visible && on > 0.01 ) {
 
-					pivot.getWorldPosition( _shadeFrom );
+					subject.getWorldPosition( _shadeFrom );
 					_shadeUp.copy( _shadeFrom ).sub( _p.setFromMatrixPosition( earth.matrixWorld ) ).normalize();
-					_shadeFrom.addScaledVector( _shadeUp, 1.2 );
-					shade.ray.set( _shadeFrom, _sunWay );
-					shade.ray.near = 0.5;
-					shade.ray.far = SHADE_REACH;
-					shade.hits.length = 0;
-					shade.ray.intersectObject( world, true, shade.hits );
-					shade.blocked = shade.hits.length > 0;
+					_shadeFrom.addScaledVector( _shadeUp, figure ? 1.0 : 1.2 );
+					// Across it, square to the sun's way and level: its middle and a step to either side.
+					_shadeSide.crossVectors( _sunWay, _shadeUp );
+					if ( _shadeSide.lengthSq() < 1e-6 ) _shadeSide.set( 1, 0, 0 );
+					_shadeSide.normalize().multiplyScalar( figure ? 0.3 : 0.9 );
+					for ( const side of [ 0, 1, - 1 ] ) {
+
+						shade.ray.set( _shadeAt.copy( _shadeFrom ).addScaledVector( _shadeSide, side ), _sunWay );
+						shade.ray.near = 0.5;
+						shade.ray.far = SHADE_REACH;
+						shade.hits.length = 0;
+						shade.ray.intersectObject( world, true, shade.hits );
+						if ( shade.hits.length ) shade.blocked += 1 / 3;
+
+					}
 
 				}
 
 			}
 
-			shade.lit += ( ( shade.blocked ? 0 : 1 ) - shade.lit ) * Math.min( 1, dt * 5 );
+			shade.lit += ( 1 - shade.blocked - shade.lit ) * Math.min( 1, dt * 2.5 );
 			on *= shade.lit;
 			lights.sun.intensity *= MathUtils.lerp( IN_SHADE, 1, shade.lit );
 
 		}
 
-		if ( ! pivot ) shade.lit = 1;
-		sunShadow.update( { vehicle: pivot, sun: _sunWay, on } );
+		if ( ! subject ) shade.lit = 1;
+		sunShadow.update( { casters, sun: _sunWay, on } );
 
 	}
 
@@ -4768,6 +4872,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onFoot, grounds,
 		// Ride mode (ride-mode.js), and a set route's finish arch (ride-arch.js) once one's ridden.
 		rideMode,
+		// The real sky on the Earth (atmosphere-sky.js).
+		realSky,
 		get finishArch() {
 
 			return finishArch;

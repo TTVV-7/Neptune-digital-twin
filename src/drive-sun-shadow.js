@@ -30,6 +30,13 @@ const REACH_FADE = 0.35;
 // the ground, and the softness it has even right at the wheels (m).
 const SUN_SIZE = 0.0093;
 const SOFT = 0.025;
+// Past where the penumbra is as wide as what casts it, the sun shows round it and no shadow is left
+// (a car's goes some 200 m off, a person's 70). Taken as this share of the picture's middle, which is
+// its widest; the shadow fades out from FADE_FROM of the way there (2026-12-15: before, it was kept
+// sharp and dark out to REACH, so at a low sun a car-shaped blot lay on a hillside or a building
+// hundreds of metres off).
+const THIN = 0.35;
+const FADE_FROM = 0.3;
 // How far (m) the ground must be behind the vehicle to be shaded by it (its own surface isn't).
 const BIAS = 0.04;
 
@@ -84,8 +91,10 @@ export const sunShadowGlsl = () => /* glsl */ `
 		soft = max( soft, ssInfo.w * 1.5 );
 		float shade = 0.0;
 		for ( int i = 0; i < ${ taps[ 1 ] }; i ++ ) shade += step( ssDepth( c.xy + ssDisk[ i ] * soft ), c.z - bias );
-		// (Fading out toward the far end of its reach: a plane's, high up.)
-		return shade / ${ taps[ 1 ].toFixed( 1 ) } * ( 1.0 - smoothstep( ${ 1 - REACH_FADE }, 1.0, c.z ) );
+		// (Fading out as the sun shows round it, and toward the far end of its reach.)
+		float thin = ssInfo.y / ${ MARGIN.toFixed( 2 ) } * ${ THIN.toFixed( 2 ) };
+		float fade = 1.0 - smoothstep( ${ FADE_FROM.toFixed( 2 ) } * thin, thin, gap * ${ SUN_SIZE } );
+		return shade / ${ taps[ 1 ].toFixed( 1 ) } * fade * ( 1.0 - smoothstep( ${ 1 - REACH_FADE }, 1.0, c.z ) );
 	}
 `;
 
@@ -122,6 +131,10 @@ export function patchTileShadow( material ) {
 }
 
 const _box = new Box3();
+const _one = new Box3();
+const _centre = new Vector3();
+// Casters further apart than this (m) aren't drawn together (the first kept).
+const FAR_APART = 25;
 const _sphere = new Sphere();
 const _sun = new Vector3();
 const _up = new Vector3();
@@ -160,33 +173,39 @@ export function createSunShadow( { renderer, phone = false } ) {
 	holder.matrixWorldAutoUpdate = false;
 	holder.overrideMaterial = new MeshDepthMaterial( { depthPacking: RGBADepthPacking } );
 	const hidden = [];
-	let pivot = null;
+	const casting = [];
 	let strength = 0;
 
 	return {
 
-		// Every frame before the scene's drawn. vehicle: what casts it (null for none: not driving);
-		// sun: the way to the sun in the scene; on: how strong (0..1: the time of day, the clouds).
-		update( { vehicle, sun, on } ) {
+		// Every frame before the scene's drawn. casters: what casts it (the ride; on foot the figure and
+		// the ride parked by it; none: nothing to draw); sun: the way to the sun in the scene; on: how
+		// strong (0..1: the time of day, the clouds).
+		update( { casters = [], sun, on } ) {
 
-			strength = vehicle && on > 0.002 ? on : 0;
-			sunShadowUniforms.ssInfo.value.x = strength;
-			pivot = strength ? vehicle : null;
-			if ( ! pivot ) return;
-			pivot.updateWorldMatrix( true, true );
-			_box.setFromObject( pivot );
-			if ( _box.isEmpty() ) {
+			casting.length = 0;
+			strength = on > 0.002 ? on : 0;
+			_box.makeEmpty();
+			if ( strength ) for ( const caster of casters ) {
 
-				sunShadowUniforms.ssInfo.value.x = 0;
-				pivot = null;
-				return;
+				if ( ! caster?.visible ) continue;
+				caster.updateWorldMatrix( true, true );
+				_one.setFromObject( caster );
+				if ( _one.isEmpty() ) continue;
+				// (One that's walked off far from the first is left out: the picture would be too coarse.)
+				if ( casting.length && _one.distanceToPoint( _box.getCenter( _centre ) ) > FAR_APART ) continue;
+				_box.union( _one );
+				casting.push( caster );
 
 			}
 
+			if ( ! casting.length ) strength = 0;
+			sunShadowUniforms.ssInfo.value.x = strength;
+			if ( ! strength ) return;
 			_box.getBoundingSphere( _sphere );
 			const half = _sphere.radius * MARGIN;
 			_sun.copy( sun ).normalize();
-			// Looking down the sun's way from just past the vehicle, out to REACH beyond it.
+			// Looking down the sun's way from just past it, out to where its shadow's gone.
 			camera.position.copy( _sphere.center ).addScaledVector( _sun, half + 1 );
 			// (Its "up" anything not along the sun's way.)
 			_up.set( 0, 1, 0 );
@@ -196,7 +215,7 @@ export function createSunShadow( { renderer, phone = false } ) {
 			camera.left = camera.bottom = - half;
 			camera.right = camera.top = half;
 			camera.near = 0;
-			camera.far = half + 1 + REACH;
+			camera.far = half + 1 + Math.min( REACH, half * 2 / MARGIN * THIN / SUN_SIZE * 1.05 );
 			camera.updateProjectionMatrix();
 			camera.updateMatrixWorld();
 			sunShadowUniforms.ssMatrix.value.multiplyMatrices( _bias, camera.projectionMatrix ).multiply( camera.matrixWorldInverse );
@@ -205,20 +224,20 @@ export function createSunShadow( { renderer, phone = false } ) {
 
 		},
 
-		// The depth picture, from the sun: the vehicle only (already placed: its world matrices as they
-		// are, which the holder doesn't touch), what casts nothing hidden for the moment.
+		// The depth picture, from the sun: what casts it only (already placed: its world matrices as
+		// they are, which the holder doesn't touch), what casts nothing hidden for the moment.
 		draw() {
 
-			if ( ! pivot ) return;
-			pivot.traverseVisible( object => {
+			if ( ! strength ) return;
+			for ( const caster of casting ) caster.traverseVisible( object => {
 
 				if ( object.isMesh && ! casts( object ) ) hidden.push( object );
 
 			} );
 			for ( const object of hidden ) object.visible = false;
-			const parent = pivot.parent;
+			const parents = casting.map( caster => caster.parent );
 			holder.children.length = 0;
-			holder.children.push( pivot );
+			holder.children.push( ...casting );
 			const before = renderer.getRenderTarget();
 			renderer.getClearColor( _clear );
 			const alpha = renderer.getClearAlpha();
@@ -229,7 +248,7 @@ export function createSunShadow( { renderer, phone = false } ) {
 			renderer.setRenderTarget( before );
 			renderer.setClearColor( _clear, alpha );
 			holder.children.length = 0;
-			pivot.parent = parent;
+			casting.forEach( ( caster, i ) => caster.parent = parents[ i ] );
 			for ( const object of hidden ) object.visible = true;
 			hidden.length = 0;
 

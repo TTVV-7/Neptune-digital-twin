@@ -60,12 +60,12 @@ const RIDES = [ 'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Luna
 // the pass), the rest with the pass alone. Without the pass, at level 1, all but the first are
 // locked.
 const CARS = [
-	'Muscle car', 'Golf cart', 'Tuk-tuk', 'Ice-cream van', 'Lawn tractor', 'Retro wedge', 'Formula racer',
+	'Muscle car', 'Golf cart', 'Tuk-tuk', 'Scooter', 'Ice-cream van', 'Dirt bike', 'Lawn tractor', 'Retro wedge', 'Formula racer',
 	'Neon racer', 'Night cruiser', 'Dune buggy', 'Farm truck', 'Police cruiser', 'Hypercar', 'Cyber muscle',
-	'Sport bike', 'Chopper', 'Dirt bike', 'Delivery moped', 'Scooter',
+	'Sport bike', 'Chopper', 'Delivery moped',
 ];
-const LEVEL_CARS = CARS.slice( 1, 7 );
-const PASS_CARS = CARS.slice( 7 );
+const LEVEL_CARS = CARS.slice( 1, 9 );
+const PASS_CARS = CARS.slice( 9 );
 // The work vehicles only the pass unlocks (works.js's pro), by name, in the picker's order.
 const PASS_WORKS = WORKS.filter( work => work.pro ).map( work => work.name );
 const PASS_ONLY = [ ...PASS_CARS, ...PASS_WORKS, ...RIDES ];
@@ -503,9 +503,9 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
 		const sheet = page.locator( '#pass' );
 		// The Earth drives first (since 2026-12-04, the owner's call), then live weather, new.
-		assert.match( await sheet.textContent(), /30 Earth drives a day[\s\S]*Instead of 1[\s\S]*Live weather[\s\S]*39 more rides[\s\S]*whole Garage[\s\S]*in gold on the leaderboard/ );
+		assert.match( await sheet.textContent(), /30 Earth drives a day[\s\S]*Instead of 1[\s\S]*Live weather[\s\S]*44 more rides[\s\S]*whole Garage[\s\S]*in gold on the leaderboard/ );
 		assert.match( ( await sheet.locator( '.perks > li' ).first().textContent() ).trim(), /^30 Earth drives a day/ );
-		assert.match( await sheet.locator( '.rides' ).textContent(), /Thirteen cars, eighteen work vehicles and eight built rides; levels bring nineteen of them too\./ );
+		assert.match( await sheet.locator( '.rides' ).textContent(), /Eighteen cars, eighteen work vehicles and eight built rides; levels bring 21 of them too\./ );
 		// Each ride named by its picture, for a screen reader too.
 		assert.equal( await sheet.locator( '.ride-icon' ).count(), SHEET.length );
 		assert.deepEqual( await sheet.locator( '.ride-icon' ).evaluateAll( icons => icons.map( icon => icon.title ) ), SHEET );

@@ -29,6 +29,9 @@ export const BIKE_DRIVE = {
 	topSpeed: 45, accel: 2.2, brake: 6, reverse: 4,
 	cab: { ahead: 0.35, right: 0, up: 1.62 },
 	handling: { grip: 10, slip: 1.2, turn: [ 90, 35 ], lock: 30, drag: 1.4, air: 0.6 },
+	// A two-wheeler, for drive.js: one tyre track behind it, not two. (It leans its own way, in
+	// ride mode, rather than as cars.js's bikes do.)
+	bike: {},
 };
 
 export function makeBike() {

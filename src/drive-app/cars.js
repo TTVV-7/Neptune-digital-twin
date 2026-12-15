@@ -1,12 +1,13 @@
 import { Group, MathUtils } from 'three';
 import { driver } from './rides/parts.js';
+import { dressDrivers } from './rides/figure.js';
 
 // World Drive's cars: models from Sketchfab (CC BY, credited in drive/public/cars/CREDITS.md, the
 // About box and the ride picker), each made ready to drive by scripts/add-drive-car.mjs into
 // drive/public/cars/, which only World Drive's build publishes (the construction app's library
 // never sees them). cars.json there has each one's file, size, wheels and credit; what World Drive
 // makes of it (name, blurb, tuning, and whether it needs the Supporter Pass) is here. One is free;
-// six come with levels (levels.js's ride rewards, a level each) or the pass, whichever comes first;
+// eight come with levels (levels.js's ride rewards, a level each) or the pass, whichever comes first;
 // the rest only with the pass (pro.js), locked like the pass's built-in rides. levels.js's
 // rideUnlock says which.
 //
@@ -76,6 +77,20 @@ export const CARS = [
 			lean: 0.13,
 		},
 	},
+	// A two-wheeler with levels (11) or the pass, like the pass's own (below): leaning into turns.
+	{
+		id: 'e-scooter', name: 'Scooter', blurb: 'Quiet, nimble, city zipper',
+		drive: {
+			topSpeed: 100, accel: 8, brake: 13, reverse: 10,
+			cab: { ahead: 0.05, right: 0, up: 1.58 },
+			// An electric scooter: away briskly and silently, nimble, a little twitchy.
+			handling: { grip: 11, slip: 2, driftYaw: [ 50, 130 ], turn: [ 188, 92 ], lock: 44, launch: 1.1, kick: 1.2 },
+			bike: {
+				lean: 0.42,
+				rider: { at: [ 0, 0.84, 0.25 ], hands: [ 0.3, 1.02, - 0.2 ], knee: [ 0.17, 0.75, - 0.22 ], foot: [ 0.13, 0.36, - 0.15 ], lean: 0.05, suit: 0x3a8f5c, helmet: 0xe8e8e8 },
+			},
+		},
+	},
 	{
 		id: 'ice-cream-van', name: 'Ice-cream van', blurb: 'Tall, slow, sways',
 		drive: {
@@ -87,6 +102,21 @@ export const CARS = [
 			// squashing and shaking when it hits something.
 			handling: { grip: 9, slip: 2, driftYaw: [ 38, 100 ], turn: [ 120, 50 ], lock: 33, drag: 1.1, launch: 0.8, kick: 0.9, squash: 1.25, shake: 1.15 },
 			lean: 0.06,
+		},
+	},
+	// A motorbike with levels (18) or the pass.
+	{
+		id: 'dirt-bike', name: 'Dirt bike', blurb: 'Springy, jumps big, off-road',
+		drive: {
+			topSpeed: 150, accel: 11.5, brake: 15, reverse: 14,
+			cab: { ahead: - 0.1, right: 0, up: 1.66 },
+			// Long springs and knobbly tyres: loose on the road, thrown up high and landing well off
+			// upright with a bounce.
+			handling: { grip: 10, slip: 2.3, driftYaw: [ 54, 134 ], turn: [ 180, 90 ], lock: 42, gravity: 0.85, launch: 1.2, landTilt: 48, rebound: 0.22, kick: 1.15 },
+			bike: {
+				lean: 0.5,
+				rider: { at: [ 0, 1.03, 0.2 ], hands: [ 0.36, 1.2, - 0.3 ], knee: [ 0.2, 0.95, - 0.12 ], foot: [ 0.18, 0.47, 0.05 ], lean: 0.35, suit: 0x1d7be0, helmet: 0xf5c518 },
+			},
 		},
 	},
 	{
@@ -208,7 +238,8 @@ export const CARS = [
 		},
 	},
 	// The pass's two-wheelers: they lean into their turns with a rider on, and their front wheel
-	// turns only a little, as at speed.
+	// turns only a little, as at speed. (Two more come with levels: the scooter and the dirt bike,
+	// above, among the levels' cars in the order the levels bring them.)
 	{
 		id: 'sport-bike', name: 'Sport bike', blurb: 'Fast, flicky, leans hard', pro: true,
 		drive: {
@@ -237,20 +268,6 @@ export const CARS = [
 		},
 	},
 	{
-		id: 'dirt-bike', name: 'Dirt bike', blurb: 'Springy, jumps big, off-road', pro: true,
-		drive: {
-			topSpeed: 150, accel: 11.5, brake: 15, reverse: 14,
-			cab: { ahead: - 0.1, right: 0, up: 1.66 },
-			// Long springs and knobbly tyres: loose on the road, thrown up high and landing well off
-			// upright with a bounce.
-			handling: { grip: 10, slip: 2.3, driftYaw: [ 54, 134 ], turn: [ 180, 90 ], lock: 42, gravity: 0.85, launch: 1.2, landTilt: 48, rebound: 0.22, kick: 1.15 },
-			bike: {
-				lean: 0.5,
-				rider: { at: [ 0, 1.03, 0.2 ], hands: [ 0.36, 1.2, - 0.3 ], knee: [ 0.2, 0.95, - 0.12 ], foot: [ 0.18, 0.47, 0.05 ], lean: 0.35, suit: 0x1d7be0, helmet: 0xf5c518 },
-			},
-		},
-	},
-	{
 		id: 'delivery-moped', name: 'Delivery moped', blurb: 'Slow, zippy, pizza box', pro: true,
 		drive: {
 			topSpeed: 92, accel: 6.5, brake: 12, reverse: 10,
@@ -260,19 +277,6 @@ export const CARS = [
 			bike: {
 				lean: 0.38,
 				rider: { at: [ 0, 0.88, 0.17 ], hands: [ 0.28, 1.15, - 0.33 ], knee: [ 0.17, 0.78, - 0.28 ], foot: [ 0.13, 0.3, - 0.22 ], lean: 0.05, suit: 0xc8202a, helmet: 0xffffff },
-			},
-		},
-	},
-	{
-		id: 'e-scooter', name: 'Scooter', blurb: 'Quiet, nimble, city zipper', pro: true,
-		drive: {
-			topSpeed: 100, accel: 8, brake: 13, reverse: 10,
-			cab: { ahead: 0.05, right: 0, up: 1.58 },
-			// An electric scooter: away briskly and silently, nimble, a little twitchy.
-			handling: { grip: 11, slip: 2, driftYaw: [ 50, 130 ], turn: [ 188, 92 ], lock: 44, launch: 1.1, kick: 1.2 },
-			bike: {
-				lean: 0.42,
-				rider: { at: [ 0, 0.84, 0.25 ], hands: [ 0.3, 1.02, - 0.2 ], knee: [ 0.17, 0.75, - 0.22 ], foot: [ 0.13, 0.36, - 0.15 ], lean: 0.05, suit: 0x3a8f5c, helmet: 0xe8e8e8 },
 			},
 		},
 	},
@@ -395,7 +399,14 @@ export async function loadCar( loader, car, entry ) {
 		tilts.userData.leans = true;
 		model.add( tilts );
 		tilts.add( gltf.scene );
-		if ( bike.rider ) driver( tilts, bike.rider );
+		if ( bike.rider ) {
+
+			driver( tilts, bike.rider );
+			// The rider in the Blender figure (figure.js), as the pass's rides' drivers are; the
+			// code's stays if that can't be had.
+			await dressDrivers( tilts );
+
+		}
 
 	}
 

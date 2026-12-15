@@ -703,9 +703,15 @@ only the sky's light shut out under the body; the sun casts the real shadow:
   bluer, times the time of day (none at night) and the live weather (`weather.direct`: none under
   a cloud's shadow or overcast).
 - **The car in the shade** (main.js's `sunShadows`): Google's tiles are photographed with their
-  shadows in them, so a car driven into a building's shade kept the full sun. Every 0.12 s one ray
-  goes from the car toward the sun (220 m, Google's tiles only); blocked, the sun's light on the car
-  eases down to 22% (the sky's stays) and its own sun shadow goes.
+  shadows in them, so a car driven into a building's shade kept the full sun. Every 0.12 s three
+  rays go toward the sun from across the car (220 m, Google's tiles only); the share blocked is how
+  much it's in the shade: the sun's light on the car eases down to 22% (the sky's stays) and its own
+  sun shadow goes. (One ray, before 2026-12-15, flickered it under trees and cables.)
+- **On foot** (since 2026-12-15) the figure and the ride parked by it cast it together (one left out
+  if they're over 25 m apart), and the shade's looked for where the figure is.
+- **How far it reaches**: out to where the penumbra is as wide as what casts it (about a third of
+  its size, over the sun's 0.0093 rad: some 200 m for a car), fading from 30% of that. Before
+  2026-12-15 it stayed dark out to 1.6 km, so a low sun laid car-shaped blots on far hillsides.
 
 With **Camera effects** on: the view widens with speed, by up to 7° (from 40 km/h, all of it by
 220 km/h; overdrive's widening on top), and a faint buzz runs through the chase view on the road,
@@ -736,6 +742,35 @@ a car that drives like a car rather than a kart (drive.js's `REAL`, `realSteer` 
 
 `npm run test:drive-realistic` tests it in node.
 
+### Real physics (beta, since 2026-12-14)
+
+A pause-menu switch, **Real physics: suspension and crashes (beta)**, off unless turned on (kept in this
+browser as `world-drive.physics`), never in a challenge's run. With it on, the car is a rigid body in
+Rapier (`@dimforge/rapier3d-compat`, Apache-2.0) on four sprung wheels (its ray-cast vehicle controller),
+in `src/drive-physics.js`: it has weight, squats and dives and leans on its springs, its tyres give at
+about 1.25 g, Space is a handbrake that steps the back out, it flies off ramps and lands, a wall stops
+it dead, and it can tumble. Left on its roof or side and nearly still for 2.5 s, it's put back on its
+wheels where it is. Flying (F), planes and ride mode stay drive.js's own; the booster still fires.
+
+- **Lazy**: Rapier is 1.67 MB gzipped (its wasm inlined), fetched only the first time the switch is
+  on. If it can't load, the car is driven as before (`physicsState` 'failed', and the HUD says so).
+- **The world it drives in** is the ground near the car: the triangles of what drive.js collides with
+  (Google's tiles, the far worlds' ground, placed things) within `PATCH.radius` (45 m), gathered through
+  three-mesh-bvh into one fixed trimesh, again as the car leaves the middle of it (15 m) or every 3 s as
+  the tiles sharpen. Measured ~8–20 ms a gather (SwiftShader), ~1–2 ms a frame otherwise.
+- **Under the skin**: Google's tiles sharpen to a road up to metres over the coarse one the car was put
+  on; with nothing under it within 3 m and ground within 40 m over it, it's put on that ground (as the
+  arcade's SKIN_LOOK does), going as it was.
+- **drive.js**: `setPhysics( on )`, `physical` (whether it drives this frame), `physicsFrame` (inputs to
+  `PhysicsCar.step`, which writes east/north/y/heading/pitch/roll/speed/grounded back and poses the
+  pivot), and `finish()`, the rest of a frame shared with the arcade. Anything that moves the car
+  itself (R, a respawn, a frame's change) is followed: the body is put there at its speed.
+- The controller keeps its own roll small (as games' do, so it doesn't fall over in every hard turn);
+  the lean seen (`LEAN`) is added to the pose from how its speed changes across and along it.
+- Tests: `npm run test:drive-physics` (no browser: settles, speeds up, steers the right way, brakes,
+  handbrake slide, ramp jump, wall crash, righted off its roof), `npm run test:drive-physics-ui` (off by
+  default with no download; on, it loads and drives; off again).
+
 ### On foot (since 2026-12-14)
 
 A player asked to get out and walk. **G** (or the 🚶 **Get out** button: top right on a computer,
@@ -748,8 +783,15 @@ world's gravity:
 
 - **Walking**: W/S forward and back, A/D turn (tank controls, as driving), Shift runs (1.5 and
   4.2 m/s), Space jumps (5 m/s up on every world, so higher and floatier where gravity is weaker).
-  Steps up to 0.6 m, slides along walls (rays at knee and chest), followed down slopes. R puts you
-  back beside the ride; a fall far below where you last stood does too.
+  Steps up to 0.6 m, slides along walls (rays at knee and chest), followed down slopes. The body is
+  also a capsule (knee to head, 0.35 m round) kept off every wall by three-mesh-bvh's `shapecast`
+  against the meshes near it, which catches corners, railings and the gaps between Google's tiles
+  that two rays miss (2026-12-14). Google's tiles sharpen as they load, often a metre or more above
+  the coarse ground (at Times Square, 1.6 m): fallen under the ground like that (nothing under you
+  for 60 m), you're put back on it, up to 6 m over (`RESCUE`; before, 6 of 8 walks there fell 200 m
+  and were put back by the ride). R puts you back beside the ride; a fall far below where you last
+  stood does too. Every Google tile gets a lazy bounds tree (`raycast.js`'s `useFastRaycast`) as it
+  loads, so rays against it test only the triangles near them.
 - **Jetpack**: Space held in the air fires it (Shift with it bursts forward, burning twice as fast).
   6 s of fuel free, **15 s with the Supporter Pass** (`JET.pass`, Tom's call 2026-12-14), refilled in
   4 s on the ground; climbs at most 12 m/s, eased off toward 150 m over where you last stood (more
@@ -2874,6 +2916,46 @@ their shader (patchNight, beside the weather's patchGround). The pause menu's "R
 (kept in localStorage as `world-drive.daylight`) turns it off: always day. The other worlds are as they
 were. Tests: `npm run test:drive-daylight` (the sun's position); the dev server takes
 `window.worldDriveDaylightTest = { at }` to set the clock.
+
+### The sky (since 2026-12-14)
+
+Near the ground on the Earth (driving, walking or paused, with "Real time of day" on), the sky is the
+real one: Takram's three-geospatial (`@takram/three-atmosphere`, MIT), Eric Bruneton's precomputed
+atmospheric scattering, in `src/drive-app/atmosphere-sky.js`. Deep blue overhead paling to a hazy
+horizon, the sun's disc and glow, and sunsets and dusk that redden and darken it as they really do
+there, from the sun's real place (daylight.js's `way`). Before, the sky was one flat colour
+(daylight.js's DAY/DUSK/NIGHT_SKY, still used on the globe, until the real sky is ready, and on a
+software GPU).
+
+- A full-view quad, drawn first (with the opaque things, depth not tested), blended with its alpha
+  premultiplied: its alpha follows its brightness, so at night the page's stars show through, and it
+  fades out on the way up to space (SKY_BELOW). The live weather's cloud dome and fog draw over it.
+- Tone mapped (ACES, `EXPOSURE`) and turned to sRGB at the end of its own shader, as nothing else
+  in the scene is tone mapped.
+- The library (with `postprocessing`, which it needs) is a lazy chunk (~79 kB gzipped) fetched the first
+  time the sky is wanted, and its tables are worked out on the GPU then (`PrecomputedTexturesGenerator`):
+  nothing else is downloaded. The generator steps on `requestIdleCallback`, which it reads as it loads
+  and a busy page seldom gets, so while it loads that's our own (as many steps as fit in 12 ms a turn).
+- On a software GPU (SwiftShader, llvmpipe) working the tables out holds the page up for ~35 s, so it
+  keeps the flat sky. Dev-only seam: `window.worldDriveRealSkyTest = { force: true }`.
+- `vite.drive.config.js` pre-bundles it (optimizeDeps), else the dev server reloads the page mid-drive.
+- Tested by `npm run test:drive-real-sky-ui`.
+
+### The glow (since 2026-12-14)
+
+While driving with "Camera effects" on, the frame goes through pmndrs `postprocessing` (Zlib) in
+`src/drive-app/screen-fx.js`: a soft bloom (`BloomEffect`, mipmap blur) and a light colour grade
+(a touch more saturation and contrast). Lights, lit windows, the headlight pool and the sun's glow bleed
+a little at night; by day it only catches the brightest highlights (the threshold and strength follow
+`screenFx.dark`, which main.js sets from daylight.js).
+
+- Lazy: the library is a chunk of its own (~113 kB gzipped, the same one the sky needs), fetched the
+  first time the glow is wanted.
+- The scene is drawn into an sRGB "as written" target (the same trick as the rush pass), so colours match
+  the plain render; a pass-through effect (`asWritten`) stops postprocessing encoding sRGB twice.
+- The boost rush pass runs inside the composer when both are on.
+- Off on a software GPU, and when "Camera effects" is off. Dev-only seam:
+  `window.worldDriveGlowTest = { force: true }`. Test: `npm run test:drive-glow-ui`.
 
 ## Walls: slide, or Trick mode
 
@@ -5313,14 +5395,14 @@ give it. A car or a work vehicle is driven from its level on (or with the pass).
 | 8 | 3,800 | **Tuk-tuk** ⭐; Title: Drifter |
 | 9 | 4,850 | Racing stripes ⭐; **Upgrade: Air control I** |
 | 10 | 6,050 | Bronze badge; Neon blue underglow ⭐; **Water truck** ⭐ (work vehicle) |
-| 11 | 7,450 | Teal paint ⭐; **Upgrade: Springs I** |
+| 11 | 7,450 | Teal paint ⭐; **Scooter** ⭐; **Upgrade: Springs I** |
 | 12 | 9,050 | Title: Street Racer; Frost boost ⭐; **Box truck** ⭐ (work vehicle) |
 | 13 | 10,750 | Pixel boost ⭐ |
 | 14 | 12,650 | Blue flame ⭐; **Backhoe** ⭐ (work vehicle) |
 | 15 | 14,850 | **Ice-cream van** ⭐; Title: Stunt Ace |
 | 16 | 17,250 | Smoke trail ⭐; **Upgrade: Engine II** |
 | 17 | 19,850 | Title: Speedster; Sky blue paint ⭐ |
-| 18 | 22,750 | Electric blue paint ⭐; **Delivery van** ⭐ (work vehicle) |
+| 18 | 22,750 | Electric blue paint ⭐; **Delivery van** ⭐ (work vehicle); **Dirt bike** ⭐ |
 | 19 | 25,850 | Title: Trickster; Gold flame ⭐ |
 | 20 | 29,250 | Silver badge; Lightning bolts ⭐; **Flatbed truck** ⭐ (work vehicle) |
 | 21 | 32,950 | Red rims ⭐; **Upgrade: Turbo II** |
@@ -5370,12 +5452,14 @@ ahooga and laser. The four level-only colours are in `paint.js`'s `SWATCHES` wit
 The cars come about as often as a regular comes back for more: the golf cart in a first session,
 the tuk-tuk within the first hour, then each a little further apart than the last (15, 22, 30,
 40), so there's always one ahead until the formula racer at about 45 hours. The odd small ones come
-first and the fast ones later. They're `ride` rewards in `REWARDS` (`rideLevel`, `rideUnlock` and
-`rideLocked` say what a ride needs); the pass gives all six with the rest of its rides.
+first and the fast ones later. Between them, two of the two-wheelers (Tom's ask, 15 December 2026):
+the scooter at 11 and the dirt bike at 18, so a free player has a scooter and a motorbike to earn.
+They're `ride` rewards in `REWARDS` (`rideLevel`, `rideUnlock` and `rideLocked` say what a ride
+needs); the pass gives all eight with the rest of its rides.
 
 ### What the Supporter Pass gives
 
-Every Garage look at once (the 41 on the track and the 47 that are the pass's alone), the six cars
+Every Garage look at once (the 41 on the track and the 47 that are the pass's alone), the eight cars
 and 13 work vehicles on the track, five work vehicles of its own (the fire engine, ambulance, school
 bus, semi truck and big excavator) and its own eleven rides, **+50% XP**; and still a ⭐ and 30 Earth drives a day
 ([below](#supporter-pass-buying-it)). Levels' own rewards (titles, badges, the level-only colours)
@@ -5383,7 +5467,7 @@ come with levels for everyone, supporters too. On the Earth the pass also brings
 rain, snow, fog and wind where you're driving. The ×1.5 is the Worker's: it looks up the pass of the
 account the player is linked to, never anything the page says.
 
-A supporter has the track's 41 pass looks and its six cars already, so for them those levels bring
+A supporter has the track's 41 pass looks and its eight cars already, so for them those levels bring
 nothing new:
 18 of their level-ups from 2 to 39 (2, 3, 5, 6, 7, 9, 11, 13, 14, 16, 18, 21, 23, 26, 28, 31, 34
 and 37). The page says so rather than "Unlocked": a level-up says "Already yours with the pass:
@@ -5579,7 +5663,7 @@ Removing a player removes their discoveries with them.
 
 `npm run test:drive-levels` (`scripts/test-drive-levels.mjs`): the curve as a simulated regular
 climbs it (printing the play to levels 2, 5, 10, 30 and 50) and the track as written (every level
-from 2 to 50 gives something, level 2 within the first drive's bonuses, its six cars (each a car
+from 2 to 50 gives something, level 2 within the first drive's bonuses, its eight cars (each a car
 the leaderboard takes, spread out from level 5) and the pass's own rides never on it, a level's car
 locked until its level unless with the pass and the pass's own whatever the level, 41 of its 88
 looks on it by level 49 and the showiest not, the later looks each where a title or a badge was
@@ -5692,8 +5776,8 @@ each (in their paint) and the badge until the pass is on.
 ### World Drive's cars
 
 Fourteen cars and five two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
-tuned in `src/drive-app/cars.js`. The muscle car is free; six come with [levels](#the-unlock-track)
-(from the golf cart at 5 to the formula racer at 40) or the pass, whichever is first; the rest only
+tuned in `src/drive-app/cars.js`. The muscle car is free; eight come with [levels](#the-unlock-track)
+(from the golf cart at 5 to the formula racer at 40, the scooter at 11 and the dirt bike at 18) or the pass, whichever is first; the rest only
 with the pass, locked like the rides above. In the picker they come after the free rides: the
 levels' cars in the order the levels bring them, then the pass's, each with its own picture. With
 twenty rides, the globe's panel has them in three rows and the pause menu in two, both scrolling
@@ -5874,7 +5958,9 @@ wheels couldn't be made to turn, and other people's concepts:
 
 ### World Drive's two-wheelers
 
-Five motorbikes and scooters, all with the pass (December 2026, at Tom's ask): imported with `--bike`,
+Five motorbikes and scooters (December 2026, at Tom's ask): the scooter and the dirt bike come with
+levels (11 and 18) or the pass, so a free player has a scooter and a motorbike to earn; the rest
+with the pass alone. All: imported with `--bike`,
 which looks for two wheels in the middle, one behind the other (`wheel-front` steering,
 `wheel-rear`). In `cars.js` each has a `bike`: how far it leans into a turn at full lock (`lean`, rad,
 the whole bike and its rider tipping about where its tyres touch the road, upright again in the air
@@ -5988,7 +6074,20 @@ the road doesn't flicker it), then fades out over 0.6 s, as the ground it lights
 jump, flying, or (a car on an older page) sinking in water; back on the ground it's lit again
 within a moment. Yours follows what you're doing (main.js, each frame), a ghost what its driver's
 car sends (its flags). The
-rainbow goes round the colours every four seconds. Back on the globe the ride, and its glow with
+rainbow goes round the colours every four seconds.
+
+Since 2026-12-15 the glow under the car you drive is laid on the ground itself rather than in the
+body's frame (`groundGlow`). Before, it leant with the body on its springs: cornering, braking or
+speeding up tilted it a few degrees, so one side sank into the road and the other floated (Tom took it
+for the shadow being wrong), and on a jump it went up with the car and turned with it through a flip.
+Now it's placed each frame at the ground drive.js found under the wheels (`underfoot`), turned the way
+the car faces and tilted only as the ground is (its pitch, `groundRoll` across the wheels without the
+drift's lean, and the waves' tilt), level once the car is off the ground. As the car rises it stays on
+the ground, dimming and spreading (60% wider) like a light underneath, full up to 0.25 m and gone by
+2.5 m. It's put there as it's drawn (`onBeforeRender`, from the pivot's parent's frame), so whatever
+the body does after (a flip, a landing's squash) doesn't move it. With no ground found under the car,
+or sinking in water, it falls back to the old way. Others' ghosts still carry theirs in the body's
+frame, from what their car sends. Back on the globe the ride, and its glow with
 it, isn't drawn.
 
 **The horn** you honk with (**H**) is part of the look too (`src/drive-app/horns.js`): each a short

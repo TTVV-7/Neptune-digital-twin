@@ -38,7 +38,9 @@ export function renderBasePanel( root, { owned, base, go, shop } ) {
 	root.append( head, bar, element( 'p', 'small muted base-to-next', level.next ? `🪙 ${ coinText( level.next.from - level.worth ) } more to build to reach ${ level.next.icon } ${ level.next.name }` : 'Your base is as big as it gets, for now.' ) );
 	if ( rows.length ) {
 
-		const list = element( 'ul', 'base-ready' );
+		// Not 'base-ready': that's base-collect.css's floating drive chip (fixed, round, green), and it
+		// drew this list as a circle over the whole Account & settings sheet (Tom, 2026-12-14).
+		const list = element( 'ul', 'base-ready-list' );
 		for ( const row of rows ) {
 
 			const item = element( 'li', row.ready ? 'ready' : '' );

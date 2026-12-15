@@ -1,4 +1,5 @@
-import { AdditiveBlending, Box3, CapsuleGeometry, ConeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Raycaster, Vector3 } from 'three';
+import { AdditiveBlending, Box3, CapsuleGeometry, ConeGeometry, DoubleSide, Group, Line3, Matrix4, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Raycaster, Sphere, Vector3 } from 'three';
+import { computeBoundsTree } from 'three-mesh-bvh';
 import { blocks, isTyping } from '../walk.js';
 import { headingToYaw } from '../geo.js';
 import { loadArt } from './rides/art.js';
@@ -40,6 +41,15 @@ const SUBSTEP = 0.25;
 // Under where it last stood by this much (m, on the Earth: more where gravity is weaker), it's put
 // back beside the ride.
 const FALL_RESET = 200;
+// Google's tiles come in coarse first and sharpen as they load, and the sharper ground can be a
+// metre or more above the coarse (or a tile can drop out for a moment as its sharper one comes):
+// fallen under the world like that (nothing under it for `void` m), it looks for the ground up to
+// `rise` m above it and is put back on it.
+const RESCUE = { void: 60, rise: 6 };
+// The body as a capsule (three-mesh-bvh's shapecast against each mesh near it), from knee height to
+// the top of the head, kept `RADIUS` off every wall: what two rays at the knee and the chest miss
+// (a corner, a railing, a gap between two of Google's tiles, a lumpy wall) it still won't walk into.
+const BODY = { low: STEP + 0.05, high: 1.75 };
 // The jetpack: seconds of fuel (free, and with the Supporter Pass), refilled in `refill` s on the
 // ground; its push (m/s² up, over the world's gravity's share of the Earth's), the fastest it climbs
 // (m/s), and how high over the ground it can take you (m, on the Earth); Shift's burst forward (m/s²,
@@ -71,8 +81,15 @@ const _normal = new Vector3();
 const _look = new Vector3();
 const _side = new Vector3();
 const _target = new Vector3();
-const _box = new Box3();
 const _q = new Quaternion();
+const _segment = new Line3();
+const _local = new Line3();
+const _inverse = new Matrix4();
+const _sphere = new Sphere();
+const _box = new Box3();
+const _tri = new Vector3();
+const _cap = new Vector3();
+const _push = new Vector3();
 
 // scene: what the figure goes in; camera; canvas (dragged to look); root: where its buttons go
 // (#drive-ui); getColliders(): what's walked on and into (main.js's grounds); gravity(): the world's,
@@ -680,7 +697,9 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			} else {
 
 				step( _move.set( vel.x, 0, vel.z ).multiplyScalar( dt ), false, move?.kind === 'slide' );
+				keepOffWalls();
 				fall( dt, g );
+				keepOnGround();
 				// In the air, going at a wall with its top in reach: grabbed. Beside one, running: on it.
 				if ( ! grounded && ! move && ! jetOn && fwd > 0 ) ledge() || ( space && wallRun() ) || wallRun();
 
@@ -790,6 +809,95 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			land();
 
 		}
+
+	}
+
+	// The body (BODY's capsule) pushed out of whatever it's in: level pushes only, so neither the
+	// ground under it nor a ceiling moves it up or down. Each mesh near it gets three-mesh-bvh's
+	// bounds tree the first time (raycast.js's lazy one, or here), so only its triangles near the body
+	// are looked at.
+	function keepOffWalls() {
+
+		_segment.start.copy( pos ).addScaledVector( UP, BODY.low + RADIUS );
+		_segment.end.copy( pos ).addScaledVector( UP, BODY.high - RADIUS );
+		_sphere.center.copy( _segment.start ).add( _segment.end ).multiplyScalar( 0.5 );
+		_sphere.radius = ( BODY.high - BODY.low ) / 2 + RADIUS;
+		_push.set( 0, 0, 0 );
+		for ( const root of getColliders() ) root.traverseVisible( object => {
+
+			if ( ! object.isMesh || object.isInstancedMesh || object.isSkinnedMesh || ! object.geometry?.attributes.position ) return;
+			const { geometry } = object;
+			if ( geometry.boundingSphere === null ) geometry.computeBoundingSphere();
+			const scale = object.matrixWorld.getMaxScaleOnAxis();
+			if ( Math.abs( scale - 1 ) > 1e-3 ) return;
+			const centre = _tri.copy( geometry.boundingSphere.center ).applyMatrix4( object.matrixWorld );
+			if ( centre.distanceTo( _sphere.center ) > geometry.boundingSphere.radius + _sphere.radius ) return;
+			if ( ! geometry.boundsTree ) computeBoundsTree.call( geometry );
+			_inverse.copy( object.matrixWorld ).invert();
+			_local.copy( _segment ).applyMatrix4( _inverse );
+			_box.makeEmpty().expandByPoint( _local.start ).expandByPoint( _local.end ).expandByScalar( RADIUS );
+			const twoSided = [ object.material ].flat().some( material => material?.side === DoubleSide );
+			const before = _cap.copy( _local.start );
+			const sx = before.x, sy = before.y, sz = before.z;
+			geometry.boundsTree.shapecast( {
+
+				intersectsBounds: box => box.intersectsBox( _box ),
+				intersectsTriangle: triangle => {
+
+					const distance = triangle.closestPointToSegment( _local, _tri, _a );
+					if ( distance >= RADIUS || distance < 1e-6 ) return;
+					// (Only what faces the body: a wall seen from behind is skipped.)
+					triangle.getNormal( _b );
+					_c.copy( _a ).sub( _tri );
+					if ( _c.dot( _b ) < 0 && ! twoSided ) return;
+					_c.normalize().multiplyScalar( RADIUS - distance );
+					_local.start.add( _c );
+					_local.end.add( _c );
+
+				},
+
+			} );
+			// How far the segment moved, back in the scene's frame.
+			_a.set( _local.start.x - sx, _local.start.y - sy, _local.start.z - sz ).transformDirection( object.matrixWorld ).multiplyScalar( Math.hypot( _local.start.x - sx, _local.start.y - sy, _local.start.z - sz ) );
+			_push.add( _a );
+			_segment.start.add( _a );
+			_segment.end.add( _a );
+
+		} );
+		_push.y = 0;
+		const l = _push.length();
+		if ( l < 1e-4 ) return;
+		// (Never more than a step at a time: anything bigger is a mesh it's well inside, not a wall.)
+		if ( l > SUBSTEP ) _push.multiplyScalar( SUBSTEP / l );
+		pos.add( _push );
+		_push.normalize();
+		const vin = vel.x * _push.x + vel.z * _push.z;
+		if ( vin < 0 ) {
+
+			vel.x -= _push.x * vin;
+			vel.z -= _push.z * vin;
+
+		}
+
+	}
+
+	// Under the world (see RESCUE): back up on the ground over it, if there's any; on the ground, it
+	// checks the ground's still there (it may have sharpened to lower down, or dropped out).
+	function keepOnGround() {
+
+		if ( grounded ) {
+
+			if ( ! groundAt( pos.x, pos.z, pos.y + STEP + 0.05, STEP + 0.05 + 0.3 ) ) grounded = false;
+			return;
+
+		}
+
+		if ( vel.y > 0 || groundAt( pos.x, pos.z, pos.y + 0.5, RESCUE.void ) ) return;
+		const over = groundAt( pos.x, pos.z, pos.y + RESCUE.rise, RESCUE.rise );
+		if ( ! over ) return;
+		pos.y = over.y;
+		groundY = lastGround = over.y;
+		land();
 
 	}
 
@@ -913,6 +1021,13 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 	const api = {
 		active: false,
+		// The figure (and its jetpack), for its shadow (drive-sun-shadow.js); hidden when the camera's
+		// its eyes.
+		get figure() {
+
+			return holder;
+
+		},
 		get position() {
 
 			return pos;

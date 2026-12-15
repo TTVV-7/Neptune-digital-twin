@@ -60,6 +60,7 @@ import { ROADRAIL_JUMBO_PARKLET_ITEMS } from './roadrail-jumbo-parklet.js';
 import { PIGGYBACK_SPMT_WICK_ITEMS } from './piggyback-spmt-wick.js';
 import { THERMITE_WIRESAW_PUGMILL_ITEMS } from './thermite-wiresaw-pugmill.js';
 import { HELICAL_BARRIER_CROSSING_ITEMS } from './helical-barrier-crossing.js';
+import { LAGGING_MAGNET_GLAZING_ITEMS } from './lagging-magnet-glazing.js';
 
 // Common site pieces generated in code at real North American dimensions, in metres. Each builder
 // returns a Group standing on y = 0 with its front (door, open side or sloped end) facing -Z, so
@@ -220,6 +221,8 @@ export const PROCEDURAL_ITEMS = [
 	...THERMITE_WIRESAW_PUGMILL_ITEMS,
 	// A helical pile screwed in by an excavator; a steel flying shore between two buildings; a mobile barrier trailer; an infrared asphalt heater; a walk-behind thermoplastic striper; a crosswalk with rapid flashing beacons; a bike-share dock; a rail-bound spike driver; ductile iron fittings and valves on pallets; a road widener (helical-barrier-crossing.js).
 	...HELICAL_BARRIER_CROSSING_ITEMS,
+	// A soldier pile and lagging wall; slide rail trench shoring; a roofing ladder hoist; a street tree pit with grate and guard; an excavator with a scrap magnet; a rail saw and rail drill; a glazing robot; a counterweighted roof edge guardrail; a tower crane base before the pour; a pump jack scaffold (lagging-magnet-glazing.js).
+	...LAGGING_MAGNET_GLAZING_ITEMS,
 ].map( item => ( { ...item, front: '-z', procedural: true } ) );
 
 export function buildProcedural( id ) {
