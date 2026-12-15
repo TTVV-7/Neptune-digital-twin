@@ -29,7 +29,7 @@ const require = createRequire( import.meta.url );
 const ROOT = join( dirname( fileURLToPath( import.meta.url ) ), '..' );
 const DIST = process.env.TEST_SEO_DIST || join( ROOT, 'dist-drive' );
 // What a tracking or advertising tag, or a font from Google, looks like in a page or its code.
-const TRACKING = /googletagmanager|google-analytics\.com|\bgtag\(|\bfbq\(|connect\.facebook\.net|adsbygoogle|googlesyndication|doubleclick|snap\.licdn|hotjar|clarity\.ms|fullstory|logrocket|mouseflow|smartlook|fonts\.googleapis|fonts\.gstatic/i;
+const TRACKING = /googletagmanager|google-analytics\.com|\bgtag\(|\bfbq\(|connect\.facebook\.net|adsbygoogle|googlesyndication|\bdoubleclick|snap\.licdn|hotjar|clarity\.ms|fullstory|logrocket|mouseflow|smartlook|fonts\.googleapis|fonts\.gstatic/i;
 
 const decode = text => text.replace( /&quot;/g, '"' ).replace( /&#39;/g, '\'' ).replace( /&lt;/g, '<' ).replace( /&gt;/g, '>' ).replace( /&amp;/g, '&' );
 const textOf = html => decode( html.replace( /<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, ' ' ).replace( /<[^>]+>/g, ' ' ) ).split( /\s+/ ).filter( Boolean ).join( ' ' );
