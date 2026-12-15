@@ -9,6 +9,7 @@ import { worldPerPixel } from './view-ray.js';
 import { SNAP_PX, nearestSegment } from './snaps.js';
 import { areaReading, distanceReading, heightReading, levelsText, offsetReading, pathReading, readingText } from './measure.js';
 import { formatLength } from './markup-design.js';
+import { formatArea } from './units.js';
 import { elevationText } from './datum.js';
 
 // The Measure tool (M, or its card among the tools): a tape on the drawing that leaves nothing
@@ -248,7 +249,7 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 		keepButton.textContent = r?.type === 'height' ? ( keptHeight( r ) ? 'Keep as height' : KEEP_NAMES[ mode ] ) : KEEP_NAMES[ mode ];
 		for ( const button of card.querySelectorAll( '.modes button' ) ) button.setAttribute( 'aria-checked', String( button.dataset.mode === mode ) );
 		// The main figure by the pointer while picking.
-		const main = r && ! r.error && ! done ? ( mode === 'area' ? `${ r.area.toFixed( 1 ) } m²` : r.type === 'height' ? `↕ ${ formatLength( Math.abs( r.dup ), precision() ) }` : formatLength( mode === 'distance' ? r.plan : mode === 'path' ? r.total : r.distance, precision() ) ) : '';
+		const main = r && ! r.error && ! done ? ( mode === 'area' ? formatArea( r.area ) : r.type === 'height' ? `↕ ${ formatLength( Math.abs( r.dup ), precision() ) }` : formatLength( mode === 'distance' ? r.plan : mode === 'path' ? r.total : r.distance, precision() ) ) : '';
 		tip.hidden = ! main || ! pointer;
 		if ( main ) tip.textContent = main;
 
@@ -462,7 +463,7 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 			// A note in the middle of the area (the middle of its box), saying how big it is.
 			const middle = [ 'east', 'north' ].map( k => ( Math.min( ...points.map( p => p[ k ] ) ) + Math.max( ...points.map( p => p[ k ] ) ) ) / 2 );
 			const up = Math.min( ...points.map( p => p.up ?? 0 ) );
-			specs = [ { type: 'note', colour: 'white', text: `${ r.area.toFixed( 1 ) } m² (${ formatLength( r.perimeter, precision() ) } round)`, points: [ { east: middle[ 0 ], north: middle[ 1 ], up } ] } ];
+			specs = [ { type: 'note', colour: 'white', text: `${ formatArea( r.area ) } (${ formatLength( r.perimeter, precision() ) } round)`, points: [ { east: middle[ 0 ], north: middle[ 1 ], up } ] } ];
 
 		}
 

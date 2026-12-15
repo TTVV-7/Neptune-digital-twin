@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { parseTyped } from './lift.js';
 import { clearances as findClearances } from './precision.js';
+import { formatFigure, isImperial } from './units.js';
 
 // Revit's temporary dimensions in the editor: with one item selected (the Select and Move tools),
 // how far each of its sides is from the nearest thing straight out from it, along its own axes
@@ -72,7 +73,7 @@ export function createClearances( { root, camera, canvas, move } ) {
 	function open( entry, found, button ) {
 
 		typing = { entry, found };
-		input.value = found.distance.toFixed( 3 );
+		input.value = isImperial() ? formatFigure( found.distance ) : found.distance.toFixed( 3 );
 		input.title = `How far from ${ found.of } (m). Enter to move it there, Esc to leave it`;
 		input.style.transform = button.style.transform;
 		input.classList.remove( 'refused' );
@@ -206,7 +207,7 @@ export function createClearances( { root, camera, canvas, move } ) {
 			}
 
 			const label = labelAt( shown.length );
-			const text = `${ found.distance.toFixed( 3 ) }`;
+			const text = formatFigure( found.distance );
 			const value = label.firstChild;
 			if ( value.textContent !== text ) value.textContent = text;
 			const kept = isKept( entry, found );

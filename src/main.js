@@ -48,6 +48,7 @@ import { setUpSnapView } from './snap-view.js';
 import { setUpMeasureTool } from './measure-tool.js';
 import { setUpTransformTool } from './transform-tool.js';
 import { setUpKeeping } from './keep.js';
+import { setUpUnitsToggle } from './units-toggle.js';
 import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
@@ -342,6 +343,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// points, arrays and offset (transform-tool.js).
 		const transform = setUpTransformTool( { camera, canvas: renderer.domElement, models, sidebar, snaps, toast } );
 		if ( window.twin ) window.twin.transform = transform;
+		// Metres or feet and inches (units.js), beside the snaps.
+		setUpUnitsToggle( { bar: snaps.bar, models } );
 
 		// Features plug in here. Each gets this context and sets itself up: kinds (kinds.js),
 		// sidebar tools (sidebar.addTool), saved state (layout.registerExtra), per-frame work

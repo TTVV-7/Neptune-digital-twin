@@ -13,6 +13,7 @@ import { ERRORS, edgeLabelPlacement, edgeLength, interiorAngle, movePoint, ownTo
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
 import { alignHeading, bearingOf, sidesNear, typedHeading } from './precision.js';
 import { createClearances } from './clearance-view.js';
+import { lengthKey } from './units.js';
 
 // On-map handles for the selected item (sidebar.js): a ring round its footprint with a knob in
 // front of it to turn it, and for areas (kinds with `resize`, see kinds.js) squares on the corners
@@ -1191,7 +1192,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 		let typed = drag.typed;
 		if ( e.key === 'Backspace' ) typed = typed.slice( 0, - 1 );
-		else if ( /^[0-9.,+-]$/.test( e.key ) || ( e.key === 'm' && typed ) ) typed += e.key;
+		else if ( lengthKey( e.key, typed ) && ! /^[;@]$/.test( e.key ) ) typed += e.key;
 		else return;
 		e.preventDefault();
 		e.stopImmediatePropagation();

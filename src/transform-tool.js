@@ -6,6 +6,7 @@ import { withFollowers } from './follow.js';
 import { parseTyped } from './lift.js';
 import { isTyping } from './walk.js';
 import { linearArray, mirrorEdges, mirrorOwnPoints, mirrorPlacement, offsetOutline, polarTurns, rotatePlacement, turnBetween, typedHeading, typedMove } from './precision.js';
+import { lengthKey } from './units.js';
 
 // The edit tools, as CAD has them (the Precise button on the selection toolbar): for what's
 // selected,
@@ -326,7 +327,7 @@ export function setUpTransformTool( { camera, canvas, models, sidebar, snaps, to
 		if ( ! picking() || active.step === 0 ) return;
 		let typed = active.typed;
 		if ( e.key === 'Backspace' ) typed = typed.slice( 0, - 1 );
-		else if ( /^[0-9.,;@ +-]$/.test( e.key ) || ( /^m$/i.test( e.key ) && typed ) ) typed += e.key;
+		else if ( lengthKey( e.key, typed ) ) typed += e.key;
 		else return;
 		e.preventDefault();
 		e.stopImmediatePropagation();

@@ -36,6 +36,7 @@ import { resolveItem } from './layout.js';
 import { toast } from './placement.js';
 import { BUILD_APP } from './product.js';
 import { canRaise, createRaising } from './raise.js';
+import { formatFigure, formatLength, isImperial, lengthKey } from './units.js';
 
 const ROTATE_STEP = 15;
 // The wheel turns what's being placed or moved by ROTATE_STEP per notch of a mouse wheel; a
@@ -2066,9 +2067,9 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		if ( ! dragging?.delta || dragging.side ) return;
 		const [ de, dn ] = dragging.delta;
-		const signed = v => `${ v < 0 ? '−' : '+' }${ Math.abs( v ).toFixed( 3 ) }`;
+		const signed = v => `${ v < 0 ? '−' : '+' }${ formatFigure( Math.abs( v ) ) }`;
 		const typed = dragging.typed ? ` · typed ${ dragging.typed }, Enter` : ' · type a distance';
-		moveReadout.textContent = `E ${ signed( de ) }  N ${ signed( dn ) } · ${ Math.hypot( de, dn ).toFixed( 3 ) } m${ typed }`;
+		moveReadout.textContent = `E ${ signed( de ) }  N ${ signed( dn ) } · ${ formatLength( Math.hypot( de, dn ) ) }${ typed }`;
 		const at = dragging.pointer ?? dragging.press;
 		moveReadout.style.transform = `translate( ${ ( at.x + 16 ).toFixed( 1 ) }px, ${ ( at.y - 34 ).toFixed( 1 ) }px )`;
 		moveReadout.hidden = false;
@@ -2107,7 +2108,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		let typed = dragging.typed;
 		if ( e.key === 'Backspace' ) typed = typed.slice( 0, - 1 );
-		else if ( /^[0-9.,;@ +-]$/.test( e.key ) || ( /^m$/i.test( e.key ) && typed ) ) typed += e.key;
+		else if ( lengthKey( e.key, typed ) ) typed += e.key;
 		else return;
 		e.preventDefault();
 		e.stopImmediatePropagation();
@@ -2468,7 +2469,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		let typed = drawing.typed ?? '';
 		if ( e.key === 'Backspace' ) typed = typed.slice( 0, - 1 );
-		else if ( /^[0-9.,xX*× ]$/.test( e.key ) || ( /^m$/i.test( e.key ) && typed ) ) typed += e.key;
+		else if ( /^[xX*×]$/.test( e.key ) || ( lengthKey( e.key, typed ) && ! /^[;@+-]$/.test( e.key ) ) ) typed += e.key;
 		else return;
 		e.preventDefault();
 		e.stopImmediatePropagation();
@@ -2482,7 +2483,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		const at = pointer ?? drawing.press;
 		const typed = drawing.typed ? ` · typed ${ drawing.typed }, Enter` : ' · type W x L';
-		moveReadout.textContent = `${ Math.abs( rect.across ).toFixed( 3 ) } × ${ Math.abs( rect.along ).toFixed( 3 ) } m${ typed }`;
+		moveReadout.textContent = isImperial() ? `${ formatFigure( Math.abs( rect.across ) ) } × ${ formatFigure( Math.abs( rect.along ) ) }${ typed }` : `${ Math.abs( rect.across ).toFixed( 3 ) } × ${ Math.abs( rect.along ).toFixed( 3 ) } m${ typed }`;
 		moveReadout.style.transform = `translate( ${ ( at.x + 16 ).toFixed( 1 ) }px, ${ ( at.y + 18 ).toFixed( 1 ) }px )`;
 		moveReadout.hidden = false;
 

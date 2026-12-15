@@ -7,6 +7,7 @@
 // - Rotate: about A's corner by a typed 90°: its heading and where it is, exactly.
 // - Mirror (kept): a copy mirrored in a north-south line, the original left.
 // - Array: a row of three copies 3 m apart east.
+// - Units: feet and inches on the clearances, typed there too.
 // - Keep: a distance locked on the clearance is kept when the other moves.
 // - Offset: a pit's floor out 0.5 m (a rectangle and an outline), and an outline mirrored point by
 //   point.
@@ -417,6 +418,30 @@ test( 'a kept distance: locked on the clearance, it moves to stay that far when 
 	await settle( 200 );
 	a = await stateOf( 'A' );
 	near( a.east, 1, 'A stayed' );
+
+} );
+
+test( 'feet and inches: shown on the clearances, and typed there', async () => {
+
+	await setUp();
+	await page.click( '#units-toggle' );
+	assert.equal( await page.textContent( '#units-toggle' ), 'ft-in' );
+	await settle( 400 );
+	const label = page.locator( '.handles .clearance[data-side="right"] .value' );
+	assert.match( await label.textContent(), /^\d+'-[\d /]+"$/ );
+	await page.click( '.handles .clearance[data-side="right"] .value' );
+	const input = page.locator( '.handles .clearance-input' );
+	await input.fill( '10\' 6"' );
+	await input.press( 'Enter' );
+	await settle( 400 );
+	const right = ( await page.evaluate( () => window.twin.sidebar.handles.clearances() ) ).find( c => c.side === 'right' );
+	near( right.distance, 3.2004, 'right clearance 10\' 6"' );
+	assert.equal( await label.textContent(), '10\'-6"' );
+	await shot( 'units-imperial' );
+	await page.click( '#units-toggle' );
+	assert.equal( await page.textContent( '#units-toggle' ), 'm' );
+	await settle( 300 );
+	assert.equal( await label.textContent(), '3.200' );
 
 } );
 

@@ -159,3 +159,11 @@ body.driving #snap-guides {
 body.driving #move-readout {
 	display: none;
 }
+
+/* The units button (units-toggle.js), beside the snaps. */
+#units-toggle {
+	padding: 8px 10px;
+	border-radius: 6px;
+	background: var( --panel );
+	font: 600 12px/15px system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
