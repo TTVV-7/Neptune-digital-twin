@@ -2,6 +2,7 @@ import { BoxGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, ConeGeom
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PETS, WEAR, petAge } from './coins-rules.js';
 import { storage } from './places.js';
+import { loadArt } from './rides/art.js';
 
 // Pets (docs/world-drive.md, "Coins and your garage"; Tom, 2026-12-10): they live by your garage on
 // the Moon (home-garage.js builds them with it) and grow up as your level does (coins-rules.js's
@@ -10,7 +11,9 @@ import { storage } from './places.js';
 // once and put on any of them. Which pet wears what, and their names, are kept in this browser
 // (KEY): nobody else sees them, so there's nothing to check.
 //
-// They're little models made here, nothing to load. The pup trots round the pad and runs out to the
+// They're Blender models (scripts/blender/pets.py, drive/public/rides/pets.glb: petsArt), each moving
+// part a node turned where the code's was; till that's loaded, or if it can't be, little models made
+// here. The pup trots round the pad and runs out to the
 // car when it comes near; the robo-pup trundles about; the cat sits on the roof, its tail going.
 
 const KEY = 'world-drive.pets';
@@ -56,7 +59,7 @@ function defaultName( kind ) {
 // The pets of `owned` (ids bought) at `level`, standing in the garage's frame (W, D, H its size;
 // roof: where on it the cat sits, [ x, y, z ], if not the shed's flat roof), and a function to move
 // them each frame: tick( dt, car ), car the car's place in that frame or null.
-export function makePets( owned, level, { W, D, H, roof = null } ) {
+export function makePets( owned, level, { W, D, H, roof = null }, art = null ) {
 
 	const group = new Group();
 	group.name = 'pets';
@@ -70,7 +73,7 @@ export function makePets( owned, level, { W, D, H, roof = null } ) {
 
 		if ( ! owned.has( pet.id ) ) continue;
 		const { name, wear } = settings[ pet.kind ];
-		const body = ( { pup: makePup, cat: makeCat, bot: makeBot } )[ pet.kind ]( age );
+		const body = ( art && artPet( art, pet.kind, age ) ) || ( { pup: makePup, cat: makeCat, bot: makeBot } )[ pet.kind ]( age );
 		const holder = new Group();
 		holder.add( body.model );
 		if ( wear && owned.has( wear ) ) body.head.add( makeWear( wear, pet.kind ) );
@@ -171,6 +174,78 @@ export function makePets( owned, level, { W, D, H, roof = null } ) {
 	}
 
 	return { group, tick };
+
+}
+
+// The pets' Blender art if it's loaded (else null, and it's on its way: onLoad is called once it is,
+// so the garage builds them again with it).
+let petArt = null;
+let petAsked = false;
+export function petsArt( onLoad ) {
+
+	if ( petArt ) return petArt;
+	if ( ! petAsked && globalThis.document ) {
+
+		petAsked = true;
+		loadArt( 'pets' ).then( scene => {
+
+			if ( ! scene ) return;
+			scene.traverse( o => { o.userData.shared = true; } );
+			petArt = scene;
+			onLoad();
+
+		} );
+
+	}
+
+	return null;
+
+}
+
+// A pet from the art, as makePup/makeCat/makeBot give one: { model, head, legs, tail, eyes }. Each
+// node's a copy, at its pivot; the eyes and the antenna ride on the head, as the code's do.
+function artPet( art, kind, age ) {
+
+	const part = name => art.getObjectByName( `${ kind }-${ name }` )?.clone() ?? null;
+	const body = part( 'body' );
+	const head = part( 'head' );
+	if ( ! body || ! head ) return null;
+	const model = new Group();
+	model.add( body, head );
+	const onHead = object => {
+
+		if ( ! object ) return null;
+		object.position.sub( head.position );
+		head.add( object );
+		return object;
+
+	};
+	head.scale.setScalar( headSize( age ) );
+	const legs = [];
+	for ( let i = 0; i < 6; i ++ ) {
+
+		const leg = part( kind === 'bot' ? `wheel-${ i }` : `leg-${ i }` );
+		if ( ! leg ) break;
+		model.add( leg );
+		legs.push( leg );
+
+	}
+
+	let tail = null;
+	let eyes = null;
+	if ( kind === 'bot' ) {
+
+		tail = onHead( part( 'antenna' ) );
+		eyes = onHead( part( 'eyes' ) );
+
+	} else {
+
+		tail = part( 'tail' );
+		model.add( tail );
+
+	}
+
+	return { model, head, legs, tail, eyes };
 
 }
 

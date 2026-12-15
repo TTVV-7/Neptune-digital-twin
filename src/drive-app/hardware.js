@@ -380,6 +380,7 @@ export function lunokhod() {
 	cone.rotation.x = Math.PI;
 	const nose = box( 0.4, 0.2, 0.08, m.black, 0, 1.05, - 1.38 );
 	group.add( pencil, cone, nose );
+	withArt( group, 'hw-lunokhod' );
 	return group;
 
 }
@@ -409,6 +410,7 @@ export function change4Lander() {
 	const ramp = box( 0.9, 0.04, 2.0, m.silver, 0, 0.6, - 1.9 );
 	ramp.rotation.x = 0.55;
 	group.add( mast, head, ramp );
+	withArt( group, 'hw-change-4' );
 	return group;
 
 }
@@ -431,6 +433,7 @@ export function yutu2() {
 	mast.position.set( 0, 1.3, - 0.5 );
 	const cams = box( 0.4, 0.12, 0.12, m.white, 0, 1.6, - 0.5 );
 	group.add( left, right, mast, cams );
+	withArt( group, 'hw-yutu-2' );
 	return group;
 
 }
@@ -450,6 +453,7 @@ export function vikram() {
 	const ramp = box( 0.7, 0.04, 1.6, m.silver, 0, 0.55, - 1.6 );
 	ramp.rotation.x = 0.6;
 	group.add( side, ramp );
+	withArt( group, 'hw-vikram' );
 	return group;
 
 }
@@ -466,6 +470,7 @@ export function pragyan() {
 	top.rotation.x = - 0.6;
 	const cams = box( 0.25, 0.08, 0.08, m.white, 0, 0.75, - 0.42 );
 	group.add( top, cams );
+	withArt( group, 'hw-pragyan' );
 	return group;
 
 }
@@ -493,6 +498,7 @@ export function slim() {
 	craft.rotation.x = Math.PI - 0.25;
 	craft.position.y = 2.55;
 	group.add( craft );
+	withArt( group, 'hw-slim' );
 	return group;
 
 }
@@ -611,6 +617,7 @@ export function lrv() {
 	dish.rotation.x = 0.9;
 	const camera = box( 0.15, 0.15, 0.25, m.white, 0.4, 1.25, - 1.3 );
 	group.add( mast, dish, camera );
+	withArt( group, 'hw-lrv' );
 	return group;
 
 }
@@ -641,6 +648,7 @@ export function surveyor() {
 	const dish = box( 0.95, 0.03, 0.95, m.white, 0, 2.75, 0 );
 	dish.rotation.x = - 0.5;
 	group.add( mast, solar, dish );
+	withArt( group, 'hw-surveyor' );
 	return group;
 
 }
@@ -666,6 +674,7 @@ export function lunaLander() {
 
 	}
 
+	withArt( group, 'hw-luna-9' );
 	return group;
 
 }
@@ -673,6 +682,14 @@ export function lunaLander() {
 // The descent stage of the Soviet sample-return landers (Luna 16, 20, 24): four spherical fuel tanks
 // in a frame on four legs, about 4 m across; the ascent stage flew the sample home.
 export function lunaSampleReturn() {
+
+	const group = lunaStage();
+	withArt( group, 'hw-luna-16' );
+	return group;
+
+}
+
+function lunaStage() {
 
 	const m = materials();
 	const group = new Group();
@@ -698,7 +715,7 @@ export function lunaSampleReturn() {
 export function lunaLunokhodLander() {
 
 	const m = materials();
-	const group = lunaSampleReturn();
+	const group = lunaStage();
 	for ( const z of [ - 1, 1 ] ) {
 
 		const ramp = box( 0.6, 0.04, 2.0, m.silver, z * 0.6, 0.75, - 1.9 );
@@ -707,6 +724,7 @@ export function lunaLunokhodLander() {
 
 	}
 
+	withArt( group, 'hw-luna-17' );
 	return group;
 
 }
@@ -740,6 +758,7 @@ export function change5Lander() {
 	const china = flag( paintChinaFlag, { w: 0.9, h: 0.6, pole: 1.0 } );
 	china.position.set( - 0.6, 2.05, 0.6 );
 	group.add( china );
+	withArt( group, 'hw-change-5' );
 	return group;
 
 }

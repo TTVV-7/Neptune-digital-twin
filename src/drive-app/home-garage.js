@@ -7,7 +7,7 @@ import { loadArt } from './rides/art.js';
 import { HOME, HOME_FRONT, PLAIN_PAINT, DECOR, homeOf } from './coins-rules.js';
 import { distance } from './finds-rules.js';
 import { WORLDS } from './worlds.js';
-import { makePets, petSettings } from './pets.js';
+import { makePets, petSettings, petsArt } from './pets.js';
 import { petAge } from './coins-rules.js';
 
 // Your garage on the Moon (docs/world-drive.md, "Coins and your garage"): a building near
@@ -177,7 +177,7 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 		placeOn( body, model, HOME.lat, HOME.lon, HOME_FRONT, - 0.05 );
 		placeOn( body, walls, HOME.lat, HOME.lon, HOME_FRONT, - 0.05 );
 		model.name = 'home-garage';
-		const pets = makePets( has, level(), size );
+		const pets = makePets( has, level(), size, petsArt( () => { loaded ++; want = ''; } ) );
 		model.add( pets.group );
 		body.group.add( model );
 		colliders.add( walls );
