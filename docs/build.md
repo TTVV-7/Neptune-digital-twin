@@ -84,14 +84,49 @@ fence, cable troughing and trench drain runs), and items tried and found worse (
 segregation bays: their painted signs washed out). A downloaded model that comes out more than 5%
 bigger is kept as downloaded unless `--force` (the standard motorcycle: Blender's tangents split
 its vertices). Things with a `kind` (tower cranes, rows themselves,
-flatten areas) aren't library models at all. **New hunt items go through it**: after an item's
-module is in, `npm run touchup -- <its ids> --compare <dir>`, look, keep.
+flatten areas) aren't library models at all. **New hunt items are modelled in Blender instead**
+(next section); `touchup` stays for the items already built in code and for downloaded models.
 
 Setup, once: `python3.13 -m venv ~/.venvs/bpy && ~/.venvs/bpy/bin/pip install bpy` (bpy 5.3.x is
 built for Python 3.13, and is about 1 GB installed); `touchup` finds it there, or set
 `BLENDER_PYTHON` to its python. The Blender step alone: `python scripts/blender-touchup.py in.glb
 out.glb [--light] [--bevel-max 0.02] [--no-bevel] [--report r.json]`; the bake alone: `node
 scripts/bake-procedural.mjs <id> --out dir`.
+
+### Modelling library items in Blender (December 2026)
+
+New library items are modelled in Blender itself, as World Drive's rides are, not built in code
+and baked: one script per item, `scripts/blender/library/<id>.py`, on the shared helpers in
+`scripts/blender/lib.py` (`rbox` bevelled boxes with hard-surface normals, `member`, `bar` for
+rebar, rods and hoses with bent corners, `panel` and `plan` for profiles made solid, `lathe`,
+`cylinder`, `sphere`, `blob`, `node`). Positions are in the game's frame: metres, y up, the front
+toward -z, standing on y = 0; one node is fine. The script starts with its **`ITEM` block**, the
+item's metadata, and ends with `library_item(ITEM, nodes)`, which bakes AO into the vertex colours
+and writes `<out>/<id>.glb` and `<id>.json`:
+
+```python
+ITEM = dict(id="glazing-robot", name="Glazing robot, compact tracked (...)", category="Cranes & lifts",
+            keywords="glazing robot glass robot ...", size=(3.05, 1.9, 2.77))  # x across, y up, z along, m
+```
+
+Then:
+
+```sh
+npm run blender-model -- <id> [<id> ...] --compare /tmp/compare [--dry]
+```
+
+(`touchup.mjs --model`) runs each script, compresses the model as `touchup` does (12-bit normals,
+unused UVs dropped), refuses it if it isn't `ITEM.size` (within 3 %) or doesn't stand on y = 0,
+writes `public/library/<id>.glb` and its thumbnail, and its `library.json` entry from `ITEM`
+(name, category, keywords; any it leaves out are kept from the entry, or the item's builder in
+code), with `blender: 'scripts/blender/library/<id>.py'`. Running `touchup` on an item with
+`blender` remodels it from its script. `--compare` draws the library's copy (or the built item)
+above the new one; look at it, and keep each model under about 400 KB (it warns). Examples:
+`glazing-robot.py`, `tower-crane-base-prepour.py` (their builders in `src/lagging-magnet-glazing.js`
+are no longer what the library shows). Glass and the like go in `library_item(..., plain=[...])`:
+exported, but no AO on or from them. Both commands stage what they write and copy it into
+`public/library` at the end, since the dev server they render with reloads its page when a file
+there changes (several ids in one run used to fail after the first).
 
 `npm run test:build-seo` checks them all. Everything else of Build stays out of search (noindex,
 not in the sitemap): the editor (`/build/app/`), the account page and the legal pages.

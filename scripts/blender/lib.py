@@ -11,6 +11,7 @@ rims' (see art.js).
 """
 import math
 import os
+import sys
 
 import bpy  # (first: bmesh comes with it)
 import bmesh
@@ -442,3 +443,124 @@ def shoot(cam, path, eye, target, lens=50):
     cam.data.lens = lens
     bpy.context.scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
+
+
+def library_item(item, nodes, out=None, ao=True, ao_samples=96, ao_floor=0.45, ao_distance=0.5, plain=()):
+    """Finishes a library model (scripts/blender/library/<id>.py): AO baked into its vertex colours
+    (with a ground under it), then <out>/<id>.glb and <out>/<id>.json (the ITEM block: id, name,
+    category, keywords, size) for `npm run blender-model` to compress, check and list. `out` is the
+    script's last argument (the command passes its work folder). `plain` nodes (glass, say) are
+    exported too but get no AO and cast none."""
+    out = out or (sys.argv[-1] if len(sys.argv) > 1 and not sys.argv[-1].endswith(".py") else ".")
+    for o in plain:
+        o.hide_render = True
+    if ao:
+        bake_ao(nodes, samples=ao_samples, floor=ao_floor, distance=ao_distance, ground_size=max(40, 4 * max(item.get("size", (10, 10, 10)))))
+    for o in plain:
+        o.hide_render = False
+    path = os.path.join(out, item["id"] + ".glb")
+    export(path, [*nodes, *plain])
+    import json
+    with open(os.path.join(out, item["id"] + ".json"), "w") as f:
+        json.dump(item, f, indent="\t")
+    print("WROTE", path)
+    return path
+
+
+def hard(o, angle=50):
+    """Hard-surface shading: smooth, split at edges sharper than `angle`, with weighted normals that
+    keep flat faces flat and let bevels catch the light (Blender's "harden normals"). Marks the part
+    "soft" so node() leaves its normals alone."""
+    for p in o.data.polygons:
+        p.use_smooth = True
+    o.data.set_sharp_from_angle(angle=math.radians(angle))
+    wn = o.modifiers.new("wn", "WEIGHTED_NORMAL")
+    wn.mode = "FACE_AREA"
+    wn.keep_sharp = True
+    wn.use_face_influence = True
+    wn.weight = 50
+    apply_mods(o)
+    o["soft"] = 1
+    return o
+
+
+def rbox(size, at, material, bevel=0.01, segs=2, step=None, name="rbox", rot=(0, 0, 0), base=False, matrix=None):
+    """A box ( x, y, z ) in the game's frame, its middle at `at` (with base, `at` is the middle of its
+    bottom), turned by rot (game x, y, z), its edges bevelled and shaded hard (see hard()). With step,
+    its faces are cut into cells about that size, so baked AO has vertices to land on across a big
+    face. (matrix: a Blender-frame placement used instead of at and rot.)"""
+    sx, sy, sz = size
+    at = (at[0], at[1] + sy / 2, at[2]) if base else at
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    bmesh.ops.scale(bm, vec=(sx, sz, sy), verts=bm.verts)
+    if step:
+        for axis, length in ((0, sx), (1, sz), (2, sy)):
+            cuts = int(round(length / step)) - 1
+            if cuts < 1:
+                continue
+            edges = [e for e in bm.edges if abs((e.verts[0].co - e.verts[1].co)[axis]) > length * 0.5]
+            bmesh.ops.subdivide_edges(bm, edges=edges, cuts=cuts, use_grid_fill=True)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = link(bpy.data.objects.new(name, me))
+    me.materials.append(material)
+    bevel = min(bevel, min(size) / 2.2)
+    if bevel > 0.0005:
+        m = o.modifiers.new("bevel", "BEVEL")
+        m.width = bevel
+        m.segments = segs
+        m.limit_method = "ANGLE"
+        m.face_strength_mode = "FSTR_ALL"
+        m.harden_normals = False
+        apply_mods(o)
+    if matrix is not None:
+        o.matrix_world = matrix
+    else:
+        o.rotation_euler = (rot[0], -rot[2], rot[1])
+        o.location = g(*at)
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return hard(o)
+
+
+def member(a, b, w, d, material, bevel=0.006, name="member", roll=0.0, step=None):
+    """A square-cut member (a timber, a box section) from game point a to b: w across, d deep (d
+    toward up, as near as its slope allows), its edges bevelled."""
+    pa, pb = g(*a), g(*b)
+    v = pb - pa
+    q = v.to_track_quat("-Y", "Z")
+    m = Matrix.Translation((pa + pb) / 2) @ q.to_matrix().to_4x4() @ Matrix.Rotation(roll, 4, "Y")
+    return rbox((w, d, v.length), (0, 0, 0), material, bevel=bevel, name=name, matrix=m, step=step)
+
+
+def fillet(points, radius, steps=3):
+    """A polyline (game points) with its corners rounded to `radius` (as a bar is bent)."""
+    pts = [Vector(p) for p in points]
+    out = [pts[0]]
+    for i in range(1, len(pts) - 1):
+        a, b, c = pts[i - 1], pts[i], pts[i + 1]
+        u, v = (a - b).normalized(), (c - b).normalized()
+        turn = math.pi - u.angle(v)
+        if turn < 1e-3:
+            out.append(b)
+            continue
+        d = min(radius / math.tan((math.pi - turn) / 2), (a - b).length / 2, (c - b).length / 2)
+        p0, p1 = b + u * d, b + v * d
+        for k in range(steps + 1):
+            t = k / steps
+            out.append((1 - t) ** 2 * p0 + 2 * (1 - t) * t * b + t * t * p1)
+    out.append(pts[-1])
+    return [tuple(p) for p in out]
+
+
+def bar(points, r, material, bend=None, sides=8, name="bar", steps=3):
+    """A round bar (rebar, rod, pipe) along game points, its corners bent to `bend` (default 3 r) in
+    `steps` pieces."""
+    pts = fillet(points, bend if bend is not None else 3 * r, steps) if len(points) > 2 else points
+    o = _curve_object(name, [[g(*p) for p in pts]], material, bevel=r, resolution=max(0, sides // 4 - 1), kind="POLY")
+    o.data.use_fill_caps = True
+    return to_mesh(o)

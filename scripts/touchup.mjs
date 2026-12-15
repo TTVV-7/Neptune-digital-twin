@@ -2,6 +2,18 @@
 //
 //   npm run touchup -- <id> [<id> ...] [--compare dir] [--dry] [--blender "--bevel-max 0.01"] [--force]
 //
+// or, for an item modelled in Blender itself (scripts/blender/library/<id>.py):
+//
+//   npm run blender-model -- <id> [<id> ...] [--compare dir] [--dry]
+//
+// --model (what blender-model runs) runs each item's script in Blender's Python module: it builds
+// the model on scripts/blender/lib.py in the game's frame (metres, y up, front -z, on y = 0),
+// bakes its AO and writes <work>/model/<id>.glb and <id>.json, its ITEM block (id, name, category,
+// keywords, size). That's compressed as below (finer normals), checked against ITEM's size, given a
+// thumbnail and listed in library.json under ITEM's name, category and keywords (those it leaves out
+// are kept from the item's entry, or from its builder in code), with `blender` naming its script
+// and no `baked`. An item whose entry has `blender` is always remodelled from its script.
+//
 // An item built in code (src/procedural.js) is baked to .glb in headless Chromium
 // (bake-procedural.mjs), touched up in headless Blender (blender-touchup.py: merge by distance,
 // bevels sized to each part, weighted normals, PBR roughness by material), compressed as
@@ -21,13 +33,16 @@
 // to blender-touchup.py (they're kept in the entry's `baked` for next time). Items in KEEP_IN_CODE
 // are refused (--force to bake one anyway).
 //
+// Nothing is written into public/library until every item is done (it's staged in <work>/stage):
+// the dev server the bakery renders with reloads its page when a file there changes.
+//
 // Needs Playwright with Chromium, and Blender's Python module: `pip install bpy` (5.3.x wants
 // Python 3.13) into a venv, named by BLENDER_PYTHON or found at ~/.venvs/bpy/bin/python.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { dequantize, getBounds } from '@gltf-transform/functions';
 import sharp from 'sharp';
@@ -56,15 +71,20 @@ const { values: opts, positionals: ids } = parseArgs( {
 		compare: { type: 'string' },
 		dry: { type: 'boolean' },
 		force: { type: 'boolean' },
+		model: { type: 'boolean' },
 		blender: { type: 'string' },
 		work: { type: 'string' },
 	},
 } );
-if ( ! ids.length ) fail( 'Usage: npm run touchup -- <id> [<id> ...] [--compare dir] [--dry] [--blender "<options>"] [--force]' );
+if ( ! ids.length ) fail( opts.model ? 'Usage: npm run blender-model -- <id> [<id> ...] [--compare dir] [--dry]' : 'Usage: npm run touchup -- <id> [<id> ...] [--compare dir] [--dry] [--blender "<options>"] [--force]' );
 
 const python = process.env.BLENDER_PYTHON ?? [ join( homedir(), '.venvs', 'bpy', 'bin', 'python' ) ].find( existsSync ) ?? 'python3';
 const work = resolve( opts.work ?? join( tmpdir(), 'touchup' ) );
 mkdirSync( work, { recursive: true } );
+// What's for public/library, by its path there; copied in once the bakery (and its dev server) is shut.
+const stage = join( work, 'stage' );
+rmSync( stage, { recursive: true, force: true } );
+const staged = [];
 if ( opts.compare ) mkdirSync( resolve( opts.compare ), { recursive: true } );
 
 const io = await libraryIO();
@@ -79,7 +99,8 @@ try {
 		try {
 
 			const entry = catalog.find( item => item.id === id );
-			if ( built.has( id ) && ( ! entry || entry.baked ) ) results.push( await fromCode( built.get( id ), entry ) );
+			if ( opts.model || entry?.blender ) results.push( await modelled( id, entry, built.get( id ) ) );
+			else if ( built.has( id ) && ( ! entry || entry.baked ) ) results.push( await fromCode( built.get( id ), entry ) );
 			else if ( entry?.source ) results.push( await downloaded( entry ) );
 			else throw new Error( entry ? 'is neither built in code nor downloaded (own models are touched up where they are drawn)' : 'is not in the library' );
 
@@ -100,6 +121,13 @@ try {
 
 if ( ! opts.dry ) {
 
+	for ( const path of staged ) {
+
+		mkdirSync( dirname( join( LIBRARY, path ) ), { recursive: true } );
+		copyFileSync( join( stage, path ), join( LIBRARY, path ) );
+
+	}
+
 	writeFileSync( CATALOG, JSON.stringify( sortCatalog( catalog ), null, '\t' ) + '\n' );
 	writeFileSync( CREDITS, credits( catalog, readFileSync( CREDITS, 'utf8' ) ) );
 
@@ -107,7 +135,7 @@ if ( ! opts.dry ) {
 
 writeFileSync( join( work, 'results.json' ), JSON.stringify( results, null, '\t' ) + '\n' );
 const done = results.filter( r => ! r.error );
-console.log( `\n${ done.length } touched up${ opts.dry ? ' (dry run: library not changed)' : '' }, ${ results.length - done.length } failed. ` +
+console.log( `\n${ done.length } ${ opts.model ? 'modelled' : 'touched up' }${ opts.dry ? ' (dry run: library not changed)' : '' }, ${ results.length - done.length } failed. ` +
 	`Download added: ${ Math.round( done.reduce( ( s, r ) => s + r.afterKB - r.beforeKB, 0 ) ) } KB.` );
 for ( const r of done ) if ( r.afterKB > 1024 ) console.log( `  ${ r.id } is ${ r.afterKB } KB, over 1 MB.` );
 if ( results.length > done.length ) process.exitCode = 1;
@@ -131,9 +159,7 @@ async function fromCode( item, entry ) {
 	report( result );
 	if ( opts.dry ) return result;
 
-	writeFileSync( join( LIBRARY, `${ item.id }.glb` ), bytes );
-	mkdirSync( join( LIBRARY, 'thumbs' ), { recursive: true } );
-	await sharp( await bakery.thumbnail( bytes ) ).webp( { quality: 80 } ).toFile( join( LIBRARY, 'thumbs', `${ item.id }.webp` ) );
+	await publish( item.id, bytes );
 	const module = moduleOf( item.id );
 	const next = {
 		id: item.id,
@@ -188,7 +214,7 @@ async function downloaded( entry ) {
 	if ( result.afterKB > result.beforeKB * 1.05 && ! opts.force ) throw new Error( `came out bigger (${ result.beforeKB } KB -> ${ result.afterKB } KB): kept as downloaded (--force to take it)` );
 	if ( opts.dry ) return result;
 
-	writeFileSync( file, bytes );
+	put( entry.file, bytes );
 	const changes = entry.source.changes ?? 'Compressed and rescaled for this project';
 	const next = { ...entry, triangles, sizeKB: result.afterKB, source: { ...entry.source, changes: changes.includes( 'Blender' ) ? changes : `${ changes }; ${ TOUCHED }` } };
 	catalog = catalog.map( i => i.id === entry.id ? next : i );
@@ -196,7 +222,94 @@ async function downloaded( entry ) {
 
 }
 
+// --- an item modelled in Blender: scripts/blender/library/<id>.py --------------------------------
+
+async function modelled( id, entry, built ) {
+
+	const script = join( ROOT, 'scripts', 'blender', 'library', `${ id }.py` );
+	if ( ! existsSync( script ) ) throw new Error( `has no Blender script: write ${ relative( ROOT, script ) } (see docs/build.md, "Modelling library items in Blender")` );
+	const out = join( work, 'model' );
+	mkdirSync( out, { recursive: true } );
+	for ( const ext of [ 'glb', 'json' ] ) rmSync( join( out, `${ id }.${ ext }` ), { force: true } );
+	const run = spawnSync( python, [ script, out ], { encoding: 'utf8', maxBuffer: 64 << 20 } );
+	if ( run.status !== 0 || ! existsSync( join( out, `${ id }.glb` ) ) ) throw new Error( `its script failed (${ python }):\n${ ( run.stderr || run.stdout || run.error?.message || '' ).trim().split( '\n' ).slice( - 12 ).join( '\n' ) }` );
+	const item = JSON.parse( readFileSync( join( out, `${ id }.json` ), 'utf8' ) );
+	if ( item.id !== id ) throw new Error( `its script's ITEM says id '${ item.id }'` );
+	// ITEM's name, category and keywords; what it leaves out kept from the entry, or the builder.
+	const meta = key => item[ key ] ?? entry?.[ key ] ?? built?.[ key ];
+	if ( ! meta( 'name' ) || ! meta( 'category' ) ) throw new Error( 'needs a name and a category: give them in its ITEM block' );
+	const known = new Set( catalog.map( i => i.category ) );
+	if ( ! known.has( meta( 'category' ) ) ) console.warn( `${ id }: category '${ meta( 'category' ) }' is new to the library (check its spelling)` );
+
+	const { bytes, triangles, size, min } = await compressFile( join( out, `${ id }.glb` ), null, { modelled: true } );
+	// As the item says it is (ITEM.size: x across, y up, z along its front, in metres), standing on y = 0.
+	if ( item.size ) {
+
+		const off = Math.max( ...size.map( ( v, i ) => Math.abs( v - item.size[ i ] ) / Math.max( item.size[ i ], 0.05 ) ) );
+		if ( off > 0.03 ) throw new Error( `is ${ fmt( size ) } m, not the ${ fmt( item.size ) } its ITEM says (x, y, z)` );
+
+	}
+
+	if ( Math.abs( min[ 1 ] ) > 0.01 ) throw new Error( `doesn't stand on y = 0 (its bottom is at ${ min[ 1 ].toFixed( 3 ) })` );
+	const result = { id, kind: 'blender', beforeKB: entry?.sizeKB ?? 0, afterKB: Math.round( bytes.length / 1024 ), triangles: [ entry?.triangles, triangles ].filter( Boolean ) };
+	writeFileSync( join( work, `${ id }.glb` ), bytes );
+	if ( opts.compare ) {
+
+		const before = entry?.file && existsSync( join( LIBRARY, entry.file ) ) ? [ { glb: readFileSync( join( LIBRARY, entry.file ) ), scale: entry.scale ?? 1, front: entry.front ?? '-z' }, entry.baked ? 'before: built in code, baked' : 'before: the library\'s copy' ]
+			: built ? [ { procedural: id }, 'before: built in code' ] : null;
+		const versions = [ ...( before ? [ before[ 0 ] ] : [] ), { glb: bytes, scale: 1, front: '-z' } ];
+		writeFileSync( join( resolve( opts.compare ), `${ id }.png` ), await bakery.compare( versions, [ ...( before ? [ before[ 1 ] ] : [] ), 'after: modelled in Blender' ] ) );
+
+	}
+
+	report( result );
+	if ( result.afterKB > 400 ) console.warn( `${ id }: ${ result.afterKB } KB is over the 400 KB a library model should keep to` );
+	if ( opts.dry ) return result;
+
+	await publish( id, bytes );
+	const round = v => Math.round( v * 100 ) / 100;
+	const next = {
+		...entry,
+		id,
+		name: meta( 'name' ),
+		category: meta( 'category' ),
+		...( meta( 'keywords' ) ? { keywords: meta( 'keywords' ) } : {} ),
+		file: `${ id }.glb`,
+		thumb: `thumbs/${ id }.webp`,
+		front: '-z',
+		scale: 1,
+		dimensions: { length: round( size[ 2 ] ), width: round( size[ 0 ] ), height: round( size[ 1 ] ) },
+		triangles,
+		sizeKB: result.afterKB,
+		own: `Modelled in Blender (scripts/blender/library/${ id }.py, npm run blender-model)`,
+		blender: `scripts/blender/library/${ id }.py`,
+	};
+	delete next.baked;
+	delete next.source;
+	catalog = [ ...catalog.filter( i => i.id !== id ), next ];
+	return result;
+
+}
+
 // --- shared ------------------------------------------------------------------------------------
+
+// A file for public/library (its path there), staged until the run is done.
+function put( path, bytes ) {
+
+	mkdirSync( dirname( join( stage, path ) ), { recursive: true } );
+	writeFileSync( join( stage, path ), bytes );
+	staged.push( path );
+
+}
+
+// The model and its thumbnail, drawn as the sidebar draws built-in items.
+async function publish( id, bytes ) {
+
+	const thumb = await sharp( await bakery.thumbnail( bytes ) ).webp( { quality: 80 } ).toBuffer();
+	put( `${ id }.glb`, bytes );
+	put( `thumbs/${ id }.webp`, thumb );
+
+}
 
 function blender( id, input, args ) {
 
@@ -208,16 +321,28 @@ function blender( id, input, args ) {
 }
 
 // Compressed as add-asset.mjs does. Its size must still be the item's: Blender's bevels cut in from
-// the corners, so the box is unchanged.
-async function compressFile( path, size ) {
+// the corners, so the box is unchanged. (size null: not checked.) A model made in Blender keeps its
+// shade in its vertex colours: its unused UVs go, and its normals keep 12 bits, so smooth bevels
+// don't band.
+async function compressFile( path, size, { modelled = false } = {} ) {
 
 	const doc = await io.read( path );
 	const { min, max } = getBounds( doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[ 0 ] );
 	const got = [ 0, 1, 2 ].map( i => max[ i ] - min[ i ] );
-	const off = Math.max( ...got.map( ( v, i ) => Math.abs( v - size[ i ] ) / Math.max( size[ i ], 0.05 ) ) );
+	const off = size ? Math.max( ...got.map( ( v, i ) => Math.abs( v - size[ i ] ) / Math.max( size[ i ], 0.05 ) ) ) : 0;
 	if ( off > 0.01 ) throw new Error( `its size changed in Blender: ${ fmt( size ) } before, ${ fmt( got ) } after` );
-	await compress( doc );
-	return { bytes: Buffer.from( await io.writeBinary( doc ) ), triangles: countTriangles( doc ) };
+	if ( modelled ) {
+
+		for ( const mesh of doc.getRoot().listMeshes() ) for ( const prim of mesh.listPrimitives() ) {
+
+			if ( ! prim.getMaterial()?.getBaseColorTexture() ) prim.setAttribute( 'TEXCOORD_0', null );
+
+		}
+
+	}
+
+	await compress( doc, modelled ? { quantize: { quantizeNormal: 12, quantizePosition: 14 } } : {} );
+	return { bytes: Buffer.from( await io.writeBinary( doc ) ), triangles: countTriangles( doc ), size: got, min };
 
 }
 
