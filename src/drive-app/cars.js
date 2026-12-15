@@ -1,5 +1,6 @@
 import { Group, MathUtils } from 'three';
 import { driver } from './rides/parts.js';
+import { dressDrivers } from './rides/figure.js';
 
 // World Drive's cars: models from Sketchfab (CC BY, credited in drive/public/cars/CREDITS.md, the
 // About box and the ride picker), each made ready to drive by scripts/add-drive-car.mjs into
@@ -398,7 +399,14 @@ export async function loadCar( loader, car, entry ) {
 		tilts.userData.leans = true;
 		model.add( tilts );
 		tilts.add( gltf.scene );
-		if ( bike.rider ) driver( tilts, bike.rider );
+		if ( bike.rider ) {
+
+			driver( tilts, bike.rider );
+			// The rider in the Blender figure (figure.js), as the pass's rides' drivers are; the
+			// code's stays if that can't be had.
+			await dressDrivers( tilts );
+
+		}
 
 	}
 

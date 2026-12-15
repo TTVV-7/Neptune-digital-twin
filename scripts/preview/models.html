@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8" /><base href="/" /><title>Model preview</title>
+<style>html, body { margin: 0; background: #000; } canvas { display: block; }</style></head>
+<body>
+<script type="module">
+// Pictures of World Drive's models for before-and-after sheets (scripts/preview/shoot.mjs):
+// ?what=<name> (see BUILDS), ?view=<distance>,<height>,<turn degrees>, ?ground=moon|grey.
+import * as THREE from 'three';
+import { BUILDS } from './builds.js';
+
+const params = new URLSearchParams( location.search );
+const what = params.get( 'what' );
+const [ distance, height, turn ] = ( params.get( 'view' ) ?? '6,2,35' ).split( ',' ).map( Number );
+const width = Number( params.get( 'w' ) ?? 900 ), tall = Number( params.get( 'h' ) ?? 700 );
+const renderer = new THREE.WebGLRenderer( { antialias: true, preserveDrawingBuffer: true } );
+renderer.setSize( width, tall );
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.append( renderer.domElement );
+const scene = new THREE.Scene();
+const moon = params.get( 'ground' ) === 'moon';
+scene.background = new THREE.Color( moon ? 0x000000 : 0x9fc3e6 );
+const floor = new THREE.Mesh( new THREE.PlaneGeometry( 400, 400 ), new THREE.MeshStandardMaterial( { color: moon ? 0x8a8884 : 0x7d8a72, roughness: 1 } ) );
+floor.rotation.x = - Math.PI / 2;
+floor.receiveShadow = true;
+scene.add( floor );
+const sun = new THREE.DirectionalLight( 0xfffaf0, 3 );
+sun.position.set( - 25, 40, - 30 );
+sun.castShadow = true;
+sun.shadow.mapSize.set( 4096, 4096 );
+Object.assign( sun.shadow.camera, { left: - 30, right: 30, top: 30, bottom: - 30, near: 1, far: 200 } );
+sun.shadow.bias = - 0.0004;
+scene.add( sun, new THREE.HemisphereLight( 0xbfd4ee, 0x5a5348, moon ? 0.5 : 1.1 ) );
+
+const model = await BUILDS[ what ]();
+model.traverse( o => { if ( o.isMesh ) { o.castShadow = true; o.receiveShadow = true; } } );
+scene.add( model );
+model.updateMatrixWorld( true );
+const bounds = new THREE.Box3().setFromObject( model );
+const middle = bounds.getCenter( new THREE.Vector3() );
+const camera = new THREE.PerspectiveCamera( 35, width / tall, 0.05, 5000 );
+const a = turn * Math.PI / 180;
+camera.position.set( middle.x + Math.sin( a ) * distance, middle.y + height, middle.z - Math.cos( a ) * distance );
+camera.lookAt( middle );
+renderer.render( scene, camera );
+window.rendered = true;
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flightName, lightsAt, liveryOf, planeKind, planeNow, planeWords } from './feeds-rules.js';
 import { seaLevelNow } from './sea.js';
+import { loadPlaneArt, planeArt } from './plane-art.js';
 
 // Live planes on the Earth (docs/world-drive.md, "Live planes and waves"), for supporters and the
 // owner: the aircraft really flying near the car now, from ADS-B (adsb.lol's open data, through the
@@ -85,7 +86,7 @@ const write = value => {
 // the beacon, the landing lights.
 const GREY = 0xc3c7cd;
 const DARK = 0x2a2d31;
-function model( { kind, length: L, span: S, deck }, livery ) {
+export function planeModel( { kind, length: L, span: S, deck }, livery ) {
 
 	const parts = [];
 	// (Each part painted one colour; the fuselage's lower side the belly's.)
@@ -280,10 +281,27 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 		const spec = planeKind( row[ 3 ], row[ 2 ] );
 		const livery = liveryOf( row[ 1 ] );
 		const key = `${ spec.kind }|${ spec.length }|${ spec.span }|${ spec.deck }|${ livery.code ?? livery.tail }`;
-		if ( ! shapes.has( key ) ) shapes.set( key, { ...model( spec, livery ), spec, livery } );
+		if ( ! shapes.has( key ) ) shapes.set( key, { ...( planeArt( spec, livery ) ?? planeModel( spec, livery ) ), spec, livery } );
+		// The Blender art (plane-art.js), fetched with the first plane; once it's here, the planes
+		// already drawn in code take it on.
+		loadPlaneArt().then( ok => {
+
+			if ( ! ok || artIn ) return;
+			artIn = true;
+			for ( const shape of shapes.values() ) shape.geometry.dispose();
+			shapes.clear();
+			for ( const plane of planes.values() ) {
+
+				plane.shape = shapeOf( plane.row );
+				plane.mesh.geometry = plane.shape.geometry;
+
+			}
+
+		} );
 		return shapes.get( key );
 
 	};
+	let artIn = false;
 	const trailGeometry = new CylinderGeometry( 1, 1, 1, 8, 1, true ).translate( 0, 0.5, 0 );
 	const trailMaterial = new MeshBasicMaterial( { color: 0xffffff, transparent: true, opacity: 0.55, alphaMap: trailFade(), depthWrite: false, side: DoubleSide } );
 

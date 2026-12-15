@@ -8,6 +8,7 @@ import {
 import { ARRIVE, BELT, BOOSTER, LAUNCH, PLACES, RINGS, ROCKS, crossesBelt, destinations, distanceKm, kmText, speedText, tripSeconds } from './rocket-rules.js';
 import { ORRERY_FILES } from './orrery-bodies.js';
 import { WORLDS } from './worlds.js';
+import { loadArt } from './rides/art.js';
 
 // Rocket mode (docs/world-drive.md, "Rocket mode"): fly from one world to another. A lazy chunk of its
 // own (main.js imports it the first time a rocket's asked for), with its styles (rocket.css); its
@@ -69,6 +70,9 @@ function el( tag, props = {}, ...children ) {
 // --- the picker ---
 
 export function openPicker( { from, pro = false, onPick, onClose } ) {
+
+	// (The rocket's art, on its way while a world is picked.)
+	loadArt( 'rocket' );
 
 	const list = destinations( from, { pro } ).sort( ( a, b ) => a.km - b.km );
 	const dialog = el( 'dialog', { class: 'rocket-pick', 'aria-labelledby': 'rocket-pick-title' },
@@ -159,6 +163,7 @@ function makeRocket() {
 		const turn = i / 3 * Math.PI * 2;
 		fin.position.set( Math.sin( turn ) * 0.85, - 1.2, Math.cos( turn ) * 0.85 );
 		fin.rotation.y = turn;
+		fin.userData.fin = true;
 		rocket.add( fin );
 
 	}
@@ -171,6 +176,21 @@ function makeRocket() {
 	core.position.y = - 2.4;
 	rocket.add( flame, core );
 	rocket.userData = { flame, core };
+	// Its Blender art (scripts/blender/rocket.py), once that's loaded, in place of what's drawn here:
+	// the flame stays.
+	loadArt( 'rocket' ).then( art => {
+
+		if ( ! art ) return;
+		for ( const part of [ body, nose, porthole, ...rocket.children.filter( c => c.userData.fin ) ] ) {
+
+			part.removeFromParent();
+			part.geometry.dispose();
+
+		}
+
+		rocket.add( art.clone() );
+
+	} );
 	return rocket;
 
 }
