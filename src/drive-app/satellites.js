@@ -183,8 +183,9 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 
 		// Every frame. dt (s); on: whether to show them (on the Earth, the switch on); dark: how dark the
 		// sky is (sky-rules.js's darkness, 0..1); counting: whether the chip's in view (driving); globe:
-		// whether it's the globe (every one shown, the stations named).
-		update( dt, { on, dark, counting, globe = false } ) {
+		// whether it's the globe (every one shown, the stations named); crowd: whether satellite-swarm.js
+		// draws every working one on the globe (then only the stations are drawn here).
+		update( dt, { on, dark, counting, globe = false, crowd = false } ) {
 
 			clock += dt;
 			if ( globe ) dark = 1;
@@ -239,6 +240,10 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 				const lit = sunlit( p, sun );
 				if ( globe ) {
 
+					// (With every working satellite on the globe as well, satellite-swarm.js's, these are
+					// among them, drawn as it draws them, lit or in the shadow: only the stations here,
+					// to be named. Drawn bigger here as well, they looked like a random few glowing.)
+					if ( crowd && ! satellite.station ) continue;
 					if ( behindEarth( from, p ) ) {
 
 						if ( satellite.station ) named[ satellite.station ] && ( named[ satellite.station ].hidden = true );

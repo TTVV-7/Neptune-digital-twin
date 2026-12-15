@@ -68,13 +68,13 @@ export function createSatelliteSwarm( { scene, earth, camera, legend = null } ) 
 				}
 				float d = dot( r, sun );
 				bool lit = d >= 0.0 || length( r - d * sun ) > 6371.0;
-				vColour = lit ? vec3( 0.62, 0.62, 0.58 ) : vec3( 0.24, 0.32, 0.52 );
+				vColour = lit ? vec3( 0.66, 0.66, 0.62 ) : vec3( 0.13, 0.17, 0.28 );
 				vec3 world = ( earthKm * vec4( r, 1.0 ) ).xyz;
 				vec3 to = world - camWorld;
 				float far = length( to );
 				if ( far > reach ) world = camWorld + to * ( reach / far );
 				gl_Position = projectionMatrix * viewMatrix * vec4( world, 1.0 );
-				gl_PointSize = size * ( lit ? 1.0 : 0.8 ) * ratio * 3.0;
+				gl_PointSize = size * ( lit ? 1.0 : 0.75 ) * ratio * 3.0;
 				#include <logdepthbuf_vertex>
 			}`,
 		fragmentShader: `
