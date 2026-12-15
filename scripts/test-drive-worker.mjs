@@ -2356,6 +2356,40 @@ describe( 'World Drive Supporter Pass', () => {
 
 	} );
 
+	test( 'play stats: the admin page is told the leaderboards\' finishes a day from the boards (first finishes by board, players finishing), the planet courses\' runs once their log is there, and the different players', async () => {
+
+		// Well clear of the other tests' days.
+		const BOARD_DAY = PASS_DAY + 90 * DAY;
+		const dayAt = time => new Date( time ).toISOString().slice( 0, 10 );
+		const boss = await signIn( { sub: '1091', email: 'boss@example.com', name: 'Boss' }, { time: BOARD_DAY } );
+		const ask = () => call( server, '/api/admin/stats?days=7', { headers: { Cookie: boss.cookie }, time: BOARD_DAY } );
+		const board = rows => rows.filter( ( [ , metric ] ) => /^(board|arena)_/.test( metric ) ).map( r => r.join( ' ' ) ).sort();
+		server.d1( `INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at ) VALUES
+			( 'board-player-01', 'Board Ada', 'board-ada', 'x', 0, 0 ), ( 'board-player-02', 'Board Bo', 'board-bo', 'x', 0, 0 ), ( 'board-player-03', 'Board Cy', 'board-cy', 'x', 0, 0 )` );
+		server.d1( `INSERT INTO challenges ( id, period, world, kind, place, region, route, source, starts_at, ends_at, created_at ) VALUES
+			( 9101, 'day:2027-01-01', 'earth', 'sprint', 'A', '', '{}', 'rotation', 0, ${ BOARD_DAY + DAY }, 0 ),
+			( 9102, 'course:golden-gate-test', 'earth', 'hoops', 'B', '', '{}', 'rotation', 0, ${ BOARD_DAY + DAY }, 0 )` );
+		// Ada: a first today on the Earth's; Bo: a first yesterday on the course, a new best today; Cy:
+		// the owner's mark (left out).
+		server.d1( `INSERT INTO challenge_times ( challenge_id, player_id, ms, passes, vehicle, run_id, visit, owner, created_at, first_at ) VALUES
+			( 9101, 'board-player-01', 9000, '[]', 'go-kart', 'boardrunA0000001', 'v', 0, ${ BOARD_DAY - HOUR }, ${ BOARD_DAY - HOUR } ),
+			( 9102, 'board-player-02', 9000, '[]', 'go-kart', 'boardrunB0000001', 'v', 0, ${ BOARD_DAY - HOUR }, ${ BOARD_DAY - DAY } ),
+			( 9101, 'board-player-03', 9000, '[]', 'go-kart', 'boardrunC0000001', 'v', 1, ${ BOARD_DAY - HOUR }, ${ BOARD_DAY - HOUR } )` );
+		const today = dayAt( BOARD_DAY ), yesterday = dayAt( BOARD_DAY - DAY );
+		const first = await ask();
+		assert.deepEqual( board( first.json.rows ), [ `${ today } board_finisher all 2`, `${ today } board_first earth 1`, `${ yesterday } board_finisher all 1`, `${ yesterday } board_first course:golden-gate-test 1` ].sort() );
+		assert.equal( first.json.boards.players, 2 );
+		// The planet courses' log, once it's there: each run, and its players a day, counted too.
+		server.d1( `CREATE TABLE IF NOT EXISTS arena_runs ( id INTEGER PRIMARY KEY, course TEXT NOT NULL, player_id TEXT NOT NULL, score INTEGER NOT NULL, seconds REAL NOT NULL, vehicle TEXT NOT NULL, visit TEXT NOT NULL, created_at INTEGER NOT NULL )` );
+		server.d1( `INSERT INTO arena_runs ( course, player_id, score, seconds, vehicle, visit, created_at ) VALUES
+			( 'mars-drift', 'board-player-03', 100, 60, 'go-kart', 'v', ${ BOARD_DAY - HOUR } ), ( 'mars-drift', 'board-player-03', 120, 60, 'go-kart', 'v', ${ BOARD_DAY - 2 * HOUR } ),
+			( 'moon-jump', 'board-player-01', 90, 60, 'go-kart', 'v', ${ BOARD_DAY - HOUR } )` );
+		const second = await ask();
+		assert.deepEqual( board( second.json.rows ).filter( r => r.includes( 'arena' ) ), [ `${ today } arena_player all 2`, `${ today } arena_run arena:mars-drift 2`, `${ today } arena_run arena:moon-jump 1` ] );
+		assert.equal( second.json.boards.players, 3 );
+
+	} );
+
 	test( 'play stats: the admin page is told what coins bought in the period, by item, with its buyers, and the bonus Earth drives taken', async () => {
 
 		// Well clear of the other tests' days.

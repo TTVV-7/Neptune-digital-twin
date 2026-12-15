@@ -158,10 +158,23 @@ const COIN_SUMS = `SELECT
 // ?1 to before ?2 (ms), and from ?3 to before ?1 (the period before), as far as the boards show (a
 // first finish or a new best: challenge_times keeps each player's best and their first finish), and
 // ever: for the admin page's "Leaderboard finishes" (a day's unique players don't add up over days).
-const BOARD_SEEN = s => `SELECT player_id FROM challenge_times WHERE owner = 0 AND ( ( first_at >= ${ s[ 0 ] } AND first_at < ${ s[ 1 ] } ) OR ( created_at >= ${ s[ 0 ] } AND created_at < ${ s[ 1 ] } ) )`;
-const BOARD_PLAYERS = `SELECT ( SELECT COUNT( DISTINCT player_id ) FROM ( ${ BOARD_SEEN( [ '?1', '?2' ] ) } ) ) AS players,
-	( SELECT COUNT( DISTINCT player_id ) FROM ( ${ BOARD_SEEN( [ '?3', '?1' ] ) } ) ) AS before,
-	( SELECT COUNT( DISTINCT player_id ) FROM challenge_times WHERE owner = 0 ) AS ever`;
+// With the planet courses' runs too (arena_runs, every run taken) where that table is (arenas: the
+// migration that makes it applied), each player once however many boards.
+const BOARD_SEEN = ( s, arenas ) => `SELECT player_id FROM challenge_times WHERE owner = 0 AND ( ( first_at >= ${ s[ 0 ] } AND first_at < ${ s[ 1 ] } ) OR ( created_at >= ${ s[ 0 ] } AND created_at < ${ s[ 1 ] } ) )${
+	arenas ? ` UNION SELECT player_id FROM arena_runs WHERE created_at >= ${ s[ 0 ] } AND created_at < ${ s[ 1 ] }` : '' }`;
+const BOARD_PLAYERS = arenas => `SELECT ( SELECT COUNT( DISTINCT player_id ) FROM ( ${ BOARD_SEEN( [ '?1', '?2' ], arenas ) } ) ) AS players,
+	( SELECT COUNT( DISTINCT player_id ) FROM ( ${ BOARD_SEEN( [ '?3', '?1' ], arenas ) } ) ) AS before,
+	( SELECT COUNT( DISTINCT player_id ) FROM ( SELECT player_id FROM challenge_times WHERE owner = 0${ arenas ? ' UNION SELECT player_id FROM arena_runs' : '' } ) ) AS ever`;
+
+// The planet courses' runs a day (arena_runs logs every run taken: worker/drive/arenas.js), counted as
+// FACTS are, only where that table is: each course's runs (key 'arena:<course>') and the players who
+// ran one that day, for the admin page's "Leaderboard finishes".
+const ARENA_FACTS = [
+	[ 'arena_run', `SELECT date( created_at / 1000, 'unixepoch' ) AS day, 'arena:' || course AS key, COUNT(*) AS n FROM arena_runs
+		WHERE created_at >= ?1 AND created_at < ?2 GROUP BY day, key` ],
+	[ 'arena_player', `SELECT date( created_at / 1000, 'unixepoch' ) AS day, 'all' AS key, COUNT( DISTINCT player_id ) AS n FROM arena_runs
+		WHERE created_at >= ?1 AND created_at < ?2 GROUP BY day` ],
+];
 
 // Adds [ [ metric, key, n ] ] to `day`'s counts: one upsert a row, in one go.
 async function add( db, day, counts ) {
@@ -300,6 +313,10 @@ export async function adminStats( context ) {
 	const end = Date.parse( `${ to }T00:00:00Z` ) + DAY;
 	context.ctx?.waitUntil?.( db.prepare( 'DELETE FROM stats_daily WHERE day < ?' ).bind( dayOf( now - KEEP_DAYS * DAY ) ).run().catch( () => {} ) );
 	const periodStart = Date.parse( `${ from }T00:00:00Z` );
+	// Whether the planet courses' run log is there yet (its migration applied): asked first, as a
+	// batch that names a table that isn't there fails whole.
+	const arenas = !! await db.prepare( 'SELECT 1 FROM sqlite_master WHERE type = \'table\' AND name = \'arena_runs\'' ).first();
+	const factsAsked = arenas ? [ ...FACTS, ...ARENA_FACTS ] : FACTS;
 	const [ counts, earlier, firsts, totals, sold, coinItems, coinPairs, coinSums, boardPlayers, ...facts ] = await db.batch( [
 		db.prepare( `SELECT day, metric, key, n FROM stats_daily WHERE day >= ? AND day <= ? AND ${ GAME_METRICS } ORDER BY day` ).bind( from, to ),
 		db.prepare( `SELECT metric, key, SUM( n ) AS n FROM stats_daily WHERE day >= ? AND day <= ? AND ${ GAME_METRICS } GROUP BY metric, key` ).bind( before.from, before.to ),
@@ -309,15 +326,15 @@ export async function adminStats( context ) {
 		db.prepare( COIN_ITEMS ).bind( periodStart, end ),
 		db.prepare( COIN_PAIRS ).bind( periodStart, end ),
 		db.prepare( COIN_SUMS ).bind( periodStart, end, start ),
-		db.prepare( BOARD_PLAYERS ).bind( periodStart, end, start ),
-		...FACTS.map( ( [ , sql ] ) => db.prepare( sql ).bind( start, end ) ),
+		db.prepare( BOARD_PLAYERS( arenas ) ).bind( periodStart, end, start ),
+		...factsAsked.map( ( [ , sql ] ) => db.prepare( sql ).bind( start, end ) ),
 	] );
 	const rows = counts.results.map( r => [ r.day, r.metric, r.key, r.n ] );
 	// The previous period's facts added up by metric and key, as its counts are.
 	const previous = new Map( earlier.results.map( r => [ `${ r.metric }:${ r.key }`, [ r.metric, r.key, r.n ] ] ) );
 	facts.forEach( ( { results }, i ) => {
 
-		const metric = FACTS[ i ][ 0 ];
+		const metric = factsAsked[ i ][ 0 ];
 		for ( const { day, key, n } of results ) {
 
 			if ( day >= from ) rows.push( [ day, metric, key, n ] );

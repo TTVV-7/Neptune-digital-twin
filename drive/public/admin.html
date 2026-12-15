@@ -1017,7 +1017,10 @@
 	// the Earth's gate drives, or another world's hoop runs.
 	function boardName( key ) {
 
-		if ( key.startsWith( 'course:' ) ) return `${ key.slice( 7 ).split( /[-_]/ ).map( w => w.charAt( 0 ).toUpperCase() + w.slice( 1 ) ).join( ' ' ) } course`;
+		const words = id => id.split( /[-_]/ ).map( w => w.charAt( 0 ).toUpperCase() + w.slice( 1 ) ).join( ' ' );
+		if ( key.startsWith( 'course:' ) ) return `${ words( key.slice( 7 ) ) } course`;
+		// A planet course (drift or jump: arena_run's keys, 'arena:mars-drift').
+		if ( key.startsWith( 'arena:' ) ) return `${ words( key.slice( 6 ) ) } course`;
 		if ( key === 'earth' ) return 'Earth gate drives';
 		return `Hoop runs on ${ worldOf( key ).the }`;
 
@@ -1032,13 +1035,17 @@
 	function boardCard( days, { total, earlier, keys, dailyKey, daily }, boards ) {
 
 		const runs = daily( 'board_run' ), players = daily( 'board_player' );
+		// The planet courses' runs and players a day (arena_run, arena_player: their own log of every
+		// run, so whole from their first day), added in. A player on both kinds of board in a day is
+		// counted on each.
+		const arenaRuns = daily( 'arena_run' ), arenaPlayers = daily( 'arena_player' );
 		const posted = dailyKey( 'challenge', 'posted' ), seen = dailyKey( 'board_finisher', 'all' );
 		// The Worker's counts from their first day in the period on (a run a day at least, once it
 		// counts them); the days before it, the older counts.
 		const since = days.findIndex( ( d, i ) => runs[ i ] > 0 );
 		const counted = i => since >= 0 && i >= since;
-		const runsDay = days.map( ( d, i ) => counted( i ) ? runs[ i ] : posted[ i ] );
-		const playersDay = days.map( ( d, i ) => counted( i ) ? players[ i ] : seen[ i ] );
+		const runsDay = days.map( ( d, i ) => ( counted( i ) ? runs[ i ] : posted[ i ] ) + arenaRuns[ i ] );
+		const playersDay = days.map( ( d, i ) => ( counted( i ) ? players[ i ] : seen[ i ] ) + arenaPlayers[ i ] );
 		const sumOf = list => list.reduce( ( a, b ) => a + b, 0 );
 		const busiest = Math.max( 0, ...runsDay );
 		// By board: each kind's first finishes (the boards', the whole period), and its runs as the
@@ -1059,8 +1066,8 @@
 				...( boards ? [ [ 'Different players who finished', num( boards.players ), `${ changeText( [ boards.players, boards.before ] ) } · ${ num( boards.ever ) } ever` ] ] : [] ),
 				[ 'Player-days (a player once a day)', num( sumOf( playersDay ) ), '' ],
 				[ 'First finishes on a board', num( firsts ), changeText( [ firsts, earlier( 'board_first' ) ] ) ],
-			] ) }<div><h3>First finishes by board</h3>${ bars( byBoard( 'board_first' ), num, 12 ) }${ since >= 0 ? `<h3>Runs by board <span class="muted">(from ${ esc( days[ since ] ) })</span></h3>${ bars( byBoard( 'board_run' ), num, 12 ) }` : '' }</div></div>
-			<p class="note">Your own runs are left out of the Worker's counts and the boards'. ${ since >= 0 ? `From ${ esc( days[ since ] ) } the Worker counts every run it takes onto a board (a new best or not), and each player once a day${ since > 0 ? '; before that' : '' }` : 'Until the Worker counts every run it takes onto a board (from this version on)' }${ since === 0 ? '' : ', runs are the game\'s own count of times posted and players are those the boards show finishing (a first finish or a new best: a slower run leaves no mark there)' }. Different players: those with a first finish or a new best in the period, as the boards show them. A course (the Golden Gate's, and any later one) has a board of its own; the dailies, weeklies and monthlies are by world.</p>`;
+			] ) }<div><h3>First finishes by board</h3>${ bars( byBoard( 'board_first' ), num, 12 ) }${ since >= 0 || total( 'arena_run' ) ? `<h3>Runs by board${ since >= 0 ? ` <span class="muted">(from ${ esc( days[ since ] ) })</span>` : '' }</h3>${ bars( new Map( [ ...byBoard( 'board_run' ), ...byBoard( 'arena_run' ) ] ), num, 12 ) }` : '' }</div></div>
+			<p class="note">Your own runs are left out of the Worker's counts and the boards'. ${ since >= 0 ? `From ${ esc( days[ since ] ) } the Worker counts every run it takes onto a board (a new best or not), and each player once a day${ since > 0 ? '; before that' : '' }` : 'Until the Worker counts every run it takes onto a board (from this version on)' }${ since === 0 ? '' : ', runs are the game\'s own count of times posted and players are those the boards show finishing (a first finish or a new best: a slower run leaves no mark there)' }. Different players: those with a first finish or a new best in the period, as the boards show them. A course (the Golden Gate's, and the drift and jump courses on other worlds, whose every run is logged) has a board of its own; the dailies, weeklies and monthlies are by world. A player on a course and a challenge the same day counts once on each.</p>`;
 
 	}
 
