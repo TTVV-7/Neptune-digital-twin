@@ -274,7 +274,7 @@
 		</div>
 	</section>
 	<nav class="jump" aria-label="Jump to">
-		<a href="#tiles">Numbers</a><a href="#each-day">Each day</a><a href="#places">Map</a><a href="#funnel">Funnel</a><a href="#rides">Rides</a><a href="#worlds">Worlds</a><a href="#problems">Problems</a><a href="#money">Money</a><a href="#sales">Sales</a><a href="#maps-cost">Maps cost</a><a href="#ch-played">Challenges played</a><a href="#challenges">Choose challenges</a><a href="#achievements">Achievements</a><a href="#requests">Requests</a><a href="#resets">Password resets</a><a href="#any">Any count</a><a href="#todo">To do</a>
+		<a href="#tiles">Numbers</a><a href="#each-day">Each day</a><a href="#places">Map</a><a href="#funnel">Funnel</a><a href="#rides">Rides</a><a href="#worlds">Worlds</a><a href="#problems">Problems</a><a href="#money">Money</a><a href="#sales">Sales</a><a href="#maps-cost">Maps cost</a><a href="#ch-played">Challenges played</a><a href="#board-finishes">Leaderboard finishes</a><a href="#challenges">Choose challenges</a><a href="#achievements">Achievements</a><a href="#requests">Requests</a><a href="#resets">Password resets</a><a href="#any">Any count</a><a href="#todo">To do</a>
 	</nav>
 	<div id="out"><p class="muted">Loading...</p></div>
 	<section class="card places" id="places" aria-labelledby="places-title" hidden>
@@ -456,7 +456,7 @@
 
 	}
 
-	function show( { from, to, rows, previous = { from: '', to: '', rows: [] }, totals = {}, sales = [], coins = null, kept = {} } ) {
+	function show( { from, to, rows, previous = { from: '', to: '', rows: [] }, totals = {}, sales = [], coins = null, boards = null, kept = {} } ) {
 
 		document.getElementById( 'range' ).textContent = `${ from } to ${ to } (today so far), UTC`;
 		// metric => key => total, and metric => day => total; and the period before's metric => key => total.
@@ -713,6 +713,7 @@
 				<div class="card" id="countries"><h2>Countries</h2>${ bars( countries( keys( 'country' ) ), num, 15, true, shares( countries( keys( 'country' ) ) ) ) }<p class="note">Visits by the country Cloudflare says they came from (counted since 2026-12-06). Only a tally a day: no address, no cookie.</p></div>
 				<div class="card wide" id="rides"><h2>Rides compared</h2>${ ridesTable }</div>
 				<div class="card" id="ch-played"><h2>Challenges played</h2>${ challengeFacts }<p class="note">Each step's share of the one before: where it falls is where challenges lose people.</p></div>
+				<div class="card wide" id="board-finishes"><h2>Leaderboard finishes</h2>${ boardCard( days, { total, earlier, keys, dailyKey, daily }, boards ) }</div>
 				<div class="card"><h2>Play time by ride</h2>${ bars( renamed( 'play' ), hours, 12 ) }</div>
 				<div class="card"><h2>Rides dropped in with</h2>${ bars( renamed( 'ride' ), num, 12 ) }</div>
 				<div class="card"><h2>Start spots dropped in at</h2>${ bars( new Map( [ ...keys( 'dropin' ) ].map( ( [ k, v ] ) => [ k === 'other' ? 'Elsewhere (search or pin)' : OFF_EARTH.includes( k ) ? capital( WORLDS[ k ].the ) : pretty( k ), v ] ) ), num, 12 ) }</div>
@@ -1012,6 +1013,57 @@
 
 	}
 
+	// A leaderboard's kind (challenges.js's boardKind) by name: a course's key ('course:golden-gate'),
+	// the Earth's gate drives, or another world's hoop runs.
+	function boardName( key ) {
+
+		if ( key.startsWith( 'course:' ) ) return `${ key.slice( 7 ).split( /[-_]/ ).map( w => w.charAt( 0 ).toUpperCase() + w.slice( 1 ) ).join( ' ' ) } course`;
+		if ( key === 'earth' ) return 'Earth gate drives';
+		return `Hoop runs on ${ worldOf( key ).the }`;
+
+	}
+
+	// Runs finished and posted to a challenge's board, a day, and the players who posted them
+	// (GET /api/admin/stats: the Worker's board_run and board_player counts, from the day it began
+	// keeping them; before that the game's own count of times posted, challenge:posted, and the
+	// players the boards show finishing (board_finisher: a first finish or a new best), and each
+	// board kind's first finishes, board_first). boards: the period's different players, the period
+	// before's and ever's (stats.js's BOARD_PLAYERS), or null from an older Worker.
+	function boardCard( days, { total, earlier, keys, dailyKey, daily }, boards ) {
+
+		const runs = daily( 'board_run' ), players = daily( 'board_player' );
+		const posted = dailyKey( 'challenge', 'posted' ), seen = dailyKey( 'board_finisher', 'all' );
+		// The Worker's counts from their first day in the period on (a run a day at least, once it
+		// counts them); the days before it, the older counts.
+		const since = days.findIndex( ( d, i ) => runs[ i ] > 0 );
+		const counted = i => since >= 0 && i >= since;
+		const runsDay = days.map( ( d, i ) => counted( i ) ? runs[ i ] : posted[ i ] );
+		const playersDay = days.map( ( d, i ) => counted( i ) ? players[ i ] : seen[ i ] );
+		const sumOf = list => list.reduce( ( a, b ) => a + b, 0 );
+		const busiest = Math.max( 0, ...runsDay );
+		// By board: each kind's first finishes (the boards', the whole period), and its runs as the
+		// Worker counted them (from its first day of them).
+		const byBoard = metric => {
+
+			const map = new Map();
+			for ( const [ k, v ] of keys( metric ) ) map.set( boardName( k ), ( map.get( boardName( k ) ) ?? 0 ) + v );
+			return map;
+
+		};
+		const firsts = total( 'board_first' );
+		const legend = '<div class="legend"><span><i style="background:var(--accent)"></i>Runs posted to a board</span><span><i style="background:var(--accent-2)"></i>Players who posted (same scale)</span></div>';
+		return `${ legend }<div class="scroll">${ dayChart( days, runsDay, playersDay, { shared: true, label: 'Runs posted to a leaderboard and players who posted, each day', tip: ( d, r, p ) => `${ d }: ${ r } run${ r === 1 ? '' : 's' } posted, ${ p } player${ p === 1 ? '' : 's' }` } ) }</div>
+			<div class="grid">${ facts( [
+				[ 'Runs posted to a board', num( sumOf( runsDay ) ), `${ ( sumOf( runsDay ) / days.length ).toFixed( 1 ) } a day · busiest day ${ num( busiest ) }` ],
+				[ 'Days with any finish', `${ num( runsDay.filter( n => n ).length ) } of ${ num( days.length ) }`, '' ],
+				...( boards ? [ [ 'Different players who finished', num( boards.players ), `${ changeText( [ boards.players, boards.before ] ) } · ${ num( boards.ever ) } ever` ] ] : [] ),
+				[ 'Player-days (a player once a day)', num( sumOf( playersDay ) ), '' ],
+				[ 'First finishes on a board', num( firsts ), changeText( [ firsts, earlier( 'board_first' ) ] ) ],
+			] ) }<div><h3>First finishes by board</h3>${ bars( byBoard( 'board_first' ), num, 12 ) }${ since >= 0 ? `<h3>Runs by board <span class="muted">(from ${ esc( days[ since ] ) })</span></h3>${ bars( byBoard( 'board_run' ), num, 12 ) }` : '' }</div></div>
+			<p class="note">Your own runs are left out of the Worker's counts and the boards'. ${ since >= 0 ? `From ${ esc( days[ since ] ) } the Worker counts every run it takes onto a board (a new best or not), and each player once a day${ since > 0 ? '; before that' : '' }` : 'Until the Worker counts every run it takes onto a board (from this version on)' }${ since === 0 ? '' : ', runs are the game\'s own count of times posted and players are those the boards show finishing (a first finish or a new best: a slower run leaves no mark there)' }. Different players: those with a first finish or a new best in the period, as the boards show them. A course (the Golden Gate's, and any later one) has a board of its own; the dailies, weeklies and monthlies are by world.</p>`;
+
+	}
+
 	// What the coins of each kind of thing buy (coins-rules.js's kinds): [ kind, its name ].
 	const COIN_KINDS = [ [ 'drive', 'Bonus Earth drives' ], [ 'look', 'Garage looks (bought early)' ], [ 'home', 'Garage upgrades' ], [ 'decor', 'Garage decorations' ], [ 'pet', 'Pets' ], [ 'wear', 'Pet wear' ], [ 'base', 'Moon base buildings' ], [ 'other', 'No longer sold' ] ];
 
@@ -1102,21 +1154,23 @@
 	}
 
 	// Visits a day as bars, play hours as a line on its own scale.
-	function dayChart( days, visits, play ) {
+	// (Or any count a day as bars and another as the line: `tip` says a day's two, `shared` draws the
+	// line on the bars' scale, for two counts of the same thing.)
+	function dayChart( days, visits, play, { tip = ( d, v, p ) => `${ d }: ${ v } visits, ${ p.toFixed( 1 ) } h played`, shared = false, label = 'Visits and play time each day' } = {} ) {
 
 		const W = 900, H = 220, L = 34, B = 22, T = 8;
-		const top = Math.max( 1, ...visits );
-		const playTop = Math.max( 0.1, ...play );
+		const top = Math.max( 1, ...visits, ...shared ? play : [] );
+		const playTop = shared ? top : Math.max( 0.1, ...play );
 		const step = ( W - L ) / days.length;
 		const y = v => T + ( H - B - T ) * ( 1 - v / top );
 		const py = v => T + ( H - B - T ) * ( 1 - v / playTop );
 		const every = Math.ceil( days.length / 10 );
-		let svg = `<svg viewBox="0 0 ${ W } ${ H }" role="img" aria-label="Visits and play time each day">`;
+		let svg = `<svg viewBox="0 0 ${ W } ${ H }" role="img" aria-label="${ esc( label ) }">`;
 		for ( const f of [ 0, 0.5, 1 ] ) svg += `<line x1="${ L }" x2="${ W }" y1="${ y( top * f ) }" y2="${ y( top * f ) }" stroke="var(--line)"/><text x="${ L - 6 }" y="${ y( top * f ) + 4 }" text-anchor="end">${ num( top * f ) }</text>`;
 		days.forEach( ( d, i ) => {
 
 			const x = L + i * step;
-			svg += `<rect x="${ x + step * 0.15 }" y="${ y( visits[ i ] ) }" width="${ step * 0.7 }" height="${ H - B - y( visits[ i ] ) }" rx="2" fill="var(--accent)"><title>${ d }: ${ visits[ i ] } visits, ${ play[ i ].toFixed( 1 ) } h played</title></rect>`;
+			svg += `<rect x="${ x + step * 0.15 }" y="${ y( visits[ i ] ) }" width="${ step * 0.7 }" height="${ H - B - y( visits[ i ] ) }" rx="2" fill="var(--accent)"><title>${ esc( tip( d, visits[ i ], play[ i ] ) ) }</title></rect>`;
 			if ( i % every === 0 ) svg += `<text x="${ x + step / 2 }" y="${ H - 6 }" text-anchor="middle">${ d.slice( 5 ) }</text>`;
 
 		} );

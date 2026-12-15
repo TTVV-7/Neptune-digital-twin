@@ -95,7 +95,7 @@ import {
 	WORLDS as CHALLENGE_WORLDS, bearingTo, checkPasses, destination, kindFor, leastTime, legMinimum, makeRoute, nextPeriod, parsePeriod, periodKindsOn, periodOf, periodsAt, PERIODS, PERIOD_KINDS, randomFrom, rankText, formatTime,
 	COURSE_ENDS, COURSE_PRIZES, FLIGHT_COURSES, courseKey, courseOf,
 } from '../src/drive-app/challenge-rules.js';
-import { GROUNDS, REPOST, TIME_GAP, challengeBoard, challengeFor, challengeGhost, challengeLink, legFaults, legFaultsOn, listChallenges, lookKey, moonFaults, moonSteep, placeIn, postTime, rankIn, rotationPick, routeFaults, steepOn } from '../worker/drive/challenges.js';
+import { GROUNDS, REPOST, TIME_GAP, boardKind, challengeBoard, challengeFor, challengeGhost, challengeLink, legFaults, legFaultsOn, listChallenges, lookKey, moonFaults, moonSteep, placeIn, postTime, rankIn, rotationPick, routeFaults, steepOn } from '../worker/drive/challenges.js';
 import { setHeights } from '../src/drive-app/moon-height.js';
 import { MOON_PLACES } from '../src/drive-app/moon-places.js';
 import { MARS_PLACES } from '../src/drive-app/mars-places.js';
@@ -7047,6 +7047,41 @@ describe( 'World Drive challenges: the rules', () => {
 
 	} );
 
+	test( 'every run taken onto a board is counted a day by its board\'s kind (board_run), and its player once a day at their first (board_player), for the admin page\'s leaderboard finishes', async () => {
+
+		const d1 = sqliteD1();
+		const { db } = d1;
+		const now = CHALLENGE_DAY;
+		const route = makeRoute( { kind: 'sprint', size: 'day', world: 'earth', place: { name: 'Arc', lat: 48.8738, lon: 2.2962, heading: 0 } }, randomFrom( new Uint8Array( 32 ).fill( 7 ) ) );
+		const { lastInsertRowid: id } = db.prepare( 'INSERT INTO challenges ( period, world, kind, place, region, route, source, starts_at, ends_at, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ? )' )
+			.run( 'day:2026-11-16', 'earth', 'sprint', 'Arc', '', JSON.stringify( route ), 'rotation', now - HOUR, now + HOUR, now - HOUR );
+		const had = globalThis.caches;
+		globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+		try {
+
+			const { id: player, secret } = sqlitePlayer( d1, 'Finisher' );
+			const visit = await makeVisit( { TURNSTILE_SECRET: PASS_SECRET }, now - HOUR, 'earth' );
+			const quick = fairRun( { world: 'earth', kind: 'sprint', route }, 9000 );
+			const slow = fairRun( { world: 'earth', kind: 'sprint', route }, 9500 );
+			const post = ( run, ms, at ) => postOver( d1, { id: player, secret, visit, challenge: Number( id ), run, ms: ms.ms, passes: ms.passes, vehicle: 'go-kart' }, at );
+			assert.equal( ( await post( 'a'.repeat( 16 ), quick, now ) ).status, 200 );
+			// A slower run later the same day: on the board as a run (not a new best), the player not again.
+			assert.equal( ( await post( 'b'.repeat( 16 ), slow, now + TIME_GAP + 1000 ) ).status, 200 );
+			await Promise.all( d1.pending );
+			const counts = db.prepare( 'SELECT metric, key, n FROM stats_daily WHERE metric LIKE \'board_%\' ORDER BY metric' ).all().map( r => [ r.metric, r.key, r.n ] );
+			assert.deepEqual( counts, [ [ 'board_player', 'all', 1 ], [ 'board_run', 'earth', 2 ] ] );
+			assert.equal( boardKind( { period: 'course:golden-gate', world: 'earth' } ), 'course:golden-gate' );
+			assert.equal( boardKind( { period: 'week:2026-11-16', world: 'moon' } ), 'moon' );
+
+		} finally {
+
+			await Promise.all( d1.pending );
+			globalThis.caches = had;
+
+		}
+
+	} );
+
 	test( 'a rank in a board\'s order: the times ahead counted by halving (the same time, who set it first; the same moment, the player\'s id), the player\'s own left out, the owner\'s the rank it would have, past RANK_MOST "1000+"', () => {
 
 		const order = [ [ 1000, 5, 'a' ], [ 1000, 7, 'c' ], [ 1000, 7, 'e' ], [ 1200, 1, 'b' ], [ 1500, 2, 'mine' ], [ 1800, 3, 'd' ] ];
@@ -7255,8 +7290,9 @@ describe( 'World Drive challenges: the rules', () => {
 			assert.deepEqual( [ firstTime.body.isNewBest, better.body.isNewBest, slower.body.isNewBest ], [ true, true, false ] );
 			// (A ghost's row has three index entries: its key, its run and its time, the last to find the
 			// slowest to let go when a challenge's ghosts are full. A player's first time on any challenge
-			// writes one row more: their first challenge finished, achievements.js.)
-			assert.ok( firstTime.written <= 17 && better.written <= 14 && slower.written <= 2, JSON.stringify( [ firstTime.written, better.written, slower.written ] ) );
+			// writes one row more: their first challenge finished, achievements.js. And each run its day's
+			// count, board_run, and a player's first of the day theirs, board_player: stats_daily's.)
+			assert.ok( firstTime.written <= 19 && better.written <= 15 && slower.written <= 3, JSON.stringify( [ firstTime.written, better.written, slower.written ] ) );
 			assert.equal( ( await raw.prepare( 'SELECT COUNT(*) AS n FROM achievements WHERE player_id = ? AND achievement = \'challenges-1\'' ).bind( 'writesPlayer0000' ).first() ).n, 1 );
 			// And what it reads, on a challenge keeping 1,240 slower ghosts: each ghost found by its key
 			// (none of the slower ones looked at), the rank in the board's order kept in the cache (the
