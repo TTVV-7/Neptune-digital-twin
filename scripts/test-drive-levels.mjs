@@ -1,6 +1,6 @@
 // npm run test:drive-levels: World Drive's levels (src/drive-app/levels.js, worker/drive/progress.js,
 // docs/world-drive.md). The curve as a simulated regular climbs it, and the unlock track as it's
-// written (every level from 2 to 50 gives something, six cars come with it and the pass's own rides
+// written (every level from 2 to 50 gives something, eight cars come with it and the pass's own rides
 // never do, a level's car locked until then unless with the pass, about half the pass's looks are
 // on it, the level-only rewards never come with the pass, every look on it is one the Garage has);
 // then the Worker under `wrangler dev` on this machine, with a throwaway D1
@@ -234,7 +234,7 @@ describe( 'Levels: the curve and the unlock track', () => {
 
 	} );
 
-	test( 'about half the pass\'s looks are on the track, by level 49; six cars are, and the pass\'s own rides never', () => {
+	test( 'about half the pass\'s looks are on the track, by level 49; eight cars are, and the pass\'s own rides never', () => {
 
 		// Every look on the track is a choice the Garage has.
 		for ( const reward of REWARDS.filter( r => r.kind === 'look' ) ) assert.ok( LISTS[ reward.part ]?.some( choice => choice.id === reward.id ), `${ reward.part } ${ reward.id }` );
@@ -260,11 +260,11 @@ describe( 'Levels: the curve and the unlock track', () => {
 			assert.ok( rewardsAt( level ).some( r => r.kind === 'title' || r.kind === 'badge' ), id );
 
 		}
-		// Six cars, from the golf cart at 5 to the formula racer at 40, each a car World Drive has and
+		// Eight cars, from the golf cart at 5 to the formula racer at 40 (a scooter and a dirt bike among them), each a car World Drive has and
 		// the leaderboard takes, with the pass too; never the pass's own (its first nine rides and
 		// its showpieces), and nothing else named after a ride.
 		const CAR_RIDES = RIDES.filter( r => DRIVE_CARS.includes( r.id ) );
-		assert.deepEqual( CAR_RIDES.map( r => [ r.level, r.id ] ), [ [ 5, 'golf-cart' ], [ 8, 'tuk-tuk' ], [ 15, 'ice-cream-van' ], [ 22, 'lawn-tractor' ], [ 30, 'retro-wedge' ], [ 40, 'formula-racer' ] ] );
+		assert.deepEqual( CAR_RIDES.map( r => [ r.level, r.id ] ), [ [ 5, 'golf-cart' ], [ 8, 'tuk-tuk' ], [ 11, 'e-scooter' ], [ 15, 'ice-cream-van' ], [ 18, 'dirt-bike' ], [ 22, 'lawn-tractor' ], [ 30, 'retro-wedge' ], [ 40, 'formula-racer' ] ] );
 		// The rest are work vehicles (works.js), never an achievement's nor the pass's alone.
 		for ( const r of RIDES.filter( r => ! DRIVE_CARS.includes( r.id ) ) ) assert.ok( WORKS_RIDES.includes( r.id ) && ! RIDE_FEATS[ r.id ] && ! WORKS.find( w => w.id === r.id ).pro, r.id );
 		const passOnly = new Set( [ ...PASS_RIDES, ...CARS.filter( car => car.pro ).map( car => car.id ) ] );

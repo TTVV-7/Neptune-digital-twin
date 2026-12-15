@@ -5313,14 +5313,14 @@ give it. A car or a work vehicle is driven from its level on (or with the pass).
 | 8 | 3,800 | **Tuk-tuk** ⭐; Title: Drifter |
 | 9 | 4,850 | Racing stripes ⭐; **Upgrade: Air control I** |
 | 10 | 6,050 | Bronze badge; Neon blue underglow ⭐; **Water truck** ⭐ (work vehicle) |
-| 11 | 7,450 | Teal paint ⭐; **Upgrade: Springs I** |
+| 11 | 7,450 | Teal paint ⭐; **Scooter** ⭐; **Upgrade: Springs I** |
 | 12 | 9,050 | Title: Street Racer; Frost boost ⭐; **Box truck** ⭐ (work vehicle) |
 | 13 | 10,750 | Pixel boost ⭐ |
 | 14 | 12,650 | Blue flame ⭐; **Backhoe** ⭐ (work vehicle) |
 | 15 | 14,850 | **Ice-cream van** ⭐; Title: Stunt Ace |
 | 16 | 17,250 | Smoke trail ⭐; **Upgrade: Engine II** |
 | 17 | 19,850 | Title: Speedster; Sky blue paint ⭐ |
-| 18 | 22,750 | Electric blue paint ⭐; **Delivery van** ⭐ (work vehicle) |
+| 18 | 22,750 | Electric blue paint ⭐; **Delivery van** ⭐ (work vehicle); **Dirt bike** ⭐ |
 | 19 | 25,850 | Title: Trickster; Gold flame ⭐ |
 | 20 | 29,250 | Silver badge; Lightning bolts ⭐; **Flatbed truck** ⭐ (work vehicle) |
 | 21 | 32,950 | Red rims ⭐; **Upgrade: Turbo II** |
@@ -5370,12 +5370,14 @@ ahooga and laser. The four level-only colours are in `paint.js`'s `SWATCHES` wit
 The cars come about as often as a regular comes back for more: the golf cart in a first session,
 the tuk-tuk within the first hour, then each a little further apart than the last (15, 22, 30,
 40), so there's always one ahead until the formula racer at about 45 hours. The odd small ones come
-first and the fast ones later. They're `ride` rewards in `REWARDS` (`rideLevel`, `rideUnlock` and
-`rideLocked` say what a ride needs); the pass gives all six with the rest of its rides.
+first and the fast ones later. Between them, two of the two-wheelers (Tom's ask, 15 December 2026):
+the scooter at 11 and the dirt bike at 18, so a free player has a scooter and a motorbike to earn.
+They're `ride` rewards in `REWARDS` (`rideLevel`, `rideUnlock` and `rideLocked` say what a ride
+needs); the pass gives all eight with the rest of its rides.
 
 ### What the Supporter Pass gives
 
-Every Garage look at once (the 41 on the track and the 47 that are the pass's alone), the six cars
+Every Garage look at once (the 41 on the track and the 47 that are the pass's alone), the eight cars
 and 13 work vehicles on the track, five work vehicles of its own (the fire engine, ambulance, school
 bus, semi truck and big excavator) and its own eleven rides, **+50% XP**; and still a ⭐ and 30 Earth drives a day
 ([below](#supporter-pass-buying-it)). Levels' own rewards (titles, badges, the level-only colours)
@@ -5383,7 +5385,7 @@ come with levels for everyone, supporters too. On the Earth the pass also brings
 rain, snow, fog and wind where you're driving. The ×1.5 is the Worker's: it looks up the pass of the
 account the player is linked to, never anything the page says.
 
-A supporter has the track's 41 pass looks and its six cars already, so for them those levels bring
+A supporter has the track's 41 pass looks and its eight cars already, so for them those levels bring
 nothing new:
 18 of their level-ups from 2 to 39 (2, 3, 5, 6, 7, 9, 11, 13, 14, 16, 18, 21, 23, 26, 28, 31, 34
 and 37). The page says so rather than "Unlocked": a level-up says "Already yours with the pass:
@@ -5579,7 +5581,7 @@ Removing a player removes their discoveries with them.
 
 `npm run test:drive-levels` (`scripts/test-drive-levels.mjs`): the curve as a simulated regular
 climbs it (printing the play to levels 2, 5, 10, 30 and 50) and the track as written (every level
-from 2 to 50 gives something, level 2 within the first drive's bonuses, its six cars (each a car
+from 2 to 50 gives something, level 2 within the first drive's bonuses, its eight cars (each a car
 the leaderboard takes, spread out from level 5) and the pass's own rides never on it, a level's car
 locked until its level unless with the pass and the pass's own whatever the level, 41 of its 88
 looks on it by level 49 and the showiest not, the later looks each where a title or a badge was
@@ -5692,8 +5694,8 @@ each (in their paint) and the badge until the pass is on.
 ### World Drive's cars
 
 Fourteen cars and five two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
-tuned in `src/drive-app/cars.js`. The muscle car is free; six come with [levels](#the-unlock-track)
-(from the golf cart at 5 to the formula racer at 40) or the pass, whichever is first; the rest only
+tuned in `src/drive-app/cars.js`. The muscle car is free; eight come with [levels](#the-unlock-track)
+(from the golf cart at 5 to the formula racer at 40, the scooter at 11 and the dirt bike at 18) or the pass, whichever is first; the rest only
 with the pass, locked like the rides above. In the picker they come after the free rides: the
 levels' cars in the order the levels bring them, then the pass's, each with its own picture. With
 twenty rides, the globe's panel has them in three rows and the pause menu in two, both scrolling
@@ -5874,7 +5876,9 @@ wheels couldn't be made to turn, and other people's concepts:
 
 ### World Drive's two-wheelers
 
-Five motorbikes and scooters, all with the pass (December 2026, at Tom's ask): imported with `--bike`,
+Five motorbikes and scooters (December 2026, at Tom's ask): the scooter and the dirt bike come with
+levels (11 and 18) or the pass, so a free player has a scooter and a motorbike to earn; the rest
+with the pass alone. All: imported with `--bike`,
 which looks for two wheels in the middle, one behind the other (`wheel-front` steering,
 `wheel-rear`). In `cars.js` each has a `bike`: how far it leans into a turn at full lock (`lean`, rad,
 the whole bike and its rider tipping about where its tyres touch the road, upright again in the air

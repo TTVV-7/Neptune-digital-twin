@@ -30,13 +30,13 @@ export const WORKS_RIDES = [
 // runs on the leaderboard without importing the models.
 export const PASS_RIDES = [ 'sports-coupe', 'monster-truck', 'city-bus', 'hovercraft', 'lunar-rover', 'flying-saucer', 'rocket-dragster', 'road-bike' ];
 
-// World Drive's own cars (cars.js, models in drive/public/cars/), by id: the muscle car is free, six
+// World Drive's own cars (cars.js, models in drive/public/cars/), by id: the muscle car is free, eight
 // come with levels (levels.js's ride rewards) or the Supporter Pass, and the rest with the pass.
 // Here too so the Worker can accept their runs, and the rooms their rides.
 export const DRIVE_CARS = [
-	'muscle-car', 'golf-cart', 'tuk-tuk', 'ice-cream-van', 'lawn-tractor', 'retro-wedge', 'formula-racer',
+	'muscle-car', 'golf-cart', 'tuk-tuk', 'e-scooter', 'ice-cream-van', 'dirt-bike', 'lawn-tractor', 'retro-wedge', 'formula-racer',
 	'neon-racer', 'night-cruiser', 'dune-buggy', 'farm-truck', 'police-cruiser', 'hypercar', 'cyber-muscle',
-	'sport-bike', 'chopper', 'dirt-bike', 'delivery-moped', 'e-scooter',
+	'sport-bike', 'chopper', 'delivery-moped',
 ];
 
 // A ride's picture: a construction ride's is drawn for World Drive into works/ (scripts/drive-car-thumbs.mjs
