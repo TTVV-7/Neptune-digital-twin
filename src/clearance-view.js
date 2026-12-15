@@ -16,6 +16,7 @@ const STALE = 400;
 // A distance shorter than this on screen (px) isn't drawn: there's no room to read it.
 const MIN_PX = 28;
 const SVG = 'http://www.w3.org/2000/svg';
+const LOCK = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><rect x="2" y="5.5" width="8" height="5.5" rx="1" fill="currentColor"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
 
 export function createClearances( { root, camera, canvas, move } ) {
 
@@ -47,12 +48,16 @@ export function createClearances( { root, camera, canvas, move } ) {
 			button.type = 'button';
 			button.className = 'clearance';
 			button.hidden = true;
+			// Its figure, and a lock to keep it (keep.js).
+			button.innerHTML = `<span class="value"></span><span class="keep" title="Keep this distance when the other moves">${ LOCK }</span>`;
 			button.addEventListener( 'pointerdown', e => e.stopPropagation() );
 			button.addEventListener( 'click', e => {
 
 				e.stopPropagation();
 				const found = shown[ Number( button.dataset.index ) ];
-				if ( found && cache?.entry ) open( cache.entry, found, button );
+				if ( ! found || ! cache?.entry ) return;
+				if ( e.target.closest( '.keep' ) ) toggleKept( cache.entry, found );
+				else open( cache.entry, found, button );
 
 			} );
 			root.append( button );
@@ -74,6 +79,23 @@ export function createClearances( { root, camera, canvas, move } ) {
 		input.hidden = false;
 		input.focus();
 		input.select();
+
+	}
+
+	// Whether `found` (a clearance of entry's) is one it keeps.
+	const isKept = ( entry, found ) => {
+
+		const kept = source?.keep?.keptOn( entry, found.side );
+		return !! kept && !! found.ref && kept.to === found.ref.id;
+
+	};
+
+	function toggleKept( entry, found ) {
+
+		const keep = source?.keep;
+		if ( ! keep || ! found.ref ) return;
+		if ( isKept( entry, found ) ) keep.setKept( entry, found.side, null );
+		else keep.setKept( entry, found.side, found.ref, Math.round( found.distance * 1000 ) / 1000 );
 
 	}
 
@@ -185,8 +207,12 @@ export function createClearances( { root, camera, canvas, move } ) {
 
 			const label = labelAt( shown.length );
 			const text = `${ found.distance.toFixed( 3 ) }`;
-			if ( label.textContent !== text ) label.textContent = text;
-			label.title = `${ found.distance.toFixed( 3 ) } m to ${ found.of }: click to type the distance`;
+			const value = label.firstChild;
+			if ( value.textContent !== text ) value.textContent = text;
+			const kept = isKept( entry, found );
+			label.classList.toggle( 'kept', kept );
+			label.lastChild.title = kept ? `Kept ${ found.distance.toFixed( 3 ) } m from ${ found.of }: click to stop keeping it` : `Keep ${ found.distance.toFixed( 3 ) } m from ${ found.of } when it moves`;
+			label.title = `${ found.distance.toFixed( 3 ) } m to ${ found.of }${ kept ? ' (kept)' : '' }: click to type the distance`;
 			label.dataset.index = String( shown.length );
 			label.dataset.side = found.side;
 			const mid = [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ];
@@ -211,7 +237,7 @@ export function createClearances( { root, camera, canvas, move } ) {
 
 		},
 		// What's shown now (for tests): [ { side, distance, of, screen } ].
-		shown: () => shown.map( ( { side, distance, of, screen } ) => ( { side, distance, of, screen: { ...screen } } ) ),
+		shown: () => shown.map( found => ( { side: found.side, distance: found.distance, of: found.of, kept: cache?.entry ? isKept( cache.entry, found ) : false, screen: { ...found.screen } } ) ),
 		get typing() {
 
 			return !! typing;

@@ -46,6 +46,8 @@ import { setUpPlanView } from './plan-view.js';
 import { setUpViewCube } from './view-cube.js';
 import { setUpSnapView } from './snap-view.js';
 import { setUpMeasureTool } from './measure-tool.js';
+import { setUpTransformTool } from './transform-tool.js';
+import { setUpKeeping } from './keep.js';
 import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
@@ -331,8 +333,15 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// An item dragged across the ground snaps to what's around it, and its handles line its turn
 		// up and show how far it is from what's beside it (precision.js).
 		sidebar.setMoveSnap( snaps );
-		sidebar.handles.setPrecision( { split: entries => snaps.startMove( entries ), on: () => snaps.on } );
+		// Distances kept from what's beside it (keep.js), locked on the clearances.
+		const keeping = setUpKeeping( models, { split: entries => snaps.startMove( entries ) } );
+		sidebar.handles.setPrecision( { split: entries => snaps.startMove( entries ), on: () => snaps.on, keep: keeping } );
+		if ( window.twin ) window.twin.keeping = keeping;
 		if ( window.twin ) window.twin.snaps = snaps;
+		// The edit tools (the selection toolbar's Precise): move, copy, rotate and mirror by picked
+		// points, arrays and offset (transform-tool.js).
+		const transform = setUpTransformTool( { camera, canvas: renderer.domElement, models, sidebar, snaps, toast } );
+		if ( window.twin ) window.twin.transform = transform;
 
 		// Features plug in here. Each gets this context and sets itself up: kinds (kinds.js),
 		// sidebar tools (sidebar.addTool), saved state (layout.registerExtra), per-frame work

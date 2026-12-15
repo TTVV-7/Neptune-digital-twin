@@ -803,3 +803,26 @@ body.driving .tool-bar {
 .handles .clearance-input.refused {
 	border-color: #ff5a4a;
 }
+
+/* A clearance's lock (keep.js): kept, it's moved to stay that far when the other moves. */
+.handles .clearance .keep {
+	display: inline-flex;
+	margin-left: 5px;
+	padding: 0 1px;
+	vertical-align: -1px;
+	opacity: 0.45;
+	cursor: pointer;
+}
+
+.handles .clearance .keep:hover {
+	opacity: 1;
+}
+
+.handles .clearance.kept {
+	border-color: #ffe14a;
+}
+
+.handles .clearance.kept .keep {
+	color: #ffe14a;
+	opacity: 1;
+}

@@ -1497,10 +1497,19 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		const pasted = verb === 'paste' ? 'pasted' : 'duplicated';
 		if ( locked ) toast( `${ locked === 1 ? '1 Pro item wasn\'t' : `${ locked } Pro items weren't` } ${ pasted }: ${ BUILD_PRO_SAYING }` );
 		if ( allowed.length === 0 ) return [];
+		// What followed another copied with it (anchor rods, a column on its footing) follows the copy.
+		return placeConfigs( pastedConfigs( allowed, middle ), verb, { said: !! locked } );
+
+	}
+
+	// New items from configs (pastedConfigs'), selected, as one step to undo. verb: 'paste',
+	// 'duplicate', or another word for the step ('copy', 'array', 'mirror': transform-tool.js).
+	async function placeConfigs( configList, verb, { said = false } = {} ) {
+
+		const pasted = verb === 'paste' ? 'pasted' : verb === 'duplicate' ? 'duplicated' : 'made';
 		cancelPlacing();
 		cancelDrawing();
-		// What followed another copied with it (anchor rods, a column on its footing) follows the copy.
-		const configs = pastedConfigs( allowed, middle ).map( config => resolveItem( config, library ) );
+		const configs = configList.map( config => resolveItem( config, library ) );
 		// Nothing is pasted onto a locked drawing layer (layers.js): copies from one go on no layer.
 		for ( const config of configs ) if ( config.layer && models.isLayerLocked( { layer: config.layer } ) ) delete config.layer;
 		const epoch = history.epoch;
@@ -1525,7 +1534,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 			undo: () => removal.redo(),
 			redo: () => removal.undo(),
 		} );
-		if ( verb === 'paste' && ! locked ) toast( `Pasted ${ itemCount( placed.length ) }` );
+		if ( verb === 'paste' && ! said ) toast( `Pasted ${ itemCount( placed.length ) }` );
 		return placed;
 
 	}
@@ -2889,6 +2898,11 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		},
 		isOpen: () => open,
+		// For the edit tools (transform-tool.js): an entry's state and params as a step keeps them,
+		// a step from `before` to now, and new items from configs as one step.
+		stateOf: entry => stateOf( entry ),
+		recordTransform: ( label, entries, before ) => recordTransform( label, entries, before ),
+		placeConfigs: ( configs, verb ) => placeConfigs( configs, verb ),
 		// Snaps for an item dragged across the ground (snap-view.js startMove, moveSnap, clear).
 		setMoveSnap: snapper => {
 

@@ -130,3 +130,83 @@ test( 'clearances inside a pit reach its walls; turned items measure along their
 	assert.deepEqual( turned, { right: 5, left: 3, front: 7, back: 11 } );
 
 } );
+
+import { linearArray, mirrorOwnPoints, mirrorPlacement, offsetOutline, polarTurns, reflectPoint, rotatePlacement, turnBetween } from '../src/precision.js';
+
+test( 'rotate about a point, and the turn between two directions', () => {
+
+	assert.deepEqual( rotatePlacement( { east: 10, north: 0, heading: 0 }, [ 0, 0 ], 90 ), { east: 0, north: - 10, heading: 90 } );
+	assert.deepEqual( rotatePlacement( { east: 1, north: 1, heading: 350 }, [ 1, 1 ], 20 ), { east: 1, north: 1, heading: 10 } );
+	assert.equal( turnBetween( [ 0, 0 ], [ 0, 5 ], [ 5, 0 ] ), 90 );
+	assert.equal( turnBetween( [ 0, 0 ], [ 0, 5 ], [ - 5, 0 ] ), - 90 );
+
+} );
+
+test( 'mirror: a point, a placement and an outline', () => {
+
+	assert.deepEqual( reflectPoint( [ 3, 1 ], [ 0, 0 ], [ 0, 10 ] ), [ - 3, 1 ] );
+	// In a north-south line, something facing north-east faces north-west.
+	assert.deepEqual( mirrorPlacement( { east: 4, north: 2, heading: 45 }, [ 0, 0 ], [ 0, 1 ] ), { east: - 4, north: 2, heading: 315 } );
+	// In an east-west line, facing north-east becomes south-east.
+	assert.deepEqual( mirrorPlacement( { east: 4, north: 2, heading: 45 }, [ 0, 0 ], [ 1, 0 ] ), { east: 4, north: - 2, heading: 135 } );
+	assert.deepEqual( mirrorOwnPoints( [ [ 0, 0 ], [ 2, 0 ], [ 2, 1, 5 ] ] ), [ [ - 2, 1, 5 ], [ - 2, 0 ], [ 0, 0 ] ] );
+
+} );
+
+test( 'arrays: a row and round a centre', () => {
+
+	assert.deepEqual( linearArray( 3, [ 2.5, 0 ] ), [ [ 2.5, 0 ], [ 5, 0 ], [ 7.5, 0 ] ] );
+	assert.deepEqual( polarTurns( 4 ), [ 90, 180, 270 ] );
+	assert.deepEqual( polarTurns( 3, 90 ), [ 45, 90 ] );
+	assert.deepEqual( polarTurns( 1 ), [] );
+
+} );
+
+test( 'offset an outline out and in, mitred at its corners', () => {
+
+	const square = [ [ 0, 0 ], [ 4, 0 ], [ 4, 4 ], [ 0, 4 ] ];
+	assert.deepEqual( offsetOutline( square, 0.5 ), [ [ - 0.5, - 0.5 ], [ 4.5, - 0.5 ], [ 4.5, 4.5 ], [ - 0.5, 4.5 ] ] );
+	// Either way round.
+	assert.deepEqual( offsetOutline( [ ...square ].reverse(), 0.5 ), [ [ - 0.5, 4.5 ], [ 4.5, 4.5 ], [ 4.5, - 0.5 ], [ - 0.5, - 0.5 ] ] );
+	assert.deepEqual( offsetOutline( square, - 1 ), [ [ 1, 1 ], [ 3, 1 ], [ 3, 3 ], [ 1, 3 ] ] );
+	assert.equal( offsetOutline( square, - 3 ), null );
+	// An L: the inside corner goes in by the same mitre.
+	const l = offsetOutline( [ [ 0, 0 ], [ 4, 0 ], [ 4, 2 ], [ 2, 2 ], [ 2, 4 ], [ 0, 4 ] ], 0.25 );
+	assert.deepEqual( l[ 3 ], [ 2.25, 2.25 ] );
+
+} );
+
+test( 'mirrorEdges: each edge goes with its mirror image', async () => {
+
+	const { mirrorEdges, mirrorOwnPoints } = await import( '../src/precision.js' );
+	const points = [ [ 0, 0 ], [ 4, 0 ], [ 4, 2 ], [ 0, 3 ] ];
+	const edges = [ 'a', 'b', 'c', 'd' ]; // a: (0,0)-(4,0), b: (4,0)-(4,2), c: (4,2)-(0,3), d: (0,3)-(0,0)
+	const mirrored = mirrorOwnPoints( points );
+	const moved = mirrorEdges( edges );
+	const key = ( p, q ) => [ p, q ].map( ( [ u, v ] ) => `${ Math.abs( u ) },${ v }` ).sort().join( '|' );
+	const before = new Map( edges.map( ( e, i ) => [ e, key( points[ i ], points[ ( i + 1 ) % 4 ] ) ] ) );
+	moved.forEach( ( e, i ) => assert.equal( key( mirrored[ i ], mirrored[ ( i + 1 ) % 4 ] ), before.get( e ) ) );
+
+} );
+
+test( 'keepMove: back to the kept distance, along its own side', async () => {
+
+	const { keepMove, keptDistance, keptList } = await import( '../src/precision.js' );
+	const box = ( e, n, w, l ) => {
+
+		const c = [ [ e - w / 2, n - l / 2 ], [ e + w / 2, n - l / 2 ], [ e + w / 2, n + l / 2 ], [ e - w / 2, n + l / 2 ] ];
+		return { points: [], segments: c.map( ( a, i ) => ( { a, b: c[ ( i + 1 ) % 4 ], ref: 'x' } ) ) };
+
+	};
+	const own = box( 0, 0, 2, 4 );
+	// Its right side (east, facing north) at 1; the target's west side at 4: 3 m.
+	assert.equal( keptDistance( own, box( 5, 0, 2, 2 ), 0, 'right' ), 3 );
+	// Kept at 2.5: half a metre east.
+	assert.deepEqual( keepMove( own, box( 5, 0, 2, 2 ), 0, { side: 'right', distance: 2.5 } ).map( v => Math.round( v * 1e6 ) / 1e6 ), [ 0.5, 0 ] );
+	// Nothing out that way: null.
+	assert.equal( keepMove( own, box( 0, 9, 2, 2 ), 0, { side: 'right', distance: 2.5 } ), null );
+	// Its front, facing east (heading 90): the target east of it.
+	assert.deepEqual( keepMove( own, box( 6, 0, 2, 2 ), 90, { side: 'front', distance: 1 } )?.map( v => Math.round( v * 1e6 ) / 1e6 ), [ 3, 0 ] );
+	assert.deepEqual( keptList( [ { to: 'i1', side: 'left', distance: 2 }, { to: 'i2', side: 'left', distance: '3.25' }, { to: '', side: 'right', distance: 1 }, { to: 'i3', side: 'up', distance: 1 }, { to: 'i4', side: 'back', distance: 0 } ] ), [ { to: 'i2', side: 'left', distance: 3.25 } ] );
+
+} );

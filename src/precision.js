@@ -376,3 +376,203 @@ function wrap90( degrees ) {
 	return ( ( degrees % 90 ) + 135 ) % 90 - 45;
 
 }
+
+// --- edit tools (transform-tool.js): move, rotate, mirror, arrays, offset ---------------------
+//
+// A placement is { east, north, heading } (heading in degrees, clockwise from north).
+
+const wrap360 = degrees => mm( ( ( degrees % 360 ) + 360 ) % 360 );
+
+// A placement turned `degrees` (clockwise, as headings go) about `pivot` ([ e, n ]).
+export function rotatePlacement( { east, north, heading }, pivot, degrees ) {
+
+	const r = degrees * Math.PI / 180;
+	const de = east - pivot[ 0 ];
+	const dn = north - pivot[ 1 ];
+	// Clockwise on plan: east goes to south.
+	return {
+		east: mm( pivot[ 0 ] + de * Math.cos( r ) + dn * Math.sin( r ) ),
+		north: mm( pivot[ 1 ] - de * Math.sin( r ) + dn * Math.cos( r ) ),
+		heading: wrap360( heading + degrees ),
+	};
+
+}
+
+// The angle (degrees, clockwise) from the way pivot -> a points to the way pivot -> b points.
+export function turnBetween( pivot, a, b ) {
+
+	const bearing = p => Math.atan2( p[ 0 ] - pivot[ 0 ], p[ 1 ] - pivot[ 1 ] ) * 180 / Math.PI;
+	let d = bearing( b ) - bearing( a );
+	d = ( ( d + 540 ) % 360 ) - 180;
+	return mm( d );
+
+}
+
+// A point reflected in the line through a and b ([ e, n ]).
+export function reflectPoint( p, a, b ) {
+
+	const dx = b[ 0 ] - a[ 0 ];
+	const dy = b[ 1 ] - a[ 1 ];
+	const length2 = dx * dx + dy * dy;
+	if ( length2 < EPSILON ) return [ ...p ];
+	const t = ( ( p[ 0 ] - a[ 0 ] ) * dx + ( p[ 1 ] - a[ 1 ] ) * dy ) / length2;
+	const foot = [ a[ 0 ] + dx * t, a[ 1 ] + dy * t ];
+	return [ mm( 2 * foot[ 0 ] - p[ 0 ] ), mm( 2 * foot[ 1 ] - p[ 1 ] ) ];
+
+}
+
+// A placement mirrored in the line through a and b: its middle reflected, and its heading too (the
+// line's bearing twice, less its heading). What it's made of is mirrored by flipping it across its
+// own front-back axis (mirrorOwnPoints), which this heading goes with.
+export function mirrorPlacement( { east, north, heading }, a, b ) {
+
+	const [ e, n ] = reflectPoint( [ east, north ], a, b );
+	const bearing = Math.atan2( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) * 180 / Math.PI;
+	return { east: e, north: n, heading: wrap360( 2 * bearing - heading ) };
+
+}
+
+// An outline's own points ([ across, along, ...rest ]) flipped across its front-back axis, kept the
+// same way round (reversed, as a flip turns it the other way); a path's (closed false) in order.
+export function mirrorOwnPoints( points, closed = true ) {
+
+	const flipped = points.map( ( [ u, v, ...rest ] ) => [ mm( - u ) + 0, v, ...rest ] );
+	// A path (a trench, a wall's line) keeps its start and end; an outline keeps going the same way round.
+	return closed ? flipped.reverse() : flipped;
+
+}
+
+// Copies in a row: `count` more after the original, each `step` ([ de, dn ]) further on. The
+// moves: [ [ de, dn ], ... ].
+export function linearArray( count, step ) {
+
+	const out = [];
+	for ( let i = 1; i <= count; i ++ ) out.push( [ mm( step[ 0 ] * i ), mm( step[ 1 ] * i ) ] );
+	return out;
+
+}
+
+// Copies round a centre: `count` in all (the original among them) spread over `angle` degrees
+// (360: evenly round, the last not on the first; less: the first and last at its ends). The turns
+// (degrees, clockwise) of the copies, the original's (0) left out.
+export function polarTurns( count, angle = 360 ) {
+
+	if ( count < 2 ) return [];
+	const full = Math.abs( Math.abs( angle ) - 360 ) < 1e-9;
+	const step = angle / ( full ? count : count - 1 );
+	const out = [];
+	for ( let i = 1; i < count; i ++ ) out.push( mm( step * i ) );
+	return out;
+
+}
+
+// An outline ([ [ x, y, ...rest ] ], either way round, not closed) moved out by `d` metres all round
+// (in for minus), each side parallel to where it was and the corners mitred: corners sharper than
+// MITRE_LIMIT times d are kept from running off by capping the mitre there. Null if it collapses
+// (an inward offset bigger than it is).
+const MITRE_LIMIT = 4;
+export function offsetOutline( points, d ) {
+
+	const n = points.length;
+	if ( n < 3 ) return null;
+	let area = 0;
+	for ( let i = 0; i < n; i ++ ) {
+
+		const [ x0, y0 ] = points[ i ];
+		const [ x1, y1 ] = points[ ( i + 1 ) % n ];
+		area += x0 * y1 - x1 * y0;
+
+	}
+
+	// Outward is to the right of each side going round anticlockwise.
+	const out = area > 0 ? 1 : - 1;
+	const normal = i => {
+
+		const [ x0, y0 ] = points[ i ];
+		const [ x1, y1 ] = points[ ( i + 1 ) % n ];
+		const len = Math.hypot( x1 - x0, y1 - y0 ) || 1;
+		return [ out * ( y1 - y0 ) / len, - out * ( x1 - x0 ) / len ];
+
+	};
+	const result = [];
+	for ( let i = 0; i < n; i ++ ) {
+
+		const a = normal( ( i - 1 + n ) % n );
+		const b = normal( i );
+		const sum = [ a[ 0 ] + b[ 0 ], a[ 1 ] + b[ 1 ] ];
+		const dot = a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ];
+		// The mitre: along the corner's bisector, 1 / cos(half the turn) times d.
+		let scale = 1 / Math.max( ( 1 + dot ) / 2, 1e-9 );
+		scale = Math.min( scale, MITRE_LIMIT * MITRE_LIMIT );
+		const [ x, y, ...rest ] = points[ i ];
+		result.push( [ mm( x + sum[ 0 ] * d * scale / 2 ), mm( y + sum[ 1 ] * d * scale / 2 ), ...rest ] );
+
+	}
+
+	// Collapsed (turned inside out): a side now runs the other way, or it's gone.
+	for ( let i = 0; i < n; i ++ ) {
+
+		const [ x0, y0 ] = points[ i ];
+		const [ x1, y1 ] = points[ ( i + 1 ) % n ];
+		const [ p0, q0 ] = result[ i ];
+		const [ p1, q1 ] = result[ ( i + 1 ) % n ];
+		if ( ( x1 - x0 ) * ( p1 - p0 ) + ( y1 - y0 ) * ( q1 - q0 ) <= 1e-9 ) return null;
+
+	}
+
+	return result;
+
+}
+
+// What's said edge by edge of a closed outline (edge i from point i to i + 1), for its mirror image
+// (mirrorOwnPoints: the points the other way round): edge i is the old edge n - 2 - i, the closing
+// edge staying the closing edge.
+export function mirrorEdges( edges ) {
+
+	const n = edges.length;
+	return edges.map( ( _, i ) => edges[ ( 2 * n - 2 - i ) % n ] );
+
+}
+
+// A kept distance (keep.js): how far to move an item so its `side` ('right' | 'left' | 'front' |
+// 'back', its own) is `distance` from `target` again. own: its sides now; target: the other's
+// ({ segments }); heading: its heading. [ de, dn ], or null (the target isn't straight out from that
+// side within reach, or they touch).
+export function keepMove( own, target, heading, { side, distance }, reach = 60 ) {
+
+	const found = clearances( own, target, heading, reach ).find( c => c.side === side );
+	if ( ! found ) return null;
+	const by = found.distance - distance;
+	return [ found.dir[ 0 ] * by, found.dir[ 1 ] * by ];
+
+}
+
+// The distance an item's `side` is from `target` now (as keepMove measures it), or null.
+export function keptDistance( own, target, heading, side, reach = 60 ) {
+
+	return clearances( own, target, heading, reach ).find( c => c.side === side )?.distance ?? null;
+
+}
+
+// A saved list of kept distances, cleaned: [ { to (an item's id), side, distance (m, > 0) } ].
+export function keptList( value ) {
+
+	if ( ! Array.isArray( value ) ) return [];
+	const sides = [ 'right', 'left', 'front', 'back' ];
+	const out = [];
+	for ( const k of value ) {
+
+		if ( ! k || typeof k.to !== 'string' || ! k.to || ! sides.includes( k.side ) ) continue;
+		const distance = Number( k.distance );
+		if ( ! Number.isFinite( distance ) || distance <= 0 || distance > 1000 ) continue;
+		// One a side.
+		const i = out.findIndex( o => o.side === k.side );
+		const kept = { to: k.to, side: k.side, distance: Math.round( distance * 1000 ) / 1000 };
+		if ( i >= 0 ) out[ i ] = kept;
+		else out.push( kept );
+
+	}
+
+	return out;
+
+}

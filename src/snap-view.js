@@ -346,7 +346,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 	// or null), drawing its marker and tooltip; or null (nothing in reach, snaps off, or Ctrl held),
 	// with the marker taken away. from: the last point picked ({ east, north }), for a
 	// perpendicular; at: what's under the pointer if the caller has it already ({ east, north, up });
-	// skip: a placed item not to snap to (a markup whose dot is being dragged).
+	// skip: a placed item not to snap to (a markup whose dot is being dragged), or a list of them.
 	// levels: in 3D, a point on an item's side or top at the level of the box it's on (the Measure
 	// tool's: a pedestal's top corner at its top, not on the ground under it).
 	function snap( e, { from = null, at = null, skip = null, levels = false } = {} ) {
@@ -362,7 +362,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		if ( gridOn ) modes.push( 'grid' );
 		const step = gridOn ? gridSteps( getPlanView().metresPerPixel() ).minor : null;
 		const all = gather();
-		const candidates = skip ? { points: all.points.filter( p => p.ref !== skip ), segments: all.segments.filter( s => s.ref !== skip ) } : all;
+		const candidates = skipped( all, skip );
 		const found = nearestSnap( candidates, [ pointer.east, pointer.north ], reach, { modes, from: from ? [ from.east, from.north ] : null, grid: step } );
 		if ( ! found ) return clear();
 		const [ east, north ] = found.at;
@@ -375,6 +375,15 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 	}
 
+	// The candidates without those of `skip` (an item, or a list or Set of them).
+	function skipped( all, skip ) {
+
+		if ( ! skip ) return all;
+		const out = skip instanceof Set ? skip : new Set( [ skip ].flat() );
+		return { points: all.points.filter( p => ! out.has( p.ref ) ), segments: all.segments.filter( s => ! out.has( s.ref ) ) };
+
+	}
+
 	// An elevation's snap: as snap(), in the view's own terms.
 	function snapSeen( side, pointer, { from, skip, gridOn } ) {
 
@@ -382,7 +391,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		const reach = SNAP_PX * getPlanView().metresPerPixel();
 		const modes = on ? OBJECT_KINDS.filter( kind => ! off.has( kind ) ) : [];
 		const all = gatherSeen( side );
-		const candidates = skip ? { points: all.points.filter( p => p.ref !== skip ), segments: all.segments.filter( s => s.ref !== skip ) } : all;
+		const candidates = skipped( all, skip );
 		const [ a, b, d ] = toView( basis, [ pointer.east, pointer.north, pointer.up ?? 0 ] );
 		const last = from ? toView( basis, [ from.east, from.north, from.up ?? 0 ] ) : null;
 		let found = modes.length ? nearestSnap( candidates, [ a, b ], reach, { modes, from: last ? [ last[ 0 ], last[ 1 ] ] : null } ) : null;
@@ -526,11 +535,14 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 	}
 
+	// Other tools that keep the marker while they're on (transform-tool.js): functions, true while on.
+	const keepers = [];
+
 	// The marker goes when the tool (or the drag of a dot) that asked for it ends.
 	function update() {
 
 		const sidebar = getSidebar?.();
-		if ( marked && ! sidebar?.getTool()?.snaps && ! sidebar?.handles?.busy && ! sidebar?.moving ) clear();
+		if ( marked && ! sidebar?.getTool()?.snaps && ! sidebar?.handles?.busy && ! sidebar?.moving && ! keepers.some( fn => fn() ) ) clear();
 
 	}
 
@@ -683,6 +695,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		startMove,
 		moveSnap,
 		groundUp,
+		keepMarkerWhile: fn => keepers.push( fn ),
 		// The row the magnet button is in, for the Measure tool's button.
 		bar: group,
 		get on() {

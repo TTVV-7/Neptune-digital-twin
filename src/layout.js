@@ -136,6 +136,8 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 	models.addEventListener( 'phases', save );
 	// An item given an id (models.idOf) saves it.
 	models.addEventListener( 'id', save );
+	// A distance kept from another item (keep.js): saved with it.
+	models.addEventListener( 'keep', save );
 	window.addEventListener( 'pagehide', flush );
 	document.addEventListener( 'visibilitychange', () => {
 
