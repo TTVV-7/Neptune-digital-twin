@@ -755,3 +755,51 @@ body.driving .tool-bar {
 .selection-toolbar .row button > span {
 	display: none;
 }
+
+/* Distances to what's beside the selected item (clearance-view.js), Revit's temporary dimensions. */
+.handles .clearance-lines {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	overflow: visible;
+}
+
+.handles .clearance-lines line {
+	stroke: #38d9ff;
+	stroke-width: 1.5;
+	filter: drop-shadow( 0 0 1px rgba( 0, 0, 0, 0.9 ) );
+}
+
+.handles .clearance,
+.handles .clearance-input {
+	position: absolute;
+	left: 0;
+	top: 0;
+	z-index: 1;
+	padding: 1px 6px;
+	border: 1px solid rgba( 56, 217, 255, 0.7 );
+	border-radius: 4px;
+	background: rgba( 16, 22, 28, 0.88 );
+	color: #fff;
+	font: 500 11px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	pointer-events: auto;
+	cursor: text;
+}
+
+.handles .clearance:hover {
+	border-color: #38d9ff;
+	background: rgba( 20, 60, 80, 0.95 );
+}
+
+.handles .clearance-input {
+	width: 64px;
+	transform-origin: 0 0;
+}
+
+.handles .clearance-input.refused {
+	border-color: #ff5a4a;
+}

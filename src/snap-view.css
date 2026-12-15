@@ -116,3 +116,46 @@ body.driving #snap-tools,
 body.driving #snap-marker {
 	display: none;
 }
+
+/* A dragged item's guides to what it's lined up with (snap-view.js moveSnap). */
+#snap-guides {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 20;
+	pointer-events: none;
+	overflow: visible;
+}
+
+#snap-guides line {
+	stroke: #ffe14a;
+	stroke-width: 1.5;
+	stroke-dasharray: 6 4;
+	filter: drop-shadow( 0 0 1px rgba( 0, 0, 0, 0.9 ) );
+}
+
+body.driving #snap-guides {
+	display: none;
+}
+
+/* How far a dragged item has gone, by the pointer (sidebar.js). */
+#move-readout {
+	position: fixed;
+	left: 0;
+	top: 0;
+	z-index: 22;
+	padding: 3px 8px;
+	border-radius: 6px;
+	background: var( --panel, rgba( 16, 22, 28, 0.92 ) );
+	box-shadow: 0 1px 4px rgba( 0, 0, 0, 0.4 );
+	color: var( --text, #fff );
+	font: 12px/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif;
+	font-variant-numeric: tabular-nums;
+	white-space: pre;
+	pointer-events: none;
+}
+
+body.driving #move-readout {
+	display: none;
+}

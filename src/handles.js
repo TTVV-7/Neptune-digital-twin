@@ -11,6 +11,8 @@ import { alongArrow, parseTyped, standsOn } from './lift.js';
 import { nearestFace, outlineFaces, pushEdge, pushRect, rectFaces, snapAlong } from './faces.js';
 import { ERRORS, edgeLabelPlacement, edgeLength, interiorAngle, movePoint, ownToSite, recentre, setEdgeLength, setInteriorAngle, siteToOwn } from './polygon-edit.js';
 import { setFromView, worldPerPixel as metresPerPixel } from './view-ray.js';
+import { alignHeading, bearingOf, sidesNear, typedHeading } from './precision.js';
+import { createClearances } from './clearance-view.js';
 
 // On-map handles for the selected item (sidebar.js): a ring round its footprint with a knob in
 // front of it to turn it, and for areas (kinds with `resize`, see kinds.js) squares on the corners
@@ -57,6 +59,10 @@ const NOTICE_TIME = 1600;
 const MIN_PER_METRE = 16;
 // Shift snaps the knob to this many degrees; otherwise it turns in whole degrees.
 const TURN_SNAP = 15;
+// A turn within this many degrees of bringing a side square or parallel to one near it snaps there
+// (Alt doesn't), and looks for sides within TURN_ALIGN_REACH metres of its own reach.
+const TURN_ALIGN = 2;
+const TURN_ALIGN_REACH = 15;
 // Kinds that are quick to rebuild follow a handle at most this often (ms).
 const LIVE_INTERVAL = 100;
 // Handles closer than this on screen (pixels) would be hard to tell apart, so some step aside:
@@ -114,8 +120,8 @@ const UP = new Vector3( 0, 1, 0 );
 // arrows and the turning ring, Push/Pull the grips, faces, tops, points and lengths. 'all' shows
 // every one, as before there were tools.
 export const TOOL_HANDLES = {
-	select: [],
-	move: [ 'turn', 'axis', 'raise' ],
+	select: [ 'clearance' ],
+	move: [ 'turn', 'axis', 'raise', 'clearance' ],
 	push: [ 'corner', 'edge', 'radius', 'depth', 'face', 'top', 'point', 'insert', 'dimension' ],
 	measure: [],
 };
@@ -144,6 +150,9 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	const applyTo = entry => entry.apply ? entry.apply() : models.apply( entry );
 	// Object snaps for a dragged point (setSnapPoint), or none.
 	let snapPoint = null;
+	// What's around the selected item, for lining a turn up and its clearances (setPrecision):
+	// { split( entries ) -> { own, others }, on() }, or none.
+	let precision = null;
 
 	const root = document.createElement( 'div' );
 	root.className = 'handles';
@@ -154,6 +163,17 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	label.className = 'handle-label';
 	label.hidden = true;
 	root.append( label );
+	// Revit-style distances to what's beside the selected item (clearance-view.js): a click on one
+	// types it, moving the item as one step.
+	const clearances = createClearances( { root, camera, canvas, move: ( entry, [ de, dn ] ) => {
+
+		onPress( entry );
+		entry.state.east = round3( entry.state.east + de );
+		entry.state.north = round3( entry.state.north + dn );
+		applyTo( entry );
+		onEnd( entry );
+
+	} } );
 
 	const handles = [
 		{ type: 'turn', className: 'knob', html: TURN_ICON, title: 'Drag to turn it. Shift snaps to 15°' },
@@ -300,6 +320,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	valueBox.hidden = true;
 	valueBox.innerHTML = '<span></span><input inputmode="decimal"><span>m</span>';
 	const valueWord = valueBox.querySelector( 'span' );
+	const valueUnit = valueBox.querySelector( 'span:last-child' );
 	const valueInput = valueBox.querySelector( 'input' );
 	root.append( valueBox );
 	let valueTyping = null;
@@ -344,6 +365,13 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		};
 		if ( handle.type !== 'raise' ) onPress( target );
 		if ( handle.type === 'depth' || handle.type === 'raise' ) measureDepthDrag( drag );
+		if ( handle.type === 'turn' ) {
+
+			closeValue();
+			drag.typed = '';
+			drag.align = turnAlign( target );
+
+		}
 		if ( isArrow( handle ) ) {
 
 			closeValue();
@@ -450,10 +478,18 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 		if ( handle.type === 'turn' ) {
 
-			// Its front points at the pointer.
+			// Its front points at the pointer. A click (no further than a slip) opens a box to type
+			// the heading instead; a number typed while turning stands rather than the pointer.
+			const slop = e.pointerType === 'touch' ? TOUCH_SLOP : CLICK_SLOP;
+			if ( ! drag.moved && Math.hypot( e.clientX - drag.press.x, e.clientY - drag.press.y ) < slop ) return;
+			drag.moved = true;
+			drag.pointer = { clientX: e.clientX, clientY: e.clientY };
+			if ( drag.typed ) return;
 			if ( Math.hypot( de, dn ) < 1e-3 ) return;
 			const raw = Math.atan2( de, dn ) / DEG;
-			const heading = ( ( e.shiftKey ? Math.round( raw / TURN_SNAP ) * TURN_SNAP : Math.round( raw ) ) + 360 ) % 360;
+			// A side brought square or parallel to one near it (not with Shift's 15° steps, or Alt).
+			const aligned = ! e.shiftKey && ! e.altKey && drag.align ? alignHeading( raw, start.heading, drag.align.own, drag.align.others, TURN_ALIGN ) : null;
+			const heading = aligned ? aligned.heading : ( ( e.shiftKey ? Math.round( raw / TURN_SNAP ) * TURN_SNAP : Math.round( raw ) ) + 360 ) % 360;
 			if ( heading !== entry.state.heading ) {
 
 				entry.state.heading = heading;
@@ -461,7 +497,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 			}
 
-			showLabel( e, `${ heading }°` );
+			showLabel( e, `${ headingText( heading ) }${ aligned ? ` · square to ${ aligned.of }` : '' } · type an angle` );
 			return;
 
 		}
@@ -556,7 +592,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 		}
 
-		if ( isArrow( handle ) && ! moved && ! drag.typed ) {
+		if ( ( isArrow( handle ) || handle.type === 'turn' ) && ! moved && ! drag.typed ) {
 
 			end();
 			onEnd( entry );
@@ -1117,6 +1153,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	// that (a distance; for push/pull, the height) and lets go, Esc puts it back.
 	window.addEventListener( 'keydown', e => {
 
+		if ( drag?.handle.type === 'turn' ) return turnKey( e );
 		if ( ! drag || ! isArrow( drag.handle ) ) return;
 		const at = drag.pointer ?? { clientX: drag.press.x, clientY: drag.press.y };
 		if ( e.key === 'Escape' ) {
@@ -1178,10 +1215,92 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 	}, { capture: true } );
 
+	// A key while the knob is held: a heading typed ("90", or "+15" / "-15" to turn by that much)
+	// turns it there as it's typed; Enter keeps it and lets go, Esc puts it back.
+	function turnKey( e ) {
+
+		const at = drag.pointer ?? { clientX: drag.press.x, clientY: drag.press.y };
+		if ( e.key === 'Escape' ) {
+
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			cancel();
+			return;
+
+		}
+
+		if ( e.key === 'Enter' ) {
+
+			if ( ! drag.typed ) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			if ( ! Number.isFinite( typedHeading( drag.typed, drag.start.heading ) ) ) return;
+			const { entry } = drag;
+			end();
+			onEnd( entry );
+			return;
+
+		}
+
+		let typed = drag.typed;
+		if ( e.key === 'Backspace' ) typed = typed.slice( 0, - 1 );
+		else if ( /^[0-9.,+-]$/.test( e.key ) ) typed += e.key;
+		else return;
+		e.preventDefault();
+		e.stopImmediatePropagation();
+		drag.typed = typed;
+		drag.moved = true;
+		const heading = typedHeading( typed, drag.start.heading );
+		if ( Number.isFinite( heading ) && heading !== drag.entry.state.heading ) {
+
+			drag.entry.state.heading = heading;
+			applyTo( drag.entry );
+
+		}
+
+		showLabel( at, `${ headingText( drag.entry.state.heading ) } · typed ${ typed }°, Enter` );
+
+	}
+
+	// The sides a turn of `entry` lines up with: its own sides' bearings and those of what's near
+	// (precision.js), or null with snaps off or nothing near.
+	function turnAlign( entry ) {
+
+		if ( ! precision?.on() ) return null;
+		const entries = entry.group ? entry.members : [ entry ];
+		const { own, others } = precision.split( entries );
+		if ( ! own.segments.length ) return null;
+		const pts = own.segments.flatMap( s => [ s.a, s.b ] );
+		const mid = [ pts.reduce( ( t, p ) => t + p[ 0 ], 0 ) / pts.length, pts.reduce( ( t, p ) => t + p[ 1 ], 0 ) / pts.length ];
+		const reach = Math.max( ...pts.map( p => Math.hypot( p[ 0 ] - mid[ 0 ], p[ 1 ] - mid[ 1 ] ) ) );
+		const near = sidesNear( others, mid, reach + TURN_ALIGN_REACH );
+		if ( ! near.length ) return null;
+		const ownBearings = [ ...new Set( own.segments.filter( s => Math.hypot( s.b[ 0 ] - s.a[ 0 ], s.b[ 1 ] - s.a[ 1 ] ) > 0.05 ).map( s => Math.round( bearingOf( s.a, s.b ) * 100 ) / 100 ) ) ];
+		return { own: ownBearings, others: near };
+
+	}
+
 	// After a click on an arrow: a box by it to type how far to move (or, for push/pull, the height).
 	function openValue( entry, handle ) {
 
 		valueTyping = { entry, handle };
+		if ( handle.type === 'turn' ) {
+
+			valueWord.textContent = 'heading';
+			valueUnit.textContent = '°';
+			valueInput.value = headingText( entry.state.heading ).replace( '°', '' );
+			valueInput.placeholder = '';
+			valueInput.title = 'The way its front faces, degrees clockwise from north (0 to 360), or +15 / -15 to turn it by that much. Enter to turn it, Esc to leave it';
+			valueInput.classList.remove( 'refused' );
+			valueBox.hidden = false;
+			placeValue();
+			valueInput.focus();
+			valueInput.select();
+			return;
+
+		}
+
+		valueUnit.textContent = 'm';
 		const { short } = AXES[ handle.axis ] ?? {};
 		const levels = levelsOf( entry );
 		valueWord.textContent = handle.type === 'top' ? 'height' : handle.type === 'face' ? ( picked3d?.kind === 'bottom' ? 'lower by' : 'push out' ) : `move ${ short }`;
@@ -1228,6 +1347,25 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		if ( e.key !== 'Enter' || ! valueTyping ) return;
 		e.preventDefault();
 		const { entry, handle } = valueTyping;
+		if ( handle.type === 'turn' ) {
+
+			const heading = typedHeading( valueInput.value, entry.state.heading );
+			if ( ! Number.isFinite( heading ) ) {
+
+				valueInput.classList.add( 'refused' );
+				return;
+
+			}
+
+			onPress( entry );
+			entry.state.heading = heading;
+			applyTo( entry );
+			onEnd( entry );
+			closeValue();
+			return;
+
+		}
+
 		const value = parseTyped( valueInput.value );
 		const kind = getKind( entry.kind );
 		const levels = levelsOf( entry );
@@ -1484,7 +1622,15 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		target = entry;
 		root.hidden = ! entry;
 		for ( const line of lines ) line.visible = false;
-		if ( ! entry ) return;
+		if ( ! entry ) {
+
+			clearances.update( null );
+			return;
+
+		}
+
+		// Not while a handle is held, or in Push/Pull (where the edges' lengths are).
+		clearances.update( drag || ! allowed( 'clearance' ) ? null : entry, box.min.y );
 
 		const kind = getKind( entry.kind );
 		const { east, north, heading, params } = drag?.draft ?? { ...entry.state, params: entry.params };
@@ -1924,6 +2070,16 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			snapPoint = fn;
 
 		},
+		// What's around the selected item, for lining a turn up and its clearances (precision.js):
+		// { split( entries ) -> { own, others }, on() } (snap-view.js, set once it's up).
+		setPrecision( source ) {
+
+			precision = source;
+			clearances.setSource( source );
+
+		},
+		// The clearances shown now: [ { side, distance, of, screen } ] (for tests).
+		clearances: () => clearances.shown(),
 		// The point picked out (a click on a flatten area's), as { index }, or null (for tests).
 		get picked() {
 
@@ -2084,5 +2240,12 @@ function round( value ) {
 function round3( value ) {
 
 	return Math.round( value * 1000 ) / 1000;
+
+}
+
+// A heading as written: whole degrees as they are, else to a hundredth ("32.5°").
+function headingText( heading ) {
+
+	return `${ Number.isInteger( heading ) ? heading : Math.round( heading * 100 ) / 100 }°`;
 
 }

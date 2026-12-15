@@ -328,6 +328,10 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		updates.push( () => snaps.update() );
 		// A markup's dot dragged snaps too (not to the markup itself).
 		sidebar.handles.setSnapPoint( ( e, entry ) => snaps.snap( e, { skip: entry } ) );
+		// An item dragged across the ground snaps to what's around it, and its handles line its turn
+		// up and show how far it is from what's beside it (precision.js).
+		sidebar.setMoveSnap( snaps );
+		sidebar.handles.setPrecision( { split: entries => snaps.startMove( entries ), on: () => snaps.on } );
 		if ( window.twin ) window.twin.snaps = snaps;
 
 		// Features plug in here. Each gets this context and sets itself up: kinds (kinds.js),

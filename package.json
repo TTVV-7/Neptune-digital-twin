@@ -86,6 +86,8 @@
     "test:drafting-ui": "node --test scripts/test-drafting-ui.mjs",
     "test:snaps": "node --test scripts/test-snaps.mjs",
     "test:snaps-ui": "node --test scripts/test-snaps-ui.mjs",
+    "test:precision": "node --test scripts/test-precision.mjs",
+    "test:precision-ui": "node --test scripts/test-precision-ui.mjs",
     "test:measure": "node --test scripts/test-measure.mjs",
     "test:cad-layers": "node --test scripts/test-cad-layers.mjs",
     "test:dxf": "node --test scripts/test-dxf.mjs",
