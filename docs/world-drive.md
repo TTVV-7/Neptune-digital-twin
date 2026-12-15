@@ -2970,6 +2970,38 @@ a little at night; by day it only catches the brightest highlights (the threshol
 - Off on a software GPU, and when "Camera effects" is off. Dev-only seam:
   `window.worldDriveGlowTest = { force: true }`. Test: `npm run test:drive-glow-ui`.
 
+### Contact shading (since 2026-12-15)
+
+With the glow, an N8AO (ISC) ambient-occlusion pass (`N8AOPostPass`) runs right after the world's drawn,
+before the rush and the bloom: creases where things meet go darker (under a car and round its wheels, a
+building's foot on the street, a lander's legs in the dust), so nothing looks pasted on. Settings are
+`AO` in `screen-fx.js`: world-space radius ~2 m, half resolution always, the "Low" preset on a computer
+and "Performance" (8 samples) on a touch screen. It reads the log depth buffer as such, and
+`gammaCorrection` is off because the composer's buffers are sRGB as written. Same switch, same lazy
+moment as the glow (its own chunk, ~107 kB gzipped, most of it N8AO's denoiser weights). Dev seam:
+`window.worldDriveGlowTest = { force: true, ao: false }` keeps it off. Pictures:
+`node scripts/shots-contact-shading.mjs <folder> <world> "<spot>"`.
+
+### Particles (three.quarks, since 2026-12-15)
+
+`src/drive-app/quarks-fx.js` wraps three.quarks (MIT): one `BatchedRenderer` in the scene, every system
+drawn in a batch. It's a lazy chunk (~39 kB gzipped) fetched the first time the Moon or Mars is driven;
+the Earth never loads it. Systems: Mars's dust devils get debris whirled round their foot and lifted up
+the column (`devilDebris`, one per drawn devil, paused while its slot is empty); the Moon's meteorite
+strikes throw molten droplets with glowing trails that fall back at the Moon's gravity
+(`strikeSparks`, made when a strike's first seen in its first second, removed once burnt out). Rates
+and caps are times the effects' detail (0.6 on a touch screen). The boost's flame, smoke and fire stay
+`drive-fx.js`'s Blender-made look. Pictures: `node scripts/shots-particles.mjs <folder> [mars] [moon]`.
+
+### Model sizes (since 2026-12-15)
+
+`node scripts/pack-models.mjs` re-encodes every GLB under `drive/public/{cars,rides,garages,ride}` with
+meshopt's filters (level 'high': octahedral normals in the same int8 layout as before) and simplifies
+any mesh over 160k triangles (the hi3D garages were ~690k). Run it after adding or remaking a model.
+KTX2 textures were tried and dropped: ETC1S/UASTC made every car bigger to download than its WebP
+textures. `drive/public/_headers` keeps built `/assets/*` for a year (hashed names) and models an hour,
+then stale-while-revalidate for a week.
+
 ## Walls: slide, or Trick mode
 
 Walls slide you along them by default (`drive.js`'s `walls: 'slide'`): met at an angle, the car

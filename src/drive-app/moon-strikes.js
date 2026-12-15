@@ -137,7 +137,7 @@ function ejectaMaterial( colour ) {
 
 // bodyOf( id ); blocked( lat, lon ): no strike there (your Moon base, the landers); dustColour( id );
 // detail(); still(); challengeRunning(); onReach( strike ); chip; pause; now().
-export function createMoonStrikes( { bodyOf, blocked = () => false, dustColour = () => 0xcfc8bc, detail = () => 1, still = () => false, challengeRunning = () => false, onReach = () => {}, chip = null, pause = null, now = () => Date.now() } ) {
+export function createMoonStrikes( { bodyOf, blocked = () => false, dustColour = () => 0xcfc8bc, detail = () => 1, still = () => false, challengeRunning = () => false, onReach = () => {}, chip = null, pause = null, now = () => Date.now(), particles = null } ) {
 
 	let world = null;
 	let on = wanted();
@@ -216,6 +216,7 @@ export function createMoonStrikes( { bodyOf, blocked = () => false, dustColour =
 		}
 
 		since = LOOK;
+		particles?.load();
 
 	}
 
@@ -223,6 +224,7 @@ export function createMoonStrikes( { bodyOf, blocked = () => false, dustColour =
 
 		for ( const s of slots ) {
 
+			if ( s.sparks ) particles.remove( s.sparks.system );
 			s.root.removeFromParent();
 			s.ejecta.material.dispose();
 			s.flash.material.dispose();
@@ -282,6 +284,24 @@ export function createMoonStrikes( { bodyOf, blocked = () => false, dustColour =
 			s.root.visible = true;
 			placeOn( body, strike.lat, strike.lon, s.root );
 			const age = strike.age;
+			// Molten droplets with the flash (quarks-fx.js): thrown once, when a strike's first seen
+			// within its first second; taken away once they've burnt out.
+			if ( s.sparks && ( s.sparks.id !== strike.id || age > s.sparks.done ) ) {
+
+				particles.remove( s.sparks.system );
+				s.sparks = null;
+
+			}
+
+			if ( ! s.sparks && s.sparked !== strike.id && age < 1 && ! still() && particles?.loaded ) {
+
+				s.root.updateMatrixWorld( true );
+				const made = particles.strikeSparks( s.root, { size: strike.size, gravity: G } );
+				if ( made ) s.sparks = { ...made, id: strike.id };
+				s.sparked = strike.id;
+
+			}
+
 			// The flash: a few tenths of a second, seen from km off.
 			const flash = still() ? 0 : Math.max( 0, 1 - age / 0.6 ) ** 2;
 			s.flash.visible = flash > 0.01;

@@ -8,6 +8,9 @@
 // ?what=<name> (see BUILDS), ?view=<distance>,<height>,<turn degrees>, ?ground=moon|grey.
 import * as THREE from 'three';
 import { BUILDS } from './builds.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+const glb = async url => ( await new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( url ) ).scene;
 
 const params = new URLSearchParams( location.search );
 const what = params.get( 'what' );
@@ -38,7 +41,8 @@ sun.position.multiplyScalar( Math.max( 1, reach / 30 ) );
 sun.shadow.bias = - 0.0004;
 scene.add( sun, new THREE.HemisphereLight( 0xbfd4ee, 0x5a5348, moon ? 0.5 : 1.1 ) );
 
-const model = await BUILDS[ what ]();
+// ?what=/some/file.glb shows a packed model as it is (scripts/pack-models.mjs before/afters).
+const model = what.endsWith( '.glb' ) ? await glb( what ) : await BUILDS[ what ]();
 model.traverse( o => { if ( o.isMesh ) { o.castShadow = true; o.receiveShadow = true; } } );
 scene.add( model );
 model.updateMatrixWorld( true );
