@@ -703,9 +703,15 @@ only the sky's light shut out under the body; the sun casts the real shadow:
   bluer, times the time of day (none at night) and the live weather (`weather.direct`: none under
   a cloud's shadow or overcast).
 - **The car in the shade** (main.js's `sunShadows`): Google's tiles are photographed with their
-  shadows in them, so a car driven into a building's shade kept the full sun. Every 0.12 s one ray
-  goes from the car toward the sun (220 m, Google's tiles only); blocked, the sun's light on the car
-  eases down to 22% (the sky's stays) and its own sun shadow goes.
+  shadows in them, so a car driven into a building's shade kept the full sun. Every 0.12 s three
+  rays go toward the sun from across the car (220 m, Google's tiles only); the share blocked is how
+  much it's in the shade: the sun's light on the car eases down to 22% (the sky's stays) and its own
+  sun shadow goes. (One ray, before 2026-12-15, flickered it under trees and cables.)
+- **On foot** (since 2026-12-15) the figure and the ride parked by it cast it together (one left out
+  if they're over 25 m apart), and the shade's looked for where the figure is.
+- **How far it reaches**: out to where the penumbra is as wide as what casts it (about a third of
+  its size, over the sun's 0.0093 rad: some 200 m for a car), fading from 30% of that. Before
+  2026-12-15 it stayed dark out to 1.6 km, so a low sun laid car-shaped blots on far hillsides.
 
 With **Camera effects** on: the view widens with speed, by up to 7° (from 40 km/h, all of it by
 220 km/h; overdrive's widening on top), and a faint buzz runs through the chase view on the road,
