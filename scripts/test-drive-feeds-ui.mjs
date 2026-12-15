@@ -84,7 +84,15 @@ async function drivingPage( { supporter = true } = {} ) {
 
 }
 
-const chips = page => page.evaluate( () => [ ...document.querySelectorAll( '#drive-ui .feed-chips span' ) ].map( s => s.hidden ? null : s.textContent ) );
+// The sea's chip and the planes' (by class: the tide's and the sea ice's came between them, PR 145),
+// then the rest in the page's order.
+const chips = page => page.evaluate( () => {
+
+	const all = [ ...document.querySelectorAll( '#drive-ui .feed-chips span' ) ];
+	const first = [ all.find( s => s.classList.contains( 'sea-chip' ) ), all.find( s => s.classList.contains( 'planes-chip' ) ) ];
+	return [ ...first, ...all.filter( s => ! first.includes( s ) ) ].map( s => s.hidden ? null : s.textContent );
+
+} );
 const shot = ( page, name ) => SHOTS ? page.screenshot( { path: join( SHOTS, `${ name }.png` ) } ) : null;
 
 async function setSwitch( page, on ) {
@@ -166,7 +174,8 @@ describe( 'World Drive: live planes and waves', () => {
 		assert.equal( ( await chips( page ) )[ 0 ], '🌊 2.1 m waves from the WNW, every 17 s' );
 		// (The waves ease in over a few seconds of the page's time: slow under a software renderer.)
 		await page.waitForFunction( () => window.drive.liveWaves.settled, null, { timeout: 60000 } );
-		// Rays straight down at the surface meet it where the waves have it, and it moves.
+		// Rays straight down at the surface meet it where the waves (and the real tide, tides.js) have
+		// it, and it moves.
 		const heights = [];
 		for ( let i = 0; i < 4; i ++ ) {
 
@@ -178,7 +187,7 @@ describe( 'World Drive: live planes and waves', () => {
 				driver.raycaster.set( origin, down );
 				driver.raycaster.far = 5000;
 				const hit = driver.raycaster.intersectObject( sea.mesh, false )[ 0 ];
-				return { hit: hit?.point.y ?? null, wave: liveWaves.heightAt( - driver.east + 20, driver.north + 20 ), flat: sea.mesh.geometry.attributes.position.getY( 0 ) };
+				return { hit: hit?.point.y ?? null, wave: liveWaves.heightAt( - driver.east + 20, driver.north + 20 ), flat: sea.mesh.geometry.attributes.position.getY( 0 ) + sea.tide };
 
 			} ) );
 			await page.waitForTimeout( 1500 );

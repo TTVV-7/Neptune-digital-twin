@@ -36,6 +36,7 @@ import { contactDetails } from '../drive/site/legal.js';
 import { linkedPlace, SPOTS } from '../src/drive-app/places.js';
 import { SPOTS_ON } from '../src/drive-app/world-places.js';
 import { OFF_EARTH, onWorld, OnWorld, TheWorld } from '../src/drive-app/worlds.js';
+import { ORRERY_FIRST } from '../src/drive-app/orrery-first.js';
 
 const require = createRequire( import.meta.url );
 const ROOT = join( dirname( fileURLToPath( import.meta.url ) ), '..' );
@@ -657,7 +658,7 @@ describe( 'what search engines read', () => {
 		// policy, Google's, Stripe's and Canada's privacy commissioner's pages. (Build's library pages
 		// credit their models' makers, test-build-seo.mjs checks those.)
 		const outside = new Set( pages.filter( page => ! page.path.startsWith( '/build/library/' ) ).flatMap( ( { html } ) => linksOf( html ) ).filter( href => /^https?:/.test( href ) && ! href.startsWith( SITE ) ) );
-		assert.deepEqual( [ ...outside ].sort(), [ 'https://adsb.lol', 'https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_dem_300m', 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m', 'https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m', 'https://celestrak.org', 'https://earthquake.usgs.gov/earthquakes/feed/', 'https://firms.modaps.eosdis.nasa.gov', 'https://github.com/shashwatak/satellite-js', 'https://opendatacommons.org/licenses/odbl/1-0/', 'https://planetarymaps.usgs.gov/mosaic/', 'https://policies.google.com/technologies/partner-sites', 'https://sbmt.jhuapl.edu/', 'https://ssd.jpl.nasa.gov/horizons/', 'https://stripe.com/privacy', 'https://svs.gsfc.nasa.gov/4720/', 'https://svs.gsfc.nasa.gov/4851/', 'https://thespacedevs.com/llapi', 'https://www.instagram.com/printyours.ca/', 'https://www.nhc.noaa.gov', 'https://www.openstreetmap.org/copyright', 'https://www.pacioos.hawaii.edu/waves/model-global/', 'https://www.priv.gc.ca/', 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast' ] );
+		assert.deepEqual( [ ...outside ].sort(), [ 'https://adsb.lol', 'https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_dem_300m', 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m', 'https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m', 'https://celestrak.org', 'https://creativecommons.org/licenses/by/4.0/', 'https://doi.org/10.17882/79489', 'https://earthquake.usgs.gov/earthquakes/feed/', 'https://firms.modaps.eosdis.nasa.gov', 'https://github.com/shashwatak/satellite-js', 'https://opendatacommons.org/licenses/odbl/1-0/', 'https://planetarymaps.usgs.gov/mosaic/', 'https://policies.google.com/technologies/partner-sites', 'https://sbmt.jhuapl.edu/', 'https://ssd.jpl.nasa.gov/horizons/', 'https://stripe.com/privacy', 'https://svs.gsfc.nasa.gov/4720/', 'https://svs.gsfc.nasa.gov/4851/', 'https://thespacedevs.com/llapi', 'https://www.digitraffic.fi/en/marine-traffic/', 'https://www.instagram.com/printyours.ca/', 'https://www.jma.go.jp/bosai/map.html#contents=typhoon&lang=en', 'https://www.nhc.noaa.gov', 'https://www.openstreetmap.org/copyright', 'https://www.pacioos.hawaii.edu/waves/model-global/', 'https://www.priv.gc.ca/', 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast' ] );
 
 		// Each world's pages are beside the files the game fetches from /moon/ and /mars/, which are
 		// still there, whole.
@@ -846,6 +847,21 @@ describe( 'what search engines read', () => {
 		page.on( 'request', request => asked.push( new URL( request.url() ).pathname ) );
 		await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );
 		await page.goto( server.base );
+		if ( ! ORRERY_FIRST ) {
+
+			// (Switched off, orrery-first.js's ORRERY_FIRST: a plain load opens on the Earth's globe,
+			// the orrery shut till Worlds is tapped, and still nothing of another world fetched.)
+			await page.locator( '#globe-ui .site-info' ).waitFor( { state: 'attached', timeout: 60000 } );
+			await page.waitForTimeout( 3000 );
+			assert.equal( await page.locator( '#orrery[open]' ).count(), 0, 'the orrery opened by itself' );
+			assert.ok( ( await page.locator( '#globe-ui .site-info' ).textContent() ).includes( 'Drive anywhere on Earth' ) );
+			assert.deepEqual( asked.filter( path => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus|deimos|bennu)\//.test( path ) ), [], 'a world\'s files fetched before a pick' );
+			assert.deepEqual( errors, [] );
+			await page.close();
+			return;
+
+		}
+
 		await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 60000 } );
 		assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Pick a world' );
 		assert.ok( await page.locator( '#orrery-title' ).isVisible() );
@@ -1159,7 +1175,8 @@ describe( 'the dev server and the load', () => {
 	test( 'the orrery (the worlds to pick from) is a chunk of its own, script and styles, with its pictures under /orrery/: nothing of it in the page\'s first load', () => {
 
 		const assets = readdirSync( join( DIST, 'assets' ) );
-		const chunk = assets.find( name => /^orrery-[\w-]+\.js$/.test( name ) );
+		// (Not orrery-bodies-*.js, the worlds' numbers the game shares with it.)
+		const chunk = assets.find( name => /^orrery-[\w-]+\.js$/.test( name ) && ! name.startsWith( 'orrery-bodies-' ) );
 		const styles = assets.find( name => /^orrery-[\w-]+\.css$/.test( name ) );
 		assert.ok( chunk && styles, assets.join( ' ' ) );
 		const html = readFileSync( join( DIST, 'index.html' ), 'utf8' );

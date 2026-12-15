@@ -12,6 +12,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { CONSTITUENTS, PER, argumentsAt, nearestIn, readCoarse, readTile, tideAt, tideWords, tileOf, turnsAfter } from '../src/drive-app/tide-rules.js';
 import { iceAt, iceGrid, iceWords } from '../src/drive-app/ice-rules.js';
 import { getSeaIce, iceAllOf, iceOf, latestIce } from '../worker/drive/sea-feeds.js';
+import { Group, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Vector3 } from 'three';
+import { createSeaIce } from '../src/drive-app/seaice.js';
 
 const OUT = new URL( './tides/out/', import.meta.url );
 const TILES = new URL( '../drive/public/tides/', import.meta.url );
@@ -230,6 +232,32 @@ describe( 'sea ice', () => {
 		// (In the new year's first days, before its file is out, the year before's newest day.)
 		const early = await latestIce( Date.UTC( 2027, 0, 1 ), async url => url.includes( '2027' ) ? new Response( '', { status: 404 } ) : new Response( 'time = 365', { status: 200 } ) );
 		assert.deepEqual( early, { url: 'https://psl.noaa.gov/thredds/dodsC/Datasets/noaa.oisst.v2.highres/icec.day.mean.2026.nc', day: 364 } );
+
+	} );
+
+} );
+
+describe( 'Sea ice on the globe', () => {
+
+	test( 'its layer over the Earth\'s picture is never hit by a ray: the globe\'s controls, taps and heights find the Earth under it', () => {
+
+		const R = 6371000;
+		const earth = new Group();
+		const testEarth = new Mesh( new SphereGeometry( 1, 64, 32 ), new MeshBasicMaterial() );
+		testEarth.name = 'test-earth';
+		testEarth.scale.setScalar( R );
+		earth.add( testEarth );
+		const ice = createSeaIce( { earth, testEarth, fetch: async () => ( { ok: false, status: 503 } ) } );
+		earth.updateMatrixWorld( true );
+		assert.ok( earth.getObjectByName( 'sea-ice' ), 'the layer is on the Earth' );
+		// (Down from high over it, as a tap from the globe's view, or GlobeControls finding the ground
+		// under the camera from above it, does.)
+		const ray = new Raycaster( new Vector3( 0, R + 1e6, 0 ), new Vector3( 0, - 1, 0 ) );
+		const hits = ray.intersectObject( earth, true );
+		// (Names compared, not the meshes: a failure would print every vertex.)
+		assert.deepEqual( [ ...new Set( hits.map( hit => hit.object.name ) ) ], [ 'test-earth' ] );
+		assert.ok( Math.abs( hits[ 0 ].distance - 1e6 ) < 5, `${ hits[ 0 ].distance }` );
+		ice.dispose?.();
 
 	} );
 
