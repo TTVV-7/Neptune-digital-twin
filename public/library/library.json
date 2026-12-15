@@ -127,6 +127,27 @@
 		}
 	},
 	{
+		"id": "pump-jack-scaffold",
+		"name": "Pump jack scaffold on a sheathed wall (2 × 20 ft poles, jacks at 8 ft, 20 ft plank platform, guardrail; 24 ft wall shown)",
+		"category": "Access & scaffolding",
+		"keywords": "pump jack pump jacks pump jack scaffold pole scaffold siding scaffold residential scaffold wood poles platform planks guardrail wall brackets sheathing siding installation framing",
+		"file": "pump-jack-scaffold.glb",
+		"thumb": "thumbs/pump-jack-scaffold.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.17,
+			"width": 7.32,
+			"height": 6.14
+		},
+		"triangles": 1264,
+		"sizeKB": 16,
+		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/lagging-magnet-glazing.js"
+		}
+	},
+	{
 		"id": "rail-crossover-gantry",
 		"name": "Rail crossover gantry (7 m clear, stair one side)",
 		"category": "Access & scaffolding",
@@ -210,6 +231,27 @@
 			"authorUrl": "https://sketchfab.com/garg1",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "roof-edge-guardrail",
+		"name": "Roof edge guardrail, freestanding counterweighted (non-penetrating, 30 ft run, 42 in, 4 bases)",
+		"category": "Access & scaffolding",
+		"keywords": "roof edge guardrail roof guardrail freestanding guardrail counterweighted guardrail non penetrating guardrail roof edge protection fall protection collective protection flat roof perimeter rail weights",
+		"file": "roof-edge-guardrail.glb",
+		"thumb": "thumbs/roof-edge-guardrail.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.61,
+			"width": 9.36,
+			"height": 1.1
+		},
+		"triangles": 3852,
+		"sizeKB": 29,
+		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/lagging-magnet-glazing.js"
 		}
 	},
 	{
@@ -1069,6 +1111,27 @@
 		"keywords": "gantry crane rail mounted gantry goliath crane portal crane runway rails precast yard beam yard overhead travelling crane hoist trolley hook"
 	},
 	{
+		"id": "glazing-robot",
+		"name": "Glazing robot, compact tracked (600 kg vacuum lifter, 4-pad head, outriggers set) holding a 10 × 5 ft pane",
+		"category": "Cranes & lifts",
+		"keywords": "glazing robot glass robot glazing manipulator vacuum lifter glass installation curtain wall glazier window install panel lifter compact tracked lifter suction pads pane glass handling",
+		"file": "glazing-robot.glb",
+		"thumb": "thumbs/glazing-robot.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.77,
+			"width": 3.05,
+			"height": 1.9
+		},
+		"triangles": 5068,
+		"sizeKB": 49,
+		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/lagging-magnet-glazing.js"
+		}
+	},
+	{
 		"id": "tower-crane-luffing",
 		"name": "Luffing jib tower crane (46 m jib, raised)",
 		"category": "Cranes & lifts",
@@ -1143,6 +1206,27 @@
 		"triangles": 57396,
 		"sizeKB": 402,
 		"own": "Weave-Trial: construction_site/Electric_Scissor_Lift_26ft.glb"
+	},
+	{
+		"id": "tower-crane-base-prepour",
+		"name": "Tower crane foundation before the pour (20 × 20 ft, 5 ft deep: formwork, top and bottom rebar mats, 4 cast-in anchor legs on their setting frame)",
+		"category": "Cranes & lifts",
+		"keywords": "tower crane foundation tower crane base crane base anchor frame fixing angles cast in anchors expendable legs setting frame template rebar mat footing pad foundation before pour crane footing",
+		"file": "tower-crane-base-prepour.glb",
+		"thumb": "thumbs/tower-crane-base-prepour.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 8.17,
+			"width": 8.13,
+			"height": 2.33
+		},
+		"triangles": 6465,
+		"sizeKB": 59,
+		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/lagging-magnet-glazing.js"
+		}
 	},
 	{
 		"id": "crane-truck-50t",
@@ -3150,6 +3234,27 @@
 		}
 	},
 	{
+		"id": "street-tree-pit-grate",
+		"name": "Street tree pit, cast iron grate and steel tree guard (5 × 5 ft grate in 8 ft of paving, young linden 16 ft)",
+		"category": "Landscaping & site context",
+		"keywords": "tree pit tree grate tree guard street tree sidewalk tree cast iron grate tree well planting pit streetscape public realm young tree linden urban tree street context sidewalk paving",
+		"file": "street-tree-pit-grate.glb",
+		"thumb": "thumbs/street-tree-pit-grate.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.62,
+			"width": 2.75,
+			"height": 5.04
+		},
+		"triangles": 5136,
+		"sizeKB": 47,
+		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/lagging-magnet-glazing.js"
+		}
+	},
+	{
 		"id": "tree-street-young-6m",
 		"name": "Street tree, young (6 m high, 3 m spread)",
 		"category": "Landscaping & site context",
@@ -3341,6 +3446,27 @@
 		}
 	},
 	{
+		"id": "excavator-lifting-magnet",
+		"name": "Excavator with scrap lifting magnet (25 t class, 54 in electromagnet on chains, generator on the house) over a scrap pile",
+		"category": "Material handling",
+		"keywords": "lifting magnet scrap magnet electromagnet excavator magnet material handler scrap handling scrap yard metal recycling demolition steel sorting rebar pickup generator magnet chains",
+		"file": "excavator-lifting-magnet.glb",
+		"thumb": "thumbs/excavator-lifting-magnet.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 12.73,
+			"width": 3.53,
+			"height": 5.48
+		},
+		"triangles": 9052,
+		"sizeKB": 85,
+		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/lagging-magnet-glazing.js"
+		}
+	},
+	{
 		"id": "forklift-5000lb",
 		"name": "Forklift (5,000 lb)",
 		"category": "Material handling",
@@ -3399,6 +3525,27 @@
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		},
 		"keywords": "hand truck sack truck dolly two wheeler hand cart barrow trolley moving dolly nose plate appliance"
+	},
+	{
+		"id": "ladder-hoist-roofing",
+		"name": "Ladder hoist for roofing materials (24 ft track up to a 2-storey eave, gas winch, carriage with 3 bundles of shingles; wall and eave shown)",
+		"category": "Material handling",
+		"keywords": "ladder hoist roofing hoist shingle hoist material hoist ladder lift ladder conveyor roofer shingles bundles roof loading inclined hoist winch platform carriage eave residential roofing",
+		"file": "ladder-hoist-roofing.glb",
+		"thumb": "thumbs/ladder-hoist-roofing.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 5.73,
+			"width": 4.06,
+			"height": 7.32
+		},
+		"triangles": 3822,
+		"sizeKB": 37,
+		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/lagging-magnet-glazing.js"
+		}
 	},
 	{
 		"id": "mobile-jaw-crusher",
@@ -4915,6 +5062,27 @@
 		}
 	},
 	{
+		"id": "rail-saw-drill",
+		"name": "Rail saw and rail drill at work on 20 ft of track (abrasive cut-off saw clamped mid-cut, drill on the web, joint bars on the shoulder)",
+		"category": "Rail",
+		"keywords": "rail saw abrasive rail saw rail cutter cut off saw rail drill rail drilling bolt holes joint bars angle bars track maintenance rail cutting rail renewal maintenance of way mow rail clamp",
+		"file": "rail-saw-drill.glb",
+		"thumb": "thumbs/rail-saw-drill.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 6.1,
+			"width": 4.57,
+			"height": 1.15
+		},
+		"triangles": 3680,
+		"sizeKB": 44,
+		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/lagging-magnet-glazing.js"
+		}
+	},
+	{
 		"id": "rail-thermite-weld",
 		"name": "Rail weld in progress, aluminothermic (crucible over the moulds, preheat burner, gas cylinders on a cart, 20 ft of track)",
 		"category": "Rail",
@@ -5274,6 +5442,48 @@
 			"authorUrl": "https://sketchfab.com/doty_aecom",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "slide-rail-shoring",
+		"name": "Slide rail shoring, linear (2 bays of 11.5 ft panels, 3 post pairs with spreaders, 12 ft deep, 6 ft clear trench)",
+		"category": "Shoring",
+		"keywords": "slide rail slide rail system slide rail shoring linear slide rail trench shoring rail posts panels spreaders roller struts trench support deep trench pipe laying excavation shoring system",
+		"file": "slide-rail-shoring.glb",
+		"thumb": "thumbs/slide-rail-shoring.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.43,
+			"width": 7.85,
+			"height": 4.44
+		},
+		"triangles": 5840,
+		"sizeKB": 45,
+		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/lagging-magnet-glazing.js"
+		}
+	},
+	{
+		"id": "soldier-pile-lagging",
+		"name": "Soldier pile and lagging wall, exposed face (3 W14 piles at 8 ft, 3 × 12 in timber lagging, 12 ft cut, waler with 2 tiebacks, 18 ft run)",
+		"category": "Shoring",
+		"keywords": "soldier pile soldier piles lagging timber lagging soldier pile and lagging wall h pile wall berlin wall excavation support earth retention tieback tie back anchor waler shoring wall cut face basement excavation temporary works",
+		"file": "soldier-pile-lagging.glb",
+		"thumb": "thumbs/soldier-pile-lagging.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.03,
+			"width": 5.49,
+			"height": 3.96
+		},
+		"triangles": 2028,
+		"sizeKB": 23,
+		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
+		"baked": {
+			"from": "src/lagging-magnet-glazing.js"
 		}
 	},
 	{
@@ -5657,6 +5867,34 @@
 			"authorUrl": "https://sketchfab.com/castleonsandYT",
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
+		"id": "jerry-can-20l",
+		"name": "Jerry can, steel (20 L fuel can)",
+		"category": "Site services",
+		"keywords": "jerry can fuel can gas can petrol can jerrycan 20 litre 5 gallon steel fuel container refuelling small engine fuel generator fuel saw fuel site fuel storage",
+		"file": "jerry-can-20l.glb",
+		"thumb": "thumbs/jerry-can-20l.webp",
+		"front": "+z",
+		"scale": 0.681,
+		"dimensions": {
+			"length": 0.14,
+			"width": 0.34,
+			"height": 0.47
+		},
+		"triangles": 1680,
+		"sizeKB": 166,
+		"source": {
+			"site": "Sketchfab",
+			"id": "612cdbbed93242c0b158c01fe2b5ea34",
+			"url": "https://sketchfab.com/3d-models/jerry-can-game-ready-pbr-612cdbbed93242c0b158c01fe2b5ea34",
+			"title": "Jerry Can - Game Ready PBR",
+			"author": "Billy Jackman",
+			"authorUrl": "https://sketchfab.com/billyjackman3d",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+			"changes": "Compressed and rescaled for this project; touched up in Blender (normals, materials, cleanup)"
 		}
 	},
 	{
