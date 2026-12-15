@@ -4600,8 +4600,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// The glow's night (screen-fx.js): the Earth's, or night on a world with no air to light its sky.
 			screenFx.dark = offEarth() ? 0.6 : daylight.on ? 1 - daylight.sun.day : 0;
 			const counting = !! onEarth && state.mode === 'driving';
-			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe' } );
 			satelliteSwarm.update( dt, { on: earthHere && state.mode === 'globe' } );
+			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe', crowd: satelliteSwarm.drawn > 0 } );
 			orbiters.update( dt, { world, body: body(), globe: state.mode === 'globe' && offEarth() && skyWanted } );
 			aurora.update( dt, { on: earthHere, dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG, height: carto.height }, counting } );
 			meteors.update( dt, { on: earthHere && state.mode !== 'globe', dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG }, counting } );

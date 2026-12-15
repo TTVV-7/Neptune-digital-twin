@@ -3198,8 +3198,10 @@ aurora oval over northern Canada, overhead and to the north). The page's seam
 - **Every working satellite on the globe** (since 2026-12-13, `src/drive-app/satellite-swarm.js`, rules
   in `swarm-rules.js`): besides the bright ones, all of the ~17,000 CelesTrak follows (its "active"
   group; 11,156 of them Starlink on 2026-12-13) are faint points of light round the globe, lit ones a
-  soft white and those in the Earth's shadow a dim blue, so Starlink's shells show as the haze round the
-  Earth they are. The globe's legend counts them ("16,900 satellites", rounded down to the hundred).
+  soft white and those in the Earth's shadow a much dimmer blue, so Starlink's shells show as the haze round the
+  Earth they are. While they're drawn, satellites.js draws only the space stations on the globe (the
+  bright ~160 are among the crowd, lit or dark as the rest: drawn bigger on top of it, they looked like
+  a random few glowing; Tom, 2026-12-15). The globe's legend counts them ("16,900 satellites", rounded down to the hundred).
   Not drawn near the ground (most are far too faint to see by eye). Flown on the GPU so a phone keeps
   up: once a minute each orbit is set on the CPU (its mean elements carried on with the Earth's J2 pull:
   node and perigee turning, `orbitAt`), and each frame the vertex shader moves it along that orbit
