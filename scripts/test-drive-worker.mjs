@@ -2385,7 +2385,8 @@ describe( 'World Drive Supporter Pass', () => {
 			( 'mars-drift', 'board-player-03', 100, 60, 'go-kart', 'v', ${ BOARD_DAY - HOUR } ), ( 'mars-drift', 'board-player-03', 120, 60, 'go-kart', 'v', ${ BOARD_DAY - 2 * HOUR } ),
 			( 'moon-jump', 'board-player-01', 90, 60, 'go-kart', 'v', ${ BOARD_DAY - HOUR } )` );
 		// (The owner's own runs, logged but kept off the boards, aren't counted.)
-		server.d1( `INSERT INTO arena_runs ( course, player_id, score, seconds, vehicle, visit, owner, created_at ) VALUES ( 'moon-jump', 'board-player-09', 500, 60, 'go-kart', 'o', 1, ${ BOARD_DAY - HOUR } )` );
+		server.d1( `INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at ) VALUES ( 'board-player-04', 'Board Di', 'board-di', 'x', 0, 0 )` );
+		server.d1( `INSERT INTO arena_runs ( course, player_id, score, seconds, vehicle, visit, owner, created_at ) VALUES ( 'moon-jump', 'board-player-04', 500, 60, 'go-kart', 'o', 1, ${ BOARD_DAY - HOUR } )` );
 		const second = await ask();
 		assert.deepEqual( board( second.json.rows ).filter( r => r.includes( 'arena' ) ), [ `${ today } arena_player all 2`, `${ today } arena_run arena:mars-drift 2`, `${ today } arena_run arena:moon-jump 1` ] );
 		assert.equal( second.json.boards.players, 3 );
