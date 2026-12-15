@@ -2759,7 +2759,10 @@ describe( 'World Drive Supporter Pass', () => {
 		assert.ok( limitsStorage( db => PLACE_TABLES.some( table => db.prepare( `SELECT COUNT(*) AS n FROM ${ table } WHERE day < ?` ).get( dayOf( later ) ).n > 0 ) ) );
 		await placesVisit( { time: later } );
 		assert.deepEqual( limitsStorage( db => PLACE_TABLES.map( table => db.prepare( `SELECT COUNT(*) AS n FROM ${ table } WHERE day < ?` ).get( dayOf( later ) ).n ) ), [ 0, 0, 0, 0 ] );
-		assert.deepEqual( limitsStorage( db => db.prepare( 'SELECT day FROM days' ).all().map( row => row.day ) ), [ dayOf( later ) ] );
+		// (Only days from then on: another suite's visits may have come at days later still, as the
+		// admin coin stats' sign-ins do.)
+		const days = limitsStorage( db => db.prepare( 'SELECT day FROM days' ).all().map( row => row.day ) );
+		assert.ok( days.includes( dayOf( later ) ) && days.every( day => day >= dayOf( later ) ), days.join( ' ' ) );
 
 	} );
 
@@ -5679,6 +5682,8 @@ describe( 'Play stats\' counts', () => {
 			storm: [ 'chase', 'paid' ],
 			mars: [ 'devil' ], moon: [ 'strike' ],
 			meteor: [ 'fireball' ],
+			ride_mode: [ 'open', 'pass', 'no_bluetooth', 'power', 'trainer', 'hr', 'cadence', 'sim', 'start', 'route', 'finish', 'fit' ],
+			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide' ],
 			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 		};
 		assert.deepEqual( Object.keys( keysOf ).sort(), Object.keys( METRICS ).sort(), 'every metric' );
