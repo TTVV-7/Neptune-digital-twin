@@ -21,7 +21,12 @@
 // one's): on the Moon, on the flat mare a couple of km east of Tranquility Base.
 export const HOME = { world: 'moon', lat: 0.70, lon: 23.55 };
 
+// The most the base pays a day: BASE_DAY_CAP to start, and each building bought adds to it (capOf;
+// Tom, 2026-12-15: 300 was far too low and "grows with your base" was his pick): CAP_SHARE of its
+// price, rounded to 5, and a cap builder's (mass driver, trade port, launch tower) `cap` on top.
+// The Worker works it out from what's bought, as it does every coin (worker/drive/base.js).
 export const BASE_DAY_CAP = 300;
+export const CAP_SHARE = 0.04;
 export const HOUR = 3600 * 1000;
 // How long a building's storage takes to fill (h).
 export const HOLD_HOURS = 12;
@@ -55,9 +60,8 @@ export const BASE = [
 	{ id: 'base-drill-far', name: 'Ice drill, Deep crater', icon: '❄️', price: 700, makes: 'ice', crater: 'far', perHour: 1 / 3, holds: 2, pays: 60, does: 'A tank every 3 hours, 6.4 km away down a deep crater: 60 coins a tank' },
 	{ id: 'base-solar-farm', name: 'Solar farm', icon: '☀️', price: 1000, needs: 'base-solar', boost: 0.5, does: 'A field of panels: everything works 50% faster (instead of 25%)' },
 	{ id: 'base-helium', name: 'Helium-3 harvester', icon: '⚛️', price: 1500, needs: 'base-solar', makes: 'helium-3', perHour: 8, does: 'Rare fusion fuel from the dust: 8 coins an hour' },
-	// The late game (Tom, 2026-12-10: an established account finds the rest cheap). None raises the
-	// day's cap: bigger stores let a busy player reach it in one visit a day, and the rest is a new
-	// haul and things to look at.
+	// The late game (Tom, 2026-12-10: an established account finds the rest cheap): bigger stores, a
+	// new haul and things to look at. Like every building, each adds its share to the day's cap.
 	{ id: 'base-drill-near-2', name: 'Big tanks, East crater', icon: '🛢️', price: 1500, needs: 'base-drill-near', bigger: 'base-drill-near', holds: 4, does: 'The East crater drill holds 4 tanks instead of 2' },
 	{ id: 'base-drill-far-2', name: 'Big tanks, Deep crater', icon: '🛢️', price: 1500, needs: 'base-drill-far', bigger: 'base-drill-far', holds: 4, does: 'The Deep crater drill holds 4 tanks instead of 2' },
 	{ id: 'base-ring', name: 'Farm ring', icon: '🌾', price: 2000, needs: 'base-dome', bigger: 'base-greenhouse', hours: 24, does: 'Two more domes joined to the greenhouse: it holds 24 hours instead of 12' },
@@ -74,12 +78,12 @@ export const BASE = [
 	{ id: 'base-hauler', name: 'Robo-hauler', icon: '🚛', price: 7500, level: 2, needs: 'base-drill-near', makes: 'hauled ice', hauls: true, does: 'A robot truck that brings a tank from each crater drill home a day by itself. Drive into its bay to collect' },
 	// Settlement:
 	{ id: 'base-lander', name: 'Landing pad and lander', icon: '🛬', price: 8000, level: 3, does: 'A lit landing pad with a gold lunar lander parked on it' },
-	{ id: 'base-mass-driver', name: 'Mass driver', icon: '🎯', price: 10000, level: 3, needs: 'base-drill-near', cap: 400, does: 'A 170 m launch rail that fires ice canisters off the Moon: the base can pay up to 400 coins a day instead of 300' },
+	{ id: 'base-mass-driver', name: 'Mass driver', icon: '🎯', price: 10000, level: 3, needs: 'base-drill-near', cap: 100, does: 'A 170 m launch rail that fires ice canisters off the Moon: the base can pay 500 more coins a day' },
 	// City:
 	{ id: 'base-dome-city', name: 'Dome city', icon: '🏙️', price: 25000, level: 4, does: 'A 120 m glass dome over a park and towers that light up. Drive right in' },
-	{ id: 'base-trade-port', name: 'Trade port', icon: '🏗️', price: 30000, level: 4, needs: 'base-mass-driver', cap: 500, does: 'A cargo dock with cranes loading ships for Earth: the base can pay up to 500 coins a day' },
+	{ id: 'base-trade-port', name: 'Trade port', icon: '🏗️', price: 30000, level: 4, needs: 'base-mass-driver', cap: 100, does: 'A cargo dock with cranes loading ships for Earth: the base can pay 1,300 more coins a day' },
 	// Spaceport:
-	{ id: 'base-launch', name: 'Launch tower and Moon rocket', icon: '🚀', price: 50000, level: 5, needs: 'base-trade-port', cap: 600, does: 'An 80 m tower and a rocket that blasts off every few minutes and lands again: the base can pay up to 600 coins a day' },
+	{ id: 'base-launch', name: 'Launch tower and Moon rocket', icon: '🚀', price: 50000, level: 5, needs: 'base-trade-port', cap: 100, does: 'An 80 m tower and a rocket that blasts off every few minutes and lands again: the base can pay 2,100 more coins a day' },
 ];
 
 // The base's levels: reached by what's been spent on it (worthOf), each opening bigger builds
@@ -116,10 +120,19 @@ export function levelOf( owned ) {
 
 export const levelNamed = n => LEVELS.find( level => level.n === n ) ?? null;
 
-// The most the base pays a day for `owned` (a mass driver raises it).
+// What building `id` adds to the day's cap (coins): its share of its price, rounded to 5, and a cap
+// builder's extra.
+export function capAdds( id ) {
+
+	const item = BY_ID.get( id );
+	return item ? Math.round( item.price * CAP_SHARE / 5 ) * 5 + ( item.cap ?? 0 ) : 0;
+
+}
+
+// The most the base pays a day for `owned`: BASE_DAY_CAP and what each building bought adds.
 export function capOf( owned ) {
 
-	return Math.max( BASE_DAY_CAP, ...BASE.filter( item => item.cap && owned.has( item.id ) ).map( item => item.cap ) );
+	return BASE.reduce( ( sum, item ) => sum + ( owned.has( item.id ) ? capAdds( item.id ) : 0 ), BASE_DAY_CAP );
 
 }
 

@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
-import { BASE, BASE_DAY_CAP, CRATERS, HOLD_HOURS, HOUR, LEVELS, boostOf, capOf, levelOf, worthOf, clockAfter, harvest, haulMs, metresHome, producerOf, stockOf } from '../src/drive-app/base-rules.js';
+import { BASE, BASE_DAY_CAP, CRATERS, HOLD_HOURS, HOUR, LEVELS, boostOf, capAdds, capOf, levelOf, worthOf, clockAfter, harvest, haulMs, metresHome, producerOf, stockOf } from '../src/drive-app/base-rules.js';
 import { canBuy, itemOf } from '../src/drive-app/coins-rules.js';
 import { buyWithCoins, stateOf } from '../worker/drive/coins.js';
 import { collectBase, postBase, sellBase } from '../worker/drive/base.js';
@@ -130,10 +130,19 @@ describe( 'Moon base', () => {
 		assert.equal( canBuy( { coins: 99999, owned: colony, drives: 0 }, 'base-mass-driver' ), 'level' );
 		// The habitat doubles what pets do in the greenhouse; the mass driver lifts the cap.
 		assert.equal( producerOf( 'base-greenhouse', new Set( [ 'base-greenhouse', 'base-habitat', 'pet-pup' ] ) ).rate.toFixed( 2 ), '3.60' );
-		assert.equal( capOf( colony ), 300 );
-		assert.equal( capOf( new Set( [ 'base-mass-driver' ] ) ), 400 );
-		assert.equal( capOf( new Set( [ 'base-mass-driver', 'base-trade-port' ] ) ), 500 );
-		assert.equal( capOf( new Set( [ 'base-mass-driver', 'base-trade-port', 'base-launch' ] ) ), 600 );
+		// The day's cap grows with the base: 300, and 4% of each building's price (to 5), and 100
+		// more for each cap builder.
+		assert.equal( capOf( new Set() ), 300 );
+		assert.equal( capOf( new Set( [ 'base-greenhouse' ] ) ), 310 );
+		assert.equal( capOf( new Set( [ 'base-greenhouse', 'base-drill-near', 'base-drill-far', 'base-solar', 'base-helium' ] ) ), 425 );
+		assert.equal( capOf( colony ), 300 + [ ...colony ].reduce( ( sum, id ) => sum + capAdds( id ), 0 ) );
+		assert.equal( capAdds( 'base-statue' ), 480 );
+		assert.equal( capAdds( 'base-mass-driver' ), 500 );
+		assert.equal( capAdds( 'base-trade-port' ), 1300 );
+		assert.equal( capAdds( 'base-launch' ), 2100 );
+		assert.equal( capOf( new Set( BASE.map( item => item.id ) ) ), 7590 );
+		// Each cap builder's words say what it adds.
+		for ( const id of [ 'base-mass-driver', 'base-trade-port', 'base-launch' ] ) assert.ok( BASE.find( item => item.id === id ).does.includes( `${ capAdds( id ).toLocaleString( 'en-US' ) } more coins a day` ), id );
 		// Owning everything reaches Spaceport.
 		assert.equal( levelOf( new Set( BASE.map( item => item.id ) ) ).name, 'Spaceport' );
 		assert.equal( canBuy( { coins: 999999, owned: new Set( BASE.filter( item => ! item.level || item.level < 5 ).map( item => item.id ) ), drives: 0 }, 'base-launch' ), 'buy' );
@@ -157,7 +166,9 @@ describe( 'Moon base', () => {
 		for ( const item of [ 'base-statue', 'base-mass-driver', 'base-hauler' ] ) assert.equal( ( await buy( base, me, item ) ).status, 200, item );
 		const state = await postBase( { request: new Request( 'https://worlddrive.app/api/base', { method: 'POST', body: JSON.stringify( me ) } ), env: { DB: base.DB }, now: T0 + HOUR } );
 		const body = await state.json();
-		assert.equal( body.cap, 400 );
+		// 300, and greenhouse 10, East drill 10, observatory 140, Deep drill 30, big dome 25, habitat 160,
+		// statue 480, mass driver 400 + 100, robo-hauler 300.
+		assert.equal( body.cap, 1955 );
 		assert.ok( body.producers.some( one => one.id === 'base-hauler' ) );
 		answer = await collect( base, me, 'base-hauler', T0 + 12 * HOUR );
 		assert.equal( answer.status, 200 );
@@ -215,12 +226,20 @@ describe( 'Moon base', () => {
 		assert.equal( answer.body.got.coins, 143 );
 		answer = await collect( base, me, 'base-greenhouse', noon );
 		assert.equal( answer.body.got.coins, 107 );
+		// The cap is 300 + greenhouse 10, big dome 25, solar 15, solar farm 40, harvester 60: 450. Past
+		// the old 300, still paid.
+		const cap = 450;
 		answer = await collect( base, me, 'base-helium', noon + 8 * HOUR );
-		assert.equal( answer.body.got.coins, BASE_DAY_CAP - 143 - 107 );
+		assert.equal( answer.body.cap, cap );
+		assert.equal( answer.body.got.coins, 96 );
 		answer = await collect( base, me, 'base-greenhouse', noon + 8 * HOUR );
+		assert.equal( answer.body.got.coins, 72 );
+		answer = await collect( base, me, 'base-helium', noon + 11 * HOUR );
+		assert.equal( answer.body.got.coins, cap - 143 - 107 - 96 - 72 );
+		answer = await collect( base, me, 'base-greenhouse', noon + 11 * HOUR );
 		assert.equal( answer.status, 409 );
 		assert.equal( answer.body.reason, 'cap' );
-		assert.equal( answer.body.today, BASE_DAY_CAP );
+		assert.equal( answer.body.today, cap );
 		// Tomorrow the greenhouse's store pays.
 		answer = await collect( base, me, 'base-greenhouse', T0 + 24 * HOUR );
 		assert.equal( answer.status, 200 );
