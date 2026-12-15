@@ -59,7 +59,7 @@ import { fillAccountArea, fillBuyArea, linkPlayer, onLinked, setUpSupporter } fr
 import { setUpMePanel } from './me-panel.js';
 import { isPro, onProChange } from './pro.js';
 import { applyLook } from './paint.js';
-import { liftGlow } from './underglow.js';
+import { groundGlow, liftGlow } from './underglow.js';
 import { createProgress, onLevelChange } from './progress.js';
 import { ACHIEVEMENTS, ridesOf } from './achievement-rules.js';
 import { onFeatsChange } from './feats.js';
@@ -4410,8 +4410,15 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			hud.setRealistic?.( driver.realistic );
 
 		}
-		// The underglow fades as the ground falls away (a jump, flying) and comes back on it.
-		if ( state.entry ) liftGlow( state.entry.pivot, flagsOf( driver, state.mode !== 'driving' ), dt );
+		// The underglow lies on the ground under the car (not leaning with its body), dimming as the
+		// ground falls away (a jump, flying) and coming back on it.
+		if ( state.entry ) {
+
+			const flags = flagsOf( driver, state.mode !== 'driving' );
+			if ( driver.entry === state.entry ) groundGlow( state.entry.pivot, driver, flags, dt );
+			else liftGlow( state.entry.pivot, flags, dt );
+
+		}
 		screenFx.update( dt, inScene() );
 		// The open sea's surface stays round the vehicle; and driven out from a coast onto Google's
 		// bed of the sea, it's laid there.
