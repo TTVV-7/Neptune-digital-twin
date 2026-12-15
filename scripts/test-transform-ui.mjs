@@ -169,7 +169,7 @@ test( 'the Precise button opens the edit tools', async () => {
 	await button.waitFor( { state: 'visible', timeout: 5000 } );
 	await button.click();
 	const items = await page.locator( '.transform-menu:not([hidden]) button:not([hidden])' ).allTextContents();
-	assert.deepEqual( items, [ 'Move', 'Copy', 'Rotate', 'Mirror', 'Array', 'Sketch on a face' ] );
+	assert.deepEqual( items, [ 'Move', 'Copy', 'Rotate', 'Mirror', 'Array', 'Sketch on a face', 'Dimension it' ] );
 	await page.locator( '.transform-menu button[data-op="move"]' ).click();
 	assert.equal( ( await active() ).op, 'move' );
 	assert.match( await page.locator( '.transform-card .hint' ).textContent(), /base point/ );
@@ -455,6 +455,36 @@ test( 'Export DXF: the plan, the containers on EQUIPMENT with their names', asyn
 	assert.match( out.text, /\r\n1\r\nA\r\n/ );
 	assert.equal( out.units, 'm' );
 	assert.ok( await page.locator( '#library .export-dxf' ).count() );
+
+} );
+
+test( 'Dimension it: A\'s size squared to it and its clearance to B, as dimension markups; one undo', async () => {
+
+	const { a, b } = await setUp();
+	const width = maxOf( a, 0 ) - minOf( a, 0 ), length = maxOf( a, 1 ) - minOf( a, 1 );
+	await page.evaluate( () => window.twin.sidebar.update?.() );
+	await settle( 300 );
+	await page.locator( 'button.precise' ).click();
+	await page.locator( '.transform-menu button[data-op="dimension"]' ).click();
+	await settle( 500 );
+	const dims = await page.evaluate( () => window.twin.models.entries.filter( e => e.kind === 'markup' && e.params.type === 'dimension' ).map( e => {
+
+		const [ p, q ] = e.params.points;
+		return Math.round( Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) * 1000 ) / 1000;
+
+	} ) );
+	assert.ok( dims.length >= 3, JSON.stringify( dims ) );
+	// (To the millimetre the markups are saved at.)
+	const has = v => dims.some( d => Math.abs( d - v ) <= 0.0015 );
+	assert.ok( has( width ), `${ width } in ${ dims }` );
+	assert.ok( has( length ), `${ length } in ${ dims }` );
+	// East of A to B's west side.
+	const gap = minOf( b, 0 ) - maxOf( a, 0 );
+	assert.ok( has( gap ), `${ gap } in ${ dims }` );
+	await shot( 'dimension-it' );
+	await page.evaluate( () => window.twin.sidebar.history.undo() );
+	await settle( 300 );
+	assert.equal( await page.evaluate( () => window.twin.models.entries.filter( e => e.kind === 'markup' ).length ), 0 );
 
 } );
 

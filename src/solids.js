@@ -7,7 +7,8 @@ import { useFastRaycast } from './raycast.js';
 import { drawnAfterGround } from './models.js';
 import { ownToSite, siteToOwn } from './polygon-edit.js';
 import { outlineTool } from './existing.js';
-import { formatArea, formatLength, formatVolume, parseLength } from './units.js';
+import { formatArea, formatLength, formatVolume, isImperial, parseLength } from './units.js';
+import { stepOf } from './step-export.js';
 import { SOLID, SolidError, edgesOf, figuresOf, meshOf, normaliseSolid, parsePath, parseProfile, pointsText, saveSolid, withSolid } from './solid-design.js';
 
 // Solids in the editor (solid-design.js on Manifold): the library's Solid tool (click round an
@@ -18,8 +19,8 @@ import { SOLID, SolidError, edgesOf, figuresOf, meshOf, normaliseSolid, parsePat
 // { ready (a promise: Manifold loaded), combine( entries, op ), split( entry ), figures( entry ),
 //   addTools() }
 
-const ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>';
-const SWEEP_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 18h8a6 6 0 0 0 6-6V4"/><rect x="14" y="2" width="6" height="4"/></svg>';
+const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M0 52h64v12H0z" fill="#5b4a3a"/><path d="M12 50V28l10-8h30v22l-10 8z" fill="#b5b1a8"/><path d="M12 28l10-8h30l-10 8z" fill="#d6d1c7"/><path d="M42 28l10-8v22l-10 8z" fill="#8f8b83"/><circle cx="27" cy="39" r="6" fill="#2a3844"/><path d="M12 50V28l10-8h30v22l-10 8zM12 28h30v22M42 28l10-8" fill="none" stroke="#e4e7ea" stroke-width="2" stroke-linejoin="round"/></svg>';
+const SWEEP_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M0 52h64v12H0z" fill="#5b4a3a"/><path d="M8 50h22a16 16 0 0 0 16-16V14h10v20a26 26 0 0 1-26 26H8z" fill="#b5b1a8" stroke="#e4e7ea" stroke-width="2" stroke-linejoin="round"/><path d="M46 14h10l-3-5h-10z" fill="#d6d1c7" stroke="#e4e7ea" stroke-width="2" stroke-linejoin="round"/><path d="M13 55h17a21 21 0 0 0 21-21V20" fill="none" stroke="#c9813a" stroke-width="2.5" stroke-dasharray="4 3"/></svg>';
 const SHAPES = { 'extrude: pushed up or through': 'extrude', 'revolve: turned about its axis': 'revolve', 'sweep: along a path': 'sweep' };
 const PLANES = { 'plan (drawn on the ground, up)': 'plan', 'elevation (drawn standing, through)': 'elevation' };
 const CORNERS = { none: '', fillet: 'fillet', chamfer: 'chamfer' };
@@ -37,7 +38,7 @@ const loading = Module( { locateFile: () => wasmUrl } ).then( m => {
 
 } );
 
-export function setUpSolids( { scene, camera, canvas, models, sidebar, transform = null, toast = null } ) {
+export function setUpSolids( { scene, camera, canvas, models, sidebar, transform = null, toast = null, stepButton = null, getProjectName = () => null, getGrid = () => null } ) {
 
 	// Per params object (an entry's, as built): { figures, edges } or { error }.
 	const made = new WeakMap();
@@ -310,7 +311,72 @@ export function setUpSolids( { scene, camera, canvas, models, sidebar, transform
 
 	}
 
-	return { ready: loading, combine, addTo, split, figures, addTools, solids };
+	// --- STEP ---------------------------------------------------------------------------------------
+
+	// The solids selected (or all of them) as a STEP file: { text, count, units, grid }.
+	function stepNow( { entries = null } = {} ) {
+
+		const chosen = ( entries ?? sidebar.getSelection() ).filter( e => e.kind === SOLID );
+		const list = chosen.length ? chosen : solids();
+		const bodies = [];
+		for ( const entry of list ) {
+
+			if ( infoOf( entry ).error ) continue;
+			const { east, north, heading } = entry.state;
+			const up = levelOf( entry );
+			bodies.push( withSolid( wasm, entry.params, solid => {
+
+				const placed = solid.rotate( [ 0, 0, - heading ] );
+				const there = placed.translate( [ east, north, up ] );
+				try {
+
+					return { name: entry.state.name, mesh: there.getMesh() };
+
+				} finally {
+
+					placed.delete();
+					there.delete();
+
+				}
+
+			} ) );
+
+		}
+
+		const grid = getGrid();
+		const units = isImperial() ? 'in' : 'mm';
+		const text = stepOf( bodies, { name: String( getProjectName() || 'World Drive Build' ), units, at: grid ? ( x, y, z ) => [ ...grid.at( x, y ), z ] : undefined } );
+		return { text, count: bodies.length, units, grid: grid?.name ?? null };
+
+	}
+
+	function downloadStep() {
+
+		if ( ! wasm ) return toast?.( 'Solids are still loading' );
+		const out = stepNow();
+		if ( ! out.count ) {
+
+			toast?.( 'No solids to export to STEP: make one with the library\'s Solid or Sweep (IFC exports the rest)' );
+			return out;
+
+		}
+
+		const stem = String( getProjectName() || 'solids' ).trim().replace( /[^\w .-]+/g, '' ).replace( /\s+/g, '-' ).slice( 0, 60 ) || 'solids';
+		const name = `${ stem }.step`;
+		const url = URL.createObjectURL( new Blob( [ out.text ], { type: 'application/step' } ) );
+		const link = document.createElement( 'a' );
+		link.href = url;
+		link.download = name;
+		link.click();
+		setTimeout( () => URL.revokeObjectURL( url ), 1000 );
+		toast?.( `Saved ${ name }: ${ out.count } solid${ out.count === 1 ? '' : 's' } in ${ out.units === 'in' ? 'inches' : 'millimetres' }${ out.grid ? ` on ${ out.grid }` : ' from the site point' }` );
+		return out;
+
+	}
+
+	stepButton?.addEventListener( 'click', () => downloadStep() );
+
+	return { ready: loading, combine, addTo, split, figures, addTools, solids, stepNow, downloadStep };
 
 }
 

@@ -197,7 +197,8 @@
     "deploy:cloudflare": "wrangler d1 migrations apply DB --remote && npm run deploy",
     "deploy:drive": "wrangler d1 migrations apply DB --remote -c wrangler.drive.jsonc && vite build --config vite.drive.config.js && wrangler deploy -c wrangler.drive.jsonc",
     "test:solids": "node --test scripts/test-solids.mjs",
-    "test:solids-ui": "node --test scripts/test-solids-ui.mjs"
+    "test:solids-ui": "node --test scripts/test-solids-ui.mjs",
+    "test:step-export": "node --test scripts/test-step-export.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

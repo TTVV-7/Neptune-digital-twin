@@ -53,6 +53,7 @@ import { setUpPlanExport } from './plan-export.js';
 import { setUpSurvey } from './survey-setting.js';
 import { setUpSolids } from './solids.js';
 import { setUpSketchTool } from './sketch-tool.js';
+import { setUpAutoDimension } from './auto-dimension.js';
 import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
@@ -348,12 +349,15 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		const transform = setUpTransformTool( { camera, canvas: renderer.domElement, models, sidebar, snaps, toast } );
 		if ( window.twin ) window.twin.transform = transform;
 		// Solids (Manifold): the library's Solid and Sweep, booleans in the Precise menu (solids.js).
-		const solids = setUpSolids( { scene, camera, canvas: renderer.domElement, models, sidebar, transform, toast } );
+		const solids = setUpSolids( { scene, camera, canvas: renderer.domElement, models, sidebar, transform, toast, stepButton: document.querySelector( '#library .export-step' ), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, getGrid: () => survey.grid } );
 		solids.addTools();
 		if ( window.twin ) window.twin.solids = solids;
 		// Sketch on a face (the Precise menu): an outline on a face, pushed out or in (sketch-tool.js).
 		const sketch = setUpSketchTool( { scene, camera, canvas: renderer.domElement, models, sidebar, snaps, solids, transform, getPlanView: () => planView, toast } );
 		if ( window.twin ) window.twin.sketch = sketch;
+		// Dimension it (the Precise menu): its size and clearances as dimension markups (auto-dimension.js).
+		const autoDimension = setUpAutoDimension( { models, sidebar, snaps, transform, toast } );
+		if ( window.twin ) window.twin.autoDimension = autoDimension;
 		// Metres or feet and inches (units.js), beside the snaps.
 		setUpUnitsToggle( { bar: snaps.bar, models } );
 		// The survey grid (UTM, MTM or a site grid) beside them, saved with the layout (survey-setting.js).

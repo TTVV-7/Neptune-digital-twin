@@ -171,6 +171,7 @@ body.driving #move-readout {
 /* The survey grid (survey-setting.js): its button, card and the pointer's grid coordinates. */
 #snap-tools .grid-pair {
 	position: relative;
+	display: flex;
 }
 
 #grid-toggle {

@@ -4,6 +4,7 @@
 //   snapped to.
 // - Precise > Cut solids: the block cut by the post, one solid, exact; one undo puts both back,
 //   redo cuts again; Split gives the parts back where they were.
+// - Export STEP: the cut block as a faceted B-rep, its faces whole.
 // - Join and Overlap; a chamfer on the outline; a fillet too big says why.
 // - Sketch on a face: half the block's top outlined by snapped clicks, pushed in 0.4 m: a notch cut;
 //   a 0.4 x 0.3 rectangle typed on its east side, pulled out 0.2 m: joined.
@@ -14,7 +15,7 @@
 // pictures.
 
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -140,6 +141,14 @@ test( 'Precise > Cut solids: one solid, exact; undo puts both back; redo; Split'
 	assert.equal( list[ 0 ].shape, 'combine' );
 	close( list[ 0 ].volume, CUT, 0.002, 'cut' );
 	if ( SHOTS ) await page.screenshot( { path: join( SHOTS, 'solids-cut.png' ) } );
+	// Export STEP: the one solid, a faceted B-rep in millimetres, its top one face with the bore's hole.
+	const step = await page.evaluate( () => window.twin.solids.stepNow() );
+	assert.equal( step.count, 1 );
+	assert.equal( step.units, 'mm' );
+	assert.equal( ( step.text.match( /=FACETED_BREP\(/g ) ?? [] ).length, 1 );
+	assert.ok( ( step.text.match( /=FACE_BOUND\(/g ) ?? [] ).length >= 2, 'the bore a hole through the top and the bottom' );
+	assert.ok( await page.locator( '#library .export-step' ).count() );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'solids-cut.step' ), step.text );
 	await page.evaluate( () => window.twin.sidebar.history.undo() );
 	await settle( 500 );
 	list = await solidsNow();
