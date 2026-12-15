@@ -3334,3 +3334,36 @@ body.touch #drive-ui .walk-fuel {
 body.touch #drive-ui .walk-get-in {
 	bottom: calc( 60px + env( safe-area-inset-bottom, 0px ) );
 }
+
+/* A flip or a roll done (on-foot.js): its name, up and gone. */
+#drive-ui .walk-trick {
+	position: fixed;
+	left: 50%;
+	top: 30%;
+	transform: translateX( -50% );
+	margin: 0;
+	color: #fff;
+	font: 900 italic 28px/1 var( --font );
+	text-shadow: 0 2px 8px rgba( 0, 0, 0, 0.6 );
+	pointer-events: none;
+	opacity: 0;
+	z-index: 5;
+}
+
+#drive-ui .walk-trick.on {
+	animation: walk-trick 0.9s ease-out;
+}
+
+@keyframes walk-trick {
+	0% { opacity: 0; transform: translate( -50%, 10px ) scale( 0.8 ); }
+	20% { opacity: 1; transform: translate( -50%, 0 ) scale( 1.05 ); }
+	70% { opacity: 1; transform: translate( -50%, -6px ) scale( 1 ); }
+	100% { opacity: 0; transform: translate( -50%, -16px ) scale( 1 ); }
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	#drive-ui .walk-trick.on {
+		animation-duration: 1.2s;
+		animation-timing-function: steps( 1 );
+	}
+}

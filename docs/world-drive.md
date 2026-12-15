@@ -796,6 +796,11 @@ world's gravity:
   6 s of fuel free, **15 s with the Supporter Pass** (`JET.pass`, Tom's call 2026-12-14), refilled in
   4 s on the ground; climbs at most 12 m/s, eased off toward 150 m over where you last stood (more
   where gravity is weaker). Flames under it and a roar (WebAudio noise).
+- **Flying and tricks** (2026-12-15, Tom's ask): W held with the jetpack on tips you flat, Superman
+  style, and flies you forward at up to 20 m/s (30 with Shift), holding your height, A/D banking the
+  turns (`FLY`). In the air, F flips forward (S+F, or the stick pulled back, a backflip) and Q or E
+  barrel-roll left or right (`SPIN`), each said on screen when it's round ("Front flip!"); landing
+  cuts one short. FLIP on a phone. Tricks score nothing.
 - **Parkour**: running at something waist-high (0.6 to 1.3 m) vaults onto and over it; jumping at a
   wall whose top is 0.6 to 2.4 m over your feet, with room on top, grabs it and climbs up; jumping
   running beside a wall (within about 1.2 m, going along it) runs on it for up to 1.5 s, Space
@@ -807,12 +812,20 @@ world's gravity:
 - **The figure**: the rides' Blender driver (`figure.js`'s `walker()`), left skinned and posed each
   frame (legs and arms by `reach()`), in the suit and helmet of the ride it got out of (`dressOf`,
   from `userData.dress` / `userData.figure`). A capsule stands in till it loads.
+- **You** (2026-12-15): the Garage's first tab, `character.js`, dresses the walker: suit colour,
+  what's on the head (the ride's, a helmet, a bike helmet, a cap or none), skin, jetpack colour and
+  flame colour, all free, kept in `world-drive.character`. "Your ride's" (the start) keeps the ride's
+  suit and helmet. The extras are coin buys (`OUTFITS` in `coins-rules.js`, kind `outfit`, bought
+  once; Tom's prices): sunglasses 50, top hat 100, chrome jetpack 150, cape 200, rainbow flames
+  250, crown 300, gold suit 400. One not owned is tried on in the preview with a buy note; walking
+  out wears only what's owned. The pause menu's Garage opens on You when you're out walking.
 - **Phone**: a stick bottom left (pushed to its edge runs) and CAM, RIDE, SLIDE and JUMP (held, the
-  jetpack) bottom right.
+  jetpack) and FLIP bottom right.
 - Mode `walking` (main.js's `inScene()` is driving, paused or walking); Esc pauses ("Keep walking").
   Walking scores nothing (no levels, coins or Discoveries); others in the room see the ride parked.
   Google bills 3D tiles per session, not per tile, so walking costs nothing more.
-- Stats: `on_foot` `out` each time, and `jet`, `vault`, `ledge`, `wall`, `slide` once a visit.
+- Stats: `on_foot` `out` each time, and `jet`, `vault`, `ledge`, `wall`, `slide`, `fly`, `flip`,
+  `roll` once a visit; `coins` `buy_outfit`.
 - Tested by `npm run test:drive-foot-ui`.
 
 ### Water
