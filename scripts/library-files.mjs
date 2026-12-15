@@ -21,7 +21,9 @@ export async function libraryIO() {
 
 // Meshopt geometry and WebP textures no bigger than maxTexture. Older spec/gloss materials are
 // converted, since three.js no longer reads them. simplifyRatio keeps that fraction of the triangles.
-export async function compress( doc, { maxTexture = 1024, simplifyRatio = null } = {} ) {
+// quantize passes meshopt's quantize options (a model shaded smooth over bevels wants finer
+// normals than the 8 bits it otherwise gets: { quantizeNormal: 12 }).
+export async function compress( doc, { maxTexture = 1024, simplifyRatio = null, quantize = {} } = {} ) {
 
 	const usesSpecGloss = doc.getRoot().listExtensionsUsed().some( e => e.extensionName === 'KHR_materials_pbrSpecularGlossiness' );
 	await doc.transform(
@@ -31,7 +33,7 @@ export async function compress( doc, { maxTexture = 1024, simplifyRatio = null }
 		weld(),
 		...( simplifyRatio ? [ simplify( { simplifier: MeshoptSimplifier, ratio: simplifyRatio, error: 0.002 } ) ] : [] ),
 		textureCompress( { encoder: sharp, targetFormat: 'webp', resize: [ maxTexture, maxTexture ] } ),
-		meshopt( { encoder: MeshoptEncoder, level: 'medium' } ),
+		meshopt( { encoder: MeshoptEncoder, level: 'medium', ...quantize } ),
 	);
 	return doc;
 
