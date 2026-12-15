@@ -10,8 +10,8 @@
 // - What a building has made is its rate × the time since its clock (the Worker's time of its buy,
 //   then of each collection), up to what it holds (HOLD_HOURS: a week away pays as 12 hours do).
 //   The page asks to collect; it never says how much.
-// - What the base pays is held to DAY_CAP coins a day an account (UTC days); what's over waits in
-//   storage for tomorrow (a collection moves the clock on only by what it took).
+// - No day's cap (Tom, 2026-12-15: it made the game "annoying as hell to play"): what's made pays
+//   whenever it's collected, and a store holds only so much.
 // - A tank of ice is sold only once it's had time to be driven home (haulSeconds: the crater's
 //   distance at BOOSTED top speed), so even skipping the drive gets no more ice than the drill makes,
 //   which is what an honest player gets.
@@ -21,7 +21,6 @@
 // one's): on the Moon, on the flat mare a couple of km east of Tranquility Base.
 export const HOME = { world: 'moon', lat: 0.70, lon: 23.55 };
 
-export const BASE_DAY_CAP = 300;
 export const HOUR = 3600 * 1000;
 // How long a building's storage takes to fill (h).
 export const HOLD_HOURS = 12;
@@ -55,9 +54,8 @@ export const BASE = [
 	{ id: 'base-drill-far', name: 'Ice drill, Deep crater', icon: '❄️', price: 700, makes: 'ice', crater: 'far', perHour: 1 / 3, holds: 2, pays: 60, does: 'A tank every 3 hours, 6.4 km away down a deep crater: 60 coins a tank' },
 	{ id: 'base-solar-farm', name: 'Solar farm', icon: '☀️', price: 1000, needs: 'base-solar', boost: 0.5, does: 'A field of panels: everything works 50% faster (instead of 25%)' },
 	{ id: 'base-helium', name: 'Helium-3 harvester', icon: '⚛️', price: 1500, needs: 'base-solar', makes: 'helium-3', perHour: 8, does: 'Rare fusion fuel from the dust: 8 coins an hour' },
-	// The late game (Tom, 2026-12-10: an established account finds the rest cheap). None raises the
-	// day's cap: bigger stores let a busy player reach it in one visit a day, and the rest is a new
-	// haul and things to look at.
+	// The late game (Tom, 2026-12-10: an established account finds the rest cheap): bigger stores, a
+	// new haul and things to look at.
 	{ id: 'base-drill-near-2', name: 'Big tanks, East crater', icon: '🛢️', price: 1500, needs: 'base-drill-near', bigger: 'base-drill-near', holds: 4, does: 'The East crater drill holds 4 tanks instead of 2' },
 	{ id: 'base-drill-far-2', name: 'Big tanks, Deep crater', icon: '🛢️', price: 1500, needs: 'base-drill-far', bigger: 'base-drill-far', holds: 4, does: 'The Deep crater drill holds 4 tanks instead of 2' },
 	{ id: 'base-ring', name: 'Farm ring', icon: '🌾', price: 2000, needs: 'base-dome', bigger: 'base-greenhouse', hours: 24, does: 'Two more domes joined to the greenhouse: it holds 24 hours instead of 12' },
@@ -74,12 +72,12 @@ export const BASE = [
 	{ id: 'base-hauler', name: 'Robo-hauler', icon: '🚛', price: 7500, level: 2, needs: 'base-drill-near', makes: 'hauled ice', hauls: true, does: 'A robot truck that brings a tank from each crater drill home a day by itself. Drive into its bay to collect' },
 	// Settlement:
 	{ id: 'base-lander', name: 'Landing pad and lander', icon: '🛬', price: 8000, level: 3, does: 'A lit landing pad with a gold lunar lander parked on it' },
-	{ id: 'base-mass-driver', name: 'Mass driver', icon: '🎯', price: 10000, level: 3, needs: 'base-drill-near', cap: 400, does: 'A 170 m launch rail that fires ice canisters off the Moon: the base can pay up to 400 coins a day instead of 300' },
+	{ id: 'base-mass-driver', name: 'Mass driver', icon: '🎯', price: 10000, level: 3, needs: 'base-drill-near', does: 'A 170 m launch rail that fires ice canisters off the Moon every few seconds' },
 	// City:
 	{ id: 'base-dome-city', name: 'Dome city', icon: '🏙️', price: 25000, level: 4, does: 'A 120 m glass dome over a park and towers that light up. Drive right in' },
-	{ id: 'base-trade-port', name: 'Trade port', icon: '🏗️', price: 30000, level: 4, needs: 'base-mass-driver', cap: 500, does: 'A cargo dock with cranes loading ships for Earth: the base can pay up to 500 coins a day' },
+	{ id: 'base-trade-port', name: 'Trade port', icon: '🏗️', price: 30000, level: 4, needs: 'base-mass-driver', does: 'A cargo dock with cranes loading ships for Earth' },
 	// Spaceport:
-	{ id: 'base-launch', name: 'Launch tower and Moon rocket', icon: '🚀', price: 50000, level: 5, needs: 'base-trade-port', cap: 600, does: 'An 80 m tower and a rocket that blasts off every few minutes and lands again: the base can pay up to 600 coins a day' },
+	{ id: 'base-launch', name: 'Launch tower and Moon rocket', icon: '🚀', price: 50000, level: 5, needs: 'base-trade-port', does: 'An 80 m tower and a rocket that blasts off every few minutes and lands again' },
 ];
 
 // The base's levels: reached by what's been spent on it (worthOf), each opening bigger builds
@@ -115,13 +113,6 @@ export function levelOf( owned ) {
 }
 
 export const levelNamed = n => LEVELS.find( level => level.n === n ) ?? null;
-
-// The most the base pays a day for `owned` (a mass driver raises it).
-export function capOf( owned ) {
-
-	return Math.max( BASE_DAY_CAP, ...BASE.filter( item => item.cap && owned.has( item.id ) ).map( item => item.cap ) );
-
-}
 
 export function baseItem( id ) {
 
@@ -198,11 +189,10 @@ export function clockAfter( producer, clock, now, units ) {
 
 }
 
-// What collecting a crop or helium producer gives now: { units, coins, clock }, `left` the coins the
-// day's cap still allows.
-export function harvest( producer, clock, now, left ) {
+// What collecting a crop or helium producer gives now: { units, coins, clock }.
+export function harvest( producer, clock, now ) {
 
-	const units = Math.max( 0, Math.min( Math.floor( stockOf( producer, clock, now ) ), Math.floor( left ) ) );
+	const units = Math.max( 0, Math.floor( stockOf( producer, clock, now ) ) );
 	return { units, coins: units * producer.pays, clock: clockAfter( producer, clock, now, units ) };
 
 }
@@ -224,7 +214,7 @@ export function metresHome( { lat, lon } ) {
 
 }
 
-// The UTC day of `now` ('2026-12-10'): the day the cap counts.
+// The UTC day of `now` ('2026-12-10'): the day "paid today" counts.
 export function dayOf( now ) {
 
 	return new Date( now ).toISOString().slice( 0, 10 );

@@ -242,7 +242,7 @@ function makeBlowing( colour ) {
 // its dust's colour; detail(): the effects' detail (1, less on a phone); still(): asking for less
 // motion; challengeRunning(); onCatch( devil ): a devil driven into; chip: its element; pause: the
 // pause menu (its .mars-weather-toggle); now(): ms (the tests set it).
-export function createMarsWeather( { scene, bodyOf, lights, base, dustColour = () => 0xb87a55, detail = () => 1, still = () => false, challengeRunning = () => false, onCatch = () => {}, chip = null, pause = null, now = () => Date.now() } ) {
+export function createMarsWeather( { scene, bodyOf, lights, base, dustColour = () => 0xb87a55, detail = () => 1, still = () => false, challengeRunning = () => false, onCatch = () => {}, chip = null, pause = null, now = () => Date.now(), particles = null } ) {
 
 	let world = null;
 	let on = wanted();
@@ -317,6 +317,19 @@ export function createMarsWeather( { scene, bodyOf, lights, base, dustColour = (
 		blowing = makeBlowing( colour );
 		scene.add( blowing );
 		since = LOOK;
+		// Each devil's debris (quarks-fx.js), once three.quarks is here.
+		particles?.load().then( () => {
+
+			if ( world !== 'mars' ) return;
+			const dust = new Color( colour );
+			for ( const d of devils ) {
+
+				d.debris ??= particles.devilDebris( d.column, dust );
+				if ( d.debris ) d.debris.show( d.column.visible );
+
+			}
+
+		} );
 
 	}
 
@@ -329,6 +342,7 @@ export function createMarsWeather( { scene, bodyOf, lights, base, dustColour = (
 			d.skirt.removeFromParent();
 			d.column.material.dispose();
 			d.skirt.material.dispose();
+			if ( d.debris ) particles.remove( d.debris.system );
 
 		}
 
@@ -360,7 +374,13 @@ export function createMarsWeather( { scene, bodyOf, lights, base, dustColour = (
 		const active = on && !! car;
 		if ( ! active ) {
 
-			for ( const d of devils ) d.column.visible = d.skirt.visible = false;
+			for ( const d of devils ) {
+
+				d.column.visible = d.skirt.visible = false;
+				if ( d.debris ) d.debris.show( false );
+
+			}
+
 			stormWant = 0;
 			// Switched off: clear at once.
 			if ( ! on ) storm = 0;
@@ -419,11 +439,19 @@ export function createMarsWeather( { scene, bodyOf, lights, base, dustColour = (
 			if ( ! devil || still() && devil.strength < 0.2 ) {
 
 				slot.column.visible = slot.skirt.visible = false;
+				if ( slot.debris ) slot.debris.show( false );
 				continue;
 
 			}
 
 			placeOn( body, devil.lat, devil.lon, slot.column );
+			if ( slot.debris ) {
+
+				slot.debris.show( true );
+				slot.debris.set( devil.radius, devil.height, devil.spin, still() ? 0 : devil.strength );
+
+			}
+
 			slot.skirt.position.copy( slot.column.position );
 			slot.skirt.quaternion.copy( slot.column.quaternion );
 			for ( const mesh of [ slot.column, slot.skirt ] ) {

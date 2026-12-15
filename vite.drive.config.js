@@ -57,7 +57,7 @@ export default defineConfig( ( { command, mode } ) => {
 		build: { outDir: join( ROOT, 'dist-drive' ), emptyOutDir: true, chunkSizeWarningLimit: 1500 },
 		// Fetched only when first wanted (atmosphere-sky.js's and screen-fx.js's import()): pre-bundled from the start, so the
 		// dev server doesn't find it mid-drive and reload the page.
-		optimizeDeps: { include: [ '@takram/three-atmosphere', 'postprocessing', '@dimforge/rapier3d-compat' ] },
+		optimizeDeps: { include: [ '@takram/three-atmosphere', 'postprocessing', 'n8ao', 'three.quarks', '@dimforge/rapier3d-compat' ] },
 		// ws: driving with others' rooms (/api/live) are WebSockets, which the proxy passes on too.
 		server: api ? { proxy: { '/api': { target: api, ws: true } }, watch: { ignored: [ '**/.wrangler/**' ] } } : {},
 		define: {

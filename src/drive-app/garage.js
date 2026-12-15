@@ -27,6 +27,8 @@ import { getLevel, onLevelChange } from './progress.js';
 import { onFeatsChange } from './feats.js';
 import { unlockChipText, unlockWords } from './find-rewards.js';
 import { coinText, itemOf, lookItem } from './coins-rules.js';
+import { characterModel, createCharacterPanel } from './character.js';
+import { loadArt } from './rides/art.js';
 import { coinWhy } from './coin-words.js';
 import { access, rideLocked, rideUnlock, unlockChip } from './vehicles.js';
 
@@ -61,6 +63,8 @@ const PARTS = [
 ];
 // Each part's choices in a row of `swatches`, `words` or `styles` (pro.css, levels.css).
 const PLURAL = { swatch: 'swatches', word: 'words', style: 'styles' };
+// The "You" tab's id among the rides'.
+const YOU = '__you';
 // How many frames the list of choices is still before it counts as stopped (see stopping).
 const STILL_FRAMES = 10;
 // The row over the choices: each group's name and its parts, the first of them shown scrolled to.
@@ -82,7 +86,9 @@ const GROUPS = [
 // turntable's bursts are as calm and as many as driving's.
 // coins: the coin shop's { balance(), buy( id ) } (main.js, coins.js), for a level's look bought early;
 // null for none.
-export function setUpGarage( { vehicles, panel, models, current, onLook = () => {}, onOpen = () => {}, onEdit = () => {}, effects, coins = null } ) {
+// characterDress(): how the ride's driver is dressed (on-foot.js's dressOf), for the "You" tab's
+// "Your ride's" (character.js).
+export function setUpGarage( { vehicles, panel, models, current, onLook = () => {}, onOpen = () => {}, onEdit = () => {}, effects, coins = null, characterDress = () => ( {} ), walking = () => false } ) {
 
 	const dialog = build();
 	const canvas = dialog.querySelector( 'canvas' );
@@ -97,16 +103,22 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 	const globePanel = document.querySelector( '#globe-ui .panel' );
 	const pauseCard = document.querySelector( '#pause .card' );
 	addButtons( globePanel, () => panel.vehicle );
-	addButtons( pauseCard, () => current()?.vehicle ?? panel.vehicle );
+	addButtons( pauseCard, () => current()?.vehicle ?? panel.vehicle, true );
 
-	function addButtons( root, which ) {
+	function addButtons( root, which, paused = false ) {
 
 		const row = document.createElement( 'div' );
 		row.className = 'ride-actions';
 		row.innerHTML = `
 			<button type="button" class="garage-open"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M2 9 10 3l8 6v8H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M6 17v-5h8v5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg> Garage</button>
 			<button type="button" class="pass-open">⭐ Supporter Pass</button>`;
-		row.querySelector( '.garage-open' ).addEventListener( 'click', () => open( which() ) );
+		row.querySelector( '.garage-open' ).addEventListener( 'click', () => {
+
+			open( which() );
+			// Out walking, the Garage opens on you.
+			if ( paused && walking() ) showYou();
+
+		} );
 		row.querySelector( '.pass-open' ).addEventListener( 'click', () => openPass() );
 		// Under the rides, and the word on a locked one picked (panel.js) if there is one.
 		( root.querySelector( '.vehicles + .ride-note' ) ?? root.querySelector( '.vehicles' ) ).after( row );
@@ -129,8 +141,29 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 		return tab;
 
 	} ) );
+	// Your character first (character.js): who walks when you get out.
+	const youTab = document.createElement( 'button' );
+	youTab.type = 'button';
+	youTab.className = 'ride-tab you-tab';
+	youTab.dataset.id = YOU;
+	youTab.textContent = '🚶 You';
+	youTab.addEventListener( 'click', () => showYou() );
+	tabs.prepend( youTab );
+	let you = false;
 
 	const options = dialog.querySelector( '.options' );
+	const characterPanel = createCharacterPanel( {
+		options,
+		coins,
+		dress: characterDress,
+		show: wear => {
+
+			const ask = ++ characterAsk;
+			loadArt( 'figure' ).then( art => art && you && ask === characterAsk && preview?.put( characterModel( art, wear ) ) );
+
+		},
+	} );
+	let characterAsk = 0;
 	for ( const { part, title, list, kind, note } of PARTS ) {
 
 		const section = document.createElement( 'section' );
@@ -367,6 +400,7 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 
 	dialog.querySelector( '.factory' ).addEventListener( 'click', () => {
 
+		if ( you ) return characterPanel.reset();
 		look = defaultLook( vehicle );
 		changed( 'colour' );
 
@@ -544,7 +578,7 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 		const rideShut = rideLocked( vehicle );
 		for ( const tab of tabs.children ) {
 
-			tab.setAttribute( 'aria-pressed', String( tab.dataset.id === vehicle.id ) );
+			tab.setAttribute( 'aria-pressed', String( tab.dataset.id === ( you ? YOU : vehicle.id ) ) );
 			const chip = tab.querySelector( '.level-chip' );
 			if ( chip ) chip.hidden = ! rideLocked( vehicles.find( v => v.id === tab.dataset.id ) );
 
@@ -554,7 +588,7 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 		tabs.querySelector( '[aria-pressed="true"]' )?.scrollIntoView( { block: 'nearest', inline: 'nearest' } );
 		const paintable = vehicle.paintable !== false;
 		let anyLocked = false;
-		for ( const section of options.querySelectorAll( 'section' ) ) {
+		for ( const section of options.querySelectorAll( ':scope > section' ) ) {
 
 			const { part } = section.dataset;
 			const { paint, title, kind } = PARTS.find( p => p.part === part );
@@ -635,11 +669,35 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 
 	function show( which ) {
 
+		if ( you ) {
+
+			you = false;
+			delete dialog.dataset.mode;
+			dialog.querySelector( '.demo' ).textContent = '▶ Boost';
+			characterPanel.close();
+
+		}
+
 		vehicle = which;
 		look = savedLook( vehicle );
 		levelNote.hidden = true;
 		mark( true );
 		preview?.load( vehicle, shown() );
+
+	}
+
+	// The "You" tab: the character on the turntable, its choices in the list.
+	function showYou() {
+
+		you = true;
+		dialog.dataset.mode = 'you';
+		levelNote.hidden = true;
+		mark();
+		dialog.querySelector( '.ride-name' ).textContent = 'You';
+		dialog.querySelector( '.locked-banner' ).hidden = true;
+		dialog.querySelector( '.demo' ).textContent = '▶ Jetpack';
+		options.scrollTo( { top: 0 } );
+		characterPanel.open();
 
 	}
 
@@ -695,6 +753,13 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 
 	return {
 		open,
+		// Open on the "You" tab.
+		openCharacter() {
+
+			open( current()?.vehicle ?? panel.vehicle );
+			showYou();
+
+		},
 		close: () => dialog.close(),
 		get isOpen() {
 
@@ -706,6 +771,12 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 			return vehicle;
 
 		},
+		get you() {
+
+			return you;
+
+		},
+		characterPanel,
 		get preview() {
 
 			return preview;
@@ -927,8 +998,10 @@ function createPreview( canvas, models, getVehicle, onPaintable, effects ) {
 		if ( ! model ) return;
 		const radius = sphere.radius;
 		const fit = Math.max( radius / Math.sin( FOV / 2 * MathUtils.DEG2RAD ), radius / Math.sin( Math.atan( Math.tan( FOV / 2 * MathUtils.DEG2RAD ) * camera.aspect ) ) );
-		target.set( 0, sphere.center.y * 0.8, 0 );
-		camera.position.set( 0, Math.sin( ELEVATION ), Math.cos( ELEVATION ) ).multiplyScalar( fit ).add( target );
+		// (A figure is tall: aimed at its middle, a little further back, so its head's in.)
+		const tall = model.userData.character;
+		target.set( 0, sphere.center.y * ( tall ? 1 : 0.8 ), 0 );
+		camera.position.set( 0, Math.sin( ELEVATION ), Math.cos( ELEVATION ) ).multiplyScalar( fit * ( tall ? 1.15 : 1 ) ).add( target );
 		camera.near = fit / 50;
 		camera.far = fit * 10;
 		camera.lookAt( target );
@@ -996,7 +1069,7 @@ function createPreview( canvas, models, getVehicle, onPaintable, effects ) {
 
 	function wear( vehicle, look ) {
 
-		if ( ! model || vehicle !== getVehicle() ) return;
+		if ( ! model || model.userData.character || vehicle !== getVehicle() ) return;
 		applyLook( model, look, vehicle );
 		// A new flame or trail is a new set of effects.
 		const want = fxOf( look );
@@ -1020,9 +1093,33 @@ function createPreview( canvas, models, getVehicle, onPaintable, effects ) {
 
 	}
 
+	// Something else on the turntable (the "You" tab's character), framed as a ride is.
+	function put( object ) {
+
+		loading ++;
+		if ( model ) {
+
+			turntable.remove( model );
+			dispose( model );
+
+		}
+
+		model = object;
+		turntable.add( model );
+		model.updateMatrixWorld( true );
+		box.setFromObject( model );
+		box.getBoundingSphere( sphere );
+		fx?.dispose();
+		fx = null;
+		fxKey = '';
+		frameModel();
+
+	}
+
 	return {
 		load,
 		wear,
+		put,
 		boost() {
 
 			// Lit as it is driving, with its burst (unless it's burning already).

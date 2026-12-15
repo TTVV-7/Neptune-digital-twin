@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Group, MathUtils, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { empty, loadArt } from './art.js';
 
@@ -11,6 +11,8 @@ import { empty, loadArt } from './art.js';
 
 const suits = new Map();
 const helmets = new Map();
+const skins = new Map();
+let gilded = null;
 const _a = new Vector3();
 const _b = new Vector3();
 const _c = new Vector3();
@@ -217,7 +219,10 @@ export function ride( body, art, { at, hands, jersey, lean = 1.3 } ) {
 // sets its legs and arms each frame from state = { phase (the stride's, radians), speed (m/s over
 // the ground), air (0 on the ground to 1 well up), jet (0 to 1, the jetpack firing), slide (0 to 1),
 // climb (0 to 1, pulling up onto a ledge), wall (-1 left, 0, 1 right: running along a wall) }.
-export function walker( art, { suit, helmet, visor, cap } = {} ) {
+// `head`: what's on it ('helmet' with its visor, 'road' a bike helmet, 'cap', or 'none', which
+// character.js's hats sit on); `cap` (a bus driver's) the same as head 'cap'. `skin`: its colour;
+// `gold`: the suit in shining gold (character.js's coin extras).
+export function walker( art, { suit, helmet, visor, cap, head = cap ? 'cap' : 'helmet', skin, gold = false } = {} ) {
 
 	const group = new Group();
 	const body = new Group();
@@ -227,7 +232,7 @@ export function walker( art, { suit, helmet, visor, cap } = {} ) {
 	body.add( figure );
 	const bone = name => figure.getObjectByName( name );
 	group.updateWorldMatrix( true, true );
-	for ( const name of cap ? [ 'cap' ] : [ 'helmet', 'visor' ] ) {
+	for ( const name of { cap: [ 'cap' ], road: [ 'road_helmet' ], none: [] }[ head ] ?? [ 'helmet', 'visor' ] ) {
 
 		const part = art.getObjectByName( name )?.clone( true );
 		if ( ! part ) continue;
@@ -245,9 +250,11 @@ export function walker( art, { suit, helmet, visor, cap } = {} ) {
 		// (Posed far from where it was bound: always drawn.)
 		o.frustumCulled = false;
 		const name = o.material.name.replace( /\.\d+$/, '' );
-		if ( name === 'suit' || name === 'cap' ) o.material = shade( suits, o.material, suit );
-		else if ( name === 'helmet' ) o.material = shade( helmets, o.material, helmet );
+		if ( name === 'suit' && gold ) o.material = goldSuit( o.material );
+		else if ( name === 'suit' || name === 'cap' ) o.material = shade( suits, o.material, suit );
+		else if ( name === 'helmet' || name === 'road_helmet' ) o.material = shade( helmets, o.material, helmet );
 		else if ( name === 'visor' ) o.material = shade( helmets, o.material, visor );
+		else if ( name === 'skin' ) o.material = shade( skins, o.material, skin );
 
 	} );
 	// Every bone as it was bound, to start each pose from.
@@ -268,7 +275,9 @@ export function walker( art, { suit, helmet, visor, cap } = {} ) {
 	const arm = upper + fore;
 	const target = [ 0, 0, 0 ];
 
-	const pose = ( { phase = 0, speed = 0, air = 0, jet = 0, slide = 0, climb = 0, wall = 0 } = {} ) => {
+	// fly: flying flat on the jetpack (character.js tips the whole body), legs straight out behind
+	// and arms back along the sides; tuck: curled up in a flip, knees to the chest.
+	const pose = ( { phase = 0, speed = 0, air = 0, jet = 0, slide = 0, climb = 0, wall = 0, fly = 0, tuck = 0 } = {} ) => {
 
 		for ( const [ b, q ] of bones ) b.quaternion.copy( q );
 		const run = Math.min( 1, speed / 4 );
@@ -282,7 +291,7 @@ export function walker( art, { suit, helmet, visor, cap } = {} ) {
 		body.rotation.set( 0, 0, 0 );
 		body.rotation.z = - wall * 0.25;
 		group.updateWorldMatrix( true, true );
-		const lean = 0.06 + 0.28 * run * ( 1 - air ) - slide * 0.9 + climb * 0.5 + jet * 0.1;
+		const lean = ( 0.06 + 0.28 * run * ( 1 - air ) - slide * 0.9 + climb * 0.5 + jet * 0.1 ) * ( 1 - fly ) + tuck * 0.5;
 		turn( bone( 'spine' ), body, 1, 0, 0, - lean * 0.55 );
 		turn( bone( 'chest' ), body, 1, 0, 0, - lean * 0.45 );
 		turn( bone( 'neck' ), body, 1, 0, 0, lean * 0.6 );
@@ -310,6 +319,20 @@ export function walker( art, { suit, helmet, visor, cap } = {} ) {
 			}
 
 			if ( climb ) y += climb * ( s < 0 ? 0.55 : 0.2 );
+			if ( fly ) {
+
+				y = MathUtils.lerp( y, - hip + ANKLE + 0.02, fly );
+				z = MathUtils.lerp( z, 0.06 + s * 0.02, fly );
+
+			}
+
+			if ( tuck ) {
+
+				y = MathUtils.lerp( y, - hip * 0.35, tuck );
+				z = MathUtils.lerp( z, - 0.32, tuck );
+
+			}
+
 			target[ 0 ] = s * 0.1;
 			target[ 1 ] = y + down;
 			target[ 2 ] = z;
@@ -336,6 +359,22 @@ export function walker( art, { suit, helmet, visor, cap } = {} ) {
 
 			}
 
+			if ( fly ) {
+
+				hx = MathUtils.lerp( hx, s * ( Math.abs( shoulder.x ) + 0.1 ), fly );
+				hy = MathUtils.lerp( hy, shoulder.y - arm * 0.92, fly );
+				hz = MathUtils.lerp( hz, 0.16, fly );
+
+			}
+
+			if ( tuck ) {
+
+				hx = MathUtils.lerp( hx, s * ( Math.abs( shoulder.x ) - 0.04 ), tuck );
+				hy = MathUtils.lerp( hy, - hip * 0.2, tuck );
+				hz = MathUtils.lerp( hz, - 0.36, tuck );
+
+			}
+
 			target[ 0 ] = hx;
 			target[ 1 ] = hy;
 			target[ 2 ] = hz;
@@ -347,7 +386,26 @@ export function walker( art, { suit, helmet, visor, cap } = {} ) {
 	};
 
 	pose();
-	return { group, pose, height: hip + shoulder.y + 0.3 };
+	return { group, pose, height: hip + shoulder.y + 0.3, head: bone( 'head' ), chest: bone( 'chest' ), bone, hip };
+
+}
+
+// The suit in gold: shiny, with a little glow of its own so it shines in shade too (no reflections
+// to give metal its light here).
+function goldSuit( material ) {
+
+	if ( ! gilded ) {
+
+		gilded = material.clone();
+		gilded.color.setHex( 0xe8b030 );
+		gilded.metalness = 0.55;
+		gilded.roughness = 0.28;
+		gilded.emissive?.setHex( 0x3a2600 );
+		gilded.userData.shared = true;
+
+	}
+
+	return gilded;
 
 }
 

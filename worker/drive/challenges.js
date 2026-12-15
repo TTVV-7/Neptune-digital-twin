@@ -24,6 +24,8 @@ import { checkRide, finishedQuery, placingQuery } from './achievements.js';
 import { addressOf, setting } from './settings.js';
 import { hasPass, supporterEmails } from './supporter.js';
 import { readVisit } from './visits.js';
+import { countDaily } from './stats.js';
+import { dayOf } from '../../src/drive-app/levels.js';
 
 // Challenges (docs/world-drive.md, "Challenges"): each UTC day, week (from Monday, as the
 // leaderboard's) and calendar month, one challenge on each world (src/drive-app/worlds.js: the
@@ -704,6 +706,18 @@ export async function postTime( context ) {
 	// not a loop of lookups as fast as CHALLENGE_MISSES lets a script post.
 	await checkRide( db, id, vehicle );
 
+	// The leaderboard's finishes a day, for the admin page's "Leaderboard finishes": every run taken
+	// onto a board from here on (a new best or not), by its board's kind (boardKind), and the player
+	// once a day, at their first run taken that UTC day (their last_time_at, as read before the gap
+	// above moved it to now, on an earlier day). The owner's runs aren't counted. Never in the way of
+	// the time: a count that fails is only logged (countDaily).
+	if ( ! visit.owner ) {
+
+		const firstToday = dayOf( player.last_time_at ?? 0 ) !== dayOf( now );
+		await countDaily( env, now, [ [ 'board_run', boardKind( row ), 1 ], ...firstToday ? [ [ 'board_player', 'all', 1 ] ] : [] ] );
+
+	}
+
 	const owner = visit.owner ? 1 : 0;
 	const isNewBest = ! was || ms < was.ms;
 	// The time's handle: made as its first is written, and kept with it from then on (a better time
@@ -813,6 +827,15 @@ export async function postTime( context ) {
 	// A new best's answer kept for the same run posted again (above).
 	if ( isNewBest ) await keepAnswer( answerKey( url, challengeId, id, run ), answer, REPOST );
 	return json( answer );
+
+}
+
+// The kind of board a challenge's row is, as the admin page's leaderboard finishes are kept by: a
+// course's own key ('course:golden-gate', and any later course, whatever its world), else its world
+// ('earth' for the Earth's gate drives, 'moon', 'mars' and so on for the other worlds' hoop runs).
+export function boardKind( row ) {
+
+	return periodKind( row.period ) === COURSE_PERIOD ? row.period : row.world;
 
 }
 

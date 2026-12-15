@@ -4,6 +4,7 @@ import { ModelManager } from '../models.js';
 import { Driver } from '../drive.js';
 import { isTyping } from '../walk.js';
 import { JET, createOnFoot, dressOf } from './on-foot.js';
+import { onCharacterChange } from './character.js';
 import { useFastRaycast } from '../raycast.js';
 import { enuToLocal, localToEnu, localToLatLon, yawToHeading } from '../geo.js';
 import { createDriveHud } from '../drive-hud.js';
@@ -42,6 +43,7 @@ import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
 import { createMarsWeather, DEVIL } from './mars-weather.js';
 import { createMoonStrikes, STRIKE } from './moon-strikes.js';
+import { createQuarksFx } from './quarks-fx.js';
 import { FINDS_ON } from './finds-data.js';
 import { cardOf } from './finds-rules.js';
 import { putIcon } from './icons.js';
@@ -83,6 +85,7 @@ import { balance, buy as buyWithCoins, chaseStorm as payChase, drivesWaiting, on
 import { DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, HOME, HOME_PLACE } from './coins-rules.js';
 import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
+import { createArenas } from './arenas.js';
 import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
 import { createBasePin } from './base-pin.js';
@@ -686,7 +689,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (On the Earth before its tiles, with no test pad either, nothing: nothing's driven there then.)
 	// (On the worlds made in the page, the landers and rovers people left there are hit too: hardware's
 	// boxes, world-hardware.js.)
-	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
+	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...arenas ? [ arenas.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
 	const globe = new GlobeView( { camera, canvas, earth, surface: earth, ellipsoid, pin: $( 'pin' ) } );
 	scene.add( globe.air );
 	// The globe as each world has it (GlobeView.setBody): the Earth's, and each other world's, its
@@ -777,7 +780,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		canPlane: () => challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) && challenges.run.challenge.kind !== 'hoops' ? 'No plane during a challenge run' : null,
 		// The far worlds' loose ground (worlds.js's `surface`, drive-surface.js): not the Earth's, and not
 		// during a challenge's run, whose times were set on the handling as it was.
-		surfaceOf: () => offEarth() && ! ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) ? WORLDS[ world ].surface ?? null : null,
+		// (On a planet course, the course's own: arenas.js.)
+		surfaceOf: () => offEarth() && ! ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) ? arenas?.surface() ?? WORLDS[ world ].surface ?? null : null,
 		// Skid marks on the Earth's roads (drive-tracks.js's `skid`): kept while the scene's frame is
 		// the same place's (a pause, a new ride, R), cleared when it's moved to a new one.
 		skidsOf: () => offEarth() ? null : origin ?? EARTH,
@@ -864,6 +868,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		toast: ( text, ms ) => screens.toast( text, ms ),
 	} );
+	// Dressed again when the Garage's "You" tab changes what you wear.
+	onCharacterChange( () => onFoot.redress() );
 	// Where the scene's frame is now ({ lat, lon, height }: degrees, and m over the world's ellipsoid
 	// or sphere), which on a small world moves with the car (follow), as `state.place` (where you
 	// dropped in, the leaderboard's place and the challenges') doesn't; and how many times it has
@@ -961,13 +967,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		// Its ▶ Boost as driving's: no flare for a visitor asking for less motion, fewer sparks on a phone.
 		effects: driver.effects,
+		// The "You" tab's "Your ride's": as the ride being driven (or parked) has its driver dressed.
+		characterDress: () => dressOf( state.entry ),
+		// The pause menu's Garage, out walking: on the "You" tab.
+		walking: () => state.mode === 'walking' || state.walkPaused,
 		// A level's look bought early with coins (coins.js).
 		coins: {
 			balance: () => coinsNow(),
-			buy: async id => {
+			buy: async ( id, kind = 'look' ) => {
 
 				const result = await buyWithCoins( board.player, id, coinsNow() );
-				stats.add( 'coins', result.ok ? 'buy_look' : 'poor' );
+				stats.add( 'coins', result.ok ? `buy_${ kind }` : 'poor' );
 				return result;
 
 			},
@@ -1010,6 +1020,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let boulders = null;
 	let homeGarage = null;
 	let moonBase = null;
+	let arenas = null;
 	let basePin = null;
 	let baseCollect = null;
 	const progress = createProgress( {
@@ -1095,6 +1106,27 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onReach: id => reachBase( id ),
 	} );
 	moonBase.setWorld( offEarth() ? world : null );
+	// The planet courses (arenas.js, arena-rules.js; docs/world-drive.md "Planet courses"): drift and
+	// jump courses on Mars, the Moon and Enceladus, built near the car there, scored on style, with
+	// all-time boards; listed in Challenges.
+	arenas = createArenas( {
+		bodyOf: id => bodies[ id ] ?? null,
+		driver, root: $( 'drive-ui' ),
+		player: () => board.player, pickName: ( ...args ) => board.pickName( ...args ),
+		visit: () => visit, vehicle: () => state.vehicle?.id ?? 'go-kart', worker,
+		busy: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		// A course's Go (or Run it again): back to the globe if driving, then a drop-in at its start.
+		onGo: place => {
+
+			stats.add( 'arena', 'go' );
+			if ( state.mode !== 'globe' ) toGlobe();
+			dropIn( place );
+
+		},
+		toast: ( text, ms ) => screens.toast( text, ms ),
+		stats,
+	} );
+	arenas.setWorld( offEarth() ? world : null );
 	// Its Collect button and "ready" chip while driving there.
 	baseCollect = createBaseCollect( { root: $( 'drive-ui' ), offer: () => moonBase.offer(), collectNow: () => moonBase.collectNow() } );
 	// Its mark on the Moon's globe: a click flies there with the "Your Moon base" spot's card.
@@ -1585,6 +1617,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( ! await loadChallenges() ) return;
 		pauseDrive();
 		challenges.open();
+		arenas?.attach( $( 'challenges' ) );
 
 	}
 
@@ -1698,7 +1731,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Mars's dust devils and dust storms, for everyone (mars-weather.js): the same for everyone there,
 	// from the date and the place; a devil driven into gives a boost rush (speed only), never in a
 	// challenge's run.
+	// Particles made with three.quarks (quarks-fx.js): the devils' debris and the strikes' molten
+	// droplets, fetched the first time the Moon or Mars is driven.
+	const particles = createQuarksFx( { scene, detail: () => driver.effects?.detail ?? 1 } );
 	const marsWeather = createMarsWeather( {
+		particles,
 		scene,
 		bodyOf: id => bodies[ id ] ?? null,
 		lights,
@@ -1720,6 +1757,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Meteorite strikes on the Moon, for everyone (moon-strikes.js): the same for everyone there, more
 	// in the Earth's meteor showers; a fresh crater reached gives a boost rush, never in a challenge's run.
 	const moonStrikes = createMoonStrikes( {
+		particles,
 		bodyOf: id => bodies[ id ] ?? null,
 		// None on your Moon base or the landers.
 		blocked: ( lat, lon ) => {
@@ -2851,6 +2889,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		moonStrikes.setWorld( offEarth() ? world : null );
 		homeGarage?.setWorld( offEarth() ? world : null );
 		moonBase?.setWorld( offEarth() ? world : null );
+		arenas?.setWorld( offEarth() ? world : null );
 		basePin?.setWorld( world );
 		lens.setWorld( world, body() );
 		if ( offEarth() ) stats.add( 'world', world );
@@ -2999,6 +3038,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		stats.once( 'funnel', 'dropin' );
 		// (A drop-in anywhere but a challenge's start ends a run that's going, if there's one.)
 		challenges?.dropping( place );
+		if ( ! place.arena ) arenas?.dropping();
 		if ( offEarth() ) return dropInBody( place, began );
 		const drop = state.drop = { cancelled: false, began, at: began, phases: {} };
 		const gone = () => drop.cancelled || state.drop !== drop;
@@ -4448,7 +4488,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		finishArch?.frame( dt, driver );
 		challengeNudge( dt );
 		const run = challenges?.run;
-		const running = !! run && ( run.phase === 'countdown' || run.phase === 'racing' );
+		// (A planet course's run too: arenas.js.)
+		const running = ( !! run && ( run.phase === 'countdown' || run.phase === 'racing' ) ) || !! arenas?.running;
 		music.setActivity( running ? 'challenge' : null );
 		// The level track's upgrades and the planet buff worn on every ride, but none in a challenge's
 		// run: its boards are a test of driving, the same car for everyone (levels.js's UPGRADES,
@@ -4460,6 +4501,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			driver.realistic = realistic && ! running;
 
 		}
+		// Hills slowing it going up and speeding it going down (drive.js's SLOPE), likewise never in a
+		// challenge's run: its boards were set on the level, before hills pulled.
+		driver.slopes = ! running;
 		// Real physics, likewise never in a challenge's run; said while it loads, and if it can't.
 		if ( driver.physicsWanted !== ( physics && ! running ) ) {
 
@@ -4510,6 +4554,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		hardware?.update( dt, onWorld );
 		homeGarage?.update( dt, onWorld, driver.speed ?? 0 );
 		moonBase?.update( dt, onWorld, driver.speed ?? 0 );
+		arenas?.update( dt, onWorld, { paused: state.mode === 'paused' } );
 		baseCollect?.update();
 		basePin?.update();
 		// The base's state from the Worker: on the Moon, once a minute.
@@ -4528,6 +4573,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			marsWeather.update( dt, { car, driving, camera } );
 			// Meteorite strikes on the Moon round the car.
 			moonStrikes.update( dt, { car, driving } );
+			particles.update( dt );
 
 		}
 
@@ -4600,8 +4646,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// The glow's night (screen-fx.js): the Earth's, or night on a world with no air to light its sky.
 			screenFx.dark = offEarth() ? 0.6 : daylight.on ? 1 - daylight.sun.day : 0;
 			const counting = !! onEarth && state.mode === 'driving';
-			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe' } );
 			satelliteSwarm.update( dt, { on: earthHere && state.mode === 'globe' } );
+			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe', crowd: satelliteSwarm.drawn > 0 } );
 			orbiters.update( dt, { world, body: body(), globe: state.mode === 'globe' && offEarth() && skyWanted } );
 			aurora.update( dt, { on: earthHere, dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG, height: carto.height }, counting } );
 			meteors.update( dt, { on: earthHere && state.mode !== 'globe', dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG }, counting } );
@@ -4921,10 +4967,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		models, driver, ground, panel, leaderboard: board,
-		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders, weather,
+		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, particles, stats, hardware, boulders, weather,
 		// Coins and your garage on the Moon (coin-shop.js, home-garage.js): the shop, the garage, the
 		// balance shown, and the drop-in at it.
 		coinShop, homeGarage, moonBase, baseNow: () => baseNow(), goHome: () => goHome(),
+		// The planet courses (arenas.js).
+		arenas,
 		get coins() {
 
 			return coinsNow();

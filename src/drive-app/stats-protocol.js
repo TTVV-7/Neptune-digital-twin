@@ -61,6 +61,10 @@ export const METRICS = {
 	// so a link the owner posts (an Instagram bio or Reel, a video, another site) is counted by name
 	// even when the app it's opened in sends no referring site, as Instagram's often doesn't.
 	source: { key: key => typeof key === 'string' && SOURCE.test( key ) ? key : null, most: 1 },
+	// Where the visit came from, counted once a visit as one thing (cameFrom): the link's tag when it
+	// has one, else the referring site ('direct' for none). So a tagged link opened in an app that sends
+	// no referrer (ChatGPT's, Instagram's) counts by its tag, not as direct, and nothing counts twice.
+	from: { key: key => METRICS.source.key( key ) ?? METRICS.load.key( key ), most: 1 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the
 	// milliseconds all together (for the mean).
 	load_time: { key: oneOf( names( LOAD_BUCKETS ) ), most: 1 },
@@ -123,12 +127,12 @@ export const METRICS = {
 	meteor: { key: oneOf( [ 'fireball' ] ), most: 20 },
 	// On foot (on-foot.js): out of the ride (each time), and each move's first use in a visit: the
 	// jetpack, a vault, a ledge climbed, a wall run, a slide.
-	on_foot: { key: oneOf( [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide' ] ), most: 40 },
+	on_foot: { key: oneOf( [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ] ), most: 40 },
 	// Coins and your garage (coins.js, home-garage.js): the coin shop opened (from the pause menu or
 	// the globe, or by driving into the garage), "Go to my garage" pressed, the garage driven into,
 	// and buys by kind (a bonus Earth drive, a decoration, a Garage look, a pet, a pet's clothes) or
 	// tried without the coins; and Account & settings' Your garage and Mini games buttons (garage-panel.js).
-	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_base', 'buy_home', 'poor', 'base_level', 'panel_garage', 'panel_shop', 'panel_home', 'panel_finds', 'notice_drive' ] ), most: 40 },
+	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_outfit', 'buy_base', 'buy_home', 'poor', 'base_level', 'panel_garage', 'panel_shop', 'panel_home', 'panel_finds', 'notice_drive' ] ), most: 40 },
 	// Your Moon base (base.js, moon-base.js): a harvest (greenhouse or helium-3), a tank of ice picked
 	// up at a drill and sold at the garage, and collecting turned away by the day's cap.
 	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ] ), most: 40 },
@@ -138,6 +142,8 @@ export const METRICS = {
 	// (moon-strikes.js): a fresh crater reached.
 	mars: { key: oneOf( [ 'devil' ] ), most: 20 },
 	moon: { key: oneOf( [ 'strike' ] ), most: 20 },
+	// Planet courses (arenas.js): a run started and finished on each course, and Go from the list.
+	arena: { key: oneOf( [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ] ), most: 40 },
 };
 
 // The page posts at most this many counts at once (and keeps no more between posts). What a visit
@@ -220,6 +226,14 @@ export function sourceOf( search ) {
 		return null;
 
 	}
+
+}
+
+// Where a visit came from (METRICS.from): the tag `search` carries (sourceOf), else the referring
+// site (referrerOf), or null when neither is one that can be counted.
+export function cameFrom( referrer, host, search ) {
+
+	return sourceOf( search ) ?? referrerOf( referrer, host );
 
 }
 

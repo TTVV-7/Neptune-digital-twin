@@ -1,0 +1,169 @@
+/* Planet courses (arenas.js): the run's HUD, its pop-ups, the start's hint, the result card, and
+   the courses in the Challenges dialog. */
+
+#drive-ui .ar-hud {
+	position: fixed;
+	top: calc( 62px + env( safe-area-inset-top, 0px ) );
+	left: 50%;
+	transform: translateX( -50% );
+	z-index: 15;
+	min-width: 180px;
+	padding: 8px 16px 10px;
+	text-align: center;
+	border: 1px solid rgba( 255, 210, 63, 0.45 );
+	border-radius: 14px;
+	background: rgba( 9, 15, 27, 0.74 );
+	backdrop-filter: blur( 8px );
+	-webkit-backdrop-filter: blur( 8px );
+	pointer-events: none;
+}
+
+#drive-ui .ar-hud[hidden] { display: none; }
+
+#drive-ui .ar-hud .ar-name {
+	font: 700 11px/1.3 var( --font );
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var( --muted );
+}
+
+#drive-ui .ar-hud .ar-score {
+	font: 900 italic 34px/1.05 var( --font );
+	font-variant-numeric: tabular-nums;
+	color: var( --accent );
+	text-shadow: 0 2px 8px rgba( 0, 0, 0, 0.5 );
+}
+
+#drive-ui .ar-hud .ar-slide {
+	min-height: 20px;
+	font: 800 16px/1.25 var( --font );
+	font-variant-numeric: tabular-nums;
+	color: #46ff9a;
+}
+
+#drive-ui .ar-hud[data-kind='jump'] .ar-slide { color: var( --ink ); font-weight: 600; font-size: 14px; }
+
+#drive-ui .ar-hud .ar-meta {
+	display: flex;
+	justify-content: center;
+	gap: 12px;
+	font: 600 12px/1.4 var( --font );
+	font-variant-numeric: tabular-nums;
+	color: var( --muted );
+}
+
+#drive-ui .ar-pops {
+	position: fixed;
+	top: calc( 170px + env( safe-area-inset-top, 0px ) );
+	left: 50%;
+	transform: translateX( -50% );
+	z-index: 15;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	pointer-events: none;
+}
+
+#drive-ui .ar-pop {
+	padding: 3px 12px;
+	border-radius: 999px;
+	background: rgba( 9, 15, 27, 0.7 );
+	font: 900 italic 18px/1.3 var( --font );
+	white-space: nowrap;
+	animation: ar-pop 1.8s ease-out forwards;
+}
+
+#drive-ui .ar-pop-bank { color: var( --accent ); }
+#drive-ui .ar-pop-chain { color: #46ff9a; font-size: 22px; }
+#drive-ui .ar-pop-lost { color: #ff6b6b; }
+#drive-ui .ar-pop-gate { color: var( --sky ); font-size: 14px; }
+
+@keyframes ar-pop {
+	0% { opacity: 0; transform: translateY( 8px ) scale( 0.9 ); }
+	12% { opacity: 1; transform: none; }
+	75% { opacity: 1; }
+	100% { opacity: 0; transform: translateY( -10px ); }
+}
+
+#drive-ui .ar-hint {
+	position: fixed;
+	top: calc( 62px + env( safe-area-inset-top, 0px ) );
+	left: 50%;
+	transform: translateX( -50% );
+	z-index: 14;
+	max-width: min( 92vw, 380px );
+	padding: 8px 14px;
+	text-align: center;
+	border-radius: 12px;
+	background: rgba( 9, 15, 27, 0.74 );
+	font: 14px/1.4 var( --font );
+	pointer-events: none;
+}
+
+#drive-ui .ar-hint[hidden] { display: none; }
+
+#drive-ui .ar-result {
+	position: fixed;
+	top: 50%;
+	left: 50%;
+	transform: translate( -50%, -50% );
+	z-index: 30;
+	width: min( 92vw, 360px );
+	max-height: 80vh;
+	overflow: auto;
+	padding: 18px 20px;
+	text-align: center;
+	border: 1px solid rgba( 255, 210, 63, 0.45 );
+	border-radius: var( --radius );
+	background: var( --panel-solid );
+	box-shadow: 0 20px 60px rgba( 0, 0, 0, 0.5 );
+}
+
+#drive-ui .ar-result[hidden] { display: none; }
+#drive-ui .ar-result h3 { margin: 0; font-size: 16px; }
+#drive-ui .ar-result .ar-big { margin: 6px 0 0; font: 900 italic 44px/1.1 var( --font ); color: var( --accent ); }
+#drive-ui .ar-result .ar-sub { margin: 2px 0 8px; color: var( --muted ); }
+#drive-ui .ar-result .ar-status { min-height: 20px; margin: 6px 0; }
+#drive-ui .ar-result .ar-name-form { display: flex; gap: 8px; justify-content: center; align-items: end; margin: 8px 0; }
+#drive-ui .ar-result .ar-name-form[hidden] { display: none; }
+#drive-ui .ar-result .ar-name-form input { width: 140px; }
+
+.ar-buttons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+
+.ar-rows, .ar-top { margin: 8px 0 0; padding: 0; list-style: none; text-align: left; }
+.ar-rows li, .ar-top li { display: flex; gap: 6px; align-items: baseline; padding: 3px 0; border-bottom: 1px solid var( --line ); }
+.ar-rows li span, .ar-top li span { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; color: var( --accent ); }
+.ar-rows li small { color: var( --muted ); }
+.ar-rows li.ar-me { background: rgba( 255, 210, 63, 0.1 ); }
+.ar-rows .ar-empty, .ar-top .ar-empty { color: var( --muted ); border: 0; }
+
+/* In the Challenges dialog. */
+.ar-courses { margin: 0 0 14px; }
+.ar-courses[hidden] { display: none; }
+.ar-courses .ar-title { margin: 4px 0 2px; font-size: 16px; }
+.ar-courses .ar-new { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var( --accent ); color: var( --accent-ink ); font-size: 11px; vertical-align: 2px; }
+.ar-courses .ar-intro { margin: 0 0 8px; color: var( --muted ); font-size: 13px; }
+.ar-cards { display: grid; grid-template-columns: repeat( auto-fill, minmax( 220px, 1fr ) ); gap: 10px; }
+.ar-card { padding: 10px 12px; border: 1px solid var( --line ); border-radius: 12px; background: var( --chip ); }
+.ar-card[data-world='mars'] { border-color: rgba( 255, 122, 26, 0.5 ); }
+.ar-card[data-world='moon'] { border-color: rgba( 255, 210, 63, 0.5 ); }
+.ar-card[data-world='enceladus'] { border-color: rgba( 95, 227, 255, 0.5 ); }
+.ar-card header { display: flex; justify-content: space-between; font: 700 11px/1.4 var( --font ); text-transform: uppercase; letter-spacing: 0.06em; color: var( --muted ); }
+.ar-card .ar-kind { color: var( --accent ); }
+.ar-card h4 { margin: 4px 0 2px; font-size: 15px; }
+.ar-card .ar-blurb { margin: 0; font-size: 13px; }
+.ar-card .ar-physics { margin: 4px 0 0; font-size: 12px; color: var( --sky ); }
+.ar-card .ar-mine { margin: 4px 0 0; font-size: 12px; color: var( --muted ); }
+.ar-card .ar-buttons { justify-content: flex-start; }
+
+.ar-buttons button:not( .primary, .link ) {
+	padding: 9px 16px;
+	border: 1px solid var( --line );
+	border-radius: 12px;
+	background: var( --chip );
+	color: var( --ink );
+	font-weight: 700;
+}
+
+.ar-buttons button.primary.small { padding: 9px 18px; font-size: 13px; }

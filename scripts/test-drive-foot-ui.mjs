@@ -42,7 +42,7 @@ after( async () => {
 const shot = async ( page, name ) => SHOTS && page.screenshot( { path: join( SHOTS, `foot-${ name }.png` ) } );
 
 // Driving the go-kart at the Golden Gate on the test pad, on a desktop or a phone, with the pass or not.
-async function drive( { phone = false, pro = false, hint = false } = {} ) {
+async function drive( { phone = false, pro = false, hint = false, coins = 0 } = {} ) {
 
 	const context = await browser.newContext( phone ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } } );
 	await context.addInitScript( () => {
@@ -56,7 +56,8 @@ async function drive( { phone = false, pro = false, hint = false } = {} ) {
 	page.errors = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );
-	await page.goto( pro ? `${ BASE }/?pro=1` : BASE );
+	const query = [ pro && 'pro=1', coins && `coins=${ coins }` ].filter( Boolean ).join( '&' );
+	await page.goto( query ? `${ BASE }/?${ query }` : BASE );
 	await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 60000 } );
 	if ( phone ) await page.evaluate( () => document.body.classList.add( 'touch' ) );
 	await page.locator( '.spots button', { hasText: 'Golden Gate Bridge' } ).click();
@@ -257,6 +258,97 @@ describe( 'World Drive: on foot', () => {
 		await page.keyboard.press( 'KeyM' );
 		await page.waitForFunction( () => window.drive.mode === 'globe' );
 		assert.equal( ( await foot( page ) ).active, false );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	test( 'jetpack tricks: W held flies forward, F flips, S+F a backflip, E rolls', async () => {
+
+		const page = await drive( { pro: true } );
+		await page.keyboard.press( 'KeyG' );
+		await page.waitForFunction( () => window.drive.mode === 'walking' );
+		await page.waitForTimeout( 500 );
+		// F on the ground: no flip.
+		await page.keyboard.press( 'KeyF' );
+		assert.equal( await page.evaluate( () => window.drive.onFoot.spin ), null );
+		// Up on the jetpack, then W: tipped flat and flying forward, well past a run.
+		await page.keyboard.down( 'Space' );
+		await page.waitForTimeout( 900 );
+		await page.keyboard.down( 'KeyW' );
+		await page.waitForTimeout( 1800 );
+		let s = await foot( page );
+		const fly = await page.evaluate( () => window.drive.onFoot.flying );
+		assert.ok( fly > 0.8 && s.speed > 10 && ! s.grounded, JSON.stringify( { fly, s } ) );
+		await shot( page, '8-flying' );
+		await page.keyboard.up( 'KeyW' );
+		await page.waitForTimeout( 400 );
+		// F: a front flip, said when it's round.
+		await page.keyboard.press( 'KeyF' );
+		assert.equal( await page.evaluate( () => window.drive.onFoot.spin ), 'flip' );
+		await shot( page, '9-flip' );
+		await page.waitForFunction( () => window.drive.onFoot.spin === null, null, { timeout: 5000 } );
+		assert.equal( await page.locator( '.walk-trick' ).textContent(), 'Front flip!' );
+		// S+F: a backflip; E: a barrel roll.
+		await page.keyboard.down( 'KeyS' );
+		await page.keyboard.press( 'KeyF' );
+		await page.keyboard.up( 'KeyS' );
+		assert.equal( await page.evaluate( () => window.drive.onFoot.spin ), 'back' );
+		await page.waitForFunction( () => window.drive.onFoot.spin === null, null, { timeout: 5000 } );
+		assert.equal( await page.locator( '.walk-trick' ).textContent(), 'Backflip!' );
+		await page.keyboard.press( 'KeyE' );
+		assert.equal( await page.evaluate( () => window.drive.onFoot.spin ), 'roll' );
+		await page.waitForFunction( () => window.drive.onFoot.spin === null, null, { timeout: 5000 } );
+		assert.equal( await page.locator( '.walk-trick' ).textContent(), 'Barrel roll!' );
+		await page.keyboard.up( 'Space' );
+		await page.waitForFunction( () => window.drive.onFoot.grounded, null, { timeout: 30000 } );
+		s = await foot( page );
+		assert.ok( s.active && s.mode === 'walking', JSON.stringify( s ) );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	// The Garage's You tab: colours free, the extras for coins (?coins= on a test host), and what you
+	// wear is what you walk out in.
+	test( 'Garage, You: try on and buy a top hat and a cape, then walk out in them', async () => {
+
+		const page = await drive( { coins: 500 } );
+		await page.keyboard.press( 'Escape' );
+		await page.waitForFunction( () => window.drive.mode === 'paused' );
+		await page.locator( '#pause .garage-open' ).click();
+		await page.locator( '#garage .you-tab' ).click();
+		await page.waitForFunction( () => document.getElementById( 'garage' ).dataset.mode === 'you' );
+		const pick = ( part, id ) => page.locator( `#garage section[data-part="character-${ part }"] .choice[data-id="${ id }"]` ).click();
+		// A colour: free, saved at once.
+		await pick( 'suit', 'navy' );
+		assert.equal( await page.evaluate( () => JSON.parse( localStorage.getItem( 'world-drive.character' ) ).suit ), 'navy' );
+		// The top hat: tried on, bought for 100.
+		await pick( 'head', 'tophat' );
+		assert.match( await page.locator( '#garage .character-buy' ).innerText(), /100/ );
+		await page.locator( '#garage .character-buy .coin-buy' ).click();
+		await pick( 'extras', 'cape' );
+		assert.match( await page.locator( '#garage .character-buy' ).innerText(), /200/ );
+		await page.locator( '#garage .character-buy .coin-buy' ).click();
+		await page.waitForTimeout( 1500 );
+		await shot( page, '10-garage-you' );
+		const saved = await page.evaluate( () => JSON.parse( localStorage.getItem( 'world-drive.character' ) ) );
+		assert.ok( saved.head === 'tophat' && saved.cape === true, JSON.stringify( saved ) );
+		await page.locator( '#garage .done' ).click();
+		await page.locator( '#pause .resume' ).click();
+		await page.waitForFunction( () => window.drive.mode === 'driving' );
+		await page.keyboard.press( 'KeyG' );
+		await page.waitForFunction( () => window.drive.mode === 'walking' );
+		await page.waitForTimeout( 1000 );
+		await shot( page, '11-walking-dressed' );
+		const worn = await page.evaluate( () => {
+
+			const names = [];
+			window.drive.onFoot.figure.traverse( o => o.name.startsWith( 'outfit-' ) && names.push( o.name ) );
+			return names.sort();
+
+		} );
+		assert.deepEqual( worn, [ 'outfit-cape', 'outfit-tophat' ] );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 

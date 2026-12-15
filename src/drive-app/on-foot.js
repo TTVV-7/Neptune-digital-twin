@@ -1,9 +1,9 @@
-import { AdditiveBlending, Box3, CapsuleGeometry, ConeGeometry, DoubleSide, Group, Line3, Matrix4, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Raycaster, Sphere, Vector3 } from 'three';
+import { Box3, CapsuleGeometry, DoubleSide, Group, Line3, Matrix4, MathUtils, Mesh, MeshStandardMaterial, Quaternion, Raycaster, Sphere, Vector3 } from 'three';
 import { computeBoundsTree } from 'three-mesh-bvh';
 import { blocks, isTyping } from '../walk.js';
 import { headingToYaw } from '../geo.js';
 import { loadArt } from './rides/art.js';
-import { walker } from './rides/figure.js';
+import { buildCharacter, buildPack, savedCharacter, wearOf } from './character.js';
 
 // On foot (docs/world-drive.md, "On foot"): G (or GET OUT) while driving steps out of the ride, which
 // stays parked where it was; walked back to, G (or GET IN) gets back in. Walking in the scene's own
@@ -55,6 +55,13 @@ const BODY = { low: STEP + 0.05, high: 1.75 };
 // (m/s), and how high over the ground it can take you (m, on the Earth); Shift's burst forward (m/s²,
 // to at most `fast` m/s), burning fuel twice as fast.
 export const JET = { free: 6, pass: 15, refill: 4, push: 14, climb: 12, ceiling: 150, burst: 12, fast: 16 };
+// Flying forward on it (Space held in the air with W, or the stick forward): tipped flat, m/s level
+// and with Shift, how fast it gets there (m/s²), and how far over (rad) and how fast it tips.
+const FLY = { speed: 20, fast: 30, accel: 12, pitch: 1.3, tip: 4 };
+// Flips and rolls in the air (F, S+F, Q and E): how long one takes (s); where the body turns about
+// (m over the feet: the hips).
+const SPIN = { time: 0.6, roll: 0.5 };
+const PIVOT = 0.95;
 // Parkour: a vault's heights (m over the feet) and how long it takes (s); a ledge's heights it can
 // grab (over the feet, in the air) and the climb's time; a wall run's longest (s), the gravity
 // left on it, its least speed along the wall and a wall jump's push off it and up; a slide's time,
@@ -126,47 +133,40 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 	let wallUsed = false;
 	let near = false;
 	let paused = false;
+	// Flying flat (0 upright to 1 flat out), the flip or roll under way ({ kind: 'flip', 'back' or
+	// 'roll', t, side } or null), and the clock for the flames' colours and the cape.
+	let fly = 0;
+	let spin = null;
+	let clock = 0;
+	let dressed = {};
 	const stick = { x: 0, y: 0 };
 	const touchKeys = new Set();
 
-	// The figure: the Blender driver on its feet (figure.js's walker) once it's loaded, a plain
-	// capsule till then (or if it can't be had); a jetpack on its back, flames under it.
+	// The figure: the Blender driver on its feet (character.js's buildCharacter, dressed as the
+	// Garage's "You" tab has it) once it's loaded, a plain capsule till then (or if it can't be had);
+	// a jetpack on its back, flames under it. All of it on `body`, which tips about the hips for flying
+	// and flips.
 	const holder = new Group();
 	holder.visible = false;
 	scene.add( holder );
+	const tilt = new Group();
+	tilt.position.y = PIVOT;
+	tilt.rotation.order = 'YXZ';
+	holder.add( tilt );
+	const body = new Group();
+	body.position.y = - PIVOT;
+	tilt.add( body );
 	let figure = null;
 	let fallback = null;
-	const jetpack = new Group();
-	{
-
-		const metal = new MeshStandardMaterial( { color: 0x3a3f47, metalness: 0.6, roughness: 0.4 } );
-		const pack = new Mesh( new CapsuleGeometry( 0.11, 0.2, 4, 10 ), metal );
-		pack.scale.set( 1.2, 1, 0.6 );
-		pack.position.set( 0, 1.2, 0.17 );
-		jetpack.add( pack );
-		const flame = new MeshBasicMaterial( { color: 0xffa040, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false } );
-		for ( const x of [ - 0.1, 0.1 ] ) {
-
-			const nozzle = new Mesh( new ConeGeometry( 0.05, 0.1, 10 ), metal );
-			nozzle.position.set( x, 0.98, 0.18 );
-			jetpack.add( nozzle );
-			const fire = new Mesh( new ConeGeometry( 0.06, 0.6, 10 ), flame );
-			fire.rotation.x = Math.PI;
-			fire.position.set( x, 0.63, 0.18 );
-			fire.userData.flame = true;
-			fire.visible = false;
-			jetpack.add( fire );
-
-		}
-
-	}
-
-	holder.add( jetpack );
-	const flames = jetpack.children.filter( c => c.userData.flame );
+	const pack = buildPack();
+	body.add( pack.group );
 
 	function dress( look ) {
 
-		if ( figure ) holder.remove( figure.group );
+		dressed = look;
+		const wear = wearOf( savedCharacter(), look );
+		pack.dress( wear );
+		if ( figure ) body.remove( figure.group );
 		figure = null;
 		if ( ! fallback ) {
 
@@ -176,16 +176,16 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 		}
 
-		fallback.material.color.setHex( look.suit ?? 0xdddddd );
-		holder.add( fallback );
+		fallback.material.color.setHex( wear.suit ?? 0xdddddd );
+		body.add( fallback );
 		loadArt( 'figure' ).then( art => {
 
-			if ( ! art || ! holder.parent ) return;
+			if ( ! art || ! holder.parent || dressed !== look ) return;
 			try {
 
-				figure = walker( art, look );
-				holder.remove( fallback );
-				holder.add( figure.group );
+				figure = buildCharacter( art, wear );
+				body.remove( fallback );
+				body.add( figure.group );
 
 			} catch ( err ) {
 
@@ -204,13 +204,15 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 	ui.hidden = true;
 	ui.innerHTML = `
 		<div class="walk-fuel" aria-label="Jetpack fuel"><i></i><span>Jetpack</span></div>
+		<p class="walk-trick" aria-live="polite"></p>
 		<button type="button" class="walk-get-in" hidden>🚗 <span>Get in</span> <kbd>G</kbd></button>
-		<p class="walk-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump, hold in the air for the jetpack · <kbd>Ctrl</kbd> slide · <kbd>R</kbd> back to your ride · <kbd>C</kbd> camera</p>
+		<p class="walk-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump, hold in the air for the jetpack · <kbd>W</kbd> with it flies forward · <kbd>F</kbd> flip (<kbd>S</kbd>+<kbd>F</kbd> backflip), <kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>Ctrl</kbd> slide · <kbd>R</kbd> back to your ride · <kbd>C</kbd> camera</p>
 		<div class="walk-stick"><div class="walk-stick-knob"></div></div>
 		<div class="walk-buttons">
 			<button type="button" class="walk-cam" data-key="cam">CAM</button>
 			<button type="button" class="walk-back" data-key="KeyR">RIDE</button>
 			<button type="button" class="walk-slide" data-key="ControlLeft">SLIDE</button>
+			<button type="button" class="walk-flip" data-key="KeyF">FLIP</button>
 			<button type="button" class="walk-jump" data-key="Space">JUMP</button>
 		</div>`;
 	root.append( ui );
@@ -322,7 +324,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 	// --- keys ---
 
-	const KEYS = [ 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'KeyQ', 'KeyR', 'KeyG', 'KeyC', 'Escape' ];
+	const KEYS = [ 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'KeyQ', 'KeyE', 'KeyF', 'KeyR', 'KeyG', 'KeyC', 'Escape' ];
 	window.addEventListener( 'keydown', e => {
 
 		if ( ! api.active || paused || isTyping( e ) || e.metaKey || e.altKey ) return;
@@ -355,7 +357,10 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		( touch ? touchKeys : keys ).add( code );
 		if ( code === 'Space' ) jump();
 		else if ( code === 'KeyR' ) backToRide();
-		else if ( code === 'ControlLeft' || code === 'ControlRight' || code === 'KeyQ' ) slide();
+		else if ( code === 'ControlLeft' || code === 'ControlRight' ) slide();
+		else if ( code === 'KeyQ' ) grounded ? slide() : flip( 'roll', - 1 );
+		else if ( code === 'KeyE' ) flip( 'roll', 1 );
+		else if ( code === 'KeyF' ) flip( held( 'KeyS', 'ArrowDown' ) || stick.y < - 0.5 ? 'back' : 'flip' );
 
 	}
 
@@ -446,6 +451,28 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		vel.y = JUMP;
 		grounded = false;
 		airTime = 0;
+
+	}
+
+	// A flip (or a backflip, or a roll to `side`) in the air: not on the ground, a wall or mid-climb.
+	const TRICK_WORDS = { flip: 'Front flip!', back: 'Backflip!', roll: 'Barrel roll!' };
+	let trickShown = 0;
+	function flip( kind, side = 1 ) {
+
+		if ( grounded || move || spin ) return;
+		spin = { kind, t: 0, side };
+		onMove( kind === 'roll' ? 'roll' : 'flip' );
+
+	}
+
+	function showTrick( text ) {
+
+		const el = ui.querySelector( '.walk-trick' );
+		el.textContent = text;
+		el.classList.remove( 'on' );
+		void el.offsetWidth;
+		el.classList.add( 'on' );
+		trickShown = 1;
 
 	}
 
@@ -563,7 +590,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		if ( space ) jumpHeld += dt;
 
 		// Turning (not in a vault, a climb or a slide; slowly on a wall).
-		if ( ! move || move.kind === 'wall' ) heading += turnIn * TURN * dt * ( move ? 0.2 : 1 ) * ( grounded || move ? 1 : 0.6 );
+		if ( ! move || move.kind === 'wall' ) heading += turnIn * TURN * dt * ( move ? 0.2 : 1 ) * ( grounded || move ? 1 : 0.6 + fly * 0.2 );
 		heading = MathUtils.euclideanModulo( heading, 360 );
 		forwardOf( heading, _dir );
 
@@ -652,8 +679,10 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 				const l = _b.length();
 				const most = accel * dt;
 				if ( l > most ) _b.multiplyScalar( most / l );
-				// (In the air, no slowing down unless asked: a jump keeps its run.)
-				if ( grounded || fwd !== 0 ) {
+				// (In the air, no slowing down unless asked: a jump keeps its run. Flying, the jetpack
+				// alone sets the speed, below.)
+				const flyingNow = ! grounded && space && jumpHeld > 0.2 && fuelLeft > 0 && fwd > 0.3;
+				if ( ( grounded || fwd !== 0 ) && ! flyingNow ) {
 
 					vel.x += _b.x;
 					vel.z += _b.z;
@@ -672,8 +701,22 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 				onMove( 'jet' );
 				const burst = held( 'ShiftLeft', 'ShiftRight' ) || Math.hypot( stick.x, stick.y ) > 0.85;
 				fuelLeft = Math.max( 0, fuelLeft - dt * ( burst ? 2 : 1 ) );
-				vel.y = Math.min( Math.max( vel.y, - 30 ) + ( JET.push * gravity() ** 0.5 * room + g ) * dt, JET.climb * room + ( 1 - room ) * vel.y );
-				if ( burst ) {
+				if ( fwd > 0.3 ) {
+
+					// Flying forward: flat out along the way it faces, holding its height (falling a little
+					// off the top, as a climb does).
+					onMove( 'fly' );
+					const want = ( burst ? FLY.fast : FLY.speed ) * fwd;
+					_b.set( _dir.x * want - vel.x, 0, _dir.z * want - vel.z );
+					const l = _b.length();
+					const most = FLY.accel * dt;
+					if ( l > most ) _b.multiplyScalar( most / l );
+					vel.x += _b.x;
+					vel.z += _b.z;
+					vel.y += ( ( room > 0 ? 0 : - 2 ) - vel.y ) * Math.min( 1, dt * 3 ) + g * dt;
+
+				} else vel.y = Math.min( Math.max( vel.y, - 30 ) + ( JET.push * gravity() ** 0.5 * room + g ) * dt, JET.climb * room + ( 1 - room ) * vel.y );
+				if ( burst && fwd <= 0.3 ) {
 
 					vel.x += _dir.x * JET.burst * dt;
 					vel.z += _dir.z * JET.burst * dt;
@@ -716,6 +759,23 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		if ( grounded || move?.kind === 'wall' ) phase += ground * dt / ( 4 * stride ) * Math.PI * 2;
 		airTime = grounded ? 0 : airTime + dt;
 
+		// Tipping flat to fly, upright again after; a flip or roll going round, said when it's done.
+		clock += dt;
+		const flying = jetOn && fwd > 0.3 && ! grounded;
+		fly += ( ( flying ? 1 : 0 ) - fly ) * Math.min( 1, dt * FLY.tip );
+		if ( spin ) {
+
+			spin.t += dt / ( spin.kind === 'roll' ? SPIN.roll : SPIN.time );
+			if ( spin.t >= 1 ) {
+
+				showTrick( TRICK_WORDS[ spin.kind ] );
+				spin = null;
+
+			}
+
+		}
+
+		trickShown = Math.max( 0, trickShown - dt );
 		near = !! entry && entry.pivot.getWorldPosition( _a ).setY( pos.y ).distanceTo( pos ) < carSize + GET_IN;
 		getIn.hidden = ! near;
 		fuelBar.style.width = `${ 100 * fuelLeft / tank }%`;
@@ -906,6 +966,8 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		grounded = true;
 		wallUsed = false;
 		vel.y = 0;
+		// Down before a flip's done: upright on its feet all the same.
+		spin = null;
 		if ( move?.kind === 'wall' ) move = null;
 
 	}
@@ -915,22 +977,23 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		holder.position.copy( pos );
 		holder.rotation.set( 0, headingToYaw( heading ), 0 );
 		holder.visible = cameraMode === 'chase';
+		// Tipped forward flying (banked into a turn), and over in a flip or a roll.
+		const turning = MathUtils.clamp( ( held( 'KeyD', 'ArrowRight' ) ? 1 : 0 ) - ( held( 'KeyA', 'ArrowLeft' ) ? 1 : 0 ) + stick.x, - 1, 1 );
+		const k = spin ? spin.t * spin.t * ( 3 - 2 * spin.t ) : 0;
+		const round = k * Math.PI * 2;
+		tilt.rotation.set( - fly * FLY.pitch - ( spin?.kind === 'flip' ? round : 0 ) + ( spin?.kind === 'back' ? round : 0 ), 0, - turning * fly * 0.5 + ( spin?.kind === 'roll' ? - spin.side * round : 0 ) );
 		const air = grounded || move?.kind === 'vault' ? 0 : Math.min( 1, airTime * 4 );
 		const speed = Math.hypot( vel.x, vel.z );
+		const tuck = spin && spin.kind !== 'roll' ? Math.sin( spin.t * Math.PI ) : 0;
 		figure?.pose( {
-			phase, speed: grounded || move?.kind === 'wall' ? speed : 0, air: move?.kind === 'wall' ? 0 : air, jet: jetOn,
+			phase, speed: grounded || move?.kind === 'wall' ? speed : 0, air: move?.kind === 'wall' ? 0 : air * ( 1 - fly ), jet: jetOn,
 			slide: move?.kind === 'slide' ? 1 : 0,
 			climb: move?.kind === 'ledge' ? 1 - Math.min( 1, move.t / LEDGE.time ) : move?.kind === 'vault' ? 0.6 : 0,
 			wall: move?.kind === 'wall' ? move.side : 0,
-		} );
+			fly, tuck, airSpeed: Math.hypot( vel.x, vel.y, vel.z ),
+		}, dt );
 		if ( fallback ) fallback.scale.y = move?.kind === 'slide' ? 0.55 : 1;
-		const flicker = 0.8 + Math.random() * 0.4;
-		for ( const fire of flames ) {
-
-			fire.visible = jetOn > 0;
-			fire.scale.set( 1, flicker, 1 );
-
-		}
+		pack.burn( jetOn > 0, clock );
 
 	}
 
@@ -958,7 +1021,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 		}
 
-		const back = CAM.back * zoom;
+		const back = CAM.back * zoom * ( 1 + fly * 0.7 );
 		const swing = - look.pitch * MathUtils.DEG2RAD;
 		// Over the right shoulder.
 		_c.set( - _dir.z, 0, _dir.x ).multiplyScalar( - CAM.right );
@@ -1068,6 +1131,22 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			return cameraMode;
 
 		},
+		get flying() {
+
+			return fly;
+
+		},
+		get spin() {
+
+			return spin?.kind ?? null;
+
+		},
+		// The Garage's "You" tab changed: dressed again as it now says.
+		redress() {
+
+			if ( api.active ) dress( dressed );
+
+		},
 		// Out of `ride` (its entry, parked), standing at `at` (the scene's frame: feet, or eyes with
 		// `eyes`), facing `facing` (°), dressed as its driver was ({ suit, helmet, visor, cap }).
 		start( { ride, at, facing, eyes = true, dressed = {} } ) {
@@ -1083,6 +1162,8 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			paused = false;
 			fuelLeft = fuel();
 			jetOn = 0;
+			fly = 0;
+			spin = null;
 			_box.setFromObject( ride.pivot );
 			_box.getSize( _a );
 			carSize = Math.max( 1, Math.hypot( _a.x, _a.z ) / 2 );

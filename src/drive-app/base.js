@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { BASE_DAY_CAP, PRODUCERS, capOf, clockAfter, dayOf, harvest, haulMs, producerOf, stockOf } from './base-rules.js';
+import { PRODUCERS, clockAfter, dayOf, harvest, haulMs, producerOf, stockOf } from './base-rules.js';
 import { addBaseCoins, ownedItems, refreshCoins, testing } from './coins.js';
 
 // The page's side of your Moon base (base-rules.js, worker/drive/base.js; docs/world-drive.md "Your
@@ -12,7 +12,7 @@ import { addBaseCoins, ownedItems, refreshCoins, testing } from './coins.js';
 
 const TEST_KEY = 'world-drive.base-test';
 const listeners = new Set();
-// { now (the Worker's), at (this page's clock then), day, cap, today, producers }, or null.
+// { now (the Worker's), at (this page's clock then), day, today, producers }, or null.
 let state = null;
 
 export function onBaseChange( fn ) {
@@ -22,7 +22,7 @@ export function onBaseChange( fn ) {
 
 }
 
-// The base now: { cap, today, producers: [ { id, rate, hold, pays, drill, stock, carrying, full
+// The base now: { today, producers: [ { id, rate, hold, pays, drill, stock, carrying, full
 // (ms till the store is full) } ] }, or null before the Worker's first word.
 export function baseNow() {
 
@@ -31,7 +31,6 @@ export function baseNow() {
 	const now = state.now + ( Date.now() - state.at );
 	const today = dayOf( now ) === state.day ? state.today : 0;
 	return {
-		cap: state.cap,
 		today,
 		producers: state.producers.map( one => {
 
@@ -97,7 +96,6 @@ function take( body ) {
 		now: Number( body.now ) || Date.now(),
 		at: Date.now(),
 		day: body.day,
-		cap: Number( body.cap ) || BASE_DAY_CAP,
 		today: Number( body.today ) || 0,
 		producers: body.producers.filter( one => PRODUCERS.includes( one.id ) ),
 	};
@@ -165,7 +163,7 @@ function testState() {
 
 	if ( dirty ) localStorage.setItem( TEST_KEY, JSON.stringify( kept ) );
 	const day = dayOf( now );
-	return { now, at: now, day, cap: capOf( owned ), today: kept.day === day ? kept.today ?? 0 : 0, producers };
+	return { now, at: now, day, today: kept.day === day ? kept.today ?? 0 : 0, producers };
 
 }
 
@@ -187,8 +185,8 @@ function testCollect( id ) {
 
 	}
 
-	const got = harvest( one, one.clock, now, base.cap - base.today );
-	if ( ! got.units ) return { ok: false, reason: stockOf( one, one.clock, now ) >= 1 ? 'cap' : 'empty' };
+	const got = harvest( one, one.clock, now );
+	if ( ! got.units ) return { ok: false, reason: 'empty' };
 	kept[ id ] = { clock: got.clock };
 	paid( kept, base, got.coins );
 	return { ok: true, got: { units: got.units, coins: got.coins } };
@@ -202,11 +200,9 @@ function testSell( id ) {
 	const one = base.producers.find( producer => producer.id === id );
 	if ( ! one?.carrying ) return { ok: false, reason: 'none' };
 	if ( now - one.carrying.took < haulMs( id ) ) return { ok: false, reason: 'early' };
-	const left = base.cap - base.today;
-	if ( left <= 0 ) return { ok: false, reason: 'cap' };
 	const kept = testKept();
 	kept[ id ] = { clock: one.clock };
-	const coins = Math.min( one.pays, left );
+	const coins = one.pays;
 	paid( kept, base, coins );
 	return { ok: true, got: { units: 1, coins } };
 
