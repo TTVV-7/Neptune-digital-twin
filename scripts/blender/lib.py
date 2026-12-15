@@ -399,7 +399,8 @@ def tris(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons)
 
 
-def export(path, nodes):
+def export(path, nodes, extras=False):
+    """The nodes to a GLB (with extras: each node's custom properties as its glTF extras)."""
     for o in nodes:
         print("NODE", o.name, "tris", tris(o))
     print("TOTAL_TRIS", sum(tris(o) for o in nodes))
@@ -407,7 +408,7 @@ def export(path, nodes):
     for o in nodes:
         o.select_set(True)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_extras=extras)
 
 
 def studio(target=(0, 0.5, 0), size=2.0):
