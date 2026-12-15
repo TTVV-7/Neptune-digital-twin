@@ -8328,6 +8328,46 @@ orbs, hoops 18 m round in the bridge's International Orange (`HOOP_THEMES.earth`
   left, your week rank or the week's leader, and the last prize you won (`weekLine`); the finish
   card adds your week rank (`week` in the post's answer, `weekStanding`).
 
+### Planet courses: drift and jump (since 2026-12-15)
+
+Three courses built on the ground of other worlds, scored on style rather than the clock, each with an
+**all-time board** like a flying course's. Every other challenge is a timed run; these are not.
+
+- **Jezero Drift** (Mars, Jezero crater): a 1.7 km loop of fast sweepers and hairpins between orange
+  cones, 10 gates. Mars's own surface is swapped for a looser one while on it (`surface` in
+  `ARENAS`: grip 0.42, full oversteer), so the go-kart slides.
+- **Tranquility Jumps** (the Moon, Sea of Tranquility, 9 km from Apollo 11): a 2.4 km straight with
+  six kicker ramps, each with a speed sign (80 to 120 km/h). Taken at that speed, the Moon's gravity
+  lands the car on a bullseye laid on the ground ahead (`jumpReach`), with a beam of light to aim at.
+- **Sarandib Ice Drift** (Enceladus, Sarandib Planitia, Supporter Pass): a 1 km loop on ice with
+  almost no grip (0.12) in a gravity 1/87 of the Earth's.
+
+How they work:
+
+- **Rules.** `src/drive-app/arena-rules.js`, pure and shared with the Worker: each course's anchor,
+  points (metres east and north of it), width, surface and ramps; `trackOf` (a Catmull-Rom spline
+  sampled every 4 m, gates every 160 m), `conesOf` (cones down each edge every 10 m, none on a
+  run-up or a landing), `driftScore` (a slide is the angle between where the car points and where
+  it goes, 12° to 115°; points grow with speed and angle, the multiplier climbs ×1 to ×5 every 2 s
+  held, and the slide banks after 0.6 s straight; a spin, a cone or leaving the track loses it, and
+  a cone takes 200 off the total), `jumpPoints` (100 a second of air, 1,500 / 800 / 300 for the
+  bullseye's rings of 8 / 18 / 32 m, the game's own stunt points on top, nothing for a wipeout).
+- **In the game.** `src/drive-app/arenas.js` builds a course when the car is within 3.5 km of its
+  anchor (cones as one instanced mesh, gates, ramps as colliders), starts a run when the car
+  crosses the start line, ends it on the last gate, a missed gate, 120 m off the track or 6
+  minutes, and shows the score card, the run's best (kept in this browser) and its board. The
+  Challenges window lists the three with Go and Board. A run doesn't start in a plane or flying.
+- **The Worker.** `POST /api/arena` and `GET /api/arena` (`worker/drive/arenas.js`, tables
+  `arena_bests` and `arena_runs`, migration 0034): a score is taken only from a visit, with every
+  gate, no faster than the fastest ride could cover the track (`leastSeconds`), no more than three
+  times what the course can give a second (`mostPerSecond`), 10 s apart, and at most
+  `ARENAS_PER_VISITOR_DAILY` (300) a day.
+- **Tested** by `npm run test:drive-arenas` (tracks, ramps and pads, both scores, the Worker's limits).
+
+To add a course: a new entry in `ARENAS` (find a flat spot first: the sites here were picked for
+slopes under 3° across 3 km), its id in `stats-protocol.js`'s `arena` metric, and a card appears
+in the Challenges window on its own.
+
 ### What players see
 
 - **Challenges**, under **Earth | Moon | Mars | Vesta | Ceres** at the top of the globe's panel and in the pause

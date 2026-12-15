@@ -257,6 +257,28 @@ export function getBoard( { period, place = null, world = null, id = null } ) {
 
 }
 
+// --- planet courses (worker/drive/arenas.js) ---
+// As the leaderboard's: none of these throw.
+
+// A course's run: { id, secret, visit, course, score, seconds, gates, vehicle }. body { best, rank,
+// total, isNewBest }.
+export function postArena( run ) {
+
+	return send( 'POST', '/api/arena', run );
+
+}
+
+// A course's board (body { course, total, rows, me }), or with no course every course's top three
+// (body { courses: [ { id, total, top, me } ] }).
+export function getArena( { course = null, id = null } = {} ) {
+
+	const query = new URLSearchParams();
+	if ( course ) query.set( 'course', course );
+	if ( id ) query.set( 'id', id );
+	return send( 'GET', `/api/arena${ query.size ? `?${ query }` : '' }` );
+
+}
+
 // --- levels (worker/drive/progress.js) ---
 // As the leaderboard's: none of these throw.
 

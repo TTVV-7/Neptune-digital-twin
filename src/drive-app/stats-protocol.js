@@ -138,6 +138,8 @@ export const METRICS = {
 	// (moon-strikes.js): a fresh crater reached.
 	mars: { key: oneOf( [ 'devil' ] ), most: 20 },
 	moon: { key: oneOf( [ 'strike' ] ), most: 20 },
+	// Planet courses (arenas.js): a run started and finished on each course, and Go from the list.
+	arena: { key: oneOf( [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ] ), most: 40 },
 };
 
 // The page posts at most this many counts at once (and keeps no more between posts). What a visit
