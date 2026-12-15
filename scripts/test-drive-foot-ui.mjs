@@ -278,6 +278,35 @@ describe( 'World Drive: on foot', () => {
 		const page = await drive( { phone: true } );
 		await shot( page, '6-phone-driving' );
 		assert.match( await page.locator( '#drive-ui .get-out' ).innerText(), /Get out/, 'labelled on a phone' );
+		// No button over another, the rocket's included (shown on a world it can fly from; DRIFT once
+		// covered it on a phone on its side), on its side and held upright.
+		for ( const size of [ { width: 844, height: 390 }, { width: 390, height: 844 } ] ) {
+
+			await page.setViewportSize( size );
+			await page.waitForTimeout( 300 );
+			const overlaps = await page.evaluate( () => {
+
+				const rocket = document.querySelector( '#drive-ui .rocket-launch' );
+				rocket.hidden = false;
+				const boxes = [ ...document.querySelectorAll( '#drive-ui button, .dhud-touch button' ) ]
+					.filter( b => b.checkVisibility() && ( getComputedStyle( b ).position === 'fixed' || b.closest( '.dhud-touch' ) ) )
+					.map( b => ( { name: b.className || b.textContent, r: b.getBoundingClientRect() } ) )
+					.filter( b => b.r.width && b.r.height );
+				const hit = [];
+				for ( let i = 0; i < boxes.length; i ++ ) for ( let j = i + 1; j < boxes.length; j ++ ) {
+
+					const a = boxes[ i ].r, b = boxes[ j ].r;
+					if ( a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ) hit.push( `${ boxes[ i ].name } / ${ boxes[ j ].name }` );
+
+				}
+				return { hit, names: boxes.map( b => b.name ) };
+
+			} );
+			assert.ok( overlaps.names.some( n => /rocket-launch/.test( n ) ) && overlaps.names.some( n => /drift/.test( n ) ), JSON.stringify( overlaps.names ) );
+			assert.deepEqual( overlaps.hit, [], `${ size.width }x${ size.height }` );
+
+		}
+		await page.setViewportSize( { width: 844, height: 390 } );
 		await page.locator( '#drive-ui .get-out' ).tap();
 		await page.waitForFunction( () => window.drive.mode === 'walking' );
 		assert.ok( await page.locator( '.walk-stick' ).isVisible() );

@@ -325,11 +325,12 @@ body[data-orrery='open'] :is( #globe-ui, #live-tags, #pin, #attribution, .world-
 }
 
 /* Rocket mode's way in, while driving (main.js; the rest is rocket.css, loaded
-   with the flight). */
+   with the flight). Top left under Globe and Get out: the right is the keys card on a desktop, and
+   on a touch screen the HUD's column, where a phone on its side put DRIFT over it. */
 .rocket-launch {
 	position: fixed;
-	right: max( 12px, env( safe-area-inset-right, 0px ) );
-	top: calc( 64px + env( safe-area-inset-top, 0px ) );
+	left: max( 12px, env( safe-area-inset-left, 0px ) );
+	top: calc( 116px + env( safe-area-inset-top, 0px ) );
 	z-index: 5;
 	min-height: 44px;
 	padding: 0 14px;
@@ -359,11 +360,9 @@ body[data-orrery='open'] :is( #globe-ui, #live-tags, #pin, #attribution, .world-
 	font-size: 13px;
 }
 
-/* On a touch screen, a small button down the right edge with the HUD's reset, CAM and ✈ (under ✈:
-   drive-hud.js's column starts 62 px down and steps 52 px). */
+/* On a touch screen, a small square button. */
 body.touch .rocket-launch {
-	top: calc( 62px + env( safe-area-inset-top, 0px ) + 156px );
-	right: 16px;
+	left: max( 16px, env( safe-area-inset-left, 0px ) );
 	width: 52px;
 	min-height: 44px;
 	height: 44px;
@@ -3168,6 +3167,14 @@ body.touch #drive-ui .get-out {
 
 body.touch #drive-ui .get-out kbd {
 	display: none;
+}
+
+/* A narrow phone held upright: smaller, clear of the speed readout in the middle at the top. */
+@media ( orientation: portrait ) and ( max-width: 420px ) {
+	body.touch #drive-ui .get-out {
+		padding: 0 8px;
+		font-size: 13px;
+	}
 }
 
 #drive-ui .walk-ui[hidden] {
