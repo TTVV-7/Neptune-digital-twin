@@ -8,6 +8,7 @@
 // - Mirror (kept): a copy mirrored in a north-south line, the original left.
 // - Array: a row of three copies 3 m apart east.
 // - Units: feet and inches on the clearances, typed there too.
+// - Survey grid: UTM against PROJ, tied to a control point, a site grid; DXF on the grid.
 // - Keep: a distance locked on the clearance is kept when the other moves.
 // - Offset: a pit's floor out 0.5 m (a rectangle and an outline), and an outline mirrored point by
 //   point.
@@ -454,6 +455,54 @@ test( 'Export DXF: the plan, the containers on EQUIPMENT with their names', asyn
 	assert.match( out.text, /\r\n1\r\nA\r\n/ );
 	assert.equal( out.units, 'm' );
 	assert.ok( await page.locator( '#library .export-dxf' ).count() );
+
+} );
+
+test( 'Survey grid: UTM from the map, tied to a control point, a site grid; DXF on the grid; undo', async () => {
+
+	await setUp( { select: null } );
+	await page.click( '#grid-toggle' );
+	await page.selectOption( '.survey-card .kind', 'utm' );
+	await settle();
+	assert.equal( ( await page.textContent( '#grid-toggle' ) ).trim(), 'UTM zone 10N' );
+	// PROJ (pyproj) puts the site point (49.3054, -123.0491) at E 496430.7106, N 5461407.7121.
+	const [ E, N ] = await page.evaluate( () => window.twin.survey.grid.at( 0, 0 ) );
+	assert.ok( Math.abs( E - 496430.7106 ) < 0.005 && Math.abs( N - 5461407.7121 ) < 0.005, `${ E }, ${ N }` );
+	assert.match( await page.textContent( '.survey-card .note' ), /WGS84/ );
+	const dxf = await page.evaluate( () => window.twin.planExport.exportNow() );
+	assert.equal( dxf.grid, 'UTM zone 10N (from the map, WGS84)' );
+	assert.match( dxf.text, /\r\n10\r\n49643\d\.\d+\r\n/ );
+	assert.deepEqual( await page.evaluate( () => window.twin.survey.setting ), { kind: 'utm' } );
+
+	// Tied: the site point's surveyed E and N.
+	await page.fill( '.survey-card .at-e', '496432' );
+	await page.fill( '.survey-card .at-n', '5461406' );
+	await page.press( '.survey-card .at-n', 'Enter' );
+	await settle();
+	const tied = await page.evaluate( () => [ window.twin.survey.grid.at( 0, 0 ), window.twin.survey.grid.from( 496432 + 10, 5461406 ) ] );
+	assert.deepEqual( tied[ 0 ], [ 496432, 5461406 ] );
+	await page.mouse.move( 640, 420 );
+	await settle( 400 );
+	if ( SHOTS ) await page.screenshot( { path: join( SHOTS, 'survey-grid.png' ) } );
+	assert.ok( Math.abs( Math.hypot( ...tied[ 1 ] ) - 10 / 0.9996 ) < 0.01, JSON.stringify( tied[ 1 ] ) );
+
+	// A site grid: origin 1000, 2000, grid north 90° from true: a point 1 m north is 1 m grid east.
+	await page.selectOption( '.survey-card .kind', 'site' );
+	await page.fill( '.survey-card .at-e', '1000' );
+	await page.fill( '.survey-card .at-n', '2000' );
+	await page.fill( '.survey-card .rotation', '90' );
+	await page.press( '.survey-card .rotation', 'Enter' );
+	await settle();
+	const site = await page.evaluate( () => window.twin.survey.grid.at( 0, 1 ).map( v => Math.round( v * 1e6 ) / 1e6 ) );
+	// (Grid north is true east, so true north is grid west.)
+	assert.deepEqual( site, [ 999, 2000 ] );
+	assert.equal( ( await page.textContent( '#grid-toggle' ) ).trim(), 'site grid' );
+
+	// Undo, step by step, back to none.
+	for ( let i = 0; i < 10 && await page.evaluate( () => !! window.twin.survey.setting ); i ++ ) await page.evaluate( () => window.twin.sidebar.history.undo() );
+	assert.equal( await page.evaluate( () => window.twin.survey.setting ), null );
+	assert.equal( ( await page.textContent( '#grid-toggle' ) ).trim(), 'Grid' );
+	await page.keyboard.press( 'Escape' );
 
 } );
 

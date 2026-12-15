@@ -50,6 +50,7 @@ import { setUpTransformTool } from './transform-tool.js';
 import { setUpKeeping } from './keep.js';
 import { setUpUnitsToggle } from './units-toggle.js';
 import { setUpPlanExport } from './plan-export.js';
+import { setUpSurvey } from './survey-setting.js';
 import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
@@ -346,6 +347,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		if ( window.twin ) window.twin.transform = transform;
 		// Metres or feet and inches (units.js), beside the snaps.
 		setUpUnitsToggle( { bar: snaps.bar, models } );
+		// The survey grid (UTM, MTM or a site grid) beside them, saved with the layout (survey-setting.js).
+		const survey = setUpSurvey( { bar: snaps.bar, layout, site: SITE, snaps, canvas: renderer.domElement, getSidebar: () => sidebar, toast } );
+		if ( window.twin ) window.twin.survey = survey;
 
 		// Features plug in here. Each gets this context and sets itself up: kinds (kinds.js),
 		// sidebar tools (sidebar.addTool), saved state (layout.registerExtra), per-frame work
@@ -396,7 +400,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		const ifcExport = setUpIfcExport( { button: document.querySelector( '#library .export-ifc' ), models, concrete: started[ FEATURES.indexOf( setUpEarthworks ) ]?.concrete ?? null, layers, getDatum: () => getDatumEl(), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
 		if ( window.twin ) window.twin.ifcExport = ifcExport;
 		// Export DXF (beside it): the plan as an AutoCAD drawing.
-		const planExport = setUpPlanExport( { button: document.querySelector( '#library .export-dxf' ), snaps, getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
+		const planExport = setUpPlanExport( { button: document.querySelector( '#library .export-dxf' ), snaps, getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast, getGrid: () => survey.grid } );
 		if ( window.twin ) window.twin.planExport = planExport;
 		// A scanned PDF dropped on the CAD import goes to the image import (as a picture of its page).
 		const cadUnderlays = started[ FEATURES.indexOf( setUpCadUnderlays ) ], imageUnderlays = started[ FEATURES.indexOf( setUpImageUnderlays ) ];
@@ -410,6 +414,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		const sections = setUpSectionLines( { ...features, earthworks: started[ FEATURES.indexOf( setUpEarthworks ) ] } );
 		// Print sheets (Print, Ctrl+P): the plan at a true scale in a title block, with sections, as a PDF.
 		setUpPrintView( { ...features, sections } );
+		// The Print button in the row with the snaps, units and grid, so they line up rather than overlap.
+		const printButton = document.getElementById( 'print-toggle' );
+		if ( printButton ) snaps.bar.querySelector( '.pair' )?.after( printButton );
 		// Under Google's ground in your own models: the mesh over them cut away (U, or by itself).
 		underground = setUpUnderground( features );
 		// See below ground (I): the ground see-through, what's under it outlined (map or blank site).

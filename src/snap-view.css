@@ -167,3 +167,109 @@ body.driving #move-readout {
 	background: var( --panel );
 	font: 600 12px/15px system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
+
+/* The survey grid (survey-setting.js): its button, card and the pointer's grid coordinates. */
+#snap-tools .grid-pair {
+	position: relative;
+}
+
+#grid-toggle {
+	padding: 8px 10px;
+	border-radius: 6px;
+	background: var( --panel );
+	font: 600 12px/15px system-ui, -apple-system, 'Segoe UI', sans-serif;
+	white-space: nowrap;
+}
+
+#grid-toggle.on {
+	color: #ffe14a;
+}
+
+#snap-tools .survey-card {
+	position: absolute;
+	left: 0;
+	bottom: calc( 100% + 6px );
+	display: grid;
+	gap: 6px;
+	width: 330px;
+	padding: 10px;
+	border-radius: 6px;
+	background: rgb( 16, 22, 28 );
+	box-shadow: 0 6px 20px rgba( 0, 0, 0, 0.45 );
+	font-size: 13px;
+}
+
+#snap-tools .survey-card[hidden] {
+	display: none;
+}
+
+#snap-tools .survey-card label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+#snap-tools .survey-card input[type='text'],
+#snap-tools .survey-card select {
+	padding: 3px 5px;
+	border: 1px solid rgba( 255, 255, 255, 0.2 );
+	border-radius: 4px;
+	background: #10161c;
+	color: inherit;
+	font: inherit;
+	font-variant-numeric: tabular-nums;
+}
+
+#snap-tools .survey-card .at-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+}
+
+#snap-tools .survey-card .at-label {
+	width: 100%;
+}
+
+#snap-tools .survey-card:not( [data-kind='utm'] ):not( [data-kind='mtm'] ) .zone-row,
+#snap-tools .survey-card:not( [data-kind='utm'] ) .south-row,
+#snap-tools .survey-card:not( [data-kind='site'] ) .rotation-row,
+#snap-tools .survey-card[data-kind=''] .at-row {
+	display: none;
+}
+
+#snap-tools .survey-card .info,
+#snap-tools .survey-card .note {
+	margin: 0;
+	white-space: pre-line;
+	font-variant-numeric: tabular-nums;
+}
+
+#snap-tools .survey-card .note {
+	opacity: 0.7;
+	font-size: 12px;
+}
+
+#snap-tools .survey-card .info:empty,
+#snap-tools .survey-card .note:empty {
+	display: none;
+}
+
+#grid-readout {
+	align-self: center;
+	padding: 4px 8px;
+	border-radius: 6px;
+	background: var( --panel );
+	font: 12px/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif;
+	font-variant-numeric: tabular-nums;
+	white-space: pre;
+	pointer-events: none;
+}
+
+#grid-readout[hidden] {
+	display: none;
+}
+
+/* The Print button (print-view.js), moved into this row by main.js. */
+#snap-tools #print-toggle {
+	position: static;
+}
