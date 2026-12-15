@@ -246,7 +246,8 @@ export function driver( parent, { at, hands, feet, knee = null, foot = null, sui
 	body.scale.setScalar( size );
 	parent.add( body );
 	// How it sits, for the Blender figure that takes its place (figure.js).
-	body.userData.figure = { at, hands, feet, suit, helmet, visor, cap, lean, size };
+	// (A rider's feet are on its pegs: `foot`, the right's, its height too.)
+	body.userData.figure = { at, hands, feet: foot ? foot[ 2 ] : feet, feetY: foot?.[ 1 ], suit, helmet, visor, cap, lean, size };
 	const cloth = mat( suit, { roughness: 0.75 } );
 	const skin = mat( 0xe0ac86, { roughness: 0.7 } );
 	const glove = mat( 0x1d1f23, { roughness: 0.8 } );

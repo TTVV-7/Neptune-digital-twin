@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { box, cylinder } from './hardware.js';
 import { placeOn } from './world-hardware.js';
+import { loadArt } from './rides/art.js';
 import { HOME, HOME_FRONT, PLAIN_PAINT, DECOR, homeOf } from './coins-rules.js';
 import { distance } from './finds-rules.js';
 import { WORLDS } from './worlds.js';
@@ -70,6 +71,32 @@ function shellOf( id, onLoad ) {
 		console.warn( `The ${ id } model didn't load:`, error );
 
 	} );
+	return null;
+
+}
+
+// The shed's Blender art (scripts/blender/home-shed.py, drive/public/rides/home-shed.glb): its scene
+// if it's loaded (else null, and it's on its way: onLoad is called once it is). Till then, or if it
+// can't be had, the shed is drawn in code (makeGarage), the same size.
+let shed = null;
+let shedAsked = false;
+function shedArt( onLoad ) {
+
+	if ( shed ) return shed;
+	if ( ! shedAsked ) {
+
+		shedAsked = true;
+		loadArt( 'home-shed' ).then( scene => {
+
+			if ( ! scene ) return;
+			scene.traverse( child => { child.userData.shared = true; } );
+			shed = scene;
+			onLoad();
+
+		} );
+
+	}
+
 	return null;
 
 }
@@ -145,7 +172,8 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 		const has = new Set( want.split( '|' )[ 0 ].split( ',' ) );
 		const home = homeOf( has );
 		const shell = home ? shellOf( home.id, () => { loaded ++; want = ''; } ) : null;
-		const { model, walls, size } = makeGarage( has, name(), shell && { scene: shell.clone(), ...SHELLS[ home.id ] } );
+		const art = home ? null : shedArt( () => { loaded ++; want = ''; } );
+		const { model, walls, size } = makeGarage( has, name(), shell && { scene: shell.clone(), ...SHELLS[ home.id ] }, art?.clone() );
 		placeOn( body, model, HOME.lat, HOME.lon, HOME_FRONT, - 0.05 );
 		placeOn( body, walls, HOME.lat, HOME.lon, HOME_FRONT, - 0.05 );
 		model.name = 'home-garage';
@@ -203,8 +231,9 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 
 // The garage, standing on y = 0 with its door facing −Z, its walls' boxes (invisible) and its size
 // ({ W, D, H, roof, shell }, for the pets). `has`: what's bought. `shell`: an upgrade's model
-// ({ scene, eave, roof }) to stand instead of the shed, or null for the shed.
-export function makeGarage( has, nickname = '', shell = null ) {
+// ({ scene, eave, roof }) to stand instead of the shed, or null for the shed. `art`: the shed's
+// Blender model (a copy of shedArt's), or null to draw the shed in code.
+export function makeGarage( has, nickname = '', shell = null, art = null ) {
 
 	const size = shell ? { ...sizeOf( shell.scene ), roof: shell.roof, shell: true } : { ...SHED, roof: null, shell: false };
 	const { W, D } = size;
@@ -240,6 +269,23 @@ export function makeGarage( has, nickname = '', shell = null ) {
 		model.add( shell.scene );
 		if ( has.has( 'decor-gold' ) ) model.add( box( shell.doorWidth, 0.35, 0.6, door, shell.door, 0.18, z0 - 0.3 ) );
 
+	} else if ( art ) {
+
+		// The Blender shed: its walls in the garage's paint, its door's drum gold with the gold door.
+		art.traverse( child => {
+
+			if ( ! child.isMesh ) return;
+			const name = child.material.name.replace( /\.\d+$/, '' );
+			if ( name === 'paint' ) {
+
+				child.material = child.material.clone();
+				child.material.color.set( paint );
+
+			} else if ( name === 'door' && has.has( 'decor-gold' ) ) child.material = door;
+
+		} );
+		model.add( art );
+
 	} else {
 
 		// Floor, back wall, side walls and roof; the front is open but for a lintel and the rolled-up door.
@@ -260,7 +306,7 @@ export function makeGarage( has, nickname = '', shell = null ) {
 	model.add( pad );
 	// A light inside, so the inside isn't black on the Moon's night side.
 	const lamp = new MeshBasicMaterial( { color: 0xfff4d6 } );
-	if ( ! shell ) model.add( box( W * 0.6, 0.1, 0.6, lamp, 0, H - 0.08, 0 ) );
+	if ( ! shell && ! art ) model.add( box( W * 0.6, 0.1, 0.6, lamp, 0, H - 0.08, 0 ) );
 
 	if ( has.has( 'decor-sign' ) ) {
 

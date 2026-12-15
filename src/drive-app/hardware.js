@@ -13,6 +13,7 @@ import {
 	SRGBColorSpace,
 	TorusGeometry,
 } from 'three';
+import { loadArt } from './rides/art.js';
 
 // Hardware left on the Moon (and, to come, Mars), built in code at its real size in metres (as
 // procedural.js builds the site pieces): each builder returns a Group standing on y = 0 with its
@@ -228,6 +229,30 @@ function paintUsFlag( ctx, w, h ) {
 
 }
 
+// Puts a piece's Blender art (scripts/blender/<id>.py, drive/public/rides/<id>.glb), once it's loaded,
+// in place of what `group` drew in code, the same size and in the same place; the code's stays if it
+// can't be had (offline, a test page). Its geometry is shared by every copy: left be when let go.
+function withArt( group, id ) {
+
+	if ( ! globalThis.document ) return;
+	loadArt( id ).then( art => {
+
+		if ( ! art ) return;
+		for ( const child of [ ...group.children ] ) {
+
+			child.removeFromParent();
+			child.traverse( o => o.geometry?.dispose() );
+
+		}
+
+		const copy = art.clone();
+		copy.traverse( o => { o.userData.shared = true; } );
+		group.add( copy );
+
+	} );
+
+}
+
 // --- the hardware ----------------------------------------------------------------------------------
 
 // Apollo Lunar Module descent stage, as every Apollo crew left it (the ascent stage flew back up): an
@@ -280,6 +305,7 @@ export function apolloDescentStage() {
 	plaque.position.set( - 1.6, 2.0, - 1.6 );
 	plaque.rotation.y = Math.PI / 4;
 	group.add( plaque );
+	withArt( group, 'apollo-lm' );
 	return group;
 
 }
