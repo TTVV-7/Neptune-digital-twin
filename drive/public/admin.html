@@ -404,7 +404,7 @@
 	const PROBLEMS = [ [ 'no_ground', 'No ground at a drop-in' ], [ 'ride_failed', 'A ride didn\'t load' ], ...OFF_EARTH.map( world => [ `${ world }_failed`, `${ capital( WORLDS[ world ].the ) } didn't load` ] ), [ 'map_failed', 'Google\'s map didn\'t load' ], [ 'map_session_ended', 'Map session ended' ], [ 'drop_abandoned', 'Drop-in left for the globe' ] ];
 	// What each metric is, for the chart of any metric by day.
 	const NAMES = {
-		visit: 'Visits', visit_kind: 'Visits by where they went (the globe, Earth, a link to another world, or over a cap)', visit_hour: 'Visits by UTC hour', country: 'Visits by country', load: 'Loads by referring site', source: 'Loads by link tag (?ref= or ?utm_source=)', load_time: 'Load time (buckets)', load_ms: 'Load time (ms, all together)',
+		visit: 'Visits', visit_kind: 'Visits by where they went (the globe, Earth, a link to another world, or over a cap)', visit_hour: 'Visits by UTC hour', country: 'Visits by country', load: 'Loads by referring site', source: 'Loads by link tag (?ref= or ?utm_source=)', from: 'Loads by where they came from (link tag, else referring site)', load_time: 'Load time (buckets)', load_ms: 'Load time (ms, all together)',
 		dropin: 'Drop-ins by place', ride: 'Drop-ins by ride', play: 'Play time by ride (s)', play_with_others: 'Play with others (s)', play_world: 'Play time by world (s)',
 		garage_open: 'Garage opened', garage_edit: 'Garage changes', party: 'Parties', funnel: 'Funnel steps', device: 'Devices', world: 'Turns to the other worlds',
 		search: 'Searches', dropin_time: 'Drop-in time (buckets)', problem: 'Problems', board: 'Leaderboard', pass: 'Supporter Pass', level_up: 'Level-ups', ad: 'Ads on the globe and the drop-in wait (visits they showed in, and blocked in)',
@@ -708,8 +708,7 @@
 				<div class="card wide" id="coin-buys"><h2>What coins buy</h2>${ coinCard( coins, total, earlier ) }</div>
 				<div class="card" id="maps-cost"><h2>Google Maps cost <span class="muted">(estimate)</span></h2>${ mapsCost() }</div>
 				<div class="card"><h2>When people load in <span class="muted">(your time)</span></h2>${ hourChart( byHour, offset ) }</div>
-				<div class="card"><h2>Where they come from</h2>${ bars( keys( 'load' ), num, 10 ) }</div>
-				<div class="card" id="sources"><h2>Tagged links</h2>${ bars( keys( 'source' ), num, 10 ) }<p class="note">Loads on a link ending ?ref=<i>name</i> (or ?utm_source=<i>name</i>), such as worlddrive.app/?ref=instagram: counted by that name, even when the app it was opened in sends no referring site. Counted since 2026-12-08.</p></div>
+				<div class="card" id="sources"><h2>Where they come from</h2>${ bars( cameFrom( rows ).counts, num, 10 ) }<p class="note">Each visit once: by its link's tag when it has one (?ref=<i>name</i> or ?utm_source=<i>name</i>, as ChatGPT adds utm_source=chatgpt.com to its links, or your worlddrive.app/?ref=instagram), else by the site that sent it; direct is neither. A tagged link opened in an app that sends no site (ChatGPT's, Instagram's) counts by its tag, not as direct.${ cameFrom( rows ).estimated ? ' Days before this count began (December 2026) are estimated from the sites and tags counted apart then.' : '' }</p></div>
 				<div class="card" id="countries"><h2>Countries</h2>${ bars( countries( keys( 'country' ) ), num, 15, true, shares( countries( keys( 'country' ) ) ) ) }<p class="note">Visits by the country Cloudflare says they came from (counted since 2026-12-06). Only a tally a day: no address, no cookie.</p></div>
 				<div class="card wide" id="rides"><h2>Rides compared</h2>${ ridesTable }</div>
 				<div class="card" id="ch-played"><h2>Challenges played</h2>${ challengeFacts }<p class="note">Each step's share of the one before: where it falls is where challenges lose people.</p></div>
@@ -921,6 +920,49 @@
 			? '<p class="muted">Nothing stands out yet. Advice shows once there are about 20 visits in the period; pick a longer period to see more.</p>'
 			: `<ol class="advice">${ list.slice( 0, 5 ).map( item ).join( '' ) }</ol>${ list.length > 5 ? `<details class="todo-more"><summary>${ list.length - 5 } more</summary><ol class="advice">${ list.slice( 5 ).map( item ).join( '' ) }</ol></details>` : '' }`;
 		return `<section class="card todo" id="todo" aria-labelledby="todo-title"><h2 id="todo-title">What to work on</h2><p class="note" style="margin:-6px 0 10px">Read from this period's numbers, the most pressing first. Each says what was seen and something to try.</p>${ body }</section>`;
+
+	}
+
+	// Where visits came from (the from count: each visit once, by its link's tag, else its referring
+	// site), as key => visits, over `rows` ([ day, metric, key, n ]). A day before from was counted
+	// is estimated from its load (referring sites) and source (tags) counts: a tag takes
+	// its own name's visits up to its count, and the tagged visits no site named came off direct.
+	// `estimated` says whether any day was.
+	function cameFrom( rows ) {
+
+		const byDay = new Map();
+		for ( const [ day, metric, key, n ] of rows ) if ( metric === 'from' || metric === 'load' || metric === 'source' ) addTo( byDay, day, `${ metric }:${ key }`, n );
+		const counts = new Map();
+		const plus = ( key, n ) => n > 0 && counts.set( key, ( counts.get( key ) ?? 0 ) + n );
+		let estimated = false;
+		for ( const day of byDay.values() ) {
+
+			const of = metric => [ ...day ].filter( ( [ name ] ) => name.startsWith( `${ metric }:` ) ).map( ( [ name, n ] ) => [ name.slice( metric.length + 1 ), n ] );
+			const counted = of( 'from' );
+			if ( counted.length ) {
+
+				for ( const [ key, n ] of counted ) plus( key, n );
+				continue;
+
+			}
+
+			const sites = new Map( of( 'load' ) );
+			if ( ! sites.size && ! of( 'source' ).length ) continue;
+			estimated = true;
+			let untagged = 0;
+			for ( const [ tag, n ] of of( 'source' ) ) {
+
+				untagged += Math.max( 0, n - ( sites.get( tag ) ?? 0 ) );
+				sites.set( tag, Math.max( n, sites.get( tag ) ?? 0 ) );
+
+			}
+
+			if ( sites.has( 'direct' ) ) sites.set( 'direct', Math.max( 0, sites.get( 'direct' ) - untagged ) );
+			for ( const [ key, n ] of sites ) plus( key, n );
+
+		}
+
+		return { counts, estimated };
 
 	}
 

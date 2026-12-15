@@ -8821,6 +8821,36 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 
 	} );
 
+	test( 'where they come from: each visit once, by its link\'s tag else its site; days before that count, estimated from the two', async () => {
+
+		// Today: counted as one (a ChatGPT link with no referrer is chatgpt.com, not direct). Yesterday:
+		// only the old counts, sites and tags apart: chatgpt.com's 30 tagged visits, 10 of which sent
+		// its site, so the other 20 come off direct.
+		const rows = [
+			[ TODAY, 'from', 'chatgpt.com', 7 ], [ TODAY, 'from', 'bing.com', 3 ], [ TODAY, 'from', 'direct', 2 ],
+			[ TODAY, 'load', 'direct', 9 ], [ TODAY, 'load', 'bing.com', 3 ], [ TODAY, 'source', 'chatgpt.com', 7 ],
+			[ dayBefore( 1 ), 'load', 'direct', 50 ], [ dayBefore( 1 ), 'load', 'chatgpt.com', 10 ], [ dayBefore( 1 ), 'load', 'bing.com', 8 ],
+			[ dayBefore( 1 ), 'source', 'chatgpt.com', 30 ], [ dayBefore( 1 ), 'source', 'ig', 1 ],
+		];
+		const page = await adminPage( { rows } );
+		try {
+
+			await page.locator( '#sources' ).waitFor();
+			assert.equal( await page.locator( '#sources h2' ).textContent(), 'Where they come from' );
+			assert.deepEqual( await page.locator( '#sources td.name' ).allTextContents(), [ 'chatgpt.com', 'direct', 'bing.com', 'ig' ] );
+			assert.deepEqual( await page.locator( '#sources td.num' ).allTextContents(), [ '37', '31', '11', '1' ] );
+			assert.match( await page.locator( '#sources .note' ).textContent(), /estimated/ );
+			assert.equal( await page.getByRole( 'heading', { name: 'Tagged links' } ).count(), 0 );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
 	test( 'long notes in the cards wrap, never widening the page; rides by the game\'s names', async () => {
 
 		const rows = [ [ 'visit', 'all', 900 ], [ 'pass', 'open', 775 ], [ 'pass', 'pitch', 560 ], [ 'pass', 'buy', 20 ], [ 'pass', 'buy_day', 24 ], [ 'pass', 'buy_month', 16 ], [ 'pass', 'ask_signin', 117 ],
