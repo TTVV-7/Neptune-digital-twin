@@ -10,3 +10,4 @@ dist-drive/
 !.dev.vars.example
 !.dev.vars.drive.example
 .wrangler-test-*.jsonc
+__pycache__/
