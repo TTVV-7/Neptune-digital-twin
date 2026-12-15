@@ -296,11 +296,12 @@ export function createTyreTracks( root, { life, colour, detail = 1, skid = false
 		skid,
 		mesh,
 		// Each frame on the ground: the rear wheels' contact points and the ground's up (in `root`'s
-		// frame), the tyres' width (m), and how hard it's sliding (0..1).
+		// frame), the tyres' width (m), and how hard it's sliding (0..1). A two-wheeler gives its one
+		// rear wheel's as `left` and null for `right`: one track, not two.
 		add( left, right, up, width, dark = 0 ) {
 
 			lay( wheels[ 0 ], _a.copy( left ), up, width, dark );
-			lay( wheels[ 1 ], _b.copy( right ), up, width, dark );
+			if ( right ) lay( wheels[ 1 ], _b.copy( right ), up, width, dark );
 
 		},
 		// The frame moved by `matrix` (in root's frame: the asteroids' recentre): every track and the

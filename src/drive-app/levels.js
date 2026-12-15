@@ -13,9 +13,10 @@
 //
 // The unlock track: about half of the Supporter Pass's Garage looks come with levels on the way to
 // 49 (the pass still gives them all at once), and some rewards come only with levels, supporters
-// included: titles for the nametag, the level badge's frame, and four colours. Six of the cars come
-// with levels too, from the golf cart at 5 to the formula racer at 40 (and with the pass at once).
-// The pass's first nine rides and its two showpiece cars are never on it.
+// included: titles for the nametag, the level badge's frame, and four colours. Eight of the cars come
+// with levels too, from the golf cart at 5 to the formula racer at 40, a scooter (11) and a dirt bike
+// (18) among them (and with the pass at once). The pass's first nine rides and its two showpiece
+// cars are never on it.
 
 import { checkTallies, hasTallies } from './achievement-rules.js';
 import { cellOf, parseRoom } from './live-protocol.js';
@@ -179,6 +180,7 @@ export const REWARDS = [
 	look( 10, 'glow', 'blue', 'Neon blue underglow' ),
 	ride( 10, 'water-truck-4000gal', 'Water truck' ),
 	look( 11, 'colour', 'teal', 'Teal paint' ),
+	ride( 11, 'e-scooter', 'Scooter' ),
 	upgrade( 11, 'springs', 1 ),
 	title( 12, 'street-racer', 'Street Racer' ),
 	look( 12, 'boost', 'frost', 'Frost boost' ),
@@ -194,6 +196,7 @@ export const REWARDS = [
 	look( 17, 'colour', 'sky', 'Sky blue paint' ),
 	look( 18, 'colour', 'electric', 'Electric blue paint' ),
 	ride( 18, 'step-van', 'Delivery van' ),
+	ride( 18, 'dirt-bike', 'Dirt bike' ),
 	title( 19, 'trickster', 'Trickster' ),
 	look( 19, 'flame', 'gold', 'Gold flame' ),
 	badge( 20, 'silver', 'Silver badge' ),

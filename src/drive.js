@@ -2538,10 +2538,13 @@ export class Driver {
 				const { pivot } = this.entry;
 				const root = this.tracksRoot;
 				root.updateMatrixWorld();
-				const left = root.worldToLocal( pivot.localToWorld( _trackL.set( - track, 0, wheel ) ) );
-				const right = root.worldToLocal( pivot.localToWorld( _trackR.set( track, 0, wheel ) ) );
-				const up = root.worldToLocal( pivot.localToWorld( _trackU.set( - track, 1, wheel ) ) ).sub( left ).normalize();
-				this.tracks.add( left, right, up, Math.max( 0.15, this.width * 0.11 ), skids ? scrub : dusty );
+				// A two-wheeler (its spec's `bike`) has one rear wheel, in the middle: one track.
+				const bike = !! this.spec?.bike;
+				const side = bike ? 0 : track;
+				const left = root.worldToLocal( pivot.localToWorld( _trackL.set( - side, 0, wheel ) ) );
+				const right = bike ? null : root.worldToLocal( pivot.localToWorld( _trackR.set( side, 0, wheel ) ) );
+				const up = root.worldToLocal( pivot.localToWorld( _trackU.set( - side, 1, wheel ) ) ).sub( left ).normalize();
+				this.tracks.add( left, right, up, bike ? 0.15 : Math.max( 0.15, this.width * 0.11 ), skids ? scrub : dusty );
 
 			} else this.tracks.lift();
 			this.tracks.update( dt );
