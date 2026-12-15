@@ -3,7 +3,7 @@ import { DECOR, DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, HOMES, LOOKS, PETS, WEAR,
 import { petSettings, setPet } from './pets.js';
 import { buy, drivesWaiting, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
 import { coinWhy } from './coin-words.js';
-import { BASE, BASE_DAY_CAP, baseItem, capAdds, levelNamed, levelOf, timeText } from './base-rules.js';
+import { BASE, baseItem, levelNamed, levelOf, timeText } from './base-rules.js';
 import { baseNow, onBaseChange, refreshBase } from './base.js';
 
 // The coin shop (docs/world-drive.md, "Coins and your garage"): the coins you have, how they're
@@ -46,7 +46,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 			</section>
 			<section class="base-part">
 				<h3>Your Moon base</h3>
-				<p class="small muted">Buildings by your garage that make coins while you're away. Drive into the green ring round one to collect it, and drive ice from the drills home to your garage to sell it. Storage fills in about 12 hours, and the base pays up to 🪙 ${ BASE_DAY_CAP } a day, more with every building you add. Everything you build here levels your base up, and each level opens bigger builds.</p>
+				<p class="small muted">Buildings by your garage that make coins while you're away. Drive into the green ring round one to collect it, and drive ice from the drills home to your garage to sell it. Storage fills in about 12 hours, so come back to collect. Everything you build here levels your base up, and each level opens bigger builds.</p>
 				<p class="base-level"><b></b> <span class="small muted"></span></p>
 				<p class="small base-today" hidden></p>
 				<div class="items base"></div>
@@ -256,12 +256,12 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 		dialog.querySelector( '.base-level span' ).textContent = level.next ? `Built 🪙 ${ coinText( level.worth ) } of 🪙 ${ coinText( level.next.from ) } to reach ${ level.next.name }` : `Built 🪙 ${ coinText( level.worth ) }`;
 		const today = dialog.querySelector( '.base-today' );
 		today.hidden = ! base?.producers.length;
-		if ( base ) today.textContent = `Today the base has paid 🪙 ${ coinText( base.today ) } of ${ coinText( base.cap ) }.`;
+		if ( base ) today.textContent = `Today the base has paid 🪙 ${ coinText( base.today ) }.`;
 		dialog.querySelector( '.base' ).replaceChildren( ...BASE.map( item => {
 
 			const mine = state.owned.has( item.id );
 			const one = base?.producers.find( producer => producer.id === item.id );
-			let extra = `${ item.does } · Daily limit +🪙 ${ coinText( capAdds( item.id ) ) }`;
+			let extra = item.does;
 			if ( mine && one ) {
 
 				const have = Math.floor( one.stock );

@@ -7170,8 +7170,7 @@ Buildings are coin-shop items (kind `base`, `src/drive-app/base-rules.js`), boug
   meter turns green and says "N ready: drive into the green ring". Collecting throws coins up off
   the car with a chime (sound on) and a big "+N 🪙" in the middle of the screen.
 
-**The late game** (Tom, 2026-12-10: an established account found the rest cheap; each adds its share
-to the day's cap, as every building does): **Big tanks** for each crater's drill 1,500 (holds 4), **Farm ring** 2,000 (two more
+**The late game** (Tom, 2026-12-10: an established account found the rest cheap): **Big tanks** for each crater's drill 1,500 (holds 4), **Farm ring** 2,000 (two more
 domes: the greenhouse holds 24 hours), **Ice refinery** 3,000 (East and Deep crater tanks sell for
 50% more), **Observatory** 3,500 (a telescope pointed at the Earth, for looks), **Twin harvester**
 4,000 (helium-3 holds 24 hours), **Shackleton expedition** 5,000 (a drill on Shackleton crater's rim
@@ -7190,11 +7189,11 @@ base_level`). Builds by level (Tom picked "Levels + Colony + Settlement" first, 
   `nearRoad`), **Habitat block** 4,000 (pets help the greenhouse twice as much), **Robo-hauler** 7,500
   (a producer at its bay: a tank from each crater drill a day, in coins, at what a tank sells for).
 - Settlement: **Landing pad and lander** 8,000 (for looks), **Mass driver** 10,000 (fires a canister
-  up its rail every 14 s; adds 500 to the day's cap: its share and 100 more, `capAdds`).
+  up its rail every 14 s).
 - City: **Dome city** 25,000 (a 60 m glass dome with lit towers you can drive between), **Trade
-  port** 30,000 (needs the mass driver; container stacks, two moving cranes and a cargo ship; +1,300 to the cap).
+  port** 30,000 (needs the mass driver; container stacks, two moving cranes and a cargo ship).
 - Spaceport: **Launch tower and rocket** 50,000 (needs the trade port; an 80 m tower whose rocket
-  lifts off every 2.5 minutes, `LAUNCH_CYCLE`, climbs to 4 km and lands back; +2,100 to the cap).
+  lifts off every 2.5 minutes, `LAUNCH_CYCLE`, climbs to 4 km and lands back).
 - The base also dresses up as it levels (`makeDressing`, built as `base-dress`, no purchase): a lamp
   ring from Colony, green flags from Settlement, a wider ring and sweeping searchlights from City,
   gold lights and fireworks at Spaceport. Boulders are kept off every building (`onBase`).
@@ -7224,21 +7223,18 @@ each, opens the book: `renderFindsGame`). A new world's game is one more entry i
 **How it stays hard to fake** (saves are on the device): the Worker (`worker/drive/base.js`) works out
 every coin from its own clock: a producer's clock is its buy time (`coin_buys.at`), then each
 collection's (`base_takes`, migration 0031), and what it's made is rate × time since, up to its
-store. The page only asks to collect. The base pays at most **300 coins a day an account to start**
-(`BASE_DAY_CAP`, UTC days), and **each building bought adds to it** (`capOf`, `capAdds`; Tom,
-2026-12-15: 300 was far too low, he picked "grows with your base"): 4% of its price rounded to 5
-(`CAP_SHARE`: greenhouse +10, helium-3 harvester +60, gold statue +480, dome city +1,000), and the
-mass driver, trade port and launch tower 100 more each. A starter base (greenhouse, both drills, solar,
-harvester) is 425 a day, every early build 490, everything 7,590. The Worker works it out from what's
-bought, as every coin: a collection moves the clock on only by what it took, so
-what's over waits for tomorrow. A tank sells only after the time a drive home would take at the
+store. The page only asks to collect. **There's no day's cap** (Tom, 2026-12-15: the old 300 a day
+"makes it annoying as hell to play"; he'll watch Earth drive buys and may rescale coins instead):
+a building pays all it's made whenever it's collected, so a store's size (`HOLD_HOURS`, the late
+game's bigger ones) is what limits a day away. `today` (what the base paid this UTC day) is still
+answered and shown. A tank sells only after the time a drive home would take at the
 fastest car's boosted speed (`haulMs`), so skipping the drive gets no more ice than the drill makes.
 No Supporter Pass multiplier. Coins earned = XP / 5 + what the base paid (`coins.js`'s EARNED).
 
-- **API**: `POST /api/base { id, secret }` → `{ now, day, cap, today, producers }`;
+- **API**: `POST /api/base { id, secret }` → `{ now, day, today, producers }`;
   `POST /api/base/collect { id, secret, building }` (a harvest, or a tank picked up) and
   `POST /api/base/sell { id, secret, building }`, each the state with `got`, or 409 `{ reason:
-  'empty' | 'cap' | 'carrying' | 'missing' | 'none' | 'early' | 'busy' }`. Share `PROGRESS_POSTS`.
+  'empty' | 'carrying' | 'missing' | 'none' | 'early' | 'busy' }`. Share `PROGRESS_POSTS`.
 - **Play stats**: metric `base`: `harvest`, `pickup`, `sell`, `cap`; `coins: buy_base`.
 - **Testing**: `?coins=N` on localhost runs the base in the browser alone (clocks start half full).
   `npm run test:drive-base` checks the rules and the Worker over SQLite.

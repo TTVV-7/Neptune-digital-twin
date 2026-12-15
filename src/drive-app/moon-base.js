@@ -165,7 +165,6 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		if ( look ) since = 0;
 		const state = look ? base() : null;
 		if ( state ) latest = state;
-		const full = !! latest && latest.today >= latest.cap;
 		const parts = partsOf( has );
 		let best = null;
 		for ( const [ key, part ] of parts ) {
@@ -212,11 +211,10 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 			// reach + OFFER m, a hint further off).
 			// Not offered (Tom, 2026-12-15: the Collect buttons wouldn't go away): one just collected or
 			// refused, till the car's driven off and back (armed, below), so a refusal (offline, busy)
-			// doesn't leave its button up; and coins, with the day's cap paid, as the Worker refuses them
-			// till tomorrow (a drill's tank can still be picked up).
+			// doesn't leave its button up.
 			const item = spot.reach ? baseItem( key ) : null;
 			const one = item?.makes ? latest?.producers.find( producer => producer.id === key ) : null;
-			if ( one && ! one.carrying && one.stock >= 1 && armed.get( key ) !== false && ! ( full && ! one.drill ) && d < HINT && ( ! best || d < best.d ) ) {
+			if ( one && ! one.carrying && one.stock >= 1 && armed.get( key ) !== false && d < HINT && ( ! best || d < best.d ) ) {
 
 				const have = Math.floor( one.stock );
 				best = { id: key, d, near: d < spot.reach + OFFER, icon: item.icon, name: item.name, tanks: isDrill( key ) ? have : 0, coins: isDrill( key ) ? 0 : have };
@@ -262,7 +260,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		}
 
 		// A tank on the car: selling at the garage comes first.
-		if ( carrying.length && ! full && armed.get( 'sell' ) !== false ) best = { id: 'sell', d: home, near: home < SELL + OFFER, icon: '🧊', name: 'Sell your ice', tanks: carrying.length, coins: 0 };
+		if ( carrying.length && armed.get( 'sell' ) !== false ) best = { id: 'sell', d: home, near: home < SELL + OFFER, icon: '🧊', name: 'Sell your ice', tanks: carrying.length, coins: 0 };
 		offered = best;
 		keepTank();
 

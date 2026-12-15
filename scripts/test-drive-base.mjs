@@ -1,6 +1,6 @@
 // node --test scripts/test-drive-base.mjs: your Moon base (src/drive-app/base-rules.js,
 // worker/drive/base.js, docs/world-drive.md "Your Moon base"): buildings bought with coins, what
-// they make by the Worker's clock, storage, the day's cap, ice driven home, and the coins the base
+// they make by the Worker's clock, storage, no day's cap, ice driven home, and the coins the base
 // pays counted in the balance. Over node's SQLite with the Worker's own migrations, as D1 runs them.
 
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
-import { BASE, BASE_DAY_CAP, CRATERS, HOLD_HOURS, HOUR, LEVELS, boostOf, capAdds, capOf, levelOf, worthOf, clockAfter, harvest, haulMs, metresHome, producerOf, stockOf } from '../src/drive-app/base-rules.js';
+import { BASE, CRATERS, HOLD_HOURS, HOUR, LEVELS, boostOf, levelOf, worthOf, clockAfter, harvest, haulMs, metresHome, producerOf, stockOf } from '../src/drive-app/base-rules.js';
 import { canBuy, itemOf } from '../src/drive-app/coins-rules.js';
 import { buyWithCoins, stateOf } from '../worker/drive/coins.js';
 import { collectBase, postBase, sellBase } from '../worker/drive/base.js';
@@ -65,7 +65,6 @@ describe( 'Moon base', () => {
 
 	test( 'the rules: prices, rates, storage, boosts, the craters', () => {
 
-		assert.equal( BASE_DAY_CAP, 300 );
 		assert.deepEqual( BASE.map( item => item.price ), [ 250, 300, 400, 600, 700, 1000, 1500, 1500, 1500, 2000, 3000, 3500, 4000, 5000, 12000, 3000, 4000, 7500, 8000, 10000, 25000, 30000, 50000 ] );
 		for ( const item of BASE ) assert.equal( itemOf( item.id ).kind, 'base', item.id );
 		const owned = new Set( [ 'base-greenhouse' ] );
@@ -79,8 +78,9 @@ describe( 'Moon base', () => {
 		assert.equal( boostOf( new Set( [ 'base-solar', 'base-solar-farm' ] ) ), 1.5 );
 		assert.equal( producerOf( 'base-greenhouse', new Set( [ 'base-greenhouse', 'pet-pup', 'pet-cat' ] ) ).rate.toFixed( 2 ), '3.60' );
 		assert.equal( producerOf( 'base-helium', owned ), null );
-		// What's over the cap waits: taking 2 of 6 moves the clock on by 2's worth.
-		assert.deepEqual( harvest( house, 0, 2 * HOUR, 2 ), { units: 2, coins: 2, clock: 2 / 3 * HOUR } );
+		// A harvest takes all that's made; taking 2 of 6 would move the clock on by 2's worth.
+		assert.deepEqual( harvest( house, 0, 2 * HOUR ), { units: 6, coins: 6, clock: 2 * HOUR } );
+		assert.equal( clockAfter( house, 0, 2 * HOUR, 2 ), 2 / 3 * HOUR );
 		// A full store's clock catches up first: a week away pays as a full store does.
 		assert.equal( clockAfter( house, 0, 1000 * HOUR, 0 ), 1000 * HOUR - HOLD_HOURS * HOUR );
 		// Craters are where they're said to be, and their tanks take time to drive home.
@@ -128,21 +128,10 @@ describe( 'Moon base', () => {
 		assert.equal( levelOf( colony ).name, 'Colony' );
 		assert.equal( canBuy( { coins: 99999, owned: colony, drives: 0 }, 'base-habitat' ), 'buy' );
 		assert.equal( canBuy( { coins: 99999, owned: colony, drives: 0 }, 'base-mass-driver' ), 'level' );
-		// The habitat doubles what pets do in the greenhouse; the mass driver lifts the cap.
+		// The habitat doubles what pets do in the greenhouse.
 		assert.equal( producerOf( 'base-greenhouse', new Set( [ 'base-greenhouse', 'base-habitat', 'pet-pup' ] ) ).rate.toFixed( 2 ), '3.60' );
-		// The day's cap grows with the base: 300, and 4% of each building's price (to 5), and 100
-		// more for each cap builder.
-		assert.equal( capOf( new Set() ), 300 );
-		assert.equal( capOf( new Set( [ 'base-greenhouse' ] ) ), 310 );
-		assert.equal( capOf( new Set( [ 'base-greenhouse', 'base-drill-near', 'base-drill-far', 'base-solar', 'base-helium' ] ) ), 425 );
-		assert.equal( capOf( colony ), 300 + [ ...colony ].reduce( ( sum, id ) => sum + capAdds( id ), 0 ) );
-		assert.equal( capAdds( 'base-statue' ), 480 );
-		assert.equal( capAdds( 'base-mass-driver' ), 500 );
-		assert.equal( capAdds( 'base-trade-port' ), 1300 );
-		assert.equal( capAdds( 'base-launch' ), 2100 );
-		assert.equal( capOf( new Set( BASE.map( item => item.id ) ) ), 7590 );
-		// Each cap builder's words say what it adds.
-		for ( const id of [ 'base-mass-driver', 'base-trade-port', 'base-launch' ] ) assert.ok( BASE.find( item => item.id === id ).does.includes( `${ capAdds( id ).toLocaleString( 'en-US' ) } more coins a day` ), id );
+		// No building says it raises a day's cap: there's none.
+		for ( const item of BASE ) assert.ok( ! item.cap && ! /a day$|more coins a day/.test( item.does ), item.id );
 		// Owning everything reaches Spaceport.
 		assert.equal( levelOf( new Set( BASE.map( item => item.id ) ) ).name, 'Spaceport' );
 		assert.equal( canBuy( { coins: 999999, owned: new Set( BASE.filter( item => ! item.level || item.level < 5 ).map( item => item.id ) ), drives: 0 }, 'base-launch' ), 'buy' );
@@ -154,7 +143,7 @@ describe( 'Moon base', () => {
 
 	} );
 
-	test( 'the Worker holds builds to the base\'s level, and the mass driver\'s cap', async () => {
+	test( 'the Worker holds builds to the base\'s level, and answers no cap', async () => {
 
 		const base = d1();
 		const me = player( base, 5 * 60000 );
@@ -166,9 +155,7 @@ describe( 'Moon base', () => {
 		for ( const item of [ 'base-statue', 'base-mass-driver', 'base-hauler' ] ) assert.equal( ( await buy( base, me, item ) ).status, 200, item );
 		const state = await postBase( { request: new Request( 'https://worlddrive.app/api/base', { method: 'POST', body: JSON.stringify( me ) } ), env: { DB: base.DB }, now: T0 + HOUR } );
 		const body = await state.json();
-		// 300, and greenhouse 10, East drill 10, observatory 140, Deep drill 30, big dome 25, habitat 160,
-		// statue 480, mass driver 400 + 100, robo-hauler 300.
-		assert.equal( body.cap, 1955 );
+		assert.equal( body.cap, undefined );
 		assert.ok( body.producers.some( one => one.id === 'base-hauler' ) );
 		answer = await collect( base, me, 'base-hauler', T0 + 12 * HOUR );
 		assert.equal( answer.status, 200 );
@@ -176,7 +163,7 @@ describe( 'Moon base', () => {
 
 	} );
 
-	test( 'Shackleton: a tank a day, sold after a flight home, within the cap', async () => {
+	test( 'Shackleton: a tank a day, sold after a flight home', async () => {
 
 		const base = d1();
 		const me = player( base, 5 * 20000 );
@@ -215,7 +202,7 @@ describe( 'Moon base', () => {
 
 	} );
 
-	test( 'the day\'s cap holds; what\'s over waits for tomorrow', async () => {
+	test( 'no day\'s cap: the base pays all it makes, past the old 300', async () => {
 
 		const base = d1();
 		const me = player( base, 5 * 10000 );
@@ -226,24 +213,15 @@ describe( 'Moon base', () => {
 		assert.equal( answer.body.got.coins, 143 );
 		answer = await collect( base, me, 'base-greenhouse', noon );
 		assert.equal( answer.body.got.coins, 107 );
-		// The cap is 300 + greenhouse 10, big dome 25, solar 15, solar farm 40, harvester 60: 450. Past
-		// the old 300, still paid.
-		const cap = 450;
 		answer = await collect( base, me, 'base-helium', noon + 8 * HOUR );
-		assert.equal( answer.body.cap, cap );
 		assert.equal( answer.body.got.coins, 96 );
-		answer = await collect( base, me, 'base-greenhouse', noon + 8 * HOUR );
-		assert.equal( answer.body.got.coins, 72 );
-		answer = await collect( base, me, 'base-helium', noon + 11 * HOUR );
-		assert.equal( answer.body.got.coins, cap - 143 - 107 - 96 - 72 );
 		answer = await collect( base, me, 'base-greenhouse', noon + 11 * HOUR );
-		assert.equal( answer.status, 409 );
-		assert.equal( answer.body.reason, 'cap' );
-		assert.equal( answer.body.today, cap );
-		// Tomorrow the greenhouse's store pays.
-		answer = await collect( base, me, 'base-greenhouse', T0 + 24 * HOUR );
 		assert.equal( answer.status, 200 );
-		assert.ok( answer.body.got.coins > 30 );
+		assert.equal( answer.body.got.coins, 99 );
+		assert.equal( answer.body.today, 143 + 107 + 96 + 99 );
+		assert.equal( answer.body.cap, undefined );
+		// Still only what's made: again at once, nothing.
+		assert.equal( ( await collect( base, me, 'base-greenhouse', noon + 11 * HOUR ) ).body.reason, 'empty' );
 
 	} );
 
