@@ -1,6 +1,7 @@
 /* The edit tools (transform-tool.js): the Precise menu under the selection toolbar, the card (the
    Measure card's look, measure.css), and the guides drawn over the canvas while points are picked. */
-.transform-card {
+.transform-card,
+.sketch-card {
 	position: fixed;
 	left: 12px;
 	top: 12px;
@@ -14,30 +15,35 @@
 	font-size: 12px;
 }
 
-.transform-card[hidden] {
+.transform-card[hidden],
+.sketch-card[hidden] {
 	display: none;
 }
 
-.transform-card header {
+.transform-card header,
+.sketch-card header {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 }
 
-.transform-card .title {
+.transform-card .title,
+.sketch-card .title {
 	flex: 1;
 	font-size: 13px;
 	font-weight: 600;
 }
 
-.transform-card .close {
+.transform-card .close,
+.sketch-card .close {
 	padding: 2px 8px;
 	background: none;
 	font-size: 16px;
 	line-height: 1;
 }
 
-.transform-card .hint {
+.transform-card .hint,
+.sketch-card .hint {
 	margin: 8px 0 6px;
 	color: var( --muted );
 }
@@ -56,7 +62,8 @@
 
 .transform-menu[hidden],
 .transform-menu button[hidden],
-.transform-card [hidden] {
+.transform-card [hidden],
+.sketch-card [hidden] {
 	display: none;
 }
 
@@ -73,34 +80,40 @@
 	background: #26313a;
 }
 
-.transform-card form {
+.transform-card form,
+.sketch-card form {
 	display: grid;
 	gap: 6px;
 	margin: 4px 0 0;
 }
 
-.transform-card label {
+.transform-card label,
+.sketch-card label {
 	display: flex;
 	align-items: center;
 	gap: 6px;
 }
 
-.transform-card .ways {
+.transform-card .ways,
+.sketch-card .ways {
 	display: flex;
 	gap: 10px;
 }
 
-.transform-card input:not( [type='checkbox'] ):not( [type='radio'] ) {
+.transform-card input:not( [type='checkbox'] ):not( [type='radio'] ),
+.sketch-card input:not( [type='checkbox'] ):not( [type='radio'] ) {
 	width: 64px;
 	padding: 3px 5px;
 	font: inherit;
 }
 
-.transform-card input.refused {
+.transform-card input.refused,
+.sketch-card input.refused {
 	outline: 2px solid #ff6b6b;
 }
 
-.transform-card button[type='submit'] {
+.transform-card button[type='submit'],
+.sketch-card button[type='submit'] {
 	justify-self: start;
 	padding: 4px 12px;
 	border-radius: 4px;
@@ -146,4 +159,20 @@ body.driving .transform-menu {
 body.transforming .handles,
 body.transforming .selection-toolbar {
 	display: none;
+}
+
+/* Sketch on a face (sketch-tool.js): the typed point or distance, and Close the outline. */
+.sketch-card .typed-form {
+	display: flex;
+	gap: 6px;
+}
+
+.sketch-card .typed-form[hidden],
+.sketch-card .row[hidden] {
+	display: none;
+}
+
+.sketch-card .point {
+	flex: 1;
+	min-width: 0;
 }

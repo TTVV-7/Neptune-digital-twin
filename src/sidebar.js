@@ -2904,6 +2904,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		stateOf: entry => stateOf( entry ),
 		recordTransform: ( label, entries, before ) => recordTransform( label, entries, before ),
 		placeConfigs: ( configs, verb ) => placeConfigs( configs, verb ),
+		// A step that takes entries away (redo) and puts them back (undo), not yet on the history (solids.js).
+		removalStep: ( label, entries ) => removalStep( label, entries ),
 		// Snaps for an item dragged across the ground (snap-view.js startMove, moveSnap, clear).
 		setMoveSnap: snapper => {
 

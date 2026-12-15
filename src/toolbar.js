@@ -207,8 +207,8 @@ export function createToolbar( { camera, canvas, models, panel, select, rotate, 
 	}
 
 	// A button of another module's, before Edit: { name, text, title, icon (SVG paths in a 24 x 24
-	// box), shown( entry ), run( entry ) }.
-	function addButton( { name, text, title, icon: paths, shown, run } ) {
+	// box), shown( entry ), run( entry ), groups (also shown for several selected together) }.
+	function addButton( { name, text, title, icon: paths, shown, run, groups = false } ) {
 
 		const element = document.createElement( 'button' );
 		element.type = 'button';
@@ -223,7 +223,7 @@ export function createToolbar( { camera, canvas, models, panel, select, rotate, 
 			if ( entry ) run( entry );
 
 		} );
-		extras.push( { element, shown } );
+		extras.push( { element, shown, groups } );
 		return element;
 
 	}
@@ -456,7 +456,7 @@ export function createToolbar( { camera, canvas, models, panel, select, rotate, 
 		setHidden( buttons.copy, ! group );
 		setHidden( buttons.duplicate, ! group );
 		setHidden( buttons.remove, locked );
-		for ( const { element, shown } of extras ) setHidden( element, locked || group || ! shown( entry ) );
+		for ( const { element, shown, groups } of extras ) setHidden( element, locked || ( group && ! groups ) || ! shown( entry ) );
 		showLock( locked, group );
 		if ( locked && ! editor.hidden ) closeEditor();
 		if ( ! editor.hidden && entry.params !== editing?.params ) fillEditor( false );

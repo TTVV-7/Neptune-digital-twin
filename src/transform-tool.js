@@ -66,6 +66,26 @@ export function setUpTransformTool( { camera, canvas, models, sidebar, snaps, to
 	}
 
 	document.body.append( menu );
+	// Others' entries (solids.js: Join, Cut...): { op, name, title, shown( entries ), run( entries ) }.
+	const extras = [];
+	function addMenuItem( { op, name, title, shown = () => true, run } ) {
+
+		const item = document.createElement( 'button' );
+		item.type = 'button';
+		item.dataset.op = op;
+		item.textContent = name;
+		item.title = title;
+		item.setAttribute( 'role', 'menuitem' );
+		item.addEventListener( 'click', () => {
+
+			menu.hidden = true;
+			run( entriesNow() );
+
+		} );
+		menu.append( item );
+		extras.push( { item, shown } );
+
+	}
 	document.addEventListener( 'pointerdown', e => {
 
 		if ( ! menu.hidden && ! menu.contains( e.target ) && ! e.target.closest?.( '.precise' ) ) menu.hidden = true;
@@ -78,6 +98,7 @@ export function setUpTransformTool( { camera, canvas, models, sidebar, snaps, to
 		title: 'Move, copy, rotate or mirror by points, arrays and offset, exactly',
 		icon: ICON,
 		shown: entry => ! entry.locked && ! entry.placing,
+		groups: true,
 		run: () => {
 
 			const rect = button.getBoundingClientRect();
@@ -85,6 +106,7 @@ export function setUpTransformTool( { camera, canvas, models, sidebar, snaps, to
 			menu.style.top = `${ Math.round( rect.bottom + 6 ) }px`;
 			const offsetable = entriesNow().length === 1 && canOffset( entriesNow()[ 0 ] );
 			menu.querySelector( '[data-op="offset"]' ).hidden = ! offsetable;
+			for ( const extra of extras ) extra.item.hidden = ! extra.shown( entriesNow() );
 			menu.hidden = ! menu.hidden;
 
 		},
@@ -756,6 +778,7 @@ export function setUpTransformTool( { camera, canvas, models, sidebar, snaps, to
 	const api = {
 		start,
 		stop,
+		addMenuItem,
 		get active() {
 
 			return active ? { op: active.op, step: active.step, typed: active.typed, copies: active.copies } : null;

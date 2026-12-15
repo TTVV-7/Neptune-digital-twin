@@ -169,7 +169,7 @@ test( 'the Precise button opens the edit tools', async () => {
 	await button.waitFor( { state: 'visible', timeout: 5000 } );
 	await button.click();
 	const items = await page.locator( '.transform-menu:not([hidden]) button:not([hidden])' ).allTextContents();
-	assert.deepEqual( items, [ 'Move', 'Copy', 'Rotate', 'Mirror', 'Array' ] );
+	assert.deepEqual( items, [ 'Move', 'Copy', 'Rotate', 'Mirror', 'Array', 'Sketch on a face' ] );
 	await page.locator( '.transform-menu button[data-op="move"]' ).click();
 	assert.equal( ( await active() ).op, 'move' );
 	assert.match( await page.locator( '.transform-card .hint' ).textContent(), /base point/ );
