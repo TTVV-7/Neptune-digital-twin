@@ -3134,13 +3134,14 @@ dialog#about .about-more > summary {
 	color: var( --accent );
 }
 
-/* On foot (on-foot.js): GET OUT while driving, under the rocket's button; and walking's own: the
+/* On foot (on-foot.js): GET OUT while driving, top left under Globe (the right is the keys card on a
+   desktop, which covered it there, and the HUD's buttons on a touch screen); and walking's own: the
    jetpack's fuel, GET IN by the ride, the keys along the bottom, and on a touch screen a stick and
    buttons. */
 #drive-ui .get-out {
 	position: fixed;
-	right: max( 12px, env( safe-area-inset-right, 0px ) );
-	top: calc( 116px + env( safe-area-inset-top, 0px ) );
+	left: max( 12px, env( safe-area-inset-left, 0px ) );
+	top: calc( 64px + env( safe-area-inset-top, 0px ) );
 	z-index: 5;
 	min-height: 44px;
 	padding: 0 14px;
@@ -3158,18 +3159,14 @@ body[data-mode='driving'] #drive-ui .get-out {
 }
 
 body.touch #drive-ui .get-out {
-	/* Top left, under Globe: the right is the HUD's buttons, top to bottom. */
-	top: calc( 64px + env( safe-area-inset-top, 0px ) );
+	/* Labelled, not the walker alone, which read as decoration. */
 	left: max( 16px, env( safe-area-inset-left, 0px ) );
-	right: auto;
-	width: 52px;
 	height: 44px;
-	padding: 0;
+	padding: 0 12px;
 	border-radius: 12px;
-	font-size: 22px;
 }
 
-body.touch #drive-ui .get-out :is( span, kbd ) {
+body.touch #drive-ui .get-out kbd {
 	display: none;
 }
 

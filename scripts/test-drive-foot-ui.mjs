@@ -42,7 +42,7 @@ after( async () => {
 const shot = async ( page, name ) => SHOTS && page.screenshot( { path: join( SHOTS, `foot-${ name }.png` ) } );
 
 // Driving the go-kart at the Golden Gate on the test pad, on a desktop or a phone, with the pass or not.
-async function drive( { phone = false, pro = false } = {} ) {
+async function drive( { phone = false, pro = false, hint = false } = {} ) {
 
 	const context = await browser.newContext( phone ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } } );
 	await context.addInitScript( () => {
@@ -52,7 +52,7 @@ async function drive( { phone = false, pro = false } = {} ) {
 
 	} );
 	const page = await context.newPage();
-	await page.addInitScript( () => { window.WD_TOOL = 'all'; } );
+	await page.addInitScript( hint => { window.WD_TOOL = 'all'; if ( hint ) window.worldDriveWalkHintTest = true; }, hint );
 	page.errors = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );
@@ -83,9 +83,19 @@ describe( 'World Drive: on foot', () => {
 
 	test( 'desktop: G out beside the kart, walk, run, jump, the jetpack, R back and G back in', async () => {
 
-		const page = await drive();
+		const page = await drive( { hint: true } );
 		await shot( page, '0-driving' );
 		assert.ok( await page.locator( '#drive-ui .get-out' ).isVisible() );
+		// Not under the keys card, which is open on a first visit (it covered the button there once).
+		assert.ok( await page.evaluate( () => {
+
+			const r = document.querySelector( '#drive-ui .get-out' ).getBoundingClientRect();
+			return !! document.elementFromPoint( r.x + r.width / 2, r.y + r.height / 2 )?.closest( '.get-out' );
+
+		} ), 'Get out is uncovered' );
+		// The one-time hint, on the first drive.
+		await page.waitForFunction( () => /press G/.test( document.getElementById( 'toast' ).textContent ), null, { timeout: 8000 } );
+		assert.equal( await page.evaluate( () => localStorage.getItem( 'world-drive.walk-hint' ) ), '1' );
 		const kart = await page.evaluate( () => window.drive.driver.entry.pivot.position.toArray() );
 		await page.keyboard.press( 'KeyG' );
 		await page.waitForFunction( () => window.drive.mode === 'walking' );
@@ -267,6 +277,7 @@ describe( 'World Drive: on foot', () => {
 
 		const page = await drive( { phone: true } );
 		await shot( page, '6-phone-driving' );
+		assert.match( await page.locator( '#drive-ui .get-out' ).innerText(), /Get out/, 'labelled on a phone' );
 		await page.locator( '#drive-ui .get-out' ).tap();
 		await page.waitForFunction( () => window.drive.mode === 'walking' );
 		assert.ok( await page.locator( '.walk-stick' ).isVisible() );
