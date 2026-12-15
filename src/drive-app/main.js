@@ -42,6 +42,7 @@ import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
 import { createMarsWeather, DEVIL } from './mars-weather.js';
 import { createMoonStrikes, STRIKE } from './moon-strikes.js';
+import { createQuarksFx } from './quarks-fx.js';
 import { FINDS_ON } from './finds-data.js';
 import { cardOf } from './finds-rules.js';
 import { putIcon } from './icons.js';
@@ -1698,7 +1699,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Mars's dust devils and dust storms, for everyone (mars-weather.js): the same for everyone there,
 	// from the date and the place; a devil driven into gives a boost rush (speed only), never in a
 	// challenge's run.
+	// Particles made with three.quarks (quarks-fx.js): the devils' debris and the strikes' molten
+	// droplets, fetched the first time the Moon or Mars is driven.
+	const particles = createQuarksFx( { scene, detail: () => driver.effects?.detail ?? 1 } );
 	const marsWeather = createMarsWeather( {
+		particles,
 		scene,
 		bodyOf: id => bodies[ id ] ?? null,
 		lights,
@@ -1720,6 +1725,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Meteorite strikes on the Moon, for everyone (moon-strikes.js): the same for everyone there, more
 	// in the Earth's meteor showers; a fresh crater reached gives a boost rush, never in a challenge's run.
 	const moonStrikes = createMoonStrikes( {
+		particles,
 		bodyOf: id => bodies[ id ] ?? null,
 		// None on your Moon base or the landers.
 		blocked: ( lat, lon ) => {
@@ -4528,6 +4534,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			marsWeather.update( dt, { car, driving, camera } );
 			// Meteorite strikes on the Moon round the car.
 			moonStrikes.update( dt, { car, driving } );
+			particles.update( dt );
 
 		}
 
@@ -4921,7 +4928,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		models, driver, ground, panel, leaderboard: board,
-		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders, weather,
+		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, particles, stats, hardware, boulders, weather,
 		// Coins and your garage on the Moon (coin-shop.js, home-garage.js): the shop, the garage, the
 		// balance shown, and the drop-in at it.
 		coinShop, homeGarage, moonBase, baseNow: () => baseNow(), goHome: () => goHome(),

@@ -1,7 +1,7 @@
 // npm run test:drive-glow-ui: the glow (src/drive-app/screen-fx.js: postprocessing's bloom and a light
 // grade, docs/world-drive.md "The glow"), in a real browser on the Vite dev server, on the Earth's
 // test pad at the Golden Gate. This browser draws in software, so there's none unless forced;
-// forced, it loads and draws, the picture's colours as they were (no sRGB taken twice), the switch
+// forced, it loads and draws (with contact shading), the picture's colours as they were (no sRGB taken twice), the switch
 // in the pause menu turns it off, and a rush still smears the view through it.
 // TEST_SCREENSHOTS=<folder> saves pictures.
 
@@ -96,6 +96,14 @@ describe( 'World Drive: the glow', () => {
 
 		const page = await drive( { force: true } );
 		await page.waitForFunction( () => window.drive.screenFx.glowing, null, { timeout: 60000 } );
+		// Contact shading (N8AO) comes with it, at half resolution, before the rush and the bloom.
+		assert.deepEqual( await page.evaluate( () => {
+
+			const { glow } = window.drive.screenFx;
+			const passes = glow.composer.passes;
+			return { ao: !! glow.ao?.enabled, half: glow.ao?.configuration.halfRes, order: passes.indexOf( glow.ao ) > passes.indexOf( glow.render ) && passes.indexOf( glow.ao ) < passes.indexOf( glow.effects ) };
+
+		} ), { ao: true, half: true, order: true } );
 		await page.waitForTimeout( 500 );
 		const on = await mean( page );
 		if ( SHOTS ) await page.screenshot( { path: join( SHOTS, 'glow-on.png' ) } );
