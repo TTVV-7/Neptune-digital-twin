@@ -88,6 +88,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 	for ( const type of [ 'add', 'remove', 'change', 'hide', 'visibility' ] ) models.addEventListener( type, () => {
 
 		candidates = null;
+		shapes = null;
 		seen = null;
 
 	} );
@@ -199,6 +200,18 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 	function gather() {
 
 		if ( candidates ) return candidates;
+		candidates = candidatesFor( shapesNow() );
+		return candidates;
+
+	}
+
+	// What's placed and shown as shapes on plan (site east, north): { footprints: [ { name, ref,
+	// corners, centre, up } ], polylines: [ { name, ref, points, closed } ], circles: [ { name, ref,
+	// centre, radius } ], spots }. What the snaps snap to, and what a plan's drawn from (DXF export).
+	let shapes = null;
+	function shapesNow() {
+
+		if ( shapes ) return shapes;
 		const footprints = [];
 		const polylines = [];
 		const circles = [];
@@ -250,7 +263,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 			} else if ( shape === 'circle' ) {
 
-				circles.push( { name, ref: entry, centre: [ entry.state.east, entry.state.north ] } );
+				circles.push( { name, ref: entry, centre: [ entry.state.east, entry.state.north ], radius: resize.radius?.( entry.params ) ?? null } );
 
 			} else if ( shape === 'rect' && Number.isFinite( entry.params?.width ) && Number.isFinite( entry.params?.length ) ) {
 
@@ -274,8 +287,8 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 		}
 
-		candidates = candidatesFor( { footprints, polylines, circles, spots } );
-		return candidates;
+		shapes = { footprints, polylines, circles, spots };
+		return shapes;
 
 	}
 
@@ -696,6 +709,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		moveSnap,
 		groundUp,
 		keepMarkerWhile: fn => keepers.push( fn ),
+		shapes: () => shapesNow(),
 		// The row the magnet button is in, for the Measure tool's button.
 		bar: group,
 		get on() {

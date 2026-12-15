@@ -49,6 +49,7 @@ import { setUpMeasureTool } from './measure-tool.js';
 import { setUpTransformTool } from './transform-tool.js';
 import { setUpKeeping } from './keep.js';
 import { setUpUnitsToggle } from './units-toggle.js';
+import { setUpPlanExport } from './plan-export.js';
 import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
@@ -394,6 +395,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// Export IFC (the library's footer): the concrete work as an IFC file for BIM software.
 		const ifcExport = setUpIfcExport( { button: document.querySelector( '#library .export-ifc' ), models, concrete: started[ FEATURES.indexOf( setUpEarthworks ) ]?.concrete ?? null, layers, getDatum: () => getDatumEl(), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
 		if ( window.twin ) window.twin.ifcExport = ifcExport;
+		// Export DXF (beside it): the plan as an AutoCAD drawing.
+		const planExport = setUpPlanExport( { button: document.querySelector( '#library .export-dxf' ), snaps, getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
+		if ( window.twin ) window.twin.planExport = planExport;
 		// A scanned PDF dropped on the CAD import goes to the image import (as a picture of its page).
 		const cadUnderlays = started[ FEATURES.indexOf( setUpCadUnderlays ) ], imageUnderlays = started[ FEATURES.indexOf( setUpImageUnderlays ) ];
 		if ( cadUnderlays && imageUnderlays ) cadUnderlays.openImage = imageUnderlays.openFile;

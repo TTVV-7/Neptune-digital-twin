@@ -88,6 +88,7 @@
     "test:snaps-ui": "node --test scripts/test-snaps-ui.mjs",
     "test:precision": "node --test scripts/test-precision.mjs",
     "test:units": "node --test scripts/test-units.mjs",
+    "test:dxf-export": "node --test scripts/test-dxf-export.mjs",
     "test:precision-ui": "node --test scripts/test-precision-ui.mjs",
     "test:transform-ui": "node --test scripts/test-transform-ui.mjs",
     "test:measure": "node --test scripts/test-measure.mjs",

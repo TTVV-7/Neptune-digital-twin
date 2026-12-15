@@ -445,6 +445,18 @@ test( 'feet and inches: shown on the clearances, and typed there', async () => {
 
 } );
 
+test( 'Export DXF: the plan, the containers on EQUIPMENT with their names', async () => {
+
+	await setUp();
+	const out = await page.evaluate( () => window.twin.planExport.exportNow() );
+	assert.ok( out.counts.polylines >= 2, JSON.stringify( out.counts ) );
+	assert.match( out.text, /\r\nEQUIPMENT\r\n/ );
+	assert.match( out.text, /\r\n1\r\nA\r\n/ );
+	assert.equal( out.units, 'm' );
+	assert.ok( await page.locator( '#library .export-dxf' ).count() );
+
+} );
+
 test( 'no page errors', () => {
 
 	assert.deepEqual( errors, [] );
