@@ -61,6 +61,10 @@ export const METRICS = {
 	// so a link the owner posts (an Instagram bio or Reel, a video, another site) is counted by name
 	// even when the app it's opened in sends no referring site, as Instagram's often doesn't.
 	source: { key: key => typeof key === 'string' && SOURCE.test( key ) ? key : null, most: 1 },
+	// Where the visit came from, counted once a visit as one thing (cameFrom): the link's tag when it
+	// has one, else the referring site ('direct' for none). So a tagged link opened in an app that sends
+	// no referrer (ChatGPT's, Instagram's) counts by its tag, not as direct, and nothing counts twice.
+	from: { key: key => METRICS.source.key( key ) ?? METRICS.load.key( key ), most: 1 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the
 	// milliseconds all together (for the mean).
 	load_time: { key: oneOf( names( LOAD_BUCKETS ) ), most: 1 },
@@ -220,6 +224,14 @@ export function sourceOf( search ) {
 		return null;
 
 	}
+
+}
+
+// Where a visit came from (METRICS.from): the tag `search` carries (sourceOf), else the referring
+// site (referrerOf), or null when neither is one that can be counted.
+export function cameFrom( referrer, host, search ) {
+
+	return sourceOf( search ) ?? referrerOf( referrer, host );
 
 }
 
