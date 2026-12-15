@@ -2380,10 +2380,12 @@ describe( 'World Drive Supporter Pass', () => {
 		assert.deepEqual( board( first.json.rows ), [ `${ today } board_finisher all 2`, `${ today } board_first earth 1`, `${ yesterday } board_finisher all 1`, `${ yesterday } board_first course:golden-gate-test 1` ].sort() );
 		assert.equal( first.json.boards.players, 2 );
 		// The planet courses' log, once it's there: each run, and its players a day, counted too.
-		server.d1( `CREATE TABLE IF NOT EXISTS arena_runs ( id INTEGER PRIMARY KEY, course TEXT NOT NULL, player_id TEXT NOT NULL, score INTEGER NOT NULL, seconds REAL NOT NULL, vehicle TEXT NOT NULL, visit TEXT NOT NULL, created_at INTEGER NOT NULL )` );
+		server.d1( `CREATE TABLE IF NOT EXISTS arena_runs ( id INTEGER PRIMARY KEY, course TEXT NOT NULL, player_id TEXT NOT NULL, score INTEGER NOT NULL, seconds REAL NOT NULL, vehicle TEXT NOT NULL, visit TEXT NOT NULL, owner INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )` );
 		server.d1( `INSERT INTO arena_runs ( course, player_id, score, seconds, vehicle, visit, created_at ) VALUES
 			( 'mars-drift', 'board-player-03', 100, 60, 'go-kart', 'v', ${ BOARD_DAY - HOUR } ), ( 'mars-drift', 'board-player-03', 120, 60, 'go-kart', 'v', ${ BOARD_DAY - 2 * HOUR } ),
 			( 'moon-jump', 'board-player-01', 90, 60, 'go-kart', 'v', ${ BOARD_DAY - HOUR } )` );
+		// (The owner's own runs, logged but kept off the boards, aren't counted.)
+		server.d1( `INSERT INTO arena_runs ( course, player_id, score, seconds, vehicle, visit, owner, created_at ) VALUES ( 'moon-jump', 'board-player-09', 500, 60, 'go-kart', 'o', 1, ${ BOARD_DAY - HOUR } )` );
 		const second = await ask();
 		assert.deepEqual( board( second.json.rows ).filter( r => r.includes( 'arena' ) ), [ `${ today } arena_player all 2`, `${ today } arena_run arena:mars-drift 2`, `${ today } arena_run arena:moon-jump 1` ] );
 		assert.equal( second.json.boards.players, 3 );
@@ -5724,13 +5726,14 @@ describe( 'Play stats\' counts', () => {
 			dropin_time: [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ], problem: PROBLEMS, board: [ 'open', 'named' ], pass: [ 'open', 'buy' ], level_up: [ 'all' ], ad: [ 'shown', 'blocked' ],
 			challenge: [ 'open', 'start', 'finish', 'posted', 'nudge', 'nudge_open', 'share', 'link', 'link_start' ],
 			rocket: [ 'open', 'launch', 'arrive', 'abort' ], rocket_to: WORLD_IDS,
-			coins: [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_base', 'buy_home', 'poor', 'base_level' ],
+			coins: [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_outfit', 'buy_base', 'buy_home', 'poor', 'base_level' ],
 			base: [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ],
 			storm: [ 'chase', 'paid' ],
 			mars: [ 'devil' ], moon: [ 'strike' ],
 			meteor: [ 'fireball' ],
 			ride_mode: [ 'open', 'pass', 'no_bluetooth', 'power', 'trainer', 'hr', 'cadence', 'sim', 'start', 'route', 'finish', 'fit' ],
-			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide' ],
+			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
+			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
 			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 		};
 		assert.deepEqual( Object.keys( keysOf ).sort(), Object.keys( METRICS ).sort(), 'every metric' );

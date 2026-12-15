@@ -22,7 +22,8 @@ import { readVisit } from './visits.js';
 //   a whole number of tens, with a ride the game offers (a construction ride only with its
 //   achievement);
 // - one score every ARENA_GAP per player, ARENAS_PER_VISITOR_DAILY a day per visitor.
-// What gets through anyway, the owner deletes (from arena_bests; arena_runs keeps every post).
+// What gets through anyway, the owner deletes (from arena_bests; arena_runs keeps every post). The
+// owner's own runs are logged (arena_runs.owner) but never put on a board.
 
 export const ARENA_GAP = 10 * 1000;
 const ARENAS_DAILY = 300;
@@ -70,6 +71,15 @@ export async function postArena( { request, env, now, limits } ) {
 	await checkRide( db, id, vehicle );
 
 	const rounded = Math.round( seconds * 100 ) / 100;
+	// The owner's own runs (an 'o' visit) are logged but kept off the board, as the challenges' are:
+	// answered with the rank the score would have.
+	if ( visit.owner ) {
+
+		await db.prepare( 'INSERT INTO arena_runs ( course, player_id, score, seconds, vehicle, visit, owner, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, 1, ? )' ).bind( arena.id, id, score, rounded, vehicle, visit.id, now ).run();
+		const would = await db.prepare( 'SELECT ( SELECT COUNT(*) FROM arena_bests WHERE course = ?1 AND score >= ?2 ) + 1 AS rank, ( SELECT COUNT(*) FROM arena_bests WHERE course = ?1 ) AS total' ).bind( arena.id, score ).first();
+		return json( { best: score, rank: would?.rank ?? null, total: would?.total ?? 0, isNewBest: false, owner: true } );
+
+	}
 	const [ , written ] = await db.batch( [
 		db.prepare( 'INSERT INTO arena_runs ( course, player_id, score, seconds, vehicle, visit, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, ? )' ).bind( arena.id, id, score, rounded, vehicle, visit.id, now ),
 		db.prepare( `INSERT INTO arena_bests ( course, player_id, score, seconds, vehicle, created_at ) VALUES ( ?, ?, ?, ?, ?, ? )

@@ -161,19 +161,19 @@ const COIN_SUMS = `SELECT
 // With the planet courses' runs too (arena_runs, every run taken) where that table is (arenas: the
 // migration that makes it applied), each player once however many boards.
 const BOARD_SEEN = ( s, arenas ) => `SELECT player_id FROM challenge_times WHERE owner = 0 AND ( ( first_at >= ${ s[ 0 ] } AND first_at < ${ s[ 1 ] } ) OR ( created_at >= ${ s[ 0 ] } AND created_at < ${ s[ 1 ] } ) )${
-	arenas ? ` UNION SELECT player_id FROM arena_runs WHERE created_at >= ${ s[ 0 ] } AND created_at < ${ s[ 1 ] }` : '' }`;
+	arenas ? ` UNION SELECT player_id FROM arena_runs WHERE owner = 0 AND created_at >= ${ s[ 0 ] } AND created_at < ${ s[ 1 ] }` : '' }`;
 const BOARD_PLAYERS = arenas => `SELECT ( SELECT COUNT( DISTINCT player_id ) FROM ( ${ BOARD_SEEN( [ '?1', '?2' ], arenas ) } ) ) AS players,
 	( SELECT COUNT( DISTINCT player_id ) FROM ( ${ BOARD_SEEN( [ '?3', '?1' ], arenas ) } ) ) AS before,
-	( SELECT COUNT( DISTINCT player_id ) FROM ( SELECT player_id FROM challenge_times WHERE owner = 0${ arenas ? ' UNION SELECT player_id FROM arena_runs' : '' } ) ) AS ever`;
+	( SELECT COUNT( DISTINCT player_id ) FROM ( SELECT player_id FROM challenge_times WHERE owner = 0${ arenas ? ' UNION SELECT player_id FROM arena_runs WHERE owner = 0' : '' } ) ) AS ever`;
 
 // The planet courses' runs a day (arena_runs logs every run taken: worker/drive/arenas.js), counted as
 // FACTS are, only where that table is: each course's runs (key 'arena:<course>') and the players who
 // ran one that day, for the admin page's "Leaderboard finishes".
 const ARENA_FACTS = [
 	[ 'arena_run', `SELECT date( created_at / 1000, 'unixepoch' ) AS day, 'arena:' || course AS key, COUNT(*) AS n FROM arena_runs
-		WHERE created_at >= ?1 AND created_at < ?2 GROUP BY day, key` ],
+		WHERE owner = 0 AND created_at >= ?1 AND created_at < ?2 GROUP BY day, key` ],
 	[ 'arena_player', `SELECT date( created_at / 1000, 'unixepoch' ) AS day, 'all' AS key, COUNT( DISTINCT player_id ) AS n FROM arena_runs
-		WHERE created_at >= ?1 AND created_at < ?2 GROUP BY day` ],
+		WHERE owner = 0 AND created_at >= ?1 AND created_at < ?2 GROUP BY day` ],
 ];
 
 // Adds [ [ metric, key, n ] ] to `day`'s counts: one upsert a row, in one go.

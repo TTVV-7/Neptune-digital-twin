@@ -969,7 +969,7 @@ function makeHud( root ) {
 			if ( ! status ) return;
 			const form = card.querySelector( '.ar-name-form' );
 			form.hidden = state !== 'name';
-			status.textContent = answer ? `${ answer.isNewBest ? 'New best! ' : '' }#${ answer.rank } of ${ answer.total } on the all-time board${ answer.isNewBest ? '' : ` (your best: ${ scoreText( answer.best ) })` }`
+			status.textContent = answer?.owner ? `Would be #${ answer.rank } of ${ answer.total + 1 } (your own runs stay off the board)` : answer ? `${ answer.isNewBest ? 'New best! ' : '' }#${ answer.rank } of ${ answer.total } on the all-time board${ answer.isNewBest ? '' : ` (your best: ${ scoreText( answer.best ) })` }`
 				: state === 'posting' ? 'Posting your score…'
 					: state === 'name' ? 'Pick a leaderboard name to put this on the board.'
 						: state === 'wait' ? 'Scores are going up too fast: the next one will.'

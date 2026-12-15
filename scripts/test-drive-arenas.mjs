@@ -372,6 +372,23 @@ describe( 'the Worker: /api/arena', () => {
 
 	} );
 
+	test( 'the owner\'s runs are logged but kept off the board, answered with the rank they would have', async () => {
+
+		const base = d1();
+		const a = player( base ), owner = player( base );
+		const visitA = await makeVisit( { TURNSTILE_SECRET: PASS_SECRET }, T0 - 600000 );
+		const visitO = await makeVisit( { TURNSTILE_SECRET: PASS_SECRET }, T0 - 600000, 'owner' );
+		const run = ( me, visit, score, at ) => post( base, { ...me, visit, course: 'mars-drift', score, seconds: 80, gates, vehicle: 'go-kart' }, at );
+		assert.equal( ( await run( a, visitA, 40000, T0 ) ).status, 200 );
+		const res = await run( owner, visitO, 50000, T0 + 1000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.deepEqual( res.body, { best: 50000, rank: 1, total: 1, isNewBest: false, owner: true } );
+		const one = await board( base, '?course=mars-drift', T0 );
+		assert.deepEqual( one.rows.map( row => [ row.rank, row.score ] ), [ [ 1, 40000 ] ] );
+		assert.deepEqual( base.db.prepare( 'SELECT player_id, owner FROM arena_runs ORDER BY id' ).all().map( row => [ row.player_id, row.owner ] ), [ [ a.id, 0 ], [ owner.id, 1 ] ] );
+
+	} );
+
 	test( 'turned away: too fast, too high, odd scores, a gate short, a strange ride or course, no visit, someone else\'s visit, too soon', async () => {
 
 		const base = d1();
