@@ -370,6 +370,9 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 	// they were made.
 	outer.geometry.boundingSphere = new Sphere( new Vector3(), 1 );
 	inner.geometry.boundingSphere = new Sphere( new Vector3(), 0.6 );
+	// (Named, as Blender's flame takes their places, drive-fx-art.js, and the tests look for them.)
+	outer.name = 'boost-flame';
+	inner.name = 'boost-core';
 	flame.add( outer, inner, halo );
 	for ( const part of flame.children ) part.raycast = () => {};
 	flame.visible = false;

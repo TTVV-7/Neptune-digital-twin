@@ -1340,7 +1340,7 @@ describe( 'Supporter Pass, with ?pro=1 on this computer', () => {
 			d.models.group.parent.getObjectByName( 'drive-fx' ).traverse( o => {
 
 				if ( o.geometry?.attributes.color?.itemSize === 4 ) ribbon = o;
-				if ( o.geometry?.type === 'ConeGeometry' && ! flame ) flame = o;
+				if ( o.name === 'boost-flame' && ! flame ) flame = o;
 
 			} );
 			return { spec: d.spec.fx, ribbon: ribbon?.visible && ribbon.geometry.drawRange.count, flame: flame?.material.color.getHexString() };
@@ -1699,7 +1699,7 @@ describe( 'Supporter Pass, with ?pro=1 on this computer', () => {
 
 			const { driver: d } = window.drive;
 			let flame = null;
-			d.models.group.parent.getObjectByName( 'drive-fx' ).traverse( o => flame ??= o.geometry?.type === 'ConeGeometry' ? o : null );
+			d.models.group.parent.getObjectByName( 'drive-fx' ).traverse( o => flame ??= o.name === 'boost-flame' ? o : null );
 			return { fx: d.spec.fx, cone: flame.material.color.getHexString() };
 
 		} );
@@ -2144,7 +2144,7 @@ describe( 'Supporter Pass, with ?pro=1 on this computer', () => {
 
 				const root = run( { boost: 'classic', flame: id, trail: null } );
 				let cone = null;
-				root.traverse( o => cone ??= o.geometry?.type === 'ConeGeometry' ? o : null );
+				root.traverse( o => cone ??= o.name === 'boost-flame' ? o : null );
 				out.flames[ id ] = { drawn: drawn( root ), cone: cone.material.color.getHex(), own: id === 'rainbow' ? null : CONES[ id ]?.[ 0 ] ?? 'none' };
 
 			}
