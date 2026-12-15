@@ -1378,6 +1378,9 @@ export class Driver {
 		if ( ! this.air || this.air.flight ) {
 
 			const sideSlope = left !== null && right !== null ? ( right - left ) / ( track * 2 ) : 0;
+			// The ground's own tilt across the wheels, without the drift's lean (World Drive's underglow
+			// lies on it: underglow.js, groundGlow).
+			this.groundRoll = Math.atan( sideSlope );
 			const lean = this.flying ? - this.steer * 0.3 : this.grounded ? Math.atan( sideSlope ) + this.drifting * 0.05 + Math.sign( this.slip.extra ) * this.sliding * 0.04 : this.roll;
 			this.roll += ( lean - this.roll ) * Math.min( 1, dt * 8 );
 

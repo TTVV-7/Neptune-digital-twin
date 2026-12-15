@@ -6074,7 +6074,20 @@ the road doesn't flicker it), then fades out over 0.6 s, as the ground it lights
 jump, flying, or (a car on an older page) sinking in water; back on the ground it's lit again
 within a moment. Yours follows what you're doing (main.js, each frame), a ghost what its driver's
 car sends (its flags). The
-rainbow goes round the colours every four seconds. Back on the globe the ride, and its glow with
+rainbow goes round the colours every four seconds.
+
+Since 2026-12-15 the glow under the car you drive is laid on the ground itself rather than in the
+body's frame (`groundGlow`). Before, it leant with the body on its springs: cornering, braking or
+speeding up tilted it a few degrees, so one side sank into the road and the other floated (Tom took it
+for the shadow being wrong), and on a jump it went up with the car and turned with it through a flip.
+Now it's placed each frame at the ground drive.js found under the wheels (`underfoot`), turned the way
+the car faces and tilted only as the ground is (its pitch, `groundRoll` across the wheels without the
+drift's lean, and the waves' tilt), level once the car is off the ground. As the car rises it stays on
+the ground, dimming and spreading (60% wider) like a light underneath, full up to 0.25 m and gone by
+2.5 m. It's put there as it's drawn (`onBeforeRender`, from the pivot's parent's frame), so whatever
+the body does after (a flip, a landing's squash) doesn't move it. With no ground found under the car,
+or sinking in water, it falls back to the old way. Others' ghosts still carry theirs in the body's
+frame, from what their car sends. Back on the globe the ride, and its glow with
 it, isn't drawn.
 
 **The horn** you honk with (**H**) is part of the look too (`src/drive-app/horns.js`): each a short
