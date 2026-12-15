@@ -8,6 +8,9 @@ import { RAIL_TOP, RAIL_X, trackParts } from './site-extras.js';
 // Baked: these items are served from public/library as .glb files baked from this code and touched
 // up in Blender (npm run touchup -- <id>; the library.json entry's `baked` field points back here).
 // After changing one of them here, run that again so the library copy matches.
+// Except the glazing robot and the tower crane foundation, which are now modelled in Blender
+// (scripts/blender/library/<id>.py, npm run blender-model -- <id>): their builders here are no
+// longer what the library shows.
 //
 // More pieces the library was missing, built in code at real sizes (no brands): a soldier pile and
 // timber lagging wall with its waler and tieback heads; a linear slide rail trench shoring system;

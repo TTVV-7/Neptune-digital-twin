@@ -445,16 +445,21 @@ def shoot(cam, path, eye, target, lens=50):
     bpy.ops.render.render(write_still=True)
 
 
-def library_item(item, nodes, out=None, ao=True, ao_samples=96, ao_floor=0.45, ao_distance=0.5):
+def library_item(item, nodes, out=None, ao=True, ao_samples=96, ao_floor=0.45, ao_distance=0.5, plain=()):
     """Finishes a library model (scripts/blender/library/<id>.py): AO baked into its vertex colours
     (with a ground under it), then <out>/<id>.glb and <out>/<id>.json (the ITEM block: id, name,
     category, keywords, size) for `npm run blender-model` to compress, check and list. `out` is the
-    script's last argument (the command passes its work folder)."""
+    script's last argument (the command passes its work folder). `plain` nodes (glass, say) are
+    exported too but get no AO and cast none."""
     out = out or (sys.argv[-1] if len(sys.argv) > 1 and not sys.argv[-1].endswith(".py") else ".")
+    for o in plain:
+        o.hide_render = True
     if ao:
         bake_ao(nodes, samples=ao_samples, floor=ao_floor, distance=ao_distance, ground_size=max(40, 4 * max(item.get("size", (10, 10, 10)))))
+    for o in plain:
+        o.hide_render = False
     path = os.path.join(out, item["id"] + ".glb")
-    export(path, nodes)
+    export(path, [*nodes, *plain])
     import json
     with open(os.path.join(out, item["id"] + ".json"), "w") as f:
         json.dump(item, f, indent="\t")
@@ -552,9 +557,10 @@ def fillet(points, radius, steps=3):
     return [tuple(p) for p in out]
 
 
-def bar(points, r, material, bend=None, sides=8, name="bar"):
-    """A round bar (rebar, rod, pipe) along game points, its corners bent to `bend` (default 3 r)."""
-    pts = fillet(points, bend if bend is not None else 3 * r) if len(points) > 2 else points
+def bar(points, r, material, bend=None, sides=8, name="bar", steps=3):
+    """A round bar (rebar, rod, pipe) along game points, its corners bent to `bend` (default 3 r) in
+    `steps` pieces."""
+    pts = fillet(points, bend if bend is not None else 3 * r, steps) if len(points) > 2 else points
     o = _curve_object(name, [[g(*p) for p in pts]], material, bevel=r, resolution=max(0, sides // 4 - 1), kind="POLY")
     o.data.use_fill_caps = True
     return to_mesh(o)

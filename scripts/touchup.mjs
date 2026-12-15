@@ -305,8 +305,9 @@ function put( path, bytes ) {
 // The model and its thumbnail, drawn as the sidebar draws built-in items.
 async function publish( id, bytes ) {
 
+	const thumb = await sharp( await bakery.thumbnail( bytes ) ).webp( { quality: 80 } ).toBuffer();
 	put( `${ id }.glb`, bytes );
-	put( `thumbs/${ id }.webp`, await sharp( await bakery.thumbnail( bytes ) ).webp( { quality: 80 } ).toBuffer() );
+	put( `thumbs/${ id }.webp`, thumb );
 
 }
 

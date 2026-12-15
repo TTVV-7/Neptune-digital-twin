@@ -1120,16 +1120,14 @@
 		"front": "-z",
 		"scale": 1,
 		"dimensions": {
-			"length": 2.77,
+			"length": 2.75,
 			"width": 3.05,
 			"height": 1.9
 		},
-		"triangles": 5068,
-		"sizeKB": 49,
-		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
-		"baked": {
-			"from": "src/lagging-magnet-glazing.js"
-		}
+		"triangles": 14180,
+		"sizeKB": 139,
+		"own": "Modelled in Blender (scripts/blender/library/glazing-robot.py, npm run blender-model)",
+		"blender": "scripts/blender/library/glazing-robot.py"
 	},
 	{
 		"id": "tower-crane-luffing",
@@ -1217,16 +1215,14 @@
 		"front": "-z",
 		"scale": 1,
 		"dimensions": {
-			"length": 8.17,
+			"length": 8.13,
 			"width": 8.13,
 			"height": 2.33
 		},
-		"triangles": 6465,
-		"sizeKB": 59,
-		"own": "Built in code (src/lagging-magnet-glazing.js), baked and touched up in Blender (npm run touchup)",
-		"baked": {
-			"from": "src/lagging-magnet-glazing.js"
-		}
+		"triangles": 35728,
+		"sizeKB": 376,
+		"own": "Modelled in Blender (scripts/blender/library/tower-crane-base-prepour.py, npm run blender-model)",
+		"blender": "scripts/blender/library/tower-crane-base-prepour.py"
 	},
 	{
 		"id": "crane-truck-50t",

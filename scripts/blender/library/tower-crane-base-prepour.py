@@ -68,16 +68,18 @@ for s in (-1, 1):
         n = int((2 * S) / 0.6)
         for i in range(n + 1):
             t = -S + 0.1 + i * (2 * S - 0.2) / n
-            P(rbox(size(STUD[0], STUD[1], DEEP - 0.02), at(t, S + PLY_T + STUD[1] / 2, Y0), TIMBER, bevel=0.005, base=True, name="stud"))
-        # Walers: two 2 x 6s on edge, doubled, low and high; they lap past the corners.
+            P(rbox(size(STUD[0], STUD[1], DEEP - 0.02), at(t, S + PLY_T + STUD[1] / 2, Y0), TIMBER, bevel=0.005, segs=1, base=True, name="stud"))
+        # Walers: two 2 x 6s on edge, doubled, low and high; they lap past the corners, the x sides'
+        # a waler's depth above the z sides' so they cross there.
         wo = S + PLY_T + STUD[1]
-        for y in (Y0 + 0.28, Y0 + DEEP - 0.42):
+        lift = 0.15 if axis == "x" else 0.0
+        for y in (Y0 + 0.22 + lift, Y0 + DEEP - 0.5 + lift):
             for k in range(2):
-                P(rbox(size(2 * S + 0.55 - k * 0.0, 0.038, 0.14), at(0 if axis == "z" else 0, wo + 0.019 + k * 0.038, y), TIMBER,
+                P(rbox(size(2 * S + 0.4, 0.038, 0.14), at(0, wo + 0.019 + k * 0.038, y), TIMBER,
                        bevel=0.005, base=True, name="waler"))
         # Raking braces from the top waler down to a stake about a metre out, with a cleat on the stake.
         for t in (-2.4, -0.8, 0.8, 2.4):
-            top = at(t, wo + 0.076 + 0.02, Y0 + DEEP - 0.3)
+            top = at(t, wo + 0.076 + 0.02, Y0 + DEEP - 0.36 + lift)
             foot = at(t, S + 0.95, 0.06)
             P(member(top, foot, 0.038, 0.089, TIMBER, bevel=0.005, name="brace"))
             P(rbox((0.05, 0.32, 0.05), at(t + 0.06, S + 0.99, 0), STAKE, bevel=0.006, base=True, name="stake"))
@@ -94,14 +96,14 @@ ya, yb = Y0 + COVER + R, Y0 + COVER + 3 * R  # bottom mat: x bars, then z bars o
 yc, yd = TOP - COVER - 3 * R, TOP - COVER - R  # top mat
 UP = 0.42  # the ends turned up (bottom) and down (top)
 for t in ticks:
-    P(bar([(-INNER, ya + UP, t), (-INNER, ya, t), (INNER, ya, t), (INNER, ya + UP, t)], R, REBAR, name="bx"))
-    P(bar([(t, yb + UP, -INNER + 2 * R), (t, yb, -INNER + 2 * R), (t, yb, INNER - 2 * R), (t, yb + UP, INNER - 2 * R)], R, REBAR, name="bz"))
-    P(bar([(-INNER + 4 * R, yc - UP, t), (-INNER + 4 * R, yc, t), (INNER - 4 * R, yc, t), (INNER - 4 * R, yc - UP, t)], R, REBAR, name="tx"))
-    P(bar([(t, yd - UP, -INNER + 6 * R), (t, yd, -INNER + 6 * R), (t, yd, INNER - 6 * R), (t, yd - UP, INNER - 6 * R)], R, REBAR, name="tz"))
+    P(bar([(-INNER, ya + UP, t), (-INNER, ya, t), (INNER, ya, t), (INNER, ya + UP, t)], R, REBAR, name="bx", steps=2))
+    P(bar([(t, yb + UP, -INNER + 2 * R), (t, yb, -INNER + 2 * R), (t, yb, INNER - 2 * R), (t, yb + UP, INNER - 2 * R)], R, REBAR, name="bz", steps=2))
+    P(bar([(-INNER + 4 * R, yc - UP, t), (-INNER + 4 * R, yc, t), (INNER - 4 * R, yc, t), (INNER - 4 * R, yc - UP, t)], R, REBAR, name="tx", steps=2))
+    P(bar([(t, yd - UP, -INNER + 6 * R), (t, yd, -INNER + 6 * R), (t, yd, INNER - 6 * R), (t, yd - UP, INNER - 6 * R)], R, REBAR, name="tz", steps=2))
 
-# Side bars: closed loops round the inside of the forms between the mats.
+# Side bars: closed loops round the inside of the forms, between the mats.
 for y in (Y0 + 0.55, Y0 + 0.85, Y0 + 1.15):
-    c = INNER + 8 * R
+    c = INNER + R + 0.009  # just outside the turned-up ends, inside the forms
     P(bar([(-c, y, -c), (c, y, -c), (c, y, c), (-c, y, c), (-c, y, -c + 0.3)], 0.008, REBAR, bend=0.06, name="side"))
 
 # Chairs holding the top mat: bent bar stools with splayed feet.
@@ -119,7 +121,7 @@ for cx in (-2.0, 0.0, 2.0):
 # Cover blocks under the bottom mat.
 for i in range(-2, 3):
     for j in range(-2, 3):
-        P(rbox((0.07, COVER, 0.07), (i * 1.3 + 0.1, Y0, j * 1.3 - 0.1), SPACER, bevel=0.008, base=True, name="spacer"))
+        P(rbox((0.07, COVER, 0.07), (i * 1.3 + 0.1, Y0, j * 1.3 - 0.1), SPACER, bevel=0.008, segs=1, base=True, name="spacer"))
 
 # --- anchor legs and the setting frame ---
 H = 1.0  # legs on a 2 m square
@@ -149,7 +151,7 @@ for sx in (-1, 1):
         P(rbox((0.34, 0.03, 0.34), (x, FRAME_Y - 0.03, z), LEG, bevel=0.005, base=True, name="flange"))
 
 # Setting frame: two I-beams across x over the legs, two along z between them, X-braced, bolted.
-BD, BF, TF, TW = 0.25, 0.16, 0.016, 0.011
+BD, BF, TF, TW = 0.28, 0.16, 0.016, 0.011
 
 
 def ibeam(length, centre, along_x, name="ibeam"):
@@ -167,11 +169,11 @@ for s in (-1, 1):
     # End plates on the long beams.
     for e in (-1, 1):
         P(rbox((0.016, BD, BF + 0.02), (e * (H + 0.3), FRAME_Y, s * H), FRAME, bevel=0.003, base=True, name="endplate"))
-    # Lifting lugs on the long beams' top flange.
-    lug = rbox((0.016, 0.13, 0.12), (s * 0.55, FRAME_Y + BD, s * H), FRAME, bevel=0.004, base=True, name="lug")
-    P(lug)
-    hole = cylinder(0.025, 0.03, (s * 0.55, FRAME_Y + BD + 0.075, s * H), BOLT, axis="X", verts=12, name="lug-pin")
-    P(hole)
+    # Lifting lugs welded out from the long beams' outer sides, under the top flange, shackle pins in.
+    for lx in (-0.55, 0.55):
+        lz = s * (H + BF / 2 + 0.05)
+        P(rbox((0.02, 0.15, 0.12), (lx, FRAME_Y + 0.08, lz), FRAME, bevel=0.005, base=True, name="lug"))
+        P(cylinder(0.022, 0.06, (lx, FRAME_Y + 0.155, lz + s * 0.015), BOLT, axis="X", verts=12, name="lug-pin"))
 # Cross bracing: flat bars corner to corner, just under the top flanges.
 for d in (-1, 1):
     a, b = (-H + 0.12, FRAME_Y + BD - 0.05, d * (-H + 0.12)), (H - 0.12, FRAME_Y + BD - 0.05, d * (H - 0.12))
@@ -186,4 +188,4 @@ for sx in (-1, 1):
                 P(cylinder(0.011, 0.05, (X, FRAME_Y + 0.025, Z), BOLT, axis="Y", verts=8, name="bolt"))
 
 base = node("base", parts, angle=40)
-library_item(ITEM, [base])
+library_item(ITEM, [base], ao_floor=0.35, ao_distance=0.6)
