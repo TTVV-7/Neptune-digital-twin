@@ -4,6 +4,7 @@ import { ModelManager } from '../models.js';
 import { Driver } from '../drive.js';
 import { isTyping } from '../walk.js';
 import { JET, createOnFoot, dressOf } from './on-foot.js';
+import { onCharacterChange } from './character.js';
 import { useFastRaycast } from '../raycast.js';
 import { enuToLocal, localToEnu, localToLatLon, yawToHeading } from '../geo.js';
 import { createDriveHud } from '../drive-hud.js';
@@ -42,6 +43,7 @@ import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
 import { createMarsWeather, DEVIL } from './mars-weather.js';
 import { createMoonStrikes, STRIKE } from './moon-strikes.js';
+import { createQuarksFx } from './quarks-fx.js';
 import { FINDS_ON } from './finds-data.js';
 import { cardOf } from './finds-rules.js';
 import { putIcon } from './icons.js';
@@ -83,6 +85,7 @@ import { balance, buy as buyWithCoins, chaseStorm as payChase, drivesWaiting, on
 import { DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, HOME, HOME_PLACE } from './coins-rules.js';
 import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
+import { createArenas } from './arenas.js';
 import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
 import { createBasePin } from './base-pin.js';
@@ -154,7 +157,30 @@ const PICTURE_PIN_DISTANCE = 1.2e6;
 // tiles from afar, as they load), till the tiles are up and it goes.
 const EARTH_PICTURE = '/earth/colour.webp';
 const PICTURE_SINK = 3000;
+// Driving's field of view (degrees, up the screen), but never wider than DRIVE_ACROSS across it: a
+// wide screen at 70° up is about 100° across, a fish-eye that blew the car up and shrank the bridge
+// towers, mountains and planes behind it, so there it narrows (to about 59° on 16:9) and the chase
+// camera stands back to match (driveLens), the car the same size on screen and the world behind it
+// bigger, as a longer lens shows it. A phone held upright keeps 70°.
 const DRIVE_FOV = 70;
+// A phone's tile cache (bytes: where it trims down to, and the most) and its tiles' detail (three.js
+// tiles' errorTarget: pixels of error allowed; the library's is 16).
+const PHONE_TILE_BYTES = [ 120e6, 180e6 ];
+const PHONE_TILE_ERROR = 24;
+
+// What a page with its 3D lost says (Safari, out of graphics memory, gives a dead context after).
+export const LOST_3D = 'Your browser stopped World Drive\'s 3D graphics, usually from running low on memory. Close this tab and open World Drive in a new one (on an iPhone, closing other tabs helps too).';
+
+const DRIVE_ACROSS = 90;
+function driveFov( aspect ) {
+
+	const across = 2 * Math.atan( Math.tan( DRIVE_ACROSS * MathUtils.DEG2RAD / 2 ) / aspect ) * MathUtils.RAD2DEG;
+	return Math.min( DRIVE_FOV, across );
+
+}
+
+// How much farther back the chase camera stands at `fov` than at DRIVE_FOV, so the car looks as big.
+const driveLens = fov => Math.tan( DRIVE_FOV * MathUtils.DEG2RAD / 2 ) / Math.tan( fov * MathUtils.DEG2RAD / 2 );
 const SUPERSONIC_FOV = 9;
 // How much wider (degrees) the driving view is at speed: none under the first speed (km/h), all of it by the second.
 const SPEED_FOV = 7;
@@ -569,7 +595,18 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	screens.hideSplash();
 
 	const renderer = new WebGLRenderer( { antialias: true, alpha: true, logarithmicDepthBuffer: true } );
-	renderer.setPixelRatio( Math.min( window.devicePixelRatio, 2 ) );
+	// A phone draws at 1.5 pixels a point at most (a 3x iPhone's full 3 is 4 times the pixels, and
+	// what runs Safari out of graphics memory).
+	const phoneScreen = !! window.matchMedia?.( '(pointer: coarse)' ).matches;
+	renderer.setPixelRatio( Math.min( window.devicePixelRatio, phoneScreen ? 1.5 : 2 ) );
+	// The 3D lost while playing (the phone out of graphics memory): say so, rather than a frozen page.
+	renderer.domElement.addEventListener( 'webglcontextlost', event => {
+
+		event.preventDefault();
+		console.warn( 'World Drive: the 3D graphics were lost' );
+		screens.notice( 'error', { message: LOST_3D, onRetry: () => window.location.reload() } );
+
+	} );
 	renderer.setSize( window.innerWidth, window.innerHeight );
 	$( 'app' ).appendChild( renderer.domElement );
 	const canvas = renderer.domElement;
@@ -686,7 +723,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (On the Earth before its tiles, with no test pad either, nothing: nothing's driven there then.)
 	// (On the worlds made in the page, the landers and rovers people left there are hit too: hardware's
 	// boxes, world-hardware.js.)
-	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
+	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...arenas ? [ arenas.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
 	const globe = new GlobeView( { camera, canvas, earth, surface: earth, ellipsoid, pin: $( 'pin' ) } );
 	scene.add( globe.air );
 	// The globe as each world has it (GlobeView.setBody): the Earth's, and each other world's, its
@@ -713,6 +750,15 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function useTiles( key ) {
 
 		tiles = createGoogleTiles( { apiKey: key, camera, renderer, site: earthAt, autoRefreshToken: false, onError: tileError } );
+		// A phone keeps far fewer tiles than the library's 300-400 MB, and draws them a little coarser:
+		// past about that, iPhones' browsers drop the page's 3D a few moments into an Earth drive.
+		if ( phoneScreen ) {
+
+			tiles.lruCache.minBytesSize = PHONE_TILE_BYTES[ 0 ];
+			tiles.lruCache.maxBytesSize = PHONE_TILE_BYTES[ 1 ];
+			tiles.errorTarget = PHONE_TILE_ERROR;
+
+		}
 		tiles.group.visible = earth.visible && world === EARTH;
 		scene.add( tiles.group );
 		usualTileError = tiles.errorTarget;
@@ -777,7 +823,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		canPlane: () => challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) && challenges.run.challenge.kind !== 'hoops' ? 'No plane during a challenge run' : null,
 		// The far worlds' loose ground (worlds.js's `surface`, drive-surface.js): not the Earth's, and not
 		// during a challenge's run, whose times were set on the handling as it was.
-		surfaceOf: () => offEarth() && ! ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) ? WORLDS[ world ].surface ?? null : null,
+		// (On a planet course, the course's own: arenas.js.)
+		surfaceOf: () => offEarth() && ! ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) ? arenas?.surface() ?? WORLDS[ world ].surface ?? null : null,
 		// Skid marks on the Earth's roads (drive-tracks.js's `skid`): kept while the scene's frame is
 		// the same place's (a pause, a new ride, R), cleared when it's moved to a new one.
 		skidsOf: () => offEarth() ? null : origin ?? EARTH,
@@ -864,6 +911,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		toast: ( text, ms ) => screens.toast( text, ms ),
 	} );
+	// Dressed again when the Garage's "You" tab changes what you wear.
+	onCharacterChange( () => onFoot.redress() );
 	// Where the scene's frame is now ({ lat, lon, height }: degrees, and m over the world's ellipsoid
 	// or sphere), which on a small world moves with the car (follow), as `state.place` (where you
 	// dropped in, the leaderboard's place and the challenges') doesn't; and how many times it has
@@ -961,13 +1010,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		// Its ▶ Boost as driving's: no flare for a visitor asking for less motion, fewer sparks on a phone.
 		effects: driver.effects,
+		// The "You" tab's "Your ride's": as the ride being driven (or parked) has its driver dressed.
+		characterDress: () => dressOf( state.entry ),
+		// The pause menu's Garage, out walking: on the "You" tab.
+		walking: () => state.mode === 'walking' || state.walkPaused,
 		// A level's look bought early with coins (coins.js).
 		coins: {
 			balance: () => coinsNow(),
-			buy: async id => {
+			buy: async ( id, kind = 'look' ) => {
 
 				const result = await buyWithCoins( board.player, id, coinsNow() );
-				stats.add( 'coins', result.ok ? 'buy_look' : 'poor' );
+				stats.add( 'coins', result.ok ? `buy_${ kind }` : 'poor' );
 				return result;
 
 			},
@@ -1010,6 +1063,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let boulders = null;
 	let homeGarage = null;
 	let moonBase = null;
+	let arenas = null;
 	let basePin = null;
 	let baseCollect = null;
 	const progress = createProgress( {
@@ -1095,6 +1149,27 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onReach: id => reachBase( id ),
 	} );
 	moonBase.setWorld( offEarth() ? world : null );
+	// The planet courses (arenas.js, arena-rules.js; docs/world-drive.md "Planet courses"): drift and
+	// jump courses on Mars, the Moon and Enceladus, built near the car there, scored on style, with
+	// all-time boards; listed in Challenges.
+	arenas = createArenas( {
+		bodyOf: id => bodies[ id ] ?? null,
+		driver, root: $( 'drive-ui' ),
+		player: () => board.player, pickName: ( ...args ) => board.pickName( ...args ),
+		visit: () => visit, vehicle: () => state.vehicle?.id ?? 'go-kart', worker,
+		busy: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		// A course's Go (or Run it again): back to the globe if driving, then a drop-in at its start.
+		onGo: place => {
+
+			stats.add( 'arena', 'go' );
+			if ( state.mode !== 'globe' ) toGlobe();
+			dropIn( place );
+
+		},
+		toast: ( text, ms ) => screens.toast( text, ms ),
+		stats,
+	} );
+	arenas.setWorld( offEarth() ? world : null );
 	// Its Collect button and "ready" chip while driving there.
 	baseCollect = createBaseCollect( { root: $( 'drive-ui' ), offer: () => moonBase.offer(), collectNow: () => moonBase.collectNow() } );
 	// Its mark on the Moon's globe: a click flies there with the "Your Moon base" spot's card.
@@ -1585,6 +1660,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( ! await loadChallenges() ) return;
 		pauseDrive();
 		challenges.open();
+		arenas?.attach( $( 'challenges' ) );
 
 	}
 
@@ -1698,7 +1774,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Mars's dust devils and dust storms, for everyone (mars-weather.js): the same for everyone there,
 	// from the date and the place; a devil driven into gives a boost rush (speed only), never in a
 	// challenge's run.
+	// Particles made with three.quarks (quarks-fx.js): the devils' debris and the strikes' molten
+	// droplets, fetched the first time the Moon or Mars is driven.
+	const particles = createQuarksFx( { scene, detail: () => driver.effects?.detail ?? 1 } );
 	const marsWeather = createMarsWeather( {
+		particles,
 		scene,
 		bodyOf: id => bodies[ id ] ?? null,
 		lights,
@@ -1720,6 +1800,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Meteorite strikes on the Moon, for everyone (moon-strikes.js): the same for everyone there, more
 	// in the Earth's meteor showers; a fresh crater reached gives a boost rush, never in a challenge's run.
 	const moonStrikes = createMoonStrikes( {
+		particles,
 		bodyOf: id => bodies[ id ] ?? null,
 		// None on your Moon base or the landers.
 		blocked: ( lat, lon ) => {
@@ -2851,6 +2932,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		moonStrikes.setWorld( offEarth() ? world : null );
 		homeGarage?.setWorld( offEarth() ? world : null );
 		moonBase?.setWorld( offEarth() ? world : null );
+		arenas?.setWorld( offEarth() ? world : null );
 		basePin?.setWorld( world );
 		lens.setWorld( world, body() );
 		if ( offEarth() ) stats.add( 'world', world );
@@ -2999,6 +3081,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		stats.once( 'funnel', 'dropin' );
 		// (A drop-in anywhere but a challenge's start ends a run that's going, if there's one.)
 		challenges?.dropping( place );
+		if ( ! place.arena ) arenas?.dropping();
 		if ( offEarth() ) return dropInBody( place, began );
 		const drop = state.drop = { cancelled: false, began, at: began, phases: {} };
 		const gone = () => drop.cancelled || state.drop !== drop;
@@ -3559,7 +3642,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				surfWatch.in = SURF_EVERY;
 				if ( state.place !== place || sea.shown || ! driver.active || offEarth() ) return;
 				const over = level + SURF_ABOVE + curve( east, north ) + place.height - geoid;
-				sea.start( { lat: place.lat, lon: place.lon, height: place.height, over, east, north } );
+				sea.start( { lat: place.lat, lon: place.lon, height: place.height, over, east, north, onGoogle: true } );
 
 			} );
 			return;
@@ -4448,7 +4531,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		finishArch?.frame( dt, driver );
 		challengeNudge( dt );
 		const run = challenges?.run;
-		const running = !! run && ( run.phase === 'countdown' || run.phase === 'racing' );
+		// (A planet course's run too: arenas.js.)
+		const running = ( !! run && ( run.phase === 'countdown' || run.phase === 'racing' ) ) || !! arenas?.running;
 		music.setActivity( running ? 'challenge' : null );
 		// The level track's upgrades and the planet buff worn on every ride, but none in a challenge's
 		// run: its boards are a test of driving, the same car for everyone (levels.js's UPGRADES,
@@ -4460,6 +4544,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			driver.realistic = realistic && ! running;
 
 		}
+		// Hills slowing it going up and speeding it going down (drive.js's SLOPE), likewise never in a
+		// challenge's run: its boards were set on the level, before hills pulled.
+		driver.slopes = ! running;
 		// Real physics, likewise never in a challenge's run; said while it loads, and if it can't.
 		if ( driver.physicsWanted !== ( physics && ! running ) ) {
 
@@ -4510,6 +4597,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		hardware?.update( dt, onWorld );
 		homeGarage?.update( dt, onWorld, driver.speed ?? 0 );
 		moonBase?.update( dt, onWorld, driver.speed ?? 0 );
+		arenas?.update( dt, onWorld, { paused: state.mode === 'paused' } );
 		baseCollect?.update();
 		basePin?.update();
 		// The base's state from the Worker: on the Moon, once a minute.
@@ -4528,6 +4616,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			marsWeather.update( dt, { car, driving, camera } );
 			// Meteorite strikes on the Moon round the car.
 			moonStrikes.update( dt, { car, driving } );
+			particles.update( dt );
 
 		}
 
@@ -4600,8 +4689,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// The glow's night (screen-fx.js): the Earth's, or night on a world with no air to light its sky.
 			screenFx.dark = offEarth() ? 0.6 : daylight.on ? 1 - daylight.sun.day : 0;
 			const counting = !! onEarth && state.mode === 'driving';
-			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe' } );
 			satelliteSwarm.update( dt, { on: earthHere && state.mode === 'globe' } );
+			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe', crowd: satelliteSwarm.drawn > 0 } );
 			orbiters.update( dt, { world, body: body(), globe: state.mode === 'globe' && offEarth() && skyWanted } );
 			aurora.update( dt, { on: earthHere, dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG, height: carto.height }, counting } );
 			meteors.update( dt, { on: earthHere && state.mode !== 'globe', dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG }, counting } );
@@ -4620,7 +4709,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const driving = inScene();
 		// Driving, the view a little wider the faster it goes (with Camera effects), as speed feels.
 		const fast = driving && driver.active && driver.motion ? MathUtils.smoothstep( Math.abs( driver.speed ) * 3.6, ...SPEED_FOV_KMH ) : 0;
-		const fov = driving ? DRIVE_FOV + SPEED_FOV * fast + SUPERSONIC_FOV * driver.warp : GLOBE_FOV;
+		const baseFov = driveFov( camera.aspect );
+		driver.lens = driveLens( baseFov );
+		const fov = driving ? baseFov + SPEED_FOV * fast + SUPERSONIC_FOV * driver.warp : GLOBE_FOV;
 		if ( Math.abs( view.fov - fov ) > 0.01 ) view.fov += ( fov - view.fov ) * Math.min( 1, dt * 3 );
 		// A jolt's punch on top, at once rather than eased in.
 		const punched = view.fov + ( driving ? driver.punch : 0 );
@@ -4921,10 +5012,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		models, driver, ground, panel, leaderboard: board,
-		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, stats, hardware, boulders, weather,
+		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, particles, stats, hardware, boulders, weather,
 		// Coins and your garage on the Moon (coin-shop.js, home-garage.js): the shop, the garage, the
 		// balance shown, and the drop-in at it.
 		coinShop, homeGarage, moonBase, baseNow: () => baseNow(), goHome: () => goHome(),
+		// The planet courses (arenas.js).
+		arenas,
 		get coins() {
 
 			return coinsNow();

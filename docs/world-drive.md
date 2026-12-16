@@ -796,6 +796,11 @@ world's gravity:
   6 s of fuel free, **15 s with the Supporter Pass** (`JET.pass`, Tom's call 2026-12-14), refilled in
   4 s on the ground; climbs at most 12 m/s, eased off toward 150 m over where you last stood (more
   where gravity is weaker). Flames under it and a roar (WebAudio noise).
+- **Flying and tricks** (2026-12-15, Tom's ask): W held with the jetpack on tips you flat, Superman
+  style, and flies you forward at up to 20 m/s (30 with Shift), holding your height, A/D banking the
+  turns (`FLY`). In the air, F flips forward (S+F, or the stick pulled back, a backflip) and Q or E
+  barrel-roll left or right (`SPIN`), each said on screen when it's round ("Front flip!"); landing
+  cuts one short. FLIP on a phone. Tricks score nothing.
 - **Parkour**: running at something waist-high (0.6 to 1.3 m) vaults onto and over it; jumping at a
   wall whose top is 0.6 to 2.4 m over your feet, with room on top, grabs it and climbs up; jumping
   running beside a wall (within about 1.2 m, going along it) runs on it for up to 1.5 s, Space
@@ -807,12 +812,20 @@ world's gravity:
 - **The figure**: the rides' Blender driver (`figure.js`'s `walker()`), left skinned and posed each
   frame (legs and arms by `reach()`), in the suit and helmet of the ride it got out of (`dressOf`,
   from `userData.dress` / `userData.figure`). A capsule stands in till it loads.
+- **You** (2026-12-15): the Garage's first tab, `character.js`, dresses the walker: suit colour,
+  what's on the head (the ride's, a helmet, a bike helmet, a cap or none), skin, jetpack colour and
+  flame colour, all free, kept in `world-drive.character`. "Your ride's" (the start) keeps the ride's
+  suit and helmet. The extras are coin buys (`OUTFITS` in `coins-rules.js`, kind `outfit`, bought
+  once; Tom's prices): sunglasses 50, top hat 100, chrome jetpack 150, cape 200, rainbow flames
+  250, crown 300, gold suit 400. One not owned is tried on in the preview with a buy note; walking
+  out wears only what's owned. The pause menu's Garage opens on You when you're out walking.
 - **Phone**: a stick bottom left (pushed to its edge runs) and CAM, RIDE, SLIDE and JUMP (held, the
-  jetpack) bottom right.
+  jetpack) and FLIP bottom right.
 - Mode `walking` (main.js's `inScene()` is driving, paused or walking); Esc pauses ("Keep walking").
   Walking scores nothing (no levels, coins or Discoveries); others in the room see the ride parked.
   Google bills 3D tiles per session, not per tile, so walking costs nothing more.
-- Stats: `on_foot` `out` each time, and `jet`, `vault`, `ledge`, `wall`, `slide` once a visit.
+- Stats: `on_foot` `out` each time, and `jet`, `vault`, `ledge`, `wall`, `slide`, `fly`, `flip`,
+  `roll` once a visit; `coins` `buy_outfit`.
 - Tested by `npm run test:drive-foot-ui`.
 
 ### Water
@@ -2957,6 +2970,38 @@ a little at night; by day it only catches the brightest highlights (the threshol
 - Off on a software GPU, and when "Camera effects" is off. Dev-only seam:
   `window.worldDriveGlowTest = { force: true }`. Test: `npm run test:drive-glow-ui`.
 
+### Contact shading (since 2026-12-15)
+
+With the glow, an N8AO (ISC) ambient-occlusion pass (`N8AOPostPass`) runs right after the world's drawn,
+before the rush and the bloom: creases where things meet go darker (under a car and round its wheels, a
+building's foot on the street, a lander's legs in the dust), so nothing looks pasted on. Settings are
+`AO` in `screen-fx.js`: world-space radius ~2 m, half resolution always, the "Low" preset on a computer
+and "Performance" (8 samples) on a touch screen. It reads the log depth buffer as such, and
+`gammaCorrection` is off because the composer's buffers are sRGB as written. Same switch, same lazy
+moment as the glow (its own chunk, ~107 kB gzipped, most of it N8AO's denoiser weights). Dev seam:
+`window.worldDriveGlowTest = { force: true, ao: false }` keeps it off. Pictures:
+`node scripts/shots-contact-shading.mjs <folder> <world> "<spot>"`.
+
+### Particles (three.quarks, since 2026-12-15)
+
+`src/drive-app/quarks-fx.js` wraps three.quarks (MIT): one `BatchedRenderer` in the scene, every system
+drawn in a batch. It's a lazy chunk (~39 kB gzipped) fetched the first time the Moon or Mars is driven;
+the Earth never loads it. Systems: Mars's dust devils get debris whirled round their foot and lifted up
+the column (`devilDebris`, one per drawn devil, paused while its slot is empty); the Moon's meteorite
+strikes throw molten droplets with glowing trails that fall back at the Moon's gravity
+(`strikeSparks`, made when a strike's first seen in its first second, removed once burnt out). Rates
+and caps are times the effects' detail (0.6 on a touch screen). The boost's flame, smoke and fire stay
+`drive-fx.js`'s Blender-made look. Pictures: `node scripts/shots-particles.mjs <folder> [mars] [moon]`.
+
+### Model sizes (since 2026-12-15)
+
+`node scripts/pack-models.mjs` re-encodes every GLB under `drive/public/{cars,rides,garages,ride}` with
+meshopt's filters (level 'high': octahedral normals in the same int8 layout as before) and simplifies
+any mesh over 160k triangles (the hi3D garages were ~690k). Run it after adding or remaking a model.
+KTX2 textures were tried and dropped: ETC1S/UASTC made every car bigger to download than its WebP
+textures. `drive/public/_headers` keeps built `/assets/*` for a year (hashed names) and models an hour,
+then stale-while-revalidate for a week.
+
 ## Walls: slide, or Trick mode
 
 Walls slide you along them by default (`drive.js`'s `walls: 'slide'`): met at an angle, the car
@@ -3069,7 +3114,9 @@ On the Earth the sea moves with the real swell where you are, and real planes fl
   day. The pause menu's "Live planes overhead" switch turns them off; others see a ⭐ there that
   opens the pass's sheet. A chip counts those within 30 km.
 - **Where they come from:** `GET /api/waves` and `GET /api/planes` (`worker/drive/live-feeds.js`).
-  - **Sources:** NOAA CoastWatch ERDDAP's `NWW3_Global_Best` (free to use and redistribute) and
+  - **Sources:** WaveWatch III from PacIOOS's own ERDDAP (`ww3_global`), else NOAA CoastWatch's
+    mirror of it (`NWW3_Global_Best`; it stopped answering in Dec 2026), each given 8 s (both free
+    to use and redistribute), and
     adsb.lol's `/v2/point` (ODbL 1.0, credited on the About page). Neither has CORS, hence the Worker.
   - **Caching:** one lookup a 1° cell an hour for waves, one a half-degree cell every 30 s for
     planes, shared by everyone in it (D1's `feed_cells`, migration `0030_live_feeds.sql`). A failed
@@ -3198,8 +3245,10 @@ aurora oval over northern Canada, overhead and to the north). The page's seam
 - **Every working satellite on the globe** (since 2026-12-13, `src/drive-app/satellite-swarm.js`, rules
   in `swarm-rules.js`): besides the bright ones, all of the ~17,000 CelesTrak follows (its "active"
   group; 11,156 of them Starlink on 2026-12-13) are faint points of light round the globe, lit ones a
-  soft white and those in the Earth's shadow a dim blue, so Starlink's shells show as the haze round the
-  Earth they are. The globe's legend counts them ("16,900 satellites", rounded down to the hundred).
+  soft white and those in the Earth's shadow a much dimmer blue, so Starlink's shells show as the haze round the
+  Earth they are. While they're drawn, satellites.js draws only the space stations on the globe (the
+  bright ~160 are among the crowd, lit or dark as the rest: drawn bigger on top of it, they looked like
+  a random few glowing; Tom, 2026-12-15). The globe's legend counts them ("16,900 satellites", rounded down to the hundred).
   Not drawn near the ground (most are far too faint to see by eye). Flown on the GPU so a phone keeps
   up: once a minute each orbit is set on the CPU (its mean elements carried on with the Earth's J2 pull:
   node and perigee turning, `orbitAt`), and each frame the vertex shader moves it along that orbit
@@ -7170,8 +7219,7 @@ Buildings are coin-shop items (kind `base`, `src/drive-app/base-rules.js`), boug
   meter turns green and says "N ready: drive into the green ring". Collecting throws coins up off
   the car with a chime (sound on) and a big "+N 🪙" in the middle of the screen.
 
-**The late game** (Tom, 2026-12-10: an established account found the rest cheap; none of it raises the
-day's cap): **Big tanks** for each crater's drill 1,500 (holds 4), **Farm ring** 2,000 (two more
+**The late game** (Tom, 2026-12-10: an established account found the rest cheap): **Big tanks** for each crater's drill 1,500 (holds 4), **Farm ring** 2,000 (two more
 domes: the greenhouse holds 24 hours), **Ice refinery** 3,000 (East and Deep crater tanks sell for
 50% more), **Observatory** 3,500 (a telescope pointed at the Earth, for looks), **Twin harvester**
 4,000 (helium-3 holds 24 hours), **Shackleton expedition** 5,000 (a drill on Shackleton crater's rim
@@ -7190,11 +7238,11 @@ base_level`). Builds by level (Tom picked "Levels + Colony + Settlement" first, 
   `nearRoad`), **Habitat block** 4,000 (pets help the greenhouse twice as much), **Robo-hauler** 7,500
   (a producer at its bay: a tank from each crater drill a day, in coins, at what a tank sells for).
 - Settlement: **Landing pad and lander** 8,000 (for looks), **Mass driver** 10,000 (fires a canister
-  up its rail every 14 s; the base's day cap becomes 400, `capOf`).
+  up its rail every 14 s).
 - City: **Dome city** 25,000 (a 60 m glass dome with lit towers you can drive between), **Trade
-  port** 30,000 (needs the mass driver; container stacks, two moving cranes and a cargo ship; cap 500).
+  port** 30,000 (needs the mass driver; container stacks, two moving cranes and a cargo ship).
 - Spaceport: **Launch tower and rocket** 50,000 (needs the trade port; an 80 m tower whose rocket
-  lifts off every 2.5 minutes, `LAUNCH_CYCLE`, climbs to 4 km and lands back; cap 600).
+  lifts off every 2.5 minutes, `LAUNCH_CYCLE`, climbs to 4 km and lands back).
 - The base also dresses up as it levels (`makeDressing`, built as `base-dress`, no purchase): a lamp
   ring from Colony, green flags from Settlement, a wider ring and sweeping searchlights from City,
   gold lights and fireworks at Spaceport. Boulders are kept off every building (`onBase`).
@@ -7224,16 +7272,18 @@ each, opens the book: `renderFindsGame`). A new world's game is one more entry i
 **How it stays hard to fake** (saves are on the device): the Worker (`worker/drive/base.js`) works out
 every coin from its own clock: a producer's clock is its buy time (`coin_buys.at`), then each
 collection's (`base_takes`, migration 0031), and what it's made is rate × time since, up to its
-store. The page only asks to collect. The base pays at most **300 coins a day an account**
-(`BASE_DAY_CAP`, UTC days; Tom chose 300): a collection moves the clock on only by what it took, so
-what's over waits for tomorrow. A tank sells only after the time a drive home would take at the
+store. The page only asks to collect. **There's no day's cap** (Tom, 2026-12-15: the old 300 a day
+"makes it annoying as hell to play"; he'll watch Earth drive buys and may rescale coins instead):
+a building pays all it's made whenever it's collected, so a store's size (`HOLD_HOURS`, the late
+game's bigger ones) is what limits a day away. `today` (what the base paid this UTC day) is still
+answered and shown. A tank sells only after the time a drive home would take at the
 fastest car's boosted speed (`haulMs`), so skipping the drive gets no more ice than the drill makes.
 No Supporter Pass multiplier. Coins earned = XP / 5 + what the base paid (`coins.js`'s EARNED).
 
-- **API**: `POST /api/base { id, secret }` → `{ now, day, cap, today, producers }`;
+- **API**: `POST /api/base { id, secret }` → `{ now, day, today, producers }`;
   `POST /api/base/collect { id, secret, building }` (a harvest, or a tank picked up) and
   `POST /api/base/sell { id, secret, building }`, each the state with `got`, or 409 `{ reason:
-  'empty' | 'cap' | 'carrying' | 'missing' | 'none' | 'early' | 'busy' }`. Share `PROGRESS_POSTS`.
+  'empty' | 'carrying' | 'missing' | 'none' | 'early' | 'busy' }`. Share `PROGRESS_POSTS`.
 - **Play stats**: metric `base`: `harvest`, `pickup`, `sell`, `cap`; `coins: buy_base`.
 - **Testing**: `?coins=N` on localhost runs the base in the browser alone (clocks start half full).
   `npm run test:drive-base` checks the rules and the Worker over SQLite.
@@ -8327,6 +8377,46 @@ orbs, hoops 18 m round in the bridge's International Orange (`HOOP_THEMES.earth`
   and aren't held to the Moon base's daily cap. The course card shows the prizes, the week's time
   left, your week rank or the week's leader, and the last prize you won (`weekLine`); the finish
   card adds your week rank (`week` in the post's answer, `weekStanding`).
+
+### Planet courses: drift and jump (since 2026-12-15)
+
+Three courses built on the ground of other worlds, scored on style rather than the clock, each with an
+**all-time board** like a flying course's. Every other challenge is a timed run; these are not.
+
+- **Jezero Drift** (Mars, Jezero crater): a 1.7 km loop of fast sweepers and hairpins between orange
+  cones, 10 gates. Mars's own surface is swapped for a looser one while on it (`surface` in
+  `ARENAS`: grip 0.42, full oversteer), so the go-kart slides.
+- **Tranquility Jumps** (the Moon, Sea of Tranquility, 9 km from Apollo 11): a 2.4 km straight with
+  six kicker ramps, each with a speed sign (80 to 120 km/h). Taken at that speed, the Moon's gravity
+  lands the car on a bullseye laid on the ground ahead (`jumpReach`), with a beam of light to aim at.
+- **Sarandib Ice Drift** (Enceladus, Sarandib Planitia, Supporter Pass): a 1 km loop on ice with
+  almost no grip (0.12) in a gravity 1/87 of the Earth's.
+
+How they work:
+
+- **Rules.** `src/drive-app/arena-rules.js`, pure and shared with the Worker: each course's anchor,
+  points (metres east and north of it), width, surface and ramps; `trackOf` (a Catmull-Rom spline
+  sampled every 4 m, gates every 160 m), `conesOf` (cones down each edge every 10 m, none on a
+  run-up or a landing), `driftScore` (a slide is the angle between where the car points and where
+  it goes, 12° to 115°; points grow with speed and angle, the multiplier climbs ×1 to ×5 every 2 s
+  held, and the slide banks after 0.6 s straight; a spin, a cone or leaving the track loses it, and
+  a cone takes 200 off the total), `jumpPoints` (100 a second of air, 1,500 / 800 / 300 for the
+  bullseye's rings of 8 / 18 / 32 m, the game's own stunt points on top, nothing for a wipeout).
+- **In the game.** `src/drive-app/arenas.js` builds a course when the car is within 3.5 km of its
+  anchor (cones as one instanced mesh, gates, ramps as colliders), starts a run when the car
+  crosses the start line, ends it on the last gate, a missed gate, 120 m off the track or 6
+  minutes, and shows the score card, the run's best (kept in this browser) and its board. The
+  Challenges window lists the three with Go and Board. A run doesn't start in a plane or flying.
+- **The Worker.** `POST /api/arena` and `GET /api/arena` (`worker/drive/arenas.js`, tables
+  `arena_bests` and `arena_runs`, migration 0034): a score is taken only from a visit, with every
+  gate, no faster than the fastest ride could cover the track (`leastSeconds`), no more than three
+  times what the course can give a second (`mostPerSecond`), 10 s apart, and at most
+  `ARENAS_PER_VISITOR_DAILY` (300) a day.
+- **Tested** by `npm run test:drive-arenas` (tracks, ramps and pads, both scores, the Worker's limits).
+
+To add a course: a new entry in `ARENAS` (find a flat spot first: the sites here were picked for
+slopes under 3° across 3 km), its id in `stats-protocol.js`'s `arena` metric, and a card appears
+in the Challenges window on its own.
 
 ### What players see
 

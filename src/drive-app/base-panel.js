@@ -49,7 +49,7 @@ export function renderBasePanel( root, { owned, base, go, shop } ) {
 
 		}
 
-		root.append( list, element( 'p', 'small', `Today the base has paid 🪙 ${ coinText( base.today ) } of 🪙 ${ coinText( base.cap ) }.` ) );
+		root.append( list, element( 'p', 'small', `Today the base has paid 🪙 ${ coinText( base.today ) }.` ) );
 
 	} else root.append( element( 'p', 'small', owned.size && base ? 'Nothing making coins yet.' : 'Build a greenhouse by your garage on the Moon and it grows coins while you\'re away.' ) );
 

@@ -402,6 +402,17 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 		if ( document.hidden && timer ) saveNow();
 
 	} );
+	// Closing with changes that can't go with it (a save still under way, or one too big for
+	// keepalive): ask first, so the last edit isn't lost.
+	window.addEventListener( 'beforeunload', event => {
+
+		if ( ! canSave() || ! ( saving || timer ) ) return;
+		if ( ! saving && JSON.stringify( { data: layout.getData() } ).length <= KEEPALIVE_LIMIT ) return;
+		saveNow();
+		event.preventDefault();
+		event.returnValue = '';
+
+	} );
 	window.addEventListener( 'pagehide', () => {
 
 		if ( ! timer || ! canSave() ) return;
@@ -689,6 +700,17 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 		try {
 
 			const opened = await call( 'GET', `layouts/${ encodeURIComponent( project ) }` );
+			// Somewhere else than this page, and not being moved here with the Site button
+			// (product.js, ?move): opened where it is, not moved without asking.
+			const away = elsewhere( opened );
+			const moving = new URL( window.location.href ).searchParams.has( 'move' );
+			if ( away && ! moving ) {
+
+				window.location.replace( away );
+				return;
+
+			}
+
 			// Already the current project: this browser's copy is it, unless the project was changed
 			// somewhere else since (Claude through the MCP server, another computer). Then open that,
 			// asking first if this browser's copy has changes the project doesn't have yet.
@@ -708,6 +730,14 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 
 			}
 
+			if ( moving ) {
+
+				const url = new URL( window.location.href );
+				url.searchParams.delete( 'move' );
+				history.replaceState( history.state, '', url.href );
+
+			}
+
 		} catch ( err ) {
 
 			showBanner( err.status === 404 ? 'That project isn\'t in your account.' : `Couldn't open the project: ${ err.message }`, 8000 );
@@ -717,6 +747,36 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 	}
 
 	render();
+
+	// The address of a project's own place when it's somewhere other than this page (another place
+	// on the map, a blank site with other ground, or a blank site where this page is on the map), or
+	// null when it's here.
+	function elsewhere( opened ) {
+
+		const blank = blankOf( opened.data );
+		const url = new URL( window.location.href );
+		url.search = '';
+		url.hash = '';
+		if ( blank ) {
+
+			if ( SITE.blank && slopeParam( blank ) === slopeParam( SITE.blank ) ) return null;
+			url.searchParams.set( 'blank', slopeParam( blank ) );
+
+		} else {
+
+			const lat = Number( opened.lat ?? opened.data?.lat ), lon = Number( opened.lon ?? opened.data?.lon );
+			// Nowhere yet (saved before places were kept): it stays here.
+			if ( ! Number.isFinite( lat ) || ! Number.isFinite( lon ) ) return null;
+			if ( ! SITE.blank && Math.abs( lat - SITE.lat ) <= 1e-6 && Math.abs( lon - SITE.lon ) <= 1e-6 ) return null;
+			url.searchParams.set( 'at', `${ lat.toFixed( 6 ) },${ lon.toFixed( 6 ) }` );
+			url.searchParams.set( 'place', opened.site ?? opened.data?.site ?? '' );
+
+		}
+
+		url.searchParams.set( 'project', opened.id );
+		return url.href;
+
+	}
 
 	// Show a shared layout without saving it over yours. This runs before the app restores your
 	// own layout, which it then leaves alone because local saving is off.
@@ -852,11 +912,15 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 	}
 
 	// The project's name in the account (for a file saved from it: Export IFC), or null.
-	return { get projectName() {
+	return {
+		get projectName() {
 
-		return link?.name ?? null;
+			return link?.name ?? null;
 
-	} };
+		},
+		// Finish any save waiting or under way (origin-height.js, before it reloads the page).
+		flushSave,
+	};
 
 }
 

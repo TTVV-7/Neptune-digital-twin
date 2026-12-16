@@ -57,6 +57,7 @@ import { setUpAutoDimension } from './auto-dimension.js';
 import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
+import { setUpOriginHeight } from './origin-height.js';
 
 // Features that plug into the app (see `features` in start()); each is a function taking the context.
 const FEATURES = [ setUpEarthworks, setUpExcavator, setUpLaydown, setUpTowerCranes, setUpRows, setUpMarkups, setUpCadUnderlays, setUpImageUnderlays, setUpCloud ];
@@ -370,6 +371,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// layers.onBeforeAfter) and its own DOM and CSS. They're set up before the saved layout is
 		// restored, so their kinds and extras are known by then.
 		let datumSetting = null;
+		let originHeight = null;
 		const features = {
 			scene, camera, renderer, canvas: renderer.domElement, tiles, ground, models, layout, sidebar, panel,
 			controls, driver, flattening, layers, library, getGround, getPlayer, feetPosition, snaps,
@@ -402,6 +404,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 
 		} ) );
 		datumSetting = started[ FEATURES.indexOf( setUpEarthworks ) ]?.datum ?? null;
+		// World Drive Build on the map: level 0 on the ground at the site point (origin-height.js).
+		originHeight = BUILD_APP ? setUpOriginHeight( { site: SITE, tiles, layout, models, showBanner: ( message, ms ) => showBanner( message, ms ), toast, flushSaves: () => started[ FEATURES.indexOf( setUpCloud ) ]?.flushSave?.() } ) : null;
 		getDatumEl = () => datumSetting?.el ?? null;
 		// A new datum: the panels that show levels as EL (an underlay's) shown again.
 		datumSetting?.onChange( () => {
@@ -458,7 +462,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// that item's card, ready to place.
 		const linkedItem = new URL( location.href ).searchParams.get( 'item' );
 		if ( linkedItem ) sidebar.showItem( linkedItem );
-		return layout.restore();
+		await layout.restore();
+		originHeight?.afterLoad();
 
 	} );
 

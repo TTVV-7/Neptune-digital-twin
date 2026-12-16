@@ -1187,7 +1187,9 @@ describe( 'World Drive boosts: supersonic and boost pads', () => {
 			const top = d.spec.topSpeed / 3.6 * 2;
 			// Driving's view first: headless frames come slowly, and it may still be widening from the
 			// globe's when a run of rides has taken few of them.
-			await window.untilFrame( () => Math.abs( camera.fov - 70 ) < 0.2 );
+			// (70° up the screen, but no wider than 90° across it: on this wide page, about 64°.)
+			const base = Math.min( 70, 2 * Math.atan( 1 / camera.aspect ) * 180 / Math.PI );
+			await window.untilFrame( () => Math.abs( camera.fov - base ) < 0.2 );
 			Object.assign( d, { east: 0, north: 0, heading: 0, course: 0, view: 0, speed: top, gauge: 1, firing: true, supersonic: false, nearTop: 0 } );
 			const fov = camera.fov;
 			const hold = () => {
@@ -1204,22 +1206,23 @@ describe( 'World Drive boosts: supersonic and boost pads', () => {
 				return camera.fov > fov + 8;
 
 			} );
-			return { before: fov, during: camera.fov, supersonic: d.supersonic };
+			return { base, before: fov, during: camera.fov, supersonic: d.supersonic };
 
 		} );
 		await shot( page, 'boost-supersonic' );
-		const narrowed = await page.evaluate( async () => {
+		const narrowed = await page.evaluate( async base => {
 
 			const { driver: d, camera } = window.drive;
 			Object.assign( d, { gauge: 0, firing: false, speed: 5 } );
-			await window.untilFrame( () => camera.fov < 70.5 && ! d.supersonic );
+			await window.untilFrame( () => camera.fov < base + 0.5 && ! d.supersonic );
 			return { fov: camera.fov, supersonic: d.supersonic };
 
-		} );
+		}, view.base );
 		console.log( 'field of view:', JSON.stringify( { ...view, after: narrowed.fov } ) );
-		// Driving's 70°, nine more supersonic, and back.
-		assert.ok( view.supersonic && view.during > 77, JSON.stringify( view ) );
-		assert.ok( ! narrowed.supersonic && narrowed.fov < 70.6, JSON.stringify( narrowed ) );
+		// Driving's view, nine more supersonic, and back.
+		assert.ok( view.base > 63 && view.base < 65, JSON.stringify( view ) );
+		assert.ok( view.supersonic && view.during > view.base + 7, JSON.stringify( view ) );
+		assert.ok( ! narrowed.supersonic && narrowed.fov < view.base + 0.6, JSON.stringify( narrowed ) );
 		assert.deepEqual( page.errors, [] );
 
 	} );
@@ -8811,6 +8814,36 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 			const names = await page.locator( '#countries td.name' ).allTextContents();
 			assert.deepEqual( names, [ 'United States', 'United Kingdom', 'New Zealand', 'Unknown', 'Tor' ] );
 			assert.deepEqual( await page.locator( '#countries td.num' ).allTextContents(), [ '50', '30', '12', '5', '3' ] );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
+	test( 'where they come from: each visit once, by its link\'s tag else its site; days before that count, estimated from the two', async () => {
+
+		// Today: counted as one (a ChatGPT link with no referrer is chatgpt.com, not direct). Yesterday:
+		// only the old counts, sites and tags apart: chatgpt.com's 30 tagged visits, 10 of which sent
+		// its site, so the other 20 come off direct.
+		const rows = [
+			[ TODAY, 'from', 'chatgpt.com', 7 ], [ TODAY, 'from', 'bing.com', 3 ], [ TODAY, 'from', 'direct', 2 ],
+			[ TODAY, 'load', 'direct', 9 ], [ TODAY, 'load', 'bing.com', 3 ], [ TODAY, 'source', 'chatgpt.com', 7 ],
+			[ dayBefore( 1 ), 'load', 'direct', 50 ], [ dayBefore( 1 ), 'load', 'chatgpt.com', 10 ], [ dayBefore( 1 ), 'load', 'bing.com', 8 ],
+			[ dayBefore( 1 ), 'source', 'chatgpt.com', 30 ], [ dayBefore( 1 ), 'source', 'ig', 1 ],
+		];
+		const page = await adminPage( { rows } );
+		try {
+
+			await page.locator( '#sources' ).waitFor();
+			assert.equal( await page.locator( '#sources h2' ).textContent(), 'Where they come from' );
+			assert.deepEqual( await page.locator( '#sources td.name' ).allTextContents(), [ 'chatgpt.com', 'direct', 'bing.com', 'ig' ] );
+			assert.deepEqual( await page.locator( '#sources td.num' ).allTextContents(), [ '37', '31', '11', '1' ] );
+			assert.match( await page.locator( '#sources .note' ).textContent(), /estimated/ );
+			assert.equal( await page.getByRole( 'heading', { name: 'Tagged links' } ).count(), 0 );
 			assert.deepEqual( page.errors, [] );
 
 		} finally {

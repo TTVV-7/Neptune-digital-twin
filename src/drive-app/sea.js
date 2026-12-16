@@ -278,6 +278,10 @@ export function createSea( { scene } ) {
 	// big lake (lakes.js's) whose surface it is, or null for the sea's.
 	let ours = null;
 	let ownLake = null;
+	// Laid just over Google's own flat water by a coast (main.js's watchSurf, for the live waves),
+	// not over the bed: a falling tide can't take it under that water (where it'd be hidden, and the
+	// waves on it with it), so there it only rises.
+	let overGoogle = false;
 
 	// Laid round ( east, north ), in the scene: each point where the water is over that point of the
 	// Earth, under the scene's flat frame (the Earth curving away from the place the scene is centred
@@ -370,9 +374,11 @@ export function createSea( { scene } ) {
 		// another driver out on it (main.js's moveCar), and it's that spot's square of the map whose
 		// water it's by (see REACH). A lake's is always by the lake's squares: laid in a square its
 		// shore crosses (beside another driver), it's within reach of them there.
-		start( { lat, lon, height, over: rise = 0, lake = null, east = 0, north = 0 } ) {
+		// onGoogle: laid just over Google's own water (main.js's watchSurf), which the tide can't take it under.
+		start( { lat, lon, height, over: rise = 0, lake = null, east = 0, north = 0, onGoogle = false } ) {
 
 			place = { lat, lon };
+			overGoogle = onGoogle;
 			level = height;
 			over = rise;
 			ownLake = lake;
@@ -414,7 +420,7 @@ export function createSea( { scene } ) {
 		// lake's has none.
 		setTide( metres ) {
 
-			mesh.position.y = ownLake ? 0 : metres;
+			mesh.position.y = ownLake ? 0 : overGoogle ? Math.max( 0, metres ) : metres;
 
 		},
 
@@ -440,6 +446,7 @@ export function createSea( { scene } ) {
 			place = null;
 			ours = null;
 			ownLake = null;
+			overGoogle = false;
 			mesh.position.y = 0;
 			mesh.removeFromParent();
 

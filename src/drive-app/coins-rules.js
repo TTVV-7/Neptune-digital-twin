@@ -88,6 +88,18 @@ export const WEAR = [
 	{ id: 'wear-helmet', name: 'Space helmet', does: 'A bubble helmet, as the Moon has no air', price: 150, icon: '🧑‍🚀' },
 	{ id: 'wear-crown', name: 'Crown', does: 'A gold crown', price: 300, icon: '👑' },
 ];
+// Your character's extras (character.js: the Garage's "You" tab, worn walking): bought once each,
+// the colours being free. Tom's prices (2026-12-15), as the garage's decorations: 50 to 400.
+export const OUTFITS = [
+	{ id: 'outfit-shades', name: 'Sunglasses', does: 'Dark glasses, worn with any hat or none', price: 50, icon: '🕶️' },
+	{ id: 'outfit-tophat', name: 'Top hat', does: 'A tall black top hat in place of the helmet', price: 100, icon: '🎩' },
+	{ id: 'outfit-chrome', name: 'Chrome jetpack', does: 'A mirror-polished jetpack', price: 150, icon: '🪞' },
+	{ id: 'outfit-cape', name: 'Cape', does: 'A cape that flies out behind you', price: 200, icon: '🦸' },
+	{ id: 'outfit-rainbow', name: 'Rainbow flames', does: 'The jetpack burns every colour', price: 250, icon: '🌈' },
+	{ id: 'outfit-crown', name: 'Crown', does: 'A gold crown in place of the helmet', price: 300, icon: '👑' },
+	{ id: 'outfit-gold', name: 'Gold suit', does: 'A shining gold suit', price: 400, icon: '🥇' },
+];
+
 // A pet's age by your level: [ from level, the word for it, its size ].
 export const PET_AGES = [
 	[ 1, 'baby', 0.9 ],
@@ -151,13 +163,14 @@ const BY_ID = new Map( [
 	...HOMES.map( item => [ item.id, { ...item, kind: 'home' } ] ),
 	...PETS.map( item => [ item.id, { ...item, pet: item.kind, kind: 'pet' } ] ),
 	...WEAR.map( item => [ item.id, { ...item, kind: 'wear' } ] ),
+	...OUTFITS.map( item => [ item.id, { ...item, kind: 'outfit' } ] ),
 	...LOOKS.map( item => [ item.id, { ...item, kind: 'look' } ] ),
 	// Your Moon base's buildings (base-rules.js).
 	...BASE.map( item => [ item.id, { ...item, kind: 'base' } ] ),
 ] );
 
-// The item with this id ({ id, name, price, kind: 'drive', 'decor', 'home', 'pet', 'wear', 'look'
-// or 'base' }), or null.
+// The item with this id ({ id, name, price, kind: 'drive', 'decor', 'home', 'pet', 'wear',
+// 'outfit', 'look' or 'base' }), or null.
 export function itemOf( id ) {
 
 	return typeof id === 'string' ? BY_ID.get( id ) ?? null : null;

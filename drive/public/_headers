@@ -1,0 +1,17 @@
+# Cache rules for World Drive's files (Workers static assets read this file; scripts/pack-models.mjs).
+# Built files carry a hash in their names, so they never change: keep them a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Models keep their names when remade: an hour fresh, then used while the browser checks for a new
+# one, so a second drive in a day doesn't wait on them.
+/cars/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/rides/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/garages/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/ride/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/fx/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800

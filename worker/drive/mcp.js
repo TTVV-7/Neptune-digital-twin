@@ -25,6 +25,7 @@ import { DEFLECTION, EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concr
 import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { BAR_OPTIONS, sizeText } from '../../src/rebar-sizes.js';
 import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/datum.js';
+import { originHeight } from '../../src/origin-design.js';
 import { againstOf, facesCompass, facesTouching, pourFaces } from '../../src/against-design.js';
 import { facesOnSite, fixedLevels, isWorkItem, levelsOf, pourWorks, ringsOnSite, tiersOnSite, topRings, touchingOf } from '../../src/pour-works.js';
 import { ADHESIVES } from '../../src/concrete-design.js';
@@ -236,7 +237,7 @@ async function handle( context, message ) {
 
 }
 
-const INSTRUCTIONS = `World Drive Build lays out construction sites on a 3D map of anywhere (worlddrive.app/build). Start with find_site for the address, then create_project there (or list_projects / get_project for one already made). Positions are metres east and north of the project's site point; a heading is degrees clockwise from north, the way an item's front faces. Before laying anything out, look at the site with view_site: a satellite picture, north up, with a grid in metres east and north of the site point, so you can see the roads, buildings, trees and open ground and read positions off it; look again afterwards to check what you placed (it's drawn on, numbered by index). Look sizes up with search_library before laying things out so they fit (a site office trailer is about 12 x 5 m, a 20 t excavator about 10 x 3 m, a tri-tri about 22 m long). With no address (or when the person wants no map), create_project with blank: true makes a blank site instead: plain ground with a metre grid, north up, flat or on a gentle slope, with no map at all; view_site then shows its grid and what's placed. Give the person the editor link at the end: they see it in 3D there. Levels are metres above the site point; with the project's datum set (set_datum), get_project gives each as an EL too (bottom_el...) and every level argument X also takes X_el, a geodetic EL.`;
+const INSTRUCTIONS = `World Drive Build lays out construction sites on a 3D map of anywhere (worlddrive.app/build). Start with find_site for the address, then create_project there (or list_projects / get_project for one already made). Positions are metres east and north of the project's site point; a heading is degrees clockwise from north, the way an item's front faces. Before laying anything out, look at the site with view_site: a satellite picture, north up, with a grid in metres east and north of the site point, so you can see the roads, buildings, trees and open ground and read positions off it; look again afterwards to check what you placed (it's drawn on, numbered by index). Look sizes up with search_library before laying things out so they fit (a site office trailer is about 12 x 5 m, a 20 t excavator about 10 x 3 m, a tri-tri about 22 m long). With no address (or when the person wants no map), create_project with blank: true makes a blank site instead: plain ground with a metre grid, north up, flat or on a gentle slope, with no map at all; view_site then shows its grid and what's placed. Give the person the editor link at the end: they see it in 3D there. Levels are metres above the site point (level 0: on the map, the ground at the site point; on a blank site, its ground there); with the project's datum set (set_datum), get_project gives each as an EL too (bottom_el...) and every level argument X also takes X_el, a geodetic EL.`;
 
 // --- tools ------------------------------------------------------------------------------------
 
@@ -780,11 +781,31 @@ async function listProjects( { env, account, url } ) {
 
 }
 
+// Where a thing is on plan: its east and north, except rods in a pour's side face, which are where
+// that face is (their saved east and north are left from where they were first put, and go stale
+// when the pour moves): the plate's middle there.
+function onPlan( item, items ) {
+
+	const at = { east: item.east, north: item.north };
+	if ( item.kind !== EMBED || ! ( Number( item.params?.face ) > 0 ) || ! item.params?.on ) return at;
+	try {
+
+		const origin = embedConcrete( item, items )?.placement?.origin;
+		return origin ? { east: round( origin[ 0 ] ), north: round( origin[ 1 ] ) } : at;
+
+	} catch {
+
+		return at;
+
+	}
+
+}
+
 // What a placed thing is, for get_project.
 function describe( item, index, layers = null, items = [] ) {
 
 	const known = ITEMS.get( item.library );
-	const out = { index, item: item.library ?? item.kind ?? null, name: item.name ?? known?.name ?? item.kind, east: item.east, north: item.north, heading: item.heading ?? 0 };
+	const out = { index, item: item.library ?? item.kind ?? null, name: item.name ?? known?.name ?? item.kind, ...onPlan( item, items ), heading: item.heading ?? 0 };
 	// A CAD underlay (an imported DXF): what it is, where, and its layers, not its packed linework.
 	if ( item.kind === UNDERLAY ) {
 
@@ -899,9 +920,20 @@ async function getProject( { env, account, url }, args ) {
 	const listed = row.layout.items.map( ( item, index, items ) => withElevations( withPhases( describe( item, index, layers, items ), item, phases ), el ) );
 	// The section lines, A-A and on, by index.
 	const sections = listed.filter( item => item.item === SECTION ).map( item => ( { index: item.index, name: item.name, section: item.section } ) );
+	// Two with the same letter (from a project imported into another, before that was relabelled):
+	// say so, as the drawings can't tell them apart.
+	const named = new Map();
+	for ( const section of sections ) named.set( section.name, [ ...named.get( section.name ) ?? [], section.index ] );
+	for ( const section of sections ) if ( named.get( section.name ).length > 1 ) section.same_letter_as = named.get( section.name ).filter( i => i !== section.index );
 	// Existing work tagged VERIFY ON SITE.
 	const verify = listed.filter( item => item.verify === true ).map( item => ( { index: item.index, label: item.label ?? item.name } ) );
-	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...el === null ? {} : { datum: { site_point_el: el } }, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, ...phases.phases.length ? { phases: phases.phases.map( phase => phase.name ) } : {}, ...sections.length ? { sections } : {}, ...verify.length ? { verify_on_site: verify } : {}, items: listed } );
+	// On the map, level 0 is the ground at the site point (origin-height.js), kept once the editor
+	// has measured it off the map.
+	const origin = row.blank ? null : originHeight( row.layout, { lat: row.lat, lon: row.lon } );
+	const level0 = row.blank ? {} : { level_0: origin === null ? 'the ground at the site point (the editor sets it from the map when it next opens the project)' : `the ground at the site point, ${ origin.toFixed( 2 ) } m over the WGS84 ellipsoid` };
+	// Things far from the site point: most likely left there by mistake (drawn at another place).
+	const strays = listed.filter( item => Math.hypot( item.east ?? 0, item.north ?? 0 ) > FAR_FROM_SITE ).map( item => ( { index: item.index, name: item.name, east: item.east, north: item.north } ) );
+	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...level0, ...el === null ? {} : { datum: { site_point_el: el } }, ...strays.length ? { far_from_site: { note: `More than ${ FAR_FROM_SITE / 1000 } km from the site point: most likely put there by mistake. Move or remove them.`, items: strays } } : {}, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, ...phases.phases.length ? { phases: phases.phases.map( phase => phase.name ) } : {}, ...sections.length ? { sections } : {}, ...verify.length ? { verify_on_site: verify } : {}, items: listed } );
 
 }
 
@@ -917,6 +949,9 @@ function withPhases( out, item, phases ) {
 	return out;
 
 }
+
+// How far from the site point (m) an item is said to be far from the site.
+const FAR_FROM_SITE = 2000;
 
 // The levels get_project gives (m above the site point), each given again as an EL with a datum.
 const LEVELS = [ 'bottom', 'top', 'soffit', 'rim', 'invert', 'invert_start', 'invert_end', 'cut_at' ];
@@ -1018,9 +1053,10 @@ const short = words => words.length > 24 ? `${ words.slice( 0, 23 ) }…` : word
 
 // A placed thing as view_site draws it (site-view.js's shapes): its footprint from its size and
 // heading, numbered with its index. Areas go under everything else, and their labels after.
-function shapeOf( item, index, layers = null ) {
+function shapeOf( item, index, layers = null, items = [] ) {
 
-	const at = { east: Number( item.east ) || 0, north: Number( item.north ) || 0 };
+	const plan = onPlan( item, items );
+	const at = { east: Number( plan.east ) || 0, north: Number( plan.north ) || 0 };
 	const heading = Number( item.heading ) || 0;
 	const scale = Number( item.scale ) || 1;
 	const p = item.params ?? {};
@@ -1152,7 +1188,7 @@ async function viewSite( context, args ) {
 	const inView = phaseFilter( row.layout, args.phase );
 	if ( ! allowed.ok ) throw new ToolError( `This month's map views are used up (${ allowed.limit } on the plan: each look with view_site is one, as each time the editor opens the 3D map is). They start again on the 1st. Carry on without the picture: get_project has what's placed.` );
 	const layers = normaliseLayers( row.layout.extras?.cadLayers );
-	const shapes = row.layout.items.map( ( item, index ) => inView.keep( item ) ? shapeOf( item, index, layers ) : null ).filter( Boolean );
+	const shapes = row.layout.items.map( ( item, index ) => inView.keep( item ) ? shapeOf( item, index, layers, row.layout.items ) : null ).filter( Boolean );
 	const ordered = [ ...shapes.filter( s => s.area ), ...shapes.filter( s => ! s.area ) ];
 	const view = await siteView( { env, ctx, key, origin: url.origin }, { at: { lat: row.lat, lon: row.lon }, centre, size, shapes: ordered } );
 	await countView( env, account, tier, now );
@@ -1177,7 +1213,7 @@ async function viewBlankSite( row, args ) {
 	const { size, centre } = viewArea( args );
 	const inView = phaseFilter( row.layout, args.phase );
 	const layers = normaliseLayers( row.layout.extras?.cadLayers );
-	const shapes = row.layout.items.map( ( item, index ) => inView.keep( item ) ? shapeOf( item, index, layers ) : null ).filter( Boolean );
+	const shapes = row.layout.items.map( ( item, index ) => inView.keep( item ) ? shapeOf( item, index, layers, row.layout.items ) : null ).filter( Boolean );
 	const view = await siteView( null, { centre, size, shapes: [ ...shapes.filter( s => s.area ), ...shapes.filter( s => ! s.area ) ], blank: true } );
 	const m = v => round( v );
 	const words = [

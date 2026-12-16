@@ -3,6 +3,7 @@ import { MAX_TOKEN, verifyTurnstile } from './turnstile.js';
 import { search } from './search.js';
 import { createPlayer, renamePlayer } from './players.js';
 import { leaderboard, postScore } from './scores.js';
+import { arenaBoard, postArena } from './arenas.js';
 import { postProgress, progressPlaces, setTitle } from './progress.js';
 import { addressOf, adsense, clock, googleClientId, setting } from './settings.js';
 import { makeVisit } from './visits.js';
@@ -71,6 +72,7 @@ export { DriveRoom } from './live.js';
 //   PER_VISITOR_DAILY     Earth visits a day per visitor (1 if unset); past it, the page opens on the Moon
 //   NAMES_PER_VISITOR_DAILY, SCORES_PER_VISITOR_DAILY   the leaderboard's new names and renames
 //                         (20 if unset) and scores (1500) a day per visitor
+//   ARENAS_PER_VISITOR_DAILY   planet courses' scores a day per visitor (300 if unset; arenas.js)
 //   PER_VISITOR_DAILY_SUPPORTER   a supporter's visits a day (30 if unset), counted by account,
 //                                 and never turned away by DAILY_VISITS
 //   GOOGLE_CLIENT_ID, SUPPORTER_*, STRIPE_WEBHOOK_SECRET   the Supporter Pass (see supporter.js)
@@ -199,6 +201,8 @@ const ROUTES = [
 	{ method: 'POST', path: '/api/score', handler: postScore },
 	{ method: 'POST', path: '/api/progress', handler: postProgress },
 	{ method: 'GET', path: '/api/leaderboard', handler: leaderboard },
+	{ method: 'POST', path: '/api/arena', handler: postArena },
+	{ method: 'GET', path: '/api/arena', handler: arenaBoard },
 	{ method: 'POST', path: '/api/session', handler: signIn },
 	{ method: 'DELETE', path: '/api/session', handler: signOut },
 	{ method: 'GET', path: '/api/me', handler: getMe },

@@ -19,6 +19,8 @@ import { DEFLECTION, DENSITY, EXPOSURES, FC, WASTE, YD3, orderOf } from './concr
 import { CEMENTS, PLACEMENTS, formPressure } from './form-pressure.js';
 import { BARS, barOf, lapLength, sizeText, softConvert } from './rebar-sizes.js';
 import { clipLine } from './rebar-design.js';
+import { insidePolygon } from './polygon.js';
+import polygonClipping from 'polygon-clipping';
 import { footingForms } from './formwork-design.js';
 import { againstOf, applyAgainst } from './against-design.js';
 import { bulkheadPlan, bulkheadSummary, bulkheadsOf } from './bulkhead-design.js';
@@ -528,6 +530,31 @@ function placedBars( params ) {
 // clipped to each tier's outline less its cover: 75 mm cast against the earth (its bottom on the
 // ground; its sides with forms earth), 50 mm formed (and its bottom on concrete), or bars.cover. The
 // layers go in from each face: U-bars, horizontals, verticals, then the mats inside them.
+// Whether any of a tier's top (or bottom) is left open by the tiers on it (or under it): its outline
+// less theirs has area. Where that can't be worked out, open unless one of them holds its middle.
+function open( tier, others ) {
+
+	if ( ! others.length ) return true;
+	const ring = points => {
+
+		const r = anticlockwise( points ).map( p => [ p[ 0 ], p[ 1 ] ] );
+		return [ ...r, r[ 0 ] ];
+
+	};
+	try {
+
+		const left = polygonClipping.difference( [ ring( tier.points ) ], ...others.map( o => [ ring( o.points ) ] ) );
+		return left.some( polygon => polygon.reduce( ( sum, r, i ) => sum + ( i ? - 1 : 1 ) * Math.abs( signedArea( r.slice( 0, - 1 ) ) ), 0 ) > 1e-4 );
+
+	} catch {
+
+		const c = tier.points.reduce( ( s, p ) => [ s[ 0 ] + p[ 0 ] / tier.points.length, s[ 1 ] + p[ 1 ] / tier.points.length ], [ 0, 0 ] );
+		return ! others.some( o => insidePolygon( o.points, c[ 0 ], c[ 1 ] ) );
+
+	}
+
+}
+
 function drawnBars( params, out ) {
 
 	const spec = params.bars;
@@ -579,8 +606,14 @@ function drawnBars( params, out ) {
 		const own = faces.filter( f => f.tier === k + 1 );
 		const n = own.length;
 		const tag = many ? `, tier ${ k + 1 }` : '';
-		const below = ! tiers.some( o => o !== tier && Math.abs( o.to - tier.from ) < 1e-6 );
-		const above = ! tiers.some( o => o !== tier && Math.abs( o.from - tier.to ) < 1e-6 );
+		// The tiers on it and under it: where one covers a point the bars there run on into it (no
+		// cover); its top or bottom is open wherever none does, and has its cover and its mat there.
+		const onTop = tiers.filter( o => o !== tier && Math.abs( o.from - tier.to ) < 1e-6 );
+		const beneath = tiers.filter( o => o !== tier && Math.abs( o.to - tier.from ) < 1e-6 );
+		const below = open( tier, beneath );
+		const above = open( tier, onTop );
+		const coveredBy = ( list, [ x, y ] ) => list.some( o => insidePolygon( o.points, x, y ) );
+		const ends = pt => [ tier.from + ( coveredBy( beneath, pt ) ? 0 : under ), tier.to - ( coveredBy( onTop, pt ) ? 0 : over ) ];
 		const [ y0, y1 ] = [ tier.from + ( below ? under : 0 ), tier.to - ( above ? over : 0 ) ];
 		if ( y1 - y0 < 0.05 || n < 3 ) return;
 		// Its outline moved in by d, its points in the order given (face i its edge i).
@@ -616,9 +649,11 @@ function drawnBars( params, out ) {
 				for ( const t of ts ) {
 
 					const p = along( e, t );
+					const [ top, bottom ] = [ ! coveredBy( onTop, p ), ! coveredBy( beneath, p ) ];
+					if ( ! top && ! bottom ) continue;
 					const q = [ p[ 0 ] + inward[ 0 ] * leg, p[ 1 ] + inward[ 1 ] * leg ];
-					const run = [ ...above ? [ [ q[ 0 ], yt, - q[ 1 ] ] ] : [], [ p[ 0 ], yt, - p[ 1 ] ], [ p[ 0 ], yb, - p[ 1 ] ], ...below ? [ [ q[ 0 ], yb, - q[ 1 ] ] ] : [] ];
-					put( u.size, `U-bars round its edges${ tag }`, run, above && below ? 'U' : 'L' );
+					const run = [ ...top ? [ [ q[ 0 ], yt, - q[ 1 ] ] ] : [], [ p[ 0 ], yt, - p[ 1 ] ], [ p[ 0 ], yb, - p[ 1 ] ], ...bottom ? [ [ q[ 0 ], yb, - q[ 1 ] ] ] : [] ];
+					put( u.size, `U-bars round its edges${ tag }`, run, top && bottom ? 'U' : 'L' );
 
 				}
 
@@ -645,7 +680,8 @@ function drawnBars( params, out ) {
 				for ( const t of ts ) {
 
 					const p = along( e, t );
-					put( s.v.size, `face ${ f.n } verticals${ tag }`, [ [ p[ 0 ], y0, - p[ 1 ] ], [ p[ 0 ], y1, - p[ 1 ] ] ] );
+					const [ a, b ] = ends( p );
+					put( s.v.size, `face ${ f.n } verticals${ tag }`, [ [ p[ 0 ], a, - p[ 1 ] ], [ p[ 0 ], b, - p[ 1 ] ] ] );
 
 				}
 

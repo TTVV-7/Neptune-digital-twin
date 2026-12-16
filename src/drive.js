@@ -165,6 +165,15 @@ const KART_YAW = [ 150, 55 ];
 // `drag` of its grip. Speeding up and braking are held to the tyres' grip too, and it rolls on when
 // let go of (`roll` m/s² and `air` per (m/s)²), slowed by the engine (`engine` m/s²).
 const REAL = { fade: 22, steer: 3.5, grip: 0.95, follow: 9, handbrake: 1.9, slide: 1.4, drag: 0.6, roll: 0.15, air: 0.0004, engine: 0.35 };
+// Hills (World Drive, on every world; never in a challenge's run, whose boards were set on the
+// level): on the ground the slope pulls it back going up and on going down, by the world's gravity
+// along it (g × sin of the climb, `pull` of it), as Real physics' Rapier world does. Real roads are
+// at most about a third as steep (San Francisco's Filbert Street: 31.5 %), and Google's mesh has
+// lumps far steeper (a building's skirt), so the pull is held to `most` of g. Downhill it may run
+// past its top speed, by up to `over` of it on the steepest, and eases back after; let go of at a
+// standstill (under `hold` m/s, not on the gas or the brake) it stays put, as on an auto-hold, rather
+// than creeping off down every gentle tilt.
+const SLOPE = { pull: 1, most: 0.3, over: 0.25, hold: 0.5 };
 // Drifts start above DRIFT_MIN m/s, with a hop of DRIFT_HOP m/s. They turn at DRIFT_YAW °/s
 // steering out of the turn to into it, and the way the kart travels follows its nose at
 // DRIFT_SLIP (1/s) while sliding, GRIP when not: sliding about 35° wide of its nose round a
@@ -425,6 +434,10 @@ export class Driver {
 		this.walls = walls;
 		// Realistic driving (REAL), off unless an app turns it on.
 		this.realistic = false;
+		// Hills (SLOPE): on unless an app turns them off (World Drive's challenge runs).
+		this.slopes = true;
+		// How much past its top speed (m/s) the hill it's going down lets it run (see hill).
+		this.downhill = 0;
 		// Real physics (drive-physics.js), off unless an app turns it on (setPhysics): whether it's
 		// wanted, and the car in Rapier once Rapier has loaded (null till then, or if it can't).
 		this.physicsWanted = false;
@@ -491,6 +504,9 @@ export class Driver {
 		this.look = { yaw: 0, pitch: 0, held: false, idle: 0 };
 		// How far the chase camera is, as a share of its usual distance: kept between drives.
 		this.chaseZoom = 1;
+		// And farther still with a narrower lens than usual (set by World Drive's page, see driveFov
+		// there), so the vehicle stays the size it was on screen.
+		this.lens = 1;
 		// Machines that aren't driven like a car bring their own controls (see addMachine).
 		this.machines = new Map();
 		this.machine = null;
@@ -1205,6 +1221,8 @@ export class Driver {
 
 		}
 
+		if ( this.pedals || this.flying ) this.downhill = 0;
+		else this.hill( dt, { throttle, brake, top } );
 		if ( ! this.pedals && ( this.booster || this.drift || this.launch ) ) this.thrust( dt, top );
 		if ( this.booster && ! this.pedals ) this.checkSupersonic( dt );
 
@@ -1714,6 +1732,30 @@ export class Driver {
 
 	}
 
+	// The hill under it (SLOPE): its pull back going up and on going down, along the way it points,
+	// by the world's gravity (the same `fall` Real physics' Rapier world has); and how far past `top`
+	// (m/s) going down lets it run, which thrust eases it back to, as it does after a boost. Not in
+	// the air, nor at a standstill let go of.
+	hill( dt, { throttle, brake, top } ) {
+
+		this.downhill = 0;
+		if ( ! this.slopes || ! this.grounded || this.air ) return;
+		const grade = MathUtils.clamp( Math.sin( this.pitch ), - SLOPE.most, SLOPE.most );
+		if ( ! throttle && ! brake && Math.abs( this.speed ) < SLOPE.hold ) return;
+		const before = this.speed;
+		this.speed -= this.fall * grade * SLOPE.pull * dt;
+		// Going down nose first it may run past its top, up to `over` of it on the steepest; past that,
+		// gravity adds nothing more (what's over it from a boost is the booster's, eased off by thrust).
+		const most = top * ( 1 + SLOPE.over * Math.max( 0, - grade ) / SLOPE.most );
+		if ( this.speed > 0 ) {
+
+			this.downhill = most - top;
+			if ( this.speed > most && this.speed > before ) this.speed = Math.max( before, most );
+
+		} else if ( this.speed < - most && this.speed < before ) this.speed = Math.min( before, - most );
+
+	}
+
 	// Realistic driving's gas and brake: no harder than the tyres' grip either way, and rolling on
 	// when let go of.
 	realPedals( dt, { throttle, brake, boost, top } ) {
@@ -2056,9 +2098,10 @@ export class Driver {
 			this.boost.left -= dt;
 			if ( this.boost.left <= 0 ) this.boost = null;
 
-		} else if ( ! this.firing && this.speed > top && ( this.grounded || this.flying ) ) {
+		} else if ( ! this.firing && this.speed > top + this.downhill && ( this.grounded || this.flying ) ) {
 
-			this.speed = Math.max( top, this.speed - ( this.speed - top ) * Math.min( 1, dt * 1.2 ) - dt );
+			const most = top + this.downhill;
+			this.speed = Math.max( most, this.speed - ( this.speed - most ) * Math.min( 1, dt * 1.2 ) - dt );
 
 		}
 
@@ -3661,8 +3704,8 @@ export class Driver {
 			// As a plane, further back and up the faster it goes, to see where it's heading.
 			const pull = this.aircraft?.on ? 1 + this.aircraft.deploy * ( 0.7 + Math.min( 1.3, Math.abs( this.speed ) / 150 ) ) : 1;
 			const reach = Math.min( 5, 1.5 + this.length );
-			const lift = Math.min( 2.5, 0.6 + this.length * 0.4 ) * this.chaseZoom * pull;
-			const back = this.rear + ( this.length * 0.3 + reach ) * this.chaseZoom * pull;
+			const lift = Math.min( 2.5, 0.6 + this.length * 0.4 ) * this.chaseZoom * this.lens * pull;
+			const back = this.rear + ( this.length * 0.3 + reach ) * this.chaseZoom * this.lens * pull;
 			// A free look up or down swings it round below or above, as far out (no lower than
 			// just off the ground under the vehicle), and looks that much higher or lower past it.
 			const swing = - look.pitch * MathUtils.DEG2RAD;

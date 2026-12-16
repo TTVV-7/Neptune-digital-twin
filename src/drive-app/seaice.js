@@ -34,6 +34,10 @@ export function createSeaIce( { earth, testEarth, patch = null, chip = null, fet
 	layer.scale.copy( testEarth.scale ).multiplyScalar( 1.0004 );
 	layer.renderOrder = 1;
 	layer.visible = false;
+	// Never in the way of a ray: the globe's controls (and its taps, and surfaceHeight) cast them at
+	// the Earth's group, and this shell, 2.5 km up, read as the ground. After every flight to a pin the
+	// controls lifted the view off it, and on a phone the pin went under its card (2026-12-15).
+	layer.raycast = () => {};
 	earth.add( layer );
 
 	let grid = null;

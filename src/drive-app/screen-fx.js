@@ -1,4 +1,4 @@
-import { Mesh, MathUtils, OrthographicCamera, PlaneGeometry, ShaderMaterial, SRGBColorSpace, UnsignedByteType, Vector2, WebGLRenderTarget } from 'three';
+import { Mesh, MathUtils, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, UnsignedByteType, Vector2, WebGLRenderTarget } from 'three';
 import { storage } from './places.js';
 
 // What World Drive does to the whole view for effect, besides what the Driver does to its camera
@@ -30,6 +30,13 @@ import { storage } from './places.js';
 // graphics driver, or a test browser), where every extra full-view pass costs a lot; the dev-only
 // seam window.worldDriveGlowTest = { force: true } has it there too.
 //
+// Contact shading (since 2026-12-15, N8AO, ISC licence): with the glow, a pass right after the world's
+// drawn darkens the creases where things meet: under a car and round its wheels, where a building
+// stands on the street, a lander's legs in the dust, so nothing looks pasted on. Ambient occlusion,
+// worked out from the depth buffer (the log depth the renderer keeps is read as such), at half the
+// screen's resolution and with fewer samples on a touch screen (AO.touch), so a phone hardly feels it.
+// It's the glow's switch too (Camera effects), and comes in the same lazy chunk's time.
+//
 // The rush costs nothing until it's there: the world is drawn straight to the screen as ever. While
 // it is, the world is drawn into a picture of the screen's size first, then onto the screen through
 // one full-screen pass that samples it a few times along the line out from the vehicle.
@@ -56,6 +63,10 @@ const TOUCH_DETAIL = 0.6;
 // By night (`dark`, 0 day to 1 night) the threshold comes down and the bloom's stronger, so the
 // street lights, lit windows and headlights glow without a sunny sky blooming over everything.
 const GLOW = { threshold: [ 0.85, 0.5 ], smoothing: 0.25, intensity: [ 0.7, 2 ], radius: 0.7, saturation: 0.08, contrast: 0.06, samples: 4, touchSamples: 2 };
+// Contact shading (N8AO): how far round a thing it reaches (m), how fast it fades with depth (a share
+// of that), how dark (its curve, N8AO's `intensity`) and its quality preset, on a computer and on a
+// touch screen. Both at half resolution, upscaled by depth.
+const AO = { radius: 2.2, falloff: 1, intensity: 2.2, quality: 'Low', touch: { radius: 1.8, intensity: 2, quality: 'Performance' } };
 const GLOW_TEST = import.meta.env?.DEV ? window.worldDriveGlowTest ?? null : null;
 // How long (ms) overdrive's edges flash; their CSS animation (style.css) is given a little less.
 const WHITEOUT_TIME = 600;
@@ -222,7 +233,14 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 	// The glow's composer, made once postprocessing's loaded (null till then, or if it can't be).
 	async function makeGlow() {
 
-		const pp = await import( 'postprocessing' );
+		// No contact shading on a phone: its buffers are likely what pushed iPhones' Safari over its graphics
+		// memory (Dec 16), losing the page's 3D for good till the tab was closed.
+		const [ pp, n8ao ] = await Promise.all( [ import( 'postprocessing' ), small ? null : import( 'n8ao' ).catch( error => {
+
+			console.warn( 'World Drive: no contact shading here', error );
+			return null;
+
+		} ) ] );
 		const composer = new pp.EffectComposer( renderer, { frameBufferType: UnsignedByteType, multisampling: small ? GLOW.touchSamples : GLOW.samples } );
 		// Kept as the screen's sRGB, as written (see the rush's picture, makePass).
 		for ( const buffer of [ composer.inputBuffer, composer.outputBuffer ] ) {
@@ -245,15 +263,37 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 		asWritten.outputColorSpace = SRGBColorSpace;
 		const effects = new pp.EffectPass( null, asWritten, bloom, ...grade );
 		composer.addPass( render );
+		// Its scene and camera are the world's, set as it draws (render()); these only say the camera's
+		// a perspective one.
+		const ao = n8ao ? new n8ao.N8AOPostPass( new Scene(), new PerspectiveCamera(), 1, 1 ) : null;
+		if ( ao ) {
+
+			const look = small ? { ...AO, ...AO.touch } : AO;
+			ao.setQualityMode( look.quality );
+			Object.assign( ao.configuration, {
+				aoRadius: look.radius, distanceFalloff: look.falloff, intensity: look.intensity,
+				halfRes: true, depthAwareUpsampling: true,
+				// The picture's the screen's sRGB already (as written), and the effects follow.
+				gammaCorrection: false,
+				// Smoke, flames and glass don't shade: no second drawing of what's see-through.
+				transparencyAware: false,
+			} );
+			if ( GLOW_TEST?.ao === false ) ao.enabled = false;
+			composer.addPass( ao );
+
+		}
+
 		composer.addPass( rush );
 		composer.addPass( effects );
-		return { composer, render, rush, effects, bloom, uniforms, materials, width: 0, height: 0 };
+		return { composer, render, ao, rush, effects, bloom, uniforms, materials, width: 0, height: 0 };
 
 	}
 
 	function wantGlow() {
 
-		if ( glowAsked || ! glowUsable ) return;
+		// Not on a phone (unless a test forces it): its full-size multisampled buffers and the bloom's
+		// chain are more graphics memory than iPhones' browsers keep, with Google's tiles (Dec 16).
+		if ( glowAsked || ! glowUsable || ( small && ! GLOW_TEST?.force ) ) return;
 		glowAsked = true;
 		makeGlow().then( made => {
 
@@ -269,7 +309,7 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 		// writes the screen's sRGB into it (`isXRRenderTarget` being how three.js is told to), kept as
 		// it's written (plain RGBA8, not a format that would encode it again), smoothed as the screen
 		// is (multisampled). So the pass hands it on unchanged but for the smear.
-		const target = new WebGLRenderTarget( 1, 1, { samples: 4 } );
+		const target = new WebGLRenderTarget( 1, 1, { samples: small ? 0 : 4 } );
 		target.texture.colorSpace = SRGBColorSpace;
 		target.texture.internalFormat = 'RGBA8';
 		target.isXRRenderTarget = true;
@@ -330,6 +370,13 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 
 				glow.render.mainScene = scene;
 				glow.render.mainCamera = camera;
+				if ( glow.ao ) {
+
+					glow.ao.scene = scene;
+					glow.ao.camera = camera;
+
+				}
+
 				glow.effects.mainCamera = camera;
 				glow.bloom.luminanceMaterial.threshold = MathUtils.lerp( GLOW.threshold[ 0 ], GLOW.threshold[ 1 ], dark );
 				glow.bloom.intensity = MathUtils.lerp( GLOW.intensity[ 0 ], GLOW.intensity[ 1 ], dark );

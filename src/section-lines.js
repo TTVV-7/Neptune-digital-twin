@@ -172,10 +172,19 @@ export function setUpSectionLines( { camera, canvas, models, sidebar, getGround,
 		// A copy is the next section: its own letter.
 		pasted: params => ( { ...params, label: nextLetter( letters() ) } ),
 		fields: [
-			{ key: 'label', label: 'letter', type: 'text', patch: value => {
+			{ key: 'label', label: 'letter', type: 'text', patch: ( value, params, entry ) => {
 
 				const label = String( value ).trim().toUpperCase();
-				return /^[A-Z]{1,3}$/.test( label ) ? { label } : {};
+				if ( ! /^[A-Z]{1,3}$/.test( label ) ) return {};
+				// Another section's letter: kept as it was, so no two read the same.
+				if ( label !== params?.label && letters( entry ).includes( label ) ) {
+
+					toast( `Section ${ label }-${ label } is already on the site: give it another letter.` );
+					return {};
+
+				}
+
+				return { label };
 
 			}, undoable: true },
 			{ key: 'looks', label: 'looks', options: { 'left of A → B': 'left', 'right of A → B': 'right' }, get: p => p.looks === - 1 ? 'right' : 'left', patch: value => ( { looks: value === 'right' ? - 1 : 1 } ), undoable: true },
