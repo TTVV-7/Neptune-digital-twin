@@ -285,7 +285,7 @@ describe( 'World Drive levels in the page', () => {
 		// A level-only colour says which level; the pass's sheet doesn't open for it.
 		await garage.locator( '[data-part="colour"] .choice[data-id="copper"]' ).click();
 		// (With its coin price since the coin shop: buy it now, or how to earn the coins.)
-		assert.match( await garage.locator( '.level-note' ).textContent(), new RegExp( `^Copper comes at level 25 \\(you're ${ ( await shown( page ) ).level }\\), or now (with coins: Buy for|for) 🪙 ` ) );
+		assert.match( await garage.locator( '.level-note:not(.character-buy)' ).textContent(), new RegExp( `^Copper comes at level 25 \\(you're ${ ( await shown( page ) ).level }\\), or now (with coins: Buy for|for) 🪙 ` ) );
 		assert.equal( await page.locator( '#pass' ).isVisible(), false );
 		// One the pass unlocks too: its coin price, and a link that opens the pass's sheet.
 		await garage.locator( '[data-part="boost"] .choice[data-id="plasma"]' ).click();
@@ -1035,7 +1035,7 @@ describe( 'World Drive achievements in the page', () => {
 			assert.equal( await garage.locator( '.locked-banner span' ).textContent(), '🔒 Finish a weekly challenge in its top 3 to unlock' );
 			assert.equal( await garage.locator( '.locked-banner button' ).isVisible(), false );
 			await garage.locator( '[data-part="glow"] .choice' ).nth( 1 ).click();
-			assert.equal( await garage.locator( '.level-note' ).textContent(), 'Finish a weekly challenge in its top 3 to unlock the vac truck.' );
+			assert.equal( await garage.locator( '.level-note:not(.character-buy)' ).textContent(), 'Finish a weekly challenge in its top 3 to unlock the vac truck.' );
 			assert.equal( await page.locator( '#pass-sheet[open], dialog.pass[open]' ).count(), 0 );
 			await page.waitForTimeout( 800 );
 			await shot( page, 'feats-1-garage-locked' );

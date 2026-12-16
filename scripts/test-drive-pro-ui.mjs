@@ -600,7 +600,7 @@ describe( 'Supporter Pass, without it', () => {
 
 		// A Discoveries look: what earns it, not the pass's sheet.
 		await garage.locator( '[data-part="colour"] .choice[data-id="regolith"]' ).click();
-		assert.equal( await garage.locator( '.level-note' ).textContent(), 'Regolith grey unlocks with 5 Discoveries on the Moon: you have 0 of 5. Drive to them from the Discoveries book.' );
+		assert.equal( await garage.locator( '.level-note:not(.character-buy)' ).textContent(), 'Regolith grey unlocks with 5 Discoveries on the Moon: you have 0 of 5. Drive to them from the Discoveries book.' );
 		assert.equal( await page.locator( '#pass' ).isVisible(), false );
 		assert.equal( await garage.locator( '[data-part="colour"] h3 .picked' ).textContent(), 'Blaze orange' );
 
