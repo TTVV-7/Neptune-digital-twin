@@ -157,7 +157,22 @@ const PICTURE_PIN_DISTANCE = 1.2e6;
 // tiles from afar, as they load), till the tiles are up and it goes.
 const EARTH_PICTURE = '/earth/colour.webp';
 const PICTURE_SINK = 3000;
+// Driving's field of view (degrees, up the screen), but never wider than DRIVE_ACROSS across it: a
+// wide screen at 70° up is about 100° across, a fish-eye that blew the car up and shrank the bridge
+// towers, mountains and planes behind it, so there it narrows (to about 59° on 16:9) and the chase
+// camera stands back to match (driveLens), the car the same size on screen and the world behind it
+// bigger, as a longer lens shows it. A phone held upright keeps 70°.
 const DRIVE_FOV = 70;
+const DRIVE_ACROSS = 90;
+function driveFov( aspect ) {
+
+	const across = 2 * Math.atan( Math.tan( DRIVE_ACROSS * MathUtils.DEG2RAD / 2 ) / aspect ) * MathUtils.RAD2DEG;
+	return Math.min( DRIVE_FOV, across );
+
+}
+
+// How much farther back the chase camera stands at `fov` than at DRIVE_FOV, so the car looks as big.
+const driveLens = fov => Math.tan( DRIVE_FOV * MathUtils.DEG2RAD / 2 ) / Math.tan( fov * MathUtils.DEG2RAD / 2 );
 const SUPERSONIC_FOV = 9;
 // How much wider (degrees) the driving view is at speed: none under the first speed (km/h), all of it by the second.
 const SPEED_FOV = 7;
@@ -4666,7 +4681,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const driving = inScene();
 		// Driving, the view a little wider the faster it goes (with Camera effects), as speed feels.
 		const fast = driving && driver.active && driver.motion ? MathUtils.smoothstep( Math.abs( driver.speed ) * 3.6, ...SPEED_FOV_KMH ) : 0;
-		const fov = driving ? DRIVE_FOV + SPEED_FOV * fast + SUPERSONIC_FOV * driver.warp : GLOBE_FOV;
+		const baseFov = driveFov( camera.aspect );
+		driver.lens = driveLens( baseFov );
+		const fov = driving ? baseFov + SPEED_FOV * fast + SUPERSONIC_FOV * driver.warp : GLOBE_FOV;
 		if ( Math.abs( view.fov - fov ) > 0.01 ) view.fov += ( fov - view.fov ) * Math.min( 1, dt * 3 );
 		// A jolt's punch on top, at once rather than eased in.
 		const punched = view.fov + ( driving ? driver.punch : 0 );
