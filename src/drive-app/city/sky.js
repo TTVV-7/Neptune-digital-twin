@@ -16,7 +16,7 @@ export function skyEnvironment( renderer, { zenith = 0x5b8fc7, horizon = 0xdde8e
 			sunDir: { value: sun },
 		},
 		vertexShader: `varying vec3 vDir;
-void main() { vDir = normalize( position ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
+void main() { vDir = normalize( position ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); gl_Position.z = gl_Position.w; }`,
 		fragmentShader: `uniform vec3 zenith; uniform vec3 horizon; uniform vec3 ground; uniform vec3 sunDir; varying vec3 vDir;
 void main() {
 	vec3 d = normalize( vDir );
@@ -26,13 +26,16 @@ void main() {
 	float s = max( dot( d, normalize( vec3( sunDir[0], sunDir[1], sunDir[2] ) ) ), 0.0 );
 	c += vec3( 1.0, 0.92, 0.8 ) * ( pow( s, 400.0 ) * 6.0 + pow( s, 12.0 ) * 0.25 );
 	gl_FragColor = vec4( c, 1.0 );
+	#include <colorspace_fragment>
 }`,
 	} );
-	scene.add( new Mesh( new SphereGeometry( 10, 32, 16 ), material ) );
+	const dome = new Mesh( new SphereGeometry( 10, 32, 16 ), material );
+	scene.add( dome );
 	const pmrem = new PMREMGenerator( renderer );
 	const target = pmrem.fromScene( scene, 0, 0.1, 100 );
 	pmrem.dispose();
-	material.dispose();
-	return target.texture;
+	// Draw at far depth after opaque objects so only open sky needs shading.
+	dome.renderOrder = 1000;
+	return { texture: target.texture, dome };
 
 }
