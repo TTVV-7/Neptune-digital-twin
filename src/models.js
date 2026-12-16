@@ -11,6 +11,7 @@ import { MAX_GROUND_ERROR, fitPlane, fitPoints, fitSurface, sameFit, surfaceLayo
 import { addHitFilter, passesHitFilters } from './walk.js';
 import { PLACED_ORDER, drawnAfterGround } from './draw-order.js';
 import { normaliseRange } from './phases.js';
+import { keptList } from './precision.js';
 
 const DOWN = new Vector3( 0, - 1, 0 );
 const _box = new Box3();
@@ -165,6 +166,8 @@ export class ModelManager extends EventDispatcher {
 			// by accident: saved with the layout. Not the same as a Pro library item that's locked for
 			// a free account (premium.js), which is about picking new ones.
 			locked: config.locked === true,
+			// Distances it keeps from other items (keep.js): [ { to, side, distance } ], or null.
+			keep: keptList( config.keep ).length ? keptList( config.keep ) : null,
 			// The drawing layer it's on (layers.js, cad-layers.js): its id, saved with it, or null. A new
 			// thing being placed or drawn goes on the current layer.
 			layer: typeof config.layer === 'string' && config.layer ? config.layer : config.placing ? this.currentLayer : null,
@@ -770,9 +773,11 @@ export class ModelManager extends EventDispatcher {
 		const config = {
 			name: state.name,
 			...( entry.kind ? { kind: entry.kind, params } : entry.procedural ? { procedural: entry.procedural } : { url: entry.url } ),
-			east: round( state.east ),
-			north: round( state.north ),
-			up: state.snap ? null : round( state.up ),
+			// To the millimetre (and a hundredth of a degree): what's typed or snapped exactly
+			// (precision.js) is saved as it is.
+			east: mm( state.east ),
+			north: mm( state.north ),
+			up: state.snap ? null : mm( state.up ),
 			heading: round( state.heading ),
 			scale: state.scale,
 		};
@@ -787,6 +792,7 @@ export class ModelManager extends EventDispatcher {
 		if ( entry.front ) config.front = entry.front;
 		if ( entry.hidden ) config.hidden = true;
 		if ( entry.locked ) config.locked = true;
+		if ( entry.keep?.length ) config.keep = entry.keep.map( k => ( { ...k } ) );
 		if ( entry.layer ) config.layer = entry.layer;
 		if ( entry.phases ) config.phases = { ...entry.phases };
 		if ( entry.pivotAhead ) config.pivot = { ahead: round( entry.pivotAhead * state.scale ) };
@@ -837,5 +843,11 @@ function dispose( object ) {
 function round( v ) {
 
 	return Math.round( v * 100 ) / 100;
+
+}
+
+function mm( v ) {
+
+	return Math.round( v * 1000 ) / 1000 + 0;
 
 }

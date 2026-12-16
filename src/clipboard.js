@@ -124,7 +124,8 @@ export function readStoredClipboard() {
 // copy it follows.
 export function pastedConfig( { config }, at, link = {} ) {
 
-	const { inConfig, sharedId, hidden, locked, id, ...rest } = config;
+	// (A copy keeps no distances: those are the original's.)
+	const { inConfig, sharedId, hidden, locked, id, keep, ...rest } = config;
 	const kind = rest.kind && rest.params ? getKind( rest.kind ) : null;
 	// Dowels given into what it stood on (dowelInto, as Claude sets them) go into its copy too.
 	if ( link.on ) rest.params = { ...rest.params, on: link.on, ...rest.params.dowelInto && rest.params.dowelInto === rest.params.on ? { dowelInto: link.on } : {} };
@@ -162,8 +163,9 @@ export function libraryIdsOf( config ) {
 
 }
 
+// To the millimetre, as placements are saved (models.js toConfig).
 function round( v ) {
 
-	return Math.round( v * 100 ) / 100;
+	return Math.round( v * 1000 ) / 1000 + 0;
 
 }

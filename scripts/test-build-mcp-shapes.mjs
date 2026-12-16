@@ -174,6 +174,7 @@ after( async () => {
 } );
 
 const P = ( east, north ) => ( { east, north } );
+const near = ( a, b, what, tol = 0.01 ) => assert.ok( Math.abs( a - b ) < tol, `${ what }: ${ a } is not ${ b }` );
 const L1 = [ P( 0, 0 ), P( 3, 0 ), P( 3, 1 ), P( 1, 1 ), P( 1, 2 ), P( 0, 2 ) ];
 const L2 = [ P( 0, 0 ), P( 2.5, 0 ), P( 2.5, 1 ), P( 1, 1 ), P( 1, 2 ), P( 0, 2 ) ];
 
@@ -728,5 +729,62 @@ test( 'a bulkhead on an extrude\'s face: in words or a list, reported, edited in
 	assert.equal( edit.error, false, edit.text );
 	item = ( await tool( 'get_project', { project_id: site } ) ).value.items[ at ];
 	assert.deepEqual( item.bulkheads, [ { face: 4, area: 3 } ] );
+
+} );
+
+test( 'transform_items: moved, copied in a row with new labels, mirrored point by point, offset; a bulkheaded one refused a mirror', async () => {
+
+	// On the anchor block's site (the free plan's projects are all made), well away from it.
+	const site = ( await tool( 'list_projects', {} ) ).value.find( p => p.name === 'Anchor block' ).project_id;
+	const now = async () => ( await tool( 'get_project', { project_id: site } ) ).value;
+	// An L: 4 x 2 with a 2 x 2 leg up its west end.
+	const l = [ P( 60, 0 ), P( 64, 0 ), P( 64, 2 ), P( 62, 2 ), P( 62, 4 ), P( 60, 4 ) ];
+	const add = await tool( 'add_concrete', { project_id: site, version: ( await now() ).version, element: 'extrude', label: 'ELL1', points: l, bottom: 0, height: 1 } );
+	assert.equal( add.error, false, add.text );
+	let project = await now();
+	const at = project.items.length - 1;
+	const was = project.items[ at ];
+	const box = pts => ( { e0: Math.min( ...pts.map( p => p.east ) ), e1: Math.max( ...pts.map( p => p.east ) ), n0: Math.min( ...pts.map( p => p.north ) ), n1: Math.max( ...pts.map( p => p.north ) ) } );
+
+	// Moved 1 m east, in place.
+	let r = await tool( 'transform_items', { project_id: site, version: project.version, indexes: [ at ], op: 'move', by: { east: 1, north: 0 } } );
+	assert.equal( r.error, false, r.text );
+	project = await now();
+	assert.deepEqual( box( project.items[ at ].points ), { e0: 61, e1: 65, n0: 0, n1: 4 } );
+
+	// Two copies in a row 5 m north: their own labels.
+	r = await tool( 'transform_items', { project_id: site, version: project.version, indexes: [ at ], op: 'move', by: { east: 0, north: 5 }, copies: 2 } );
+	assert.equal( r.error, false, r.text );
+	project = await now();
+	const [ c1, c2 ] = project.items.slice( - 2 );
+	assert.deepEqual( box( c1.points ), { e0: 61, e1: 65, n0: 5, n1: 9 } );
+	assert.deepEqual( box( c2.points ), { e0: 61, e1: 65, n0: 10, n1: 14 } );
+	const labels = project.items.map( item => item.label ).filter( Boolean );
+	assert.equal( new Set( labels ).size, labels.length, `labels: ${ labels }` );
+
+	// The first mirrored as a copy in the line east 70: its leg now on the east end.
+	r = await tool( 'transform_items', { project_id: site, version: project.version, indexes: [ at ], op: 'mirror', line: [ { east: 70, north: 0 }, { east: 70, north: 10 } ], copies: 1 } );
+	assert.equal( r.error, false, r.text );
+	project = await now();
+	const m = project.items.at( - 1 );
+	assert.deepEqual( box( m.points ), { e0: 75, e1: 79, n0: 0, n1: 4 } );
+	assert.ok( m.points.some( p => Math.abs( p.east - 77 ) < 0.01 && Math.abs( p.north - 4 ) < 0.01 ), JSON.stringify( m.points ) );
+	near( m.area, was.area, 'same area' );
+
+	// Offset out 0.5 m: 1 m wider and longer.
+	r = await tool( 'transform_items', { project_id: site, version: project.version, indexes: [ at ], op: 'offset', distance: 0.5 } );
+	assert.equal( r.error, false, r.text );
+	project = await now();
+	assert.deepEqual( box( project.items[ at ].points ), { e0: 60.5, e1: 65.5, n0: - 0.5, n1: 4.5 } );
+
+	// LIFT1 has a bulkhead on a face: not mirrored.
+	const lift = project.items.findIndex( item => item.label === 'LIFT1' );
+	if ( lift >= 0 ) {
+
+		r = await tool( 'transform_items', { project_id: site, version: project.version, indexes: [ lift ], op: 'mirror', line: [ { east: 0, north: 0 }, { east: 0, north: 1 } ] } );
+		assert.equal( r.error, true );
+		assert.match( r.text, /faces/ );
+
+	}
 
 } );
