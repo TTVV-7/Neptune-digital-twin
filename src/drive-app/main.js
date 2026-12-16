@@ -163,6 +163,9 @@ const PICTURE_SINK = 3000;
 // camera stands back to match (driveLens), the car the same size on screen and the world behind it
 // bigger, as a longer lens shows it. A phone held upright keeps 70°.
 const DRIVE_FOV = 70;
+// What a page with its 3D lost says (Safari, out of graphics memory, gives a dead context after).
+export const LOST_3D = 'Your browser stopped World Drive\'s 3D graphics, usually from running low on memory. Close this tab and open World Drive in a new one (on an iPhone, closing other tabs helps too).';
+
 const DRIVE_ACROSS = 90;
 function driveFov( aspect ) {
 
@@ -587,7 +590,18 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	screens.hideSplash();
 
 	const renderer = new WebGLRenderer( { antialias: true, alpha: true, logarithmicDepthBuffer: true } );
-	renderer.setPixelRatio( Math.min( window.devicePixelRatio, 2 ) );
+	// A phone draws at 1.5 pixels a point at most (a 3x iPhone's full 3 is 4 times the pixels, and
+	// what runs Safari out of graphics memory).
+	const phoneScreen = !! window.matchMedia?.( '(pointer: coarse)' ).matches;
+	renderer.setPixelRatio( Math.min( window.devicePixelRatio, phoneScreen ? 1.5 : 2 ) );
+	// The 3D lost while playing (the phone out of graphics memory): say so, rather than a frozen page.
+	renderer.domElement.addEventListener( 'webglcontextlost', event => {
+
+		event.preventDefault();
+		console.warn( 'World Drive: the 3D graphics were lost' );
+		screens.notice( 'error', { message: LOST_3D, onRetry: () => window.location.reload() } );
+
+	} );
 	renderer.setSize( window.innerWidth, window.innerHeight );
 	$( 'app' ).appendChild( renderer.domElement );
 	const canvas = renderer.domElement;

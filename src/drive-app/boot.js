@@ -134,7 +134,12 @@ function run( main, options ) {
 
 		console.error( err );
 		const detail = startError( err );
-		const message = /WebGL/i.test( err?.message ?? '' )
+		// A context made already lost (getShaderPrecisionFormat's null in three.js's set-up): the
+		// browser's stopped giving this page 3D, which a reload in the same tab doesn't mend.
+		const lost = /getShaderPrecisionFormat|context lost|isContextLost/i.test( err?.message ?? '' );
+		const message = lost
+			? `${ main.LOST_3D ?? 'Your browser stopped World Drive\'s 3D graphics. Close this tab and open World Drive in a new one.' } (${ detail })`
+			: /WebGL/i.test( err?.message ?? '' )
 			? 'World Drive couldn\'t start in this browser. It needs 3D graphics (WebGL): try another browser, or turn on hardware acceleration in this one.'
 			: `World Drive couldn't start. Try again in a moment. (${ detail })`;
 		screens.notice( 'error', { message, onRetry: () => window.location.reload() } );
