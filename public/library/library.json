@@ -341,6 +341,25 @@
 		"own": "Weave-Trial: construction_site/Jersey_Barrier_NJ_10ft.glb"
 	},
 	{
+		"id": "dumper-stop-block-3m",
+		"name": "Dumper stop block, steel (3 m, tipping edge stop with hazard stripes)",
+		"category": "Barriers & fencing",
+		"keywords": "stop block stop log dumper stop tipping edge stop wheel stop excavation edge protection tip edge dump truck stop berm edge barrier reversing stop spoil tip haul road edge",
+		"file": "dumper-stop-block-3m.glb",
+		"thumb": "thumbs/dumper-stop-block-3m.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 0.84,
+			"width": 3.02,
+			"height": 1
+		},
+		"triangles": 1968,
+		"sizeKB": 29,
+		"own": "Modelled in Blender (scripts/blender/library/dumper-stop-block-3m.py, npm run blender-model)",
+		"blender": "scripts/blender/library/dumper-stop-block-3m.py"
+	},
+	{
 		"id": "barricade-bike-rack",
 		"name": "Pedestrian barricade, steel bike-rack style (6 ft)",
 		"category": "Barriers & fencing",
@@ -845,6 +864,25 @@
 		}
 	},
 	{
+		"id": "truss-screed-16ft",
+		"name": "Vibrating truss screed, 16 ft (petrol power unit, hand winches) on slab side forms",
+		"category": "Concrete & batching",
+		"keywords": "truss screed vibrating screed concrete screed power screed strike off slab on grade floor slab pour screed bar vibratory screed winch screed concrete finishing paving road slab bridge deck",
+		"file": "truss-screed-16ft.glb",
+		"thumb": "thumbs/truss-screed-16ft.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 3.01,
+			"width": 5.48,
+			"height": 1.12
+		},
+		"triangles": 8280,
+		"sizeKB": 94,
+		"own": "Modelled in Blender (scripts/blender/library/truss-screed-16ft.py, npm run blender-model)",
+		"blender": "scripts/blender/library/truss-screed-16ft.py"
+	},
+	{
 		"id": "wall-saw-opening",
 		"name": "Wall saw on its track cutting a door opening (1 m blade, 3.6 m × 3 m wall, 300 mm thick, power pack)",
 		"category": "Concrete & batching",
@@ -1249,6 +1287,25 @@
 			"license": "CC Attribution",
 			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
 		}
+	},
+	{
+		"id": "submersible-pump-3in",
+		"name": "Submersible drainage pump 75 mm (3 in, electric) with starter box and lay-flat hose",
+		"category": "Dewatering & water treatment",
+		"keywords": "submersible pump drainage pump electric pump sump pump dewatering pump puddle pump flygt type lay flat hose layflat discharge hose float switch starter box pumping out excavation 3 inch 75mm",
+		"file": "submersible-pump-3in.glb",
+		"thumb": "thumbs/submersible-pump-3in.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 4.68,
+			"width": 1.38,
+			"height": 0.97
+		},
+		"triangles": 8532,
+		"sizeKB": 89,
+		"own": "Modelled in Blender (scripts/blender/library/submersible-pump-3in.py, npm run blender-model)",
+		"blender": "scripts/blender/library/submersible-pump-3in.py"
 	},
 	{
 		"id": "straw-bale-stack",
@@ -1760,6 +1817,25 @@
 		"triangles": 32884,
 		"sizeKB": 218,
 		"own": "Weave-Trial: construction_site/Skid_Steer_Loader.glb"
+	},
+	{
+		"id": "ss-post-driver",
+		"name": "Skid steer post driver attachment (hydraulic hammer, 8 ft mast) with a fence post",
+		"category": "Heavy equipment",
+		"keywords": "post driver post pounder post rammer fence post driver skid steer attachment hydraulic post driver fencing guardrail posts sign posts t-post driver ag fence pile driver small",
+		"file": "ss-post-driver.glb",
+		"thumb": "thumbs/ss-post-driver.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.1,
+			"width": 1.27,
+			"height": 2.74
+		},
+		"triangles": 6060,
+		"sizeKB": 63,
+		"own": "Modelled in Blender (scripts/blender/library/ss-post-driver.py, npm run blender-model)",
+		"blender": "scripts/blender/library/ss-post-driver.py"
 	},
 	{
 		"id": "roller-smooth-drum",
@@ -3182,6 +3258,25 @@
 		"keywords": "hot dog cart street food cart food vendor pushcart concession cart sidewalk vendor umbrellas street context food stand"
 	},
 	{
+		"id": "street-light-post-top",
+		"name": "Street light, post-top acorn lantern on a decorative cast pole (14 ft)",
+		"category": "Landscaping & site context",
+		"keywords": "street light lamp post lamppost post top lantern acorn decorative heritage pedestrian light town centre streetscape sidewalk light pathway lighting cast iron pole luminaire",
+		"file": "street-light-post-top.glb",
+		"thumb": "thumbs/street-light-post-top.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 0.56,
+			"width": 0.62,
+			"height": 4.25
+		},
+		"triangles": 9772,
+		"sizeKB": 81,
+		"own": "Modelled in Blender (scripts/blender/library/street-light-post-top.py, npm run blender-model)",
+		"blender": "scripts/blender/library/street-light-post-top.py"
+	},
+	{
 		"id": "parklet-20x7",
 		"name": "Street parklet, decked platform in a parking lane (20 × 7 ft, planters, café seating)",
 		"category": "Landscaping & site context",
@@ -4105,6 +4200,25 @@
 		"baked": {
 			"from": "src/conveyor-loadtest-street.js"
 		}
+	},
+	{
+		"id": "curb-pallet-precast",
+		"name": "Precast concrete curbs on a pallet (24 × 3 ft half-battered units, banded)",
+		"category": "Materials",
+		"keywords": "curb kerb kerbs curbs precast curb units kerb stones half battered bullnose edging pallet of curbs concrete kerb pallet paving materials laydown delivery road curb",
+		"file": "curb-pallet-precast.glb",
+		"thumb": "thumbs/curb-pallet-precast.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.16,
+			"width": 1,
+			"height": 0.99
+		},
+		"triangles": 6016,
+		"sizeKB": 62,
+		"own": "Modelled in Blender (scripts/blender/library/curb-pallet-precast.py, npm run blender-model)",
+		"blender": "scripts/blender/library/curb-pallet-precast.py"
 	},
 	{
 		"id": "rebar-bundle-ground",
@@ -5117,6 +5231,25 @@
 		"own": "Weave-Trial: construction_site/Road_Rail_Railcar_Mover.glb"
 	},
 	{
+		"id": "rail-wheelsets-stored",
+		"name": "Railcar wheelsets, pair (36 in wheels, roller bearings) on a 12 ft length of track, chocked",
+		"category": "Rail",
+		"keywords": "wheelset wheel set railcar wheels axle wheels freight car wheels rail wheels bogie truck wheels roller bearing journal spare wheelset storage track chock rail yard maintenance",
+		"file": "rail-wheelsets-stored.glb",
+		"thumb": "thumbs/rail-wheelsets-stored.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 3.66,
+			"width": 2.6,
+			"height": 1.31
+		},
+		"triangles": 20096,
+		"sizeKB": 164,
+		"own": "Modelled in Blender (scripts/blender/library/rail-wheelsets-stored.py, npm run blender-model)",
+		"blender": "scripts/blender/library/rail-wheelsets-stored.py"
+	},
+	{
 		"id": "rail-crossing-signal",
 		"name": "Railroad crossing signal with gate, arm raised (LED flashers)",
 		"category": "Rail",
@@ -6015,6 +6148,25 @@
 		"own": "Weave-Trial: construction_site/Portable_Toilet.glb"
 	},
 	{
+		"id": "rescue-stretcher-station",
+		"name": "Rescue stretcher station (basket stretcher, first aid cabinet, canopy on posts)",
+		"category": "Site services",
+		"keywords": "rescue stretcher basket stretcher stokes litter emergency stretcher station first aid point casualty evacuation rescue equipment safety station confined space rescue work at height rescue",
+		"file": "rescue-stretcher-station.glb",
+		"thumb": "thumbs/rescue-stretcher-station.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 0.69,
+			"width": 1.64,
+			"height": 2.55
+		},
+		"triangles": 5492,
+		"sizeKB": 66,
+		"own": "Modelled in Blender (scripts/blender/library/rescue-stretcher-station.py, npm run blender-model)",
+		"blender": "scripts/blender/library/rescue-stretcher-station.py"
+	},
+	{
 		"id": "site-alarm-point",
 		"name": "Site alarm point, call point with siren and beacon on a post (3 m to the beacon, weighted base)",
 		"category": "Site services",
@@ -6558,6 +6710,25 @@
 		}
 	},
 	{
+		"id": "backflow-rpz-4in",
+		"name": "Backflow preventer, 4 in RPZ above grade (gate valves, relief valve) in a guard cage on its pad",
+		"category": "Utilities",
+		"keywords": "backflow preventer rpz reduced pressure zone backflow assembly double check water service fire line os&y gate valve backflow cage enclosure water main riser test cocks relief valve cross connection",
+		"file": "backflow-rpz-4in.glb",
+		"thumb": "thumbs/backflow-rpz-4in.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 1.22,
+			"width": 2.44,
+			"height": 1.46
+		},
+		"triangles": 12140,
+		"sizeKB": 133,
+		"own": "Modelled in Blender (scripts/blender/library/backflow-rpz-4in.py, npm run blender-model)",
+		"blender": "scripts/blender/library/backflow-rpz-4in.py"
+	},
+	{
 		"id": "fire-hydrant",
 		"name": "Fire hydrant (dry barrel)",
 		"category": "Utilities",
@@ -6835,6 +7006,25 @@
 			"brake": 5,
 			"reverse": 15
 		}
+	},
+	{
+		"id": "atv-utility-4x4",
+		"name": "ATV, utility quad bike (4x4, 500 cc class) with front and rear racks",
+		"category": "Vehicles",
+		"keywords": "atv quad quad bike four wheeler 4x4 all terrain vehicle utility atv farm quad site quad survey inspection vehicle off road racks tow hitch",
+		"file": "atv-utility-4x4.glb",
+		"thumb": "thumbs/atv-utility-4x4.webp",
+		"front": "-z",
+		"scale": 1,
+		"dimensions": {
+			"length": 2.2,
+			"width": 1.2,
+			"height": 1.1
+		},
+		"triangles": 22060,
+		"sizeKB": 227,
+		"own": "Modelled in Blender (scripts/blender/library/atv-utility-4x4.py, npm run blender-model)",
+		"blender": "scripts/blender/library/atv-utility-4x4.py"
 	},
 	{
 		"id": "box-truck-16ft",
