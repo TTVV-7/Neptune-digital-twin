@@ -291,7 +291,9 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 
 	function wantGlow() {
 
-		if ( glowAsked || ! glowUsable ) return;
+		// Not on a phone (unless a test forces it): its full-size multisampled buffers and the bloom's
+		// chain are more graphics memory than iPhones' browsers keep, with Google's tiles (Dec 16).
+		if ( glowAsked || ! glowUsable || ( small && ! GLOW_TEST?.force ) ) return;
 		glowAsked = true;
 		makeGlow().then( made => {
 
@@ -307,7 +309,7 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 		// writes the screen's sRGB into it (`isXRRenderTarget` being how three.js is told to), kept as
 		// it's written (plain RGBA8, not a format that would encode it again), smoothed as the screen
 		// is (multisampled). So the pass hands it on unchanged but for the smear.
-		const target = new WebGLRenderTarget( 1, 1, { samples: 4 } );
+		const target = new WebGLRenderTarget( 1, 1, { samples: small ? 0 : 4 } );
 		target.texture.colorSpace = SRGBColorSpace;
 		target.texture.internalFormat = 'RGBA8';
 		target.isXRRenderTarget = true;
