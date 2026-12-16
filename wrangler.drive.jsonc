@@ -39,7 +39,7 @@
 		// Each visit is one billed Google Maps session; a visit to the Moon or Mars is never counted, nor
 		// is a supporter's (PER_VISITOR_DAILY_SUPPORTER, by account, on top of these). Google's daily
 		// quota on 3D Tiles root tileset requests must stay above this and the supporters' together.
-		"DAILY_VISITS": "750",
+		"DAILY_VISITS": "1200",
 		"PER_VISITOR_DAILY": "1",
 		// A free player signed in is counted by their account (PER_VISITOR_DAILY each), and an address
 		// may have this many such Earth drives a day in all (its signed-out one among them), so one
