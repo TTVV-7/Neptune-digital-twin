@@ -1148,7 +1148,7 @@ describe( 'World Drive achievements in the page', () => {
 			const looks = () => page.evaluate( () => window.drive.progress.pending.looks );
 			const before = await looks();
 			// A part this ride can change at level 1 (not the horn, which plays), and a choice of it not on.
-			const part = await garage.locator( 'section[data-part]:not([data-part="horn"]):not([hidden])' ).evaluateAll( sections => sections.find( section => section.querySelector( '.choice:not(.on):not(.locked)' ) )?.dataset.part );
+			const part = await garage.locator( 'section[data-part]:not([data-part="horn"]):not([data-part^="character-"]):not([hidden])' ).evaluateAll( sections => sections.find( section => section.querySelector( '.choice:not(.on):not(.locked)' ) )?.dataset.part );
 			assert.ok( part );
 			const swatch = garage.locator( `[data-part="${ part }"] .choice:not(.on):not(.locked)` ).first();
 			await swatch.scrollIntoViewIfNeeded();
