@@ -133,12 +133,29 @@ function run( main, options ) {
 	return main.start( options ).catch( err => {
 
 		console.error( err );
+		const detail = startError( err );
 		const message = /WebGL/i.test( err?.message ?? '' )
 			? 'World Drive couldn\'t start in this browser. It needs 3D graphics (WebGL): try another browser, or turn on hardware acceleration in this one.'
-			: 'World Drive couldn\'t start. Try again in a moment.';
+			: `World Drive couldn't start. Try again in a moment. (${ detail })`;
 		screens.notice( 'error', { message, onRetry: () => window.location.reload() } );
 
 	} );
+
+}
+
+// What broke a start, in one short line (the error and where it was thrown), shown on the error
+// notice and sent to the Worker's logs as a GET it answers 404 to (/api/start-error?e=...), so a
+// start that fails on a phone can be read without the phone.
+function startError( err ) {
+
+	const where = String( err?.stack ?? '' ).split( '\n' ).map( line => line.trim() ).find( line => /\.js/.test( line ) ) ?? '';
+	const detail = `${ err?.name ?? 'Error' }: ${ err?.message ?? err }${ where ? ` at ${ where.replace( /^at /, '' ) }` : '' }`.slice( 0, 300 );
+	try {
+
+		fetch( `/api/start-error?e=${ encodeURIComponent( detail ) }`, { keepalive: true } ).catch( () => {} );
+
+	} catch {}
+	return detail;
 
 }
 
