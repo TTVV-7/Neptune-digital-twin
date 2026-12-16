@@ -2982,6 +2982,28 @@ moment as the glow (its own chunk, ~107 kB gzipped, most of it N8AO's denoiser w
 `window.worldDriveGlowTest = { force: true, ao: false }` keeps it off. Pictures:
 `node scripts/shots-contact-shading.mjs <folder> <world> "<spot>"`.
 
+### Keeping it smooth: quality steps (since 2026-12-16)
+
+`src/drive-app/quality.js`. Measured on a Mac mini (Apple M4, Chrome, Retina at 2 pixels a point, an
+Earth drive by the Ferry Building), the GPU took ~53 ms a frame (29 fps): the world ~11 ms, the glow and
+contact shading ~40, mostly the pixel count (3840 x 1916) times the composer's 4x multisampling.
+
+- From 1.75 pixels a point nothing is multisampled (the glow's buffers and the canvas, made with
+  `antialias: false` there); from 1.4 the glow takes 2 samples. Side by side the pictures can't be told
+  apart. That alone: 53 -> 39 ms.
+- While driving, walking or paused, the frame interval is watched (a trimmed mean over 2 s). Under ~54 fps
+  the next step down is taken: 1.75 then 1.5 pixels a point, no contact shading, 1.25, no glow, 1. Smooth
+  for 12 s (doubled each time a step proved slow), a step back up is tried; where Chrome can time the GPU
+  (`EXT_disjoint_timer_query_webgl2`) only with the GPU under half a frame, and a slow frame rate only
+  counts as the GPU's if it's busy. The step is kept in localStorage `world-drive.quality` ('high' turns
+  the watching off). The M4 settles on 1.5 without contact shading: 60 fps, ~17.5 ms GPU.
+- Google's tiles keep the top step's resolution (`tileResolution` in main.js), so a lower step is a cheaper
+  frame, not coarser buildings.
+- Not watched on a software GPU (the tests) unless `window.worldDriveQualityTest = { watch: true }`.
+  Tests: `npm run test:drive-quality`, and the glow UI test's last case. `node scripts/perf-profile.mjs`
+  times the main thread per subsystem in the cloud browser (its GPU is software, so frame rates there
+  mean little).
+
 ### Particles (three.quarks, since 2026-12-15)
 
 `src/drive-app/quarks-fx.js` wraps three.quarks (MIT): one `BatchedRenderer` in the scene, every system
