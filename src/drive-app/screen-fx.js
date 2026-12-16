@@ -233,7 +233,9 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 	// The glow's composer, made once postprocessing's loaded (null till then, or if it can't be).
 	async function makeGlow() {
 
-		const [ pp, n8ao ] = await Promise.all( [ import( 'postprocessing' ), import( 'n8ao' ).catch( error => {
+		// No contact shading on a phone: its buffers are likely what pushed iPhones' Safari over its graphics
+		// memory (Dec 16), losing the page's 3D for good till the tab was closed.
+		const [ pp, n8ao ] = await Promise.all( [ import( 'postprocessing' ), small ? null : import( 'n8ao' ).catch( error => {
 
 			console.warn( 'World Drive: no contact shading here', error );
 			return null;
