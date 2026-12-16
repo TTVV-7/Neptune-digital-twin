@@ -504,6 +504,9 @@ export class Driver {
 		this.look = { yaw: 0, pitch: 0, held: false, idle: 0 };
 		// How far the chase camera is, as a share of its usual distance: kept between drives.
 		this.chaseZoom = 1;
+		// And farther still with a narrower lens than usual (set by World Drive's page, see driveFov
+		// there), so the vehicle stays the size it was on screen.
+		this.lens = 1;
 		// Machines that aren't driven like a car bring their own controls (see addMachine).
 		this.machines = new Map();
 		this.machine = null;
@@ -3701,8 +3704,8 @@ export class Driver {
 			// As a plane, further back and up the faster it goes, to see where it's heading.
 			const pull = this.aircraft?.on ? 1 + this.aircraft.deploy * ( 0.7 + Math.min( 1.3, Math.abs( this.speed ) / 150 ) ) : 1;
 			const reach = Math.min( 5, 1.5 + this.length );
-			const lift = Math.min( 2.5, 0.6 + this.length * 0.4 ) * this.chaseZoom * pull;
-			const back = this.rear + ( this.length * 0.3 + reach ) * this.chaseZoom * pull;
+			const lift = Math.min( 2.5, 0.6 + this.length * 0.4 ) * this.chaseZoom * this.lens * pull;
+			const back = this.rear + ( this.length * 0.3 + reach ) * this.chaseZoom * this.lens * pull;
 			// A free look up or down swings it round below or above, as far out (no lower than
 			// just off the ground under the vehicle), and looks that much higher or lower past it.
 			const swing = - look.pitch * MathUtils.DEG2RAD;

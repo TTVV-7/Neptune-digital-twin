@@ -1187,7 +1187,9 @@ describe( 'World Drive boosts: supersonic and boost pads', () => {
 			const top = d.spec.topSpeed / 3.6 * 2;
 			// Driving's view first: headless frames come slowly, and it may still be widening from the
 			// globe's when a run of rides has taken few of them.
-			await window.untilFrame( () => Math.abs( camera.fov - 70 ) < 0.2 );
+			// (70° up the screen, but no wider than 90° across it: on this wide page, about 64°.)
+			const base = Math.min( 70, 2 * Math.atan( 1 / camera.aspect ) * 180 / Math.PI );
+			await window.untilFrame( () => Math.abs( camera.fov - base ) < 0.2 );
 			Object.assign( d, { east: 0, north: 0, heading: 0, course: 0, view: 0, speed: top, gauge: 1, firing: true, supersonic: false, nearTop: 0 } );
 			const fov = camera.fov;
 			const hold = () => {
@@ -1204,22 +1206,23 @@ describe( 'World Drive boosts: supersonic and boost pads', () => {
 				return camera.fov > fov + 8;
 
 			} );
-			return { before: fov, during: camera.fov, supersonic: d.supersonic };
+			return { base, before: fov, during: camera.fov, supersonic: d.supersonic };
 
 		} );
 		await shot( page, 'boost-supersonic' );
-		const narrowed = await page.evaluate( async () => {
+		const narrowed = await page.evaluate( async base => {
 
 			const { driver: d, camera } = window.drive;
 			Object.assign( d, { gauge: 0, firing: false, speed: 5 } );
-			await window.untilFrame( () => camera.fov < 70.5 && ! d.supersonic );
+			await window.untilFrame( () => camera.fov < base + 0.5 && ! d.supersonic );
 			return { fov: camera.fov, supersonic: d.supersonic };
 
-		} );
+		}, view.base );
 		console.log( 'field of view:', JSON.stringify( { ...view, after: narrowed.fov } ) );
-		// Driving's 70°, nine more supersonic, and back.
-		assert.ok( view.supersonic && view.during > 77, JSON.stringify( view ) );
-		assert.ok( ! narrowed.supersonic && narrowed.fov < 70.6, JSON.stringify( narrowed ) );
+		// Driving's view, nine more supersonic, and back.
+		assert.ok( view.base > 63 && view.base < 65, JSON.stringify( view ) );
+		assert.ok( view.supersonic && view.during > view.base + 7, JSON.stringify( view ) );
+		assert.ok( ! narrowed.supersonic && narrowed.fov < view.base + 0.6, JSON.stringify( narrowed ) );
 		assert.deepEqual( page.errors, [] );
 
 	} );
