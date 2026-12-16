@@ -2,6 +2,7 @@ import {
 	AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, NormalBlending, Points, Quaternion, ShaderMaterial, Sprite, SpriteMaterial, Vector3,
 } from 'three';
 import { STRIKE, chipOf, reached, showerAt, strikesNear } from './moon-strikes-rules.js';
+import { drawRatio } from './pixels.js';
 
 // Meteorite strikes on the Moon (docs/world-drive.md, "Meteorite strikes on the Moon"), for
 // everyone, as moon-strikes-rules.js says, the same for everyone there: a white flash, a curtain of
@@ -313,7 +314,7 @@ export function createMoonStrikes( { bodyOf, blocked = () => false, dustColour =
 			u.age.value = age;
 			u.size.value = strike.size;
 			u.fast.value = 30 + 25 * strike.seed;
-			u.scale.value = Math.min( 2, globalThis.devicePixelRatio || 1 );
+			u.scale.value = drawRatio();
 			s.ejecta.geometry.setDrawRange( 0, Math.round( GRAINS * Math.min( 1, detail() ) ) );
 			// The glowing floor, cooling over the strike's time; the dark splash round it, there for good
 			// while it's shown (fading at the end with the rest).

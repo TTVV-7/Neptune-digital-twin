@@ -35,6 +35,7 @@ import { groundTile, GROUND_TEXELS, marsTile } from './moon-ground.js';
 import { moonGround } from './moon-height.js';
 import { MOON, WORLDS } from './worlds.js';
 import { bakeStars, makeSunSky, makeTwinkles, skyTurn, STAR_MAP } from './sky.js';
+import { drawRatio } from './pixels.js';
 
 // A world made in the page (docs/world-drive.md, "The Moon", "Mars", "Vesta" and "Ceres"): a whole
 // world to see from space, pick a spot on and drive, made here rather than streamed. Its shapes are
@@ -787,7 +788,7 @@ export function createBody( id ) {
 				const { uniforms } = twinkles.material;
 				uniforms.time.value = performance.now() / 1000;
 				uniforms.night.value = night;
-				uniforms.scale.value = Math.min( 2, globalThis.devicePixelRatio || 1 );
+				uniforms.scale.value = drawRatio();
 				twinkles.updateMatrixWorld();
 
 			}

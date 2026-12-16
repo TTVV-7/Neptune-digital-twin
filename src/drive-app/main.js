@@ -97,6 +97,7 @@ import { coinWhy } from './coin-words.js';
 import { setUpScoring } from './scoring.js';
 import * as screens from './screens.js';
 import { createLook } from './look.js';
+import { setDrawRatio } from './pixels.js';
 
 // World Drive (worlddrive.app, docs/world-drive.md): pick anywhere on Earth from a globe, drop in
 // and drive it on Google's photorealistic 3D tiles. The globe a place is picked on is our own
@@ -594,6 +595,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// what runs Safari out of graphics memory).
 	const phoneScreen = !! window.matchMedia?.( '(pointer: coarse)' ).matches;
 	renderer.setPixelRatio( Math.min( window.devicePixelRatio, phoneScreen ? 1.5 : 2 ) );
+	setDrawRatio( renderer.getPixelRatio() );
 	// The 3D lost while playing (the phone out of graphics memory): say so, rather than a frozen page.
 	renderer.domElement.addEventListener( 'webglcontextlost', event => {
 

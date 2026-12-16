@@ -335,3 +335,39 @@ describe( 'every working satellite (the globe\'s swarm)', () => {
 	} );
 
 } );
+
+describe( 'point lights sized by the drawing\'s pixels', () => {
+
+	test( 'drawRatio follows the renderer\'s pixel ratio, not the screen\'s (a phone draws at 1.5 on a 3x screen)', async () => {
+
+		const { drawRatio, setDrawRatio } = await import( '../src/drive-app/pixels.js' );
+		const was = globalThis.devicePixelRatio;
+		globalThis.devicePixelRatio = 3;
+		try {
+
+			assert.equal( drawRatio(), 2, 'before the renderer is made: the screen\'s, capped at 2' );
+			setDrawRatio( 1.5 );
+			assert.equal( drawRatio(), 1.5 );
+
+		} finally {
+
+			globalThis.devicePixelRatio = was;
+			setDrawRatio( null );
+
+		}
+
+	} );
+
+	test( 'no point-light shader reads the screen\'s devicePixelRatio itself', () => {
+
+		for ( const file of [ 'body', 'mars-weather', 'moon-strikes', 'orbiters', 'planes', 'satellite-swarm', 'satellites', 'ships' ] ) {
+
+			const code = readFileSync( new URL( `../src/drive-app/${ file }.js`, import.meta.url ), 'utf8' );
+			assert.doesNotMatch( code, /devicePixelRatio/, `${ file }.js sizes its points by the screen, not the drawing` );
+			assert.match( code, /drawRatio\(\)/, file );
+
+		}
+
+	} );
+
+} );

@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Points, Vector3 } from 'three';
 import { now } from './daylight.js';
+import { drawRatio } from './pixels.js';
 
 // The spacecraft really going round Mars and the Moon now (docs/world-drive.md, "Spacecraft round Mars
 // and the Moon"), for everyone: on that world's globe, each a point of light (as the Earth's satellites
@@ -141,7 +142,7 @@ export function createOrbiters( { scene, camera, labels = null, material } ) {
 			if ( ! points.parent ) scene.add( points );
 			body.group.updateMatrixWorld();
 			camera.updateMatrixWorld();
-			lights.uniforms.ratio.value = window.devicePixelRatio || 1;
+			lights.uniforms.ratio.value = drawRatio();
 			_inverse.copy( body.group.matrixWorld ).invert();
 			_cam.setFromMatrixPosition( camera.matrixWorld );
 			const from = _p.copy( _cam ).applyMatrix4( _inverse ).divideScalar( KM ).toArray();
