@@ -10,7 +10,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
-import { FAILED, PLANES_FRESH, cellOf, getPlanes, getWaves, planesOf, wavesOf as wavesTable, wavesUrl } from '../worker/drive/live-feeds.js';
+import { FAILED, PLANES_FRESH, cellOf, getPlanes, getWaves, planesOf, WAVES_URLS, wavesOf as wavesTable, wavesUrl } from '../worker/drive/live-feeds.js';
 import { CALM, EXTREME, MOST_HEIGHT, WAVE_COUNT, compass, extremeOf, foamOf, airlineOf, flightName, lightsAt, liveryOf, planeKind, planeNow, seaAt, seaWords, sheltered, shelterOf, surfaceAt, tailColour, wavesOf } from '../src/drive-app/feeds-rules.js';
 
 const NOW = Date.UTC( 2026, 11, 10, 14, 20 );
@@ -153,6 +153,41 @@ describe( 'Worker live feeds', () => {
 		assert.equal( s.calls.length, 2, 'the next hour' );
 		assert.equal( ( await getWaves( context( '/api/waves?lat=x', env ), s.fetch ) ).status, 400 );
 		assert.equal( cellOf( 33.9, - 118.4, 1 ), '33,-119' );
+
+	} );
+
+	test( "waves: PacIOOS asked first, CoastWatch's mirror when it fails, a hung source given up on", async () => {
+
+		const env = { DB: sqliteD1() };
+		const hosts = [];
+		const fetch = async ( url, { signal } ) => {
+
+			const host = new URL( url ).host;
+			hosts.push( host );
+			assert.ok( signal, 'each lookup can be given up on' );
+			if ( host.startsWith( 'pae-paha' ) ) throw Object.assign( new Error( 'The operation was aborted due to timeout' ), { name: 'TimeoutError' } );
+			return new Response( JSON.stringify( TABLE ) );
+
+		};
+		const res = await getWaves( context( '/api/waves?lat=33.9&lon=-118.4', env ), fetch );
+		assert.equal( res.status, 200 );
+		assert.deepEqual( hosts, [ 'pae-paha.pacioos.hawaii.edu', 'coastwatch.pfeg.noaa.gov' ] );
+		assert.equal( WAVES_URLS.length, 2 );
+		// (Both failing: a calm sea, the why logged.)
+		const warned = [];
+		const warn = console.warn;
+		console.warn = text => warned.push( text );
+		try {
+
+			const none = await getWaves( context( '/api/waves?lat=10.5&lon=-150.5', env ), async () => new Response( 'down', { status: 503 } ) );
+			assert.equal( none.status, 204 );
+
+		} finally {
+
+			console.warn = warn;
+
+		}
+		assert.match( warned.join( '\n' ), /pae-paha\.pacioos\.hawaii\.edu 503; coastwatch\.pfeg\.noaa\.gov 503/ );
 
 	} );
 

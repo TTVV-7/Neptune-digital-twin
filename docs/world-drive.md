@@ -3114,7 +3114,9 @@ On the Earth the sea moves with the real swell where you are, and real planes fl
   day. The pause menu's "Live planes overhead" switch turns them off; others see a ⭐ there that
   opens the pass's sheet. A chip counts those within 30 km.
 - **Where they come from:** `GET /api/waves` and `GET /api/planes` (`worker/drive/live-feeds.js`).
-  - **Sources:** NOAA CoastWatch ERDDAP's `NWW3_Global_Best` (free to use and redistribute) and
+  - **Sources:** WaveWatch III from PacIOOS's own ERDDAP (`ww3_global`), else NOAA CoastWatch's
+    mirror of it (`NWW3_Global_Best`; it stopped answering in Dec 2026), each given 8 s (both free
+    to use and redistribute), and
     adsb.lol's `/v2/point` (ODbL 1.0, credited on the About page). Neither has CORS, hence the Worker.
   - **Caching:** one lookup a 1° cell an hour for waves, one a half-degree cell every 30 s for
     planes, shared by everyone in it (D1's `feed_cells`, migration `0030_live_feeds.sql`). A failed

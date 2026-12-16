@@ -3599,7 +3599,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				surfWatch.in = SURF_EVERY;
 				if ( state.place !== place || sea.shown || ! driver.active || offEarth() ) return;
 				const over = level + SURF_ABOVE + curve( east, north ) + place.height - geoid;
-				sea.start( { lat: place.lat, lon: place.lon, height: place.height, over, east, north } );
+				sea.start( { lat: place.lat, lon: place.lon, height: place.height, over, east, north, onGoogle: true } );
 
 			} );
 			return;

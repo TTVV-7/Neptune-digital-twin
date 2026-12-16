@@ -13,8 +13,10 @@ import { lookKey } from './challenges.js';
 // "everyone", or (unset, the default) supporters and the owner only, as for Live weather.
 //
 // GET /api/waves?lat=&lon= answers the sea's waves round there this hour, from NOAA's WaveWatch III
-// global wave model as PacIOOS serves it through NOAA CoastWatch's ERDDAP (free to use and
-// redistribute, its licence says): every 0.5° grid point in the 1° cell and half a degree round it,
+// global wave model as PacIOOS serves it from its own ERDDAP (free to use and redistribute, its
+// licence says), or else through NOAA CoastWatch's mirror of it (WAVES_URLS, tried in turn, each
+// given WAVES_WAIT ms: CoastWatch's stopped answering at all in Dec 2026, and a lookup that hangs
+// holds the page's waves back for as long): every 0.5° grid point in the 1° cell and half a degree round it,
 // with the waves' height, period and the way they come from (all of them, the swell and the wind's
 // waves). Each 1° cell is looked up at most once an hour (the model's step) and shared; at most
 // WAVES_DAILY_CAP uncached lookups a day (2,000 if unset). Everyone is answered.
@@ -35,7 +37,12 @@ export const MOST_PLANES = 80;
 // Older positions than this (s) are left out: a plane that's landed or flown out of range.
 const STALE = 60;
 const PLANES_URL = 'https://api.adsb.lol/v2/point';
-const WAVES_URL = 'https://coastwatch.pfeg.noaa.gov/erddap/griddap/NWW3_Global_Best.json';
+// (The same model, grid and fields at each.)
+export const WAVES_URLS = [
+	'https://pae-paha.pacioos.hawaii.edu/erddap/griddap/ww3_global.json',
+	'https://coastwatch.pfeg.noaa.gov/erddap/griddap/NWW3_Global_Best.json',
+];
+export const WAVES_WAIT = 8e3;
 const WAVE_FIELDS = [ 'Thgt', 'Tper', 'Tdir', 'shgt', 'sper', 'sdir', 'whgt', 'wper', 'wdir' ];
 const HOUR = 3600e3;
 
@@ -118,7 +125,7 @@ export function wavesOf( body ) {
 
 // The URL to ask ERDDAP for the cell ( lat, lon ) is in, at `now`'s hour: the grid's points from half
 // a degree south and west of the cell to half a degree north and east of it.
-export function wavesUrl( lat, lon, now ) {
+export function wavesUrl( lat, lon, now, source = WAVES_URLS[ 0 ] ) {
 
 	const [ south, west ] = [ Math.floor( lat / WAVES_CELL ) * WAVES_CELL, Math.floor( lon / WAVES_CELL ) * WAVES_CELL ];
 	const clampLat = v => Math.min( 77.5, Math.max( - 77.5, v ) );
@@ -128,7 +135,7 @@ export function wavesUrl( lat, lon, now ) {
 	if ( to < from ) [ from, to ] = from > 359 ? [ 0, to ] : [ from, 359.5 ];
 	const hour = new Date( Math.floor( now / HOUR ) * HOUR ).toISOString().replace( '.000Z', 'Z' );
 	const box = `[(${ hour })][(0.0)][(${ clampLat( south - 0.5 ) }):(${ clampLat( south + WAVES_CELL + 0.5 ) })][(${ from }):(${ to })]`;
-	return `${ WAVES_URL }?${ WAVE_FIELDS.map( field => field + box ).join( ',' ) }`;
+	return `${ source }?${ WAVE_FIELDS.map( field => field + box ).join( ',' ) }`;
 
 }
 
@@ -236,8 +243,26 @@ export async function wavesFor( { env, now, lat, lon, fetch = globalThis.fetch }
 		fresh: () => ( Math.floor( now / HOUR ) + 1 ) * HOUR,
 		ask: async () => {
 
-			const res = await fetch( wavesUrl( lat, lon, now ), { headers: { Accept: 'application/json', 'User-Agent': 'worlddrive.app (live waves)' } } );
-			return res.ok ? wavesOf( await res.json() ) : null;
+			// (Each source in turn, till one answers: why each didn't is logged.)
+			const why = [];
+			for ( const source of WAVES_URLS ) {
+
+				try {
+
+					const res = await fetch( wavesUrl( lat, lon, now, source ), { headers: { Accept: 'application/json', 'User-Agent': 'worlddrive.app (live waves)' }, signal: AbortSignal.timeout( WAVES_WAIT ) } );
+					const answer = res.ok ? wavesOf( await res.json() ) : null;
+					if ( answer ) return answer;
+					why.push( `${ new URL( source ).host } ${ res.status }` );
+
+				} catch ( err ) {
+
+					why.push( `${ new URL( source ).host } ${ err?.name === 'TimeoutError' ? 'timed out' : err?.message ?? err }` );
+
+				}
+
+			}
+
+			throw new Error( why.join( '; ' ) );
 
 		},
 	} );

@@ -132,6 +132,31 @@ describe( 'World Drive: real tides and sea ice', { skip: ! existsSync( new URL( 
 
 	} );
 
+	test( "a low tide never sinks the water laid over Google's own water (the waves on it hidden)", async () => {
+
+		const page = await drivingPage( '49.29,-123.18' );
+		const tides = await page.evaluate( () => {
+
+			const { sea } = window.drive;
+			// (As watchSurf lays it: just over Google's water by a coast.)
+			sea.start( { lat: 49.29, lon: - 123.18, height: 0, over: 0.3, onGoogle: true } );
+			sea.setTide( - 1.5 );
+			const onGoogle = sea.tide;
+			sea.setTide( 1.2 );
+			const rising = sea.tide;
+			sea.clear();
+			// (Out over the bed, as a drop-in or watchSea lays it: the tide falls there too.)
+			sea.start( { lat: 49.29, lon: - 123.18, height: 0 } );
+			sea.setTide( - 1.5 );
+			return { onGoogle, rising, overBed: sea.tide };
+
+		} );
+		assert.deepEqual( tides, { onGoogle: 0, rising: 1.2, overBed: - 1.5 } );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
 	test( 'the frozen Gulf of Bothnia: floes, the chip, the waves stilled; and the globe\'s ice', async () => {
 
 		// (Midday on the Gulf of Bothnia: the sun just up.)
