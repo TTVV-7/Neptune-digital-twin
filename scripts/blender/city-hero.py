@@ -1,0 +1,313 @@
+"""Run with ~/bl/bin/python scripts/blender/city-hero.py [preview-directory]."""
+import json
+import sys
+from math import cos, sin, atan2, pi
+from pathlib import Path
+
+import bpy
+import numpy as np
+from mathutils import Vector
+
+root = Path(__file__).resolve().parents[2] / 'drive/public/cities'
+city = json.loads((root / 'vancouver.json').read_text())
+g = city['ground']
+grid = np.fromfile(root / g['file'], '<i2', g['columns'] * g['rows']).reshape(-1, g['columns'])
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+angle = atan2(-49.1, 174.4)
+c, s = cos(angle), sin(angle)
+
+
+# Local x runs from Cambie to Abbott. Blender exports (x, z, -y).
+def local(e, n):
+	e, n = e + 819.7, n + 2021.6
+	return complex(c*e + s*n, c*n - s*e)
+
+
+def ground(p):
+	e, n = (p * complex(c, s)).real - 819.7, (p * complex(c, s)).imag - 2021.6
+	x, y = (e - g['west'])/10, (g['north'] - n)/10
+	i, j = int(x), int(y)
+	return float(np.array([1-y+j, y-j]) @ grid[j:j+2, i:i+2] @ [1-x+i, x-i])/10
+
+
+# Bake staggered courses, individual unit colours and grain into repeating swatches.
+rng = np.random.default_rng(81)
+materials = []
+scales = []
+
+
+def material(name, rgb, tile=1, pattern='', rough=.8):
+	m = bpy.data.materials.new(name)
+	m.use_nodes = True
+	tree = m.node_tree
+	shader = tree.nodes.get('Principled BSDF')
+	shader.inputs['Roughness'].default_value = rough
+	color = np.array(list(bytes.fromhex(rgb))) / 255
+	shader.inputs['Base Color'].default_value = (*color**2.2, 1)
+	if pattern:
+		size = 256 if pattern == 'brick' else 128
+		y, x = np.indices((size, size))
+		v = rng.normal(0, .042, x.shape)
+		if pattern in ('brick', 'slab'):
+			h, w = (256/20, 32) if pattern == 'brick' else (64, 64)
+			row = (y//h).astype(int)
+			u = (x + (row%2)*w//2) % size
+			v += rng.normal(0, .09, (21, 8))[row, u//w]
+			v[(u%w < 1) | (y%h < 1.2)] += .32 if pattern == 'brick' else -.32
+		elif pattern == 'wood':
+			v += .065*np.sin(x*2 + np.sin(y*.049))
+		elif pattern == 'pane':
+			v = .65*y/size - .25 + v*.2
+		pixels = np.ones((size, size, 4), dtype='f')
+		pixels[:,:,:3] = np.clip(color*(1+v[:,:,None]), 0, 1)
+		img = bpy.data.images.new(name, size, size, alpha=False)
+		img.pixels.foreach_set(pixels.ravel())
+		img.pack()
+		tex = tree.nodes.new('ShaderNodeTexImage')
+		tex.image = img
+		tree.links.new(tex.outputs[0], shader.inputs['Base Color'])
+	materials.append(m)
+	scales.append(tile)
+	return len(materials)-1
+
+
+brick = [material('Warehouse', col, 2, 'brick') for col in ('994b36','713f33','ba7049','9e8163')]
+pave = material('Clinker', '995347', 1.8, 'brick')
+stone = material('Sandstone', 'd1b99a', 2, 'grain')
+walk = material('Flags', 'ada59a', 2, 'slab')
+iron = material('Cast iron', '232e31', rough=.4)
+wood = [material('Joinery', col, 1, 'wood') for col in ('21423e','572a29','263545')]
+glass = material('Smoked glass', '263846', 3, 'pane', .19)
+gold = material('Lettering', 'ffda91')
+canvas = material('Canvas', '9c3628')
+verts, faces, slots, uv = [], [], [], []
+origin, axis, level = 0j, 1+0j, 0
+
+
+def point(x, y, z):
+	p = origin + axis*complex(x,y)
+	return (p.real, p.imag, level+z)
+
+
+def face(m, *points):
+	start = len(verts)
+	verts.extend(points)
+	faces.append(tuple(range(start, len(verts))))
+	slots.append(m)
+	a, b, d = map(Vector, points[:3])
+	normal = (b-a).cross(d-a)
+	i, j = ((0,1) if abs(normal.z) > .5*normal.length else
+		(0 if abs(normal.y)>abs(normal.x) else 1, 2))
+	uv.extend((p[i]/scales[m], p[j]/scales[m]) for p in points)
+
+
+# Street-facing sections with the hidden back omitted.
+def panel(m, l, r, bottom, top, front, back=None):
+	a,b,c1,d = [point(x,front,z) for x,z in ((l,bottom),(r,bottom),(r,top),(l,top))]
+	face(m,a,b,c1,d)
+	if back is None:
+		return
+	e,f,h,k = [point(x,back,z) for x,z in ((l,bottom),(r,bottom),(r,top),(l,top))]
+	face(m,a,d,k,e)
+	face(m,b,f,h,c1)
+	face(m,d,c1,h,k)
+	face(m,a,e,f,b)
+
+
+def lamp(x,y,z):
+	for radius,lo,hi,m in [(.17,0,.48,iron),(.085,.48,z,iron),(.23,z,z+.12,iron),
+			(.19,z+.12,z+.56,gold),(.26,z+.56,z+.65,iron),(.09,z+.65,z+.79,iron)]:
+		if z < 1 and lo >= z:
+			break
+		ring = [complex(x,y)+radius*complex(cos(i*pi/4),sin(i*pi/4)) for i in range(8)]
+		for a,b in zip(ring,ring[1:]+ring[:1]):
+			face(m, *[point(p.real,p.imag,t) for p,t in [(a,lo),(b,lo),(b,hi),(a,hi)]])
+		face(m, *[point(p.real,p.imag,hi) for p in ring])
+
+
+def sign(x, name):
+	panel(iron,x-.05,x+.05,3.81,3.9,-1.65,0)
+	panel(gold,x-.07,x+.07,2.99,3.8,-1.52,-.16)
+	for side in (-1,1):
+		# The blade is visible from either approach.
+		a,b = (-1.48,-.2) if side > 0 else (-.2,-1.48)
+		face(iron, *[point(x+side*.075,y,z) for y,z in [(a,3.04),(b,3.04),(b,3.75),(a,3.75)]])
+		font = bpy.data.curves.new(name,'FONT')
+		font.body = name
+		font.size = .32
+		font.align_x = font.align_y = 'CENTER'
+		font.materials.append(materials[gold])
+		obj = bpy.data.objects.new(name,font)
+		scene.collection.objects.link(obj)
+		obj.location = point(x+side*.08,-.84,3.39)
+		obj.rotation_euler = (pi/2,0,atan2(axis.imag,axis.real)+side*pi/2)
+
+
+def window(x, width, bottom, top, m, rise):
+	l,r = x-width/2,x+width/2
+	panel(glass,l,r,bottom,top+rise,.25)
+	panel(iron,x-.034,x+.034,bottom,top+rise,.19,.25)
+	panel(iron,l,r,top-.55,top-.48,.18,.25)
+	panel(stone,l-.14,r+.14,bottom-.16,bottom,-.16,.26)
+	# Segmental head, soffit and raised voussoir band.
+	for i in range(6):
+		a,b = l+width*i/6,l+width*(i+1)/6
+		u,v = [top+rise*(1-(2*(q-x)/width)**2) for q in (a,b)]
+		def strip(mat,y,z,Y,Z):
+			face(mat,point(a,y,u+z),point(b,y,v+z),point(b,Y,v+Z),point(a,Y,u+Z))
+		strip(stone,-.07,0,-.07,.19)
+		strip(stone,.26,0,-.07,0)
+		face(m,point(a,0,u+.19),point(b,0,v+.19),point(b,0,top+rise+.24),point(a,0,top+rise+.24))
+
+
+def facade(length, height, k):
+	m, trim = brick[k%4], wood[k%3]
+	count = max(2,round(length/(2.65+.31*(k%3))))
+	w = length/count
+	floors = min(5,max(2,round((height-4.8)/3.65)))
+	step = (height-4.75)/floors
+	panel(m,0,length,4.1,height,.31)
+	panel(trim,0,length,-1,4.1,.72)
+	for i in range(count):
+		a,b,x = i*w,(i+1)*w,(i+.5)*w
+		door = i%4 == 1
+		depth = .61 if door else .15
+		panel(glass,a,b,.25,3.65,depth)
+		panel(trim,a,b,-1,.38 if door else .81,depth-.09,depth)
+		panel(trim,a,b,2.75,2.89,depth-.09,depth)
+		for q in (x-w*.25,x,x+w*.25):
+			panel(trim,q-.04,q+.04,.38 if door or q==x else 2.89,3.68,depth-.08,depth)
+		panel(trim,a,a+.24,-1,4,-.12,.72)
+		panel(stone,a,a+.3,-1,.63,-.16,.74)
+		width = w*(.53+.055*(k%3))
+		l,r = x-width/2,x+width/2
+		panel(m,a,l,4.1,height,0,.3)
+		panel(m,r,b,4.1,height,0,.3)
+		if i%2 == 0 or k%2:
+			panel(m,a,a+.34,4.12,height,-.15,0)
+			panel(stone,a,a+.41,height-.74,height-.44,-.26,0)
+		for j in range(floors):
+			z = 4.1+j*step
+			rise = min(.22+.12*(k%3),step*.13)
+			panel(m,l,r,z,z+.56,0)
+			window(x,width,z+.56,z+step-rise-.24,m,rise)
+		if k%3 != 1 and i%3 == 0:
+			face(canvas, point(a,-1.6,2.88),point(b,-1.6,2.88),point(b,0,3.52),point(a,0,3.52))
+			panel(canvas,a,b,2.65,2.88,-1.6)
+			panel(gold,a,b,2.66,2.7,-1.61)
+	panel(trim,length-.18,length,-1,4,-.12,.72)
+	panel(trim,0,length,3.6,4.1,-.15,.72)
+	panel(stone,0,length,4.05,4.24,-.31,.4)
+	panel(m,0,length,height-.65,height+.28,-.015,.42)
+	for j in range(int(length/.56)):
+		panel(m,j*.56,j*.56+.27,height-.51,height-.2,-.34,0)
+	for z,d in [(-.22,.4),(-.1,.55+.1*(k%3)),(.25,.21)]:
+		panel(stone if k%2 else trim,0,length,height+z,height+z+.13,-d,.46)
+	if k%2:
+		sign(w, ['LOAM','TIDE','ROOK','FELL','MICA','WISP','BAY','OAR'][k//2])
+	panel(iron,length-.55,length-.47,3.25,3.34,-.94,0)
+	panel(gold,length-.62,length-.4,2.94,3.25,-.94,-.72)
+	if k in (0,6):
+		for j in range(1,floors):
+			z = 4.42+j*step
+			panel(iron,.4,4.4,z,z+.1,-1.4,0)
+			panel(iron,.4,4.4,z+1,z+1.08,-1.4,-1.32)
+			for t in range(17):
+				x = .4+t*.25
+				panel(iron,x,x+.035,z,z+1,-1.4)
+			for x in (.6,1.26):
+				panel(iron,x,x+.06,z-step,z,-1.25,-1.19)
+			for t in range(12):
+				panel(iron,.6,1.3,z-step*t/12,z-step*t/12+.04,-1.25)
+
+
+# Only edges on the two building lines, parallel to the block and inside the intersections.
+fronts = {}
+exclude = []
+for index,(ring,base,top,*_) in enumerate(city['buildings']):
+	if base:
+		continue
+	p = [local(e/10,n/10) for e,n in zip(ring[::2],ring[1::2])]
+	for a,b in zip(p,p[1:]+p[:1]):
+		if not all(5 < q.real < 176 and 8 < abs(q.imag) < 12 for q in (a,b)):
+			continue
+		if abs(a.real-b.real)<4 or abs(a.imag-b.imag)>.6:
+			continue
+		exclude.append(index)
+		fronts[tuple(p)] = max(fronts.get(tuple(p),(0,)), (top/10,a,b))
+		break
+
+print('Replacing',exclude,flush=True)
+for k,(p,(height,a,b)) in enumerate(fronts.items()):
+	level = ground((a+b)/2)
+	if (b-a).real*a.imag < 0:
+		a,b = b,a
+	origin, axis = a,(b-a)/abs(b-a)
+	facade(abs(b-a),height,k)
+	for u,v in zip(p,p[1:]+p[:1]):
+		if {u,v} != {a,b}:
+			face(brick[k%4], *[(q.real,q.imag,level+z) for q,z in [(u,-2),(v,-2),(v,height),(u,height)]])
+	face(walk,*[(q.real,q.imag,level+height) for q in reversed(p)])
+
+origin, axis, level = 0j, 1+0j, 0
+for i in range(181):
+	def road(x,y,h):
+		return (x,y,ground(x)+h)
+	def ribbon(m,y,z,Y,Z):
+		face(m,road(i,y,z),road(i+1,y,z),road(i+1,Y,Z),road(i,Y,Z))
+	ribbon(pave,-3.55,.31,3.55,.31)
+	if 6 <= i < 175:
+		for side in (-1,1):
+			if side < 0 and 43 <= i < 54:
+				continue
+			ribbon(stone,side*3.55,.27,side*3.55,.45)
+			ribbon(stone,side*3.55,.45,side*3.9,.45)
+			ribbon(walk,side*3.9,.44,10.85 if side>0 else -9.35,.44)
+			if i%20 in (9,13,17):
+				level = ground(i)+.44
+				lamp(i,side*4.35,3.58 if i%20==13 else .85)
+				level = 0
+
+mesh = bpy.data.meshes.new('Water Street')
+mesh.from_pydata(verts,[],faces)
+for m in materials:
+	mesh.materials.append(m)
+mesh.polygons.foreach_set('material_index',np.array(slots,dtype='i'))
+mesh.uv_layers.new().data.foreach_set('uv',np.array(uv,dtype='f').ravel())
+block = bpy.data.objects.new(mesh.name,mesh)
+scene.collection.objects.link(block)
+block['replaces'] = exclude
+parent = bpy.data.objects.new('Gastown',None)
+for obj in list(scene.objects):
+	obj.parent = parent
+scene.collection.objects.link(parent)
+parent.rotation_euler.z = pi+angle
+parent.location = (819.7,2021.6,0)
+bpy.ops.export_scene.gltf(filepath=str(root/'kit/hero-gastown.glb'),export_extras=True,
+	export_image_format='JPEG',export_jpeg_quality=87)
+
+if len(sys.argv)>1:
+	parent.rotation_euler.z = 0
+	parent.location = (0,0,0)
+	scene.render.engine = 'CYCLES'
+	scene.cycles.samples = 4
+	scene.cycles.use_denoising = True
+	scene.render.resolution_x, scene.render.resolution_y = 1600,900
+	scene.world = bpy.data.worlds.new('Sky')
+	scene.world.use_nodes = True
+	background = scene.world.node_tree.nodes.get("Background")
+	background.inputs[0].default_value = (.54,.73,1,1)
+	background.inputs[1].default_value = 1.25
+	bpy.ops.object.light_add(type='SUN')
+	sun = bpy.context.object
+	sun.data.energy = 4
+	sun.rotation_euler = (.48,-.6,-.42)
+	bpy.ops.object.camera_add()
+	camera = scene.camera = bpy.context.object
+	camera.data.lens = 22
+	for i,(eye,target) in enumerate([((7,-1,7.8),(43,3,11)),((41,-3,8.2),(26,10,11.6))],1):
+		camera.location = eye
+		camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
+		scene.render.filepath = str(Path(sys.argv[1])/f'hero-preview-{i}.png')
+		bpy.ops.render.render(write_still=True)

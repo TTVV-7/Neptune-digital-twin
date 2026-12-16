@@ -212,7 +212,7 @@ export function groundHeight( ground, east, north ) {
 
 }
 
-export function buildCity( city, { trees = true } = {} ) {
+export function buildCity( city, { trees = true, exclude } = {} ) {
 
 	const group = new Group();
 	group.name = city.name;
@@ -231,7 +231,7 @@ export function buildCity( city, { trees = true } = {} ) {
 
 	colliders.add( buildGround( ground ) );
 	buildRoads( city, colliders, group, at );
-	buildBuildings( city, colliders, at );
+	buildBuildings( city, colliders, at, exclude );
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
@@ -749,7 +749,7 @@ function convexHull( points ) {
 
 }
 
-function buildBuildings( city, colliders, at ) {
+function buildBuildings( city, colliders, at, exclude ) {
 
 	const styles = city.styles ?? [];
 	const style = name => Math.max( 0, styles.indexOf( name ) );
@@ -759,8 +759,9 @@ function buildBuildings( city, colliders, at ) {
 	const tint = new Color(), roofTint = new Color(), edge = new Color();
 	const houses = new Set( [ 'house_siding', 'house_stucco', 'shed' ].map( style ) );
 	let seed = 0;
-	for ( const [ ring, base10, top10, colour, styleIndex = 0, roof = 0 ] of city.buildings ) {
+	for ( const [ index, [ ring, base10, top10, colour, styleIndex = 0, roof = 0 ] ] of city.buildings.entries() ) {
 
+		if ( exclude?.has( index ) ) continue;
 		const p = inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
 		if ( p.length < 3 ) continue;
 		seed ++;

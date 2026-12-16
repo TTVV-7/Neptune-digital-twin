@@ -6,6 +6,7 @@ import { Driver } from '../../drive.js';
 import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
+import { loadHero } from './hero.js';
 import { buildCity, loadCity, roadGrid, roadIndex } from './build.js';
 import { buildProps, loadProps } from './props.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -120,7 +121,9 @@ async function openCity( id ) {
 
 		// ?trees=0 leaves the parks' trees out (a slow computer, and the tests).
 		const trees = new URLSearchParams( location.search ).get( 'trees' ) !== '0';
-		const built = buildCity( data );
+		const hero = await loadHero( data, shadows );
+		const built = buildCity( data, { exclude: hero?.exclude } );
+		if ( hero ) built.colliders.add( hero.scene );
 		if ( shadows ) built.group.traverse( o => {
 
 			if ( o.isMesh ) o.receiveShadow = true;
