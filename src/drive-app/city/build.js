@@ -20,6 +20,7 @@ import {
 	SRGBColorSpace,
 	TextureLoader,
 	Vector2,
+	Vector3,
 } from 'three';
 
 // A city drive's city (scripts/make-city.py's files) built in the page: the ground from its
@@ -34,7 +35,9 @@ import {
 
 // Over the ground (m): the ground is drawn as flat triangles between its grid's points, and the
 // streets follow it more finely, so they sit a little clear of it.
-const LIFT = { path: 0.12, minor: 0.18, major: 0.24 };
+const LIFT = { path: 0.12, walk: 0.15, minor: 0.18, major: 0.24 };
+// How far sidewalks reach past a street's edge (m).
+const SIDEWALK = 2.5;
 // Streets are draped over the ground at least this often (m).
 const DRAPE = 5;
 const KIND_COLOURS = { land: 0xb7b2a6, sea: 0x4f6f7c, green: 0x7fa86a, sand: 0xe3d3a6, lake: 0x4d86ab };
@@ -273,9 +276,43 @@ function buildGround( ground ) {
 	geometry.computeVertexNormals();
 	geometry.computeBoundingBox();
 	geometry.computeBoundingSphere();
-	const mesh = new Mesh( geometry, new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } ) );
+	const mesh = new Mesh( geometry, groundMaterial( palette[ names.indexOf( 'land' ) ] ?? palette[ 0 ] ) );
 	mesh.name = 'land';
 	return mesh;
+
+}
+
+// The ground's material: its kinds' colours, with plain land broken into lawns and paving in
+// patches a few tens of metres across (from a value noise of where it is), and a little grain over
+// everything so wide flat areas don't read as one flat colour.
+function groundMaterial( land ) {
+
+	const material = new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } );
+	material.onBeforeCompile = shader => {
+
+		shader.uniforms.landColour = { value: new Vector3( land.r, land.g, land.b ) };
+		shader.vertexShader = shader.vertexShader
+			.replace( '#include <common>', '#include <common>\nvarying vec2 vGround;' )
+			.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvGround = ( modelMatrix * vec4( position, 1.0 ) ).xz;' );
+		shader.fragmentShader = shader.fragmentShader
+			.replace( '#include <common>', `#include <common>
+varying vec2 vGround;
+uniform vec3 landColour;
+float groundHash( vec2 p ) { p = mod( p, 289.0 ); return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+float groundNoise( vec2 p ) {
+	vec2 i = floor( p ), f = fract( p );
+	f = f * f * ( 3.0 - 2.0 * f );
+	return mix( mix( groundHash( i ), groundHash( i + vec2( 1, 0 ) ), f.x ), mix( groundHash( i + vec2( 0, 1 ) ), groundHash( i + vec2( 1, 1 ) ), f.x ), f.y );
+}` )
+			.replace( '#include <color_fragment>', `#include <color_fragment>
+float isLand = 1.0 - smoothstep( 0.02, 0.06, distance( diffuseColor.rgb, landColour ) );
+float patches = groundNoise( vGround / 38.0 ) * 0.65 + groundNoise( vGround / 11.0 ) * 0.35;
+vec3 lawn = vec3( 0.14, 0.21, 0.09 ) * ( 0.85 + 0.3 * groundNoise( vGround / 4.0 ) ), paving = vec3( 0.42, 0.41, 0.38 );
+diffuseColor.rgb = mix( diffuseColor.rgb, mix( paving, lawn, smoothstep( 0.47, 0.51, patches ) ), isLand );
+diffuseColor.rgb *= 0.93 + 0.14 * groundNoise( vGround / 2.5 );` );
+
+	};
+	return material;
 
 }
 
@@ -285,6 +322,9 @@ function buildRoads( city, colliders, group, at ) {
 
 	const roads = new Builder( { uv: true } );
 	const paths = new Builder();
+	// Sidewalks: a pale strip 2.5 m wider each side under streets (not alleys, paths or bridges),
+	// just under the lowest street so every street crossing one shows on top.
+	const walks = new Builder();
 	const decks = new Builder();
 	const lines = { yellow: new Builder(), white: new Builder() };
 	for ( const [ line, width, kind, heights ] of city.roads ) {
@@ -309,6 +349,7 @@ function buildRoads( city, colliders, group, at ) {
 
 		} );
 		const target = kind === 'path' ? paths : roads;
+		const walk = kind !== 'path' && ! heights && width >= 6 ? ( half + SIDEWALK ) / half : 0;
 		let along = 0;
 		for ( let i = 0; i < p.length - 1; i ++ ) {
 
@@ -319,6 +360,14 @@ function buildRoads( city, colliders, group, at ) {
 			const corners = [ [ - la.x, h( i ), la.y ], [ - ra.x, h( i ), ra.y ], [ - rb.x, h( i + 1 ), rb.y ], [ - lb.x, h( i + 1 ), lb.y ] ];
 			const tile = 6;
 			target.quad( ...corners, target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
+			if ( walk ) {
+
+				const wa = sides[ i ].clone().multiplyScalar( walk ), wb = sides[ i + 1 ].clone().multiplyScalar( walk );
+				const ya = level[ i ] + LIFT.walk, yb = level[ i + 1 ] + LIFT.walk;
+				const l0 = a.clone().add( wa ), r0 = a.clone().sub( wa ), l1 = b.clone().add( wb ), r1 = b.clone().sub( wb );
+				walks.quad( [ - l0.x, ya, l0.y ], [ - r0.x, ya, r0.y ], [ - r1.x, yb, r1.y ], [ - l1.x, yb, l1.y ] );
+
+			}
 			if ( heights ) {
 
 				// The deck's sides and underside, a metre deep.
@@ -360,6 +409,7 @@ function buildRoads( city, colliders, group, at ) {
 	const asphalt = asphaltTexture();
 	colliders.add( Object.assign( roads.mesh( new MeshLambertMaterial( { map: asphalt, side: DoubleSide } ) ), { name: 'roads' } ) );
 	colliders.add( paths.mesh( new MeshLambertMaterial( { color: 0xd8d0bd, side: DoubleSide } ) ) );
+	colliders.add( Object.assign( walks.mesh( new MeshLambertMaterial( { color: 0xcac6bc, side: DoubleSide } ) ), { name: 'sidewalks' } ) );
 	colliders.add( Object.assign( decks.mesh( new MeshLambertMaterial( { color: 0x9a9c9e, side: DoubleSide } ) ), { name: 'bridges' } ) );
 	group.add( lines.yellow.mesh( new MeshLambertMaterial( { color: 0xe8c547, side: DoubleSide } ) ) );
 	group.add( lines.white.mesh( new MeshLambertMaterial( { color: 0xf1f1ec, side: DoubleSide } ) ) );

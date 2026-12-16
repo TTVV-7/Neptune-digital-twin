@@ -8,6 +8,7 @@ import { createDriveHud } from '../../drive-hud.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
 import { buildCity, loadCity, roadGrid, roadIndex } from './build.js';
 import { buildProps, loadProps } from './props.js';
+import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
@@ -115,6 +116,18 @@ async function openCity( id ) {
 		} catch ( err ) {
 
 			console.warn( 'City Drive: no trees or street things', err );
+
+		}
+
+		// The landmarks (Blender's models), solid like the buildings.
+		try {
+
+			built.colliders.add( buildLandmarks( data, await loadLandmarks(), { at: built.heightAt } ) );
+			useFastRaycast( built.colliders );
+
+		} catch ( err ) {
+
+			console.warn( 'City Drive: no landmarks', err );
 
 		}
 

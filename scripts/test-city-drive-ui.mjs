@@ -101,9 +101,11 @@ test( 'a ride is put down on a street and drives along it', async () => {
 	assert.ok( Math.abs( start.y - start.ground ) < 0.5, `on the street, not under or over it (${ start.y.toFixed( 2 ) } m, the street at ${ start.ground?.toFixed( 2 ) } m)` );
 	// Robson Street is on the downtown ridge, well above the sea: the ground's heights are in.
 	assert.ok( start.terrain > 15, `the ground has its real height there (${ start.terrain.toFixed( 1 ) } m above sea level)` );
-	// Held down till it's gone 20 m (software rendering can be slow, so by distance, not time).
+	// Held down till it's gone 20 m (software rendering can be slow, so by distance, not time: the
+	// Blender-kit buildings draw at under a frame a second in SwiftShader, and each frame steps the
+	// ride at most 0.1 s, so allow it three minutes).
 	await page.keyboard.down( 'KeyW' );
-	const went = await page.waitForFunction( ( { east, north } ) => Math.hypot( window.cityDrive.driver.east - east, window.cityDrive.driver.north - north ) > 20, start, { timeout: 60000 } ).then( () => true, () => false );
+	const went = await page.waitForFunction( ( { east, north } ) => Math.hypot( window.cityDrive.driver.east - east, window.cityDrive.driver.north - north ) > 20, start, { timeout: 180000 } ).then( () => true, () => false );
 	await shot( 'city-driving' );
 	await page.keyboard.up( 'KeyW' );
 	const end = await where();
