@@ -124,6 +124,22 @@ class Reader( osmium.SimpleHandler ):
 		self.water = []
 		self.green = []
 		self.sand = []
+		self.props = defaultdict( list )  # kind: [ ( x, y ), ... ]
+
+	def node( self, n ):
+
+		t = n.tags
+		if not len( t ):
+			return
+		kind = prop_kind( t )
+		if not kind:
+			return
+		try:
+			lat, lon = n.location.lat, n.location.lon
+		except osmium.InvalidLocationError:
+			return
+		if self.inside( lat, lon, 0 ):
+			self.props[ kind ].append( self.project( lat, lon ) )
 
 	def inside( self, lat, lon, margin = 0.002 ):
 
@@ -191,6 +207,178 @@ class Reader( osmium.SimpleHandler ):
 				self.sand.append( polygon )
 			else:
 				self.green.append( polygon )
+
+
+# Street things drawn from OSM's points (kind: what tags make one).
+def prop_kind( t ):
+
+	if t.get( 'natural' ) == 'tree':
+		return 'tree'
+	highway = t.get( 'highway' )
+	if highway == 'street_lamp':
+		return 'lamp'
+	if highway == 'traffic_signals':
+		return 'signal'
+	if highway == 'bus_stop':
+		return 'stop'
+	if t.get( 'amenity' ) == 'bench' or t.get( 'leisure' ) == 'picnic_table':
+		return 'bench'
+	if t.get( 'emergency' ) == 'fire_hydrant' or t.get( 'amenity' ) == 'fire_hydrant':
+		return 'hydrant'
+	return None
+
+
+# How each building's walls look: rows of the facade kit (scripts/blender/city-kit.py), by name.
+STYLES = [
+	'glass_teal', 'glass_blue', 'glass_dark', 'balcony_tower', 'concrete_office', 'stucco_apartments',
+	'brick_red', 'brick_brown', 'shopfront', 'house_siding', 'house_stucco', 'industrial', 'civic', 'shed',
+]
+STYLE = { name: i for i, name in enumerate( STYLES ) }
+# Wall colours (tinting the kit's light walls) by style; glass and brick keep their own.
+TINTS = {
+	'house_siding': [ '#f1efe8', '#d9dcd6', '#9fb0b8', '#7d8f86', '#c9c09a', '#3f4f5f', '#b9a58a', '#e6dcc4', '#8a6f5a', '#5d6b74' ],
+	'house_stucco': [ '#efe8da', '#e4dccb', '#d8d4cc', '#f3efe6', '#cfc3ad' ],
+	'stucco_apartments': [ '#efe9dc', '#e2dccf', '#d9d3c6', '#f2efe8', '#cdbfa8', '#bfc5c6' ],
+	'concrete_office': [ '#d6d4cf', '#c8c6c1', '#bdbab3', '#e0ddd6', '#aeb0b0' ],
+	'shopfront': [ '#e9e2d3', '#c7b9a0', '#9fb1ad', '#d8c3a5', '#b8846e', '#efece6', '#7f8c8d' ],
+	'civic': [ '#d9cfbd', '#cbbfa8', '#e3dccd' ],
+	'industrial': [ '#b9bdbf', '#9ea7a9', '#c4c0b6', '#7f8c8a' ],
+	'shed': [ '#d8d2c4', '#a99b86', '#b8c0bf', '#8c7462' ],
+	'balcony_tower': [ '#f2f2ef', '#e6e7e4', '#d9dcdc' ],
+}
+ROOF_TINTS = [ '#4a4d52', '#3d3f43', '#5a554f', '#6b5a4c', '#3f4a45', '#7a4a3a', '#55595e' ]
+HOUSES = { 'house', 'detached', 'semidetached_house', 'terrace', 'townhouse', 'bungalow', 'cabin', 'houseboat', 'static_caravan', 'farm' }
+SHEDS = { 'garage', 'garages', 'shed', 'carport', 'hut', 'kiosk', 'greenhouse', 'service', 'storage_tank', 'container', 'barn', 'farm_auxiliary' }
+INDUSTRY = { 'industrial', 'warehouse', 'hangar', 'manufacture', 'boathouse', 'parking', 'transportation' }
+CIVIC = { 'church', 'school', 'civic', 'university', 'college', 'hospital', 'public', 'government', 'train_station', 'museum', 'cathedral', 'chapel', 'fire_station', 'library' }
+# Old brick districts: Gastown, Chinatown, Yaletown ( south, west, north, east ).
+BRICK_AREAS = [ ( 49.2815, -123.1125, 49.2862, -123.0990 ), ( 49.2778, -123.1065, 49.2815, -123.0950 ), ( 49.2722, -123.1250, 49.2792, -123.1150 ) ]
+ROOF_SHAPES = { 'gabled': 'gabled', 'hipped': 'hipped', 'half-hipped': 'hipped', 'pyramidal': 'pyramidal', 'side_hipped': 'hipped',
+	'saltbox': 'gabled', 'gambrel': 'gabled', 'mansard': 'hipped', 'skillion': 'skillion', 'dome': 'dome', 'onion': 'dome', 'round': 'dome',
+	'crosspitched': 'hipped', 'quadruple_saltbox': 'hipped' }
+# Buildings drawn as their own models (src/drive-app/city/landmarks.js), by their OSM name.
+LANDMARKS = { 'Harbour Centre': 'harbour-centre', 'Canada Place': 'canada-place', 'Science World': 'science-world', 'BC Place': 'bc-place' }
+
+
+def style_of( tags, top, area, latlon, seed ):
+
+	"""The facade kit's style for a building, from what it is, its material, how tall and where."""
+	kind = tags.get( 'building' ) or tags.get( 'building:part' ) or 'yes'
+	if kind == 'yes' and tags.get( 'building:part' ):
+		kind = tags.get( 'building:part' )
+	material = ( tags.get( 'building:material' ) or tags.get( 'building:facade:material' ) or '' ).lower()
+	h = zlib.crc32( str( seed ).encode() )
+	lat, lon = latlon
+	old = any( s < lat < n and w < lon < e for s, w, n, e in BRICK_AREAS )
+	if kind in SHEDS:
+		return 'shed'
+	if kind in HOUSES or ( kind in ( 'residential', 'yes' ) and top <= 11 and area < 260 ):
+		return 'house_stucco' if h % 10 < 3 else 'house_siding'
+	if material == 'brick':
+		return 'brick_brown' if h % 3 == 0 else 'brick_red'
+	if material in ( 'glass', 'mirror' ):
+		return 'glass_dark' if h % 4 == 0 else 'glass_teal' if h % 2 else 'glass_blue'
+	if material in ( 'stone', 'sandstone', 'limestone', 'granite' ):
+		return 'civic'
+	if material in ( 'metal', 'steel' ):
+		return 'industrial'
+	if material == 'wood':
+		return 'house_siding'
+	if kind in CIVIC:
+		return 'civic'
+	if old and top < 32:
+		return 'brick_brown' if h % 3 == 0 else 'brick_red'
+	if kind in INDUSTRY:
+		return 'industrial'
+	if top >= 40:
+		if kind in ( 'office', 'commercial', 'hotel' ):
+			return [ 'glass_teal', 'glass_blue', 'glass_dark', 'glass_teal', 'glass_blue' ][ h % 5 ]
+		if kind in ( 'apartments', 'residential', 'dormitory' ):
+			return 'balcony_tower'
+		return [ 'balcony_tower', 'glass_teal', 'balcony_tower', 'glass_blue', 'balcony_tower', 'glass_dark' ][ h % 6 ]
+	if kind in ( 'retail', 'commercial', 'mixed_use', 'supermarket' ) and top <= 16:
+		return 'shopfront'
+	if kind in ( 'apartments', 'residential', 'dormitory', 'hotel' ):
+		return 'stucco_apartments' if top < 24 or h % 3 else 'balcony_tower'
+	if kind == 'office':
+		return 'concrete_office' if h % 2 else 'glass_blue'
+	if top <= 14:
+		return [ 'shopfront', 'stucco_apartments', 'concrete_office', 'shopfront' ][ h % 4 ]
+	return [ 'concrete_office', 'stucco_apartments', 'balcony_tower', 'glass_blue' ][ h % 4 ]
+
+
+def roof_of( tags, style, top, polygon, seed ):
+
+	"""0 for a flat roof, or [ shape, height (dm), colour ] for a pitched one."""
+	shape = ROOF_SHAPES.get( ( tags.get( 'roof:shape' ) or '' ).lower() )
+	h = zlib.crc32( str( seed ).encode() )
+	if not shape:
+		if style not in ( 'house_siding', 'house_stucco', 'shed' ) or tags.get( 'roof:shape' ) == 'flat':
+			return 0
+		if style == 'shed' and h % 3:
+			return 0
+		shape = 'hipped' if h % 20 < 9 else 'gabled'
+	rect = polygon.minimum_rotated_rectangle
+	xs = list( rect.exterior.coords )
+	sides = sorted( math.dist( xs[ i ], xs[ i + 1 ] ) for i in range( 2 ) )
+	if polygon.area < 0.72 * rect.area and shape not in ( 'dome', ):
+		return 0
+	height = number( tags.get( 'roof:height' ) )
+	if height is None:
+		height = { 'dome': sides[ 0 ] * 0.5, 'skillion': min( 2.5, sides[ 0 ] * 0.2 ) }.get( shape, min( 4.5, sides[ 0 ] * 0.34 ) )
+	height = min( height, top * 0.6 )
+	fill = colour( tags.get( 'roof:colour' ) ) or ROOF_TINTS[ h % len( ROOF_TINTS ) ]
+	return [ shape, round( height * 10 ), fill ]
+
+
+def landmark_out( lid, polygon ):
+
+	"""A landmark's place: its footprint's middle (m), the heading (degrees clockwise from north) of
+	its footprint's long side, its size along and across that, and the footprint itself (dm)."""
+	if isinstance( polygon, MultiPolygon ):
+		polygon = max( polygon.geoms, key = lambda g: g.area )
+	rect = list( polygon.minimum_rotated_rectangle.exterior.coords )
+	a, b, c = rect[ 0 ], rect[ 1 ], rect[ 2 ]
+	ab, bc = math.dist( a, b ), math.dist( b, c )
+	p, q = ( a, b ) if ab >= bc else ( b, c )
+	heading = math.degrees( math.atan2( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) ) % 180
+	middle = polygon.minimum_rotated_rectangle.centroid
+	return { 'id': lid, 'at': [ round( middle.x, 1 ), round( middle.y, 1 ) ], 'heading': round( heading, 1 ),
+		'size': [ round( max( ab, bc ), 1 ), round( min( ab, bc ), 1 ) ], 'ring': ring( polygon.simplify( 0.5 ).exterior.coords ) }
+
+
+# Bridges with their own deck heights (m over sea level at the middle) and models.
+TALL_BRIDGES = { 'Lions Gate Bridge': ( 'lions-gate', 61 ) }
+# Suspension bridges' real shapes, from the south end of their OSM way (m): where the towers stand,
+# the deck's height there and at the main span's middle, and where the suspended part ends (after
+# which the deck runs straight down to the way's north end, as the Lions Gate's viaduct does).
+SUSPENSION = { 'lions-gate': { 'towers': [ 187, 660 ], 'deck': [ ( 0, 57 ), ( 187, 61 ), ( 423, 64 ), ( 660, 61 ), ( 847, 56 ) ], 'tower_top': 111 } }
+
+
+def suspension_profile( spec, length, end_height ):
+
+	"""The deck's height (m) at a distance along a suspension bridge's way."""
+	points = spec[ 'deck' ] + [ ( length, end_height ) ]
+
+	def at( d ):
+
+		d = min( max( d, 0 ), length )
+		for ( d0, h0 ), ( d1, h1 ) in zip( points, points[ 1: ] ):
+			if d <= d1:
+				t = ( d - d0 ) / max( d1 - d0, 1e-6 )
+				return h0 + ( h1 - h0 ) * t
+		return points[ -1 ][ 1 ]
+
+	return at
+
+
+def densify( coords, step = 10 ):
+
+	out = [ coords[ 0 ] ]
+	for a, b in zip( coords, coords[ 1: ] ):
+		n = max( 1, math.ceil( math.dist( a, b ) / step ) )
+		out += [ ( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * k / n, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * k / n ) for k in range( 1, n + 1 ) ]
+	return out
 
 
 def height_of( tags ):
@@ -307,6 +495,11 @@ def bridge_heights( roads, ground_at ):
 					points.append( ( xy, max( 0, ground_at( *xy ) ) ) )
 		total = sum( LineString( roads[ i ][ 0 ] ).length for i in run )
 		top = max( 2.5, min( 28, total * 0.045 ) )
+		grade = 0.07
+		for i in run:
+			tall = TALL_BRIDGES.get( roads[ i ][ 1 ].get( 'name' ) )
+			if tall:
+				top, grade = tall[ 1 ], 0.055
 		for i in run:
 			out = []
 			for x, y in roads[ i ][ 0 ]:
@@ -317,7 +510,7 @@ def bridge_heights( roads, ground_at ):
 					base = ( g0 * d1 + g1 * d0 ) / ( d0 + d1 )
 				else:
 					base = near[ 0 ][ 1 ]
-				rise = min( top, near[ 0 ][ 0 ] * 0.07 )
+				rise = min( top, near[ 0 ][ 0 ] * grade )
 				out.append( round( max( base + rise, ground_at( x, y ) + 0.5 ) * 10 ) )
 			heights[ i ] = out
 	return heights
@@ -382,6 +575,10 @@ def main():
 
 		return ( math.radians( lon - lon0 ) * R * cos0, math.radians( lat - lat0 ) * R )
 
+	def unproject( x, y ):
+
+		return ( lat0 + math.degrees( y / R ), lon0 + math.degrees( x / ( R * cos0 ) ) )
+
 	x0, y0 = project( s, w )
 	x1, y1 = project( n, e )
 	frame = box( x0, y0, x1, y1 )
@@ -393,9 +590,19 @@ def main():
 	parts = [ b for b in reader.buildings if b[ 2 ] ]
 	tree = STRtree( [ p[ 0 ].representative_point() for p in parts ] ) if parts else None
 	buildings = []
+	landmarks = {}
+	for polygon, tags, is_part, osm_id in reader.buildings:
+		lid = LANDMARKS.get( tags.get( 'name' ) )
+		if lid and not is_part and polygon.intersects( frame ):
+			best = landmarks.get( lid )
+			if not best or polygon.area > best.area:
+				landmarks[ lid ] = polygon
+	taken = list( landmarks.values() )
 	for polygon, tags, is_part, osm_id in reader.buildings:
 		polygon = polygon.intersection( frame )
 		if polygon.is_empty:
+			continue
+		if any( t.contains( polygon.representative_point() ) for t in taken ):
 			continue
 		if not is_part and tree is not None and len( tree.query( polygon, predicate = 'contains' ) ) > 0:
 			continue
@@ -403,9 +610,14 @@ def main():
 		if not heights:
 			continue
 		base, top = heights
-		fill = colour( tags.get( 'building:colour' ) ) or pick( osm_id, TALL if top > 40 else LOW )
+		centre = polygon.representative_point()
+		latlon = unproject( centre.x, centre.y )
+		style = style_of( tags, top, polygon.area, latlon, osm_id )
+		tints = TINTS.get( style )
+		fill = colour( tags.get( 'building:colour' ) ) or ( tints[ zlib.crc32( str( osm_id ).encode() ) % len( tints ) ] if tints else pick( osm_id, TALL if top > 40 else LOW ) )
+		roof = roof_of( tags, style, top - base, polygon, osm_id ) if isinstance( polygon, Polygon ) else 0
 		for shape in polygon_out( polygon, 0.15 ):
-			buildings.append( [ shape[ 0 ], round( base * 10 ), round( top * 10 ), fill ] )
+			buildings.append( [ shape[ 0 ], round( base * 10 ), round( top * 10 ), fill, STYLE[ style ], roof ] )
 
 	land = land_of( reader.coast, frame )
 	sea = frame.difference( land )
@@ -439,7 +651,33 @@ def main():
 		return float( ( h[ r0, c0 ] * ( 1 - fc ) + h[ r0, c0 + 1 ] * fc ) * ( 1 - fr ) + ( h[ r0 + 1, c0 ] * ( 1 - fc ) + h[ r0 + 1, c0 + 1 ] * fc ) * fr )
 
 	heights = bridge_heights( reader.roads, ground_at )
+	# Suspension bridges: their decks (and the paths beside them) at their real heights.
+	bridges_out = []
+	for name, ( lid, _ ) in TALL_BRIDGES.items():
+		mains = [ i for i, r in enumerate( reader.roads ) if r[ 1 ].get( 'name' ) == name and i in heights ]
+		if not mains or lid not in SUSPENSION:
+			continue
+		merged = linemerge( [ LineString( reader.roads[ i ][ 0 ] ) for i in mains ] )
+		line = max( merged.geoms, key = lambda g: g.length ) if hasattr( merged, 'geoms' ) else merged
+		coords = list( line.coords )
+		if coords[ 0 ][ 1 ] > coords[ -1 ][ 1 ]:
+			line = LineString( coords[ ::-1 ] )
+		length = line.length
+		end = line.coords[ -1 ]
+		profile = suspension_profile( SUSPENSION[ lid ], length, max( 0, ground_at( *end ) ) + 0.5 )
+		for i in list( heights ):
+			coords, tags, way, a, b = reader.roads[ i ]
+			if not all( line.distance( Point( p ) ) < 18 for p in coords ):
+				continue
+			coords = densify( coords )
+			reader.roads[ i ] = ( coords, tags, way, a, b )
+			heights[ i ] = [ round( profile( line.project( Point( p ) ) ) * 10 ) for p in coords ]
+		spec = SUSPENSION[ lid ]
+		bridges_out.append( { 'id': lid, 'name': name, 'line': [ round( v, 1 ) for p in ( line.coords[ 0 ], line.coords[ -1 ] ) for v in p ],
+			'length': round( length, 1 ), 'towers': spec[ 'towers' ], 'tower_top': spec[ 'tower_top' ],
+			'deck': [ [ d, round( profile( d ), 1 ) ] for d in range( 0, int( length ) + 1, 10 ) ] } )
 	roads = []
+	named_roads = defaultdict( list )
 	for i, ( coords, tags, way, a, b ) in enumerate( reader.roads ):
 		kind = tags[ 'highway' ]
 		width = PATHS.get( kind ) or ROADS[ kind ]
@@ -462,6 +700,9 @@ def main():
 			road = [ flat, round( width * 10 ) / 10, cls ]
 			if i in heights:
 				road.append( heights[ i ] )
+				tall = TALL_BRIDGES.get( tags.get( 'name' ) )
+				if tall:
+					named_roads[ tall[ 0 ] ].append( len( roads ) )
 			roads.append( road )
 
 	starts = []
@@ -496,8 +737,13 @@ def main():
 		'size': [ round( x1 - x0 ), round( y1 - y0 ) ],
 		'starts': starts,
 		'ground': { 'file': ground_file, 'columns': columns, 'rows': rows, 'spacing': spacing, 'west': round( x0g, 1 ), 'north': round( y1g, 1 ), 'kinds': KINDS },
+		'styles': STYLES,
 		'buildings': buildings,
 		'roads': roads,
+		'landmarks': [ landmark_out( lid, p ) for lid, p in sorted( landmarks.items() ) ],
+		'props': { kind: [ v for x, y in spots if frame.contains( Point( x, y ) ) for v in ( round( x * 10 ), round( y * 10 ) ) ] for kind, spots in sorted( reader.props.items() ) },
+		'named_roads': named_roads,
+		'bridges': bridges_out,
 	}
 	out = args.out or f'drive/public/cities/{ args.id }.json'
 	with open( out, 'w' ) as f:

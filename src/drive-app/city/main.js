@@ -1,11 +1,13 @@
-import { Color, Fog, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Color, Fog, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
 import { Driver } from '../../drive.js';
 import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
-import { buildCity, loadCity } from './build.js';
+import { buildCity, loadCity, roadGrid, roadIndex } from './build.js';
+import { buildProps, loadProps } from './props.js';
 import { CITIES } from './cities.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
@@ -20,13 +22,20 @@ const SKY = new Color( 0xbcd6ea );
 const renderer = new WebGLRenderer( { antialias: true, logarithmicDepthBuffer: true } );
 renderer.setPixelRatio( Math.min( window.devicePixelRatio, 2 ) );
 renderer.setSize( window.innerWidth, window.innerHeight );
+renderer.toneMapping = ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 $( 'app' ).append( renderer.domElement );
 
 const scene = new Scene();
 scene.background = SKY;
 scene.fog = new Fog( SKY, 800, 6500 );
-addLights( scene );
+const lights = addLights( scene );
+lights.hemisphere.intensity = 0.9;
+lights.sun.intensity = 2.6;
 scene.background = SKY;
+// The sky the glass towers (and everything else a little) reflect.
+scene.environment = skyEnvironment( renderer );
+scene.environmentIntensity = 0.55;
 const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, 0.5, 30000 );
 camera.position.set( 0, 400, 600 );
 camera.lookAt( 0, 0, 0 );
@@ -92,9 +101,23 @@ async function openCity( id ) {
 		}
 
 		// ?trees=0 leaves the parks' trees out (a slow computer, and the tests).
-		const built = buildCity( data, { trees: new URLSearchParams( location.search ).get( 'trees' ) !== '0' } );
+		const trees = new URLSearchParams( location.search ).get( 'trees' ) !== '0';
+		const built = buildCity( data );
 		useFastRaycast( built.colliders );
 		scene.add( built.group );
+		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
+		try {
+
+			const props = buildProps( data, await loadProps(), { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), trees } );
+			built.group.add( props.group );
+			built.props = props;
+
+		} catch ( err ) {
+
+			console.warn( 'City Drive: no trees or street things', err );
+
+		}
+
 		city = { spec, data, ...built };
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
@@ -168,6 +191,7 @@ renderer.setAnimationLoop( time => {
 	const dt = Math.min( timer.getDelta(), 0.1 );
 	if ( driver.active ) driver.update( dt );
 	models.update( dt );
+	city?.props?.update( camera );
 	renderer.render( scene, camera );
 
 } );
