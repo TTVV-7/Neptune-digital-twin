@@ -49,6 +49,9 @@ const DEMO = 3;
 // The preview's camera: its field of view (°) and how far it looks down on the ride.
 const FOV = 30;
 const ELEVATION = 0.32;
+// The "You" tab's character is framed as a small car would be (the radius, m, framed round it), so
+// it stands on the turntable at a person's size beside the rides, not blown up to fill it as a truck does.
+const PERSON_FRAME = 1.8;
 
 const PARTS = [
 	{ part: 'colour', title: 'Body colour', list: SWATCHES, kind: 'swatch', paint: true },
@@ -998,10 +1001,10 @@ function createPreview( canvas, models, getVehicle, onPaintable, effects ) {
 		if ( ! model ) return;
 		const radius = sphere.radius;
 		const fit = Math.max( radius / Math.sin( FOV / 2 * MathUtils.DEG2RAD ), radius / Math.sin( Math.atan( Math.tan( FOV / 2 * MathUtils.DEG2RAD ) * camera.aspect ) ) );
-		// (A figure is tall: aimed at its middle, a little further back, so its head's in.)
+		// (A figure is tall: aimed at its middle, so its head's in.)
 		const tall = model.userData.character;
 		target.set( 0, sphere.center.y * ( tall ? 1 : 0.8 ), 0 );
-		camera.position.set( 0, Math.sin( ELEVATION ), Math.cos( ELEVATION ) ).multiplyScalar( fit * ( tall ? 1.15 : 1 ) ).add( target );
+		camera.position.set( 0, Math.sin( ELEVATION ), Math.cos( ELEVATION ) ).multiplyScalar( fit ).add( target );
 		camera.near = fit / 50;
 		camera.far = fit * 10;
 		camera.lookAt( target );
@@ -1109,6 +1112,7 @@ function createPreview( canvas, models, getVehicle, onPaintable, effects ) {
 		model.updateMatrixWorld( true );
 		box.setFromObject( model );
 		box.getBoundingSphere( sphere );
+		if ( model.userData.character ) sphere.radius = Math.max( sphere.radius, PERSON_FRAME );
 		fx?.dispose();
 		fx = null;
 		fxKey = '';
