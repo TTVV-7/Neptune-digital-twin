@@ -17,12 +17,20 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // cables hanging between them and the anchorages, the hangers down to the deck and the deck's
 // stiffening girders. Everything here is solid: drive onto Canada Place's roof, into a tower.
 
-const URL = '/cities/kit/landmarks.glb';
+// Blender's landmarks, and the ones made with hi3D (from our own prompts and pictures, shrunk by
+// scripts/blender/hi3d-prop.py), each file's nodes by name.
+const URLS = [ '/cities/kit/landmarks.glb', '/cities/kit/steam-clock.glb' ];
 let loading = null;
 
 export function loadLandmarks() {
 
-	loading ??= new GLTFLoader().loadAsync( URL ).then( gltf => Object.fromEntries( gltf.scene.children.map( node => [ node.name, node ] ) ) );
+	const loader = new GLTFLoader();
+	loading ??= Promise.all( URLS.map( url => loader.loadAsync( url ).then( gltf => gltf.scene.children, err => {
+
+		console.warn( 'City Drive: no', url, err );
+		return [];
+
+	} ) ) ).then( lists => Object.fromEntries( lists.flat().map( node => [ node.name, node ] ) ) );
 	return loading;
 
 }
@@ -44,7 +52,8 @@ export function buildLandmarks( city, models, { at } ) {
 		// The ground under it: the lowest round its middle (as buildings stand), never below the sea.
 		const r = Math.min( landmark.size[ 1 ] / 2, 20 );
 		const y = Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
-		copy.position.set( - east, y - 0.5, north );
+		// Buildings sink half a metre (for slopes); small things stand on the sidewalk.
+		copy.position.set( - east, y + ( landmark.size[ 0 ] < 5 ? 0.15 : - 0.5 ), north );
 		copy.rotation.y = turnToward( Math.sin( heading ), Math.cos( heading ) );
 		copy.name = landmark.id;
 		group.add( copy );

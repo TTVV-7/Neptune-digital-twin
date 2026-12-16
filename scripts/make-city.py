@@ -257,6 +257,9 @@ ROOF_SHAPES = { 'gabled': 'gabled', 'hipped': 'hipped', 'half-hipped': 'hipped',
 	'saltbox': 'gabled', 'gambrel': 'gabled', 'mansard': 'hipped', 'skillion': 'skillion', 'dome': 'dome', 'onion': 'dome', 'round': 'dome',
 	'crosspitched': 'hipped', 'quadruple_saltbox': 'hipped' }
 # Buildings drawn as their own models (src/drive-app/city/landmarks.js), by their OSM name.
+# Landmarks that are a point, not a building: (id, lat, lon, heading in degrees), placed whatever
+# OpenStreetMap has there. The Gastown Steam Clock is a hi3D model (scripts/blender/hi3d-prop.py).
+POINT_LANDMARKS = [ ( 'steam-clock', 49.284384, -123.10889, 30 ) ]
 LANDMARKS = { 'Harbour Centre': 'harbour-centre', 'Canada Place': 'canada-place', 'Science World': 'science-world', 'BC Place': 'bc-place' }
 
 
@@ -740,7 +743,9 @@ def main():
 		'styles': STYLES,
 		'buildings': buildings,
 		'roads': roads,
-		'landmarks': [ landmark_out( lid, p ) for lid, p in sorted( landmarks.items() ) ],
+		'landmarks': [ landmark_out( lid, p ) for lid, p in sorted( landmarks.items() ) ] + [
+			{ 'id': lid, 'at': [ round( v, 1 ) for v in project( lat, lon ) ], 'heading': heading, 'size': [ 2, 2 ] }
+			for lid, lat, lon, heading in POINT_LANDMARKS if s <= lat <= n and w <= lon <= e ],
 		'props': { kind: [ v for x, y in spots if frame.contains( Point( x, y ) ) for v in ( round( x * 10 ), round( y * 10 ) ) ] for kind, spots in sorted( reader.props.items() ) },
 		'named_roads': named_roads,
 		'bridges': bridges_out,
