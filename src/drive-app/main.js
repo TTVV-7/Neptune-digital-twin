@@ -163,6 +163,11 @@ const PICTURE_SINK = 3000;
 // camera stands back to match (driveLens), the car the same size on screen and the world behind it
 // bigger, as a longer lens shows it. A phone held upright keeps 70°.
 const DRIVE_FOV = 70;
+// A phone's tile cache (bytes: where it trims down to, and the most) and its tiles' detail (three.js
+// tiles' errorTarget: pixels of error allowed; the library's is 16).
+const PHONE_TILE_BYTES = [ 120e6, 180e6 ];
+const PHONE_TILE_ERROR = 24;
+
 // What a page with its 3D lost says (Safari, out of graphics memory, gives a dead context after).
 export const LOST_3D = 'Your browser stopped World Drive\'s 3D graphics, usually from running low on memory. Close this tab and open World Drive in a new one (on an iPhone, closing other tabs helps too).';
 
@@ -745,6 +750,15 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function useTiles( key ) {
 
 		tiles = createGoogleTiles( { apiKey: key, camera, renderer, site: earthAt, autoRefreshToken: false, onError: tileError } );
+		// A phone keeps far fewer tiles than the library's 300-400 MB, and draws them a little coarser:
+		// past about that, iPhones' browsers drop the page's 3D a few moments into an Earth drive.
+		if ( phoneScreen ) {
+
+			tiles.lruCache.minBytesSize = PHONE_TILE_BYTES[ 0 ];
+			tiles.lruCache.maxBytesSize = PHONE_TILE_BYTES[ 1 ];
+			tiles.errorTarget = PHONE_TILE_ERROR;
+
+		}
 		tiles.group.visible = earth.visible && world === EARTH;
 		scene.add( tiles.group );
 		usualTileError = tiles.errorTarget;
