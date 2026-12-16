@@ -126,6 +126,21 @@ def lamp(x,y,z):
 		face(m, *[point(p.real,p.imag,hi) for p in ring])
 
 
+def lettering(name, location, width, height, turn=0):
+	font = bpy.data.curves.new(name,'FONT')
+	font.body = name
+	font.resolution_u = 3
+	font.align_x = font.align_y = 'CENTER'
+	font.materials.append(materials[gold])
+	obj = bpy.data.objects.new(name,font)
+	scene.collection.objects.link(obj)
+	bpy.context.view_layer.update()
+	font.size = min(width/obj.dimensions.x,height/obj.dimensions.y)
+	obj.location = location
+	# Local +x reads left to right looking into the shop.
+	obj.rotation_euler = (pi/2,0,atan2(axis.imag,axis.real)+turn)
+
+
 def sign(x, name):
 	panel(iron,x-.05,x+.05,3.81,3.9,-1.65,0)
 	panel(gold,x-.07,x+.07,2.99,3.8,-1.52,-.16)
@@ -133,15 +148,7 @@ def sign(x, name):
 		# The blade is visible from either approach.
 		a,b = (-1.48,-.2) if side > 0 else (-.2,-1.48)
 		face(iron, *[point(x+side*.075,y,z) for y,z in [(a,3.04),(b,3.04),(b,3.75),(a,3.75)]])
-		font = bpy.data.curves.new(name,'FONT')
-		font.body = name
-		font.size = .32
-		font.align_x = font.align_y = 'CENTER'
-		font.materials.append(materials[gold])
-		obj = bpy.data.objects.new(name,font)
-		scene.collection.objects.link(obj)
-		obj.location = point(x+side*.08,-.84,3.39)
-		obj.rotation_euler = (pi/2,0,atan2(axis.imag,axis.real)+side*pi/2)
+		lettering(name,point(x+side*.08,-.84,3.39),1.19,.56,side*pi/2)
 
 
 def window(x, width, bottom, top, m, rise):
@@ -161,7 +168,7 @@ def window(x, width, bottom, top, m, rise):
 		face(m,point(a,0,u+.19),point(b,0,v+.19),point(b,0,top+rise+.24),point(a,0,top+rise+.24))
 
 
-def facade(length, height, k):
+def facade(length, height, k, shops):
 	m, trim = brick[k%4], wood[k%3]
 	count = max(2,round(length/(2.65+.31*(k%3))))
 	w = length/count
@@ -204,8 +211,16 @@ def facade(length, height, k):
 		panel(m,j*.56,j*.56+.27,height-.51,height-.2,-.34,0)
 	for z,d in [(-.22,.4),(-.1,.55+.1*(k%3)),(.25,.21)]:
 		panel(stone if k%2 else trim,0,length,height+z,height+z+.13,-d,.46)
-	if k%2:
-		sign(w, ['LOAM','TIDE','ROOK','FELL','MICA','WISP','BAY','OAR'][k//2])
+	available = list(range(count))
+	for distance,name in sorted(shops):
+		i = min(available,key=lambda j: abs((j+.5)*w-distance))
+		available.remove(i)
+		x = (i+.5)*w
+		print(k,i,name,flush=True)
+		panel(iron if k%2 else trim,x-w/2+.05,x+w/2-.05,3.51,4.04,-.21,-.14)
+		lettering(name,point(x,-.225,3.77),w-.28,.37)
+		if k%2 or k == 8:
+			sign(i*w+.12,name.replace(' ','\n',1) if len(name)>10 else name)
 	panel(iron,length-.55,length-.47,3.25,3.34,-.94,0)
 	panel(gold,length-.62,length-.4,2.94,3.25,-.94,-.72)
 	if k in (0,6):
@@ -238,13 +253,37 @@ for index,(ring,base,top,*_) in enumerate(city['buildings']):
 		fronts[tuple(p)] = max(fronts.get(tuple(p),(0,)), (top/10,a,b))
 		break
 
+# OpenStreetMap names, projected as in make-city.py. Prefer the containing
+# footprint, then the nearest Water Street edge within six metres.
+shops = {p: [] for p in fronts}
+lat,lon = city['origin']
+metres = 6371008.8*pi/180
+for place in json.loads(Path(__file__).with_name('gastown-places.json').read_text()):
+	if place['street'] != 'Water Street' or place['kind'] in (
+			'parking','charging_station','bicycle_rental','clock','school','college','company','it'):
+		continue
+	q = local((place['lon']-lon)*metres*cos(lat*pi/180),(place['lat']-lat)*metres)
+	candidates = []
+	for p,(_,a,b) in fronts.items():
+		if q.imag*a.imag <= 0:
+			continue
+		inside = sum(u.real+(q.imag-u.imag)*(v.real-u.real)/(v.imag-u.imag) > q.real
+			for u,v in zip(p,p[1:]+p[:1]) if (u.imag>q.imag) != (v.imag>q.imag))%2
+		t = max(0,min(1,((q-a)/(b-a)).real))
+		d = abs(q-a-t*(b-a))
+		if inside or d <= 6:
+			candidates.append((not inside,d,p))
+	if candidates:
+		p = min(candidates,key=lambda item: item[:2])[2]
+		shops[p].append((q,place['name']))
+
 print('Replacing',exclude,flush=True)
 for k,(p,(height,a,b)) in enumerate(fronts.items()):
 	level = ground((a+b)/2)
 	if (b-a).real*a.imag < 0:
 		a,b = b,a
 	origin, axis = a,(b-a)/abs(b-a)
-	facade(abs(b-a),height,k)
+	facade(abs(b-a),height,k,[(((q-a)/axis).real,name) for q,name in shops[p]])
 	for u,v in zip(p,p[1:]+p[:1]):
 		if {u,v} != {a,b}:
 			face(brick[k%4], *[(q.real,q.imag,level+z) for q,z in [(u,-2),(v,-2),(v,height),(u,height)]])
@@ -306,8 +345,8 @@ if len(sys.argv)>1:
 	bpy.ops.object.camera_add()
 	camera = scene.camera = bpy.context.object
 	camera.data.lens = 22
-	for i,(eye,target) in enumerate([((7,-1,7.8),(43,3,11)),((41,-3,8.2),(26,10,11.6))],1):
+	for i,(eye,target) in enumerate([((7,-1,7.8),(43,3,11)),((53,1,8.3),(40,11,9.6))],1):
 		camera.location = eye
 		camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
-		scene.render.filepath = str(Path(sys.argv[1])/f'hero-preview-{i}.png')
+		scene.render.filepath = str(Path(sys.argv[1])/f'hero-names-{i}.png')
 		bpy.ops.render.render(write_still=True)
