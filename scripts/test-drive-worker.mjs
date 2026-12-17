@@ -5728,7 +5728,7 @@ describe( 'Play stats\' counts', () => {
 			challenge: [ 'open', 'start', 'finish', 'posted', 'nudge', 'nudge_open', 'share', 'link', 'link_start' ],
 			rocket: [ 'open', 'launch', 'arrive', 'abort' ], rocket_to: WORLD_IDS,
 			coins: [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_outfit', 'buy_base', 'buy_home', 'poor', 'base_level' ],
-			base: [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ],
+			base: [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin', 'log_claim' ],
 			storm: [ 'chase', 'paid' ],
 			mars: [ 'devil' ], moon: [ 'strike' ],
 			meteor: [ 'fireball' ],
