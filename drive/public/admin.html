@@ -404,13 +404,35 @@
 	const PROBLEMS = [ [ 'no_ground', 'No ground at a drop-in' ], [ 'ride_failed', 'A ride didn\'t load' ], ...OFF_EARTH.map( world => [ `${ world }_failed`, `${ capital( WORLDS[ world ].the ) } didn't load` ] ), [ 'map_failed', 'Google\'s map didn\'t load' ], [ 'map_session_ended', 'Map session ended' ], [ 'drop_abandoned', 'Drop-in left for the globe' ] ];
 	// How visits end (stats-protocol.js's LEFT), and how long they'd driven by then (LEFT_DROVE).
 	const LEFT = [ [ 'driving', 'Driving' ], [ 'idle', 'Stopped (30 s not moving)' ], [ 'flying', 'Flying' ], [ 'walking', 'On foot' ], [ 'challenge', 'In a challenge run' ], [ 'paused', 'Paused' ], [ 'globe', 'On the globe' ], [ 'globe_used_up', 'On the globe, Earth used up' ], [ 'dropping', 'Dropping in' ], [ 'problem', 'Just after a problem' ], [ 'pass', 'Pass sheet open' ], [ 'dialog', 'Another window open' ], [ 'other', 'Something else' ] ];
+	// The start test's halves (stats-protocol.js's START_ARMS), and its rows from the period's
+	// `total`: [ name, arm => text ].
+	const START_ARMS = [ 'globe', 'galaxy' ];
+	const START_ARM_NAMES = { globe: 'Earth globe', galaxy: 'Galaxy' };
+	const startTestRows = total => {
+
+		const visitsOf = arm => total( 'start_test', arm );
+		const step = ( arm, key ) => total( 'start_test_step', `${ arm }_${ key }` );
+		const share = ( arm, n ) => `${ num( n ) } (${ percent( n, visitsOf( arm ) ) })`;
+		return [
+			[ 'Visits', arm => num( visitsOf( arm ) ) ],
+			[ 'Earth drives (Google sessions)', arm => share( arm, total( 'start_test_earth', arm ) ) ],
+			[ 'Google cost', arm => `US$${ ( total( 'start_test_earth', arm ) * 0.006 ).toFixed( 2 ) }` ],
+			[ 'Started driving', arm => share( arm, step( arm, 'driving' ) ) ],
+			[ 'Drove 1 min', arm => share( arm, step( arm, 'drove_1m' ) ) ],
+			[ 'Drove 10 min', arm => share( arm, step( arm, 'drove_10m' ) ) ],
+			[ 'Play time', arm => hours( total( 'start_test_play', arm ) ) ],
+			[ 'Play per visit', arm => visitsOf( arm ) ? `${ ( total( 'start_test_play', arm ) / visitsOf( arm ) / 60 ).toFixed( 1 ) } min` : '-' ],
+			[ 'Checkout clicks', arm => share( arm, total( 'start_test_buy', arm ) ) ],
+		];
+
+	};
 	const LEFT_DROVE = [ [ 'none', 'Never drove' ], [ 'under_1m', 'Under a minute' ], [ '1_10m', '1 to 10 minutes' ], [ '10_30m', '10 to 30 minutes' ], [ '30m_plus', '30 minutes or more' ] ];
 	// What each metric is, for the chart of any metric by day.
 	const NAMES = {
 		visit: 'Visits', visit_kind: 'Visits by where they went (the globe, Earth, a link to another world, or over a cap)', visit_hour: 'Visits by UTC hour', country: 'Visits by country', load: 'Loads by referring site', source: 'Loads by link tag (?ref= or ?utm_source=)', from: 'Loads by where they came from (link tag, else referring site)', load_time: 'Load time (buckets)', load_ms: 'Load time (ms, all together)',
 		dropin: 'Drop-ins by place', ride: 'Drop-ins by ride', play: 'Play time by ride (s)', play_with_others: 'Play with others (s)', play_world: 'Play time by world (s)',
 		garage_open: 'Garage opened', garage_edit: 'Garage changes', party: 'Parties', funnel: 'Funnel steps', device: 'Devices', world: 'Turns to the other worlds',
-		search: 'Searches', dropin_time: 'Drop-in time (buckets)', problem: 'Problems', left: 'How visits end (what the page was doing as it went out of sight; back: it came back)', left_drove: 'How long visits had driven as they went out of sight', board: 'Leaderboard', pass: 'Supporter Pass', level_up: 'Level-ups', ad: 'Ads on the globe and the drop-in wait (visits they showed in, and blocked in)',
+		search: 'Searches', dropin_time: 'Drop-in time (buckets)', problem: 'Problems', left: 'How visits end (what the page was doing as it went out of sight; back: it came back)', left_drove: 'How long visits had driven as they went out of sight', start_test: 'Start test visits (globe or galaxy start)', start_test_earth: 'Start test Earth drives', start_test_play: 'Start test play time (s)', start_test_step: 'Start test funnel steps', start_test_buy: 'Start test checkout clicks', board: 'Leaderboard', pass: 'Supporter Pass', level_up: 'Level-ups', ad: 'Ads on the globe and the drop-in wait (visits they showed in, and blocked in)',
 		challenge: 'Challenges (opened, started, finished, posted; the word while driving said, and its button pressed; a friend\'s link shared, opened, and a run started from it)',
 		players: 'New players (nicknames)', scores: 'New bests (scores log)', accounts: 'New accounts (Google or username)',
 		purchases: 'Supporter Passes by what they were (24-hour, monthly, for good, given by hand; refunds left out)', revenue: 'Revenue, tax included (cents)', tax: 'Tax in the revenue (cents, where Stripe said it)',
@@ -634,6 +656,10 @@
 			[ 'Nudged while driving / followed', `${ num( ch( 'nudge' ) ) } / ${ num( ch( 'nudge_open' ) ) }`, ch( 'nudge' ) ? `${ percent( ch( 'nudge_open' ), ch( 'nudge' ) ) } followed` : '' ],
 			[ 'Shared to a friend / opened / raced', `${ num( ch( 'share' ) ) } / ${ num( ch( 'link' ) ) } / ${ num( ch( 'link_start' ) ) }`, '' ],
 		] );
+		// The start test (orrery-first.js's START_TEST): each half side by side. Earth drives are
+		// Google 3D tiles sessions, at about US$6 a thousand.
+		const armRows = startTestRows( total ).map( ( [ name, of ] ) => `<tr><td>${ esc( name ) }</td>${ START_ARMS.map( arm => `<td>${ esc( of( arm ) ) }</td>` ).join( '' ) }</tr>` ).join( '' );
+		const startTestCard = total( 'start_test' ) ? `<div class="card" id="start-test"><h2>Start test: Earth globe vs galaxy</h2><table class="rides"><tr><th></th>${ START_ARMS.map( arm => `<th>${ esc( START_ARM_NAMES[ arm ] ) }</th>` ).join( '' ) }</tr>${ armRows }</table><p class="note">Half of plain loads (no link to a place, challenge or party) open on the Earth's globe, half on the galaxy view; each browser keeps its half. A galaxy visit that picks the Earth reloads the page, and that reload counts as the same visit. Earth drives are Google 3D map sessions, about US$6 per 1,000. Checkout clicks are any pass Buy button followed to Stripe. Counted since 2026-12-17.</p></div>` : '';
 		// What the advice reads.
 		const ctx = { visits, visitsBefore: earlier( 'visit' ), play, playBefore: earlier( 'play' ), steps, worst, total, earlier, comparable, comparableNew, rideRows, worldPlay, loads, enough: visits >= 20 };
 
@@ -671,6 +697,7 @@
 				<div class="card"><h2>Searches</h2>${ bars( named( 'search', SEARCHES ), num, SEARCHES.length, false ) }<p class="note">Found nothing: ${ esc( percent( total( 'search', 'nothing' ), sum( Object.keys( WORLDS ).map( world => total( 'search', world ) ) ) ) ) } of map and other worlds' searches. Never what was typed.</p></div>
 				<div class="card"><h2>Drop-in time <span class="muted">(Drive here to driving)</span></h2>${ bars( new Map( DROPIN_ORDER.map( k => [ k, total( 'dropin_time', k ) ] ) ), num, 5, false, shares( new Map( DROPIN_ORDER.map( k => [ k, total( 'dropin_time', k ) ] ) ) ) ) }</div>
 				<div class="card" id="left"><h2>How visits end</h2>${ bars( named( 'left', LEFT ), num, LEFT.length, true, shares( named( 'left', LEFT ) ) ) }<p class="note"><b>Driven by then</b></p>${ bars( named( 'left_drove', LEFT_DROVE ), num, LEFT_DROVE.length, false, shares( named( 'left_drove', LEFT_DROVE ) ) ) }<p class="note">What the page was doing as it went out of sight (closed, or a tab switched away). ${ esc( num( total( 'left', 'back' ) ) ) } of those came back into sight, so they weren't the end. Counted since 2026-12-17.</p></div>
+				${ startTestCard }
 				<div class="card" id="problems"><h2>Problems</h2>${ bars( named( 'problem', PROBLEMS ), num, PROBLEMS.length ) }<p class="note">Map ones once a visit at most; the others each time.</p></div>
 				<div class="card"><h2>Leaderboard, pass and levels</h2>${ facts( [
 					[ 'Leaderboard opened', num( total( 'board', 'open' ) ), '' ],

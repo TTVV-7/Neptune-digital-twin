@@ -591,7 +591,7 @@ const _carAhead = new Vector3();
 // challengeLink: a "challenge a friend" link's ({ link: { challenge, vs }, answer }, boot.js), or a
 // promise of it (or of null: no link), opened once the globe is up and it's here (challenges.js);
 // adsense: /api/config's { client, slot } while Google's ads are on (ads.js), else null.
-export async function start( { key, left = null, visit: token = null, earthVisit = null, opensOn = null, worker = true, googleClientId = '', passwords = false, turnstileSiteKey = '', live: liveOn = false, liveReason = '', liveMoon = null, liveMoonReason = '', liveWorlds = null, earthClosed = null, orreryFirst = false, challengeLink = null, adsense = null } ) {
+export async function start( { key, left = null, visit: token = null, earthVisit = null, opensOn = null, worker = true, googleClientId = '', passwords = false, turnstileSiteKey = '', live: liveOn = false, liveReason = '', liveMoon = null, liveMoonReason = '', liveWorlds = null, earthClosed = null, orreryFirst = false, challengeLink = null, adsense = null, startTest = null } ) {
 
 	// (The globe's visit to begin with; the Earth's once the page has its Earth drive: setVisit.)
 	let visit = token ?? VISIT_TEST?.visit ?? null;
@@ -602,7 +602,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (setWorld turns to it then as to any other world).
 	let earthHidden = orreryFirst;
 	// Play stats for the owner's admin page (stats.js): only a real visit's, counts with nothing of who.
-	const stats = createStats( { visit: token ?? STATS_TEST?.visit ?? null } );
+	// (With the start test's half this page is in, if any: orrery-first.js.)
+	const stats = createStats( { visit: token ?? STATS_TEST?.visit ?? null, startTest } );
 	// When a problem was last counted (for how the visit ended: leftAs).
 	let problemAt = - Infinity;
 	for ( const name of [ 'add', 'once' ] ) {
@@ -789,6 +790,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function useTiles( key ) {
 
 		tiles = createGoogleTiles( { apiKey: key, camera, renderer, site: earthAt, autoRefreshToken: false, onError: tileError } );
+		stats.earthOpened();
 		// A phone keeps far fewer tiles than the library's 300-400 MB, and draws them a little coarser:
 		// past about that, iPhones' browsers drop the page's 3D a few moments into an Earth drive.
 		if ( phoneScreen ) {

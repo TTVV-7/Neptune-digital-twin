@@ -40,6 +40,8 @@ const names = buckets => buckets.map( ( [ , name ] ) => name );
 export const DROVE = [ [ 60, 'drove_1m' ], [ 600, 'drove_10m' ], [ 1800, 'drove_30m' ] ];
 export const FUNNEL = [ 'globe', 'pin', 'dropin', 'driving', ...names( DROVE ) ];
 export const DEVICES = [ 'phone', 'tablet', 'computer' ];
+// The start test's halves (orrery-first.js's ARMS).
+export const START_ARMS = [ 'globe', 'galaxy' ];
 // A search's kind: of the map ('earth'), of another world's places (its id: 'moon', 'mars'),
 // coordinates typed; and, counted as well as its kind, one that found nothing.
 export const SEARCHES = [ ...WORLD_IDS, 'coordinates', 'nothing' ];
@@ -102,6 +104,15 @@ export const METRICS = {
 	// The globe turned to another world (the Moon, Mars); and seconds driven on each world, as play's.
 	world: { key: oneOf( OFF_EARTH ), most: 20 },
 	play_world: { key: oneOf( WORLD_IDS ), most: 600 },
+	// The start test (orrery-first.js's START_TEST, from 2026-12-17): plain loads opened on the Earth's
+	// globe ('globe') or the orrery ('galaxy'), once a visit; of those, Google's 3D tiles asked for
+	// (an Earth drive, a billed session), seconds driven, the funnel's steps (ARM_STEPS: arm_step,
+	// once a visit even over the galaxy half's Earth reload), and the pass's Buy followed to Stripe.
+	start_test: { key: oneOf( START_ARMS ), most: 1 },
+	start_test_earth: { key: oneOf( START_ARMS ), most: 1 },
+	start_test_play: { key: oneOf( START_ARMS ), most: 600 },
+	start_test_step: { key: oneOf( START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ) ), most: FUNNEL.length },
+	start_test_buy: { key: oneOf( START_ARMS ), most: 20 },
 	// Searches made, by kind (SEARCHES), never what was typed.
 	search: { key: oneOf( SEARCHES ), most: 40 },
 	// The globe panel's quick row used (panel.js): Surprise me, or one of its famous spots; and
