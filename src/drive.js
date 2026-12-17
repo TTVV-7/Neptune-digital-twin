@@ -802,6 +802,8 @@ export class Driver {
 		pivot.rotation.copy( rotation );
 		pivot.updateMatrixWorld( true );
 		this.length = _size.z;
+		// How much smaller than its model it's driven (World Drive's ride-sizes.js), for the chase camera.
+		this.fit = entry.fit ?? 1;
 		this.width = _size.x;
 		this.height = _size.y;
 		this.wheelbase = this.length * 0.6;
@@ -3703,9 +3705,12 @@ export class Driver {
 			// behind it, and on the way there it keeps out of both. A small vehicle has it nearer.
 			// As a plane, further back and up the faster it goes, to see where it's heading.
 			const pull = this.aircraft?.on ? 1 + this.aircraft.deploy * ( 0.7 + Math.min( 1.3, Math.abs( this.speed ) / 150 ) ) : 1;
-			const reach = Math.min( 5, 1.5 + this.length );
-			const lift = Math.min( 2.5, 0.6 + this.length * 0.4 ) * this.chaseZoom * this.lens * pull;
-			const back = this.rear + ( this.length * 0.3 + reach ) * this.chaseZoom * this.lens * pull;
+			// (Framed as for the vehicle at its model's size: one driven smaller than that, see
+			// fit, looks smaller, the camera not coming in after it.)
+			const framed = this.length / this.fit;
+			const reach = Math.min( 5, 1.5 + framed );
+			const lift = Math.min( 2.5, 0.6 + framed * 0.4 ) * this.chaseZoom * this.lens * pull;
+			const back = this.rear + ( framed * 0.3 + reach ) * this.chaseZoom * this.lens * pull;
 			// A free look up or down swings it round below or above, as far out (no lower than
 			// just off the ground under the vehicle), and looks that much higher or lower past it.
 			const swing = - look.pitch * MathUtils.DEG2RAD;

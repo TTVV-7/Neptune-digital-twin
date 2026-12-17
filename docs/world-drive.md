@@ -2982,6 +2982,28 @@ moment as the glow (its own chunk, ~107 kB gzipped, most of it N8AO's denoiser w
 `window.worldDriveGlowTest = { force: true, ao: false }` keeps it off. Pictures:
 `node scripts/shots-contact-shading.mjs <folder> <world> "<spot>"`.
 
+### Keeping it smooth: quality steps (since 2026-12-16)
+
+`src/drive-app/quality.js`. Measured on a Mac mini (Apple M4, Chrome, Retina at 2 pixels a point, an
+Earth drive by the Ferry Building), the GPU took ~53 ms a frame (29 fps): the world ~11 ms, the glow and
+contact shading ~40, mostly the pixel count (3840 x 1916) times the composer's 4x multisampling.
+
+- From 1.75 pixels a point nothing is multisampled (the glow's buffers and the canvas, made with
+  `antialias: false` there); from 1.4 the glow takes 2 samples. Side by side the pictures can't be told
+  apart. That alone: 53 -> 39 ms.
+- While driving, walking or paused, the frame interval is watched (a trimmed mean over 2 s). Under ~54 fps
+  the next step down is taken: 1.75 then 1.5 pixels a point, no contact shading, 1.25, no glow, 1. Smooth
+  for 12 s (doubled each time a step proved slow), a step back up is tried; where Chrome can time the GPU
+  (`EXT_disjoint_timer_query_webgl2`) only with the GPU under half a frame, and a slow frame rate only
+  counts as the GPU's if it's busy. The step is kept in localStorage `world-drive.quality` ('high' turns
+  the watching off). The M4 settles on 1.5 without contact shading: 60 fps, ~17.5 ms GPU.
+- Google's tiles keep the top step's resolution (`tileResolution` in main.js), so a lower step is a cheaper
+  frame, not coarser buildings.
+- Not watched on a software GPU (the tests) unless `window.worldDriveQualityTest = { watch: true }`.
+  Tests: `npm run test:drive-quality`, and the glow UI test's last case. `node scripts/perf-profile.mjs`
+  times the main thread per subsystem in the cloud browser (its GPU is software, so frame rates there
+  mean little).
+
 ### Particles (three.quarks, since 2026-12-15)
 
 `src/drive-app/quarks-fx.js` wraps three.quarks (MIT): one `BatchedRenderer` in the scene, every system
@@ -3118,9 +3140,14 @@ On the Earth the sea moves with the real swell where you are, and real planes fl
     mirror of it (`NWW3_Global_Best`; it stopped answering in Dec 2026), each given 8 s (both free
     to use and redistribute), and
     adsb.lol's `/v2/point` (ODbL 1.0, credited on the About page). Neither has CORS, hence the Worker.
+  - **Seas the wave model leaves out:** `ww3_global` has no Mediterranean, Black Sea, Baltic,
+    Persian Gulf or Salish Sea (Vancouver): every point there is empty. Then the mirror isn't asked
+    (same model) and the waves are the wind's own: GFS's 10 m wind (PacIOOS `ncep_global`, same
+    licence) raised over 80 km of water (`windSeaOf`, JONSWAP fetch-limited), no swell.
   - **Caching:** one lookup a 1° cell an hour for waves, one a half-degree cell every 30 s for
     planes, shared by everyone in it (D1's `feed_cells`, migration `0030_live_feeds.sql`). A failed
-    lookup is remembered for 5 minutes.
+    lookup is remembered for 5 minutes; for waves the cell's last good sea stands in for up to 6 h
+    meanwhile, and the page keeps the sea it has when an ask gets no answer (asking again in 2 min).
   - **Caps:** `WAVES_DAILY_CAP` (2,000) and `PLANES_DAILY_CAP` (450) uncached lookups a UTC day
     (`feed_days`), and the `LIVE_FEEDS` rate limit (12 a minute a visitor). Past them it's 204: calm
     sea, no planes, never an error.
@@ -7360,7 +7387,7 @@ never more than one, however much you fly about:
   of token (visits.js), no key, never limited and counted against no cap, so the leaderboard,
   levels, the play stats and driving with others have a visit from the start. The Earth's drive,
   asked for at the first drive on the Earth, is the Maps key, only while the day's Earth drives are
-  under two caps: **DAILY_VISITS** for everyone together (750) and **PER_VISITOR_DAILY** for each
+  under two caps: **DAILY_VISITS** for everyone together (1,200) and **PER_VISITOR_DAILY** for each
   visitor (1: one free Earth drive a day; a supporter signed in has **PER_VISITOR_DAILY_SUPPORTER**,
   30, counted by their account, and never turned away by the cap for everyone). Both start again at
   midnight UTC. The owner's accounts (`ADMIN_EMAILS`, signed in) aren't counted at all. With the key
@@ -7985,7 +8012,7 @@ drop-in counted with it, and time: one place each 10 s of the visit, 10 a visit.
 a day for each address (an IPv6 /48) and once for each visit, so adding one to a cell takes both a
 new visit and a new address: one robot check and its token, replayed from a block of addresses, add
 a cell once, and a /48's 65,536 /64s are one visitor. An Earth place takes an Earth visit, one of
-the day's capped drives (`DAILY_VISITS`, 750, and `PER_VISITOR_DAILY`, 1 an address): pushing an
+the day's capped drives (`DAILY_VISITS`, 1,200, and `PER_VISITOR_DAILY`, 1 an address): pushing an
 Earth place up the table by 50 a day spends 50 of the day's drives from 50 addresses, each passing
 the robot check. Visits to the other worlds aren't capped (they cost nothing to stream), so a place
 on either can be pushed by many robot checks from many addresses (IPv4 addresses or /48s); each
@@ -10610,7 +10637,7 @@ In `wrangler.drive.jsonc` (`vars`, set on every deploy; change them there, not i
 
 | Setting | Default | What it is |
 | --- | --- | --- |
-| `DAILY_VISITS` | 750 (500 until 2026-11-28) | Visits a day for everyone together; 0 closes for the day |
+| `DAILY_VISITS` | 1,200 (750 from 2026-11-28, 500 before) | Visits a day for everyone together; 0 closes for the day |
 | `PER_VISITOR_DAILY` | 8 | Visits a day per visitor |
 | `TURNSTILE_SITE_KEY` | `0x4AAAAAAFs3k5sgUIQHSuGC` | The worlddrive.app Turnstile widget (public) |
 | `PER_VISITOR_DAILY_SUPPORTER` | 30 | Visits a day for a supporter (or a day pass), signed in |
@@ -11263,7 +11290,7 @@ Keep World Drive's key apart from the construction app's, so its limits and its 
    alone and set it as the secret `GOOGLE_TILES_KEY`.
 4. **A daily quota cap.** APIs & Services → Map Tiles API → **Quotas & system limits**: lower the
    per-day limit on 3D Tiles root tileset requests (the sessions) to well over `DAILY_VISITS`,
-   which supporters' drives aren't counted in (e.g. 1,250 with `DAILY_VISITS` at 750), and the per-day limit on 3D tile requests to a sensible multiple of that (a long drive
+   which supporters' drives aren't counted in (e.g. 1,250 with `DAILY_VISITS` at 1,200: raise it first if `DAILY_VISITS` goes higher), and the per-day limit on 3D tile requests to a sensible multiple of that (a long drive
    loads a few thousand tiles). The console's names for these change now and then: look for the
    per-day ones. It's the backstop if the key is copied and used from somewhere the referrer check
    doesn't stop; once a limit is reached, tiles stop loading until midnight Pacific time rather than

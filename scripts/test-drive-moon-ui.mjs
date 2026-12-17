@@ -556,7 +556,7 @@ describe( 'World Drive challenges on the Moon', () => {
 			const dialog = page.locator( '#challenges' );
 			await dialog.locator( '.ch-card' ).first().waitFor();
 			// On the Moon: its own first.
-			assert.deepEqual( await dialog.locator( '.ch-world' ).allTextContents(), [ 'On the Moon', 'On the Earth' ] );
+			assert.deepEqual( await dialog.locator( '.ch-world' ).allTextContents(), [ 'Runs now' ] );
 			assert.deepEqual( await dialog.locator( '.ch-card' ).evaluateAll( cards => cards.map( card => card.dataset.id ) ), [ '22', '21' ] );
 			// The Earth's: its button says it needs an Earth drive, and shows why there's none.
 			const earth = dialog.locator( '.ch-card[data-id="21"] .ch-start' );

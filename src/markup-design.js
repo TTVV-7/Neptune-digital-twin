@@ -1,3 +1,4 @@
+import { feetInches, formatArea as unitsArea, isImperial } from './units.js';
 // What a site markup is (markups.js), as plain numbers and words: its params as kept and saved,
 // what a dimension measures and how its length is written, and the little bits of geometry the
 // drawing tools share. No three.js, so Node tests and the MCP server (worker/drive/mcp.js) can
@@ -147,6 +148,8 @@ export function measure( params ) {
 // A length as a label says it: to a tenth of a metre, or to the precision given (0.01, 0.001 m).
 export function formatLength( metres, precision = PRECISION ) {
 
+	// In feet and inches where the person works in imperial (units.js; always metric in the Worker).
+	if ( isImperial() ) return feetInches( metres );
 	const places = Math.max( 0, Math.min( 4, Math.round( - Math.log10( precision > 0 ? precision : PRECISION ) ) ) );
 	return `${ metres.toFixed( places ) } m`;
 
@@ -203,6 +206,7 @@ export function dimensionLine( a, b, p ) {
 // An area as a label says it, to the same places as a length: "120.5 m²".
 export function formatArea( squareMetres, precision = PRECISION ) {
 
+	if ( isImperial() ) return unitsArea( squareMetres, 1 );
 	return formatLength( squareMetres, precision ).replace( / m$/, ' m²' );
 
 }

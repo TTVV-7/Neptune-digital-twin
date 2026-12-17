@@ -8,6 +8,7 @@ import { FLAGS, INTERP_MS, STALE_MS, teleported } from './live-protocol.js';
 import { createPlaneKit, FOLD, UNFOLD } from '../plane.js';
 import { levelLine } from './levels.js';
 import { applyLook, cleanLook, fxOf } from './paint.js';
+import { rideFit } from './ride-sizes.js';
 import { liftGlow } from './underglow.js';
 
 // The others driving with you (live.js): each a ghost of their ride, in their look from the Garage
@@ -803,7 +804,7 @@ export function ghostModels( loader ) {
 		const pivot = new Group();
 		pivot.name = `ghost ${ vehicle.name }`;
 		pivot.add( content );
-		pivot.scale.setScalar( fromFile ? vehicle.item.scale ?? 1 : 1 );
+		pivot.scale.setScalar( ( fromFile ? vehicle.item.scale ?? 1 : 1 ) * rideFit( vehicle ) );
 		applyLook( pivot, look, vehicle );
 
 		// Materials of its own, made from those it was built or painted with, and nothing to hit.

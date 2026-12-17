@@ -1,5 +1,6 @@
 import { Mesh, MathUtils, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, UnsignedByteType, Vector2, WebGLRenderTarget } from 'three';
 import { storage } from './places.js';
+import { glowSamples, multisample } from './quality.js';
 
 // What World Drive does to the whole view for effect, besides what the Driver does to its camera
 // (drive.js: a hit's shake, and the jolts as the booster lighting, a mini-turbo goes and the sonic
@@ -154,6 +155,8 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 	let glowWanted = false;
 	let glowAsked = false;
 	let glow = null;
+	// What quality.js's step allows: contact shading, the glow (both on, but for a slow computer).
+	const allowed = { ao: true, glow: true };
 	// How dark it is where the camera is (0 day, 1 night), from main.js each frame.
 	let dark = 0;
 	const size = new Vector2();
@@ -241,7 +244,7 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 			return null;
 
 		} ) ] );
-		const composer = new pp.EffectComposer( renderer, { frameBufferType: UnsignedByteType, multisampling: small ? GLOW.touchSamples : GLOW.samples } );
+		const composer = new pp.EffectComposer( renderer, { frameBufferType: UnsignedByteType, multisampling: samples() } );
 		// Kept as the screen's sRGB, as written (see the rush's picture, makePass).
 		for ( const buffer of [ composer.inputBuffer, composer.outputBuffer ] ) {
 
@@ -278,20 +281,31 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 				// Smoke, flames and glass don't shade: no second drawing of what's see-through.
 				transparencyAware: false,
 			} );
-			if ( GLOW_TEST?.ao === false ) ao.enabled = false;
+			if ( GLOW_TEST?.ao === false || ! allowed.ao ) ao.enabled = false;
 			composer.addPass( ao );
 
 		}
 
 		composer.addPass( rush );
 		composer.addPass( effects );
-		return { composer, render, ao, rush, effects, bloom, uniforms, materials, width: 0, height: 0 };
+		return { composer, render, ao, rush, effects, bloom, uniforms, materials, width: 0, height: 0, samples: composer.multisampling };
+
+	}
+
+	// The glow's multisampling: none on a screen fine enough not to need it, fewer on a fine one
+	// (quality.js: at 2 pixels a point its 4 samples each were a third of the frame), else as the
+	// screen's antialiasing.
+	function samples() {
+
+		return glowSamples( renderer.getPixelRatio(), small ? GLOW.touchSamples : GLOW.samples );
 
 	}
 
 	function wantGlow() {
 
-		if ( glowAsked || ! glowUsable ) return;
+		// Not on a phone (unless a test forces it): its full-size multisampled buffers and the bloom's
+		// chain are more graphics memory than iPhones' browsers keep, with Google's tiles (Dec 16).
+		if ( glowAsked || ! glowUsable || ( small && ! GLOW_TEST?.force ) ) return;
 		glowAsked = true;
 		makeGlow().then( made => {
 
@@ -307,7 +321,7 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 		// writes the screen's sRGB into it (`isXRRenderTarget` being how three.js is told to), kept as
 		// it's written (plain RGBA8, not a format that would encode it again), smoothed as the screen
 		// is (multisampled). So the pass hands it on unchanged but for the smear.
-		const target = new WebGLRenderTarget( 1, 1, { samples: 4 } );
+		const target = new WebGLRenderTarget( 1, 1, { samples: small || ! multisample( renderer.getPixelRatio() ) ? 0 : 4 } );
 		target.texture.colorSpace = SRGBColorSpace;
 		target.texture.internalFormat = 'RGBA8';
 		target.isXRRenderTarget = true;
@@ -355,7 +369,15 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 		// Draw the world: straight to the screen, or through the rush while there is one.
 		render( scene, camera ) {
 
-			if ( glowWanted && glow ) {
+			if ( glowWanted && glow && allowed.glow ) {
+
+				const want = samples();
+				if ( glow.samples !== want ) {
+
+					glow.composer.multisampling = want;
+					glow.samples = want;
+
+				}
 
 				renderer.getDrawingBufferSize( size );
 				if ( glow.width !== size.x || glow.height !== size.y ) {
@@ -413,6 +435,15 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 
 		setEnabled,
 
+		// What quality.js's step allows: { ao, glow }.
+		setQuality( { ao = true, glow: glowOn = true } = {} ) {
+
+			allowed.ao = ao;
+			allowed.glow = glowOn;
+			if ( glow?.ao ) glow.ao.enabled = ao && GLOW_TEST?.ao !== false;
+
+		},
+
 		// How dark it is (0..1) where the camera is, for the glow.
 		set dark( value ) {
 
@@ -435,7 +466,7 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 		// Whether the glow's drawing now (its composer loaded, in the scene, the switch on).
 		get glowing() {
 
-			return glowWanted && !! glow;
+			return glowWanted && !! glow && allowed.glow;
 
 		},
 

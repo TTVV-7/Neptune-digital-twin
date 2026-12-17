@@ -25,21 +25,26 @@ export const WORLDS = WORLD_IDS.filter( world => world !== 'bennu' );
 // ones too until 2026-11-22 (too many at once, the owner found): 'day' is still a period everything
 // here knows (periodOf, parsePeriod, its SHAPES and PICKS), so the daily boards and links from
 // before go on working, and CHALLENGE_PERIODS "day,week,month" would bring them back.
+// Since 2026-12-17 (the owner finding the list bloated: 16 boards at once, a week's play finishing
+// about 20 runs among them all) a week's alone: one Earth challenge at a time, beside the flying
+// courses and the planet courses (arenas.js). CHALLENGE_PERIODS "week,month" brings the month back.
 export const PERIODS = [ 'day', 'week', 'month' ];
-export const PERIOD_KINDS = [ 'week', 'month' ];
+export const PERIOD_KINDS = [ 'week' ];
 // The kinds of period a world of hoop runs has (since 2026-11-27: a month's alone, the owner finding
 // a week's and a month's too many for worlds few play, so each board has a month to fill): the
 // Earth has every kind live.
-export const HOOP_PERIODS = [ 'month' ];
+// Since 2026-12-17 none: the worlds of hoop runs have no rotating runs of their own (a week's play
+// finished next to none of them), their courses (arenas.js) taking their place. The Worker's
+// HOOP_PERIODS setting ("month") brings them back; every hoop run's code and board stays.
+export const HOOP_PERIODS = [];
 
 // The kinds of `kinds` (the live ones: the Worker's liveKinds) that `world` has challenges for: a
-// world of hoop runs only `hoopKinds`' (HOOP_PERIODS, or the Worker's HOOP_PERIODS setting), or, with
-// none of those live, the longest that is.
+// world of hoop runs only `hoopKinds`' (HOOP_PERIODS, or the Worker's HOOP_PERIODS setting); with
+// none of those live, none.
 export function periodKindsOn( world, kinds = PERIOD_KINDS, hoopKinds = HOOP_PERIODS ) {
 
 	if ( ! HOOP_WORLDS.includes( world ) ) return kinds;
-	const own = kinds.filter( kind => hoopKinds.includes( kind ) );
-	return own.length ? own : kinds.slice( - 1 );
+	return kinds.filter( kind => hoopKinds.includes( kind ) );
 
 }
 export const KINDS = [ 'sprint', 'collect', 'landmark', 'hoops' ];

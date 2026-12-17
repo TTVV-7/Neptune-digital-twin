@@ -16,6 +16,9 @@ import { BLANK_AT, BLANK_NAME, MAX_SLOPE, blankOf, compassPoint, describeSlope, 
 export const BUILD_APP = import.meta.env?.MODE === 'worlddrive';
 
 const SITE_KEY = 'world-drive-build.site';
+// Each place's level 0 over the WGS84 ellipsoid (origin-height.js), by its lat, lon.
+const HEIGHTS_KEY = 'world-drive-build.site-heights';
+const HEIGHTS_KEPT = 200;
 // Where a new visitor starts: a working waterfront terminal, with plenty to plan around.
 const EXAMPLE = { name: 'North Vancouver waterfront (example)', lat: 49.3054, lon: - 123.0491 };
 
@@ -64,9 +67,11 @@ export function buildSite() {
 	}
 
 	site ??= { ...EXAMPLE };
+	const height = siteHeight( site );
+	if ( height !== null ) site.height = height;
 	try {
 
-		localStorage.setItem( SITE_KEY, JSON.stringify( site ) );
+		localStorage.setItem( SITE_KEY, JSON.stringify( { name: site.name, lat: site.lat, lon: site.lon } ) );
 
 	} catch {
 
@@ -75,6 +80,44 @@ export function buildSite() {
 	}
 
 	return site;
+
+}
+
+const placeKey = site => `${ site.lat.toFixed( 6 ) },${ site.lon.toFixed( 6 ) }`;
+
+// The height of a place's level 0 over the ellipsoid kept in this browser (origin-height.js), or null.
+export function siteHeight( site ) {
+
+	try {
+
+		const value = JSON.parse( localStorage.getItem( HEIGHTS_KEY ) )?.[ placeKey( site ) ];
+		return Number.isFinite( value ) ? value : null;
+
+	} catch {
+
+		return null;
+
+	}
+
+}
+
+// Keep it for next time (the newest HEIGHTS_KEPT places).
+export function rememberSiteHeight( site, height ) {
+
+	try {
+
+		const heights = JSON.parse( localStorage.getItem( HEIGHTS_KEY ) ) ?? {};
+		delete heights[ placeKey( site ) ];
+		heights[ placeKey( site ) ] = Math.round( height * 100 ) / 100;
+		const keys = Object.keys( heights );
+		for ( const old of keys.slice( 0, Math.max( 0, keys.length - HEIGHTS_KEPT ) ) ) delete heights[ old ];
+		localStorage.setItem( HEIGHTS_KEY, JSON.stringify( heights ) );
+
+	} catch {
+
+		// No storage: measured again next time.
+
+	}
 
 }
 
@@ -225,7 +268,14 @@ export function setUpSitePicker( site, { toast } ) {
 		// The open project (cloud.js keeps it in the address) goes with it, and is saved at the new place.
 		const project = url.searchParams.get( 'project' );
 		url.search = '';
-		if ( project ) url.searchParams.set( 'project', project );
+		if ( project ) {
+
+			url.searchParams.set( 'project', project );
+			// Moved on purpose: cloud.js moves it, where a link to another place opens it at its own.
+			url.searchParams.set( 'move', '1' );
+
+		}
+
 		if ( place ) {
 
 			url.searchParams.set( 'at', `${ place.lat.toFixed( 6 ) },${ place.lon.toFixed( 6 ) }` );

@@ -6,6 +6,7 @@ import { gridSteps } from './plan-grid.js';
 import { ownToSite } from './polygon-edit.js';
 import { markupSnapShapes } from './markup-design.js';
 import { SNAP_KINDS, SNAP_NAMES, SNAP_PX, candidatesFor, nearestSnap } from './snaps.js';
+import { SNAP_WORDS, snapMove, splitCandidates } from './precision.js';
 import { isTyping, passesHitFilters } from './walk.js';
 import { setFromView, worldPerPixel } from './view-ray.js';
 import { fromView, gridAxis, gridSnap, toView, viewRect } from './view-cube-design.js';
@@ -50,6 +51,8 @@ const GLYPHS = {
 	perpendicular: '<path d="M1.5 1.5 V11.5 H11.5 M1.5 6.5 H6.5 V11.5"/>',
 	nearest: '<path d="M1.5 1.5 H11.5 L1.5 11.5 H11.5 Z"/>',
 	grid: '<path d="M6.5 0.5 V12.5 M0.5 6.5 H12.5"/>',
+	// Lined up with (a move's guide, precision.js): a small diamond.
+	align: '<path d="M6.5 1.5 L11.5 6.5 L6.5 11.5 L1.5 6.5 Z"/>',
 };
 // How far (px) the magnet button sits over Plan O: clear of the edit bar's top edge.
 const ABOVE_PLAN = 22;
@@ -85,6 +88,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 	for ( const type of [ 'add', 'remove', 'change', 'hide', 'visibility' ] ) models.addEventListener( type, () => {
 
 		candidates = null;
+		shapes = null;
 		seen = null;
 
 	} );
@@ -196,6 +200,18 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 	function gather() {
 
 		if ( candidates ) return candidates;
+		candidates = candidatesFor( shapesNow() );
+		return candidates;
+
+	}
+
+	// What's placed and shown as shapes on plan (site east, north): { footprints: [ { name, ref,
+	// corners, centre, up } ], polylines: [ { name, ref, points, closed } ], circles: [ { name, ref,
+	// centre, radius } ], spots }. What the snaps snap to, and what a plan's drawn from (DXF export).
+	let shapes = null;
+	function shapesNow() {
+
+		if ( shapes ) return shapes;
 		const footprints = [];
 		const polylines = [];
 		const circles = [];
@@ -247,7 +263,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 			} else if ( shape === 'circle' ) {
 
-				circles.push( { name, ref: entry, centre: [ entry.state.east, entry.state.north ] } );
+				circles.push( { name, ref: entry, centre: [ entry.state.east, entry.state.north ], radius: resize.radius?.( entry.params ) ?? null } );
 
 			} else if ( shape === 'rect' && Number.isFinite( entry.params?.width ) && Number.isFinite( entry.params?.length ) ) {
 
@@ -271,8 +287,8 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 		}
 
-		candidates = candidatesFor( { footprints, polylines, circles, spots } );
-		return candidates;
+		shapes = { footprints, polylines, circles, spots };
+		return shapes;
 
 	}
 
@@ -343,7 +359,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 	// or null), drawing its marker and tooltip; or null (nothing in reach, snaps off, or Ctrl held),
 	// with the marker taken away. from: the last point picked ({ east, north }), for a
 	// perpendicular; at: what's under the pointer if the caller has it already ({ east, north, up });
-	// skip: a placed item not to snap to (a markup whose dot is being dragged).
+	// skip: a placed item not to snap to (a markup whose dot is being dragged), or a list of them.
 	// levels: in 3D, a point on an item's side or top at the level of the box it's on (the Measure
 	// tool's: a pedestal's top corner at its top, not on the ground under it).
 	function snap( e, { from = null, at = null, skip = null, levels = false } = {} ) {
@@ -359,7 +375,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		if ( gridOn ) modes.push( 'grid' );
 		const step = gridOn ? gridSteps( getPlanView().metresPerPixel() ).minor : null;
 		const all = gather();
-		const candidates = skip ? { points: all.points.filter( p => p.ref !== skip ), segments: all.segments.filter( s => s.ref !== skip ) } : all;
+		const candidates = skipped( all, skip );
 		const found = nearestSnap( candidates, [ pointer.east, pointer.north ], reach, { modes, from: from ? [ from.east, from.north ] : null, grid: step } );
 		if ( ! found ) return clear();
 		const [ east, north ] = found.at;
@@ -372,6 +388,15 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 	}
 
+	// The candidates without those of `skip` (an item, or a list or Set of them).
+	function skipped( all, skip ) {
+
+		if ( ! skip ) return all;
+		const out = skip instanceof Set ? skip : new Set( [ skip ].flat() );
+		return { points: all.points.filter( p => ! out.has( p.ref ) ), segments: all.segments.filter( s => ! out.has( s.ref ) ) };
+
+	}
+
 	// An elevation's snap: as snap(), in the view's own terms.
 	function snapSeen( side, pointer, { from, skip, gridOn } ) {
 
@@ -379,7 +404,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		const reach = SNAP_PX * getPlanView().metresPerPixel();
 		const modes = on ? OBJECT_KINDS.filter( kind => ! off.has( kind ) ) : [];
 		const all = gatherSeen( side );
-		const candidates = skip ? { points: all.points.filter( p => p.ref !== skip ), segments: all.segments.filter( s => s.ref !== skip ) } : all;
+		const candidates = skipped( all, skip );
 		const [ a, b, d ] = toView( basis, [ pointer.east, pointer.north, pointer.up ?? 0 ] );
 		const last = from ? toView( basis, [ from.east, from.north, from.up ?? 0 ] ) : null;
 		let found = modes.length ? nearestSnap( candidates, [ a, b ], reach, { modes, from: last ? [ last[ 0 ], last[ 1 ] ] : null } ) : null;
@@ -424,7 +449,7 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		const x = rect.left + ( v.x + 1 ) / 2 * rect.width;
 		const y = rect.top + ( 1 - v.y ) / 2 * rect.height;
 		if ( marked?.kind !== result.kind ) glyph.innerHTML = GLYPHS[ result.kind ];
-		const words = `${ SNAP_NAMES[ result.kind ] }: ${ result.of }`;
+		const words = result.words ?? `${ SNAP_NAMES[ result.kind ] }: ${ result.of }`;
 		if ( tip.textContent !== words ) tip.textContent = words;
 		marker.dataset.kind = result.kind;
 		marker.style.transform = `translate( ${ x.toFixed( 1 ) }px, ${ y.toFixed( 1 ) }px )`;
@@ -437,15 +462,100 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 
 		marker.hidden = true;
 		marked = null;
+		clearGuides();
 		return null;
 
 	}
+
+	// --- a dragged item's snaps (precision.js) ---------------------------------------------
+	// Dashed guides from a dragged item's point to what it's lined up with, over the canvas.
+	const guideLayer = document.createElementNS( 'http://www.w3.org/2000/svg', 'svg' );
+	guideLayer.id = 'snap-guides';
+	guideLayer.setAttribute( 'aria-hidden', 'true' );
+	document.body.append( guideLayer );
+	function clearGuides() {
+
+		if ( guideLayer.childElementCount ) guideLayer.replaceChildren();
+
+	}
+
+	function drawGuides( guides, up ) {
+
+		const rect = canvas.getBoundingClientRect();
+		const screen = ( [ e, n ] ) => {
+
+			const v = enuToLocal( e, n, up, _v ).project( camera );
+			return v.z > 1 ? null : [ rect.left + ( v.x + 1 ) / 2 * rect.width, rect.top + ( 1 - v.y ) / 2 * rect.height ];
+
+		};
+		const lines = [];
+		for ( const g of guides ) {
+
+			const a = screen( g.from );
+			const b = screen( g.to );
+			if ( ! a || ! b ) continue;
+			const line = document.createElementNS( 'http://www.w3.org/2000/svg', 'line' );
+			line.setAttribute( 'x1', a[ 0 ].toFixed( 1 ) );
+			line.setAttribute( 'y1', a[ 1 ].toFixed( 1 ) );
+			line.setAttribute( 'x2', b[ 0 ].toFixed( 1 ) );
+			line.setAttribute( 'y2', b[ 1 ].toFixed( 1 ) );
+			lines.push( line );
+
+		}
+
+		guideLayer.replaceChildren( ...lines );
+
+	}
+
+	// What's being dragged (entries) split from what's around, where they were when the drag began:
+	// { own, others } (precision.js), for moveSnap.
+	function startMove( entries ) {
+
+		return splitCandidates( gather(), new Set( entries ), { isMarkup: ref => ref?.kind === 'markup' } );
+
+	}
+
+	// The move a drag across the ground makes, snapped (object snaps on, no Alt held, nor Ctrl or Cmd):
+	// `delta` [ de, dn ] from where it began, `at` the pointer on the ground ({ east, north, up }).
+	// { delta, snap }, the marker shown on what it snapped to (and dashed guides for lined up).
+	function moveSnap( move, delta, e, at ) {
+
+		if ( ! on || e.ctrlKey || e.metaKey || e.altKey || ! move || sideView() ) {
+
+			clear();
+			return { delta, snap: null };
+
+		}
+
+		const reach = SNAP_PX * worldPerPixel( camera, enuToLocal( at.east, at.north, at.up ?? 0, _v ), canvas.clientHeight );
+		const result = snapMove( move.own, move.others, delta, reach );
+		const { snap } = result;
+		if ( ! snap ) {
+
+			clear();
+			return result;
+
+		}
+
+		const up = groundUp( snap.to[ 0 ], snap.to[ 1 ] ) ?? at.up ?? 0;
+		const words = snap.kind === 'align'
+			? `In line ${ snap.axes === 'both' ? 'both ways' : snap.axes } with ${ snap.of }`
+			: `${ cap( SNAP_WORDS[ snap.own ] ) } to ${ SNAP_WORDS[ snap.kind ] }: ${ snap.of }`;
+		show( { east: snap.to[ 0 ], north: snap.to[ 1 ], up, kind: snap.kind, of: snap.of, words } );
+		if ( snap.guides.length ) drawGuides( snap.guides, up );
+		else clearGuides();
+		return result;
+
+	}
+
+	// Other tools that keep the marker while they're on (transform-tool.js): functions, true while on.
+	const keepers = [];
 
 	// The marker goes when the tool (or the drag of a dot) that asked for it ends.
 	function update() {
 
 		const sidebar = getSidebar?.();
-		if ( marked && ! sidebar?.getTool()?.snaps && ! sidebar?.handles?.busy ) clear();
+		if ( marked && ! sidebar?.getTool()?.snaps && ! sidebar?.handles?.busy && ! sidebar?.moving && ! keepers.some( fn => fn() ) ) clear();
 
 	}
 
@@ -595,7 +705,11 @@ export function setUpSnapView( { camera, canvas, models, getGround, getPlanView,
 		clear,
 		update,
 		pointAt,
+		startMove,
+		moveSnap,
 		groundUp,
+		keepMarkerWhile: fn => keepers.push( fn ),
+		shapes: () => shapesNow(),
 		// The row the magnet button is in, for the Measure tool's button.
 		bar: group,
 		get on() {
@@ -684,3 +798,5 @@ function list( text ) {
 	}
 
 }
+
+const cap = word => word.charAt( 0 ).toUpperCase() + word.slice( 1 );

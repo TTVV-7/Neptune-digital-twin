@@ -158,6 +158,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 	tilt.add( body );
 	let figure = null;
 	let fallback = null;
+	let size = 1;
 	const pack = buildPack();
 	body.add( pack.group );
 
@@ -166,6 +167,10 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		dressed = look;
 		const wear = wearOf( savedCharacter(), look );
 		pack.dress( wear );
+		// As tall as the Garage's You tab has it: the figure, its jetpack and the camera's eyes.
+		// (The body it walks and climbs with stays a 1.75 m adult's, so every course plays the same.)
+		size = wear.scale ?? 1;
+		body.scale.setScalar( size );
 		if ( figure ) body.remove( figure.group );
 		figure = null;
 		if ( ! fallback ) {
@@ -1009,10 +1014,10 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		} else if ( ! moving ) look.idle = 0;
 		const yaw = heading + look.yaw;
 		forwardOf( yaw, _dir );
-		const head = _target.copy( pos ).addScaledVector( UP, move?.kind === 'slide' ? SLIDE.height : HEAD );
+		const head = _target.copy( pos ).addScaledVector( UP, ( move?.kind === 'slide' ? SLIDE.height : HEAD ) * size );
 		if ( cameraMode === 'eyes' ) {
 
-			camera.position.copy( pos ).addScaledVector( UP, move?.kind === 'slide' ? SLIDE.height : EYE );
+			camera.position.copy( pos ).addScaledVector( UP, ( move?.kind === 'slide' ? SLIDE.height : EYE ) * size );
 			const tilt = Math.tan( look.pitch * MathUtils.DEG2RAD + 0.14 );
 			_look.copy( camera.position ).addScaledVector( _dir, 10 ).addScaledVector( UP, 10 * tilt );
 			camera.lookAt( _look );

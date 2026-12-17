@@ -348,6 +348,10 @@ describe( 'point lights sized by the drawing\'s pixels', () => {
 			assert.equal( drawRatio(), 2, 'before the renderer is made: the screen\'s, capped at 2' );
 			setDrawRatio( 1.5 );
 			assert.equal( drawRatio(), 1.5 );
+			let live = 1.75;
+			setDrawRatio( () => live );
+			live = 1.25;
+			assert.equal( drawRatio(), 1.25, 'read as it is now (quality.js lowers it while slow)' );
 
 		} finally {
 

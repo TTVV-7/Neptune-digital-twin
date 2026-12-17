@@ -388,9 +388,9 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 		const moving = tool === 'move' || tool === 'all';
 		const pushing = tool === 'push' || tool === 'all';
 		const moveRows = [
-			[ [ '~Drag' ], 'Move it' ],
+			[ [ '~Drag' ], 'Move it: snaps to corners and sides (Alt: free); a number, Enter: that far' ],
 			[ [ '~Drag' ], tool === 'all' ? 'An arrow: move it east, north or up, or push/pull a face (a number, Enter: exactly)' : 'An arrow: move it east, north or up (a number, Enter: exactly)' ],
-			...turns ? [ [ [ '~Drag' ], 'The round handle: rotate' ] ] : [],
+			...turns ? [ [ [ '~Drag' ], 'The round handle: rotate (click it to type the heading)' ] ] : [],
 		];
 		const pushRows = [
 			...tool === 'all' ? [ [ [ '~Click' ], 'It again: pick a face to push or pull (again to let it go)' ] ] : [

@@ -45,7 +45,7 @@ import { createMarsWeather, DEVIL } from './mars-weather.js';
 import { createMoonStrikes, STRIKE } from './moon-strikes.js';
 import { createQuarksFx } from './quarks-fx.js';
 import { FINDS_ON } from './finds-data.js';
-import { cardOf } from './finds-rules.js';
+import { cardOf, distance as sphereDistance } from './finds-rules.js';
 import { putIcon } from './icons.js';
 import { createLens } from './lens.js';
 import { loadVehicle, loadVehicles, lookOf, specOf } from './vehicles.js';
@@ -54,6 +54,7 @@ import { setUpPanel } from './panel.js';
 import { setUpGarage } from './garage.js';
 import { createBoostPads, EARTH_RULES, MOON_RULES } from './pads.js';
 import { createScreenFx } from './screen-fx.js';
+import { createQuality, multisample } from './quality.js';
 import { createWater } from './water.js';
 import { createSea, lakeShore, lakesNear, seaLevel, seaLevelNow, waterAt, waterAtNow } from './sea.js';
 import { setUpLeaderboard } from './leaderboard.js';
@@ -70,7 +71,7 @@ import { setUpProfile } from './profile.js';
 import { formatLatLon, LINK_PARAMS, linkedPlace, rememberPlace, SPOTS, storage, worldOf } from './places.js';
 import { createLive, flagsOf, velocityOf, worldsOf } from './live.js';
 import { createStats } from './stats.js';
-import { METRICS, dropinBucket } from './stats-protocol.js';
+import { LEFT_IDLE, LEFT_PROBLEM, METRICS, dropinBucket, leftDrove } from './stats-protocol.js';
 import { createGhosts, ghostModels } from './ghosts.js';
 import { BUDGET_TOAST, budgetToast, setUpFriends } from './friends.js';
 import { createOnline } from './online.js';
@@ -164,6 +165,11 @@ const PICTURE_SINK = 3000;
 // camera stands back to match (driveLens), the car the same size on screen and the world behind it
 // bigger, as a longer lens shows it. A phone held upright keeps 70°.
 const DRIVE_FOV = 70;
+// A phone's tile cache (bytes: where it trims down to, and the most) and its tiles' detail (three.js
+// tiles' errorTarget: pixels of error allowed; the library's is 16).
+const PHONE_TILE_BYTES = [ 120e6, 180e6 ];
+const PHONE_TILE_ERROR = 24;
+
 // What a page with its 3D lost says (Safari, out of graphics memory, gives a dead context after).
 export const LOST_3D = 'Your browser stopped World Drive\'s 3D graphics, usually from running low on memory. Close this tab and open World Drive in a new one (on an iPhone, closing other tabs helps too).';
 
@@ -462,6 +468,10 @@ const STATS_TEST = import.meta.env.DEV ? window.worldDriveStatsTest ?? null : nu
 // scripts/test-drive-ui.mjs does: the other tests drive longer than that, and look at what the toast
 // says.
 const NUDGE_AFTER = import.meta.env.DEV ? window.worldDriveNudgeTest?.after ?? null : 40;
+// After that, how often (s of driving) it looks again for a challenge's start nearby, and how near
+// (m) one has to be to be told of it (since 2026-12-17: told anywhere, about 1 in 20 opened it).
+const NUDGE_EVERY = 5;
+const NUDGE_NEAR = 2000;
 // The music (music.js). On the dev server only when a test asks for it (window.worldDriveMusicTest),
 // so the other tests' browsers fetch and play nothing.
 const MUSIC = import.meta.env.DEV ? !! window.worldDriveMusicTest : true;
@@ -587,15 +597,33 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let earthHidden = orreryFirst;
 	// Play stats for the owner's admin page (stats.js): only a real visit's, counts with nothing of who.
 	const stats = createStats( { visit: token ?? STATS_TEST?.visit ?? null } );
+	// When a problem was last counted (for how the visit ended: leftAs).
+	let problemAt = - Infinity;
+	for ( const name of [ 'add', 'once' ] ) {
+
+		const count = stats[ name ];
+		stats[ name ] = ( metric, ...rest ) => {
+
+			if ( metric === 'problem' ) problemAt = performance.now();
+			return count( metric, ...rest );
+
+		};
+
+	}
+
+	stats.onLeave( leftAs );
 	const vehicles = await loadVehicles();
 	screens.hideSplash();
 
-	const renderer = new WebGLRenderer( { antialias: true, alpha: true, logarithmicDepthBuffer: true } );
 	// A phone draws at 1.5 pixels a point at most (a 3x iPhone's full 3 is 4 times the pixels, and
 	// what runs Safari out of graphics memory).
 	const phoneScreen = !! window.matchMedia?.( '(pointer: coarse)' ).matches;
-	renderer.setPixelRatio( Math.min( window.devicePixelRatio, phoneScreen ? 1.5 : 2 ) );
-	setDrawRatio( renderer.getPixelRatio() );
+	const topRatio = Math.min( window.devicePixelRatio, phoneScreen ? 1.5 : 2 );
+	// No antialiasing on a screen fine enough not to need it (a Retina one's 2 pixels a point: its
+	// multisampled canvas was 4 times the screen's pixels drawn and resolved every frame, quality.js).
+	const renderer = new WebGLRenderer( { antialias: multisample( topRatio ), alpha: true, logarithmicDepthBuffer: true } );
+	renderer.setPixelRatio( topRatio );
+	setDrawRatio( () => renderer.getPixelRatio() );
 	// The 3D lost while playing (the phone out of graphics memory): say so, rather than a frozen page.
 	renderer.domElement.addEventListener( 'webglcontextlost', event => {
 
@@ -744,9 +772,27 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (ReorientationPlugin puts them there as their root arrives, and frameOn keeps them there, so
 	// nothing moves under the camera as it comes), what a tap or the globe's height checks hit from
 	// now on, our own Earth sunk under them till they're up.
+	// Google's tiles are as sharp as the screen at its top step, whatever step quality.js has the view
+	// drawn at (fewer pixels a point is a cheaper frame, not coarser buildings).
+	function tileResolution() {
+
+		tiles?.setResolution( camera, window.innerWidth * topRatio, window.innerHeight * topRatio );
+
+	}
+
 	function useTiles( key ) {
 
 		tiles = createGoogleTiles( { apiKey: key, camera, renderer, site: earthAt, autoRefreshToken: false, onError: tileError } );
+		// A phone keeps far fewer tiles than the library's 300-400 MB, and draws them a little coarser:
+		// past about that, iPhones' browsers drop the page's 3D a few moments into an Earth drive.
+		if ( phoneScreen ) {
+
+			tiles.lruCache.minBytesSize = PHONE_TILE_BYTES[ 0 ];
+			tiles.lruCache.maxBytesSize = PHONE_TILE_BYTES[ 1 ];
+			tiles.errorTarget = PHONE_TILE_ERROR;
+
+		}
+		tileResolution();
 		tiles.group.visible = earth.visible && world === EARTH;
 		scene.add( tiles.group );
 		usualTileError = tiles.errorTarget;
@@ -820,6 +866,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// The rush at full boost, overdrive's flashing edges and the camera's jolts and shakes, with their
 	// switch in the pause menu (screen-fx.js), which draws the world through the rush.
 	const screenFx = createScreenFx( { renderer, driver, toggle: $( 'pause' ).querySelector( '.camera-toggle' ), touch: () => document.body.classList.contains( 'touch' ) } );
+	// How much the view costs to draw, kept to what this computer draws smoothly (quality.js): fewer
+	// pixels a point, then no contact shading, then no glow, as a slow frame rate asks.
+	const quality = createQuality( { renderer, top: topRatio, apply: step => screenFx.setQuality( step ) } );
 	// Trick mode (the pause menu's switch, kept in this browser): walls bounce the car off and throw it
 	// up, for stunts. Off (the default), it slides along walls; jumps off ramps, spins and flips still
 	// score either way (drive.js's walls).
@@ -1698,30 +1747,98 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
-	// The challenges' word while driving (NUDGE_AFTER): the seconds of driving left before it, or null
-	// once it's had its say (or isn't to have one: no Worker, or the challenges opened already, a run
-	// among them). Not over another toast (a few seconds more, then); then this week's challenge on the
-	// world being driven, from the Worker's list (its place), with a button to the challenges. Both
-	// counted for the play stats (challenge: nudge, nudge_open), so the owner can see whether it
-	// keeps people longer.
+	// How the visit ended, for the play stats (stats-protocol.js's LEFT): counted as the page goes out
+	// of sight (stats.onLeave), with how long it had driven by then; and 'back' when it comes back
+	// into sight after that (a tab switched away from and back), so the owner can take those off.
+	// stillFor: the seconds driving without moving (watchStill), for 'idle'.
+	let stillFor = 0;
+	let wentAway = false;
+	function watchStill( dt ) {
+
+		stillFor = state.mode === 'driving' && Math.abs( driver.speed ) < 1 ? stillFor + dt : 0;
+
+	}
+
+	function leavingAs() {
+
+		if ( document.getElementById( 'pass' )?.open ) return 'pass';
+		if ( document.querySelector( 'dialog[open]' ) ) return 'dialog';
+		if ( performance.now() - problemAt < LEFT_PROBLEM * 1000 ) return 'problem';
+		const mode = state.mode;
+		if ( mode === 'globe' ) return earthShut ? 'globe_used_up' : 'globe';
+		if ( mode === 'dropping' ) return 'dropping';
+		if ( mode === 'paused' ) return 'paused';
+		if ( mode === 'walking' ) return 'walking';
+		if ( mode !== 'driving' ) return 'other';
+		if ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) return 'challenge';
+		if ( driver.aircraft?.on && driver.aircraft.phase !== 'dropping' ) return 'flying';
+		return stillFor >= LEFT_IDLE ? 'idle' : 'driving';
+
+	}
+
+	function leftAs() {
+
+		if ( wentAway ) return;
+		wentAway = true;
+		stats.add( 'left', leavingAs() );
+		stats.add( 'left_drove', leftDrove( stats.driven ) );
+
+	}
+
+	document.addEventListener( 'visibilitychange', () => {
+
+		if ( document.visibilityState !== 'visible' || ! wentAway ) return;
+		wentAway = false;
+		stats.add( 'left', 'back' );
+
+	} );
+
+	// The challenges' word while driving, only near one's start (since 2026-12-17: said to everyone
+	// after NUDGE_AFTER, wherever they were, about 1 in 20 opened it, and a run elsewhere is a drive
+	// away from the place they picked): from NUDGE_AFTER s of driving, every NUDGE_EVERY s, whether a
+	// live challenge on the world being driven (the week's run, a flying course) starts within
+	// NUDGE_NEAR m of the car; told of the nearest once a visit, with a button to the challenges.
+	// nudgeLeft is the seconds of driving till the next look, or null once it's had its say (or isn't
+	// to have one: no Worker, or the challenges opened already, a run among them). The Worker's list
+	// is asked for once. Both counted for the play stats (challenge: nudge, nudge_open).
 	let nudgeLeft = worker ? NUDGE_AFTER : null;
+	let nudgeList = null;
 	function challengeNudge( dt ) {
 
 		if ( nudgeLeft === null || state.mode !== 'driving' ) return;
 		if ( challenges ) return nudgeLeft = null;
 		nudgeLeft -= dt;
 		if ( nudgeLeft > 0 ) return;
-		if ( ! $( 'toast' ).hidden ) return nudgeLeft = 3;
-		nudgeLeft = null;
+		nudgeLeft = NUDGE_EVERY;
+		if ( ! $( 'toast' ).hidden ) return;
 		const here = world;
-		send( 'GET', '/api/challenges' ).then( answer => {
+		const at = offEarth() ? carOnWorld() : carWhere();
+		if ( ! Number.isFinite( at?.lat ) || ! Number.isFinite( at?.lon ) ) return;
+		nudgeList ??= send( 'GET', '/api/challenges' ).then( answer => answer.ok && Array.isArray( answer.body?.challenges ) ? answer.body.challenges : [] ).catch( () => [] );
+		nudgeList.then( found => {
 
-			// (The week's, or on a world of hoop runs, which have a month's alone, the month's.)
-			const found = answer.ok ? answer.body.challenges ?? [] : [];
-			const weekly = Array.isArray( found ) ? found.find( c => c.world === here && c.period === 'week' ) ?? found.find( c => c.world === here && c.period === 'month' ) : null;
-			if ( ! weekly || challenges || state.mode !== 'driving' || ! $( 'toast' ).hidden ) return;
+			if ( nudgeLeft === null || challenges || world !== here || state.mode !== 'driving' || ! $( 'toast' ).hidden ) return;
+			const now = Date.now();
+			let near = null;
+			for ( const challenge of found ) {
+
+				if ( challenge.world !== here || ! ( challenge.endsAt > now ) ) continue;
+				let route = challenge.route;
+				if ( typeof route === 'string' ) try { route = JSON.parse( route ); } catch { continue; }
+				const start = route?.start;
+				if ( ! Number.isFinite( start?.lat ) || ! Number.isFinite( start?.lon ) ) continue;
+				const metres = sphereDistance( at, start, WORLDS[ here ]?.radius ?? EARTH_RADIUS );
+				if ( metres <= NUDGE_NEAR && ( ! near || metres < near.metres ) ) near = { challenge, metres };
+
+			}
+
+			if ( ! near ) return;
+			nudgeLeft = null;
+			const { challenge, metres } = near;
+			const what = challenge.period === 'course' ? `The ${ challenge.place } flying course` : { day: 'Today\'s run', week: 'This week\'s run', month: 'This month\'s run' }[ challenge.period ] ?? 'A challenge';
+			const away = metres < 150 ? 'right here' : `${ metres < 1000 ? `${ Math.round( metres / 50 ) * 50 } m` : `${ ( metres / 1000 ).toFixed( 1 ) } km` } from you`;
 			stats.add( 'challenge', 'nudge' );
-			screens.toast( `This ${ weekly.period === 'week' ? 'week' : 'month' }'s ${ weekly.kind === 'hoops' ? 'hoop run' : 'challenge' } ${ onWorld( here ) }: ${ weekly.place }. A timed run with its own board.`, 10000, { label: 'Challenges', onClick: () => {
+			screens.toast( `${ what } starts ${ away }${ challenge.period === 'course' ? '' : `, at ${ challenge.place }` }. A timed run with its own board.`, 10000, { label: 'Challenges', onClick: () => {
 
 				stats.add( 'challenge', 'nudge_open' );
 				openChallenges();
@@ -4458,7 +4575,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		camera.aspect = window.innerWidth / window.innerHeight;
 		camera.updateProjectionMatrix();
 		renderer.setSize( window.innerWidth, window.innerHeight );
-		tiles?.setResolutionFromRenderer( camera, renderer );
+		tileResolution();
 
 	} );
 
@@ -4503,7 +4620,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	renderer.setAnimationLoop( time => {
 
 		timer.update( time );
-		const dt = Math.min( timer.getDelta(), 0.1 );
+		const frameDt = timer.getDelta();
+		const dt = Math.min( frameDt, 0.1 );
 		// A car taking off for a rocket's flight (startLiftoff): its climb, and the camera after it.
 		if ( liftoff ) stepLiftoff( dt );
 		// On a small world, the scene's frame to the car first, if it's driven far enough from its
@@ -4518,6 +4636,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		challenges?.frame( dt );
 		finishArch?.frame( dt, driver );
 		challengeNudge( dt );
+		watchStill( dt );
 		const run = challenges?.run;
 		// (A planet course's run too: arenas.js.)
 		const running = ( !! run && ( run.phase === 'countdown' || run.phase === 'racing' ) ) || !! arenas?.running;
@@ -4753,8 +4872,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			if ( ! garage.isOpen ) {
 
+				quality.begin();
 				sunShadow.draw();
 				screenFx.render( scene, camera );
+				quality.end();
 
 			}
 
@@ -4762,6 +4883,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
+		// (Watched only as you play: not on the globe, nor with the Garage, a rocket or the orrery up.)
+		quality.frame( frameDt, inScene() && ! garage.isOpen && ! rocket && ! orrery?.isOpen );
 		slow -= dt;
 		if ( slow <= 0 ) {
 
@@ -4999,7 +5122,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			return earthAsked;
 
 		},
-		models, driver, ground, panel, leaderboard: board,
+		models, driver, ground, panel, leaderboard: board, quality,
 		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, particles, stats, hardware, boulders, weather,
 		// Coins and your garage on the Moon (coin-shop.js, home-garage.js): the shop, the garage, the
 		// balance shown, and the drop-in at it.

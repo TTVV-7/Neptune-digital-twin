@@ -1,3 +1,5 @@
+import { parseLength } from './units.js';
+
 // Moving a pour up or down and pushing or pulling its top, as its params (the move and push/pull
 // arrows over a selected item, handles.js). A kind that has them says so with `lift` (kinds.js):
 //
@@ -67,12 +69,8 @@ export function alongArrow( dx, dy, { axis, perMetre }, step ) {
 // drawings, it isn't.
 export function parseTyped( text ) {
 
-	let t = String( text ).trim().toLowerCase();
-	t = /^[+-]?\d{1,3}(,\d{3})+\s*mm$/.test( t ) ? t.replaceAll( ',', '' ) : t.replace( ',', '.' );
-	const m = t.match( /^([+-]?(?:\d+\.?\d*|\.\d+))\s*(mm|m)?$/ );
-	if ( ! m ) return NaN;
-	const value = Number( m[ 1 ] );
-	return m[ 2 ] === 'mm' ? value / 1000 : value;
+	// In either system, a bare number in the units shown (units.js).
+	return parseLength( text );
 
 }
 

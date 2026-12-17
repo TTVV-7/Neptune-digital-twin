@@ -257,7 +257,17 @@ test( 'drawn bars follow each tier: a notched block\'s upper tier has its own fa
 	assert.ok( layers.has( 'face 7 verticals, tier 2' ) );
 	assert.ok( [ ...layers ].some( l => l.startsWith( 'bottom mat, tier 1' ) ) );
 	assert.ok( [ ...layers ].some( l => l.startsWith( 'top mat, tier 2' ) ) );
-	assert.ok( ! [ ...layers ].some( l => l.startsWith( 'top mat, tier 1' ) || l.startsWith( 'bottom mat, tier 2' ) ) );
+	// Tier 2 sits on all but the east 0.5 m of tier 1: tier 1's top is open there, so it keeps its
+	// top mat (on through under tier 2) and its verticals there stop at the top cover; under tier 2
+	// they run on into it. Tier 2's bottom is all on tier 1: no mat, no cover.
+	assert.ok( [ ...layers ].some( l => l.startsWith( 'top mat, tier 1' ) ) );
+	assert.ok( ! [ ...layers ].some( l => l.startsWith( 'bottom mat, tier 2' ) ) );
+	const tops = r.bars.filter( b => / verticals, tier 1$/.test( b.layer ) ).flatMap( b => b.runs.map( run => [ run[ 0 ][ 0 ], run[ 1 ][ 1 ] ] ) );
+	assert.ok( tops.length );
+	for ( const [ x, top ] of tops ) assert.ok( Math.abs( top - ( x > 2.5 ? 0.55 : 0.6 ) ) < 1e-6, `vertical at ${ x } tops at ${ top }` );
+	// The same outline both tiers: tier 1's top all covered, no top mat on it.
+	const same = extrudeRebar( normaliseExtrude( { points: L1, steps: [ { points: L1, from: 0, to: 0.6 }, { points: L1, from: 0.6, to: 1.2 } ], bars: { faces: [ { face: 'all', size: '15M', spacing: 0.3 } ], top: { size: '15M', spacing: 0.3 }, bottom: { size: '15M', spacing: 0.3 } } } ) );
+	assert.ok( ! same.bars.some( b => b.layer.startsWith( 'top mat, tier 1' ) || b.layer.startsWith( 'bottom mat, tier 2' ) ) );
 	// Tier 2's bars inside its own outline (L2: 2.5 m long at its foot).
 	for ( const b of r.bars.filter( b => b.layer.endsWith( 'tier 2' ) || b.layer.includes( 'tier 2,' ) ) ) for ( const run of b.runs ) for ( const pt of run ) assert.ok( pt[ 0 ] <= 2.45 + 1e-6 && pt[ 1 ] >= 0.6 - 1e-6, `${ b.layer } ${ pt }` );
 

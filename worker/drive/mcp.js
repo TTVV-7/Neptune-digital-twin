@@ -25,6 +25,7 @@ import { DEFLECTION, EXPOSURES, FC, FT2, LB, TIE_OPTIONS } from '../../src/concr
 import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { BAR_OPTIONS, sizeText } from '../../src/rebar-sizes.js';
 import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/datum.js';
+import { originHeight } from '../../src/origin-design.js';
 import { againstOf, facesCompass, facesTouching, pourFaces } from '../../src/against-design.js';
 import { facesOnSite, fixedLevels, isWorkItem, levelsOf, pourWorks, ringsOnSite, tiersOnSite, topRings, touchingOf } from '../../src/pour-works.js';
 import { ADHESIVES } from '../../src/concrete-design.js';
@@ -34,7 +35,8 @@ import { COMPASS, faceTowards, faceWords, sideFaces } from '../../src/embed-face
 import { BARS } from '../../src/rebar-sizes.js';
 import { GROUP_BY, TRUCK_M3, embedConcrete, linesOf, rowOut, tabulate } from '../../src/takeoff-design.js';
 import { EXISTING, existingColour, existingLevels, existingShape, nextExistingLabel, normaliseExisting, rectangleOutline, saveExisting } from '../../src/existing-design.js';
-import { EXTRUDE, normaliseExtrude, saveExtrude } from '../../src/extrude-design.js';
+import { EXTRUDE, nextExtrudeLabel, normaliseExtrude, saveExtrude } from '../../src/extrude-design.js';
+import { mirrorEdges, mirrorOwnPoints, mirrorPlacement, offsetOutline, rotatePlacement } from '../../src/precision.js';
 import { checksOut, concreteSources, existingAfter, existingArgs, existingMore, existingTail, extrudeChecks, extrudeEditValue, extrudeMaker, extrudeOut, extrudeShapeOn, fromLayers, shapeTools, solidEditChecks, tags as existingTags } from './mcp-shapes.js';
 
 // World Drive Build's MCP server (worlddrive.app/mcp, docs/build.md): Claude (or any MCP client)
@@ -235,7 +237,7 @@ async function handle( context, message ) {
 
 }
 
-const INSTRUCTIONS = `World Drive Build lays out construction sites on a 3D map of anywhere (worlddrive.app/build). Start with find_site for the address, then create_project there (or list_projects / get_project for one already made). Positions are metres east and north of the project's site point; a heading is degrees clockwise from north, the way an item's front faces. Before laying anything out, look at the site with view_site: a satellite picture, north up, with a grid in metres east and north of the site point, so you can see the roads, buildings, trees and open ground and read positions off it; look again afterwards to check what you placed (it's drawn on, numbered by index). Look sizes up with search_library before laying things out so they fit (a site office trailer is about 12 x 5 m, a 20 t excavator about 10 x 3 m, a tri-tri about 22 m long). With no address (or when the person wants no map), create_project with blank: true makes a blank site instead: plain ground with a metre grid, north up, flat or on a gentle slope, with no map at all; view_site then shows its grid and what's placed. Give the person the editor link at the end: they see it in 3D there. Levels are metres above the site point; with the project's datum set (set_datum), get_project gives each as an EL too (bottom_el...) and every level argument X also takes X_el, a geodetic EL.`;
+const INSTRUCTIONS = `World Drive Build lays out construction sites on a 3D map of anywhere (worlddrive.app/build). Start with find_site for the address, then create_project there (or list_projects / get_project for one already made). Positions are metres east and north of the project's site point; a heading is degrees clockwise from north, the way an item's front faces. Before laying anything out, look at the site with view_site: a satellite picture, north up, with a grid in metres east and north of the site point, so you can see the roads, buildings, trees and open ground and read positions off it; look again afterwards to check what you placed (it's drawn on, numbered by index). Look sizes up with search_library before laying things out so they fit (a site office trailer is about 12 x 5 m, a 20 t excavator about 10 x 3 m, a tri-tri about 22 m long). With no address (or when the person wants no map), create_project with blank: true makes a blank site instead: plain ground with a metre grid, north up, flat or on a gentle slope, with no map at all; view_site then shows its grid and what's placed. Give the person the editor link at the end: they see it in 3D there. Levels are metres above the site point (level 0: on the map, the ground at the site point; on a blank site, its ground there); with the project's datum set (set_datum), get_project gives each as an EL too (bottom_el...) and every level argument X also takes X_el, a geodetic EL.`;
 
 // --- tools ------------------------------------------------------------------------------------
 
@@ -455,6 +457,11 @@ const TOOLS = [
 		name: 'move_item', title: 'Move an item', description: 'Move or turn something already placed (its index from get_project), or change its construction phases (phases: { from, to } by name or number, null for every phase; set_phases). Anchor rods set in it, and the columns and walls standing on a footing, move and turn with it. Not one that\'s locked: the person unlocks it in the editor first.',
 		inputSchema: { type: 'object', properties: { ...project, ...version, index: { type: 'number' }, east: { type: 'number' }, north: { type: 'number' }, heading: { type: 'number' }, phases: PHASES_ARG }, required: [ 'project_id', 'version', 'index' ] },
 		run: moveItem,
+	},
+	{
+		name: 'transform_items', title: 'Move, turn, mirror, copy or offset', description: `CAD's edit commands for things already placed (indexes from get_project), with what's set in them or stands on them going with them, as in the editor's Precise tools. op: move (by: { east, north } m, from where each is), rotate (angle: degrees clockwise, minus for anticlockwise, about: { east, north }, the middle of them all unless given), mirror (line: two points { east, north } it's mirrored in; an outline (a pour's, an existing structure's, a pit's) is mirrored point by point, a library model turned to match; one whose faces are numbered for what's cast against them, set in them or bulkheads is refused, its faces would be others) or offset (one outline, a slab's, an extruded pour's, an existing structure's, a pit's or a flatten area's, or a rectangle's, moved out by distance m all round, minus: in). copies: 0 (the default) changes them where they are; 1 or more leaves them and makes that many copies, each the change again from the last: a move's a row (copies at by, 2 x by...), a rotate's a ring round the point (angle between each), a mirror's or an offset's one copy. Copies get the next free labels. Up to 50 copies; ${ PER_CALL } things made at most. Not those locked in the editor, unless copied.`,
+		inputSchema: { type: 'object', properties: { ...project, ...version, indexes: { type: 'array', items: { type: 'number' } }, op: { type: 'string', enum: [ 'move', 'rotate', 'mirror', 'offset' ] }, by: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } } }, angle: { type: 'number' }, about: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } } }, line: { type: 'array', items: { type: 'object', properties: { east: { type: 'number' }, north: { type: 'number' } } }, minItems: 2, maxItems: 2 }, distance: { type: 'number' }, copies: { type: 'number' } }, required: [ 'project_id', 'version', 'indexes', 'op' ] },
+		run: transformItems,
 	},
 	{
 		name: 'edit_item', title: 'Edit an item in place', description: 'Change an item\'s settings where it is, keeping it (its index, its id, what\'s set in it or stands on it, its phases and layer) rather than removing and adding it again: a concrete pour (footing, wall, slab, column), an extruded pour, an existing structure, a trench, a manhole, anchor rods or a section line (its index from get_project). With index alone: its settings as they\'re kept, by name (camelCase, as saved: an extruded pour\'s height, bottom, levelBy, bars { cage, faces, top, bottom, mid, cover }, dowels; a footing\'s width, length, depth...), every one, defaults included. With set: { name: value, ... } those changed, checked and kept within limits as the editor keeps them (the reply says what each became, and any it couldn\'t take as asked); null puts one back to its default. A level set at a level (bottom, soffit) also needs levelBy: \'level\', and on needs levelBy: \'footing\'. points (and steps\' points) as get_project gives them ({ east, north } on the site) or as listed here ([ u, v ] in its own frame, turned with it); an outline it can\'t keep as given (its edges crossing, too few points) is refused. on, dowelInto, a dowel set\'s into and adjacent take get_project\'s index (or the item\'s id or label). An extruded pour\'s bars are merged with those it has (bars: { faces: [...] } changes its face bars and keeps the rest; a part given null takes it away), and its bulkheads take the P panel\'s words ("2 keyway 15M@300 x600; 4"). Anchor rods\' face takes its number or the way it faces (north...). The add tools\' checks are made (labels, tiers that overlap, faces that aren\'t there), and the reply names any new stop or warning, its own or of what stands on it. Faces are numbered from the first point, so new points or steps can make them other faces: the reply names what names them by number, to check. Not one that\'s locked: the person unlocks it in the editor first.',
@@ -774,11 +781,31 @@ async function listProjects( { env, account, url } ) {
 
 }
 
+// Where a thing is on plan: its east and north, except rods in a pour's side face, which are where
+// that face is (their saved east and north are left from where they were first put, and go stale
+// when the pour moves): the plate's middle there.
+function onPlan( item, items ) {
+
+	const at = { east: item.east, north: item.north };
+	if ( item.kind !== EMBED || ! ( Number( item.params?.face ) > 0 ) || ! item.params?.on ) return at;
+	try {
+
+		const origin = embedConcrete( item, items )?.placement?.origin;
+		return origin ? { east: round( origin[ 0 ] ), north: round( origin[ 1 ] ) } : at;
+
+	} catch {
+
+		return at;
+
+	}
+
+}
+
 // What a placed thing is, for get_project.
 function describe( item, index, layers = null, items = [] ) {
 
 	const known = ITEMS.get( item.library );
-	const out = { index, item: item.library ?? item.kind ?? null, name: item.name ?? known?.name ?? item.kind, east: item.east, north: item.north, heading: item.heading ?? 0 };
+	const out = { index, item: item.library ?? item.kind ?? null, name: item.name ?? known?.name ?? item.kind, ...onPlan( item, items ), heading: item.heading ?? 0 };
 	// A CAD underlay (an imported DXF): what it is, where, and its layers, not its packed linework.
 	if ( item.kind === UNDERLAY ) {
 
@@ -893,9 +920,20 @@ async function getProject( { env, account, url }, args ) {
 	const listed = row.layout.items.map( ( item, index, items ) => withElevations( withPhases( describe( item, index, layers, items ), item, phases ), el ) );
 	// The section lines, A-A and on, by index.
 	const sections = listed.filter( item => item.item === SECTION ).map( item => ( { index: item.index, name: item.name, section: item.section } ) );
+	// Two with the same letter (from a project imported into another, before that was relabelled):
+	// say so, as the drawings can't tell them apart.
+	const named = new Map();
+	for ( const section of sections ) named.set( section.name, [ ...named.get( section.name ) ?? [], section.index ] );
+	for ( const section of sections ) if ( named.get( section.name ).length > 1 ) section.same_letter_as = named.get( section.name ).filter( i => i !== section.index );
 	// Existing work tagged VERIFY ON SITE.
 	const verify = listed.filter( item => item.verify === true ).map( item => ( { index: item.index, label: item.label ?? item.name } ) );
-	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...el === null ? {} : { datum: { site_point_el: el } }, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, ...phases.phases.length ? { phases: phases.phases.map( phase => phase.name ) } : {}, ...sections.length ? { sections } : {}, ...verify.length ? { verify_on_site: verify } : {}, items: listed } );
+	// On the map, level 0 is the ground at the site point (origin-height.js), kept once the editor
+	// has measured it off the map.
+	const origin = row.blank ? null : originHeight( row.layout, { lat: row.lat, lon: row.lon } );
+	const level0 = row.blank ? {} : { level_0: origin === null ? 'the ground at the site point (the editor sets it from the map when it next opens the project)' : `the ground at the site point, ${ origin.toFixed( 2 ) } m over the WGS84 ellipsoid` };
+	// Things far from the site point: most likely left there by mistake (drawn at another place).
+	const strays = listed.filter( item => Math.hypot( item.east ?? 0, item.north ?? 0 ) > FAR_FROM_SITE ).map( item => ( { index: item.index, name: item.name, east: item.east, north: item.north } ) );
+	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...level0, ...el === null ? {} : { datum: { site_point_el: el } }, ...strays.length ? { far_from_site: { note: `More than ${ FAR_FROM_SITE / 1000 } km from the site point: most likely put there by mistake. Move or remove them.`, items: strays } } : {}, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, ...phases.phases.length ? { phases: phases.phases.map( phase => phase.name ) } : {}, ...sections.length ? { sections } : {}, ...verify.length ? { verify_on_site: verify } : {}, items: listed } );
 
 }
 
@@ -911,6 +949,9 @@ function withPhases( out, item, phases ) {
 	return out;
 
 }
+
+// How far from the site point (m) an item is said to be far from the site.
+const FAR_FROM_SITE = 2000;
 
 // The levels get_project gives (m above the site point), each given again as an EL with a datum.
 const LEVELS = [ 'bottom', 'top', 'soffit', 'rim', 'invert', 'invert_start', 'invert_end', 'cut_at' ];
@@ -1012,9 +1053,10 @@ const short = words => words.length > 24 ? `${ words.slice( 0, 23 ) }…` : word
 
 // A placed thing as view_site draws it (site-view.js's shapes): its footprint from its size and
 // heading, numbered with its index. Areas go under everything else, and their labels after.
-function shapeOf( item, index, layers = null ) {
+function shapeOf( item, index, layers = null, items = [] ) {
 
-	const at = { east: Number( item.east ) || 0, north: Number( item.north ) || 0 };
+	const plan = onPlan( item, items );
+	const at = { east: Number( plan.east ) || 0, north: Number( plan.north ) || 0 };
 	const heading = Number( item.heading ) || 0;
 	const scale = Number( item.scale ) || 1;
 	const p = item.params ?? {};
@@ -1146,7 +1188,7 @@ async function viewSite( context, args ) {
 	const inView = phaseFilter( row.layout, args.phase );
 	if ( ! allowed.ok ) throw new ToolError( `This month's map views are used up (${ allowed.limit } on the plan: each look with view_site is one, as each time the editor opens the 3D map is). They start again on the 1st. Carry on without the picture: get_project has what's placed.` );
 	const layers = normaliseLayers( row.layout.extras?.cadLayers );
-	const shapes = row.layout.items.map( ( item, index ) => inView.keep( item ) ? shapeOf( item, index, layers ) : null ).filter( Boolean );
+	const shapes = row.layout.items.map( ( item, index ) => inView.keep( item ) ? shapeOf( item, index, layers, row.layout.items ) : null ).filter( Boolean );
 	const ordered = [ ...shapes.filter( s => s.area ), ...shapes.filter( s => ! s.area ) ];
 	const view = await siteView( { env, ctx, key, origin: url.origin }, { at: { lat: row.lat, lon: row.lon }, centre, size, shapes: ordered } );
 	await countView( env, account, tier, now );
@@ -1171,7 +1213,7 @@ async function viewBlankSite( row, args ) {
 	const { size, centre } = viewArea( args );
 	const inView = phaseFilter( row.layout, args.phase );
 	const layers = normaliseLayers( row.layout.extras?.cadLayers );
-	const shapes = row.layout.items.map( ( item, index ) => inView.keep( item ) ? shapeOf( item, index, layers ) : null ).filter( Boolean );
+	const shapes = row.layout.items.map( ( item, index ) => inView.keep( item ) ? shapeOf( item, index, layers, row.layout.items ) : null ).filter( Boolean );
 	const view = await siteView( null, { centre, size, shapes: [ ...shapes.filter( s => s.area ), ...shapes.filter( s => ! s.area ) ], blank: true } );
 	const m = v => round( v );
 	const words = [
@@ -3455,6 +3497,221 @@ async function moveItem( context, args ) {
 		return moved || ! phaseSaid ? `Moved ${ item.name } to ${ item.east } m east, ${ item.north } m north, facing ${ item.heading }°.${ withIt }${ phaseSaid }` : `${ item.name }:${ phaseSaid }`;
 
 	}, { version: args.version ?? null } );
+
+}
+
+// --- transform_items: CAD's move, rotate, mirror, copy, array and offset (src/precision.js) ------
+
+// Outlines whose points go round (mirrored the other way round, so they keep their winding), and
+// paths whose points go from a start to an end (mirrored in order).
+const CLOSED_OUTLINES = new Set( [ SLAB, EXTRUDE, EXISTING, 'excavation', 'flatten-zone' ] );
+const OPEN_PATHS = new Set( [ FOOTING, WALL, 'trench', SECTION ] );
+const MAX_COPIES = 50;
+
+async function transformItems( context, args ) {
+
+	const op = String( args.op ?? '' );
+	if ( ! [ 'move', 'rotate', 'mirror', 'offset' ].includes( op ) ) throw new ToolError( 'op: move, rotate, mirror or offset' );
+	const copies = Math.round( number( args.copies, 'copies', { min: 0, max: MAX_COPIES, fallback: 0 } ) );
+	if ( ( op === 'mirror' || op === 'offset' ) && copies > 1 ) throw new ToolError( `copies: 0 or 1 for ${ op } (a ${ op }ed copy)` );
+	const indexes = [ ...new Set( ( Array.isArray( args.indexes ) ? args.indexes : [ args.indexes ] ) ) ];
+	if ( ! indexes.length ) throw new ToolError( 'indexes: the get_project indexes of what to change' );
+	if ( op === 'offset' && indexes.length !== 1 ) throw new ToolError( 'offset: one item at a time' );
+	const point = ( value, name ) => {
+
+		if ( ! value || typeof value !== 'object' ) throw new ToolError( `${ name }: { east, north }` );
+		return [ number( value.east, `${ name }.east`, { min: - 20000, max: 20000 } ), number( value.north, `${ name }.north`, { min: - 20000, max: 20000 } ) ];
+
+	};
+
+	return await change( context, args.project_id, layout => {
+
+		const picked = indexes.map( i => index( layout, i ) );
+		if ( ! copies ) refuseLocked( layout, picked );
+		// What's set in them or stands on them goes too (a locked one stays put, as move_item has it).
+		const group = [];
+		for ( const i of picked ) {
+
+			const item = layout.items[ i ];
+			if ( ! group.includes( item ) ) group.push( item );
+			for ( const f of followersOf( layout, item ) ) if ( ! group.includes( f.item ) && ( copies || f.item.locked !== true ) ) group.push( f.item );
+
+		}
+
+		const placeOf = item => ( { east: Number( item.east ) || 0, north: Number( item.north ) || 0, heading: Number( item.heading ) || 0 } );
+		const name = item => item.params?.label || item.name || item.kind || 'it';
+
+		// The change, as placement -> placement and params -> params (null: unchanged), applied k times.
+		let place;
+		let paramsOf = () => null;
+		let said;
+		if ( op === 'move' ) {
+
+			const [ de, dn ] = point( args.by, 'by' );
+			if ( ! de && ! dn ) throw new ToolError( 'by: how far east and north (m), not both 0' );
+			place = ( p, k ) => ( { east: round3( p.east + de * k ), north: round3( p.north + dn * k ), heading: p.heading } );
+			said = `${ de } m east, ${ dn } m north`;
+
+		} else if ( op === 'rotate' ) {
+
+			const angle = number( args.angle, 'angle (degrees, clockwise)', { min: - 360, max: 360 } );
+			if ( ! angle ) throw new ToolError( 'angle: degrees clockwise (minus for anticlockwise), not 0' );
+			const pivot = args.about ? point( args.about, 'about' ) : middleOfItems( picked.map( i => layout.items[ i ] ) );
+			place = ( p, k ) => {
+
+				const r = rotatePlacement( p, pivot, angle * k );
+				return { east: round3( r.east ), north: round3( r.north ), heading: round( r.heading ) };
+
+			};
+			said = `${ angle }° about ${ round3( pivot[ 0 ] ) } m east, ${ round3( pivot[ 1 ] ) } m north`;
+
+		} else if ( op === 'mirror' ) {
+
+			if ( ! Array.isArray( args.line ) || args.line.length !== 2 ) throw new ToolError( 'line: two points { east, north } to mirror in' );
+			const [ a, b ] = args.line.map( ( p, i ) => point( p, `line[${ i }]` ) );
+			if ( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) < 0.001 ) throw new ToolError( 'line: two points apart' );
+			for ( const item of group ) {
+
+				const why = cantMirrorItem( layout, item );
+				if ( why ) throw new ToolError( `${ name( item ) } ${ why }: mirrored, they'd be on other faces. Rotate it, or draw the mirror image. Nothing was changed.` );
+
+			}
+
+			place = p => {
+
+				const r = mirrorPlacement( p, a, b );
+				return { east: round3( r.east ), north: round3( r.north ), heading: round( r.heading ) };
+
+			};
+			paramsOf = item => mirroredParams( item );
+			said = `in the line from ${ a.join( ', ' ) } to ${ b.join( ', ' ) }`;
+
+		} else {
+
+			const d = number( args.distance, 'distance (m, minus: in)', { min: - 100, max: 100 } );
+			if ( ! d ) throw new ToolError( 'distance: how far out (m), minus for in, not 0' );
+			const [ item ] = group;
+			const params = offsetParamsOf( item, d );
+			if ( params === undefined ) throw new ToolError( `${ name( item ) } isn't an outline offset takes (a slab, an extruded pour, an existing structure, a pit, a flatten area, a laydown area)` );
+			if ( params === null ) throw new ToolError( `${ name( item ) } offset ${ d } m would turn inside out or vanish. Nothing was changed.` );
+			group.length = 1;
+			place = p => p;
+			paramsOf = one => offsetParamsOf( one, d );
+			said = `${ d > 0 ? 'out' : 'in' } ${ Math.abs( d ) } m all round`;
+
+		}
+
+		if ( ! copies ) {
+
+			for ( const item of group ) {
+
+				const p = place( placeOf( item ), 1 );
+				Object.assign( item, p );
+				const params = paramsOf( item );
+				if ( params ) item.params = params;
+
+			}
+
+			const others = group.length > picked.length ? ` (with ${ group.length - picked.length } set in or standing on ${ picked.length > 1 ? 'them' : 'it' })` : '';
+			return `${ op === 'move' ? 'Moved' : op === 'rotate' ? 'Turned' : op === 'mirror' ? 'Mirrored' : 'Offset' } ${ picked.map( i => name( layout.items[ i ] ) ).join( ', ' ) }${ others } ${ said }.`;
+
+		}
+
+		if ( group.length * copies > PER_CALL ) throw new ToolError( `That's ${ group.length * copies } things to make: at most ${ PER_CALL } at a time` );
+		const start = layout.items.length;
+		for ( let k = 1; k <= copies; k ++ ) {
+
+			// New ids, followers linked to their own leader's copy, the next free labels.
+			const fresh = new Map();
+			for ( const item of group ) if ( item.id ) fresh.set( item.id, newId() );
+			for ( const item of group ) {
+
+				const { locked, hidden, keep, sharedId, inConfig, ...rest } = structuredClone( item );
+				const copy = rest;
+				if ( item.id ) copy.id = fresh.get( item.id );
+				if ( copy.params ) {
+
+					for ( const key of [ 'on', 'dowelInto' ] ) if ( fresh.has( copy.params[ key ] ) ) copy.params[ key ] = fresh.get( copy.params[ key ] );
+					if ( copy.kind === 'trench' ) Object.assign( copy.params, { startManhole: '', endManhole: '' } );
+					if ( LABELLED.has( copy.kind ) && copy.params.label ) copy.params.label = copy.kind === EXISTING ? nextExistingLabel( labelsIn( layout ) ) : copy.kind === EMBED ? nextEmbedLabel( labelsIn( layout ) ) : copy.kind === EXTRUDE ? nextExtrudeLabel( labelsIn( layout ) ) : nextPourLabel( copy.kind, labelsIn( layout ) );
+					if ( copy.kind === SECTION ) copy.params.label = nextLetter( layout.items.filter( other => other.kind === SECTION ).map( other => normalizeSection( other.params ).label ) );
+
+				}
+
+				Object.assign( copy, place( placeOf( item ), op === 'move' || op === 'rotate' ? k : 1 ) );
+				const params = paramsOf( copy );
+				if ( params ) copy.params = params;
+				layout.items.push( copy );
+
+			}
+
+		}
+
+		const made = layout.items.length - start;
+		return `Made ${ made } ${ made === 1 ? 'copy' : 'copies' } of ${ picked.map( i => name( layout.items[ i ] ) ).join( ', ' ) }${ group.length > picked.length ? ' with what\'s set in or standing on them' : '' } (${ op } ${ said }${ copies > 1 ? `, ${ copies } times` : '' }): indexes ${ start } to ${ layout.items.length - 1 }.`;
+
+	}, { version: args.version ?? null } );
+
+}
+
+// The middle of items' placements: halfway between the furthest each way.
+function middleOfItems( items ) {
+
+	const easts = items.map( item => Number( item.east ) || 0 );
+	const norths = items.map( item => Number( item.north ) || 0 );
+	return [ ( Math.min( ...easts ) + Math.max( ...easts ) ) / 2, ( Math.min( ...norths ) + Math.max( ...norths ) ) / 2 ];
+
+}
+
+// Why an item can't be mirrored (its faces numbered for what's on them), or null.
+function cantMirrorItem( layout, item ) {
+
+	const p = item.params ?? {};
+	if ( item.kind === EXTRUDE && Array.isArray( p.steps ) && p.steps.length ) return 'is stepped';
+	const faces = [ Array.isArray( p.against ) ? p.against.length : p.against && 'cast against', Array.isArray( p.bulkheads ) ? p.bulkheads.length : p.bulkheads && 'bulkheads', Array.isArray( p.dowels ) && p.dowels.some( d => /face/i.test( JSON.stringify( d ) ) ) ].filter( Boolean );
+	if ( faces.length ) return 'has faces numbered for what\'s cast against them, bulkheads or dowels';
+	if ( item.id && layout.items.some( other => other.kind === EMBED && other.params?.on === item.id && Number( other.params?.face ) > 0 ) ) return 'has anchor rods set in a side face';
+	if ( Array.isArray( p.points ) && ! CLOSED_OUTLINES.has( item.kind ) && ! OPEN_PATHS.has( item.kind ) ) return 'is drawn by points that aren\'t mirrored here (mirror it in the editor)';
+	return null;
+
+}
+
+// Its params mirrored across its own front-back axis (an outline or a path), or null (none to).
+function mirroredParams( item ) {
+
+	const p = item.params;
+	if ( ! Array.isArray( p?.points ) ) return null;
+	const closed = CLOSED_OUTLINES.has( item.kind ) || ( item.kind === FOOTING && p.loop === true );
+	const points = p.points.map( q => Array.isArray( q ) ? q : [ Number( q?.u ) || 0, Number( q?.v ) || 0 ] );
+	const next = { ...p, points: mirrorOwnPoints( points, closed ) };
+	if ( closed && Array.isArray( p.edges ) && p.edges.length === points.length ) next.edges = mirrorEdges( p.edges );
+	return next;
+
+}
+
+// Its params offset d m all round (an outline's points, a rectangle's width and length), null if
+// that undoes it, undefined if it isn't one offset takes.
+function offsetParamsOf( item, d ) {
+
+	const p = item.params ?? {};
+	if ( CLOSED_OUTLINES.has( item.kind ) && Array.isArray( p.points ) && p.points.length >= 3 ) {
+
+		if ( item.kind === EXTRUDE && Array.isArray( p.steps ) && p.steps.length ) return undefined;
+		const out = offsetOutline( p.points, d );
+		if ( ! out || ! isSimple( out ) ) return null;
+		return { ...p, points: out.map( ( [ u, v ] ) => [ round3( u ), round3( v ) ] ) };
+
+	}
+
+	if ( [ 'excavation', 'laydown' ].includes( item.kind ) && Number.isFinite( p.width ) && Number.isFinite( p.length ) ) {
+
+		const width = round3( p.width + 2 * d );
+		const length = round3( p.length + 2 * d );
+		return width > 0 && length > 0 ? { ...p, width, length } : null;
+
+	}
+
+	return undefined;
 
 }
 

@@ -17,7 +17,9 @@ import {
 import { itemConfig } from './library.js';
 import { setUpLibraryNav } from './library-nav.js';
 import { buildProcedural } from './procedural.js';
-import { localToEnu } from './geo.js';
+import { enuToLocal, localToEnu } from './geo.js';
+import { parseTyped } from './lift.js';
+import { typedMove } from './precision.js';
 import { isTyping, passesHitFilters } from './walk.js';
 import { setFromView } from './view-ray.js';
 import { ZONE_ID, defaultGrade, defaultSurface } from './flatten.js';
@@ -34,6 +36,7 @@ import { resolveItem } from './layout.js';
 import { toast } from './placement.js';
 import { BUILD_APP } from './product.js';
 import { canRaise, createRaising } from './raise.js';
+import { formatFigure, formatLength, isImperial, lengthKey } from './units.js';
 
 const ROTATE_STEP = 15;
 // The wheel turns what's being placed or moved by ROTATE_STEP per notch of a mouse wheel; a
@@ -178,6 +181,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	} );
 	// What a handle (turn, resize, a row's points) was pressed on, as it was then: a step once let go.
 	let handleStart = null;
+	// Snaps for an item dragged across the ground (setMoveSnap): snap-view.js's, or none.
+	let moveSnapper = null;
 	const handles = createHandles( {
 		scene,
 		camera,
@@ -1493,10 +1498,19 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		const pasted = verb === 'paste' ? 'pasted' : 'duplicated';
 		if ( locked ) toast( `${ locked === 1 ? '1 Pro item wasn\'t' : `${ locked } Pro items weren't` } ${ pasted }: ${ BUILD_PRO_SAYING }` );
 		if ( allowed.length === 0 ) return [];
+		// What followed another copied with it (anchor rods, a column on its footing) follows the copy.
+		return placeConfigs( pastedConfigs( allowed, middle ), verb, { said: !! locked } );
+
+	}
+
+	// New items from configs (pastedConfigs'), selected, as one step to undo. verb: 'paste',
+	// 'duplicate', or another word for the step ('copy', 'array', 'mirror': transform-tool.js).
+	async function placeConfigs( configList, verb, { said = false } = {} ) {
+
+		const pasted = verb === 'paste' ? 'pasted' : verb === 'duplicate' ? 'duplicated' : 'made';
 		cancelPlacing();
 		cancelDrawing();
-		// What followed another copied with it (anchor rods, a column on its footing) follows the copy.
-		const configs = pastedConfigs( allowed, middle ).map( config => resolveItem( config, library ) );
+		const configs = configList.map( config => resolveItem( config, library ) );
 		// Nothing is pasted onto a locked drawing layer (layers.js): copies from one go on no layer.
 		for ( const config of configs ) if ( config.layer && models.isLayerLocked( { layer: config.layer } ) ) delete config.layer;
 		const epoch = history.epoch;
@@ -1521,7 +1535,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 			undo: () => removal.redo(),
 			redo: () => removal.undo(),
 		} );
-		if ( verb === 'paste' && ! locked ) toast( `Pasted ${ itemCount( placed.length ) }` );
+		if ( verb === 'paste' && ! said ) toast( `Pasted ${ itemCount( placed.length ) }` );
 		return placed;
 
 	}
@@ -1705,7 +1719,20 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		}
 
-		if ( drawing?.start ) updateDrawing();
+		if ( drawing?.start ) {
+
+			// Its far corner too, unless a size is being typed.
+			if ( ! drawing.typed ) {
+
+				const snapped = moveSnapper?.snap( e );
+				drawing.end = snapped ? enuToLocal( snapped.east, snapped.north, drawing.start.y ) : null;
+
+			}
+
+			updateDrawing();
+
+		}
+
 		if ( drawing?.tool.mode === 'line' ) moveLine( e );
 		if ( drawing?.tool.mode === 'custom' ) drawing.tool.onMove?.( e );
 		if ( placing ) followPointer();
@@ -1731,25 +1758,33 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		if ( dragging ) {
 
 			const { entry, members } = dragging;
+			// While a distance is being typed, it stands rather than the pointer.
+			if ( dragging.typed ) return;
 			const point = groundPoint( e.clientX, e.clientY, members.map( m => m.pivot ) );
 			if ( point ) {
 
 				// Several: each moves as far as the one under the pointer, keeping where they are from
-				// each other, and settles on the ground where it lands.
-				const was = { east: entry.state.east, north: entry.state.north };
-				models.moveTo( entry, point.add( dragging.offset ) );
-				const de = entry.state.east - was.east;
-				const dn = entry.state.north - was.north;
-				for ( const member of members ) {
+				// each other, and settles on the ground where it lands. Snapped (snap-view.js
+				// moveSnap): one of its corners, middles or its centre onto another's, flush on a
+				// side, or lined up east-west or north-south.
+				const i = members.indexOf( entry );
+				const start = dragging.starts[ i ];
+				const to = localToEnu( point.clone().add( dragging.offset ) );
+				let delta = [ to.east - start.east, to.north - start.north ];
+				if ( moveSnapper ) {
 
-					if ( member === entry || ! models.entries.includes( member ) ) continue;
-					member.state.east = round2( member.state.east + de );
-					member.state.north = round2( member.state.north + dn );
-					models.apply( member );
+					dragging.snapMove ??= moveSnapper.startMove( members );
+					const at = localToEnu( point );
+					const snapped = moveSnapper.moveSnap( dragging.snapMove, delta, e, at );
+					delta = snapped.delta;
+					dragging.snapped = snapped.snap;
 
 				}
 
+				moveMembersBy( delta );
+				dragging.pointer = { x: e.clientX, y: e.clientY };
 				dragging.moved = true;
+				showMoveReadout();
 
 			}
 
@@ -1791,7 +1826,12 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 			if ( start && drawing.tool.mode === 'point' ) finishPoint( start, e.pointerType !== 'mouse' );
 			else if ( start ) {
 
-				drawing.start = start;
+				// A rectangle's first corner lands on an object snap near the pointer (a corner, a
+				// middle, a side: snap-view.js), at the ground's height there.
+				const snapped = moveSnapper?.snap( e );
+				drawing.start = snapped ? enuToLocal( snapped.east, snapped.north, start.y ) : start;
+				drawing.startSnapped = !! snapped;
+				drawing.typed = '';
 				drawing.press = { x: e.clientX, y: e.clientY };
 				canvas.setPointerCapture( e.pointerId );
 
@@ -1884,6 +1924,9 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 				members,
 				kept: together ? selection.length - members.length : 0,
 				before: members.map( stateOf ),
+				// Where each was, for a snapped or typed move from there (precision.js).
+				starts: members.map( m => ( { east: m.state.east, north: m.state.north } ) ),
+				typed: '',
 				offset: _offset.copy( hit.entry.pivot.position ).sub( ground ).setY( 0 ).clone(),
 				press: { x: e.clientX, y: e.clientY },
 				slop,
@@ -1997,9 +2040,92 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	}
 
+	// What's being dragged, moved [ de, dn ] metres from where each began (to the millimetre).
+	function moveMembersBy( [ de, dn ] ) {
+
+		dragging.delta = [ de, dn ];
+		dragging.members.forEach( ( member, i ) => {
+
+			if ( ! models.entries.includes( member ) ) return;
+			const start = dragging.starts[ i ];
+			member.state.east = round3( start.east + de );
+			member.state.north = round3( start.north + dn );
+			models.apply( member );
+
+		} );
+
+	}
+
+	// The readout by the pointer while an item is dragged: how far it has gone east, north and in
+	// all, what it snapped to, or the distance being typed.
+	const moveReadout = document.createElement( 'div' );
+	moveReadout.id = 'move-readout';
+	moveReadout.hidden = true;
+	moveReadout.setAttribute( 'role', 'status' );
+	document.body.append( moveReadout );
+	function showMoveReadout() {
+
+		if ( ! dragging?.delta || dragging.side ) return;
+		const [ de, dn ] = dragging.delta;
+		const signed = v => `${ v < 0 ? '−' : '+' }${ formatFigure( Math.abs( v ) ) }`;
+		const typed = dragging.typed ? ` · typed ${ dragging.typed }, Enter` : ' · type a distance';
+		moveReadout.textContent = `E ${ signed( de ) }  N ${ signed( dn ) } · ${ formatLength( Math.hypot( de, dn ) ) }${ typed }`;
+		const at = dragging.pointer ?? dragging.press;
+		moveReadout.style.transform = `translate( ${ ( at.x + 16 ).toFixed( 1 ) }px, ${ ( at.y - 34 ).toFixed( 1 ) }px )`;
+		moveReadout.hidden = false;
+
+	}
+
+	// A distance typed while an item is dragged (precision.js typedMove): "3.5" along the way it's
+	// going (square on an axis if near one), "@2,1.5" east and north. Enter makes it exactly that and
+	// lets go; Esc puts it back where it was.
+	window.addEventListener( 'keydown', e => {
+
+		if ( ! dragging?.moved || dragging.side || ! dragging.delta || isTyping( e ) ) return;
+		if ( e.key === 'Escape' ) {
+
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			moveMembersBy( [ 0, 0 ] );
+			dragging.moved = false;
+			finishDrag();
+			return;
+
+		}
+
+		if ( e.key === 'Enter' ) {
+
+			if ( ! dragging.typed ) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			const delta = typedMove( dragging.typed, dragging.way ?? dragging.delta, parseTyped );
+			if ( ! delta ) return;
+			moveMembersBy( delta );
+			finishDrag();
+			return;
+
+		}
+
+		let typed = dragging.typed;
+		if ( e.key === 'Backspace' ) typed = typed.slice( 0, - 1 );
+		else if ( lengthKey( e.key, typed ) ) typed += e.key;
+		else return;
+		e.preventDefault();
+		e.stopImmediatePropagation();
+		// The way it was going when typing began, kept while the number is typed.
+		if ( ! dragging.typed ) dragging.way = dragging.delta;
+		dragging.typed = typed;
+		const delta = typedMove( typed, dragging.way, parseTyped );
+		if ( delta ) moveMembersBy( delta );
+		showMoveReadout();
+
+	}, { capture: true } );
+
 	// Let go of what was being moved: a step to undo, if it moved.
 	function finishDrag() {
 
+		moveReadout.hidden = true;
+		if ( dragging?.snapMove ) moveSnapper?.clear();
 		if ( ! dragging ) return;
 		const { members, before, moved } = dragging;
 		dragging = null;
@@ -2280,22 +2406,86 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	}
 
 	// The rectangle from the drag start to the pointer, in the drawing's own axes.
+	// Snapped or typed (precision.js), its sizes are exact (`exact`); else to the 10 cm.
 	function drawnRectangle() {
 
-		const end = pointer && groundPoint( pointer.x, pointer.y );
+		const end = drawing.end ?? ( pointer && groundPoint( pointer.x, pointer.y ) );
 		if ( ! end ) return null;
 		const a = localToEnu( drawing.start );
 		const b = localToEnu( end );
 		const rad = drawing.heading * Math.PI / 180;
 		const de = b.east - a.east;
 		const dn = b.north - a.north;
+		let across = de * Math.cos( rad ) - dn * Math.sin( rad );
+		let along = de * Math.sin( rad ) + dn * Math.cos( rad );
+		// A size typed: "6 x 4" (across, then along: as it faces), or one number for across; each
+		// the way the drag goes.
+		const sizes = typedSizes( drawing.typed );
+		if ( sizes ) {
+
+			across = Math.sign( across || 1 ) * sizes[ 0 ];
+			if ( sizes.length > 1 ) along = Math.sign( along || 1 ) * sizes[ 1 ];
+
+		}
+
+		// The middle: half of each from the first corner, turned back onto the ground.
+		const u = across / 2, v = along / 2;
 		return {
-			across: de * Math.cos( rad ) - dn * Math.sin( rad ),
-			along: de * Math.sin( rad ) + dn * Math.cos( rad ),
-			east: ( a.east + b.east ) / 2,
-			north: ( a.north + b.north ) / 2,
+			across,
+			along,
+			east: a.east + u * Math.cos( rad ) + v * Math.sin( rad ),
+			north: a.north - u * Math.sin( rad ) + v * Math.cos( rad ),
 			height: drawing.start.y,
+			exact: !! sizes || !! drawing.end || drawing.startSnapped,
 		};
+
+	}
+
+	// A rectangle's size typed while it's drawn: [ across ] or [ across, along ] (m), or null.
+	function typedSizes( text ) {
+
+		if ( ! text ) return null;
+		const parts = text.split( /\s*[x×*]\s*/i ).filter( Boolean );
+		if ( ! parts.length || parts.length > 2 ) return null;
+		const values = parts.map( parseTyped );
+		return values.every( v => Number.isFinite( v ) && v > 0 ) ? values : null;
+
+	}
+
+	// A size typed while a rectangle is drawn (its far corner held): "6 x 4" or "6"; Enter makes it
+	// that, Esc stops drawing it.
+	window.addEventListener( 'keydown', e => {
+
+		if ( ! drawing?.start || ! drawing.press || isTyping( e ) ) return;
+		if ( e.key === 'Enter' ) {
+
+			if ( ! typedSizes( drawing.typed ) ) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			finishDrawing( { pointerType: 'mouse', clientX: Infinity, clientY: Infinity, typed: true } );
+			return;
+
+		}
+
+		let typed = drawing.typed ?? '';
+		if ( e.key === 'Backspace' ) typed = typed.slice( 0, - 1 );
+		else if ( /^[xX*×]$/.test( e.key ) || ( lengthKey( e.key, typed ) && ! /^[;@+-]$/.test( e.key ) ) ) typed += e.key;
+		else return;
+		e.preventDefault();
+		e.stopImmediatePropagation();
+		drawing.typed = typed;
+		updateDrawing();
+
+	}, { capture: true } );
+
+	// What a rectangle being drawn measures, by the pointer.
+	function showDrawingReadout( rect ) {
+
+		const at = pointer ?? drawing.press;
+		const typed = drawing.typed ? ` · typed ${ drawing.typed }, Enter` : ' · type W x L';
+		moveReadout.textContent = isImperial() ? `${ formatFigure( Math.abs( rect.across ) ) } × ${ formatFigure( Math.abs( rect.along ) ) }${ typed }` : `${ Math.abs( rect.across ).toFixed( 3 ) } × ${ Math.abs( rect.along ).toFixed( 3 ) } m${ typed }`;
+		moveReadout.style.transform = `translate( ${ ( at.x + 16 ).toFixed( 1 ) }px, ${ ( at.y + 18 ).toFixed( 1 ) }px )`;
+		moveReadout.hidden = false;
 
 	}
 
@@ -2303,6 +2493,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		const rect = drawnRectangle();
 		if ( ! rect ) return;
+		showDrawingReadout( rect );
 		const rad = drawing.heading * Math.PI / 180;
 		const corners = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ i, j ] ) => {
 
@@ -2367,7 +2558,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		// pointer moved is judged on screen: from a distance one pixel covers metres of ground, so
 		// a click that slipped a pixel would otherwise make a sliver.
 		const slop = e.pointerType === 'touch' ? TOUCH_SLOP : CLICK_SLOP;
-		const clicked = Math.hypot( e.clientX - press.x, e.clientY - press.y ) < slop;
+		const clicked = ! e.typed && ! drawing.end && Math.hypot( e.clientX - press.x, e.clientY - press.y ) < slop;
 		const { east, north } = localToEnu( start );
 		const rect = clicked ? { across: 0, along: 0, east, north, height: start.y } : drawnRectangle();
 		cancelDrawing();
@@ -2375,12 +2566,16 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		// Close up, a drag can be under a metre: one that short both ways counts as a click too, and
 		// one that short one way takes the tool's default size that way.
 		const [ defaultWidth, defaultLength ] = tool.defaultSize ?? [ 10, 10 ];
-		const dragged = Math.abs( rect.across ) >= 1 || Math.abs( rect.along ) >= 1;
-		const width = Math.abs( rect.across ) < 1 ? defaultWidth : Math.round( Math.abs( rect.across ) * 10 ) / 10;
-		const length = Math.abs( rect.along ) < 1 ? defaultLength : Math.round( Math.abs( rect.along ) * 10 ) / 10;
+		const dragged = Math.abs( rect.across ) >= 1 || Math.abs( rect.along ) >= 1 || ( !! rect.exact && ( Math.abs( rect.across ) >= 0.05 || Math.abs( rect.along ) >= 0.05 ) );
+		// Snapped or typed, to the millimetre; free, to the 10 cm. (Close up, a drag under a metre
+		// still takes the default, unless it's exact.)
+		const size = v => rect.exact ? round3( Math.abs( v ) ) : Math.round( Math.abs( v ) * 10 ) / 10;
+		const least = rect.exact ? 0.05 : 1;
+		const width = Math.abs( rect.across ) < least ? defaultWidth : size( rect.across );
+		const length = Math.abs( rect.along ) < least ? defaultLength : size( rect.along );
 		await runTool( tool, {
-			east: Math.round( rect.east * 100 ) / 100,
-			north: Math.round( rect.north * 100 ) / 100,
+			east: rect.exact ? round3( rect.east ) : Math.round( rect.east * 100 ) / 100,
+			north: rect.exact ? round3( rect.north ) : Math.round( rect.north * 100 ) / 100,
 			height: rect.height,
 			heading: Math.round( heading * 10 ) / 10,
 			width,
@@ -2425,6 +2620,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	function stopDrawing() {
 
 		if ( ! drawing ) return;
+		moveReadout.hidden = true;
+		if ( drawing.start ) moveSnapper?.clear();
 		for ( const line of [ drawing.outline, drawing.top ] ) {
 
 			if ( ! line ) continue;
@@ -2702,6 +2899,25 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		},
 		isOpen: () => open,
+		// For the edit tools (transform-tool.js): an entry's state and params as a step keeps them,
+		// a step from `before` to now, and new items from configs as one step.
+		stateOf: entry => stateOf( entry ),
+		recordTransform: ( label, entries, before ) => recordTransform( label, entries, before ),
+		placeConfigs: ( configs, verb ) => placeConfigs( configs, verb ),
+		// A step that takes entries away (redo) and puts them back (undo), not yet on the history (solids.js).
+		removalStep: ( label, entries ) => removalStep( label, entries ),
+		// Snaps for an item dragged across the ground (snap-view.js startMove, moveSnap, clear).
+		setMoveSnap: snapper => {
+
+			moveSnapper = snapper;
+
+		},
+		// An item being dragged across the ground (the snap marker stays while it is).
+		get moving() {
+
+			return !! dragging?.moved || !! drawing?.start;
+
+		},
 		// The one selected; null with none, or with several (getSelection has those).
 		getSelected: () => selection.length > 1 ? null : selected,
 		getSelection: () => [ ...selection ],
@@ -2765,6 +2981,12 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 function round2( v ) {
 
 	return Math.round( v * 100 ) / 100;
+
+}
+
+function round3( v ) {
+
+	return Math.round( v * 1000 ) / 1000 + 0;
 
 }
 

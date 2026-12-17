@@ -9,7 +9,7 @@ import { createRaceGhost, createRecorder } from './challenge-ghost.js';
 import { COURSE_PERIOD, GRACE, HOOP_MISS, KIND_NAMES, destination, LINK_PATH, PERIOD_NAMES, TALL, ZONE_UP, checkPasses, describe, formatTime, rankText, timeLeft } from './challenge-rules.js';
 import { ghostFault } from './ghost-rules.js';
 import { LEVEL_MAX, levelLine } from './levels.js';
-import { EARTH, WORLDS, onWorld, OnWorld, WORLD_IDS } from './worlds.js';
+import { EARTH, WORLDS, onWorld, OnWorld } from './worlds.js';
 import { enuToLocal, headingToYaw, localToEnu, yawToHeading } from '../geo.js';
 
 // Challenges in the page (docs/world-drive.md, "Challenges"): its own chunk, loaded the first time
@@ -348,20 +348,20 @@ export function setUpChallenges( app ) {
 
 	}
 
-	// The ten, the current world's two first, a heading for each world.
+	// Two parts since 2026-12-17 (the owner finding a heading and two or three boards a world too
+	// many): the run (or runs) of the moment, then the courses, whose boards never end (the flying
+	// courses here, the planet courses after them: arenas.js). A run of another period still listed (a
+	// Worker set with CHALLENGE_PERIODS or HOOP_PERIODS) goes with the run of the moment, its own world
+	// on its card.
 	function render() {
 
+		const heading = ( text, className = '' ) => Object.assign( document.createElement( 'h3' ), { className: `ch-world ${ className }`.trim(), textContent: text } );
 		const here = app.world();
-		const worlds = [ here, ...WORLD_IDS.filter( world => world !== here ) ];
+		const runs = listed.challenges.filter( c => c.period !== COURSE_PERIOD ).sort( ( a, b ) => ( b.world === here ) - ( a.world === here ) );
+		const courses = listed.challenges.filter( c => c.period === COURSE_PERIOD );
 		const parts = [];
-		for ( const world of worlds ) {
-
-			if ( ! listed.challenges.some( c => c.world === world ) ) continue;
-			const heading = Object.assign( document.createElement( 'h3' ), { className: 'ch-world', textContent: OnWorld( world ) } );
-			parts.push( heading, ...listed.challenges.filter( c => c.world === world ).map( card ) );
-
-		}
-
+		if ( runs.length ) parts.push( heading( runs.every( c => c.period === 'week' ) ? 'This week\'s run' : 'Runs now' ), ...runs.map( card ) );
+		if ( courses.length ) parts.push( heading( 'Courses', 'ch-courses-title' ), ...courses.map( card ) );
 		dialog.querySelector( '.ch-list' ).replaceChildren( ...parts );
 		tick();
 
@@ -379,7 +379,8 @@ export function setUpChallenges( app ) {
 		const what = el( 'p', 'ch-what' );
 		what.append( el( 'b', 'ch-kind', KIND_NAMES[ challenge.kind ] ), ` · ${ describe( challenge ) }` );
 		const place = el( 'h4', 'ch-place', challenge.place );
-		if ( challenge.region ) place.append( el( 'span', 'ch-region', challenge.region ) );
+		const region = [ challenge.world === EARTH ? '' : OnWorld( challenge.world ), challenge.region ].filter( Boolean ).join( ' · ' );
+		if ( region ) place.append( el( 'span', 'ch-region', region ) );
 		const list = el( 'ol', 'ch-top3' );
 		list.append( ...challenge.top.map( row => rowItem( row ) ) );
 		if ( ! challenge.top.length ) list.append( el( 'li', 'ch-none', 'No times yet: be the first!' ) );
@@ -1903,7 +1904,7 @@ export function setUpChallenges( app ) {
 		root.setAttribute( 'aria-labelledby', 'ch-title' );
 		root.innerHTML = `
 			<header class="ch-head"><h2 id="ch-title">${ FLAG } Challenges</h2><button type="button" class="close" aria-label="Close">&times;</button></header>
-			<p class="ch-intro">A weekly and a monthly one on the Earth, a flying course over the Golden Gate with an all-time board, and a monthly hoop run on the Moon, Mars, Mercury, Venus, Vesta, Ceres, Phobos, Deimos, Pluto, Charon, Enceladus and Bennu, each with its own board. Your best time counts.</p>
+			<p class="ch-intro">One run on the Earth a week, and courses whose boards never end. Your best counts.</p>
 			<p class="ch-note" role="status" hidden></p>
 			<p class="ch-status" role="status" hidden></p>
 			<section class="ch-link" aria-label="A friend's challenge" hidden></section>

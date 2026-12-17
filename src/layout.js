@@ -1,6 +1,7 @@
 import { SITE } from './config.js';
 import { itemConfig } from './library.js';
 import { toast } from './placement.js';
+import { SECTION, nextLetter } from './site-section.js';
 
 // Library items you place are saved in this browser and come back next time. Export and Import
 // move a layout between browsers, or into the repository as a file.
@@ -136,6 +137,8 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 	models.addEventListener( 'phases', save );
 	// An item given an id (models.idOf) saves it.
 	models.addEventListener( 'id', save );
+	// A distance kept from another item (keep.js): saved with it.
+	models.addEventListener( 'keep', save );
 	window.addEventListener( 'pagehide', flush );
 	document.addEventListener( 'visibilitychange', () => {
 
@@ -337,6 +340,18 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 				// Skip items already placed at the same spot, so importing a file twice doesn't stack copies.
 				const existing = new Set( current().map( fingerprint ) );
 				const fresh = items.filter( config => ! existing.has( fingerprint( config ) ) );
+				// A section line brought in with a letter one here has: the next free letter, so the
+				// two don't both read A-A.
+				const letters = current().filter( config => config.kind === SECTION ).map( config => config.params?.label );
+				for ( const config of fresh ) {
+
+					if ( config.kind !== SECTION || ! letters.includes( config.params?.label ) ) continue;
+					const label = nextLetter( letters );
+					config.params = { ...config.params, label };
+					config.name = `Section ${ label }-${ label }`;
+					letters.push( label );
+
+				}
 				const failed = await load( fresh );
 				unloaded.push( ...failed );
 				await loadExtras( imported.extras, { merge: true } );

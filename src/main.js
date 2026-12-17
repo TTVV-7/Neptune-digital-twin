@@ -46,9 +46,18 @@ import { setUpPlanView } from './plan-view.js';
 import { setUpViewCube } from './view-cube.js';
 import { setUpSnapView } from './snap-view.js';
 import { setUpMeasureTool } from './measure-tool.js';
+import { setUpTransformTool } from './transform-tool.js';
+import { setUpKeeping } from './keep.js';
+import { setUpUnitsToggle } from './units-toggle.js';
+import { setUpPlanExport } from './plan-export.js';
+import { setUpSurvey } from './survey-setting.js';
+import { setUpSolids } from './solids.js';
+import { setUpSketchTool } from './sketch-tool.js';
+import { setUpAutoDimension } from './auto-dimension.js';
 import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
+import { setUpOriginHeight } from './origin-height.js';
 
 // Features that plug into the app (see `features` in start()); each is a function taking the context.
 const FEATURES = [ setUpEarthworks, setUpExcavator, setUpLaydown, setUpTowerCranes, setUpRows, setUpMarkups, setUpCadUnderlays, setUpImageUnderlays, setUpCloud ];
@@ -328,7 +337,33 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		updates.push( () => snaps.update() );
 		// A markup's dot dragged snaps too (not to the markup itself).
 		sidebar.handles.setSnapPoint( ( e, entry ) => snaps.snap( e, { skip: entry } ) );
+		// An item dragged across the ground snaps to what's around it, and its handles line its turn
+		// up and show how far it is from what's beside it (precision.js).
+		sidebar.setMoveSnap( snaps );
+		// Distances kept from what's beside it (keep.js), locked on the clearances.
+		const keeping = setUpKeeping( models, { split: entries => snaps.startMove( entries ) } );
+		sidebar.handles.setPrecision( { split: entries => snaps.startMove( entries ), on: () => snaps.on, keep: keeping } );
+		if ( window.twin ) window.twin.keeping = keeping;
 		if ( window.twin ) window.twin.snaps = snaps;
+		// The edit tools (the selection toolbar's Precise): move, copy, rotate and mirror by picked
+		// points, arrays and offset (transform-tool.js).
+		const transform = setUpTransformTool( { camera, canvas: renderer.domElement, models, sidebar, snaps, toast } );
+		if ( window.twin ) window.twin.transform = transform;
+		// Solids (Manifold): the library's Solid and Sweep, booleans in the Precise menu (solids.js).
+		const solids = setUpSolids( { scene, camera, canvas: renderer.domElement, models, sidebar, transform, toast, stepButton: document.querySelector( '#library .export-step' ), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, getGrid: () => survey.grid } );
+		solids.addTools();
+		if ( window.twin ) window.twin.solids = solids;
+		// Sketch on a face (the Precise menu): an outline on a face, pushed out or in (sketch-tool.js).
+		const sketch = setUpSketchTool( { scene, camera, canvas: renderer.domElement, models, sidebar, snaps, solids, transform, getPlanView: () => planView, toast } );
+		if ( window.twin ) window.twin.sketch = sketch;
+		// Dimension it (the Precise menu): its size and clearances as dimension markups (auto-dimension.js).
+		const autoDimension = setUpAutoDimension( { models, sidebar, snaps, transform, toast } );
+		if ( window.twin ) window.twin.autoDimension = autoDimension;
+		// Metres or feet and inches (units.js), beside the snaps.
+		setUpUnitsToggle( { bar: snaps.bar, models } );
+		// The survey grid (UTM, MTM or a site grid) beside them, saved with the layout (survey-setting.js).
+		const survey = setUpSurvey( { bar: snaps.bar, layout, site: SITE, snaps, canvas: renderer.domElement, getSidebar: () => sidebar, toast } );
+		if ( window.twin ) window.twin.survey = survey;
 
 		// Features plug in here. Each gets this context and sets itself up: kinds (kinds.js),
 		// sidebar tools (sidebar.addTool), saved state (layout.registerExtra), per-frame work
@@ -336,6 +371,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// layers.onBeforeAfter) and its own DOM and CSS. They're set up before the saved layout is
 		// restored, so their kinds and extras are known by then.
 		let datumSetting = null;
+		let originHeight = null;
 		const features = {
 			scene, camera, renderer, canvas: renderer.domElement, tiles, ground, models, layout, sidebar, panel,
 			controls, driver, flattening, layers, library, getGround, getPlayer, feetPosition, snaps,
@@ -368,6 +404,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 
 		} ) );
 		datumSetting = started[ FEATURES.indexOf( setUpEarthworks ) ]?.datum ?? null;
+		// World Drive Build on the map: level 0 on the ground at the site point (origin-height.js).
+		originHeight = BUILD_APP ? setUpOriginHeight( { site: SITE, tiles, layout, models, showBanner: ( message, ms ) => showBanner( message, ms ), toast, flushSaves: () => started[ FEATURES.indexOf( setUpCloud ) ]?.flushSave?.() } ) : null;
 		getDatumEl = () => datumSetting?.el ?? null;
 		// A new datum: the panels that show levels as EL (an underlay's) shown again.
 		datumSetting?.onChange( () => {
@@ -378,6 +416,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// Export IFC (the library's footer): the concrete work as an IFC file for BIM software.
 		const ifcExport = setUpIfcExport( { button: document.querySelector( '#library .export-ifc' ), models, concrete: started[ FEATURES.indexOf( setUpEarthworks ) ]?.concrete ?? null, layers, getDatum: () => getDatumEl(), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
 		if ( window.twin ) window.twin.ifcExport = ifcExport;
+		// Export DXF (beside it): the plan as an AutoCAD drawing.
+		const planExport = setUpPlanExport( { button: document.querySelector( '#library .export-dxf' ), snaps, getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast, getGrid: () => survey.grid } );
+		if ( window.twin ) window.twin.planExport = planExport;
 		// A scanned PDF dropped on the CAD import goes to the image import (as a picture of its page).
 		const cadUnderlays = started[ FEATURES.indexOf( setUpCadUnderlays ) ], imageUnderlays = started[ FEATURES.indexOf( setUpImageUnderlays ) ];
 		if ( cadUnderlays && imageUnderlays ) cadUnderlays.openImage = imageUnderlays.openFile;
@@ -390,6 +431,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		const sections = setUpSectionLines( { ...features, earthworks: started[ FEATURES.indexOf( setUpEarthworks ) ] } );
 		// Print sheets (Print, Ctrl+P): the plan at a true scale in a title block, with sections, as a PDF.
 		setUpPrintView( { ...features, sections } );
+		// The Print button in the row with the snaps, units and grid, so they line up rather than overlap.
+		const printButton = document.getElementById( 'print-toggle' );
+		if ( printButton ) snaps.bar.querySelector( '.pair' )?.after( printButton );
 		// Under Google's ground in your own models: the mesh over them cut away (U, or by itself).
 		underground = setUpUnderground( features );
 		// See below ground (I): the ground see-through, what's under it outlined (map or blank site).
@@ -418,7 +462,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// that item's card, ready to place.
 		const linkedItem = new URL( location.href ).searchParams.get( 'item' );
 		if ( linkedItem ) sidebar.showItem( linkedItem );
-		return layout.restore();
+		await layout.restore();
+		originHeight?.afterLoad();
 
 	} );
 
