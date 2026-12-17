@@ -392,8 +392,8 @@ describe( 'World Drive, desktop', () => {
 		assert.equal( await mode( page ), 'dropping' );
 		assert.ok( await page.locator( '#loading' ).isVisible() );
 		// The card's picture: one of the Earth's paintings, never the Moon's or the others' here.
-		const art = await page.locator( '#loading .scene img.art' ).getAttribute( 'src' );
-		assert.match( art, /^\/wait\/(coast|city|alps|desert|neon)\.webp$/ );
+		const art = await page.locator( '#loading .scene img.art' ).first().getAttribute( 'src' );
+		assert.match( art, /^\/wait\/(coast|city|alps|desert|neon|earth-[a-z]+)\.webp$/ );
 		// That it's the real place (screens.js's realLine).
 		assert.match( await page.locator( '#loading .real' ).textContent(), /^Real data: .*Google's photorealistic 3D/ );
 		// And Follow us on Instagram, opening in a tab of its own.

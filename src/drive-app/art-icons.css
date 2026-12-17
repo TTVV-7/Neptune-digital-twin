@@ -1,0 +1,22 @@
+/* Painted building icons (art-icons.js) in place of the emoji. */
+.icon.art-icon {
+	display: inline-block;
+	flex: none;
+	line-height: 0;
+}
+
+.icon.art-icon img {
+	display: block;
+	width: 44px;
+	height: 44px;
+	border-radius: 10px;
+}
+
+dialog#coin-shop .item .icon.art-icon {
+	width: 44px;
+}
+
+#colony-view .cv-kind .icon.art-icon img {
+	width: 48px;
+	height: 48px;
+}

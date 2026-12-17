@@ -1,6 +1,7 @@
 import './colony.css';
 import { COLONY, GRID, HQ, KINDS, RESOURCES, SMASH, TRUCK, buildBlock, isIce, kindOf, levelOf, onHQ, ratesOf } from './colony-rules.js';
 import { build, colonyNow, haulNow, loadNow, nowMs, onColonyChange, refreshColony, remove } from './colony.js';
+import { fillIcon } from './art-icons.js';
 
 // Your Mars colony's planner (docs/world-drive.md, "Your Mars colony"): the grid seen from above,
 // north up, with the lander in the middle and the ice pale; the stores, the power (and a storm's
@@ -227,7 +228,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 			const can = Object.entries( kind.cost ).every( ( [ id, n ] ) => colony.stock[ id ] >= n );
 			if ( ! can ) button.classList.add( 'dear' );
 			const cost = Object.entries( kind.cost ).map( ( [ id, n ] ) => `${ RESOURCES.find( res => res.id === id ).icon } ${ n }` ).join( ' ' );
-			button.append( element( 'span', 'icon', kind.icon ), element( 'span', 'words', '' ) );
+			button.append( fillIcon( element( 'span', 'icon', '' ), kind.id, kind.icon ), element( 'span', 'words', '' ) );
 			button.lastChild.append( element( 'b', '', kind.name ), element( 'span', 'small cost', cost ), element( 'span', 'small muted', kind.does ) );
 			button.addEventListener( 'click', () => {
 

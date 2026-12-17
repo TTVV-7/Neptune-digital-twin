@@ -3,7 +3,7 @@
 // loading card, the pause menu, the keys card and short messages.
 
 import { EARTH, FREE_OFF_EARTH, listOf, MOON, onWorld, WORLDS } from './worlds.js';
-import { artFor, artUrl } from './wait-art.js';
+import { artFor, artUrl, slideshow, SLIDE_MS } from './wait-art.js';
 
 const $ = id => document.getElementById( id );
 // "The Moon, Mars, Vesta and Ceres": every world but the Earth (all free), for the used-up notice.
@@ -209,19 +209,42 @@ export function setLoadingWorld( world ) {
 function showArt( root ) {
 
 	const scene = root.querySelector( '.scene' );
-	scene.querySelector( '.art' )?.remove();
+	clearTimeout( slideTimer );
+	scene.querySelectorAll( '.art' ).forEach( img => img.remove() );
 	let last = null;
 	try { last = localStorage.getItem( 'worldDriveWaitArt' ); } catch {}
 	const id = artFor( artWorld, last );
 	try { localStorage.setItem( 'worldDriveWaitArt', id ); } catch {}
-	const img = Object.assign( document.createElement( 'img' ), { className: 'art', alt: '', decoding: 'async' } );
-	img.dataset.art = id;
-	img.addEventListener( 'load', () => img.classList.add( 'in' ) );
-	img.addEventListener( 'error', () => img.remove() );
-	img.src = artUrl( id );
-	scene.append( img );
+	const slides = slideshow( artWorld, id );
+	let at = 0;
+	const show = () => {
+
+		const img = Object.assign( document.createElement( 'img' ), { className: 'art', alt: '', decoding: 'async' } );
+		img.dataset.art = slides[ at ];
+		img.addEventListener( 'load', () => {
+
+			img.classList.add( 'in' );
+			// The one before goes once this one has faded in over it.
+			for ( const old of scene.querySelectorAll( '.art' ) ) if ( old !== img ) setTimeout( () => old.remove(), 1200 );
+
+		} );
+		img.addEventListener( 'error', () => img.remove() );
+		img.src = artUrl( slides[ at ] );
+		scene.append( img );
+		// Next picture while the card is still up; the timer stops once it's hidden.
+		if ( slides.length > 1 ) slideTimer = setTimeout( () => {
+
+			if ( root.hidden || ! scene.isConnected ) return;
+			at = ( at + 1 ) % slides.length;
+			show();
+
+		}, SLIDE_MS );
+
+	};
+	show();
 
 }
+let slideTimer = 0;
 
 // The drop-in's card's line saying the ground is real (the owner's ask, 2026-12-09): on the Earth,
 // Google's photorealistic 3D of the place itself; on another world, the mission's maps it's built
@@ -266,6 +289,7 @@ export function setProgress( progress ) {
 
 export function hideLoading() {
 
+	clearTimeout( slideTimer );
 	$( 'loading' ).hidden = true;
 	clearInterval( tipTimer );
 

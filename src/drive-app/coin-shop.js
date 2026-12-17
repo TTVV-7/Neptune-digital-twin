@@ -5,6 +5,7 @@ import { buy, drivesWaiting, onCoinsChange, ownedItems, refreshCoins } from './c
 import { coinWhy } from './coin-words.js';
 import { BASE, baseItem, levelNamed, levelOf, timeText } from './base-rules.js';
 import { baseNow, onBaseChange, refreshBase } from './base.js';
+import { fillIcon } from './art-icons.js';
 
 // The coin shop (docs/world-drive.md, "Coins and your garage"): the coins you have, how they're
 // earned, and what they buy: a bonus Earth drive, your garage's decorations (home-garage.js draws
@@ -119,7 +120,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 			<span class="icon" aria-hidden="true"></span>
 			<span class="words"><b></b><span class="small muted"></span></span>
 			<button type="button" class="price"></button>`;
-		node.querySelector( '.icon' ).textContent = item.icon ?? '🚗';
+		fillIcon( node.querySelector( '.icon' ), item.id, item.icon ?? '🚗' );
 		node.querySelector( 'b' ).textContent = item.name;
 		node.querySelector( '.words .small' ).textContent = extra || item.does || '';
 		const button = node.querySelector( '.price' );

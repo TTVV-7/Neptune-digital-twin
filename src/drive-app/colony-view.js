@@ -3,6 +3,7 @@ import './colony.css';
 import { GRID, HQ, KINDS, QUARRY, RESOURCES, buildBlock, cellAt, kindOf, levelOf, onHQ, placeAt, ratesOf } from './colony-rules.js';
 import { build, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, remove } from './colony.js';
 import { nextStep, why } from './colony-panel.js';
+import { fillIcon } from './art-icons.js';
 
 // Your Mars colony from above (docs/world-drive.md, "Your Mars colony"), the way a city builder is
 // played: the drive paused, the camera up over the real colony, moved by dragging (or WASD), turned
@@ -552,7 +553,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			if ( ! can ) button.classList.add( 'dear' );
 			const cost = Object.entries( kind.cost ).map( ( [ id, n ] ) => `${ RESOURCES.find( res => res.id === id ).icon }${ n }` ).join( ' ' );
 			button.title = `${ kind.name } (${ i + 1 }): ${ kind.does }`;
-			button.append( element( 'span', 'icon', kind.icon ), element( 'b', '', kind.name ), element( 'span', 'cost', cost ) );
+			button.append( fillIcon( element( 'span', 'icon', '' ), kind.id, kind.icon ), element( 'b', '', kind.name ), element( 'span', 'cost', cost ) );
 			button.addEventListener( 'click', () => pick( kind.id ) );
 			return button;
 
