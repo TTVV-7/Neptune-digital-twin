@@ -405,7 +405,7 @@ body.colony-viewing #pause {
 #colony-view .cv-info {
 	position: absolute;
 	right: 12px;
-	bottom: 132px;
+	bottom: 140px;
 	width: 240px;
 	padding: 12px;
 	border-radius: 14px;
@@ -556,4 +556,65 @@ body.colony-viewing #pause {
 
 body.colony-viewing .lens {
 	display: none !important;
+}
+
+/* Mars dollars and the market. */
+.colony-stores .store.cash b,
+#colony-view .cv-store.cash b {
+	color: #9dff8a;
+}
+
+.colony-market {
+	margin-top: 10px;
+	padding: 10px;
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.06 );
+}
+
+.market-head {
+	display: block;
+	margin-bottom: 6px;
+}
+
+.market-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 4px 0;
+	flex-wrap: wrap;
+}
+
+.market-row .what {
+	flex: 1 1 auto;
+}
+
+.market-row .price {
+	color: #9dff8a;
+	margin-right: 4px;
+}
+
+.market-row .sell,
+#colony-view .cv-info.market .market-row .sell {
+	width: auto;
+	padding: 4px 8px;
+	border: 1px solid rgba( 157, 255, 138, 0.5 );
+	border-radius: 8px;
+	background: rgba( 157, 255, 138, 0.12 );
+	color: #e9ffe4;
+	font: inherit;
+	font-size: 0.92em;
+	cursor: pointer;
+}
+
+.market-row .sell:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+#colony-view .cv-info.market {
+	width: 300px;
+}
+
+#colony-view .cv-go .cv-sell.on {
+	outline: 2px solid #9dff8a;
 }

@@ -1,11 +1,12 @@
 import './colony.css';
-import { COLONY, GRID, HQ, KINDS, RESOURCES, SMASH, TRUCK, buildBlock, isIce, kindOf, levelOf, onHQ, ratesOf } from './colony-rules.js';
-import { build, colonyNow, haulNow, loadNow, nowMs, onColonyChange, refreshColony, remove } from './colony.js';
+import { COLONY, GRID, HQ, KINDS, PRICES, REFUND, RESOURCES, SMASH, TRUCK, affords, buildBlock, costText, isIce, kindOf, levelOf, onHQ, ratesOf } from './colony-rules.js';
+import { build, colonyNow, haulNow, loadNow, nowMs, onColonyChange, refreshColony, remove, sell } from './colony.js';
 
 // Your Mars colony's planner (docs/world-drive.md, "Your Mars colony"): the grid seen from above,
 // north up, with the lander in the middle and the ice pale; the stores, the power (and a storm's
 // cut), what's made and used an hour, and why a smelter stands; the buildings to place, each with
-// its cost. Pick a building, then a cell; pick a building on the grid to take it down. A line at the
+// its cost in Mars dollars and steel, and the market, where steel, water and ore sell to Earth for
+// more dollars. Pick a building, then a cell; pick a building on the grid to take it down. A line at the
 // top says what to do next, so a new colony knows where to start.
 //
 // From the drive (the HUD's 🏗️ Build button near the colony), and from Account & settings' Mini
@@ -21,6 +22,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 	let timer = 0;
 	let busy = false;
 	let drawn = '';
+	let shop = null;
 
 	function make() {
 
@@ -41,6 +43,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 				<div class="colony-side">
 					<div class="colony-kinds" role="listbox" aria-label="Buildings"></div>
 					<div class="colony-info small" hidden></div>
+					<div class="colony-market small"></div>
 				</div>
 			</div>
 			<p class="small muted colony-how">Ore comes from the ⛏️ quarry, 600 m south-east: drive into its rocks at ${ Math.round( SMASH * 3.6 ) } km/h or more to smash them (your truck holds ${ TRUCK } ore), then drive into the green ring round the lander to unload. Everything keeps working while you're away until its store is full.</p>
@@ -133,7 +136,10 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 		dialog.querySelector( '.colony-next' ).innerHTML = `<b>Next:</b> ${ nextStep( colony, rates ) }`;
 		// The stores.
 		const stores = dialog.querySelector( '.colony-stores' );
-		stores.replaceChildren( ...RESOURCES.map( res => {
+		const cash = element( 'div', 'store cash' );
+		cash.title = 'Mars dollars: sell steel, water or ore to Earth for more';
+		cash.append( element( 'b', '', `💵 $${ Math.floor( colony.stock.cash ) }` ), element( 'span', 'small muted', ' Mars dollars' ) );
+		stores.replaceChildren( cash, ...RESOURCES.map( res => {
 
 			const have = Math.floor( colony.stock[ res.id ] );
 			const rate = Math.round( rates[ res.id ] );
@@ -161,7 +167,16 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 		power.textContent = `⚡ Power: ${ Math.round( p.made * 10 ) / 10 } made, ${ p.used } used${ p.share < 1 ? ` · everything at ${ Math.round( p.share * 100 ) }%` : '' }${ storm }${ rates.why ? ` · 🏭 Smelting stopped: ${ { ore: 'no ore', water: 'no water', full: 'steel store full' }[ rates.why ] }` : '' }`;
 		// The grid and the list redrawn only when what they show changes (not each tick of the stores,
 		// which would swap a button out from under a tap).
-		const shape = JSON.stringify( [ colony.places, picked, chosen, KINDS.map( kind => Object.entries( kind.cost ).every( ( [ id, n ] ) => colony.stock[ id ] >= n ) ) ] );
+		// The market.
+		if ( ! shop ) {
+
+			shop = market( colonyNow, sellSome );
+			dialog.querySelector( '.colony-market' ).replaceChildren( ...shop.nodes );
+
+		}
+
+		shop.refresh( colony );
+		const shape = JSON.stringify( [ colony.places, picked, chosen, KINDS.map( kind => affords( colony, kind.cost ) ) ] );
 		if ( shape === drawn ) return;
 		drawn = shape;
 		drawGrid( colony );
@@ -224,9 +239,8 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 			button.type = 'button';
 			button.setAttribute( 'role', 'option' );
 			button.setAttribute( 'aria-selected', String( picked === kind.id ) );
-			const can = Object.entries( kind.cost ).every( ( [ id, n ] ) => colony.stock[ id ] >= n );
-			if ( ! can ) button.classList.add( 'dear' );
-			const cost = Object.entries( kind.cost ).map( ( [ id, n ] ) => `${ RESOURCES.find( res => res.id === id ).icon } ${ n }` ).join( ' ' );
+			if ( ! affords( colony, kind.cost ) ) button.classList.add( 'dear' );
+			const cost = costText( kind.cost );
 			button.append( element( 'span', 'icon', kind.icon ), element( 'span', 'words', '' ) );
 			button.lastChild.append( element( 'b', '', kind.name ), element( 'span', 'small cost', cost ), element( 'span', 'small muted', kind.does ) );
 			button.addEventListener( 'click', () => {
@@ -250,7 +264,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 		info.hidden = ! place;
 		if ( ! place ) return;
 		const kind = kindOf( place.k );
-		const back = Object.entries( kind.cost ).map( ( [ id, n ] ) => `${ RESOURCES.find( res => res.id === id ).icon } ${ Math.floor( n / 2 ) }` ).join( ' ' );
+		const back = costText( kind.cost, REFUND );
 		info.replaceChildren( element( 'b', '', `${ kind.icon } ${ kind.name }` ), element( 'p', '', kind.does ) );
 		const take = element( 'button', 'danger', `Take it down (get back ${ back })` );
 		take.type = 'button';
@@ -272,6 +286,22 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 
 		} );
 		info.append( take );
+
+	}
+
+	async function sellSome( [ res, n ] ) {
+
+		if ( busy ) return;
+		busy = true;
+		const result = await sell( player(), res, n );
+		busy = false;
+		if ( result.ok ) {
+
+			count( 'sell' );
+			note( sold_( res, result ) );
+
+		} else note( why( result.reason ) );
+		render();
 
 	}
 
@@ -341,6 +371,7 @@ export function nextStep( colony, rates ) {
 	if ( ! has( 'solar' ) ) return 'Build a 🔆 <b>solar array</b>: your lander only makes a little power.';
 	if ( ! has( 'drill' ) ) return 'Build an 🧊 <b>ice drill</b> on one of the pale ice cells for water.';
 	if ( ! has( 'smelter' ) ) return 'Build a 🏭 <b>smelter</b>: it turns ore and water into steel, and steel builds everything.';
+	if ( colony.stock.cash < 60 ) return `Low on Mars dollars: <b>sell</b> some steel to Earth (💵, $${ PRICES.steel } each), or ore and water, to build more.`;
 	if ( rates.power.share < 1 ) return `Not enough power (everything's at ${ Math.round( rates.power.share * 100 ) }%): build 🔆 solar arrays${ colony.stock.steel >= 100 ? ' or a ☢️ reactor' : '' }.`;
 	if ( rates.why === 'ore' || colony.stock.ore < 30 ) return 'Drive to the ⛏️ <b>quarry</b> (the orange beam), smash rocks fast, and bring the ore to the lander\'s green ring.';
 	if ( rates.why === 'water' ) return 'Your smelter is out of water: build another 🧊 ice drill on the ice.';
@@ -356,7 +387,8 @@ export function nextStep( colony, rates ) {
 export function why( reason, kind = null ) {
 
 	return {
-		cost: kind ? `Not enough for a ${ kind.name.toLowerCase() } yet: it needs ${ Object.entries( kind.cost ).map( ( [ id, n ] ) => `${ RESOURCES.find( res => res.id === id ).icon } ${ n }` ).join( ' ' ) }.` : 'Not enough to build that yet.',
+		cost: kind ? `Not enough for a ${ kind.name.toLowerCase() } yet: it needs ${ costText( kind.cost ) }.${ ( colonyNow()?.stock.cash ?? 0 ) < ( kind.cost.cash ?? 0 ) ? ' Sell some steel to Earth for Mars dollars.' : '' }` : 'Not enough to build that yet.',
+		short: 'Not that much in store.',
 		ice: 'Ice drills go on the ice: the pale cells.',
 		taken: 'Something\'s built there already.',
 		hq: 'That\'s your lander.',
@@ -381,7 +413,7 @@ export function renderColonySummary( root, { colony, plan, go } ) {
 	if ( colony ) {
 
 		const rates = ratesOf( colony, nowMs() );
-		root.append( element( 'p', 'small', RESOURCES.map( res => `${ res.icon } ${ Math.floor( colony.stock[ res.id ] ) }` ).join( '   ' ) + `   ⚡ ${ Math.round( rates.power.made ) }/${ rates.power.used }` ) );
+		root.append( element( 'p', 'small', `💵 $${ Math.floor( colony.stock.cash ) }   ` + RESOURCES.map( res => `${ res.icon } ${ Math.floor( colony.stock[ res.id ] ) }` ).join( '   ' ) + `   ⚡ ${ Math.round( rates.power.made ) }/${ rates.power.used }` ) );
 		const next = element( 'p', 'small base-next' );
 		next.innerHTML = `Next: ${ nextStep( colony, rates ) }`;
 		root.append( next );
@@ -396,6 +428,56 @@ export function renderColonySummary( root, { colony, plan, go } ) {
 	open.addEventListener( 'click', plan );
 	buttons.append( there, open );
 	root.append( buttons );
+
+}
+
+// What a sale says: "Sold 20 🔩 steel for $120."
+export function sold_( res, result ) {
+
+	const one = RESOURCES.find( r => r.id === res );
+	return `Sold ${ result.sold } ${ one.icon } ${ one.name.toLowerCase() } to Earth for $${ result.got }.`;
+
+}
+
+// The market: each store's price on Earth and buttons to sell 10 or all of it ({ nodes, refresh(
+// colony ) }, refreshed in place, so a button is never swapped out from under a tap). sellSome(
+// [ res, n ] ) sells; colonyNow() is the colony when a button's pressed.
+export function market( colonyNow, sellSome ) {
+
+	const have = ( colony, res ) => Math.floor( ( colony?.stock[ res.id ] ?? 0 ) + 1e-6 );
+	const rows = RESOURCES.map( res => {
+
+		const row = element( 'div', 'market-row' );
+		const ten = element( 'button', 'sell', 'Sell 10' ), all = element( 'button', 'sell', 'Sell all' );
+		ten.type = all.type = 'button';
+		ten.addEventListener( 'click', () => sellSome( [ res.id, 10 ] ) );
+		all.addEventListener( 'click', () => {
+
+			const n = have( colonyNow(), res );
+			if ( n >= 1 ) sellSome( [ res.id, n ] );
+
+		} );
+		row.append( element( 'span', 'what', `${ res.icon } ${ res.name } ` ), element( 'span', 'price', `$${ PRICES[ res.id ] } each` ), ten, all );
+		return { res, row, ten, all };
+
+	} );
+	return {
+		nodes: [ element( 'b', 'market-head', '💵 Sell to Earth' ), ...rows.map( one => one.row ) ],
+		refresh( colony ) {
+
+			for ( const { res, ten, all } of rows ) {
+
+				const n = have( colony, res );
+				ten.disabled = n < 10;
+				all.disabled = n < 1;
+				all.textContent = `Sell all ${ n }`;
+				ten.title = `$${ 10 * PRICES[ res.id ] }`;
+				all.title = n ? `$${ n * PRICES[ res.id ] }` : 'Nothing to sell';
+
+			}
+
+		},
+	};
 
 }
 

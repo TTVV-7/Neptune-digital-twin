@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import * as R from '../src/drive-app/colony-rules.js';
 import { stormAt } from '../src/drive-app/mars-weather-rules.js';
-import { buildColony, postColony, removeColony, unloadColony } from '../worker/drive/colony.js';
+import { buildColony, postColony, removeColony, sellColony, unloadColony } from '../worker/drive/colony.js';
 
 const T0 = Date.UTC( 2026, 11, 17, 12 );
 const H = R.HOUR;
@@ -74,8 +74,9 @@ describe( 'building', () => {
 		let r = R.build( c, 'solar', 0, 0, calm );
 		assert.ok( r.ok );
 		c = r.colony;
-		assert.equal( c.stock.steel, 85 );
-		assert.equal( c.spent, 15 );
+		assert.equal( c.stock.steel, 90 );
+		assert.equal( c.stock.cash, 250 );
+		assert.equal( c.spent, 20 );
 		assert.equal( R.build( c, 'solar', 0, 0, calm ).reason, 'taken' );
 		assert.equal( R.build( c, 'solar', 4, 4, calm ).reason, 'hq' );
 		assert.equal( R.build( c, 'solar', 10, 0, calm ).reason, 'grid' );
@@ -94,7 +95,8 @@ describe( 'building', () => {
 		const c = R.build( R.newColony( calm ), 'smelter', 3, 3, calm ).colony;
 		const r = R.remove( c, 3, 3, calm );
 		assert.ok( r.ok );
-		assert.equal( r.colony.stock.steel, 60 + 20 );
+		assert.equal( r.colony.stock.steel, 75 + 12 );
+		assert.equal( r.colony.stock.cash, 180 + 60 );
 		assert.equal( r.colony.places.length, 0 );
 		assert.equal( R.remove( r.colony, 3, 3, calm ).reason, 'none' );
 
@@ -119,7 +121,7 @@ describe( 'the colony at work', () => {
 		assert.equal( p.made, 10 );
 		assert.equal( p.used, 8 );
 		assert.equal( p.share, 1 );
-		const more = R.build( { ...c, stock: { ...c.stock, steel: 100 } }, 'digger', 2, 2, calm ).colony;
+		const more = R.build( { ...c, stock: { ...c.stock, steel: 100, cash: 500 } }, 'digger', 2, 2, calm ).colony;
 		assert.ok( R.powerOf( more, calm ).share < 1 );
 
 	} );
@@ -130,7 +132,7 @@ describe( 'the colony at work', () => {
 		for ( let t = T0; t < T0 + 2000 * H && ! storm; t += H ) if ( stormAt( R.COLONY.lat, R.COLONY.lon, t ) > 0.9 ) storm = t;
 		assert.ok( storm, 'a storm within a few months' );
 		let c = R.newColony( storm );
-		c = { ...c, stock: { steel: 500, water: 100, ore: 0 } };
+		c = { ...c, stock: { cash: 1000, steel: 500, water: 100, ore: 0 } };
 		c = R.build( c, 'solar', 0, 0, storm ).colony;
 		c = R.build( c, 'reactor', 1, 0, storm ).colony;
 		const p = R.powerOf( c, storm );
@@ -172,6 +174,39 @@ describe( 'the colony at work', () => {
 		assert.deepEqual( back.places, c.places );
 		assert.ok( Math.abs( back.stock.water - c.stock.water ) < 0.01 );
 		assert.equal( R.readColony( { nope: 1 } ), null );
+		assert.equal( back.stock.cash, c.stock.cash );
+		// One saved before Mars dollars gets START's.
+		assert.equal( R.readColony( { at: calm, stock: { steel: 5, ore: 0, water: 0 }, places: [] } ).stock.cash, R.START.cash );
+
+	} );
+
+	test( 'selling to Earth: dollars for steel, water or ore, never more than the store has', () => {
+
+		const c = R.runColony( starter(), calm + 2 * H );
+		const steel = Math.floor( c.stock.steel );
+		let r = R.sell( c, 'steel', steel, calm + 2 * H );
+		assert.ok( r.ok );
+		assert.equal( r.got, steel * R.PRICES.steel );
+		assert.ok( Math.abs( r.colony.stock.cash - ( c.stock.cash + r.got ) ) < 1e-9 );
+		assert.ok( r.colony.stock.steel < 1 );
+		assert.equal( R.sell( c, 'steel', steel + 1, calm + 2 * H ).reason, 'short' );
+		assert.equal( R.sell( c, 'cash', 1, calm ).reason, 'kind' );
+		assert.equal( R.sell( c, 'steel', 0, calm ).reason, 'kind' );
+		assert.equal( R.sell( c, 'steel', 1.5, calm ).reason, 'kind' );
+		// Smelting is worth it: a smelter's steel sells for more than the ore and water it eats.
+		const { takes, makes } = R.kindOf( 'smelter' );
+		assert.ok( makes.steel * R.PRICES.steel > takes.ore * R.PRICES.ore + takes.water * R.PRICES.water );
+		// Every building costs some dollars; a new colony can afford the first three.
+		assert.ok( R.KINDS.every( kind => kind.cost.cash > 0 ) );
+		r = { colony: R.newColony( calm ) };
+		for ( const [ k, x, y ] of [ [ 'solar', 0, 0 ], [ 'drill', 1, 7 ], [ 'smelter', 3, 3 ] ] ) {
+
+			r = R.build( r.colony, k, x, y, calm );
+			assert.ok( r.ok, k );
+
+		}
+
+		assert.equal( R.costText( R.kindOf( 'reactor' ).cost ), '$400 🔩120 💧40' );
 
 	} );
 
@@ -285,17 +320,28 @@ describe( 'the Worker: /api/colony', () => {
 		assert.deepEqual( res.body.colony.stock, R.START );
 		res = await call( buildColony, base, { ...me, kind: 'solar', x: 0, y: 0 }, calm + 1000 );
 		assert.equal( res.status, 200, JSON.stringify( res.body ) );
-		assert.equal( res.body.colony.stock.steel, 85 );
+		assert.equal( res.body.colony.stock.steel, 90 );
 		res = await call( buildColony, base, { ...me, kind: 'drill', x: 3, y: 3 }, calm + 2000 );
 		assert.equal( res.status, 409 );
 		assert.equal( res.body.reason, 'ice' );
 		assert.equal( res.body.colony.places.length, 1 );
 		res = await call( removeColony, base, { ...me, x: 0, y: 0 }, calm + 3000 );
 		assert.equal( res.status, 200 );
-		assert.deepEqual( res.body.back, { steel: 7 } );
+		assert.deepEqual( res.body.back, { cash: 25, steel: 5 } );
 		res = await call( postColony, base, me, calm + 4000 );
 		assert.equal( res.body.colony.places.length, 0 );
-		assert.equal( res.body.colony.stock.steel, 92 );
+		assert.equal( res.body.colony.stock.steel, 95 );
+		assert.equal( res.body.colony.stock.cash, 275 );
+		res = await call( sellColony, base, { ...me, res: 'steel', n: 20 }, calm + 5000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.equal( res.body.got, 20 * R.PRICES.steel );
+		assert.equal( res.body.colony.stock.cash, 275 + 120 );
+		assert.equal( res.body.colony.stock.steel, 75 );
+		res = await call( sellColony, base, { ...me, res: 'ore', n: 5 }, calm + 6000 );
+		assert.equal( res.status, 409 );
+		assert.equal( res.body.reason, 'short' );
+		res = await call( sellColony, base, { ...me, res: 'steel', n: 'lots' }, calm + 7000 );
+		assert.equal( res.status, 400 );
 
 	} );
 

@@ -9,6 +9,11 @@ import { stormAt } from './mars-weather-rules.js';
 // out on the plain (driven into fast enough, they break) and hauling it home on the truck bed, or
 // slowly from a digger. Stores fill and stop: build depots.
 //
+// Mars dollars ($, the colony's own money, nothing to do with the game's coins): every building costs
+// some, on top of its steel, and you get them by selling steel, water or ore to Earth at PRICES. So
+// it's always a choice: build with your steel or sell it, and smelting ore into steel is worth far
+// more than selling the ore.
+//
 // Plain data and small functions, nothing of three.js or the browser, so the Worker uses them too
 // (worker/drive/colony.js): it keeps each colony, runs it to the moment it's asked, and does every
 // build and unload itself, the page only asking.
@@ -38,23 +43,36 @@ export const ICE = [ [ 1, 7 ], [ 2, 7 ], [ 1, 8 ], [ 2, 8 ], [ 7, 1 ], [ 8, 1 ],
 const ICE_KEYS = new Set( ICE.map( ( [ x, y ] ) => `${ x },${ y }` ) );
 export const isIce = ( x, y ) => ICE_KEYS.has( `${ x },${ y }` );
 
-// What a new colony has: a lander with some steel in its hold.
-export const START = { water: 0, ore: 0, steel: 100 };
+// What a new colony has: a lander with some steel in its hold, and some Mars dollars.
+export const START = { cash: 300, water: 0, ore: 0, steel: 100 };
+// The stored things (not the dollars, which no store holds).
 export const RESOURCES = [
 	{ id: 'steel', icon: '🔩', name: 'Steel' },
 	{ id: 'ore', icon: '🪨', name: 'Ore' },
 	{ id: 'water', icon: '💧', name: 'Water' },
 ];
+export const MONEY = { id: 'cash', icon: '💵', name: 'Mars dollars' };
+// What Earth pays for each (Mars dollars apiece).
+export const PRICES = { steel: 6, water: 2, ore: 1 };
+// The most sold at once.
+export const SELL_MOST = 10000;
 
-// The buildings: cost (steel, and some water), power made (`power`, solar's cut by storms) or used
+// A cost as words: "$50 🔩10".
+export function costText( cost, share = 1 ) {
+
+	return Object.entries( cost ).map( ( [ id, n ] ) => id === 'cash' ? `$${ Math.floor( n * share ) }` : `${ RESOURCES.find( res => res.id === id )?.icon ?? id }${ Math.floor( n * share ) }` ).join( ' ' );
+
+}
+
+// The buildings: cost (Mars dollars, steel, and some water), power made (`power`, solar's cut by storms) or used
 // (`use`), what each makes and takes an hour at full power, and how much each store holds more.
 export const KINDS = [
-	{ id: 'solar', name: 'Solar array', icon: '🔆', cost: { steel: 15 }, power: 6, solar: true, does: 'Makes 6 power. Dust storms cut it' },
-	{ id: 'drill', name: 'Ice drill', icon: '🧊', cost: { steel: 25 }, use: 3, makes: { water: 20 }, ice: true, does: '20 water an hour. Only on the ice (the pale cells)' },
-	{ id: 'smelter', name: 'Smelter', icon: '🏭', cost: { steel: 40 }, use: 5, takes: { ore: 60, water: 15 }, makes: { steel: 30 }, does: 'Turns 60 ore and 15 water an hour into 30 steel' },
-	{ id: 'depot', name: 'Storage depot', icon: '📦', cost: { steel: 30 }, store: 150, does: 'Every store holds 150 more' },
-	{ id: 'digger', name: 'Regolith digger', icon: '⛏️', cost: { steel: 60 }, use: 4, makes: { ore: 15 }, does: 'Digs 15 ore an hour by itself, a lot slower than smashing rocks' },
-	{ id: 'reactor', name: 'Fission reactor', icon: '☢️', cost: { steel: 150, water: 40 }, power: 25, does: 'Makes 25 power, storm or no storm' },
+	{ id: 'solar', name: 'Solar array', icon: '🔆', cost: { cash: 50, steel: 10 }, power: 6, solar: true, does: 'Makes 6 power. Dust storms cut it' },
+	{ id: 'drill', name: 'Ice drill', icon: '🧊', cost: { cash: 60, steel: 15 }, use: 3, makes: { water: 20 }, ice: true, does: '20 water an hour. Only on the ice (the pale cells)' },
+	{ id: 'smelter', name: 'Smelter', icon: '🏭', cost: { cash: 120, steel: 25 }, use: 5, takes: { ore: 60, water: 15 }, makes: { steel: 30 }, does: 'Turns 60 ore and 15 water an hour into 30 steel' },
+	{ id: 'depot', name: 'Storage depot', icon: '📦', cost: { cash: 50, steel: 20 }, store: 150, does: 'Every store holds 150 more' },
+	{ id: 'digger', name: 'Regolith digger', icon: '⛏️', cost: { cash: 100, steel: 40 }, use: 4, makes: { ore: 15 }, does: 'Digs 15 ore an hour by itself, a lot slower than smashing rocks' },
+	{ id: 'reactor', name: 'Fission reactor', icon: '☢️', cost: { cash: 400, steel: 120, water: 40 }, power: 25, does: 'Makes 25 power, storm or no storm' },
 ];
 const KIND = new Map( KINDS.map( kind => [ kind.id, kind ] ) );
 export const kindOf = id => KIND.get( id ) ?? null;
@@ -63,8 +81,8 @@ export const STORM_CUT = 0.85;
 // Taking a building down gives back this share of its cost.
 export const REFUND = 0.5;
 
-// The colony's levels, by the steel and water spent building it (a name to grow into; stage 2 opens
-// colonists and orders by them).
+// The colony's levels, by what's been spent building it (worthOf: steel and water, and a fifth of the
+// dollars; a name to grow into, stage 2 opens colonists and orders by them).
 export const LEVELS = [
 	{ n: 1, name: 'Landing site', icon: '🛬', from: 0 },
 	{ n: 2, name: 'Outpost', icon: '⛺', from: 250 },
@@ -72,6 +90,8 @@ export const LEVELS = [
 	{ n: 4, name: 'Colony', icon: '🏘️', from: 2000 },
 	{ n: 5, name: 'Town', icon: '🏙️', from: 5000 },
 ];
+
+export const worthOf = cost => Object.entries( cost ).reduce( ( sum, [ id, n ] ) => sum + ( id === 'cash' ? n / 5 : n ), 0 );
 
 export function levelOf( colony ) {
 
@@ -300,7 +320,7 @@ export function build( colony, id, x, y, now ) {
 	const kind = kindOf( id );
 	for ( const [ res, n ] of Object.entries( kind.cost ) ) run.stock[ res ] -= n;
 	run.places = [ ...run.places, { k: id, x, y } ];
-	run.spent += Object.values( kind.cost ).reduce( ( a, b ) => a + b, 0 );
+	run.spent += worthOf( kind.cost );
 	return { ok: true, colony: run };
 
 }
@@ -317,13 +337,27 @@ export function remove( colony, x, y, now ) {
 	for ( const [ res, n ] of Object.entries( kindOf( place.k )?.cost ?? {} ) ) {
 
 		back[ res ] = Math.floor( n * REFUND );
-		run.stock[ res ] = Math.min( store, run.stock[ res ] + back[ res ] );
+		run.stock[ res ] = res === 'cash' ? run.stock.cash + back.cash : Math.min( store, run.stock[ res ] + back[ res ] );
 
 	}
 
 	// (A smaller store, with a depot gone, holds no more than it can.)
-	for ( const res of Object.keys( run.stock ) ) run.stock[ res ] = Math.min( store, run.stock[ res ] );
+	for ( const { id } of RESOURCES ) run.stock[ id ] = Math.min( store, run.stock[ id ] );
 	return { ok: true, colony: run, back };
+
+}
+
+// Sells `n` (whole) of `res` (steel, water or ore) to Earth at `now`: { ok, colony, got (Mars
+// dollars), reason ('kind', 'short': not that much in store) }.
+export function sell( colony, res, n, now ) {
+
+	const run = runColony( colony, now );
+	if ( ! Object.hasOwn( PRICES, res ) || ! Number.isInteger( n ) || n < 1 || n > SELL_MOST ) return { ok: false, reason: 'kind', colony: run };
+	if ( Math.floor( run.stock[ res ] + 1e-6 ) < n ) return { ok: false, reason: 'short', colony: run };
+	const got = n * PRICES[ res ];
+	run.stock[ res ] = Math.max( 0, run.stock[ res ] - n );
+	run.stock.cash += got;
+	return { ok: true, colony: run, got, sold: n };
 
 }
 
@@ -394,7 +428,7 @@ export function tidy( colony, now ) {
 	const round = n => Math.round( n * 100 ) / 100;
 	const rocks = {};
 	for ( const [ id, at ] of Object.entries( colony.rocks ?? {} ) ) if ( now - at < REGROW ) rocks[ id ] = at;
-	return { at: colony.at, stock: { water: round( colony.stock.water ), ore: round( colony.stock.ore ), steel: round( colony.stock.steel ) }, places: colony.places.map( ( { k, x, y } ) => ( { k, x, y } ) ), spent: colony.spent, trip: colony.trip, rocks };
+	return { at: colony.at, stock: { cash: round( colony.stock.cash ?? 0 ), water: round( colony.stock.water ), ore: round( colony.stock.ore ), steel: round( colony.stock.steel ) }, places: colony.places.map( ( { k, x, y } ) => ( { k, x, y } ) ), spent: colony.spent, trip: colony.trip, rocks };
 
 }
 
@@ -405,7 +439,8 @@ export function readColony( data ) {
 	const n = v => Number.isFinite( Number( v ) ) ? Number( v ) : 0;
 	return {
 		at: n( data.at ), trip: n( data.trip ?? data.at ), spent: n( data.spent ),
-		stock: { water: n( data.stock.water ), ore: n( data.stock.ore ), steel: n( data.stock.steel ) },
+		// (A colony from before Mars dollars starts with START's.)
+		stock: { cash: data.stock.cash == null ? START.cash : n( data.stock.cash ), water: n( data.stock.water ), ore: n( data.stock.ore ), steel: n( data.stock.steel ) },
 		places: data.places.filter( place => kindOf( place?.k ) && Number.isInteger( place.x ) && Number.isInteger( place.y ) ).map( ( { k, x, y } ) => ( { k, x, y } ) ),
 		rocks: Object.fromEntries( Object.entries( data.rocks ?? {} ).filter( ( [ id, at ] ) => rockOf( id ) && Number.isFinite( at ) ) ),
 	};

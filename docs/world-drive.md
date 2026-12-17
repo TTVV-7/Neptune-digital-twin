@@ -7328,11 +7328,18 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   spot (dropped in 85 m south of the lander, facing it), a Mini games card in Account & settings,
   and a green beam with a sign seen from 8 km.
 - **You place every building**, from above (below) or in the flat planner (the Mini games card, or
-  🗺️ Plan in the view): pick a building, then a cell. Costs are steel (the reactor also water). Taking
-  one down gives half back. Solar array 15 (6 power, cut by up to 85% in a dust storm), Ice drill 25
-  (ice cells only; 3 power, 20 water an hour), Smelter 40 (5 power; 60 ore + 15 water → 30 steel an
-  hour), Storage depot 30 (every store +150), Regolith digger 60 (4 power, 15 ore an hour), Fission
-  reactor 150 + 40 water (25 power, storm-proof). A new colony has 100 steel and the lander's 4 power.
+  🗺️ Plan in the view): pick a building, then a cell. Costs are Mars dollars and steel (the reactor
+  also water). Taking one down gives half back. Solar array $50 + 10 steel (6 power, cut by up to 85%
+  in a dust storm), Ice drill $60 + 15 (ice cells only; 3 power, 20 water an hour), Smelter $120 + 25
+  (5 power; 60 ore + 15 water → 30 steel an hour), Storage depot $50 + 20 (every store +150),
+  Regolith digger $100 + 40 (4 power, 15 ore an hour), Fission reactor $400 + 120 + 40 water (25
+  power, storm-proof). A new colony has $300, 100 steel and the lander's 4 power.
+- **Mars dollars** (Tom, 2026-12-17: a standalone money "where you buy things"): the colony's own
+  money, not the game's coins. Sell steel ($6 each), water ($2) or ore ($1) to Earth: 💵 Sell in the
+  view, the market in the planner (sell 10 or all). So steel is always build-or-sell, and smelting
+  ore pays (60 ore + 15 water, $90 raw, make $180 of steel). No store caps dollars. Levels count
+  steel and water spent plus a fifth of the dollars. A colony saved before dollars gets the $300.
+  `/api/colony/sell { res, n }`.
 - **Power**: if what's built uses more than is made, everything runs at the same share. Storms are
   `mars-weather-rules.js`'s real-season storms at the colony.
 - **Stores** hold 120 each (+150 a depot); full, what makes it stops. The colony runs while you're
@@ -7367,12 +7374,12 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   on its own clock and does every build, take-down and unload by the same rules. A haul is taken only
   if the rocks named could have been driven: HQ round them all and back at 125 m/s, in no less time
   than since the last unload; each rock once per regrowth; at most a truck. Stage 1 pays no coins.
-  `/api/colony`, `/build`, `/remove`, `/unload`; 40 asks a minute (`COLONY_ASKS`).
+  `/api/colony`, `/build`, `/remove`, `/unload`, `/sell`; 40 asks a minute (`COLONY_ASKS`).
 - **Testing**: `npm run test:drive-colony`; `?coins=N` on localhost runs the colony in the browser
   alone; `node scripts/shots-mars-colony.mjs <folder>` takes the PR's pictures, and
   `scripts/shots-colony-view.mjs <folder>` the overhead view's.
 - **Stats**: metric `colony` (smash, full, unload, open, view, view_quarry, build_<kind>, remove,
-  go_colony, go_quarry, panel_go, panel_plan).
+  sell, go_colony, go_quarry, panel_go, panel_plan).
 - **Next stages**: 2 colonists, oxygen and orders from Earth; 3 a spaceport and coin exports.
 
 ## Forgotten passwords

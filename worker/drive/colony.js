@@ -9,10 +9,12 @@
 // POST /api/colony/remove { id, secret, x, y }: one taken down, half its cost back ({ back }).
 // POST /api/colony/unload { id, secret, rocks: [ rock ids, in the order smashed ] }: a haul of ore
 // unloaded at the HQ ({ took, ore }). 409 { reason: 'bad' | 'fast' | 'full' | 'empty' | 'busy' }.
+// POST /api/colony/sell { id, secret, res: 'steel' | 'water' | 'ore', n }: n of it sold to Earth for
+// Mars dollars ({ got, sold }). 409 { reason: 'kind' | 'short' | 'busy' }.
 // Each answers the colony after it.
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { build, newColony, readColony, remove, rockOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { build, newColony, readColony, remove, rockOf, sell, tidy, unload } from '../../src/drive-app/colony-rules.js';
 import { authenticate, credentials, database } from './players.js';
 
 export async function postColony( { request, env, now } ) {
@@ -44,6 +46,14 @@ export async function unloadColony( { request, env, now } ) {
 	const rocks = body.rocks;
 	if ( ! Array.isArray( rocks ) || rocks.length > 40 || rocks.some( id => typeof id !== 'string' || ! rockOf( id ) ) ) throw new HttpError( 400, 'Bad request' );
 	return act( db, owner, now, colony => unload( colony, rocks, now ) );
+
+}
+
+export async function sellColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( typeof body.res !== 'string' || ! Number.isInteger( body.n ) ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => sell( colony, body.res, body.n, now ) );
 
 }
 

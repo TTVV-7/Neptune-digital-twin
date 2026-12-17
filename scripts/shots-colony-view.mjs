@@ -15,7 +15,7 @@ const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=
 const now = Date.now();
 const colony = {
 	at: now, trip: now - 3600000, spent: 600, rocks: {},
-	stock: { steel: 148, ore: 72, water: 96 },
+	stock: { cash: 420, steel: 148, ore: 72, water: 96 },
 	places: [
 		{ k: 'solar', x: 2, y: 4 }, { k: 'solar', x: 2, y: 5 }, { k: 'solar', x: 3, y: 6 }, { k: 'solar', x: 2, y: 3 },
 		{ k: 'drill', x: 1, y: 7 }, { k: 'drill', x: 2, y: 7 }, { k: 'smelter', x: 6, y: 4 }, { k: 'smelter', x: 6, y: 5 },
@@ -91,6 +91,16 @@ try {
 	console.log( JSON.stringify( await page.evaluate( () => window.drive.colonyNow().places.length ) ) );
 	await page.mouse.move( 20, 20 );
 	await shot( page, '6-built.png' );
+	// Mars dollars: the market, and a sale.
+	await page.locator( '#colony-view .cv-sell' ).click();
+	await page.waitForTimeout( 800 );
+	await shot( page, '6b-market.png' );
+	const before = await page.evaluate( () => window.drive.colonyNow().stock.cash );
+	await page.locator( '#colony-view .market-row', { hasText: 'Steel' } ).locator( '.sell' ).first().click();
+	await page.waitForTimeout( 1500 );
+	console.log( 'cash', before, '->', await page.evaluate( () => window.drive.colonyNow().stock.cash ) );
+	await shot( page, '6c-sold.png' );
+	await page.locator( '#colony-view .cv-sell' ).click();
 	// Over to the quarry.
 	await page.locator( '#colony-view .cv-quarry' ).click();
 	await page.waitForTimeout( 5000 );
