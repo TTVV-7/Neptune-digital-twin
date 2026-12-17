@@ -50,6 +50,8 @@ function store( key, value ) {
 }
 // Asked again this often (ms), and when the car is in another of the Worker's 1° cells.
 const AGAIN = 10 * 60e3;
+// After no answer, asked again this soon (ms).
+const RETRY = 2 * 60e3;
 // A new sea eases in over this long (s).
 const EASE = 6;
 // The water's own colour, deep (linear), by day.
@@ -355,17 +357,27 @@ export function createWaves( { sea, lights, daylight, api, chip = null, extremeB
 		}
 
 		state.asking = true;
+		// (No answer at all, a feed that's down for a while or a lookup that failed: the sea there was
+		// (here, or in the cell next door) stays as it is, rather than going still under the car and
+		// coming back on the next ask; asked again after RETRY.)
+		const keep = () => {
+
+			state.at = performance.now() - AGAIN + RETRY;
+			if ( ! state.sea ) use( null );
+
+		};
 		api( lat, lon ).then( answer => {
 
 			state.asking = false;
+			if ( ! answer ) return keep();
 			// (Out in the open sea as the model has it, or sheltered in a bay: shelterOf.)
-			const found = seaAt( answer?.points, lat, lon );
+			const found = seaAt( answer.points, lat, lon );
 			use( found && sheltered( found, shelterOf( found, lat, lon, waterAtNow ) ) );
 
 		}, () => {
 
 			state.asking = false;
-			use( null );
+			keep();
 
 		} );
 
