@@ -30,6 +30,8 @@ try {
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort() );
 	await page.goto( BASE + '/?coins=80000' );
 	await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+	await page.waitForTimeout( 3000 );
+	await shot( page, '0-start' );
 	// The Mini games covers in Account & settings.
 	await page.locator( '.me-open:visible' ).first().click();
 	await page.locator( '#me .games-part' ).scrollIntoViewIfNeeded();
