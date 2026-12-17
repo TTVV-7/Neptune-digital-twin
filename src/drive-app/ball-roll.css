@@ -1,0 +1,69 @@
+/* The giant ball on Ceres (ball-roll.js): a small chip with how far away it is, touches and
+   the longest kick, and a pop-up for each trick. */
+
+#drive-ui .ball-chip {
+	position: fixed;
+	/* (Under the XP bar's pop-ups, levels.css's .xp-pops.) */
+	top: calc( 100px + env( safe-area-inset-top, 0px ) );
+	left: 50%;
+	transform: translateX( -50% );
+	z-index: 15;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 14px;
+	border: 1px solid rgba( 47, 230, 200, 0.45 );
+	border-radius: 999px;
+	background: rgba( 9, 15, 27, 0.74 );
+	backdrop-filter: blur( 8px );
+	-webkit-backdrop-filter: blur( 8px );
+	font: 600 12px/1.4 var( --font );
+	font-variant-numeric: tabular-nums;
+	color: var( --ink );
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+#drive-ui .ball-chip[hidden] { display: none; }
+
+#drive-ui .ball-chip .ball-dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: #2fe6c8;
+	box-shadow: 0 0 8px #2fe6c8;
+}
+
+#drive-ui .ball-chip .ball-flash {
+	position: absolute;
+	top: calc( 100% + 14px );
+	left: 50%;
+	transform: translateX( -50% ) scale( 0.6 );
+	white-space: nowrap;
+	font: 900 italic 34px/1 var( --font );
+	color: #ffb23f;
+	text-shadow: 0 3px 14px rgba( 0, 0, 0, 0.6 );
+	opacity: 0;
+	transition: opacity 0.2s, transform 0.25s;
+}
+
+#drive-ui .ball-chip .ball-flash.on {
+	opacity: 1;
+	transform: translateX( -50% ) scale( 1 );
+}
+
+/* A phone held upright: the speed card sits at the top in the middle and the round buttons down the right, so the chip goes under both. */
+body.touch #drive-ui .ball-chip {
+	top: calc( 216px + env( safe-area-inset-top, 0px ) );
+}
+
+/* A phone on its side: the speed card's at the bottom, so the top's clear. */
+@media ( orientation: landscape ) and ( max-height: 520px ) {
+	body.touch #drive-ui .ball-chip { top: calc( 62px + env( safe-area-inset-top, 0px ) ); }
+}
+
+@media ( max-width: 520px ) {
+	#drive-ui .ball-chip { font-size: 11px; padding: 5px 11px; max-width: 92vw; }
+	#drive-ui .ball-chip .ball-text { overflow: hidden; text-overflow: ellipsis; }
+	#drive-ui .ball-chip .ball-flash { font-size: 26px; }
+}

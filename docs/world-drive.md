@@ -8507,6 +8507,39 @@ To add a course: a new entry in `ARENAS` (find a flat spot first: the sites here
 slopes under 3° across 3 km), its id in `stats-protocol.js`'s `arena` metric, and a card appears
 in the Challenges window on its own.
 
+### The giant ball on Ceres (since 2026-12-17)
+
+A giant ball (5.2 m across) you push, knock and chase anywhere across Ceres's real ground: down
+crater walls, over ridges, across the plains. No arena, no goals, no clock. It's our own design (no
+other game's names, look or sounds). Every drop-in on Ceres puts it 18 m ahead of the car; left more
+than 800 m behind, it rolls back ahead of you ("Your ball rolled back to you."). Only on Ceres, and
+not during a challenge's run.
+
+- **The model** is made in Blender: `scripts/blender/ceres-ball.py` (a white panelled shell, three
+  dark rubber ribs, six glowing teal studs and eight thin rings; about 12,600 triangles), packed
+  with meshopt by `node scripts/pack-ceres-ball.mjs` to `drive/public/rides/ceres-ball.glb` (96 KB),
+  fetched the first time it's needed. A plain sphere stands in until then.
+- **The ball** is our own physics, stepped each frame in the page (`ball-rules.js`'s `stepBall`, at
+  least 60 steps a second) on the world's own heights (`body.heightAt`, made-up craters and all):
+  gravity (Ceres's ×6, about the Moon's, so a kick floats but comes down), a little drag and
+  rolling resistance, bounces off the ground along its normal (0.45 of the speed into it back), and
+  rolling down slopes. It stops dead only on near-flat ground. Its frame (`ball-roll.js`) is kept
+  within 2 km of it, so it can roll for ever.
+- **The car** meets it as a capsule along its length (`hitByCar`): the ball takes the car's speed
+  into it with a bounce, a small kick and lift, and the car loses some speed. Under Ceres's gravity
+  a 20 m/s hit sends it a few hundred metres.
+- **Points** are stunt tricks (`driver.payTricks`), so they take the multiplier and go on the run's
+  score and the stunt boards like any trick: **Ball hit** 100 (at 4 m/s or more, at most every
+  0.8 s), **Big kick** 600 (20 m/s or more), **Air touch** 400 (the car off the ground, the ball over
+  1.5 m up). The Worker's `TRICK` lets the three names through.
+- **The chip** at the top shows how far away the ball is, the touches and the longest kick (from
+  where it was hit to where it stopped or was hit again), kept in this browser
+  (`world-drive.ball-longest`).
+- **Costs nothing to run**: no Worker calls, no new tables, no APIs. Stats: `ball` metric (`hit`,
+  `kick`).
+- **Tested** by `npm run test:drive-ball` (resting, slopes, craters, bounces, the car's hits, kicks
+  and points). Screenshots: `node scripts/shots-ball-roll.mjs <folder>`.
+
 ### What players see
 
 - **Challenges**, under **Earth | Moon | Mars | Vesta | Ceres** at the top of the globe's panel and in the pause

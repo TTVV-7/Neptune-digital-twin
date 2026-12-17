@@ -1,5 +1,6 @@
 import { SCORING } from '../drive.js';
 import { HEIGHTS, PLANE_POINTS, PLANE_TRICKS } from '../plane-tricks.js';
+import { POINTS as BALL_POINTS } from './ball-rules.js';
 
 // "How scoring works": the stunt scoring rules, from the keys card and the pause menu. Built from
 // drive.js's own numbers (SCORING), so it never says something the game doesn't do.
@@ -15,6 +16,7 @@ export function setUpScoring( dialog, openers, { onOpen = null } = {} ) {
 		[ 'Barrel roll', `${ n( points.roll ) } for each full roll, give or take ${ flipTol }°`, '<kbd>Q</kbd> <kbd>E</kbd> in the air' ],
 		[ 'Wall bounce', `${ n( points.bounce ) } for each hit at ${ Math.round( bounceMin * 3.6 ) } km/h or more`, 'Hit a wall and bounce off' ],
 		[ 'Big air', `${ n( points.air ) } a second, from ${ bigAir } s off the ground (a jump's own time up doesn't count)`, 'Ramps, drops, launches' ],
+		[ 'Giant ball', `${ n( BALL_POINTS.hit ) } a ball hit, ${ n( BALL_POINTS.air ) } an air touch, ${ n( BALL_POINTS.big ) } a big kick`, 'On Ceres: push the giant ball and roll it anywhere' ],
 	];
 	dialog.querySelector( '.scoring-table tbody' ).innerHTML = rows.map( ( [ name, worth, how ] ) => `<tr><th scope="row">${ name }</th><td>${ worth }</td><td class="how">${ how }</td></tr>` ).join( '' );
 	dialog.querySelector( '.scoring-rules' ).innerHTML = [

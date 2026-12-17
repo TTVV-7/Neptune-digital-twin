@@ -87,6 +87,7 @@ import { DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, HOME, HOME_PLACE } from './coins
 import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
 import { createArenas } from './arenas.js';
+import { createBallRoll } from './ball-roll.js';
 import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
 import { createBasePin } from './base-pin.js';
@@ -1119,6 +1120,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let homeGarage = null;
 	let moonBase = null;
 	let arenas = null;
+	let ballRoll = null;
 	let basePin = null;
 	let marsColony = null;
 	let colonyHud = null;
@@ -1231,6 +1233,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		stats,
 	} );
 	arenas.setWorld( offEarth() ? world : null );
+	// The giant ball on Ceres (ball-roll.js, ball-rules.js; docs/world-drive.md "The giant ball on
+	// Ceres"): one ball you push and roll anywhere over Ceres's real ground; its hits and long kicks are
+	// stunt tricks. All in the page: nothing to the Worker.
+	ballRoll = createBallRoll( {
+		bodyOf: id => bodies[ id ] ?? null,
+		driver, root: $( 'drive-ui' ),
+		toast: ( text, ms ) => screens.toast( text, ms ),
+		stats,
+		busy: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+	} );
+	ballRoll.setWorld( offEarth() ? world : null );
 	// Its Collect button and "ready" chip while driving there.
 	baseCollect = createBaseCollect( { root: $( 'drive-ui' ), offer: () => moonBase.offer(), collectNow: () => moonBase.collectNow() } );
 	// Your Mars colony (mars-colony.js, colony.js, colony-panel.js; docs/world-drive.md "Your Mars
@@ -3288,6 +3301,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		moonBase?.setWorld( offEarth() ? world : null );
 		marsColony?.setWorld( offEarth() ? world : null );
 		arenas?.setWorld( offEarth() ? world : null );
+		ballRoll?.setWorld( offEarth() ? world : null );
 		basePin?.setWorld( world );
 		lens.setWorld( world, body() );
 		if ( offEarth() ) stats.add( 'world', world );
@@ -3437,6 +3451,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// (A drop-in anywhere but a challenge's start ends a run that's going, if there's one.)
 		challenges?.dropping( place );
 		if ( ! place.arena ) arenas?.dropping();
+		ballRoll?.dropping();
 		if ( offEarth() ) return dropInBody( place, began );
 		const drop = state.drop = { cancelled: false, began, at: began, phases: {} };
 		const gone = () => drop.cancelled || state.drop !== drop;
@@ -4971,6 +4986,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		homeGarage?.update( dt, onWorld, driver.speed ?? 0 );
 		moonBase?.update( dt, onWorld, driver.speed ?? 0 );
 		arenas?.update( dt, onWorld, { paused: state.mode === 'paused' } );
+		ballRoll?.update( dt, onWorld, { paused: state.mode === 'paused' } );
 		baseCollect?.update();
 		basePin?.update();
 		marsColony?.update( dt, onWorld, driver.speed ?? 0, colonyView?.focus() );
@@ -5417,6 +5433,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		marsColony, colonyPanel, colonyView, openColonyView: () => openColonyView(), colonyNow: () => colonyNow(), goToColony: where => goToColony( where ),
 		// The planet courses (arenas.js).
 		arenas,
+		// The giant ball on Ceres (ball-roll.js).
+		ballRoll,
 		get coins() {
 
 			return coinsNow();
