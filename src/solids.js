@@ -26,7 +26,7 @@ const SWEEP_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 // How it's made, as the P panel offers it. Changing it turns the solid into one of the same size
 // made the other way (reshapeSolid), rather than reading its outline as something else.
 const SHAPES = { extruded: 'extrude', revolved: 'revolve', swept: 'sweep' };
-const PLANES = { 'flat, pushed up': 'plan', 'standing, pushed through': 'elevation' };
+const PLANES = { 'flat, pushed up': 'plan', 'standing': 'elevation' };
 const MARKUP = 'markup';
 const round3 = v => Math.round( v * 1000 ) / 1000 + 0;
 // Pushed up from a flat outline: the push/pull arrows work on its top, bottom and sides.
@@ -422,34 +422,37 @@ export function setUpSolids( { scene, camera, canvas, models, sidebar, transform
 	// --- STEP ---------------------------------------------------------------------------------------
 
 	// The solids selected (or all of them) as a STEP file: { text, count, units, grid }.
+	// A solid as placed: { name, mesh } (Manifold's getMesh()), in metres east, north and up from
+	// the site point; null if it can't be made. For STEP here and IFC (ifc-export-button.js).
+	function bodyOf( entry ) {
+
+		if ( entry?.kind !== SOLID || ! wasm || infoOf( entry ).error ) return null;
+		const { east, north, heading } = entry.state;
+		const up = levelOf( entry );
+		return withSolid( wasm, entry.params, solid => {
+
+			const placed = solid.rotate( [ 0, 0, - heading ] );
+			const there = placed.translate( [ east, north, up ] );
+			try {
+
+				return { name: entry.state.name, mesh: there.getMesh() };
+
+			} finally {
+
+				placed.delete();
+				there.delete();
+
+			}
+
+		} );
+
+	}
+
 	function stepNow( { entries = null } = {} ) {
 
 		const chosen = ( entries ?? sidebar.getSelection() ).filter( e => e.kind === SOLID );
 		const list = chosen.length ? chosen : solids();
-		const bodies = [];
-		for ( const entry of list ) {
-
-			if ( infoOf( entry ).error ) continue;
-			const { east, north, heading } = entry.state;
-			const up = levelOf( entry );
-			bodies.push( withSolid( wasm, entry.params, solid => {
-
-				const placed = solid.rotate( [ 0, 0, - heading ] );
-				const there = placed.translate( [ east, north, up ] );
-				try {
-
-					return { name: entry.state.name, mesh: there.getMesh() };
-
-				} finally {
-
-					placed.delete();
-					there.delete();
-
-				}
-
-			} ) );
-
-		}
+		const bodies = list.map( bodyOf ).filter( Boolean );
 
 		const grid = getGrid();
 		const units = isImperial() ? 'in' : 'mm';
@@ -484,7 +487,7 @@ export function setUpSolids( { scene, camera, canvas, models, sidebar, transform
 
 	stepButton?.addEventListener( 'click', () => downloadStep() );
 
-	return { ready: loading, combine, addTo, split, figures, addTools, solids, stepNow, downloadStep, extrudeOutline, addOutlineAction, outlineOf };
+	return { ready: loading, combine, addTo, split, figures, addTools, solids, bodyOf, stepNow, downloadStep, extrudeOutline, addOutlineAction, outlineOf };
 
 }
 
