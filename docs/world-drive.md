@@ -7313,9 +7313,34 @@ No Supporter Pass multiplier. Coins earned = XP / 5 + what the base paid (`coins
   `POST /api/base/collect { id, secret, building }` (a harvest, or a tank picked up) and
   `POST /api/base/sell { id, secret, building }`, each the state with `got`, or 409 `{ reason:
   'empty' | 'carrying' | 'missing' | 'none' | 'early' | 'busy' }`. Share `PROGRESS_POSTS`.
-- **Play stats**: metric `base`: `harvest`, `pickup`, `sell`, `cap`; `coins: buy_base`.
+- **Play stats**: metric `base`: `harvest`, `pickup`, `sell`, `cap`, `log_claim` (a base log goal claimed); `coins: buy_base`.
 - **Testing**: `?coins=N` on localhost runs the base in the browser alone (clocks start half full).
   `npm run test:drive-base` checks the rules and the Worker over SQLite.
+
+### Mk upgrades and the base log (since 2026-12-17)
+
+Tom (2026-12-17): "we can make the base have more progression too". Kept apart from the Mars colony
+tycoon (placing, chains, colonists): the Moon stays an idle base you drive round, with more to aim
+for (`base-rules.js`):
+
+- **Mk upgrades** (`MKS`, `MK_OF`): the greenhouse, both crater drills and the helium-3 harvester go
+  Mk I (as built) to Mk V. Each Mk is a base item (`base-greenhouse-mk2` ...) costing 2, 5, 12, 30
+  times the building's own price (greenhouse 500, 1,250, 3,000, 7,500; helium 3,000 to 45,000),
+  needing the Mk before; Mk III opens at Colony, IV at Settlement, V at City. Each Mk makes 25%
+  more than Mk I (`MK_STEP`) and its store holds as much more (a drill: a tank more). They count
+  toward the base's worth, so a sixth level, **Moon capital** (250,000), sits past Spaceport. The
+  shop shows a built producer's next Mk on its card; in 3D `makeMkKit` adds spare tanks (II), a
+  mast with a blinking light (III), corner floodlights (IV), a gold band and star (V), and the meter
+  says the Mk. A maxed base collected once a day pays about 2,800 coins (a test keeps it under an
+  Earth drive's 3,000), and an Earth drive is still one bonus a day per address.
+- **Base log** (`LOG`, 20 goals) and **Commander rank** (`RANKS`, Cadet to Moon Admiral by goals
+  claimed): potatoes harvested, crater ice and Shackleton tanks sold, helium, the hauler, Mk
+  upgrades and base levels, each with a one-off coin reward (about 20,000 in all). The Worker works
+  progress out from its own rows (`base_takes` totals, coin_buys) and a claim (`POST /api/base/log
+  { goal }`) is a `base_takes` row `log:<goal>` with its coins, written only if the account has none
+  (paid once; counted in the balance like the base's other coins). No migration. Shown with Claim
+  buttons in the base panel (Account & settings) and the shop; a toast says when a goal's met after
+  a collection.
 
 ## Your Mars colony (since 2026-12-17)
 

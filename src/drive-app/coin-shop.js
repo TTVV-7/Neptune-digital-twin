@@ -3,7 +3,8 @@ import { DECOR, DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, HOMES, LOOKS, PETS, WEAR,
 import { petSettings, setPet } from './pets.js';
 import { buy, drivesWaiting, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
 import { coinWhy } from './coin-words.js';
-import { BASE, baseItem, levelNamed, levelOf, timeText } from './base-rules.js';
+import { BASE, MK_OF, baseItem, levelNamed, levelOf, mkId, mkName, mkOf, timeText } from './base-rules.js';
+import { renderBaseLog } from './base-panel.js';
 import { baseNow, onBaseChange, refreshBase } from './base.js';
 
 // The coin shop (docs/world-drive.md, "Coins and your garage"): the coins you have, how they're
@@ -15,7 +16,7 @@ import { baseNow, onBaseChange, refreshBase } from './base.js';
 // coins(): the balance shown; player(): the leaderboard player or null; supporter(): has the pass;
 // onHome(): go to the garage; atHome(): in it now; onGarage(): open the Garage (looks);
 // onNickname(): where a nickname is picked; count( key ): a play stat (stats-protocol.js's coins).
-export function createCoinShop( { coins, player, level = () => 1, onPets = () => {}, supporter = () => false, onHome = () => {}, atHome = () => false, onGarage = () => {}, onNickname = () => {}, count = () => {}, onLevelUp = () => {}, beforeOpen = () => {} } ) {
+export function createCoinShop( { coins, player, level = () => 1, onPets = () => {}, supporter = () => false, onHome = () => {}, atHome = () => false, onGarage = () => {}, onNickname = () => {}, count = () => {}, onLevelUp = () => {}, beforeOpen = () => {}, onClaim = async () => {} } ) {
 
 	let dialog = null;
 	let note = null;
@@ -49,6 +50,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 				<p class="small muted">Buildings by your garage that make coins while you're away. Drive into the green ring round one to collect it, and drive ice from the drills home to your garage to sell it. Storage fills in about 12 hours, so come back to collect. Everything you build here levels your base up, and each level opens bigger builds.</p>
 				<p class="base-level"><b></b> <span class="small muted"></span></p>
 				<p class="small base-today" hidden></p>
+				<div class="base-summary base-log-here"></div>
 				<div class="items base"></div>
 			</section>
 			<section>
@@ -172,7 +174,8 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 			const kind = itemOf( item.id )?.kind;
 			count( kind === 'drive' ? 'buy_drive' : kind === 'pet' ? 'buy_pet' : kind === 'wear' ? 'buy_wear' : kind === 'base' ? 'buy_base' : kind === 'home' ? 'buy_home' : 'buy_decor' );
 			if ( kind === 'base' ) refreshBase( player() );
-			say( kind === 'base' ? `${ item.name } built by your garage on the Moon.${ item.makes ? ' It starts making now.' : '' }`
+			say( kind === 'base' && item.mkOf ? `Upgraded: ${ item.name }. It makes more from now on.`
+				: kind === 'base' ? `${ item.name } built by your garage on the Moon.${ item.makes ? ' It starts making now.' : '' }`
 				: kind === 'drive' ? 'Bonus Earth drive bought. It\'s used once today\'s free drive is gone.'
 				: kind === 'pet' ? `${ item.name } adopted! It lives by your garage on the Moon. Give it a name below.`
 					: kind === 'wear' ? `${ item.name } bought. Pick which pet wears it below.`
@@ -257,7 +260,11 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 		const today = dialog.querySelector( '.base-today' );
 		today.hidden = ! base?.producers.length;
 		if ( base ) today.textContent = `Today the base has paid 🪙 ${ coinText( base.today ) }.`;
-		dialog.querySelector( '.base' ).replaceChildren( ...BASE.map( item => {
+		// The base log, with Claim buttons (base-panel.js), once there's a base.
+		const logHere = dialog.querySelector( '.base-log-here' );
+		logHere.replaceChildren( ...( base?.log && BASE.some( item => state.owned.has( item.id ) ) ? [ renderBaseLog( state.owned, base, goal => onClaim( goal ).then( () => dialog?.open && render() ) ) ] : [] ) );
+		// Mk upgrades aren't cards of their own: a built producer's card has its next Mk's button.
+		dialog.querySelector( '.base' ).replaceChildren( ...BASE.filter( item => ! item.mkOf ).map( item => {
 
 			const mine = state.owned.has( item.id );
 			const one = base?.producers.find( producer => producer.id === item.id );
@@ -271,9 +278,49 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 
 			}
 
-			return card( item, state, { owned: mine, extra } );
+			const node = card( MK_OF.includes( item.id ) && mine && mkOf( item.id, state.owned ) > 1 ? { ...item, name: `${ item.name } ${ mkName( mkOf( item.id, state.owned ) ) }` } : item, state, { owned: mine, extra } );
+			if ( mine && MK_OF.includes( item.id ) ) node.querySelector( '.words' ).append( upgradeRow( item.id, state ) );
+			return node;
 
 		} ) );
+
+	}
+
+	// A built producer's next Mk: its price button, or why it can't be bought yet.
+	function upgradeRow( of, state ) {
+
+		const row = document.createElement( 'span' );
+		row.className = 'mk-row small';
+		const mk = mkOf( of, state.owned );
+		if ( mk >= 5 ) {
+
+			row.textContent = `⭐ ${ mkName( 5 ) }: fully upgraded`;
+			return row;
+
+		}
+
+		const next = baseItem( mkId( of, mk + 1 ) );
+		const can = canBuy( state, next.id );
+		const button = document.createElement( 'button' );
+		button.type = 'button';
+		button.className = 'price mk-buy';
+		button.classList.toggle( 'poor', can === 'poor' );
+		if ( can === 'level' ) {
+
+			const at = levelNamed( next.level );
+			button.disabled = true;
+			button.textContent = `🔒 ${ mkName( mk + 1 ) } at ${ at.name }`;
+
+		} else {
+
+			button.textContent = `⬆️ ${ mkName( mk + 1 ) } · 🪙 ${ coinText( next.price ) }`;
+			button.addEventListener( 'click', () => purchase( next ) );
+
+		}
+
+		row.append( `${ mkName( mk ) } · `, button );
+		row.title = next.does;
+		return row;
 
 	}
 

@@ -13,10 +13,12 @@
 // 'empty' | 'carrying' | 'missing' | 'busy' }.
 // POST /api/base/sell { id, secret, building }: the tank from `building` sold at the garage. 409
 // { reason: 'none' | 'early' | 'busy' }.
+// POST /api/base/log { id, secret, goal }: base log goal `goal`'s reward (base-rules.js's LOG), once
+// its progress, worked out here, meets it. 409 { reason: 'early' | 'claimed' }.
 // Each answers the base's state after it, with what it did (got: { coins, units }).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { PRODUCERS, baseItem, clockAfter, dayOf, harvest, haulMs, producerOf, stockOf } from '../../src/drive-app/base-rules.js';
+import { LOG, PRODUCERS, baseItem, clockAfter, dayOf, harvest, haulMs, logDone, logItem, logRow, producerOf, stockOf } from '../../src/drive-app/base-rules.js';
 import { authenticate, credentials, database } from './players.js';
 import { MINE, limitCoins } from './coins.js';
 
@@ -82,17 +84,39 @@ export async function sellBase( { request, env, now } ) {
 
 }
 
+export async function claimLog( { request, env, now } ) {
+
+	const { db, id, body } = await asker( request, env );
+	const one = logItem( body.goal );
+	if ( ! one ) throw new HttpError( 400, 'Bad request' );
+	const base = await baseOf( db, id, now );
+	if ( base.log.claimed.includes( one.id ) ) refuse( 'claimed', 'You have that one already', base );
+	if ( ! logDone( one, new Set( base.owned ), base.log ) ) refuse( 'early', 'Not done yet', base );
+	// A row like a harvest's, so its coins count as the base's (coins.js's FROM_BASE); written only
+	// if the account has none for it yet (two claims at once pay once).
+	const row = logRow( one.id );
+	const result = await db.prepare( `INSERT INTO base_takes ( player_id, building, at, took, units, coins, day, sold_at )
+		SELECT p.id, ?2, ?3, ?3, 0, ?4, ?5, ?3 FROM players p WHERE p.id = ?1
+		AND NOT EXISTS ( SELECT 1 FROM base_takes t WHERE t.building = ?2 AND t.player_id IN ${ MINE( 'p' ) } )` )
+		.bind( id, row, now, one.coins, dayOf( now ) ).run();
+	if ( result.meta?.changes !== 1 ) refuse( 'claimed', 'You have that one already', await baseOf( db, id, now ) );
+	return json( { ...await baseOf( db, id, now ), got: { goal: one.id, units: 0, coins: one.coins } } );
+
+}
+
 // The base of player `id` at `now`: { now, day, today (coins the base paid today), producers:
 // [ { id, rate, hold, pays, drill, clock, stock, last (its latest row's id or 0), carrying: { row,
-// took } or null } ] }.
+// took } or null } ], owned (the base's item ids), log: { made: { building: units }, ice (crater
+// tanks sold), pole (Shackleton tanks sold), claimed (LOG ids) } }.
 export async function baseOf( db, id, now ) {
 
 	const day = dayOf( now );
-	const [ buys, takes, today ] = await db.batch( [
+	const [ buys, takes, today, totals ] = await db.batch( [
 		db.prepare( `SELECT b.item, MIN( b.at ) AS at FROM coin_buys b, players p WHERE p.id = ?1 AND b.player_id IN ${ MINE( 'p' ) } GROUP BY b.item` ).bind( id ),
 		db.prepare( `SELECT t.id, t.building, t.at, t.took, t.sold_at FROM base_takes t, players p WHERE p.id = ?1 AND t.player_id IN ${ MINE( 'p' ) }
 			AND t.id IN ( SELECT MAX( u.id ) FROM base_takes u WHERE u.player_id IN ${ MINE( 'p' ) } GROUP BY u.building )` ).bind( id ),
 		db.prepare( `SELECT COALESCE( SUM( t.coins ), 0 ) AS coins FROM base_takes t, players p WHERE p.id = ?1 AND t.day = ?2 AND t.player_id IN ${ MINE( 'p' ) }` ).bind( id, day ),
+		db.prepare( `SELECT t.building, SUM( t.units ) AS units, SUM( t.sold_at IS NOT NULL ) AS sold FROM base_takes t, players p WHERE p.id = ?1 AND t.player_id IN ${ MINE( 'p' ) } GROUP BY t.building` ).bind( id ),
 	] );
 	const bought = new Map( buys.results.map( row => [ row.item, row.at ] ) );
 	const owned = new Set( bought.keys() );
@@ -109,7 +133,24 @@ export async function baseOf( db, id, now ) {
 
 	}
 
-	return { now, day, today: today.results[ 0 ]?.coins ?? 0, producers };
+	const log = { made: {}, ice: 0, pole: 0, claimed: [] };
+	for ( const row of totals.results ) {
+
+		if ( row.building.startsWith( 'log:' ) ) {
+
+			const goal = row.building.slice( 4 );
+			if ( LOG.some( one => one.id === goal ) ) log.claimed.push( goal );
+			continue;
+
+		}
+
+		const item = baseItem( row.building );
+		if ( item?.makes === 'ice' ) log[ item.crater === 'pole' ? 'pole' : 'ice' ] += Number( row.sold ) || 0;
+		else if ( item?.makes ) log.made[ row.building ] = Number( row.units ) || 0;
+
+	}
+
+	return { now, day, today: today.results[ 0 ]?.coins ?? 0, producers, owned: [ ...owned ].filter( item => baseItem( item ) ), log };
 
 }
 

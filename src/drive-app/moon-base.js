@@ -1,7 +1,7 @@
 import { AdditiveBlending, Box3, CircleGeometry, ConeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
-import { CRATERS, HOME, baseItem, isDrill, levelOf, timeText } from './base-rules.js';
+import { CRATERS, HOME, MK_OF, baseItem, isDrill, levelOf, mkName, mkOf, timeText } from './base-rules.js';
 import { distance } from './finds-rules.js';
 import { WORLDS } from './worlds.js';
 import { hornAudio } from './horns.js';
@@ -206,6 +206,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 			here?.animate?.( dt, t );
 			if ( here?.spin ) here.spin.rotation[ here.axis ] += dt * 3;
 			if ( here?.blink ) here.blink.visible = Math.sin( t * 4 ) > 0;
+			if ( here?.mkBlink ) here.mkBlink.visible = Math.sin( t * 3 ) > 0;
 			if ( state && here?.meter ) here.meter.show( state.producers.find( one => one.id === key ) );
 			// Ready, by the Worker's last word: the nearest one is offered (the Collect button within
 			// reach + OFFER m, a hint further off).
@@ -274,6 +275,13 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		if ( has.has( 'base-helium' ) ) parts.set( 'base-helium', { spot: 'base-helium', look: has.has( 'base-helium-2' ) ? 'twin' : 'one' } );
 		if ( has.has( 'base-solar' ) ) parts.set( 'base-solar', { spot: 'base-solar', look: has.has( 'base-solar-farm' ) ? 'farm' : 'panels' } );
 		for ( const id of [ 'base-drill-near', 'base-drill-far', 'base-shackleton' ] ) if ( has.has( id ) ) parts.set( id, { spot: id, look: has.has( `${ id }-2` ) ? 'big' : id === 'base-shackleton' ? 'pole' : 'one' } );
+		// Mk upgrades (base-rules.js's MKS): the same building with more on it (makeMkKit).
+		for ( const id of MK_OF ) {
+
+			const part = parts.get( id );
+			if ( part ) Object.assign( part, { mk: mkOf( id, has ), look: `${ part.look }|${ mkOf( id, has ) }` } );
+
+		}
 		if ( has.has( 'base-observatory' ) ) parts.set( 'base-observatory', { spot: 'base-observatory', look: 'one' } );
 		if ( has.has( 'base-refinery' ) ) parts.set( 'base-refinery', { spot: 'base-refinery', look: 'one' } );
 		for ( const id of [ 'base-habitat', 'base-hauler', 'base-lander', 'base-mass-driver', 'base-road', 'base-dome-city', 'base-trade-port', 'base-launch' ] ) if ( has.has( id ) ) parts.set( id, { spot: id, look: 'one' } );
@@ -295,9 +303,10 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 	function build( body, key, part, spot ) {
 
 		drop( key );
+		const look = typeof part.look === 'string' ? part.look.split( '|' )[ 0 ] : part.look;
 		const makers = {
-			'base-greenhouse': () => makeGreenhouse( part.look !== 'small', part.look === 'ring' ),
-			'base-helium': () => makeHarvester( part.look === 'twin' ),
+			'base-greenhouse': () => makeGreenhouse( look !== 'small', look === 'ring' ),
+			'base-helium': () => makeHarvester( look === 'twin' ),
 			'base-solar': () => makeSolar( part.look === 'farm' ),
 			'base-observatory': makeObservatory,
 			'base-refinery': makeRefinery,
@@ -312,8 +321,9 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 			'base-launch': makeLaunchTower,
 			'base-dress': () => makeDressing( body, part.look ),
 		};
-		const made = ( makers[ key ] ?? ( () => makeDrill( part.look ) ) )();
+		const made = ( makers[ key ] ?? ( () => makeDrill( look ) ) )();
 		const { model, walls } = made;
+		if ( part.mk > 1 ) model.add( makeMkKit( model, part.mk, isDrill( key ) ) );
 		// (The base's dressing is placed piece by piece, each on the ground under it.)
 		if ( ! made.placed ) placeOn( body, model, spot.lat, spot.lon, spot.heading ?? ( key === 'base-road' ? 0 : 180 ), - 0.05 );
 		body.group.add( model );
@@ -328,7 +338,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		let meter = null;
 		if ( made.meterAt ) {
 
-			meter = makeMeter( key );
+			meter = makeMeter( key, part.mk ?? 1 );
 			meter.sprite.position.set( 0, made.meterAt, 0 );
 			model.add( meter.sprite );
 			meter.show( base()?.producers.find( one => one.id === key ) );
@@ -344,7 +354,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 
 		}
 
-		built.set( key, { model, walls, look: part.look, meter, zone, spin: made.spin, axis: made.axis, blink: made.blink, animate: made.animate } );
+		built.set( key, { model, walls, look: part.look, meter, zone, spin: made.spin, axis: made.axis, blink: made.blink, mkBlink: model.getObjectByName( 'mk-blink' ), animate: made.animate } );
 
 	}
 
@@ -1752,8 +1762,93 @@ export function onBase( lat, lon, has, margin = 0 ) {
 
 }
 
+// A Mk upgrade's extras round a building (base-rules.js's MKS; Tom, 2026-12-17): fitted to the
+// building's own footprint, each Mk adding to the last, so an upgrade shows from the road.
+// Mk II: spare tanks at its side. Mk III: a radio mast with a blinking light. Mk IV: floodlights at
+// its corners. Mk V: a gold band round it and a gold star on the mast.
+const gold = () => new MeshStandardMaterial( { color: 0xffc83d, roughness: 0.28, metalness: 0.9, emissive: 0x3a2600 } );
+export function makeMkKit( model, mk, drill = false ) {
+
+	const kit = new Group();
+	kit.name = `mk-${ mk }`;
+	const size = new Box3().setFromObject( model );
+	const x0 = size.min.x, x1 = size.max.x, z0 = size.min.z, z1 = size.max.z;
+	const top = Math.max( 4, size.max.y );
+	// Big buildings get big extras: 1x round a 12 m one, up to 2.5x.
+	const k = Math.min( 2.5, Math.max( 1, Math.max( x1 - x0, z1 - z0 ) / 12 ) );
+	// The side the tanks and mast go on: +x, a few metres out.
+	const side = x1 + ( drill ? 2 : 2.5 ) * k;
+	const shell = white();
+	if ( mk >= 2 ) for ( let i = 0; i < ( mk >= 4 ? 3 : 2 ); i ++ ) {
+
+		const tank = cylinder( 1.1 * k, 1.1 * k, 3.2 * k, shell, 16 );
+		tank.position.set( side, 1.6 * k, z0 + ( 2 + i * 2.6 ) * k );
+		const cap = new Mesh( new SphereGeometry( 1.1 * k, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2 ), shell );
+		cap.position.y = 1.6 * k;
+		tank.add( cap );
+		const stripe = cylinder( 1.13 * k, 1.13 * k, 0.45 * k, mk >= 5 ? gold() : orangePaint(), 16 );
+		stripe.position.y = 0.6 * k;
+		tank.add( stripe );
+		kit.add( tank );
+
+	}
+
+	if ( mk >= 3 ) {
+
+		const mastH = top + 6;
+		const mast = new Group();
+		const steel = metal();
+		for ( const [ dx, dz ] of [ [ - 0.5, - 0.5 ], [ 0.5, - 0.5 ], [ 0, 0.5 ] ] ) mast.add( strut( [ dx * 0.8 * k, 0, dz * 0.8 * k ], [ dx * 0.2, mastH, dz * 0.2 ], 0.09 * k, steel ) );
+		const dish = new Mesh( new SphereGeometry( 1.2 * k, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3 ), shell );
+		dish.rotation.z = Math.PI / 2.3;
+		dish.position.set( 0.3, mastH * 0.7, 0 );
+		mast.add( dish );
+		const light = new Mesh( new SphereGeometry( 0.35 * k, 10, 8 ), new MeshBasicMaterial( { color: 0xff3b30 } ) );
+		light.position.y = mastH + 0.2;
+		light.name = 'mk-blink';
+		mast.add( light );
+		if ( mk >= 5 ) {
+
+			const star = new Mesh( new ConeGeometry( 0.9 * k, 2 * k, 5 ), gold() );
+			star.position.y = mastH + 1.4 * k;
+			mast.add( star );
+
+		}
+
+		mast.position.set( side, 0, z1 - 1.5 * k );
+		kit.add( mast );
+
+	}
+
+	if ( mk >= 4 ) {
+
+		const steel = dark();
+		const lamp = lit();
+		for ( const [ x, z ] of [ [ x0 - 1.5, z0 - 1.5 ], [ x1 + 1.5, z0 - 1.5 ], [ x0 - 1.5, z1 + 1.5 ], [ x1 + 1.5, z1 + 1.5 ] ] ) {
+
+			const pole = cylinder( 0.12 * k, 0.15 * k, 7 * k, steel, 8 );
+			pole.position.set( x, 3.5 * k, z );
+			const head = box( 1.4 * k, 0.6 * k, 0.6 * k, lamp, 0, 3.6 * k, 0 );
+			pole.add( head );
+			kit.add( pole );
+
+		}
+
+	}
+
+	if ( mk >= 5 ) {
+
+		const w = x1 - x0 + 3, d = z1 - z0 + 3, band = gold();
+		for ( const [ bw, bd, x, z ] of [ [ w, 0.6, ( x0 + x1 ) / 2, z0 - 1.5 ], [ w, 0.6, ( x0 + x1 ) / 2, z1 + 1.5 ], [ 0.6, d, x0 - 1.5, ( z0 + z1 ) / 2 ], [ 0.6, d, x1 + 1.5, ( z0 + z1 ) / 2 ] ] ) kit.add( box( bw, 0.8, bd, band, x, 0.4, z ) );
+
+	}
+
+	return kit;
+
+}
+
 // A meter over a producer: what it's made, out of what it holds, and how long till it's full.
-function makeMeter( id ) {
+function makeMeter( id, mk = 1 ) {
 
 	const canvas = document.createElement( 'canvas' );
 	canvas.width = 512;
@@ -1790,7 +1885,7 @@ function makeMeter( id ) {
 		ctx.fillStyle = '#fff';
 		ctx.font = '800 40px system-ui, sans-serif';
 		ctx.textBaseline = 'middle';
-		ctx.fillText( `${ item.icon } Your ${ item.name.replace( /, .*/, '' ).replace( /^(?!Shackleton)./, c => c.toLowerCase() ) }`, 24, 42, 464 );
+		ctx.fillText( `${ item.icon } Your ${ item.name.replace( /, .*/, '' ).replace( /^(?!Shackleton)./, c => c.toLowerCase() ) }${ mk > 1 ? ` · ${ mkName( mk ) }` : '' }`, 24, 42, 464 );
 		ctx.fillStyle = ready ? GREEN_CSS : '#c9d4ea';
 		ctx.font = `${ ready ? 800 : 600 } 30px system-ui, sans-serif`;
 		ctx.fillText( ready ? `${ drill ? `${ have } tank${ have === 1 ? '' : 's' }` : `🪙 ${ have }` } ready: drive in or press Collect` : line, 24, 88, 464 );
