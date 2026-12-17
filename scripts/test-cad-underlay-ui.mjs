@@ -670,6 +670,100 @@ test( 'with the datum set, its level is an EL: typed so in the import card, show
 
 } );
 
+test( 'a drawing with elevations lies at its own Zs: the site point\'s EL typed sets the datum, its Zs read as EL; draped on the ground from the P panel and back by Undo', async () => {
+
+	await page.evaluate( () => {
+
+		const { sidebar, cadUnderlays, models, datum } = window.twin;
+		sidebar.deselect();
+		for ( const entry of cadUnderlays.underlays() ) models.remove( entry );
+		datum.set( null );
+
+	} );
+	await importFixture( join( FIXTURES, 'r2010-utilities-z-m.dxf' ) );
+	// At its own elevations by default, saying what they are, asking the site point's EL.
+	assert.equal( await page.inputValue( '.cad-import-card .lies' ), 'z' );
+	assert.match( await page.textContent( '.cad-import-card .z-range' ), /Z 0 to 19 m/ );
+	await page.fill( '.cad-import-card .site-el', '10' );
+	await page.click( '.cad-import-card .go' );
+	await page.waitForFunction( () => window.twin.cadUnderlays.underlays().length === 1 );
+	await settle( 500 );
+	assert.equal( await page.evaluate( () => window.twin.datum.el ), 10 );
+	const heights = () => page.evaluate( () => {
+
+		const entry = window.twin.cadUnderlays.underlays()[ 0 ];
+		const data = entry.pivot.children[ 0 ].userData.underlay;
+		const layer = data.layers.find( l => l.name === 'C-WATR' );
+		const position = layer.lines.geometry.getAttribute( 'position' );
+		const ys = Array.from( { length: position.count }, ( _, i ) => Math.round( position.getY( i ) * 1000 ) / 1000 );
+		return { up: entry.state.up, snap: entry.state.snap, useZ: !! entry.params.useZ, first: ys[ 0 ], min: Math.min( ...ys ), max: Math.max( ...ys ) };
+
+	} );
+	// Its Z 0 at EL 0 (10 m below the site point): the main's first vertex at EL 17.2, the rim at 17.3.
+	let h = await heights();
+	assert.deepEqual( h, { up: - 10, snap: false, useZ: true, first: 17.2, min: 15, max: 17.3 } );
+	// Snaps find its points at their elevations: the main's start at level 7.2 (EL 17.2).
+	const start = await page.evaluate( () => {
+
+		const { cadUnderlays } = window.twin;
+		const entry = cadUnderlays.underlays()[ 0 ];
+		const shapes = cadUnderlays.snapShapes( entry );
+		const line = shapes.polylines.find( l => l.name.endsWith( 'C-WATR' ) );
+		return line.points[ 0 ];
+
+	} );
+	assert.ok( Math.abs( start[ 2 ] - 7.2 ) < 1e-6, `snap point at level ${ start[ 2 ] }` );
+	// Its P panel: Drape on the ground (one undo step), then back.
+	const name = await page.evaluate( () => {
+
+		const { sidebar, cadUnderlays } = window.twin;
+		const entry = cadUnderlays.underlays()[ 0 ];
+		sidebar.select( entry );
+		return entry.state.name;
+
+	} );
+	await settle( 200 );
+	const button = label => page.evaluate( ( [ title, label ] ) => {
+
+		const folder = [ ...document.querySelectorAll( '.lil-gui.lil-root > .lil-children > .lil-gui' ) ].find( f => ! f.classList.contains( 'lil-closed' ) && f.querySelector( '.lil-title' )?.textContent === title );
+		const c = [ ...folder.querySelectorAll( '.lil-controller' ) ].find( c => c.querySelector( '.lil-name' )?.textContent === label );
+		if ( ! c || c.style.display === 'none' ) return false;
+		c.querySelector( 'button' ).click();
+		return true;
+
+	}, [ name, label ] );
+	assert.ok( await button( 'Drape on the ground (Z left out)' ) );
+	await settle( 300 );
+	h = await heights();
+	assert.equal( h.snap, true );
+	assert.equal( h.useZ, false );
+	await page.evaluate( () => window.twin.sidebar.history.undo() );
+	await settle( 300 );
+	h = await heights();
+	assert.deepEqual( [ h.up, h.snap, h.useZ, h.first ], [ - 10, false, true, 17.2 ] );
+	if ( SHOTS ) {
+
+		// Looked at from the side: the main sloping down, the service below it, the contours above.
+		await page.evaluate( () => {
+
+			const { planView, camera, controls, sidebar } = window.twin;
+			sidebar.deselect();
+			planView.exit();
+			camera.position.set( 10, 16, - 12 );
+			controls?.target?.set( - 25, 6, 15 );
+			camera.lookAt( - 25, 6, 15 );
+			controls?.update?.();
+
+		} );
+		await settle( 600 );
+		await shot( 'at-its-elevations' );
+
+	}
+
+	await page.evaluate( () => window.twin.datum.set( null ) );
+
+} );
+
 test( 'its size kept to the room the project has left; one too big even at its coarsest is refused', async () => {
 
 	// The room: 1 MB less the project (without the one it would replace), less 32 kB, 750 kB at most.

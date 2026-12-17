@@ -5,7 +5,9 @@
 // The item's config: { kind: 'cad-underlay', name, east, north, up, heading, params }: east and
 // north are where the drawing's base point is on the site (metres east and north of the site
 // point), heading turns it (degrees clockwise, as any item's), and up is null for a drawing draped
-// on the ground or the level it lies flat at (m above the site point). params:
+// on the ground or the level it lies flat at (m above the site point); with useZ, the level its Z 0
+// is at, each point raised by its own Z (so with the project's datum, up = -datum: its Zs are ELs).
+// params:
 //   file: the DXF's file name
 //   units: what a drawing unit is ('mm', 'm', 'ft' ...: UNITS), changeable after; importUnits: what
 //          it was read as, which the stored geometry is in
@@ -22,6 +24,11 @@
 //          as imported
 //   dropped: [ 'hatch', 'text' ] what was left out to keep it small, tolerance: how far (m) lines
 //          were simplified, when more than SIMPLIFY[ 0 ]
+//   zRange: { min, max } the drawing's elevations (Z, drawing units at the import units), when it
+//          has any: then each layer with any has z, every point's Z packed (millimetres at the
+//          import units, each a step from the one before) in order: its lines' points, its hatch's,
+//          its circles' centres, its points; and its texts a seventh value, their Z (mm)
+//   useZ: true while it's laid at its own elevations (the item's up its Z 0's level, not draped)
 //
 // A project can be saved at up to 1 MB (worker/drive/build.js), so a drawing is kept under the room
 // the project has left for it (underlayRoom: 1 MB less the rest of the project, less a margin, and
@@ -125,7 +132,8 @@ export function decodeNumbers( text ) {
 // --- simplifying ---------------------------------------------------------------------------------
 
 // A line with the points that are within `tolerance` of the line through their neighbours taken out
-// (Ramer-Douglas-Peucker). A closed one keeps its first point and the one farthest from it.
+// (Ramer-Douglas-Peucker). A closed one keeps its first point and the one farthest from it. A
+// point's fourth value, when it has one, is its elevation: measured in 3D then.
 export function simplifyLine( points, tolerance, closed = false ) {
 
 	if ( ! ( tolerance > 0 ) || points.length < 3 ) return points.slice();
@@ -157,13 +165,29 @@ export function simplifyLine( points, tolerance, closed = false ) {
 
 		const [ i, j ] = stack.pop();
 		const [ ax, ay ] = points[ i ], [ bx, by ] = points[ j ];
-		const dx = bx - ax, dy = by - ay;
+		const az = points[ i ][ 3 ] ?? 0, bz = points[ j ][ 3 ] ?? 0;
+		const dx = bx - ax, dy = by - ay, dz = bz - az;
 		const length = Math.hypot( dx, dy );
+		const length3 = Math.hypot( dx, dy, dz );
 		let far = - 1, best = tolerance;
 		for ( let k = i + 1; k < j; k ++ ) {
 
 			const [ px, py ] = points[ k ];
-			const d = length < 1e-12 ? Math.hypot( px - ax, py - ay ) : Math.abs( dx * ( py - ay ) - dy * ( px - ax ) ) / length;
+			const pz = points[ k ][ 3 ];
+			let d;
+			if ( pz !== undefined || dz ) {
+
+				// In 3D: the distance from the line through a and b.
+				const wx = px - ax, wy = py - ay, wz = ( pz ?? 0 ) - az;
+				if ( length3 < 1e-12 ) d = Math.hypot( wx, wy, wz );
+				else {
+
+					const cx = wy * dz - wz * dy, cy = wz * dx - wx * dz, cz = wx * dy - wy * dx;
+					d = Math.hypot( cx, cy, cz ) / length3;
+
+				}
+
+			} else d = length < 1e-12 ? Math.hypot( px - ax, py - ay ) : Math.abs( dx * ( py - ay ) - dy * ( px - ax ) ) / length;
 			if ( d > best ) {
 
 				best = d;
@@ -213,6 +237,9 @@ export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, max
 	// Drawing units to millimetres at these units, from the origin.
 	const q = ( [ x, y ] ) => [ Math.round( ( x - origin[ 0 ] ) * k * 1000 ), Math.round( ( y - origin[ 1 ] ) * k * 1000 ) ];
 
+	// Whether it has elevations (Z): kept with each point (metres), and packed beside it.
+	const hasZ = !! drawing.zRange;
+	const mmZ = z => Math.round( ( z ?? 0 ) * k * 1000 );
 	// Each layer's geometry, in metres from the origin (for simplifying), grouped.
 	const byLayer = new Map();
 	const layerOf = name => {
@@ -225,7 +252,7 @@ export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, max
 	for ( const line of drawing.lines ) {
 
 		const smooth = new Set( line.smooth ?? [] );
-		layerOf( line.layer )[ line.from === 'hatch' ? 'hatch' : 'lines' ].push( { points: line.points.map( ( p, i ) => [ ( p[ 0 ] - origin[ 0 ] ) * k, ( p[ 1 ] - origin[ 1 ] ) * k, smooth.has( i ) ? 1 : 0 ] ), closed: line.closed } );
+		layerOf( line.layer )[ line.from === 'hatch' ? 'hatch' : 'lines' ].push( { points: line.points.map( ( p, i ) => [ ( p[ 0 ] - origin[ 0 ] ) * k, ( p[ 1 ] - origin[ 1 ] ) * k, smooth.has( i ) ? 1 : 0, ...hasZ ? [ ( line.z?.[ i ] ?? 0 ) * k ] : [] ] ), closed: line.closed } );
 
 	}
 
@@ -239,19 +266,19 @@ export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, max
 	// Lines packed: each a head (its point count times 4, plus 1 if closed, plus 2 if some of its
 	// points are along a curve), then if so its runs of such points ([ how many points since the last
 	// run, how many in this one ] after their count), then its points, each a step from the last.
-	const pack = ( lines, tolerance ) => {
+	const pack = ( lines, tolerance, zOut = null ) => {
 
 		const numbers = [];
 		let cx = 0, cy = 0;
 		for ( const line of lines ) {
 
-			const simple = simplifyLine( line.points, tolerance, line.closed ).map( p => [ Math.round( p[ 0 ] * 1000 ), Math.round( p[ 1 ] * 1000 ), p[ 2 ] ] );
+			const simple = simplifyLine( line.points, tolerance, line.closed ).map( p => [ Math.round( p[ 0 ] * 1000 ), Math.round( p[ 1 ] * 1000 ), p[ 2 ], Math.round( ( p[ 3 ] ?? 0 ) * 1000 ) ] );
 			// Points that land on the same millimetre are one (a corner if either is).
 			const points = [];
 			for ( const p of simple ) {
 
 				const last = points.at( - 1 );
-				if ( last && last[ 0 ] === p[ 0 ] && last[ 1 ] === p[ 1 ] ) {
+				if ( last && last[ 0 ] === p[ 0 ] && last[ 1 ] === p[ 1 ] && last[ 3 ] === p[ 3 ] ) {
 
 					if ( ! p[ 2 ] ) last[ 2 ] = 0;
 					continue;
@@ -262,7 +289,7 @@ export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, max
 
 			}
 
-			if ( line.closed && points.length > 2 && points[ 0 ][ 0 ] === points.at( - 1 )[ 0 ] && points[ 0 ][ 1 ] === points.at( - 1 )[ 1 ] ) {
+			if ( line.closed && points.length > 2 && points[ 0 ][ 0 ] === points.at( - 1 )[ 0 ] && points[ 0 ][ 1 ] === points.at( - 1 )[ 1 ] && points[ 0 ][ 3 ] === points.at( - 1 )[ 3 ] ) {
 
 				if ( ! points.pop()[ 2 ] ) points[ 0 ][ 2 ] = 0;
 
@@ -293,11 +320,12 @@ export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, max
 
 			}
 
-			for ( const [ x, y ] of points ) {
+			for ( const [ x, y, , z ] of points ) {
 
 				numbers.push( x - cx, y - cy );
 				cx = x;
 				cy = y;
+				zOut?.push( z );
 
 			}
 
@@ -334,15 +362,23 @@ export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, max
 			// Off or frozen in the DXF, or Defpoints (dimensions' definition points, which AutoCAD
 			// never plots): off to start with.
 			if ( ( l && ( ! l.on || l.frozen ) ) || name.toLowerCase() === 'defpoints' ) layer.off = true;
-			const lines = pack( g.lines, tolerance );
+			const zs = hasZ ? [] : null;
+			const lines = pack( g.lines, tolerance, zs );
 			if ( lines ) layer.lines = lines;
-			if ( g.circles.length ) layer.circles = packPoints( g.circles, c => [ Math.round( c.radius * k * 1000 ) ] );
-			if ( g.points.length ) layer.points = packPoints( g.points );
-			if ( g.texts.length && ! dropped.includes( 'text' ) ) layer.texts = g.texts.map( t => [ ...q( t.at ), Math.round( t.height * k * 1000 ), Math.round( t.rotation * 10 ) % 3600, t.text, alignCode( t ) ] );
 			if ( g.hatch.length && ! dropped.includes( 'hatch' ) ) {
 
-				const hatch = pack( g.hatch, tolerance );
+				const hatch = pack( g.hatch, tolerance, zs );
 				if ( hatch ) layer.hatch = hatch;
+
+			}
+
+			if ( g.circles.length ) layer.circles = packPoints( g.circles, c => [ Math.round( c.radius * k * 1000 ) ] );
+			if ( g.points.length ) layer.points = packPoints( g.points );
+			if ( g.texts.length && ! dropped.includes( 'text' ) ) layer.texts = g.texts.map( t => [ ...q( t.at ), Math.round( t.height * k * 1000 ), Math.round( t.rotation * 10 ) % 3600, t.text, alignCode( t ), ...hasZ && t.z ? [ mmZ( t.z ) ] : [] ] );
+			if ( zs ) {
+
+				zs.push( ...g.circles.map( c => mmZ( c.z ) ), ...g.points.map( p => mmZ( p.z ) ) );
+				if ( zs.some( z => z !== 0 ) ) layer.z = encodeNumbers( zs.map( ( z, i ) => z - ( zs[ i - 1 ] ?? 0 ) ) );
 
 			}
 
@@ -352,6 +388,7 @@ export function makeUnderlay( drawing, { name = 'drawing.dxf', units = null, max
 		}
 
 		const params = { file: String( name ), units: chosen, importUnits: chosen, scale: 1, base: [ ...origin ], origin, extents, layers };
+		if ( hasZ ) params.zRange = { min: drawing.zRange.min, max: drawing.zRange.max };
 		if ( dropped.length ) params.dropped = [ ...dropped ];
 		if ( tolerance > SIMPLIFY[ 0 ] ) params.tolerance = tolerance;
 		return params;
@@ -475,6 +512,18 @@ export function decodeLayer( params, layer ) {
 	const ox = ( params.origin[ 0 ] - params.base[ 0 ] ) * metresOf( params.importUnits );
 	const oy = ( params.origin[ 1 ] - params.base[ 1 ] ) * metresOf( params.importUnits );
 	const at = ( x, y ) => [ tidy( ( x / 1000 + ox ) * k ), tidy( ( y / 1000 + oy ) * k ) ];
+	// Its elevations (stored mm at the import units) as metres in its units now (not its scale, which
+	// is for a drawing at the wrong scale on plan), read in turn.
+	const kz = metresOf( params.units ) / metresOf( params.importUnits ) / 1000;
+	const zNumbers = layer.z ? decodeNumbers( layer.z ) : null;
+	let zi = 0, zc = 0;
+	const nextZ = () => {
+
+		if ( ! zNumbers ) return 0;
+		zc += zNumbers[ zi ++ ] ?? 0;
+		return tidy( zc * kz );
+
+	};
 	const lines = packed => {
 
 		const numbers = decodeNumbers( packed );
@@ -501,15 +550,17 @@ export function decodeLayer( params, layer ) {
 			}
 
 			const points = [];
+			const z = [];
 			for ( let j = 0; j < n && i + 1 < numbers.length; j ++ ) {
 
 				cx += numbers[ i ++ ];
 				cy += numbers[ i ++ ];
 				points.push( at( cx, cy ) );
+				z.push( nextZ() );
 
 			}
 
-			if ( points.length > 1 ) out.push( { points, closed: ( head & 1 ) === 1, ...smooth.length ? { smooth } : {} } );
+			if ( points.length > 1 ) out.push( { points, closed: ( head & 1 ) === 1, ...smooth.length ? { smooth } : {}, ...zNumbers ? { z } : {} } );
 
 		}
 
@@ -532,13 +583,21 @@ export function decodeLayer( params, layer ) {
 		return out;
 
 	};
-	return {
-		lines: lines( layer.lines ),
-		hatch: lines( layer.hatch ),
-		circles: spots( layer.circles, 1 ).map( ( [ centre, [ r ] ] ) => ( { centre, radius: tidy( r / 1000 * k ) } ) ),
-		points: spots( layer.points ).map( ( [ p ] ) => p ),
-		texts: ( layer.texts ?? [] ).map( ( [ x, y, h, rotation, text, align ] ) => ( { at: at( x, y ), height: tidy( h / 1000 * k ), rotation: rotation / 10, text, align: ALIGNS[ Math.floor( align / 4 ) ] ?? 'left', valign: VALIGNS[ align % 4 ] ?? 'baseline' } ) ),
+	// In the order they were packed: lines, hatch, circles, points.
+	const decodedLines = lines( layer.lines );
+	const decodedHatch = lines( layer.hatch );
+	const circles = spots( layer.circles, 1 ).map( ( [ centre, [ r ] ] ) => ( { centre, radius: tidy( r / 1000 * k ), ...zNumbers ? { z: nextZ() } : {} } ) );
+	const points = spots( layer.points ).map( ( [ p ] ) => p );
+	const out = {
+		lines: decodedLines,
+		hatch: decodedHatch,
+		circles,
+		points,
+		texts: ( layer.texts ?? [] ).map( ( [ x, y, h, rotation, text, align, z ] ) => ( { at: at( x, y ), height: tidy( h / 1000 * k ), rotation: rotation / 10, text, align: ALIGNS[ Math.floor( align / 4 ) ] ?? 'left', valign: VALIGNS[ align % 4 ] ?? 'baseline', ...Number.isFinite( z ) ? { z: tidy( z * kz ) } : {} } ) ),
 	};
+	// The points' elevations, in order beside them (m).
+	if ( zNumbers ) out.pointZ = points.map( () => nextZ() );
+	return out;
 
 }
 
@@ -563,8 +622,8 @@ export function normalizeUnderlay( p = {} ) {
 			const layer = { name: l.name, colour: /^#[0-9a-f]{6}$/i.test( l.colour ) ? l.colour.toLowerCase() : '#ffffff' };
 			if ( typeof l.id === 'string' && l.id ) layer.id = l.id;
 			if ( l.off ) layer.off = true;
-			for ( const key of [ 'lines', 'circles', 'points', 'hatch' ] ) if ( typeof l[ key ] === 'string' && l[ key ] ) layer[ key ] = l[ key ];
-			if ( Array.isArray( l.texts ) && l.texts.length ) layer.texts = l.texts.filter( t => Array.isArray( t ) && t.length === 6 );
+			for ( const key of [ 'lines', 'circles', 'points', 'hatch', 'z' ] ) if ( typeof l[ key ] === 'string' && l[ key ] ) layer[ key ] = l[ key ];
+			if ( Array.isArray( l.texts ) && l.texts.length ) layer.texts = l.texts.filter( t => Array.isArray( t ) && ( t.length === 6 || ( t.length === 7 && Number.isFinite( t[ 6 ] ) ) ) );
 			layer.n = Array.isArray( l.n ) && l.n.length === 5 ? l.n.map( v => Number( v ) || 0 ) : [ 0, 0, 0, 0, 0 ];
 			return layer;
 
@@ -572,6 +631,13 @@ export function normalizeUnderlay( p = {} ) {
 	};
 	if ( Array.isArray( p.dropped ) && p.dropped.length ) out.dropped = p.dropped.filter( d => d === 'hatch' || d === 'text' );
 	if ( Number.isFinite( p.tolerance ) && p.tolerance > SIMPLIFY[ 0 ] ) out.tolerance = p.tolerance;
+	if ( p.zRange && Number.isFinite( p.zRange.min ) && Number.isFinite( p.zRange.max ) ) {
+
+		out.zRange = { min: p.zRange.min, max: p.zRange.max };
+		if ( p.useZ ) out.useZ = true;
+
+	}
+
 	return out;
 
 }
@@ -621,11 +687,12 @@ export function underlaySummary( item, state = null ) {
 		...params.scale !== 1 ? { scale: params.scale } : {},
 		base_point: { x: round( params.base[ 0 ] ), y: round( params.base[ 1 ] ), east: round( at.east ), north: round( at.north ) },
 		rotation: round( at.heading ),
-		elevation: item.up === null || item.up === undefined ? 'on the ground' : `flat at ${ round( item.up ) } m above the site point`,
+		elevation: item.up === null || item.up === undefined ? 'on the ground' : params.useZ ? `at its own elevations (Z ${ round( params.zRange.min ) } to ${ round( params.zRange.max ) } ${ params.importUnits }), its Z 0 at ${ round( item.up ) } m above the site point` : `flat at ${ round( item.up ) } m above the site point`,
 		extents: { east: [ round( box.east0 ), round( box.east1 ) ], north: [ round( box.north0 ), round( box.north1 ) ] },
 		layers,
 	};
 	if ( params.dropped ) out.left_out = params.dropped;
+	if ( params.zRange ) out.z_range = { min: round( params.zRange.min ), max: round( params.zRange.max ), units: params.importUnits };
 	return out;
 
 }

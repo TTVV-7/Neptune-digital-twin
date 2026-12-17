@@ -260,3 +260,42 @@ test( 'get_project\'s summary and view_site\'s lines', () => {
 	assert.ok( underlayShapes( item, state, { maxPoints: 50 } ).reduce( ( n, s ) => n + s.points.length, 0 ) <= 60 );
 
 } );
+
+test( 'elevations kept: each point\'s Z stored to the millimetre and read back in its units; useZ saved', () => {
+
+	const { params, report } = makeUnderlay( drawing( 'r2010-utilities-z-m.dxf' ), { name: 'utilities.dxf' } );
+	assert.ok( report.fits );
+	assert.deepEqual( params.zRange, { min: 0, max: 19 } );
+	const saved = normalizeUnderlay( JSON.parse( JSON.stringify( { ...params, useZ: true } ) ) );
+	assert.equal( saved.useZ, true );
+	const layer = name => decodeLayer( saved, saved.layers.find( l => l.name === name ) );
+	assert.deepEqual( layer( 'C-TOPO-MAJR' ).lines.map( l => l.z ), [ [ 18, 18, 18 ], [ 19, 19, 19 ] ] );
+	const water = layer( 'C-WATR' );
+	assert.deepEqual( water.lines[ 0 ].z, [ 17.2, 16.4, 16 ] );
+	assert.deepEqual( water.lines[ 1 ].z, [ 15.5, 15 ] );
+	assert.equal( water.circles[ 0 ].z, 17.3 );
+	const spot = layer( 'C-SPOT' );
+	assert.deepEqual( spot.pointZ, [ 18.45 ] );
+	assert.equal( spot.texts[ 0 ].z, 18.45 );
+	assert.equal( layer( 'C-ANNO' ).lines[ 0 ].z, undefined );
+	// Its units changed to feet: its Zs are feet too (its scale is for plan only).
+	const feet = normalizeUnderlay( { ...saved, units: 'ft', scale: 2 } );
+	assert.ok( Math.abs( decodeLayer( feet, feet.layers.find( l => l.name === 'C-WATR' ) ).lines[ 0 ].z[ 0 ] - 17.2 * 0.3048 ) < 1e-6 );
+	// Without a range, useZ isn't kept.
+	assert.equal( normalizeUnderlay( { ...saved, zRange: undefined } ).useZ, undefined );
+	// get_project says so.
+	const summary = underlaySummary( { kind: KIND, east: 0, north: 0, up: - 10, heading: 0, params: saved } );
+	assert.match( summary.elevation, /^at its own elevations \(Z 0 to 19 m\), its Z 0 at -10 m above the site point$/ );
+	assert.deepEqual( summary.z_range, { min: 0, max: 19, units: 'm' } );
+
+} );
+
+test( 'a sloping 3D line keeps its bends in Z when simplified', () => {
+
+	// Straight on plan, bent in elevation: the middle point stays.
+	const kept = simplifyLine( [ [ 0, 0, 0, 10 ], [ 5, 0, 0, 12 ], [ 10, 0, 0, 10 ] ], 0.01 );
+	assert.equal( kept.length, 3 );
+	// Straight in 3D: it goes.
+	assert.equal( simplifyLine( [ [ 0, 0, 0, 10 ], [ 5, 0, 0, 11 ], [ 10, 0, 0, 12 ] ], 0.01 ).length, 2 );
+
+} );

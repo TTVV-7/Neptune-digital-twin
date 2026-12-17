@@ -9,29 +9,33 @@
 //   units: { key, name, metres } from $INSUNITS, or null (unitless),
 //   layers: [ { name, colour: '#rrggbb', aci, on, frozen, locked } ] the LAYER table's, in order,
 //           then any used but not in it (white, on),
-//   lines: [ { layer, points: [ [ x, y ], ... ], closed, from, smooth? } ] every line, polyline, arc, circle
+//   lines: [ { layer, points: [ [ x, y ], ... ], closed, from, smooth?, z? } ] every line, polyline, arc, circle
 //          (its outline too), ellipse, spline, solid, hatch boundary and what blocks hold, from:
 //          'line' | 'polyline' | 'arc' | 'circle' | 'ellipse' | 'spline' | 'solid' | 'hatch'; smooth:
 //          the indexes of its points that are along a curve (an arc or bulge drawn as short lines, a
-//          spline), not its own corners, left out when there are none,
-//   circles: [ { layer, centre: [ x, y ], radius } ] (also in lines, for their centres),
+//          spline), not its own corners, left out when there are none; z: each point's elevation
+//          (Z, drawing units: a 3D polyline's vertices, a contour's elevation), left out when all 0,
+//   circles: [ { layer, centre: [ x, y ], radius, z? } ] (also in lines, for their centres),
 //   texts: [ { layer, at: [ x, y ], height, rotation (° counterclockwise), text, align: 'left' |
-//          'center' | 'right', valign: 'baseline' | 'bottom' | 'middle' | 'top' } ],
-//   points: [ { layer, at: [ x, y ] } ],
+//          'center' | 'right', valign: 'baseline' | 'bottom' | 'middle' | 'top', z? } ],
+//   points: [ { layer, at: [ x, y ], z? } ],
+//   zRange: { min, max } of the elevations drawn (Z, drawing units), or null when everything is at 0,
 //   extents: { min: [ x, y ], max: [ x, y ] } of what's drawn, or null,
 //   counts: { [ layer ]: entities in ENTITIES on it (an insert counts once) },
 //   warnings: [ 'Left out: 2 3DSOLID' ... ],
 // }
 //
 // Only model space is read: what's in paper space (group 67 = 1: a layout's title block) is left
-// out. Supported: LINE, LWPOLYLINE and POLYLINE (bulges as arcs; 3D polylines flattened; meshes and
+// out. Supported: LINE, LWPOLYLINE and POLYLINE (bulges as arcs; 3D polylines with their Zs; meshes and
 // polyface meshes left out), ARC, CIRCLE, ELLIPSE, SPLINE (from its control points and knots, or its
 // fit points), TEXT, MTEXT and ATTRIB (plain text: formatting codes taken out), INSERT (scaled,
 // turned, mirrored, arrayed, nested; what's on layer 0 in a block takes the insert's layer, as
 // AutoCAD draws it), POINT, DIMENSION (its block's geometry, or its definition points and text
 // without one), HATCH (its boundaries' outlines only), SOLID, TRACE and 3DFACE (outlines).
 // Entities drawn in an object coordinate system (an extrusion other than +Z: a mirrored arc) are
-// put into world coordinates; everything is flattened onto plan (x, y). Colours are by layer.
+// put into world coordinates; everything is drawn on plan (x, y), each point keeping its elevation
+// (Z: a 3D polyline's or line's own, a 2D polyline's or contour's elevation, a block's insertion
+// Z and Z scale) beside it, so the drawing can be laid at its own elevations. Colours are by layer.
 
 export class DxfError extends Error {
 
@@ -283,7 +287,7 @@ function sectionsOf( pairs ) {
 				while ( i < pairs.length && pairs[ i ][ 0 ] !== 0 ) block.codes.push( next() );
 				const list = records( [ 'ENDBLK', 'ENDSEC' ] );
 				const blockName = block.get( 2 ) ?? block.get( 3 );
-				if ( blockName !== undefined ) blocks.set( blockName, { base: [ block.num( 10 ), block.num( 20 ) ], entities: list } );
+				if ( blockName !== undefined ) blocks.set( blockName, { base: [ block.num( 10 ), block.num( 20 ), block.num( 30, 0 ) ], entities: list } );
 
 			}
 
@@ -328,15 +332,20 @@ function group( list ) {
 
 // --- geometry ----------------------------------------------------------------------------------
 
-// 2D affine transforms [ a, b, c, d, e, f ]: x' = a x + c y + e, y' = b x + d y + f.
+// 2D affine transforms on plan [ a, b, c, d, e, f ]: x' = a x + c y + e, y' = b x + d y + f; and
+// optionally elevation [ ..., g, h ]: z' = g z + h (1 and 0 when left out).
 const IDENTITY = [ 1, 0, 0, 1, 0, 0 ];
 const apply = ( m, [ x, y ] ) => [ m[ 0 ] * x + m[ 2 ] * y + m[ 4 ], m[ 1 ] * x + m[ 3 ] * y + m[ 5 ] ];
+const applyZ = ( m, z = 0 ) => ( m[ 6 ] ?? 1 ) * z + ( m[ 7 ] ?? 0 );
 // m then n (n applied after m).
 const then = ( m, n ) => [
 	n[ 0 ] * m[ 0 ] + n[ 2 ] * m[ 1 ], n[ 1 ] * m[ 0 ] + n[ 3 ] * m[ 1 ],
 	n[ 0 ] * m[ 2 ] + n[ 2 ] * m[ 3 ], n[ 1 ] * m[ 2 ] + n[ 3 ] * m[ 3 ],
 	n[ 0 ] * m[ 4 ] + n[ 2 ] * m[ 5 ] + n[ 4 ], n[ 1 ] * m[ 4 ] + n[ 3 ] * m[ 5 ] + n[ 5 ],
+	( n[ 6 ] ?? 1 ) * ( m[ 6 ] ?? 1 ), ( n[ 6 ] ?? 1 ) * ( m[ 7 ] ?? 0 ) + ( n[ 7 ] ?? 0 ),
 ];
+// Only the elevation: z' = g z + h.
+const lift = ( g, h ) => [ 1, 0, 0, 1, 0, 0, g, h ];
 const translate = ( x, y ) => [ 1, 0, 0, 1, x, y ];
 const scale = ( sx, sy ) => [ sx, 0, 0, sy, 0, 0 ];
 const rotate = deg => {
@@ -348,19 +357,21 @@ const rotate = deg => {
 };
 
 // An entity's object coordinate system onto the world's plan, from its extrusion (210, 220, 230;
-// +Z, the usual, is no change) and its elevation (z): AutoCAD's arbitrary axis algorithm.
+// +Z, the usual, is no change) and its elevation (z): AutoCAD's arbitrary axis algorithm. The
+// elevation is kept as the points' Z (along the extrusion, upright: a tilted plane's slope across
+// it is left out).
 function ocsOf( record, z = 0 ) {
 
 	const n = [ record.num( 210, 0 ), record.num( 220, 0 ), record.num( 230, 1 ) ];
 	const length = Math.hypot( ...n );
-	if ( length < EPSILON || ( Math.abs( n[ 0 ] ) < EPSILON && Math.abs( n[ 1 ] ) < EPSILON && n[ 2 ] > 0 ) ) return IDENTITY;
+	if ( length < EPSILON || ( Math.abs( n[ 0 ] ) < EPSILON && Math.abs( n[ 1 ] ) < EPSILON && n[ 2 ] > 0 ) ) return z ? lift( 1, z ) : IDENTITY;
 	const N = n.map( v => v / length );
 	const cross = ( a, b ) => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];
 	let ax = Math.abs( N[ 0 ] ) < 1 / 64 && Math.abs( N[ 1 ] ) < 1 / 64 ? cross( [ 0, 1, 0 ], N ) : cross( [ 0, 0, 1 ], N );
 	const al = Math.hypot( ...ax );
 	ax = ax.map( v => v / al );
 	const ay = cross( N, ax );
-	return [ ax[ 0 ], ax[ 1 ], ay[ 0 ], ay[ 1 ], N[ 0 ] * z, N[ 1 ] * z ];
+	return [ ax[ 0 ], ax[ 1 ], ay[ 0 ], ay[ 1 ], N[ 0 ] * z, N[ 1 ] * z, N[ 2 ], N[ 2 ] * z ];
 
 }
 
@@ -543,17 +554,20 @@ export function parseDxf( input ) {
 
 	const finite = p => Number.isFinite( p[ 0 ] ) && Number.isFinite( p[ 1 ] );
 	// A line from points ([ x, y ], or [ x, y, SMOOTH ] along a curve), through m; every point along
-	// a curve (all of them, for a whole circle or ellipse: allSmooth) listed in its smooth.
-	const addLine = ( layer, list, closed, from, m, allSmooth = false ) => {
+	// a curve (all of them, for a whole circle or ellipse: allSmooth) listed in its smooth. zs: the
+	// points' elevations (one for all, or one each), through m too.
+	const addLine = ( layer, list, closed, from, m, allSmooth = false, zs = 0 ) => {
 
 		const out = [];
 		const flags = [];
-		for ( const p of list ) {
+		const heights = [];
+		for ( const [ k, p ] of list.entries() ) {
 
 			const q = apply( m, p );
 			if ( ! finite( q ) ) continue;
+			const z = applyZ( m, Array.isArray( zs ) ? zs[ k ] ?? 0 : zs );
 			const last = out.at( - 1 );
-			if ( last && Math.abs( last[ 0 ] - q[ 0 ] ) < EPSILON && Math.abs( last[ 1 ] - q[ 1 ] ) < EPSILON ) {
+			if ( last && Math.abs( last[ 0 ] - q[ 0 ] ) < EPSILON && Math.abs( last[ 1 ] - q[ 1 ] ) < EPSILON && Math.abs( heights.at( - 1 ) - z ) < EPSILON ) {
 
 				// The same point again: a corner if either is.
 				if ( p[ 2 ] !== SMOOTH ) flags[ flags.length - 1 ] = false;
@@ -562,6 +576,7 @@ export function parseDxf( input ) {
 			}
 
 			out.push( q );
+			heights.push( Number.isFinite( z ) ? z : 0 );
 			flags.push( allSmooth || p[ 2 ] === SMOOTH );
 
 		}
@@ -569,9 +584,10 @@ export function parseDxf( input ) {
 		if ( closed && out.length > 2 ) {
 
 			const [ a, b ] = [ out[ 0 ], out.at( - 1 ) ];
-			if ( Math.abs( a[ 0 ] - b[ 0 ] ) < EPSILON && Math.abs( a[ 1 ] - b[ 1 ] ) < EPSILON ) {
+			if ( Math.abs( a[ 0 ] - b[ 0 ] ) < EPSILON && Math.abs( a[ 1 ] - b[ 1 ] ) < EPSILON && Math.abs( heights[ 0 ] - heights.at( - 1 ) ) < EPSILON ) {
 
 				out.pop();
+				heights.pop();
 				if ( ! flags.pop() ) flags[ 0 ] = false;
 
 			}
@@ -583,11 +599,12 @@ export function parseDxf( input ) {
 		const line = { layer: useLayer( layer ), points: out, closed: !! closed && out.length > 2, from };
 		const smooth = flags.flatMap( ( f, i ) => f ? [ i ] : [] );
 		if ( smooth.length ) line.smooth = smooth;
+		if ( heights.some( z => z !== 0 ) ) line.z = heights.map( tidyNumber );
 		lines.push( line );
 
 	};
 	// Text: at a point, its height and rotation through the transform.
-	const addText = ( layer, at, height, rotation, words, align, valign, m ) => {
+	const addText = ( layer, at, height, rotation, words, align, valign, m, z0 = 0 ) => {
 
 		const text = words.replace( /\s+$/, '' );
 		if ( ! text.trim() || ! ( height > 0 ) ) return;
@@ -598,7 +615,10 @@ export function parseDxf( input ) {
 		const up = apply( [ m[ 0 ], m[ 1 ], m[ 2 ], m[ 3 ], 0, 0 ], [ - Math.sin( r ), Math.cos( r ) ] );
 		const angle = Math.atan2( dir[ 1 ], dir[ 0 ] ) * 180 / Math.PI;
 		grow( p );
-		texts.push( { layer: useLayer( layer ), at: tidy( p ), height: tidyNumber( height * Math.hypot( ...up ) ), rotation: tidyNumber( ( ( angle % 360 ) + 360 ) % 360 ), text, align, valign } );
+		const text1 = { layer: useLayer( layer ), at: tidy( p ), height: tidyNumber( height * Math.hypot( ...up ) ), rotation: tidyNumber( ( ( angle % 360 ) + 360 ) % 360 ), text, align, valign };
+		const z = applyZ( m, z0 );
+		if ( z && Number.isFinite( z ) ) text1.z = tidyNumber( z );
+		texts.push( text1 );
 
 	};
 
@@ -612,7 +632,7 @@ export function parseDxf( input ) {
 		switch ( e.type ) {
 
 			case 'LINE':
-				addLine( layer, [ [ e.num( 10 ), e.num( 20 ) ], [ e.num( 11 ), e.num( 21 ) ] ], false, 'line', m );
+				addLine( layer, [ [ e.num( 10 ), e.num( 20 ) ], [ e.num( 11 ), e.num( 21 ) ] ], false, 'line', m, false, [ e.num( 30, 0 ), e.num( 31, 0 ) ] );
 				break;
 
 			case 'LWPOLYLINE': {
@@ -644,8 +664,16 @@ export function parseDxf( input ) {
 				}
 
 				// A 3D polyline is in world coordinates; a 2D one in its OCS. Spline frame points left out.
-				const vertices = e.children.filter( v => ! ( v.num( 70, 0 ) & ( 16 | 128 ) ) ).map( v => [ v.num( 10 ), v.num( 20 ), v.num( 42, 0 ) ] );
-				polyline( layer, vertices, ( flags & 1 ) !== 0, flags & 8 ? m : then( ocsOf( e, e.num( 30, 0 ) ), m ) );
+				const vertices = e.children.filter( v => ! ( v.num( 70, 0 ) & ( 16 | 128 ) ) ).map( v => [ v.num( 10 ), v.num( 20 ), v.num( 42, 0 ), v.num( 30, 0 ) ] );
+				if ( flags & 8 ) {
+
+					// Straight between its vertices, each at its own Z.
+					if ( vertices.length >= 2 ) addLine( layer, vertices.map( v => [ v[ 0 ], v[ 1 ] ] ), ( flags & 1 ) !== 0, 'polyline', m, false, vertices.map( v => v[ 3 ] ) );
+					break;
+
+				}
+
+				polyline( layer, vertices, ( flags & 1 ) !== 0, then( ocsOf( e, e.num( 30, 0 ) ), m ) );
 				break;
 
 			}
@@ -670,7 +698,10 @@ export function parseDxf( input ) {
 				addLine( layer, ring, true, 'circle', mm, true );
 				const centre = apply( mm, [ e.num( 10 ), e.num( 20 ) ] );
 				const edge = apply( mm, [ e.num( 10 ) + r, e.num( 20 ) ] );
-				circles.push( { layer: useLayer( layer ), centre: tidy( centre ), radius: tidyNumber( Math.hypot( edge[ 0 ] - centre[ 0 ], edge[ 1 ] - centre[ 1 ] ) ) } );
+				const circle = { layer: useLayer( layer ), centre: tidy( centre ), radius: tidyNumber( Math.hypot( edge[ 0 ] - centre[ 0 ], edge[ 1 ] - centre[ 1 ] ) ) };
+				const cz = applyZ( mm );
+				if ( cz && Number.isFinite( cz ) ) circle.z = tidyNumber( cz );
+				circles.push( circle );
 				break;
 
 			}
@@ -697,7 +728,7 @@ export function parseDxf( input ) {
 				}
 
 				if ( whole ) list.pop();
-				addLine( layer, list, whole, 'ellipse', m, whole );
+				addLine( layer, list, whole, 'ellipse', m, whole, e.num( 30, 0 ) );
 				break;
 
 			}
@@ -708,22 +739,32 @@ export function parseDxf( input ) {
 				const fit = [];
 				for ( const [ c, v ] of e.codes ) {
 
-					if ( c === 10 ) control.push( [ Number( v ), 0 ] );
+					if ( c === 10 ) control.push( [ Number( v ), 0, 0 ] );
 					else if ( c === 20 && control.length ) control.at( - 1 )[ 1 ] = Number( v );
-					else if ( c === 11 ) fit.push( [ Number( v ), 0 ] );
+					else if ( c === 30 && control.length ) control.at( - 1 )[ 2 ] = Number( v );
+					else if ( c === 11 ) fit.push( [ Number( v ), 0, 0 ] );
 					else if ( c === 21 && fit.length ) fit.at( - 1 )[ 1 ] = Number( v );
+					else if ( c === 31 && fit.length ) fit.at( - 1 )[ 2 ] = Number( v );
 
 				}
 
 				const closed = ( e.num( 70, 0 ) & 1 ) !== 0;
-				let list;
+				let list, zs;
 				if ( control.length >= 2 ) {
 
 					const count = Math.max( SPLINE_POINTS[ 0 ], Math.min( SPLINE_POINTS[ 1 ], control.length * SPLINE_PER_POINT ) ) | 1;
-					list = splinePoints( e.num( 71, 3 ), e.nums( 40 ), control, e.nums( 41 ), count );
+					list = splinePoints( e.num( 71, 3 ), e.nums( 40 ), control.map( c => [ c[ 0 ], c[ 1 ] ] ), e.nums( 41 ), count );
+					// Its Zs the same way: the curve through ( x, z ).
+					zs = control.some( c => c[ 2 ] ) ? splinePoints( e.num( 71, 3 ), e.nums( 40 ), control.map( c => [ c[ 0 ], c[ 2 ] ] ), e.nums( 41 ), count ).map( p => p[ 1 ] ) : 0;
 
-				} else list = fit;
-				addLine( layer, list, closed, 'spline', m );
+				} else {
+
+					list = fit.map( f => [ f[ 0 ], f[ 1 ] ] );
+					zs = fit.map( f => f[ 2 ] );
+
+				}
+
+				addLine( layer, list, closed, 'spline', m, false, zs );
 				break;
 
 			}
@@ -760,7 +801,7 @@ export function parseDxf( input ) {
 				let rotation = e.num( 50, 0 );
 				if ( e.get( 11 ) !== undefined ) rotation = Math.atan2( e.num( 21 ), e.num( 11 ) ) * 180 / Math.PI;
 				const [ align, valign ] = MTEXT_ALIGN[ e.num( 71, 1 ) ] ?? MTEXT_ALIGN[ 1 ];
-				addText( layer, [ e.num( 10 ), e.num( 20 ) ], e.num( 40, 1 ), rotation, words, align, valign, m );
+				addText( layer, [ e.num( 10 ), e.num( 20 ) ], e.num( 40, 1 ), rotation, words, align, valign, m, e.num( 30, 0 ) );
 				break;
 
 			}
@@ -770,7 +811,10 @@ export function parseDxf( input ) {
 				const p = apply( then( ocsOf( e ), m ), [ e.num( 10 ), e.num( 20 ) ] );
 				if ( ! finite( p ) ) break;
 				grow( p );
-				points.push( { layer: useLayer( layer ), at: tidy( p ) } );
+				const point = { layer: useLayer( layer ), at: tidy( p ) };
+				const pz = applyZ( m, e.num( 30, 0 ) );
+				if ( pz && Number.isFinite( pz ) ) point.z = tidyNumber( pz );
+				points.push( point );
 				break;
 
 			}
@@ -802,7 +846,8 @@ export function parseDxf( input ) {
 					if ( ++ copies > MAX_COPIES ) break;
 					// The block's base to the origin, scaled, turned, then to the insert point (arrays step
 					// along the turned axes).
-					let t = then( translate( - block.base[ 0 ], - block.base[ 1 ] ), scale( sx, sy ) );
+					let t = then( then( translate( - block.base[ 0 ], - block.base[ 1 ] ), lift( 1, - ( block.base[ 2 ] ?? 0 ) ) ), scale( sx, sy ) );
+					t = then( t, lift( e.num( 43, 1 ), 0 ) );
 					t = then( t, translate( col * dx, row * dy ) );
 					t = then( t, rotate( e.num( 50, 0 ) ) );
 					t = then( t, translate( e.num( 10 ), e.num( 20 ) ) );
@@ -847,7 +892,9 @@ export function parseDxf( input ) {
 				const corners = [ [ e.num( 10 ), e.num( 20 ) ], [ e.num( 11 ), e.num( 21 ) ], [ e.num( 12 ), e.num( 22 ) ], [ e.num( 13, e.num( 12 ) ), e.num( 23, e.num( 22 ) ) ] ];
 				// A solid's third and fourth corners go across: 1, 2, 4, 3 round its edge.
 				const loop = e.type === '3DFACE' ? corners : [ corners[ 0 ], corners[ 1 ], corners[ 3 ], corners[ 2 ] ];
-				addLine( layer, loop, true, 'solid', e.type === '3DFACE' ? m : then( ocsOf( e, e.num( 30, 0 ) ), m ) );
+				const heights = [ e.num( 30, 0 ), e.num( 31, 0 ), e.num( 32, 0 ), e.num( 33, e.num( 32, 0 ) ) ];
+				if ( e.type === '3DFACE' ) addLine( layer, loop, true, 'solid', m, false, heights );
+				else addLine( layer, loop, true, 'solid', then( ocsOf( e, e.num( 30, 0 ) ), m ) );
 				break;
 
 			}
@@ -923,7 +970,29 @@ export function parseDxf( input ) {
 	}
 
 	const extents = Number.isFinite( min[ 0 ] ) ? { min: tidy( min ), max: tidy( max ) } : null;
-	return { version, units: unitsOf( insunits ), layers, lines, circles, texts, points, extents, counts, warnings };
+	let z0 = Infinity, z1 = - Infinity;
+	const seeZ = z => {
+
+		if ( z < z0 ) z0 = z;
+		if ( z > z1 ) z1 = z;
+
+	};
+	for ( const l of lines ) l.z?.forEach( seeZ );
+	for ( const list of [ circles, texts, points ] ) for ( const item of list ) if ( item.z ) seeZ( item.z );
+	// Some of it has an elevation: the range of all of it, what's at 0 too.
+	if ( Number.isFinite( z0 ) ) {
+
+		const flat = lines.some( l => ! l.z ) || [ circles, texts, points ].some( list => list.some( item => ! item.z ) );
+		if ( flat ) {
+
+			seeZ( 0 );
+
+		}
+
+	}
+
+	const zRange = Number.isFinite( z0 ) ? { min: tidyNumber( z0 ), max: tidyNumber( z1 ) } : null;
+	return { version, units: unitsOf( insunits ), layers, lines, circles, texts, points, extents, zRange, counts, warnings };
 
 }
 
