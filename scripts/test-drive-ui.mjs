@@ -7204,8 +7204,8 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 			await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
 			await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
 			const toast = page.locator( '#toast' );
-			await toast.locator( 'button', { hasText: 'Support' } ).waitFor( { timeout: 60000 } );
-			assert.equal( await toast.textContent(), 'Running World Drive isn\'t free. Help support it with a CA$0.99 day pass. Support' );
+			await toast.locator( 'button', { hasText: 'Get more' } ).waitFor( { timeout: 60000 } );
+			assert.equal( await toast.textContent(), 'Want more Earth drives? 30 a day for CA$0.99. Get more' );
 			await shot( page, `pass-nudge-${ name }-1-toast` );
 			await toast.locator( 'button' ).click();
 			await page.locator( '#pass[open]' ).waitFor();
@@ -7221,7 +7221,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 			await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
 			await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
 			await page.waitForTimeout( 4000 );
-			assert.ok( ! ( await toast.textContent() ).includes( 'Help support' ) );
+			assert.ok( ! ( await toast.textContent() ).includes( 'Want more Earth drives' ) );
 			assert.equal( ( await page.evaluate( () => window.drive.stats.counts ) )[ 'pass:nudge' ], undefined );
 			assert.deepEqual( page.errors, [] );
 			await page.context().close();
@@ -7240,7 +7240,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
 		await page.waitForTimeout( 2500 );
 		await page.evaluate( () => window.drive.toGlobe() );
-		await page.locator( '#toast button', { hasText: 'Support' } ).waitFor( { timeout: 30000 } );
+		await page.locator( '#toast button', { hasText: 'Get more' } ).waitFor( { timeout: 30000 } );
 		await shot( page, 'pass-nudge-phone-3-leaving' );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
@@ -7253,7 +7253,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await pro.waitForTimeout( 3000 );
 		await pro.evaluate( () => window.drive.toGlobe() );
 		await pro.waitForTimeout( 1000 );
-		assert.ok( ! ( await pro.locator( '#toast' ).textContent() ).includes( 'Help support' ) );
+		assert.ok( ! ( await pro.locator( '#toast' ).textContent() ).includes( 'Want more Earth drives' ) );
 		await pro.context().close();
 
 	} );
