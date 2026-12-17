@@ -94,7 +94,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		for ( const which of [ 'sell', 'orders', 'grow' ] ) root.querySelector( `.cv-${ which }` ).addEventListener( 'click', () => {
 
 			selling = selling === which ? null : which;
-			if ( selling ) chosen = null;
+			if ( selling ) { chosen = null; picked = null; }
 			drawn = '';
 			render();
 

@@ -64,9 +64,11 @@ async function into( context ) {
 	return page;
 }
 try {
-	// The desktop.
-	let context = await browser.newContext( { viewport: { width: 1280, height: 720 } } );
-	let page = await into( context );
+	// The desktop (PHONE=1 skips it).
+	let context, page;
+	if ( ! process.env.PHONE ) {
+	context = await browser.newContext( { viewport: { width: 1280, height: 720 } } );
+	page = await into( context );
 	await page.evaluate( () => Object.assign( window.drive.colonyView.view, { aim: 260, pitch: 42, heading: 20 } ) );
 	await page.waitForTimeout( 5000 );
 	await shot( page, 'late-1-overhead.png' );
@@ -87,6 +89,7 @@ try {
 	await page.waitForTimeout( 1500 );
 	await shot( page, 'late-6-planner.png' );
 	await context.close();
+	}
 	// A phone.
 	context = await browser.newContext( { ...devices[ 'iPhone 13' ], deviceScaleFactor: 2 } );
 	page = await into( context );

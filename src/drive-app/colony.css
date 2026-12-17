@@ -539,7 +539,18 @@ body.colony-viewing #pause {
 	}
 
 	#colony-view .cv-kind b {
-		display: none;
+		display: block;
+		width: 100%;
+		font-size: 9px;
+		line-height: 1.15;
+		text-align: center;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	#colony-view .cv-kinds {
+		mask-image: linear-gradient( to right, #000 85%, transparent );
 	}
 
 	#colony-view .cv-info {
@@ -786,8 +797,10 @@ body.colony-viewing .lens {
 	}
 
 	#colony-view .cv-kind {
+		flex: none;
 		width: 58px;
 		padding: 4px 2px;
+		overflow: hidden;
 	}
 
 	#colony-view .cv-kind .icon {
