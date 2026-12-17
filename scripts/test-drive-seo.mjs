@@ -873,7 +873,7 @@ describe( 'what search engines read', () => {
 		}
 
 		await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 60000 } );
-		assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Pick a world' );
+		assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Where will you drive?' );
 		assert.ok( await page.locator( '#orrery-title' ).isVisible() );
 		assert.ok( await page.locator( '#orrery .orrery-intro' ).isVisible() );
 		assert.match( await page.locator( '#orrery .orrery-intro' ).textContent(), /real spacecraft maps/ );
