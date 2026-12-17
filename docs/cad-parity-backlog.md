@@ -45,6 +45,11 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
       lists J/K when it's closed. Make the tools work with it closed, or the legend match.
 - [ ] **Bug** Precise > Array's default spacing is 2 m whatever the item's size. Default to the
       item's size along the array direction plus a small gap.
+- [ ] **Bug** Map sites: items under Google tree canopy get hidden. A 1 m solid among trees shows
+      patchy holes in plan view and disappears in 3D, because the canopy mesh draws over it. Keep
+      placed items visible through the canopy (bug bash item 5).
+- [ ] **Bug** Export IFC leaves out library equipment (solids now export as faceted B-rep). Add
+      equipment as IfcBuildingElementProxy or similar (bug bash item 6).
 - [~] **Shapr3D** Redesign the P (precise) panel: lil-gui cuts off labels and long choices. In
       progress in the PR 199 thread (Figma mock-up first).
 - [ ] **MCP** `view_site` label leaders: numbered labels overlap on busy sites; add leaders and
